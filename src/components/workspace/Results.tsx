@@ -249,7 +249,7 @@ export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Outpu
 
       {outputs.length > 1 && !summary && (
         <div className="mx-auto mt-6 max-w-[980px] rounded-xl border border-line bg-surface p-4 text-start">
-          <ResultGallery items={outputs.map((o, i) => ({ name: o.name, blob: o.blob, detail: sizes[i] ? (sizes[i]![1] < sizes[i]![0] ? t("res.fileSaved", { pct: Math.round((1 - sizes[i]![1] / sizes[i]![0]) * 100) }) : t("res.fileKept")) : undefined }))} zipName={`${tool.slug}-${outputs.length}-files.zip`} />
+          <ResultGallery items={outputs.map((o, i) => ({ name: o.name, blob: o.blob, detail: sizes[i] ? (sizes[i]![1] < sizes[i]![0] ? t("res.fileSaved", { pct: Math.round((1 - sizes[i]![1] / sizes[i]![0]) * 100) }) : t("res.fileKept")) : undefined }))} zipName={`${tool.slug}-${outputs.length}-files.zip`} tool={tool.slug} />
         </div>
       )}
 

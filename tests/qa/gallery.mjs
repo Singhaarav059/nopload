@@ -85,7 +85,20 @@ async function splitImage(page) {
   must((await dialog.innerText()).includes("2 / 3"), "arrow key didn't step");
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "detached", timeout: 5000 });
-  return `ZIP ${z.names.join(", ")} · inverted ${z2.names[0]}`;
+  // Naming template: the names shown are the names zipped; off again gives the tool's own.
+  const own = await items.evaluateAll((els) => els.map((e) => e.getAttribute("data-gallery-item")));
+  await page.locator("[data-gallery-naming]").check();
+  await page.locator("[data-naming] input").first().fill("tile-{n:2}-{w}x{h}-{name}");
+  await page.waitForFunction(() => document.querySelector("[data-gallery-item]")?.getAttribute("data-gallery-item") === "tile-01-200x200-stripes.jpg", null, { timeout: 10000 });
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await page.locator("[data-gallery-zip]").click();
+  await page.waitForFunction(() => window.__saves.length > 2, null, { timeout: 30000 });
+  const z3 = await lastZip(page);
+  must(z3.names.join() === "tile-01-200x200-stripes.jpg,tile-02-200x200-stripes.jpg,tile-03-200x200-stripes.jpg", `named ZIP: ${z3.names.join(", ")}`);
+  await page.locator("[data-gallery-naming]").uncheck();
+  const back = await items.evaluateAll((els) => els.map((e) => e.getAttribute("data-gallery-item")));
+  must(back.join() === own.join(), `names after turning the template off: ${back.join(", ")}`);
+  return `ZIP ${z.names.join(", ")} · inverted ${z2.names[0]} · named ${z3.names[0]}`;
 }
 
 async function pdfToJpg(page) {

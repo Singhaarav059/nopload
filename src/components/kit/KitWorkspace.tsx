@@ -98,7 +98,8 @@ function Generic({ tool }: { tool: KitTool }) {
     setProgress(0);
     try {
       const r = await runKitTool(tool, { text, text2, files, o, progress: (p) => id === job.current && setProgress(p) });
-      if (id === job.current) setOut(r);
+      // One file in, several out: each comes from that file (for the {name} naming token).
+      if (id === job.current) setOut(files.length === 1 && r && typeof r === "object" && "files" in r ? { ...r, files: r.files.map((f) => ({ from: files[0].name, ...f })) } : r);
     } catch (e) {
       if (id === job.current) setOut({ error: (e as Error)?.message || String(e) });
     } finally {
@@ -508,7 +509,7 @@ export function Result({ out, tool }: { out: Out; tool: KitTool }) {
   if ("audio" in out) return <MediaOut kind="audio" blob={out.audio} name={out.name} note={out.note} />;
   if ("video" in out) return <MediaOut kind="video" blob={out.video} name={out.name} note={out.note} />;
   if ("pdf" in out) return <PdfOut blob={out.pdf} name={out.name} note={out.note} />;
-  if ("files" in out) return <FilesOut files={out.files} zip={out.zip} note={out.note} />;
+  if ("files" in out) return <FilesOut files={out.files} zip={out.zip} note={out.note} tool={tool.slug} />;
   return null;
 }
 
@@ -580,8 +581,8 @@ function PdfOut({ blob, name, note }: { blob: Blob; name: string; note?: string 
 }
 
 // Several files out: the shared gallery (thumbnails, full view, selection, ZIP of the selection).
-function FilesOut({ files, zip, note }: { files: OutFile[]; zip?: string; note?: string }) {
-  return <div className="card p-4"><ResultGallery items={files} zipName={zip ?? "files.zip"} note={note} /></div>;
+function FilesOut({ files, zip, note, tool }: { files: OutFile[]; zip?: string; note?: string; tool: string }) {
+  return <div className="card p-4"><ResultGallery items={files} zipName={zip ?? "files.zip"} note={note} tool={tool} /></div>;
 }
 
 export { save, CopyBtn, DlBtn };

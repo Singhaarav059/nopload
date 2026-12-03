@@ -11,7 +11,8 @@
 // The extension is added at the end unless the template already ends with it.
 
 export type NameParts = { name?: string; n: number; w?: number; h?: number; page?: number; time?: number; ext: string; format?: string };
-export type Naming = { template: string; prefix: string; suffix: string; start: number };
+// on: used where naming is optional (the gallery); tools with their own naming ignore it.
+export type Naming = { template: string; prefix: string; suffix: string; start: number; on?: boolean };
 
 export const DEFAULT_NAMING: Naming = { template: "{name}-{n:3}", prefix: "", suffix: "", start: 1 };
 export const TOKENS = ["{name}", "{n}", "{n:3}", "{w}x{h}", "{page}", "{time}", "{date}", "{format}"] as const;

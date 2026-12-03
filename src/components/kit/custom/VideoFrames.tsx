@@ -254,7 +254,7 @@ export default function VideoFrames({ tool }: { tool: KitTool }) {
           {err && <p role="alert" className="text-danger">{err}</p>}
         </aside>
       </div>
-      {items.length > 0 && <div className="card p-4"><ResultGallery items={items} zipName={`${base}-frames.zip`} note={note || `${items.length} · ${bytes(items.reduce((a, x) => a + x.blob.size, 0))}`} /></div>}
+      {items.length > 0 && <div className="card p-4"><ResultGallery tool={tool.slug} naming={false} items={items} zipName={`${base}-frames.zip`} note={note || `${items.length} · ${bytes(items.reduce((a, x) => a + x.blob.size, 0))}`} /></div>}
     </div>
   );
 }

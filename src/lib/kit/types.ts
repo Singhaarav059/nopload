@@ -62,7 +62,7 @@ export type Out =
   | { parts: Out[] };
 
 // One result file. `original`: the input it came from (before/after view); `folder`: groups results by input in the ZIP.
-export type OutFile = { name: string; blob: Blob; original?: Blob; folder?: string; detail?: string };
+export type OutFile = { name: string; blob: Blob; original?: Blob; folder?: string; detail?: string; page?: number; time?: number; from?: string };
 
 export type Ctx = {
   text: string; // the main text field

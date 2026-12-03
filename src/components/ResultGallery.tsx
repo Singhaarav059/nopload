@@ -13,9 +13,12 @@ import { createPortal } from "react-dom";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, FileArchive, FileText, Film, Grid2x2, List, Music, Pencil, Share2, Trash2, Undo2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useI18n } from "./I18n";
 import { PdfThumb } from "./PdfThumb";
+import { NameTemplate, useNaming } from "./NameTemplate";
+import { DEFAULT_NAMING, makeName, unique, type Naming } from "@/lib/naming";
 
-// original: the file it was made from (for before/after); folder: groups it in the ZIP; detail: a note such as "38% smaller".
-export type GalleryItem = { name: string; blob: Blob; original?: Blob; folder?: string; detail?: string };
+// original: the file it was made from (for before/after and {name}); folder: groups it in the ZIP; detail: a note such as "38% smaller";
+// page and time: where in a PDF or a video it comes from, for the {page} and {time} name tokens; from: the input file's name.
+export type GalleryItem = { name: string; blob: Blob; original?: Blob; folder?: string; detail?: string; page?: number; time?: number; from?: string };
 type Item = GalleryItem & { id: number };
 
 // A ZIP without ZIP64 (src/lib/zipstream.ts): up to 4 GB and 65,535 files.
@@ -49,6 +52,20 @@ const kindOf = (it: GalleryItem) => {
   return "file";
 };
 const extOf = (n: string) => (n.match(/\.[^./]+$/)?.[0] ?? "");
+
+// Every item's name from a template. {name} is the file it was made from, where
+// known (else its own name), {page} its page (else its place in the list).
+async function namesFor(items: GalleryItem[], nm: Naming): Promise<string[]> {
+  const sized = /\{[wh]\}/.test(nm.template);
+  const dims = await Promise.all(items.map(async (it) => {
+    if (!sized || kindOf(it) !== "image") return null;
+    try { const b = await createImageBitmap(it.blob); const d = [b.width, b.height] as const; b.close(); return d; } catch { return null; }
+  }));
+  return unique(items.map((it, i) => {
+    const from = it.original instanceof File ? it.original.name : it.from ?? it.name;
+    return makeName(nm, { name: from.replace(/\.[^./]+$/, ""), n: i, w: dims[i]?.[0], h: dims[i]?.[1], page: it.page ?? i + 1, time: it.time, ext: extOf(it.name).slice(1) || "bin" });
+  }));
+}
 
 // An object URL for a blob, made only once the element is near the viewport.
 function useLazyUrl(blob: Blob, ref: React.RefObject<Element | null>) {
@@ -101,10 +118,13 @@ function Thumb({ item, big = false }: { item: GalleryItem; big?: boolean }) {
   );
 }
 
-export function ResultGallery({ items, zipName, note, extra }: {
+export function ResultGallery({ items, zipName, note, extra, tool = "", naming: namingPanel = true }: {
   items: GalleryItem[];
   zipName: string;
   note?: string;
+  // The tool, so its naming template is remembered; naming: false where the tool names files itself.
+  tool?: string;
+  naming?: boolean;
   // More actions for the selected items (such as "Continue with…").
   extra?: (selected: GalleryItem[]) => React.ReactNode;
 }) {
@@ -129,6 +149,22 @@ export function ResultGallery({ items, zipName, note, extra }: {
   const [zipping, setZipping] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const last = useRef<number | null>(null);
+  const [naming, setNaming] = useNaming(`gallery:${tool}`, DEFAULT_NAMING);
+  const useTemplate = namingPanel && !!naming.on;
+  // Names from the template, made from the items as they came (so they never compound).
+  // {w} and {h} need each picture's size, read only when the template uses them.
+  const wasOn = useRef(false);
+  useEffect(() => {
+    if (!useTemplate) {
+      if (wasOn.current) setList((l) => l.map((x) => ({ ...x, name: source[x.id]?.name ?? x.name })));
+      wasOn.current = false;
+      return;
+    }
+    wasOn.current = true;
+    let live = true;
+    namesFor(source, naming).then((names) => { if (live) setList((l) => l.map((x) => ({ ...x, name: names[x.id] ?? x.name }))); });
+    return () => { live = false; };
+  }, [useTemplate, naming, source]);
 
   const chosen = useMemo(() => list.filter((i) => sel.has(i.id)), [list, sel]);
   const chosenBytes = chosen.reduce((a, i) => a + i.blob.size, 0);
@@ -272,7 +308,12 @@ export function ResultGallery({ items, zipName, note, extra }: {
           <label className="flex items-center gap-1.5">{t("gal.zipName")}<input className="field h-8 w-44 px-2" value={name} onChange={(e) => setName(e.target.value)} />.zip</label>
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={squeeze} onChange={(e) => setSqueeze(e.target.checked)} />{t("gal.squeeze")}</label>
           {hasFolders && <label className="flex items-center gap-1.5"><input type="checkbox" checked={folders} onChange={(e) => setFolders(e.target.checked)} />{t("gal.folders")}</label>}
+          {namingPanel && <label className="flex items-center gap-1.5"><input type="checkbox" checked={useTemplate} onChange={(e) => setNaming({ ...naming, on: e.target.checked })} data-gallery-naming />{t("gal.nameUse")}</label>}
         </div>
+        {useTemplate && (
+          <NameTemplate value={naming} onChange={(v) => setNaming({ ...v, on: true })} samples={[]} preview={list.map((i) => i.name)}
+            labels={{ title: t("gal.nameTitle"), template: t("gal.nameTemplate"), tokens: t("gal.nameTokens"), prefix: t("gal.namePrefix"), suffix: t("gal.nameSuffix"), start: t("gal.nameStart"), reset: t("gal.nameReset") }} />
+        )}
         <p className={`text-[12.5px] ${tooBig ? "text-danger" : "text-muted"}`} role={tooBig ? "alert" : undefined}>{t(tooBig ? "gal.zipOver" : "gal.zipLimit")}</p>
       </div>
 
