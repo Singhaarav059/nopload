@@ -74,6 +74,36 @@ Each fix has a regression test, named in the Evidence column.
 
 ## 4. Improvements by feature
 
+Ranked within each feature, most useful first.
+
+**Main PDF tools**
+- Warn before a job that will likely run out of memory, for example a 1 GB scan or 2,000 pages on a phone. Give an estimate and offer page ranges. The engines already cap their own work (16 MP Word pictures, the 40 MP redaction cap); exposing these as a pre-flight check would also close gap 7.
+- Redact: on pages that go to the raster path (huge images, PDFium failures), say so in the report. The user then knows the page is now a picture and can run OCR on it.
+- OCR: show the language pack download size next to each ticked language, and offer to keep the packs offline.
+- Office to PDF, High fidelity: the 79 MB download takes minutes on slow links. Show the remaining time, and cache it in the service worker so the next use is instant (it already asks once).
+- Compare: add an "only changed pages" export, to match iLovePDF's compare.
+- Recipes: ship 3–5 ready-made recipes, such as "Scan to searchable PDF/A", "Job application bundle" and "Email-ready (under 5 MB)". They would show off chaining, and PDF24 has a similar feature.
+
+**Kit (597 tools)**
+- Translate the kit's tool names, descriptions and option labels. It is the biggest remaining difference from the PDF side (gap 4). Each tool has short strings, so they could go through the existing dictionary pipeline.
+- Show each tool's known-answer example (the oracle inputs in `tests/qa/kit-oracles.mjs`) as a "Try an example" button. Users get a working demo, and the tests stay tied to the UI.
+- Image tools: keep the original format and metadata choice visible ("Keep EXIF", "Keep ICC") on every converter, not only EXIF remover.
+- Media tools: Safari and Firefox lack some MediaRecorder formats. State the output format before the run, not only in the file name.
+- Developer tools: add "copy as cURL / fetch / Python" to the HTTP client, and offer a matching "Paste cURL" input.
+- QR scanner: shop barcodes (EAN/UPC) still need `BarcodeDetector`. A small 1D decoder like the jsQR fallback would make it work everywhere.
+
+**Drop anything, favourites, search**
+- Search: match synonyms and common misspellings ("jpeg", "combine pdf", "shrink") and every UI language, not only English tool names.
+- Favourites: let people reorder them and export/import them, since they live only in this browser's storage.
+- Drop anything: when a file type has one obvious tool (for example .heic), offer it as the first, highlighted choice.
+
+**Site-wide**
+- SEO: 96 titles and 288 descriptions are over the usual lengths (60 / 160 characters), mostly in Tamil, French, Greek and Swahili. Shorter translations of the title and description strings would display fully in search results.
+- Offline: pages not yet visited fall back to the home page. Pre-cache the most used tools' pages after install, or show an "available when online" page that lists what does work offline.
+- Server build: send a real 404 status for unknown slugs on the first request. Today the framework streams a 200 before `notFound()` runs (see open bugs).
+- Publish a "limits and privacy" page: what runs where, the memory needed per tool type, and the checks the privacy chip performs. Competitors publish size caps; this is the honest equivalent.
+- Accessibility: the axe checks pass with reduced motion. Without it, the scroll-driven `.reveal` animation briefly shows text at low contrast. Start the animation from a higher opacity, or show text at full contrast once it is in view.
+
 ## 5. Against the competition
 
 Checked on 2026-12-03 against each competitor's own website. The family-by-family tool count against Jellykit is in [JELLYKIT-GAP.md](JELLYKIT-GAP.md).
@@ -136,3 +166,27 @@ These findings are about which options a tool offers, its defaults or its caps. 
 | Hashtag Generator and Formatter | A fixed 30-hashtag limit, which is Instagram's. Other platforms differ: X and LinkedIn suggest about 3–5, and TikTok counts characters. A per-platform limit option would fit. | `src/lib/kit/social.ts:125` |
 
 ## How to re-run
+
+The harness needs Playwright's Chromium and WebKit, and esbuild. It finds esbuild in `node_modules`, at `QA_ESBUILD`, or fetches it once with npx. Fixtures (PDFs, images, audio, video, Office files, text) are generated in code into `tests/qa/.fixtures/` on first use; ffmpeg makes the media ones when it is installed.
+
+```bash
+npm run build:static
+```
+
+```bash
+node tests/qa/run.mjs
+```
+
+`run.mjs` starts the static server on :3202 if needed, then runs each suite as its own process:
+
+| Suite | What it covers |
+|---|---|
+| `tests/qa/kit-direct.mjs` | Every kit tool's `run()` in a real page: defaults, every option value and edge inputs (`--family`), plus known answers (`--oracles`, from `kit-oracles.mjs`). `--only <regex>` runs some tools. |
+| `tests/qa/kit-ui.mjs` | Every kit page through the UI: load, run, result, no errors, no network egress. |
+| `tests/qa/kit-custom.mjs` | The custom kit screens (QR, camera, recorder, photo editor, CSV studio, HTTP client, timers…), Drop anything, favourites and search. Uses a fake camera and microphone. |
+| `tests/qa/site.mjs` | 32 languages and RTL, the language redirect, the contact page, the PWA manifest and share target, offline, the privacy chip, CSP, axe WCAG 2.1 AA, keyboard use, 375 px layouts, dark mode, performance, SEO and the sitemap. `BASE_URL=http://localhost:3300` runs it against the server build. |
+| `tests/qa/pdf-deep.mjs` | The main PDF tools: every option in each options panel, odd inputs (locked, truncated, not a PDF, zero pages, rotated…) and chaining. |
+| `tests/qa/existing.mjs` | The repository's own node and browser suites, one after another. |
+| `tests/qa/summarize.mjs` | Writes [qa/RESULTS.md](qa/RESULTS.md) from `tests/qa/.results/`. |
+
+Useful flags: `--quick` (kit defaults and known answers only), `--browsers chromium`, and `--skip <regex>` to leave suites out.
