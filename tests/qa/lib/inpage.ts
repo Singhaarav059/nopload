@@ -242,9 +242,12 @@ async function blobs(slug: string, spec: Spec) {
   const ms = Math.round(performance.now() - t0);
   const o = out as Record<string, unknown>;
   if (typeof o.error === "string") return { error: o.error, ms };
-  const list: { name: string; blob: Blob }[] = Array.isArray(o.files) ? (o.files as { name: string; blob: Blob }[]) : (["video", "audio", "image", "pdf"] as const).filter((k) => o[k] instanceof Blob).map((k) => ({ name: String(o.name ?? k), blob: o[k] as Blob }));
+  const flat = (x: Record<string, unknown>): { name: string; blob: Blob }[] => Array.isArray(x.parts) ? (x.parts as Record<string, unknown>[]).flatMap(flat) : Array.isArray(x.files) ? (x.files as { name: string; blob: Blob }[]) : (["video", "audio", "image", "pdf"] as const).filter((k) => x[k] instanceof Blob).map((k) => ({ name: String(x.name ?? k), blob: x[k] as Blob }));
+  const list = flat(o);
   const b64 = async (b: Blob) => { const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
-  return { ms, note: o.note, files: await Promise.all(list.map(async (f) => ({ name: f.name, type: f.blob.type, size: f.blob.size, b64: await b64(f.blob) }))) };
+  const parts = Array.isArray(o.parts) ? (o.parts as Record<string, unknown>[]) : [o];
+  const stats = parts.find((x) => Array.isArray(x.stats))?.stats;
+  return { ms, note: o.note, stats, failed: o.failed, files: await Promise.all(list.map(async (f) => ({ name: f.name, type: f.blob.type, size: f.blob.size, b64: await b64(f.blob) }))) };
 }
 
 const meta = KIT.map((t) => ({

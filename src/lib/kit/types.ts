@@ -240,6 +240,56 @@ export function jsonProblem(e: unknown, src?: string): string | null {
 
 // Runs a tool the way the page does: options normalized, empty input and
 // unreadable JSON answered in words instead of an engine error.
+// A one-file tool made into a batch: each file runs on its own with the same settings,
+// one that fails is named and the rest go on, Stop keeps what's done. One file in gives
+// exactly what the tool always gave.
+export function batchify(tool: KitTool, zip = `${tool.slug}.zip`): KitTool {
+  if (tool.input !== "file" || !tool.run || tool.custom) return tool;
+  const one = tool.run;
+  return {
+    ...tool, input: "files", perFile: true,
+    run: async (c) => {
+      if (c.files.length <= 1) return one(c);
+      const out: OutFile[] = [], failed: Failure[] = [];
+      let stopped = 0;
+      for (let i = 0; i < c.files.length; i++) {
+        if (c.signal?.aborted) { stopped = c.files.length - i; break; }
+        const f = c.files[i];
+        c.onFile?.(f, { state: "working" });
+        let r: Out;
+        try { r = await one({ ...c, files: [f], progress: (p) => c.progress((i + p) / c.files.length) }); }
+        catch (e) { r = { error: why(e, "couldn't be done") }; }
+        const got = filesOf(r, f);
+        if ("error" in got) { failed.push({ name: f.name, error: got.error }); c.onFile?.(f, { state: "failed", error: got.error }); }
+        else { out.push(...got.files); c.onFile?.(f, { state: "done", outputs: got.files.length }); }
+        c.progress((i + 1) / c.files.length);
+      }
+      if (!out.length) return { error: stopped ? "Stopped before any file was done." : failed[0]?.error ?? "Nothing came out.", failed };
+      // Two inputs with the same name would give two outputs with the same name: number the repeats.
+      const seen = new Map<string, number>();
+      for (const f of out) { const n = seen.get(f.name) ?? 0; seen.set(f.name, n + 1); if (n) f.name = f.name.replace(/(\.[^.]+)?$/, (x) => ` (${n + 1})${x}`); }
+      return { files: out, zip, failed, note: `${out.length} done${failed.length ? ` · ${failed.length} failed` : ""}${stopped ? ` · Stopped: ${stopped} not done` : ""}` };
+    },
+  };
+}
+// The files in one run's result (an error, or text and stats, can't go in a batch).
+function filesOf(r: Out, from: File): { files: OutFile[] } | { error: string } {
+  if (typeof r === "string") return { error: "This tool gives text, not files." };
+  if ("error" in r) return { error: r.error };
+  if ("files" in r) return { files: r.files.map((f) => ({ ...f, original: f.original ?? from, detail: f.detail ?? r.note })) };
+  for (const k of ["image", "audio", "video", "pdf"] as const) if (k in r) { const x = r as { name: string; note?: string } & Record<typeof k, Blob>; return { files: [{ name: x.name, blob: x[k], original: from, detail: x.note }] }; }
+  if ("svg" in r) return { files: [{ name: r.name ?? `${from.name.replace(/\.[^.]+$/, "")}.svg`, blob: new Blob([r.svg], { type: "image/svg+xml" }), original: from }] };
+  if ("parts" in r) {
+    // A sound or picture with a preview beside it (a waveform drawing): the batch keeps the sound or picture.
+    const err = r.parts.find((p) => typeof p === "object" && "error" in p) as { error: string } | undefined;
+    if (err) return { error: err.error };
+    const media = r.parts.filter((p) => typeof p === "object" && ["image", "audio", "video", "pdf", "files"].some((k) => k in p));
+    const all = (media.length ? media : r.parts).map((p) => filesOf(p, from)).filter((x): x is { files: OutFile[] } => "files" in x);
+    return all.length ? { files: all.flatMap((x) => x.files) } : { error: "Nothing to save from this file." };
+  }
+  return { error: "This tool gives a result to read, not a file." };
+}
+
 export async function runKitTool(tool: KitTool, c: Ctx): Promise<Out> {
   if (!tool.run) return { error: "This tool has its own screen." };
   const ctx = { ...c, o: normalizeOpts(tool, c.o) };

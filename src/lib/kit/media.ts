@@ -1,6 +1,7 @@
-import { type KitTool, type Opt, type Out, type Vals, type Failure, why, fmt, sel, tog, nm, rg, wide, tx, ta, bytes, own, ratioOf } from "./types";
+import { type KitTool, type Opt, type Out, type Vals, type Failure, batchify, why, fmt, sel, tog, nm, rg, wide, tx, ta, bytes, own, ratioOf } from "./types";
 import { AUDIO_FORMATS, type AudioFormatId } from "../formats";
 import { VIDEO_TOOLS, upgradeVideo } from "./video";
+import { LOUDNESS_PRESETS } from "./lib/loudness";
 import { decodeAudio, makeBuffer, wav, render, slice, peak, rms, db, gain, waveformSvg, fmtTime, parseTime, videoEl, seek, reencode, recorderMime } from "./lib/audio";
 
 // The sample rate written in the file (WAV, FLAC, Ogg Vorbis/Opus, MP3): the
@@ -42,6 +43,26 @@ const part = (b: AudioBuffer, from: unknown, to: unknown): AudioBuffer | string 
   return a > 0 || z < b.duration ? slice(b, a, Math.min(z, b.duration)) : b;
 };
 const join2 = (x: AudioBuffer, y: AudioBuffer) => { const out = makeBuffer(x.numberOfChannels, x.length + y.length, x.sampleRate); for (let c = 0; c < x.numberOfChannels; c++) { out.getChannelData(c).set(x.getChannelData(c)); out.getChannelData(c).set(y.getChannelData(Math.min(c, y.numberOfChannels - 1)), x.length); } return out; };
+// Optional clean-up on the way out: silent ends cut (below −50 dB), fades, then loudness.
+async function tidy(b: AudioBuffer, o: Vals): Promise<AudioBuffer> {
+  if (o.trimEnds) {
+    const th = 10 ** (-50 / 20), loud = (i: number) => { for (let c = 0; c < b.numberOfChannels; c++) if (Math.abs(b.getChannelData(c)[i]) > th) return true; return false; };
+    let a = 0, z = b.length - 1;
+    while (a < z && !loud(a)) a++;
+    while (z > a && !loud(z)) z--;
+    const pad = Math.round(b.sampleRate * 0.05);
+    if (a > pad || z < b.length - 1 - pad) b = slice(b, Math.max(0, a - pad) / b.sampleRate, Math.min(b.length, z + pad) / b.sampleRate);
+  }
+  const fi = Math.min(+(o.fin ?? 0), b.duration / 2), fo = Math.min(+(o.fout ?? 0), b.duration / 2);
+  if (fi > 0 || fo > 0) gain(b, (t) => Math.min(1, fi ? t / fi : 1, fo ? (b.duration - t) / fo : 1));
+  if (o.norm === "peak") { const p1 = peak(b); if (p1 > 1e-6) gain(b, () => 0.891 / p1); }
+  else if (o.norm && o.norm !== "none") {
+    const { toLoudness } = await import("./lib/loudness");
+    const want = LOUDNESS_PRESETS.find((x) => x[0] === o.norm)?.[2] ?? +o.norm, tp = LOUDNESS_PRESETS.find((x) => x[0] === o.norm)?.[3] ?? -1;
+    if (Number.isFinite(want)) await toLoudness(b, want, tp);
+  }
+  return b;
+}
 // The finished sound in the format asked for (WAV by default), named after it.
 const audioOut = async (buf: AudioBuffer, name: string, o: Vals = {}, note?: string): Promise<Out> => {
   const f: AudioFormatId = AUDIO_FORMATS[o.afmt as AudioFormatId] ? (o.afmt as AudioFormatId) : "wav";
@@ -169,8 +190,17 @@ export const MEDIA_TOOLS: KitTool[] = [
     });
     return audioOut(out, "joined", o);
   } }),
-  me({ slug: "change-audio-volume", name: "Change Volume / Normalize Audio", desc: "Make audio louder or quieter, or normalise to a peak level", keywords: "volume booster normalize louder", accept: AUDIO, opts: [sel("mode", "Mode", [["normalize", "Normalise peak"], ["gain", "Change by dB"]]), { ...rg("target", "Peak level", -1, -20, 0, 0.5, "dBFS"), when: { key: "mode", is: ["normalize"] } }, { ...rg("db", "Change", 6, -30, 30, 0.5, "dB"), when: { key: "mode", is: ["gain"] } }, tog("limit", "Prevent clipping", true), ...bitsOpt], run: async ({ files, o }) => {
+  me({ slug: "change-audio-volume", name: "Change Volume / Normalize Audio", desc: "Make audio louder or quieter: to a loudness target in LUFS (Spotify, Apple, broadcast), to a peak level, or by dB, with a true-peak limiter", keywords: "volume booster normalize louder lufs loudness normalization ebu r128 -14 lufs", accept: AUDIO, opts: [sel("mode", "Mode", [["lufs", "Loudness target (LUFS)"], ["normalize", "Normalise peak"], ["gain", "Change by dB"]], "lufs"), { ...own(sel("preset", "Target", LOUDNESS_PRESETS.map(([id, l]) => [id, l] as [string, string]), "spotify"), { kind: "number", min: -40, max: -5, step: 0.5, unit: "LUFS", default: "-18" }), when: { key: "mode", is: ["lufs"] } } as Opt, { ...rg("tp", "Peak ceiling", -1, -6, 0, 0.1, "dBTP"), when: { key: "mode", is: ["lufs"] }, help: "Peaks that would pass this are held down by a limiter, measured between samples (true peak) as streaming services do." } as Opt, { ...rg("target", "Peak level", -1, -20, 0, 0.5, "dBFS"), when: { key: "mode", is: ["normalize"] } }, { ...rg("db", "Change", 6, -30, 30, 0.5, "dB"), when: { key: "mode", is: ["gain"] } }, { ...tog("limit", "Prevent clipping", true), when: { key: "mode", is: ["normalize", "gain"] } } as Opt, ...bitsOpt], run: async ({ files, o }) => {
     const b = await decodeAudio(files[0]), p0 = peak(b);
+    if (o.mode === "lufs") {
+      const { toLoudness } = await import("./lib/loudness");
+      const want = LOUDNESS_PRESETS.find((x) => x[0] === o.preset)?.[2] ?? +o.preset;
+      if (!Number.isFinite(want)) return { error: "Write the target like −16." };
+      const { before, after, limited } = await toLoudness(b, want, +o.tp);
+      if (!Number.isFinite(before.integrated)) return { error: "This recording is silent (below −70 LUFS), so there's no loudness to set." };
+      const missed = Math.abs(after.integrated - want) > 0.5 ? ` · ${fmt(want, 1)} LUFS can't be reached with peaks under ${fmt(+o.tp, 1)} dBTP without distorting: raise the ceiling or pick a quieter target` : "";
+      return audioOut(b, `${base(files[0].name)}-${fmt(want, 1)}LUFS`, o, `Loudness ${fmt(before.integrated, 1)} → ${fmt(after.integrated, 1)} LUFS · true peak ${fmt(db(before.truePeak), 1)} → ${fmt(db(after.truePeak), 1)} dBTP${limited ? ` · limiter worked on ${fmt(limited * 100, 1)}% of the sound` : ""}${missed}`);
+    }
     let k = o.mode === "normalize" ? 10 ** (+o.target / 20) / Math.max(1e-6, p0) : 10 ** (+o.db / 20);
     if (o.limit && p0 * k > 0.999) k = 0.999 / p0;
     gain(b, () => k);
@@ -193,7 +223,7 @@ export const MEDIA_TOOLS: KitTool[] = [
       onFile?.(files[i], { state: "working" });
       try {
         const b = await decodeAudio(files[i]);
-        const r = await render(b, { rate: o.rate === "keep" ? undefined : +o.rate, channels: o.ch === "keep" ? undefined : +o.ch });
+        const r = await tidy(await render(b, { rate: o.rate === "keep" ? undefined : +o.rate, channels: o.ch === "keep" ? undefined : +o.ch }), o);
         const out = await audioOut(r, base(files[i].name), o);
         if (files.length === 1) return out;
         if (typeof out === "object" && "error" in out) return out;
@@ -226,9 +256,14 @@ export const MEDIA_TOOLS: KitTool[] = [
     for (let c = 0; c < b.numberOfChannels; c++) { const src = b.getChannelData(c), dst = out.getChannelData(c); let p = 0; for (const [s0, e] of segs) { const part = src.subarray(s0 * win, Math.min(b.length, e * win)); dst.set(part, p); p += part.length; } }
     return audioOut(out, `${base(files[0].name)}-tight`, o, `${fmtTime(b.duration)} → ${fmtTime(out.duration)} (${fmt((1 - out.duration / b.duration) * 100, 0)}% shorter)`);
   } }),
-  me({ slug: "audio-info", name: "Audio Info and Loudness", desc: "Duration, sample rate, channels, peak, RMS and a waveform", accept: AUDIO, run: async ({ files }) => {
+  me({ slug: "audio-info", name: "Audio Info and Loudness", desc: "Duration, sample rate, channels, loudness in LUFS, true peak, loudness range, clipping and a waveform", keywords: "lufs meter loudness meter true peak lra", accept: AUDIO, run: async ({ files }) => {
     const b = await decodeAudio(files[0]), p = peak(b), r = rms(b), own = await fileRate(files[0]);
-    return { parts: [{ stats: [["Duration", fmtTime(b.duration)], ["Sample rate", own ? `${fmt(own, 0)} Hz` : `${fmt(b.sampleRate, 0)} Hz (as decoded)`], ["Channels", b.numberOfChannels === 1 ? "Mono" : b.numberOfChannels === 2 ? "Stereo" : b.numberOfChannels], ["File size", bytes(files[0].size)], ["Average bitrate", `${fmt((files[0].size * 8) / b.duration / 1000, 0)} kbps`], ["Peak", `${fmt(db(p), 1)} dBFS${p >= 0.999 ? " (clipping)" : ""}`], ["RMS loudness", `${fmt(db(r), 1)} dBFS`], ["Crest factor", `${fmt(db(p) - db(r), 1)} dB`]] }, { svg: waveformSvg(b, 1200, 180), name: "waveform.svg" }] };
+    const { measure } = await import("./lib/loudness"), L = await measure(b);
+    const lu = (x: number) => (Number.isFinite(x) ? `${fmt(x, 1)} LUFS` : "Silent");
+    return { parts: [{ stats: [["Duration", fmtTime(b.duration)], ["Sample rate", own ? `${fmt(own, 0)} Hz` : `${fmt(b.sampleRate, 0)} Hz (as decoded)`], ["Channels", b.numberOfChannels === 1 ? "Mono" : b.numberOfChannels === 2 ? "Stereo" : b.numberOfChannels], ["File size", bytes(files[0].size)], ["Average bitrate", `${fmt((files[0].size * 8) / b.duration / 1000, 0)} kbps`],
+      ["Integrated loudness", lu(L.integrated)], ["Loudness range (LRA)", `${fmt(L.range, 1)} LU`], ["Short-term max", lu(L.shortMax)], ["Momentary max", lu(L.momentaryMax)], ["True peak", `${fmt(db(L.truePeak), 1)} dBTP${L.truePeak > 10 ** (-1 / 20) ? " (over −1: streaming services may turn it down or it may distort)" : ""}`],
+      ["Sample peak", `${fmt(db(p), 1)} dBFS${p >= 0.999 ? " (clipping)" : ""}`], ["Clipped samples", L.clipped ? fmt(L.clipped, 0) : "None"], ["RMS level", `${fmt(db(r), 1)} dBFS`], ["Crest factor", `${fmt(db(p) - db(r), 1)} dB`], ["Peak to loudness (PLR)", Number.isFinite(L.integrated) ? `${fmt(db(L.truePeak) - L.integrated, 1)} LU` : "—"],
+      ["Spotify / YouTube (−14)", Number.isFinite(L.integrated) ? (L.integrated > -14 ? `Turned down ${fmt(L.integrated + 14, 1)} dB` : `${fmt(-14 - L.integrated, 1)} dB quieter than their target`) : "—"]] }, { svg: waveformSvg(b, 1200, 180), name: "waveform.svg" }] };
   } }),
   me({ slug: "waveform-generator", name: "Waveform Image Generator", desc: "A clean waveform image of any audio, for podcasts and posts", accept: AUDIO, opts: [sel("style", "Style", [["bars", "Rounded bars"], ["wave", "Solid wave"]]), nm("bars", "Bars", 90, 10, 400), nm("w", "Width", 1200, 200, 4000, 1, "px"), nm("h", "Height", 300, 40, 2000, 1, "px"), { key: "c", label: "Colour", type: "color", default: "#7c3aed" }, { key: "bg", label: "Background", type: "color", default: "#ffffff" }, tog("trans", "Transparent background")], run: async ({ files, o }) => { const b = await decodeAudio(files[0]); return { svg: waveformSvg(b, +o.w, +o.h, String(o.c), o.trans ? "none" : String(o.bg), o.style === "bars" ? +o.bars : 0), name: `${base(files[0].name)}-waveform.svg` }; } }),
   me({ slug: "ringtone-maker", name: "Ringtone Maker", desc: "Cut a ringtone or alert sound with fades and even loudness, ready for any phone", accept: AUDIO, opts: [tx("from", "Start (m:ss)", "0:00"), wide(rg("len", "Length", 30, 1, 40, 1, "s"), 1, 120), rg("fin", "Fade in", 1, 0, 10, 0.5, "s"), rg("fout", "Fade out", 2, 0, 10, 0.5, "s"), tog("norm", "Make it loud and even (normalise to −1 dB)", true), sel("ch", "Channels", [["keep", "Keep"], ["1", "Mono (smaller file)"]]), ...bitsOpt], run: async ({ files, o }) => {
@@ -413,10 +448,25 @@ export const MEDIA_TOOLS: KitTool[] = [
 
 // Tools that make sound from nothing (or cut it without their own format choice) get the same "Save as".
 for (const t of MEDIA_TOOLS) if (["tone-generator", "noise-generator", "frequency-sweep", "binaural-beats", "dtmf-generator", "remove-silence"].includes(t.slug) && !t.opts?.some((x) => x.key === "afmt")) t.opts = [...(t.opts ?? []), ...bitsOpt];
-// The converter also writes song details.
+// Every tool that saves sound can write song details into the formats that carry them.
+for (const t of MEDIA_TOOLS) if (t.opts?.some((x) => x.key === "afmt") && !t.opts.some((x) => x.key === "t_title")) t.opts = [...t.opts, ...tagOpts];
+// The converter can also tidy as it converts: even loudness, silent ends cut, fades.
 const conv = MEDIA_TOOLS.find((t) => t.slug === "audio-converter");
-if (conv) conv.opts = [...(conv.opts ?? []), ...tagOpts];
+if (conv) {
+  const at = (conv.opts ?? []).findIndex((x) => x.key === "afmt");
+  const extra: Opt[] = [
+    { ...own(sel("norm", "Even out loudness", [["none", "No"], ["peak", "Peak to −1 dB"], ...LOUDNESS_PRESETS.map(([id, l]) => [id, l] as [string, string])], "none"), { kind: "number", min: -40, max: -5, step: 0.5, unit: "LUFS", default: "-18" }), group: "Tidy" } as Opt,
+    { ...tog("trimEnds", "Cut silence at the start and end", false), group: "Tidy" } as Opt,
+    { ...rg("fin", "Fade in", 0, 0, 10, 0.1, "s"), group: "Tidy" } as Opt,
+    { ...rg("fout", "Fade out", 0, 0, 10, 0.1, "s"), group: "Tidy" } as Opt,
+  ];
+  conv.opts = [...(conv.opts ?? []).slice(0, at), ...extra, ...(conv.opts ?? []).slice(at)];
+}
 
 // Video on the WebCodecs engine: new tools, and the older ones moved onto it.
 MEDIA_TOOLS.push(...VIDEO_TOOLS);
 upgradeVideo(MEDIA_TOOLS);
+// One-file tools take many files: each is done on its own with the same settings.
+const BATCH = new Set(["audio-trimmer", "change-audio-volume", "audio-speed-changer", "reverse-audio", "remove-silence", "ringtone-maker", "audio-tempo-changer", "audio-pitch-changer", "audio-fade", "stereo-to-mono", "extract-audio-from-video", "video-to-mp3", "waveform-generator", "audio-spectrogram",
+  "video-to-gif", "video-thumbnail", "video-trimmer", "mute-video", "rotate-video", "video-speed-changer", "add-text-to-video", "video-crop", "video-contact-sheet", "reverse-video", "loop-video", "stabilize-video"]);
+MEDIA_TOOLS.forEach((t, i) => { if (BATCH.has(t.slug)) MEDIA_TOOLS[i] = batchify(t, `${t.slug}.zip`); });

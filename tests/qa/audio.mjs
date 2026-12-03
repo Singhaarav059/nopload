@@ -1,0 +1,93 @@
+// Audio tools end to end in a real browser, checked by ffmpeg: loudness targets
+// land where asked (ffmpeg's EBU R128 meter as the referee), Audio Info agrees
+// with it, true peak stays under the ceiling, song details are written, the
+// converter's tidy options work, and one-file tools take a batch.
+//
+//   BASE_URL=http://localhost:3000 node tests/qa/audio.mjs [--browsers chromium] [--only <case regex>]
+//
+// Sounds are made by ffmpeg in a temp folder of their own. Results:
+// tests/qa/.results/audio-<browser>.json.
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { arg, base, engines, ensureServer, launch, must, recorder } from "./lib/common.mjs";
+import { bundleKit } from "./lib/bundle.mjs";
+
+const only = arg("only") ? new RegExp(arg("only")) : null;
+const server = await ensureServer();
+const code = await bundleKit();
+const R = recorder("audio");
+const FX = mkdtempSync(join(tmpdir(), "qa-audio-"));
+const ff = (...a) => execFileSync("ffmpeg", ["-v", "error", "-y", ...a]);
+// Pink noise at about −30 LUFS with a loud click (sample peak near full scale), music-like tone, speech-like bursts with silence.
+ff("-f", "lavfi", "-i", "anoisesrc=color=pink:amplitude=0.05:duration=8:sample_rate=48000", "-ac", "2", join(FX, "quiet.wav"));
+ff("-f", "lavfi", "-i", "sine=frequency=440:duration=6:sample_rate=44100", "-af", "volume=0.9", "-ac", "2", "-c:a", "libmp3lame", "-b:a", "192k", join(FX, "tone.mp3"));
+ff("-f", "lavfi", "-i", "anoisesrc=color=white:amplitude=0.4:duration=6:sample_rate=48000", "-af", "volume='if(lt(mod(t,2),1),1,0)':eval=frame", join(FX, "bursts.wav"));
+// Quiet noise with a near-full-scale click every second: a loudness target pushes the clicks over the ceiling.
+ff("-f", "lavfi", "-i", "anoisesrc=color=pink:amplitude=0.03:duration=6:sample_rate=48000", "-af", "aeval='val(0)+if(lt(mod(t\\,1)\\,0.002)\\,0.95*sin(2*PI*3000*t)\\,0)'", "-ac", "2", join(FX, "spiky.wav"));
+ff("-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-f", "lavfi", "-i", "sine=frequency=300:duration=3:sample_rate=48000", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-filter_complex", "[0]atrim=0:1[a];[1]aformat=channel_layouts=stereo[b];[2]atrim=0:1.5[c];[a][b][c]concat=n=3:v=0:a=1", join(FX, "padded.wav"));
+
+const ebur = (p) => {
+  const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", p, "-af", "ebur128=peak=true", "-f", "null", "-"], { encoding: "utf8" });
+  const t = r.stderr.slice(r.stderr.lastIndexOf("Summary:"));
+  return { I: +t.match(/I:\s+(-?[\d.]+|-inf) LUFS/)[1], LRA: +t.match(/LRA:\s+(-?[\d.]+) LU/)[1], TP: +(t.match(/Peak:\s+(-?[\d.]+|-inf) dBFS/)?.[1] ?? NaN) };
+};
+const probe = (buf, name) => {
+  const p = join(FX, `out-${Date.now()}-${name.replace(/[^\w.-]/g, "_")}`);
+  writeFileSync(p, buf);
+  try {
+    const j = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=format_name,duration:format_tags:stream=codec_name,channels,sample_rate", "-of", "json", p]).toString());
+    return { fmt: j.format.format_name, dur: +(+j.format.duration).toFixed(2), codec: j.streams[0]?.codec_name, ch: j.streams[0]?.channels, rate: +j.streams[0]?.sample_rate, tags: Object.fromEntries(Object.entries(j.format.tags ?? {}).map(([k, v]) => [k.toLowerCase(), v])), loud: ebur(p) };
+  } finally { rmSync(p, { force: true }); }
+};
+const near = (x, want, tol, what) => must(Math.abs(x - want) <= tol, `${what} ${x}, wanted ${want} ± ${tol}`);
+const stat = (r, k) => (r.stats ?? []).find(([a]) => a === k)?.[1];
+const ref = ebur(join(FX, "quiet.wav"));
+
+const CASES = [
+  ["info agrees with ffmpeg", "audio-info", ["quiet.wav"], {}, (r) => { near(parseFloat(stat(r, "Integrated loudness")), ref.I, 0.3, "integrated"); near(parseFloat(stat(r, "Loudness range (LRA)")), ref.LRA, 1, "LRA"); }],
+  ["info true peak agrees with ffmpeg", "audio-info", ["spiky.wav"], {}, (r) => near(parseFloat(stat(r, "True peak")), ebur(join(FX, "spiky.wav")).TP, 0.3, "true peak")],
+  ["info on silence-padded tone", "audio-info", ["padded.wav"], {}, (r) => must(/LUFS/.test(stat(r, "Integrated loudness")), stat(r, "Integrated loudness"))],
+  ["volume to −14 LUFS", "change-audio-volume", ["quiet.wav"], { mode: "lufs", preset: "spotify", afmt: "wav" }, (r, p) => { near(p[0].loud.I, -14, 0.5, "integrated"); must(p[0].loud.TP <= -0.7, `true peak ${p[0].loud.TP}`); must(/→ -1[34](\.\d)? LUFS/.test(r.note ?? ""), r.note); }],
+  ["volume to −23 LUFS (EBU)", "change-audio-volume", ["tone.mp3"], { mode: "lufs", preset: "ebu", afmt: "flac" }, (r, p) => { near(p[0].loud.I, -23, 0.5, "integrated"); must(p[0].codec === "flac", p[0].codec); }],
+  ["volume to −14 with limiter", "change-audio-volume", ["spiky.wav"], { mode: "lufs", preset: "spotify", tp: -1, afmt: "wav" }, (r, p) => { must(p[0].loud.TP <= -0.7, `true peak ${p[0].loud.TP}`); must(/limiter/.test(r.note ?? ""), r.note); near(p[0].loud.I, -14, 0.6, "integrated after make-up gain"); }],
+  ["volume target out of reach says so", "change-audio-volume", ["spiky.wav"], { mode: "lufs", preset: "-5", tp: -6, afmt: "wav" }, (r, p) => { must(p[0].loud.TP <= -5.6, `true peak ${p[0].loud.TP}`); must(/can't be reached|→ -5(\.\d)? LUFS/.test(r.note ?? ""), r.note); }],
+  ["volume peak mode kept", "change-audio-volume", ["quiet.wav"], { mode: "normalize", target: -3, afmt: "wav" }, (r) => must(/→ -3(\.0)? dBFS/.test(r.note ?? ""), r.note)],
+  ["volume batch of 3", "change-audio-volume", ["quiet.wav", "tone.mp3", "bursts.wav"], { mode: "lufs", preset: "apple", afmt: "flac" }, (r, p) => { must(r.files.length === 3, `files ${r.files.length}`); p.forEach((x, i) => near(x.loud.I, -16, 0.7, `integrated ${r.files[i].name}`)); }],
+  ["converter tidy: trim ends + fades + −16", "audio-converter", ["padded.wav"], { afmt: "wav", trimEnds: true, fin: 0.5, fout: 0.5, norm: "apple" }, (r, p) => { near(p[0].dur, 3.1, 0.15, "length after cutting silent ends"); near(p[0].loud.I, -16, 0.6, "integrated"); }],
+  ["tags on trimmer mp3", "audio-trimmer", ["tone.mp3"], { from: "1", to: "3", afmt: "mp3", t_title: "Café ☕", t_artist: "Nopload QA" }, (r, p) => { must(p[0].tags.title === "Café ☕" && p[0].tags.artist === "Nopload QA", JSON.stringify(p[0].tags)); near(p[0].dur, 2, 0.1, "length"); }],
+  ["tags on ringtone m4a", "ringtone-maker", ["tone.mp3"], { len: 4, afmt: "m4a", t_title: "Ring" }, (r, p) => { must(p[0].tags.title === "Ring", JSON.stringify(p[0].tags)); must(r.files?.[0]?.name.endsWith(".m4r") ?? false, r.files?.[0]?.name); }],
+  ["fade batch keeps names apart", "audio-fade", ["tone.mp3", "tone.mp3"], { afmt: "wav" }, (r) => { must(r.files.length === 2, `files ${r.files.length}`); must(r.files[0].name !== r.files[1].name, r.files.map((f) => f.name).join(", ")); }],
+  ["batch: one bad file named, rest done", "audio-trimmer", ["tone.mp3", "notsound.mp3", "quiet.wav"], { from: "0", to: "2", afmt: "wav" }, (r) => { must(r.files.length === 2, `files ${r.files.length}`); must((r.failed ?? []).some((f) => f.name === "notsound.mp3"), JSON.stringify(r.failed)); }],
+];
+writeFileSync(join(FX, "notsound.mp3"), "this is not sound");
+
+for (const engine of engines()) {
+  const browser = await launch(engine);
+  const ctx = await browser.newContext({ bypassCSP: true });
+  await ctx.route("**/*", async (r) => {
+    const u = new URL(r.request().url());
+    if (u.pathname === "/__qa/harness") return r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset=utf-8><title>qa</title><body></body>" });
+    if (u.pathname.startsWith("/__qa/fx/")) { const p = join(FX, decodeURIComponent(u.pathname.slice(9))); return existsSync(p) ? r.fulfill({ body: readFileSync(p) }) : r.fulfill({ status: 404, body: "missing" }); }
+    return r.continue();
+  });
+  const page = await ctx.newPage();
+  await page.goto(base + "/__qa/harness");
+  await page.addScriptTag({ content: code });
+  await page.waitForFunction(() => !!window.QA);
+  for (const [name, slug, files, o, check] of CASES) {
+    if (only && !only.test(name)) continue;
+    await R.test(engine, name, async () => {
+      const r = await page.evaluate(([s, spec]) => window.QA.blobs(s, spec), [slug, { files, o }]);
+      if (process.env.QA_DEBUG) console.log(name, r.error ?? r.note, r.stats ?? "");
+      const p = (r.files ?? []).map((f) => probe(Buffer.from(f.b64, "base64"), f.name));
+      check(r, p);
+      return r.error ? `says: ${r.error.slice(0, 90)}` : r.stats ? `${stat(r, "Integrated loudness")} (ffmpeg ${ref.I}) · LRA ${stat(r, "Loudness range (LRA)")}` : `${r.files.length} file(s) · ${p.map((x) => `${x.codec} ${x.dur}s ${x.loud.I} LUFS TP ${x.loud.TP}`).join(" | ")}`;
+    });
+  }
+  await browser.close();
+}
+rmSync(FX, { recursive: true, force: true });
+process.exitCode = R.finish() ? 1 : 0;
+server?.kill();
