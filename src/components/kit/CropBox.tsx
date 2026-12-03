@@ -100,7 +100,8 @@ export function CropBox({ file, spec, o, setO, many }: { file: File; spec: BoxSp
     commit(fit(r, k === "x" || k === "y" ? "move" : k === "w" ? "e" : "s", set));
   };
 
-  if (err) return <p className="text-[13px] text-muted">Crop box: {err}</p>;
+  const noun = spec.noun ?? "crop box";
+  if (err) return <p className="text-[13px] text-muted">{noun[0].toUpperCase()}{noun.slice(1)}: {err}</p>;
   if (!img || !box) return <div className="grid h-40 place-items-center rounded-lg border border-line text-[13px] text-muted">Opening the picture…</div>;
   const pc = (v: number, of: number) => `${(v / of) * 100}%`;
   const r = { left: pc(box.x, img.W), top: pc(box.y, img.H), width: pc(box.w, img.W), height: pc(box.h, img.H) };
@@ -113,7 +114,7 @@ export function CropBox({ file, spec, o, setO, many }: { file: File; spec: BoxSp
             <img src={img.url} alt="" draggable={false} className="absolute inset-0 h-full w-full" />
             <div className="absolute" style={{ ...r, boxShadow: "0 0 0 9999px rgb(0 0 0 / .5)" }} />
           </div>
-          <div className="absolute cursor-move outline-none focus-visible:ring-2 focus-visible:ring-brand" style={r} onPointerDown={down} data-grab="move" tabIndex={0} role="group" aria-label={`Crop box, ${Math.round(box.w)} × ${Math.round(box.h)} px at ${Math.round(box.x)}, ${Math.round(box.y)}. Arrow keys move it.`} onKeyDown={key} data-crop-box>
+          <div className="absolute cursor-move outline-none focus-visible:ring-2 focus-visible:ring-brand" style={r} onPointerDown={down} data-grab="move" tabIndex={0} role="group" aria-label={`${noun[0].toUpperCase()}${noun.slice(1)}, ${Math.round(box.w)} × ${Math.round(box.h)} px at ${Math.round(box.x)}, ${Math.round(box.y)}. Arrow keys move it.`} onKeyDown={key} data-crop-box>
             <div className="pointer-events-none absolute inset-0 border border-white/90" />
             <div className="pointer-events-none absolute inset-x-0 top-1/3 border-t border-white/40" /><div className="pointer-events-none absolute inset-x-0 top-2/3 border-t border-white/40" />
             <div className="pointer-events-none absolute inset-y-0 left-1/3 border-l border-white/40" /><div className="pointer-events-none absolute inset-y-0 left-2/3 border-l border-white/40" />
@@ -137,7 +138,7 @@ export function CropBox({ file, spec, o, setO, many }: { file: File; spec: BoxSp
         <span>px of {img.W} × {img.H}{ratio ? ` · shape kept` : ""}</span>
         <button type="button" className="btn btn-sm ms-auto" onClick={() => setO((c) => ({ ...c, [spec.x]: 0, [spec.y]: 0, [spec.w]: 100, [spec.h]: 100 }))} data-crop-reset>Whole picture</button>
       </div>
-      {many && <p className="text-[12px] text-muted">The box is shown on the first picture; the same area (in percent) is cropped from every picture.</p>}
+      {many && <p className="text-[12px] text-muted">The box is shown on the first picture; the same area (in percent) is used on every picture.</p>}
     </div>
   );
 }

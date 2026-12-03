@@ -23,6 +23,23 @@ const ff = (...a) => execFileSync("ffmpeg", ["-v", "error", "-y", ...a]);
 ff("-f", "lavfi", "-i", "testsrc2=size=1200x800:duration=1", "-frames:v", "1", join(FX, "wide.png"));
 ff("-f", "lavfi", "-i", "testsrc2=size=600x900:duration=1", "-frames:v", "1", "-q:v", "3", join(FX, "tall.jpg"));
 ff("-f", "lavfi", "-i", "testsrc2=size=320x200:duration=1", "-frames:v", "1", join(FX, "small.bmp"));
+// A JPEG that says 200 DPI (JFIF density), and a WebP (no DPI field) made by copying the PNG's pixels into a lossless WebP is not possible here, so a tiny real WebP header stands in.
+{ const j = readFileSync(join(FX, "tall.jpg")); const b = Buffer.from(j); if (b[2] === 0xff && b[3] === 0xe0) { b[13] = 1; b.writeUInt16BE(200, 14); b.writeUInt16BE(200, 16); } writeFileSync(join(FX, "dpi200.jpg"), b); }
+// A 10-frame, 1-second animated GIF.
+ff("-f", "lavfi", "-i", "testsrc2=size=160x120:rate=10:duration=1", "-loop", "0", join(FX, "anim.gif"));
+// A photo with a Display P3 profile and a GPS position (made with Pillow; macOS has the profile).
+const P3 = "/System/Library/ColorSync/Profiles/Display P3.icc";
+try { execFileSync("python3", ["-c", `
+import sys
+from PIL import Image
+im = Image.new("RGB", (64, 48), (200, 40, 40))
+for x in range(32):
+    for y in range(48): im.putpixel((x, y), (30, 90, 200))
+ex = im.getexif(); ex[0x010f] = "QACam"
+g = ex.get_ifd(0x8825); g[1] = "N"; g[2] = (12.0, 58.0, 17.76); g[3] = "E"; g[4] = (77.0, 35.0, 40.56)
+icc = open(sys.argv[2], "rb").read() if sys.argv[2] else None
+im.save(sys.argv[1], "JPEG", exif=ex, icc_profile=icc, quality=95)`, join(FX, "gps.jpg"), existsSync(P3) ? P3 : ""]); } catch { /* no Pillow: the case below fails and says so */ }
+writeFileSync(join(FX, "small.webp"), Buffer.from("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==", "base64"));
 
 const size = (buf, name) => {
   const p = join(FX, `out-${Date.now()}-${name.replace(/[^\w.-]/g, "_")}`);
@@ -32,6 +49,15 @@ const size = (buf, name) => {
     return { w: j.streams[0].width, h: j.streams[0].height, codec: j.streams[0].codec_name };
   } finally { rmSync(p, { force: true }); }
 };
+const anim = (buf, name) => {
+  const p = join(FX, `anim-${Date.now()}-${name.replace(/[^\w.-]/g, "_")}`);
+  writeFileSync(p, buf);
+  try {
+    const j = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-count_frames", "-show_entries", "stream=codec_name,width,height,nb_read_frames:format=duration", "-of", "json", p]).toString());
+    return { codec: j.streams[0].codec_name, w: j.streams[0].width, h: j.streams[0].height, frames: +j.streams[0].nb_read_frames, dur: +(+j.format.duration).toFixed(2) };
+  } finally { rmSync(p, { force: true }); }
+};
+const loopsOf = (b) => { const i = b.indexOf("NETSCAPE2.0"); return i < 0 ? "none" : b.readUInt16LE(i + 13); };
 const near = (x, want, tol, what) => must(Math.abs(x - want) <= tol, `${what} ${x}, wanted ${want} ± ${tol}`);
 // Pixels per inch a PNG says it prints at (pHYs chunk), or a JPEG's JFIF density.
 const dpiOf = (b) => { const i = b.indexOf("pHYs"); if (i > 0) return Math.round(b.readUInt32BE(i + 4) * 0.0254); if (b[0] === 0xff && b[6] === 0x4a && b[13] === 1) return b.readUInt16BE(14); return 0; };
@@ -40,7 +66,8 @@ const psnr = (buf, src, w, h, flags) => {
   const a = join(FX, `psnr-${Date.now()}.png`);
   writeFileSync(a, buf);
   try {
-    return spawnSync("ffmpeg", ["-hide_banner", "-i", a, "-i", join(FX, src), "-lavfi", `[1]scale=${w}:${h}:flags=${flags},format=rgb24[r];[0]format=rgb24[o];[o][r]psnr`, "-f", "null", "-"], { encoding: "utf8" }).stderr;
+    const vf = w ? `scale=${w}:${h}:flags=${flags}` : flags;
+    return spawnSync("ffmpeg", ["-hide_banner", "-i", a, "-i", join(FX, src), "-lavfi", `[1]${vf},format=rgb24[r];[0]format=rgb24[o];[o][r]psnr`, "-f", "null", "-"], { encoding: "utf8" }).stderr;
   } finally { rmSync(a, { force: true }); }
 };
 const psnrDb = (t) => +(t.match(/average:([\d.]+|inf)/)?.[1]?.replace("inf", "99") ?? 0);
@@ -64,6 +91,60 @@ const CASES = [
   ["resize @1x @2x @3x", "image-resizer", ["wide.png"], { mode: "set", setKind: "retina", base: 300, fmt: "webp" }, (r, p) => must(p.map((x) => x.w).join() === "300,600,900" && p[1].name === "wide@2x.webp", `${dims(p)} ${p.map((x) => x.name)}`)],
   ["resize round to 16", "image-resizer", ["wide.png"], { mode: "width", w: 1000, mult: 16 }, (r, p) => must(p[0].w === 1008 && p[0].h === 672, dims(p))],
   ["resize don't shrink", "image-resizer", ["small.bmp"], { mode: "width", w: 100, noDown: true }, (r, p) => must(p[0].w === 320, dims(p))],
+  // Compress to a size: under the target, inside a range, PNG by colours, exact pixel size, and a verdict per file.
+  ["to-KB JPG under 50", "compress-image-to-kb", ["wide.png"], { kb: 50, fmt: "jpeg" }, (r) => { must(r.files[0] ? true : false, "no file"); const n = Buffer.from(r.files[0].b64, "base64").length; must(n <= 50 * 1024 && n > 35 * 1024, `${n} bytes`); must(/✓ under 50\.0 KB/.test(r.note), r.note); return `${(n / 1024).toFixed(1)} KB · ${r.note}`; }],
+  ["to-KB range 20–50 exam size", "compress-image-to-kb", ["tall.jpg"], { kb: 50, minkb: 20, fmt: "jpeg", exw: 200, exh: 230 }, (r, p) => { const n = Buffer.from(r.files[0].b64, "base64").length; must(p[0].w === 200 && p[0].h === 230, dims(p)); must(n >= 20 * 1024 && n <= 50 * 1024 ? true : /✗ under the minimum/.test(r.note), `${n} bytes · ${r.note}`); return `${dims(p)} ${(n / 1024).toFixed(1)} KB · ${r.note}`; }],
+  ["to-KB minimum reached by enlarging", "compress-image-to-kb", ["small.bmp"], { kb: 120, minkb: 60, fmt: "jpeg" }, (r, p) => { const n = Buffer.from(r.files[0].b64, "base64").length; must(n >= 60 * 1024 && n <= 120 * 1024, `${n} bytes · ${r.note}`); must(/enlarged/.test(r.note) && /✓/.test(r.note), r.note); return `${dims(p)} ${(n / 1024).toFixed(1)} KB · ${r.note}`; }],
+  ["to-KB PNG by colours", "compress-image-to-kb", ["wide.png"], { kb: 40, fmt: "png" }, (r, p) => { const n = Buffer.from(r.files[0].b64, "base64").length; must(p[0].codec === "png" && n <= 40 * 1024, `${p[0].codec} ${n}`); must(/\d+ colours/.test(r.note), r.note); return `${dims(p)} ${(n / 1024).toFixed(1)} KB · ${r.note}`; }],
+  ["to-KB batch says how many in range", "compress-image-to-kb", ["wide.png", "tall.jpg"], { kb: 40, minkb: 10, fmt: "webp" }, (r) => must(/^2 of 2 in range/.test(r.note), r.note)],
+  ["to-KB JPG settings apply (4:2:0, baseline)", "compress-image-to-kb", ["tall.jpg"], { kb: 30, fmt: "jpeg", e_sub: "420", e_prog: false }, (r) => { const b = Buffer.from(r.files[0].b64, "base64"); must(b.length <= 30 * 1024, `${b.length}`); must(b.includes(Buffer.from([0xff, 0xc0])) && !b.includes(Buffer.from([0xff, 0xc2])), "not baseline"); return r.note; }],
+  ["to-KB minimum over target refused", "compress-image-to-kb", ["wide.png"], { kb: 20, minkb: 30 }, (r) => must(/more than the target/.test(r.error ?? ""), r.error)],
+  // Rotate: right angles and flips match ffmpeg pixel for pixel; straighten crops the corners away.
+  ["rotate 90 right", "rotate-image", ["wide.png"], { a: "90" }, (r, p) => { must(p[0].w === 800 && p[0].h === 1200, dims(p)); const db = psnrDb(psnr(p[0].buf, "wide.png", 0, 0, "transpose=1")); must(db > 40, `vs ffmpeg ${db} dB`); return `${dims(p)} · ${db} dB`; }],
+  ["rotate 90 + mirror", "rotate-image", ["wide.png"], { a: "90", flip: "h" }, (r, p) => { const db = psnrDb(psnr(p[0].buf, "wide.png", 0, 0, "transpose=1,hflip")); must(db > 40, `vs ffmpeg ${db} dB`); return `${dims(p)} · ${db} dB`; }],
+  ["flip only, top to bottom", "rotate-image", ["wide.png"], { a: "0", flip: "v" }, (r, p) => { must(p[0].w === 1200 && p[0].h === 800, dims(p)); const db = psnrDb(psnr(p[0].buf, "wide.png", 0, 0, "vflip")); must(db > 40, `vs ffmpeg ${db} dB`); return `${dims(p)} · ${db} dB`; }],
+  ["straighten 10° crops corners", "rotate-image", ["wide.png"], { a: "custom", deg: 10, edge: "crop" }, (r, p) => { near(p[0].w, 1110, 1, "width"); near(p[0].h, 617, 1, "height"); }],
+  ["custom 30° see-through", "rotate-image", ["wide.png"], { a: "custom", deg: 30, edge: "clear" }, (r, p) => { near(p[0].w, 1439, 1, "width"); near(p[0].h, 1293, 1, "height"); }],
+  ["old fill switch still works", "rotate-image", ["wide.png"], { a: "custom", deg: 30, fill: true, bg: "#ff0000" }, (r, p) => near(p[0].w, 1439, 1, "width")],
+  // Passport photos: true size at the DPI asked, sheets, copies, file-size cap for forms.
+  ["passport 35×45 at 300", "passport-photo-maker", ["tall.jpg"], { size: "35x45", sheet: "single" }, (r, p) => { must(p[0].w === 413 && p[0].h === 531, dims(p)); must(dpiOf(p[0].buf) === 300, `dpi ${dpiOf(p[0].buf)}`); }],
+  ["passport typed 2x2in", "passport-photo-maker", ["tall.jpg"], { size: "2x2in", sheet: "single" }, (r, p) => must(p[0].w === 600 && p[0].h === 600, dims(p))],
+  ["passport Canada at 600 DPI", "passport-photo-maker", ["tall.jpg"], { size: "50x70", sheet: "single", dpi: "600" }, (r, p) => { must(p[0].w === 1181 && p[0].h === 1654, dims(p)); must(dpiOf(p[0].buf) === 600, `dpi ${dpiOf(p[0].buf)}`); }],
+  ["passport 5×7 sheet", "passport-photo-maker", ["tall.jpg"], { size: "35x45", sheet: "5x7" }, (r, p) => must(p[0].w === 2100 && p[0].h === 1500, dims(p))],
+  ["passport form cap 50 KB", "passport-photo-maker", ["tall.jpg"], { size: "35x45", sheet: "single", e_kb: 50 }, (r, p) => { const n = p[0].buf.length; must(n <= 50 * 1024 && p[0].w === 413, `${n} bytes ${dims(p)}`); return `${dims(p)} ${(n / 1024).toFixed(1)} KB`; }],
+  ["passport too big for sheet refused", "passport-photo-maker", ["tall.jpg"], { size: "200x200", sheet: "4x6" }, (r) => must(/doesn't fit on that sheet/.test(r.error ?? ""), r.error)],
+  // DPI: says what it was and what it prints at; set by DPI or by print width; pixels untouched.
+  ["DPI set 300 on a PNG", "change-image-dpi", ["wide.png"], { by: "dpi", dpi: "300" }, (r, p) => { must(dpiOf(p[0].buf) === 300 && p[0].w === 1200, `dpi ${dpiOf(p[0].buf)} ${dims(p)}`); const row = r.table?.rows?.[0] ?? []; must(String(row[4]) === "300" && /10\.2 cm/.test(String(row[5])), JSON.stringify(row)); return row.join(" | "); }],
+  ["DPI by print width 4 in", "change-image-dpi", ["tall.jpg"], { by: "width", pw: 4, unit: "in" }, (r, p) => { must(dpiOf(p[0].buf) === 150, `dpi ${dpiOf(p[0].buf)}`); return r.table?.rows?.[0]?.join(" | "); }],
+  ["DPI reads the old value", "change-image-dpi", ["dpi200.jpg"], { by: "dpi", dpi: "72" }, (r, p) => { const row = r.table?.rows?.[0] ?? []; must(String(row[2]) === "200" && dpiOf(p[0].buf) === 72, JSON.stringify(row)); return row.join(" | "); }],
+  ["DPI batch with a WebP named", "change-image-dpi", ["wide.png", "tall.jpg", "small.webp"], { by: "dpi", dpi: "150" }, (r, p) => { must(p.length === 2, `files ${p.length}`); must((r.failed ?? []).some((f) => f.name === "small.webp" && /WebP/.test(f.error)), JSON.stringify(r.failed)); }],
+  // Image Info: profile, GPS, every EXIF tag, main colours, fingerprint, JSON.
+  ["info reads profile, GPS, EXIF, colours", "image-info", ["gps.jpg"], {}, (r) => {
+    must(existsSync(join(FX, "gps.jpg")), "gps.jpg wasn't made (needs python3 with Pillow)");
+    const j = JSON.parse(r.text ?? "{}");
+    must(/P3/.test(j.colourProfile ?? "") || !existsSync(P3), `profile ${j.colourProfile}`);
+    must(j.gps && Math.abs(j.gps.lat - 12.9716) < 1e-3 && Math.abs(j.gps.lng - 77.5946) < 1e-3, JSON.stringify(j.gps));
+    must(j.exif?.Make === "QACam", JSON.stringify(j.exif));
+    // The red and blue halves, colour-managed from Display P3 into sRGB, are the two main colours.
+    const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+    const top = (j.mainColours ?? []).slice(0, 2).map(rgb);
+    must(top.some(([r, g, b]) => r > 180 && g < 80 && b < 80) && top.some(([r, , b]) => b > 180 && r < 60), JSON.stringify(j.mainColours));
+    must(/^[0-9a-f]{64}$/.test(j.sha256), j.sha256);
+    return `${j.colourProfile} · ${j.gps.lat.toFixed(4)}, ${j.gps.lng.toFixed(4)} · ${j.mainColours.join(" ")}`;
+  }],
+  // Animations: frames and timing survive every edit; GIF or video out.
+  ["gif resize to 80 wide", "gif-resizer", ["anim.gif"], { mode: "width", w: 80 }, (r, p) => { const a = anim(p[0].buf, "r.gif"); must(a.w === 80 && a.h === 60 && a.frames === 10, JSON.stringify(a)); near(a.dur, 1, 0.05, "length"); return JSON.stringify(a); }],
+  ["gif crop square", "gif-cropper", ["anim.gif"], { ratio: "1:1" }, (r, p) => { const a = anim(p[0].buf, "c.gif"); must(a.w === 120 && a.h === 120 && a.frames === 10, JSON.stringify(a)); }],
+  ["gif boomerang", "gif-reverse", ["anim.gif"], { how: "boomerang" }, (r, p) => { const a = anim(p[0].buf, "b.gif"); must(a.frames === 18, JSON.stringify(a)); }],
+  ["gif rotate 90 + mirror", "gif-rotate", ["anim.gif"], { a: "90", flip: "h" }, (r, p) => { const a = anim(p[0].buf, "o.gif"); must(a.w === 120 && a.h === 160 && a.frames === 10, JSON.stringify(a)); }],
+  ["gif optimise: every 2nd frame, 32 colours", "gif-optimizer", ["anim.gif"], { every: 2, colors: "32" }, (r, p) => { const a = anim(p[0].buf, "z.gif"); must(a.frames === 5, JSON.stringify(a)); near(a.dur, 1, 0.05, "length kept"); return `${JSON.stringify(a)} · ${r.note}`; }],
+  ["gif caption frames 3–6", "add-text-to-gif", ["anim.gif"], { text: "Hello", from: 3, to: 6 }, (r, p) => { const a = anim(p[0].buf, "t.gif"); must(a.frames === 10 && a.w === 160, JSON.stringify(a)); }],
+  ["gif to MP4 ×3", "gif-to-mp4", ["anim.gif"], { vloops: 3 }, (r, p) => { const a = anim(p[0].buf, "v.mp4"); must(a.codec === "h264" && a.w === 160 && a.h === 120, JSON.stringify(a)); near(a.dur, 3, 0.15, "length"); return JSON.stringify(a); }],
+  ["gif to WebM", "gif-to-mp4", ["anim.gif"], { afmt: "webm" }, (r, p) => { const a = anim(p[0].buf, "v.webm"); must(/vp8|vp9|av1/.test(a.codec), JSON.stringify(a)); }],
+  ["gif batch of 2 to video", "gif-to-mp4", ["anim.gif", "anim.gif"], {}, (r) => must(r.files.length === 2 && r.files[0].name !== r.files[1].name, r.files.map((f) => f.name).join())],
+  ["gif plays once (lossless)", "gif-loop-count", ["anim.gif"], { plays: "1" }, (r, p) => { must(loopsOf(p[0].buf) === "none", `loops ${loopsOf(p[0].buf)}`); const src = readFileSync(join(FX, "anim.gif")); must(src.length - p[0].buf.length === 19, `${src.length} → ${p[0].buf.length}`); }],
+  ["gif plays 3 times", "gif-loop-count", ["anim.gif"], { plays: "3" }, (r, p) => must(loopsOf(p[0].buf) === 2 && anim(p[0].buf, "l.gif").frames === 10, `loops ${loopsOf(p[0].buf)}`)],
+  ["gif once then forever round trip", "gif-loop-count", ["anim.gif"], { plays: "0" }, (r, p) => must(loopsOf(p[0].buf) === 0 && p[0].buf.equals(readFileSync(join(FX, "anim.gif"))), "not byte-identical")],
   // Narrow converters: the page's pair by default, any other format on request.
   ["jpg-to-png default is PNG", "jpg-to-png", ["tall.jpg"], {}, (r, p) => must(p[0].codec === "png" && r.files[0].name.endsWith(".png"), `${p[0].codec} ${r.files[0].name}`)],
   ["jpg-to-png to WebP", "jpg-to-png", ["tall.jpg"], { to: "webp", q: 0.7 }, (r, p) => must(p[0].codec === "webp" && r.files[0].name.endsWith(".webp"), `${p[0].codec} ${r.files[0].name}`)],
@@ -89,7 +170,7 @@ for (const engine of engines()) {
     if (only && !only.test(name)) continue;
     await R.test(engine, name, async () => {
       const r = await page.evaluate(([s, spec]) => window.QA.blobs(s, spec), [slug, { files, o }]);
-      must(!r.error, r.error);
+      must(!r.error || /refused/.test(name), r.error);
       const p = (r.files ?? []).filter((f) => !/\.html$/.test(f.name)).map((f) => ({ ...size(Buffer.from(f.b64, "base64"), f.name), name: f.name, buf: Buffer.from(f.b64, "base64") }));
       return check(r, p) ?? dims(p);
     });
@@ -137,6 +218,26 @@ for (const engine of engines()) {
       } finally { await c2.close(); }
     });
   }
+  if (!only || only.test("ui pixelate box")) await R.test(engine, "ui pixelate box", async () => {
+    const c2 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const pg = await c2.newPage();
+    try {
+      await pg.goto(`${base}/en/pixelate-image`, { waitUntil: "load" });
+      await pg.waitForSelector('[data-kit-tool="pixelate-image"]', { timeout: 30000 });
+      await pg.locator("[data-tray] input[type=file]").first().setInputFiles({ name: "wide.png", mimeType: "image/png", buffer: readFileSync(join(FX, "wide.png")) });
+      await pg.waitForTimeout(1500);
+      must(!(await pg.locator("[data-crop-box]").count()), "box shown before 'Only a box' is on");
+      await pg.locator("label", { hasText: /^Only a box/ }).first().click();
+      await pg.waitForSelector("[data-crop-box]", { timeout: 10000 });
+      const nums = await pg.$$eval("[data-crop-num]", (els) => els.map((e) => +e.value));
+      must(JSON.stringify(nums) === "[360,240,480,320]", `box ${nums}`);
+      await pg.locator("[data-crop-num=w]").fill("600");
+      await pg.waitForFunction(() => document.querySelector("[data-crop-num=w]")?.value === "600");
+      const label = await pg.locator("[data-crop-box]").getAttribute("aria-label");
+      must(/^Area to pixelate/.test(label ?? ""), label);
+      return `${nums} → w 600 · ${label}`;
+    } finally { await c2.close(); }
+  });
   for (const [label, vp] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 360, height: 740 }]]) {
     if (only && !only.test(`ui srcset ${label}`)) continue;
     await R.test(engine, `ui srcset ${label}`, async () => {

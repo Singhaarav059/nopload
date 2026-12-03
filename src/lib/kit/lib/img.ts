@@ -10,7 +10,14 @@ export type Fmt = "png" | "jpeg" | "webp" | "avif" | "jxl" | "tiff" | "gif" | "b
 export type Cv = OffscreenCanvas;
 export type G = OffscreenCanvasRenderingContext2D;
 
-export const canvas = (w: number, h: number): Cv => new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
+// Browsers can't draw pictures past 32,767 px a side or about 268 megapixels (phones
+// far less); asking for more fails with a blank canvas, so it's said plainly instead.
+export const MAX_SIDE = 32767, MAX_AREA = 268_000_000;
+export const canvas = (w: number, h: number): Cv => {
+  const W = Math.max(1, Math.round(w)), H = Math.max(1, Math.round(h));
+  if (!Number.isFinite(W * H) || W > MAX_SIDE || H > MAX_SIDE || W * H > MAX_AREA) throw new Error(`That would be ${Number.isFinite(W) ? W.toLocaleString("en") : "∞"} × ${Number.isFinite(H) ? H.toLocaleString("en") : "∞"} px (${Number.isFinite(W * H) ? Math.round((W * H) / 1e6).toLocaleString("en") : "∞"} megapixels): bigger than a browser can draw. Pick a smaller size.`);
+  return new OffscreenCanvas(W, H);
+};
 export const ctx = (c: Cv) => c.getContext("2d", { willReadFrequently: true }) as G;
 
 export async function decode(file: Blob): Promise<ImageBitmap> {
@@ -108,9 +115,20 @@ async function encodeOnly(c: Cv, fmt: Fmt, quality: number, mozjpeg: boolean, x:
 }
 
 // The best quality that fits in `maxBytes` (any lossy format), shrinking the picture only when even the lowest quality is too big.
-export async function encodeUnder(c: Cv, fmt: Fmt, maxBytes: number, x: EncOpts = {}): Promise<{ blob: Blob; quality: number; scale: number }> {
+export async function encodeUnder(c: Cv, fmt: Fmt, maxBytes: number, x: EncOpts = {}): Promise<{ blob: Blob; quality: number; scale: number; colors?: number }> {
   const y = { ...x, lossless: false };
   let cur = c, scale = 1;
+  // PNG has no quality: fewer colours first (256 down to 16, dithered), then fewer pixels.
+  if (fmt === "png") {
+    for (let round = 0; round < 8; round++) {
+      for (const colors of [0, 256, 128, 64, 32, 16]) {
+        const b = await encode(cur, "png", 1, true, { ...y, colors: colors || undefined, level: y.level ?? 3 });
+        if (b.size <= maxBytes) return { blob: b, quality: 1, scale, colors };
+      }
+      scale *= 0.8; cur = resample(c, c.width * scale, c.height * scale);
+    }
+    return { blob: await encode(cur, "png", 1, true, { ...y, colors: 16 }), quality: 1, scale, colors: 16 };
+  }
   for (let round = 0; round < 6; round++) {
     let lo = 0.05, hi = 0.95, best: Blob | null = null, bq = 0;
     for (let i = 0; i < 7; i++) { const q = (lo + hi) / 2, b = await encode(cur, fmt, q, true, y); if (b.size <= maxBytes) { best = b; bq = q; lo = q; } else hi = q; }

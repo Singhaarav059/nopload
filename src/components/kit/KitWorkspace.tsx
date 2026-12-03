@@ -236,7 +236,7 @@ function Generic({ tool }: { tool: KitTool }) {
           </div>
         )}
         {fileInput && <Tray tool={tool} files={files} setFiles={setFiles} status={status} onRetry={tool.input === "files" ? retry : undefined} />}
-        {fileInput && tool.box && files[0] && <CropBox key={trayId(files[0])} file={files[0]} spec={tool.box} o={o} setO={setO} many={files.length > 1} />}
+        {fileInput && tool.box && files[0] && (!tool.box.when || tool.box.when.is.includes(o[tool.box.when.key])) && <CropBox key={trayId(files[0])} file={files[0]} spec={tool.box} o={o} setO={setO} many={files.length > 1} />}
         {fileInput && tool.wave && files[0] && <WaveSelect key={trayId(files[0])} file={files[0]} spec={tool.wave} o={o} setO={setO} opts={tool.opts ?? []} many={files.length > 1} />}
         {busy && progress > 0 && progress < 1 && <Working family={tool.family} />}
         {busy && progress > 0 && progress < 1 && (

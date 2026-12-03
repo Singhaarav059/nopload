@@ -64,7 +64,8 @@ export type Out =
 // An input file a batch tool couldn't do, and why (the rest of the batch goes on).
 export type Failure = { name: string; error: string };
 // Settings a waveform drives: a part (from + to, or from + len), fades, or Remove Silence's pauses.
-export type BoxSpec = { x: string; y: string; w: string; h: string; ratio?: string; anchor?: string };
+// A box drawn on the first picture (Crop Image, Pixelate's area). `when` shows it only while a setting is on; `noun` names it.
+export type BoxSpec = { x: string; y: string; w: string; h: string; ratio?: string; anchor?: string; when?: { key: string; is: unknown[] }; noun?: string };
 export type WaveSpec = { from?: string; to?: string; len?: string; fin?: string; fout?: string; pauses?: boolean };
 
 // Why a file failed, in words: what went wrong, then the browser's own message if it adds anything.

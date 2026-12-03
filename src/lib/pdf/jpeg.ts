@@ -40,7 +40,16 @@ const getDecoder = () =>
 
 // `progressive` (default on) loads blurry-to-sharp. `sub`: 1 keeps all colour detail (4:4:4), 2 quarters it (4:2:0);
 // left out, MozJPEG picks (4:4:4 at quality 90 and above).
+// A picture too big for its memory aborts the WASM for good, so a failure drops that
+// instance: the next picture (or the retry here) starts a fresh one.
 export async function encodeJpeg(p: Pixels & { ch: 1 | 3 }, quality: number, o: { progressive?: boolean; sub?: 1 | 2 } = {}): Promise<Uint8Array> {
+  try { return await encodeJpegOnce(p, quality, o); } catch (e) {
+    encoder = null;
+    if (p.w * p.h > 64e6) throw e; // too big to try again
+    return encodeJpegOnce(p, quality, o).catch((e2) => { encoder = null; throw e2; });
+  }
+}
+async function encodeJpegOnce(p: Pixels & { ch: 1 | 3 }, quality: number, o: { progressive?: boolean; sub?: 1 | 2 }): Promise<Uint8Array> {
   const encode = await getEncoder();
   const buf = await encode(toRGBA(p) as ImageData, {
     quality,

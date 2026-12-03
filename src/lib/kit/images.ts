@@ -1,5 +1,5 @@
 import { cropRect } from "./lib/cropbox";
-import { type KitTool, type Opt, type Out, type Vals, type Failure, type Ctx, why, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, own, ratioOf } from "./types";
+import { type KitTool, type Opt, type Out, type Vals, type Failure, type Ctx, why, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, own, ratioOf, batchify } from "./types";
 import { IMAGE_FORMATS, IMAGE_FORMAT_IDS, type ImageFormatId } from "../formats";
 import { fmtOpt, fmtCheck, encControls, encFrom, imgFmt } from "./fmtopts";
 import { resizeWith, METHODS, type Method } from "./lib/resample";
@@ -82,6 +82,15 @@ const convDraw = (img: Src, o: Vals, to: string) => {
   if ((to === "jpeg" || to === "bmp") && o.bg) { const f = canvas(c.width, c.height), g = ctx(f); g.fillStyle = String(o.bg); g.fillRect(0, 0, f.width, f.height); g.drawImage(c, 0, 0); return f; }
   return c;
 };
+
+// The largest upright rectangle inside a w × h picture turned by `r` radians: what's
+// left of a straightened photo once the see-through corners are cut away.
+function inscribed(w: number, h: number, r: number): [number, number] {
+  const long = Math.max(w, h), short = Math.min(w, h), sn = Math.abs(Math.sin(r)), cs = Math.abs(Math.cos(r));
+  if (short <= 2 * sn * cs * long || Math.abs(sn - cs) < 1e-10) { const x = short / 2; return w >= h ? [x / sn, x / cs] : [x / cs, x / sn]; }
+  const c2 = cs * cs - sn * sn;
+  return [(w * cs - h * sn) / c2, (h * cs - w * sn) / c2];
+}
 
 // One file type to another. "Convert to" starts on the page's pair and offers every
 // other format too, so someone on HEIC to JPG can take PNG or WebP without leaving.
@@ -171,6 +180,41 @@ function readDpi(b: Uint8Array): number | null {
   }
   if (b[0] === 0x89) { let o = 8; const dv = new DataView(b.buffer, b.byteOffset); while (o + 8 < b.length) { const len = dv.getUint32(o), t = String.fromCharCode(...b.subarray(o + 4, o + 8)); if (t === "pHYs") return b[o + 16] === 1 ? Math.round(dv.getUint32(o + 8) * 0.0254) : null; if (t === "IDAT") break; o += 12 + len; } }
   return null;
+}
+// The name inside an embedded colour profile (JPEG APP2 ICC_PROFILE or PNG iCCP; PNG's is compressed, so only "yes").
+function iccName(b: Uint8Array): string | null {
+  const find = (s: string, from = 0) => { const t = new TextEncoder().encode(s); outer: for (let i = from; i < Math.min(b.length, 1 << 20) - t.length; i++) { for (let j = 0; j < t.length; j++) if (b[i + j] !== t[j]) continue outer; return i; } return -1; };
+  if (b[0] === 0x89) return find("iCCP") > 0 ? (() => { const i = find("iCCP") + 4; let n = ""; for (let j = i; j < i + 80 && b[j]; j++) n += String.fromCharCode(b[j]); return n || "embedded"; })() : find("sRGB") > 0 ? "sRGB" : null;
+  const at = find("ICC_PROFILE\0");
+  if (at < 0) return null;
+  const p = at + 14, dv = new DataView(b.buffer, b.byteOffset + p), n = dv.getUint32(128);
+  for (let t = 0; t < n && t < 64; t++) {
+    const sig = dv.getUint32(132 + t * 12), off = dv.getUint32(136 + t * 12);
+    if (sig !== 0x64657363) continue; // 'desc'
+    const type = dv.getUint32(off);
+    if (type === 0x64657363) { const len = dv.getUint32(off + 8); let s = ""; for (let j = 0; j < len - 1 && j < 120; j++) s += String.fromCharCode(dv.getUint8(off + 12 + j)); return s.trim() || "embedded"; }
+    if (type === 0x6d6c7563) { const rec = off + 16, len = dv.getUint32(rec + 4), so = dv.getUint32(rec + 8); let s = ""; for (let j = 0; j < len && j < 240; j += 2) s += String.fromCharCode(dv.getUint16(off + so + j)); return s.trim() || "embedded"; }
+  }
+  return "embedded";
+}
+// GPS from EXIF as decimal degrees.
+function gpsOf(ex: Record<string, unknown>): { lat: number; lng: number; alt?: number } | null {
+  const deg = (v: unknown) => (Array.isArray(v) ? (v as number[]).reduce((a, x, i) => a + x / 60 ** i, 0) : typeof v === "number" ? v : NaN);
+  const lat = deg(ex.GPSLatitude), lng = deg(ex.GPSLongitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat: ex.GPSLatitudeRef === "S" ? -lat : lat, lng: ex.GPSLongitudeRef === "W" ? -lng : lng, ...(typeof ex.GPSAltitude === "number" ? { alt: ex.GPSAltitude } : {}) };
+}
+// The six colours covering the most of a picture, by 4-bit-per-channel buckets, kept apart from each other.
+function mainColours(d: Uint8ClampedArray): string[] {
+  const n = new Map<number, [number, number, number, number]>(), step = Math.max(1, Math.floor(d.length / 4 / 200000)) * 4;
+  for (let i = 0; i < d.length; i += step) { if (d[i + 3] < 128) continue; const k = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4), e = n.get(k); if (e) { e[0]++; e[1] += d[i]; e[2] += d[i + 1]; e[3] += d[i + 2]; } else n.set(k, [1, d[i], d[i + 1], d[i + 2]]); }
+  const out: [number, number, number][] = [];
+  for (const [c, r, g, b] of [...n.values()].sort((a, b) => b[0] - a[0])) {
+    const m: [number, number, number] = [r / c, g / c, b / c];
+    if (out.every((x) => Math.hypot(x[0] - m[0], x[1] - m[1], x[2] - m[2]) > 48)) out.push(m);
+    if (out.length === 6) break;
+  }
+  return out.map((x) => "#" + x.map((v) => Math.round(v).toString(16).padStart(2, "0")).join(""));
 }
 function writeDpi(b: Uint8Array, dpi: number): Uint8Array {
   if (b[0] === 0xff && b[1] === 0xd8) {
@@ -313,6 +357,24 @@ async function grabFrames(file: File): Promise<{ frames: ImageBitmap[]; delays: 
   return { frames, delays, total };
 }
 
+// A passport photo at the size and DPI asked, alone or repeated on a print sheet.
+const passportFn = (img: Src, o: Vals): Cv => {
+    const t = String(o.size), inch = /in|"/i.test(t), [mw, mh] = t.replace(/in(ch(es)?)?|"|mm/gi, "").split(/[x×*]/i).map((v) => Math.min(500, Math.max(5, (+v || 35) * (inch ? 25.4 : 1))));
+    const dpi = Math.min(1200, Math.max(100, num(o.dpi, 300))), pw = Math.round((mw / 25.4) * dpi), ph = Math.round((mh / 25.4) * dpi);
+    const photo = canvas(pw, ph), g = ctx(photo); g.fillStyle = String(o.bg); g.fillRect(0, 0, pw, ph);
+    const s = Math.max(pw / img.width, ph / img.height) * +o.zoom, w = img.width * s, h = img.height * s;
+    g.drawImage(resample(img, w, h), (pw - w) / 2, (ph - h) / 2 - (+o.up / 100) * ph);
+    if (o.sheet === "single") return photo;
+    const mm = (v: number) => Math.round((v / 25.4) * dpi);
+    const [SW, SH] = o.sheet === "4x6" ? [6 * dpi, 4 * dpi] : o.sheet === "5x7" ? [7 * dpi, 5 * dpi] : o.sheet === "letter" ? [Math.round(8.5 * dpi), 11 * dpi] : [mm(210), mm(297)];
+    const sheet = canvas(SW, SH), sg = ctx(sheet); sg.fillStyle = "#fff"; sg.fillRect(0, 0, SW, SH);
+    const gap = mm(2.5), cols = Math.floor((SW - gap) / (pw + gap)), rows = Math.floor((SH - gap) / (ph + gap)), ox = (SW - cols * (pw + gap) + gap) / 2, oy = (SH - rows * (ph + gap) + gap) / 2;
+    if (!cols || !rows) throw new Error(`A ${mw}×${mh} mm photo doesn't fit on that sheet. Pick a bigger sheet or One photo.`);
+    const want = num(o.copies, 0) > 0 ? Math.min(num(o.copies, 0), cols * rows) : cols * rows;
+    for (let k = 0; k < want; k++) { const r = Math.floor(k / cols), cc = k % cols, x = ox + cc * (pw + gap), y = oy + r * (ph + gap); sg.drawImage(photo, x, y); if (o.border) { sg.strokeStyle = "#bbb"; sg.lineWidth = Math.max(1, dpi / 150); sg.strokeRect(x, y, pw, ph); } }
+    return sheet;
+};
+
 export const IMAGE_TOOLS: KitTool[] = [
   // ---- Convert
   im({ slug: "image-converter", name: "Image Converter", desc: "Convert between JPG, PNG, WebP, AVIF, JPEG XL, GIF, BMP, TIFF, ICO, HEIC and SVG, in bulk, with a size cap", featured: true, noFmt: true, opts: [{ ...sel("to", "Convert to", IMAGE_FORMAT_IDS.map((f) => [f, IMAGE_FORMATS[f].label] as [string, string])), check: fmtCheck } as Opt, ...encControls("to"), ...convOpts("when")], fn: (img, o) => convDraw(img, o, String(o.to)) }),
@@ -336,29 +398,85 @@ export const IMAGE_TOOLS: KitTool[] = [
   // ---- Resize, compress, crop
   im({ slug: "image-resizer", name: "Image Resizer", desc: "Resize by percent, width, height, exact size, a common size or print size in cm or inches; several sizes at once for srcset and @2x; Lanczos or pixel-art resampling", featured: true, keywords: "srcset retina 2x print cm inches dpi lanczos pixel art", opts: sizeOpts, fn: (img, o) => resizeTo(img, o) }),
   im({ slug: "image-compressor", name: "Image Compressor", desc: "Smaller JPG, WebP and PNG files; MozJPEG for the best JPGs", featured: true, noFmt: true, opts: [sel("fmt", "Save as", [["jpeg", "JPG (MozJPEG)"], ["webp", "WebP"], ["avif", "AVIF (smallest)"], ["jxl", "JPEG XL"], ["same", "Same as original"], ["png", "PNG (fewer colours, oxipng)"]]), ...encControls("fmt").map((x) => (x.key === "q" ? { ...x, default: 0.75 } as Opt : x.key === "e_colors" ? { ...x, default: "256" } as Opt : x)), nm("maxw", "Shrink if wider than (0 = keep)", 0, 0, 20000, 1, "px")], fn: (img, o) => (+o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img)) }),
-  raw({ slug: "compress-image-to-kb", name: "Compress Image to a Size (KB)", desc: "Hit an exact file size: 20 KB, 50 KB, 100 KB, 1 MB…", featured: true, input: "files", accept: ACCEPT, pdfTool: "exam-photo-resizer", keywords: "20kb 50kb 100kb target size", opts: [nm("kb", "Target size", 50, 2, 20000, 1, "KB"), sel("fmt", "Format", [["jpeg", "JPG"], ["webp", "WebP"], ["avif", "AVIF"], ["jxl", "JPEG XL"]]), nm("maxw", "Max width first (0 = keep)", 0, 0, 20000, 1, "px"), ...encControls("fmt").filter((x) => x.key !== "q" && x.key !== "e_kb" && x.key !== "e_lossless")], run: async ({ files, o, progress }) => {
-    const out: { name: string; blob: Blob }[] = [], notes: string[] = [];
+  raw({ slug: "compress-image-to-kb", name: "Compress Image to a Size (KB)", desc: "Hit an exact file size or a range (20–50 KB for exam forms): JPG, WebP, AVIF, JPEG XL or PNG, exact pixel size if a form asks, and a tick for each file that lands in range", featured: true, input: "files", accept: ACCEPT, pdfTool: "exam-photo-resizer", keywords: "20kb 50kb 100kb target size exam form range", opts: [
+    nm("kb", "Target size (at most)", 50, 2, 20000, 1, "KB"),
+    { ...nm("minkb", "At least (0 = no minimum)", 0, 0, 20000, 1, "KB"), help: "Exam and job forms often want a range, like 20 to 50 KB." },
+    sel("fmt", "Format", [["jpeg", "JPG"], ["webp", "WebP"], ["avif", "AVIF"], ["jxl", "JPEG XL"], ["png", "PNG (fewer colours, then fewer pixels)"]]),
+    { ...nm("maxw", "Max width first (0 = keep)", 0, 0, 20000, 1, "px"), group: "Pixel size" },
+    { ...nm("exw", "Exact width (0 = off)", 0, 0, 20000, 1, "px"), group: "Pixel size", help: "With both exact width and height, the photo is cropped to fill them, from the centre." },
+    { ...nm("exh", "Exact height (0 = off)", 0, 0, 20000, 1, "px"), group: "Pixel size" },
+    ...encControls("fmt").filter((x) => x.key !== "q" && x.key !== "e_kb" && x.key !== "e_lossless" && x.key !== "e_colors"),
+  ], run: async ({ files, o, progress, signal, onFile }) => {
+    if (!files.length) return { error: "Add an image." };
+    const max = +o.kb * 1024, min = Math.min(num(o.minkb, 0) * 1024, max), f0 = o.fmt as Fmt;
+    if (num(o.minkb, 0) > +o.kb) return { error: `"At least" (${o.minkb} KB) is more than the target (${o.kb} KB).` };
+    const out: { name: string; blob: Blob; original: Blob }[] = [], notes: string[] = [], failed: Failure[] = [];
+    let hit = 0;
     for (let i = 0; i < files.length; i++) {
-      const img = await decode(files[i]);
-      const c = +o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img);
-      const r = await encodeUnder(c, o.fmt as Fmt, +o.kb * 1024, encFrom(o, files[i]));
-      out.push({ name: rename(files[i].name, extOf(o.fmt as Fmt)), blob: r.blob });
-      // The smallest try can still be over: say so rather than pass it off as a hit.
-      const miss = r.blob.size > +o.kb * 1024 ? ` (couldn't get under ${bytes(+o.kb * 1024)}: this is the smallest it goes; try a lower max width)` : "";
-      notes.push(`${files[i].name}: ${bytes(r.blob.size)} at quality ${Math.round(r.quality * 100)}${r.scale < 1 ? `, scaled to ${Math.round(r.scale * 100)}%` : ""}${miss}`);
+      const f = files[i];
+      if (signal?.aborted) break;
+      onFile?.(f, { state: "working" });
+      try {
+        const img = await decode(f), ew = num(o.exw, 0), eh = num(o.exh, 0);
+        let c: Cv;
+        if (ew && eh) { const s = Math.max(ew / img.width, eh / img.height), big = resample(img, img.width * s, img.height * s); c = canvas(ew, eh); ctx(c).drawImage(big, Math.round((ew - big.width) / 2), Math.round((eh - big.height) / 2)); }
+        else if (ew || eh) c = resample(img, ew || (img.width * eh) / img.height, eh || (img.height * ew) / img.width);
+        else c = +o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img);
+        const x = encFrom(o, f);
+        let r = await encodeUnder(c, f0, max, x), grew = 0;
+        // Under the minimum: best quality and full colour detail first, then more pixels (never past the exact size asked for).
+        if (min && r.blob.size < min && f0 !== "png") { const b = await encode(c, f0, 1, true, { ...x, subsample: "444" }); if (b.size <= max && b.size > r.blob.size) r = { blob: b, quality: 1, scale: 1 }; }
+        if (min && r.blob.size < min && f0 === "png" && r.colors) { const b = await encode(c, "png", 1, true, { ...x, colors: undefined }); if (b.size <= max) r = { blob: b, quality: 1, scale: 1, colors: 0 }; }
+        if (min && r.blob.size < min && !(ew || eh)) {
+          for (let k = 0; k < 4 && r.blob.size < min; k++) {
+            const s = Math.min(3, Math.sqrt(min / r.blob.size) * 1.08) * (grew || 1);
+            const big = resample(c, c.width * s, c.height * s), t = await encodeUnder(big, f0, max, x);
+            if (t.blob.size > r.blob.size) { r = t; grew = s; } else break;
+          }
+        }
+        const ok = r.blob.size <= max && r.blob.size >= min;
+        if (ok) hit++;
+        out.push({ name: rename(f.name, extOf(f0)), blob: r.blob, original: f });
+        const range = min ? `within ${bytes(min)}–${bytes(max)}` : `under ${bytes(max)}`;
+        const how = [f0 === "png" ? (r.colors ? `${r.colors} colours` : "all colours") : `quality ${Math.round(r.quality * 100)}`, r.scale < 1 ? `scaled to ${Math.round(r.scale * 100)}%` : "", grew ? `enlarged ${fmt(grew, 2)}× to reach the minimum` : ""].filter(Boolean).join(", ");
+        const verdict = ok ? `✓ ${range}` : r.blob.size > max ? `✗ couldn't get under ${bytes(max)}: this is the smallest it goes; try a lower max width` : `✗ under the minimum: the picture has too little detail; try a larger exact size or PNG`;
+        notes.push(`${f.name}: ${bytes(r.blob.size)} ${verdict} (${how})`);
+        onFile?.(f, { state: "done", outputs: 1 });
+      } catch (e) {
+        if (files.length === 1) throw e;
+        failed.push({ name: f.name, error: why(e, "couldn't be opened as a picture") });
+        onFile?.(f, { state: "failed", error: failed[failed.length - 1].error });
+      }
       progress((i + 1) / files.length);
     }
-    return out.length === 1 ? { image: out[0].blob, name: out[0].name, note: notes[0] } : { files: out, zip: "compressed.zip", note: notes.join(" · ") };
+    if (!out.length) return { error: failed[0]?.error ?? "Nothing was made.", failed };
+    const head = files.length > 1 ? `${hit} of ${out.length} in range · ` : "";
+    return out.length === 1 && files.length === 1 ? { image: out[0].blob, name: out[0].name, note: notes[0] } : { files: out, zip: "compressed.zip", note: head + notes.join(" · "), failed };
   } }),
   im({ slug: "crop-image", name: "Crop Image", desc: "Crop by dragging a box on the photo, or to a shape (1:1, 4:5, 9:16 and more) from any side, with exact numbers", box: { x: "x", y: "y", w: "w", h: "h", ratio: "ratio", anchor: "anchor" }, opts: [own(sel("ratio", "Aspect", RATIOS, "1:1"), { kind: "text", placeholder: "W:H, like 7:5", default: "7:5" }), { ...sel("anchor", "Keep", POS), help: "Where the shape sits inside the area when the area is wider or taller than it. With Free, the area is the crop." } as Opt, { ...rg("x", "Area left", 0, 0, 100, 0.1, "%"), group: "Area" } as Opt, { ...rg("y", "Area top", 0, 0, 100, 0.1, "%"), group: "Area" } as Opt, { ...rg("w", "Area width", 100, 1, 100, 0.1, "%"), group: "Area" } as Opt, { ...rg("h", "Area height", 100, 1, 100, 0.1, "%"), group: "Area" } as Opt], fn: (img, o) => {
     const { x, y, w, h } = cropRect(img.width, img.height, o);
     const c = canvas(w, h); ctx(c).drawImage(img, x, y, w, h, 0, 0, c.width, c.height); return c;
   } }),
-  im({ slug: "rotate-image", name: "Rotate Image", desc: "Rotate by 90°, 180° or any angle", opts: [sel("a", "Angle", [["90", "90° right"], ["-90", "90° left"], ["180", "180°"], ["custom", "Custom"]]), { ...rg("deg", "Degrees", 15, -180, 180, 0.5, "°"), when: { key: "a", is: ["custom"] } }, { ...tog("fill", "Fill corners (otherwise transparent)"), when: { key: "a", is: ["custom"] } }, { ...col("bg", "Corner colour", "#ffffff"), when: { key: "fill", is: [true] } }], fn: (img, o) => {
-    const deg = o.a === "custom" ? +o.deg : +o.a, r = (deg * Math.PI) / 180, cs = Math.abs(Math.cos(r)), sn = Math.abs(Math.sin(r));
-    const c = canvas(img.width * cs + img.height * sn, img.width * sn + img.height * cs), g = ctx(c);
-    if (o.a === "custom" && o.fill) { g.fillStyle = String(o.bg); g.fillRect(0, 0, c.width, c.height); }
-    g.translate(c.width / 2, c.height / 2); g.rotate(r); g.drawImage(img, -img.width / 2, -img.height / 2); return c;
+  im({ slug: "rotate-image", name: "Rotate Image", desc: "Rotate by 90°, 180° or any angle, straighten a tilted photo (corners cropped away), and flip in the same step", keywords: "straighten tilt flip mirror", opts: [
+    sel("a", "Angle", [["90", "90° right"], ["-90", "90° left"], ["180", "180°"], ["0", "Don't rotate (flip only)"], ["custom", "Custom"]]),
+    { ...rg("deg", "Degrees", 15, -180, 180, 0.1, "°"), when: { key: "a", is: ["custom"] }, help: "Plus turns clockwise. For a tilted horizon, small angles like 1.5° do it." },
+    { ...sel("edge", "Corners", [["clear", "Leave see-through"], ["crop", "Crop them away (straighten)"], ["fill", "Fill with a colour"]]), when: { key: "a", is: ["custom"] } },
+    { ...col("bg", "Corner colour", "#ffffff"), when: { key: "edge", is: ["fill"] } },
+    sel("flip", "Flip too", [["none", "No"], ["h", "Left to right (mirror)"], ["v", "Top to bottom"]]),
+  ], fn: (img, o) => {
+    const deg = o.a === "custom" ? num(o.deg, 0) : num(o.a, 0), r = (deg * Math.PI) / 180, cs = Math.abs(Math.cos(r)), sn = Math.abs(Math.sin(r));
+    // Older saved settings had a "fill corners" switch.
+    const edge = o.a !== "custom" ? "clear" : o.fill && o.edge !== "crop" ? "fill" : String(o.edge ?? "clear");
+    let W = img.width * cs + img.height * sn, H = img.width * sn + img.height * cs;
+    if (edge === "crop" && deg % 90) [W, H] = inscribed(img.width, img.height, r);
+    const c = canvas(W, H), g = ctx(c);
+    if (edge === "fill") { g.fillStyle = String(o.bg); g.fillRect(0, 0, c.width, c.height); }
+    g.imageSmoothingQuality = "high";
+    g.translate(c.width / 2, c.height / 2);
+    if (o.flip === "h") g.scale(-1, 1); else if (o.flip === "v") g.scale(1, -1);
+    g.rotate(r); // drawn rotated, then flipped
+    g.drawImage(img, -img.width / 2, -img.height / 2);
+    return c;
   } }),
   im({ slug: "flip-image", name: "Flip Image", desc: "Mirror an image horizontally or vertically", opts: [sel("dir", "Flip", [["h", "Horizontal (mirror)"], ["v", "Vertical"], ["both", "Both"]])], fn: (img, o) => { const c = canvas(img.width, img.height), g = ctx(c); g.translate(o.dir !== "v" ? c.width : 0, o.dir !== "h" ? c.height : 0); g.scale(o.dir !== "v" ? -1 : 1, o.dir !== "h" ? -1 : 1); g.drawImage(img, 0, 0); return c; } }),
   im({ slug: "image-upscaler", name: "Image Enlarger", desc: "Make small images 2×–4× bigger with smooth resampling and light sharpening", keywords: "upscale enlarge", opts: [own(sel("s", "Scale", [["2", "2×"], ["3", "3×"], ["4", "4×"]]), { kind: "number", min: 1.1, max: 16, step: "any", default: "1.5" }), rg("sharp", "Sharpen", 0.35, 0, 1, 0.05)], fn: (img, o) => { let c = draw(img); for (let s = 1; s < +o.s; s *= 2) c = draw(c, Math.min(img.width * +o.s, c.width * 2), Math.min(img.height * +o.s, c.height * 2)); return +o.sharp ? convolve(c, [0, -1, 0, -1, 5, -1, 0, -1, 0], +o.sharp) : c; } }),
@@ -370,18 +488,16 @@ export const IMAGE_TOOLS: KitTool[] = [
     g.drawImage(resample(img, w, h), (S - w) / 2, (S - h) / 2); return c;
   } }),
   im({ slug: "add-padding-to-image", name: "Add Padding / Extend Canvas", desc: "Add space around an image, on every side or just one", opts: [nm("t", "Top", 40, 0, 4000, 1, "px"), nm("r", "Right", 40, 0, 4000, 1, "px"), nm("b", "Bottom", 40, 0, 4000, 1, "px"), nm("l", "Left", 40, 0, 4000, 1, "px"), tog("trans", "Transparent"), col("c", "Colour", "#ffffff")], fn: (img, o) => { const c = canvas(img.width + +o.l + +o.r, img.height + +o.t + +o.b), g = ctx(c); if (!o.trans) { g.fillStyle = String(o.c); g.fillRect(0, 0, c.width, c.height); } g.drawImage(img, +o.l, +o.t); return c; } }),
-  im({ slug: "passport-photo-maker", name: "Passport Photo Maker", desc: "Crop to passport/visa size at 300 DPI and lay out copies on a 4×6 sheet", pdfTool: "exam-photo-resizer", keywords: "visa id photo 35x45", noFmt: true, dpi: 300, opts: [own(sel("size", "Photo size", [["35x45", "35×45 mm (India, UK, EU, most)"], ["51x51", "2×2 in / 51×51 mm (US, India visa)"], ["33x48", "33×48 mm (China visa)"], ["35x35", "35×35 mm"], ["40x50", "40×50 mm"]]), { kind: "text", placeholder: "W x H in mm, like 30x40", default: "30x40" }), sel("sheet", "Output", [["single", "One photo"], ["4x6", "4×6 in print sheet"], ["a4", "A4 sheet"]]), rg("zoom", "Zoom", 1, 1, 2, 0.01), rg("up", "Move up", 0, -30, 30, 1, "%"), col("bg", "Background (if transparent)", "#ffffff"), tog("border", "Thin cut line", true), sel("fmt", "Save as", [["jpeg", "JPG"], ["png", "PNG"]])], fn: (img, o) => {
-    const [mw, mh] = String(o.size).split(/[x×*]/i).map((v) => Math.min(500, Math.max(5, +v || 35))), dpi = 300, pw = Math.round((mw / 25.4) * dpi), ph = Math.round((mh / 25.4) * dpi);
-    const photo = canvas(pw, ph), g = ctx(photo); g.fillStyle = String(o.bg); g.fillRect(0, 0, pw, ph);
-    const s = Math.max(pw / img.width, ph / img.height) * +o.zoom, w = img.width * s, h = img.height * s;
-    g.drawImage(resample(img, w, h), (pw - w) / 2, (ph - h) / 2 - (+o.up / 100) * ph);
-    if (o.sheet === "single") return photo;
-    const [SW, SH] = o.sheet === "4x6" ? [6 * dpi, 4 * dpi] : [Math.round((210 / 25.4) * dpi), Math.round((297 / 25.4) * dpi)];
-    const sheet = canvas(SW, SH), sg = ctx(sheet); sg.fillStyle = "#fff"; sg.fillRect(0, 0, SW, SH);
-    const gap = 30, cols = Math.floor((SW - gap) / (pw + gap)), rows = Math.floor((SH - gap) / (ph + gap)), ox = (SW - cols * (pw + gap) + gap) / 2, oy = (SH - rows * (ph + gap) + gap) / 2;
-    for (let r = 0; r < rows; r++) for (let cc = 0; cc < cols; cc++) { const x = ox + cc * (pw + gap), y = oy + r * (ph + gap); sg.drawImage(photo, x, y); if (o.border) { sg.strokeStyle = "#bbb"; sg.lineWidth = 2; sg.strokeRect(x, y, pw, ph); } }
-    return sheet;
-  } }),
+  im({ slug: "passport-photo-maker", name: "Passport Photo Maker", desc: "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms", pdfTool: "exam-photo-resizer", keywords: "visa id photo 35x45 2x2 oci canada schengen", noFmt: true, opts: [
+    own(sel("size", "Photo size", [["35x45", "35×45 mm: India, UK, Schengen and EU, Australia, Japan, Korea, Russia and most"], ["51x51", "2×2 in (51×51 mm): US passport and visa, India OCI and visa"], ["33x48", "33×48 mm: China visa"], ["50x70", "50×70 mm: Canada passport"], ["35x50", "35×50 mm: Malaysia"], ["35x35", "35×35 mm"], ["40x50", "40×50 mm"]]), { kind: "text", placeholder: "W x H in mm, or 2x2in", default: "30x40" }),
+    sel("sheet", "Output", [["single", "One photo"], ["4x6", "4×6 in print sheet"], ["5x7", "5×7 in print sheet"], ["a4", "A4 sheet"], ["letter", "US Letter sheet"]]),
+    { ...nm("copies", "Copies on the sheet (0 = as many as fit)", 0, 0, 100, 1), when: { key: "sheet", is: ["4x6", "5x7", "a4", "letter"] } },
+    rg("zoom", "Zoom", 1, 1, 2, 0.01), rg("up", "Move up", 0, -30, 30, 1, "%"), col("bg", "Background (if transparent)", "#ffffff"),
+    { ...tog("border", "Thin cut line", true), when: { key: "sheet", is: ["4x6", "5x7", "a4", "letter"] } },
+    { ...own(sel("dpi", "Print quality", [["300", "300 DPI (photo labs, most forms)"], ["600", "600 DPI"], ["350", "350 DPI"]]), { kind: "number", min: 100, max: 1200, unit: "DPI", default: "400" }), group: "File" } as Opt,
+    { ...sel("fmt", "Save as", [["jpeg", "JPG"], ["png", "PNG"]]), group: "File" },
+    { ...nm("e_kb", "Largest file size (0 = no limit)", 0, 0, 20000, 1, "KB"), group: "File", when: { key: "fmt", is: ["jpeg"] }, help: "Online forms often cap the photo, like 240 KB or 50 KB." },
+  ], fn: (img, o) => passportFn(img, o) }),
   // ---- Adjust and filter
   raw({ slug: "redact-image", name: "Redact Image", desc: "Black out, pixelate or blur faces, names and numbers in a photo or screenshot", featured: true, keywords: "censor hide blur face screenshot privacy blackout", input: "none", custom: "redact" }),
   raw({ slug: "photo-editor", name: "Photo Editor", desc: "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place", featured: true, input: "none", custom: "photo" }),
@@ -392,7 +508,7 @@ export const IMAGE_TOOLS: KitTool[] = [
   im({ slug: "invert-image", name: "Invert Colors", desc: "Negative image: every colour flipped", fn: (img) => withPixels(img, FILTERS.invert) }),
   im({ slug: "blur-image", name: "Blur Image", desc: "Soft blur over the whole image", opts: [rg("r", "Radius", 6, 1, 60, 1, "px")], fn: (img, o) => withPixels(img, (d, w, h) => boxBlur(d, w, h, Math.round(+o.r / 2))) }),
   im({ slug: "sharpen-image", name: "Sharpen Image", desc: "Crisp up soft photos", opts: [rg("amt", "Amount", 0.6, 0.1, 2, 0.05)], fn: (img, o) => convolve(draw(img), [0, -1, 0, -1, 5, -1, 0, -1, 0], +o.amt) }),
-  im({ slug: "pixelate-image", name: "Pixelate Image", desc: "Mosaic effect, whole image or a box (to hide faces, plates)", keywords: "censor blur face mosaic", opts: [rg("size", "Block size", 16, 2, 120, 1, "px"), tog("area", "Only a box"), { ...rg("x", "Box left", 30, 0, 100, 1, "%"), when: { key: "area", is: [true] } }, { ...rg("y", "Box top", 30, 0, 100, 1, "%"), when: { key: "area", is: [true] } }, { ...rg("w", "Box width", 40, 1, 100, 1, "%"), when: { key: "area", is: [true] } }, { ...rg("h", "Box height", 40, 1, 100, 1, "%"), when: { key: "area", is: [true] } }], fn: (img, o) => {
+  im({ slug: "pixelate-image", name: "Pixelate Image", desc: "Mosaic effect, whole image or a box you drag over a face or plate", keywords: "censor blur face mosaic", box: { x: "x", y: "y", w: "w", h: "h", when: { key: "area", is: [true] }, noun: "area to pixelate" }, opts: [rg("size", "Block size", 16, 2, 120, 1, "px"), tog("area", "Only a box"), { ...rg("x", "Box left", 30, 0, 100, 1, "%"), when: { key: "area", is: [true] } }, { ...rg("y", "Box top", 30, 0, 100, 1, "%"), when: { key: "area", is: [true] } }, { ...rg("w", "Box width", 40, 1, 100, 1, "%"), when: { key: "area", is: [true] } }, { ...rg("h", "Box height", 40, 1, 100, 1, "%"), when: { key: "area", is: [true] } }], fn: (img, o) => {
     const c = draw(img), g = ctx(c), s = +o.size;
     const [x, y, w, h] = o.area ? [(img.width * +o.x) / 100, (img.height * +o.y) / 100, (img.width * +o.w) / 100, (img.height * +o.h) / 100] : [0, 0, img.width, img.height];
     const small = canvas(Math.max(1, w / s), Math.max(1, h / s)); ctx(small).drawImage(c, x, y, w, h, 0, 0, small.width, small.height);
@@ -669,19 +785,57 @@ export const IMAGE_TOOLS: KitTool[] = [
     return { image: await encode(c, o.fmt as Fmt, num(o.q, 0.92), true, encFrom(o)), name: `placeholder-${w}x${h}.${extOf(o.fmt as Fmt)}` };
   } }),
   // ---- Info and data
-  raw({ slug: "image-info", name: "Image Info and Metadata", desc: "Dimensions, megapixels, DPI, colour, transparency and EXIF", input: "files", accept: ACCEPT, run: async ({ files }) => {
-    const rows: (string | number)[][] = [];
-    for (const f of files) {
+  raw({ slug: "image-info", name: "Image Info and Metadata", desc: "Dimensions, megapixels, DPI, colour profile, transparency, every EXIF tag, GPS, histogram, main colours and a SHA-256 fingerprint; copy it all as JSON", keywords: "exif metadata color profile icc histogram hash", input: "files", accept: ACCEPT, run: async ({ files, progress }) => {
+    if (!files.length) return { error: "Add an image." };
+    const rows: (string | number)[][] = [], parts: Out[] = [], all: Record<string, unknown>[] = [];
+    for (const [i, f] of files.entries()) {
       const buf = await f.arrayBuffer(), b = new Uint8Array(buf), img = await decode(f), c = draw(img), d = pixels(c).data;
       let alpha = false; for (let i = 3; i < d.length; i += 4 * 7) if (d[i] < 255) { alpha = true; break; }
       const ex = readExif(buf), g = (a: number, b0: number): number => (b0 ? g(b0, a % b0) : a), k = g(img.width, img.height);
       rows.push([f.name, `${img.width} × ${img.height}`, `${fmt((img.width * img.height) / 1e6, 2)} MP`, `${img.width / k}:${img.height / k}`, bytes(f.size), f.type || "—", readDpi(b) ?? "—", alpha ? "Yes" : "No", [ex.Make, ex.Model].filter(Boolean).join(" ") || "—", (ex.DateTimeOriginal as string) ?? "—", (ex.GPSPosition as string) ?? "—"]);
+      const icc = iccName(b), sha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", buf))].map((x) => x.toString(16).padStart(2, "0")).join("");
+      const gps = gpsOf(ex), colours = mainColours(d);
+      const info = { file: f.name, width: img.width, height: img.height, bytes: f.size, type: f.type || null, dpi: readDpi(b), transparency: alpha, colourProfile: icc, sha256: sha, gps, mainColours: colours, exif: Object.fromEntries(Object.entries(ex).map(([key, v]) => [key, v instanceof Uint8Array || ArrayBuffer.isView(v) ? `${(v as Uint8Array).length} bytes` : v])) };
+      all.push(info);
+      if (files.length <= 5) {
+        const H = [0, 1, 2, 3].map(() => new Array(64).fill(0)), step = Math.max(1, Math.floor(d.length / 4 / 400000)) * 4;
+        for (let j = 0; j < d.length; j += step) { H[0][d[j] >> 2]++; H[1][d[j + 1] >> 2]++; H[2][d[j + 2] >> 2]++; H[3][Math.round(0.2126 * d[j] + 0.7152 * d[j + 1] + 0.0722 * d[j + 2]) >> 2]++; }
+        const tags = Object.entries(info.exif).filter(([, v]) => v !== undefined && v !== "");
+        parts.push({ stats: [["File", f.name], ["Colour profile", icc ?? "none (shown as sRGB)"], ["Location", gps ? `${fmt(gps.lat, 6)}, ${fmt(gps.lng, 6)}${gps.alt !== undefined ? ` · ${fmt(gps.alt, 0)} m` : ""}` : "none"], ["SHA-256", sha]] });
+        parts.push({ swatches: colours });
+        parts.push({ svg: chart("area", Array.from({ length: 64 }, (_, x) => String(x * 4)), [{ name: "Red", values: H[0] }, { name: "Green", values: H[1] }, { name: "Blue", values: H[2] }, { name: "Brightness", values: H[3] }], `Histogram: ${f.name}`), name: `${f.name.replace(/\.[^.]+$/, "")}-histogram.svg` });
+        if (tags.length) parts.push({ table: { head: ["EXIF tag", "Value"], rows: tags.map(([key, v]) => [key, Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : String(v)]) } });
+      }
+      progress((i + 1) / files.length);
     }
-    return { table: { head: ["File", "Size (px)", "Megapixels", "Aspect", "File size", "Type", "DPI", "Transparency", "Camera", "Taken", "GPS"], rows } };
+    return { parts: [{ table: { head: ["File", "Size (px)", "Megapixels", "Aspect", "File size", "Type", "DPI", "Transparency", "Camera", "Taken", "GPS"], rows } }, ...parts, { text: JSON.stringify(files.length === 1 ? all[0] : all, null, 2), lang: "json", name: "image-info.json" }] };
   } }),
-  raw({ slug: "change-image-dpi", name: "Change Image DPI", desc: "Set 72, 150, 300 or any DPI on JPG and PNG without touching the pixels", keywords: "dpi ppi 300 dpi print", input: "files", accept: ".jpg,.jpeg,.png,image/jpeg,image/png", opts: [nm("dpi", "DPI", 300, 1, 2400)], run: async ({ files, o }) => {
-    const out = []; for (const f of files) { const b = new Uint8Array(await f.arrayBuffer()); out.push({ name: f.name, blob: new Blob([writeDpi(b, +o.dpi) as BlobPart], { type: f.type }) }); }
-    return out.length === 1 ? { image: out[0].blob, name: out[0].name, note: `Now ${o.dpi} DPI; pixels unchanged.` } : { files: out, zip: "dpi.zip" };
+  raw({ slug: "change-image-dpi", name: "Change Image DPI", desc: "See each picture's DPI and print size, then set 72, 150, 300 or any DPI (or the print width you want) on JPG and PNG without touching the pixels", keywords: "dpi ppi 300 dpi print size cm inches", input: "files", accept: ".jpg,.jpeg,.png,image/jpeg,image/png", opts: [
+    sel("by", "Set", [["dpi", "A DPI"], ["width", "A print width (works out the DPI)"]]),
+    { ...own(sel("dpi", "DPI", [["300", "300 (photos, print shops)"], ["150", "150"], ["600", "600"], ["96", "96 (Windows screens)"], ["72", "72 (Mac, web)"]]), { kind: "number", min: 1, max: 2400, unit: "DPI", default: "240" }), when: { key: "by", is: ["dpi"] } } as Opt,
+    { ...nm("pw", "Print width", 10, 0.1, 1000, 0.1), when: { key: "by", is: ["width"] }, help: "Each picture gets the DPI that makes it this wide on paper; its height follows." },
+    { ...sel("unit", "Unit", [["cm", "cm"], ["mm", "mm"], ["in", "inches"]]), when: { key: "by", is: ["width"] } },
+  ], run: async ({ files, o, progress }) => {
+    if (!files.length) return { error: "Add a JPG or PNG." };
+    const out: { name: string; blob: Blob; original: Blob }[] = [], rows: (string | number)[][] = [], failed: Failure[] = [];
+    const size = (px: number, d: number) => `${fmt((px / d) * 2.54, 1)} cm (${fmt(px / d, 2)} in)`;
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      try {
+        const b = new Uint8Array(await f.arrayBuffer());
+        if (!(b[0] === 0xff && b[1] === 0xd8) && b[0] !== 0x89) throw new Error("DPI can be set on JPG and PNG files only (WebP and AVIF have no DPI field).");
+        const img = await decode(f), was = readDpi(b);
+        const inch = num(o.pw, 10) / ({ cm: 2.54, mm: 25.4, in: 1 }[String(o.unit) as "cm"] ?? 2.54);
+        const dpi = Math.max(1, Math.min(65535, Math.round(o.by === "width" ? img.width / inch : num(o.dpi, 300))));
+        out.push({ name: f.name, blob: new Blob([writeDpi(b, dpi) as BlobPart], { type: f.type || (b[0] === 0x89 ? "image/png" : "image/jpeg") }), original: f });
+        rows.push([f.name, `${img.width} × ${img.height}`, was ? `${fmt(was, 0)}` : "none (apps assume 72 or 96)", was ? `${size(img.width, was)} wide` : "—", dpi, `${size(img.width, dpi)} × ${size(img.height, dpi)}`]);
+      } catch (e) { failed.push({ name: f.name, error: why(e, "couldn't be read") }); }
+      progress((i + 1) / files.length);
+    }
+    if (!out.length) return { error: failed[0]?.error ?? "Nothing was changed.", failed };
+    const table = { table: { head: ["File", "Pixels", "DPI before", "Printed before", "DPI now", "Prints at"], rows } };
+    const note = `Pixels unchanged; only the print size changes.${failed.length ? ` Skipped ${failed.map((x) => x.name).join(", ")}: ${failed[0].error}` : ""}`;
+    return out.length === 1 && files.length === 1 ? { parts: [{ image: out[0].blob, name: out[0].name, note }, table] } : { parts: [{ files: out, zip: "dpi.zip", note, failed }, table] };
   } }),
   raw({ slug: "image-to-base64", name: "Image to Base64", desc: "A data URI, raw Base64, or ready HTML, CSS, Markdown and JSON for an image, optionally shrunk first", input: "file", accept: ACCEPT, opts: [sel("as", "Give me", [["uri", "Data URI"], ["raw", "Base64 only"], ["html", "HTML <img>"], ["css", "CSS background"], ["md", "Markdown image"], ["json", "JSON string"]]), sel("re", "Re-encode first", [["keep", "No, keep the file as it is"], ["webp", "As WebP (smaller)"], ["jpeg", "As JPG"], ["png", "As PNG"]]), { ...nm("max", "Largest side (0 = keep)", 0, 0, 8000, 1, "px"), when: { key: "re", is: ["webp", "jpeg", "png"] } }, { ...rg("q", "Quality", 0.85, 0.1, 1, 0.01), when: { key: "re", is: ["webp", "jpeg"] } }, { ...tx("alt", "Alt text", ""), when: { key: "as", is: ["html", "md"] } }], run: async ({ files, o }) => {
     const f = files[0]; let blob: Blob = f;
@@ -915,3 +1069,133 @@ rs0.run = async ({ files, o, progress, signal, onFile }) => {
   const note = `${out.length - 1} pictures from ${files.length} file${files.length > 1 ? "s" : ""} · srcset.html has the <img> code` + (skipped.length ? ` · Not made (would be enlarged): ${skipped.slice(0, 4).join(", ")}${skipped.length > 4 ? "…" : ""}` : "") + (failed.length ? ` · Skipped ${failed.length} that couldn't be opened` : "");
   return { files: out, zip: "sizes.zip", note, failed };
 };
+
+// Rotate says when the camera's tag already turned the photo upright, so an extra 90° isn't a surprise.
+const rot0 = IMAGE_TOOLS.find((t) => t.slug === "rotate-image")!, rotRun = rot0.run!;
+rot0.run = async (c) => {
+  const r = await rotRun(c);
+  const turned: string[] = [];
+  for (const f of c.files.slice(0, 50)) { if (!/\.jpe?g$|\.jfif$/i.test(f.name)) continue; try { const n = readExif(await f.slice(0, 131072).arrayBuffer()).Orientation; if (typeof n === "number" && n > 1) turned.push(f.name); } catch { /* no EXIF */ } }
+  if (turned.length && r && typeof r === "object" && !("error" in r && r.error)) { const x = r as { note?: string }; x.note = `${x.note ?? ""} · ${turned.length === 1 ? turned[0] : `${turned.length} photos`} had a camera rotation tag; ${turned.length === 1 ? "it was" : "they were"} turned upright first, as photo apps show ${turned.length === 1 ? "it" : "them"}`; }
+  return r;
+};
+
+// Passport photos carry the DPI they were laid out at, so they print at the true size.
+const pp0 = IMAGE_TOOLS.find((t) => t.slug === "passport-photo-maker")!;
+pp0.run = ({ files, o, progress, signal, onFile }) => each(files, o, (img) => passportFn(img, o), progress, undefined, "", "passport-photos.zip", Math.round(Math.min(1200, Math.max(100, num(o.dpi, 300)))), { signal, onFile });
+
+// ---- Animations (GIF, animated WebP, APNG in; GIF, MP4 or WebM out)
+// Every tool reads the frames with their timing, changes them, and writes them back
+// with the same output choices: colours, dither and loops for GIF; a video codec otherwise.
+type Anim = { frames: Cv[]; delays: number[] };
+const ANIM_ACCEPT = ".gif,.webp,.png,.apng,image/gif,image/webp,image/apng";
+const animOut = (def: "gif" | "mp4" = "gif"): Opt[] => [
+  { ...sel("afmt", "Save as", def === "gif" ? [["gif", "GIF"], ["mp4", "MP4 video (much smaller)"], ["webm", "WebM video"]] : [["mp4", "MP4 video"], ["webm", "WebM video"], ["gif", "GIF"]]), group: "Output" },
+  { ...own(sel("colors", "Colours", [["256", "256 (best)"], ["128", "128"], ["64", "64"], ["32", "32"], ["16", "16"]]), { kind: "number", min: 2, max: 256, default: "48" }), group: "Output", when: { key: "afmt", is: ["gif"] }, help: "Fewer colours make a smaller GIF." } as Opt,
+  { ...tog("dither", "Dither (smoother gradients, bigger file)", true), group: "Output", when: { key: "afmt", is: ["gif"] } },
+  { ...nm("loop", "Loops (0 = forever)", 0, 0, 1000), group: "Output", when: { key: "afmt", is: ["gif"] } },
+  { ...nm("vloops", "Repeat in the video", 1, 1, 100, 1, "×"), group: "Output", when: { key: "afmt", is: ["mp4", "webm"] }, help: "Videos don't loop by themselves; this plays the animation several times in one file." },
+];
+async function writeAnim(a: Anim, o: Vals, base0: string, before: number): Promise<Out> {
+  if (!a.frames.length) return { error: "No frames left to save." };
+  const f = String(o.afmt || "gif");
+  if (f === "gif") {
+    const { encodeGif } = await import("./lib/gif");
+    const blob = encodeGif(a.frames.map((c, i) => ({ data: ctx(c).getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height, delay: Math.max(20, a.delays[i] || 100) })), { loop: num(o.loop, 0), dither: o.dither !== false, colors: num(o.colors, 256) });
+    return { image: blob, name: `${base0}.gif`, note: `${a.frames.length} frames · ${a.frames[0].width} × ${a.frames[0].height} · ${bytes(before)} → ${bytes(blob.size)}` };
+  }
+  const { lib, formatOf, CODECS_FOR } = await import("./lib/vconv");
+  const m = await lib(), fmtId = f === "webm" ? "webm" : "mp4";
+  // Video sizes must be even: pad by a pixel where needed.
+  const W = a.frames[0].width + (a.frames[0].width % 2), H = a.frames[0].height + (a.frames[0].height % 2);
+  let codec: (typeof CODECS_FOR)["mp4"][number] | undefined;
+  for (const c of CODECS_FOR[fmtId]) if (c !== "hevc" && (await m.canEncodeVideo(c, { width: W, height: H }))) { codec = c; break; }
+  if (!codec) throw new Error(`This browser can't write ${fmtId.toUpperCase()} video. Save as GIF instead.`);
+  const output = new m.Output({ format: formatOf(m, fmtId), target: new m.BufferTarget() });
+  const cv = new OffscreenCanvas(W, H), g = cv.getContext("2d")!;
+  const src = new m.CanvasSource(cv, { codec, bitrate: new m.Quality("high") });
+  output.addVideoTrack(src, { frameRate: Math.min(60, Math.max(1, Math.round(1000 / (a.delays.reduce((x, y) => x + y, 0) / a.delays.length || 100)))) });
+  await output.start();
+  let t = 0;
+  for (let k = 0; k < Math.max(1, num(o.vloops, 1)); k++) for (const [i, c] of a.frames.entries()) {
+    g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.drawImage(c, 0, 0);
+    const d = Math.max(20, a.delays[i] || 100) / 1000; await src.add(t, d); t += d;
+  }
+  await output.finalize();
+  const blob = new Blob([(output.target as InstanceType<typeof m.BufferTarget>).buffer!], { type: fmtId === "webm" ? "video/webm" : "video/mp4" });
+  return { video: blob, name: `${base0}.${fmtId}`, note: `${a.frames.length} frames · ${fmt(t, 2)} s · ${bytes(before)} → ${bytes(blob.size)}` };
+}
+const animTool = (x: { slug: string; name: string; desc: string; keywords?: string; opts: Opt[]; box?: KitTool["box"]; def?: "gif" | "mp4"; suffix: string; fx: (a: Anim, o: Vals, first: ImageBitmap) => Anim | Promise<Anim> }): KitTool => batchify(raw({
+  slug: x.slug, name: x.name, desc: x.desc, keywords: x.keywords, input: "file", accept: ANIM_ACCEPT, live: false, box: x.box, opts: [...x.opts, ...animOut(x.def)],
+  run: async ({ files, o, progress }) => {
+    const { frames, delays, total } = await grabFrames(files[0]);
+    progress(0.3);
+    const a = await x.fx({ frames: frames.map((f) => draw(f)), delays }, o, frames[0]);
+    progress(0.6);
+    const r = await writeAnim(a, o, `${files[0].name.replace(/\.[^.]+$/, "")}${x.suffix}`, files[0].size);
+    if (total > frames.length && r && typeof r === "object" && "note" in r) { const y = r as { note?: string }; y.note = `${y.note} · only the first ${frames.length} of ${total} frames fit in this device's memory`; }
+    return r;
+  },
+}));
+const mapFrames = (a: Anim, f: (c: Cv) => Cv): Anim => ({ frames: a.frames.map(f), delays: a.delays });
+
+IMAGE_TOOLS.push(
+  animTool({ slug: "gif-resizer", name: "GIF Resizer", desc: "Resize an animated GIF, WebP or APNG by width, height or percent, every frame and its timing kept", keywords: "resize gif smaller animation", suffix: "-resized",
+    opts: [sel("mode", "Resize by", [["width", "Width"], ["height", "Height"], ["percent", "Percentage"]]), { ...nm("w", "Width", 320, 8, 4000, 1, "px"), when: { key: "mode", is: ["width"] } }, { ...nm("h", "Height", 240, 8, 4000, 1, "px"), when: { key: "mode", is: ["height"] } }, { ...nm("pct", "Percent", 50, 1, 400, 1, "%"), when: { key: "mode", is: ["percent"] } }, { ...sel("method", "Resampling", METHODS), help: "Nearest keeps pixel art blocky." }],
+    fx: (a, o) => { const W0 = a.frames[0].width, H0 = a.frames[0].height, k = o.mode === "height" ? num(o.h, 240) / H0 : o.mode === "percent" ? num(o.pct, 50) / 100 : num(o.w, 320) / W0; return mapFrames(a, (c) => resizeWith(c, W0 * k, H0 * k, (o.method as Method) || "smooth")); } }),
+  animTool({ slug: "gif-cropper", name: "GIF Cropper", desc: "Crop an animated GIF, WebP or APNG: drag a box on the first frame or pick a shape", keywords: "crop gif animation", suffix: "-cropped", box: { x: "x", y: "y", w: "w", h: "h", ratio: "ratio", noun: "crop box" },
+    opts: [sel("ratio", "Shape", RATIOS, "free"), { ...rg("x", "Area left", 0, 0, 100, 0.1, "%"), group: "Area" }, { ...rg("y", "Area top", 0, 0, 100, 0.1, "%"), group: "Area" }, { ...rg("w", "Area width", 100, 1, 100, 0.1, "%"), group: "Area" }, { ...rg("h", "Area height", 100, 1, 100, 0.1, "%"), group: "Area" }],
+    fx: (a, o) => { const r = cropRect(a.frames[0].width, a.frames[0].height, { ...o, anchor: "c" }); return mapFrames(a, (c) => { const d = canvas(r.w, r.h); ctx(d).drawImage(c, r.x, r.y, r.w, r.h, 0, 0, d.width, d.height); return d; }); } }),
+  animTool({ slug: "gif-reverse", name: "Reverse GIF", desc: "Play an animated GIF backwards, or back and forth (boomerang)", keywords: "reverse gif boomerang backwards", suffix: "-reversed",
+    opts: [sel("how", "Play", [["reverse", "Backwards"], ["boomerang", "Forwards, then backwards (boomerang)"], ["back-forth", "Backwards, then forwards"]])],
+    fx: (a, o) => { const idx = a.frames.map((_, i) => i), rev = [...idx].reverse(), seq = o.how === "boomerang" ? [...idx, ...rev.slice(1, -1)] : o.how === "back-forth" ? [...rev, ...idx.slice(1, -1)] : rev; return { frames: seq.map((i) => a.frames[i]), delays: seq.map((i) => a.delays[i]) }; } }),
+  animTool({ slug: "gif-rotate", name: "Rotate or Flip GIF", desc: "Turn an animated GIF by 90°, 180° or 270°, or mirror it, every frame", keywords: "rotate gif flip mirror", suffix: "-rotated",
+    opts: [sel("a", "Turn", [["90", "90° right"], ["-90", "90° left"], ["180", "180°"], ["0", "Don't turn"]]), sel("flip", "Flip", [["none", "No"], ["h", "Left to right (mirror)"], ["v", "Top to bottom"]])],
+    fx: (a, o) => mapFrames(a, (c) => { const r = (num(o.a, 0) * Math.PI) / 180, side = Math.abs(num(o.a, 0)) === 90, d = canvas(side ? c.height : c.width, side ? c.width : c.height), g = ctx(d); g.translate(d.width / 2, d.height / 2); if (o.flip === "h") g.scale(-1, 1); else if (o.flip === "v") g.scale(1, -1); g.rotate(r); g.drawImage(c, -c.width / 2, -c.height / 2); return d; }) }),
+  animTool({ slug: "gif-optimizer", name: "GIF Optimizer", desc: "Make an animated GIF smaller: fewer colours, fewer frames, smaller size; says how much it saved", keywords: "compress gif optimize smaller reduce size", suffix: "-small",
+    opts: [nm("every", "Keep every", 1, 1, 10, 1, "frame(s)"), nm("maxw", "Largest width (0 = keep)", 0, 0, 4000, 1, "px")],
+    fx: (a, o) => {
+      const step = Math.max(1, Math.round(num(o.every, 1))), mw = num(o.maxw, 0), frames: Cv[] = [], delays: number[] = [];
+      // Dropped frames give their time to the one kept, so the length stays the same.
+      for (let i = 0; i < a.frames.length; i += step) { let c = a.frames[i]; if (mw && c.width > mw) c = resizeWith(c, mw, (c.height * mw) / c.width, "lanczos"); frames.push(c); delays.push(a.delays.slice(i, i + step).reduce((x, y) => x + (y || 100), 0)); }
+      return { frames, delays };
+    } }),
+  animTool({ slug: "add-text-to-gif", name: "Add Text to GIF", desc: "Put a caption on an animated GIF: size, colour, outline, top, middle or bottom, on all frames or some", keywords: "caption meme gif text", suffix: "-text",
+    opts: [tx("text", "Text", "When it finally works"), rg("size", "Size", 10, 3, 30, 0.5, "% of height"), sel("pos", "Where", [["b", "Bottom"], ["t", "Top"], ["c", "Middle"]]), col("color", "Colour", "#ffffff"), col("stroke", "Outline", "#000000"), nm("from", "From frame", 1, 1, 100000), nm("to", "To frame (0 = last)", 0, 0, 100000)],
+    fx: (a, o) => { const from = Math.max(1, num(o.from, 1)) - 1, to = num(o.to, 0) || a.frames.length; return { delays: a.delays, frames: a.frames.map((c, i) => { if (i < from || i >= to || !String(o.text).trim()) return c; const g = ctx(c), px = Math.max(8, (c.height * num(o.size, 10)) / 100); g.font = `800 ${px}px Impact, "Arial Black", system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = o.pos === "t" ? "top" : o.pos === "c" ? "middle" : "bottom"; const lines = wrap(g, String(o.text), c.width * 0.92), lh = px * 1.1, y0 = o.pos === "t" ? c.height * 0.04 : o.pos === "c" ? c.height / 2 - ((lines.length - 1) * lh) / 2 : c.height * 0.96 - (lines.length - 1) * lh; g.lineJoin = "round"; g.lineWidth = px / 7; g.strokeStyle = String(o.stroke); g.fillStyle = String(o.color); lines.forEach((l, k) => { g.strokeText(l, c.width / 2, y0 + k * lh); g.fillText(l, c.width / 2, y0 + k * lh); }); return c; }) }; } }),
+  animTool({ slug: "gif-to-mp4", name: "GIF to MP4", desc: "Turn an animated GIF, WebP or APNG into an MP4 or WebM video, often 5 to 10 times smaller; repeat it as many times as you like", keywords: "gif to video mp4 webm convert", suffix: "", def: "mp4", opts: [], fx: (a) => a }),
+  raw({ slug: "gif-loop-count", name: "Change GIF Loop Count", desc: "Make a GIF play forever, once, or a set number of times, without re-encoding a single frame", keywords: "gif loop forever once repeat", input: "files", accept: ".gif,image/gif", opts: [own(sel("plays", "Plays", [["0", "Forever"], ["1", "Once"], ["2", "Twice"], ["3", "3 times"]]), { kind: "number", min: 1, max: 65536, default: "5" })], run: async ({ files, o }) => {
+    if (!files.length) return { error: "Add a GIF." };
+    const out: { name: string; blob: Blob; original: Blob }[] = [], failed: Failure[] = [];
+    for (const f of files) {
+      try { out.push({ name: f.name, blob: new Blob([setGifLoops(new Uint8Array(await f.arrayBuffer()), num(o.plays, 0)) as BlobPart], { type: "image/gif" }), original: f }); }
+      catch (e) { failed.push({ name: f.name, error: why(e, "isn't a GIF") }); }
+    }
+    if (!out.length) return { error: failed[0]?.error ?? "Add a GIF.", failed };
+    const said = num(o.plays, 0) ? `plays ${num(o.plays, 0)} time${num(o.plays, 0) === 1 ? "" : "s"}` : "plays forever";
+    return out.length === 1 && files.length === 1 ? { image: out[0].blob, name: out[0].name, note: `Now ${said}; frames untouched.` } : { files: out, zip: "gifs.zip", note: `Now ${said}; frames untouched.`, failed };
+  } }),
+);
+
+// The GIF's NETSCAPE2.0 loop block, set without touching the frames: `plays` 0 is forever,
+// 1 is once (the block is removed), n plays n times (the block says n − 1 repeats).
+export function setGifLoops(b: Uint8Array, plays: number): Uint8Array {
+  if (String.fromCharCode(...b.subarray(0, 6)) !== "GIF89a" && String.fromCharCode(...b.subarray(0, 6)) !== "GIF87a") throw new Error("That isn't a GIF.");
+  let p = 13;
+  if (b[10] & 0x80) p += 3 * 2 ** ((b[10] & 7) + 1);
+  // Find an existing loop block before the first image.
+  let at = -1, end = -1;
+  for (let q = p; q < b.length;) {
+    if (b[q] === 0x21) {
+      if (b[q + 1] === 0xff && String.fromCharCode(...b.subarray(q + 3, q + 14)) === "NETSCAPE2.0") { at = q; }
+      let r = q + 2; while (r < b.length && b[r]) r += b[r] + 1; r++;
+      if (at === q) { end = r; break; }
+      q = r;
+    } else break;
+  }
+  const block = plays === 1 ? new Uint8Array(0) : new Uint8Array([0x21, 0xff, 11, ...new TextEncoder().encode("NETSCAPE2.0"), 3, 1, (plays ? plays - 1 : 0) & 255, ((plays ? plays - 1 : 0) >> 8) & 255, 0]);
+  const head = b.subarray(0, at >= 0 ? at : p), tail = b.subarray(at >= 0 ? end : p), r = new Uint8Array(head.length + block.length + tail.length);
+  r.set(head); r.set(block, head.length); r.set(tail, head.length + block.length);
+  if (b[0] === 0x47 && r[4] === 0x37) r[4] = 0x39; // a loop block needs GIF89a
+  return r;
+}

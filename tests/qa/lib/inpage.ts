@@ -246,8 +246,8 @@ async function blobs(slug: string, spec: Spec) {
   const list = flat(o);
   const b64 = async (b: Blob) => { const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
   const parts = Array.isArray(o.parts) ? (o.parts as Record<string, unknown>[]) : [o];
-  const stats = parts.find((x) => Array.isArray(x.stats))?.stats;
-  return { ms, note: o.note, stats, failed: o.failed, files: await Promise.all(list.map(async (f) => ({ name: f.name, type: f.blob.type, size: f.blob.size, b64: await b64(f.blob) }))) };
+  const stats = parts.find((x) => Array.isArray(x.stats))?.stats, table = parts.find((x) => x.table)?.table, text = parts.find((x) => typeof x.text === "string")?.text;
+  return { ms, note: o.note ?? parts.find((x) => typeof x.note === "string")?.note, stats, table, text, failed: o.failed ?? parts.find((x) => x.failed)?.failed, files: await Promise.all(list.map(async (f) => ({ name: f.name, type: f.blob.type, size: f.blob.size, b64: await b64(f.blob) }))) };
 }
 
 const meta = KIT.map((t) => ({
