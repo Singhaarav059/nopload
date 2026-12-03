@@ -985,6 +985,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.prevPage": "Trang trước",
   "ed.nextPage": "Trang sau",
   "ed.zoomIn": "Phóng to",
+  "ed.fitPage": "Cả trang",
+  "ed.fitWidth": "Chiều rộng trang",
   "ed.zoomOut": "Thu nhỏ",
   "ed.fontSize": "Cỡ",
   "ed.color": "Màu",

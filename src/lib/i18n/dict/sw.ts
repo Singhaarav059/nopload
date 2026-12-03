@@ -985,6 +985,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.prevPage": "Ukurasa uliotangulia",
   "ed.nextPage": "Ukurasa unaofuata",
   "ed.zoomIn": "Kuza",
+  "ed.fitPage": "Ukurasa mzima",
+  "ed.fitWidth": "Upana wa ukurasa",
   "ed.zoomOut": "Punguza",
   "ed.fontSize": "Ukubwa",
   "ed.color": "Rangi",

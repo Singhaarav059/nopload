@@ -985,6 +985,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.prevPage": "Página anterior",
   "ed.nextPage": "Próxima página",
   "ed.zoomIn": "Aumentar zoom",
+  "ed.fitPage": "Página inteira",
+  "ed.fitWidth": "Largura da página",
   "ed.zoomOut": "Diminuir zoom",
   "ed.fontSize": "Tamanho",
   "ed.color": "Cor",

@@ -1642,6 +1642,8 @@ const en = {
   "ed.prevPage": "Previous page",
   "ed.nextPage": "Next page",
   "ed.zoomIn": "Zoom in",
+  "ed.fitPage": "Whole page",
+  "ed.fitWidth": "Page width",
   "ed.zoomOut": "Zoom out",
   "ed.fontSize": "Size",
   "ed.color": "Colour",

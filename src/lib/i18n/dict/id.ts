@@ -985,6 +985,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.prevPage": "Halaman sebelumnya",
   "ed.nextPage": "Halaman berikutnya",
   "ed.zoomIn": "Perbesar",
+  "ed.fitPage": "Seluruh halaman",
+  "ed.fitWidth": "Lebar halaman",
   "ed.zoomOut": "Perkecil",
   "ed.fontSize": "Ukuran",
   "ed.color": "Warna",

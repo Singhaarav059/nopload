@@ -1515,6 +1515,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.prevPage": "మునుపటి పేజీ",
   "ed.nextPage": "తదుపరి పేజీ",
   "ed.zoomIn": "జూమ్ ఇన్",
+  "ed.fitPage": "పూర్తి పేజీ",
+  "ed.fitWidth": "పేజీ వెడల్పు",
   "ed.zoomOut": "జూమ్ అవుట్",
   "ed.fontSize": "పరిమాణం",
   "ed.color": "రంగు",

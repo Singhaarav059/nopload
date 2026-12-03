@@ -4,7 +4,7 @@ import { colorKey } from "@/lib/colors";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   MousePointer2, Type, ImagePlus, Square, Circle, Minus, Pencil, Highlighter, Eraser, Undo2, Redo2, Trash2,
-  ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Signature as SignatureIcon, CalendarDays, Search, ScanEye, Crop as CropIcon,
+  ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Shrink, MoveHorizontal, Signature as SignatureIcon, CalendarDays, Search, ScanEye, Crop as CropIcon,
   TextCursorInput, SquareCheck, Copy, Bold, Stamp, UserRound, Crosshair, CircleDot, SquareChevronDown, List, PenLine,
   LetterText, BringToFront, SendToBack, RotateCcw, Loader2,
 } from "lucide-react";
@@ -49,6 +49,9 @@ const cssFamily = (font = "") =>
   : "Helvetica, Arial, Arimo, sans-serif";
 // Pages a signature can be copied to.
 const PLACEMENTS = ["all", "allButLast", "last", "custom"] as const;
+// Zoom steps: quarters up to 300 %, halves to 800 %; down to 10 % (a "whole page" fit can land between steps).
+const ZOOMS = [0.1, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.5, 4, 4.5, 5, 6, 7, 8];
+const zoomStep = (z: number, dir: 1 | -1) => (dir > 0 ? ZOOMS.find((v) => v > z + 1e-6) ?? 8 : [...ZOOMS].reverse().find((v) => v < z - 1e-6) ?? 0.1);
 type Placement = (typeof PLACEMENTS)[number];
 const DATE_FORMATS = ["locale", "long", "iso", "dmy", "mdy"] as const;
 type DateFormat = (typeof DATE_FORMATS)[number];
@@ -113,6 +116,7 @@ export function Editor({
   const [sizes, setSizes] = useState<Size[]>([]);
   const [sizeDraft, setSizeDraft] = useState<string | null>(null);
   const [page, setPage] = useState(0);
+  // 1 is the page's width in the panel; 10 % to 800 %.
   const [zoom, setZoom] = useState(1);
   const [fit, setFit] = useState(640);
   const [rendered, setRendered] = useState<{ key: string; url: string } | null>(null);
@@ -658,9 +662,16 @@ export function Editor({
           <button className="icon-btn" aria-label={t("ed.undo")} title={t("ed.undo")} disabled={!items.canUndo && !marks.canUndo} onClick={() => { items.undo(); marks.undo(); }}><Undo2 size={18} /></button>
           <button className="icon-btn" aria-label={t("ed.redo")} title={t("ed.redo")} disabled={!items.canRedo && !marks.canRedo} onClick={() => { items.redo(); marks.redo(); }}><Redo2 size={18} /></button>
           <span className="ms-auto flex items-center gap-1">
-            <button className="icon-btn" aria-label={t("ed.zoomOut")} onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)))}><ZoomOut size={18} /></button>
+            <button className="icon-btn" aria-label={t("ed.zoomOut")} onClick={() => setZoom((z) => zoomStep(z, -1))}><ZoomOut size={18} /></button>
             <span className="tabular w-11 text-center text-[13px] text-muted">{Math.round(zoom * 100)}%</span>
-            <button className="icon-btn" aria-label={t("ed.zoomIn")} onClick={() => setZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)))}><ZoomIn size={18} /></button>
+            <button className="icon-btn" aria-label={t("ed.zoomIn")} onClick={() => setZoom((z) => zoomStep(z, 1))}><ZoomIn size={18} /></button>
+            {/* The whole page in the window, or back to the page's width. */}
+            <button className="icon-btn" aria-label={t("ed.fitPage")} title={t("ed.fitPage")} onClick={() => {
+              const top = wrap.current?.getBoundingClientRect().top ?? 0;
+              const room = Math.max(200, window.innerHeight - Math.max(0, top) - 48);
+              setZoom(size ? Math.max(0.1, Math.min(1, +(room / ((fit * size.h) / size.w)).toFixed(2))) : 1);
+            }}><Shrink size={17} /></button>
+            <button className="icon-btn" aria-label={t("ed.fitWidth")} title={t("ed.fitWidth")} onClick={() => setZoom(1)}><MoveHorizontal size={17} /></button>
           </span>
         </div>
 

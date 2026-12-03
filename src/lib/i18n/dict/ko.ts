@@ -397,6 +397,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.prevPage": "이전 페이지",
   "ed.nextPage": "다음 페이지",
   "ed.zoomIn": "확대",
+  "ed.fitPage": "페이지 전체",
+  "ed.fitWidth": "페이지 너비",
   "ed.zoomOut": "축소",
   "ed.fontSize": "크기",
   "ed.color": "색상",

@@ -397,6 +397,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.prevPage": "หน้าก่อนหน้า",
   "ed.nextPage": "หน้าถัดไป",
   "ed.zoomIn": "ซูมเข้า",
+  "ed.fitPage": "ทั้งหน้า",
+  "ed.fitWidth": "ความกว้างหน้า",
   "ed.zoomOut": "ซูมออก",
   "ed.fontSize": "ขนาด",
   "ed.color": "สี",

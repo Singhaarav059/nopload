@@ -1515,6 +1515,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.prevPage": "मागील पान",
   "ed.nextPage": "पुढील पान",
   "ed.zoomIn": "झूम इन",
+  "ed.fitPage": "संपूर्ण पान",
+  "ed.fitWidth": "पानाची रुंदी",
   "ed.zoomOut": "झूम आउट",
   "ed.fontSize": "आकार",
   "ed.color": "रंग",

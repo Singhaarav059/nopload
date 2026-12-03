@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 41, Kept 1, Left 31, Not added (no new dependencies in this change) 4, Partly 4, — 56; C Already open 1, Done 127, Left 15, Not added (no new dependencies in this change) 13, Partly 43, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 42, Kept 1, Left 30, Not added (no new dependencies in this change) 4, Partly 4, — 56; C Already open 1, Done 127, Left 15, Not added (no new dependencies in this change) 13, Partly 43, — 115.
 
 ## What changed for every tool
 
@@ -197,7 +197,7 @@ thumbnails) does **not** go through `fitScale`.
 | Editor highlight | src/components/workspace/Editor.tsx:315 / edit.ts:609 | Highlight is always yellow `#facc15` at 38% opacity. | Fixed. | REMOVE | Use `style.color` when the user picked a colour while the highlight tool is active; make the opacity a slider (`it.opacity ?? 0.38`). | Done: a picked colour is used; opacity stays 38 % |
 | Editor shapes | src/lib/pdf/edit.ts:600-606 | The fill colour is the same as the stroke colour; shapes have no opacity. | Single style colour. | RELAX | Add a separate `fill` colour picker and `opacity` on `EditorItem`; pass `opacity`/`borderOpacity` to pdf-lib. | Left: a separate fill picker is an editor toolbar change |
 | Editor stroke | src/components/workspace/Editor.tsx:1025 | Stroke width is 0.5–12 pt. | UI range. | RELAX | Raise to 0.25–36. | Done: 0.5–48 pt |
-| Editor zoom | src/components/workspace/Editor.tsx:654,656,187 | Zoom is 50–300% of a page width capped at 900 CSS px; there is no "fit page" or 400%+. | UI. | RELAX | Range 25–600%, with the `thumbs.ts` `fitScale` fix above so large zoom stays safe; add "fit height". | Left: zoom past 300 % hits the iPad canvas limit first (row above) |
+| Editor zoom | src/components/workspace/Editor.tsx:654,656,187 | Zoom is 50–300% of a page width capped at 900 CSS px; there is no "fit page" or 400%+. | UI. | RELAX | Range 25–600%, with the `thumbs.ts` `fitScale` fix above so large zoom stays safe; add "fit height". | Done: 10 % to 800 %, Whole page and Page width buttons; past the device's canvas limit the page is drawn at the most that fits and scaled up |
 | Editor undo | src/components/workspace/Editor.tsx:90 | Undo history keeps the last 81 states. | Memory (each state is a full item list). | KEEP | Enough for real use. Could be 200, which is cheap since items are small. | — |
 | Editor min box | src/components/workspace/Editor.tsx:1095-1098 | A resized item cannot be smaller than 2% of the page. | Keeps handles grabbable. | KEEP | Usability. | — |
 | Forms (new fields) | src/lib/pdf/forms.ts:65 | Field font size is auto-set to 7–12 pt (lists ≤11); the user cannot choose. | Avoids pdf-lib auto-size overflow. | RELAX | Add an optional `fontSize` on the field spec; fall back to the current formula. | Left: needs a size control per field |

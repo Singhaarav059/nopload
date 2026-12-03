@@ -985,6 +985,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.prevPage": "Önceki sayfa",
   "ed.nextPage": "Sonraki sayfa",
   "ed.zoomIn": "Yakınlaştır",
+  "ed.fitPage": "Sayfanın tamamı",
+  "ed.fitWidth": "Sayfa genişliği",
   "ed.zoomOut": "Uzaklaştır",
   "ed.fontSize": "Boyut",
   "ed.color": "Renk",
