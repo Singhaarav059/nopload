@@ -219,4 +219,19 @@ await test("a letterhead keeps its picture behind the letter, logo included once
   eq(/<wp:anchor [^>]*behindDoc="1"/.test(d.body), true, "picture behind the text");
 });
 
+await test("exact mode at high picture quality: each page image is twice as wide", async () => {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  doc.addPage([300, 200]).drawText("Page", { x: 20, y: 150, size: 20, font });
+  const bytes = new Uint8Array(await doc.save());
+  const width = async (quality) => {
+    const [docx] = await pdfToWord(new File([bytes], "q.pdf"), { wordMode: "exact", quality });
+    const zip = await JSZip.loadAsync(await docx.blob.arrayBuffer());
+    const name = Object.keys(zip.files).find((n) => /^word\/media\/.+\.(jpe?g|png)$/.test(n));
+    const { loadImage } = await import("@napi-rs/canvas");
+    return (await loadImage(await zip.file(name).async("nodebuffer"))).width;
+  };
+  eq([await width("standard"), await width("high")].join(), "600,1200", "page image widths");
+});
+
 process.exit(results.failed ? 1 : 0);

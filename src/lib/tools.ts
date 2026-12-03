@@ -358,12 +358,12 @@ const ALL: Tool[] = [
   {
     id: "pdfToWord", slug: "pdf-to-word", category: "convertFrom", icon: "FileText", mode: "files",
     runtime: "browser", accept: PDF, multiple: true,
-    options: [{ key: "wordMode", type: "select", choices: ["editable", "exact"], default: "editable" }, ...AUTO_OCR],
+    options: [{ key: "wordMode", type: "select", choices: ["editable", "exact"], default: "editable" }, { key: "pictureQuality", type: "select", choices: ["standard", "high"], default: "standard" }, ...AUTO_OCR],
   },
   {
     id: "pdfToPpt", slug: "pdf-to-powerpoint", category: "convertFrom", icon: "MonitorPlay", mode: "files",
     runtime: "browser", accept: PDF, multiple: true,
-    options: [{ key: "pptText", type: "toggle", default: true }, ...AUTO_OCR],
+    options: [{ key: "pptText", type: "toggle", default: true }, { key: "pictureQuality", type: "select", choices: ["standard", "high"], default: "standard" }, ...AUTO_OCR],
   },
   {
     id: "pdfToExcel", slug: "pdf-to-excel", category: "convertFrom", icon: "Table", mode: "files",

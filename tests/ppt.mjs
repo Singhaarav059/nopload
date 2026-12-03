@@ -347,4 +347,24 @@ await test("a page of another shape is fitted and centred, not stretched", async
   eq(near(tx[1], emu(125)), true, `text at ${tx[1]}`);
 });
 
+await test("high picture quality draws pictures at twice the resolution", async () => {
+  const { createCanvas, loadImage } = createRequire(join(root, "package.json"))("@napi-rs/canvas");
+  const c = createCanvas(64, 64);
+  const g = c.getContext("2d");
+  for (let i = 0; i < 64; i += 8) { g.fillStyle = i % 16 ? "#e11d48" : "#2563eb"; g.fillRect(i, 0, 8, 64); }
+  const doc = await PDFDocument.create();
+  const img = await doc.embedPng(new Uint8Array(c.toBuffer("image/png")));
+  doc.addPage([300, 300]).drawImage(img, { x: 50, y: 50, width: 200, height: 200 });
+  const bytes = new Uint8Array(await doc.save());
+  const widthOf = async (quality) => {
+    const [o] = await pdfToPpt(new File([bytes], "pic.pdf"), { pptText: true, quality });
+    const z = await JSZip.loadAsync(await o.blob.arrayBuffer());
+    const name = Object.keys(z.files).find((n) => /^ppt\/media\/.+\.(png|jpe?g)$/.test(n));
+    const buf = await z.file(name).async("nodebuffer");
+    return name.endsWith("png") ? buf.readUInt32BE(16) : (await loadImage(buf)).width;
+  };
+  const [std, high] = [await widthOf("standard"), await widthOf("high")];
+  eq([std, high].join(), "400,800", "picture widths");
+});
+
 process.exit(results.failed ? 1 : 0);

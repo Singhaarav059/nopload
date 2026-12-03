@@ -511,7 +511,7 @@ export { pdfToWord } from "./word";
 // With editable text, each slide is built in layers: the page's vector art
 // (drawn without its text or pictures) as the background, each picture as
 // its own image, and the text as text boxes in its own colours on top.
-export async function pdfToPpt(file: File, o: { pptText: boolean }, progress?: Progress): Promise<Output[]> {
+export async function pdfToPpt(file: File, o: { pptText: boolean; quality?: string }, progress?: Progress): Promise<Output[]> {
   const PptxGenJS = (await import("pptxgenjs")).default;
   const pdf = await openPdf(await bytesOf(file));
   const first = (await pdf.getPage(1)).getViewport({ scale: 1 });
@@ -519,7 +519,8 @@ export async function pdfToPpt(file: File, o: { pptText: boolean }, progress?: P
   const pptx = new PptxGenJS();
   pptx.defineLayout({ name: "PDF", width: inch(first.width), height: inch(first.height) });
   pptx.layout = "PDF";
-  const SCALE = 2;
+  // "high": twice the resolution (288 dpi), within the device's canvas limit.
+  const SCALE = o.quality === "high" ? 4 : 2;
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i);
     const v = page.getViewport({ scale: 1 });
@@ -543,13 +544,14 @@ export async function pdfToPpt(file: File, o: { pptText: boolean }, progress?: P
       if (!blank(art)) behind(await imageData(art, "jpg"));
       if (figures.length) {
         const shown = await slideRender(page, SCALE, new Set());
+        const sc = shown.width / v.width;
         for (const f of figures) {
-          const w = Math.max(1, Math.round((f.x1 - f.x0) * SCALE));
-          const h = Math.max(1, Math.round((f.y1 - f.y0) * SCALE));
+          const w = Math.max(1, Math.round((f.x1 - f.x0) * sc));
+          const h = Math.max(1, Math.round((f.y1 - f.y0) * sc));
           const crop = document.createElement("canvas");
           crop.width = w;
           crop.height = h;
-          crop.getContext("2d")!.drawImage(shown, Math.round(f.x0 * SCALE), Math.round(f.y0 * SCALE), w, h, 0, 0, w, h);
+          crop.getContext("2d")!.drawImage(shown, Math.round(f.x0 * sc), Math.round(f.y0 * sc), w, h, 0, 0, w, h);
           // Flat pictures (logos, charts) stay sharp as PNG; photos, where PNG
           // comes out much larger, go to JPEG.
           const png = await imageData(crop, "png");
@@ -659,7 +661,8 @@ async function slidePictures(page: PDFPageProxy): Promise<{ figures: Figure[]; o
 // The page drawn without its text and without the operators in `drop`.
 async function slideRender(page: PDFPageProxy, scale: number, drop: Set<number>) {
   const { OPS } = await pdfjs();
-  const viewport = page.getViewport({ scale });
+  // Within the device's canvas limit: a large page at "high" quality is drawn at the most that fits.
+  const viewport = page.getViewport({ scale: fitScale(page, scale) });
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(viewport.width));
   canvas.height = Math.max(1, Math.round(viewport.height));

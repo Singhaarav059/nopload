@@ -138,11 +138,11 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "pdfToWord": {
       const { pdfToWord } = await import("./convert");
-      return each(files, progress, (f, p) => withOcr(f, o, p, (g, q) => pdfToWord(g, { wordMode: s(o.wordMode) }, q), signal), signal);
+      return each(files, progress, (f, p) => withOcr(f, o, p, (g, q) => pdfToWord(g, { wordMode: s(o.wordMode), quality: s(o.pictureQuality) }, q), signal), signal);
     }
     case "pdfToPpt": {
       const { pdfToPpt } = await import("./convert");
-      return each(files, progress, (f, p) => withOcr(f, o, p, (g, q) => pdfToPpt(g, { pptText: b(o.pptText) }, q), signal), signal);
+      return each(files, progress, (f, p) => withOcr(f, o, p, (g, q) => pdfToPpt(g, { pptText: b(o.pptText), quality: s(o.pictureQuality) }, q), signal), signal);
     }
     case "pdfToExcel": {
       const { pdfToExcel } = await import("./convert");

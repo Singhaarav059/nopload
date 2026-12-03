@@ -21,10 +21,13 @@ const px = (pt: number) => (pt * 4) / 3; // docx image sizes are in pixels at 96
 const emu = (pt: number) => Math.round(pt * 12700); // and positions in EMUs
 const LIST = /^([•◦▪●○■\-–*]|\d{1,3}[.)]|[a-z][.)])\s+(.*)$/i;
 
-export async function pdfToWord(file: File, o: { wordMode: string }, progress?: Progress): Promise<Output[]> {
+// `quality` "high": pictures and page images at twice the resolution (288 dpi
+// instead of 144), within the device's canvas limit.
+export async function pdfToWord(file: File, o: { wordMode: string; quality?: string }, progress?: Progress): Promise<Output[]> {
   const docx = await import("docx");
   const pdf = await openPdf(await file.arrayBuffer());
-  const sections = o.wordMode === "exact" ? await exact(docx, pdf, progress) : await editable(docx, pdf, progress);
+  const k = o.quality === "high" ? 2 : 1;
+  const sections = o.wordMode === "exact" ? await exact(docx, pdf, progress, k) : await editable(docx, pdf, progress, k);
   await closePdf(pdf);
   const { Document, Packer, LevelFormat, AlignmentType } = docx;
   const blob = await Packer.toBlob(new Document({
@@ -40,14 +43,14 @@ export async function pdfToWord(file: File, o: { wordMode: string }, progress?: 
   return [{ name: `${baseName(file.name)}.docx`, blob }];
 }
 
-async function exact(docx: Docx, pdf: PDFDocumentProxy, progress?: Progress) {
+async function exact(docx: Docx, pdf: PDFDocumentProxy, progress?: Progress, k = 1) {
   const { Paragraph, ImageRun } = docx;
   const sections: import("docx").ISectionOptions[] = [];
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i);
     const v = page.getViewport({ scale: 1 });
-    const canvas = await renderPage(page, 2);
-    const data = await bytesOf(await canvasToBlob(canvas, "image/jpeg", 0.88));
+    const canvas = await renderPage(page, 2 * k);
+    const data = await bytesOf(await canvasToBlob(canvas, "image/jpeg", k > 1 ? 0.92 : 0.88));
     sections.push({
       properties: { page: { size: { width: twip(v.width), height: twip(v.height) }, margin: { top: 0, bottom: 0, left: 0, right: 0 } } },
       children: [new Paragraph({ children: [new ImageRun({ type: "jpg", data, transformation: { width: px(v.width), height: px(v.height) } })] })],
@@ -58,7 +61,7 @@ async function exact(docx: Docx, pdf: PDFDocumentProxy, progress?: Progress) {
   return sections;
 }
 
-async function editable(docx: Docx, pdf: PDFDocumentProxy, progress?: Progress) {
+async function editable(docx: Docx, pdf: PDFDocumentProxy, progress?: Progress, k = 1) {
   const {
     Paragraph, TextRun, ExternalHyperlink, HeadingLevel, ImageRun, AlignmentType, ColumnBreak, SectionType,
     Header, Footer, PageNumber, Table: DocTable, TableRow, TableCell, WidthType, BorderStyle, TableLayoutType, VerticalAlign,
@@ -155,7 +158,7 @@ async function editable(docx: Docx, pdf: PDFDocumentProxy, progress?: Progress) 
 
   // ── Pictures: cropped from the rendered page, so vector art on top comes along.
 
-  const SCALE = 2;
+  const SCALE = 2 * k;
   const pictures = async (pageNo: number, figures: Figure[], rotation?: number) => {
     const out = new Map<Figure, { data: Uint8Array; type: "png" | "jpg" }>();
     if (!figures.length) return out;
@@ -163,17 +166,19 @@ async function editable(docx: Docx, pdf: PDFDocumentProxy, progress?: Progress) 
       const page = await pdf.getPage(pageNo);
       // Drawn in the view the layout was read in, so the boxes match.
       const canvas = await renderPage(page, SCALE, undefined, { rotation });
+      // The scale it was drawn at: less than asked on a page past the device's canvas limit.
+      const s = canvas.width / page.getViewport({ scale: 1, rotation }).width;
       page.cleanup();
       for (const f of figures) {
-        const w = Math.max(1, Math.round((f.x1 - f.x0) * SCALE));
-        const h = Math.max(1, Math.round((f.y1 - f.y0) * SCALE));
+        const w = Math.max(1, Math.round((f.x1 - f.x0) * s));
+        const h = Math.max(1, Math.round((f.y1 - f.y0) * s));
         const crop = document.createElement("canvas");
         crop.width = w;
         crop.height = h;
-        crop.getContext("2d")!.drawImage(canvas, f.x0 * SCALE, f.y0 * SCALE, w, h, 0, 0, w, h);
+        crop.getContext("2d")!.drawImage(canvas, f.x0 * s, f.y0 * s, w, h, 0, 0, w, h);
         // Small pictures (logos, charts) stay sharp as PNG; photos go to JPEG.
-        const png = w * h < 600_000;
-        out.set(f, { data: await bytesOf(await canvasToBlob(crop, png ? "image/png" : "image/jpeg", 0.9)), type: png ? "png" : "jpg" });
+        const png = w * h < 600_000 * k * k;
+        out.set(f, { data: await bytesOf(await canvasToBlob(crop, png ? "image/png" : "image/jpeg", k > 1 ? 0.92 : 0.9)), type: png ? "png" : "jpg" });
       }
     } catch {
       // Without a canvas (or on a render error) the text still converts.
@@ -184,18 +189,21 @@ async function editable(docx: Docx, pdf: PDFDocumentProxy, progress?: Progress) 
   // Backgrounds: the page drawn without its text (the text stays editable),
   // cut to each rectangle and placed behind the text where it was on the page.
   // Figures lying on a background are drawn into it, text and all, rather than into the flow.
-  const BG_SCALE = 1.6;
+  const BG_SCALE = 1.6 * k;
   // `rotation` is the view the layout was read in, as for pictures.
   const behind = async (pageNo: number, rects: Figure[], withText: boolean, figures: Figure[] = [], rotation?: number) => {
     const runs: InstanceType<Docx["ImageRun"]>[] = [];
+    // At the scale the page was drawn at (less than asked past the device's canvas limit).
+    let s = BG_SCALE;
     const box = (f: Figure, canvas: HTMLCanvasElement) => {
-      const x = Math.round(f.x0 * BG_SCALE);
-      const y = Math.round(f.y0 * BG_SCALE);
-      return [x, y, Math.max(1, Math.min(canvas.width - x, Math.round((f.x1 - f.x0) * BG_SCALE))), Math.max(1, Math.min(canvas.height - y, Math.round((f.y1 - f.y0) * BG_SCALE)))];
+      const x = Math.round(f.x0 * s);
+      const y = Math.round(f.y0 * s);
+      return [x, y, Math.max(1, Math.min(canvas.width - x, Math.round((f.x1 - f.x0) * s))), Math.max(1, Math.min(canvas.height - y, Math.round((f.y1 - f.y0) * s)))];
     };
     try {
       const page = await pdf.getPage(pageNo);
       const canvas = await renderPage(page, BG_SCALE, "#ffffff", { rotation, withoutText: !withText });
+      s = canvas.width / page.getViewport({ scale: 1, rotation }).width;
       if (!withText && figures.length) {
         const full = await renderPage(page, BG_SCALE, "#ffffff", { rotation });
         for (const f of figures) {
@@ -214,7 +222,7 @@ async function editable(docx: Docx, pdf: PDFDocumentProxy, progress?: Progress) 
         if (blank(ctx, w, h)) continue;
         runs.push(new ImageRun({
           type: "jpg",
-          data: await bytesOf(await canvasToBlob(crop, "image/jpeg", 0.85)),
+          data: await bytesOf(await canvasToBlob(crop, "image/jpeg", k > 1 ? 0.9 : 0.85)),
           transformation: { width: px(f.x1 - f.x0), height: px(f.y1 - f.y0) },
           floating: {
             horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: emu(f.x0) },
