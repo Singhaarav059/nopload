@@ -22,7 +22,7 @@ const suites = [
   ["Site-wide (static build)", "site.json", "tests/qa/site.mjs"],
   ["Site-wide (server build)", "site-server.json", "tests/qa/site.mjs with BASE_URL"],
   ["Custom kit screens, Drop anything, favourites, search", "kit-custom.json", "tests/qa/kit-custom.mjs"],
-  ["Main tools: options, odd inputs, chaining", "pdf-deep.json", "tests/qa/pdf-deep.mjs"],
+  ["Main tools: options, odd inputs, chaining", ["pdf-deep-chromium.json", "pdf-deep-webkit.json", "pdf-deep.json"], "tests/qa/pdf-deep.mjs"],
   ["Repository suites (node)", "existing-node.json", "tests/qa/existing.mjs"],
   ["Repository suites (browser)", "existing-browser.json", "tests/qa/existing.mjs"],
 ];
@@ -32,7 +32,16 @@ line("| Suite | Browser | pass | warn | fail | skip |");
 line("|---|---|---|---|---|---|");
 const tables = [];
 for (const [title, file, script] of suites) {
-  const r = read(file);
+  // A list of files: per-browser runs, then the combined one for browsers neither covers.
+  let r = null;
+  if (Array.isArray(file)) {
+    const seen = new Set();
+    for (const f of file) {
+      const xs = (read(f) ?? []).filter((x) => !seen.has(x.browser));
+      xs.forEach((x) => seen.add(x.browser));
+      if (xs.length) r = [...(r ?? []), ...xs];
+    }
+  } else r = read(file);
   if (!r) continue;
   const by = {};
   for (const x of r) (by[x.browser ?? "-"] ??= []).push(x);

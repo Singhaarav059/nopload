@@ -86,6 +86,9 @@ async function runOnce(ctx, fx, slug, files, change, { timeout = 90000, prepare 
       return { kind: "disabled", text: why, errors };
     }
     await btn.click({ timeout: 10000 });
+    // High fidelity Office asks once before its 79 MB download.
+    const consent = page.getByRole("button", { name: "Download and convert", exact: false });
+    if (/-to-pdf$/.test(slug)) await consent.click({ timeout: 3000 }).then(() => { timeout = Math.max(timeout, 300000); }).catch(() => {});
     const res = await outcome(page, timeout);
     if (res.kind === "error") return { ...res, errors };
     if (res.kind === "print") return { kind: "print", errors };
@@ -156,6 +159,9 @@ for (const engine of engines()) {
   const fx = await fixtures(browser);
   const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1440, height: 900 } });
   await ctx.route((u) => /^https?:$/.test(u.protocol) && u.origin !== new URL(base).origin, (r) => r.abort());
+  // The OCR picker remembers the last languages; without this each run would
+  // start from the previous one's choice until the list is full.
+  await ctx.addInitScript(() => { try { localStorage.removeItem("ocrLang"); } catch {} });
 
   if (parts.includes("options")) for (const slug of slugs) {
     const spec = specs[slug];
