@@ -26,6 +26,8 @@ ff("-f", "lavfi", "-i", "testsrc2=size=320x200:duration=1", "-frames:v", "1", jo
 // A JPEG that says 200 DPI (JFIF density), and a WebP (no DPI field) made by copying the PNG's pixels into a lossless WebP is not possible here, so a tiny real WebP header stands in.
 { const j = readFileSync(join(FX, "tall.jpg")); const b = Buffer.from(j); if (b[2] === 0xff && b[3] === 0xe0) { b[13] = 1; b.writeUInt16BE(200, 14); b.writeUInt16BE(200, 16); } writeFileSync(join(FX, "dpi200.jpg"), b); }
 copyFileSync(new URL("../fixtures/images/orient-6.jpg", import.meta.url), join(FX, "orient-6.jpg"));
+// Grainy, like a phone photo: a PNG of it is far bigger than the JPEG.
+ff("-f", "lavfi", "-i", "testsrc2=size=640x480:duration=1", "-vf", "noise=alls=40:allf=t", "-frames:v", "1", "-q:v", "8", join(FX, "noisy.jpg"));
 // A 10-frame, 1-second animated GIF.
 ff("-f", "lavfi", "-i", "testsrc2=size=160x120:rate=10:duration=1", "-loop", "0", join(FX, "anim.gif"));
 // A photo with a Display P3 profile and a GPS position (made with Pillow; macOS has the profile).
@@ -92,6 +94,10 @@ const CASES = [
   ["resize @1x @2x @3x", "image-resizer", ["wide.png"], { mode: "set", setKind: "retina", base: 300, fmt: "webp" }, (r, p) => must(p.map((x) => x.w).join() === "300,600,900" && p[1].name === "wide@2x.webp", `${dims(p)} ${p.map((x) => x.name)}`)],
   ["resize round to 16", "image-resizer", ["wide.png"], { mode: "width", w: 1000, mult: 16 }, (r, p) => must(p[0].w === 1008 && p[0].h === 672, dims(p))],
   ["resize don't shrink", "image-resizer", ["small.bmp"], { mode: "width", w: 100, noDown: true }, (r, p) => must(p[0].w === 320, dims(p))],
+  // Compressor: never a bigger file without saying so; the original is kept when it's already smaller.
+  ["compress PNG to JPG saves", "image-compressor", ["wide.png"], { fmt: "jpeg" }, (r, p) => { must(p[0].codec === "mjpeg" && /% smaller/.test(r.note), `${p[0].codec} ${r.note}`); return r.note; }],
+  ["compress keeps a smaller original", "image-compressor", ["noisy.jpg"], { fmt: "png" }, (r) => { must(r.files[0].name === "noisy.jpg" && Buffer.from(r.files[0].b64, "base64").equals(readFileSync(join(FX, "noisy.jpg"))), r.files[0].name); must(/kept as it was/.test(r.note), r.note); return r.note; }],
+  ["compress can be told to keep bigger", "image-compressor", ["noisy.jpg"], { fmt: "png", keepSmaller: false }, (r) => must(r.files[0].name === "noisy.png" && /% bigger/.test(r.note), `${r.files[0].name} ${r.note}`)],
   // Compress to a size: under the target, inside a range, PNG by colours, exact pixel size, and a verdict per file.
   ["to-KB JPG under 50", "compress-image-to-kb", ["wide.png"], { kb: 50, fmt: "jpeg" }, (r) => { must(r.files[0] ? true : false, "no file"); const n = Buffer.from(r.files[0].b64, "base64").length; must(n <= 50 * 1024 && n > 35 * 1024, `${n} bytes`); must(/✓ under 50\.0 KB/.test(r.note), r.note); return `${(n / 1024).toFixed(1)} KB · ${r.note}`; }],
   ["to-KB range 20–50 exam size", "compress-image-to-kb", ["tall.jpg"], { kb: 50, minkb: 20, fmt: "jpeg", exw: 200, exh: 230 }, (r, p) => { const n = Buffer.from(r.files[0].b64, "base64").length; must(p[0].w === 200 && p[0].h === 230, dims(p)); must(n >= 20 * 1024 && n <= 50 * 1024 ? true : /✗ under the minimum/.test(r.note), `${n} bytes · ${r.note}`); return `${dims(p)} ${(n / 1024).toFixed(1)} KB · ${r.note}`; }],

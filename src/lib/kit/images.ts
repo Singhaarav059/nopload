@@ -397,7 +397,7 @@ export const IMAGE_TOOLS: KitTool[] = [
   conv("jpg-to-bmp", "JPG", "bmp", ".jpg,.jpeg,image/jpeg,image/*"),
   // ---- Resize, compress, crop
   im({ slug: "image-resizer", name: "Image Resizer", desc: "Resize by percent, width, height, exact size, a common size or print size in cm or inches; several sizes at once for srcset and @2x; Lanczos or pixel-art resampling", featured: true, keywords: "srcset retina 2x print cm inches dpi lanczos pixel art", opts: sizeOpts, fn: (img, o) => resizeTo(img, o) }),
-  im({ slug: "image-compressor", name: "Image Compressor", desc: "Smaller JPG, WebP and PNG files; MozJPEG for the best JPGs", featured: true, noFmt: true, opts: [sel("fmt", "Save as", [["jpeg", "JPG (MozJPEG)"], ["webp", "WebP"], ["avif", "AVIF (smallest)"], ["jxl", "JPEG XL"], ["same", "Same as original"], ["png", "PNG (fewer colours, oxipng)"]]), ...encControls("fmt").map((x) => (x.key === "q" ? { ...x, default: 0.75 } as Opt : x.key === "e_colors" ? { ...x, default: "256" } as Opt : x)), nm("maxw", "Shrink if wider than (0 = keep)", 0, 0, 20000, 1, "px")], fn: (img, o) => (+o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img)) }),
+  im({ slug: "image-compressor", name: "Image Compressor", desc: "Smaller JPG, WebP and PNG files; MozJPEG for the best JPGs", featured: true, noFmt: true, opts: [sel("fmt", "Save as", [["jpeg", "JPG (MozJPEG)"], ["webp", "WebP"], ["avif", "AVIF (smallest)"], ["jxl", "JPEG XL"], ["same", "Same as original"], ["png", "PNG (fewer colours, oxipng)"]]), ...encControls("fmt").map((x) => (x.key === "q" ? { ...x, default: 0.75 } as Opt : x.key === "e_colors" ? { ...x, default: "256" } as Opt : x)), nm("maxw", "Shrink if wider than (0 = keep)", 0, 0, 20000, 1, "px"), { ...tog("keepSmaller", "Keep the original when it's already smaller", true), help: "A well-compressed file can come out bigger; then the original is kept as it was." }], fn: (img, o) => (+o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img)) }),
   raw({ slug: "compress-image-to-kb", name: "Compress Image to a Size (KB)", desc: "Hit an exact file size or a range (20–50 KB for exam forms): JPG, WebP, AVIF, JPEG XL or PNG, exact pixel size if a form asks, and a tick for each file that lands in range", featured: true, input: "files", accept: ACCEPT, pdfTool: "exam-photo-resizer", keywords: "20kb 50kb 100kb target size exam form range", opts: [
     nm("kb", "Target size (at most)", 50, 2, 20000, 1, "KB"),
     { ...nm("minkb", "At least (0 = no minimum)", 0, 0, 20000, 1, "KB"), help: "Exam and job forms often want a range, like 20 to 50 KB." },
@@ -1199,3 +1199,21 @@ export function setGifLoops(b: Uint8Array, plays: number): Uint8Array {
   if (b[0] === 0x47 && r[4] === 0x37) r[4] = 0x39; // a loop block needs GIF89a
   return r;
 }
+
+// The compressor never hands back a bigger file without saying so, and by default keeps the original then.
+const cmp0 = IMAGE_TOOLS.find((t) => t.slug === "image-compressor")!, cmpRun = cmp0.run!;
+cmp0.run = async (c) => {
+  const r = await cmpRun(c);
+  if (!r || typeof r !== "object" || "error" in r) return r;
+  const list: { name: string; blob: Blob; original?: Blob }[] = "files" in r ? (r.files as { name: string; blob: Blob; original?: Blob }[]) : "image" in r ? [{ name: r.name, blob: r.image, original: c.files[0] }] : [];
+  let kept = 0, before = 0, after = 0;
+  for (const x of list) {
+    const o0 = x.original;
+    if (o0 && c.o.keepSmaller !== false && x.blob.size >= o0.size) { x.blob = o0; x.name = (o0 as File).name ?? x.name; kept++; }
+    before += o0?.size ?? 0; after += x.blob.size;
+  }
+  const saved = before ? Math.round((1 - after / before) * 100) : 0;
+  const note = `${bytes(before)} → ${bytes(after)} (${saved >= 0 ? `${saved}% smaller` : `${-saved}% bigger`})${kept ? ` · ${kept === list.length && kept === 1 ? "It was" : `${kept} of ${list.length} were`} already smaller than this setting makes ${kept === 1 ? "it" : "them"}: kept as ${kept === 1 ? "it was" : "they were"}` : ""}`;
+  if ("image" in r && list[0]) return { ...r, image: list[0].blob, name: list[0].name, note };
+  return { ...r, note: note + (((r as { note?: string }).note ?? "").match(/ · (Skipped|Stopped).*$/)?.[0] ?? "") };
+};
