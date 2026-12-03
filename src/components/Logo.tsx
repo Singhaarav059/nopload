@@ -48,11 +48,25 @@ export function Mascot({ size = 96, peek = false, className = "" }: { size?: num
   );
 }
 
-// The wordmark: a small ink diamond and the name, set tight.
+// The logo (Aarav 12-03): an orange page whose arrow goes up and comes
+// straight back down: nothing leaves. Same drawing as public/icon.svg; the
+// one colour on an otherwise ink-and-paper site.
+export function BrandMark({ size = 22, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="5 2 22 28" aria-hidden className={`shrink-0 overflow-visible ${className}`}>
+      <path d="M8.5 2.5h10.5l7.5 7.5v17a2.5 2.5 0 0 1-2.5 2.5H8.5A2.5 2.5 0 0 1 6 27V5a2.5 2.5 0 0 1 2.5-2.5z" fill="#ff6a13" />
+      <path d="M19 2.5v5.5a2 2 0 0 0 2 2h5.5z" fill="#000" opacity=".28" />
+      <path d="M11 24.5v-8a5 5 0 0 1 10 0v3.2" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+      <path d="M16.6 19.2h8.8L21 25z" fill="#fff" stroke="#fff" strokeWidth="1" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// The wordmark: the mark and the name, set tight.
 export function Logo() {
   return (
-    <span className="inline-flex items-center gap-2">
-      <span aria-hidden className="block h-3 w-3 rotate-45 rounded-[2px] bg-ink" />
+    <span className="group inline-flex items-center gap-2">
+      <BrandMark size={22} className="transition-transform duration-500 ease-(--ease-spring) group-hover:-translate-y-0.5" />
       <span className="text-[1.05rem] font-bold leading-none tracking-[-0.03em]">{BRAND.name}</span>
     </span>
   );
