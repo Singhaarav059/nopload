@@ -158,3 +158,33 @@ export function stripPng(buf: ArrayBuffer): Uint8Array {
   for (const x of out) { r.set(x, p); p += x.length; }
   return r;
 }
+
+// WebP without its EXIF and XMP chunks, the picture untouched. Returns null
+// for a file that isn't a well-formed RIFF WebP.
+export function stripWebp(buf: ArrayBuffer): Uint8Array | null {
+  const b = new Uint8Array(buf), dv = new DataView(buf);
+  const tag = (o: number) => String.fromCharCode(...b.subarray(o, o + 4));
+  if (b.length < 20 || tag(0) !== "RIFF" || tag(8) !== "WEBP") return null;
+  const end = Math.min(b.length, 8 + dv.getUint32(4, true));
+  const out: Uint8Array[] = [];
+  let o = 12;
+  while (o + 8 <= end) {
+    const len = dv.getUint32(o + 4, true);
+    const next = o + 8 + len + (len & 1);
+    if (next > end + 1) return null;
+    const type = tag(o);
+    if (type === "VP8X") {
+      const c = b.slice(o, Math.min(next, end));
+      c[8] &= ~0x0c; // the EXIF and XMP flags
+      out.push(c);
+    } else if (type !== "EXIF" && type !== "XMP ") out.push(b.subarray(o, Math.min(next, end)));
+    o = next;
+  }
+  const size = out.reduce((a, x) => a + x.length, 0);
+  const r = new Uint8Array(12 + size);
+  r.set(b.subarray(0, 12));
+  new DataView(r.buffer).setUint32(4, 4 + size, true);
+  let p = 12;
+  for (const x of out) { r.set(x, p); p += x.length; }
+  return r;
+}

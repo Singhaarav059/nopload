@@ -1,7 +1,7 @@
 import { type KitTool, fmt, sel, tog, nm, tx } from "./types";
 import { md5, crc32, hex, b64, utf8, hmac } from "./lib/hash";
 import { base32, unbase32 } from "./developer";
-import { readExif, stripJpeg, stripPng } from "./lib/exif";
+import { readExif, stripJpeg, stripPng, stripWebp } from "./lib/exif";
 import { qrSvg } from "./lib/qr";
 
 const s = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool, "input" | "live">>): KitTool =>
@@ -137,13 +137,15 @@ export const SECURITY_TOOLS: KitTool[] = [
       const head = new Uint8Array(buf.slice(0, 4));
       if (head[0] === 0xff && head[1] === 0xd8) return { name: f.name, blob: new Blob([stripJpeg(buf) as BlobPart], { type: "image/jpeg" }) };
       if (head[0] === 0x89 && head[1] === 0x50) return { name: f.name, blob: new Blob([stripPng(buf) as BlobPart], { type: "image/png" }) };
+      const webp = stripWebp(buf);
+      if (webp) return { name: f.name, blob: new Blob([webp as BlobPart], { type: "image/webp" }) };
       // Others: redraw, which drops all metadata.
       const bmp = await createImageBitmap(f);
       const c = new OffscreenCanvas(bmp.width, bmp.height);
       c.getContext("2d")!.drawImage(bmp, 0, 0);
       return { name: f.name, blob: await c.convertToBlob({ type: f.type || "image/png", quality: 0.95 }) };
     }));
-    return { files: out.map((x) => ({ ...x, name: x.name.replace(/(\.\w+)$/, "-clean$1") })), zip: "clean-photos.zip", note: "JPEG and PNG keep their exact pixels; only metadata is removed." };
+    return { files: out.map((x) => ({ ...x, name: x.name.replace(/(\.\w+)$/, "-clean$1") })), zip: "clean-photos.zip", note: "JPEG, PNG and WebP keep their exact pixels; only metadata is removed." };
   } }),
   s({ slug: "text-redactor", name: "Text Redactor", desc: "Black out emails, phone numbers, cards, IDs and names you list", input: "text", sample: "Hi, I'm Ada Lovelace (ada@example.com, +44 20 7946 0958).\nCard 4111 1111 1111 1111, PAN ABCDE1234F, Aadhaar 2345 6789 0123.\nServer 192.168.1.20", opts: [tog("email", "Emails", true), tog("phone", "Phone numbers", true), tog("card", "Card numbers", true), tog("ids", "PAN, Aadhaar, SSN", true), tog("ip", "IP addresses", true), tx("names", "Names or words (comma separated)", "Ada Lovelace"), sel("style", "Replace with", [["block", "█████"], ["label", "[REDACTED]"], ["type", "[EMAIL], [PHONE]…"]])], run: ({ text, o }) => {
     let t = text, n = 0;

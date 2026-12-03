@@ -41,9 +41,23 @@ const wav = (seconds = 2, rate = 22050, freq = 440) => {
   return b;
 };
 
+// photo.webp with a VP8X header, an EXIF chunk (camera "QACam") and an XMP
+// chunk added: what a phone writes. Made on its own so cached sets get it.
+function exifWebp() {
+  if (existsSync(f("exif.webp")) || !existsSync(f("photo.webp"))) return;
+  const src = readFileSync(f("photo.webp"));
+  if (src.toString("latin1", 12, 16) === "VP8X") return;
+  const chunk = (type, data) => { const h = Buffer.alloc(8); h.write(type, 0, "latin1"); h.writeUInt32LE(data.length, 4); return Buffer.concat([h, data, Buffer.alloc(data.length & 1)]); };
+  const x = Buffer.alloc(10); x[0] = 0x0c; x.writeUIntLE(640 - 1, 4, 3); x.writeUIntLE(480 - 1, 7, 3);
+  const exif = Buffer.from("MM\0*\0\0\0\x08\0\x01\x01\x0f\0\x02\0\0\0\x06\0\0\0\x1a\0\0\0\0QACam\0", "latin1");
+  const body = Buffer.concat([chunk("VP8X", x), src.subarray(12), chunk("EXIF", exif), chunk("XMP ", Buffer.from('<x:xmpmeta xmlns:x="adobe:ns:meta/"><tiff:Make>QACam</tiff:Make></x:xmpmeta>'))]);
+  const head = Buffer.alloc(12); head.write("RIFF", 0, "latin1"); head.writeUInt32LE(4 + body.length, 4); head.write("WEBP", 8, "latin1");
+  writeFileSync(f("exif.webp"), Buffer.concat([head, body]));
+}
+
 export async function makeFixtures() {
   // Remade when a fixture added later is missing.
-  if (existsSync(f("done.json")) && existsSync(f("adobe-rgb.jpg"))) return JSON.parse(readFileSync(f("done.json"), "utf8"));
+  if (existsSync(f("done.json")) && existsSync(f("adobe-rgb.jpg"))) { exifWebp(); return JSON.parse(readFileSync(f("done.json"), "utf8")); }
   mkdirSync(FX, { recursive: true });
   const made = {};
   const ff = has("ffmpeg");
@@ -158,6 +172,7 @@ export async function makeFixtures() {
   ws.addRows([["name", "age"], ["Asha", 31], ["Ben", 27]]);
   await wb.xlsx.writeFile(f("people.xlsx"));
   made.ffmpeg = ff;
+  exifWebp();
   writeFileSync(f("done.json"), JSON.stringify(made, null, 1));
   return made;
 }
