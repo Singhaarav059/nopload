@@ -28,6 +28,9 @@ ff("-f", "lavfi", "-i", "testsrc2=size=320x200:duration=1", "-frames:v", "1", jo
 copyFileSync(new URL("../fixtures/images/orient-6.jpg", import.meta.url), join(FX, "orient-6.jpg"));
 // Grainy, like a phone photo: a PNG of it is far bigger than the JPEG.
 ff("-f", "lavfi", "-i", "testsrc2=size=640x480:duration=1", "-vf", "noise=alls=40:allf=t", "-frames:v", "1", "-q:v", "8", join(FX, "noisy.jpg"));
+ff("-i", join(FX, "noisy.jpg"), "-q:v", "25", join(FX, "noisy-q.jpg"));
+// The same two as PNGs, so the browser and ffmpeg compare identical pixels.
+ff("-i", join(FX, "noisy.jpg"), join(FX, "noisy.png")); ff("-i", join(FX, "noisy-q.jpg"), join(FX, "noisy-q.png"));
 // A 10-frame, 1-second animated GIF.
 ff("-f", "lavfi", "-i", "testsrc2=size=160x120:rate=10:duration=1", "-loop", "0", join(FX, "anim.gif"));
 // A photo with a Display P3 profile and a GPS position (made with Pillow; macOS has the profile).
@@ -61,6 +64,7 @@ const anim = (buf, name) => {
   } finally { rmSync(p, { force: true }); }
 };
 const loopsOf = (b) => { const i = b.indexOf("NETSCAPE2.0"); return i < 0 ? "none" : b.readUInt16LE(i + 13); };
+const stat = (r, k) => String((r.stats ?? []).find(([a]) => a === k)?.[1] ?? "");
 const near = (x, want, tol, what) => must(Math.abs(x - want) <= tol, `${what} ${x}, wanted ${want} ± ${tol}`);
 // Pixels per inch a PNG says it prints at (pHYs chunk), or a JPEG's JFIF density.
 const dpiOf = (b) => { const i = b.indexOf("pHYs"); if (i > 0) return Math.round(b.readUInt32BE(i + 4) * 0.0254); if (b[0] === 0xff && b[6] === 0x4a && b[13] === 1) return b.readUInt16BE(14); return 0; };
@@ -100,6 +104,10 @@ const CASES = [
   ["collage big left square", "photo-collage", ["wide.png", "tall.jpg", "noisy.jpg", "small.bmp", "wide.png", "tall.jpg"], { layout: "big-left", whole: "1:1", W: 1600 }, (r, p) => must(p[0].w === 1600 && p[0].h === 1600, dims(p))],
   ["collage big top story PNG", "photo-collage", ["wide.png", "tall.jpg", "noisy.jpg"], { layout: "big-top", whole: "9:16", W: 1080, fmt: "png" }, (r, p) => must(p[0].w === 1080 && p[0].h === 1920 && p[0].codec === "png", `${dims(p)} ${p[0].codec}`)],
   ["collage mosaic keeps width", "photo-collage", ["wide.png", "tall.jpg", "noisy.jpg", "small.bmp", "wide.png"], { layout: "mosaic", W: 1500 }, (r, p) => { must(p[0].w === 1500 && p[0].h > 300, dims(p)); return `${dims(p)} · ${r.note}`; }],
+  // Compare: PSNR agrees with ffmpeg's; views.
+  ["compare PSNR and SSIM", "compare-images", ["noisy.png", "noisy-q.png"], {}, (r) => { const ps = parseFloat(stat(r, "PSNR")), ss = parseFloat(stat(r, "SSIM")); const ref = psnrDb(spawnSync("ffmpeg", ["-hide_banner", "-i", join(FX, "noisy.png"), "-i", join(FX, "noisy-q.png"), "-lavfi", "[0]format=rgb24[a];[1]format=rgb24[b];[a][b]psnr", "-f", "null", "-"], { encoding: "utf8" }).stderr); near(ps, ref, 0.05, "PSNR vs ffmpeg"); const sref = +(spawnSync("ffmpeg", ["-hide_banner", "-i", join(FX, "noisy.png"), "-i", join(FX, "noisy-q.png"), "-lavfi", "[0]format=gray[a];[1]format=gray[b];[a][b]ssim", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/All:([\d.]+)/)?.[1] ?? 0); near(ss, sref, 0.02, "SSIM vs ffmpeg"); return `PSNR ${ps} (ffmpeg ${ref}) · SSIM ${ss} (ffmpeg ${sref})`; }],
+  ["compare identical", "compare-images", ["wide.png", "wide.png"], { view: "heat" }, (r) => must(/∞/.test(stat(r, "PSNR")) && /^1(\.0+)? /.test(stat(r, "SSIM")), `${stat(r, "PSNR")} ${stat(r, "SSIM")}`)],
+  ["compare side by side", "compare-images", ["wide.png", "tall.jpg"], { view: "side" }, (r, p) => must(p[0].w === 2416 && p[0].h === 900, dims(p))],
   // Split.
   ["split grid 3×1 as before", "split-image", ["wide.png"], {}, (r, p) => must(p.length === 3 && p[0].w === 400 && p[0].h === 800 && r.files[0].name === "wide-1-1.jpg", `${dims(p)} ${r.files[0].name}`)],
   ["split by 500 px tiles", "split-image", ["wide.png"], { by: "size", tw: 500, th: 500 }, (r, p) => must(p.length === 6 && p[2].w === 200 && p[5].h === 300, dims(p))],

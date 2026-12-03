@@ -181,6 +181,22 @@ function readDpi(b: Uint8Array): number | null {
   if (b[0] === 0x89) { let o = 8; const dv = new DataView(b.buffer, b.byteOffset); while (o + 8 < b.length) { const len = dv.getUint32(o), t = String.fromCharCode(...b.subarray(o + 4, o + 8)); if (t === "pHYs") return b[o + 16] === 1 ? Math.round(dv.getUint32(o + 8) * 0.0254) : null; if (t === "IDAT") break; o += 12 + len; } }
   return null;
 }
+// Structural similarity on brightness, over 8×8 windows (Wang et al. 2004), from 0 to 1.
+function ssimOf(A: Uint8ClampedArray, B: Uint8ClampedArray, W: number, H: number) {
+  const C1 = (0.01 * 255) ** 2, C2 = (0.03 * 255) ** 2, L = (d: Uint8ClampedArray, i: number) => 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+  let total = 0, n = 0;
+  // Windows every 4 px as ffmpeg's filter does, spaced out on big pictures to stay quick.
+  const step = Math.max(4, Math.floor(Math.sqrt((W * H) / 160000)) * 4);
+  for (let y = 0; y + 8 <= H; y += step) for (let x = 0; x + 8 <= W; x += step) {
+    let ma = 0, mb = 0, va = 0, vb = 0, cv = 0;
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const k = ((y + j) * W + x + i) * 4; ma += L(A, k); mb += L(B, k); }
+    ma /= 64; mb /= 64;
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const k = ((y + j) * W + x + i) * 4, da = L(A, k) - ma, db = L(B, k) - mb; va += da * da; vb += db * db; cv += da * db; }
+    va /= 63; vb /= 63; cv /= 63;
+    total += ((2 * ma * mb + C1) * (2 * cv + C2)) / ((ma * ma + mb * mb + C1) * (va + vb + C2)); n++;
+  }
+  return n ? total / n : 1;
+}
 // The name inside an embedded colour profile (JPEG APP2 ICC_PROFILE or PNG iCCP; PNG's is compressed, so only "yes").
 function iccName(b: Uint8Array): string | null {
   const find = (s: string, from = 0) => { const t = new TextEncoder().encode(s); outer: for (let i = from; i < Math.min(b.length, 1 << 20) - t.length; i++) { for (let j = 0; j < t.length; j++) if (b[i + j] !== t[j]) continue outer; return i; } return -1; };
@@ -926,14 +942,29 @@ export const IMAGE_TOOLS: KitTool[] = [
     try { const b = m && !params.slice(1).some((x) => x.toLowerCase() === "base64") ? pct(m[2]) : Uint8Array.from(atob((m ? m[2] : text).replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)); const blob = new Blob([b], { type: mime }); return { image: blob, name: `image.${mime.split("/")[1]?.replace("svg+xml", "svg").replace("jpeg", "jpg") ?? "png"}`, note: bytes(b.length) }; }
     catch { return { error: "That isn't valid Base64." }; }
   } }),
-  raw({ slug: "compare-images", name: "Compare Images", desc: "Find what changed between two images: highlighted difference and score", input: "files", accept: ACCEPT, opts: [wide(rg("tol", "Ignore differences under", 16, 0, 120), 0, 255), col("hl", "Highlight", "#ff0055")], run: async ({ files, o }) => {
+  raw({ slug: "compare-images", name: "Compare Images", desc: "Find what changed between two images: highlighted pixels, a heat map, side by side or overlaid, with PSNR and SSIM scores", keywords: "diff difference psnr ssim compare", input: "files", accept: ACCEPT, opts: [
+    sel("view", "Show", [["highlight", "Changed pixels highlighted"], ["heat", "Heat map (how much each pixel changed)"], ["side", "Side by side"], ["onion", "Overlaid at half opacity"]]),
+    { ...wide(rg("tol", "Ignore differences under", 16, 0, 120), 0, 255), when: { key: "view", is: ["highlight"] } }, { ...col("hl", "Highlight", "#ff0055"), when: { key: "view", is: ["highlight"] } },
+  ], run: async ({ files, o }) => {
     if (files.length < 2) return { error: "Add two images." };
     const [a, b] = await Promise.all(files.slice(0, 2).map(decode)), W = Math.max(a.width, b.width), H = Math.max(a.height, b.height);
-    const A = pixels(draw(a, W, H)).data, B = pixels(draw(b, W, H)).data, out = draw(a, W, H), p = pixels(out), d = p.data, [R, G0, Bl] = hexRgb(String(o.hl));
-    let diff = 0;
-    for (let i = 0; i < d.length; i += 4) { const dd = Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) + Math.abs(A[i + 3] - B[i + 3]); if (dd > +o.tol) { diff++; d[i] = R; d[i + 1] = G0; d[i + 2] = Bl; d[i + 3] = 255; } else { const l = (0.2126 * A[i] + 0.7152 * A[i + 1] + 0.0722 * A[i + 2]) * 0.35 + 165; d[i] = d[i + 1] = d[i + 2] = l; } }
-    put(out, p);
-    return { parts: [{ stats: [["Pixels that differ", `${fmt((diff / (W * H)) * 100, 3)}%`], ["Identical", diff ? "No" : "Yes ✓"], ["Sizes", `${a.width}×${a.height} vs ${b.width}×${b.height}`]] }, { image: await encode(out, "png"), name: "difference.png" }] };
+    const A = pixels(draw(a, W, H)).data, B = pixels(draw(b, W, H)).data;
+    let diff = 0, se = 0;
+    for (let i = 0; i < A.length; i += 4) { const dd = Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) + Math.abs(A[i + 3] - B[i + 3]); if (dd > +o.tol) diff++; for (let c = 0; c < 3; c++) se += (A[i + c] - B[i + c]) ** 2; }
+    const mse = se / (W * H * 3), psnr = mse ? 10 * Math.log10((255 * 255) / mse) : Infinity, ssim = ssimOf(A, B, W, H);
+    let out: Cv;
+    if (o.view === "side") { out = canvas(W * 2 + 16, H); const g = ctx(out); g.fillStyle = "#fff"; g.fillRect(0, 0, out.width, H); g.drawImage(a, 0, 0); g.drawImage(b, W + 16, 0); }
+    else if (o.view === "onion") { out = draw(a, W, H); const g = ctx(out); g.globalAlpha = 0.5; g.drawImage(b, 0, 0, W, H); }
+    else {
+      out = draw(a, W, H); const p = pixels(out), d = p.data, [R, G0, Bl] = hexRgb(String(o.hl));
+      for (let i = 0; i < d.length; i += 4) {
+        const dd = Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) + Math.abs(A[i + 3] - B[i + 3]);
+        if (o.view === "heat") { const t = Math.min(1, dd / 255); d[i] = 255 * Math.min(1, t * 2); d[i + 1] = 255 * Math.max(0, Math.min(1, t * 2 - 0.5)) * (t > 0.75 ? 1 : 0.6); d[i + 2] = 255 * (1 - Math.min(1, t * 3)) * 0.35; d[i + 3] = 255; }
+        else if (dd > +o.tol) { d[i] = R; d[i + 1] = G0; d[i + 2] = Bl; d[i + 3] = 255; } else { const l = (0.2126 * A[i] + 0.7152 * A[i + 1] + 0.0722 * A[i + 2]) * 0.35 + 165; d[i] = d[i + 1] = d[i + 2] = l; }
+      }
+      put(out, p);
+    }
+    return { parts: [{ stats: [["Pixels that differ", `${fmt((diff / (W * H)) * 100, 3)}%`], ["Identical", diff ? "No" : "Yes ✓"], ["PSNR", Number.isFinite(psnr) ? `${fmt(psnr, 2)} dB (40+ looks the same)` : "∞ (identical)"], ["SSIM", `${fmt(ssim, 4)} (1 is identical)`], ["Sizes", `${a.width}×${a.height} vs ${b.width}×${b.height}`]] }, { image: await encode(out, "png"), name: `${o.view === "side" ? "side-by-side" : o.view === "onion" ? "overlaid" : o.view === "heat" ? "heat-map" : "difference"}.png` }] };
   } }),
   raw({ slug: "image-histogram", name: "Image Histogram", desc: "Red, green, blue and brightness histograms, with clipping warnings", input: "file", accept: ACCEPT, run: async ({ files }) => {
     const img = await decode(files[0]), c = resample(img, Math.min(img.width, 800), Math.min(img.width, 800) * (img.height / img.width)), d = pixels(c).data, n = d.length / 4;
