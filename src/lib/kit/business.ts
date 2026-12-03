@@ -5,8 +5,8 @@ const b = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool,
   ({ family: "business", input: "none", live: true, ...x });
 
 const CUR: [string, string][] = [["INR", "₹ Indian rupee"], ["USD", "$ US dollar"], ["EUR", "€ Euro"], ["GBP", "£ Pound"], ["AED", "AED Dirham"], ["SGD", "S$ Singapore dollar"], ["AUD", "A$ Australian dollar"], ["CAD", "C$ Canadian dollar"], ["JPY", "¥ Yen"]];
-const SYM: Record<string, string> = { INR: "Rs.", USD: "$", EUR: "€", GBP: "£", AED: "AED ", SGD: "S$", AUD: "A$", CAD: "C$", JPY: "¥" };
-// A typed currency is printed as typed, before the amount (WinAnsi characters; others print as "?").
+const SYM: Record<string, string> = { INR: "₹", USD: "$", EUR: "€", GBP: "£", AED: "AED ", SGD: "S$", AUD: "A$", CAD: "C$", JPY: "¥" };
+// A typed currency is printed as typed, before the amount, in any script.
 const curOpt = own(sel("cur", "Currency", CUR), { kind: "text", placeholder: "A code or symbol, like CHF", default: "CHF" });
 const moneyOf = (n: number, c: unknown) => `${SYM[String(c)] ?? (String(c).trim() ? `${String(c).trim()} ` : "")}${n.toLocaleString("en-IN", { minimumFractionDigits: String(c) === "JPY" ? 0 : 2, maximumFractionDigits: String(c) === "JPY" ? 0 : 2 })}`;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -26,11 +26,13 @@ const KINDS: Record<string, Kind> = {
   hours: { title: "INVOICE", numLabel: "Invoice #", prefix: "INV-", partyLabel: "Bill to", prices: true, due: "Due date", hours: true, items: "Design review | 6.5 | 2500\nFrontend build | 22 | 2500\nMeetings | 3 | 2000", note: "Hours from the attached timesheet." },
 };
 
-// Characters the standard PDF fonts can draw (WinAnsi); others become close stand-ins.
+// Characters the standard PDF fonts can draw (WinAnsi); others become close
+// stand-ins, used only when no bundled font has a glyph.
 const winAnsi = (s: string) => s.replace(/₹/g, "Rs.").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[–—]/g, "-").replace(/[^\x20-\x7e\xa0-\xff€£¥•…\n]/g, "?");
 
 async function documentPdf(k: Kind, o: Record<string, unknown>) {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const { layoutText } = await import("../pdf/fonts");
   const doc = await PDFDocument.create();
   doc.setTitle(`${k.title} ${o.num}`);
   doc.setProducer("Nopload");
@@ -43,16 +45,24 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
   const hex = String(o.accent || "#6b4eff").replace("#", "");
   const accent = rgb(parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4, 6), 16) / 255);
   const ink = rgb(0.11, 0.11, 0.1), muted = rgb(0.45, 0.45, 0.42), line = rgb(0.88, 0.88, 0.85);
-  const text = (s: string, x: number, y: number, size = 10, f = reg, color = ink, align: "l" | "r" = "l") => {
-    const t = winAnsi(s);
-    const w = f.widthOfTextAtSize(t, size);
-    page.drawText(t, { x: align === "r" ? x - w : x, y, size, font: f, color });
+  // Text the standard font can draw (WinAnsi) goes in Helvetica; anything else
+  // (Hindi, Arabic, CJK, Cyrillic, ₹…) in the site's bundled fonts, Arimo with
+  // Noto for other scripts. Only a character no bundled font has becomes a stand-in.
+  const plain = (s: string) => !/[^\x20-\x7e\xa0-\xff€£¥•…“”‘’–—\n]/.test(s);
+  const laid = async (s: string, size: number, f: typeof reg) => (plain(s) ? null : layoutText(doc, s, size, f === bold, "arimo"));
+  const widthOf = async (s: string, size: number, f: typeof reg) => (await laid(s, size, f))?.width ?? f.widthOfTextAtSize(winAnsi(s), size);
+  const text = async (s: string, x: number, y: number, size = 10, f = reg, color = ink, align: "l" | "r" | "c" = "l") => {
+    const l = await laid(s, size, f);
+    const w = l ? l.width : f.widthOfTextAtSize(winAnsi(s), size);
+    const x0 = align === "r" ? x - w : align === "c" ? x - w / 2 : x;
+    if (!l) { page.drawText(winAnsi(s), { x: x0, y, size, font: f, color }); return; }
+    for (const r of l.runs) page.drawText(r.text, { x: x0 + r.x, y, size, font: r.font, color });
   };
-  const wrap = (s: string, width: number, size = 10, f = reg) => {
+  const wrap = async (s: string, width: number, size = 10, f = reg) => {
     const out: string[] = [];
-    for (const para of winAnsi(s).split("\n")) {
+    for (const para of s.split("\n")) {
       let cur = "";
-      for (const w of para.split(" ")) { const t = cur ? `${cur} ${w}` : w; if (f.widthOfTextAtSize(t, size) > width && cur) { out.push(cur); cur = w; } else cur = t; }
+      for (const w of para.split(" ")) { const t = cur ? `${cur} ${w}` : w; if (cur && (await widthOf(t, size, f)) > width) { out.push(cur); cur = w; } else cur = t; }
       out.push(cur);
     }
     return out;
@@ -69,43 +79,43 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
     page.drawImage(img, { x: M, y: H - 28 - lh, width: lw, height: lh });
     y = Math.min(y, H - 28 - lh - 22);
   }
-  text(String(o.from_name || "Your business"), M, y, 16, bold);
-  text(k.title, W - M, y, 20, bold, accent, "r");
+  await text(String(o.from_name || "Your business"), M, y, 16, bold);
+  await text(k.title, W - M, y, 20, bold, accent, "r");
   y -= 18;
-  for (const l of wrap(String(o.from_addr || ""), 250, 9.5)) { text(l, M, y, 9.5, reg, muted); y -= 13; }
+  for (const l of await wrap(String(o.from_addr || ""), 250, 9.5)) { await text(l, M, y, 9.5, reg, muted); y -= 13; }
   let ry = H - 84;
   const meta: [string, string][] = [[k.numLabel, String(o.num)], ["Date", String(o.date)]];
   if (k.due && o.due) meta.push([k.due, String(o.due)]);
   if (o.ref) meta.push(["Reference", String(o.ref)]);
-  for (const [a, v] of meta) { text(a, W - M - 120, ry, 9.5, reg, muted); text(v, W - M, ry, 9.5, bold, ink, "r"); ry -= 14; }
+  for (const [a, v] of meta) { await text(a, W - M - 120, ry, 9.5, reg, muted); await text(v, W - M, ry, 9.5, bold, ink, "r"); ry -= 14; }
   y = Math.min(y, ry) - 24;
-  text(k.partyLabel.toUpperCase(), M, y, 8.5, bold, muted);
+  await text(k.partyLabel.toUpperCase(), M, y, 8.5, bold, muted);
   y -= 15;
-  text(String(o.to_name || ""), M, y, 11.5, bold);
+  await text(String(o.to_name || ""), M, y, 11.5, bold);
   y -= 14;
-  for (const l of wrap(String(o.to_addr || ""), 280, 9.5)) { text(l, M, y, 9.5, reg, muted); y -= 13; }
+  for (const l of await wrap(String(o.to_addr || ""), 280, 9.5)) { await text(l, M, y, 9.5, reg, muted); y -= 13; }
   y -= 18;
 
   // Items: "description | qty | price" per line.
   const items = String(o.items).split(/\r?\n/).map((l) => l.split("|").map((x) => x.trim())).filter((x) => x[0]).map(([d, q, p]) => ({ d, q: num(q, 1), p: num(p, 0) }));
   const cols = k.prices ? [M, W - M - 230, W - M - 120, W - M] : [M, W - M];
-  const header = () => {
+  const header = async () => {
     page.drawRectangle({ x: M - 6, y: y - 6, width: W - 2 * M + 12, height: 22, color: rgb(0.96, 0.96, 0.94) });
-    text("Description", cols[0], y + 1, 9, bold, muted);
-    if (k.prices) { text(k.hours ? "Hours" : "Qty", cols[1] + 40, y + 1, 9, bold, muted, "r"); text(k.hours ? "Rate" : "Price", cols[2] + 40, y + 1, 9, bold, muted, "r"); text("Amount", cols[3], y + 1, 9, bold, muted, "r"); }
-    else text("Qty", cols[1], y + 1, 9, bold, muted, "r");
+    await text("Description", cols[0], y + 1, 9, bold, muted);
+    if (k.prices) { await text(k.hours ? "Hours" : "Qty", cols[1] + 40, y + 1, 9, bold, muted, "r"); await text(k.hours ? "Rate" : "Price", cols[2] + 40, y + 1, 9, bold, muted, "r"); await text("Amount", cols[3], y + 1, 9, bold, muted, "r"); }
+    else await text("Qty", cols[1], y + 1, 9, bold, muted, "r");
     y -= 26;
   };
-  header();
+  await header();
   let sub = 0;
   for (const it of items) {
     const amount = it.q * it.p;
     sub += amount;
-    const desc = wrap(it.d, k.prices ? cols[1] - cols[0] - 20 : W - 2 * M - 60, 10);
-    if (y - desc.length * 13 < 140) { page = doc.addPage(A4); y = H - 64; header(); }
-    desc.forEach((l, i) => text(l, cols[0], y - i * 13, 10));
-    if (k.prices) { text(fmt(it.q, 2), cols[1] + 40, y, 10, reg, ink, "r"); text(moneyOf(it.p, o.cur), cols[2] + 40, y, 10, reg, ink, "r"); text(moneyOf(amount, o.cur), cols[3], y, 10, bold, ink, "r"); }
-    else text(fmt(it.q, 2), cols[1], y, 10, reg, ink, "r");
+    const desc = await wrap(it.d, k.prices ? cols[1] - cols[0] - 20 : W - 2 * M - 60, 10);
+    if (y - desc.length * 13 < 140) { page = doc.addPage(A4); y = H - 64; await header(); }
+    for (const [i, l] of desc.entries()) await text(l, cols[0], y - i * 13, 10);
+    if (k.prices) { await text(fmt(it.q, 2), cols[1] + 40, y, 10, reg, ink, "r"); await text(moneyOf(it.p, o.cur), cols[2] + 40, y, 10, reg, ink, "r"); await text(moneyOf(amount, o.cur), cols[3], y, 10, bold, ink, "r"); }
+    else await text(fmt(it.q, 2), cols[1], y, 10, reg, ink, "r");
     y -= desc.length * 13 + 6;
     page.drawLine({ start: { x: M - 6, y: y + 2 }, end: { x: W - M + 6, y: y + 2 }, thickness: 0.6, color: line });
     y -= 8;
@@ -128,16 +138,16 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
     if (y < 170) { page = doc.addPage(A4); y = H - 64; }
     y -= 6;
     for (const [a, v, big] of rows) {
-      if (big) { page.drawRectangle({ x: W - M - 220, y: y - 8, width: 226, height: 26, color: accent }); text(a, W - M - 210, y, 11, bold, rgb(1, 1, 1)); text(v, W - M, y, 12, bold, rgb(1, 1, 1), "r"); y -= 26; }
-      else { text(a, W - M - 210, y, 10, reg, muted); text(v, W - M, y, 10, reg, ink, "r"); y -= 16; }
+      if (big) { page.drawRectangle({ x: W - M - 220, y: y - 8, width: 226, height: 26, color: accent }); await text(a, W - M - 210, y, 11, bold, rgb(1, 1, 1)); await text(v, W - M, y, 12, bold, rgb(1, 1, 1), "r"); y -= 26; }
+      else { await text(a, W - M - 210, y, 10, reg, muted); await text(v, W - M, y, 10, reg, ink, "r"); y -= 16; }
     }
-    if (o.words) { y -= 6; for (const l of wrap(`Amount in words: ${String(o.cur) === "INR" ? "Rupees" : String(o.cur)} ${words(Math.floor(total), String(o.cur) === "INR").replace(/\b\w/g, (c) => c.toUpperCase())} Only`, W - 2 * M, 9)) { text(l, M, y, 9, reg, muted); y -= 12; } }
+    if (o.words) { y -= 6; for (const l of await wrap(`Amount in words: ${String(o.cur) === "INR" ? "Rupees" : String(o.cur)} ${words(Math.floor(total), String(o.cur) === "INR").replace(/\b\w/g, (c) => c.toUpperCase())} Only`, W - 2 * M, 9)) { await text(l, M, y, 9, reg, muted); y -= 12; } }
   }
   y -= 18;
-  if (o.notes) { text("NOTES", M, y, 8.5, bold, muted); y -= 14; for (const l of wrap(String(o.notes), W - 2 * M, 9.5)) { text(l, M, y, 9.5, reg, ink); y -= 13; } }
-  if (o.pay) { y -= 8; text("PAYMENT DETAILS", M, y, 8.5, bold, muted); y -= 14; for (const l of wrap(String(o.pay), W - 2 * M, 9.5)) { text(l, M, y, 9.5); y -= 13; } }
-  if (k.signature || o.sign) { const sy = Math.max(70, y - 40); page.drawLine({ start: { x: W - M - 180, y: sy }, end: { x: W - M, y: sy }, thickness: 0.8, color: muted }); text("Authorised signature", W - M, sy - 13, 9, reg, muted, "r"); }
-  text(winAnsi(String(o.footer || "")), W / 2 - reg.widthOfTextAtSize(winAnsi(String(o.footer || "")), 8.5) / 2, 28, 8.5, reg, muted);
+  if (o.notes) { await text("NOTES", M, y, 8.5, bold, muted); y -= 14; for (const l of await wrap(String(o.notes), W - 2 * M, 9.5)) { await text(l, M, y, 9.5, reg, ink); y -= 13; } }
+  if (o.pay) { y -= 8; await text("PAYMENT DETAILS", M, y, 8.5, bold, muted); y -= 14; for (const l of await wrap(String(o.pay), W - 2 * M, 9.5)) { await text(l, M, y, 9.5); y -= 13; } }
+  if (k.signature || o.sign) { const sy = Math.max(70, y - 40); page.drawLine({ start: { x: W - M - 180, y: sy }, end: { x: W - M, y: sy }, thickness: 0.8, color: muted }); await text("Authorised signature", W - M, sy - 13, 9, reg, muted, "r"); }
+  await text(String(o.footer || ""), W / 2, 28, 8.5, reg, muted, "c");
   const bytes = await doc.save();
   return { blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), total };
 }
@@ -157,7 +167,7 @@ const docTool = (slugName: string, name: string, desc: string, kind: string, fea
       ta("notes", "Notes", k.note, 2), ...(k.prices && !k.paid ? [ta("pay", "Payment details", "Bank: HDFC Bank · A/C 50100123456789 · IFSC HDFC0001234 · UPI studionine@hdfcbank", 2)] : []),
       pic("logo", "Logo (PNG or JPEG)"), col("accent", "Accent colour", "#6b4eff"), sel("size", "Paper", [["a4", "A4"], ["letter", "US Letter"], ["legal", "US Legal"]]), tog("sign", "Signature line", !!k.signature), tx("footer", "Footer", "Made privately with Nopload"),
     ],
-    run: async ({ o }) => { const r = await documentPdf(k, o); return { pdf: r.blob, name: `${String(o.num || kind).replace(/[^\w.-]+/g, "_")}.pdf`, note: k.prices ? `Total ${moneyOf(r.total, o.cur).replace("Rs.", "₹")}` : undefined }; },
+    run: async ({ o }) => { const r = await documentPdf(k, o); return { pdf: r.blob, name: `${String(o.num || kind).replace(/[^\w.-]+/g, "_")}.pdf`, note: k.prices ? `Total ${moneyOf(r.total, o.cur)}` : undefined }; },
   });
 };
 

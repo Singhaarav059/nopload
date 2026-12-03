@@ -261,6 +261,22 @@ await suite(async ({ browser, test }) => {
     return "logo on page 1";
   });
 
+  await test("kit: an invoice prints names in Hindi and Arabic, and the rupee sign", async () => {
+    await open(page, "/en/invoice-generator");
+    await page.locator("#opt-to_name").fill("राम ट्रेडर्स");
+    await page.locator("#opt-to_addr").fill("شارع الملك فهد، الرياض");
+    await page.waitForTimeout(800);
+    const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }), page.getByRole("button", { name: "Download PDF" }).click()]);
+    const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const pdf = await getDocument({ data: new Uint8Array(readFileSync(await dl.path())), useSystemFonts: false }).promise;
+    const text = (await (await pdf.getPage(1)).getTextContent()).items.map((i) => i.str).join(" ");
+    for (const want of ["₹", "Studio Nine"]) if (!text.includes(want)) throw new Error(`no ${want} in: ${text.slice(0, 200)}`);
+    if (!/[\u0900-\u097f]{4}/.test(text)) throw new Error(`no Devanagari in: ${text.slice(0, 200)}`);
+    if (!/[\u0600-\u06ff\ufe70-\ufeff]{4}/.test(text)) throw new Error(`no Arabic in: ${text.slice(0, 200)}`);
+    if (/\?\?/.test(text)) throw new Error(`stand-ins: ${text.slice(0, 200)}`);
+    return "Devanagari, Arabic and ₹ as text";
+  });
+
   await test("kit: Compare Two Files lists every range that differs", async () => {
     await open(page, "/en/compare-two-files");
     const a = Buffer.alloc(9 * 1024 * 1024, 7), b = Buffer.from(a);
