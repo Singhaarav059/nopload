@@ -158,6 +158,9 @@ export function Editor({
   const [found, setFound] = useState<number | null>(null);
   const [matchCase, setMatchCase] = useState(false);
   const [wholeWord, setWholeWord] = useState(false);
+  // The search is a regular expression; `badPattern` says it couldn't be read.
+  const [regex, setRegex] = useState(false);
+  const [badPattern, setBadPattern] = useState(false);
   // Redact: the file's text for searching, scans read with OCR first (security.ts
   // searchable()), for the OCR languages it was read with.
   const [readable, setReadable] = useState<{ lang: string; file: File; pages: PageText[]; scanned: number[] } | "busy" | null>(null);
@@ -455,7 +458,17 @@ export function Editor({
   const ocrLang = String(options.ocrLang ?? "eng");
   const markMatches = async (typed: string, preset?: (typeof PRESET_NAMES)[number]) => {
     if (readable === "busy") return;
-    const { searchable, searchMatches, searchPattern, PRESETS } = await import("@/lib/pdf/security");
+    const { searchable, searchMatches, searchPattern, PRESETS, BadPatternError } = await import("@/lib/pdf/security");
+    let pattern: RegExp;
+    try {
+      pattern = preset ? PRESETS[preset] : searchPattern(typed, { matchCase, wholeWord, regex });
+    } catch (e) {
+      if (!(e instanceof BadPatternError)) throw e;
+      setBadPattern(true);
+      setFound(null);
+      return;
+    }
+    setBadPattern(false);
     let text = readable;
     if (!text || text.lang !== ocrLang) {
       setReadable("busy");
@@ -466,7 +479,6 @@ export function Editor({
       }
       setReadable(text);
     }
-    const pattern = preset ? PRESETS[preset] : searchPattern(typed, { matchCase, wholeWord });
     const hits = searchMatches(text.pages, { pattern, preset });
     const search = uid();
     const of = new Map<string, number>();
@@ -923,7 +935,12 @@ export function Editor({
                 <input type="checkbox" className="accent-[var(--accent)]" checked={wholeWord} onChange={(e) => setWholeWord(e.target.checked)} />
                 {t("ed.redactWholeWords")}
               </label>
+              <label className="flex items-center gap-2 text-[13px] text-ink-2">
+                <input type="checkbox" className="accent-[var(--accent)]" checked={regex} onChange={(e) => { setRegex(e.target.checked); setBadPattern(false); }} />
+                {t("ed.redactRegex")}
+              </label>
             </div>
+            {badPattern && <p role="alert" className="text-[14px] text-danger">{t("ed.redactBadPattern")}</p>}
             <div>
               <p className="mb-1.5 text-[13px] font-medium text-ink-2">{t("ed.redactPresets")}</p>
               <div className="flex flex-wrap gap-1.5">

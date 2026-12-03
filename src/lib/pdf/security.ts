@@ -266,7 +266,20 @@ export function searchMatches(pages: PageText[], search: Search) {
 // The editor's search box as a pattern: the text as typed, where any run of
 // spaces matches any whitespace (so a phrase may wrap to the next line),
 // optionally in the same case only and as whole words only.
-export function searchPattern(query: string, o: { matchCase?: boolean; wholeWord?: boolean } = {}) {
+// `regex`: the query is a regular expression of its own (JavaScript syntax,
+// Unicode); one that is invalid, or matches an empty text, throws BadPatternError.
+export class BadPatternError extends Error {}
+export function searchPattern(query: string, o: { matchCase?: boolean; wholeWord?: boolean; regex?: boolean } = {}) {
+  if (o.regex) {
+    let re: RegExp;
+    try {
+      re = new RegExp(o.wholeWord ? `(?<![\\p{L}\\p{N}_])(?:${query.trim()})(?![\\p{L}\\p{N}_])` : query.trim(), o.matchCase ? "gu" : "giu");
+    } catch {
+      throw new BadPatternError(query);
+    }
+    if (!query.trim() || new RegExp(re.source, re.flags.replace("g", "")).test("")) throw new BadPatternError(query);
+    return re;
+  }
   const body = query.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+");
   const [before, after] = o.wholeWord ? ["(?<![\\p{L}\\p{N}_])", "(?![\\p{L}\\p{N}_])"] : ["", ""];
   return new RegExp(before + body + after, o.matchCase ? "gu" : "giu");

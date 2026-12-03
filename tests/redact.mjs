@@ -549,4 +549,19 @@ await test("box colour and label: the secret goes, the label sits in each box, t
   eq((await holding(new Uint8Array(await res.blob.arrayBuffer()), "SECRET")).join(","), "", "label left off");
 });
 
+await test("a search can be a regular expression of its own", async () => {
+  const { searchPattern, BadPatternError } = await load("security");
+  const page = await textOf(await (await openPdf((await phrases()).slice())).getPage(1));
+  const names = findMatches([page], searchPattern("john\\s+smith", { regex: true }));
+  eq(hitCount(names), 4, "hits for a pattern across runs");
+  eq(hitCount(findMatches([page], searchPattern("JOHN\\s+SMITH", { regex: true, matchCase: true }))), 0, "match case");
+  for (const bad of ["(unclosed", "a*", "", "x|"]) {
+    let threw = false;
+    try { searchPattern(bad, { regex: true }); } catch (e) { threw = e instanceof BadPatternError; }
+    eq(threw, true, `rejects ${JSON.stringify(bad)}`);
+  }
+  // As plain text the same characters are searched literally.
+  eq(searchPattern("a*").test("a*"), true, "literal a*");
+});
+
 process.exit(results.failed ? 1 : 0);

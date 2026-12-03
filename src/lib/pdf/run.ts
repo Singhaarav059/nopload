@@ -218,7 +218,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "removeBlank": {
       const { removeBlank } = await import("./impose");
-      return each(files, progress, (f, p) => removeBlank(f, { level: s(o.blankLevel), inkPercent: n(o.blankInk) }, p, signal), signal);
+      return each(files, progress, (f, p) => removeBlank(f, { level: s(o.blankLevel), inkPercent: n(o.blankInk), edges: o.blankEdges === undefined ? true : b(o.blankEdges) }, p, signal), signal);
     }
     case "mix": {
       const { mix } = await import("./impose");

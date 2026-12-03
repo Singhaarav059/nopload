@@ -290,6 +290,19 @@ await test("remove blank pages: a custom ink limit decides what is blank", async
   eq(strict.note, "blankRemoved:1", "no ink at all");
 });
 
+await test("remove blank pages: a mark at the very edge counts only when edges are read", async () => {
+  const { PDFDocument, rgb } = await import("pdf-lib");
+  const d = await PDFDocument.create();
+  d.addPage([400, 600]).drawText("Page one", { x: 100, y: 300, size: 20 });
+  // A punch hole: a dark dot within 4% of the left edge, nothing else.
+  d.addPage([400, 600]).drawCircle({ x: 8, y: 300, size: 6, color: rgb(0, 0, 0) });
+  const src = await d.save();
+  const [ignored] = await runTool("removeBlank", [asFile(src)], { blankLevel: "normal" });
+  eq(ignored.note, "blankRemoved:1", "edges ignored by default");
+  const [read] = await runTool("removeBlank", [asFile(src)], { blankLevel: "custom", blankInk: 0, blankEdges: false });
+  eq(read.note, "blankNone", "the dot keeps the page when edges are read");
+});
+
 await test("page numbers and header/footer take a margin in millimetres", async () => {
   const pos = async (margin) => {
     const [out] = await runTool("headerFooter", [asFile(await labelled(1, () => ""))], { hfHeader: "", hfFooter: "FOOT", hfAlign: "center", pageRange: "", hfSkipFirst: 0, fontSize: 10, color: "#000000", margin });

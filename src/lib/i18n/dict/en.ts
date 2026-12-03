@@ -1382,6 +1382,7 @@ const en = {
   "choice.imageFit.stretch": "Stretch to fill",
   "opt.imageMin": "Skip pictures smaller than (px a side)",
   "opt.ocrForce": "Also read pages that already have text",
+  "opt.blankEdges": "Ignore the page edges (scanner borders, punch holes)",
   "opt.redactFill": "Box colour",
   "opt.redactLabel": "Text on each box (optional)",
 
@@ -1740,6 +1741,8 @@ const en = {
   "ed.redactSearchPlaceholder": "Word, phrase, email…",
   "ed.redactMatchCase": "Match case",
   "ed.redactWholeWords": "Whole words only",
+  "ed.redactRegex": "Pattern (regular expression)",
+  "ed.redactBadPattern": "That pattern isn't a valid regular expression, or it matches empty text.",
   "ed.redactFound": "{n|one:# match marked|other:# matches marked}",
   "ed.redactPresets": "Quick marks",
   "ed.redactEmails": "Emails",

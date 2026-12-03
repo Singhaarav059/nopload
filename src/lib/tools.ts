@@ -204,6 +204,8 @@ const ALL: Tool[] = [
       { key: "blankLevel", type: "select", choices: ["strict", "normal", "lenient", "custom"], default: "normal" },
       // % of the page dark enough to be ink; "normal" is 0.005.
       { key: "blankInk", type: "number", min: 0, max: 100, step: 0.001, default: 0.005, when: { key: "blankLevel", is: ["custom"] } },
+      // Off: a mark in the outer 4 % (a page number, a note in the margin) keeps the page.
+      { key: "blankEdges", type: "toggle", default: true },
     ],
   },
   {

@@ -187,8 +187,9 @@ const BLANK: Record<string, { ink: number; share: number }> = {
   lenient: { ink: 120, share: 0.0005 },
 };
 
-export function inkShare(data: Uint8ClampedArray | Uint8Array, w: number, h: number, dark: number) {
-  const mx = Math.floor(w * 0.04), my = Math.floor(h * 0.04);
+// `band`: the share of each side left out (4 %: scanner edges, punch holes; 0 counts the whole page).
+export function inkShare(data: Uint8ClampedArray | Uint8Array, w: number, h: number, dark: number, band = 0.04) {
+  const mx = Math.floor(w * band), my = Math.floor(h * band);
   let ink = 0, all = 0;
   for (let y = my; y < h - my; y++) {
     for (let x = mx; x < w - mx; x++) {
@@ -203,7 +204,7 @@ export function inkShare(data: Uint8ClampedArray | Uint8Array, w: number, h: num
 
 // `level` is a preset, or "custom" with `custom`: the most ink, in % of the
 // page, a page may have and still be blank (0.005 is "normal").
-export async function blankPages(bytes: Uint8Array, level: string, progress?: Progress, signal?: AbortSignal, custom?: number) {
+export async function blankPages(bytes: Uint8Array, level: string, progress?: Progress, signal?: AbortSignal, custom?: number, edges = true) {
   const { ink, share } = level === "custom" && Number.isFinite(custom) && custom! >= 0
     ? { ink: BLANK.normal.ink, share: custom! / 100 }
     : BLANK[level] ?? BLANK.normal;
@@ -218,7 +219,7 @@ export async function blankPages(bytes: Uint8Array, level: string, progress?: Pr
       const canvas = await renderPage(page, 50 / 72, "#ffffff", { signal });
       const img = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
       // A page with no ink at all is blank at any limit, 0 included.
-      const inked = inkShare(img.data, canvas.width, canvas.height, ink);
+      const inked = inkShare(img.data, canvas.width, canvas.height, ink, edges ? 0.04 : 0);
       if (inked < share || inked === 0) blank.push(i - 1);
       canvas.width = canvas.height = 0;
       page.cleanup();
@@ -230,9 +231,9 @@ export async function blankPages(bytes: Uint8Array, level: string, progress?: Pr
   return blank;
 }
 
-export async function removeBlank(file: File, o: { level: string; inkPercent?: number }, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
+export async function removeBlank(file: File, o: { level: string; inkPercent?: number; edges?: boolean }, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
   const bytes = await bytesOf(file);
-  const blank = new Set(await blankPages(bytes, o.level, progress, signal, o.inkPercent));
+  const blank = new Set(await blankPages(bytes, o.level, progress, signal, o.inkPercent, o.edges ?? true));
   const name = `${baseName(file.name)}-no-blank-pages.pdf`;
   if (!blank.size) return [{ name, blob: pdfBlob(bytes), note: "blankNone" }];
   const total = (await loadPdf(file, file.name)).getPageCount();
