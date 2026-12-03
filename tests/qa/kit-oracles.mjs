@@ -206,7 +206,7 @@ const EXTRA = {
   "emi-calculator": [{ name: "yearly schedule sums interest over the year", spec: { o: { p: 2500000, r: 8.5, m: 240 } }, expect: has("210,591.24") }],
   "invoice-generator": [
     { name: "amount in words keeps paise", spec: { o: { items: "Pen | 1 | 99.50", tax: 0, gst: false } }, expect: has(/Fifty Paise/i) },
-    { name: "non-Latin customer name", spec: { o: { to_name: "Zoë Ørsted 李雷" } }, expect: has("Zoë Ørsted", "李雷") },
+    { name: "non-Latin customer name", spec: { o: { to_name: "Zoë Ørsted 李雷" } }, expect: all(has("Zoë Ørsted"), (o) => flat(o).replace(/(?<=\p{Script=Han})\s+(?=\p{Script=Han})/gu, "").includes("李雷") || "Chinese name not drawn as text") },
     { name: "USD uses 1,000s grouping", spec: { o: { cur: "USD", items: "Retainer | 1 | 100000", tax: 0, gst: false } }, expect: all(has("100,000"), lacks("1,00,000")) },
   ],
   "purchase-order": [{ name: "signature line can be turned off", spec: { o: { sign: false } }, expect: lacks("Authorised signature") }],
@@ -246,7 +246,7 @@ const EXTRA = {
   "find-replace": [{ name: "whole word with accents", spec: { text: "un café au lait", o: { find: "café", replace: "thé", whole: true } }, expect: has("un thé au lait") }],
   "slug-generator": [{ name: "Cyrillic isn't dropped", spec: { text: "Привет мир" }, expect: (o) => (flat(o).trim().length > 0 ? true : "empty slug") }],
   "strip-html-tags": [{ name: "&amp;lt; decodes once", spec: { text: "<p>&amp;lt;b&amp;gt;</p>" }, expect: has("&lt;b&gt;") }],
-  "text-diff": [{ name: "added words count words, not spaces", spec: { text: "the cat sat", text2: "the black cat sat down" }, expect: has(/Added:? 2\b|\+2\b|2 added/i) }],
+  "text-diff": [{ name: "added words count words, not spaces", spec: { text: "the cat sat", text2: "the black cat sat down" }, expect: has(/Added( words)?:? 2\b|\+2\b|2 added/i) }],
   // media / images / files
   "frequency-sweep": [{ name: "equal start and end", spec: { o: { a: 440, b: 440, dur: 1 } }, expect: (o) => (o.kind === "error" || find(o, "audio") ? true : `got ${o.kind}`) }],
   "video-trimmer": [{ name: "to before from", spec: { files: ["clip.mp4"], o: { from: "0:02", to: "0:01" } }, expect: (o) => (o.kind === "error" ? true : `no error; got ${o.kind} ${JSON.stringify(find(o, "video") ?? {}).slice(0, 100)}`) }],

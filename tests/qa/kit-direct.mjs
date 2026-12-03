@@ -22,6 +22,10 @@ import { makeFixtures, FX } from "./fixtures.mjs";
 import { ORACLES } from "./kit-oracles.mjs";
 import { defaultFiles } from "./lib/kitplan.mjs";
 
+// Tools whose defaults can't run by design: a password to type, a sample that is
+// broken on purpose to show the validator, or a start time past the 2-second
+// test recording. A clear message is the right answer for these.
+const NEEDS_INPUT = /^(encrypt-file|encrypt-text|decrypt-text|xml-validator|ringtone-maker)$/;
 const only = arg("only") ? new RegExp(arg("only")) : null;
 const suffix = arg("family") ? `-${arg("family").replace(/\W+/g, "_")}` : "";
 const family = arg("family") ? new RegExp(`^(${arg("family")})$`) : null; // e.g. --family media|images
@@ -178,7 +182,7 @@ async function main() {
         if (r.status === "hang" || r.status === "crash") rec.verdict = "fail";
         else if (rec.foreign) rec.verdict = "fail";
         else if (v.kind === "oracle") rec.verdict = rec.oracle === "pass" ? "pass" : "fail";
-        else if (v.kind === "default") rec.verdict = r.status === "ok" && !r.flags?.length ? "pass" : r.status === "ok" ? "warn" : t.slug === "decrypt-file" ? "skip" : "fail";
+        else if (v.kind === "default") rec.verdict = r.status === "ok" && !r.flags?.length ? "pass" : r.status === "ok" ? "warn" : t.slug === "decrypt-file" ? "skip" : NEEDS_INPUT.test(t.slug) && !RAW.test(r.error ?? "") ? "pass-handled" : "fail";
         else if (r.status === "threw" || r.status === "error") rec.verdict = RAW.test(r.error ?? "") ? "warn-raw" : "pass-handled";
         else rec.verdict = r.flags?.length ? "warn" : "pass";
         if (v.perf && r.ms > 10000) rec.slow = true;

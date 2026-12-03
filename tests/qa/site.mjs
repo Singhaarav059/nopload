@@ -311,7 +311,15 @@ for (const engine of engines()) {
       must(link, "no form and no contact link");
       return `no address configured: links to ${link}`;
     }
-    must(!(await page.locator("main input[type=email]").count()), "static form asks for an email it can't use");
+    if (await page.locator("main input[type=email]").count()) {
+      // Server build: the message is stored by /api/contact.
+      await page.locator("main input[type=email]").fill("qa@example.com");
+      await page.locator("main textarea").fill("Hello from QA — ünïcödé ✓\nSecond line");
+      const [res] = await Promise.all([page.waitForResponse((r) => r.url().includes("/api/contact"), { timeout: 15000 }), page.locator("main form button").click()]);
+      must(res.ok(), `/api/contact answered ${res.status()}`);
+      const sent = await page.locator("main p.card").innerText({ timeout: 5000 });
+      return `server build: message stored (${res.status()}), page says "${sent.slice(0, 60)}"`;
+    }
     await page.locator("main textarea").fill("Hello from QA — ünïcödé ✓\nSecond line");
     await page.locator("main form button").click();
     const status = await page.locator("main [role=status]").innerText({ timeout: 5000 });
