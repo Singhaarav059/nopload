@@ -120,29 +120,17 @@ export const PDF_EXTRA_TOOLS: KitTool[] = [
     return rows.length ? { table: { head: ["Page", "Address", "Kind"], rows } } : { stats: [["Links", "None found"]] };
   } }),
   p({ slug: "pdf-image-extractor", name: "Extract Images from PDF", desc: "Save the original photos and pictures inside a PDF, without re-rendering", featured: true, pdfTool: "pdf-to-jpg", run: async ({ files, progress }) => {
-    const doc = await load(files[0]), { all, N, PDFRawStream } = await objects(doc), { unzlibSync } = await import("fflate");
-    const out: { name: string; blob: Blob }[] = []; let skipped = 0, k = 0;
-    for (const [, obj] of all) {
-      if (!(obj instanceof PDFRawStream)) continue;
-      const d = obj.dict; if (String(d.get(N("Subtype"))) !== "/Image") continue;
-      const filter = String(d.get(N("Filter")) ?? ""), w = Number(String(d.get(N("Width")))), h = Number(String(d.get(N("Height")))), bpc = Number(String(d.get(N("BitsPerComponent")) ?? 8)), cs = String(d.get(N("ColorSpace")) ?? "");
-      k++;
-      try {
-        if (filter.includes("DCTDecode") && !filter.includes("Flate")) { out.push({ name: `image-${k}.jpg`, blob: new Blob([obj.contents as BlobPart], { type: "image/jpeg" }) }); continue; }
-        if (filter.includes("JPXDecode")) { out.push({ name: `image-${k}.jp2`, blob: new Blob([obj.contents as BlobPart], { type: "image/jp2" }) }); continue; }
-        if ((filter === "/FlateDecode" || filter === "") && bpc === 8 && (cs === "/DeviceRGB" || cs === "/DeviceGray") && w * h < 60e6) {
-          const raw = filter ? unzlibSync(obj.contents) : obj.contents, ch = cs === "/DeviceRGB" ? 3 : 1;
-          if (raw.length < w * h * ch) { skipped++; continue; }
-          const id = new ImageData(w, h); for (let i = 0; i < w * h; i++) { id.data[i * 4] = raw[i * ch]; id.data[i * 4 + 1] = raw[i * ch + (ch === 3 ? 1 : 0)]; id.data[i * 4 + 2] = raw[i * ch + (ch === 3 ? 2 : 0)]; id.data[i * 4 + 3] = 255; }
-          const c = new OffscreenCanvas(w, h); c.getContext("2d")!.putImageData(id, 0, 0);
-          out.push({ name: `image-${k}.png`, blob: await c.convertToBlob({ type: "image/png" }) }); continue;
-        }
-        skipped++;
-      } catch { skipped++; }
-      progress(Math.min(0.99, out.length / Math.max(1, k)));
+    // The same extraction as the Extract images tool: JPEGs byte for byte, everything else
+    // (JPEG 2000, JBIG2, CCITT, CMYK, palettes, 16-bit, Lab, soft masks as alpha) as PNG, each picture once.
+    const { extractImages } = await import("../pdf/convert");
+    progress(0.1);
+    try {
+      const out = await extractImages(files[0], undefined, 0);
+      return { files: out.map((o) => ({ name: o.name, blob: o.blob })), zip: `${base(files[0].name)}-images.zip`, note: `${out.length} saved` };
+    } catch (e) {
+      if ((e as { code?: string }).code === "no_images") return { error: "This PDF has no embedded images." };
+      throw e;
     }
-    if (!out.length) return { error: skipped ? `Found ${skipped} images in formats this tool can't save directly. PDF to JPG renders whole pages instead.` : "This PDF has no embedded images." };
-    return { files: out, zip: `${base(files[0].name)}-images.zip`, note: `${out.length} saved${skipped ? `, ${skipped} skipped (masks or unusual formats)` : ""}` };
   } }),
   p({ slug: "pdf-size-analyzer", name: "PDF Size Analyzer", desc: "What makes a PDF big: images, fonts, page content or other data", pdfTool: "compress-pdf", run: async ({ files }) => {
     const doc = await load(files[0]), { all, N, PDFRawStream } = await objects(doc), sums: Record<string, number> = { Images: 0, Fonts: 0, "Page content": 0, "Other streams": 0 };

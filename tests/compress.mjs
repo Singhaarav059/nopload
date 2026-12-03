@@ -10,13 +10,14 @@ import {
   PDFDocument, PDFName, PDFRawStream, PDFArray, PDFDict, PDFRef, PDFHexString, decodePDFRawStream,
   pushGraphicsState, popGraphicsState, concatTransformationMatrix, drawObject,
 } from "pdf-lib";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import zlib from "node:zlib";
 import { createRequire } from "node:module";
 import { load, openPdf, check, eq, nodeCanvas, root } from "./lib/load.mjs";
 
 const { compress } = await load("optimize");
+globalThis.pdfjsWorker ??= await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
 const { encodeJpeg, jpegComponents } = await load("jpeg");
 const { unpredictPng } = await load("pixels");
 const { renderPage } = await load("common");
@@ -213,6 +214,29 @@ await test("custom level: the photo comes out at the dpi asked for", async () =>
   const img = d.context.lookup([...xo.entries()][0][1]);
   // Drawn 4 x 2.67 inches: 400 x 267 pixels at 100 dpi.
   eq(n(img.dict, "Width"), 400, "width at 100 dpi");
+});
+
+await test("a JPEG 2000 photo is decoded by pdf.js and comes back as a smaller JPEG", async () => {
+  const jp2 = readFileSync(join(root, "tests/fixtures/images/photo.jp2"));
+  const d = await PDFDocument.create();
+  const page = d.addPage([400, 400]);
+  const ref = d.context.register(PDFRawStream.of(d.context.obj({ Type: "XObject", Subtype: "Image", Width: 320, Height: 320, BitsPerComponent: 8, Filter: "JPXDecode" }), new Uint8Array(jp2)));
+  page.node.setXObject(PDFName.of("Im0"), ref);
+  page.pushOperators(pushGraphicsState(), concatTransformationMatrix(320, 0, 0, 320, 40, 40), drawObject("Im0"), popGraphicsState());
+  const before = await d.save();
+  const [out] = await compress(new File([before], "jpx.pdf"), { level: "recommended" });
+  ok(out.note?.startsWith("saved:"), `note ${out.note}`);
+  const back = await PDFDocument.load(new Uint8Array(await out.blob.arrayBuffer()));
+  const xo = back.getPages()[0].node.Resources().lookup(PDFName.of("XObject"), PDFDict);
+  const img = back.context.lookup([...xo.entries()][0][1]);
+  eq(filter(img.dict), "/DCTDecode", "filter");
+  eq(String(img.dict.lookup(PDFName.of("ColorSpace"))), "/DeviceRGB", "colour space");
+  ok(img.contents.length < jp2.length * 0.7, `${img.contents.length} bytes from ${jp2.length}`);
+  // Pixel (10, 10) was (197, 211, 100).
+  const { data, info } = await sharp(Buffer.from(img.contents)).raw().toBuffer({ resolveWithObject: true });
+  const at = (10 * info.width + 10) * info.channels;
+  const got = [data[at], data[at + 1], data[at + 2]];
+  ok(Math.abs(got[0] - 197) < 14 && Math.abs(got[1] - 211) < 14 && Math.abs(got[2] - 100) < 24, `pixel ${got}`);
 });
 
 await test("duplicate photo stored once", () => {

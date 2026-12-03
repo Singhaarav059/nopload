@@ -333,6 +333,25 @@ await suite(async ({ browser, test }) => {
     return "2 of 3 entries, inflated intact";
   });
 
+  await test("kit: Extract Images from PDF saves a JPEG 2000 picture as PNG", async () => {
+    await open(page, "/en/pdf-image-extractor");
+    const d = await PDFDocument.create();
+    const pg = d.addPage([400, 400]);
+    const jp2 = readFileSync(new URL("../fixtures/images/photo.jp2", import.meta.url));
+    const ref = d.context.register(PDFRawStream.of(d.context.obj({ Type: "XObject", Subtype: "Image", Width: 320, Height: 320, BitsPerComponent: 8, Filter: "JPXDecode" }), new Uint8Array(jp2)));
+    pg.node.setXObject(PDFName.of("Im0"), ref);
+    pg.drawText(" ");
+    await page.locator("input[type=file]").first().setInputFiles({ name: "jpx.pdf", mimeType: "application/pdf", buffer: Buffer.from(await d.save()) });
+    const run = page.getByRole("button", { name: "Run", exact: true });
+    if (await run.isVisible().catch(() => false)) await run.click();
+    const btn = page.getByRole("button", { name: "Download jpx-image-1.png" });
+    await btn.waitFor({ timeout: 30000 });
+    const [dl] = await Promise.all([page.waitForEvent("download"), btn.click()]);
+    const png = readFileSync(await dl.path());
+    if (png.readUInt32BE(16) !== 320 || png.readUInt32BE(20) !== 320) throw new Error(`PNG ${png.readUInt32BE(16)} × ${png.readUInt32BE(20)}`);
+    return "320 × 320 PNG";
+  });
+
   await test("kit: a file encrypted in segments opens again with its password", async () => {
     const plain = Buffer.alloc(2.5 * 1024 * 1024).map((_, i) => (i * 29) & 0xff);
     await open(page, "/en/encrypt-file");

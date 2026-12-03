@@ -10,6 +10,7 @@ import {
   type Output, type Progress, type Skipped,
 } from "./common";
 import { encodePng } from "./png";
+import { decodeByPdfjs } from "./pdfjsimage";
 import { cmykToRgb, resample, type Pixels } from "./pixels";
 import { pageText, blocks, bodySizeOf, spans, dropChars, lineChars, type Line, type Run, type Span } from "./text";
 import { allLines, flow, grid, type Layout, type Table } from "./tables";
@@ -265,15 +266,20 @@ export async function extractImages(file: File, signal?: AbortSignal, minSide = 
     }
     const colour = colourOf(ctx, d.get(PDFName.of("ColorSpace")));
     let px = colour && (await readImage(obj, w, h, colour).catch(() => null));
-    if (!px) continue; // Lab, Separation, JPX, JBIG2, CCITT: not readable here
-    if (px.ch === 4) px = cmykToRgb(px);
     let alpha: Uint8Array | undefined;
-    if (smask instanceof PDFRawStream) {
+    if (!px) {
+      // Lab, Separation, DeviceN, JPEG 2000, JBIG2, CCITT: pdf.js decodes them.
+      const got = await decodeByPdfjs(ctx, obj, w, h).catch(() => null);
+      if (!got) continue;
+      px = got.px;
+      alpha = got.alpha;
+    } else if (smask instanceof PDFRawStream) {
       const mw = num(smask.dict, "Width"), mh = num(smask.dict, "Height");
       let m = mw && mh ? await readImage(smask, mw, mh, { n: 1, space: PDFName.of("DeviceGray") }).catch(() => null) : null;
       if (m && (m.w !== w || m.h !== h)) m = resample(m, w, h);
       alpha = m?.data;
     }
+    if (px.ch === 4) px = cmykToRgb(px);
     const png = encodePng(px as Pixels & { ch: 1 | 3 }, alpha);
     out.push({ name: `${baseName(file.name)}-image-${++n}.png`, blob: new Blob([png as BlobPart], { type: "image/png" }) });
   }

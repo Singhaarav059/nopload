@@ -61,6 +61,9 @@ export function fitScale(page: PDFPageProxy, scale: number, rotation?: number, b
   return Math.min(scale, fit);
 }
 
+// Where pdf.js finds its decoders (OpenJPEG, JBIG2); the Node tests point it at node_modules.
+export const pdfjsWasm = { url: `${VENDOR}pdfjs/wasm/` };
+
 export async function openPdf(data: ArrayBuffer | Uint8Array, password?: string): Promise<PDFDocumentProxy> {
   const lib = await pdfjs();
   // pdf.js transfers the buffer to its worker, so hand it a copy.
@@ -73,7 +76,7 @@ export async function openPdf(data: ArrayBuffer | Uint8Array, password?: string)
     // Copied by scripts/vendor.mjs.
     cMapUrl: `${VENDOR}pdfjs/cmaps/`,
     standardFontDataUrl: `${VENDOR}pdfjs/standard_fonts/`,
-    wasmUrl: `${VENDOR}pdfjs/wasm/`,
+    wasmUrl: pdfjsWasm.url,
     iccUrl: `${VENDOR}pdfjs/iccs/`,
     maxImageSize: renderLimits.image,
     canvasMaxAreaInBytes: renderLimits.pixels * 4,

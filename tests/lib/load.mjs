@@ -45,6 +45,7 @@ const vendorDir = join(root, "public", VENDOR);
 (await load("jpeg")).wasm.load = async (name) => WebAssembly.compile(readFileSync(join(vendorDir, name)));
 (await load("qpdf")).qpdfWasm.url = () => join(vendorDir, "qpdf.wasm");
 (await load("pdfa")).pdfaFonts.load = async (file) => new Uint8Array(readFileSync(join(vendorDir, "pdfa-fonts", file)));
+(await load("common")).pdfjsWasm.url = join(root, "node_modules/pdfjs-dist/wasm/");
 (await load("pdfium")).pdfiumWasm.load = async () => readFileSync(join(vendorDir, "pdfium.wasm")).buffer;
 // jSquash's decoder returns ImageData, which Node lacks.
 globalThis.ImageData ??= class ImageData {

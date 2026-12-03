@@ -9,6 +9,7 @@ import { PdfError } from "./errors";
 import { decodeJpeg, decodeJpegCmyk, encodeJpeg, jpegFrame, prepareJpeg } from "./jpeg";
 import { asGray, cmykToRgb, luma, expandPalette, invert, palette, predictPng, resample, unpack, unpredictPng, type Pixels } from "./pixels";
 import { placements } from "./placements";
+import { decodeByPdfjs } from "./pdfjsimage";
 
 // ── Compress
 // Images are downsampled to a target resolution on the page (like
@@ -277,7 +278,12 @@ export async function shrink(file: File, settings: Settings, progress?: Progress
     const w = num(d, "Width");
     const h = num(d, "Height");
     if (!w || !h || w * h < 64 * 64) continue;
-    const colour = colourOf(ctx, d.get(PDFName.of("ColorSpace")));
+    // JPEG 2000 is decoded by pdf.js and may come back as JPEG, which is often
+    // half the size; its colours are then plain RGB or grey.
+    const jpx = filterNames(d).includes("/JPXDecode");
+    // Alpha inside the JPEG 2000 data would be lost: leave those.
+    if (jpx && num(d, "SMaskInData")) continue;
+    const colour = colourOf(ctx, d.get(PDFName.of("ColorSpace"))) ?? (jpx ? { n: 3, space: PDFName.of("DeviceRGB") } : null);
     if (!colour) continue; // Lab, Separation, DeviceN, CalRGB: leave untouched
 
     const key = ref.toString();
@@ -285,7 +291,7 @@ export async function shrink(file: File, settings: Settings, progress?: Progress
     if (cache?.map.has(key)) px = cache.map.get(key)!;
     else {
       try {
-        px = await readImage(stream, w, h, colour);
+        px = jpx ? (await decodeByPdfjs(ctx, stream, w, h, true))?.px ?? null : await readImage(stream, w, h, colour);
       } catch {
         px = null;
       }
@@ -311,7 +317,7 @@ export async function shrink(file: File, settings: Settings, progress?: Progress
 
     const wasJpeg = filterNames(d).includes("/DCTDecode");
     // Keep the ICC profile (or device space) when the channel count still matches it.
-    const space = colour.n === out.ch ? colour.space : PDFName.of(out.ch === 1 ? "DeviceGray" : out.ch === 3 ? "DeviceRGB" : "DeviceCMYK");
+    const space = colour.n === out.ch && !jpx ? colour.space : PDFName.of(out.ch === 1 ? "DeviceGray" : out.ch === 3 ? "DeviceRGB" : "DeviceCMYK");
     const candidates: { bytes: Uint8Array; set: (nd: PDFDict) => void }[] = [];
 
     // MozJPEG writes grey and RGB only; CMYK kept at "light" stays lossless.
@@ -346,6 +352,7 @@ export async function shrink(file: File, settings: Settings, progress?: Progress
     nd.delete(PDFName.of("DecodeParms"));
     nd.delete(PDFName.of("Decode"));
     nd.delete(PDFName.of("Length"));
+    nd.delete(PDFName.of("SMaskInData"));
     nd.set(PDFName.of("Width"), PDFNumber.of(out.w));
     nd.set(PDFName.of("Height"), PDFNumber.of(out.h));
     best.set(nd);
