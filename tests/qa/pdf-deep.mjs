@@ -200,7 +200,8 @@ for (const engine of engines()) {
         if (interactive(spec) && r.kind === "fail" && /waitForFunction: Timeout/.test(r.text)) return { ok: "skip", detail: "interactive tool: file accepted (no error), driven by its own suite" };
         const v = verdict(r);
         // A rotated page keeps its rotation (or is turned upright on purpose: then the size swaps).
-        if (name === "rotated pages" && r.file?.type === "pdf" && r.file.rot && !/rotate|organize|flatten|grayscale|compress|pdfa|ocr|scan|crop|resize|n-up|booklet|split|extract|remove|jpg|image/.test(slug)) {
+        // (Alternate mix interleaves the second file's pages, so its order differs.)
+        if (name === "rotated pages" && r.file?.type === "pdf" && r.file.rot && !/rotate|organize|flatten|grayscale|compress|pdfa|ocr|scan|crop|resize|n-up|booklet|split|extract|remove|jpg|image|mix/.test(slug)) {
           const kept = JSON.stringify(r.file.rot.slice(0, 4)) === "[0,90,180,270]";
           if (!kept) return { ok: "warn", detail: `${v.detail}; page rotation now ${JSON.stringify(r.file.rot)}` };
         }
