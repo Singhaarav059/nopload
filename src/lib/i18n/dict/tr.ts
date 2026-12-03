@@ -992,6 +992,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.fontSize": "Boyut",
   "ed.color": "Renk",
   "ed.fill": "Dolgu",
+  "ed.fillColor": "Dolgu rengi",
   "ed.stroke": "Çizgi kalınlığı",
   "ed.typeHere": "Buraya yazın",
   "ed.signature": "İmza",

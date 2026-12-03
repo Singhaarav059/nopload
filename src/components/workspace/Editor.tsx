@@ -126,7 +126,7 @@ export function Editor({
   const [tool, setTool] = useState<EdTool>(toolId === "redact" ? "redact" : toolId === "crop" ? "crop" : toolId === "sign" ? "place" : "select");
   const [sel, setSel] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  const [style, setStyle] = useState({ color: "#111827", fill: null as string | null, stroke: 2, fontSize: 16, bold: false });
+  const [style, setStyle] = useState({ color: "#111827", fill: null as string | null, stroke: 2, opacity: 1, fontSize: 16, bold: false });
   const [pad, setPad] = useState<null | "signature" | "initials" | "stamp">(null);
   const [signer, setSigner] = useState(() => {
     try {
@@ -326,6 +326,7 @@ export function Editor({
       id: uid(), page, kind, x: p.x, y: p.y, w: 0, h: 0,
       // A highlight is yellow unless a colour other than the default ink was picked.
       color: tool === "highlight" ? (style.color === COLORS[0] ? "#facc15" : style.color) : style.color, fill: tool === "rect" || tool === "ellipse" ? style.fill : null, stroke: style.stroke,
+      ...(["rect", "ellipse", "line", "path"].includes(tool) && style.opacity < 1 ? { opacity: style.opacity } : {}),
       points: tool === "path" || tool === "line" ? [[p.x, p.y], [p.x, p.y]] : undefined,
       ...(isFieldKind(kind) ? newField(kind, items.value.filter((i) => i.kind === kind).length, t) : {}),
     };
@@ -755,7 +756,7 @@ export function Editor({
             {/* Items */}
             <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1000 1000" preserveAspectRatio="none">
               {pageItems.filter((i) => i.kind === "path" || i.kind === "line").map((i) => (
-                <polyline key={i.id} points={(i.points ?? []).map(([x, y]) => `${x * 1000},${y * 1000}`).join(" ")} fill="none" stroke={i.color}
+                <polyline key={i.id} points={(i.points ?? []).map(([x, y]) => `${x * 1000},${y * 1000}`).join(" ")} fill="none" stroke={i.color} strokeOpacity={i.opacity ?? 1}
                   strokeWidth={(i.stroke ?? 2) * ptToPx} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
               ))}
             </svg>
@@ -840,8 +841,8 @@ export function Editor({
                 inner = <img src={i.image} alt="" draggable={false} className="h-full w-full" />;
               }
               const shape: React.CSSProperties =
-                i.kind === "rect" ? { border: `${(i.stroke ?? 2) * ptToPx}px solid ${i.color}`, background: i.fill ?? "transparent" } :
-                i.kind === "ellipse" ? { border: `${(i.stroke ?? 2) * ptToPx}px solid ${i.color}`, background: i.fill ?? "transparent", borderRadius: "50%" } :
+                i.kind === "rect" ? { border: `${(i.stroke ?? 2) * ptToPx}px solid ${i.color}`, background: i.fill ?? "transparent", opacity: i.opacity ?? 1 } :
+                i.kind === "ellipse" ? { border: `${(i.stroke ?? 2) * ptToPx}px solid ${i.color}`, background: i.fill ?? "transparent", borderRadius: "50%", opacity: i.opacity ?? 1 } :
                 i.kind === "highlight" ? { background: i.color, opacity: 0.38, mixBlendMode: "multiply" } :
                 i.kind === "whiteout" ? { background: "#fff", boxShadow: isSel ? undefined : "0 0 0 1px rgb(0 0 0 / 0.06)" } :
                 isFieldKind(i.kind) ? fieldShape(i.kind) : {};
@@ -1073,6 +1074,23 @@ export function Editor({
                 <input type="checkbox" className="accent-[var(--accent)]" checked={Boolean(selected?.fill ?? style.fill)}
                   onChange={(e) => { const f = e.target.checked ? (selected?.color ?? style.color) : null; setStyle((s) => ({ ...s, fill: f })); if (selected) patch(selected.id, { fill: f }); }} />
                 {t("ed.fill")}
+              </label>
+            )}
+            {/* A fill of its own colour; it starts as the outline colour. */}
+            {(selected ? ["rect", "ellipse"].includes(selected.kind) && selected.fill : style.fill) && toolId === "edit" && (
+              <label className="flex items-center gap-2 text-[13px] text-ink-2">
+                {t("ed.fillColor")}
+                <input type="color" value={(selected?.fill ?? style.fill) || "#000000"}
+                  onChange={(e) => { const f = e.target.value; setStyle((s) => ({ ...s, fill: f })); if (selected) patch(selected.id, { fill: f }); }}
+                  className="h-7 w-9 cursor-pointer rounded-md border border-line bg-transparent" />
+              </label>
+            )}
+            {(!selected || ["rect", "ellipse", "line", "path"].includes(selected.kind)) && toolId === "edit" && (
+              <label className="flex items-center gap-2 text-[13px] text-ink-2">
+                {t("opt.opacity")}
+                <input type="range" min={5} max={100} step={5} className="flex-1 accent-[var(--accent)]" value={Math.round((selected?.opacity ?? style.opacity) * 100)}
+                  onChange={(e) => { const v = Number(e.target.value) / 100; setStyle((s) => ({ ...s, opacity: v })); if (selected) patch(selected.id, { opacity: v }, false); }} />
+                <span className="tabular w-10 text-end">{Math.round((selected?.opacity ?? style.opacity) * 100)}%</span>
               </label>
             )}
           </div>

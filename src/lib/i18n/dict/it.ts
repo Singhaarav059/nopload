@@ -992,6 +992,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.fontSize": "Dimensione",
   "ed.color": "Colore",
   "ed.fill": "Riempimento",
+  "ed.fillColor": "Colore di riempimento",
   "ed.stroke": "Spessore linea",
   "ed.typeHere": "Scrivi qui",
   "ed.signature": "Firma",

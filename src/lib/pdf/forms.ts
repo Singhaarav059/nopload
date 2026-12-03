@@ -25,6 +25,7 @@ export type FieldSpec = {
   multiline?: boolean; // text fields
   dateFormat?: DateFormat;
   tooltip?: string; // the field's description (/TU), which viewers show and read out
+  fontSize?: number; // points, 4–72; unset sizes the text to the box
 };
 
 // ── Names
@@ -62,7 +63,8 @@ export async function addField(doc: PDFDocument, form: PDFForm, page: PDFPage, f
   };
   // Text sized to the box, as pdf-lib's automatic size grows text past the
   // end of a short box. Lists show several lines, so theirs stays small.
-  const fontSize = Math.max(7, Math.min(box.h * 0.55, 12));
+  const own = Number.isFinite(spec.fontSize) && spec.fontSize! > 0 ? Math.min(72, Math.max(4, spec.fontSize!)) : undefined;
+  const fontSize = own ?? Math.max(7, Math.min(box.h * 0.55, 12));
   const unique = [...new Set((spec.options ?? []).map((o) => o.trim()).filter(Boolean))];
   const describe = (field: PDFField, text?: string) => {
     if (text?.trim()) field.acroField.dict.set(PDFName.of("TU"), PDFHexString.fromText(text.trim()));
@@ -75,7 +77,7 @@ export async function addField(doc: PDFDocument, form: PDFForm, page: PDFPage, f
       const field = form.createTextField(uniqueName(form, spec.name || (spec.kind === "dateField" ? "date" : "text")));
       if (spec.multiline) field.enableMultiline();
       field.addToPage(page, { ...at(box), borderColor: BORDER, borderWidth: 1 });
-      field.setFontSize(spec.multiline ? Math.min(fontSize, 11) : fontSize);
+      field.setFontSize(spec.multiline && !own ? Math.min(fontSize, 11) : fontSize);
       describe(field, spec.kind === "dateField" ? dateTooltip(spec.tooltip, spec.dateFormat ?? "YYYY-MM-DD") : spec.tooltip);
       return;
     }
@@ -95,7 +97,7 @@ export async function addField(doc: PDFDocument, form: PDFForm, page: PDFPage, f
       if (field instanceof PDFOptionList && spec.multiple) field.enableMultiselect();
       try {
         field.addToPage(page, { ...at(box), borderColor: BORDER, borderWidth: 1, font: font ?? helvetica });
-        field.setFontSize(field instanceof PDFOptionList ? 10 : fontSize);
+        field.setFontSize(field instanceof PDFOptionList && !own ? 10 : fontSize);
       } catch {
         // No font covers the options: the widget is on the page without an
         // appearance, and the viewer draws it.

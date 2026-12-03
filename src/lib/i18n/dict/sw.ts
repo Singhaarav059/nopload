@@ -992,6 +992,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.fontSize": "Ukubwa",
   "ed.color": "Rangi",
   "ed.fill": "Jaza rangi",
+  "ed.fillColor": "Rangi ya kujaza",
   "ed.stroke": "Unene wa mstari",
   "ed.typeHere": "Andika hapa",
   "ed.signature": "Sahihi",

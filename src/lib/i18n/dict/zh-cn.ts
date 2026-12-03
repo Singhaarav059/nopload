@@ -404,6 +404,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.fontSize": "字号",
   "ed.color": "颜色",
   "ed.fill": "填充",
+  "ed.fillColor": "填充颜色",
   "ed.stroke": "线宽",
   "ed.typeHere": "在此输入",
   "ed.signature": "签名",

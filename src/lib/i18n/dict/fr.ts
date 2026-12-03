@@ -1009,6 +1009,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.fontSize": "Taille",
   "ed.color": "Couleur",
   "ed.fill": "Remplissage",
+  "ed.fillColor": "Couleur de remplissage",
   "ed.stroke": "Épaisseur du trait",
   "ed.typeHere": "Saisissez ici",
   "ed.signature": "Signature",

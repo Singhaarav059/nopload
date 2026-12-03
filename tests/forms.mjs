@@ -135,5 +135,30 @@ await test("date values convert between ISO and the field's format", async () =>
   eq(forms.dateFormatOf("Notes"), undefined, "plain field");
 });
 
+await test("a field's own text size is used; unset, it is sized to the box", async () => {
+  const items = [
+    { id: "a", page: 0, kind: "textField", name: "big", x: 0.1, y: 0.1, w: 0.4, h: 0.05, fontSize: 20 },
+    { id: "b", page: 0, kind: "textField", name: "auto", x: 0.1, y: 0.2, w: 0.4, h: 0.05 },
+    { id: "c", page: 0, kind: "optionList", name: "tiny", x: 0.1, y: 0.3, w: 0.4, h: 0.1, options: ["A", "B"], fontSize: 500 },
+  ];
+  const doc = await PDFDocument.load(await (await asFile(await editPdf(await blank(), items, "forms"))).arrayBuffer());
+  const da = (n) => doc.getForm().getField(n).acroField.dict.lookup(PDFName.of("DA"))?.toString() ?? "";
+  eq(/ 20 Tf/.test(da("big")), true, `own size: ${da("big")}`);
+  eq(/ 12 Tf/.test(da("auto")), true, `box size: ${da("auto")}`);
+  eq(/ 72 Tf/.test(da("tiny")), true, `clamped: ${da("tiny")}`);
+});
+
+await test("shapes: a fill of its own colour and an opacity", async () => {
+  const items = [{ id: "r", page: 0, kind: "rect", x: 0.1, y: 0.1, w: 0.3, h: 0.2, color: "#ff0000", fill: "#0000ff", opacity: 0.4, stroke: 2 }];
+  const doc = await PDFDocument.load(await (await asFile(await editPdf(await blank(), items, "edit"))).arrayBuffer());
+  const gs = doc.getPage(0).node.Resources().lookup(PDFName.of("ExtGState"));
+  const states = gs ? gs.keys().map((k) => gs.lookup(k).toString()) : [];
+  eq(states.some((d) => /\/ca 0\.4/.test(d) && /\/CA 0\.4/.test(d)), true, `graphics state: ${states.join(" ")}`);
+  const { decodePDFRawStream, PDFArray } = await import("pdf-lib");
+  const c = doc.getPage(0).node.Contents();
+  const ops = (c instanceof PDFArray ? c.asArray().map((r) => doc.context.lookup(r)) : [c]).map((st) => Buffer.from(decodePDFRawStream(st).decode()).toString("latin1")).join("\n");
+  eq(/0 0 1 rg/.test(ops) && /1 0 0 RG/.test(ops), true, "blue fill, red outline");
+});
+
 console.log(results.failed ? `\n${results.failed} failed` : "\nall passed");
 process.exit(results.failed ? 1 : 0);

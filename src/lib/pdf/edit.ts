@@ -548,6 +548,8 @@ export type EditorItem = {
   color?: string;
   fill?: string | null;
   stroke?: number; // points
+  // Shapes: 0.05–1 for the outline and the fill together (1 when unset).
+  opacity?: number;
   fontSize?: number; // points
   bold?: boolean;
   text?: string;
@@ -591,6 +593,7 @@ export async function applyItems(doc: PDFDocument, items: EditorItem[]) {
     const color = hexToRgb(it.color ?? "#111827");
     const c = rgb(color.r, color.g, color.b);
     const fill = it.fill ? (() => { const v = hexToRgb(it.fill!); return rgb(v.r, v.g, v.b); })() : undefined;
+    const alpha = Number.isFinite(it.opacity) ? Math.min(1, Math.max(0.05, it.opacity!)) : 1;
     switch (it.kind) {
       case "text": {
         const size = it.fontSize ?? 14;
@@ -617,6 +620,7 @@ export async function applyItems(doc: PDFDocument, items: EditorItem[]) {
           color: it.kind === "whiteout" ? rgb(1, 1, 1) : fill,
           borderColor: it.kind === "whiteout" ? undefined : c,
           borderWidth: it.kind === "whiteout" ? 0 : it.stroke ?? 2,
+          ...(it.kind === "rect" && alpha < 1 ? { opacity: alpha, borderOpacity: alpha } : {}),
         });
         break;
       case "highlight":
@@ -624,7 +628,7 @@ export async function applyItems(doc: PDFDocument, items: EditorItem[]) {
         break;
       case "ellipse": {
         const [cx, cy] = f.map(vx + w / 2, vyTop - h / 2);
-        page.drawEllipse({ x: cx, y: cy, xScale: w / 2, yScale: h / 2, rotate, color: fill, borderColor: c, borderWidth: it.stroke ?? 2 });
+        page.drawEllipse({ x: cx, y: cy, xScale: w / 2, yScale: h / 2, rotate, color: fill, borderColor: c, borderWidth: it.stroke ?? 2, ...(alpha < 1 ? { opacity: alpha, borderOpacity: alpha } : {}) });
         break;
       }
       case "line":
@@ -634,7 +638,7 @@ export async function applyItems(doc: PDFDocument, items: EditorItem[]) {
         // SVG path in visual points, y down, anchored at the visual top-left.
         const d = pts.map(([px, py], i) => `${i ? "L" : "M"}${(px * f.vw).toFixed(2)} ${(py * f.vh).toFixed(2)}`).join(" ");
         const [ox, oy] = f.map(0, f.vh);
-        page.drawSvgPath(d, { x: ox, y: oy, borderColor: c, borderWidth: it.stroke ?? 2, rotate, borderLineCap: 1 });
+        page.drawSvgPath(d, { x: ox, y: oy, borderColor: c, borderWidth: it.stroke ?? 2, rotate, borderLineCap: 1, ...(alpha < 1 ? { borderOpacity: alpha } : {}) });
         break;
       }
       default:

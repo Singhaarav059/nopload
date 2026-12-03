@@ -1522,6 +1522,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.fontSize": "سائز",
   "ed.color": "رنگ",
   "ed.fill": "بھرائی",
+  "ed.fillColor": "بھرائی کا رنگ",
   "ed.stroke": "لکیر کی موٹائی",
   "ed.typeHere": "یہاں لکھیں",
   "ed.signature": "دستخط",

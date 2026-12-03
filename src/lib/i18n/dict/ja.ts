@@ -404,6 +404,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.fontSize": "サイズ",
   "ed.color": "色",
   "ed.fill": "塗りつぶし",
+  "ed.fillColor": "塗りの色",
   "ed.stroke": "線の太さ",
   "ed.typeHere": "ここに入力",
   "ed.signature": "署名",

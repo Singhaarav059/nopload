@@ -992,6 +992,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.fontSize": "Μέγεθος",
   "ed.color": "Χρώμα",
   "ed.fill": "Γέμισμα",
+  "ed.fillColor": "Χρώμα γεμίσματος",
   "ed.stroke": "Πάχος γραμμής",
   "ed.typeHere": "Πληκτρολογήστε εδώ",
   "ed.signature": "Υπογραφή",

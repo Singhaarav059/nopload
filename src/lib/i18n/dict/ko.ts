@@ -404,6 +404,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.fontSize": "크기",
   "ed.color": "색상",
   "ed.fill": "채우기",
+  "ed.fillColor": "채우기 색",
   "ed.stroke": "선 두께",
   "ed.typeHere": "여기에 입력",
   "ed.signature": "서명",

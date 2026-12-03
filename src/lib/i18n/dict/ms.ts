@@ -992,6 +992,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.fontSize": "Saiz",
   "ed.color": "Warna",
   "ed.fill": "Isian",
+  "ed.fillColor": "Warna isian",
   "ed.stroke": "Tebal garisan",
   "ed.typeHere": "Taip di sini",
   "ed.signature": "Tandatangan",

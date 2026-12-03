@@ -1649,6 +1649,7 @@ const en = {
   "ed.fontSize": "Size",
   "ed.color": "Colour",
   "ed.fill": "Fill",
+  "ed.fillColor": "Fill colour",
   "ed.stroke": "Line width",
   "ed.typeHere": "Type here",
   "ed.signature": "Signature",

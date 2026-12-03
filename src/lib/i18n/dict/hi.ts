@@ -404,6 +404,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.fontSize": "साइज़",
   "ed.color": "रंग",
   "ed.fill": "भरें",
+  "ed.fillColor": "भराव रंग",
   "ed.stroke": "रेखा की मोटाई",
   "ed.typeHere": "यहाँ लिखें",
   "ed.signature": "हस्ताक्षर",
