@@ -15,7 +15,8 @@ import { dict } from "../e2e/kit.mjs";
 
 const only = arg("only") ? new RegExp(arg("only")) : null;
 const server = await ensureServer();
-const R = recorder("site");
+// Against the server build (BASE_URL=http://localhost:3300) the results are kept apart.
+const R = recorder(process.env.BASE_URL && !/:3202\b/.test(process.env.BASE_URL) ? "site-server" : "site");
 const LANGS = readdirSync(join(root, "src/lib/i18n/dict")).map((f) => f.replace(/\.ts$/, ""));
 const RTL = ["ar", "fa", "ur"];
 const axeSrc = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
@@ -115,7 +116,8 @@ for (const engine of engines()) {
         if (o.scroll > o.client + 1) throw new Error(`${width}px: page scrolls sideways (${o.scroll} > ${o.client}): ${o.offenders.join(", ")}`);
       }
       const chip = await page.locator("[data-privacy-chip]").first().innerText().catch(() => "");
-      if (!/\d/.test(chip) || /[A-Za-z]{4}/.test(chip) && !["en", "ca", "de", "es", "fr", "id", "it", "ms", "nl", "pl", "pt", "sv", "sw", "tr", "vi"].includes(lang)) notes.push(`privacy chip "${chip}"`);
+      // "byte" is written in Latin letters in several languages (Greek among them).
+      if (!/\d/.test(chip) || /[A-Za-z]{4}/.test(chip.replace(/\bbytes?\b/gi, "")) && !["en", "ca", "de", "es", "fr", "id", "it", "ms", "nl", "pl", "pt", "sv", "sw", "tr", "vi"].includes(lang)) notes.push(`privacy chip "${chip}"`);
       return notes.length ? { ok: "warn", detail: `${href}; ${notes.join("; ")}` } : `${href} ok, ${attrs.dir}`;
     });
   }
