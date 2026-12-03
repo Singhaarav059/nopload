@@ -77,4 +77,4 @@ export function stats(nums: number[]) {
 }
 
 // Numbers pasted in any shape: lines, commas, spaces, tabs.
-export const numbersIn = (s: string) => (s.replace(/(\d),(\d{3})(?!\d)/g, "$1$2").match(/-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/gi) ?? []).map(Number).filter(Number.isFinite);
+export const numbersIn = (s: string) => (s.replace(/(?<=\d),(?=\d{3}(?!\d))/g, "").match(/-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/gi) ?? []).map(Number).filter(Number.isFinite);

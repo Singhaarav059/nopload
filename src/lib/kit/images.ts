@@ -19,6 +19,8 @@ const outFmt = (o: Vals, f: File, fixed?: Fmt): Fmt => {
   const m = mimeOf(f.name), ext = f.name.toLowerCase().split(".").pop() ?? "";
   if (/heic|heif|tiff?|jfif/.test(ext)) return "jpeg";
   if (ext === "svg" || ext === "bmp" || ext === "gif" || ext === "ico") return "png";
+  // Browsers read AVIF but can't write it: keep it small and lossy as WebP.
+  if (m === "avif") return "webp";
   return m;
 };
 

@@ -149,7 +149,7 @@ export default function CsvStudio() {
           <tbody className="tabular">
             {view.slice(0, show).map((r) => (
               <tr key={r} className="group border-b border-line/70 hover:bg-surface-2/60">
-                <td className="p-2 text-center text-[12px] text-muted"><span className="group-hover:hidden">{r + 1}</span><button type="button" className="hidden text-[#b91c1c] group-hover:inline" aria-label={`Delete row ${r + 1}`} onClick={() => delRow(r)}><Trash2 size={13} /></button></td>
+                <td className="p-2 text-center text-[12px] text-muted"><span className="group-hover:hidden group-focus-within:hidden">{r + 1}</span>{/* In the tab order, shown on hover or focus, so keyboard users can delete rows too. */}<button type="button" className="sr-only text-[#b91c1c] group-hover:not-sr-only focus:not-sr-only" aria-label={`Delete row ${r + 1}`} onClick={() => delRow(r)}><Trash2 size={13} /></button></td>
                 {data.head.map((_, c) => (
                   <td key={c} className={`max-w-[320px] px-2 py-1.5 ${numCol(c) ? "text-right" : ""}`} onDoubleClick={() => setEdit({ r, c })}>
                     {edit?.r === r && edit.c === c

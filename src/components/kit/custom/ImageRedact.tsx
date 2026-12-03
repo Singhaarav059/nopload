@@ -108,7 +108,20 @@ function paint(g: CanvasRenderingContext2D, img: ImageBitmap, boxes: Box[]) {
     const cell = Math.max(6, Math.round(Math.max(w, h) / (b.style === "pixelate" ? 14 : 10)));
     const sw = Math.max(1, Math.round(w / cell)), sh = Math.max(1, Math.round(h / cell));
     const small = document.createElement("canvas"); small.width = sw; small.height = sh;
-    const s = small.getContext("2d")!; s.imageSmoothingEnabled = true; s.drawImage(g.canvas, x, y, w, h, 0, 0, sw, sh);
+    const s = small.getContext("2d")!; s.imageSmoothingEnabled = true;
+    // Each cell is the true average of every pixel under it. drawImage's downscale
+    // only samples a few pixels, so a thin line or small text could survive intact.
+    const cx = Math.max(0, x), cy = Math.max(0, y), cw = Math.min(g.canvas.width, x + w) - cx, ch = Math.min(g.canvas.height, y + h) - cy;
+    if (cw > 0 && ch > 0) {
+      const src = g.getImageData(cx, cy, cw, ch).data, sum = new Float64Array(sw * sh * 5);
+      for (let py = 0; py < ch; py++) for (let px = 0; px < cw; px++) {
+        const k = (Math.min(sh - 1, Math.floor(((py + cy - y) * sh) / h)) * sw + Math.min(sw - 1, Math.floor(((px + cx - x) * sw) / w))) * 5, i = (py * cw + px) * 4;
+        sum[k] += src[i]; sum[k + 1] += src[i + 1]; sum[k + 2] += src[i + 2]; sum[k + 3] += src[i + 3]; sum[k + 4]++;
+      }
+      const out = s.createImageData(sw, sh);
+      for (let j = 0; j < sw * sh; j++) { const n = sum[j * 5 + 4] || 1; for (let c = 0; c < 4; c++) out.data[j * 4 + c] = Math.round(sum[j * 5 + c] / n); }
+      s.putImageData(out, 0, 0);
+    }
     g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
     g.imageSmoothingEnabled = b.style === "blur";
     g.drawImage(small, 0, 0, sw, sh, x, y, w, h);

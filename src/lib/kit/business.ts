@@ -7,7 +7,14 @@ const b = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool,
 const CUR: [string, string][] = [["INR", "₹ Indian rupee"], ["USD", "$ US dollar"], ["EUR", "€ Euro"], ["GBP", "£ Pound"], ["AED", "AED Dirham"], ["SGD", "S$ Singapore dollar"], ["AUD", "A$ Australian dollar"], ["CAD", "C$ Canadian dollar"], ["JPY", "¥ Yen"]];
 const SYM: Record<string, string> = { INR: "Rs.", USD: "$", EUR: "€", GBP: "£", AED: "AED ", SGD: "S$", AUD: "A$", CAD: "C$", JPY: "¥" };
 const curOpt = sel("cur", "Currency", CUR);
-const moneyOf = (n: number, c: unknown) => `${SYM[String(c)] ?? ""}${n.toLocaleString("en-IN", { minimumFractionDigits: String(c) === "JPY" ? 0 : 2, maximumFractionDigits: String(c) === "JPY" ? 0 : 2 })}`;
+// Lakh/crore grouping (12,34,567) only for rupees; other currencies group in thousands.
+const moneyOf = (n: number, c: unknown) => `${SYM[String(c)] ?? ""}${n.toLocaleString(String(c) === "INR" ? "en-IN" : "en-US", { minimumFractionDigits: String(c) === "JPY" ? 0 : 2, maximumFractionDigits: String(c) === "JPY" ? 0 : 2 })}`;
+// "Rupees Twelve Thousand and Fifty Paise Only": the fraction is spelled out too.
+const amountWords = (total: number, cur: string) => {
+  const cents = cur === "JPY" ? 0 : Math.round(total * 100), whole = cur === "JPY" ? Math.round(total) : Math.floor(cents / 100), frac = cents % 100;
+  const w = (x: number) => words(x, cur === "INR").replace(/\b\w/g, (c) => c.toUpperCase());
+  return `Amount in words: ${cur === "INR" ? "Rupees" : cur} ${w(whole)}${frac ? ` and ${w(frac)} ${cur === "INR" ? "Paise" : cur === "GBP" ? "Pence" : "Cents"}` : ""} Only`;
+};
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const later = (days: number) => { const d = new Date(Date.now() + days * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
@@ -120,12 +127,13 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
       if (big) { page.drawRectangle({ x: W - M - 220, y: y - 8, width: 226, height: 26, color: accent }); text(a, W - M - 210, y, 11, bold, rgb(1, 1, 1)); text(v, W - M, y, 12, bold, rgb(1, 1, 1), "r"); y -= 26; }
       else { text(a, W - M - 210, y, 10, reg, muted); text(v, W - M, y, 10, reg, ink, "r"); y -= 16; }
     }
-    if (o.words) { y -= 6; for (const l of wrap(`Amount in words: ${String(o.cur) === "INR" ? "Rupees" : String(o.cur)} ${words(Math.floor(total), String(o.cur) === "INR").replace(/\b\w/g, (c) => c.toUpperCase())} Only`, W - 2 * M, 9)) { text(l, M, y, 9, reg, muted); y -= 12; } }
+    if (o.words) { y -= 6; for (const l of wrap(amountWords(total, String(o.cur)), W - 2 * M, 9)) { text(l, M, y, 9, reg, muted); y -= 12; } }
   }
   y -= 18;
   if (o.notes) { text("NOTES", M, y, 8.5, bold, muted); y -= 14; for (const l of wrap(String(o.notes), W - 2 * M, 9.5)) { text(l, M, y, 9.5, reg, ink); y -= 13; } }
   if (o.pay) { y -= 8; text("PAYMENT DETAILS", M, y, 8.5, bold, muted); y -= 14; for (const l of wrap(String(o.pay), W - 2 * M, 9.5)) { text(l, M, y, 9.5); y -= 13; } }
-  if (k.signature || o.sign) { const sy = Math.max(70, y - 40); page.drawLine({ start: { x: W - M - 180, y: sy }, end: { x: W - M, y: sy }, thickness: 0.8, color: muted }); text("Authorised signature", W - M, sy - 13, 9, reg, muted, "r"); }
+  // The toggle defaults to on for kinds that usually carry a signature; turning it off removes it.
+  if (o.sign) { const sy = Math.max(70, y - 40); page.drawLine({ start: { x: W - M - 180, y: sy }, end: { x: W - M, y: sy }, thickness: 0.8, color: muted }); text("Authorised signature", W - M, sy - 13, 9, reg, muted, "r"); }
   text(winAnsi(String(o.footer || "")), W / 2 - reg.widthOfTextAtSize(winAnsi(String(o.footer || "")), 8.5) / 2, 28, 8.5, reg, muted);
   const bytes = await doc.save();
   return { blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), total };
