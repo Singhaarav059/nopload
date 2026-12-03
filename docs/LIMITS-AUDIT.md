@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Done 109, Left 38, Not added (no new dependencies in this change) 13, Partly 39, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Done 112, Left 35, Not added (no new dependencies in this change) 13, Partly 39, — 115.
 
 ## What changed for every tool
 
@@ -346,7 +346,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | quality slider (all) | images.ts:13, 54, 217, 237 | 0.1–1 | Encoder quality range | KEEP | Semantic bound (0–1). Optional: allow 0.01 min | — |
 | image-converter | images.ts:217 | No TIFF/HEIC/SVG/PDF output | Browser encoders | NEEDS-DEPENDENCY | TIFF out: `utif2` is already a dependency (UTIF.encodeImage) → actually RELAX for TIFF; HEIC out needs `libheif-js` encoder build (current dep is decode-only) | Not added (no new dependencies in this change) |
 | png-to-ico / image-converter ico / encode() | lib/img.ts:60 | ICO holds only 16/32/48/64 px | Hard-coded size list | RELAX | Add 128 and 256 (PNG-in-ICO supports 256; `ico()` already writes 0 for ≥256); let favicon/ico tools pick sizes | Done: ICO holds 16 to 256 px, every standard size up to the picture's own |
-| favicon-generator | images.ts:499 | favicon.ico only 16/32/48; PNG set fixed (16, 32, 180, 192, 512) | Common set | RELAX | Add a "Extra sizes" text field (comma list) and 64/128/256 in the ico | Left: needs per-tool code beyond the shared option changes |
+| favicon-generator | images.ts:499 | favicon.ico only 16/32/48; PNG set fixed (16, 32, 180, 192, 512) | Common set | RELAX | Add a "Extra sizes" text field (comma list) and 64/128/256 in the ico | Done: favicon.ico 16 to 256 on request, and More PNG sizes (8–2,048 px) |
 | image-resizer | images.ts:179 | pct 1–1000 %, w/h/long 1–20000 px | nm hints (soft) | RELAX | Fine since soft; real ceiling is canvas area (~16k×16k / 268 MP in Chrome). Show an error when `w*h > 268e6` instead of a blank canvas | Done: the field no longer stops at max (S3) |
 | image-compressor / compress-image-to-kb maxw | images.ts:237, 238 | 0–20000 px | soft hint | KEEP | soft already | — |
 | compress-image-to-kb | images.ts:238, lib/img.ts:83-91 | Target 2–20000 KB (soft). Quality search 0.05–0.95; gives up after 6 down-scales (to ~26 %) and silently returns a file that may still be over target | Bounded search | RELAX | Report "could not reach X KB" when final blob > target; allow more scale rounds; PNG target via colour quantisation | Done: the field no longer stops at max (S3) |
@@ -442,7 +442,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | text-to-pdf | pdf.ts:247 | Fonts: Sans/Serif/Mono (Arimo/Tinos/Cousine) | bundled fonts | RELAX | Add the other bundled families (Noto Sans, Carlito, Caladea, Caveat…) | Left: needs per-tool code beyond the shared option changes |
 | markdown-to-pdf | pdf.ts:254 | Body font Sans/Serif only | preset | RELAX | Same list as text-to-pdf | Left: needs per-tool code beyond the shared option changes |
 | text-to-pdf / markdown-to-pdf size, margin | pdf.ts:247, 254 | size 6–32 / 7–20 pt, margin 5–50 mm (soft) | hint | KEEP | soft | — |
-| markdown-to-pdf | lib/typeset.ts:25 | h4–h6 render as h3 | 3 heading styles | RELAX | Add h4–h6 styles | Left: needs per-tool code beyond the shared option changes |
+| markdown-to-pdf | lib/typeset.ts:25 | h4–h6 render as h3 | 3 heading styles | RELAX | Add h4–h6 styles | Done: h4, h5 and h6 have their own sizes |
 | markdown-to-pdf | lib/typeset.ts:8-12 | Inline **bold**, *italic*, `code` and links are flattened to plain text; images dropped to "[alt]"; links not clickable | Simple typesetter | RELAX | Carry inline runs (bold/italic) to `layoutText`, add link annotations with pdf-lib | Left: needs per-tool code beyond the shared option changes |
 | pdf-slideshow screen | custom/PdfSlideshow.tsx:70, 154 | Thumbnails (and the "start here" grid) only for the first 500 pages | Memory (data-URL thumbs) | RELAX | Lazy-render thumbs with IntersectionObserver; drop the cap | Left: this custom screen has its own controls, outside the shared Options |
 | pdf-slideshow screen | custom/PdfSlideshow.tsx:139 | Auto-advance 3/5/10/15/30/60 s | preset | RELAX | Add Custom… seconds | Done: advance every any number of seconds (SecondsField) |
@@ -583,7 +583,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | money calculators currency | utilities.ts:38 | ₹ $ € £ ¥ None | preset | RELAX | Custom… text (any symbol/code) | Done: Custom… any symbol or code |
 | compound-interest | utilities.ts:135 | Compounded monthly/quarterly/yearly/daily; rate 0–100 %, years 1–100 (soft) | preset | RELAX | Add half-yearly, weekly and Custom… periods per year | Partly: Custom… added to its select (S2); any other part needs per-tool code |
 | loan / emi / mortgage / sip / lumpsum / inflation / savings | utilities.ts:147-153 | rate 0–30/50/100 %, years 0.5–40/50/60 (soft) | hint | KEEP | soft; percent ranges are fine to type past | — |
-| emi-calculator schedule | utilities.ts:51 | Schedule shown yearly when > 60 months | readability | RELAX | Toggle "monthly rows" | Left: needs per-tool code beyond the shared option changes |
+| emi-calculator schedule | utilities.ts:51 | Schedule shown yearly when > 60 months | readability | RELAX | Toggle "monthly rows" | Done: Every month in the schedule toggle |
 | tip-calculator / fuel-cost | utilities.ts:156, 223 | people 1–100 / 1–50 (soft) | hint | KEEP | soft | — |
 | discount / vat / tip percent | utilities.ts:155-159 | 0–100 % (soft) | semantic for discount | KEEP | Discount ≤100 semantic; VAT/tip may exceed (soft already) | — |
 | gpa-calculator scale | utilities.ts:162 | 4.0 or 10-point | preset | RELAX | Add 5.0 and Custom max | Done: 5.0 added, and Custom… any scale 1–100 (the result says out of what) |

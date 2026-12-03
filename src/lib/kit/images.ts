@@ -516,13 +516,16 @@ export const IMAGE_TOOLS: KitTool[] = [
     return { image: blob, name: rename(files[0].name, "gif", "-edited"), note: `${fr.length} frames · ${bytes(blob.size)}${total > frames.length ? ` (the first ${frames.length} of ${total}: more would not fit in this device's memory)` : ""}` };
   } }),
   // ---- Icons
-  raw({ slug: "favicon-generator", name: "Favicon Generator", desc: "favicon.ico, PNG sizes, Apple touch icon and a web manifest from one image", featured: true, input: "file", accept: ACCEPT, opts: [tx("name", "Site name", "My Site"), col("theme", "Theme colour", "#ffffff"), rg("pad", "Padding", 0, 0, 30, 1, "%"), tog("round", "Rounded")], run: async ({ files, o }) => {
+  raw({ slug: "favicon-generator", name: "Favicon Generator", desc: "favicon.ico, PNG sizes, Apple touch icon and a web manifest from one image", featured: true, input: "file", accept: ACCEPT, opts: [tx("name", "Site name", "My Site"), col("theme", "Theme colour", "#ffffff"), rg("pad", "Padding", 0, 0, 30, 1, "%"), tog("round", "Rounded"), sel("ico", "Sizes in favicon.ico", [["s", "16, 32, 48"], ["l", "16 to 256"]]), tx("extra", "More PNG sizes (px, comma-separated)", "", "64, 128, 256")], run: async ({ files, o }) => {
     const img = await decode(files[0]);
+    // Typed sizes: whole pixels from 8 to 2048, each once, the standard ones left out.
+    const std = new Set([16, 32, 180, 192, 512]);
+    const extra = [...new Set(String(o.extra ?? "").split(/[\s,;x×]+/).map((v) => Math.round(+v)).filter((v) => v >= 8 && v <= 2048 && !std.has(v)))].sort((a, b) => a - b);
     const sq = (s: number) => { const c = canvas(s, s), g = ctx(c), p = (s * +o.pad) / 100, inner = s - 2 * p, k = Math.min(inner / img.width, inner / img.height); if (o.round) { roundRect(g, 0, 0, s, s, s * 0.22); g.clip(); } if (+o.pad || o.round) { g.fillStyle = String(o.theme); g.fillRect(0, 0, s, s); } g.drawImage(resample(img, img.width * k, img.height * k), (s - img.width * k) / 2, (s - img.height * k) / 2); return c; };
     const big = sq(512);
     const files0 = [
-      { name: "favicon.ico", blob: await ico(big, [16, 32, 48]) },
-      ...(await Promise.all([[16, "favicon-16x16.png"], [32, "favicon-32x32.png"], [180, "apple-touch-icon.png"], [192, "android-chrome-192x192.png"], [512, "android-chrome-512x512.png"]].map(async ([s, n]) => ({ name: String(n), blob: await encode(sq(+s), "png") })))),
+      { name: "favicon.ico", blob: await ico(big, o.ico === "l" ? [16, 24, 32, 48, 64, 128, 256] : [16, 32, 48]) },
+      ...(await Promise.all([[16, "favicon-16x16.png"], [32, "favicon-32x32.png"], [180, "apple-touch-icon.png"], [192, "android-chrome-192x192.png"], [512, "android-chrome-512x512.png"], ...extra.map((s) => [s, `favicon-${s}x${s}.png`])].map(async ([s, n]) => ({ name: String(n), blob: await encode(sq(+s), "png") })))),
       { name: "site.webmanifest", blob: new Blob([JSON.stringify({ name: o.name, short_name: o.name, icons: [{ src: "/android-chrome-192x192.png", sizes: "192x192", type: "image/png" }, { src: "/android-chrome-512x512.png", sizes: "512x512", type: "image/png" }], theme_color: o.theme, background_color: o.theme, display: "standalone" }, null, 2)], { type: "application/manifest+json" }) },
     ];
     const html = `<link rel="icon" href="/favicon.ico" sizes="48x48">\n<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">\n<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">\n<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">\n<link rel="manifest" href="/site.webmanifest">\n<meta name="theme-color" content="${o.theme}">`;

@@ -3,7 +3,7 @@
 import type { PDFDocument, PDFPage } from "pdf-lib";
 import { layoutText, type Family } from "../../pdf/fonts";
 
-export type TBlock = { kind: "h1" | "h2" | "h3" | "p" | "li" | "code" | "quote" | "hr" | "pre"; text: string; bullet?: string; depth?: number };
+export type TBlock = { kind: "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "li" | "code" | "quote" | "hr" | "pre"; text: string; bullet?: string; depth?: number };
 export type TOpts = { size: [number, number]; margin: number; font: Family; fontSize: number; lineHeight: number; pageNumbers: boolean; title?: string };
 
 const inline = (s: string) => s
@@ -22,7 +22,7 @@ export function parseMarkdown(md: string): TBlock[] {
     if (fence) { flush(); const body: string[] = []; for (i++; i < lines.length && !lines[i].trim().startsWith(fence[1]); i++) body.push(lines[i]); out.push({ kind: "code", text: body.join("\n") }); continue; }
     if (!l.trim()) { flush(); continue; }
     let m: RegExpMatchArray | null;
-    if ((m = l.match(/^(#{1,6})\s+(.*?)\s*#*$/))) { flush(); out.push({ kind: (["h1", "h2", "h3"][Math.min(2, m[1].length - 1)] as "h1"), text: inline(m[2]) }); continue; }
+    if ((m = l.match(/^(#{1,6})\s+(.*?)\s*#*$/))) { flush(); out.push({ kind: `h${m[1].length}` as TBlock["kind"], text: inline(m[2]) }); continue; }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { flush(); out.push({ kind: "hr", text: "" }); continue; }
     if ((m = l.match(/^(\s*)([-*+]|\d+[.)])\s+(\[[ xX]\]\s+)?(.*)$/))) { flush(); const task = m[3] ? (/x/i.test(m[3]) ? "☑" : "☐") : ""; out.push({ kind: "li", text: inline(m[4]), bullet: task || (/\d/.test(m[2]) ? m[2].replace(")", ".") : "•"), depth: Math.floor(m[1].replace(/\t/g, "    ").length / 2) }); continue; }
     if ((m = l.match(/^\s*>\s?(.*)$/))) { flush(); out.push({ kind: "quote", text: inline(m[1]) }); continue; }
@@ -77,7 +77,7 @@ export async function typeset(doc: PDFDocument, blocks: TBlock[], o: TOpts, prog
   if (o.title) blocks = [{ kind: "h1", text: o.title }, ...blocks];
   for (let bi = 0; bi < blocks.length; bi++) {
     const b = blocks[bi], fs = o.fontSize;
-    const style = b.kind === "h1" ? { size: fs * 1.9, bold: true, before: fs * 1.2, after: fs * 0.6 } : b.kind === "h2" ? { size: fs * 1.45, bold: true, before: fs * 1.1, after: fs * 0.45 } : b.kind === "h3" ? { size: fs * 1.18, bold: true, before: fs * 0.9, after: fs * 0.35 } : b.kind === "code" || b.kind === "pre" ? { size: fs * 0.86, bold: false, before: fs * 0.5, after: fs * 0.8 } : { size: fs, bold: false, before: 0, after: b.kind === "li" ? fs * 0.25 : fs * 0.7 };
+    const style = b.kind === "h1" ? { size: fs * 1.9, bold: true, before: fs * 1.2, after: fs * 0.6 } : b.kind === "h2" ? { size: fs * 1.45, bold: true, before: fs * 1.1, after: fs * 0.45 } : b.kind === "h3" ? { size: fs * 1.18, bold: true, before: fs * 0.9, after: fs * 0.35 } : b.kind === "h4" ? { size: fs * 1.06, bold: true, before: fs * 0.8, after: fs * 0.3 } : b.kind === "h5" || b.kind === "h6" ? { size: fs * (b.kind === "h5" ? 1 : 0.92), bold: true, before: fs * 0.7, after: fs * 0.25 } : b.kind === "code" || b.kind === "pre" ? { size: fs * 0.86, bold: false, before: fs * 0.5, after: fs * 0.8 } : { size: fs, bold: false, before: 0, after: b.kind === "li" ? fs * 0.25 : fs * 0.7 };
     const fam: Family = b.kind === "code" || b.kind === "pre" ? "cousine" : o.font, lh = style.size * (b.kind === "code" ? 1.35 : o.lineHeight);
     if (b.kind === "hr") { if (y - fs < m) newPage(); y -= fs * 0.6; page.drawLine({ start: { x: m, y }, end: { x: W - m, y }, thickness: 0.75, color: rgb(0.8, 0.8, 0.78) }); y -= fs * 0.9; continue; }
     if (y < H - m) y -= style.before;
