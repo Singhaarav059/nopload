@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Already open 1, Done 117, Left 26, Not added (no new dependencies in this change) 13, Partly 42, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Already open 1, Done 122, Left 21, Not added (no new dependencies in this change) 13, Partly 42, — 115.
 
 ## What changed for every tool
 
@@ -336,7 +336,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | any tool returning `files` | KitWorkspace.tsx:444 | "All as ZIP" builds the whole zip in memory with `zipSync` (level 0) | Simplicity | RELAX | Use fflate's streaming `Zip` + `ZipPassThrough` into a Blob array so multi-GB results zip without one giant Uint8Array. Also: duplicate names overwrite each other in `entries` (bug) | Left: needs per-tool code beyond the shared option changes |
 | any `text` output | KitWorkspace.tsx:385 | Result textarea grows to 22 rows max | Layout | KEEP | Resizable already | — |
 | single-file tools | KitWorkspace.tsx:77, 172 | Extra dropped files are silently ignored (`slice(0, 1)`) | `input: "file"` | KEEP | Maybe a one-line notice "only the first file is used" | — |
-| Drop Anything handoff | DropAnything.tsx:32 | Text files ≥ 4 MB are not pre-loaded into text tools (they open empty) | Avoid freezing the textarea | RELAX | Raise to ~20 MB, or still hand off and show a "large text, loading…" notice; textarea handles 10–20 MB | Left: needs per-tool code beyond the shared option changes |
+| Drop Anything handoff | DropAnything.tsx:32 | Text files ≥ 4 MB are not pre-loaded into text tools (they open empty) | Avoid freezing the textarea | RELAX | Raise to ~20 MB, or still hand off and show a "large text, loading…" notice; textarea handles 10–20 MB | Done: text up to 20 MB is handed over |
 
 ### 2. Images (src/lib/kit/images.ts, lib/img.ts)
 
@@ -444,7 +444,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | text-to-pdf / markdown-to-pdf size, margin | pdf.ts:247, 254 | size 6–32 / 7–20 pt, margin 5–50 mm (soft) | hint | KEEP | soft | — |
 | markdown-to-pdf | lib/typeset.ts:25 | h4–h6 render as h3 | 3 heading styles | RELAX | Add h4–h6 styles | Done: h4, h5 and h6 have their own sizes |
 | markdown-to-pdf | lib/typeset.ts:8-12 | Inline **bold**, *italic*, `code` and links are flattened to plain text; images dropped to "[alt]"; links not clickable | Simple typesetter | RELAX | Carry inline runs (bold/italic) to `layoutText`, add link annotations with pdf-lib | Left: needs per-tool code beyond the shared option changes |
-| pdf-slideshow screen | custom/PdfSlideshow.tsx:70, 154 | Thumbnails (and the "start here" grid) only for the first 500 pages | Memory (data-URL thumbs) | RELAX | Lazy-render thumbs with IntersectionObserver; drop the cap | Left: this custom screen has its own controls, outside the shared Options |
+| pdf-slideshow screen | custom/PdfSlideshow.tsx:70, 154 | Thumbnails (and the "start here" grid) only for the first 500 pages | Memory (data-URL thumbs) | RELAX | Lazy-render thumbs with IntersectionObserver; drop the cap | Done: every page is in the grid; thumbnails for the first 2,000, then page numbers |
 | pdf-slideshow screen | custom/PdfSlideshow.tsx:139 | Auto-advance 3/5/10/15/30/60 s | preset | RELAX | Add Custom… seconds | Done: advance every any number of seconds (SecondsField) |
 
 ### 4. Data (src/lib/kit/data.ts, lib/chart.ts, lib/csv.ts, custom/CsvStudio.tsx)
@@ -466,7 +466,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | csv-split-file | data.ts:215 | Rows per file ≥1, no max | — | KEEP | — | — |
 | percentile-calculator p | data.ts:250 | 0–100 (soft) | semantic | KEEP | Semantic (do not raise) | — |
 | CSV Studio screen | custom/CsvStudio.tsx:52 | Column types guessed from the first 2,000 rows | speed | KEEP | sampling; could re-check on sort | — |
-| CSV Studio screen | custom/CsvStudio.tsx:80 | Column panel shows top 8 values | layout | RELAX | "Show all" toggle | Left: this custom screen has its own controls, outside the shared Options |
+| CSV Studio screen | custom/CsvStudio.tsx:80 | Column panel shows top 8 values | layout | RELAX | "Show all" toggle | Done: Show more lists every value, 50 at a time |
 | CSV Studio screen | custom/CsvStudio.tsx:30, 164 | 200 rows, "Show more" adds 1,000 at a time | DOM | KEEP | already pageable | — |
 
 ### 5. Developer (src/lib/kit/developer.ts, custom/HttpClient.tsx, custom/Playground.tsx)
@@ -618,7 +618,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | Tool | file:line | Limit as the user sees it | Why | Verdict | Suggested fix | Status |
 |---|---|---|---|---|---|---|
 | invoice/receipt/quote… (docTool) | business.ts:28-29 | Helvetica (WinAnsi) only: names/addresses in Hindi, Arabic, CJK, Cyrillic, Greek print as "?"; ₹ prints as "Rs." | Standard-14 fonts | RELAX | Use the bundled fonts through `lib/pdf/fonts` `layoutText` (Noto families already in deps), as text-to-pdf does | Left: needs per-tool code beyond the shared option changes |
-| docTool currency | business.ts:8-9 | 9 currencies | preset | RELAX | Custom… (code + symbol text) | Left: needs per-tool code beyond the shared option changes |
+| docTool currency | business.ts:8-9 | 9 currencies | preset | RELAX | Custom… (code + symbol text) | Done: Custom… any code or symbol, printed before the amount |
 | docTool paper | business.ts:147 | A4 / US Letter | preset | RELAX | Add A5, Legal | Done: US Legal added |
 | docTool tax | business.ts:145 | One tax rate for the whole document (0–100 %, soft); CGST/SGST split only | simple model | RELAX | Optional per-line tax column (`desc | qty | price | tax%`) | Done: the field no longer stops at max (S3) |
 | docTool | business.ts | No logo image | scope | RELAX | Add a logo file input (pdf-lib embedPng/Jpg) | Left: needs per-tool code beyond the shared option changes |
@@ -698,7 +698,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | audio-fade | media.ts:222 | fade 0–30 s each | arbitrary | RELAX | typed up to 600 s | Done: typed value beside the slider (S1) |
 | audio-spectrogram | media.ts:235 | range 40–120 dB; w 400–4000, h 200–1600 (soft); FFT 1024/2048/4096 | presets | RELAX | FFT Custom… (256, 512, 8192, 16384) | Done: the field no longer stops at max (S3) |
 | video-contact-sheet | media.ts:271 | cols 1–10, rows 1–12, w 80–960 (soft) | hint | KEEP | soft | — |
-| Recorder screen | custom/Recorder.tsx:21, 126 | Quality 720p or 1080p only; bitrate fixed 2.5 / 5 Mbps | preset | RELAX | Add 480p, 1440p, 2160p and "Source"; Custom bitrate | Left: this custom screen has its own controls, outside the shared Options |
+| Recorder screen | custom/Recorder.tsx:21, 126 | Quality 720p or 1080p only; bitrate fixed 2.5 / 5 Mbps | preset | RELAX | Add 480p, 1440p, 2160p and "Source"; Custom bitrate | Done: 480p, 720p, 1080p, 1440p and 4K, with the bitrate to match (1.2–16 Mbps) |
 | Recorder screen | custom/Recorder.tsx:74 | Output WebM (or MP4 in Safari) only | MediaRecorder | NEEDS-DEPENDENCY | `mediabunny` to remux WebM → MP4 without re-encoding | Not added (no new dependencies in this change) |
 | Webcam Photo screen | custom/WebcamPhoto.tsx:77 | Timer None/3/10 s (list) | preset | RELAX | Custom… seconds | Done: any timer from 0 to 600 s (SecondsField), the usual ones suggested |
 | metronome (media family, Timers screen) | see §9 | 20–300 BPM | | RELAX | see §9 | Done: see the Timers screen rows |

@@ -11,6 +11,7 @@ import { closePdf, openPdf, renderPage } from "@/lib/pdf/common";
 import { fmtTime } from "@/lib/kit/lib/audio";
 
 const THUMB = 200; // thumbnail width, CSS pixels
+const THUMBS_MAX = 2000;
 
 // Show a PDF full screen, one page at a time, like a slide deck: arrow keys,
 // click or tap to move on, an optional auto-advance and a running clock.
@@ -62,13 +63,14 @@ export default function PdfSlideshow({ tool }: { tool: KitTool }) {
     return job;
   }, [doc]);
 
-  // Thumbnails, one after another, so the first ones show quickly.
+  // Thumbnails, one after another, so the first ones show quickly. Past
+  // THUMBS_MAX (a few dozen MB of small JPEGs) a page is just its number.
   useEffect(() => {
     if (!doc) return;
     let live = true;
     void (async () => {
       const urls: string[] = [];
-      for (let i = 1; i <= Math.min(doc.numPages, 500) && live; i++) {
+      for (let i = 1; i <= Math.min(doc.numPages, THUMBS_MAX) && live; i++) {
         const pg = await doc.getPage(i), vp = pg.getViewport({ scale: 1 });
         const c = await renderPage(pg, (THUMB * 1.5) / vp.width);
         urls.push(c.toDataURL("image/jpeg", 0.7)); c.width = c.height = 0;
@@ -152,11 +154,11 @@ export default function PdfSlideshow({ tool }: { tool: KitTool }) {
         <section aria-label={`Pages of ${name}`} className="grid gap-2">
           <p className="text-[14px] text-muted">{name} · {total} {total === 1 ? "page" : "pages"}. Pick a page to start there.</p>
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
-            {Array.from({ length: Math.min(total, 500) }, (_, i) => (
+            {Array.from({ length: total }, (_, i) => (
               <li key={i}>
                 <button type="button" onClick={() => present(i + 1)} className="card grid w-full gap-1 p-2 text-[13px] text-muted hover:bg-surface-2" aria-label={`Present from page ${i + 1}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {thumbs[i] ? <img src={thumbs[i]} alt="" className="w-full rounded-[8px] border border-line bg-white" /> : <span className="grid aspect-[3/4] place-items-center rounded-[8px] bg-surface-2">…</span>}
+                  {thumbs[i] ? <img src={thumbs[i]} alt="" className="w-full rounded-[8px] border border-line bg-white" /> : <span className="grid aspect-[3/4] place-items-center rounded-[8px] bg-surface-2">{i < THUMBS_MAX ? "…" : ""}</span>}
                   <span className="tabular">{i + 1}</span>
                 </button>
               </li>

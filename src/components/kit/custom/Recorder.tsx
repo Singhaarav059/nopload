@@ -8,6 +8,8 @@ import { recorderMime, fmtTime } from "@/lib/kit/lib/audio";
 
 type Kind = "voice" | "screen" | "webcam";
 const kindOf = (slug: string): Kind => (slug.startsWith("screen") ? "screen" : slug.startsWith("webcam") ? "webcam" : "voice");
+// Video height → bits a second (720p and 1080p as before; the screen or camera gives what it can).
+const BITRATE: Record<number, number> = { 480: 1_200_000, 720: 2_500_000, 1080: 5_000_000, 1440: 8_000_000, 2160: 16_000_000 };
 
 function audioMime() {
   return ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus", "audio/webm"].find((m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m)) ?? "";
@@ -18,7 +20,7 @@ export default function Recorder({ tool }: { tool: KitTool }) {
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [mic, setMic] = useState(""), [cam, setCam] = useState("");
   const [withMic, setWithMic] = useState(kind !== "screen"), [sysAudio, setSysAudio] = useState(true);
-  const [quality, setQuality] = useState<"720" | "1080">("720");
+  const [quality, setQuality] = useState("720");
   const [state, setState] = useState<"idle" | "live" | "paused">("idle");
   const [elapsed, setElapsed] = useState(0), [level, setLevel] = useState(0);
   const [out, setOut] = useState<Out | null>(null);
@@ -42,7 +44,7 @@ export default function Recorder({ tool }: { tool: KitTool }) {
     setErr(""); setOut(null);
     if (!navigator.mediaDevices) { setErr("Recording needs a secure (https) page and a modern browser."); return; }
     try {
-      const h = quality === "1080" ? 1080 : 720;
+      const h = Number(quality) in BITRATE ? Number(quality) : 720;
       let s: MediaStream;
       if (kind === "screen") {
         if (!navigator.mediaDevices.getDisplayMedia) throw new Error("This browser can't record the screen. Desktop Chrome, Edge, Firefox and Safari can.");
@@ -72,7 +74,7 @@ export default function Recorder({ tool }: { tool: KitTool }) {
         const meter = setInterval(() => { if (!stream.current) return clearInterval(meter); an.getFloatTimeDomainData(buf); let p = 0; for (const x of buf) p = Math.max(p, Math.abs(x)); setLevel(p); }, 80);
       }
       const mime = kind === "voice" ? audioMime() : recorderMime("webm");
-      const r = new MediaRecorder(s, { mimeType: mime || undefined, videoBitsPerSecond: kind === "voice" ? undefined : h === 1080 ? 5_000_000 : 2_500_000, audioBitsPerSecond: 128_000 });
+      const r = new MediaRecorder(s, { mimeType: mime || undefined, videoBitsPerSecond: kind === "voice" ? undefined : BITRATE[h], audioBitsPerSecond: 128_000 });
       const chunks: Blob[] = [];
       r.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       r.onstop = () => {
@@ -123,7 +125,7 @@ export default function Recorder({ tool }: { tool: KitTool }) {
         <div className="card flex flex-wrap items-end gap-4 p-4">
           {(kind === "voice" || withMic) && mics.length > 0 && <label className="grid gap-1 text-[13px] font-medium text-muted">Microphone<select className="field min-w-[200px]" value={mic} onChange={(e) => setMic(e.target.value)}><option value="">Default</option>{mics.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Microphone ${i + 1}`}</option>)}</select></label>}
           {kind === "webcam" && cams.length > 0 && <label className="grid gap-1 text-[13px] font-medium text-muted">Camera<select className="field min-w-[200px]" value={cam} onChange={(e) => setCam(e.target.value)}><option value="">Default</option>{cams.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Camera ${i + 1}`}</option>)}</select></label>}
-          {kind !== "voice" && <label className="grid gap-1 text-[13px] font-medium text-muted">Quality<select className="field w-32" value={quality} onChange={(e) => setQuality(e.target.value as "720")}><option value="720">720p</option><option value="1080">1080p</option></select></label>}
+          {kind !== "voice" && <label className="grid gap-1 text-[13px] font-medium text-muted">Quality<select className="field w-32" value={quality} onChange={(e) => setQuality(e.target.value)}>{Object.keys(BITRATE).map((q) => <option key={q} value={q}>{q === "2160" ? "4K (2160p)" : `${q}p`}</option>)}</select></label>}
           {kind !== "voice" && <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={withMic} onChange={(e) => setWithMic(e.target.checked)} />Record my microphone</label>}
           {kind === "screen" && <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={sysAudio} onChange={(e) => setSysAudio(e.target.checked)} />Tab or system audio</label>}
         </div>

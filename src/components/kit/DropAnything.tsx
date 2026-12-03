@@ -29,7 +29,8 @@ export function DropAnything({ tools }: { tools: KitMeta[] }) {
     if (!arr.length) return;
     setFiles(arr);
     const k = kindOf(arr[0]);
-    const text = TEXTY.includes(k) && arr[0].size < 4_000_000 ? await arr[0].text() : undefined;
+    // Text up to 20 MB goes straight into the tool; bigger files open the tool empty, to pick there.
+    const text = TEXTY.includes(k) && arr[0].size < 20_000_000 ? await arr[0].text() : undefined;
     setHandoff(arr, text);
   };
 

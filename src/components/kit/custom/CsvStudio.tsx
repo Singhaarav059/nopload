@@ -77,11 +77,15 @@ export default function CsvStudio() {
   const profile = useMemo(() => {
     const vals = data.rows.map((r) => r[focus] ?? ""), filled = vals.filter((v) => v.trim() !== "");
     const counts = new Map<string, number>(); filled.forEach((v) => counts.set(v, (counts.get(v) ?? 0) + 1));
-    const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8);
+    // Every value, most common first; the card shows as many as asked for.
+    const top = [...counts].sort((a, b) => b[1] - a[1]);
     const st = types[focus] === "integer" || types[focus] === "number" ? stats(filled.filter(isNum).map(toNum)) : null;
-    return { filled: filled.length, empty: vals.length - filled.length, unique: counts.size, top, st, max: Math.max(1, ...top.map((t) => t[1])) };
+    return { filled: filled.length, empty: vals.length - filled.length, unique: counts.size, top, st, max: top[0]?.[1] ?? 1 };
   }, [data, focus, types]);
 
+  // How many common values the card lists, per column (8 until "Show more").
+  const [topN, setTopN] = useState({ col: -1, n: 8 });
+  const shown = topN.col === focus ? topN.n : 8;
   const mutate = (rows: string[][], head = data.head, note = "") => { setData({ head, rows }); setMsg(note); };
   const actions: [string, () => void][] = [
     ["Remove duplicate rows", () => { const seen = new Set<string>(), rows = data.rows.filter((r) => { const k = JSON.stringify(r); return seen.has(k) ? false : (seen.add(k), true); }); mutate(rows, data.head, `Removed ${data.rows.length - rows.length} duplicate rows.`); }],
@@ -186,12 +190,17 @@ export default function CsvStudio() {
           </div>
           <div className="card grid content-start gap-2 p-4">
             <div className="text-[13px] font-medium text-muted">Most common values</div>
-            {profile.top.map(([v, n]) => (
+            {profile.top.slice(0, shown).map(([v, n]) => (
               <button key={v} type="button" onClick={() => setColQ({ col: focus, v })} className="grid grid-cols-[1fr_auto] items-center gap-3 text-left text-[14px]" title="Filter to this value">
                 <span className="relative overflow-hidden rounded-md px-2 py-1"><span className="absolute inset-y-0 start-0 bg-surface-2" style={{ width: `${(n / profile.max) * 100}%` }} /><span className="relative block truncate">{v}</span></span>
                 <span className="tabular text-muted">{n}</span>
               </button>
             ))}
+            {profile.top.length > shown && (
+              <button type="button" className="btn btn-ghost justify-self-start text-[13px]" onClick={() => setTopN({ col: focus, n: shown + 50 })}>
+                Show {Math.min(50, profile.top.length - shown).toLocaleString()} more of {(profile.top.length - shown).toLocaleString()}
+              </button>
+            )}
           </div>
         </section>
       )}
