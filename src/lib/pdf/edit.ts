@@ -548,8 +548,10 @@ export type EditorItem = {
   color?: string;
   fill?: string | null;
   stroke?: number; // points
-  // Shapes: 0.05–1 for the outline and the fill together (1 when unset).
+  // Shapes and text: 0.05–1 (1 when unset); for shapes, the outline and the fill together.
   opacity?: number;
+  // Text: helvetica, arimo, tinos, cousine or noto (Helvetica when unset).
+  font?: string;
   fontSize?: number; // points
   bold?: boolean;
   text?: string;
@@ -600,8 +602,8 @@ export async function applyItems(doc: PDFDocument, items: EditorItem[]) {
         const lines = (it.text ?? "").split("\n");
         for (let li = 0; li < lines.length; li++) {
           if (!lines[li]) continue;
-          await drawLabel(doc, page, "helvetica", lines[li], {
-            vx, vy: vyTop - size * 0.86 - li * size * 1.25, size, color: it.color ?? "#111827", anchor: "left", bold: it.bold,
+          await drawLabel(doc, page, fontChoice(it.font), lines[li], {
+            vx, vy: vyTop - size * 0.86 - li * size * 1.25, size, color: it.color ?? "#111827", anchor: "left", bold: it.bold, ...(alpha < 1 ? { opacity: alpha } : {}),
           });
         }
         break;

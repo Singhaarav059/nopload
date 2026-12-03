@@ -317,5 +317,23 @@ await suite(async ({ browser, test }) => {
     return "2 of 3 entries, inflated intact";
   });
 
+  await test("kit: a file encrypted in segments opens again with its password", async () => {
+    const plain = Buffer.alloc(2.5 * 1024 * 1024).map((_, i) => (i * 29) & 0xff);
+    await open(page, "/en/encrypt-file");
+    await page.locator("#opt-pass").fill("correct horse");
+    await page.locator("input[type=file]").first().setInputFiles({ name: "data.bin", mimeType: "application/octet-stream", buffer: plain });
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    const [enc] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.getByRole("button", { name: "Download data.bin.nopload" }).click()]);
+    const sealed = readFileSync(await enc.path());
+    if (sealed.subarray(0, 8).toString() !== "NOPLOAD2") throw new Error(`header ${sealed.subarray(0, 8)}`);
+    await open(page, "/en/decrypt-file");
+    await page.locator("#opt-pass").fill("correct horse");
+    await page.locator("input[type=file]").first().setInputFiles({ name: "data.bin.nopload", mimeType: "application/octet-stream", buffer: sealed });
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    const [dec] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.getByRole("button", { name: "Download data.bin" }).click()]);
+    if (Buffer.compare(readFileSync(await dec.path()), plain) !== 0) throw new Error("decrypted bytes differ");
+    return "2.5 MB in 3 segments and back";
+  });
+
   await ctx.close();
 });

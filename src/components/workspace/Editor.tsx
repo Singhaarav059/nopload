@@ -56,6 +56,15 @@ type Placement = (typeof PLACEMENTS)[number];
 const DATE_FORMATS = ["locale", "long", "iso", "dmy", "mdy"] as const;
 type DateFormat = (typeof DATE_FORMATS)[number];
 
+// The editor's text fonts, as the page preview shows them (the PDF embeds the real ones).
+const FONT_CSS: Record<string, string> = {
+  helvetica: "Helvetica, Arial, sans-serif",
+  arimo: "Arimo, Arial, Helvetica, sans-serif",
+  tinos: "Tinos, 'Times New Roman', Times, serif",
+  cousine: "Cousine, 'Courier New', Courier, monospace",
+  noto: "'Noto Sans', system-ui, sans-serif",
+};
+
 export function formatDate(d: Date, format: DateFormat, locale: string) {
   const two = (n: number) => String(n).padStart(2, "0");
   const [y, m, day] = [d.getFullYear(), two(d.getMonth() + 1), two(d.getDate())];
@@ -126,7 +135,7 @@ export function Editor({
   const [tool, setTool] = useState<EdTool>(toolId === "redact" ? "redact" : toolId === "crop" ? "crop" : toolId === "sign" ? "place" : "select");
   const [sel, setSel] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  const [style, setStyle] = useState({ color: "#111827", fill: null as string | null, stroke: 2, opacity: 1, fontSize: 16, bold: false });
+  const [style, setStyle] = useState({ color: "#111827", fill: null as string | null, stroke: 2, opacity: 1, font: "helvetica", fontSize: 16, bold: false });
   const [pad, setPad] = useState<null | "signature" | "initials" | "stamp">(null);
   const [signer, setSigner] = useState(() => {
     try {
@@ -298,7 +307,7 @@ export function Editor({
       return;
     }
     if (tool === "text") {
-      const it: EditorItem = { id: uid(), page, kind: "text", x: p.x, y: p.y, w: 0.25, h: 0.04, text: "", fontSize: style.fontSize, color: style.color, bold: style.bold };
+      const it: EditorItem = { id: uid(), page, kind: "text", x: p.x, y: p.y, w: 0.25, h: 0.04, text: "", fontSize: style.fontSize, color: style.color, bold: style.bold, font: style.font, ...(style.opacity < 1 ? { opacity: style.opacity } : {}) };
       items.set((l) => [...l, it]);
       setSel(it.id);
       setEditing(it.id);
@@ -820,7 +829,7 @@ export function Editor({
                 return (
                   <div key={i.id} {...common} onDoubleClick={() => setEditing(i.id)}
                     className={`absolute whitespace-pre ${frame} ${editing === i.id ? "" : "cursor-move"}`}
-                    style={{ left: `${i.x * 100}%`, top: `${i.y * 100}%`, fontSize: fs, lineHeight: 1.25, color: i.color, fontWeight: i.bold ? 700 : 400, fontFamily: "Helvetica, Arial, sans-serif", minWidth: 8, minHeight: fs * 1.25 }}>
+                    style={{ left: `${i.x * 100}%`, top: `${i.y * 100}%`, fontSize: fs, lineHeight: 1.25, color: i.color, fontWeight: i.bold ? 700 : 400, fontFamily: FONT_CSS[i.font ?? "helvetica"] ?? FONT_CSS.helvetica, opacity: i.opacity ?? 1, minWidth: 8, minHeight: fs * 1.25 }}>
                     {editing === i.id ? (
                       <textarea ref={(el) => { if (el && document.activeElement !== el) el.focus(); }} value={i.text ?? ""} rows={Math.max(1, (i.text ?? "").split("\n").length)}
                         onPointerDown={(e) => e.stopPropagation()}
@@ -1056,6 +1065,10 @@ export function Editor({
                     onChange={(e) => { setSizeDraft(e.target.value); const v = Number(e.target.value); if (!(e.target.value.trim() && v >= 1 && v <= 999)) return; setStyle((s) => ({ ...s, fontSize: v })); if (selected) patch(selected.id, { fontSize: v }); }}
                     onBlur={() => setSizeDraft(null)} />
                 </label>
+                <select className="field h-9 w-32 min-w-0" aria-label={t("opt.font")} value={selected?.font ?? style.font}
+                  onChange={(e) => { const f = e.target.value; setStyle((s) => ({ ...s, font: f })); if (selected) patch(selected.id, { font: f }); }}>
+                  {Object.keys(FONT_CSS).map((f) => <option key={f} value={f}>{t(`choice.font.${f}`)}</option>)}
+                </select>
                 <button className="icon-btn border border-line" aria-pressed={selected?.bold ?? style.bold} aria-label={t("ed.bold")}
                   onClick={() => { const b = !(selected?.bold ?? style.bold); setStyle((s) => ({ ...s, bold: b })); if (selected) patch(selected.id, { bold: b }); }}>
                   <Bold size={16} />
@@ -1085,7 +1098,7 @@ export function Editor({
                   className="h-7 w-9 cursor-pointer rounded-md border border-line bg-transparent" />
               </label>
             )}
-            {(!selected || ["rect", "ellipse", "line", "path"].includes(selected.kind)) && toolId === "edit" && (
+            {(!selected || ["rect", "ellipse", "line", "path", "text"].includes(selected.kind)) && toolId === "edit" && (
               <label className="flex items-center gap-2 text-[13px] text-ink-2">
                 {t("opt.opacity")}
                 <input type="range" min={5} max={100} step={5} className="flex-1 accent-[var(--accent)]" value={Math.round((selected?.opacity ?? style.opacity) * 100)}

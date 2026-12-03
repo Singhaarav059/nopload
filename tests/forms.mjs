@@ -160,5 +160,20 @@ await test("shapes: a fill of its own colour and an opacity", async () => {
   eq(/0 0 1 rg/.test(ops) && /1 0 0 RG/.test(ops), true, "blue fill, red outline");
 });
 
+await test("text items: a font family of their own and an opacity", async () => {
+  const items = [
+    { id: "a", page: 0, kind: "text", x: 0.1, y: 0.1, w: 0.3, h: 0.04, text: "Serif words", fontSize: 18, font: "tinos", opacity: 0.5 },
+    { id: "b", page: 0, kind: "text", x: 0.1, y: 0.3, w: 0.3, h: 0.04, text: "Mono words", fontSize: 18, font: "cousine" },
+  ];
+  const doc = await PDFDocument.load(await (await asFile(await editPdf(await blank(), items, "edit"))).arrayBuffer());
+  const res = doc.getPage(0).node.Resources();
+  const fonts = res.lookup(PDFName.of("Font"));
+  const names = fonts.keys().map((k) => fonts.lookup(k).lookup(PDFName.of("BaseFont"))?.toString() ?? "").join(" ");
+  eq(/Tinos|Times/.test(names) && /Cousine|Courier/.test(names), true, `fonts: ${names}`);
+  const gs = res.lookup(PDFName.of("ExtGState"));
+  const states = gs ? gs.keys().map((k) => gs.lookup(k).toString()) : [];
+  eq(states.some((d) => /\/ca 0\.5/.test(d)), true, `half opacity: ${states.join(" ")}`);
+});
+
 console.log(results.failed ? `\n${results.failed} failed` : "\nall passed");
 process.exit(results.failed ? 1 : 0);
