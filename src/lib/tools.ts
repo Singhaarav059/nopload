@@ -237,6 +237,7 @@ const ALL: Tool[] = [
       { key: "targetKb", type: "select", choices: ["off", ...TARGET_KB], default: "off" },
       { key: "customKb", type: "number", min: 1, max: 10000000, default: 150, when: { key: "targetKb", is: ["custom"] } },
       { key: "allowGray", type: "toggle", default: false, when: { key: "targetKb", is: TARGET_KB } },
+      { key: "allowRaster", type: "toggle", default: false, when: { key: "targetKb", is: TARGET_KB } },
       { key: "level", type: "select", choices: ["extreme", "recommended", "light", "custom"], default: "recommended", when: { key: "targetKb", is: ["off"] } },
       // src/lib/pdf/optimize.ts levelSettings.
       { key: "imageDpi", type: "number", min: 36, max: 1200, default: 150, when: { key: "level", is: ["custom"] } },

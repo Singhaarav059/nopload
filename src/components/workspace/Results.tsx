@@ -129,6 +129,13 @@ export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Outpu
           {n4 < 100 && ` ${t("res.targetLowDpi", { dpi: n4 })}`}
         </p>
       )}
+      {kind === "targetRaster" && (
+        <p className="tabular mt-2 text-[15px] text-ink-2">
+          {t("res.target", { to: kb(n3), target: kb(n1), from: humanSize(n2) })} {t("res.targetRaster", { dpi: n4 })}
+          {n5 === 1 && ` ${t("res.targetGray")}`}
+        </p>
+      )}
+      {kind === "targetMissedRaster" && <p className="tabular mt-2 text-[15px] text-ink-2">{t("res.targetMissedRaster", { to: kb(n3), target: kb(n1), from: humanSize(n2) })}</p>}
       {kind === "targetMissed" && <p className="tabular mt-2 text-[15px] text-ink-2">{t("res.targetMissed", { to: kb(n3), target: kb(n1), from: humanSize(n2) })}</p>}
       {kind === "underTarget" && <p className="tabular mt-2 text-[15px] text-muted">{t("res.underTarget", { size: kb(n2), target: kb(n1) })}</p>}
       {kind === "exam" && (

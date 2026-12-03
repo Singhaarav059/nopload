@@ -7,9 +7,12 @@
 // fits. When even the lowest colour setting is too big and greyscale is
 // allowed, it tries that last. Text and vector drawings are never rasterised,
 // so the text layer survives; that also means a file of mostly text can have
-// a floor it can't go under, and then the result says so.
+// a floor it can't go under, and then the result says so, unless turning
+// pages into pictures is allowed: then every page becomes a JPEG at the
+// highest resolution that fits, with its text kept as an invisible layer.
 
-import { baseName, bytesOf, pdfBlob, type Output, type Progress } from "./common";
+import { PDFDocument } from "pdf-lib";
+import { baseName, bytesOf, closePdf, openPdf, pdfBlob, renderPage, type Output, type Progress } from "./common";
 import { shrink, type PixelCache, type Settings } from "./optimize";
 import { memoryBudget } from "../budget";
 
@@ -42,7 +45,9 @@ export function settingsAt(t: number, gray: boolean): Settings {
 //   underTarget:{target}:{size}                    already fits, returned as it is
 //   target:{target}:{original}:{size}:{dpi}:{grey}  fits; dpi and grey (0/1) used
 //   targetMissed:{target}:{original}:{size}         can't fit; the smallest result
-export async function compressToSize(file: File, o: { targetBytes: number; gray: boolean }, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
+//   targetRaster:{target}:{original}:{size}:{dpi}:{grey}  fits with the pages as pictures
+//   targetMissedRaster:{target}:{original}:{size}   can't fit even as pictures
+export async function compressToSize(file: File, o: { targetBytes: number; gray: boolean; raster?: boolean }, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
   const original = await bytesOf(file);
   const target = Math.max(1, Math.floor(o.targetBytes));
   const name = `${baseName(file.name)}-${Math.round(target / 1024)}kb.pdf`;
@@ -70,7 +75,13 @@ export async function compressToSize(file: File, o: { targetBytes: number; gray:
     }
   }
   if (low.length > target) {
-    const smallest = low.length < original.length ? low : original;
+    let smallest = low.length < original.length ? low : original;
+    if (o.raster) {
+      const r = await asPictures(file, target, o.gray, progress, signal);
+      if (r.fits) return [{ name, blob: pdfBlob(r.bytes), note: `targetRaster:${target}:${original.length}:${r.bytes.length}:${r.dpi}:${r.gray ? 1 : 0}` }];
+      if (r.bytes.length < smallest.length) smallest = r.bytes;
+      return [{ name, blob: pdfBlob(smallest), note: `targetMissedRaster:${target}:${original.length}:${smallest.length}` }];
+    }
     return [{ name, blob: pdfBlob(smallest), note: `targetMissed:${target}:${original.length}:${smallest.length}` }];
   }
 
@@ -96,4 +107,66 @@ export async function compressToSize(file: File, o: { targetBytes: number; gray:
   progress?.(total, total);
   const { dpi } = settingsAt(best.t, gray);
   return [{ name, blob: pdfBlob(best.bytes), note: `target:${target}:${original.length}:${best.bytes.length}:${dpi}:${gray ? 1 : 0}` }];
+}
+
+// Resolution and JPEG quality for pages as pictures, best first.
+const LADDER: [number, number][] = [[150, 72], [120, 66], [100, 60], [85, 55], [72, 50], [60, 45], [50, 40], [40, 35], [30, 30]];
+
+// Every page as a JPEG at the best rung of LADDER that fits `target`, its
+// text kept as an invisible layer so it can still be searched and copied.
+// Greyscale is tried at the bottom when allowed.
+async function asPictures(file: File, target: number, allowGray: boolean, progress?: Progress, signal?: AbortSignal) {
+  const { encodeJpeg } = await import("./jpeg");
+  const { addInvisibleText } = await import("./textlayer");
+  const { pageText } = await import("./text");
+  const { runsToWords } = await import("./convert");
+  const src = await openPdf(await bytesOf(file));
+  try {
+    const n = src.numPages;
+    const words = new Map<number, ReturnType<typeof runsToWords>>();
+    const build = async (dpi: number, quality: number, gray: boolean) => {
+      const doc = await PDFDocument.create();
+      for (let i = 1; i <= n; i++) {
+        signal?.throwIfAborted();
+        const page = await src.getPage(i);
+        const v = page.getViewport({ scale: 1 });
+        const canvas = await renderPage(page, dpi / 72, "#ffffff", { signal });
+        const { data, width, height } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+        canvas.width = canvas.height = 0;
+        const ch = gray ? 1 : 3, px = new Uint8Array(width * height * ch);
+        for (let p = 0, q = 0; p < data.length; p += 4, q += ch) {
+          if (gray) px[q] = Math.round(0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2]);
+          else { px[q] = data[p]; px[q + 1] = data[p + 1]; px[q + 2] = data[p + 2]; }
+        }
+        const jpg = await doc.embedJpg(await encodeJpeg({ w: width, h: height, ch, data: px }, quality));
+        const out = doc.addPage([v.width, v.height]);
+        out.drawImage(jpg, { x: 0, y: 0, width: v.width, height: v.height });
+        if (!words.has(i)) words.set(i, runsToWords((await pageText(page)).items, v.height));
+        addInvisibleText(doc, out, words.get(i)!);
+        page.cleanup();
+      }
+      return doc.save({ useObjectStreams: true });
+    };
+    // The bottom rung first: if that doesn't fit, nothing will.
+    let i = LADDER.length - 1, gray = false;
+    let bytes = await build(...LADDER[i], false);
+    progress?.(1, 4);
+    if (bytes.length > target && allowGray) {
+      const g = await build(...LADDER[i], true);
+      if (g.length < bytes.length) { bytes = g; gray = true; }
+    }
+    if (bytes.length > target) return { fits: false, bytes, dpi: LADDER[i][0], gray };
+    // Then halve the rungs above until the best fitting one is found.
+    let lo = 0, hi = LADDER.length - 1, best = { bytes, at: i };
+    for (let step = 2; lo < hi; step++) {
+      const mid = Math.floor((lo + hi) / 2);
+      const b = await build(...LADDER[mid], gray);
+      progress?.(Math.min(3.9, step), 4);
+      if (b.length <= target) { best = { bytes: b, at: mid }; hi = mid; } else lo = mid + 1;
+    }
+    i = best.at;
+    return { fits: true, bytes: best.bytes, dpi: LADDER[i][0], gray };
+  } finally {
+    await closePdf(src);
+  }
 }

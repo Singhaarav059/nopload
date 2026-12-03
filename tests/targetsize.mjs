@@ -8,9 +8,11 @@
 import { PDFDocument, StandardFonts, TextRenderingMode, rgb, setTextRenderingMode } from "pdf-lib";
 import { join } from "node:path";
 import { createRequire } from "node:module";
-import { load, openPdf, check, eq, root } from "./lib/load.mjs";
+import { load, openPdf, check, eq, root, nodeCanvas } from "./lib/load.mjs";
 
 const { compressToSize } = await load("targetsize");
+nodeCanvas();
+globalThis.pdfjsWorker ??= await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
 const { fitImage, EXAM_PRESETS } = await load("examkit");
 const { jpegFrame, decodeJpeg } = await load("jpeg");
 const sharp = createRequire(join(root, "package.json"))("sharp");
@@ -161,6 +163,33 @@ await test("an unreachable target is reported with the smallest result", async (
   ok(res.note.startsWith("targetMissed:"), `note ${res.note}`);
   ok(res.blob.size > 2 * KB, "it fits after all");
   ok(res.blob.size <= bytes.length, "bigger than the input");
+});
+
+await test("with pages as pictures allowed, a drawing-heavy file fits, and its text can still be found", async () => {
+  // Thousands of vector strokes a page: Compress has no pictures to shrink here.
+  const d = await PDFDocument.create();
+  const font = await d.embedFont(StandardFonts.Helvetica);
+  for (let p = 0; p < 3; p++) {
+    const page = d.addPage([595, 842]);
+    for (let i = 0; i < 2500; i++) page.drawLine({ start: { x: rnd() * 595, y: rnd() * 842 }, end: { x: rnd() * 595, y: rnd() * 842 }, thickness: 0.3, color: rgb(rnd(), rnd(), rnd()) });
+    page.drawText(`Plan sheet ${p + 1} reference QX-4471`, { x: 40, y: 800, size: 14, font });
+  }
+  const bytes = await d.save({ useObjectStreams: false });
+  const target = 120 * KB;
+  ok(bytes.length > target * 1.5, `input only ${bytes.length}`);
+  const [plain] = await compressToSize(new File([bytes], "plan.pdf"), { targetBytes: target, gray: false });
+  ok(plain.note.startsWith("targetMissed:"), `without pictures: ${plain.note}`);
+  const [res] = await compressToSize(new File([bytes], "plan.pdf"), { targetBytes: target, gray: false, raster: true });
+  ok(res.note.startsWith("targetRaster:"), `note ${res.note}`);
+  ok(res.blob.size <= target, `${res.blob.size} bytes`);
+  const dpi = Number(res.note.split(":")[4]);
+  ok(dpi >= 30 && dpi <= 150, `dpi ${dpi}`);
+  const pdf = await openPdf(new Uint8Array(await res.blob.arrayBuffer()));
+  eq(pdf.numPages, 3, "pages");
+  const text = (await (await pdf.getPage(2)).getTextContent()).items.map((i) => i.str).join(" ");
+  ok(text.includes("QX-4471"), `text: ${text}`);
+  const [tiny] = await compressToSize(new File([bytes], "plan.pdf"), { targetBytes: 2 * KB, gray: true, raster: true });
+  ok(tiny.note.startsWith("targetMissedRaster:"), `tiny: ${tiny.note}`);
 });
 
 await test("without greyscale allowed, colour images stay colour", async () => {

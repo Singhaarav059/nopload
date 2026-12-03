@@ -223,7 +223,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
           )}
           {mode === "text" && (
             <>
-              <label className="grid gap-1 text-[13px] font-medium text-muted">Text<textarea className="field min-h-20" value={style.text} onChange={(e) => setStyle({ ...style, text: e.target.value })} /></label>
+              <label className="grid gap-1 text-[13px] font-medium text-muted">Text<textarea aria-label="Text" className="field min-h-20" value={style.text} onChange={(e) => setStyle({ ...style, text: e.target.value })} /></label>
               <label className="grid gap-1 text-[13px] font-medium text-muted">Font<select className="field" value={style.font} onChange={(e) => setStyle({ ...style, font: e.target.value })}>{FONTS.map(([v, l]) => <option key={l} value={v}>{l}</option>)}</select></label>
               <Slider label="Size" value={style.size} min={8} max={300} typedMax={2000} set={(v) => setStyle({ ...style, size: v })} />
               <label className="grid gap-1 text-[13px] font-medium text-muted">Colour<input type="color" value={style.color} onChange={(e) => setStyle({ ...style, color: e.target.value })} className="h-10 w-full cursor-pointer rounded-[12px] border border-line" /></label>
