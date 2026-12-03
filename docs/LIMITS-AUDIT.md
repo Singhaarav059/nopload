@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Already open 1, Done 116, Left 28, Not added (no new dependencies in this change) 13, Partly 41, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Already open 1, Done 116, Left 27, Not added (no new dependencies in this change) 13, Partly 42, — 115.
 
 ## What changed for every tool
 
@@ -486,7 +486,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | conventional-commit | developer.ts:498 | 11 fixed types | Conventional Commits spec list | RELAX | Custom… type text (spec allows any) | Done: Custom… type |
 | mock-data / mock-json / mock-csv | developer.ts:503-505 | 1–5000 / 1–5000 / 1–10000 rows (soft); fixed field vocabulary | hint | KEEP (count, soft) / RELAX (fields) | Allow `name:enum(a,b,c)` / `name:int(1,100)` field specs | Done: the field no longer stops at max (S3) |
 | cidr-splitter | developer.ts:516 | Error over 4,096 subnets; new prefix 1–32 | Table size | RELAX | Raise to 65,536 (table renders 2,000 rows; CSV has all) | Done: up to 65,536 subnets |
-| code-to-image | developer.ts:527-530 | Fixed font metrics (8.6 px char, 22 px line), 2 themes, no font size, no syntax colours, SVG out | Simple SVG | RELAX | Font-size option, PNG export, light syntax highlighting | Left: needs per-tool code beyond the shared option changes |
+| code-to-image | developer.ts:527-530 | Fixed font metrics (8.6 px char, 22 px line), 2 themes, no font size, no syntax colours, SVG out | Simple SVG | RELAX | Font-size option, PNG export, light syntax highlighting | Partly: font size 6–96 px (metrics scale with it) and padding to 1,000; it already colours keywords, strings and comments; still SVG out |
 | sql-formatter / xml-formatter indent | developer.ts:422, 436 | 2 / 4 / Tab | preset | RELAX | Custom… number | Done: Custom… number of spaces (0–16) |
 | hex-encoder sep | developer.ts:453 | space / none / : / \x | preset | RELAX | Custom… separator text | Done: Custom… separator |
 | unicode-converter fmt | developer.ts:458 | 6 escape styles | preset | KEEP | complete enough | — |
