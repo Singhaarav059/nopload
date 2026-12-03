@@ -79,6 +79,38 @@ await test("N-up: a landscape cover doesn't decide the grid for portrait pages",
   ok(width > height, `sheet ${width}×${height}`);
 });
 
+await test("N-up: page order down the columns and right to left; a margin of none or in mm", async () => {
+  const text = async (o) => (await pagesText(await bytesOf((await im.nUp(asFile(await labelled(4)), { per: 4, paper: "same", ...o }))[0].blob)))[0];
+  eq(await text({ order: "columns" }), "P1 P3 P2 P4", "columns");
+  eq(await text({ order: "rtl" }), "P2 P1 P4 P3", "right to left");
+  // The first cell's page starts nearer the sheet's corner with no margin than with 30 mm.
+  const firstX = async (margin) => {
+    const [out] = await im.nUp(asFile(await labelled(4)), { per: 4, paper: "same", margin });
+    const doc = await openPdf(await bytesOf(out.blob));
+    const items = (await (await doc.getPage(1)).getTextContent()).items.filter((t) => t.str === "P1");
+    return items[0].transform[4];
+  };
+  const [none, auto, wide] = [await firstX("none"), await firstX("auto"), await firstX("30")];
+  ok(none < auto && auto < wide, `x: none ${none}, auto ${auto}, 30 mm ${wide}`);
+});
+
+await test("watermark: a corner mark sits the chosen distance from the edge", async () => {
+  const ed = await load("edit");
+  const at = async (inset) => {
+    const [out] = await ed.watermark(asFile(await labelled(1, () => "")), {
+      markType: "text", markText: "MARK", fontSize: 20, color: "#000000", imageScale: 40, position: "bottom-left",
+      mosaic: false, opacity: 100, rotation: 0, layer: "over", pageRange: "", inset,
+    });
+    const doc = await openPdf(await bytesOf(out.blob));
+    const item = (await (await doc.getPage(1)).getTextContent()).items.find((t) => t.str.includes("MARK"));
+    return item.transform[4];
+  };
+  const [def, zero, far] = [await at(undefined), await at(0), await at(50)];
+  ok(zero < def && def < far, `x: default ${def}, 0 mm ${zero}, 50 mm ${far}`);
+  // 50 mm is 141.7 pt further in than 0 mm.
+  ok(Math.abs(far - zero - (50 / 25.4) * 72) < 1, `moved ${far - zero}`);
+});
+
 await test("N-up keeps a rotated page upright", async () => {
   const src = await PDFDocument.load(await labelled(2));
   src.getPage(1).setRotation({ type: "degrees", angle: 90 });

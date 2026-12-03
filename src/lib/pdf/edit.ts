@@ -275,6 +275,7 @@ export async function markLayer(
       markType: s(o.markType), markText: s(o.markText), markImage: o.markImage as File | undefined, fontSize: n(o.fontSize), color: s(o.color),
       imageScale: n(o.imageScale), position: s(o.position), mosaic: !!o.mosaic, opacity: 100, rotation: n(o.rotation), layer: "over",
       pageRange: s(o.pageRange), font: s(o.font), markBox: !!o.markBox, tileSpacing: n(o.tileSpacing) || 100,
+      inset: o.markInset === undefined ? undefined : n(o.markInset),
     }, onto);
   } else if (tool === "pageNumbers") {
     await pageNumbers(file, {
@@ -412,6 +413,8 @@ export async function watermark(
     position: string; mosaic: boolean; opacity: number; rotation: string | number; layer: string; pageRange: string;
     // Font family, a white box behind the mark, and the gap between tiles (100 = default).
     font?: string; markBox?: boolean; tileSpacing?: number;
+    // Millimetres from the edge for a mark at an edge or corner (24 pt when not given).
+    inset?: number;
   },
   onto?: Onto,
 ): Promise<Output[]> {
@@ -498,7 +501,9 @@ export async function watermark(
         for (let cx = (row % 2 ? stepX / 2 : 0); cx < f.vw + stepX; cx += stepX) draw(cx, cy);
     } else {
       const [vert, horiz] = o.position.split("-");
-      const pad = 24 + Math.max(mw, mh) / 2;
+      // `inset` mm from the edge (24 pt when not given).
+      const inset = o.inset !== undefined && Number.isFinite(o.inset) && o.inset >= 0 ? Math.min((o.inset / 25.4) * 72, Math.min(f.vw, f.vh) / 2) : 24;
+      const pad = inset + Math.max(mw, mh) / 2;
       const cx = horiz === "left" ? pad : horiz === "right" ? f.vw - pad : f.vw / 2;
       const cy = vert === "top" ? f.vh - pad : vert === "bottom" ? pad : f.vh / 2;
       draw(cx, cy);

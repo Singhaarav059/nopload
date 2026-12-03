@@ -111,7 +111,10 @@ const MARGIN = 0.03;
 // Many pages to a sheet: a thinner margin, so the pages keep their room.
 const marginFor = (per: number) => (per > 16 ? MARGIN / Math.sqrt(per / 16) : MARGIN);
 
-export async function nUp(file: File, o: { per: number; paper: string; frame: boolean }, progress?: Progress): Promise<Output[]> {
+// `order`: "rows" (across, then down; the default), "columns" (down, then
+// across) or "rtl" (right to left, then down). `margin`: "auto", "none" or
+// millimetres, up to a quarter of the sheet's short side.
+export async function nUp(file: File, o: { per: number; paper: string; frame: boolean; order?: string; margin?: string }, progress?: Progress): Promise<Output[]> {
   const src = await loadPdf(file, file.name);
   const out = await PDFDocument.create();
   const pages = await shownPages(src, out);
@@ -121,14 +124,19 @@ export async function nUp(file: File, o: { per: number; paper: string; frame: bo
   // The grid fits the most common page shape (a cover or a fold-out doesn't decide it).
   const first = commonShape(pages);
   const { sw, sh, cols, rows } = sheetFor(per, first.w, first.h, o.paper);
-  const m = Math.min(sw, sh) * marginFor(per);
+  const mm = Number(o.margin);
+  const m = o.margin === "none" ? 0
+    : o.margin && o.margin !== "auto" && Number.isFinite(mm) && mm >= 0 ? Math.min((mm / 25.4) * 72, Math.min(sw, sh) / 4)
+    : Math.min(sw, sh) * marginFor(per);
   const cw = (sw - 2 * m) / cols, ch = (sh - 2 * m) / rows;
   for (let i = 0; i < pages.length; i += per) {
     progress?.(i, pages.length);
     const sheet = out.addPage([sw, sh]);
     for (let k = 0; k < per && i + k < pages.length; k++) {
-      // Left to right, top to bottom.
-      const c = k % cols, r = Math.floor(k / cols);
+      // Left to right, top to bottom; or down the columns; or right to left.
+      const [c, r] = o.order === "columns" ? [Math.floor(k / rows), k % rows]
+        : o.order === "rtl" ? [cols - 1 - (k % cols), Math.floor(k / cols)]
+        : [k % cols, Math.floor(k / cols)];
       place(sheet, pages[i + k], m + c * cw + m / 4, sh - m - (r + 1) * ch + m / 4, cw - m / 2, ch - m / 2, o.frame);
     }
   }

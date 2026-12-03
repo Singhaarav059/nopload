@@ -179,7 +179,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
         markType: s(o.markType), markText: s(o.markText), markImage: o.markImage as File | undefined,
         fontSize: n(o.fontSize), color: s(o.color), imageScale: n(o.imageScale), position: s(o.position),
         mosaic: b(o.mosaic), opacity: n(o.opacity), rotation: n(o.rotation), layer: s(o.layer), pageRange: s(o.pageRange),
-        font: s(o.font), markBox: b(o.markBox), tileSpacing: n(o.tileSpacing),
+        font: s(o.font), markBox: b(o.markBox), tileSpacing: n(o.tileSpacing), inset: o.markInset === undefined ? undefined : n(o.markInset),
       }), signal);
     }
     case "metadata": {
@@ -210,7 +210,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "nUp": {
       const { nUp } = await import("./impose");
-      return each(files, progress, (f, p) => nUp(f, { per: Number(o.nupPages) || 2, paper: paper(o, "sheetSize"), frame: b(o.nupFrame) }, p), signal);
+      return each(files, progress, (f, p) => nUp(f, { per: Number(o.nupPages) || 2, paper: paper(o, "sheetSize"), frame: b(o.nupFrame), order: s(o.nupOrder), margin: s(o.nupMargin) }, p), signal);
     }
     case "booklet": {
       const { booklet } = await import("./impose");

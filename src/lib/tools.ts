@@ -181,6 +181,10 @@ const ALL: Tool[] = [
       { key: "nupPages", type: "select", choices: ["2", "4", "9"], default: "2", custom: { min: 1, max: 1024, default: "6" } },
       { key: "sheetSize", type: "select", choices: SHEETS, default: "same" },
       ...PAPER_MM({ key: "sheetSize", is: ["custom"] }),
+      // Order of the pages on a sheet: across then down, down then across, or right to left (Arabic, Persian, Urdu).
+      { key: "nupOrder", type: "select", choices: ["rows", "columns", "rtl"], default: "rows" },
+      // The sheet's outer margin: automatic (3 % of the short side, thinner past 16 a sheet), none, or millimetres.
+      { key: "nupMargin", type: "select", choices: ["auto", "none"], default: "auto", custom: { min: 0, max: 100, step: 0.5, unit: "mm", default: "5" } },
       { key: "nupFrame", type: "toggle", default: false },
     ],
   },
@@ -442,6 +446,8 @@ const ALL: Tool[] = [
       { key: "imageScale", type: "range", min: 5, max: 100, typedMin: 1, default: 40, unit: "%", when: { key: "markType", is: ["image"] } },
       { key: "position", type: "position", grid: 9, default: "middle-center" },
       { key: "mosaic", type: "toggle", default: false },
+      // How far a mark at an edge or corner sits from it (24 pt before this option).
+      { key: "markInset", type: "range", min: 0, max: 50, step: 0.5, typedMax: 500, default: 8.5, unit: "mm", when: { key: "mosaic", is: [false] } },
       { key: "tileSpacing", type: "range", min: 60, max: 300, step: 10, typedMin: 10, typedMax: 2000, default: 100, unit: "%", when: { key: "mosaic", is: [true] } },
       { key: "opacity", type: "range", min: 5, max: 100, typedMin: 1, default: 30, unit: "%" },
       { key: "rotation", type: "range", min: -180, max: 180, default: 45, unit: "°" },

@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 28, Left 2, — 5; B Already open 1, Done 32, Kept 1, Left 43, Not added (no new dependencies in this change) 4, Partly 1, — 56; C Done 54, Left 97, Not added (no new dependencies in this change) 13, Partly 35, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 34, Kept 1, Left 40, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Done 54, Left 97, Not added (no new dependencies in this change) 13, Partly 35, — 115.
 
 ## What changed for every tool
 
@@ -56,7 +56,7 @@ Status totals: A Already open 1, Done 28, Left 2, — 5; B Already open 1, Done 
 | Watermark image scale / opacity | src/lib/tools.ts:411,415 | 5–100 % | % of the page / alpha | RELAX | Done: typed down to 1 %; 100 % stays the end |
 | Watermark tile spacing | src/lib/tools.ts:414 | 60–300 % | Slider length | RELAX | Done: typed 10–2,000 % |
 | Watermark rotation | src/lib/tools.ts:416 | −180…180° | Full turn | KEEP | — |
-| Watermark position | src/lib/tools.ts:412 | 9 grid positions, fixed 24 pt inset | Simple model | RELAX | Left: x/y offsets need new options and strings in 32 languages; follow-up |
+| Watermark position | src/lib/tools.ts:412 | 9 grid positions, fixed 24 pt inset | Simple model | RELAX | Done: Distance from the edge, 0–50 mm on the slider and up to 500 mm typed, for a mark at an edge or corner (markInset) |
 | Colour options | Options.tsx:130 | Six swatches | — | KEEP | Already open: a colour picker sits beside the swatches |
 | Resize PDF paper | src/lib/tools.ts:455, impose.ts:205 | Five presets | Short list | RELAX | Done: custom width × height in mm |
 | Auto bookmarks depth | src/lib/tools.ts:475, structure.ts:132 | UI allowed 1–3 though processing takes 6 | UI behind code | REMOVE | Done: 1–6 (headings only go to h6) |
@@ -159,8 +159,8 @@ thumbnails) does **not** go through `fitScale`.
 |---|---|---|---|---|---|---|
 | N-up | src/lib/pdf/impose.ts:73 | Only 2, 4 or 9 pages per sheet; any other value becomes 2. | Fixed grid table. | REMOVE | WIP accepts any 1–1024 with `gridFor()`. Still needed: tools.ts `nupPages` choices (add 6, 8, 16 plus custom) and run.ts:210 (already `Number(o.nupPages)`, so fine). | Done: 1–1,024 a sheet |
 | N-up | src/lib/pdf/impose.ts:56-64,76 | The sheet orientation and grid come from the **first page only**; mixed-size documents get badly fitted cells. | Simplicity. | RELAX | Use the most common page shape (or the largest) instead of `pages[0]`. | Done: the grid follows the most common page shape (impose.ts commonShape); any count and custom paper done |
-| N-up / booklet | src/lib/pdf/impose.ts:67 | The margin is fixed at 3% of the short side, with a fixed gutter; there is no margin option. | Fixed constant. | RELAX | Add `margin` (mm) to the options; `m = mm*72/25.4`. | Left: margin options need strings |
-| N-up | src/lib/pdf/impose.ts:84 | Order is always left-to-right, top-to-bottom; there is no column-first or RTL order. | Fixed. | RELAX | Add `order: "rows" \| "columns" \| "rtl"`: compute `c`/`r` accordingly. | Left: an order option needs strings |
+| N-up / booklet | src/lib/pdf/impose.ts:67 | The margin is fixed at 3% of the short side, with a fixed gutter; there is no margin option. | Fixed constant. | RELAX | Add `margin` (mm) to the options; `m = mm*72/25.4`. | Partly: N-up has a Margin option (automatic, none or custom mm); booklet keeps its margin |
+| N-up | src/lib/pdf/impose.ts:84 | Order is always left-to-right, top-to-bottom; there is no column-first or RTL order. | Fixed. | RELAX | Add `order: "rows" \| "columns" \| "rtl"`: compute `c`/`r` accordingly. | Done: Page order across then down, down then across, or right to left (nupOrder) |
 | Booklet | src/lib/pdf/impose.ts:102-122 | Only a single saddle-stitch signature, always 2-up. There is no signature size (perfect binding), creep compensation, or duplex short/long-edge choice. | Basic implementation. | RELAX | Add `sheetsPerSignature` (split `bookletOrder` into chunks of 4×k pages), plus `creep` mm (shift x by i·creep). | Left: signatures and creep are new features |
 | Resize | src/lib/pdf/impose.ts:203-205 | Only 5 paper presets; unknown values fall back to A4. Always "fit inside", with no margin and no stretch/fill. | Fixed table. | RELAX | WIP adds custom `"WxHmm"` via `paperSize()`. Still needed: tools.ts custom w/h fields, and a `paperKey()` call in run.ts:226; add a margin option. | Done: custom mm |
 | Remove blank | src/lib/pdf/impose.ts:129-133 | 3 fixed sensitivity levels. | Presets. | RELAX | WIP adds `custom` + `inkPercent`. Wire run.ts:218 (`inkPercent: n(o.inkPercent)`) and tools.ts. | Done: custom ink limit |
@@ -188,7 +188,7 @@ thumbnails) does **not** go through `fitScale`.
 | Bates | src/lib/pdf/edit.ts:320 | Bates digits are 1–12 (UI also 12). | Number padding. | KEEP | 12 digits covers a trillion pages. | — |
 | Roman / letter numbering | src/lib/pdf/edit.ts:221 | Roman numerals stop at 3999 and fall back to digits. | Definition of Roman numerals. | KEEP | Genuine. | — |
 | Watermark (text) | src/lib/pdf/edit.ts:455-458 | A text mark larger than 90% of the page (after rotation) is **silently shrunk**, so the font-size slider stops having an effect. | Keeps the mark on the page. | RELAX | Keep it, but add a `note: "markShrunk"` when `k < 1`, or a "fit to page" toggle (default on) that skips the shrink when off. | Kept: a mark larger than the page is shrunk so it stays on it |
-| Watermark (position) | src/lib/pdf/edit.ts:495 | Non-tiled marks use a fixed 24 pt inset from the edge; there are no x/y offsets. | Fixed padding. | RELAX | Add `offsetX/offsetY` mm, or reuse `marginOf()`. | Left: x/y offsets need options and strings |
+| Watermark (position) | src/lib/pdf/edit.ts:495 | Non-tiled marks use a fixed 24 pt inset from the edge; there are no x/y offsets. | Fixed padding. | RELAX | Add `offsetX/offsetY` mm, or reuse `marginOf()`. | Done: Distance from the edge in mm (markInset); x and y move together |
 | Watermark (tiling) | src/lib/pdf/edit.ts:419 | Tile spacing is clamped to 50–400% (UI 60–300). | Too-dense tiling explodes the content stream. | KEEP | The UI range is inside it, so there is nothing to change. | — |
 | Watermark (text fallback) | src/lib/pdf/common.ts:202 / edit.ts:398 | Text in scripts the font cannot shape becomes a 4× PNG in `700 system-ui` (font choice ignored, not vector). | No shaped font available. | RELAX | `layoutText` + `notoFaceFor` (fonts.ts) already exist for the editor (`fallbackRuns`). Use the same Noto fallback in `textLine` before falling back to PNG. | Left: the Noto fallback in stamps is a larger change |
 | Editor text items | src/lib/pdf/edit.ts:586 | Added text is **always Helvetica** (with a Noto fallback); there is no font family, italic, alignment, opacity or wrapping to the box width. | Minimal editor. | RELAX | Pass `it.font` (UI select with the 5 bundled families: arimo/tinos/cousine/carlito/caladea, already used by `fontChoice`) and `maxWidth: w`. Add `italic` and `opacity` to `EditorItem`. | Left: a font control in the editor toolbar is a larger change |
@@ -785,7 +785,7 @@ Pass `soft: false` / `hardMax` for these when applying S1/S3. Going past max eit
 ## Not done, and why (short list)
 
 - **New dependencies** (all NEEDS-DEPENDENCY rows): MP3/AAC/Opus output and faster video (`mediabunny`, `@breezystack/lamejs`), password ZIP and ZIP64 (`@zip.js/zip.js`), hashing past 2 GB (`hash-wasm`), `.xls`/`.ods` in the kit (`xlsx`), WOFF2 (`wawoff2`), QR scanning outside Chromium (`zxing-wasm`), vector SVG input (`svg2pdf.js`), non-Latin typed signatures (Fontsource script fonts). None was added.
-- **Options that need new strings in 32 languages and their own UI** (watermark x/y offsets, OCR force, redaction fill/label, N-up order and margins, editor font): left for a follow-up so each gets proper translations.
+- **Options that need new strings in 32 languages and their own UI** (OCR force, redaction fill/label, editor font; N-up order and margin and the watermark's distance from the edge are now done): left for a follow-up so each gets proper translations.
 - **Memory-bound limits on phones** (light-renderer page cap, in-memory ZIP): kept until they can be tested on low-memory devices. Scanner capture and flattening, scan filter size, OCR workers and the target-size cache now follow the memory the device reports.
 - **AI context limits** (chat chunks, answer length, history, model summary input): bound by the small models' context windows; raising them needs measuring per model.
 - **Kit rows marked Left**: each needs its own tool code (a new mode, a parser, an output format) rather than the shared option changes.
@@ -797,3 +797,4 @@ Bugs found while working on limits that are outside this change's lane (options,
 | Where | Bug | How to see it |
 |---|---|---|
 | src/lib/pdf/impose.ts:44 (`shownPages`, `embedPages`) | N-up and booklet fail with "Can't embed page with missing Contents" on a page that has no /Contents stream (a valid blank page some generators write). | `PDFDocument.create()`, `addPage()` twice, save, run N-up or Booklet. A fix: give such pages an empty content stream before embedding. |
+| footer (static build, `out/en/merge-pdf.html`) | `node tests/legal.mjs` fails: "footer has no Contact link" (the test wants an `<a href="mailto:…\|https:…">Contact</a>` in the footer). Not touched by this change. | Build static, run `node tests/legal.mjs`. |
