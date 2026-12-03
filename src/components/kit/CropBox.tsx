@@ -36,7 +36,8 @@ export function CropBox({ file, spec, o, setO, many }: { file: File; spec: BoxSp
 
   const commit = (r: R) => {
     if (!img) return;
-    const p = (v: number, of: number) => Math.round((v / of) * 1000) / 10;
+    // Thousandths of a percent: a one-pixel nudge stays within a third of a pixel even on the largest pictures.
+    const p = (v: number, of: number) => Math.round((v / of) * 100000) / 1000;
     setO((cur) => ({ ...cur, [spec.x]: p(r.x, img.W), [spec.y]: p(r.y, img.H), [spec.w]: Math.max(1, p(r.w, img.W)), [spec.h]: Math.max(1, p(r.h, img.H)) }));
   };
   const toImg = (cx: number, cy: number) => { const b = stage.current!.getBoundingClientRect(); return { x: ((cx - b.left) / b.width) * img!.W, y: ((cy - b.top) / b.height) * img!.H }; };

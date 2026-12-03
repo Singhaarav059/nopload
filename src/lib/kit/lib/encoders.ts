@@ -65,6 +65,40 @@ const oxi = () => once("oxipng", async () => {
   return m.optimise;
 });
 
+// oxipng in a worker (scripts/oxipng-worker.js), so a long squeeze doesn't freeze the page.
+// Where a worker can't start, it runs here instead; the result is the same.
+type OxiJob = { res: (b: Uint8Array) => void; rej: (e: Error) => void };
+type OxiWorker = { w: Worker; jobs: Map<number, OxiJob>; next: number; idle?: ReturnType<typeof setTimeout> };
+let oxiWorker: OxiWorker | null = null;
+async function squeeze(bytes: Uint8Array, level: number): Promise<Uint8Array> {
+  if (typeof Worker === "undefined") return (await oxi())(bytes, level, false, true);
+  if (!oxiWorker) {
+    let w: Worker;
+    try { w = new Worker(`${VENDOR}oxipng/worker.js`); } catch { return (await oxi())(bytes, level, false, true); }
+    const st: OxiWorker = { w, jobs: new Map(), next: 0 };
+    const drop = () => { w.terminate(); if (oxiWorker === st) oxiWorker = null; };
+    w.onmessage = ({ data }: MessageEvent<{ id: number; out?: Uint8Array; error?: string; broken?: boolean }>) => {
+      const j = st.jobs.get(data.id);
+      st.jobs.delete(data.id);
+      if (data.broken) drop();
+      if (data.out) j?.res(data.out); else j?.rej(new Error(`PNG squeeze (oxipng) failed: ${data.error}`));
+      if (!st.jobs.size && oxiWorker === st) { clearTimeout(st.idle); st.idle = setTimeout(drop, 30_000); }
+    };
+    // The worker script or its WASM couldn't load: finish waiting jobs here.
+    w.onerror = (e) => { e.preventDefault(); drop(); const jobs = [...st.jobs.values()]; st.jobs.clear(); jobs.forEach((j) => j.rej(new Error("worker"))); };
+    oxiWorker = st;
+  }
+  const st = oxiWorker;
+  clearTimeout(st.idle);
+  const id = st.next++;
+  try {
+    return await new Promise<Uint8Array>((res, rej) => { st.jobs.set(id, { res, rej }); st.w.postMessage({ id, bytes, level }); });
+  } catch (e) {
+    if ((e as Error).message === "worker") return (await oxi())(bytes, level, false, true);
+    throw e;
+  }
+}
+
 const rgba = (c: Cv) => ctx(c).getImageData(0, 0, c.width, c.height);
 const blob = (b: Uint8Array | ArrayBuffer, type: string) => new Blob([b as BlobPart], { type });
 
@@ -111,7 +145,7 @@ export async function encodePng(c: Cv, o: EncOpts = {}): Promise<Blob> {
   }
   const bytes = await (await png())(new Uint8Array(d.data.buffer), d.width, d.height, 8);
   const level = o.level ?? 2;
-  const out = level > 0 ? await (await oxi())(bytes, Math.min(6, level), false, true) : bytes;
+  const out = level > 0 ? await squeeze(bytes, Math.min(6, level)) : bytes;
   return blob(out, "image/png");
 }
 

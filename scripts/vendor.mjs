@@ -94,6 +94,9 @@ files.push(
   [join(pkgDir("libheif-js"), "libheif-wasm", "libheif.wasm"), "heif/libheif.wasm"],
   [join(process.cwd(), "scripts", "heif-worker.js"), "heif/worker.js"],
 );
+// oxipng off the page's thread (src/lib/kit/lib/encoders.ts); it loads the
+// squoosh_oxipng_bg.wasm copied above from the folder above its own.
+files.push([join(process.cwd(), "scripts", "oxipng-worker.js"), "oxipng/worker.js"]);
 // Tesseract picks one of these by the browser's SIMD support. OCR runs the
 // LSTM engine only, so the legacy-engine builds aren't needed.
 for (const f of ["tesseract-core-lstm.wasm.js", "tesseract-core-simd-lstm.wasm.js", "tesseract-core-relaxedsimd-lstm.wasm.js"]) {
