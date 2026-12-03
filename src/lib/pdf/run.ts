@@ -80,11 +80,14 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "split": {
       const { split } = await import("./organize");
-      return split(files[0], {
+      // Each file is split the same way; a file the ranges don't fit is listed as skipped.
+      const opts = {
         splitMode: s(o.splitMode), ranges: s(o.ranges), every: n(o.every), mergeRanges: b(o.mergeRanges),
         ...(o.maxSize === undefined ? { maxMb: n(o.maxMb) } : { maxSize: n(o.maxSize), sizeUnit: s(o.sizeUnit) }),
-        allowCompression: b(o.allowCompression), bookmarkLevel: n(o.bookmarkLevel),
-      }, progress);
+        allowCompression: b(o.allowCompression), bookmarkLevel: n(o.bookmarkLevel), prefix: files.length > 1,
+      };
+      if (files.length === 1) return split(files[0], opts, progress);
+      return each(files, progress, (f, p) => split(f, opts, p), signal);
     }
     case "rotate": {
       const { rotateAll } = await import("./organize");

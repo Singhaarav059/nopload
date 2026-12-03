@@ -147,7 +147,7 @@ const ALL: Tool[] = [
   },
   {
     id: "split", slug: "split-pdf", category: "organize", icon: "Split", mode: "files",
-    runtime: "browser", accept: PDF, multiple: false,
+    runtime: "browser", accept: PDF, multiple: true,
     options: [
       { key: "splitMode", type: "select", choices: ["ranges", "every", "size", "bookmarks"], default: "ranges" },
       { key: "ranges", type: "text", default: "1-2, 3-4", placeholder: "1-3, 4, 5-8", when: { key: "splitMode", is: ["ranges"] } },

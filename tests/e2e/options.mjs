@@ -203,5 +203,42 @@ await suite(async ({ browser, test }) => {
     return "clipped to the page area";
   });
 
+  await test("kit: a gradient takes more stops, a radial shape and a centre", async () => {
+    await open(page, "/en/gradient-generator");
+    await page.locator("#opt-type").selectOption("radial");
+    await page.locator("#opt-shape").selectOption("ellipse");
+    await page.locator("#opt-at").selectOption("top left");
+    await page.locator("#opt-more").fill("#ffd166 70%\noklch(0.7 0.2 30) 90%");
+    await page.getByText("radial-gradient(ellipse at top left", { exact: false }).first().waitFor({ timeout: 10000 });
+    await page.getByText("oklch(0.7 0.2 30) 90%", { exact: false }).first().waitFor({ timeout: 10000 });
+    // Anything but a colour and a position is refused, so nothing else reaches the style.
+    await page.locator("#opt-more").fill("red; background:url(x)");
+    await page.getByText("isn't a colour with an optional position", { exact: false }).first().waitFor({ timeout: 10000 });
+    return "ellipse at top left, 4 stops; a bad line refused";
+  });
+
+  await test("kit: green screen takes a picked screen colour", async () => {
+    await open(page, "/en/green-screen-remover");
+    await page.locator("#opt-key").selectOption("pick");
+    await page.locator("#opt-kc").fill("#ff00ff");
+    // A magenta square on white: the magenta goes, the white stays.
+    const png = await page.evaluate(async () => {
+      const c = new OffscreenCanvas(40, 20), x = c.getContext("2d");
+      x.fillStyle = "#fff"; x.fillRect(0, 0, 40, 20); x.fillStyle = "#ff00ff"; x.fillRect(0, 0, 20, 20);
+      return [...new Uint8Array(await (await c.convertToBlob({ type: "image/png" })).arrayBuffer())];
+    });
+    await page.locator("input[type=file]").first().setInputFiles({ name: "m.png", mimeType: "image/png", buffer: Buffer.from(png) });
+    const img = page.locator("main img[src^='blob:']").last();
+    await img.waitFor({ timeout: 20000 });
+    const a = await img.evaluate(async (el) => {
+      await el.decode();
+      const c = document.createElement("canvas"); c.width = el.naturalWidth; c.height = el.naturalHeight;
+      const x = c.getContext("2d"); x.drawImage(el, 0, 0);
+      return [x.getImageData(5, 10, 1, 1).data[3], x.getImageData(35, 10, 1, 1).data[3]];
+    });
+    if (a[0] !== 0 || a[1] !== 255) throw new Error(`alpha magenta ${a[0]}, white ${a[1]}`);
+    return "magenta cleared, white kept";
+  });
+
   await ctx.close();
 });

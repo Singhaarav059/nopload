@@ -214,9 +214,16 @@ export const DESIGN_TOOLS: KitTool[] = [
     const list = order.map(({ c }) => hex({ r: c[0], g: c[1], b: c[2], a: 1 }, false));
     return { parts: [{ swatches: list }, { table: { head: ["Colour", "Share"], rows: order.map(({ n }, i) => [list[i], `${fmt((n / pts.length) * 100, 1)}%`]) } }, { text: cssVars("image", list) }] };
   } }),
-  d({ slug: "gradient-generator", name: "CSS Gradient Generator", desc: "Linear, radial and conic gradients with up to four stops", featured: true, opts: [sel("type", "Type", ["linear", "radial", "conic"]), rg("angle", "Angle", 135, 0, 360, 1, "°"), col("c1", "Colour 1", "#ff7eb3"), col("c2", "Colour 2", "#7afcff"), col("c3", "Colour 3", "#feffb7"), tog("use3", "Use colour 3", false), col("c4", "Colour 4", "#58e2c2"), tog("use4", "Use colour 4", false), sel("interp", "Interpolation", [["", "sRGB (classic)"], ["in oklab", "OKLab (no grey middle)"], ["in oklch", "OKLCH (vivid)"]])], run: ({ o }) => {
-    const stops = [o.c1, o.c2, o.use3 && o.c3, o.use4 && o.c4].filter(Boolean).join(", ");
-    const head = o.type === "linear" ? `${o.angle}deg` : o.type === "radial" ? "circle at center" : `from ${o.angle}deg`;
+  d({ slug: "gradient-generator", name: "CSS Gradient Generator", desc: "Linear, radial and conic gradients with any number of stops", featured: true, opts: [sel("type", "Type", ["linear", "radial", "conic"]), rg("angle", "Angle", 135, 0, 360, 1, "°"), col("c1", "Colour 1", "#ff7eb3"), col("c2", "Colour 2", "#7afcff"), col("c3", "Colour 3", "#feffb7"), tog("use3", "Use colour 3", false), col("c4", "Colour 4", "#58e2c2"), tog("use4", "Use colour 4", false), ta("more", "More stops, one a line: a colour and an optional position (e.g. #ffd166 70%)", "", 3), sel("shape", "Radial shape", [["circle", "Circle"], ["ellipse", "Ellipse"]]), sel("at", "Centre (radial and conic)", [["center", "Centre"], ["top", "Top"], ["bottom", "Bottom"], ["left", "Left"], ["right", "Right"], ["top left", "Top left"], ["top right", "Top right"], ["bottom left", "Bottom left"], ["bottom right", "Bottom right"]]), sel("interp", "Interpolation", [["", "sRGB (classic)"], ["in oklab", "OKLab (no grey middle)"], ["in oklch", "OKLCH (vivid)"]])], run: ({ o }) => {
+    // Extra stops: a colour (hex, a name or a colour function) and an optional position in % or px.
+    const more = String(o.more ?? "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+      const m = l.match(/^(#[0-9a-f]{3,8}|[a-z]+|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([-\w\s.,%/+]*\))(?:\s+(-?\d+(?:\.\d+)?(?:%|px)))?(?:\s+(-?\d+(?:\.\d+)?(?:%|px)))?$/i);
+      if (!m) throw new Error(`"${l}" isn't a colour with an optional position, like #ffd166 70%`);
+      return [m[1], m[2], m[3]].filter(Boolean).join(" ");
+    });
+    const stops = [o.c1, o.c2, o.use3 && o.c3, o.use4 && o.c4, ...more].filter(Boolean).join(", ");
+    const at = String(o.at || "center");
+    const head = o.type === "linear" ? `${o.angle}deg` : o.type === "radial" ? `${o.shape === "ellipse" ? "ellipse" : "circle"} at ${at}` : `from ${o.angle}deg${at === "center" ? "" : ` at ${at}`}`;
     const g = `${o.type}-gradient(${[head + (o.interp ? ` ${o.interp}` : ""), stops].join(", ")})`;
     return { css: `background: ${o.interp ? `${o.type}-gradient(${head}, ${stops}); /* fallback */\nbackground: ${g}` : g};`, preview: `width:340px;height:220px;border-radius:24px;background:${g}` };
   } }),

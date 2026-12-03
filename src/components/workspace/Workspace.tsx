@@ -105,7 +105,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   const turn = tool.id === "rotate" ? Number(options.angle) || 0 : 0;
   // Office → PDF in the static build, which has a fidelity choice.
   const office = tool.options.some((o) => o.key === "fidelity");
-  const notes = useSplitHints(tool, files[0], options, setOptions);
+  const notes = useSplitHints(tool, files.length === 1 ? files[0] : undefined, options, setOptions);
   // More than this device comfortably holds at once: a warning, never a refusal.
   const heavy = useMemo(() => (tool.runtime === "browser" ? overBudget(files) : null), [files, tool.runtime]);
   // Each file's state in a batch, while it runs.

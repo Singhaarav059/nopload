@@ -648,8 +648,23 @@ export const IMAGE_TOOLS: KitTool[] = [
       d[i] += (f(cr) - d[i]) * a; d[i + 1] += (f(cg) - d[i + 1]) * a; d[i + 2] += (f(cb) - d[i + 2]) * a;
     }
   }) }),
-  im({ slug: "green-screen-remover", name: "Green Screen Remover", desc: "Remove a green or blue screen with soft edges and spill clean-up", keywords: "chroma key green screen transparent", out: "png", opts: [sel("key", "Screen", [["green", "Green"], ["blue", "Blue"]]), rg("tol", "Tolerance", 40, 5, 100), rg("soft", "Edge softness", 30, 0, 100), tog("spill", "Remove colour spill", true)], fn: (img, o) => withPixels(img, (d) => {
+  im({ slug: "green-screen-remover", name: "Green Screen Remover", desc: "Remove a green or blue screen with soft edges and spill clean-up", keywords: "chroma key green screen transparent", out: "png", opts: [sel("key", "Screen", [["green", "Green"], ["blue", "Blue"], ["pick", "Pick a colour"]]), { ...col("kc", "Screen colour", "#00b140"), when: { key: "key", is: ["pick"] } }, rg("tol", "Tolerance", 40, 5, 100), rg("soft", "Edge softness", 30, 0, 100), tog("spill", "Remove colour spill", true)], fn: (img, o) => withPixels(img, (d) => {
     const g = o.key === "green", tol = +o.tol / 100, soft = Math.max(0.001, +o.soft / 100);
+    if (o.key === "pick") {
+      // Any screen colour: how far each pixel's hue and saturation (YCbCr chroma) are from it.
+      const [kr, kg, kb] = hexRgb(String(o.kc));
+      const cb = (r: number, gg: number, b: number) => -0.1687 * r - 0.3313 * gg + 0.5 * b, cr = (r: number, gg: number, b: number) => 0.5 * r - 0.4187 * gg - 0.0813 * b;
+      const kcb = cb(kr, kg, kb), kcr = cr(kr, kg, kb), from = tol * 0.25, ramp = soft * 0.3 + 0.001;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], gg = d[i + 1], b = d[i + 2];
+        const dist = Math.hypot(cb(r, gg, b) - kcb, cr(r, gg, b) - kcr) / 255;
+        const alpha = Math.min(1, Math.max(0, (dist - from) / ramp));
+        d[i + 3] = Math.round(d[i + 3] * alpha);
+        // Spill: an edge pixel keeps its brightness but loses the screen's tint.
+        if (o.spill && alpha < 1) { const y = 0.299 * r + 0.587 * gg + 0.114 * b, k = 1 - alpha; d[i] = r + (y - r) * k; d[i + 1] = gg + (y - gg) * k; d[i + 2] = b + (y - b) * k; }
+      }
+      return;
+    }
     for (let i = 0; i < d.length; i += 4) {
       const r = d[i], gg = d[i + 1], b = d[i + 2], key = g ? gg : b, other = g ? Math.max(r, b) : Math.max(r, gg);
       const k = (key - other) / 255; // how strongly the key colour dominates

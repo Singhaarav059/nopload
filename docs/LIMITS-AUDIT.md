@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 46, Kept 1, Left 26, Not added (no new dependencies in this change) 4, Partly 4, — 56; C Already open 1, Done 127, Left 15, Not added (no new dependencies in this change) 13, Partly 43, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 47, Kept 2, Left 24, Not added (no new dependencies in this change) 4, Partly 4, — 56; C Already open 1, Done 129, Left 13, Not added (no new dependencies in this change) 13, Partly 43, — 115.
 
 ## What changed for every tool
 
@@ -167,7 +167,7 @@ thumbnails) does **not** go through `fitScale`.
 | Remove blank | src/lib/pdf/impose.ts:136,159 | Judged at 50 dpi with a fixed 4% edge band ignored, so a blank page with a small mark in the margin counts as blank (and the reverse for a page number). | Speed; ignores punch holes. | RELAX | Expose "ignore page edges" as a toggle (0% vs 4%). Keep 50 dpi. | Done: Ignore the page edges switch (blankEdges, on by default); 50 dpi kept |
 | Mix | src/lib/pdf/impose.ts:193 | "Reverse" applies to the **second file only**; with 3+ files the others cannot be reversed. | Designed for duplex scans. | KEEP | Fits the purpose. Optionally `reverse` → per-file set. | — |
 | Split by size | src/lib/pdf/organize.ts:576 | The minimum part size is 1 KB; one page bigger than the limit stays over it unless compression is allowed. | A page cannot be split. | KEEP | Genuine. | — |
-| Split | src/lib/pdf/run.ts:80 | Split works on **one file only** (`files[0]`). | Output naming. | RELAX | Use `each(files, …)` like the other tools; names already carry the stem. | Left: several files would change the result layout |
+| Split | src/lib/pdf/run.ts:80 | Split works on **one file only** (`files[0]`). | Output naming. | RELAX | Use `each(files, …)` like the other tools; names already carry the stem. | Done: several files in one run, each split the same way; a file the ranges miss is listed as skipped; bookmark parts start with the file name |
 | Split by bookmarks | src/lib/pdf/organize.ts:452 | Outline depth capped at 256 (UI max 9). | Recursion guard against malicious outlines. | KEEP | Crash protection. | — |
 | Split by bookmarks | src/lib/pdf/organize.ts:724 | Part file names are cut to 120 chars. | File-system safety. | KEEP | Windows path limits. | — |
 | Bookmarks (auto) | src/lib/pdf/structure.ts:132 | Heading depth is clamped to 1–6 (UI allows 1–3, tools.ts:475). | HTML heading levels. | RELAX | Raise the UI max to 6 to match the processing clamp. | Done: UI 1–6 |
@@ -183,7 +183,7 @@ thumbnails) does **not** go through `fitScale`.
 |---|---|---|---|---|---|---|
 | Page numbers / header-footer | src/lib/pdf/edit.ts:245 | The margin is one of 3 presets (small/normal/large). | Fixed table. | RELAX | WIP adds `marginOf()` that accepts mm. Still needed: tools.ts:395/449 (custom mm number field). run.ts already passes `s(o.margin)`. | Done: custom mm |
 | Header / footer | src/lib/pdf/edit.ts:375 | `{page}` is always the physical page number (i+1); there is no "start at" or number style, unlike Page numbers. | Simpler code path. | RELAX | Reuse `formatNumber(n, style)` and add `startAt`, so `{page}` = `startAt + i - skipFirst`. | Done: Start at and Number style, as in Page numbers; {pages} is the last such number |
-| Header / footer | src/lib/pdf/edit.ts:166 + 211 | A header with a line break (or a non-Latin script outside the chosen family) is drawn as a **PNG image**, which is not selectable vector text. | `textLine` returns null for `\n`. | RELAX | Split on `\n` and call `drawLabel` per line, as the editor's text item does (edit.ts:584-589). | Left: drawing each line with drawLabel is a larger change |
+| Header / footer | src/lib/pdf/edit.ts:166 + 211 | A header with a line break (or a non-Latin script outside the chosen family) is drawn as a **PNG image**, which is not selectable vector text. | `textLine` returns null for `\n`. | RELAX | Split on `\n` and call `drawLabel` per line, as the editor's text item does (edit.ts:584-589). | Kept: the header and footer fields are one line, which is drawn as vector text in the chosen family (with Noto for other scripts); a picture is used only for text no bundled font covers |
 | Page numbers / header-footer | src/lib/pdf/edit.ts:339,373 | Font size is silently capped to 80% (numbers) or 40% (header) of the page height minus margins. | Keeps text on tiny pages. | KEEP | Only bites on very small pages. | — |
 | Bates | src/lib/pdf/edit.ts:320 | Bates digits are 1–12 (UI also 12). | Number padding. | KEEP | 12 digits covers a trillion pages. | — |
 | Roman / letter numbering | src/lib/pdf/edit.ts:221 | Roman numerals stop at 3999 and fall back to digits. | Definition of Roman numerals. | KEEP | Genuine. | — |
@@ -412,7 +412,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | halftone-generator cell / angle | images.ts:592 | dot 3–60 px / 0–90° | angle period is 90° | RELAX (cell → typed 300) / KEEP (angle) | | Done: dot size typed to 600 px (the shared 10× rule); angle stays 0–90°, its period |
 | solarize-image t | images.ts:613 | 0–255 | 8-bit | KEEP | Semantic | — |
 | colorize-image amt | images.ts:614 | 0–100 % | mix | KEEP | Semantic | — |
-| green-screen-remover | images.ts:623 | Screen green/blue only; tol 5–100, soft 0–100 | presets | RELAX | Add "Pick a colour" (col) like remove-background; ranges are semantic % | Left: this custom screen has its own controls, outside the shared Options |
+| green-screen-remover | images.ts:623 | Screen green/blue only; tol 5–100, soft 0–100 | presets | RELAX | Add "Pick a colour" (col) like remove-background; ranges are semantic % | Done: Pick a colour keys out any screen colour by chroma distance; tolerance and softness as before |
 | pixel-art-converter | images.ts:633 | px across 8–512 (soft), scale 1–40 (soft), palettes 4/8/16/32/GB/BW | presets | RELAX | Add Custom colour count (2–256) and "Custom palette" textarea of hex colours | Done: the field no longer stops at max (S3) |
 | window-frame pad | images.ts:654 | 0–20 % | arbitrary | RELAX | typed up to 40 % | Partly: typed values stop at the slider's end where that end is a real bound (KitWorkspace typedRange) |
 | background-generator | images.ts:668 | 6 fixed sizes; seed 1–999 (soft) | preset | RELAX | Add "Custom (w × h)" with two number fields; seed soft already | Partly: Custom… added to its select (S2); any other part needs per-tool code |
@@ -521,7 +521,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | color-mixer steps | design.ts:188 | 2–21 (soft) | hint | KEEP | soft | — |
 | color-blindness-simulator sev | design.ts:189 | 0.1–1 | severity | KEEP | Semantic | — |
 | palette-from-image k | design.ts:195, 197 | 2–16 colours (soft); sampled from a ≤160 px copy | speed | KEEP | soft; sampling fine (raise to 256 px for small details, optional) | — |
-| gradient-generator | design.ts:217-221 | Max 4 colour stops, no stop positions, radial always "circle at center", angle 0–360 | toggles per stop | RELAX | Replace c1–c4 with a textarea "colour [position%]" per line (any number of stops); add radial shape/position select with Custom | Left: needs per-tool code beyond the shared option changes |
+| gradient-generator | design.ts:217-221 | Max 4 colour stops, no stop positions, radial always "circle at center", angle 0–360 | toggles per stop | RELAX | Replace c1–c4 with a textarea "colour [position%]" per line (any number of stops); add radial shape/position select with Custom | Done: More stops, one a line with an optional position (any number); radial circle or ellipse; centre at nine positions for radial and conic |
 | mesh-gradient | design.ts:223 | 4 colours fixed; seed 1–9999 (soft) | preset | RELAX | Colour list textarea | Done: the field no longer stops at max (S3) |
 | box-shadow-generator | design.ts:228 | offset ±60, blur 0–120, spread ±40 px; layers 1–6 (soft) | arbitrary | RELAX | typed ±500 / 0–1000 / ±500; opacity stays 0–1 | Partly: typed values stop at the slider's end where that end is a real bound (KitWorkspace typedRange) |
 | text-shadow-generator | design.ts:233 | offset ±30, blur 0–60 px | arbitrary | RELAX | typed ±200 / 0–300 | Done: typed value beside the slider (S1) |

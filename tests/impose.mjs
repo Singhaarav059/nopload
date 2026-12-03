@@ -303,6 +303,15 @@ await test("remove blank pages: a mark at the very edge counts only when edges a
   eq(read.note, "blankNone", "the dot keeps the page when edges are read");
 });
 
+await test("split: several files in one run, each split the same way", async () => {
+  const outs = await runTool("split", [asFile(await labelled(4), "a.pdf"), asFile(await labelled(2), "b.pdf"), asFile(await labelled(1), "c.pdf")], { splitMode: "ranges", ranges: "1-2", mergeRanges: false });
+  // A range past a file's end stops at its last page, as for one file.
+  eq(outs.map((o) => o.name).join(","), "a-1-2.pdf,b-1-2.pdf,c-1.pdf", "a part from each file");
+  const bad = await runTool("split", [asFile(await labelled(4), "a.pdf"), asFile(await labelled(1), "c.pdf")], { splitMode: "ranges", ranges: "3-4", mergeRanges: false });
+  eq(bad.map((o) => o.name).join(","), "a-3-4.pdf", "the file the range misses gives nothing");
+  eq((bad[0].skipped ?? []).map((x) => x.file).join(","), "c.pdf", "and is listed as skipped");
+});
+
 await test("page numbers and header/footer take a margin in millimetres", async () => {
   const pos = async (margin) => {
     const [out] = await runTool("headerFooter", [asFile(await labelled(1, () => ""))], { hfHeader: "", hfFooter: "FOOT", hfAlign: "center", pageRange: "", hfSkipFirst: 0, fontSize: 10, color: "#000000", margin });
