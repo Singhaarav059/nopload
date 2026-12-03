@@ -54,7 +54,7 @@ export function Footer() {
       <div className="relative mx-auto max-w-[1400px] overflow-hidden rounded-[36px] bg-surface-2">
         <div className="mx-auto grid max-w-[1240px] grid-cols-2 gap-x-6 gap-y-10 px-6 pb-10 pt-16 sm:px-10 md:grid-cols-[1.6fr_repeat(4,1fr)]">
           <div className="col-span-2 md:col-span-1">
-            <Link href={href("/")} className="inline-block rounded-full" aria-label={t("nav.home")}><Logo /></Link>
+            <Link href={href("/")} className="inline-block rounded-full" aria-label={`${BRAND.name}: ${t("nav.home")}`}><Logo /></Link>
             <p className="mt-4 max-w-[280px] text-pretty text-[1.05rem] font-medium leading-snug tracking-[-0.01em] text-ink-2">{BRAND.tagline}</p>
             <button onClick={doInstall} className="btn btn-quiet btn-sm mt-6">
               <Download size={15} strokeWidth={1.75} /> {t("foot.install")}

@@ -5,7 +5,8 @@ import { hasLocale } from "@/lib/i18n/locales";
 import { titleFrom } from "@/lib/i18n/meta";
 import { STATIC } from "@/lib/mode";
 
-export const generateMetadata = titleFrom("contact.title");
+// Canonical address, translations and social card like every other page (and listed in the sitemap).
+export const generateMetadata = titleFrom("contact.title", { path: "/contact", description: STATIC ? "contact.staticBody" : "contact.body" });
 
 // Both builds: the server build stores the message; the static one opens the
 // visitor's own email app with it, so it never passes through this site.

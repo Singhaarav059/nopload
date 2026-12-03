@@ -187,7 +187,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
               className="reveal group relative overflow-hidden rounded-[28px] bg-(--tint) p-7 transition-[translate,rotate] duration-700 ease-(--ease-spring) hover:-translate-y-1 hover:-rotate-1"
               style={{ animationRangeEnd: `entry ${55 + i * 12}%` }}
             >
-              <span className="grid h-14 w-14 place-items-center rounded-[20px] bg-surface text-(--tint-ink) shadow-card transition-transform duration-700 ease-(--ease-spring) group-hover:-rotate-12 group-hover:scale-110">
+              <span aria-hidden className="grid h-14 w-14 place-items-center rounded-[20px] bg-surface text-(--tint-ink) shadow-card transition-transform duration-700 ease-(--ease-spring) group-hover:-rotate-12 group-hover:scale-110">
                 <Icon size={24} strokeWidth={1.75} aria-hidden />
               </span>
               <dt className="mt-8 text-[18px] font-semibold tracking-[-0.015em]">{t[title]}</dt>

@@ -14,7 +14,7 @@ import { LEGAL, LEGAL_UPDATED } from "@/lib/legal";
 import { BRAND, OPERATOR } from "@/lib/brand";
 import { readLicenses, LICENSES_URL } from "@/lib/licenses";
 import { REPO_URL, STATIC } from "@/lib/mode";
-import { INFO, pageMetadata, pageUrl, type Info } from "@/lib/seo";
+import { INFO, OG_SIZE, pageMetadata, pageUrl, type Info } from "@/lib/seo";
 import { englishSlug, localSlug, movedTo } from "@/lib/i18n/slugs";
 import { INTENTS, intentBySlug, type Intent } from "@/lib/intents";
 import { LANDINGS, landingBySlug } from "@/lib/landings";
@@ -67,7 +67,8 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/[slug]">):
   if (kit || family) {
     const title = kit ? `${kit.name}: free, private, no upload` : `${family!.name} tools: free, in your browser`;
     const description = kit ? `${kit.desc}. Runs in your browser; nothing is uploaded.` : family!.blurb;
-    return { title, description, alternates: { canonical: `/en/${en}` }, openGraph: { title, description, url: `/en/${en}` } };
+    const images = [{ url: "/og/home.png", ...OG_SIZE }];
+    return { title, description, alternates: { canonical: `/en/${en}` }, openGraph: { title, description, url: `/en/${en}`, images }, twitter: { card: "summary_large_image", title, description, images } };
   }
   if (tool) {
     // Tools without their own search title and description use their name and summary.

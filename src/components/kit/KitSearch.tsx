@@ -60,7 +60,7 @@ export function KitSearch({ tools, families, compact }: { tools: KitMeta[]; fami
             {(["all", ...families.map((f) => f.id)] as const).map((id) => (
               <button key={id} type="button" aria-pressed={fam === id} data-cat={id === "all" ? undefined : FAMILY_TINT[id]} onClick={() => setFam(id)}
                 className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-[13px] font-medium text-ink-2 transition-[background-color,border-color,color] hover:border-line-strong hover:text-ink aria-pressed:border-transparent aria-pressed:bg-(--tint) aria-pressed:text-(--tint-ink) [&:not([data-cat])]:aria-pressed:bg-ink [&:not([data-cat])]:aria-pressed:text-bg">
-                {id === "all" ? `All ${tools.length}` : <>{families.find((f) => f.id === id)!.name} <span className="tabular opacity-70">{tools.filter((t) => t.family === id).length}</span></>}
+                {id === "all" ? `All ${tools.length}` : <>{families.find((f) => f.id === id)!.name} <span className="tabular">{tools.filter((t) => t.family === id).length}</span></>}
               </button>
             ))}
           </div>
