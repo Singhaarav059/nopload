@@ -13,6 +13,7 @@ import { ResultGallery } from "@/components/ResultGallery";
 import { accepts, clearHandoff, peekHandoff } from "./handoff";
 import { Tray, trayId, type FileState } from "./Tray";
 import { WaveSelect } from "./WaveSelect";
+import { CropBox } from "./CropBox";
 import { HistoryButtons, Presets, ShortcutHelp, ShortcutList, useHistory, useShortcuts } from "./OptTools";
 
 // A family's tools, code and all, loaded when one of them opens.
@@ -235,6 +236,7 @@ function Generic({ tool }: { tool: KitTool }) {
           </div>
         )}
         {fileInput && <Tray tool={tool} files={files} setFiles={setFiles} status={status} onRetry={tool.input === "files" ? retry : undefined} />}
+        {fileInput && tool.box && files[0] && <CropBox key={trayId(files[0])} file={files[0]} spec={tool.box} o={o} setO={setO} many={files.length > 1} />}
         {fileInput && tool.wave && files[0] && <WaveSelect key={trayId(files[0])} file={files[0]} spec={tool.wave} o={o} setO={setO} opts={tool.opts ?? []} many={files.length > 1} />}
         {busy && progress > 0 && progress < 1 && <Working family={tool.family} />}
         {busy && progress > 0 && progress < 1 && (

@@ -64,6 +64,7 @@ export type Out =
 // An input file a batch tool couldn't do, and why (the rest of the batch goes on).
 export type Failure = { name: string; error: string };
 // Settings a waveform drives: a part (from + to, or from + len), fades, or Remove Silence's pauses.
+export type BoxSpec = { x: string; y: string; w: string; h: string; ratio?: string; anchor?: string };
 export type WaveSpec = { from?: string; to?: string; len?: string; fin?: string; fout?: string; pauses?: boolean };
 
 // Why a file failed, in words: what went wrong, then the browser's own message if it adds anything.
@@ -118,6 +119,8 @@ export type KitTool = {
   perFile?: boolean;
   // A waveform of the first file with a draggable selection, tied to these settings.
   wave?: WaveSpec;
+  // A box drawn over the first picture, tied to these settings (percent of the picture).
+  box?: BoxSpec;
   featured?: boolean;
   // A PDF tool elsewhere on the site that does this better: the page points there.
   pdfTool?: string;

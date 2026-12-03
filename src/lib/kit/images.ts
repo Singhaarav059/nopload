@@ -1,3 +1,4 @@
+import { cropRect } from "./lib/cropbox";
 import { type KitTool, type Opt, type Out, type Vals, type Failure, type Ctx, why, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, own, ratioOf } from "./types";
 import { IMAGE_FORMATS, IMAGE_FORMAT_IDS, type ImageFormatId } from "../formats";
 import { fmtOpt, fmtCheck, encControls, encFrom, imgFmt } from "./fmtopts";
@@ -59,8 +60,8 @@ async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => voi
 }
 const num = (v: unknown, d: number) => (Number.isFinite(+String(v)) && String(v) !== "" ? +String(v) : d);
 
-const im = (x: { slug: string; name: string; desc: string; opts?: Opt[]; fn: Fn; out?: Fmt; suffix?: string; featured?: boolean; keywords?: string; accept?: string; pdfTool?: string; noFmt?: boolean; dpi?: number }): KitTool => ({
-  slug: x.slug, family: "images", name: x.name, desc: x.desc, input: "files", accept: x.accept ?? ACCEPT, featured: x.featured, keywords: x.keywords, pdfTool: x.pdfTool, live: true, perFile: true,
+const im = (x: { slug: string; name: string; desc: string; opts?: Opt[]; fn: Fn; out?: Fmt; suffix?: string; featured?: boolean; keywords?: string; accept?: string; pdfTool?: string; noFmt?: boolean; dpi?: number; box?: KitTool["box"] }): KitTool => ({
+  slug: x.slug, family: "images", name: x.name, desc: x.desc, input: "files", accept: x.accept ?? ACCEPT, featured: x.featured, keywords: x.keywords, pdfTool: x.pdfTool, live: true, perFile: true, box: x.box,
   opts: withControls(x.opts ?? [], x.noFmt ? [] : x.out ? encControls("fmt", x.out) : [fmtOpt, ...encControls("fmt")]),
   run: ({ files, o, progress, signal, onFile }) => each(files, o, x.fn, progress, x.out, x.suffix ?? "", `${x.slug}.zip`, x.dpi, { signal, onFile }),
 });
@@ -295,11 +296,8 @@ export const IMAGE_TOOLS: KitTool[] = [
     }
     return out.length === 1 ? { image: out[0].blob, name: out[0].name, note: notes[0] } : { files: out, zip: "compressed.zip", note: notes.join(" · ") };
   } }),
-  im({ slug: "crop-image", name: "Crop Image", desc: "Crop to an aspect ratio or exact box, from any side", opts: [own(sel("ratio", "Aspect", RATIOS, "1:1"), { kind: "text", placeholder: "W:H, like 7:5", default: "7:5" }), sel("anchor", "Keep", POS), { ...rg("x", "Left", 0, 0, 100, 1, "%"), when: { key: "ratio", is: ["free"] } }, { ...rg("y", "Top", 0, 0, 100, 1, "%"), when: { key: "ratio", is: ["free"] } }, { ...rg("w", "Width", 100, 1, 100, 1, "%"), when: { key: "ratio", is: ["free"] } }, { ...rg("h", "Height", 100, 1, 100, 1, "%"), when: { key: "ratio", is: ["free"] } }], fn: (img, o) => {
-    const W = img.width, H = img.height;
-    let x: number, y: number, w: number, h: number;
-    if (o.ratio === "free") { x = (W * +o.x) / 100; y = (H * +o.y) / 100; w = Math.min(W - x, (W * +o.w) / 100); h = Math.min(H - y, (H * +o.h) / 100); }
-    else { const r = ratioOf(o.ratio); if (W / H > r) { h = H; w = H * r; } else { w = W; h = W / r; } [x, y] = place(String(o.anchor), W, H, w, h, 0); }
+  im({ slug: "crop-image", name: "Crop Image", desc: "Crop by dragging a box on the photo, or to a shape (1:1, 4:5, 9:16 and more) from any side, with exact numbers", box: { x: "x", y: "y", w: "w", h: "h", ratio: "ratio", anchor: "anchor" }, opts: [own(sel("ratio", "Aspect", RATIOS, "1:1"), { kind: "text", placeholder: "W:H, like 7:5", default: "7:5" }), { ...sel("anchor", "Keep", POS), help: "Where the shape sits inside the area when the area is wider or taller than it. With Free, the area is the crop." } as Opt, { ...rg("x", "Area left", 0, 0, 100, 0.1, "%"), group: "Area" } as Opt, { ...rg("y", "Area top", 0, 0, 100, 0.1, "%"), group: "Area" } as Opt, { ...rg("w", "Area width", 100, 1, 100, 0.1, "%"), group: "Area" } as Opt, { ...rg("h", "Area height", 100, 1, 100, 0.1, "%"), group: "Area" } as Opt], fn: (img, o) => {
+    const { x, y, w, h } = cropRect(img.width, img.height, o);
     const c = canvas(w, h); ctx(c).drawImage(img, x, y, w, h, 0, 0, c.width, c.height); return c;
   } }),
   im({ slug: "rotate-image", name: "Rotate Image", desc: "Rotate by 90°, 180° or any angle", opts: [sel("a", "Angle", [["90", "90° right"], ["-90", "90° left"], ["180", "180°"], ["custom", "Custom"]]), { ...rg("deg", "Degrees", 15, -180, 180, 0.5, "°"), when: { key: "a", is: ["custom"] } }, { ...tog("fill", "Fill corners (otherwise transparent)"), when: { key: "a", is: ["custom"] } }, { ...col("bg", "Corner colour", "#ffffff"), when: { key: "fill", is: [true] } }], fn: (img, o) => {
