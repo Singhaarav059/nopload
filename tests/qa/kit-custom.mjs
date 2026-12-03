@@ -83,7 +83,15 @@ for (const engine of engines()) {
     await page.keyboard.press("r");
     const after = (await s.locator(".tabular").first().innerText()).trim();
     must(after === "00:00.00", `after R: ${after}`);
-    return `65 s shown as ${face}, 1 lap, R resets`;
+    // Space on a focused button presses that button, not the start/stop shortcut.
+    await s.getByRole("button", { name: "Start" }).click();
+    await page.clock.runFor(2000);
+    await s.getByRole("button", { name: "Lap" }).focus();
+    await page.keyboard.press("Space");
+    await page.clock.runFor(1000);
+    must(await s.getByRole("button", { name: "Pause" }).isVisible(), "Space on the focused Lap button stopped the stopwatch");
+    must((await s.locator("tbody tr").count()) === 1, "Space on the focused Lap button didn't add a lap");
+    return `65 s shown as ${face}, 1 lap, R resets, Space presses the focused button`;
   });
 
   for (const slug of ["countdown-timer", "timer"]) {
@@ -226,13 +234,13 @@ for (const engine of engines()) {
     const s = scope(page, "qr-scanner");
     await s.waitFor();
     const support = await page.evaluate(() => "BarcodeDetector" in window);
-    if (!support) { await page.waitForTimeout(1500); return { ok: "warn", detail: `no BarcodeDetector in this browser; screen says: ${(await s.innerText()).replace(/\s+/g, " ").slice(0, 160)}` }; }
     await hydrated(page, "qr-scanner");
     await s.locator("input[type=file]").setInputFiles(png);
-    await page.waitForTimeout(2500);
+    // jsQR is used where the browser has no BarcodeDetector.
+    await s.getByText("example.com/qa?x=1").first().waitFor({ timeout: 8000 }).catch(() => {});
     const txt = (await s.innerText()).replace(/\s+/g, " ");
-    if (txt.includes("example.com/qa?x=1")) return "decoded the generated QR";
-    return { ok: support ? false : "warn", detail: `BarcodeDetector ${support ? "present" : "missing"}; screen says: ${txt.slice(0, 200)}` };
+    if (txt.includes("example.com/qa?x=1")) return `decoded the generated QR (${support ? "BarcodeDetector" : "jsQR fallback"})`;
+    return { ok: false, detail: `BarcodeDetector ${support ? "present" : "missing"}; screen says: ${txt.slice(0, 200)}` };
   });
 
   await t("image-color-picker: click the red band", async (page) => {
@@ -271,6 +279,29 @@ for (const engine of engines()) {
     must(px.rgb[0] > 120 && px.rgb[1] < 100, `top centre ${px.rgb} isn't from the red band`);
     await s.getByLabel("Undo").click();
     return `480×640 saved, red band on top (${px.rgb})`;
+  });
+
+  await t("photo-editor: a drawing survives rotate", async (page) => {
+    await page.goto(base + "/en/photo-editor");
+    await hydrated(page, "photo-editor");
+    const s = scope(page, "photo-editor");
+    await s.locator("input[type=file]").setInputFiles(join(FX, "photo.png"));
+    await s.getByLabel("Rotate right").waitFor();
+    await s.getByRole("tab", { name: "Draw" }).click();
+    await s.locator("input[type=color]").fill("#ff00ff");
+    const cv = s.getByLabel("Photo preview"), box = await cv.boundingBox();
+    // A short stroke through the centre, which stays the centre after a turn.
+    await page.mouse.move(box.x + box.width * 0.46, box.y + box.height * 0.5);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.54, box.y + box.height * 0.5, { steps: 6 });
+    await page.mouse.up();
+    await s.getByLabel("Rotate right").click();
+    await page.waitForTimeout(300);
+    await s.getByRole("button", { name: /Save photo/ }).click();
+    const file = await dl(page, () => s.getByRole("button", { name: /^Download/ }).first().click(), dir);
+    const px = await pixelOf(page, file, 0.5, 0.5);
+    must(px.rgb[0] > 200 && px.rgb[1] < 80 && px.rgb[2] > 200, `centre ${px.rgb} after rotating: the drawing was lost`);
+    return `stroke kept through rotate (${px.rgb})`;
   });
 
   await t("redact-image: black box is solid and permanent", async (page) => {
@@ -361,14 +392,20 @@ for (const engine of engines()) {
     const s = scope(page, "http-client");
     const url = s.getByPlaceholder(/https:\/\//).first();
     await url.fill("https://api.qa-mock.test/v1/items?x=1");
+    await s.getByLabel(/Headers/).fill("Authorization: Bearer qa-secret-123\nAccept: application/json");
     await s.getByRole("button", { name: "Send" }).click();
     await page.waitForTimeout(1500);
+    // The history in localStorage keeps the header name but never the secret.
+    const stored = await page.evaluate(() => Object.keys(localStorage).map((k) => localStorage.getItem(k)).join(" "));
+    must(!stored.includes("qa-secret-123"), "the Authorization value was saved in localStorage");
+    must(stored.includes("Accept: application/json"), "request history wasn't saved");
     const txt = (await s.innerText()) + (await s.locator("textarea").evaluateAll((a) => a.map((x) => x.value).join(" ")));
     // WebKit sends cross-origin requests through the machine's proxy before Playwright can mock them.
     if (!seen && /didn't go through/.test(txt)) return { ok: "skip", detail: "the mock wasn't reached in this browser (request went to the network proxy); the page showed its CORS/unreachable message" };
     must(/200/.test(txt) && /42/.test(txt), `response not shown: ${txt.slice(0, 200)}`);
     must(seen && !seen.cookie, `cookie header sent: ${seen?.cookie}`);
-    return "200 + JSON body shown, no cookie header";
+    must(seen.authorization === "Bearer qa-secret-123", "the Authorization header wasn't sent");
+    return "200 + JSON body shown, no cookie header, secret header sent but not kept in history";
   });
 
   await t("http-client: other pages can't connect out (CSP)", async (page) => {
