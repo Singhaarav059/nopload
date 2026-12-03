@@ -8,7 +8,7 @@
 // Pictures are made by ffmpeg in a temp folder of their own. Results:
 // tests/qa/.results/images-<browser>.json.
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { arg, base, engines, ensureServer, launch, must, recorder } from "./lib/common.mjs";
@@ -25,6 +25,7 @@ ff("-f", "lavfi", "-i", "testsrc2=size=600x900:duration=1", "-frames:v", "1", "-
 ff("-f", "lavfi", "-i", "testsrc2=size=320x200:duration=1", "-frames:v", "1", join(FX, "small.bmp"));
 // A JPEG that says 200 DPI (JFIF density), and a WebP (no DPI field) made by copying the PNG's pixels into a lossless WebP is not possible here, so a tiny real WebP header stands in.
 { const j = readFileSync(join(FX, "tall.jpg")); const b = Buffer.from(j); if (b[2] === 0xff && b[3] === 0xe0) { b[13] = 1; b.writeUInt16BE(200, 14); b.writeUInt16BE(200, 16); } writeFileSync(join(FX, "dpi200.jpg"), b); }
+copyFileSync(new URL("../fixtures/images/orient-6.jpg", import.meta.url), join(FX, "orient-6.jpg"));
 // A 10-frame, 1-second animated GIF.
 ff("-f", "lavfi", "-i", "testsrc2=size=160x120:rate=10:duration=1", "-loop", "0", join(FX, "anim.gif"));
 // A photo with a Display P3 profile and a GPS position (made with Pillow; macOS has the profile).
@@ -105,6 +106,7 @@ const CASES = [
   ["flip only, top to bottom", "rotate-image", ["wide.png"], { a: "0", flip: "v" }, (r, p) => { must(p[0].w === 1200 && p[0].h === 800, dims(p)); const db = psnrDb(psnr(p[0].buf, "wide.png", 0, 0, "vflip")); must(db > 40, `vs ffmpeg ${db} dB`); return `${dims(p)} · ${db} dB`; }],
   ["straighten 10° crops corners", "rotate-image", ["wide.png"], { a: "custom", deg: 10, edge: "crop" }, (r, p) => { near(p[0].w, 1110, 1, "width"); near(p[0].h, 617, 1, "height"); }],
   ["custom 30° see-through", "rotate-image", ["wide.png"], { a: "custom", deg: 30, edge: "clear" }, (r, p) => { near(p[0].w, 1439, 1, "width"); near(p[0].h, 1293, 1, "height"); }],
+  ["rotate says the camera tag turned it", "rotate-image", ["orient-6.jpg"], { a: "90" }, (r) => { must(/camera rotation tag/.test(r.note ?? ""), r.note); return r.note; }],
   ["old fill switch still works", "rotate-image", ["wide.png"], { a: "custom", deg: 30, fill: true, bg: "#ff0000" }, (r, p) => near(p[0].w, 1439, 1, "width")],
   // Passport photos: true size at the DPI asked, sheets, copies, file-size cap for forms.
   ["passport 35×45 at 300", "passport-photo-maker", ["tall.jpg"], { size: "35x45", sheet: "single" }, (r, p) => { must(p[0].w === 413 && p[0].h === 531, dims(p)); must(dpiOf(p[0].buf) === 300, `dpi ${dpiOf(p[0].buf)}`); }],
