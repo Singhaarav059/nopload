@@ -432,99 +432,99 @@ Shared fixes that every kit tool gets: settings panel beside the work (sticky on
 
 | Tool | Options | Status | Notes |
 |---|---|---|---|
-| unit-converter | 2 | todo |  |
-| length-converter | 3 | todo |  |
-| weight-converter | 3 | todo |  |
-| temperature-converter | 2 | todo |  |
-| speed-converter | 3 | todo |  |
-| area-converter | 3 | todo |  |
-| volume-converter | 3 | todo |  |
-| bytes-converter | 3 | todo |  |
-| time-converter | 3 | todo |  |
-| pressure-converter | 3 | todo |  |
-| energy-converter | 3 | todo |  |
-| power-converter | 3 | todo |  |
-| fuel-economy-converter | 3 | todo |  |
-| angle-converter | 3 | todo |  |
-| percentage-calculator | 2 | todo |  |
-| percentage-change | 2 | todo |  |
-| ratio-calculator | 3 | todo |  |
-| proportion-calculator | 3 | todo |  |
-| compound-interest | 6 | todo |  |
-| simple-interest | 4 | todo |  |
-| cagr-calculator | 3 | todo |  |
-| loan-calculator | 4 | todo |  |
-| emi-calculator | 5 | todo |  |
-| mortgage-calculator | 7 | todo |  |
-| sip-calculator | 5 | todo |  |
-| lumpsum-calculator | 4 | todo |  |
-| inflation-calculator | 4 | todo |  |
-| savings-goal | 5 | todo |  |
-| rule-of-72 | 1 | todo |  |
-| discount-calculator | 5 | todo |  |
-| tip-calculator | 5 | todo |  |
-| split-bill | 0 | todo |  |
-| unit-price | 0 | todo |  |
-| vat-calculator | 5 | todo |  |
-| average-calculator | 0 | todo |  |
-| weighted-average | 0 | todo |  |
-| gpa-calculator | 1 | todo |  |
-| prime-checker | 1 | todo |  |
-| gcd-lcm | 0 | todo |  |
-| factorial-calculator | 1 | todo |  |
-| exponent-calculator | 2 | todo |  |
-| logarithm-calculator | 2 | todo |  |
-| modulo-calculator | 2 | todo |  |
-| quadratic-solver | 3 | todo |  |
-| fraction-calculator | 0 | todo |  |
-| scientific-calculator | 1 | todo |  |
-| number-base-converter | 2 | todo |  |
-| roman-numerals | 0 | todo |  |
-| number-to-words | 2 | todo |  |
-| amount-in-words | 2 | todo |  |
-| time-calculator | 0 | todo |  |
-| date-difference | 3 | todo |  |
-| age-calculator | 2 | todo |  |
-| add-days | 3 | todo |  |
-| working-days | 4 | todo |  |
-| week-number | 1 | todo |  |
-| iso-8601-formatter | 1 | todo |  |
-| relative-time | 1 | todo |  |
-| timezone-converter | 3 | todo |  |
-| world-clock | custom: worldclock | todo |  |
-| countdown-timer | custom: timer | todo |  |
-| stopwatch | custom: stopwatch | todo |  |
-| timer | custom: timer | todo |  |
-| pomodoro-timer | custom: pomodoro | todo |  |
-| duration-calculator | 2 | todo |  |
-| qr-generator | 6 | todo |  |
-| wifi-qr | 10 | todo |  |
-| vcard-qr | 13 | todo |  |
-| upi-qr | 10 | todo |  |
-| sms-email-qr | 10 | todo |  |
-| qr-scanner | custom: qrscan | todo |  |
-| barcode-generator | 4 | todo |  |
-| ean-barcode | 1 | todo |  |
-| upc-barcode | 1 | todo |  |
-| random-number | 5 | todo |  |
-| random-color | 2 | todo |  |
-| random-name | 1 | todo |  |
-| random-picker | 1 | todo |  |
-| dice-roller | 2 | todo |  |
-| coin-flip | 1 | todo |  |
-| px-to-rem | 2 | todo |  |
-| viewport-calculator | 4 | todo |  |
-| dpi-calculator | 4 | todo |  |
-| resolution-calculator | 3 | todo |  |
-| grid-calculator | 4 | todo |  |
-| golden-ratio | 1 | todo |  |
-| bmi-calculator | 3 | todo |  |
-| calorie-calculator | 5 | todo |  |
-| water-intake-calculator | 3 | todo |  |
-| pace-calculator | 2 | todo |  |
-| fuel-cost-calculator | 5 | todo |  |
-| electricity-cost-calculator | 4 | todo |  |
-| percentage-of-total | 0 | todo |  |
+| unit-converter | 2 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| length-converter | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| weight-converter | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| temperature-converter | 2 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| speed-converter | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| area-converter | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| volume-converter | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| bytes-converter | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| time-converter | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| pressure-converter | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| energy-converter | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| power-converter | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| fuel-economy-converter | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| angle-converter | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| percentage-calculator | 2 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| percentage-change | 2 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| ratio-calculator | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| proportion-calculator | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| compound-interest | 6 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| simple-interest | 4 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| cagr-calculator | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| loan-calculator | 4 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| emi-calculator | 5 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| mortgage-calculator | 7 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| sip-calculator | 5 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| lumpsum-calculator | 4 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| inflation-calculator | 4 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| savings-goal | 5 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| rule-of-72 | 1 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| discount-calculator | 5 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| tip-calculator | 5 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| split-bill | 0 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| unit-price | 0 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| vat-calculator | 5 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| average-calculator | 0 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| weighted-average | 0 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| gpa-calculator | 1 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| prime-checker | 1 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| gcd-lcm | 0 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| factorial-calculator | 1 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| exponent-calculator | 2 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| logarithm-calculator | 2 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| modulo-calculator | 2 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| quadratic-solver | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| fraction-calculator | 0 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| scientific-calculator | 1 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| number-base-converter | 2 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| roman-numerals | 0 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| number-to-words | 2 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| amount-in-words | 2 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| time-calculator | 0 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| date-difference | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| age-calculator | 2 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| add-days | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| working-days | 4 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| week-number | 1 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| iso-8601-formatter | 1 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| relative-time | 1 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| timezone-converter | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| world-clock | custom: worldclock | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| countdown-timer | custom: timer | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| stopwatch | custom: stopwatch | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| timer | custom: timer | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| pomodoro-timer | custom: pomodoro | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| duration-calculator | 2 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| qr-generator | 6 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| wifi-qr | 10 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| vcard-qr | 13 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| upi-qr | 10 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| sms-email-qr | 10 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| qr-scanner | custom: qrscan | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| barcode-generator | 4 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| ean-barcode | 1 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| upc-barcode | 1 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| random-number | 5 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| random-color | 2 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| random-name | 1 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| random-picker | 1 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| dice-roller | 2 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| coin-flip | 1 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| px-to-rem | 2 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| viewport-calculator | 4 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| dpi-calculator | 4 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| resolution-calculator | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| grid-calculator | 4 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| golden-ratio | 1 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| bmi-calculator | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| calorie-calculator | 5 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| water-intake-calculator | 3 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| pace-calculator | 2 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| fuel-cost-calculator | 5 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| electricity-cost-calculator | 4 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
+| percentage-of-total | 0 | done | all 93 audited; split bill, picker/teams, names, fractions (mixed/brackets), averages, primes, GCD working, nPr/nCr, dates/time zones, pace; timers: until-a-date, repeat, notifications, lap export; QR: camera switch, paste/drop |
 
 ## business (27)
 

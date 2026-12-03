@@ -59,7 +59,9 @@ export default function QrScanner({ tool }: { tool: KitTool }) {
   const [on, setOn] = useState(false);
   const [hits, setHits] = useState<Hit[]>([]);
   const [err, setErr] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState(false), [copiedAll, setCopiedAll] = useState(false);
+  const [cams, setCams] = useState<MediaDeviceInfo[]>([]), [cam, setCam] = useState("");
+  const [drag, setDrag] = useState(false);
   const video = useRef<HTMLVideoElement>(null), stream = useRef<MediaStream | null>(null), det = useRef<Det | null>(null);
 
   const getDet = async () => {
@@ -83,11 +85,14 @@ export default function QrScanner({ tool }: { tool: KitTool }) {
     return () => { live = false; clearInterval(h); };
   }, [on]);
 
-  async function startCam() {
+  async function startCam(deviceId = cam) {
     setErr("");
     try {
-      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } }, audio: false });
+      stream.current?.getTracks().forEach((t) => t.stop());
+      const s = await navigator.mediaDevices.getUserMedia({ video: deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 1280 } } : { facingMode: { ideal: "environment" }, width: { ideal: 1280 } }, audio: false });
       stream.current = s; setOn(true);
+      // Device names are only readable once the camera is allowed.
+      try { const all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput"); setCams(all); setCam(s.getVideoTracks()[0]?.getSettings().deviceId ?? deviceId); } catch { /* not listed */ }
       requestAnimationFrame(() => { if (video.current) { video.current.srcObject = s; void video.current.play().catch(() => {}); } });
     } catch (e) {
       const n = (e as DOMException)?.name;
@@ -104,12 +109,21 @@ export default function QrScanner({ tool }: { tool: KitTool }) {
     } catch (e) { setErr((e as Error).message || "Couldn't read that image."); }
   }
 
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => { const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); void fromFile(f); } };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  });
   const last = hits[0], info = last ? describe(last.value) : null;
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap gap-2">
-        {!on ? <button type="button" className="btn btn-primary" onClick={startCam}><Camera size={16} />Scan with camera</button> : <button type="button" className="btn btn-primary" onClick={stop}><Square size={16} />Stop camera</button>}
+    <div className={`grid gap-4 rounded-[18px] ${drag ? "outline-2 outline-offset-4 outline-dashed outline-brand" : ""}`}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDrag(true); } }} onDragLeave={() => setDrag(false)}
+      onDrop={(e) => { e.preventDefault(); setDrag(false); void fromFile([...e.dataTransfer.files].find((x) => x.type.startsWith("image/") || /\.(heic|heif)$/i.test(x.name))); }}>
+      <div className="flex flex-wrap items-center gap-2">
+        {!on ? <button type="button" className="btn btn-primary" onClick={() => void startCam()}><Camera size={16} />Scan with camera</button> : <button type="button" className="btn btn-primary" onClick={stop}><Square size={16} />Stop camera</button>}
         <label className="btn cursor-pointer"><FileUp size={16} />Scan an image<input type="file" accept="image/*,.heic,.heif" className="sr-only" onChange={(e) => { void fromFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        {on && cams.length > 1 && <select className="field h-10 w-auto" aria-label="Camera" value={cam} onChange={(e) => { setCam(e.target.value); void startCam(e.target.value); }}>{cams.map((c, i) => <option key={c.deviceId} value={c.deviceId}>{c.label || `Camera ${i + 1}`}</option>)}</select>}
+        <span className="text-[13px] text-muted">or drop or paste (Ctrl/⌘+V) a picture of a code</span>
       </div>
       {!native && <p className="text-[13px] text-muted">This browser reads QR codes and shop barcodes (EAN-13, UPC-A, EAN-8). For other barcodes (Code 128, Data Matrix…), use Chrome or Edge on Android, Mac or Chromebook.</p>}
       {on && (
@@ -134,7 +148,7 @@ export default function QrScanner({ tool }: { tool: KitTool }) {
           </div>
         )}
         {hits.length > 1 && (
-          <div className="card p-4"><div className="mb-2 text-[13px] font-medium text-muted">Earlier scans</div><ul className="grid gap-1 text-[14px]">{hits.slice(1).map((h) => <li key={h.at} className="truncate font-mono">{h.value}</li>)}</ul></div>
+          <div className="card p-4"><div className="mb-2 flex items-center justify-between gap-2 text-[13px] font-medium text-muted"><span>Earlier scans</span><span className="flex gap-2"><button type="button" className="pill h-7 px-3" onClick={() => { void navigator.clipboard?.writeText(hits.map((h) => h.value).join("\n")); setCopiedAll(true); setTimeout(() => setCopiedAll(false), 1200); }}>{copiedAll ? "Copied" : "Copy all"}</button><button type="button" className="pill h-7 px-3" onClick={() => setHits([])}>Clear</button></span></div><ul className="grid gap-1 text-[14px]">{hits.slice(1).map((h) => <li key={h.at} className="truncate font-mono">{h.value}</li>)}</ul></div>
         )}
       </section>
     </div>
