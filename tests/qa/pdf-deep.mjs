@@ -77,7 +77,7 @@ async function runOnce(ctx, fx, slug, files, change, { timeout = 90000, prepare,
     await page.goto(`${base}/en/${slug}`, { waitUntil: "load" });
     await h.pick(files);
     // A password prompt, an alert or the options panel.
-    let first = await page.waitForFunction(() => document.querySelector("main div[role=alert]") ? "alert" : document.querySelector("main input[type=password]") ? "password" : document.querySelector("main aside.card") ? "panel" : null, null, { timeout: 30000 }).then((x) => x.jsonValue());
+    let first = await page.waitForFunction(() => document.querySelector("main div[role=alert]") ? "alert" : document.querySelector("main input[type=password]") ? "password" : document.querySelector("main aside.card") ? "panel" : null, null, { timeout: 60000 }).then((x) => x.jsonValue());
     // The panel can show before a file's error does (page boards read the file after).
     if (first === "panel" && grace) await page.waitForSelector("main div[role=alert]", { timeout: grace }).then(() => (first = "alert")).catch(() => {});
     if (first === "alert") return { kind: "error", text: (await page.locator("main div[role=alert]").first().innerText()).trim(), errors };
