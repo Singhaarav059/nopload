@@ -22,6 +22,7 @@ const FX = mkdtempSync(join(tmpdir(), "qa-images-"));
 const ff = (...a) => execFileSync("ffmpeg", ["-v", "error", "-y", ...a]);
 ff("-f", "lavfi", "-i", "testsrc2=size=1200x800:duration=1", "-frames:v", "1", join(FX, "wide.png"));
 ff("-f", "lavfi", "-i", "testsrc2=size=600x900:duration=1", "-frames:v", "1", "-q:v", "3", join(FX, "tall.jpg"));
+ff("-f", "lavfi", "-i", "testsrc2=size=320x200:duration=1", "-frames:v", "1", join(FX, "small.bmp"));
 
 const size = (buf, name) => {
   const p = join(FX, `out-${Date.now()}-${name.replace(/[^\w.-]/g, "_")}`);
@@ -40,6 +41,12 @@ const CASES = [
   ["crop 16:9 inside area", "crop-image", ["wide.png"], { ratio: "16:9", anchor: "t", x: 0, y: 0, w: 50, h: 100 }, (r, p) => { near(p[0].w, 600, 1, "width"); near(p[0].h, 338, 1, "height"); }],
   ["crop typed shape 3:2 on tall", "crop-image", ["tall.jpg"], { ratio: "3:2", anchor: "b" }, (r, p) => { near(p[0].w, 600, 1, "width"); near(p[0].h, 400, 1, "height"); }],
   ["crop batch keeps percent", "crop-image", ["wide.png", "tall.jpg"], { ratio: "free", x: 0, y: 0, w: 50, h: 50 }, (r, p) => { must(p.length === 2, `files ${p.length}`); must(p[0].w === 600 && p[0].h === 400 && p[1].w === 300 && p[1].h === 450, dims(p)); }],
+  // Narrow converters: the page's pair by default, any other format on request.
+  ["jpg-to-png default is PNG", "jpg-to-png", ["tall.jpg"], {}, (r, p) => must(p[0].codec === "png" && r.files[0].name.endsWith(".png"), `${p[0].codec} ${r.files[0].name}`)],
+  ["jpg-to-png to WebP", "jpg-to-png", ["tall.jpg"], { to: "webp", q: 0.7 }, (r, p) => must(p[0].codec === "webp" && r.files[0].name.endsWith(".webp"), `${p[0].codec} ${r.files[0].name}`)],
+  ["bmp-to-png to TIFF", "bmp-to-png", ["small.bmp"], { to: "tiff" }, (r, p) => must(p[0].codec === "tiff" && /\.tiff?$/.test(r.files[0].name), `${p[0].codec} ${r.files[0].name}`)],
+  ["png-to-jpg to AVIF capped", "png-to-jpg", ["wide.png"], { to: "avif", max: "800" }, (r, p) => must(p[0].w === 800 && p[0].h === 533 && r.files[0].name.endsWith(".avif"), `${dims(p)} ${r.files[0].name}`)],
+  ["png-to-ico default is ICO", "png-to-ico", ["wide.png"], {}, (r) => must(r.files[0].name.endsWith(".ico"), r.files[0].name)],
 ];
 
 for (const engine of engines()) {

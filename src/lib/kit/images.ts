@@ -82,11 +82,17 @@ const convDraw = (img: Src, o: Vals, to: string) => {
   return c;
 };
 
-// One file type to another.
-const conv = (slug: string, from: string, to: Fmt, accept: string, extra = ""): KitTool => im({
-  slug, name: `${from} to ${to === "jpeg" ? "JPG" : to.toUpperCase()}`, desc: `Convert ${from} images to ${to === "jpeg" ? "JPG" : to.toUpperCase()} in your browser, in bulk${extra}`, accept, out: to, keywords: `${from} ${to} convert`,
-  opts: [...(to === "jpeg" || to === "webp" ? [{ ...rg("q", "Quality", 0.9, 0.1, 1, 0.01), help: "0.8–0.9 looks the same as the original at a fraction of the size." }] : []), ...convOpts(to === "jpeg" || to === "bmp")], fn: (img, o) => convDraw(img, o, to),
-});
+// One file type to another. "Convert to" starts on the page's pair and offers every
+// other format too, so someone on HEIC to JPG can take PNG or WebP without leaving.
+const toOpt = (first: ImageFormatId): Opt => ({ ...sel("to", "Convert to", [[first, IMAGE_FORMATS[first].label], ...IMAGE_FORMAT_IDS.filter((f) => f !== first).map((f) => [f, IMAGE_FORMATS[f].label] as [string, string])]), check: fmtCheck } as Opt);
+const conv = (slug: string, from: string, to: Fmt, accept: string, extra = ""): KitTool => {
+  const t = im({
+    slug, name: `${from} to ${to === "jpeg" ? "JPG" : to.toUpperCase()}`, desc: `Convert ${from} images to ${to === "jpeg" ? "JPG" : to.toUpperCase()} (or any other format) in your browser, in bulk${extra}`, accept, noFmt: true, keywords: `${from} ${to} convert`,
+    opts: [toOpt(to as ImageFormatId), ...encControls("to"), ...convOpts("when")], fn: (img, o) => convDraw(img, o, String(o.to || to)),
+  });
+  t.run = ({ files, o, progress, signal, onFile }) => each(files, o, (img) => convDraw(img, o, String(o.to || to)), progress, (o.to || to) as Fmt, "", `${slug}.zip`, 0, { signal, onFile });
+  return t;
+};
 
 // Pixel helpers (work on ImageData in place).
 const clamp255 = (x: number) => (x < 0 ? 0 : x > 255 ? 255 : x);
