@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Done 113, Left 34, Not added (no new dependencies in this change) 13, Partly 39, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Already open 1, Done 114, Left 32, Not added (no new dependencies in this change) 13, Partly 39, — 115.
 
 ## What changed for every tool
 
@@ -439,8 +439,8 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | add-date-to-pdf | pdf.ts:211-218 | 4 date formats; English month names; font size fixed 11 pt; margin 28 pt; ASCII only | Presets + Helvetica | RELAX | Add "Custom format" (e.g. `dd MMM yyyy`) using a tiny formatter or `Intl.DateTimeFormat`, size and margin options, bundled font | Left: needs per-tool code beyond the shared option changes |
 | pdf-margins | pdf.ts:226 | Margin 0–200 mm, binding 0–100 mm (soft) | hint | KEEP | soft | — |
 | text-to-pdf / markdown-to-pdf | pdf.ts:247, 254, lib/typeset.ts:112 | Paper A4/Letter/Legal/A5 only | preset | RELAX | Add A3, B5, Tabloid and "Custom (w × h mm)"; landscape toggle | Done: A3 and a Custom… W x H in mm (50–2,000 mm) |
-| text-to-pdf | pdf.ts:247 | Fonts: Sans/Serif/Mono (Arimo/Tinos/Cousine) | bundled fonts | RELAX | Add the other bundled families (Noto Sans, Carlito, Caladea, Caveat…) | Left: needs per-tool code beyond the shared option changes |
-| markdown-to-pdf | pdf.ts:254 | Body font Sans/Serif only | preset | RELAX | Same list as text-to-pdf | Left: needs per-tool code beyond the shared option changes |
+| text-to-pdf | pdf.ts:247 | Fonts: Sans/Serif/Mono (Arimo/Tinos/Cousine) | bundled fonts | RELAX | Add the other bundled families (Noto Sans, Carlito, Caladea, Caveat…) | Already open: all three bundled families (Arimo, Tinos, Cousine) are offered; the others named aren't bundled |
+| markdown-to-pdf | pdf.ts:254 | Body font Sans/Serif only | preset | RELAX | Same list as text-to-pdf | Done: Monospace added, so all three bundled families; the others named aren't bundled |
 | text-to-pdf / markdown-to-pdf size, margin | pdf.ts:247, 254 | size 6–32 / 7–20 pt, margin 5–50 mm (soft) | hint | KEEP | soft | — |
 | markdown-to-pdf | lib/typeset.ts:25 | h4–h6 render as h3 | 3 heading styles | RELAX | Add h4–h6 styles | Done: h4, h5 and h6 have their own sizes |
 | markdown-to-pdf | lib/typeset.ts:8-12 | Inline **bold**, *italic*, `code` and links are flattened to plain text; images dropped to "[alt]"; links not clickable | Simple typesetter | RELAX | Carry inline runs (bold/italic) to `layoutText`, add link annotations with pdf-lib | Left: needs per-tool code beyond the shared option changes |
