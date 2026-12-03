@@ -2004,6 +2004,7 @@ const d: { [K in DictKey]?: string } = {
   "foot.product": "தயாரிப்பு",
   "foot.company": "நிறுவனம்",
   "foot.help": "உதவி",
+  "foot.tagline": "எல்லாக் கோப்புக் கருவிகளும், இயல்பாகவே தனிப்பட்டவை",
   "foot.legal": "சட்டம்",
   "foot.features": "அம்சங்கள்",
   "foot.security": "பாதுகாப்பு",

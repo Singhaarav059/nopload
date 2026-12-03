@@ -1172,6 +1172,7 @@ const d: { [K in DictKey]?: string } = {
   "foot.product": "Produk",
   "foot.company": "Syarikat",
   "foot.help": "Bantuan",
+  "foot.tagline": "Setiap alat fail, peribadi secara lalai",
   "foot.legal": "Undang-undang",
   "foot.features": "Ciri",
   "foot.security": "Keselamatan",

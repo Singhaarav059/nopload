@@ -1172,6 +1172,7 @@ const d: { [K in DictKey]?: string } = {
   "foot.product": "Produto",
   "foot.company": "Empresa",
   "foot.help": "Ajuda",
+  "foot.tagline": "Todas as ferramentas de arquivos, privadas por padrão",
   "foot.legal": "Jurídico",
   "foot.features": "Recursos",
   "foot.security": "Segurança",

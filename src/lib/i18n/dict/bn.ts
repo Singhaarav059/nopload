@@ -2004,6 +2004,7 @@ const d: { [K in DictKey]?: string } = {
   "foot.product": "প্রোডাক্ট",
   "foot.company": "কোম্পানি",
   "foot.help": "সাহায্য",
+  "foot.tagline": "ফাইলের সব টুল, ডিফল্টভাবেই প্রাইভেট",
   "foot.legal": "আইনি",
   "foot.features": "ফিচার",
   "foot.security": "নিরাপত্তা",

@@ -2378,6 +2378,7 @@ const en = {
   "foot.product": "Product",
   "foot.company": "Company",
   "foot.help": "Help",
+  "foot.tagline": "Every file tool, private by default",
   "foot.legal": "Legal",
   "foot.features": "Features",
   "foot.security": "Security",

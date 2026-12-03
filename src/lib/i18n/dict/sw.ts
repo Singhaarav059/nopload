@@ -1172,6 +1172,7 @@ const d: { [K in DictKey]?: string } = {
   "foot.product": "Bidhaa",
   "foot.company": "Kampuni",
   "foot.help": "Msaada",
+  "foot.tagline": "Kila zana ya faili, ya faragha tangu mwanzo",
   "foot.legal": "Kisheria",
   "foot.features": "Vipengele",
   "foot.security": "Usalama",

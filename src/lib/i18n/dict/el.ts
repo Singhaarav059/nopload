@@ -1172,6 +1172,7 @@ const d: { [K in DictKey]?: string } = {
   "foot.product": "Προϊόν",
   "foot.company": "Εταιρεία",
   "foot.help": "Βοήθεια",
+  "foot.tagline": "Κάθε εργαλείο αρχείων, ιδιωτικό από προεπιλογή",
   "foot.legal": "Νομικά",
   "foot.features": "Λειτουργίες",
   "foot.security": "Ασφάλεια",

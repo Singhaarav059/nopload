@@ -573,6 +573,7 @@ const d: { [K in DictKey]?: string } = {
   "foot.product": "제품",
   "foot.company": "회사",
   "foot.help": "도움말",
+  "foot.tagline": "모든 파일 도구, 기본적으로 비공개",
   "foot.legal": "법적 고지",
   "foot.features": "기능",
   "foot.security": "보안",

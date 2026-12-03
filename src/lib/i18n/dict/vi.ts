@@ -1172,6 +1172,7 @@ const d: { [K in DictKey]?: string } = {
   "foot.product": "Sản phẩm",
   "foot.company": "Công ty",
   "foot.help": "Trợ giúp",
+  "foot.tagline": "Mọi công cụ cho tệp, riêng tư theo mặc định",
   "foot.legal": "Pháp lý",
   "foot.features": "Tính năng",
   "foot.security": "Bảo mật",
