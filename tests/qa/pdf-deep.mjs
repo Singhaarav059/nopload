@@ -95,7 +95,10 @@ async function runOnce(ctx, fx, slug, files, change, { timeout = 90000, prepare 
     const until = Date.now() + 5000;
     while (!downloads.length && Date.now() < until) await page.waitForTimeout(100);
     if (!downloads.length) {
-      const [d] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }), (res.kind === "multi" ? h.icon("file-archive") : page.locator("main button.btn-primary").first()).click()]);
+      // A summary is shown on the page and saved with the download icon beside it.
+      const summary = await page.locator("main [data-summary]").count();
+      const save = res.kind === "multi" ? h.icon("file-archive") : summary ? h.icon("download", "main section") : page.locator("main button.btn-primary").first();
+      const [d] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }), save.click()]);
       if (!downloads.includes(d)) downloads.push(d);
     }
     const d = downloads.at(-1);
