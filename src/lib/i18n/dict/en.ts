@@ -2452,7 +2452,7 @@ const en = {
 
   // Info pages
   "feat.title": "Features",
-  "feat.subtitle": "Everything you can do with your PDFs, and how it works.",
+  "feat.subtitle": "Everything you can do with your files, and how it works.",
   "feat.f1t": "Your files stay on your device",
   "feat.f1b": "Merging, splitting, compressing, signing, redacting, OCR and most conversions run inside your browser. Nothing is uploaded.",
   "feat.f2t": "Real redaction",
@@ -2510,8 +2510,8 @@ const en = {
   "privacy.howPage": "Counted live by your browser since this page opened: requests to other sites and requests the browser blocked. Uploads are measured too once the offline cache is running.",
 
   "about.title": "About",
-  "about.b1": "{brand} is a set of PDF tools built around one idea: your documents are yours. Wherever the work can happen on your own device, it does.",
-  "about.b2": "It covers the everyday jobs, like merging, compressing, converting and signing, and the careful ones, like redaction, archiving and comparing versions.",
+  "about.b1": "{brand} is a set of tools for your files, built around one idea: your documents are yours. Wherever the work can happen on your own device, it does.",
+  "about.b2": "It works with PDFs, images, text, data, code and media. It covers the everyday jobs, like merging, compressing, converting and signing, and the careful ones, like redaction, archiving and comparing versions.",
   "about.b3": "Questions, ideas or something not working? Get in touch, or report the problem so it can be fixed.",
   "about.report": "Report a problem",
 

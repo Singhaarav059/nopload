@@ -51,7 +51,8 @@ function infoDescription(slug: Info, t: Dict) {
   if (slug === "privacy" || slug === "terms" || slug === "cookies") return LEGAL[slug].intro;
   if (slug === "about") return format(t["about.b1"], { brand: BRAND.name });
   if (slug === "licenses") return format(t["lic.subtitle"], { brand: BRAND.name });
-  const key = { features: "feat.subtitle", faq: "home.subtitle", security: "sec.subtitle", guide: "guide.subtitle" }[slug] as DictKey;
+  if (slug === "faq") return format(t["home.allSubtitle"], { n: TOOLS.length + KIT.length });
+  const key = { features: "feat.subtitle", security: "sec.subtitle", guide: "guide.subtitle" }[slug] as DictKey;
   return t[key];
 }
 
