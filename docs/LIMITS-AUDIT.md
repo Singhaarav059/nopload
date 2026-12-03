@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 58, Kept 2, Left 8, Not added (no new dependencies in this change) 4, Partly 9, — 56; C Already open 1, Done 138, Done for files 1, Left 1, Not added (no new dependencies in this change) 13, Partly 45, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 58, Kept 2, Left 8, Not added (no new dependencies in this change) 4, Partly 9, — 56; C Already open 1, Done 139, Done for files 1, Not added (no new dependencies in this change) 13, Partly 45, — 115.
 
 ## What changed for every tool
 
@@ -422,7 +422,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | Photo Editor screen | custom/PhotoEditor.tsx:185 | Quality 40–100 | arbitrary floor | RELAX | 10–100 (encoder accepts it) | Done: quality 10–100 |
 | Photo Editor screen | custom/PhotoEditor.tsx:15 | Crop ratios Free/1:1/4:5/3:2/4:3/16:9/9:16 | preset | RELAX | Add 2:3, 3:4, 21:9 and Custom ratio fields | Done: 2:3, 3:4 and 21:9 added, and your own width:height |
 | Photo Editor screen | custom/PhotoEditor.tsx:57 | Preview works on a ≤1400 px copy (export is full size) | speed | KEEP | correct design | — |
-| Photo Editor screen | custom/PhotoEditor.tsx | No text tool, no straighten angle | scope | RELAX | Add text and free-angle rotate (rotate-image code exists) | Left: this custom screen has its own controls, outside the shared Options |
+| Photo Editor screen | custom/PhotoEditor.tsx | No text tool, no straighten angle | scope | RELAX | Add text and free-angle rotate (rotate-image code exists) | Done: a Text tool (click to place; five fonts, size 8–2,000 px, colour, bold, outline) and Straighten, any angle from −45° to 45°, enlarged so no blank corners show; both are undone like the other steps |
 | Redact Image screen | custom/ImageRedact.tsx:107 | Pixelate/blur strength fixed (cell = box/14 or /10, min 6 px); rectangles only | simple | RELAX | Add a "Strength" slider driving `cell`; freehand/ellipse optional. Note: weak blur on small boxes can be reversible, so keep a floor (privacy) | Partly: a Strength slider (1–10) for pixelate and blur, never under 6 px cells or over 24 across; still rectangles only |
 
 ### 3. PDF extras (src/lib/kit/pdf.ts, lib/typeset.ts, custom/PdfSlideshow.tsx)

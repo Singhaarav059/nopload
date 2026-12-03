@@ -352,6 +352,44 @@ await suite(async ({ browser, test }) => {
     return "320 × 320 PNG";
   });
 
+  await test("kit: Photo Editor straightens and adds text", async () => {
+    await open(page, "/en/photo-editor");
+    // 400 × 300: left half black, right half white.
+    const png = await page.evaluate(async () => {
+      const c = new OffscreenCanvas(400, 300), x = c.getContext("2d");
+      x.fillStyle = "#fff"; x.fillRect(0, 0, 400, 300); x.fillStyle = "#000"; x.fillRect(0, 0, 200, 300);
+      return [...new Uint8Array(await (await c.convertToBlob({ type: "image/png" })).arrayBuffer())];
+    });
+    await page.locator("input[type=file]").first().setInputFiles({ name: "half.png", mimeType: "image/png", buffer: Buffer.from(png) });
+    await page.getByRole("tab", { name: "Text" }).click();
+    await page.getByLabel("Text", { exact: true }).fill("HELLO");
+    await page.getByLabel("Colour").fill("#ff0000");
+    const canvas = page.getByLabel("Photo preview");
+    const box = await canvas.boundingBox();
+    await canvas.click({ position: { x: box.width * 0.75, y: box.height * 0.5 } });
+    await page.getByRole("tab", { name: "Crop" }).click();
+    await page.getByLabel("Straighten (degrees) value").fill("10");
+    await page.getByRole("button", { name: "Apply straighten" }).click();
+    await page.getByLabel("Save as").selectOption("png");
+    await page.getByRole("button", { name: "Save photo" }).click();
+    const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 20000 }), page.getByRole("button", { name: /^Download/ }).first().click()]);
+    const out = readFileSync(await dl.path());
+    const px = await page.evaluate(async (bytes) => {
+      const bmp = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
+      const c = new OffscreenCanvas(bmp.width, bmp.height), x = c.getContext("2d"); x.drawImage(bmp, 0, 0);
+      const at = (u, v) => [...x.getImageData(u, v, 1, 1).data];
+      let red = 0;
+      const d = x.getImageData(0, 0, bmp.width, bmp.height).data;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 60 && d[i + 2] < 60) red++;
+      return { w: bmp.width, h: bmp.height, corners: [at(1, 1), at(bmp.width - 2, 1), at(1, bmp.height - 2), at(bmp.width - 2, bmp.height - 2)], red };
+    }, [...out]);
+    if (px.w !== 400 || px.h !== 300) throw new Error(`size ${px.w} × ${px.h}`);
+    // No blank (transparent) corners after straightening.
+    if (px.corners.some((c) => c[3] < 250)) throw new Error(`corners ${JSON.stringify(px.corners)}`);
+    if (px.red < 200) throw new Error(`${px.red} red pixels of text`);
+    return `400 × 300, no blank corners, ${px.red} red text pixels`;
+  });
+
   await test("kit: a file encrypted in segments opens again with its password", async () => {
     const plain = Buffer.alloc(2.5 * 1024 * 1024).map((_, i) => (i * 29) & 0xff);
     await open(page, "/en/encrypt-file");
