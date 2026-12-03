@@ -346,14 +346,19 @@ export const IMAGE_TOOLS: KitTool[] = [
     if (o.ring) { const w = (s * +o.rw) / 100; g.lineWidth = w * 2; g.strokeStyle = String(o.rc); g.stroke(); }
     return c;
   } }),
-  im({ slug: "screenshot-beautifier", name: "Screenshot Beautifier", desc: "Gradient backdrop, padding, rounded corners, shadow and a window bar", featured: true, keywords: "screenshot mockup frame tweet", out: "png", opts: [sel("bg", "Backdrop", [["sunset", "Sunset"], ["ocean", "Ocean"], ["candy", "Candy"], ["mint", "Mint"], ["night", "Night"], ["plain", "Plain colour"], ["none", "Transparent"]]), { ...col("bgc", "Colour", "#f1f5f9"), when: { key: "bg", is: ["plain"] } }, rg("pad", "Padding", 8, 0, 25, 0.5, "%"), rg("r", "Radius", 14, 0, 60, 1, "px"), rg("sh", "Shadow", 0.35, 0, 1, 0.05), sel("bar", "Window bar", [["mac", "macOS"], ["none", "None"], ["dark", "macOS dark"]]), own(sel("ratio", "Canvas", [["auto", "Fit"], ["16:9", "16:9"], ["1:1", "Square"], ["4:5", "4:5"]]), { kind: "text", placeholder: "W:H, like 3:2", default: "3:2" })], fn: (img, o) => {
+  im({ slug: "screenshot-beautifier", name: "Screenshot Beautifier", desc: "Gradient backdrop, padding, rounded corners, shadow and a window bar", featured: true, keywords: "screenshot mockup frame tweet", out: "png", opts: [sel("bg", "Backdrop", [["sunset", "Sunset"], ["ocean", "Ocean"], ["candy", "Candy"], ["mint", "Mint"], ["night", "Night"], ["two", "Your two colours"], ["plain", "Plain colour"], ["none", "Transparent"]]), { ...col("bgc", "Colour", "#f1f5f9"), when: { key: "bg", is: ["plain"] } }, { ...col("g1", "From", "#6366f1"), when: { key: "bg", is: ["two"] } }, { ...col("g2", "To", "#ec4899"), when: { key: "bg", is: ["two"] } }, { ...rg("ga", "Direction", 135, 0, 360, 1, "°"), when: { key: "bg", is: ["two"] } }, rg("pad", "Padding", 8, 0, 25, 0.5, "%"), rg("r", "Radius", 14, 0, 60, 1, "px"), rg("sh", "Shadow", 0.35, 0, 1, 0.05), sel("bar", "Window bar", [["mac", "macOS"], ["none", "None"], ["dark", "macOS dark"]]), own(sel("ratio", "Canvas", [["auto", "Fit"], ["16:9", "16:9"], ["9:16", "9:16 (stories)"], ["4:3", "4:3"], ["1:1", "Square"], ["4:5", "4:5"]]), { kind: "text", placeholder: "W:H, like 3:2", default: "3:2" })], fn: (img, o) => {
     const barH = o.bar === "none" ? 0 : Math.max(28, Math.round(img.width * 0.035)), iw = img.width, ih = img.height + barH;
     const p = (Math.max(iw, ih) * +o.pad) / 100;
     let W = iw + 2 * p, H = ih + 2 * p;
     if (o.ratio !== "auto") { const r = ratioOf(o.ratio); if (W / H > r) H = W / r; else W = H * r; }
     const c = canvas(W, H), g = ctx(c);
     const GR: Record<string, string[]> = { sunset: ["#ff9a8b", "#ff6a88", "#ff99ac"], ocean: ["#2193b0", "#6dd5ed", "#b4ecff"], candy: ["#a18cd1", "#fbc2eb", "#fad0c4"], mint: ["#84fab0", "#8fd3f4", "#e0f7fa"], night: ["#0f2027", "#203a43", "#2c5364"] };
-    if (GR[String(o.bg)]) { const gr = g.createLinearGradient(0, 0, W, H); GR[String(o.bg)].forEach((s, i, a) => gr.addColorStop(i / (a.length - 1), s)); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+    if (o.bg === "two") {
+      // A line through the centre at the chosen angle (0° = left to right), reaching the corners.
+      const a = (+o.ga * Math.PI) / 180, dx = Math.cos(a), dy = Math.sin(a), half = (Math.abs(W * dx) + Math.abs(H * dy)) / 2;
+      const gr = g.createLinearGradient(W / 2 - dx * half, H / 2 - dy * half, W / 2 + dx * half, H / 2 + dy * half);
+      gr.addColorStop(0, String(o.g1)); gr.addColorStop(1, String(o.g2)); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    } else if (GR[String(o.bg)]) { const gr = g.createLinearGradient(0, 0, W, H); GR[String(o.bg)].forEach((s, i, a) => gr.addColorStop(i / (a.length - 1), s)); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
     else if (o.bg === "plain") { g.fillStyle = String(o.bgc); g.fillRect(0, 0, W, H); }
     const x = (W - iw) / 2, y = (H - ih) / 2, r = +o.r;
     g.save(); g.shadowColor = `rgb(0 0 0 / ${o.sh})`; g.shadowBlur = Math.max(iw, ih) * 0.05; g.shadowOffsetY = Math.max(iw, ih) * 0.015; roundRect(g, x, y, iw, ih, r); g.fillStyle = o.bar === "dark" ? "#1f2937" : "#fff"; g.fill(); g.restore();
@@ -531,14 +536,28 @@ export const IMAGE_TOOLS: KitTool[] = [
     const html = `<link rel="icon" href="/favicon.ico" sizes="48x48">\n<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">\n<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">\n<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">\n<link rel="manifest" href="/site.webmanifest">\n<meta name="theme-color" content="${o.theme}">`;
     return { parts: [{ files: files0, zip: "favicons.zip" }, { text: html, lang: "html", name: "head.html" }] };
   } }),
-  raw({ slug: "app-icon-generator", name: "App Icon Generator", desc: "Every iOS and Android icon size from one 1024 px image", input: "file", accept: ACCEPT, opts: [sel("p", "Platforms", [["both", "iOS and Android"], ["ios", "iOS"], ["android", "Android"]]), col("bg", "Background (iOS can't be transparent)", "#ffffff")], run: async ({ files, o, progress }) => {
+  raw({ slug: "app-icon-generator", name: "App Icon Generator", desc: "Every iOS, Android, macOS and watchOS icon size from one 1024 px image", input: "file", accept: ACCEPT, opts: [tog("ios", "iOS", true), tog("android", "Android", true), tog("adaptive", "Android adaptive icon (foreground and background layers)", false), tog("macos", "macOS", false), tog("watchos", "watchOS", false), col("bg", "Background (iOS, watchOS and adaptive can't be transparent)", "#ffffff"), tx("extra", "Extra sizes (px, comma-separated)", "")], run: async ({ files, o, progress }) => {
+    const extra = String(o.extra ?? "").split(/[\s,;]+/).filter(Boolean).map(Number);
+    if (extra.some((n) => !Number.isInteger(n) || n < 8 || n > 4096)) return { error: "Extra sizes are whole numbers of pixels from 8 to 4096, like 64, 300." };
+    if (!o.ios && !o.android && !o.adaptive && !o.macos && !o.watchos && !extra.length) return { error: "Pick at least one platform, or type an extra size." };
     const img = await decode(files[0]), out: { name: string; blob: Blob }[] = [];
     const ios = [20, 29, 40, 58, 60, 76, 80, 87, 120, 152, 167, 180, 1024], android: [string, number][] = [["mipmap-mdpi", 48], ["mipmap-hdpi", 72], ["mipmap-xhdpi", 96], ["mipmap-xxhdpi", 144], ["mipmap-xxxhdpi", 192], ["playstore", 512]];
-    const mk = (s: number, flat: boolean) => { const c = canvas(s, s), g = ctx(c); if (flat) { g.fillStyle = String(o.bg); g.fillRect(0, 0, s, s); } const k = Math.max(s / img.width, s / img.height); g.drawImage(resample(img, img.width * k, img.height * k), (s - img.width * k) / 2, (s - img.height * k) / 2); return c; };
-    if (o.p !== "android") for (const s of ios) out.push({ name: `ios/AppIcon-${s}.png`, blob: await encode(mk(s, true), "png") });
-    progress(0.5);
-    if (o.p !== "ios") for (const [d, s] of android) out.push({ name: `android/${d}/ic_launcher.png`, blob: await encode(mk(s, false), "png") });
-    return { files: out, zip: "app-icons.zip", note: img.width < 1024 ? "Your image is smaller than 1024 px; the largest icons will be soft." : undefined };
+    // Adaptive layers are 108 dp; the part always shown is the middle 72 dp, so the picture fills 66 %.
+    const adaptive: [string, number][] = [["mipmap-mdpi", 108], ["mipmap-hdpi", 162], ["mipmap-xhdpi", 216], ["mipmap-xxhdpi", 324], ["mipmap-xxxhdpi", 432]];
+    const macos = [16, 32, 128, 256, 512], watchos = [48, 55, 58, 66, 80, 87, 88, 92, 100, 102, 108, 172, 196, 216, 234, 258, 1024];
+    const mk = (s: number, flat: boolean, fill = 1) => { const c = canvas(s, s), g = ctx(c); if (flat) { g.fillStyle = String(o.bg); g.fillRect(0, 0, s, s); } const k = fill === 1 ? Math.max(s / img.width, s / img.height) : Math.min((s * fill) / img.width, (s * fill) / img.height); g.drawImage(resample(img, img.width * k, img.height * k), (s - img.width * k) / 2, (s - img.height * k) / 2); return c; };
+    const plain = (s: number) => { const c = canvas(s, s), g = ctx(c); g.fillStyle = String(o.bg); g.fillRect(0, 0, s, s); return c; };
+    const jobs: [string, () => ReturnType<typeof canvas>][] = [];
+    if (o.ios) for (const s of ios) jobs.push([`ios/AppIcon-${s}.png`, () => mk(s, true)]);
+    if (o.android) for (const [d, s] of android) jobs.push([`android/${d}/ic_launcher.png`, () => mk(s, false)]);
+    if (o.adaptive) for (const [d, s] of adaptive) { jobs.push([`android/${d}/ic_launcher_foreground.png`, () => mk(s, false, 0.66)]); jobs.push([`android/${d}/ic_launcher_background.png`, () => plain(s)]); }
+    // The macOS iconset: each size at 1x and 2x (512@2x is the 1024 px one).
+    if (o.macos) for (const s of macos) for (const x of [1, 2]) jobs.push([`macos/icon_${s}x${s}${x === 2 ? "@2x" : ""}.png`, () => mk(s * x, false)]);
+    if (o.watchos) for (const s of watchos) jobs.push([`watchos/AppIcon-${s}.png`, () => mk(s, true)]);
+    for (const s of [...new Set(extra)]) jobs.push([`extra/icon-${s}.png`, () => mk(s, false)]);
+    for (let i = 0; i < jobs.length; i++) { out.push({ name: jobs[i][0], blob: await encode(jobs[i][1](), "png") }); progress((i + 1) / jobs.length); }
+    const largest = Math.max(...extra, o.ios || o.macos || o.watchos ? 1024 : 0, o.android ? 512 : 0, o.adaptive ? 432 : 0);
+    return { files: out, zip: "app-icons.zip", note: Math.min(img.width, img.height) < largest ? `Your image is smaller than ${largest} px; the largest icons will be soft.` : undefined };
   } }),
   raw({ slug: "placeholder-image", name: "Placeholder Image Generator", desc: "Dummy images of any size with dimensions or your text", input: "none", opts: [nm("w", "Width", 1200, 1, 8000, 1, "px"), nm("h", "Height", 630, 1, 8000, 1, "px"), col("bg", "Background", "#e2e8f0"), col("fg", "Text", "#64748b"), tx("t", "Text (empty = size)", ""), sel("fmt", "Format", [["png", "PNG"], ["jpeg", "JPG"], ["webp", "WebP"], ["svg", "SVG"]])], run: async ({ o }) => {
     const w = +o.w, h = +o.h, t = String(o.t) || `${w} × ${h}`, fs = Math.max(10, Math.min(w, h) / 8);

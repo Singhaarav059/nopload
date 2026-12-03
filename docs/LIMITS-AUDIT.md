@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 49, Kept 2, Left 22, Not added (no new dependencies in this change) 4, Partly 4, — 56; C Already open 1, Done 132, Left 9, Not added (no new dependencies in this change) 13, Partly 44, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 49, Kept 2, Left 22, Not added (no new dependencies in this change) 4, Partly 4, — 56; C Already open 1, Done 134, Left 7, Not added (no new dependencies in this change) 13, Partly 44, — 115.
 
 ## What changed for every tool
 
@@ -377,7 +377,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | rounded-corners r | images.ts:330 | 0–50 % | 50 % = ellipse | KEEP | Semantic | — |
 | circle-crop rw | images.ts:331 | ring 0–20 % | arbitrary | RELAX | typed up to 45 % | Done: Keep: the centre, an edge or a corner |
 | circle-crop | images.ts:332 | Always centre crop of the short side, no position | simple | RELAX | Add anchor (POS) or x/y offset | Done: Keep: the centre, an edge or a corner |
-| screenshot-beautifier | images.ts:337 | pad 0–25 %, radius 0–60 px, 5 gradient presets, canvas Fit/16:9/1:1/4:5 | presets | RELAX | radius typed up to 300; add custom 2-colour gradient (2 `col`), add Custom ratio and 9:16, 4:3 | Left: this custom screen has its own controls, outside the shared Options |
+| screenshot-beautifier | images.ts:337 | pad 0–25 %, radius 0–60 px, 5 gradient presets, canvas Fit/16:9/1:1/4:5 | presets | RELAX | radius typed up to 300; add custom 2-colour gradient (2 `col`), add Custom ratio and 9:16, 4:3 | Done: Your two colours with a direction, 9:16 and 4:3 canvases (and your own W:H); radius typed up to 600 px |
 | device-mockup | images.ts:352 | 4 generic frames; no real device models | drawn frames | KEEP | Design choice (real device art = asset licensing) | — |
 | image-shadow | images.ts:361 | blur 0–150, offset ±100, radius 0–100 px | arbitrary | RELAX | typed up to 1000 px each; op stays 0–1 | Partly: typed values stop at the slider's end where that end is a real bound (KitWorkspace typedRange) |
 | image-watermark | images.ts:363 | size 1–30 % of width, op 0.05–1, angle ±90, one fixed font (system-ui 700) | presets | RELAX | size typed up to 100 %; angle full ±180; add font select (bundled Noto/Arimo/Caveat…) with Custom family name; tile spacing option | Partly: the slider takes a typed value (S1); the rest needs per-tool code |
@@ -400,7 +400,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | gif-to-frames / gif-speed-changer | images.ts:205-206 | Needs ImageDecoder (Chromium only); Firefox/Safari error | Browser API | NEEDS-DEPENDENCY | `gifuct-js` (GIF) fallback; APNG via `upng-js` | Not added (no new dependencies in this change) |
 | gif-speed-changer speed | images.ts:484 | 0.1–5× | arbitrary | RELAX | typed up to 20× (delay floor of 20 ms already guards it) | Done: typed value beside the slider (S1) |
 | gif-speed-changer w | images.ts:484 | 0–1600 (soft) | hint | KEEP | soft | — |
-| app-icon-generator | images.ts:508 | Fixed iOS/Android size list; no watchOS/macOS/adaptive-icon foreground | preset | RELAX | Add macOS (16–1024 @1x/@2x), watchOS, Android adaptive foreground/background, and an "Extra sizes" field | Left: needs per-tool code beyond the shared option changes |
+| app-icon-generator | images.ts:508 | Fixed iOS/Android size list; no watchOS/macOS/adaptive-icon foreground | preset | RELAX | Add macOS (16–1024 @1x/@2x), watchOS, Android adaptive foreground/background, and an "Extra sizes" field | Done: iOS, Android, Android adaptive layers (foreground at 66 % and background), the macOS iconset, watchOS, and Extra sizes 8–4,096 px, in any mix |
 | placeholder-image | images.ts:515 | w/h 1–8000 (soft) | hint | KEEP | soft | — |
 | change-image-dpi | images.ts:146, 532 | JPG/PNG only (TIFF/WebP error); DPI 1–2400 (soft) | Header writers for JFIF/pHYs only | RELAX | 16-bit field allows up to 65535 → raise hint; TIFF via `utif2` (already a dep) | Done: the field no longer stops at max (S3) |
 | image-histogram | images.ts:556 | Computed on a ≤800 px-wide downsample | speed | KEEP | statistically fine | — |

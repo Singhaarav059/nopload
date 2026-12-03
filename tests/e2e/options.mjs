@@ -278,5 +278,27 @@ await suite(async ({ browser, test }) => {
     return "3 ranges, across the slice boundary too";
   });
 
+  await test("kit: app icons for macOS, adaptive Android layers and extra sizes", async () => {
+    await open(page, "/en/app-icon-generator");
+    await page.getByLabel("macOS", { exact: true }).check();
+    await page.getByLabel("Android adaptive icon (foreground and background layers)").check();
+    await page.getByLabel("iOS", { exact: true }).uncheck();
+    await page.locator("#opt-extra").fill("300, 64");
+    const png = await page.evaluate(async () => {
+      const c = new OffscreenCanvas(256, 256), x = c.getContext("2d"); x.fillStyle = "#0ea5e9"; x.fillRect(0, 0, 256, 256);
+      return [...new Uint8Array(await (await c.convertToBlob({ type: "image/png" })).arrayBuffer())];
+    });
+    await page.locator("input[type=file]").first().setInputFiles({ name: "icon.png", mimeType: "image/png", buffer: Buffer.from(png) });
+    const run = page.getByRole("button", { name: "Run", exact: true });
+    if (await run.isVisible().catch(() => false)) await run.click();
+    await page.getByRole("button", { name: "Download macos/icon_512x512@2x.png" }).waitFor({ timeout: 30000 });
+    const names = await page.getByRole("button", { name: /^Download / }).evaluateAll((b) => b.map((x) => x.getAttribute("aria-label")).filter(Boolean));
+    for (const want of ["android/mipmap-xxxhdpi/ic_launcher_foreground.png", "android/mipmap-mdpi/ic_launcher_background.png", "extra/icon-300.png", "extra/icon-64.png", "android/playstore/ic_launcher.png"]) {
+      if (!names.includes(`Download ${want}`)) throw new Error(`no ${want}`);
+    }
+    if (names.some((n) => n.includes("ios/"))) throw new Error("iOS icons made though turned off");
+    return `${names.length} icons`;
+  });
+
   await ctx.close();
 });
