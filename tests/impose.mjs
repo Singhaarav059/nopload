@@ -247,6 +247,12 @@ await test("header and footer: filled in on the chosen pages", async () => {
   ok(/minutes/.test(texts[1]) && /2 \/ 3/.test(texts[1]) && /3 \/ 3/.test(texts[2]), JSON.stringify(texts));
 });
 
+await test("header and footer: {page} counts from a start number, in a number style", async () => {
+  const [out] = await runTool("headerFooter", [asFile(await labelled(3), "minutes.pdf")], { hfHeader: "", hfFooter: "{page} of {pages}", hfAlign: "center", pageRange: "", hfSkipFirst: 0, fontSize: 10, color: "#000000", startAt: 4, numberStyle: "i" });
+  const texts = await pagesText(await bytesOf(out.blob));
+  ok(/iv of vi/.test(texts[0]) && /v of vi/.test(texts[1]) && /vi of vi/.test(texts[2]), JSON.stringify(texts));
+});
+
 await test("N-up: any count a sheet (6 and 16), on a custom paper size", async () => {
   const [six] = await im.nUp(asFile(await labelled(7)), { per: 6, paper: "a4" });
   const texts = await pagesText(await bytesOf(six.blob));

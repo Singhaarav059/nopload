@@ -241,6 +241,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
       return each(files, progress, (f) => headerFooter(f, {
         header: s(o.hfHeader), footer: s(o.hfFooter), align: s(o.hfAlign), font: s(o.font), fontSize: n(o.fontSize), color: s(o.color),
         margin: s(o.margin), pageRange: s(o.pageRange), skipFirst: n(o.hfSkipFirst),
+        startAt: o.startAt === undefined ? 1 : n(o.startAt), numberStyle: s(o.numberStyle) || "1",
       }), signal);
     }
     case "protect": {

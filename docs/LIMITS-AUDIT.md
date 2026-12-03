@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Already open 1, Done 127, Left 15, Not added (no new dependencies in this change) 13, Partly 43, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 36, Kept 1, Left 38, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Already open 1, Done 127, Left 15, Not added (no new dependencies in this change) 13, Partly 43, — 115.
 
 ## What changed for every tool
 
@@ -182,7 +182,7 @@ thumbnails) does **not** go through `fitScale`.
 | Tool / area | file:line | Limit as the user sees it | Why it exists (your best reading of the code) | Verdict | Suggested fix | Status |
 |---|---|---|---|---|---|---|
 | Page numbers / header-footer | src/lib/pdf/edit.ts:245 | The margin is one of 3 presets (small/normal/large). | Fixed table. | RELAX | WIP adds `marginOf()` that accepts mm. Still needed: tools.ts:395/449 (custom mm number field). run.ts already passes `s(o.margin)`. | Done: custom mm |
-| Header / footer | src/lib/pdf/edit.ts:375 | `{page}` is always the physical page number (i+1); there is no "start at" or number style, unlike Page numbers. | Simpler code path. | RELAX | Reuse `formatNumber(n, style)` and add `startAt`, so `{page}` = `startAt + i - skipFirst`. | Left: needs new options and strings |
+| Header / footer | src/lib/pdf/edit.ts:375 | `{page}` is always the physical page number (i+1); there is no "start at" or number style, unlike Page numbers. | Simpler code path. | RELAX | Reuse `formatNumber(n, style)` and add `startAt`, so `{page}` = `startAt + i - skipFirst`. | Done: Start at and Number style, as in Page numbers; {pages} is the last such number |
 | Header / footer | src/lib/pdf/edit.ts:166 + 211 | A header with a line break (or a non-Latin script outside the chosen family) is drawn as a **PNG image**, which is not selectable vector text. | `textLine` returns null for `\n`. | RELAX | Split on `\n` and call `drawLabel` per line, as the editor's text item does (edit.ts:584-589). | Left: drawing each line with drawLabel is a larger change |
 | Page numbers / header-footer | src/lib/pdf/edit.ts:339,373 | Font size is silently capped to 80% (numbers) or 40% (header) of the page height minus margins. | Keeps text on tiny pages. | KEEP | Only bites on very small pages. | — |
 | Bates | src/lib/pdf/edit.ts:320 | Bates digits are 1–12 (UI also 12). | Number padding. | KEEP | 12 digits covers a trillion pages. | — |

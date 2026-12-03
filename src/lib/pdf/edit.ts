@@ -288,6 +288,7 @@ export async function markLayer(
     await headerFooter(file, {
       header: s(o.hfHeader), footer: s(o.hfFooter), align: s(o.hfAlign), font: s(o.font), fontSize: n(o.fontSize), color: s(o.color),
       margin: s(o.margin), pageRange: s(o.pageRange), skipFirst: n(o.hfSkipFirst),
+      startAt: o.startAt === undefined ? 1 : n(o.startAt), numberStyle: s(o.numberStyle) || "1",
     }, onto);
   }
   // Only the page drawn on is kept, so the layer is small and renders as page 1.
@@ -362,7 +363,8 @@ export async function pageNumbers(
 // page, with {page}, {pages}, {filename} and {date} filled in.
 export async function headerFooter(
   file: File,
-  o: { header: string; footer: string; align: string; font?: string; fontSize: number; color: string; margin?: string; pageRange: string; skipFirst: number },
+  // {page} counts from `startAt` (1) in `numberStyle` (1, i, I, a, A); {pages} is the last such number.
+  o: { header: string; footer: string; align: string; font?: string; fontSize: number; color: string; margin?: string; pageRange: string; skipFirst: number; startAt?: number; numberStyle?: string },
   onto?: Onto,
 ): Promise<Output[]> {
   const doc = onto?.doc ?? (await loadPdf(file, file.name));
@@ -379,7 +381,8 @@ export async function headerFooter(
     const margin = marginOf(o.margin, vw, vh);
     const size = Math.min(o.fontSize, (vh - 2 * margin) * 0.4);
     const vx = anchor === "left" ? margin : anchor === "right" ? vw - margin : vw / 2;
-    const fill = (t: string) => t.replaceAll("{page}", String(i + 1)).replaceAll("{pages}", String(total));
+    const first = Number.isFinite(o.startAt) ? Math.max(0, Math.round(o.startAt!)) : 1, style = o.numberStyle || "1";
+    const fill = (t: string) => t.replaceAll("{page}", formatNumber(first + i, style)).replaceAll("{pages}", formatNumber(first + total - 1, style));
     const draw = (text: string, vy: number) => drawLabel(doc, page, family, fill(text), { vx, vy, size, color: o.color, anchor, maxWidth: vw - 2 * margin });
     if (header) await draw(header, vh - margin - size * 0.75);
     if (footer) await draw(footer, margin);

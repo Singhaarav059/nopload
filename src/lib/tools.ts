@@ -480,6 +480,9 @@ const ALL: Tool[] = [
       { key: "hfAlign", type: "select", choices: ["center", "left", "right"], default: "center" },
       { key: "pageRange", type: "text", default: "", placeholder: "all" },
       { key: "hfSkipFirst", type: "number", min: 0, max: 1e7, default: 0 },
+      // What {page} counts from and how it is written (the Page numbers strings).
+      { key: "startAt", type: "number", min: 0, max: 1e12, default: 1 },
+      { key: "numberStyle", type: "select", choices: ["1", "i", "I", "a", "A"], default: "1" },
       { key: "font", type: "select", choices: ["helvetica", "arimo", "tinos", "cousine", "noto"], default: "helvetica" },
       { key: "fontSize", type: "range", min: 6, max: 36, typedMin: 1, typedMax: 400, default: 10, unit: "pt" },
       { key: "color", type: "color", default: "#1f2937" },
