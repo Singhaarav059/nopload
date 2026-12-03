@@ -1,0 +1,5 @@
+{
+  "_comment": "Pages whose Content-Security-Policy may connect to other sites, and what connect-src adds for them. Only the HTTP client: it sends the request the user typed, to the address they typed, when they press Send. Every other page keeps connect-src 'self'. Read by next.config.ts and scripts/static-extras.mjs.",
+  "connectPages": ["/en/http-client"],
+  "connectSrc": "https: http://localhost:* http://127.0.0.1:*"
+}

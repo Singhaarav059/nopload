@@ -48,6 +48,7 @@ async function objects(doc: PdfDoc) {
 
 export const PDF_EXTRA_TOOLS: KitTool[] = [
   p({ slug: "pdf-viewer", name: "PDF Viewer", desc: "Open and read a PDF right here; it never leaves your device", featured: true, run: async ({ files }) => { const doc = await openPdf(await files[0].arrayBuffer()); const n = doc.numPages; void closePdf(doc); return { pdf: files[0], name: files[0].name, note: `${n} pages · ${bytes(files[0].size)}` }; } }),
+  p({ slug: "pdf-slideshow", name: "PDF Slideshow", desc: "Present a PDF full screen like slides: keys, clicks, auto-advance and a clock", keywords: "presentation present fullscreen slides deck", input: "none", custom: "slides" }),
   p({ slug: "pdf-to-text", name: "PDF to Text", desc: "All the text of a PDF, page by page, as plain text", featured: true, pdfTool: "ocr-pdf", opts: [tog("marks", "Mark page breaks", true)], run: async ({ files, o, progress }) => {
     const pages = await pageTexts(files[0], progress), text = pages.map((t, i) => (o.marks ? `--- Page ${i + 1} ---\n${t}` : t)).join("\n\n");
     const empty = pages.filter((t) => !t.trim()).length;

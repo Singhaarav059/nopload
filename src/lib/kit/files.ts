@@ -109,6 +109,7 @@ async function listZip(file: File): Promise<Entry[]> {
 const caseFn = (s: string, k: string) => (k === "lower" ? s.toLowerCase() : k === "upper" ? s.toUpperCase() : k === "kebab" ? s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") : k === "snake" ? s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") : k === "title" ? s.replace(/\b\w/g, (c) => c.toUpperCase()) : s);
 
 export const FILE_TOOLS: KitTool[] = [
+  f({ slug: "folder-inspector", name: "Folder Inspector", desc: "What's in a folder: sizes by type and subfolder, biggest files, duplicates", keywords: "directory disk usage space analyzer tree", input: "none", custom: "folder" }),
   f({ slug: "file-inspector", name: "File Inspector", desc: "What a file really is: type from its bytes, size, dates, encoding and hashes", featured: true, run: async ({ files, progress }) => {
     const rows: (string | number)[][] = []; let i = 0;
     for (const file of files) {

@@ -137,6 +137,25 @@ await suite(async ({ browser, test }) => {
   });
 
   // GitHub Pages and other hosts that ignore _headers: the meta copy alone.
+  // security-exceptions.json: the HTTP client alone may connect elsewhere,
+  // and only connect: images and scripts from other sites stay blocked.
+  await test("only the HTTP client may connect to another site", async () => {
+    const ctx = await browser.newContext();
+    const hits = await fakeOtherSite(ctx);
+    const page = await ctx.newPage();
+    try {
+      await page.goto(base + "/en/http-client", { waitUntil: "load" });
+      const open = await probe(page);
+      if (open.fetched !== "status 200" || open.image !== "failed" || open.script !== "failed") throw new Error(`http-client: ${JSON.stringify(open)}`);
+      await page.goto(base + "/en/json-formatter", { waitUntil: "load" });
+      const shut = await probe(page);
+      if (shut.fetched !== "failed") throw new Error(`json-formatter fetched: ${JSON.stringify(shut)}`);
+      return `http-client fetch ${open.fetched}, img/script blocked; json-formatter fetch blocked (${hits.length} hit)`;
+    } finally {
+      await ctx.close();
+    }
+  });
+
   await test("the meta tag alone blocks it on a host without headers", async () => {
     const ctx = await browser.newContext({ serviceWorkers: "block" });
     const hits = await fakeOtherSite(ctx);

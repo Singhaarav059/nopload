@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import securityHeaders from "./security-headers.json";
+import securityExceptions from "./security-exceptions.json";
 import pkg from "./package.json";
 import { releaseGaps } from "./src/lib/brand";
 
@@ -29,6 +30,12 @@ const withEval = securityHeaders.map((h) =>
   h.key === "Content-Security-Policy" ? { ...h, value: h.value.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'") } : h,
 );
 const evalCsp = withEval.filter((h) => h.key === "Content-Security-Policy");
+// The pages in security-exceptions.json (the HTTP client) may also connect to
+// the addresses it lists; every other page keeps connect-src 'self'.
+const openCsp = (process.env.NODE_ENV === "development" ? evalCsp : securityHeaders.filter((h) => h.key === "Content-Security-Policy")).map((h) => ({
+  ...h,
+  value: h.value.replace(/connect-src ([^;]*)/, `connect-src $1 ${securityExceptions.connectSrc}`),
+}));
 
 // Headers only the server build sends (a static host gets its own from
 // scripts/static-extras.mjs): no framing by other sites (the policy's
@@ -81,6 +88,7 @@ const nextConfig: NextConfig = {
             { source: "/api/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
             // Last, so it replaces the policy above (Next keeps the last value per header).
             { source: "/vendor/:build/libreoffice/:file*", headers: evalCsp },
+            ...securityExceptions.connectPages.map((source) => ({ source, headers: openCsp })),
             { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
           ];
         },

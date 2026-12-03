@@ -37,6 +37,11 @@ const CUSTOM: Record<string, React.LazyExoticComponent<React.ComponentType<{ too
   color: lazy(() => import("./custom/ColorPicker")),
   qrscan: lazy(() => import("./custom/QrScanner")),
   worldclock: lazy(() => import("./custom/Timers").then((m) => ({ default: m.WorldClock }))),
+  camera: lazy(() => import("./custom/WebcamPhoto")),
+  redact: lazy(() => import("./custom/ImageRedact")),
+  folder: lazy(() => import("./custom/FolderInspector")),
+  slides: lazy(() => import("./custom/PdfSlideshow")),
+  http: lazy(() => import("./custom/HttpClient")),
 };
 
 const defaults = (opts: Opt[] = []) => Object.fromEntries(opts.map((o) => [o.key, o.default])) as Vals;

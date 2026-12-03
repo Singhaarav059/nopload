@@ -36,15 +36,20 @@ import { fileURLToPath } from "node:url";
 const out = resolve(process.argv[2] ?? "out");
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const security = JSON.parse(readFileSync(join(root, "security-headers.json"), "utf8"));
+// Pages that may also connect to other sites (the HTTP client), and to what.
+const exceptions = JSON.parse(readFileSync(join(root, "security-exceptions.json"), "utf8"));
 
 // LibreOffice's glue (embind) builds functions from strings, which the
 // policy forbids. A worker's policy comes from its own response, so its
 // scripts, and nothing else, get a copy that allows eval (see next.config.ts).
 const csp = security.find((h) => h.key === "Content-Security-Policy")?.value;
 if (!csp) throw new Error("security-headers.json: no Content-Security-Policy");
+const openConnect = (policy) => policy.replace(/connect-src ([^;]*)/, `connect-src $1 ${exceptions.connectSrc}`);
 const rules = [
   ["/*", security.map((h) => `${h.key}: ${h.value}`)],
   ["/vendor/:build/libreoffice/*", ["! Content-Security-Policy", `Content-Security-Policy: ${csp.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'")}`]],
+  // The HTTP client sends what the user typed to the address they typed.
+  ...exceptions.connectPages.flatMap((p) => [p, `${p}.html`].map((path) => [path, ["! Content-Security-Policy", `Content-Security-Policy: ${openConnect(csp)}`]])),
   ["/sw.js", ["Cache-Control: no-cache"]],
   ["/sw-manifest.json", ["Cache-Control: no-cache"]],
   ["/_next/static/*", ["Cache-Control: public, max-age=31536000, immutable"]],
@@ -127,10 +132,11 @@ const urlOf = (file) => "/" + relative(out, file).split(sep).join("/");
 // The Content-Security-Policy as a <meta> tag too, first in every page's
 // <head>, for hosts that ignore _headers (GitHub Pages). Browsers ignore
 // frame-ancestors there, so it's left out; framing stays the header's job.
-const metaCsp = `<meta http-equiv="Content-Security-Policy" content="${csp.split(/;\s*/).filter((d) => !d.startsWith("frame-ancestors")).join("; ")}"/>`;
+const metaOf = (policy) => `<meta http-equiv="Content-Security-Policy" content="${policy.split(/;\s*/).filter((d) => !d.startsWith("frame-ancestors")).join("; ")}"/>`;
 const pages = walk(out).filter((f) => f.endsWith(".html"));
 for (const file of pages) {
   const html = readFileSync(file, "utf8");
+  const metaCsp = metaOf(exceptions.connectPages.includes(urlOf(file).replace(/\.html$/, "")) ? openConnect(csp) : csp);
   const head = html.match(/<head(?:\s[^>]*)?>/i) ?? html.match(/^<!doctype html>/i);
   const at = head ? head.index + head[0].length : 0;
   writeFileSync(file, html.slice(0, at) + metaCsp + html.slice(at));

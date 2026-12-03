@@ -77,6 +77,7 @@ export const MEDIA_TOOLS: KitTool[] = [
   // ---- Record
   me({ slug: "voice-recorder", name: "Voice Recorder", desc: "Record your voice in the browser and save it; nothing is uploaded", featured: true, input: "none", custom: "recorder" }),
   me({ slug: "screen-recorder", name: "Screen Recorder", desc: "Record your screen, a window or a tab, with optional microphone", featured: true, input: "none", custom: "recorder" }),
+  me({ slug: "webcam-photo", name: "Webcam Photo", desc: "Take photos with your camera, with a timer and mirror; they stay on your device", keywords: "selfie camera snapshot photo booth", input: "none", custom: "camera" }),
   me({ slug: "webcam-recorder", name: "Webcam Recorder", desc: "Record video from your camera, with a mirror preview", input: "none", custom: "recorder" }),
   me({ slug: "metronome", name: "Metronome", desc: "Accurate metronome with accents and tap tempo", input: "none", custom: "metronome" }),
   // ---- Audio edit
