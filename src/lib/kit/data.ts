@@ -1,4 +1,4 @@
-import { type KitTool, type Out, fmt, sel, tog, nm, tx, own } from "./types";
+import { type KitTool, type Out, fmt, sel, tog, nm, tx, own, jsonProblem } from "./types";
 import { table, toCsv, parseCsv, columnType, isNum, toNum, stats, numbersIn, type Table } from "./lib/csv";
 import { chart, histogram } from "./lib/chart";
 import { flatten } from "./developer";
@@ -42,7 +42,7 @@ export function cellText(v: unknown): string {
 }
 const tableOut = (t: Table, name = "data.csv"): Out => ({ parts: [{ table: { head: t.head, rows: t.rows } }, { text: toCsv([t.head, ...t.rows]), name }] });
 const colIndex = (t: Table, name: string) => { const i = t.head.findIndex((h) => h.toLowerCase() === name.trim().toLowerCase()); if (i >= 0) return i; const n = parseInt(name, 10); if (n >= 1 && n <= t.head.length) return n - 1; throw new Error(`No column "${name}". Columns: ${t.head.join(", ")}`); };
-const json = (s: string) => JSON.parse(s);
+const json = (s: string) => { try { return JSON.parse(s); } catch (e) { throw new Error(jsonProblem(e, s) ?? String(e)); } };
 // A flattened value as a cell: an empty {} or [] stays JSON, not "[object Object]".
 const cell = (v: unknown) => (v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v));
 
@@ -67,7 +67,7 @@ function inferSchema(v: unknown): unknown {
   }
   if (typeof v === "object") return { type: "object", properties: Object.fromEntries(Object.entries(v as object).map(([k, x]) => [k, inferSchema(x)])), required: Object.keys(v as object) };
   if (typeof v === "number") return { type: Number.isInteger(v) ? "integer" : "number" };
-  if (typeof v === "string") return /^\d{4}-\d{2}-\d{2}T/.test(v) ? { type: "string", format: "date-time" } : /^\d{4}-\d{2}-\d{2}$/.test(v) ? { type: "string", format: "date" } : /^[\w.+-]+@[\w-]+\.[\w.]+$/.test(v) ? { type: "string", format: "email" } : /^https?:\/\//.test(v) ? { type: "string", format: "uri" } : { type: "string" };
+  if (typeof v === "string") return /^\d{4}-\d{2}-\d{2}T/.test(v) ? { type: "string", format: "date-time" } : /^\d{4}-\d{2}-\d{2}$/.test(v) ? { type: "string", format: "date" } : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? { type: "string", format: "uuid" } : /^https?:\/\/\S+$/.test(v) ? { type: "string", format: "uri" } : /^[\w.+-]+@[\w-]+\.[\w.]+$/.test(v) ? { type: "string", format: "email" } : /^https?:\/\//.test(v) ? { type: "string", format: "uri" } : { type: "string" };
   return { type: typeof v };
 }
 function mergeSchema(a: Record<string, unknown>, b: Record<string, unknown>): Record<string, unknown> {
@@ -81,6 +81,14 @@ function mergeSchema(a: Record<string, unknown>, b: Record<string, unknown>): Re
   return { type: types.length === 1 ? types[0] : types };
 }
 
+type DiffOpts = { order?: boolean; ci?: boolean; num?: boolean };
+// Arrays compared as sets when order doesn't matter; strings without case; "36" equal to 36.
+function canon(v: unknown, o: DiffOpts): unknown {
+  if (Array.isArray(v)) { const m = v.map((x) => canon(x, o)); return o.order ? m.map((x) => JSON.stringify(x)).sort().map((x) => JSON.parse(x)) : m; }
+  if (v && typeof v === "object") return Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon((v as Record<string, unknown>)[k], o)]));
+  if (typeof v === "string") { if (o.num && v.trim() !== "" && Number.isFinite(+v)) return +v; return o.ci ? v.toLowerCase() : v; }
+  return v;
+}
 function jsonDiff(a: unknown, b: unknown, path = "$", out: (string | number)[][] = []) {
   if (JSON.stringify(a) === JSON.stringify(b)) return out;
   if (a && b && typeof a === "object" && typeof b === "object" && Array.isArray(a) === Array.isArray(b)) {
@@ -111,13 +119,10 @@ function tree(v: unknown, key?: string): string {
 const TREE_CSS = `<style>body{font:13.5px/1.6 ui-monospace,monospace;margin:0;padding:12px;color:#1d1d1b}details{margin-left:14px}summary{cursor:pointer;margin-left:-14px}.leaf{margin-left:14px}.k{color:#8250df}.s{color:#1a7f37}.n{color:#0550ae}.b{color:#cf222e}.m{color:#888}@media (prefers-color-scheme:dark){body{background:#1b1b1a;color:#eee}.k{color:#d2a8ff}.s{color:#7ee787}.n{color:#79c0ff}.b{color:#ff7b72}}</style>`;
 
 function jsonError(text: string, e: Error): Out {
-  const m = e.message.match(/position (\d+)/);
-  if (!m) return { error: e.message };
-  const pos = +m[1];
-  const before = text.slice(0, pos);
-  const line = before.split("\n").length, col = pos - before.lastIndexOf("\n");
-  const src = text.split("\n")[line - 1] ?? "";
-  return { error: `${e.message.replace(/ in JSON at position \d+.*/, "")} at line ${line}, column ${col}\n${src}\n${" ".repeat(Math.max(0, col - 1))}^` };
+  const msg = jsonProblem(e, text) ?? e.message, lc = msg.match(/line (\d+), column (\d+)/);
+  if (!lc) return { error: msg };
+  const src = (text.split("\n")[+lc[1] - 1] ?? "").slice(0, 200);
+  return { error: `${msg}\n\n${src}\n${" ".repeat(Math.max(0, Math.min(200, +lc[2] - 1)))}^` };
 }
 
 export const DATA_TOOLS: KitTool[] = [
@@ -134,15 +139,31 @@ export const DATA_TOOLS: KitTool[] = [
   c({ slug: "json-formatter", name: "JSON Formatter", desc: "Pretty-print JSON with clear errors when it's broken", sample: JSON_SAMPLE, featured: true, opts: [own(sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["t", "Tab"]]), { kind: "number", min: 0, max: 10, default: "3" })], run: ({ text, o }) => { try { return { text: JSON.stringify(json(text), null, o.ind === "t" ? "\t" : +o.ind), name: "data.json" }; } catch (e) { return jsonError(text, e as Error); } } }),
   c({ slug: "json-validator", name: "JSON Validator", desc: "Check JSON and point to the exact line and column of an error", sample: `{"name": "Ada", "age": 36,}`, run: ({ text }) => { try { const v = json(text); return { stats: [["Valid", "Yes ✓"], ["Type", Array.isArray(v) ? `array (${v.length})` : typeof v], ["Keys (top level)", v && typeof v === "object" ? Object.keys(v).length : 0], ["Size", `${new TextEncoder().encode(text).length} B`]] }; } catch (e) { return jsonError(text, e as Error); } } }),
   c({ slug: "json-viewer", name: "JSON Viewer", desc: "Browse JSON as a collapsible tree", sample: JSON_SAMPLE, run: ({ text }) => { try { return { html: TREE_CSS + tree(json(text)) }; } catch (e) { return jsonError(text, e as Error); } } }),
-  c({ slug: "json-schema", name: "JSON Schema Generator", desc: "Infer a JSON Schema from sample data", sample: JSON_SAMPLE, run: ({ text }) => ({ text: JSON.stringify({ $schema: "https://json-schema.org/draft/2020-12/schema", ...(inferSchema(json(text)) as object) }, null, 2), name: "schema.json" }) }),
-  c({ slug: "json-diff", name: "JSON Diff", desc: "Structural differences between two JSON documents", input: "two", sample: `{"name":"Ada","age":36,"tags":["a","b"],"city":"London"}`, sample2: `{"name":"Ada","age":37,"tags":["a"],"country":"UK"}`, run: ({ text, text2 }) => { const rows = jsonDiff(json(text), json(text2)); return { parts: [{ stats: [["Differences", rows.length], ["Added", rows.filter((r) => r[0] === "Added").length], ["Removed", rows.filter((r) => r[0] === "Removed").length], ["Changed", rows.filter((r) => r[0] === "Changed").length]] }, { table: { head: ["Change", "Path", "Before", "After"], rows } }] }; } }),
+  c({ slug: "json-schema", name: "JSON Schema Generator", desc: "Infer a JSON Schema from sample data: draft, required fields, formats and examples", sample: JSON_SAMPLE, opts: [sel("draft", "Draft", [["2020-12", "2020-12 (latest)"], ["07", "Draft 7 (widest support)"], ["04", "Draft 4"]]), sel("req", "Required fields", [["seen", "Fields present in every sample"], ["none", "None"]]), tog("formats", "Detect formats (email, date, URI, UUID)", true), tog("examples", "Add an example value to each field"), tog("strict", "No extra fields allowed (additionalProperties: false)"), tx("title", "Title", "")], run: ({ text, o }) => {
+    const ex = (v: unknown) => (v === null || typeof v !== "object" ? v : undefined);
+    const walk = (sc: unknown, sample: unknown): unknown => { if (!sc || typeof sc !== "object") return sc; const x = { ...(sc as Record<string, unknown>) }; if (!o.formats) delete x.format; if (o.examples && ex(sample) !== undefined) x.examples = [sample]; if (x.type === "object" && x.properties) { const props = x.properties as Record<string, unknown>; x.properties = Object.fromEntries(Object.entries(props).map(([k, v]) => [k, walk(v, sample && typeof sample === "object" ? (sample as Record<string, unknown>)[k] : undefined)])); if (o.req === "none") delete x.required; if (o.strict) x.additionalProperties = false; } if (x.type === "array" && x.items) x.items = walk(x.items, Array.isArray(sample) ? sample[0] : undefined); return x; };
+    const data = json(text), root = walk(inferSchema(data), data) as Record<string, unknown>;
+    const uri = o.draft === "2020-12" ? "https://json-schema.org/draft/2020-12/schema" : `http://json-schema.org/draft-${o.draft}/schema#`;
+    return { text: JSON.stringify({ $schema: uri, ...(o.title ? { title: String(o.title) } : {}), ...root }, null, 2), lang: "json", name: "schema.json" };
+  } }),
+  c({ slug: "json-diff", name: "JSON Diff", desc: "Structural differences between two JSON documents: added, removed and changed, by path", input: "two", inputLabel: "Before", input2Label: "After", sample: `{"name":"Ada","age":36,"tags":["a","b"],"city":"London"}`, sample2: `{"name":"Ada","age":"37","tags":["b","a"],"country":"UK"}`, opts: [tog("order", "Ignore the order of array items"), tog("ci", "Ignore upper/lower case in text"), tog("num", "Treat \"37\" and 37 as the same"), sel("show", "Show", [["all", "Every difference"], ["Added", "Only added"], ["Removed", "Only removed"], ["Changed", "Only changed"]])], run: ({ text, text2, o }) => { const op = { order: !!o.order, ci: !!o.ci, num: !!o.num }; const all = jsonDiff(canon(json(text), op), canon(json(text2), op)); const rows = o.show === "all" ? all : all.filter((r) => r[0] === o.show); if (!all.length) return { stats: [["Differences", "None: the two are the same"]] }; return { parts: [{ stats: [["Differences", all.length], ["Added", all.filter((r) => r[0] === "Added").length], ["Removed", all.filter((r) => r[0] === "Removed").length], ["Changed", all.filter((r) => r[0] === "Changed").length]] }, { table: { head: ["Change", "Path", "Before", "After"], rows }, csv: true }] }; } }),
   c({ slug: "csv-to-json", name: "CSV to JSON", desc: "Rows to an array of objects, with numbers typed", opts: [delimOpt, hdr, tog("types", "Detect numbers and booleans", true), sel("shape", "Shape", [["objects", "Array of objects"], ["arrays", "Array of arrays"], ["columns", "Object of columns"]])], run: ({ text, o }) => {
     const t = T(text, o);
     const val = (v: string) => !o.types ? v : v === "" ? null : isNum(v) && !/^0\d/.test(v.trim()) ? toNum(v) : /^(true|false)$/i.test(v) ? v.toLowerCase() === "true" : v;
     const out = o.shape === "arrays" ? [t.head, ...t.rows.map((r) => r.map(val))] : o.shape === "columns" ? Object.fromEntries(t.head.map((h, i) => [h, t.rows.map((r) => val(r[i]))])) : t.rows.map((r) => Object.fromEntries(t.head.map((h, i) => [h, val(r[i])])));
     return { text: JSON.stringify(out, null, 2), name: "data.json" };
   } }),
-  c({ slug: "json-to-csv", name: "JSON to CSV", desc: "An array of objects to CSV, nested fields flattened", sample: JSON_SAMPLE, opts: [own(sel("delim", "Delimiter", [[",", "Comma"], ["\t", "Tab"], [";", "Semicolon"]]), { kind: "text", placeholder: "Any character or text", default: ":" })], run: ({ text, o }) => { const rows = ([] as unknown[]).concat(json(text)).map((x) => (x && typeof x === "object" ? flatten(x) : { value: x })); const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))]; const t = { head: cols, rows: rows.map((r) => cols.map((k) => cell(r[k]))) }; return { parts: [{ table: t }, { text: toCsv([t.head, ...t.rows], String(o.delim)), name: "data.csv" }] }; } }),
+  c({ slug: "json-to-csv", name: "JSON to CSV", desc: "An array of objects to CSV, nested fields flattened, columns in the order you want", sample: JSON_SAMPLE, opts: [own(sel("delim", "Delimiter", [[",", "Comma"], ["\t", "Tab"], [";", "Semicolon"]]), { kind: "text", placeholder: "Any character or text", default: ":" }), tx("sep", "Nested field separator", "."), sel("arr", "Lists inside a record", [["flat", "One column per item (tags.0, tags.1)"], ["join", "Joined in one cell"], ["json", "As JSON in one cell"]]), { ...tx("joiner", "Join lists with", "; "), when: { key: "arr", is: ["join"] } }, tx("cols", "Columns (blank = all, in this order)", ""), tog("header", "Header row", true), tog("bom", "Excel-friendly (UTF-8 BOM)")], run: ({ text, o }) => {
+    const sep = String(o.sep) || ".";
+    const prep = (v: unknown): unknown => Array.isArray(v) ? (o.arr === "flat" ? v.map(prep) : o.arr === "join" ? v.map((x) => (x && typeof x === "object" ? JSON.stringify(x) : String(x))).join(String(o.joiner)) : JSON.stringify(v)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, prep(x)])) : v;
+    const data = json(text), list = Array.isArray(data) ? data : data && typeof data === "object" && Object.values(data).find(Array.isArray) ? (Object.values(data).find(Array.isArray) as unknown[]) : [data];
+    const rows = list.map((x) => (x && typeof x === "object" ? flatten(prep(x), "", {}, sep) : { value: x })).map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k.replace(/\[(\d+)\]/g, `${sep}$1`), v])));
+    const all = [...new Set(rows.flatMap((r) => Object.keys(r)))], want = String(o.cols).split(",").map((x) => x.trim()).filter(Boolean);
+    const missing = want.filter((k) => !all.includes(k)); if (missing.length) return { error: `No column called ${missing.map((m) => `“${m}”`).join(", ")}. Columns: ${all.slice(0, 20).join(", ")}${all.length > 20 ? "…" : ""}` };
+    const cols = want.length ? want : all, t = { head: cols, rows: rows.map((r) => cols.map((k) => cell(r[k]))) };
+    const csv = toCsv(o.header ? [t.head, ...t.rows] : t.rows, String(o.delim));
+    return { parts: [{ table: t }, { text: (o.bom ? "﻿" : "") + csv, name: "data.csv" }] };
+  } }),
   c({ slug: "csv-analyzer", name: "CSV Analyzer", desc: "Column types, fill rate, unique values, min, max and mean", opts: [delimOpt, hdr], run: ({ text, o }) => { const t = T(text, o); return { parts: [{ stats: [["Rows", t.rows.length], ["Columns", t.head.length], ["Empty cells", t.rows.flat().filter((x) => !x.trim()).length], ["Duplicate rows", t.rows.length - new Set(t.rows.map((r) => r.join("\u0001"))).size]] }, { table: { head: ["Column", "Type", "Filled", "Empty", "Unique", "Min", "Max", "Mean", "Median", "Most common"], rows: profile(t) } }] }; } }),
   c({ slug: "csv-cleaner", name: "CSV Cleaner", desc: "Trim spaces, drop empty and duplicate rows, tidy headers", opts: [delimOpt, tog("trim", "Trim cells", true), tog("empty", "Drop empty rows", true), tog("dupes", "Drop duplicate rows", true), tog("snake", "snake_case headers"), tog("emptyCols", "Drop empty columns")], run: ({ text, o }) => {
     const t = T(text, { ...o, header: true });
@@ -212,8 +233,8 @@ export const DATA_TOOLS: KitTool[] = [
       rows = [...rows].sort((a, b) => (num ? (toNum(a[i]) || 0) - (toNum(b[i]) || 0) : ty === "date" ? (dk(a[i]) < dk(b[i]) ? -1 : dk(a[i]) > dk(b[i]) ? 1 : 0) : coll.compare(a[i], b[i])) * (o.desc ? -1 : 1)); }
     return { parts: [{ stats: [["Rows kept", rows.length], ["Of", t.rows.length]] }, tableOut({ head: t.head, rows }, "filtered.csv")] };
   } }),
-  c({ slug: "tsv-to-csv", name: "TSV to CSV", desc: "Tab-separated to comma-separated", sample: "name\tcity\nAda\tLondon\nLin\tOslo, Norway", run: ({ text }) => ({ text: toCsv(parseCsv(text, "\t")), name: "data.csv" }) }),
-  c({ slug: "csv-to-tsv", name: "CSV to TSV", desc: "Comma-separated to tab-separated (pastes into spreadsheets)", run: ({ text }) => ({ text: toCsv(parseCsv(text, ","), "\t"), name: "data.tsv" }) }),
+  c({ slug: "tsv-to-csv", name: "TSV to CSV", desc: "Tab-separated to comma- or semicolon-separated, quoted properly", sample: "name\tcity\nAda\tLondon\nLin\tOslo, Norway", opts: [sel("to", "Separate with", [[",", "Commas"], [";", "Semicolons (European Excel)"]]), tog("all", "Quote every cell"), tog("trim", "Trim spaces in cells")], run: ({ text, o }) => { let r = parseCsv(text, "\t"); if (o.trim) r = r.map((x) => x.map((c) => c.trim())); const d = String(o.to); return { text: o.all ? r.map((x) => x.map((c) => `"${c.replace(/"/g, '""')}"`).join(d)).join("\n") : toCsv(r, d), name: "data.csv" }; } }),
+  c({ slug: "csv-to-tsv", name: "CSV to TSV", desc: "Comma-separated to tab-separated (pastes straight into spreadsheets)", sample: "name,city\nAda,London\nLin,\"Oslo, Norway\"", opts: [delimOpt, tog("trim", "Trim spaces in cells"), tog("flat", "Turn line breaks inside cells into spaces", true)], run: ({ text, o }) => { let r = parseCsv(text, String(o.delim) || undefined); if (o.trim) r = r.map((x) => x.map((c) => c.trim())); if (o.flat) r = r.map((x) => x.map((c) => c.replace(/\s*\r?\n\s*/g, " ").replace(/\t/g, " "))); return { text: toCsv(r, "\t"), name: "data.tsv" }; } }),
   c({ slug: "csv-delimiter-converter", name: "CSV Delimiter Converter", desc: "Switch between comma, semicolon, tab and pipe", opts: [delimOpt, sel("to", "Convert to", [[";", "Semicolon"], [",", "Comma"], ["\t", "Tab"], ["|", "Pipe"]])], run: ({ text, o }) => ({ text: toCsv(parseCsv(text, String(o.delim) || undefined), String(o.to)), name: "data.csv" }) }),
   c({ slug: "csv-validator", name: "CSV Validator", desc: "Find rows with the wrong number of columns and broken quotes", sample: "a,b,c\n1,2,3\n4,5\n6,\"7,8\n9,10,11", opts: [delimOpt], run: ({ text, o }) => {
     const rows = parseCsv(text, String(o.delim) || undefined);
@@ -234,32 +255,41 @@ export const DATA_TOOLS: KitTool[] = [
   } }),
   c({ slug: "csv-transpose", name: "CSV Transpose", desc: "Swap rows and columns", opts: [delimOpt], run: ({ text, o }) => { const r = parseCsv(text, String(o.delim) || undefined); const w = r.reduce((m, x) => Math.max(m, x.length), 0); return { text: toCsv(Array.from({ length: w }, (_, i) => r.map((x) => x[i] ?? ""))), name: "transposed.csv" }; } }),
   c({ slug: "csv-column-extractor", name: "CSV Column Extractor", desc: "Keep only the columns you name, in your order", opts: [delimOpt, tx("cols", "Columns", "name,city")], run: ({ text, o }) => { const t = T(text, { ...o, header: true }); const idx = String(o.cols).split(",").map((s) => colIndex(t, s)); return tableOut({ head: idx.map((i) => t.head[i]), rows: t.rows.map((r) => idx.map((i) => r[i])) }, "columns.csv"); } }),
-  c({ slug: "csv-merge-files", name: "Merge CSV Files", desc: "Stack several CSV files into one, matching columns by name", input: "files", accept: ".csv,.tsv,.txt", run: async ({ files }) => {
+  c({ slug: "csv-merge-files", name: "Merge CSV Files", desc: "Stack several CSV files into one, matching columns by name or position, with the source of each row", input: "files", accept: ".csv,.tsv,.txt", opts: [sel("match", "Match columns", [["name", "By header name"], ["pos", "By position (headers may differ)"]]), tog("src", "Add a column with the file name"), tog("dupes", "Drop duplicate rows"), sel("delim", "Save with", [[",", "Commas"], [";", "Semicolons"], ["\t", "Tabs"]])], run: async ({ files, o }) => {
+    if (files.length < 2) return { error: "Add two or more CSV files." };
     const ts = await Promise.all(files.map(async (f) => table(await f.text())));
-    const head = [...new Set(ts.flatMap((t) => t.head))];
-    const rows = ts.flatMap((t) => t.rows.map((r) => head.map((h) => r[t.head.indexOf(h)] ?? "")));
-    return { parts: [{ stats: [["Files", files.length], ["Rows", rows.length], ["Columns", head.length]] }, tableOut({ head, rows }, "merged.csv")] };
+    const head = o.match === "pos" ? ts[0].head.map((h, i) => h || `Column ${i + 1}`).concat(Array.from({ length: Math.max(0, ...ts.map((t) => t.head.length)) - ts[0].head.length }, (_, i) => `Column ${ts[0].head.length + i + 1}`)) : [...new Set(ts.flatMap((t) => t.head))];
+    let rows = ts.flatMap((t, fi) => t.rows.map((r) => [...(o.match === "pos" ? head.map((_, i) => r[i] ?? "") : head.map((h) => r[t.head.indexOf(h)] ?? "")), ...(o.src ? [files[fi].name] : [])]));
+    const before = rows.length; if (o.dupes) { const seen = new Set<string>(); rows = rows.filter((r) => { const k = JSON.stringify(o.src ? r.slice(0, -1) : r); if (seen.has(k)) return false; seen.add(k); return true; }); }
+    const H = o.src ? [...head, "Source file"] : head;
+    return { parts: [{ stats: [["Files", files.length], ["Rows", rows.length], ...(o.dupes ? [["Duplicates dropped", before - rows.length] as [string, number]] : []), ["Columns", H.length]] }, { table: { head: H, rows: rows.slice(0, 500) } }, { text: toCsv([H, ...rows], String(o.delim)), name: "merged.csv" }] };
   } }),
-  c({ slug: "csv-split-file", name: "Split CSV File", desc: "Cut a large CSV into parts with the header on each", input: "file", accept: ".csv,.tsv,.txt", opts: [nm("n", "Rows per file", 1000, 1)], run: async ({ files, o }) => {
-    const t = table(await files[0].text());
-    const size = Math.max(1, +o.n);
-    const base = files[0].name.replace(/\.\w+$/, "");
-    const parts = Array.from({ length: Math.ceil(t.rows.length / size) }, (_, i) => ({ name: `${base}-part${i + 1}.csv`, blob: new Blob([toCsv([t.head, ...t.rows.slice(i * size, (i + 1) * size)])], { type: "text/csv" }) }));
-    return { files: parts, zip: `${base}-parts.zip` };
+  c({ slug: "csv-split-file", name: "Split CSV File", desc: "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each", input: "file", accept: ".csv,.tsv,.txt", opts: [sel("by", "Split", [["rows", "Every N rows"], ["parts", "Into N equal files"], ["col", "By the value in a column"]]), { ...nm("n", "Rows per file", 1000, 1, 10000000), when: { key: "by", is: ["rows"] } }, { ...nm("k", "Number of files", 4, 2, 1000), when: { key: "by", is: ["parts"] } }, { ...tx("col", "Column", ""), when: { key: "by", is: ["col"] }, help: "Its name, or its number counting from 1." }, tog("header", "Header row on every file", true)], run: async ({ files, o }) => {
+    const t = table(await files[0].text()), base = files[0].name.replace(/\.\w+$/, ""), csv = (rows: string[][]) => new Blob([toCsv(o.header ? [t.head, ...rows] : rows)], { type: "text/csv" });
+    if (!t.rows.length) return { error: "That CSV has a header but no rows." };
+    let groups: [string, string[][]][];
+    if (o.by === "col") { const ci = /^\d+$/.test(String(o.col)) ? +o.col - 1 : t.head.indexOf(String(o.col)); if (ci < 0 || ci >= t.head.length) return { error: `No column “${o.col}”. Columns: ${t.head.join(", ")}` }; const m = new Map<string, string[][]>(); for (const r of t.rows) { const k = r[ci] ?? ""; if (!m.has(k)) m.set(k, []); m.get(k)!.push(r); } if (m.size > 2000) return { error: `That column has ${m.size} different values; pick one with fewer.` }; groups = [...m].map(([k, rows]) => [`${base}-${(k || "blank").replace(/[^\w.-]+/g, "_").slice(0, 60)}`, rows]); }
+    else { const size = o.by === "parts" ? Math.ceil(t.rows.length / Math.max(2, +o.k)) : Math.max(1, +o.n); groups = Array.from({ length: Math.ceil(t.rows.length / size) }, (_, i) => [`${base}-part${String(i + 1).padStart(String(Math.ceil(t.rows.length / size)).length, "0")}`, t.rows.slice(i * size, (i + 1) * size)]); }
+    return { parts: [{ stats: [["Files", groups.length], ["Rows", t.rows.length], ["Largest file", `${Math.max(...groups.map((g) => g[1].length))} rows`]] }, { files: groups.map(([n, rows]) => ({ name: `${n}.csv`, blob: csv(rows) })), zip: `${base}-split.zip` }] };
   } }),
-  c({ slug: "excel-to-csv", name: "Excel to CSV", desc: "Each sheet of an .xlsx file as CSV", input: "file", accept: ".xlsx", live: true, run: async ({ files }) => {
+  c({ slug: "excel-to-csv", name: "Excel to CSV", desc: "Sheets of an .xlsx file as CSV: all of them or one, with the delimiter and dates you choose", input: "file", accept: ".xlsx", live: true, opts: [tx("sheet", "Sheet (blank = every sheet)", ""), sel("delim", "Delimiter", [[",", "Comma"], [";", "Semicolon"], ["\t", "Tab"]]), tog("skipEmpty", "Skip empty sheets", true), tog("bom", "Excel-friendly (UTF-8 BOM)")], run: async ({ files, o }) => {
     const ExcelJS = (await import("exceljs")).default;
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(await files[0].arrayBuffer());
-    const out: { name: string; blob: Blob }[] = [];
+    try { await wb.xlsx.load(await files[0].arrayBuffer()); } catch { return { error: "That file couldn't be read as .xlsx. Old .xls files: open and save them as .xlsx first." }; }
+    const out: { name: string; blob: Blob }[] = [], names: string[] = [];
     let first: Table | null = null;
-    wb.eachSheet((ws) => {
+    const want = String(o.sheet ?? "").trim();
+    wb.eachSheet((ws, id) => {
+      names.push(ws.name);
+      if (want && ws.name.toLowerCase() !== want.toLowerCase() && String(id) !== want) return;
       const rows: string[][] = [];
-      ws.eachRow({ includeEmpty: false }, (row) => { const vals = Array.from((row.values as unknown[]).slice(1), cellText); /* Array.from: values is sparse where cells are empty */ rows.push(vals); });
+      ws.eachRow({ includeEmpty: false }, (row) => { rows.push(Array.from((row.values as unknown[]).slice(1), cellText)); /* Array.from: values is sparse where cells are empty */ });
+      if (!rows.length && o.skipEmpty) return;
       if (!first && rows.length) first = { head: rows[0], rows: rows.slice(1) };
-      out.push({ name: `${ws.name.replace(/[^\w.-]+/g, "_")}.csv`, blob: new Blob([toCsv(rows)], { type: "text/csv" }) });
+      out.push({ name: `${ws.name.replace(/[^\w.-]+/g, "_")}.csv`, blob: new Blob([(o.bom ? "﻿" : "") + toCsv(rows, String(o.delim))], { type: "text/csv" }) });
     });
-    return { parts: [...(first ? [{ table: first } as Out] : []), { files: out, zip: "sheets.zip" }] };
+    if (!out.length) return { error: want ? `No sheet called “${want}”. Sheets: ${names.join(", ")}` : "Every sheet is empty." };
+    return { parts: [{ stats: [["Sheets", `${out.length} of ${names.length}`]] }, ...(first ? [{ table: first } as Out] : []), out.length === 1 ? { text: await out[0].blob.text(), name: out[0].name } : { files: out, zip: "sheets.zip" }] };
   } }),
   c({ slug: "csv-to-excel", name: "CSV to Excel", desc: "Turn CSV into a formatted .xlsx with typed numbers", opts: [delimOpt, tx("sheet", "Sheet name", "Sheet1"), tog("bold", "Bold header and freeze it", true)], run: async ({ text, o }) => {
     const t = T(text, { ...o, header: true });
@@ -276,14 +306,34 @@ export const DATA_TOOLS: KitTool[] = [
   c({ slug: "statistics-calculator", name: "Statistics Calculator", desc: "Mean, median, mode, quartiles, variance and more for any list of numbers", sample: "12, 15, 15, 18, 21, 24, 24, 24, 30, 42", run: ({ text }) => { const s = stats(numbersIn(text)); if (!s) return { error: "Enter some numbers." }; return { parts: [{ stats: [["Count", s.n], ["Sum", fmt(s.sum, 6)], ["Mean", fmt(s.mean, 6)], ["Median", fmt(s.median, 6)], ["Mode", s.mode.length ? s.mode.map((x) => fmt(x, 6)).join(", ") : "None"], ["Min", fmt(s.min, 6)], ["Max", fmt(s.max, 6)], ["Range", fmt(s.range, 6)], ["Q1", fmt(s.q1, 6)], ["Q3", fmt(s.q3, 6)], ["IQR", fmt(s.q3 - s.q1, 6)], ["Std dev (sample)", fmt(s.sd, 6)], ["Std dev (population)", fmt(s.psd, 6)], ["Variance (sample)", fmt(s.variance, 6)], ["Geometric mean", s.sorted.every((x) => x > 0) ? fmt(Math.exp(s.sorted.reduce((a, x) => a + Math.log(x), 0) / s.n), 6) : "—"], ["Coefficient of variation", s.mean ? `${fmt((s.sd / s.mean) * 100, 2)}%` : "—"]] }, { svg: histogram(s.sorted, Math.min(12, Math.max(4, Math.round(Math.sqrt(s.n))))) }] }; } }),
   c({ slug: "standard-deviation", name: "Standard Deviation Calculator", desc: "Sample and population standard deviation, step by step", sample: "4, 8, 15, 16, 23, 42", run: ({ text }) => { const s = stats(numbersIn(text)); if (!s) return { error: "Enter some numbers." }; return { parts: [{ stats: [["Sample SD (s)", fmt(s.sd, 6)], ["Population SD (σ)", fmt(s.psd, 6)], ["Mean", fmt(s.mean, 6)], ["Sample variance", fmt(s.variance, 6)], ["Population variance", fmt(s.pvariance, 6)], ["Count", s.n]] }, { table: { head: ["x", "x − mean", "(x − mean)²"], rows: s.sorted.map((x) => [x, fmt(x - s.mean, 4), fmt((x - s.mean) ** 2, 4)]) } }] }; } }),
   c({ slug: "percentile-calculator", name: "Percentile Calculator", desc: "Any percentile of a data set, and a value's percentile rank", sample: "55 61 64 68 70 72 75 78 81 85 88 90 94", opts: [nm("p", "Percentile", 90, 0, 100), nm("v", "Percentile rank of value", 80)], run: ({ text, o }) => { const s = stats(numbersIn(text)); if (!s) return { error: "Enter some numbers." }; const rank = (s.sorted.filter((x) => x < +o.v).length + 0.5 * s.sorted.filter((x) => x === +o.v).length) / s.n * 100; return { parts: [{ stats: [[`P${o.p}`, fmt(s.q(+o.p / 100), 4)], [`Rank of ${o.v}`, `${fmt(rank, 1)}th`], ["P25", fmt(s.q1, 4)], ["P50 (median)", fmt(s.median, 4)], ["P75", fmt(s.q3, 4)]] }, { table: { head: ["Percentile", "Value"], rows: [1, 5, 10, 25, 50, 75, 90, 95, 99].map((p) => [`P${p}`, fmt(s.q(p / 100), 4)]) } }] }; } }),
-  c({ slug: "correlation-calculator", name: "Correlation and Regression", desc: "Pearson r, R² and the best-fit line for paired data", sample: "x,y\n1,2.1\n2,3.9\n3,6.2\n4,7.8\n5,10.1", opts: [delimOpt], run: ({ text, o }) => {
-    const t = T(text, { ...o, header: true });
-    const pts = t.rows.map((r) => [toNum(r[0]), toNum(r[1])]).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
-    const n = pts.length; if (n < 2) return { error: "Need at least two x,y pairs." };
-    const mx = pts.reduce((a, p) => a + p[0], 0) / n, my = pts.reduce((a, p) => a + p[1], 0) / n;
-    const sxy = pts.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0), sxx = pts.reduce((a, p) => a + (p[0] - mx) ** 2, 0), syy = pts.reduce((a, p) => a + (p[1] - my) ** 2, 0);
-    const r = sxy / Math.sqrt(sxx * syy), b = sxy / sxx, a = my - b * mx;
-    return { stats: [["Pearson r", fmt(r, 4)], ["R²", fmt(r * r, 4)], ["Slope", fmt(b, 6)], ["Intercept", fmt(a, 6)], ["Line", `y = ${fmt(b, 4)}x ${a < 0 ? "−" : "+"} ${fmt(Math.abs(a), 4)}`], ["Pairs", n]] };
+  c({ slug: "correlation-calculator", name: "Correlation and Regression", desc: "Pearson and Spearman correlation, R² and the best-fit line for any two columns, with a scatter chart", sample: "x,y\n1,2.1\n2,3.9\n3,6.2\n4,7.8\n5,10.1", opts: [delimOpt, tx("x", "X column (name or number)", "1"), tx("y", "Y column (name or number)", "2"), tog("header", "First row is a header", true), nm("dp", "Decimals", 4, 0, 12)], run: ({ text, o }) => {
+    const t = T(text, { ...o, header: o.header !== false });
+    const col = (v: unknown) => { const k = String(v ?? "").trim(); return /^\d+$/.test(k) ? +k - 1 : t.head.findIndex((h) => h.toLowerCase() === k.toLowerCase()); };
+    const xi = col(o.x), yi = col(o.y);
+    if (xi < 0 || yi < 0) return { error: `No column “${xi < 0 ? o.x : o.y}”. Columns: ${t.head.join(", ")}` };
+    const pts = t.rows.map((r) => [toNum(r[xi] ?? ""), toNum(r[yi] ?? "")]).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
+    const n = pts.length; if (n < 2) return { error: "Need at least two rows where both columns hold numbers." };
+    const dp = Math.round(+o.dp);
+    const pear = (P: number[][]) => { const mx = P.reduce((a, p) => a + p[0], 0) / n, my = P.reduce((a, p) => a + p[1], 0) / n; const sxy = P.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0), sxx = P.reduce((a, p) => a + (p[0] - mx) ** 2, 0), syy = P.reduce((a, p) => a + (p[1] - my) ** 2, 0); return { r: sxy / Math.sqrt(sxx * syy), b: sxy / sxx, a: my - (sxy / sxx) * mx, sxx, syy }; };
+    const rank = (v: number[]) => { const o2 = v.map((x, i) => [x, i]).sort((a, b) => a[0] - b[0]), r = new Array(v.length); for (let i = 0; i < o2.length;) { let j = i; while (j + 1 < o2.length && o2[j + 1][0] === o2[i][0]) j++; for (let k = i; k <= j; k++) r[o2[k][1]] = (i + j) / 2 + 1; i = j + 1; } return r as number[]; };
+    const P = pear(pts); if (!P.sxx || !P.syy) return { error: "One of the columns has the same value in every row, so there's nothing to correlate." };
+    const rx = rank(pts.map((p) => p[0])), ry = rank(pts.map((p) => p[1])), S = pear(rx.map((x, i) => [x, ry[i]]));
+    const strength = (r: number) => { const a = Math.abs(r); return `${a >= 0.9 ? "Very strong" : a >= 0.7 ? "Strong" : a >= 0.4 ? "Moderate" : a >= 0.2 ? "Weak" : "Little or no"} ${r >= 0 ? "positive" : "negative"}`; };
+    const tStat = P.r * Math.sqrt((n - 2) / Math.max(1e-12, 1 - P.r * P.r));
+    const xs = pts.map((p) => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs), W = 640, H = 400, pad = 48, ys = pts.map((p) => p[1]), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const sx = (x: number) => pad + ((x - x0) / (x1 - x0 || 1)) * (W - 2 * pad), sy = (y: number) => H - pad - ((y - y0) / (y1 - y0 || 1)) * (H - 2 * pad);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="system-ui,sans-serif" font-size="12"><rect width="100%" height="100%" fill="#fff"/><line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="#999"/><line x1="${pad}" y1="${pad}" x2="${pad}" y2="${H - pad}" stroke="#999"/>${pts.slice(0, 5000).map((p) => `<circle cx="${sx(p[0]).toFixed(1)}" cy="${sy(p[1]).toFixed(1)}" r="3.5" fill="#4f46e5" fill-opacity=".7"/>`).join("")}<line x1="${sx(x0)}" y1="${sy(P.a + P.b * x0)}" x2="${sx(x1)}" y2="${sy(P.a + P.b * x1)}" stroke="#e11d48" stroke-width="2"/><text x="${W / 2}" y="${H - 12}" text-anchor="middle" fill="#444">${(t.head[xi] ?? "x").replace(/[<&]/g, "")}</text><text x="14" y="${H / 2}" text-anchor="middle" fill="#444" transform="rotate(-90 14 ${H / 2})">${(t.head[yi] ?? "y").replace(/[<&]/g, "")}</text></svg>`;
+    return { parts: [{ stats: [["Pearson r", fmt(P.r, dp)], ["Strength", strength(P.r)], ["R²", fmt(P.r * P.r, dp)], ["Spearman ρ (ranks)", fmt(S.r, dp)], ["Slope", fmt(P.b, dp + 2)], ["Intercept", fmt(P.a, dp + 2)], ["Line", `y = ${fmt(P.b, dp)}x ${P.a < 0 ? "−" : "+"} ${fmt(Math.abs(P.a), dp)}`], ["t statistic", fmt(tStat, 3)], ["Pairs", n]] }, { svg, name: "scatter.svg" }] };
   } }),
-  c({ slug: "frequency-table", name: "Frequency Table", desc: "Count how often each value appears in a column or list", sample: "red\nblue\nred\ngreen\nblue\nred", opts: [tog("ci", "Ignore case", true)], run: ({ text, o }) => { const f = new Map<string, number>(); const items = text.split(/\r?\n|,/).map((x) => x.trim()).filter(Boolean); for (const x of items) { const k = o.ci ? x.toLowerCase() : x; f.set(k, (f.get(k) ?? 0) + 1); } const rows = [...f].sort((a, b) => b[1] - a[1]); return { parts: [{ table: { head: ["Value", "Count", "Share"], rows: rows.map(([k, n]) => [k, n, `${fmt((n / items.length) * 100, 1)}%`]) } }, { svg: chart("bar", rows.slice(0, 30).map((r) => r[0]), [{ name: "Count", values: rows.slice(0, 30).map((r) => r[1]) }]) }] }; } }),
+  c({ slug: "frequency-table", name: "Frequency Table", desc: "Count how often each value appears, with shares, a running total and a chart", sample: "red\nblue\nred\ngreen\nblue\nred", opts: [sel("split", "Items are separated by", [["lines", "New lines and commas"], ["line", "New lines only"], ["words", "Spaces (count words)"]]), tog("ci", "Ignore case", true), tog("trim", "Ignore spaces and punctuation around items", true), sel("sort", "Order", [["count", "Most common first"], ["az", "A to Z"], ["first", "As they first appear"]]), nm("top", "Show at most (0 = all)", 0, 0, 100000), sel("chart", "Chart", [["bar", "Bars"], ["pie", "Pie"], ["none", "None"]])], run: ({ text, o }) => {
+    const parts0 = o.split === "words" ? text.split(/\s+/) : o.split === "line" ? text.split(/\r?\n/) : text.split(/\r?\n|,/);
+    const items = parts0.map((x) => (o.trim ? x.trim().replace(/^[\p{P}\s]+|[\p{P}\s]+$/gu, "") : x)).filter((x) => x.trim());
+    if (!items.length) return { error: "Paste a list of values first." };
+    const f = new Map<string, number>(); for (const x of items) { const k = o.ci ? x.toLowerCase() : x; f.set(k, (f.get(k) ?? 0) + 1); }
+    let rows = [...f]; if (o.sort === "count") rows.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); else if (o.sort === "az") rows.sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
+    if (+o.top > 0) rows = rows.slice(0, +o.top);
+    let run = 0; const tableRows = rows.map(([k, n]) => { run += n; return [k, n, `${fmt((n / items.length) * 100, 1)}%`, `${fmt((run / items.length) * 100, 1)}%`]; });
+    const shown = rows.slice(0, 30);
+    return { parts: [{ stats: [["Items", items.length], ["Different values", f.size], ["Most common", `${[...f].sort((a, b) => b[1] - a[1])[0][0]} (${[...f].sort((a, b) => b[1] - a[1])[0][1]})`]] }, { table: { head: ["Value", "Count", "Share", "Running total"], rows: tableRows }, csv: true }, ...(o.chart === "none" ? [] : [{ svg: chart(o.chart === "pie" ? "pie" : "bar", shown.map((r) => r[0]), [{ name: "Count", values: shown.map((r) => r[1]) }]), name: "frequency.svg" } as Out])] };
+  } }),
 ];

@@ -2,7 +2,8 @@
 // from a fixed, colour-blind-safe palette so charts read the same everywhere.
 
 export const PALETTE = ["#6b4eff", "#ff7a59", "#18a999", "#f2b134", "#e0559a", "#3a86ff", "#8d6e63", "#5c6b73"];
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+// Characters XML forbids (controls, lone surrogates) dropped, so the SVG always parses.
+const esc = (s: string) => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const nice = (max: number) => { if (max <= 0) return 1; const p = 10 ** Math.floor(Math.log10(max)); return Math.ceil(max / p / (max / p > 5 ? 2 : 1)) * p * (max / p > 5 ? 2 : 1); };
 const short = (n: number) => Math.abs(n) >= 1e9 ? `${+(n / 1e9).toFixed(1)}B` : Math.abs(n) >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : Math.abs(n) >= 1e3 ? `${+(n / 1e3).toFixed(1)}k` : `${+n.toFixed(2)}`;
 

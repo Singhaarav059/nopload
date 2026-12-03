@@ -132,39 +132,39 @@ Shared fixes that every kit tool gets: settings panel beside the work (sticky on
 
 | Tool | Options | Status | Notes |
 |---|---|---|---|
-| csv-studio | custom: csv | todo |  |
-| json-studio | 2 | todo |  |
-| json-formatter | 1 | todo |  |
-| json-validator | 0 | todo |  |
-| json-viewer | 0 | todo |  |
-| json-schema | 0 | todo |  |
-| json-diff | 0 | todo |  |
-| csv-to-json | 4 | todo |  |
-| json-to-csv | 1 | todo |  |
-| csv-analyzer | 2 | todo |  |
-| csv-cleaner | 6 | todo |  |
-| csv-chart | 8 | todo |  |
-| csv-duplicates | 3 | todo |  |
-| csv-missing | 3 | todo |  |
-| csv-split-column | 5 | todo |  |
-| csv-merge-columns | 5 | todo |  |
-| csv-sort-filter | 6 | todo |  |
-| tsv-to-csv | 0 | todo |  |
-| csv-to-tsv | 0 | todo |  |
-| csv-delimiter-converter | 2 | todo |  |
-| csv-validator | 1 | todo |  |
-| csv-formatter | 2 | todo |  |
-| csv-transpose | 1 | todo |  |
-| csv-column-extractor | 2 | todo |  |
-| csv-merge-files | 0 | todo |  |
-| csv-split-file | 1 | todo |  |
-| excel-to-csv | 0 | todo |  |
-| csv-to-excel | 3 | todo |  |
-| statistics-calculator | 0 | todo |  |
-| standard-deviation | 0 | todo |  |
-| percentile-calculator | 2 | todo |  |
-| correlation-calculator | 1 | todo |  |
-| frequency-table | 1 | todo |  |
+| csv-studio | custom: csv | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| json-studio | 2 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| json-formatter | 1 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| json-validator | 0 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| json-viewer | 0 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| json-schema | 0 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| json-diff | 0 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| csv-to-json | 4 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| json-to-csv | 1 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| csv-analyzer | 2 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| csv-cleaner | 6 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| csv-chart | 8 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| csv-duplicates | 3 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| csv-missing | 3 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| csv-split-column | 5 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| csv-merge-columns | 5 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| csv-sort-filter | 6 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| tsv-to-csv | 0 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| csv-to-tsv | 0 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| csv-delimiter-converter | 2 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| csv-validator | 1 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| csv-formatter | 2 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| csv-transpose | 1 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| csv-column-extractor | 2 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| csv-merge-files | 0 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| csv-split-file | 1 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| excel-to-csv | 0 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| csv-to-excel | 3 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| statistics-calculator | 0 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| standard-deviation | 0 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| percentile-calculator | 2 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| correlation-calculator | 1 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
+| frequency-table | 1 | done | JSON diff/schema/to-CSV options, CSV merge/split modes, Excel sheet pick, frequency, Spearman+scatter, CSV Studio undo; harness 432 clean |
 
 ## developer (106)
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Download, FileUp, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, FileUp, Plus, Search, Trash2, Undo2, X } from "lucide-react";
 import { columnType, isNum, stats, table as parseTable, toCsv, toNum, type Table } from "@/lib/kit/lib/csv";
 import { fmt } from "@/lib/kit/types";
 import { clearHandoff, peekHandoff } from "../handoff";
@@ -33,7 +33,11 @@ export default function CsvStudio() {
   // A CSV or JSON dropped on "Drop anything" opens instead of the sample.
   const [first] = useState(() => { const h = peekHandoff(); return h?.text ? { text: h.text, name: h.files[0]?.name ?? "data" } : { text: SAMPLE, name: "data" }; });
   useEffect(() => clearHandoff(), []);
-  const [data, setData] = useState<Table>(() => load(first.text, true));
+  const [data, setDataRaw] = useState<Table>(() => load(first.text, true));
+  // Every change to the table can be stepped back (up to 50).
+  const [past, setPast] = useState<Table[]>([]);
+  const setData = (next: Table) => { setPast((p) => [...p.slice(-49), data]); setDataRaw(next); };
+  const undo = () => { if (!past.length) return; setDataRaw(past[past.length - 1]); setPast(past.slice(0, -1)); setMsg("Undone."); };
   const [name, setName] = useState(first.name.replace(/\.\w+$/, ""));
   const [header, setHeader] = useState(true);
   const [raw, setRaw] = useState<string | null>(first.text);
@@ -46,7 +50,11 @@ export default function CsvStudio() {
   const [msg, setMsg] = useState("");
   const [paste, setPaste] = useState<string | null>(null);
 
-  const open = (text: string, n = "data") => { setRaw(text); setName(n.replace(/\.\w+$/, "")); setData(load(text, header)); setSort(null); setQ(""); setShow(PAGE); setFocus(0); setMsg(""); };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName)) { e.preventDefault(); undo(); } };
+    addEventListener("keydown", k); return () => removeEventListener("keydown", k);
+  });
+  const open = (text: string, n = "data") => { setRaw(text); setName(n.replace(/\.\w+$/, "")); setDataRaw(load(text, header)); setPast([]); setSort(null); setQ(""); setShow(PAGE); setFocus(0); setMsg(""); };
   const onFiles = async (f?: File | null) => { if (f) open(await f.text(), f.name); };
 
   const types = useMemo(() => data.head.map((_, i) => columnType(data.rows.slice(0, 2000).map((r) => r[i] ?? ""))), [data]);
@@ -171,6 +179,7 @@ export default function CsvStudio() {
       </div>
       <div className="flex flex-wrap items-center gap-2 text-[14px]">
         <button type="button" className="btn" onClick={addRow}><Plus size={16} />Add row</button>
+        <button type="button" className="btn" onClick={undo} disabled={!past.length} title="Ctrl+Z / ⌘Z"><Undo2 size={16} />Undo{past.length ? ` (${past.length})` : ""}</button>
         {actions.map(([label, f]) => <button key={label} type="button" className="pill h-9 px-3" onClick={f}>{label}</button>)}
         <span className="text-muted">Double-click a cell, or select it and press Enter, to edit it.</span>
       </div>
