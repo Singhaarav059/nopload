@@ -201,6 +201,8 @@
   .desk-picks { animation-delay: 220ms; }
 }
 @keyframes desk-in { from { opacity: 0; translate: 0 14px; } }
+/* The installed app opens already there (as app.css's other entrances). */
+:root[data-app] :is(.hero-copy > *, .desk-drop, .desk-picks, .tp-main > header > *, .tp-work) { animation: none; }
 @media (max-width: 760px) {
   .tp .tp-about { grid-template-columns: minmax(0, 1fr); }
   .tp-main { padding-top: 16px; }

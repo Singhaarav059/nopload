@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { FileText, Plus, X } from "lucide-react";
 import { useI18n } from "./I18n";
@@ -61,7 +62,9 @@ export function OpenFab() {
           if (list.length) setFiles(list);
         }}
       />
-      {files && (
+      {/* At the page's root, so nothing on the page (the hero's stacking, its
+          entrance animation) can draw over the sheet. */}
+      {files && createPortal(
         <div className="app-sheet-wrap" data-phone>
           <button type="button" aria-label={t("nav.close")} className="app-sheet-scrim" onClick={close} tabIndex={-1} />
           <div ref={sheet} role="dialog" aria-modal aria-label={t("app.pickTool")} data-fab-sheet className="app-sheet">
@@ -93,7 +96,8 @@ export function OpenFab() {
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

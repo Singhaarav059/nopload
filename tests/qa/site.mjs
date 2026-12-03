@@ -41,6 +41,10 @@ async function axe(page, tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]) {
     // Scroll-driven reveal animations leave text half-faded until it has been on screen.
     for (let y = 0; y < document.body.scrollHeight; y += 600) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); }
     window.scrollTo(0, 0);
+    // Entrance animations (the install banner fades in after 0.9 s) run to
+    // their end first: contrast is measured as it rests, not half-faded.
+    const ends = document.getAnimations().filter((a) => a.effect?.getComputedTiming?.().endTime !== Infinity).map((a) => a.finished.catch(() => {}));
+    await Promise.race([Promise.all(ends), new Promise((r) => setTimeout(r, 3000))]);
     // The contrast checker's preview shows the colours being checked, failing ones included, on purpose.
     const r = await window.axe.run({ exclude: [[".checker"]] }, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"] });
     return r.violations.map((v) => ({ id: v.id, impact: v.impact, n: v.nodes.length, sample: v.nodes[0]?.target?.join(" ") }));
