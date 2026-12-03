@@ -676,29 +676,50 @@ export const IMAGE_TOOLS: KitTool[] = [
     const out = canvas(x1 - x0 + 1, y1 - y0 + 1); ctx(out).drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height); return out;
   } }),
   // ---- Combine, split, layout
-  raw({ slug: "combine-images", name: "Combine Images", desc: "Join images side by side or stacked, with gaps and alignment", featured: true, keywords: "merge stitch join images", input: "files", accept: ACCEPT, opts: [sel("dir", "Direction", [["h", "Side by side"], ["v", "Stacked"], ["g", "Grid"]]), { ...nm("cols", "Columns", 2, 1, 100), when: { key: "dir", is: ["g"] } }, sel("fitto", "Match", [["none", "Keep sizes"], ["h", "Same height (side by side, grid)"], ["w", "Same width (stacked)"]]), rg("gap", "Gap", 0, 0, 200, 1, "px"), col("bg", "Background", "#ffffff"), ...imgFmt("Save as", "png")], run: async ({ files, o }) => {
+  raw({ slug: "combine-images", name: "Combine Images", desc: "Join images side by side, stacked or in a grid, with gaps, a border, alignment and labels", featured: true, keywords: "merge stitch join images", input: "files", accept: ACCEPT, opts: [
+    sel("dir", "Direction", [["h", "Side by side"], ["v", "Stacked"], ["g", "Grid"]]), { ...nm("cols", "Columns", 2, 1, 100), when: { key: "dir", is: ["g"] } },
+    sel("fitto", "Match", [["none", "Keep sizes"], ["h", "Same height (side by side, grid)"], ["w", "Same width (stacked)"]]),
+    { ...sel("align", "Line up", [["center", "Middle"], ["start", "Top / left"], ["end", "Bottom / right"]]), help: "Where a smaller picture sits beside bigger ones." },
+    rg("gap", "Gap", 0, 0, 200, 1, "px"), rg("pad", "Border around", 0, 0, 400, 1, "px"),
+    col("bg", "Background", "#ffffff"), { ...tog("clear", "See-through background"), help: "Kept in PNG, WebP, AVIF and the other formats with transparency. JPG and BMP get the background colour." },
+    sel("label", "Labels", [["none", "None"], ["name", "File names"], ["num", "Numbers"], ["both", "Number and file name"]]),
+    { ...nm("lsize", "Label size", 18, 8, 200, 1, "px"), when: { key: "label", is: ["name", "num", "both"] } }, { ...col("lcol", "Label colour", "#374151"), when: { key: "label", is: ["name", "num", "both"] } },
+    ...imgFmt("Save as", "png"),
+  ], run: async ({ files, o }) => {
     if (files.length < 2) return { error: "Add two or more images." };
     let imgs: Src[] = await Promise.all(files.map(decode));
-    const h = o.dir === "h", gap = +o.gap;
-    if (o.dir === "g") {
-      // Rows of `cols` pictures, each row as tall as its tallest, centred in their cells.
-      if (o.fitto === "h" || o.fitto === "w") { const tgt = o.fitto === "h" ? Math.min(...imgs.map((i) => i.height)) : Math.min(...imgs.map((i) => i.width)); imgs = imgs.map((i) => (o.fitto === "h" ? resample(i, (i.width * tgt) / i.height, tgt) : resample(i, tgt, (i.height * tgt) / i.width))); }
-      const cols = Math.max(1, Math.min(imgs.length, Math.round(+o.cols) || 2)), rows: Src[][] = [];
-      for (let i = 0; i < imgs.length; i += cols) rows.push(imgs.slice(i, i + cols));
-      const cw = Array.from({ length: cols }, (_, k) => Math.max(...rows.map((r) => r[k]?.width ?? 0)));
-      const rh = rows.map((r) => Math.max(...r.map((i) => i.height)));
-      const W = cw.reduce((a, x) => a + x, 0) + gap * (cols - 1), H = rh.reduce((a, x) => a + x, 0) + gap * (rows.length - 1);
-      const c = canvas(W, H), g = ctx(c); g.fillStyle = String(o.bg); g.fillRect(0, 0, W, H);
-      let y = 0;
-      rows.forEach((r, ri) => { let x = 0; r.forEach((i, k) => { g.drawImage(i, x + (cw[k] - i.width) / 2, y + (rh[ri] - i.height) / 2); x += cw[k] + gap; }); y += rh[ri] + gap; });
-      return { image: await encode(c, o.fmt as Fmt, num(o.q, 0.92), true, encFrom(o)), name: `combined.${extOf(o.fmt as Fmt)}` };
-    }
-    if (o.fitto === "h" || (o.fitto === "w")) { const tgt = o.fitto === "h" ? Math.min(...imgs.map((i) => i.height)) : Math.min(...imgs.map((i) => i.width)); imgs = imgs.map((i) => (o.fitto === "h" ? resample(i, (i.width * tgt) / i.height, tgt) : resample(i, tgt, (i.height * tgt) / i.width))); }
-    const W = h ? imgs.reduce((a, i) => a + i.width, 0) + gap * (imgs.length - 1) : Math.max(...imgs.map((i) => i.width));
-    const H = h ? Math.max(...imgs.map((i) => i.height)) : imgs.reduce((a, i) => a + i.height, 0) + gap * (imgs.length - 1);
-    const c = canvas(W, H), g = ctx(c); g.fillStyle = String(o.bg); g.fillRect(0, 0, W, H);
-    let p = 0; for (const i of imgs) { if (h) { g.drawImage(i, p, (H - i.height) / 2); p += i.width + gap; } else { g.drawImage(i, (W - i.width) / 2, p); p += i.height + gap; } }
-    return { image: await encode(c, o.fmt as Fmt, num(o.q, 0.92), true, encFrom(o)), name: `combined.${extOf(o.fmt as Fmt)}` };
+    if (o.fitto === "h" || o.fitto === "w") { const tgt = o.fitto === "h" ? Math.min(...imgs.map((i) => i.height)) : Math.min(...imgs.map((i) => i.width)); imgs = imgs.map((i) => (o.fitto === "h" ? resample(i, (i.width * tgt) / i.height, tgt) : resample(i, tgt, (i.height * tgt) / i.width))); }
+    // One layout for all three: rows of `cols` pictures (side by side is one row, stacked one column),
+    // each column as wide as its widest and each row as tall as its tallest, plus a label strip.
+    const n = imgs.length, gap = num(o.gap, 0), pad = num(o.pad, 0), a = o.align === "start" ? 0 : o.align === "end" ? 1 : 0.5;
+    const cols = o.dir === "h" ? n : o.dir === "v" ? 1 : Math.max(1, Math.min(n, Math.round(+o.cols) || 2));
+    const lab = String(o.label || "none"), fs = num(o.lsize, 18), L = lab === "none" ? 0 : Math.round(fs * 1.6);
+    const rows: Src[][] = [];
+    for (let i = 0; i < n; i += cols) rows.push(imgs.slice(i, i + cols));
+    const cw = Array.from({ length: cols }, (_, k) => Math.max(...rows.map((r) => r[k]?.width ?? 0)));
+    const rh = rows.map((r) => Math.max(...r.map((i) => i.height)));
+    const W = 2 * pad + cw.reduce((s, x) => s + x, 0) + gap * (cols - 1), H = 2 * pad + rh.reduce((s, x) => s + x + L, 0) + gap * (rows.length - 1);
+    const f = o.fmt as Fmt, alpha = !!IMAGE_FORMATS[f as ImageFormatId]?.alpha, see = !!o.clear && alpha;
+    const c = canvas(W, H), g = ctx(c);
+    if (!see) { g.fillStyle = String(o.bg); g.fillRect(0, 0, W, H); }
+    g.font = `${fs}px ${FONT}`; g.fillStyle = String(o.lcol || "#374151"); g.textAlign = "center"; g.textBaseline = "middle";
+    let y = pad;
+    rows.forEach((r, ri) => {
+      let x = pad;
+      r.forEach((im, k) => {
+        g.drawImage(im, x + (cw[k] - im.width) * a, y + (rh[ri] - im.height) * a);
+        if (L) {
+          const i = ri * cols + k, base = files[i].name.replace(/\.[^.]+$/, "");
+          let t = lab === "num" ? String(i + 1) : lab === "both" ? `${i + 1}. ${base}` : base;
+          while (g.measureText(t).width > cw[k] && t.length > 2) t = t.slice(0, -2) + "…";
+          g.fillText(t, x + cw[k] / 2, y + rh[ri] + L / 2);
+        }
+        x += cw[k] + gap;
+      });
+      y += rh[ri] + L + gap;
+    });
+    const note = `${n} pictures · ${W} × ${H} px${o.clear && !alpha ? ` · ${IMAGE_FORMATS[f as ImageFormatId]?.label ?? f} has no transparency, so the background is ${o.bg}` : ""}`;
+    return { image: await encode(c, f, num(o.q, 0.92), true, encFrom(o)), name: `combined.${extOf(f)}`, note };
   } }),
   raw({ slug: "photo-collage", name: "Photo Collage Maker", desc: "A collage from several photos: grid, one big photo with the rest beside or below, a row, a column, or a mosaic that keeps every photo whole", keywords: "collage layout template grid mosaic", input: "files", accept: ACCEPT, opts: [
     sel("layout", "Layout", [["grid", "Grid"], ["big-left", "One big, the rest beside it"], ["big-top", "One big, the rest below"], ["row", "One row"], ["column", "One column"], ["mosaic", "Mosaic (no cropping)"]]),
@@ -752,11 +773,52 @@ export const IMAGE_TOOLS: KitTool[] = [
     const f = (o.fmt as Fmt) || "jpeg";
     return { image: await encode(c, f, num(o.q, 0.92), true, encFrom(o)), name: `collage.${extOf(f)}`, note: `${n} photo${n === 1 ? "" : "s"} · ${Math.round(W)} × ${Math.round(H)} px` };
   } }),
-  raw({ slug: "contact-sheet", name: "Contact Sheet", desc: "Thumbnails of many images with file names, on one page", input: "files", accept: ACCEPT, opts: [nm("cols", "Columns", 5, 1, 12), nm("thumb", "Thumbnail size", 240, 60, 800, 1, "px"), tog("names", "Show file names", true)], run: async ({ files, o, progress }) => {
-    const cols = +o.cols, T = +o.thumb, lab = o.names ? 22 : 0, gap = 16, rows = Math.ceil(files.length / cols);
-    const c = canvas(cols * (T + gap) + gap, rows * (T + lab + gap) + gap), g = ctx(c); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.font = `12px ${FONT}`; g.fillStyle = "#374151"; g.textAlign = "center";
-    for (let i = 0; i < files.length; i++) { const im0 = await decode(files[i]), s = Math.min(T / im0.width, T / im0.height), w = im0.width * s, h = im0.height * s, x = gap + (i % cols) * (T + gap), y = gap + Math.floor(i / cols) * (T + lab + gap); g.drawImage(resample(im0, w, h), x + (T - w) / 2, y + (T - h) / 2); if (o.names) { let n = files[i].name; while (g.measureText(n).width > T && n.length > 4) n = n.slice(0, -4) + "…"; g.fillText(n, x + T / 2, y + T + 16); } progress((i + 1) / files.length); }
-    return { image: await encode(c, "jpeg", 0.9), name: "contact-sheet.jpg" };
+  raw({ slug: "contact-sheet", name: "Contact Sheet", desc: "Thumbnails of many images with file names, on one page or as a PDF", input: "files", accept: ACCEPT, opts: [
+    nm("cols", "Columns", 5, 1, 12), nm("thumb", "Thumbnail size", 240, 60, 800, 1, "px"),
+    { ...sel("fit", "Thumbnails", [["contain", "Whole picture"], ["cover", "Fill the square (crops)"]]) },
+    tog("names", "Show file names", true), { ...tog("info", "Also show pixel size and file size"), when: { key: "names", is: [true] } },
+    tx("title", "Title (top of the sheet)", ""),
+    { ...nm("perpage", "Rows per sheet (0 = all on one)", 0, 0, 50), help: "Long sets split into several sheets (a ZIP, or pages of one PDF)." },
+    col("bg", "Background", "#ffffff"), col("fg", "Text colour", "#374151"),
+    ...imgFmt("Save as", "jpeg", [["pdf", "PDF (one sheet per page)"]]),
+  ], run: async ({ files, o, progress }) => {
+    if (!files.length) return { error: "Add some images." };
+    const cols = Math.max(1, Math.round(+o.cols)), T = Math.max(1, Math.round(+o.thumb)), info = !!o.names && !!o.info, lab = o.names ? (info ? 40 : 22) : 0, gap = 16;
+    const title = String(o.title || "").trim(), top = title ? 48 : 0, total = Math.ceil(files.length / cols), per = Math.round(+o.perpage) > 0 ? Math.round(+o.perpage) : total;
+    const sheets: Cv[] = [];
+    for (let s = 0; s < Math.ceil(total / per); s++) {
+      const rows = Math.min(per, total - s * per), c = canvas(cols * (T + gap) + gap, top + rows * (T + lab + gap) + gap), g = ctx(c);
+      g.fillStyle = String(o.bg); g.fillRect(0, 0, c.width, c.height); g.fillStyle = String(o.fg);
+      if (title) { g.font = `600 22px ${FONT}`; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(Math.ceil(total / per) > 1 ? `${title} (${s + 1})` : title, gap, gap + 16); }
+      g.textAlign = "center"; g.textBaseline = "alphabetic";
+      for (let r = 0; r < rows * cols; r++) {
+        const i = s * per * cols + r;
+        if (i >= files.length) break;
+        const im0 = await decode(files[i]), x = gap + (r % cols) * (T + gap), y = top + gap + Math.floor(r / cols) * (T + lab + gap);
+        if (o.fit === "cover") { const k = Math.max(T / im0.width, T / im0.height), sw = T / k, sh = T / k; g.drawImage(resample(im0, im0.width * k, im0.height * k), ((im0.width - sw) / 2) * k, ((im0.height - sh) / 2) * k, T, T, x, y, T, T); }
+        else { const k = Math.min(T / im0.width, T / im0.height), w = im0.width * k, h = im0.height * k; g.drawImage(resample(im0, w, h), x + (T - w) / 2, y + (T - h) / 2); }
+        if (o.names) {
+          g.font = `12px ${FONT}`;
+          let nmx = files[i].name; while (g.measureText(nmx).width > T && nmx.length > 4) nmx = nmx.slice(0, -4) + "…";
+          g.fillText(nmx, x + T / 2, y + T + 16);
+          if (info) { g.font = `11px ${FONT}`; g.globalAlpha = 0.7; g.fillText(`${im0.width} × ${im0.height} · ${bytes(files[i].size)}`, x + T / 2, y + T + 32); g.globalAlpha = 1; }
+        }
+        im0.close?.();
+        progress((i + 1) / files.length);
+      }
+      sheets.push(c);
+    }
+    const note = `${files.length} picture${files.length === 1 ? "" : "s"} on ${sheets.length} sheet${sheets.length === 1 ? "" : "s"}`;
+    if (o.fmt === "pdf") {
+      const { PDFDocument } = await import("pdf-lib");
+      const doc = await PDFDocument.create();
+      for (const c of sheets) { const jpg = await doc.embedJpg(new Uint8Array(await (await encode(c, "jpeg", 0.9)).arrayBuffer())); doc.addPage([c.width * 0.75, c.height * 0.75]).drawImage(jpg, { x: 0, y: 0, width: c.width * 0.75, height: c.height * 0.75 }); }
+      doc.setTitle(title || "Contact sheet");
+      return { pdf: new Blob([(await doc.save()) as BlobPart], { type: "application/pdf" }), name: "contact-sheet.pdf", note };
+    }
+    const f = o.fmt as Fmt, ext = extOf(f), blobs = await Promise.all(sheets.map((c) => encode(c, f, num(o.q, 0.9), true, encFrom(o))));
+    if (blobs.length === 1) return { image: blobs[0], name: `contact-sheet.${ext}`, note };
+    return { files: blobs.map((blob, i) => ({ name: `contact-sheet-${String(i + 1).padStart(String(blobs.length).length, "0")}.${ext}`, blob })), zip: "contact-sheets.zip", note };
   } }),
   raw({ slug: "split-image", name: "Split Image into Grid", desc: "Cut an image into tiles: a grid, tiles of an exact pixel size, or an Instagram carousel (square or 4:5) that swipes as one panorama", featured: true, keywords: "instagram grid carousel tiles slice panorama", input: "file", accept: ACCEPT, opts: [
     sel("by", "Split by", [["grid", "Columns and rows"], ["size", "Tile size in pixels"], ["carousel", "Instagram carousel (panorama)"]]),
@@ -792,12 +854,70 @@ export const IMAGE_TOOLS: KitTool[] = [
     }
     return { files: out, zip: "tiles.zip", note: o.by === "carousel" ? `${out.length} slides: post them in order and they swipe as one picture.` : `${out.length} tiles${o.by === "grid" && R === 1 ? ". Instagram grids post from the last tile to the first." : ""}` };
   } }),
-  raw({ slug: "sprite-sheet-generator", name: "Sprite Sheet Generator", desc: "Pack icons or frames into one sprite sheet, with CSS", input: "files", accept: ACCEPT, opts: [nm("cols", "Columns (0 = auto)", 0, 0, 50), nm("pad", "Padding", 2, 0, 50, 1, "px"), tx("prefix", "CSS class prefix", "sprite")], run: async ({ files, o }) => {
-    const imgs = await Promise.all(files.map(decode)), cw = Math.max(...imgs.map((i) => i.width)) + 2 * +o.pad, ch = Math.max(...imgs.map((i) => i.height)) + 2 * +o.pad, cols = +o.cols || Math.ceil(Math.sqrt(imgs.length)), rows = Math.ceil(imgs.length / cols);
-    const c = canvas(cols * cw, rows * ch), g = ctx(c), css: string[] = [`.${o.prefix} { background-image: url(sprite.png); background-repeat: no-repeat; display: inline-block; }`];
-    imgs.forEach((im0, i) => { const x = (i % cols) * cw + +o.pad, y = Math.floor(i / cols) * ch + +o.pad; g.drawImage(im0, x, y); css.push(`.${o.prefix}-${files[i].name.replace(/\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9]+/g, "-")} { width: ${im0.width}px; height: ${im0.height}px; background-position: -${x}px -${y}px; }`); });
-    const png = await encode(c, "png");
-    return { parts: [{ image: png, name: "sprite.png" }, { text: css.join("\n"), lang: "css", name: "sprite.css" }] };
+  raw({ slug: "sprite-sheet-generator", name: "Sprite Sheet Generator", desc: "Pack icons or frames into one sprite sheet, with CSS and a JSON atlas for game engines", keywords: "texture atlas packer phaser pixi css sprites", input: "files", accept: ACCEPT, opts: [
+    sel("layout", "Layout", [["grid", "Grid"], ["pack", "Packed tight (mixed sizes)"], ["row", "One row"], ["col", "One column"]]),
+    { ...nm("cols", "Columns (0 = auto)", 0, 0, 50), when: { key: "layout", is: ["grid"] } },
+    { ...nm("pad", "Padding", 2, 0, 50, 1, "px"), help: "Space around each sprite, so neighbours don't bleed in when scaled." },
+    { ...tog("trim", "Trim see-through edges"), help: "Saves space. The JSON keeps where each sprite sat in its original, so game engines place it right; the CSS uses the trimmed size." },
+    { ...tog("pow2", "Sheet size a power of two (512, 1024 …)"), help: "Some game engines and older graphics cards need it." },
+    { ...sel("retina", "Pictures are", [["1", "Normal size"], ["2", "@2x (CSS shows them at half size)"], ["3", "@3x (CSS shows them at a third)"]]), help: "For sharp icons on high-density screens." },
+    tx("prefix", "CSS class prefix", "sprite"),
+    sel("data", "Also make", [["both", "CSS and JSON atlas"], ["css", "CSS"], ["json", "JSON atlas (Phaser, PixiJS, TexturePacker hash)"]]),
+    ...imgFmt("Save as", "png"),
+  ], run: async ({ files, o }) => {
+    if (!files.length) return { error: "Add some images." };
+    const pad = Math.max(0, num(o.pad, 2)), f = o.fmt as Fmt, ext = extOf(f), sheet = `sprite.${ext}`;
+    type S = { name: string; cls: string; img: Src; sx: number; sy: number; w: number; h: number; ow: number; oh: number; x: number; y: number };
+    const used = new Map<string, number>();
+    const sprites: S[] = [];
+    for (const file of files) {
+      const img = await decode(file);
+      let sx = 0, sy = 0, w = img.width, h = img.height;
+      if (o.trim) {
+        // The smallest box holding every pixel that isn't fully see-through.
+        const d = pixels(draw(img)).data;
+        let x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) if (d[(y * img.width + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        if (x1 < 0) { w = 1; h = 1; } else { sx = x0; sy = y0; w = x1 - x0 + 1; h = y1 - y0 + 1; }
+      }
+      const base = file.name.replace(/\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "sprite", k = (used.get(base) ?? 0) + 1;
+      used.set(base, k);
+      sprites.push({ name: file.name, cls: k > 1 ? `${base}-${k}` : base, img, sx, sy, w, h, ow: img.width, oh: img.height, x: 0, y: 0 });
+    }
+    // Place them; each takes its size plus padding on every side.
+    const cw = (s: S) => s.w + 2 * pad, ch = (s: S) => s.h + 2 * pad;
+    let W = 0, H = 0;
+    if (o.layout === "row" || o.layout === "col") {
+      let p = 0;
+      for (const s of sprites) { if (o.layout === "row") { s.x = p + pad; s.y = pad; p += cw(s); } else { s.x = pad; s.y = p + pad; p += ch(s); } }
+      W = o.layout === "row" ? p : Math.max(...sprites.map(cw)); H = o.layout === "row" ? Math.max(...sprites.map(ch)) : p;
+    } else if (o.layout === "pack") {
+      // Shelves: tallest first, left to right, a new shelf when the row is full. The width aims for a square sheet.
+      const area = sprites.reduce((a, s) => a + cw(s) * ch(s), 0), maxW = Math.max(...sprites.map(cw)), lim = Math.max(maxW, Math.ceil(Math.sqrt(area) * 1.1));
+      let x = 0, y = 0, shelf = 0;
+      for (const s of [...sprites].sort((a, b) => ch(b) - ch(a) || cw(b) - cw(a))) {
+        if (x + cw(s) > lim) { x = 0; y += shelf; shelf = 0; }
+        s.x = x + pad; s.y = y + pad; x += cw(s); shelf = Math.max(shelf, ch(s)); W = Math.max(W, x);
+      }
+      H = y + shelf;
+    } else {
+      const cols = Math.round(+o.cols) || Math.ceil(Math.sqrt(sprites.length)), w0 = Math.max(...sprites.map(cw)), h0 = Math.max(...sprites.map(ch));
+      sprites.forEach((s, i) => { s.x = (i % cols) * w0 + pad; s.y = Math.floor(i / cols) * h0 + pad; });
+      W = Math.min(cols, sprites.length) * w0; H = Math.ceil(sprites.length / cols) * h0;
+    }
+    if (o.pow2) { const p2 = (v: number) => 2 ** Math.ceil(Math.log2(Math.max(1, v))); W = p2(W); H = p2(H); }
+    const c = canvas(W, H), g = ctx(c);
+    for (const s of sprites) g.drawImage(s.img, s.sx, s.sy, s.w, s.h, s.x, s.y, s.w, s.h);
+    const r = Math.max(1, num(o.retina, 1)), px = (v: number) => `${+(v / r).toFixed(3)}px`, p = String(o.prefix || "sprite").trim() || "sprite";
+    const css = [`.${p} { background-image: url(${sheet}); background-repeat: no-repeat; display: inline-block;${r > 1 ? ` background-size: ${px(W)} ${px(H)};` : ""} }`,
+      ...sprites.map((s) => `.${p}-${s.cls} { width: ${px(s.w)}; height: ${px(s.h)}; background-position: ${s.x ? `-${px(s.x)}` : "0"} ${s.y ? `-${px(s.y)}` : "0"}; }`)].join("\n");
+    const frames: Record<string, unknown> = {};
+    for (const s of sprites) frames[s.name] = { frame: { x: s.x, y: s.y, w: s.w, h: s.h }, rotated: false, trimmed: s.w !== s.ow || s.h !== s.oh, spriteSourceSize: { x: s.sx, y: s.sy, w: s.w, h: s.h }, sourceSize: { w: s.ow, h: s.oh } };
+    const json = JSON.stringify({ frames, meta: { app: "Nopload Sprite Sheet Generator", version: "1.0", image: sheet, format: "RGBA8888", size: { w: W, h: H }, scale: String(1 / r) } }, null, 2);
+    const parts: Out[] = [{ image: await encode(c, f, num(o.q, 0.92), true, encFrom(o)), name: sheet, note: `${sprites.length} sprite${sprites.length === 1 ? "" : "s"} · ${W} × ${H} px` }];
+    if (o.data !== "json") parts.push({ text: css, lang: "css", name: "sprite.css" });
+    if (o.data !== "css") parts.push({ text: json, lang: "json", name: "sprite.json" });
+    return { parts };
   } }),
   // ---- Animation
   raw({ slug: "gif-maker", name: "GIF Maker", desc: "Turn photos into an animated GIF", featured: true, keywords: "animated gif from images", input: "files", accept: ACCEPT, live: false, opts: [nm("delay", "Frame time", 500, 20, 10000, 10, "ms"), nm("w", "Width", 480, 16, 1600, 1, "px"), sel("fit", "Fit", [["cover", "Fill and crop"], ["contain", "Fit inside"]]), tog("dither", "Dither (smoother gradients, larger file)", true), tog("boomerang", "Boomerang (play back and forth)"), nm("loop", "Loops (0 = forever)", 0, 0, 100)], run: async ({ files, o, progress }) => {

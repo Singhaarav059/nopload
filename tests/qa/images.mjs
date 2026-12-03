@@ -11,6 +11,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { deflateSync } from "node:zlib";
 import { arg, base, engines, ensureServer, launch, must, recorder } from "./lib/common.mjs";
 import { bundleKit } from "./lib/bundle.mjs";
 
@@ -47,6 +48,16 @@ g = ex.get_ifd(0x8825); g[1] = "N"; g[2] = (12.0, 58.0, 17.76); g[3] = "E"; g[4]
 icc = open(sys.argv[2], "rb").read() if sys.argv[2] else None
 im.save(sys.argv[1], "JPEG", exif=ex, icc_profile=icc, quality=95)`, join(FX, "gps.jpg"), existsSync(P3) ? P3 : ""]); } catch { /* no Pillow: the case below fails and says so */ }
 writeFileSync(join(FX, "small.webp"), Buffer.from("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==", "base64"));
+// RGBA PNGs written by hand: a 100×80 icon, see-through except a 40×30 red block at (10, 20), and a 24×24 solid blue one.
+const crcT = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc = (b) => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+const chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
+const rgbaPng = (w, h, px) => { const raw = Buffer.alloc((w * 4 + 1) * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) Buffer.from(px(x, y)).copy(raw, y * (w * 4 + 1) + 1 + x * 4); const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 6; return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ih), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]); };
+writeFileSync(join(FX, "icon-a.png"), rgbaPng(100, 80, (x, y) => (x >= 10 && x < 50 && y >= 20 && y < 50 ? [255, 0, 0, 255] : [0, 0, 0, 0])));
+writeFileSync(join(FX, "icon-b.png"), rgbaPng(24, 24, () => [0, 0, 255, 255]));
+// One pixel of a picture as [r, g, b, a].
+const pixel = (buf, x, y) => { const p = join(FX, `px-${Date.now()}.png`); writeFileSync(p, buf); try { return [...execFileSync("ffmpeg", ["-v", "error", "-i", p, "-vf", `crop=1:1:${x}:${y},format=rgba`, "-f", "rawvideo", "-"])]; } finally { rmSync(p, { force: true }); } };
+const white = (c) => c[0] > 240 && c[1] > 240 && c[2] > 240;
 
 const size = (buf, name) => {
   const p = join(FX, `out-${Date.now()}-${name.replace(/[^\w.-]/g, "_")}`);
@@ -195,6 +206,44 @@ const CASES = [
   ["bmp-to-png to TIFF", "bmp-to-png", ["small.bmp"], { to: "tiff" }, (r, p) => must(p[0].codec === "tiff" && /\.tiff?$/.test(r.files[0].name), `${p[0].codec} ${r.files[0].name}`)],
   ["png-to-jpg to AVIF capped", "png-to-jpg", ["wide.png"], { to: "avif", max: "800" }, (r, p) => must(p[0].w === 800 && p[0].h === 533 && r.files[0].name.endsWith(".avif"), `${dims(p)} ${r.files[0].name}`)],
   ["png-to-ico default is ICO", "png-to-ico", ["wide.png"], {}, (r) => must(r.files[0].name.endsWith(".ico"), r.files[0].name)],
+  // Combine: as before, then a border, labels, lined up to one side, see-through.
+  ["combine side by side as before", "combine-images", ["wide.png", "tall.jpg"], {}, (r, p) => { must(p[0].w === 1800 && p[0].h === 900, dims(p)); must(white(pixel(p[0].buf, 600, 20)), `above the shorter one ${pixel(p[0].buf, 600, 20)}`); }],
+  ["combine stacked left, border, numbers", "combine-images", ["wide.png", "tall.jpg"], { dir: "v", align: "start", pad: 20, label: "num", lsize: 20 }, (r, p) => {
+    must(p[0].w === 1240 && p[0].h === 1804, dims(p));
+    must(!white(pixel(p[0].buf, 100, 20 + 800 + 32 + 400)), "the narrow one should sit at the left");
+    must(white(pixel(p[0].buf, 900, 20 + 800 + 32 + 400)), "right of the narrow one should be background");
+    must(white(pixel(p[0].buf, 5, 5)), "border should be background");
+    return `${dims(p)} · ${r.note}`;
+  }],
+  ["combine grid bottom-aligned with names", "combine-images", ["wide.png", "tall.jpg", "small.bmp"], { dir: "g", cols: 2, align: "end", label: "name", gap: 10 }, (r, p) => { must(p[0].w === 1810 && p[0].h === 900 + 200 + 2 * 29 + 10, dims(p)); must(white(pixel(p[0].buf, 600, 50)), "above the shorter one (bottom-aligned)"); must(!white(pixel(p[0].buf, 600, 880)), "bottom of the shorter one"); }],
+  ["combine see-through PNG", "combine-images", ["icon-a.png", "icon-b.png"], { clear: true }, (r, p) => { must(p[0].w === 124 && p[0].h === 80, dims(p)); must(pixel(p[0].buf, 2, 2)[3] === 0 && pixel(p[0].buf, 30, 30)[3] === 255, `alpha ${pixel(p[0].buf, 2, 2)} / ${pixel(p[0].buf, 30, 30)}`); }],
+  ["combine see-through as JPG says so", "combine-images", ["icon-a.png", "icon-b.png"], { clear: true, fmt: "jpeg", bg: "#ffffff" }, (r, p) => { must(p[0].codec === "mjpeg" && white(pixel(p[0].buf, 2, 2)) && /no transparency/.test(r.note), `${p[0].codec} ${pixel(p[0].buf, 2, 2)} ${r.note}`); }],
+  // Sprite sheet: CSS and a JSON atlas that agree with the sheet, trimming, power of two, @2x.
+  ["sprite grid CSS + JSON", "sprite-sheet-generator", ["icon-a.png", "icon-b.png"], {}, (r, p) => {
+    must(p.length === 1 && p[0].w === 208 && p[0].h === 84, dims(p));
+    const css = r.texts.find((t) => t.name === "sprite.css")?.text ?? "", js = JSON.parse(r.texts.find((t) => t.name === "sprite.json")?.text ?? "{}");
+    must(/\.sprite-icon-b \{ width: 24px; height: 24px; background-position: -106px -2px; \}/.test(css), css);
+    const a = js.frames?.["icon-a.png"]; must(a?.frame.x === 2 && a.frame.w === 100 && js.meta.size.w === 208 && js.meta.image === "sprite.png", JSON.stringify(js).slice(0, 300));
+    must(pixel(p[0].buf, 2 + 10, 2 + 20)[0] === 255, "red block where the JSON says");
+  }],
+  ["sprite trim + packed + power of two", "sprite-sheet-generator", ["icon-a.png", "icon-b.png"], { layout: "pack", trim: true, pow2: true }, (r, p) => {
+    const js = JSON.parse(r.texts.find((t) => t.name === "sprite.json").text), a = js.frames["icon-a.png"];
+    must(a.trimmed && a.frame.w === 40 && a.frame.h === 30 && a.spriteSourceSize.x === 10 && a.spriteSourceSize.y === 20 && a.sourceSize.w === 100, JSON.stringify(a));
+    must([p[0].w, p[0].h].every((v) => (v & (v - 1)) === 0) && p[0].w === js.meta.size.w, dims(p));
+    const px = pixel(p[0].buf, a.frame.x, a.frame.y); must(px[0] === 255 && px[3] === 255, `top-left of trimmed frame ${px}`);
+    return `${dims(p)} · ${r.note}`;
+  }],
+  ["sprite @2x CSS halves, JSON only hides CSS", "sprite-sheet-generator", ["icon-a.png", "icon-b.png"], { layout: "row", retina: "2", fmt: "webp" }, (r, p) => {
+    must(p[0].codec === "webp" && p[0].w === 132, `${dims(p)} ${p[0].codec}`);
+    const css = r.texts.find((t) => t.name === "sprite.css").text; must(/url\(sprite\.webp\)/.test(css) && /background-size: 66px 42px/.test(css) && /\.sprite-icon-b \{ width: 12px; height: 12px; background-position: -53px -1px/.test(css), css);
+  }],
+  ["sprite JSON only", "sprite-sheet-generator", ["icon-a.png", "icon-b.png"], { data: "json" }, (r) => must(r.texts.length === 1 && r.texts[0].name === "sprite.json", r.texts.map((t) => t.name).join())],
+  // Contact sheet: as before, title and sizes, square crops, several sheets, PDF.
+  ["contact sheet as before", "contact-sheet", ["wide.png", "tall.jpg", "small.bmp"], {}, (r, p) => must(p[0].codec === "mjpeg" && p[0].w === 5 * 256 + 16 && p[0].h === 240 + 22 + 32, `${dims(p)} ${p[0].codec}`)],
+  ["contact sheet title, info, PNG", "contact-sheet", ["wide.png", "tall.jpg"], { title: "Shoot", info: true, fmt: "png", cols: 2 }, (r, p) => must(p[0].codec === "png" && p[0].w === 2 * 256 + 16 && p[0].h === 48 + 240 + 40 + 32, `${dims(p)} ${p[0].codec}`)],
+  ["contact sheet square crops", "contact-sheet", ["wide.png"], { fit: "cover", cols: 1, names: false, bg: "#ffffff" }, (r, p) => { must(!white(pixel(p[0].buf, 16 + 2, 16 + 2)), "a square crop fills the corner"); }],
+  ["contact sheet 2 sheets", "contact-sheet", ["wide.png", "tall.jpg", "small.bmp", "noisy.jpg"], { cols: 2, perpage: 1 }, (r, p) => must(p.length === 2 && r.files[1].name === "contact-sheet-2.jpg" && /2 sheets/.test(r.note), `${dims(p)} ${r.files.map((f) => f.name)} ${r.note}`)],
+  ["contact sheet PDF", "contact-sheet", ["wide.png", "tall.jpg", "small.bmp", "noisy.jpg"], { cols: 2, perpage: 1, fmt: "pdf" }, (r) => { const f = join(FX, "cs.pdf"); writeFileSync(f, Buffer.from(r.files[0].b64, "base64")); const pages = +(execFileSync("pdfinfo", [f]).toString().match(/Pages:\s+(\d+)/)?.[1] ?? 0); must(r.files[0].name === "contact-sheet.pdf" && pages === 2, `${r.files[0].name} pages ${pages}`); }],
 ];
 
 for (const engine of engines()) {
