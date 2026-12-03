@@ -300,5 +300,22 @@ await suite(async ({ browser, test }) => {
     return `${names.length} icons`;
   });
 
+  await test("kit: Extract ZIP opens entries one by one, with a filter", async () => {
+    await open(page, "/en/zip-extractor");
+    const { zipSync } = await import("fflate");
+    const zip = Buffer.from(zipSync({ "docs/a.txt": new TextEncoder().encode("alpha"), "pics/b.jpg": [new Uint8Array(5000).fill(9), { level: 0 }], "c.txt": new TextEncoder().encode("gamma ".repeat(2000)) }));
+    await page.locator("#opt-only").fill("*.txt");
+    await page.locator("input[type=file]").first().setInputFiles({ name: "set.zip", mimeType: "application/zip", buffer: zip });
+    const run = page.getByRole("button", { name: "Run", exact: true });
+    if (await run.isVisible().catch(() => false)) await run.click();
+    await page.getByRole("button", { name: "Download c.txt" }).waitFor({ timeout: 20000 });
+    const names = await page.getByRole("button", { name: /^Download / }).evaluateAll((b) => b.map((x) => x.getAttribute("aria-label")).filter(Boolean));
+    if (names.join(",") !== "Download docs/a.txt,Download c.txt") throw new Error(names.join(","));
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download c.txt" }).click()]);
+    const text = readFileSync(await dl.path(), "utf8");
+    if (text !== "gamma ".repeat(2000)) throw new Error(`c.txt has ${text.length} characters`);
+    return "2 of 3 entries, inflated intact";
+  });
+
   await ctx.close();
 });

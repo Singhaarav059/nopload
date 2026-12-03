@@ -37,6 +37,63 @@ export async function decrypt(data: Uint8Array, pass: string) {
   catch { throw new Error("Wrong password, or the file was changed."); }
 }
 
+// Files: "NOPLOAD2" | salt (16) | nonce prefix (8) | segment size (4, big-endian) |
+// segments. Each segment is up to `size` bytes sealed with AES-256-GCM under
+// iv = prefix | segment number, with the number and a last-segment flag as
+// associated data, so segments can't be reordered, dropped or cut off.
+// The file is read and written a segment at a time, so its size has no limit
+// but the browser's.
+const MAGIC2 = utf8("NOPLOAD2"), SEG = 1024 * 1024;
+const segIv = (prefix: Uint8Array, n: number) => { const iv = new Uint8Array(12); iv.set(prefix); new DataView(iv.buffer).setUint32(8, n); return iv; };
+const segAad = (n: number, last: boolean) => { const a = new Uint8Array(5); new DataView(a.buffer).setUint32(0, n); a[4] = last ? 1 : 0; return a; };
+// Output as Blobs, gathered from arrays every 32 MB so no single array holds it all.
+function blobSink() {
+  const parts: BlobPart[] = [];
+  let pending: Uint8Array[] = [], bytes = 0;
+  return {
+    push(b: Uint8Array) { pending.push(b); bytes += b.length; if (bytes >= 32 * 1024 * 1024) { parts.push(new Blob(pending as BlobPart[])); pending = []; bytes = 0; } },
+    blob(type?: string) { if (pending.length) parts.push(new Blob(pending as BlobPart[])); return new Blob(parts, type ? { type } : undefined); },
+  };
+}
+export async function encryptFile(file: Blob, pass: string, progress?: (p: number) => void) {
+  if (!pass) throw new Error("Enter a password.");
+  const salt = crypto.getRandomValues(new Uint8Array(16)), prefix = crypto.getRandomValues(new Uint8Array(8));
+  const key = await keyFrom(pass, salt);
+  const head = new Uint8Array(36);
+  head.set(MAGIC2); head.set(salt, 8); head.set(prefix, 24); new DataView(head.buffer).setUint32(32, SEG);
+  const out = blobSink();
+  out.push(head);
+  const count = Math.max(1, Math.ceil(file.size / SEG));
+  if (count > 0xffffffff) throw new Error("This file is too large to encrypt.");
+  for (let n = 0; n < count; n++) {
+    const plain = new Uint8Array(await file.slice(n * SEG, (n + 1) * SEG).arrayBuffer());
+    out.push(new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: segIv(prefix, n) as BufferSource, additionalData: segAad(n, n === count - 1) as BufferSource }, key, plain as BufferSource)));
+    progress?.((n + 1) / count);
+  }
+  return out.blob("application/octet-stream");
+}
+export async function decryptFile(file: Blob, pass: string, progress?: (p: number) => void) {
+  const magic = new TextDecoder().decode(await file.slice(0, 8).arrayBuffer());
+  if (magic === "NOPLOAD1") return new Blob([(await decrypt(new Uint8Array(await file.arrayBuffer()), pass)) as BlobPart]);
+  if (magic !== "NOPLOAD2") throw new Error("This wasn't encrypted with Nopload's encrypt tool.");
+  const head = new Uint8Array(await file.slice(0, 36).arrayBuffer());
+  const salt = head.subarray(8, 24), prefix = head.subarray(24, 32), size = new DataView(head.buffer).getUint32(32);
+  if (!size || size > 64 * 1024 * 1024) throw new Error("This file is damaged.");
+  const key = await keyFrom(pass, salt);
+  const body = file.size - 36, step = size + 16, count = Math.max(1, Math.ceil(body / step));
+  const out = blobSink();
+  for (let n = 0; n < count; n++) {
+    const sealed = new Uint8Array(await file.slice(36 + n * step, 36 + (n + 1) * step).arrayBuffer());
+    try {
+      out.push(new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: segIv(prefix, n) as BufferSource, additionalData: segAad(n, n === count - 1) as BufferSource }, key, sealed as BufferSource)));
+    } catch {
+      throw new Error(n === 0 ? "Wrong password, or the file was changed." : "The file was changed or cut short after it was encrypted.");
+    }
+    progress?.((n + 1) / count);
+  }
+  return out.blob();
+}
+
 async function totp(secret: string, step = 30, digits = 6, algo: "SHA-1" | "SHA-256" | "SHA-512" = "SHA-1", at = Date.now()) {
   const key = unbase32(secret.replace(/\s/g, ""));
   const ctr = new Uint8Array(8);
@@ -181,8 +238,8 @@ export const SECURITY_TOOLS: KitTool[] = [
     }
     return { table: { head: ["File", "Algorithm", "Hash", "Match"], rows } };
   } }),
-  s({ slug: "encrypt-file", name: "Encrypt File", desc: "Lock any file with a password (AES-256-GCM), in your browser", input: "files", live: false, opts: [{ key: "pass", label: "Password", type: "text", default: "" }], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: `${f.name}.nopload`, blob: new Blob([(await encrypt(new Uint8Array(await f.arrayBuffer()), String(o.pass))) as BlobPart], { type: "application/octet-stream" }) }); progress(++i / files.length); } return { files: out, zip: "encrypted.zip", note: "Keep the password safe: without it the file can't be opened." }; } }),
-  s({ slug: "decrypt-file", name: "Decrypt File", desc: "Open a .nopload file with its password", input: "files", accept: ".nopload", live: false, opts: [{ key: "pass", label: "Password", type: "text", default: "" }], run: async ({ files, o }) => { const out = []; for (const f of files) out.push({ name: f.name.replace(/\.nopload$/, ""), blob: new Blob([(await decrypt(new Uint8Array(await f.arrayBuffer()), String(o.pass))) as BlobPart]) }); return { files: out, zip: "decrypted.zip" }; } }),
+  s({ slug: "encrypt-file", name: "Encrypt File", desc: "Lock any file with a password (AES-256-GCM), in your browser", input: "files", live: false, opts: [{ key: "pass", label: "Password", type: "text", default: "" }], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: `${f.name}.nopload`, blob: await encryptFile(f, String(o.pass), (p) => progress((i + p) / files.length)) }); progress(++i / files.length); } return { files: out, zip: "encrypted.zip", note: "Keep the password safe: without it the file can't be opened." }; } }),
+  s({ slug: "decrypt-file", name: "Decrypt File", desc: "Open a .nopload file with its password", input: "files", accept: ".nopload", live: false, opts: [{ key: "pass", label: "Password", type: "text", default: "" }], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: f.name.replace(/\.nopload$/, ""), blob: await decryptFile(f, String(o.pass), (p) => progress((i + p) / files.length)) }); i++; } return { files: out, zip: "decrypted.zip" }; } }),
   s({ slug: "encrypt-text", name: "Encrypt Text", desc: "Turn a message into password-protected text you can paste anywhere", input: "text", live: false, sample: "Meet at the café at 6.", opts: [{ key: "pass", label: "Password", type: "text", default: "" }], run: async ({ text, o }) => b64(await encrypt(utf8(text), String(o.pass))) }),
   s({ slug: "decrypt-text", name: "Decrypt Text", desc: "Read text made with Encrypt Text, using its password", input: "text", live: false, sample: "", opts: [{ key: "pass", label: "Password", type: "text", default: "" }], run: async ({ text, o }) => new TextDecoder().decode(await decrypt(Uint8Array.from(atob(text.trim()), (c) => c.charCodeAt(0)), String(o.pass))) }),
   s({ slug: "totp-generator", name: "TOTP Code Generator", desc: "Two-factor codes from a secret, plus a setup QR code", opts: [tx("secret", "Secret (Base32)", "JBSWY3DPEHPK3PXP"), tx("label", "Account", "you@example.com"), tx("issuer", "Issuer", "Nopload"), own(sel("digits", "Digits", ["6", "8"]), { kind: "number", min: 4, max: 10, default: "7" }), own(sel("period", "Period", [["30", "30 seconds"], ["60", "60 seconds"]]), { kind: "number", min: 5, max: 3600, unit: "s", default: "45" }), sel("algo", "Algorithm", [["SHA-1", "SHA-1 (most apps)"], ["SHA-256", "SHA-256"], ["SHA-512", "SHA-512"]])], run: async ({ o }) => {

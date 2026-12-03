@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 49, Kept 2, Left 22, Not added (no new dependencies in this change) 4, Partly 4, — 56; C Already open 1, Done 135, Left 6, Not added (no new dependencies in this change) 13, Partly 44, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 49, Kept 2, Left 22, Not added (no new dependencies in this change) 4, Partly 4, — 56; C Already open 1, Done 135, Done for files 1, Left 5, Not added (no new dependencies in this change) 13, Partly 44, — 115.
 
 ## What changed for every tool
 
@@ -654,7 +654,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | password-generator | security.ts:93 | length 4–256, count 1–100 (soft) | hint | KEEP | soft | — |
 | passphrase-generator | security.ts:102 | words 3–20, count 1–50 (soft); built-in word list | hint | KEEP | soft (separator is already free text) | — |
 | random-string / random-hex / random-base64 / pin / secret | security.ts:121-125 | counts and lengths soft (1–4096 etc.); secret sizes 128–512 bit | hint / preset | KEEP | soft; secret-generator: Custom… bits optional | — |
-| encrypt-file / decrypt-file / encrypt-text | security.ts:19-38 | Single-shot AES-GCM on the whole file: fails above ~2 GB (and needs 2× RAM) | WebCrypto one-shot API | RELAX | Chunked format (e.g. 1 MB AES-GCM segments with counter nonces, "NOPLOAD2") over `file.stream()`; no dependency | Left: needs per-tool code beyond the shared option changes |
+| encrypt-file / decrypt-file / encrypt-text | security.ts:19-38 | Single-shot AES-GCM on the whole file: fails above ~2 GB (and needs 2× RAM) | WebCrypto one-shot API | RELAX | Chunked format (e.g. 1 MB AES-GCM segments with counter nonces, "NOPLOAD2") over `file.stream()`; no dependency | Done for files: NOPLOAD2, 1 MB AES-256-GCM segments read and written one at a time (segment number and last flag authenticated); NOPLOAD1 files still open; Encrypt Text keeps the one-shot format (text is small) |
 | encrypt-file / decrypt-file | security.ts:35 | Only Nopload's own format | design | NEEDS-DEPENDENCY | For interoperability: `age-encryption` (age) or `openpgp` (password-based OpenPGP) | Not added (no new dependencies in this change) |
 | exif-viewer / exif-remover | security.ts:126, 133 | Remover takes JPG/PNG/WebP only (no HEIC, TIFF, AVIF) | Lossless chunk stripping implemented for these | NEEDS-DEPENDENCY | HEIC/AVIF lossless strip needs an ISOBMFF box editor (e.g. `exifr` to read; writing has no small lib) — or re-encode to JPEG via `libheif-js` (already a dep) as a lossy option | Not added (no new dependencies in this change) |
 | exif parser | lib/exif.ts:20-21 | Array tags show at most 32 values, UNDEFINED tags 64 bytes | display | KEEP | cosmetic | — |
