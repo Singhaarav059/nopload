@@ -999,6 +999,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "Typen",
   "ed.uploadTab": "Uploaden",
   "ed.clear": "Wissen",
+  "ed.penWidth": "Pendikte",
+  "ed.keepBackground": "Achtergrond behouden (lichte kleuren blijven)",
   "ed.useSignature": "Deze handtekening gebruiken",
   "ed.typeName": "Je naam",
   "ed.clickToPlace": "Klik op de pagina om te plaatsen.",

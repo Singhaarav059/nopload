@@ -1529,6 +1529,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "تایپ",
   "ed.uploadTab": "آپلود",
   "ed.clear": "پاک کردن",
+  "ed.penWidth": "ضخامت قلم",
+  "ed.keepBackground": "نگه‌داشتن پس‌زمینه (رنگ‌های روشن می‌مانند)",
   "ed.useSignature": "استفاده از این امضا",
   "ed.typeName": "نام شما",
   "ed.clickToPlace": "برای قرار دادن، روی صفحه کلیک کنید.",

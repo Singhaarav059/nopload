@@ -411,6 +411,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "입력",
   "ed.uploadTab": "업로드",
   "ed.clear": "지우기",
+  "ed.penWidth": "펜 굵기",
+  "ed.keepBackground": "배경 유지(밝은 색 유지)",
   "ed.useSignature": "이 서명 사용",
   "ed.typeName": "이름",
   "ed.clickToPlace": "페이지를 클릭해 배치하세요.",

@@ -411,6 +411,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "入力",
   "ed.uploadTab": "アップロード",
   "ed.clear": "クリア",
+  "ed.penWidth": "ペンの太さ",
+  "ed.keepBackground": "背景を残す（明るい色も残す）",
   "ed.useSignature": "この署名を使う",
   "ed.typeName": "お名前",
   "ed.clickToPlace": "ページをクリックして配置します。",

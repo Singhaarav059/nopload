@@ -411,6 +411,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "टाइप करें",
   "ed.uploadTab": "अपलोड करें",
   "ed.clear": "साफ़ करें",
+  "ed.penWidth": "पेन की मोटाई",
+  "ed.keepBackground": "पृष्ठभूमि रखें (हल्के रंग बने रहें)",
   "ed.useSignature": "यह हस्ताक्षर इस्तेमाल करें",
   "ed.typeName": "आपका नाम",
   "ed.clickToPlace": "रखने के लिए पेज पर क्लिक करें।",

@@ -999,6 +999,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "Skriv",
   "ed.uploadTab": "Ladda upp",
   "ed.clear": "Rensa",
+  "ed.penWidth": "Pennans tjocklek",
+  "ed.keepBackground": "Behåll bakgrunden (ljusa färger stannar)",
   "ed.useSignature": "Använd den här signaturen",
   "ed.typeName": "Ditt namn",
   "ed.clickToPlace": "Klicka på sidan för att placera.",

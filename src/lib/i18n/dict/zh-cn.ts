@@ -411,6 +411,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "输入",
   "ed.uploadTab": "上传",
   "ed.clear": "清除",
+  "ed.penWidth": "笔画粗细",
+  "ed.keepBackground": "保留背景（浅色保留）",
   "ed.useSignature": "使用此签名",
   "ed.typeName": "你的名字",
   "ed.clickToPlace": "点击页面放置。",

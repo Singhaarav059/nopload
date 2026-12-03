@@ -999,6 +999,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "Taip",
   "ed.uploadTab": "Muat naik",
   "ed.clear": "Kosongkan",
+  "ed.penWidth": "Ketebalan pen",
+  "ed.keepBackground": "Kekalkan latar (warna cerah kekal)",
   "ed.useSignature": "Guna tandatangan ini",
   "ed.typeName": "Nama anda",
   "ed.clickToPlace": "Klik pada halaman untuk meletakkannya.",

@@ -999,6 +999,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "Πληκτρολόγηση",
   "ed.uploadTab": "Ανέβασμα",
   "ed.clear": "Καθαρισμός",
+  "ed.penWidth": "Πάχος πένας",
+  "ed.keepBackground": "Διατήρηση φόντου (τα ανοιχτά χρώματα μένουν)",
   "ed.useSignature": "Χρήση αυτής της υπογραφής",
   "ed.typeName": "Το όνομά σας",
   "ed.clickToPlace": "Κάντε κλικ στη σελίδα για να την τοποθετήσετε.",

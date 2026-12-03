@@ -999,6 +999,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "Писане",
   "ed.uploadTab": "Качване",
   "ed.clear": "Изчисти",
+  "ed.penWidth": "Дебелина на писалката",
+  "ed.keepBackground": "Запазване на фона (светлите цветове остават)",
   "ed.useSignature": "Използвай този подпис",
   "ed.typeName": "Вашето име",
   "ed.clickToPlace": "Щракнете върху страницата, за да го поставите.",

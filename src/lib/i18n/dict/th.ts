@@ -411,6 +411,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "พิมพ์",
   "ed.uploadTab": "อัปโหลด",
   "ed.clear": "ล้าง",
+  "ed.penWidth": "ความหนาของปากกา",
+  "ed.keepBackground": "เก็บพื้นหลังไว้ (สีอ่อนยังอยู่)",
   "ed.useSignature": "ใช้ลายเซ็นนี้",
   "ed.typeName": "ชื่อของคุณ",
   "ed.clickToPlace": "คลิกบนหน้าเพื่อวาง",

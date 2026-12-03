@@ -999,6 +999,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "Yaz",
   "ed.uploadTab": "Yükle",
   "ed.clear": "Temizle",
+  "ed.penWidth": "Kalem kalınlığı",
+  "ed.keepBackground": "Arka planı koru (açık renkler kalır)",
   "ed.useSignature": "Bu imzayı kullan",
   "ed.typeName": "Adınız",
   "ed.clickToPlace": "Yerleştirmek için sayfaya tıklayın.",

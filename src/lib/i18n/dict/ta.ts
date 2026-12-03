@@ -1529,6 +1529,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "தட்டச்சு",
   "ed.uploadTab": "பதிவேற்று",
   "ed.clear": "அழி",
+  "ed.penWidth": "பேனாவின் தடிமன்",
+  "ed.keepBackground": "பின்னணியை வைத்திரு (வெளிர் நிறங்கள் இருக்கும்)",
   "ed.useSignature": "இந்தக் கையொப்பத்தைப் பயன்படுத்து",
   "ed.typeName": "உங்கள் பெயர்",
   "ed.clickToPlace": "அதை வைக்க, பக்கத்தில் கிளிக் செய்யவும்.",

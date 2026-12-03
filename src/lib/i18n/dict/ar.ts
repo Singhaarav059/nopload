@@ -411,6 +411,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "كتابة",
   "ed.uploadTab": "رفع",
   "ed.clear": "مسح",
+  "ed.penWidth": "سُمك القلم",
+  "ed.keepBackground": "إبقاء الخلفية (تبقى الألوان الفاتحة)",
   "ed.useSignature": "استخدام هذا التوقيع",
   "ed.typeName": "اسمك",
   "ed.clickToPlace": "انقر على الصفحة لوضعه.",

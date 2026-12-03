@@ -999,6 +999,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "Andika",
   "ed.uploadTab": "Pakia",
   "ed.clear": "Futa yote",
+  "ed.penWidth": "Unene wa kalamu",
+  "ed.keepBackground": "Baki na mandharinyuma (rangi hafifu zinabaki)",
   "ed.useSignature": "Tumia sahihi hii",
   "ed.typeName": "Jina lako",
   "ed.clickToPlace": "Bofya kwenye ukurasa ili kuiweka.",

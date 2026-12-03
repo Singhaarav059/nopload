@@ -999,6 +999,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "Надрукувати",
   "ed.uploadTab": "Завантажити",
   "ed.clear": "Очистити",
+  "ed.penWidth": "Товщина пера",
+  "ed.keepBackground": "Зберегти тло (світлі кольори лишаються)",
   "ed.useSignature": "Використати цей підпис",
   "ed.typeName": "Ваше ім’я",
   "ed.clickToPlace": "Натисніть на сторінку, щоб розмістити.",

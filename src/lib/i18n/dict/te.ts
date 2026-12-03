@@ -1529,6 +1529,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "టైప్ చేయండి",
   "ed.uploadTab": "అప్‌లోడ్",
   "ed.clear": "క్లియర్",
+  "ed.penWidth": "పెన్ మందం",
+  "ed.keepBackground": "నేపథ్యాన్ని ఉంచు (లేత రంగులు ఉంటాయి)",
   "ed.useSignature": "ఈ సంతకం వాడండి",
   "ed.typeName": "మీ పేరు",
   "ed.clickToPlace": "దాన్ని ఉంచడానికి పేజీపై క్లిక్ చేయండి.",

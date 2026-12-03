@@ -71,6 +71,11 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
   const [name, setName] = useState("");
   const [script, setScript] = useState(0);
   const [upload, setUpload] = useState<SignatureImage | null>(null);
+  // Pen thickness: 4 draws 1.6–4 px by pressure, as before.
+  const [pen, setPen] = useState(4);
+  // An upload keeps its paper (and pale inks) when this is on.
+  const [keepBg, setKeepBg] = useState(false);
+  const lastFile = useRef<File | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef<{ x: number; y: number } | null>(null);
   const [hasInk, setHasInk] = useState(false);
@@ -147,14 +152,16 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
     onDone(sig);
   };
 
-  const onUpload = async (file: File) => {
+  const onUpload = async (file: File, keep = keepBg) => {
+    lastFile.current = file;
     const bmp = await createImageBitmap(file);
     const c = document.createElement("canvas");
-    const s = Math.min(1, 1400 / bmp.width);
+    const s = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
     c.width = bmp.width * s;
     c.height = bmp.height * s;
     const ctx = c.getContext("2d")!;
     ctx.drawImage(bmp, 0, 0, c.width, c.height);
+    if (keep) { setUpload(trimmed(c)); return; }
     // Paper-white becomes transparent so the signature sits on the page cleanly.
     const img = ctx.getImageData(0, 0, c.width, c.height);
     for (let i = 0; i < img.data.length; i += 4) {
@@ -227,7 +234,7 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
               const p = point(e);
               const ctx = canvas.current!.getContext("2d")!;
               ctx.strokeStyle = ink;
-              ctx.lineWidth = 1.6 + p.p * 2.4;
+              ctx.lineWidth = pen * (0.4 + p.p * 0.6);
               ctx.beginPath();
               ctx.moveTo(drawing.current.x, drawing.current.y);
               ctx.lineTo(p.x, p.y);
@@ -262,6 +269,19 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
             ) : (
               <span>{t(kind === "stamp" ? "ed.chooseImage" : "ed.uploadTab")}</span>
             )}
+          </label>
+        )}
+        {tab === "upload" && (
+          <label className="mt-3 flex items-center gap-2 text-[14px]">
+            <input type="checkbox" checked={keepBg} onChange={(e) => { setKeepBg(e.target.checked); if (lastFile.current) void onUpload(lastFile.current, e.target.checked); }} />
+            {t("ed.keepBackground")}
+          </label>
+        )}
+        {tab === "draw" && (
+          <label className="mt-3 flex items-center gap-3 text-[14px] text-muted">
+            {t("ed.penWidth")}
+            <input type="range" min={1} max={20} step={0.5} value={pen} onChange={(e) => setPen(+e.target.value)} className="w-40 accent-(--brand)" />
+            <span className="tabular text-ink">{pen}</span>
           </label>
         )}
         <div className="mt-4 flex items-center gap-2">

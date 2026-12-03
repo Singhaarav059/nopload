@@ -1656,6 +1656,8 @@ const en = {
   "ed.typeTab": "Type",
   "ed.uploadTab": "Upload",
   "ed.clear": "Clear",
+  "ed.penWidth": "Pen thickness",
+  "ed.keepBackground": "Keep the background (light colours stay)",
   "ed.useSignature": "Use this signature",
   "ed.typeName": "Your name",
   "ed.clickToPlace": "Click on the page to place it.",

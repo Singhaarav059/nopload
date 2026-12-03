@@ -999,6 +999,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "Escribir",
   "ed.uploadTab": "Subir",
   "ed.clear": "Borrar",
+  "ed.penWidth": "Grosor del trazo",
+  "ed.keepBackground": "Conservar el fondo (los colores claros se mantienen)",
   "ed.useSignature": "Usar esta firma",
   "ed.typeName": "Tu nombre",
   "ed.clickToPlace": "Haz clic en la página para colocarla.",

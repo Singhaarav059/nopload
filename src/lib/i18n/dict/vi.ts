@@ -999,6 +999,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "Gõ",
   "ed.uploadTab": "Tải lên",
   "ed.clear": "Xóa hết",
+  "ed.penWidth": "Độ dày nét bút",
+  "ed.keepBackground": "Giữ nền (màu nhạt vẫn giữ)",
   "ed.useSignature": "Dùng chữ ký này",
   "ed.typeName": "Tên của bạn",
   "ed.clickToPlace": "Nhấp vào trang để đặt.",

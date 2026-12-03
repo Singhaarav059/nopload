@@ -1016,6 +1016,8 @@ const d: { [K in DictKey]?: string } = {
   "ed.typeTab": "Saisir",
   "ed.uploadTab": "Importer",
   "ed.clear": "Effacer",
+  "ed.penWidth": "Épaisseur du trait",
+  "ed.keepBackground": "Garder le fond (les couleurs claires restent)",
   "ed.useSignature": "Utiliser cette signature",
   "ed.typeName": "Votre nom",
   "ed.clickToPlace": "Cliquez sur la page pour la placer.",
