@@ -6,7 +6,8 @@
 // K-weighting: a high shelf (+4 dB above ~1.5 kHz) then a high pass (~38 Hz),
 // with the coefficients derived for any sample rate (as in libebur128).
 function kFilters(rate: number) {
-  let f0 = 1681.974450955533, G = 3.999843853973347, Q = 0.7071752369554196;
+  const G = 3.999843853973347;
+  let f0 = 1681.974450955533, Q = 0.7071752369554196;
   let K = Math.tan((Math.PI * f0) / rate);
   const Vh = 10 ** (G / 20), Vb = Vh ** 0.4996667741545416, a0 = 1 + K / Q + K * K;
   const shelf = { b: [(Vh + (Vb * K) / Q + K * K) / a0, (2 * (K * K - Vh)) / a0, (Vh - (Vb * K) / Q + K * K) / a0], a: [(2 * (K * K - 1)) / a0, (1 - K / Q + K * K) / a0] };
