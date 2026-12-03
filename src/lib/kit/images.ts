@@ -124,7 +124,7 @@ export function adjust(d: Uint8ClampedArray, a: { b?: number; c?: number; s?: nu
 }
 const withPixels = (img: Src, f: (d: Uint8ClampedArray, w: number, h: number) => void) => { const c = draw(img), p = pixels(c); f(p.data, c.width, c.height); return put(c, p); };
 
-export function boxBlur(d: Uint8ClampedArray, w: number, h: number, r: number) {
+export function boxBlur(d: Uint8ClampedArray, w: number, h: number, r: number, dir: "both" | "h" | "v" = "both") {
   if (r < 1) return;
   const tmp = new Uint8ClampedArray(d.length);
   const pass = (src: Uint8ClampedArray, dst: Uint8ClampedArray, horiz: boolean) => {
@@ -136,7 +136,52 @@ export function boxBlur(d: Uint8ClampedArray, w: number, h: number, r: number) {
       for (let k = 0; k < len; k++) { dst[at(k)] = acc / (2 * r + 1); acc += src[at(k + r + 1)] - src[at(k - r)]; }
     }
   };
-  for (let i = 0; i < 3; i++) { pass(d, tmp, true); pass(tmp, d, false); }
+  if (dir === "both") for (let i = 0; i < 3; i++) { pass(d, tmp, true); pass(tmp, d, false); }
+  // One direction only (motion blur): three passes along it.
+  else { const hz = dir === "h"; pass(d, tmp, hz); pass(tmp, d, hz); pass(d, tmp, hz); d.set(tmp); }
+}
+
+// Shadows and highlights (−100..100 each) on brightness, auto levels (each channel stretched to the full
+// range, ignoring the darkest and brightest 0.5%), and a vignette (0..100, darker corners).
+function tones(d: Uint8ClampedArray, w: number, h: number, a: { sh: number; hl: number; auto: boolean; vig: number; together?: boolean }) {
+  if (a.auto) {
+    // Each colour on its own (also takes out a cast), or one stretch for all three (keeps the colours).
+    const n = d.length / 4, cut = n * (a.together ? 3 : 1) * 0.005;
+    for (let ch = 0; ch < (a.together ? 1 : 3); ch++) {
+      const hist = new Uint32Array(256);
+      if (a.together) { for (let i = 0; i < d.length; i += 4) { hist[d[i]]++; hist[d[i + 1]]++; hist[d[i + 2]]++; } }
+      else for (let i = ch; i < d.length; i += 4) hist[d[i]]++;
+      let lo = 0, hi = 255, acc = 0;
+      while (lo < 255 && (acc += hist[lo]) <= cut) lo++;
+      acc = 0; while (hi > 0 && (acc += hist[hi]) <= cut) hi--;
+      if (hi - lo < 8) continue;
+      const lut = new Uint8ClampedArray(256); for (let v = 0; v < 256; v++) lut[v] = ((v - lo) * 255) / (hi - lo);
+      if (a.together) { for (let i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; } }
+      else for (let i = ch; i < d.length; i += 4) d[i] = lut[d[i]];
+    }
+  }
+  if (a.sh || a.hl) {
+    const sh = a.sh / 100, hl = a.hl / 100;
+    for (let i = 0; i < d.length; i += 4) {
+      const L = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+      const nL = Math.min(1, Math.max(0, L + sh * 0.4 * (1 - L) ** 2 * (L < 1 ? 1 : 0) + hl * 0.4 * L ** 2));
+      const k = L > 0.002 ? nL / L : 1, add = L <= 0.002 ? nL * 255 : 0;
+      d[i] = clamp255(d[i] * k + add); d[i + 1] = clamp255(d[i + 1] * k + add); d[i + 2] = clamp255(d[i + 2] * k + add);
+    }
+  }
+  if (a.vig) {
+    const cx = w / 2, cy = h / 2, R = Math.hypot(cx, cy), amt = a.vig / 100;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const t = Math.min(1, Math.max(0, (Math.hypot(x - cx, y - cy) / R - 0.35) / 0.65)), f = 1 - amt * 0.85 * t * t * (3 - 2 * t), i = (y * w + x) * 4;
+      d[i] *= f; d[i + 1] *= f; d[i + 2] *= f;
+    }
+  }
+}
+// Unsharp mask: add back `amt` times the difference from a blurred copy, where it's above `thr` (0..255).
+function unsharp(d: Uint8ClampedArray, w: number, h: number, radius: number, amt: number, thr: number) {
+  const b = d.slice();
+  boxBlur(b, w, h, Math.max(1, Math.round(radius)));
+  for (let i = 0; i < d.length; i += 4) for (let ch = 0; ch < 3; ch++) { const diff = d[i + ch] - b[i + ch]; if (Math.abs(diff) > thr) d[i + ch] = clamp255(d[i + ch] + diff * amt); }
 }
 
 export const FILTERS: Record<string, (d: Uint8ClampedArray) => void> = {
@@ -496,7 +541,21 @@ export const IMAGE_TOOLS: KitTool[] = [
     return c;
   } }),
   im({ slug: "flip-image", name: "Flip Image", desc: "Mirror an image horizontally or vertically", opts: [sel("dir", "Flip", [["h", "Horizontal (mirror)"], ["v", "Vertical"], ["both", "Both"]])], fn: (img, o) => { const c = canvas(img.width, img.height), g = ctx(c); g.translate(o.dir !== "v" ? c.width : 0, o.dir !== "h" ? c.height : 0); g.scale(o.dir !== "v" ? -1 : 1, o.dir !== "h" ? -1 : 1); g.drawImage(img, 0, 0); return c; } }),
-  im({ slug: "image-upscaler", name: "Image Enlarger", desc: "Make small images 2×–4× bigger with smooth resampling and light sharpening", keywords: "upscale enlarge", opts: [own(sel("s", "Scale", [["2", "2×"], ["3", "3×"], ["4", "4×"]]), { kind: "number", min: 1.1, max: 16, step: "any", default: "1.5" }), rg("sharp", "Sharpen", 0.35, 0, 1, 0.05)], fn: (img, o) => { let c = draw(img); for (let s = 1; s < +o.s; s *= 2) c = draw(c, Math.min(img.width * +o.s, c.width * 2), Math.min(img.height * +o.s, c.height * 2)); return +o.sharp ? convolve(c, [0, -1, 0, -1, 5, -1, 0, -1, 0], +o.sharp) : c; } }),
+  im({ slug: "image-upscaler", name: "Image Enlarger", desc: "Make small images bigger: by 2×–16× or to an exact width, with Lanczos, bicubic or pixel-art scaling and light sharpening", keywords: "upscale enlarge", opts: [
+    sel("by", "Enlarge", [["scale", "By a factor"], ["width", "To a width"], ["height", "To a height"]]),
+    { ...own(sel("s", "Scale", [["2", "2×"], ["3", "3×"], ["4", "4×"]]), { kind: "number", min: 1.1, max: 16, step: "any", default: "1.5" }), when: { key: "by", is: ["scale"] } },
+    { ...nm("tw", "Width", 2400, 2, 20000, 1, "px"), when: { key: "by", is: ["width"] } }, { ...nm("th", "Height", 2400, 2, 20000, 1, "px"), when: { key: "by", is: ["height"] } },
+    { ...sel("method", "Scaling", [["smooth", "Smooth (as before)"], ["lanczos", "Lanczos (sharpest)"], ["bicubic", "Bicubic (soft, no halos)"], ["nearest", "Nearest pixel (pixel art, stays blocky)"]]) },
+    rg("sharp", "Sharpen", 0.35, 0, 1, 0.05),
+  ], fn: (img, o) => {
+    const k = o.by === "width" ? num(o.tw, 2400) / img.width : o.by === "height" ? num(o.th, 2400) / img.height : +o.s;
+    if (!(k > 0)) throw new Error("Choose how much bigger.");
+    const W = Math.round(img.width * k), H = Math.round(img.height * k);
+    let c: Cv;
+    if (!o.method || o.method === "smooth") { c = draw(img); for (let s = 1; s < k; s *= 2) c = draw(c, Math.min(W, c.width * 2), Math.min(H, c.height * 2)); if (c.width !== W || c.height !== H) c = draw(c, W, H); }
+    else c = resizeWith(img, W, H, o.method as Method);
+    return +o.sharp && o.method !== "nearest" ? convolve(c, [0, -1, 0, -1, 5, -1, 0, -1, 0], +o.sharp) : c;
+  } }),
   im({ slug: "square-image", name: "Make Image Square", desc: "Fit any photo in a square without cropping: colour or blurred background", keywords: "instagram no crop", opts: [sel("bg", "Background", [["blur", "Blurred photo"], ["color", "Colour"], ["transparent", "Transparent"]]), { ...col("c", "Colour", "#ffffff"), when: { key: "bg", is: ["color"] } }, rg("pad", "Padding", 0, 0, 30, 1, "%"), nm("size", "Size (0 = keep)", 0, 0, 8000, 1, "px")], fn: (img, o) => {
     const S = +o.size || Math.max(img.width, img.height), c = canvas(S, S), g = ctx(c);
     if (o.bg === "color") { g.fillStyle = String(o.c); g.fillRect(0, 0, S, S); }
@@ -504,7 +563,27 @@ export const IMAGE_TOOLS: KitTool[] = [
     const inner = S * (1 - (2 * +o.pad) / 100), s = Math.min(inner / img.width, inner / img.height), w = img.width * s, h = img.height * s;
     g.drawImage(resample(img, w, h), (S - w) / 2, (S - h) / 2); return c;
   } }),
-  im({ slug: "add-padding-to-image", name: "Add Padding / Extend Canvas", desc: "Add space around an image, on every side or just one", opts: [nm("t", "Top", 40, 0, 4000, 1, "px"), nm("r", "Right", 40, 0, 4000, 1, "px"), nm("b", "Bottom", 40, 0, 4000, 1, "px"), nm("l", "Left", 40, 0, 4000, 1, "px"), tog("trans", "Transparent"), col("c", "Colour", "#ffffff")], fn: (img, o) => { const c = canvas(img.width + +o.l + +o.r, img.height + +o.t + +o.b), g = ctx(c); if (!o.trans) { g.fillStyle = String(o.c); g.fillRect(0, 0, c.width, c.height); } g.drawImage(img, +o.l, +o.t); return c; } }),
+  im({ slug: "add-padding-to-image", name: "Add Padding / Extend Canvas", desc: "Add space around an image, on every side or just one, in pixels or percent, filled with a colour, see-through, a blurred copy or the stretched edges", opts: [
+    nm("t", "Top", 40, 0, 4000, 1), nm("r", "Right", 40, 0, 4000, 1), nm("b", "Bottom", 40, 0, 4000, 1), nm("l", "Left", 40, 0, 4000, 1),
+    { ...sel("unit", "In", [["px", "Pixels"], ["pct", "Percent of the picture's size"]]), help: "Percent: top and bottom of the height, left and right of the width." },
+    tog("trans", "Transparent"), { ...sel("fill", "Fill", [["color", "Colour"], ["blur", "Blurred copy of the picture"], ["edge", "Stretch the edges"]]), when: { key: "trans", is: [false] } }, { ...col("c", "Colour", "#ffffff"), when: { key: "fill", is: ["color"] } },
+  ], fn: (img, o) => {
+    const k = (v: unknown, of: number) => (o.unit === "pct" ? (of * num(v, 0)) / 100 : num(v, 0));
+    const T = Math.round(k(o.t, img.height)), R = Math.round(k(o.r, img.width)), B = Math.round(k(o.b, img.height)), Lf = Math.round(k(o.l, img.width));
+    const c = canvas(img.width + Lf + R, img.height + T + B), g = ctx(c), W = c.width, H = c.height;
+    if (!o.trans) {
+      if (o.fill === "blur") { const s0 = resample(img, Math.max(1, img.width / 8), Math.max(1, img.height / 8)), sc = Math.max(W / img.width, H / img.height); g.save(); g.filter = `blur(${Math.max(W, H) / 60}px)`; g.drawImage(s0, (W - img.width * sc) / 2 - W * 0.05, (H - img.height * sc) / 2 - H * 0.05, img.width * sc * 1.1, img.height * sc * 1.1); g.restore(); }
+      else if (o.fill === "edge") {
+        // Each edge row or column of pixels stretched out to the canvas edge.
+        const w0 = img.width, h0 = img.height;
+        if (T) g.drawImage(img, 0, 0, w0, 1, Lf, 0, w0, T); if (B) g.drawImage(img, 0, h0 - 1, w0, 1, Lf, T + h0, w0, B);
+        if (Lf) g.drawImage(img, 0, 0, 1, h0, 0, T, Lf, h0); if (R) g.drawImage(img, w0 - 1, 0, 1, h0, Lf + w0, T, R, h0);
+        const corner = (sx: number, sy: number, dx: number, dy: number, dw: number, dh: number) => { if (dw && dh) g.drawImage(img, sx, sy, 1, 1, dx, dy, dw, dh); };
+        corner(0, 0, 0, 0, Lf, T); corner(w0 - 1, 0, Lf + w0, 0, R, T); corner(0, h0 - 1, 0, T + h0, Lf, B); corner(w0 - 1, h0 - 1, Lf + w0, T + h0, R, B);
+      } else { g.fillStyle = String(o.c); g.fillRect(0, 0, W, H); }
+    }
+    g.drawImage(img, Lf, T); return c;
+  } }),
   im({ slug: "passport-photo-maker", name: "Passport Photo Maker", desc: "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms", pdfTool: "exam-photo-resizer", keywords: "visa id photo 35x45 2x2 oci canada schengen", noFmt: true, opts: [
     own(sel("size", "Photo size", [["35x45", "35×45 mm: India, UK, Schengen and EU, Australia, Japan, Korea, Russia and most"], ["51x51", "2×2 in (51×51 mm): US passport and visa, India OCI and visa"], ["33x48", "33×48 mm: China visa"], ["50x70", "50×70 mm: Canada passport"], ["35x50", "35×50 mm: Malaysia"], ["35x35", "35×35 mm"], ["40x50", "40×50 mm"]]), { kind: "text", placeholder: "W x H in mm, or 2x2in", default: "30x40" }),
     sel("sheet", "Output", [["single", "One photo"], ["4x6", "4×6 in print sheet"], ["5x7", "5×7 in print sheet"], ["a4", "A4 sheet"], ["letter", "US Letter sheet"]]),
@@ -518,13 +597,28 @@ export const IMAGE_TOOLS: KitTool[] = [
   // ---- Adjust and filter
   raw({ slug: "redact-image", name: "Redact Image", desc: "Black out, pixelate or blur faces, names and numbers in a photo or screenshot", featured: true, keywords: "censor hide blur face screenshot privacy blackout", input: "none", custom: "redact" }),
   raw({ slug: "photo-editor", name: "Photo Editor", desc: "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place", featured: true, input: "none", custom: "photo" }),
-  im({ slug: "adjust-image", name: "Adjust Brightness, Contrast and Colour", desc: "Exposure, contrast, saturation, warmth, tint, hue and gamma", keywords: "brightness contrast saturation", opts: [rg("exp", "Exposure", 0, -100, 100), rg("b", "Brightness", 0, -100, 100), rg("c", "Contrast", 0, -100, 100), rg("s", "Saturation", 0, -100, 100), rg("vib", "Vibrance", 0, -100, 100), rg("temp", "Warmth", 0, -100, 100), rg("tint", "Tint", 0, -100, 100), rg("h", "Hue", 0, -180, 180, 1, "°"), rg("gamma", "Gamma", 1, 0.2, 3, 0.01)], fn: (img, o) => withPixels(img, (d) => adjust(d, { exp: +o.exp, b: +o.b, c: +o.c, s: +o.s, vib: +o.vib, temp: +o.temp, tint: +o.tint, h: +o.h, gamma: +o.gamma })) }),
+  im({ slug: "adjust-image", name: "Adjust Brightness, Contrast and Colour", desc: "Exposure, contrast, shadows, highlights, saturation, warmth, tint, hue, gamma, vignette and auto levels", keywords: "brightness contrast saturation", opts: [rg("exp", "Exposure", 0, -100, 100), rg("b", "Brightness", 0, -100, 100), rg("c", "Contrast", 0, -100, 100), rg("s", "Saturation", 0, -100, 100), rg("vib", "Vibrance", 0, -100, 100), rg("temp", "Warmth", 0, -100, 100), rg("tint", "Tint", 0, -100, 100), rg("h", "Hue", 0, -180, 180, 1, "°"), rg("gamma", "Gamma", 1, 0.2, 3, 0.01), rg("sh", "Shadows", 0, -100, 100), rg("hl", "Highlights", 0, -100, 100), rg("vig", "Vignette", 0, 0, 100), { ...tog("auto", "Auto levels first"), help: "Stretches the tones to the full range (the darkest and brightest 0.5% aside): fixes flat or hazy photos." }, { ...sel("autoby", "Stretch", [["each", "Each colour on its own (also fixes a colour cast)"], ["all", "All colours together (keeps the colours)"]]), when: { key: "auto", is: [true] } }], fn: (img, o) => withPixels(img, (d, w, h) => { if (o.auto) tones(d, w, h, { sh: 0, hl: 0, auto: true, vig: 0, together: o.autoby === "all" }); adjust(d, { exp: +o.exp, b: +o.b, c: +o.c, s: +o.s, vib: +o.vib, temp: +o.temp, tint: +o.tint, h: +o.h, gamma: +o.gamma }); tones(d, w, h, { sh: num(o.sh, 0), hl: num(o.hl, 0), auto: false, vig: num(o.vig, 0) }); }) }),
   im({ slug: "image-filters", name: "Photo Filters", desc: "One-tap looks: vintage, noir, golden hour, cyberpunk and more", featured: true, opts: [sel("f", "Filter", Object.keys(FILTERS).map((k) => [k, k[0].toUpperCase() + k.slice(1).replace("-", " ")] as [string, string]), "vintage"), rg("amt", "Strength", 1, 0, 1, 0.05)], fn: (img, o) => withPixels(img, (d) => { const orig = d.slice(); FILTERS[String(o.f)](d); const a = +o.amt; if (a < 1) for (let i = 0; i < d.length; i++) d[i] = orig[i] + (d[i] - orig[i]) * a; }) }),
-  im({ slug: "grayscale-image", name: "Black and White Image", desc: "Convert photos to greyscale", keywords: "grayscale greyscale black white", fn: (img) => withPixels(img, FILTERS.grayscale) }),
-  im({ slug: "sepia-image", name: "Sepia Filter", desc: "A warm, old-photo sepia tone", fn: (img) => withPixels(img, FILTERS.sepia) }),
-  im({ slug: "invert-image", name: "Invert Colors", desc: "Negative image: every colour flipped", fn: (img) => withPixels(img, FILTERS.invert) }),
-  im({ slug: "blur-image", name: "Blur Image", desc: "Soft blur over the whole image", opts: [rg("r", "Radius", 6, 1, 60, 1, "px")], fn: (img, o) => withPixels(img, (d, w, h) => boxBlur(d, w, h, Math.round(+o.r / 2))) }),
-  im({ slug: "sharpen-image", name: "Sharpen Image", desc: "Crisp up soft photos", opts: [rg("amt", "Amount", 0.6, 0.1, 2, 0.05)], fn: (img, o) => convolve(draw(img), [0, -1, 0, -1, 5, -1, 0, -1, 0], +o.amt) }),
+  im({ slug: "grayscale-image", name: "Black and White Image", desc: "Convert photos to greyscale: natural, average, lightness or one colour channel", keywords: "grayscale greyscale black white", opts: [{ ...sel("how", "Method", [["lum", "Natural (how bright each colour looks)"], ["avg", "Average of red, green and blue"], ["light", "Lightness (brightest + darkest ÷ 2)"], ["r", "Red channel (dark skies, smooth skin)"], ["g", "Green channel"], ["b", "Blue channel (moody, grainy)"]]) }], fn: (img, o) => withPixels(img, (d) => {
+    if (o.how === "lum" || !o.how) return FILTERS.grayscale(d);
+    for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2], v = o.how === "avg" ? (r + g + b) / 3 : o.how === "light" ? (Math.max(r, g, b) + Math.min(r, g, b)) / 2 : o.how === "r" ? r : o.how === "g" ? g : b; d[i] = d[i + 1] = d[i + 2] = v; }
+  }) }),
+  im({ slug: "sepia-image", name: "Sepia Filter", desc: "A warm, old-photo sepia tone, as strong as you like", opts: [rg("amt", "Strength", 1, 0, 1, 0.05)], fn: (img, o) => withPixels(img, (d) => { const orig = d.slice(); FILTERS.sepia(d); const a = num(o.amt, 1); if (a < 1) for (let i = 0; i < d.length; i++) d[i] = orig[i] + (d[i] - orig[i]) * a; }) }),
+  im({ slug: "invert-image", name: "Invert Colors", desc: "Negative image: every colour flipped, or only light and dark (hues kept)", opts: [sel("how", "Invert", [["all", "Every colour (a negative)"], ["light", "Light and dark only (keeps hues, like a dark mode)"]])], fn: (img, o) => withPixels(img, (d) => { FILTERS.invert(d); if (o.how === "light") adjust(d, { h: 180 }); }) }),
+  im({ slug: "blur-image", name: "Blur Image", desc: "Soft or motion blur over the whole image, a box you drag (faces, plates), or everything but it (background blur)", keywords: "blur background censor face", box: { x: "x", y: "y", w: "w", h: "h", when: { key: "where", is: ["area", "outside"] }, noun: "area" }, opts: [
+    rg("r", "Radius", 6, 1, 60, 1, "px"), sel("kind", "Blur", [["smooth", "Smooth"], ["motion", "Motion (sideways)"], ["vmotion", "Motion (up and down)"]]),
+    sel("where", "Where", [["all", "Whole picture"], ["area", "Only a box"], ["outside", "Everything but a box (background blur)"]]),
+    { ...rg("x", "Box left", 30, 0, 100, 1, "%"), when: { key: "where", is: ["area", "outside"] } }, { ...rg("y", "Box top", 30, 0, 100, 1, "%"), when: { key: "where", is: ["area", "outside"] } },
+    { ...rg("w", "Box width", 40, 1, 100, 1, "%"), when: { key: "where", is: ["area", "outside"] } }, { ...rg("h", "Box height", 40, 1, 100, 1, "%"), when: { key: "where", is: ["area", "outside"] } },
+  ], fn: (img, o) => withPixels(img, (d, w, h) => {
+    const orig = o.where === "area" || o.where === "outside" ? d.slice() : null;
+    boxBlur(d, w, h, Math.round(+o.r / 2), o.kind === "motion" ? "h" : o.kind === "vmotion" ? "v" : "both");
+    if (!orig) return;
+    const r = cropRect(w, h, { ratio: "free", x: o.x, y: o.y, w: o.w, h: o.h }), x0 = Math.round(r.x), y0 = Math.round(r.y), x1 = Math.round(r.x + r.w), y1 = Math.round(r.y + r.h);
+    // Put the sharp pixels back: outside the box for "only a box", inside it for "everything but".
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const inside = x >= x0 && x < x1 && y >= y0 && y < y1; if (inside === (o.where === "outside")) { const i = (y * w + x) * 4; d[i] = orig[i]; d[i + 1] = orig[i + 1]; d[i + 2] = orig[i + 2]; d[i + 3] = orig[i + 3]; } }
+  }) }),
+  im({ slug: "sharpen-image", name: "Sharpen Image", desc: "Crisp up soft photos: a quick sharpen, or an unsharp mask with radius and threshold", opts: [rg("amt", "Amount", 0.6, 0.1, 2, 0.05), sel("how", "Method", [["simple", "Quick (fine detail)"], ["unsharp", "Unsharp mask (like Photoshop)"]]), { ...rg("rad", "Radius", 2, 1, 20, 1, "px"), when: { key: "how", is: ["unsharp"] }, help: "Bigger brings out larger shapes; 1–3 for photos." }, { ...rg("thr", "Threshold", 3, 0, 50, 1), when: { key: "how", is: ["unsharp"] }, help: "Leaves smooth areas (skin, sky) alone where they differ less than this." }], fn: (img, o) => o.how === "unsharp" ? withPixels(img, (d, w, h) => unsharp(d, w, h, num(o.rad, 2), num(o.amt, 0.6), num(o.thr, 3))) : convolve(draw(img), [0, -1, 0, -1, 5, -1, 0, -1, 0], +o.amt) }),
   im({ slug: "pixelate-image", name: "Pixelate Image", desc: "Mosaic effect, whole image or a box you drag over a face or plate", keywords: "censor blur face mosaic", box: { x: "x", y: "y", w: "w", h: "h", when: { key: "area", is: [true] }, noun: "area to pixelate" }, opts: [rg("size", "Block size", 16, 2, 120, 1, "px"), tog("area", "Only a box"), { ...rg("x", "Box left", 30, 0, 100, 1, "%"), when: { key: "area", is: [true] } }, { ...rg("y", "Box top", 30, 0, 100, 1, "%"), when: { key: "area", is: [true] } }, { ...rg("w", "Box width", 40, 1, 100, 1, "%"), when: { key: "area", is: [true] } }, { ...rg("h", "Box height", 40, 1, 100, 1, "%"), when: { key: "area", is: [true] } }], fn: (img, o) => {
     const c = draw(img), g = ctx(c), s = +o.size;
     const [x, y, w, h] = o.area ? [(img.width * +o.x) / 100, (img.height * +o.y) / 100, (img.width * +o.w) / 100, (img.height * +o.h) / 100] : [0, 0, img.width, img.height];
@@ -554,10 +648,21 @@ export const IMAGE_TOOLS: KitTool[] = [
   } }),
   im({ slug: "color-blind-image-simulator", name: "Color Blindness Image Simulator", desc: "See a photo or design as colour-blind viewers do", opts: [sel("t", "Type", CVD_TYPES.map((t) => [t, t[0].toUpperCase() + t.slice(1)] as [string, string])), rg("sev", "Severity", 1, 0.1, 1, 0.05)], fn: (img, o) => withPixels(img, (d) => simulatePixels(d, String(o.t), +o.sev)) }),
   // ---- Frames, borders, shapes
-  im({ slug: "add-border-to-image", name: "Add Border to Image", desc: "Solid, rounded or polaroid-style borders", opts: [sel("style", "Style", [["solid", "Solid"], ["polaroid", "Polaroid"], ["double", "Double line"]]), rg("w", "Width", 24, 1, 300, 1, "px"), col("c", "Colour", "#ffffff"), col("c2", "Inner line", "#111111"), rg("r", "Corner radius", 0, 0, 200, 1, "px")], fn: (img, o) => {
-    const b = +o.w, bottom = o.style === "polaroid" ? b * 4 : b, c = canvas(img.width + 2 * b, img.height + b + bottom), g = ctx(c);
-    roundRect(g, 0, 0, c.width, c.height, +o.r); g.fillStyle = String(o.c); g.fill(); g.save(); roundRect(g, b, b, img.width, img.height, Math.max(0, +o.r - b)); g.clip(); g.drawImage(img, b, b); g.restore();
-    if (o.style === "double") { g.strokeStyle = String(o.c2); g.lineWidth = Math.max(1, b / 8); g.strokeRect(b / 2, b / 2, c.width - b, c.height - b); }
+  im({ slug: "add-border-to-image", name: "Add Border to Image", desc: "Solid, gradient, dashed, double-line or polaroid-style borders, rounded if you like, around the picture or over its edge", opts: [
+    sel("style", "Style", [["solid", "Solid"], ["polaroid", "Polaroid"], ["double", "Double line"], ["gradient", "Gradient"], ["dashed", "Dashed line"]]), rg("w", "Width", 24, 1, 300, 1, "px"),
+    col("c", "Colour", "#ffffff"), { ...col("c2", "Inner line", "#111111"), when: { key: "style", is: ["double", "dashed"] } }, { ...col("c3", "To colour", "#ec4899"), when: { key: "style", is: ["gradient"] } },
+    rg("r", "Corner radius", 0, 0, 200, 1, "px"),
+    { ...tog("inside", "Over the picture's edge (size stays the same)"), when: { key: "style", is: ["solid", "double", "gradient", "dashed"] } },
+  ], fn: (img, o) => {
+    const b = +o.w, inside = !!o.inside && o.style !== "polaroid", bottom = o.style === "polaroid" ? b * 4 : b;
+    const c = inside ? canvas(img.width, img.height) : canvas(img.width + 2 * b, img.height + b + bottom), g = ctx(c);
+    const paint = () => { if (o.style === "gradient") { const gr = g.createLinearGradient(0, 0, c.width, c.height); gr.addColorStop(0, String(o.c)); gr.addColorStop(1, String(o.c3 || "#ec4899")); return gr; } return String(o.c); };
+    if (inside) {
+      // The picture fills the canvas; the border is drawn over its outer `b` pixels.
+      g.save(); roundRect(g, 0, 0, c.width, c.height, +o.r); g.clip(); g.drawImage(img, 0, 0);
+      g.beginPath(); roundRect(g, 0, 0, c.width, c.height, +o.r); roundRect(g, b, b, c.width - 2 * b, c.height - 2 * b, Math.max(0, +o.r - b), false); g.fillStyle = paint(); g.fill("evenodd"); g.restore();
+    } else { roundRect(g, 0, 0, c.width, c.height, +o.r); g.fillStyle = paint(); g.fill(); g.save(); roundRect(g, b, b, img.width, img.height, Math.max(0, +o.r - b)); g.clip(); g.drawImage(img, b, b); g.restore(); }
+    if (o.style === "double" || o.style === "dashed") { g.strokeStyle = String(o.c2); g.lineWidth = Math.max(1, b / 8); if (o.style === "dashed") g.setLineDash([b / 2, b / 3]); g.strokeRect(b / 2, b / 2, c.width - b, c.height - b); g.setLineDash([]); }
     return c;
   } }),
   im({ slug: "rounded-corners", name: "Round Image Corners", desc: "Rounded corners, all four or just some, on a transparent or coloured background", opts: [rg("r", "Radius", 8, 0, 50, 0.5, "%"), sel("which", "Corners", [["all", "All four"], ["top", "Top two"], ["bottom", "Bottom two"], ["left", "Left two"], ["right", "Right two"], ["tl-br", "Top-left and bottom-right"]]), sel("bgk", "Outside the corners", [["clear", "Transparent"], ["color", "A colour"]]), { ...col("bg", "Colour", "#ffffff"), when: { key: "bgk", is: ["color"] } }, nm("bw", "Border", 0, 0, 200, 1, "px"), col("bc", "Border colour", "#111111"), { ...imgFmt("Save as", "png")[0], help: "JPG can't be see-through: corners are filled with the colour." }, ...imgFmt("Save as", "png").slice(1)], noFmt: true, fn: (img, o) => {
@@ -570,18 +675,50 @@ export const IMAGE_TOOLS: KitTool[] = [
     const bw = num(o.bw, 0); if (bw > 0) { g.lineWidth = bw; g.strokeStyle = String(o.bc || "#111111"); path(g, bw / 2, bw / 2, W - bw, H - bw, Math.max(0, r - bw / 2)); g.stroke(); }
     return c;
   } }),
-  im({ slug: "circle-crop", name: "Circle Crop", desc: "Round profile pictures with a transparent background", out: "png", keywords: "profile picture avatar round", opts: [sel("pos", "Keep", POS, "c"), tog("ring", "Add a ring"), col("rc", "Ring colour", "#ffffff"), rg("rw", "Ring width", 3, 0, 20, 0.5, "%")], fn: (img, o) => {
-    const s = Math.min(img.width, img.height), c = canvas(s, s), g = ctx(c);
-    // Which part of a long picture the circle keeps: the centre, or an edge or corner.
-    const p = String(o.pos ?? "c"), x0 = p.includes("l") ? 0 : p.includes("r") ? img.width - s : (img.width - s) / 2, y0 = p.includes("t") ? 0 : p.includes("b") ? img.height - s : (img.height - s) / 2;
-    g.beginPath(); g.arc(s / 2, s / 2, s / 2, 0, Math.PI * 2); g.clip(); g.drawImage(img, x0, y0, s, s, 0, 0, s, s);
-    if (o.ring) { const w = (s * +o.rw) / 100; g.lineWidth = w * 2; g.strokeStyle = String(o.rc); g.stroke(); }
+  im({ slug: "circle-crop", name: "Circle Crop", desc: "Round profile pictures, or a squircle, hexagon, star, heart and more, with a ring, soft edge and a see-through or coloured background", keywords: "profile picture avatar round shape crop hexagon heart star squircle", opts: [
+    sel("shape", "Shape", [["circle", "Circle"], ["squircle", "Squircle (app icon)"], ["hex", "Hexagon"], ["oct", "Octagon"], ["tri", "Triangle"], ["star", "Star"], ["heart", "Heart"]]),
+    sel("pos", "Keep", POS, "c"), tog("ring", "Add a ring"), { ...col("rc", "Ring colour", "#ffffff"), when: { key: "ring", is: [true] } }, { ...rg("rw", "Ring width", 3, 0, 20, 0.5, "%"), when: { key: "ring", is: [true] } },
+    { ...rg("feather", "Soft edge", 0, 0, 20, 0.5, "%"), help: "Fades the edge out instead of a hard cut." },
+    sel("bgk", "Outside the shape", [["clear", "Transparent"], ["color", "A colour"]]), { ...col("bg", "Colour", "#ffffff"), when: { key: "bgk", is: ["color"] } },
+    { ...nm("size", "Size (0 = as large as the picture allows)", 0, 0, 4000, 1, "px") },
+    { ...imgFmt("Save as", "png")[0], help: "JPG can't be see-through: the outside is filled with the colour." }, ...imgFmt("Save as", "png").slice(1),
+  ], noFmt: true, fn: (img, o) => {
+    const s0 = Math.min(img.width, img.height), S = Math.round(num(o.size, 0)) || s0, c = canvas(S, S), g = ctx(c);
+    // Which part of a long picture the shape keeps: the centre, or an edge or corner.
+    const p = String(o.pos ?? "c"), x0 = p.includes("l") ? 0 : p.includes("r") ? img.width - s0 : (img.width - s0) / 2, y0 = p.includes("t") ? 0 : p.includes("b") ? img.height - s0 : (img.height - s0) / 2;
+    const path = (gg: G, inset = 0) => {
+      const h = S / 2, r = h - inset, poly = (n: number, rot: number, inner = 0) => { gg.beginPath(); const m = inner ? n * 2 : n; for (let i = 0; i < m; i++) { const a = rot + (i * Math.PI * 2) / m, rr = inner && i % 2 ? r * inner : r; gg.lineTo(h + rr * Math.cos(a), h + rr * Math.sin(a)); } gg.closePath(); };
+      const kind = String(o.shape || "circle");
+      if (kind === "squircle") { gg.beginPath(); for (let i = 0; i <= 200; i++) { const a = (i / 200) * Math.PI * 2, cs = Math.cos(a), sn = Math.sin(a); gg.lineTo(h + r * Math.sign(cs) * Math.abs(cs) ** 0.4, h + r * Math.sign(sn) * Math.abs(sn) ** 0.4); } gg.closePath(); }
+      else if (kind === "hex") poly(6, -Math.PI / 2); else if (kind === "oct") poly(8, -Math.PI / 8); else if (kind === "tri") poly(3, -Math.PI / 2); else if (kind === "star") poly(5, -Math.PI / 2, 0.5);
+      else if (kind === "heart") { gg.beginPath(); gg.moveTo(h, h + r * 0.95); gg.bezierCurveTo(h - r * 1.25, h + r * 0.1, h - r * 0.95, h - r * 0.95, h, h - r * 0.45); gg.bezierCurveTo(h + r * 0.95, h - r * 0.95, h + r * 1.25, h + r * 0.1, h, h + r * 0.95); gg.closePath(); }
+      else { gg.beginPath(); gg.arc(h, h, r, 0, Math.PI * 2); }
+    };
+    // The shape as a mask (soft-edged when asked), the picture kept only inside it.
+    const m = canvas(S, S), mg = ctx(m), fe = (S * num(o.feather, 0)) / 100;
+    mg.fillStyle = "#000"; path(mg, fe); mg.fill();
+    if (fe > 0) { const d = pixels(m); boxBlur(d.data, S, S, Math.max(1, Math.round(fe / 2))); put(m, d); }
+    const pic = canvas(S, S), pg = ctx(pic); pg.drawImage(img, x0, y0, s0, s0, 0, 0, S, S); pg.globalCompositeOperation = "destination-in"; pg.drawImage(m, 0, 0);
+    if (o.bgk === "color" || o.fmt === "jpeg" || o.fmt === "bmp") { g.fillStyle = String(o.bg || "#ffffff"); g.fillRect(0, 0, S, S); }
+    g.drawImage(pic, 0, 0);
+    if (o.ring) { const w = (S * +o.rw) / 100; g.save(); path(g, fe); g.clip(); g.lineWidth = w * 2; g.strokeStyle = String(o.rc); path(g, fe); g.stroke(); g.restore(); }
     return c;
   } }),
-  im({ slug: "screenshot-beautifier", name: "Screenshot Beautifier", desc: "Gradient backdrop, padding, rounded corners, shadow and a window bar", featured: true, keywords: "screenshot mockup frame tweet", out: "png", opts: [sel("bg", "Backdrop", [["sunset", "Sunset"], ["ocean", "Ocean"], ["candy", "Candy"], ["mint", "Mint"], ["night", "Night"], ["two", "Your two colours"], ["plain", "Plain colour"], ["none", "Transparent"]]), { ...col("bgc", "Colour", "#f1f5f9"), when: { key: "bg", is: ["plain"] } }, { ...col("g1", "From", "#6366f1"), when: { key: "bg", is: ["two"] } }, { ...col("g2", "To", "#ec4899"), when: { key: "bg", is: ["two"] } }, { ...rg("ga", "Direction", 135, 0, 360, 1, "°"), when: { key: "bg", is: ["two"] } }, rg("pad", "Padding", 8, 0, 25, 0.5, "%"), rg("r", "Radius", 14, 0, 60, 1, "px"), rg("sh", "Shadow", 0.35, 0, 1, 0.05), sel("bar", "Window bar", [["mac", "macOS"], ["none", "None"], ["dark", "macOS dark"]]), own(sel("ratio", "Canvas", [["auto", "Fit"], ["16:9", "16:9"], ["9:16", "9:16 (stories)"], ["4:3", "4:3"], ["1:1", "Square"], ["4:5", "4:5"]]), { kind: "text", placeholder: "W:H, like 3:2", default: "3:2" })], fn: (img, o) => {
-    const barH = o.bar === "none" ? 0 : Math.max(28, Math.round(img.width * 0.035)), iw = img.width, ih = img.height + barH;
+  im({ slug: "screenshot-beautifier", name: "Screenshot Beautifier", desc: "Gradient or blurred backdrop, padding, rounded corners, shadow and a macOS, Windows or browser window bar, at any size", featured: true, keywords: "screenshot mockup frame tweet", opts: [
+    sel("bg", "Backdrop", [["sunset", "Sunset"], ["ocean", "Ocean"], ["candy", "Candy"], ["mint", "Mint"], ["night", "Night"], ["blur", "The screenshot, blurred"], ["two", "Your two colours"], ["plain", "Plain colour"], ["none", "Transparent"]]),
+    { ...col("bgc", "Colour", "#f1f5f9"), when: { key: "bg", is: ["plain"] } }, { ...col("g1", "From", "#6366f1"), when: { key: "bg", is: ["two"] } }, { ...col("g2", "To", "#ec4899"), when: { key: "bg", is: ["two"] } }, { ...rg("ga", "Direction", 135, 0, 360, 1, "°"), when: { key: "bg", is: ["two"] } },
+    rg("pad", "Padding", 8, 0, 25, 0.5, "%"), rg("r", "Radius", 14, 0, 60, 1, "px"), rg("sh", "Shadow", 0.35, 0, 1, 0.05),
+    sel("bar", "Window bar", [["mac", "macOS"], ["none", "None"], ["dark", "macOS dark"], ["win", "Windows"], ["browser", "Browser with address"]]),
+    { ...tx("title", "Window title", ""), when: { key: "bar", is: ["mac", "dark", "win"] } }, { ...tx("url", "Address", "nopload.com"), when: { key: "bar", is: ["browser"] } },
+    tog("outline", "Thin outline (for dark screenshots)"),
+    sel("place", "Place", [["center", "Centred"], ["bottom", "Rising from the bottom edge"]]),
+    own(sel("ratio", "Canvas", [["auto", "Fit"], ["16:9", "16:9"], ["9:16", "9:16 (stories)"], ["4:3", "4:3"], ["1:1", "Square"], ["4:5", "4:5"]]), { kind: "text", placeholder: "W:H, like 3:2", default: "3:2" }),
+    { ...nm("outW", "Final width (0 = as it comes)", 0, 0, 8000, 1, "px"), help: "Scales the finished picture, e.g. 1600 for social posts." },
+    ...imgFmt("Save as", "png"),
+  ], fn: (img, o) => {
+    const barH = o.bar === "none" ? 0 : Math.max(28, Math.round(img.width * 0.035)), iw = img.width, ih = img.height + barH, bottom = o.place === "bottom";
     const p = (Math.max(iw, ih) * +o.pad) / 100;
-    let W = iw + 2 * p, H = ih + 2 * p;
+    let W = iw + 2 * p, H = ih + (bottom ? 1 : 2) * p;
     if (o.ratio !== "auto") { const r = ratioOf(o.ratio); if (W / H > r) H = W / r; else W = H * r; }
     const c = canvas(W, H), g = ctx(c);
     const GR: Record<string, string[]> = { sunset: ["#ff9a8b", "#ff6a88", "#ff99ac"], ocean: ["#2193b0", "#6dd5ed", "#b4ecff"], candy: ["#a18cd1", "#fbc2eb", "#fad0c4"], mint: ["#84fab0", "#8fd3f4", "#e0f7fa"], night: ["#0f2027", "#203a43", "#2c5364"] };
@@ -592,19 +729,72 @@ export const IMAGE_TOOLS: KitTool[] = [
       gr.addColorStop(0, String(o.g1)); gr.addColorStop(1, String(o.g2)); g.fillStyle = gr; g.fillRect(0, 0, W, H);
     } else if (GR[String(o.bg)]) { const gr = g.createLinearGradient(0, 0, W, H); GR[String(o.bg)].forEach((s, i, a) => gr.addColorStop(i / (a.length - 1), s)); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
     else if (o.bg === "plain") { g.fillStyle = String(o.bgc); g.fillRect(0, 0, W, H); }
-    const x = (W - iw) / 2, y = (H - ih) / 2, r = +o.r;
-    g.save(); g.shadowColor = `rgb(0 0 0 / ${o.sh})`; g.shadowBlur = Math.max(iw, ih) * 0.05; g.shadowOffsetY = Math.max(iw, ih) * 0.015; roundRect(g, x, y, iw, ih, r); g.fillStyle = o.bar === "dark" ? "#1f2937" : "#fff"; g.fill(); g.restore();
-    g.save(); roundRect(g, x, y, iw, ih, r); g.clip();
-    if (barH) { g.fillStyle = o.bar === "dark" ? "#1f2937" : "#f3f4f6"; g.fillRect(x, y, iw, barH); ["#ff5f57", "#febc2e", "#28c840"].forEach((cc, i) => { g.beginPath(); g.arc(x + barH * 0.6 + i * barH * 0.55, y + barH / 2, barH * 0.17, 0, Math.PI * 2); g.fillStyle = cc; g.fill(); }); }
-    g.drawImage(img, x, y + barH); g.restore(); return c;
+    else if (o.bg === "blur") {
+      // The screenshot itself, filling the canvas, blurred and a little darker.
+      const k = Math.max(W / img.width, H / img.height), s = resample(img, Math.max(1, img.width * k / 8), Math.max(1, img.height * k / 8));
+      g.save(); g.filter = `blur(${Math.max(W, H) / 60}px) brightness(.85)`; g.drawImage(s, -W * 0.05, -H * 0.05, W * 1.1, H * 1.1); g.restore();
+    }
+    const x = (W - iw) / 2, y = bottom ? H - ih : (H - ih) / 2, r = +o.r, dark = o.bar === "dark";
+    // From the bottom edge: the lower corners sit below the canvas.
+    const shape = () => roundRect(g, x, y, iw, bottom ? ih + r + 1 : ih, r);
+    g.save(); g.shadowColor = `rgb(0 0 0 / ${o.sh})`; g.shadowBlur = Math.max(iw, ih) * 0.05; g.shadowOffsetY = Math.max(iw, ih) * 0.015; shape(); g.fillStyle = dark ? "#1f2937" : "#fff"; g.fill(); g.restore();
+    g.save(); shape(); g.clip();
+    if (barH) {
+      g.fillStyle = dark ? "#1f2937" : o.bar === "win" ? "#ffffff" : o.bar === "browser" ? "#e5e7eb" : "#f3f4f6"; g.fillRect(x, y, iw, barH);
+      g.textBaseline = "middle"; g.font = `${barH * 0.4}px ${FONT}`; g.fillStyle = dark ? "#d1d5db" : "#374151";
+      if (o.bar === "win") {
+        if (o.title) { g.textAlign = "left"; g.fillText(String(o.title), x + barH * 0.5, y + barH / 2); }
+        // Minimise, maximise, close.
+        const s = barH * 0.22, cy = y + barH / 2; g.strokeStyle = "#374151"; g.lineWidth = Math.max(1, barH / 28);
+        [0, 1, 2].forEach((i) => { const cx = x + iw - barH * (0.75 + (2 - i) * 1.25); g.beginPath(); if (i === 0) { g.moveTo(cx - s, cy); g.lineTo(cx + s, cy); } else if (i === 1) g.rect(cx - s, cy - s, 2 * s, 2 * s); else { g.moveTo(cx - s, cy - s); g.lineTo(cx + s, cy + s); g.moveTo(cx + s, cy - s); g.lineTo(cx - s, cy + s); } g.stroke(); });
+      } else {
+        ["#ff5f57", "#febc2e", "#28c840"].forEach((cc, i) => { g.beginPath(); g.arc(x + barH * 0.6 + i * barH * 0.55, y + barH / 2, barH * 0.17, 0, Math.PI * 2); g.fillStyle = cc; g.fill(); });
+        if (o.bar === "browser") { g.fillStyle = "#fff"; roundRect(g, x + barH * 2.4, y + barH * 0.2, Math.min(iw * 0.6, iw - barH * 3), barH * 0.6, barH * 0.3); g.fill(); g.fillStyle = "#6b7280"; g.textAlign = "left"; g.font = `${barH * 0.34}px ${FONT}`; g.fillText(String(o.url), x + barH * 2.75, y + barH / 2); }
+        else if (o.title) { g.fillStyle = dark ? "#d1d5db" : "#374151"; g.textAlign = "center"; g.fillText(String(o.title), x + iw / 2, y + barH / 2); }
+      }
+      g.textAlign = "left";
+    }
+    g.drawImage(img, x, y + barH); g.restore();
+    if (o.outline) { g.save(); shape(); g.strokeStyle = "rgb(255 255 255 / .18)"; g.lineWidth = Math.max(1, iw / 800); g.stroke(); g.restore(); }
+    const ow = Math.round(num(o.outW, 0));
+    return ow && ow !== Math.round(W) ? resizeWith(c, ow, (H * ow) / W, "lanczos") : c;
   } }),
-  im({ slug: "device-mockup", name: "Device Mockup Generator", desc: "Put a screenshot in a phone, laptop or browser frame", keywords: "iphone mockup laptop frame", out: "png", opts: [sel("dev", "Device", [["phone", "Phone"], ["laptop", "Laptop"], ["browser", "Browser window"], ["tablet", "Tablet"]]), col("body", "Frame colour", "#111827"), tx("url", "Browser address", "nopload.com")], fn: (img, o) => {
+  im({ slug: "device-mockup", name: "Device Mockup Generator", desc: "Put a screenshot in a phone, tablet, laptop, desktop monitor or browser frame, on a backdrop with a shadow if you like", keywords: "iphone mockup laptop frame", opts: [
+    sel("dev", "Device", [["phone", "Phone"], ["laptop", "Laptop"], ["browser", "Browser window"], ["tablet", "Tablet"], ["monitor", "Desktop monitor"]]), col("body", "Frame colour", "#111827"),
+    { ...sel("cut", "Camera", [["island", "Island"], ["notch", "Notch"], ["hole", "Punch hole"], ["none", "None"]]), when: { key: "dev", is: ["phone"] } },
+    { ...tx("url", "Browser address", "nopload.com"), when: { key: "dev", is: ["browser"] } }, { ...tog("dark", "Dark browser bar"), when: { key: "dev", is: ["browser"] } },
+    sel("bg", "Backdrop", [["none", "Transparent"], ["plain", "Colour"], ["two", "Two colours"]]), { ...col("bgc", "Colour", "#f1f5f9"), when: { key: "bg", is: ["plain"] } }, { ...col("g1", "From", "#6366f1"), when: { key: "bg", is: ["two"] } }, { ...col("g2", "To", "#ec4899"), when: { key: "bg", is: ["two"] } },
+    { ...rg("pad", "Space around", 0, 0, 40, 1, "%"), help: "Room between the device and the edge (for the backdrop and shadow)." }, rg("sh", "Shadow", 0, 0, 1, 0.05),
+    ...imgFmt("Save as", "png"),
+  ], fn: (img, o) => {
     const dev = String(o.dev), body = String(o.body);
-    if (dev === "browser") { const bar = Math.round(img.width * 0.045), c = canvas(img.width, img.height + bar), g = ctx(c); roundRect(g, 0, 0, c.width, c.height, bar * 0.4); g.clip(); g.fillStyle = "#e5e7eb"; g.fillRect(0, 0, c.width, bar); ["#ff5f57", "#febc2e", "#28c840"].forEach((cc, i) => { g.beginPath(); g.arc(bar * 0.6 + i * bar * 0.5, bar / 2, bar * 0.15, 0, Math.PI * 2); g.fillStyle = cc; g.fill(); }); g.fillStyle = "#fff"; roundRect(g, bar * 2.4, bar * 0.22, c.width * 0.6, bar * 0.56, bar * 0.28); g.fill(); g.fillStyle = "#6b7280"; g.font = `${bar * 0.32}px ${FONT}`; g.textBaseline = "middle"; g.fillText(String(o.url), bar * 2.7, bar / 2); g.drawImage(img, 0, bar); return c; }
-    if (dev === "laptop") { const bz = img.width * 0.035, sw = img.width + 2 * bz, sh = img.height + 2 * bz, baseH = sw * 0.06, c = canvas(sw * 1.16, sh + baseH), g = ctx(c), ox = sw * 0.08; roundRect(g, ox, 0, sw, sh, bz); g.fillStyle = body; g.fill(); g.drawImage(img, ox + bz, bz); g.fillStyle = "#d1d5db"; roundRect(g, 0, sh, c.width, baseH * 0.55, baseH * 0.25); g.fill(); g.fillStyle = "#9ca3af"; roundRect(g, c.width / 2 - sw * 0.08, sh, sw * 0.16, baseH * 0.22, baseH * 0.1); g.fill(); return c; }
-    const bz = img.width * (dev === "phone" ? 0.05 : 0.045), r = img.width * (dev === "phone" ? 0.14 : 0.06), c = canvas(img.width + 2 * bz, img.height + 2 * bz), g = ctx(c);
-    roundRect(g, 0, 0, c.width, c.height, r + bz); g.fillStyle = body; g.fill(); g.save(); roundRect(g, bz, bz, img.width, img.height, r); g.clip(); g.drawImage(img, bz, bz); g.restore();
-    if (dev === "phone") { g.fillStyle = body; roundRect(g, c.width / 2 - img.width * 0.15, bz + img.width * 0.025, img.width * 0.3, img.width * 0.075, img.width * 0.04); g.fill(); }
+    let d: Cv;
+    if (dev === "browser") { const bar = Math.round(img.width * 0.045), dk = !!o.dark; d = canvas(img.width, img.height + bar); const g = ctx(d); roundRect(g, 0, 0, d.width, d.height, bar * 0.4); g.clip(); g.fillStyle = dk ? "#1f2937" : "#e5e7eb"; g.fillRect(0, 0, d.width, bar); ["#ff5f57", "#febc2e", "#28c840"].forEach((cc, i) => { g.beginPath(); g.arc(bar * 0.6 + i * bar * 0.5, bar / 2, bar * 0.15, 0, Math.PI * 2); g.fillStyle = cc; g.fill(); }); g.fillStyle = dk ? "#374151" : "#fff"; roundRect(g, bar * 2.4, bar * 0.22, d.width * 0.6, bar * 0.56, bar * 0.28); g.fill(); g.fillStyle = dk ? "#d1d5db" : "#6b7280"; g.font = `${bar * 0.32}px ${FONT}`; g.textBaseline = "middle"; g.fillText(String(o.url), bar * 2.7, bar / 2); g.drawImage(img, 0, bar); }
+    else if (dev === "laptop") { const bz = img.width * 0.035, sw = img.width + 2 * bz, sh = img.height + 2 * bz, baseH = sw * 0.06, ox = sw * 0.08; d = canvas(sw * 1.16, sh + baseH); const g = ctx(d); roundRect(g, ox, 0, sw, sh, bz); g.fillStyle = body; g.fill(); g.drawImage(img, ox + bz, bz); g.fillStyle = "#d1d5db"; roundRect(g, 0, sh, d.width, baseH * 0.55, baseH * 0.25); g.fill(); g.fillStyle = "#9ca3af"; roundRect(g, d.width / 2 - sw * 0.08, sh, sw * 0.16, baseH * 0.22, baseH * 0.1); g.fill(); }
+    else if (dev === "monitor") {
+      // Thin bezel, a deeper chin, a neck and a foot.
+      const bz = img.width * 0.02, chin = img.width * 0.05, sw = img.width + 2 * bz, sh = img.height + bz + chin, neckH = sw * 0.12, footH = sw * 0.02;
+      d = canvas(sw, sh + neckH + footH); const g = ctx(d);
+      g.fillStyle = "#c7ccd4"; g.beginPath(); g.moveTo(sw * 0.44, sh); g.lineTo(sw * 0.56, sh); g.lineTo(sw * 0.585, sh + neckH); g.lineTo(sw * 0.415, sh + neckH); g.closePath(); g.fill();
+      roundRect(g, sw * 0.33, sh + neckH, sw * 0.34, footH, footH / 2); g.fill();
+      roundRect(g, 0, 0, sw, sh, bz * 1.5); g.fillStyle = body; g.fill(); g.drawImage(img, bz, bz);
+    } else {
+      const bz = img.width * (dev === "phone" ? 0.05 : 0.045), r = img.width * (dev === "phone" ? 0.14 : 0.06);
+      d = canvas(img.width + 2 * bz, img.height + 2 * bz); const g = ctx(d);
+      roundRect(g, 0, 0, d.width, d.height, r + bz); g.fillStyle = body; g.fill(); g.save(); roundRect(g, bz, bz, img.width, img.height, r); g.clip(); g.drawImage(img, bz, bz); g.restore();
+      if (dev === "phone") {
+        g.fillStyle = body; const cut = String(o.cut || "island"), w0 = img.width;
+        if (cut === "island") { roundRect(g, d.width / 2 - w0 * 0.15, bz + w0 * 0.025, w0 * 0.3, w0 * 0.075, w0 * 0.04); g.fill(); }
+        else if (cut === "notch") { roundRect(g, d.width / 2 - w0 * 0.25, bz - w0 * 0.05, w0 * 0.5, w0 * 0.12, w0 * 0.05); g.fill(); }
+        else if (cut === "hole") { g.beginPath(); g.arc(d.width / 2, bz + w0 * 0.05, w0 * 0.028, 0, Math.PI * 2); g.fill(); }
+      }
+    }
+    if (o.bg === "none" && !+o.sh && !+o.pad) return d;
+    const m = (Math.max(d.width, d.height) * num(o.pad, 0)) / 100, c = canvas(d.width + 2 * m, d.height + 2 * m), g = ctx(c);
+    if (o.bg === "plain") { g.fillStyle = String(o.bgc); g.fillRect(0, 0, c.width, c.height); }
+    else if (o.bg === "two") { const gr = g.createLinearGradient(0, 0, c.width, c.height); gr.addColorStop(0, String(o.g1)); gr.addColorStop(1, String(o.g2)); g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height); }
+    if (+o.sh) { g.shadowColor = `rgb(0 0 0 / ${o.sh})`; g.shadowBlur = Math.max(d.width, d.height) * 0.04; g.shadowOffsetY = Math.max(d.width, d.height) * 0.015; }
+    g.drawImage(d, m, m);
     return c;
   } }),
   im({ slug: "image-shadow", name: "Add Drop Shadow to Image", desc: "Soft drop shadow on a transparent PNG, for product shots and slides", out: "png", opts: [rg("blur", "Blur", 30, 0, 150, 1, "px"), rg("y", "Offset Y", 15, -100, 100, 1, "px"), rg("x", "Offset X", 0, -100, 100, 1, "px"), rg("op", "Opacity", 0.35, 0, 1, 0.05), col("c", "Colour", "#000000"), rg("r", "Corner radius", 0, 0, 100, 1, "px")], fn: (img, o) => { const m = +o.blur * 1.5 + Math.max(Math.abs(+o.x), Math.abs(+o.y)), c = canvas(img.width + 2 * m, img.height + 2 * m), g = ctx(c); const [R, G0, B] = hexRgb(String(o.c)); g.shadowColor = `rgb(${R} ${G0} ${B} / ${o.op})`; g.shadowBlur = +o.blur; g.shadowOffsetX = +o.x; g.shadowOffsetY = +o.y; if (+o.r) { roundRect(g, m, m, img.width, img.height, +o.r); g.fillStyle = "#fff"; g.fill(); g.shadowColor = "transparent"; g.save(); roundRect(g, m, m, img.width, img.height, +o.r); g.clip(); g.drawImage(img, m, m); g.restore(); } else g.drawImage(img, m, m); return c; } }),
@@ -978,7 +1168,14 @@ export const IMAGE_TOOLS: KitTool[] = [
     if (o.svg) {
       // An SVG source goes in as it is; a picture is embedded at 256 px. Dark mode swaps in a filtered copy.
       const isSvg = /svg/.test(files[0].type) || /\.svg$/i.test(files[0].name);
-      const inner = isSvg ? (await files[0].text()).replace(/<\?xml[^>]*>/, "").replace(/<!DOCTYPE[^>]*>/i, "").replace(/<svg\b/, '<svg width="100%" height="100%"') : `<image width="100%" height="100%" href="data:image/png;base64,${await b64(await encode(sq(256), "png"))}"/>`;
+      // The source's own width/height come off its root tag (a second copy would make the file invalid);
+      // without a viewBox, those sizes become one so the drawing still scales to fill.
+      const fitSvg = (t: string) => t.replace(/<\?xml[^>]*>/, "").replace(/<!DOCTYPE[^>]*>/i, "").replace(/<svg\b([^>]*)>/, (_m, at: string) => {
+        const w = /\swidth\s*=\s*["']([\d.]+)(?:px)?["']/.exec(at)?.[1], h = /\sheight\s*=\s*["']([\d.]+)(?:px)?["']/.exec(at)?.[1];
+        const rest = at.replace(/\s(?:width|height)\s*=\s*("[^"]*"|'[^']*')/g, "");
+        return `<svg width="100%" height="100%"${!/\sviewBox\s*=/.test(rest) && w && h ? ` viewBox="0 0 ${w} ${h}"` : ""}${rest}>`;
+      });
+      const inner = isSvg ? fitSvg(await files[0].text()) :`<image width="100%" height="100%" href="data:image/png;base64,${await b64(await encode(sq(256), "png"))}"/>`;
       const filt = o.dark === "invert" ? '<filter id="d"><feColorMatrix type="matrix" values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0"/></filter>' : o.dark === "white" ? '<filter id="d"><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/></filter>' : "";
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">${filt ? `<style>@media (prefers-color-scheme: dark) { #i { filter: url(#d); } }</style><defs>${filt}</defs>` : ""}<g id="i">${inner}</g></svg>`;
       files0.push({ name: "favicon.svg", blob: new Blob([svg], { type: "image/svg+xml" }) });

@@ -90,8 +90,24 @@ import sys, json
 from PIL import Image
 im = Image.open(sys.argv[1]); im.load(); ex = im.getexif()
 print(json.dumps({"ifd0": sorted(ex.keys()), "exif": sorted(ex.get_ifd(0x8769).keys()), "gps": sorted(ex.get_ifd(0x8825).keys()), "size": im.size}))`, p]).toString()); } finally { rmSync(p, { force: true }); } };
+// The values the EXIF Editor writes, read back by Pillow.
+const exifVals = (buf, ext) => { const p = join(FX, `ev-${Date.now()}.${ext}`); writeFileSync(p, buf); try { return JSON.parse(execFileSync("python3", ["-c", `
+import sys, json
+from PIL import Image
+im = Image.open(sys.argv[1]); im.load(); ex = im.getexif(); e = ex.get_ifd(0x8769); g = ex.get_ifd(0x8825)
+u = lambda v: v.encode("latin-1").decode("utf-8") if isinstance(v, str) else v
+dms = lambda v, ref: None if v is None else round((float(v[0]) + float(v[1]) / 60 + float(v[2]) / 3600) * (-1 if ref in ("S", "W") else 1), 5)
+print(json.dumps({"artist": u(ex.get(0x013b)), "copyright": u(ex.get(0x8298)), "desc": u(ex.get(0x010e)), "date": ex.get(0x0132), "taken": e.get(0x9003), "make": ex.get(0x010f), "lat": dms(g.get(2), g.get(1)), "lng": dms(g.get(4), g.get(3)), "gps": len(g), "size": im.size}))`, p]).toString()); } finally { rmSync(p, { force: true }); } };
 // The compressed picture itself: from the start-of-scan segment on (walking segments, so a thumbnail's own SOS inside EXIF isn't taken).
 const scanData = (b) => { let o = 2; while (o + 4 <= b.length && b[o] === 0xff && b[o + 1] !== 0xda) o += 2 + b.readUInt16BE(o + 2); return b.subarray(o); };
+// A flat, low-contrast photo (auto levels), a mid-grey and a white square (shadows, vignette).
+ff("-f", "lavfi", "-i", "testsrc2=size=400x300:duration=1", "-vf", "eq=contrast=0.35:saturation=0.3", "-frames:v", "1", join(FX, "flat.png"));
+ff("-f", "lavfi", "-i", "color=c=0x282828:size=200x200:duration=1", "-frames:v", "1", join(FX, "dark.png"));
+ff("-f", "lavfi", "-i", "color=c=white:size=200x200:duration=1", "-frames:v", "1", join(FX, "white.png"));
+// Darkest and brightest brightness (Y, 0-255) by ffmpeg's signalstats.
+const ylevels = (buf) => { const p = join(FX, `yl-${Date.now()}.png`); writeFileSync(p, buf); try { const t = spawnSync("ffmpeg", ["-hide_banner", "-i", p, "-vf", "signalstats,metadata=print", "-f", "null", "-"], { encoding: "utf8" }).stderr; return { min: +(t.match(/YMIN=(\d+)/)?.[1] ?? -1), max: +(t.match(/YMAX=(\d+)/)?.[1] ?? -1) }; } finally { rmSync(p, { force: true }); } };
+// PSNR of the same crop of a result and a fixture (99 = identical).
+const cropPsnr = (buf, src, crop) => { const a = join(FX, `cp-${Date.now()}.png`); writeFileSync(a, buf); try { return psnrDb(spawnSync("ffmpeg", ["-hide_banner", "-i", a, "-i", join(FX, src), "-lavfi", `[0]crop=${crop},format=rgb24[o];[1]crop=${crop},format=rgb24[r];[o][r]psnr`, "-f", "null", "-"], { encoding: "utf8" }).stderr); } finally { rmSync(a, { force: true }); } };
 // One pixel of a picture as [r, g, b, a].
 const pixel = (buf, x, y) => { const p = join(FX, `px-${Date.now()}.png`); writeFileSync(p, buf); try { return [...execFileSync("ffmpeg", ["-v", "error", "-i", p, "-vf", `crop=1:1:${x}:${y},format=rgba`, "-f", "rawvideo", "-"])]; } finally { rmSync(p, { force: true }); } };
 const white = (c) => c[0] > 240 && c[1] > 240 && c[2] > 240;
@@ -165,7 +181,7 @@ const CASES = [
     must(/href="\/favicon.svg"/.test(r.text ?? "") && /browserconfig/.test(r.text ?? ""), r.text);
     return names.join(", ");
   }],
-  ["favicon from SVG keeps vectors", "favicon-generator", ["drawing.svg"], { dark: "same" }, (r) => { const svg = Buffer.from(r.files.find((f) => f.name === "favicon.svg").b64, "base64").toString(); must(!/<image /.test(svg) && /<svg[^>]*width="100%"/.test(svg) && !/prefers-color-scheme/.test(svg), svg.slice(0, 300)); }],
+  ["favicon from SVG keeps vectors", "favicon-generator", ["drawing.svg"], { dark: "same" }, (r) => { const svg = Buffer.from(r.files.find((f) => f.name === "favicon.svg").b64, "base64").toString(); must(!/<image /.test(svg) && /<svg[^>]*width="100%"/.test(svg) && !/prefers-color-scheme/.test(svg), svg.slice(0, 300)); const roots = [...svg.matchAll(/<svg\b[^>]*>/g)]; must(roots.every((m) => (m[0].match(/\swidth=/g) ?? []).length <= 1) && /viewBox="0 0 200 100"/.test(svg), `attributes doubled: ${roots.map((m) => m[0]).join(" | ")}`); }],
   // Social sizes: every size at once; the crop keeps the part asked for.
   ["instagram every size", "instagram-image-resizer", ["wide.png"], { every: true }, (r, p) => { must(p.length === 5 && r.files.some((f) => f.name === "wide-story-reel-1080x1920.jpg"), `${dims(p)} ${r.files.map((f) => f.name)}`); return r.files.map((f) => f.name).join(", "); }],
   ["social crop keeps the top", "social-media-image-resizer", ["tall.jpg"], { size: "1080x1080", fit: "cover", focus: "t", fmt: "png" }, (r, p) => { must(p[0].w === 1080 && p[0].h === 1080, dims(p)); const db = psnrDb(psnr(p[0].buf, "tall.jpg", 0, 0, "scale=1080:1620:flags=lanczos,crop=1080:1080:0:0")); must(db > 28, `vs ffmpeg top crop ${db} dB`); return `${db} dB`; }],
@@ -320,6 +336,21 @@ const CASES = [
     return JSON.stringify(x);
   }],
   ["exif nothing chosen refused", "exif-remover", ["camera.jpg"], { what: "pick", x_gps: false, x_camera: false, x_dates: false, x_people: false, x_software: false, x_thumb: false }, (r) => must(/Choose at least one/.test(r.error ?? ""), r.error)],
+  ["exif editor writes all", "exif-editor", ["camera.jpg"], { artist: "Ada QA", copyright: "© 2026 Ada", desc: "Test caption", date: "2024-05-06 14:30", gps: "set", lat: "-33.8568", lng: "151.2153" }, (r, p) => {
+    const x = exifVals(p[0].buf, "jpg");
+    must(x.artist === "Ada QA" && x.copyright === "© 2026 Ada" && x.desc === "Test caption", JSON.stringify(x));
+    must(x.date === "2024:05:06 14:30:00" && x.taken === "2024:05:06 14:30:00" && Math.abs(x.lat + 33.8568) < 1e-4 && Math.abs(x.lng - 151.2153) < 1e-4, JSON.stringify(x));
+    must(x.make && scanData(p[0].buf).equals(scanData(readFileSync(join(FX, "camera.jpg")))), "camera kept, picture data same");
+    must(p[0].name === "camera-edited.jpg", p[0].name);
+    return JSON.stringify(x);
+  }],
+  ["exif editor JPEG with none", "exif-editor", ["tall.jpg"], { artist: "Ada" }, (r, p) => { const x = exifVals(p[0].buf, "jpg"); must(x.artist === "Ada" && p[0].codec === "mjpeg", JSON.stringify(x)); must(scanData(p[0].buf).equals(scanData(readFileSync(join(FX, "tall.jpg")))), "picture data changed"); }],
+  ["exif editor PNG remove location", "exif-editor", ["camera.png"], { gps: "remove", copyright: "Mine" }, (r, p) => { const x = exifVals(p[0].buf, "png"); must(!x.gps && x.copyright === "Mine" && x.make, JSON.stringify(x)); }],
+  ["exif editor WebP batch", "exif-editor", ["camera.webp", "camera.png"], { date: "2020/01/02" }, (r, p) => { must(p.length === 2 && p[1].name === "camera-edited.png", `${p.length} ${p.map((x) => x.name)}`); const x = exifVals(p[0].buf, "webp"); must(x.taken === "2020:01:02 00:00:00" && p[0].codec === "webp", JSON.stringify(x)); }],
+  ["exif editor bad date refused", "exif-editor", ["camera.jpg"], { date: "next tuesday" }, (r) => must(/isn't a date/.test(r.error ?? ""), r.error)],
+  ["exif editor bad latitude refused", "exif-editor", ["camera.jpg"], { gps: "set", lat: "95", lng: "10" }, (r) => must(/Latitude/.test(r.error ?? ""), r.error)],
+  ["exif editor nothing refused", "exif-editor", ["camera.jpg"], {}, (r) => must(/at least one/.test(r.error ?? ""), r.error)],
+  ["exif editor simple WebP refused", "exif-editor", ["small.webp"], { artist: "A" }, (r) => must(/simple kind/.test(r.error ?? ""), r.error)],
   ["exif PNG only location", "exif-remover", ["camera.png"], { what: "gps" }, (r, p) => { const x = exifOf(p[0].buf, "png"); must(!x.gps.length && x.ifd0.includes(0x010f), JSON.stringify(x)); }],
   ["exif WebP only dates + people", "exif-remover", ["camera.webp"], { what: "pick", x_gps: false, x_camera: false, x_dates: true, x_people: true, x_software: false, x_thumb: false }, (r, p) => { const x = exifOf(p[0].buf, "webp"); must(!x.ifd0.includes(0x013b) && !x.exif.includes(0x9003) && x.ifd0.includes(0x010f) && x.gps.length === 4, JSON.stringify(x)); }],
   // Placeholder: as before, presets, several sizes, looks, SVG data URI.
@@ -329,6 +360,40 @@ const CASES = [
   ["placeholder several sizes", "placeholder-image", [], { preset: "list", list: "1200x630, 300x250, 160×600", style: "cross" }, (r, p) => must(p.map((x) => `${x.w}x${x.h}`).join() === "1200x630,300x250,160x600" && r.files[2].name === "placeholder-160x600.png", `${dims(p)} ${r.files.map((f) => f.name)}`)],
   ["placeholder SVG data URI", "placeholder-image", [], { fmt: "svg", style: "grid", uri: true, t: "Hero <img>" }, (r) => { const t = r.texts.find((x) => x.name === "placeholders.html")?.text ?? ""; must(/^<img src="data:image\/svg\+xml,%3Csvg /.test(t) && /width="1200" height="630"/.test(t) && /Hero &amp;lt;img&amp;gt;|Hero &lt;img&gt;/.test(decodeURIComponent(t)), t.slice(0, 160)); }],
   ["placeholder bad sizes refused", "placeholder-image", [], { preset: "list", list: "big, 0x5" }, (r) => must(/width x height|outside/.test(r.error ?? ""), r.error)],
+  // Screenshot Beautifier and Device Mockup: as before, then the new looks, sizes and formats.
+  ["beautifier as before", "screenshot-beautifier", ["wide.png"], {}, (r, p) => must(p[0].w === 1392 && p[0].h === 1034 && p[0].codec === "png", `${dims(p)} ${p[0].codec}`)],
+  ["beautifier bottom edge, 16:9, 1600 wide", "screenshot-beautifier", ["wide.png"], { place: "bottom", ratio: "16:9", outW: 1600, bar: "browser" }, (r, p) => { must(p[0].w === 1600 && p[0].h === 900, dims(p)); const c = pixel(p[0].buf, 800, 899); must(!(c[0] > 240 && c[1] < 200), `bottom edge should be the screenshot ${c}`); }],
+  ["beautifier blurred backdrop as JPG", "screenshot-beautifier", ["wide.png"], { bg: "blur", bar: "win", title: "Report", fmt: "jpeg" }, (r, p) => must(p[0].codec === "mjpeg" && p[0].w === 1392, `${dims(p)} ${p[0].codec}`)],
+  ["mockup phone as before", "device-mockup", ["tall.jpg"], {}, (r, p) => must(p[0].w === 660 && p[0].h === 960 && p[0].codec === "png", `${dims(p)} ${p[0].codec}`)],
+  ["mockup monitor on a backdrop", "device-mockup", ["wide.png"], { dev: "monitor", bg: "plain", bgc: "#00ff00", pad: 10, sh: 0.4 }, (r, p) => { must(p[0].w > 1300 && p[0].h > p[0].w * 0.7, dims(p)); const c = pixel(p[0].buf, 2, 2); must(c[1] > 240 && c[0] < 20, `corner ${c}`); }],
+  // Adjust and filters: defaults change nothing; each new control does what it says.
+  ["adjust defaults leave it alone", "adjust-image", ["noisy.png"], {}, (r, p) => { const db = cropPsnr(p[0].buf, "noisy.png", "640:480:0:0"); must(db >= 60, `PSNR ${db}`); }],
+  ["adjust auto levels stretches", "adjust-image", ["flat.png"], { auto: true, fmt: "png" }, (r, p) => { const a = ylevels(readFileSync(join(FX, "flat.png"))), b = ylevels(p[0].buf); must(b.max - b.min > (a.max - a.min) + 60, `range ${a.min}-${a.max} → ${b.min}-${b.max}`); return `Y ${a.min}-${a.max} → ${b.min}-${b.max}`; }],
+  ["adjust auto levels together keeps hue", "adjust-image", ["flat.png"], { auto: true, autoby: "all", fmt: "png" }, (r, p) => { const a = ylevels(readFileSync(join(FX, "flat.png"))), b = ylevels(p[0].buf); must(b.max - b.min > (a.max - a.min) + 40, `range ${a.min}-${a.max} → ${b.min}-${b.max}`); return `Y ${a.min}-${a.max} → ${b.min}-${b.max}`; }],
+  ["adjust shadows lift dark", "adjust-image", ["dark.png"], { sh: 100, fmt: "png" }, (r, p) => { const c = pixel(p[0].buf, 100, 100); must(c[0] > 40 + 25, `grey 40 → ${c}`); }],
+  ["adjust vignette darkens corners only", "adjust-image", ["white.png"], { vig: 100, fmt: "png" }, (r, p) => { const k = pixel(p[0].buf, 0, 0), m = pixel(p[0].buf, 100, 100); must(k[0] < 80 && m[0] > 250, `corner ${k} centre ${m}`); }],
+  ["blur everything but a box", "blur-image", ["wide.png"], { where: "outside", x: 25, y: 25, w: 50, h: 50, r: 20, fmt: "png" }, (r, p) => { const inside = cropPsnr(p[0].buf, "wide.png", "500:300:350:250"), all = cropPsnr(p[0].buf, "wide.png", "1200:800:0:0"); must(inside >= 99 && all < 35, `inside ${inside} dB, whole ${all} dB`); }],
+  ["blur only a box", "blur-image", ["wide.png"], { where: "area", x: 0, y: 0, w: 50, h: 100, r: 20, fmt: "png" }, (r, p) => { const right = cropPsnr(p[0].buf, "wide.png", "590:800:610:0"), left = cropPsnr(p[0].buf, "wide.png", "590:800:0:0"); must(right >= 99 && left < 35, `right ${right} dB, left ${left} dB`); }],
+  ["blur motion sideways keeps rows", "blur-image", ["wide.png"], { kind: "motion", r: 30, fmt: "png" }, (r, p) => { const db = cropPsnr(p[0].buf, "wide.png", "1200:800:0:0"); must(db < 40, `PSNR ${db}`); }],
+  ["sharpen unsharp mask", "sharpen-image", ["noisy.png"], { how: "unsharp", amt: 1, rad: 2, thr: 0, fmt: "png" }, (r, p) => { const db = cropPsnr(p[0].buf, "noisy.png", "640:480:0:0"); must(db > 15 && db < 45, `PSNR ${db}`); }],
+  ["grayscale red channel", "grayscale-image", ["icon-a.png"], { how: "r" }, (r, p) => { const c = pixel(p[0].buf, 20, 30); must(c[0] === 255 && c[1] === 255 && c[2] === 255, `red block as red channel ${c}`); }],
+  ["grayscale as before", "grayscale-image", ["icon-a.png"], {}, (r, p) => { const c = pixel(p[0].buf, 20, 30); near(c[0], 54, 2, "luminance of red"); }],
+  ["sepia at 0 changes nothing", "sepia-image", ["noisy.png"], { amt: 0, fmt: "png" }, (r, p) => { const db = cropPsnr(p[0].buf, "noisy.png", "640:480:0:0"); must(db >= 99, `PSNR ${db}`); }],
+  ["invert light only keeps hue", "invert-image", ["icon-a.png"], { how: "light" }, (r, p) => { const c = pixel(p[0].buf, 20, 30); must(c[0] > c[1] + 60 && c[0] > c[2] + 60, `red stays red-ish ${c}`); }],
+  ["invert as before", "invert-image", ["icon-a.png"], {}, (r, p) => { const c = pixel(p[0].buf, 20, 30); must(c[0] === 0 && c[1] === 255 && c[2] === 255, `${c}`); }],
+  ["enlarger as before", "image-upscaler", ["small.bmp"], {}, (r, p) => must(p[0].w === 640 && p[0].h === 400, dims(p))],
+  ["enlarger to 1000 wide, Lanczos", "image-upscaler", ["small.bmp"], { by: "width", tw: 1000, method: "lanczos" }, (r, p) => must(p[0].w === 1000 && p[0].h === 625, dims(p))],
+  ["enlarger pixel art stays blocky", "image-upscaler", ["icon-a.png"], { s: "4", method: "nearest" }, (r, p) => { must(p[0].w === 400 && p[0].h === 320, dims(p)); const a = pixel(p[0].buf, 40, 80), b = pixel(p[0].buf, 39, 80); must(a.join() === "255,0,0,255" && b[3] === 0, `edge ${a} | ${b}`); }],
+  // Padding, border, shape crop.
+  ["padding as before", "add-padding-to-image", ["wide.png"], {}, (r, p) => { must(p[0].w === 1280 && p[0].h === 880, dims(p)); must(white(pixel(p[0].buf, 5, 5)), "white"); }],
+  ["padding 10% blurred fill", "add-padding-to-image", ["wide.png"], { unit: "pct", t: 10, r: 10, b: 10, l: 10, fill: "blur" }, (r, p) => { must(p[0].w === 1440 && p[0].h === 960, dims(p)); must(!white(pixel(p[0].buf, 5, 5)), `corner ${pixel(p[0].buf, 5, 5)}`); }],
+  ["padding stretched edges", "add-padding-to-image", ["icon-b.png"], { t: 10, r: 10, b: 10, l: 10, fill: "edge" }, (r, p) => { must(p[0].w === 44, dims(p)); must(pixel(p[0].buf, 0, 0).join() === "0,0,255,255", `corner ${pixel(p[0].buf, 0, 0)}`); }],
+  ["border as before", "add-border-to-image", ["wide.png"], {}, (r, p) => must(p[0].w === 1248 && p[0].h === 848, dims(p))],
+  ["border gradient over the edge", "add-border-to-image", ["wide.png"], { style: "gradient", inside: true, c: "#ff0000", c3: "#0000ff", w: 30 }, (r, p) => { must(p[0].w === 1200 && p[0].h === 800, dims(p)); const a = pixel(p[0].buf, 3, 3), b = pixel(p[0].buf, 1196, 796); must(a[0] > 200 && a[2] < 60 && b[2] > 200 && b[0] < 60, `${a} → ${b}`); }],
+  ["border dashed", "add-border-to-image", ["wide.png"], { style: "dashed" }, (r, p) => must(p[0].w === 1248, dims(p))],
+  ["circle as before", "circle-crop", ["wide.png"], {}, (r, p) => { must(p[0].w === 800 && p[0].h === 800 && p[0].codec === "png", `${dims(p)} ${p[0].codec}`); must(pixel(p[0].buf, 2, 2)[3] === 0 && pixel(p[0].buf, 400, 400)[3] === 255, "outside clear, inside solid"); }],
+  ["hexagon as JPG on green", "circle-crop", ["wide.png"], { shape: "hex", fmt: "jpeg", bgk: "color", bg: "#00ff00" }, (r, p) => { must(p[0].codec === "mjpeg", p[0].codec); const c = pixel(p[0].buf, 2, 400); must(c[1] > 200 && c[0] < 60, `left of a pointy-top hexagon ${c}`); }],
+  ["star 300 px soft edge", "circle-crop", ["wide.png"], { shape: "star", size: 300, feather: 5 }, (r, p) => { must(p[0].w === 300, dims(p)); must(pixel(p[0].buf, 150, 150)[3] === 255 && pixel(p[0].buf, 5, 5)[3] === 0, "centre solid, corner clear"); }],
 ];
 
 for (const engine of engines()) {

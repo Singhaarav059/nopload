@@ -309,3 +309,141 @@ export function scrubImage(buf: ArrayBuffer, parts: Set<ExifPart>): Uint8Array |
 }
 const PNG_CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 function crcPng(b: Uint8Array) { let c = 0xffffffff; for (const x of b) c = PNG_CRC[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+
+// ---- Writing details in (EXIF Editor). The EXIF block is rebuilt: every existing entry is
+// copied as it was (same byte order), the edited ones replaced, then laid out afresh.
+type Raw = { tag: number; type: number; count: number; data: Uint8Array };
+type Dirs = { le: boolean; ifd0: Raw[]; exif: Raw[]; gps: Raw[]; ifd1: Raw[]; thumb: Uint8Array | null };
+const POINTERS = new Set([0x8769, 0x8825, 0xa005, 0x0201, 0x0202]);
+
+function readDirs(t: Uint8Array): Dirs {
+  const dv = new DataView(t.buffer, t.byteOffset, t.byteLength), le = dv.getUint16(0) === 0x4949;
+  const u16 = (o: number) => dv.getUint16(o, le), u32 = (o: number) => dv.getUint32(o, le), ok = (o: number, n: number) => o >= 0 && o + n <= t.length;
+  const dir = (off: number) => {
+    const out: Raw[] = [], ptr: Record<number, number> = {};
+    if (!off || !ok(off, 2)) return { out, ptr, next: 0 };
+    const n = u16(off);
+    for (let i = 0; i < n; i++) {
+      const e = off + 2 + i * 12; if (!ok(e, 12)) break;
+      const tag = u16(e), type = u16(e + 2), count = u32(e + 4), size = (SIZES[type] ?? 0) * count;
+      if (POINTERS.has(tag)) { ptr[tag] = u32(e + 8); continue; }
+      if (!SIZES[type]) continue;
+      const at = size > 4 ? u32(e + 8) : e + 8;
+      if (ok(at, size)) out.push({ tag, type, count, data: t.slice(at, at + size) });
+    }
+    const np = off + 2 + n * 12;
+    return { out, ptr, next: ok(np, 4) ? u32(np) : 0 };
+  };
+  const d0 = dir(dv.getUint32(4, le)), de = dir(d0.ptr[0x8769] ?? 0), dg = dir(d0.ptr[0x8825] ?? 0), d1 = dir(d0.next);
+  const ta = d1.ptr[0x0201], tl = d1.ptr[0x0202];
+  return { le, ifd0: d0.out, exif: de.out, gps: dg.out, ifd1: d1.out, thumb: ta && tl && ok(ta, tl) ? t.slice(ta, ta + tl) : null };
+}
+
+function writeDirs(d: Dirs): Uint8Array {
+  const le = d.le, sizeOf = (es: Raw[]) => 2 + 12 * es.length + 4 + es.reduce((a, e) => a + (e.data.length > 4 ? e.data.length + (e.data.length & 1) : 0), 0);
+  const long = (tag: number, v: number): Raw => { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, v, le); return { tag, type: 4, count: 1, data: b }; };
+  const sorted = (es: Raw[]) => [...es].sort((a, b) => a.tag - b.tag);
+  const hasE = d.exif.length > 0, hasG = d.gps.length > 0, hasT = !!d.thumb && d.ifd1.length > 0;
+  // Pointer values don't change the sizes, so lay out with zeros, then fill them in.
+  const i0 = (eo: number, go: number) => sorted([...d.ifd0, ...(hasE ? [long(0x8769, eo)] : []), ...(hasG ? [long(0x8825, go)] : [])]);
+  const i1 = (to: number) => sorted([...d.ifd1, long(0x0201, to), long(0x0202, d.thumb?.length ?? 0)]);
+  const o0 = 8, oE = o0 + sizeOf(i0(0, 0)), oG = oE + (hasE ? sizeOf(sorted(d.exif)) : 0), o1 = oG + (hasG ? sizeOf(sorted(d.gps)) : 0), oT = o1 + (hasT ? sizeOf(i1(0)) : 0);
+  const total = oT + (hasT ? d.thumb!.length : 0), out = new Uint8Array(total), dv = new DataView(out.buffer);
+  out.set(le ? [0x49, 0x49, 0x2a, 0] : [0x4d, 0x4d, 0, 0x2a]); dv.setUint32(4, 8, le);
+  const put = (es: Raw[], off: number, next: number) => {
+    dv.setUint16(off, es.length, le);
+    let data = off + 2 + 12 * es.length + 4;
+    es.forEach((e, i) => {
+      const p = off + 2 + i * 12; dv.setUint16(p, e.tag, le); dv.setUint16(p + 2, e.type, le); dv.setUint32(p + 4, e.count, le);
+      if (e.data.length <= 4) out.set(e.data, p + 8); else { dv.setUint32(p + 8, data, le); out.set(e.data, data); data += e.data.length + (e.data.length & 1); }
+    });
+    dv.setUint32(off + 2 + 12 * es.length, next, le);
+  };
+  put(i0(oE, oG), o0, hasT ? o1 : 0);
+  if (hasE) put(sorted(d.exif), oE, 0);
+  if (hasG) put(sorted(d.gps), oG, 0);
+  if (hasT) { put(i1(oT), o1, 0); out.set(d.thumb!, oT); }
+  return out;
+}
+
+export type ExifEdits = { artist?: string; copyright?: string; desc?: string; date?: string; gps?: { lat: number; lng: number } | "remove" };
+// "2024-05-06 07:08" and the like, as EXIF's "2024:05:06 07:08:00"; null if it isn't a date.
+export function exifDate(v: string): string | null {
+  const m = v.trim().match(/^(\d{4})[-:/.](\d{1,2})[-:/.](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+  if (!m) return null;
+  const [y, mo, d, h = "0", mi = "0", s = "0"] = m.slice(1).map((x) => x ?? "0");
+  if (+mo < 1 || +mo > 12 || +d < 1 || +d > 31 || +h > 23 || +mi > 59 || +s > 59) return null;
+  const p = (x: string) => x.padStart(2, "0");
+  return `${y}:${p(mo)}:${p(d)} ${p(h)}:${p(mi)}:${p(s)}`;
+}
+
+function applyEdits(d: Dirs, e: ExifEdits) {
+  const le = d.le, ascii = (tag: number, s: string): Raw => { const b = new TextEncoder().encode(s.replace(/[\x00-\x1f\x7f]/g, " ") + "\0"); /* UTF-8, as exiftool, Windows and macOS read it */ return { tag, type: 2, count: b.length, data: b }; };
+  const set = (list: Raw[], r: Raw) => { const i = list.findIndex((x) => x.tag === r.tag); if (i >= 0) list[i] = r; else list.push(r); };
+  if (e.artist) set(d.ifd0, ascii(0x013b, e.artist));
+  if (e.copyright) set(d.ifd0, ascii(0x8298, e.copyright));
+  if (e.desc) set(d.ifd0, ascii(0x010e, e.desc));
+  if (e.date) { set(d.ifd0, ascii(0x0132, e.date)); set(d.exif, ascii(0x9003, e.date)); set(d.exif, ascii(0x9004, e.date)); }
+  if (e.gps === "remove") d.gps = [];
+  else if (e.gps) {
+    const rat = (tag: number, v: number): Raw => {
+      const a = Math.abs(v), deg = Math.floor(a), mf = (a - deg) * 60, min = Math.floor(mf), sec = Math.round((mf - min) * 60 * 10000);
+      const b = new Uint8Array(24), dv = new DataView(b.buffer);
+      [[deg, 1], [min, 1], [sec, 10000]].forEach(([n, q], i) => { dv.setUint32(i * 8, n, le); dv.setUint32(i * 8 + 4, q, le); });
+      return { tag, type: 5, count: 3, data: b };
+    };
+    d.gps = [{ tag: 0, type: 1, count: 4, data: new Uint8Array([2, 3, 0, 0]) }, ascii(1, e.gps.lat < 0 ? "S" : "N"), rat(2, e.gps.lat), ascii(3, e.gps.lng < 0 ? "W" : "E"), rat(4, e.gps.lng)];
+  }
+}
+
+// The file with the edits written in, or an error message.
+export function editImage(buf: ArrayBuffer, e: ExifEdits): Uint8Array | string {
+  const src = new Uint8Array(buf), dv = new DataView(buf);
+  const empty = (): Dirs => ({ le: false, ifd0: [], exif: [], gps: [], ifd1: [], thumb: null });
+  const join = (list: Uint8Array[]) => { const r = new Uint8Array(list.reduce((a, x) => a + x.length, 0)); let p = 0; for (const x of list) { r.set(x, p); p += x.length; } return r; };
+  if (dv.getUint16(0) === 0xffd8) {
+    let o = 2, at = -1, end = -1, after = 2;
+    while (o + 4 <= src.length) {
+      const marker = dv.getUint16(o); if (marker === 0xffda || (marker & 0xff00) !== 0xff00) break;
+      const len = dv.getUint16(o + 2);
+      if (marker === 0xffe0) after = o + 2 + len;
+      if (marker === 0xffe1 && dv.getUint32(o + 4) === 0x45786966 && at < 0) { at = o; end = o + 2 + len; }
+      o += 2 + len;
+    }
+    const d = at >= 0 ? readDirs(src.subarray(at + 10, end)) : empty();
+    applyEdits(d, e);
+    let tiff = writeDirs(d);
+    // An APP1 segment holds at most 64 KB: without room, the preview thumbnail goes.
+    if (tiff.length + 8 > 0xffff) { d.ifd1 = []; d.thumb = null; tiff = writeDirs(d); }
+    if (tiff.length + 8 > 0xffff) return "These details don't fit in a JPEG's EXIF block (64 KB).";
+    const seg = new Uint8Array(10 + tiff.length); seg.set([0xff, 0xe1, (tiff.length + 8) >> 8, (tiff.length + 8) & 255, 0x45, 0x78, 0x69, 0x66, 0, 0]); seg.set(tiff, 10);
+    return at >= 0 ? join([src.subarray(0, at), seg, src.subarray(end)]) : join([src.subarray(0, after), seg, src.subarray(after)]);
+  }
+  if (dv.getUint32(0) === 0x89504e47) {
+    const out: Uint8Array[] = [src.subarray(0, 8)];
+    let o = 8, old: Uint8Array | null = null, ihdrEnd = 8;
+    while (o + 12 <= src.length) { const len = dv.getUint32(o), type = String.fromCharCode(...src.subarray(o + 4, o + 8)); if (type === "eXIf") old = src.subarray(o + 8, o + 8 + len); if (type === "IHDR") ihdrEnd = o + 12 + len; o += 12 + len; }
+    const d = old ? readDirs(old) : empty(); applyEdits(d, e);
+    const tiff = writeDirs(d), ch = new Uint8Array(12 + tiff.length), cdv = new DataView(ch.buffer);
+    cdv.setUint32(0, tiff.length); ch.set([0x65, 0x58, 0x49, 0x66], 4); ch.set(tiff, 8); cdv.setUint32(8 + tiff.length, crcPng(ch.subarray(4, 8 + tiff.length)));
+    // The new eXIf goes right after IHDR, any old one is left out.
+    o = 8;
+    while (o + 12 <= src.length) { const len = dv.getUint32(o), type = String.fromCharCode(...src.subarray(o + 4, o + 8)); if (type !== "eXIf") out.push(src.subarray(o, o + 12 + len)); if (o + 12 + len === ihdrEnd) out.push(ch); o += 12 + len; }
+    return join(out);
+  }
+  if (src.length >= 20 && dv.getUint32(0) === 0x52494646 && dv.getUint32(8) === 0x57454250) {
+    const end = Math.min(src.length, 8 + dv.getUint32(4, true)), chunks: { type: string; b: Uint8Array }[] = [];
+    for (let o = 12; o + 8 <= end;) { const len = dv.getUint32(o + 4, true), next = Math.min(end, o + 8 + len + (len & 1)); chunks.push({ type: String.fromCharCode(...src.subarray(o, o + 4)), b: src.slice(o, next) }); o = next; }
+    const vp8x = chunks.find((c) => c.type === "VP8X");
+    if (!vp8x) return "This WebP is the simple kind with no room for details. Convert it with the Image Converter first (it writes the extended kind).";
+    const old = chunks.find((c) => c.type === "EXIF"), oldT = old ? old.b.subarray(8 + (new DataView(old.b.buffer).getUint32(8) === 0x45786966 ? 6 : 0)) : null;
+    const d = oldT ? readDirs(oldT) : empty(); applyEdits(d, e);
+    const tiff = writeDirs(d), ch = new Uint8Array(8 + tiff.length + (tiff.length & 1)); ch.set([0x45, 0x58, 0x49, 0x46]); new DataView(ch.buffer).setUint32(4, tiff.length, true); ch.set(tiff, 8);
+    vp8x.b[8] |= 0x08;
+    // EXIF comes after the picture data (and XMP before it, if any).
+    const body = join([...chunks.filter((c) => c.type !== "EXIF" && c.type !== "XMP ").map((c) => c.b), ch, ...chunks.filter((c) => c.type === "XMP ").map((c) => c.b)]);
+    const r = new Uint8Array(12 + body.length); r.set(src.subarray(0, 12)); r.set(body, 12); new DataView(r.buffer).setUint32(4, 4 + body.length, true);
+    return r;
+  }
+  return "Only JPEG, PNG and WebP can be edited here.";
+}

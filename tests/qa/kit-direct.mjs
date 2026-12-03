@@ -24,8 +24,8 @@ import { defaultFiles } from "./lib/kitplan.mjs";
 
 // Tools whose defaults can't run by design: a password to type, a sample that is
 // broken on purpose to show the validator, or a start time past the 2-second
-// test recording. A clear message is the right answer for these.
-const NEEDS_INPUT = /^(encrypt-file|encrypt-text|decrypt-text|xml-validator|json-validator|ringtone-maker|base64-to-file|text-encoding-converter)$/;
+// test recording, or details to write (EXIF Editor). A clear message is the right answer for these.
+const NEEDS_INPUT = /^(encrypt-file|encrypt-text|decrypt-text|xml-validator|json-validator|ringtone-maker|base64-to-file|text-encoding-converter|exif-editor)$/;
 // WebKit on Linux (Playwright) has no video MediaRecorder; the tools say so.
 const NO_RECORDER = /can't record video \(MediaRecorder\)/;
 const only = arg("only") ? new RegExp(arg("only")) : null;

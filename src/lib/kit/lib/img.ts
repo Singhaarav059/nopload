@@ -162,9 +162,11 @@ export function convolve(c: Cv, k: number[], amount = 1): Cv {
   return put(canvas(w, h), out);
 }
 
-export function roundRect(g: G, x: number, y: number, w: number, h: number, r: number) {
+// `fresh` false adds the shape to the current path (for a ring filled even-odd).
+export function roundRect(g: G, x: number, y: number, w: number, h: number, r: number, fresh = true) {
   r = Math.max(0, Math.min(r, w / 2, h / 2));
-  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  if (fresh) g.beginPath();
+  g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
 }
 
 // Word-wrap text to a width; returns lines.

@@ -1,7 +1,7 @@
 import { type KitTool, fmt, sel, tog, nm, tx, own, pw } from "./types";
 import { md5, crc32, hex, b64, utf8, hmac, fromB64url } from "./lib/hash";
 import { base32, unbase32 } from "./developer";
-import { readExif, stripJpeg, stripPng, stripWebp, scrubImage, EXIF_PARTS, type ExifPart } from "./lib/exif";
+import { readExif, stripJpeg, stripPng, stripWebp, scrubImage, editImage, exifDate, EXIF_PARTS, type ExifPart, type ExifEdits } from "./lib/exif";
 import { qrSvg } from "./lib/qr";
 
 const s = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool, "input" | "live">>): KitTool =>
@@ -220,6 +220,34 @@ export const SECURITY_TOOLS: KitTool[] = [
     }));
     const what = o.what === "gps" ? "the location" : o.what === "pick" ? EXIF_PARTS.filter(([k]) => parts.has(k)).map(([, l]) => l.toLowerCase()).join(", ") : "all metadata";
     return { files: out.map((x) => ({ ...x, name: x.name.replace(/(\.\w+)$/, "-clean$1") })), zip: "clean-photos.zip", note: `Removed ${what}. JPEG, PNG and WebP keep their exact pixels; only metadata is removed.` };
+  } }),
+  s({ slug: "exif-editor", name: "EXIF Editor", desc: "Write the author, copyright, caption, date taken or location into photos, without recompressing", keywords: "metadata edit photo date gps location artist copyright", input: "files", accept: "image/jpeg,image/png,image/webp", opts: [
+    tx("artist", "Author", ""), tx("copyright", "Copyright", ""), tx("desc", "Caption", ""),
+    { ...tx("date", "Date taken", ""), help: "Like 2024-05-06 14:30. Sets the taken, digitised and modified dates. Empty leaves them as they are." },
+    sel("gps", "Location", [["keep", "Leave as it is"], ["remove", "Remove it"], ["set", "Set it"]]),
+    { ...tx("lat", "Latitude", ""), when: { key: "gps", is: ["set"] }, help: "Decimal degrees, south negative, like 28.6139." },
+    { ...tx("lng", "Longitude", ""), when: { key: "gps", is: ["set"] }, help: "Decimal degrees, west negative, like 77.2090." },
+  ], run: async ({ files, o }) => {
+    const e: ExifEdits = {}, did: string[] = [];
+    for (const k of ["artist", "copyright", "desc"] as const) { const v = String(o[k] ?? "").trim(); if (v) { e[k] = v; did.push({ artist: "author", copyright: "copyright", desc: "caption" }[k]); } }
+    const dt = String(o.date ?? "").trim();
+    if (dt) { const v = exifDate(dt); if (!v) return { error: `"${dt}" isn't a date. Write it like 2024-05-06 or 2024-05-06 14:30.` }; e.date = v; did.push("date taken"); }
+    if (o.gps === "remove") { e.gps = "remove"; did.push("location removed"); }
+    else if (o.gps === "set") {
+      const lat = Number(String(o.lat).trim()), lng = Number(String(o.lng).trim());
+      if (!String(o.lat).trim() || !Number.isFinite(lat) || Math.abs(lat) > 90) return { error: "Latitude is a number from -90 to 90, like 28.6139." };
+      if (!String(o.lng).trim() || !Number.isFinite(lng) || Math.abs(lng) > 180) return { error: "Longitude is a number from -180 to 180, like 77.2090." };
+      e.gps = { lat, lng }; did.push(`location ${lat}, ${lng}`);
+    }
+    if (!did.length) return { error: "Fill in at least one detail to write." };
+    const out = [];
+    for (const f of files) {
+      const r = editImage(await f.arrayBuffer(), e);
+      if (typeof r === "string") return { error: `${f.name}: ${r}` };
+      const h = r[0];
+      out.push({ name: f.name.replace(/(\.\w+)?$/, (x) => `-edited${x}`), blob: new Blob([r as BlobPart], { type: h === 0xff ? "image/jpeg" : h === 0x89 ? "image/png" : "image/webp" }) });
+    }
+    return { files: out, zip: "edited-photos.zip", note: `Wrote ${did.join(", ")}. The pictures themselves are untouched; other details stay as they were.` };
   } }),
   s({ slug: "text-redactor", name: "Text Redactor", desc: "Black out emails, phone numbers, cards, IDs and names you list", input: "text", sample: "Hi, I'm Ada Lovelace (ada@example.com, +44 20 7946 0958).\nCard 4111 1111 1111 1111, PAN ABCDE1234F, Aadhaar 2345 6789 0123.\nServer 192.168.1.20", opts: [tog("email", "Emails", true), tog("phone", "Phone numbers", true), tog("card", "Card numbers", true), tog("ids", "PAN, Aadhaar, SSN", true), tog("ip", "IP addresses", true), tx("names", "Names or words (comma separated)", "Ada Lovelace"), sel("style", "Replace with", [["block", "█████"], ["label", "[REDACTED]"], ["type", "[EMAIL], [PHONE]…"]])], run: ({ text, o }) => {
     let t = text, n = 0;
