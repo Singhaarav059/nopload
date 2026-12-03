@@ -33,9 +33,8 @@ const overflow = (page) => page.evaluate(() => {
   return { scroll: document.documentElement.scrollWidth, client: w, offenders: wide.slice(0, 3).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).split(" ").slice(0, 2).join(".")} ${Math.round(e.getBoundingClientRect().right)}`) };
 });
 async function axe(page, tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]) {
-  // Scroll-driven reveals (animation-timeline: view()) fade text by scroll
-  // position, which axe reads as low contrast; reduced motion turns them off.
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  // With motion on, as most visitors see it: scroll-driven reveals must not
+  // leave text faded where it rests.
   await page.addScriptTag({ content: axeSrc });
   return page.evaluate(async (tags) => {
     // Scroll-driven reveal animations leave text half-faded until it has been on screen.
