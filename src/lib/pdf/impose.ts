@@ -154,7 +154,10 @@ export function bookletOrder(n: number): [number, number][] {
   return sides;
 }
 
-export async function booklet(file: File, o: { paper: string; binding: string }, progress?: Progress): Promise<Output[]> {
+// `sheets`: sheets folded together into each signature (0 = all in one). A
+// thick book is several signatures, stacked after folding: each has 4 pages a
+// sheet, and only the last is padded with blank pages.
+export async function booklet(file: File, o: { paper: string; binding: string; sheets?: number }, progress?: Progress): Promise<Output[]> {
   const src = await loadPdf(file, file.name);
   const out = await PDFDocument.create();
   const pages = await shownPages(src, out);
@@ -163,7 +166,11 @@ export async function booklet(file: File, o: { paper: string; binding: string },
   const { sw, sh } = sheetFor(2, pages[0].w, pages[0].h, o.paper);
   const half = sw / 2;
   const m = Math.min(sw, sh) * MARGIN;
-  const order = bookletOrder(n);
+  const per = o.sheets && o.sheets > 0 ? Math.floor(o.sheets) * 4 : n;
+  const order: [number, number][] = [];
+  for (let start = 0; start < n; start += per) {
+    for (const [l, r] of bookletOrder(Math.min(per, n - start))) order.push([l + start, r + start]);
+  }
   for (const [k, side] of order.entries()) {
     progress?.(k, order.length);
     const sheet = out.addPage([sw, sh]);

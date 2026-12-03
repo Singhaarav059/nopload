@@ -217,7 +217,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "booklet": {
       const { booklet } = await import("./impose");
-      return each(files, progress, (f, p) => booklet(f, { paper: paper(o, "sheetSize"), binding: s(o.binding) }, p), signal);
+      return each(files, progress, (f, p) => booklet(f, { paper: paper(o, "sheetSize"), binding: s(o.binding), sheets: o.signatureSheets === undefined || s(o.signatureSheets) === "all" ? 0 : n(o.signatureSheets) }, p), signal);
     }
     case "removeBlank": {
       const { removeBlank } = await import("./impose");

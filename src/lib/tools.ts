@@ -195,6 +195,8 @@ const ALL: Tool[] = [
       { key: "sheetSize", type: "select", choices: SHEETS, default: "same" },
       ...PAPER_MM({ key: "sheetSize", is: ["custom"] }),
       { key: "binding", type: "select", choices: ["left", "right"], default: "left" },
+      // Sheets folded together into each signature; "all" is one signature.
+      { key: "signatureSheets", type: "select", choices: ["all", "4", "8"], default: "all", custom: { min: 1, max: 1000, default: "5" } },
     ],
   },
   {

@@ -58,6 +58,15 @@ await test("booklet: 6 pages are padded with blanks; right binding reads the oth
   eq(JSON.stringify(texts), JSON.stringify(["P1", "P2", "P3 P6", "P5 P4"]), "sides");
 });
 
+await test("booklet: signatures of one sheet each, only the last padded", async () => {
+  const [out] = await runTool("booklet", [asFile(await labelled(10))], { sheetSize: "same", binding: "left", signatureSheets: "1" });
+  const texts = await pagesText(await bytesOf(out.blob));
+  // 10 pages: signatures 1–4, 5–8 and 9–12 (11 and 12 blank).
+  eq(JSON.stringify(texts), JSON.stringify(["P4 P1", "P2 P3", "P8 P5", "P6 P7", "P9", "P10"]), "sides");
+  const [one] = await runTool("booklet", [asFile(await labelled(8))], { sheetSize: "same", binding: "left", signatureSheets: "all" });
+  eq(JSON.stringify(await pagesText(await bytesOf(one.blob))), JSON.stringify(["P8 P1", "P2 P7", "P6 P3", "P4 P5"]), "all in one, as before");
+});
+
 await test("N-up: 4 per sheet, left to right and top to bottom; 2 per sheet on a landscape sheet", async () => {
   const [four] = await im.nUp(asFile(await labelled(6)), { per: 4, paper: "same", frame: true });
   eq(JSON.stringify(await pagesText(await bytesOf(four.blob))), JSON.stringify(["P1 P2 P3 P4", "P5 P6"]), "4-up");
