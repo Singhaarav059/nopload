@@ -9,15 +9,16 @@ import { decode } from "@/lib/kit/lib/img";
 // Uses the browser's own BarcodeDetector (Chrome and Edge on Android, macOS and
 // ChromeOS; Samsung Internet; Opera), which reads every barcode format. Other
 // browsers (Firefox, Safari, Chrome on Windows and Linux) get jsQR, loaded on
-// first use, which reads QR codes. Nothing is sent anywhere.
+// first use, for QR codes, and our own reader for shop barcodes (EAN-13,
+// UPC-A, EAN-8). Nothing is sent anywhere.
 type Det = { detect(src: CanvasImageSource | ImageBitmap): Promise<{ rawValue: string; format: string }[]> };
 type DetCtor = { new (o?: { formats: string[] }): Det; getSupportedFormats(): Promise<string[]> };
 const Ctor = () => (typeof window !== "undefined" ? (window as unknown as { BarcodeDetector?: DetCtor }).BarcodeDetector : undefined);
 
-// jsQR behind the same detect() shape. Frames are scaled to at most 1000 px
+// jsQR and the shop-barcode reader behind the same detect() shape. Frames are scaled to at most 1000 px
 // on the long side, which keeps a camera frame well under 100 ms.
 async function jsqrDetector(): Promise<Det> {
-  const { default: jsQR } = await import("jsqr");
+  const [{ default: jsQR }, { decodeShopBarcode }] = await Promise.all([import("jsqr"), import("@/lib/kit/lib/ean")]);
   const c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true })!;
   return {
     async detect(src) {
@@ -27,8 +28,11 @@ async function jsqrDetector(): Promise<Det> {
       const k = Math.min(1, 1000 / Math.max(w0, h0));
       c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
       x.drawImage(src, 0, 0, c.width, c.height);
-      const r = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: "attemptBoth" });
-      return r?.data ? [{ rawValue: r.data, format: "qr_code" }] : [];
+      const px = x.getImageData(0, 0, c.width, c.height).data;
+      const r = jsQR(px, c.width, c.height, { inversionAttempts: "attemptBoth" });
+      if (r?.data) return [{ rawValue: r.data, format: "qr_code" }];
+      const b = decodeShopBarcode(px, c.width, c.height);
+      return b ? [{ rawValue: b.value, format: b.format }] : [];
     },
   };
 }
@@ -107,7 +111,7 @@ export default function QrScanner({ tool }: { tool: KitTool }) {
         {!on ? <button type="button" className="btn btn-primary" onClick={startCam}><Camera size={16} />Scan with camera</button> : <button type="button" className="btn btn-primary" onClick={stop}><Square size={16} />Stop camera</button>}
         <label className="btn cursor-pointer"><FileUp size={16} />Scan an image<input type="file" accept="image/*,.heic,.heif" className="sr-only" onChange={(e) => { void fromFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
       </div>
-      {!native && <p className="text-[13px] text-muted">This browser reads QR codes. For shop barcodes (EAN, UPC, Code 128), use Chrome or Edge on Android, Mac or Chromebook.</p>}
+      {!native && <p className="text-[13px] text-muted">This browser reads QR codes and shop barcodes (EAN-13, UPC-A, EAN-8). For other barcodes (Code 128, Data Matrix…), use Chrome or Edge on Android, Mac or Chromebook.</p>}
       {on && (
         <div className="card relative overflow-hidden p-0">
           <video ref={video} playsInline muted className="aspect-[4/3] max-h-[60vh] w-full bg-black object-cover" />

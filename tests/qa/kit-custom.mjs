@@ -246,6 +246,27 @@ for (const engine of engines()) {
     return { ok: false, detail: `BarcodeDetector ${support ? "present" : "missing"}; screen says: ${txt.slice(0, 200)}` };
   });
 
+  await t("qr-scanner: read an EAN-13 and a UPC-A photo of the site's own barcodes", async (page) => {
+    const { barcodeSvg } = await import("../../src/lib/kit/lib/barcode.ts");
+    const support = await page.evaluate(() => "BarcodeDetector" in window);
+    const got = [];
+    for (const [kind, value, want] of [["ean13", "4006381333931", "4006381333931"], ["upca", "036000291452", "036000291452"]]) {
+      // A slightly blurred, shaded photo of the generator's SVG.
+      await page.setContent(`<body style="margin:0;background:#fff"><div style="padding:30px;filter:blur(0.6px);background:linear-gradient(90deg,#fff,#ddd)">${barcodeSvg(kind, value, { height: 90, scale: 2 })}</div></body>`);
+      const png = join(dir, `${kind}.png`);
+      await page.locator("div").first().screenshot({ path: png });
+      await page.goto(base + "/en/qr-scanner");
+      await hydrated(page, "qr-scanner");
+      const s = scope(page, "qr-scanner");
+      await s.locator("input[type=file]").setInputFiles(png);
+      await s.getByText(want).first().waitFor({ timeout: 8000 }).catch(() => {});
+      const txt = (await s.innerText()).replace(/\s+/g, " ");
+      if (!txt.includes(want)) return { ok: false, detail: `${kind}: BarcodeDetector ${support ? "present" : "missing"}; screen says: ${txt.slice(0, 200)}` };
+      got.push(kind);
+    }
+    return `read ${got.join(" and ")} (${support ? "BarcodeDetector" : "built-in reader"})`;
+  });
+
   await t("image-color-picker: click the red band", async (page) => {
     await page.goto(base + "/en/image-color-picker");
     await hydrated(page, "image-color-picker");

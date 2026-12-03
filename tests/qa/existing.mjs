@@ -15,7 +15,7 @@ const SUITES = [
   // Fast node tests of the engines.
   ...["tables", "organize", "split", "protect", "pades", "layout", "rotated-text", "word", "word-structure", "docx-features", "ppt", "compress", "targetsize",
     "ocr", "redact", "redact-trust", "stamps", "office", "office-route", "pdfa", "pdfua", "seo", "content", "legal", "errors", "compare", "batch", "recipe",
-    "autofill", "structure", "impose", "preview", "summarize", "forms", "formsdetect", "textedit", "handoff", "html-site", "image-bytes", "scanner", "plural", "pageboard", "robust"]
+    "autofill", "structure", "impose", "preview", "summarize", "forms", "formsdetect", "textedit", "handoff", "html-site", "image-bytes", "scanner", "ean", "plural", "pageboard", "robust"]
     .map((s) => [`npm:test:${s}`, `npm run -s test:${s}`, 15]),
   ["npm:test:static", "npm run -s test:static", 10],
   // Browser suites against the static build.
