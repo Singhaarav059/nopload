@@ -366,7 +366,7 @@ function writeDirs(d: Dirs): Uint8Array {
   return out;
 }
 
-export type ExifEdits = { artist?: string; copyright?: string; desc?: string; date?: string; gps?: { lat: number; lng: number } | "remove" };
+export type ExifEdits = { artist?: string; copyright?: string; desc?: string; date?: string; gps?: { lat: number; lng: number } | "remove"; orientation?: number };
 // "2024-05-06 07:08" and the like, as EXIF's "2024:05:06 07:08:00"; null if it isn't a date.
 export function exifDate(v: string): string | null {
   const m = v.trim().match(/^(\d{4})[-:/.](\d{1,2})[-:/.](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
@@ -380,6 +380,7 @@ export function exifDate(v: string): string | null {
 function applyEdits(d: Dirs, e: ExifEdits) {
   const le = d.le, ascii = (tag: number, s: string): Raw => { const b = new TextEncoder().encode(s.replace(/[\x00-\x1f\x7f]/g, " ") + "\0"); /* UTF-8, as exiftool, Windows and macOS read it */ return { tag, type: 2, count: b.length, data: b }; };
   const set = (list: Raw[], r: Raw) => { const i = list.findIndex((x) => x.tag === r.tag); if (i >= 0) list[i] = r; else list.push(r); };
+  if (e.orientation) { const b = new Uint8Array(2); new DataView(b.buffer).setUint16(0, e.orientation, le); set(d.ifd0, { tag: 0x0112, type: 3, count: 1, data: b }); }
   if (e.artist) set(d.ifd0, ascii(0x013b, e.artist));
   if (e.copyright) set(d.ifd0, ascii(0x8298, e.copyright));
   if (e.desc) set(d.ifd0, ascii(0x010e, e.desc));

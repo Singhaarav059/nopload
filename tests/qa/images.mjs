@@ -90,6 +90,8 @@ import sys, json
 from PIL import Image
 im = Image.open(sys.argv[1]); im.load(); ex = im.getexif()
 print(json.dumps({"ifd0": sorted(ex.keys()), "exif": sorted(ex.get_ifd(0x8769).keys()), "gps": sorted(ex.get_ifd(0x8825).keys()), "size": im.size}))`, p]).toString()); } finally { rmSync(p, { force: true }); } };
+// camera.jpg already shown turned 90° right (orientation 6), for combining turns.
+{ const b = Buffer.from(readFileSync(join(FX, "camera.jpg"))), at = b.indexOf(Buffer.from([0x01, 0x12, 0x00, 0x03, 0, 0, 0, 1, 0, 1])); if (at > 0) b[at + 9] = 6; writeFileSync(join(FX, "turned6.jpg"), b); }
 // The values the EXIF Editor writes, read back by Pillow.
 const exifVals = (buf, ext) => { const p = join(FX, `ev-${Date.now()}.${ext}`); writeFileSync(p, buf); try { return JSON.parse(execFileSync("python3", ["-c", `
 import sys, json
@@ -97,7 +99,7 @@ from PIL import Image
 im = Image.open(sys.argv[1]); im.load(); ex = im.getexif(); e = ex.get_ifd(0x8769); g = ex.get_ifd(0x8825)
 u = lambda v: v.encode("latin-1").decode("utf-8") if isinstance(v, str) else v
 dms = lambda v, ref: None if v is None else round((float(v[0]) + float(v[1]) / 60 + float(v[2]) / 3600) * (-1 if ref in ("S", "W") else 1), 5)
-print(json.dumps({"artist": u(ex.get(0x013b)), "copyright": u(ex.get(0x8298)), "desc": u(ex.get(0x010e)), "date": ex.get(0x0132), "taken": e.get(0x9003), "make": ex.get(0x010f), "lat": dms(g.get(2), g.get(1)), "lng": dms(g.get(4), g.get(3)), "gps": len(g), "size": im.size}))`, p]).toString()); } finally { rmSync(p, { force: true }); } };
+print(json.dumps({"orient": ex.get(0x0112), "artist": u(ex.get(0x013b)), "copyright": u(ex.get(0x8298)), "desc": u(ex.get(0x010e)), "date": ex.get(0x0132), "taken": e.get(0x9003), "make": ex.get(0x010f), "lat": dms(g.get(2), g.get(1)), "lng": dms(g.get(4), g.get(3)), "gps": len(g), "size": im.size}))`, p]).toString()); } finally { rmSync(p, { force: true }); } };
 // The compressed picture itself: from the start-of-scan segment on (walking segments, so a thumbnail's own SOS inside EXIF isn't taken).
 const scanData = (b) => { let o = 2; while (o + 4 <= b.length && b[o] === 0xff && b[o + 1] !== 0xda) o += 2 + b.readUInt16BE(o + 2); return b.subarray(o); };
 // A flat, low-contrast photo (auto levels), a mid-grey and a white square (shadows, vignette).
@@ -351,6 +353,11 @@ const CASES = [
   ["exif editor bad latitude refused", "exif-editor", ["camera.jpg"], { gps: "set", lat: "95", lng: "10" }, (r) => must(/Latitude/.test(r.error ?? ""), r.error)],
   ["exif editor nothing refused", "exif-editor", ["camera.jpg"], {}, (r) => must(/at least one/.test(r.error ?? ""), r.error)],
   ["exif editor simple WebP refused", "exif-editor", ["small.webp"], { artist: "A" }, (r) => must(/simple kind/.test(r.error ?? ""), r.error)],
+  ["rotate JPEG lossless 90", "rotate-image", ["camera.jpg"], { a: "90", lossless: true }, (r, p) => { const x = exifVals(p[0].buf, "jpg"); must(x.orient === 6 && x.make === "QACam", JSON.stringify(x)); must(scanData(p[0].buf).equals(scanData(readFileSync(join(FX, "camera.jpg")))) && /no quality lost/.test(r.note), `re-encoded? ${r.note}`); }],
+  ["rotate JPEG lossless 180 + mirror, no EXIF before", "rotate-image", ["tall.jpg"], { a: "180", flip: "h", lossless: true }, (r, p) => { const x = exifVals(p[0].buf, "jpg"); must(x.orient === 4, JSON.stringify(x)); must(scanData(p[0].buf).equals(scanData(readFileSync(join(FX, "tall.jpg")))), "picture data changed"); }],
+  ["rotate JPEG lossless adds to its turn", "rotate-image", ["turned6.jpg"], { a: "90", lossless: true }, (r, p) => { const x = exifVals(p[0].buf, "jpg"); must(x.orient === 3, `6 then 90° right should be 3: ${x.orient}`); }],
+  ["rotate lossless batch redraws the PNG", "rotate-image", ["tall.jpg", "wide.png"], { a: "-90", lossless: true }, (r, p) => { must(p.length === 2 && exifVals(p[0].buf, "jpg").orient === 8 && p[1].w === 800 && p[1].h === 1200 && /1 other picture was redrawn/.test(r.note), `${dims(p)} ${r.note}`); }],
+  ["rotate lossless off as before", "rotate-image", ["tall.jpg"], { a: "90" }, (r, p) => must(p[0].w === 900 && p[0].h === 600, dims(p))],
   ["exif PNG only location", "exif-remover", ["camera.png"], { what: "gps" }, (r, p) => { const x = exifOf(p[0].buf, "png"); must(!x.gps.length && x.ifd0.includes(0x010f), JSON.stringify(x)); }],
   ["exif WebP only dates + people", "exif-remover", ["camera.webp"], { what: "pick", x_gps: false, x_camera: false, x_dates: true, x_people: true, x_software: false, x_thumb: false }, (r, p) => { const x = exifOf(p[0].buf, "webp"); must(!x.ifd0.includes(0x013b) && !x.exif.includes(0x9003) && x.ifd0.includes(0x010f) && x.gps.length === 4, JSON.stringify(x)); }],
   // Placeholder: as before, presets, several sizes, looks, SVG data URI.

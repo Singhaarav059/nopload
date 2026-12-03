@@ -1,10 +1,10 @@
 import { cropRect } from "./lib/cropbox";
-import { type KitTool, type Opt, type Out, type Vals, type Failure, type Ctx, why, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, own, ratioOf, batchify } from "./types";
+import { type KitTool, type Opt, type Out, type OutFile, type Vals, type Failure, type Ctx, why, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, own, ratioOf, batchify } from "./types";
 import { IMAGE_FORMATS, IMAGE_FORMAT_IDS, type ImageFormatId } from "../formats";
 import { fmtOpt, fmtCheck, encControls, encFrom, imgFmt } from "./fmtopts";
 import { resizeWith, METHODS, type Method } from "./lib/resample";
 import { type Fmt, type Cv, type G, canvas, ctx, decode, draw, resample, encode, encodeUnder, extOf, rename, mimeOf, ico, pixels, put, convolve, roundRect, wrap, hexRgb } from "./lib/img";
-import { readExif, setExifDpi } from "./lib/exif";
+import { readExif, setExifDpi, editImage } from "./lib/exif";
 import { crc32 } from "./lib/hash";
 import { memoryBudget } from "../budget";
 import { simulatePixels, CVD_TYPES } from "./lib/color";
@@ -177,6 +177,45 @@ function tones(d: Uint8ClampedArray, w: number, h: number, a: { sh: number; hl: 
     }
   }
 }
+
+// Turning a JPEG in 90° steps without re-saving it: the EXIF orientation flag is combined with the
+// turn (and flip) asked for. Each flag value as the 2×2 matrix that takes the stored picture to the shown one.
+const ORIENT: number[][] = [[], [1, 0, 0, 1], [-1, 0, 0, 1], [-1, 0, 0, -1], [1, 0, 0, -1], [0, 1, 1, 0], [0, -1, 1, 0], [0, -1, -1, 0], [0, 1, -1, 0]];
+const mul2 = (a: number[], b: number[]) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3]];
+const losslessTurn = (t: KitTool): KitTool => {
+  const run = t.run!;
+  t.run = async (c) => {
+    const { files, o } = c, isJ = (f: File) => /jpe?g$/i.test(f.type) || /\.jpe?g$/i.test(f.name);
+    if (!o.lossless || o.a === "custom" || !files.some(isJ)) return run(c);
+    const R = ({ "90": [0, -1, 1, 0], "-90": [0, 1, -1, 0], "180": [-1, 0, 0, -1] } as Record<string, number[]>)[String(o.a)] ?? ORIENT[1];
+    const U = mul2(o.flip === "h" ? ORIENT[2] : o.flip === "v" ? ORIENT[4] : ORIENT[1], R);
+    const out: OutFile[] = [], failed: Failure[] = [];
+    let redrawn = 0;
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      if (c.signal?.aborted) break;
+      c.onFile?.(f, { state: "working" });
+      if (!isJ(f)) {
+        const r = await Promise.resolve().then(() => run({ ...c, files: [f] })).catch((e: unknown) => ({ error: why(e, "couldn't be opened as a picture") }));
+        if (r && typeof r === "object" && "image" in r) { out.push({ name: r.name, blob: r.image, original: f }); redrawn++; c.onFile?.(f, { state: "done", outputs: 1 }); }
+        else { failed.push({ name: f.name, error: (r as { error?: string })?.error ?? "couldn't be turned" }); c.onFile?.(f, { state: "failed", error: failed[failed.length - 1].error }); }
+        continue;
+      }
+      const buf = await f.arrayBuffer();
+      let cur = 1;
+      try { const n = readExif(buf).Orientation; if (typeof n === "number" && n >= 1 && n <= 8) cur = n; } catch { /* unreadable EXIF: treat as upright */ }
+      const N = mul2(U, ORIENT[cur]), code = ORIENT.findIndex((m, k) => k > 0 && m.join() === N.join());
+      const r = editImage(buf, { orientation: code });
+      if (typeof r === "string") { failed.push({ name: f.name, error: r }); c.onFile?.(f, { state: "failed", error: r }); }
+      else { out.push({ name: f.name, blob: new Blob([r as BlobPart], { type: "image/jpeg" }), original: f }); c.onFile?.(f, { state: "done", outputs: 1 }); }
+      c.progress((i + 1) / files.length);
+    }
+    if (!out.length) return { error: failed[0]?.error ?? "Nothing was turned.", failed };
+    const note = `JPEGs turned without re-saving (orientation flag only, no quality lost)${redrawn ? `; ${redrawn} other picture${redrawn === 1 ? " was" : "s were"} redrawn` : ""}.`;
+    return files.length === 1 ? { image: out[0].blob, name: out[0].name, note } : { files: out, zip: "rotate-image.zip", note, failed };
+  };
+  return t;
+};
 
 // Check the options before any picture is opened: one clear message, not one per file.
 const pre = (t: KitTool, check: (o: Vals) => string | null): KitTool => { const run = t.run; t.run = async (c) => { const e = check(c.o); return e ? { error: e } : run!(c); }; return t; };
@@ -602,12 +641,13 @@ export const IMAGE_TOOLS: KitTool[] = [
     const { x, y, w, h } = cropRect(img.width, img.height, o);
     const c = canvas(w, h); ctx(c).drawImage(img, x, y, w, h, 0, 0, c.width, c.height); return c;
   } }),
-  im({ slug: "rotate-image", name: "Rotate Image", desc: "Rotate by 90°, 180° or any angle, straighten a tilted photo (corners cropped away), and flip in the same step", keywords: "straighten tilt flip mirror", opts: [
+  losslessTurn(im({ slug: "rotate-image", name: "Rotate Image", desc: "Rotate by 90°, 180° or any angle, straighten a tilted photo (corners cropped away), and flip in the same step", keywords: "straighten tilt flip mirror", opts: [
     sel("a", "Angle", [["90", "90° right"], ["-90", "90° left"], ["180", "180°"], ["0", "Don't rotate (flip only)"], ["custom", "Custom"]]),
     { ...rg("deg", "Degrees", 15, -180, 180, 0.1, "°"), when: { key: "a", is: ["custom"] }, help: "Plus turns clockwise. For a tilted horizon, small angles like 1.5° do it." },
     { ...sel("edge", "Corners", [["clear", "Leave see-through"], ["crop", "Crop them away (straighten)"], ["fill", "Fill with a colour"]]), when: { key: "a", is: ["custom"] } },
     { ...col("bg", "Corner colour", "#ffffff"), when: { key: "edge", is: ["fill"] } },
     sel("flip", "Flip too", [["none", "No"], ["h", "Left to right (mirror)"], ["v", "Top to bottom"]]),
+    { ...tog("lossless", "JPEG: turn without re-saving"), when: { key: "a", is: ["90", "-90", "180", "0"] }, help: "Only the photo's orientation flag changes: no quality lost, same file size, everything else kept. Phones, browsers and photo apps show it turned; a few old programs ignore the flag. Other formats are redrawn as usual." },
   ], fn: (img, o) => {
     const deg = o.a === "custom" ? num(o.deg, 0) : num(o.a, 0), r = (deg * Math.PI) / 180, cs = Math.abs(Math.cos(r)), sn = Math.abs(Math.sin(r));
     // Older saved settings had a "fill corners" switch.
@@ -622,7 +662,7 @@ export const IMAGE_TOOLS: KitTool[] = [
     g.rotate(r); // drawn rotated, then flipped
     g.drawImage(img, -img.width / 2, -img.height / 2);
     return c;
-  } }),
+  } })),
   im({ slug: "flip-image", name: "Flip Image", desc: "Mirror an image horizontally or vertically", opts: [sel("dir", "Flip", [["h", "Horizontal (mirror)"], ["v", "Vertical"], ["both", "Both"]])], fn: (img, o) => { const c = canvas(img.width, img.height), g = ctx(c); g.translate(o.dir !== "v" ? c.width : 0, o.dir !== "h" ? c.height : 0); g.scale(o.dir !== "v" ? -1 : 1, o.dir !== "h" ? -1 : 1); g.drawImage(img, 0, 0); return c; } }),
   im({ slug: "image-upscaler", name: "Image Enlarger", desc: "Make small images bigger: by 2×–16× or to an exact width, with Lanczos, bicubic or pixel-art scaling and light sharpening", keywords: "upscale enlarge", opts: [
     sel("by", "Enlarge", [["scale", "By a factor"], ["width", "To a width"], ["height", "To a height"]]),
