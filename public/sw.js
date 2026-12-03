@@ -269,7 +269,13 @@ self.addEventListener("fetch", (event) => {
         .catch(async () => {
           const hit = await caches.match(req);
           if (hit || !navigation) return hit ?? Response.error();
-          return (await caches.match(`/${url.pathname.split("/")[1]}`)) ?? (await caches.match("/en")) ?? Response.error();
+          // A page never opened here: go to the home page in its language. Sent as
+          // a redirect, not the home page's HTML under this address, which the
+          // app would try to build as this page (a hydration error).
+          for (const home of [`/${url.pathname.split("/")[1]}`, "/en"]) {
+            if (await caches.match(home)) return Response.redirect(new URL(home, url.origin).href, 302);
+          }
+          return Response.error();
         })
         .then(isolated),
     );
