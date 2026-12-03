@@ -5,7 +5,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useS
 const noop = () => () => {};
 import { Check, ClipboardPaste, Copy, Download, Loader2, Play, RotateCcw, Share2, X } from "lucide-react";
 import type { FamilyId, KitTool, Opt, Out, OutFile, Vals } from "@/lib/kit/types";
-import { bytes, runKitTool, typedRange } from "@/lib/kit/types";
+import { bytes, runKitTool, shownOpts, typedRange } from "@/lib/kit/types";
 export { typedRange };
 import { rememberRecent } from "./KitSearch";
 import { ToolObject } from "@/components/three/ToolObject";
@@ -197,7 +197,7 @@ function Generic({ tool }: { tool: KitTool }) {
     run();
   }, [auto, fileInput, run]);
 
-  const visible = (tool.opts ?? []).filter((x) => !x.when || x.when.is.includes(o[x.when.key] as string | boolean));
+  const visible = shownOpts(tool.opts ?? [], o);
   const wide = tool.input === "two";
   const changed = (tool.opts ?? []).some((x) => o[x.key] !== x.default);
   const needsButton = !auto || (fileInput && tool.live === false) || firstMode;

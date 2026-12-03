@@ -1,0 +1,147 @@
+// The video engine (src/lib/kit/video.ts + lib/vconv.ts) end to end in a real
+// browser: every new video tool and every upgraded one runs on clips made by
+// ffmpeg, and what comes back is read with ffprobe (container, codec, size,
+// length, sound, frame count) and compared with what the settings asked for.
+//
+//   BASE_URL=http://localhost:3000 node tests/qa/video.mjs [--browsers chromium] [--only <case regex>]
+//
+// Clips live in a temp folder of their own (the shared fixtures are never
+// touched). Results: tests/qa/.results/video-<browser>.json.
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { arg, base, engines, ensureServer, launch, must, recorder } from "./lib/common.mjs";
+import { bundleKit } from "./lib/bundle.mjs";
+
+const only = arg("only") ? new RegExp(arg("only")) : null;
+const server = await ensureServer();
+const code = await bundleKit();
+const R = recorder("video");
+const FX = mkdtempSync(join(tmpdir(), "qa-video-"));
+const ff = (...a) => execFileSync("ffmpeg", ["-v", "error", "-y", ...a]);
+// a.mp4: 4 s, 640×360, 30 fps, H.264 + AAC, keyframe every second. b.mov: 3 s square, no sound.
+ff("-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=4", "-f", "lavfi", "-i", "sine=frequency=440:duration=4", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "30", "-c:a", "aac", "-shortest", join(FX, "a.mp4"));
+ff("-f", "lavfi", "-i", "testsrc=size=480x480:rate=30:duration=3", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "30", join(FX, "b.mov"));
+ff("-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=4", "-c:v", "libvpx-vp9", "-b:v", "500k", "-deadline", "realtime", join(FX, "c.webm"));
+// Shaky: a still picture moved a few pixels at random each frame.
+ff("-f", "lavfi", "-i", "testsrc2=size=800x500:rate=30:duration=2", "-vf", "crop=640:360:80+40*sin(n*1.7):70+30*cos(n*2.3)", "-c:v", "libx264", "-pix_fmt", "yuv420p", join(FX, "shaky.mp4"));
+ff("-f", "lavfi", "-i", "sine=frequency=660:duration=6", "-c:a", "libmp3lame", "-b:a", "128k", join(FX, "song.mp3"));
+ff("-f", "lavfi", "-i", "color=c=red:size=800x600", "-frames:v", "1", join(FX, "p1.png"));
+ff("-f", "lavfi", "-i", "color=c=blue:size=600x800", "-frames:v", "1", join(FX, "p2.png"));
+writeFileSync(join(FX, "subs.srt"), "1\n00:00:00,500 --> 00:00:02,000\nHello there\n\n2\n00:00:02,500 --> 00:00:03,500\nSecond line\n");
+
+const probe = (buf, name) => {
+  const p = join(FX, `out-${Date.now()}-${name.replace(/[^\w.-]/g, "_")}`);
+  writeFileSync(p, buf);
+  try {
+    const j = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-count_packets", "-show_entries", "format=format_name,duration:stream=codec_type,codec_name,width,height,nb_read_packets,avg_frame_rate", "-of", "json", p]).toString());
+    const v = j.streams.find((s) => s.codec_type === "video"), a = j.streams.find((s) => s.codec_type === "audio");
+    // Decode it all: a broken stream fails here even when the header reads fine.
+    execFileSync("ffmpeg", ["-v", "error", "-xerror", "-i", p, "-f", "null", "-"]);
+    return { fmt: j.format.format_name, dur: +(+j.format.duration).toFixed(2), v: v && { codec: v.codec_name, w: v.width, h: v.height, frames: +v.nb_read_packets }, a: a && { codec: a.codec_name } };
+  } finally { rmSync(p, { force: true }); }
+};
+const near = (x, want, tol, what) => must(Math.abs(x - want) <= tol, `${what} ${x}, wanted ${want} ± ${tol}`);
+
+// [name, slug, files, options, check(result, probes)]
+const CASES = [
+  ["converter mp4 copy", "video-converter", ["c.webm"], { fmt: "mp4", vcodec: "vp9" }, (r, p) => { must(/mp4/.test(p[0].fmt), p[0].fmt); must(p[0].v.codec === "vp9", p[0].v.codec); near(p[0].dur, 4, 0.2, "length"); }],
+  ["converter mp4 → h264 720p 24fps", "video-converter", ["c.webm"], { fmt: "mp4", vcodec: "avc", vh: "720", vfps: "24", vmode: "exact" }, (r, p) => { must(p[0].v.codec === "h264", p[0].v.codec); must(p[0].v.h === 720 && p[0].v.w === 1280, `${p[0].v.w}x${p[0].v.h}`); near(p[0].v.frames, 96, 3, "frames"); }],
+  ["converter mov", "video-converter", ["a.mp4"], { fmt: "mov" }, (r, p) => { must(/mov/.test(p[0].fmt), p[0].fmt); must(p[0].a, "sound kept"); must(r.files[0].name.endsWith(".mov"), r.files[0].name); }],
+  ["converter mkv", "video-converter", ["a.mp4"], { fmt: "mkv" }, (r, p) => { must(/matroska/.test(p[0].fmt), p[0].fmt); must(p[0].a, "sound kept"); }],
+  ["converter webm", "video-converter", ["a.mp4"], { fmt: "webm" }, (r, p) => { must(/webm|matroska/.test(p[0].fmt), p[0].fmt); must(["vp9", "vp8", "av1"].includes(p[0].v.codec), p[0].v.codec); must(p[0].a?.codec === "opus" || p[0].a?.codec === "vorbis", JSON.stringify(p[0].a)); }],
+  ["converter drop sound", "video-converter", ["a.mp4"], { fmt: "mp4", vaud: "drop" }, (r, p) => must(!p[0].a, "sound should be gone")],
+  ["converter target 0.6 MB", "video-converter", ["a.mp4"], { fmt: "mp4", vmb: 0.6 }, (r) => near(r.files[0].size / 0.6e6, 1, 0.08, "size / target")],
+  ["converter gif", "video-converter", ["a.mp4"], { fmt: "gif", glen: 2, gw: 320 }, (r) => must(r.files[0].name.endsWith(".gif") && r.files[0].type === "image/gif", r.files[0].name)],
+  ["converter sound only", "video-converter", ["a.mp4"], { fmt: "audio", afmt: "mp3" }, (r, p) => must(p[0].a?.codec === "mp3" && !p[0].v, JSON.stringify(p[0]))],
+  ["converter avi says why", "video-converter", ["a.mp4"], { fmt: "avi" }, (r) => must(/AVI/.test(r.error ?? ""), r.error ?? "no error")],
+  ["converter batch of 3", "video-converter", ["a.mp4", "b.mov", "c.webm"], { fmt: "mkv" }, (r, p) => { must(r.files.length === 3, `files ${r.files.length}`); p.forEach((x) => must(/matroska/.test(x.fmt), x.fmt)); }],
+  ["trimmer lossless", "video-trimmer", ["a.mp4"], { from: "1", to: "3", fmt: "same", vmode: "copy" }, (r, p) => { near(p[0].dur, 2, 0.2, "length"); must(p[0].v.codec === "h264", p[0].v.codec); }],
+  ["trimmer exact webm", "video-trimmer", ["a.mp4"], { from: "0:01.5", to: "0:02.5", fmt: "webm", vmode: "exact" }, (r, p) => { near(p[0].dur, 1, 0.1, "length"); near(p[0].v.frames, 30, 2, "frames"); }],
+  ["compressor by size", "video-compressor", ["a.mp4"], { by: "size", vmb: 0.35, fmt: "mp4" }, (r) => near(r.files[0].size / 0.35e6, 1, 0.08, "size / target")],
+  ["compressor size out of reach says so", "video-compressor", ["a.mp4"], { by: "size", vmb: 0.05, fmt: "mp4" }, (r) => must(/over the target/.test(r.note ?? ""), r.note)],
+  ["compressor by quality webm", "video-compressor", ["a.mp4"], { by: "quality", vq: "low", fmt: "webm" }, (r, p) => must(/webm|matroska/.test(p[0].fmt), p[0].fmt)],
+  ["mute copy", "mute-video", ["a.mp4"], { fmt: "same" }, (r, p) => { must(!p[0].a, "sound gone"); must(p[0].v.codec === "h264", "picture copied"); near(p[0].dur, 4, 0.2, "length"); }],
+  ["rotate metadata", "rotate-video", ["a.mp4"], { r: "90", fmt: "same" }, (r, p) => must(p[0].v.w === 640, "pixels untouched (rotation set in the file)")],
+  ["rotate baked", "rotate-video", ["a.mp4"], { r: "90", fmt: "mp4", bake: true }, (r, p) => must(p[0].v.w === 360 && p[0].v.h === 640, `${p[0].v.w}x${p[0].v.h}`)],
+  ["joiner 2 clips", "video-joiner", ["a.mp4", "b.mov"], { vfmt: "mp4" }, (r, p) => { near(p[0].dur, 7, 0.3, "length"); must(p[0].v.w === 640 && p[0].v.h === 360, `${p[0].v.w}x${p[0].v.h}`); must(p[0].a, "sound (with silence for the silent clip)"); }],
+  ["joiner one clip says why", "video-joiner", ["a.mp4"], {}, (r) => must(/two or more/i.test(r.error ?? ""), r.error)],
+  ["splitter every 1 s", "video-splitter", ["a.mp4"], { how: "every", every: 1, vfmt: "same" }, (r, p) => { must(r.files.length === 4, `parts ${r.files.length}`); p.forEach((x) => near(x.dur, 1, 0.15, "part")); }],
+  ["splitter at times exact", "video-splitter", ["a.mp4"], { how: "at", at: "0:01.5, 3", vmode: "exact", vfmt: "mkv" }, (r, p) => { must(r.files.length === 3, `parts ${r.files.length}`); near(p[0].dur, 1.5, 0.1, "part 1"); }],
+  ["add audio replace", "add-audio-to-video", ["a.mp4", "song.mp3"], { mix: "replace", vfmt: "same" }, (r, p) => { must(p[0].a, "sound"); near(p[0].dur, 4, 0.25, "length"); must(p[0].v.codec === "h264", "picture copied"); }],
+  ["add audio mix to silent mov", "add-audio-to-video", ["b.mov", "song.mp3"], { mix: "mix", vfmt: "mov" }, (r, p) => { must(p[0].a, "sound"); must(/mov/.test(p[0].fmt), p[0].fmt); }],
+  ["reverse", "reverse-video", ["a.mp4"], { vfmt: "mp4" }, (r, p) => { near(p[0].dur, 4, 0.2, "length"); near(p[0].v.frames, 120, 3, "frames"); must(p[0].a, "sound reversed"); }],
+  ["loop 3 times", "loop-video", ["a.mp4"], { by: "times", times: 3, vfmt: "same" }, (r, p) => { near(p[0].dur, 12, 0.4, "length"); near(p[0].v.frames, 360, 4, "frames"); must(p[0].a, "sound looped"); }],
+  ["loop to 10 s webm source", "loop-video", ["c.webm"], { by: "len", len: "0:10", vfmt: "same" }, (r, p) => { near(p[0].dur, 12, 0.4, "length (3 passes cover 10 s)"); must(/webm|matroska/.test(p[0].fmt), p[0].fmt); }],
+  ["loop h264 into webm says why", "loop-video", ["a.mp4"], { vfmt: "webm" }, (r) => must(/can't hold/.test(r.error ?? ""), r.error)],
+  ["flip", "flip-video", ["a.mp4"], { dir: "h", vfmt: "same" }, (r, p) => must(p[0].v.w === 640, `${p[0].v.w}`)],
+  ["flip upside down", "flip-video", ["a.mp4"], { dir: "v", vfmt: "mp4" }, (r, p) => must(p[0].v.w === 640, `${p[0].v.w}`)],
+  ["resize 9:16 fill", "resize-video", ["a.mp4"], { to: "1080x1920", fit: "cover", vfmt: "mp4" }, (r, p) => must(p[0].v.w === 1080 && p[0].v.h === 1920, `${p[0].v.w}x${p[0].v.h}`)],
+  ["resize custom", "resize-video", ["a.mp4", "b.mov"], { to: "320x240", vfmt: "webm" }, (r, p) => { must(r.files.length === 2, "two files"); p.forEach((x) => must(x.v.w === 320 && x.v.h === 240, `${x.v.w}x${x.v.h}`)); }],
+  ["resize bad size says why", "resize-video", ["a.mp4"], { to: "big" }, (r) => must(/1600x900/.test(r.error ?? ""), r.error)],
+  ["stabilize", "stabilize-video", ["shaky.mp4"], { vfmt: "mp4" }, (r, p) => { must(p[0].v.w === 640, `${p[0].v.w}`); near(p[0].v.frames, 60, 2, "frames"); }],
+  ["subtitles from srt", "burn-subtitles", ["a.mp4", "subs.srt"], { vfmt: "same" }, (r, p) => { must(/2 subtitles/.test(r.note ?? ""), r.note); near(p[0].dur, 4, 0.2, "length"); must(p[0].a, "sound kept"); }],
+  ["subtitles typed", "burn-subtitles", ["a.mp4"], { subs: "00:00:01,000 --> 00:00:02,000\nTyped", vfmt: "webm" }, (r) => must(/1 subtitles/.test(r.note ?? ""), r.note)],
+  ["subtitles none says why", "burn-subtitles", ["a.mp4"], { subs: "" }, (r) => must(/No subtitles/.test(r.error ?? ""), r.error)],
+  ["images to video + music", "images-to-video", ["p1.png", "p2.png", "song.mp3"], { each: 1.5, fade: 0.5, size: "640x360", fps: "30", vfmt: "mp4" }, (r, p) => { near(p[0].dur, 3, 0.15, "length"); must(p[0].v.w === 640 && p[0].v.h === 360, `${p[0].v.w}x${p[0].v.h}`); near(p[0].v.frames, 90, 1, "frames"); must(p[0].a, "music"); }],
+  ["video to mp3", "video-to-mp3", ["a.mp4"], {}, (r, p) => must(p[0].a?.codec === "mp3", JSON.stringify(p[0]))],
+];
+
+for (const engine of engines()) {
+  const browser = await launch(engine);
+  const ctx = await browser.newContext({ bypassCSP: true });
+  await ctx.route("**/*", async (r) => {
+    const u = new URL(r.request().url());
+    if (u.pathname === "/__qa/harness") return r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset=utf-8><title>qa</title><body></body>" });
+    if (u.pathname.startsWith("/__qa/fx/")) { const p = join(FX, decodeURIComponent(u.pathname.slice(9))); return existsSync(p) ? r.fulfill({ body: readFileSync(p) }) : r.fulfill({ status: 404, body: "missing" }); }
+    return r.continue();
+  });
+  const page = await ctx.newPage();
+  await page.goto(base + "/__qa/harness");
+  await page.addScriptTag({ content: code });
+  await page.waitForFunction(() => !!window.QA);
+  for (const [name, slug, files, o, check] of CASES) {
+    if (only && !only.test(name)) continue;
+    await R.test(engine, name, async () => {
+      const r = await page.evaluate(([s, spec]) => window.QA.blobs(s, spec), [slug, { files, o }]);
+      const probes = (r.files ?? []).filter((f) => !/gif$/.test(f.type)).map((f) => probe(Buffer.from(f.b64, "base64"), f.name));
+      if (process.env.QA_DEBUG) console.log(name, r.error ?? r.note, (r.files ?? []).map((f) => f.size));
+      check(r, probes);
+      return r.error ? `says: ${r.error.slice(0, 90)}` : `${r.files.length} file(s) · ${probes.map((x) => `${x.fmt.split(",")[0]} ${x.v ? `${x.v.codec} ${x.v.w}x${x.v.h} ${x.v.frames}f` : ""}${x.a ? ` +${x.a.codec}` : ""} ${x.dur}s`).join(" | ")} · ${r.ms} ms`;
+    });
+  }
+  // Through the real page, at desktop and phone width: two clips in, MKV out, the ZIP holds both.
+  for (const [label, vp] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 360, height: 700 }]]) {
+    if (only && !only.test(`ui ${label}`)) continue;
+    await R.test(engine, `ui converter batch ${label}`, async () => {
+      const c2 = await browser.newContext({ viewport: vp });
+      const pg = await c2.newPage();
+      try {
+        await pg.goto(`${base}/en/video-converter`, { waitUntil: "load" });
+        await pg.waitForSelector('[data-kit-tool="video-converter"]', { timeout: 30000 });
+        await pg.getByLabel("Convert to").selectOption("mkv");
+        await pg.locator("[data-tray] input[type=file]").first().setInputFiles([
+          { name: "a.mp4", mimeType: "video/mp4", buffer: readFileSync(join(FX, "a.mp4")) },
+          { name: "b.mov", mimeType: "video/quicktime", buffer: readFileSync(join(FX, "b.mov")) },
+        ]);
+        await pg.locator("[data-kit-run]").click();
+        await pg.waitForSelector("[data-result-gallery]", { timeout: 120000 });
+        const names = await pg.locator("[data-gallery-item]").evaluateAll((els) => els.map((e) => e.getAttribute("data-gallery-item")));
+        must(names.join() === "a.mkv,b.mkv", `gallery ${names.join(", ")}`);
+        await pg.evaluate(() => { window.__saves = []; HTMLAnchorElement.prototype.click = function () { window.__saves.push(fetch(this.href).then((r) => r.blob()).then((blob) => ({ name: this.download, size: blob.size }))); }; });
+        await pg.locator("[data-gallery-zip]").click();
+        await pg.waitForFunction(() => window.__saves.length > 0, null, { timeout: 30000 });
+        const z = (await pg.evaluate(() => Promise.all(window.__saves))).pop();
+        must(/\.zip$/.test(z.name) && z.size > 100000, `saved ${z.name} ${z.size}`);
+        const wide = await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        must(wide <= 0, `page scrolls sideways by ${wide}px`);
+        return `${names.join(", ")} · ${z.name} ${Math.round(z.size / 1024)} KB`;
+      } finally { await c2.close(); }
+    });
+  }
+  await browser.close();
+}
+rmSync(FX, { recursive: true, force: true });
+process.exitCode = R.finish() ? 1 : 0;
+server?.kill();

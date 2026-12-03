@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Camera, ChevronLeft, ChevronRight, FileUp, Square } from "lucide-react";
 import type { KitTool, Opt, Vals } from "@/lib/kit/types";
-import { bytes, nm, rg, sel, tog } from "@/lib/kit/types";
+import { bytes, nm, rg, sel, shownOpts, tog } from "@/lib/kit/types";
 import { Options } from "../KitWorkspace";
 import { clearHandoff, peekHandoff } from "../handoff";
 import { ResultGallery, type GalleryItem } from "@/components/ResultGallery";
@@ -95,7 +95,7 @@ export default function VideoFrames({ tool }: { tool: KitTool }) {
     return [even(W * k), even(H * k)] as const;
   }, [info, o.size, o.sizev, o.pct]);
   const ext = extOf(fmt as Fmt);
-  const shown = useMemo(() => FORMAT_OPTS.filter((x) => !x.when || x.when.is.includes(o[x.when.key] as string | boolean)), [o]);
+  const shown = useMemo(() => shownOpts(FORMAT_OPTS, o), [o]);
   const samples = Array.from({ length: 3 }, (_, i) => ({ name: base, n: i, w: size[0], h: size[1], time: range[0] + i * (mode === "seconds" ? every : 1), ext, format: IMAGE_FORMATS[fmt]?.label }));
 
   async function save(c: OffscreenCanvas | HTMLCanvasElement, time: number, n: number) {

@@ -168,6 +168,12 @@ export function ratioOf(v: unknown): number {
   return r;
 }
 
+// Settings that show: a setting tied to another shows only while that one shows and has a matching value.
+export function shownOpts(opts: Opt[], o: Vals): Opt[] {
+  const by = new Map(opts.map((x) => [x.key, x]));
+  const on = (x: Opt, depth = 0): boolean => !x.when || (depth < 8 && x.when.is.includes(o[x.when.key] as string | boolean) && (!by.get(x.when.key) || on(by.get(x.when.key)!, depth + 1)));
+  return opts.filter((x) => on(x));
+}
 export const own = (o: Opt, custom: Custom): Opt => (o.type === "select" ? { ...o, custom } : o);
 export const tog = (key: string, label: string, def = false): Opt => ({ key, label, type: "toggle", default: def });
 export const nm = (key: string, label: string, def: number, min?: number, max?: number, step?: number, unit?: string): Opt =>

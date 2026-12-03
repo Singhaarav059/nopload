@@ -1,5 +1,6 @@
 import { type KitTool, type Opt, type Out, type Vals, type Failure, why, fmt, sel, tog, nm, rg, wide, tx, ta, bytes, own, ratioOf } from "./types";
 import { AUDIO_FORMATS, type AudioFormatId } from "../formats";
+import { VIDEO_TOOLS, upgradeVideo } from "./video";
 import { decodeAudio, makeBuffer, wav, render, slice, peak, rms, db, gain, waveformSvg, fmtTime, parseTime, videoEl, seek, reencode, recorderMime } from "./lib/audio";
 
 // The sample rate written in the file (WAV, FLAC, Ogg Vorbis/Opus, MP3): the
@@ -415,3 +416,7 @@ for (const t of MEDIA_TOOLS) if (["tone-generator", "noise-generator", "frequenc
 // The converter also writes song details.
 const conv = MEDIA_TOOLS.find((t) => t.slug === "audio-converter");
 if (conv) conv.opts = [...(conv.opts ?? []), ...tagOpts];
+
+// Video on the WebCodecs engine: new tools, and the older ones moved onto it.
+MEDIA_TOOLS.push(...VIDEO_TOOLS);
+upgradeVideo(MEDIA_TOOLS);

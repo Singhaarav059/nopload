@@ -229,10 +229,28 @@ async function run(slug: string, spec: Spec) {
   return { status: err ? "error" : "ok", ms, out: d, flags: [...flags], error: err ?? undefined, progressCalls };
 }
 
+// The files a run made, as base64, for checks on the Node side (ffprobe, unzip).
+async function blobs(slug: string, spec: Spec) {
+  const tool = tools.get(slug);
+  if (!tool?.run) return { error: "no run" };
+  const defaults = Object.fromEntries((tool.opts ?? []).map((x) => [x.key, x.default])) as Vals;
+  const files = await Promise.all((spec.files ?? []).map(fx));
+  const t0 = performance.now();
+  let out: Out;
+  try { out = await runKitTool(tool, { text: spec.text ?? "", text2: spec.text2 ?? "", files, o: { ...defaults, ...(spec.o ?? {}) }, progress: () => {} }); }
+  catch (e) { return { error: String((e as Error)?.message ?? e).slice(0, 400) }; }
+  const ms = Math.round(performance.now() - t0);
+  const o = out as Record<string, unknown>;
+  if (typeof o.error === "string") return { error: o.error, ms };
+  const list: { name: string; blob: Blob }[] = Array.isArray(o.files) ? (o.files as { name: string; blob: Blob }[]) : (["video", "audio", "image", "pdf"] as const).filter((k) => o[k] instanceof Blob).map((k) => ({ name: String(o.name ?? k), blob: o[k] as Blob }));
+  const b64 = async (b: Blob) => { const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
+  return { ms, note: o.note, files: await Promise.all(list.map(async (f) => ({ name: f.name, type: f.blob.type, size: f.blob.size, b64: await b64(f.blob) }))) };
+}
+
 const meta = KIT.map((t) => ({
   slug: t.slug, family: t.family, input: t.input, accept: t.accept, custom: t.custom, live: t.live,
   sample: t.sample, sample2: t.sample2,
   opts: (t.opts ?? []).map((o) => ({ ...o, choices: "choices" in o ? o.choices.map((c) => (Array.isArray(c) ? c[0] : c)) : undefined })),
 }));
 
-(window as unknown as { QA: unknown }).QA = { run, meta };
+(window as unknown as { QA: unknown }).QA = { run, meta, blobs };

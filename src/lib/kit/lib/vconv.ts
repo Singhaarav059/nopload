@@ -1,0 +1,157 @@
+// Video in, video out, faster than real time: mediabunny (MPL-2.0) reads and
+// writes MP4, MOV, MKV and WebM, and the browser's own WebCodecs decode and
+// encode the pictures and sound. Where nothing needs changing, packets are
+// copied as they are (lossless and quick): trimming at keyframes, muting,
+// rotating by metadata, changing the container.
+
+import { VIDEO_FORMATS, type VideoFormatId } from "../../formats";
+
+type MB = typeof import("mediabunny");
+let mb: Promise<MB> | null = null;
+export const lib = () => (mb ??= import("mediabunny"));
+
+export type VCodec = "avc" | "hevc" | "vp9" | "av1" | "vp8";
+export type QualityLevel = "very-low" | "low" | "medium" | "high" | "very-high";
+export const VCODECS: Record<VCodec, { label: string; note: string }> = {
+  avc: { label: "H.264", note: "Plays on everything" },
+  hevc: { label: "H.265 (HEVC)", note: "Half the size of H.264; newer devices" },
+  vp9: { label: "VP9", note: "Open; browsers and Android" },
+  av1: { label: "AV1", note: "Smallest; newest devices" },
+  vp8: { label: "VP8", note: "Older open codec" },
+};
+// What each container can hold, in the order to try them.
+export const CODECS_FOR: Record<VideoFormatId, VCodec[]> = {
+  mp4: ["avc", "hevc", "vp9", "av1"],
+  mov: ["avc", "hevc", "vp9", "av1"],
+  mkv: ["avc", "hevc", "vp9", "av1", "vp8"],
+  webm: ["vp9", "av1", "vp8"],
+};
+
+export type VOpts = {
+  format: VideoFormatId;
+  codec?: VCodec | "auto";
+  quality?: QualityLevel;
+  bitrate?: number; // bits per second; wins over quality
+  width?: number;
+  height?: number;
+  fit?: "fill" | "contain" | "cover";
+  rotate?: 0 | 90 | 180 | 270;
+  flip?: boolean; // left-right; up-down is rotate 180 + flip
+  crop?: { left: number; top: number; width: number; height: number };
+  fps?: number;
+  keyFrameInterval?: number;
+  start?: number;
+  end?: number;
+  // "copy": keep the original packets wherever possible (cuts land on keyframes); "exact": re-encode for frame-exact cuts.
+  mode?: "copy" | "exact";
+  forceTranscode?: boolean;
+  audio?: { discard?: boolean; codec?: string; bitrate?: number; channels?: 1 | 2; sampleRate?: number };
+  process?: (frame: VideoFrameLike, time: number) => CanvasImageSource | null | Promise<CanvasImageSource | null>;
+  processedWidth?: number;
+  processedHeight?: number;
+};
+export type VideoFrameLike = { canvas: OffscreenCanvas; width: number; height: number };
+
+export const formatOf = (m: MB, f: VideoFormatId) =>
+  f === "mp4" ? new m.Mp4OutputFormat({ fastStart: "in-memory" }) : f === "mov" ? new m.MovOutputFormat({ fastStart: "in-memory" }) : f === "webm" ? new m.WebMOutputFormat() : new m.MkvOutputFormat();
+
+// Whether this browser can write `format` with `codec` (or any codec it holds), and if not, why.
+export async function videoWritable(format: VideoFormatId | "avi", codec: VCodec | "auto" = "auto"): Promise<true | string> {
+  if (format === "avi") return "Browsers can't write AVI. MP4 or MKV play everywhere AVI did.";
+  if (typeof VideoEncoder === "undefined") return "This browser can't encode video (no WebCodecs). Chrome, Edge, Safari 17+ and Firefox 130+ can.";
+  const m = await lib();
+  const list = codec === "auto" ? CODECS_FOR[format] : [codec];
+  for (const c of list) if (CODECS_FOR[format].includes(c) && (await m.canEncodeVideo(c, { width: 1280, height: 720 }))) return true;
+  return codec === "auto" ? `This browser can't encode any video codec that ${VIDEO_FORMATS[format].label} holds.` : `This browser can't encode ${VCODECS[codec].label}${CODECS_FOR[format].includes(codec) ? "" : ` (and ${VIDEO_FORMATS[format].label} can't hold it)`}.`;
+}
+
+export async function probeVideo(file: Blob) {
+  const m = await lib();
+  const input = new m.Input({ source: new m.BlobSource(file), formats: m.ALL_FORMATS });
+  try {
+    const v = await input.getPrimaryVideoTrack(), a = await input.getPrimaryAudioTrack();
+    const duration = await input.computeDuration();
+    return {
+      duration, hasAudio: !!a, hasVideo: !!v,
+      width: v ? await v.getDisplayWidth() : 0, height: v ? await v.getDisplayHeight() : 0,
+      fps: v ? (await v.computePacketStats(120)).averagePacketRate : 0,
+      vcodec: v ? await v.getCodec() : null, acodec: a ? await a.getCodec() : null,
+    };
+  } finally { input.dispose(); }
+}
+
+const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
+
+// One file through the engine. Throws with a plain reason when the browser can't.
+export async function convert(file: Blob, o: VOpts, progress: (p: number) => void = () => {}, signal?: AbortSignal): Promise<{ blob: Blob; note: string }> {
+  const m = await lib();
+  const input = new m.Input({ source: new m.BlobSource(file), formats: m.ALL_FORMATS });
+  const output = new m.Output({ format: formatOf(m, o.format), target: new m.BufferTarget() });
+  const codec = o.codec && o.codec !== "auto" ? o.codec : undefined;
+  if (codec && !CODECS_FOR[o.format].includes(codec)) throw new Error(`${VIDEO_FORMATS[o.format].label} can't hold ${VCODECS[codec].label}. Pick another format or codec.`);
+  const q = o.quality ? new m.Quality(o.quality) : undefined;
+  const process = o.process;
+  const conv = await m.Conversion.init({
+    input, output,
+    trim: o.start !== undefined || o.end !== undefined ? { start: o.start, end: o.end } : undefined,
+    copy: o.mode === "exact" ? false : {},
+    video: {
+      ...(o.width ? { width: even(o.width) } : {}), ...(o.height ? { height: even(o.height) } : {}), fit: o.fit ?? (o.width && o.height ? "contain" : undefined),
+      ...(o.rotate ? { rotate: o.rotate } : {}), ...(o.flip ? { flip: true } : {}), ...(o.crop ? { crop: o.crop } : {}),
+      ...(o.fps ? { frameRate: o.fps } : {}), ...(o.keyFrameInterval ? { keyFrameInterval: o.keyFrameInterval } : {}),
+      ...(codec ? { codec } : {}), ...(o.bitrate ? { bitrate: o.bitrate } : q ? { quality: q } : {}),
+      ...(o.forceTranscode || process ? { forceTranscode: true, allowTransformationMetadata: false } : {}),
+      ...(process ? {
+        process: async (s: import("mediabunny").VideoSample) => {
+          const c = new OffscreenCanvas(s.displayWidth, s.displayHeight);
+          s.draw(c.getContext("2d")!, 0, 0);
+          return process({ canvas: c, width: c.width, height: c.height }, s.timestamp);
+        },
+        ...(o.processedWidth ? { processedWidth: even(o.processedWidth), processedHeight: even(o.processedHeight ?? o.processedWidth) } : {}),
+      } : {}),
+    },
+    audio: o.audio?.discard ? { discard: true } : {
+      ...(o.audio?.codec ? { codec: o.audio.codec as "aac" } : {}), ...(o.audio?.bitrate ? { bitrate: o.audio.bitrate } : {}),
+      ...(o.audio?.channels ? { numberOfChannels: o.audio.channels } : {}), ...(o.audio?.sampleRate ? { sampleRate: o.audio.sampleRate } : {}),
+    },
+    showWarnings: false,
+  });
+  if (!conv.isValid) {
+    input.dispose();
+    const why = conv.discardedTracks.map((d) => `${d.track.type}: ${d.reason.replace(/_/g, " ")}`).join("; ");
+    throw new Error(`This browser can't make that file (${why || "no track it can write"}). Try another format or codec.`);
+  }
+  const dropped = conv.discardedTracks.filter((d) => d.reason !== "discarded_by_user").map((d) => d.track.type);
+  conv.onProgress = (p) => progress(p);
+  const stop = () => { void conv.cancel(); };
+  signal?.addEventListener("abort", stop, { once: true });
+  try {
+    await conv.execute();
+  } catch (e) {
+    if (signal?.aborted) throw new Error("Stopped.");
+    throw e;
+  } finally { signal?.removeEventListener("abort", stop); input.dispose(); }
+  const buf = (output.target as InstanceType<MB["BufferTarget"]>).buffer!;
+  const note = dropped.length ? `the ${dropped.join(" and ")} couldn't be kept in ${VIDEO_FORMATS[o.format].label}` : "";
+  return { blob: new Blob([buf], { type: VIDEO_FORMATS[o.format].mime }), note };
+}
+
+// Bitrate for a target file size: what's left after the sound, over the length.
+export function bitrateFor(targetBytes: number, seconds: number, audioBps = 128_000) {
+  return Math.max(50_000, Math.floor((targetBytes * 8 * 0.97) / Math.max(0.1, seconds) - audioBps));
+}
+
+// Encoders miss a bitrate on hard or short clips, so a target size is checked and
+// tried again (up to twice) with the bitrate scaled by how far off it came out.
+export async function convertToSize(file: Blob, o: VOpts, targetBytes: number, progress: (p: number) => void = () => {}, signal?: AbortSignal) {
+  let bitrate = o.bitrate ?? 1_000_000, r = await convert(file, { ...o, bitrate, mode: "exact" }, (p) => progress(p / 3), signal);
+  for (let k = 1; k < 3; k++) {
+    const off = r.blob.size / targetBytes;
+    if (off <= 1.03 && off >= 0.75) break;
+    bitrate = Math.max(20_000, Math.floor(bitrate / off * 0.97));
+    r = await convert(file, { ...o, bitrate, mode: "exact" }, (p) => progress((k + p) / 3), signal);
+  }
+  progress(1);
+  const off = r.blob.size / targetBytes;
+  return { ...r, note: [r.note, off > 1.05 ? `${Math.round((off - 1) * 100)}% over the target: this clip can't get smaller at this resolution; try a lower one` : ""].filter(Boolean).join(" · ") };
+}
