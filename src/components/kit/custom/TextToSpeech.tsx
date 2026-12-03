@@ -3,20 +3,28 @@
 // Text to Speech: the text read aloud by a voice the visitor picks — any of
 // the device's voices, by language and accent, or the studio voice made on
 // the server where the site has one (which can also be saved as a WAV file).
+// The voice always speaks its own language: text written in another language
+// is translated first (on the device where the browser can, see
+// src/lib/ai/translate-text.ts), shown, and can be edited or switched off.
 // The sentence being read is shown and its word marked as it is spoken.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, FileUp, Loader2, Pause, Play, RotateCcw, SkipBack, SkipForward, Square, Volume2, X } from "lucide-react";
+import { Download, FileUp, Languages, Loader2, Pause, Play, RotateCcw, SkipBack, SkipForward, Square, Volume2, X } from "lucide-react";
 import type { KitTool } from "@/lib/kit/types";
 import { isNatural, quality, shortName, voiceId } from "@/lib/ai/voices";
 import type { DeviceEngine, Engine, StudioEngine } from "@/lib/ai/speak";
+import { detectLanguage, deviceAvailability, hasDeviceTranslator, NeedsServer, NoTranslator, translateText } from "@/lib/ai/translate-text";
 import { save } from "../KitWorkspace";
 
-const SAMPLE = "Hello! This is Nopload's text to speech. Pick a language and a voice, set the speed and pitch, then press Play. Everything runs on your device, and your text is never uploaded unless you choose the studio voice.";
+const SAMPLE = "Hello! This is Nopload's text to speech. Pick a language and a voice, set the speed and pitch, then press Play. Pick a voice in another language and the text is translated into it first. Everything runs on your device, and your text is never uploaded unless you choose the studio voice or server translation.";
 const STORE = "nopload:tts";
 
-type Prefs = { lang: string; voice: string; rate: number; pitch: number; volume: number; engine: "device" | "studio"; gap: number };
-const DEFAULTS: Prefs = { lang: "", voice: "", rate: 1, pitch: 1, volume: 1, engine: "device", gap: 0 };
+// translate: put the text into the voice's language; server: the visitor agreed to server translation
+// where the browser can't translate; src: the text's language when the visitor sets it ("" = detect).
+type Prefs = { lang: string; voice: string; rate: number; pitch: number; volume: number; engine: "device" | "studio"; gap: number; translate: boolean; server: boolean; src: string };
+const DEFAULTS: Prefs = { lang: "", voice: "", rate: 1, pitch: 1, volume: 1, engine: "device", gap: 0, translate: true, server: false, src: "" };
+type Spoken = { key: string; text: string; engine: "device" | "server" };
+type TState = "" | "working" | "download" | "server" | "none" | "failed";
 
 const load = (): Partial<Prefs> => { try { return JSON.parse(localStorage.getItem(STORE) ?? "{}"); } catch { return {}; } };
 const keep = (p: Prefs) => { try { localStorage.setItem(STORE, JSON.stringify(p)); } catch { /* storage off */ } };
@@ -28,16 +36,6 @@ const tagOf = (l: string) => l.replace("_", "-");
 
 function langName(tag: string, page = "en") {
   try { return new Intl.DisplayNames([page], { type: "language" }).of(tag) ?? tag; } catch { return tag; }
-}
-
-// The language a text is written in, by its script (Latin text stays with the chosen language).
-function scriptLang(text: string): string | null {
-  const t = text.slice(0, 2000);
-  const tests: [RegExp, string][] = [[/[ऀ-ॿ]/, "hi"], [/[ঀ-৿]/, "bn"], [/[஀-௿]/, "ta"], [/[ఀ-౿]/, "te"], [/[઀-૿]/, "gu"], [/[਀-੿]/, "pa"], [/[ಀ-೿]/, "kn"], [/[ഀ-ൿ]/, "ml"],
-    [/[؀-ۿ]/, "ar"], [/[֐-׿]/, "he"], [/[฀-๿]/, "th"], [/[぀-ヿ]/, "ja"], [/[가-힯]/, "ko"], [/[一-鿿]/, "zh"], [/[Ѐ-ӿ]/, "ru"], [/[Ͱ-Ͽ]/, "el"]];
-  let best: [string, number] | null = null;
-  for (const [re, l] of tests) { const n = (t.match(new RegExp(re.source, "g")) ?? []).length; if (n > 3 && (!best || n > best[1])) best = [l, n]; }
-  return best?.[0] ?? null;
 }
 
 // Sentences with where each starts, so the word being spoken can be found in the text.
@@ -71,6 +69,12 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
   const [word, setWord] = useState<[number, number] | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState<number | null>(null);
+  const [found, setFound] = useState<string | null>(null); // the text's language, detected
+  const [spoken, setSpoken] = useState<Spoken | null>(null); // the text in the voice's language
+  const [tState, setTState] = useState<TState>("");
+  const [tProgress, setTProgress] = useState(0);
+  const tRun = useRef(0);
+  const onDevice = typeof window !== "undefined" && hasDeviceTranslator();
   const engine = useRef<Engine | null>(null);
   const run = useRef(0);
   const noSynth = typeof window !== "undefined" && !("speechSynthesis" in window);
@@ -97,8 +101,15 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
     return [...by].map(([code, n]) => ({ code, n, name: langName(code, page) }))
       .sort((a, b) => Number(mine.includes(b.code)) - Number(mine.includes(a.code)) || a.name.localeCompare(b.name));
   }, [voices, studioLangs, page]);
-  const detected = scriptLang(text);
-  const lang = prefs.lang || detected || (typeof navigator !== "undefined" ? baseOf(navigator.language) : "en");
+  // The text's language, a moment after typing stops.
+  useEffect(() => {
+    let live = true;
+    const h = setTimeout(() => void detectLanguage(text).then((l) => live && setFound(l)), 300);
+    return () => { live = false; clearTimeout(h); };
+  }, [text]);
+  const src = prefs.src || found;
+  const detected = src;
+  const lang = prefs.lang || src || (typeof navigator !== "undefined" ? baseOf(navigator.language) : "en");
   const studioOk = studioLangs.includes(lang);
   const useStudio = prefs.engine === "studio" && studioOk;
 
@@ -112,8 +123,44 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
   const all = groups.flatMap((g) => g.voices);
   const voice = all.find((v) => voiceId(v) === prefs.voice) ?? all[0];
 
-  const sentences = useMemo(() => sentencesOf(text, lang), [text, lang]);
+  // What the voice says: the text, or its translation into the voice's language.
+  const target = useStudio ? lang : voice?.lang ?? lang;
+  const targetTag = /^zh-(tw|hk|mo)/i.test(target) ? "zh-Hant" : baseOf(target);
+  const needs = prefs.translate && !!src && !!text.trim() && baseOf(src) !== baseOf(target);
+  const tKey = needs ? `${src}>${targetTag}|${text}` : "";
+  const ready = needs && spoken?.key === tKey;
+  const said = needs ? (ready ? spoken.text : "") : text;
+  const sentences = useMemo(() => sentencesOf(said, lang), [said, lang]);
   const totalWords = text.trim() ? text.trim().split(/\s+/).length : 0;
+
+  // The translation; `click`: a press, which lets the browser download a language pack.
+  async function translate(click: boolean, server = prefs.server): Promise<string | null> {
+    if (!needs) return text;
+    if (spoken?.key === tKey) return spoken.text;
+    const id = ++tRun.current, key = tKey, from = src!, to = target;
+    setTState("working"); setTProgress(0);
+    try {
+      if (click) void detectLanguage(text, true); // lets the detector download for next time
+      const a = await deviceAvailability(from, to);
+      if (!click && (a === "downloadable" || a === "downloading")) { if (id === tRun.current) setTState("download"); return null; }
+      const r = await translateText(text, from, to, { server, progress: (f) => id === tRun.current && setTProgress(f) });
+      if (id !== tRun.current) return null;
+      setSpoken({ key, text: r.text, engine: r.engine }); setTState("");
+      return r.text;
+    } catch (e) {
+      if (id !== tRun.current) return null;
+      if (!(e instanceof NeedsServer || e instanceof NoTranslator)) console.warn("Translation failed", e);
+      setTState(e instanceof NeedsServer ? "server" : e instanceof NoTranslator ? "none" : "failed");
+      return null;
+    }
+  }
+  // As the text or the voice's language changes: translate again (on the device, or the server once agreed).
+  useEffect(() => {
+    if (!tKey || spoken?.key === tKey) return;
+    const h = setTimeout(() => void translate(false), prefs.server && !onDevice ? 1200 : 500);
+    return () => clearTimeout(h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tKey, prefs.server]);
   const minutes = totalWords / (160 * prefs.rate);
 
   async function makeEngine(): Promise<Engine | null> {
@@ -129,17 +176,21 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
   async function play(from = at) {
     stop(false);
     setError("");
-    if (!sentences.length) return;
+    // Never read the text in the wrong language: translate first, or stop here and say why.
+    const words = needs && !ready ? await translate(true) : said;
+    if (words === null) return;
+    const list = words === said ? sentences : sentencesOf(words, lang);
+    if (!list.length) return;
     const id = ++run.current;
     const e = await makeEngine();
     if (!e) { setError("This browser has no speech voices. Try Chrome, Edge or Safari."); return; }
     engine.current = e;
     setState("playing");
-    for (let i = Math.max(0, Math.min(from, sentences.length - 1)); i < sentences.length; i++) {
+    for (let i = Math.max(0, Math.min(from, list.length - 1)); i < list.length; i++) {
       if (id !== run.current) return;
       setAt(i);
-      const s = sentences[i];
-      e.ahead?.(sentences.slice(i + 1, i + 4).map((x) => x.text));
+      const s = list[i];
+      e.ahead?.(list.slice(i + 1, i + 4).map((x) => x.text));
       try {
         await e.say({ passage: 0, text: s.text, at: s.at, style: "body", before: 0, after: 0 }, prefs.rate, (a, b) => id === run.current && setWord([a, b]));
       } catch (err) {
@@ -208,8 +259,22 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
     if (f.size > 2_000_000) { setError("That file is over 2 MB of text; paste part of it instead."); return; }
     setText(await f.text());
   }
+  const edit = (t: string) => { if (state !== "idle") stop(); setText(t); };
 
   const cur = sentences[at];
+  const reading = (
+    <div className="field min-h-[220px] overflow-auto whitespace-pre-wrap text-[15px] leading-relaxed" lang={lang} aria-label="Text being read">
+      {said.slice(0, cur?.at ?? 0)}
+      <mark className="rounded bg-surface-2 text-ink">
+        {cur && word && word[0] >= cur.at && word[1] <= cur.at + cur.text.length ? (
+          <>{said.slice(cur.at, word[0])}<span className="rounded bg-ink px-0.5 text-surface">{said.slice(word[0], word[1])}</span>{said.slice(word[1], cur.at + cur.text.length)}</>
+        ) : cur?.text}
+      </mark>
+      {said.slice(cur ? cur.at + cur.text.length : 0)}
+    </div>
+  );
+  const srcName = src ? langName(src, page) : "";
+  const toName = langName(targetTag === "zh-Hant" ? "zh-Hant" : baseOf(target), page);
   return (
     <div className="kw kw-split" data-kit-tool="text-to-speech">
       <div className="kw-main">
@@ -222,20 +287,53 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
               {text ? <button type="button" className="btn btn-quiet btn-sm" onClick={() => { stop(); setText(""); }}><X size={14} /> Clear</button> : <button type="button" className="btn btn-quiet btn-sm" onClick={() => setText(SAMPLE)}>Sample</button>}
             </span>
           </span>
-          {state === "idle" ? (
-            <textarea id="tts-text" className="field min-h-[220px] resize-y text-[15px] leading-relaxed" rows={9} value={text} onChange={(e) => setText(e.target.value)} placeholder="Type or paste the text to read aloud" lang={lang} />
-          ) : (
-            <div className="field min-h-[220px] overflow-auto whitespace-pre-wrap text-[15px] leading-relaxed" lang={lang} aria-label="Text being read">
-              {text.slice(0, cur?.at ?? 0)}
-              <mark className="rounded bg-surface-2 text-ink">
-                {cur && word && word[0] >= cur.at && word[1] <= cur.at + cur.text.length ? (
-                  <>{text.slice(cur.at, word[0])}<span className="rounded bg-ink px-0.5 text-surface">{text.slice(word[0], word[1])}</span>{text.slice(word[1], cur.at + cur.text.length)}</>
-                ) : cur?.text}
-              </mark>
-              {text.slice(cur ? cur.at + cur.text.length : 0)}
-            </div>
-          )}
+          {state === "idle" || needs ? (
+            <textarea id="tts-text" className={`field resize-y text-[15px] leading-relaxed ${needs ? "min-h-[140px]" : "min-h-[220px]"}`} rows={needs ? 6 : 9} value={text} onChange={(e) => edit(e.target.value)} placeholder="Type or paste the text to read aloud, in any language" lang={src ?? undefined} />
+          ) : reading}
+          <span className="kw-help">{src ? `Written in ${srcName}${prefs.src ? "" : " (detected)"}.` : text.trim() ? "Couldn't tell which language this is; choose it under “Text is in”." : ""}</span>
         </div>
+
+        {needs && (
+          <div className="card kw-area" data-tts-translation>
+            <span className="kw-area-head">
+              <label className="kw-area-label" htmlFor="tts-spoken"><Languages size={14} className="me-1 inline" aria-hidden />Spoken in {toName}</label>
+              <span className="kw-count">{ready ? (spoken.engine === "device" ? `Translated from ${srcName} on this device` : `Translated from ${srcName} by Nopload's server`) : tState === "working" ? `Translating from ${srcName}…${tProgress > 0 && tProgress < 1 ? ` ${Math.round(tProgress * 100)}%` : ""}` : ""}</span>
+            </span>
+            {ready && state !== "idle" ? reading : ready ? (
+              <textarea id="tts-spoken" className="field min-h-[140px] resize-y text-[15px] leading-relaxed" rows={6} lang={targetTag} value={spoken.text} onChange={(e) => setSpoken({ ...spoken, text: e.target.value })} aria-describedby="tts-spoken-help" />
+            ) : (
+              <div className="field grid min-h-[140px] place-items-center p-4 text-center text-[14px] text-muted" aria-live="polite">
+                {tState === "download" ? (
+                  <span className="grid justify-items-center gap-2">
+                    <span>{srcName} to {toName} needs a one-time language download. It stays on this device, and translating then works offline.</span>
+                    <button type="button" className="btn btn-sm" onClick={() => void translate(true)}><Download size={14} /> Download and translate</button>
+                  </span>
+                ) : tState === "server" ? (
+                  <span className="grid justify-items-center gap-2">
+                    <span>This browser can&apos;t translate {srcName} to {toName} on the device{onDevice ? "" : " (Chrome 138 or later on a computer can)"}. Nopload&apos;s server can: your text is sent there to be translated.</span>
+                    <span className="flex flex-wrap justify-center gap-2">
+                      <button type="button" className="btn btn-sm" onClick={() => { set({ server: true }); void translate(true, true); }}>Translate on Nopload&apos;s server</button>
+                      <button type="button" className="btn btn-quiet btn-sm" onClick={() => set({ translate: false })}>Read the text as written</button>
+                    </span>
+                  </span>
+                ) : tState === "none" ? (
+                  <span>Neither this browser nor this copy of the site can translate {srcName} to {toName}. Chrome 138 or later on a computer translates on the device; or turn translation off to hear the text as written.</span>
+                ) : tState === "failed" ? (
+                  <span className="grid justify-items-center gap-2"><span>The translation didn&apos;t work.</span><button type="button" className="btn btn-sm" onClick={() => void translate(true)}>Try again</button></span>
+                ) : (
+                  <span className="flex items-center gap-2"><Loader2 size={15} className="animate-spin" /> Translating into {toName}…</span>
+                )}
+              </div>
+            )}
+            <span id="tts-spoken-help" className="kw-help">
+              {ready ? `This is what the ${toName} voice reads. Edit it if you like; changing the text above translates it again.` : `The ${toName} voice reads this translation, not the ${srcName} text.`}
+              {ready && spoken.engine === "server" && <> <button type="button" className="underline" onClick={() => { set({ server: false }); setSpoken(null); }}>Stop using the server</button></>}
+            </span>
+          </div>
+        )}
+        {!prefs.translate && src && text.trim() && baseOf(src) !== baseOf(target) && (
+          <p className="text-[13px] text-muted">Translation is off, so the {toName} voice reads the {srcName} text as written.</p>
+        )}
 
         <div className="card flex flex-wrap items-center gap-2 p-3" role="group" aria-label="Playback">
           {state === "playing" ? (
@@ -243,14 +341,14 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
           ) : state === "paused" ? (
             <button type="button" className="btn btn-primary" onClick={resume}><Play size={16} /> Resume</button>
           ) : (
-            <button type="button" className="btn btn-primary" onClick={() => void play(0)} disabled={!text.trim() || (!useStudio && noSynth)}><Play size={16} /> Play</button>
+            <button type="button" className="btn btn-primary" onClick={() => void play(0)} disabled={!text.trim() || (!useStudio && noSynth) || tState === "working"}><Play size={16} /> Play</button>
           )}
           <button type="button" className="btn btn-quiet" onClick={() => stop()} disabled={state === "idle"}><Square size={15} /> Stop</button>
           <button type="button" className="icon-btn" aria-label="Previous sentence" onClick={() => jump(-1)} disabled={!sentences.length}><SkipBack size={16} /></button>
           <button type="button" className="icon-btn" aria-label="Next sentence" onClick={() => jump(1)} disabled={!sentences.length}><SkipForward size={16} /></button>
           <span className="ms-auto text-[13px] text-muted tabular">Sentence {sentences.length ? at + 1 : 0} of {sentences.length}</span>
           {studioOk && (
-            <button type="button" className="btn btn-quiet" onClick={download} disabled={saving !== null || !text.trim()}>
+            <button type="button" className="btn btn-quiet" onClick={download} disabled={saving !== null || !said.trim()}>
               {saving !== null ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
               {saving !== null ? `Making audio ${Math.round(saving * 100)}%` : "Download WAV"}
             </button>
@@ -267,9 +365,9 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
         </div>
         <div className="kw-opts">
           <label className="grid gap-1.5 text-[13px] font-medium text-muted">
-            Language
+            Voice language
             <select className="field" value={prefs.lang} onChange={(e) => { stop(); set({ lang: e.target.value, voice: "" }); }}>
-              <option value="">Detect from the text{detected ? ` (${langName(detected, page)})` : ""}</option>
+              <option value="">Same as the text{detected ? ` (${langName(detected, page)})` : ""}</option>
               {langs.map((l) => <option key={l.code} value={l.code}>{l.name}{l.n ? ` · ${l.n} voice${l.n === 1 ? "" : "s"}` : " · studio voice"}</option>)}
             </select>
           </label>
@@ -304,6 +402,18 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
               <span className="kw-help">{all.length ? `${all.length} ${langName(lang, page)} voice${all.length === 1 ? "" : "s"} on this device. Voices marked online are streamed by your browser's maker.` : "Your system can add voices: on Windows, Settings › Time & language › Speech; on a Mac, System Settings › Accessibility › Spoken Content; on Android, Text-to-speech settings."}</span>
             </div>
           )}
+          <fieldset className="grid gap-1.5 text-[13px] font-medium text-muted">
+            <legend className="mb-1.5">Translation</legend>
+            <label className="flex items-start gap-2 text-[14px] text-ink"><input type="checkbox" className="mt-1" checked={prefs.translate} onChange={(e) => { stop(); set({ translate: e.target.checked }); }} />Translate the text into the voice&apos;s language</label>
+            <label className="grid gap-1.5">
+              Text is in
+              <select className="field" value={prefs.src} onChange={(e) => { stop(); set({ src: e.target.value }); }}>
+                <option value="">Detect automatically{found ? ` (${langName(found, page)})` : ""}</option>
+                {langs.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
+              </select>
+            </label>
+            <span className="kw-help">{onDevice ? "Translated on this device by your browser's built-in translator; nothing is sent." : prefs.server ? "This browser can't translate on the device, so Nopload's server translates (your text is sent there)." : "This browser has no built-in translator (Chrome 138 or later on a computer has one). You'll be asked before any text is sent to translate."}</span>
+          </fieldset>
           <Slider label="Speed" value={prefs.rate} min={0.5} max={2.5} step={0.05} unit="×" onChange={(rate) => set({ rate })} />
           {!useStudio && <Slider label="Pitch" value={prefs.pitch} min={0} max={2} step={0.05} onChange={(pitch) => set({ pitch })} />}
           {!useStudio && <Slider label="Volume" value={prefs.volume} min={0} max={1} step={0.05} unit="" onChange={(volume) => set({ volume })} />}

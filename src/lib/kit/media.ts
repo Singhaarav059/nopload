@@ -202,10 +202,21 @@ export const MEDIA_TOOLS: KitTool[] = [
     for (const k of keys) { if (k === ",") { at += 0.5; continue; } const [lo, hi] = DTMF[k], s = Math.round(at * 8000); for (let i = 0; i < T * 8000; i++) { const t = i / 8000; d[s + i] = (Math.sin(2 * Math.PI * lo * t) + Math.sin(2 * Math.PI * hi * t)) * 0.35 * Math.min(1, t / 0.005, (T - t) / 0.005); } at += T + G; }
     return audioOut(b, "dtmf");
   } }),
-  me({ slug: "text-to-speech", name: "Text to Speech", desc: "Read text aloud in any language your device speaks: pick the voice, speed, pitch and volume, follow along word by word", keywords: "tts read aloud voice speak narrator", custom: "tts", featured: true, input: "text", live: false, sample: "Hello! Everything on this page runs on your device. Your text is never uploaded.", opts: [wide(rg("rate", "Speed", 1, 0.5, 2, 0.05, "×"), 0.1, 10), rg("pitch", "Pitch", 1, 0, 2, 0.05), tx("lang", "Language (e.g. en-IN, hi-IN; empty = auto)", "")], run: async ({ text, o }) => {
+  me({ slug: "text-to-speech", name: "Text to Speech", desc: "Read text aloud in any language your device speaks, translated into the voice's language first: pick the voice, speed, pitch and volume, follow along word by word", keywords: "tts read aloud voice speak narrator translate", custom: "tts", featured: true, input: "text", live: false, sample: "Hello! Everything on this page runs on your device. Your text is never uploaded.", opts: [wide(rg("rate", "Speed", 1, 0.5, 2, 0.05, "×"), 0.1, 10), rg("pitch", "Pitch", 1, 0, 2, 0.05), tx("lang", "Language (e.g. en-IN, hi-IN; empty = auto)", "")], run: async ({ text, o }) => {
     if (!("speechSynthesis" in globalThis)) return { error: "This browser has no speech voices." };
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text); u.rate = +o.rate; u.pitch = +o.pitch;
+    // The voice speaks its own language: text written in another one is translated first, on this device.
+    let say = text, note = "";
+    const want0 = String(o.lang).trim().replace(/_/g, "-");
+    if (want0) {
+      const { detectLanguage, translateText } = await import("@/lib/ai/translate-text");
+      const from = await detectLanguage(text, true);
+      if (from && from.toLowerCase().split("-")[0] !== want0.toLowerCase().split("-")[0]) {
+        try { say = (await translateText(text, from, want0, { server: false })).text; note = `Translated from ${from} to ${want0} on this device`; }
+        catch { return { error: `This browser can't translate ${from} into ${want0} on the device (Chrome 138 or later on a computer can). Open Text to Speech for more choices, or leave Language empty to read the text as written.` }; }
+      }
+    }
+    const u = new SpeechSynthesisUtterance(say); u.rate = +o.rate; u.pitch = +o.pitch;
     // Chrome lists no voices until "voiceschanged" fires, so the chosen language fell back to the default voice.
     let voices = speechSynthesis.getVoices();
     if (!voices.length) voices = await new Promise<SpeechSynthesisVoice[]>((ok) => { const t = setTimeout(() => ok(speechSynthesis.getVoices()), 1500); speechSynthesis.addEventListener("voiceschanged", () => { clearTimeout(t); ok(speechSynthesis.getVoices()); }, { once: true }); });
@@ -214,7 +225,7 @@ export const MEDIA_TOOLS: KitTool[] = [
     if (want) u.lang = want; // also lets the browser pick a voice for it when none is listed
     if (v) u.voice = v;
     speechSynthesis.speak(u);
-    return { stats: [["Voice", v?.name ?? "Default"], ["Voices on this device", voices.length], ["Saving", "Browsers can't save speech to a file; use Voice Recorder or Read PDF Aloud."]] };
+    return { parts: [{ stats: [["Voice", v?.name ?? "Default"], ["Voices on this device", voices.length], ...(note ? [["Translation", note] as [string, string]] : []), ["Saving", "Browsers can't save speech to a file; use Voice Recorder or Read PDF Aloud."]] }, ...(note ? [say] : [])] };
   } }),
   // ---- Video
   me({ slug: "video-to-gif", name: "Video to GIF", desc: "Turn a clip into a GIF: pick the part, size and frame rate", featured: true, accept: VIDEO, live: false, opts: [tx("from", "Start (m:ss)", "0:00"), rg("len", "Length", 3, 0.5, 20, 0.5, "s"), nm("w", "Width", 480, 64, 1280, 1, "px"), own(sel("fps", "Frame rate", [["10", "10 fps"], ["15", "15 fps"], ["20", "20 fps"], ["8", "8 fps (smaller)"]]), { kind: "number", min: 1, max: 60, unit: "fps", default: "12" }), tog("dither", "Dither", true), rg("speed", "Speed", 1, 0.25, 4, 0.25, "×")], run: async ({ files, o, progress }) => {

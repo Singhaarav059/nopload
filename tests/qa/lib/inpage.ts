@@ -74,6 +74,8 @@ async function decodeVideo(blob: Blob) {
 async function describeBlob(blob: Blob, name: string) {
   const d: Record<string, unknown> = { name, size: blob.size, type: blob.type };
   if (!blob.size) { d.problem = "empty blob"; return d; }
+  // Full runs: a hash of the bytes, so two outputs of the same size can still be told apart.
+  if (FULL && blob.size < 64e6) d.sha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()))].slice(0, 8).map((x) => x.toString(16).padStart(2, "0")).join("");
   const ext = name.split(".").pop()!.toLowerCase();
   try {
     if (/^image\//.test(blob.type) || /^(png|jpe?g|webp|gif|bmp|ico|avif|svg)$/.test(ext)) {

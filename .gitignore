@@ -61,3 +61,6 @@ lighthouse/
 tests/qa/.fixtures/
 tests/qa/.results/
 scripts/audit/.inventory.json
+
+# scratch probes
+tests/qa/.tmp/

@@ -35,7 +35,7 @@ const CUSTOM_STEPS: Record<string, string[]> = {
   pomodoro: ["Set the focus and break lengths, or keep 25 and 5 minutes.", "Press Start and work until the chime.", "Breaks follow on their own; every few rounds you get a long one."],
   worldclock: ["Add the cities or time zones you need.", "Slide the time to plan a call across zones.", "Your list is kept on this device for next time."],
   metronome: ["Set the tempo, or tap it in.", "Choose the beats per bar, the subdivision and the accent.", "Press Start; change anything while it plays."],
-  tts: ["Type or paste your text, or open a .txt file.", "Choose the language and voice, and set the speed and pitch.", "Press play to listen, or save it as an audio file."],
+  tts: ["Type or paste your text in any language, or open a .txt file.", "Choose the voice's language and the voice. Text in another language is translated into it first; you can read and edit the translation, or turn translation off.", "Set the speed and pitch, then press Play to listen, or save it as an audio file."],
   http: ["Enter the address and method, or paste a cURL command.", "Add headers, a body or sign-in details if the API needs them.", "Send it and read the status, headers and body; copy it as code if you like."],
 };
 
@@ -65,7 +65,7 @@ export function kitGuide(tool: KitTool): KitGuide {
   const privacy = network
     ? `${name} sends the request you build to the address you enter, straight from your browser, and nowhere else. Nopload never sees it, and your history stays on this device.`
     : tool.custom === "tts"
-      ? `${name} reads aloud with the voices built into your browser and device, so your text stays here. (Only if you pick an online voice is the text sent to make the sound.)`
+      ? `${name} reads aloud with the voices built into your browser and device, and translates with your browser's built-in translator, so your text stays here. The text is sent only if you pick an online or studio voice, or agree to server translation in a browser that can't translate on the device; the page says so first.`
       : `${name} runs in your browser. ${what[0].toUpperCase()}${what.slice(1)} ${many ? "are" : "is"} never uploaded: the work happens on this device, and it keeps working offline once the page has loaded.`;
 
   const faq: { q: string; a: string }[] = [
@@ -75,7 +75,8 @@ export function kitGuide(tool: KitTool): KitGuide {
       : { q: `${many ? "Are" : "Is"} ${what} uploaded anywhere?`, a: `No. ${name} works on this device only, so ${what} stay${many ? "" : "s"} private. You can even turn off the internet once the page is open.` },
   ];
   if (fileIn && kinds) faq.push({ q: "Which files does it take?", a: `${kinds[0].toUpperCase()}${kinds.slice(1)}.${tool.input === "files" ? " You can add several at once." : ""} Very large files can be slow on older phones, since your own device does the work.` });
-  if (opts.length > 1) faq.push({ q: "What can I change?", a: `${(tool.opts ?? []).length} settings, including ${opts.slice(0, 6).map(quote).join(", ")}. Every setting has a sensible default, and Reset puts them all back.` });
+  // A custom screen has its own controls, described in its steps.
+  if (opts.length > 1 && !tool.custom) faq.push({ q: "What can I change?", a: `${(tool.opts ?? []).length} settings, including ${opts.slice(0, 6).map(quote).join(", ")}. Every setting has a sensible default, and Reset puts them all back.` });
   if (!tool.custom || ["timer", "stopwatch", "pomodoro", "worldclock", "metronome", "tts", "qrscan", "camera"].includes(tool.custom)) faq.push({ q: "Does it work on a phone?", a: "Yes, in any current browser on Android, iPhone, iPad and desktop. You can also install Nopload as an app from the browser menu." });
   return { howTo: `How to use ${name}`, steps, privacy, faq };
 }
