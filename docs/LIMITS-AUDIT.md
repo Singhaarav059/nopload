@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Done 112, Left 35, Not added (no new dependencies in this change) 13, Partly 39, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Done 113, Left 34, Not added (no new dependencies in this change) 13, Partly 39, — 115.
 
 ## What changed for every tool
 
@@ -491,7 +491,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | hex-encoder sep | developer.ts:453 | space / none / : / \x | preset | RELAX | Custom… separator text | Done: Custom… separator |
 | unicode-converter fmt | developer.ts:458 | 6 escape styles | preset | KEEP | complete enough | — |
 | number-formatter-dev from | developer.ts:540 | bases 10/16/2/8/36 | preset | RELAX | Custom base 2–36 (number-base-converter already does it) | Done: Custom… input base 2–36, read digit by digit (base 36 input no longer fails) |
-| curl-converter to | developer.ts:491 | fetch/axios/requests/HTTPie/wget | preset | RELAX | add PHP, Go, Node http; no dependency | Left: needs per-tool code beyond the shared option changes |
+| curl-converter to | developer.ts:491 | fetch/axios/requests/HTTPie/wget | preset | RELAX | add PHP, Go, Node http; no dependency | Done: PHP (cURL), Go (net/http) and Node.js (https) added |
 | HTTP Client screen | custom/HttpClient.tsx:77 | Response body cut at 2 MB in the viewer ("download for the rest") | Textarea/JSON highlight freeze | KEEP | Reasonable; maybe raise to 10 MB | — |
 | HTTP Client screen | custom/HttpClient.tsx:109 | Time limit 10/30/60/120 s | preset | RELAX | Add "No limit" and Custom… | Done: any time limit from 1 to 3,600 s (SecondsField); the page's CSP exception is unchanged |
 | HTTP Client screen | custom/HttpClient.tsx:57 | History keeps 12 requests | localStorage tidy | KEEP | fine | — |

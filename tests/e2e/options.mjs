@@ -159,5 +159,16 @@ await suite(async ({ browser, test }) => {
     return "limit 42 row, GPA out of 20, threshold 254";
   });
 
+  await test("kit: curl turns into PHP, Go and Node too", async () => {
+    await open(page, "/en/curl-converter");
+    const seen = [];
+    for (const [label, mark] of [["PHP (cURL)", "CURLOPT_POSTFIELDS"], ["Go (net/http)", "http.NewRequest(\"POST\""], ["Node.js (https)", "req.write("]]) {
+      await page.locator("#opt-to").selectOption({ label });
+      await page.getByText(mark, { exact: false }).first().waitFor({ timeout: 10000 });
+      seen.push(label.split(" ")[0]);
+    }
+    return seen.join(", ");
+  });
+
   await ctx.close();
 });
