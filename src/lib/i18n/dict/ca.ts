@@ -1012,6 +1012,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.stamp": "Segell",
   "ed.createStamp": "Afegeix un segell",
   "ed.stampHint": "Puja una foto o un escaneig del teu segell. El paper blanc del voltant es torna transparent.",
+  "ed.stampText": "Text del segell, una línia o més (p. ex. APROVAT)",
   "ed.chooseImage": "Tria una imatge",
   "ed.useStamp": "Fes servir aquest segell",
   "ed.name": "Nom",

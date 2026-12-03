@@ -1012,6 +1012,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.stamp": "Kaşe",
   "ed.createStamp": "Kaşe ekle",
   "ed.stampHint": "Kaşenizin veya mührünüzün fotoğrafını ya da taramasını yükleyin. Etrafındaki beyaz kâğıt saydam olur.",
+  "ed.stampText": "Kaşe metni, bir veya daha fazla satır (ör. ONAYLANDI)",
   "ed.chooseImage": "Görsel seç",
   "ed.useStamp": "Bu kaşeyi kullan",
   "ed.name": "Ad",

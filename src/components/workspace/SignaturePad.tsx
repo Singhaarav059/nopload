@@ -63,7 +63,8 @@ export type SignatureImage = { url: string; ratio: number };
 // uploaded image only.
 export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "initials" | "stamp"; onDone: (s: SignatureImage) => void; onClose: () => void }) {
   const { t } = useI18n();
-  const tabs = kind === "stamp" ? (["upload"] as const) : (["draw", "type", "upload"] as const);
+  // A stamp is an upload, or typed lines in a bordered box.
+  const tabs = kind === "stamp" ? (["upload", "type"] as const) : (["draw", "type", "upload"] as const);
   const [tab, setTab] = useState<"draw" | "type" | "upload">(tabs[0]);
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -118,7 +119,34 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
     return { x: e.clientX - r.left, y: e.clientY - r.top, p: e.pressure || 0.5 };
   };
 
+  // A typed stamp: each line in bold capitals, centred, inside a double border.
+  const stampOf = () => {
+    const lines = name.split("\n").map((l) => l.trim()).filter(Boolean);
+    const size = 64, gap = 1.2, pad = 36;
+    const font = `700 ${size}px system-ui, -apple-system, "Segoe UI", Arial, sans-serif`;
+    const probe = document.createElement("canvas").getContext("2d")!;
+    probe.font = font;
+    const w = Math.min(8000, Math.ceil(Math.max(...lines.map((l) => probe.measureText(l.toUpperCase()).width))) + 2 * pad + 24);
+    const h = Math.ceil(lines.length * size * gap + 2 * pad);
+    const c = document.createElement("canvas");
+    c.width = w + 16;
+    c.height = h + 16;
+    const ctx = c.getContext("2d")!;
+    ctx.strokeStyle = ink;
+    ctx.fillStyle = ink;
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.roundRect(8, 8, w, h, 18); ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(22, 22, w - 28, h - 28, 10); ctx.stroke();
+    ctx.font = font;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    lines.forEach((l, i) => ctx.fillText(l.toUpperCase(), 8 + w / 2, 8 + pad + size * gap * (i + 0.5), w - 2 * pad));
+    return trimmed(c);
+  };
+
   const typed = async () => {
+    if (kind === "stamp") return stampOf();
     const font = `${kind === "initials" ? 200 : 150}px ${stack(SCRIPTS[script].family)}`;
     // Canvas text doesn't wait for a font, so load it (and any slice this name needs) first.
     await loadScriptFonts();
@@ -212,7 +240,7 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
             ))}
           </div>
         )}
-        {kind === "stamp" && <p className="mb-3 text-[14px] text-muted">{t("ed.stampHint")}</p>}
+        {kind === "stamp" && tab === "upload" && <p className="mb-3 text-[14px] text-muted">{t("ed.stampHint")}</p>}
         {tabs.length > 1 && <div className="mb-3 flex gap-1 rounded-full bg-surface-2 p-1" role="tablist">
           {tabs.map((k) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setHasInk(false); }}
@@ -245,7 +273,19 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
             onPointerUp={() => (drawing.current = null)}
           />
         )}
-        {tab === "type" && (
+        {tab === "type" && kind === "stamp" && (
+          <div className="space-y-3">
+            <textarea className="field" rows={3} aria-label={t("ed.stampText")} placeholder={t("ed.stampText")} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+            <div className="grid min-h-[120px] place-items-center rounded-xl border border-line bg-white p-4">
+              {name.trim() ? (
+                <div className="rounded-lg px-5 py-3 text-center text-[22px] font-bold uppercase leading-tight" style={{ color: ink, border: `4px double ${ink}` }}>
+                  {name.split("\n").filter((l) => l.trim()).map((l, i) => <div key={i}>{l}</div>)}
+                </div>
+              ) : <span className="text-muted">{t("ed.stampText")}</span>}
+            </div>
+          </div>
+        )}
+        {tab === "type" && kind !== "stamp" && (
           <div className="space-y-3">
             <input className="field" placeholder={t("ed.typeName")} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
             <div className="grid gap-2">

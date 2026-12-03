@@ -1012,6 +1012,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.stamp": "Timbro",
   "ed.createStamp": "Aggiungi un timbro",
   "ed.stampHint": "Carica una foto o una scansione del tuo timbro o sigillo. La carta bianca intorno diventa trasparente.",
+  "ed.stampText": "Testo del timbro, una o più righe (es. APPROVATO)",
   "ed.chooseImage": "Scegli un’immagine",
   "ed.useStamp": "Usa questo timbro",
   "ed.name": "Nome",

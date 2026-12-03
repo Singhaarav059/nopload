@@ -1669,6 +1669,7 @@ const en = {
   "ed.stamp": "Stamp",
   "ed.createStamp": "Add a stamp",
   "ed.stampHint": "Upload a photo or scan of your stamp or seal. White paper around it becomes transparent.",
+  "ed.stampText": "Stamp text, one line or more (e.g. APPROVED)",
   "ed.chooseImage": "Choose an image",
   "ed.useStamp": "Use this stamp",
   "ed.name": "Name",

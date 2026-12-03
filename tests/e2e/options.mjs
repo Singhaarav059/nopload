@@ -335,5 +335,24 @@ await suite(async ({ browser, test }) => {
     return "2.5 MB in 3 segments and back";
   });
 
+  await test("Sign PDF: a typed stamp in a bordered box is placed", async () => {
+    await open(page, "/en/sign-pdf");
+    await pick(page, ["report.pdf"]);
+    await page.waitForFunction(() => [...document.querySelectorAll("main img")].some((i) => i.src.startsWith("blob:") && i.naturalWidth > 0), null, { timeout: 30000 });
+    await page.getByRole("button", { name: "Stamp", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("tab", { name: "Type" }).click();
+    await dialog.getByRole("textbox", { name: /Stamp text/ }).fill("Approved\nAccounts");
+    await dialog.getByText("Accounts", { exact: true }).waitFor();
+    await dialog.getByRole("button", { name: "Use this stamp" }).click();
+    await page.getByRole("button", { name: "Place at centre" }).click();
+    const button = page.getByRole("button", { name: "Sign PDF", exact: true }).locator("visible=true").first();
+    const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), button.click()]);
+    const doc = await PDFDocument.load(readFileSync(await dl.path()));
+    const xo = doc.getPage(0).node.Resources()?.lookup(PDFName.of("XObject"));
+    if (!xo || !xo.keys().length) throw new Error("no stamp image on page 1");
+    return "typed stamp placed";
+  });
+
   await ctx.close();
 });

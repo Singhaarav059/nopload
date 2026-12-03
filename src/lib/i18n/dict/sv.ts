@@ -1012,6 +1012,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.stamp": "Stämpel",
   "ed.createStamp": "Lägg till en stämpel",
   "ed.stampHint": "Ladda upp ett foto eller en skanning av din stämpel eller ditt sigill. Det vita papperet runt omkring blir genomskinligt.",
+  "ed.stampText": "Stämpeltext, en rad eller fler (t.ex. GODKÄND)",
   "ed.chooseImage": "Välj en bild",
   "ed.useStamp": "Använd den här stämpeln",
   "ed.name": "Namn",

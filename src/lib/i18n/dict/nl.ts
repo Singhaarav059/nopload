@@ -1012,6 +1012,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.stamp": "Stempel",
   "ed.createStamp": "Stempel toevoegen",
   "ed.stampHint": "Upload een foto of scan van je stempel of zegel. Het witte papier eromheen wordt transparant.",
+  "ed.stampText": "Stempeltekst, een of meer regels (bijv. GOEDGEKEURD)",
   "ed.chooseImage": "Kies een afbeelding",
   "ed.useStamp": "Deze stempel gebruiken",
   "ed.name": "Naam",

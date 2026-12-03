@@ -1012,6 +1012,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.stamp": "Pieczątka",
   "ed.createStamp": "Dodaj pieczątkę",
   "ed.stampHint": "Prześlij zdjęcie lub skan swojej pieczątki lub pieczęci. Białe tło wokół stanie się przezroczyste.",
+  "ed.stampText": "Tekst pieczątki, jeden wiersz lub więcej (np. ZATWIERDZONO)",
   "ed.chooseImage": "Wybierz obraz",
   "ed.useStamp": "Użyj tej pieczątki",
   "ed.name": "Imię i nazwisko",

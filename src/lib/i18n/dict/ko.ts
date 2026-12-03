@@ -424,6 +424,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.stamp": "도장",
   "ed.createStamp": "도장 추가",
   "ed.stampHint": "도장이나 직인의 사진 또는 스캔 이미지를 업로드하세요. 주변의 흰 종이는 투명해집니다.",
+  "ed.stampText": "도장 문구, 한 줄 이상(예: 승인)",
   "ed.chooseImage": "이미지 선택",
   "ed.useStamp": "이 도장 사용",
   "ed.name": "이름",

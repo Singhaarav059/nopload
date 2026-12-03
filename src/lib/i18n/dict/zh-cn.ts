@@ -424,6 +424,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.stamp": "印章",
   "ed.createStamp": "添加印章",
   "ed.stampHint": "上传印章的照片或扫描件。周围的白纸会变为透明。",
+  "ed.stampText": "印章文字，一行或多行（如：已批准）",
   "ed.chooseImage": "选择图片",
   "ed.useStamp": "使用此印章",
   "ed.name": "姓名",

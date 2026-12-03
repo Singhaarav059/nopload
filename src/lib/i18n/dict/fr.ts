@@ -1029,6 +1029,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.stamp": "Tampon",
   "ed.createStamp": "Ajouter un tampon",
   "ed.stampHint": "Importez une photo ou un scan de votre tampon ou cachet. Le papier blanc autour devient transparent.",
+  "ed.stampText": "Texte du tampon, une ligne ou plus (ex. APPROUVÉ)",
   "ed.chooseImage": "Choisir une image",
   "ed.useStamp": "Utiliser ce tampon",
   "ed.name": "Nom",

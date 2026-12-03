@@ -1029,6 +1029,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.stamp": "Stempel",
   "ed.createStamp": "Stempel hinzufügen",
   "ed.stampHint": "Lade ein Foto oder einen Scan deines Stempels oder Siegels hoch. Das weiße Papier darum herum wird transparent.",
+  "ed.stampText": "Stempeltext, eine Zeile oder mehr (z. B. GENEHMIGT)",
   "ed.chooseImage": "Bild auswählen",
   "ed.useStamp": "Diesen Stempel verwenden",
   "ed.name": "Name",

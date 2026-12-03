@@ -1542,6 +1542,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.stamp": "مُهر",
   "ed.createStamp": "افزودن مُهر",
   "ed.stampHint": "عکس یا اسکنی از مُهر خود آپلود کنید. کاغذ سفید اطراف آن شفاف می‌شود.",
+  "ed.stampText": "متن مهر، یک خط یا بیشتر (مثلاً تأیید شد)",
   "ed.chooseImage": "انتخاب تصویر",
   "ed.useStamp": "استفاده از این مُهر",
   "ed.name": "نام",

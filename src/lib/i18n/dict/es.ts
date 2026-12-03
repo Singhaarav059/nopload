@@ -1012,6 +1012,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.stamp": "Sello",
   "ed.createStamp": "Añadir un sello",
   "ed.stampHint": "Sube una foto o un escaneo de tu sello. El papel blanco que lo rodea se vuelve transparente.",
+  "ed.stampText": "Texto del sello, una línea o más (p. ej. APROBADO)",
   "ed.chooseImage": "Elegir una imagen",
   "ed.useStamp": "Usar este sello",
   "ed.name": "Nombre",

@@ -1012,6 +1012,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.stamp": "Stempel",
   "ed.createStamp": "Tambahkan stempel",
   "ed.stampHint": "Unggah foto atau pindaian stempel atau segel Anda. Kertas putih di sekitarnya menjadi transparan.",
+  "ed.stampText": "Teks stempel, satu baris atau lebih (mis. DISETUJUI)",
   "ed.chooseImage": "Pilih gambar",
   "ed.useStamp": "Gunakan stempel ini",
   "ed.name": "Nama",

@@ -1012,6 +1012,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.stamp": "Con dấu",
   "ed.createStamp": "Thêm con dấu",
   "ed.stampHint": "Tải lên ảnh chụp hoặc bản quét con dấu của bạn. Phần giấy trắng xung quanh sẽ trở nên trong suốt.",
+  "ed.stampText": "Chữ trên con dấu, một dòng trở lên (vd. ĐÃ DUYỆT)",
   "ed.chooseImage": "Chọn hình ảnh",
   "ed.useStamp": "Dùng con dấu này",
   "ed.name": "Tên",

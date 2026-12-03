@@ -1012,6 +1012,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.stamp": "Muhuri",
   "ed.createStamp": "Ongeza muhuri",
   "ed.stampHint": "Pakia picha au skani ya muhuri wako. Karatasi nyeupe inayouzunguka itakuwa angavu.",
+  "ed.stampText": "Maandishi ya muhuri, mstari mmoja au zaidi (mf. IMEIDHINISHWA)",
   "ed.chooseImage": "Chagua picha",
   "ed.useStamp": "Tumia muhuri huu",
   "ed.name": "Jina",

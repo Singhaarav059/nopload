@@ -424,6 +424,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.stamp": "スタンプ",
   "ed.createStamp": "スタンプを追加",
   "ed.stampHint": "印鑑や社印の写真またはスキャン画像をアップロードしてください。周りの白い紙は透明になります。",
+  "ed.stampText": "スタンプの文字、1 行以上（例：承認）",
   "ed.chooseImage": "画像を選択",
   "ed.useStamp": "このスタンプを使う",
   "ed.name": "名前",

@@ -1012,6 +1012,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.stamp": "Cop",
   "ed.createStamp": "Tambah cop",
   "ed.stampHint": "Muat naik foto atau imbasan cop atau meterai anda. Kertas putih di sekelilingnya menjadi lut sinar.",
+  "ed.stampText": "Teks cop, satu baris atau lebih (cth. DILULUSKAN)",
   "ed.chooseImage": "Pilih imej",
   "ed.useStamp": "Guna cop ini",
   "ed.name": "Nama",

@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 49, Kept 2, Left 21, Not added (no new dependencies in this change) 4, Partly 5, — 56; C Already open 1, Done 135, Done for files 1, Left 5, Not added (no new dependencies in this change) 13, Partly 44, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 50, Kept 2, Left 20, Not added (no new dependencies in this change) 4, Partly 5, — 56; C Already open 1, Done 135, Done for files 1, Left 5, Not added (no new dependencies in this change) 13, Partly 44, — 115.
 
 ## What changed for every tool
 
@@ -207,7 +207,7 @@ thumbnails) does **not** go through `fitScale`.
 | Signature pad (typed) | src/components/workspace/SignaturePad.tsx:122-127 | The typed signature canvas is a fixed 1400×360, so a long name (about 15+ chars at 150 px) is **cut off on the right**. | Fixed canvas. | REMOVE | Measure first: `c.width = Math.ceil(ctx.measureText(name).width) + 80` (set the font, measure, then size and redraw). | Done: canvas sized to the name (≤ 16,384 px) |
 | Signature pad (upload) | src/components/workspace/SignaturePad.tsx:150,159 | Uploads are downscaled to 1400 px wide. Light colours (lum >170/215) are made transparent, so a pale-blue or red stamp **loses its colour**, and there is no off switch. | Removes the paper background. | RELAX | Add a "remove background" toggle (default on for signature, off for stamp). Raise to 2000 px. | Done: Keep the background switch; uploads now kept up to 2,400 px on the long side |
 | Signature pad (saved) | src/components/workspace/SignaturePad.tsx:139 | Only the last 4 signatures (per kind) are remembered. | localStorage size (data URLs). | KEEP | localStorage is about 5 MB; four PNG data URLs is a safe bound. | — |
-| Signature pad (stamp) | src/components/workspace/SignaturePad.tsx:65 | A stamp can only be an uploaded image; it cannot be typed or drawn. | Design choice. | RELAX | Enable the "type" tab for stamps with a box/border style (reuse `typed()` with a sans font + `strokeRect`). | Left: typed/drawn stamps are a new feature |
+| Signature pad (stamp) | src/components/workspace/SignaturePad.tsx:65 | A stamp can only be an uploaded image; it cannot be typed or drawn. | Design choice. | RELAX | Enable the "type" tab for stamps with a box/border style (reuse `typed()` with a sans font + `strokeRect`). | Done: a Type tab for stamps: your lines in bold capitals inside a double border, in any ink colour |
 
 #### Signing, security, redaction, PDF/A
 

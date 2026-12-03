@@ -424,6 +424,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.stamp": "ختم",
   "ed.createStamp": "إضافة ختم",
   "ed.stampHint": "ارفع صورة أو مسحًا ضوئيًا لختمك. يصبح الورق الأبيض حوله شفافًا.",
+  "ed.stampText": "نص الختم، سطر واحد أو أكثر (مثل: معتمد)",
   "ed.chooseImage": "اختر صورة",
   "ed.useStamp": "استخدم هذا الختم",
   "ed.name": "الاسم",

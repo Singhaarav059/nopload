@@ -1012,6 +1012,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.stamp": "Carimbo",
   "ed.createStamp": "Adicionar um carimbo",
   "ed.stampHint": "Envie uma foto ou digitalização do seu carimbo ou selo. O papel branco ao redor fica transparente.",
+  "ed.stampText": "Texto do carimbo, uma linha ou mais (ex.: APROVADO)",
   "ed.chooseImage": "Escolher uma imagem",
   "ed.useStamp": "Usar este carimbo",
   "ed.name": "Nome",
