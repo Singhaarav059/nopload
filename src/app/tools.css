@@ -196,6 +196,19 @@
   display: inline-flex; align-items: center; gap: 6px; margin: 0; height: 30px; padding: 0 12px;
   border-radius: 999px; border: 1px solid var(--line); font-size: 13px; font-weight: 500; color: var(--ink-2);
 }
+/* A badge that opens to say exactly what leaves the device (ToolPageView egressLines). */
+.tp-badge-more { position: relative; }
+.tp-badge-more > summary { cursor: pointer; list-style: none; }
+.tp-badge-more > summary::-webkit-details-marker { display: none; }
+.tp-badge-more > summary:hover { border-color: var(--line-strong); color: var(--ink); }
+.tp-badge-q { color: var(--muted); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; }
+.tp-egress {
+  position: absolute; z-index: 20; inset-inline-start: 0; top: calc(100% + 6px); width: min(26rem, calc(100vw - 32px));
+  margin: 0; padding: 12px 14px; display: grid; gap: 8px; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--surface); box-shadow: var(--shadow-lift); font-size: 13.5px; line-height: 1.45;
+}
+.tp-egress dt { font-weight: 650; color: var(--ink); }
+.tp-egress dd { margin: 0; color: var(--ink-2); text-wrap: pretty; }
 .tp-work { margin-top: 28px; }
 .tp-more { display: grid; gap: clamp(44px, 6vw, 64px); margin-top: clamp(48px, 7vw, 72px); }
 .tp .tp-h2 { margin: 0; font-family: var(--display-family); font-size: clamp(1.35rem, 2.4vw, 1.6rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; }

@@ -66,10 +66,20 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
           </h1>
           <p data-web-only className="tp-lede">{k(descKey(tool))}</p>
           <div data-web-only className="tp-badges">
-            <p className="tp-badge">
-              <Badge size={15} strokeWidth={2} aria-hidden />
-              {cloudAi ? t["home.aiBadge"] : tool.runtime === "browser" ? t["home.privateBadge"] : t["home.serverBadge"]}
-            </p>
+            {(() => {
+              const label = cloudAi ? t["home.aiBadge"] : tool.runtime === "browser" ? t["home.privateBadge"] : t["home.serverBadge"];
+              // Anything that can leave the device says what, why and what stays (Aarav 12-03).
+              const lines = egressLines(tool, k);
+              if (!lines) return <p className="tp-badge"><Badge size={15} strokeWidth={2} aria-hidden />{label}</p>;
+              return (
+                <details className="tp-badge-more" data-egress>
+                  <summary className="tp-badge"><Badge size={15} strokeWidth={2} aria-hidden />{label}<span className="tp-badge-q">{t["srv.what" as DictKey]}</span></summary>
+                  <dl className="tp-egress">
+                    {lines.map(([dt, dd]) => <div key={dt}><dt>{dt}</dt><dd>{dd}</dd></div>)}
+                  </dl>
+                </details>
+              );
+            })()}
             <PrivacyChip />
           </div>
         </div>
@@ -151,3 +161,17 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
     </div>
   );
 }
+
+// What a tool can send off the device: [label, text] rows, or null when nothing ever leaves.
+// Office and HTML tools only send in the server build (the static build runs them here).
+const OFFICE = ["wordToPdf", "pptToPdf", "excelToPdf"];
+const AI_TOOLS = ["summarize", "chat", "translate"];
+function egressLines(tool: Tool, k: (s: string) => string): [string, string][] | null {
+  const rows = (sent: string, why: string, stays: string): [string, string][] => [[k("srv.sent"), k(sent)], [k("srv.why"), k(why)], [k("srv.stays"), k(stays)]];
+  if (tool.runtime === "server" && OFFICE.includes(tool.id)) return rows(`srv.${tool.id}.sent`, "srv.office.why", "srv.office.stays");
+  if (tool.runtime === "server" && tool.id === "htmlToPdf") return rows("srv.htmlToPdf.sent", "srv.htmlToPdf.why", "srv.htmlToPdf.stays");
+  if (tool.ai && AI_TOOLS.includes(tool.id)) return rows(`srv.${tool.id}.sent`, "srv.ai.why", "srv.ai.stays");
+  if (tool.id === "listen") return rows("srv.listen.sent", "srv.listen.why", "srv.listen.stays");
+  return null;
+}
+
