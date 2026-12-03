@@ -65,6 +65,9 @@ const cases = {
   // fill up with guesses (a CER over 100% means more junk than text).
   extreme: { lines: LATIN, font: "15px Tinos", blur: 1.5, noise: 60, ink: "#555", shadow: true, rotate: 1.2, lang: "eng", max: [1, 1], report: true },
   chinese: { lines: CHINESE, font: "30px 'Noto Sans SC'", lang: "chi_sim", max: [0.05, 0.03] },
+  // An A3 sheet scanned at 300 dpi with 4 pt print (plans, small print), placed so its lines cross
+  // the detector's tile edges (paddle-engine.ts tiles pages over 2400 px).
+  largePage: { lines: LATIN, font: "17px Arimo", size: [3508, 4961], at: [1700, 2420], lang: "eng", max: [0.03, 0.03] },
 };
 
 // Ordinary sentences with each language's own letters and marks, for the
@@ -138,7 +141,8 @@ const browser = await pw.chromium.launch({ executablePath: chrome });
 const page = await browser.newPage();
 async function draw(c) {
   return page.evaluate(async (c) => {
-    const W = 1400, H = 700;
+    const [W, H] = c.size ?? [1400, 700];
+    const [X, Y] = c.at ?? [60, 120];
     const cv = document.createElement("canvas");
     cv.width = W;
     cv.height = H;
@@ -159,7 +163,7 @@ async function draw(c) {
     const size = parseInt(c.font, 10);
     c.paths.forEach((d, i) => {
       x.save();
-      x.translate(60 + c.shift, 120 + c.shift + i * size * 2.2);
+      x.translate(X + c.shift, Y + c.shift + i * size * 2.2);
       const path = new Path2D(d);
       x.fill(path);
       x.lineWidth = c.spread;
@@ -169,14 +173,17 @@ async function draw(c) {
     });
     x.restore();
     const img = x.getImageData(0, 0, W, H).data;
-    const gray = new Array(W * H);
+    const gray = new Uint8Array(W * H);
     let seed = 1;
     for (let i = 0; i < W * H; i++) {
       seed = (seed * 1103515245 + 12345) & 0x7fffffff;
       const n = c.noise ? ((seed / 0x7fffffff) - 0.5) * c.noise : 0;
       gray[i] = Math.max(0, Math.min(255, Math.round(img[i * 4] * 0.3 + img[i * 4 + 1] * 0.59 + img[i * 4 + 2] * 0.11 + n)));
     }
-    return { w: W, h: H, data: gray };
+    // As base64: a plain array of an A3 page's 17 million pixels is too much for the protocol.
+    let b = "";
+    for (let i = 0; i < gray.length; i += 0x8000) b += String.fromCharCode(...gray.subarray(i, i + 0x8000));
+    return { w: W, h: H, data: btoa(b) };
   }, { ...c, spread: INK_SPREAD, shift: Number(process.env.SHIFT ?? 0), paths: c.lines.map((l) => outline(l, c.font)) });
 }
 
@@ -210,7 +217,7 @@ async function tesseract(lang) {
 const rows = [];
 for (const [name, c] of Object.entries(cases)) {
   const px = await draw(c);
-  const image = { w: px.w, h: px.h, data: Uint8Array.from(px.data) };
+  const image = { w: px.w, h: px.h, data: new Uint8Array(Buffer.from(px.data, "base64")) };
   const ref = c.lines.join(" ");
   const cjk = c.lang.startsWith("chi") || c.lang === "jpn";
   const t0 = Date.now();
@@ -233,6 +240,12 @@ const mean = (k) => scored.reduce((s, r) => s + r[k], 0) / scored.length;
 console.log(`      mean (excluding extreme) ${pct(mean("tess"))}  ${pct(mean("paddle"))}`);
 if (process.env.SHOW) for (const r of rows) console.log(`\n      [${r.name}]\n      T: ${r.tText}\n      P: ${r.pText}`);
 
+await test("large pages are tiled with overlap, edge to edge", () => {
+  eq(JSON.stringify(paddle.tileStarts(1000)), "[0]", "a side shorter than a tile");
+  const starts = paddle.tileStarts(3200);
+  eq(starts.at(-1) + 1280, 3200, "the last tile ends at the edge");
+  for (let i = 1; i < starts.length; i++) if (starts[i] - starts[i - 1] > 1280 - 128) throw new Error(`gap between tiles: ${starts}`);
+});
 await test("each engine stays under each page's ceiling", () => {
   const over = rows.filter((r) => r.max).flatMap((r) => [["Tesseract", r.tess, r.max[0]], ["PaddleOCR", r.paddle, r.max[1]]].filter(([, v, max]) => v > max).map(([e, v, max]) => `${r.name} ${e} ${pct(v).trim()} > ${pct(max).trim()}`));
   if (over.length) throw new Error(over.join(", "));

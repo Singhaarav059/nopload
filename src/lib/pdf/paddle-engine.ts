@@ -62,32 +62,67 @@ const serial = <T>(job: () => Promise<T>): Promise<T> => {
 
 // ── Detection
 
+// Pages up to DET_MAX_SIDE go to the detector whole. Larger ones (A3 or
+// plans scanned at 300 dpi) would lose small print shrunk to 1600 px, so the
+// detector runs on overlapping tiles of a copy up to DET_TILED_MAX_SIDE and
+// the probabilities are joined (the larger where tiles overlap) before the
+// regions are found, so a line across a tile edge stays one box.
 const DET_MAX_SIDE = 1600;
+const DET_TILE_FROM = 2400;
+const DET_TILED_MAX_SIDE = 3200;
+const TILE = 1280;
+const OVERLAP = 128;
 const MEAN = [0.485, 0.456, 0.406];
 const STD = [0.229, 0.224, 0.225];
 
 type Rect = { x0: number; y0: number; x1: number; y1: number };
 
+// Tile origins along a side of n pixels: TILE apart less OVERLAP, the last flush with the end.
+export function tileStarts(n: number, tile = TILE, overlap = OVERLAP) {
+  if (n <= tile) return [0];
+  const out: number[] = [];
+  for (let s = 0; s + tile < n; s += tile - overlap) out.push(s);
+  out.push(n - tile);
+  return out;
+}
+
 async function detect(e: Engine, g: Gray): Promise<Rect[]> {
-  const scale = Math.min(1, DET_MAX_SIDE / Math.max(g.w, g.h));
+  const tiled = Math.max(g.w, g.h) > DET_TILE_FROM;
+  const scale = Math.min(1, (tiled ? DET_TILED_MAX_SIDE : DET_MAX_SIDE) / Math.max(g.w, g.h));
   const W = Math.max(32, Math.round((g.w * scale) / 32) * 32);
   const H = Math.max(32, Math.round((g.h * scale) / 32) * 32);
   const sx = g.w / W, sy = g.h / H;
-  const input = new Float32Array(3 * W * H);
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      const v = sample(g, (x + 0.5) * sx - 0.5, (y + 0.5) * sy - 0.5) / 255;
-      for (let c = 0; c < 3; c++) input[c * W * H + y * W + x] = (v - MEAN[c]) / STD[c];
+  // Probabilities as bytes (0–255) when tiled, which keeps a 3200 × 4500 map at 14 MB.
+  const prob: Float32Array | Uint8Array = tiled ? new Uint8Array(W * H) : new Float32Array(W * H);
+  const unit = tiled ? 255 : 1;
+  const xs = tiled ? tileStarts(W) : [0], ys = tiled ? tileStarts(H) : [0];
+  for (const ty of ys)
+    for (const tx of xs) {
+      const tw = tiled ? Math.min(TILE, W) : W, th = tiled ? Math.min(TILE, H) : H;
+      const input = new Float32Array(3 * tw * th);
+      for (let y = 0; y < th; y++)
+        for (let x = 0; x < tw; x++) {
+          const v = sample(g, (tx + x + 0.5) * sx - 0.5, (ty + y + 0.5) * sy - 0.5) / 255;
+          for (let c = 0; c < 3; c++) input[c * tw * th + y * tw + x] = (v - MEAN[c]) / STD[c];
+        }
+      const out = await e.det.run({ [e.det.inputNames[0]]: new e.ort.Tensor("float32", input, [1, 3, th, tw]) });
+      const p = out[e.det.outputNames[0]].data as Float32Array;
+      if (!tiled) prob.set(p);
+      else
+        for (let y = 0; y < th; y++)
+          for (let x = 0; x < tw; x++) {
+            const i = (ty + y) * W + tx + x, v = Math.round(p[y * tw + x] * 255);
+            if (v > prob[i]) prob[i] = v;
+          }
     }
-  const out = await e.det.run({ [e.det.inputNames[0]]: new e.ort.Tensor("float32", input, [1, 3, H, W]) });
-  const prob = out[e.det.outputNames[0]].data as Float32Array;
 
   // Connected regions above 0.3, each scored by its mean probability.
+  const on = 0.3 * unit;
   const label = new Int32Array(W * H).fill(-1);
   const rects: Rect[] = [];
   const stack: number[] = [];
   for (let i = 0; i < W * H; i++) {
-    if (prob[i] <= 0.3 || label[i] >= 0) continue;
+    if (prob[i] <= on || label[i] >= 0) continue;
     let x0 = W, y0 = H, x1 = 0, y1 = 0, sum = 0, n = 0;
     label[i] = rects.length;
     stack.push(i);
@@ -98,14 +133,14 @@ async function detect(e: Engine, g: Gray): Promise<Rect[]> {
       sum += prob[p];
       n++;
       for (const q of [p - 1, p + 1, p - W, p + W]) {
-        if (q < 0 || q >= W * H || label[q] >= 0 || prob[q] <= 0.3) continue;
+        if (q < 0 || q >= W * H || label[q] >= 0 || prob[q] <= on) continue;
         if ((q === p - 1 && x === 0) || (q === p + 1 && x === W - 1)) continue;
         label[q] = rects.length;
         stack.push(q);
       }
     }
     const w = x1 - x0 + 1, h = y1 - y0 + 1;
-    if (Math.min(w, h) < 3 || sum / n < 0.6) { rects.push({ x0: -1, y0: -1, x1: -1, y1: -1 }); continue; }
+    if (Math.min(w, h) < 3 || sum / n < 0.6 * unit) { rects.push({ x0: -1, y0: -1, x1: -1, y1: -1 }); continue; }
     // Unclip: DB predicts shrunk regions; grow by area × 1.5 / perimeter.
     const d = (w * h * 1.5) / (2 * (w + h));
     rects.push({

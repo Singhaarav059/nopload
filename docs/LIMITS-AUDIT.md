@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 30, — 5; B Already open 1, Done 62, Kept 3, Left 2, Not added (no new dependencies in this change) 4, Partly 10, — 56; C Already open 1, Done 139, Done for files 1, Not added (no new dependencies in this change) 13, Partly 45, — 115.
+Status totals: A Already open 1, Done 30, — 5; B Already open 1, Done 63, Kept 3, Left 1, Not added (no new dependencies in this change) 4, Partly 10, — 56; C Already open 1, Done 139, Done for files 1, Not added (no new dependencies in this change) 13, Partly 45, — 115.
 
 ## What changed for every tool
 
@@ -234,7 +234,7 @@ thumbnails) does **not** go through `fitScale`.
 | OCR resolution | src/lib/pdf/ocr.ts:24 | A page is read at no more than 25 MP (posters are read at below the chosen dpi). | Several copies of the page are held. | KEEP | Memory, and the letter page at 1500 dpi already fits. | — |
 | OCR auto-rotate | src/lib/pdf/ocr.ts:~327 | A sideways page is only turned upright when confidence ≥60. | Avoids wrong turns. | KEEP | Correct. | — |
 | High-accuracy OCR (Paddle) | src/lib/pdf/ocr.ts:290 / tools.ts `PADDLE_LANGS` | Accurate mode works only for some languages and **one at a time**; with more, it quietly uses Tesseract. | One recognition model per script. | RELAX | Add a note `ocrEngineFallback` when `accurate` is requested but not used, so the user knows. | Done: no quiet switch: High accuracy is offered only while the chosen language can use it (one of PADDLE_LANGS, one at a time), so the option is hidden rather than ignored |
-| High-accuracy OCR (Paddle) | src/lib/pdf/paddle-engine.ts:65 | Detection is downscaled to 1600 px on the long side, so small print on large pages (A3/plans at 300 dpi = about 5000 px) is missed. | Speed of the DB detector. | RELAX | Tile: run detection on overlapping 1600-px tiles when `max(w,h) > 2400`, then merge the boxes. Or raise to 2560 with WebGPU. | Left: needs the accuracy suite re-run |
+| High-accuracy OCR (Paddle) | src/lib/pdf/paddle-engine.ts:65 | Detection is downscaled to 1600 px on the long side, so small print on large pages (A3/plans at 300 dpi = about 5000 px) is missed. | Speed of the DB detector. | RELAX | Tile: run detection on overlapping 1600-px tiles when `max(w,h) > 2400`, then merge the boxes. Or raise to 2560 with WebGPU. | Done: a page over 2,400 px is read on overlapping 1,280 px tiles of a copy up to 3,200 px, their probabilities joined before the boxes are found, so lines across tile edges stay whole; tests/ocr-accuracy.mjs largePage (A3 at 300 dpi, 4 pt print): 6.0 % → 0.0 % errors, about 3x the time; pages at the 200 dpi default stay untiled |
 | High-accuracy OCR (Paddle) | src/lib/pdf/paddle-engine.ts:39 | CPU (wasm) only; there is no WebGPU. | Simplicity. | RELAX | `executionProviders: navigator.gpu ? ["webgpu","wasm"] : ["wasm"]` (onnxruntime-web ships `webgpu`; import `onnxruntime-web/webgpu`). | Left: WebGPU needs device testing |
 | High-accuracy OCR (Paddle) | src/lib/pdf/paddle-engine.ts:36 | Single-threaded unless the page is cross-origin isolated. | SharedArrayBuffer needs COOP/COEP. | KEEP | Platform constraint. sw.js already adds the isolation headers for LibreOffice; the same applies here. | — |
 
