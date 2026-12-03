@@ -158,3 +158,50 @@ export const ta = (key: string, label: string, def = "", rows = 4): Opt => ({ ke
 export const col = (key: string, label: string, def: string): Opt => ({ key, label, type: "color", default: def });
 export const pic = (key: string, label: string, maxBytes = 4 * 1024 * 1024): Opt => ({ key, label, type: "image", default: "", maxBytes });
 export const blobText = (s: string, type = "text/plain") => new Blob([s], { type: `${type};charset=utf-8` });
+
+// Options as the page hands them to run(): an empty number field means its
+// default, and a typed number stays inside the field's own limits.
+export function normalizeOpts(tool: Pick<KitTool, "opts">, o: Vals): Vals {
+  const out: Vals = { ...o };
+  for (const x of tool.opts ?? []) {
+    const v = out[x.key];
+    if (v === undefined) { out[x.key] = x.default; continue; }
+    if (x.type !== "number" && x.type !== "range") continue;
+    let n = typeof v === "number" ? v : Number(v);
+    if (!Number.isFinite(n)) { out[x.key] = x.default; continue; }
+    const lo = x.type === "range" ? (x.typedMin ?? (x.hard ? x.min : Math.min(x.min, x.min * 10))) : x.min;
+    const hi = x.type === "range" ? (x.typedMax ?? (x.hard ? x.max : x.max * 10)) : x.max;
+    if (lo !== undefined) n = Math.max(lo, n);
+    if (hi !== undefined) n = Math.min(hi, n);
+    out[x.key] = n;
+  }
+  return out;
+}
+
+// A JSON.parse failure in words: where it broke and what was expected.
+export function jsonProblem(e: unknown, src?: string): string | null {
+  if (!(e instanceof SyntaxError) || !/JSON/.test(e.message)) return null;
+  const m = e.message;
+  if (/end of JSON input/.test(m)) return src?.trim() ? "This JSON stops too early: a bracket, brace or quote isn't closed." : "Paste some JSON first.";
+  const pos = Number(m.match(/position (\d+)/)?.[1] ?? NaN);
+  let where = "";
+  if (src !== undefined && Number.isFinite(pos)) { const line = src.slice(0, pos).split("\n").length; const col = pos - src.lastIndexOf("\n", pos - 1); where = ` at line ${line}, column ${col}`; }
+  const ch = src !== undefined && Number.isFinite(pos) ? src[pos] : m.match(/Unexpected token '(.)'/)?.[1];
+  return `This isn't valid JSON${where}${ch ? `: “${ch}” isn't allowed there` : ""}. Check for a missing comma, a trailing comma, or quotes around a key.`;
+}
+
+// Runs a tool the way the page does: options normalized, empty input and
+// unreadable JSON answered in words instead of an engine error.
+export async function runKitTool(tool: KitTool, c: Ctx): Promise<Out> {
+  if (!tool.run) return { error: "This tool has its own screen." };
+  const ctx = { ...c, o: normalizeOpts(tool, c.o) };
+  try {
+    return await tool.run(ctx);
+  } catch (e) {
+    const empty = tool.input === "file" || tool.input === "files" ? !c.files.length : tool.input !== "none" && !c.text.trim() && !(tool.input === "two" && c.text2.trim());
+    if (empty) return { error: tool.input === "file" || tool.input === "files" ? "Add a file first." : "Paste or type something first." };
+    const j = jsonProblem(e, c.text);
+    if (j) return { error: j };
+    throw e;
+  }
+}

@@ -3,7 +3,7 @@
 // KitWorkspace does and describes what came back: decoded images, audio and
 // video, parsed PDFs, SVG and JSON, and text flags such as NaN or undefined.
 import { KIT } from "@/lib/kit";
-import type { Out, Vals } from "@/lib/kit/types";
+import { runKitTool, type Out, type Vals } from "@/lib/kit/types";
 import { PDFDocument } from "pdf-lib";
 import { readExif } from "@/lib/kit/lib/exif";
 
@@ -216,7 +216,7 @@ async function run(slug: string, spec: Spec) {
   let out: Out;
   let progressCalls = 0;
   try {
-    out = await tool.run({ text: spec.text ?? "", text2: spec.text2 ?? "", files, o: { ...defaults, ...(spec.o ?? {}) }, progress: () => { progressCalls++; } });
+    out = await runKitTool(tool, { text: spec.text ?? "", text2: spec.text2 ?? "", files, o: { ...defaults, ...(spec.o ?? {}) }, progress: () => { progressCalls++; } });
   } catch (e) {
     // KitWorkspace shows a thrown error's message as the result.
     return { status: "threw", ms: Math.round(performance.now() - t0), error: String((e as Error)?.message ?? e).slice(0, 300) };

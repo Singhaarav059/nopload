@@ -61,6 +61,12 @@ export async function hmac(algo: "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512", ke
 }
 
 export const b64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-export const fromB64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+export const fromB64url = (s: string) => {
+  const t = s.replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+  const bad = t.match(/[^A-Za-z0-9+/]/);
+  if (bad) throw new Error(`That isn't Base64: “${bad[0]}” can't appear in it (only A–Z, a–z, 0–9, + / or - _).`);
+  if (t.length % 4 === 1) throw new Error("That Base64 is cut short: one character too many or too few at the end.");
+  return Uint8Array.from(atob(t + "===".slice((t.length + 3) % 4)), (c) => c.charCodeAt(0));
+};
 export const utf8 = (s: string) => new TextEncoder().encode(s);
 export const b64 = (b: Uint8Array) => { let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };

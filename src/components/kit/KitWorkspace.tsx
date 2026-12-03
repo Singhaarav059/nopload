@@ -5,7 +5,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useS
 const noop = () => () => {};
 import { Check, ClipboardPaste, Copy, Download, FileUp, Loader2, Play, RotateCcw, X } from "lucide-react";
 import type { FamilyId, KitTool, Opt, Out, Vals } from "@/lib/kit/types";
-import { bytes } from "@/lib/kit/types";
+import { bytes, runKitTool } from "@/lib/kit/types";
 import { rememberRecent } from "./KitSearch";
 import { ToolObject } from "@/components/three/ToolObject";
 import { accepts, clearHandoff, peekHandoff } from "./handoff";
@@ -94,9 +94,7 @@ function Generic({ tool }: { tool: KitTool }) {
     setBusy(true);
     setProgress(0);
     try {
-      // A number field left empty means its default, not "not a number".
-      const vals = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "number" && Number.isNaN(v) ? (tool.opts?.find((x) => x.key === k)?.default ?? v) : v])) as Vals;
-      const r = await tool.run({ text, text2, files, o: vals, progress: (p) => id === job.current && setProgress(p) });
+      const r = await runKitTool(tool, { text, text2, files, o, progress: (p) => id === job.current && setProgress(p) });
       if (id === job.current) setOut(r);
     } catch (e) {
       if (id === job.current) setOut({ error: (e as Error)?.message || String(e) });

@@ -170,112 +170,112 @@ Shared fixes that every kit tool gets: settings panel beside the work (sticky on
 
 | Tool | Options | Status | Notes |
 |---|---|---|---|
-| regex-tester | 3 | todo |  |
-| regex-library | 0 | todo |  |
-| regex-escape | 0 | todo |  |
-| regex-splitter | 1 | todo |  |
-| regex-match-extractor | 3 | todo |  |
-| diff-checker | 2 | todo |  |
-| jwt-decoder | 1 | todo |  |
-| jwt-generator | 4 | todo |  |
-| base64 | 2 | todo |  |
-| base64-decode | 0 | todo |  |
-| base64-file | 1 | todo |  |
-| base64-to-file | 1 | todo |  |
-| url-encoder | 1 | todo |  |
-| url-decoder | 0 | todo |  |
-| html-entities | 1 | todo |  |
-| html-decode | 0 | todo |  |
-| hash-generator | 0 | todo |  |
-| hmac-generator | 3 | todo |  |
-| uuid-generator | 4 | todo |  |
-| nanoid-generator | 3 | todo |  |
-| ulid-generator | 1 | todo |  |
-| timestamp-converter | 0 | todo |  |
-| unix-timestamp | 1 | todo |  |
-| sql-formatter | 2 | todo |  |
-| sql-minifier | 0 | todo |  |
-| sql-in-clause | 2 | todo |  |
-| csv-to-sql | 3 | todo |  |
-| json-to-sql | 2 | todo |  |
-| sql-insert-generator | 2 | todo |  |
-| yaml-formatter | 0 | todo |  |
-| yaml-json | 0 | todo |  |
-| json-to-yaml | 0 | todo |  |
-| xml-formatter | 1 | todo |  |
-| xml-validator | 0 | todo |  |
-| xml-to-json | 0 | todo |  |
-| json-to-xml | 1 | todo |  |
-| cron-helper | 0 | todo |  |
-| http-status | 0 | todo |  |
-| mime-lookup | 0 | todo |  |
-| http-headers-reference | 0 | todo |  |
-| git-commands | 0 | todo |  |
-| ascii-table | 0 | todo |  |
-| user-agent | 0 | todo |  |
-| browser-info | 0 | todo |  |
-| http-client | custom: http | todo |  |
-| keyboard-tester | custom: keyboard | todo |  |
-| hex-encoder | 2 | todo |  |
-| hex-decoder | 0 | todo |  |
-| binary-converter | 1 | todo |  |
-| ascii-converter | 1 | todo |  |
-| octal-converter | 1 | todo |  |
-| unicode-converter | 1 | todo |  |
-| code-point-converter | 1 | todo |  |
-| unicode-inspector | 0 | todo |  |
-| base32-encoder | 1 | todo |  |
-| rot13 | 2 | todo |  |
-| morse-code | 1 | todo |  |
-| json-minifier | 0 | todo |  |
-| json-sort-keys | 0 | todo |  |
-| json-flatten | 1 | todo |  |
-| json-unflatten | 1 | todo |  |
-| json-escape | 0 | todo |  |
-| json-unescape | 0 | todo |  |
-| json-path | 1 | todo |  |
-| json-to-typescript | 1 | todo |  |
-| json-to-go | 0 | todo |  |
-| url-parser | 0 | todo |  |
-| url-cleaner | 2 | todo |  |
-| utm-builder | 6 | todo |  |
-| utm-cleaner | 0 | todo |  |
-| query-string-parser | 0 | todo |  |
-| query-string-builder | 0 | todo |  |
-| curl-converter | 1 | todo |  |
-| curl-generator | 4 | todo |  |
-| fetch-generator | 4 | todo |  |
-| axios-generator | 4 | todo |  |
-| httpie-generator | 4 | todo |  |
-| python-requests-generator | 4 | todo |  |
-| gitignore-generator | 12 | todo |  |
-| conventional-commit | 6 | todo |  |
-| git-branch-name | 2 | todo |  |
-| semver-calculator | 1 | todo |  |
-| semver-parser | 1 | todo |  |
-| github-url-parser | 0 | todo |  |
-| mock-data-generator | 3 | todo |  |
-| mock-json | 2 | todo |  |
-| mock-csv | 2 | todo |  |
-| html-formatter | 0 | todo |  |
-| html-minifier | 0 | todo |  |
-| css-formatter | 0 | todo |  |
-| css-minifier | 0 | todo |  |
-| js-minifier | 0 | todo |  |
-| json-formatter-dev | 1 | todo |  |
-| html-playground | custom: playground | todo |  |
-| css-playground | custom: playground | todo |  |
-| javascript-playground | custom: playground | todo |  |
-| subnet-calculator | 0 | todo |  |
-| cidr-splitter | 1 | todo |  |
-| ip-range-to-cidr | 0 | todo |  |
-| ipv6-calculator | 0 | todo |  |
-| ip-converter | 0 | todo |  |
-| chmod-calculator | 0 | todo |  |
-| code-to-image | 5 | todo |  |
-| line-ending-converter | 1 | todo |  |
-| string-escape | 1 | todo |  |
-| number-formatter-dev | 1 | todo |  |
+| regex-tester | 3 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| regex-library | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| regex-escape | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| regex-splitter | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| regex-match-extractor | 3 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| diff-checker | 2 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| jwt-decoder | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| jwt-generator | 4 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| base64 | 2 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| base64-decode | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| base64-file | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| base64-to-file | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| url-encoder | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| url-decoder | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| html-entities | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| html-decode | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| hash-generator | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| hmac-generator | 3 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| uuid-generator | 4 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| nanoid-generator | 3 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| ulid-generator | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| timestamp-converter | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| unix-timestamp | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| sql-formatter | 2 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| sql-minifier | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| sql-in-clause | 2 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| csv-to-sql | 3 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| json-to-sql | 2 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| sql-insert-generator | 2 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| yaml-formatter | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| yaml-json | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| json-to-yaml | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| xml-formatter | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| xml-validator | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| xml-to-json | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| json-to-xml | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| cron-helper | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| http-status | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| mime-lookup | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| http-headers-reference | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| git-commands | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| ascii-table | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| user-agent | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| browser-info | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| http-client | custom: http | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| keyboard-tester | custom: keyboard | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| hex-encoder | 2 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| hex-decoder | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| binary-converter | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| ascii-converter | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| octal-converter | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| unicode-converter | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| code-point-converter | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| unicode-inspector | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| base32-encoder | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| rot13 | 2 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| morse-code | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| json-minifier | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| json-sort-keys | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| json-flatten | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| json-unflatten | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| json-escape | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| json-unescape | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| json-path | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| json-to-typescript | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| json-to-go | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| url-parser | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| url-cleaner | 2 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| utm-builder | 6 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| utm-cleaner | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| query-string-parser | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| query-string-builder | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| curl-converter | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| curl-generator | 4 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| fetch-generator | 4 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| axios-generator | 4 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| httpie-generator | 4 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| python-requests-generator | 4 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| gitignore-generator | 12 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| conventional-commit | 6 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| git-branch-name | 2 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| semver-calculator | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| semver-parser | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| github-url-parser | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| mock-data-generator | 3 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| mock-json | 2 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| mock-csv | 2 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| html-formatter | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| html-minifier | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| css-formatter | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| css-minifier | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| js-minifier | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| json-formatter-dev | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| html-playground | custom: playground | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| css-playground | custom: playground | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| javascript-playground | custom: playground | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| subnet-calculator | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| cidr-splitter | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| ip-range-to-cidr | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| ipv6-calculator | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| ip-converter | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| chmod-calculator | 0 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| code-to-image | 5 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| line-ending-converter | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| string-escape | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
+| number-formatter-dev | 1 | done | deepened options, friendly errors, clamp + runner; harness 1030 runs clean |
 
 ## text (73)
 
