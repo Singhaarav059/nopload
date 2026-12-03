@@ -1,0 +1,135 @@
+// Audio in any of the formats in src/lib/formats.ts, in every browser that can:
+// mediabunny (MPL-2.0) writes the files; the browser's own encoders (WebCodecs)
+// do the compressing where it has them, and LAME (MP3) and FLAC compiled to
+// WebAssembly where it hasn't. AAC is always the WebAssembly build, so the
+// bitrate asked for is the one written in every browser (Safari's own AAC
+// encoder ignores it). AIFF is written here. Opus has no
+// WebAssembly stand-in yet, so a browser without it is told, never handed
+// another format.
+
+import { AUDIO_FORMATS, type AudioFormatId } from "../../formats";
+
+export type AudioTags = { title?: string; artist?: string; album?: string; year?: string; track?: number; genre?: string; comment?: string; cover?: Blob };
+export type AudioEncOpts = {
+  bitrate?: number; // kbps, lossy formats
+  bits?: 16 | 24 | 32; // WAV, AIFF, FLAC (FLAC: 16 or 24)
+  sampleRate?: number; // 0/undefined keeps the original (where the format allows it)
+  channels?: 1 | 2; // undefined keeps the original
+  tags?: AudioTags;
+};
+
+type MB = typeof import("mediabunny");
+let mb: Promise<MB> | null = null;
+const lib = () => (mb ??= import("mediabunny"));
+
+const codecOf: Record<Exclude<AudioFormatId, "aiff">, string> = { wav: "pcm-s16", mp3: "mp3", m4a: "aac", ogg: "opus", opus: "opus", flac: "flac", webm: "opus" };
+
+// Our own WebAssembly encoders, registered once, only for codecs the browser lacks.
+const registered = new Set<string>();
+async function ensure(m: MB, codec: string, sampleRate: number, numberOfChannels: number) {
+  if (registered.has(codec) || codec.startsWith("pcm")) return true;
+  // AAC always uses ours: Safari's own AAC encoder ignores the bitrate it's given.
+  if (codec !== "aac" && (await m.canEncodeAudio(codec as "mp3", { sampleRate, numberOfChannels }))) return true;
+  if (codec === "mp3") (await import("@mediabunny/mp3-encoder")).registerMp3Encoder();
+  else if (codec === "flac") (await import("@mediabunny/flac-encoder")).registerFlacEncoder();
+  else if (codec === "aac") (await import("@mediabunny/aac-encoder")).registerAacEncoder();
+  else return false;
+  registered.add(codec);
+  return true;
+}
+
+// The sample rates a format can hold; anything else is resampled to the nearest.
+const RATES: Partial<Record<AudioFormatId, number[]>> = {
+  mp3: [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000],
+  m4a: [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000],
+  opus: [48000], ogg: [48000], webm: [48000],
+};
+export const rateFor = (fmt: AudioFormatId, want: number) => {
+  const list = RATES[fmt];
+  if (!list) return want;
+  return list.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a));
+};
+
+// Whether this browser can write `fmt`, and if not, why.
+export async function audioWritable(fmt: AudioFormatId): Promise<true | string> {
+  if (fmt === "aiff" || fmt === "wav") return true;
+  if (typeof WebAssembly === "undefined" && (fmt === "mp3" || fmt === "flac" || fmt === "m4a")) return `This browser can't run the ${AUDIO_FORMATS[fmt].label} encoder (no WebAssembly).`;
+  if (fmt === "mp3" || fmt === "flac" || fmt === "m4a") return true;
+  const m = await lib();
+  return (await m.canEncodeAudio("opus", { sampleRate: 48000, numberOfChannels: 2 })) ? true : `This browser has no Opus encoder, so it can't write ${AUDIO_FORMATS[fmt].label}. Chrome, Edge and Firefox can.`;
+}
+
+export async function encodeAudio(buf: AudioBuffer, fmt: AudioFormatId, o: AudioEncOpts = {}, progress?: (f: number) => void): Promise<Blob> {
+  const rate = rateFor(fmt, o.sampleRate || buf.sampleRate), ch = o.channels ?? Math.min(2, buf.numberOfChannels);
+  if (fmt === "aiff") return aiff(await reshape(buf, rate, ch), o.bits ?? 16);
+  const m = await lib();
+  const codec = fmt === "wav" ? (o.bits === 24 ? "pcm-s24" : o.bits === 32 ? "pcm-f32" : "pcm-s16") : codecOf[fmt];
+  if (!(await ensure(m, codec, rate, ch))) throw new Error((await audioWritable(fmt)) as string);
+  const format = fmt === "wav" ? new m.WavOutputFormat() : fmt === "mp3" ? new m.Mp3OutputFormat() : fmt === "m4a" ? new m.Mp4OutputFormat({ fastStart: "in-memory" }) : fmt === "flac" ? new m.FlacOutputFormat() : fmt === "webm" ? new m.WebMOutputFormat() : new m.OggOutputFormat();
+  const output = new m.Output({ format, target: new m.BufferTarget() });
+  const lossy = AUDIO_FORMATS[fmt].lossy;
+  const source = new m.AudioBufferSource({
+    codec: codec as "mp3",
+    ...(lossy ? { bitrate: Math.max(6, Math.min(512, o.bitrate ?? 192)) * 1000 } : {}),
+    transform: { sampleRate: rate, numberOfChannels: ch, ...(fmt === "flac" && o.bits === 24 ? { sampleFormat: "s32" as const } : {}) },
+  });
+  output.addAudioTrack(source);
+  if (o.tags && fmt !== "wav") output.setMetadataTags(await tagsFor(o.tags));
+  await output.start();
+  // In slices, so a long file shows progress and the page stays responsive.
+  const step = Math.max(1, Math.round(buf.sampleRate * 10));
+  for (let at = 0; at < buf.length; at += step) {
+    await source.add(slice(buf, at, Math.min(buf.length, at + step)));
+    progress?.(Math.min(1, (at + step) / buf.length));
+  }
+  await output.finalize();
+  const data = (output.target as InstanceType<MB["BufferTarget"]>).buffer!;
+  return new Blob([data], { type: AUDIO_FORMATS[fmt].mime });
+}
+
+async function tagsFor(t: AudioTags) {
+  const year = /^\d{4}$/.test(t.year ?? "") ? new Date(Date.UTC(+t.year!, 0, 1)) : undefined;
+  return {
+    ...(t.title ? { title: t.title } : {}), ...(t.artist ? { artist: t.artist } : {}), ...(t.album ? { album: t.album } : {}),
+    ...(year ? { date: year } : {}), ...(t.track ? { trackNumber: t.track } : {}), ...(t.genre ? { genre: t.genre } : {}), ...(t.comment ? { comment: t.comment } : {}),
+    ...(t.cover ? { images: [{ data: new Uint8Array(await t.cover.arrayBuffer()), mimeType: t.cover.type || "image/jpeg", kind: "coverFront" as const }] } : {}),
+  };
+}
+
+function slice(buf: AudioBuffer, from: number, to: number) {
+  const out = new AudioBuffer({ length: Math.max(1, to - from), numberOfChannels: buf.numberOfChannels, sampleRate: buf.sampleRate });
+  for (let c = 0; c < buf.numberOfChannels; c++) out.copyToChannel(buf.getChannelData(c).subarray(from, to), c);
+  return out;
+}
+
+// A buffer at `rate` with `ch` channels (stereo to mono averages; mono to stereo copies).
+async function reshape(buf: AudioBuffer, rate: number, ch: number): Promise<AudioBuffer> {
+  if (buf.sampleRate === rate && buf.numberOfChannels === ch) return buf;
+  const ctx = new OfflineAudioContext(ch, Math.max(1, Math.ceil((buf.length * rate) / buf.sampleRate)), rate);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(ctx.destination);
+  src.start();
+  return ctx.startRendering();
+}
+
+// AIFF: big-endian PCM with the sample rate as an 80-bit float.
+function aiff(buf: AudioBuffer, bits: 16 | 24 | 32): Blob {
+  const ch = buf.numberOfChannels, n = buf.length, bps = bits / 8, dataLen = n * ch * bps;
+  const out = new Uint8Array(54 + dataLen), v = new DataView(out.buffer);
+  const str = (o: number, s: string) => { for (let i = 0; i < s.length; i++) out[o + i] = s.charCodeAt(i); };
+  str(0, "FORM"); v.setUint32(4, out.length - 8); str(8, "AIFF");
+  str(12, "COMM"); v.setUint32(16, 18); v.setUint16(20, ch); v.setUint32(22, n); v.setUint16(26, bits);
+  // 80-bit extended: exponent and a 64-bit mantissa with the leading 1.
+  const r = buf.sampleRate, e = Math.floor(Math.log2(r));
+  v.setUint16(28, 16383 + e); v.setUint32(30, Math.floor((r / 2 ** e) * 2 ** 31) >>> 0); v.setUint32(34, 0);
+  str(38, "SSND"); v.setUint32(42, 8 + dataLen); v.setUint32(46, 0); v.setUint32(50, 0);
+  const chans = Array.from({ length: ch }, (_, c) => buf.getChannelData(c)), max = 2 ** (bits - 1) - 1;
+  let p = 54;
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) {
+    const s = Math.round(Math.max(-1, Math.min(1, chans[c][i])) * max);
+    if (bits === 16) v.setInt16(p, s); else if (bits === 24) { v.setUint8(p, (s >> 16) & 255); v.setUint8(p + 1, (s >> 8) & 255); v.setUint8(p + 2, s & 255); } else v.setInt32(p, s);
+    p += bps;
+  }
+  return new Blob([out], { type: "audio/aiff" });
+}

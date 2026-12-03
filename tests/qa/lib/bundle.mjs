@@ -6,6 +6,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { root, RESULTS } from "./common.mjs";
 
+// Any in-page test entry (tests/qa/lib/*.ts) for the browser.
+export async function bundleEntry(rel, name) { return build(join(root, rel), join(RESULTS, `${name}.js`), "iife", "browser"); }
+
 export async function bundleKit() { return build(join(root, "tests/qa/lib/inpage.ts"), join(RESULTS, "qa-kit.js"), "iife", "browser"); }
 
 // The kit's declarations for Node (names, inputs, options; run() isn't called).
@@ -30,7 +33,9 @@ async function build(entry, out, format, platform) {
     // Emscripten builds (qpdf) require Node's fs/path only when run under Node.
     external: platform === "browser" ? ["fs", "path"] : [],
     // Next gives the site a `process`; Emscripten builds (qpdf) look for one.
-    ...(platform === "browser" ? { banner: { js: 'var process = globalThis.process || { env: { NODE_ENV: "production" }, versions: {}, argv: [] };' } } : {}),
+    // Emscripten and wasm-bindgen glue resolve their files against import.meta.url, which an
+    // IIFE doesn't have: give it the page's address (the files are passed in compiled anyway).
+    ...(platform === "browser" ? { banner: { js: 'var process = globalThis.process || { env: { NODE_ENV: "production" }, versions: {}, argv: [] }; globalThis.__qaMeta = { url: location.href };' }, define: { "process.env.NODE_ENV": '"production"', "import.meta": "globalThis.__qaMeta" } } : {}),
   };
   let esbuild;
   for (const p of [process.env.QA_ESBUILD, "esbuild"]) {
@@ -40,7 +45,7 @@ async function build(entry, out, format, platform) {
   if (esbuild) await (esbuild.build ?? esbuild.default.build)(opts);
   else {
     execFileSync("npx", ["--yes", "esbuild@0.25.12", opts.entryPoints[0], "--bundle", `--format=${format}`, `--platform=${platform}`, `--outfile=${out}`,
-      `--alias:@=${join(root, "src")}`, "--target=es2022", "--define:process.env.NODE_ENV=\"production\"", "--loader:.wasm=file", "--log-level=error", ...opts.external.map((m) => `--external:${m}`), ...(opts.banner ? [`--banner:js=${opts.banner.js}`] : [])], { stdio: "inherit" });
+      `--alias:@=${join(root, "src")}`, "--target=es2022", ...Object.entries(opts.define).map(([k, v]) => `--define:${k}=${v}`), "--loader:.wasm=file", "--log-level=error", ...opts.external.map((m) => `--external:${m}`), ...(opts.banner ? [`--banner:js=${opts.banner.js}`] : [])], { stdio: "inherit" });
   }
   if (!existsSync(out)) throw new Error("bundle failed");
   return readFileSync(out, "utf8");

@@ -4,11 +4,12 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useS
 
 const noop = () => () => {};
 import { Check, ClipboardPaste, Copy, Download, FileUp, Loader2, Play, RotateCcw, X } from "lucide-react";
-import type { FamilyId, KitTool, Opt, Out, Vals } from "@/lib/kit/types";
+import type { FamilyId, KitTool, Opt, Out, OutFile, Vals } from "@/lib/kit/types";
 import { bytes, runKitTool, typedRange } from "@/lib/kit/types";
 export { typedRange };
 import { rememberRecent } from "./KitSearch";
 import { ToolObject } from "@/components/three/ToolObject";
+import { ResultGallery } from "@/components/ResultGallery";
 import { accepts, clearHandoff, peekHandoff } from "./handoff";
 
 // A family's tools, code and all, loaded when one of them opens.
@@ -252,6 +253,18 @@ export function Options({ opts, o, setO, slug = "", layout = "grid" }: { opts: O
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   // Image options: the last file picked wasn't a PNG or JPEG within the size.
   const [pickError, setPickError] = useState<Record<string, boolean>>({});
+  // Choices this browser can't do, with the reason (from each select's `check`).
+  const [blocked, setBlocked] = useState<Record<string, Record<string, string>>>({});
+  useEffect(() => {
+    let live = true;
+    for (const x of opts) {
+      if (x.type !== "select" || !x.check) continue;
+      const check = x.check;
+      Promise.all(x.choices.map(async (c) => { const val = Array.isArray(c) ? c[0] : c; const r = await Promise.resolve(check(val)).catch((e: Error) => e.message); return [val, r] as const; }))
+        .then((rs) => { if (live) setBlocked((b) => ({ ...b, [x.key]: Object.fromEntries(rs.filter(([, r]) => r !== true) as [string, string][]) })); });
+    }
+    return () => { live = false; };
+  }, [opts]);
   return (
     <div className={layout === "stack" ? "kw-opts" : "card grid gap-x-5 gap-y-3 p-4 sm:grid-cols-2 lg:grid-cols-3"}>
       {opts.map((x, i) => {
@@ -326,9 +339,11 @@ export function Options({ opts, o, setO, slug = "", layout = "grid" }: { opts: O
                   setPicked((p) => ({ ...p, [x.key]: mine }));
                   set(x.key, mine && x.custom ? x.custom.default : e.target.value);
                 }}>
-                  {x.choices.map((c) => { const [val, lab] = Array.isArray(c) ? c : [c, c]; return <option key={val} value={val}>{lab}</option>; })}
+                  {x.choices.map((c) => { const [val, lab] = Array.isArray(c) ? c : [c, c]; const why = blocked[x.key]?.[val]; return <option key={val} value={val} disabled={!!why} title={why}>{why ? `${lab} (not in this browser)` : lab}</option>; })}
                   {x.custom && <option value={OWN}>Custom…</option>}
                 </select>
+                {blocked[x.key]?.[String(v)] && <span role="alert" className="text-[12px] font-normal text-danger">{blocked[x.key][String(v)]}</span>}
+                {Object.keys(blocked[x.key] ?? {}).length > 0 && !blocked[x.key][String(v)] && <span className="text-[12px] font-normal">{Object.entries(blocked[x.key]).map(([val, why]) => { const c = x.choices.find((c) => (Array.isArray(c) ? c[0] : c) === val); return `${Array.isArray(c) ? c[1] : val}: ${why}`; }).join(" ")}</span>}
                 {own?.kind === "number" && (
                   <NumberBox label={`${x.label}, custom`} value={Number(v)} min={own.min} max={own.max} step={own.step ?? "any"} unit={own.unit} onChange={(n) => set(x.key, String(n))} />
                 )}
@@ -563,47 +578,9 @@ function PdfOut({ blob, name, note }: { blob: Blob; name: string; note?: string 
   );
 }
 
-function FilesOut({ files, zip, note }: { files: { name: string; blob: Blob }[]; zip?: string; note?: string }) {
-  const [zipError, setZipError] = useState(false);
-  const zipAll = async () => {
-    const { zipBlob, ZipTooLargeError } = await import("@/lib/zipstream");
-    setZipError(false);
-    try {
-      save(await zipBlob(files), zip ?? "files.zip");
-    } catch (e) {
-      if (!(e instanceof ZipTooLargeError)) throw e;
-      setZipError(true);
-    }
-  };
-  const images = files.filter((f) => f.blob.type.startsWith("image/")).slice(0, 60);
-  return (
-    <div className="card grid gap-3 p-4">
-      <div className="flex flex-wrap items-center gap-3">
-        {files.length > 1 && <button type="button" className="btn btn-primary btn-sm" onClick={zipAll}><Download size={14} /> All as ZIP</button>}
-        <span className="text-[13px] text-muted tabular">{files.length} file{files.length === 1 ? "" : "s"} · {bytes(files.reduce((a, f) => a + f.blob.size, 0))}{note ? ` · ${note}` : ""}</span>
-      </div>
-      {zipError && <p role="alert" className="text-[13px] text-danger">A ZIP can hold up to 4 GB and 65,535 files: download these one by one.</p>}
-      {images.length > 0 && (
-        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-8">
-          {images.map((f) => <Thumb key={f.name} f={f} />)}
-        </ul>
-      )}
-      <ul className="max-h-[320px] divide-y divide-line overflow-auto rounded-xl border border-line">
-        {files.map((f) => (
-          <li key={f.name} className="flex items-center justify-between gap-3 px-3 py-2 text-[13.5px]">
-            <span className="min-w-0 truncate font-mono">{f.name}</span>
-            <span className="flex shrink-0 items-center gap-2"><span className="tabular text-muted">{bytes(f.blob.size)}</span><button type="button" className="icon-btn h-8 w-8" aria-label={`Download ${f.name}`} onClick={() => save(f.blob, f.name)}><Download size={14} /></button></span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function Thumb({ f }: { f: { name: string; blob: Blob } }) {
-  const url = useUrl(f.blob);
-  // eslint-disable-next-line @next/next/no-img-element
-  return <li className="checker aspect-square overflow-hidden rounded-lg border border-line">{url && <img src={url} alt={f.name} className="h-full w-full object-contain" />}</li>;
+// Several files out: the shared gallery (thumbnails, full view, selection, ZIP of the selection).
+function FilesOut({ files, zip, note }: { files: OutFile[]; zip?: string; note?: string }) {
+  return <div className="card p-4"><ResultGallery items={files} zipName={zip ?? "files.zip"} note={note} /></div>;
 }
 
 export { save, CopyBtn, DlBtn };

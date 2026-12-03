@@ -4,7 +4,9 @@
 
 import { loadImage } from "../../pdf/images";
 
-export type Fmt = "png" | "jpeg" | "webp" | "avif" | "gif" | "bmp" | "ico" | "same";
+import type { EncOpts } from "./encoders";
+
+export type Fmt = "png" | "jpeg" | "webp" | "avif" | "jxl" | "tiff" | "gif" | "bmp" | "ico" | "same";
 export type Cv = OffscreenCanvas;
 export type G = OffscreenCanvasRenderingContext2D;
 
@@ -38,7 +40,7 @@ export function resample(src: CanvasImageSource & { width: number; height: numbe
 
 export const extOf = (f: Fmt, name = "") => (f === "same" ? (name.match(/\.(\w+)$/)?.[1]?.toLowerCase().replace("jpeg", "jpg") ?? "png") : f === "jpeg" ? "jpg" : f);
 export const rename = (name: string, ext: string, suffix = "") => `${name.replace(/\.[^.]+$/, "")}${suffix}.${ext}`;
-export const mimeOf = (name: string): Fmt => { const e = name.toLowerCase().match(/\.(\w+)$/)?.[1] ?? ""; return e === "jpg" || e === "jpeg" ? "jpeg" : e === "webp" ? "webp" : e === "avif" ? "avif" : e === "gif" ? "gif" : e === "bmp" ? "bmp" : "png"; };
+export const mimeOf = (name: string): Fmt => { const e = name.toLowerCase().match(/\.(\w+)$/)?.[1] ?? ""; return e === "jpg" || e === "jpeg" ? "jpeg" : e === "webp" ? "webp" : e === "avif" ? "avif" : e === "jxl" ? "jxl" : e === "tif" || e === "tiff" ? "tiff" : e === "gif" ? "gif" : e === "bmp" ? "bmp" : "png"; };
 
 function bmp(c: Cv): Blob {
   // 24-bit BMP has no alpha: put transparency on white (as for JPEG), not black.
@@ -63,41 +65,59 @@ export async function ico(src: CanvasImageSource & { width: number; height: numb
   return new Blob([head.buffer, ...pngs.map((p) => p as BlobPart)], { type: "image/x-icon" });
 }
 
-export async function encode(c: Cv, fmt: Fmt, quality = 0.9, mozjpeg = true): Promise<Blob> {
+// Any picture format, in every browser: what the canvas can't write (AVIF,
+// JPEG XL, TIFF, lossless WebP, palette PNG) goes through ./encoders. `x`:
+// the format's own choices, and the original whose EXIF to keep.
+export async function encode(c: Cv, fmt: Fmt, quality = 0.9, mozjpeg = true, x: EncOpts = {}): Promise<Blob> {
+  const b = await encodeOnly(c, fmt, quality, mozjpeg, x);
+  if (!x.keepMeta || !x.source) return b;
+  const { withExif } = await import("./encoders");
+  return (await withExif(b, x.source)).blob;
+}
+
+async function encodeOnly(c: Cv, fmt: Fmt, quality: number, mozjpeg: boolean, x: EncOpts): Promise<Blob> {
   if (fmt === "bmp") return bmp(c);
   // Every standard icon size up to the picture's own (256 is the largest an ICO holds).
   if (fmt === "ico") { const side = Math.max(c.width, c.height), sizes = [16, 24, 32, 48, 64, 128, 256].filter((s) => s <= side); return ico(c, sizes.length ? sizes : [16]); }
-  if (fmt === "gif") { const { encodeGif } = await import("./gif"); return encodeGif([{ data: ctx(c).getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height, delay: 0 }], { dither: true }); }
+  if (fmt === "gif") { const { encodeGif } = await import("./gif"); return encodeGif([{ data: ctx(c).getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height, delay: 0 }], { dither: x.dither ?? true, colors: x.colors || 256 }); }
   if (fmt === "jpeg") {
     // JPEG has no transparency: put it on white first.
     const flat = canvas(c.width, c.height), g = ctx(flat);
     g.fillStyle = "#fff"; g.fillRect(0, 0, flat.width, flat.height); g.drawImage(c, 0, 0);
-    if (mozjpeg) {
+    if (mozjpeg || x.progressive === false || x.subsample) {
       try {
         const { encodeJpeg } = await import("../../pdf/jpeg");
         const d = g.getImageData(0, 0, flat.width, flat.height).data, rgb = new Uint8Array(flat.width * flat.height * 3);
         for (let i = 0, j = 0; i < d.length; i += 4, j += 3) { rgb[j] = d[i]; rgb[j + 1] = d[i + 1]; rgb[j + 2] = d[i + 2]; }
-        return new Blob([(await encodeJpeg({ w: flat.width, h: flat.height, ch: 3, data: rgb }, Math.round(quality * 100))) as BlobPart], { type: "image/jpeg" });
-      } catch { /* fall back to the browser's encoder */ }
+        return new Blob([(await encodeJpeg({ w: flat.width, h: flat.height, ch: 3, data: rgb }, Math.round(quality * 100), { progressive: x.progressive ?? true, sub: x.subsample === "444" ? 1 : x.subsample === "420" ? 2 : undefined })) as BlobPart], { type: "image/jpeg" });
+      } catch { if (x.progressive === false || x.subsample) throw new Error("The JPG encoder couldn't start, so these JPG settings can't be applied. Reload the page and try again."); }
     }
     return flat.convertToBlob({ type: "image/jpeg", quality });
   }
-  const type = `image/${fmt === "same" ? "png" : fmt}`;
-  const b = await c.convertToBlob({ type, quality });
-  if (b.type !== type) throw new Error(`This browser can't save ${fmt.toUpperCase()} images. Try PNG, JPG or WebP.`);
-  return b;
+  const E = () => import("./encoders");
+  if (fmt === "avif") return (await E()).encodeAvif(c, quality, x);
+  if (fmt === "jxl") return (await E()).encodeJxl(c, quality, x);
+  if (fmt === "tiff") return (await E()).encodeTiff(c, x);
+  if (fmt === "png" || fmt === "same") {
+    if (x.colors || (x.level ?? 0) > 0) return (await E()).encodePng(c, x);
+    return c.convertToBlob({ type: "image/png" });
+  }
+  // WebP: the browser's own encoder where it has one; libwebp for lossless and where it hasn't (Safari).
+  if (!x.lossless) { const b = await c.convertToBlob({ type: "image/webp", quality }); if (b.type === "image/webp") return b; }
+  return (await E()).encodeWebp(c, quality, x);
 }
 
-// Encode to stay under a byte budget: binary search on quality, then scale.
-export async function encodeUnder(c: Cv, fmt: "jpeg" | "webp", maxBytes: number): Promise<{ blob: Blob; quality: number; scale: number }> {
+// The best quality that fits in `maxBytes` (any lossy format), shrinking the picture only when even the lowest quality is too big.
+export async function encodeUnder(c: Cv, fmt: Fmt, maxBytes: number, x: EncOpts = {}): Promise<{ blob: Blob; quality: number; scale: number }> {
+  const y = { ...x, lossless: false };
   let cur = c, scale = 1;
   for (let round = 0; round < 6; round++) {
     let lo = 0.05, hi = 0.95, best: Blob | null = null, bq = 0;
-    for (let i = 0; i < 7; i++) { const q = (lo + hi) / 2, b = await encode(cur, fmt, q); if (b.size <= maxBytes) { best = b; bq = q; lo = q; } else hi = q; }
+    for (let i = 0; i < 7; i++) { const q = (lo + hi) / 2, b = await encode(cur, fmt, q, true, y); if (b.size <= maxBytes) { best = b; bq = q; lo = q; } else hi = q; }
     if (best) return { blob: best, quality: bq, scale };
     scale *= 0.8; cur = resample(c, c.width * scale, c.height * scale);
   }
-  return { blob: await encode(cur, fmt, 0.05), quality: 0.05, scale };
+  return { blob: await encode(cur, fmt, 0.05, true, y), quality: 0.05, scale };
 }
 
 export const pixels = (c: Cv) => ctx(c).getImageData(0, 0, c.width, c.height);

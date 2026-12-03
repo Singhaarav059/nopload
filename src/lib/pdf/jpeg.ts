@@ -38,14 +38,17 @@ const getDecoder = () =>
     return mod.default;
   })());
 
-export async function encodeJpeg(p: Pixels & { ch: 1 | 3 }, quality: number): Promise<Uint8Array> {
+// `progressive` (default on) loads blurry-to-sharp. `sub`: 1 keeps all colour detail (4:4:4), 2 quarters it (4:2:0);
+// left out, MozJPEG picks (4:4:4 at quality 90 and above).
+export async function encodeJpeg(p: Pixels & { ch: 1 | 3 }, quality: number, o: { progressive?: boolean; sub?: 1 | 2 } = {}): Promise<Uint8Array> {
   const encode = await getEncoder();
   const buf = await encode(toRGBA(p) as ImageData, {
     quality,
     // 1 = greyscale, 3 = YCbCr (see MozJpegColorSpace).
     color_space: p.ch === 1 ? 1 : 3,
-    progressive: true,
+    progressive: o.progressive ?? true,
     optimize_coding: true,
+    ...(o.sub ? { auto_subsample: false, chroma_subsample: o.sub } : {}),
     trellis_multipass: true,
     trellis_opt_zero: true,
     trellis_opt_table: true,

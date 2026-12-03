@@ -44,6 +44,13 @@ const files = [
   // MozJPEG for Compress (src/lib/pdf/jpeg.ts).
   [join(pkgDir("@jsquash/jpeg"), "codec", "enc", "mozjpeg_enc.wasm"), "mozjpeg_enc.wasm"],
   [join(pkgDir("@jsquash/jpeg"), "codec", "dec", "mozjpeg_dec.wasm"), "mozjpeg_dec.wasm"],
+  // WebP, AVIF, JPEG XL, PNG and oxipng for the image tools (src/lib/kit/lib/encoders.ts).
+  [join(pkgDir("@jsquash/webp"), "codec", "enc", "webp_enc.wasm"), "webp_enc.wasm"],
+  [join(pkgDir("@jsquash/webp"), "codec", "enc", "webp_enc_simd.wasm"), "webp_enc_simd.wasm"],
+  [join(pkgDir("@jsquash/avif"), "codec", "enc", "avif_enc.wasm"), "avif_enc.wasm"],
+  [join(pkgDir("@jsquash/jxl"), "codec", "enc", "jxl_enc.wasm"), "jxl_enc.wasm"],
+  [join(pkgDir("@jsquash/png"), "codec", "pkg", "squoosh_png_bg.wasm"), "squoosh_png_bg.wasm"],
+  [join(pkgDir("@jsquash/oxipng"), "codec", "pkg", "squoosh_oxipng_bg.wasm"), "squoosh_oxipng_bg.wasm"],
   // PDFium (EmbedPDF's build, with redaction) for Redact (src/lib/pdf/pdfium.ts).
   [require.resolve("@embedpdf/pdfium/pdfium.wasm"), "pdfium.wasm"],
   [join(pkgDir("tesseract.js"), "dist", "worker.min.js"), "tesseract/worker.min.js"],
@@ -266,7 +273,8 @@ const licOut = join(licRoot, "staging");
   const licence = (p) => (typeof p.license === "string" ? p.license : p.license?.type ?? p.licenses?.[0]?.type ?? "unknown");
   // A package's own licence files (and any extra ones), else the standard text.
   const text = (p, extra = []) => {
-    const own = readdirSync(p.dir).filter((f) => /^(licen[cs]e|notice|copying)/i.test(f)).sort();
+    // Files only: some packages keep a folder of licences (read as its own files elsewhere).
+    const own = readdirSync(p.dir, { withFileTypes: true }).filter((f) => f.isFile() && /^(licen[cs]e|notice|copying)/i.test(f.name)).map((f) => f.name).sort();
     const body = joined([...own, ...extra].map((f) => [f, readFileSync(join(p.dir, f), "utf8").trim()]));
     if (body) return body;
     if (licence(p) === "unknown") return `The package names no licence in its package.json and includes no licence file. See ${source(p)}.`;

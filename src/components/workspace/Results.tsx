@@ -7,6 +7,7 @@ import { useI18n } from "../I18n";
 import { ToolIcon } from "../ToolIcon";
 import { PdfThumb } from "../PdfThumb";
 import { ReportView } from "./ReportView";
+import { ResultGallery } from "../ResultGallery";
 import { handOff } from "@/lib/handoff";
 import { humanSize, type Output } from "@/lib/pdf/common";
 import { markdownToText } from "@/lib/ai/extractive";
@@ -247,22 +248,9 @@ export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Outpu
       {zipTooLarge && <p role="alert" className="mx-auto mt-3 max-w-[520px] text-[14px] text-danger">{t("res.zipTooLarge")}</p>}
 
       {outputs.length > 1 && !summary && (
-        <ul className="mx-auto mt-6 max-h-[320px] max-w-[520px] divide-y divide-line overflow-auto rounded-xl border border-line bg-surface text-start">
-          {outputs.map((o, i) => (
-            <li key={i} className="flex items-center gap-3 px-4 py-2.5">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px]">{o.name}</span>
-                {sizes[i] && (
-                  <span className="block text-[13px] text-muted" data-file-note>
-                    {sizes[i]![1] < sizes[i]![0] ? t("res.fileSaved", { pct: Math.round((1 - sizes[i]![1] / sizes[i]![0]) * 100) }) : t("res.fileKept")}
-                  </span>
-                )}
-              </span>
-              <span className="tabular text-[13px] text-muted">{humanSize(o.blob.size)}</span>
-              <button className="icon-btn" aria-label={`${t("res.download")} ${o.name}`} onClick={() => save(o.blob, o.name)}><Download size={17} /></button>
-            </li>
-          ))}
-        </ul>
+        <div className="mx-auto mt-6 max-w-[980px] rounded-xl border border-line bg-surface p-4 text-start">
+          <ResultGallery items={outputs.map((o, i) => ({ name: o.name, blob: o.blob, detail: sizes[i] ? (sizes[i]![1] < sizes[i]![0] ? t("res.fileSaved", { pct: Math.round((1 - sizes[i]![1] / sizes[i]![0]) * 100) }) : t("res.fileKept")) : undefined }))} zipName={`${tool.slug}-${outputs.length}-files.zip`} />
+        </div>
       )}
 
       {pdfs.length > 0 && (

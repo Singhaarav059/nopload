@@ -99,3 +99,22 @@ export function encodeGif(frames: Frame[], o: { loop?: number; dither?: boolean;
   out.push(0x3b);
   return new Blob([new Uint8Array(out)], { type: "image/gif" });
 }
+
+// Fewer colours in place (a palette PNG, a poster look): median-cut, optionally dithered.
+export function quantize(d: Uint8ClampedArray, colors: number, dither: boolean, w: number) {
+  const pal = medianCut(d, colors, false), near = indexer(pal), h = d.length / 4 / w;
+  const err = dither ? new Float32Array(w * h * 3) : null;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, j = i * 4;
+    const r = err ? Math.max(0, Math.min(255, d[j] + err[i * 3])) : d[j], g = err ? Math.max(0, Math.min(255, d[j + 1] + err[i * 3 + 1])) : d[j + 1], b = err ? Math.max(0, Math.min(255, d[j + 2] + err[i * 3 + 2])) : d[j + 2];
+    const c = pal[near(r, g, b)];
+    if (err) {
+      const e = [r - c[0], g - c[1], b - c[2]];
+      const spread = (dx: number, dy: number, k: number) => { const xx = x + dx, yy = y + dy; if (xx < 0 || xx >= w || yy >= h) return; const n = (yy * w + xx) * 3; err[n] += e[0] * k; err[n + 1] += e[1] * k; err[n + 2] += e[2] * k; };
+      spread(1, 0, 7 / 16); spread(-1, 1, 3 / 16); spread(0, 1, 5 / 16); spread(1, 1, 1 / 16);
+    }
+    d[j] = c[0]; d[j + 1] = c[1]; d[j + 2] = c[2];
+    // A palette has no room for half-see-through: snap alpha to on or off.
+    d[j + 3] = d[j + 3] < 128 ? 0 : 255;
+  }
+}

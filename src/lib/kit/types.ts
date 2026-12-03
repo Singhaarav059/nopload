@@ -25,7 +25,8 @@ type OptBase =
   // `hard` — or a rule in KitWorkspace's hardRange — says max is the real end).
   | { key: string; label: string; type: "range"; default: number; min: number; max: number; step?: number; unit?: string; typedMin?: number; typedMax?: number; hard?: boolean; when?: When }
   // `custom`: a "Custom…" entry that takes a typed value, stored as typed (a string).
-  | { key: string; label: string; type: "select"; default: string; choices: (string | [string, string])[]; custom?: Custom; when?: When }
+  // `check`: whether this browser can do a choice (a format it can write); a string is why not, shown beside the choice, which is then disabled.
+  | { key: string; label: string; type: "select"; default: string; choices: (string | [string, string])[]; custom?: Custom; when?: When; check?: (value: string) => true | string | Promise<true | string> }
   | { key: string; label: string; type: "toggle"; default: boolean; when?: When }
   | { key: string; label: string; type: "color"; default: string; when?: When }
   | { key: string; label: string; type: "date"; default: string; when?: When }
@@ -56,9 +57,12 @@ export type Out =
   | { audio: Blob; name: string; note?: string }
   | { video: Blob; name: string; note?: string }
   | { pdf: Blob; name: string; note?: string }
-  | { files: { name: string; blob: Blob }[]; zip?: string; note?: string }
+  | { files: OutFile[]; zip?: string; note?: string }
   | { error: string }
   | { parts: Out[] };
+
+// One result file. `original`: the input it came from (before/after view); `folder`: groups results by input in the ZIP.
+export type OutFile = { name: string; blob: Blob; original?: Blob; folder?: string; detail?: string };
 
 export type Ctx = {
   text: string; // the main text field

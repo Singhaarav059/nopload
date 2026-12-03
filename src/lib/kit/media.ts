@@ -1,4 +1,5 @@
-import { type KitTool, type Out, fmt, sel, tog, nm, rg, wide, tx, ta, bytes, own, ratioOf } from "./types";
+import { type KitTool, type Opt, type Out, type Vals, fmt, sel, tog, nm, rg, wide, tx, ta, bytes, own, ratioOf } from "./types";
+import { AUDIO_FORMATS, type AudioFormatId } from "../formats";
 import { decodeAudio, makeBuffer, wav, render, slice, peak, rms, db, gain, waveformSvg, fmtTime, parseTime, videoEl, seek, reencode, recorderMime } from "./lib/audio";
 
 // The sample rate written in the file (WAV, FLAC, Ogg Vorbis/Opus, MP3): the
@@ -23,7 +24,16 @@ const me = (x: Omit<KitTool, "family" | "input"> & Partial<Pick<KitTool, "input"
 const base = (n: string) => n.replace(/\.[^.]+$/, "");
 // Safari records MP4 only: name the file after what was really recorded.
 const extOf = (b: Blob) => (b.type.includes("mp4") ? "mp4" : "webm");
-const bitsOpt = sel("bits", "WAV depth", [["16", "16-bit (CD)"], ["24", "24-bit"], ["32", "32-bit float"]]);
+// "Save as" for every tool that makes audio: each format in the shared table, with its own choices.
+const AUDIO_IDS = Object.keys(AUDIO_FORMATS) as AudioFormatId[];
+const LOSSY = AUDIO_IDS.filter((f) => AUDIO_FORMATS[f].lossy);
+const saveAs = async (v: string) => (await import("./lib/audioenc")).audioWritable(v as AudioFormatId);
+const bitsOpt: Opt[] = [
+  { ...sel("afmt", "Save as", AUDIO_IDS.map((f) => [f, AUDIO_FORMATS[f].label] as [string, string])), check: saveAs, group: "Format", help: "WAV, AIFF and FLAC keep every bit of the sound; the others are smaller." } as Opt,
+  { ...own(sel("kbps", "Bitrate", [["320", "320 kbps (best)"], ["256", "256 kbps"], ["192", "192 kbps"], ["160", "160 kbps"], ["128", "128 kbps"], ["96", "96 kbps"], ["64", "64 kbps (speech)"], ["32", "32 kbps"]], "192"), { kind: "number", min: 6, max: 512, unit: "kbps", default: "112" }), when: { key: "afmt", is: LOSSY }, group: "Format" },
+  { ...sel("bits", "Bit depth", [["16", "16-bit (CD)"], ["24", "24-bit"], ["32", "32-bit float"]]), when: { key: "afmt", is: ["wav"] }, group: "Format" },
+  { ...sel("bits2", "Bit depth", [["16", "16-bit (CD)"], ["24", "24-bit"]]), when: { key: "afmt", is: ["aiff", "flac"] }, group: "Format" },
+];
 const part = (b: AudioBuffer, from: unknown, to: unknown): AudioBuffer | string => {
   const a = String(from ?? "").trim() ? parseTime(String(from)) : 0, z = String(to ?? "").trim() ? parseTime(String(to)) : b.duration;
   if (!Number.isFinite(a) || !Number.isFinite(z)) return "Write times like 1:05 or 65.";
@@ -31,7 +41,31 @@ const part = (b: AudioBuffer, from: unknown, to: unknown): AudioBuffer | string 
   return a > 0 || z < b.duration ? slice(b, a, Math.min(z, b.duration)) : b;
 };
 const join2 = (x: AudioBuffer, y: AudioBuffer) => { const out = makeBuffer(x.numberOfChannels, x.length + y.length, x.sampleRate); for (let c = 0; c < x.numberOfChannels; c++) { out.getChannelData(c).set(x.getChannelData(c)); out.getChannelData(c).set(y.getChannelData(Math.min(c, y.numberOfChannels - 1)), x.length); } return out; };
-const audioOut = (buf: AudioBuffer, name: string, bits: unknown = 16, note?: string): Out => { const b = wav(buf, +String(bits) as 16); return { audio: b, name: `${name}.wav`, note: note ?? `${fmtTime(buf.duration)} · ${buf.sampleRate / 1000} kHz · ${buf.numberOfChannels === 1 ? "mono" : "stereo"} · ${bytes(b.size)}` }; };
+// The finished sound in the format asked for (WAV by default), named after it.
+const audioOut = async (buf: AudioBuffer, name: string, o: Vals = {}, note?: string): Promise<Out> => {
+  const f: AudioFormatId = AUDIO_FORMATS[o.afmt as AudioFormatId] ? (o.afmt as AudioFormatId) : "wav";
+  let b: Blob;
+  if (f === "wav") b = wav(buf, +String(o.bits ?? 16) as 16);
+  else {
+    const { encodeAudio, audioWritable } = await import("./lib/audioenc");
+    const ok = await audioWritable(f);
+    if (ok !== true) return { error: ok };
+    b = await encodeAudio(buf, f, { bitrate: +String(o.kbps ?? 192) || 192, bits: +String(o.bits2 ?? 16) as 16, tags: tagsOf(o) });
+  }
+  return { audio: b, name: `${name}.${AUDIO_FORMATS[f].ext}`, note: note ?? `${fmtTime(buf.duration)} · ${buf.sampleRate / 1000} kHz · ${buf.numberOfChannels === 1 ? "mono" : "stereo"} · ${AUDIO_FORMATS[f].label} · ${bytes(b.size)}` };
+};
+// Song details for the formats that carry them (MP3, M4A, OGG, Opus, FLAC, WebM).
+const tagsOf = (o: Vals) => {
+  const t = { title: String(o.t_title ?? "").trim(), artist: String(o.t_artist ?? "").trim(), album: String(o.t_album ?? "").trim(), year: String(o.t_year ?? "").trim(), genre: String(o.t_genre ?? "").trim(), comment: String(o.t_comment ?? "").trim(), track: +String(o.t_track ?? 0) || undefined };
+  const cover = String(o.t_cover ?? "");
+  const blob = cover.startsWith("data:") ? dataBlob(cover) : undefined;
+  return Object.values(t).some(Boolean) || blob ? { ...t, cover: blob } : undefined;
+};
+const dataBlob = (u: string) => { const [h, d] = u.split(","), bin = atob(d); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: h.slice(5).split(";")[0] }); };
+const tagOpts: Opt[] = [
+  tx("t_title", "Title", ""), tx("t_artist", "Artist", ""), tx("t_album", "Album", ""), tx("t_year", "Year", "", "2026"), nm("t_track", "Track number (0 = none)", 0, 0, 999), tx("t_genre", "Genre", ""), tx("t_comment", "Comment", ""),
+  { key: "t_cover", label: "Cover picture", type: "image", default: "", maxBytes: 4 << 20 },
+].map((x) => ({ ...x, group: "Song details (tags)", when: { key: "afmt", is: ["mp3", "m4a", "ogg", "opus", "flac", "webm"] } }) as Opt);
 
 // Tone and noise synthesis.
 function synth(dur: number, rate: number, ch: number, f: (t: number, c: number) => number) {
@@ -109,15 +143,15 @@ export const MEDIA_TOOLS: KitTool[] = [
   me({ slug: "webcam-recorder", name: "Webcam Recorder", desc: "Record video from your camera, with a mirror preview", input: "none", custom: "recorder" }),
   me({ slug: "metronome", name: "Metronome", desc: "Accurate metronome with accents and tap tempo", input: "none", custom: "metronome" }),
   // ---- Audio edit
-  me({ slug: "audio-trimmer", name: "Audio Trimmer", desc: "Cut the start and end of a song or recording, with fades", featured: true, keywords: "audio cutter ringtone", accept: AUDIO, opts: [tx("from", "Start (m:ss)", "0:00"), tx("to", "End (m:ss, empty = end)", ""), rg("fin", "Fade in", 0, 0, 10, 0.1, "s"), rg("fout", "Fade out", 0, 0, 10, 0.1, "s"), bitsOpt], run: async ({ files, o }) => {
+  me({ slug: "audio-trimmer", name: "Audio Trimmer", desc: "Cut the start and end of a song or recording, with fades", featured: true, keywords: "audio cutter ringtone", accept: AUDIO, opts: [tx("from", "Start (m:ss)", "0:00"), tx("to", "End (m:ss, empty = end)", ""), rg("fin", "Fade in", 0, 0, 10, 0.1, "s"), rg("fout", "Fade out", 0, 0, 10, 0.1, "s"), ...bitsOpt], run: async ({ files, o }) => {
     const src = await decodeAudio(files[0]), a = parseTime(String(o.from)), b = String(o.to).trim() ? parseTime(String(o.to)) : src.duration;
     if (b <= a) return { error: "The end must come after the start." };
     if (a >= src.duration) return { error: `The start is past the end of the recording (it lasts ${src.duration.toFixed(1)} s).` };
     const cut = slice(src, a, b), fi = +o.fin, fo = +o.fout;
     gain(cut, (t) => Math.min(fi ? t / fi : 1, fo ? (cut.duration - t) / fo : 1, 1));
-    return { parts: [{ svg: waveformSvg(cut, 1200, 140, "#7c3aed", "#ffffff"), name: "waveform.svg" }, audioOut(cut, `${base(files[0].name)}-trimmed`, o.bits)] };
+    return { parts: [{ svg: waveformSvg(cut, 1200, 140, "#7c3aed", "#ffffff"), name: "waveform.svg" }, await audioOut(cut, `${base(files[0].name)}-trimmed`, o)] };
   } }),
-  me({ slug: "audio-joiner", name: "Audio Joiner", desc: "Join songs or clips into one file, with optional crossfade", input: "files", accept: AUDIO, live: false, opts: [rg("xf", "Crossfade", 0, 0, 10, 0.1, "s"), rg("gap", "Silence between", 0, 0, 10, 0.1, "s"), bitsOpt], run: async ({ files, o, progress }) => {
+  me({ slug: "audio-joiner", name: "Audio Joiner", desc: "Join songs or clips into one file, with optional crossfade", input: "files", accept: AUDIO, live: false, opts: [rg("xf", "Crossfade", 0, 0, 10, 0.1, "s"), rg("gap", "Silence between", 0, 0, 10, 0.1, "s"), ...bitsOpt], run: async ({ files, o, progress }) => {
     if (files.length < 2) return { error: "Add two or more audio files." };
     const bufs: AudioBuffer[] = []; for (let i = 0; i < files.length; i++) { bufs.push(await decodeAudio(files[i])); progress((i + 1) / files.length / 2); }
     const rate = bufs[0].sampleRate, ch = Math.max(...bufs.map((b) => b.numberOfChannels)), gap = +o.gap;
@@ -132,29 +166,46 @@ export const MEDIA_TOOLS: KitTool[] = [
       for (let c = 0; c < ch; c++) { const dst = out.getChannelData(c), s = b.getChannelData(Math.min(c, b.numberOfChannels - 1)); for (let i = 0; i < s.length && start + i < dst.length; i++) { const t = i / rate, fIn = k > 0 && xf && !gap ? Math.min(1, t / xf) : 1, fOut = k < same.length - 1 && xf && !gap ? Math.min(1, (b.duration - t) / xf) : 1; dst[start + i] += s[i] * fIn * fOut; } }
       at += b.duration + (gap || -xf);
     });
-    return audioOut(out, "joined", o.bits);
+    return audioOut(out, "joined", o);
   } }),
-  me({ slug: "change-audio-volume", name: "Change Volume / Normalize Audio", desc: "Make audio louder or quieter, or normalise to a peak level", keywords: "volume booster normalize louder", accept: AUDIO, opts: [sel("mode", "Mode", [["normalize", "Normalise peak"], ["gain", "Change by dB"]]), { ...rg("target", "Peak level", -1, -20, 0, 0.5, "dBFS"), when: { key: "mode", is: ["normalize"] } }, { ...rg("db", "Change", 6, -30, 30, 0.5, "dB"), when: { key: "mode", is: ["gain"] } }, tog("limit", "Prevent clipping", true), bitsOpt], run: async ({ files, o }) => {
+  me({ slug: "change-audio-volume", name: "Change Volume / Normalize Audio", desc: "Make audio louder or quieter, or normalise to a peak level", keywords: "volume booster normalize louder", accept: AUDIO, opts: [sel("mode", "Mode", [["normalize", "Normalise peak"], ["gain", "Change by dB"]]), { ...rg("target", "Peak level", -1, -20, 0, 0.5, "dBFS"), when: { key: "mode", is: ["normalize"] } }, { ...rg("db", "Change", 6, -30, 30, 0.5, "dB"), when: { key: "mode", is: ["gain"] } }, tog("limit", "Prevent clipping", true), ...bitsOpt], run: async ({ files, o }) => {
     const b = await decodeAudio(files[0]), p0 = peak(b);
     let k = o.mode === "normalize" ? 10 ** (+o.target / 20) / Math.max(1e-6, p0) : 10 ** (+o.db / 20);
     if (o.limit && p0 * k > 0.999) k = 0.999 / p0;
     gain(b, () => k);
-    return audioOut(b, `${base(files[0].name)}-volume`, o.bits, `Peak ${fmt(db(p0), 1)} → ${fmt(db(p0 * k), 1)} dBFS (×${fmt(k, 2)})`);
+    return audioOut(b, `${base(files[0].name)}-volume`, o, `Peak ${fmt(db(p0), 1)} → ${fmt(db(p0 * k), 1)} dBFS (×${fmt(k, 2)})`);
   } }),
-  me({ slug: "audio-speed-changer", name: "Audio Speed Changer", desc: "Speed up or slow down audio, tape-style (the pitch moves with it), all of it or one part", accept: AUDIO, opts: [rg("s", "Speed", 1.25, 0.25, 4, 0.05, "×"), tx("from", "Only from (m:ss, optional)", ""), tx("to", "Only to (m:ss, optional)", ""), bitsOpt], run: async ({ files, o }) => { const b = part(await decodeAudio(files[0]), o.from, o.to); if (typeof b === "string") return { error: b }; const out = await render(b, { playbackRate: +o.s }); return audioOut(out, `${base(files[0].name)}-${o.s}x`, o.bits, `${fmtTime(b.duration)} → ${fmtTime(out.duration)} · pitch ${+o.s >= 1 ? "up" : "down"} ${fmt(Math.abs(12 * Math.log2(+o.s)), 1)} semitones. For the same pitch, use Change Tempo.`); } }),
-  me({ slug: "reverse-audio", name: "Reverse Audio", desc: "Play a sound or song backwards, all of it or one part, or make a there-and-back loop", accept: AUDIO, opts: [sel("mode", "Make", [["rev", "Backwards"], ["pal", "Forwards, then backwards"], ["revpal", "Backwards, then forwards"]]), tx("from", "Only from (m:ss, optional)", ""), tx("to", "Only to (m:ss, optional)", ""), bitsOpt], run: async ({ files, o }) => {
+  me({ slug: "audio-speed-changer", name: "Audio Speed Changer", desc: "Speed up or slow down audio, tape-style (the pitch moves with it), all of it or one part", accept: AUDIO, opts: [rg("s", "Speed", 1.25, 0.25, 4, 0.05, "×"), tx("from", "Only from (m:ss, optional)", ""), tx("to", "Only to (m:ss, optional)", ""), ...bitsOpt], run: async ({ files, o }) => { const b = part(await decodeAudio(files[0]), o.from, o.to); if (typeof b === "string") return { error: b }; const out = await render(b, { playbackRate: +o.s }); return audioOut(out, `${base(files[0].name)}-${o.s}x`, o, `${fmtTime(b.duration)} → ${fmtTime(out.duration)} · pitch ${+o.s >= 1 ? "up" : "down"} ${fmt(Math.abs(12 * Math.log2(+o.s)), 1)} semitones. For the same pitch, use Change Tempo.`); } }),
+  me({ slug: "reverse-audio", name: "Reverse Audio", desc: "Play a sound or song backwards, all of it or one part, or make a there-and-back loop", accept: AUDIO, opts: [sel("mode", "Make", [["rev", "Backwards"], ["pal", "Forwards, then backwards"], ["revpal", "Backwards, then forwards"]]), tx("from", "Only from (m:ss, optional)", ""), tx("to", "Only to (m:ss, optional)", ""), ...bitsOpt], run: async ({ files, o }) => {
     const p0 = part(await decodeAudio(files[0]), o.from, o.to); if (typeof p0 === "string") return { error: p0 };
     const fwd = slice(p0, 0, p0.duration), back = slice(p0, 0, p0.duration);
     for (let c = 0; c < back.numberOfChannels; c++) back.getChannelData(c).reverse();
-    return audioOut(o.mode === "pal" ? join2(fwd, back) : o.mode === "revpal" ? join2(back, fwd) : back, `${base(files[0].name)}-reversed`, o.bits);
+    return audioOut(o.mode === "pal" ? join2(fwd, back) : o.mode === "revpal" ? join2(back, fwd) : back, `${base(files[0].name)}-reversed`, o);
   } }),
-  me({ slug: "audio-converter", name: "Audio Converter (to WAV)", desc: "MP3, M4A, OGG, FLAC, WebM or video audio to WAV, with sample rate and channels", featured: true, accept: AUDIO, opts: [own(sel("rate", "Sample rate", [["keep", "Keep"], ["48000", "48 kHz"], ["44100", "44.1 kHz"], ["22050", "22.05 kHz"], ["16000", "16 kHz (speech)"], ["8000", "8 kHz (phone)"]]), { kind: "number", min: 3000, max: 768000, unit: "Hz", default: "32000" }), sel("ch", "Channels", [["keep", "Keep"], ["1", "Mono"], ["2", "Stereo"]]), bitsOpt], run: async ({ files, o }) => { const b = await decodeAudio(files[0]); const r = await render(b, { rate: o.rate === "keep" ? undefined : +o.rate, channels: o.ch === "keep" ? undefined : +o.ch }); return audioOut(r, base(files[0].name), o.bits); } }),
-  me({ slug: "extract-audio-from-video", name: "Extract Audio from Video", desc: "Save the soundtrack of an MP4, MOV or WebM as WAV, whole or one part", featured: true, keywords: "video to audio mp4 to wav", accept: VIDEO, opts: [sel("ch", "Channels", [["keep", "Keep"], ["1", "Mono"]]), tx("from", "Only from (m:ss, optional)", ""), tx("to", "Only to (m:ss, optional)", ""), tog("norm", "Normalise the loudness (peak −1 dB)"), bitsOpt], run: async ({ files, o }) => {
+  me({ slug: "audio-converter", name: "Audio Converter", desc: "Any audio or video to MP3, WAV, M4A (AAC), OGG, Opus, FLAC, AIFF or WebM, in bulk, with bitrate, sample rate, channels and song details", featured: true, keywords: "mp3 converter wav to mp3 m4a to mp3 flac", input: "files", accept: AUDIO, opts: [own(sel("rate", "Sample rate", [["keep", "Keep"], ["48000", "48 kHz"], ["44100", "44.1 kHz"], ["22050", "22.05 kHz"], ["16000", "16 kHz (speech)"], ["8000", "8 kHz (phone)"]]), { kind: "number", min: 3000, max: 768000, unit: "Hz", default: "32000" }), sel("ch", "Channels", [["keep", "Keep"], ["1", "Mono"], ["2", "Stereo"]]), ...bitsOpt], run: async ({ files, o, progress }) => {
+    if (!files.length) return { error: "Add a sound or video file." };
+    // One file that won't open doesn't stop the rest: it's named in the note.
+    const done: { name: string; blob: Blob; original: Blob }[] = [], failed: string[] = [];
+    for (let i = 0; i < files.length; i++) {
+      try {
+        const b = await decodeAudio(files[i]);
+        const r = await render(b, { rate: o.rate === "keep" ? undefined : +o.rate, channels: o.ch === "keep" ? undefined : +o.ch });
+        const out = await audioOut(r, base(files[i].name), o);
+        if (files.length === 1) return out;
+        if (typeof out === "object" && "error" in out) return out;
+        if (typeof out === "object" && "audio" in out) done.push({ name: out.name, blob: out.audio, original: files[i] });
+      } catch (e) { if (files.length === 1) throw e; failed.push(files[i].name); }
+      progress((i + 1) / files.length);
+    }
+    if (!done.length) return { error: `None of the ${files.length} files could be read as sound.` };
+    return { files: done, zip: "converted-audio.zip", note: `${done.length} converted${failed.length ? ` · skipped ${failed.length} that couldn't be read: ${failed.slice(0, 5).join(", ")}` : ""}` };
+  } }),
+  me({ slug: "extract-audio-from-video", name: "Extract Audio from Video", desc: "Save the soundtrack of an MP4, MOV or WebM as MP3, WAV, M4A, FLAC and more, whole or one part", featured: true, keywords: "video to audio mp4 to mp3 mp4 to wav", accept: VIDEO, opts: [sel("ch", "Channels", [["keep", "Keep"], ["1", "Mono"]]), tx("from", "Only from (m:ss, optional)", ""), tx("to", "Only to (m:ss, optional)", ""), tog("norm", "Normalise the loudness (peak −1 dB)"), ...bitsOpt], run: async ({ files, o }) => {
     let b: AudioBuffer; try { b = await decodeAudio(files[0]); } catch { return { error: "This video has no sound track I can read (or it's silent)." }; }
     const p0 = part(b, o.from, o.to); if (typeof p0 === "string") return { error: p0 };
     const out = o.ch === "1" ? await render(p0, { channels: 1 }) : p0;
     if (o.norm) { const p1 = peak(out); if (p1 > 1e-6) gain(out, () => 0.891 / p1); }
-    return audioOut(out, base(files[0].name), o.bits);
+    return audioOut(out, base(files[0].name), o);
   } }),
   me({ slug: "remove-silence", name: "Remove Silence", desc: "Trim silent starts, ends and long pauses from recordings", keywords: "podcast trim pauses", accept: AUDIO, opts: [rg("th", "Silence below", -45, -80, -10, 1, "dB"), rg("min", "Shorten pauses longer than", 0.6, 0.1, 5, 0.1, "s"), rg("keep", "Leave this much pause", 0.25, 0, 2, 0.05, "s"), tog("edgesOnly", "Only trim start and end")], run: async ({ files, o }) => {
     const b = await decodeAudio(files[0]), rate = b.sampleRate, win = Math.round(rate * 0.02), th = 10 ** (+o.th / 20), n = Math.ceil(b.length / win);
@@ -169,14 +220,14 @@ export const MEDIA_TOOLS: KitTool[] = [
     else { let segStart = w; while (w < end) { if (!loud[w]) { let r = w; while (r < end && !loud[r]) r++; if (r - w > Math.max(minW, 2 * keepW)) { segs.push([segStart, w + keepW]); segStart = r - keepW; } /* a pause shorter than the two kept ends stays whole: cutting it would overlap and repeat audio */ w = r; } else w++; } segs.push([segStart, end]); }
     const len = segs.reduce((a, [s0, e]) => a + (e - s0) * win, 0), out = makeBuffer(b.numberOfChannels, len, rate);
     for (let c = 0; c < b.numberOfChannels; c++) { const src = b.getChannelData(c), dst = out.getChannelData(c); let p = 0; for (const [s0, e] of segs) { const part = src.subarray(s0 * win, Math.min(b.length, e * win)); dst.set(part, p); p += part.length; } }
-    return audioOut(out, `${base(files[0].name)}-tight`, 16, `${fmtTime(b.duration)} → ${fmtTime(out.duration)} (${fmt((1 - out.duration / b.duration) * 100, 0)}% shorter)`);
+    return audioOut(out, `${base(files[0].name)}-tight`, o, `${fmtTime(b.duration)} → ${fmtTime(out.duration)} (${fmt((1 - out.duration / b.duration) * 100, 0)}% shorter)`);
   } }),
   me({ slug: "audio-info", name: "Audio Info and Loudness", desc: "Duration, sample rate, channels, peak, RMS and a waveform", accept: AUDIO, run: async ({ files }) => {
     const b = await decodeAudio(files[0]), p = peak(b), r = rms(b), own = await fileRate(files[0]);
     return { parts: [{ stats: [["Duration", fmtTime(b.duration)], ["Sample rate", own ? `${fmt(own, 0)} Hz` : `${fmt(b.sampleRate, 0)} Hz (as decoded)`], ["Channels", b.numberOfChannels === 1 ? "Mono" : b.numberOfChannels === 2 ? "Stereo" : b.numberOfChannels], ["File size", bytes(files[0].size)], ["Average bitrate", `${fmt((files[0].size * 8) / b.duration / 1000, 0)} kbps`], ["Peak", `${fmt(db(p), 1)} dBFS${p >= 0.999 ? " (clipping)" : ""}`], ["RMS loudness", `${fmt(db(r), 1)} dBFS`], ["Crest factor", `${fmt(db(p) - db(r), 1)} dB`]] }, { svg: waveformSvg(b, 1200, 180), name: "waveform.svg" }] };
   } }),
   me({ slug: "waveform-generator", name: "Waveform Image Generator", desc: "A clean waveform image of any audio, for podcasts and posts", accept: AUDIO, opts: [sel("style", "Style", [["bars", "Rounded bars"], ["wave", "Solid wave"]]), nm("bars", "Bars", 90, 10, 400), nm("w", "Width", 1200, 200, 4000, 1, "px"), nm("h", "Height", 300, 40, 2000, 1, "px"), { key: "c", label: "Colour", type: "color", default: "#7c3aed" }, { key: "bg", label: "Background", type: "color", default: "#ffffff" }, tog("trans", "Transparent background")], run: async ({ files, o }) => { const b = await decodeAudio(files[0]); return { svg: waveformSvg(b, +o.w, +o.h, String(o.c), o.trans ? "none" : String(o.bg), o.style === "bars" ? +o.bars : 0), name: `${base(files[0].name)}-waveform.svg` }; } }),
-  me({ slug: "ringtone-maker", name: "Ringtone Maker", desc: "Cut a ringtone or alert sound with fades and even loudness, ready for any phone", accept: AUDIO, opts: [tx("from", "Start (m:ss)", "0:00"), wide(rg("len", "Length", 30, 1, 40, 1, "s"), 1, 120), rg("fin", "Fade in", 1, 0, 10, 0.5, "s"), rg("fout", "Fade out", 2, 0, 10, 0.5, "s"), tog("norm", "Make it loud and even (normalise to −1 dB)", true), sel("ch", "Channels", [["keep", "Keep"], ["1", "Mono (smaller file)"]]), bitsOpt], run: async ({ files, o }) => {
+  me({ slug: "ringtone-maker", name: "Ringtone Maker", desc: "Cut a ringtone or alert sound with fades and even loudness, ready for any phone", accept: AUDIO, opts: [tx("from", "Start (m:ss)", "0:00"), wide(rg("len", "Length", 30, 1, 40, 1, "s"), 1, 120), rg("fin", "Fade in", 1, 0, 10, 0.5, "s"), rg("fout", "Fade out", 2, 0, 10, 0.5, "s"), tog("norm", "Make it loud and even (normalise to −1 dB)", true), sel("ch", "Channels", [["keep", "Keep"], ["1", "Mono (smaller file)"]]), ...bitsOpt], run: async ({ files, o }) => {
     const src = await decodeAudio(files[0]), a = parseTime(String(o.from));
     if (!Number.isFinite(a)) return { error: "Write the start like 0:30." };
     if (!(a < src.duration)) return { error: `The start is past the end of the recording (it lasts ${fmtTime(src.duration)}).` };
@@ -184,23 +235,25 @@ export const MEDIA_TOOLS: KitTool[] = [
     const fi = Math.min(+o.fin, cut.duration / 2), fo = Math.min(+o.fout, cut.duration / 2);
     gain(cut, (t) => Math.min(1, fi ? t / fi : 1, fo ? (cut.duration - t) / fo : 1));
     if (o.norm) { const p1 = peak(cut); if (p1 > 1e-6) gain(cut, () => 0.891 / p1); }
-    return audioOut(cut, `${base(files[0].name)}-ringtone`, o.bits, `${fmtTime(cut.duration)} · WAV. iPhone: add it in GarageBand or Finder (save as .m4r); Android: Settings → Sound → Ringtone → add.`);
+    // An iPhone ringtone is an AAC file named .m4r.
+    const r = await audioOut(cut, `${base(files[0].name)}-ringtone`, o, `${fmtTime(cut.duration)}. ${o.afmt === "m4a" ? "iPhone: drag the .m4r onto your iPhone in Finder (or iTunes), then Settings → Sounds → Ringtone." : "For iPhone, save as AAC (M4A): it's named .m4r, ready to add in Finder."} Android: Settings → Sound → Ringtone → add.`);
+    return typeof r === "object" && "audio" in r && o.afmt === "m4a" ? { ...r, name: r.name.replace(/\.m4a$/, ".m4r") } : r;
   } }),
   // ---- Generate
-  me({ slug: "tone-generator", name: "Tone Generator", desc: "Sine, square, sawtooth and triangle tones at any frequency", featured: true, keywords: "frequency hz test tone 440", input: "none", opts: [nm("f", "Frequency", 440, 1, 22000, 1, "Hz"), sel("w", "Wave", ["sine", "square", "sawtooth", "triangle"]), rg("dur", "Length", 3, 0.1, 60, 0.1, "s"), rg("vol", "Volume", 0.5, 0, 1, 0.01)], run: ({ o }) => { const f = +o.f; return audioOut(edges(synth(+o.dur, 48000, 1, (t) => wave(String(o.w), f * t) * +o.vol)), `tone-${f}hz`); } }),
+  me({ slug: "tone-generator", name: "Tone Generator", desc: "Sine, square, sawtooth and triangle tones at any frequency", featured: true, keywords: "frequency hz test tone 440", input: "none", opts: [nm("f", "Frequency", 440, 1, 22000, 1, "Hz"), sel("w", "Wave", ["sine", "square", "sawtooth", "triangle"]), rg("dur", "Length", 3, 0.1, 60, 0.1, "s"), rg("vol", "Volume", 0.5, 0, 1, 0.01)], run: ({ o }) => { const f = +o.f; return audioOut(edges(synth(+o.dur, 48000, 1, (t) => wave(String(o.w), f * t) * +o.vol)), `tone-${f}hz`, o); } }),
   me({ slug: "noise-generator", name: "White, Pink and Brown Noise", desc: "Noise for focus, sleep, masking or testing", input: "none", opts: [sel("k", "Colour", [["white", "White"], ["pink", "Pink"], ["brown", "Brown"]]), { ...rg("dur", "Length", 30, 1, 600, 1, "s"), help: "Up to 10 minutes. For longer, set your player to loop it: the ends fade, so the loop is seamless." }, rg("vol", "Volume", 0.4, 0, 1, 0.01)], run: ({ o }) => {
     let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, last = 0;
     const g = +o.vol, k = String(o.k);
-    return audioOut(edges(synth(+o.dur, 44100, 2, () => { const w = Math.random() * 2 - 1; if (k === "white") return w * g * 0.6; if (k === "brown") { last = (last + 0.02 * w) / 1.02; return last * 3.5 * g; } b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898; const p = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362; b6 = w * 0.115926; return p * 0.11 * g; }), 0.5), `${k}-noise`);
+    return audioOut(edges(synth(+o.dur, 44100, 2, () => { const w = Math.random() * 2 - 1; if (k === "white") return w * g * 0.6; if (k === "brown") { last = (last + 0.02 * w) / 1.02; return last * 3.5 * g; } b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898; const p = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362; b6 = w * 0.115926; return p * 0.11 * g; }), 0.5), `${k}-noise`, o);
   } }),
-  me({ slug: "frequency-sweep", name: "Frequency Sweep Generator", desc: "A tone that glides between two frequencies, for testing speakers and hearing", input: "none", opts: [nm("a", "From", 20, 1, 22000, 1, "Hz"), nm("b", "To", 20000, 1, 22000, 1, "Hz"), rg("dur", "Length", 10, 1, 120, 1, "s"), sel("curve", "Sweep", [["log", "Logarithmic"], ["lin", "Linear"]]), rg("vol", "Volume", 0.4, 0, 1, 0.01)], run: ({ o }) => { const a = +o.a, bb = +o.b, T = +o.dur, log = o.curve === "log" && bb !== a; /* equal ends: a steady tone (the log formula divides by ln 1 = 0) */ return audioOut(edges(synth(T, 48000, 1, (t) => { const ph = log ? (a * T / Math.log(bb / a)) * ((bb / a) ** (t / T) - 1) : a * t + ((bb - a) * t * t) / (2 * T); return Math.sin(2 * Math.PI * ph) * +o.vol; })), `sweep-${a}-${bb}`); } }),
-  me({ slug: "binaural-beats", name: "Binaural Beats Generator", desc: "Two slightly different tones, one per ear (use headphones)", input: "none", opts: [nm("carrier", "Base tone", 200, 40, 1000, 1, "Hz"), sel("beat", "Beat", [["2", "2 Hz (delta)"], ["6", "6 Hz (theta)"], ["10", "10 Hz (alpha)"], ["18", "18 Hz (beta)"], ["40", "40 Hz (gamma)"]], "10"), rg("dur", "Length", 60, 5, 1800, 5, "s"), rg("vol", "Volume", 0.3, 0, 1, 0.01)], run: ({ o }) => { const c0 = +o.carrier, bt = +o.beat; return audioOut(edges(synth(+o.dur, 44100, 2, (t, ch) => Math.sin(2 * Math.PI * (ch ? c0 + bt : c0) * t) * +o.vol), 2), `binaural-${c0}-${bt}hz`, 16, "Claims about binaural beats' effects are mixed; enjoy it as sound."); } }),
+  me({ slug: "frequency-sweep", name: "Frequency Sweep Generator", desc: "A tone that glides between two frequencies, for testing speakers and hearing", input: "none", opts: [nm("a", "From", 20, 1, 22000, 1, "Hz"), nm("b", "To", 20000, 1, 22000, 1, "Hz"), rg("dur", "Length", 10, 1, 120, 1, "s"), sel("curve", "Sweep", [["log", "Logarithmic"], ["lin", "Linear"]]), rg("vol", "Volume", 0.4, 0, 1, 0.01)], run: ({ o }) => { const a = +o.a, bb = +o.b, T = +o.dur, log = o.curve === "log" && bb !== a; /* equal ends: a steady tone (the log formula divides by ln 1 = 0) */ return audioOut(edges(synth(T, 48000, 1, (t) => { const ph = log ? (a * T / Math.log(bb / a)) * ((bb / a) ** (t / T) - 1) : a * t + ((bb - a) * t * t) / (2 * T); return Math.sin(2 * Math.PI * ph) * +o.vol; })), `sweep-${a}-${bb}`, o); } }),
+  me({ slug: "binaural-beats", name: "Binaural Beats Generator", desc: "Two slightly different tones, one per ear (use headphones)", input: "none", opts: [nm("carrier", "Base tone", 200, 40, 1000, 1, "Hz"), sel("beat", "Beat", [["2", "2 Hz (delta)"], ["6", "6 Hz (theta)"], ["10", "10 Hz (alpha)"], ["18", "18 Hz (beta)"], ["40", "40 Hz (gamma)"]], "10"), rg("dur", "Length", 60, 5, 1800, 5, "s"), rg("vol", "Volume", 0.3, 0, 1, 0.01)], run: ({ o }) => { const c0 = +o.carrier, bt = +o.beat; return audioOut(edges(synth(+o.dur, 44100, 2, (t, ch) => Math.sin(2 * Math.PI * (ch ? c0 + bt : c0) * t) * +o.vol), 2), `binaural-${c0}-${bt}hz`, o, "Claims about binaural beats' effects are mixed; enjoy it as sound."); } }),
   me({ slug: "dtmf-generator", name: "DTMF Tone Generator", desc: "Telephone keypad tones for any number", input: "none", opts: [tx("num", "Digits", "1800 123 4567"), rg("tone", "Tone length", 0.15, 0.05, 1, 0.01, "s"), rg("gap", "Gap", 0.08, 0.02, 1, 0.01, "s")], run: ({ o }) => {
     const keys = [...String(o.num).toUpperCase()].filter((k) => DTMF[k] || k === ","), T = +o.tone, G = +o.gap, total = keys.reduce((a, k) => a + (k === "," ? 0.5 : T + G), 0);
     if (!keys.length) return { error: "Enter digits 0–9, *, #, A–D (comma = pause)." };
     const b = makeBuffer(1, total * 8000, 8000), d = b.getChannelData(0); let at = 0;
     for (const k of keys) { if (k === ",") { at += 0.5; continue; } const [lo, hi] = DTMF[k], s = Math.round(at * 8000); for (let i = 0; i < T * 8000; i++) { const t = i / 8000; d[s + i] = (Math.sin(2 * Math.PI * lo * t) + Math.sin(2 * Math.PI * hi * t)) * 0.35 * Math.min(1, t / 0.005, (T - t) / 0.005); } at += T + G; }
-    return audioOut(b, "dtmf");
+    return audioOut(b, "dtmf", o);
   } }),
   me({ slug: "text-to-speech", name: "Text to Speech", desc: "Read text aloud in any language your device speaks, translated into the voice's language first: pick the voice, speed, pitch and volume, follow along word by word", keywords: "tts read aloud voice speak narrator translate", custom: "tts", featured: true, input: "text", live: false, sample: "Hello! Everything on this page runs on your device. Your text is never uploaded.", opts: [wide(rg("rate", "Speed", 1, 0.5, 2, 0.05, "×"), 0.1, 10), rg("pitch", "Pitch", 1, 0, 2, 0.05), tx("lang", "Language (e.g. en-IN, hi-IN; empty = auto)", "")], run: async ({ text, o }) => {
     if (!("speechSynthesis" in globalThis)) return { error: "This browser has no speech voices." };
@@ -287,31 +340,31 @@ export const MEDIA_TOOLS: KitTool[] = [
     return { parts: [{ stats: [["Best recording format", recorderMime("mp4") || "None"]] }, { table: { head: ["Record", "Supported"], rows: rec } }, { table: { head: ["Play", "Supported"], rows: play } }] };
   } }),
   // ---- More audio
-  me({ slug: "audio-tempo-changer", name: "Change Tempo (Keep Pitch)", desc: "Speed up or slow down music or speech without the chipmunk effect", featured: true, keywords: "time stretch slow down practice speed pitch", accept: AUDIO, live: false, opts: [rg("t", "Tempo", 100, 50, 200, 1, "%"), bitsOpt], run: async ({ files, o, progress }) => {
+  me({ slug: "audio-tempo-changer", name: "Change Tempo (Keep Pitch)", desc: "Speed up or slow down music or speech without the chipmunk effect", featured: true, keywords: "time stretch slow down practice speed pitch", accept: AUDIO, live: false, opts: [rg("t", "Tempo", 100, 50, 200, 1, "%"), ...bitsOpt], run: async ({ files, o, progress }) => {
     const src = await decodeAudio(files[0]); progress(0.2); await new Promise((r) => setTimeout(r, 0));
     const t = +o.t / 100, out = t === 1 ? src : stretch(src, t);
-    return audioOut(out, `${base(files[0].name)}-${o.t}pct`, o.bits, `${fmtTime(src.duration)} → ${fmtTime(out.duration)}, pitch unchanged`);
+    return audioOut(out, `${base(files[0].name)}-${o.t}pct`, o, `${fmtTime(src.duration)} → ${fmtTime(out.duration)}, pitch unchanged`);
   } }),
-  me({ slug: "audio-pitch-changer", name: "Change Pitch (Keep Speed)", desc: "Raise or lower the key of a song or voice by semitones", keywords: "pitch shifter transpose key change", accept: AUDIO, live: false, opts: [rg("st", "Semitones", 2, -12, 12, 1), rg("cents", "Fine tune", 0, -100, 100, 1, "cents"), bitsOpt], run: async ({ files, o, progress }) => {
+  me({ slug: "audio-pitch-changer", name: "Change Pitch (Keep Speed)", desc: "Raise or lower the key of a song or voice by semitones", keywords: "pitch shifter transpose key change", accept: AUDIO, live: false, opts: [rg("st", "Semitones", 2, -12, 12, 1), rg("cents", "Fine tune", 0, -100, 100, 1, "cents"), ...bitsOpt], run: async ({ files, o, progress }) => {
     const src = await decodeAudio(files[0]), p = 2 ** ((+o.st + +o.cents / 100) / 12);
-    if (p === 1) return audioOut(src, base(files[0].name), o.bits);
+    if (p === 1) return audioOut(src, base(files[0].name), o);
     progress(0.2); await new Promise((r) => setTimeout(r, 0));
     const long = stretch(src, 1 / p); progress(0.7);
     const out = await render(long, { playbackRate: p, length: src.length });
-    return audioOut(out, `${base(files[0].name)}-${+o.st > 0 ? "+" : ""}${o.st}st`, o.bits, `Shifted ${+o.st > 0 ? "up" : "down"} ${Math.abs(+o.st)} semitone${Math.abs(+o.st) === 1 ? "" : "s"}${+o.cents ? ` ${o.cents} cents` : ""}, same length`);
+    return audioOut(out, `${base(files[0].name)}-${+o.st > 0 ? "+" : ""}${o.st}st`, o, `Shifted ${+o.st > 0 ? "up" : "down"} ${Math.abs(+o.st)} semitone${Math.abs(+o.st) === 1 ? "" : "s"}${+o.cents ? ` ${o.cents} cents` : ""}, same length`);
   } }),
-  me({ slug: "audio-fade", name: "Fade In and Fade Out", desc: "Smooth fade-in and fade-out on any audio, with curve shapes", keywords: "fade in fade out audio", accept: AUDIO, opts: [rg("fin", "Fade in", 2, 0, 30, 0.1, "s"), rg("fout", "Fade out", 3, 0, 30, 0.1, "s"), sel("curve", "Curve", [["lin", "Linear"], ["exp", "Exponential (natural)"], ["s", "S-curve"], ["log", "Logarithmic (fast start)"]], "exp"), bitsOpt], run: async ({ files, o }) => {
+  me({ slug: "audio-fade", name: "Fade In and Fade Out", desc: "Smooth fade-in and fade-out on any audio, with curve shapes", keywords: "fade in fade out audio", accept: AUDIO, opts: [rg("fin", "Fade in", 2, 0, 30, 0.1, "s"), rg("fout", "Fade out", 3, 0, 30, 0.1, "s"), sel("curve", "Curve", [["lin", "Linear"], ["exp", "Exponential (natural)"], ["s", "S-curve"], ["log", "Logarithmic (fast start)"]], "exp"), ...bitsOpt], run: async ({ files, o }) => {
     const b = await decodeAudio(files[0]), fi = +o.fin, fo = +o.fout;
     const shape = (x: number) => (o.curve === "exp" ? x * x : o.curve === "s" ? 0.5 - 0.5 * Math.cos(Math.PI * x) : o.curve === "log" ? Math.sqrt(x) : x);
     gain(b, (t) => shape(Math.min(1, fi ? t / fi : 1)) * shape(Math.min(1, fo ? Math.max(0, b.duration - t) / fo : 1)));
-    return { parts: [{ svg: waveformSvg(b, 1200, 140, "#7c3aed", "#ffffff"), name: "waveform.svg" }, audioOut(b, `${base(files[0].name)}-faded`, o.bits)] };
+    return { parts: [{ svg: waveformSvg(b, 1200, 140, "#7c3aed", "#ffffff"), name: "waveform.svg" }, await audioOut(b, `${base(files[0].name)}-faded`, o)] };
   } }),
-  me({ slug: "stereo-to-mono", name: "Stereo to Mono and Channel Tools", desc: "Mix to mono, keep the left or right channel, swap channels or fix phase", keywords: "mono converter left right channel swap", accept: AUDIO, opts: [sel("op", "Do", [["mono", "Mix to mono"], ["left", "Keep left channel only"], ["right", "Keep right channel only"], ["swap", "Swap left and right"], ["dual", "Mono to stereo (both sides)"], ["phase", "Invert right channel phase"], ["karaoke", "Remove centred vocals (karaoke)"]]), bitsOpt], run: async ({ files, o }) => {
+  me({ slug: "stereo-to-mono", name: "Stereo to Mono and Channel Tools", desc: "Mix to mono, keep the left or right channel, swap channels or fix phase", keywords: "mono converter left right channel swap", accept: AUDIO, opts: [sel("op", "Do", [["mono", "Mix to mono"], ["left", "Keep left channel only"], ["right", "Keep right channel only"], ["swap", "Swap left and right"], ["dual", "Mono to stereo (both sides)"], ["phase", "Invert right channel phase"], ["karaoke", "Remove centred vocals (karaoke)"]]), ...bitsOpt], run: async ({ files, o }) => {
     const src = await decodeAudio(files[0]), L = src.getChannelData(0), R = src.numberOfChannels > 1 ? src.getChannelData(1) : L, n = src.length, rate = src.sampleRate;
     const mk = (chs: Float32Array[]) => { const b = makeBuffer(chs.length, n, rate); chs.forEach((c, i) => b.copyToChannel(c as Float32Array<ArrayBuffer>, i)); return b; };
     const map = (f: (l: number, r: number) => number) => { const y = new Float32Array(n); for (let i = 0; i < n; i++) y[i] = f(L[i], R[i]); return y; };
     const out = o.op === "mono" ? mk([map((l, r) => (l + r) / 2)]) : o.op === "left" ? mk([L.slice()]) : o.op === "right" ? mk([R.slice()]) : o.op === "swap" ? mk([R.slice(), L.slice()]) : o.op === "dual" ? mk([map((l, r) => (l + r) / 2), map((l, r) => (l + r) / 2)]) : o.op === "phase" ? mk([L.slice(), map((_, r) => -r)]) : mk([map((l, r) => l - r), map((l, r) => r - l)]);
-    return audioOut(out, `${base(files[0].name)}-${o.op}`, o.bits, src.numberOfChannels === 1 && o.op !== "dual" && o.op !== "mono" ? "The file was already mono, so both sides are the same." : undefined);
+    return audioOut(out, `${base(files[0].name)}-${o.op}`, o, src.numberOfChannels === 1 && o.op !== "dual" && o.op !== "mono" ? "The file was already mono, so both sides are the same." : undefined);
   } }),
   me({ slug: "audio-spectrogram", name: "Audio Spectrogram", desc: "See the frequencies in a sound over time, as a picture", keywords: "spectrum frequency analyzer fft", accept: AUDIO, opts: [sel("scale", "Frequency scale", [["log", "Logarithmic (music, speech)"], ["lin", "Linear"]]), sel("size", "Detail", [["1024", "Fast"], ["2048", "Balanced"], ["4096", "Fine frequency"]], "2048"), rg("range", "Dynamic range", 90, 40, 120, 5, "dB"), nm("w", "Width", 1600, 400, 4000, 100, "px"), nm("h", "Height", 600, 200, 1600, 50, "px")], run: async ({ files, o, progress }) => {
     const src = await decodeAudio(files[0]), N = +o.size, W = +o.w, H = +o.h, rate = src.sampleRate, nyq = rate / 2, chs = Array.from({ length: src.numberOfChannels }, (_, c) => src.getChannelData(c));
@@ -360,3 +413,9 @@ export const MEDIA_TOOLS: KitTool[] = [
     return { image: await c.convertToBlob({ type: "image/jpeg", quality: 0.9 }), name: `${base(files[0].name)}-sheet.jpg`, note: `${n} frames` };
   } }),
 ];
+
+// Tools that make sound from nothing (or cut it without their own format choice) get the same "Save as".
+for (const t of MEDIA_TOOLS) if (["tone-generator", "noise-generator", "frequency-sweep", "binaural-beats", "dtmf-generator", "remove-silence"].includes(t.slug) && !t.opts?.some((x) => x.key === "afmt")) t.opts = [...(t.opts ?? []), ...bitsOpt];
+// The converter also writes song details.
+const conv = MEDIA_TOOLS.find((t) => t.slug === "audio-converter");
+if (conv) conv.opts = [...(conv.opts ?? []), ...tagOpts];

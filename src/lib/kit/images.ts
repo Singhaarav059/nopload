@@ -1,4 +1,6 @@
 import { type KitTool, type Opt, type Out, type Vals, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, own, ratioOf } from "./types";
+import { IMAGE_FORMATS, IMAGE_FORMAT_IDS, type ImageFormatId } from "../formats";
+import { fmtOpt, fmtCheck, encControls, encFrom, imgFmt } from "./fmtopts";
 import { type Fmt, type Cv, type G, canvas, ctx, decode, draw, resample, encode, encodeUnder, extOf, rename, mimeOf, ico, pixels, put, convolve, roundRect, wrap, hexRgb } from "./lib/img";
 import { readExif, setExifDpi } from "./lib/exif";
 import { crc32 } from "./lib/hash";
@@ -10,50 +12,55 @@ type Src = ImageBitmap | Cv;
 type Fn = (img: Src, o: Vals, file: File, i: number) => Cv | Promise<Cv>;
 
 const ACCEPT = "image/*,.heic,.heif,.tif,.tiff,.avif,.svg";
-// The same formats as Image Converter (AVIF where the browser can write it).
-const fmtOpt: Opt = sel("fmt", "Save as", [["same", "Same as original"], ["png", "PNG"], ["jpeg", "JPG"], ["webp", "WebP"], ["avif", "AVIF (where supported)"], ["gif", "GIF"], ["bmp", "BMP"], ["ico", "ICO"]]);
-const qOpt: Opt = { ...rg("q", "Quality", 0.9, 0.1, 1, 0.01), when: { key: "fmt", is: ["jpeg", "webp", "avif", "same"] } };
-
 // HEIC, TIFF and SVG can't be written back: "same" saves them as JPG or PNG.
 const outFmt = (o: Vals, f: File, fixed?: Fmt): Fmt => {
   const want = fixed ?? ((o.fmt as Fmt) || "same");
   if (want !== "same") return want;
   const m = mimeOf(f.name), ext = f.name.toLowerCase().split(".").pop() ?? "";
-  if (/heic|heif|tiff?|jfif/.test(ext)) return "jpeg";
+  if (/heic|heif|jfif/.test(ext)) return "jpeg";
   if (ext === "svg" || ext === "bmp" || ext === "gif" || ext === "ico") return "png";
-  // Browsers read AVIF but can't write it: keep it small and lossy as WebP.
-  if (m === "avif") return "webp";
   return m;
 };
 
 async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => void, fixed?: Fmt, suffix = "", zip = "images.zip", dpi = 0): Promise<Out> {
   if (!files.length) return { error: "Add an image." };
-  const out: { name: string; blob: Blob }[] = [];
+  const out: { name: string; blob: Blob; original: Blob }[] = [];
+  const failed: string[] = [];
   let before = 0;
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
-    before += f.size;
-    const img = await decode(f);
-    const cv = await fn(img, o, f, i);
-    const ff = outFmt(o, f, fixed);
-    let blob = await encode(cv, ff, num(o.q, 0.9));
-    // Print tools: say the density, or the sheet prints at the viewer's default (often 72 or 96 DPI).
-    if (dpi && (ff === "jpeg" || ff === "png")) blob = new Blob([writeDpi(new Uint8Array(await blob.arrayBuffer()), dpi) as BlobPart], { type: blob.type });
-    out.push({ name: rename(f.name, extOf(ff, f.name), suffix), blob });
+    // One picture that won't open doesn't stop the rest: it's named in the note instead.
+    try {
+      const img = await decode(f);
+      const cv = await fn(img, o, f, i);
+      const ff = outFmt(o, f, fixed);
+      const x = encFrom(o, f), kb = num(o.e_kb, 0);
+      let blob = kb > 0 && IMAGE_FORMATS[ff as ImageFormatId]?.controls.includes("target") ? (await encodeUnder(cv, ff, kb * 1024, x)).blob : await encode(cv, ff, num(o.q, 0.9), true, x);
+      // Print tools: say the density, or the sheet prints at the viewer's default (often 72 or 96 DPI).
+      if (dpi && (ff === "jpeg" || ff === "png")) blob = new Blob([writeDpi(new Uint8Array(await blob.arrayBuffer()), dpi) as BlobPart], { type: blob.type });
+      before += f.size;
+      out.push({ name: rename(f.name, extOf(ff, f.name), suffix), blob, original: f });
+    } catch (e) {
+      if (files.length === 1) throw e;
+      failed.push(f.name);
+    }
     progress((i + 1) / files.length);
   }
+  if (!out.length) return { error: `None of the ${files.length} files could be opened as pictures.` };
   const after = out.reduce((a, x) => a + x.blob.size, 0);
-  const note = `${bytes(before)} → ${bytes(after)}`;
+  const note = `${bytes(before)} → ${bytes(after)}` + (failed.length ? ` · Skipped ${failed.length} that couldn't be opened: ${failed.slice(0, 5).join(", ")}${failed.length > 5 ? "…" : ""}` : "");
   return out.length === 1 ? { image: out[0].blob, name: out[0].name, note } : { files: out, zip, note };
 }
 const num = (v: unknown, d: number) => (Number.isFinite(+String(v)) && String(v) !== "" ? +String(v) : d);
 
 const im = (x: { slug: string; name: string; desc: string; opts?: Opt[]; fn: Fn; out?: Fmt; suffix?: string; featured?: boolean; keywords?: string; accept?: string; pdfTool?: string; noFmt?: boolean; dpi?: number }): KitTool => ({
   slug: x.slug, family: "images", name: x.name, desc: x.desc, input: "files", accept: x.accept ?? ACCEPT, featured: x.featured, keywords: x.keywords, pdfTool: x.pdfTool, live: true,
-  opts: [...(x.opts ?? []), ...(x.out || x.noFmt ? [] : [fmtOpt, qOpt])],
+  opts: withControls(x.opts ?? [], x.noFmt ? [] : x.out ? encControls("fmt", x.out) : [fmtOpt, ...encControls("fmt")]),
   run: ({ files, o, progress }) => each(files, o, x.fn, progress, x.out, x.suffix ?? "", `${x.slug}.zip`, x.dpi),
 });
 const raw = (x: Omit<KitTool, "family">): KitTool => ({ family: "images", ...x });
+// A tool's own options first; a format control it already has (its own Quality) isn't added twice.
+const withControls = (own0: Opt[], add: Opt[]) => [...own0, ...add.filter((a) => !own0.some((b) => b.key === a.key))];
 
 // What every converter offers besides quality: a size cap and, for formats
 // without transparency, the colour that fills see-through areas.
@@ -247,7 +254,7 @@ async function grabFrames(file: File): Promise<{ frames: ImageBitmap[]; delays: 
 
 export const IMAGE_TOOLS: KitTool[] = [
   // ---- Convert
-  im({ slug: "image-converter", name: "Image Converter", desc: "Convert between JPG, PNG, WebP, AVIF, GIF, BMP, ICO, HEIC, TIFF and SVG, in bulk, with a size cap", featured: true, noFmt: true, opts: [sel("to", "Convert to", [["png", "PNG"], ["jpeg", "JPG"], ["webp", "WebP"], ["avif", "AVIF (where supported)"], ["gif", "GIF"], ["bmp", "BMP"], ["ico", "ICO"]]), { ...rg("q", "Quality", 0.9, 0.1, 1, 0.01), when: { key: "to", is: ["jpeg", "webp", "avif"] } }, ...convOpts("when")], fn: (img, o) => convDraw(img, o, String(o.to)) }),
+  im({ slug: "image-converter", name: "Image Converter", desc: "Convert between JPG, PNG, WebP, AVIF, JPEG XL, GIF, BMP, TIFF, ICO, HEIC and SVG, in bulk, with a size cap", featured: true, noFmt: true, opts: [{ ...sel("to", "Convert to", IMAGE_FORMAT_IDS.map((f) => [f, IMAGE_FORMATS[f].label] as [string, string])), check: fmtCheck } as Opt, ...encControls("to"), ...convOpts("when")], fn: (img, o) => convDraw(img, o, String(o.to)) }),
   conv("jpg-to-png", "JPG", "png", ".jpg,.jpeg,.jfif,image/jpeg"),
   conv("png-to-jpg", "PNG", "jpeg", ".png,image/png", "; transparency becomes white"),
   conv("webp-to-png", "WebP", "png", ".webp,image/webp"),
@@ -267,14 +274,14 @@ export const IMAGE_TOOLS: KitTool[] = [
   conv("jpg-to-bmp", "JPG", "bmp", ".jpg,.jpeg,image/jpeg,image/*"),
   // ---- Resize, compress, crop
   im({ slug: "image-resizer", name: "Image Resizer", desc: "Resize by percent, width, height or exact size, many at once", featured: true, opts: sizeOpts, fn: resizeTo }),
-  im({ slug: "image-compressor", name: "Image Compressor", desc: "Smaller JPG, WebP and PNG files; MozJPEG for the best JPGs", featured: true, noFmt: true, opts: [sel("fmt", "Save as", [["jpeg", "JPG (MozJPEG)"], ["webp", "WebP"], ["same", "Same as original"], ["png", "PNG"]]), { ...rg("q", "Quality", 0.75, 0.1, 1, 0.01), when: { key: "fmt", is: ["jpeg", "webp", "same"] } }, nm("maxw", "Shrink if wider than (0 = keep)", 0, 0, 20000, 1, "px")], fn: (img, o) => (+o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img)) }),
-  raw({ slug: "compress-image-to-kb", name: "Compress Image to a Size (KB)", desc: "Hit an exact file size: 20 KB, 50 KB, 100 KB, 1 MB…", featured: true, input: "files", accept: ACCEPT, pdfTool: "exam-photo-resizer", keywords: "20kb 50kb 100kb target size", opts: [nm("kb", "Target size", 50, 2, 20000, 1, "KB"), sel("fmt", "Format", [["jpeg", "JPG"], ["webp", "WebP"]]), nm("maxw", "Max width first (0 = keep)", 0, 0, 20000, 1, "px")], run: async ({ files, o, progress }) => {
+  im({ slug: "image-compressor", name: "Image Compressor", desc: "Smaller JPG, WebP and PNG files; MozJPEG for the best JPGs", featured: true, noFmt: true, opts: [sel("fmt", "Save as", [["jpeg", "JPG (MozJPEG)"], ["webp", "WebP"], ["avif", "AVIF (smallest)"], ["jxl", "JPEG XL"], ["same", "Same as original"], ["png", "PNG (fewer colours, oxipng)"]]), ...encControls("fmt").map((x) => (x.key === "q" ? { ...x, default: 0.75 } as Opt : x.key === "e_colors" ? { ...x, default: "256" } as Opt : x)), nm("maxw", "Shrink if wider than (0 = keep)", 0, 0, 20000, 1, "px")], fn: (img, o) => (+o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img)) }),
+  raw({ slug: "compress-image-to-kb", name: "Compress Image to a Size (KB)", desc: "Hit an exact file size: 20 KB, 50 KB, 100 KB, 1 MB…", featured: true, input: "files", accept: ACCEPT, pdfTool: "exam-photo-resizer", keywords: "20kb 50kb 100kb target size", opts: [nm("kb", "Target size", 50, 2, 20000, 1, "KB"), sel("fmt", "Format", [["jpeg", "JPG"], ["webp", "WebP"], ["avif", "AVIF"], ["jxl", "JPEG XL"]]), nm("maxw", "Max width first (0 = keep)", 0, 0, 20000, 1, "px"), ...encControls("fmt").filter((x) => x.key !== "q" && x.key !== "e_kb" && x.key !== "e_lossless")], run: async ({ files, o, progress }) => {
     const out: { name: string; blob: Blob }[] = [], notes: string[] = [];
     for (let i = 0; i < files.length; i++) {
       const img = await decode(files[i]);
       const c = +o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img);
-      const r = await encodeUnder(c, o.fmt as "jpeg", +o.kb * 1024);
-      out.push({ name: rename(files[i].name, o.fmt === "webp" ? "webp" : "jpg"), blob: r.blob });
+      const r = await encodeUnder(c, o.fmt as Fmt, +o.kb * 1024, encFrom(o, files[i]));
+      out.push({ name: rename(files[i].name, extOf(o.fmt as Fmt)), blob: r.blob });
       // The smallest try can still be over: say so rather than pass it off as a hit.
       const miss = r.blob.size > +o.kb * 1024 ? ` (couldn't get under ${bytes(+o.kb * 1024)}: this is the smallest it goes; try a lower max width)` : "";
       notes.push(`${files[i].name}: ${bytes(r.blob.size)} at quality ${Math.round(r.quality * 100)}${r.scale < 1 ? `, scaled to ${Math.round(r.scale * 100)}%` : ""}${miss}`);
@@ -362,7 +369,7 @@ export const IMAGE_TOOLS: KitTool[] = [
     if (o.style === "double") { g.strokeStyle = String(o.c2); g.lineWidth = Math.max(1, b / 8); g.strokeRect(b / 2, b / 2, c.width - b, c.height - b); }
     return c;
   } }),
-  im({ slug: "rounded-corners", name: "Round Image Corners", desc: "Rounded corners, all four or just some, on a transparent or coloured background", opts: [rg("r", "Radius", 8, 0, 50, 0.5, "%"), sel("which", "Corners", [["all", "All four"], ["top", "Top two"], ["bottom", "Bottom two"], ["left", "Left two"], ["right", "Right two"], ["tl-br", "Top-left and bottom-right"]]), sel("bgk", "Outside the corners", [["clear", "Transparent"], ["color", "A colour"]]), { ...col("bg", "Colour", "#ffffff"), when: { key: "bgk", is: ["color"] } }, nm("bw", "Border", 0, 0, 200, 1, "px"), col("bc", "Border colour", "#111111"), { ...sel("fmt", "Save as", [["png", "PNG (keeps transparency)"], ["webp", "WebP (keeps transparency)"], ["jpeg", "JPG"]]), help: "JPG can't be see-through: corners are filled with the colour." }], noFmt: true, fn: (img, o) => {
+  im({ slug: "rounded-corners", name: "Round Image Corners", desc: "Rounded corners, all four or just some, on a transparent or coloured background", opts: [rg("r", "Radius", 8, 0, 50, 0.5, "%"), sel("which", "Corners", [["all", "All four"], ["top", "Top two"], ["bottom", "Bottom two"], ["left", "Left two"], ["right", "Right two"], ["tl-br", "Top-left and bottom-right"]]), sel("bgk", "Outside the corners", [["clear", "Transparent"], ["color", "A colour"]]), { ...col("bg", "Colour", "#ffffff"), when: { key: "bgk", is: ["color"] } }, nm("bw", "Border", 0, 0, 200, 1, "px"), col("bc", "Border colour", "#111111"), { ...imgFmt("Save as", "png")[0], help: "JPG can't be see-through: corners are filled with the colour." }, ...imgFmt("Save as", "png").slice(1)], noFmt: true, fn: (img, o) => {
     const W = img.width, H = img.height, r = (Math.min(W, H) * num(o.r, 8)) / 100, w = String(o.which);
     const on = { tl: /all|top|left|tl-br/.test(w), tr: /all|top|right/.test(w), br: /all|bottom|right|tl-br/.test(w), bl: /all|bottom|left/.test(w) };
     const path = (g: G, x: number, y: number, ww: number, hh: number, rr: number) => { const k = (b: boolean) => (b ? Math.min(rr, ww / 2, hh / 2) : 0); const [a, b2, c2, d2] = [k(on.tl), k(on.tr), k(on.br), k(on.bl)]; g.beginPath(); g.moveTo(x + a, y); g.lineTo(x + ww - b2, y); g.arcTo(x + ww, y, x + ww, y + b2, b2); g.lineTo(x + ww, y + hh - c2); g.arcTo(x + ww, y + hh, x + ww - c2, y + hh, c2); g.lineTo(x + d2, y + hh); g.arcTo(x, y + hh, x, y + hh - d2, d2); g.lineTo(x, y + a); g.arcTo(x, y, x + a, y, a); g.closePath(); };
@@ -478,7 +485,7 @@ export const IMAGE_TOOLS: KitTool[] = [
     const out = canvas(x1 - x0 + 1, y1 - y0 + 1); ctx(out).drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height); return out;
   } }),
   // ---- Combine, split, layout
-  raw({ slug: "combine-images", name: "Combine Images", desc: "Join images side by side or stacked, with gaps and alignment", featured: true, keywords: "merge stitch join images", input: "files", accept: ACCEPT, opts: [sel("dir", "Direction", [["h", "Side by side"], ["v", "Stacked"], ["g", "Grid"]]), { ...nm("cols", "Columns", 2, 1, 100), when: { key: "dir", is: ["g"] } }, sel("fitto", "Match", [["none", "Keep sizes"], ["h", "Same height (side by side, grid)"], ["w", "Same width (stacked)"]]), rg("gap", "Gap", 0, 0, 200, 1, "px"), col("bg", "Background", "#ffffff"), sel("fmt", "Save as", [["png", "PNG"], ["jpeg", "JPG"], ["webp", "WebP"]])], run: async ({ files, o }) => {
+  raw({ slug: "combine-images", name: "Combine Images", desc: "Join images side by side or stacked, with gaps and alignment", featured: true, keywords: "merge stitch join images", input: "files", accept: ACCEPT, opts: [sel("dir", "Direction", [["h", "Side by side"], ["v", "Stacked"], ["g", "Grid"]]), { ...nm("cols", "Columns", 2, 1, 100), when: { key: "dir", is: ["g"] } }, sel("fitto", "Match", [["none", "Keep sizes"], ["h", "Same height (side by side, grid)"], ["w", "Same width (stacked)"]]), rg("gap", "Gap", 0, 0, 200, 1, "px"), col("bg", "Background", "#ffffff"), ...imgFmt("Save as", "png")], run: async ({ files, o }) => {
     if (files.length < 2) return { error: "Add two or more images." };
     let imgs: Src[] = await Promise.all(files.map(decode));
     const h = o.dir === "h", gap = +o.gap;
@@ -493,14 +500,14 @@ export const IMAGE_TOOLS: KitTool[] = [
       const c = canvas(W, H), g = ctx(c); g.fillStyle = String(o.bg); g.fillRect(0, 0, W, H);
       let y = 0;
       rows.forEach((r, ri) => { let x = 0; r.forEach((i, k) => { g.drawImage(i, x + (cw[k] - i.width) / 2, y + (rh[ri] - i.height) / 2); x += cw[k] + gap; }); y += rh[ri] + gap; });
-      return { image: await encode(c, o.fmt as Fmt, 0.92), name: `combined.${extOf(o.fmt as Fmt)}` };
+      return { image: await encode(c, o.fmt as Fmt, num(o.q, 0.92), true, encFrom(o)), name: `combined.${extOf(o.fmt as Fmt)}` };
     }
     if (o.fitto === "h" || (o.fitto === "w")) { const tgt = o.fitto === "h" ? Math.min(...imgs.map((i) => i.height)) : Math.min(...imgs.map((i) => i.width)); imgs = imgs.map((i) => (o.fitto === "h" ? resample(i, (i.width * tgt) / i.height, tgt) : resample(i, tgt, (i.height * tgt) / i.width))); }
     const W = h ? imgs.reduce((a, i) => a + i.width, 0) + gap * (imgs.length - 1) : Math.max(...imgs.map((i) => i.width));
     const H = h ? Math.max(...imgs.map((i) => i.height)) : imgs.reduce((a, i) => a + i.height, 0) + gap * (imgs.length - 1);
     const c = canvas(W, H), g = ctx(c); g.fillStyle = String(o.bg); g.fillRect(0, 0, W, H);
     let p = 0; for (const i of imgs) { if (h) { g.drawImage(i, p, (H - i.height) / 2); p += i.width + gap; } else { g.drawImage(i, (W - i.width) / 2, p); p += i.height + gap; } }
-    return { image: await encode(c, o.fmt as Fmt, 0.92), name: `combined.${extOf(o.fmt as Fmt)}` };
+    return { image: await encode(c, o.fmt as Fmt, num(o.q, 0.92), true, encFrom(o)), name: `combined.${extOf(o.fmt as Fmt)}` };
   } }),
   raw({ slug: "photo-collage", name: "Photo Collage Maker", desc: "A neat grid collage from several photos", input: "files", accept: ACCEPT, opts: [nm("cols", "Columns (0 = auto)", 0, 0, 10), nm("cell", "Cell size", 600, 100, 2000, 1, "px"), own(sel("shape", "Cells", [["1:1", "Square"], ["4:5", "Portrait"], ["16:9", "Wide"]]), { kind: "text", placeholder: "W:H, like 3:2", default: "3:2" }), rg("gap", "Gap", 12, 0, 80, 1, "px"), rg("r", "Corner radius", 12, 0, 100, 1, "px"), col("bg", "Background", "#ffffff")], run: async ({ files, o }) => {
     if (!files.length) return { error: "Add photos." };
@@ -516,9 +523,9 @@ export const IMAGE_TOOLS: KitTool[] = [
     for (let i = 0; i < files.length; i++) { const im0 = await decode(files[i]), s = Math.min(T / im0.width, T / im0.height), w = im0.width * s, h = im0.height * s, x = gap + (i % cols) * (T + gap), y = gap + Math.floor(i / cols) * (T + lab + gap); g.drawImage(resample(im0, w, h), x + (T - w) / 2, y + (T - h) / 2); if (o.names) { let n = files[i].name; while (g.measureText(n).width > T && n.length > 4) n = n.slice(0, -4) + "…"; g.fillText(n, x + T / 2, y + T + 16); } progress((i + 1) / files.length); }
     return { image: await encode(c, "jpeg", 0.9), name: "contact-sheet.jpg" };
   } }),
-  raw({ slug: "split-image", name: "Split Image into Grid", desc: "Cut an image into tiles: Instagram grids, carousels, puzzles", featured: true, keywords: "instagram grid carousel tiles slice", input: "file", accept: ACCEPT, opts: [nm("cols", "Columns", 3, 1, 20), nm("rows", "Rows", 1, 1, 20), sel("fmt", "Save as", [["jpeg", "JPG"], ["png", "PNG"], ["webp", "WebP"]])], run: async ({ files, o }) => {
+  raw({ slug: "split-image", name: "Split Image into Grid", desc: "Cut an image into tiles: Instagram grids, carousels, puzzles", featured: true, keywords: "instagram grid carousel tiles slice", input: "file", accept: ACCEPT, opts: [nm("cols", "Columns", 3, 1, 20), nm("rows", "Rows", 1, 1, 20), ...imgFmt("Save as", "jpeg")], run: async ({ files, o }) => {
     const img = await decode(files[0]), cols = +o.cols, rows = +o.rows, tw = img.width / cols, th = img.height / rows, out: { name: string; blob: Blob }[] = [];
-    for (let r = 0; r < rows; r++) for (let c0 = 0; c0 < cols; c0++) { const c = canvas(tw, th); ctx(c).drawImage(img, c0 * tw, r * th, tw, th, 0, 0, c.width, c.height); out.push({ name: rename(files[0].name, extOf(o.fmt as Fmt), `-${r + 1}-${c0 + 1}`), blob: await encode(c, o.fmt as Fmt, 0.92) }); }
+    for (let r = 0; r < rows; r++) for (let c0 = 0; c0 < cols; c0++) { const c = canvas(tw, th); ctx(c).drawImage(img, c0 * tw, r * th, tw, th, 0, 0, c.width, c.height); out.push({ name: rename(files[0].name, extOf(o.fmt as Fmt), `-${r + 1}-${c0 + 1}`), blob: await encode(c, o.fmt as Fmt, num(o.q, 0.92), true, encFrom(o)) }); }
     return { files: out, zip: "tiles.zip", note: "Instagram grids post from the last tile to the first." };
   } }),
   raw({ slug: "sprite-sheet-generator", name: "Sprite Sheet Generator", desc: "Pack icons or frames into one sprite sheet, with CSS", input: "files", accept: ACCEPT, opts: [nm("cols", "Columns (0 = auto)", 0, 0, 50), nm("pad", "Padding", 2, 0, 50, 1, "px"), tx("prefix", "CSS class prefix", "sprite")], run: async ({ files, o }) => {
@@ -539,13 +546,13 @@ export const IMAGE_TOOLS: KitTool[] = [
     const blob = encodeGif(frames, { loop: +o.loop, dither: !!o.dither });
     return { image: blob, name: "animation.gif", note: `${frames.length} frames · ${bytes(blob.size)}` };
   } }),
-  raw({ slug: "gif-to-frames", name: "GIF to Frames", desc: "Split an animated GIF, WebP or APNG into frames: all of them, a range, or every few", input: "file", accept: ".gif,.webp,.png,.apng,image/gif,image/webp,image/apng", live: false, actionLabel: "Extract frames", opts: [sel("fmt", "Save frames as", [["png", "PNG (lossless)"], ["jpeg", "JPG"], ["webp", "WebP"]]), nm("from", "From frame", 1, 1, 100000), nm("to", "To frame (0 = last)", 0, 0, 100000), nm("step", "Keep every", 1, 1, 1000, 1, "frame(s)"), tog("sheet", "Also make one sprite sheet of them")], run: async ({ files, o, progress }) => {
+  raw({ slug: "gif-to-frames", name: "GIF to Frames", desc: "Split an animated GIF, WebP or APNG into frames: all of them, a range, or every few", input: "file", accept: ".gif,.webp,.png,.apng,image/gif,image/webp,image/apng", live: false, actionLabel: "Extract frames", opts: [...imgFmt("Save frames as", "png"), nm("from", "From frame", 1, 1, 100000), nm("to", "To frame (0 = last)", 0, 0, 100000), nm("step", "Keep every", 1, 1, 1000, 1, "frame(s)"), tog("sheet", "Also make one sprite sheet of them")], run: async ({ files, o, progress }) => {
     const { frames, delays, total } = await grabFrames(files[0]);
     const a = Math.max(1, num(o.from, 1)) - 1, b = Math.min(frames.length, num(o.to, 0) || frames.length), step = Math.max(1, num(o.step, 1));
     if (a >= b) return { error: `The file has ${frames.length} frame${frames.length === 1 ? "" : "s"}; “From” must be below “To”.` };
     const pick: number[] = []; for (let i = a; i < b; i += step) pick.push(i);
     const f = (o.fmt as Fmt) || "png", ext = f === "jpeg" ? "jpg" : f, out: { name: string; blob: Blob }[] = [];
-    for (let k = 0; k < pick.length; k++) { const i = pick[k]; out.push({ name: `frame-${String(i + 1).padStart(String(total).length < 3 ? 3 : String(total).length, "0")}.${ext}`, blob: await encode(draw(frames[i]), f, 0.92) }); progress((k + 1) / pick.length); }
+    for (let k = 0; k < pick.length; k++) { const i = pick[k]; out.push({ name: `frame-${String(i + 1).padStart(String(total).length < 3 ? 3 : String(total).length, "0")}.${ext}`, blob: await encode(draw(frames[i]), f, num(o.q, 0.92), true, encFrom(o)) }); progress((k + 1) / pick.length); }
     if (o.sheet && pick.length) { const w = frames[0].width, h = frames[0].height, cols = Math.ceil(Math.sqrt(pick.length)), rows = Math.ceil(pick.length / cols), scale = Math.min(1, 8192 / Math.max(cols * w, rows * h)); const c = canvas(Math.round(cols * w * scale), Math.round(rows * h * scale)), g = ctx(c); pick.forEach((i, k) => g.drawImage(frames[i], (k % cols) * w * scale, Math.floor(k / cols) * h * scale, w * scale, h * scale)); out.push({ name: `sprite-sheet-${cols}x${rows}.png`, blob: await encode(c, "png") }); }
     return { files: out, zip: "frames.zip", note: `${pick.length} of ${frames.length} frames, ${fmt(delays.reduce((x, y) => x + y, 0) / 1000, 2)} s in all${total > frames.length ? ` (the file has ${total}; only the first ${frames.length} fit in this device's memory)` : ""}` };
   } }),
@@ -597,11 +604,11 @@ export const IMAGE_TOOLS: KitTool[] = [
     const largest = Math.max(...extra, o.ios || o.macos || o.watchos ? 1024 : 0, o.android ? 512 : 0, o.adaptive ? 432 : 0);
     return { files: out, zip: "app-icons.zip", note: Math.min(img.width, img.height) < largest ? `Your image is smaller than ${largest} px; the largest icons will be soft.` : undefined };
   } }),
-  raw({ slug: "placeholder-image", name: "Placeholder Image Generator", desc: "Dummy images of any size with dimensions or your text", input: "none", opts: [nm("w", "Width", 1200, 1, 8000, 1, "px"), nm("h", "Height", 630, 1, 8000, 1, "px"), col("bg", "Background", "#e2e8f0"), col("fg", "Text", "#64748b"), tx("t", "Text (empty = size)", ""), sel("fmt", "Format", [["png", "PNG"], ["jpeg", "JPG"], ["webp", "WebP"], ["svg", "SVG"]])], run: async ({ o }) => {
+  raw({ slug: "placeholder-image", name: "Placeholder Image Generator", desc: "Dummy images of any size with dimensions or your text", input: "none", opts: [nm("w", "Width", 1200, 1, 8000, 1, "px"), nm("h", "Height", 630, 1, 8000, 1, "px"), col("bg", "Background", "#e2e8f0"), col("fg", "Text", "#64748b"), tx("t", "Text (empty = size)", ""), ...imgFmt("Format", "png", [["svg", "SVG"]])], run: async ({ o }) => {
     const w = +o.w, h = +o.h, t = String(o.t) || `${w} × ${h}`, fs = Math.max(10, Math.min(w, h) / 8);
     if (o.fmt === "svg") return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="100%" height="100%" fill="${o.bg}"/><text x="50%" y="50%" fill="${o.fg}" font-family="system-ui,sans-serif" font-size="${fs}" font-weight="600" text-anchor="middle" dominant-baseline="middle">${t.replace(/[<&>]/g, "")}</text></svg>`, name: `placeholder-${w}x${h}.svg` };
     const c = canvas(w, h), g = ctx(c); g.fillStyle = String(o.bg); g.fillRect(0, 0, w, h); g.fillStyle = String(o.fg); g.font = `600 ${fs}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, w / 2, h / 2);
-    return { image: await encode(c, o.fmt as Fmt, 0.9), name: `placeholder-${w}x${h}.${extOf(o.fmt as Fmt)}` };
+    return { image: await encode(c, o.fmt as Fmt, num(o.q, 0.92), true, encFrom(o)), name: `placeholder-${w}x${h}.${extOf(o.fmt as Fmt)}` };
   } }),
   // ---- Info and data
   raw({ slug: "image-info", name: "Image Info and Metadata", desc: "Dimensions, megapixels, DPI, colour, transparency and EXIF", input: "files", accept: ACCEPT, run: async ({ files }) => {
@@ -772,7 +779,7 @@ export const IMAGE_TOOLS: KitTool[] = [
     if (String(o.title)) { g.fillStyle = dark ? "#d1d5db" : "#4b5563"; g.font = `500 ${Math.round(bar * 0.42)}px ${FONT}`; g.textBaseline = "middle"; g.textAlign = o.os === "mac" ? "center" : "left"; g.fillText(String(o.title), o.os === "mac" ? pad + w / 2 : pad + bar * 0.5, cy); }
     return c;
   } }),
-  raw({ slug: "background-generator", name: "Background Generator", desc: "Gradient, mesh, dotted and wavy backgrounds as PNG or JPG, any size", keywords: "wallpaper background gradient desktop phone", input: "none", live: true, opts: [sel("kind", "Style", [["mesh", "Mesh gradient"], ["linear", "Linear gradient"], ["dots", "Dots"], ["waves", "Waves"], ["grain", "Grainy gradient"]]), own(sel("size", "Size", [["1920x1080", "Desktop 1920 × 1080"], ["2560x1440", "Desktop 2560 × 1440"], ["1170x2532", "Phone 1170 × 2532"], ["1500x500", "X / Twitter header"], ["1584x396", "LinkedIn banner"], ["1200x630", "Social card"]]), { kind: "text", placeholder: "W x H in px, like 1080x1080", default: "1080x1080" }), col("a", "Colour 1", "#a78bfa"), col("b", "Colour 2", "#f9a8d4"), col("c", "Colour 3", "#93c5fd"), nm("seed", "Variation", 1, 1, 999), sel("fmt", "Format", [["png", "PNG"], ["jpeg", "JPG"], ["webp", "WebP"]])], run: async ({ o }) => {
+  raw({ slug: "background-generator", name: "Background Generator", desc: "Gradient, mesh, dotted and wavy backgrounds as PNG or JPG, any size", keywords: "wallpaper background gradient desktop phone", input: "none", live: true, opts: [sel("kind", "Style", [["mesh", "Mesh gradient"], ["linear", "Linear gradient"], ["dots", "Dots"], ["waves", "Waves"], ["grain", "Grainy gradient"]]), own(sel("size", "Size", [["1920x1080", "Desktop 1920 × 1080"], ["2560x1440", "Desktop 2560 × 1440"], ["1170x2532", "Phone 1170 × 2532"], ["1500x500", "X / Twitter header"], ["1584x396", "LinkedIn banner"], ["1200x630", "Social card"]]), { kind: "text", placeholder: "W x H in px, like 1080x1080", default: "1080x1080" }), col("a", "Colour 1", "#a78bfa"), col("b", "Colour 2", "#f9a8d4"), col("c", "Colour 3", "#93c5fd"), nm("seed", "Variation", 1, 1, 999), ...imgFmt("Format", "png")], run: async ({ o }) => {
     const [w, h] = String(o.size).split(/[x×*]/i).map((v) => Math.min(16384, Math.max(1, Math.round(+v) || 1080))), c = canvas(w, h), g = ctx(c), cols = [String(o.a), String(o.b), String(o.c)];
     let s = +o.seed * 9301 + 49297; const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
     if (o.kind === "linear") { const gr = g.createLinearGradient(0, 0, w, h); cols.forEach((x, i) => gr.addColorStop(i / 2, x)); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
@@ -781,7 +788,7 @@ export const IMAGE_TOOLS: KitTool[] = [
     if (o.kind === "dots") { const gap = Math.round(Math.min(w, h) / 24); g.fillStyle = cols[1]; for (let y = gap / 2; y < h; y += gap) for (let x = gap / 2; x < w; x += gap) { g.beginPath(); g.arc(x, y, gap * 0.12 * (0.6 + rnd() * 0.8), 0, Math.PI * 2); g.fill(); } }
     if (o.kind === "waves") { for (let k = 0; k < 6; k++) { g.beginPath(); const base = h * (0.3 + k * 0.12), amp = h * (0.04 + rnd() * 0.05), f = (1 + rnd() * 2) * Math.PI * 2 / w, ph = rnd() * 10; g.moveTo(0, h); for (let x = 0; x <= w; x += 8) g.lineTo(x, base + Math.sin(x * f + ph) * amp); g.lineTo(w, h); g.closePath(); g.fillStyle = cols[1 + (k % 2)] + "55"; g.fill(); } }
     if (o.kind === "grain") { const p = pixels(c); for (let i = 0; i < p.data.length; i += 4) { const n = (rnd() - 0.5) * 36; p.data[i] += n; p.data[i + 1] += n; p.data[i + 2] += n; } put(c, p); }
-    return { image: await encode(c, o.fmt as Fmt, 0.92), name: `background-${w}x${h}.${extOf(o.fmt as Fmt)}`, note: `${w} × ${h}` };
+    return { image: await encode(c, o.fmt as Fmt, num(o.q, 0.92), true, encFrom(o)), name: `background-${w}x${h}.${extOf(o.fmt as Fmt)}`, note: `${w} × ${h}` };
   } }),
   raw({ slug: "text-favicon", name: "Text or Emoji Favicon", desc: "A favicon from letters or an emoji: ICO, PNGs and the HTML to paste", keywords: "letter favicon emoji icon generator", input: "none", live: true, opts: [tx("t", "Letters or emoji", "N"), col("bg", "Background", "#7c3aed"), col("fg", "Text colour", "#ffffff"), sel("shape", "Shape", [["round", "Rounded square"], ["circle", "Circle"], ["square", "Square"], ["none", "No background"]]), rg("size", "Text size", 62, 30, 95, 1, "%"), own(sel("weight", "Weight", [["800", "Heavy"], ["600", "Bold"], ["400", "Regular"]]), { kind: "number", min: 100, max: 900, step: 100, default: "700" })], run: async ({ o }) => {
     const t = [...String(o.t)].slice(0, 3).join("") || "N", N = 512, c = canvas(N, N), g = ctx(c);

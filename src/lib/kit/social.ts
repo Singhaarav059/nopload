@@ -1,5 +1,6 @@
 import { type KitTool, type Opt, type Vals, fmt, sel, tog, nm, rg, tx, ta, col, bytes, num, own } from "./types";
-import { canvas, ctx, decode, resample, encode, rename, roundRect, wrap, type Cv } from "./lib/img";
+import { canvas, ctx, decode, resample, encode, rename, roundRect, wrap, extOf, type Cv, type Fmt } from "./lib/img";
+import { encFrom, imgFmt } from "./fmtopts";
 import { qrSvg } from "./lib/qr";
 import { FANCY } from "./text";
 
@@ -43,7 +44,7 @@ async function fitTo(img: ImageBitmap | Cv, w: number, h: number, fit: string, b
   g.drawImage(resample(img, iw, ih), (w - iw) / 2, (h - ih) / 2);
   return c;
 }
-const fitOpts: Opt[] = [sel("fit", "Fit", [["cover", "Fill and crop"], ["blur", "Fit, blurred background"], ["color", "Fit, colour background"]]), { ...col("bg", "Background", "#ffffff"), when: { key: "fit", is: ["color"] } }, sel("fmt", "Save as", [["jpeg", "JPG"], ["png", "PNG"], ["webp", "WebP"]])];
+const fitOpts: Opt[] = [sel("fit", "Fit", [["cover", "Fill and crop"], ["blur", "Fit, blurred background"], ["color", "Fit, colour background"]]), { ...col("bg", "Background", "#ffffff"), when: { key: "fit", is: ["color"] } }, ...imgFmt("Save as", "jpeg")];
 
 const resizer = (slug: string, name: string, platform: string | null, featured = false): KitTool => ({
   slug, family: "social", name, featured, input: "files", accept: "image/*,.heic,.heif", live: true,
@@ -51,7 +52,7 @@ const resizer = (slug: string, name: string, platform: string | null, featured =
   opts: [own(sel("size", "Size", ALL.filter((a) => !platform || a[0].startsWith(platform)).map((a) => [a[0], a[1]] as [string, string])), { kind: "text", placeholder: "W x H in px, like 1080x1350", default: "1200x1500" }), ...fitOpts],
   run: async ({ files, o, progress }) => {
     const [w, h] = sizeOf(String(o.size)), out = [];
-    for (let i = 0; i < files.length; i++) { const img = await decode(files[i]); out.push({ name: rename(files[i].name, o.fmt === "jpeg" ? "jpg" : String(o.fmt), `-${w}x${h}`), blob: await encode(await fitTo(img, w, h, String(o.fit), String(o.bg)), o.fmt as "jpeg", 0.9) }); progress((i + 1) / files.length); }
+    for (let i = 0; i < files.length; i++) { const img = await decode(files[i]); out.push({ name: rename(files[i].name, extOf(o.fmt as Fmt), `-${w}x${h}`), blob: await encode(await fitTo(img, w, h, String(o.fit), String(o.bg)), o.fmt as Fmt, Number(o.q ?? 0.9), true, encFrom(o, files[i])) }); progress((i + 1) / files.length); }
     return out.length === 1 ? { image: out[0].blob, name: out[0].name, note: `${w} × ${h} · ${bytes(out[0].blob.size)}` } : { files: out, zip: "social.zip" };
   },
 });
