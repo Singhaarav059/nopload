@@ -29,7 +29,7 @@ const SUITES = [
 ];
 
 const server = await ensureServer();
-const R = recorder("existing");
+const R = recorder("existing", { onlyFile: false });
 for (const [name, cmd, minutes] of SUITES) {
   if ((only && !only.test(name)) || (skip && skip.test(name))) continue;
   await R.test("node", name, () => new Promise((resolve) => {

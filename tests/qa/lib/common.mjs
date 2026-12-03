@@ -40,7 +40,10 @@ export const save = (name, data) => writeFileSync(join(RESULTS, name), typeof da
 export const load = (name) => JSON.parse(readFileSync(join(RESULTS, name), "utf8"));
 
 // A tiny result recorder that prints PASS/FAIL/WARN lines like tests/e2e.
-export function recorder(suiteName) {
+// With --only, results go to <suite>-only.json, so a partial re-run doesn't
+// replace the full results (summarize.mjs ignores -only files). A suite that
+// uses --only to split itself in parts passes { onlyFile: false }.
+export function recorder(suiteName, { onlyFile = true } = {}) {
   const results = [];
   const rec = (r) => {
     results.push(r);
@@ -58,7 +61,7 @@ export function recorder(suiteName) {
     }
   };
   const finish = () => {
-    save(`${suiteName}.json`, results);
+    save(`${suiteName}${onlyFile && process.argv.includes("--only") ? "-only" : ""}.json`, results);
     const n = (k) => results.filter((r) => r.ok === k).length;
     console.log(`\n${suiteName}: ${n(true)} pass, ${n("warn")} warn, ${n(false)} fail, ${n("skip")} skip`);
     return n(false);

@@ -148,6 +148,9 @@ for (const engine of engines()) {
   });
 
   await t("world-clock: add Tokyo, plan +3 h", async (page) => {
+    // 45 seconds into a minute, where the offsets used to come out a minute short.
+    const t0 = Math.floor(Date.now() / 60000) * 60000 + 45000;
+    await page.clock.install({ time: t0 });
     await page.goto(base + "/en/world-clock");
     await hydrated(page, "world-clock");
     const s = scope(page, "world-clock");
@@ -156,10 +159,14 @@ for (const engine of engines()) {
     await page.waitForTimeout(300);
     const txt = await s.innerText();
     must(/Tokyo/.test(txt), "Tokyo not added");
-    // Tokyo is UTC+9 with no DST: its time must equal UTC+9.
-    const now = new Date(Date.now() + 9 * 3600e3);
-    const hh = String(now.getUTCHours()).padStart(2, "0");
-    must(new RegExp(`${hh}:\\d\\d`).test(txt.split("Tokyo")[1] ?? "") || txt.includes(`${+hh}:`), `Tokyo hour ${hh} not shown near its name`);
+    // Tokyo is UTC+9 with no DST: its time must equal UTC+9, in 24- or 12-hour form.
+    const now = new Date(t0 + 9 * 3600e3);
+    const h24 = now.getUTCHours(), h12 = h24 % 12 || 12, ap = h24 < 12 ? "AM" : "PM";
+    const after = txt.split("Tokyo").slice(1).join("Tokyo");
+    must(new RegExp(`\\b0?${h24}:\\d\\d|\\b0?${h12}:\\d\\d(:\\d\\d)? ?${ap}`).test(after), `Tokyo hour ${h24} (${h12} ${ap}) not shown near its name`);
+    // The offset is exact at any second of the minute (it read UTC+08:59 in the second half of each minute).
+    must(/UTC\+09:00/.test(after), `Tokyo offset shown as ${after.match(/UTC[^ ·]*/)?.[0]}`);
+    must(!/UTC[+−-]\d\d:(59|29|01|31)\b/.test(txt), `an offset a minute off: ${txt.match(/UTC[+−-]\d\d:(59|29|01|31)/)?.[0]}`);
     await s.getByLabel("Hours from now").fill("3");
     return "Tokyo added at UTC+9";
   });
