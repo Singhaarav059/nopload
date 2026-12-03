@@ -45,11 +45,18 @@ const resizer = (slug: string, name: string, platform: string | null, featured =
 });
 
 // X counts each URL as 23 characters and most emoji and CJK as 2.
+// Like twitter-text: a bare domain on a common gTLD is a link too, and a whole
+// emoji (skin tone, ZWJ family, flag) counts 2, not 2 per code point.
+const X_URL = /https?:\/\/\S+|(?<![\w@.\/-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|org|net|edu|gov|info|biz|dev|app|xyz|online|site|blog|shop|tech)\b(?:\/\S*)?/gi;
 function xLength(s: string) {
-  const urls = s.match(/https?:\/\/\S+/g) ?? [];
-  let t = s; for (const u of urls) t = t.replace(u, "");
+  const urls = s.match(X_URL) ?? [];
+  const t = s.replace(X_URL, "");
   let n = urls.length * 23;
-  for (const ch of t) { const k = ch.codePointAt(0)!; n += k <= 0x10ff || (k >= 0x2000 && k <= 0x200d) || (k >= 0x2010 && k <= 0x201f) || (k >= 0x2032 && k <= 0x2037) ? 1 : 2; }
+  const segs = (() => { try { return [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(t)].map((x) => x.segment); } catch { return [...t]; } })();
+  for (const g of segs) {
+    if (/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g) && g.codePointAt(0)! > 0x10ff) { n += 2; continue; }
+    for (const ch of g) { const k = ch.codePointAt(0)!; n += k <= 0x10ff || (k >= 0x2000 && k <= 0x200d) || (k >= 0x2010 && k <= 0x201f) || (k >= 0x2032 && k <= 0x2037) ? 1 : 2; }
+  }
   return n;
 }
 const graphemes = (s: string) => { try { return [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s)].length; } catch { return [...s].length; } };
@@ -121,7 +128,9 @@ export const SOCIAL_TOOLS: KitTool[] = [
     return { parts: [{ stats: [["Hashtags", tags.length], ["Instagram allows", "30 per post (3–5 work best)"], ["X", "1–2 per post"]] }, tags.join(o.sep === "line" ? "\n" : " ")] };
   } }),
   so({ slug: "hashtag-counter", name: "Hashtag and Mention Counter", desc: "Count and list hashtags, mentions, links and emoji in a post", sample: "Loving the new #PDF tools from @nopload 🎉 #privacy #NoUpload https://nopload.com", run: ({ text }) => {
-    const tags = text.match(/#[\p{L}\p{N}_]+/gu) ?? [], ments = text.match(/@[\w.]+/g) ?? [], links = text.match(/https?:\/\/\S+/g) ?? [], emo = text.match(/\p{Extended_Pictographic}/gu) ?? [];
+    // Links go first, so a URL's #fragment isn't a hashtag; an email's @ (a word character before it) isn't a mention.
+    const bare = text.replace(/https?:\/\/\S+/g, " ");
+    const tags = bare.match(/(?<![\p{L}\p{N}_&])#[\p{L}\p{N}_]+/gu) ?? [], ments = bare.match(/(?<![\w.+-])@\w(?:[\w.]*\w)?/g) ?? [], links = text.match(/https?:\/\/\S+/g) ?? [], emo = text.match(/\p{Extended_Pictographic}/gu) ?? [];
     return { parts: [{ stats: [["Hashtags", tags.length], ["Mentions", ments.length], ["Links", links.length], ["Emoji", emo.length], ["Characters", graphemes(text)], ["Words", text.split(/\s+/).filter(Boolean).length]] }, [tags.join(" "), ments.join(" "), links.join("\n")].filter(Boolean).join("\n\n")] };
   } }),
   so({ slug: "emoji-remover", name: "Emoji Remover", desc: "Strip emoji from text, or keep only the emoji", sample: "Great day 🌞 at the beach 🏖️ with friends 👨‍👩‍👧!", opts: [sel("mode", "Mode", [["remove", "Remove emoji"], ["keep", "Keep only emoji"]])], run: ({ text, o }) => { // Symbols that are text by default (©, ®, ™, ‼) only count as emoji with the emoji variation selector.

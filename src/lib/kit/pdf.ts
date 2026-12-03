@@ -36,8 +36,12 @@ function shown(pg: Pg) {
 }
 async function load(f: File): Promise<PdfDoc> {
   const { PDFDocument } = await lib();
-  try { return await PDFDocument.load(await f.arrayBuffer(), { ignoreEncryption: false, updateMetadata: false }); }
+  let doc: PdfDoc;
+  try { doc = await PDFDocument.load(await f.arrayBuffer(), { ignoreEncryption: false, updateMetadata: false }); }
   catch (e) { if (/encrypt/i.test(String(e))) throw new Error("This PDF is password-protected. Unlock it first with Unlock PDF."); throw new Error(`Couldn't read this PDF: ${(e as Error).message}`); }
+  // Every tool here works on pages; a PDF without any would crash them one by one.
+  if (!doc.getPageCount()) throw new Error("This PDF has no pages.");
+  return doc;
 }
 const save = async (doc: PdfDoc, name: string, note?: string): Promise<Out> => { const b = await doc.save(); return { pdf: new Blob([b as BlobPart], { type: "application/pdf" }), name, note: note ?? bytes(b.length) }; };
 

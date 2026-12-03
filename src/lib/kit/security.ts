@@ -10,6 +10,7 @@ const s = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool,
 const rand = (n: number) => { const lim = Math.floor(0x100000000 / n) * n; const a = new Uint32Array(1); do crypto.getRandomValues(a); while (a[0] >= lim); return a[0] % n; };
 const SETS = { lower: "abcdefghijklmnopqrstuvwxyz", upper: "ABCDEFGHIJKLMNOPQRSTUVWXYZ", digits: "0123456789", symbols: "!@#$%^&*()-_=+[]{};:,.<>?/~" };
 const AMBIG = /[Il1O0o|`'"]/g;
+const luhn = (s0: string) => { let sum = 0; [...s0.replace(/\D/g, "")].reverse().forEach((c, i) => { let x = +c; if (i % 2) { x *= 2; if (x > 9) x -= 9; } sum += x; }); return sum % 10 === 0; };
 const entropyNote = (bits: number) => bits < 40 ? "Weak" : bits < 60 ? "Fair" : bits < 80 ? "Strong" : bits < 128 ? "Very strong" : "Overkill (great)";
 const crackTime = (bits: number) => { const sec = 2 ** bits / 1e10; return sec < 1 ? "instantly" : sec < 60 ? `${Math.round(sec)} seconds` : sec < 3600 ? `${Math.round(sec / 60)} minutes` : sec < 86400 ? `${Math.round(sec / 3600)} hours` : sec < 86400 * 365 ? `${Math.round(sec / 86400)} days` : sec < 86400 * 365 * 1e6 ? `${fmt(sec / (86400 * 365), 0)} years` : "longer than the universe has existed"; };
 
@@ -146,13 +147,15 @@ export const SECURITY_TOOLS: KitTool[] = [
   } }),
   s({ slug: "text-redactor", name: "Text Redactor", desc: "Black out emails, phone numbers, cards, IDs and names you list", input: "text", sample: "Hi, I'm Ada Lovelace (ada@example.com, +44 20 7946 0958).\nCard 4111 1111 1111 1111, PAN ABCDE1234F, Aadhaar 2345 6789 0123.\nServer 192.168.1.20", opts: [tog("email", "Emails", true), tog("phone", "Phone numbers", true), tog("card", "Card numbers", true), tog("ids", "PAN, Aadhaar, SSN", true), tog("ip", "IP addresses", true), tx("names", "Names or words (comma separated)", "Ada Lovelace"), sel("style", "Replace with", [["block", "█████"], ["label", "[REDACTED]"], ["type", "[EMAIL], [PHONE]…"]])], run: ({ text, o }) => {
     let t = text, n = 0;
-    const rep = (re: RegExp, label: string) => { t = t.replace(re, (m) => { n++; return o.style === "block" ? "█".repeat(Math.min(12, m.length)) : o.style === "type" ? `[${label}]` : "[REDACTED]"; }); };
+    const rep = (re: RegExp, label: string, keep?: (m: string) => boolean) => { t = t.replace(re, (m) => { if (keep?.(m)) return m; n++; return o.style === "block" ? "█".repeat(Math.min(12, m.length)) : o.style === "type" ? `[${label}]` : "[REDACTED]"; }); };
     for (const w of String(o.names).split(",").map((x) => x.trim()).filter(Boolean)) rep(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "NAME");
     if (o.email) rep(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "EMAIL");
-    if (o.card) rep(/\b(?:\d[ -]?){13,19}\b/g, "CARD");
-    if (o.ids) { rep(/\b[A-Z]{5}\d{4}[A-Z]\b/g, "PAN"); rep(/\b\d{4}\s?\d{4}\s?\d{4}\b/g, "AADHAAR"); rep(/\b\d{3}-\d{2}-\d{4}\b/g, "SSN"); }
+    // Real card numbers pass the Luhn check; other long numbers (timestamps, references) stay.
+    if (o.card) rep(/\b(?:\d[ -]?){13,19}\b/g, "CARD", (m) => !luhn(m));
+    if (o.ids) { rep(/\b[A-Z]{5}\d{4}[A-Z]\b/g, "PAN"); rep(/\b[2-9]\d{3}\s?\d{4}\s?\d{4}\b/g, "AADHAAR") /* Aadhaar never starts with 0 or 1 */; rep(/\b\d{3}-\d{2}-\d{4}\b/g, "SSN"); }
     if (o.ip) rep(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "IP");
-    if (o.phone) rep(/(?:\+\d{1,3}[\s.-]?)?(?:\(\d{1,4}\)[\s.-]?)?\d{2,5}[\s.-]?\d{3,4}[\s.-]?\d{3,4}\b/g, "PHONE");
+    // A bare run of digits is a phone number only at 10–12 digits; 8-digit dates and amounts stay.
+    if (o.phone) rep(/(?<![\d.])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{1,4}\)[\s.-]?)?\d{2,5}[\s.-]?\d{3,4}[\s.-]?\d{3,4}\b/g, "PHONE", (m) => /^\d+$/.test(m) && (m.length < 10 || m.length > 12));
     return { parts: [{ stats: [["Redactions", n]] }, t] };
   } }),
   s({ slug: "jwt-inspect", name: "Token Inspector", desc: "Check a JWT's claims and expiry before using it", input: "text", sample: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMiLCJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3MDAwMDAwMDAsImV4cCI6MTcwMDAwMzYwMH0.sig", run: ({ text }) => {
@@ -203,6 +206,14 @@ export const SECURITY_TOOLS: KitTool[] = [
   } }),
   s({ slug: "ssh-key-generator", name: "SSH Key Generator", desc: "Ed25519 or RSA keys in OpenSSH format, ready for ~/.ssh", live: false, opts: [sel("kind", "Type", [["ed25519", "Ed25519 (recommended)"], ["3072", "RSA 3072"], ["4096", "RSA 4096"]]), tx("comment", "Comment", "you@laptop")], run: async ({ o }) => { const k = await sshKey(String(o.kind), String(o.comment)); const fp = await fingerprint(k.pub); const base = o.kind === "ed25519" ? "id_ed25519" : "id_rsa"; return { parts: [{ stats: [["Fingerprint", fp]] }, { text: k.pub, name: `${base}.pub` }, { text: k.priv, name: base }] }; } }),
   s({ slug: "rsa-key-generator", name: "RSA Key Generator", desc: "RSA public and private keys (PKCS#8 / SPKI PEM)", live: false, opts: [sel("bits", "Size", [["2048", "2048"], ["3072", "3072"], ["4096", "4096"]]), sel("use", "Use", [["sign", "Signing (RSASSA)"], ["enc", "Encryption (RSA-OAEP)"]])], run: async ({ o }) => { const kp = (await crypto.subtle.generateKey(o.use === "enc" ? { name: "RSA-OAEP", modulusLength: +o.bits, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" } : { name: "RSASSA-PKCS1-v1_5", modulusLength: +o.bits, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, o.use === "enc" ? ["encrypt", "decrypt"] : ["sign", "verify"])) as CryptoKeyPair; return { parts: [{ text: pem("PUBLIC KEY", await crypto.subtle.exportKey("spki", kp.publicKey)), name: "public.pem" }, { text: pem("PRIVATE KEY", await crypto.subtle.exportKey("pkcs8", kp.privateKey)), name: "private.pem" }] }; } }),
-  s({ slug: "hmac-signature-verifier", name: "Webhook Signature Verifier", desc: "Check an HMAC-SHA256 webhook signature (Stripe, GitHub, Razorpay style)", input: "text", sample: '{"event":"payment.captured","amount":5000}', opts: [tx("secret", "Signing secret", "whsec_test"), tx("sig", "Signature header value", ""), sel("enc", "Signature encoding", [["hex", "Hex"], ["b64", "Base64"]])], run: async ({ text, o }) => { const m0 = await hmac("SHA-256", utf8(String(o.secret)), utf8(text)); const expect = o.enc === "hex" ? hex(m0) : b64(m0); const got = String(o.sig).replace(/^sha256=/, "").trim(); return { stats: [["Expected signature", expect], ["Match", got ? (got === expect ? "Yes ✓" : "No ✗") : "Paste a signature to compare"]] }; } }),
+  s({ slug: "hmac-signature-verifier", name: "Webhook Signature Verifier", desc: "Check an HMAC-SHA256 webhook signature (Stripe, GitHub, Razorpay style)", input: "text", sample: '{"event":"payment.captured","amount":5000}', opts: [tx("secret", "Signing secret", "whsec_test"), tx("sig", "Signature header value", ""), sel("enc", "Signature encoding", [["hex", "Hex"], ["b64", "Base64"]])], run: async ({ text, o }) => {
+    // Stripe sends "t=<time>,v1=<sig>[,v1=…]" and signs "<time>.<body>".
+    const raw = String(o.sig).trim(), t = raw.match(/(?:^|,)\s*t=(\d+)/)?.[1], v1 = [...raw.matchAll(/(?:^|,)\s*v1=([^,\s]+)/g)].map((x) => x[1]);
+    const m0 = await hmac("SHA-256", utf8(String(o.secret)), utf8(t && v1.length ? `${t}.${text}` : text)); const expect = o.enc === "hex" ? hex(m0) : b64(m0);
+    const got = t && v1.length ? v1 : raw ? [raw.replace(/^sha256=/i, "")] : [];
+    // Hex is case-insensitive (some senders upper-case it); Base64 is not.
+    const ok = got.some((g) => (o.enc === "hex" ? g.toLowerCase() : g) === expect);
+    return { stats: [["Expected signature", expect], ["Match", got.length ? (ok ? "Yes ✓" : "No ✗") : "Paste a signature to compare"]] };
+  } }),
   s({ slug: "luhn-checker", name: "Card Number Validator (Luhn)", desc: "Check a card or IMEI number's checksum and network, on this device", input: "text", sample: "4111 1111 1111 1111", run: ({ text }) => { const d0 = text.replace(/\D/g, ""); let sum = 0; [...d0].reverse().forEach((c, i) => { let x = +c; if (i % 2) { x *= 2; if (x > 9) x -= 9; } sum += x; }); const net = /^4/.test(d0) ? "Visa" : /^(5[1-5]|2[2-7])/.test(d0) ? "Mastercard" : /^3[47]/.test(d0) ? "American Express" : /^(60|65|81|82|508)/.test(d0) ? "RuPay / Discover" : /^35/.test(d0) ? "JCB" : /^3(0[0-5]|[68])/.test(d0) ? "Diners" : "Unknown"; return { stats: [["Checksum", d0.length > 1 && sum % 10 === 0 ? "Valid ✓" : "Invalid ✗"], ["Network", net], ["Digits", d0.length]], note: "Only the checksum is checked; nothing is sent anywhere." }; } }),
 ];

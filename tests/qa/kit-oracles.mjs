@@ -272,5 +272,28 @@ const EXTRA = {
   "image-resizer": [{ name: "AVIF in, same format out", spec: { files: ["photo.avif"] }, expect: (o) => (find(o, "image") || find(o, "files") ? true : `got ${o.kind}: ${o.error ?? ""}`) },
     { name: "50% of 640×480", spec: { files: ["photo.png"] }, expect: (o) => { const f = find(o, "files")?.files?.[0] ?? find(o, "image"); return f && f.w === 320 && f.h === 240 ? true : `got ${JSON.stringify(f).slice(0, 120)}`; } }],
   "png-to-ico": [{ name: "1×1 source", spec: { files: ["tiny.png"] }, expect: (o) => (o.kind === "error" || /ICO [1-9]/.test(JSON.stringify(o)) ? true : `got ${JSON.stringify(o).slice(0, 160)}`) }],
+  // security / business / social / utilities (calculator fixes)
+  "hmac-signature-verifier": [
+    { name: "Stripe t=,v1= header", spec: { text: '{"id":"evt_1"}', o: { secret: "whsec_test", enc: "hex", sig: `t=1700000000,v1=${createHmac("sha256", "whsec_test").update('1700000000.{"id":"evt_1"}').digest("hex")}` } }, expect: has("Match: Yes") },
+    { name: "upper-case hex matches", spec: { text: "body", o: { secret: "k", enc: "hex", sig: createHmac("sha256", "k").update("body").digest("hex").toUpperCase() } }, expect: has("Match: Yes") },
+    { name: "wrong signature fails", spec: { text: "body", o: { secret: "k", enc: "hex", sig: "t=1,v1=00ff" } }, expect: has("Match: No") },
+  ],
+  "text-redactor": [{ name: "dates and amounts survive, phones and cards don't", spec: { text: "Paid 12500000 on 20261203 at 1700000000000 ms. Call 9876543210 or +44 20 7946 0958. Card 4111 1111 1111 1111.", o: { names: "", style: "type" } }, expect: all(has("12500000", "20261203", "1700000000000", "Call [PHONE]", "or [PHONE]", "Card [CARD]"), lacks("9876543210", "4111")) }],
+  "payback-period": [{ name: "zero cash flow never pays back", spec: { o: { cost: 500000, cash: 0 } }, expect: all(lacks("Infinity", "NaN"), has(/never/i)) }],
+  "profit-margin": [{ name: "price 0 has no '—%'", spec: { o: { cost: 0, price: 0 } }, expect: lacks("—%", "NaN") }],
+  "percentage-calculator": [{ name: "A = 0 has no '—%'", spec: { o: { a: 0, b: 50 } }, expect: all(has("0% of 50: 0"), lacks("—%", "NaN")) }],
+  "percentage-change": [{ name: "from 0 has no '+—%'", spec: { o: { a: 0, b: 50 } }, expect: lacks("—%", "—×", "NaN") }],
+  "social-character-counter": [{ name: "emoji sequences count 2 each", spec: { text: "👍🏽👨‍👩‍👧🇮🇳" }, expect: has("X post | 6 |") },
+    { name: "bare domain is a 23-character link", spec: { text: "visit nopload.com" }, expect: has("X post | 29 |") }],
+  "hashtag-counter": [{ name: "emails and URL #fragments aren't counted", spec: { text: "mail ada@example.com, see https://ex.com/p#top #real @bob." }, expect: all(has("Hashtags: 1", "Mentions: 1", "@bob"), lacks("@example", "@bob.")) }],
+  "exponent-calculator": [{ name: "ordinal root", spec: { o: { b: 8, e: 3 } }, expect: all(has("3rd root of 8: 2"), lacks("3th")) }, { name: "square root", spec: { o: { b: 9, e: 2 } }, expect: all(has("2nd root of 9: 3"), lacks("2th")) }],
+  "modulo-calculator": [{ name: "decimals without float noise", spec: { o: { a: -1.1, b: 0.4 } }, expect: has("a mod b: 0.1", "Remainder (JS %): -0.3", "Quotient: -2", "Floor division: -3") }],
+  "week-number": [{ name: "day of year (run with TZ=Australia/Sydney)", spec: { o: { d: "2026-07-01" } }, expect: has("Day of year: 182") }],
+  "date-difference": [{ name: "weekdays follow 'include end day' (off)", spec: { o: { a: "2026-11-30", b: "2026-12-04", incl: false } }, expect: has("Days: 4", "Weekdays: 4") },
+    { name: "weekdays follow 'include end day' (on)", spec: { o: { a: "2026-11-30", b: "2026-12-04", incl: true } }, expect: has("Days: 5", "Weekdays: 5") }],
+  "working-days": [{ name: "holidays outside the range or at weekends aren't 'skipped'", spec: { o: { a: "2026-12-01", b: "2026-12-31", sat: false, hol: "2026-12-25\n2026-12-26\n2027-01-01" } }, expect: has("Working days: 22", "Holidays skipped: 1") }],
+  // The default is "now" on this device's clock (run with a TZ other than UTC to see the bug).
+  "iso-8601-formatter": [{ name: "default is now, not UTC read as local", spec: {}, expect: (o) => { const m = flat(o).match(/ISO 8601 \| (\S+)/); const d = m ? Math.abs(Date.parse(m[1]) - Date.now()) : NaN; return d < 3 * 6e4 ? true : `default ${m?.[1]} is ${Math.round(d / 6e4)} min from now`; } }],
+  "timezone-converter": [{ name: "default is now in the chosen zone", spec: {}, expect: (o) => { const m = flat(o).match(/UTC \| [^|\n]*?(\d\d):(\d\d)/); const n = new Date(), d = m ? Math.abs(((+m[1] * 60 + +m[2]) - (n.getUTCHours() * 60 + n.getUTCMinutes()) + 1440 + 720) % 1440 - 720) : NaN; return d <= 3 ? true : `UTC row ${m?.[0]} is ${d} min from now`; } }],
 };
 for (const [k, v] of Object.entries(EXTRA)) ORACLES[k] = [...(ORACLES[k] ?? []), ...v];

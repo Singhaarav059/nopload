@@ -1,0 +1,127 @@
+# Nopload QA report
+
+Pre-launch QA of every feature, on branch `claude/admiring-knuth-o5zu27` (cut from `combined` at dab5e50).
+
+Each round worked the same way: audit and test, fix what was found, then test again. This report is the state after the last round.
+
+- **Per-test tables** (every kit tool, custom screen, site check, main-tool case and repository suite, per browser): [qa/RESULTS.md](qa/RESULTS.md). It is generated from `tests/qa/.results/` by `node tests/qa/summarize.mjs`.
+- **How to run everything again**: see [How to re-run](#how-to-re-run) at the end.
+
+<!-- COUNTS -->
+
+## 1. Summary counts
+
+## 2. Per-feature results
+
+## 3. Bugs
+
+### Fixed in this branch
+
+Each fix has a regression test, named in the Evidence column.
+
+#### Main PDF tools
+
+| Severity | Fix | Where | Evidence |
+|---|---|---|---|
+| major | PDF to Word lost the words on short-text pages whose `/Rotate` disagrees with the text (for example an inherited Rotate 180). Such pages were taken for turned scans and inserted as pictures. Known failure P0-09. | `src/lib/pdf/word.ts` (turnedScan) | `test:robust` word odd-boxes.pdf |
+| major | PDF to Word drew page images at up to 64 MP with several copies, so a 200-inch scan used 1.1 GB. Crops also assumed the uncapped scale. Images now fit 16 MP and crop at the scale actually drawn. Known failure P1-09 (word). | `src/lib/pdf/word.ts`, `src/lib/pdf/common.ts` (renderPage `pixels`) | `test:robust` word huge-scan.pdf, `test:word` |
+| major | Accessible PDF: a typed language that isn't a BCP 47 tag (for example "Ünïcødé ✓ مرحبا 中文") produced an unreadable PDF. Invalid tags now fall back to the detected language, and valid tags are canonicalised (pt-br becomes pt-BR). | `src/lib/pdf/tag.ts` | `test:pdfua` "a language that isn't a tag…" |
+
+#### Kit tools
+
+| Severity | Fix | Where | Evidence |
+|---|---|---|---|
+| blocker | Cron helper: a step of 0 (`*/0`) froze the tab in an endless loop. | `src/lib/kit/developer.ts` cron | oracle cron-helper |
+| major | QR scanner only worked where `BarcodeDetector` exists (Chrome on Android, Mac and ChromeOS). Firefox, Safari, and Chrome on Windows and Linux got an error. jsQR now loads as a fallback. | `src/components/kit/custom/QrScanner.tsx` | kit-custom "qr-scanner: decode a QR image file" (Chromium and WebKit) |
+| major | HTTP client saved Authorization, Cookie, API-key and token values in localStorage history. Values are now blanked, including in older saved entries. | `src/components/kit/custom/HttpClient.tsx` | kit-custom "http-client: GET a mocked API…" |
+| major | Invoice, quote and receipt PDFs printed non-Latin names as "??". These scripts are now drawn with the bundled Noto fonts. | `src/lib/kit/business.ts` documentPdf | oracle invoice-generator "non-Latin customer name" |
+| major | Extract Images from PDF garbled Flate images that use PNG or TIFF predictors (Word, Ghostscript and scanners write these). | `src/lib/kit/pdf.ts` unpredictPng | oracle pdf-image-extractor "Flate image with PNG predictors" |
+| major | Bates numbering and date stamps landed sideways in the wrong corner on rotated pages. Split Pages in Half cut rotated pages the wrong way. | `src/lib/kit/pdf.ts` shown() | oracles bates-numbering, add-date-to-pdf, split-pdf-pages-in-half (Rotate 90) |
+| major | EXIF remover dropped the orientation, so portrait phone photos came out on their side. | `src/lib/kit/lib/exif.ts` stripJpeg | oracle exif-remover "keeps the orientation" |
+| major | Photo editor: rotate and flip erased the drawing. | `src/components/kit/custom/PhotoEditor.tsx` geo() | kit-custom "photo-editor: a drawing survives rotate" |
+| major | Keyboard tester trapped Tab and swallowed Enter/Space on buttons (WCAG 2.1.2). | `src/components/kit/custom/Keyboard.tsx` | site "keyboard tester doesn't trap Tab" |
+| major | Scientific calculator gave -2^2 = 4 (it is -4). Several calculators were also wrong or showed raw errors: EMI yearly schedule, amount in words (paise), add-days month overflow, date difference sign, random number with min > max, pace 4:60, GPA 10-point scale, average with thousands separators, divide by zero in modulo and fraction. | `src/lib/kit/utilities.ts` | oracles per tool |
+| minor | Developer formatters fixed: SQL formatter (tokens, strings, comments), CSS formatter (selectors), JS minifier (`//` inside strings), SQL minifier (strings), XML formatter (attribute escaping), JSON to XML (top-level array), JSON to TypeScript (array root), CSS minifier (`calc()`), JSON path (`$..`), Unicode decode (`\U0001F600`), JSON to SQL (leading-zero strings), base-36 numbers, semver pre-release, Unix timestamp day of year, UUID v7 and ULID order, YAML quoting (`#`, trailing colon). | `src/lib/kit/developer.ts`, `src/lib/kit/lib/yaml.ts` | oracles per tool |
+| minor | Text tools fixed: reverse text splits emoji, phone extraction misses "(020)", strip HTML double-decodes `&amp;lt;`, extract numbers treats hyphens as minus, find/replace whole-word misses accented letters, slug drops Cyrillic and Greek, text diff counts spaces as words, number parsing splits 1,234,567. | `src/lib/kit/text.ts`, `src/lib/kit/lib/csv.ts` | oracles per tool |
+| minor | Money shown with Indian grouping for every currency. Signature toggle ignored. YouTube timestamps "1H2M" gave NaN and chapters over an hour showed 62:03. Emoji remover left keycaps and flags behind. Password crack time showed "0 minutes". | `src/lib/kit/business.ts`, `social.ts`, `security.ts` | oracles per tool |
+| minor | Media and images fixed: audio and video trimmer and ringtone maker accepted a start past the end, audio info showed the decoder's sample rate instead of the file's, AVIF with "same format" threw, ICO from a source under 16 px was empty, pixelate wasn't a true average. | `src/lib/kit/media.ts`, `images.ts`, `lib/img.ts`, `ImageRedact.tsx` | oracles per tool, kit-custom "redact-image…" |
+| minor | Text Encoding Converter turned images into garbage "UTF-8". Base64 to File saved an empty file. Both now say what's wrong. | `src/lib/kit/files.ts`, `developer.ts` | oracles text-encoding-converter, base64-to-file |
+| minor | Stopwatch and timers: Space on a focused button triggered start/stop instead of pressing the button. | `src/components/kit/custom/Timers.tsx` | kit-custom "stopwatch: …Space presses the focused button" |
+| minor | Recorder: a refused microphone left the screen share running. | `src/components/kit/custom/Recorder.tsx` | code review (needs a real permission prompt) |
+| minor | CSV studio: delete-row buttons were hidden from the keyboard. HTML playground sample threw when its button was missing. | `CsvStudio.tsx`, `Playground.tsx` | kit-custom csv-studio, html-playground |
+| minor | Kit PDF tools gave a raw error on a PDF with no pages. They now say "This PDF has no pages." | `src/lib/kit/pdf.ts` load() | kit-direct edge inputs |
+
+#### Site-wide
+
+| Severity | Fix | Where | Evidence |
+|---|---|---|---|
+| major | The sitemap left out all 597 kit pages and the contact page. | `src/lib/seo.ts`, `src/app/sitemap.xml/*` | site "sitemap and robots", `test:seo` |
+| minor | The logo and language button had unclear accessible names. The English kit section on non-English homepages had no `lang="en"`. Kit result textarea and table had no label. The search box had low contrast. | `Header.tsx`, `Footer.tsx`, `KitWorkspace.tsx`, `KitSearch.tsx`, `src/app/[lang]/page.tsx` | site axe and keyboard checks |
+| minor | Kit pages had no OG image or Twitter card. Family pages had 40–50 character descriptions. The contact page had no description. | `src/app/[lang]/[slug]/page.tsx`, `contact/page.tsx` | site "SEO: titles, descriptions, canonicals, hreflang", `test:seo` |
+
+### Open, ranked
+
+## 4. Improvements by feature
+
+## 5. Against the competition
+
+Checked on 2026-12-03 against each competitor's own website. The family-by-family tool count against Jellykit is in [JELLYKIT-GAP.md](JELLYKIT-GAP.md).
+
+| | Nopload | Jellykit | iLovePDF | Smallpdf | PDF24 | Stirling-PDF | TinyWow |
+|---|---|---|---|---|---|---|---|
+| Tools | 51 PDF + 597 kit | 546 (61 PDF) | about 33 | 30–40 | about 125 | 50–100 | 200+ |
+| Where files go | Stay in the browser | Stay in the browser | Uploaded | Uploaded | Uploaded (Creator app is local) | Your own server or their cloud | Uploaded |
+| Free limits | None besides the device | None stated | Caps on file size and file count | Daily task limit | None (ads) | Credits for automation | Ads and CAPTCHAs |
+| UI languages | 32, with RTL | English | 26 | 24 | 43 | 40+ | Unverified |
+| Offline / install | PWA with file handlers and share target | Works offline once loaded | Paid desktop app | Apps | Windows app | Desktop app, Docker | No |
+| OCR, PAdES, PDF/A, PDF/UA | All four | None | OCR (advanced is paid), PDF/A, e-sign | OCR, e-sign | OCR, signing, PDF/A, PDF/UA check | All | OCR |
+
+### What this QA pass fixed that matters against competitors
+
+- **QR scanning in every browser.** Before, it only worked where `BarcodeDetector` exists. It now works in Firefox, Safari, and Chrome on Windows and Linux.
+- **Invoices in any script.** Indian, Chinese, Arabic and Cyrillic names used to print as "??". Business documents are a draw for Jellykit-style users.
+- **Rotated PDFs.** Stamps and page halves now land where the page is shown, and PDF to Word keeps the text on rotated pages.
+
+### Where Nopload is ahead
+
+- It is the only one that is both fully in the browser and deep:
+  - OCR in about 100 languages;
+  - PAdES signing and verification;
+  - PDF/A;
+  - PDF/UA tagging;
+  - true redaction;
+  - exact-size compression;
+  - AI that runs on the device.
+- **Against Jellykit**, the closest competitor:
+  - about 100 more tools;
+  - 32 languages instead of English only;
+  - installs as an app;
+  - "Drop anything" carries the dropped file into the tool you pick;
+  - a privacy chip that proves nothing was sent.
+- **No size or task limits and no paywall**, against iLovePDF, Smallpdf and TinyWow.
+
+### Gaps (ranked; suggestions in section 4)
+
+1. **No "request a signature".** iLovePDF and Smallpdf let you send a document for others to sign.
+2. **No API, CLI or automation integrations.** Stirling has REST and MCP; iLovePDF has iLoveAPI and Zapier.
+3. **No app-store or desktop presence.** iLovePDF, Smallpdf, PDF24 and Stirling all have native apps.
+4. **The kit is English only.** The PDF side has 32 languages, but the 597 kit tools don't.
+5. **Fewer UI languages than PDF24 (43) and Stirling (40+).**
+6. **No ready-made recipe bundles.** PDF24 has packs such as a job-application bundle.
+7. **Memory limits are not published.** Competitors state their size caps. Nopload depends on the device and gives no warning before a very large job.
+
+## 6. For limits session
+
+These findings are about which options a tool offers, its defaults or its caps. That area belongs to the limits session (branch `claude/peaceful-dijkstra-34dlu8`), so I left them alone.
+
+| Tool | Finding | Where |
+|---|---|---|
+| GST Calculator (India) | The slabs are 5/12/18/28/3/0.25 %. Since GST 2.0 (22 Sep 2025) the main slabs are 5 % and 18 %, plus 40 % for luxury and sin goods. 12 % and 28 % are gone for most goods, and 40 % is missing. | `src/lib/kit/business.ts:202` |
+| Commission Calculator | The description promises "flat or tiered", but there are no tier options, only one rate. | `src/lib/kit/business.ts:193` |
+| Early Payment and Late Fee | The annualised discount assumes a fixed 20-day window (`365 / 20`). The discount period and the net days should be options, as in 2/10 net 30. | `src/lib/kit/business.ts:205` |
+| Invoice, quote and receipt | The tax rate defaults to 18 % with a CGST + SGST split, which is India-specific, while the currency is selectable. A non-INR currency could default the split off. | `src/lib/kit/business.ts:163` |
+| Exponent Calculator | Very large exponents (e = 1e9) show "Infinity"; needs a cap or an overflow message. | `src/lib/kit/utilities.ts` (exponent) |
+| X character counter | Bare domains count as 23-character links only for a short list of common TLDs; twitter-text uses the full list. | `src/lib/kit/social.ts` (~48) |
+| Hashtag Generator and Formatter | A fixed 30-hashtag limit, which is Instagram's. Other platforms differ: X and LinkedIn suggest about 3–5, and TikTok counts characters. A per-platform limit option would fit. | `src/lib/kit/social.ts:125` |
+
+## How to re-run
