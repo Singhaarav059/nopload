@@ -16,7 +16,8 @@ export const pickFolder = (mode: "read" | "readwrite", id: string) => picker()!(
 
 // The PDFs in a folder and its subfolders, sorted by path, each named by its
 // path inside the folder ("2024/march.pdf"), at most `depth` folders deep.
-export async function listPdfs(dir: FileSystemDirectoryHandle, depth = 8): Promise<{ path: string; file: File }[]> {
+// Only PDFs: every step a workflow can start with takes PDFs.
+export async function listPdfs(dir: FileSystemDirectoryHandle, depth = 32): Promise<{ path: string; file: File }[]> {
   const out: { path: string; file: File }[] = [];
   const walk = async (d: FileSystemDirectoryHandle, prefix: string, left: number) => {
     for await (const entry of (d as DirHandle).values()) {

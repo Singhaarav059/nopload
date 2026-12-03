@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 50, Kept 2, Left 19, Not added (no new dependencies in this change) 4, Partly 6, — 56; C Already open 1, Done 135, Done for files 1, Left 5, Not added (no new dependencies in this change) 13, Partly 44, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 51, Kept 2, Left 18, Not added (no new dependencies in this change) 4, Partly 6, — 56; C Already open 1, Done 135, Done for files 1, Left 5, Not added (no new dependencies in this change) 13, Partly 44, — 115.
 
 ## What changed for every tool
 
@@ -173,7 +173,7 @@ thumbnails) does **not** go through `fitScale`.
 | Bookmarks (auto) | src/lib/pdf/structure.ts:132 | Heading depth is clamped to 1–6 (UI allows 1–3, tools.ts:475). | HTML heading levels. | RELAX | Raise the UI max to 6 to match the processing clamp. | Done: UI 1–6 |
 | Bookmarks (auto) | src/lib/pdf/structure.ts:156 | Bookmark titles are cut to 200 chars. | Readability. | KEEP | Fine. | — |
 | Workflows | src/components/Workflows.tsx:288 | Merge can only be the **first** step. | Merge turns N files into one; later steps are per-file. | KEEP | Pipeline semantics. | — |
-| Workflows (folder) | src/lib/folder.ts:19,25 | Folder input only picks up `.pdf` files, at most 8 subfolders deep. | The first step is PDF-only (most chainable tools). | RELAX | Filter by the first step's `tool.accept` instead of `/\.pdf$/`; depth 32. | Left: other types need per-step routing in workflows |
+| Workflows (folder) | src/lib/folder.ts:19,25 | Folder input only picks up `.pdf` files, at most 8 subfolders deep. | The first step is PDF-only (most chainable tools). | RELAX | Filter by the first step's `tool.accept` instead of `/\.pdf$/`; depth 32. | Done: 32 folders deep; the filter stays .pdf because every step a workflow can start with takes PDFs |
 | Workflows (link) | src/lib/recipe.ts:14 | A shared recipe link over 8000 base64 chars is rejected as "bad"; the name is cut to 80 chars. | Rejects links this page did not make. | RELAX | Raise to 32,000 (URL fragments in all browsers handle that). Optionally deflate the JSON with `fflate` (already a dependency). | Done: 64,000 |
 | Workflows (link) | src/lib/recipe.ts:20-22 | Links carry only plain options: no files, images (watermark image) or passwords. | Privacy by design. | KEEP | Correct. | — |
 
