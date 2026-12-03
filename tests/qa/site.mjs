@@ -277,7 +277,7 @@ for (const engine of engines()) {
     for (const p of ["/en/json-formatter", "/en/merge-pdf", "/en/word-counter"]) {
       try {
         await page.goto(base + p, { waitUntil: "load", timeout: 15000 });
-        res[p] = (await page.locator("h1").first().innerText({ timeout: 5000 })).replace(/\s+/g, " ").slice(0, 30);
+        res[p] = (await page.locator("h1").first().innerText({ timeout: 5000 })).replace(/\s+/g, " ").slice(0, 30) + (new URL(page.url()).pathname !== p ? ` (at ${new URL(page.url()).pathname})` : "");
       } catch (e) { res[p] = "FAILED " + e.message.split("\n")[0].slice(0, 60); }
     }
     // A tool still works offline.
@@ -291,7 +291,7 @@ for (const engine of engines()) {
     await ctx.setOffline(false);
     const failed = Object.entries(res).filter(([, v]) => /FAILED/.test(v));
     const home = Object.entries(res).filter(([, v]) => /^Every PDF tool/.test(v)).map(([p]) => p);
-    if (!failed.length && home.length) return { ok: "warn", detail: `${JSON.stringify(res)}; ${works}; unvisited ${home.join(", ")} show the home page offline (by design: network-first with home fallback)` };
+    if (!failed.length && home.length) return { ok: "warn", detail: `${JSON.stringify(res)}; ${works}; unvisited ${home.join(", ")} go to the home page offline (by design: a page is kept once visited; one never opened redirects home)` };
     if (failed.length === 3) return { ok: false, detail: JSON.stringify(res) };
     return { ok: failed.length ? "warn" : true, detail: `${JSON.stringify(res)}; ${works}` };
   });
