@@ -626,7 +626,9 @@ function paperOf(name: string) {
 }
 const MARGINS: Record<string, number> = { none: 0, small: 12, large: 25 };
 
-export function htmlPage(html: string, o: { pageSize?: string; orientation?: string; margin?: string; screenWidth?: string }) {
+// Cookie banners, consent walls and chat bubbles a printout doesn't want.
+const OVERLAYS = ["cookie", "consent", "gdpr", "cmp-", "onetrust", "didomi", "usercentrics", "newsletter-popup", "intercom", "drift-", "crisp-", "hubspot-messages"];
+export function htmlPage(html: string, o: { pageSize?: string; orientation?: string; margin?: string; screenWidth?: string; hideOverlays?: boolean }) {
   const paper = paperOf(o.pageSize ?? "");
   const custom = !PAPER[o.pageSize ?? ""] && paper !== PAPER.a4;
   const landscape = !custom && o.orientation === "landscape";
@@ -638,6 +640,10 @@ export function htmlPage(html: string, o: { pageSize?: string; orientation?: str
   if (screen > 0) {
     const printable = (((landscape ? paper.h : paper.w) - 2 * margin) / 25.4) * 96;
     css += ` @media print { html { width: ${screen}px; zoom: ${(printable / screen).toFixed(4)}; } }`;
+  }
+  if (o.hideOverlays) {
+    const sel = OVERLAYS.flatMap((w) => [`[id*="${w}" i]`, `[class*="${w}" i]`]).join(", ");
+    css += ` ${sel} { display: none !important; } html, body { overflow: visible !important; }`;
   }
   return intoHead(html, `<style>${css}</style>`);
 }

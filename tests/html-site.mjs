@@ -186,6 +186,10 @@ await test("page size, orientation, margins and screen width", () => {
   eq(/@page \{ size: 100mm 150mm; margin: 7\.5mm; \}/.test(own), true, `custom @page: ${own.match(/@page[^}]*}/)?.[0]}`);
   eq(/width: 800px/.test(own), true, "custom screen width");
   eq(/size: legal portrait/.test(htmlPage("<p>x</p>", { pageSize: "legal" })), true, "legal");
+  // Cookie banners and chat bubbles are hidden when asked, and only then.
+  const hidden = htmlPage("<p>x</p>", { hideOverlays: true });
+  eq(/\[id\*="cookie" i\], \[class\*="cookie" i\]/.test(hidden) && /display: none !important/.test(hidden), true, "overlays hidden");
+  eq(/cookie/.test(htmlPage("<p>x</p>", { hideOverlays: false })), false, "left alone when off");
 });
 
 // The description is shared by the pages, the tool grid and the OG image. The
