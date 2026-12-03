@@ -45,7 +45,7 @@ if (kitUi) for (const b of [...new Set(kitUi.map((x) => x.browser))]) {
   line(`| Kit pages through the UI | ${b} | ${xs.filter((x) => x.ok === true).length} | ${xs.filter((x) => x.ok === "warn").length} | ${xs.filter((x) => x.ok === false).length} | ${xs.filter((x) => x.ok === "skip").length} |`);
 }
 const kd = {};
-for (const f of readdirSync(RESULTS).filter((f) => /^kit-direct-(chromium|webkit)(-oracles|-quick)?(-[\w]+)?\.json$/.test(f))) {
+for (const f of readdirSync(RESULTS).filter((f) => /^kit-direct-(chromium|webkit)(-oracles|-quick)?(-[\w]+)?\.json$/.test(f) && !/-(only|partial|tools)\.json$/.test(f))) {
   const [, b, mode = "", fam = ""] = f.match(/^kit-direct-(chromium|webkit)(-oracles|-quick)?(-[\w]+)?\.json$/);
   for (const r of read(f)) {
     const k = `${b}:${r.slug}`;

@@ -89,13 +89,25 @@ function tidy(x: Record<string, unknown>) {
   return x;
 }
 
-// JPEG without APP1–APP15 (EXIF, XMP, IPTC) and comments; keeps APP0 and ICC (APP2 ICC_PROFILE).
+// The orientation alone, as a 36-byte APP1 EXIF segment: dropping it would turn
+// portrait phone photos on their side.
+function orientationApp1(n: number): Uint8Array {
+  // marker, length 34, "Exif\0\0", big-endian TIFF header, one entry: 0x0112 SHORT ×1 = n, no next IFD.
+  return new Uint8Array([0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, n, 0, 0, 0, 0, 0, 0]);
+}
+
+// JPEG without APP1–APP15 (EXIF, XMP, IPTC) and comments; keeps APP0, ICC
+// (APP2 ICC_PROFILE) and the orientation.
 export function stripJpeg(buf: ArrayBuffer, keepIcc = true): Uint8Array {
   const b = new Uint8Array(buf), dv = new DataView(buf);
   const out: Uint8Array[] = [b.subarray(0, 2)];
+  let orient: Uint8Array | null = null;
+  try { const n = readExif(buf).Orientation; if (typeof n === "number" && n >= 2 && n <= 8) orient = orientationApp1(n); } catch { /* unreadable EXIF: nothing to keep */ }
   let o = 2;
   while (o + 4 <= b.length) {
     const marker = dv.getUint16(o);
+    // After JFIF's APP0, which has to come first.
+    if (orient && marker !== 0xffe0) { out.push(orient); orient = null; }
     if (marker === 0xffda) { out.push(b.subarray(o)); break; }
     const len = dv.getUint16(o + 2);
     const isIcc = marker === 0xffe2 && String.fromCharCode(...b.subarray(o + 4, o + 15)) === "ICC_PROFILE";

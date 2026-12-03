@@ -27,7 +27,8 @@ import { defaultFiles } from "./lib/kitplan.mjs";
 // test recording. A clear message is the right answer for these.
 const NEEDS_INPUT = /^(encrypt-file|encrypt-text|decrypt-text|xml-validator|ringtone-maker)$/;
 const only = arg("only") ? new RegExp(arg("only")) : null;
-const suffix = arg("family") ? `-${arg("family").replace(/\W+/g, "_")}` : "";
+// A targeted run (--only) writes its own file, so it never replaces a full run's.
+const suffix = only ? "-only" : arg("family") ? `-${arg("family").replace(/\W+/g, "_")}` : "";
 const family = arg("family") ? new RegExp(`^(${arg("family")})$`) : null; // e.g. --family media|images
 const quick = process.argv.includes("--quick");
 const oraclesOnly = process.argv.includes("--oracles"); // defaults + known answers only

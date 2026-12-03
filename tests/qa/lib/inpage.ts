@@ -5,6 +5,7 @@
 import { KIT } from "@/lib/kit";
 import type { Out, Vals } from "@/lib/kit/types";
 import { PDFDocument } from "pdf-lib";
+import { readExif } from "@/lib/kit/lib/exif";
 
 type Spec = { text?: string; text2?: string; files?: string[]; o?: Vals; full?: boolean };
 
@@ -86,6 +87,8 @@ async function describeBlob(blob: Blob, name: string) {
       } else {
         Object.assign(d, await decodeImage(blob));
         if (!d.w || !d.h) d.problem = "image decodes to 0×0";
+        // Which metadata survived, for the EXIF tools' oracles.
+        if (blob.type === "image/jpeg" || /^jpe?g$/.test(ext)) { const x = readExif(await blob.arrayBuffer()); d.exif = Object.entries(x).filter(([k]) => /Orientation|GPS|Make|Model|DateTime/.test(k)).map(([k, v]) => `${k}=${v}`).join(" ") || "none"; }
       }
     } else if (/^audio\//.test(blob.type) || /^(wav|mp3|ogg|m4a|flac|opus)$/.test(ext)) {
       Object.assign(d, await decodeAudio(blob));
