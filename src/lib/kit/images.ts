@@ -1,4 +1,4 @@
-import { type KitTool, type Opt, type Out, type Vals, type Failure, why, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, own, ratioOf } from "./types";
+import { type KitTool, type Opt, type Out, type Vals, type Failure, type Ctx, why, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, own, ratioOf } from "./types";
 import { IMAGE_FORMATS, IMAGE_FORMAT_IDS, type ImageFormatId } from "../formats";
 import { fmtOpt, fmtCheck, encControls, encFrom, imgFmt } from "./fmtopts";
 import { type Fmt, type Cv, type G, canvas, ctx, decode, draw, resample, encode, encodeUnder, extOf, rename, mimeOf, ico, pixels, put, convolve, roundRect, wrap, hexRgb } from "./lib/img";
@@ -22,13 +22,16 @@ const outFmt = (o: Vals, f: File, fixed?: Fmt): Fmt => {
   return m;
 };
 
-async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => void, fixed?: Fmt, suffix = "", zip = "images.zip", dpi = 0): Promise<Out> {
+async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => void, fixed?: Fmt, suffix = "", zip = "images.zip", dpi = 0, c: Pick<Ctx, "signal" | "onFile"> = {}): Promise<Out> {
   if (!files.length) return { error: "Add an image." };
   const out: { name: string; blob: Blob; original: Blob }[] = [];
   const failed: Failure[] = [];
   let before = 0;
+  let stopped = 0;
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
+    if (c.signal?.aborted) { stopped = files.length - i; break; }
+    c.onFile?.(f, { state: "working" });
     // One picture that won't open doesn't stop the rest: it's named in the note instead.
     try {
       const img = await decode(f);
@@ -40,15 +43,17 @@ async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => voi
       if (dpi && (ff === "jpeg" || ff === "png")) blob = new Blob([writeDpi(new Uint8Array(await blob.arrayBuffer()), dpi) as BlobPart], { type: blob.type });
       before += f.size;
       out.push({ name: rename(f.name, extOf(ff, f.name), suffix), blob, original: f });
+      c.onFile?.(f, { state: "done", outputs: 1 });
     } catch (e) {
       if (files.length === 1) throw e;
       failed.push({ name: f.name, error: why(e, "couldn't be opened as a picture") });
+      c.onFile?.(f, { state: "failed", error: failed[failed.length - 1].error });
     }
     progress((i + 1) / files.length);
   }
-  if (!out.length) return { error: `None of the ${files.length} files could be opened as pictures.`, failed };
+  if (!out.length) return { error: stopped ? "Stopped before any file was done." : `None of the ${files.length} files could be opened as pictures.`, failed };
   const after = out.reduce((a, x) => a + x.blob.size, 0);
-  const note = `${bytes(before)} → ${bytes(after)}` + (failed.length ? ` · Skipped ${failed.length} that couldn't be opened: ${failed.slice(0, 5).map((x) => x.name).join(", ")}${failed.length > 5 ? "…" : ""}` : "");
+  const note = `${bytes(before)} → ${bytes(after)}` + (failed.length ? ` · Skipped ${failed.length} that couldn't be opened: ${failed.slice(0, 5).map((x) => x.name).join(", ")}${failed.length > 5 ? "…" : ""}` : "") + (stopped ? ` · Stopped: ${stopped} not done` : "");
   // Several files in: a gallery even when one came out, so the ones that failed can be retried.
   return files.length === 1 ? { image: out[0].blob, name: out[0].name, note } : { files: out, zip, note, failed };
 }
@@ -57,7 +62,7 @@ const num = (v: unknown, d: number) => (Number.isFinite(+String(v)) && String(v)
 const im = (x: { slug: string; name: string; desc: string; opts?: Opt[]; fn: Fn; out?: Fmt; suffix?: string; featured?: boolean; keywords?: string; accept?: string; pdfTool?: string; noFmt?: boolean; dpi?: number }): KitTool => ({
   slug: x.slug, family: "images", name: x.name, desc: x.desc, input: "files", accept: x.accept ?? ACCEPT, featured: x.featured, keywords: x.keywords, pdfTool: x.pdfTool, live: true, perFile: true,
   opts: withControls(x.opts ?? [], x.noFmt ? [] : x.out ? encControls("fmt", x.out) : [fmtOpt, ...encControls("fmt")]),
-  run: ({ files, o, progress }) => each(files, o, x.fn, progress, x.out, x.suffix ?? "", `${x.slug}.zip`, x.dpi),
+  run: ({ files, o, progress, signal, onFile }) => each(files, o, x.fn, progress, x.out, x.suffix ?? "", `${x.slug}.zip`, x.dpi, { signal, onFile }),
 });
 const raw = (x: Omit<KitTool, "family">): KitTool => ({ family: "images", ...x });
 // A tool's own options first; a format control it already has (its own Quality) isn't added twice.
@@ -806,12 +811,12 @@ export const IMAGE_TOOLS: KitTool[] = [
 // The logo watermark needs the first file as the logo, so it gets its own run.
 const logoTool = IMAGE_TOOLS.find((t) => t.slug === "logo-watermark")!;
 logoTool.perFile = false; // the first file is the logo
-logoTool.run = async ({ files, o, progress }) => {
+logoTool.run = async ({ files, o, progress, signal, onFile }) => {
   if (files.length < 2) return { error: "Add your logo first, then the photos." };
   const logo = await decode(files[0]);
-  return each(files.slice(1), o, (img) => { const c = draw(img), g = ctx(c), w = (c.width * +o.size) / 100, h = (logo.height * w) / logo.width, [x, y] = place(String(o.pos), c.width, c.height, w, h, (c.width * +o.m) / 100); g.globalAlpha = +o.op; g.drawImage(resample(logo, w, h), x, y); return c; }, progress, undefined, "-logo", "watermarked.zip");
+  return each(files.slice(1), o, (img) => { const c = draw(img), g = ctx(c), w = (c.width * +o.size) / 100, h = (logo.height * w) / logo.width, [x, y] = place(String(o.pos), c.width, c.height, w, h, (c.width * +o.m) / 100); g.globalAlpha = +o.op; g.drawImage(resample(logo, w, h), x, y); return c; }, progress, undefined, "-logo", "watermarked.zip", 0, { signal, onFile });
 };
 
 // The image converter takes its format from "Convert to".
 const conv0 = IMAGE_TOOLS.find((t) => t.slug === "image-converter")!;
-conv0.run = ({ files, o, progress }) => each(files, o, (img) => convDraw(img, o, String(o.to)), progress, o.to as Fmt);
+conv0.run = ({ files, o, progress, signal, onFile }) => each(files, o, (img) => convDraw(img, o, String(o.to)), progress, o.to as Fmt, "", "images.zip", 0, { signal, onFile });

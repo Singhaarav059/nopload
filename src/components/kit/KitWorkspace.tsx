@@ -3,7 +3,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 const noop = () => () => {};
-import { Check, ClipboardPaste, Copy, Download, Loader2, Play, RotateCcw, X } from "lucide-react";
+import { Check, ClipboardPaste, Copy, Download, Loader2, Play, RotateCcw, Share2, X } from "lucide-react";
 import type { FamilyId, KitTool, Opt, Out, OutFile, Vals } from "@/lib/kit/types";
 import { bytes, runKitTool, typedRange } from "@/lib/kit/types";
 export { typedRange };
@@ -12,6 +12,7 @@ import { ToolObject } from "@/components/three/ToolObject";
 import { ResultGallery } from "@/components/ResultGallery";
 import { accepts, clearHandoff, peekHandoff } from "./handoff";
 import { Tray, trayId, type FileState } from "./Tray";
+import { HistoryButtons, Presets, ShortcutHelp, ShortcutList, useHistory, useShortcuts } from "./OptTools";
 
 // A family's tools, code and all, loaded when one of them opens.
 const LOADERS: Record<FamilyId, () => Promise<KitTool[]>> = {
@@ -91,6 +92,19 @@ function Generic({ tool }: { tool: KitTool }) {
   // Generators and file tools that are cheap run by themselves too.
   const auto = tool.live !== false && !(tool.input === "none" && tool.live === undefined);
 
+  // Stop: batch tools end after the file in hand and keep what's done; others are let go.
+  const ctl = useRef<AbortController | null>(null);
+  const [live, setLive] = useState<Record<string, FileState>>({});
+  const [eta, setEta] = useState<number | null>(null);
+  const [stopped, setStopped] = useState(false);
+  const stop = useCallback(() => {
+    if (!ctl.current) return;
+    ctl.current.abort();
+    setStopped(true);
+    const id = job.current;
+    // A tool that doesn't listen is let go after a moment; the last result stays.
+    setTimeout(() => { if (id === job.current) { job.current++; setBusy(false); } }, 800);
+  }, []);
   // firstOnly: try the settings on the first file before running them all.
   const [previewOf, setPreviewOf] = useState<string | null>(null);
   // Batch tools: while on, changes run on the first file only, until "Process all".
@@ -102,10 +116,27 @@ function Generic({ tool }: { tool: KitTool }) {
     const use = firstOnly === true ? files.slice(0, 1) : files;
     setPreviewOf(firstOnly === true ? files[0].name : null);
     const id = ++job.current;
+    ctl.current?.abort();
+    const c = new AbortController();
+    ctl.current = c;
     setBusy(true);
     setProgress(0);
+    setEta(null);
+    setLive({});
+    setStopped(false);
+    const t0 = performance.now();
     try {
-      const r = await runKitTool(tool, { text, text2, files: use, o, progress: (p) => id === job.current && setProgress(p) });
+      const r = await runKitTool(tool, {
+        text, text2, files: use, o, signal: c.signal,
+        progress: (p) => {
+          if (id !== job.current) return;
+          setProgress(p);
+          // Time left, once there's enough done to judge by.
+          const spent = performance.now() - t0;
+          setEta(p > 0.04 && p < 1 && spent > 1500 ? (spent * (1 - p)) / p / 1000 : null);
+        },
+        onFile: (f, st) => { if (id === job.current) setLive((m) => ({ ...m, [trayId(f)]: st })); },
+      });
       // One file in, several out: each comes from that file (for the {name} naming token).
       if (id === job.current) setOut(use.length === 1 && r && typeof r === "object" && "files" in r ? { ...r, files: r.files.map((f) => ({ from: use[0].name, ...f })) } : r);
     } catch (e) {
@@ -119,17 +150,18 @@ function Generic({ tool }: { tool: KitTool }) {
   const status = useMemo(() => {
     const st: Record<string, FileState> = {};
     if (!fileInput || !files.length) return st;
-    if (busy) { for (const f of files) st[trayId(f)] = { state: "working" }; return st; }
+    // While running: what the tool has said about each file; tools that don't say show all as working.
+    if (busy) { const told = Object.keys(live).length > 0; for (const f of files) st[trayId(f)] = live[trayId(f)] ?? (told ? { state: "waiting" } : { state: "working" }); return st; }
     if (!out || typeof out !== "object") return st;
     const failed = "failed" in out ? out.failed ?? [] : [];
     for (const f of files) {
       const bad = failed.find((x) => x.name === f.name);
       if (bad) { st[trayId(f)] = { state: "failed", error: bad.error }; continue; }
       if ("files" in out) { const n = out.files.filter((x) => x.original === f).length; if (n) st[trayId(f)] = { state: "done", outputs: n }; }
-      else if (files.length === 1 && !("error" in out)) st[trayId(f)] = { state: "done", outputs: 1 };
+      else if ((files.length === 1 || f.name === previewOf) && !("error" in out)) st[trayId(f)] = { state: "done", outputs: 1 };
     }
     return st;
-  }, [busy, out, files, fileInput]);
+  }, [busy, out, files, fileInput, live, previewOf]);
 
   // One failed file again, on its own; what it makes joins the results.
   async function retry(f: File) {
@@ -186,6 +218,8 @@ function Generic({ tool }: { tool: KitTool }) {
     </label>
   );
   const panel = visible.length > 0 || needsButton || !!firstToggle;
+  const hist = useHistory(o, setO);
+  const [keysOpen, setKeysOpen] = useShortcuts({ run: needsButton ? () => run(firstMode && !auto) : undefined, stop, h: hist, busy });
 
   return (
     <div data-kit-tool={tool.slug} className={`kw ${panel ? "kw-split" : ""}`}>
@@ -202,10 +236,17 @@ function Generic({ tool }: { tool: KitTool }) {
         {fileInput && <Tray tool={tool} files={files} setFiles={setFiles} status={status} onRetry={tool.input === "files" ? retry : undefined} />}
         {busy && progress > 0 && progress < 1 && <Working family={tool.family} />}
         {busy && progress > 0 && progress < 1 && (
-          <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-brand transition-[width]" style={{ width: `${progress * 100}%` }} /></div>
+          <div className="grid gap-1.5" data-kit-progress>
+            <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-brand transition-[width]" style={{ width: `${progress * 100}%` }} /></div>
+            <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted tabular">
+              <span>{Math.round(progress * 100)}%{eta !== null ? ` · about ${eta < 60 ? `${Math.max(1, Math.round(eta))} s` : `${Math.round(eta / 60)} min`} left` : ""}</span>
+              <button type="button" className="btn btn-sm ms-auto h-11 sm:h-9" onClick={stop} disabled={stopped} data-kit-stop>{stopped ? "Stopping…" : "Stop (Esc)"}</button>
+            </div>
+          </div>
         )}
         <section aria-live="polite" aria-busy={busy} className="kw-out min-w-0">
           {out != null && previewOf && !busy && <p className="mb-3 rounded-lg bg-surface-2 px-3 py-2 text-[13px] text-muted" data-kit-preview-note>Preview of the first file only ({previewOf}). When it looks right, press {firstMode ? `Process all ${files.length} files` : action}.</p>}
+          {stopped && !busy && <p className="mb-3 text-[13px] text-muted" role="status" data-kit-stopped>Stopped. {out && typeof out === "object" && "files" in out ? "The files done before stopping are below." : out ? "The result below is from before." : "Nothing was finished."}</p>}
           {out != null && <Result out={out} tool={tool} />}
           {out == null && fileInput && !files.length && <p className="kw-empty">{tool.emptyHint ?? `Add ${tool.input === "files" ? "files" : "a file"} to see the result here.`}</p>}
         </section>
@@ -215,9 +256,15 @@ function Generic({ tool }: { tool: KitTool }) {
           {visible.length > 0 && (
             <div className="kw-panel-head">
               <h2 className="kw-panel-title">Settings</h2>
-              {changed && <button type="button" className="kw-reset" onClick={() => setO(defaults(tool.opts))}><RotateCcw size={13} /> Reset</button>}
+              <span className="flex items-center">
+                {changed && <button type="button" className="kw-reset" onClick={() => setO(defaults(tool.opts))}><RotateCcw size={13} /> Reset</button>}
+                <HistoryButtons h={hist} />
+                <ShortcutHelp open={keysOpen} setOpen={setKeysOpen} />
+              </span>
             </div>
           )}
+          {keysOpen && <ShortcutList />}
+          {visible.length > 0 && <Presets slug={tool.slug} o={o} apply={(v) => setO((cur) => ({ ...cur, ...v }))} />}
           {visible.length > 0 && <Options opts={visible} o={o} setO={setO} slug={tool.slug} layout="stack" />}
           {firstToggle}
           {button}
@@ -383,7 +430,13 @@ export function Options({ opts, o, setO, slug = "", layout = "grid" }: { opts: O
           </label>
         );
         })();
-        return head || help ? <div key={x.key} className="kw-opt">{head}{field}{help}</div> : field;
+        // Back to this one setting's default, saying what that is.
+        const dflt = x.type === "select" ? (x.choices.find((c) => (Array.isArray(c) ? c[0] : c) === x.default) ?? x.default) : x.default;
+        const shown = Array.isArray(dflt) ? dflt[1] : typeof dflt === "boolean" ? (dflt ? "on" : "off") : String(dflt ?? "");
+        const back = layout === "stack" && x.type !== "image" && o[x.key] !== undefined && o[x.key] !== x.default && !(x.type === "range" || x.type === "number" ? +String(o[x.key]) === +String(x.default) : false)
+          ? <button type="button" className="kw-reset-one" onClick={() => set(x.key, x.default as string | number | boolean)} aria-label={`Reset ${x.label} to ${shown}`} data-opt-reset={x.key}><RotateCcw size={11} /> Reset{shown && shown.length < 24 ? ` to ${shown}` : ""}</button>
+          : null;
+        return head || help || back ? <div key={x.key} className="kw-opt">{head}{field}{back}{help}</div> : field;
       })}
     </div>
   );
@@ -437,6 +490,16 @@ function save(blob: Blob, name: string) {
 
 function DlBtn({ blob, name, label = "Download" }: { blob: Blob; name: string; label?: string }) {
   return <button type="button" className="btn btn-primary btn-sm" onClick={() => save(blob, name)}><Download size={14} /> {label}</button>;
+}
+
+// The phone's share sheet (Messages, Mail, Drive…), where the browser can share files.
+function ShareBtn({ blob, name }: { blob: Blob; name: string }) {
+  const [ok, setOk] = useState(false);
+  useEffect(() => {
+    try { const f = new File([blob], name, { type: blob.type }); queueMicrotask(() => setOk(!!navigator.canShare?.({ files: [f] }))); } catch { /* no share */ }
+  }, [blob, name]);
+  if (!ok) return null;
+  return <button type="button" className="btn btn-sm" data-kit-share onClick={async () => { try { await navigator.share({ files: [new File([blob], name, { type: blob.type })] }); } catch { /* cancelled */ } }}><Share2 size={14} /> Share</button>;
 }
 
 const csvOf = (head: string[], rows: (string | number)[][]) =>
@@ -570,6 +633,7 @@ function MediaOut({ kind, blob, name, note }: { kind: "image" | "audio" | "video
       {kind === "video" && url && <video controls src={url} className="max-h-[520px] w-full rounded-xl bg-black" />}
       <div className="flex flex-wrap items-center gap-3">
         <DlBtn blob={blob} name={name} />
+        <ShareBtn blob={blob} name={name} />
         <span className="text-[13px] text-muted tabular">{name} · {bytes(blob.size)}{note ? ` · ${note}` : ""}</span>
       </div>
     </div>
@@ -582,6 +646,7 @@ function PdfOut({ blob, name, note }: { blob: Blob; name: string; note?: string 
     <div className="card grid gap-3 p-4">
       <div className="flex flex-wrap items-center gap-3">
         <DlBtn blob={blob} name={name} label="Download PDF" />
+        <ShareBtn blob={blob} name={name} />
         <span className="text-[13px] text-muted tabular">{name} · {bytes(blob.size)}{note ? ` · ${note}` : ""}</span>
       </div>
       {url && <iframe title="PDF preview" src={url} className="h-[640px] w-full rounded-xl border border-line bg-white" />}

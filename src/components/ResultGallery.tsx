@@ -357,6 +357,7 @@ function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, 
   const [text, setText] = useState<string | null>(null);
   const close = useRef<HTMLButtonElement>(null);
   const touch = useRef<number | null>(null);
+  const fingers = useRef(0);
   const go = useCallback((d: number) => { const k = index + d; if (k >= 0 && k < items.length) { onIndex(k); setZoom(0); setDim(null); } }, [index, items.length, onIndex]);
 
   useEffect(() => { close.current?.focus(); const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = o; }; }, []);
@@ -382,7 +383,15 @@ function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, 
   const imgStyle = zoom && dim ? { width: dim[0] * zoom, maxWidth: "none", maxHeight: "none" } : undefined;
   return (
     <div role="dialog" aria-modal="true" aria-label={it.name} className="fixed inset-0 z-[100] grid grid-rows-[auto_1fr_auto] bg-black/95 text-white"
-      onPointerDown={(e) => { touch.current = (e.target as HTMLElement).closest("input, button, select, label") ? null : e.clientX; }} onPointerUp={(e) => { if (touch.current !== null && !zoom && Math.abs(e.clientX - touch.current) > 60) go(e.clientX < touch.current ? 1 : -1); touch.current = null; }}>
+      onPointerDown={(e) => { fingers.current++; touch.current = fingers.current > 1 || (e.target as HTMLElement).closest("input, button, select, label") ? null : e.clientX; }}
+      onPointerUp={(e) => {
+        fingers.current = Math.max(0, fingers.current - 1);
+        // A swipe steps; a pinch, or a swipe while pinch-zoomed in, only moves the picture.
+        const pinched = (window.visualViewport?.scale ?? 1) > 1.01;
+        if (touch.current !== null && !zoom && !pinched && Math.abs(e.clientX - touch.current) > 60) go(e.clientX < touch.current ? 1 : -1);
+        touch.current = null;
+      }}
+      onPointerCancel={() => { fingers.current = 0; touch.current = null; }}>
       <div className="flex items-center gap-2 px-3 py-2 text-[13px]">
         <label className="flex items-center gap-2"><input type="checkbox" checked={selected} onChange={onSelect} />{t("gal.selectThis")}</label>
         <span className="min-w-0 flex-1 truncate text-center font-mono">{it.name}</span>

@@ -83,6 +83,10 @@ export type Ctx = {
   o: Vals;
   // Draw progress while a long job runs.
   progress: (p: number) => void;
+  // Stop: batch tools end after the file in hand and return what's done.
+  signal?: AbortSignal;
+  // Batch tools say when each file starts, is done or fails.
+  onFile?: (f: File, s: { state: "working" } | { state: "done"; outputs: number } | { state: "failed"; error: string }) => void;
 };
 
 export type Input =

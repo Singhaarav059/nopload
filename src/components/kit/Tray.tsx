@@ -15,7 +15,7 @@ import { bytes } from "@/lib/kit/types";
 import { accepts } from "./handoff";
 import { PdfThumb } from "../PdfThumb";
 
-export type FileState = { state: "working" } | { state: "done"; outputs: number } | { state: "failed"; error: string };
+export type FileState = { state: "waiting" } | { state: "working" } | { state: "done"; outputs: number } | { state: "failed"; error: string };
 
 // A stable id per File object, for drag and drop and React keys.
 const ids = new WeakMap<File, string>();
@@ -99,6 +99,7 @@ function Row({ file, status, onRemove, onRetry, sortable }: { file: File; status
         <span className="truncate font-medium" title={file.name}>{file.name}</span>
         <span className="flex items-center gap-1.5 text-muted tabular" data-tray-status={status?.state ?? "ready"}>
           {bytes(file.size)}
+          {status?.state === "waiting" && <> · Waiting</>}
           {status?.state === "working" && <><Loader2 size={12} className="animate-spin" /> Working</>}
           {status?.state === "done" && <><Check size={12} className="text-emerald-600" /> Done</>}
           {status?.state === "failed" && <><AlertTriangle size={12} className="text-danger" /> <span className="truncate text-danger" title={status.error}>{status.error}</span></>}

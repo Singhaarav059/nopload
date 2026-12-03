@@ -248,6 +248,45 @@ async function compare(page) {
   return "slider, side by side, result · first-file preview · 3 PDF pages";
 }
 
+// Settings polish: one setting's Reset, undo and redo (buttons and Ctrl+Z), a saved
+// preset, the shortcut list; and Stop part-way through a batch keeps what's done.
+async function polish(page) {
+  await page.goto(`${base}/en/image-compressor`, { waitUntil: "load" });
+  await page.waitForSelector("[data-tray]", { timeout: 20000 });
+  const q = page.locator(".kw-panel input[type=range]").first();
+  const val = () => q.inputValue();
+  const start = await val();
+  await q.fill("0.4");
+  must(await page.locator("[data-opt-reset]").count() === 1, "no Reset beside the changed setting");
+  await page.locator("[data-kit-undo]").click();
+  must(await val() === start, `undo gave ${await val()}`);
+  await page.locator("[data-kit-redo]").click();
+  must(await val() === "0.4", `redo gave ${await val()}`);
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("ControlOrMeta+z");
+  must(await val() === start, `Ctrl+Z gave ${await val()}`);
+  await q.fill("0.5");
+  await page.locator("[data-presets] button", { hasText: "Save" }).first().click();
+  await page.locator("[data-presets] input").fill("Half");
+  await page.locator("[data-presets] form button[type=submit]").click();
+  await page.locator("[data-opt-reset]").click();
+  must(await val() === start, "one setting's Reset didn't go back");
+  await page.locator("[data-presets] select").selectOption("Half");
+  must(await val() === "0.5", "preset didn't apply");
+  await page.keyboard.press("?");
+  must(await page.locator("[data-kit-shortcuts]").count() === 1, "no shortcut list on ?");
+  // Stop: 30 large pictures, stop after a few.
+  const files = [];
+  for (let i = 0; i < 30; i++) files.push({ name: `p${String(i).padStart(2, "0")}.png`, mimeType: "image/png", buffer: await stripes(page, 1600, 1200) });
+  await page.locator("[data-tray] input[type=file]").first().setInputFiles(files);
+  await page.waitForFunction(() => document.querySelectorAll("[data-tray-status=done]").length >= 3 && document.querySelector("[data-kit-stop]"), null, { timeout: 60000 });
+  await page.locator("[data-kit-stop]").click();
+  await page.waitForSelector("[data-kit-stopped]", { timeout: 30000 });
+  const n = await page.locator("[data-gallery-item]").count();
+  must(n >= 3 && n < 30 && /Stopped: \d+ not done/.test(await page.locator("[data-gallery-count]").innerText()), `after Stop: ${n} kept · ${await page.locator("[data-gallery-count]").innerText()}`);
+  return `undo/redo/preset/reset ok · stopped with ${n} of 30 kept`;
+}
+
 // The smallest valid 3-page PDF, with an xref table that has the right offsets.
 function threePagePdf() {
   const objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>"];
@@ -269,6 +308,8 @@ const CASES = [
   ["tray phone", tray, { width: 360, height: 700 }],
   ["compare desktop", compare, { width: 1280, height: 900 }],
   ["compare phone", compare, { width: 360, height: 700 }],
+  ["polish desktop", polish, { width: 1280, height: 900 }],
+  ["polish phone", polish, { width: 360, height: 700 }],
   ["video-frames desktop", videoFrames, { width: 1280, height: 900 }],
   ["video-frames phone", videoFrames, { width: 360, height: 700 }],
 ];
