@@ -99,11 +99,10 @@ function hexDump(b: Uint8Array, start: number, len: number) {
 }
 
 type Entry = { name: string; size: number; originalSize: number; compression: number };
+// From the central directory alone, so a ZIP of any size is listed at once.
 async function listZip(file: File): Promise<Entry[]> {
-  const { unzipSync } = await import("fflate");
-  const list: Entry[] = [];
-  unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: (e) => { list.push({ name: e.name, size: e.size, originalSize: e.originalSize, compression: e.compression }); return false; } });
-  return list;
+  const { zipEntries } = await import("./lib/zipread");
+  return (await zipEntries(file)).map((e) => ({ name: e.name, size: e.csize, originalSize: e.usize, compression: e.method }));
 }
 
 const caseFn = (s: string, k: string) => (k === "lower" ? s.toLowerCase() : k === "upper" ? s.toUpperCase() : k === "kebab" ? s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") : k === "snake" ? s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") : k === "title" ? s.replace(/\b\w/g, (c) => c.toUpperCase()) : s);
@@ -134,14 +133,23 @@ export const FILE_TOOLS: KitTool[] = [
     }
     return { files: [{ name: `${String(o.name).replace(/\.zip$/i, "") || "archive"}.zip`, blob: zip }], note: `${files.length} files · ${bytes(before)} → ${bytes(zip.size)} (${fmt((1 - zip.size / Math.max(1, before)) * 100, 1)}% smaller)` };
   } }),
-  f({ slug: "zip-extractor", name: "Extract ZIP", desc: "Open a ZIP and save any or all of its files; nothing is uploaded", featured: true, input: "file", accept: ".zip,.docx,.xlsx,.pptx,.epub,.apk,.jar,.odt,application/zip", opts: [tx("only", "Only files matching (optional, e.g. *.jpg)", "")], run: async ({ files, o }) => {
-    const { unzipSync } = await import("fflate");
+  f({ slug: "zip-extractor", name: "Extract ZIP", desc: "Open a ZIP and save any or all of its files; nothing is uploaded", featured: true, input: "file", accept: ".zip,.docx,.xlsx,.pptx,.epub,.apk,.jar,.odt,application/zip", opts: [tx("only", "Only files matching (optional, e.g. *.jpg)", "")], run: async ({ files, o, progress }) => {
+    const { zipEntries, zipEntryBlob, ZipReadError } = await import("./lib/zipread");
     const pat = String(o.only).trim(), re = pat ? new RegExp(`^${pat.split("*").map((p) => p.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`, "i") : null;
-    let data: Record<string, Uint8Array>;
-    try { data = unzipSync(new Uint8Array(await files[0].arrayBuffer()), { filter: (e) => !e.name.endsWith("/") && (!re || re.test(e.name.split("/").pop() ?? "")) }); }
-    catch (e) { return { error: /encrypt/i.test(String(e)) ? "This ZIP is password-protected, which isn't supported yet." : `Couldn't read this ZIP: ${(e as Error).message}` }; }
-    const out = Object.entries(data).map(([name, b]) => ({ name, blob: new Blob([b as BlobPart]) }));
-    return out.length ? { files: out, note: `${out.length} files, ${bytes(out.reduce((a, x) => a + x.blob.size, 0))} unpacked` } : { error: "No files matched." };
+    // Each entry is read from its own part of the file, so a ZIP of any size opens.
+    const out: { name: string; blob: Blob }[] = [], skipped: string[] = [];
+    try {
+      const list = (await zipEntries(files[0])).filter((e) => !e.name.endsWith("/") && (!re || re.test(e.name.split("/").pop() ?? "")));
+      const total = list.reduce((n, e) => n + e.csize, 0);
+      let done = 0;
+      for (const e of list) {
+        if (e.flags & 1) return { error: "This ZIP is password-protected, which isn't supported yet." };
+        try { out.push({ name: e.name, blob: await zipEntryBlob(files[0], e, (n) => progress(total ? (done += n) / total : 1)) }); }
+        catch (err) { if (err instanceof ZipReadError && /^method/.test(err.message)) skipped.push(e.name); else throw err; }
+      }
+    } catch (e) { return { error: `Couldn't read this ZIP: ${(e as Error).message}` }; }
+    const note = `${out.length} files, ${bytes(out.reduce((n, x) => n + x.blob.size, 0))} unpacked${skipped.length ? `; ${skipped.length} packed in a way this can't open (not Deflate): ${skipped.slice(0, 5).join(", ")}${skipped.length > 5 ? "…" : ""}` : ""}`;
+    return out.length ? { files: out, note } : { error: skipped.length ? note : "No files matched." };
   } }),
   f({ slug: "zip-viewer", name: "ZIP Viewer", desc: "List what's inside a ZIP without extracting: sizes, ratios, folders", input: "file", accept: ".zip,.docx,.xlsx,.pptx,.epub,.apk,.jar,application/zip", run: async ({ files }) => {
     const list = await listZip(files[0]), fl = list.filter((e) => !e.name.endsWith("/")), total = fl.reduce((a, e) => a + e.originalSize, 0);

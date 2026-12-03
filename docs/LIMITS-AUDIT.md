@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 49, Kept 2, Left 22, Not added (no new dependencies in this change) 4, Partly 4, — 56; C Already open 1, Done 134, Left 7, Not added (no new dependencies in this change) 13, Partly 44, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 49, Kept 2, Left 22, Not added (no new dependencies in this change) 4, Partly 4, — 56; C Already open 1, Done 135, Left 6, Not added (no new dependencies in this change) 13, Partly 44, — 115.
 
 ## What changed for every tool
 
@@ -561,7 +561,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 |---|---|---|---|---|---|---|
 | zip-creator | files.ts:124-129 | Whole archive built in memory with `zipSync`; fails around 2 GB total; no ZIP64 (>4 GB / >65,535 entries); folder structure flattened; no password | fflate sync API | RELAX (stream with fflate `Zip`, keep `webkitRelativePath` paths) / NEEDS-DEPENDENCY (password + ZIP64: `@zip.js/zip.js`) | | Partly: streamed (no single array, up to 4 GB and 65,535 files, with a message past that); folder paths kept for files picked from a folder; no password (needs a dependency) |
 | zip-extractor | files.ts:136 | Password-protected ZIPs refused | fflate has no decryption | NEEDS-DEPENDENCY | `@zip.js/zip.js` (ZipCrypto + AES) | Not added (no new dependencies in this change) |
-| zip-extractor / zip-viewer | files.ts:133-145 | Whole ZIP read into memory | fflate sync | RELAX | `unzip` streaming per entry; zip-viewer already lists without inflating | Left: needs per-tool code beyond the shared option changes |
+| zip-extractor / zip-viewer | files.ts:133-145 | Whole ZIP read into memory | fflate sync | RELAX | `unzip` streaming per entry; zip-viewer already lists without inflating | Done: read from the central directory and each entry's own slice (lib/zipread.ts): any size, ZIP64 too; stored entries are slices of the file, deflated ones are inflated in pieces |
 | zip-viewer | files.ts:143 | "Possible zip bomb" warning at >200× and >1 GB | Safety note | KEEP | informational | — |
 | file-size-analyzer | files.ts:150 | Donut shows top 8 types | chart legibility | KEEP | table has all | — |
 | file-type-detector / sniff | files.ts:27, 123 | Reads first 64 KB / 4,000 chars | speed | KEEP | correct design | — |
