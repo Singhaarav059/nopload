@@ -7,6 +7,8 @@ import { FAMILY_TINT, type FamilyId, type KitTool, type Family } from "@/lib/kit
 import { FAMILIES, KIT, familyOf, kitMeta, kitOf } from "@/lib/kit";
 import type { Dict } from "@/lib/i18n/dictionary";
 import type { Locale } from "@/lib/i18n/locales";
+import { kitGuide } from "@/lib/kit/guide";
+import { toolJsonLd } from "@/lib/seo";
 
 export function FamilyIcon({ id, size = 40 }: { id: FamilyId; size?: number }) {
   return <span className="inline-flex transition-[rotate,scale] duration-500 ease-(--ease-spring) group-hover:-rotate-8 group-hover:scale-110"><FamilyChip id={id} size={size} /></span>;
@@ -42,8 +44,10 @@ function KitSide({ fam, current }: { fam: Family; current?: string }) {
 export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: Locale }) {
   const fam = familyOf(tool.family);
   const related = kitOf(tool.family).filter((x) => x.slug !== tool.slug).slice(0, 12);
+  const guide = kitGuide(tool);
   return (
     <div data-cat={FAMILY_TINT[tool.family]} className="tp">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toolJsonLd({ lang, slug: tool.slug, home: t["nav.allTools"], content: { name: tool.name, description: tool.desc, howTo: guide.howTo, steps: guide.steps, faq: guide.faq } }) }} />
       <KitSide fam={fam} current={tool.slug} />
       <div className="tp-main">
         <header className="tp-head">
@@ -63,8 +67,36 @@ export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: L
           <KitWorkspace slug={tool.slug} family={tool.family} />
         </div>
 
+        <div className="tp-more">
+          <section className="tp-steps" aria-labelledby="tp-steps">
+            <h2 id="tp-steps" className="tp-h2">{guide.howTo}</h2>
+            <ol className="tp-steps-list">
+              {guide.steps.map((x, i) => <li key={i}><p>{x}</p></li>)}
+            </ol>
+          </section>
+          <section className="tp-about">
+            <div>
+              <h2 className="tp-h2">About {tool.name}</h2>
+              <p className="tp-body">{tool.desc}.</p>
+            </div>
+            <aside className="tp-private">
+              <h2 className="tp-h3"><ShieldCheck size={18} strokeWidth={2} aria-hidden /> {tool.input === "file" || tool.input === "files" ? t["tp.private"] : "Why it stays private"}</h2>
+              <p className="tp-body">{guide.privacy}</p>
+            </aside>
+          </section>
+          <section className="tp-faq-wrap" aria-labelledby="tp-faq">
+            <h2 id="tp-faq" className="tp-h2">{tool.name}: common questions</h2>
+            <div className="tp-faqs">
+              {guide.faq.map(({ q, a }) => (
+                <details key={q} className="tp-faq" open>
+                  <summary>{q}</summary>
+                  <p>{a}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+
         {related.length > 0 && (
-          <div className="tp-more">
             <section className="tp-family">
               <header className="family-head">
                 <h2 className="family-title">More {fam.name.toLowerCase()} tools</h2>
@@ -81,8 +113,8 @@ export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: L
               </ul>
               <Link href={kitHref(fam.slug)} className="home-link">All {kitOf(tool.family).length} {fam.name.toLowerCase()} tools <ArrowRight size={15} aria-hidden className="rtl:rotate-180" /></Link>
             </section>
-          </div>
         )}
+        </div>
       </div>
     </div>
   );
