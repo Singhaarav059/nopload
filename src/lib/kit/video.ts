@@ -6,7 +6,7 @@
 
 import { type KitTool, type Opt, type Out, type OutFile, type Vals, type Failure, why, sel, tog, nm, rg, tx, ta, own, bytes } from "./types";
 import { VIDEO_FORMATS, type VideoFormatId } from "../formats";
-import { bitrateFor, convert, convertToSize, CODECS_FOR, lib, probeVideo, VCODECS, videoWritable, formatOf, type VCodec, type VOpts, type QualityLevel } from "./lib/vconv";
+import { bitrateFor, convert, convertToSize, inspect, CODECS_FOR, lib, probeVideo, VCODECS, videoWritable, formatOf, type VCodec, type VOpts, type QualityLevel } from "./lib/vconv";
 import { decodeAudio, fmtTime, parseTime } from "./lib/audio";
 
 const VIDEO = "video/*,.mp4,.webm,.mov,.m4v,.mkv";
@@ -624,6 +624,27 @@ export function upgradeVideo(tools: KitTool[]) {
         return canvas;
       } }, c.progress, c.signal);
       return { video: r.blob, name: `${base(f.name)}-text.${extFor(fmt)}`, note: bytes(r.blob.size) };
+    };
+  }
+  const info = find("video-info");
+  if (info) {
+    const old = info.run!;
+    info.desc = "Everything about a video: container, codecs, resolution, frame rate, bitrate, rotation, colour, HDR, sound channels and sample rate, tags, as a table or JSON";
+    info.run = async (c) => {
+      let d: Awaited<ReturnType<typeof inspect>>;
+      try { d = await inspect(c.files[0]); } catch { return old(c); }
+      const k = (b: number) => (b >= 1e6 ? `${(b / 1e6).toFixed(2)} Mbps` : `${Math.round(b / 1000)} kbps`);
+      const g = (a: number, b: number): number => (b ? g(b, a % b) : a), v = d.video, a = d.audio;
+      const rows: [string, string | number][] = [["Container", `${d.container} (${d.mime})`], ["Duration", fmtTime(d.duration)], ["File size", bytes(c.files[0].size)], ["Overall bitrate", k((c.files[0].size * 8) / Math.max(0.001, d.duration))], ["Tracks", d.tracks]];
+      if (v) {
+        const q = g(v.width, v.height) || 1;
+        rows.push(["Video codec", `${VCODECS[v.codec as VCodec]?.label ?? v.codec ?? "unknown"} (${v.full})`], ["Resolution", `${v.width} × ${v.height}${v.rotation ? ` (stored ${v.coded}, turned ${v.rotation}°)` : ""}`], ["Aspect", `${v.width / q}:${v.height / q}`], ["Frame rate", `${v.fps.toFixed(3).replace(/\.?0+$/, "")} fps`], ["Frames", v.frames], ["Video bitrate", k(v.bitrate)], ["Colour", [v.color.primaries, v.color.transfer, v.color.matrix].filter(Boolean).join(" · ") || "Not stated"], ["HDR", v.hdr ? "Yes" : "No"]);
+      } else rows.push(["Video", "None (sound only)"]);
+      if (a) rows.push(["Sound codec", `${a.codec ?? "unknown"} (${a.full})`], ["Channels", a.channels === 1 ? "Mono" : a.channels === 2 ? "Stereo" : a.channels], ["Sample rate", `${a.rate} Hz`], ["Sound bitrate", k(a.bitrate)]);
+      else rows.push(["Sound", "None"]);
+      for (const [key, val] of Object.entries(d.tags ?? {})) if (["string", "number"].includes(typeof val) && String(val).trim()) rows.push([`Tag: ${key}`, String(val).slice(0, 200)]);
+      const json = JSON.stringify({ file: c.files[0].name, size: c.files[0].size, ...d, tags: Object.fromEntries(Object.entries(d.tags ?? {}).filter(([, x]) => ["string", "number"].includes(typeof x))) }, null, 2);
+      return { parts: [{ stats: rows }, { text: json, lang: "json", name: `${base(c.files[0].name)}-info.json` }] };
     };
   }
   // Video to MP3: Extract Audio set up for MP3.

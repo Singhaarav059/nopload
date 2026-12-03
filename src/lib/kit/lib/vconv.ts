@@ -155,3 +155,20 @@ export async function convertToSize(file: Blob, o: VOpts, targetBytes: number, p
   const off = r.blob.size / targetBytes;
   return { ...r, note: [r.note, off > 1.05 ? `${Math.round((off - 1) * 100)}% over the target: this clip can't get smaller at this resolution; try a lower one` : ""].filter(Boolean).join(" · ") };
 }
+
+// Everything a file says about itself, for Video Info.
+export async function inspect(file: Blob) {
+  const m = await lib();
+  const input = new m.Input({ source: new m.BlobSource(file), formats: m.ALL_FORMATS });
+  try {
+    const fmt = await input.getFormat(), mime = await input.getMimeType(), duration = await input.computeDuration(), tags = await input.getMetadataTags();
+    const v = await input.getPrimaryVideoTrack(), a = await input.getPrimaryAudioTrack();
+    const vs = v ? await v.computePacketStats() : null, as = a ? await a.computePacketStats() : null;
+    return {
+      container: fmt.name, mime, duration, tags,
+      video: v && { codec: await v.getCodec(), full: await v.getCodecParameterString(), width: await v.getDisplayWidth(), height: await v.getDisplayHeight(), coded: `${await v.getCodedWidth()} × ${await v.getCodedHeight()}`, rotation: await v.getRotation(), fps: vs!.averagePacketRate, bitrate: vs!.averageBitrate, frames: vs!.packetCount, color: await v.getColorSpace(), hdr: await v.hasHighDynamicRange() },
+      audio: a && { codec: await a.getCodec(), full: await a.getCodecParameterString(), channels: await a.getNumberOfChannels(), rate: await a.getSampleRate(), bitrate: as!.averageBitrate },
+      tracks: (await input.getTracks()).length,
+    };
+  } finally { input.dispose(); }
+}

@@ -88,6 +88,8 @@ const CASES = [
   ["crop 9:16", "video-crop", ["a.mp4"], { ar: "9:16", fmt: "same" }, (r, p) => { near(p[0].v.w / p[0].v.h, 9 / 16, 0.01, "shape"); must(p[0].v.h >= 356, `${p[0].v.w}x${p[0].v.h}`); must(r.note.includes(`${p[0].v.w}×${p[0].v.h}`), `note ${r.note}`); must(p[0].a, "sound kept"); }],
   ["crop custom webm", "video-crop", ["a.mp4"], { ar: "custom", x: 10, y: 10, cw: 50, ch: 50, fmt: "webm" }, (r, p) => must(p[0].v.w === 320 && p[0].v.h === 180, `${p[0].v.w}x${p[0].v.h}`)],
   ["add text for a while", "add-text-to-video", ["a.mp4"], { t: "Hello", from: "1", until: "2", fmt: "mkv" }, (r, p) => { must(/matroska/.test(p[0].fmt), p[0].fmt); must(p[0].a, "sound kept"); near(p[0].dur, 4, 0.2, "length"); }],
+  ["info reads codecs and sound", "video-info", ["a.mp4"], {}, (r) => { const g = (k) => (r.stats ?? []).find(([x]) => x === k)?.[1]; must(/H\.264/.test(g("Video codec")), g("Video codec")); must(/^30 fps/.test(g("Frame rate")), g("Frame rate")); must(g("Sample rate") === "44100 Hz", g("Sample rate")); must(g("Frames") === 120, g("Frames")); }],
+  ["info on webm", "video-info", ["c.webm"], {}, (r) => { const g = (k) => (r.stats ?? []).find(([x]) => x === k)?.[1]; must(/VP9/.test(g("Video codec")), g("Video codec")); must(g("Sound") === "None", g("Sound")); }],
   ["video to mp3", "video-to-mp3", ["a.mp4"], {}, (r, p) => must(p[0].a?.codec === "mp3", JSON.stringify(p[0]))],
 ];
 
@@ -108,6 +110,7 @@ for (const engine of engines()) {
     if (only && !only.test(name)) continue;
     await R.test(engine, name, async () => {
       const r = await page.evaluate(([s, spec]) => window.QA.blobs(s, spec), [slug, { files, o }]);
+      if (r.stats) { check(r, []); return r.stats.slice(5, 9).map(([k, v]) => `${k}: ${v}`).join(" · "); }
       const probes = (r.files ?? []).filter((f) => !/gif$/.test(f.type)).map((f) => probe(Buffer.from(f.b64, "base64"), f.name));
       if (process.env.QA_DEBUG) console.log(name, r.error ?? r.note, (r.files ?? []).map((f) => f.size));
       check(r, probes);
