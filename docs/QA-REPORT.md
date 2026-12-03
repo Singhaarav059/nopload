@@ -13,6 +13,56 @@ Each round worked the same way: audit and test, fix what was found, then test ag
 
 ## 2. Per-feature results
 
+Verdicts: **works**, **works with issues** (works, with an open issue in section 3 or a limit that's out of our hands), **broken**, **untestable here** (needs hardware, a service or a browser feature this machine lacks). The per-test rows for each feature are in [qa/RESULTS.md](qa/RESULTS.md).
+
+### Main PDF tools
+
+| Feature | What was tested | Behaviour | Verdict | Evidence |
+|---|---|---|---|---|
+| Merge, split, extract, remove, organize, alternate mix, N-up, booklet, remove blank | Every option in each panel; odd inputs (locked, truncated, not a PDF, zero pages, rotated pages, 0-byte, huge page); output page counts and order | Right pages in the right order; odd inputs get a plain message | works | pdf-deep options/inputs; `test:organize`, `test:split`, `test:impose`, e2e `pageboard` |
+| Compress, exact-size compression, optimize for web, grayscale | Every level; target sizes; pages-to-pictures last resort; bomb images | Hits the target or says how close it got; text stays searchable | works | pdf-deep; `test:compress`, `test:targetsize`, e2e `exactsize` |
+| OCR, clean up scans, scan to PDF | Language picker (about 100), both engines, auto-OCR in converters, camera scan with corner drag | Searchable text in the right language; camera pages square to A4 | works | pdf-deep; `test:ocr`, `test:auto-ocr`, `test:cleanscan`, e2e `ocr-langs`, `scanner` |
+| PDF/A, accessible PDF (PDF/UA), repair | Every PDF/A level; tags and language; broken xrefs | Valid structure; bad language tags fall back | works | pdf-deep; `test:pdfa`, `test:pdfua`, `test:structure` |
+| JPG, Word, PowerPoint, Excel, HTML to PDF | Standard and High fidelity (LibreOffice in the browser, after consent); every option | Correct page count and text; High fidelity writes with LibreOffice | works | pdf-deep; e2e `office-high`, `office-phone`, `html`; `test:office` |
+| PDF to JPG, Word, PowerPoint, Excel, Markdown | Every option; rotated text; tables; big scans | Text, tables and pictures land in the right place | works | pdf-deep; `test:word`, `test:ppt`, `test:tables`, `test:rotated-text` |
+| Summarize, chat, translate, read aloud | Static build: no server AI, the tools say so. Read aloud with the browser's voices | Clear message without the server AI; read aloud follows reading order | works with issues (server AI and voices untestable here) | pdf-deep; `test:ai`, `test:ai-cloud`, `test:narrate`, e2e `summarize`, `listen`, `ai-cloud` |
+| Rotate, page numbers, watermark, header/footer, crop, resize, metadata, bookmarks | Every option, own font file, rotated pages | Stamps follow the page as shown | works | pdf-deep; `test:stamps`, e2e `rotate` |
+| Edit, sign, forms, redact, flatten | Editors on every page type; drawn and certificate signatures; form fill and detect; true redaction including bomb images | Edits saved; redacted text gone from the file | works | pdf-deep; e2e `edittools`, `textedit`, `sign`, `forms`; `test:redact`, `test:redact-trust` |
+| Protect, unlock, sanitize, attachments, PAdES verify, compare | Passwords and permissions; signatures valid, tampered and unsigned; compare text and pixels | Correct verdicts; compare highlights the changes | works | pdf-deep; `test:protect`, `test:pades`, `test:compare`, e2e `pades`, `compare` |
+| Chaining, recipes, batch, cancel, resume | "Continue with" across tools; saved recipes; many files; cancel mid-job; reopening a session | Output carries over; cancel stops work (CPU drops); session restores | works | pdf-deep chaining; `test:recipe`, `test:batch`, e2e `workflows`, `cancel`, `session` |
+
+### Kit (597 tools)
+
+| Feature | What was tested | Behaviour | Verdict | Evidence |
+|---|---|---|---|---|
+| Every kit tool's engine | Defaults, every option value, empty, Unicode/RTL/emoji, huge and garbage input, wrong file types, 24 MP photos; outputs decoded | No crashes, no NaN/undefined in output; wrong input gets a message | works | kit-direct (Chromium) |
+| Known answers | 300+ hand-checked answers (calculators, converters, formatters, PDFs, images, media) | Right answers | works | kit-direct `--oracles` (Chromium, WebKit) |
+| Every kit page through the UI | Load, run, result, no console errors, no network egress | All run | works | kit-ui (Chromium, WebKit) |
+| Custom screens (QR, camera, recorder, photo editor, CSV studio, HTTP client, timers, keyboard tester…) | Real interaction with a fake camera and microphone; QR and shop barcodes from photos | Work in Chromium; WebKit lacks a fake camera and video MediaRecorder | works with issues (WebKit media untestable here) | kit-custom |
+| Kit languages | — | English only | works with issues | section 5, gap 4 |
+
+### Drop anything, favourites, search
+
+| Feature | What was tested | Behaviour | Verdict | Evidence |
+|---|---|---|---|---|
+| Drop anything | PDF, image, Office, audio, text files dropped on the home page; file carried into the chosen tool | Offers the right tools; the file arrives | works | kit-custom |
+| Favourites | Star, reload, unstar, order | Kept in this browser | works | kit-custom |
+| Search | Synonyms, word order, plurals, kit and PDF tools | Finds "combine pdf", "shrink image", "mp3 cut" | works | kit-search, kit-custom |
+
+### Site-wide
+
+| Feature | What was tested | Behaviour | Verdict | Evidence |
+|---|---|---|---|---|
+| 32 languages, RTL, language redirect | Every language at 375 and 1280 px; every key translated; Accept-Language redirect | Correct language and direction | works | site |
+| Contact page | Static build (mail app) and server build (API, validation) | Works in both | works | site, site-server, `test:server-routes` |
+| PWA, share target, offline | Manifest, file handlers, share target; offline after one visit | Installs; visited pages work offline; unvisited ones fall back to home | works with issues | site, e2e `share`, `offline`, `sw` |
+| Privacy chip, CSP | 0 bytes sent after a tool run; CSP blocks inline and foreign scripts | Holds | works | site, e2e `csp`, `isolation` |
+| Accessibility | axe WCAG 2.1 AA in light and dark; keyboard only; screen-reader names | 0 violations | works | site, e2e `a11y` |
+| 375 px layouts, dark mode | Every language's home and tool page; kit pages | No sideways scroll; dark everywhere | works | site |
+| Performance | First load bytes and timings | Within budget | works | site |
+| SEO, sitemap | Titles, descriptions, canonicals, hreflang, sitemap, robots | Complete; some translated titles and descriptions run long | works with issues | site, `test:seo` |
+| 404 pages | Unknown slugs and deep paths, per language, both builds | Localized 404; server build streams 200 for unknown slugs | works with issues | site, site-server |
+
 ## 3. Bugs
 
 ### Fixed in this branch
@@ -77,6 +127,24 @@ Each fix has a regression test, named in the Evidence column.
 | minor | Kit pages had no OG image or Twitter card. Family pages had 40–50 character descriptions. The contact page had no description. | `src/app/[lang]/[slug]/page.tsx`, `contact/page.tsx` | site "SEO: titles, descriptions, canonicals, hreflang", `test:seo` |
 
 ### Open, ranked
+
+Nothing open is a blocker or major. These are what's left, with why each stays open.
+
+| # | Severity | Issue | Repro | Expected | Actual | Where |
+|---|---|---|---|---|---|---|
+| 1 | minor | Server build: an unknown tool slug answers 200, not 404 | `curl -I http://localhost:3300/en/no-such-tool` on `next start` | 404 status | The localized 404 page, but with status 200. Next streams the response before `notFound()` runs (framework behaviour; the static build's host serves 404.html with 404) | `src/app/[lang]/[slug]/page.tsx:125` |
+| 2 | minor | Offline, a page not visited before shows the home page | Visit `/en/json-formatter`, go offline, open `/en/merge-pdf` | That tool, or a page saying it isn't available offline | The home page, by design (network first, home as fallback) | `public/sw.js:258` |
+| 3 | minor | Code 128, Data Matrix and other non-shop barcodes need `BarcodeDetector` | Scan a Code 128 label in Firefox or Safari | Read | The screen says this browser reads QR and shop barcodes only | `src/components/kit/custom/QrScanner.tsx` |
+| 4 | cosmetic | 96 translated titles and 288 descriptions run past the usual 60 / 160 characters | `/fr/fusionner-pdf` title is 89 characters; `/de` description 185 | Shown in full in search results | Search engines cut them off | `src/lib/i18n/dict/*.ts` (title and description strings) |
+| 5 | cosmetic | The kit's 597 tools are in English on every language's pages | Open `/de/word-counter` | German | English, marked `lang="en"` so screen readers read it right | `src/lib/kit/*` |
+
+**Untestable here, and why**
+
+- **Server AI** (summarize, chat and translate with a provider answering; the studio voice). Needs provider keys. The static build without it was tested: the tools say they can't run here. The request and response shapes are covered by `test:ai-cloud` against a stub.
+- **Summary in another language** needs the browser's Translator API, which headless Chromium lacks. The tool says so (`res.summaryNoLang`).
+- **WebKit camera, microphone and video recording**: Playwright's WebKit on Linux has no fake media devices and no video MediaRecorder. Chromium covers these screens.
+- **Real permission prompts** (refused microphone during screen recording): fixed from the code; a test needs a real prompt.
+- **Read aloud's sound**: headless browsers have no voices; reading order and controls are tested.
 
 ## 4. Improvements by feature
 
