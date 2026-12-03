@@ -14,7 +14,7 @@ import { LEGAL, LEGAL_UPDATED } from "@/lib/legal";
 import { BRAND, OPERATOR } from "@/lib/brand";
 import { readLicenses, LICENSES_URL } from "@/lib/licenses";
 import { REPO_URL, STATIC } from "@/lib/mode";
-import { INFO, pageMetadata, pageUrl, type Info } from "@/lib/seo";
+import { INFO, OG_SIZE, pageMetadata, pageUrl, type Info } from "@/lib/seo";
 import { englishSlug, localSlug, movedTo } from "@/lib/i18n/slugs";
 import { INTENTS, intentBySlug, type Intent } from "@/lib/intents";
 import { LANDINGS, landingBySlug } from "@/lib/landings";
@@ -22,7 +22,7 @@ import { LandingPage, landingText } from "@/components/LandingPage";
 import { Words } from "@/components/Motion";
 import { Wash } from "@/components/Decor";
 import { Sparkle } from "@/components/Studio";
-import { KIT, FAMILIES, kitBySlug, familyBySlug } from "@/lib/kit";
+import { KIT, FAMILIES, kitBySlug, familyBySlug, kitOf } from "@/lib/kit";
 import { KitToolPage, FamilyPage } from "@/components/kit/KitPages";
 
 // Tools and intent pages at their slugs in each language; the old English
@@ -66,8 +66,10 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/[slug]">):
   const { en, tool, intent, landing, info, kit, family } = pageOf(lang, slug);
   if (kit || family) {
     const title = kit ? `${kit.name}: free, private, no upload` : `${family!.name} tools: free, in your browser`;
-    const description = kit ? `${kit.desc}. Runs in your browser; nothing is uploaded.` : family!.blurb;
-    return { title, description, alternates: { canonical: `/en/${en}` }, openGraph: { title, description, url: `/en/${en}` } };
+    // A family's blurb alone is too short for a search snippet; the count and the promise fill it out.
+    const description = kit ? `${kit.desc}. Runs in your browser; nothing is uploaded.` : `${family!.blurb} ${kitOf(family!.id).length} free tools that run in your browser; nothing is uploaded.`;
+    const images = [{ url: "/og/home.png", ...OG_SIZE }];
+    return { title, description, alternates: { canonical: `/en/${en}` }, openGraph: { title, description, url: `/en/${en}`, images }, twitter: { card: "summary_large_image", title, description, images } };
   }
   if (tool) {
     // Tools without their own search title and description use their name and summary.

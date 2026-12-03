@@ -1,6 +1,7 @@
 import { type KitTool, type Out, lines, fmt, sel, tog, nm, tx, ta, col } from "./types";
 import { diffHtml, caseOf, slug } from "./text";
 import { parseYaml, stringifyYaml } from "./lib/yaml";
+import { parseCsv } from "./lib/csv";
 import { md5, crc32, digest, hmac, b64url, fromB64url, utf8, b64, hex } from "./lib/hash";
 
 const d = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool, "input" | "live">>): KitTool =>
@@ -23,16 +24,30 @@ export const base32 = (b: Uint8Array) => { let bits = 0, val = 0, out = ""; for 
 export const unbase32 = (s: string) => { const c = s.toUpperCase().replace(/=+$|\s/g, ""); let bits = 0, val = 0; const out: number[] = []; for (const ch of c) { const i = B32.indexOf(ch); if (i < 0) throw new Error(`Not Base32: ${ch}`); val = (val << 5) | i; bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } } return new Uint8Array(out); };
 const MORSE: Record<string, string> = { A: ".-", B: "-...", C: "-.-.", D: "-..", E: ".", F: "..-.", G: "--.", H: "....", I: "..", J: ".---", K: "-.-", L: ".-..", M: "--", N: "-.", O: "---", P: ".--.", Q: "--.-", R: ".-.", S: "...", T: "-", U: "..-", V: "...-", W: ".--", X: "-..-", Y: "-.--", Z: "--..", 0: "-----", 1: ".----", 2: "..---", 3: "...--", 4: "....-", 5: ".....", 6: "-....", 7: "--...", 8: "---..", 9: "----.", ".": ".-.-.-", ",": "--..--", "?": "..--..", "'": ".----.", "!": "-.-.--", "/": "-..-.", "(": "-.--.", ")": "-.--.-", "&": ".-...", ":": "---...", ";": "-.-.-.", "=": "-...-", "+": ".-.-.", "-": "-....-", _: "..--.-", '"': ".-..-.", $: "...-..-", "@": ".--.-." };
 const ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+// HTML's named entities: Latin-1 (U+00A0 to U+00FF in order), Greek, then common typography and maths.
+const LATIN1 = "nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml".split(" ");
+const GREEK = "Alpha Beta Gamma Delta Epsilon Zeta Eta Theta Iota Kappa Lambda Mu Nu Xi Omicron Pi Rho _ Sigma Tau Upsilon Phi Chi Psi Omega".split(" ");
+const NAMED: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'",
+  ...Object.fromEntries(LATIN1.map((n, i) => [n, String.fromCharCode(160 + i)])),
+  ...Object.fromEntries(GREEK.flatMap((n, i) => (n === "_" ? [] /* U+03A2 is unassigned */ : [[n, String.fromCharCode(913 + i)], [n.toLowerCase(), String.fromCharCode(945 + i)]]))), sigmaf: "ς",
+  OElig: "Œ", oelig: "œ", Scaron: "Š", scaron: "š", Yuml: "Ÿ", fnof: "ƒ", circ: "ˆ", tilde: "˜", ensp: "\u2002", emsp: "\u2003", thinsp: "\u2009", zwnj: "\u200c", zwj: "\u200d", lrm: "\u200e", rlm: "\u200f",
+  ndash: "–", mdash: "—", lsquo: "‘", rsquo: "’", sbquo: "‚", ldquo: "“", rdquo: "”", bdquo: "„", dagger: "†", Dagger: "‡", bull: "•", hellip: "…", permil: "‰", prime: "′", Prime: "″", lsaquo: "‹", rsaquo: "›", oline: "‾", euro: "€", trade: "™",
+  larr: "←", uarr: "↑", rarr: "→", darr: "↓", harr: "↔", lArr: "⇐", rArr: "⇒", hArr: "⇔", forall: "∀", part: "∂", exist: "∃", empty: "∅", nabla: "∇", isin: "∈", notin: "∉", ni: "∋", prod: "∏", sum: "∑", minus: "−", lowast: "∗", radic: "√", prop: "∝", infin: "∞", ang: "∠", and: "∧", or: "∨", cap: "∩", cup: "∪", int: "∫", there4: "∴", sim: "∼", cong: "≅", asymp: "≈", ne: "≠", equiv: "≡", le: "≤", ge: "≥", sub: "⊂", sup: "⊃", sube: "⊆", supe: "⊇", oplus: "⊕", otimes: "⊗", perp: "⊥", sdot: "⋅", loz: "◊", spades: "♠", clubs: "♣", hearts: "♥", diams: "♦", check: "✓", star: "☆",
+};
 const decodeEntities = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (m, e: string) => {
-  if (e[0] === "#") return String.fromCodePoint(e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : +e.slice(1));
-  const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", copy: "©", reg: "®", trade: "™", hellip: "…", mdash: "—", ndash: "–", lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”", euro: "€", pound: "£", yen: "¥", cent: "¢", deg: "°", times: "×", divide: "÷", middot: "·", bull: "•", laquo: "«", raquo: "»", para: "¶", sect: "§" };
-  return named[e] ?? m;
+  if (e[0] !== "#") return NAMED[e] ?? m;
+  const n = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : +e.slice(1);
+  // As browsers do: 0, surrogates and anything past U+10FFFF become U+FFFD (fromCodePoint would throw).
+  return String.fromCodePoint(n === 0 || n > 0x10ffff || (n >= 0xd800 && n <= 0xdfff) ? 0xfffd : n);
 });
 
 // ---- formatters -----------------------------------------------------------
 const SQL_KW = "select from where and or group by order having limit offset insert into values update set delete join left right inner outer full cross on as union all distinct case when then else end create table alter drop index primary key foreign references not null default returning with in is like between exists asc desc".split(" ");
 export function formatSql(sql: string, upper = true, indent = "  ") {
-  const toks = sql.replace(/\s+/g, " ").match(/'(?:[^']|'')*'|"(?:[^"])*"|`[^`]*`|--[^\n]*|\w+|[(),;*=<>!]+|\S/g) ?? [];
+  // Whitespace between tokens is dropped by the match itself, so strings keep theirs;
+  // u.id, t.* and 1.5 stay one token.
+  const toks = sql.match(/'(?:[^']|'')*'|"(?:[^"])*"|`[^`]*`|--[^\n]*|\d+\.\d+|\w+(?:\.(?:\w+|\*))*|[(),;*=<>!]+|\S/g) ?? [];
   const NL_BEFORE = new Set(["select", "from", "where", "group", "order", "having", "limit", "offset", "union", "insert", "values", "update", "set", "delete", "left", "right", "inner", "outer", "full", "cross", "join", "returning", "with"]);
   let out = "", depth = 0, prev = "";
   for (const t of toks) {
@@ -46,6 +61,7 @@ export function formatSql(sql: string, upper = true, indent = "  ") {
     else if (t === "(") { out += " ("; depth++; }
     else if (t === ")") { depth = Math.max(0, depth - 1); out += ")"; }
     else if (t === ";") out += ";\n";
+    else if (t.startsWith("--")) out += ` ${t}\n${indent.repeat(depth)}`;
     else out += (out.endsWith("(") ? "" : " ") + word;
     if (t === "," && ["select", ","].includes(prev) === false) out += `\n${indent.repeat(depth + 1)}`;
     prev = t === "," ? prev : lw;
@@ -64,7 +80,7 @@ export function formatXml(xml: string, indent = "  ") {
     if (n.nodeType === 7) return `${pad}<?${(n as ProcessingInstruction).target} ${(n as ProcessingInstruction).data}?>`;
     if (n.nodeType !== 1) return "";
     const el = n as Element;
-    const attrs = Array.from(el.attributes).map((a) => ` ${a.name}="${a.value.replace(/"/g, "&quot;")}"`).join("");
+    const attrs = Array.from(el.attributes).map((a) => ` ${a.name}="${a.value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;")}"`).join("");
     const kids = Array.from(el.childNodes).map((c) => walk(c, depth + 1)).filter(Boolean);
     if (!kids.length) return `${pad}<${el.tagName}${attrs}/>`;
     if (kids.length === 1 && el.childNodes.length === 1 && el.firstChild!.nodeType === 3) return `${pad}<${el.tagName}${attrs}>${kids[0].trim()}</${el.tagName}>`;
@@ -99,11 +115,16 @@ export const minifyHtml = (s: string) => s.replace(/<!--(?!\[if)[\s\S]*?-->/g, "
 export function formatCss(css: string, indent = "  ") {
   return css.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/\n/g, "\u0000")).replace(/\s+/g, " ")
     .replace(/\s*{\s*/g, " {\n").replace(/\s*;\s*/g, ";\n").replace(/\s*}\s*/g, "\n}\n\n").replace(/,\s*(?![^(]*\))/g, ", ")
-    .split("\n").reduce<{ d: number; out: string[] }>((a, l) => { const t = l.trim(); if (!t) { if (a.out.at(-1) !== "") a.out.push(""); return a; } if (t.startsWith("}")) a.d = Math.max(0, a.d - 1); a.out.push(indent.repeat(a.d) + t.replace(/:\s*/, ": ").replace(/: \/\//, "://")); if (t.endsWith("{")) a.d++; return a; }, { d: 0, out: [] })
+    .split("\n").reduce<{ d: number; out: string[] }>((a, l) => { const t = l.trim(); if (!t) { if (a.out.at(-1) !== "") a.out.push(""); return a; } if (t.startsWith("}")) a.d = Math.max(0, a.d - 1); a.out.push(indent.repeat(a.d) + (t.endsWith("{") ? t /* a selector: a:hover stays as written */ : t.replace(/:\s*/, ": ").replace(/: \/\//, "://"))); if (t.endsWith("{")) a.d++; return a; }, { d: 0, out: [] })
     .out.join("\n").replace(/\u0000/g, "\n").trim() + "\n";
 }
-export const minifyCss = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/\s*([{}:;,>~+])\s*/g, "$1").replace(/;}/g, "}").trim();
-export const minifyJs = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:\\])\/\/[^\n]*/g, "$1").replace(/\n\s*/g, "\n").replace(/[ \t]{2,}/g, " ").trim();
+export const minifyCss = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/\s*([{}:;,>~])\s*/g, "$1") /* not "+": calc(1px + 2px) needs its spaces */.replace(/;}/g, "}").trim();
+// Strings and template literals are kept as written, so "//" or "/*" inside them survive.
+export const minifyJs = (s: string) => {
+  const keep: string[] = [];
+  const out = s.replace(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|\/\*[\s\S]*?\*\/|(?<![:\\])\/\/[^\n]*/g, (m) => /^['"`]/.test(m) ? `\u0000${keep.push(m) - 1}\u0000` : "");
+  return out.replace(/\n\s*/g, "\n").replace(/[ \t]{2,}/g, " ").trim().replace(/\u0000(\d+)\u0000/g, (_, i) => keep[+i]);
+};
 
 // ---- JSON helpers --------------------------------------------------------
 export function flatten(v: unknown, prefix = "", out: Record<string, unknown> = {}, sep = ".") {
@@ -134,22 +155,27 @@ export function toTypeScript(v: unknown, name = "Root") {
       const ts = [...new Set(x.map((y) => typeOf(y, key.replace(/s$/, ""))))];
       return ts.length === 0 ? "unknown[]" : ts.length === 1 ? `${ts[0]}[]` : `(${ts.join(" | ")})[]`;
     }
-    if (typeof x === "object") { const n = pascal(key); iface(x as Record<string, unknown>, n); return n; }
+    if (typeof x === "object") return iface(x as Record<string, unknown>, pascal(key));
     return typeof x;
   };
-  const seen = new Set<string>();
-  const iface = (o: Record<string, unknown>, n: string) => {
-    if (seen.has(n)) return;
-    seen.add(n);
+  // Same key, different shape (user.address vs company.address): Address and Address2, not one shared name.
+  const bodies = new Map<string, string>();
+  const iface = (o: Record<string, unknown>, n: string): string => {
     const body = Object.entries(o).map(([k, x]) => `  ${/^[a-z_$][\w$]*$/i.test(k) ? k : JSON.stringify(k)}${x === null ? "?" : ""}: ${typeOf(x, k)};`).join("\n");
-    out.push(`export interface ${n} {\n${body}\n}`);
+    for (let i = 1; ; i++) {
+      const name = i > 1 ? `${n}${i}` : n, had = bodies.get(name);
+      if (had === body) return name;
+      if (had === undefined) { bodies.set(name, body); out.push(`export interface ${name} {\n${body}\n}`); return name; }
+    }
   };
-  const top = typeOf(v, name);
+  // An array at the top names its items RootItem, so "type Root = Root[]" can't happen.
+  const top = typeOf(v, Array.isArray(v) ? `${name}Item` : name);
   if (!(v && typeof v === "object" && !Array.isArray(v))) out.push(`export type ${name} = ${top};`);
   return out.reverse().join("\n\n");
 }
 function jsonPath(v: unknown, path: string): unknown[] {
-  const parts = path.replace(/^\$\.?/, "").match(/\.\.|[^.[\]]+|\[[^\]]*\]/g) ?? [];
+  // "$.a" and "$..a": keep the dots after "$" so ".." (any depth) survives.
+  const parts = path.replace(/^\$/, "").match(/\.\.|[^.[\]]+|\[[^\]]*\]/g) ?? [];
   let cur: unknown[] = [v];
   let deep = false;
   const all = (x: unknown): unknown[] => (x && typeof x === "object" ? [x, ...Object.values(x).flatMap(all)] : [x]);
@@ -222,6 +248,8 @@ function cronField(f: string, min: number, max: number, names?: string[]) {
     const [a, b0] = range === "*" ? [min, max] : range.split("-").map((x) => { const i = names?.findIndex((n) => n.slice(0, 3).toLowerCase() === x.toLowerCase()) ?? -1; return i >= 0 ? i + (min === 1 ? 1 : 0) : +x; });
     const b = b0 === undefined ? (stepS ? max : a) : b0;
     if (![a, b, step].every(Number.isFinite) || a < min || b > max) throw new Error(`Bad field "${f}" (allowed ${min}-${max})`);
+    // A step of 0 (or less, or a fraction) would never reach the end of the range.
+    if (!Number.isInteger(step) || step < 1) throw new Error(`Bad step in "${f}": it must be a whole number from 1`);
     for (let i = a; i <= b; i += step) set.add(i === 7 && max === 7 ? 0 : i);
   }
   return set;
@@ -259,7 +287,18 @@ function parseUA(ua: string) {
 // ---- curl -------------------------------------------------------------------
 type Req = { method: string; url: string; headers: [string, string][]; body?: string };
 function parseCurl(cmd: string): Req {
-  const args = (cmd.replace(/\\\n/g, " ").match(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|\S+/g) ?? []).map((a) => a.replace(/^'([\s\S]*)'$/, "$1").replace(/^"([\s\S]*)"$/, "$1"));
+  // Split as a POSIX shell does: '…' is literal, "…" unescapes \" \\ \$ \`, and pieces join ('it'\''s' is it's).
+  const args: string[] = [];
+  let cur = "", has = false, q = "";
+  const src = cmd.replace(/\\\r?\n/g, " ");
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (q === "'") { if (c === "'") q = ""; else cur += c; }
+    else if (q === '"') { if (c === '"') q = ""; else if (c === "\\" && /["\\$`]/.test(src[i + 1] ?? "")) cur += src[++i]; else cur += c; }
+    else if (/\s/.test(c)) { if (has) args.push(cur); cur = ""; has = false; }
+    else { has = true; if (c === "'" || c === '"') q = c; else cur += c === "\\" && i + 1 < src.length ? src[++i] : c; }
+  }
+  if (has) args.push(cur);
   const r: Req = { method: "", url: "", headers: [] };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
@@ -314,7 +353,7 @@ const GITIGNORE: Record<string, string> = {
 // ---- mock data ------------------------------------------------------------
 const FIRST = "Aarav Ananya Liam Olivia Noah Emma Mateo Sofia Yuki Hana Arjun Priya Lucas Mia Omar Layla Kenji Aisha Leo Zara Ethan Chloe Ravi Meera Diego Lucia Ivan Elena Tariq Nora".split(" ");
 const LAST = "Singh Sharma Smith Garcia Kim Tanaka Müller Rossi Silva Khan Patel Nguyen Brown Lopez Ivanova Haddad Okafor Chen Wang Mehta Dubois Novak Jensen Costa".split(" ");
-const CITIES = "Mumbai Delhi Bengaluru Paris Berlin Tokyo Lagos São Paulo Toronto Sydney Madrid Seoul Cairo Dubai Austin Oslo".split(" ");
+const CITIES = "Mumbai,Delhi,Bengaluru,Paris,Berlin,Tokyo,Lagos,São Paulo,Toronto,Sydney,Madrid,Seoul,Cairo,Dubai,Austin,Oslo".split(","); // commas: "São Paulo" is one city
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const mockRow = (fields: string[], i: number) => {
   const f = pick(FIRST), l = pick(LAST);
@@ -328,8 +367,7 @@ const mockRow = (fields: string[], i: number) => {
 };
 const MOCK_FIELDS = "id,name,email,city,age,active";
 
-const csvParse = (s: string) => { const rows: string[][] = []; let row: string[] = [], cell = "", q = false; for (let i = 0; i < s.length; i++) { const c = s[i]; if (q) { if (c === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; } else if (c === '"') q = true; else if (c === ",") { row.push(cell); cell = ""; } else if (c === "\n" || c === "\r") { if (c === "\r" && s[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; } else cell += c; } if (cell || row.length) { row.push(cell); rows.push(row); } return rows; };
-const sqlVal = (v: unknown) => v === null || v === undefined || v === "" ? "NULL" : typeof v === "number" || (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v)) ? String(v) : typeof v === "boolean" ? (v ? "TRUE" : "FALSE") : `'${String(typeof v === "object" ? JSON.stringify(v) : v).replace(/'/g, "''")}'`;
+const sqlVal = (v: unknown) => v === null || v === undefined || v === "" ? "NULL" : typeof v === "number" || (typeof v === "string" && /^-?(0|[1-9]\d*)(\.\d+)?$/.test(v)) /* "02134" keeps its leading zero as text */ ? String(v) : typeof v === "boolean" ? (v ? "TRUE" : "FALSE") : `'${String(typeof v === "object" ? JSON.stringify(v) : v).replace(/'/g, "''")}'`;
 const sqlId = (s: string) => /^[a-z_][a-z0-9_]*$/i.test(s) ? s : `"${s.replace(/"/g, '""')}"`;
 const inserts = (table: string, cols: string[], rows: unknown[][], batch: boolean) =>
   batch ? `INSERT INTO ${sqlId(table)} (${cols.map(sqlId).join(", ")}) VALUES\n${rows.map((r) => `  (${r.map(sqlVal).join(", ")})`).join(",\n")};` : rows.map((r) => `INSERT INTO ${sqlId(table)} (${cols.map(sqlId).join(", ")}) VALUES (${r.map(sqlVal).join(", ")});`).join("\n");
@@ -362,7 +400,7 @@ async function jwtDecode(token: string, secret: string): Promise<Out> {
     const sig = b64url(await hmac(algo, utf8(secret), utf8(`${h}.${p}`)));
     rows.push(["Signature", sig === s ? "Valid ✓" : "Does not match"]);
   } else rows.push(["Signature", secret ? `Can't check ${header.alg} with a shared secret` : "Not checked (add the secret for HS256/384/512)"]);
-  return { parts: [{ stats: rows }, { text: `// Header\n${pretty(header)}\n\n// Payload\n${pretty(payload)}`, lang: "json" }] };
+  return { parts: [{ stats: rows }, { text: `// Header\n${pretty(header)}\n\n// Payload\n${pretty(payload)}` }] };
 }
 
 export const DEV_TOOLS: KitTool[] = [
@@ -393,11 +431,11 @@ export const DEV_TOOLS: KitTool[] = [
   d({ slug: "base64", name: "Base64 Encoder", desc: "Encode text as Base64 (UTF-8 safe)", sample: "Hello, Nopload! ✓", opts: [tog("url", "URL-safe alphabet"), tog("wrap", "Wrap at 76 characters")], run: ({ text, o }) => { let s = b64(utf8(text)); if (o.url) s = s.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); return o.wrap ? s.replace(/(.{76})/g, "$1\n") : s; } }),
   d({ slug: "base64-decode", name: "Base64 Decoder", desc: "Decode Base64 (standard or URL-safe) back to text", sample: "SGVsbG8sIE5vcGxvYWQhIOKckw==", run: ({ text }) => { try { return new TextDecoder("utf-8", { fatal: false }).decode(fromB64url(text.replace(/\s/g, "").replace(/^data:[^,]+,/, ""))); } catch { return { error: "That isn't valid Base64." }; } } }),
   d({ slug: "base64-file", name: "File to Base64", desc: "Turn any file into Base64 or a data URL", input: "file", opts: [sel("as", "Output", [["data", "Data URL"], ["raw", "Base64 only"]])], run: async ({ files, o }) => { const b = new Uint8Array(await files[0].arrayBuffer()); const s = b64(b); return o.as === "data" ? `data:${files[0].type || "application/octet-stream"};base64,${s}` : s; } }),
-  d({ slug: "base64-to-file", name: "Base64 to File", desc: "Turn Base64 or a data URL back into a file", sample: "", opts: [tx("name", "File name", "file.bin")], run: ({ text, o }) => { const m = text.trim().match(/^data:([^;,]+)?(;base64)?,([\s\S]*)$/); const bytes = fromB64url((m ? m[3] : text).replace(/\s/g, "")); const type = m?.[1] ?? "application/octet-stream"; const blob = new Blob([bytes as BlobPart], { type }); return type.startsWith("image/") ? { image: blob, name: String(o.name) } : { files: [{ name: String(o.name), blob }] }; } }),
+  d({ slug: "base64-to-file", name: "Base64 to File", desc: "Turn Base64 or a data URL back into a file", sample: "", opts: [tx("name", "File name", "file.bin")], run: ({ text, o }) => { if (!text.trim()) return { error: "Paste Base64 text or a data: URL first." }; const m = text.trim().match(/^data:([^;,]+)?(;base64)?,([\s\S]*)$/); const bytes = fromB64url((m ? m[3] : text).replace(/\s/g, "")); const type = m?.[1] ?? "application/octet-stream"; const blob = new Blob([bytes as BlobPart], { type }); return type.startsWith("image/") ? { image: blob, name: String(o.name) } : { files: [{ name: String(o.name), blob }] }; } }),
   d({ slug: "url-encoder", name: "URL Encoder", desc: "Percent-encode text for URLs", sample: "name=Ada Lovelace&city=São Paulo", opts: [sel("mode", "Encode as", [["component", "Component (encodeURIComponent)"], ["uri", "Whole URL (encodeURI)"]])], run: ({ text, o }) => (o.mode === "uri" ? encodeURI(text) : encodeURIComponent(text)) }),
   d({ slug: "url-decoder", name: "URL Decoder", desc: "Decode percent-encoded text", sample: "name%3DAda%20Lovelace%26city%3DS%C3%A3o%20Paulo", run: ({ text }) => { try { return decodeURIComponent(text.replace(/\+/g, " ")); } catch { return { error: "Malformed percent-encoding." }; } } }),
   d({ slug: "html-entities", name: "HTML Entity Encoder", desc: "Escape <, >, & and quotes; optionally every non-ASCII character", sample: `<a href="x">Café & co</a>`, opts: [tog("all", "Encode non-ASCII as numeric entities")], run: ({ text, o }) => { const s = text.replace(/[&<>"']/g, (c) => ENTITIES[c]); return o.all ? s.replace(/[^\x00-\x7f]/gu, (c) => `&#${c.codePointAt(0)};`) : s; } }),
-  d({ slug: "html-decode", name: "HTML Entity Decoder", desc: "Turn &amp;, &#39; and friends back into characters", sample: "&lt;p&gt;Caf&eacute; &amp; co &#8212; &#x1F600;&lt;/p&gt;", run: ({ text }) => decodeEntities(text.replace(/&eacute;/g, "é")) }),
+  d({ slug: "html-decode", name: "HTML Entity Decoder", desc: "Turn &amp;, &#39; and friends back into characters", sample: "&lt;p&gt;Caf&eacute; &amp; co &#8212; &#x1F600;&lt;/p&gt;", run: ({ text }) => decodeEntities(text) }),
   d({ slug: "hash-generator", name: "Hash Generator", desc: "MD5, SHA-1, SHA-256, SHA-384, SHA-512 and CRC32 of text", featured: true, sample: "hello world", run: async ({ text }) => { const b = utf8(text); return { table: { head: ["Algorithm", "Hash"], rows: [["MD5", md5(b)], ["SHA-1", await digest("SHA-1", b)], ["SHA-256", await digest("SHA-256", b)], ["SHA-384", await digest("SHA-384", b)], ["SHA-512", await digest("SHA-512", b)], ["CRC32", crc32(b)]] } }; } }),
   d({ slug: "hmac-generator", name: "HMAC Generator", desc: "HMAC-SHA256/384/512 of a message with a key", sample: "message", opts: [tx("key", "Key", "secret"), sel("alg", "Hash", ["SHA-256", "SHA-384", "SHA-512"]), sel("out", "Output", [["hex", "Hex"], ["b64", "Base64"]])], run: async ({ text, o }) => { const m = await hmac(String(o.alg) as "SHA-256", utf8(String(o.key)), utf8(text)); return o.out === "hex" ? hex(m) : b64(m); } }),
   d({ slug: "uuid-generator", name: "UUID Generator", desc: "Random v4 or time-ordered v7 UUIDs", input: "none", live: false, opts: [sel("v", "Version", [["4", "v4 (random)"], ["7", "v7 (time-ordered)"]]), nm("n", "How many", 10, 1, 1000), tog("upper", "Uppercase"), tog("nodash", "No dashes")], run: ({ o }) => Array.from({ length: +o.n || 1 }, () => {
@@ -405,9 +443,9 @@ export const DEV_TOOLS: KitTool[] = [
     if (o.v === "7") { const ts = Date.now().toString(16).padStart(12, "0"); const r = crypto.getRandomValues(new Uint8Array(10)); const h = hex(r); u = `${ts.slice(0, 8)}-${ts.slice(8)}-7${h.slice(0, 3)}-${((r[2] & 0x3f) | 0x80).toString(16)}${h.slice(6, 8)}-${h.slice(8, 20)}`; }
     if (o.nodash) u = u.replace(/-/g, "");
     return o.upper ? u.toUpperCase() : u;
-  }).join("\n") }),
+  }).sort((a, b) => (o.v === "7" ? (a < b ? -1 : 1) : 0)).join("\n") }), // v7 within one millisecond: sorted, so the list is in order
   d({ slug: "nanoid-generator", name: "Nano ID Generator", desc: "Short, URL-safe unique IDs", input: "none", live: false, opts: [nm("size", "Length", 21, 4, 128), nm("n", "How many", 10, 1, 1000), tx("alpha", "Alphabet", "_-0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")], run: ({ o }) => { const a = String(o.alpha) || "abc"; return Array.from({ length: +o.n || 1 }, () => Array.from(crypto.getRandomValues(new Uint32Array(+o.size || 21)), (x) => a[x % a.length]).join("")).join("\n"); } }),
-  d({ slug: "ulid-generator", name: "ULID Generator", desc: "Sortable 26-character IDs (time + randomness)", input: "none", live: false, opts: [nm("n", "How many", 10, 1, 1000)], run: ({ o }) => { const E = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; return Array.from({ length: +o.n || 1 }, () => { let t = Date.now(), ts = ""; for (let i = 0; i < 10; i++) { ts = E[t % 32] + ts; t = Math.floor(t / 32); } return ts + Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => E[x % 32]).join(""); }).join("\n"); } }),
+  d({ slug: "ulid-generator", name: "ULID Generator", desc: "Sortable 26-character IDs (time + randomness)", input: "none", live: false, opts: [nm("n", "How many", 10, 1, 1000)], run: ({ o }) => { const E = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; return Array.from({ length: +o.n || 1 }, () => { let t = Date.now(), ts = ""; for (let i = 0; i < 10; i++) { ts = E[t % 32] + ts; t = Math.floor(t / 32); } return ts + Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => E[x % 32]).join(""); }).sort().join("\n"); } }), // sorted: IDs made in the same millisecond stay in order
   d({ slug: "timestamp-converter", name: "Timestamp Converter", desc: "Unix seconds or milliseconds, ISO dates and more, both ways", sample: "1764720000\n1764720000000\n2026-12-03T10:30:00Z\nDecember 3, 2026 4:00 PM", run: ({ text }) => ({ table: { head: ["Input", "ISO 8601 (UTC)", "Local time", "Unix seconds", "Relative"], rows: lines(text).filter((l) => l.trim()).map((l) => {
     const s = l.trim();
     const n = /^-?\d+(\.\d+)?$/.test(s) ? +s : NaN;
@@ -418,12 +456,12 @@ export const DEV_TOOLS: KitTool[] = [
     const [v, u] = Math.abs(diff) < 60 ? [diff, "second"] : Math.abs(diff) < 3600 ? [diff / 60, "minute"] : Math.abs(diff) < 86400 ? [diff / 3600, "hour"] : Math.abs(diff) < 2592000 ? [diff / 86400, "day"] : Math.abs(diff) < 31536000 ? [diff / 2592000, "month"] : [diff / 31536000, "year"];
     return [s, date.toISOString(), date.toLocaleString(), Math.floor(date.getTime() / 1000), rtf.format(Math.round(v as number), u as Intl.RelativeTimeFormatUnit)];
   }) } }) }),
-  d({ slug: "unix-timestamp", name: "Unix Timestamp", desc: "The current epoch time, and any date as a timestamp", input: "none", live: true, opts: [{ key: "at", label: "Date and time (empty = now)", type: "datetime", default: "" }], run: ({ o }) => { const d0 = o.at ? new Date(String(o.at)) : new Date(); return { stats: [["Unix seconds", Math.floor(d0.getTime() / 1000)], ["Milliseconds", d0.getTime()], ["ISO 8601", d0.toISOString()], ["UTC", d0.toUTCString()], ["Local", d0.toLocaleString()], ["Day of year", Math.ceil((+d0 - +new Date(d0.getFullYear(), 0, 1)) / 864e5) + 1]] }; } }),
+  d({ slug: "unix-timestamp", name: "Unix Timestamp", desc: "The current epoch time, and any date as a timestamp", input: "none", live: true, opts: [{ key: "at", label: "Date and time (empty = now)", type: "datetime", default: "" }], run: ({ o }) => { const d0 = o.at ? new Date(String(o.at)) : new Date(); return { stats: [["Unix seconds", Math.floor(d0.getTime() / 1000)], ["Milliseconds", d0.getTime()], ["ISO 8601", d0.toISOString()], ["UTC", d0.toUTCString()], ["Local", d0.toLocaleString()], ["Day of year", Math.floor((Date.UTC(d0.getFullYear(), d0.getMonth(), d0.getDate()) - Date.UTC(d0.getFullYear(), 0, 1)) / 864e5) + 1]] }; } }),
   d({ slug: "sql-formatter", name: "SQL Formatter", desc: "Indent and capitalize SQL queries", sample: "select u.id, u.name, count(o.id) as orders from users u left join orders o on o.user_id = u.id where u.active = 1 and o.total > 100 group by u.id, u.name order by orders desc limit 10;", opts: [tog("upper", "Uppercase keywords", true), sel("ind", "Indent", [["  ", "2 spaces"], ["    ", "4 spaces"], ["\t", "Tab"]])], run: ({ text, o }) => ({ text: formatSql(text, !!o.upper, String(o.ind)), name: "query.sql" }) }),
-  d({ slug: "sql-minifier", name: "SQL Minifier", desc: "Strip comments and whitespace from SQL", sample: "-- top users\nSELECT id,\n       name\nFROM users\nWHERE active = 1; /* only active */", run: ({ text }) => text.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/\s*([,()=<>;])\s*/g, "$1").trim() }),
+  d({ slug: "sql-minifier", name: "SQL Minifier", desc: "Strip comments and whitespace from SQL", sample: "-- top users\nSELECT id,\n       name\nFROM users\nWHERE active = 1; /* only active */", run: ({ text }) => { const keep: string[] = []; /* strings stay as written: "--" or extra spaces inside quotes aren't comments or whitespace */ const s = text.replace(/'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|\/\*[\s\S]*?\*\//g, (m) => /^['"]/.test(m) ? `\u0000${keep.push(m) - 1}\u0000` : " "); return s.replace(/\s+/g, " ").replace(/\s*([,()=<>;])\s*/g, "$1").trim().replace(/\u0000(\d+)\u0000/g, (_, i) => keep[+i]); } }),
   d({ slug: "sql-in-clause", name: "SQL IN Clause Builder", desc: "Turn a list into a quoted IN (…) clause", sample: "apple\nbanana\ncherry\n42", opts: [tx("col", "Column", "name"), tog("quote", "Quote values", true)], run: ({ text, o }) => { const v = lines(text).map((x) => x.trim()).filter(Boolean); return `${o.col} IN (${v.map((x) => (o.quote ? `'${x.replace(/'/g, "''")}'` : x)).join(", ")})`; } }),
   d({ slug: "csv-to-sql", name: "CSV to SQL", desc: "INSERT statements (and a CREATE TABLE) from CSV", sample: "id,name,city,joined\n1,Ada,London,2024-01-03\n2,Lin,Oslo,2025-07-21", opts: [tx("table", "Table", "people"), tog("create", "Add CREATE TABLE", true), tog("batch", "One multi-row INSERT", true)], run: ({ text, o }) => {
-    const [head, ...rows] = csvParse(text.trim());
+    const [head, ...rows] = parseCsv(text.trim(), ","); // a quote mid-cell (5" pipe) is a plain character
     const type = (i: number) => rows.every((r) => /^-?\d+$/.test(r[i] ?? "")) ? "INTEGER" : rows.every((r) => /^-?\d+(\.\d+)?$/.test(r[i] ?? "")) ? "NUMERIC" : rows.every((r) => /^\d{4}-\d{2}-\d{2}$/.test(r[i] ?? "")) ? "DATE" : "TEXT";
     const create = `CREATE TABLE ${sqlId(String(o.table))} (\n${head.map((h, i) => `  ${sqlId(h)} ${type(i)}`).join(",\n")}\n);\n\n`;
     return { text: (o.create ? create : "") + inserts(String(o.table), head, rows, !!o.batch), name: `${o.table}.sql` };
@@ -436,7 +474,7 @@ export const DEV_TOOLS: KitTool[] = [
   d({ slug: "xml-formatter", name: "XML Formatter", desc: "Pretty-print XML with clean indentation", sample: `<?xml version="1.0"?><catalog><book id="b1"><title>Pride &amp; Prejudice</title><year>1813</year></book><book id="b2"><title>Dune</title></book></catalog>`, opts: [sel("ind", "Indent", [["  ", "2 spaces"], ["    ", "4 spaces"], ["\t", "Tab"]])], run: ({ text, o }) => ({ text: formatXml(text, String(o.ind)), name: "document.xml" }) }),
   d({ slug: "xml-validator", name: "XML Validator", desc: "Check that XML is well-formed and see where it breaks", sample: "<root><item>one</item><item>two</root>", run: ({ text }) => { const doc = new DOMParser().parseFromString(text, "application/xml"); const err = doc.querySelector("parsererror"); return err ? { error: err.textContent ?? "Invalid XML" } : { stats: [["Well-formed", "Yes ✓"], ["Root element", doc.documentElement.tagName], ["Elements", doc.getElementsByTagName("*").length]] }; } }),
   d({ slug: "xml-to-json", name: "XML to JSON", desc: "Convert XML into JSON (attributes as @name)", sample: `<catalog><book id="b1"><title>Dune</title><year>1965</year></book><book id="b2"><title>Emma</title></book></catalog>`, run: ({ text }) => { const doc = new DOMParser().parseFromString(text, "application/xml"); if (doc.querySelector("parsererror")) return { error: "Invalid XML" }; return { text: pretty({ [doc.documentElement.tagName]: xmlToJson(doc.documentElement) }), name: "data.json" }; } }),
-  d({ slug: "json-to-xml", name: "JSON to XML", desc: "Convert JSON into XML", sample: JSON_SAMPLE, opts: [tx("root", "Root element", "root")], run: ({ text, o }) => { const x = (v: unknown, tag: string, pad: string): string => Array.isArray(v) ? v.map((i) => x(i, tag, pad)).join("\n") : v && typeof v === "object" ? `${pad}<${tag}>\n${Object.entries(v).map(([k, i]) => x(i, k.replace(/[^\w.-]/g, "_"), pad + "  ")).join("\n")}\n${pad}</${tag}>` : `${pad}<${tag}>${String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")}</${tag}>`; return { text: `<?xml version="1.0" encoding="UTF-8"?>\n${x(json(text), String(o.root), "")}`, name: "data.xml" }; } }),
+  d({ slug: "json-to-xml", name: "JSON to XML", desc: "Convert JSON into XML", sample: JSON_SAMPLE, opts: [tx("root", "Root element", "root")], run: ({ text, o }) => { const x = (v: unknown, tag: string, pad: string): string => Array.isArray(v) ? v.map((i) => x(i, tag, pad)).join("\n") : v && typeof v === "object" ? `${pad}<${tag}>\n${Object.entries(v).map(([k, i]) => x(i, k.replace(/[^\w.-]/g, "_"), pad + "  ")).join("\n")}\n${pad}</${tag}>` : `${pad}<${tag}>${String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")}</${tag}>`; const v = json(text); /* an array at the top becomes <root><item/>…</root>: XML has one root element */ return { text: `<?xml version="1.0" encoding="UTF-8"?>\n${Array.isArray(v) ? `<${o.root}>\n${x(v, "item", "  ")}\n</${o.root}>` : x(v, String(o.root), "")}`, name: "data.xml" }; } }),
   d({ slug: "cron-helper", name: "Cron Expression Helper", desc: "Explain a cron schedule and list its next runs", sample: "*/15 9-17 * * 1-5", run: ({ text }) => { const c = cron(text); return { parts: [{ text: c.text }, { table: { head: ["Next runs (your time)"], rows: c.next.map((x) => [x]) } }] }; } }),
   d({ slug: "http-status", name: "HTTP Status Codes", desc: "Every status code and what it means; type to filter", sample: "", run: ({ text }) => { const q0 = text.trim().toLowerCase(); return { table: { head: ["Code", "Meaning", "Class"], rows: HTTP.filter((r) => !q0 || r.join(" ").toLowerCase().includes(q0)).map((r) => [...r, HTTP_CLASS(r[0])]) } }; } }),
   d({ slug: "mime-lookup", name: "MIME Type Lookup", desc: "File extension to MIME type and back", sample: "", run: ({ text }) => { const q0 = text.trim().toLowerCase().replace(/^\./, ""); return { table: { head: ["Extension", "MIME type"], rows: MIME.filter((r) => !q0 || r.join(" ").includes(q0)).map(([e, m]) => [`.${e}`, m]) } }; } }),
@@ -456,7 +494,7 @@ export const DEV_TOOLS: KitTool[] = [
   d({ slug: "ascii-converter", name: "Text to ASCII Codes", desc: "Characters to decimal codes and back", sample: "Hello", opts: [sel("dir", "Direction", [["enc", "Text → codes"], ["dec", "Codes → text"]])], run: ({ text, o }) => o.dir === "dec" ? (text.match(/\d+/g) ?? []).map((n) => String.fromCodePoint(+n)).join("") : [...text].map((c) => c.codePointAt(0)).join(" ") }),
   d({ slug: "octal-converter", name: "Text to Octal", desc: "UTF-8 bytes as octal and back", sample: "Hi", opts: [sel("dir", "Direction", [["enc", "Text → octal"], ["dec", "Octal → text"]])], run: ({ text, o }) => o.dir === "dec" ? new TextDecoder().decode(Uint8Array.from(text.match(/[0-7]{1,3}/g) ?? [], (x) => parseInt(x, 8))) : Array.from(utf8(text), (b) => b.toString(8).padStart(3, "0")).join(" ") }),
   d({ slug: "unicode-converter", name: "Unicode Escape Converter", desc: "Text to \\u escapes (JS, CSS, HTML, Python) and back", sample: "Café ✓ 😀", opts: [sel("fmt", "Format", [["js", "JavaScript \\u{…}"], ["json", "JSON \\uXXXX"], ["css", "CSS \\XXXX"], ["html", "HTML &#x…;"], ["py", "Python \\U…"], ["dec", "Decode any of these"]])], run: ({ text, o }) => {
-    if (o.fmt === "dec") return text.replace(/\\u\{([0-9a-f]+)\}|\\u([0-9a-f]{4})|\\U([0-9a-f]{8})|&#x([0-9a-f]+);|&#(\d+);|\\([0-9a-f]{2,6})\s?/gi, (_, a, b, c, e, f, g) => String.fromCodePoint(parseInt(a ?? b ?? c ?? e ?? g, 16) || +f)).replace(/\\u([0-9a-f]{4})\\u([0-9a-f]{4})/gi, (m) => JSON.parse(`"${m}"`));
+    if (o.fmt === "dec") return text.replace(/\\u\{([0-9a-fA-F]+)\}|\\U([0-9a-fA-F]{8})|\\u([0-9a-fA-F]{4})|&#[xX]([0-9a-fA-F]+);|&#(\d+);|\\([0-9a-fA-F]{2,6})\s?/g, (_, a, c, b, e, f, g) => String.fromCodePoint(parseInt(a ?? b ?? c ?? e ?? g, 16) || +f)).replace(/\\u([0-9a-f]{4})\\u([0-9a-f]{4})/gi, (m) => JSON.parse(`"${m}"`));
     return [...text].map((ch) => { const cp = ch.codePointAt(0)!; if (cp < 128) return ch; const h = cp.toString(16).toUpperCase(); return o.fmt === "js" ? `\\u{${h}}` : o.fmt === "json" ? ch.split("").map((u) => `\\u${u.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`).join("") : o.fmt === "css" ? `\\${h} ` : o.fmt === "html" ? `&#x${h};` : cp > 0xffff ? `\\U${h.padStart(8, "0")}` : `\\u${h.padStart(4, "0")}`; }).join("");
   } }),
   d({ slug: "code-point-converter", name: "Code Point Converter", desc: "Characters to U+ code points and back", sample: "A€😀", opts: [sel("dir", "Direction", [["enc", "Text → code points"], ["dec", "Code points → text"]])], run: ({ text, o }) => o.dir === "dec" ? (text.match(/(?:U\+|0x)?[0-9a-f]{2,6}/gi) ?? []).map((x) => String.fromCodePoint(parseInt(x.replace(/^(U\+|0x)/i, ""), 16))).join("") : [...text].map((c) => `U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`).join(" ") }),
@@ -497,7 +535,7 @@ export const DEV_TOOLS: KitTool[] = [
   d({ slug: "gitignore-generator", name: ".gitignore Generator", desc: "A .gitignore for your stack, OS and editor", input: "none", opts: Object.keys(GITIGNORE).map((k) => tog(k, k[0].toUpperCase() + k.slice(1), ["node", "macos", "vscode", "logs"].includes(k))), run: ({ o }) => ({ text: Object.entries(GITIGNORE).filter(([k]) => o[k]).map(([k, v]) => `# ${k}\n${v}`).join("\n\n") + "\n", name: ".gitignore" }) }),
   d({ slug: "conventional-commit", name: "Conventional Commit Builder", desc: "Well-formed commit messages: type(scope): subject", input: "none", opts: [sel("type", "Type", ["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert"]), tx("scope", "Scope", "auth"), tx("subject", "Subject", "add password reset by email"), ta("body", "Body", "", 3), tog("breaking", "Breaking change"), tx("issue", "Closes issue", "")], run: ({ o }) => `${o.type}${o.scope ? `(${o.scope})` : ""}${o.breaking ? "!" : ""}: ${String(o.subject).replace(/\.$/, "")}${o.body ? `\n\n${o.body}` : ""}${o.breaking ? "\n\nBREAKING CHANGE: describe what breaks" : ""}${o.issue ? `\n\nCloses #${String(o.issue).replace(/^#/, "")}` : ""}` }),
   d({ slug: "git-branch-name", name: "Git Branch Name Generator", desc: "A clean branch name from a ticket title", sample: "PROJ-142: Fix login redirect when session expires!", opts: [sel("prefix", "Prefix", ["feature/", "fix/", "chore/", "hotfix/", "release/", ""]), nm("max", "Max length", 50, 10, 120)], run: ({ text, o }) => lines(text).map((l) => { const id = l.match(/[A-Z][A-Z0-9]+-\d+/)?.[0]; const rest = slug(l.replace(/[A-Z][A-Z0-9]+-\d+:?/, "")); return (String(o.prefix) + [id?.toLowerCase(), rest].filter(Boolean).join("-")).slice(0, +o.max).replace(/-+$/, ""); }).join("\n") }),
-  d({ slug: "semver-calculator", name: "Semver Calculator", desc: "Bump a version: major, minor, patch or pre-release", sample: "1.4.2", opts: [tx("pre", "Pre-release id", "beta")], run: ({ text }) => { const v = semver(text); const p = (s: string) => s; return { table: { head: ["Bump", "Next version"], rows: [["Major", p(`${v.major + 1}.0.0`)], ["Minor", `${v.major}.${v.minor + 1}.0`], ["Patch", `${v.major}.${v.minor}.${v.patch + 1}`], ["Pre-major", `${v.major + 1}.0.0-beta.0`], ["Pre-minor", `${v.major}.${v.minor + 1}.0-beta.0`], ["Pre-patch", `${v.major}.${v.minor}.${v.patch + 1}-beta.0`], ["Pre-release", v.pre ? `${v.major}.${v.minor}.${v.patch}-${v.pre.replace(/(\d+)$/, (n) => String(+n + 1))}` : `${v.major}.${v.minor}.${v.patch + 1}-beta.0`]] } }; } }),
+  d({ slug: "semver-calculator", name: "Semver Calculator", desc: "Bump a version: major, minor, patch or pre-release", sample: "1.4.2", opts: [tx("pre", "Pre-release id", "beta")], run: ({ text, o }) => { const v = semver(text); const id = String(o.pre ?? "").trim().replace(/[^0-9A-Za-z.-]/g, "") || "beta"; return { table: { head: ["Bump", "Next version"], rows: [["Major", `${v.major + 1}.0.0`], ["Minor", `${v.major}.${v.minor + 1}.0`], ["Patch", `${v.major}.${v.minor}.${v.patch + 1}`], ["Pre-major", `${v.major + 1}.0.0-${id}.0`], ["Pre-minor", `${v.major}.${v.minor + 1}.0-${id}.0`], ["Pre-patch", `${v.major}.${v.minor}.${v.patch + 1}-${id}.0`], ["Pre-release", v.pre ? `${v.major}.${v.minor}.${v.patch}-${v.pre.replace(/(\d+)$/, (n) => String(+n + 1))}` : `${v.major}.${v.minor}.${v.patch + 1}-${id}.0`]] } }; } }),
   d({ slug: "semver-parser", name: "Semver Parser and Range Checker", desc: "Parse versions, compare them and test ^ ~ >= ranges", sample: "2.3.1\n1.9.0\n2.4.0-rc.1", opts: [tx("range", "Range", "^2.0.0")], run: ({ text, o }) => ({ table: { head: ["Version", "Major", "Minor", "Patch", "Pre-release", `Satisfies ${o.range}`], rows: lines(text).filter((l) => l.trim()).sort((a, b) => { try { return cmpSemver(a, b); } catch { return 0; } }).map((l) => { try { const v = semver(l); return [l.trim(), v.major, v.minor, v.patch, v.pre || "—", satisfies(l, String(o.range)) ? "Yes" : "No"]; } catch (e) { return [l, (e as Error).message, "", "", "", ""]; } }) } }) }),
   d({ slug: "github-url-parser", name: "GitHub URL Parser", desc: "Owner, repo, branch and path from any GitHub URL, plus raw and clone links", sample: "https://github.com/vercel/next.js/blob/canary/packages/next/package.json", run: ({ text }) => { const u = new URL(text.trim()); const [owner, repo, kind, ref0, ...path] = u.pathname.split("/").filter(Boolean); const r = repo?.replace(/\.git$/, ""); return { table: { head: ["Field", "Value"], rows: [["Owner", owner ?? ""], ["Repository", r ?? ""], ["Type", kind ?? "repo"], ["Branch / ref", ref0 ?? ""], ["Path", path.join("/")], ["HTTPS clone", `https://github.com/${owner}/${r}.git`], ["SSH clone", `git@github.com:${owner}/${r}.git`], ["Raw file", kind === "blob" ? `https://raw.githubusercontent.com/${owner}/${r}/${ref0}/${path.join("/")}` : "—"]] } }; } }),
   d({ slug: "mock-data-generator", name: "Mock Data Generator", desc: "Realistic fake people, emails and dates as JSON or CSV", input: "none", live: false, opts: [nm("n", "Rows", 10, 1, 5000), tx("fields", "Fields", MOCK_FIELDS + ",company,date"), sel("as", "Format", [["json", "JSON"], ["csv", "CSV"], ["sql", "SQL"]])], run: ({ o }) => { const f = String(o.fields).split(",").map((s) => s.trim()).filter(Boolean); const rows = Array.from({ length: +o.n || 1 }, (_, i) => mockRow(f, i)); if (o.as === "csv") return { text: [f.join(","), ...rows.map((r) => f.map((k) => JSON.stringify(r[k] ?? "")).join(","))].join("\n"), name: "mock.csv" }; if (o.as === "sql") return inserts("mock", f, rows.map((r) => f.map((k) => r[k])), true); return { text: pretty(rows), name: "mock.json" }; } }),
@@ -537,5 +575,5 @@ export const DEV_TOOLS: KitTool[] = [
   } }),
   d({ slug: "line-ending-converter", name: "Line Ending Converter", desc: "Convert between LF, CRLF and CR line endings", sample: "one\ntwo\nthree", opts: [sel("to", "Convert to", [["lf", "LF (Unix, macOS)"], ["crlf", "CRLF (Windows)"], ["cr", "CR (classic Mac)"]])], run: ({ text, o }) => { const s = text.replace(/\r\n?|\n/g, "\n"); const out = o.to === "crlf" ? s.replace(/\n/g, "\r\n") : o.to === "cr" ? s.replace(/\n/g, "\r") : s; return { text: out, name: "converted.txt" }; } }),
   d({ slug: "string-escape", name: "String Escaper", desc: "Escape text for JavaScript, JSON, SQL, CSV, regex or shell", sample: `It's "quoted"\nwith a tab\there`, opts: [sel("for", "Escape for", [["js", "JavaScript"], ["sql", "SQL"], ["csv", "CSV"], ["shell", "Shell (single quotes)"], ["xml", "XML"]])], run: ({ text, o }) => ({ js: JSON.stringify(text).slice(1, -1).replace(/'/g, "\\'"), sql: `'${text.replace(/'/g, "''")}'`, csv: `"${text.replace(/"/g, '""')}"`, shell: `'${text.replace(/'/g, "'\\''")}'`, xml: text.replace(/[&<>"']/g, (c) => ENTITIES[c].replace("&#39;", "&apos;")) })[o.for as "js"] }),
-  d({ slug: "number-formatter-dev", name: "Number Base Converter (Dev)", desc: "Any integer in binary, octal, decimal, hex and base 36", sample: "255", opts: [sel("from", "Input base", [["10", "Decimal"], ["16", "Hex"], ["2", "Binary"], ["8", "Octal"], ["36", "Base 36"]])], run: ({ text, o }) => { const v = BigInt(text.trim() ? (o.from === "10" ? text.trim() : `0${{ 16: "x", 2: "b", 8: "o" }[String(o.from) as "16"] ?? ""}${text.trim().replace(/^0[xbo]/i, "")}`) : "0"); return { stats: [["Decimal", v.toString(10)], ["Hex", v.toString(16).toUpperCase()], ["Binary", v.toString(2)], ["Octal", v.toString(8)], ["Base 36", v.toString(36)]] }; } }),
+  d({ slug: "number-formatter-dev", name: "Number Base Converter (Dev)", desc: "Any integer in binary, octal, decimal, hex and base 36", sample: "255", opts: [sel("from", "Input base", [["10", "Decimal"], ["16", "Hex"], ["2", "Binary"], ["8", "Octal"], ["36", "Base 36"]])], run: ({ text, o }) => { const t = text.trim(); let v: bigint; if (o.from === "36") { /* BigInt() can't read base 36 */ if (!/^-?[0-9a-z]+$/i.test(t)) return { error: "Base 36 digits are 0-9 and a-z." }; v = [...t.replace(/^-/, "").toLowerCase()].reduce((n, c) => n * BigInt(36) + BigInt(parseInt(c, 36)), BigInt(0)); if (t.startsWith("-")) v = -v; } else v = BigInt(t ? (o.from === "10" ? t : `0${{ 16: "x", 2: "b", 8: "o" }[String(o.from) as "16"] ?? ""}${t.replace(/^0[xbo]/i, "")}`) : "0"); return { stats: [["Decimal", v.toString(10)], ["Hex", v.toString(16).toUpperCase()], ["Binary", v.toString(2)], ["Octal", v.toString(8)], ["Base 36", v.toString(36)]] }; } }),
 ];

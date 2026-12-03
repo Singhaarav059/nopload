@@ -7,6 +7,7 @@ import { ToolIcon } from "./ToolIcon";
 import { CategoryBadge } from "./Studio";
 import { useI18n } from "./I18n";
 import { CATEGORIES, TOOLS, descKey, type CategoryId } from "@/lib/tools";
+import { textMatcher } from "@/lib/kit/search";
 
 // The tools by family, each in its own colour, with a search field and
 // family chips that stay at the top while the list scrolls.
@@ -39,14 +40,14 @@ export function ToolGrid() {
   // Recomputed per render; the React Compiler memoizes it.
   const sections = (() => {
     const needle = q.trim().toLowerCase();
+    // Every word, in any order; English synonyms too ("combine" finds Merge).
+    const match = textMatcher(needle);
     return CATEGORIES.map((c) => ({
       id: c.id,
       tools: TOOLS.filter((tool) => {
         if (tool.category !== c.id) return false;
         if (!needle) return true;
-        return `${t(`tool.${tool.id}.name`)} ${t(descKey(tool))} ${tool.slug} ${tool.accept.join(" ")}`
-          .toLowerCase()
-          .includes(needle);
+        return match(`${t(`tool.${tool.id}.name`)} ${t(descKey(tool))} ${tool.slug.replace(/-/g, " ")} ${tool.id} ${tool.accept.join(" ")}`);
       }),
     })).filter((s) => s.tools.length && (cat === "all" || s.id === cat));
   })();

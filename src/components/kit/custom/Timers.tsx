@@ -51,12 +51,14 @@ function Face({ text, sub, ratio }: { text: string; sub?: string; ratio?: number
   );
 }
 
-// Keyboard shortcuts that ignore typing in fields.
+// Keyboard shortcuts that ignore typing in fields and focused controls.
 function useKeys(map: Record<string, () => void>) {
   const ref = useRef(map); useEffect(() => { ref.current = map; });
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+      // Space and Enter on a focused button or link press that control (Reset, Lap…), not the shortcut.
+      if (/^(A|BUTTON|SUMMARY)$/.test((e.target as HTMLElement)?.tagName) && (e.code === "Space" || e.key === "Enter")) return;
       const f = ref.current[e.code] ?? ref.current[e.key.toLowerCase()];
       if (f) { e.preventDefault(); f(); }
     };
@@ -254,7 +256,10 @@ export function Metronome() {
 const ZKEY = "nopload:kit:zones";
 const COMMON = ["UTC", "America/Los_Angeles", "America/New_York", "Europe/London", "Europe/Berlin", "Asia/Dubai", "Asia/Kolkata", "Asia/Singapore", "Asia/Tokyo", "Australia/Sydney"];
 const readZones = () => { try { const z = JSON.parse(localStorage.getItem(ZKEY) ?? "null"); return Array.isArray(z) && z.length ? (z as string[]) : ["UTC", "America/New_York", "Europe/London", "Asia/Kolkata", "Asia/Tokyo"]; } catch { return ["UTC", "Europe/London", "Asia/Kolkata"]; } };
-const offsetMin = (tz: string, at: Date) => { const p = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(at); const g = (t: string) => +(p.find((x) => x.type === t)?.value ?? 0); return Math.round((Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute")) - at.getTime()) / 60000); };
+// A zone's offset from UTC in minutes at a moment. Read at the start of that
+// minute: the formatted wall time has no seconds, so comparing it with the
+// exact moment would come out a minute short in the second half of each minute.
+const offsetMin = (tz: string, at: Date) => { const whole = new Date(Math.floor(at.getTime() / 60000) * 60000); const p = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(whole); const g = (t: string) => +(p.find((x) => x.type === t)?.value ?? 0); return Math.round((Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute")) - whole.getTime()) / 60000); };
 
 export function WorldClock() {
   const here = Intl.DateTimeFormat().resolvedOptions().timeZone;

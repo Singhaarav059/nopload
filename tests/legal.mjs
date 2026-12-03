@@ -207,7 +207,8 @@ await test("every page offers a contact and an issues link", () => {
   ok(!/contact page/i.test(text("en/about.html")), "about page points to a contact page that doesn't exist");
   // The footer's Contact column entry: the operator's address, else issues.
   const footer = read("en/merge-pdf.html").match(/<footer[\s\S]*<\/footer>/)?.[0] ?? "";
-  ok(/<a\b[^>]*href="(mailto:|https:)[^"]*"[^>]*>Contact<\/a>/.test(footer), "footer has no Contact link");
+  // Since the static build's contact page composes an email (dab5e50), the footer may link to it.
+  ok(/<a\b[^>]*href="(mailto:|https:|\/en\/contact)[^"]*"[^>]*>Contact<\/a>/.test(footer), "footer has no Contact link");
 });
 
 await test("a release build without an operator stops", () => {

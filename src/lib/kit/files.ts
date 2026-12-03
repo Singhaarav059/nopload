@@ -40,7 +40,9 @@ export function sniff(b: Uint8Array, name = ""): { type: string; mime: string; e
   if (s(0, 3) === "BZh") return { type: "BZIP2 archive", mime: "application/x-bzip2", ext: "bz2" };
   if (at(0, 0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00)) return { type: "XZ archive", mime: "application/x-xz", ext: "xz" };
   if (b.length > 262 && s(257, 5) === "ustar") return { type: "TAR archive", mime: "application/x-tar", ext: "tar" };
-  if (s(0, 3) === "ID3" || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) return { type: "MP3 audio", mime: "audio/mpeg", ext: "mp3" };
+  // ADTS AAC shares MP3's frame sync; its layer bits are 00, which MP3 never uses.
+  if (b[0] === 0xff && (b[1] & 0xf6) === 0xf0) return { type: "AAC audio (ADTS)", mime: "audio/aac", ext: "aac" };
+  if (s(0, 3) === "ID3" || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0 && (b[1] & 6) !== 0)) return { type: "MP3 audio", mime: "audio/mpeg", ext: "mp3" };
   if (s(0, 4) === "OggS") return { type: "Ogg audio/video", mime: "audio/ogg", ext: "ogg" };
   if (s(0, 4) === "fLaC") return { type: "FLAC audio", mime: "audio/flac", ext: "flac" };
   if (s(0, 4) === "MThd") return { type: "MIDI", mime: "audio/midi", ext: "mid" };
@@ -85,7 +87,9 @@ const encodingOf = (b: Uint8Array) => {
   if (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) return "UTF-8 with BOM";
   if (b[0] === 0xff && b[1] === 0xfe) return "UTF-16 LE";
   if (b[0] === 0xfe && b[1] === 0xff) return "UTF-16 BE";
-  try { new TextDecoder("utf-8", { fatal: true }).decode(b.subarray(0, 1 << 20)); return /[\x80-\xff]/.test(String.fromCharCode(...b.subarray(0, 4096))) ? "UTF-8" : "ASCII"; } catch { return "Not UTF-8 (Latin-1 / Windows-1252?)"; }
+  // stream: a character cut in two at the 1 MiB sample's end isn't an error.
+  const sample = b.subarray(0, 1 << 20);
+  try { new TextDecoder("utf-8", { fatal: true }).decode(sample, { stream: true }); return sample.some((x) => x >= 0x80) ? "UTF-8" : "ASCII"; } catch { return "Not UTF-8 (Latin-1 / Windows-1252?)"; }
 };
 
 function hexDump(b: Uint8Array, start: number, len: number) {
@@ -106,6 +110,13 @@ async function listZip(file: File): Promise<Entry[]> {
   return list;
 }
 
+// "⚠ …" when a file's name doesn't match what its bytes say it is.
+const extNote = (name: string, t: { ext: string }) => {
+  const ext = name.includes(".") ? name.split(".").pop()!.toLowerCase() : "";
+  const same = !ext || t.ext === ext || (t.ext === "jpg" && /^(jpe?g|jfif)$/.test(ext)) || (t.ext === "tif" && ext === "tiff") || (t.ext === "html" && ext === "htm") || (t.ext === "mid" && ext === "midi") || (t.ext === "mp4" && /^(m4v|m4a)$/.test(ext)) || (t.ext === "txt" && /md|log|ini|cfg|txt|ts|js|py|css|yml|yaml|toml/.test(ext));
+  return same ? "✓" : `⚠ named .${ext}, looks like .${t.ext}`;
+};
+
 const caseFn = (s: string, k: string) => (k === "lower" ? s.toLowerCase() : k === "upper" ? s.toUpperCase() : k === "kebab" ? s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") : k === "snake" ? s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") : k === "title" ? s.replace(/\b\w/g, (c) => c.toUpperCase()) : s);
 
 export const FILE_TOOLS: KitTool[] = [
@@ -113,14 +124,13 @@ export const FILE_TOOLS: KitTool[] = [
   f({ slug: "file-inspector", name: "File Inspector", desc: "What a file really is: type from its bytes, size, dates, encoding and hashes", featured: true, run: async ({ files, progress }) => {
     const rows: (string | number)[][] = []; let i = 0;
     for (const file of files) {
-      const b = new Uint8Array(await file.arrayBuffer()), t = sniff(b, file.name), ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-      const mismatch = ext && t.ext !== ext && !(t.ext === "jpg" && /jpe?g|jfif/.test(ext)) && !(t.ext === "tif" && ext === "tiff") && !(t.ext === "txt" && /md|log|ini|cfg|txt|ts|js|py|css|yml|yaml|toml/.test(ext));
-      rows.push([file.name, t.type, mismatch ? `⚠ named .${ext}, looks like .${t.ext}` : "✓", bytes(file.size), new Date(file.lastModified).toLocaleString(), t.mime.startsWith("text") || /json|xml|csv|svg/.test(t.mime) ? encodingOf(b) : "—", (await sha256(b)).slice(0, 16) + "…"]);
+      const b = new Uint8Array(await file.arrayBuffer()), t = sniff(b, file.name);
+      rows.push([file.name, t.type, extNote(file.name, t), bytes(file.size), new Date(file.lastModified).toLocaleString(), t.mime.startsWith("text") || /json|xml|csv|svg/.test(t.mime) ? encodingOf(b) : "—", (await sha256(b)).slice(0, 16) + "…"]);
       progress(++i / files.length);
     }
     return { table: { head: ["File", "Detected type", "Extension", "Size", "Modified", "Encoding", "SHA-256"], rows } };
   } }),
-  f({ slug: "file-type-detector", name: "File Type Detector", desc: "Identify unknown files and files with the wrong extension", run: async ({ files }) => ({ table: { head: ["File", "Really is", "MIME type", "Suggested extension"], rows: await Promise.all(files.map(async (x) => { const t = sniff(new Uint8Array(await x.slice(0, 65536).arrayBuffer()), x.name); return [x.name, t.type, t.mime, `.${t.ext}`]; })) } }) }),
+  f({ slug: "file-type-detector", name: "File Type Detector", desc: "Identify unknown files and files with the wrong extension", run: async ({ files }) => ({ table: { head: ["File", "Really is", "MIME type", "Suggested extension", "Name matches"], rows: await Promise.all(files.map(async (x) => { const t = sniff(new Uint8Array(await x.slice(0, 65536).arrayBuffer()), x.name); return [x.name, t.type, t.mime, `.${t.ext}`, extNote(x.name, t)]; })) } }) }),
   f({ slug: "zip-creator", name: "Create ZIP", desc: "Zip files together, with compression level and size savings", featured: true, live: false, opts: [tx("name", "ZIP name", "archive"), sel("level", "Compression", [["6", "Normal"], ["9", "Maximum"], ["1", "Fast"], ["0", "Store only"]])], run: async ({ files, o, progress }) => {
     const { zipSync } = await import("fflate");
     const map: Record<string, [Uint8Array, { level: 0 | 1 | 6 | 9 }]> = {}, seen: Record<string, number> = {};
@@ -207,6 +217,8 @@ export const FILE_TOOLS: KitTool[] = [
       const b = new Uint8Array(await x.arrayBuffer());
       let enc = String(o.from);
       if (enc === "auto") { const e = encodingOf(b); enc = e.startsWith("UTF-16 LE") ? "utf-16le" : e.startsWith("UTF-16 BE") ? "utf-16be" : e.startsWith("Not UTF-8") ? "windows-1252" : "utf-8"; }
+      // NUL bytes outside UTF-16 mean a binary file (an image, a PDF…), not text.
+      if (!enc.startsWith("utf-16") && b.subarray(0, 8192).includes(0)) return { error: `${x.name} isn't a text file (it looks like an image, PDF or other binary file).` };
       let t = new TextDecoder(enc).decode(b).replace(/^﻿/, "");
       if (o.eol === "lf") t = t.replace(/\r\n?/g, "\n"); if (o.eol === "crlf") t = t.replace(/\r?\n/g, "\r\n");
       out.push({ name: x.name, blob: new Blob([o.bom ? "﻿" : "", t], { type: "text/plain;charset=utf-8" }) });

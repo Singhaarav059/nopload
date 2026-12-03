@@ -890,6 +890,10 @@ select.field {
 }
 
 /* Children step in one after another: set --i on each. */
+@keyframes slide-in {
+  from { transform: translateY(12px); }
+  to { transform: none; }
+}
 @keyframes step-in {
   from { opacity: 0; transform: translateY(10px); filter: blur(4px); }
   to { opacity: 1; transform: none; filter: none; }
@@ -959,8 +963,10 @@ select.field {
 /* Scroll-driven reveals, where the browser has them. */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
+    /* Motion only: a heading resting at the bottom of the screen would
+       otherwise stay faded (low contrast) until the page is scrolled. */
     .reveal {
-      animation: step-in linear both;
+      animation: slide-in linear both;
       animation-timeline: view();
       animation-range: entry 0% entry 55%;
     }

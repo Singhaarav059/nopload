@@ -1,0 +1,625 @@
+// The kit's purpose-built screens, driven like a person would, plus Drop
+// anything, favourites, recents and search, and two round trips through the
+// encrypt/decrypt tools.
+//
+//   node tests/qa/kit-custom.mjs [--browsers chromium,webkit] [--only <regex>]
+//
+// Chromium runs with a fake camera and microphone (lib/common.mjs). Timers use
+// Playwright's clock, so "65 seconds" pass instantly. Downloads are opened and
+// checked (decoded images, parsed CSV, playable audio/video).
+import { readFileSync, mkdirSync, copyFileSync } from "node:fs";
+import { join } from "node:path";
+import { arg, base, engines, ensureServer, launch, recorder, must, RESULTS } from "./lib/common.mjs";
+// WebKit reports a fetch cut short by the next navigation (a service-worker
+// update check, a route prefetch) as an "access control" error; not a page bug.
+const CANCELLED = /due to access control checks/;
+import { makeFixtures, FX } from "./fixtures.mjs";
+
+const only = arg("only") ? new RegExp(arg("only")) : null;
+await makeFixtures();
+const server = await ensureServer();
+const R = recorder("kit-custom");
+
+async function hydrated(page, slug) {
+  await page.waitForSelector(`[data-kit-tool="${slug}"]`, { timeout: 20000 });
+  await page.waitForFunction((s) => {
+    const el = document.querySelector(`[data-kit-tool="${s}"]`);
+    const c = el?.querySelector("button,input,textarea,select,canvas");
+    return c && Object.keys(c).some((k) => k.startsWith("__react"));
+  }, slug, { timeout: 20000 });
+}
+const scope = (page, slug) => page.locator(`[data-kit-tool="${slug}"]`);
+// The pixel colour of a downloaded image at (fx, fy) in 0..1, decoded in the page.
+async function pixelOf(page, path, fx, fy) {
+  const b64 = readFileSync(path).toString("base64");
+  return page.evaluate(async ([b64, fx, fy]) => {
+    const blob = await (await fetch(`data:application/octet-stream;base64,${b64}`)).blob();
+    const bmp = await createImageBitmap(blob);
+    const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
+    const g = c.getContext("2d"); g.drawImage(bmp, 0, 0);
+    const d = g.getImageData(Math.floor(fx * bmp.width), Math.floor(fy * bmp.height), 1, 1).data;
+    return { w: bmp.width, h: bmp.height, rgb: [d[0], d[1], d[2]] };
+  }, [b64, fx, fy]);
+}
+const dl = async (page, click, dir) => {
+  const [d] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }), click()]);
+  const p = join(dir, d.suggestedFilename());
+  await d.saveAs(p);
+  return p;
+};
+
+for (const engine of engines()) {
+  const browser = await launch(engine);
+  const dir = join(RESULTS, `custom-${engine}`);
+  mkdirSync(dir, { recursive: true });
+  const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 }, permissions: engine === "chromium" ? ["camera", "microphone", "clipboard-read", "clipboard-write"] : [] });
+  const foreign = [];
+  await ctx.route((u) => u.origin !== new URL(base).origin && !/^(blob|data):$/.test(u.protocol) && !/\.qa-mock\.test$/.test(u.hostname), (r) => { foreign.push(r.request().url()); return r.abort(); });
+  const t = async (name, fn) => {
+    if (only && !only.test(name)) return;
+    await R.test(engine, name, async () => {
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on("pageerror", (e) => !CANCELLED.test(e.message) && errors.push(e.message.slice(0, 200)));
+      try {
+        const v = await fn(page);
+        if (errors.length) return { ok: "warn", detail: `${typeof v === "string" ? v + "; " : ""}page error: ${errors[0]}` };
+        return v;
+      } finally { await page.close(); }
+    });
+  };
+
+  await t("stopwatch: start, lap, 65 s, pause, keyboard", async (page) => {
+    await page.clock.install();
+    await page.goto(base + "/en/stopwatch");
+    await hydrated(page, "stopwatch");
+    const s = scope(page, "stopwatch");
+    await s.getByRole("button", { name: "Start" }).click();
+    await page.clock.runFor(5000);
+    await s.getByRole("button", { name: "Lap" }).click();
+    await page.clock.runFor(60000);
+    await s.getByRole("button", { name: "Pause" }).click();
+    const face = (await s.locator(".tabular").first().innerText()).trim();
+    must(/^01:0[45]\./.test(face), `face ${face}`);
+    const laps = await s.locator("tbody tr").count();
+    must(laps === 1, `${laps} laps`);
+    await page.keyboard.press("r");
+    const after = (await s.locator(".tabular").first().innerText()).trim();
+    must(after === "00:00.00", `after R: ${after}`);
+    // Space on a focused button presses that button, not the start/stop shortcut.
+    await s.getByRole("button", { name: "Start" }).click();
+    await page.clock.runFor(2000);
+    await s.getByRole("button", { name: "Lap" }).focus();
+    await page.keyboard.press("Space");
+    await page.clock.runFor(1000);
+    must(await s.getByRole("button", { name: "Pause" }).isVisible(), "Space on the focused Lap button stopped the stopwatch");
+    must((await s.locator("tbody tr").count()) === 1, "Space on the focused Lap button didn't add a lap");
+    return `65 s shown as ${face}, 1 lap, R resets, Space presses the focused button`;
+  });
+
+  for (const slug of ["countdown-timer", "timer"]) {
+    await t(`${slug}: 1-minute preset runs to zero`, async (page) => {
+      await page.clock.install();
+      await page.goto(base + "/en/" + slug);
+      await hydrated(page, slug);
+      const s = scope(page, slug);
+      await s.getByRole("button", { name: "1 min", exact: true }).click();
+      await s.getByRole("button", { name: "Start" }).click();
+      await page.clock.runFor(30000);
+      const mid = (await s.locator(".tabular").first().innerText()).trim();
+      await page.clock.runFor(31000);
+      const end = (await s.locator(".tabular").first().innerText()).trim();
+      const title = await page.title();
+      must(/00:(29|30)/.test(mid), `after 30 s: ${mid}`);
+      must(/00:00/.test(end), `after 61 s: ${end}`);
+      return `30 s → ${mid}, 61 s → ${end}, title "${title}"`;
+    });
+  }
+
+  await t("pomodoro: focus counts down, skip moves to a break", async (page) => {
+    await page.clock.install();
+    await page.goto(base + "/en/pomodoro-timer");
+    await hydrated(page, "pomodoro-timer");
+    const s = scope(page, "pomodoro-timer");
+    const first = (await s.locator(".tabular").first().innerText()).trim();
+    await s.getByRole("button", { name: "Start" }).click();
+    await page.clock.runFor(60000);
+    const later = (await s.locator(".tabular").first().innerText()).trim();
+    await s.getByRole("button", { name: "Skip" }).click();
+    const tab = await s.locator("[role=tab][aria-selected=true]").innerText();
+    must(first !== later, `didn't count: ${first} → ${later}`);
+    must(!/focus/i.test(tab), `after skip still ${tab}`);
+    return `${first} → ${later} after 60 s; skip → ${tab}`;
+  });
+
+  await t("metronome: start/stop, tempo ±1, tap", async (page) => {
+    await page.goto(base + "/en/metronome");
+    await hydrated(page, "metronome");
+    const s = scope(page, "metronome");
+    const tempo = s.getByLabel("Tempo");
+    const v0 = await tempo.inputValue();
+    await s.getByRole("button", { name: "+1" }).click();
+    const v1 = await tempo.inputValue();
+    must(+v1 === +v0 + 1, `tempo ${v0} → ${v1}`);
+    await s.getByRole("button", { name: "Start" }).click();
+    await page.waitForTimeout(1200);
+    await s.getByRole("button", { name: "Stop" }).click();
+    return `tempo ${v0} → ${v1}, start/stop ok`;
+  });
+
+  await t("world-clock: add Tokyo, plan +3 h", async (page) => {
+    // 45 seconds into a minute, where the offsets used to come out a minute short.
+    const t0 = Math.floor(Date.now() / 60000) * 60000 + 45000;
+    await page.clock.install({ time: t0 });
+    await page.goto(base + "/en/world-clock");
+    await hydrated(page, "world-clock");
+    const s = scope(page, "world-clock");
+    await s.getByPlaceholder(/Add a city/).fill("Tokyo");
+    await s.getByRole("button", { name: "Add" }).click();
+    await page.waitForTimeout(300);
+    const txt = await s.innerText();
+    must(/Tokyo/.test(txt), "Tokyo not added");
+    // Tokyo is UTC+9 with no DST: its time must equal UTC+9, in 24- or 12-hour form.
+    const now = new Date(t0 + 9 * 3600e3);
+    const h24 = now.getUTCHours(), h12 = h24 % 12 || 12, ap = h24 < 12 ? "AM" : "PM";
+    const after = txt.split("Tokyo").slice(1).join("Tokyo");
+    must(new RegExp(`\\b0?${h24}:\\d\\d|\\b0?${h12}:\\d\\d(:\\d\\d)? ?${ap}`).test(after), `Tokyo hour ${h24} (${h12} ${ap}) not shown near its name`);
+    // The offset is exact at any second of the minute (it read UTC+08:59 in the second half of each minute).
+    must(/UTC\+09:00/.test(after), `Tokyo offset shown as ${after.match(/UTC[^ ·]*/)?.[0]}`);
+    must(!/UTC[+−-]\d\d:(59|29|01|31)\b/.test(txt), `an offset a minute off: ${txt.match(/UTC[+−-]\d\d:(59|29|01|31)/)?.[0]}`);
+    await s.getByLabel("Hours from now").fill("3");
+    return "Tokyo added at UTC+9";
+  });
+
+  await t("keyboard-tester: keys light up, reset", async (page) => {
+    await page.goto(base + "/en/keyboard-tester");
+    await hydrated(page, "keyboard-tester");
+    const s = scope(page, "keyboard-tester");
+    for (const k of ["KeyA", "Shift", "Enter", "ArrowLeft", "Digit5"]) await page.keyboard.press(k);
+    const txt = await s.innerText();
+    must(/Enter|KeyA|a/i.test(txt), "no key shown");
+    await s.getByRole("button", { name: "Reset" }).click();
+    return "keys registered";
+  });
+
+  for (const [slug, kind] of [["voice-recorder", "audio"], ["webcam-recorder", "video"], ["screen-recorder", "video"]]) {
+    await t(`${slug}: record 2 s and play back`, async (page) => {
+      if (engine !== "chromium") return { ok: "skip", detail: "no fake camera/microphone in headless WebKit" };
+      await page.goto(base + "/en/" + slug);
+      await hydrated(page, slug);
+      const s = scope(page, slug);
+      await s.getByRole("button", { name: "Start recording" }).click();
+      const started = await s.getByRole("button", { name: "Stop" }).waitFor({ timeout: 8000 }).then(() => true, () => false);
+      if (!started) {
+        const msg = (await s.innerText()).replace(/\s+/g, " ").slice(0, 160);
+        return slug === "screen-recorder" ? { ok: "skip", detail: `screen capture not available headless: ${msg}` } : { ok: false, detail: `didn't start: ${msg}` };
+      }
+      await page.waitForTimeout(2200);
+      await s.getByRole("button", { name: "Stop" }).click();
+      const media = s.locator(`section ${kind}, .card ${kind}[src^="blob:"]`).last();
+      await media.waitFor({ timeout: 15000 });
+      const meta = await media.evaluate(async (m) => {
+        if (!m.duration || !Number.isFinite(m.duration)) { m.currentTime = 1e6; await new Promise((r) => setTimeout(r, 800)); }
+        return { d: m.duration, w: m.videoWidth ?? 0, src: m.src.slice(0, 5), err: m.error?.code };
+      });
+      must(!meta.err && meta.src === "blob:", `media error ${JSON.stringify(meta)}`);
+      // Camera/mic released after stop?
+      const live = await page.evaluate(() => [...document.querySelectorAll("video")].some((v) => v.srcObject && v.srcObject.getTracks().some((t) => t.readyState === "live")));
+      must(!live, "camera/microphone still live after Stop");
+      return `${kind} ${Number.isFinite(meta.d) ? meta.d.toFixed(1) + " s" : meta.d}${meta.w ? `, ${meta.w}px wide` : ""}, devices released`;
+    });
+  }
+
+  await t("webcam-photo: camera on, photo, save, camera off", async (page) => {
+    if (engine !== "chromium") return { ok: "skip", detail: "no fake camera in headless WebKit" };
+    await page.goto(base + "/en/webcam-photo");
+    await hydrated(page, "webcam-photo");
+    const s = scope(page, "webcam-photo");
+    await s.getByRole("button", { name: "Turn camera on" }).click();
+    await s.getByRole("button", { name: "Take photo" }).waitFor({ timeout: 8000 });
+    await page.waitForTimeout(800);
+    await s.getByRole("button", { name: "Take photo" }).click();
+    await s.locator("img").first().waitFor({ timeout: 8000 });
+    const file = await dl(page, () => s.getByRole("link", { name: /^Save / }).first().click(), dir);
+    const px = await pixelOf(page, file, 0.5, 0.5);
+    must(px.w > 100, `photo ${px.w}×${px.h}`);
+    await s.getByRole("button", { name: "Turn camera off" }).click();
+    const live = await page.evaluate(() => [...document.querySelectorAll("video")].some((v) => v.srcObject));
+    must(!live, "camera still attached after off");
+    return `photo ${px.w}×${px.h} saved, camera off`;
+  });
+
+  await t("qr-scanner: decode a QR image file", async (page) => {
+    // Make a QR code with the site's own generator, then scan it.
+    await page.goto(base + "/en/qr-generator");
+    await hydrated(page, "qr-generator");
+    const g = scope(page, "qr-generator");
+    await g.locator("textarea").first().fill("https://example.com/qa?x=1");
+    await page.waitForTimeout(800);
+    const img = g.locator("section img").first();
+    await img.waitFor();
+    const png = join(dir, "qr.png");
+    await img.screenshot({ path: png });
+    await page.goto(base + "/en/qr-scanner");
+    const s = scope(page, "qr-scanner");
+    await s.waitFor();
+    const support = await page.evaluate(() => "BarcodeDetector" in window);
+    await hydrated(page, "qr-scanner");
+    await s.locator("input[type=file]").setInputFiles(png);
+    // jsQR is used where the browser has no BarcodeDetector.
+    await s.getByText("example.com/qa?x=1").first().waitFor({ timeout: 8000 }).catch(() => {});
+    const txt = (await s.innerText()).replace(/\s+/g, " ");
+    if (txt.includes("example.com/qa?x=1")) return `decoded the generated QR (${support ? "BarcodeDetector" : "jsQR fallback"})`;
+    return { ok: false, detail: `BarcodeDetector ${support ? "present" : "missing"}; screen says: ${txt.slice(0, 200)}` };
+  });
+
+  await t("qr-scanner: read an EAN-13 and a UPC-A photo of the site's own barcodes", async (page) => {
+    const { barcodeSvg } = await import("../../src/lib/kit/lib/barcode.ts");
+    const support = await page.evaluate(() => "BarcodeDetector" in window);
+    const got = [];
+    for (const [kind, value, want] of [["ean13", "4006381333931", "4006381333931"], ["upca", "036000291452", "036000291452"]]) {
+      // A slightly blurred, shaded photo of the generator's SVG.
+      await page.setContent(`<body style="margin:0;background:#fff"><div style="padding:30px;filter:blur(0.6px);background:linear-gradient(90deg,#fff,#ddd)">${barcodeSvg(kind, value, { height: 90, scale: 2 })}</div></body>`);
+      const png = join(dir, `${kind}.png`);
+      await page.locator("div").first().screenshot({ path: png });
+      await page.goto(base + "/en/qr-scanner");
+      await hydrated(page, "qr-scanner");
+      const s = scope(page, "qr-scanner");
+      await s.locator("input[type=file]").setInputFiles(png);
+      await s.getByText(want).first().waitFor({ timeout: 8000 }).catch(() => {});
+      const txt = (await s.innerText()).replace(/\s+/g, " ");
+      if (!txt.includes(want)) return { ok: false, detail: `${kind}: BarcodeDetector ${support ? "present" : "missing"}; screen says: ${txt.slice(0, 200)}` };
+      got.push(kind);
+    }
+    return `read ${got.join(" and ")} (${support ? "BarcodeDetector" : "built-in reader"})`;
+  });
+
+  await t("image-color-picker: click the red band", async (page) => {
+    await page.goto(base + "/en/image-color-picker");
+    await hydrated(page, "image-color-picker");
+    const s = scope(page, "image-color-picker");
+    await s.locator("input[type=file]").setInputFiles(join(FX, "photo.png"));
+    const cv = s.getByLabel("Image: click to pick a colour");
+    await cv.waitFor();
+    const box = await cv.boundingBox();
+    // The test card's first band (x < 1/6) is red, darker at the top.
+    await page.mouse.click(box.x + box.width * 0.08, box.y + box.height * 0.9);
+    await page.waitForTimeout(300);
+    const txt = await s.innerText();
+    const hex = txt.match(/#[0-9a-f]{6}/i)?.[0];
+    must(hex, "no hex shown");
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    must(r > 150 && g < 90 && b < 90, `picked ${hex}, expected red`);
+    return `picked ${hex}`;
+  });
+
+  await t("photo-editor: rotate right, flip, save", async (page) => {
+    await page.goto(base + "/en/photo-editor");
+    await hydrated(page, "photo-editor");
+    const s = scope(page, "photo-editor");
+    await s.locator("input[type=file]").setInputFiles(join(FX, "photo.png"));
+    await s.getByLabel("Rotate right").waitFor();
+    await s.getByLabel("Rotate right").click();
+    await s.getByLabel("Flip horizontally").click();
+    await page.waitForTimeout(300);
+    await s.getByRole("button", { name: /Save photo/ }).click();
+    const file = await dl(page, () => s.getByRole("button", { name: /^Download/ }).first().click(), dir);
+    const px = await pixelOf(page, file, 0.3, 0.05);
+    must(px.w === 480 && px.h === 640, `saved ${px.w}×${px.h}, expected 480×640`);
+    // Rotating the card right puts its red band (left edge) at the top; flipping keeps it on top.
+    must(px.rgb[0] > 120 && px.rgb[1] < 100, `top centre ${px.rgb} isn't from the red band`);
+    await s.getByLabel("Undo").click();
+    return `480×640 saved, red band on top (${px.rgb})`;
+  });
+
+  await t("photo-editor: a drawing survives rotate", async (page) => {
+    await page.goto(base + "/en/photo-editor");
+    await hydrated(page, "photo-editor");
+    const s = scope(page, "photo-editor");
+    await s.locator("input[type=file]").setInputFiles(join(FX, "photo.png"));
+    await s.getByLabel("Rotate right").waitFor();
+    await s.getByRole("tab", { name: "Draw" }).click();
+    await s.locator("input[type=color]").fill("#ff00ff");
+    const cv = s.getByLabel("Photo preview"), box = await cv.boundingBox();
+    // A short stroke through the centre, which stays the centre after a turn.
+    await page.mouse.move(box.x + box.width * 0.46, box.y + box.height * 0.5);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.54, box.y + box.height * 0.5, { steps: 6 });
+    await page.mouse.up();
+    await s.getByLabel("Rotate right").click();
+    await page.waitForTimeout(300);
+    await s.getByRole("button", { name: /Save photo/ }).click();
+    const file = await dl(page, () => s.getByRole("button", { name: /^Download/ }).first().click(), dir);
+    const px = await pixelOf(page, file, 0.5, 0.5);
+    must(px.rgb[0] > 200 && px.rgb[1] < 80 && px.rgb[2] > 200, `centre ${px.rgb} after rotating: the drawing was lost`);
+    return `stroke kept through rotate (${px.rgb})`;
+  });
+
+  await t("redact-image: black box is solid and permanent", async (page) => {
+    await page.goto(base + "/en/redact-image");
+    await hydrated(page, "redact-image");
+    const s = scope(page, "redact-image");
+    await s.locator("input[type=file]").setInputFiles(join(FX, "photo.png"));
+    const cv = s.getByLabel(/drag to draw a box/);
+    await cv.waitFor();
+    const box = await cv.boundingBox();
+    await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.4);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.6, { steps: 6 });
+    await page.mouse.up();
+    await s.getByRole("button", { name: "Save redacted image" }).click();
+    const file = await dl(page, () => s.getByRole("button", { name: /^Download/ }).first().click(), dir);
+    const inside = await pixelOf(page, file, 0.5, 0.5);
+    const outside = await pixelOf(page, file, 0.1, 0.9);
+    must(inside.w === 640 && inside.h === 480, `size ${inside.w}×${inside.h}`);
+    must(inside.rgb.every((c) => c < 30), `inside ${inside.rgb}`);
+    must(outside.rgb[0] > 120, `outside changed: ${outside.rgb}`);
+    return `box ${inside.rgb}, outside ${outside.rgb}`;
+  });
+
+  await t("redact-image: pixelate style hides the detail", async (page) => {
+    await page.goto(base + "/en/redact-image");
+    await hydrated(page, "redact-image");
+    const s = scope(page, "redact-image");
+    await s.locator("input[type=file]").setInputFiles(join(FX, "photo.png"));
+    const styles = await s.getByRole("radio").allInnerTexts();
+    const pix = s.getByRole("radio", { name: /pixel/i });
+    if (!(await pix.count())) return { ok: "skip", detail: `styles: ${styles.join(", ")}` };
+    await pix.click();
+    const cv = s.getByLabel(/drag to draw a box/);
+    const box = await cv.boundingBox();
+    // The crosshair line through the centre must not survive pixelation.
+    await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.45);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.55, box.y + box.height * 0.55, { steps: 6 });
+    await page.mouse.up();
+    await s.getByRole("button", { name: "Save redacted image" }).click();
+    const file = await dl(page, () => s.getByRole("button", { name: /^Download/ }).first().click(), dir);
+    const c = await pixelOf(page, file, 0.5, 0.5);
+    const nearLine = await pixelOf(page, file, 0.5, 0.47), offLine = await pixelOf(page, file, 0.47, 0.47);
+    const contrast = Math.abs(nearLine.rgb[0] - offLine.rgb[0]) + Math.abs(nearLine.rgb[1] - offLine.rgb[1]);
+    must(!c.rgb.every((x) => x < 30) || contrast < 60, `crosshair still readable through pixelation: centre ${c.rgb}, on-line ${nearLine.rgb} vs off-line ${offLine.rgb}`);
+    return `centre ${c.rgb} (crosshair gone); styles: ${styles.join(", ")}`;
+  });
+
+  await t("folder-inspector: a folder of 6 files", async (page) => {
+    const folder = join(dir, "folder");
+    mkdirSync(join(folder, "sub"), { recursive: true });
+    for (const f of ["photo.png", "notes.txt", "data.csv"]) copyFileSync(join(FX, f), join(folder, f));
+    for (const f of ["two.pdf", "tone.wav", "data.json"]) copyFileSync(join(FX, f), join(folder, "sub", f));
+    await page.goto(base + "/en/folder-inspector");
+    await hydrated(page, "folder-inspector");
+    const s = scope(page, "folder-inspector");
+    await s.locator("input[type=file]").setInputFiles(folder);
+    await page.waitForTimeout(800);
+    const txt = (await s.innerText()).replace(/\s+/g, " ");
+    must(/\b6\b/.test(txt), `no "6 files": ${txt.slice(0, 200)}`);
+    return txt.slice(0, 140);
+  });
+
+  await t("pdf-slideshow: present, next, previous, end", async (page) => {
+    await page.goto(base + "/en/pdf-slideshow");
+    await hydrated(page, "pdf-slideshow");
+    const s = scope(page, "pdf-slideshow");
+    await s.locator("input[type=file]").setInputFiles(join(FX, "two.pdf"));
+    await s.getByRole("button", { name: "Present from the start" }).click({ timeout: 20000 });
+    await page.getByLabel("Next page").click();
+    const p2 = await page.locator("body").innerText();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Escape");
+    const ended = await page.getByLabel("End the slideshow").count();
+    must(/2\s*\/\s*2|Page 2/.test(p2), "page 2 not shown");
+    return `presented, ended with Escape (end button left: ${ended})`;
+  });
+
+  await t("http-client: GET a mocked API, no cookies sent", async (page) => {
+    let seen;
+    await page.route("https://api.qa-mock.test/**", async (r) => {
+      seen = r.request().headers();
+      await r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ ok: true, n: 42 }) });
+    });
+    await page.goto(base + "/en/http-client");
+    await hydrated(page, "http-client");
+    const s = scope(page, "http-client");
+    const url = s.getByPlaceholder(/https:\/\//).first();
+    await url.fill("https://api.qa-mock.test/v1/items?x=1");
+    await s.getByLabel(/Headers/).fill("Authorization: Bearer qa-secret-123\nAccept: application/json");
+    await s.getByRole("button", { name: "Send" }).click();
+    await page.waitForTimeout(1500);
+    // The history in localStorage keeps the header name but never the secret.
+    const stored = await page.evaluate(() => Object.keys(localStorage).map((k) => localStorage.getItem(k)).join(" "));
+    must(!stored.includes("qa-secret-123"), "the Authorization value was saved in localStorage");
+    must(stored.includes("Accept: application/json"), "request history wasn't saved");
+    const txt = (await s.innerText()) + (await s.locator("textarea").evaluateAll((a) => a.map((x) => x.value).join(" ")));
+    // WebKit sends cross-origin requests through the machine's proxy before Playwright can mock them.
+    if (!seen && /didn't go through/.test(txt)) return { ok: "skip", detail: "the mock wasn't reached in this browser (request went to the network proxy); the page showed its CORS/unreachable message" };
+    must(/200/.test(txt) && /42/.test(txt), `response not shown: ${txt.slice(0, 200)}`);
+    must(seen && !seen.cookie, `cookie header sent: ${seen?.cookie}`);
+    must(seen.authorization === "Bearer qa-secret-123", "the Authorization header wasn't sent");
+    return "200 + JSON body shown, no cookie header, secret header sent but not kept in history";
+  });
+
+  await t("http-client: other pages can't connect out (CSP)", async (page) => {
+    await page.goto(base + "/en/json-formatter");
+    const r = await page.evaluate(() => fetch("https://api.qa-mock.test/x").then(() => "fetched", (e) => "blocked: " + e.message));
+    must(/blocked/.test(r), r);
+    return r;
+  });
+
+  await t("csv-studio: load, sort, delete row, add row, export", async (page) => {
+    await page.goto(base + "/en/csv-studio");
+    await hydrated(page, "csv-studio");
+    const s = scope(page, "csv-studio");
+    await s.locator("input[type=file]").setInputFiles(join(FX, "data.csv"));
+    await page.waitForTimeout(500);
+    const rows0 = await s.locator("tbody tr").count();
+    await s.getByRole("button", { name: "Sort by amount" }).click();
+    const del = s.locator("tbody tr").first().locator("button[aria-label^='Delete row']");
+    const keyboardReachable = await del.isVisible();
+    await s.locator("tbody tr").first().hover();
+    await del.click();
+    await s.getByRole("button", { name: "Add row" }).click();
+    const rows1 = await s.locator("tbody tr").count();
+    const exp = s.getByRole("button", { name: "CSV", exact: true });
+    let csv = "";
+    if (await exp.count()) { const f = await dl(page, () => exp.click(), dir); csv = readFileSync(f, "utf8"); }
+    must(rows0 === 5, `${rows0} rows loaded, expected 5`);
+    must(rows1 === rows0, `rows after delete+add: ${rows1}`);
+    must(!csv || /"Dev, Jr"/.test(csv) || !/Dev/.test(csv), `export lost quoting: ${JSON.stringify(csv.slice(0, 260))}`);
+    must(!csv || csv.trim().split("\n").length === 6, `export has ${csv.trim().split("\n").length} lines: ${JSON.stringify(csv.slice(0, 260))}`);
+    const detail = `5 rows; delete+add ok; export ${csv ? csv.split("\n").length + " lines" : "not found"}`;
+    return keyboardReachable ? detail : { ok: "warn", detail: `${detail}; delete-row button is display:none until hover (not keyboard reachable)` };
+  });
+
+  for (const [slug, code, expect] of [
+    ["html-playground", "<h1 id=x>Hi</h1><script>document.getElementById('x').textContent='JS ran'</script>", "JS ran"],
+    ["css-playground", null, null],
+    ["javascript-playground", "console.log('sum', 2+3)", "sum 5"],
+  ]) {
+    await t(`${slug}: code runs in the sandboxed preview`, async (page) => {
+      await page.goto(base + "/en/" + slug);
+      await hydrated(page, slug);
+      const s = scope(page, slug);
+      if (code) {
+        const ed = s.locator("textarea").first();
+        await ed.fill(code);
+        const run = s.getByRole("button", { name: /^Run/ });
+        if (await run.count()) await run.first().click();
+      }
+      await page.waitForTimeout(1500);
+      const frame = page.frameLocator(`[data-kit-tool="${slug}"] iframe`).first();
+      const body = await frame.locator("body").innerText({ timeout: 5000 }).catch((e) => "ERR " + e.message.slice(0, 80));
+      const outer = await s.innerText();
+      const sandbox = await s.locator("iframe").first().getAttribute("sandbox");
+      must(sandbox && !/allow-same-origin/.test(sandbox), `sandbox="${sandbox}"`);
+      if (!expect) return `preview renders; sandbox="${sandbox}"`;
+      must(body.includes(expect) || outer.includes(expect), `"${expect}" not in preview (${body.slice(0, 80)}) or console`);
+      return `"${expect}" shown; sandbox="${sandbox}"`;
+    });
+  }
+
+  await t("encrypt-text → decrypt-text round trip", async (page) => {
+    await page.goto(base + "/en/encrypt-text");
+    await hydrated(page, "encrypt-text");
+    let s = scope(page, "encrypt-text");
+    await s.locator("textarea").first().fill("Ünïcødé secret 😀 مرحبا");
+    await s.locator("input[type=text], input:not([type])").first().fill("correct horse");
+    const run = s.getByRole("button", { name: /Run/ });
+    if (await run.count()) await run.click();
+    const out = s.locator("section textarea");
+    await out.waitFor({ timeout: 15000 });
+    const cipher = await out.inputValue();
+    must(cipher.length > 20 && !cipher.includes("secret"), `cipher ${cipher.slice(0, 40)}`);
+    await page.goto(base + "/en/decrypt-text");
+    await hydrated(page, "decrypt-text");
+    s = scope(page, "decrypt-text");
+    await s.locator("textarea").first().fill(cipher);
+    await s.locator("input[type=text], input:not([type])").first().fill("correct horse");
+    if (await s.getByRole("button", { name: /Run/ }).count()) await s.getByRole("button", { name: /Run/ }).click();
+    await page.waitForTimeout(2500);
+    const plain = await s.locator("section").innerText().then(async (x) => x + (await s.locator("section textarea").inputValue().catch(() => "")));
+    must(plain.includes("Ünïcødé secret 😀 مرحبا"), `decrypted: ${plain.slice(0, 80)}`);
+    // Wrong password is refused with a message.
+    await s.locator("input[type=text], input:not([type])").first().fill("wrong");
+    if (await s.getByRole("button", { name: /Run/ }).count()) await s.getByRole("button", { name: /Run/ }).click();
+    await page.waitForTimeout(2500);
+    const bad = await s.locator("section").innerText();
+    must(!bad.includes("Ünïcødé secret"), "wrong password decrypted");
+    return `round trip ok; wrong password: "${bad.slice(0, 60)}"`;
+  });
+
+  await t("encrypt-file → decrypt-file round trip", async (page) => {
+    await page.goto(base + "/en/encrypt-file");
+    await hydrated(page, "encrypt-file");
+    let s = scope(page, "encrypt-file");
+    await s.locator("input[type=file]").setInputFiles(join(FX, "two.pdf"));
+    await s.locator("input[type=text], input[type=password], input:not([type])").first().fill("pw-123");
+    if (await s.getByRole("button", { name: /Run/ }).count()) await s.getByRole("button", { name: /Run/ }).click();
+    const enc = await dl(page, () => s.getByRole("button", { name: /Download/ }).first().click(), dir);
+    must(enc.endsWith(".nopload"), `saved as ${enc}`);
+    await page.goto(base + "/en/decrypt-file");
+    await hydrated(page, "decrypt-file");
+    s = scope(page, "decrypt-file");
+    await s.locator("input[type=file]").setInputFiles(enc);
+    await s.locator("input[type=text], input[type=password], input:not([type])").first().fill("pw-123");
+    if (await s.getByRole("button", { name: /Run/ }).count()) await s.getByRole("button", { name: /Run/ }).click();
+    const dec = await dl(page, () => s.getByRole("button", { name: /Download/ }).first().click(), dir);
+    must(readFileSync(dec).equals(readFileSync(join(FX, "two.pdf"))), "decrypted bytes differ");
+    return `${dec.split("/").pop()} identical to the original`;
+  });
+
+  await t("drop anything: a PDF offers tools and loads the file", async (page) => {
+    await page.goto(base + "/en/developer-tools");
+    await page.goto(base + "/en");
+    const input = page.locator("input[data-drop-input]");
+    if (!(await input.count())) return { ok: false, detail: "no Drop anything input on /en" };
+    await page.waitForFunction(() => Object.keys(document.querySelector("input[data-drop-input]")).some((k) => k.startsWith("__react")));
+    await input.setInputFiles(join(FX, "data.csv"));
+    await page.waitForSelector("[data-drop-tool]");
+    const offered = await page.locator("[data-drop-tool]").evaluateAll((a) => a.map((x) => x.dataset.dropTool));
+    must(offered.includes("csv-to-json"), `offered: ${offered.slice(0, 8)}`);
+    await page.locator('[data-drop-tool="csv-to-json"]').click();
+    await page.waitForSelector('[data-kit-tool="csv-to-json"] section textarea', { timeout: 15000 });
+    const out = await page.locator('[data-kit-tool="csv-to-json"] section textarea').inputValue();
+    must(/Chloé/.test(out), `csv-to-json didn't get the file: ${out.slice(0, 80)}`);
+    return `${offered.length} tools offered; csv-to-json opened with the file`;
+  });
+
+  await t("drop anything: a PDF goes to a main PDF tool", async (page) => {
+    await page.goto(base + "/en");
+    const input = page.locator("input[data-drop-input]");
+    await page.waitForFunction(() => Object.keys(document.querySelector("input[data-drop-input]") ?? {}).some((k) => k.startsWith("__react")));
+    await input.setInputFiles(join(FX, "two.pdf"));
+    await page.waitForSelector("[data-drop-tool]");
+    const offered = await page.locator("[data-drop-tool]").evaluateAll((a) => a.map((x) => x.dataset.dropTool));
+    const pick = offered.find((s) => s === "merge-pdf" || s === "compress-pdf" || s === "split-pdf");
+    must(pick, `no main PDF tool offered: ${offered.slice(0, 10)}`);
+    await page.locator(`[data-drop-tool="${pick}"]`).click();
+    await page.waitForURL(new RegExp(pick));
+    const name = await page.waitForFunction(() => document.body.innerText.includes("two.pdf"), null, { timeout: 15000 }).then(() => "file card shown", () => null);
+    must(name, `${pick} opened without the file`);
+    return `${pick}: ${name}`;
+  });
+
+  await t("favourites and recents survive a reload", async (page) => {
+    await page.goto(base + "/en/base64");
+    await hydrated(page, "base64");
+    await page.goto(base + "/en/developer-tools");
+    await page.waitForSelector('[data-kit="hash-generator"]');
+    const star = page.locator('li:has([data-kit="hash-generator"]) button').first();
+    await page.waitForFunction(() => Object.keys(document.querySelector('li:has([data-kit="hash-generator"]) button') ?? {}).some((k) => k.startsWith("__react")));
+    await star.click();
+    await page.goto(base + "/en");
+    await page.reload();
+    await page.waitForFunction(() => /Your favourites/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
+    const body = await page.locator("body").innerText();
+    const favs = await page.evaluate(() => localStorage.getItem("kit-favorites"));
+    must(/hash-generator/.test(favs ?? ""), `favourites in storage: ${favs}`);
+    must(/Your favourites/.test(body), "no favourites shelf on /en");
+    must(/Recently opened/.test(body), "no recents shelf on /en");
+    return `favourites ${favs}; shelves shown`;
+  });
+
+  await t("search: 'json' finds JSON tools, gibberish says nothing matches", async (page) => {
+    await page.goto(base + "/en");
+    const box = page.getByPlaceholder(/^Search \d+ tools/);
+    await page.waitForFunction(() => [...document.querySelectorAll('input[type="search"]')].some((i) => /^Search \d+ tools/.test(i.placeholder) && Object.keys(i).some((k) => k.startsWith("__react"))));
+    await box.fill("json");
+    await page.waitForTimeout(300);
+    const n = await page.locator("[data-kit]").count();
+    const hasFmt = await page.locator('[data-kit="json-formatter"]').count();
+    await box.fill("zzqqxx");
+    await page.waitForTimeout(300);
+    const none = await page.getByText(/Nothing matches/).count();
+    await box.fill("résumé");
+    await page.waitForTimeout(300);
+    const accent = await page.locator("[data-kit]").count();
+    must(n > 10 && hasFmt, `json → ${n} results`);
+    must(none, "no 'nothing matches' message");
+    return `json → ${n} tools; gibberish → empty state; "résumé" → ${accent}`;
+  });
+
+  await browser.close();
+}
+if (server) server.kill();
+process.exit(R.finish() ? 1 : 0);

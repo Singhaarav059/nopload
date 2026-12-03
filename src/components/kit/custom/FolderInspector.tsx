@@ -15,11 +15,11 @@ export default function FolderInspector({ tool }: { tool: KitTool }) {
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
 
-  async function show(load: () => Promise<{ root: string; entries: Entry[]; dirs: Set<string> }>) {
+  async function show(load: () => Promise<{ root: string; entries: Entry[]; dirs: Set<string>; base?: number }>) {
     setBusy(true); setOut(null);
     try {
-      const { root, entries, dirs } = await load();
-      setOut(entries.length || dirs.size ? report(root, entries, dirs) : { error: "That folder is empty." });
+      const { root, entries, dirs, base } = await load();
+      setOut(entries.length || dirs.size ? report(root, entries, dirs, base) : { error: "That folder is empty." });
     } catch (e) { setOut({ error: (e as Error).message || "Couldn't read that folder." }); }
     setBusy(false);
   }
@@ -49,7 +49,8 @@ export default function FolderInspector({ tool }: { tool: KitTool }) {
         }
       };
       for (const r of roots) await walk(r, r.name);
-      return { root: roots.length === 1 ? roots[0].name : `${roots.length} items`, entries, dirs };
+      // Several dropped items have no common folder: each one is a first-level entry (base 0).
+      return { root: roots.length === 1 ? roots[0].name : `${roots.length} items`, entries, dirs, base: roots.length === 1 && roots[0].isDirectory ? 1 : 0 };
     });
   };
 
@@ -73,7 +74,8 @@ export default function FolderInspector({ tool }: { tool: KitTool }) {
   );
 }
 
-function report(root: string, entries: Entry[], dirs: Set<string>): Out {
+// base: how many leading path parts are the inspected folder itself (1 for one folder, 0 for several dropped items).
+function report(root: string, entries: Entry[], dirs: Set<string>, base = 1): Out {
   const total = entries.reduce((a, e) => a + e.size, 0);
   const pct = (n: number) => (total ? `${fmt((n / total) * 100, 1)}%` : "—");
   const date = (t: number) => (t ? new Date(t).toISOString().slice(0, 16).replace("T", " ") : "—");
@@ -84,7 +86,7 @@ function report(root: string, entries: Entry[], dirs: Set<string>): Out {
 
   // Space by first-level subfolder (files at the top level count as their own row).
   const tops = new Map<string, { n: number; size: number }>();
-  for (const e of entries) { const parts = e.path.split("/"), key = parts.length > 2 ? `${parts[1]}/` : "(top level files)", v = tops.get(key) ?? { n: 0, size: 0 }; v.n++; v.size += e.size; tops.set(key, v); }
+  for (const e of entries) { const parts = e.path.split("/"), key = parts.length > base + 1 ? `${parts[base]}/` : "(top level files)", v = tops.get(key) ?? { n: 0, size: 0 }; v.n++; v.size += e.size; tops.set(key, v); }
 
   const groups = new Map<string, Entry[]>();
   for (const e of entries) { if (!e.size) continue; const k = `${e.path.split("/").pop()!.toLowerCase()}|${e.size}`; groups.set(k, [...(groups.get(k) ?? []), e]); }
@@ -94,11 +96,11 @@ function report(root: string, entries: Entry[], dirs: Set<string>): Out {
   const sorted = [...entries].sort((a, b) => b.size - a.size);
   const dated = entries.filter((e) => e.modified).sort((a, b) => a.modified - b.modified);
   const depth = Math.max(0, ...entries.map((e) => e.path.split("/").length - 1));
-  const hidden = entries.filter((e) => e.path.split("/").some((p, i) => i > 0 && p.startsWith("."))).length;
+  const hidden = entries.filter((e) => e.path.split("/").some((p, i) => i >= base && p.startsWith("."))).length;
 
   const csv = ["path,bytes,modified", ...entries.map((e) => `"${e.path.replace(/"/g, '""')}",${e.size},${date(e.modified)}`)].join("\n");
   const parts: Out[] = [
-    { stats: [["Folder", root], ["Files", fmt(entries.length, 0)], ["Folders", fmt(Math.max(0, dirs.size - 1), 0)], ["Total size", bytes(total)], ["Average file", bytes(entries.length ? total / entries.length : 0)], ["Largest file", sorted[0] ? `${sorted[0].path.split("/").pop()} (${bytes(sorted[0].size)})` : "—"], ["Deepest nesting", `${depth} levels`], ["Empty files", entries.filter((e) => !e.size).length], ["Hidden files", hidden], ["Oldest change", date(dated[0]?.modified ?? 0)], ["Newest change", date(dated.at(-1)?.modified ?? 0)], ["Possible duplicates", dupes.length ? `${dupes.length} sets, ${bytes(wasted)} extra` : "None"]] },
+    { stats: [["Folder", root], ["Files", fmt(entries.length, 0)], ["Folders", fmt(Math.max(0, dirs.size - base), 0)], ["Total size", bytes(total)], ["Average file", bytes(entries.length ? total / entries.length : 0)], ["Largest file", sorted[0] ? `${sorted[0].path.split("/").pop()} (${bytes(sorted[0].size)})` : "—"], ["Deepest nesting", `${depth} levels`], ["Empty files", entries.filter((e) => !e.size).length], ["Hidden files", hidden], ["Oldest change", date(dated[0]?.modified ?? 0)], ["Newest change", date(dated.at(-1)?.modified ?? 0)], ["Possible duplicates", dupes.length ? `${dupes.length} sets, ${bytes(wasted)} extra` : "None"]] },
     { table: { head: ["Type", "Files", "Size", "Share"], rows: [...types].sort((a, b) => b[1].size - a[1].size).map(([t, v]) => [t, v.n, bytes(v.size), pct(v.size)]) }, csv: true },
     { table: { head: ["Subfolder", "Files", "Size", "Share"], rows: [...tops].sort((a, b) => b[1].size - a[1].size).map(([t, v]) => [t, v.n, bytes(v.size), pct(v.size)]) }, csv: true },
     { table: { head: ["Largest files", "Size", "Modified"], rows: sorted.slice(0, 25).map((e) => [e.path, bytes(e.size), date(e.modified)]) }, csv: true },

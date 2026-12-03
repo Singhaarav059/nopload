@@ -32,8 +32,38 @@ export function pdfium() {
 // Boxes in PDF user space (points, bottom-left origin).
 export type Box = { x0: number; y0: number; x1: number; y1: number };
 
+// Pixels in the biggest image PDFium is asked to redact. Removing pixels
+// under a box decodes the whole picture: a 20000 × 20000 image (a
+// decompression bomb compresses that into a few hundred kB) needs gigabytes.
+// Such pages are left to the caller, which draws them as images instead.
+export const REDACT_IMAGE_PIXELS = 40e6;
+
+// The pixels of the biggest image on a page, form XObjects included.
+function biggestImage(m: Pdfium, page: number): number {
+  const sizes = m.pdfium.wasmExports as unknown as { malloc: (n: number) => number; free: (p: number) => void };
+  const wh = sizes.malloc(8);
+  let most = 0;
+  const visit = (count: number, get: (i: number) => number, depth: number) => {
+    for (let i = 0; i < count; i++) {
+      const obj = get(i);
+      const type = m.FPDFPageObj_GetType(obj);
+      // 3: image, 5: form XObject.
+      if (type === 3 && m.FPDFImageObj_GetImagePixelSize(obj, wh, wh + 4)) {
+        most = Math.max(most, (m.pdfium.getValue(wh, "i32") as number) * (m.pdfium.getValue(wh + 4, "i32") as number));
+      } else if (type === 5 && depth < 8) visit(m.FPDFFormObj_CountObjects(obj), (k) => m.FPDFFormObj_GetObject(obj, k), depth + 1);
+    }
+  };
+  try {
+    visit(m.FPDFPage_CountObjects(page), (i) => m.FPDFPage_GetObject(page, i), 0);
+  } finally {
+    sizes.free(wh);
+  }
+  return most;
+}
+
 // Redacts each page's boxes in place and draws black boxes over them.
-// Returns the new file and the pages PDFium couldn't redact.
+// Returns the new file and the pages PDFium couldn't redact, or didn't try
+// to because an image on them is too big to decode.
 export async function redactInPlace(bytes: Uint8Array, boxes: Map<number, Box[]>): Promise<{ bytes: Uint8Array; failed: number[] }> {
   const m = await pdfium();
   const { malloc, free } = m.pdfium.wasmExports as unknown as { malloc: (n: number) => number; free: (p: number) => void };
@@ -51,6 +81,11 @@ export async function redactInPlace(bytes: Uint8Array, boxes: Map<number, Box[]>
     for (const [index, list] of boxes) {
       const page = m.FPDF_LoadPage(doc, index);
       if (!page) {
+        failed.push(index);
+        continue;
+      }
+      if (biggestImage(m, page) > REDACT_IMAGE_PIXELS) {
+        m.FPDF_ClosePage(page);
         failed.push(index);
         continue;
       }

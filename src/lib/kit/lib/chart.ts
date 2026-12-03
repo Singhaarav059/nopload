@@ -56,7 +56,8 @@ export function chart(kind: string, labels: string[], series: Series[], title = 
 }
 
 export function histogram(values: number[], bins = 10, title = "") {
-  const lo = Math.min(...values), hi = Math.max(...values);
+  // A loop, not Math.min(...values): spreading 150k+ numbers overflows the stack.
+  let lo = Infinity, hi = -Infinity; for (const v of values) { if (v < lo) lo = v; if (v > hi) hi = v; }
   const w = (hi - lo) / bins || 1;
   const counts = Array(bins).fill(0);
   for (const v of values) counts[Math.min(bins - 1, Math.floor((v - lo) / w))]++;

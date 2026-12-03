@@ -89,17 +89,49 @@ function tidy(x: Record<string, unknown>) {
   return x;
 }
 
-// JPEG without APP1–APP15 (EXIF, XMP, IPTC) and comments; keeps APP0 and ICC (APP2 ICC_PROFILE).
+// Overwrite IFD0's XResolution/YResolution (as dpi/1) and ResolutionUnit (inch)
+// in a JPEG's EXIF, in place. Many apps read these before JFIF's density.
+export function setExifDpi(b: Uint8Array, dpi: number): void {
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  for (let o = 2; o + 10 < b.length && dv.getUint16(o) !== 0xffda; o += 2 + dv.getUint16(o + 2)) {
+    if (dv.getUint16(o) !== 0xffe1 || dv.getUint32(o + 4) !== 0x45786966) continue;
+    const t = o + 10, end = o + 2 + dv.getUint16(o + 2), le = dv.getUint16(t) === 0x4949;
+    const ifd = t + dv.getUint32(t + 4, le);
+    if (ifd + 2 > end) return;
+    for (let i = 0, n = dv.getUint16(ifd, le); i < n && ifd + 14 + i * 12 <= end; i++) {
+      const e = ifd + 2 + i * 12, tag = dv.getUint16(e, le), type = dv.getUint16(e + 2, le);
+      if ((tag === 0x011a || tag === 0x011b) && type === 5) { const at = t + dv.getUint32(e + 8, le); if (at + 8 <= end) { dv.setUint32(at, dpi, le); dv.setUint32(at + 4, 1, le); } }
+      if (tag === 0x0128 && type === 3) dv.setUint16(e + 8, 2, le);
+    }
+    return;
+  }
+}
+
+// The orientation alone, as a 36-byte APP1 EXIF segment: dropping it would turn
+// portrait phone photos on their side.
+function orientationApp1(n: number): Uint8Array {
+  // marker, length 34, "Exif\0\0", big-endian TIFF header, one entry: 0x0112 SHORT ×1 = n, no next IFD.
+  return new Uint8Array([0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, n, 0, 0, 0, 0, 0, 0]);
+}
+
+// JPEG without APP1–APP15 (EXIF, XMP, IPTC) and comments; keeps APP0, ICC
+// (APP2 ICC_PROFILE), Adobe APP14 and the orientation.
 export function stripJpeg(buf: ArrayBuffer, keepIcc = true): Uint8Array {
   const b = new Uint8Array(buf), dv = new DataView(buf);
   const out: Uint8Array[] = [b.subarray(0, 2)];
+  let orient: Uint8Array | null = null;
+  try { const n = readExif(buf).Orientation; if (typeof n === "number" && n >= 2 && n <= 8) orient = orientationApp1(n); } catch { /* unreadable EXIF: nothing to keep */ }
   let o = 2;
   while (o + 4 <= b.length) {
     const marker = dv.getUint16(o);
+    // After JFIF's APP0, which has to come first.
+    if (orient && marker !== 0xffe0) { out.push(orient); orient = null; }
     if (marker === 0xffda) { out.push(b.subarray(o)); break; }
     const len = dv.getUint16(o + 2);
     const isIcc = marker === 0xffe2 && String.fromCharCode(...b.subarray(o + 4, o + 15)) === "ICC_PROFILE";
-    const drop = (marker >= 0xffe1 && marker <= 0xffef && !(keepIcc && isIcc)) || marker === 0xfffe;
+    // APP14 "Adobe" says how CMYK/YCCK channels are stored: without it the colours change.
+    const isAdobe = marker === 0xffee && String.fromCharCode(...b.subarray(o + 4, o + 9)) === "Adobe";
+    const drop = (marker >= 0xffe1 && marker <= 0xffef && !(keepIcc && isIcc) && !isAdobe) || marker === 0xfffe;
     if (!drop) out.push(b.subarray(o, o + 2 + len));
     o += 2 + len;
   }
@@ -123,6 +155,36 @@ export function stripPng(buf: ArrayBuffer): Uint8Array {
   }
   const r = new Uint8Array(out.reduce((a, x) => a + x.length, 0));
   let p = 0;
+  for (const x of out) { r.set(x, p); p += x.length; }
+  return r;
+}
+
+// WebP without its EXIF and XMP chunks, the picture untouched. Returns null
+// for a file that isn't a well-formed RIFF WebP.
+export function stripWebp(buf: ArrayBuffer): Uint8Array | null {
+  const b = new Uint8Array(buf), dv = new DataView(buf);
+  const tag = (o: number) => String.fromCharCode(...b.subarray(o, o + 4));
+  if (b.length < 20 || tag(0) !== "RIFF" || tag(8) !== "WEBP") return null;
+  const end = Math.min(b.length, 8 + dv.getUint32(4, true));
+  const out: Uint8Array[] = [];
+  let o = 12;
+  while (o + 8 <= end) {
+    const len = dv.getUint32(o + 4, true);
+    const next = o + 8 + len + (len & 1);
+    if (next > end + 1) return null;
+    const type = tag(o);
+    if (type === "VP8X") {
+      const c = b.slice(o, Math.min(next, end));
+      c[8] &= ~0x0c; // the EXIF and XMP flags
+      out.push(c);
+    } else if (type !== "EXIF" && type !== "XMP ") out.push(b.subarray(o, Math.min(next, end)));
+    o = next;
+  }
+  const size = out.reduce((a, x) => a + x.length, 0);
+  const r = new Uint8Array(12 + size);
+  r.set(b.subarray(0, 12));
+  new DataView(r.buffer).setUint32(4, 4 + size, true);
+  let p = 12;
   for (const x of out) { r.set(x, p); p += x.length; }
   return r;
 }

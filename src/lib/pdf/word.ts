@@ -156,21 +156,26 @@ async function editable(docx: Docx, pdf: PDFDocumentProxy, progress?: Progress) 
   // ── Pictures: cropped from the rendered page, so vector art on top comes along.
 
   const SCALE = 2;
+  // Page images for Word need far less than the 64-megapixel canvas limit: a
+  // huge scanned page drawn that big, plus its copies, went over 1 GB.
+  const WORD_PIXELS = 16e6;
+  // The scale a render came out at, which is lower than asked on huge pages.
+  const drawnAt = (page: { getViewport(o: { scale: number; rotation?: number }): { width: number } }, canvas: HTMLCanvasElement, rotation?: number) => canvas.width / page.getViewport({ scale: 1, rotation }).width;
   const pictures = async (pageNo: number, figures: Figure[], rotation?: number) => {
     const out = new Map<Figure, { data: Uint8Array; type: "png" | "jpg" }>();
     if (!figures.length) return out;
     try {
       const page = await pdf.getPage(pageNo);
       // Drawn in the view the layout was read in, so the boxes match.
-      const canvas = await renderPage(page, SCALE, undefined, { rotation });
+      const canvas = await renderPage(page, SCALE, undefined, { rotation, pixels: WORD_PIXELS }), k = drawnAt(page, canvas, rotation);
       page.cleanup();
       for (const f of figures) {
-        const w = Math.max(1, Math.round((f.x1 - f.x0) * SCALE));
-        const h = Math.max(1, Math.round((f.y1 - f.y0) * SCALE));
+        const w = Math.max(1, Math.round((f.x1 - f.x0) * k));
+        const h = Math.max(1, Math.round((f.y1 - f.y0) * k));
         const crop = document.createElement("canvas");
         crop.width = w;
         crop.height = h;
-        crop.getContext("2d")!.drawImage(canvas, f.x0 * SCALE, f.y0 * SCALE, w, h, 0, 0, w, h);
+        crop.getContext("2d")!.drawImage(canvas, f.x0 * k, f.y0 * k, w, h, 0, 0, w, h);
         // Small pictures (logos, charts) stay sharp as PNG; photos go to JPEG.
         const png = w * h < 600_000;
         out.set(f, { data: await bytesOf(await canvasToBlob(crop, png ? "image/png" : "image/jpeg", 0.9)), type: png ? "png" : "jpg" });
@@ -188,16 +193,18 @@ async function editable(docx: Docx, pdf: PDFDocumentProxy, progress?: Progress) 
   // `rotation` is the view the layout was read in, as for pictures.
   const behind = async (pageNo: number, rects: Figure[], withText: boolean, figures: Figure[] = [], rotation?: number) => {
     const runs: InstanceType<Docx["ImageRun"]>[] = [];
+    let k = BG_SCALE;
     const box = (f: Figure, canvas: HTMLCanvasElement) => {
-      const x = Math.round(f.x0 * BG_SCALE);
-      const y = Math.round(f.y0 * BG_SCALE);
-      return [x, y, Math.max(1, Math.min(canvas.width - x, Math.round((f.x1 - f.x0) * BG_SCALE))), Math.max(1, Math.min(canvas.height - y, Math.round((f.y1 - f.y0) * BG_SCALE)))];
+      const x = Math.round(f.x0 * k);
+      const y = Math.round(f.y0 * k);
+      return [x, y, Math.max(1, Math.min(canvas.width - x, Math.round((f.x1 - f.x0) * k))), Math.max(1, Math.min(canvas.height - y, Math.round((f.y1 - f.y0) * k)))];
     };
     try {
       const page = await pdf.getPage(pageNo);
-      const canvas = await renderPage(page, BG_SCALE, "#ffffff", { rotation, withoutText: !withText });
+      const canvas = await renderPage(page, BG_SCALE, "#ffffff", { rotation, withoutText: !withText, pixels: WORD_PIXELS });
+      k = drawnAt(page, canvas, rotation);
       if (!withText && figures.length) {
-        const full = await renderPage(page, BG_SCALE, "#ffffff", { rotation });
+        const full = await renderPage(page, BG_SCALE, "#ffffff", { rotation, pixels: WORD_PIXELS });
         for (const f of figures) {
           const [x, y, w, h] = box(f, canvas);
           canvas.getContext("2d")!.drawImage(full, x, y, w, h, x, y, w, h);
@@ -315,7 +322,9 @@ async function editable(docx: Docx, pdf: PDFDocumentProxy, progress?: Progress) 
       page.cleanup();
       return same;
     }));
-    const turnedScan = !shown && textChars < 20;
+    // Only a page with a picture on it is a scan; a few words of real text on a
+    // page whose /Rotate disagrees with them (inherited 180, say) stay text.
+    const turnedScan = !shown && textChars < 20 && (p.figures.length > 0 || p.backgrounds.length > 0 || !!p.ocrLayer);
     if (!textChars || !p.sections.length || turnedScan) {
       // A scan, a picture page, or one with nothing but its running header and
       // footer: the page goes in as a picture, without the text the header and

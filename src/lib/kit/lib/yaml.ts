@@ -39,8 +39,9 @@ const stripComment = (l: string) => {
   let q: string | null = null;
   for (let i = 0; i < l.length; i++) {
     const c = l[i];
-    if (q) { if (c === q) q = null; continue; }
-    if (c === '"' || c === "'") q = c;
+    if (q) { if (c === "\\" && q === '"') i++; else if (c === q && q === "'" && l[i + 1] === "'") i++; else if (c === q) q = null; continue; }
+    // A quote opens a string only at the start of a scalar: the ' in "it's" is a letter.
+    if ((c === '"' || c === "'") && (i === 0 || /[\s:[{,-]/.test(l[i - 1]))) q = c;
     else if (c === "#" && (i === 0 || /\s/.test(l[i - 1]))) return l.slice(0, i);
   }
   return l;
@@ -60,9 +61,11 @@ function parseDoc(src: string): Y {
     if (t.trim()) L.push({ ind: t.length - t.trimStart().length, text: t.trim(), n });
   });
   let i = 0;
+  // A list item: "- x", or a bare "-" whose value is on the lines below.
+  const item = (t: string) => t.startsWith("- ") || t === "-";
   const block = (ind: number): Y => {
     if (i >= L.length) return null;
-    if (L[i].text.startsWith("- ") || L[i].text === "-") return seq(L[i].ind);
+    if (item(L[i].text)) return seq(L[i].ind);
     if (/^[^"'[{][^:]*:(\s|$)|^"[^"]*":(\s|$)|^'[^']*':(\s|$)/.test(L[i].text)) return map(L[i].ind);
     const v = scalar(L[i].text);
     i++;
@@ -94,7 +97,7 @@ function parseDoc(src: string): Y {
   };
   const value = (rest: string, ind: number): Y => {
     if (rest === "") {
-      if (i < L.length && (L[i].ind > ind || (L[i].ind === ind && L[i].text.startsWith("- ")))) return block(L[i].ind);
+      if (i < L.length && (L[i].ind > ind || (L[i].ind === ind && item(L[i].text)))) return block(L[i].ind);
       return null;
     }
     if (/^[|>][+-]?$/.test(rest)) return multiline(rest, ind);
@@ -102,7 +105,7 @@ function parseDoc(src: string): Y {
   };
   const map = (ind: number) => {
     const o: Record<string, Y> = {};
-    while (i < L.length && L[i].ind === ind && !L[i].text.startsWith("- ")) {
+    while (i < L.length && L[i].ind === ind && !item(L[i].text)) {
       const m = L[i].text.match(/^("(?:[^"\\]|\\.)*"|'[^']*'|[^:]+?)\s*:(?:\s+(.*))?$/);
       if (!m) throw new Error(`Line ${L[i].n + 1}: expected "key: value"`);
       const key = String(scalar(m[1]));
@@ -113,7 +116,7 @@ function parseDoc(src: string): Y {
   };
   const seq = (ind: number) => {
     const a: Y[] = [];
-    while (i < L.length && L[i].ind === ind && (L[i].text.startsWith("- ") || L[i].text === "-")) {
+    while (i < L.length && L[i].ind === ind && item(L[i].text)) {
       const rest = L[i].text.slice(1).trim();
       if (/^[^"'[{][^:]*:(\s|$)/.test(rest)) {
         // "- key: value" starts a map indented at the dash's content.
@@ -130,7 +133,7 @@ function parseDoc(src: string): Y {
 }
 
 const needsQuote = (s: string) =>
-  s === "" || /^[\s-?:,[\]{}#&*!|>'"%@`]|[:#]\s|\s$|^(true|false|null|yes|no|on|off|~)$/i.test(s) || /^[-+]?(\d|\.\d)/.test(s) || s.includes("\n");
+  s === "" || /^[\s-?:,[\]{}#&*!|>'"%@`]|[:#]\s|\s#|:$|\s$|^(true|false|null|yes|no|on|off|~)$/i.test(s) || /^[-+]?(\d|\.\d)/.test(s) || s.includes("\n");
 
 export function stringifyYaml(v: Y, ind = 0): string {
   const pad = " ".repeat(ind);
@@ -144,7 +147,7 @@ export function stringifyYaml(v: Y, ind = 0): string {
     if (!v.length) return "[]";
     return v.map((x) => {
       const s = stringifyYaml(x, ind + 2);
-      return `${pad}- ${typeof x === "object" && x !== null && !Array.isArray(x) && Object.keys(x).length ? s.trimStart() : Array.isArray(x) && x.length ? `\n${s}` : s}`;
+      return Array.isArray(x) && x.length ? `${pad}-\n${s}` : `${pad}- ${typeof x === "object" && x !== null && !Array.isArray(x) && Object.keys(x).length ? s.trimStart() : s}`;
     }).join("\n");
   }
   const e = Object.entries(v as Record<string, Y>);

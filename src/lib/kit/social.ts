@@ -45,11 +45,18 @@ const resizer = (slug: string, name: string, platform: string | null, featured =
 });
 
 // X counts each URL as 23 characters and most emoji and CJK as 2.
+// Like twitter-text: a bare domain on a common gTLD is a link too, and a whole
+// emoji (skin tone, ZWJ family, flag) counts 2, not 2 per code point.
+const X_URL = /https?:\/\/\S+|(?<![\w@.\/-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|org|net|edu|gov|info|biz|dev|app|xyz|online|site|blog|shop|tech)\b(?:\/\S*)?/gi;
 function xLength(s: string) {
-  const urls = s.match(/https?:\/\/\S+/g) ?? [];
-  let t = s; for (const u of urls) t = t.replace(u, "");
+  const urls = s.match(X_URL) ?? [];
+  const t = s.replace(X_URL, "");
   let n = urls.length * 23;
-  for (const ch of t) { const k = ch.codePointAt(0)!; n += k <= 0x10ff || (k >= 0x2000 && k <= 0x200d) || (k >= 0x2010 && k <= 0x201f) || (k >= 0x2032 && k <= 0x2037) ? 1 : 2; }
+  const segs = (() => { try { return [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(t)].map((x) => x.segment); } catch { return [...t]; } })();
+  for (const g of segs) {
+    if (/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g) && g.codePointAt(0)! > 0x10ff) { n += 2; continue; }
+    for (const ch of g) { const k = ch.codePointAt(0)!; n += k <= 0x10ff || (k >= 0x2000 && k <= 0x200d) || (k >= 0x2010 && k <= 0x201f) || (k >= 0x2032 && k <= 0x2037) ? 1 : 2; }
+  }
   return n;
 }
 const graphemes = (s: string) => { try { return [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s)].length; } catch { return [...s].length; } };
@@ -121,10 +128,13 @@ export const SOCIAL_TOOLS: KitTool[] = [
     return { parts: [{ stats: [["Hashtags", tags.length], ["Instagram allows", "30 per post (3–5 work best)"], ["X", "1–2 per post"]] }, tags.join(o.sep === "line" ? "\n" : " ")] };
   } }),
   so({ slug: "hashtag-counter", name: "Hashtag and Mention Counter", desc: "Count and list hashtags, mentions, links and emoji in a post", sample: "Loving the new #PDF tools from @nopload 🎉 #privacy #NoUpload https://nopload.com", run: ({ text }) => {
-    const tags = text.match(/#[\p{L}\p{N}_]+/gu) ?? [], ments = text.match(/@[\w.]+/g) ?? [], links = text.match(/https?:\/\/\S+/g) ?? [], emo = text.match(/\p{Extended_Pictographic}/gu) ?? [];
+    // Links go first, so a URL's #fragment isn't a hashtag; an email's @ (a word character before it) isn't a mention.
+    const bare = text.replace(/https?:\/\/\S+/g, " ");
+    const tags = bare.match(/(?<![\p{L}\p{N}_&])#[\p{L}\p{N}_]+/gu) ?? [], ments = bare.match(/(?<![\w.+-])@\w(?:[\w.]*\w)?/g) ?? [], links = text.match(/https?:\/\/\S+/g) ?? [], emo = text.match(/\p{Extended_Pictographic}/gu) ?? [];
     return { parts: [{ stats: [["Hashtags", tags.length], ["Mentions", ments.length], ["Links", links.length], ["Emoji", emo.length], ["Characters", graphemes(text)], ["Words", text.split(/\s+/).filter(Boolean).length]] }, [tags.join(" "), ments.join(" "), links.join("\n")].filter(Boolean).join("\n\n")] };
   } }),
-  so({ slug: "emoji-remover", name: "Emoji Remover", desc: "Strip emoji from text, or keep only the emoji", sample: "Great day 🌞 at the beach 🏖️ with friends 👨‍👩‍👧!", opts: [sel("mode", "Mode", [["remove", "Remove emoji"], ["keep", "Keep only emoji"]])], run: ({ text, o }) => { const re = /(\p{Extended_Pictographic}|\p{Emoji_Modifier}|‍|️|\p{Regional_Indicator})+/gu; return o.mode === "keep" ? (text.match(re) ?? []).join(" ") : text.replace(re, "").replace(/ {2,}/g, " "); } }),
+  so({ slug: "emoji-remover", name: "Emoji Remover", desc: "Strip emoji from text, or keep only the emoji", sample: "Great day 🌞 at the beach 🏖️ with friends 👨‍👩‍👧!", opts: [sel("mode", "Mode", [["remove", "Remove emoji"], ["keep", "Keep only emoji"]])], run: ({ text, o }) => { // Symbols that are text by default (©, ®, ™, ‼) only count as emoji with the emoji variation selector.
+const re = /(\p{Emoji_Presentation}|\p{Extended_Pictographic}️|\p{Emoji_Modifier}|‍|️|\p{Regional_Indicator})+/gu; return o.mode === "keep" ? (text.match(re) ?? []).join(" ") : text.replace(re, "").replace(/ {2,}/g, " "); } }),
   so({ slug: "invisible-text", name: "Invisible Character Generator", desc: "Blank characters for empty names, messages and spacing", input: "none", opts: [sel("ch", "Character", [["ㅤ", "Hangul filler (works for most names)"], ["⠀", "Braille blank"], ["​", "Zero-width space"], [" ", "Non-breaking space"], [" ", "Em space"]]), nm("n", "How many", 1, 1, 100)], run: ({ o }) => ({ parts: [String(o.ch).repeat(+o.n), { stats: [["Code point", `U+${String(o.ch).codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`], ["Tip", "Use Copy: it's there even though you can't see it."]] }] }) }),
   so({ slug: "whatsapp-link-generator", name: "WhatsApp Link Generator", desc: "A wa.me chat link with a pre-filled message, and its QR code", input: "none", opts: [tx("phone", "Phone with country code", "+91 98765 43210"), ta("msg", "Message (optional)", "Hi! I found you on your website.", 3)], run: ({ o }) => {
     const num = String(o.phone).replace(/\D/g, "").replace(/^0+/, "");
@@ -140,9 +150,12 @@ export const SOCIAL_TOOLS: KitTool[] = [
   so({ slug: "youtube-timestamp-link", name: "YouTube Timestamp Link", desc: "Link to an exact moment in a YouTube video, plus chapter lines", input: "none", opts: [tx("url", "Video URL", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"), tx("t", "Time (1:23 or 1h2m3s)", "1:23")], run: ({ o }) => {
     const id = String(o.url).match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/)?.[1];
     if (!id) return { error: "That doesn't look like a YouTube link." };
-    const t = String(o.t).trim(); let sec = 0;
+    const t = String(o.t).trim().toLowerCase(); let sec = 0;
     if (/[hms]/.test(t)) for (const [, n, u] of t.matchAll(/(\d+)\s*([hms])/g)) sec += +n * (u === "h" ? 3600 : u === "m" ? 60 : 1); else sec = t.split(":").reduce((a, x) => a * 60 + +x, 0);
-    return { parts: [`https://youtu.be/${id}?t=${sec}`, { stats: [["Seconds", sec], ["Chapter line", `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} Chapter title`]] }] };
+    if (!Number.isFinite(sec) || sec < 0) return { error: "Write the time like 1:23, 1:02:03 or 1h2m3s." };
+    sec = Math.floor(sec);
+    const chapter = sec >= 3600 ? `${Math.floor(sec / 3600)}:${String(Math.floor((sec % 3600) / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+    return { parts: [`https://youtu.be/${id}?t=${sec}`, { stats: [["Seconds", sec], ["Chapter line", `${chapter} Chapter title`]] }] };
   } }),
   so({ slug: "youtube-embed-code", name: "YouTube Embed Code Generator", desc: "Responsive, privacy-enhanced YouTube embed code with start, autoplay and loop", input: "none", opts: [tx("url", "Video URL", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"), nm("start", "Start at (seconds)", 0, 0), tog("nocookie", "Privacy-enhanced (youtube-nocookie.com)", true), tog("autoplay", "Autoplay (muted)"), tog("loop", "Loop"), tog("controls", "Show controls", true)], run: ({ o }) => {
     const id = String(o.url).match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/)?.[1];

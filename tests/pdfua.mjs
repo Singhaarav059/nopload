@@ -106,6 +106,15 @@ await test("an already tagged file keeps its tags", async () => {
   eq(d.getTitle(), "Other", "title set");
 });
 
+await test("a language that isn't a tag falls back to the guess; a tag is tidied", async () => {
+  // QA: "Ünïcødé ✓ مرحبا 中文" here crashed with "reading 'Pages'".
+  const [odd] = await tagPdf(asFile(src, "odd.pdf"), { title: "", lang: "Ünïcødé ✓ مرحبا 中文" });
+  const d = await PDFDocument.load(await bytesOf(odd.blob));
+  eq(d.catalog.lookup(PDFName.of("Lang")).decodeText(), "en", "guessed language");
+  const [tidy] = await tagPdf(asFile(src, "tidy.pdf"), { title: "", lang: " pt-br " });
+  eq((await PDFDocument.load(await bytesOf(tidy.blob))).catalog.lookup(PDFName.of("Lang")).decodeText(), "pt-BR", "canonical tag");
+});
+
 await test("marks(): nested marked content and old MCIDs", () => {
   const b = new TextEncoder().encode("/P <</MCID 7>> BDC BT /F1 12 Tf 10 20 Td (x) Tj ET EMC 0 0 m 5 5 l S /Im1 Do");
   const { marks: m, mcidEdits } = marks(b, (n) => (n === "Im1" ? "image" : "other"));

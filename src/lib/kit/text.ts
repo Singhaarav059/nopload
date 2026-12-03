@@ -2,6 +2,9 @@ import { diffLines, diffWordsWithSpace } from "diff";
 import { type KitTool, type Out, lines, fmt, sel, tog, nm, tx } from "./types";
 import { markdownToHtml, markdownToc, htmlToMarkdown, formatMarkdown, MD_CSS } from "./lib/markdown";
 
+// User-perceived characters, so 👍🏽, flags and accents stay whole when reversed.
+const graphemes = (s: string) => typeof Intl.Segmenter === "function" ? Array.from(new Intl.Segmenter().segment(s), (x) => x.segment) : [...s];
+
 const SAMPLE = `The quick brown fox jumps over the lazy dog.  It was a bright, cold day in April.
 Visit https://example.com or write to hello@example.com — #privacy matters, says @nopload.
 
@@ -58,8 +61,16 @@ export const caseOf = (s: string, kind: string) => s.split(/\n/).map((line) => {
   }
 }).join("\n");
 
-export const slug = (s: string, sep = "-") => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
-  .replace(/[^a-z0-9]+/g, sep).replace(new RegExp(`^\\${sep}+|\\${sep}+$`, "g"), "");
+// Cyrillic, Greek and the Latin letters NFKD can't split get spelled in ASCII;
+// other scripts (Chinese, Arabic, Hindi…) stay as they are, as modern URLs allow.
+const TRANSLIT: Record<string, string> = Object.fromEntries([
+  ..."а a б b в v г g д d е e ё yo ж zh з z и i й y к k л l м m н n о o п p р r с s т t у u ф f х kh ц ts ч ch ш sh щ shch ъ _ ы y ь _ э e ю yu я ya і i ї yi є ye ґ g ў u".split(" ").reduce<string[][]>((a, x, i) => (i % 2 ? a[a.length - 1].push(x) : a.push([x]), a), []),
+  ..."α a β v γ g δ d ε e ζ z η i θ th ι i κ k λ l μ m ν n ξ x ο o π p ρ r σ s ς s τ t υ y φ f χ ch ψ ps ω o".split(" ").reduce<string[][]>((a, x, i) => (i % 2 ? a[a.length - 1].push(x) : a.push([x]), a), []),
+  ["ß", "ss"], ["æ", "ae"], ["ø", "o"], ["œ", "oe"], ["ł", "l"], ["đ", "d"], ["ð", "d"], ["þ", "th"], ["ı", "i"],
+].map(([k, v]) => [k, v === "_" ? "" : v]));
+export const slug = (s: string, sep = "-") => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").normalize("NFC").toLowerCase()
+  .replace(/[^\x00-\x7f]/g, (c) => TRANSLIT[c] ?? c)
+  .replace(/[^\p{L}\p{M}\p{N}]+/gu, sep).replace(new RegExp(`^\\${sep}+|\\${sep}+$`, "g"), "");
 
 const LOREM = "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in reprehenderit voluptate velit esse cillum fugiat nulla pariatur excepteur sint occaecat cupidatat non proident sunt culpa qui officia deserunt mollit anim id est laborum".split(" ");
 const rnd = (n: number) => Math.floor(Math.random() * n);
@@ -195,15 +206,15 @@ export const TEXT_TOOLS: KitTool[] = [
   lineTool("line-numbers", "Add Line Numbers", "Number every line", (l, o) => { const w = String(l.length).length; let n = 0; return l.map((x) => (o.skip && !x.trim() ? x : `${o.pad ? String(++n).padStart(w, "0") : ++n}${o.sep}${x}`)); }, [tx("sep", "Separator", ". "), tog("pad", "Pad with zeros"), tog("skip", "Skip empty lines")]),
   lineTool("trim-whitespace", "Trim Whitespace", "Remove spaces at the start and end of each line", (l) => l.map((x) => x.trim())),
   t({ slug: "remove-extra-spaces", name: "Remove Extra Spaces", desc: "Collapse runs of spaces and tabs into one", run: ({ text }) => text.replace(/[ \t]{2,}/g, " ").replace(/ +$/gm, "") }),
-  t({ slug: "strip-html-tags", name: "Strip HTML Tags", desc: "Turn HTML into plain text", sample: "<p>Hello <b>world</b> &amp; friends</p>", run: ({ text }) => text.replace(/<(script|style)[\s\S]*?<\/\1>/gi, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|h\d)>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\n{3,}/g, "\n\n").trim() }),
+  t({ slug: "strip-html-tags", name: "Strip HTML Tags", desc: "Turn HTML into plain text", sample: "<p>Hello <b>world</b> &amp; friends</p>", run: ({ text }) => text.replace(/<(script|style)[\s\S]*?<\/\1>/gi, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|h\d)>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\n{3,}/g, "\n\n").trim() }), // &amp; last, so "&amp;lt;" stays "&lt;"
   t({ slug: "smart-quotes", name: "Smart Quotes", desc: "Curl straight quotes, or straighten curly ones", opts: [sel("dir", "Direction", [["curl", "Straight → curly"], ["straight", "Curly → straight"]])], sample: `"Hello," she said. It's 'fine'.`, run: ({ text, o }) => o.dir === "straight" ? text.replace(/[“”„]/g, '"').replace(/[‘’‚]/g, "'") : text.replace(/(^|[\s([{-])"/g, "$1“").replace(/"/g, "”").replace(/(^|[\s([{-])'/g, "$1‘").replace(/'/g, "’").replace(/--/g, "—") }),
   t({ slug: "whitespace-visualizer", name: "Whitespace Visualizer", desc: "Show spaces, tabs, line ends and invisible characters", run: ({ text }) => text.replace(/ /g, "·").replace(/\t/g, "→   ").replace(/[​-‍﻿]/g, "⟨ZW⟩").replace(/ /g, "⍽").replace(/\r/g, "␍").replace(/\n/g, "↵\n") }),
   t({ slug: "extract-urls", name: "Extract URLs", desc: "Pull every link out of text", opts: [tog("sort", "Sort")], run: ({ text, o }) => extract(/\bhttps?:\/\/[^\s<>"')\]]+/gi)(text, o) }),
   t({ slug: "extract-emails", name: "Extract Emails", desc: "Find every email address", opts: [tog("sort", "Sort")], run: ({ text, o }) => extract(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g)(text, o) }),
   t({ slug: "extract-hashtags", name: "Extract Hashtags", desc: "Collect #hashtags from posts", opts: [tog("sort", "Sort")], run: ({ text, o }) => extract(/#[\p{L}\p{N}_]+/gu)(text, o) }),
   t({ slug: "extract-mentions", name: "Extract Mentions", desc: "Collect @mentions from posts", opts: [tog("sort", "Sort")], run: ({ text, o }) => extract(/(?<![\w.])@[\w.]{1,30}\w/g)(text, o) }),
-  t({ slug: "extract-numbers", name: "Extract Numbers", desc: "Every number in the text, one per line", opts: [tog("sum", "Show the total")], run: ({ text, o }) => { const n = (text.match(/-?\d[\d,]*(\.\d+)?/g) ?? []).map((x) => x.replace(/,/g, "")); return o.sum ? `${n.join("\n")}\n\nTotal: ${fmt(n.reduce((a, x) => a + parseFloat(x), 0), 6)}` : n.join("\n"); } }),
-  t({ slug: "extract-phone-numbers", name: "Extract Phone Numbers", desc: "Find phone numbers in any common format", run: ({ text }) => extract(/(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{1,4}\)[\s.-]?)?\d{2,4}[\s.-]?\d{3,4}[\s.-]?\d{3,4}/g)(text, {}) }),
+  t({ slug: "extract-numbers", name: "Extract Numbers", desc: "Every number in the text, one per line", opts: [tog("sum", "Show the total")], run: ({ text, o }) => { const n = (text.match(/(?:(?<![\w.])-)?\d[\d,]*(\.\d+)?/g) ?? []) /* the hyphens in 2026-11-02 aren't minus signs */.map((x) => x.replace(/,/g, "")); return o.sum ? `${n.join("\n")}\n\nTotal: ${fmt(n.reduce((a, x) => a + parseFloat(x), 0), 6)}` : n.join("\n"); } }),
+  t({ slug: "extract-phone-numbers", name: "Extract Phone Numbers", desc: "Find phone numbers in any common format", run: ({ text }) => extract(/(?:\+?\d{1,3}[\s.-]?)?\(\d{1,4}\)[\s.-]?\d{3,4}[\s.-]?\d{3,4}|(?:\+?\d{1,3}[\s.-]?)?\d{2,4}[\s.-]?\d{3,4}[\s.-]?\d{3,4}/g)(text, {}) }),
   t({ slug: "case-converter", name: "Case Converter", desc: "UPPER, lower, Title, Sentence, camelCase, snake_case and more", sample: "the quick brown fox\nuser account id", opts: [sel("kind", "Case", [["upper", "UPPER CASE"], ["lower", "lower case"], ["title", "Title Case"], ["sentence", "Sentence case"], ["camel", "camelCase"], ["pascal", "PascalCase"], ["snake", "snake_case"], ["kebab", "kebab-case"], ["constant", "CONSTANT_CASE"], ["dot", "dot.case"], ["path", "path/case"], ["train", "Train-Case"], ["alternating", "aLtErNaTiNg"], ["inverse", "iNVERSE"]])], run: ({ text, o }) => caseOf(text, String(o.kind)) }),
   caseTool("camel-case", "camelCase Converter", "camel", "camelCase"),
   caseTool("pascal-case", "PascalCase Converter", "pascal", "PascalCase"),
@@ -228,8 +239,9 @@ export const TEXT_TOOLS: KitTool[] = [
   t({ slug: "find-replace", name: "Find and Replace", desc: "Replace words or regular-expression matches", opts: [tx("find", "Find", "fox"), tx("replace", "Replace with", "cat"), tog("regex", "Regular expression"), tog("ci", "Ignore case", true), tog("whole", "Whole words only")], run: ({ text, o }) => {
     if (!o.find) return text;
     let src = o.regex ? String(o.find) : String(o.find).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    if (o.whole) src = `\\b${src}\\b`;
-    try { return text.replace(new RegExp(src, o.ci ? "gi" : "g"), String(o.replace).replace(/\\n/g, "\n")); } catch (e) { return { error: (e as Error).message }; }
+    // \b only knows ASCII letters; these boundaries also work for "café" or "Straße".
+    if (o.whole) src = `(?<![\\p{L}\\p{N}_])(?:${src})(?![\\p{L}\\p{N}_])`;
+    try { return text.replace(new RegExp(src, (o.ci ? "gi" : "g") + (o.whole ? "u" : "")), String(o.replace).replace(/\\n/g, "\n")); } catch (e) { return { error: (e as Error).message }; }
   } }),
   t({ slug: "markdown-preview", name: "Markdown Preview", desc: "Render Markdown full-width", sample: MD_SAMPLE, run: ({ text }) => ({ html: `<style>${MD_CSS}</style>${markdownToHtml(text)}`, name: "preview.html" }) }),
   t({ slug: "markdown-to-html", name: "Markdown to HTML", desc: "Convert Markdown into clean HTML code", sample: MD_SAMPLE, opts: [tog("full", "Full HTML page")], run: ({ text, o }) => ({ text: o.full ? `<!doctype html>\n<html><head><meta charset="utf-8"><title>Document</title><style>${MD_CSS}</style></head><body>\n${markdownToHtml(text)}\n</body></html>` : markdownToHtml(text), lang: "html", name: "document.html" }) }),
@@ -252,14 +264,15 @@ export const TEXT_TOOLS: KitTool[] = [
     for (let i = 0; i + +o.n <= w.length; i++) { const p = w.slice(i, i + +o.n).join(" "); f.set(p, (f.get(p) ?? 0) + 1); }
     return { table: { head: ["Phrase", "Times"], rows: [...f].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 50) } };
   } }),
-  t({ slug: "reverse-text", name: "Reverse Text", desc: "Reverse characters, words or lines", opts: [sel("by", "Reverse", [["chars", "Characters"], ["words", "Word order"], ["each", "Each word"]])], run: ({ text, o }) => o.by === "words" ? lines(text).map((l) => l.split(/\s+/).reverse().join(" ")).join("\n") : o.by === "each" ? text.replace(/\S+/g, (w) => [...w].reverse().join("")) : [...text].reverse().join("") }),
+  t({ slug: "reverse-text", name: "Reverse Text", desc: "Reverse characters, words or lines", opts: [sel("by", "Reverse", [["chars", "Characters"], ["words", "Word order"], ["each", "Each word"]])], run: ({ text, o }) => o.by === "words" ? lines(text).map((l) => l.split(/\s+/).reverse().join(" ")).join("\n") : o.by === "each" ? text.replace(/\S+/g, (w) => graphemes(w).reverse().join("")) : graphemes(text).reverse().join("") }),
   t({ slug: "add-prefix-suffix", name: "Add Prefix and Suffix", desc: "Wrap every line in text you choose", opts: [tx("pre", "Prefix", "- "), tx("suf", "Suffix", "")], run: ({ text, o }) => lines(text).map((l) => `${o.pre}${l}${o.suf}`).join("\n") }),
   t({ slug: "join-lines", name: "Join Lines", desc: "Merge lines with a separator, or split text into lines", opts: [sel("mode", "Mode", [["join", "Join lines"], ["split", "Split into lines"]]), tx("sep", "Separator", ", ")], run: ({ text, o }) => o.mode === "split" ? text.split(String(o.sep) || ",").map((x) => x.trim()).join("\n") : lines(text).filter((x) => x.trim()).join(String(o.sep).replace(/\\n/g, "\n")) }),
   t({ slug: "word-frequency", name: "Word Frequency", desc: "How often each word appears", opts: [nm("min", "Shortest word", 1, 1, 20), tog("stop", "Skip common words", true)], run: ({ text, o }) => {
     const stop = new Set("the a an and or of to in on at for is it this that with as by be are was were from i you he she we they not but".split(" "));
-    const f = new Map<string, number>();
-    for (const w of words(text.toLowerCase())) if (w.length >= +o.min && !(o.stop && stop.has(w))) f.set(w, (f.get(w) ?? 0) + 1);
-    return { table: { head: ["Word", "Count", "Share"], rows: [...f].sort((a, b) => b[1] - a[1]).map(([w, n]) => [w, n, `${fmt((n / Math.max(1, words(text).length)) * 100, 1)}%`]) }, csv: true };
+    const f = new Map<string, number>(), all = words(text.toLowerCase());
+    for (const w of all) if (w.length >= +o.min && !(o.stop && stop.has(w))) f.set(w, (f.get(w) ?? 0) + 1);
+    const total = Math.max(1, all.length); // counted once, not once per distinct word
+    return { table: { head: ["Word", "Count", "Share"], rows: [...f].sort((a, b) => b[1] - a[1]).map(([w, n]) => [w, n, `${fmt((n / total) * 100, 1)}%`]) }, csv: true };
   } }),
   t({ slug: "text-repeater", name: "Text Repeater", desc: "Repeat text any number of times", sample: "Hello", opts: [nm("n", "Times", 5, 1, 10000), tx("sep", "Separator (\\n for new line)", "\\n")], run: ({ text, o }) => Array(Math.max(1, +o.n)).fill(text).join(String(o.sep).replace(/\\n/g, "\n")) }),
   fancyTool("fancy-text-generator", "Fancy Text Generator", "bold", "Copy-paste styled letters for bios and posts"),
@@ -289,9 +302,11 @@ export function diffHtml(a: string, b: string, by: string): Out {
   const parts = by === "lines" ? diffLines(a, b) : diffWordsWithSpace(a, b);
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   let add = 0, del = 0;
+  // Words are counted as words: the diff's own count includes the spaces between them.
+  const n = (p: { value: string; count?: number }) => by === "lines" ? p.count ?? 1 : p.value.split(/\s+/).filter(Boolean).length;
   const body = parts.map((p) => {
-    if (p.added) { add += p.count ?? 1; return `<ins>${esc(p.value)}</ins>`; }
-    if (p.removed) { del += p.count ?? 1; return `<del>${esc(p.value)}</del>`; }
+    if (p.added) { add += n(p); return `<ins>${esc(p.value)}</ins>`; }
+    if (p.removed) { del += n(p); return `<del>${esc(p.value)}</del>`; }
     return esc(p.value);
   }).join("");
   const unit = by === "lines" ? "lines" : "words";

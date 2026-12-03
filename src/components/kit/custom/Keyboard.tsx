@@ -33,7 +33,10 @@ export default function Keyboard() {
     const kd = (e: KeyboardEvent) => {
       if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName)) return;
       // Keep the page still while testing; leave browser shortcuts with a modifier alone.
-      if (!e.metaKey && !e.ctrlKey) e.preventDefault();
+      // Tab still moves focus, and Enter/Space still press a focused link or
+      // button, so keyboard users can always leave or use the page (WCAG 2.1.2).
+      const control = /^(A|BUTTON|SUMMARY)$/.test((e.target as HTMLElement)?.tagName) && (e.key === "Enter" || e.key === " ");
+      if (!e.metaKey && !e.ctrlKey && e.key !== "Tab" && !control) e.preventDefault();
       const code = e.code || e.key;
       setDown((d) => new Set(d).add(code));
       setSeen((s) => (s.has(code) ? s : new Set(s).add(code)));

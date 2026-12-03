@@ -7,7 +7,14 @@ const b = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool,
 const CUR: [string, string][] = [["INR", "₹ Indian rupee"], ["USD", "$ US dollar"], ["EUR", "€ Euro"], ["GBP", "£ Pound"], ["AED", "AED Dirham"], ["SGD", "S$ Singapore dollar"], ["AUD", "A$ Australian dollar"], ["CAD", "C$ Canadian dollar"], ["JPY", "¥ Yen"]];
 const SYM: Record<string, string> = { INR: "Rs.", USD: "$", EUR: "€", GBP: "£", AED: "AED ", SGD: "S$", AUD: "A$", CAD: "C$", JPY: "¥" };
 const curOpt = sel("cur", "Currency", CUR);
-const moneyOf = (n: number, c: unknown) => `${SYM[String(c)] ?? ""}${n.toLocaleString("en-IN", { minimumFractionDigits: String(c) === "JPY" ? 0 : 2, maximumFractionDigits: String(c) === "JPY" ? 0 : 2 })}`;
+// Lakh/crore grouping (12,34,567) only for rupees; other currencies group in thousands.
+const moneyOf = (n: number, c: unknown) => `${SYM[String(c)] ?? ""}${n.toLocaleString(String(c) === "INR" ? "en-IN" : "en-US", { minimumFractionDigits: String(c) === "JPY" ? 0 : 2, maximumFractionDigits: String(c) === "JPY" ? 0 : 2 })}`;
+// "Rupees Twelve Thousand and Fifty Paise Only": the fraction is spelled out too.
+const amountWords = (total: number, cur: string) => {
+  const cents = cur === "JPY" ? 0 : Math.round(total * 100), whole = cur === "JPY" ? Math.round(total) : Math.floor(cents / 100), frac = cents % 100;
+  const w = (x: number) => words(x, cur === "INR").replace(/\b\w/g, (c) => c.toUpperCase());
+  return `Amount in words: ${cur === "INR" ? "Rupees" : cur} ${w(whole)}${frac ? ` and ${w(frac)} ${cur === "INR" ? "Paise" : cur === "GBP" ? "Pence" : "Cents"}` : ""} Only`;
+};
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const later = (days: number) => { const d = new Date(Date.now() + days * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
@@ -28,6 +35,8 @@ const KINDS: Record<string, Kind> = {
 // Characters the standard PDF fonts can draw (WinAnsi); others become close stand-ins.
 const winAnsi = (s: string) => s.replace(/₹/g, "Rs.").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[–—]/g, "-").replace(/[^\x20-\x7e\xa0-\xff€£¥•…\n]/g, "?");
 
+const needsNoto = (s: string) => /[^\x20-\x7e\xa0-\xff€£¥•…“”‘’–—₹\n]/.test(s);
+
 async function documentPdf(k: Kind, o: Record<string, unknown>) {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
   const doc = await PDFDocument.create();
@@ -42,16 +51,16 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
   const hex = String(o.accent || "#6b4eff").replace("#", "");
   const accent = rgb(parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4, 6), 16) / 255);
   const ink = rgb(0.11, 0.11, 0.1), muted = rgb(0.45, 0.45, 0.42), line = rgb(0.88, 0.88, 0.85);
-  const text = (s: string, x: number, y: number, size = 10, f = reg, color = ink, align: "l" | "r" = "l") => {
-    const t = winAnsi(s);
-    const w = f.widthOfTextAtSize(t, size);
-    page.drawText(t, { x: align === "r" ? x - w : x, y, size, font: f, color });
-  };
+  // Text is queued and drawn at the end: lines in scripts Helvetica can't
+  // encode (Chinese, Hindi, Cyrillic…) are laid out with the bundled Noto fonts.
+  type Op = { page: typeof page; s: string; x: number; y: number; size: number; f: typeof reg; color: typeof ink; align: "l" | "r" | "c" };
+  const ops: Op[] = [];
+  const text = (s: string, x: number, y: number, size = 10, f = reg, color = ink, align: Op["align"] = "l") => { ops.push({ page, s, x, y, size, f, color, align }); };
   const wrap = (s: string, width: number, size = 10, f = reg) => {
     const out: string[] = [];
-    for (const para of winAnsi(s).split("\n")) {
+    for (const para of s.split("\n")) {
       let cur = "";
-      for (const w of para.split(" ")) { const t = cur ? `${cur} ${w}` : w; if (f.widthOfTextAtSize(t, size) > width && cur) { out.push(cur); cur = w; } else cur = t; }
+      for (const w of para.split(" ")) { const t = cur ? `${cur} ${w}` : w; if (f.widthOfTextAtSize(winAnsi(t), size) > width && cur) { out.push(cur); cur = w; } else cur = t; }
       out.push(cur);
     }
     return out;
@@ -120,13 +129,22 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
       if (big) { page.drawRectangle({ x: W - M - 220, y: y - 8, width: 226, height: 26, color: accent }); text(a, W - M - 210, y, 11, bold, rgb(1, 1, 1)); text(v, W - M, y, 12, bold, rgb(1, 1, 1), "r"); y -= 26; }
       else { text(a, W - M - 210, y, 10, reg, muted); text(v, W - M, y, 10, reg, ink, "r"); y -= 16; }
     }
-    if (o.words) { y -= 6; for (const l of wrap(`Amount in words: ${String(o.cur) === "INR" ? "Rupees" : String(o.cur)} ${words(Math.floor(total), String(o.cur) === "INR").replace(/\b\w/g, (c) => c.toUpperCase())} Only`, W - 2 * M, 9)) { text(l, M, y, 9, reg, muted); y -= 12; } }
+    if (o.words) { y -= 6; for (const l of wrap(amountWords(total, String(o.cur)), W - 2 * M, 9)) { text(l, M, y, 9, reg, muted); y -= 12; } }
   }
   y -= 18;
   if (o.notes) { text("NOTES", M, y, 8.5, bold, muted); y -= 14; for (const l of wrap(String(o.notes), W - 2 * M, 9.5)) { text(l, M, y, 9.5, reg, ink); y -= 13; } }
   if (o.pay) { y -= 8; text("PAYMENT DETAILS", M, y, 8.5, bold, muted); y -= 14; for (const l of wrap(String(o.pay), W - 2 * M, 9.5)) { text(l, M, y, 9.5); y -= 13; } }
-  if (k.signature || o.sign) { const sy = Math.max(70, y - 40); page.drawLine({ start: { x: W - M - 180, y: sy }, end: { x: W - M, y: sy }, thickness: 0.8, color: muted }); text("Authorised signature", W - M, sy - 13, 9, reg, muted, "r"); }
-  text(winAnsi(String(o.footer || "")), W / 2 - reg.widthOfTextAtSize(winAnsi(String(o.footer || "")), 8.5) / 2, 28, 8.5, reg, muted);
+  // The toggle defaults to on for kinds that usually carry a signature; turning it off removes it.
+  if (o.sign) { const sy = Math.max(70, y - 40); page.drawLine({ start: { x: W - M - 180, y: sy }, end: { x: W - M, y: sy }, thickness: 0.8, color: muted }); text("Authorised signature", W - M, sy - 13, 9, reg, muted, "r"); }
+  text(String(o.footer || ""), W / 2, 28, 8.5, reg, muted, "c");
+  const { layoutText } = needsNoto(ops.map((op) => op.s).join("")) ? await import("../pdf/fonts") : { layoutText: null };
+  for (const op of ops) {
+    const at = (w: number) => (op.align === "r" ? op.x - w : op.align === "c" ? op.x - w / 2 : op.x);
+    const laid = layoutText && needsNoto(op.s) ? await layoutText(doc, op.s, op.size, op.f === bold).catch(() => null) : null;
+    if (laid) { const x0 = at(laid.width); for (const r of laid.runs) op.page.drawText(r.text, { x: x0 + r.x, y: op.y, size: op.size, font: r.font, color: op.color }); continue; }
+    const t = winAnsi(op.s);
+    op.page.drawText(t, { x: at(op.f.widthOfTextAtSize(t, op.size)), y: op.y, size: op.size, font: op.f, color: op.color });
+  }
   const bytes = await doc.save();
   return { blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), total };
 }
@@ -152,7 +170,8 @@ const docTool = (slugName: string, name: string, desc: string, kind: string, fea
 
 const calcTool = (slugName: string, name: string, desc: string, opts: Opt[], run: (o: Record<string, number | string | boolean>) => [string, string | number][]): KitTool =>
   b({ slug: slugName, name, desc, opts, run: ({ o }) => ({ stats: run(o) }) });
-const pc = (n: number) => `${fmt(n, 2)}%`;
+// A share of 0 has no value; say so instead of "—%".
+const pc = (n: number) => (Number.isFinite(n) ? `${fmt(n, 2)}%` : "Undefined (÷ 0)");
 const cu = sel("c", "Currency", [["₹", "₹"], ["$", "$"], ["€", "€"], ["£", "£"], ["", "None"]]);
 const mo = (n: number, c: unknown) => `${c ?? ""}${fmt(n, 2)}`;
 
@@ -181,7 +200,7 @@ export const BUSINESS_TOOLS: KitTool[] = [
   calcTool("cpc-calculator", "CPC Calculator", "Cost per click and cost per acquisition", [nm("cost", "Spend", 25000), nm("clicks", "Clicks", 3100), nm("conv", "Conversions", 95)], (o) => [["CPC", fmt(num(o.cost) / num(o.clicks), 2)], ["CPA", fmt(num(o.cost) / num(o.conv), 2)], ["Click-to-conversion", pc((num(o.conv) / num(o.clicks)) * 100)]]),
   calcTool("freelance-rate-calculator", "Freelance Rate Calculator", "The hourly rate that pays your target income", [nm("income", "Target yearly income", 1800000), nm("costs", "Yearly business costs", 200000), nm("weeks", "Working weeks", 46, 1, 52), nm("hours", "Billable hours per week", 25, 1, 80), nm("tax", "Tax set-aside", 20, 0, 60, 1, "%"), cu], (o) => { const need = (num(o.income) + num(o.costs)) / (1 - num(o.tax) / 100); const h = num(o.weeks) * num(o.hours); return [["Hourly rate", mo(need / h, o.c)], ["Day rate (8 h)", mo((need / h) * 8, o.c)], ["Billable hours a year", fmt(h)], ["Revenue needed", mo(need, o.c)]]; }),
   calcTool("gst-calculator", "GST Calculator (India)", "Add or remove GST with the CGST, SGST and IGST split", [nm("amt", "Amount", 10000), sel("rate", "GST rate", [["5", "5%"], ["12", "12%"], ["18", "18%"], ["28", "28%"], ["3", "3%"], ["0.25", "0.25%"]], "18"), sel("mode", "Amount is", [["excl", "Before GST"], ["incl", "Including GST"]]), sel("where", "Supply", [["intra", "Within the state (CGST + SGST)"], ["inter", "Between states (IGST)"]])], (o) => { const r = +o.rate / 100; const net = o.mode === "incl" ? num(o.amt) / (1 + r) : num(o.amt); const g = net * r; return [["Net amount", `₹${fmt(net, 2)}`], ["GST", `₹${fmt(g, 2)}`], ...((o.where === "intra" ? [["CGST", `₹${fmt(g / 2, 2)}`], ["SGST", `₹${fmt(g / 2, 2)}`]] : [["IGST", `₹${fmt(g, 2)}`]]) as [string, string][]), ["Total", `₹${fmt(net + g, 2)}`]]; }),
-  calcTool("payback-period", "Payback Period Calculator", "How long an investment takes to pay for itself", [nm("cost", "Investment", 500000), nm("cash", "Cash flow per month", 42000)], (o) => { const mths = num(o.cost) / num(o.cash); return [["Payback", `${Math.floor(mths / 12)} years ${fmt(mths % 12, 1)} months`], ["In months", fmt(mths, 1)]]; }),
+  calcTool("payback-period", "Payback Period Calculator", "How long an investment takes to pay for itself", [nm("cost", "Investment", 500000), nm("cash", "Cash flow per month", 42000)], (o) => { const mths = num(o.cost) / num(o.cash); if (!(num(o.cash) > 0)) return [["Payback", "Never: cash flow must be above 0"]]; return [["Payback", `${Math.floor(mths / 12)} years ${fmt(mths % 12, 1)} months`], ["In months", fmt(mths, 1)]]; }),
   calcTool("customer-lifetime-value", "Customer Lifetime Value", "CLV from order value, frequency, margin and churn", [nm("aov", "Average order value", 1500), nm("freq", "Orders per year", 4), nm("margin", "Gross margin", 40, 1, 100, 1, "%"), nm("years", "Average customer lifespan (years)", 3, 0.1, 50, 0.5), nm("cac", "Cost to acquire a customer", 1200)], (o) => { const clv = num(o.aov) * num(o.freq) * (num(o.margin) / 100) * num(o.years); return [["Lifetime value (profit)", fmt(clv)], ["LTV : CAC", `${fmt(clv / num(o.cac), 2)} : 1`], ["Revenue per customer", fmt(num(o.aov) * num(o.freq) * num(o.years))]]; }),
   calcTool("invoice-discount-late-fee", "Early Payment and Late Fee Calculator", "Early-payment discount or late fee on an invoice", [nm("amt", "Invoice amount", 100000), nm("disc", "Early-payment discount", 2, 0, 50, 0.5, "%"), nm("late", "Late fee per month", 1.5, 0, 20, 0.25, "%"), nm("months", "Months late", 2, 0, 60)], (o) => [["Paid early", fmt(num(o.amt) * (1 - num(o.disc) / 100))], ["Paid late", fmt(num(o.amt) * (1 + (num(o.late) / 100) * num(o.months)))], ["Annualized discount value", pc((num(o.disc) / (100 - num(o.disc))) * (365 / 20) * 100)]]),
 ];

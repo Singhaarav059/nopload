@@ -14,7 +14,10 @@ const HISTORY = "nopload:http-client";
 const CONTENT_TYPE: Record<BodyKind, string> = { none: "", json: "application/json", form: "application/x-www-form-urlencoded", text: "text/plain" };
 
 const parseHeaders = (s: string) => s.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")).map((l) => { const i = l.indexOf(":"); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] as [string, string] : null; }).filter((x): x is [string, string] => !!x);
-const readHistory = (): Saved[] => { try { return JSON.parse(localStorage.getItem(HISTORY) ?? "[]"); } catch { return []; } };
+const SECRET = /^(authorization|proxy-authorization|cookie|x-api-key|api-key|apikey|x-auth-token|x-access-token|x-csrf-token|x-xsrf-token)$|token|secret|password|api[-_]?key/i;
+const scrub = (headers: string) => headers.split(/\r?\n/).map((l) => (l.includes(":") && SECRET.test(l.split(":")[0].trim()) ? `${l.split(":")[0]}: ` : l)).join("\n");
+// Entries saved before secrets were blanked get blanked when read.
+const readHistory = (): Saved[] => { try { return (JSON.parse(localStorage.getItem(HISTORY) ?? "[]") as Saved[]).map((x) => ({ ...x, headers: scrub(String(x.headers ?? "")) })); } catch { return []; } };
 
 // Send an HTTP request from this tab and read the answer. This is the one
 // page on the site allowed to contact other sites (security-exceptions.json),
@@ -53,7 +56,11 @@ export default function HttpClient({ tool }: { tool: KitTool }) {
     try { for (const [k, v] of parseHeaders(headers)) h.append(k, v); } catch (e) { setOut({ error: `A header isn't valid: ${(e as Error).message}` }); return; }
     if (hasBody && CONTENT_TYPE[kind] && !h.has("content-type")) h.set("Content-Type", CONTENT_TYPE[kind]);
 
-    const saved: Saved = { method, url: target.href, headers, body, kind };
+    // History lives in localStorage, so secrets stay out of it: credential
+    // headers are kept by name with the value blanked, and so is a user:password
+    // in the address. The request itself still sends them.
+    const safeUrl = new URL(target.href); safeUrl.username = ""; safeUrl.password = "";
+    const saved: Saved = { method, url: safeUrl.href, headers: scrub(headers), body, kind };
     const next = [saved, ...history.filter((x) => !(x.method === saved.method && x.url === saved.url))].slice(0, 12);
     setHistory(next); try { localStorage.setItem(HISTORY, JSON.stringify(next)); } catch { /* private mode */ }
 

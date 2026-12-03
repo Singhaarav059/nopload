@@ -1,0 +1,48 @@
+// Runs the whole QA pass against the static build and writes the results
+// tables (docs/qa/RESULTS.md) from tests/qa/.results/*.json.
+//
+//   npm run build:static
+//   node tests/qa/run.mjs [--quick] [--browsers chromium,webkit] [--skip <regex>]
+//
+// --quick: kit tools with defaults and known answers only, no existing suites.
+// Each suite is a separate process; one failing doesn't stop the others.
+// Needs Playwright's Chromium and WebKit (PLAYWRIGHT_BROWSERS_PATH), and
+// esbuild (node_modules, QA_ESBUILD, or fetched once with npx).
+import { spawnSync } from "node:child_process";
+import { arg, ensureServer, root } from "./lib/common.mjs";
+
+const quick = process.argv.includes("--quick");
+const browsers = arg("browsers", "chromium,webkit");
+const skip = arg("skip") ? new RegExp(arg("skip")) : null;
+
+const kitDirect = quick
+  ? [["kit-direct (defaults + oracles)", ["tests/qa/kit-direct.mjs", "--oracles", "--browsers", browsers]]]
+  : [
+      ["kit-direct oracles", ["tests/qa/kit-direct.mjs", "--oracles", "--browsers", browsers]],
+      // Every option and edge input; media and images apart, as they take longest.
+      ["kit-direct full: text-like families", ["tests/qa/kit-direct.mjs", "--browsers", browsers, "--family", "text|developer|data|utilities|business|social|security|design|files|pdf"]],
+      ["kit-direct full: images", ["tests/qa/kit-direct.mjs", "--browsers", browsers, "--family", "images"]],
+      ["kit-direct full: media", ["tests/qa/kit-direct.mjs", "--browsers", browsers, "--family", "media"]],
+    ];
+const SUITES = [
+  ...kitDirect,
+  ["kit-ui (every kit page)", ["tests/qa/kit-ui.mjs", "--browsers", browsers]],
+  ["search (kit and main tools: synonyms, word order)", ["tests/qa/kit-search.mjs"]],
+  ["kit-custom (custom screens, Drop anything, favourites, search)", ["tests/qa/kit-custom.mjs", "--browsers", browsers]],
+  ["site (languages, a11y, SEO, PWA, offline, privacy, contact, perf)", ["tests/qa/site.mjs", "--browsers", browsers]],
+  ["pdf-deep (options, odd inputs, chaining)", ["tests/qa/pdf-deep.mjs", "--browsers", browsers]],
+  ...(quick ? [] : [["existing repository suites", ["tests/qa/existing.mjs", "--browsers", browsers]]]),
+  ["results tables", ["tests/qa/summarize.mjs"]],
+];
+
+const server = await ensureServer();
+const ran = [];
+for (const [name, args] of SUITES) {
+  if (skip && skip.test(name)) continue;
+  console.log(`\n=== ${name}`);
+  const t0 = Date.now();
+  const r = spawnSync(process.execPath, args, { cwd: root, stdio: "inherit", env: process.env });
+  ran.push(`${r.status === 0 ? "ok  " : "FAIL"} ${name} (${Math.round((Date.now() - t0) / 60000)} min)`);
+}
+if (server) server.kill();
+console.log(`\n${ran.join("\n")}`);

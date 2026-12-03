@@ -18,7 +18,7 @@ import { peekHandoff, restoreHandoff } from "@/lib/handoff";
 import { fileExt, humanSize, type Output, type Progress } from "@/lib/pdf/common";
 import type { FileState, Track } from "@/lib/pdf/run";
 import { overBudget } from "@/lib/budget";
-import { fileError } from "@/lib/pdf/errors";
+import { fileError, PdfError } from "@/lib/pdf/errors";
 import { markUnrestricted, PERMISSIONS, protectProblem } from "@/lib/pdf/password";
 import { pageCount } from "@/lib/pdf/thumbs";
 import { defaultOptions, LIGHT_OFFICE, LIMITS, toolById, type ToolId } from "@/lib/tools";
@@ -208,6 +208,8 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       for (let fi = 0; fi < items.length; fi++) {
         try {
           const n = await pageCount(items[fi].file);
+          // Nothing to pick from: say so rather than show an empty board.
+          if (!n) throw new PdfError("no_pages", items[fi].file.name);
           for (let p = 0; p < n; p++) built.push({ key: `${items[fi].id}:${p}`, file: fi, page: p, rotate: 0 });
         } catch (e) {
           failed = true;

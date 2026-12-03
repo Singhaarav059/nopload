@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Globe2, Menu, X } from "lucide-react";
 import { Logo } from "./Logo";
+import { BRAND } from "@/lib/brand";
 import dynamic from "next/dynamic";
 import { useI18n } from "./I18n";
 import { CATEGORIES, TOOLS } from "@/lib/tools";
@@ -61,7 +62,7 @@ export function Header() {
         {/* The frosted island is its own layer: a backdrop-filter on an
             ancestor would make it the containing block of the fixed menus below. */}
         <div aria-hidden className="header-scroll absolute inset-0 -z-10 rounded-full border border-line bg-[color-mix(in_oklab,var(--surface)_86%,transparent)] backdrop-blur-[16px] backdrop-saturate-150" />
-        <Link href={href("/")} className="me-4 rounded-full sm:me-6" aria-label={t("nav.home")}>
+        <Link href={href("/")} className="me-4 rounded-full sm:me-6" aria-label={`${BRAND.name}: ${t("nav.home")}`}>
           <Logo />
         </Link>
 
@@ -112,7 +113,7 @@ export function Header() {
           <div ref={langRef} className="relative hidden sm:block">
             <button
               className="icon-btn h-9 w-auto gap-1.5 px-3 text-[13px] aria-expanded:bg-surface-2"
-              aria-label={t("nav.language")}
+              aria-label={`${t("nav.language")}: ${locale === "zh-cn" ? "简" : locale === "zh-tw" ? "繁" : locale.toUpperCase()}`}
               aria-expanded={menu === "lang"}
               onClick={() => setMenu(menu === "lang" ? null : "lang")}
             >

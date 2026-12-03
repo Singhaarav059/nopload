@@ -47,6 +47,8 @@ export default function Recorder({ tool }: { tool: KitTool }) {
       if (kind === "screen") {
         if (!navigator.mediaDevices.getDisplayMedia) throw new Error("This browser can't record the screen. Desktop Chrome, Edge, Firefox and Safari can.");
         s = await navigator.mediaDevices.getDisplayMedia({ video: { height: { ideal: h }, frameRate: { ideal: 30 } }, audio: sysAudio });
+        // Tracked at once, so a refused microphone below still ends the screen share.
+        extras.current = [s];
         if (withMic) {
           const m = await navigator.mediaDevices.getUserMedia({ audio: mic ? { deviceId: { exact: mic } } : true });
           // Mix the microphone with system audio into one track.

@@ -75,6 +75,10 @@ const redirects = pages.filter((f) => !isError(f) && isRedirect(f));
 // (/{lang}/open): noindex, so it has no search or sharing metadata.
 const isAppOnly = (file) => /^[^/]+\/open\.html$/.test(file);
 const indexable = pages.filter((f) => !isError(f) && !isAppOnly(f) && !redirects.includes(f));
+// The kit's pages exist only in English (/en/<slug>, no copy or redirect in any
+// other language), so they have no translations to list.
+const pageSet = new Set(pages);
+const englishOnly = (f) => f.startsWith("en/") && !locales.some((l) => l !== "en" && pageSet.has(`${l}/${f.slice(3)}`));
 
 // The site's address: the configured one, else whatever the home page claims,
 // which must at least be absolute.
@@ -184,7 +188,8 @@ await test("every old English address redirects: _redirects 301 and a refresh pa
     if (refresh !== to) bad.push(`${file} refreshes to ${refresh}`);
     if (!same(head(file).canonical[0], abs(to))) bad.push(`${file} canonical ${head(file).canonical[0]}`);
   }
-  for (const [from, to] of byFrom) if (!moved.some((m) => m.from === from && m.to === to[1])) bad.push(`unexpected rule ${from}`);
+  // scripts/static-extras.mjs also adds the __next._full.txt rewrites (not redirects of old addresses).
+  for (const [from, to] of byFrom) if (!from.endsWith("/__next._full.txt") && !moved.some((m) => m.from === from && m.to === to[1])) bad.push(`unexpected rule ${from}`);
   ok(!bad.length, `${bad.length} problems, e.g. ${bad.slice(0, 3).join("; ")}`);
 });
 
@@ -218,6 +223,7 @@ await test("every page: canonical is itself, translations of the same page", () 
     const path = urlPath(file);
     const { canonical, alternates } = head(file);
     if (canonical.length !== 1 || !same(canonical[0], abs(path))) bad.push(`${file} canonical ${canonical.join(" ")}`);
+    if (englishOnly(file)) { if (alternates.length) bad.push(`${file} is English-only but lists ${alternates.length} alternates`); continue; }
     if (alternates.length !== locales.length + 1) bad.push(`${file} has ${alternates.length} alternates`);
     // Itself among them, and x-default is the English page (/ for the home cluster).
     const map = Object.fromEntries(alternates);
@@ -258,7 +264,7 @@ await test("sitemap.xml lists every page with its translations", () => {
   ok(!extra.length, `sitemap URLs with no page or only a redirect: ${extra.slice(0, 3).map((u) => u.loc).join(", ")}`);
   const notCanonical = urls.filter((u) => !same(head(fileFor(u.loc)).canonical[0], u.loc));
   ok(!notCanonical.length, `sitemap URLs that aren't canonical: ${notCanonical.slice(0, 3).map((u) => u.loc).join(", ")}`);
-  const thin = urls.filter((u) => u.links !== locales.length + 1);
+  const thin = urls.filter((u) => u.links !== (englishOnly(fileFor(u.loc)) ? 0 : locales.length + 1));
   ok(!thin.length, `${thin.length} URLs without ${locales.length + 1} alternates, e.g. ${thin[0]?.loc}`);
 });
 

@@ -87,8 +87,9 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         <ToolGrid />
       </div>
 
-      {/* Beyond PDF: the everyday kit (src/lib/kit), just as private. */}
-      <section id="kit" aria-labelledby="kit-title" className="mt-28 scroll-mt-20">
+      {/* Beyond PDF: the everyday kit (src/lib/kit), just as private. The kit is
+          in English only, so the section says so to screen readers. */}
+      <section id="kit" aria-labelledby="kit-title" lang={lang === "en" ? undefined : "en"} className="mt-28 scroll-mt-20">
         <div className="max-w-[680px]">
           <p className="reveal eyebrow">Beyond PDF</p>
           <h2 id="kit-title" className="reveal display mt-3 text-[2rem] sm:text-[2.75rem]">{KIT.length} more tools, same promise</h2>
@@ -187,7 +188,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
               className="reveal group relative overflow-hidden rounded-[28px] bg-(--tint) p-7 transition-[translate,rotate] duration-700 ease-(--ease-spring) hover:-translate-y-1 hover:-rotate-1"
               style={{ animationRangeEnd: `entry ${55 + i * 12}%` }}
             >
-              <span className="grid h-14 w-14 place-items-center rounded-[20px] bg-surface text-(--tint-ink) shadow-card transition-transform duration-700 ease-(--ease-spring) group-hover:-rotate-12 group-hover:scale-110">
+              <span aria-hidden className="grid h-14 w-14 place-items-center rounded-[20px] bg-surface text-(--tint-ink) shadow-card transition-transform duration-700 ease-(--ease-spring) group-hover:-rotate-12 group-hover:scale-110">
                 <Icon size={24} strokeWidth={1.75} aria-hidden />
               </span>
               <dt className="mt-8 text-[18px] font-semibold tracking-[-0.015em]">{t[title]}</dt>

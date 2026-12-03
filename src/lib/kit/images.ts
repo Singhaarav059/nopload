@@ -1,6 +1,6 @@
 import { type KitTool, type Opt, type Out, type Vals, fmt, sel, tog, nm, rg, tx, ta, col, bytes } from "./types";
 import { type Fmt, type Cv, type G, canvas, ctx, decode, draw, resample, encode, encodeUnder, extOf, rename, mimeOf, ico, pixels, put, convolve, roundRect, wrap, hexRgb } from "./lib/img";
-import { readExif } from "./lib/exif";
+import { readExif, setExifDpi } from "./lib/exif";
 import { crc32 } from "./lib/hash";
 import { simulatePixels, CVD_TYPES } from "./lib/color";
 import { chart } from "./lib/chart";
@@ -19,10 +19,12 @@ const outFmt = (o: Vals, f: File, fixed?: Fmt): Fmt => {
   const m = mimeOf(f.name), ext = f.name.toLowerCase().split(".").pop() ?? "";
   if (/heic|heif|tiff?|jfif/.test(ext)) return "jpeg";
   if (ext === "svg" || ext === "bmp" || ext === "gif" || ext === "ico") return "png";
+  // Browsers read AVIF but can't write it: keep it small and lossy as WebP.
+  if (m === "avif") return "webp";
   return m;
 };
 
-async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => void, fixed?: Fmt, suffix = "", zip = "images.zip"): Promise<Out> {
+async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => void, fixed?: Fmt, suffix = "", zip = "images.zip", dpi = 0): Promise<Out> {
   if (!files.length) return { error: "Add an image." };
   const out: { name: string; blob: Blob }[] = [];
   let before = 0;
@@ -32,7 +34,10 @@ async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => voi
     const img = await decode(f);
     const cv = await fn(img, o, f, i);
     const ff = outFmt(o, f, fixed);
-    out.push({ name: rename(f.name, extOf(ff, f.name), suffix), blob: await encode(cv, ff, num(o.q, 0.9)) });
+    let blob = await encode(cv, ff, num(o.q, 0.9));
+    // Print tools: say the density, or the sheet prints at the viewer's default (often 72 or 96 DPI).
+    if (dpi && (ff === "jpeg" || ff === "png")) blob = new Blob([writeDpi(new Uint8Array(await blob.arrayBuffer()), dpi) as BlobPart], { type: blob.type });
+    out.push({ name: rename(f.name, extOf(ff, f.name), suffix), blob });
     progress((i + 1) / files.length);
   }
   const after = out.reduce((a, x) => a + x.blob.size, 0);
@@ -41,10 +46,10 @@ async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => voi
 }
 const num = (v: unknown, d: number) => (Number.isFinite(+String(v)) && String(v) !== "" ? +String(v) : d);
 
-const im = (x: { slug: string; name: string; desc: string; opts?: Opt[]; fn: Fn; out?: Fmt; suffix?: string; featured?: boolean; keywords?: string; accept?: string; pdfTool?: string; noFmt?: boolean }): KitTool => ({
+const im = (x: { slug: string; name: string; desc: string; opts?: Opt[]; fn: Fn; out?: Fmt; suffix?: string; featured?: boolean; keywords?: string; accept?: string; pdfTool?: string; noFmt?: boolean; dpi?: number }): KitTool => ({
   slug: x.slug, family: "images", name: x.name, desc: x.desc, input: "files", accept: x.accept ?? ACCEPT, featured: x.featured, keywords: x.keywords, pdfTool: x.pdfTool, live: true,
   opts: [...(x.opts ?? []), ...(x.out || x.noFmt ? [] : [fmtOpt, qOpt])],
-  run: ({ files, o, progress }) => each(files, o, x.fn, progress, x.out, x.suffix ?? "", `${x.slug}.zip`),
+  run: ({ files, o, progress }) => each(files, o, x.fn, progress, x.out, x.suffix ?? "", `${x.slug}.zip`, x.dpi),
 });
 const raw = (x: Omit<KitTool, "family">): KitTool => ({ family: "images", ...x });
 
@@ -123,13 +128,18 @@ const place = (pos: string, W: number, H: number, w: number, h: number, m: numbe
 
 // The density a JPEG (JFIF) or PNG (pHYs) declares.
 function readDpi(b: Uint8Array): number | null {
-  if (b[0] === 0xff && b[1] === 0xd8 && b[6] === 0x4a && b[7] === 0x46) { const units = b[13], x = (b[14] << 8) | b[15]; return units === 1 ? x : units === 2 ? Math.round(x * 2.54) : null; }
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    if (b[6] === 0x4a && b[7] === 0x46 && (b[13] === 1 || b[13] === 2)) { const x = (b[14] << 8) | b[15]; return b[13] === 1 ? x : Math.round(x * 2.54); }
+    // No JFIF density (or units 0, aspect only): the EXIF resolution, as cameras write it.
+    try { const e = readExif(b.slice().buffer), x = e.XResolution, u = e.ResolutionUnit ?? 2; if (typeof x === "number" && x > 0 && (u === 2 || u === 3)) return Math.round(u === 3 ? x * 2.54 : x); } catch { /* no EXIF */ }
+  }
   if (b[0] === 0x89) { let o = 8; const dv = new DataView(b.buffer, b.byteOffset); while (o + 8 < b.length) { const len = dv.getUint32(o), t = String.fromCharCode(...b.subarray(o + 4, o + 8)); if (t === "pHYs") return b[o + 16] === 1 ? Math.round(dv.getUint32(o + 8) * 0.0254) : null; if (t === "IDAT") break; o += 12 + len; } }
   return null;
 }
 function writeDpi(b: Uint8Array, dpi: number): Uint8Array {
   if (b[0] === 0xff && b[1] === 0xd8) {
-    if (b[2] === 0xff && b[3] === 0xe0 && b[6] === 0x4a) { const c = b.slice(); c[13] = 1; c[14] = dpi >> 8; c[15] = dpi & 255; c[16] = dpi >> 8; c[17] = dpi & 255; return c; }
+    b = b.slice(); setExifDpi(b, dpi); // an EXIF density left behind would win in many apps
+    if (b[2] === 0xff && b[3] === 0xe0 && b[6] === 0x4a) { const c = b; c[13] = 1; c[14] = dpi >> 8; c[15] = dpi & 255; c[16] = dpi >> 8; c[17] = dpi & 255; return c; }
     const app0 = new Uint8Array([0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 1, dpi >> 8, dpi & 255, dpi >> 8, dpi & 255, 0, 0]);
     const c = new Uint8Array(b.length + app0.length); c.set(b.subarray(0, 2)); c.set(app0, 2); c.set(b.subarray(2), 2 + app0.length); return c;
   }
@@ -242,7 +252,9 @@ export const IMAGE_TOOLS: KitTool[] = [
       const c = +o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img);
       const r = await encodeUnder(c, o.fmt as "jpeg", +o.kb * 1024);
       out.push({ name: rename(files[i].name, o.fmt === "webp" ? "webp" : "jpg"), blob: r.blob });
-      notes.push(`${files[i].name}: ${bytes(r.blob.size)} at quality ${Math.round(r.quality * 100)}${r.scale < 1 ? `, scaled to ${Math.round(r.scale * 100)}%` : ""}`);
+      // The smallest try can still be over: say so rather than pass it off as a hit.
+      const miss = r.blob.size > +o.kb * 1024 ? ` (couldn't get under ${bytes(+o.kb * 1024)}: this is the smallest it goes; try a lower max width)` : "";
+      notes.push(`${files[i].name}: ${bytes(r.blob.size)} at quality ${Math.round(r.quality * 100)}${r.scale < 1 ? `, scaled to ${Math.round(r.scale * 100)}%` : ""}${miss}`);
       progress((i + 1) / files.length);
     }
     return out.length === 1 ? { image: out[0].blob, name: out[0].name, note: notes[0] } : { files: out, zip: "compressed.zip", note: notes.join(" · ") };
@@ -270,7 +282,7 @@ export const IMAGE_TOOLS: KitTool[] = [
     g.drawImage(resample(img, w, h), (S - w) / 2, (S - h) / 2); return c;
   } }),
   im({ slug: "add-padding-to-image", name: "Add Padding / Extend Canvas", desc: "Add space around an image, on every side or just one", opts: [nm("t", "Top", 40, 0, 4000, 1, "px"), nm("r", "Right", 40, 0, 4000, 1, "px"), nm("b", "Bottom", 40, 0, 4000, 1, "px"), nm("l", "Left", 40, 0, 4000, 1, "px"), tog("trans", "Transparent"), col("c", "Colour", "#ffffff")], fn: (img, o) => { const c = canvas(img.width + +o.l + +o.r, img.height + +o.t + +o.b), g = ctx(c); if (!o.trans) { g.fillStyle = String(o.c); g.fillRect(0, 0, c.width, c.height); } g.drawImage(img, +o.l, +o.t); return c; } }),
-  im({ slug: "passport-photo-maker", name: "Passport Photo Maker", desc: "Crop to passport/visa size at 300 DPI and lay out copies on a 4×6 sheet", pdfTool: "exam-photo-resizer", keywords: "visa id photo 35x45", noFmt: true, opts: [sel("size", "Photo size", [["35x45", "35×45 mm (India, UK, EU, most)"], ["51x51", "2×2 in / 51×51 mm (US, India visa)"], ["33x48", "33×48 mm (China visa)"], ["35x35", "35×35 mm"], ["40x50", "40×50 mm"]]), sel("sheet", "Output", [["single", "One photo"], ["4x6", "4×6 in print sheet"], ["a4", "A4 sheet"]]), rg("zoom", "Zoom", 1, 1, 2, 0.01), rg("up", "Move up", 0, -30, 30, 1, "%"), col("bg", "Background (if transparent)", "#ffffff"), tog("border", "Thin cut line", true), sel("fmt", "Save as", [["jpeg", "JPG"], ["png", "PNG"]])], fn: (img, o) => {
+  im({ slug: "passport-photo-maker", name: "Passport Photo Maker", desc: "Crop to passport/visa size at 300 DPI and lay out copies on a 4×6 sheet", pdfTool: "exam-photo-resizer", keywords: "visa id photo 35x45", noFmt: true, dpi: 300, opts: [sel("size", "Photo size", [["35x45", "35×45 mm (India, UK, EU, most)"], ["51x51", "2×2 in / 51×51 mm (US, India visa)"], ["33x48", "33×48 mm (China visa)"], ["35x35", "35×35 mm"], ["40x50", "40×50 mm"]]), sel("sheet", "Output", [["single", "One photo"], ["4x6", "4×6 in print sheet"], ["a4", "A4 sheet"]]), rg("zoom", "Zoom", 1, 1, 2, 0.01), rg("up", "Move up", 0, -30, 30, 1, "%"), col("bg", "Background (if transparent)", "#ffffff"), tog("border", "Thin cut line", true), sel("fmt", "Save as", [["jpeg", "JPG"], ["png", "PNG"]])], fn: (img, o) => {
     const [mw, mh] = String(o.size).split("x").map(Number), dpi = 300, pw = Math.round((mw / 25.4) * dpi), ph = Math.round((mh / 25.4) * dpi);
     const photo = canvas(pw, ph), g = ctx(photo); g.fillStyle = String(o.bg); g.fillRect(0, 0, pw, ph);
     const s = Math.max(pw / img.width, ph / img.height) * +o.zoom, w = img.width * s, h = img.height * s;
@@ -539,8 +551,10 @@ export const IMAGE_TOOLS: KitTool[] = [
     return { parts: [{ stats: [["Original", bytes(f.size)], ["Base64", bytes(uri.length)], ["Overhead", `${fmt((uri.length / f.size - 1) * 100, 0)}%`]] }, { text: uri, name: "image.txt" }, { text: `<img src="${uri.slice(0, 60)}…" alt="">`, lang: "html" }, { text: `background-image: url("${uri}");`, lang: "css" }] };
   } }),
   raw({ slug: "base64-to-image", name: "Base64 to Image", desc: "Paste a data URI or Base64 and get the image back", input: "text", sample: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48Y2lyY2xlIGN4PSI1MCIgY3k9IjUwIiByPSI0MCIgZmlsbD0iIzhiNWNmNiIvPjwvc3ZnPg==", run: async ({ text }) => {
-    const m = text.trim().match(/^data:([^;,]+)?(?:;base64)?,([\s\S]*)$/), mime = m?.[1] ?? "image/png", data = (m ? m[2] : text).replace(/\s/g, "");
-    try { const bin = atob(data), b = Uint8Array.from(bin, (c) => c.charCodeAt(0)); const blob = new Blob([b], { type: mime }); return { image: blob, name: `image.${mime.split("/")[1]?.replace("svg+xml", "svg").replace("jpeg", "jpg") ?? "png"}`, note: bytes(b.length) }; }
+    // data:[mime][;charset=…][;base64],data — parameters in any order; without ;base64 the data is percent-encoded text (common for SVG).
+    const m = text.trim().match(/^data:([^,]*),([\s\S]*)$/i), params = (m?.[1] ?? "").split(";").map((x) => x.trim()), mime = params[0] || "image/png";
+    const pct = (s: string) => { const out: number[] = []; for (const [t, h] of s.matchAll(/%([0-9a-f]{2})|[^%]+|%/gi)) out.push(...(h ? [parseInt(h, 16)] : new TextEncoder().encode(t))); return new Uint8Array(out); };
+    try { const b = m && !params.slice(1).some((x) => x.toLowerCase() === "base64") ? pct(m[2]) : Uint8Array.from(atob((m ? m[2] : text).replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)); const blob = new Blob([b], { type: mime }); return { image: blob, name: `image.${mime.split("/")[1]?.replace("svg+xml", "svg").replace("jpeg", "jpg") ?? "png"}`, note: bytes(b.length) }; }
     catch { return { error: "That isn't valid Base64." }; }
   } }),
   raw({ slug: "compare-images", name: "Compare Images", desc: "Find what changed between two images: highlighted difference and score", input: "files", accept: ACCEPT, opts: [rg("tol", "Ignore differences under", 16, 0, 120), col("hl", "Highlight", "#ff0055")], run: async ({ files, o }) => {
@@ -640,7 +654,8 @@ export const IMAGE_TOOLS: KitTool[] = [
       for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 127) boxes[0].push([d[i], d[i + 1], d[i + 2]]);
       while (boxes.length < want) {
         boxes.sort((a, b) => b.length - a.length); const bx = boxes.shift()!; if (bx.length < 2) { boxes.push(bx); break; }
-        const rng = [0, 1, 2].map((c) => Math.max(...bx.map((x) => x[c])) - Math.min(...bx.map((x) => x[c]))), ch = rng.indexOf(Math.max(...rng));
+        // A reduce, not Math.max(...): a 512-px-wide picture has 260k+ pixels, past the argument limit.
+        const rng = [0, 1, 2].map((c) => { let lo = 255, hi = 0; for (const x of bx) { if (x[c] < lo) lo = x[c]; if (x[c] > hi) hi = x[c]; } return hi - lo; }), ch = rng.indexOf(Math.max(...rng));
         bx.sort((a, b) => a[ch] - b[ch]); boxes.push(bx.slice(0, bx.length >> 1), bx.slice(bx.length >> 1));
       }
       pal = boxes.filter((b) => b.length).map((b) => [0, 1, 2].map((c) => Math.round(b.reduce((s, x) => s + x[c], 0) / b.length)));

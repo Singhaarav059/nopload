@@ -1,0 +1,236 @@
+// Runs inside the browser under test (bundled by tests/qa/lib/bundle.mjs with
+// the whole kit). window.QA.run(slug, spec) calls a kit tool's run() the way
+// KitWorkspace does and describes what came back: decoded images, audio and
+// video, parsed PDFs, SVG and JSON, and text flags such as NaN or undefined.
+import { KIT } from "@/lib/kit";
+import type { Out, Vals } from "@/lib/kit/types";
+import { PDFDocument } from "pdf-lib";
+import { readExif } from "@/lib/kit/lib/exif";
+
+type Spec = { text?: string; text2?: string; files?: string[]; o?: Vals; full?: boolean };
+
+let FULL = false;
+const fxCache = new Map<string, Promise<File>>();
+// Fixtures come from the Node side through a routed URL, named as on disk
+// (an "as" suffix renames: "empty.txt>empty.png").
+const fx = (n: string) => {
+  if (!fxCache.has(n)) {
+    const [src, as] = n.split(">");
+    fxCache.set(n, fetch(`/__qa/fx/${src}`).then(async (r) => {
+      if (!r.ok) throw new Error(`fixture ${src}: ${r.status}`);
+      const b = await r.blob();
+      const name = as ?? src;
+      const ext = name.split(".").pop()!.toLowerCase();
+      const type = ({ png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", bmp: "image/bmp", tiff: "image/tiff", avif: "image/avif", svg: "image/svg+xml", ico: "image/x-icon", heic: "image/heic", pdf: "application/pdf", csv: "text/csv", tsv: "text/tab-separated-values", json: "application/json", txt: "text/plain", zip: "application/zip", wav: "audio/wav", mp3: "audio/mpeg", ogg: "audio/ogg", m4a: "audio/mp4", flac: "audio/flac", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", ttf: "font/ttf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation" } as Record<string, string>)[ext] ?? "";
+      return new File([b], name, { type });
+    }));
+  }
+  return fxCache.get(n)!;
+};
+
+const BAD = /\bNaN\b|\bundefined\b|\[object [A-Z]\w*\]|\bInfinity\b|Invalid Date/;
+const BAD_CELL = /^(null|undefined|NaN)$|\bNaN\b|\bundefined\b|\[object [A-Z]\w*\]|\bInfinity\b|Invalid Date/;
+const flag = (s: string, flags: Set<string>, cell = false) => {
+  const m = String(s).match(cell ? BAD_CELL : BAD);
+  if (m) flags.add(`text has "${m[0]}"`);
+};
+
+async function decodeImage(blob: Blob) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = new Image();
+    img.src = url;
+    await Promise.race([img.decode(), new Promise((_, rej) => setTimeout(() => rej(new Error("decode timeout")), 8000))]);
+    // The last pixel's colour: row-by-row decoding errors pile up there.
+    const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext("2d")!; g.drawImage(img, 0, 0);
+    const p = c.width && c.height ? g.getImageData(c.width - 1, c.height - 1, 1, 1).data : [0, 0, 0];
+    return { w: img.naturalWidth, h: img.naturalHeight, last: `${p[0]},${p[1]},${p[2]}` };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+async function decodeAudio(blob: Blob) {
+  const Ctx = window.OfflineAudioContext || (window as unknown as { webkitOfflineAudioContext: typeof OfflineAudioContext }).webkitOfflineAudioContext;
+  const ctx = new Ctx(1, 44100, 44100);
+  const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+  return { duration: +buf.duration.toFixed(3), channels: buf.numberOfChannels, rate: buf.sampleRate };
+}
+
+async function decodeVideo(blob: Blob) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const v = document.createElement("video");
+    v.muted = true;
+    v.preload = "metadata";
+    v.src = url;
+    await Promise.race([
+      new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error(`video error ${v.error?.code}`)); }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("metadata timeout")), 8000)),
+    ]);
+    return { duration: Number.isFinite(v.duration) ? +v.duration.toFixed(2) : String(v.duration), w: v.videoWidth, h: v.videoHeight };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+async function describeBlob(blob: Blob, name: string) {
+  const d: Record<string, unknown> = { name, size: blob.size, type: blob.type };
+  if (!blob.size) { d.problem = "empty blob"; return d; }
+  const ext = name.split(".").pop()!.toLowerCase();
+  try {
+    if (/^image\//.test(blob.type) || /^(png|jpe?g|webp|gif|bmp|ico|avif|svg)$/.test(ext)) {
+      if (ext === "ico" || blob.type === "image/x-icon" || blob.type === "image/vnd.microsoft.icon") {
+        const b = new Uint8Array(await blob.slice(0, 6).arrayBuffer());
+        d.ico = b[0] === 0 && b[2] === 1 ? `ICO ${b[4]} image(s)` : "bad ICO header";
+        if (b[2] !== 1) d.problem = "bad ICO header";
+      } else if (ext === "bmp" || blob.type === "image/bmp") {
+        const b = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+        if (!(b[0] === 0x42 && b[1] === 0x4d)) d.problem = "bad BMP header";
+        Object.assign(d, await decodeImage(blob).catch(() => ({})));
+      } else if (blob.type === "image/tiff" || ext === "tif" || ext === "tiff") {
+        const b = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+        if (!((b[0] === 0x49 && b[1] === 0x49) || (b[0] === 0x4d && b[1] === 0x4d))) d.problem = "bad TIFF header";
+      } else {
+        Object.assign(d, await decodeImage(blob));
+        if (!d.w || !d.h) d.problem = "image decodes to 0×0";
+        // Which metadata survived, for the EXIF tools' oracles.
+        if (blob.type === "image/jpeg" || /^jpe?g$/.test(ext)) { const x = readExif(await blob.arrayBuffer()); d.exif = Object.entries(x).filter(([k]) => /Orientation|GPS|Make|Model|DateTime/.test(k)).map(([k, v]) => `${k}=${v}`).join(" ") || "none"; }
+      }
+    } else if (/^audio\//.test(blob.type) || /^(wav|mp3|ogg|m4a|flac|opus)$/.test(ext)) {
+      Object.assign(d, await decodeAudio(blob));
+      if (!(Number(d.duration) > 0)) d.problem = "audio has no duration";
+    } else if (/^video\//.test(blob.type) || /^(mp4|webm|mov)$/.test(ext)) {
+      Object.assign(d, await decodeVideo(blob));
+    } else if (blob.type === "application/pdf" || ext === "pdf") {
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      if (new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") d.problem = "no %PDF- header";
+      const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+      d.pages = doc.getPageCount();
+      d.size0 = doc.getPageCount() ? doc.getPage(0).getSize() : null;
+      if (!d.pages) d.problem = "PDF has 0 pages";
+      if (FULL && bytes.length < 4e6) { let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); d.b64 = btoa(bin); }
+    } else if (ext === "json") {
+      JSON.parse(await blob.text());
+      d.json = "ok";
+    } else if (/^(txt|csv|md|html|xml|svg|tsv|js|css|ics|vcf|srt|vtt)$/.test(ext)) {
+      const t = await blob.text();
+      d.head = t.slice(0, 200);
+      if (!t.trim()) d.problem = "empty text file";
+    } else if (ext === "zip") {
+      const b = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+      if (!(b[0] === 0x50 && b[1] === 0x4b)) d.problem = "bad ZIP header";
+    }
+  } catch (e) {
+    d.problem = `cannot decode: ${(e as Error).message?.slice(0, 120)}`;
+  }
+  return d;
+}
+
+async function describe(out: Out, flags: Set<string>, full: boolean): Promise<unknown> {
+  const cut = (s: string) => (full || s.length <= 600 ? s : s.slice(0, 600) + `…(${s.length})`);
+  if (out == null) { flags.add("null output"); return { kind: "null" }; }
+  if (typeof out === "string") {
+    if (!out.trim()) flags.add("empty text");
+    flag(out, flags);
+    return { kind: "text", len: out.length, text: cut(out) };
+  }
+  if ("parts" in out) return { kind: "parts", parts: await Promise.all(out.parts.map((p) => describe(p, flags, full))) };
+  if ("error" in out) return { kind: "error", error: out.error };
+  if ("text" in out) {
+    if (!out.text.trim()) flags.add("empty text");
+    flag(out.text, flags);
+    const d: Record<string, unknown> = { kind: "text", lang: out.lang, name: out.name, len: out.text.length, text: cut(out.text) };
+    if (out.lang === "json") { try { JSON.parse(out.text); } catch (e) { flags.add("lang json but invalid JSON: " + (e as Error).message.slice(0, 60)); } }
+    return d;
+  }
+  if ("stats" in out) {
+    for (const [k, v] of out.stats) { flag(String(k), flags, true); flag(String(v), flags, true); }
+    if (!out.stats.length) flags.add("no stats");
+    return { kind: "stats", stats: out.stats.map(([k, v]) => [k, String(v)]), note: out.note };
+  }
+  if ("table" in out) {
+    const { head, rows } = out.table;
+    for (const r of rows.slice(0, 200)) for (const c of r) flag(String(c), flags, true);
+    if (rows.some((r) => r.length !== head.length)) flags.add("table row width ≠ header width");
+    return { kind: "table", head, rows: rows.length, sample: full ? rows : rows.slice(0, 4) };
+  }
+  if ("html" in out) {
+    const doc = new DOMParser().parseFromString(out.html, "text/html");
+    const txt = doc.body?.textContent ?? "";
+    flag(txt, flags);
+    if (!out.html.trim()) flags.add("empty html");
+    return { kind: "html", len: out.html.length, text: cut(txt.replace(/\s+/g, " ").trim()) };
+  }
+  if ("css" in out) {
+    const el = document.createElement("div");
+    el.setAttribute("style", out.preview);
+    if (!el.style.length && out.preview.trim()) flags.add("preview style doesn't parse");
+    flag(out.css, flags);
+    return { kind: "css", css: cut(out.css) };
+  }
+  if ("svg" in out) {
+    const doc = new DOMParser().parseFromString(out.svg, "image/svg+xml");
+    if (doc.querySelector("parsererror")) flags.add("SVG doesn't parse");
+    let dim: unknown = null;
+    try { dim = await decodeImage(new Blob([out.svg], { type: "image/svg+xml" })); } catch (e) { flags.add("SVG doesn't render: " + (e as Error).message); }
+    flag(out.svg.replace(/<[^>]+>/g, " "), flags);
+    return { kind: "svg", len: out.svg.length, dim, text: cut(out.svg.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()) };
+  }
+  if ("swatches" in out) {
+    const bad = out.swatches.filter((c) => !CSS.supports("color", c));
+    if (bad.length) flags.add(`invalid colours: ${bad.slice(0, 3).join(" ")}`);
+    if (!out.swatches.length) flags.add("no swatches");
+    return { kind: "swatches", swatches: out.swatches };
+  }
+  for (const k of ["image", "audio", "video", "pdf"] as const) {
+    if (k in out) {
+      const o = out as unknown as Record<string, Blob | string | undefined>;
+      const d = await describeBlob(o[k] as Blob, o.name as string);
+      if (d.problem) flags.add(`${k}: ${d.problem}`);
+      if (o.note) flag(String(o.note), flags);
+      return { kind: k, note: o.note, ...d };
+    }
+  }
+  if ("files" in out) {
+    if (!out.files.length) flags.add("no files");
+    const list = [];
+    for (const f of out.files.slice(0, 12)) {
+      const d = await describeBlob(f.blob, f.name);
+      if (d.problem) flags.add(`file ${f.name}: ${d.problem}`);
+      list.push(d);
+    }
+    return { kind: "files", count: out.files.length, note: out.note, files: list };
+  }
+  flags.add("unknown output shape");
+  return { kind: "unknown", keys: Object.keys(out) };
+}
+
+const tools = new Map(KIT.map((t) => [t.slug, t]));
+
+async function run(slug: string, spec: Spec) {
+  const tool = tools.get(slug);
+  if (!tool?.run) return { status: "no-run" };
+  const defaults = Object.fromEntries((tool.opts ?? []).map((x) => [x.key, x.default])) as Vals;
+  const files = await Promise.all((spec.files ?? []).map(fx));
+  FULL = !!spec.full;
+  const flags = new Set<string>();
+  const t0 = performance.now();
+  let out: Out;
+  let progressCalls = 0;
+  try {
+    out = await tool.run({ text: spec.text ?? "", text2: spec.text2 ?? "", files, o: { ...defaults, ...(spec.o ?? {}) }, progress: () => { progressCalls++; } });
+  } catch (e) {
+    // KitWorkspace shows a thrown error's message as the result.
+    return { status: "threw", ms: Math.round(performance.now() - t0), error: String((e as Error)?.message ?? e).slice(0, 300) };
+  }
+  const ms = Math.round(performance.now() - t0);
+  const d = await describe(out, flags, !!spec.full);
+  const err = (d as { kind: string; error?: string }).kind === "error" ? (d as { error: string }).error : null;
+  return { status: err ? "error" : "ok", ms, out: d, flags: [...flags], error: err ?? undefined, progressCalls };
+}
+
+const meta = KIT.map((t) => ({
+  slug: t.slug, family: t.family, input: t.input, accept: t.accept, custom: t.custom, live: t.live,
+  sample: t.sample, sample2: t.sample2,
+  opts: (t.opts ?? []).map((o) => ({ ...o, choices: "choices" in o ? o.choices.map((c) => (Array.isArray(c) ? c[0] : c)) : undefined })),
+}));
+
+(window as unknown as { QA: unknown }).QA = { run, meta };

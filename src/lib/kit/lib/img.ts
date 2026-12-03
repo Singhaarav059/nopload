@@ -36,7 +36,10 @@ export const rename = (name: string, ext: string, suffix = "") => `${name.replac
 export const mimeOf = (name: string): Fmt => { const e = name.toLowerCase().match(/\.(\w+)$/)?.[1] ?? ""; return e === "jpg" || e === "jpeg" ? "jpeg" : e === "webp" ? "webp" : e === "avif" ? "avif" : e === "gif" ? "gif" : e === "bmp" ? "bmp" : "png"; };
 
 function bmp(c: Cv): Blob {
-  const { width: w, height: h } = c, d = ctx(c).getImageData(0, 0, w, h).data;
+  // 24-bit BMP has no alpha: put transparency on white (as for JPEG), not black.
+  const { width: w, height: h } = c, flat = canvas(w, h), g = ctx(flat);
+  g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(c, 0, 0);
+  const d = g.getImageData(0, 0, w, h).data;
   const row = Math.ceil((w * 3) / 4) * 4, size = 54 + row * h, b = new DataView(new ArrayBuffer(size));
   b.setUint16(0, 0x424d); b.setUint32(2, size, true); b.setUint32(10, 54, true); b.setUint32(14, 40, true);
   b.setInt32(18, w, true); b.setInt32(22, h, true); b.setUint16(26, 1, true); b.setUint16(28, 24, true); b.setUint32(34, row * h, true);
@@ -57,7 +60,7 @@ export async function ico(src: CanvasImageSource & { width: number; height: numb
 
 export async function encode(c: Cv, fmt: Fmt, quality = 0.9, mozjpeg = true): Promise<Blob> {
   if (fmt === "bmp") return bmp(c);
-  if (fmt === "ico") return ico(c, [16, 32, 48].filter((s) => s <= Math.max(c.width, c.height)).concat(Math.max(c.width, c.height) >= 64 ? [64] : []));
+  if (fmt === "ico") { const big = Math.max(c.width, c.height); /* a source under 16 px still gets a 16 px icon (upscaled) rather than an empty file */ return ico(c, big < 16 ? [16] : [16, 32, 48].filter((s) => s <= big).concat(big >= 64 ? [64] : [])); }
   if (fmt === "gif") { const { encodeGif } = await import("./gif"); return encodeGif([{ data: ctx(c).getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height, delay: 0 }], { dither: true }); }
   if (fmt === "jpeg") {
     // JPEG has no transparency: put it on white first.

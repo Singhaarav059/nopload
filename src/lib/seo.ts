@@ -15,7 +15,7 @@ export type Info = (typeof INFO)[number];
 
 // Every page, as the path after /{lang} with its English slug. Each exists in
 // every language, at its slug in that language (src/lib/i18n/slugs.ts).
-export const PAGES = ["", "/workflows", ...TOOLS.map((t) => `/${t.slug}`), ...INTENTS.map((i) => `/${i.slug}`), ...LANDINGS.map((l) => `/${l.slug}`), ...INFO.map((s) => `/${s}`)];
+export const PAGES = ["", "/workflows", ...TOOLS.map((t) => `/${t.slug}`), ...INTENTS.map((i) => `/${i.slug}`), ...LANDINGS.map((l) => `/${l.slug}`), ...INFO.map((s) => `/${s}`), "/contact"];
 
 // A page's address in a language: ("/merge-pdf", "es") → "/es/unir-pdf".
 export const pageUrl = (lang: Locale, path: string) => `/${lang}${localizePath(path, lang)}`;
@@ -51,13 +51,15 @@ export function pageMetadata({ lang, path = "", title, description, image = "hom
 // sitemap.xml: every page in every language, each listing its translations,
 // plus, in the static build, the language picker at "/". The server answers
 // "/" with a redirect to a language, so there it is only the x-default.
-export function sitemapXml() {
+// `english` adds pages that exist only in English (the kit's tools and
+// families, passed in so this module doesn't pull in the kit).
+export function sitemapXml(english: string[] = []) {
   const abs = (path: string) => `${SITE_URL}${path}`;
   const entry = (path: string, url: string) =>
     `<url><loc>${abs(url)}</loc>${Object.entries(languages(path))
       .map(([l, p]) => `<xhtml:link rel="alternate" hreflang="${l}" href="${abs(p)}"/>`)
       .join("")}</url>`;
-  const urls = [...(STATIC ? [entry("", "/")] : []), ...PAGES.flatMap((path) => LOCALE_CODES.map((l) => entry(path, pageUrl(l, path))))];
+  const urls = [...(STATIC ? [entry("", "/")] : []), ...PAGES.flatMap((path) => LOCALE_CODES.map((l) => entry(path, pageUrl(l, path)))), ...english.map((slug) => `<url><loc>${abs(`/${DEFAULT_LOCALE}/${slug}`)}</loc></url>`)];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${urls.join("\n")}

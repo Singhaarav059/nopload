@@ -1,0 +1,197 @@
+# Nopload QA report
+
+Pre-launch QA of every feature, on branch `claude/admiring-knuth-o5zu27` (cut from `combined` at dab5e50).
+
+Each round worked the same way: audit and test, fix what was found, then test again. This report is the state after the last round.
+
+- **Per-test tables** (every kit tool, custom screen, site check, main-tool case and repository suite, per browser): [qa/RESULTS.md](qa/RESULTS.md). It is generated from `tests/qa/.results/` by `node tests/qa/summarize.mjs`.
+- **How to run everything again**: see [How to re-run](#how-to-re-run) at the end.
+
+<!-- COUNTS -->
+
+## 1. Summary counts
+
+## 2. Per-feature results
+
+## 3. Bugs
+
+### Fixed in this branch
+
+Each fix has a regression test, named in the Evidence column.
+
+#### Main PDF tools
+
+| Severity | Fix | Where | Evidence |
+|---|---|---|---|
+| major | Redact ran out of memory on a PDF with a decompression-bomb image: a few hundred kB holding a 20000 × 20000 picture used 1.35 GB in PDFium. Pages with an image over 40 MP now go straight to the raster path, which pdf.js draws within its image limit. This was the last known robustness failure (P1-09). | `src/lib/pdf/pdfium.ts` biggestImage / redactInPlace | `npm run test:robust "^redact "`: 51/51; `tests/robustness/known-failures.json` is now empty |
+| minor | A PDF with no pages was handled differently by each tool. PDF to Word and PDF to Excel made an empty document; remove blank pages and repair returned an empty PDF without a word; PDF to JPG blamed the page ranges; PDF to PowerPoint showed "Something went wrong"; extract pages and remove pages showed an empty board and "Click pages to select them". All now say "This PDF has no pages", like the other tools. Repair checks its result, since a damaged file can look empty and still be repaired. | `src/lib/pdf/run.ts` needPages, `src/components/workspace/Workspace.tsx` (page boards) | pdf-deep "zero pages input" for every PDF tool (now flags any file made from it, and an empty board) |
+| major | PDF to Word lost the words on short-text pages whose `/Rotate` disagrees with the text (for example an inherited Rotate 180). Such pages were taken for turned scans and inserted as pictures. Known failure P0-09. | `src/lib/pdf/word.ts` (turnedScan) | `test:robust` word odd-boxes.pdf |
+| major | PDF to Word drew page images at up to 64 MP with several copies, so a 200-inch scan used 1.1 GB. Crops also assumed the uncapped scale. Images now fit 16 MP and crop at the scale actually drawn. Known failure P1-09 (word). | `src/lib/pdf/word.ts`, `src/lib/pdf/common.ts` (renderPage `pixels`) | `test:robust` word huge-scan.pdf, `test:word` |
+| major | Accessible PDF: a typed language that isn't a BCP 47 tag (for example "Ünïcødé ✓ مرحبا 中文") produced an unreadable PDF. Invalid tags now fall back to the detected language, and valid tags are canonicalised (pt-br becomes pt-BR). | `src/lib/pdf/tag.ts` | `test:pdfua` "a language that isn't a tag…" |
+
+#### Kit tools
+
+| Severity | Fix | Where | Evidence |
+|---|---|---|---|
+| blocker | Cron helper: a step of 0 (`*/0`) froze the tab in an endless loop. | `src/lib/kit/developer.ts` cron | oracle cron-helper |
+| major | QR scanner only worked where `BarcodeDetector` exists (Chrome on Android, Mac and ChromeOS). Firefox, Safari, and Chrome on Windows and Linux got an error. jsQR now loads as a fallback. | `src/components/kit/custom/QrScanner.tsx` | kit-custom "qr-scanner: decode a QR image file" (Chromium and WebKit) |
+| major | HTTP client saved Authorization, Cookie, API-key and token values in localStorage history. Values are now blanked, including in older saved entries. | `src/components/kit/custom/HttpClient.tsx` | kit-custom "http-client: GET a mocked API…" |
+| major | Invoice, quote and receipt PDFs printed non-Latin names as "??". These scripts are now drawn with the bundled Noto fonts. | `src/lib/kit/business.ts` documentPdf | oracle invoice-generator "non-Latin customer name" |
+| major | Extract Images from PDF garbled Flate images that use PNG or TIFF predictors (Word, Ghostscript and scanners write these). | `src/lib/kit/pdf.ts` unpredictPng | oracle pdf-image-extractor "Flate image with PNG predictors" |
+| major | Bates numbering and date stamps landed sideways in the wrong corner on rotated pages. Split Pages in Half cut rotated pages the wrong way. | `src/lib/kit/pdf.ts` shown() | oracles bates-numbering, add-date-to-pdf, split-pdf-pages-in-half (Rotate 90) |
+| major | EXIF remover dropped the orientation, so portrait phone photos came out on their side. | `src/lib/kit/lib/exif.ts` stripJpeg | oracle exif-remover "keeps the orientation" |
+| major | Photo editor: rotate and flip erased the drawing. | `src/components/kit/custom/PhotoEditor.tsx` geo() | kit-custom "photo-editor: a drawing survives rotate" |
+| major | Keyboard tester trapped Tab and swallowed Enter/Space on buttons (WCAG 2.1.2). | `src/components/kit/custom/Keyboard.tsx` | site "keyboard tester doesn't trap Tab" |
+| major | Scientific calculator gave -2^2 = 4 (it is -4). Several calculators were also wrong or showed raw errors: EMI yearly schedule, amount in words (paise), add-days month overflow, date difference sign, random number with min > max, pace 4:60, GPA 10-point scale, average with thousands separators, divide by zero in modulo and fraction. | `src/lib/kit/utilities.ts` | oracles per tool |
+| minor | Developer formatters fixed: SQL formatter (tokens, strings, comments), CSS formatter (selectors), JS minifier (`//` inside strings), SQL minifier (strings), XML formatter (attribute escaping), JSON to XML (top-level array), JSON to TypeScript (array root), CSS minifier (`calc()`), JSON path (`$..`), Unicode decode (`\U0001F600`), JSON to SQL (leading-zero strings), base-36 numbers, semver pre-release, Unix timestamp day of year, UUID v7 and ULID order, YAML quoting (`#`, trailing colon). | `src/lib/kit/developer.ts`, `src/lib/kit/lib/yaml.ts` | oracles per tool |
+| minor | Text tools fixed: reverse text splits emoji, phone extraction misses "(020)", strip HTML double-decodes `&amp;lt;`, extract numbers treats hyphens as minus, find/replace whole-word misses accented letters, slug drops Cyrillic and Greek, text diff counts spaces as words, number parsing splits 1,234,567. | `src/lib/kit/text.ts`, `src/lib/kit/lib/csv.ts` | oracles per tool |
+| minor | Money shown with Indian grouping for every currency. Signature toggle ignored. YouTube timestamps "1H2M" gave NaN and chapters over an hour showed 62:03. Emoji remover left keycaps and flags behind. Password crack time showed "0 minutes". | `src/lib/kit/business.ts`, `social.ts`, `security.ts` | oracles per tool |
+| minor | Media and images fixed: audio and video trimmer and ringtone maker accepted a start past the end, audio info showed the decoder's sample rate instead of the file's, AVIF with "same format" threw, ICO from a source under 16 px was empty, pixelate wasn't a true average. | `src/lib/kit/media.ts`, `images.ts`, `lib/img.ts`, `ImageRedact.tsx` | oracles per tool, kit-custom "redact-image…" |
+| minor | Text Encoding Converter turned images into garbage "UTF-8". Base64 to File saved an empty file. Both now say what's wrong. | `src/lib/kit/files.ts`, `developer.ts` | oracles text-encoding-converter, base64-to-file |
+| minor | Stopwatch and timers: Space on a focused button triggered start/stop instead of pressing the button. | `src/components/kit/custom/Timers.tsx` | kit-custom "stopwatch: …Space presses the focused button" |
+| minor | Recorder: a refused microphone left the screen share running. | `src/components/kit/custom/Recorder.tsx` | code review (needs a real permission prompt) |
+| minor | CSV studio: delete-row buttons were hidden from the keyboard. HTML playground sample threw when its button was missing. | `CsvStudio.tsx`, `Playground.tsx` | kit-custom csv-studio, html-playground |
+| major | Big inputs broke or froze kit tools. Spreading arrays into `Math.max`/`Math.min` overflowed the stack: CSV tools above ~150k rows, statistics above ~150k numbers, pixel art at 512 px. Word frequency took 16.9 s on 50k words (now 0.15 s). The markdown emphasis regex was quadratic (4 s down to 2 ms on 20k markers). | `lib/csv.ts`, `lib/chart.ts`, `data.ts`, `images.ts`, `text.ts`, `lib/markdown.ts` | oracles csv-transpose (200k rows), csv-analyzer, statistics-calculator, pixel-art-converter, word-frequency, markdown-to-html |
+| major | Text redactor blacked out 8-digit dates and amounts as phone numbers, and redacted card-like numbers that fail Luhn. | `src/lib/kit/security.ts` | oracle text-redactor |
+| major | Time tools read UTC as local time: week number, ISO 8601 and time zone defaults were off by hours (11 h in Sydney). | `src/lib/kit/utilities.ts` wallNow() | oracles week-number, iso-8601-formatter, timezone-converter (TZ=Australia/Sydney) |
+| major | EXIF remover dropped the Adobe APP14 segment, so colours shifted on RGB-coded and CMYK JPEGs. | `src/lib/kit/lib/exif.ts` | oracle exif-remover "adobe" |
+| minor | Converters and parsers fixed: curl quotes, YAML bare list items and comments after apostrophes, CSV date sort, UTF-8 BOM, csv-to-sql mid-cell quotes, `[object Object]` in JSON to CSV, Excel rich text, JSON to TypeScript name clashes, HTML entities (full table, no RangeError), markdown (URLs, tables after paragraphs, mixed lists), mock data cities. | `developer.ts`, `data.ts`, `lib/yaml.ts`, `lib/markdown.ts`, `lib/csv.ts` | oracles per tool |
+| minor | Calculators fixed: HMAC verifier now accepts Stripe headers and compares hex without case. Date difference weekdays, working-days holidays, payback "Infinity years", "—%" on ÷0, "2th root", modulo float noise, X counter emoji and links, hashtag counter emails and URL fragments. | `security.ts`, `utilities.ts`, `business.ts`, `social.ts` | oracles per tool |
+| minor | Images and files fixed: BMP and redacted GIF/AVIF transparency turned black. DPI wasn't written to EXIF. Base64 with charset failed. Compress-to-KB silently missed the target. Passport photo had no DPI. AAC was detected as MP3. Split UTF-8 at the 1 MiB sample edge was flagged as not UTF-8. Name and type mismatches weren't shown. EAN and UPC quiet zones were too narrow. | `images.ts`, `lib/img.ts`, `lib/exif.ts`, `files.ts`, `lib/barcode.ts`, `ImageRedact.tsx` | oracles per tool |
+| minor | Media fixed: remove-silence duplicated audio. Video tools named Safari's MP4 output `.webm`. Video to GIF had timing drift and ran past the end. Frequency sweep with equal start and end frequencies produced silence. Text to speech ignored the chosen voice. | `src/lib/kit/media.ts` | oracles remove-silence, video-to-gif; code review for the Safari-only cases |
+| minor | Custom screens: CSV studio cells couldn't be edited from the keyboard (now Enter or F2). Image redact boxes could only be drawn with a mouse (now a button and arrow keys). Webcam photo countdown leaked; the PDF slideshow didn't handle zero pages or focus; folder inspector mishandled several dropped roots. | `CsvStudio.tsx`, `ImageRedact.tsx`, `WebcamPhoto.tsx`, `PdfSlideshow.tsx`, `FolderInspector.tsx` | kit-custom suite |
+| major | EXIF remover re-encoded WebP photos lossily at quality 0.95 (a 2.5 KB WebP became 6.5 KB), despite promising "without recompressing". It now removes the EXIF and XMP chunks and leaves the picture bytes alone. | `src/lib/kit/lib/exif.ts` stripWebp, `src/lib/kit/security.ts:140` | oracle exif-remover "WebP: EXIF and XMP chunks dropped, picture bytes kept" (failed before: 6496 bytes vs 2514) |
+| major | QR scanner could not read shop barcodes (EAN-13, UPC-A, EAN-8) in Firefox, Safari or Chrome on Windows and Linux. It now has a built-in reader after jsQR, with sub-pixel edges, a local threshold, rows and columns, either way up, and the check digit required. | `src/lib/kit/lib/ean.ts`, `src/components/kit/custom/QrScanner.tsx` | `npm run test:ean` (synthetic photos; 300-code stress run: 0 wrong reads, 0 false positives on noise); kit-custom "qr-scanner: read an EAN-13 and a UPC-A photo of the site's own barcodes" |
+| major | World clock showed every zone a minute off for 30 seconds of each minute: Tokyo as UTC+08:59, Kolkata as UTC+05:29, New York as UTC−05:01, London as UTC−00:01. The wall time, formatted without seconds, was compared with the exact moment. | `src/components/kit/custom/Timers.tsx` offsetMin | kit-custom "world-clock: add Tokyo, plan +3 h" (clock pinned at :45; failed before with "UTC+08:59") |
+| minor | Kit PDF tools gave a raw error on a PDF with no pages. They now say "This PDF has no pages." | `src/lib/kit/pdf.ts` load() | kit-direct edge inputs |
+
+#### Site-wide
+
+| Severity | Fix | Where | Evidence |
+|---|---|---|---|
+| major | Homepage search matched the whole query as one phrase: "pdf merge", "combine pdf", "shrink pdf" and "reduce pdf size" found nothing. In the kit, "shrink image" and "mp3 cut" found nothing. Both searches now match every word in any order, with English synonyms, plurals and filler words handled. | `src/lib/kit/search.ts`, `src/components/ToolGrid.tsx:44`, `src/components/kit/KitSearch.tsx` | `node tests/qa/kit-search.mjs` |
+| minor | Scroll-driven reveals faded text by scroll position, so a heading resting just above the fold (for example `#how-title` on /ar at 1440 × 900) stayed half-transparent and blurred, below WCAG contrast, until the page was scrolled. Reveals now slide without fading. | `src/app/globals.css` (.reveal) | site "axe WCAG 2.1 AA", now run with motion on |
+| minor | Server build: a path deeper than a tool page (for example `/de/pdf-zusammenfuegen/x/y`) showed Next's bare English "This page could not be found". It now shows the 404 page in the path's language, right-to-left included, with status 404. | `src/app/[lang]/[slug]/[...rest]/page.server.tsx` (server build only) | `next start` check in Chromium: /de and /ar deep paths, 404 status, `lang`, `dir` and the localized heading |
+| major | The sitemap left out all 597 kit pages and the contact page. | `src/lib/seo.ts`, `src/app/sitemap.xml/*` | site "sitemap and robots", `test:seo` |
+| minor | The logo and language button had unclear accessible names. The English kit section on non-English homepages had no `lang="en"`. Kit result textarea and table had no label. The search box had low contrast. | `Header.tsx`, `Footer.tsx`, `KitWorkspace.tsx`, `KitSearch.tsx`, `src/app/[lang]/page.tsx` | site axe and keyboard checks |
+| minor | Kit pages had no OG image or Twitter card. Family pages had 40–50 character descriptions. The contact page had no description. | `src/app/[lang]/[slug]/page.tsx`, `contact/page.tsx` | site "SEO: titles, descriptions, canonicals, hreflang", `test:seo` |
+
+### Open, ranked
+
+## 4. Improvements by feature
+
+Ranked within each feature, most useful first.
+
+**Main PDF tools**
+- Warn before a job that will likely run out of memory, for example a 1 GB scan or 2,000 pages on a phone. Give an estimate and offer page ranges. The engines already cap their own work (16 MP Word pictures, the 40 MP redaction cap); exposing these as a pre-flight check would also close gap 7.
+- Redact: on pages that go to the raster path (huge images, PDFium failures), say so in the report. The user then knows the page is now a picture and can run OCR on it.
+- OCR: show the language pack download size next to each ticked language, and offer to keep the packs offline.
+- Office to PDF, High fidelity: the 79 MB download takes minutes on slow links. Show the remaining time, and cache it in the service worker so the next use is instant (it already asks once).
+- Compare: add an "only changed pages" export, to match iLovePDF's compare.
+- Recipes: ship 3–5 ready-made recipes, such as "Scan to searchable PDF/A", "Job application bundle" and "Email-ready (under 5 MB)". They would show off chaining, and PDF24 has a similar feature.
+
+**Kit (597 tools)**
+- Translate the kit's tool names, descriptions and option labels. It is the biggest remaining difference from the PDF side (gap 4). Each tool has short strings, so they could go through the existing dictionary pipeline.
+- Show each tool's known-answer example (the oracle inputs in `tests/qa/kit-oracles.mjs`) as a "Try an example" button. Users get a working demo, and the tests stay tied to the UI.
+- Image tools: keep the original format and metadata choice visible ("Keep EXIF", "Keep ICC") on every converter, not only EXIF remover.
+- Media tools: Safari and Firefox lack some MediaRecorder formats. State the output format before the run, not only in the file name.
+- Developer tools: add "copy as cURL / fetch / Python" to the HTTP client, and offer a matching "Paste cURL" input.
+
+**Drop anything, favourites, search**
+- QR scanner: Code 128 and Data Matrix still need `BarcodeDetector`. Shop barcodes and QR codes now work everywhere.
+- Search: synonyms now work in English only. Add synonym lists per UI language and tolerate typos ("compres", "mearge").
+- Favourites: let people reorder them and export/import them, since they live only in this browser's storage.
+- Drop anything: when a file type has one obvious tool (for example .heic), offer it as the first, highlighted choice.
+
+**Site-wide**
+- SEO: 96 titles and 288 descriptions are over the usual lengths (60 / 160 characters), mostly in Tamil, French, Greek and Swahili. Shorter translations of the title and description strings would display fully in search results.
+- Offline: pages not yet visited fall back to the home page. Pre-cache the most used tools' pages after install, or show an "available when online" page that lists what does work offline.
+- Server build: send a real 404 status for unknown slugs on the first request. Today the framework streams a 200 before `notFound()` runs (see open bugs).
+- Publish a "limits and privacy" page: what runs where, the memory needed per tool type, and the checks the privacy chip performs. Competitors publish size caps; this is the honest equivalent.
+
+## 5. Against the competition
+
+Checked on 2026-12-03 against each competitor's own website. The family-by-family tool count against Jellykit is in [JELLYKIT-GAP.md](JELLYKIT-GAP.md).
+
+| | Nopload | Jellykit | iLovePDF | Smallpdf | PDF24 | Stirling-PDF | TinyWow |
+|---|---|---|---|---|---|---|---|
+| Tools | 51 PDF + 597 kit | 546 (61 PDF) | about 33 | 30–40 | about 125 | 50–100 | 200+ |
+| Where files go | Stay in the browser | Stay in the browser | Uploaded | Uploaded | Uploaded (Creator app is local) | Your own server or their cloud | Uploaded |
+| Free limits | None besides the device | None stated | Caps on file size and file count | Daily task limit | None (ads) | Credits for automation | Ads and CAPTCHAs |
+| UI languages | 32, with RTL | English | 26 | 24 | 43 | 40+ | Unverified |
+| Offline / install | PWA with file handlers and share target | Works offline once loaded | Paid desktop app | Apps | Windows app | Desktop app, Docker | No |
+| OCR, PAdES, PDF/A, PDF/UA | All four | None | OCR (advanced is paid), PDF/A, e-sign | OCR, e-sign | OCR, signing, PDF/A, PDF/UA check | All | OCR |
+
+### What this QA pass fixed that matters against competitors
+
+- **QR scanning in every browser.** Before, it only worked where `BarcodeDetector` exists. It now works in Firefox, Safari, and Chrome on Windows and Linux.
+- **Invoices in any script.** Indian, Chinese, Arabic and Cyrillic names used to print as "??". Business documents are a draw for Jellykit-style users.
+- **Rotated PDFs.** Stamps and page halves now land where the page is shown, and PDF to Word keeps the text on rotated pages.
+
+### Where Nopload is ahead
+
+- It is the only one that is both fully in the browser and deep:
+  - OCR in about 100 languages;
+  - PAdES signing and verification;
+  - PDF/A;
+  - PDF/UA tagging;
+  - true redaction;
+  - exact-size compression;
+  - AI that runs on the device.
+- **Against Jellykit**, the closest competitor:
+  - about 100 more tools;
+  - 32 languages instead of English only;
+  - installs as an app;
+  - "Drop anything" carries the dropped file into the tool you pick;
+  - a privacy chip that proves nothing was sent.
+- **No size or task limits and no paywall**, against iLovePDF, Smallpdf and TinyWow.
+
+### Gaps (ranked; suggestions in section 4)
+
+1. **No "request a signature".** iLovePDF and Smallpdf let you send a document for others to sign.
+2. **No API, CLI or automation integrations.** Stirling has REST and MCP; iLovePDF has iLoveAPI and Zapier.
+3. **No app-store or desktop presence.** iLovePDF, Smallpdf, PDF24 and Stirling all have native apps.
+4. **The kit is English only.** The PDF side has 32 languages, but the 597 kit tools don't.
+5. **Fewer UI languages than PDF24 (43) and Stirling (40+).**
+6. **No ready-made recipe bundles.** PDF24 has packs such as a job-application bundle.
+7. **Memory limits are not published.** Competitors state their size caps. Nopload depends on the device and gives no warning before a very large job.
+
+## 6. For limits session
+
+These findings are about which options a tool offers, its defaults or its caps. That area belongs to the limits session (branch `claude/peaceful-dijkstra-34dlu8`), so I left them alone.
+
+| Tool | Finding | Where |
+|---|---|---|
+| GST Calculator (India) | The slabs are 5/12/18/28/3/0.25 %. Since GST 2.0 (22 Sep 2025) the main slabs are 5 % and 18 %, plus 40 % for luxury and sin goods. 12 % and 28 % are gone for most goods, and 40 % is missing. | `src/lib/kit/business.ts:202` |
+| Commission Calculator | The description promises "flat or tiered", but there are no tier options, only one rate. | `src/lib/kit/business.ts:193` |
+| Early Payment and Late Fee | The annualised discount assumes a fixed 20-day window (`365 / 20`). The discount period and the net days should be options, as in 2/10 net 30. | `src/lib/kit/business.ts:205` |
+| Invoice, quote and receipt | The tax rate defaults to 18 % with a CGST + SGST split, which is India-specific, while the currency is selectable. A non-INR currency could default the split off. | `src/lib/kit/business.ts:163` |
+| Exponent Calculator | Very large exponents (e = 1e9) show "Infinity"; needs a cap or an overflow message. | `src/lib/kit/utilities.ts` (exponent) |
+| X character counter | Bare domains count as 23-character links only for a short list of common TLDs; twitter-text uses the full list. | `src/lib/kit/social.ts` (~48) |
+| Hashtag Generator and Formatter | A fixed 30-hashtag limit, which is Instagram's. Other platforms differ: X and LinkedIn suggest about 3–5, and TikTok counts characters. A per-platform limit option would fit. | `src/lib/kit/social.ts:125` |
+
+## How to re-run
+
+The harness needs Playwright's Chromium and WebKit, and esbuild. It finds esbuild in `node_modules`, at `QA_ESBUILD`, or fetches it once with npx. Fixtures (PDFs, images, audio, video, Office files, text) are generated in code into `tests/qa/.fixtures/` on first use; ffmpeg makes the media ones when it is installed.
+
+```bash
+npm run build:static
+```
+
+```bash
+node tests/qa/run.mjs
+```
+
+`run.mjs` starts the static server on :3202 if needed, then runs each suite as its own process:
+
+| Suite | What it covers |
+|---|---|
+| `tests/qa/kit-direct.mjs` | Every kit tool's `run()` in a real page: defaults, every option value and edge inputs (`--family`), plus known answers (`--oracles`, from `kit-oracles.mjs`). `--only <regex>` runs some tools. |
+| `tests/qa/kit-ui.mjs` | Every kit page through the UI: load, run, result, no errors, no network egress. |
+| `tests/qa/kit-custom.mjs` | The custom kit screens (QR, camera, recorder, photo editor, CSV studio, HTTP client, timers…), Drop anything, favourites and search. Uses a fake camera and microphone. |
+| `tests/qa/site.mjs` | 32 languages and RTL, the language redirect, the contact page, the PWA manifest and share target, offline, the privacy chip, CSP, axe WCAG 2.1 AA, keyboard use, 375 px layouts, dark mode, performance, SEO and the sitemap. `BASE_URL=http://localhost:3300` runs it against the server build. |
+| `tests/qa/pdf-deep.mjs` | The main PDF tools: every option in each options panel, odd inputs (locked, truncated, not a PDF, zero pages, rotated…) and chaining. |
+| `tests/qa/existing.mjs` | The repository's own node and browser suites, one after another. |
+| `tests/qa/summarize.mjs` | Writes [qa/RESULTS.md](qa/RESULTS.md) from `tests/qa/.results/`. |
+
+Useful flags: `--quick` (kit defaults and known answers only), `--browsers chromium`, and `--skip <regex>` to leave suites out.

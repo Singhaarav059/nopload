@@ -1,0 +1,238 @@
+// Every kit tool's run() in real browsers, with realistic input and edge cases.
+//
+//   node tests/qa/kit-direct.mjs [--browsers chromium,webkit] [--only <slug regex>] [--quick | --oracles]
+//
+// The kit (src/lib/kit) is bundled with tests/qa/lib/inpage.ts and loaded into
+// a blank page on the static server's origin (so /vendor files load as on the
+// site). For each tool it runs: the defaults with the tool's sample or a
+// fixture (what a visitor sees first), then empty, Unicode/RTL/emoji, huge and
+// garbage text, every choice of every select, each toggle flipped, number
+// options at min, max, cleared (NaN), negative and huge, and for file tools
+// other formats, the wrong file type, an empty file and a 24-megapixel photo.
+// Outputs are decoded (images, audio, video, PDF, SVG, JSON) and checked for
+// NaN/undefined/[object …] text. Specific known answers live in kit-oracles.mjs.
+//
+// Results: tests/qa/.results/kit-direct-<browser>.json, and a triage summary
+// printed at the end. Exit code is non-zero when a default run fails or hangs.
+import { readFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import { arg, base, engines, ensureServer, launch, save, root } from "./lib/common.mjs";
+import { bundleKit } from "./lib/bundle.mjs";
+import { makeFixtures, FX } from "./fixtures.mjs";
+import { ORACLES } from "./kit-oracles.mjs";
+import { defaultFiles } from "./lib/kitplan.mjs";
+
+// Tools whose defaults can't run by design: a password to type, a sample that is
+// broken on purpose to show the validator, or a start time past the 2-second
+// test recording. A clear message is the right answer for these.
+const NEEDS_INPUT = /^(encrypt-file|encrypt-text|decrypt-text|xml-validator|json-validator|ringtone-maker|base64-to-file|text-encoding-converter)$/;
+// WebKit on Linux (Playwright) has no video MediaRecorder; the tools say so.
+const NO_RECORDER = /can't record video \(MediaRecorder\)/;
+const only = arg("only") ? new RegExp(arg("only")) : null;
+// A targeted run (--only) writes its own file, so it never replaces a full run's.
+const suffix = only ? "-only" : arg("family") ? `-${arg("family").replace(/\W+/g, "_")}` : "";
+const family = arg("family") ? new RegExp(`^(${arg("family")})$`) : null; // e.g. --family media|images
+const quick = process.argv.includes("--quick");
+const oraclesOnly = process.argv.includes("--oracles"); // defaults + known answers only
+const made = await makeFixtures();
+const server = await ensureServer();
+const code = await bundleKit();
+
+const UNICODE = "Ünïcødé — ñ café 中文字 日本語 한국어\nمرحبا بالعالم שלום עולם\n😀👍🏽👨‍👩‍👧 é ‏‮ RTL\n";
+const GARBAGE = "\u0000\u0001{{[[<<>>]]}}\\\\'\"`$&%#@!~^*()_+=|;:,.?/ \ud800 \t\r\n<script>alert(1)</script>";
+const huge = (s) => { let t = s || "lorem ipsum dolor sit amet 12345, "; while (t.length < 300_000) t += "\n" + t; return t.slice(0, 300_000); };
+
+const fxOk = (n) => made[n] === true || existsSync(join(FX, n.split(">")[0]));
+function variants(t) {
+  const v = [];
+  const isFile = t.input === "file" || t.input === "files";
+  const files = isFile ? defaultFiles(t) : undefined;
+  const dflt = { text: t.sample ?? "", text2: t.sample2 ?? "", files };
+  v.push({ name: "default", kind: "default", spec: { ...dflt } });
+  if (quick) return v;
+  if (oraclesOnly) { for (const [i, oc] of (ORACLES[t.slug] ?? []).entries()) v.push({ name: `oracle ${i + 1}${oc.name ? ": " + oc.name : ""}`, kind: "oracle", oracle: oc, spec: { ...dflt, ...oc.spec, full: true } }); return v; }
+  if (t.input === "text") {
+    v.push({ name: "empty text", kind: "edge", spec: { ...dflt, text: "" } });
+    v.push({ name: "unicode/RTL/emoji", kind: "edge", spec: { ...dflt, text: UNICODE } });
+    v.push({ name: "huge text 300 KB", kind: "edge", spec: { ...dflt, text: huge(t.sample) }, perf: true });
+    v.push({ name: "garbage text", kind: "edge", spec: { ...dflt, text: GARBAGE } });
+  }
+  if (t.input === "two") {
+    v.push({ name: "both empty", kind: "edge", spec: { text: "", text2: "" } });
+    v.push({ name: "identical", kind: "edge", spec: { text: t.sample ?? "a", text2: t.sample ?? "a" } });
+    v.push({ name: "unicode", kind: "edge", spec: { text: UNICODE, text2: UNICODE.replace("café", "cafe") } });
+    v.push({ name: "huge", kind: "edge", spec: { text: huge(t.sample), text2: huge(t.sample2) }, perf: true });
+  }
+  for (const o of t.opts) {
+    if (o.type === "select") for (const c of o.choices) { if (c !== o.default) v.push({ name: `${o.key}=${c}`, kind: "option", spec: { ...dflt, o: { [o.key]: c } } }); }
+    if (o.type === "toggle") v.push({ name: `${o.key}=${!o.default}`, kind: "option", spec: { ...dflt, o: { [o.key]: !o.default } } });
+    if (o.type === "number" || o.type === "range") {
+      const vals = new Set([o.min, o.max].filter((x) => x != null && x !== o.default));
+      for (const x of vals) v.push({ name: `${o.key}=${x}`, kind: "option", spec: { ...dflt, o: { [o.key]: x } } });
+      v.push({ name: `${o.key}=NaN (cleared field)`, kind: "extreme", spec: { ...dflt, o: { [o.key]: NaN } } });
+      v.push({ name: `${o.key}=0`, kind: "extreme", spec: { ...dflt, o: { [o.key]: 0 } } });
+      v.push({ name: `${o.key}=-1e6`, kind: "extreme", spec: { ...dflt, o: { [o.key]: -1e6 } } });
+      v.push({ name: `${o.key}=1e9`, kind: "extreme", spec: { ...dflt, o: { [o.key]: 1e9 } } });
+    }
+    if (o.type === "text" || o.type === "textarea") {
+      v.push({ name: `${o.key}=""`, kind: "extreme", spec: { ...dflt, o: { [o.key]: "" } } });
+      v.push({ name: `${o.key}=unicode`, kind: "extreme", spec: { ...dflt, o: { [o.key]: "Ünï 中文 مرحبا 😀" } } });
+    }
+    if (o.type === "date" || o.type === "datetime") v.push({ name: `${o.key}=""`, kind: "extreme", spec: { ...dflt, o: { [o.key]: "" } } });
+    if (o.type === "color") v.push({ name: `${o.key}=bad colour`, kind: "extreme", spec: { ...dflt, o: { [o.key]: "notacolour" } } });
+  }
+  if (isFile) {
+    const a = (t.accept ?? "").toLowerCase();
+    const img = /image\/\*/.test(a);
+    v.push({ name: "no file", kind: "edge", spec: { ...dflt, files: [] } });
+    v.push({ name: "wrong type", kind: "edge", spec: { ...dflt, files: [/image|pdf|audio|video|font|zip|xlsx/.test(a) ? "notes.txt>notes.png" : "fake.png"] } });
+    const ext = (files?.[0] ?? "x.bin").split(".").pop();
+    v.push({ name: "empty file", kind: "edge", spec: { ...dflt, files: [`empty.txt>empty.${ext}`] } });
+    if (/pdf/.test(a)) {
+      v.push({ name: "encrypted PDF", kind: "edge", spec: { ...dflt, files: ["locked-report.pdf"] } });
+      v.push({ name: "corrupt PDF", kind: "edge", spec: { ...dflt, files: ["corrupt.pdf"] } });
+      v.push({ name: "scanned PDF", kind: "edge", spec: { ...dflt, files: ["scanned.pdf"] } });
+      v.push({ name: "image PDF", kind: "edge", spec: { ...dflt, files: ["images.pdf"] } });
+    }
+    if (img) {
+      for (const f of ["photo.png", "photo.webp", "anim.gif", "photo.bmp", "photo.avif", "photo.tiff", "photo.heic", "drawing.svg", "tiny.png", "exif.jpg"]) if (fxOk(f)) v.push({ name: `format ${f}`, kind: "format", spec: { ...dflt, files: t.input === "files" ? [f, "photo.jpg"] : [f] } });
+      if (fxOk("huge.jpg")) v.push({ name: "24 MP photo", kind: "edge", perf: true, spec: { ...dflt, files: ["huge.jpg"] } });
+    }
+    if (/audio/.test(a)) for (const f of ["tone.mp3", "tone.ogg", "tone.m4a", "tone.flac", "clip.webm"]) if (fxOk(f)) v.push({ name: `format ${f}`, kind: "format", spec: { ...dflt, files: t.input === "files" ? [f, "tone.wav"] : [f] } });
+    if (/video/.test(a)) for (const f of ["clip.webm", "clip.mov"]) if (fxOk(f)) v.push({ name: `format ${f}`, kind: "format", spec: { ...dflt, files: t.input === "files" ? [f, "clip.mp4"] : [f] } });
+    if (/csv/.test(a)) v.push({ name: "format tsv", kind: "format", spec: { ...dflt, files: ["data.tsv"] } });
+  }
+  for (const [i, oc] of (ORACLES[t.slug] ?? []).entries()) v.push({ name: `oracle ${i + 1}${oc.name ? ": " + oc.name : ""}`, kind: "oracle", oracle: oc, spec: { ...dflt, ...oc.spec, full: true } });
+  return v;
+}
+
+// PDF outputs of oracle runs come back as base64; their text is read here with pdf.js.
+let pdfjs;
+async function addPdfText(o) {
+  if (o.kind === "parts") { for (const p of o.parts) await addPdfText(p); return; }
+  if (o.kind === "pdf" && o.b64) {
+    pdfjs ??= await import(join(root, "node_modules/pdfjs-dist/legacy/build/pdf.mjs"));
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(Buffer.from(o.b64, "base64")), verbosity: 0, isEvalSupported: false }).promise;
+    const pages = [];
+    // Also where each text item sits on the page as shown (after /Rotate), as
+    // fractions from the top-left, and whether it reads left to right.
+    o.pdfItems = []; o.pdfShown = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const pg = await doc.getPage(i), vp = pg.getViewport({ scale: 1 }), items = (await pg.getTextContent()).items;
+      pages.push(items.map((x) => x.str).join(" "));
+      o.pdfShown.push([Math.round(vp.width), Math.round(vp.height)]);
+      for (const it of items.filter((x) => x.str.trim())) {
+        const [vx, vy] = vp.convertToViewportPoint(it.transform[4], it.transform[5]), t = vp.transform;
+        const dx = t[0] * it.transform[0] + t[2] * it.transform[1], dy = t[1] * it.transform[0] + t[3] * it.transform[1];
+        o.pdfItems.push({ page: i, str: it.str, x: +(vx / vp.width).toFixed(3), y: +(vy / vp.height).toFixed(3), upright: dx > 0 && Math.abs(dy) < Math.abs(dx) / 10 });
+      }
+    }
+    o.pdfText = pages.join("\n");
+    delete o.b64;
+  }
+}
+
+const RAW = /is not a function|Cannot read propert|undefined is not|null is not|is not defined|Maximum call stack|Failed to execute|The source image|InvalidStateError|EncodingError|NotSupportedError|is not iterable|Unexpected token|Unexpected end of JSON|Invalid array length|out of memory|RangeError|DataCloneError|reading '|Can't find variable/;
+
+async function main() {
+  const summary = {};
+  let fatal = 0;
+  for (const engine of engines()) {
+    const browser = await launch(engine);
+    let ctx, page;
+    const fresh = async () => {
+      if (ctx) await ctx.close().catch(() => {});
+      ctx = await browser.newContext({ bypassCSP: true });
+      ctx.foreign = [];
+      await ctx.route("**/*", async (r) => {
+        const u = new URL(r.request().url());
+        if (u.pathname === "/__qa/harness") return r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset=utf-8><title>qa</title><body></body>" });
+        if (u.pathname.startsWith("/__qa/fx/")) {
+          const p = join(FX, decodeURIComponent(u.pathname.slice(9)));
+          return existsSync(p) ? r.fulfill({ body: readFileSync(p) }) : r.fulfill({ status: 404, body: "missing" });
+        }
+        if (u.origin !== new URL(base).origin && !/^(blob|data):/.test(u.protocol)) { ctx.foreign.push(u.href); return r.abort(); }
+        return r.continue();
+      });
+      page = await ctx.newPage();
+      page.on("pageerror", (e) => { page.lastError = e.message; });
+      await page.goto(base + "/__qa/harness");
+      await page.addScriptTag({ content: code });
+      await page.waitForFunction(() => !!window.QA);
+    };
+    await fresh();
+    const meta = (await page.evaluate(() => window.QA.meta)).filter((t) => (!only || only.test(t.slug)) && (!family || family.test(t.family)));
+    const runs = [];
+    let i = 0;
+    for (const t of meta) {
+      i++;
+      if (t.custom) { runs.push({ slug: t.slug, family: t.family, variant: "-", status: "custom", detail: `custom screen "${t.custom}" (kit-custom.mjs)` }); continue; }
+      const vs = variants(t);
+      for (const v of vs) {
+        const media = /audio|video|gif|frames|sprite/.test(t.accept ?? "") || /video|audio|gif/.test(t.slug);
+        const limit = v.perf ? 60000 : media ? 45000 : 15000;
+        ctx.foreign = [];
+        const t0 = Date.now();
+        let r;
+        try {
+          r = await Promise.race([
+            page.evaluate(([s, spec]) => window.QA.run(s, spec), [t.slug, v.spec]),
+            new Promise((_, rej) => setTimeout(() => rej(new Error("HANG")), limit)),
+          ]);
+        } catch (e) {
+          r = { status: /HANG/.test(e.message) ? "hang" : "crash", error: e.message.split("\n")[0].slice(0, 200), ms: Date.now() - t0 };
+          await fresh();
+        }
+        const rec = { slug: t.slug, family: t.family, input: t.input, variant: v.name, kind: v.kind, ...r };
+        if (ctx.foreign.length) rec.foreign = [...new Set(ctx.foreign)].slice(0, 5);
+        if (v.oracle) {
+          try {
+            if (r.out) await addPdfText(r.out);
+            // A thrown error is shown to the user like a returned one.
+            const verdict = r.status === "ok" || r.status === "error" ? await v.oracle.expect(r.out, r) : r.status === "threw" ? await v.oracle.expect({ kind: "error", error: r.error }, r) : `status ${r.status}: ${r.error}`;
+            rec.oracle = verdict === true ? "pass" : String(verdict);
+          } catch (e) { rec.oracle = "oracle threw: " + e.message; }
+        }
+        // Verdict for this run.
+        if (r.status === "hang" || r.status === "crash") rec.verdict = "fail";
+        else if (rec.foreign) rec.verdict = "fail";
+        else if (v.kind === "oracle") rec.verdict = rec.oracle === "pass" ? "pass" : "fail";
+        else if (v.kind === "default" && engine === "webkit" && NO_RECORDER.test(r.error ?? "")) rec.verdict = "skip";
+        else if (v.kind === "default") rec.verdict = r.status === "ok" && !r.flags?.length ? "pass" : r.status === "ok" ? "warn" : t.slug === "decrypt-file" ? "skip" : NEEDS_INPUT.test(t.slug) && !RAW.test(r.error ?? "") ? "pass-handled" : "fail";
+        else if (r.status === "threw" || r.status === "error") rec.verdict = RAW.test(r.error ?? "") ? "warn-raw" : "pass-handled";
+        else rec.verdict = r.flags?.length ? "warn" : "pass";
+        if (v.perf && r.ms > 10000) rec.slow = true;
+        runs.push(rec);
+      }
+      if (i % 25 === 0) { process.stdout.write(`${engine}: ${i}/${meta.length} tools, ${runs.length} runs\r`); save(`kit-direct-${engine}${quick ? "-quick" : oraclesOnly ? "-oracles" : ""}${suffix}-partial.json`, runs); }
+    }
+    await browser.close();
+    const tag = (quick ? "-quick" : oraclesOnly ? "-oracles" : "") + suffix;
+    save(`kit-direct-${engine}${tag}.json`, runs);
+    // Triage summary.
+    const by = (f) => runs.filter(f);
+    const tools = new Set(runs.map((r) => r.slug));
+    const toolVerdict = {};
+    for (const s of tools) {
+      const rs = runs.filter((r) => r.slug === s);
+      if (rs[0].status === "custom") { toolVerdict[s] = "custom"; continue; }
+      const d = rs.find((r) => r.kind === "default");
+      toolVerdict[s] = d?.verdict === "fail" || rs.some((r) => r.kind === "oracle" && r.verdict === "fail") ? "broken"
+        : rs.some((r) => ["fail", "warn", "warn-raw"].includes(r.verdict)) ? "issues" : d?.verdict === "skip" ? "skip" : "works";
+    }
+    const count = {};
+    for (const v of Object.values(toolVerdict)) count[v] = (count[v] ?? 0) + 1;
+    summary[engine] = { tools: tools.size, runs: runs.length, count };
+    console.log(`\n== ${engine}: ${tools.size} tools, ${runs.length} runs`, count);
+    for (const r of by((r) => r.kind === "default" && r.verdict !== "pass")) console.log(`DEFAULT ${r.verdict.toUpperCase()}  ${r.slug}: ${r.status} ${r.error ?? ""} ${(r.flags ?? []).join("; ")}`.slice(0, 300));
+    for (const r of by((r) => r.kind === "oracle" && r.verdict !== "pass")) console.log(`ORACLE FAIL  ${r.slug} ${r.variant}: ${r.oracle}`.slice(0, 300));
+    for (const r of by((r) => r.status === "hang" || r.status === "crash")) console.log(`HANG/CRASH  ${r.slug} [${r.variant}] ${r.error}`);
+    for (const r of by((r) => r.foreign)) console.log(`EGRESS  ${r.slug} [${r.variant}] ${r.foreign.join(" ")}`);
+    fatal += by((r) => (r.kind === "default" || r.kind === "oracle") && r.verdict === "fail").length;
+    save(`kit-direct-${engine}${tag}-tools.json`, toolVerdict);
+  }
+  save(`kit-direct-summary${quick ? "-quick" : oraclesOnly ? "-oracles" : ""}${suffix}.json`, summary);
+  if (server) server.kill();
+  process.exit(fatal ? 1 : 0);
+}
+await main();
