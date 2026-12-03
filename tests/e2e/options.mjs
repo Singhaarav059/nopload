@@ -128,7 +128,8 @@ await suite(async ({ browser, test }) => {
   await test("kit: a typed time zone and a custom TOTP period are used", async () => {
     await open(page, "/en/timezone-converter");
     await page.getByRole("textbox", { name: "Also show (zones, comma-separated)" }).fill("Pacific/Chatham");
-    await page.getByText("Pacific/Chatham", { exact: true }).first().waitFor({ timeout: 10000 });
+    // The zone list also holds it, as a hidden <option>: the result table is what counts.
+    await page.getByRole("cell", { name: "Pacific/Chatham", exact: true }).first().waitFor({ timeout: 10000 });
     await open(page, "/en/totp-generator");
     await page.locator("#opt-digits").selectOption({ label: "Custom…" });
     const digits = page.getByRole("spinbutton", { name: "Digits, custom" });
