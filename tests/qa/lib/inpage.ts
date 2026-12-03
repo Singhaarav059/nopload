@@ -221,7 +221,7 @@ async function run(slug: string, spec: Spec) {
     out = await runKitTool(tool, { text: spec.text ?? "", text2: spec.text2 ?? "", files, o: { ...defaults, ...(spec.o ?? {}) }, progress: () => { progressCalls++; } });
   } catch (e) {
     // KitWorkspace shows a thrown error's message as the result.
-    return { status: "threw", ms: Math.round(performance.now() - t0), error: String((e as Error)?.message ?? e).slice(0, 300) };
+    return { status: "threw", ms: Math.round(performance.now() - t0), error: String((e as Error)?.message ?? e).slice(0, 300), stack: String((e as Error)?.stack ?? "").slice(0, 800) };
   }
   const ms = Math.round(performance.now() - t0);
   const d = await describe(out, flags, !!spec.full);
