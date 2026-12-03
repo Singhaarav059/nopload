@@ -8,13 +8,22 @@ const short = (n: number) => Math.abs(n) >= 1e9 ? `${+(n / 1e9).toFixed(1)}B` : 
 
 export type Series = { name: string; values: number[] };
 
-export function chart(kind: string, labels: string[], series: Series[], title = "") {
-  const W = 840, H = 460, L = 64, R = 24, T = title ? 56 : 28, B = 72;
+// `size`: the picture in px (240–8,000 wide, 200–8,000 high; 840 × 460 by default).
+export function chart(kind: string, labels: string[], series: Series[], title = "", size?: { w: number; h: number }) {
+  const W = Math.round(Math.min(8000, Math.max(240, size?.w || 840))), H = Math.round(Math.min(8000, Math.max(200, size?.h || 460))), L = 64, R = 24, T = title ? 56 : 28, B = 72;
   const head = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="system-ui,sans-serif"><rect width="100%" height="100%" fill="#fff"/>${title ? `<text x="${W / 2}" y="32" text-anchor="middle" font-size="18" font-weight="600" fill="#1d1d1b">${esc(title)}</text>` : ""}`;
   if (kind === "pie" || kind === "donut") {
-    const v = series[0]?.values ?? [];
+    // As many legend rows as fit; the smallest slices past that are one "Other" slice.
+    const rows = Math.max(1, Math.floor((H - T - 20) / 26));
+    let v = series[0]?.values ?? [];
+    if (v.length > rows) {
+      const order = v.map((x, i) => i).sort((a, b) => v[b] - v[a]), keep = new Set(order.slice(0, rows - 1));
+      const rest = v.reduce((a, x, i) => a + (keep.has(i) ? 0 : Math.max(0, x)), 0);
+      labels = [...labels.filter((_, i) => keep.has(i)), "Other"];
+      v = [...v.filter((_, i) => keep.has(i)), rest];
+    }
     const total = v.reduce((a, x) => a + Math.max(0, x), 0) || 1;
-    const cx = 280, cy = (H + T - 20) / 2, r = Math.min(170, (H - T - 40) / 2);
+    const lx = Math.round(W * 0.62), cx = Math.round(lx / 2), cy = (H + T - 20) / 2, r = Math.max(20, Math.min(lx / 2 - 30, (H - T - 40) / 2));
     let a0 = -Math.PI / 2;
     const slices = v.map((x, i) => {
       const a1 = a0 + (Math.max(0, x) / total) * Math.PI * 2;
@@ -25,7 +34,7 @@ export function chart(kind: string, labels: string[], series: Series[], title = 
       return `<path d="${d}" fill="${PALETTE[i % PALETTE.length]}" stroke="#fff" stroke-width="2"/>`;
     }).join("");
     const hole = kind === "donut" ? `<circle cx="${cx}" cy="${cy}" r="${r * 0.55}" fill="#fff"/>` : "";
-    const legend = labels.slice(0, 14).map((l, i) => `<rect x="520" y="${T + 10 + i * 26}" width="14" height="14" rx="3" fill="${PALETTE[i % PALETTE.length]}"/><text x="542" y="${T + 22 + i * 26}" font-size="14" fill="#333">${esc(l)} · ${((Math.max(0, v[i]) / total) * 100).toFixed(1)}%</text>`).join("");
+    const legend = labels.slice(0, rows).map((l, i) => `<rect x="${lx}" y="${T + 10 + i * 26}" width="14" height="14" rx="3" fill="${PALETTE[i % PALETTE.length]}"/><text x="${lx + 22}" y="${T + 22 + i * 26}" font-size="14" fill="#333">${esc(l)} · ${((Math.max(0, v[i]) / total) * 100).toFixed(1)}%</text>`).join("");
     return `${head}${slices}${hole}${legend}</svg>`;
   }
   const all = series.flatMap((s) => s.values).filter(Number.isFinite);
@@ -51,14 +60,17 @@ export function chart(kind: string, labels: string[], series: Series[], title = 
       return `${area}<polyline points="${pts.join(" ")}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>${n <= 60 ? s.values.map((v, i) => `<circle cx="${L + (i + 0.5) * (pw / n)}" cy="${y(v)}" r="3" fill="${c}"/>`).join("") : ""}`;
     }).join("");
   }
-  const legend = series.length > 1 ? series.map((s, i) => `<rect x="${L + i * 150}" y="${H - 22}" width="12" height="12" rx="3" fill="${PALETTE[i % PALETTE.length]}"/><text x="${L + 18 + i * 150}" y="${H - 12}" font-size="13" fill="#333">${esc(s.name.slice(0, 18))}</text>`).join("") : "";
-  return `${head}${grid}<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="#bbb"/>${body}${xl}${legend}</svg>`;
+  // Series names side by side, as many to a row as the width takes; extra rows grow the picture.
+  const per = Math.max(1, Math.floor((W - L - R) / 150)), extra = series.length > 1 ? (Math.ceil(series.length / per) - 1) * 18 : 0;
+  const legend = series.length > 1 ? series.map((s, i) => { const lx = L + (i % per) * 150, ly = H - 22 + Math.floor(i / per) * 18; return `<rect x="${lx}" y="${ly}" width="12" height="12" rx="3" fill="${PALETTE[i % PALETTE.length]}"/><text x="${lx + 18}" y="${ly + 10}" font-size="13" fill="#333">${esc(s.name.slice(0, 18))}</text>`; }).join("") : "";
+  const top = extra ? head.replace(`viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"`, `viewBox="0 0 ${W} ${H + extra}" width="${W}" height="${H + extra}"`) : head;
+  return `${top}${grid}<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="#bbb"/>${body}${xl}${legend}</svg>`;
 }
 
-export function histogram(values: number[], bins = 10, title = "") {
+export function histogram(values: number[], bins = 10, title = "", size?: { w: number; h: number }) {
   const lo = Math.min(...values), hi = Math.max(...values);
   const w = (hi - lo) / bins || 1;
   const counts = Array(bins).fill(0);
   for (const v of values) counts[Math.min(bins - 1, Math.floor((v - lo) / w))]++;
-  return chart("bar", counts.map((_, i) => `${short(lo + i * w)}–${short(lo + (i + 1) * w)}`), [{ name: "Count", values: counts }], title);
+  return chart("bar", counts.map((_, i) => `${short(lo + i * w)}–${short(lo + (i + 1) * w)}`), [{ name: "Count", values: counts }], title, size);
 }

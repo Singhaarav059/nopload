@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Already open 1, Done 115, Left 30, Not added (no new dependencies in this change) 13, Partly 40, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Already open 1, Done 116, Left 28, Not added (no new dependencies in this change) 13, Partly 41, — 115.
 
 ## What changed for every tool
 
@@ -457,8 +457,8 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | json-studio / json-formatter / json-formatter-dev | data.ts:102, 111; developer.ts:511 | Indent 2 / 4 / Tab | preset | RELAX | Custom… number (1–8) | Done: Custom… number of spaces (0–10, JSON.stringify's own limit) |
 | csv-profile (column summary) | data.ts:34 | Top value cut to 24 chars | table width | KEEP | cosmetic | — |
 | csv-validator | data.ts:193 | Bad-row preview cut to 80 chars | table width | KEEP | cosmetic | — |
-| csv-chart | data.ts:133, lib/chart.ts:12 | Chart fixed 840 × 460 px, SVG only; 8-colour palette repeats; x labels cut to 18 chars; series legend 150 px apart | Fixed layout | RELAX | Add width/height options, PNG export (render SVG to canvas), longer labels with wrap | Left: needs per-tool code beyond the shared option changes |
-| csv-chart (pie/donut) | lib/chart.ts:28 | Legend lists only the first 14 slices | Fits 460 px | RELAX | Group the tail into "Other", or grow H with the legend | Left: needs per-tool code beyond the shared option changes |
+| csv-chart | data.ts:133, lib/chart.ts:12 | Chart fixed 840 × 460 px, SVG only; 8-colour palette repeats; x labels cut to 18 chars; series legend 150 px apart | Fixed layout | RELAX | Add width/height options, PNG export (render SVG to canvas), longer labels with wrap | Partly: width and height 240–8,000 px, and series legends wrap; still SVG only, 8 colours, labels cut at 18 |
+| csv-chart (pie/donut) | lib/chart.ts:28 | Legend lists only the first 14 slices | Fits 460 px | RELAX | Group the tail into "Other", or grow H with the legend | Done: the legend takes as many rows as the height fits and the smallest slices past that become one Other slice |
 | csv-chart bins | data.ts:133 | 2–60 (soft) | hint | KEEP | soft | — |
 | statistics-calculator | data.ts:248 | Histogram auto bins 4–12 | auto | RELAX | Add a bins option (soft nm) | Done: the field no longer stops at max (S3) |
 | frequency-table | data.ts:260 | Chart shows top 30 values (table has all) | chart width | KEEP | fine; say "top 30" in a note | — |

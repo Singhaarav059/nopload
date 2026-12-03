@@ -130,12 +130,12 @@ export const DATA_TOOLS: KitTool[] = [
     if (o.emptyCols) { const keep = head.map((_, i) => rows.some((r) => r[i]?.trim())); head = head.filter((_, i) => keep[i]); rows = rows.map((r) => r.filter((_, i) => keep[i])); }
     return { parts: [{ stats: [["Rows before", t.rows.length], ["Rows after", rows.length]] }, ...([tableOut({ head, rows }, "clean.csv")] as Out[])] };
   } }),
-  c({ slug: "csv-chart", name: "CSV Charts", desc: "Bar, line, area, scatter, pie and histogram charts from a CSV", opts: [delimOpt, sel("kind", "Chart", [["bar", "Bar"], ["line", "Line"], ["area", "Area"], ["scatter", "Scatter"], ["pie", "Pie"], ["donut", "Donut"], ["hist", "Histogram"]]), tx("x", "Label column", "name"), tx("y", "Value columns (comma separated)", "salary"), tx("title", "Title", ""), nm("bins", "Histogram bins", 10, 2, 60)], run: ({ text, o }) => {
+  c({ slug: "csv-chart", name: "CSV Charts", desc: "Bar, line, area, scatter, pie and histogram charts from a CSV", opts: [delimOpt, sel("kind", "Chart", [["bar", "Bar"], ["line", "Line"], ["area", "Area"], ["scatter", "Scatter"], ["pie", "Pie"], ["donut", "Donut"], ["hist", "Histogram"]]), tx("x", "Label column", "name"), tx("y", "Value columns (comma separated)", "salary"), tx("title", "Title", ""), nm("bins", "Histogram bins", 10, 2, 60), nm("w", "Width", 840, 240, 8000, 10, "px"), nm("h", "Height", 460, 200, 8000, 10, "px")], run: ({ text, o }) => {
     const t = T(text, { ...o, header: true });
     const ys = String(o.y).split(",").map((s) => s.trim()).filter(Boolean).map((n) => colIndex(t, n));
-    if (o.kind === "hist") return { svg: histogram(t.rows.map((r) => toNum(r[ys[0]] ?? "")).filter(Number.isFinite), +o.bins, String(o.title)), name: "chart.svg" };
+    if (o.kind === "hist") return { svg: histogram(t.rows.map((r) => toNum(r[ys[0]] ?? "")).filter(Number.isFinite), +o.bins, String(o.title), { w: +o.w, h: +o.h }), name: "chart.svg" };
     const xi = colIndex(t, String(o.x));
-    return { svg: chart(String(o.kind), t.rows.map((r) => r[xi]), ys.map((i) => ({ name: t.head[i], values: t.rows.map((r) => toNum(r[i] ?? "") || 0) })), String(o.title)), name: "chart.svg" };
+    return { svg: chart(String(o.kind), t.rows.map((r) => r[xi]), ys.map((i) => ({ name: t.head[i], values: t.rows.map((r) => toNum(r[i] ?? "") || 0) })), String(o.title), { w: +o.w, h: +o.h }), name: "chart.svg" };
   } }),
   c({ slug: "csv-duplicates", name: "CSV Duplicate Finder", desc: "Find and remove duplicate rows, by all or chosen columns", opts: [delimOpt, tx("cols", "Compare columns (empty = all)", "name,city"), sel("keep", "Output", [["unique", "Rows without duplicates"], ["dupes", "Only the duplicates"]])], run: ({ text, o }) => {
     const t = T(text, { ...o, header: true });
