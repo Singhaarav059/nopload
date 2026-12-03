@@ -2584,6 +2584,21 @@ const d: { [K in DictKey]?: string } = {
   "listen.cue.list": "{n|one:Ein Punkt:|other:# Punkte:}",
   "listen.cue.table": "Eine Tabelle: {rows|one:# Zeile|other:# Zeilen}, {cols|one:# Spalte|other:# Spalten}.",
   "listen.cue.more": "{n|one:Und noch eine Zeile.|other:Und noch # Zeilen.}",
+  "choice.splitMode.parts": "Gleiche Teile",
+  "choice.splitMode.counts": "Seitenzahlen der Reihe nach",
+  "choice.splitMode.oddeven": "Ungerade und gerade Seiten",
+  "choice.splitMode.blank": "Leere Seiten",
+  "choice.splitMode.text": "Text auf einer Seite",
+  "opt.splitParts": "Anzahl der Dateien",
+  "opt.splitCounts": "Seiten je Datei, der Reihe nach",
+  "opt.dropBlank": "Leere Seiten weglassen",
+  "opt.splitText": "Bei Seiten mit diesem Text eine neue Datei beginnen",
+  "opt.splitTextNames": "Jede Datei nach der Zeile mit diesem Text benennen",
+  "err.badCounts": "Gib ganze Seitenzahlen wie 3, 5, 2 an. Seiten, die nach der letzten Zahl übrig bleiben, werden eine weitere Datei.",
+  "err.noBlank": "Dieses PDF hat keine leeren Seiten, an denen es geteilt werden kann. Teile es stattdessen nach Bereichen oder Seitenzahl.",
+  "err.noMatch": "Keine Seite dieses PDFs enthält diesen Text. Prüfe die Schreibweise; ist das PDF ein Scan, mache seinen Text zuerst mit OCR durchsuchbar.",
+  "tool.split.q6": "Kann es an leeren Seiten, nach ungeraden und geraden Seiten oder an einem Wort wie „Rechnung“ teilen?",
+  "tool.split.a6": "Ja. Gleiche Teile erzeugt die gewählte Anzahl Dateien; Seitenzahlen der Reihe nach nimmt Zahlen wie 3, 5, 2; Ungerade und gerade Seiten ergibt zwei Dateien; Leere Seiten beendet eine Datei an jedem leeren Blatt eines Scanstapels und lässt die leeren auf Wunsch weg; und Text auf einer Seite beginnt bei jeder Seite mit deinem Text, etwa „Rechnung Nr.“, eine neue Datei, benannt nach dieser Zeile. Ein gescanntes PDF braucht zuerst OCR, damit sein Text gefunden wird.",
 };
 
 export default d;

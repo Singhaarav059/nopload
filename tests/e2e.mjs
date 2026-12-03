@@ -210,6 +210,19 @@ for (const name of engines) {
     return runMany("Split PDF");
   });
 
+  await test("split odd and even pages", async () => {
+    await open("/en/split-pdf");
+    await pick(["report.pdf"]);
+    await page.getByLabel("Split by", { exact: true }).selectOption("oddeven");
+    const line = page.getByText(/^2 files: 1\+3/);
+    await line.waitFor({ timeout: 10000 });
+    const text = await line.textContent();
+    const out = await runMany("Split PDF");
+    const names = await page.locator("main ul li").allTextContents();
+    if (!names.some((n) => /report-odd-pages\.pdf/.test(n)) || !names.some((n) => /report-even-pages\.pdf/.test(n))) throw new Error(`names ${names.join(" / ")}`);
+    return `${text} · ${out}`;
+  });
+
   await test("PDF to JPG", async () => {
     await open("/en/pdf-to-jpg");
     await pick(["report.pdf"]);

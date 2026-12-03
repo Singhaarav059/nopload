@@ -2584,6 +2584,21 @@ const d: { [K in DictKey]?: string } = {
   "listen.cue.list": "{n|one:Hoja moja:|other:Hoja #:}",
   "listen.cue.table": "Jedwali: {rows|one:safu mlalo #|other:safu mlalo #}, {cols|one:safu wima #|other:safu wima #}.",
   "listen.cue.more": "{n|one:Na safu mlalo moja zaidi.|other:Na safu mlalo # zaidi.}",
+  "choice.splitMode.parts": "Sehemu sawa",
+  "choice.splitMode.counts": "Idadi ya kurasa kwa zamu",
+  "choice.splitMode.oddeven": "Kurasa witiri na shufwa",
+  "choice.splitMode.blank": "Kurasa tupu",
+  "choice.splitMode.text": "Maandishi kwenye ukurasa",
+  "opt.splitParts": "Idadi ya faili",
+  "opt.splitCounts": "Kurasa za kila faili, kwa mpangilio",
+  "opt.dropBlank": "Ondoa kurasa tupu",
+  "opt.splitText": "Anza faili mpya kwenye kurasa zenye maandishi haya",
+  "opt.splitTextNames": "Ipe kila faili jina la mstari wenye maandishi hayo",
+  "err.badCounts": "Tumia idadi kamili za kurasa kama 3, 5, 2. Kurasa zinazobaki baada ya namba ya mwisho zinakuwa faili moja zaidi.",
+  "err.noBlank": "PDF hii haina kurasa tupu za kugawanya. Igawanye kwa masafa au idadi ya kurasa badala yake.",
+  "err.noMatch": "Hakuna ukurasa wa PDF hii wenye maandishi hayo. Kagua tahajia; kama PDF ni skani, kwanza fanya maandishi yake yatafutike kwa OCR.",
+  "tool.split.q6": "Je, inaweza kugawanya kwenye kurasa tupu, kurasa witiri na shufwa, au kwenye neno kama “Ankara”?",
+  "tool.split.a6": "Ndiyo. Sehemu sawa hutengeneza idadi ya faili uliyoweka; Idadi ya kurasa kwa zamu hupokea namba kama 3, 5, 2; Kurasa witiri na shufwa hutengeneza faili mbili; Kurasa tupu humaliza faili kwenye kila karatasi tupu katika rundo lililoskaniwa, na zinaweza kuondolewa; na Maandishi kwenye ukurasa huanzisha faili mpya kwenye kila ukurasa wenye maandishi yako, kama “Ankara Na.”, na kuipa jina la mstari huo. PDF iliyoskaniwa inahitaji OCR kwanza kabla maandishi yake hayajapatikana.",
 };
 
 export default d;

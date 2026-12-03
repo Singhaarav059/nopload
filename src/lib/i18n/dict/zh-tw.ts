@@ -2584,6 +2584,21 @@ const d: { [K in DictKey]?: string } = {
   "listen.cue.list": "{n|other:共 # 點：}",
   "listen.cue.table": "一個表格：{rows|other:# 列}，{cols|other:# 欄}。",
   "listen.cue.more": "{n|other:還有 # 列。}",
+  "choice.splitMode.parts": "平均分成幾份",
+  "choice.splitMode.counts": "依序指定頁數",
+  "choice.splitMode.oddeven": "奇數頁與偶數頁",
+  "choice.splitMode.blank": "空白頁",
+  "choice.splitMode.text": "頁面上的文字",
+  "opt.splitParts": "檔案數",
+  "opt.splitCounts": "每個檔案的頁數（依序）",
+  "opt.dropBlank": "去掉空白頁",
+  "opt.splitText": "在含有此文字的頁面開始新檔案",
+  "opt.splitTextNames": "以含有該文字的那一行命名檔案",
+  "err.badCounts": "請輸入整數頁數，例如 3, 5, 2。最後一個數之後剩下的頁面會成為另一個檔案。",
+  "err.noBlank": "此 PDF 沒有可用來分割的空白頁。請改為依範圍或頁數分割。",
+  "err.noMatch": "此 PDF 沒有任何頁面含有該文字。請檢查拼字；如果 PDF 是掃描檔，請先用 OCR 讓文字可搜尋。",
+  "tool.split.q6": "能在空白頁、奇偶頁或像「發票」這樣的字詞處分割嗎？",
+  "tool.split.a6": "可以。「平均分成幾份」依你設定的數量產生檔案；「依序指定頁數」接受 3, 5, 2 這樣的數字；「奇數頁與偶數頁」產生兩個檔案；「空白頁」在掃描文件中每張空白頁處結束一個檔案，並可去掉空白頁；「頁面上的文字」在每個含有你輸入文字（如「發票號碼」）的頁面開始新檔案，並以該行命名。掃描的 PDF 需要先做 OCR 才能找到文字。",
 };
 
 export default d;

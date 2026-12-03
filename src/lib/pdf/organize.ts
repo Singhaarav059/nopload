@@ -567,7 +567,42 @@ export type SplitOptions = {
   bookmarkLevel?: number;
   // Several files split in one run: parts named after bookmarks start with the file's name too.
   prefix?: boolean;
+  // "parts": this many files of (nearly) equal page counts.
+  parts?: number;
+  // "counts": files of these page counts in turn ("3, 5, 2"); pages left over make one more file.
+  counts?: string;
+  // "blank": blank pages (at Remove Blank Pages' normal level) end a file; dropBlank leaves them out.
+  dropBlank?: boolean;
+  // "text": a page with this text on it (any case, spaces loose) starts a file; textNames names it after that line.
+  textPattern?: string;
+  textNames?: boolean;
 };
+
+// A page count list as numbers: "3, 5, 2" → [3, 5, 2]; null if any isn't a whole number from 1 up.
+export function countList(s: string): number[] | null {
+  const v = s.split(/[,;\s]+/).filter(Boolean);
+  if (!v.length || v.some((x) => !/^\d+$/.test(x) || +x < 1)) return null;
+  return v.map(Number);
+}
+// Groups of pages for the modes that only need the page count.
+export function countGroups(mode: string, total: number, o: { parts?: number; counts?: string }): number[][] | null {
+  const run = (from: number, n: number) => Array.from({ length: n }, (_, k) => from + k);
+  if (mode === "parts") {
+    const n = Math.max(1, Math.min(total, Math.floor(o.parts ?? 2))), base = Math.floor(total / n), extra = total % n, out: number[][] = [];
+    for (let i = 0, at = 0; i < n; i++) { const len = base + (i < extra ? 1 : 0); out.push(run(at, len)); at += len; }
+    return out;
+  }
+  if (mode === "counts") {
+    const list = countList(String(o.counts ?? "")); if (!list) return null;
+    const out: number[][] = [];
+    let at = 0;
+    for (const c of list) { if (at >= total) break; const len = Math.min(c, total - at); out.push(run(at, len)); at += len; }
+    if (at < total) out.push(run(at, total - at));
+    return out;
+  }
+  if (mode === "oddeven") return total > 1 ? [run(0, total).filter((i) => i % 2 === 0), run(0, total).filter((i) => i % 2 === 1)] : [[0]];
+  return null;
+}
 
 export async function split(file: File, opts: SplitOptions, progress?: Progress): Promise<Output[]> {
   const { doc: src, note } = await loadNoting(file);
@@ -594,6 +629,44 @@ export async function split(file: File, opts: SplitOptions, progress?: Progress)
     const n = Math.max(1, Math.floor(opts.every));
     groups = [];
     for (let i = 0; i < total; i += n) groups.push(Array.from({ length: Math.min(n, total - i) }, (_, k) => i + k));
+  } else if (opts.splitMode === "parts" || opts.splitMode === "counts" || opts.splitMode === "oddeven") {
+    const g = countGroups(opts.splitMode, total, opts);
+    if (!g) throw new PdfError("bad_counts", file.name);
+    groups = g;
+    if (opts.splitMode === "oddeven") names = total > 1 ? [`${stem}-odd-pages.pdf`, `${stem}-even-pages.pdf`] : [`${stem}-odd-pages.pdf`];
+  } else if (opts.splitMode === "blank") {
+    const { blankPages } = await import("./impose");
+    const blank = new Set(await blankPages(await bytesOf(file), "normal", progress));
+    if (!blank.size) throw new PdfError("no_blank", file.name);
+    if (blank.size === total) throw new PdfError("all_blank", file.name);
+    groups = [];
+    let cur: number[] = [];
+    for (let i = 0; i < total; i++) {
+      if (blank.has(i)) { if (!opts.dropBlank) cur.push(i); if (cur.some((p) => !blank.has(p))) groups.push(cur); cur = []; continue; }
+      cur.push(i);
+    }
+    if (cur.length) groups.push(cur);
+  } else if (opts.splitMode === "text") {
+    const want = (opts.textPattern ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+    if (!want) throw new PdfError("no_match", file.name);
+    const { openPdf, closePdf } = await import("./common");
+    const { pageText } = await import("./text");
+    const pdf = await openPdf((await bytesOf(file)).slice());
+    const starts: { page: number; title?: string }[] = [];
+    try {
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i), lines = (await pageText(page)).lines.map((l) => l.text);
+        page.cleanup();
+        const flat = (t: string) => t.toLowerCase().replace(/\s+/g, " ");
+        // The match may run across a line break: look in the whole page, then name it after the line it starts on.
+        if (flat(lines.join(" ")).includes(want)) starts.push({ page: i - 1, title: lines.find((l) => flat(l).includes(want)) ?? lines.find((l) => flat(l).includes(want.split(" ")[0])) });
+        progress?.(i, pdf.numPages);
+      }
+    } finally { await closePdf(pdf); }
+    if (!starts.length) throw new PdfError("no_match", file.name);
+    const bounds = starts[0].page > 0 ? [{ page: 0, title: undefined }, ...starts] : starts;
+    groups = bounds.map((b, i) => Array.from({ length: (bounds[i + 1]?.page ?? total) - b.page }, (_, k) => b.page + k));
+    if (opts.textNames) names = fileNames(bounds.map((b) => b.title)).map((n) => (n && opts.prefix ? `${stem}-${n}` : n));
   } else if (opts.splitMode === "bookmarks") {
     const starts = bookmarkStarts(src, Math.max(1, Math.floor(opts.bookmarkLevel ?? 1)));
     if (!starts.length) throw new PdfError("no_bookmarks", file.name);

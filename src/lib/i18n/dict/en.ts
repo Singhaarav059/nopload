@@ -234,6 +234,8 @@ const en = {
   "tool.split.a4": "Links that point to pages inside the same part keep working. Links to pages that ended up in another part are removed, so nobody lands on a missing page.",
   "tool.split.q5": "Is there a quicker way to grab just a few pages?",
   "tool.split.a5": "If you would rather click the pages than type numbers, Extract pages shows thumbnails of the whole document and saves the ones you pick.",
+  "tool.split.q6": "Can it split at blank pages, odd and even pages, or a word like “Invoice”?",
+  "tool.split.a6": "Yes. Equal parts makes the number of files you set; Page counts in turn takes counts like 3, 5, 2; Odd and even pages makes two files; Blank pages ends a file at each blank sheet in a scanned stack, leaving the blanks out if you like; and Text on a page starts a new file at every page with your text, such as “Invoice no.”, named after that line. A scanned PDF needs OCR before its text can be found.",
   "tool.split.private": "The document is split by code that runs in your browser, so its pages are never uploaded anywhere. Splitting a contract, a bank statement or a medical record is as private as opening it on your own computer, and the parts exist only on your device until you choose to share them.",
 
   "tool.extract.title": "Extract pages from a PDF by clicking them",
@@ -2667,6 +2669,19 @@ const en = {
   "listen.cue.list": "{n|one:One point:|other:# points:}",
   "listen.cue.table": "A table: {rows|one:# row|other:# rows}, {cols|one:# column|other:# columns}.",
   "listen.cue.more": "{n|one:And one more row.|other:And # more rows.}",
+  "choice.splitMode.parts": "Equal parts",
+  "choice.splitMode.counts": "Page counts in turn",
+  "choice.splitMode.oddeven": "Odd and even pages",
+  "choice.splitMode.blank": "Blank pages",
+  "choice.splitMode.text": "Text on a page",
+  "opt.splitParts": "Number of files",
+  "opt.splitCounts": "Pages in each file, in order",
+  "opt.dropBlank": "Leave the blank pages out",
+  "opt.splitText": "Start a new file at pages with this text",
+  "opt.splitTextNames": "Name each file after the line with that text",
+  "err.badCounts": "Use whole page counts like 3, 5, 2. Pages left after the last count become one more file.",
+  "err.noBlank": "This PDF has no blank pages to split at. Split it by ranges or by page count instead.",
+  "err.noMatch": "No page of this PDF has that text. Check the spelling; if the PDF is a scan, make its text searchable with OCR first.",
 };
 
 export default en;

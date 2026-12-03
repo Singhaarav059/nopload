@@ -2584,6 +2584,21 @@ const d: { [K in DictKey]?: string } = {
   "listen.cue.list": "{n|one:Eén punt:|other:# punten:}",
   "listen.cue.table": "Een tabel: {rows|one:# rij|other:# rijen}, {cols|one:# kolom|other:# kolommen}.",
   "listen.cue.more": "{n|one:En nog één rij.|other:En nog # rijen.}",
+  "choice.splitMode.parts": "Gelijke delen",
+  "choice.splitMode.counts": "Aantallen pagina’s op volgorde",
+  "choice.splitMode.oddeven": "Oneven en even pagina’s",
+  "choice.splitMode.blank": "Lege pagina’s",
+  "choice.splitMode.text": "Tekst op een pagina",
+  "opt.splitParts": "Aantal bestanden",
+  "opt.splitCounts": "Pagina’s per bestand, op volgorde",
+  "opt.dropBlank": "Lege pagina’s weglaten",
+  "opt.splitText": "Een nieuw bestand beginnen bij pagina’s met deze tekst",
+  "opt.splitTextNames": "Elk bestand noemen naar de regel met die tekst",
+  "err.badCounts": "Gebruik hele aantallen pagina’s zoals 3, 5, 2. Pagina’s die na het laatste aantal overblijven, worden nog één bestand.",
+  "err.noBlank": "Deze pdf heeft geen lege pagina’s om bij te splitsen. Splits hem op bereiken of op aantal pagina’s.",
+  "err.noMatch": "Geen enkele pagina van deze pdf bevat die tekst. Controleer de spelling; is de pdf een scan, maak de tekst dan eerst doorzoekbaar met OCR.",
+  "tool.split.q6": "Kan het splitsen bij lege pagina’s, in oneven en even pagina’s of bij een woord als ‘Factuur’?",
+  "tool.split.a6": "Ja. Gelijke delen maakt het aantal bestanden dat je kiest; Aantallen pagina’s op volgorde neemt getallen als 3, 5, 2; Oneven en even pagina’s maakt twee bestanden; Lege pagina’s sluit een bestand af bij elk leeg vel in een gescande stapel en laat ze desgewenst weg; en Tekst op een pagina begint een nieuw bestand bij elke pagina met jouw tekst, zoals ‘Factuurnr.’, genoemd naar die regel. Een gescande pdf heeft eerst OCR nodig voordat de tekst gevonden kan worden.",
 };
 
 export default d;

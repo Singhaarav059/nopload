@@ -2584,6 +2584,21 @@ const d: { [K in DictKey]?: string } = {
   "listen.cue.list": "{n|one:Un punto:|other:# punti:}",
   "listen.cue.table": "Una tabella: {rows|one:# riga|other:# righe}, {cols|one:# colonna|other:# colonne}.",
   "listen.cue.more": "{n|one:E ancora una riga.|other:E altre # righe.}",
+  "choice.splitMode.parts": "Parti uguali",
+  "choice.splitMode.counts": "Numero di pagine in sequenza",
+  "choice.splitMode.oddeven": "Pagine dispari e pari",
+  "choice.splitMode.blank": "Pagine bianche",
+  "choice.splitMode.text": "Testo in una pagina",
+  "opt.splitParts": "Numero di file",
+  "opt.splitCounts": "Pagine di ogni file, in ordine",
+  "opt.dropBlank": "Togli le pagine bianche",
+  "opt.splitText": "Inizia un nuovo file alle pagine con questo testo",
+  "opt.splitTextNames": "Dai a ogni file il nome della riga con quel testo",
+  "err.badCounts": "Usa numeri interi di pagine come 3, 5, 2. Le pagine rimaste dopo l’ultimo numero diventano un altro file.",
+  "err.noBlank": "Questo PDF non ha pagine bianche in cui dividerlo. Dividilo per intervalli o per numero di pagine.",
+  "err.noMatch": "Nessuna pagina di questo PDF contiene quel testo. Controlla l’ortografia; se il PDF è una scansione, rendi prima il testo ricercabile con l’OCR.",
+  "tool.split.q6": "Può dividere alle pagine bianche, per pagine dispari e pari o a una parola come «Fattura»?",
+  "tool.split.a6": "Sì. Parti uguali crea il numero di file che scegli; Numero di pagine in sequenza accetta numeri come 3, 5, 2; Pagine dispari e pari crea due file; Pagine bianche chiude un file a ogni foglio bianco di una pila scansionata, togliendolo se vuoi; e Testo in una pagina inizia un nuovo file a ogni pagina con il tuo testo, come «Fattura n.», con il nome di quella riga. Un PDF scansionato ha bisogno dell’OCR prima che se ne possa trovare il testo.",
 };
 
 export default d;

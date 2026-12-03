@@ -2584,6 +2584,21 @@ const d: { [K in DictKey]?: string } = {
   "listen.cue.list": "{n|other:# poin:}",
   "listen.cue.table": "Sebuah tabel: {rows|other:# baris}, {cols|other:# kolom}.",
   "listen.cue.more": "{n|other:Dan # baris lagi.}",
+  "choice.splitMode.parts": "Bagian sama besar",
+  "choice.splitMode.counts": "Jumlah halaman berurutan",
+  "choice.splitMode.oddeven": "Halaman ganjil dan genap",
+  "choice.splitMode.blank": "Halaman kosong",
+  "choice.splitMode.text": "Teks di halaman",
+  "opt.splitParts": "Jumlah file",
+  "opt.splitCounts": "Halaman tiap file, berurutan",
+  "opt.dropBlank": "Buang halaman kosong",
+  "opt.splitText": "Mulai file baru di halaman yang memuat teks ini",
+  "opt.splitTextNames": "Beri nama tiap file dari baris yang memuat teks itu",
+  "err.badCounts": "Gunakan jumlah halaman bulat seperti 3, 5, 2. Halaman yang tersisa setelah angka terakhir menjadi satu file lagi.",
+  "err.noBlank": "PDF ini tidak punya halaman kosong untuk dipisah. Pisahkan menurut rentang atau jumlah halaman.",
+  "err.noMatch": "Tidak ada halaman di PDF ini yang memuat teks itu. Periksa ejaannya; jika PDF berupa hasil pindai, buat teksnya dapat dicari dengan OCR dulu.",
+  "tool.split.q6": "Bisakah memisah di halaman kosong, halaman ganjil dan genap, atau di kata seperti “Faktur”?",
+  "tool.split.a6": "Bisa. Bagian sama besar membuat jumlah file yang Anda tentukan; Jumlah halaman berurutan menerima angka seperti 3, 5, 2; Halaman ganjil dan genap membuat dua file; Halaman kosong mengakhiri file di setiap lembar kosong dalam tumpukan hasil pindai, dan bisa membuangnya; dan Teks di halaman memulai file baru di setiap halaman yang memuat teks Anda, seperti “Faktur No.”, dinamai dari baris itu. PDF hasil pindai perlu OCR dulu sebelum teksnya bisa ditemukan.",
 };
 
 export default d;

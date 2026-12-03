@@ -2584,6 +2584,21 @@ const d: { [K in DictKey]?: string } = {
   "listen.cue.list": "{n|other:# ý:}",
   "listen.cue.table": "Một bảng: {rows|other:# hàng}, {cols|other:# cột}.",
   "listen.cue.more": "{n|other:Và còn # hàng nữa.}",
+  "choice.splitMode.parts": "Các phần bằng nhau",
+  "choice.splitMode.counts": "Số trang lần lượt",
+  "choice.splitMode.oddeven": "Trang lẻ và trang chẵn",
+  "choice.splitMode.blank": "Trang trắng",
+  "choice.splitMode.text": "Chữ trên trang",
+  "opt.splitParts": "Số tệp",
+  "opt.splitCounts": "Số trang mỗi tệp, theo thứ tự",
+  "opt.dropBlank": "Bỏ các trang trắng",
+  "opt.splitText": "Bắt đầu tệp mới ở trang có chữ này",
+  "opt.splitTextNames": "Đặt tên mỗi tệp theo dòng có chữ đó",
+  "err.badCounts": "Hãy nhập số trang nguyên như 3, 5, 2. Các trang còn lại sau số cuối cùng thành thêm một tệp.",
+  "err.noBlank": "PDF này không có trang trắng để tách. Hãy tách theo khoảng trang hoặc số trang.",
+  "err.noMatch": "Không trang nào của PDF này có chữ đó. Hãy kiểm tra chính tả; nếu PDF là bản quét, hãy dùng OCR để tìm kiếm được chữ trước.",
+  "tool.split.q6": "Có thể tách ở trang trắng, theo trang lẻ và chẵn, hoặc ở một từ như “Hóa đơn” không?",
+  "tool.split.a6": "Có. Các phần bằng nhau tạo số tệp bạn đặt; Số trang lần lượt nhận các số như 3, 5, 2; Trang lẻ và trang chẵn tạo hai tệp; Trang trắng kết thúc một tệp ở mỗi tờ trắng trong xấp bản quét, có thể bỏ các trang trắng; còn Chữ trên trang bắt đầu tệp mới ở mỗi trang có chữ của bạn, như “Hóa đơn số”, và đặt tên theo dòng đó. PDF bản quét cần OCR trước thì mới tìm được chữ.",
 };
 
 export default d;

@@ -2584,6 +2584,21 @@ const d: { [K in DictKey]?: string } = {
   "listen.cue.list": "{n|other:# perkara:}",
   "listen.cue.table": "Satu jadual: {rows|other:# baris}, {cols|other:# lajur}.",
   "listen.cue.more": "{n|other:Dan # baris lagi.}",
+  "choice.splitMode.parts": "Bahagian sama besar",
+  "choice.splitMode.counts": "Bilangan halaman mengikut giliran",
+  "choice.splitMode.oddeven": "Halaman ganjil dan genap",
+  "choice.splitMode.blank": "Halaman kosong",
+  "choice.splitMode.text": "Teks pada halaman",
+  "opt.splitParts": "Bilangan fail",
+  "opt.splitCounts": "Halaman setiap fail, mengikut urutan",
+  "opt.dropBlank": "Buang halaman kosong",
+  "opt.splitText": "Mulakan fail baharu pada halaman yang ada teks ini",
+  "opt.splitTextNames": "Namakan setiap fail dengan baris yang ada teks itu",
+  "err.badCounts": "Gunakan bilangan halaman bulat seperti 3, 5, 2. Halaman yang tinggal selepas nombor terakhir menjadi satu fail lagi.",
+  "err.noBlank": "PDF ini tiada halaman kosong untuk dipisahkan. Pisahkan mengikut julat atau bilangan halaman.",
+  "err.noMatch": "Tiada halaman dalam PDF ini yang ada teks itu. Semak ejaan; jika PDF ialah imbasan, jadikan teksnya boleh dicari dengan OCR dahulu.",
+  "tool.split.q6": "Bolehkah ia memisahkan pada halaman kosong, halaman ganjil dan genap, atau pada perkataan seperti “Invois”?",
+  "tool.split.a6": "Boleh. Bahagian sama besar membuat bilangan fail yang anda tetapkan; Bilangan halaman mengikut giliran menerima nombor seperti 3, 5, 2; Halaman ganjil dan genap membuat dua fail; Halaman kosong menamatkan fail pada setiap helaian kosong dalam timbunan imbasan, dan boleh membuangnya; dan Teks pada halaman memulakan fail baharu pada setiap halaman yang ada teks anda, seperti “No. Invois”, dinamakan dengan baris itu. PDF imbasan memerlukan OCR dahulu sebelum teksnya boleh ditemui.",
 };
 
 export default d;

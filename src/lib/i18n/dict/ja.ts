@@ -2584,6 +2584,21 @@ const d: { [K in DictKey]?: string } = {
   "listen.cue.list": "{n|other:ポイントは # つ。}",
   "listen.cue.table": "表です。{rows|other:# 行}、{cols|other:# 列}。",
   "listen.cue.more": "{n|other:ほかに # 行あります。}",
+  "choice.splitMode.parts": "均等に分割",
+  "choice.splitMode.counts": "ページ数を順に指定",
+  "choice.splitMode.oddeven": "奇数ページと偶数ページ",
+  "choice.splitMode.blank": "白紙ページ",
+  "choice.splitMode.text": "ページ内のテキスト",
+  "opt.splitParts": "ファイル数",
+  "opt.splitCounts": "各ファイルのページ数（順番に）",
+  "opt.dropBlank": "白紙ページを除く",
+  "opt.splitText": "このテキストがあるページから新しいファイルにする",
+  "opt.splitTextNames": "そのテキストがある行をファイル名にする",
+  "err.badCounts": "3, 5, 2 のように整数のページ数を入力してください。最後の数のあとに残ったページは、もう1つのファイルになります。",
+  "err.noBlank": "このPDFには分割位置になる白紙ページがありません。範囲かページ数で分割してください。",
+  "err.noMatch": "このPDFにはそのテキストがあるページがありません。綴りを確認してください。スキャンしたPDFなら、先にOCRで検索可能にしてください。",
+  "tool.split.q6": "白紙ページ、奇数・偶数ページ、「請求書」のような語で分割できますか？",
+  "tool.split.a6": "はい。「均等に分割」は指定した数のファイルを作ります。「ページ数を順に指定」は 3, 5, 2 のような数を使います。「奇数ページと偶数ページ」は2つのファイルを作ります。「白紙ページ」はスキャンした束の白紙ごとにファイルを区切り、白紙を除くこともできます。「ページ内のテキスト」は「請求書番号」などのテキストがあるページごとに新しいファイルを始め、その行の名前を付けます。スキャンしたPDFは、テキストを探す前にOCRが必要です。",
 };
 
 export default d;

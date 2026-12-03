@@ -2584,6 +2584,21 @@ const d: { [K in DictKey]?: string } = {
   "listen.cue.list": "{n|one:En punkt:|other:# punkter:}",
   "listen.cue.table": "En tabell: {rows|one:# rad|other:# rader}, {cols|one:# kolumn|other:# kolumner}.",
   "listen.cue.more": "{n|one:Och en rad till.|other:Och # rader till.}",
+  "choice.splitMode.parts": "Lika stora delar",
+  "choice.splitMode.counts": "Antal sidor i tur och ordning",
+  "choice.splitMode.oddeven": "Udda och jämna sidor",
+  "choice.splitMode.blank": "Tomma sidor",
+  "choice.splitMode.text": "Text på en sida",
+  "opt.splitParts": "Antal filer",
+  "opt.splitCounts": "Sidor i varje fil, i ordning",
+  "opt.dropBlank": "Ta bort de tomma sidorna",
+  "opt.splitText": "Börja en ny fil vid sidor med den här texten",
+  "opt.splitTextNames": "Döp varje fil efter raden med texten",
+  "err.badCounts": "Ange hela sidantal som 3, 5, 2. Sidor som blir över efter det sista talet blir en fil till.",
+  "err.noBlank": "Den här PDF:en har inga tomma sidor att dela vid. Dela den efter intervall eller sidantal i stället.",
+  "err.noMatch": "Ingen sida i den här PDF:en har den texten. Kontrollera stavningen; om PDF:en är en skanning, gör först texten sökbar med OCR.",
+  "tool.split.q6": "Kan den dela vid tomma sidor, i udda och jämna sidor eller vid ett ord som ”Faktura”?",
+  "tool.split.a6": "Ja. Lika stora delar ger det antal filer du väljer; Antal sidor i tur och ordning tar tal som 3, 5, 2; Udda och jämna sidor ger två filer; Tomma sidor avslutar en fil vid varje tomt blad i en skannad bunt och kan ta bort dem; och Text på en sida börjar en ny fil vid varje sida med din text, till exempel ”Fakturanr”, döpt efter den raden. En skannad PDF behöver OCR innan texten kan hittas.",
 };
 
 export default d;

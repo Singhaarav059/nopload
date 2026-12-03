@@ -2584,6 +2584,21 @@ const d: { [K in DictKey]?: string } = {
   "listen.cue.list": "{n|one:Un punto:|other:# puntos:}",
   "listen.cue.table": "Una tabla: {rows|one:# fila|other:# filas}, {cols|one:# columna|other:# columnas}.",
   "listen.cue.more": "{n|one:Y una fila más.|other:Y # filas más.}",
+  "choice.splitMode.parts": "Partes iguales",
+  "choice.splitMode.counts": "Número de páginas por turno",
+  "choice.splitMode.oddeven": "Páginas impares y pares",
+  "choice.splitMode.blank": "Páginas en blanco",
+  "choice.splitMode.text": "Texto en una página",
+  "opt.splitParts": "Número de archivos",
+  "opt.splitCounts": "Páginas de cada archivo, en orden",
+  "opt.dropBlank": "Quitar las páginas en blanco",
+  "opt.splitText": "Empezar un archivo nuevo en las páginas con este texto",
+  "opt.splitTextNames": "Nombrar cada archivo según la línea con ese texto",
+  "err.badCounts": "Usa números enteros de páginas como 3, 5, 2. Las páginas que sobren tras el último número forman un archivo más.",
+  "err.noBlank": "Este PDF no tiene páginas en blanco donde dividirlo. Divídelo por intervalos o por número de páginas.",
+  "err.noMatch": "Ninguna página de este PDF tiene ese texto. Revisa la ortografía; si el PDF es un escaneo, hazlo buscable con OCR primero.",
+  "tool.split.q6": "¿Puede dividir en páginas en blanco, en impares y pares o por una palabra como «Factura»?",
+  "tool.split.a6": "Sí. Partes iguales crea el número de archivos que elijas; Número de páginas por turno acepta cifras como 3, 5, 2; Páginas impares y pares crea dos archivos; Páginas en blanco cierra un archivo en cada hoja en blanco de un lote escaneado, y puede quitarlas; y Texto en una página empieza un archivo nuevo en cada página con tu texto, como «Factura n.º», con el nombre de esa línea. Un PDF escaneado necesita OCR antes de poder buscar su texto.",
 };
 
 export default d;

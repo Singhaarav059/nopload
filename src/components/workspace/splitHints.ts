@@ -41,5 +41,6 @@ export function useSplitHints(tool: Tool, file: File | undefined, values: Values
   const shown = list.length > 8 ? [...list.slice(0, 8), "…"] : list;
   const text = !list.length ? t("split.preview.none")
     : t(list.length === 1 ? "split.preview.one" : "split.preview.other", { n: list.length, list: shown.join(", ") });
-  return { [values.splitMode === "every" ? "every" : "ranges"]: text };
+  const under: Record<string, string> = { every: "every", parts: "splitParts", counts: "splitCounts", oddeven: "splitMode" };
+  return { [under[String(values.splitMode)] ?? "ranges"]: text };
 }

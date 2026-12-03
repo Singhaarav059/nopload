@@ -2584,6 +2584,21 @@ const d: { [K in DictKey]?: string } = {
   "listen.cue.list": "{n|one:Bir madde:|other:# madde:}",
   "listen.cue.table": "Bir tablo: {rows|one:# satır|other:# satır}, {cols|one:# sütun|other:# sütun}.",
   "listen.cue.more": "{n|one:Ve bir satır daha.|other:Ve # satır daha.}",
+  "choice.splitMode.parts": "Eşit parçalar",
+  "choice.splitMode.counts": "Sırayla sayfa sayıları",
+  "choice.splitMode.oddeven": "Tek ve çift sayfalar",
+  "choice.splitMode.blank": "Boş sayfalar",
+  "choice.splitMode.text": "Sayfadaki metin",
+  "opt.splitParts": "Dosya sayısı",
+  "opt.splitCounts": "Her dosyadaki sayfa, sırayla",
+  "opt.dropBlank": "Boş sayfaları çıkar",
+  "opt.splitText": "Bu metnin olduğu sayfalarda yeni dosya başlat",
+  "opt.splitTextNames": "Her dosyaya o metnin olduğu satırın adını ver",
+  "err.badCounts": "3, 5, 2 gibi tam sayfa sayıları girin. Son sayıdan sonra kalan sayfalar bir dosya daha olur.",
+  "err.noBlank": "Bu PDF'de bölünecek boş sayfa yok. Aralıklara ya da sayfa sayısına göre bölün.",
+  "err.noMatch": "Bu PDF'nin hiçbir sayfasında o metin yok. Yazımı kontrol edin; PDF taranmışsa önce OCR ile metnini aranabilir yapın.",
+  "tool.split.q6": "Boş sayfalarda, tek ve çift sayfalara ya da “Fatura” gibi bir kelimede bölebilir mi?",
+  "tool.split.a6": "Evet. Eşit parçalar seçtiğiniz sayıda dosya yapar; Sırayla sayfa sayıları 3, 5, 2 gibi sayılar alır; Tek ve çift sayfalar iki dosya yapar; Boş sayfalar taranmış bir destedeki her boş yaprakta dosyayı bitirir, isterseniz boşları çıkarır; Sayfadaki metin ise “Fatura No.” gibi metninizin olduğu her sayfada yeni dosya başlatır ve ona o satırın adını verir. Taranmış bir PDF'de metin bulunabilmesi için önce OCR gerekir.",
 };
 
 export default d;

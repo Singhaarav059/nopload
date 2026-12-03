@@ -2584,6 +2584,21 @@ const d: { [K in DictKey]?: string } = {
   "listen.cue.list": "{n|one:Un punt:|other:# punts:}",
   "listen.cue.table": "Una taula: {rows|one:# fila|other:# files}, {cols|one:# columna|other:# columnes}.",
   "listen.cue.more": "{n|one:I una fila més.|other:I # files més.}",
+  "choice.splitMode.parts": "Parts iguals",
+  "choice.splitMode.counts": "Nombre de pàgines per torn",
+  "choice.splitMode.oddeven": "Pàgines senars i parells",
+  "choice.splitMode.blank": "Pàgines en blanc",
+  "choice.splitMode.text": "Text en una pàgina",
+  "opt.splitParts": "Nombre de fitxers",
+  "opt.splitCounts": "Pàgines de cada fitxer, en ordre",
+  "opt.dropBlank": "Treu les pàgines en blanc",
+  "opt.splitText": "Comença un fitxer nou a les pàgines amb aquest text",
+  "opt.splitTextNames": "Anomena cada fitxer segons la línia amb aquest text",
+  "err.badCounts": "Fes servir nombres enters de pàgines com 3, 5, 2. Les pàgines que quedin després de l’últim nombre formen un fitxer més.",
+  "err.noBlank": "Aquest PDF no té pàgines en blanc on dividir-lo. Divideix-lo per intervals o per nombre de pàgines.",
+  "err.noMatch": "Cap pàgina d’aquest PDF té aquest text. Revisa l’ortografia; si el PDF és un escaneig, fes-ne primer el text cercable amb OCR.",
+  "tool.split.q6": "Pot dividir a les pàgines en blanc, en senars i parells o per una paraula com «Factura»?",
+  "tool.split.a6": "Sí. Parts iguals crea el nombre de fitxers que triïs; Nombre de pàgines per torn accepta xifres com 3, 5, 2; Pàgines senars i parells crea dos fitxers; Pàgines en blanc tanca un fitxer a cada full en blanc d’un lot escanejat, i pot treure’ls; i Text en una pàgina comença un fitxer nou a cada pàgina amb el teu text, com «Factura núm.», amb el nom d’aquella línia. Un PDF escanejat necessita OCR abans de poder-ne trobar el text.",
 };
 
 export default d;

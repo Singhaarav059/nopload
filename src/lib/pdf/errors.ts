@@ -27,6 +27,9 @@ export type ErrorCode =
   | "no_bookmarks"
   | "no_attachments"
   | "all_blank"
+  | "bad_counts"
+  | "no_blank"
+  | "no_match"
   | "empty_document"
   | "missing_image"
   | "missing_font"
@@ -42,7 +45,7 @@ export type ErrorCode =
 
 const CODES = new Set<string>([
   "not_pdf", "damaged", "unrecoverable", "encrypted", "wrong_password", "already_encrypted", "password_too_long", "protect_unverified", "redaction_leak", "no_pages",
-  "image_unsupported", "page_too_large", "out_of_memory", "no_text", "cloud_failed", "no_images", "bad_ranges", "bad_sheets", "no_bookmarks", "no_attachments", "all_blank", "empty_document",
+  "image_unsupported", "page_too_large", "out_of_memory", "no_text", "cloud_failed", "no_images", "bad_ranges", "bad_sheets", "no_bookmarks", "no_attachments", "all_blank", "bad_counts", "no_blank", "no_match", "empty_document",
   "missing_image", "missing_font", "bad_font", "text_edit_failed", "download_failed", "office_isolation", "office_memory", "office_stalled", "server", "network", "unknown",
 ]);
 

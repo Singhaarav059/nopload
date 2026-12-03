@@ -2584,6 +2584,21 @@ const d: { [K in DictKey]?: string } = {
   "listen.cue.list": "{n|one:Un point :|other:# points :}",
   "listen.cue.table": "Un tableau : {rows|one:# ligne|other:# lignes}, {cols|one:# colonne|other:# colonnes}.",
   "listen.cue.more": "{n|one:Et encore une ligne.|other:Et encore # lignes.}",
+  "choice.splitMode.parts": "Parties égales",
+  "choice.splitMode.counts": "Nombres de pages successifs",
+  "choice.splitMode.oddeven": "Pages impaires et paires",
+  "choice.splitMode.blank": "Pages blanches",
+  "choice.splitMode.text": "Texte sur une page",
+  "opt.splitParts": "Nombre de fichiers",
+  "opt.splitCounts": "Pages de chaque fichier, dans l’ordre",
+  "opt.dropBlank": "Retirer les pages blanches",
+  "opt.splitText": "Commencer un nouveau fichier aux pages contenant ce texte",
+  "opt.splitTextNames": "Nommer chaque fichier d’après la ligne contenant ce texte",
+  "err.badCounts": "Indiquez des nombres de pages entiers comme 3, 5, 2. Les pages restantes après le dernier nombre forment un fichier de plus.",
+  "err.noBlank": "Ce PDF n’a pas de pages blanches où le diviser. Divisez-le plutôt par plages ou par nombre de pages.",
+  "err.noMatch": "Aucune page de ce PDF ne contient ce texte. Vérifiez l’orthographe ; si le PDF est un scan, rendez d’abord son texte cherchable avec l’OCR.",
+  "tool.split.q6": "Peut-il diviser aux pages blanches, aux pages impaires et paires ou à un mot comme « Facture » ?",
+  "tool.split.a6": "Oui. Parties égales crée le nombre de fichiers choisi ; Nombres de pages successifs accepte des nombres comme 3, 5, 2 ; Pages impaires et paires crée deux fichiers ; Pages blanches termine un fichier à chaque feuille blanche d’une pile scannée, en les retirant si vous voulez ; et Texte sur une page commence un fichier à chaque page contenant votre texte, comme « Facture n° », nommé d’après cette ligne. Un PDF scanné doit passer par l’OCR avant qu’on puisse y trouver du texte.",
 };
 
 export default d;

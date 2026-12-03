@@ -9,7 +9,11 @@ import {
   PDFDocument, PDFName, PDFString, PDFHexString, PDFNumber, PDFRawStream, StandardFonts, decodePDFRawStream,
   pushGraphicsState, popGraphicsState, concatTransformationMatrix, drawObject,
 } from "pdf-lib";
-import { load, check, eq } from "./lib/load.mjs";
+import { load, check, eq, nodeCanvas } from "./lib/load.mjs";
+
+// Blank pages are found by rendering, and text by reading it: pdf.js in Node.
+globalThis.pdfjsWorker ??= await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
+nodeCanvas();
 
 const { split } = await load("organize");
 // Missing before P1-05: its tests fail one by one instead of all at once.
@@ -270,6 +274,79 @@ await test("the preview lists the files a split makes", () => {
   eq(rangesPreview({ splitMode: "ranges", ranges: "9-12" }, 3)?.length, 0, "nothing in range");
   eq(rangesPreview({ splitMode: "every", every: 4 }, 10)?.join(), "1-4,5-8,9-10", "every 4");
   eq(rangesPreview({ splitMode: "size" }, 10), undefined, "size: unknown until it runs");
+});
+
+// ── Parts, page counts, odd/even, blank pages and text. Each page says SECRET-n (and its own words); null is a blank page.
+async function wordsBook(pages) {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  pages.forEach((words, i) => {
+    const page = doc.addPage([400, 600]);
+    if (words === null) return;
+    page.drawText(`SECRET-${i + 1}`, { x: 40, y: 560, size: 14, font });
+    if (words) page.drawText(words, { x: 40, y: 500, size: 14, font });
+  });
+  return file(await doc.save(), "batch.pdf");
+}
+const pagesOf = async (parts) => {
+  const out = [];
+  for (const p of parts) { const { doc } = await open(p.blob); out.push(secrets(doc).map((x) => Number(x.slice(7))).join("+") || `${doc.getPageCount()} blank`); }
+  return out.join(" | ");
+};
+const book10 = await wordsBook(Array.from({ length: 10 }, () => ""));
+
+await test("equal parts: 10 pages in 3 files are 4, 3 and 3", async () => {
+  const parts = await split(book10, opts({ splitMode: "parts", parts: 3 }));
+  eq(await pagesOf(parts), "1+2+3+4 | 5+6+7 | 8+9+10", "pages");
+  eq(parts.map((p) => p.name).join(), "batch-1-4.pdf,batch-5-7.pdf,batch-8-10.pdf", "names");
+  eq((await split(book10, opts({ splitMode: "parts", parts: 50 }))).length, 10, "more parts than pages: one page each");
+});
+
+await test("page counts in turn, the rest as one more file; a bad list is refused", async () => {
+  eq(await pagesOf(await split(book10, opts({ splitMode: "counts", counts: "3, 5" }))), "1+2+3 | 4+5+6+7+8 | 9+10", "3,5 + rest");
+  eq(await pagesOf(await split(book10, opts({ splitMode: "counts", counts: "4 4 4" }))), "1+2+3+4 | 5+6+7+8 | 9+10", "past the end");
+  for (const bad of ["", "3, x", "0, 2", "2.5"]) {
+    try { await split(book10, opts({ splitMode: "counts", counts: bad })); throw new Error(`"${bad}" was taken`); } catch (e) { eq(e.code, "bad_counts", `"${bad}"`); }
+  }
+});
+
+await test("odd and even pages, named so", async () => {
+  const parts = await split(book10, opts({ splitMode: "oddeven" }));
+  eq(await pagesOf(parts), "1+3+5+7+9 | 2+4+6+8+10", "pages");
+  eq(parts.map((p) => p.name).join(), "batch-odd-pages.pdf,batch-even-pages.pdf", "names");
+});
+
+await test("blank pages end a file and are left out", async () => {
+  const scanned = await wordsBook(["", "", null, "", null, null, "", ""]);
+  eq(await pagesOf(await split(scanned, opts({ splitMode: "blank", dropBlank: true }))), "1+2 | 4 | 7+8", "pages");
+});
+
+await test("blank pages kept go with the file before them", async () => {
+  const scanned = await wordsBook(["", null, "", null, ""]);
+  const parts = await split(scanned, opts({ splitMode: "blank", dropBlank: false }));
+  const counts = [];
+  for (const p of parts) counts.push((await open(p.blob)).doc.getPageCount());
+  eq(counts.join(), "2,2,1", "page counts");
+  eq(await pagesOf(parts), "1 | 3 | 5", "pages with ink");
+  try { await split(book10, opts({ splitMode: "blank" })); throw new Error("no error"); } catch (e) { eq(e.code, "no_blank", "code"); }
+});
+
+await test("a page with the text starts a file, named after that line", async () => {
+  const inv = await wordsBook(["Cover letter", "Invoice No. 1041 for ACME", "page two", "INVOICE no. 1042 / Bolt", "", "invoice   NO. 1043"]);
+  const parts = await split(inv, opts({ splitMode: "text", textPattern: "invoice no.", textNames: true }));
+  eq(await pagesOf(parts), "1 | 2+3 | 4+5 | 6", "pages");
+  eq(parts.map((p) => p.name).join(), "batch-1.pdf,Invoice No. 1041 for ACME.pdf,INVOICE no. 1042 Bolt.pdf,invoice NO. 1043.pdf", "names");
+  eq((await split(inv, opts({ splitMode: "text", textPattern: "Invoice No.", textNames: false }))).map((p) => p.name).join(), "batch-1.pdf,batch-2-3.pdf,batch-4-5.pdf,batch-6.pdf", "page names");
+  try { await split(inv, opts({ splitMode: "text", textPattern: "Receipt" })); throw new Error("no error"); } catch (e) { eq(e.code, "no_match", "code"); }
+});
+
+await test("the preview covers parts, counts and odd/even", () => {
+  eq(rangesPreview({ splitMode: "parts", splitParts: 3 }, 10)?.join(), "1-4,5-7,8-10", "parts");
+  eq(rangesPreview({ splitMode: "counts", splitCounts: "3, 5" }, 10)?.join(), "1-3,4-8,9-10", "counts");
+  eq(rangesPreview({ splitMode: "counts", splitCounts: "3, x" }, 10)?.length, 0, "bad counts");
+  eq(rangesPreview({ splitMode: "oddeven" }, 5)?.join("|"), "1+3+5|2+4", "odd/even");
+  eq(rangesPreview({ splitMode: "oddeven" }, 100)?.join("|"), "1+3+…+99|2+4+…+100", "odd/even, long");
+  eq(rangesPreview({ splitMode: "blank" }, 5), undefined, "blank: known when it runs");
 });
 
 await test("a workflow saved with a limit in maxMb keeps it", () => {

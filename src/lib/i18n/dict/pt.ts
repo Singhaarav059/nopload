@@ -2584,6 +2584,21 @@ const d: { [K in DictKey]?: string } = {
   "listen.cue.list": "{n|one:Um ponto:|other:# pontos:}",
   "listen.cue.table": "Uma tabela: {rows|one:# linha|other:# linhas}, {cols|one:# coluna|other:# colunas}.",
   "listen.cue.more": "{n|one:E mais uma linha.|other:E mais # linhas.}",
+  "choice.splitMode.parts": "Partes iguais",
+  "choice.splitMode.counts": "Número de páginas em sequência",
+  "choice.splitMode.oddeven": "Páginas ímpares e pares",
+  "choice.splitMode.blank": "Páginas em branco",
+  "choice.splitMode.text": "Texto numa página",
+  "opt.splitParts": "Número de ficheiros",
+  "opt.splitCounts": "Páginas de cada ficheiro, por ordem",
+  "opt.dropBlank": "Deixar de fora as páginas em branco",
+  "opt.splitText": "Começar um novo ficheiro nas páginas com este texto",
+  "opt.splitTextNames": "Dar a cada ficheiro o nome da linha com esse texto",
+  "err.badCounts": "Use números inteiros de páginas como 3, 5, 2. As páginas que sobram depois do último número formam mais um ficheiro.",
+  "err.noBlank": "Este PDF não tem páginas em branco onde dividir. Divida-o por intervalos ou por número de páginas.",
+  "err.noMatch": "Nenhuma página deste PDF tem esse texto. Verifique a ortografia; se o PDF for uma digitalização, torne o texto pesquisável com OCR primeiro.",
+  "tool.split.q6": "Consegue dividir em páginas em branco, em ímpares e pares ou numa palavra como «Fatura»?",
+  "tool.split.a6": "Sim. Partes iguais cria o número de ficheiros que escolher; Número de páginas em sequência aceita números como 3, 5, 2; Páginas ímpares e pares cria dois ficheiros; Páginas em branco termina um ficheiro em cada folha em branco de um lote digitalizado, deixando-as de fora se quiser; e Texto numa página começa um novo ficheiro em cada página com o seu texto, como «Fatura n.º», com o nome dessa linha. Um PDF digitalizado precisa de OCR antes de o texto poder ser encontrado.",
 };
 
 export default d;

@@ -2584,6 +2584,21 @@ const d: { [K in DictKey]?: string } = {
   "listen.cue.list": "{n|other:요점 #가지:}",
   "listen.cue.table": "표입니다. {rows|other:#행}, {cols|other:#열}.",
   "listen.cue.more": "{n|other:그리고 #행이 더 있습니다.}",
+  "choice.splitMode.parts": "같은 크기로 나누기",
+  "choice.splitMode.counts": "페이지 수를 차례로",
+  "choice.splitMode.oddeven": "홀수와 짝수 페이지",
+  "choice.splitMode.blank": "빈 페이지",
+  "choice.splitMode.text": "페이지의 텍스트",
+  "opt.splitParts": "파일 수",
+  "opt.splitCounts": "파일마다 페이지 수(순서대로)",
+  "opt.dropBlank": "빈 페이지 빼기",
+  "opt.splitText": "이 텍스트가 있는 페이지에서 새 파일 시작",
+  "opt.splitTextNames": "그 텍스트가 있는 줄로 파일 이름 짓기",
+  "err.badCounts": "3, 5, 2처럼 정수 페이지 수를 입력하세요. 마지막 숫자 뒤에 남은 페이지는 파일 하나가 더 됩니다.",
+  "err.noBlank": "이 PDF에는 나눌 빈 페이지가 없습니다. 범위나 페이지 수로 나누세요.",
+  "err.noMatch": "이 PDF에는 그 텍스트가 있는 페이지가 없습니다. 철자를 확인하세요. 스캔한 PDF라면 먼저 OCR로 검색할 수 있게 하세요.",
+  "tool.split.q6": "빈 페이지, 홀수·짝수 페이지, ‘청구서’ 같은 단어에서 나눌 수 있나요?",
+  "tool.split.a6": "네. ‘같은 크기로 나누기’는 정한 수만큼 파일을 만들고, ‘페이지 수를 차례로’는 3, 5, 2 같은 숫자를 받습니다. ‘홀수와 짝수 페이지’는 파일 두 개를 만들고, ‘빈 페이지’는 스캔한 묶음의 빈 장마다 파일을 끝내며 빈 장은 뺄 수 있습니다. ‘페이지의 텍스트’는 ‘청구서 번호’처럼 입력한 텍스트가 있는 페이지마다 새 파일을 시작하고 그 줄로 이름을 짓습니다. 스캔한 PDF는 먼저 OCR을 해야 텍스트를 찾을 수 있습니다.",
 };
 
 export default d;

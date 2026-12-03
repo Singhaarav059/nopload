@@ -2584,6 +2584,21 @@ const d: { [K in DictKey]?: string } = {
   "listen.cue.list": "{n|one:# punkt:|few:# punkty:|many:# punktów:|other:# punktu:}",
   "listen.cue.table": "Tabela: {rows|one:# wiersz|few:# wiersze|many:# wierszy|other:# wiersza}, {cols|one:# kolumna|few:# kolumny|many:# kolumn|other:# kolumny}.",
   "listen.cue.more": "{n|one:I jeszcze # wiersz.|few:I jeszcze # wiersze.|many:I jeszcze # wierszy.|other:I jeszcze # wiersza.}",
+  "choice.splitMode.parts": "Równe części",
+  "choice.splitMode.counts": "Liczby stron po kolei",
+  "choice.splitMode.oddeven": "Strony nieparzyste i parzyste",
+  "choice.splitMode.blank": "Puste strony",
+  "choice.splitMode.text": "Tekst na stronie",
+  "opt.splitParts": "Liczba plików",
+  "opt.splitCounts": "Strony w każdym pliku, po kolei",
+  "opt.dropBlank": "Pomiń puste strony",
+  "opt.splitText": "Zaczynaj nowy plik od stron z tym tekstem",
+  "opt.splitTextNames": "Nazwij każdy plik według wiersza z tym tekstem",
+  "err.badCounts": "Podaj całkowite liczby stron, np. 3, 5, 2. Strony pozostałe po ostatniej liczbie tworzą jeszcze jeden plik.",
+  "err.noBlank": "Ten PDF nie ma pustych stron, przy których można go podzielić. Podziel go według zakresów lub liczby stron.",
+  "err.noMatch": "Żadna strona tego PDF nie zawiera tego tekstu. Sprawdź pisownię; jeśli PDF to skan, najpierw udostępnij tekst do wyszukiwania za pomocą OCR.",
+  "tool.split.q6": "Czy może dzielić przy pustych stronach, na nieparzyste i parzyste albo przy słowie takim jak „Faktura”?",
+  "tool.split.a6": "Tak. „Równe części” tworzy wybraną liczbę plików; „Liczby stron po kolei” przyjmuje liczby jak 3, 5, 2; „Strony nieparzyste i parzyste” tworzy dwa pliki; „Puste strony” kończy plik przy każdej pustej kartce w zeskanowanym stosie i może je pominąć; a „Tekst na stronie” zaczyna nowy plik od każdej strony z Twoim tekstem, np. „Faktura nr”, nazywając go według tego wiersza. Zeskanowany PDF wymaga najpierw OCR, aby dało się znaleźć jego tekst.",
 };
 
 export default d;

@@ -2584,6 +2584,21 @@ const d: { [K in DictKey]?: string } = {
   "listen.cue.list": "{n|other:共 # 点：}",
   "listen.cue.table": "一个表格：{rows|other:# 行}，{cols|other:# 列}。",
   "listen.cue.more": "{n|other:还有 # 行。}",
+  "choice.splitMode.parts": "平均分成几份",
+  "choice.splitMode.counts": "按顺序指定页数",
+  "choice.splitMode.oddeven": "奇数页和偶数页",
+  "choice.splitMode.blank": "空白页",
+  "choice.splitMode.text": "页面上的文字",
+  "opt.splitParts": "文件数",
+  "opt.splitCounts": "每个文件的页数（按顺序）",
+  "opt.dropBlank": "去掉空白页",
+  "opt.splitText": "在含有此文字的页面开始新文件",
+  "opt.splitTextNames": "用含有该文字的那一行给文件命名",
+  "err.badCounts": "请输入整数页数，例如 3, 5, 2。最后一个数之后剩下的页面会成为另一个文件。",
+  "err.noBlank": "此 PDF 没有可用于拆分的空白页。请改为按范围或页数拆分。",
+  "err.noMatch": "此 PDF 中没有页面含有该文字。请检查拼写；如果 PDF 是扫描件，请先用 OCR 使文字可搜索。",
+  "tool.split.q6": "能在空白页、奇偶页或像“发票”这样的词处拆分吗？",
+  "tool.split.a6": "可以。“平均分成几份”按你设定的数量生成文件；“按顺序指定页数”接受 3, 5, 2 这样的数字；“奇数页和偶数页”生成两个文件；“空白页”在扫描文档中每张空白页处结束一个文件，并可去掉空白页；“页面上的文字”在每个含有你输入文字（如“发票号”）的页面开始新文件，并以该行命名。扫描的 PDF 需要先做 OCR 才能找到文字。",
 };
 
 export default d;
