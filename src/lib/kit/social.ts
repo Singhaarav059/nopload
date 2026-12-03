@@ -169,7 +169,7 @@ export const SOCIAL_TOOLS: KitTool[] = [
   } }),
   {
     slug: "quote-card-maker", family: "social", name: "Quote and Post Card Maker", desc: "Text-only posts as images: quotes, announcements, tips", featured: true, input: "none", live: true,
-    opts: [ta("title", "Text", "Your files never leave your device.", 3), tx("sub", "Second line", "— Nopload"), tx("handle", "Handle", "@nopload"), sel("theme", "Theme", THEMES), sel("align", "Align", [["center", "Centre"], ["left", "Left"]]), own(sel("size", "Size", ALL.filter((a) => /Post|Story|Pin \(2:3\)|Open Graph/.test(a[1])).map((a) => [a[0], a[1]] as [string, string])), { kind: "text", placeholder: "W x H in px, like 1080x1350", default: "1200x1500" })],
+    opts: [ta("title", "Text", "Your files never leave your device.", 3), tx("sub", "Second line", "— Nopload"), tx("handle", "Handle", "@nopload"), sel("theme", "Theme", THEMES), sel("align", "Align", [["center", "Centre"], ["left", "Left"]]), own(sel("size", "Size", ALL.map((a) => [a[0], a[1]] as [string, string])), { kind: "text", placeholder: "W x H in px, like 1080x1350", default: "1200x1500" })],
     run: async ({ o }) => { const [w, h] = sizeOf(String(o.size)); return { image: await encode(card(o, w, h), "png"), name: `post-${w}x${h}.png` }; },
   },
   {

@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Already open 1, Done 114, Left 32, Not added (no new dependencies in this change) 13, Partly 39, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Already open 1, Done 115, Left 31, Not added (no new dependencies in this change) 13, Partly 39, — 115.
 
 ## What changed for every tool
 
@@ -637,7 +637,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 |---|---|---|---|---|---|---|
 | social-media-image-resizer + 5 platform resizers | social.ts:10-22, 36-40 | Only the listed platform sizes (no Custom) | Preset table | RELAX | Add "Custom (w × h)" choice revealing two number fields; keep SIZES as presets | Partly: Custom… added to its select (S2); any other part needs per-tool code |
 | platform size table | social.ts:10-22 | Missing networks/sizes (Snapchat, Reddit, Twitch, Telegram, Mastodon header, Bluesky banner, YouTube end screen…) | curated | RELAX | Extend table; Custom covers the rest | Done: Snapchat, Reddit, Twitch, Telegram, Mastodon, Bluesky and a YouTube video size added; Custom… takes any W x H |
-| quote-card-maker | social.ts:160 | Size limited to Post/Story/Pin/OG subset | preset filter | RELAX | Offer the full table + Custom | Left: needs per-tool code beyond the shared option changes |
+| quote-card-maker | social.ts:160 | Size limited to Post/Story/Pin/OG subset | preset filter | RELAX | Offer the full table + Custom | Done: every size in the social table, plus Custom… W x H |
 | og-image-generator | social.ts:165 | Fixed 1200 × 630 | OG standard | KEEP | (could add 1200×600, 1080×1080) | — |
 | youtube-thumbnail-maker | social.ts:170-179 | Fixed 1280 × 720; text min 40 px / start 150 px; Impact font; darken 0–0.8; no photo zoom/position; "under 2 MB" claimed but not checked | Template | RELAX | Add zoom/offset, font select, size slider; call `encodeUnder(…, 2 MB)` to guarantee the claim; darken may go to 1 | Partly: the slider takes a typed value (S1); the rest needs per-tool code |
 | profile-picture-maker | social.ts:184 | size 100–2000 (soft), zoom 1–3, no pan | template | RELAX | zoom typed up to 8; add x/y offset | Partly: the slider takes a typed value (S1); the rest needs per-tool code |
