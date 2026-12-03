@@ -15,6 +15,13 @@ export async function kitForNode() {
   return (await import(out + "?" + Date.now())).KIT;
 }
 
+// Any module of the app for Node, its "@/" imports resolved.
+export async function moduleForNode(rel, name) {
+  const out = join(RESULTS, `${name}-node.mjs`);
+  await build(join(root, rel), out, "esm", "node");
+  return import(out + "?" + Date.now());
+}
+
 async function build(entry, out, format, platform) {
   const opts = {
     entryPoints: [entry], bundle: true, format, platform,

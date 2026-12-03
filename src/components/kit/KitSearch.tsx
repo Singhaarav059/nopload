@@ -5,6 +5,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { Search, Star, X } from "lucide-react";
 import { FAMILY_TINT, type Family, type FamilyId } from "@/lib/kit/types";
 import type { KitMeta } from "@/lib/kit";
+import { kitMatcher } from "@/lib/kit/search";
 import { FamilyChip } from "./FamilyChip";
 import { DropAnything } from "./DropAnything";
 
@@ -35,8 +36,7 @@ export function KitSearch({ tools, families, compact }: { tools: KitMeta[]; fami
 
   const bySlug = useMemo(() => new Map(tools.map((t) => [t.slug, t])), [tools]);
   const needle = q.trim().toLowerCase();
-  const terms = needle.split(/\s+/).filter(Boolean);
-  const match = (t: KitMeta) => !terms.length || terms.every((w) => `${t.name} ${t.desc} ${t.slug} ${t.keywords ?? ""} ${t.family}`.toLowerCase().includes(w));
+  const match = kitMatcher(needle);
   const groups = families
     .filter((f) => fam === "all" || f.id === fam)
     .map((f) => ({ f, list: tools.filter((t) => t.family === f.id && match(t)) }))

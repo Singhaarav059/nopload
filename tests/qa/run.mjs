@@ -27,6 +27,7 @@ const kitDirect = quick
 const SUITES = [
   ...kitDirect,
   ["kit-ui (every kit page)", ["tests/qa/kit-ui.mjs", "--browsers", browsers]],
+  ["search (kit and main tools: synonyms, word order)", ["tests/qa/kit-search.mjs"]],
   ["kit-custom (custom screens, Drop anything, favourites, search)", ["tests/qa/kit-custom.mjs", "--browsers", browsers]],
   ["site (languages, a11y, SEO, PWA, offline, privacy, contact, perf)", ["tests/qa/site.mjs", "--browsers", browsers]],
   ["pdf-deep (options, odd inputs, chaining)", ["tests/qa/pdf-deep.mjs", "--browsers", browsers]],
