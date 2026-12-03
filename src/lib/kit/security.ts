@@ -1,7 +1,7 @@
 import { type KitTool, fmt, sel, tog, nm, tx, own, pw } from "./types";
 import { md5, crc32, hex, b64, utf8, hmac, fromB64url } from "./lib/hash";
 import { base32, unbase32 } from "./developer";
-import { readExif, stripJpeg, stripPng, stripWebp } from "./lib/exif";
+import { readExif, stripJpeg, stripPng, stripWebp, scrubImage, EXIF_PARTS, type ExifPart } from "./lib/exif";
 import { qrSvg } from "./lib/qr";
 
 const s = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool, "input" | "live">>): KitTool =>
@@ -188,22 +188,38 @@ export const SECURITY_TOOLS: KitTool[] = [
     const risky = ["GPSPosition", "BodySerialNumber", "CameraOwnerName", "LensSerialNumber", "DateTimeOriginal"].filter((k) => k in x);
     return { parts: [{ stats: [["Fields", rows.length], ["Location", (x.GPSPosition as string) ?? "Not included"], ["Camera", [x.Make, x.Model].filter(Boolean).join(" ") || "—"], ["Taken", (x.DateTimeOriginal as string) ?? "—"]], note: risky.length ? `Privacy-sensitive: ${risky.join(", ")}. The EXIF Remover takes them out.` : undefined }, { table: { head: ["Field", "Value"], rows } }] };
   } }),
-  s({ slug: "exif-remover", name: "EXIF Remover", desc: "Remove location and camera data from photos, without recompressing", input: "files", accept: "image/jpeg,image/png,image/webp", run: async ({ files }) => {
+  s({ slug: "exif-remover", name: "EXIF Remover", desc: "Remove location, camera and other hidden details from photos, all of them or the ones you choose, without recompressing", input: "files", accept: "image/jpeg,image/png,image/webp", opts: [
+    sel("what", "Remove", [["all", "Everything (location, camera, dates, names, comments)"], ["gps", "Only the location"], ["pick", "Let me choose"]]),
+    ...EXIF_PARTS.map(([k, label]) => ({ ...tog(`x_${k}`, label, k !== "dates" && k !== "software"), when: { key: "what", is: ["pick"] }, ...(k === "thumb" ? { help: "A small copy of the photo inside the file. Some cameras and apps don't update it, so it can still show what was cropped or blurred." } : {}) })),
+    { ...tog("icc", "Keep the colour profile", true), when: { key: "what", is: ["all"] }, help: "Without it, wide-colour photos (an iPhone's Display P3) look duller. It says nothing about you." },
+  ], run: async ({ files, o }) => {
+    const parts = new Set<ExifPart>(o.what === "gps" ? ["gps"] : o.what === "pick" ? EXIF_PARTS.map(([k]) => k).filter((k) => o[`x_${k}`]) : []);
+    if (o.what === "pick" && !parts.size) return { error: "Choose at least one kind of detail to remove." };
     const out = await Promise.all(files.map(async (f) => {
       const buf = await f.arrayBuffer();
       const head = new Uint8Array(buf.slice(0, 4));
-      if (head[0] === 0xff && head[1] === 0xd8) return { name: f.name, blob: new Blob([stripJpeg(buf) as BlobPart], { type: "image/jpeg" }) };
-      if (head[0] === 0x89 && head[1] === 0x50) return { name: f.name, blob: new Blob([stripPng(buf) as BlobPart], { type: "image/png" }) };
-      const webp = stripWebp(buf);
-      if (webp) return { name: f.name, blob: new Blob([webp as BlobPart], { type: "image/webp" }) };
-      // Others: redraw, which drops all metadata.
-      const { decode } = await import("./lib/img");
-      const bmp = await decode(f);
-      const c = new OffscreenCanvas(bmp.width, bmp.height);
-      c.getContext("2d")!.drawImage(bmp, 0, 0);
-      return { name: f.name, blob: await c.convertToBlob({ type: f.type || "image/png", quality: 0.95 }) };
+      let bytes: Uint8Array | null = null, type = f.type || "image/png";
+      if (o.what !== "all") { bytes = scrubImage(buf, parts); type = head[0] === 0xff ? "image/jpeg" : head[0] === 0x89 ? "image/png" : "image/webp"; }
+      else if (head[0] === 0xff && head[1] === 0xd8) { bytes = stripJpeg(buf, o.icc !== false); type = "image/jpeg"; }
+      else if (head[0] === 0x89 && head[1] === 0x50) { bytes = stripPng(buf); type = "image/png"; }
+      else { bytes = stripWebp(buf); type = "image/webp"; }
+      let blob: Blob;
+      if (bytes) blob = new Blob([bytes as BlobPart], { type });
+      else {
+        // Others: redraw, which drops all metadata.
+        const { decode } = await import("./lib/img");
+        const bmp = await decode(f);
+        const c = new OffscreenCanvas(bmp.width, bmp.height);
+        c.getContext("2d")!.drawImage(bmp, 0, 0);
+        blob = await c.convertToBlob({ type: f.type || "image/png", quality: 0.95 });
+      }
+      // What went: the fields the viewer could read before and can't now.
+      let gone: string[] = [];
+      try { const before = readExif(buf), after = bytes ? readExif(bytes.buffer as ArrayBuffer) : {}; gone = Object.keys(before).filter((k) => !(k in after) && !/^GPS(?!Position)/.test(k)); } catch { /* unreadable: say nothing */ }
+      return { name: f.name, blob, detail: gone.length ? `Removed ${gone.slice(0, 6).join(", ")}${gone.length > 6 ? ` and ${gone.length - 6} more` : ""}` : "No EXIF fields left to remove" };
     }));
-    return { files: out.map((x) => ({ ...x, name: x.name.replace(/(\.\w+)$/, "-clean$1") })), zip: "clean-photos.zip", note: "JPEG, PNG and WebP keep their exact pixels; only metadata is removed." };
+    const what = o.what === "gps" ? "the location" : o.what === "pick" ? EXIF_PARTS.filter(([k]) => parts.has(k)).map(([, l]) => l.toLowerCase()).join(", ") : "all metadata";
+    return { files: out.map((x) => ({ ...x, name: x.name.replace(/(\.\w+)$/, "-clean$1") })), zip: "clean-photos.zip", note: `Removed ${what}. JPEG, PNG and WebP keep their exact pixels; only metadata is removed.` };
   } }),
   s({ slug: "text-redactor", name: "Text Redactor", desc: "Black out emails, phone numbers, cards, IDs and names you list", input: "text", sample: "Hi, I'm Ada Lovelace (ada@example.com, +44 20 7946 0958).\nCard 4111 1111 1111 1111, PAN ABCDE1234F, Aadhaar 2345 6789 0123.\nServer 192.168.1.20", opts: [tog("email", "Emails", true), tog("phone", "Phone numbers", true), tog("card", "Card numbers", true), tog("ids", "PAN, Aadhaar, SSN", true), tog("ip", "IP addresses", true), tx("names", "Names or words (comma separated)", "Ada Lovelace"), sel("style", "Replace with", [["block", "█████"], ["label", "[REDACTED]"], ["type", "[EMAIL], [PHONE]…"]])], run: ({ text, o }) => {
     let t = text, n = 0;

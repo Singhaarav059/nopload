@@ -188,3 +188,124 @@ export function stripWebp(buf: ArrayBuffer): Uint8Array | null {
   for (const x of out) { r.set(x, p); p += x.length; }
   return r;
 }
+
+// ---- Removing chosen details only, without touching the picture.
+// Each removed entry's bytes are zeroed and the entry taken out of its directory, so
+// nothing of it is left in the file; everything else (orientation, colour profile,
+// exposure) stays where it was.
+export type ExifPart = "gps" | "camera" | "dates" | "people" | "software" | "thumb";
+export const EXIF_PARTS: [ExifPart, string][] = [
+  ["gps", "Location (GPS)"], ["camera", "Camera, lens and serial numbers"], ["dates", "Dates and times"],
+  ["people", "Names, copyright, titles and comments"], ["software", "Editing software"], ["thumb", "Hidden preview thumbnail"],
+];
+const PART_TAGS: Record<Exclude<ExifPart, "gps" | "thumb">, number[]> = {
+  camera: [0x010f, 0x0110, 0xa430, 0xa431, 0xa432, 0xa433, 0xa434, 0xa435, 0x927c],
+  dates: [0x0132, 0x9003, 0x9004, 0x9010, 0x9011, 0x9012, 0x9290, 0x9291, 0x9292],
+  people: [0x010d, 0x010e, 0x013b, 0x8298, 0x9286, 0x9c9b, 0x9c9c, 0x9c9d, 0x9c9e, 0x9c9f, 0xa420],
+  software: [0x0131, 0x013c],
+};
+
+// Scrubs the TIFF block at b[start, end) in place. Returns how many entries went.
+export function scrubTiff(b: Uint8Array, start: number, end: number, parts: Set<ExifPart>): number {
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (end - start < 8) return 0;
+  const le = dv.getUint16(start) === 0x4949;
+  const ok = (o: number, n: number) => o >= 0 && start + o + n <= end;
+  const u16 = (o: number) => dv.getUint16(start + o, le), u32 = (o: number) => dv.getUint32(start + o, le);
+  const zero = (o: number, n: number) => { if (o > 0 && n > 0 && ok(o, n)) b.fill(0, start + o, start + o + n); };
+  const drop = new Set<number>();
+  for (const p of parts) if (p in PART_TAGS) PART_TAGS[p as keyof typeof PART_TAGS].forEach((t) => drop.add(t));
+  // An entry's value, when it doesn't fit in the entry itself.
+  const valueAt = (e: number): [number, number] | null => { const size = (SIZES[u16(e + 2)] ?? 0) * u32(e + 4); return size > 4 ? [u32(e + 8), size] : null; };
+  const wipeDir = (off: number) => {
+    if (!off || !ok(off, 2)) return;
+    const n = u16(off);
+    for (let i = 0; i < n; i++) { const e = off + 2 + i * 12; if (!ok(e, 12)) break; const v = valueAt(e); if (v) zero(v[0], v[1]); }
+    zero(off, Math.min(2 + n * 12 + 4, end - start - off));
+  };
+  let removed = 0;
+  const walk = (off: number, depth: number) => {
+    if (!off || !ok(off, 2) || depth > 3) return;
+    let n = u16(off), i = 0;
+    while (i < n) {
+      const e = off + 2 + i * 12;
+      if (!ok(e, 12)) break;
+      const tag = u16(e);
+      if (tag === 0x8769 || tag === 0xa005) { walk(u32(e + 8), depth + 1); i++; continue; }
+      const gone = tag === 0x8825 ? parts.has("gps") : drop.has(tag);
+      if (!gone) { i++; continue; }
+      if (tag === 0x8825) wipeDir(u32(e + 8)); else { const v = valueAt(e); if (v) zero(v[0], v[1]); }
+      // Move the later entries and the next-directory pointer up over this one.
+      const tail = off + 2 + n * 12 + 4;
+      if (!ok(tail - 12, 12)) break;
+      b.copyWithin(start + e, start + e + 12, start + tail);
+      b.fill(0, start + tail - 12, start + tail);
+      n--; dv.setUint16(start + off, n, le); removed++;
+    }
+  };
+  const ifd0 = u32(4);
+  walk(ifd0, 0);
+  // IFD1 is the preview thumbnail, which can still show what was cropped out of the photo.
+  if (parts.has("thumb") && ok(ifd0, 2)) {
+    const np = ifd0 + 2 + u16(ifd0) * 12, ifd1 = ok(np, 4) ? u32(np) : 0;
+    if (ifd1 && ok(ifd1, 2)) {
+      let at = 0, len = 0;
+      for (let i = 0, n = u16(ifd1); i < n; i++) { const e = ifd1 + 2 + i * 12; if (!ok(e, 12)) break; const t = u16(e); if (t === 0x0201) at = u32(e + 8); if (t === 0x0202) len = u32(e + 8); }
+      zero(at, len); wipeDir(ifd1); dv.setUint32(start + np, 0, le); removed++;
+    }
+  }
+  return removed;
+}
+
+// XMP, IPTC and text comments repeat the same details in another form (Lightroom and
+// Photoshop write both), so they go whenever any of those kinds is chosen.
+const sidecars = (parts: Set<ExifPart>) => ["gps", "camera", "dates", "people", "software"].some((p) => parts.has(p as ExifPart));
+
+// The file with the chosen kinds of details removed, or null for a format this can't edit.
+export function scrubImage(buf: ArrayBuffer, parts: Set<ExifPart>): Uint8Array | null {
+  const src = new Uint8Array(buf), dv = new DataView(buf), side = sidecars(parts);
+  const join = (list: Uint8Array[]) => { const r = new Uint8Array(list.reduce((a, x) => a + x.length, 0)); let p = 0; for (const x of list) { r.set(x, p); p += x.length; } return r; };
+  if (dv.getUint16(0) === 0xffd8) {
+    const out: Uint8Array[] = [src.subarray(0, 2)];
+    let o = 2;
+    while (o + 4 <= src.length) {
+      const marker = dv.getUint16(o);
+      if (marker === 0xffda || (marker & 0xff00) !== 0xff00) { out.push(src.subarray(o)); break; }
+      const len = dv.getUint16(o + 2), seg = src.slice(o, o + 2 + len), id = String.fromCharCode(...src.subarray(o + 4, o + 33));
+      if (marker === 0xffe1 && id.startsWith("Exif\0")) scrubTiff(seg, 10, seg.length, parts);
+      const xmp = marker === 0xffe1 && id.startsWith("http://ns.adobe.com/"), iptc = marker === 0xffed, com = marker === 0xfffe;
+      if (!(side && (xmp || iptc || com))) out.push(seg);
+      o += 2 + len;
+    }
+    return join(out);
+  }
+  if (dv.getUint32(0) === 0x89504e47) {
+    const out: Uint8Array[] = [src.subarray(0, 8)];
+    let o = 8;
+    while (o + 12 <= src.length) {
+      const len = dv.getUint32(o), type = String.fromCharCode(...src.subarray(o + 4, o + 8)), ch = src.slice(o, o + 12 + len);
+      if (type === "eXIf") { scrubTiff(ch, 8, 8 + len, parts); new DataView(ch.buffer).setUint32(8 + len, crcPng(ch.subarray(4, 8 + len))); }
+      const text = ["tEXt", "zTXt", "iTXt"].includes(type);
+      if (!((text && side) || (type === "tIME" && parts.has("dates")))) out.push(ch);
+      o += 12 + len;
+    }
+    return join(out);
+  }
+  if (src.length >= 20 && dv.getUint32(0) === 0x52494646 && dv.getUint32(8) === 0x57454250) {
+    const end = Math.min(src.length, 8 + dv.getUint32(4, true)), out: Uint8Array[] = [];
+    let o = 12;
+    while (o + 8 <= end) {
+      const len = dv.getUint32(o + 4, true), next = Math.min(end, o + 8 + len + (len & 1)), type = String.fromCharCode(...src.subarray(o, o + 4)), ch = src.slice(o, next);
+      if (type === "EXIF") { const s = new DataView(ch.buffer).getUint32(8) === 0x45786966 ? 14 : 8; scrubTiff(ch, s, 8 + len, parts); }
+      if (type === "VP8X" && side) ch[8] &= ~0x04; // no XMP any more
+      if (!(type === "XMP " && side)) out.push(ch);
+      o = next;
+    }
+    const body = join(out), r = new Uint8Array(12 + body.length);
+    r.set(src.subarray(0, 12)); r.set(body, 12); new DataView(r.buffer).setUint32(4, 4 + body.length, true);
+    return r;
+  }
+  return null;
+}
+const PNG_CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+function crcPng(b: Uint8Array) { let c = 0xffffffff; for (const x of b) c = PNG_CRC[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }

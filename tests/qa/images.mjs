@@ -33,6 +33,8 @@ ff("-f", "lavfi", "-i", "testsrc2=size=640x480:duration=1", "-vf", "noise=alls=4
 ff("-i", join(FX, "noisy.jpg"), "-q:v", "25", join(FX, "noisy-q.jpg"));
 // The same two as PNGs, so the browser and ffmpeg compare identical pixels.
 ff("-i", join(FX, "noisy.jpg"), join(FX, "noisy.png")); ff("-i", join(FX, "noisy-q.jpg"), join(FX, "noisy-q.png"));
+// A 24-megapixel grainy photo, for the time limits.
+ff("-f", "lavfi", "-i", "testsrc2=size=6000x4000:duration=1", "-vf", "noise=alls=30:allf=t", "-frames:v", "1", "-q:v", "4", join(FX, "big.jpg"));
 // A 10-frame, 1-second animated GIF.
 ff("-f", "lavfi", "-i", "testsrc2=size=160x120:rate=10:duration=1", "-loop", "0", join(FX, "anim.gif"));
 // A photo with a Display P3 profile and a GPS position (made with Pillow; macOS has the profile).
@@ -55,6 +57,41 @@ const chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); 
 const rgbaPng = (w, h, px) => { const raw = Buffer.alloc((w * 4 + 1) * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) Buffer.from(px(x, y)).copy(raw, y * (w * 4 + 1) + 1 + x * 4); const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 6; return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ih), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]); };
 writeFileSync(join(FX, "icon-a.png"), rgbaPng(100, 80, (x, y) => (x >= 10 && x < 50 && y >= 20 && y < 50 ? [255, 0, 0, 255] : [0, 0, 0, 0])));
 writeFileSync(join(FX, "icon-b.png"), rgbaPng(24, 24, () => [0, 0, 255, 255]));
+// A photo with everything a camera writes: make, model, serial, software, artist, dates, GPS, a preview
+// thumbnail (IFD1) and an XMP copy. The EXIF block is built by hand (big-endian TIFF).
+ff("-f", "lavfi", "-i", "testsrc2=size=160x120:duration=1", "-frames:v", "1", "-q:v", "5", join(FX, "thumb.jpg"));
+{
+  const ent = (tag, type, buf, count) => ({ tag, type, buf, count }), asc = (tag, s) => ent(tag, 2, Buffer.from(s + "\0", "latin1"));
+  const u32 = (v) => { const b = Buffer.alloc(4); b.writeUInt32BE(v); return b; }, rat = (tag, ...v) => { const b = Buffer.alloc(8 * v.length); v.forEach(([n, d], i) => { b.writeUInt32BE(n, i * 8); b.writeUInt32BE(d, i * 8 + 4); }); return ent(tag, 5, b); };
+  const W = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1 };
+  const dirSize = (es) => 2 + 12 * es.length + 4 + es.reduce((a, e) => a + (e.buf.length > 4 ? e.buf.length + (e.buf.length & 1) : 0), 0);
+  const dir = (es, off, next) => { const b = Buffer.alloc(dirSize(es)); b.writeUInt16BE(es.length, 0); let d = 2 + 12 * es.length + 4; es.forEach((e, i) => { const p = 2 + i * 12; b.writeUInt16BE(e.tag, p); b.writeUInt16BE(e.type, p + 2); b.writeUInt32BE(e.count ?? e.buf.length / W[e.type], p + 4); if (e.buf.length <= 4) e.buf.copy(b, p + 8); else { b.writeUInt32BE(off + d, p + 8); e.buf.copy(b, d); d += e.buf.length + (e.buf.length & 1); } }); b.writeUInt32BE(next, 2 + 12 * es.length); return b; };
+  const thumb = readFileSync(join(FX, "thumb.jpg"));
+  const exif = [asc(0x9003, "2024:05:06 07:08:09"), asc(0xa431, "SN-998877")], gps = [asc(1, "N"), rat(2, [12, 1], [58, 1], [1776, 100]), asc(3, "E"), rat(4, [77, 1], [35, 1], [4056, 100])];
+  const ifd0 = (eo, go) => [asc(0x010f, "QACam"), asc(0x0110, "Model X"), ent(0x0112, 3, Buffer.from([0, 1, 0, 0]), 1), asc(0x0131, "PhotoApp 1.0"), asc(0x013b, "Ada Lovelace"), ent(0x8769, 4, u32(eo)), ent(0x8825, 4, u32(go))];
+  const s0 = dirSize(ifd0(0, 0)), oE = 8 + s0, oG = oE + dirSize(exif), o1 = oG + dirSize(gps), s1 = dirSize([0, 0, 0].map(() => ent(0, 4, u32(0)))), oT = o1 + s1;
+  const ifd1 = [ent(0x0103, 3, Buffer.from([0, 6, 0, 0]), 1), ent(0x0201, 4, u32(oT)), ent(0x0202, 4, u32(thumb.length))];
+  const tiff = Buffer.concat([Buffer.from("MM\0*"), u32(8), dir(ifd0(oE, oG), 8, o1), dir(exif, oE, 0), dir(gps, oG, 0), dir(ifd1, o1, 0), thumb]);
+  const seg = (marker, body) => { const h = Buffer.alloc(4); h.writeUInt16BE(marker); h.writeUInt16BE(body.length + 2, 2); return Buffer.concat([h, body]); };
+  const app1 = seg(0xffe1, Buffer.concat([Buffer.from("Exif\0\0", "latin1"), tiff])), xmp = seg(0xffe1, Buffer.from('http://ns.adobe.com/xap/1.0/\0<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:exif="http://ns.adobe.com/exif/1.0/" exif:GPSLatitude="12,58.296N"/></rdf:RDF></x:xmpmeta>', "latin1"));
+  const photo = readFileSync(join(FX, "tall.jpg")), at = photo[2] === 0xff && photo[3] === 0xe0 ? 4 + photo.readUInt16BE(4) : 2;
+  writeFileSync(join(FX, "camera.jpg"), Buffer.concat([photo.subarray(0, at), app1, xmp, photo.subarray(at)]));
+}
+// The same details in a PNG (eXIf) and a WebP (EXIF chunk), written by Pillow.
+try { execFileSync("python3", ["-c", `
+import sys
+from PIL import Image
+src = Image.open(sys.argv[1]); ex = src.getexif()
+for out, fmt in ((sys.argv[2], "PNG"), (sys.argv[3], "WEBP")):
+    src.convert("RGB").save(out, fmt, exif=ex.tobytes(), **({"lossless": True} if fmt == "WEBP" else {}))`, join(FX, "camera.jpg"), join(FX, "camera.png"), join(FX, "camera.webp")]); } catch { /* no Pillow: those cases fail and say so */ }
+// What Pillow reads back: tag numbers in IFD0, the Exif IFD and GPS, and whether the picture opens.
+const exifOf = (buf, ext) => { const p = join(FX, `ex-${Date.now()}.${ext}`); writeFileSync(p, buf); try { return JSON.parse(execFileSync("python3", ["-c", `
+import sys, json
+from PIL import Image
+im = Image.open(sys.argv[1]); im.load(); ex = im.getexif()
+print(json.dumps({"ifd0": sorted(ex.keys()), "exif": sorted(ex.get_ifd(0x8769).keys()), "gps": sorted(ex.get_ifd(0x8825).keys()), "size": im.size}))`, p]).toString()); } finally { rmSync(p, { force: true }); } };
+// The compressed picture itself: from the start-of-scan segment on (walking segments, so a thumbnail's own SOS inside EXIF isn't taken).
+const scanData = (b) => { let o = 2; while (o + 4 <= b.length && b[o] === 0xff && b[o + 1] !== 0xda) o += 2 + b.readUInt16BE(o + 2); return b.subarray(o); };
 // One pixel of a picture as [r, g, b, a].
 const pixel = (buf, x, y) => { const p = join(FX, `px-${Date.now()}.png`); writeFileSync(p, buf); try { return [...execFileSync("ffmpeg", ["-v", "error", "-i", p, "-vf", `crop=1:1:${x}:${y},format=rgba`, "-f", "rawvideo", "-"])]; } finally { rmSync(p, { force: true }); } };
 const white = (c) => c[0] > 240 && c[1] > 240 && c[2] > 240;
@@ -260,6 +297,38 @@ const CASES = [
   ["base64 many as JSON", "image-to-base64", ["small.bmp", "icon-b.png"], { as: "json" }, (r) => { const j = JSON.parse(r.text); must(Object.keys(j).join() === "small.bmp,icon-b.png" && j["icon-b.png"].startsWith("data:image/png;base64,"), r.text.slice(0, 120)); must(stat(r, "Images") === "2", JSON.stringify(r.stats)); }],
   ["base64 many as CSS classes", "image-to-base64", ["small.bmp", "icon-b.png"], { as: "css", re: "webp", cls: "bg" }, (r) => must(/^\.bg-small \{ background-image: url\("data:image\/webp;base64,/.test(r.text) && /\n\n\.bg-icon-b \{/.test(r.text), r.text.slice(0, 80))],
   ["base64 SVG as text", "image-to-base64", ["drawing.svg"], { svgtext: true }, (r) => must(/^data:image\/svg\+xml,%3Csvg/.test(r.text) && !/base64/.test(r.text), r.text.slice(0, 80))],
+  // Time limits (kit-direct calls anything over 15 s a hang).
+  ["to-KB 2 KB on 24 MP in time", "compress-image-to-kb", ["big.jpg"], { kb: 2 }, (r) => { must(r.ms < 15000, `${r.ms} ms`); const f = r.files[0]; must(f.size <= 2048 || /couldn't get under/.test(r.note ?? JSON.stringify(r)), `${f.size} bytes`); return `${r.ms} ms · ${f.size} bytes`; }],
+  ["to-KB 200 KB on 24 MP in time", "compress-image-to-kb", ["big.jpg"], { kb: 200 }, (r) => { must(r.ms < 15000, `${r.ms} ms`); const f = r.files[0]; must(f.size <= 200 * 1024 && f.size > 150 * 1024, `${f.size} bytes`); return `${r.ms} ms · ${f.size} bytes`; }],
+  // EXIF Remover: all of it as before, only the location, or chosen kinds; pixels untouched; PNG and WebP too.
+  ["exif remove all as before", "exif-remover", ["camera.jpg"], {}, (r, p) => { const x = exifOf(p[0].buf, "jpg"); must(!x.ifd0.includes(0x010f) && !x.gps.length && !p[0].buf.includes("ns.adobe.com/xap") && !p[0].buf.includes(readFileSync(join(FX, "thumb.jpg")).subarray(200, 264)), JSON.stringify(x)); must(scanData(p[0].buf).equals(scanData(readFileSync(join(FX, "camera.jpg")))), "picture data changed"); }],
+  ["exif remove only location", "exif-remover", ["camera.jpg"], { what: "gps" }, (r, p) => {
+    const x = exifOf(p[0].buf, "jpg");
+    must(!x.gps.length && !x.ifd0.includes(0x8825), `gps left ${JSON.stringify(x)}`);
+    must(x.ifd0.includes(0x010f) && x.ifd0.includes(0x013b) && x.exif.includes(0x9003) && x.exif.includes(0xa431), `too much removed ${JSON.stringify(x)}`);
+    must(!p[0].buf.includes("12,58.296N"), "XMP copy of the location left");
+    must(!p[0].buf.includes(Buffer.from([0x00, 0x00, 0x00, 0x0c, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3a])), "GPS numbers left in the file");
+    must(scanData(p[0].buf).equals(scanData(readFileSync(join(FX, "camera.jpg")))), "picture data changed");
+    return JSON.stringify(x);
+  }],
+  ["exif choose camera + thumbnail", "exif-remover", ["camera.jpg"], { what: "pick", x_gps: false, x_camera: true, x_dates: false, x_people: false, x_software: false, x_thumb: true }, (r, p) => {
+    const x = exifOf(p[0].buf, "jpg");
+    must(!x.ifd0.includes(0x010f) && !x.ifd0.includes(0x0110) && !x.exif.includes(0xa431), `camera left ${JSON.stringify(x)}`);
+    must(!p[0].buf.includes("SN-998877") && !p[0].buf.includes("QACam"), "camera text left in the file");
+    must(x.gps.length === 4 && x.ifd0.includes(0x013b) && x.ifd0.includes(0x0131) && x.exif.includes(0x9003), `kept ones went ${JSON.stringify(x)}`);
+    must(!p[0].buf.includes(readFileSync(join(FX, "thumb.jpg")).subarray(200, 264)), "thumbnail left");
+    return JSON.stringify(x);
+  }],
+  ["exif nothing chosen refused", "exif-remover", ["camera.jpg"], { what: "pick", x_gps: false, x_camera: false, x_dates: false, x_people: false, x_software: false, x_thumb: false }, (r) => must(/Choose at least one/.test(r.error ?? ""), r.error)],
+  ["exif PNG only location", "exif-remover", ["camera.png"], { what: "gps" }, (r, p) => { const x = exifOf(p[0].buf, "png"); must(!x.gps.length && x.ifd0.includes(0x010f), JSON.stringify(x)); }],
+  ["exif WebP only dates + people", "exif-remover", ["camera.webp"], { what: "pick", x_gps: false, x_camera: false, x_dates: true, x_people: true, x_software: false, x_thumb: false }, (r, p) => { const x = exifOf(p[0].buf, "webp"); must(!x.ifd0.includes(0x013b) && !x.exif.includes(0x9003) && x.ifd0.includes(0x010f) && x.gps.length === 4, JSON.stringify(x)); }],
+  // Placeholder: as before, presets, several sizes, looks, SVG data URI.
+  ["placeholder as before", "placeholder-image", [], {}, (r, p) => must(p[0].w === 1200 && p[0].h === 630 && p[0].codec === "png", `${dims(p)} ${p[0].codec}`)],
+  ["placeholder ad preset as WebP", "placeholder-image", [], { preset: "728x90", fmt: "webp" }, (r, p) => must(p[0].w === 728 && p[0].h === 90 && p[0].codec === "webp", `${dims(p)} ${p[0].codec}`)],
+  ["placeholder border", "placeholder-image", [], { preset: "300x250", border: true, fg: "#ff0000" }, (r, p) => { const c = pixel(p[0].buf, 0, 125), m = pixel(p[0].buf, 20, 20); must(c[0] > 200 && c[1] < 60 && !(m[0] > 200 && m[1] < 60), `edge ${c}, inside ${m}`); }],
+  ["placeholder several sizes", "placeholder-image", [], { preset: "list", list: "1200x630, 300x250, 160×600", style: "cross" }, (r, p) => must(p.map((x) => `${x.w}x${x.h}`).join() === "1200x630,300x250,160x600" && r.files[2].name === "placeholder-160x600.png", `${dims(p)} ${r.files.map((f) => f.name)}`)],
+  ["placeholder SVG data URI", "placeholder-image", [], { fmt: "svg", style: "grid", uri: true, t: "Hero <img>" }, (r) => { const t = r.texts.find((x) => x.name === "placeholders.html")?.text ?? ""; must(/^<img src="data:image\/svg\+xml,%3Csvg /.test(t) && /width="1200" height="630"/.test(t) && /Hero &amp;lt;img&amp;gt;|Hero &lt;img&gt;/.test(decodeURIComponent(t)), t.slice(0, 160)); }],
+  ["placeholder bad sizes refused", "placeholder-image", [], { preset: "list", list: "big, 0x5" }, (r) => must(/width x height|outside/.test(r.error ?? ""), r.error)],
 ];
 
 for (const engine of engines()) {
@@ -282,6 +351,24 @@ for (const engine of engines()) {
       must(!r.error || /refused/.test(name), r.error);
       const p = (r.files ?? []).filter((f) => !/\.html$/.test(f.name)).map((f) => ({ ...size(Buffer.from(f.b64, "base64"), f.name), name: f.name, buf: Buffer.from(f.b64, "base64") }));
       return check(r, p) ?? dims(p);
+    });
+  }
+  // A long PNG squeeze (oxipng) runs in a worker: the page keeps answering meanwhile.
+  for (const [name, slug, o, files] of [["squeeze off the page: background at level 6", "background-generator", { e_level: 6 }, []], ["squeeze off the page: square 8000 px", "square-image", { size: 8000, bg: "color" }, ["wide.png"]]]) {
+    if (only && !only.test(name)) continue;
+    await R.test(engine, name, async () => {
+      const r = await page.evaluate(async ([s, spec]) => {
+        let gap = 0, last = performance.now();
+        const t = setInterval(() => { const n = performance.now(); gap = Math.max(gap, n - last); last = n; }, 50);
+        const x = await window.QA.blobs(s, spec);
+        clearInterval(t);
+        return { gap: Math.round(gap), ms: x.ms, error: x.error, files: x.files?.map((f) => ({ name: f.name, b64: f.b64 })) };
+      }, [slug, { files, o }]);
+      must(!r.error, r.error);
+      const p = size(Buffer.from(r.files[0].b64, "base64"), r.files[0].name);
+      must(p.codec === "png", JSON.stringify(p));
+      must(r.gap < 3000, `the page froze for ${r.gap} ms (run took ${r.ms} ms)`);
+      return `${r.ms} ms, longest freeze ${r.gap} ms`;
     });
   }
   // The crop box through the real page: drag a corner, move it, type a width, crop.

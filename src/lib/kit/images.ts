@@ -1010,11 +1010,56 @@ export const IMAGE_TOOLS: KitTool[] = [
     const largest = Math.max(...extra, o.ios || o.macos || o.watchos ? 1024 : 0, o.android ? 512 : 0, o.adaptive ? 432 : 0);
     return { files: out, zip: "app-icons.zip", note: Math.min(img.width, img.height) < largest ? `Your image is smaller than ${largest} px; the largest icons will be soft.` : undefined };
   } }),
-  raw({ slug: "placeholder-image", name: "Placeholder Image Generator", desc: "Dummy images of any size with dimensions or your text", input: "none", opts: [nm("w", "Width", 1200, 1, 8000, 1, "px"), nm("h", "Height", 630, 1, 8000, 1, "px"), col("bg", "Background", "#e2e8f0"), col("fg", "Text", "#64748b"), tx("t", "Text (empty = size)", ""), ...imgFmt("Format", "png", [["svg", "SVG"]])], run: async ({ o }) => {
-    const w = +o.w, h = +o.h, t = String(o.t) || `${w} × ${h}`, fs = Math.max(10, Math.min(w, h) / 8);
-    if (o.fmt === "svg") return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="100%" height="100%" fill="${o.bg}"/><text x="50%" y="50%" fill="${o.fg}" font-family="system-ui,sans-serif" font-size="${fs}" font-weight="600" text-anchor="middle" dominant-baseline="middle">${t.replace(/[<&>]/g, "")}</text></svg>`, name: `placeholder-${w}x${h}.svg` };
-    const c = canvas(w, h), g = ctx(c); g.fillStyle = String(o.bg); g.fillRect(0, 0, w, h); g.fillStyle = String(o.fg); g.font = `600 ${fs}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, w / 2, h / 2);
-    return { image: await encode(c, o.fmt as Fmt, num(o.q, 0.92), true, encFrom(o)), name: `placeholder-${w}x${h}.${extOf(o.fmt as Fmt)}` };
+  raw({ slug: "placeholder-image", name: "Placeholder Image Generator", desc: "Dummy images of any size, or many sizes at once, with dimensions or your text, plain or wireframe-crossed, as an image, SVG or ready data URI", input: "none", opts: [
+    sel("preset", "Size", [["custom", "Width and height below"], ["1200x630", "Social share 1200 × 630"], ["1920x1080", "Full HD 1920 × 1080"], ["1080x1080", "Square post 1080 × 1080"], ["1080x1920", "Story 1080 × 1920"], ["728x90", "Leaderboard ad 728 × 90"], ["300x250", "Rectangle ad 300 × 250"], ["160x600", "Skyscraper ad 160 × 600"], ["150x150", "Avatar 150 × 150"], ["list", "Several sizes (a ZIP)"]]),
+    { ...nm("w", "Width", 1200, 1, 8000, 1, "px"), when: { key: "preset", is: ["custom"] } }, { ...nm("h", "Height", 630, 1, 8000, 1, "px"), when: { key: "preset", is: ["custom"] } },
+    { ...tx("list", "Sizes", "1200x630, 1080x1080, 300x250"), when: { key: "preset", is: ["list"] }, help: "Width x height, comma-separated." },
+    col("bg", "Background", "#e2e8f0"), col("fg", "Text", "#64748b"), tx("t", "Text (empty = size)", ""),
+    { ...nm("fsz", "Text size (0 = automatic)", 0, 0, 2000, 1, "px") },
+    sel("style", "Look", [["plain", "Plain"], ["cross", "Crossed (wireframe)"], ["stripes", "Diagonal stripes"], ["grid", "Grid"]]), tog("border", "Border"),
+    ...imgFmt("Format", "png", [["svg", "SVG"]]),
+    { ...tog("uri", "Also give the data URI and <img> tag"), help: "Paste it straight into HTML or CSS, no file needed." },
+  ], run: async ({ o }) => {
+    const sizes: [number, number][] = o.preset === "list" ? String(o.list || "").split(/[,;\n]+/).map((x) => x.trim().match(/^(\d+)\s*[x×*]\s*(\d+)$/i)).filter((m): m is RegExpMatchArray => !!m).map((m) => [+m[1], +m[2]])
+      : o.preset && o.preset !== "custom" ? [String(o.preset).split("x").map(Number) as [number, number]] : [[Math.round(+o.w), Math.round(+o.h)]];
+    if (!sizes.length) return { error: "Type the sizes as width x height, like 1200x630, 300x250." };
+    const bad = sizes.find(([w, h]) => !(w >= 1 && h >= 1 && w <= 8000 && h <= 8000));
+    if (bad) return { error: `${bad[0]} × ${bad[1]} is outside 1 to 8000 px.` };
+    const svg = o.fmt === "svg", f = o.fmt as Fmt, esc = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const one = async (w: number, h: number) => {
+      const t = String(o.t) || `${w} × ${h}`, fs = num(o.fsz, 0) || Math.max(10, Math.min(w, h) / 8), bg = String(o.bg), fg = String(o.fg), sw = Math.max(1, Math.round(Math.min(w, h) / 200));
+      if (svg) {
+        const deco = o.style === "cross" ? `<path d="M0 0L${w} ${h}M${w} 0L0 ${h}" stroke="${fg}" stroke-opacity=".35" stroke-width="${sw}"/>`
+          : o.style === "stripes" ? `<defs><pattern id="p" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="24" fill="${fg}" fill-opacity=".12"/></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/>`
+          : o.style === "grid" ? `<defs><pattern id="p" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="${fg}" stroke-opacity=".25"/></pattern></defs><rect width="100%" height="100%" fill="url(#p)"/>` : "";
+        const border = o.border ? `<rect x="${sw / 2}" y="${sw / 2}" width="${w - sw}" height="${h - sw}" fill="none" stroke="${fg}" stroke-width="${sw}"/>` : "";
+        const text = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="100%" height="100%" fill="${bg}"/>${deco}${border}<text x="50%" y="50%" fill="${fg}" font-family="system-ui,sans-serif" font-size="${fs}" font-weight="600" text-anchor="middle" dominant-baseline="middle">${esc(t)}</text></svg>`;
+        return { blob: new Blob([text], { type: "image/svg+xml" }), svg: text, name: `placeholder-${w}x${h}.svg` };
+      }
+      const c = canvas(w, h), g = ctx(c); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+      g.strokeStyle = fg; g.fillStyle = fg; g.lineWidth = sw;
+      if (o.style === "cross") { g.globalAlpha = 0.35; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke(); }
+      else if (o.style === "stripes") { g.globalAlpha = 0.12; g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip(); for (let x = -h; x < w + h; x += 34) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 8.5, 0); g.lineTo(x + 8.5 - h, h); g.lineTo(x - h, h); g.closePath(); g.fill(); } g.restore(); }
+      else if (o.style === "grid") { g.globalAlpha = 0.25; g.lineWidth = 1; g.beginPath(); for (let x = 40.5; x < w; x += 40) { g.moveTo(x, 0); g.lineTo(x, h); } for (let y = 40.5; y < h; y += 40) { g.moveTo(0, y); g.lineTo(w, y); } g.stroke(); g.lineWidth = sw; }
+      g.globalAlpha = 1;
+      if (o.border) g.strokeRect(sw / 2, sw / 2, w - sw, h - sw);
+      g.font = `600 ${fs}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, w / 2, h / 2);
+      return { blob: await encode(c, f, num(o.q, 0.92), true, encFrom(o)), svg: "", name: `placeholder-${w}x${h}.${extOf(f)}` };
+    };
+    const made = [];
+    for (const [w, h] of sizes) made.push(await one(w, h));
+    const parts: Out[] = [];
+    if (made.length === 1) parts.push(svg ? { svg: made[0].svg, name: made[0].name } : { image: made[0].blob, name: made[0].name });
+    else parts.push({ files: made.map((m) => ({ name: m.name, blob: m.blob })), zip: "placeholders.zip", note: `${made.length} sizes` });
+    if (o.uri) {
+      const uris = await Promise.all(made.map(async (m) => {
+        if (svg) return `data:image/svg+xml,${m.svg.replace(/"/g, "'").replace(/[%#<>{}]/g, (ch) => encodeURIComponent(ch))}`;
+        const b = new Uint8Array(await m.blob.arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+        return `data:${m.blob.type};base64,${btoa(s)}`;
+      }));
+      parts.push({ text: made.map((m, i) => { const [w, h] = sizes[i]; return `<img src="${uris[i]}" width="${w}" height="${h}" alt="">`; }).join("\n\n"), lang: "html", name: "placeholders.html" });
+    }
+    return parts.length === 1 ? parts[0] : { parts };
   } }),
   // ---- Info and data
   raw({ slug: "image-info", name: "Image Info and Metadata", desc: "Dimensions, megapixels, DPI, colour profile, transparency, every EXIF tag, GPS, histogram, main colours and a SHA-256 fingerprint; copy it all as JSON", keywords: "exif metadata color profile icc histogram hash", input: "files", accept: ACCEPT, run: async ({ files, progress }) => {
