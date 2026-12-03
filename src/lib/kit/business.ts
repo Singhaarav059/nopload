@@ -1,0 +1,187 @@
+import { type KitTool, type Opt, fmt, sel, tog, nm, tx, ta, col, num } from "./types";
+import { words } from "./utilities";
+
+const b = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool, "input" | "live">>): KitTool =>
+  ({ family: "business", input: "none", live: true, ...x });
+
+const CUR: [string, string][] = [["INR", "₹ Indian rupee"], ["USD", "$ US dollar"], ["EUR", "€ Euro"], ["GBP", "£ Pound"], ["AED", "AED Dirham"], ["SGD", "S$ Singapore dollar"], ["AUD", "A$ Australian dollar"], ["CAD", "C$ Canadian dollar"], ["JPY", "¥ Yen"]];
+const SYM: Record<string, string> = { INR: "Rs.", USD: "$", EUR: "€", GBP: "£", AED: "AED ", SGD: "S$", AUD: "A$", CAD: "C$", JPY: "¥" };
+const curOpt = sel("cur", "Currency", CUR);
+const moneyOf = (n: number, c: unknown) => `${SYM[String(c)] ?? ""}${n.toLocaleString("en-IN", { minimumFractionDigits: String(c) === "JPY" ? 0 : 2, maximumFractionDigits: String(c) === "JPY" ? 0 : 2 })}`;
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const later = (days: number) => { const d = new Date(Date.now() + days * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+type Kind = { title: string; numLabel: string; prefix: string; partyLabel: string; prices: boolean; due?: string; paid?: boolean; extra?: Opt[]; items: string; hours?: boolean; signature?: boolean; note: string };
+const KINDS: Record<string, Kind> = {
+  invoice: { title: "INVOICE", numLabel: "Invoice #", prefix: "INV-", partyLabel: "Bill to", prices: true, due: "Due date", items: "Website design | 1 | 45000\nHosting (12 months) | 12 | 800\nLogo refresh | 1 | 12000", note: "Thank you for your business. Payment within 15 days by bank transfer." },
+  receipt: { title: "RECEIPT", numLabel: "Receipt #", prefix: "RCT-", partyLabel: "Received from", prices: true, paid: true, items: "Coffee | 2 | 180\nBagel | 1 | 120", note: "Paid in full. Thank you!" },
+  quote: { title: "QUOTATION", numLabel: "Quote #", prefix: "QT-", partyLabel: "Prepared for", prices: true, due: "Valid until", items: "Kitchen cabinets | 1 | 185000\nInstallation | 1 | 25000", note: "Prices valid for 30 days. 50% advance to confirm the order." },
+  bill: { title: "BILL", numLabel: "Bill #", prefix: "B-", partyLabel: "Customer", prices: true, items: "Item one | 2 | 250\nItem two | 1 | 400", note: "" },
+  expense: { title: "EXPENSE REPORT", numLabel: "Report #", prefix: "EXP-", partyLabel: "Submitted to", prices: true, items: "2026-11-02 Taxi to client | 1 | 640\n2026-11-02 Lunch meeting | 1 | 1850\n2026-11-05 Train ticket | 1 | 1200", note: "Receipts attached.", signature: true },
+  packing: { title: "PACKING SLIP", numLabel: "Order #", prefix: "ORD-", partyLabel: "Ship to", prices: false, items: "Ceramic mug (blue) | 2 | 0\nTea sampler box | 1 | 0", note: "Please check the contents on arrival." },
+  po: { title: "PURCHASE ORDER", numLabel: "PO #", prefix: "PO-", partyLabel: "Vendor", prices: true, due: "Delivery by", items: "A4 paper (box of 5) | 10 | 1450\nToner cartridge | 4 | 3200", note: "Please quote the PO number on your invoice.", signature: true },
+  proforma: { title: "PROFORMA INVOICE", numLabel: "Proforma #", prefix: "PF-", partyLabel: "Bill to", prices: true, due: "Valid until", items: "Export carton (500 units) | 1 | 95000", note: "This is not a tax invoice." },
+  credit: { title: "CREDIT NOTE", numLabel: "Credit note #", prefix: "CN-", partyLabel: "Issued to", prices: true, items: "Return: damaged item | 1 | 1200", note: "Refers to invoice INV-0042.", extra: [tx("ref", "Original invoice", "INV-0042")] },
+  hours: { title: "INVOICE", numLabel: "Invoice #", prefix: "INV-", partyLabel: "Bill to", prices: true, due: "Due date", hours: true, items: "Design review | 6.5 | 2500\nFrontend build | 22 | 2500\nMeetings | 3 | 2000", note: "Hours from the attached timesheet." },
+};
+
+// Characters the standard PDF fonts can draw (WinAnsi); others become close stand-ins.
+const winAnsi = (s: string) => s.replace(/₹/g, "Rs.").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[–—]/g, "-").replace(/[^\x20-\x7e\xa0-\xff€£¥•…\n]/g, "?");
+
+async function documentPdf(k: Kind, o: Record<string, unknown>) {
+  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const doc = await PDFDocument.create();
+  doc.setTitle(`${k.title} ${o.num}`);
+  doc.setProducer("Nopload");
+  const reg = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const A4: [number, number] = o.size === "letter" ? [612, 792] : [595.28, 841.89];
+  let page = doc.addPage(A4);
+  const [W, H] = A4;
+  const M = 48;
+  const hex = String(o.accent || "#6b4eff").replace("#", "");
+  const accent = rgb(parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4, 6), 16) / 255);
+  const ink = rgb(0.11, 0.11, 0.1), muted = rgb(0.45, 0.45, 0.42), line = rgb(0.88, 0.88, 0.85);
+  const text = (s: string, x: number, y: number, size = 10, f = reg, color = ink, align: "l" | "r" = "l") => {
+    const t = winAnsi(s);
+    const w = f.widthOfTextAtSize(t, size);
+    page.drawText(t, { x: align === "r" ? x - w : x, y, size, font: f, color });
+  };
+  const wrap = (s: string, width: number, size = 10, f = reg) => {
+    const out: string[] = [];
+    for (const para of winAnsi(s).split("\n")) {
+      let cur = "";
+      for (const w of para.split(" ")) { const t = cur ? `${cur} ${w}` : w; if (f.widthOfTextAtSize(t, size) > width && cur) { out.push(cur); cur = w; } else cur = t; }
+      out.push(cur);
+    }
+    return out;
+  };
+  page.drawRectangle({ x: 0, y: H - 8, width: W, height: 8, color: accent });
+  let y = H - 64;
+  text(String(o.from_name || "Your business"), M, y, 16, bold);
+  text(k.title, W - M, y, 20, bold, accent, "r");
+  y -= 18;
+  for (const l of wrap(String(o.from_addr || ""), 250, 9.5)) { text(l, M, y, 9.5, reg, muted); y -= 13; }
+  let ry = H - 84;
+  const meta: [string, string][] = [[k.numLabel, String(o.num)], ["Date", String(o.date)]];
+  if (k.due && o.due) meta.push([k.due, String(o.due)]);
+  if (o.ref) meta.push(["Reference", String(o.ref)]);
+  for (const [a, v] of meta) { text(a, W - M - 120, ry, 9.5, reg, muted); text(v, W - M, ry, 9.5, bold, ink, "r"); ry -= 14; }
+  y = Math.min(y, ry) - 24;
+  text(k.partyLabel.toUpperCase(), M, y, 8.5, bold, muted);
+  y -= 15;
+  text(String(o.to_name || ""), M, y, 11.5, bold);
+  y -= 14;
+  for (const l of wrap(String(o.to_addr || ""), 280, 9.5)) { text(l, M, y, 9.5, reg, muted); y -= 13; }
+  y -= 18;
+
+  // Items: "description | qty | price" per line.
+  const items = String(o.items).split(/\r?\n/).map((l) => l.split("|").map((x) => x.trim())).filter((x) => x[0]).map(([d, q, p]) => ({ d, q: num(q, 1), p: num(p, 0) }));
+  const cols = k.prices ? [M, W - M - 230, W - M - 120, W - M] : [M, W - M];
+  const header = () => {
+    page.drawRectangle({ x: M - 6, y: y - 6, width: W - 2 * M + 12, height: 22, color: rgb(0.96, 0.96, 0.94) });
+    text("Description", cols[0], y + 1, 9, bold, muted);
+    if (k.prices) { text(k.hours ? "Hours" : "Qty", cols[1] + 40, y + 1, 9, bold, muted, "r"); text(k.hours ? "Rate" : "Price", cols[2] + 40, y + 1, 9, bold, muted, "r"); text("Amount", cols[3], y + 1, 9, bold, muted, "r"); }
+    else text("Qty", cols[1], y + 1, 9, bold, muted, "r");
+    y -= 26;
+  };
+  header();
+  let sub = 0;
+  for (const it of items) {
+    const amount = it.q * it.p;
+    sub += amount;
+    const desc = wrap(it.d, k.prices ? cols[1] - cols[0] - 20 : W - 2 * M - 60, 10);
+    if (y - desc.length * 13 < 140) { page = doc.addPage(A4); y = H - 64; header(); }
+    desc.forEach((l, i) => text(l, cols[0], y - i * 13, 10));
+    if (k.prices) { text(fmt(it.q, 2), cols[1] + 40, y, 10, reg, ink, "r"); text(moneyOf(it.p, o.cur), cols[2] + 40, y, 10, reg, ink, "r"); text(moneyOf(amount, o.cur), cols[3], y, 10, bold, ink, "r"); }
+    else text(fmt(it.q, 2), cols[1], y, 10, reg, ink, "r");
+    y -= desc.length * 13 + 6;
+    page.drawLine({ start: { x: M - 6, y: y + 2 }, end: { x: W - M + 6, y: y + 2 }, thickness: 0.6, color: line });
+    y -= 8;
+  }
+  let total = sub;
+  if (k.prices) {
+    const disc = (sub * num(o.disc)) / 100;
+    const taxable = sub - disc;
+    const tax = (taxable * num(o.tax)) / 100;
+    const ship = num(o.ship);
+    total = taxable + tax + ship;
+    const rows: [string, string, boolean?][] = [["Subtotal", moneyOf(sub, o.cur)]];
+    if (disc) rows.push([`Discount (${num(o.disc)}%)`, `-${moneyOf(disc, o.cur)}`]);
+    if (tax) {
+      if (o.gst) { rows.push([`CGST (${num(o.tax) / 2}%)`, moneyOf(tax / 2, o.cur)]); rows.push([`SGST (${num(o.tax) / 2}%)`, moneyOf(tax / 2, o.cur)]); }
+      else rows.push([`${o.taxName || "Tax"} (${num(o.tax)}%)`, moneyOf(tax, o.cur)]);
+    }
+    if (ship) rows.push(["Shipping", moneyOf(ship, o.cur)]);
+    rows.push([k.paid ? "Paid" : k.title === "CREDIT NOTE" ? "Credit" : "Total", moneyOf(total, o.cur), true]);
+    if (y < 170) { page = doc.addPage(A4); y = H - 64; }
+    y -= 6;
+    for (const [a, v, big] of rows) {
+      if (big) { page.drawRectangle({ x: W - M - 220, y: y - 8, width: 226, height: 26, color: accent }); text(a, W - M - 210, y, 11, bold, rgb(1, 1, 1)); text(v, W - M, y, 12, bold, rgb(1, 1, 1), "r"); y -= 26; }
+      else { text(a, W - M - 210, y, 10, reg, muted); text(v, W - M, y, 10, reg, ink, "r"); y -= 16; }
+    }
+    if (o.words) { y -= 6; for (const l of wrap(`Amount in words: ${String(o.cur) === "INR" ? "Rupees" : String(o.cur)} ${words(Math.floor(total), String(o.cur) === "INR").replace(/\b\w/g, (c) => c.toUpperCase())} Only`, W - 2 * M, 9)) { text(l, M, y, 9, reg, muted); y -= 12; } }
+  }
+  y -= 18;
+  if (o.notes) { text("NOTES", M, y, 8.5, bold, muted); y -= 14; for (const l of wrap(String(o.notes), W - 2 * M, 9.5)) { text(l, M, y, 9.5, reg, ink); y -= 13; } }
+  if (o.pay) { y -= 8; text("PAYMENT DETAILS", M, y, 8.5, bold, muted); y -= 14; for (const l of wrap(String(o.pay), W - 2 * M, 9.5)) { text(l, M, y, 9.5); y -= 13; } }
+  if (k.signature || o.sign) { const sy = Math.max(70, y - 40); page.drawLine({ start: { x: W - M - 180, y: sy }, end: { x: W - M, y: sy }, thickness: 0.8, color: muted }); text("Authorised signature", W - M, sy - 13, 9, reg, muted, "r"); }
+  text(winAnsi(String(o.footer || "")), W / 2 - reg.widthOfTextAtSize(winAnsi(String(o.footer || "")), 8.5) / 2, 28, 8.5, reg, muted);
+  const bytes = await doc.save();
+  return { blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), total };
+}
+
+const docTool = (slugName: string, name: string, desc: string, kind: string, featured = false): KitTool => {
+  const k = KINDS[kind];
+  return b({
+    slug: slugName, name, desc, featured, live: true,
+    opts: [
+      tx("from_name", "Your business", "Studio Nine"), ta("from_addr", "Your address, tax ID, contact", "12 MG Road, Bengaluru 560001\nGSTIN 29ABCDE1234F1Z5 · hello@studionine.in", 2),
+      tx("to_name", k.partyLabel, "Acme Traders Pvt Ltd"), ta("to_addr", `${k.partyLabel} address`, "44 Park Street, Kolkata 700016", 2),
+      tx("num", k.numLabel, `${k.prefix}${String(42).padStart(4, "0")}`), { key: "date", label: "Date", type: "date", default: today() },
+      ...(k.due ? [{ key: "due", label: k.due, type: "date", default: later(15) } as Opt] : []),
+      ...(k.extra ?? []),
+      { key: "items", label: k.prices ? `Items: description | ${k.hours ? "hours | rate" : "qty | price"} (one per line)` : "Items: description | qty (one per line)", type: "textarea", default: k.items, rows: 5 },
+      ...(k.prices ? [curOpt, nm("tax", "Tax rate", kind === "receipt" ? 5 : 18, 0, 100, 0.5, "%"), tog("gst", "Split tax into CGST + SGST", kind !== "receipt"), tx("taxName", "Tax name", "GST"), nm("disc", "Discount", 0, 0, 100, 0.5, "%"), nm("ship", "Shipping", 0, 0), tog("words", "Amount in words", true)] : []),
+      ta("notes", "Notes", k.note, 2), ...(k.prices && !k.paid ? [ta("pay", "Payment details", "Bank: HDFC Bank · A/C 50100123456789 · IFSC HDFC0001234 · UPI studionine@hdfcbank", 2)] : []),
+      col("accent", "Accent colour", "#6b4eff"), sel("size", "Paper", [["a4", "A4"], ["letter", "US Letter"]]), tog("sign", "Signature line", !!k.signature), tx("footer", "Footer", "Made privately with Nopload"),
+    ],
+    run: async ({ o }) => { const r = await documentPdf(k, o); return { pdf: r.blob, name: `${String(o.num || kind).replace(/[^\w.-]+/g, "_")}.pdf`, note: k.prices ? `Total ${moneyOf(r.total, o.cur).replace("Rs.", "₹")}` : undefined }; },
+  });
+};
+
+const calcTool = (slugName: string, name: string, desc: string, opts: Opt[], run: (o: Record<string, number | string | boolean>) => [string, string | number][]): KitTool =>
+  b({ slug: slugName, name, desc, opts, run: ({ o }) => ({ stats: run(o) }) });
+const pc = (n: number) => `${fmt(n, 2)}%`;
+const cu = sel("c", "Currency", [["₹", "₹"], ["$", "$"], ["€", "€"], ["£", "£"], ["", "None"]]);
+const mo = (n: number, c: unknown) => `${c ?? ""}${fmt(n, 2)}`;
+
+export const BUSINESS_TOOLS: KitTool[] = [
+  docTool("invoice-generator", "Invoice Generator", "Professional invoices with line items, tax and discounts, saved as PDF", "invoice", true),
+  docTool("receipt-generator", "Receipt Generator", "Payment receipts as printable PDFs", "receipt", true),
+  docTool("quote-generator", "Quotation Generator", "Price quotes with validity dates, as PDF", "quote"),
+  docTool("bill-generator", "Simple Bill Generator", "A quick bill for a customer", "bill"),
+  docTool("expense-report", "Expense Report", "Itemized expenses for reimbursement", "expense"),
+  docTool("packing-slip", "Packing Slip", "Shipment contents without prices", "packing"),
+  docTool("purchase-order", "Purchase Order Generator", "POs for vendors with delivery dates", "po"),
+  docTool("proforma-invoice", "Proforma Invoice", "A preliminary invoice for advance payment or customs", "proforma"),
+  docTool("credit-note", "Credit Note Generator", "Refunds and adjustments against an invoice", "credit"),
+  docTool("invoice-hours", "Hourly Invoice", "Bill by hours and rate from your timesheet", "hours"),
+  calcTool("profit-margin", "Profit Margin Calculator", "Margin, markup and profit from cost and price", [nm("cost", "Cost", 600), nm("price", "Selling price", 1000), cu], (o) => { const p = num(o.price) - num(o.cost); return [["Profit", mo(p, o.c)], ["Gross margin", pc((p / num(o.price)) * 100)], ["Markup", pc((p / num(o.cost)) * 100)]]; }),
+  calcTool("markup-calculator", "Markup Calculator", "Selling price from cost and a markup or target margin", [nm("cost", "Cost", 600), nm("markup", "Markup", 50, 0, 1000, 1, "%"), nm("margin", "Or target margin", 40, 0, 99, 1, "%"), cu], (o) => [["Price at markup", mo(num(o.cost) * (1 + num(o.markup) / 100), o.c)], ["Price at margin", mo(num(o.cost) / (1 - num(o.margin) / 100), o.c)], ["Margin from that markup", pc((num(o.markup) / (100 + num(o.markup))) * 100)]]),
+  calcTool("break-even-calculator", "Break-Even Calculator", "Units and revenue needed to cover fixed costs", [nm("fixed", "Fixed costs (per month)", 150000), nm("price", "Price per unit", 500), nm("var", "Variable cost per unit", 220), cu], (o) => { const cm = num(o.price) - num(o.var); const u0 = num(o.fixed) / cm; return [["Break-even units", fmt(Math.ceil(u0))], ["Break-even revenue", mo(Math.ceil(u0) * num(o.price), o.c)], ["Contribution margin", `${mo(cm, o.c)} (${pc((cm / num(o.price)) * 100)})`]]; }),
+  calcTool("revenue-calculator", "Revenue Calculator", "Revenue, cost and profit from units and prices", [nm("units", "Units sold", 1200), nm("price", "Price", 499), nm("cost", "Cost per unit", 180), nm("fixed", "Fixed costs", 100000), cu], (o) => { const r = num(o.units) * num(o.price), c = num(o.units) * num(o.cost) + num(o.fixed); return [["Revenue", mo(r, o.c)], ["Costs", mo(c, o.c)], ["Profit", mo(r - c, o.c)], ["Net margin", pc(((r - c) / r) * 100)]]; }),
+  calcTool("commission-calculator", "Commission Calculator", "Commission on a sale, flat or tiered", [nm("sale", "Sale amount", 250000), nm("rate", "Rate", 5, 0, 100, 0.25, "%"), nm("base", "Base pay", 0), cu], (o) => { const c = (num(o.sale) * num(o.rate)) / 100; return [["Commission", mo(c, o.c)], ["Total pay", mo(c + num(o.base), o.c)]]; }),
+  calcTool("salary-calculator", "Salary Converter", "Annual, monthly, weekly, daily and hourly pay", [nm("amt", "Amount", 1200000), sel("per", "Per", [["y", "Year"], ["m", "Month"], ["w", "Week"], ["d", "Day"], ["h", "Hour"]]), nm("hours", "Hours per week", 40, 1, 100), nm("days", "Days per week", 5, 1, 7), cu], (o) => { const hy = num(o.hours) * 52, dy = num(o.days) * 52; const yr = { y: 1, m: 12, w: 52, d: dy, h: hy }[String(o.per) as "y"] * num(o.amt); return [["Yearly", mo(yr, o.c)], ["Monthly", mo(yr / 12, o.c)], ["Weekly", mo(yr / 52, o.c)], ["Daily", mo(yr / dy, o.c)], ["Hourly", mo(yr / hy, o.c)]]; }),
+  calcTool("roi-calculator", "ROI Calculator", "Return on investment, total and per year", [nm("cost", "Invested", 100000), nm("gain", "Returned", 145000), nm("y", "Years", 2, 0.1, 100, 0.5)], (o) => { const r = (num(o.gain) - num(o.cost)) / num(o.cost); return [["ROI", pc(r * 100)], ["Annualized", pc(((num(o.gain) / num(o.cost)) ** (1 / num(o.y)) - 1) * 100)], ["Net gain", fmt(num(o.gain) - num(o.cost))]]; }),
+  calcTool("roas-calculator", "ROAS Calculator", "Return on ad spend and break-even ROAS", [nm("spend", "Ad spend", 50000), nm("rev", "Revenue from ads", 210000), nm("margin", "Profit margin", 35, 1, 100, 1, "%")], (o) => [["ROAS", `${fmt(num(o.rev) / num(o.spend), 2)}×`], ["ROAS %", pc((num(o.rev) / num(o.spend)) * 100)], ["Break-even ROAS", `${fmt(100 / num(o.margin), 2)}×`], ["Profit after ads", fmt((num(o.rev) * num(o.margin)) / 100 - num(o.spend))]]),
+  calcTool("conversion-rate", "Conversion Rate Calculator", "Conversion rate, and what an uplift is worth", [nm("visits", "Visitors", 18000), nm("conv", "Conversions", 432), nm("value", "Value per conversion", 1200)], (o) => { const r = num(o.conv) / num(o.visits); return [["Conversion rate", pc(r * 100)], ["Revenue", fmt(num(o.conv) * num(o.value))], ["+1 point would add", fmt(num(o.visits) * 0.01 * num(o.value))]]; }),
+  calcTool("ctr-calculator", "CTR Calculator", "Click-through rate from clicks and impressions", [nm("imp", "Impressions", 120000), nm("clicks", "Clicks", 1850)], (o) => [["CTR", pc((num(o.clicks) / num(o.imp)) * 100)], ["Impressions per click", fmt(num(o.imp) / num(o.clicks), 1)]]),
+  calcTool("cpm-calculator", "CPM Calculator", "Cost per thousand impressions, cost or impressions", [nm("cost", "Cost", 25000), nm("imp", "Impressions", 500000)], (o) => [["CPM", fmt((num(o.cost) / num(o.imp)) * 1000, 2)], ["Cost per impression", fmt(num(o.cost) / num(o.imp), 5)]]),
+  calcTool("cpc-calculator", "CPC Calculator", "Cost per click and cost per acquisition", [nm("cost", "Spend", 25000), nm("clicks", "Clicks", 3100), nm("conv", "Conversions", 95)], (o) => [["CPC", fmt(num(o.cost) / num(o.clicks), 2)], ["CPA", fmt(num(o.cost) / num(o.conv), 2)], ["Click-to-conversion", pc((num(o.conv) / num(o.clicks)) * 100)]]),
+  calcTool("freelance-rate-calculator", "Freelance Rate Calculator", "The hourly rate that pays your target income", [nm("income", "Target yearly income", 1800000), nm("costs", "Yearly business costs", 200000), nm("weeks", "Working weeks", 46, 1, 52), nm("hours", "Billable hours per week", 25, 1, 80), nm("tax", "Tax set-aside", 20, 0, 60, 1, "%"), cu], (o) => { const need = (num(o.income) + num(o.costs)) / (1 - num(o.tax) / 100); const h = num(o.weeks) * num(o.hours); return [["Hourly rate", mo(need / h, o.c)], ["Day rate (8 h)", mo((need / h) * 8, o.c)], ["Billable hours a year", fmt(h)], ["Revenue needed", mo(need, o.c)]]; }),
+  calcTool("gst-calculator", "GST Calculator (India)", "Add or remove GST with the CGST, SGST and IGST split", [nm("amt", "Amount", 10000), sel("rate", "GST rate", [["5", "5%"], ["12", "12%"], ["18", "18%"], ["28", "28%"], ["3", "3%"], ["0.25", "0.25%"]], "18"), sel("mode", "Amount is", [["excl", "Before GST"], ["incl", "Including GST"]]), sel("where", "Supply", [["intra", "Within the state (CGST + SGST)"], ["inter", "Between states (IGST)"]])], (o) => { const r = +o.rate / 100; const net = o.mode === "incl" ? num(o.amt) / (1 + r) : num(o.amt); const g = net * r; return [["Net amount", `₹${fmt(net, 2)}`], ["GST", `₹${fmt(g, 2)}`], ...((o.where === "intra" ? [["CGST", `₹${fmt(g / 2, 2)}`], ["SGST", `₹${fmt(g / 2, 2)}`]] : [["IGST", `₹${fmt(g, 2)}`]]) as [string, string][]), ["Total", `₹${fmt(net + g, 2)}`]]; }),
+  calcTool("payback-period", "Payback Period Calculator", "How long an investment takes to pay for itself", [nm("cost", "Investment", 500000), nm("cash", "Cash flow per month", 42000)], (o) => { const mths = num(o.cost) / num(o.cash); return [["Payback", `${Math.floor(mths / 12)} years ${fmt(mths % 12, 1)} months`], ["In months", fmt(mths, 1)]]; }),
+  calcTool("customer-lifetime-value", "Customer Lifetime Value", "CLV from order value, frequency, margin and churn", [nm("aov", "Average order value", 1500), nm("freq", "Orders per year", 4), nm("margin", "Gross margin", 40, 1, 100, 1, "%"), nm("years", "Average customer lifespan (years)", 3, 0.1, 50, 0.5), nm("cac", "Cost to acquire a customer", 1200)], (o) => { const clv = num(o.aov) * num(o.freq) * (num(o.margin) / 100) * num(o.years); return [["Lifetime value (profit)", fmt(clv)], ["LTV : CAC", `${fmt(clv / num(o.cac), 2)} : 1`], ["Revenue per customer", fmt(num(o.aov) * num(o.freq) * num(o.years))]]; }),
+  calcTool("invoice-discount-late-fee", "Early Payment and Late Fee Calculator", "Early-payment discount or late fee on an invoice", [nm("amt", "Invoice amount", 100000), nm("disc", "Early-payment discount", 2, 0, 50, 0.5, "%"), nm("late", "Late fee per month", 1.5, 0, 20, 0.25, "%"), nm("months", "Months late", 2, 0, 60)], (o) => [["Paid early", fmt(num(o.amt) * (1 - num(o.disc) / 100))], ["Paid late", fmt(num(o.amt) * (1 + (num(o.late) / 100) * num(o.months)))], ["Annualized discount value", pc((num(o.disc) / (100 - num(o.disc))) * (365 / 20) * 100)]]),
+];

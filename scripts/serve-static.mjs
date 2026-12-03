@@ -2,7 +2,7 @@
 // the end-to-end tests: /a → a.html or a/index.html, a missing path gets the
 // nearest 404.html with status 404, every response carries the headers
 // that out/_headers assigns to its path, and the static rules in
-// out/_redirects ("/from /to 301") apply before any file is served.
+// out/_redirects ("/from /to 301", or 200 to rewrite) apply before any file is served.
 // Usage: node scripts/serve-static.mjs [dir=out] [port=3202]
 import { createServer } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -50,12 +50,26 @@ function parseHeaders(text) {
 
 const headersFor = isFile(join(root, "_headers")) ? parseHeaders(readFileSync(join(root, "_headers"), "utf8")) : () => ({});
 
-const redirects = new Map(
-  (isFile(join(root, "_redirects")) ? readFileSync(join(root, "_redirects"), "utf8").split("\n") : [])
-    .map((l) => l.trim().split(/\s+/))
-    .filter(([from, to]) => from && to && !from.startsWith("#"))
-    .map(([from, to, status = "302"]) => [from, { to, status: Number(status) }]),
-);
+// _redirects: exact paths, plus rules with ":name" placeholders (one segment
+// each, reused in the target). Status 200 is a rewrite: the target's file is
+// served at the requested address, as Cloudflare Pages does.
+const redirectRules = (isFile(join(root, "_redirects")) ? readFileSync(join(root, "_redirects"), "utf8").split("\n") : [])
+  .map((l) => l.trim().split(/\s+/))
+  .filter(([from, to]) => from && to && !from.startsWith("#"))
+  .map(([from, to, status = "302"]) => ({ from, to, status: Number(status) }));
+const redirects = new Map(redirectRules.filter((r) => !r.from.includes(":")).map((r) => [r.from, r]));
+const dynamic = redirectRules.filter((r) => r.from.includes(":")).map((r) => ({
+  ...r,
+  match: new RegExp(`^${r.from.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/:(\w+)/g, "(?<$1>[^/]+)")}$`),
+}));
+function redirectFor(path) {
+  const exact = redirects.get(path);
+  if (exact) return exact;
+  for (const r of dynamic) {
+    const m = path.match(r.match);
+    if (m) return { ...r, to: r.to.replace(/:(\w+)/g, (_, name) => m.groups[name]) };
+  }
+}
 
 const server = createServer((req, res) => {
   // A request the URL parser or the decoder rejects ("//", a bad %-escape)
@@ -66,9 +80,9 @@ const server = createServer((req, res) => {
   } catch {
     return res.writeHead(400).end();
   }
-  const moved = redirects.get(path);
-  if (moved) return res.writeHead(moved.status, { ...headersFor(path), Location: moved.to }).end();
-  const target = join(root, path);
+  const moved = redirectFor(path);
+  if (moved && moved.status !== 200) return res.writeHead(moved.status, { ...headersFor(path), Location: moved.to }).end();
+  const target = join(root, moved ? moved.to : path);
   if (!target.startsWith(root)) return res.writeHead(400).end();
   let file = [target, `${target}.html`, join(target, "index.html")].find(isFile);
   let status = 200;

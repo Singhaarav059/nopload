@@ -1,0 +1,471 @@
+"use client";
+
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check, Copy, Download, FileUp, Loader2, Play, RotateCcw, X } from "lucide-react";
+import type { FamilyId, KitTool, Opt, Out, Vals } from "@/lib/kit/types";
+import { bytes } from "@/lib/kit/types";
+import { rememberRecent } from "./KitSearch";
+import { accepts, clearHandoff, peekHandoff } from "./handoff";
+
+// A family's tools, code and all, loaded when one of them opens.
+const LOADERS: Record<FamilyId, () => Promise<KitTool[]>> = {
+  text: () => import("@/lib/kit/text").then((m) => m.TEXT_TOOLS),
+  developer: () => import("@/lib/kit/developer").then((m) => m.DEV_TOOLS),
+  data: () => import("@/lib/kit/data").then((m) => m.DATA_TOOLS),
+  utilities: () => import("@/lib/kit/utilities").then((m) => m.UTILITY_TOOLS),
+  business: () => import("@/lib/kit/business").then((m) => m.BUSINESS_TOOLS),
+  security: () => import("@/lib/kit/security").then((m) => m.SECURITY_TOOLS),
+  design: () => import("@/lib/kit/design").then((m) => m.DESIGN_TOOLS),
+  images: () => import("@/lib/kit/images").then((m) => m.IMAGE_TOOLS),
+  files: () => import("@/lib/kit/files").then((m) => m.FILE_TOOLS),
+  social: () => import("@/lib/kit/social").then((m) => m.SOCIAL_TOOLS),
+  media: () => import("@/lib/kit/media").then((m) => m.MEDIA_TOOLS),
+  pdf: () => import("@/lib/kit/pdf").then((m) => m.PDF_EXTRA_TOOLS),
+};
+
+// Screens built for one job (timers, recorders, testers), by name.
+const CUSTOM: Record<string, React.LazyExoticComponent<React.ComponentType<{ tool: KitTool }>>> = {
+  keyboard: lazy(() => import("./custom/Keyboard")),
+  stopwatch: lazy(() => import("./custom/Timers").then((m) => ({ default: m.Stopwatch }))),
+  timer: lazy(() => import("./custom/Timers").then((m) => ({ default: m.Countdown }))),
+  pomodoro: lazy(() => import("./custom/Timers").then((m) => ({ default: m.Pomodoro }))),
+  metronome: lazy(() => import("./custom/Timers").then((m) => ({ default: m.Metronome }))),
+  recorder: lazy(() => import("./custom/Recorder")),
+  playground: lazy(() => import("./custom/Playground")),
+  csv: lazy(() => import("./custom/CsvStudio")),
+  photo: lazy(() => import("./custom/PhotoEditor")),
+  color: lazy(() => import("./custom/ColorPicker")),
+  qrscan: lazy(() => import("./custom/QrScanner")),
+  worldclock: lazy(() => import("./custom/Timers").then((m) => ({ default: m.WorldClock }))),
+};
+
+const defaults = (opts: Opt[] = []) => Object.fromEntries(opts.map((o) => [o.key, o.default])) as Vals;
+
+export function KitWorkspace({ slug, family }: { slug: string; family: FamilyId }) {
+  const [tool, setTool] = useState<KitTool | null>(null);
+  useEffect(() => {
+    rememberRecent(slug);
+    let live = true;
+    LOADERS[family]().then((all) => live && setTool(all.find((t) => t.slug === slug) ?? null));
+    return () => { live = false; };
+  }, [slug, family]);
+  if (!tool) return <div className="mx-auto grid min-h-[320px] max-w-[1080px] place-items-center"><Loader2 className="animate-spin text-muted" /></div>;
+  if (tool.custom) {
+    const C = CUSTOM[tool.custom];
+    return (
+      <div data-kit-tool={tool.slug} className="mx-auto max-w-[1080px]">
+        <Suspense fallback={<div className="grid min-h-[320px] place-items-center"><Loader2 className="animate-spin text-muted" /></div>}>
+          <C tool={tool} />
+        </Suspense>
+      </div>
+    );
+  }
+  return <Generic tool={tool} />;
+}
+
+function Generic({ tool }: { tool: KitTool }) {
+  const [o, setO] = useState<Vals>(() => defaults(tool.opts));
+  const fileInput = tool.input === "file" || tool.input === "files";
+  // A file dropped on "Drop anything" arrives already loaded.
+  const [text, setText] = useState(() => (tool.input === "text" && peekHandoff()?.text) || tool.sample || "");
+  const [text2, setText2] = useState(tool.sample2 ?? "");
+  const [files, setFiles] = useState<File[]>(() => { const ok = fileInput ? (peekHandoff()?.files ?? []).filter((f) => accepts(tool.accept, f)) : []; return tool.input === "files" ? ok : ok.slice(0, 1); });
+  useEffect(() => clearHandoff(), []);
+  const [out, setOut] = useState<Out | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const job = useRef(0);
+  // Generators and file tools that are cheap run by themselves too.
+  const auto = tool.live !== false && !(tool.input === "none" && tool.live === undefined);
+
+  const run = useCallback(async () => {
+    if (!tool.run) return;
+    if (fileInput && !files.length) { setOut(null); return; }
+    const id = ++job.current;
+    setBusy(true);
+    setProgress(0);
+    try {
+      const r = await tool.run({ text, text2, files, o, progress: (p) => id === job.current && setProgress(p) });
+      if (id === job.current) setOut(r);
+    } catch (e) {
+      if (id === job.current) setOut({ error: (e as Error)?.message || String(e) });
+    } finally {
+      if (id === job.current) setBusy(false);
+    }
+  }, [tool, text, text2, files, o, fileInput]);
+
+  useEffect(() => {
+    if (!auto) return;
+    const h = setTimeout(run, fileInput ? 250 : 120);
+    return () => clearTimeout(h);
+  }, [auto, run, fileInput]);
+
+  // Generators show a first result straight away.
+  const first = useRef(false);
+  useEffect(() => {
+    if (first.current || auto || fileInput) return;
+    first.current = true;
+    run();
+  }, [auto, fileInput, run]);
+
+  const visible = (tool.opts ?? []).filter((x) => !x.when || x.when.is.includes(o[x.when.key] as string | boolean));
+  const wide = tool.input === "two";
+
+  return (
+    <div data-kit-tool={tool.slug} className="mx-auto grid max-w-[1080px] gap-4">
+      {tool.input === "text" && (
+        <Area label="Input" value={text} onChange={setText} onClear={() => setText("")} />
+      )}
+      {wide && (
+        <div className="grid gap-4 md:grid-cols-2">
+          <Area label="Original" value={text} onChange={setText} onClear={() => setText("")} />
+          <Area label="Changed" value={text2} onChange={setText2} onClear={() => setText2("")} />
+        </div>
+      )}
+      {fileInput && <Drop tool={tool} files={files} setFiles={setFiles} />}
+      {visible.length > 0 && <Options opts={visible} o={o} setO={setO} />}
+      {(!auto || (fileInput && tool.live === false)) && (
+        <div>
+          <button type="button" className="btn btn-primary" onClick={run} disabled={busy || (fileInput && !files.length)}>
+            {busy ? <Loader2 size={16} className="animate-spin" /> : tool.input === "none" ? <RotateCcw size={16} /> : <Play size={16} />}
+            {tool.input === "none" ? "Generate" : "Run"}
+          </button>
+        </div>
+      )}
+      {busy && progress > 0 && progress < 1 && (
+        <div className="h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="h-full bg-brand transition-[width]" style={{ width: `${progress * 100}%` }} /></div>
+      )}
+      <section aria-live="polite" aria-busy={busy} className="min-w-0">
+        {out != null && <Result out={out} tool={tool} />}
+        {out == null && fileInput && !files.length && null}
+      </section>
+    </div>
+  );
+}
+
+function Area({ label, value, onChange, onClear }: { label: string; value: string; onChange: (v: string) => void; onClear: () => void }) {
+  return (
+    <label className="card block p-3">
+      <span className="mb-2 flex items-center justify-between text-[13px] font-medium text-muted">
+        {label}
+        <span className="flex items-center gap-2">
+          <span className="tabular">{[...value].length.toLocaleString()} chars</span>
+          {value && <button type="button" onClick={onClear} className="icon-btn h-7 w-7" aria-label="Clear"><X size={14} /></button>}
+        </span>
+      </span>
+      <textarea value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} rows={8} className="field min-h-[180px] resize-y font-mono text-[14px] leading-relaxed" />
+    </label>
+  );
+}
+
+function Drop({ tool, files, setFiles }: { tool: KitTool; files: File[]; setFiles: (f: File[]) => void }) {
+  const [over, setOver] = useState(false);
+  const many = tool.input === "files";
+  const add = (list: FileList | null) => {
+    if (!list?.length) return;
+    const arr = Array.from(list);
+    setFiles(many ? [...files, ...arr] : arr.slice(0, 1));
+  };
+  // Pasting an image or file works too.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (/^(INPUT|TEXTAREA)$/.test(el?.tagName)) return;
+      if (e.clipboardData?.files.length) add(e.clipboardData.files);
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  });
+  return (
+    <div
+      onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}
+      className={`dropzone rounded-[24px] border-2 border-dashed p-5 transition-colors ${over ? "border-brand bg-surface-2" : "border-line bg-surface"}`}
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="btn btn-primary cursor-pointer">
+          <FileUp size={16} /> {files.length && many ? "Add files" : files.length ? "Choose another" : many ? "Choose files" : "Choose a file"}
+          <input type="file" className="sr-only" multiple={many} accept={tool.accept} onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
+        </label>
+        <span className="text-[14px] text-muted">or drop {many ? "files" : "a file"} here, or paste. Nothing is uploaded.</span>
+      </div>
+      {files.length > 0 && (
+        <ul className="mt-4 flex flex-wrap gap-2">
+          {files.map((f, i) => (
+            <li key={i} className="pill h-8 gap-2 ps-3 pe-1">
+              <span className="max-w-[220px] truncate">{f.name}</span>
+              <span className="tabular text-muted">{bytes(f.size)}</span>
+              <button type="button" aria-label={`Remove ${f.name}`} className="icon-btn h-6 w-6" onClick={() => setFiles(files.filter((_, j) => j !== i))}><X size={12} /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function Options({ opts, o, setO }: { opts: Opt[]; o: Vals; setO: React.Dispatch<React.SetStateAction<Vals>> }) {
+  const set = (k: string, v: string | number | boolean) => setO((p) => ({ ...p, [k]: v }));
+  return (
+    <div className="card grid gap-x-5 gap-y-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
+      {opts.map((x) => {
+        const id = `opt-${x.key}`;
+        const v = o[x.key];
+        if (x.type === "toggle") {
+          return (
+            <label key={x.key} className="flex min-h-10 cursor-pointer items-center gap-3 text-[14px]">
+              <input type="checkbox" checked={!!v} onChange={(e) => set(x.key, e.target.checked)} className="h-4 w-4 accent-(--brand)" />
+              {x.label}
+            </label>
+          );
+        }
+        return (
+          <label key={x.key} htmlFor={id} className={`grid gap-1.5 text-[13px] font-medium text-muted ${x.type === "textarea" ? "sm:col-span-2 lg:col-span-3" : ""}`}>
+            <span className="flex justify-between gap-2">
+              {x.label}
+              {x.type === "range" && <span className="tabular text-ink">{String(v)}{x.unit ?? ""}</span>}
+            </span>
+            {x.type === "select" ? (
+              <select id={id} className="field" value={String(v)} onChange={(e) => set(x.key, e.target.value)}>
+                {x.choices.map((c) => { const [val, lab] = Array.isArray(c) ? c : [c, c]; return <option key={val} value={val}>{lab}</option>; })}
+              </select>
+            ) : x.type === "textarea" ? (
+              <textarea id={id} className="field font-mono text-[13px]" rows={x.rows ?? 4} value={String(v)} placeholder={x.placeholder} onChange={(e) => set(x.key, e.target.value)} />
+            ) : x.type === "range" ? (
+              <input id={id} type="range" min={x.min} max={x.max} step={x.step ?? 1} value={Number(v)} onChange={(e) => set(x.key, +e.target.value)} className="h-10 accent-(--brand)" />
+            ) : x.type === "color" ? (
+              <span className="flex gap-2">
+                <input id={id} type="color" value={/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v) : "#000000"} onChange={(e) => set(x.key, e.target.value)} className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-line bg-surface p-1" />
+                <input aria-label={`${x.label} value`} className="field font-mono" value={String(v)} onChange={(e) => set(x.key, e.target.value)} />
+              </span>
+            ) : x.type === "number" ? (
+              <span className="relative">
+                <input id={id} type="number" inputMode="decimal" className="field tabular" min={x.min} max={x.max} step={x.step ?? "any"} value={Number.isNaN(Number(v)) ? "" : String(v)} onChange={(e) => set(x.key, e.target.value === "" ? NaN : +e.target.value)} />
+                {x.unit && <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[13px] text-muted">{x.unit}</span>}
+              </span>
+            ) : (
+              <input id={id} type={x.type === "date" ? "date" : x.type === "datetime" ? "datetime-local" : "text"} className="field" value={String(v)} placeholder={"placeholder" in x ? x.placeholder : undefined} onChange={(e) => set(x.key, e.target.value)} />
+            )}
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
+function useUrl(blob: Blob | null) {
+  const url = useMemo(() => (blob ? URL.createObjectURL(blob) : ""), [blob]);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  return url;
+}
+
+function CopyBtn({ text, label = "Copy" }: { text: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button type="button" className="btn btn-quiet btn-sm" onClick={async () => { try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1400); } catch { /* clipboard blocked */ } }}>
+      {done ? <Check size={14} /> : <Copy size={14} />} {done ? "Copied" : label}
+    </button>
+  );
+}
+
+function save(blob: Blob, name: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+function DlBtn({ blob, name, label = "Download" }: { blob: Blob; name: string; label?: string }) {
+  return <button type="button" className="btn btn-primary btn-sm" onClick={() => save(blob, name)}><Download size={14} /> {label}</button>;
+}
+
+const csvOf = (head: string[], rows: (string | number)[][]) =>
+  [head, ...rows].map((r) => r.map((c) => { const s = String(c); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(",")).join("\n");
+
+export function Result({ out, tool }: { out: Out; tool: KitTool }) {
+  if (typeof out === "string") return <TextOut text={out} name={`${tool.slug}.txt`} />;
+  if ("parts" in out) return <div className="grid gap-4">{out.parts.map((p, i) => <Result key={i} out={p} tool={tool} />)}</div>;
+  if ("error" in out) return <p role="alert" className="card border-danger/40 p-4 text-[14px] text-danger">{out.error}</p>;
+  if ("text" in out) return <TextOut text={out.text} name={out.name ?? `${tool.slug}.txt`} />;
+  if ("stats" in out) {
+    return (
+      <div>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {out.stats.map(([k, v]) => (
+            <div key={k} className="card p-4">
+              <dt className="text-[12.5px] font-medium text-muted">{k}</dt>
+              <dd className="mt-1 break-words text-[1.35rem] font-semibold tracking-[-0.02em] tabular">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        {out.note && <p className="mt-2 text-[13px] text-muted">{out.note}</p>}
+      </div>
+    );
+  }
+  if ("table" in out) {
+    const { head, rows } = out.table;
+    return (
+      <div className="card overflow-hidden">
+        <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2 text-[13px] text-muted">
+          <span className="tabular">{rows.length.toLocaleString()} rows</span>
+          <span className="flex gap-2">
+            <CopyBtn text={csvOf(head, rows).replace(/,/g, "\t")} label="Copy" />
+            <DlBtn blob={new Blob([csvOf(head, rows)], { type: "text/csv" })} name={`${tool.slug}.csv`} label="CSV" />
+          </span>
+        </div>
+        <div className="max-h-[520px] overflow-auto">
+          <table className="w-full text-start text-[13.5px]">
+            <thead className="sticky top-0 bg-surface-2"><tr>{head.map((h, i) => <th key={i} className="whitespace-nowrap px-3 py-2 text-start font-semibold">{h}</th>)}</tr></thead>
+            <tbody>{rows.slice(0, 2000).map((r, i) => <tr key={i} className="border-t border-line">{r.map((c, j) => <td key={j} className="px-3 py-1.5 align-top font-mono text-[13px] break-all">{String(c)}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+  if ("html" in out) {
+    return (
+      <div className="card overflow-hidden">
+        <div className="flex justify-end gap-2 border-b border-line px-3 py-2">
+          {out.name && <DlBtn blob={new Blob([out.html], { type: "text/html" })} name={out.name} label="Save HTML" />}
+        </div>
+        <iframe title="Preview" sandbox="" srcDoc={out.html} className="h-[460px] w-full bg-white" />
+      </div>
+    );
+  }
+  if ("css" in out) return <CssOut css={out.css} preview={out.preview} inner={out.inner} />;
+  if ("svg" in out) {
+    const blob = new Blob([out.svg], { type: "image/svg+xml" });
+    return (
+      <div className="card grid gap-3 p-4">
+        <SvgPreview blob={blob} />
+        <div className="flex flex-wrap gap-2"><DlBtn blob={blob} name={out.name ?? `${tool.slug}.svg`} label="SVG" /><CopyBtn text={out.svg} label="Copy SVG" /></div>
+      </div>
+    );
+  }
+  if ("swatches" in out) {
+    return (
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+        {out.swatches.map((c, i) => (
+          <li key={i} className="card overflow-hidden">
+            <div className="h-20" style={{ background: c }} />
+            <div className="flex items-center justify-between gap-1 p-2 font-mono text-[12.5px]"><span className="truncate">{c}</span><CopyBtn text={c} label="" /></div>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  if ("image" in out) return <MediaOut kind="image" blob={out.image} name={out.name} note={out.note} />;
+  if ("audio" in out) return <MediaOut kind="audio" blob={out.audio} name={out.name} note={out.note} />;
+  if ("video" in out) return <MediaOut kind="video" blob={out.video} name={out.name} note={out.note} />;
+  if ("pdf" in out) return <PdfOut blob={out.pdf} name={out.name} note={out.note} />;
+  if ("files" in out) return <FilesOut files={out.files} zip={out.zip} note={out.note} />;
+  return null;
+}
+
+function SvgPreview({ blob }: { blob: Blob }) {
+  const url = useUrl(blob);
+  // eslint-disable-next-line @next/next/no-img-element
+  return <div className="checker grid min-h-[200px] place-items-center rounded-2xl p-4">{url && <img src={url} alt="Result" className="max-h-[420px] max-w-full" />}</div>;
+}
+
+function TextOut({ text, name }: { text: string; name: string }) {
+  return (
+    <div className="card p-3">
+      <div className="mb-2 flex items-center justify-between gap-2 text-[13px] text-muted">
+        <span>Result</span>
+        <span className="flex gap-2"><CopyBtn text={text} /><DlBtn blob={new Blob([text], { type: "text/plain;charset=utf-8" })} name={name} label="Save" /></span>
+      </div>
+      <textarea readOnly value={text} rows={Math.min(22, Math.max(4, text.split("\n").length + 1))} className="field resize-y font-mono text-[14px] leading-relaxed" />
+    </div>
+  );
+}
+
+function CssOut({ css, preview, inner }: { css: string; preview: string; inner?: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!box.current) return;
+    box.current.setAttribute("style", preview);
+    box.current.innerHTML = inner ?? "";
+  }, [preview, inner]);
+  return (
+    <div className="grid gap-4 md:grid-cols-[1.1fr_1fr]">
+      <div className="checker grid min-h-[300px] place-items-center overflow-hidden rounded-[22px] border border-line p-8"><div ref={box} /></div>
+      <div className="card p-3">
+        <div className="mb-2 flex items-center justify-between text-[13px] text-muted">CSS <CopyBtn text={css} /></div>
+        <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap break-all rounded-xl bg-surface-2 p-3 font-mono text-[13px]">{css}</pre>
+      </div>
+    </div>
+  );
+}
+
+function MediaOut({ kind, blob, name, note }: { kind: "image" | "audio" | "video"; blob: Blob; name: string; note?: string }) {
+  const url = useUrl(blob);
+  return (
+    <div className="card grid gap-3 p-4">
+      {kind === "image" && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <div className="checker grid min-h-[200px] place-items-center overflow-hidden rounded-2xl p-3">{url && <img src={url} alt="Result" className="max-h-[560px] max-w-full rounded-lg object-contain" />}</div>
+      )}
+      {kind === "audio" && url && <audio controls src={url} className="w-full" />}
+      {kind === "video" && url && <video controls src={url} className="max-h-[520px] w-full rounded-xl bg-black" />}
+      <div className="flex flex-wrap items-center gap-3">
+        <DlBtn blob={blob} name={name} />
+        <span className="text-[13px] text-muted tabular">{name} · {bytes(blob.size)}{note ? ` · ${note}` : ""}</span>
+      </div>
+    </div>
+  );
+}
+
+function PdfOut({ blob, name, note }: { blob: Blob; name: string; note?: string }) {
+  const url = useUrl(blob);
+  return (
+    <div className="card grid gap-3 p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <DlBtn blob={blob} name={name} label="Download PDF" />
+        <span className="text-[13px] text-muted tabular">{name} · {bytes(blob.size)}{note ? ` · ${note}` : ""}</span>
+      </div>
+      {url && <iframe title="PDF preview" src={url} className="h-[640px] w-full rounded-xl border border-line bg-white" />}
+    </div>
+  );
+}
+
+function FilesOut({ files, zip, note }: { files: { name: string; blob: Blob }[]; zip?: string; note?: string }) {
+  const zipAll = async () => {
+    const { zipSync } = await import("fflate");
+    const entries: Record<string, Uint8Array> = {};
+    for (const f of files) entries[f.name] = new Uint8Array(await f.blob.arrayBuffer());
+    save(new Blob([zipSync(entries, { level: 0 }) as BlobPart], { type: "application/zip" }), zip ?? "files.zip");
+  };
+  const images = files.filter((f) => f.blob.type.startsWith("image/")).slice(0, 60);
+  return (
+    <div className="card grid gap-3 p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        {files.length > 1 && <button type="button" className="btn btn-primary btn-sm" onClick={zipAll}><Download size={14} /> All as ZIP</button>}
+        <span className="text-[13px] text-muted tabular">{files.length} file{files.length === 1 ? "" : "s"} · {bytes(files.reduce((a, f) => a + f.blob.size, 0))}{note ? ` · ${note}` : ""}</span>
+      </div>
+      {images.length > 0 && (
+        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-8">
+          {images.map((f) => <Thumb key={f.name} f={f} />)}
+        </ul>
+      )}
+      <ul className="max-h-[320px] divide-y divide-line overflow-auto rounded-xl border border-line">
+        {files.map((f) => (
+          <li key={f.name} className="flex items-center justify-between gap-3 px-3 py-2 text-[13.5px]">
+            <span className="min-w-0 truncate font-mono">{f.name}</span>
+            <span className="flex shrink-0 items-center gap-2"><span className="tabular text-muted">{bytes(f.blob.size)}</span><button type="button" className="icon-btn h-8 w-8" aria-label={`Download ${f.name}`} onClick={() => save(f.blob, f.name)}><Download size={14} /></button></span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Thumb({ f }: { f: { name: string; blob: Blob } }) {
+  const url = useUrl(f.blob);
+  // eslint-disable-next-line @next/next/no-img-element
+  return <li className="checker aspect-square overflow-hidden rounded-lg border border-line">{url && <img src={url} alt={f.name} className="h-full w-full object-contain" />}</li>;
+}
+
+export { save, CopyBtn, DlBtn };

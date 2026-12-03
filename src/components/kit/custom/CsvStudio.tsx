@@ -1,0 +1,205 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, Download, FileUp, Plus, Search, Trash2, X } from "lucide-react";
+import { columnType, isNum, stats, table as parseTable, toCsv, toNum, type Table } from "@/lib/kit/lib/csv";
+import { fmt } from "@/lib/kit/types";
+import { clearHandoff, peekHandoff } from "../handoff";
+
+const SAMPLE = `city,country,population,area_km2,founded
+Mumbai,India,12478447,603,1507
+Delhi,India,16787941,1484,
+Tokyo,Japan,13960000,2194,1457
+London,United Kingdom,8982000,1572,47
+São Paulo,Brazil,12330000,1521,1554
+Lagos,Nigeria,15388000,1171,1472
+Paris,France,2161000,105,-250
+Tokyo,Japan,13960000,2194,1457`;
+
+function fromJson(s: string): Table | null {
+  try {
+    const d = JSON.parse(s), arr = Array.isArray(d) ? d : Object.values(d).find(Array.isArray);
+    if (!Array.isArray(arr) || !arr.length || typeof arr[0] !== "object") return null;
+    const head = [...new Set(arr.flatMap((r) => Object.keys(r ?? {})))];
+    return { head, rows: arr.map((r) => head.map((h) => { const v = r?.[h]; return v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v); })) };
+  } catch { return null; }
+}
+const load = (s: string, header: boolean) => (/^\s*[[{]/.test(s) && fromJson(s)) || parseTable(s, undefined, header);
+
+type Sort = { col: number; dir: 1 | -1 } | null;
+const PAGE = 200;
+
+export default function CsvStudio() {
+  // A CSV or JSON dropped on "Drop anything" opens instead of the sample.
+  const [first] = useState(() => { const h = peekHandoff(); return h?.text ? { text: h.text, name: h.files[0]?.name ?? "data" } : { text: SAMPLE, name: "data" }; });
+  useEffect(() => clearHandoff(), []);
+  const [data, setData] = useState<Table>(() => load(first.text, true));
+  const [name, setName] = useState(first.name.replace(/\.\w+$/, ""));
+  const [header, setHeader] = useState(true);
+  const [raw, setRaw] = useState<string | null>(first.text);
+  const [q, setQ] = useState("");
+  const [colQ, setColQ] = useState<{ col: number; v: string }>({ col: -1, v: "" });
+  const [sort, setSort] = useState<Sort>(null);
+  const [show, setShow] = useState(PAGE);
+  const [focus, setFocus] = useState(0); // column in the profile panel
+  const [edit, setEdit] = useState<{ r: number; c: number } | null>(null);
+  const [msg, setMsg] = useState("");
+  const [paste, setPaste] = useState<string | null>(null);
+
+  const open = (text: string, n = "data") => { setRaw(text); setName(n.replace(/\.\w+$/, "")); setData(load(text, header)); setSort(null); setQ(""); setShow(PAGE); setFocus(0); setMsg(""); };
+  const onFiles = async (f?: File | null) => { if (f) open(await f.text(), f.name); };
+
+  const types = useMemo(() => data.head.map((_, i) => columnType(data.rows.slice(0, 2000).map((r) => r[i] ?? ""))), [data]);
+  // Rows keep their index into data.rows so edits land in the right place.
+  const view = useMemo(() => {
+    const needle = q.trim().toLowerCase(), cq = colQ.v.trim().toLowerCase();
+    let idx = data.rows.map((_, i) => i);
+    if (needle) idx = idx.filter((i) => data.rows[i].some((c) => c.toLowerCase().includes(needle)));
+    if (cq && colQ.col >= 0) {
+      const m = cq.match(/^([<>]=?|=|!=)\s*(-?[\d.]+)$/);
+      idx = idx.filter((i) => {
+        const v = data.rows[i][colQ.col] ?? "";
+        if (m && isNum(v)) { const a = toNum(v), b = +m[2]; return m[1] === ">" ? a > b : m[1] === ">=" ? a >= b : m[1] === "<" ? a < b : m[1] === "<=" ? a <= b : m[1] === "=" ? a === b : a !== b; }
+        return v.toLowerCase().includes(cq);
+      });
+    }
+    if (sort) {
+      const num = types[sort.col] === "integer" || types[sort.col] === "number", c = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+      idx.sort((a, b) => {
+        const x = data.rows[a][sort.col] ?? "", y = data.rows[b][sort.col] ?? "";
+        if (!x && y) return 1; if (x && !y) return -1;
+        return (num ? toNum(x) - toNum(y) : c.compare(x, y)) * sort.dir;
+      });
+    }
+    return idx;
+  }, [data, q, colQ, sort, types]);
+
+  const profile = useMemo(() => {
+    const vals = data.rows.map((r) => r[focus] ?? ""), filled = vals.filter((v) => v.trim() !== "");
+    const counts = new Map<string, number>(); filled.forEach((v) => counts.set(v, (counts.get(v) ?? 0) + 1));
+    const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8);
+    const st = types[focus] === "integer" || types[focus] === "number" ? stats(filled.filter(isNum).map(toNum)) : null;
+    return { filled: filled.length, empty: vals.length - filled.length, unique: counts.size, top, st, max: Math.max(1, ...top.map((t) => t[1])) };
+  }, [data, focus, types]);
+
+  const mutate = (rows: string[][], head = data.head, note = "") => { setData({ head, rows }); setMsg(note); };
+  const actions: [string, () => void][] = [
+    ["Remove duplicate rows", () => { const seen = new Set<string>(), rows = data.rows.filter((r) => { const k = JSON.stringify(r); return seen.has(k) ? false : (seen.add(k), true); }); mutate(rows, data.head, `Removed ${data.rows.length - rows.length} duplicate rows.`); }],
+    ["Trim spaces", () => { let n = 0; mutate(data.rows.map((r) => r.map((c) => { const t = c.replace(/\s+/g, " ").trim(); if (t !== c) n++; return t; })), data.head, `Cleaned ${n} cells.`); }],
+    ["Remove empty rows", () => { const rows = data.rows.filter((r) => r.some((c) => c.trim())); mutate(rows, data.head, `Removed ${data.rows.length - rows.length} empty rows.`); }],
+    ["Keep only filtered rows", () => { mutate(view.map((i) => data.rows[i]), data.head, `Kept ${view.length} of ${data.rows.length} rows.`); setQ(""); setColQ({ col: -1, v: "" }); }],
+    ["Transpose", () => { const all = [data.head, ...data.rows]; const t = data.head.map((_, c) => all.map((r) => r[c] ?? "")); mutate(t.slice(1), t[0], "Rows and columns swapped."); }],
+  ];
+  const dropCol = (c: number) => { mutate(data.rows.map((r) => r.filter((_, i) => i !== c)), data.head.filter((_, i) => i !== c), `Removed column “${data.head[c]}”.`); setSort(null); setFocus(0); };
+  const addRow = () => { mutate([...data.rows, data.head.map(() => "")]); setShow((s) => Math.max(s, data.rows.length + 1)); };
+  const delRow = (i: number) => mutate(data.rows.filter((_, j) => j !== i));
+  const setCell = (r: number, c: number, v: string) => { const rows = data.rows.slice(); rows[r] = rows[r].slice(); rows[r][c] = v; setData({ ...data, rows }); };
+  const renameCol = (c: number, v: string) => setData({ ...data, head: data.head.map((h, i) => (i === c ? v : h)) });
+
+  const exportAs = (kind: "csv" | "tsv" | "json" | "md" | "sql", filtered: boolean) => {
+    const rows = filtered ? view.map((i) => data.rows[i]) : data.rows;
+    const typed = (v: string, c: number) => ((types[c] === "integer" || types[c] === "number") && isNum(v) ? toNum(v) : v);
+    const body = kind === "csv" ? "﻿" + toCsv([data.head, ...rows]) : kind === "tsv" ? toCsv([data.head, ...rows], "\t")
+      : kind === "json" ? JSON.stringify(rows.map((r) => Object.fromEntries(data.head.map((h, c) => [h, r[c] === "" ? null : typed(r[c], c)]))), null, 2)
+      : kind === "md" ? [`| ${data.head.join(" | ")} |`, `| ${data.head.map((_, c) => (types[c] === "integer" || types[c] === "number" ? "---:" : "---")).join(" | ")} |`, ...rows.map((r) => `| ${r.map((x) => x.replace(/\|/g, "\\|")).join(" | ")} |`)].join("\n")
+      : rows.map((r) => `INSERT INTO "${name}" (${data.head.map((h) => `"${h.replace(/"/g, '""')}"`).join(", ")}) VALUES (${r.map((v, c) => (v === "" ? "NULL" : typeof typed(v, c) === "number" ? String(typed(v, c)) : `'${v.replace(/'/g, "''")}'`)).join(", ")});`).join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([body], { type: kind === "json" ? "application/json" : "text/plain;charset=utf-8" })); a.download = `${name}.${kind}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+
+  const numCol = (c: number) => types[c] === "integer" || types[c] === "number";
+  return (
+    <div className="grid gap-4" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void onFiles(e.dataTransfer.files[0]); }}>
+      <div className="card flex flex-wrap items-center gap-2 p-3">
+        <label className="btn btn-primary cursor-pointer"><FileUp size={16} />Open CSV, TSV or JSON<input type="file" className="sr-only" accept=".csv,.tsv,.txt,.json,text/csv,application/json" onChange={(e) => { void onFiles(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        <button type="button" className="btn" onClick={() => setPaste(paste === null ? "" : null)}>Paste data</button>
+        <label className="flex h-10 items-center gap-2 px-2 text-[15px]"><input type="checkbox" checked={header} onChange={(e) => { setHeader(e.target.checked); if (raw) setData(load(raw, e.target.checked)); }} />First row is the header</label>
+        <span className="ms-auto text-[14px] text-muted tabular">{data.rows.length.toLocaleString()} rows × {data.head.length} columns{view.length !== data.rows.length && ` · ${view.length.toLocaleString()} shown`}</span>
+      </div>
+
+      {paste !== null && (
+        <div className="card grid gap-2 p-3">
+          <textarea autoFocus value={paste} onChange={(e) => setPaste(e.target.value)} rows={6} placeholder="Paste CSV, TSV (from a spreadsheet) or a JSON array" className="field font-mono text-[13px]" aria-label="Data to load" />
+          <div className="flex gap-2"><button type="button" className="btn btn-primary" disabled={!paste.trim()} onClick={() => { open(paste, "pasted"); setPaste(null); }}>Load</button><button type="button" className="btn" onClick={() => setPaste(null)}>Cancel</button></div>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="relative min-w-[220px] flex-1"><Search size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted" /><input value={q} onChange={(e) => { setQ(e.target.value); setShow(PAGE); }} placeholder="Search all cells" className="field ps-9" /></label>
+        <select className="field w-44" value={colQ.col} onChange={(e) => setColQ({ ...colQ, col: +e.target.value })} aria-label="Filter column"><option value={-1}>Filter a column…</option>{data.head.map((h, i) => <option key={i} value={i}>{h}</option>)}</select>
+        {colQ.col >= 0 && <input value={colQ.v} onChange={(e) => setColQ({ ...colQ, v: e.target.value })} placeholder={numCol(colQ.col) ? "e.g. > 1000000" : "contains…"} className="field w-44" />}
+      </div>
+
+      <div className="card overflow-auto p-0" style={{ maxHeight: 560 }}>
+        <table className="w-full border-collapse text-[14px]">
+          <thead className="sticky top-0 z-10 bg-surface">
+            <tr>
+              <th className="w-10 border-b border-line p-2 text-[12px] text-muted">#</th>
+              {data.head.map((h, c) => (
+                <th key={c} className={`group border-b border-line p-0 text-left ${focus === c ? "bg-surface-2" : ""}`}>
+                  <div className="flex items-center gap-1 px-2 py-1.5">
+                    <input value={h} onChange={(e) => renameCol(c, e.target.value)} onFocus={() => setFocus(c)} aria-label={`Column ${c + 1} name`} className="min-w-[80px] flex-1 bg-transparent font-semibold outline-none" />
+                    <span className="text-[11px] font-normal text-muted">{types[c]}</span>
+                    <button type="button" className="icon-btn h-6 w-6" aria-label={`Sort by ${h}`} onClick={() => setSort(sort?.col === c ? (sort.dir === 1 ? { col: c, dir: -1 } : null) : { col: c, dir: 1 })}>{sort?.col === c ? (sort.dir === 1 ? <ArrowUp size={13} /> : <ArrowDown size={13} />) : <ArrowUp size={13} className="opacity-30" />}</button>
+                    <button type="button" className="icon-btn h-6 w-6 opacity-0 group-hover:opacity-100 focus:opacity-100" aria-label={`Delete column ${h}`} onClick={() => dropCol(c)}><X size={13} /></button>
+                  </div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="tabular">
+            {view.slice(0, show).map((r) => (
+              <tr key={r} className="group border-b border-line/70 hover:bg-surface-2/60">
+                <td className="p-2 text-center text-[12px] text-muted"><span className="group-hover:hidden">{r + 1}</span><button type="button" className="hidden text-[#b91c1c] group-hover:inline" aria-label={`Delete row ${r + 1}`} onClick={() => delRow(r)}><Trash2 size={13} /></button></td>
+                {data.head.map((_, c) => (
+                  <td key={c} className={`max-w-[320px] px-2 py-1.5 ${numCol(c) ? "text-right" : ""}`} onDoubleClick={() => setEdit({ r, c })}>
+                    {edit?.r === r && edit.c === c
+                      ? <input autoFocus defaultValue={data.rows[r][c]} onBlur={(e) => { setCell(r, c, e.target.value); setEdit(null); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setEdit(null); }} className="field h-8 w-full px-2" />
+                      : <span className="block truncate" title={data.rows[r][c]}>{data.rows[r][c]}</span>}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {view.length > show && <div className="p-3 text-center"><button type="button" className="btn" onClick={() => setShow(show + PAGE * 5)}>Show more ({(view.length - show).toLocaleString()} left)</button></div>}
+        {!view.length && <div className="p-6 text-center text-muted">No rows match.</div>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-[14px]">
+        <button type="button" className="btn" onClick={addRow}><Plus size={16} />Add row</button>
+        {actions.map(([label, f]) => <button key={label} type="button" className="pill h-9 px-3" onClick={f}>{label}</button>)}
+        <span className="text-muted">Double-click a cell to edit it.</span>
+      </div>
+      {msg && <p role="status" className="text-[14px] text-muted">{msg}</p>}
+
+      {data.head.length > 0 && (
+        <section className="grid gap-4 md:grid-cols-2">
+          <div className="card grid content-start gap-3 p-4">
+            <label className="flex items-center gap-2 text-[13px] font-medium text-muted">Column profile
+              <select className="field h-8 w-auto py-0" value={focus} onChange={(e) => setFocus(+e.target.value)}>{data.head.map((h, i) => <option key={i} value={i}>{h}</option>)}</select>
+            </label>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[14px] tabular">
+              {([["Type", types[focus]], ["Filled", profile.filled.toLocaleString()], ["Empty", profile.empty.toLocaleString()], ["Unique values", profile.unique.toLocaleString()],
+                ...(profile.st ? [["Sum", fmt(profile.st.sum)], ["Mean", fmt(profile.st.mean)], ["Median", fmt(profile.st.median)], ["Min", fmt(profile.st.min)], ["Max", fmt(profile.st.max)], ["Std. deviation", fmt(profile.st.sd)]] : [])] as [string, string][]).map(([k, v]) => (
+                <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="font-medium">{v}</dd></div>
+              ))}
+            </dl>
+          </div>
+          <div className="card grid content-start gap-2 p-4">
+            <div className="text-[13px] font-medium text-muted">Most common values</div>
+            {profile.top.map(([v, n]) => (
+              <button key={v} type="button" onClick={() => setColQ({ col: focus, v })} className="grid grid-cols-[1fr_auto] items-center gap-3 text-left text-[14px]" title="Filter to this value">
+                <span className="relative overflow-hidden rounded-md px-2 py-1"><span className="absolute inset-y-0 start-0 bg-surface-2" style={{ width: `${(n / profile.max) * 100}%` }} /><span className="relative block truncate">{v}</span></span>
+                <span className="tabular text-muted">{n}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div className="card flex flex-wrap items-center gap-2 p-3">
+        <span className="me-2 text-[14px] font-medium">Export{view.length !== data.rows.length ? " (filtered rows)" : ""}</span>
+        {(["csv", "tsv", "json", "md", "sql"] as const).map((k) => <button key={k} type="button" className="btn" onClick={() => exportAs(k, true)}><Download size={16} />{k === "md" ? "Markdown" : k.toUpperCase()}</button>)}
+      </div>
+    </div>
+  );
+}

@@ -22,19 +22,26 @@ import { LandingPage, landingText } from "@/components/LandingPage";
 import { Words } from "@/components/Motion";
 import { Wash } from "@/components/Decor";
 import { Sparkle } from "@/components/Studio";
+import { KIT, FAMILIES, kitBySlug, familyBySlug } from "@/lib/kit";
+import { KitToolPage, FamilyPage } from "@/components/kit/KitPages";
 
 // Tools and intent pages at their slugs in each language; the old English
 // slugs are redirects (scripts/static-extras.mjs, src/proxy.server.ts).
 export function generateStaticParams() {
   const slugs = [...TOOLS.map((t) => t.slug), ...INTENTS.map((i) => i.slug), ...LANDINGS.map((l) => l.slug), ...INFO];
-  return LOCALE_CODES.flatMap((lang) => slugs.map((slug) => ({ lang, slug: localSlug(slug, lang) })));
+  // The kit (src/lib/kit) is written in English and lives under /en only.
+  const kit = [...KIT.map((t) => t.slug), ...FAMILIES.map((f) => f.slug)].map((slug) => ({ lang: "en", slug }));
+  return [...LOCALE_CODES.flatMap((lang) => slugs.map((slug) => ({ lang, slug: localSlug(slug, lang) }))), ...kit];
 }
 
 // What /{lang}/{slug} shows, by the page's English slug.
 function pageOf(lang: Locale, slug: string) {
   const en = englishSlug(slug, lang);
   if (!en) return {};
-  return { en, tool: toolBySlug(en), intent: intentBySlug(en), landing: landingBySlug(en), info: (INFO as readonly string[]).includes(en) ? (en as Info) : undefined };
+  return {
+    en, tool: toolBySlug(en), intent: intentBySlug(en), landing: landingBySlug(en), info: (INFO as readonly string[]).includes(en) ? (en as Info) : undefined,
+    kit: kitBySlug(en), family: familyBySlug(en),
+  };
 }
 
 function infoTitle(slug: Info, t: Dict) {
@@ -56,7 +63,12 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/[slug]">):
   const { lang, slug } = await params;
   if (!hasLocale(lang)) return {};
   const t = await getDictionary(lang);
-  const { en, tool, intent, landing, info } = pageOf(lang, slug);
+  const { en, tool, intent, landing, info, kit, family } = pageOf(lang, slug);
+  if (kit || family) {
+    const title = kit ? `${kit.name}: free, private, no upload` : `${family!.name} tools: free, in your browser`;
+    const description = kit ? `${kit.desc}. Runs in your browser; nothing is uploaded.` : family!.blurb;
+    return { title, description, alternates: { canonical: `/en/${en}` }, openGraph: { title, description, url: `/en/${en}` } };
+  }
   if (tool) {
     // Tools without their own search title and description use their name and summary.
     const title = toolText(t, tool, "title") || t[`tool.${tool.id}.name` as DictKey];
@@ -101,8 +113,10 @@ async function SlugContent({ params }: { params: PageProps<"/[lang]/[slug]">["pa
   const moved = movedTo(slug, lang);
   if (moved) permanentRedirect(moved);
   const t = await getDictionary(lang);
-  const { tool, intent, landing, info } = pageOf(lang, slug);
+  const { tool, intent, landing, info, kit, family } = pageOf(lang, slug);
   if (tool) return <ToolPage tool={tool} t={t} lang={lang} />;
+  if (kit) return <KitToolPage tool={kit} t={t} lang={lang} />;
+  if (family) return <FamilyPage fam={family} t={t} lang={lang} />;
   if (intent) return <IntentPage intent={intent} t={t} lang={lang} />;
   if (landing) return <LandingPage intent={landing} t={t} lang={lang} />;
   if (info) return <InfoPage slug={info} t={t} lang={lang} />;

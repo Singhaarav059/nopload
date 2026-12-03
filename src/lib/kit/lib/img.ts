@@ -1,0 +1,128 @@
+// Canvas helpers for the image tools: decode anything the PDF tools can
+// (HEIC, TIFF, SVG, EXIF-rotated JPEG), draw, and encode with the best
+// encoder we have (MozJPEG for JPEG).
+
+import { loadImage } from "../../pdf/images";
+
+export type Fmt = "png" | "jpeg" | "webp" | "avif" | "gif" | "bmp" | "ico" | "same";
+export type Cv = OffscreenCanvas;
+export type G = OffscreenCanvasRenderingContext2D;
+
+export const canvas = (w: number, h: number): Cv => new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
+export const ctx = (c: Cv) => c.getContext("2d", { willReadFrequently: true }) as G;
+
+export async function decode(file: Blob): Promise<ImageBitmap> {
+  try { return await loadImage(file); }
+  catch { return await createImageBitmap(file, { imageOrientation: "from-image" }); }
+}
+
+export function draw(src: CanvasImageSource & { width: number; height: number }, w = src.width, h = src.height): Cv {
+  const c = canvas(w, h), g = ctx(c);
+  g.imageSmoothingQuality = "high";
+  g.drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+
+// Downscale in halving steps: much sharper than one big jump.
+export function resample(src: CanvasImageSource & { width: number; height: number }, w: number, h: number): Cv {
+  let cur: CanvasImageSource & { width: number; height: number } = src;
+  let cw = src.width, ch = src.height;
+  while (cw / 2 >= w && ch / 2 >= h) { cw = Math.round(cw / 2); ch = Math.round(ch / 2); cur = draw(cur, cw, ch); }
+  return draw(cur, w, h);
+}
+
+export const extOf = (f: Fmt, name = "") => (f === "same" ? (name.match(/\.(\w+)$/)?.[1]?.toLowerCase().replace("jpeg", "jpg") ?? "png") : f === "jpeg" ? "jpg" : f);
+export const rename = (name: string, ext: string, suffix = "") => `${name.replace(/\.[^.]+$/, "")}${suffix}.${ext}`;
+export const mimeOf = (name: string): Fmt => { const e = name.toLowerCase().match(/\.(\w+)$/)?.[1] ?? ""; return e === "jpg" || e === "jpeg" ? "jpeg" : e === "webp" ? "webp" : e === "avif" ? "avif" : e === "gif" ? "gif" : e === "bmp" ? "bmp" : "png"; };
+
+function bmp(c: Cv): Blob {
+  const { width: w, height: h } = c, d = ctx(c).getImageData(0, 0, w, h).data;
+  const row = Math.ceil((w * 3) / 4) * 4, size = 54 + row * h, b = new DataView(new ArrayBuffer(size));
+  b.setUint16(0, 0x424d); b.setUint32(2, size, true); b.setUint32(10, 54, true); b.setUint32(14, 40, true);
+  b.setInt32(18, w, true); b.setInt32(22, h, true); b.setUint16(26, 1, true); b.setUint16(28, 24, true); b.setUint32(34, row * h, true);
+  b.setInt32(38, 2835, true); b.setInt32(42, 2835, true);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = ((h - 1 - y) * w + x) * 4, t = 54 + y * row + x * 3; b.setUint8(t, d[s + 2]); b.setUint8(t + 1, d[s + 1]); b.setUint8(t + 2, d[s]); }
+  return new Blob([b.buffer], { type: "image/bmp" });
+}
+
+// An .ico holding PNGs of each size (Vista+ and every browser read these).
+export async function ico(src: CanvasImageSource & { width: number; height: number }, sizes: number[]): Promise<Blob> {
+  const pngs = await Promise.all(sizes.map(async (s) => new Uint8Array(await (await resample(src, s, s).convertToBlob({ type: "image/png" })).arrayBuffer())));
+  const head = new DataView(new ArrayBuffer(6 + 16 * sizes.length));
+  head.setUint16(2, 1, true); head.setUint16(4, sizes.length, true);
+  let off = 6 + 16 * sizes.length;
+  sizes.forEach((s, i) => { const o = 6 + i * 16; head.setUint8(o, s >= 256 ? 0 : s); head.setUint8(o + 1, s >= 256 ? 0 : s); head.setUint16(o + 4, 1, true); head.setUint16(o + 6, 32, true); head.setUint32(o + 8, pngs[i].length, true); head.setUint32(o + 12, off, true); off += pngs[i].length; });
+  return new Blob([head.buffer, ...pngs.map((p) => p as BlobPart)], { type: "image/x-icon" });
+}
+
+export async function encode(c: Cv, fmt: Fmt, quality = 0.9, mozjpeg = true): Promise<Blob> {
+  if (fmt === "bmp") return bmp(c);
+  if (fmt === "ico") return ico(c, [16, 32, 48].filter((s) => s <= Math.max(c.width, c.height)).concat(Math.max(c.width, c.height) >= 64 ? [64] : []));
+  if (fmt === "gif") { const { encodeGif } = await import("./gif"); return encodeGif([{ data: ctx(c).getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height, delay: 0 }], { dither: true }); }
+  if (fmt === "jpeg") {
+    // JPEG has no transparency: put it on white first.
+    const flat = canvas(c.width, c.height), g = ctx(flat);
+    g.fillStyle = "#fff"; g.fillRect(0, 0, flat.width, flat.height); g.drawImage(c, 0, 0);
+    if (mozjpeg) {
+      try {
+        const { encodeJpeg } = await import("../../pdf/jpeg");
+        const d = g.getImageData(0, 0, flat.width, flat.height).data, rgb = new Uint8Array(flat.width * flat.height * 3);
+        for (let i = 0, j = 0; i < d.length; i += 4, j += 3) { rgb[j] = d[i]; rgb[j + 1] = d[i + 1]; rgb[j + 2] = d[i + 2]; }
+        return new Blob([(await encodeJpeg({ w: flat.width, h: flat.height, ch: 3, data: rgb }, Math.round(quality * 100))) as BlobPart], { type: "image/jpeg" });
+      } catch { /* fall back to the browser's encoder */ }
+    }
+    return flat.convertToBlob({ type: "image/jpeg", quality });
+  }
+  const type = `image/${fmt === "same" ? "png" : fmt}`;
+  const b = await c.convertToBlob({ type, quality });
+  if (b.type !== type) throw new Error(`This browser can't save ${fmt.toUpperCase()} images. Try PNG, JPG or WebP.`);
+  return b;
+}
+
+// Encode to stay under a byte budget: binary search on quality, then scale.
+export async function encodeUnder(c: Cv, fmt: "jpeg" | "webp", maxBytes: number): Promise<{ blob: Blob; quality: number; scale: number }> {
+  let cur = c, scale = 1;
+  for (let round = 0; round < 6; round++) {
+    let lo = 0.05, hi = 0.95, best: Blob | null = null, bq = 0;
+    for (let i = 0; i < 7; i++) { const q = (lo + hi) / 2, b = await encode(cur, fmt, q); if (b.size <= maxBytes) { best = b; bq = q; lo = q; } else hi = q; }
+    if (best) return { blob: best, quality: bq, scale };
+    scale *= 0.8; cur = resample(c, c.width * scale, c.height * scale);
+  }
+  return { blob: await encode(cur, fmt, 0.05), quality: 0.05, scale };
+}
+
+export const pixels = (c: Cv) => ctx(c).getImageData(0, 0, c.width, c.height);
+export const put = (c: Cv, d: ImageData) => { ctx(c).putImageData(d, 0, 0); return c; };
+
+// 3×3 convolution (sharpen, edge, emboss).
+export function convolve(c: Cv, k: number[], amount = 1): Cv {
+  const src = pixels(c), out = new ImageData(c.width, c.height), s = src.data, o = out.data, w = c.width, h = c.height;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    for (let ch = 0; ch < 3; ch++) {
+      let v = 0;
+      for (let ky = -1; ky <= 1; ky++) for (let kx = -1; kx <= 1; kx++) { const xx = Math.min(w - 1, Math.max(0, x + kx)), yy = Math.min(h - 1, Math.max(0, y + ky)); v += s[(yy * w + xx) * 4 + ch] * k[(ky + 1) * 3 + kx + 1]; }
+      o[i + ch] = s[i + ch] + (v - s[i + ch]) * amount;
+    }
+    o[i + 3] = s[i + 3];
+  }
+  return put(canvas(w, h), out);
+}
+
+export function roundRect(g: G, x: number, y: number, w: number, h: number, r: number) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+
+// Word-wrap text to a width; returns lines.
+export function wrap(g: G, text: string, max: number): string[] {
+  const out: string[] = [];
+  for (const para of text.split("\n")) {
+    let line = "";
+    for (const w of para.split(/\s+/)) { const t = line ? `${line} ${w}` : w; if (g.measureText(t).width > max && line) { out.push(line); line = w; } else line = t; }
+    out.push(line);
+  }
+  return out;
+}
+
+export const hexRgb = (h: string) => { const m = h.replace("#", "").match(/^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i); return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [0, 0, 0]; };

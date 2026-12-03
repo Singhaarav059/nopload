@@ -1,0 +1,130 @@
+// The everyday toolkit beside the PDF tools: images, text, data, developer,
+// design, files, utilities, business, social, security and media. Each tool
+// is one small declaration; components/kit/KitWorkspace.tsx runs any of them.
+// Everything here runs in the browser tab. Nothing is uploaded.
+
+export type FamilyId =
+  | "images" | "pdf" | "data" | "developer" | "text" | "design"
+  | "files" | "utilities" | "business" | "social" | "security" | "media";
+
+// One family's colour, borrowed from the PDF families' tints (globals.css).
+export const FAMILY_TINT: Record<FamilyId, string> = {
+  images: "convertTo", pdf: "edit", data: "convertFrom", developer: "edit", text: "organize", design: "convertTo",
+  files: "optimize", utilities: "organize", business: "optimize", social: "security", security: "security", media: "convertFrom",
+};
+
+export type Opt =
+  | { key: string; label: string; type: "text"; default: string; placeholder?: string; when?: When }
+  | { key: string; label: string; type: "textarea"; default: string; placeholder?: string; rows?: number; when?: When }
+  | { key: string; label: string; type: "number"; default: number; min?: number; max?: number; step?: number; unit?: string; when?: When }
+  | { key: string; label: string; type: "range"; default: number; min: number; max: number; step?: number; unit?: string; when?: When }
+  | { key: string; label: string; type: "select"; default: string; choices: (string | [string, string])[]; when?: When }
+  | { key: string; label: string; type: "toggle"; default: boolean; when?: When }
+  | { key: string; label: string; type: "color"; default: string; when?: When }
+  | { key: string; label: string; type: "date"; default: string; when?: When }
+  | { key: string; label: string; type: "datetime"; default: string; when?: When };
+
+// Show an option only while another holds one of these values.
+export type When = { key: string; is: (string | boolean)[] };
+
+export type Vals = Record<string, string | number | boolean>;
+
+// What a tool hands back. The workspace knows how to show each.
+export type Out =
+  | string
+  | { text: string; lang?: string; name?: string }
+  | { stats: [string, string | number][]; note?: string }
+  | { table: { head: string[]; rows: (string | number)[][] }; csv?: boolean }
+  | { html: string; name?: string } // shown in a sandboxed frame, scripts off
+  | { css: string; preview: string; inner?: string } // a live preview element styled by `preview`
+  | { svg: string; name?: string }
+  | { swatches: string[] }
+  | { image: Blob; name: string; note?: string }
+  | { audio: Blob; name: string; note?: string }
+  | { video: Blob; name: string; note?: string }
+  | { pdf: Blob; name: string; note?: string }
+  | { files: { name: string; blob: Blob }[]; zip?: string; note?: string }
+  | { error: string }
+  | { parts: Out[] };
+
+export type Ctx = {
+  text: string; // the main text field
+  text2: string; // the second field (diff, compare)
+  files: File[];
+  o: Vals;
+  // Draw progress while a long job runs.
+  progress: (p: number) => void;
+};
+
+export type Input =
+  | "text" // one text field
+  | "two" // two text fields side by side
+  | "none" // only options (calculators, generators)
+  | "file" // one file
+  | "files"; // several files
+
+export type KitTool = {
+  slug: string;
+  family: FamilyId;
+  name: string;
+  desc: string;
+  keywords?: string;
+  input: Input;
+  accept?: string; // for file inputs: "image/*", ".csv,.tsv", …
+  opts?: Opt[];
+  sample?: string; // shown in an empty text field, ready to try
+  sample2?: string;
+  // Recompute while typing (cheap tools). Off: a button runs it.
+  live?: boolean;
+  run?: (c: Ctx) => Out | Promise<Out>;
+  // A purpose-built screen instead of the generic one (components/kit/custom).
+  custom?: string;
+  featured?: boolean;
+  // A PDF tool elsewhere on the site that does this better: the page points there.
+  pdfTool?: string;
+};
+
+export type Family = { id: FamilyId; name: string; blurb: string; slug: string };
+
+export const FAMILIES: Family[] = [
+  { id: "images", name: "Images", blurb: "Edit, convert, compress and transform images.", slug: "image-tools" },
+  { id: "pdf", name: "PDF extras", blurb: "Inspect, count, view and convert PDFs, beside the main PDF tools.", slug: "pdf-extras" },
+  { id: "data", name: "Data", blurb: "Explore, clean, chart and convert CSV and JSON.", slug: "data-tools" },
+  { id: "developer", name: "Developer", blurb: "Formatters, encoders, generators and references.", slug: "developer-tools" },
+  { id: "text", name: "Text", blurb: "Write, clean, count and transform text.", slug: "text-tools" },
+  { id: "design", name: "Design", blurb: "Colour, gradients, CSS effects, SVG and type.", slug: "design-tools" },
+  { id: "files", name: "Files", blurb: "Inspect, zip, hash, rename and compare files.", slug: "file-tools" },
+  { id: "utilities", name: "Utilities", blurb: "Unit converters, calculators, QR codes and timers.", slug: "utility-tools" },
+  { id: "business", name: "Business", blurb: "Invoices, receipts and the numbers behind a business.", slug: "business-tools" },
+  { id: "social", name: "Social", blurb: "Post images, captions and character limits.", slug: "social-media-tools" },
+  { id: "security", name: "Security", blurb: "Passwords, keys, hashing and encryption, all local.", slug: "security-tools" },
+  { id: "media", name: "Media", blurb: "Audio and video: trim, convert, record and generate.", slug: "media-tools" },
+];
+
+// Small helpers for tool code.
+export const lines = (s: string) => s.split(/\r?\n/);
+export const num = (v: unknown, d = 0) => {
+  const n = typeof v === "number" ? v : parseFloat(String(v));
+  return Number.isFinite(n) ? n : d;
+};
+export const fmt = (n: number, digits = 2) =>
+  Number.isFinite(n) ? n.toLocaleString("en-US", { maximumFractionDigits: digits }) : "—";
+export const money = (n: number, cur = "") => (cur ? cur + " " : "") + fmt(n, 2);
+export const bytes = (n: number) => {
+  if (!Number.isFinite(n)) return "—";
+  const u = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return `${i ? n.toFixed(n < 10 ? 2 : 1) : n} ${u[i]}`;
+};
+export const sel = (key: string, label: string, choices: (string | [string, string])[], def?: string): Opt =>
+  ({ key, label, type: "select", choices, default: def ?? (Array.isArray(choices[0]) ? choices[0][0] : choices[0]) });
+export const tog = (key: string, label: string, def = false): Opt => ({ key, label, type: "toggle", default: def });
+export const nm = (key: string, label: string, def: number, min?: number, max?: number, step?: number, unit?: string): Opt =>
+  ({ key, label, type: "number", default: def, min, max, step, unit });
+export const rg = (key: string, label: string, def: number, min: number, max: number, step = 1, unit?: string): Opt =>
+  ({ key, label, type: "range", default: def, min, max, step, unit });
+export const tx = (key: string, label: string, def = "", placeholder?: string): Opt => ({ key, label, type: "text", default: def, placeholder });
+export const ta = (key: string, label: string, def = "", rows = 4): Opt => ({ key, label, type: "textarea", default: def, rows });
+export const col = (key: string, label: string, def: string): Opt => ({ key, label, type: "color", default: def });
+export const blobText = (s: string, type = "text/plain") => new Blob([s], { type: `${type};charset=utf-8` });

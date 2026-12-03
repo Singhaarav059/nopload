@@ -36,16 +36,21 @@ for (const block of readFileSync(join(out, "_headers"), "utf8").split(/\n\s*\n/)
 }
 
 const redirectFile = join(out, "_redirects");
-const redirects = existsSync(redirectFile)
-  ? readFileSync(redirectFile, "utf8").split("\n").filter(Boolean).map((line) => {
-      const [from, to, status = "301"] = line.trim().split(/\s+/);
-      return { src: `^${escape(from)}/?$`, headers: { Location: to }, status: Number(status) };
-    })
-  : [];
+// ":name" in a rule is one path segment, reused in the target; status 200 is a
+// rewrite (the target's file at the requested address), not a redirect.
+const redirects = [], rewrites = [];
+for (const line of existsSync(redirectFile) ? readFileSync(redirectFile, "utf8").split("\n").filter(Boolean) : []) {
+  const [from, to, status = "301"] = line.trim().split(/\s+/);
+  const src = `^${escape(from).replace(/:([a-z]+)/gi, "(?<$1>[^/]+)")}`;
+  const dest = to.replace(/:([a-z]+)/gi, "$$$1");
+  if (status === "200") rewrites.push({ src: `${src}$`, dest });
+  else redirects.push({ src: `${src}/?$`, headers: { Location: dest }, status: Number(status) });
+}
 
 const routes = [
   ...redirects,
   ...headerRoutes,
+  ...rewrites,
   { handle: "filesystem" },
   // /en → /en.html, /en/merge-pdf/ → /en/merge-pdf.html
   { src: "^/(.+?)/?$", dest: "/$1.html", check: true },

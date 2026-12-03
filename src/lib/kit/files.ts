@@ -1,0 +1,216 @@
+import { type KitTool, fmt, sel, tog, nm, tx, bytes } from "./types";
+import { md5, crc32, hex } from "./lib/hash";
+import { chart } from "./lib/chart";
+
+const f = (x: Omit<KitTool, "family" | "input"> & Partial<Pick<KitTool, "input">>): KitTool => ({ family: "files", input: "files", ...x });
+const sha256 = async (b: Uint8Array) => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", b as BufferSource)));
+
+// What a file really is, from its first bytes (not its name).
+export function sniff(b: Uint8Array, name = ""): { type: string; mime: string; ext: string } {
+  const at = (o: number, ...xs: number[]) => xs.every((x, i) => b[o + i] === x);
+  const s = (o: number, len: number) => String.fromCharCode(...b.subarray(o, o + len));
+  if (at(0, 0x25, 0x50, 0x44, 0x46)) return { type: `PDF document (version ${s(5, 3)})`, mime: "application/pdf", ext: "pdf" };
+  if (at(0, 0x89, 0x50, 0x4e, 0x47)) return { type: "PNG image", mime: "image/png", ext: "png" };
+  if (at(0, 0xff, 0xd8, 0xff)) return { type: "JPEG image", mime: "image/jpeg", ext: "jpg" };
+  if (s(0, 4) === "GIF8") return { type: "GIF image", mime: "image/gif", ext: "gif" };
+  if (s(0, 4) === "RIFF") { const k = s(8, 4); return k === "WEBP" ? { type: "WebP image", mime: "image/webp", ext: "webp" } : k === "WAVE" ? { type: "WAV audio", mime: "audio/wav", ext: "wav" } : k === "AVI " ? { type: "AVI video", mime: "video/x-msvideo", ext: "avi" } : { type: `RIFF (${k})`, mime: "application/octet-stream", ext: "riff" }; }
+  if (s(4, 4) === "ftyp") {
+    const brand = s(8, 4);
+    if (/avif|avis/.test(brand)) return { type: "AVIF image", mime: "image/avif", ext: "avif" };
+    if (/heic|heix|mif1|msf1|heim|heis|hevc/.test(brand)) return { type: "HEIC/HEIF image", mime: "image/heic", ext: "heic" };
+    if (/qt {2}/.test(brand)) return { type: "QuickTime video", mime: "video/quicktime", ext: "mov" };
+    if (/M4A |M4B /.test(brand)) return { type: "M4A audio", mime: "audio/mp4", ext: "m4a" };
+    if (/3gp/.test(brand)) return { type: "3GP video", mime: "video/3gpp", ext: "3gp" };
+    return { type: `MP4 video (${brand.trim()})`, mime: "video/mp4", ext: "mp4" };
+  }
+  if (at(0, 0x50, 0x4b, 0x03, 0x04) || at(0, 0x50, 0x4b, 0x05, 0x06)) {
+    const head = s(0, Math.min(b.length, 4000));
+    if (head.includes("word/")) return { type: "Word document (DOCX)", mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ext: "docx" };
+    if (head.includes("xl/")) return { type: "Excel workbook (XLSX)", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ext: "xlsx" };
+    if (head.includes("ppt/")) return { type: "PowerPoint (PPTX)", mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", ext: "pptx" };
+    if (head.includes("mimetypeapplication/epub")) return { type: "EPUB e-book", mime: "application/epub+zip", ext: "epub" };
+    if (head.includes("mimetypeapplication/vnd.oasis.opendocument.text")) return { type: "OpenDocument text (ODT)", mime: "application/vnd.oasis.opendocument.text", ext: "odt" };
+    if (head.includes("AndroidManifest.xml")) return { type: "Android app (APK)", mime: "application/vnd.android.package-archive", ext: "apk" };
+    if (head.includes("META-INF/MANIFEST.MF")) return { type: "Java archive (JAR)", mime: "application/java-archive", ext: "jar" };
+    return { type: "ZIP archive", mime: "application/zip", ext: "zip" };
+  }
+  if (at(0, 0x1f, 0x8b)) return { type: "GZIP archive", mime: "application/gzip", ext: "gz" };
+  if (at(0, 0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c)) return { type: "7-Zip archive", mime: "application/x-7z-compressed", ext: "7z" };
+  if (s(0, 4) === "Rar!") return { type: "RAR archive", mime: "application/vnd.rar", ext: "rar" };
+  if (s(0, 3) === "BZh") return { type: "BZIP2 archive", mime: "application/x-bzip2", ext: "bz2" };
+  if (at(0, 0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00)) return { type: "XZ archive", mime: "application/x-xz", ext: "xz" };
+  if (b.length > 262 && s(257, 5) === "ustar") return { type: "TAR archive", mime: "application/x-tar", ext: "tar" };
+  if (s(0, 3) === "ID3" || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) return { type: "MP3 audio", mime: "audio/mpeg", ext: "mp3" };
+  if (s(0, 4) === "OggS") return { type: "Ogg audio/video", mime: "audio/ogg", ext: "ogg" };
+  if (s(0, 4) === "fLaC") return { type: "FLAC audio", mime: "audio/flac", ext: "flac" };
+  if (s(0, 4) === "MThd") return { type: "MIDI", mime: "audio/midi", ext: "mid" };
+  if (at(0, 0x1a, 0x45, 0xdf, 0xa3)) return s(0, 64).includes("webm") ? { type: "WebM video", mime: "video/webm", ext: "webm" } : { type: "Matroska video (MKV)", mime: "video/x-matroska", ext: "mkv" };
+  if (s(0, 2) === "MZ") return { type: "Windows program (EXE/DLL)", mime: "application/vnd.microsoft.portable-executable", ext: "exe" };
+  if (at(0, 0x7f, 0x45, 0x4c, 0x46)) return { type: "Linux program (ELF)", mime: "application/x-elf", ext: "elf" };
+  if (at(0, 0xcf, 0xfa, 0xed, 0xfe) || at(0, 0xca, 0xfe, 0xba, 0xbe) && b[7] < 20) return { type: "macOS program (Mach-O)", mime: "application/x-mach-binary", ext: "macho" };
+  if (at(0, 0xca, 0xfe, 0xba, 0xbe)) return { type: "Java class file", mime: "application/java-vm", ext: "class" };
+  if (at(0, 0x00, 0x61, 0x73, 0x6d)) return { type: "WebAssembly module", mime: "application/wasm", ext: "wasm" };
+  if (s(0, 15) === "SQLite format 3") return { type: "SQLite database", mime: "application/vnd.sqlite3", ext: "sqlite" };
+  if (s(0, 4) === "wOFF") return { type: "WOFF font", mime: "font/woff", ext: "woff" };
+  if (s(0, 4) === "wOF2") return { type: "WOFF2 font", mime: "font/woff2", ext: "woff2" };
+  if (at(0, 0, 1, 0, 0) || s(0, 4) === "true") return { type: "TrueType font", mime: "font/ttf", ext: "ttf" };
+  if (s(0, 4) === "OTTO") return { type: "OpenType font", mime: "font/otf", ext: "otf" };
+  if (s(0, 2) === "BM") return { type: "BMP image", mime: "image/bmp", ext: "bmp" };
+  if (at(0, 0, 0, 1, 0)) return { type: "Windows icon (ICO)", mime: "image/x-icon", ext: "ico" };
+  if (s(0, 4) === "II*\0" || s(0, 4) === "MM\0*") return { type: "TIFF image", mime: "image/tiff", ext: "tif" };
+  if (s(0, 4) === "8BPS") return { type: "Photoshop document (PSD)", mime: "image/vnd.adobe.photoshop", ext: "psd" };
+  if (s(0, 5) === "{\\rtf") return { type: "Rich Text (RTF)", mime: "application/rtf", ext: "rtf" };
+  if (s(0, 4) === "%!PS") return { type: "PostScript", mime: "application/postscript", ext: "ps" };
+  if (at(0, 0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1)) return { type: "Old Office document (DOC/XLS/PPT/MSG)", mime: "application/x-ole-storage", ext: /\.(doc|xls|ppt|msg)$/i.exec(name)?.[1] ?? "doc" };
+  if (b.length > 0x8006 && s(0x8001, 5) === "CD001") return { type: "Disc image (ISO)", mime: "application/x-iso9660-image", ext: "iso" };
+  if (s(0, 7) === "BEGIN:V") return { type: s(0, 15).includes("VCARD") ? "Contact card (vCard)" : "Calendar (iCalendar)", mime: s(0, 15).includes("VCARD") ? "text/vcard" : "text/calendar", ext: s(0, 15).includes("VCARD") ? "vcf" : "ics" };
+  // Text: decide by content.
+  const sample = b.subarray(0, 4096);
+  const bin = sample.some((x) => x === 0) && !(sample[0] === 0xff && sample[1] === 0xfe) && !(sample[0] === 0xfe && sample[1] === 0xff);
+  if (!bin) {
+    const t = new TextDecoder().decode(sample).trimStart();
+    if (/^<svg[\s>]/i.test(t) || (/^<\?xml/.test(t) && t.includes("<svg"))) return { type: "SVG image", mime: "image/svg+xml", ext: "svg" };
+    if (/^<!doctype html|^<html/i.test(t)) return { type: "HTML page", mime: "text/html", ext: "html" };
+    if (/^<\?xml/.test(t)) return { type: "XML", mime: "application/xml", ext: "xml" };
+    if (/^[[{]/.test(t)) { try { JSON.parse(new TextDecoder().decode(b)); return { type: "JSON", mime: "application/json", ext: "json" }; } catch { /* not JSON */ } }
+    if (/^#!/.test(t)) return { type: "Script", mime: "text/x-script", ext: "sh" };
+    const firstLine = t.split("\n")[0];
+    if ((firstLine.match(/,/g)?.length ?? 0) >= 2) return { type: "CSV (comma-separated)", mime: "text/csv", ext: "csv" };
+    return { type: "Plain text", mime: "text/plain", ext: "txt" };
+  }
+  return { type: "Unknown binary", mime: "application/octet-stream", ext: "bin" };
+}
+
+const encodingOf = (b: Uint8Array) => {
+  if (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) return "UTF-8 with BOM";
+  if (b[0] === 0xff && b[1] === 0xfe) return "UTF-16 LE";
+  if (b[0] === 0xfe && b[1] === 0xff) return "UTF-16 BE";
+  try { new TextDecoder("utf-8", { fatal: true }).decode(b.subarray(0, 1 << 20)); return /[\x80-\xff]/.test(String.fromCharCode(...b.subarray(0, 4096))) ? "UTF-8" : "ASCII"; } catch { return "Not UTF-8 (Latin-1 / Windows-1252?)"; }
+};
+
+function hexDump(b: Uint8Array, start: number, len: number) {
+  const out: string[] = [];
+  for (let o = start; o < Math.min(b.length, start + len); o += 16) {
+    const row = b.subarray(o, o + 16);
+    const hx = [...row].map((x) => x.toString(16).padStart(2, "0")).join(" ").padEnd(47);
+    out.push(`${o.toString(16).padStart(8, "0")}  ${hx.slice(0, 23)} ${hx.slice(24)}  |${[...row].map((x) => (x >= 32 && x < 127 ? String.fromCharCode(x) : ".")).join("")}|`);
+  }
+  return out.join("\n");
+}
+
+type Entry = { name: string; size: number; originalSize: number; compression: number };
+async function listZip(file: File): Promise<Entry[]> {
+  const { unzipSync } = await import("fflate");
+  const list: Entry[] = [];
+  unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: (e) => { list.push({ name: e.name, size: e.size, originalSize: e.originalSize, compression: e.compression }); return false; } });
+  return list;
+}
+
+const caseFn = (s: string, k: string) => (k === "lower" ? s.toLowerCase() : k === "upper" ? s.toUpperCase() : k === "kebab" ? s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") : k === "snake" ? s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") : k === "title" ? s.replace(/\b\w/g, (c) => c.toUpperCase()) : s);
+
+export const FILE_TOOLS: KitTool[] = [
+  f({ slug: "file-inspector", name: "File Inspector", desc: "What a file really is: type from its bytes, size, dates, encoding and hashes", featured: true, run: async ({ files, progress }) => {
+    const rows: (string | number)[][] = []; let i = 0;
+    for (const file of files) {
+      const b = new Uint8Array(await file.arrayBuffer()), t = sniff(b, file.name), ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+      const mismatch = ext && t.ext !== ext && !(t.ext === "jpg" && /jpe?g|jfif/.test(ext)) && !(t.ext === "tif" && ext === "tiff") && !(t.ext === "txt" && /md|log|ini|cfg|txt|ts|js|py|css|yml|yaml|toml/.test(ext));
+      rows.push([file.name, t.type, mismatch ? `⚠ named .${ext}, looks like .${t.ext}` : "✓", bytes(file.size), new Date(file.lastModified).toLocaleString(), t.mime.startsWith("text") || /json|xml|csv|svg/.test(t.mime) ? encodingOf(b) : "—", (await sha256(b)).slice(0, 16) + "…"]);
+      progress(++i / files.length);
+    }
+    return { table: { head: ["File", "Detected type", "Extension", "Size", "Modified", "Encoding", "SHA-256"], rows } };
+  } }),
+  f({ slug: "file-type-detector", name: "File Type Detector", desc: "Identify unknown files and files with the wrong extension", run: async ({ files }) => ({ table: { head: ["File", "Really is", "MIME type", "Suggested extension"], rows: await Promise.all(files.map(async (x) => { const t = sniff(new Uint8Array(await x.slice(0, 65536).arrayBuffer()), x.name); return [x.name, t.type, t.mime, `.${t.ext}`]; })) } }) }),
+  f({ slug: "zip-creator", name: "Create ZIP", desc: "Zip files together, with compression level and size savings", featured: true, live: false, opts: [tx("name", "ZIP name", "archive"), sel("level", "Compression", [["6", "Normal"], ["9", "Maximum"], ["1", "Fast"], ["0", "Store only"]])], run: async ({ files, o, progress }) => {
+    const { zipSync } = await import("fflate");
+    const map: Record<string, [Uint8Array, { level: 0 | 1 | 6 | 9 }]> = {}, seen: Record<string, number> = {};
+    let i = 0;
+    for (const x of files) { let n = x.name; if (seen[n]) n = n.replace(/(\.[^.]*)?$/, ` (${seen[n]})$1`); seen[x.name] = (seen[x.name] ?? 0) + 1; map[n] = [new Uint8Array(await x.arrayBuffer()), { level: +o.level as 6 }]; progress(++i / files.length / 2); }
+    const zip = zipSync(map), before = files.reduce((a, x) => a + x.size, 0);
+    return { files: [{ name: `${String(o.name).replace(/\.zip$/i, "") || "archive"}.zip`, blob: new Blob([zip as BlobPart], { type: "application/zip" }) }], note: `${files.length} files · ${bytes(before)} → ${bytes(zip.length)} (${fmt((1 - zip.length / Math.max(1, before)) * 100, 1)}% smaller)` };
+  } }),
+  f({ slug: "zip-extractor", name: "Extract ZIP", desc: "Open a ZIP and save any or all of its files; nothing is uploaded", featured: true, input: "file", accept: ".zip,.docx,.xlsx,.pptx,.epub,.apk,.jar,.odt,application/zip", opts: [tx("only", "Only files matching (optional, e.g. *.jpg)", "")], run: async ({ files, o }) => {
+    const { unzipSync } = await import("fflate");
+    const pat = String(o.only).trim(), re = pat ? new RegExp(`^${pat.split("*").map((p) => p.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`, "i") : null;
+    let data: Record<string, Uint8Array>;
+    try { data = unzipSync(new Uint8Array(await files[0].arrayBuffer()), { filter: (e) => !e.name.endsWith("/") && (!re || re.test(e.name.split("/").pop() ?? "")) }); }
+    catch (e) { return { error: /encrypt/i.test(String(e)) ? "This ZIP is password-protected, which isn't supported yet." : `Couldn't read this ZIP: ${(e as Error).message}` }; }
+    const out = Object.entries(data).map(([name, b]) => ({ name, blob: new Blob([b as BlobPart]) }));
+    return out.length ? { files: out, note: `${out.length} files, ${bytes(out.reduce((a, x) => a + x.blob.size, 0))} unpacked` } : { error: "No files matched." };
+  } }),
+  f({ slug: "zip-viewer", name: "ZIP Viewer", desc: "List what's inside a ZIP without extracting: sizes, ratios, folders", input: "file", accept: ".zip,.docx,.xlsx,.pptx,.epub,.apk,.jar,application/zip", run: async ({ files }) => {
+    const list = await listZip(files[0]), fl = list.filter((e) => !e.name.endsWith("/")), total = fl.reduce((a, e) => a + e.originalSize, 0);
+    const bomb = total > files[0].size * 200 && total > 1e9;
+    return { parts: [{ stats: [["Files", fl.length], ["Folders", new Set(fl.map((e) => e.name.split("/").slice(0, -1).join("/")).filter(Boolean)).size], ["Packed", bytes(files[0].size)], ["Unpacked", bytes(total)], ["Ratio", `${fmt(total / Math.max(1, files[0].size), 1)}×`], ["Safety", bomb ? "⚠ Expands enormously: possible zip bomb" : "Looks normal"]] }, { table: { head: ["Path", "Size", "Packed", "Method"], rows: fl.map((e) => [e.name, bytes(e.originalSize), bytes(e.size), e.compression === 0 ? "Stored" : e.compression === 8 ? "Deflate" : `#${e.compression}`]) } }] };
+  } }),
+  f({ slug: "file-size-analyzer", name: "File Size Analyzer", desc: "Which files and file types take the space, as a table and chart", run: async ({ files }) => {
+    const byType: Record<string, { n: number; size: number }> = {};
+    for (const x of files) { const t = (x.name.split(".").pop() ?? "other").toLowerCase(); byType[t] ??= { n: 0, size: 0 }; byType[t].n++; byType[t].size += x.size; }
+    const types = Object.entries(byType).sort((a, b) => b[1].size - a[1].size), total = files.reduce((a, x) => a + x.size, 0);
+    return { parts: [{ stats: [["Files", files.length], ["Total", bytes(total)], ["Largest", files.length ? `${[...files].sort((a, b) => b.size - a.size)[0].name}` : "—"], ["Average", bytes(total / Math.max(1, files.length))]] }, { svg: chart("donut", types.slice(0, 8).map(([t]) => `.${t}`), [{ name: "Size", values: types.slice(0, 8).map(([, v]) => v.size) }], "Space by type"), name: "sizes.svg" }, { table: { head: ["File", "Size", "% of total"], rows: [...files].sort((a, b) => b.size - a.size).map((x) => [x.name, bytes(x.size), `${fmt((x.size / Math.max(1, total)) * 100, 1)}%`]) } }] };
+  } }),
+  f({ slug: "batch-file-renamer", name: "Batch File Renamer", desc: "Rename many files with numbering, find and replace, case and dates", featured: true, live: true, opts: [tx("pattern", "Pattern ({name} {n} {ext} {date})", "{name}-{n}"), nm("start", "Start number", 1, 0, 1e6), nm("pad", "Number digits", 3, 1, 8), tx("find", "Find", ""), tx("rep", "Replace with", ""), sel("case", "Case", [["keep", "Keep"], ["lower", "lowercase"], ["upper", "UPPERCASE"], ["kebab", "kebab-case"], ["snake", "snake_case"], ["title", "Title Case"]]), sel("sort", "Order", [["given", "As added"], ["name", "By name"], ["date", "By date modified"], ["size", "By size"]])], run: async ({ files, o }) => {
+    const list = [...files];
+    if (o.sort === "name") list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    if (o.sort === "date") list.sort((a, b) => a.lastModified - b.lastModified);
+    if (o.sort === "size") list.sort((a, b) => a.size - b.size);
+    const used = new Set<string>();
+    const named = list.map((x, i) => {
+      const dot = x.name.lastIndexOf("."), base = dot > 0 ? x.name.slice(0, dot) : x.name, ext = dot > 0 ? x.name.slice(dot + 1) : "";
+      let nb = base; if (String(o.find)) nb = nb.split(String(o.find)).join(String(o.rep));
+      const d = new Date(x.lastModified), date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      let n = String(o.pattern).replace(/\{name\}/g, nb).replace(/\{n\}/g, String(+o.start + i).padStart(+o.pad, "0")).replace(/\{date\}/g, date).replace(/\{ext\}/g, ext);
+      n = caseFn(n, String(o.case)).replace(/[\\/:*?"<>|]/g, "_");
+      let full = ext && !String(o.pattern).includes("{ext}") ? `${n}.${ext.toLowerCase()}` : n, k = 2;
+      while (used.has(full)) full = full.replace(/(\.[^.]*)?$/, `-${k++}$1`);
+      used.add(full);
+      return { from: x.name, name: full, blob: x as Blob };
+    });
+    return { parts: [{ table: { head: ["Before", "After"], rows: named.map((x) => [x.from, x.name]) } }, { files: named.map(({ name, blob }) => ({ name, blob })), zip: "renamed.zip" }] };
+  } }),
+  f({ slug: "duplicate-file-finder", name: "Duplicate File Finder", desc: "Find identical files by content (SHA-256), whatever their names", run: async ({ files, progress }) => {
+    const groups: Record<string, File[]> = {}; let i = 0;
+    for (const x of files) { const h = await sha256(new Uint8Array(await x.arrayBuffer())); (groups[h] ??= []).push(x); progress(++i / files.length); }
+    const dupes = Object.values(groups).filter((g) => g.length > 1), wasted = dupes.reduce((a, g) => a + g[0].size * (g.length - 1), 0);
+    return { parts: [{ stats: [["Files checked", files.length], ["Duplicate groups", dupes.length], ["Extra copies", dupes.reduce((a, g) => a + g.length - 1, 0)], ["Space wasted", bytes(wasted)]] }, dupes.length ? { table: { head: ["Group", "File", "Size"], rows: dupes.flatMap((g, k) => g.map((x) => [k + 1, x.name, bytes(x.size)])) } } : "No duplicates found."] };
+  } }),
+  f({ slug: "compare-two-files", name: "Compare Two Files", desc: "Are two files identical? Hashes, sizes and the first byte that differs", run: async ({ files }) => {
+    if (files.length < 2) return { error: "Add two files." };
+    const [a, b] = await Promise.all(files.slice(0, 2).map(async (x) => new Uint8Array(await x.arrayBuffer())));
+    let first = -1; const n = Math.min(a.length, b.length); for (let i = 0; i < n; i++) if (a[i] !== b[i]) { first = i; break; } if (first < 0 && a.length !== b.length) first = n;
+    let diff = 0; for (let i = 0; i < n; i++) if (a[i] !== b[i]) diff++; diff += Math.abs(a.length - b.length);
+    return { parts: [{ stats: [["Identical", first < 0 ? "Yes ✓" : "No"], ["First difference at byte", first < 0 ? "—" : `${first} (0x${first.toString(16)})`], ["Bytes that differ", fmt(diff, 0)], [files[0].name, `${bytes(a.length)} · SHA-256 ${(await sha256(a)).slice(0, 16)}…`], [files[1].name, `${bytes(b.length)} · SHA-256 ${(await sha256(b)).slice(0, 16)}…`]] }, ...(first >= 0 ? [{ text: `${files[0].name}\n${hexDump(a, Math.max(0, first - 32) & ~15, 96)}\n\n${files[1].name}\n${hexDump(b, Math.max(0, first - 32) & ~15, 96)}` }] : [])] };
+  } }),
+  f({ slug: "hex-viewer", name: "Hex Viewer", desc: "See any file's raw bytes as hex and ASCII", input: "file", opts: [nm("from", "Start at byte", 0, 0), nm("len", "Bytes to show", 4096, 16, 262144)], run: async ({ files, o }) => { const b = new Uint8Array(await files[0].slice(+o.from, +o.from + +o.len).arrayBuffer()); return { parts: [{ stats: [["File size", bytes(files[0].size)], ["Showing", `${fmt(+o.from, 0)}–${fmt(+o.from + b.length, 0)}`], ["Type", sniff(new Uint8Array(await files[0].slice(0, 65536).arrayBuffer()), files[0].name).type]] }, { text: hexDump(b, 0, b.length).replace(/^([0-9a-f]{8})/gm, (m) => (parseInt(m, 16) + +o.from).toString(16).padStart(8, "0")) }] }; } }),
+  f({ slug: "file-checksum", name: "File Checksum Calculator", desc: "MD5, SHA-1, SHA-256, SHA-512 and CRC32 for many files at once", run: async ({ files, progress }) => {
+    const rows: string[][] = []; let i = 0;
+    for (const x of files) { const b = new Uint8Array(await x.arrayBuffer()); const sha = async (al: string) => hex(new Uint8Array(await crypto.subtle.digest(al, b as BufferSource))); rows.push([x.name, md5(b), await sha("SHA-1"), await sha("SHA-256"), crc32(b)]); progress(++i / files.length); }
+    const sums = rows.map((r) => `${r[3]}  ${r[0]}`).join("\n");
+    return { parts: [{ table: { head: ["File", "MD5", "SHA-1", "SHA-256", "CRC32"], rows } }, { text: sums, name: "SHA256SUMS" }] };
+  } }),
+  f({ slug: "file-splitter", name: "File Splitter", desc: "Split a big file into parts (for email or upload limits)", input: "file", live: false, opts: [nm("mb", "Part size", 10, 0.1, 4000, 0.1, "MB")], run: async ({ files, o, progress }) => {
+    const x = files[0], size = Math.max(1024, Math.round(+o.mb * 1024 * 1024)), n = Math.ceil(x.size / size);
+    if (n > 2000) return { error: "That would make over 2,000 parts; choose a bigger part size." };
+    const out = [];
+    for (let i = 0; i < n; i++) { out.push({ name: `${x.name}.${String(i + 1).padStart(3, "0")}`, blob: x.slice(i * size, (i + 1) * size) }); progress((i + 1) / n); }
+    return { files: out, note: `${n} parts. Join them with the File Joiner, or: cat ${x.name}.* > ${x.name}` };
+  } }),
+  f({ slug: "file-joiner", name: "File Joiner", desc: "Join split parts (.001, .002… or any order) back into one file", live: false, opts: [tx("name", "Output name (empty = guess)", "")], run: async ({ files, o }) => {
+    if (!files.length) return { error: "Add the parts." };
+    const parts = [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const name = String(o.name) || parts[0].name.replace(/\.(part)?0*1$|\.\d{3}$/i, "");
+    return { files: [{ name, blob: new Blob(parts) }], note: `Joined in this order: ${parts.map((p) => p.name).join(", ")}` };
+  } }),
+  f({ slug: "text-encoding-converter", name: "Text Encoding Converter", desc: "Fix garbled text: convert Latin-1, Windows-1252, UTF-16 and more to UTF-8", featured: false, opts: [sel("from", "Read as", [["auto", "Detect"], ["utf-8", "UTF-8"], ["windows-1252", "Windows-1252 / Latin-1"], ["utf-16le", "UTF-16 LE"], ["utf-16be", "UTF-16 BE"], ["iso-8859-2", "ISO-8859-2 (Central European)"], ["windows-1251", "Windows-1251 (Cyrillic)"], ["shift_jis", "Shift-JIS"], ["gbk", "GBK (Chinese)"], ["big5", "Big5"]]), tog("bom", "Add a BOM (helps Excel open CSVs)"), sel("eol", "Line endings", [["keep", "Keep"], ["lf", "LF (Mac, Linux)"], ["crlf", "CRLF (Windows)"]])], run: async ({ files, o }) => {
+    const out = [];
+    for (const x of files) {
+      const b = new Uint8Array(await x.arrayBuffer());
+      let enc = String(o.from);
+      if (enc === "auto") { const e = encodingOf(b); enc = e.startsWith("UTF-16 LE") ? "utf-16le" : e.startsWith("UTF-16 BE") ? "utf-16be" : e.startsWith("Not UTF-8") ? "windows-1252" : "utf-8"; }
+      let t = new TextDecoder(enc).decode(b).replace(/^﻿/, "");
+      if (o.eol === "lf") t = t.replace(/\r\n?/g, "\n"); if (o.eol === "crlf") t = t.replace(/\r?\n/g, "\r\n");
+      out.push({ name: x.name, blob: new Blob([o.bom ? "﻿" : "", t], { type: "text/plain;charset=utf-8" }) });
+    }
+    return { files: out, zip: "utf8.zip", note: "Saved as UTF-8." };
+  } }),
+];
+

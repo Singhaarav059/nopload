@@ -1,0 +1,118 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Camera, Copy, ExternalLink, FileUp, Square } from "lucide-react";
+import type { KitTool } from "@/lib/kit/types";
+import { Result } from "../KitWorkspace";
+import { decode } from "@/lib/kit/lib/img";
+
+// Uses the browser's own BarcodeDetector (Chrome and Edge on Android, macOS and
+// ChromeOS; Samsung Internet; Opera). Nothing is sent anywhere.
+type Det = { detect(src: CanvasImageSource | ImageBitmap): Promise<{ rawValue: string; format: string }[]> };
+type DetCtor = { new (o?: { formats: string[] }): Det; getSupportedFormats(): Promise<string[]> };
+const Ctor = () => (typeof window !== "undefined" ? (window as unknown as { BarcodeDetector?: DetCtor }).BarcodeDetector : undefined);
+
+type Hit = { value: string; format: string; at: number };
+const FORMAT: Record<string, string> = { qr_code: "QR code", ean_13: "EAN-13", ean_8: "EAN-8", upc_a: "UPC-A", upc_e: "UPC-E", code_128: "Code 128", code_39: "Code 39", code_93: "Code 93", itf: "ITF", codabar: "Codabar", data_matrix: "Data Matrix", aztec: "Aztec", pdf417: "PDF417" };
+
+function describe(v: string): { kind: string; rows: [string, string][]; href?: string } {
+  if (/^https?:\/\//i.test(v)) return { kind: "Web link", rows: [["Address", v]], href: v };
+  if (/^WIFI:/i.test(v)) { const g = (k: string) => v.match(new RegExp(`[;:]${k}:((?:\\\\.|[^;])*)`, "i"))?.[1]?.replace(/\\(.)/g, "$1") ?? ""; return { kind: "Wi-Fi network", rows: [["Network", g("S")], ["Password", g("P")], ["Security", g("T") || "None"], ["Hidden", /H:true/i.test(v) ? "Yes" : "No"]] }; }
+  if (/^mailto:/i.test(v)) return { kind: "Email", rows: [["To", decodeURIComponent(v.slice(7).split("?")[0])]], href: v };
+  if (/^tel:/i.test(v)) return { kind: "Phone number", rows: [["Number", v.slice(4)]], href: v };
+  if (/^(smsto|sms):/i.test(v)) { const [, n, ...m] = v.split(":"); return { kind: "Text message", rows: [["To", n], ["Message", m.join(":")]] }; }
+  if (/^BEGIN:VCARD/i.test(v)) { const g = (k: string) => v.match(new RegExp(`^${k}[^:]*:(.*)$`, "im"))?.[1]?.trim() ?? ""; return { kind: "Contact card", rows: ([["Name", g("FN") || g("N").replace(/;/g, " ").trim()], ["Phone", g("TEL")], ["Email", g("EMAIL")], ["Organisation", g("ORG")], ["Website", g("URL")]] as [string, string][]).filter((r) => r[1]) }; }
+  if (/^BEGIN:VEVENT|BEGIN:VCALENDAR/i.test(v)) { const g = (k: string) => v.match(new RegExp(`^${k}[^:]*:(.*)$`, "im"))?.[1]?.trim() ?? ""; return { kind: "Calendar event", rows: ([["Title", g("SUMMARY")], ["Starts", g("DTSTART")], ["Ends", g("DTEND")], ["Where", g("LOCATION")]] as [string, string][]).filter((r) => r[1]) }; }
+  if (/^geo:/i.test(v)) { const [lat, lon] = v.slice(4).split(/[,?]/); return { kind: "Location", rows: [["Latitude", lat], ["Longitude", lon]] }; }
+  if (/^upi:\/\//i.test(v)) { const p = new URLSearchParams(v.split("?")[1] ?? ""); return { kind: "UPI payment request", rows: ([["Pay to", p.get("pn") ?? ""], ["UPI ID", p.get("pa") ?? ""], ["Amount", p.get("am") ? `${p.get("am")} ${p.get("cu") ?? "INR"}` : "Not set"], ["Note", p.get("tn") ?? ""]] as [string, string][]).filter((r) => r[1]) }; }
+  return { kind: /^\d+$/.test(v) ? "Number" : "Text", rows: [] };
+}
+
+export default function QrScanner({ tool }: { tool: KitTool }) {
+  const [supported] = useState(() => !!Ctor());
+  const [on, setOn] = useState(false);
+  const [hits, setHits] = useState<Hit[]>([]);
+  const [err, setErr] = useState("");
+  const [copied, setCopied] = useState(false);
+  const video = useRef<HTMLVideoElement>(null), stream = useRef<MediaStream | null>(null), det = useRef<Det | null>(null);
+
+  const getDet = async () => {
+    if (det.current) return det.current;
+    const C = Ctor()!; let f: string[] = ["qr_code"]; try { f = await C.getSupportedFormats(); } catch { /* default */ }
+    return (det.current = new C({ formats: f }));
+  };
+  const add = (value: string, format: string) => setHits((h) => (h[0]?.value === value ? h : [{ value, format, at: Date.now() }, ...h.filter((x) => x.value !== value)].slice(0, 20)));
+  const stop = () => { stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; if (video.current) video.current.srcObject = null; setOn(false); };
+  useEffect(() => () => stream.current?.getTracks().forEach((t) => t.stop()), []);
+
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    // Poll a few times a second; setInterval keeps working when rAF is throttled.
+    const h = setInterval(async () => {
+      const v = video.current; if (!live || !v || v.readyState < 2) return;
+      try { const r = await (await getDet()).detect(v); if (live && r[0]) { add(r[0].rawValue, r[0].format); navigator.vibrate?.(60); } } catch { /* frame not ready */ }
+    }, 250);
+    return () => { live = false; clearInterval(h); };
+  }, [on]);
+
+  async function startCam() {
+    setErr("");
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } }, audio: false });
+      stream.current = s; setOn(true);
+      requestAnimationFrame(() => { if (video.current) { video.current.srcObject = s; void video.current.play().catch(() => {}); } });
+    } catch (e) {
+      const n = (e as DOMException)?.name;
+      setErr(n === "NotAllowedError" ? "Camera permission was denied. Allow it in the address bar, or scan an image instead." : n === "NotFoundError" ? "No camera found. You can scan an image instead." : (e as Error).message);
+    }
+  }
+  async function fromFile(f?: File | null) {
+    if (!f) return;
+    setErr("");
+    try {
+      const bmp = await decode(f), r = await (await getDet()).detect(bmp); bmp.close?.();
+      if (!r.length) setErr("No code found in that image. Try a sharper or closer photo.");
+      r.forEach((x) => add(x.rawValue, x.format));
+    } catch (e) { setErr((e as Error).message || "Couldn't read that image."); }
+  }
+
+  if (!supported) return (
+    <Result tool={tool} out={{ error: "This browser has no built-in barcode reader. QR scanning works in Chrome or Edge on Android, Mac and Chromebook, and in Samsung Internet and Opera. On an iPhone, the Camera app reads QR codes directly." }} />
+  );
+
+  const last = hits[0], info = last ? describe(last.value) : null;
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap gap-2">
+        {!on ? <button type="button" className="btn btn-primary" onClick={startCam}><Camera size={16} />Scan with camera</button> : <button type="button" className="btn btn-primary" onClick={stop}><Square size={16} />Stop camera</button>}
+        <label className="btn cursor-pointer"><FileUp size={16} />Scan an image<input type="file" accept="image/*,.heic,.heif" className="sr-only" onChange={(e) => { void fromFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
+      </div>
+      {on && (
+        <div className="card relative overflow-hidden p-0">
+          <video ref={video} playsInline muted className="aspect-[4/3] max-h-[60vh] w-full bg-black object-cover" />
+          <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center"><div className="aspect-square w-[55%] max-w-[320px] rounded-[24px] border-4 border-white/90 shadow-[0_0_0_9999px_rgb(0_0_0/.35)]" /></div>
+        </div>
+      )}
+      <section aria-live="polite" className="grid gap-3">
+        {err && <Result tool={tool} out={{ error: err }} />}
+        {last && info && (
+          <div className="card grid gap-3 p-4">
+            <div className="text-[13px] font-medium text-muted">{info.kind} · {FORMAT[last.format] ?? last.format}</div>
+            <div className="break-all font-mono text-[15px]">{last.value}</div>
+            {info.rows.length > 0 && <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[14px]">{info.rows.map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="break-all font-medium">{v}</dd></div>)}</dl>}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn" onClick={() => { void navigator.clipboard?.writeText(last.value); setCopied(true); setTimeout(() => setCopied(false), 1200); }}><Copy size={16} />{copied ? "Copied" : "Copy"}</button>
+              {info.href && /^https?:/i.test(info.href) && <a className="btn" href={info.href} target="_blank" rel="noopener noreferrer nofollow"><ExternalLink size={16} />Open link</a>}
+              {info.href && !/^https?:/i.test(info.href) && <a className="btn" href={info.href}><ExternalLink size={16} />Open</a>}
+            </div>
+            {info.href && /^https?:/i.test(info.href) && <p className="text-[13px] text-muted">Check the address before opening: QR codes can point anywhere.</p>}
+          </div>
+        )}
+        {hits.length > 1 && (
+          <div className="card p-4"><div className="mb-2 text-[13px] font-medium text-muted">Earlier scans</div><ul className="grid gap-1 text-[14px]">{hits.slice(1).map((h) => <li key={h.at} className="truncate font-mono">{h.value}</li>)}</ul></div>
+        )}
+      </section>
+    </div>
+  );
+}

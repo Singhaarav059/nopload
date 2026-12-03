@@ -1,0 +1,135 @@
+// Audio and video helpers: decode with Web Audio, render offline, write WAV,
+// and re-encode video in real time through a canvas and MediaRecorder.
+
+export async function decodeAudio(file: Blob): Promise<AudioBuffer> {
+  const Ctx = (globalThis.AudioContext ?? (globalThis as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext);
+  const ac = new Ctx();
+  try { return await ac.decodeAudioData(await file.arrayBuffer()); }
+  catch { throw new Error("This browser can't decode that file's audio. WAV, MP3, AAC/M4A, OGG, FLAC and WebM usually work."); }
+  finally { void ac.close(); }
+}
+
+export function makeBuffer(channels: number, length: number, rate: number): AudioBuffer {
+  return new AudioBuffer({ numberOfChannels: Math.max(1, channels), length: Math.max(1, Math.round(length)), sampleRate: rate });
+}
+
+// PCM WAV, 16-bit or 24-bit or 32-bit float.
+export function wav(buf: AudioBuffer, bits: 16 | 24 | 32 = 16): Blob {
+  const ch = buf.numberOfChannels, len = buf.length, rate = buf.sampleRate, bps = bits / 8, data = len * ch * bps;
+  const v = new DataView(new ArrayBuffer(44 + data));
+  const s = (o: number, t: string) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  s(0, "RIFF"); v.setUint32(4, 36 + data, true); s(8, "WAVE"); s(12, "fmt "); v.setUint32(16, 16, true);
+  v.setUint16(20, bits === 32 ? 3 : 1, true); v.setUint16(22, ch, true); v.setUint32(24, rate, true); v.setUint32(28, rate * ch * bps, true); v.setUint16(32, ch * bps, true); v.setUint16(34, bits, true);
+  s(36, "data"); v.setUint32(40, data, true);
+  const chans = Array.from({ length: ch }, (_, i) => buf.getChannelData(i));
+  let o = 44;
+  for (let i = 0; i < len; i++) for (let c = 0; c < ch; c++) {
+    const x = Math.max(-1, Math.min(1, chans[c][i]));
+    if (bits === 16) { v.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true); o += 2; }
+    else if (bits === 24) { const n = Math.round(x < 0 ? x * 0x800000 : x * 0x7fffff); v.setUint8(o, n & 255); v.setUint8(o + 1, (n >> 8) & 255); v.setUint8(o + 2, (n >> 16) & 255); o += 3; }
+    else { v.setFloat32(o, x, true); o += 4; }
+  }
+  return new Blob([v.buffer], { type: "audio/wav" });
+}
+
+// Run a buffer through a node graph built by `wire`, at an optional new rate and channel count.
+export async function render(src: AudioBuffer, o: { rate?: number; channels?: number; length?: number; wire?: (ctx: OfflineAudioContext, node: AudioBufferSourceNode) => AudioNode; playbackRate?: number } = {}): Promise<AudioBuffer> {
+  const rate = o.rate ?? src.sampleRate, ch = o.channels ?? src.numberOfChannels;
+  const len = o.length ?? Math.ceil((src.duration / (o.playbackRate ?? 1)) * rate);
+  const ctx = new OfflineAudioContext(ch, Math.max(1, len), rate);
+  const node = ctx.createBufferSource(); node.buffer = src; if (o.playbackRate) node.playbackRate.value = o.playbackRate;
+  const out = o.wire ? o.wire(ctx, node) : node;
+  out.connect(ctx.destination); node.start();
+  return ctx.startRendering();
+}
+
+export function slice(src: AudioBuffer, from: number, to: number): AudioBuffer {
+  const a = Math.max(0, Math.floor(from * src.sampleRate)), b = Math.min(src.length, Math.ceil(to * src.sampleRate));
+  const out = makeBuffer(src.numberOfChannels, Math.max(1, b - a), src.sampleRate);
+  for (let c = 0; c < src.numberOfChannels; c++) out.copyToChannel(src.getChannelData(c).subarray(a, b), c);
+  return out;
+}
+
+export function peak(buf: AudioBuffer) { let p = 0; for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) { const x = Math.abs(d[i]); if (x > p) p = x; } } return p; }
+export function rms(buf: AudioBuffer) { let s = 0, n = 0; for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) s += d[i] * d[i]; n += d.length; } return Math.sqrt(s / Math.max(1, n)); }
+export const db = (x: number) => (x > 0 ? 20 * Math.log10(x) : -Infinity);
+
+export function gain(buf: AudioBuffer, g: (t: number) => number) {
+  for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= g(i / buf.sampleRate); }
+  return buf;
+}
+
+export function waveformSvg(buf: AudioBuffer, w = 1200, h = 200, color = "#7c3aed", bg = "#ffffff", bars = 0) {
+  const d = buf.getChannelData(0), n = bars || w, step = d.length / n, pts: [number, number][] = [];
+  for (let i = 0; i < n; i++) { let mn = 0, mx = 0; const a = Math.floor(i * step), b = Math.min(d.length, Math.floor((i + 1) * step)); for (let j = a; j < b; j++) { if (d[j] < mn) mn = d[j]; if (d[j] > mx) mx = d[j]; } pts.push([mn, mx]); }
+  const mid = h / 2;
+  const body = bars
+    ? pts.map(([mn, mx], i) => { const bw = w / n, hh = Math.max(2, (mx - mn) * mid); return `<rect x="${(i * bw + bw * 0.15).toFixed(1)}" y="${(mid - hh / 2).toFixed(1)}" width="${(bw * 0.7).toFixed(1)}" height="${hh.toFixed(1)}" rx="${(bw * 0.35).toFixed(1)}"/>`; }).join("")
+    : `<path d="M0,${mid}${pts.map(([, mx], i) => `L${i},${(mid - mx * mid).toFixed(1)}`).join("")}${pts.map((_, i) => `L${n - 1 - i},${(mid - pts[n - 1 - i][0] * mid).toFixed(1)}`).join("")}Z" />`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${bg !== "none" ? `<rect width="100%" height="100%" fill="${bg}"/>` : ""}<g fill="${color}">${body}</g></svg>`;
+}
+
+export const fmtTime = (s: number) => { if (!Number.isFinite(s)) return "—"; const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return `${h ? `${h}:` : ""}${h ? String(m).padStart(2, "0") : m}:${x.toFixed(x < 10 && s >= 60 ? 1 : 1).padStart(4, "0")}`; };
+export const parseTime = (t: string | number) => { const s = String(t).trim(); if (!s) return 0; return s.split(":").reduce((a, x) => a * 60 + parseFloat(x || "0"), 0); };
+
+// ---- Video
+
+export async function videoEl(file: Blob): Promise<{ v: HTMLVideoElement; url: string }> {
+  const url = URL.createObjectURL(file), v = document.createElement("video");
+  v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+  await new Promise<void>((ok, bad) => { v.onloadedmetadata = () => ok(); v.onerror = () => bad(new Error("This browser can't play that video. MP4 (H.264) and WebM work everywhere.")); });
+  // Some files report Infinity until seeked to the end.
+  if (!Number.isFinite(v.duration)) { v.currentTime = 1e9; await new Promise((r) => (v.onseeked = r)); v.currentTime = 0; await new Promise((r) => (v.onseeked = r)); }
+  return { v, url };
+}
+export const seek = (v: HTMLVideoElement, t: number) => new Promise<void>((ok) => { const done = () => { v.removeEventListener("seeked", done); ok(); }; v.addEventListener("seeked", done); v.currentTime = Math.min(Math.max(0, t), Math.max(0, v.duration - 0.001)); });
+
+export function recorderMime(prefer: "mp4" | "webm" = "webm") {
+  const list = prefer === "mp4" ? ["video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"] : ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"];
+  return list.find((m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m)) ?? "";
+}
+
+// Play the clip into a canvas (drawing each frame through `paint`) and record it, with its audio.
+export async function reencode(file: Blob, o: { start?: number; end?: number; width?: number; height?: number; rotate?: 0 | 90 | 180 | 270; mute?: boolean; speed?: number; bitrate?: number; volume?: number; fps?: number; format?: "mp4" | "webm"; paint?: (g: CanvasRenderingContext2D, v: HTMLVideoElement, w: number, h: number) => void }, progress: (p: number) => void): Promise<Blob> {
+  const { v, url } = await videoEl(file);
+  try {
+    const start = o.start ?? 0, end = Math.min(o.end ?? v.duration, v.duration), rot = o.rotate ?? 0;
+    const sw = v.videoWidth, sh = v.videoHeight, tw = o.width ?? sw, th = o.height ?? Math.round((tw * sh) / sw);
+    const [cw, ch] = rot % 180 ? [th, tw] : [tw, th];
+    const c = document.createElement("canvas"); c.width = cw - (cw % 2); c.height = ch - (ch % 2);
+    const g = c.getContext("2d")!;
+    const stream = c.captureStream(o.fps ?? 30);
+    let ac: AudioContext | null = null;
+    if (!o.mute) {
+      try {
+        ac = new AudioContext(); const srcN = ac.createMediaElementSource(v), dest = ac.createMediaStreamDestination(), gn = ac.createGain(); gn.gain.value = o.volume ?? 1; srcN.connect(gn).connect(dest);
+        dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t)); v.muted = false;
+      } catch { /* no audio track */ }
+    }
+    const mime = recorderMime(o.format ?? "webm");
+    if (!mime) throw new Error("This browser can't record video (MediaRecorder).");
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: o.bitrate ?? 2_500_000 });
+    const chunks: Blob[] = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    await seek(v, start);
+    v.playbackRate = o.speed ?? 1;
+    const stopped = new Promise<void>((r) => (rec.onstop = () => r()));
+    let raf = 0;
+    const frame = () => {
+      g.save(); g.translate(c.width / 2, c.height / 2); g.rotate((rot * Math.PI) / 180);
+      const [dw, dh] = rot % 180 ? [c.height, c.width] : [c.width, c.height];
+      g.drawImage(v, -dw / 2, -dh / 2, dw, dh); g.restore();
+      o.paint?.(g, v, c.width, c.height);
+      progress(Math.min(0.99, (v.currentTime - start) / Math.max(0.01, end - start)));
+      if (v.currentTime >= end || v.ended) { v.pause(); if (rec.state === "recording") rec.stop(); return; }
+      raf = requestAnimationFrame(frame);
+    };
+    rec.start(250);
+    await v.play();
+    frame();
+    await stopped;
+    cancelAnimationFrame(raf);
+    void ac?.close();
+    progress(1);
+    return new Blob(chunks, { type: mime.split(";")[0] });
+  } finally { URL.revokeObjectURL(url); }
+}

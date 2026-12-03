@@ -1,0 +1,193 @@
+import { type KitTool, type Opt, type Vals, fmt, sel, tog, nm, rg, tx, ta, col, bytes } from "./types";
+import { canvas, ctx, decode, resample, encode, rename, roundRect, wrap, type Cv } from "./lib/img";
+import { qrSvg } from "./lib/qr";
+import { FANCY } from "./text";
+
+const so = (x: Omit<KitTool, "family" | "input"> & Partial<Pick<KitTool, "input">>): KitTool => ({ family: "social", input: "text", ...x });
+const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+
+// Platform sizes (2026). w × h in px.
+const SIZES: Record<string, [string, number, number][]> = {
+  Instagram: [["Post (square)", 1080, 1080], ["Post (portrait 4:5)", 1080, 1350], ["Post (landscape)", 1080, 566], ["Story / Reel", 1080, 1920], ["Profile picture", 320, 320]],
+  Facebook: [["Post", 1200, 630], ["Cover photo", 1640, 624], ["Story", 1080, 1920], ["Event cover", 1920, 1005], ["Profile picture", 720, 720]],
+  "X (Twitter)": [["Post image", 1600, 900], ["Header", 1500, 500], ["Profile picture", 400, 400]],
+  LinkedIn: [["Post", 1200, 627], ["Square post", 1080, 1080], ["Personal banner", 1584, 396], ["Company cover", 1128, 191], ["Profile picture", 400, 400]],
+  YouTube: [["Thumbnail", 1280, 720], ["Channel banner", 2560, 1440], ["Profile picture", 800, 800], ["Shorts", 1080, 1920]],
+  TikTok: [["Video / photo", 1080, 1920], ["Profile picture", 200, 200]],
+  Pinterest: [["Pin (2:3)", 1000, 1500], ["Square pin", 1000, 1000], ["Board cover", 600, 600]],
+  Threads: [["Post", 1080, 1350], ["Square", 1080, 1080]],
+  WhatsApp: [["Status", 1080, 1920], ["Profile picture", 500, 500]],
+  Website: [["Open Graph / link preview", 1200, 630], ["Email header", 600, 200]],
+  Discord: [["Server banner", 960, 540], ["Profile banner", 680, 240]],
+};
+const ALL = Object.entries(SIZES).flatMap(([p, list]) => list.map(([n, w, h]) => [`${p}|${n}`, `${p}: ${n} (${w}×${h})`, w, h] as const));
+const sizeOf = (key: string) => { const x = ALL.find((a) => a[0] === key); return x ? [x[2], x[3]] : [1080, 1080]; };
+
+async function fitTo(img: ImageBitmap | Cv, w: number, h: number, fit: string, bg: string): Promise<Cv> {
+  const c = canvas(w, h), g = ctx(c);
+  if (fit === "blur") { const sm = resample(img, 48, 48); g.filter = "blur(2px)"; g.drawImage(sm, -w * 0.1, -h * 0.1, w * 1.2, h * 1.2); g.filter = "none"; g.fillStyle = "rgb(0 0 0 / .12)"; g.fillRect(0, 0, w, h); }
+  else if (fit === "color") { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
+  const s = fit === "cover" ? Math.max(w / img.width, h / img.height) : Math.min(w / img.width, h / img.height), iw = img.width * s, ih = img.height * s;
+  g.drawImage(resample(img, iw, ih), (w - iw) / 2, (h - ih) / 2);
+  return c;
+}
+const fitOpts: Opt[] = [sel("fit", "Fit", [["cover", "Fill and crop"], ["blur", "Fit, blurred background"], ["color", "Fit, colour background"]]), { ...col("bg", "Background", "#ffffff"), when: { key: "fit", is: ["color"] } }, sel("fmt", "Save as", [["jpeg", "JPG"], ["png", "PNG"], ["webp", "WebP"]])];
+
+const resizer = (slug: string, name: string, platform: string | null, featured = false): KitTool => ({
+  slug, family: "social", name, featured, input: "files", accept: "image/*,.heic,.heif", live: true,
+  desc: platform ? `Resize photos to every ${platform} size without distortion` : "One photo, sized for every network: Instagram, X, LinkedIn, YouTube and more",
+  opts: [sel("size", "Size", ALL.filter((a) => !platform || a[0].startsWith(platform)).map((a) => [a[0], a[1]] as [string, string])), ...fitOpts],
+  run: async ({ files, o, progress }) => {
+    const [w, h] = sizeOf(String(o.size)), out = [];
+    for (let i = 0; i < files.length; i++) { const img = await decode(files[i]); out.push({ name: rename(files[i].name, o.fmt === "jpeg" ? "jpg" : String(o.fmt), `-${w}x${h}`), blob: await encode(await fitTo(img, w, h, String(o.fit), String(o.bg)), o.fmt as "jpeg", 0.9) }); progress((i + 1) / files.length); }
+    return out.length === 1 ? { image: out[0].blob, name: out[0].name, note: `${w} × ${h} · ${bytes(out[0].blob.size)}` } : { files: out, zip: "social.zip" };
+  },
+});
+
+// X counts each URL as 23 characters and most emoji and CJK as 2.
+function xLength(s: string) {
+  const urls = s.match(/https?:\/\/\S+/g) ?? [];
+  let t = s; for (const u of urls) t = t.replace(u, "");
+  let n = urls.length * 23;
+  for (const ch of t) { const k = ch.codePointAt(0)!; n += k <= 0x10ff || (k >= 0x2000 && k <= 0x200d) || (k >= 0x2010 && k <= 0x201f) || (k >= 0x2032 && k <= 0x2037) ? 1 : 2; }
+  return n;
+}
+const graphemes = (s: string) => { try { return [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s)].length; } catch { return [...s].length; } };
+const LIMITS: [string, number, string, (s: string) => number][] = [
+  ["X post", 280, "X counts links as 23 and emoji as 2", xLength], ["X Premium post", 25000, "", xLength], ["Threads", 500, "", graphemes], ["Bluesky", 300, "graphemes", graphemes], ["Mastodon", 500, "", graphemes],
+  ["Instagram caption", 2200, "first 125 show before “more”", graphemes], ["Instagram bio", 150, "", graphemes], ["LinkedIn post", 3000, "first ~210 show before “see more”", graphemes], ["LinkedIn headline", 220, "", graphemes],
+  ["Facebook post", 63206, "first ~80 show best", graphemes], ["YouTube title", 100, "about 60 show in search", graphemes], ["YouTube description", 5000, "", graphemes], ["TikTok caption", 4000, "", graphemes], ["Pinterest description", 500, "", graphemes],
+  ["SMS (GSM)", 160, "70 if it has emoji or non-Latin letters", (s) => [...s].length], ["Meta description (SEO)", 160, "", (s) => [...s].length], ["Page title (SEO)", 60, "", (s) => [...s].length],
+];
+
+function splitThread(text: string, limit: number, number: boolean, style: string) {
+  const words = text.replace(/\s+/g, " ").trim().split(" "), posts: string[] = [];
+  const reserve = number ? 7 : 0;
+  let cur = "";
+  for (const w of words) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (xLength(next) > limit - reserve && cur) {
+      // Prefer ending on a sentence.
+      const m = cur.match(/^(.*[.!?…])\s+(\S[^.!?…]*)$/);
+      if (m && m[1].length > (limit - reserve) * 0.55) { posts.push(m[1]); cur = `${m[2]} ${w}`; } else { posts.push(cur); cur = w; }
+    } else cur = next;
+  }
+  if (cur) posts.push(cur);
+  return posts.map((p, i) => (number ? (style === "slash" ? `${p} ${i + 1}/${posts.length}` : style === "emoji" ? `${p} 🧵${i + 1}` : `${i + 1}. ${p}`) : p));
+}
+
+function card(o: Vals, w: number, h: number) {
+  const c = canvas(w, h), g = ctx(c);
+  const theme = { sunrise: ["#ff9a8b", "#ff6a88"], ocean: ["#2193b0", "#6dd5ed"], grape: ["#5b247a", "#1bcedf"], forest: ["#134e5e", "#71b280"], night: ["#0f172a", "#334155"], paper: ["#fdfbf7", "#f1ece1"] }[String(o.theme) as "ocean"];
+  const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, theme[0]); gr.addColorStop(1, theme[1]); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  const dark = o.theme === "paper", ink = dark ? "#1c1917" : "#ffffff", m = w * 0.08;
+  let fs = Math.min(w, h) * 0.085; g.font = `800 ${fs}px ${FONT}`;
+  let ls = wrap(g, String(o.title), w - 2 * m);
+  while (ls.length * fs * 1.15 > h * 0.55 && fs > 14) { fs *= 0.9; g.font = `800 ${fs}px ${FONT}`; ls = wrap(g, String(o.title), w - 2 * m); }
+  const sub = String(o.sub ?? ""), sfs = fs * 0.42, total = ls.length * fs * 1.15 + (sub ? sfs * 2.2 : 0);
+  let y = (h - total) / 2;
+  g.fillStyle = ink; g.textBaseline = "top"; g.textAlign = o.align === "left" ? "left" : "center";
+  const x = o.align === "left" ? m : w / 2;
+  for (const l of ls) { g.fillText(l, x, y); y += fs * 1.15; }
+  if (sub) { g.font = `500 ${sfs}px ${FONT}`; g.globalAlpha = 0.85; g.fillText(sub, x, y + sfs * 0.8); g.globalAlpha = 1; }
+  if (String(o.handle ?? "")) { const hf = Math.min(w, h) * 0.032; g.font = `600 ${hf}px ${FONT}`; g.textAlign = "left"; g.globalAlpha = 0.9; roundRect(g, m - hf * 0.6, h - m - hf * 1.1, g.measureText(String(o.handle)).width + hf * 1.2, hf * 1.9, hf); g.fillStyle = dark ? "rgb(0 0 0 / .08)" : "rgb(255 255 255 / .18)"; g.fill(); g.fillStyle = ink; g.fillText(String(o.handle), m, h - m - hf * 0.65); g.globalAlpha = 1; }
+  return c;
+}
+const THEMES: [string, string][] = [["ocean", "Ocean"], ["sunrise", "Sunrise"], ["grape", "Grape"], ["forest", "Forest"], ["night", "Night"], ["paper", "Paper"]];
+
+const toUnicode = (s: string) => s
+  .replace(/\*\*\*(.+?)\*\*\*/g, (_, t) => FANCY.boldItalic(t))
+  .replace(/\*\*(.+?)\*\*/g, (_, t) => FANCY.bold(t))
+  .replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, (_, p, t) => p + FANCY.italic(t))
+  .replace(/__(.+?)__/g, (_, t) => FANCY.underline(t))
+  .replace(/~~(.+?)~~/g, (_, t) => FANCY.strike(t))
+  .replace(/`(.+?)`/g, (_, t) => FANCY.monospace(t))
+  .replace(/^[-*] /gm, "• ");
+
+export const SOCIAL_TOOLS: KitTool[] = [
+  resizer("social-media-image-resizer", "Social Media Image Resizer", null, true),
+  resizer("instagram-image-resizer", "Instagram Image Resizer", "Instagram"),
+  resizer("youtube-thumbnail-resizer", "YouTube Thumbnail and Banner Resizer", "YouTube"),
+  resizer("linkedin-image-resizer", "LinkedIn Banner and Post Resizer", "LinkedIn"),
+  resizer("twitter-image-resizer", "X (Twitter) Header and Post Resizer", "X (Twitter)"),
+  resizer("facebook-cover-resizer", "Facebook Cover and Post Resizer", "Facebook"),
+  so({ slug: "social-character-counter", name: "Social Media Character Counter", desc: "Live limits for X, Threads, Instagram, LinkedIn, YouTube, TikTok and SMS", featured: true, sample: "Just moved every PDF tool I use to one that never uploads my files 🔒 https://nopload.com #privacy", run: ({ text }) => ({ table: { head: ["Where", "Used", "Limit", "Left", "Note"], rows: LIMITS.map(([n, lim, note, count]) => { const u = count(text); return [n, u, fmt(lim, 0), u > lim ? `${fmt(lim - u, 0)} ✗` : fmt(lim - u, 0), note]; }) } }) }),
+  so({ slug: "thread-splitter", name: "Thread Splitter", desc: "Split long text into a numbered thread for X, Threads, Bluesky or Mastodon", featured: true, sample: "Privacy online starts with a simple question: where do my files go? Most PDF sites upload every document to their servers, process it there and promise to delete it later. That promise is hard to check. A tool that runs in your browser never sends the file anywhere, so there is nothing to delete and nothing to leak. You can even switch off your internet connection and it keeps working. That is the difference between a privacy policy and privacy by design.", opts: [sel("limit", "Platform", [["280", "X (280)"], ["500", "Threads / Mastodon (500)"], ["300", "Bluesky (300)"]]), tog("num", "Number the posts", true), sel("style", "Numbering", [["slash", "1/5 at the end"], ["dot", "1. at the start"], ["emoji", "🧵1"]])], run: ({ text, o }) => { const posts = splitThread(text, +o.limit, !!o.num, String(o.style)); return { parts: [{ stats: [["Posts", posts.length], ["Longest", `${Math.max(...posts.map(xLength))} / ${o.limit}`]] }, posts.join("\n\n———\n\n")] }; } }),
+  so({ slug: "instagram-line-break", name: "Instagram Line Break Generator", desc: "Keep blank lines and spacing in Instagram captions and bios", sample: "First line\n\nA new paragraph that Instagram normally squashes.\n\n.\n#tags #go #here", run: ({ text }) => text.replace(/\r/g, "").split("\n").map((l) => (l.trim() ? l.replace(/\s+$/, "") : "⠀")).join("\n") }),
+  so({ slug: "social-text-formatter", name: "Bold and Italic Text for LinkedIn and X", desc: "Write **bold**, *italic*, __underline__ and ~~strike~~; get Unicode that pastes anywhere", featured: true, sample: "**Big news:** we just shipped *offline* PDF tools.\n\n- No uploads\n- No sign-up\n- ~~Ads~~ None\n\n__Try it today__", run: ({ text }) => ({ parts: [toUnicode(text), { stats: [["Note", "Screen readers may read styled letters oddly; use them for a few words, not whole posts."]] }] }) }),
+  so({ slug: "hashtag-formatter", name: "Hashtag Generator and Formatter", desc: "Turn words into clean #hashtags: dedupe, camelCase, count limits", sample: "privacy, pdf tools, no upload, open source, Privacy, web app", opts: [sel("case", "Style", [["camel", "#CamelCase (more readable)"], ["lower", "#lowercase"], ["keep", "#Keep as typed"]]), nm("max", "Limit", 30, 1, 100), sel("sep", "Separate with", [["space", "Spaces"], ["line", "New lines"]])], run: ({ text, o }) => {
+    const seen = new Set<string>();
+    const tags = text.split(/[,\n#]+/).map((t) => t.trim()).filter(Boolean).map((t) => { const words = t.normalize("NFKD").replace(/[̀-ͯ]/g, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean); return "#" + (o.case === "camel" ? words.map((w) => w[0].toUpperCase() + w.slice(1)).join("") : o.case === "lower" ? words.join("").toLowerCase() : words.join("")); }).filter((t) => { const k = t.toLowerCase(); if (t.length < 2 || seen.has(k)) return false; seen.add(k); return true; }).slice(0, +o.max);
+    return { parts: [{ stats: [["Hashtags", tags.length], ["Instagram allows", "30 per post (3–5 work best)"], ["X", "1–2 per post"]] }, tags.join(o.sep === "line" ? "\n" : " ")] };
+  } }),
+  so({ slug: "hashtag-counter", name: "Hashtag and Mention Counter", desc: "Count and list hashtags, mentions, links and emoji in a post", sample: "Loving the new #PDF tools from @nopload 🎉 #privacy #NoUpload https://nopload.com", run: ({ text }) => {
+    const tags = text.match(/#[\p{L}\p{N}_]+/gu) ?? [], ments = text.match(/@[\w.]+/g) ?? [], links = text.match(/https?:\/\/\S+/g) ?? [], emo = text.match(/\p{Extended_Pictographic}/gu) ?? [];
+    return { parts: [{ stats: [["Hashtags", tags.length], ["Mentions", ments.length], ["Links", links.length], ["Emoji", emo.length], ["Characters", graphemes(text)], ["Words", text.split(/\s+/).filter(Boolean).length]] }, [tags.join(" "), ments.join(" "), links.join("\n")].filter(Boolean).join("\n\n")] };
+  } }),
+  so({ slug: "emoji-remover", name: "Emoji Remover", desc: "Strip emoji from text, or keep only the emoji", sample: "Great day 🌞 at the beach 🏖️ with friends 👨‍👩‍👧!", opts: [sel("mode", "Mode", [["remove", "Remove emoji"], ["keep", "Keep only emoji"]])], run: ({ text, o }) => { const re = /(\p{Extended_Pictographic}|\p{Emoji_Modifier}|‍|️|\p{Regional_Indicator})+/gu; return o.mode === "keep" ? (text.match(re) ?? []).join(" ") : text.replace(re, "").replace(/ {2,}/g, " "); } }),
+  so({ slug: "invisible-text", name: "Invisible Character Generator", desc: "Blank characters for empty names, messages and spacing", input: "none", opts: [sel("ch", "Character", [["ㅤ", "Hangul filler (works for most names)"], ["⠀", "Braille blank"], ["​", "Zero-width space"], [" ", "Non-breaking space"], [" ", "Em space"]]), nm("n", "How many", 1, 1, 100)], run: ({ o }) => ({ parts: [String(o.ch).repeat(+o.n), { stats: [["Code point", `U+${String(o.ch).codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`], ["Tip", "Use Copy: it's there even though you can't see it."]] }] }) }),
+  so({ slug: "whatsapp-link-generator", name: "WhatsApp Link Generator", desc: "A wa.me chat link with a pre-filled message, and its QR code", input: "none", opts: [tx("phone", "Phone with country code", "+91 98765 43210"), ta("msg", "Message (optional)", "Hi! I found you on your website.", 3)], run: ({ o }) => {
+    const num = String(o.phone).replace(/\D/g, "").replace(/^0+/, "");
+    if (num.length < 8) return { error: "Enter the full number with country code, e.g. +91 98765 43210." };
+    const url = `https://wa.me/${num}${String(o.msg).trim() ? `?text=${encodeURIComponent(String(o.msg))}` : ""}`;
+    return { parts: [url, { svg: qrSvg(url, { scale: 8, ecc: "M" }), name: "whatsapp-qr.svg" }, { text: `<a href="${url}" target="_blank" rel="noopener">Chat on WhatsApp</a>`, lang: "html" }] };
+  } }),
+  so({ slug: "share-link-generator", name: "Social Share Link Generator", desc: "Share links for X, Facebook, LinkedIn, WhatsApp, Telegram, Reddit and email", input: "none", opts: [tx("url", "Page URL", "https://nopload.com"), tx("t", "Text / title", "Private PDF tools that never upload your files")], run: ({ o }) => {
+    const u = encodeURIComponent(String(o.url)), t = encodeURIComponent(String(o.t));
+    const rows = [["X", `https://x.com/intent/post?url=${u}&text=${t}`], ["Facebook", `https://www.facebook.com/sharer/sharer.php?u=${u}`], ["LinkedIn", `https://www.linkedin.com/sharing/share-offsite/?url=${u}`], ["WhatsApp", `https://wa.me/?text=${t}%20${u}`], ["Telegram", `https://t.me/share/url?url=${u}&text=${t}`], ["Reddit", `https://www.reddit.com/submit?url=${u}&title=${t}`], ["Pinterest", `https://pinterest.com/pin/create/button/?url=${u}&description=${t}`], ["Bluesky", `https://bsky.app/intent/compose?text=${t}%20${u}`], ["Threads", `https://www.threads.net/intent/post?text=${t}%20${u}`], ["Email", `mailto:?subject=${t}&body=${u}`]];
+    return { parts: [{ table: { head: ["Network", "Share link"], rows } }, { text: rows.map(([n, l]) => `<a href="${l.replace(/&/g, "&amp;")}" target="_blank" rel="noopener">${n}</a>`).join("\n"), lang: "html" }] };
+  } }),
+  so({ slug: "youtube-timestamp-link", name: "YouTube Timestamp Link", desc: "Link to an exact moment in a YouTube video, plus chapter lines", input: "none", opts: [tx("url", "Video URL", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"), tx("t", "Time (1:23 or 1h2m3s)", "1:23")], run: ({ o }) => {
+    const id = String(o.url).match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/)?.[1];
+    if (!id) return { error: "That doesn't look like a YouTube link." };
+    const t = String(o.t).trim(); let sec = 0;
+    if (/[hms]/.test(t)) for (const [, n, u] of t.matchAll(/(\d+)\s*([hms])/g)) sec += +n * (u === "h" ? 3600 : u === "m" ? 60 : 1); else sec = t.split(":").reduce((a, x) => a * 60 + +x, 0);
+    return { parts: [`https://youtu.be/${id}?t=${sec}`, { stats: [["Seconds", sec], ["Chapter line", `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} Chapter title`]] }] };
+  } }),
+  so({ slug: "youtube-embed-code", name: "YouTube Embed Code Generator", desc: "Responsive, privacy-enhanced YouTube embed code with start, autoplay and loop", input: "none", opts: [tx("url", "Video URL", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"), nm("start", "Start at (seconds)", 0, 0), tog("nocookie", "Privacy-enhanced (youtube-nocookie.com)", true), tog("autoplay", "Autoplay (muted)"), tog("loop", "Loop"), tog("controls", "Show controls", true)], run: ({ o }) => {
+    const id = String(o.url).match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/)?.[1];
+    if (!id) return { error: "That doesn't look like a YouTube link." };
+    const p = new URLSearchParams(); if (+o.start) p.set("start", String(o.start)); if (o.autoplay) { p.set("autoplay", "1"); p.set("mute", "1"); } if (o.loop) { p.set("loop", "1"); p.set("playlist", id); } if (!o.controls) p.set("controls", "0");
+    const src = `https://www.${o.nocookie ? "youtube-nocookie" : "youtube"}.com/embed/${id}${p.size ? `?${p}` : ""}`;
+    return { text: `<div style="position:relative;aspect-ratio:16/9">\n  <iframe src="${src}" title="YouTube video" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen loading="lazy"></iframe>\n</div>`, lang: "html" };
+  } }),
+  so({ slug: "engagement-rate-calculator", name: "Engagement Rate Calculator", desc: "Engagement by followers, reach or impressions, with benchmarks", input: "none", opts: [nm("likes", "Likes", 420, 0), nm("comments", "Comments", 38, 0), nm("shares", "Shares / reposts", 12, 0), nm("saves", "Saves", 25, 0), nm("followers", "Followers", 12000, 1), nm("reach", "Reach (optional)", 0, 0), nm("posts", "Posts (for averages)", 1, 1)], run: ({ o }) => {
+    const e = (+o.likes + +o.comments + +o.shares + +o.saves) / +o.posts, byF = (e / +o.followers) * 100;
+    return { stats: [["Engagement per post", fmt(e, 0)], ["Rate by followers", `${fmt(byF, 2)}%`], ["Rate by reach", +o.reach ? `${fmt((e / +o.reach) * 100, 2)}%` : "—"], ["Rough verdict", byF >= 6 ? "Excellent" : byF >= 3 ? "Good" : byF >= 1 ? "Average" : "Low"]], note: "Typical rates: Instagram 1–3%, TikTok 3–9%, LinkedIn 1–4%, X under 1%." };
+  } }),
+  {
+    slug: "quote-card-maker", family: "social", name: "Quote and Post Card Maker", desc: "Text-only posts as images: quotes, announcements, tips", featured: true, input: "none", live: true,
+    opts: [ta("title", "Text", "Your files never leave your device.", 3), tx("sub", "Second line", "— Nopload"), tx("handle", "Handle", "@nopload"), sel("theme", "Theme", THEMES), sel("align", "Align", [["center", "Centre"], ["left", "Left"]]), sel("size", "Size", ALL.filter((a) => /Post|Story|Pin \(2:3\)|Open Graph/.test(a[1])).map((a) => [a[0], a[1]] as [string, string]))],
+    run: async ({ o }) => { const [w, h] = sizeOf(String(o.size)); return { image: await encode(card(o, w, h), "png"), name: `post-${w}x${h}.png` }; },
+  },
+  {
+    slug: "og-image-generator", family: "social", name: "Open Graph Image Generator", desc: "1200×630 link preview images for websites and blog posts", input: "none", live: true,
+    opts: [ta("title", "Title", "How to compress a PDF without uploading it", 2), tx("sub", "Subtitle", "nopload.com/blog"), tx("handle", "Site", "Nopload"), sel("theme", "Theme", THEMES, "night"), sel("align", "Align", [["left", "Left"], ["center", "Centre"]])],
+    run: async ({ o }) => ({ parts: [{ image: await encode(card(o, 1200, 630), "png"), name: "og-image.png" }, { text: `<meta property="og:image" content="https://example.com/og-image.png">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta name="twitter:card" content="summary_large_image">`, lang: "html" }] }),
+  },
+  {
+    slug: "youtube-thumbnail-maker", family: "social", name: "YouTube Thumbnail Maker", desc: "Bold-text 1280×720 thumbnails from your own frame or photo", input: "file", accept: "image/*,.heic", live: true,
+    opts: [tx("t", "Big text", "I TRIED IT"), col("c", "Text colour", "#ffe600"), col("stroke", "Outline", "#000000"), sel("pos", "Text side", [["left", "Left"], ["right", "Right"], ["bottom", "Bottom"]]), rg("dark", "Darken photo", 0.2, 0, 0.8, 0.05)],
+    run: async ({ files, o }) => {
+      const img = await decode(files[0]), c = await fitTo(img, 1280, 720, "cover", "#000"), g = ctx(c);
+      g.fillStyle = `rgb(0 0 0 / ${o.dark})`; g.fillRect(0, 0, 1280, 720);
+      const area = o.pos === "bottom" ? 1180 : 620; let fs = 150; g.font = `900 ${fs}px Impact, 'Arial Black', ${FONT}`;
+      let ls = wrap(g, String(o.t).toUpperCase(), area); while ((ls.length * fs * 1.02 > (o.pos === "bottom" ? 300 : 620) || ls.some((l) => g.measureText(l).width > area)) && fs > 40) { fs -= 6; g.font = `900 ${fs}px Impact, 'Arial Black', ${FONT}`; ls = wrap(g, String(o.t).toUpperCase(), area); }
+      const x = o.pos === "right" ? 1280 - 50 : 50, y0 = o.pos === "bottom" ? 720 - 40 - ls.length * fs * 1.02 : (720 - ls.length * fs * 1.02) / 2;
+      g.textAlign = o.pos === "right" ? "right" : "left"; g.textBaseline = "top"; g.lineJoin = "round"; g.lineWidth = fs / 6; g.strokeStyle = String(o.stroke); g.fillStyle = String(o.c);
+      ls.forEach((l, i) => { g.strokeText(l, x, y0 + i * fs * 1.02); g.fillText(l, x, y0 + i * fs * 1.02); });
+      return { image: await encode(c, "jpeg", 0.92), name: "thumbnail.jpg", note: "1280 × 720, under YouTube's 2 MB limit" };
+    },
+  },
+  {
+    slug: "profile-picture-maker", family: "social", name: "Profile Picture Maker", desc: "Round, bordered profile pictures sized for every network", input: "file", accept: "image/*,.heic", live: true,
+    opts: [nm("size", "Size", 800, 100, 2000, 1, "px"), rg("zoom", "Zoom", 1, 1, 3, 0.01), sel("shape", "Shape", [["circle", "Circle"], ["rounded", "Rounded square"], ["square", "Square"]]), sel("bg", "Ring", [["none", "None"], ["solid", "Solid colour"], ["gradient", "Gradient (story style)"]]), col("ring", "Ring colour", "#22c55e")],
+    run: async ({ files, o }) => {
+      const img = await decode(files[0]), S = +o.size, c = canvas(S, S), g = ctx(c), ring = o.bg === "none" ? 0 : S * 0.045, inner = S - 2 * ring;
+      const clip = (x: number, s: number) => { if (o.shape === "circle") { g.beginPath(); g.arc(x + s / 2, x + s / 2, s / 2, 0, Math.PI * 2); } else roundRect(g, x, x, s, s, o.shape === "rounded" ? s * 0.22 : 0); };
+      if (ring) { clip(0, S); if (o.bg === "gradient") { const gr = g.createLinearGradient(0, S, S, 0); ["#feda75", "#fa7e1e", "#d62976", "#962fbf", "#4f5bd5"].forEach((s, i) => gr.addColorStop(i / 4, s)); g.fillStyle = gr; } else g.fillStyle = String(o.ring); g.fill(); clip(ring * 0.6, S - ring * 1.2); g.fillStyle = "#fff"; g.fill(); }
+      g.save(); clip(ring, inner); g.clip(); const s = Math.max(inner / img.width, inner / img.height) * +o.zoom, w = img.width * s, h = img.height * s; g.drawImage(resample(img, w, h), ring + (inner - w) / 2, ring + (inner - h) / 2); g.restore();
+      return { image: await encode(c, "png"), name: "profile.png" };
+    },
+  },
+];

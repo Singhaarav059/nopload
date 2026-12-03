@@ -1,0 +1,175 @@
+// A small Markdown renderer (CommonMark's everyday subset plus GFM tables,
+// task lists and strikethrough) and the way back from HTML. Output is escaped
+// first, so user text can't inject markup; links are limited to safe schemes.
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const safeUrl = (u: string) => (/^(https?:|mailto:|#|\/|\.\/|\.\.\/)/i.test(u.trim()) || !/^[a-z][a-z0-9+.-]*:/i.test(u.trim()) ? u.trim() : "#");
+
+export function slugify(s: string) {
+  return s.toLowerCase().replace(/<[^>]+>/g, "").replace(/[^\p{L}\p{N}\s-]/gu, "").trim().replace(/\s+/g, "-");
+}
+
+function inline(src: string): string {
+  const codes: string[] = [];
+  let s = src.replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(`<code>${esc(c)}</code>`) - 1}\u0000`);
+  s = esc(s);
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;([^&]*)&quot;)?\)/g, (_, alt, url, title) =>
+    `<img src="${esc(safeUrl(url))}" alt="${alt}"${title ? ` title="${title}"` : ""}>`);
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;([^&]*)&quot;)?\)/g, (_, text, url, title) =>
+    `<a href="${esc(safeUrl(url))}"${title ? ` title="${title}"` : ""}>${text}</a>`);
+  s = s.replace(/&lt;(https?:\/\/[^\s&]+)&gt;/g, '<a href="$1">$1</a>');
+  s = s.replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, "<strong>$2</strong>");
+  s = s.replace(/(^|[^*\w])(\*|_)(?=\S)([\s\S]*?\S)\2(?![*\w])/g, "$1<em>$3</em>");
+  s = s.replace(/~~(?=\S)([\s\S]*?\S)~~/g, "<del>$1</del>");
+  s = s.replace(/ {2,}\n/g, "<br>\n");
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => codes[+i]);
+}
+
+export function markdownToHtml(md: string): string {
+  const L = md.replace(/\r\n?/g, "\n").split("\n");
+  const out: string[] = [];
+  let i = 0;
+  const isBlank = (l: string) => /^\s*$/.test(l);
+  const listRe = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+  while (i < L.length) {
+    const line = L[i];
+    if (isBlank(line)) { i++; continue; }
+    let m: RegExpMatchArray | null;
+    if ((m = line.match(/^(```|~~~)\s*([\w+-]*)/))) {
+      const fence = m[1];
+      const body: string[] = [];
+      i++;
+      while (i < L.length && !L[i].startsWith(fence)) body.push(L[i++]);
+      i++;
+      out.push(`<pre><code${m[2] ? ` class="language-${esc(m[2])}"` : ""}>${esc(body.join("\n"))}</code></pre>`);
+      continue;
+    }
+    if ((m = line.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/))) {
+      const h = inline(m[2]);
+      out.push(`<h${m[1].length} id="${slugify(m[2])}">${h}</h${m[1].length}>`);
+      i++;
+      continue;
+    }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { out.push("<hr>"); i++; continue; }
+    if (/^\s*>/.test(line)) {
+      const body: string[] = [];
+      while (i < L.length && /^\s*>/.test(L[i])) body.push(L[i++].replace(/^\s*>\s?/, ""));
+      out.push(`<blockquote>${markdownToHtml(body.join("\n"))}</blockquote>`);
+      continue;
+    }
+    // A table: a header row, then a |---| row.
+    if (line.includes("|") && i + 1 < L.length && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(L[i + 1])) {
+      const cells = (r: string) => r.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      const aligns = cells(L[i + 1]).map((c) => (c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : c.startsWith(":") ? "left" : ""));
+      const al = (j: number) => (aligns[j] ? ` style="text-align:${aligns[j]}"` : "");
+      const head = cells(line).map((c, j) => `<th${al(j)}>${inline(c)}</th>`).join("");
+      i += 2;
+      const rows: string[] = [];
+      while (i < L.length && L[i].includes("|") && !isBlank(L[i])) rows.push(`<tr>${cells(L[i++]).map((c, j) => `<td${al(j)}>${inline(c)}</td>`).join("")}</tr>`);
+      out.push(`<table><thead><tr>${head}</tr></thead><tbody>${rows.join("")}</tbody></table>`);
+      continue;
+    }
+    if (listRe.test(line)) {
+      const ordered = /\d/.test(line.match(listRe)![2]);
+      const items: string[] = [];
+      const base = line.match(listRe)![1].length;
+      while (i < L.length) {
+        const lm = L[i].match(listRe);
+        if (lm && lm[1].length === base) {
+          const body = [lm[3]];
+          i++;
+          while (i < L.length && !isBlank(L[i]) && !(L[i].match(listRe)?.[1].length === base)) body.push(L[i++].replace(/^ {2,4}/, ""));
+          let text = body.join("\n");
+          let task = "";
+          const tm = text.match(/^\[([ xX])\]\s+/);
+          if (tm) { task = `<input type="checkbox" disabled${tm[1] !== " " ? " checked" : ""}> `; text = text.slice(tm[0].length); }
+          const nested = text.split("\n");
+          const first = nested[0];
+          const rest = nested.slice(1).join("\n");
+          items.push(`<li>${task}${inline(first)}${rest ? markdownToHtml(rest) : ""}</li>`);
+          continue;
+        }
+        if (i < L.length && isBlank(L[i]) && L[i + 1]?.match(listRe)?.[1].length === base) { i++; continue; }
+        break;
+      }
+      out.push(ordered ? `<ol>${items.join("")}</ol>` : `<ul>${items.join("")}</ul>`);
+      continue;
+    }
+    const para: string[] = [];
+    while (i < L.length && !isBlank(L[i]) && !/^(#{1,6}\s|```|~~~|\s*>)/.test(L[i]) && !listRe.test(L[i])) para.push(L[i++]);
+    if (!para.length) para.push(L[i++]);
+    out.push(`<p>${inline(para.join("\n"))}</p>`);
+  }
+  return out.join("\n");
+}
+
+// Headings as a nested list of links.
+export function markdownToc(md: string, maxLevel = 3) {
+  let inFence = false;
+  const out: string[] = [];
+  for (const l of md.split(/\r?\n/)) {
+    if (/^(```|~~~)/.test(l)) inFence = !inFence;
+    if (inFence) continue;
+    const m = l.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/);
+    if (m && m[1].length <= maxLevel) out.push(`${"  ".repeat(m[1].length - 1)}- [${m[2].replace(/[[\]]/g, "")}](#${slugify(m[2])})`);
+  }
+  return out.join("\n");
+}
+
+// HTML to Markdown by walking the parsed document (browser only).
+export function htmlToMarkdown(html: string): string {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const walk = (n: Node, ctx: { list?: "ul" | "ol"; idx?: number; depth: number }): string => {
+    if (n.nodeType === 3) return (n.textContent ?? "").replace(/\s+/g, " ");
+    if (n.nodeType !== 1) return "";
+    const el = n as Element;
+    const kids = (c = ctx) => Array.from(el.childNodes).map((k) => walk(k, c)).join("");
+    const tag = el.tagName.toLowerCase();
+    switch (tag) {
+      case "script": case "style": case "head": return "";
+      case "h1": case "h2": case "h3": case "h4": case "h5": case "h6": return `\n\n${"#".repeat(+tag[1])} ${kids().trim()}\n\n`;
+      case "p": case "div": case "section": case "article": return `\n\n${kids().trim()}\n\n`;
+      case "br": return "  \n";
+      case "hr": return "\n\n---\n\n";
+      case "strong": case "b": return `**${kids()}**`;
+      case "em": case "i": return `_${kids()}_`;
+      case "del": case "s": return `~~${kids()}~~`;
+      case "code": return el.parentElement?.tagName === "PRE" ? kids() : `\`${el.textContent}\``;
+      case "pre": return `\n\n\`\`\`\n${el.textContent?.replace(/\n$/, "")}\n\`\`\`\n\n`;
+      case "a": return `[${kids()}](${el.getAttribute("href") ?? ""})`;
+      case "img": return `![${el.getAttribute("alt") ?? ""}](${el.getAttribute("src") ?? ""})`;
+      case "blockquote": return `\n\n${kids().trim().split("\n").map((l) => `> ${l}`).join("\n")}\n\n`;
+      case "ul": case "ol": {
+        let idx = 0;
+        const items = Array.from(el.children).filter((c) => c.tagName === "LI").map((li) =>
+          `${"  ".repeat(ctx.depth)}${tag === "ol" ? `${++idx}.` : "-"} ${Array.from(li.childNodes).map((k) => walk(k, { list: tag, depth: ctx.depth + 1 })).join("").trim()}`);
+        return `\n${ctx.depth ? "" : "\n"}${items.join("\n")}\n${ctx.depth ? "" : "\n"}`;
+      }
+      case "table": {
+        const rows = Array.from(el.querySelectorAll("tr")).map((tr) => Array.from(tr.children).map((c) => (c.textContent ?? "").trim().replace(/\|/g, "\\|")));
+        if (!rows.length) return "";
+        const w = Math.max(...rows.map((r) => r.length));
+        const line = (r: string[]) => `| ${Array.from({ length: w }, (_, j) => r[j] ?? "").join(" | ")} |`;
+        return `\n\n${line(rows[0])}\n| ${Array(w).fill("---").join(" | ")} |\n${rows.slice(1).map(line).join("\n")}\n\n`;
+      }
+      default: return kids();
+    }
+  };
+  return walk(doc.body, { depth: 0 }).replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+
+// Tidy Markdown: one blank line between blocks, "-" bullets, "#" headings with a space.
+export function formatMarkdown(md: string) {
+  let fence = false;
+  return md.replace(/\r\n?/g, "\n").split("\n").map((l) => {
+    if (/^(```|~~~)/.test(l)) fence = !fence;
+    if (fence) return l;
+    return l.replace(/^(#{1,6})([^#\s])/, "$1 $2").replace(/^(\s*)[*+]\s+/, "$1- ").replace(/\s+$/, "");
+  }).join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+
+export const MD_CSS = `body{font:15px/1.6 system-ui,sans-serif;color:#1d1d1b;max-width:760px;margin:0 auto;padding:16px}
+h1,h2,h3{line-height:1.25}pre{background:#f4f3ef;padding:12px;border-radius:8px;overflow:auto}code{background:#f4f3ef;padding:1px 4px;border-radius:4px}
+pre code{background:none;padding:0}blockquote{margin:0;padding-left:12px;border-left:3px solid #ddd;color:#555}
+table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:4px 8px}img{max-width:100%}
+@media (prefers-color-scheme:dark){body{color:#eee;background:#1b1b1a}pre,code{background:#2a2a28}}`;

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowDown, ArrowRight, Check, Download, ShieldCheck, Zap } from "lucide-react";
 import { ToolGrid } from "@/components/ToolGrid";
+import { KitHome } from "@/components/kit/KitPages";
+import { KIT } from "@/lib/kit";
 import { ToolIcon } from "@/components/ToolIcon";
 import { Words } from "@/components/Motion";
 import { HeroDrop } from "@/components/HeroDrop";
@@ -84,6 +86,16 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       <div className="mt-24 sm:mt-32">
         <ToolGrid />
       </div>
+
+      {/* Beyond PDF: the everyday kit (src/lib/kit), just as private. */}
+      <section id="kit" aria-labelledby="kit-title" className="mt-28 scroll-mt-20">
+        <div className="max-w-[680px]">
+          <p className="reveal eyebrow">Beyond PDF</p>
+          <h2 id="kit-title" className="reveal display mt-3 text-[2rem] sm:text-[2.75rem]">{KIT.length} more tools, same promise</h2>
+          <p className="reveal mt-4 text-pretty text-[16px] leading-relaxed text-muted">Images, text, data, code, design, files, calculators, invoices, social posts, passwords and media. Every one runs in this tab; nothing is uploaded.</p>
+        </div>
+        <div className="mt-6"><KitHome /></div>
+      </section>
 
       {/* Why the files stay put, and the promise with its proof. */}
       <section aria-labelledby="home-cloud" className="relative mt-28 grid items-center gap-10 overflow-hidden rounded-[36px] bg-surface-2 px-6 py-12 sm:px-12 sm:py-16 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14">

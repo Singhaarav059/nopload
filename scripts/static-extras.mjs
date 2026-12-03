@@ -15,6 +15,8 @@
 //   another slug. Each old address also gets a small page that refreshes to
 //   the new one and names it as canonical, for hosts without _redirects
 //   (Cloudflare Pages follows _redirects before serving the file).
+//   It also rewrites each page's __next._full.txt to its identical .txt,
+//   whose copy is deleted (one file fewer per page).
 // - No .wasm twice: a library's own copy that Next put in _next/static/media
 //   (pdfium, ONNX Runtime) is the same file the app loads from /vendor, so
 //   the chunk's reference points there and the copy goes (P3-03).
@@ -76,10 +78,28 @@ for (const { from, to, canonical, lang } of moved) {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, `<!doctype html><html lang="${attr(lang)}"><head><meta charset="utf-8"><title>${attr(to)}</title><link rel="canonical" href="${attr(canonical)}"><meta http-equiv="refresh" content="0; url=${attr(to)}"></head><body><a href="${attr(to)}">${attr(to)}</a></body></html>\n`);
 }
-if (moved.length) writeFileSync(join(out, "_redirects"), moved.map((m) => `${m.from} ${m.to} 301\n`).join(""));
 if (moved.length > MAX_REDIRECTS) redirectProblems.push(`${moved.length} redirects; Cloudflare Pages takes ${MAX_REDIRECTS} static ones`);
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
+
+// Every page's /{page}/__next._full.txt is byte for byte its /{page}.txt. The
+// copy goes and a rewrite (200, so the address doesn't change) serves the
+// .txt in its place: one file fewer per page keeps the site under Cloudflare
+// Pages' file limit. Only pages one or two segments deep (/en, /en/merge-pdf)
+// are deduped, because those are the shapes the rewrites below match.
+const FULL = "__next._full.txt";
+const rewrites = new Set();
+let deduped = 0;
+for (const file of walk(out)) {
+  if (!file.endsWith(`${sep}${FULL}`)) continue;
+  const dir = dirname(file), twin = `${dir}.txt`, depth = relative(out, dir).split(sep).length;
+  if (dir === out || depth > 2 || !existsSync(twin) || !readFileSync(file).equals(readFileSync(twin))) continue;
+  rmSync(file);
+  deduped++;
+  rewrites.add(depth === 1 ? `/:page/${FULL} /:page.txt 200` : `/:lang/:page/${FULL} /:lang/:page.txt 200`);
+}
+const redirectLines = [...moved.map((m) => `${m.from} ${m.to} 301`), ...rewrites];
+if (redirectLines.length) writeFileSync(join(out, "_redirects"), redirectLines.map((l) => `${l}\n`).join(""));
 const urlOf = (file) => "/" + relative(out, file).split(sep).join("/");
 
 // Large .wasm files Next copied into _next/static/media that /vendor already
@@ -169,6 +189,7 @@ writeFileSync(sw, source.replace('const BUILD = "dev";', `const BUILD = "${build
 
 const kb = (urls) => Math.round([...urls].reduce((n, u) => n + readFileSync(join(out, u)).length, 0) / 1024);
 console.log(`static: ${moved.length} old addresses redirect to localized ones`);
+console.log(`static: ${deduped} duplicate ${FULL} files now rewrite to their page's .txt`);
 console.log(`static: wrote out/_headers, out/.nojekyll and out/sw-manifest.json (shell: ${shell.size} files, ${kb(shell)} KB; build ${build})`);
 
 const MAX_FILES = 18000;

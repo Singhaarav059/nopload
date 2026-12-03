@@ -1,0 +1,128 @@
+// EXIF from JPEG (APP1), PNG (eXIf) and WebP (EXIF chunk), and lossless
+// metadata stripping for JPEG and PNG. Reads IFD0, the Exif IFD and GPS.
+
+const TAGS: Record<number, string> = {
+  0x010f: "Make", 0x0110: "Model", 0x0112: "Orientation", 0x011a: "XResolution", 0x011b: "YResolution", 0x0128: "ResolutionUnit", 0x0131: "Software", 0x0132: "DateTime", 0x013b: "Artist", 0x8298: "Copyright", 0x010e: "ImageDescription",
+  0x829a: "ExposureTime", 0x829d: "FNumber", 0x8822: "ExposureProgram", 0x8827: "ISO", 0x9000: "ExifVersion", 0x9003: "DateTimeOriginal", 0x9004: "DateTimeDigitized", 0x9010: "OffsetTime", 0x9201: "ShutterSpeedValue", 0x9202: "ApertureValue", 0x9204: "ExposureBias", 0x9207: "MeteringMode", 0x9209: "Flash", 0x920a: "FocalLength", 0xa002: "PixelXDimension", 0xa003: "PixelYDimension", 0xa402: "ExposureMode", 0xa403: "WhiteBalance", 0xa405: "FocalLengthIn35mm", 0xa406: "SceneCaptureType", 0xa430: "CameraOwnerName", 0xa431: "BodySerialNumber", 0xa432: "LensSpecification", 0xa433: "LensMake", 0xa434: "LensModel", 0xa435: "LensSerialNumber", 0x9286: "UserComment",
+};
+const GPS: Record<number, string> = { 1: "GPSLatitudeRef", 2: "GPSLatitude", 3: "GPSLongitudeRef", 4: "GPSLongitude", 5: "GPSAltitudeRef", 6: "GPSAltitude", 7: "GPSTimeStamp", 0x10: "GPSImgDirectionRef", 0x11: "GPSImgDirection", 0x1d: "GPSDateStamp", 0x0c: "GPSSpeedRef", 0x0d: "GPSSpeed" };
+const SIZES = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8];
+
+function readTiff(dv: DataView, start: number) {
+  const le = dv.getUint16(start) === 0x4949;
+  const u16 = (o: number) => dv.getUint16(start + o, le), u32 = (o: number) => dv.getUint32(start + o, le), i32 = (o: number) => dv.getInt32(start + o, le);
+  const out: Record<string, unknown> = {};
+  const value = (type: number, count: number, off: number): unknown => {
+    const size = SIZES[type] * count;
+    const at = size > 4 ? u32(off) : off;
+    const vals: unknown[] = [];
+    if (type === 2) { let s = ""; for (let i = 0; i < count - 1; i++) s += String.fromCharCode(dv.getUint8(start + at + i)); return s.replace(/\0+$/, "").trim(); }
+    if (type === 7) { const b: number[] = []; for (let i = 0; i < Math.min(count, 64); i++) b.push(dv.getUint8(start + at + i)); return count === 4 && b.every((x) => x >= 32 && x < 127) ? String.fromCharCode(...b) : b.length > 8 ? `(${count} bytes)` : b.join(" "); }
+    for (let i = 0; i < count && i < 32; i++) {
+      if (type === 3) vals.push(u16(at + i * 2));
+      else if (type === 4) vals.push(u32(at + i * 4));
+      else if (type === 5) { const n = u32(at + i * 8), d = u32(at + i * 8 + 4); vals.push(d ? n / d : 0); }
+      else if (type === 10) { const n = i32(at + i * 8), d = i32(at + i * 8 + 4); vals.push(d ? n / d : 0); }
+      else if (type === 1 || type === 6) vals.push(dv.getUint8(start + at + i));
+      else if (type === 9) vals.push(i32(at + i * 4));
+    }
+    return vals.length === 1 ? vals[0] : vals;
+  };
+  const ifd = (off: number, names: Record<number, string>) => {
+    if (!off || start + off + 2 > dv.byteLength) return;
+    const n = u16(off);
+    for (let i = 0; i < n; i++) {
+      const e = off + 2 + i * 12;
+      if (start + e + 12 > dv.byteLength) break;
+      const tag = u16(e), type = u16(e + 2), count = u32(e + 4);
+      if (!SIZES[type]) continue;
+      try {
+        if (tag === 0x8769) ifd(u32(e + 8), TAGS);
+        else if (tag === 0x8825) ifd(u32(e + 8), GPS);
+        else if (names[tag]) out[names[tag]] = value(type, count, e + 8);
+      } catch { /* a broken entry: skip it */ }
+    }
+  };
+  ifd(u32(4), TAGS);
+  return out;
+}
+
+export function readExif(buf: ArrayBuffer): Record<string, unknown> {
+  const dv = new DataView(buf);
+  if (dv.getUint16(0) === 0xffd8) {
+    let o = 2;
+    while (o + 4 < dv.byteLength) {
+      const marker = dv.getUint16(o), len = dv.getUint16(o + 2);
+      if (marker === 0xffe1 && dv.getUint32(o + 4) === 0x45786966) return tidy(readTiff(dv, o + 10));
+      if (marker === 0xffda) break;
+      o += 2 + len;
+    }
+    return {};
+  }
+  if (dv.getUint32(0) === 0x89504e47) {
+    let o = 8;
+    while (o + 8 < dv.byteLength) {
+      const len = dv.getUint32(o), type = dv.getUint32(o + 4);
+      if (type === 0x65584966) return tidy(readTiff(dv, o + 8));
+      o += 12 + len;
+    }
+    return {};
+  }
+  if (dv.getUint32(0) === 0x52494646 && dv.getUint32(8) === 0x57454250) {
+    let o = 12;
+    while (o + 8 < dv.byteLength) {
+      const id = dv.getUint32(o), len = dv.getUint32(o + 4, true);
+      if (id === 0x45584946) { const s = o + 8 + (dv.getUint32(o + 8) === 0x45786966 ? 6 : 0); return tidy(readTiff(dv, s)); }
+      o += 8 + len + (len & 1);
+    }
+  }
+  return {};
+}
+
+function tidy(x: Record<string, unknown>) {
+  const dms = (v: unknown, ref: unknown) => { if (!Array.isArray(v)) return undefined; const d = v[0] + v[1] / 60 + v[2] / 3600; return ref === "S" || ref === "W" ? -d : d; };
+  const lat = dms(x.GPSLatitude, x.GPSLatitudeRef), lng = dms(x.GPSLongitude, x.GPSLongitudeRef);
+  if (lat !== undefined && lng !== undefined) x.GPSPosition = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+  if (typeof x.ExposureTime === "number" && x.ExposureTime < 1) x.ExposureTime = `1/${Math.round(1 / x.ExposureTime)} s`;
+  if (typeof x.FNumber === "number") x.FNumber = `f/${x.FNumber.toFixed(1)}`;
+  if (typeof x.FocalLength === "number") x.FocalLength = `${x.FocalLength} mm`;
+  return x;
+}
+
+// JPEG without APP1–APP15 (EXIF, XMP, IPTC) and comments; keeps APP0 and ICC (APP2 ICC_PROFILE).
+export function stripJpeg(buf: ArrayBuffer, keepIcc = true): Uint8Array {
+  const b = new Uint8Array(buf), dv = new DataView(buf);
+  const out: Uint8Array[] = [b.subarray(0, 2)];
+  let o = 2;
+  while (o + 4 <= b.length) {
+    const marker = dv.getUint16(o);
+    if (marker === 0xffda) { out.push(b.subarray(o)); break; }
+    const len = dv.getUint16(o + 2);
+    const isIcc = marker === 0xffe2 && String.fromCharCode(...b.subarray(o + 4, o + 15)) === "ICC_PROFILE";
+    const drop = (marker >= 0xffe1 && marker <= 0xffef && !(keepIcc && isIcc)) || marker === 0xfffe;
+    if (!drop) out.push(b.subarray(o, o + 2 + len));
+    o += 2 + len;
+  }
+  const total = out.reduce((a, x) => a + x.length, 0);
+  const r = new Uint8Array(total);
+  let p = 0;
+  for (const x of out) { r.set(x, p); p += x.length; }
+  return r;
+}
+
+// PNG without text, time and EXIF chunks.
+export function stripPng(buf: ArrayBuffer): Uint8Array {
+  const b = new Uint8Array(buf), dv = new DataView(buf);
+  const out: Uint8Array[] = [b.subarray(0, 8)];
+  let o = 8;
+  while (o + 8 <= b.length) {
+    const len = dv.getUint32(o);
+    const type = String.fromCharCode(...b.subarray(o + 4, o + 8));
+    if (!["tEXt", "zTXt", "iTXt", "eXIf", "tIME"].includes(type)) out.push(b.subarray(o, o + 12 + len));
+    o += 12 + len;
+  }
+  const r = new Uint8Array(out.reduce((a, x) => a + x.length, 0));
+  let p = 0;
+  for (const x of out) { r.set(x, p); p += x.length; }
+  return r;
+}
