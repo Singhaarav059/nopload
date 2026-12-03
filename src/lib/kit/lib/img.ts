@@ -60,7 +60,8 @@ export async function ico(src: CanvasImageSource & { width: number; height: numb
 
 export async function encode(c: Cv, fmt: Fmt, quality = 0.9, mozjpeg = true): Promise<Blob> {
   if (fmt === "bmp") return bmp(c);
-  if (fmt === "ico") { const big = Math.max(c.width, c.height); /* a source under 16 px still gets a 16 px icon (upscaled) rather than an empty file */ return ico(c, big < 16 ? [16] : [16, 32, 48].filter((s) => s <= big).concat(big >= 64 ? [64] : [])); }
+  // Every standard icon size up to the picture's own (256 is the largest an ICO holds).
+  if (fmt === "ico") { const side = Math.max(c.width, c.height), sizes = [16, 24, 32, 48, 64, 128, 256].filter((s) => s <= side); return ico(c, sizes.length ? sizes : [16]); }
   if (fmt === "gif") { const { encodeGif } = await import("./gif"); return encodeGif([{ data: ctx(c).getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height, delay: 0 }], { dither: true }); }
   if (fmt === "jpeg") {
     // JPEG has no transparency: put it on white first.

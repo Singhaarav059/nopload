@@ -147,11 +147,12 @@ await test("range 2-3 at a custom 200 dpi as PNG gives two files of points x 200
   }
 });
 
-await test("custom dpi is held to 72-600", async () => {
-  const [lo] = await pdfToImages(await threePages(), { dpi: "custom", customDpi: "10", format: "jpg", pageRange: "3" });
-  const [hi] = await pdfToImages(await threePages(), { dpi: "custom", customDpi: "5000", format: "jpg", pageRange: "3" });
-  eq((await size(lo.blob)).w, 400, "72 dpi width");
-  eq((await size(hi.blob)).w, Math.round((400 * 600) / 72), "600 dpi width");
+await test("custom dpi is held to 10-2400", async () => {
+  const at = async (customDpi) => (await size((await pdfToImages(await threePages(), { dpi: "custom", customDpi, format: "jpg", pageRange: "3" }))[0].blob)).w;
+  eq(await at("5"), Math.round((400 * 10) / 72), "5 dpi is drawn at 10");
+  eq(await at("1200"), Math.round((400 * 1200) / 72), "1200 dpi width");
+  // Past 2,400 it is drawn at 2,400 (or less, where the device's canvas limit says so).
+  eq(await at("5000"), await at("2400"), "5000 dpi is drawn as 2400");
 });
 
 await test("transparent PNG leaves the page's background clear", async () => {
@@ -242,6 +243,46 @@ await test("extract gives ICC, Indexed and RGBA images, once each, alpha kept", 
   eq(pix[1](3, 0).join(), "255,255,255,255", "Indexed fourth pixel");
   eq(pix[2](10, 10)[3], 255, "RGBA opaque half");
   eq(pix[2](70, 10)[3], 0, "RGBA clear half");
+});
+
+await test("extract: the smallest picture size is a choice (64 px a side by default, 0 for every one)", async () => {
+  const d = await PDFDocument.create();
+  const page = d.addPage([300, 200]);
+  const ctx = d.context;
+  for (const [i, w] of [[0, 40], [1, 80]]) {
+    const ref = ctx.register(PDFRawStream.of(ctx.obj({ Type: "XObject", Subtype: "Image", Width: w, Height: w, BitsPerComponent: 8, ColorSpace: "DeviceGray", Filter: "FlateDecode" }), new Uint8Array(zlib.deflateSync(Buffer.alloc(w * w, 90 + i * 60)))));
+    page.node.setXObject(PDFName.of(`Im${i}`), ref);
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(w, 0, 0, w, 20 + i * 120, 50), drawObject(`Im${i}`), popGraphicsState());
+  }
+  const bytes = await d.save({ useObjectStreams: false });
+  const count = async (min) => (await extractImages(new File([bytes], "two.pdf"), undefined, min)).length;
+  eq(await count(undefined), 1, "default leaves out the 40 px one");
+  eq(await count(0), 2, "0 keeps both");
+  eq(await count(100).catch((e) => String(e.message ?? e)), "no_images: two.pdf", "100 leaves out both: nothing to give");
+});
+
+await test("extract: JPEG 2000 and Lab pictures are decoded by pdf.js, not skipped", async () => {
+  const d = await PDFDocument.create();
+  const page = d.addPage([400, 200]);
+  const ctx = d.context;
+  // 96 × 96, red on the left half, blue on the right (lossless JPEG 2000).
+  const jpx = Buffer.from("AAAADGpQICANCocKAAAAFGZ0eXBqcDIgAAAAAGpwMiAAAAAtanAyaAAAABZpaGRyAAAAYAAAAGAAAwcHAAAAAAAPY29scgEAAAAAABAAAAHRanAyY/9P/1EALwAAAAAAYAAAAGAAAAAAAAAAAAAAAGAAAABgAAAAAAAAAAAAAwcBAQcBAQcBAf9SAAwAAAABAAUEBAAB/1wAE0BASEhQSEhQSEhQSEhQSEhQ/2QAJQABQ3JlYXRlZCBieSBPcGVuSlBFRyB2ZXJzaW9uIDIuNS40/5AACgAAAAABSgAB/5PPtCgCMRIArf2f8ojfz7QgCOx94wpZYFvPtCgI6R0RK374jpE/wfOHABAsOs6zGIvAfCIADyRtk8HziAAPJG1PL2u6f8faGAAc+BKkVZ0YLe44GtPA+QQAHEwQqF+J/3/H2hgAHEwQpFWdGC3uOBrTx9ooACxcxdqzENThnV7vAWBp6bmR7Od1wPkEgCuwwAvdZZILf8faJAArsMPasxDU4Z1e7wFga7JHhRHH2jYASyLHPlNs9lxvQAAAAAAF2hE3/R5HrBFrdfN/wfOOAEp2xT/9ex5cb0AYyOd/x9o2AEp2xT5TbPZcb0AAAAAABdoRK9cxW3XzfOAYj8faLgCC3RqO/3shR4AAAAAwkGfCcJB9AVhIP8D5A4CCshoO+Drvx9ouAIKyGg7/eyFHgAAAADCQZ8JwkH0BWEg//9k=", "base64");
+  const im1 = ctx.register(PDFRawStream.of(ctx.obj({ Type: "XObject", Subtype: "Image", Width: 96, Height: 96, BitsPerComponent: 8, ColorSpace: "DeviceRGB", Filter: "JPXDecode" }), new Uint8Array(jpx)));
+  // CIE Lab, mid grey: L 50, a 0, b 0.
+  const lab = Buffer.alloc(80 * 80 * 3);
+  for (let i = 0; i < 80 * 80; i++) lab.set([128, 128, 128], i * 3);
+  const im2 = ctx.register(PDFRawStream.of(ctx.obj({ Type: "XObject", Subtype: "Image", Width: 80, Height: 80, BitsPerComponent: 8, ColorSpace: ctx.obj([PDFName.of("Lab"), ctx.obj({ WhitePoint: [0.9505, 1, 1.089], Range: [-128, 127, -128, 127] })]), Filter: "FlateDecode" }), new Uint8Array(zlib.deflateSync(lab))));
+  [im1, im2].forEach((ref, i) => {
+    page.node.setXObject(PDFName.of(`Im${i}`), ref);
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(96, 0, 0, 96, 20 + i * 140, 50), drawObject(`Im${i}`), popGraphicsState());
+  });
+  const out = await extractImages(new File([await d.save({ useObjectStreams: false })], "jpx.pdf"));
+  eq(out.length, 2, `images (${out.map((o) => o.name).join(", ")})`);
+  const px = async (o, x, y) => { const { img, w, h } = await size(o.blob); const c = napi.createCanvas(w, h); c.getContext("2d").drawImage(img, 0, 0); return [w, h, ...c.getContext("2d").getImageData(x, y, 1, 1).data]; };
+  eq((await px(out[0], 10, 10)).join(), "96,96,200,30,40,255", "JPEG 2000 left");
+  eq((await px(out[0], 80, 10)).join(), "96,96,20,60,220,255", "JPEG 2000 right");
+  const g = await px(out[1], 5, 5);
+  ok(g[0] === 80 && Math.abs(g[2] - g[3]) < 12 && Math.abs(g[3] - g[4]) < 12 && g[2] > 90 && g[2] < 160, `Lab grey: ${g}`);
 });
 
 console.log(results.failed ? `\n${results.failed} failed` : "\nall passed");

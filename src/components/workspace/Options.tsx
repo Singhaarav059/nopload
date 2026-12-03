@@ -1,8 +1,8 @@
 "use client";
 
 import { colorKey } from "@/lib/colors";
-import { useId, useRef, useState } from "react";
-import { Eye, EyeOff, ImagePlus, Sparkles, X } from "lucide-react";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { Eye, EyeOff, FileType, ImagePlus, Sparkles, X } from "lucide-react";
 import { passwordStrength, suggestPassword } from "@/lib/pdf/password";
 import { useI18n } from "../I18n";
 import { optionVisible, type OptionDef } from "@/lib/tools";
@@ -15,6 +15,9 @@ export function Options({
 }: { defs: OptionDef[]; values: Record<string, unknown>; onChange: (key: string, value: unknown) => void; restore?: boolean; notes?: Record<string, string> }) {
   const { t, tOr } = useI18n();
   const uid = useId();
+  // Selects whose Custom… was picked: the field stays while a value is typed,
+  // even one that passes a choice on the way ("4" on the way to "48").
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
   const visible = defs.filter((d) => optionVisible(d, values, defs));
   if (!visible.length) return null;
 
@@ -24,9 +27,13 @@ export function Options({
         const id = `${uid}-${d.key}`;
         const label = t(`opt.${d.key}`);
         // A short choice list shows as radio buttons, named by the label above them.
-        const asGroup = d.type === "select" && d.choices.length <= 3 && d.choices.every((c) => (t(`choice.${d.key}.${c}`)).length < 60) &&
+        // Compress's levels and the blank-page levels keep their descriptions with a fourth (custom) choice.
+        const asGroup = d.type === "select" && !d.custom && (d.choices.length <= 3 || (d.choices.length === 4 && ["level", "blankLevel"].includes(d.key))) &&
+          d.choices.every((c) => (t(`choice.${d.key}.${c}`)).length < 60) &&
           !["dpi", "pdfaDpi", "redactDpi", "rotation", "screenWidth"].includes(d.key);
         const value = values[d.key];
+        // A select's own value, typed in when none of its choices fits (a margin in mm, 6 pages a sheet).
+        const own = d.type === "select" && d.custom && (picked[d.key] || !d.choices.includes(String(value))) ? d.custom : undefined;
         if (d.type === "toggle") {
           return (
             <label key={d.key} htmlFor={id} className="flex cursor-pointer items-center justify-between gap-4">
@@ -41,10 +48,24 @@ export function Options({
         }
         return (
           <div key={d.key}>
-            <label id={`${id}-label`} htmlFor={asGroup || d.type === "position" ? undefined : id} className="mb-1.5 flex items-baseline justify-between text-[13px] font-medium text-ink-2">
-              {label}
-              {d.type === "range" && <span className="tabular font-normal text-muted">{String(value)}{d.unit}</span>}
-            </label>
+            {d.type === "range" ? (
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label id={`${id}-label`} htmlFor={id} className="text-[13px] font-medium text-ink-2">
+                  {label}
+                </label>
+                {/* The slider covers the usual values; any value from typedMin to typedMax can be typed here. */}
+                <span className="flex items-center gap-1 text-[13px] text-muted">
+                  <NumberField className="h-8 w-[5.5rem] py-0 text-end" label={label} value={Number(value)} min={d.typedMin ?? d.min} max={d.typedMax ?? d.max}
+                    step={d.step ?? 1} onChange={(v) => onChange(d.key, v)} />
+                  {d.unit?.trim()}
+                </span>
+              </div>
+            ) : (
+              // Every other option keeps its label right before its control (tests and assistive tech find the control from it).
+              <label id={`${id}-label`} htmlFor={asGroup || d.type === "position" ? undefined : id} className="mb-1.5 flex items-baseline justify-between text-[13px] font-medium text-ink-2">
+                {label}
+              </label>
+            )}
             {d.type === "select" && (
               asGroup ? (
                 <div role="radiogroup" aria-labelledby={`${id}-label`} className="grid gap-1.5" onKeyDown={(e) => radioKeys(e, d.choices, String(value), (c) => onChange(d.key, c))}>
@@ -71,13 +92,27 @@ export function Options({
                   })}
                 </div>
               ) : (
-                <select id={id} className="field" value={String(value)} onChange={(e) => onChange(d.key, e.target.value)}>
-                  {d.choices.map((c) => (
-                    <option key={c} value={c}>
-                      {d.key === "summaryLang" && c !== "same" ? LOCALES.find((l) => l.code === c)?.name ?? c : d.key === "rotation" || d.key === "angle" ? `${c}°` : tOr(`choice.${d.key}.${c}`, c)}
-                    </option>
-                  ))}
-                </select>
+                <>
+                  <select id={id} className="field" value={own ? CUSTOM : String(value)}
+                    onChange={(e) => {
+                      const mine = e.target.value === CUSTOM;
+                      setPicked((p) => ({ ...p, [d.key]: mine }));
+                      onChange(d.key, mine && d.custom ? d.custom.default : e.target.value);
+                    }}>
+                    {d.choices.map((c) => (
+                      <option key={c} value={c}>
+                        {d.key === "summaryLang" && c !== "same" ? LOCALES.find((l) => l.code === c)?.name ?? c : d.key === "rotation" || d.key === "angle" ? `${c}°` : tOr(`choice.${d.key}.${c}`, c)}
+                      </option>
+                    ))}
+                    {d.custom && <option value={CUSTOM}>{t("opt.customValue")}</option>}
+                  </select>
+                  {own && (
+                    <div className="mt-2">
+                      <NumberField label={`${label} (${t("opt.customValue")})`} value={Number(value)} min={own.min} max={own.max} step={own.step ?? 1} unit={own.unit}
+                        onChange={(v) => onChange(d.key, String(v))} />
+                    </div>
+                  )}
+                </>
               )
             )}
             {d.type === "multi" && (
@@ -102,18 +137,8 @@ export function Options({
               />
             )}
             {d.type === "number" && (
-              <input
-                id={id}
-                type="number"
-                inputMode="numeric"
-                className="field tabular"
-                min={d.min}
-                max={d.max}
-                step={d.step ?? 1}
-                value={Number(value)}
-                aria-describedby={notes?.[d.key] ? `${id}-note` : undefined}
-                onChange={(e) => onChange(d.key, Math.min(d.max, Math.max(d.min, Number(e.target.value) || d.min)))}
-              />
+              <NumberField id={id} value={Number(value)} min={d.min} max={d.max} step={d.step ?? 1}
+                describedBy={notes?.[d.key] ? `${id}-note` : undefined} onChange={(v) => onChange(d.key, v)} />
             )}
             {d.type === "range" && (
               <input
@@ -161,7 +186,8 @@ export function Options({
                 ))}
               </div>
             )}
-            {d.type === "image" && <ImageOption value={value as File | undefined} onChange={(f) => onChange(d.key, f)} />}
+            {d.type === "image" && <FileOption accept="image/*" label={t("opt.markImage")} icon={<ImagePlus size={16} />} value={value as File | undefined} onChange={(f) => onChange(d.key, f)} />}
+            {d.type === "font" && <FileOption accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" label={t("opt.fontFileChoose")} icon={<FileType size={16} />} value={value as File | undefined} onChange={(f) => onChange(d.key, f)} />}
             {notes?.[d.key] && <p id={`${id}-note`} className="mt-1.5 text-[13px] text-muted">{notes[d.key]}</p>}
           </div>
         );
@@ -170,15 +196,58 @@ export function Options({
   );
 }
 
-function ImageOption({ value, onChange }: { value?: File; onChange: (f: File | undefined) => void }) {
+// The select value that stands for "type your own" (never a real choice).
+const CUSTOM = "__custom__";
+
+// A number typed freely: each keystroke that makes a number in [min, max]
+// counts at once; anything else is brought into range when the field is left,
+// so typing "1" on the way to "12" in a field that starts at 10 isn't undone.
+function NumberField({ id, label, value, min, max, step, unit, describedBy, className = "", onChange }: {
+  id?: string; label?: string; value: number; min: number; max: number; step: number; unit?: string; describedBy?: string; className?: string;
+  onChange: (v: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const inRange = (n: number) => Number.isFinite(n) && n >= min && n <= max;
+  return (
+    <span className="relative block">
+      <input
+        id={id}
+        type="number"
+        inputMode={Number.isInteger(step) ? "numeric" : "decimal"}
+        className={`field tabular ${unit ? "pe-12" : ""} ${className}`}
+        min={min}
+        max={max}
+        step={step}
+        aria-label={label}
+        aria-describedby={describedBy}
+        value={draft ?? (Number.isFinite(value) ? String(value) : "")}
+        onChange={(e) => {
+          const text = e.target.value;
+          setDraft(text);
+          if (text.trim() !== "" && inRange(Number(text))) onChange(Number(text));
+        }}
+        onBlur={() => {
+          if (draft === null) return;
+          const n = Number(draft);
+          onChange(draft.trim() === "" || !Number.isFinite(n) ? (inRange(value) ? value : min) : Math.min(max, Math.max(min, n)));
+          setDraft(null);
+        }}
+      />
+      {unit && <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[13px] text-muted">{unit}</span>}
+    </span>
+  );
+}
+
+// A file the option needs (a watermark image, a font), read in the browser only.
+function FileOption({ accept, label, icon, value, onChange }: { accept: string; label: string; icon: ReactNode; value?: File; onChange: (f: File | undefined) => void }) {
   const ref = useRef<HTMLInputElement>(null);
   const { t } = useI18n();
   return (
     <div className="flex items-center gap-2">
-      <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && onChange(e.target.files[0])} />
+      <input ref={ref} type="file" accept={accept} hidden aria-label={label} onChange={(e) => { if (e.target.files?.[0]) onChange(e.target.files[0]); e.target.value = ""; }} />
       <button className="btn btn-quiet btn-sm min-w-0 flex-1" onClick={() => ref.current?.click()}>
-        <ImagePlus size={16} />
-        <span className="truncate">{value ? value.name : t("opt.markImage")}</span>
+        {icon}
+        <span className="truncate">{value ? value.name : label}</span>
       </button>
       {value && (
         <button className="icon-btn" aria-label={t("ws.remove")} onClick={() => onChange(undefined)}>

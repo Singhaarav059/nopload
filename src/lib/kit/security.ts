@@ -1,4 +1,4 @@
-import { type KitTool, fmt, sel, tog, nm, tx } from "./types";
+import { type KitTool, fmt, sel, tog, nm, tx, own } from "./types";
 import { md5, crc32, hex, b64, utf8, hmac } from "./lib/hash";
 import { base32, unbase32 } from "./developer";
 import { readExif, stripJpeg, stripPng, stripWebp } from "./lib/exif";
@@ -36,6 +36,63 @@ export async function decrypt(data: Uint8Array, pass: string) {
   if (String.fromCharCode(...data.subarray(0, 8)) !== "NOPLOAD1") throw new Error("This wasn't encrypted with Nopload's encrypt tool.");
   try { return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: data.subarray(24, 36) as BufferSource }, await keyFrom(pass, data.subarray(8, 24)), data.subarray(36) as BufferSource)); }
   catch { throw new Error("Wrong password, or the file was changed."); }
+}
+
+// Files: "NOPLOAD2" | salt (16) | nonce prefix (8) | segment size (4, big-endian) |
+// segments. Each segment is up to `size` bytes sealed with AES-256-GCM under
+// iv = prefix | segment number, with the number and a last-segment flag as
+// associated data, so segments can't be reordered, dropped or cut off.
+// The file is read and written a segment at a time, so its size has no limit
+// but the browser's.
+const MAGIC2 = utf8("NOPLOAD2"), SEG = 1024 * 1024;
+const segIv = (prefix: Uint8Array, n: number) => { const iv = new Uint8Array(12); iv.set(prefix); new DataView(iv.buffer).setUint32(8, n); return iv; };
+const segAad = (n: number, last: boolean) => { const a = new Uint8Array(5); new DataView(a.buffer).setUint32(0, n); a[4] = last ? 1 : 0; return a; };
+// Output as Blobs, gathered from arrays every 32 MB so no single array holds it all.
+function blobSink() {
+  const parts: BlobPart[] = [];
+  let pending: Uint8Array[] = [], bytes = 0;
+  return {
+    push(b: Uint8Array) { pending.push(b); bytes += b.length; if (bytes >= 32 * 1024 * 1024) { parts.push(new Blob(pending as BlobPart[])); pending = []; bytes = 0; } },
+    blob(type?: string) { if (pending.length) parts.push(new Blob(pending as BlobPart[])); return new Blob(parts, type ? { type } : undefined); },
+  };
+}
+export async function encryptFile(file: Blob, pass: string, progress?: (p: number) => void) {
+  if (!pass) throw new Error("Enter a password.");
+  const salt = crypto.getRandomValues(new Uint8Array(16)), prefix = crypto.getRandomValues(new Uint8Array(8));
+  const key = await keyFrom(pass, salt);
+  const head = new Uint8Array(36);
+  head.set(MAGIC2); head.set(salt, 8); head.set(prefix, 24); new DataView(head.buffer).setUint32(32, SEG);
+  const out = blobSink();
+  out.push(head);
+  const count = Math.max(1, Math.ceil(file.size / SEG));
+  if (count > 0xffffffff) throw new Error("This file is too large to encrypt.");
+  for (let n = 0; n < count; n++) {
+    const plain = new Uint8Array(await file.slice(n * SEG, (n + 1) * SEG).arrayBuffer());
+    out.push(new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: segIv(prefix, n) as BufferSource, additionalData: segAad(n, n === count - 1) as BufferSource }, key, plain as BufferSource)));
+    progress?.((n + 1) / count);
+  }
+  return out.blob("application/octet-stream");
+}
+export async function decryptFile(file: Blob, pass: string, progress?: (p: number) => void) {
+  const magic = new TextDecoder().decode(await file.slice(0, 8).arrayBuffer());
+  if (magic === "NOPLOAD1") return new Blob([(await decrypt(new Uint8Array(await file.arrayBuffer()), pass)) as BlobPart]);
+  if (magic !== "NOPLOAD2") throw new Error("This wasn't encrypted with Nopload's encrypt tool.");
+  const head = new Uint8Array(await file.slice(0, 36).arrayBuffer());
+  const salt = head.subarray(8, 24), prefix = head.subarray(24, 32), size = new DataView(head.buffer).getUint32(32);
+  if (!size || size > 64 * 1024 * 1024) throw new Error("This file is damaged.");
+  const key = await keyFrom(pass, salt);
+  const body = file.size - 36, step = size + 16, count = Math.max(1, Math.ceil(body / step));
+  const out = blobSink();
+  for (let n = 0; n < count; n++) {
+    const sealed = new Uint8Array(await file.slice(36 + n * step, 36 + (n + 1) * step).arrayBuffer());
+    try {
+      out.push(new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: segIv(prefix, n) as BufferSource, additionalData: segAad(n, n === count - 1) as BufferSource }, key, sealed as BufferSource)));
+    } catch {
+      throw new Error(n === 0 ? "Wrong password, or the file was changed." : "The file was changed or cut short after it was encrypted.");
+    }
+    progress?.((n + 1) / count);
+  }
+  return out.blob();
 }
 
 async function totp(secret: string, step = 30, digits = 6, algo: "SHA-1" | "SHA-256" | "SHA-512" = "SHA-1", at = Date.now()) {
@@ -186,11 +243,11 @@ export const SECURITY_TOOLS: KitTool[] = [
     }
     return { table: { head: ["File", "Algorithm", "Hash", "Match"], rows } };
   } }),
-  s({ slug: "encrypt-file", name: "Encrypt File", desc: "Lock any file with a password (AES-256-GCM), in your browser", input: "files", live: false, opts: [{ key: "pass", label: "Password", type: "text", default: "" }], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: `${f.name}.nopload`, blob: new Blob([(await encrypt(new Uint8Array(await f.arrayBuffer()), String(o.pass))) as BlobPart], { type: "application/octet-stream" }) }); progress(++i / files.length); } return { files: out, zip: "encrypted.zip", note: "Keep the password safe: without it the file can't be opened." }; } }),
-  s({ slug: "decrypt-file", name: "Decrypt File", desc: "Open a .nopload file with its password", input: "files", accept: ".nopload", live: false, opts: [{ key: "pass", label: "Password", type: "text", default: "" }], run: async ({ files, o }) => { const out = []; for (const f of files) out.push({ name: f.name.replace(/\.nopload$/, ""), blob: new Blob([(await decrypt(new Uint8Array(await f.arrayBuffer()), String(o.pass))) as BlobPart]) }); return { files: out, zip: "decrypted.zip" }; } }),
+  s({ slug: "encrypt-file", name: "Encrypt File", desc: "Lock any file with a password (AES-256-GCM), in your browser", input: "files", live: false, opts: [{ key: "pass", label: "Password", type: "text", default: "" }], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: `${f.name}.nopload`, blob: await encryptFile(f, String(o.pass), (p) => progress((i + p) / files.length)) }); progress(++i / files.length); } return { files: out, zip: "encrypted.zip", note: "Keep the password safe: without it the file can't be opened." }; } }),
+  s({ slug: "decrypt-file", name: "Decrypt File", desc: "Open a .nopload file with its password", input: "files", accept: ".nopload", live: false, opts: [{ key: "pass", label: "Password", type: "text", default: "" }], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: f.name.replace(/\.nopload$/, ""), blob: await decryptFile(f, String(o.pass), (p) => progress((i + p) / files.length)) }); i++; } return { files: out, zip: "decrypted.zip" }; } }),
   s({ slug: "encrypt-text", name: "Encrypt Text", desc: "Turn a message into password-protected text you can paste anywhere", input: "text", live: false, sample: "Meet at the café at 6.", opts: [{ key: "pass", label: "Password", type: "text", default: "" }], run: async ({ text, o }) => b64(await encrypt(utf8(text), String(o.pass))) }),
   s({ slug: "decrypt-text", name: "Decrypt Text", desc: "Read text made with Encrypt Text, using its password", input: "text", live: false, sample: "", opts: [{ key: "pass", label: "Password", type: "text", default: "" }], run: async ({ text, o }) => new TextDecoder().decode(await decrypt(Uint8Array.from(atob(text.trim()), (c) => c.charCodeAt(0)), String(o.pass))) }),
-  s({ slug: "totp-generator", name: "TOTP Code Generator", desc: "Two-factor codes from a secret, plus a setup QR code", opts: [tx("secret", "Secret (Base32)", "JBSWY3DPEHPK3PXP"), tx("label", "Account", "you@example.com"), tx("issuer", "Issuer", "Nopload"), sel("digits", "Digits", ["6", "8"]), sel("period", "Period", [["30", "30 seconds"], ["60", "60 seconds"]]), sel("algo", "Algorithm", [["SHA-1", "SHA-1 (most apps)"], ["SHA-256", "SHA-256"], ["SHA-512", "SHA-512"]])], run: async ({ o }) => {
+  s({ slug: "totp-generator", name: "TOTP Code Generator", desc: "Two-factor codes from a secret, plus a setup QR code", opts: [tx("secret", "Secret (Base32)", "JBSWY3DPEHPK3PXP"), tx("label", "Account", "you@example.com"), tx("issuer", "Issuer", "Nopload"), own(sel("digits", "Digits", ["6", "8"]), { kind: "number", min: 4, max: 10, default: "7" }), own(sel("period", "Period", [["30", "30 seconds"], ["60", "60 seconds"]]), { kind: "number", min: 5, max: 3600, unit: "s", default: "45" }), sel("algo", "Algorithm", [["SHA-1", "SHA-1 (most apps)"], ["SHA-256", "SHA-256"], ["SHA-512", "SHA-512"]])], run: async ({ o }) => {
     const step = +o.period, dg = +o.digits, a = o.algo as "SHA-1";
     const now = Date.now();
     const left = step - Math.floor(now / 1000) % step;
@@ -208,11 +265,12 @@ export const SECURITY_TOOLS: KitTool[] = [
   } }),
   s({ slug: "ssh-key-generator", name: "SSH Key Generator", desc: "Ed25519 or RSA keys in OpenSSH format, ready for ~/.ssh", live: false, opts: [sel("kind", "Type", [["ed25519", "Ed25519 (recommended)"], ["3072", "RSA 3072"], ["4096", "RSA 4096"]]), tx("comment", "Comment", "you@laptop")], run: async ({ o }) => { const k = await sshKey(String(o.kind), String(o.comment)); const fp = await fingerprint(k.pub); const base = o.kind === "ed25519" ? "id_ed25519" : "id_rsa"; return { parts: [{ stats: [["Fingerprint", fp]] }, { text: k.pub, name: `${base}.pub` }, { text: k.priv, name: base }] }; } }),
   s({ slug: "rsa-key-generator", name: "RSA Key Generator", desc: "RSA public and private keys (PKCS#8 / SPKI PEM)", live: false, opts: [sel("bits", "Size", [["2048", "2048"], ["3072", "3072"], ["4096", "4096"]]), sel("use", "Use", [["sign", "Signing (RSASSA)"], ["enc", "Encryption (RSA-OAEP)"]])], run: async ({ o }) => { const kp = (await crypto.subtle.generateKey(o.use === "enc" ? { name: "RSA-OAEP", modulusLength: +o.bits, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" } : { name: "RSASSA-PKCS1-v1_5", modulusLength: +o.bits, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, o.use === "enc" ? ["encrypt", "decrypt"] : ["sign", "verify"])) as CryptoKeyPair; return { parts: [{ text: pem("PUBLIC KEY", await crypto.subtle.exportKey("spki", kp.publicKey)), name: "public.pem" }, { text: pem("PRIVATE KEY", await crypto.subtle.exportKey("pkcs8", kp.privateKey)), name: "private.pem" }] }; } }),
-  s({ slug: "hmac-signature-verifier", name: "Webhook Signature Verifier", desc: "Check an HMAC-SHA256 webhook signature (Stripe, GitHub, Razorpay style)", input: "text", sample: '{"event":"payment.captured","amount":5000}', opts: [tx("secret", "Signing secret", "whsec_test"), tx("sig", "Signature header value", ""), sel("enc", "Signature encoding", [["hex", "Hex"], ["b64", "Base64"]])], run: async ({ text, o }) => {
+  s({ slug: "hmac-signature-verifier", name: "Webhook Signature Verifier", desc: "Check an HMAC webhook signature, SHA-256 or another hash (Stripe, GitHub, Razorpay style)", input: "text", sample: '{"event":"payment.captured","amount":5000}', opts: [tx("secret", "Signing secret", "whsec_test"), tx("sig", "Signature header value", ""), sel("enc", "Signature encoding", [["hex", "Hex"], ["b64", "Base64"]]), sel("alg", "Hash", [["SHA-256", "SHA-256"], ["SHA-1", "SHA-1 (older webhooks)"], ["SHA-384", "SHA-384"], ["SHA-512", "SHA-512"]])], run: async ({ text, o }) => {
+    const alg = (["SHA-1", "SHA-384", "SHA-512"].includes(String(o.alg)) ? String(o.alg) : "SHA-256") as "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512";
     // Stripe sends "t=<time>,v1=<sig>[,v1=…]" and signs "<time>.<body>".
     const raw = String(o.sig).trim(), t = raw.match(/(?:^|,)\s*t=(\d+)/)?.[1], v1 = [...raw.matchAll(/(?:^|,)\s*v1=([^,\s]+)/g)].map((x) => x[1]);
-    const m0 = await hmac("SHA-256", utf8(String(o.secret)), utf8(t && v1.length ? `${t}.${text}` : text)); const expect = o.enc === "hex" ? hex(m0) : b64(m0);
-    const got = t && v1.length ? v1 : raw ? [raw.replace(/^sha256=/i, "")] : [];
+    const m0 = await hmac(alg, utf8(String(o.secret)), utf8(t && v1.length ? `${t}.${text}` : text)); const expect = o.enc === "hex" ? hex(m0) : b64(m0);
+    const got = t && v1.length ? v1 : raw ? [raw.replace(/^(sha(1|256|384|512)|v1)=/i, "")] : [];
     // Hex is case-insensitive (some senders upper-case it); Base64 is not.
     const ok = got.some((g) => (o.enc === "hex" ? g.toLowerCase() : g) === expect);
     return { stats: [["Expected signature", expect], ["Match", got.length ? (ok ? "Yes ✓" : "No ✗") : "Paste a signature to compare"]] };

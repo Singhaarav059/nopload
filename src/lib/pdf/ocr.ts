@@ -131,7 +131,9 @@ export function toWord(text: string, corners: [number, number][], viewport: Page
   return { text, x: ax, y: ay, width: Math.hypot(bx - ax, by - ay), height: Math.hypot(cx - ax, cy - ay), angle: Math.atan2(by - ay, bx - ax) };
 }
 
-type OcrOptions = { ocrLang: string; dpi: string; ocrEngine?: string };
+// `force`: read every page, also ones that have text already (a scan with a
+// typed header, or a broken text layer); words already there aren't added twice.
+type OcrOptions = { ocrLang: string; dpi: string; ocrEngine?: string; force?: boolean };
 
 export async function ocr(file: File, o: OcrOptions, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
   const r = await textLayer(await bytesOf(file), file.name, o, false, progress, signal);
@@ -269,7 +271,7 @@ async function readScans(src: PDFDocumentProxy, bytes: Uint8Array, name: string,
     const existing = await page.getTextContent();
     const chars = existing.items.reduce((s, it) => s + ("str" in it ? it.str.trim().length : 0), 0);
     // The operator list decodes the page's pictures; cleanup lets them go again.
-    const scan = chars <= 40 && (!scansOnly || imageCover(await page.getOperatorList(), OPS as Record<string, number>, page.view, images) >= SCAN_COVER);
+    const scan = (!scansOnly && !!o.force) || (chars <= 40 && (!scansOnly || imageCover(await page.getOperatorList(), OPS as Record<string, number>, page.view, images) >= SCAN_COVER));
     page.cleanup();
     if (!scan) continue;
     todo.push(i);
@@ -282,13 +284,17 @@ async function readScans(src: PDFDocumentProxy, bytes: Uint8Array, name: string,
   const pages = doc.getPages();
   const scale = Number(o.dpi) / 72;
 
-  // One worker per two cores, up to four: each holds its own copy of the language model.
+  // One worker per two cores, up to four (six below): each holds its own copy of the language model.
   const cores = typeof navigator !== "undefined" ? navigator.hardwareConcurrency || 2 : 2;
   // One or more languages, "eng+hin", as Tesseract takes them.
   const lang = ocrLangs(o.ocrLang, OCR_LANGS).join("+");
   // High accuracy (PaddleOCR) reads one page at a time; it only covers some languages, one at a time.
   const accurate = o.ocrEngine === "accurate" && PADDLE_LANGS.includes(lang);
-  const count = accurate ? 1 : Math.max(1, Math.min(4, Math.floor(cores / 2), todo.length));
+  // Six on a device that reports 8 GB or more, when one or two languages are read
+  // (each worker holds every language's model).
+  const memory = typeof navigator !== "undefined" ? (navigator as { deviceMemory?: number }).deviceMemory ?? 0 : 0;
+  const most = memory >= 8 && lang.split("+").length <= 2 ? 6 : 4;
+  const count = accurate ? 1 : Math.max(1, Math.min(most, Math.floor(cores / 2), todo.length));
   let recognised = 0;
   let doubtfulPages = 0;
   const skipped: Skipped[] = [];

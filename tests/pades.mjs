@@ -20,6 +20,7 @@ const { openCertificate } = await load("p12");
 const { runQpdf } = await load("qpdf");
 const results = { failed: 0 };
 const test = check(results);
+const must = (c, what) => { if (!c) throw new Error(what); };
 
 const dir = mkdtempSync(join(tmpdir(), "pades-"));
 process.on("exit", () => rmSync(dir, { recursive: true, force: true }));
@@ -147,6 +148,48 @@ await test("a signed file keeps the original bytes, opens, and its signature is 
   eq(r.hash, "SHA-256", "digest");
   eq(r.timestamped, false, "timestamp");
   eq(r.field, "Signature1", "field");
+});
+
+await test("a visible signature: a box with the signer under the drawn one, upright on a turned page, still valid", async () => {
+  const d = await PDFDocument.create();
+  d.addPage([612, 792]);
+  const turned = d.addPage([612, 792]);
+  turned.setRotation({ type: "degrees", angle: 90 });
+  const src = await d.save({ useObjectStreams: false });
+  // Shown 792 wide and 612 tall; a drawn signature at the left, a third of the way down.
+  const out = await signPdf(src, rsa, { reason: "Approved", date: when, visible: { page: 1, under: { x: 0.1, y: 0.3, w: 0.3, h: 0.1 } } });
+  if (process.env.SIG_OUT) writeFileSync(process.env.SIG_OUT, out);
+  const [r] = await checkSignatures(out);
+  eq(r.status, "valid", "status");
+  eq(r.wholeFile, true, "covers the whole file");
+  eq(await qpdfWarnings(out), "", "qpdf warnings");
+  const back = await PDFDocument.load(out);
+  eq(back.getPage(0).node.Annots()?.size() ?? 0, 0, "nothing on page 1");
+  const w = back.getPage(1).node.Annots().lookup(0);
+  const rect = w.lookup(PDFName.of("Rect")).asArray().map((n) => n.asNumber());
+  // Visual (0.1, 0.3 + 0.1 + 4 pt) on a page turned 90°: user x = v × 612, user y = u × 792.
+  const vy = 0.4 + 4 / 612;
+  must(Math.abs(rect[0] - vy * 612) < 1 && Math.abs(rect[1] - 0.1 * 792) < 1, `rect ${rect}`);
+  must(rect[2] - rect[0] > 40 && rect[2] - rect[0] < 90 && rect[3] - rect[1] >= 237, `size ${rect}`);
+  const ap = w.lookup(PDFName.of("AP")).lookup(PDFName.of("N"));
+  eq(ap.dict.lookup(PDFName.of("Matrix")).asArray().map((n) => n.asNumber()).join(" "), "0 1 -1 0 0 0", "turned upright");
+  const doc = await getDocument({ data: out.slice(), verbosity: 0 }).promise;
+  const annots = await (await doc.getPage(2)).getAnnotations();
+  eq(annots.length, 1, "one widget");
+  eq(annots[0].fieldType, "Sig", "signature field");
+  const text = Buffer.from(ap.contents).toString("latin1");
+  must(text.includes("(Digitally signed by)") && text.includes("(Nopload Test Signer)") && text.includes("(Reason: Approved)"), text.slice(0, 300));
+});
+
+await test("a visible signature with no drawn one goes to the bottom right, and the page number is kept in range", async () => {
+  const out = await signPdf(report, rsa, { date: when, visible: { page: 999 } });
+  const back = await PDFDocument.load(out);
+  const last = back.getPage(back.getPageCount() - 1);
+  const { width } = last.getSize();
+  const w = last.node.Annots().lookup(last.node.Annots().size() - 1);
+  const rect = w.lookup(PDFName.of("Rect")).asArray().map((n) => n.asNumber());
+  must(Math.abs(rect[2] - (width - 36)) < 1 && Math.abs(rect[1] - 36) < 1, `rect ${rect}`);
+  eq((await checkSignatures(out))[0].status, "valid", "status");
 });
 
 await test("openssl cms verifies it, with signing-certificate-v2 and no signing-time attribute", async () => {

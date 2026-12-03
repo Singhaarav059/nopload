@@ -1,4 +1,4 @@
-import { type KitTool, type Out, fmt, sel, tog, nm, tx } from "./types";
+import { type KitTool, type Out, fmt, sel, tog, nm, tx, own } from "./types";
 import { table, toCsv, parseCsv, columnType, isNum, toNum, stats, numbersIn, type Table } from "./lib/csv";
 import { chart, histogram } from "./lib/chart";
 import { flatten } from "./developer";
@@ -17,25 +17,34 @@ const c = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool,
   ({ family: "data", input: "text", live: true, sample: CSV, ...x });
 
 const hdr = tog("header", "First row is the header", true);
-const delimOpt = sel("delim", "Delimiter", [["", "Detect"], [",", "Comma"], ["\t", "Tab"], [";", "Semicolon"], ["|", "Pipe"]]);
+const delimOpt = own(sel("delim", "Delimiter", [["", "Detect"], [",", "Comma"], ["\t", "Tab"], [";", "Semicolon"], ["|", "Pipe"]]), { kind: "text", placeholder: "Any character or text", default: ":" });
 const T = (text: string, o: Record<string, unknown>): Table => table(text, String(o.delim ?? "") || undefined, o.header !== false);
+// A spreadsheet cell as CSV text. Dates (Excel keeps them as UTC) read
+// "2024-03-05", or "2024-03-05 14:30:00" when they have a time; formulas give
+// their result; rich text its plain text.
+export function cellText(v: unknown): string {
+  if (v == null) return "";
+  if (v instanceof Date) {
+    if (isNaN(v.getTime())) return "";
+    const [d, t] = v.toISOString().split("T");
+    const time = t.slice(0, 8);
+    return time === "00:00:00" ? d : `${d} ${time}`;
+  }
+  if (typeof v !== "object") return String(v);
+  const c = v as { text?: unknown; result?: unknown; richText?: { text: string }[]; error?: string; hyperlink?: string };
+  if (c.richText) return c.richText.map((r) => r.text).join("");
+  if (c.text != null) return cellText(c.text);
+  if ("result" in c) return cellText(c.result);
+  if (c.error) return c.error;
+  // A formula the file saved without a result reads as empty, not as JSON.
+  const f = v as { formula?: string; sharedFormula?: string };
+  return f.formula || f.sharedFormula ? "" : JSON.stringify(v);
+}
 const tableOut = (t: Table, name = "data.csv"): Out => ({ parts: [{ table: { head: t.head, rows: t.rows } }, { text: toCsv([t.head, ...t.rows]), name }] });
 const colIndex = (t: Table, name: string) => { const i = t.head.findIndex((h) => h.toLowerCase() === name.trim().toLowerCase()); if (i >= 0) return i; const n = parseInt(name, 10); if (n >= 1 && n <= t.head.length) return n - 1; throw new Error(`No column "${name}". Columns: ${t.head.join(", ")}`); };
 const json = (s: string) => JSON.parse(s);
 // A flattened value as a cell: an empty {} or [] stays JSON, not "[object Object]".
 const cell = (v: unknown) => (v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v));
-// An .xlsx cell value as text: rich text, hyperlinks, formulas (their result) and errors.
-const cellText = (v: unknown): string => {
-  if (v == null) return "";
-  if (v instanceof Date) return v.toISOString().slice(0, 10);
-  if (typeof v !== "object") return String(v);
-  const x = v as { richText?: { text: string }[]; text?: unknown; result?: unknown; error?: string; formula?: string; sharedFormula?: string };
-  if (x.richText) return x.richText.map((r) => r.text).join("");
-  if ("text" in x) return cellText(x.text);
-  if ("result" in x) return cellText(x.result);
-  if (x.error) return x.error;
-  return x.formula || x.sharedFormula ? "" : JSON.stringify(v);
-};
 
 function profile(t: Table) {
   return t.head.map((h, i) => {
@@ -113,7 +122,7 @@ function jsonError(text: string, e: Error): Out {
 
 export const DATA_TOOLS: KitTool[] = [
   c({ slug: "csv-studio", name: "CSV Studio", desc: "Explore, sort, filter, profile, clean and export tabular data", input: "none", custom: "csv", featured: true }),
-  c({ slug: "json-studio", name: "JSON Studio", desc: "Format, validate, explore and convert JSON", sample: JSON_SAMPLE, featured: true, opts: [sel("view", "Show", [["pretty", "Formatted"], ["tree", "Tree"], ["min", "Minified"], ["csv", "As CSV"], ["schema", "JSON Schema"]]), sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["t", "Tab"]])], run: ({ text, o }) => {
+  c({ slug: "json-studio", name: "JSON Studio", desc: "Format, validate, explore and convert JSON", sample: JSON_SAMPLE, featured: true, opts: [sel("view", "Show", [["pretty", "Formatted"], ["tree", "Tree"], ["min", "Minified"], ["csv", "As CSV"], ["schema", "JSON Schema"]]), own(sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["t", "Tab"]]), { kind: "number", min: 0, max: 10, default: "3" })], run: ({ text, o }) => {
     let v: unknown;
     try { v = json(text); } catch (e) { return jsonError(text, e as Error); }
     if (o.view === "tree") return { html: TREE_CSS + tree(v) };
@@ -122,7 +131,7 @@ export const DATA_TOOLS: KitTool[] = [
     if (o.view === "csv") { const rows = ([] as unknown[]).concat(v).map((x) => flatten(x)); const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))]; return tableOut({ head: cols, rows: rows.map((r) => cols.map((k) => cell(r[k]))) }); }
     return { text: JSON.stringify(v, null, o.ind === "t" ? "\t" : +o.ind), name: "data.json" };
   } }),
-  c({ slug: "json-formatter", name: "JSON Formatter", desc: "Pretty-print JSON with clear errors when it's broken", sample: JSON_SAMPLE, featured: true, opts: [sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["t", "Tab"]])], run: ({ text, o }) => { try { return { text: JSON.stringify(json(text), null, o.ind === "t" ? "\t" : +o.ind), name: "data.json" }; } catch (e) { return jsonError(text, e as Error); } } }),
+  c({ slug: "json-formatter", name: "JSON Formatter", desc: "Pretty-print JSON with clear errors when it's broken", sample: JSON_SAMPLE, featured: true, opts: [own(sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["t", "Tab"]]), { kind: "number", min: 0, max: 10, default: "3" })], run: ({ text, o }) => { try { return { text: JSON.stringify(json(text), null, o.ind === "t" ? "\t" : +o.ind), name: "data.json" }; } catch (e) { return jsonError(text, e as Error); } } }),
   c({ slug: "json-validator", name: "JSON Validator", desc: "Check JSON and point to the exact line and column of an error", sample: `{"name": "Ada", "age": 36,}`, run: ({ text }) => { try { const v = json(text); return { stats: [["Valid", "Yes ✓"], ["Type", Array.isArray(v) ? `array (${v.length})` : typeof v], ["Keys (top level)", v && typeof v === "object" ? Object.keys(v).length : 0], ["Size", `${new TextEncoder().encode(text).length} B`]] }; } catch (e) { return jsonError(text, e as Error); } } }),
   c({ slug: "json-viewer", name: "JSON Viewer", desc: "Browse JSON as a collapsible tree", sample: JSON_SAMPLE, run: ({ text }) => { try { return { html: TREE_CSS + tree(json(text)) }; } catch (e) { return jsonError(text, e as Error); } } }),
   c({ slug: "json-schema", name: "JSON Schema Generator", desc: "Infer a JSON Schema from sample data", sample: JSON_SAMPLE, run: ({ text }) => ({ text: JSON.stringify({ $schema: "https://json-schema.org/draft/2020-12/schema", ...(inferSchema(json(text)) as object) }, null, 2), name: "schema.json" }) }),
@@ -133,7 +142,7 @@ export const DATA_TOOLS: KitTool[] = [
     const out = o.shape === "arrays" ? [t.head, ...t.rows.map((r) => r.map(val))] : o.shape === "columns" ? Object.fromEntries(t.head.map((h, i) => [h, t.rows.map((r) => val(r[i]))])) : t.rows.map((r) => Object.fromEntries(t.head.map((h, i) => [h, val(r[i])])));
     return { text: JSON.stringify(out, null, 2), name: "data.json" };
   } }),
-  c({ slug: "json-to-csv", name: "JSON to CSV", desc: "An array of objects to CSV, nested fields flattened", sample: JSON_SAMPLE, opts: [sel("delim", "Delimiter", [[",", "Comma"], ["\t", "Tab"], [";", "Semicolon"]])], run: ({ text, o }) => { const rows = ([] as unknown[]).concat(json(text)).map((x) => (x && typeof x === "object" ? flatten(x) : { value: x })); const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))]; const t = { head: cols, rows: rows.map((r) => cols.map((k) => cell(r[k]))) }; return { parts: [{ table: t }, { text: toCsv([t.head, ...t.rows], String(o.delim)), name: "data.csv" }] }; } }),
+  c({ slug: "json-to-csv", name: "JSON to CSV", desc: "An array of objects to CSV, nested fields flattened", sample: JSON_SAMPLE, opts: [own(sel("delim", "Delimiter", [[",", "Comma"], ["\t", "Tab"], [";", "Semicolon"]]), { kind: "text", placeholder: "Any character or text", default: ":" })], run: ({ text, o }) => { const rows = ([] as unknown[]).concat(json(text)).map((x) => (x && typeof x === "object" ? flatten(x) : { value: x })); const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))]; const t = { head: cols, rows: rows.map((r) => cols.map((k) => cell(r[k]))) }; return { parts: [{ table: t }, { text: toCsv([t.head, ...t.rows], String(o.delim)), name: "data.csv" }] }; } }),
   c({ slug: "csv-analyzer", name: "CSV Analyzer", desc: "Column types, fill rate, unique values, min, max and mean", opts: [delimOpt, hdr], run: ({ text, o }) => { const t = T(text, o); return { parts: [{ stats: [["Rows", t.rows.length], ["Columns", t.head.length], ["Empty cells", t.rows.flat().filter((x) => !x.trim()).length], ["Duplicate rows", t.rows.length - new Set(t.rows.map((r) => r.join("\u0001"))).size]] }, { table: { head: ["Column", "Type", "Filled", "Empty", "Unique", "Min", "Max", "Mean", "Median", "Most common"], rows: profile(t) } }] }; } }),
   c({ slug: "csv-cleaner", name: "CSV Cleaner", desc: "Trim spaces, drop empty and duplicate rows, tidy headers", opts: [delimOpt, tog("trim", "Trim cells", true), tog("empty", "Drop empty rows", true), tog("dupes", "Drop duplicate rows", true), tog("snake", "snake_case headers"), tog("emptyCols", "Drop empty columns")], run: ({ text, o }) => {
     const t = T(text, { ...o, header: true });
@@ -144,12 +153,12 @@ export const DATA_TOOLS: KitTool[] = [
     if (o.emptyCols) { const keep = head.map((_, i) => rows.some((r) => r[i]?.trim())); head = head.filter((_, i) => keep[i]); rows = rows.map((r) => r.filter((_, i) => keep[i])); }
     return { parts: [{ stats: [["Rows before", t.rows.length], ["Rows after", rows.length]] }, ...([tableOut({ head, rows }, "clean.csv")] as Out[])] };
   } }),
-  c({ slug: "csv-chart", name: "CSV Charts", desc: "Bar, line, area, scatter, pie and histogram charts from a CSV", opts: [delimOpt, sel("kind", "Chart", [["bar", "Bar"], ["line", "Line"], ["area", "Area"], ["scatter", "Scatter"], ["pie", "Pie"], ["donut", "Donut"], ["hist", "Histogram"]]), tx("x", "Label column", "name"), tx("y", "Value columns (comma separated)", "salary"), tx("title", "Title", ""), nm("bins", "Histogram bins", 10, 2, 60)], run: ({ text, o }) => {
+  c({ slug: "csv-chart", name: "CSV Charts", desc: "Bar, line, area, scatter, pie and histogram charts from a CSV", opts: [delimOpt, sel("kind", "Chart", [["bar", "Bar"], ["line", "Line"], ["area", "Area"], ["scatter", "Scatter"], ["pie", "Pie"], ["donut", "Donut"], ["hist", "Histogram"]]), tx("x", "Label column", "name"), tx("y", "Value columns (comma separated)", "salary"), tx("title", "Title", ""), nm("bins", "Histogram bins", 10, 2, 60), nm("w", "Width", 840, 240, 8000, 10, "px"), nm("h", "Height", 460, 200, 8000, 10, "px")], run: ({ text, o }) => {
     const t = T(text, { ...o, header: true });
     const ys = String(o.y).split(",").map((s) => s.trim()).filter(Boolean).map((n) => colIndex(t, n));
-    if (o.kind === "hist") return { svg: histogram(t.rows.map((r) => toNum(r[ys[0]] ?? "")).filter(Number.isFinite), +o.bins, String(o.title)), name: "chart.svg" };
+    if (o.kind === "hist") return { svg: histogram(t.rows.map((r) => toNum(r[ys[0]] ?? "")).filter(Number.isFinite), +o.bins, String(o.title), { w: +o.w, h: +o.h }), name: "chart.svg" };
     const xi = colIndex(t, String(o.x));
-    return { svg: chart(String(o.kind), t.rows.map((r) => r[xi]), ys.map((i) => ({ name: t.head[i], values: t.rows.map((r) => toNum(r[i] ?? "") || 0) })), String(o.title)), name: "chart.svg" };
+    return { svg: chart(String(o.kind), t.rows.map((r) => r[xi]), ys.map((i) => ({ name: t.head[i], values: t.rows.map((r) => toNum(r[i] ?? "") || 0) })), String(o.title), { w: +o.w, h: +o.h }), name: "chart.svg" };
   } }),
   c({ slug: "csv-duplicates", name: "CSV Duplicate Finder", desc: "Find and remove duplicate rows, by all or chosen columns", opts: [delimOpt, tx("cols", "Compare columns (empty = all)", "name,city"), sel("keep", "Output", [["unique", "Rows without duplicates"], ["dupes", "Only the duplicates"]])], run: ({ text, o }) => {
     const t = T(text, { ...o, header: true });

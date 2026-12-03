@@ -49,7 +49,7 @@ await suite(async ({ browser, test }) => {
     return `models: ${fetched}`;
   });
 
-  await test("the choice is remembered, up to three languages", async () => {
+  await test("the choice is remembered, up to five languages", async () => {
     await open(page, "/en/ocr-pdf");
     await pick(page, ["mixed-script.pdf"]);
     const checked = () => list().getByRole("checkbox", { checked: true }).evaluateAll((els) => els.map((e) => e.closest("label").textContent.trim()));
@@ -58,9 +58,11 @@ await suite(async ({ browser, test }) => {
     const kept = await checked();
     if (!kept.some((n) => n.startsWith("Hindi")) || !kept.some((n) => n.startsWith("English"))) throw new Error(`picked after reload: ${kept.join(", ")}`);
     await list().getByRole("checkbox", { name: /^Marathi/ }).check();
-    const disabled = await list().getByRole("checkbox", { name: /^Bangla|^Bengali/ }).isDisabled();
-    if (!disabled) throw new Error("a fourth language could be picked");
-    await page.getByRole("button", { name: /Remove Marathi/ }).click();
+    await list().getByRole("checkbox", { name: /^Bangla|^Bengali/ }).check();
+    await list().getByRole("checkbox", { name: /^Tamil/ }).check();
+    const disabled = await list().getByRole("checkbox", { name: /^Telugu/ }).isDisabled();
+    if (!disabled) throw new Error("a sixth language could be picked");
+    for (const name of [/Remove Marathi/, /Remove (Bangla|Bengali)/, /Remove Tamil/]) await page.getByRole("button", { name }).click();
     return (await checked()).join(" + ");
   });
 

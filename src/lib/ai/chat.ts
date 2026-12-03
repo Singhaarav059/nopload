@@ -118,21 +118,23 @@ export const SYSTEM =
 
 // With a model: the answer written from the best chunks, with its citations
 // as pages. Earlier turns (questions and answers, without their sources)
-// come along so follow-up questions make sense.
+// come along so follow-up questions make sense. The large model (a 32k
+// context) sees eight sources and the last four turns, the small one four and
+// two; on a GPU an answer may run to 768 new tokens, on the CPU 320.
 export async function askModel(
   index: DocIndex,
   question: string,
-  o: { generate: Generate; embed?: Embed; history?: Message[]; onPartial?: (a: Answer) => void; signal?: AbortSignal; k?: number },
+  o: { generate: Generate; embed?: Embed; history?: Message[]; onPartial?: (a: Answer) => void; signal?: AbortSignal; k?: number; large?: boolean; gpu?: boolean },
 ): Promise<Answer> {
-  const hits = await find(index, question, o.k ?? 4, o.embed);
+  const hits = await find(index, question, o.k ?? (o.large ? 8 : 4), o.embed);
   const { sources, context } = numberSources(hits);
   const messages: Message[] = [
     { role: "system", content: SYSTEM },
-    ...(o.history ?? []).slice(-4),
+    ...(o.history ?? []).slice(o.large ? -8 : -4),
     { role: "user", content: `Sources:\n${context}\n\nQuestion: ${question}` },
   ];
   const text = await o.generate(messages, {
-    maxNewTokens: 320,
+    maxNewTokens: o.gpu ? 768 : 320,
     signal: o.signal,
     onText: o.onPartial && ((t) => o.onPartial!(citations(t, sources))),
   });

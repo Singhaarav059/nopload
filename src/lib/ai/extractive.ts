@@ -9,7 +9,8 @@ export type Length = "short" | "medium" | "long";
 export type Unit = { text: string; heading?: string };
 export type Doc = { units: Unit[]; headings: string[] };
 
-// How many sentences each length keeps: a share of the document, within bounds.
+// How many sentences each length keeps: a share of the document, within
+// bounds; `max` is for a document of up to 25 sentences (see pick).
 const KEEP: Record<Length, { share: number; min: number; max: number }> = {
   short: { share: 0.15, min: 1, max: 3 },
   medium: { share: 0.3, min: 2, max: 7 },
@@ -215,7 +216,10 @@ export function rank(doc: Doc, lang?: string): Sentence[] {
 // Picks the best sentences, skipping ones that repeat a sentence already kept.
 export function pick(sentences: Sentence[], length: Length): Sentence[] {
   const scored = sentences.filter((s) => s.score > 0);
-  const { share, min, max } = KEEP[length];
+  const { share, min, max: base } = KEEP[length];
+  // A long document gets more: the cap grows with the square root of its
+  // sentences (100 sentences: twice the cap), up to four times.
+  const max = Math.min(base * 4, Math.max(base, Math.round((base * Math.sqrt(scored.length)) / 5)));
   const k = Math.min(scored.length, Math.max(min, Math.min(max, Math.ceil(scored.length * share))));
   const kept: Sentence[] = [];
   for (const s of [...scored].sort((a, b) => b.score - a.score || a.order - b.order)) {

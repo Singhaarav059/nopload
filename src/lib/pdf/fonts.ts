@@ -29,9 +29,35 @@ export type LaidOut = { width: number; runs: TextRun[] };
 // Characters they lack still come from Noto.
 export type Family = "arimo" | "tinos" | "cousine";
 export const FAMILIES: readonly Family[] = ["arimo", "tinos", "cousine"];
-const familyFace = (family: Family, weight: number): Face => ({
-  file: `${VENDOR}pdfa-fonts/${family}-latin-${weight}-normal.woff`, weight, ranges: [0, 0x10ffff],
+const familyFace = (family: Family | OwnFont, weight: number): Face => ({
+  file: typeof family === "string" ? `${VENDOR}pdfa-fonts/${family}-latin-${weight}-normal.woff` : family.own, weight, ranges: [0, 0x10ffff],
 });
+
+// A font file the visitor chose (TrueType, OpenType, WOFF or WOFF2), used like
+// a bundled family: its glyphs where it has them, Noto for the rest. It never
+// leaves the browser; the bytes are kept under a key made from their content.
+export type OwnFont = { own: string };
+const OWN_KEPT = 4;
+export async function ownFont(data: Uint8Array): Promise<OwnFont | null> {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < data.length; i++) h = Math.imul(h ^ data[i], 0x01000193);
+  const key = `own:${data.length}:${(h >>> 0).toString(36)}`;
+  if (!bytes.has(key)) {
+    let k: Kit;
+    try {
+      k = fontkit.create(data) as Kit;
+    } catch {
+      return null;
+    }
+    // A collection (.ttc) or a file without outlines can't be embedded.
+    if (!("hasGlyphForCodePoint" in k) || !k.numGlyphs) return null;
+    const own = [...bytes.keys()].filter((f) => f.startsWith("own:"));
+    for (const old of own.slice(0, Math.max(0, own.length - OWN_KEPT + 1))) { bytes.delete(old); kits.delete(old); }
+    bytes.set(key, Promise.resolve(data));
+    kits.set(key, Promise.resolve(k));
+  }
+  return { own: key };
+}
 
 const BASE = `${VENDOR}fonts/`;
 let manifest: Promise<Manifest> | null = null;
@@ -170,7 +196,7 @@ function reorder<T extends { level: number }>(segs: T[]) {
 // Lays out one line, in `family` where it has the glyphs and Noto elsewhere.
 // Returns null if some character has no bundled glyph, so the caller can fall
 // back to an image of the text.
-export async function layoutText(doc: PDFDocument, text: string, size: number, bold = false, family?: Family): Promise<LaidOut | null> {
+export async function layoutText(doc: PDFDocument, text: string, size: number, bold = false, family?: Family | OwnFont): Promise<LaidOut | null> {
   const chars = Array.from(text);
   if (!chars.length) return { width: 0, runs: [] };
   const weight = bold ? 700 : 400;

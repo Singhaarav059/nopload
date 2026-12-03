@@ -17,12 +17,22 @@ export type Opt =
   | { key: string; label: string; type: "text"; default: string; placeholder?: string; when?: When }
   | { key: string; label: string; type: "textarea"; default: string; placeholder?: string; rows?: number; when?: When }
   | { key: string; label: string; type: "number"; default: number; min?: number; max?: number; step?: number; unit?: string; when?: When }
-  | { key: string; label: string; type: "range"; default: number; min: number; max: number; step?: number; unit?: string; when?: When }
-  | { key: string; label: string; type: "select"; default: string; choices: (string | [string, string])[]; when?: When }
+  // The slider runs min..max; a value can be typed beside it from typedMin to
+  // typedMax (by default: 10 times the slider's reach, or just min..max when
+  // `hard` — or a rule in KitWorkspace's hardRange — says max is the real end).
+  | { key: string; label: string; type: "range"; default: number; min: number; max: number; step?: number; unit?: string; typedMin?: number; typedMax?: number; hard?: boolean; when?: When }
+  // `custom`: a "Custom…" entry that takes a typed value, stored as typed (a string).
+  | { key: string; label: string; type: "select"; default: string; choices: (string | [string, string])[]; custom?: Custom; when?: When }
   | { key: string; label: string; type: "toggle"; default: boolean; when?: When }
   | { key: string; label: string; type: "color"; default: string; when?: When }
   | { key: string; label: string; type: "date"; default: string; when?: When }
-  | { key: string; label: string; type: "datetime"; default: string; when?: When };
+  | { key: string; label: string; type: "datetime"; default: string; when?: When }
+  // A picture (PNG or JPEG) chosen from a file, kept as a data URL; "" = none.
+  | { key: string; label: string; type: "image"; default: string; maxBytes?: number; when?: When };
+
+// A select's own value: a number from min to max, or text (a size "1080x1350",
+// a ratio "4:5", a delimiter) the tool parses as it parses its choices.
+export type Custom = { kind: "number"; min: number; max: number; step?: number | "any"; unit?: string; default: string } | { kind: "text"; placeholder?: string; default: string };
 
 // Show an option only while another holds one of these values.
 export type When = { key: string; is: (string | boolean)[] };
@@ -119,12 +129,25 @@ export const bytes = (n: number) => {
 };
 export const sel = (key: string, label: string, choices: (string | [string, string])[], def?: string): Opt =>
   ({ key, label, type: "select", choices, default: def ?? (Array.isArray(choices[0]) ? choices[0][0] : choices[0]) });
+// A select that also takes a typed value (see Custom).
+// A shape typed as "W:H" (also "WxH" or "W/H"), as width over height.
+export function ratioOf(v: unknown): number {
+  const [a, b] = String(v).split(/\s*[:x×/]\s*/i).map(Number);
+  const r = a / b;
+  if (!(r > 0 && Number.isFinite(r))) throw new Error(`"${String(v)}" isn't a shape: type it as width:height, like 3:2.`);
+  return r;
+}
+
+export const own = (o: Opt, custom: Custom): Opt => (o.type === "select" ? { ...o, custom } : o);
 export const tog = (key: string, label: string, def = false): Opt => ({ key, label, type: "toggle", default: def });
 export const nm = (key: string, label: string, def: number, min?: number, max?: number, step?: number, unit?: string): Opt =>
   ({ key, label, type: "number", default: def, min, max, step, unit });
 export const rg = (key: string, label: string, def: number, min: number, max: number, step = 1, unit?: string): Opt =>
   ({ key, label, type: "range", default: def, min, max, step, unit });
+// A slider whose typed value may go past its ends, to where the setting still means something.
+export const wide = (o: Opt, typedMin: number | undefined, typedMax: number | undefined): Opt => (o.type === "range" ? { ...o, typedMin, typedMax } : o);
 export const tx = (key: string, label: string, def = "", placeholder?: string): Opt => ({ key, label, type: "text", default: def, placeholder });
 export const ta = (key: string, label: string, def = "", rows = 4): Opt => ({ key, label, type: "textarea", default: def, rows });
 export const col = (key: string, label: string, def: string): Opt => ({ key, label, type: "color", default: def });
+export const pic = (key: string, label: string, maxBytes = 4 * 1024 * 1024): Opt => ({ key, label, type: "image", default: "", maxBytes });
 export const blobText = (s: string, type = "text/plain") => new Blob([s], { type: `${type};charset=utf-8` });

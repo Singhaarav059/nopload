@@ -563,6 +563,8 @@ export type SplitOptions = {
   allowCompression?: boolean;
   // Split by bookmarks at this level and the ones above it (1 = top level only).
   bookmarkLevel?: number;
+  // Several files split in one run: parts named after bookmarks start with the file's name too.
+  prefix?: boolean;
 };
 
 export async function split(file: File, opts: SplitOptions, progress?: Progress): Promise<Output[]> {
@@ -595,7 +597,7 @@ export async function split(file: File, opts: SplitOptions, progress?: Progress)
     if (!starts.length) throw new PdfError("no_bookmarks", file.name);
     const bounds = starts[0].page > 0 ? [{ page: 0, title: undefined }, ...starts] : starts;
     groups = bounds.map((b, i) => Array.from({ length: (bounds[i + 1]?.page ?? total) - b.page }, (_, k) => b.page + k));
-    names = fileNames(bounds.map((b) => b.title));
+    names = fileNames(bounds.map((b) => b.title)).map((n) => (n && opts.prefix ? `${stem}-${n}` : n));
   } else {
     groups = parseRanges(opts.ranges, total);
     if (!groups.length) throw new PdfError("bad_ranges", file.name);

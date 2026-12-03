@@ -1,4 +1,4 @@
-import { type KitTool, type Opt, type Vals, fmt, sel, tog, nm, rg, tx, ta, col, bytes } from "./types";
+import { type KitTool, type Opt, type Vals, fmt, sel, tog, nm, rg, tx, ta, col, bytes, num, own } from "./types";
 import { canvas, ctx, decode, resample, encode, rename, roundRect, wrap, type Cv } from "./lib/img";
 import { qrSvg } from "./lib/qr";
 import { FANCY } from "./text";
@@ -12,16 +12,28 @@ const SIZES: Record<string, [string, number, number][]> = {
   Facebook: [["Post", 1200, 630], ["Cover photo", 1640, 624], ["Story", 1080, 1920], ["Event cover", 1920, 1005], ["Profile picture", 720, 720]],
   "X (Twitter)": [["Post image", 1600, 900], ["Header", 1500, 500], ["Profile picture", 400, 400]],
   LinkedIn: [["Post", 1200, 627], ["Square post", 1080, 1080], ["Personal banner", 1584, 396], ["Company cover", 1128, 191], ["Profile picture", 400, 400]],
-  YouTube: [["Thumbnail", 1280, 720], ["Channel banner", 2560, 1440], ["Profile picture", 800, 800], ["Shorts", 1080, 1920]],
+  YouTube: [["Thumbnail", 1280, 720], ["Channel banner", 2560, 1440], ["Profile picture", 800, 800], ["Shorts", 1080, 1920], ["Video / end screen", 1920, 1080]],
   TikTok: [["Video / photo", 1080, 1920], ["Profile picture", 200, 200]],
   Pinterest: [["Pin (2:3)", 1000, 1500], ["Square pin", 1000, 1000], ["Board cover", 600, 600]],
   Threads: [["Post", 1080, 1350], ["Square", 1080, 1080]],
   WhatsApp: [["Status", 1080, 1920], ["Profile picture", 500, 500]],
   Website: [["Open Graph / link preview", 1200, 630], ["Email header", 600, 200]],
   Discord: [["Server banner", 960, 540], ["Profile banner", 680, 240]],
+  Snapchat: [["Story / Spotlight", 1080, 1920]],
+  Reddit: [["Banner", 1920, 384], ["Avatar", 256, 256]],
+  Twitch: [["Profile banner", 1200, 480], ["Offline screen", 1920, 1080], ["Profile picture", 256, 256]],
+  Telegram: [["Sticker", 512, 512], ["Channel photo", 640, 640]],
+  Mastodon: [["Header", 1500, 500], ["Profile picture", 400, 400]],
+  Bluesky: [["Banner", 3000, 1000], ["Profile picture", 1000, 1000]],
 };
 const ALL = Object.entries(SIZES).flatMap(([p, list]) => list.map(([n, w, h]) => [`${p}|${n}`, `${p}: ${n} (${w}×${h})`, w, h] as const));
-const sizeOf = (key: string) => { const x = ALL.find((a) => a[0] === key); return x ? [x[2], x[3]] : [1080, 1080]; };
+// A preset by key, or a custom "WxH" in pixels (up to the canvas limit, 16,384 a side).
+const sizeOf = (key: string) => {
+  const x = ALL.find((a) => a[0] === key);
+  if (x) return [x[2], x[3]];
+  const m = /^\s*(\d+)\s*[x×*]\s*(\d+)\s*$/i.exec(key);
+  return m ? [Math.min(16384, Math.max(1, +m[1])), Math.min(16384, Math.max(1, +m[2]))] : [1080, 1080];
+};
 
 async function fitTo(img: ImageBitmap | Cv, w: number, h: number, fit: string, bg: string): Promise<Cv> {
   const c = canvas(w, h), g = ctx(c);
@@ -36,7 +48,7 @@ const fitOpts: Opt[] = [sel("fit", "Fit", [["cover", "Fill and crop"], ["blur", 
 const resizer = (slug: string, name: string, platform: string | null, featured = false): KitTool => ({
   slug, family: "social", name, featured, input: "files", accept: "image/*,.heic,.heif", live: true,
   desc: platform ? `Resize photos to every ${platform} size without distortion` : "One photo, sized for every network: Instagram, X, LinkedIn, YouTube and more",
-  opts: [sel("size", "Size", ALL.filter((a) => !platform || a[0].startsWith(platform)).map((a) => [a[0], a[1]] as [string, string])), ...fitOpts],
+  opts: [own(sel("size", "Size", ALL.filter((a) => !platform || a[0].startsWith(platform)).map((a) => [a[0], a[1]] as [string, string])), { kind: "text", placeholder: "W x H in px, like 1080x1350", default: "1200x1500" }), ...fitOpts],
   run: async ({ files, o, progress }) => {
     const [w, h] = sizeOf(String(o.size)), out = [];
     for (let i = 0; i < files.length; i++) { const img = await decode(files[i]); out.push({ name: rename(files[i].name, o.fmt === "jpeg" ? "jpg" : String(o.fmt), `-${w}x${h}`), blob: await encode(await fitTo(img, w, h, String(o.fit), String(o.bg)), o.fmt as "jpeg", 0.9) }); progress((i + 1) / files.length); }
@@ -118,8 +130,8 @@ export const SOCIAL_TOOLS: KitTool[] = [
   resizer("linkedin-image-resizer", "LinkedIn Banner and Post Resizer", "LinkedIn"),
   resizer("twitter-image-resizer", "X (Twitter) Header and Post Resizer", "X (Twitter)"),
   resizer("facebook-cover-resizer", "Facebook Cover and Post Resizer", "Facebook"),
-  so({ slug: "social-character-counter", name: "Social Media Character Counter", desc: "Live limits for X, Threads, Instagram, LinkedIn, YouTube, TikTok and SMS", featured: true, sample: "Just moved every PDF tool I use to one that never uploads my files 🔒 https://nopload.com #privacy", run: ({ text }) => ({ table: { head: ["Where", "Used", "Limit", "Left", "Note"], rows: LIMITS.map(([n, lim, note, count]) => { const u = count(text); return [n, u, fmt(lim, 0), u > lim ? `${fmt(lim - u, 0)} ✗` : fmt(lim - u, 0), note]; }) } }) }),
-  so({ slug: "thread-splitter", name: "Thread Splitter", desc: "Split long text into a numbered thread for X, Threads, Bluesky or Mastodon", featured: true, sample: "Privacy online starts with a simple question: where do my files go? Most PDF sites upload every document to their servers, process it there and promise to delete it later. That promise is hard to check. A tool that runs in your browser never sends the file anywhere, so there is nothing to delete and nothing to leak. You can even switch off your internet connection and it keeps working. That is the difference between a privacy policy and privacy by design.", opts: [sel("limit", "Platform", [["280", "X (280)"], ["500", "Threads / Mastodon (500)"], ["300", "Bluesky (300)"]]), tog("num", "Number the posts", true), sel("style", "Numbering", [["slash", "1/5 at the end"], ["dot", "1. at the start"], ["emoji", "🧵1"]])], run: ({ text, o }) => { const posts = splitThread(text, +o.limit, !!o.num, String(o.style)); return { parts: [{ stats: [["Posts", posts.length], ["Longest", `${Math.max(...posts.map(xLength))} / ${o.limit}`]] }, posts.join("\n\n———\n\n")] }; } }),
+  so({ slug: "social-character-counter", name: "Social Media Character Counter", desc: "Live limits for X, Threads, Instagram, LinkedIn, YouTube, TikTok and SMS", featured: true, sample: "Just moved every PDF tool I use to one that never uploads my files 🔒 https://nopload.com #privacy", opts: [nm("own", "Your own limit (0 = none)", 0, 0, 10000000)], run: ({ text, o }) => ({ table: { head: ["Where", "Used", "Limit", "Left", "Note"], rows: [...(num(o.own) > 0 ? [["Your limit", Math.floor(num(o.own)), "", graphemes] as const] : []), ...LIMITS].map(([n, lim, note, count]) => { const u = count(text); return [n, u, fmt(lim, 0), u > lim ? `${fmt(lim - u, 0)} ✗` : fmt(lim - u, 0), note]; }) } }) }),
+  so({ slug: "thread-splitter", name: "Thread Splitter", desc: "Split long text into a numbered thread for X, Threads, Bluesky or Mastodon", featured: true, sample: "Privacy online starts with a simple question: where do my files go? Most PDF sites upload every document to their servers, process it there and promise to delete it later. That promise is hard to check. A tool that runs in your browser never sends the file anywhere, so there is nothing to delete and nothing to leak. You can even switch off your internet connection and it keeps working. That is the difference between a privacy policy and privacy by design.", opts: [own(sel("limit", "Platform", [["280", "X (280)"], ["500", "Threads / Mastodon (500)"], ["300", "Bluesky (300)"]]), { kind: "number", min: 1, max: 1000000, default: "1000" }), tog("num", "Number the posts", true), sel("style", "Numbering", [["slash", "1/5 at the end"], ["dot", "1. at the start"], ["emoji", "🧵1"]])], run: ({ text, o }) => { const posts = splitThread(text, +o.limit, !!o.num, String(o.style)); return { parts: [{ stats: [["Posts", posts.length], ["Longest", `${Math.max(...posts.map(xLength))} / ${o.limit}`]] }, posts.join("\n\n———\n\n")] }; } }),
   so({ slug: "instagram-line-break", name: "Instagram Line Break Generator", desc: "Keep blank lines and spacing in Instagram captions and bios", sample: "First line\n\nA new paragraph that Instagram normally squashes.\n\n.\n#tags #go #here", run: ({ text }) => text.replace(/\r/g, "").split("\n").map((l) => (l.trim() ? l.replace(/\s+$/, "") : "⠀")).join("\n") }),
   so({ slug: "social-text-formatter", name: "Bold and Italic Text for LinkedIn and X", desc: "Write **bold**, *italic*, __underline__ and ~~strike~~; get Unicode that pastes anywhere", featured: true, sample: "**Big news:** we just shipped *offline* PDF tools.\n\n- No uploads\n- No sign-up\n- ~~Ads~~ None\n\n__Try it today__", run: ({ text }) => ({ parts: [toUnicode(text), { stats: [["Note", "Screen readers may read styled letters oddly; use them for a few words, not whole posts."]] }] }) }),
   so({ slug: "hashtag-formatter", name: "Hashtag Generator and Formatter", desc: "Turn words into clean #hashtags: dedupe, camelCase, count limits", sample: "privacy, pdf tools, no upload, open source, Privacy, web app", opts: [sel("case", "Style", [["camel", "#CamelCase (more readable)"], ["lower", "#lowercase"], ["keep", "#Keep as typed"]]), nm("max", "Limit", 30, 1, 100), sel("sep", "Separate with", [["space", "Spaces"], ["line", "New lines"]])], run: ({ text, o }) => {
@@ -170,7 +182,7 @@ const re = /(\p{Emoji_Presentation}|\p{Extended_Pictographic}️|\p{Emoji_Modifi
   } }),
   {
     slug: "quote-card-maker", family: "social", name: "Quote and Post Card Maker", desc: "Text-only posts as images: quotes, announcements, tips", featured: true, input: "none", live: true,
-    opts: [ta("title", "Text", "Your files never leave your device.", 3), tx("sub", "Second line", "— Nopload"), tx("handle", "Handle", "@nopload"), sel("theme", "Theme", THEMES), sel("align", "Align", [["center", "Centre"], ["left", "Left"]]), sel("size", "Size", ALL.filter((a) => /Post|Story|Pin \(2:3\)|Open Graph/.test(a[1])).map((a) => [a[0], a[1]] as [string, string]))],
+    opts: [ta("title", "Text", "Your files never leave your device.", 3), tx("sub", "Second line", "— Nopload"), tx("handle", "Handle", "@nopload"), sel("theme", "Theme", THEMES), sel("align", "Align", [["center", "Centre"], ["left", "Left"]]), own(sel("size", "Size", ALL.map((a) => [a[0], a[1]] as [string, string])), { kind: "text", placeholder: "W x H in px, like 1080x1350", default: "1200x1500" })],
     run: async ({ o }) => { const [w, h] = sizeOf(String(o.size)); return { image: await encode(card(o, w, h), "png"), name: `post-${w}x${h}.png` }; },
   },
   {

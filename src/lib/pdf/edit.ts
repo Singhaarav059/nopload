@@ -8,7 +8,7 @@ import {
 import { baseName, hexToRgb, isWinAnsi, normaliseImage, pageSet, pdfBlob, textToPng, type Output } from "./common";
 import { loadPdf } from "./organize";
 import { PdfError } from "./errors";
-import { FAMILIES, fontCovering, layoutText, type Family, type LaidOut } from "./fonts";
+import { FAMILIES, fontCovering, layoutText, ownFont, type Family, type LaidOut, type OwnFont } from "./fonts";
 import { addField } from "./forms";
 import { dateFormatOf, isFieldKind, type DateFormat, type FieldKind } from "./formsmeta";
 
@@ -136,9 +136,17 @@ async function save(doc: PDFDocument) {
 // ── Text helpers. Helvetica (not embedded) when it can encode the text, or
 // the chosen bundled family; Noto for other scripts; and an image of the text
 // as a last resort (no bundled glyph, or the fonts couldn't be fetched).
-export type FontChoice = "helvetica" | Family | "noto";
+// "custom" is a font file the visitor chose (`fontFile`).
+export type FontChoice = "helvetica" | Family | "noto" | OwnFont;
 const fontChoice = (v: unknown): FontChoice =>
   v === "noto" || FAMILIES.includes(v as Family) ? (v as FontChoice) : "helvetica";
+async function fontOption(v: unknown, file?: File): Promise<FontChoice> {
+  if (v !== "custom") return fontChoice(v);
+  if (!file) throw new PdfError("missing_font");
+  const own = await ownFont(new Uint8Array(await file.arrayBuffer()));
+  if (!own) throw new PdfError("bad_font", file.name);
+  return own;
+}
 
 const standard = new WeakMap<PDFDocument, Map<string, Promise<PDFFont>>>();
 function standardFont(doc: PDFDocument, name: StandardFonts) {
@@ -150,7 +158,7 @@ function standardFont(doc: PDFDocument, name: StandardFonts) {
 }
 
 // The standard font closest to each family, for when its file can't be fetched.
-const FALLBACK: Record<FontChoice, [StandardFonts, StandardFonts]> = {
+const FALLBACK: Record<Exclude<FontChoice, OwnFont>, [StandardFonts, StandardFonts]> = {
   helvetica: [StandardFonts.Helvetica, StandardFonts.HelveticaBold],
   arimo: [StandardFonts.Helvetica, StandardFonts.HelveticaBold],
   noto: [StandardFonts.Helvetica, StandardFonts.HelveticaBold],
@@ -160,7 +168,7 @@ const FALLBACK: Record<FontChoice, [StandardFonts, StandardFonts]> = {
 
 async function textLine(doc: PDFDocument, family: FontChoice, text: string, size: number, bold = false): Promise<LaidOut | null> {
   const plain = async () => {
-    const font = await standardFont(doc, FALLBACK[family][bold ? 1 : 0]);
+    const font = await standardFont(doc, FALLBACK[typeof family === "string" ? family : "helvetica"][bold ? 1 : 0]);
     return { width: font.widthOfTextAtSize(text, size), runs: [{ font, text, x: 0 }] };
   };
   if (family === "helvetica" && isWinAnsi(text)) return plain();
@@ -179,7 +187,7 @@ function asOneString(page: PDFPage, text: string, pieces: number, draw: () => vo
   page.pushOperators(PDFOperator.of(Ops.EndMarkedContent));
 }
 
-async function drawLabel(
+export async function drawLabel(
   doc: PDFDocument, page: PDFPage, family: FontChoice, text: string,
   o: {
     vx: number; vy: number; size: number; color: string; anchor: "left" | "center" | "right"; opacity?: number; angle?: number; bold?: boolean;
@@ -243,6 +251,14 @@ function fillVariables(text: string, file: File) {
 }
 
 const MARGINS: Record<string, [number, number]> = { small: [9, 0.025], normal: [18, 0.045], large: [36, 0.08] };
+// A preset's margin on a page vw × vh, or a custom one in millimetres ("12"),
+// which is kept as asked up to a third of the page.
+function marginOf(name: string | undefined, vw: number, vh: number) {
+  const mm = Number(name);
+  if (name && Number.isFinite(mm) && mm >= 0) return Math.min((mm / 25.4) * 72, Math.min(vw, vh) / 3);
+  const [mMin, mFrac] = MARGINS[name ?? "normal"] ?? MARGINS.normal;
+  return Math.min(Math.max(mMin, Math.min(vw, vh) * mFrac), Math.min(vw, vh) * 0.1);
+}
 
 // ── Previews (P2-12, StampPreview.tsx). `onto` makes a stamping tool draw into
 // a document it is given, on one page only, instead of opening the file.
@@ -266,19 +282,21 @@ export async function markLayer(
     await watermark(file, {
       markType: s(o.markType), markText: s(o.markText), markImage: o.markImage as File | undefined, fontSize: n(o.fontSize), color: s(o.color),
       imageScale: n(o.imageScale), position: s(o.position), mosaic: !!o.mosaic, opacity: 100, rotation: n(o.rotation), layer: "over",
-      pageRange: s(o.pageRange), font: s(o.font), markBox: !!o.markBox, tileSpacing: n(o.tileSpacing) || 100,
+      pageRange: s(o.pageRange), font: s(o.font), fontFile: o.fontFile as File | undefined, markBox: !!o.markBox, tileSpacing: n(o.tileSpacing) || 100,
+      inset: o.markInset === undefined ? undefined : n(o.markInset),
     }, onto);
   } else if (tool === "pageNumbers") {
     await pageNumbers(file, {
       position: s(o.position), numberFormat: s(o.numberFormat), startAt: n(o.startAt) || 1, pageRange: s(o.pageRange),
       skipFirst: n(o.skipFirstPages), skipLast: n(o.skipLastPages), fontSize: n(o.fontSize), color: s(o.color), facing: !!o.facing,
-      template: s(o.template), numberStyle: s(o.numberStyle) || "1", margin: s(o.margin), font: s(o.font),
+      template: s(o.template), numberStyle: s(o.numberStyle) || "1", margin: s(o.margin), font: s(o.font), fontFile: o.fontFile as File | undefined,
       batesPrefix: s(o.batesPrefix), batesDigits: n(o.batesDigits), counter: { next: n(o.startAt) || 1 }, labels,
     }, onto);
   } else {
     await headerFooter(file, {
-      header: s(o.hfHeader), footer: s(o.hfFooter), align: s(o.hfAlign), font: s(o.font), fontSize: n(o.fontSize), color: s(o.color),
+      header: s(o.hfHeader), footer: s(o.hfFooter), align: s(o.hfAlign), font: s(o.font), fontFile: o.fontFile as File | undefined, fontSize: n(o.fontSize), color: s(o.color),
       margin: s(o.margin), pageRange: s(o.pageRange), skipFirst: n(o.hfSkipFirst),
+      startAt: o.startAt === undefined ? 1 : n(o.startAt), numberStyle: s(o.numberStyle) || "1",
     }, onto);
   }
   // Only the page drawn on is kept, so the layer is small and renders as page 1.
@@ -295,7 +313,7 @@ export async function pageNumbers(
     skipFirst: number | boolean; skipLast?: number;
     fontSize: number; color: string; facing: boolean;
     // Custom: {page} and {pages}, plus {filename} and {date}.
-    template?: string; numberStyle?: string; margin?: string; font?: string;
+    template?: string; numberStyle?: string; margin?: string; font?: string; fontFile?: File;
     // Bates: prefix and a zero-padded counter. Pass the same counter to every
     // file of a batch so the numbers run on.
     batesPrefix?: string; batesDigits?: number; counter?: { next: number };
@@ -305,7 +323,7 @@ export async function pageNumbers(
   onto?: Onto,
 ): Promise<Output[]> {
   const doc = onto?.doc ?? (await loadPdf(file, file.name));
-  const family = fontChoice(o.font);
+  const family = await fontOption(o.font, o.fontFile);
   const pages = doc.getPages();
   const total = pages.length;
   const chosen = pageSet(o.pageRange, total);
@@ -318,7 +336,6 @@ export async function pageNumbers(
   const fill = (tpl: string, n: number, total: number) =>
     tpl.replace("{n}", formatNumber(n, style)).replace("{total}", formatNumber(total, style));
   const digits = Math.min(12, Math.max(1, Math.round(o.batesDigits ?? 6)));
-  const [mMin, mFrac] = MARGINS[o.margin ?? "normal"] ?? MARGINS.normal;
   const [vert, horiz] = o.position.split("-");
   for (let k = 0; k < numbered.length; k++) {
     const i = numbered[k];
@@ -335,7 +352,7 @@ export async function pageNumbers(
       : formatNumber(n, style);
     const { vw, vh } = visualFrame(page);
     // On a very small page the margin and the text shrink so the label stays on it.
-    const margin = Math.min(Math.max(mMin, Math.min(vw, vh) * mFrac), Math.min(vw, vh) * 0.1);
+    const margin = marginOf(o.margin, vw, vh);
     const size = Math.min(o.fontSize, (vh - 2 * margin) * 0.8);
     let h = horiz;
     // Facing pages: outer edge alternates.
@@ -354,25 +371,26 @@ export async function pageNumbers(
 // page, with {page}, {pages}, {filename} and {date} filled in.
 export async function headerFooter(
   file: File,
-  o: { header: string; footer: string; align: string; font?: string; fontSize: number; color: string; margin?: string; pageRange: string; skipFirst: number },
+  // {page} counts from `startAt` (1) in `numberStyle` (1, i, I, a, A); {pages} is the last such number.
+  o: { header: string; footer: string; align: string; font?: string; fontFile?: File; fontSize: number; color: string; margin?: string; pageRange: string; skipFirst: number; startAt?: number; numberStyle?: string },
   onto?: Onto,
 ): Promise<Output[]> {
   const doc = onto?.doc ?? (await loadPdf(file, file.name));
-  const family = fontChoice(o.font);
+  const family = await fontOption(o.font, o.fontFile);
   const pages = doc.getPages();
   const total = pages.length;
   const chosen = pageSet(o.pageRange, total);
-  const [mMin, mFrac] = MARGINS[o.margin ?? "normal"] ?? MARGINS.normal;
   const anchor = o.align === "left" ? "left" : o.align === "right" ? "right" : "center";
   const header = fillVariables(o.header.trim(), file), footer = fillVariables(o.footer.trim(), file);
   for (let i = 0; i < total; i++) {
     if (!chosen.has(i) || i < Math.max(0, o.skipFirst || 0) || (onto && i !== onto.only)) continue;
     const page = pages[i];
     const { vw, vh } = visualFrame(page);
-    const margin = Math.min(Math.max(mMin, Math.min(vw, vh) * mFrac), Math.min(vw, vh) * 0.1);
+    const margin = marginOf(o.margin, vw, vh);
     const size = Math.min(o.fontSize, (vh - 2 * margin) * 0.4);
     const vx = anchor === "left" ? margin : anchor === "right" ? vw - margin : vw / 2;
-    const fill = (t: string) => t.replaceAll("{page}", String(i + 1)).replaceAll("{pages}", String(total));
+    const first = Number.isFinite(o.startAt) ? Math.max(0, Math.round(o.startAt!)) : 1, style = o.numberStyle || "1";
+    const fill = (t: string) => t.replaceAll("{page}", formatNumber(first + i, style)).replaceAll("{pages}", formatNumber(first + total - 1, style));
     const draw = (text: string, vy: number) => drawLabel(doc, page, family, fill(text), { vx, vy, size, color: o.color, anchor, maxWidth: vw - 2 * margin });
     if (header) await draw(header, vh - margin - size * 0.75);
     if (footer) await draw(footer, margin);
@@ -405,12 +423,14 @@ export async function watermark(
     markType: string; markText: string; markImage?: File; fontSize: number; color: string; imageScale: number;
     position: string; mosaic: boolean; opacity: number; rotation: string | number; layer: string; pageRange: string;
     // Font family, a white box behind the mark, and the gap between tiles (100 = default).
-    font?: string; markBox?: boolean; tileSpacing?: number;
+    font?: string; fontFile?: File; markBox?: boolean; tileSpacing?: number;
+    // Millimetres from the edge for a mark at an edge or corner (24 pt when not given).
+    inset?: number;
   },
   onto?: Onto,
 ): Promise<Output[]> {
   const doc = onto?.doc ?? (await loadPdf(file, file.name));
-  const family = fontChoice(o.font);
+  const family = o.markType === "image" ? "helvetica" : await fontOption(o.font, o.fontFile);
   const pages = doc.getPages();
   const chosen = pageSet(o.pageRange, pages.length);
   const opacity = o.opacity / 100;
@@ -492,7 +512,9 @@ export async function watermark(
         for (let cx = (row % 2 ? stepX / 2 : 0); cx < f.vw + stepX; cx += stepX) draw(cx, cy);
     } else {
       const [vert, horiz] = o.position.split("-");
-      const pad = 24 + Math.max(mw, mh) / 2;
+      // `inset` mm from the edge (24 pt when not given).
+      const inset = o.inset !== undefined && Number.isFinite(o.inset) && o.inset >= 0 ? Math.min((o.inset / 25.4) * 72, Math.min(f.vw, f.vh) / 2) : 24;
+      const pad = inset + Math.max(mw, mh) / 2;
       const cx = horiz === "left" ? pad : horiz === "right" ? f.vw - pad : f.vw / 2;
       const cy = vert === "top" ? f.vh - pad : vert === "bottom" ? pad : f.vh / 2;
       draw(cx, cy);
@@ -534,6 +556,10 @@ export type EditorItem = {
   color?: string;
   fill?: string | null;
   stroke?: number; // points
+  // Shapes and text: 0.05–1 (1 when unset); for shapes, the outline and the fill together.
+  opacity?: number;
+  // Text: helvetica, arimo, tinos, cousine or noto (Helvetica when unset).
+  font?: string;
   fontSize?: number; // points
   bold?: boolean;
   text?: string;
@@ -577,14 +603,15 @@ export async function applyItems(doc: PDFDocument, items: EditorItem[]) {
     const color = hexToRgb(it.color ?? "#111827");
     const c = rgb(color.r, color.g, color.b);
     const fill = it.fill ? (() => { const v = hexToRgb(it.fill!); return rgb(v.r, v.g, v.b); })() : undefined;
+    const alpha = Number.isFinite(it.opacity) ? Math.min(1, Math.max(0.05, it.opacity!)) : 1;
     switch (it.kind) {
       case "text": {
         const size = it.fontSize ?? 14;
         const lines = (it.text ?? "").split("\n");
         for (let li = 0; li < lines.length; li++) {
           if (!lines[li]) continue;
-          await drawLabel(doc, page, "helvetica", lines[li], {
-            vx, vy: vyTop - size * 0.86 - li * size * 1.25, size, color: it.color ?? "#111827", anchor: "left", bold: it.bold,
+          await drawLabel(doc, page, fontChoice(it.font), lines[li], {
+            vx, vy: vyTop - size * 0.86 - li * size * 1.25, size, color: it.color ?? "#111827", anchor: "left", bold: it.bold, ...(alpha < 1 ? { opacity: alpha } : {}),
           });
         }
         break;
@@ -603,6 +630,7 @@ export async function applyItems(doc: PDFDocument, items: EditorItem[]) {
           color: it.kind === "whiteout" ? rgb(1, 1, 1) : fill,
           borderColor: it.kind === "whiteout" ? undefined : c,
           borderWidth: it.kind === "whiteout" ? 0 : it.stroke ?? 2,
+          ...(it.kind === "rect" && alpha < 1 ? { opacity: alpha, borderOpacity: alpha } : {}),
         });
         break;
       case "highlight":
@@ -610,7 +638,7 @@ export async function applyItems(doc: PDFDocument, items: EditorItem[]) {
         break;
       case "ellipse": {
         const [cx, cy] = f.map(vx + w / 2, vyTop - h / 2);
-        page.drawEllipse({ x: cx, y: cy, xScale: w / 2, yScale: h / 2, rotate, color: fill, borderColor: c, borderWidth: it.stroke ?? 2 });
+        page.drawEllipse({ x: cx, y: cy, xScale: w / 2, yScale: h / 2, rotate, color: fill, borderColor: c, borderWidth: it.stroke ?? 2, ...(alpha < 1 ? { opacity: alpha, borderOpacity: alpha } : {}) });
         break;
       }
       case "line":
@@ -620,7 +648,7 @@ export async function applyItems(doc: PDFDocument, items: EditorItem[]) {
         // SVG path in visual points, y down, anchored at the visual top-left.
         const d = pts.map(([px, py], i) => `${i ? "L" : "M"}${(px * f.vw).toFixed(2)} ${(py * f.vh).toFixed(2)}`).join(" ");
         const [ox, oy] = f.map(0, f.vh);
-        page.drawSvgPath(d, { x: ox, y: oy, borderColor: c, borderWidth: it.stroke ?? 2, rotate, borderLineCap: 1 });
+        page.drawSvgPath(d, { x: ox, y: oy, borderColor: c, borderWidth: it.stroke ?? 2, rotate, borderLineCap: 1, ...(alpha < 1 ? { borderOpacity: alpha } : {}) });
         break;
       }
       default:

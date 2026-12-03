@@ -3,13 +3,14 @@
 import type { PDFPageProxy } from "pdfjs-dist";
 import {
   PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, PDFNumber, PDFHexString, PDFString,
-  concatTransformationMatrix, drawObject, popGraphicsState, pushGraphicsState,
+  clip, concatTransformationMatrix, drawObject, endPath, popGraphicsState, pushGraphicsState, rectangle,
 } from "pdf-lib";
 import {
   baseName, bytesOf, canvasToBlob, closePdf, fitScale, openPdf, pageSet, pdfBlob, pdfjs, renderPage,
   type Output, type Progress, type Skipped,
 } from "./common";
 import { encodePng } from "./png";
+import { decodeByPdfjs } from "./pdfjsimage";
 import { cmykToRgb, resample, type Pixels } from "./pixels";
 import { pageText, blocks, bodySizeOf, spans, dropChars, lineChars, type Line, type Run, type Span } from "./text";
 import { allLines, flow, grid, type Layout, type Table } from "./tables";
@@ -36,7 +37,8 @@ const MIN_PAGE = 3;
 export async function imagesToPdf(
   files: Blob[],
   names: string[],
-  o: { orientation: string; pageSize: string; margin: number; width?: number; height?: number; separate: boolean },
+  // `fit`: "contain" (whole image, centred; the default), "cover" (fills the area inside the margins, the overflow cut off) or "stretch".
+  o: { orientation: string; pageSize: string; margin: number; width?: number; height?: number; separate: boolean; fit?: string },
   progress?: Progress,
 ): Promise<Output[]> {
   const make = async (subset: number[]) => {
@@ -67,11 +69,16 @@ export async function imagesToPdf(
           // is widened, and the image keeps its shape in the middle.
           [pw, ph] = [Math.max(pw, MIN_PAGE), Math.max(ph, MIN_PAGE)];
           const page = doc.addPage([pw, ph]);
-          const scale = Math.min((pw - margin * 2) / img.width, (ph - margin * 2) / img.height);
-          const w = img.width * scale;
-          const h = img.height * scale;
+          // A page sized to the image ("fit") is filled either way.
+          const fit = o.pageSize === "fit" ? "contain" : o.fit === "cover" || o.fit === "stretch" ? o.fit : "contain";
+          const aw = pw - margin * 2, ah = ph - margin * 2;
+          const scale = (fit === "cover" ? Math.max : Math.min)(aw / img.width, ah / img.height);
+          const w = fit === "stretch" ? aw : img.width * scale;
+          const h = fit === "stretch" ? ah : img.height * scale;
           const x = (pw - w) / 2;
           const y = (ph - h) / 2;
+          // What spills past the margins when filling is cut off there.
+          if (fit === "cover") page.pushOperators(pushGraphicsState(), rectangle(margin, margin, aw, ah), clip(), endPath());
           if (img.orientation === 1) {
             page.drawImage(embedded, { x, y, width: w, height: h });
           } else {
@@ -80,6 +87,7 @@ export async function imagesToPdf(
             const name = page.node.newXObject("Image", embedded.ref);
             page.pushOperators(pushGraphicsState(), concatTransformationMatrix(...pdfImageMatrix(img.orientation, sw, sh, x, y, w, h)), drawObject(name), popGraphicsState());
           }
+          if (fit === "cover") page.pushOperators(popGraphicsState());
         }
       });
       progress?.(i + 1, files.length);
@@ -112,7 +120,9 @@ export async function scanFilter(image: Blob, filter: string): Promise<Blob> {
     cx.putImageData(new ImageData(bw.data as Uint8ClampedArray<ArrayBuffer>, bw.width, bw.height), 0, 0);
     return canvasToBlob(c, "image/png");
   }
-  const maxSide = 2400;
+  // About 300 dpi on A4 (3508 px); 2400 on a device with under 4 GB.
+  const memory = typeof navigator !== "undefined" ? (navigator as { deviceMemory?: number }).deviceMemory : undefined;
+  const maxSide = memory !== undefined && memory < 4 ? 2400 : 3508;
   const s = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bmp.width * s);
@@ -137,7 +147,7 @@ export async function scanFilter(image: Blob, filter: string): Promise<Blob> {
     px[i] = px[i + 1] = px[i + 2] = v;
   }
   ctx.putImageData(data, 0, 0);
-  return canvasToBlob(canvas, "image/jpeg", 0.85);
+  return canvasToBlob(canvas, "image/jpeg", 0.9);
 }
 
 function boxBlur(src: Float32Array, w: number, h: number, r: number) {
@@ -163,7 +173,10 @@ function boxBlur(src: Float32Array, w: number, h: number, r: number) {
 }
 
 // ── PDF → images
-type ImageOptions = { dpi: string; customDpi?: string; format: string; pageRange?: string; transparent?: boolean };
+// `quality`: JPG and WebP, 1 to 100 (92 when unset).
+type ImageOptions = { dpi: string; customDpi?: string; format: string; pageRange?: string; transparent?: boolean; quality?: number };
+// The most dpi asked for; past what the device can draw, fitScale lowers it and the image says so.
+export const MAX_IMAGE_DPI = 2400;
 const IMAGE_TYPES = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" } as const;
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
@@ -173,7 +186,8 @@ const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "
 export async function pdfToImages(file: File, o: ImageOptions, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
   const doc = await openPdf(await file.arrayBuffer());
   try {
-    const dpi = o.dpi === "custom" ? Math.min(600, Math.max(72, Number(o.customDpi) || 150)) : Number(o.dpi) || 150;
+    const dpi = o.dpi === "custom" ? Math.min(MAX_IMAGE_DPI, Math.max(10, Number(o.customDpi) || 150)) : Number(o.dpi) || 150;
+    const quality = o.quality && o.quality > 0 ? Math.min(100, o.quality) / 100 : 0.92;
     const type = IMAGE_TYPES[o.format as keyof typeof IMAGE_TYPES] ?? IMAGE_TYPES.jpg;
     // JPEG has no alpha: a clear background would come out black.
     const background = o.transparent && type !== "image/jpeg" ? "rgba(0,0,0,0)" : "#ffffff";
@@ -192,7 +206,7 @@ export async function pdfToImages(file: File, o: ImageOptions, progress?: Progre
         canvas = await renderPage(page, scale, background, { signal });
         page.cleanup();
         // Safari writes PNG when asked for WebP: name the file by what it got.
-        const blob = await canvasToBlob(canvas, type, 0.92);
+        const blob = await canvasToBlob(canvas, type, quality);
         out.push({
           name: `${baseName(file.name)}-${String(i + 1).padStart(pad, "0")}.${EXT[blob.type] ?? EXT[type]}`,
           blob,
@@ -218,7 +232,9 @@ export async function pdfToImages(file: File, o: ImageOptions, progress?: Progre
 // Pulls out the pictures stored in the file, each once: JPEGs byte for byte,
 // the rest as PNG with their soft mask as alpha. Palettes, ICC profiles, PNG
 // predictors, 16-bit and CMYK samples are read as Compress reads them.
-export async function extractImages(file: File, signal?: AbortSignal): Promise<Output[]> {
+// Pictures smaller than `minSide` × `minSide` pixels in area (64 by default:
+// icons and spacers) are left out; 0 keeps every one.
+export async function extractImages(file: File, signal?: AbortSignal, minSide = 64): Promise<Output[]> {
   const { doc } = await openForEdit(await bytesOf(file), file.name);
   const ctx = doc.context;
   const { readImage, colourOf, filterNames, num } = await import("./optimize");
@@ -237,7 +253,7 @@ export async function extractImages(file: File, signal?: AbortSignal): Promise<O
     const d = obj.dict;
     if (d.get(PDFName.of("Subtype")) !== PDFName.of("Image") || d.lookup(PDFName.of("ImageMask"))) continue;
     const w = num(d, "Width"), h = num(d, "Height");
-    if (!w || !h || w * h < 64 * 64) continue; // skip icons and spacer pixels
+    if (!w || !h || w * h < minSide * minSide) continue; // icons and spacer pixels
     // The same picture stored twice (pasted on several pages) comes out once.
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", obj.contents as BufferSource))).join(",");
     if (seen.has(hash)) continue;
@@ -250,15 +266,20 @@ export async function extractImages(file: File, signal?: AbortSignal): Promise<O
     }
     const colour = colourOf(ctx, d.get(PDFName.of("ColorSpace")));
     let px = colour && (await readImage(obj, w, h, colour).catch(() => null));
-    if (!px) continue; // Lab, Separation, JPX, JBIG2, CCITT: not readable here
-    if (px.ch === 4) px = cmykToRgb(px);
     let alpha: Uint8Array | undefined;
-    if (smask instanceof PDFRawStream) {
+    if (!px) {
+      // Lab, Separation, DeviceN, JPEG 2000, JBIG2, CCITT: pdf.js decodes them.
+      const got = await decodeByPdfjs(ctx, obj, w, h).catch(() => null);
+      if (!got) continue;
+      px = got.px;
+      alpha = got.alpha;
+    } else if (smask instanceof PDFRawStream) {
       const mw = num(smask.dict, "Width"), mh = num(smask.dict, "Height");
       let m = mw && mh ? await readImage(smask, mw, mh, { n: 1, space: PDFName.of("DeviceGray") }).catch(() => null) : null;
       if (m && (m.w !== w || m.h !== h)) m = resample(m, w, h);
       alpha = m?.data;
     }
+    if (px.ch === 4) px = cmykToRgb(px);
     const png = encodePng(px as Pixels & { ch: 1 | 3 }, alpha);
     out.push({ name: `${baseName(file.name)}-image-${++n}.png`, blob: new Blob([png as BlobPart], { type: "image/png" }) });
   }
@@ -496,7 +517,7 @@ export { pdfToWord } from "./word";
 // With editable text, each slide is built in layers: the page's vector art
 // (drawn without its text or pictures) as the background, each picture as
 // its own image, and the text as text boxes in its own colours on top.
-export async function pdfToPpt(file: File, o: { pptText: boolean }, progress?: Progress): Promise<Output[]> {
+export async function pdfToPpt(file: File, o: { pptText: boolean; quality?: string }, progress?: Progress): Promise<Output[]> {
   const PptxGenJS = (await import("pptxgenjs")).default;
   const pdf = await openPdf(await bytesOf(file));
   const first = (await pdf.getPage(1)).getViewport({ scale: 1 });
@@ -504,39 +525,50 @@ export async function pdfToPpt(file: File, o: { pptText: boolean }, progress?: P
   const pptx = new PptxGenJS();
   pptx.defineLayout({ name: "PDF", width: inch(first.width), height: inch(first.height) });
   pptx.layout = "PDF";
-  const SCALE = 2;
+  // "high": twice the resolution (288 dpi), within the device's canvas limit.
+  const SCALE = o.quality === "high" ? 4 : 2;
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i);
     const v = page.getViewport({ scale: 1 });
-    const sx = first.width / v.width;
-    const sy = first.height / v.height;
+    // A page of another shape is fitted whole and centred, never stretched:
+    // one scale both ways, with the room left over at the sides or the ends.
+    const k = Math.min(first.width / v.width, first.height / v.height);
+    const same = Math.abs(first.width / v.width - first.height / v.height) < 0.005 * k;
+    const sx = k, sy = k;
+    const ox = same ? 0 : (first.width - v.width * k) / 2, oy = same ? 0 : (first.height - v.height * k) / 2;
     const slide = pptx.addSlide();
+    // The page drawing: the slide's background, or a picture in the fitted area.
+    const behind = (data: string) => {
+      if (same) slide.background = { data };
+      else slide.addImage({ data, x: inch(ox), y: inch(oy), w: inch(v.width * k), h: inch(v.height * k) });
+    };
     if (!o.pptText) {
-      slide.background = { data: await imageData(await renderPage(page, SCALE), "jpg") };
+      behind(await imageData(await renderPage(page, SCALE), "jpg"));
     } else {
       const { figures, ops } = await slidePictures(page);
       const art = await slideRender(page, SCALE, ops);
-      if (!blank(art)) slide.background = { data: await imageData(art, "jpg") };
+      if (!blank(art)) behind(await imageData(art, "jpg"));
       if (figures.length) {
         const shown = await slideRender(page, SCALE, new Set());
+        const sc = shown.width / v.width;
         for (const f of figures) {
-          const w = Math.max(1, Math.round((f.x1 - f.x0) * SCALE));
-          const h = Math.max(1, Math.round((f.y1 - f.y0) * SCALE));
+          const w = Math.max(1, Math.round((f.x1 - f.x0) * sc));
+          const h = Math.max(1, Math.round((f.y1 - f.y0) * sc));
           const crop = document.createElement("canvas");
           crop.width = w;
           crop.height = h;
-          crop.getContext("2d")!.drawImage(shown, Math.round(f.x0 * SCALE), Math.round(f.y0 * SCALE), w, h, 0, 0, w, h);
+          crop.getContext("2d")!.drawImage(shown, Math.round(f.x0 * sc), Math.round(f.y0 * sc), w, h, 0, 0, w, h);
           // Flat pictures (logos, charts) stay sharp as PNG; photos, where PNG
           // comes out much larger, go to JPEG.
           const png = await imageData(crop, "png");
           const jpg = await imageData(crop, "jpg");
           slide.addImage({
             data: png.length <= jpg.length * 2 ? png : jpg,
-            x: inch(f.x0 * sx), y: inch(f.y0 * sy), w: inch((f.x1 - f.x0) * sx), h: inch((f.y1 - f.y0) * sy),
+            x: inch(ox + f.x0 * sx), y: inch(oy + f.y0 * sy), w: inch((f.x1 - f.x0) * sx), h: inch((f.y1 - f.y0) * sy),
           });
         }
       }
-      const scale = Math.min(sx, sy);
+      const scale = k;
       for (const l of (await pageText(page)).lines) {
         for (const seg of lineSegments(l)) {
           slide.addText(
@@ -545,7 +577,7 @@ export async function pdfToPpt(file: File, o: { pptText: boolean }, progress?: P
               options: { color: p.color, bold: p.bold, italic: p.italic, fontFace: p.font, fontSize: Math.max(4, p.size * scale), ...(p.hidden ? { transparency: 100 } : {}) },
             })),
             {
-              x: inch(seg.x * sx), y: inch(l.y * sy), w: inch(Math.max(seg.w, l.size) * sx * 1.04), h: inch(l.size * 1.3 * sy),
+              x: inch(ox + seg.x * sx), y: inch(oy + l.y * sy), w: inch(Math.max(seg.w, l.size) * sx * 1.04), h: inch(l.size * 1.3 * sy),
               fontSize: Math.max(4, l.size * scale), margin: 0, valign: "top", fit: "none", wrap: false,
             },
           );
@@ -635,7 +667,8 @@ async function slidePictures(page: PDFPageProxy): Promise<{ figures: Figure[]; o
 // The page drawn without its text and without the operators in `drop`.
 async function slideRender(page: PDFPageProxy, scale: number, drop: Set<number>) {
   const { OPS } = await pdfjs();
-  const viewport = page.getViewport({ scale });
+  // Within the device's canvas limit: a large page at "high" quality is drawn at the most that fits.
+  const viewport = page.getViewport({ scale: fitScale(page, scale) });
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(viewport.width));
   canvas.height = Math.max(1, Math.round(viewport.height));

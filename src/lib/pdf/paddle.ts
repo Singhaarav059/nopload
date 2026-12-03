@@ -7,7 +7,7 @@
 import type { Gray } from "./ocrprep";
 import { paddleFiles, readHere } from "./paddle-engine";
 
-export { fixDigits, paddleFiles, PADDLE_LANGS } from "./paddle-engine";
+export { fixDigits, paddleFiles, PADDLE_LANGS, tileStarts } from "./paddle-engine";
 
 export type PaddlePage = Awaited<ReturnType<typeof readHere>>;
 

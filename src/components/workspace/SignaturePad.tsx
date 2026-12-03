@@ -63,7 +63,8 @@ export type SignatureImage = { url: string; ratio: number };
 // uploaded image only.
 export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "initials" | "stamp"; onDone: (s: SignatureImage) => void; onClose: () => void }) {
   const { t } = useI18n();
-  const tabs = kind === "stamp" ? (["upload"] as const) : (["draw", "type", "upload"] as const);
+  // A stamp is an upload, or typed lines in a bordered box.
+  const tabs = kind === "stamp" ? (["upload", "type"] as const) : (["draw", "type", "upload"] as const);
   const [tab, setTab] = useState<"draw" | "type" | "upload">(tabs[0]);
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -71,6 +72,11 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
   const [name, setName] = useState("");
   const [script, setScript] = useState(0);
   const [upload, setUpload] = useState<SignatureImage | null>(null);
+  // Pen thickness: 4 draws 1.6–4 px by pressure, as before.
+  const [pen, setPen] = useState(4);
+  // An upload keeps its paper (and pale inks) when this is on.
+  const [keepBg, setKeepBg] = useState(false);
+  const lastFile = useRef<File | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef<{ x: number; y: number } | null>(null);
   const [hasInk, setHasInk] = useState(false);
@@ -113,13 +119,43 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
     return { x: e.clientX - r.left, y: e.clientY - r.top, p: e.pressure || 0.5 };
   };
 
+  // A typed stamp: each line in bold capitals, centred, inside a double border.
+  const stampOf = () => {
+    const lines = name.split("\n").map((l) => l.trim()).filter(Boolean);
+    const size = 64, gap = 1.2, pad = 36;
+    const font = `700 ${size}px system-ui, -apple-system, "Segoe UI", Arial, sans-serif`;
+    const probe = document.createElement("canvas").getContext("2d")!;
+    probe.font = font;
+    const w = Math.min(8000, Math.ceil(Math.max(...lines.map((l) => probe.measureText(l.toUpperCase()).width))) + 2 * pad + 24);
+    const h = Math.ceil(lines.length * size * gap + 2 * pad);
+    const c = document.createElement("canvas");
+    c.width = w + 16;
+    c.height = h + 16;
+    const ctx = c.getContext("2d")!;
+    ctx.strokeStyle = ink;
+    ctx.fillStyle = ink;
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.roundRect(8, 8, w, h, 18); ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(22, 22, w - 28, h - 28, 10); ctx.stroke();
+    ctx.font = font;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    lines.forEach((l, i) => ctx.fillText(l.toUpperCase(), 8 + w / 2, 8 + pad + size * gap * (i + 0.5), w - 2 * pad));
+    return trimmed(c);
+  };
+
   const typed = async () => {
+    if (kind === "stamp") return stampOf();
     const font = `${kind === "initials" ? 200 : 150}px ${stack(SCRIPTS[script].family)}`;
     // Canvas text doesn't wait for a font, so load it (and any slice this name needs) first.
     await loadScriptFonts();
     await document.fonts.load(font, name).catch(() => {});
+    // As wide as the name needs (a long name was cut off at 1,400 px), within the canvas limit.
     const c = document.createElement("canvas");
-    c.width = 1400;
+    const probe = c.getContext("2d")!;
+    probe.font = font;
+    c.width = Math.min(16384, Math.max(400, Math.ceil(probe.measureText(name).width) + 80));
     c.height = 360;
     const ctx = c.getContext("2d")!;
     ctx.fillStyle = ink;
@@ -144,14 +180,16 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
     onDone(sig);
   };
 
-  const onUpload = async (file: File) => {
+  const onUpload = async (file: File, keep = keepBg) => {
+    lastFile.current = file;
     const bmp = await createImageBitmap(file);
     const c = document.createElement("canvas");
-    const s = Math.min(1, 1400 / bmp.width);
+    const s = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
     c.width = bmp.width * s;
     c.height = bmp.height * s;
     const ctx = c.getContext("2d")!;
     ctx.drawImage(bmp, 0, 0, c.width, c.height);
+    if (keep) { setUpload(trimmed(c)); return; }
     // Paper-white becomes transparent so the signature sits on the page cleanly.
     const img = ctx.getImageData(0, 0, c.width, c.height);
     for (let i = 0; i < img.data.length; i += 4) {
@@ -202,7 +240,7 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
             ))}
           </div>
         )}
-        {kind === "stamp" && <p className="mb-3 text-[14px] text-muted">{t("ed.stampHint")}</p>}
+        {kind === "stamp" && tab === "upload" && <p className="mb-3 text-[14px] text-muted">{t("ed.stampHint")}</p>}
         {tabs.length > 1 && <div className="mb-3 flex gap-1 rounded-full bg-surface-2 p-1" role="tablist">
           {tabs.map((k) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setHasInk(false); }}
@@ -224,7 +262,7 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
               const p = point(e);
               const ctx = canvas.current!.getContext("2d")!;
               ctx.strokeStyle = ink;
-              ctx.lineWidth = 1.6 + p.p * 2.4;
+              ctx.lineWidth = pen * (0.4 + p.p * 0.6);
               ctx.beginPath();
               ctx.moveTo(drawing.current.x, drawing.current.y);
               ctx.lineTo(p.x, p.y);
@@ -235,7 +273,19 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
             onPointerUp={() => (drawing.current = null)}
           />
         )}
-        {tab === "type" && (
+        {tab === "type" && kind === "stamp" && (
+          <div className="space-y-3">
+            <textarea className="field" rows={3} aria-label={t("ed.stampText")} placeholder={t("ed.stampText")} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+            <div className="grid min-h-[120px] place-items-center rounded-xl border border-line bg-white p-4">
+              {name.trim() ? (
+                <div className="rounded-lg px-5 py-3 text-center text-[22px] font-bold uppercase leading-tight" style={{ color: ink, border: `4px double ${ink}` }}>
+                  {name.split("\n").filter((l) => l.trim()).map((l, i) => <div key={i}>{l}</div>)}
+                </div>
+              ) : <span className="text-muted">{t("ed.stampText")}</span>}
+            </div>
+          </div>
+        )}
+        {tab === "type" && kind !== "stamp" && (
           <div className="space-y-3">
             <input className="field" placeholder={t("ed.typeName")} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
             <div className="grid gap-2">
@@ -261,11 +311,28 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
             )}
           </label>
         )}
+        {tab === "upload" && (
+          <label className="mt-3 flex items-center gap-2 text-[14px]">
+            <input type="checkbox" checked={keepBg} onChange={(e) => { setKeepBg(e.target.checked); if (lastFile.current) void onUpload(lastFile.current, e.target.checked); }} />
+            {t("ed.keepBackground")}
+          </label>
+        )}
+        {tab === "draw" && (
+          <label className="mt-3 flex items-center gap-3 text-[14px] text-muted">
+            {t("ed.penWidth")}
+            <input type="range" min={1} max={20} step={0.5} value={pen} onChange={(e) => setPen(+e.target.value)} className="w-40 accent-(--brand)" />
+            <span className="tabular text-ink">{pen}</span>
+          </label>
+        )}
         <div className="mt-4 flex items-center gap-2">
           {tab !== "upload" && INKS.map((c) => (
             <button key={c} aria-label={t(colorKey(c))} aria-pressed={ink === c} onClick={() => setInk(c)}
               className="h-7 w-7 rounded-full ring-offset-2 ring-offset-[var(--surface)] aria-pressed:ring-2 aria-pressed:ring-[var(--ink)]" style={{ background: c }} />
           ))}
+          {tab !== "upload" && (
+            <input type="color" aria-label={t("opt.color")} value={ink} onChange={(e) => setInk(e.target.value)}
+              className="h-7 w-9 cursor-pointer rounded-md border border-line bg-transparent" />
+          )}
           {tab === "draw" && (
             <button className="btn btn-quiet btn-sm ms-2" onClick={() => {
               const c = canvas.current!;

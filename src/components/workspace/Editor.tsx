@@ -4,7 +4,7 @@ import { colorKey } from "@/lib/colors";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   MousePointer2, Type, ImagePlus, Square, Circle, Minus, Pencil, Highlighter, Eraser, Undo2, Redo2, Trash2,
-  ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Signature as SignatureIcon, CalendarDays, Search, ScanEye, Crop as CropIcon,
+  ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Shrink, MoveHorizontal, Signature as SignatureIcon, CalendarDays, Search, ScanEye, Crop as CropIcon,
   TextCursorInput, SquareCheck, Copy, Bold, Stamp, UserRound, Crosshair, CircleDot, SquareChevronDown, List, PenLine,
   LetterText, BringToFront, SendToBack, RotateCcw, Loader2,
 } from "lucide-react";
@@ -49,9 +49,21 @@ const cssFamily = (font = "") =>
   : "Helvetica, Arial, Arimo, sans-serif";
 // Pages a signature can be copied to.
 const PLACEMENTS = ["all", "allButLast", "last", "custom"] as const;
+// Zoom steps: quarters up to 300 %, halves to 800 %; down to 10 % (a "whole page" fit can land between steps).
+const ZOOMS = [0.1, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.5, 4, 4.5, 5, 6, 7, 8];
+const zoomStep = (z: number, dir: 1 | -1) => (dir > 0 ? ZOOMS.find((v) => v > z + 1e-6) ?? 8 : [...ZOOMS].reverse().find((v) => v < z - 1e-6) ?? 0.1);
 type Placement = (typeof PLACEMENTS)[number];
 const DATE_FORMATS = ["locale", "long", "iso", "dmy", "mdy"] as const;
 type DateFormat = (typeof DATE_FORMATS)[number];
+
+// The editor's text fonts, as the page preview shows them (the PDF embeds the real ones).
+const FONT_CSS: Record<string, string> = {
+  helvetica: "Helvetica, Arial, sans-serif",
+  arimo: "Arimo, Arial, Helvetica, sans-serif",
+  tinos: "Tinos, 'Times New Roman', Times, serif",
+  cousine: "Cousine, 'Courier New', Courier, monospace",
+  noto: "'Noto Sans', system-ui, sans-serif",
+};
 
 export function formatDate(d: Date, format: DateFormat, locale: string) {
   const two = (n: number) => String(n).padStart(2, "0");
@@ -111,7 +123,9 @@ export function Editor({
 }) {
   const { t, locale } = useI18n();
   const [sizes, setSizes] = useState<Size[]>([]);
+  const [sizeDraft, setSizeDraft] = useState<string | null>(null);
   const [page, setPage] = useState(0);
+  // 1 is the page's width in the panel; 10 % to 800 %.
   const [zoom, setZoom] = useState(1);
   const [fit, setFit] = useState(640);
   const [rendered, setRendered] = useState<{ key: string; url: string } | null>(null);
@@ -121,7 +135,7 @@ export function Editor({
   const [tool, setTool] = useState<EdTool>(toolId === "redact" ? "redact" : toolId === "crop" ? "crop" : toolId === "sign" ? "place" : "select");
   const [sel, setSel] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  const [style, setStyle] = useState({ color: "#111827", fill: null as string | null, stroke: 2, fontSize: 16, bold: false });
+  const [style, setStyle] = useState({ color: "#111827", fill: null as string | null, stroke: 2, opacity: 1, font: "helvetica", fontSize: 16, bold: false });
   const [pad, setPad] = useState<null | "signature" | "initials" | "stamp">(null);
   const [signer, setSigner] = useState(() => {
     try {
@@ -153,6 +167,9 @@ export function Editor({
   const [found, setFound] = useState<number | null>(null);
   const [matchCase, setMatchCase] = useState(false);
   const [wholeWord, setWholeWord] = useState(false);
+  // The search is a regular expression; `badPattern` says it couldn't be read.
+  const [regex, setRegex] = useState(false);
+  const [badPattern, setBadPattern] = useState(false);
   // Redact: the file's text for searching, scans read with OCR first (security.ts
   // searchable()), for the OCR languages it was read with.
   const [readable, setReadable] = useState<{ lang: string; file: File; pages: PageText[]; scanned: number[] } | "busy" | null>(null);
@@ -228,6 +245,10 @@ export function Editor({
 
   const pageItems = items.value.filter((i) => i.page === page);
   const pageMarks = marks.value.filter((m) => m.page === page);
+  // The chosen box colour (80% opaque, so the page shows through while marking) and a readable text colour.
+  const fill = /^#[0-9a-f]{6}$/i.test(String(options.redactFill ?? "")) ? String(options.redactFill) : "#000000";
+  const lum = [1, 3, 5].map((k) => parseInt(fill.slice(k, k + 2), 16) / 255).reduce((a, v, k) => a + v * [0.2126, 0.7152, 0.0722][k], 0);
+  const boxLook = { backgroundColor: `${fill}cc`, color: lum > 0.5 ? "#000" : "#fff" };
   const selected = items.value.find((i) => i.id === sel) ?? null;
   const cropRect = crops.get(options.cropScope === "current" ? page : -1) ?? null;
 
@@ -286,7 +307,7 @@ export function Editor({
       return;
     }
     if (tool === "text") {
-      const it: EditorItem = { id: uid(), page, kind: "text", x: p.x, y: p.y, w: 0.25, h: 0.04, text: "", fontSize: style.fontSize, color: style.color, bold: style.bold };
+      const it: EditorItem = { id: uid(), page, kind: "text", x: p.x, y: p.y, w: 0.25, h: 0.04, text: "", fontSize: style.fontSize, color: style.color, bold: style.bold, font: style.font, ...(style.opacity < 1 ? { opacity: style.opacity } : {}) };
       items.set((l) => [...l, it]);
       setSel(it.id);
       setEditing(it.id);
@@ -312,7 +333,9 @@ export function Editor({
     const kind = tool as EditorItem["kind"];
     const it: EditorItem = {
       id: uid(), page, kind, x: p.x, y: p.y, w: 0, h: 0,
-      color: tool === "highlight" ? "#facc15" : style.color, fill: tool === "rect" || tool === "ellipse" ? style.fill : null, stroke: style.stroke,
+      // A highlight is yellow unless a colour other than the default ink was picked.
+      color: tool === "highlight" ? (style.color === COLORS[0] ? "#facc15" : style.color) : style.color, fill: tool === "rect" || tool === "ellipse" ? style.fill : null, stroke: style.stroke,
+      ...(["rect", "ellipse", "line", "path"].includes(tool) && style.opacity < 1 ? { opacity: style.opacity } : {}),
       points: tool === "path" || tool === "line" ? [[p.x, p.y], [p.x, p.y]] : undefined,
       ...(isFieldKind(kind) ? newField(kind, items.value.filter((i) => i.kind === kind).length, t) : {}),
     };
@@ -445,7 +468,17 @@ export function Editor({
   const ocrLang = String(options.ocrLang ?? "eng");
   const markMatches = async (typed: string, preset?: (typeof PRESET_NAMES)[number]) => {
     if (readable === "busy") return;
-    const { searchable, searchMatches, searchPattern, PRESETS } = await import("@/lib/pdf/security");
+    const { searchable, searchMatches, searchPattern, PRESETS, BadPatternError } = await import("@/lib/pdf/security");
+    let pattern: RegExp;
+    try {
+      pattern = preset ? PRESETS[preset] : searchPattern(typed, { matchCase, wholeWord, regex });
+    } catch (e) {
+      if (!(e instanceof BadPatternError)) throw e;
+      setBadPattern(true);
+      setFound(null);
+      return;
+    }
+    setBadPattern(false);
     let text = readable;
     if (!text || text.lang !== ocrLang) {
       setReadable("busy");
@@ -456,7 +489,6 @@ export function Editor({
       }
       setReadable(text);
     }
-    const pattern = preset ? PRESETS[preset] : searchPattern(typed, { matchCase, wholeWord });
     const hits = searchMatches(text.pages, { pattern, preset });
     const search = uid();
     const of = new Map<string, number>();
@@ -551,15 +583,16 @@ export function Editor({
         }
         const terms = [...kept.values()].filter((e) => e.n >= e.of).map(({ text, pattern }) => ({ text, pattern }));
         const redactDpi = String(options.redactDpi ?? "200");
+        const look = { redactFill: String(options.redactFill ?? "#000000"), redactLabel: String(options.redactLabel ?? "") };
         const total = 1 + others.length;
         // Searched scans are redacted from their OCR'd copy, as images, and read again.
         const text = readable && readable !== "busy" && readable.lang === ocrLang ? readable : null;
-        const out = await redact(text?.file ?? file, marks.value.map((m) => ({ page: m.page, rect: m.rect })), { redactDpi, terms, scanned: text?.scanned, ocrLang },
+        const out = await redact(text?.file ?? file, marks.value.map((m) => ({ page: m.page, rect: m.rect })), { redactDpi, ...look, terms, scanned: text?.scanned, ocrLang },
           (d, n) => progress(d / Math.max(1, n), total));
         // The other files get the searches only: boxes drawn by hand fit this file's pages.
         const searches = [...new Map(marks.value.filter((m) => m.pattern && m.search).map((m) => [m.search, { pattern: m.pattern!, preset: m.preset }])).values()];
         for (const [i, f] of others.entries()) {
-          out.push(...(await forFile(f, () => redactSearches(f, searches, { redactDpi, ocrLang }, (d, n) => progress(1 + i + d / Math.max(1, n), total)))));
+          out.push(...(await forFile(f, () => redactSearches(f, searches, { redactDpi, ...look, ocrLang }, (d, n) => progress(1 + i + d / Math.max(1, n), total)))));
         }
         return out;
       }
@@ -579,7 +612,10 @@ export function Editor({
         // Drawn items first, then the certificate signature over the result.
         const [, sign] = await prepareCertificate();
         const drawn = items.value.length ? (await edit.editPdf(file, items.value, "signed"))[0].blob : file;
-        return [await sign.signFile(drawn, file.name, cert.signer, cert)];
+        // A visible signature goes under the last drawn signature, else at the bottom right of the last page.
+        const mark = [...items.value].reverse().find((i) => i.kind === "image");
+        const visible = cert.visible ? { page: mark?.page ?? Number.MAX_SAFE_INTEGER, under: mark && { x: mark.x, y: mark.y, w: mark.w, h: mark.h } } : undefined;
+        return [await sign.signFile(drawn, file.name, cert.signer, { reason: cert.reason, location: cert.location, visible })];
       }
       return edit.editPdf(file, items.value, toolId === "sign" ? "signed" : "edited");
     });
@@ -651,9 +687,16 @@ export function Editor({
           <button className="icon-btn" aria-label={t("ed.undo")} title={t("ed.undo")} disabled={!items.canUndo && !marks.canUndo} onClick={() => { items.undo(); marks.undo(); }}><Undo2 size={18} /></button>
           <button className="icon-btn" aria-label={t("ed.redo")} title={t("ed.redo")} disabled={!items.canRedo && !marks.canRedo} onClick={() => { items.redo(); marks.redo(); }}><Redo2 size={18} /></button>
           <span className="ms-auto flex items-center gap-1">
-            <button className="icon-btn" aria-label={t("ed.zoomOut")} onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)))}><ZoomOut size={18} /></button>
+            <button className="icon-btn" aria-label={t("ed.zoomOut")} onClick={() => setZoom((z) => zoomStep(z, -1))}><ZoomOut size={18} /></button>
             <span className="tabular w-11 text-center text-[13px] text-muted">{Math.round(zoom * 100)}%</span>
-            <button className="icon-btn" aria-label={t("ed.zoomIn")} onClick={() => setZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)))}><ZoomIn size={18} /></button>
+            <button className="icon-btn" aria-label={t("ed.zoomIn")} onClick={() => setZoom((z) => zoomStep(z, 1))}><ZoomIn size={18} /></button>
+            {/* The whole page in the window, or back to the page's width. */}
+            <button className="icon-btn" aria-label={t("ed.fitPage")} title={t("ed.fitPage")} onClick={() => {
+              const top = wrap.current?.getBoundingClientRect().top ?? 0;
+              const room = Math.max(200, window.innerHeight - Math.max(0, top) - 48);
+              setZoom(size ? Math.max(0.1, Math.min(1, +(room / ((fit * size.h) / size.w)).toFixed(2))) : 1);
+            }}><Shrink size={17} /></button>
+            <button className="icon-btn" aria-label={t("ed.fitWidth")} title={t("ed.fitWidth")} onClick={() => setZoom(1)}><MoveHorizontal size={17} /></button>
           </span>
         </div>
 
@@ -692,8 +735,9 @@ export function Editor({
 
             {/* Redaction marks */}
             {pageMarks.map((m) => (
-              <div key={m.id} className="group absolute bg-black/80 outline outline-2 outline-[var(--danger)]"
-                style={{ left: `${m.rect.x * 100}%`, top: `${m.rect.y * 100}%`, width: `${m.rect.w * 100}%`, height: `${m.rect.h * 100}%` }}>
+              <div key={m.id} className="group absolute grid place-items-center overflow-hidden bg-black/80 text-[10px] font-bold leading-none outline outline-2 outline-[var(--danger)]"
+                style={{ left: `${m.rect.x * 100}%`, top: `${m.rect.y * 100}%`, width: `${m.rect.w * 100}%`, height: `${m.rect.h * 100}%`, ...boxLook }}>
+                {String(options.redactLabel ?? "").trim() && <span aria-hidden className="truncate px-0.5">{String(options.redactLabel).trim()}</span>}
                 <button className="absolute -right-2.5 -top-2.5 hidden h-5 w-5 place-items-center rounded-full bg-danger text-white group-hover:grid"
                   aria-label={t("ws.remove")} onPointerDown={(e) => e.stopPropagation()} onClick={() => marks.set((l) => l.filter((x) => x.id !== m.id))}>
                   <Trash2 size={11} />
@@ -724,7 +768,7 @@ export function Editor({
             {/* Items */}
             <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1000 1000" preserveAspectRatio="none">
               {pageItems.filter((i) => i.kind === "path" || i.kind === "line").map((i) => (
-                <polyline key={i.id} points={(i.points ?? []).map(([x, y]) => `${x * 1000},${y * 1000}`).join(" ")} fill="none" stroke={i.color}
+                <polyline key={i.id} points={(i.points ?? []).map(([x, y]) => `${x * 1000},${y * 1000}`).join(" ")} fill="none" stroke={i.color} strokeOpacity={i.opacity ?? 1}
                   strokeWidth={(i.stroke ?? 2) * ptToPx} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
               ))}
             </svg>
@@ -788,7 +832,7 @@ export function Editor({
                 return (
                   <div key={i.id} {...common} onDoubleClick={() => setEditing(i.id)}
                     className={`absolute whitespace-pre ${frame} ${editing === i.id ? "" : "cursor-move"}`}
-                    style={{ left: `${i.x * 100}%`, top: `${i.y * 100}%`, fontSize: fs, lineHeight: 1.25, color: i.color, fontWeight: i.bold ? 700 : 400, fontFamily: "Helvetica, Arial, sans-serif", minWidth: 8, minHeight: fs * 1.25 }}>
+                    style={{ left: `${i.x * 100}%`, top: `${i.y * 100}%`, fontSize: fs, lineHeight: 1.25, color: i.color, fontWeight: i.bold ? 700 : 400, fontFamily: FONT_CSS[i.font ?? "helvetica"] ?? FONT_CSS.helvetica, opacity: i.opacity ?? 1, minWidth: 8, minHeight: fs * 1.25 }}>
                     {editing === i.id ? (
                       <textarea ref={(el) => { if (el && document.activeElement !== el) el.focus(); }} value={i.text ?? ""} rows={Math.max(1, (i.text ?? "").split("\n").length)}
                         onPointerDown={(e) => e.stopPropagation()}
@@ -809,8 +853,8 @@ export function Editor({
                 inner = <img src={i.image} alt="" draggable={false} className="h-full w-full" />;
               }
               const shape: React.CSSProperties =
-                i.kind === "rect" ? { border: `${(i.stroke ?? 2) * ptToPx}px solid ${i.color}`, background: i.fill ?? "transparent" } :
-                i.kind === "ellipse" ? { border: `${(i.stroke ?? 2) * ptToPx}px solid ${i.color}`, background: i.fill ?? "transparent", borderRadius: "50%" } :
+                i.kind === "rect" ? { border: `${(i.stroke ?? 2) * ptToPx}px solid ${i.color}`, background: i.fill ?? "transparent", opacity: i.opacity ?? 1 } :
+                i.kind === "ellipse" ? { border: `${(i.stroke ?? 2) * ptToPx}px solid ${i.color}`, background: i.fill ?? "transparent", borderRadius: "50%", opacity: i.opacity ?? 1 } :
                 i.kind === "highlight" ? { background: i.color, opacity: 0.38, mixBlendMode: "multiply" } :
                 i.kind === "whiteout" ? { background: "#fff", boxShadow: isSel ? undefined : "0 0 0 1px rgb(0 0 0 / 0.06)" } :
                 isFieldKind(i.kind) ? fieldShape(i.kind) : {};
@@ -904,7 +948,12 @@ export function Editor({
                 <input type="checkbox" className="accent-[var(--accent)]" checked={wholeWord} onChange={(e) => setWholeWord(e.target.checked)} />
                 {t("ed.redactWholeWords")}
               </label>
+              <label className="flex items-center gap-2 text-[13px] text-ink-2">
+                <input type="checkbox" className="accent-[var(--accent)]" checked={regex} onChange={(e) => { setRegex(e.target.checked); setBadPattern(false); }} />
+                {t("ed.redactRegex")}
+              </label>
             </div>
+            {badPattern && <p role="alert" className="text-[14px] text-danger">{t("ed.redactBadPattern")}</p>}
             <div>
               <p className="mb-1.5 text-[13px] font-medium text-ink-2">{t("ed.redactPresets")}</p>
               <div className="flex flex-wrap gap-1.5">
@@ -1005,14 +1054,24 @@ export function Editor({
                   onClick={() => { setStyle((s) => ({ ...s, color: c })); if (selected) patch(selected.id, { color: c }); }}
                   className="h-7 w-7 rounded-full border border-line ring-offset-2 ring-offset-[var(--surface)] aria-pressed:ring-2 aria-pressed:ring-[var(--ink)]" style={{ background: c }} />
               ))}
+              {/* Any other colour. */}
+              <input type="color" aria-label={t("opt.color")} value={selected?.color ?? style.color}
+                onChange={(e) => { const c = e.target.value; setStyle((s) => ({ ...s, color: c })); if (selected) patch(selected.id, { color: c }); }}
+                className="h-7 w-9 cursor-pointer rounded-md border border-line bg-transparent" />
             </div>
             {(!selected || selected.kind === "text") && (
               <div className="flex items-center gap-2">
                 <label className="flex flex-1 items-center gap-2 text-[13px] text-ink-2">
                   {t("ed.fontSize")}
-                  <input type="number" min={6} max={96} className="field h-9 w-20" value={selected?.fontSize ?? style.fontSize}
-                    onChange={(e) => { const v = Math.max(6, Math.min(96, Number(e.target.value) || 12)); setStyle((s) => ({ ...s, fontSize: v })); if (selected) patch(selected.id, { fontSize: v }); }} />
+                  {/* A draft while typing, so the field can be emptied and retyped; a size from 1 to 999 counts at once. */}
+                  <input type="number" min={1} max={999} className="field h-9 w-20" value={sizeDraft ?? selected?.fontSize ?? style.fontSize}
+                    onChange={(e) => { setSizeDraft(e.target.value); const v = Number(e.target.value); if (!(e.target.value.trim() && v >= 1 && v <= 999)) return; setStyle((s) => ({ ...s, fontSize: v })); if (selected) patch(selected.id, { fontSize: v }); }}
+                    onBlur={() => setSizeDraft(null)} />
                 </label>
+                <select className="field h-9 w-32 min-w-0" aria-label={t("opt.font")} value={selected?.font ?? style.font}
+                  onChange={(e) => { const f = e.target.value; setStyle((s) => ({ ...s, font: f })); if (selected) patch(selected.id, { font: f }); }}>
+                  {Object.keys(FONT_CSS).map((f) => <option key={f} value={f}>{t(`choice.font.${f}`)}</option>)}
+                </select>
                 <button className="icon-btn border border-line" aria-pressed={selected?.bold ?? style.bold} aria-label={t("ed.bold")}
                   onClick={() => { const b = !(selected?.bold ?? style.bold); setStyle((s) => ({ ...s, bold: b })); if (selected) patch(selected.id, { bold: b }); }}>
                   <Bold size={16} />
@@ -1022,7 +1081,7 @@ export function Editor({
             {(!selected || ["rect", "ellipse", "line", "path"].includes(selected.kind)) && toolId === "edit" && (
               <label className="flex items-center gap-2 text-[13px] text-ink-2">
                 {t("ed.stroke")}
-                <input type="range" min={0.5} max={12} step={0.5} className="flex-1 accent-[var(--accent)]" value={selected?.stroke ?? style.stroke}
+                <input type="range" min={0.5} max={48} step={0.5} className="flex-1 accent-[var(--accent)]" value={selected?.stroke ?? style.stroke}
                   onChange={(e) => { const v = Number(e.target.value); setStyle((s) => ({ ...s, stroke: v })); if (selected) patch(selected.id, { stroke: v }, false); }} />
               </label>
             )}
@@ -1031,6 +1090,23 @@ export function Editor({
                 <input type="checkbox" className="accent-[var(--accent)]" checked={Boolean(selected?.fill ?? style.fill)}
                   onChange={(e) => { const f = e.target.checked ? (selected?.color ?? style.color) : null; setStyle((s) => ({ ...s, fill: f })); if (selected) patch(selected.id, { fill: f }); }} />
                 {t("ed.fill")}
+              </label>
+            )}
+            {/* A fill of its own colour; it starts as the outline colour. */}
+            {(selected ? ["rect", "ellipse"].includes(selected.kind) && selected.fill : style.fill) && toolId === "edit" && (
+              <label className="flex items-center gap-2 text-[13px] text-ink-2">
+                {t("ed.fillColor")}
+                <input type="color" value={(selected?.fill ?? style.fill) || "#000000"}
+                  onChange={(e) => { const f = e.target.value; setStyle((s) => ({ ...s, fill: f })); if (selected) patch(selected.id, { fill: f }); }}
+                  className="h-7 w-9 cursor-pointer rounded-md border border-line bg-transparent" />
+              </label>
+            )}
+            {(!selected || ["rect", "ellipse", "line", "path", "text"].includes(selected.kind)) && toolId === "edit" && (
+              <label className="flex items-center gap-2 text-[13px] text-ink-2">
+                {t("opt.opacity")}
+                <input type="range" min={5} max={100} step={5} className="flex-1 accent-[var(--accent)]" value={Math.round((selected?.opacity ?? style.opacity) * 100)}
+                  onChange={(e) => { const v = Number(e.target.value) / 100; setStyle((s) => ({ ...s, opacity: v })); if (selected) patch(selected.id, { opacity: v }, false); }} />
+                <span className="tabular w-10 text-end">{Math.round((selected?.opacity ?? style.opacity) * 100)}%</span>
               </label>
             )}
           </div>

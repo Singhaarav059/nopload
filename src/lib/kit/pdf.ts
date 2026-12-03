@@ -1,4 +1,4 @@
-import { type KitTool, type Out, fmt, sel, tog, nm, tx, bytes } from "./types";
+import { type KitTool, type Out, fmt, sel, tog, nm, num, tx, bytes, own } from "./types";
 import { openPdf, closePdf, pageSet } from "../pdf/common";
 import type { PDFDocument as PdfDoc } from "pdf-lib";
 
@@ -7,22 +7,6 @@ const p = (x: Omit<KitTool, "family" | "input" | "accept"> & Partial<Pick<KitToo
 const base = (n: string) => n.replace(/\.pdf$/i, "");
 const lib = () => import("pdf-lib");
 
-// Undoes PNG row filters (None, Sub, Up, Average, Paeth): each row starts with
-// its filter byte. 8 bits per component, `bpp` bytes per pixel.
-function unpredictPng(src: Uint8Array, w: number, h: number, bpp: number): Uint8Array {
-  const row = w * bpp, out = new Uint8Array(row * h);
-  for (let y = 0; y < h; y++) {
-    const f = src[y * (row + 1)], s = y * (row + 1) + 1, o = y * row;
-    for (let x = 0; x < row; x++) {
-      const a = x >= bpp ? out[o + x - bpp] : 0, b = y ? out[o - row + x] : 0, c = x >= bpp && y ? out[o - row + x - bpp] : 0, v = src[s + x] ?? 0;
-      let p = 0;
-      if (f === 1) p = a; else if (f === 2) p = b; else if (f === 3) p = (a + b) >> 1;
-      else if (f === 4) { const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c); p = pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
-      out[o + x] = (v + p) & 255;
-    }
-  }
-  return out;
-}
 
 // A page as it is shown: its width and height after /Rotate, where a point
 // measured from the shown bottom-left lands in the page's own coordinates, and
@@ -152,34 +136,17 @@ export const PDF_EXTRA_TOOLS: KitTool[] = [
     return rows.length ? { table: { head: ["Page", "Address", "Kind"], rows } } : { stats: [["Links", "None found"]] };
   } }),
   p({ slug: "pdf-image-extractor", name: "Extract Images from PDF", desc: "Save the original photos and pictures inside a PDF, without re-rendering", featured: true, pdfTool: "pdf-to-jpg", run: async ({ files, progress }) => {
-    const doc = await load(files[0]), { all, N, PDFRawStream } = await objects(doc), { unzlibSync } = await import("fflate");
-    const out: { name: string; blob: Blob }[] = []; let skipped = 0, k = 0;
-    for (const [, obj] of all) {
-      if (!(obj instanceof PDFRawStream)) continue;
-      const d = obj.dict; if (String(d.get(N("Subtype"))) !== "/Image") continue;
-      const filter = String(d.get(N("Filter")) ?? ""), w = Number(String(d.get(N("Width")))), h = Number(String(d.get(N("Height")))), bpc = Number(String(d.get(N("BitsPerComponent")) ?? 8)), cs = String(d.get(N("ColorSpace")) ?? "");
-      k++;
-      try {
-        if (filter.includes("DCTDecode") && !filter.includes("Flate")) { out.push({ name: `image-${k}.jpg`, blob: new Blob([obj.contents as BlobPart], { type: "image/jpeg" }) }); continue; }
-        if (filter.includes("JPXDecode")) { out.push({ name: `image-${k}.jp2`, blob: new Blob([obj.contents as BlobPart], { type: "image/jp2" }) }); continue; }
-        if ((filter === "/FlateDecode" || filter === "") && bpc === 8 && (cs === "/DeviceRGB" || cs === "/DeviceGray") && w * h < 60e6) {
-          const ch = cs === "/DeviceRGB" ? 3 : 1, parms = d.lookup(N("DecodeParms")), pred = parms && "get" in parms ? Number(String((parms as { get(n: unknown): unknown }).get(N("Predictor")) ?? 1)) : 1;
-          let raw = filter ? unzlibSync(obj.contents) : obj.contents;
-          // Word, Ghostscript and others store rows with PNG (10+) or TIFF (2) predictors.
-          if (pred >= 10) raw = unpredictPng(raw, w, h, ch);
-          else if (pred === 2) { raw = raw.slice(); for (let y = 0; y < h; y++) for (let x = ch; x < w * ch; x++) raw[y * w * ch + x] = (raw[y * w * ch + x] + raw[y * w * ch + x - ch]) & 255; }
-          else if (pred !== 1) { skipped++; continue; }
-          if (raw.length < w * h * ch) { skipped++; continue; }
-          const id = new ImageData(w, h); for (let i = 0; i < w * h; i++) { id.data[i * 4] = raw[i * ch]; id.data[i * 4 + 1] = raw[i * ch + (ch === 3 ? 1 : 0)]; id.data[i * 4 + 2] = raw[i * ch + (ch === 3 ? 2 : 0)]; id.data[i * 4 + 3] = 255; }
-          const c = new OffscreenCanvas(w, h); c.getContext("2d")!.putImageData(id, 0, 0);
-          out.push({ name: `image-${k}.png`, blob: await c.convertToBlob({ type: "image/png" }) }); continue;
-        }
-        skipped++;
-      } catch { skipped++; }
-      progress(Math.min(0.99, out.length / Math.max(1, k)));
+    // The same extraction as the Extract images tool: JPEGs byte for byte, everything else
+    // (JPEG 2000, JBIG2, CCITT, CMYK, palettes, 16-bit, Lab, soft masks as alpha) as PNG, each picture once.
+    const { extractImages } = await import("../pdf/convert");
+    progress(0.1);
+    try {
+      const out = await extractImages(files[0], undefined, 0);
+      return { files: out.map((o) => ({ name: o.name, blob: o.blob })), zip: `${base(files[0].name)}-images.zip`, note: `${out.length} saved` };
+    } catch (e) {
+      if ((e as { code?: string }).code === "no_images") return { error: "This PDF has no embedded images." };
+      throw e;
     }
-    if (!out.length) return { error: skipped ? `Found ${skipped} images in formats this tool can't save directly. PDF to JPG renders whole pages instead.` : "This PDF has no embedded images." };
-    return { files: out, zip: `${base(files[0].name)}-images.zip`, note: `${out.length} saved${skipped ? `, ${skipped} skipped (masks or unusual formats)` : ""}` };
   } }),
   p({ slug: "pdf-size-analyzer", name: "PDF Size Analyzer", desc: "What makes a PDF big: images, fonts, page content or other data", pdfTool: "compress-pdf", run: async ({ files }) => {
     const doc = await load(files[0]), { all, N, PDFRawStream } = await objects(doc), sums: Record<string, number> = { Images: 0, Fonts: 0, "Page content": 0, "Other streams": 0 };
@@ -191,7 +158,7 @@ export const PDF_EXTRA_TOOLS: KitTool[] = [
       sums[kind] += len;
       if (sub === "/Image") biggest.push([`Image ${ref.objectNumber} (${String(d.get(N("Width")))}×${String(d.get(N("Height")))}, ${String(d.get(N("Filter")) ?? "raw").replace("/", "")})`, len]);
     }
-    biggest = biggest.sort((a, b) => b[1] - a[1]).slice(0, 10);
+    biggest = biggest.sort((a, b) => b[1] - a[1]).slice(0, 25);
     const known = Object.values(sums).reduce((a, x) => a + x, 0), total = files[0].size;
     sums["Structure and metadata"] = Math.max(0, total - known);
     return { parts: [{ table: { head: ["Part", "Size", "Share"], rows: Object.entries(sums).sort((a, b) => b[1] - a[1]).map(([k0, v]) => [k0, bytes(v), `${fmt((v / total) * 100, 1)}%`]) } }, ...(biggest.length ? [{ table: { head: ["Largest images", "Size"], rows: biggest.map(([n, v]) => [n, bytes(v)]) } } as Out] : []), { stats: [["Tip", sums.Images / total > 0.5 ? "Images are most of the file: Compress PDF will help a lot." : sums.Fonts / total > 0.3 ? "Fonts are a big share: subsetting (Compress PDF) helps." : "Mostly text and structure: already lean."]] }] };
@@ -249,17 +216,21 @@ export const PDF_EXTRA_TOOLS: KitTool[] = [
     }
     return out.length === 1 ? { pdf: out[0].blob, name: out[0].name, note: log[0] } : { files: out, zip: "bates.zip", note: log.join(" · ") };
   } }),
-  p({ slug: "add-date-to-pdf", name: "Add Date Stamp to PDF", desc: "Stamp today's (or any) date and a label on pages", pdfTool: "add-header-footer", opts: [tx("label", "Label", "Received"), { key: "date", label: "Date", type: "date", default: "" }, sel("fmt", "Format", [["d MMM yyyy", "3 Dec 2026"], ["dd/mm/yyyy", "03/12/2026"], ["mm/dd/yyyy", "12/03/2026"], ["yyyy-mm-dd", "2026-12-03"]]), sel("pos", "Position", [["tr", "Top right"], ["tl", "Top left"], ["br", "Bottom right"], ["bl", "Bottom left"]]), tx("pages", "Pages (empty = all)", "1"), { key: "color", label: "Colour", type: "color", default: "#c81e1e" }, tog("box", "Stamp border", true)], run: async ({ files, o }) => {
+  p({ slug: "add-date-to-pdf", name: "Add Date Stamp to PDF", desc: "Stamp today's (or any) date and a label on pages", pdfTool: "add-header-footer", opts: [tx("label", "Label", "Received"), { key: "date", label: "Date", type: "date", default: "" }, own(sel("fmt", "Format", [["d MMM yyyy", "3 Dec 2026"], ["dd/mm/yyyy", "03/12/2026"], ["mm/dd/yyyy", "12/03/2026"], ["yyyy-mm-dd", "2026-12-03"]]), { kind: "text", placeholder: "d dd m mm MMM MMMM yy yyyy EEE EEEE", default: "EEEE, d MMMM yyyy" }), sel("pos", "Position", [["tr", "Top right"], ["tl", "Top left"], ["br", "Bottom right"], ["bl", "Bottom left"]]), tx("pages", "Pages (empty = all)", "1"), { key: "color", label: "Colour", type: "color", default: "#c81e1e" }, tog("box", "Stamp border", true), nm("size", "Text size", 11, 4, 96, 0.5, "pt"), nm("margin", "Distance from the edge", 28, 0, 1000, 1, "pt")], run: async ({ files, o }) => {
     const { StandardFonts, rgb, degrees } = await lib(), doc = await load(files[0]), font = await doc.embedFont(StandardFonts.HelveticaBold);
     const d = o.date ? new Date(`${o.date}T12:00:00`) : new Date(), M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], p2 = (x: number) => String(x).padStart(2, "0");
-    const ds = { "d MMM yyyy": `${d.getDate()} ${M[d.getMonth()]} ${d.getFullYear()}`, "dd/mm/yyyy": `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()}`, "mm/dd/yyyy": `${p2(d.getMonth() + 1)}/${p2(d.getDate())}/${d.getFullYear()}`, "yyyy-mm-dd": `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}` }[String(o.fmt) as "yyyy-mm-dd"];
+    // d/dd day, m/mm month number, MMM/MMMM month name, yy/yyyy year, EEE/EEEE weekday; anything else is kept as typed.
+    const MM = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], W = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const tok: Record<string, string> = { yyyy: String(d.getFullYear()), yy: p2(d.getFullYear() % 100), MMMM: MM[d.getMonth()], MMM: M[d.getMonth()], mm: p2(d.getMonth() + 1), m: String(d.getMonth() + 1), dd: p2(d.getDate()), d: String(d.getDate()), EEEE: W[d.getDay()], EEE: W[d.getDay()].slice(0, 3) };
+    const ds = (String(o.fmt).trim() || "d MMM yyyy").replace(/yyyy|yy|MMMM|MMM|mm|m|dd|d|EEEE|EEE/g, (t) => tok[t]);
     const text = `${String(o.label).trim() ? `${String(o.label).trim().toUpperCase()} ` : ""}${ds}`.replace(/[^\x20-\x7e]/g, "?");
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(String(o.color).slice(i, i + 2), 16) / 255), col = rgb(r, g, b), pages = pageSet(String(o.pages), doc.getPageCount());
     doc.getPages().forEach((pg, i) => {
       if (!pages.has(i)) return;
-      const s = 11, tw = font.widthOfTextAtSize(text, s), v = shown(pg), m = 28, rotate = degrees(v.angle);
+      const s = Math.min(96, Math.max(4, num(o.size, 11))), tw = font.widthOfTextAtSize(text, s), v = shown(pg), rotate = degrees(v.angle);
+      const m = Math.min(Math.max(0, num(o.margin, 28)), Math.max(0, Math.min(v.w - tw, v.h - s) / 2));
       const x = String(o.pos).endsWith("l") ? m : v.w - tw - m, y = String(o.pos).startsWith("t") ? v.h - m - s : m;
-      if (o.box) pg.drawRectangle({ ...v.at(x - 6, y - 5), width: tw + 12, height: s + 10, borderColor: col, borderWidth: 1.5, opacity: 0, borderOpacity: 1, rotate });
+      if (o.box) pg.drawRectangle({ ...v.at(x - s * 0.55, y - s * 0.45), width: tw + s * 1.1, height: s * 1.9, borderColor: col, borderWidth: Math.max(1, s * 0.14), opacity: 0, borderOpacity: 1, rotate });
       pg.drawText(text, { ...v.at(x, y), size: s, font, color: col, rotate });
     });
     return save(doc, `${base(files[0].name)}-dated.pdf`);
@@ -285,20 +256,20 @@ export const PDF_EXTRA_TOOLS: KitTool[] = [
     const missing = rows.filter((r) => r[2] === "No ⚠").length;
     return rows.length ? { parts: [{ stats: [["Fonts", rows.length], ["Not embedded", missing], ["Print-ready", missing ? "Not quite: embed fonts (PDF to PDF/A does)" : "Yes ✓"]] }, { table: { head: ["Font", "Type", "Embedded", "Subset"], rows } }] } : { stats: [["Fonts", "None: image-only or scanned PDF"]] };
   } }),
-  p({ slug: "text-to-pdf", name: "Text to PDF", desc: "Turn plain text or a .txt file into a clean, searchable PDF in any language", featured: true, keywords: "txt to pdf notes", input: "text", accept: undefined, sample: "Meeting notes, 3 December\n\nTopics\n- Launch checklist\n- नमस्ते and こんにちは render with real fonts\n\nThe text stays selectable and searchable in the PDF.", opts: [sel("paper", "Paper", [["a4", "A4"], ["letter", "Letter"], ["legal", "Legal"], ["a5", "A5"]]), sel("font", "Font", [["arimo", "Sans (Arial-like)"], ["tinos", "Serif (Times-like)"], ["cousine", "Monospace (Courier-like)"]]), nm("size", "Font size", 11, 6, 32, 0.5, "pt"), nm("margin", "Margins", 20, 5, 50, 1, "mm"), tog("num", "Page numbers", true)], run: async ({ text, o, progress }) => {
+  p({ slug: "text-to-pdf", name: "Text to PDF", desc: "Turn plain text or a .txt file into a clean, searchable PDF in any language", featured: true, keywords: "txt to pdf notes", input: "text", accept: undefined, sample: "Meeting notes, 3 December\n\nTopics\n- Launch checklist\n- नमस्ते and こんにちは render with real fonts\n\nThe text stays selectable and searchable in the PDF.", opts: [own(sel("paper", "Paper", [["a4", "A4"], ["letter", "Letter"], ["legal", "Legal"], ["a5", "A5"], ["a3", "A3"]]), { kind: "text", placeholder: "W x H in mm, like 210x99", default: "210x99" }), sel("font", "Font", [["arimo", "Sans (Arial-like)"], ["tinos", "Serif (Times-like)"], ["cousine", "Monospace (Courier-like)"]]), nm("size", "Font size", 11, 6, 32, 0.5, "pt"), nm("margin", "Margins", 20, 5, 50, 1, "mm"), tog("num", "Page numbers", true)], run: async ({ text, o, progress }) => {
     if (!text.trim()) return { error: "Type or paste some text." };
     const { PDFDocument } = await lib(), doc = await PDFDocument.create();
-    const { typeset, PAPER } = await import("./lib/typeset");
-    const n = await typeset(doc, text.replace(/\r\n?/g, "\n").split(/\n{2,}/).map((t) => ({ kind: "p" as const, text: t })), { size: PAPER[String(o.paper)], margin: (+o.margin / 25.4) * 72, font: o.font as "arimo", fontSize: +o.size, lineHeight: 1.45, pageNumbers: !!o.num }, progress);
+    const { typeset, paperOf } = await import("./lib/typeset");
+    const n = await typeset(doc, text.replace(/\r\n?/g, "\n").split(/\n{2,}/).map((t) => ({ kind: "p" as const, text: t })), { size: paperOf(o.paper), margin: (+o.margin / 25.4) * 72, font: o.font as "arimo", fontSize: +o.size, lineHeight: 1.45, pageNumbers: !!o.num }, progress);
     return save(doc, "text.pdf", `${n} page${n === 1 ? "" : "s"}`);
   } }),
-  p({ slug: "markdown-to-pdf", name: "Markdown to PDF", desc: "Headings, lists, quotes, tables and code blocks typeset into a tidy PDF", featured: true, keywords: "md to pdf readme", input: "text", accept: undefined, sample: "# Project notes\n\nA short **Markdown** document, typeset with real fonts.\n\n## To do\n\n- [x] Write the outline\n- [ ] Review with the team\n  - Check numbers\n\n> Quotes get a rule on the left.\n\n| Item | Cost |\n|---|---:|\n| Hosting | 12 |\n| Domain | 9 |\n\n```js\nconsole.log(\"code keeps its spacing\");\n```\n", opts: [sel("paper", "Paper", [["a4", "A4"], ["letter", "Letter"], ["legal", "Legal"], ["a5", "A5"]]), sel("font", "Body font", [["arimo", "Sans"], ["tinos", "Serif"]]), nm("size", "Font size", 11, 7, 20, 0.5, "pt"), nm("margin", "Margins", 22, 5, 50, 1, "mm"), tog("num", "Page numbers", true)], run: async ({ text, o, progress }) => {
+  p({ slug: "markdown-to-pdf", name: "Markdown to PDF", desc: "Headings, lists, quotes, tables and code blocks typeset into a tidy PDF", featured: true, keywords: "md to pdf readme", input: "text", accept: undefined, sample: "# Project notes\n\nA short **Markdown** document, typeset with real fonts.\n\n## To do\n\n- [x] Write the outline\n- [ ] Review with the team\n  - Check numbers\n\n> Quotes get a rule on the left.\n\n| Item | Cost |\n|---|---:|\n| Hosting | 12 |\n| Domain | 9 |\n\n```js\nconsole.log(\"code keeps its spacing\");\n```\n", opts: [own(sel("paper", "Paper", [["a4", "A4"], ["letter", "Letter"], ["legal", "Legal"], ["a5", "A5"], ["a3", "A3"]]), { kind: "text", placeholder: "W x H in mm, like 210x99", default: "210x99" }), sel("font", "Body font", [["arimo", "Sans"], ["tinos", "Serif"], ["cousine", "Monospace"]]), nm("size", "Font size", 11, 7, 20, 0.5, "pt"), nm("margin", "Margins", 22, 5, 50, 1, "mm"), tog("num", "Page numbers", true)], run: async ({ text, o, progress }) => {
     if (!text.trim()) return { error: "Type or paste some Markdown." };
     const { PDFDocument } = await lib(), doc = await PDFDocument.create();
-    const { typeset, parseMarkdown, PAPER } = await import("./lib/typeset"), blocks = parseMarkdown(text);
+    const { typeset, parseMarkdown, paperOf } = await import("./lib/typeset"), blocks = parseMarkdown(text);
     const title = blocks.find((b) => b.kind === "h1")?.text;
     if (title) doc.setTitle(title);
-    const n = await typeset(doc, blocks, { size: PAPER[String(o.paper)], margin: (+o.margin / 25.4) * 72, font: o.font as "arimo", fontSize: +o.size, lineHeight: 1.5, pageNumbers: !!o.num }, progress);
+    const n = await typeset(doc, blocks, { size: paperOf(o.paper), margin: (+o.margin / 25.4) * 72, font: o.font as "arimo", fontSize: +o.size, lineHeight: 1.5, pageNumbers: !!o.num }, progress);
     return save(doc, `${(title ?? "document").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) || "document"}.pdf`, `${n} page${n === 1 ? "" : "s"}`);
   } }),
 ];

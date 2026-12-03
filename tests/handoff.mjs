@@ -47,8 +47,9 @@ await test("one PDF can go to every PDF tool that takes a file", () => {
 await test("several PDFs only go to tools that take several files", () => {
   const got = ids([file("a.pdf"), file("b.PDF")]);
   if (!got.includes("merge") || !got.includes("compress")) throw new Error(got.join(", "));
-  // Redact takes a batch since P2-03.
-  for (const id of ["split", "sign"]) if (got.includes(id)) throw new Error(`offers ${id}`);
+  // Redact takes a batch since P2-03, Split since each file can be split the same way.
+  if (!got.includes("split")) throw new Error(`no split: ${got.join(", ")}`);
+  for (const id of ["sign"]) if (got.includes(id)) throw new Error(`offers ${id}`);
 });
 
 // The exam photo kit takes photos too.

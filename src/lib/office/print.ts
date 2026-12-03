@@ -5,7 +5,7 @@ import { baseName, type Output } from "@/lib/pdf/common";
 // never see a print dialog. HTML files, and Office files that drawing fails
 // on, become a page the browser prints to PDF: the HTML travels as the
 // output's blob, and PrintResults opens the print dialog.
-export type PrintOptions = { orientation?: string; pageSize?: string; margin?: string; screenWidth?: string };
+export type PrintOptions = { orientation?: string; pageSize?: string; margin?: string; screenWidth?: string; hideOverlays?: boolean };
 
 export async function printable(file: File, o: PrintOptions): Promise<Output> {
   const data = new Uint8Array(await file.arrayBuffer());
@@ -13,8 +13,9 @@ export async function printable(file: File, o: PrintOptions): Promise<Output> {
   if (["docx", "pptx", "xlsx", "csv"].includes(ext)) {
     try {
       const { officePdf } = await import("./topdf");
-      const pdf = await officePdf(data, ext, o, baseName(file.name));
-      return { name: `${baseName(file.name)}.pdf`, blob: new Blob([pdf as Uint8Array<ArrayBuffer>], { type: "application/pdf" }) };
+      const info: { truncated?: boolean } = {};
+      const pdf = await officePdf(data, ext, o, baseName(file.name), info);
+      return { name: `${baseName(file.name)}.pdf`, blob: new Blob([pdf as Uint8Array<ArrayBuffer>], { type: "application/pdf" }), note: info.truncated ? "officeTruncated" : undefined };
     } catch (e) {
       console.warn("Drawing the PDF failed; printing instead.", e);
     }

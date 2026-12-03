@@ -101,12 +101,22 @@ export function Stopwatch() {
   );
 }
 
-function NumIn({ label, value, set, max }: { label: string; value: number; set: (n: number) => void; max: number }) {
-  return (
-    <label className="grid gap-1 text-[13px] font-medium text-muted">{label}
-      <input type="number" inputMode="numeric" min={0} max={max} value={value} onChange={(e) => set(Math.min(max, Math.max(0, Math.floor(+e.target.value || 0))))} className="field tabular w-24 text-[18px]" />
-    </label>
+// A whole number typed freely: each keystroke that makes one from 0 to max
+// counts; an empty or out-of-range field is put right when it is left, so
+// clearing "1" to type "25" doesn't give 125.
+// `label` shows above the field; with none, `name` is read out instead.
+function NumIn({ label, name, value, set, max, min = 0, step = 1, className = "field tabular w-24 text-[18px]" }: {
+  label: string; name?: string; value: number; set: (n: number) => void; max: number; min?: number; step?: number; className?: string;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const read = (t: string) => (step === 1 ? Math.floor(+t) : +t);
+  const field = (
+    <input type="number" inputMode={step === 1 && min >= 0 ? "numeric" : "decimal"} min={min} max={max} step={step} value={draft ?? value} aria-label={label ? undefined : name}
+      onChange={(e) => { const t = e.target.value; setDraft(t); const n = read(t); if (t.trim() !== "" && Number.isFinite(n) && n >= min && n <= max) set(n); }}
+      onBlur={() => { if (draft !== null) { set(Math.min(max, Math.max(min, read(draft) || 0))); setDraft(null); } }}
+      className={className} />
   );
+  return label ? <label className="grid gap-1 text-[13px] font-medium text-muted">{label}{field}</label> : field;
 }
 
 export function Countdown() {
@@ -135,9 +145,9 @@ export function Countdown() {
     <div className="grid gap-4">
       <Face text={clock(Math.max(0, remaining), false)} sub={done ? "Time's up" : end ? "Running · Space to pause" : "Set a time, then Start"} ratio={total ? 1 - Math.max(0, remaining) / total : 0} />
       <div className="card flex flex-wrap items-end gap-3 p-4">
-        <NumIn label="Hours" value={h} set={(n) => { reset(); setH(n); }} max={99} />
-        <NumIn label="Minutes" value={m} set={(n) => { reset(); setM(n); }} max={59} />
-        <NumIn label="Seconds" value={s} set={(n) => { reset(); setS(n); }} max={59} />
+        <NumIn label="Hours" value={h} set={(n) => { reset(); setH(n); }} max={9999} />
+        <NumIn label="Minutes" value={m} set={(n) => { reset(); setM(n); }} max={9999} />
+        <NumIn label="Seconds" value={s} set={(n) => { reset(); setS(n); }} max={99999} />
         <div className="flex flex-wrap gap-2">{[1, 3, 5, 10, 15, 25, 30, 60].map((x) => <button key={x} type="button" className="pill h-9 px-3" onClick={() => preset(x)}>{x < 60 ? `${x} min` : "1 hour"}</button>)}</div>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -189,10 +199,10 @@ export function Pomodoro() {
         <button type="button" className="btn" onClick={() => { const n = next(phase, count); if (phase === "focus") setCount(count + 1); go(n); }}>Skip</button>
       </div>
       <div className="card flex flex-wrap items-end gap-3 p-4">
-        <NumIn label="Focus (min)" value={len.focus} set={(n) => setLen({ ...len, focus: Math.max(1, n) })} max={180} />
-        <NumIn label="Short break" value={len.short} set={(n) => setLen({ ...len, short: Math.max(1, n) })} max={60} />
-        <NumIn label="Long break" value={len.long} set={(n) => setLen({ ...len, long: Math.max(1, n) })} max={90} />
-        <NumIn label="Long break every" value={len.every} set={(n) => setLen({ ...len, every: Math.max(2, n) })} max={12} />
+        <NumIn label="Focus (min)" value={len.focus} set={(n) => setLen({ ...len, focus: Math.max(1, n) })} max={1440} />
+        <NumIn label="Short break" value={len.short} set={(n) => setLen({ ...len, short: Math.max(1, n) })} max={720} />
+        <NumIn label="Long break" value={len.long} set={(n) => setLen({ ...len, long: Math.max(1, n) })} max={720} />
+        <NumIn label="Long break every" value={len.every} set={(n) => setLen({ ...len, every: Math.max(2, n) })} max={100} />
         <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />Start the next one automatically</label>
       </div>
     </div>
@@ -226,7 +236,7 @@ export function Metronome() {
   const taps = useRef<number[]>([]);
   const tap = () => {
     const t = tnow(); taps.current = [...taps.current.filter((x) => t - x < 3000), t].slice(-6);
-    if (taps.current.length > 1) { const d = (taps.current[taps.current.length - 1] - taps.current[0]) / (taps.current.length - 1); setBpm(Math.round(Math.min(300, Math.max(20, 60000 / d)))); }
+    if (taps.current.length > 1) { const d = (taps.current[taps.current.length - 1] - taps.current[0]) / (taps.current.length - 1); setBpm(Math.round(Math.min(600, Math.max(10, 60000 / d)))); }
   };
   useKeys({ Space: () => setOn((x) => !x), t: tap });
   const name = bpm < 60 ? "Largo" : bpm < 76 ? "Adagio" : bpm < 108 ? "Andante / Moderato" : bpm < 120 ? "Allegretto" : bpm < 168 ? "Allegro" : bpm < 200 ? "Presto" : "Prestissimo";
@@ -240,12 +250,14 @@ export function Metronome() {
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary" onClick={() => setOn(!on)}>{on ? <Pause size={16} /> : <Play size={16} />}{on ? "Stop" : "Start"}</button>
-        <button type="button" className="btn" onClick={() => setBpm((b) => Math.max(20, b - 1))}>−1</button>
-        <button type="button" className="btn" onClick={() => setBpm((b) => Math.min(300, b + 1))}>+1</button>
+        <button type="button" className="btn" onClick={() => setBpm((b) => Math.max(1, b - 1))}>−1</button>
+        <button type="button" className="btn" onClick={() => setBpm((b) => Math.min(600, b + 1))}>+1</button>
         <button type="button" className="btn" onClick={tap}>Tap tempo (T)</button>
       </div>
       <div className="card flex flex-wrap items-end gap-4 p-4">
-        <label className="grid gap-1 text-[13px] font-medium text-muted">Beats per bar<select className="field w-28" value={beats} onChange={(e) => setBeats(+e.target.value)}>{[1, 2, 3, 4, 5, 6, 7, 9, 12].map((b) => <option key={b}>{b}</option>)}</select></label>
+        {/* The slider covers 20–300; any tempo from 1 to 600 can be typed, and any number of beats to a bar. */}
+        <NumIn label="Tempo (BPM)" value={bpm} set={(n) => setBpm(Math.max(1, n))} max={600} />
+        <NumIn label="Beats per bar" value={beats} set={(n) => setBeats(Math.max(1, n))} max={32} />
         <label className="grid gap-1 text-[13px] font-medium text-muted">Subdivision<select className="field w-40" value={sub} onChange={(e) => setSub(+e.target.value)}><option value={1}>Quarter notes</option><option value={2}>Eighths</option><option value={3}>Triplets</option><option value={4}>Sixteenths</option></select></label>
         <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={accent} onChange={(e) => setAccent(e.target.checked)} />Accent the first beat</label>
       </div>
@@ -286,7 +298,11 @@ export function WorldClock() {
     <div className="grid gap-4">
       <div className="card grid gap-2 p-4">
         <label className="flex items-center justify-between text-[13px] font-medium text-muted"><span>Plan a meeting: move time {shift ? `${shift > 0 ? "+" : ""}${shift}h from now` : "(now)"}</span>{shift !== 0 && <button type="button" className="pill h-7 px-3" onClick={() => setShift(0)}>Back to now</button>}</label>
-        <input type="range" min={-24} max={48} step={0.5} value={shift} onChange={(e) => setShift(+e.target.value)} aria-label="Hours from now" />
+        <span className="flex items-center gap-3">
+          <input type="range" min={-24} max={48} step={0.5} value={Math.min(48, Math.max(-24, shift))} onChange={(e) => setShift(+e.target.value)} aria-label="Hours from now" className="flex-1" />
+          {/* Past the slider: any number of hours, a year either way. */}
+          <NumIn label="" name="Hours from now, typed" value={shift} set={setShift} min={-8760} max={8760} step={0.25} className="field tabular h-9 w-24" />
+        </span>
       </div>
       <ul className="grid gap-2">{row(here, true)}{zones.filter((z) => z !== here).map((z) => row(z))}</ul>
       <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); const z = all.find((x) => x.toLowerCase() === add.trim().toLowerCase()) ?? all.find((x) => x.toLowerCase().includes(add.trim().toLowerCase().replace(/ /g, "_"))); if (z && !zones.includes(z)) save([...zones, z]); setAdd(""); }}>

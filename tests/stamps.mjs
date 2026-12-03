@@ -219,5 +219,53 @@ await test("a 3 x 3 pt page: the label and the mark shrink to stay on it", async
   eq((await texts(await bytesOf(w)))[0], "CONFIDENTIAL", "mark");
 });
 
+// Own font file: the visitor's TrueType or WOFF2 font is embedded for the
+// text it has glyphs for; Noto covers the rest. A file that isn't a font, or
+// no file at all, is a clear error rather than a silent Helvetica.
+const fontFileOf = (path, name) => new File([readFileSync(join(ROOT, path))], name);
+const LIBERATION = "node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf";
+
+await test("own font: a .ttf file is embedded for page numbers", async () => {
+  const [o] = await pageNumbers(await blank(2), { ...NUM, numberFormat: "pageNOfTotal", font: "custom", fontFile: fontFileOf(LIBERATION, "Liberation.ttf") });
+  const f = await fonts(await bytesOf(o));
+  if (!f.some((x) => /LiberationSans/.test(x.name) && x.embedded)) throw new Error(`fonts: ${JSON.stringify(f)}`);
+  eq((await texts(await bytesOf(o)))[1], "BODY2 Page 2 of 2", "label");
+});
+
+await test("own font: a .woff2 file works, and characters it lacks come from Noto", async () => {
+  const woff2 = "node_modules/@fontsource/noto-sans-telugu/files/noto-sans-telugu-latin-400-normal.woff2";
+  const [o] = await watermark(await blank(1), { ...MARK, markText: "DRAFT 机密", font: "custom", fontFile: fontFileOf(woff2, "telugu-latin.woff2") });
+  const f = await fonts(await bytesOf(o));
+  if (!f.some((x) => /NotoSansTelugu/.test(x.name) && x.embedded)) throw new Error(`own font missing: ${JSON.stringify(f)}`);
+  if (f.length < 2) throw new Error(`no fallback font for 机密: ${JSON.stringify(f)}`);
+  const text = await pdfiumText(await bytesOf(o));
+  if (!text.includes("DRAFT") || !text.includes("机密")) throw new Error(`text: ${JSON.stringify(text)}`);
+});
+
+await test("own font: header and footer use it too", async () => {
+  const { headerFooter } = await load("edit");
+  const [o] = await headerFooter(await blank(1), { header: "Quarterly report", footer: "", align: "center", font: "custom", fontFile: fontFileOf(LIBERATION, "L.ttf"), fontSize: 10, color: "#111111", pageRange: "", skipFirst: 0 });
+  const f = await fonts(await bytesOf(o));
+  if (!f.some((x) => /LiberationSans/.test(x.name) && x.embedded)) throw new Error(`fonts: ${JSON.stringify(f)}`);
+});
+
+await test("own font: no file, or a file that isn't a font, is a clear error", async () => {
+  const code = async (fontFile) => {
+    try {
+      await pageNumbers(await blank(1), { ...NUM, font: "custom", fontFile });
+      return "no error";
+    } catch (e) {
+      return e.code;
+    }
+  };
+  eq(await code(undefined), "missing_font", "no file");
+  eq(await code(new File([new Uint8Array(4096).fill(7)], "x.ttf")), "bad_font", "not a font");
+  eq(await code(new File([readFileSync(join(ROOT, "tests/fixtures/images/photo.jp2"))], "photo.otf")), "bad_font", "an image named .otf");
+  // An image watermark ignores the font choice.
+  const png = new File([readFileSync(join(ROOT, "public/icon-192.png"))], "logo.png", { type: "image/png" });
+  const [o] = await watermark(await blank(1), { ...MARK, markType: "image", markImage: png, font: "custom" });
+  if (!o) throw new Error("no output");
+});
+
 console.log(results.failed ? `\n${results.failed} failed` : "\nall passed");
 process.exit(results.failed ? 1 : 0);

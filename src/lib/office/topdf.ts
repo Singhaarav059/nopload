@@ -492,9 +492,19 @@ export async function inFrame<T>(html: string, width: number, withDoc: (doc: Doc
 
 // ── Office files → PDF bytes, by format.
 const A4 = { w: 595, h: 842 };
+const LETTER = { w: 612, h: 792 };
+// Spreadsheets print on Letter where Letter is the usual paper, A4 elsewhere.
+export function localPaper(lang = typeof navigator !== "undefined" ? navigator.language : "") {
+  let region = "";
+  try { region = new Intl.Locale(lang).maximize().region ?? ""; } catch { /* no locale */ }
+  return ["US", "CA", "MX", "PH", "CL", "CO", "VE", "GT", "CR", "PA", "SV", "DO", "PR"].includes(region) ? LETTER : A4;
+}
+// A sheet is cut off after this many pages.
+const MAX_PAGES = 5000;
 const MARGIN = 28; // pt, as html.ts sheets print
 
-export async function officePdf(data: Uint8Array, ext: string, o: { orientation?: string }, title: string): Promise<Uint8Array> {
+// `info.truncated` is set when a sheet ran past MAX_PAGES and was cut off.
+export async function officePdf(data: Uint8Array, ext: string, o: { orientation?: string }, title: string, info: { truncated?: boolean } = {}): Promise<Uint8Array> {
   if (ext === "docx") return docxPdf(data, title);
   const office = await import("./html");
   if (ext === "pptx") {
@@ -510,16 +520,19 @@ export async function officePdf(data: Uint8Array, ext: string, o: { orientation?
   }
   if (ext === "xlsx" || ext === "csv") {
     const html = await office.sheetHtml(data, ext, o.orientation ?? "auto");
-    return inFrame(html, (A4.h - 2 * MARGIN) / PT, async (doc) => {
+    const paper = localPaper();
+    return inFrame(html, (paper.h - 2 * MARGIN) / PT, async (doc) => {
       const sheets: Sheet[] = [];
       for (const section of doc.querySelectorAll<HTMLElement>("section.sheet")) {
         const landscape = /page:\s*land/.test(section.getAttribute("style") ?? "");
-        const size = landscape ? { w: A4.h, h: A4.w } : A4;
+        const size = landscape ? { w: paper.h, h: paper.w } : paper;
         // Laid out at full size; the zoom that fits the page is applied while drawing.
         const table = section.querySelector<HTMLElement>("table");
         const scale = parseFloat(table?.style.zoom ?? "") || 1;
         if (table) table.style.zoom = "1";
-        sheets.push(...slice(section, size, scale));
+        const part = slice(section, size, scale);
+        if (part.length >= MAX_PAGES) info.truncated = true;
+        sheets.push(...part);
       }
       return paint(sheets, title);
     });
@@ -535,7 +548,7 @@ function slice(section: HTMLElement, size: { w: number; h: number }, scale: numb
   const rows = [...section.querySelectorAll("tr")].map((tr) => tr.getBoundingClientRect().bottom);
   const content = Math.max(top.bottom, ...rows);
   const out: Sheet[] = [];
-  for (let y = top.top; y < content - 0.5 && out.length < 2000; ) {
+  for (let y = top.top; y < content - 0.5 && out.length < MAX_PAGES; ) {
     const fits = rows.filter((b) => b > y + 0.5 && b <= y + height + 0.5);
     const end = fits.length ? Math.max(...fits) : Math.min(content, y + height);
     out.push({ root: section, box: { x: top.left, y, w: width, h: end - y }, size, at: { x: MARGIN, y: MARGIN }, scale });

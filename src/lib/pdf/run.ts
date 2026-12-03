@@ -9,6 +9,9 @@ type Opts = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
 const b = (v: unknown) => Boolean(v);
 const n = (v: unknown) => Number(v);
+// A paper option's value: a size by name, or "custom" as "<w>x<h>mm" from
+// pageWidth and pageHeight (src/lib/pdf/impose.ts paperSize).
+const paper = (o: Opts, key: string) => o[key] === "custom" ? `${n(o.pageWidth) || 210}x${n(o.pageHeight) || 297}mm` : s(o[key]);
 
 // A PDF with no pages has nothing to convert: say so, instead of making an
 // empty document or failing with a puzzling error. When pdf.js can't open it
@@ -93,11 +96,14 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "split": {
       const { split } = await import("./organize");
-      return split(files[0], {
+      // Each file is split the same way; a file the ranges don't fit is listed as skipped.
+      const opts = {
         splitMode: s(o.splitMode), ranges: s(o.ranges), every: n(o.every), mergeRanges: b(o.mergeRanges),
         ...(o.maxSize === undefined ? { maxMb: n(o.maxMb) } : { maxSize: n(o.maxSize), sizeUnit: s(o.sizeUnit) }),
-        allowCompression: b(o.allowCompression), bookmarkLevel: n(o.bookmarkLevel),
-      }, progress);
+        allowCompression: b(o.allowCompression), bookmarkLevel: n(o.bookmarkLevel), prefix: files.length > 1,
+      };
+      if (files.length === 1) return split(files[0], opts, progress);
+      return each(files, progress, (f, p) => split(f, opts, p), signal);
     }
     case "rotate": {
       const { rotateAll } = await import("./organize");
@@ -108,15 +114,15 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
       const kb = o.targetKb === "custom" ? n(o.customKb) : n(o.targetKb);
       if (kb > 0) {
         const { compressToSize } = await import("./targetsize");
-        return each(files, progress, (f, p) => compressToSize(f, { targetBytes: kb * 1024, gray: b(o.allowGray) }, p, signal), signal);
+        return each(files, progress, (f, p) => compressToSize(f, { targetBytes: kb * 1024, gray: b(o.allowGray), raster: b(o.allowRaster) }, p, signal), signal);
       }
       const { compress } = await import("./optimize");
-      return each(files, progress, (f, p) => compress(f, { level: s(o.level) }, p, signal), signal);
+      return each(files, progress, (f, p) => compress(f, { level: s(o.level), dpi: n(o.imageDpi), quality: n(o.imageQuality) }, p, signal), signal);
     }
     case "examKit": {
       const { examKit, examSpec } = await import("./examkit");
       const spec = examSpec({ preset: s(o.examPreset), w: n(o.examWidth), h: n(o.examHeight), minKb: n(o.examMinKb), maxKb: n(o.examMaxKb) });
-      return examKit(files, { spec, fit: o.examFit === "pad" ? "pad" : "crop", gray: b(o.examGray) }, progress);
+      return examKit(files, { spec, fit: o.examFit === "pad" ? "pad" : "crop", gray: b(o.examGray), anchor: s(o.examAnchor) || undefined, dpi: s(o.examDpi) === "none" ? undefined : n(o.examDpi) || undefined }, progress);
     }
     case "repair": {
       const { repair } = await import("./optimize");
@@ -129,42 +135,42 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "ocr": {
       const { ocr } = await import("./optimize");
-      return each(files, progress, (f, p) => ocr(f, { ocrLang: s(o.ocrLang), dpi: s(o.dpi), ocrEngine: s(o.ocrEngine) }, p, signal), signal);
+      return each(files, progress, (f, p) => ocr(f, { ocrLang: s(o.ocrLang), dpi: s(o.dpi), ocrEngine: s(o.ocrEngine), force: b(o.ocrForce) }, p, signal), signal);
     }
     case "jpgToPdf": {
       const { imagesToPdf } = await import("./convert");
       return imagesToPdf(files, files.map((f) => f.name), {
         orientation: s(o.orientation), pageSize: s(o.pageSize), margin: n(o.margin), width: n(o.pageWidth), height: n(o.pageHeight),
-        separate: b(o.separate),
+        separate: b(o.separate), fit: s(o.imageFit),
       }, progress);
     }
     case "scan": {
       const { imagesToPdf, scanFilter } = await import("./convert");
       const filtered = await Promise.all(files.map((f) => scanFilter(f, s(o.filter))));
       return imagesToPdf(filtered, files.map((_, i) => `scan-${i + 1}`), {
-        orientation: s(o.orientation) || "auto", pageSize: s(o.pageSize), margin: n(o.margin) || 0, separate: b(o.separate),
+        orientation: s(o.orientation) || "auto", pageSize: s(o.pageSize), margin: n(o.margin) || 0, width: n(o.pageWidth), height: n(o.pageHeight), separate: b(o.separate),
       }, progress).then((r) => r.length > 1 ? r : r.map((x) => ({ ...x, name: `scan-${new Date().toISOString().slice(0, 10)}.pdf` })));
     }
     case "pdfToJpg": {
       const { pdfToImages, extractImages } = await import("./convert");
       return each(files, progress, async (f, p) => {
         await needPages(f, f.name);
-        return s(o.jpgMode) === "images" ? extractImages(f, signal)
-          : pdfToImages(f, { dpi: s(o.dpi), customDpi: s(o.customDpi), format: s(o.format), pageRange: s(o.pageRange), transparent: b(o.transparent) }, p, signal);
+        return s(o.jpgMode) === "images" ? extractImages(f, signal, o.imageMin === undefined ? 64 : n(o.imageMin))
+          : pdfToImages(f, { dpi: s(o.dpi), customDpi: s(o.customDpi), format: s(o.format), pageRange: s(o.pageRange), transparent: b(o.transparent), quality: n(o.imageQuality) || undefined }, p, signal);
       }, signal);
     }
     case "pdfToWord": {
       const { pdfToWord } = await import("./convert");
       return each(files, progress, async (f, p) => {
         await needPages(f, f.name);
-        return withOcr(f, o, p, (g, q) => pdfToWord(g, { wordMode: s(o.wordMode) }, q), signal);
+        return withOcr(f, o, p, (g, q) => pdfToWord(g, { wordMode: s(o.wordMode), quality: s(o.pictureQuality) }, q), signal);
       }, signal);
     }
     case "pdfToPpt": {
       const { pdfToPpt } = await import("./convert");
       return each(files, progress, async (f, p) => {
         await needPages(f, f.name);
-        return withOcr(f, o, p, (g, q) => pdfToPpt(g, { pptText: b(o.pptText) }, q), signal);
+        return withOcr(f, o, p, (g, q) => pdfToPpt(g, { pptText: b(o.pptText), quality: s(o.pictureQuality) }, q), signal);
       }, signal);
     }
     case "pdfToExcel": {
@@ -197,7 +203,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
       return each(files, progress, (f) => pageNumbers(f, {
         position: s(o.position), numberFormat: s(o.numberFormat), startAt: n(o.startAt), pageRange: s(o.pageRange),
         skipFirst: n(o.skipFirstPages), skipLast: n(o.skipLastPages), fontSize: n(o.fontSize), color: s(o.color), facing: b(o.facing),
-        template: s(o.template), numberStyle: s(o.numberStyle), margin: s(o.margin), font: s(o.font),
+        template: s(o.template), numberStyle: s(o.numberStyle), margin: s(o.margin), font: s(o.font), fontFile: o.fontFile as File | undefined,
         batesPrefix: s(o.batesPrefix), batesDigits: n(o.batesDigits), counter,
         labels,
       }), signal);
@@ -208,7 +214,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
         markType: s(o.markType), markText: s(o.markText), markImage: o.markImage as File | undefined,
         fontSize: n(o.fontSize), color: s(o.color), imageScale: n(o.imageScale), position: s(o.position),
         mosaic: b(o.mosaic), opacity: n(o.opacity), rotation: n(o.rotation), layer: s(o.layer), pageRange: s(o.pageRange),
-        font: s(o.font), markBox: b(o.markBox), tileSpacing: n(o.tileSpacing),
+        font: s(o.font), fontFile: o.fontFile as File | undefined, markBox: b(o.markBox), tileSpacing: n(o.tileSpacing), inset: o.markInset === undefined ? undefined : n(o.markInset),
       }), signal);
     }
     case "metadata": {
@@ -239,17 +245,17 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "nUp": {
       const { nUp } = await import("./impose");
-      return each(files, progress, (f, p) => nUp(f, { per: Number(o.nupPages) || 2, paper: s(o.sheetSize), frame: b(o.nupFrame) }, p), signal);
+      return each(files, progress, (f, p) => nUp(f, { per: Number(o.nupPages) || 2, paper: paper(o, "sheetSize"), frame: b(o.nupFrame), order: s(o.nupOrder), margin: s(o.nupMargin) }, p), signal);
     }
     case "booklet": {
       const { booklet } = await import("./impose");
-      return each(files, progress, (f, p) => booklet(f, { paper: s(o.sheetSize), binding: s(o.binding) }, p), signal);
+      return each(files, progress, (f, p) => booklet(f, { paper: paper(o, "sheetSize"), binding: s(o.binding), sheets: o.signatureSheets === undefined || s(o.signatureSheets) === "all" ? 0 : n(o.signatureSheets) }, p), signal);
     }
     case "removeBlank": {
       const { removeBlank } = await import("./impose");
       return each(files, progress, async (f, p) => {
         await needPages(f, f.name);
-        return removeBlank(f, { level: s(o.blankLevel) }, p, signal);
+        return removeBlank(f, { level: s(o.blankLevel), inkPercent: n(o.blankInk), edges: o.blankEdges === undefined ? true : b(o.blankEdges) }, p, signal);
       }, signal);
     }
     case "mix": {
@@ -258,7 +264,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "resize": {
       const { resize } = await import("./impose");
-      return each(files, progress, (f) => resize(f, { paper: s(o.pageSize) }), signal);
+      return each(files, progress, (f) => resize(f, { paper: paper(o, "pageSize") }), signal);
     }
     case "accessible": {
       const { tagPdf } = await import("./tag");
@@ -271,8 +277,9 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     case "headerFooter": {
       const { headerFooter } = await import("./edit");
       return each(files, progress, (f) => headerFooter(f, {
-        header: s(o.hfHeader), footer: s(o.hfFooter), align: s(o.hfAlign), font: s(o.font), fontSize: n(o.fontSize), color: s(o.color),
+        header: s(o.hfHeader), footer: s(o.hfFooter), align: s(o.hfAlign), font: s(o.font), fontFile: o.fontFile as File | undefined, fontSize: n(o.fontSize), color: s(o.color),
         margin: s(o.margin), pageRange: s(o.pageRange), skipFirst: n(o.hfSkipFirst),
+        startAt: o.startAt === undefined ? 1 : n(o.startAt), numberStyle: s(o.numberStyle) || "1",
       }), signal);
     }
     case "protect": {
@@ -326,7 +333,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     case "htmlToPdf": {
       if (STATIC) {
         const { printable } = await import("@/lib/office/print");
-        return [await printable(files[0], { pageSize: s(o.pageSize), orientation: s(o.orientation), margin: s(o.margin), screenWidth: s(o.screenWidth) })];
+        return [await printable(files[0], { pageSize: paper(o, "pageSize"), orientation: s(o.orientation), margin: s(o.margin), screenWidth: s(o.screenWidth), hideOverlays: o.hideOverlays === undefined ? true : b(o.hideOverlays) })];
       }
       const form = new FormData();
       if (files[0]) form.append("file", files[0]);

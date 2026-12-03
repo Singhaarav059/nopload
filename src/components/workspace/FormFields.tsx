@@ -112,6 +112,15 @@ export function FieldSettings({ item, onChange }: { item: EditorItem; onChange: 
           </select>
         </label>
       )}
+      {["textField", "dateField", "dropdown", "optionList"].includes(item.kind) && (
+        <label className="block">
+          <span className="mb-1 block text-[13px] text-muted">{t("ed.fontSize")}</span>
+          {/* Empty: the text is sized to the box, as before. */}
+          <input type="number" min={4} max={72} step={0.5} className="field h-9 w-28" aria-label={t("ed.fontSize")} placeholder={t("choice.nupMargin.auto")}
+            value={item.fontSize ?? ""} onChange={(e) => { const v = e.target.value.trim(); onChange({ fontSize: v && +v > 0 ? +v : undefined }); }}
+            onBlur={() => { if (item.fontSize !== undefined) onChange({ fontSize: Math.min(72, Math.max(4, item.fontSize)) }); }} />
+        </label>
+      )}
       {item.kind === "optionList" && check("multiple", t("ed.fieldMultiple"))}
       {item.kind === "textField" && check("multiline", t("ed.fieldMultiline"))}
       {check("required", t("ed.fieldRequired"))}

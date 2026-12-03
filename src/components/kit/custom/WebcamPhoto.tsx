@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { SecondsField } from "./SecondsField";
 import { Camera, Download, Power, Trash2, X } from "lucide-react";
 import type { KitTool } from "@/lib/kit/types";
 import { bytes } from "@/lib/kit/types";
@@ -75,7 +76,7 @@ export default function WebcamPhoto({ tool }: { tool: KitTool }) {
       </div>
       <div className="card flex flex-wrap items-end gap-4 p-4">
         {cams.length > 1 && <label className="grid gap-1 text-[13px] font-medium text-muted">Camera<select className="field min-w-[200px]" value={cam} onChange={(e) => { setCam(e.target.value); if (on) void start(e.target.value); }}><option value="">Default</option>{cams.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Camera ${i + 1}`}</option>)}</select></label>}
-        <label className="grid gap-1 text-[13px] font-medium text-muted">Timer<select className="field w-32" value={delay} onChange={(e) => setDelay(+e.target.value)}><option value={0}>None</option><option value={3}>3 seconds</option><option value={5}>5 seconds</option><option value={10}>10 seconds</option></select></label>
+        <SecondsField label="Timer" value={delay} set={setDelay} presets={[3, 5, 10]} max={600} zero="No timer" />
         <label className="grid gap-1 text-[13px] font-medium text-muted">Save as<select className="field w-28" value={fmt} onChange={(e) => setFmt(e.target.value as "image/png")}><option value="image/jpeg">JPG</option><option value="image/png">PNG</option><option value="image/webp">WebP</option></select></label>
         <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={mirror} onChange={(e) => setMirror(e.target.checked)} />Mirror</label>
       </div>

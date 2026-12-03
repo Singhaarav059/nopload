@@ -2,14 +2,14 @@
 
 import {
   PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFObjectCopier, PDFPage, PDFPageLeaf, PDFRawStream, PDFRef, PDFString,
-  decodePDFRawStream,
+  decodePDFRawStream, rgb,
 } from "pdf-lib";
-import { baseName, bytesOf, canvasToBlob, closePdf, openPdf, pdfBlob, pdfjs, renderPage, type Output, type Progress, type RedactReport } from "./common";
+import { baseName, bytesOf, canvasToBlob, closePdf, hexToRgb, openPdf, pdfBlob, pdfjs, renderPage, type Output, type Progress, type RedactReport } from "./common";
 import { prepareQpdf, runQpdf, QpdfError } from "./qpdf";
 import { charBox, documentText, lineChars, pageText, type PageText } from "./text";
 import { addInvisibleText } from "./textlayer";
 import { runsToWords } from "./convert";
-import { visualFrame, type FracRect } from "./edit";
+import { drawLabel, isolate, visualFrame, type FracRect } from "./edit";
 import { decryptedCopy, preparePdfium, redactInPlace, type Box } from "./pdfium";
 import { MAX_PASSWORD_BYTES, passwordTooLong, type Permissions } from "./password";
 import { openForEdit, rebuilt } from "./open";
@@ -266,7 +266,20 @@ export function searchMatches(pages: PageText[], search: Search) {
 // The editor's search box as a pattern: the text as typed, where any run of
 // spaces matches any whitespace (so a phrase may wrap to the next line),
 // optionally in the same case only and as whole words only.
-export function searchPattern(query: string, o: { matchCase?: boolean; wholeWord?: boolean } = {}) {
+// `regex`: the query is a regular expression of its own (JavaScript syntax,
+// Unicode); one that is invalid, or matches an empty text, throws BadPatternError.
+export class BadPatternError extends Error {}
+export function searchPattern(query: string, o: { matchCase?: boolean; wholeWord?: boolean; regex?: boolean } = {}) {
+  if (o.regex) {
+    let re: RegExp;
+    try {
+      re = new RegExp(o.wholeWord ? `(?<![\\p{L}\\p{N}_])(?:${query.trim()})(?![\\p{L}\\p{N}_])` : query.trim(), o.matchCase ? "gu" : "giu");
+    } catch {
+      throw new BadPatternError(query);
+    }
+    if (!query.trim() || new RegExp(re.source, re.flags.replace("g", "")).test("")) throw new BadPatternError(query);
+    return re;
+  }
   const body = query.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+");
   const [before, after] = o.wholeWord ? ["(?<![\\p{L}\\p{N}_])", "(?![\\p{L}\\p{N}_])"] : ["", ""];
   return new RegExp(before + body + after, o.matchCase ? "gu" : "giu");
@@ -437,6 +450,31 @@ function userBoxes(page: PDFPage, rects: FracRect[]): Box[] {
 
 const name = (s: string) => PDFName.of(s);
 
+// Boxes in another colour, and the label centred in each. PDFium has already
+// blacked them out and removed what was under them; this only paints over.
+async function decorate(out: PDFDocument, byPage: Map<number, FracRect[]>, look: { fill: string; label: string }) {
+  const c = hexToRgb(look.fill);
+  // Light boxes get dark text, dark boxes light text.
+  const ink = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.5 ? "#000000" : "#ffffff";
+  for (const [i, rects] of byPage) {
+    const page = out.getPage(i);
+    isolate(page);
+    for (const b of userBoxes(page, rects)) {
+      page.drawRectangle({ x: b.x0, y: b.y0, width: b.x1 - b.x0, height: b.y1 - b.y0, color: rgb(c.r, c.g, c.b) });
+    }
+    if (!look.label) continue;
+    const { vw, vh } = visualFrame(page);
+    for (const r of rects) {
+      const w = r.w * vw, h = r.h * vh;
+      const size = Math.min(14, h * 0.7);
+      if (size < 3 || w < 6) continue;
+      await drawLabel(out, page, "helvetica", look.label, {
+        vx: (r.x + r.w / 2) * vw, vy: vh * (1 - r.y - r.h / 2) - size * 0.35, size, color: ink, anchor: "center", bold: true, maxWidth: w * 0.92,
+      });
+    }
+  }
+}
+
 // Links, notes and form fields under a box would still carry or point at what's
 // hidden. Popups and replies belong to their note and go with it. This runs
 // before the page is copied, so what goes is never copied at all.
@@ -537,8 +575,12 @@ export class RedactionLeakError extends Error {
 // nothing under a box survives in the picture, then read with OCR again to
 // check that no searched text is left (`ocrLang`). The result carries a
 // report of what was checked and removed.
+// `fill` and `label` only change how the boxes look (a colour, and text such
+// as "REDACTED" or an exemption code centred in each); what was under them is
+// removed the same way.
+export type RedactLook = { redactFill?: string; redactLabel?: string };
 export async function redact(
-  file: File, marks: { page: number; rect: FracRect }[], o: { redactDpi: string; terms?: Term[]; scanned?: number[]; ocrLang?: string }, progress?: Progress,
+  file: File, marks: { page: number; rect: FracRect }[], o: { redactDpi: string; terms?: Term[]; scanned?: number[]; ocrLang?: string } & RedactLook, progress?: Progress,
 ): Promise<Output[]> {
   // The file as readers see it (what the editor showed), decrypted when it has only an owner password.
   const { bytes, doc: original } = await openForEdit(await bytesOf(file), file.name);
@@ -554,7 +596,10 @@ export async function redact(
   }
   const terms = (o.terms ?? []).filter((t) => t.text.trim());
   const title = terms.some((t) => baseName(file.name).includes(t.text)) ? "" : baseName(file.name);
-  const build = (raster: Set<number>) => assemble(bytes, pdfium?.bytes ?? null, byPage, boxes, raster, Number(o.redactDpi) / 72, title, progress);
+  const look = { fill: /^#[0-9a-f]{6}$/i.test(o.redactFill ?? "") ? o.redactFill!.toLowerCase() : "#000000", label: (o.redactLabel ?? "").trim().slice(0, 200) };
+  // A label that is one of the searched texts would leave that text in the file.
+  if (look.label && terms.some((t) => look.label.includes(t.text) || (t.pattern && new RegExp(t.pattern.source, t.pattern.flags.replace(/[gy]/g, "")).test(look.label)))) look.label = "";
+  const build = (raster: Set<number>) => assemble(bytes, pdfium?.bytes ?? null, byPage, boxes, raster, Number(o.redactDpi) / 72, title, look, progress);
   const scanned = (o.scanned ?? []).filter((i) => i < original.getPageCount());
   let out = await build(new Set([...(pdfium ? pdfium.failed : byPage.keys()), ...scanned]));
   if (terms.length && (await leftovers(out, terms)).length) {
@@ -610,7 +655,7 @@ async function removedParts(before: Uint8Array, after: Uint8Array) {
 // another file, every match there is blacked out, and like redact() the
 // matched texts must then be gone from the whole file.
 // Scanned pages are read with OCR first (`ocrLang`), like the editor does.
-export async function redactSearches(file: File, searches: (RegExp | Search)[], o: { redactDpi: string; ocrLang?: string }, progress?: Progress): Promise<Output[]> {
+export async function redactSearches(file: File, searches: (RegExp | Search)[], o: { redactDpi: string; ocrLang?: string } & RedactLook, progress?: Progress): Promise<Output[]> {
   const { file: readable, pages, scanned } = await searchable(file, o.ocrLang ?? "eng");
   const marks: { page: number; rect: FracRect }[] = [];
   const terms = new Map<string, Term>();
@@ -622,7 +667,7 @@ export async function redactSearches(file: File, searches: (RegExp | Search)[], 
     }
   }
   // With no match the file still comes back rewritten, without its metadata, like every redaction.
-  const out = await redact(readable, marks, { redactDpi: o.redactDpi, terms: [...terms.values()], scanned, ocrLang: o.ocrLang }, progress);
+  const out = await redact(readable, marks, { ...o, terms: [...terms.values()], scanned }, progress);
   return out.map((x) => ({ ...x, name: `${baseName(file.name)}-redacted.pdf` }));
 }
 
@@ -657,7 +702,7 @@ export async function searchable(file: File, ocrLang: string, progress?: Progres
 // there is none), and the pages in `raster` drawn as images from the original.
 async function assemble(
   bytes: Uint8Array, redacted: Uint8Array | null, byPage: Map<number, FracRect[]>, boxes: Map<number, Box[]>,
-  raster: Set<number>, scale: number, title: string, progress?: Progress,
+  raster: Set<number>, scale: number, title: string, look: { fill: string; label: string }, progress?: Progress,
 ) {
   const src = await PDFDocument.load(redacted ?? bytes, { updateMetadata: false });
   const count = src.getPageCount();
@@ -687,7 +732,7 @@ async function assemble(
     const v = page.getViewport({ scale: 1 });
     const canvas = await renderPage(page, scale);
     const ctx = canvas.getContext("2d")!;
-    ctx.fillStyle = "#000";
+    ctx.fillStyle = look.fill;
     for (const b of rects) ctx.fillRect(b.x * canvas.width, b.y * canvas.height, b.w * canvas.width, b.h * canvas.height);
     const jpg = await out.embedJpg(await bytesOf(await canvasToBlob(canvas, "image/jpeg", 0.9)));
     const p = out.getPage(i);
@@ -711,6 +756,7 @@ async function assemble(
     tick();
   }
   if (view) await closePdf(view);
+  if (look.fill !== "#000000" || look.label) await decorate(out, byPage, look);
   // Nothing from the original's metadata survives.
   out.setProducer("Nopload");
   out.setCreator("Nopload");

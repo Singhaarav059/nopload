@@ -325,4 +325,46 @@ await test("a photo becomes a JPEG picture; flat pictures stay PNG", async () =>
   eq(flat.length > 0 && flat.every((n) => n.endsWith(".png")), true, `flat media ${media(zip)}`);
 });
 
+await test("a page of another shape is fitted and centred, not stretched", async () => {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  doc.addPage([400, 300]).drawText("Wide", { x: 20, y: 250, size: 20, font });
+  // Twice as tall as wide: at the slide's 300 pt height it is 150 wide, centred.
+  const p2 = doc.addPage([200, 400]);
+  p2.drawRectangle({ x: 0, y: 0, width: 200, height: 400, color: rgb(0.2, 0.4, 0.8) });
+  p2.drawText("Tall", { x: 0, y: 380, size: 20, font, color: rgb(1, 1, 1) });
+  const [o] = await pdfToPpt(new File([new Uint8Array(await doc.save())], "shapes.pdf"), { pptText: true });
+  const z = await JSZip.loadAsync(await o.blob.arrayBuffer());
+  const xml = await z.file("ppt/slides/slide2.xml").async("string");
+  const emu = (pt) => Math.round((pt / 72) * 914400);
+  // The page art: a picture 150 × 300 pt at x 125 pt (not the slide background).
+  const pic = xml.match(/<p:pic>[\s\S]*?<a:off x="(\d+)" y="(\d+)"\/>\s*<a:ext cx="(\d+)" cy="(\d+)"/);
+  if (!pic) throw new Error("no page picture");
+  const near = (a, b) => Math.abs(+a - b) <= 12700;
+  eq([near(pic[1], emu(125)), near(pic[2], 0), near(pic[3], emu(150)), near(pic[4], emu(300))].join(), "true,true,true,true", `picture ${pic.slice(1)}`);
+  // The text box starts at the page's left edge, so at 125 pt.
+  const tx = xml.match(/<p:sp>[\s\S]*?<a:off x="(\d+)"/);
+  eq(near(tx[1], emu(125)), true, `text at ${tx[1]}`);
+});
+
+await test("high picture quality draws pictures at twice the resolution", async () => {
+  const { createCanvas, loadImage } = createRequire(join(root, "package.json"))("@napi-rs/canvas");
+  const c = createCanvas(64, 64);
+  const g = c.getContext("2d");
+  for (let i = 0; i < 64; i += 8) { g.fillStyle = i % 16 ? "#e11d48" : "#2563eb"; g.fillRect(i, 0, 8, 64); }
+  const doc = await PDFDocument.create();
+  const img = await doc.embedPng(new Uint8Array(c.toBuffer("image/png")));
+  doc.addPage([300, 300]).drawImage(img, { x: 50, y: 50, width: 200, height: 200 });
+  const bytes = new Uint8Array(await doc.save());
+  const widthOf = async (quality) => {
+    const [o] = await pdfToPpt(new File([bytes], "pic.pdf"), { pptText: true, quality });
+    const z = await JSZip.loadAsync(await o.blob.arrayBuffer());
+    const name = Object.keys(z.files).find((n) => /^ppt\/media\/.+\.(png|jpe?g)$/.test(n));
+    const buf = await z.file(name).async("nodebuffer");
+    return name.endsWith("png") ? buf.readUInt32BE(16) : (await loadImage(buf)).width;
+  };
+  const [std, high] = [await widthOf("standard"), await widthOf("high")];
+  eq([std, high].join(), "400,800", "picture widths");
+});
+
 process.exit(results.failed ? 1 : 0);

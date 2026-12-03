@@ -512,4 +512,56 @@ await test("odd page boxes: page numbers and watermarks land on the page", async
   eq(marks.filter((t) => t.includes("DRAFT COPY")).length, 10, `pages with the mark: ${JSON.stringify(marks)}`);
 });
 
+await test("box colour and label: the secret goes, the label sits in each box, turned pages too", async () => {
+  for (const rotate of [0, 90]) {
+    const d = await PDFDocument.create();
+    const font = await d.embedFont(StandardFonts.Helvetica);
+    const p = d.addPage([W, H]);
+    p.setRotation(degrees(rotate));
+    p.drawText("Case SECRET-4471 is closed", { x: 20, y: 200, size: 14, font });
+    const input = new Uint8Array(await d.save());
+    const src = await openPdf(input.slice());
+    const pages = [await textOf(await src.getPage(1))];
+    const hits = findMatches(pages, /SECRET-4471/g);
+    eq(hits.length, 1, "search hits");
+    const [res] = await redact(new File([input], "look.pdf"), hits, { redactDpi: "100", redactFill: "#c00000", redactLabel: "B(6)", terms: [{ text: "SECRET-4471", pattern: /SECRET-4471/g }] });
+    const out = new Uint8Array(await res.blob.arrayBuffer());
+    eq((await holding(out, "SECRET")).join(","), "", `objects holding the secret (rotate ${rotate})`);
+    const after = await textOf(await (await openPdf(out.slice())).getPage(1));
+    const label = after.items.find((r) => r.text.includes("B(6)"));
+    eq(Boolean(label), true, `label in the text: ${JSON.stringify(after.items.map((r) => r.text))}`);
+    const box = hits[0].rect;
+    const cx = (label.x + label.w / 2) / after.width, cy = (label.y + label.h / 2) / after.height;
+    eq(cx > box.x && cx < box.x + box.w && cy > box.y - 0.02 && cy < box.y + box.h + 0.02, true, `label centre ${cx.toFixed(3)},${cy.toFixed(3)} in box ${JSON.stringify(box)} (rotate ${rotate})`);
+    const doc = await PDFDocument.load(out);
+    const ops = doc.getPage(0).node.Contents() instanceof PDFArray
+      ? doc.getPage(0).node.Contents().asArray().map((r) => Buffer.from(decodePDFRawStream(doc.context.lookup(r)).decode()).toString("latin1")).join("\n")
+      : Buffer.from(decodePDFRawStream(doc.getPage(0).node.Contents()).decode()).toString("latin1");
+    eq(/0\.75\d* 0 0 rg/.test(ops), true, "box drawn in the chosen colour");
+  }
+  // A label that is itself a searched text is left off.
+  const d = await PDFDocument.create();
+  const font = await d.embedFont(StandardFonts.Helvetica);
+  d.addPage([W, H]).drawText("Case SECRET-4471 is closed", { x: 20, y: 200, size: 14, font });
+  const input = new Uint8Array(await d.save());
+  const hits = findMatches([await textOf(await (await openPdf(input.slice())).getPage(1))], /SECRET-4471/g);
+  const [res] = await redact(new File([input], "same.pdf"), hits, { redactDpi: "100", redactLabel: "SECRET-4471", terms: [{ text: "SECRET-4471", pattern: /SECRET-4471/g }] });
+  eq((await holding(new Uint8Array(await res.blob.arrayBuffer()), "SECRET")).join(","), "", "label left off");
+});
+
+await test("a search can be a regular expression of its own", async () => {
+  const { searchPattern, BadPatternError } = await load("security");
+  const page = await textOf(await (await openPdf((await phrases()).slice())).getPage(1));
+  const names = findMatches([page], searchPattern("john\\s+smith", { regex: true }));
+  eq(hitCount(names), 4, "hits for a pattern across runs");
+  eq(hitCount(findMatches([page], searchPattern("JOHN\\s+SMITH", { regex: true, matchCase: true }))), 0, "match case");
+  for (const bad of ["(unclosed", "a*", "", "x|"]) {
+    let threw = false;
+    try { searchPattern(bad, { regex: true }); } catch (e) { threw = e instanceof BadPatternError; }
+    eq(threw, true, `rejects ${JSON.stringify(bad)}`);
+  }
+  // As plain text the same characters are searched literally.
+  eq(searchPattern("a*").test("a*"), true, "literal a*");
+});
+
 process.exit(results.failed ? 1 : 0);

@@ -110,6 +110,27 @@ await suite(async ({ name, browser, test }) => {
     if (!/\/Subtype\s*\/Image/.test(Buffer.from(bytes).toString("latin1"))) throw new Error("typed signature image missing");
   });
 
+  await test("a visible certificate signature: a box under the drawn signature, still valid", async () => {
+    await loadSign();
+    await page.getByRole("button", { name: t["ed.signature"], exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("tab", { name: t["ed.typeTab"] }).click();
+    await dialog.getByPlaceholder(t["ed.typeName"]).fill("Ada Lovelace");
+    await dialog.getByRole("button", { name: t["ed.useSignature"] }).click();
+    await page.getByRole("button", { name: t["ed.placeCentre"] }).click();
+    await useCertificate(pw);
+    await page.getByLabel(t["cert.reason"]).fill("Approved");
+    await page.getByLabel(t["cert.visible"]).check();
+    const bytes = new Uint8Array(readFileSync(await save()));
+    const [r] = await checkSignatures(bytes);
+    if (r?.status !== "valid" || !r.wholeFile) throw new Error(`status ${r?.status}`);
+    if (!opensslVerifies(bytes, r)) throw new Error("openssl cms -verify failed");
+    const text = Buffer.from(bytes).toString("latin1");
+    for (const want of ["(Digitally signed by)", "(Nopload E2E Signer)", "(Reason: Approved)"]) if (!text.includes(want)) throw new Error(`no ${want}`);
+    const rect = /\/FT\s*\/Sig[\s\S]*?\/Rect\s*\[([^\]]+)\]/.exec(text)?.[1].trim().split(/\s+/).map(Number);
+    if (!rect || rect[2] - rect[0] < 100 || rect[3] - rect[1] < 30) throw new Error(`rect ${rect}`);
+  });
+
   await test("nothing about the certificate is stored", async () => {
     const stored = await page.evaluate(async () => ({
       keys: [...Object.keys(localStorage), ...Object.keys(sessionStorage), ...((await indexedDB.databases?.().catch(() => [])) ?? []).map((d) => d.name)],

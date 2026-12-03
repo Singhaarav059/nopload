@@ -1,7 +1,7 @@
 "use client";
 
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { closePdf, openPdf } from "./common";
+import { closePdf, fitScale, openPdf } from "./common";
 
 // One open pdf.js document per File, shared by every thumbnail and editor view.
 const docs = new WeakMap<Blob, Promise<PDFDocumentProxy>>();
@@ -22,11 +22,13 @@ export async function forgetDoc(file: Blob) {
   if (p) closePdf(await p).catch(() => {});
 }
 
-// Renders run two at a time so a 300-page file doesn't freeze the tab.
+// Renders run two at a time so a 300-page file doesn't freeze the tab; four
+// on a machine with 8 or more cores.
+const SLOTS = typeof navigator !== "undefined" && (navigator.hardwareConcurrency ?? 0) >= 8 ? 4 : 2;
 let active = 0;
 const queue: (() => void)[] = [];
 async function slot<T>(fn: () => Promise<T>): Promise<T> {
-  if (active >= 2) await new Promise<void>((r) => queue.push(r));
+  if (active >= SLOTS) await new Promise<void>((r) => queue.push(r));
   active++;
   try {
     return await fn();
@@ -52,7 +54,9 @@ export function thumbUrl(file: Blob, pageIndex: number, cssWidth: number, signal
     const doc = await docFor(file);
     const page = await doc.getPage(pageIndex + 1);
     const base = page.getViewport({ scale: 1 });
-    const scale = (cssWidth * dpr) / base.width;
+    // Within what the device can draw (an iPad at 300% zoom asks for about 41 MP);
+    // past it the browser scales the image up instead of showing a blank page.
+    const scale = fitScale(page, (cssWidth * dpr) / base.width);
     const viewport = page.getViewport({ scale });
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil(viewport.width);
