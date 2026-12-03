@@ -94,17 +94,25 @@ const LOADERS: Record<string, { css: string; html: string }> = {
 };
 
 // SVG optimiser: safe, text-level clean-up.
-function optimizeSvg(src: string, precision: number) {
-  let s = src
+const SVG_SAMPLE = `<?xml version="1.0" encoding="UTF-8"?>\n<!-- Generator: Sketch 99 -->\n<svg width="24px" height="24px" viewBox="0 0 24 24" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:sketch="http://www.bohemiancoding.com/sketch/ns">\n  <title>check</title>\n  <desc>Created with Sketch.</desc>\n  <g id="Page-1" stroke="none" fill="none">\n    <g>\n      <path d="M4.000000,12.500000 L9.250000,17.750000 L20.000000,6.000000" stroke="#16A34A" stroke-width="2.500000"/>\n    </g>\n  </g>\n</svg>`;
+type SvgOpts = { keepTitle?: boolean; keepIds?: boolean; noSize?: boolean; shortHex?: boolean; pretty?: boolean };
+function optimizeSvg(src: string, precision: number, op: SvgOpts = {}) {
+  let s = op.keepTitle ? src.replace(/<title>([\s\S]*?)<\/title>/gi, "\u0001$1\u0002") : src;
+  s = s
     .replace(/<\?xml[\s\S]*?\?>/g, "").replace(/<!DOCTYPE[\s\S]*?>/gi, "").replace(/<!--[\s\S]*?-->/g, "")
     .replace(/<metadata[\s\S]*?<\/metadata>/gi, "").replace(/<title>[\s\S]*?<\/title>/gi, "").replace(/<desc>[\s\S]*?<\/desc>/gi, "")
     .replace(/<(sodipodi|inkscape):[^>]*?\/>/g, "").replace(/<(sodipodi|inkscape):[\s\S]*?<\/\1:[^>]*>/g, "")
     .replace(/\s(xmlns:(sodipodi|inkscape|sketch|dc|cc|rdf|serif|figma)|(sodipodi|inkscape|sketch|serif|data-name|figma):[\w-]+|data-name)="[^"]*"/g, "")
     .replace(/\s(version|xml:space|enable-background)="[^"]*"/g, "")
-    .replace(/\s(id)="(path|g|rect|layer|svg|circle|Layer)[-_]?\d*"/g, "")
+    .replace(op.keepIds ? /$^/ : /\s(id)="(path|g|rect|layer|svg|circle|Layer)[-_]?\d*"/g, "")
     .replace(/>\s+</g, "><").replace(/\s{2,}/g, " ").replace(/\s*(\/?>)/g, "$1");
+  if (op.keepTitle) s = s.replace(/\u0001([\s\S]*?)\u0002/g, "<title>$1</title>");
+  // Width and height off (viewBox kept): the picture then fills whatever box CSS gives it.
+  if (op.noSize) s = s.replace(/<svg\b[^>]*>/, (t) => (/viewBox=/.test(t) ? t.replace(/\s(width|height)="[^"]*"/g, "") : t));
+  if (op.shortHex) s = s.replace(/#([0-9a-f])\1([0-9a-f])\2([0-9a-f])\3\b/gi, "#$1$2$3").replace(/#[0-9A-F]{3,6}\b/g, (m) => m.toLowerCase());
   s = s.replace(/-?\d*\.\d+/g, (m) => { const v = +(+m).toFixed(precision); return String(v).replace(/^0\./, ".").replace(/^-0\./, "-."); });
   s = s.replace(/<g>([\s\S]*?)<\/g>/g, (m, inner) => (/<g[\s>]/.test(inner) ? m : inner));
+  if (op.pretty) { let depth = 0; s = s.replace(/></g, ">\n<").split("\n").map((l) => { if (/^<\//.test(l)) depth = Math.max(0, depth - 1); const out = "  ".repeat(depth) + l; if (/^<[^/!?][^>]*[^/]>$/.test(l) && !/<\/[^>]+>$/.test(l)) depth++; return out; }).join("\n"); }
   return s.trim();
 }
 
@@ -181,9 +189,9 @@ export const DESIGN_TOOLS: KitTool[] = [
     if (o.shades) list = list.flatMap((h0) => { const { L, C: c, h } = rgbToOklch(C(h0)); return [hex(oklchToRgb(Math.min(0.95, L + 0.2), c * 0.6, h), false), h0, hex(oklchToRgb(Math.max(0.2, L - 0.2), c, h), false)]; });
     return { parts: [{ swatches: list }, { text: cssVars("palette", list), name: "palette.css" }] };
   } }),
-  d({ slug: "shades-generator", name: "Tints and Shades Generator", desc: "A 50–950 scale from one colour, like Tailwind's, in CSS and Tailwind config", opts: [col("c", "Colour", "#7c3aed"), tx("name", "Name", "brand")], run: ({ o }) => {
+  d({ slug: "shades-generator", name: "Tints and Shades Generator", desc: "A 50–950 scale from one colour, like Tailwind's, with contrast for each step, in CSS, SCSS, Tailwind or JSON", opts: [col("c", "Colour", "#7c3aed"), tx("name", "Name", "brand"), sel("as", "Code", [["both", "CSS variables and Tailwind"], ["scss", "SCSS variables"], ["json", "JSON / design tokens"]])], run: ({ o }) => {
     const list = scale(C(o.c)).map((x) => hex(x, false)), nm0 = String(o.name).trim().replace(/\s+/g, "-") || "brand";
-    return { parts: [{ swatches: list }, { table: { head: ["Step", "Hex", "OKLCH", "On white"], rows: list.map((h0, i) => { const k = rgbToOklch(C(h0)); return [SCALE_STEPS[i], h0, `oklch(${(k.L * 100).toFixed(1)}% ${k.C.toFixed(3)} ${k.h.toFixed(1)})`, `${fmt(wcag(C(h0), C("#fff")), 2)}:1`]; }) } }, { text: cssVars(nm0, list, SCALE_STEPS), name: `${nm0}.css` }, { text: `// tailwind.config.js → theme.extend.colors\n${nm0}: {\n${list.map((h0, i) => `  ${SCALE_STEPS[i]}: "${h0}",`).join("\n")}\n}`, name: "tailwind-colors.js" }] };
+    return { parts: [{ swatches: list }, { table: { head: ["Step", "Hex", "OKLCH", "On white"], rows: list.map((h0, i) => { const k = rgbToOklch(C(h0)); return [SCALE_STEPS[i], h0, `oklch(${(k.L * 100).toFixed(1)}% ${k.C.toFixed(3)} ${k.h.toFixed(1)})`, `${fmt(wcag(C(h0), C("#fff")), 2)}:1`]; }) } }, ...(o.as === "scss" ? [{ text: list.map((h0, i) => "$" + `${nm0}-${SCALE_STEPS[i]}: ${h0};`).join("\n"), name: `_${nm0}.scss` } as Out] : o.as === "json" ? [{ text: JSON.stringify({ [nm0]: Object.fromEntries(list.map((h0, i) => [SCALE_STEPS[i], { $value: h0, $type: "color" }])) }, null, 2), lang: "json", name: `${nm0}.tokens.json` } as Out] : [{ text: cssVars(nm0, list, SCALE_STEPS), name: `${nm0}.css` } as Out]), { text: `// tailwind.config.js → theme.extend.colors\n${nm0}: {\n${list.map((h0, i) => `  ${SCALE_STEPS[i]}: "${h0}",`).join("\n")}\n}`, name: "tailwind-colors.js" }] };
   } }),
   d({ slug: "color-mixer", name: "Color Mixer", desc: "Blend two colours in steps, in OKLab, linear or plain sRGB", opts: [col("a", "First", "#ef4444"), col("b", "Second", "#3b82f6"), nm("steps", "Steps", 7, 2, 21), sel("space", "Blend in", [["oklab", "OKLab (even)"], ["linear", "Linear light"], ["srgb", "sRGB (like CSS default)"]])], run: ({ o }) => { const n = Math.max(2, +o.steps); const list = Array.from({ length: n }, (_, i) => hex(mix(C(o.a), C(o.b), i / (n - 1), o.space as "oklab"), false)); return { parts: [{ swatches: list }, { text: `/* Or let the browser mix: */\ncolor: color-mix(in ${o.space === "srgb" ? "srgb" : o.space === "linear" ? "srgb-linear" : "oklab"}, ${o.a} 50%, ${o.b});\n\n${cssVars("mix", list)}` }] }; } }),
   d({ slug: "color-blindness-simulator", name: "Color Blindness Simulator", desc: "See a palette as people with each kind of colour blindness do", input: "text", sample: "#e11d48\n#16a34a\n#2563eb\n#f59e0b\n#7c3aed", opts: [rg("sev", "Severity", 1, 0.1, 1, 0.05)], run: ({ text, o }) => {
@@ -192,13 +200,15 @@ export const DESIGN_TOOLS: KitTool[] = [
     const rowsHtml = [["Normal vision", list], ...CVD_TYPES.map((t) => [t[0].toUpperCase() + t.slice(1), list.map((c) => simulate(c, t, +o.sev))] as const)].map(([label, cs]) => `<div style="display:grid;gap:6px"><div style="font:600 12px system-ui;color:#777">${label}</div>${row((cs as RGB[]).map((c) => tile(hex(c, false))).join(""), 6)}</div>`).join("");
     return { parts: [{ css: "/* Protanopia ≈1% of men, deuteranopia ≈1%, deuteranomaly ≈5%; tritanopia and achromatopsia are rare. */", preview: "display:grid;gap:16px", inner: rowsHtml }] };
   } }),
-  d({ slug: "palette-from-image", name: "Palette from Image", desc: "The main colours of a photo, as swatches and CSS", input: "file", accept: "image/*", opts: [nm("k", "Colours", 6, 2, 16)], run: async ({ files, o }) => {
-    const bmp = await createImageBitmap(files[0]);
+  d({ slug: "palette-from-image", name: "Palette from Image", desc: "The main colours of a photo as swatches, with their share, in CSS, SCSS, Tailwind or JSON", input: "file", accept: "image/*", opts: [nm("k", "Colours", 6, 2, 16), sel("sort", "Order", [["share", "Most used first"], ["hue", "By hue (rainbow)"], ["light", "Light to dark"]]), tog("skip", "Skip near-white and near-black (backgrounds)"), sel("as", "Code", [["css", "CSS variables"], ["scss", "SCSS variables"], ["tailwind", "Tailwind colours"], ["json", "JSON"], ["hex", "Plain HEX list"]]), tx("name", "Name", "image")], run: async ({ files, o }) => {
+    const { decode } = await import("./lib/img");
+    const bmp = await decode(files[0]);
     const s = Math.min(1, 160 / Math.max(bmp.width, bmp.height));
     const cv = new OffscreenCanvas(Math.max(1, Math.round(bmp.width * s)), Math.max(1, Math.round(bmp.height * s)));
     const g = cv.getContext("2d")!; g.drawImage(bmp, 0, 0, cv.width, cv.height);
     const px0 = g.getImageData(0, 0, cv.width, cv.height).data, pts: number[][] = [];
-    for (let i = 0; i < px0.length; i += 4) if (px0[i + 3] > 128) pts.push([px0[i], px0[i + 1], px0[i + 2]]);
+    for (let i = 0; i < px0.length; i += 4) { if (px0[i + 3] <= 128) continue; const l = 0.2126 * px0[i] + 0.7152 * px0[i + 1] + 0.0722 * px0[i + 2]; if (o.skip && (l > 242 || l < 14)) continue; pts.push([px0[i], px0[i + 1], px0[i + 2]]); }
+    if (!pts.length) return { error: o.skip ? "Only near-white or near-black pixels: turn off “Skip near-white and near-black”." : "The picture is fully transparent." };
     const k = Math.min(+o.k, pts.length);
     seed(7);
     let cent = Array.from({ length: k }, (_, i) => pts[Math.floor((i + 0.5) * pts.length / k)].slice());
@@ -210,9 +220,16 @@ export const DESIGN_TOOLS: KitTool[] = [
       cent = sum.map((s0, j) => (s0[3] ? [s0[0] / s0[3], s0[1] / s0[3], s0[2] / s0[3]] : cent[j]));
     }
     const counts = cent.map((_, j) => asg.filter((a) => a === j).length);
-    const order = cent.map((c, j) => ({ c, n: counts[j] })).sort((a, b) => b.n - a.n);
-    const list = order.map(({ c }) => hex({ r: c[0], g: c[1], b: c[2], a: 1 }, false));
-    return { parts: [{ swatches: list }, { table: { head: ["Colour", "Share"], rows: order.map(({ n }, i) => [list[i], `${fmt((n / pts.length) * 100, 1)}%`]) } }, { text: cssVars("image", list) }] };
+    const order = cent.map((c, j) => ({ c, n: counts[j] })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
+    const lum = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    if (o.sort === "hue") order.sort((a, b) => rgbToHsl({ r: a.c[0], g: a.c[1], b: a.c[2], a: 1 }).h - rgbToHsl({ r: b.c[0], g: b.c[1], b: b.c[2], a: 1 }).h);
+    else if (o.sort === "light") order.sort((a, b) => lum(b.c) - lum(a.c));
+    const list = order.map(({ c }) => hex({ r: c[0], g: c[1], b: c[2], a: 1 }, false)), nm0 = String(o.name).trim().replace(/\s+/g, "-") || "image";
+    const code = o.as === "scss" ? list.map((h0, i) => "$" + `${nm0}-${i + 1}: ${h0};`).join("\n")
+      : o.as === "tailwind" ? `// tailwind.config.js → theme.extend.colors\n${nm0}: {\n${list.map((h0, i) => `  ${(i + 1) * 100}: "${h0}",`).join("\n")}\n}`
+      : o.as === "json" ? JSON.stringify(Object.fromEntries(list.map((h0, i) => [`${nm0}-${i + 1}`, h0])), null, 2)
+      : o.as === "hex" ? list.join("\n") : cssVars(nm0, list);
+    return { parts: [{ swatches: list }, { table: { head: ["Colour", "Share", "RGB"], rows: order.map(({ n, c }, i) => [list[i], `${fmt((n / pts.length) * 100, 1)}%`, `rgb(${c.map(Math.round).join(" ")})`]) } }, { text: code, lang: o.as === "json" ? "json" : o.as === "hex" ? undefined : o.as === "tailwind" ? "javascript" : "css" }] };
   } }),
   d({ slug: "gradient-generator", name: "CSS Gradient Generator", desc: "Linear, radial and conic gradients with any number of stops", featured: true, opts: [sel("type", "Type", ["linear", "radial", "conic"]), rg("angle", "Angle", 135, 0, 360, 1, "°"), col("c1", "Colour 1", "#ff7eb3"), col("c2", "Colour 2", "#7afcff"), col("c3", "Colour 3", "#feffb7"), tog("use3", "Use colour 3", false), col("c4", "Colour 4", "#58e2c2"), tog("use4", "Use colour 4", false), ta("more", "More stops, one a line: a colour and an optional position (e.g. #ffd166 70%)", "", 3), sel("shape", "Radial shape", [["circle", "Circle"], ["ellipse", "Ellipse"]]), sel("at", "Centre (radial and conic)", [["center", "Centre"], ["top", "Top"], ["bottom", "Bottom"], ["left", "Left"], ["right", "Right"], ["top left", "Top left"], ["top right", "Top right"], ["bottom left", "Bottom left"], ["bottom right", "Bottom right"]]), sel("interp", "Interpolation", [["", "sRGB (classic)"], ["in oklab", "OKLab (no grey middle)"], ["in oklch", "OKLCH (vivid)"]])], run: ({ o }) => {
     // Extra stops: a colour (hex, a name or a colour function) and an optional position in % or px.
@@ -390,8 +407,9 @@ export const DESIGN_TOOLS: KitTool[] = [
     const ratio = `${Math.round(w) / k}:${Math.round(h) / k}`;
     return { parts: [{ stats: [["Ratio", ratio], ["Decimal", fmt(w / h, 4)], ["Known as", known[ratio] ?? "—"], [+o.nh ? "Width at that height" : "Height at that width", +o.nh ? fmt((+o.nh * w) / h, 2) : fmt((+o.nw * h) / w, 2)]] }, { css: `aspect-ratio: ${Math.round(w) / k} / ${Math.round(h) / k};`, preview: `width:${w >= h ? 300 : Math.round((300 * w) / h)}px;aspect-ratio:${w}/${h};border-radius:16px;background:linear-gradient(135deg,#a5b4fc,#f0abfc);display:grid;place-items:center;font:700 20px system-ui;color:#312e81`, inner: ratio }] };
   } }),
-  d({ slug: "svg-optimizer", name: "SVG Optimizer", desc: "Strip editor junk and shorten numbers; see the bytes saved", featured: true, input: "text", sample: `<?xml version="1.0" encoding="UTF-8"?>\n<!-- Generator: Sketch 99 -->\n<svg width="24px" height="24px" viewBox="0 0 24 24" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:sketch="http://www.bohemiancoding.com/sketch/ns">\n  <title>check</title>\n  <desc>Created with Sketch.</desc>\n  <g id="Page-1" stroke="none" fill="none">\n    <g>\n      <path d="M4.000000,12.500000 L9.250000,17.750000 L20.000000,6.000000" stroke="#16A34A" stroke-width="2.500000"/>\n    </g>\n  </g>\n</svg>`, opts: [nm("prec", "Decimals", 2, 0, 6)], run: ({ text, o }) => {
-    const out = optimizeSvg(text, +o.prec);
+  d({ slug: "svg-optimizer", name: "SVG Optimizer", desc: "Strip editor junk, shorten numbers and colours, drop fixed sizes; see the bytes saved", featured: true, input: "text", inputLabel: "SVG code", sample: SVG_SAMPLE, opts: [nm("prec", "Decimals", 2, 0, 6), tog("shortHex", "Shorten colours (#ffffff → #fff)", true), tog("noSize", "Remove width and height (keep viewBox) so it scales"), tog("keepTitle", "Keep <title> (read by screen readers)"), tog("keepIds", "Keep every id (if CSS or scripts use them)"), tog("pretty", "Indent the result (readable, slightly bigger)")], run: ({ text, o }) => {
+    if (!/<svg[\s>]/i.test(text)) return { error: "Paste SVG code (it starts with <svg …>)." };
+    const out = optimizeSvg(text, +o.prec, { shortHex: !!o.shortHex, noSize: !!o.noSize, keepTitle: !!o.keepTitle, keepIds: !!o.keepIds, pretty: !!o.pretty });
     const a = new Blob([text]).size, b = new Blob([out]).size;
     return { parts: [{ stats: [["Before", bytes(a)], ["After", bytes(b)], ["Saved", a ? `${fmt((1 - b / a) * 100, 1)}%` : "—"]] }, { svg: out, name: "optimized.svg" }, { text: out, lang: "xml", name: "optimized.svg" }] };
   } }),
@@ -401,7 +419,9 @@ export const DESIGN_TOOLS: KitTool[] = [
       const src = await f.text();
       const url = URL.createObjectURL(new Blob([src], { type: "image/svg+xml" }));
       try {
-        const img = new Image(); img.src = url; await img.decode();
+        if (!/<svg[\s>]/i.test(src)) throw new Error(`“${f.name}” isn't an SVG file.`);
+        const img = new Image(); img.src = url;
+        try { await img.decode(); } catch { throw new Error(`“${f.name}” couldn't be drawn: the SVG has an error in it. Try SVG Optimizer or open it in a browser to see where.`); }
         const w0 = img.naturalWidth || 300, h0 = img.naturalHeight || 150;
         const s = +o.width ? +o.width / w0 : +o.scale;
         const cv = new OffscreenCanvas(Math.max(1, Math.round(w0 * s)), Math.max(1, Math.round(h0 * s)));
@@ -414,11 +434,14 @@ export const DESIGN_TOOLS: KitTool[] = [
     }
     return out.length === 1 ? { image: out[0].blob, name: out[0].name } : { files: out, zip: "svg-png.zip" };
   } }),
-  d({ slug: "svg-to-css", name: "SVG to CSS Data URI", desc: "Inline an SVG as a background-image, mask or <img> src", input: "text", sample: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.5 2 7.5L12 17l-6.5 4 2-7.5L2 9h7z" fill="#f59e0b"/></svg>', run: ({ text }) => {
-    const svg = optimizeSvg(text, 3).replace(/"/g, "'");
-    const enc = encodeURIComponent(svg).replace(/%20/g, " ").replace(/%3D/g, "=").replace(/%3A/g, ":").replace(/%2F/g, "/").replace(/%27/g, "'");
-    const b64 = btoa(unescape(encodeURIComponent(text.trim())));
-    return { parts: [{ stats: [["URL-encoded", bytes(enc.length)], ["Base64", bytes(b64.length + 26)]], note: "URL-encoding is usually smaller and gzips better." }, { text: `background-image: url("data:image/svg+xml,${enc}");` }, { text: `mask: url("data:image/svg+xml,${enc}") center / contain no-repeat;\nbackground-color: currentColor;` }, { text: `data:image/svg+xml;base64,${b64}` }] };
+  d({ slug: "svg-to-css", name: "SVG to CSS Data URI", desc: "Inline an SVG as a background-image, mask, <img> src or plain data URI, URL-encoded or Base64", input: "text", inputLabel: "SVG code", sample: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.5 2 7.5L12 17l-6.5 4 2-7.5L2 9h7z" fill="#f59e0b"/></svg>', opts: [sel("as", "Use as", [["bg", "CSS background-image"], ["mask", "CSS mask (takes the text colour)"], ["img", "HTML <img>"], ["uri", "Just the data URI"]]), sel("enc", "Encoding", [["url", "URL-encoded (smaller, readable)"], ["b64", "Base64"]]), tog("cur", "Turn fill and stroke colours into currentColor")], run: ({ text, o }) => {
+    if (!/<svg[\s>]/i.test(text)) return { error: "Paste SVG code (it starts with <svg …>)." };
+    const src0 = o.cur ? text.replace(/(fill|stroke)="(?!none|currentColor)[^"]*"/g, '$1="currentColor"') : text;
+    const min = optimizeSvg(src0, 3), withNs = /xmlns=/.test(min) ? min : min.replace(/<svg\b/, '<svg xmlns="http://www.w3.org/2000/svg"');
+    const enc = encodeURIComponent(withNs.replace(/"/g, "'")).replace(/%20/g, " ").replace(/%3D/g, "=").replace(/%3A/g, ":").replace(/%2F/g, "/").replace(/%27/g, "'");
+    const uri = o.enc === "b64" ? `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(withNs)))}` : `data:image/svg+xml,${enc}`;
+    const code = o.as === "bg" ? `background-image: url("${uri}");` : o.as === "mask" ? `-webkit-mask: url("${uri}") center / contain no-repeat;\nmask: url("${uri}") center / contain no-repeat;\nbackground-color: currentColor;` : o.as === "img" ? `<img src="${uri.replace(/"/g, "&quot;")}" alt="">` : uri;
+    return { parts: [{ stats: [["SVG", bytes(new Blob([text]).size)], ["Data URI", bytes(uri.length)]] }, { text: code, lang: o.as === "img" ? "html" : o.as === "uri" ? undefined : "css" }, { css: o.as === "mask" ? `-webkit-mask:url("${uri}") center/contain no-repeat;mask:url("${uri}") center/contain no-repeat;background:#4f46e5;width:96px;height:96px` : `background:url("${uri}") center/contain no-repeat;width:96px;height:96px`, preview: "padding:24px" }] };
   } }),
   d({ slug: "svg-inspector", name: "SVG Inspector", desc: "Size, viewBox, elements, colours and fonts used in an SVG", input: "text", sample: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80" viewBox="0 0 120 80"><rect width="120" height="80" rx="12" fill="#1e293b"/><circle cx="40" cy="40" r="20" fill="#f43f5e"/><text x="70" y="46" font-family="Arial" fill="#ffffff">Hi</text></svg>', run: ({ text }) => {
     const doc = new DOMParser().parseFromString(text, "image/svg+xml");

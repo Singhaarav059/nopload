@@ -359,54 +359,54 @@ Shared fixes that every kit tool gets: settings panel beside the work (sticky on
 
 | Tool | Options | Status | Notes |
 |---|---|---|---|
-| color-converter | 0 | todo |  |
-| color-picker | 2 | todo |  |
-| image-color-picker | custom: color | todo |  |
-| contrast-checker | 3 | todo |  |
-| palette-generator | 3 | todo |  |
-| shades-generator | 2 | todo |  |
-| color-mixer | 4 | todo |  |
-| color-blindness-simulator | 1 | todo |  |
-| palette-from-image | 1 | todo |  |
-| gradient-generator | 12 | todo |  |
-| mesh-gradient | 6 | todo |  |
-| box-shadow-generator | 9 | todo |  |
-| text-shadow-generator | 8 | todo |  |
-| border-radius-generator | 11 | todo |  |
-| glassmorphism-generator | 6 | todo |  |
-| neumorphism-generator | 7 | todo |  |
-| neo-brutalism-generator | 7 | todo |  |
-| button-generator | 9 | todo |  |
-| blob-generator | 6 | todo |  |
-| wave-generator | 6 | todo |  |
-| noise-texture-generator | 5 | todo |  |
-| css-pattern-generator | 4 | todo |  |
-| css-triangle-generator | 4 | todo |  |
-| clip-path-generator | 3 | todo |  |
-| clamp-generator | 6 | todo |  |
-| type-scale-generator | 6 | todo |  |
-| font-pairing | 3 | todo |  |
-| font-stack-generator | 2 | todo |  |
-| line-height-calculator | 3 | todo |  |
-| spacing-scale-generator | 3 | todo |  |
-| css-grid-generator | 5 | todo |  |
-| flexbox-generator | 6 | todo |  |
-| cubic-bezier-generator | 6 | todo |  |
-| css-animation-generator | 7 | todo |  |
-| css-loader-generator | 3 | todo |  |
-| css-filter-generator | 10 | todo |  |
-| css-transform-generator | 9 | todo |  |
-| squircle-generator | 3 | todo |  |
-| aspect-ratio-calculator | 4 | todo |  |
-| svg-optimizer | 1 | todo |  |
-| svg-to-png | 3 | todo |  |
-| svg-to-css | 0 | todo |  |
-| svg-inspector | 0 | todo |  |
-| font-inspector | 2 | todo |  |
-| palette-exporter | 1 | todo |  |
-| random-palette-generator | 2 | todo |  |
-| hex-to-rgb | 0 | todo |  |
-| rgb-to-hex | 0 | todo |  |
+| color-converter | 0 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| color-picker | 2 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| image-color-picker | custom: color | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| contrast-checker | 3 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| palette-generator | 3 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| shades-generator | 2 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| color-mixer | 4 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| color-blindness-simulator | 1 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| palette-from-image | 1 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| gradient-generator | 12 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| mesh-gradient | 6 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| box-shadow-generator | 9 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| text-shadow-generator | 8 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| border-radius-generator | 11 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| glassmorphism-generator | 6 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| neumorphism-generator | 7 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| neo-brutalism-generator | 7 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| button-generator | 9 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| blob-generator | 6 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| wave-generator | 6 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| noise-texture-generator | 5 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| css-pattern-generator | 4 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| css-triangle-generator | 4 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| clip-path-generator | 3 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| clamp-generator | 6 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| type-scale-generator | 6 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| font-pairing | 3 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| font-stack-generator | 2 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| line-height-calculator | 3 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| spacing-scale-generator | 3 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| css-grid-generator | 5 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| flexbox-generator | 6 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| cubic-bezier-generator | 6 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| css-animation-generator | 7 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| css-loader-generator | 3 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| css-filter-generator | 10 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| css-transform-generator | 9 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| squircle-generator | 3 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| aspect-ratio-calculator | 4 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| svg-optimizer | 1 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| svg-to-png | 3 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| svg-to-css | 0 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| svg-inspector | 0 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| font-inspector | 2 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| palette-exporter | 1 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| random-palette-generator | 2 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| hex-to-rgb | 0 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
+| rgb-to-hex | 0 | done | SVG optimizer/CSS options, palette sort+formats+skip, shades formats, HEIC/TIFF palette; harness 1006 clean |
 
 ## files (15)
 
