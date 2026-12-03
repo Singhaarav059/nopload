@@ -68,7 +68,9 @@ export function KitSearch({ tools, families, compact }: { tools: KitMeta[]; fami
         )}
       </div>
 
-      {!needle && !compact && (pinned.length > 0 || lately.length > 0) && (
+      {/* On a family's page (compact), that family's favourites and recent tools:
+          the home page has no shelf of its own since the redesign, and a star should show somewhere. */}
+      {!needle && (pinned.length > 0 || lately.length > 0) && (
         <div className="mt-6 grid gap-6 md:grid-cols-2">
           {pinned.length > 0 && <Shelf title="Your favourites" list={pinned} favs={favs} onFav={toggleFav} />}
           {lately.length > 0 && <Shelf title="Recently opened" list={lately.slice(0, 8)} favs={favs} onFav={toggleFav} />}

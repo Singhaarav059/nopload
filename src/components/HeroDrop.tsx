@@ -4,11 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowRight, FileText, Plus, RotateCcw, Upload } from "lucide-react";
 import { Still } from "./Still";
-import { CATEGORY_COLOUR } from "@/lib/palette";
+import { Glyph } from "./Glyph";
+import { CATEGORY_COLOUR, FAMILY_COLOUR } from "@/lib/palette";
 import { useI18n } from "./I18n";
 import { useFileIntake } from "./workspace/Dropzone";
 import { handOffTo, toolsFor } from "@/lib/handoff";
 import { descKey, toolById, type Tool, type ToolId } from "@/lib/tools";
+import { kindOf, setHandoff, suggestionsFor, TEXTY } from "./kit/handoff";
 
 // The jobs people come for most, first; everything else after, in the
 // registry's order.
@@ -32,8 +34,13 @@ const POPULAR: ToolId[] = ["compress", "merge", "pdfToWord", "split", "sign", "j
 const FORMATS = ["PDF", "Word", "Excel", "JPG", "PNG", "HEIC", "CSV", "JSON", "MP4", "ZIP"];
 const size = (n: number) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`);
 
-export function HeroDrop({ total = 0 }: { total?: number }) {
-  const { t, href } = useI18n();
+// A kit tool the desk can offer (the kit is English, at /en only).
+type KitPick = { slug: string; name: string; desc: string; family: string };
+
+// After the main tools, the kit's for that kind of file (a CSV, a song, a
+// ZIP…), as "Drop anything" offers them: a file only the kit takes still gets tools.
+export function HeroDrop({ total = 0, kit = [] }: { total?: number; kit?: KitPick[] }) {
+  const { t, href, locale } = useI18n();
   const router = useRouter();
   const [files, setFiles] = useState<File[] | null>(null);
   const [all, setAll] = useState(false);
@@ -42,14 +49,24 @@ export function HeroDrop({ total = 0 }: { total?: number }) {
     setAll(false);
   });
 
-  const tools = files ? [...toolsFor(files)].sort((a, b) => rank(a) - rank(b)) : [];
+  const main = files ? [...toolsFor(files)].sort((a, b) => rank(a) - rank(b)) : [];
+  const byKit = new Map(kit.map((k) => [k.slug, k]));
+  const kitTools = files?.length ? suggestionsFor(kindOf(files[0])).flatMap((s) => byKit.get(s) ?? []) : [];
+  const tools: (Tool | KitPick)[] = [...main, ...kitTools];
   const shown = all ? tools : tools.slice(0, SHOWN);
   const has = !!files?.length;
 
-  const open = (tool: Tool) => {
+  const open = async (tool: Tool | KitPick) => {
     if (!files) return;
-    void handOffTo(tool.id, files);
-    router.push(href(`/${tool.slug}`));
+    if ("id" in tool) {
+      void handOffTo(tool.id, files);
+      router.push(href(`/${tool.slug}`));
+      return;
+    }
+    // Text up to 20 MB goes straight into the kit tool, as from "Drop anything".
+    const text = TEXTY.includes(kindOf(files[0])) && files[0].size < 20_000_000 ? await files[0].text() : undefined;
+    setHandoff(files, text);
+    router.push(`/en/${tool.slug}`);
   };
   const pick = (list: FileList | null) => {
     if (list?.length) {
@@ -102,22 +119,23 @@ export function HeroDrop({ total = 0 }: { total?: number }) {
         ) : (
           <ul className="desk-opts">
             {(has ? shown : POPULAR.map(toolById)).map((tool, i) => (
-              <li key={tool.id}>
+              <li key={tool.slug}>
                 <a
-                  href={href(`/${tool.slug}`)}
+                  href={"id" in tool ? href(`/${tool.slug}`) : `/en/${tool.slug}`}
+                  lang={"id" in tool || locale === "en" ? undefined : "en"}
                   data-first={i === 0 && has ? "" : undefined}
                   onClick={(e) => {
                     if (!has) return;
                     e.preventDefault();
-                    open(tool);
+                    void open(tool);
                   }}
                   className="desk-opt"
-                  style={{ "--fam": CATEGORY_COLOUR[tool.category] } as React.CSSProperties}
+                  style={{ "--fam": "id" in tool ? CATEGORY_COLOUR[tool.category] : FAMILY_COLOUR[tool.family as keyof typeof FAMILY_COLOUR] } as React.CSSProperties}
                 >
-                  <span className="desk-opt-still" aria-hidden><Still id={tool.id} /></span>
+                  <span className="desk-opt-still" aria-hidden>{"id" in tool ? <Still id={tool.id} /> : <Glyph of={tool} size={0} className="still" />}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="desk-opt-name">{t(`tool.${tool.id}.name`)}</span>
-                    <span className="desk-opt-desc">{t(descKey(tool))}</span>
+                    <span className="desk-opt-name">{"id" in tool ? t(`tool.${tool.id}.name`) : tool.name}</span>
+                    <span className="desk-opt-desc">{"id" in tool ? t(descKey(tool)) : tool.desc}</span>
                   </span>
                   <ArrowRight size={15} aria-hidden className="desk-opt-go rtl:rotate-180" />
                 </a>

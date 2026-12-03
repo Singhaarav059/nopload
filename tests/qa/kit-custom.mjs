@@ -7,7 +7,7 @@
 // Chromium runs with a fake camera and microphone (lib/common.mjs). Timers use
 // Playwright's clock, so "65 seconds" pass instantly. Downloads are opened and
 // checked (decoded images, parsed CSV, playable audio/video).
-import { readFileSync, mkdirSync, copyFileSync } from "node:fs";
+import { readFileSync, mkdirSync, copyFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { arg, base, engines, ensureServer, launch, recorder, must, RESULTS } from "./lib/common.mjs";
 // WebKit reports a fetch cut short by the next navigation (a service-worker
@@ -598,39 +598,52 @@ for (const engine of engines()) {
     return `${dec.split("/").pop()} identical to the original`;
   });
 
-  await t("drop anything: a PDF offers tools and loads the file", async (page) => {
-    await page.goto(base + "/en/developer-tools");
+  // The home page's desk (src/components/HeroDrop.tsx) is the "drop anything"
+  // since the redesign: a file goes in, the tools that take it come out, the
+  // kit's after the main tools, and the one chosen opens with the file.
+  const desk = async (page, file) => {
     await page.goto(base + "/en");
-    const input = page.locator("input[data-drop-input]");
-    if (!(await input.count())) return { ok: false, detail: "no Drop anything input on /en" };
-    await page.waitForFunction(() => Object.keys(document.querySelector("input[data-drop-input]")).some((k) => k.startsWith("__react")));
-    await input.setInputFiles(join(FX, "data.csv"));
-    await page.waitForSelector("[data-drop-tool]");
-    const offered = await page.locator("[data-drop-tool]").evaluateAll((a) => a.map((x) => x.dataset.dropTool));
-    must(offered.includes("csv-to-json"), `offered: ${offered.slice(0, 8)}`);
-    await page.locator('[data-drop-tool="csv-to-json"]').click();
+    await page.waitForFunction(() => Object.keys(document.querySelector("#desk-file") ?? {}).some((k) => k.startsWith("__react")));
+    await page.locator("#desk-file").setInputFiles(join(FX, file));
+    await page.waitForSelector(".desk-opts a.desk-opt[data-first]");
+    return page.locator(".desk-opts a.desk-opt").evaluateAll((a) => a.map((x) => x.getAttribute("href")));
+  };
+
+  await t("drop anything: a CSV dropped on the home desk offers kit tools and loads the file", async (page) => {
+    const offered = await desk(page, "data.csv");
+    must(offered.includes("/en/csv-to-json"), `offered: ${offered.slice(0, 8)}`);
+    await page.locator('.desk-opts a[href="/en/csv-to-json"]').click();
     await page.waitForSelector('[data-kit-tool="csv-to-json"] section textarea', { timeout: 15000 });
     const out = await page.locator('[data-kit-tool="csv-to-json"] section textarea').inputValue();
     must(/Chloé/.test(out), `csv-to-json didn't get the file: ${out.slice(0, 80)}`);
     return `${offered.length} tools offered; csv-to-json opened with the file`;
   });
 
-  await t("drop anything: a PDF goes to a main PDF tool", async (page) => {
-    await page.goto(base + "/en");
-    const input = page.locator("input[data-drop-input]");
-    await page.waitForFunction(() => Object.keys(document.querySelector("input[data-drop-input]") ?? {}).some((k) => k.startsWith("__react")));
-    await input.setInputFiles(join(FX, "two.pdf"));
-    await page.waitForSelector("[data-drop-tool]");
-    const offered = await page.locator("[data-drop-tool]").evaluateAll((a) => a.map((x) => x.dataset.dropTool));
-    const pick = offered.find((s) => s === "merge-pdf" || s === "compress-pdf" || s === "split-pdf");
+  await t("drop anything: a PDF on the home desk goes to a main PDF tool", async (page) => {
+    const offered = await desk(page, "two.pdf");
+    const pick = offered.find((h) => /\/en\/(merge|compress|split)-pdf$/.test(h));
     must(pick, `no main PDF tool offered: ${offered.slice(0, 10)}`);
-    await page.locator(`[data-drop-tool="${pick}"]`).click();
+    await page.locator(`.desk-opts a[href="${pick}"]`).click();
     await page.waitForURL(new RegExp(pick));
     const name = await page.waitForFunction(() => document.body.innerText.includes("two.pdf"), null, { timeout: 15000 }).then(() => "file card shown", () => null);
     must(name, `${pick} opened without the file`);
     return `${pick}: ${name}`;
   });
 
+  await t("drop anything: a file no tool takes says so", async (page) => {
+    const p = join(FX, "unknown.qqq");
+    writeFileSync(p, "x");
+    await page.goto(base + "/en");
+    await page.waitForFunction(() => Object.keys(document.querySelector("#desk-file") ?? {}).some((k) => k.startsWith("__react")));
+    await page.locator("#desk-file").setInputFiles(p);
+    await page.waitForSelector(".desk-opts a.desk-opt[data-first]");
+    const opts = await page.locator(".desk-opts a.desk-opt").evaluateAll((a) => a.map((x) => x.getAttribute("href")));
+    // Every file still gets the kit's tools for any file (inspect, checksum, encrypt…).
+    must(opts.some((h) => /file-inspector|file-checksum/.test(h)), `offered for an unknown file: ${opts}`);
+    return `unknown file: ${opts.length} general tools`;
+  });
+
+  // Favourites and recent tools show on their family's page (the home page has no shelf since the redesign).
   await t("favourites and recents survive a reload", async (page) => {
     await page.goto(base + "/en/base64");
     await hydrated(page, "base64");
@@ -639,34 +652,36 @@ for (const engine of engines()) {
     const star = page.locator('li:has([data-kit="hash-generator"]) button').first();
     await page.waitForFunction(() => Object.keys(document.querySelector('li:has([data-kit="hash-generator"]) button') ?? {}).some((k) => k.startsWith("__react")));
     await star.click();
-    await page.goto(base + "/en");
     await page.reload();
     await page.waitForFunction(() => /Your favourites/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
     const body = await page.locator("body").innerText();
     const favs = await page.evaluate(() => localStorage.getItem("kit-favorites"));
     must(/hash-generator/.test(favs ?? ""), `favourites in storage: ${favs}`);
-    must(/Your favourites/.test(body), "no favourites shelf on /en");
-    must(/Recently opened/.test(body), "no recents shelf on /en");
+    must(/Your favourites/.test(body), "no favourites shelf on the family page");
+    must(/Recently opened/.test(body), "no recents shelf on the family page");
     return `favourites ${favs}; shelves shown`;
   });
 
+  // The home page's directory (src/components/tools/ToolIndex.tsx): one search over every tool.
   await t("search: 'json' finds JSON tools, gibberish says nothing matches", async (page) => {
     await page.goto(base + "/en");
-    const box = page.getByPlaceholder(/^Search \d+ tools/);
-    await page.waitForFunction(() => [...document.querySelectorAll('input[type="search"]')].some((i) => /^Search \d+ tools/.test(i.placeholder) && Object.keys(i).some((k) => k.startsWith("__react"))));
+    const box = page.locator("input.dir-search-field");
+    await page.waitForFunction(() => Object.keys(document.querySelector("input.dir-search-field") ?? {}).some((k) => k.startsWith("__react")));
+    const links = () => page.locator("#tools a.dir-link, .dir a.dir-link").evaluateAll((a) => a.filter((x) => x.offsetParent).map((x) => x.getAttribute("href")));
     await box.fill("json");
     await page.waitForTimeout(300);
-    const n = await page.locator("[data-kit]").count();
-    const hasFmt = await page.locator('[data-kit="json-formatter"]').count();
+    const json = await links();
     await box.fill("zzqqxx");
     await page.waitForTimeout(300);
-    const none = await page.getByText(/Nothing matches/).count();
-    await box.fill("résumé");
+    const none = await page.locator(".index-none").count();
+    const empty = (await links()).length;
+    await box.fill("merge pdf");
     await page.waitForTimeout(300);
-    const accent = await page.locator("[data-kit]").count();
-    must(n > 10 && hasFmt, `json → ${n} results`);
-    must(none, "no 'nothing matches' message");
-    return `json → ${n} tools; gibberish → empty state; "résumé" → ${accent}`;
+    const merge = await links();
+    must(json.length > 5 && json.includes("/en/json-formatter"), `json → ${json.length}: ${json.slice(0, 6)}`);
+    must(none && !empty, `gibberish → ${empty} links, message ${none}`);
+    must(merge.includes("/en/merge-pdf"), `"merge pdf" → ${merge.slice(0, 6)}`);
+    return `json → ${json.length} tools; gibberish → empty state; "merge pdf" → ${merge.length}`;
   });
 
   await browser.close();
