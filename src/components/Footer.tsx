@@ -35,9 +35,10 @@ export function Footer() {
     } else setHint(true);
   };
 
-  // The static build has no contact form: Contact is the operator's address
-  // (src/lib/brand.ts), or the repository's issues until that is set.
-  const contact = STATIC ? OPERATOR.contactHref || (REPO_URL ? `${REPO_URL}/issues` : null) : "/contact";
+  // The contact page works in both builds once the operator's contact is an
+  // email address (the static one opens the visitor's email app); otherwise
+  // the static build links to the operator's page, or the repository's issues.
+  const contact = !STATIC || OPERATOR.contactHref.startsWith("mailto:") ? "/contact" : OPERATOR.contactHref || (REPO_URL ? `${REPO_URL}/issues` : null);
   const company: [string, string][] = [[t("foot.about"), "/about"], [t("foot.security"), "/security"]];
   if (contact) company.push([t("foot.contact"), contact]);
   if (REPO_URL) company.push([t("foot.source"), REPO_URL]);

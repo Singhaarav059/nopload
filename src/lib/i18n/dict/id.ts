@@ -1143,6 +1143,8 @@ const d: { [K in DictKey]?: string } = {
   "contact.message": "Pesan",
   "contact.send": "Kirim pesan",
   "contact.sent": "Terima kasih. Pesan Anda sudah kami terima.",
+  "contact.staticBody": "Pertanyaan, bug, atau ide? Tulis di bawah lalu tekan Kirim: aplikasi email Anda terbuka dengan pesan yang siap dikirim ke kami. Pesan tidak pernah melewati situs ini.",
+  "contact.noApp": "Aplikasi email tidak terbuka? Salin pesannya dan kirim ke {to}.",
   "feat.title": "Fitur",
   "feat.subtitle": "Semua yang bisa Anda lakukan dengan PDF, dan cara kerjanya.",
   "feat.f1t": "File tetap di perangkat Anda",

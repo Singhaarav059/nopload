@@ -552,6 +552,8 @@ const d: { [K in DictKey]?: string } = {
   "contact.message": "訊息",
   "contact.send": "傳送訊息",
   "contact.sent": "謝謝，我們已收到你的訊息。",
+  "contact.staticBody": "有問題、錯誤或建議？在下方填寫並點選傳送：你的郵件 App 會開啟，訊息已準備好寄給我們。它不會經過本網站。",
+  "contact.noApp": "郵件 App 沒有開啟？複製訊息並寄到 {to}。",
   "feat.title": "功能",
   "feat.subtitle": "你能用 PDF 做的一切，以及運作方式。",
   "feat.f1t": "檔案留在你的裝置上",

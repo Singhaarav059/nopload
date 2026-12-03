@@ -74,16 +74,25 @@ function settle<T>(work: Promise<T>, died: Promise<never>, ms: number, signal?: 
 }
 
 let loading: Promise<Office> | null = null;
+// Everyone waiting on the load hears its progress, so a job that joins a
+// warm-up already under way (warmOffice) still shows a moving bar.
+const listeners = new Set<Progress>();
+let last: [number, number] | null = null;
+const report = (done: number, total: number) => { last = [done, total]; for (const l of listeners) l(done, total); };
 
 // Cancelling (`signal`) while it downloads or starts stops it, worker and
 // all, and the next job starts over.
 function load(progress?: Progress, signal?: AbortSignal): Promise<Office> {
+  if (progress) {
+    listeners.add(progress);
+    if (loading && last) progress(...last);
+  }
   loading ??= (async () => {
     const manifest = (await (await fetch(base() + "manifest.json", { signal })).json()) as Manifest;
     const total = manifest.files["soffice.wasm"].size + manifest.files["soffice.data"].size;
     let got = 0;
     // Downloading is most of the wait: count it as 90% of the bar, starting LibreOffice the rest.
-    const onBytes = (n: number) => progress?.((got += n) * 0.9, total);
+    const onBytes = (n: number) => report((got += n) * 0.9, total);
     const wasm = await fetchParts(manifest.files["soffice.wasm"], "application/wasm", onBytes, signal);
     const data = await fetchParts(manifest.files["soffice.data"], "application/octet-stream", onBytes, signal).catch((e) => {
       URL.revokeObjectURL(wasm);
@@ -117,12 +126,22 @@ function load(progress?: Progress, signal?: AbortSignal): Promise<Office> {
       URL.revokeObjectURL(wasm);
       URL.revokeObjectURL(data);
     }
-    progress?.(total, total);
+    report(total, total);
     return { converter, died };
   })();
   // A failed load shouldn't stick: the next try starts over.
-  loading.catch(() => (loading = null));
-  return loading;
+  loading.catch(() => { loading = null; last = null; });
+  const mine = loading;
+  if (progress) void mine.then(() => listeners.delete(progress), () => listeners.delete(progress));
+  return mine;
+}
+
+// Starts downloading and starting LibreOffice ahead of the job, while the
+// user is still picking options, so Convert begins on a warm engine. The
+// files come from the service worker's cache after the first time.
+export function warmOffice() {
+  if (!officeAvailable() || loading) return;
+  void load().catch(() => {});
 }
 
 // Whether this page can run LibreOffice at all.

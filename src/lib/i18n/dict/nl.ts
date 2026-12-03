@@ -1143,6 +1143,8 @@ const d: { [K in DictKey]?: string } = {
   "contact.message": "Bericht",
   "contact.send": "Bericht versturen",
   "contact.sent": "Bedankt. We hebben je bericht ontvangen.",
+  "contact.staticBody": "Vragen, bugs of ideeën? Schrijf hieronder en druk op Versturen: je e-mailapp opent met het bericht klaar om naar ons te sturen. Het gaat nooit via deze site.",
+  "contact.noApp": "Ging er geen e-mailapp open? Kopieer het bericht en stuur het naar {to}.",
   "feat.title": "Functies",
   "feat.subtitle": "Alles wat je met je pdf’s kunt doen, en hoe het werkt.",
   "feat.f1t": "Je bestanden blijven op je apparaat",

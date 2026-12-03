@@ -282,7 +282,7 @@ function InfoPage({ slug, t, lang }: { slug: Info; t: Dict; lang: Locale }) {
       <div className="space-y-4 text-[17px] leading-relaxed text-ink-2">
         {[1, 2, 3].map((n) => <p key={n}>{k(`about.b${n}`, { brand: BRAND.name })}</p>)}
         <div className="flex flex-wrap gap-2 pt-4">
-          {!STATIC && <Link href={`/${lang}/contact`} className="btn btn-quiet">{t["foot.contact"]}</Link>}
+          {(!STATIC || OPERATOR.contactHref.startsWith("mailto:")) && <Link href={`/${lang}/contact`} className="btn btn-quiet">{t["foot.contact"]}</Link>}
           {STATIC && OPERATOR.contactHref && <a href={OPERATOR.contactHref} className="btn btn-quiet">{t["foot.contact"]}</a>}
           {REPO_URL && <a href={`${REPO_URL}/issues`} className="btn btn-quiet">{t["about.report"]}</a>}
         </div>

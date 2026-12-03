@@ -333,6 +333,21 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     });
   };
 
+  // Once the user has agreed to LibreOffice's download before, it starts
+  // loading as soon as a file is added, so Convert finds it ready. Only where
+  // the job would use it anyway, and not when the browser asks to save data.
+  useEffect(() => {
+    if (!office || !files.length) return;
+    let live = true;
+    void (async () => {
+      const { officeRoute, officeEnv, officeConsented } = await import("@/lib/office/route");
+      if (!live || !officeConsented() || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+      const route = officeRoute(String(options.fidelity), files.map((f) => f.name), await officeEnv(false));
+      if (live && route === "libreoffice") (await import("@/lib/office/libreoffice")).warmOffice();
+    })();
+    return () => { live = false; };
+  }, [office, files, options.fidelity]);
+
   // Back from that reload: the job's files and options are put back, and once
   // they show, it carries on by itself (a failure then leaves them in place).
   useEffect(() => {

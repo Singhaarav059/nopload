@@ -1143,6 +1143,8 @@ const d: { [K in DictKey]?: string } = {
   "contact.message": "Ujumbe",
   "contact.send": "Tuma ujumbe",
   "contact.sent": "Asante. Ujumbe wako umepokelewa.",
+  "contact.staticBody": "Maswali, hitilafu au mawazo? Andika hapa chini na ubonyeze Tuma: programu yako ya barua pepe itafunguka na ujumbe tayari kututumia. Haupiti kamwe kwenye tovuti hii.",
+  "contact.noApp": "Programu ya barua pepe haikufunguka? Nakili ujumbe na uutume kwa {to}.",
   "feat.title": "Vipengele",
   "feat.subtitle": "Kila kitu unachoweza kufanya na PDF zako, na jinsi kinavyofanya kazi.",
   "feat.f1t": "Faili zako hubaki kwenye kifaa chako",

@@ -1143,6 +1143,8 @@ const d: { [K in DictKey]?: string } = {
   "contact.message": "Missatge",
   "contact.send": "Envia el missatge",
   "contact.sent": "Gràcies. Hem rebut el teu missatge.",
+  "contact.staticBody": "Preguntes, errors o idees? Escriu a sota i prem Envia: la teva aplicació de correu s'obrirà amb el missatge a punt per enviar-nos-el. Mai passa per aquest lloc.",
+  "contact.noApp": "No s'ha obert l'aplicació de correu? Copia el missatge i envia'l a {to}.",
   "feat.title": "Funcions",
   "feat.subtitle": "Tot el que pots fer amb els teus PDF i com funciona.",
   "feat.f1t": "Els fitxers es queden al teu dispositiu",

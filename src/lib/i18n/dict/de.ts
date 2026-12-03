@@ -1166,6 +1166,8 @@ const d: { [K in DictKey]?: string } = {
   "contact.message": "Nachricht",
   "contact.send": "Nachricht senden",
   "contact.sent": "Danke. Deine Nachricht ist angekommen.",
+  "contact.staticBody": "Fragen, Fehler oder Ideen? Schreib unten und tippe auf Senden: Deine E-Mail-App öffnet sich mit der fertigen Nachricht an uns. Sie läuft nie über diese Website.",
+  "contact.noApp": "Keine E-Mail-App geöffnet? Kopiere die Nachricht und sende sie an {to}.",
   "feat.title": "Funktionen",
   "feat.subtitle": "Alles, was du mit deinen PDFs machen kannst, und wie es funktioniert.",
   "feat.f1t": "Deine Dateien bleiben auf deinem Gerät",

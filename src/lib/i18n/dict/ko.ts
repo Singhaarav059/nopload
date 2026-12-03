@@ -552,6 +552,8 @@ const d: { [K in DictKey]?: string } = {
   "contact.message": "메시지",
   "contact.send": "메시지 보내기",
   "contact.sent": "감사합니다. 메시지를 받았습니다.",
+  "contact.staticBody": "질문, 버그, 아이디어가 있나요? 아래에 적고 보내기를 누르면 메일 앱이 저희에게 보낼 메시지와 함께 열립니다. 메시지는 이 사이트를 거치지 않습니다.",
+  "contact.noApp": "메일 앱이 열리지 않았나요? 메시지를 복사해 {to}(으)로 보내 주세요.",
   "feat.title": "기능",
   "feat.subtitle": "PDF로 할 수 있는 모든 것과 그 작동 방식.",
   "feat.f1t": "파일은 기기에 그대로",

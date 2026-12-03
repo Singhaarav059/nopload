@@ -1143,6 +1143,8 @@ const d: { [K in DictKey]?: string } = {
   "contact.message": "Mesaj",
   "contact.send": "Mesajı gönder",
   "contact.sent": "Teşekkürler. Mesajınız alındı.",
+  "contact.staticBody": "Sorular, hatalar veya fikirler mi var? Aşağıya yazın ve Gönder'e basın: e-posta uygulamanız bize gönderilmeye hazır mesajla açılır. Mesaj asla bu siteden geçmez.",
+  "contact.noApp": "E-posta uygulaması açılmadı mı? Mesajı kopyalayıp {to} adresine gönderin.",
   "feat.title": "Özellikler",
   "feat.subtitle": "PDF’lerinizle yapabileceğiniz her şey ve nasıl çalıştığı.",
   "feat.f1t": "Dosyalarınız cihazınızda kalır",

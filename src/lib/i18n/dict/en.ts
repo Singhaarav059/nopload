@@ -2007,6 +2007,8 @@ const en = {
   "contact.message": "Message",
   "contact.send": "Send message",
   "contact.sent": "Thanks. Your message was received.",
+  "contact.staticBody": "Questions, bugs or ideas? Write below and press Send: your email app opens with the message ready to send to us. It never passes through this site.",
+  "contact.noApp": "No email app opened? Copy the message and send it to {to}.",
 
 
   // Info pages

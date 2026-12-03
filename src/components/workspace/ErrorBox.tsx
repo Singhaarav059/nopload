@@ -6,6 +6,7 @@ import { AlertTriangle, ArrowRight } from "lucide-react";
 import { useI18n } from "../I18n";
 import { reportUrl, toPdfError, type ErrorCode } from "@/lib/pdf/errors";
 import { REPO_URL, STATIC } from "@/lib/mode";
+import { OPERATOR } from "@/lib/brand";
 
 // What the user sees: a sentence in their language, the file it's about, and
 // the tool that can fix it.
@@ -79,7 +80,7 @@ export function ErrorBox({ problem, toolId, className = "mx-auto mb-5 max-w-[760
   const report = problem.code && REPORTABLE.has(problem.code)
     ? REPO_URL
       ? reportUrl(REPO_URL, { tool: toolId ?? "workflow", code: problem.code, browser: typeof navigator === "undefined" ? "" : navigator.userAgent })
-      : STATIC ? null : href("/contact")
+      : STATIC && !OPERATOR.contactHref.startsWith("mailto:") ? null : href("/contact")
     : null;
   return (
     <div role="alert" className={`rise flex items-start gap-3 rounded-xl border border-[color-mix(in_oklab,var(--danger)_30%,var(--line))] bg-[color-mix(in_oklab,var(--danger)_5%,var(--surface))] p-4 text-[15px] ${className}`}>
