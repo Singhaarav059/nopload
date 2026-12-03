@@ -41,7 +41,11 @@ async function decodeImage(blob: Blob) {
     const img = new Image();
     img.src = url;
     await Promise.race([img.decode(), new Promise((_, rej) => setTimeout(() => rej(new Error("decode timeout")), 8000))]);
-    return { w: img.naturalWidth, h: img.naturalHeight };
+    // The last pixel's colour: row-by-row decoding errors pile up there.
+    const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext("2d")!; g.drawImage(img, 0, 0);
+    const p = c.width && c.height ? g.getImageData(c.width - 1, c.height - 1, 1, 1).data : [0, 0, 0];
+    return { w: img.naturalWidth, h: img.naturalHeight, last: `${p[0]},${p[1]},${p[2]}` };
   } finally { URL.revokeObjectURL(url); }
 }
 

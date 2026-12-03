@@ -7,6 +7,23 @@ const p = (x: Omit<KitTool, "family" | "input" | "accept"> & Partial<Pick<KitToo
 const base = (n: string) => n.replace(/\.pdf$/i, "");
 const lib = () => import("pdf-lib");
 
+// Undoes PNG row filters (None, Sub, Up, Average, Paeth): each row starts with
+// its filter byte. 8 bits per component, `bpp` bytes per pixel.
+function unpredictPng(src: Uint8Array, w: number, h: number, bpp: number): Uint8Array {
+  const row = w * bpp, out = new Uint8Array(row * h);
+  for (let y = 0; y < h; y++) {
+    const f = src[y * (row + 1)], s = y * (row + 1) + 1, o = y * row;
+    for (let x = 0; x < row; x++) {
+      const a = x >= bpp ? out[o + x - bpp] : 0, b = y ? out[o - row + x] : 0, c = x >= bpp && y ? out[o - row + x - bpp] : 0, v = src[s + x] ?? 0;
+      let p = 0;
+      if (f === 1) p = a; else if (f === 2) p = b; else if (f === 3) p = (a + b) >> 1;
+      else if (f === 4) { const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c); p = pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      out[o + x] = (v + p) & 255;
+    }
+  }
+  return out;
+}
+
 // A page as it is shown: its width and height after /Rotate, where a point
 // measured from the shown bottom-left lands in the page's own coordinates, and
 // the turn that keeps text upright. Without it, stamps on rotated pages land
@@ -142,7 +159,12 @@ export const PDF_EXTRA_TOOLS: KitTool[] = [
         if (filter.includes("DCTDecode") && !filter.includes("Flate")) { out.push({ name: `image-${k}.jpg`, blob: new Blob([obj.contents as BlobPart], { type: "image/jpeg" }) }); continue; }
         if (filter.includes("JPXDecode")) { out.push({ name: `image-${k}.jp2`, blob: new Blob([obj.contents as BlobPart], { type: "image/jp2" }) }); continue; }
         if ((filter === "/FlateDecode" || filter === "") && bpc === 8 && (cs === "/DeviceRGB" || cs === "/DeviceGray") && w * h < 60e6) {
-          const raw = filter ? unzlibSync(obj.contents) : obj.contents, ch = cs === "/DeviceRGB" ? 3 : 1;
+          const ch = cs === "/DeviceRGB" ? 3 : 1, parms = d.lookup(N("DecodeParms")), pred = parms && "get" in parms ? Number(String((parms as { get(n: unknown): unknown }).get(N("Predictor")) ?? 1)) : 1;
+          let raw = filter ? unzlibSync(obj.contents) : obj.contents;
+          // Word, Ghostscript and others store rows with PNG (10+) or TIFF (2) predictors.
+          if (pred >= 10) raw = unpredictPng(raw, w, h, ch);
+          else if (pred === 2) { raw = raw.slice(); for (let y = 0; y < h; y++) for (let x = ch; x < w * ch; x++) raw[y * w * ch + x] = (raw[y * w * ch + x] + raw[y * w * ch + x - ch]) & 255; }
+          else if (pred !== 1) { skipped++; continue; }
           if (raw.length < w * h * ch) { skipped++; continue; }
           const id = new ImageData(w, h); for (let i = 0; i < w * h; i++) { id.data[i * 4] = raw[i * ch]; id.data[i * 4 + 1] = raw[i * ch + (ch === 3 ? 1 : 0)]; id.data[i * 4 + 2] = raw[i * ch + (ch === 3 ? 2 : 0)]; id.data[i * 4 + 3] = 255; }
           const c = new OffscreenCanvas(w, h); c.getContext("2d")!.putImageData(id, 0, 0);

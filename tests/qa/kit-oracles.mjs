@@ -20,7 +20,7 @@ export const flat = (o) => {
     case "parts": return o.parts.map(flat).join("\n");
     case "error": return "ERROR: " + o.error;
     case "swatches": return o.swatches.join(" ");
-    case "files": return o.files.map((f) => `${f.name} ${f.head ?? ""} ${f.exif ? `exif: ${f.exif}` : ""}`).join("\n") + (o.note ? "\n" + o.note : "");
+    case "files": return o.files.map((f) => `${f.name} ${f.head ?? ""} ${f.exif ? `exif: ${f.exif}` : ""} ${f.last ? `${f.w}×${f.h} last ${f.last}` : ""}`).join("\n") + (o.note ? "\n" + o.note : "");
     case "pdf": return (o.pdfText ?? "") + (o.note ? "\n" + o.note : "");
     default: return o.note ?? "";
   }
@@ -196,6 +196,7 @@ export const ORACLES = {
   "zip-extractor": [{ spec: { files: ["archive.zip"] }, expect: (o) => { const f = find(o, "files"); return f?.count === 3 ? true : `got ${f?.count} files`; } }],
   "file-type-detector": [{ spec: { files: ["photo.png"] }, expect: has(/PNG/) }, { name: "lying extension", spec: { files: ["photo.jpg>photo.png"] }, expect: has(/JPE?G/) }],
   "font-inspector": [{ spec: { files: ["font.ttf"] }, expect: has("Liberation Sans") }],
+  "pdf-image-extractor": [{ name: "Flate image with PNG predictors", spec: { files: ["predictor.pdf"] }, expect: has(/16×4 last 40,120,200/) }],
   "exif-remover": [{ name: "keeps the orientation, drops the rest", spec: { files: ["exif.jpg"] }, expect: all(has(/Orientation=6/), lacks(/GPS|Make=|Model=/)) }],
   "exif-viewer": [{ name: "orientation 6", spec: { files: ["exif.jpg"] }, expect: has(/Orientation/i, /6|90|Rotate/i) }],
   // ---- images
