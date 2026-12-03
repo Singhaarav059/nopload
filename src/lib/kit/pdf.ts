@@ -1,4 +1,4 @@
-import { type KitTool, type Out, fmt, sel, tog, nm, tx, bytes, own } from "./types";
+import { type KitTool, type Out, fmt, sel, tog, nm, num, tx, bytes, own } from "./types";
 import { openPdf, closePdf, pageSet } from "../pdf/common";
 import type { PDFDocument as PdfDoc } from "pdf-lib";
 
@@ -208,17 +208,20 @@ export const PDF_EXTRA_TOOLS: KitTool[] = [
     }
     return out.length === 1 ? { pdf: out[0].blob, name: out[0].name, note: log[0] } : { files: out, zip: "bates.zip", note: log.join(" · ") };
   } }),
-  p({ slug: "add-date-to-pdf", name: "Add Date Stamp to PDF", desc: "Stamp today's (or any) date and a label on pages", pdfTool: "add-header-footer", opts: [tx("label", "Label", "Received"), { key: "date", label: "Date", type: "date", default: "" }, sel("fmt", "Format", [["d MMM yyyy", "3 Dec 2026"], ["dd/mm/yyyy", "03/12/2026"], ["mm/dd/yyyy", "12/03/2026"], ["yyyy-mm-dd", "2026-12-03"]]), sel("pos", "Position", [["tr", "Top right"], ["tl", "Top left"], ["br", "Bottom right"], ["bl", "Bottom left"]]), tx("pages", "Pages (empty = all)", "1"), { key: "color", label: "Colour", type: "color", default: "#c81e1e" }, tog("box", "Stamp border", true)], run: async ({ files, o }) => {
+  p({ slug: "add-date-to-pdf", name: "Add Date Stamp to PDF", desc: "Stamp today's (or any) date and a label on pages", pdfTool: "add-header-footer", opts: [tx("label", "Label", "Received"), { key: "date", label: "Date", type: "date", default: "" }, own(sel("fmt", "Format", [["d MMM yyyy", "3 Dec 2026"], ["dd/mm/yyyy", "03/12/2026"], ["mm/dd/yyyy", "12/03/2026"], ["yyyy-mm-dd", "2026-12-03"]]), { kind: "text", placeholder: "d dd m mm MMM MMMM yy yyyy EEE EEEE", default: "EEEE, d MMMM yyyy" }), sel("pos", "Position", [["tr", "Top right"], ["tl", "Top left"], ["br", "Bottom right"], ["bl", "Bottom left"]]), tx("pages", "Pages (empty = all)", "1"), { key: "color", label: "Colour", type: "color", default: "#c81e1e" }, tog("box", "Stamp border", true), nm("size", "Text size", 11, 4, 96, 0.5, "pt"), nm("margin", "Distance from the edge", 28, 0, 1000, 1, "pt")], run: async ({ files, o }) => {
     const { StandardFonts, rgb } = await lib(), doc = await load(files[0]), font = await doc.embedFont(StandardFonts.HelveticaBold);
     const d = o.date ? new Date(`${o.date}T12:00:00`) : new Date(), M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], p2 = (x: number) => String(x).padStart(2, "0");
-    const ds = { "d MMM yyyy": `${d.getDate()} ${M[d.getMonth()]} ${d.getFullYear()}`, "dd/mm/yyyy": `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()}`, "mm/dd/yyyy": `${p2(d.getMonth() + 1)}/${p2(d.getDate())}/${d.getFullYear()}`, "yyyy-mm-dd": `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}` }[String(o.fmt) as "yyyy-mm-dd"];
+    // d/dd day, m/mm month number, MMM/MMMM month name, yy/yyyy year, EEE/EEEE weekday; anything else is kept as typed.
+    const MM = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], W = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const tok: Record<string, string> = { yyyy: String(d.getFullYear()), yy: p2(d.getFullYear() % 100), MMMM: MM[d.getMonth()], MMM: M[d.getMonth()], mm: p2(d.getMonth() + 1), m: String(d.getMonth() + 1), dd: p2(d.getDate()), d: String(d.getDate()), EEEE: W[d.getDay()], EEE: W[d.getDay()].slice(0, 3) };
+    const ds = (String(o.fmt).trim() || "d MMM yyyy").replace(/yyyy|yy|MMMM|MMM|mm|m|dd|d|EEEE|EEE/g, (t) => tok[t]);
     const text = `${String(o.label).trim() ? `${String(o.label).trim().toUpperCase()} ` : ""}${ds}`.replace(/[^\x20-\x7e]/g, "?");
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(String(o.color).slice(i, i + 2), 16) / 255), col = rgb(r, g, b), pages = pageSet(String(o.pages), doc.getPageCount());
     doc.getPages().forEach((pg, i) => {
       if (!pages.has(i)) return;
-      const s = 11, tw = font.widthOfTextAtSize(text, s), { x: bx, y: by, width: w, height: h } = pg.getCropBox(), m = 28;
+      const s = Math.min(96, Math.max(4, num(o.size, 11))), tw = font.widthOfTextAtSize(text, s), { x: bx, y: by, width: w, height: h } = pg.getCropBox(), m = Math.min(Math.max(0, num(o.margin, 28)), Math.max(0, Math.min(w - tw, h - s) / 2));
       const x = String(o.pos).endsWith("l") ? bx + m : bx + w - tw - m, y = String(o.pos).startsWith("t") ? by + h - m - s : by + m;
-      if (o.box) pg.drawRectangle({ x: x - 6, y: y - 5, width: tw + 12, height: s + 10, borderColor: col, borderWidth: 1.5, opacity: 0 , borderOpacity: 1 });
+      if (o.box) pg.drawRectangle({ x: x - s * 0.55, y: y - s * 0.45, width: tw + s * 1.1, height: s * 1.9, borderColor: col, borderWidth: Math.max(1, s * 0.14), opacity: 0, borderOpacity: 1 });
       pg.drawText(text, { x, y, size: s, font, color: col });
     });
     return save(doc, `${base(files[0].name)}-dated.pdf`);

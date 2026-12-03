@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Already open 1, Done 115, Left 31, Not added (no new dependencies in this change) 13, Partly 39, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Already open 1, Done 115, Left 30, Not added (no new dependencies in this change) 13, Partly 40, — 115.
 
 ## What changed for every tool
 
@@ -436,7 +436,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | duplicate-pdf-pages | pdf.ts:169 | Copies 2–50 (soft) | hint | KEEP | soft | — |
 | insert-blank-pages | pdf.ts:175 | 1–20 each time (soft) | hint | KEEP | soft | — |
 | bates-numbering | pdf.ts:194-201 | Helvetica only: non-ASCII prefix/suffix become "?"; colour always black; margin fixed 18 pt; 5 positions | Standard-14 font | RELAX | Embed a bundled font (Arimo/Noto via `lib/pdf/fonts` `layoutText`, as typeset does); add colour, margin and font-size options (size nm soft) | Done: the field no longer stops at max (S3) |
-| add-date-to-pdf | pdf.ts:211-218 | 4 date formats; English month names; font size fixed 11 pt; margin 28 pt; ASCII only | Presets + Helvetica | RELAX | Add "Custom format" (e.g. `dd MMM yyyy`) using a tiny formatter or `Intl.DateTimeFormat`, size and margin options, bundled font | Left: needs per-tool code beyond the shared option changes |
+| add-date-to-pdf | pdf.ts:211-218 | 4 date formats; English month names; font size fixed 11 pt; margin 28 pt; ASCII only | Presets + Helvetica | RELAX | Add "Custom format" (e.g. `dd MMM yyyy`) using a tiny formatter or `Intl.DateTimeFormat`, size and margin options, bundled font | Partly: Custom… format (d, dd, m, mm, MMM, MMMM, yy, yyyy, EEE, EEEE), text size 4–96 pt and distance from the edge; month names stay English and the font Helvetica |
 | pdf-margins | pdf.ts:226 | Margin 0–200 mm, binding 0–100 mm (soft) | hint | KEEP | soft | — |
 | text-to-pdf / markdown-to-pdf | pdf.ts:247, 254, lib/typeset.ts:112 | Paper A4/Letter/Legal/A5 only | preset | RELAX | Add A3, B5, Tabloid and "Custom (w × h mm)"; landscape toggle | Done: A3 and a Custom… W x H in mm (50–2,000 mm) |
 | text-to-pdf | pdf.ts:247 | Fonts: Sans/Serif/Mono (Arimo/Tinos/Cousine) | bundled fonts | RELAX | Add the other bundled families (Noto Sans, Carlito, Caladea, Caveat…) | Already open: all three bundled families (Arimo, Tinos, Cousine) are offered; the others named aren't bundled |
