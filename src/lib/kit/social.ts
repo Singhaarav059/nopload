@@ -36,24 +36,32 @@ const sizeOf = (key: string) => {
   return m ? [Math.min(16384, Math.max(1, +m[1])), Math.min(16384, Math.max(1, +m[2]))] : [1080, 1080];
 };
 
-async function fitTo(img: ImageBitmap | Cv, w: number, h: number, fit: string, bg: string): Promise<Cv> {
+async function fitTo(img: ImageBitmap | Cv, w: number, h: number, fit: string, bg: string, focus = "c"): Promise<Cv> {
   const c = canvas(w, h), g = ctx(c);
   if (fit === "blur") { const sm = resample(img, 48, 48); g.filter = "blur(2px)"; g.drawImage(sm, -w * 0.1, -h * 0.1, w * 1.2, h * 1.2); g.filter = "none"; g.fillStyle = "rgb(0 0 0 / .12)"; g.fillRect(0, 0, w, h); }
   else if (fit === "color") { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
   const s = fit === "cover" ? Math.max(w / img.width, h / img.height) : Math.min(w / img.width, h / img.height), iw = img.width * s, ih = img.height * s;
-  g.drawImage(resample(img, iw, ih), (w - iw) / 2, (h - ih) / 2);
+  // Where the crop keeps the picture: the centre, or an edge (a face near the top, a horizon).
+  const fx = focus.includes("l") ? 0 : focus.includes("r") ? 1 : 0.5, fy = focus.startsWith("t") ? 0 : focus.startsWith("b") ? 1 : 0.5;
+  g.drawImage(resample(img, iw, ih), (w - iw) * fx, (h - ih) * fy);
   return c;
 }
-const fitOpts: Opt[] = [sel("fit", "Fit", [["cover", "Fill and crop"], ["blur", "Fit, blurred background"], ["color", "Fit, colour background"]]), { ...col("bg", "Background", "#ffffff"), when: { key: "fit", is: ["color"] } }, ...imgFmt("Save as", "jpeg")];
+const fitOpts: Opt[] = [sel("fit", "Fit", [["cover", "Fill and crop"], ["blur", "Fit, blurred background"], ["color", "Fit, colour background"]]), { ...sel("focus", "Keep when cropping", [["c", "The middle"], ["t", "The top (faces, heads)"], ["b", "The bottom"], ["l", "The left"], ["r", "The right"]]), when: { key: "fit", is: ["cover"] } }, { ...col("bg", "Background", "#ffffff"), when: { key: "fit", is: ["color"] } }, ...imgFmt("Save as", "jpeg")];
 
 const resizer = (slug: string, name: string, platform: string | null, featured = false): KitTool => ({
   slug, family: "social", name, featured, input: "files", accept: "image/*,.heic,.heif", live: true,
   desc: platform ? `Resize photos to every ${platform} size without distortion` : "One photo, sized for every network: Instagram, X, LinkedIn, YouTube and more",
-  opts: [own(sel("size", "Size", ALL.filter((a) => !platform || a[0].startsWith(platform)).map((a) => [a[0], a[1]] as [string, string])), { kind: "text", placeholder: "W x H in px, like 1080x1350", default: "1200x1500" }), ...fitOpts],
+  opts: [tog("every", platform ? `Every ${platform} size at once` : "Every size below at once (one ZIP)"), { ...own(sel("size", "Size", ALL.filter((a) => !platform || a[0].startsWith(platform)).map((a) => [a[0], a[1]] as [string, string])), { kind: "text", placeholder: "W x H in px, like 1080x1350", default: "1200x1500" }), when: { key: "every", is: [false] } } as Opt, ...fitOpts],
   run: async ({ files, o, progress }) => {
-    const [w, h] = sizeOf(String(o.size)), out = [];
-    for (let i = 0; i < files.length; i++) { const img = await decode(files[i]); out.push({ name: rename(files[i].name, extOf(o.fmt as Fmt), `-${w}x${h}`), blob: await encode(await fitTo(img, w, h, String(o.fit), String(o.bg)), o.fmt as Fmt, Number(o.q ?? 0.9), true, encFrom(o, files[i])) }); progress((i + 1) / files.length); }
-    return out.length === 1 ? { image: out[0].blob, name: out[0].name, note: `${w} × ${h} · ${bytes(out[0].blob.size)}` } : { files: out, zip: "social.zip" };
+    const [sw, sh] = sizeOf(String(o.size));
+    const list: [number, number, string][] = o.every ? ALL.filter((a) => !platform || a[0].startsWith(platform)).map((a) => [a[2], a[3], a[0].split("|")[1].toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")]) : [[sw, sh, ""]];
+    const out = [];
+    for (let i = 0; i < files.length; i++) {
+      const img = await decode(files[i]);
+      for (const [w, h, tag] of list) out.push({ name: rename(files[i].name, extOf(o.fmt as Fmt), `-${tag ? `${tag}-` : ""}${w}x${h}`), blob: await encode(await fitTo(img, w, h, String(o.fit), String(o.bg), String(o.focus ?? "c")), o.fmt as Fmt, Number(o.q ?? 0.9), true, encFrom(o, files[i])) });
+      progress((i + 1) / files.length);
+    }
+    return out.length === 1 ? { image: out[0].blob, name: out[0].name, note: `${list[0][0]} × ${list[0][1]} · ${bytes(out[0].blob.size)}` } : { files: out, zip: "social.zip", note: `${out.length} pictures${o.every ? ` in ${list.length} sizes` : ""}` };
   },
 });
 
