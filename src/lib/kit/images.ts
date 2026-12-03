@@ -217,6 +217,34 @@ const losslessTurn = (t: KitTool): KitTool => {
   return t;
 };
 
+// Collage templates: [key, label, columns, rows, cells as [column, row, columns wide, rows tall]].
+const COLLAGE_TEMPLATES: [string, string, number, number, [number, number, number, number][]][] = [
+  ["2v", "2 side by side", 2, 1, [[0, 0, 1, 1], [1, 0, 1, 1]]],
+  ["2h", "2 stacked", 1, 2, [[0, 0, 1, 1], [0, 1, 1, 1]]],
+  ["3l", "3: big left, 2 right", 2, 2, [[0, 0, 1, 2], [1, 0, 1, 1], [1, 1, 1, 1]]],
+  ["3t", "3: big top, 2 below", 2, 2, [[0, 0, 2, 1], [0, 1, 1, 1], [1, 1, 1, 1]]],
+  ["3b", "3: 2 on top, big below", 2, 2, [[0, 0, 1, 1], [1, 0, 1, 1], [0, 1, 2, 1]]],
+  ["3c", "3 columns", 3, 1, [[0, 0, 1, 1], [1, 0, 1, 1], [2, 0, 1, 1]]],
+  ["3r", "3 rows", 1, 3, [[0, 0, 1, 1], [0, 1, 1, 1], [0, 2, 1, 1]]],
+  ["4g", "4: 2 × 2", 2, 2, [[0, 0, 1, 1], [1, 0, 1, 1], [0, 1, 1, 1], [1, 1, 1, 1]]],
+  ["4l", "4: big left, 3 right", 3, 3, [[0, 0, 2, 3], [2, 0, 1, 1], [2, 1, 1, 1], [2, 2, 1, 1]]],
+  ["4t", "4: big top, 3 below", 3, 3, [[0, 0, 3, 2], [0, 2, 1, 1], [1, 2, 1, 1], [2, 2, 1, 1]]],
+  ["4m", "4: magazine", 4, 2, [[0, 0, 2, 2], [2, 0, 2, 1], [2, 1, 1, 1], [3, 1, 1, 1]]],
+  ["4c", "4 columns", 4, 1, [[0, 0, 1, 1], [1, 0, 1, 1], [2, 0, 1, 1], [3, 0, 1, 1]]],
+  ["5a", "5: 2 over 3", 6, 2, [[0, 0, 3, 1], [3, 0, 3, 1], [0, 1, 2, 1], [2, 1, 2, 1], [4, 1, 2, 1]]],
+  ["5l", "5: big left, 2 × 2 right", 4, 2, [[0, 0, 2, 2], [2, 0, 1, 1], [3, 0, 1, 1], [2, 1, 1, 1], [3, 1, 1, 1]]],
+  ["5m", "5: tall middle, 2 each side", 4, 2, [[1, 0, 2, 2], [0, 0, 1, 1], [0, 1, 1, 1], [3, 0, 1, 1], [3, 1, 1, 1]]],
+  ["6g", "6: 3 × 2", 3, 2, [[0, 0, 1, 1], [1, 0, 1, 1], [2, 0, 1, 1], [0, 1, 1, 1], [1, 1, 1, 1], [2, 1, 1, 1]]],
+  ["6v", "6: 2 × 3", 2, 3, [[0, 0, 1, 1], [1, 0, 1, 1], [0, 1, 1, 1], [1, 1, 1, 1], [0, 2, 1, 1], [1, 2, 1, 1]]],
+  ["6k", "6: big corner, 5 around", 3, 3, [[0, 0, 2, 2], [2, 0, 1, 1], [2, 1, 1, 1], [0, 2, 1, 1], [1, 2, 1, 1], [2, 2, 1, 1]]],
+  ["7t", "7: big top, 2 rows of 3", 3, 4, [[0, 0, 3, 2], [0, 2, 1, 1], [1, 2, 1, 1], [2, 2, 1, 1], [0, 3, 1, 1], [1, 3, 1, 1], [2, 3, 1, 1]]],
+  ["8g", "8: 4 × 2", 4, 2, [[0, 0, 1, 1], [1, 0, 1, 1], [2, 0, 1, 1], [3, 0, 1, 1], [0, 1, 1, 1], [1, 1, 1, 1], [2, 1, 1, 1], [3, 1, 1, 1]]],
+  ["9g", "9: 3 × 3", 3, 3, [[0, 0, 1, 1], [1, 0, 1, 1], [2, 0, 1, 1], [0, 1, 1, 1], [1, 1, 1, 1], [2, 1, 1, 1], [0, 2, 1, 1], [1, 2, 1, 1], [2, 2, 1, 1]]],
+  ["9f", "9: big centre, 8 around", 4, 4, [[1, 1, 2, 2], [0, 0, 1, 1], [1, 0, 1, 1], [2, 0, 1, 1], [3, 0, 1, 1], [0, 1, 1, 2], [3, 1, 1, 2], [0, 3, 2, 1], [2, 3, 2, 1]]],
+  ["12g", "12: 4 × 3", 4, 3, Array.from({ length: 12 }, (_, i) => [i % 4, Math.floor(i / 4), 1, 1] as [number, number, number, number])],
+  ["16g", "16: 4 × 4", 4, 4, Array.from({ length: 16 }, (_, i) => [i % 4, Math.floor(i / 4), 1, 1] as [number, number, number, number])],
+];
+
 // Check the options before any picture is opened: one clear message, not one per file.
 const pre = (t: KitTool, check: (o: Vals) => string | null): KitTool => { const run = t.run; t.run = async (c) => { const e = check(c.o); return e ? { error: e } : run!(c); }; return t; };
 
@@ -1140,25 +1168,33 @@ export const IMAGE_TOOLS: KitTool[] = [
     return { image: await encode(c, f, num(o.q, 0.92), true, encFrom(o)), name: `combined.${extOf(f)}`, note };
   } }),
   raw({ slug: "photo-collage", name: "Photo Collage Maker", desc: "A collage from several photos: grid, one big photo with the rest beside or below, a row, a column, or a mosaic that keeps every photo whole", keywords: "collage layout template grid mosaic", input: "files", accept: ACCEPT, opts: [
-    sel("layout", "Layout", [["grid", "Grid"], ["big-left", "One big, the rest beside it"], ["big-top", "One big, the rest below"], ["row", "One row"], ["column", "One column"], ["mosaic", "Mosaic (no cropping)"]]),
+    sel("layout", "Layout", [["grid", "Grid"], ["template", "Template"], ["big-left", "One big, the rest beside it"], ["big-top", "One big, the rest below"], ["row", "One row"], ["column", "One column"], ["mosaic", "Mosaic (no cropping)"]]),
+    { ...sel("tpl", "Template", COLLAGE_TEMPLATES.map(([k, l]) => [k, l] as [string, string])), when: { key: "layout", is: ["template"] }, help: "Photos fill the cells in the order you added them." },
     { ...nm("cols", "Columns (0 = auto)", 0, 0, 10), when: { key: "layout", is: ["grid"] } },
     { ...nm("cell", "Cell size", 600, 100, 2000, 1, "px"), when: { key: "layout", is: ["grid", "row", "column"] } },
     { ...own(sel("shape", "Cells", [["1:1", "Square"], ["4:5", "Portrait"], ["16:9", "Wide"]]), { kind: "text", placeholder: "W:H, like 3:2", default: "3:2" }), when: { key: "layout", is: ["grid", "row", "column"] } } as Opt,
-    { ...nm("W", "Width", 2000, 200, 8000, 1, "px"), when: { key: "layout", is: ["big-left", "big-top", "mosaic"] } },
-    { ...own(sel("whole", "Whole collage", [["1:1", "Square"], ["4:5", "Portrait 4:5"], ["9:16", "Story 9:16"], ["16:9", "Wide 16:9"], ["3:2", "3:2"]]), { kind: "text", placeholder: "W:H", default: "2:1" }), when: { key: "layout", is: ["big-left", "big-top"] } } as Opt,
+    { ...nm("W", "Width", 2000, 200, 8000, 1, "px"), when: { key: "layout", is: ["big-left", "big-top", "mosaic", "template"] } },
+    { ...own(sel("whole", "Whole collage", [["1:1", "Square"], ["4:5", "Portrait 4:5"], ["9:16", "Story 9:16"], ["16:9", "Wide 16:9"], ["3:2", "3:2"]]), { kind: "text", placeholder: "W:H", default: "2:1" }), when: { key: "layout", is: ["big-left", "big-top", "template"] } } as Opt,
     { ...rg("big", "Big photo takes", 60, 30, 80, 1, "%"), when: { key: "layout", is: ["big-left", "big-top"] } },
     rg("gap", "Gap", 12, 0, 80, 1, "px"), rg("r", "Corner radius", 12, 0, 100, 1, "px"), col("bg", "Background", "#ffffff"),
+    { ...tog("shadow", "Drop shadow under each photo"), help: "Looks best with a gap of 16 px or more." },
     ...imgFmt("Save as", "jpeg"),
   ], run: async ({ files, o }) => {
     if (!files.length) return { error: "Add photos." };
     const imgs = await Promise.all(files.map(decode)), n = imgs.length, gap = num(o.gap, 12);
     // Each cell as [x, y, w, h] in pixels, then the photo fills (or, for mosaic, fits) it.
-    let W = 0, H = 0, cells: [number, number, number, number][] = [];
+    let W = 0, H = 0, cells: [number, number, number, number][] = [], extra = "";
     const L = String(o.layout || "grid");
     if (L === "grid" || L === "row" || L === "column") {
       const cols = L === "row" ? n : L === "column" ? 1 : +o.cols || Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols), cw = +o.cell, ch = cw / ratioOf(o.shape);
       W = cols * cw + (cols + 1) * gap; H = rows * ch + (rows + 1) * gap;
       cells = imgs.map((_, i) => [gap + (i % cols) * (cw + gap), gap + Math.floor(i / cols) * (ch + gap), cw, ch]);
+    } else if (L === "template") {
+      const t = COLLAGE_TEMPLATES.find((x) => x[0] === o.tpl) ?? COLLAGE_TEMPLATES[0], [, , tc, tr, tcells] = t;
+      W = num(o.W, 2000); H = W / ratioOf(o.whole);
+      const uw = (W - (tc + 1) * gap) / tc, uh = (H - (tr + 1) * gap) / tr;
+      cells = tcells.map(([c0, r0, cw, rh]) => [gap + c0 * (uw + gap), gap + r0 * (uh + gap), cw * uw + (cw - 1) * gap, rh * uh + (rh - 1) * gap]);
+      extra = n > cells.length ? ` · only the first ${cells.length} used (this template has ${cells.length} cells)` : n < cells.length ? ` · ${cells.length - n} cell${cells.length - n === 1 ? "" : "s"} left empty` : "";
     } else if (L === "big-left" || L === "big-top") {
       W = num(o.W, 2000); H = W / ratioOf(o.whole);
       const k = num(o.big, 60) / 100, rest = n - 1, left = L === "big-left";
@@ -1187,9 +1223,15 @@ export const IMAGE_TOOLS: KitTool[] = [
       H = y;
     }
     const c = canvas(W, H), g = ctx(c); g.fillStyle = String(o.bg); g.fillRect(0, 0, c.width, c.height);
+    if (o.shadow) {
+      // Shadows first, all of them, so none falls across a neighbouring photo.
+      g.save(); g.shadowColor = "rgba(0, 0, 0, 0.35)"; g.shadowBlur = Math.max(6, gap * 0.8); g.shadowOffsetY = Math.max(2, gap * 0.25); g.fillStyle = String(o.bg);
+      imgs.forEach((_, i) => { const cell = cells[i]; if (cell) { roundRect(g, cell[0], cell[1], cell[2], cell[3], +o.r); g.fill(); } });
+      g.restore();
+    }
     imgs.forEach((im0, i) => { const cell = cells[i]; if (!cell) return; const [x, y, cw, ch] = cell, s = Math.max(cw / im0.width, ch / im0.height), w = im0.width * s, h = im0.height * s; g.save(); roundRect(g, x, y, cw, ch, +o.r); g.clip(); g.drawImage(resample(im0, w, h), x + (cw - w) / 2, y + (ch - h) / 2); g.restore(); });
     const f = (o.fmt as Fmt) || "jpeg";
-    return { image: await encode(c, f, num(o.q, 0.92), true, encFrom(o)), name: `collage.${extOf(f)}`, note: `${n} photo${n === 1 ? "" : "s"} · ${Math.round(W)} × ${Math.round(H)} px` };
+    return { image: await encode(c, f, num(o.q, 0.92), true, encFrom(o)), name: `collage.${extOf(f)}`, note: `${n} photo${n === 1 ? "" : "s"} · ${Math.round(W)} × ${Math.round(H)} px${extra}` };
   } }),
   raw({ slug: "contact-sheet", name: "Contact Sheet", desc: "Thumbnails of many images with file names, on one page or as a PDF", input: "files", accept: ACCEPT, opts: [
     nm("cols", "Columns", 5, 1, 12), nm("thumb", "Thumbnail size", 240, 60, 800, 1, "px"),
