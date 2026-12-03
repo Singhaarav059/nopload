@@ -269,9 +269,10 @@ export const TEXT_TOOLS: KitTool[] = [
   t({ slug: "join-lines", name: "Join Lines", desc: "Merge lines with a separator, or split text into lines", opts: [sel("mode", "Mode", [["join", "Join lines"], ["split", "Split into lines"]]), tx("sep", "Separator", ", ")], run: ({ text, o }) => o.mode === "split" ? text.split(String(o.sep) || ",").map((x) => x.trim()).join("\n") : lines(text).filter((x) => x.trim()).join(String(o.sep).replace(/\\n/g, "\n")) }),
   t({ slug: "word-frequency", name: "Word Frequency", desc: "How often each word appears", opts: [nm("min", "Shortest word", 1, 1, 20), tog("stop", "Skip common words", true)], run: ({ text, o }) => {
     const stop = new Set("the a an and or of to in on at for is it this that with as by be are was were from i you he she we they not but".split(" "));
-    const f = new Map<string, number>();
-    for (const w of words(text.toLowerCase())) if (w.length >= +o.min && !(o.stop && stop.has(w))) f.set(w, (f.get(w) ?? 0) + 1);
-    return { table: { head: ["Word", "Count", "Share"], rows: [...f].sort((a, b) => b[1] - a[1]).map(([w, n]) => [w, n, `${fmt((n / Math.max(1, words(text).length)) * 100, 1)}%`]) }, csv: true };
+    const f = new Map<string, number>(), all = words(text.toLowerCase());
+    for (const w of all) if (w.length >= +o.min && !(o.stop && stop.has(w))) f.set(w, (f.get(w) ?? 0) + 1);
+    const total = Math.max(1, all.length); // counted once, not once per distinct word
+    return { table: { head: ["Word", "Count", "Share"], rows: [...f].sort((a, b) => b[1] - a[1]).map(([w, n]) => [w, n, `${fmt((n / total) * 100, 1)}%`]) }, csv: true };
   } }),
   t({ slug: "text-repeater", name: "Text Repeater", desc: "Repeat text any number of times", sample: "Hello", opts: [nm("n", "Times", 5, 1, 10000), tx("sep", "Separator (\\n for new line)", "\\n")], run: ({ text, o }) => Array(Math.max(1, +o.n)).fill(text).join(String(o.sep).replace(/\\n/g, "\n")) }),
   fancyTool("fancy-text-generator", "Fancy Text Generator", "bold", "Copy-paste styled letters for bios and posts"),

@@ -1,6 +1,7 @@
 import { type KitTool, type Out, lines, fmt, sel, tog, nm, tx, ta, col } from "./types";
 import { diffHtml, caseOf, slug } from "./text";
 import { parseYaml, stringifyYaml } from "./lib/yaml";
+import { parseCsv } from "./lib/csv";
 import { md5, crc32, digest, hmac, b64url, fromB64url, utf8, b64, hex } from "./lib/hash";
 
 const d = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool, "input" | "live">>): KitTool =>
@@ -23,10 +24,22 @@ export const base32 = (b: Uint8Array) => { let bits = 0, val = 0, out = ""; for 
 export const unbase32 = (s: string) => { const c = s.toUpperCase().replace(/=+$|\s/g, ""); let bits = 0, val = 0; const out: number[] = []; for (const ch of c) { const i = B32.indexOf(ch); if (i < 0) throw new Error(`Not Base32: ${ch}`); val = (val << 5) | i; bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } } return new Uint8Array(out); };
 const MORSE: Record<string, string> = { A: ".-", B: "-...", C: "-.-.", D: "-..", E: ".", F: "..-.", G: "--.", H: "....", I: "..", J: ".---", K: "-.-", L: ".-..", M: "--", N: "-.", O: "---", P: ".--.", Q: "--.-", R: ".-.", S: "...", T: "-", U: "..-", V: "...-", W: ".--", X: "-..-", Y: "-.--", Z: "--..", 0: "-----", 1: ".----", 2: "..---", 3: "...--", 4: "....-", 5: ".....", 6: "-....", 7: "--...", 8: "---..", 9: "----.", ".": ".-.-.-", ",": "--..--", "?": "..--..", "'": ".----.", "!": "-.-.--", "/": "-..-.", "(": "-.--.", ")": "-.--.-", "&": ".-...", ":": "---...", ";": "-.-.-.", "=": "-...-", "+": ".-.-.", "-": "-....-", _: "..--.-", '"': ".-..-.", $: "...-..-", "@": ".--.-." };
 const ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+// HTML's named entities: Latin-1 (U+00A0 to U+00FF in order), Greek, then common typography and maths.
+const LATIN1 = "nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml".split(" ");
+const GREEK = "Alpha Beta Gamma Delta Epsilon Zeta Eta Theta Iota Kappa Lambda Mu Nu Xi Omicron Pi Rho _ Sigma Tau Upsilon Phi Chi Psi Omega".split(" ");
+const NAMED: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'",
+  ...Object.fromEntries(LATIN1.map((n, i) => [n, String.fromCharCode(160 + i)])),
+  ...Object.fromEntries(GREEK.flatMap((n, i) => (n === "_" ? [] /* U+03A2 is unassigned */ : [[n, String.fromCharCode(913 + i)], [n.toLowerCase(), String.fromCharCode(945 + i)]]))), sigmaf: "ς",
+  OElig: "Œ", oelig: "œ", Scaron: "Š", scaron: "š", Yuml: "Ÿ", fnof: "ƒ", circ: "ˆ", tilde: "˜", ensp: "\u2002", emsp: "\u2003", thinsp: "\u2009", zwnj: "\u200c", zwj: "\u200d", lrm: "\u200e", rlm: "\u200f",
+  ndash: "–", mdash: "—", lsquo: "‘", rsquo: "’", sbquo: "‚", ldquo: "“", rdquo: "”", bdquo: "„", dagger: "†", Dagger: "‡", bull: "•", hellip: "…", permil: "‰", prime: "′", Prime: "″", lsaquo: "‹", rsaquo: "›", oline: "‾", euro: "€", trade: "™",
+  larr: "←", uarr: "↑", rarr: "→", darr: "↓", harr: "↔", lArr: "⇐", rArr: "⇒", hArr: "⇔", forall: "∀", part: "∂", exist: "∃", empty: "∅", nabla: "∇", isin: "∈", notin: "∉", ni: "∋", prod: "∏", sum: "∑", minus: "−", lowast: "∗", radic: "√", prop: "∝", infin: "∞", ang: "∠", and: "∧", or: "∨", cap: "∩", cup: "∪", int: "∫", there4: "∴", sim: "∼", cong: "≅", asymp: "≈", ne: "≠", equiv: "≡", le: "≤", ge: "≥", sub: "⊂", sup: "⊃", sube: "⊆", supe: "⊇", oplus: "⊕", otimes: "⊗", perp: "⊥", sdot: "⋅", loz: "◊", spades: "♠", clubs: "♣", hearts: "♥", diams: "♦", check: "✓", star: "☆",
+};
 const decodeEntities = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (m, e: string) => {
-  if (e[0] === "#") return String.fromCodePoint(e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : +e.slice(1));
-  const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", copy: "©", reg: "®", trade: "™", hellip: "…", mdash: "—", ndash: "–", lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”", euro: "€", pound: "£", yen: "¥", cent: "¢", deg: "°", times: "×", divide: "÷", middot: "·", bull: "•", laquo: "«", raquo: "»", para: "¶", sect: "§" };
-  return named[e] ?? m;
+  if (e[0] !== "#") return NAMED[e] ?? m;
+  const n = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : +e.slice(1);
+  // As browsers do: 0, surrogates and anything past U+10FFFF become U+FFFD (fromCodePoint would throw).
+  return String.fromCodePoint(n === 0 || n > 0x10ffff || (n >= 0xd800 && n <= 0xdfff) ? 0xfffd : n);
 });
 
 // ---- formatters -----------------------------------------------------------
@@ -142,15 +155,18 @@ export function toTypeScript(v: unknown, name = "Root") {
       const ts = [...new Set(x.map((y) => typeOf(y, key.replace(/s$/, ""))))];
       return ts.length === 0 ? "unknown[]" : ts.length === 1 ? `${ts[0]}[]` : `(${ts.join(" | ")})[]`;
     }
-    if (typeof x === "object") { const n = pascal(key); iface(x as Record<string, unknown>, n); return n; }
+    if (typeof x === "object") return iface(x as Record<string, unknown>, pascal(key));
     return typeof x;
   };
-  const seen = new Set<string>();
-  const iface = (o: Record<string, unknown>, n: string) => {
-    if (seen.has(n)) return;
-    seen.add(n);
+  // Same key, different shape (user.address vs company.address): Address and Address2, not one shared name.
+  const bodies = new Map<string, string>();
+  const iface = (o: Record<string, unknown>, n: string): string => {
     const body = Object.entries(o).map(([k, x]) => `  ${/^[a-z_$][\w$]*$/i.test(k) ? k : JSON.stringify(k)}${x === null ? "?" : ""}: ${typeOf(x, k)};`).join("\n");
-    out.push(`export interface ${n} {\n${body}\n}`);
+    for (let i = 1; ; i++) {
+      const name = i > 1 ? `${n}${i}` : n, had = bodies.get(name);
+      if (had === body) return name;
+      if (had === undefined) { bodies.set(name, body); out.push(`export interface ${name} {\n${body}\n}`); return name; }
+    }
   };
   // An array at the top names its items RootItem, so "type Root = Root[]" can't happen.
   const top = typeOf(v, Array.isArray(v) ? `${name}Item` : name);
@@ -271,7 +287,18 @@ function parseUA(ua: string) {
 // ---- curl -------------------------------------------------------------------
 type Req = { method: string; url: string; headers: [string, string][]; body?: string };
 function parseCurl(cmd: string): Req {
-  const args = (cmd.replace(/\\\n/g, " ").match(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|\S+/g) ?? []).map((a) => a.replace(/^'([\s\S]*)'$/, "$1").replace(/^"([\s\S]*)"$/, "$1"));
+  // Split as a POSIX shell does: '…' is literal, "…" unescapes \" \\ \$ \`, and pieces join ('it'\''s' is it's).
+  const args: string[] = [];
+  let cur = "", has = false, q = "";
+  const src = cmd.replace(/\\\r?\n/g, " ");
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (q === "'") { if (c === "'") q = ""; else cur += c; }
+    else if (q === '"') { if (c === '"') q = ""; else if (c === "\\" && /["\\$`]/.test(src[i + 1] ?? "")) cur += src[++i]; else cur += c; }
+    else if (/\s/.test(c)) { if (has) args.push(cur); cur = ""; has = false; }
+    else { has = true; if (c === "'" || c === '"') q = c; else cur += c === "\\" && i + 1 < src.length ? src[++i] : c; }
+  }
+  if (has) args.push(cur);
   const r: Req = { method: "", url: "", headers: [] };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
@@ -326,7 +353,7 @@ const GITIGNORE: Record<string, string> = {
 // ---- mock data ------------------------------------------------------------
 const FIRST = "Aarav Ananya Liam Olivia Noah Emma Mateo Sofia Yuki Hana Arjun Priya Lucas Mia Omar Layla Kenji Aisha Leo Zara Ethan Chloe Ravi Meera Diego Lucia Ivan Elena Tariq Nora".split(" ");
 const LAST = "Singh Sharma Smith Garcia Kim Tanaka Müller Rossi Silva Khan Patel Nguyen Brown Lopez Ivanova Haddad Okafor Chen Wang Mehta Dubois Novak Jensen Costa".split(" ");
-const CITIES = "Mumbai Delhi Bengaluru Paris Berlin Tokyo Lagos São Paulo Toronto Sydney Madrid Seoul Cairo Dubai Austin Oslo".split(" ");
+const CITIES = "Mumbai,Delhi,Bengaluru,Paris,Berlin,Tokyo,Lagos,São Paulo,Toronto,Sydney,Madrid,Seoul,Cairo,Dubai,Austin,Oslo".split(","); // commas: "São Paulo" is one city
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const mockRow = (fields: string[], i: number) => {
   const f = pick(FIRST), l = pick(LAST);
@@ -340,7 +367,6 @@ const mockRow = (fields: string[], i: number) => {
 };
 const MOCK_FIELDS = "id,name,email,city,age,active";
 
-const csvParse = (s: string) => { const rows: string[][] = []; let row: string[] = [], cell = "", q = false; for (let i = 0; i < s.length; i++) { const c = s[i]; if (q) { if (c === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; } else if (c === '"') q = true; else if (c === ",") { row.push(cell); cell = ""; } else if (c === "\n" || c === "\r") { if (c === "\r" && s[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; } else cell += c; } if (cell || row.length) { row.push(cell); rows.push(row); } return rows; };
 const sqlVal = (v: unknown) => v === null || v === undefined || v === "" ? "NULL" : typeof v === "number" || (typeof v === "string" && /^-?(0|[1-9]\d*)(\.\d+)?$/.test(v)) /* "02134" keeps its leading zero as text */ ? String(v) : typeof v === "boolean" ? (v ? "TRUE" : "FALSE") : `'${String(typeof v === "object" ? JSON.stringify(v) : v).replace(/'/g, "''")}'`;
 const sqlId = (s: string) => /^[a-z_][a-z0-9_]*$/i.test(s) ? s : `"${s.replace(/"/g, '""')}"`;
 const inserts = (table: string, cols: string[], rows: unknown[][], batch: boolean) =>
@@ -409,7 +435,7 @@ export const DEV_TOOLS: KitTool[] = [
   d({ slug: "url-encoder", name: "URL Encoder", desc: "Percent-encode text for URLs", sample: "name=Ada Lovelace&city=São Paulo", opts: [sel("mode", "Encode as", [["component", "Component (encodeURIComponent)"], ["uri", "Whole URL (encodeURI)"]])], run: ({ text, o }) => (o.mode === "uri" ? encodeURI(text) : encodeURIComponent(text)) }),
   d({ slug: "url-decoder", name: "URL Decoder", desc: "Decode percent-encoded text", sample: "name%3DAda%20Lovelace%26city%3DS%C3%A3o%20Paulo", run: ({ text }) => { try { return decodeURIComponent(text.replace(/\+/g, " ")); } catch { return { error: "Malformed percent-encoding." }; } } }),
   d({ slug: "html-entities", name: "HTML Entity Encoder", desc: "Escape <, >, & and quotes; optionally every non-ASCII character", sample: `<a href="x">Café & co</a>`, opts: [tog("all", "Encode non-ASCII as numeric entities")], run: ({ text, o }) => { const s = text.replace(/[&<>"']/g, (c) => ENTITIES[c]); return o.all ? s.replace(/[^\x00-\x7f]/gu, (c) => `&#${c.codePointAt(0)};`) : s; } }),
-  d({ slug: "html-decode", name: "HTML Entity Decoder", desc: "Turn &amp;, &#39; and friends back into characters", sample: "&lt;p&gt;Caf&eacute; &amp; co &#8212; &#x1F600;&lt;/p&gt;", run: ({ text }) => decodeEntities(text.replace(/&eacute;/g, "é")) }),
+  d({ slug: "html-decode", name: "HTML Entity Decoder", desc: "Turn &amp;, &#39; and friends back into characters", sample: "&lt;p&gt;Caf&eacute; &amp; co &#8212; &#x1F600;&lt;/p&gt;", run: ({ text }) => decodeEntities(text) }),
   d({ slug: "hash-generator", name: "Hash Generator", desc: "MD5, SHA-1, SHA-256, SHA-384, SHA-512 and CRC32 of text", featured: true, sample: "hello world", run: async ({ text }) => { const b = utf8(text); return { table: { head: ["Algorithm", "Hash"], rows: [["MD5", md5(b)], ["SHA-1", await digest("SHA-1", b)], ["SHA-256", await digest("SHA-256", b)], ["SHA-384", await digest("SHA-384", b)], ["SHA-512", await digest("SHA-512", b)], ["CRC32", crc32(b)]] } }; } }),
   d({ slug: "hmac-generator", name: "HMAC Generator", desc: "HMAC-SHA256/384/512 of a message with a key", sample: "message", opts: [tx("key", "Key", "secret"), sel("alg", "Hash", ["SHA-256", "SHA-384", "SHA-512"]), sel("out", "Output", [["hex", "Hex"], ["b64", "Base64"]])], run: async ({ text, o }) => { const m = await hmac(String(o.alg) as "SHA-256", utf8(String(o.key)), utf8(text)); return o.out === "hex" ? hex(m) : b64(m); } }),
   d({ slug: "uuid-generator", name: "UUID Generator", desc: "Random v4 or time-ordered v7 UUIDs", input: "none", live: false, opts: [sel("v", "Version", [["4", "v4 (random)"], ["7", "v7 (time-ordered)"]]), nm("n", "How many", 10, 1, 1000), tog("upper", "Uppercase"), tog("nodash", "No dashes")], run: ({ o }) => Array.from({ length: +o.n || 1 }, () => {
@@ -435,7 +461,7 @@ export const DEV_TOOLS: KitTool[] = [
   d({ slug: "sql-minifier", name: "SQL Minifier", desc: "Strip comments and whitespace from SQL", sample: "-- top users\nSELECT id,\n       name\nFROM users\nWHERE active = 1; /* only active */", run: ({ text }) => { const keep: string[] = []; /* strings stay as written: "--" or extra spaces inside quotes aren't comments or whitespace */ const s = text.replace(/'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|\/\*[\s\S]*?\*\//g, (m) => /^['"]/.test(m) ? `\u0000${keep.push(m) - 1}\u0000` : " "); return s.replace(/\s+/g, " ").replace(/\s*([,()=<>;])\s*/g, "$1").trim().replace(/\u0000(\d+)\u0000/g, (_, i) => keep[+i]); } }),
   d({ slug: "sql-in-clause", name: "SQL IN Clause Builder", desc: "Turn a list into a quoted IN (…) clause", sample: "apple\nbanana\ncherry\n42", opts: [tx("col", "Column", "name"), tog("quote", "Quote values", true)], run: ({ text, o }) => { const v = lines(text).map((x) => x.trim()).filter(Boolean); return `${o.col} IN (${v.map((x) => (o.quote ? `'${x.replace(/'/g, "''")}'` : x)).join(", ")})`; } }),
   d({ slug: "csv-to-sql", name: "CSV to SQL", desc: "INSERT statements (and a CREATE TABLE) from CSV", sample: "id,name,city,joined\n1,Ada,London,2024-01-03\n2,Lin,Oslo,2025-07-21", opts: [tx("table", "Table", "people"), tog("create", "Add CREATE TABLE", true), tog("batch", "One multi-row INSERT", true)], run: ({ text, o }) => {
-    const [head, ...rows] = csvParse(text.trim());
+    const [head, ...rows] = parseCsv(text.trim(), ","); // a quote mid-cell (5" pipe) is a plain character
     const type = (i: number) => rows.every((r) => /^-?\d+$/.test(r[i] ?? "")) ? "INTEGER" : rows.every((r) => /^-?\d+(\.\d+)?$/.test(r[i] ?? "")) ? "NUMERIC" : rows.every((r) => /^\d{4}-\d{2}-\d{2}$/.test(r[i] ?? "")) ? "DATE" : "TEXT";
     const create = `CREATE TABLE ${sqlId(String(o.table))} (\n${head.map((h, i) => `  ${sqlId(h)} ${type(i)}`).join(",\n")}\n);\n\n`;
     return { text: (o.create ? create : "") + inserts(String(o.table), head, rows, !!o.batch), name: `${o.table}.sql` };

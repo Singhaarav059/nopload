@@ -11,6 +11,7 @@ export function guessDelimiter(s: string) {
 }
 
 export function parseCsv(s: string, delim?: string): string[][] {
+  s = s.replace(/^\ufeff/, ""); // Excel's UTF-8 BOM isn't part of the first header
   const d = delim || guessDelimiter(s);
   const rows: string[][] = [];
   let row: string[] = [], cell = "", q = false;
@@ -41,7 +42,7 @@ export type Table = { head: string[]; rows: string[][] };
 export function table(s: string, delim?: string, header = true): Table {
   const r = parseCsv(s.replace(/^﻿/, ""), delim);
   if (!r.length) return { head: [], rows: [] };
-  const w = Math.max(...r.map((x) => x.length));
+  const w = r.reduce((m, x) => Math.max(m, x.length), 0); // not Math.max(...r): that overflows the stack past ~120k rows
   const pad = (x: string[]) => Array.from({ length: w }, (_, i) => x[i] ?? "");
   if (!header) return { head: Array.from({ length: w }, (_, i) => `Column ${i + 1}`), rows: r.map(pad) };
   return { head: pad(r[0]).map((h, i) => h.trim() || `Column ${i + 1}`), rows: r.slice(1).map(pad) };
@@ -71,7 +72,7 @@ export function stats(nums: number[]) {
   const q = (p: number) => { const i = (n - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
   const freq = new Map<number, number>();
   for (const x of s) freq.set(x, (freq.get(x) ?? 0) + 1);
-  const top = Math.max(...freq.values());
+  let top = 0; for (const c of freq.values()) top = Math.max(top, c); // no spread: 120k+ values overflow the stack
   const mode = top > 1 ? [...freq].filter(([, c]) => c === top).map(([x]) => x) : [];
   return { n, sum, mean, min: s[0], max: s[n - 1], range: s[n - 1] - s[0], median: q(0.5), q1: q(0.25), q3: q(0.75), variance, sd: Math.sqrt(variance), psd: Math.sqrt(pvar), pvariance: pvar, mode, sorted: s, q };
 }

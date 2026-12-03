@@ -11,16 +11,23 @@ export function slugify(s: string) {
 
 function inline(src: string): string {
   const codes: string[] = [];
-  let s = src.replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(`<code>${esc(c)}</code>`) - 1}\u0000`);
+  // Code, tags and URLs are set aside so emphasis can't reach inside them (https://x.io/__init__).
+  const keep = (h: string) => `\u0000${codes.push(h) - 1}\u0000`;
+  let s = src.replace(/`([^`]+)`/g, (_, c) => keep(`<code>${esc(c)}</code>`));
   s = esc(s);
   s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;([^&]*)&quot;)?\)/g, (_, alt, url, title) =>
-    `<img src="${esc(safeUrl(url))}" alt="${alt}"${title ? ` title="${title}"` : ""}>`);
+    keep(`<img src="${esc(safeUrl(url))}" alt="${alt}"${title ? ` title="${title}"` : ""}>`));
   s = s.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;([^&]*)&quot;)?\)/g, (_, text, url, title) =>
-    `<a href="${esc(safeUrl(url))}"${title ? ` title="${title}"` : ""}>${text}</a>`);
-  s = s.replace(/&lt;(https?:\/\/[^\s&]+)&gt;/g, '<a href="$1">$1</a>');
-  s = s.replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, "<strong>$2</strong>");
-  s = s.replace(/(^|[^*\w])(\*|_)(?=\S)([\s\S]*?\S)\2(?![*\w])/g, "$1<em>$3</em>");
-  s = s.replace(/~~(?=\S)([\s\S]*?\S)~~/g, "<del>$1</del>");
+    `${keep(`<a href="${esc(safeUrl(url))}"${title ? ` title="${title}"` : ""}>`)}${text}</a>`);
+  s = s.replace(/&lt;(https?:\/\/[^\s&]+)&gt;/g, (_, u) => keep(`<a href="${u}">${u}</a>`));
+  s = s.replace(/https?:\/\/[^\s<\u0000]*[^\s<\u0000*.,;:!?)~]/g, keep);
+  // The spans can't contain their own delimiter, so an unclosed "**" or "_" fails fast
+  // instead of rescanning the rest of the paragraph (quadratic on long text).
+  s = s.replace(/\*\*(?=\S)((?:[^*]|\*(?!\*))*?\S)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/(^|[^\w])__(?=\S)((?:[^_]|_(?!_))*?\S)__(?!\w)/g, "$1<strong>$2</strong>"); // not inside words: snake__case
+  s = s.replace(/(^|[^*\w])\*(?=[^\s*])([^*]*?[^\s*])\*(?![*\w])/g, "$1<em>$2</em>");
+  s = s.replace(/(^|[^\w])_(?=[^\s_])([^_]*?[^\s_])_(?!\w)/g, "$1<em>$2</em>");
+  s = s.replace(/~~(?=\S)((?:[^~]|~(?!~))*?\S)~~/g, "<del>$1</del>");
   s = s.replace(/ {2,}\n/g, "<br>\n");
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => codes[+i]);
 }
@@ -31,6 +38,7 @@ export function markdownToHtml(md: string): string {
   let i = 0;
   const isBlank = (l: string) => /^\s*$/.test(l);
   const listRe = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+  const isTable = (j: number) => L[j].includes("|") && j + 1 < L.length && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(L[j + 1]);
   while (i < L.length) {
     const line = L[i];
     if (isBlank(line)) { i++; continue; }
@@ -58,7 +66,7 @@ export function markdownToHtml(md: string): string {
       continue;
     }
     // A table: a header row, then a |---| row.
-    if (line.includes("|") && i + 1 < L.length && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(L[i + 1])) {
+    if (isTable(i)) {
       const cells = (r: string) => r.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
       const aligns = cells(L[i + 1]).map((c) => (c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : c.startsWith(":") ? "left" : ""));
       const al = (j: number) => (aligns[j] ? ` style="text-align:${aligns[j]}"` : "");
@@ -73,9 +81,11 @@ export function markdownToHtml(md: string): string {
       const ordered = /\d/.test(line.match(listRe)![2]);
       const items: string[] = [];
       const base = line.match(listRe)![1].length;
+      // "- a" then "1. b" are two lists: an item of the other kind ends this one.
+      const same = (l?: string) => { const lm = l?.match(listRe); return !!lm && lm[1].length === base && /\d/.test(lm[2]) === ordered; };
       while (i < L.length) {
         const lm = L[i].match(listRe);
-        if (lm && lm[1].length === base) {
+        if (lm && same(L[i])) {
           const body = [lm[3]];
           i++;
           while (i < L.length && !isBlank(L[i]) && !(L[i].match(listRe)?.[1].length === base)) body.push(L[i++].replace(/^ {2,4}/, ""));
@@ -89,14 +99,14 @@ export function markdownToHtml(md: string): string {
           items.push(`<li>${task}${inline(first)}${rest ? markdownToHtml(rest) : ""}</li>`);
           continue;
         }
-        if (i < L.length && isBlank(L[i]) && L[i + 1]?.match(listRe)?.[1].length === base) { i++; continue; }
+        if (i < L.length && isBlank(L[i]) && same(L[i + 1])) { i++; continue; }
         break;
       }
       out.push(ordered ? `<ol>${items.join("")}</ol>` : `<ul>${items.join("")}</ul>`);
       continue;
     }
     const para: string[] = [];
-    while (i < L.length && !isBlank(L[i]) && !/^(#{1,6}\s|```|~~~|\s*>)/.test(L[i]) && !listRe.test(L[i])) para.push(L[i++]);
+    while (i < L.length && !isBlank(L[i]) && !/^(#{1,6}\s|```|~~~|\s*>)/.test(L[i]) && !listRe.test(L[i]) && !(para.length && isTable(i))) para.push(L[i++]); // a table may follow a paragraph line directly
     if (!para.length) para.push(L[i++]);
     out.push(`<p>${inline(para.join("\n"))}</p>`);
   }
