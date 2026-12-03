@@ -2658,6 +2658,12 @@ const d: { [K in DictKey]?: string } = {
   "res.redactUnderNone": "Pod ramkami nie było tekstu; to, co było tam widać, jest zamalowane w wyniku.",
   "tool.redact.q6": "Skąd mam wiedzieć, że tekst pod ramkami naprawdę zniknął?",
   "tool.redact.a6": "Przed zapisem liczone są znaki pod każdą ramką, a gotowy plik jest odczytywany ponownie w ten sam sposób. Jeśli zostanie choć jeden, strona jest odtwarzana jako obraz i sprawdzana ponownie; jeśli tekst nadal jest, nic nie zostaje zapisane. Wynik podaje, ile znaków usunięto i że nie został żaden.",
+  "res.runZero": "Policzone przez przeglądarkę podczas działania: wysłano 0 bajtów, bez kontaktu z innymi stronami.",
+  "res.runSent": "Policzone przez przeglądarkę podczas działania: wysłano {size}.",
+  "res.runNoSitesPage": "Policzone przez przeglądarkę podczas działania: bez kontaktu z innymi stronami.",
+  "res.runSitesPage": "Policzone przez przeglądarkę podczas działania: żądania do innych stron: {n}.",
+  "res.runOffsite": "Żądania do innych stron: {n}.",
+  "res.runOffline": "Urządzenie przez cały czas było offline.",
 };
 
 export default d;

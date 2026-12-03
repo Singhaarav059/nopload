@@ -2658,6 +2658,12 @@ const d: { [K in DictKey]?: string } = {
   "res.redactUnderNone": "No hi havia text sota els requadres; el que s’hi veia queda tapat al resultat.",
   "tool.redact.q6": "Com sé que el text sota els meus requadres ha desaparegut de debò?",
   "tool.redact.a6": "Abans de desar es compten els caràcters sota cada requadre i el fitxer final es torna a llegir igual. Si en queda un sol, aquella pàgina es refà com a imatge i es torna a llegir; si encara queda text, no es desa res. El resultat diu quants caràcters s’han tret i que no en queda cap.",
+  "res.runZero": "Comptat pel teu navegador mentre s’executava: 0 bytes pujats, cap altre lloc contactat.",
+  "res.runSent": "Comptat pel teu navegador mentre s’executava: {size} pujats.",
+  "res.runNoSitesPage": "Comptat pel teu navegador mentre s’executava: cap altre lloc contactat.",
+  "res.runSitesPage": "Comptat pel teu navegador mentre s’executava: peticions a altres llocs: {n}.",
+  "res.runOffsite": "Peticions a altres llocs: {n}.",
+  "res.runOffline": "El teu dispositiu ha estat sense connexió tota l’estona.",
 };
 
 export default d;

@@ -2658,6 +2658,12 @@ const d: { [K in DictKey]?: string } = {
   "res.redactUnderNone": "方框下没有文字；那里显示的内容在结果中已被涂盖。",
   "tool.redact.q6": "怎么知道方框下的文字真的没了？",
   "tool.redact.a6": "保存前会统计每个方框下的字符数，并用同样的方法重新读取完成的文件。只要还剩一个字符，该页就会改为图像重建并再次检查；如果仍有文字，就不保存任何文件。结果会告诉你删除了多少字符，并确认一个都没剩。",
+  "res.runZero": "运行期间由你的浏览器统计：上传 0 字节，未连接其他网站。",
+  "res.runSent": "运行期间由你的浏览器统计：上传了 {size}。",
+  "res.runNoSitesPage": "运行期间由你的浏览器统计：未连接其他网站。",
+  "res.runSitesPage": "运行期间由你的浏览器统计：对其他网站的请求：{n} 个。",
+  "res.runOffsite": "对其他网站的请求：{n} 个。",
+  "res.runOffline": "你的设备全程处于离线状态。",
 };
 
 export default d;

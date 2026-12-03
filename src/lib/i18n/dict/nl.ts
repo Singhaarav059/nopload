@@ -2658,6 +2658,12 @@ const d: { [K in DictKey]?: string } = {
   "res.redactUnderNone": "Er stond geen tekst onder de vakken; wat daar te zien was, is in het resultaat overgeschilderd.",
   "tool.redact.q6": "Hoe weet ik dat de tekst onder mijn vakken echt weg is?",
   "tool.redact.a6": "Voor het opslaan worden de tekens onder elk vak geteld en wordt het eindbestand op dezelfde manier opnieuw gelezen. Blijft er ook maar één over, dan wordt die pagina als afbeelding opnieuw opgebouwd en opnieuw gelezen; staat er dan nog tekst, dan wordt niets opgeslagen. Het resultaat zegt hoeveel tekens zijn verwijderd en dat er geen over is.",
+  "res.runZero": "Geteld door je browser terwijl het liep: 0 bytes geüpload, geen andere site benaderd.",
+  "res.runSent": "Geteld door je browser terwijl het liep: {size} geüpload.",
+  "res.runNoSitesPage": "Geteld door je browser terwijl het liep: geen andere site benaderd.",
+  "res.runSitesPage": "Geteld door je browser terwijl het liep: verzoeken aan andere sites: {n}.",
+  "res.runOffsite": "Verzoeken aan andere sites: {n}.",
+  "res.runOffline": "Je apparaat was de hele tijd offline.",
 };
 
 export default d;

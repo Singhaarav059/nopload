@@ -2658,6 +2658,12 @@ const d: { [K in DictKey]?: string } = {
   "res.redactUnderNone": "Aucun texte sous les cadres ; ce qui s’y voyait est recouvert dans le résultat.",
   "tool.redact.q6": "Comment savoir que le texte sous mes cadres a vraiment disparu ?",
   "tool.redact.a6": "Avant l’enregistrement, les caractères sous chaque cadre sont comptés, puis le fichier final est relu de la même façon. S’il en reste un seul, la page est refaite en image et relue ; s’il reste encore du texte, rien n’est enregistré. Le résultat indique combien de caractères ont été retirés et qu’il n’en reste aucun.",
+  "res.runZero": "Compté par votre navigateur pendant l’exécution : 0 octet envoyé, aucun autre site contacté.",
+  "res.runSent": "Compté par votre navigateur pendant l’exécution : {size} envoyés.",
+  "res.runNoSitesPage": "Compté par votre navigateur pendant l’exécution : aucun autre site contacté.",
+  "res.runSitesPage": "Compté par votre navigateur pendant l’exécution : requêtes vers d’autres sites : {n}.",
+  "res.runOffsite": "Requêtes vers d’autres sites : {n}.",
+  "res.runOffline": "Votre appareil était hors ligne tout du long.",
 };
 
 export default d;

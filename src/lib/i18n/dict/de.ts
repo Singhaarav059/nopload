@@ -2658,6 +2658,12 @@ const d: { [K in DictKey]?: string } = {
   "res.redactUnderNone": "Unter den Kästen lag kein Text; was dort zu sehen war, ist im Ergebnis übermalt.",
   "tool.redact.q6": "Woher weiß ich, dass der Text unter meinen Kästen wirklich weg ist?",
   "tool.redact.a6": "Vor dem Speichern werden die Zeichen unter jedem Kasten gezählt und die fertige Datei wird genauso erneut gelesen. Bleibt auch nur eines übrig, wird die Seite als Bild neu aufgebaut und erneut gelesen; bleibt dann noch Text, wird nichts gespeichert. Das Ergebnis nennt, wie viele Zeichen entfernt wurden und dass keines übrig ist.",
+  "res.runZero": "Von deinem Browser gezählt, während es lief: 0 Byte hochgeladen, keine andere Website kontaktiert.",
+  "res.runSent": "Von deinem Browser gezählt, während es lief: {size} hochgeladen.",
+  "res.runNoSitesPage": "Von deinem Browser gezählt, während es lief: keine andere Website kontaktiert.",
+  "res.runSitesPage": "Von deinem Browser gezählt, während es lief: Anfragen an andere Websites: {n}.",
+  "res.runOffsite": "Anfragen an andere Websites: {n}.",
+  "res.runOffline": "Dein Gerät war die ganze Zeit offline.",
 };
 
 export default d;

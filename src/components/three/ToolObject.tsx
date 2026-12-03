@@ -122,7 +122,8 @@ export function ToolObject({ tool, mode = "play", driver, duration = 3.2, classN
             offDrive();
             stage.dispose();
           };
-        });
+          // The object is decoration: if its code can't load (offline before it was ever fetched), the tool runs without it.
+        }).catch(() => {});
       },
       { rootMargin: "300px" },
     );

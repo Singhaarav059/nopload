@@ -27,6 +27,7 @@ import { markUnrestricted, PERMISSIONS, protectProblem } from "@/lib/pdf/passwor
 import { pageCount } from "@/lib/pdf/thumbs";
 import { reducedMotion } from "@/lib/paper";
 import { defaultOptions, LIGHT_OFFICE, LIMITS, toolById, type ToolId } from "@/lib/tools";
+import { measure, type RunEgress } from "@/lib/egress";
 
 type Stage = "select" | "work" | "busy" | "done";
 type Caps = { chrome: boolean; libreoffice: boolean };
@@ -98,6 +99,8 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   const openedWithFiles = useRef(items.length > 0);
   const [progress, setProgress] = useState<{ value: number; label?: string }>({ value: 0 });
   const [outputs, setOutputs] = useState<Output[]>([]);
+  // What left the device while the last job ran (src/lib/egress.ts), shown with its result.
+  const [runEgress, setRunEgress] = useState<RunEgress | null>(null);
   const [error, setError] = useState<Problem | null>(null);
   const [pages, setPages] = useState<PageItem[]>([]);
   // The pages as the files list them, for the board's Reset.
@@ -329,6 +332,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     const track: Track = (i, state) => ticket === run.current && setFileStates((list) => list.map((s, k) => (k === i ? state : s)));
     setStage("busy");
     const began = performance.now();
+    const measured = measure();
     try {
       const made = await job((done, total) => ticket === run.current && setProgress((p) => ({ ...p, value: total ? Math.min(1, done / total) : 0 })), controller.signal, track);
       const out = tool.id === "protect" || tool.id === "unlock" ? made : await markUnrestricted(files, made);
@@ -342,6 +346,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         if (ticket !== run.current) return;
       }
       setOutputs(out);
+      setRunEgress(measured());
       setStage("done");
     } catch (e) {
       if (ticket === run.current) fail(e);
@@ -491,7 +496,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   if (view === "done") {
     return outputs[0]?.print
       ? <PrintResults outputs={outputs} onReset={reset} />
-      : <Results tool={tool} outputs={outputs} onReset={reset} />;
+      : <Results tool={tool} outputs={outputs} onReset={reset} egress={runEgress} />;
   }
 
   const errorBox = error && <ErrorBox problem={error} toolId={tool.id} />;

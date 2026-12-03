@@ -17,6 +17,7 @@ import { Blocks } from "./AnswerBlocks";
 import { TOOLS, type Tool, type ToolId } from "@/lib/tools";
 import { reducedMotion } from "@/lib/paper";
 import { gsap } from "gsap";
+import type { RunEgress } from "@/lib/egress";
 
 const NEXT: ToolId[] = ["compress", "merge", "split", "pageNumbers", "watermark", "protect", "sign", "organize", "rotate", "pdfToWord", "ocr", "edit"];
 
@@ -37,7 +38,7 @@ async function zipAll(outputs: Output[]) {
   return zipBlob(outputs.map((o) => ({ name: o.name, blob: o.blob, level: /\.(md|txt|csv|html?|json|xml|svg)$/i.test(o.name) ? 6 : 0 })));
 }
 
-export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Output[]; onReset: () => void }) {
+export function Results({ tool, outputs, onReset, egress }: { tool: Tool; outputs: Output[]; onReset: () => void; egress?: RunEgress | null }) {
   const { t, href, locale } = useI18n();
   const [zipping, setZipping] = useState(false);
   // The files are too large together for one ZIP.
@@ -224,6 +225,16 @@ export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Outpu
         {tool.runtime === "browser" && !cloud ? <ShieldCheck size={14} strokeWidth={1.75} /> : <Server size={14} strokeWidth={1.75} />}
         {cloud ? t("ws.processedServerAi") : tool.runtime === "browser" ? t("ws.processedLocally") : t("ws.processedServer")}
       </p>
+      {/* Not a claim: what your browser counted while this ran (src/lib/egress.ts). Uploads need the service worker. */}
+      {egress && (
+        <p className="tabular mt-1 text-[13px] text-muted" data-run-egress data-sent={egress.sent} data-offsite={egress.offsite} data-offline={egress.offline || undefined}>
+          {egress.worker
+            ? egress.sent === 0 && egress.offsite === 0 ? t("res.runZero") : t("res.runSent", { size: humanSize(egress.sent) })
+            : egress.offsite === 0 ? t("res.runNoSitesPage") : t("res.runSitesPage", { n: egress.offsite })}
+          {egress.worker && egress.offsite > 0 && ` ${t("res.runOffsite", { n: egress.offsite })}`}
+          {egress.offline && ` ${t("res.runOffline")}`}
+        </p>
+      )}
 
       {pdfs.length === 1 && outputs.length === 1 && (
         <div data-sheet className="mt-6 flex justify-center">

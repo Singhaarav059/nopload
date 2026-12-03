@@ -2658,6 +2658,12 @@ const d: { [K in DictKey]?: string } = {
   "res.redactUnderNone": "Não havia texto sob as caixas; o que se via lá fica tapado no resultado.",
   "tool.redact.q6": "Como sei que o texto sob as minhas caixas desapareceu mesmo?",
   "tool.redact.a6": "Antes de guardar, contam-se os caracteres sob cada caixa e o ficheiro final é lido de novo da mesma forma. Se restar um que seja, essa página é refeita como imagem e lida de novo; se ainda restar texto, nada é guardado. O resultado diz quantos caracteres foram removidos e que não resta nenhum.",
+  "res.runZero": "Contado pelo seu navegador enquanto corria: 0 bytes enviados, nenhum outro site contactado.",
+  "res.runSent": "Contado pelo seu navegador enquanto corria: {size} enviados.",
+  "res.runNoSitesPage": "Contado pelo seu navegador enquanto corria: nenhum outro site contactado.",
+  "res.runSitesPage": "Contado pelo seu navegador enquanto corria: pedidos a outros sites: {n}.",
+  "res.runOffsite": "Pedidos a outros sites: {n}.",
+  "res.runOffline": "O seu dispositivo esteve offline o tempo todo.",
 };
 
 export default d;

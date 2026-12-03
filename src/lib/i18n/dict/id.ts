@@ -2658,6 +2658,12 @@ const d: { [K in DictKey]?: string } = {
   "res.redactUnderNone": "Tidak ada teks di bawah kotak; yang terlihat di sana tertutup di hasil.",
   "tool.redact.q6": "Bagaimana saya tahu teks di bawah kotak benar-benar hilang?",
   "tool.redact.a6": "Sebelum disimpan, karakter di bawah setiap kotak dihitung, lalu file jadi dibaca ulang dengan cara yang sama. Jika masih ada satu saja, halaman itu dibuat ulang sebagai gambar dan dibaca lagi; jika teks masih ada, tidak ada yang disimpan. Hasil menyebutkan berapa karakter yang dihapus dan bahwa tidak ada yang tersisa.",
+  "res.runZero": "Dihitung browser Anda selama berjalan: 0 byte diunggah, tidak ada situs lain yang dihubungi.",
+  "res.runSent": "Dihitung browser Anda selama berjalan: {size} diunggah.",
+  "res.runNoSitesPage": "Dihitung browser Anda selama berjalan: tidak ada situs lain yang dihubungi.",
+  "res.runSitesPage": "Dihitung browser Anda selama berjalan: permintaan ke situs lain: {n}.",
+  "res.runOffsite": "Permintaan ke situs lain: {n}.",
+  "res.runOffline": "Perangkat Anda offline sepanjang waktu.",
 };
 
 export default d;

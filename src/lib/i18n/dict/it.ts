@@ -2658,6 +2658,12 @@ const d: { [K in DictKey]?: string } = {
   "res.redactUnderNone": "Sotto i riquadri non c’era testo; ciò che si vedeva è coperto nel risultato.",
   "tool.redact.q6": "Come so che il testo sotto i miei riquadri è davvero sparito?",
   "tool.redact.a6": "Prima di salvare si contano i caratteri sotto ogni riquadro e il file finito viene riletto allo stesso modo. Se ne resta anche uno, la pagina viene rifatta come immagine e riletta; se resta ancora testo, non viene salvato nulla. Il risultato dice quanti caratteri sono stati tolti e che non ne resta nessuno.",
+  "res.runZero": "Contato dal tuo browser durante l’esecuzione: 0 byte caricati, nessun altro sito contattato.",
+  "res.runSent": "Contato dal tuo browser durante l’esecuzione: {size} caricati.",
+  "res.runNoSitesPage": "Contato dal tuo browser durante l’esecuzione: nessun altro sito contattato.",
+  "res.runSitesPage": "Contato dal tuo browser durante l’esecuzione: richieste ad altri siti: {n}.",
+  "res.runOffsite": "Richieste ad altri siti: {n}.",
+  "res.runOffline": "Il tuo dispositivo è rimasto offline per tutto il tempo.",
 };
 
 export default d;

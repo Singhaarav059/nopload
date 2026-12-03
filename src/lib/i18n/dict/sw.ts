@@ -2658,6 +2658,12 @@ const d: { [K in DictKey]?: string } = {
   "res.redactUnderNone": "Hakukuwa na maandishi chini ya visanduku; kilichoonekana hapo kimefunikwa kwenye matokeo.",
   "tool.redact.q6": "Nitajuaje kwamba maandishi chini ya visanduku vyangu yametoweka kweli?",
   "tool.redact.a6": "Kabla ya kuhifadhi, herufi chini ya kila kisanduku huhesabiwa, kisha faili iliyokamilika husomwa upya kwa njia ileile. Ikibaki hata moja, ukurasa huo hujengwa upya kama picha na kusomwa tena; maandishi yakibaki bado, hakuna kinachohifadhiwa. Matokeo yanaeleza herufi ngapi zimeondolewa na kwamba hakuna iliyobaki.",
+  "res.runZero": "Imehesabiwa na kivinjari chako wakati ikiendeshwa: baiti 0 zimepakiwa, hakuna tovuti nyingine iliyowasiliana.",
+  "res.runSent": "Imehesabiwa na kivinjari chako wakati ikiendeshwa: {size} zimepakiwa.",
+  "res.runNoSitesPage": "Imehesabiwa na kivinjari chako wakati ikiendeshwa: hakuna tovuti nyingine iliyowasiliana.",
+  "res.runSitesPage": "Imehesabiwa na kivinjari chako wakati ikiendeshwa: maombi kwa tovuti nyingine: {n}.",
+  "res.runOffsite": "Maombi kwa tovuti nyingine: {n}.",
+  "res.runOffline": "Kifaa chako kilikuwa nje ya mtandao muda wote.",
 };
 
 export default d;

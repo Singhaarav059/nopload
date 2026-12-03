@@ -2658,6 +2658,12 @@ const d: { [K in DictKey]?: string } = {
   "res.redactUnderNone": "Kutuların altında metin yoktu; orada görünen sonuçta üstü boyandı.",
   "tool.redact.q6": "Kutularımın altındaki metnin gerçekten gittiğini nasıl bilirim?",
   "tool.redact.a6": "Kaydetmeden önce her kutunun altındaki karakterler sayılır ve bitmiş dosya aynı şekilde yeniden okunur. Tek bir karakter bile kalırsa o sayfa resim olarak yeniden oluşturulup tekrar okunur; metin hâlâ kalıyorsa hiçbir şey kaydedilmez. Sonuç, kaç karakterin kaldırıldığını ve hiçbirinin kalmadığını söyler.",
+  "res.runZero": "Çalışırken tarayıcınız saydı: 0 bayt yüklendi, başka siteye bağlanılmadı.",
+  "res.runSent": "Çalışırken tarayıcınız saydı: {size} yüklendi.",
+  "res.runNoSitesPage": "Çalışırken tarayıcınız saydı: başka siteye bağlanılmadı.",
+  "res.runSitesPage": "Çalışırken tarayıcınız saydı: başka sitelere istek: {n}.",
+  "res.runOffsite": "Başka sitelere istek: {n}.",
+  "res.runOffline": "Cihazınız baştan sona çevrimdışıydı.",
 };
 
 export default d;

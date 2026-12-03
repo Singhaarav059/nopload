@@ -2745,6 +2745,12 @@ const en = {
   "res.redactUnderNone": "No text sat under the boxes; what showed there is painted over in the result.",
   "tool.redact.q6": "How do I know the text under my boxes is really gone?",
   "tool.redact.a6": "Before saving, the characters under every box are counted, and the finished file is read again the same way. If even one is left, that page is rebuilt as an image and read again; if text still remains, nothing is saved. The result tells you how many characters were removed and that none are left.",
+  "res.runZero": "Counted by your browser while this ran: 0 bytes uploaded, no other site contacted.",
+  "res.runSent": "Counted by your browser while this ran: {size} uploaded.",
+  "res.runNoSitesPage": "Counted by your browser while this ran: no other site contacted.",
+  "res.runSitesPage": "Counted by your browser while this ran: requests to other sites: {n}.",
+  "res.runOffsite": "Requests to other sites: {n}.",
+  "res.runOffline": "Your device was offline the whole time.",
 };
 
 export default en;

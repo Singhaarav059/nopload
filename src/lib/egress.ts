@@ -104,3 +104,21 @@ export function subscribe(listener: () => void) {
 
 export const snapshot = () => state;
 export const serverSnapshot = () => EMPTY;
+
+// What left the device during one job, for its result: the counts when it
+// ends against the counts when it began, and whether the device was offline
+// throughout (then nothing could have left, whatever ran).
+export type RunEgress = Egress & { offline: boolean };
+export function measure(): () => RunEgress {
+  start();
+  const from = state;
+  const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+  const wasOffline = offline();
+  return () => ({
+    sent: state.sent - from.sent,
+    offsite: state.offsite - from.offsite,
+    blocked: state.blocked - from.blocked,
+    worker: state.worker,
+    offline: wasOffline && offline(),
+  });
+}

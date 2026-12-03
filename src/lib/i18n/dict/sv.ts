@@ -2658,6 +2658,12 @@ const d: { [K in DictKey]?: string } = {
   "res.redactUnderNone": "Ingen text låg under rutorna; det som syntes där är övermålat i resultatet.",
   "tool.redact.q6": "Hur vet jag att texten under mina rutor verkligen är borta?",
   "tool.redact.a6": "Innan du sparar räknas tecknen under varje ruta, och den färdiga filen läses igen på samma sätt. Finns ens ett kvar byggs sidan om som bild och läses igen; finns det fortfarande text sparas ingenting. Resultatet visar hur många tecken som togs bort och att inget finns kvar.",
+  "res.runZero": "Räknat av din webbläsare medan det kördes: 0 byte uppladdat, ingen annan webbplats kontaktad.",
+  "res.runSent": "Räknat av din webbläsare medan det kördes: {size} uppladdat.",
+  "res.runNoSitesPage": "Räknat av din webbläsare medan det kördes: ingen annan webbplats kontaktad.",
+  "res.runSitesPage": "Räknat av din webbläsare medan det kördes: förfrågningar till andra webbplatser: {n}.",
+  "res.runOffsite": "Förfrågningar till andra webbplatser: {n}.",
+  "res.runOffline": "Din enhet var offline hela tiden.",
 };
 
 export default d;

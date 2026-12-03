@@ -2658,6 +2658,12 @@ const d: { [K in DictKey]?: string } = {
   "res.redactUnderNone": "Không có văn bản dưới các ô; phần hiển thị ở đó đã bị tô kín trong kết quả.",
   "tool.redact.q6": "Làm sao biết văn bản dưới các ô thật sự đã mất?",
   "tool.redact.a6": "Trước khi lưu, các ký tự dưới mỗi ô được đếm, rồi tệp hoàn chỉnh được đọc lại theo cùng cách. Nếu còn dù chỉ một ký tự, trang đó được dựng lại thành ảnh và đọc lại; nếu vẫn còn chữ thì không lưu gì cả. Kết quả cho biết đã xóa bao nhiêu ký tự và không còn ký tự nào.",
+  "res.runZero": "Trình duyệt của bạn đếm trong lúc chạy: tải lên 0 byte, không liên hệ trang nào khác.",
+  "res.runSent": "Trình duyệt của bạn đếm trong lúc chạy: tải lên {size}.",
+  "res.runNoSitesPage": "Trình duyệt của bạn đếm trong lúc chạy: không liên hệ trang nào khác.",
+  "res.runSitesPage": "Trình duyệt của bạn đếm trong lúc chạy: yêu cầu tới trang khác: {n}.",
+  "res.runOffsite": "Yêu cầu tới trang khác: {n}.",
+  "res.runOffline": "Thiết bị của bạn ngoại tuyến suốt thời gian đó.",
 };
 
 export default d;
