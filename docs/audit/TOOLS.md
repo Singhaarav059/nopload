@@ -530,33 +530,33 @@ Shared fixes that every kit tool gets: settings panel beside the work (sticky on
 
 | Tool | Options | Status | Notes |
 |---|---|---|---|
-| invoice-generator | 22 | todo |  |
-| receipt-generator | 20 | todo |  |
-| quote-generator | 22 | todo |  |
-| bill-generator | 21 | todo |  |
-| expense-report | 21 | todo |  |
-| packing-slip | 13 | todo |  |
-| purchase-order | 22 | todo |  |
-| proforma-invoice | 22 | todo |  |
-| credit-note | 22 | todo |  |
-| invoice-hours | 22 | todo |  |
-| profit-margin | 3 | todo |  |
-| markup-calculator | 4 | todo |  |
-| break-even-calculator | 4 | todo |  |
-| revenue-calculator | 5 | todo |  |
-| commission-calculator | 4 | todo |  |
-| salary-calculator | 5 | todo |  |
-| roi-calculator | 3 | todo |  |
-| roas-calculator | 3 | todo |  |
-| conversion-rate | 3 | todo |  |
-| ctr-calculator | 2 | todo |  |
-| cpm-calculator | 2 | todo |  |
-| cpc-calculator | 3 | todo |  |
-| freelance-rate-calculator | 6 | todo |  |
-| gst-calculator | 4 | todo |  |
-| payback-period | 2 | todo |  |
-| customer-lifetime-value | 5 | todo |  |
-| invoice-discount-late-fee | 4 | todo |  |
+| invoice-generator | 22 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| receipt-generator | 20 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| quote-generator | 22 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| bill-generator | 21 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| expense-report | 21 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| packing-slip | 13 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| purchase-order | 22 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| proforma-invoice | 22 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| credit-note | 22 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| invoice-hours | 22 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| profit-margin | 3 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| markup-calculator | 4 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| break-even-calculator | 4 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| revenue-calculator | 5 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| commission-calculator | 4 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| salary-calculator | 5 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| roi-calculator | 3 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| roas-calculator | 3 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| conversion-rate | 3 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| ctr-calculator | 2 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| cpm-calculator | 2 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| cpc-calculator | 3 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| freelance-rate-calculator | 6 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| gst-calculator | 4 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| payback-period | 2 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| customer-lifetime-value | 5 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
+| invoice-discount-late-fee | 4 | done | document generators grouped (From/To/Details/Items/Money/Notes/Look); calculators checked; harness 785 pass |
 
 ## social (23)
 

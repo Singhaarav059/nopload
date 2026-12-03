@@ -162,9 +162,12 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
 
 const docTool = (slugName: string, name: string, desc: string, kind: string, featured = false): KitTool => {
   const k = KINDS[kind];
+  // Headings over the settings, in the order they appear on the paper.
+  const G: Record<string, string> = { from_name: "From", from_addr: "From", to_name: k.partyLabel, to_addr: k.partyLabel, num: "Details", date: "Details", due: "Details", items: "Items", notes: "Notes and payment", pay: "Notes and payment", logo: "Look", accent: "Look", size: "Look", sign: "Look", footer: "Look" };
+  const grouped = (list: Opt[]) => { let last = "Details"; return list.map((x) => { const g = G[x.key] ?? (["cur", "tax", "gst", "taxName", "disc", "ship"].includes(x.key) ? "Money" : last); last = g; return { ...x, group: g } as Opt; }); };
   return b({
     slug: slugName, name, desc, featured, live: true,
-    opts: [
+    opts: grouped([
       tx("from_name", "Your business", "Studio Nine"), ta("from_addr", "Your address, tax ID, contact", "12 MG Road, Bengaluru 560001\nGSTIN 29ABCDE1234F1Z5 · hello@studionine.in", 2),
       tx("to_name", k.partyLabel, "Acme Traders Pvt Ltd"), ta("to_addr", `${k.partyLabel} address`, "44 Park Street, Kolkata 700016", 2),
       tx("num", k.numLabel, `${k.prefix}${String(42).padStart(4, "0")}`), { key: "date", label: "Date", type: "date", default: today() },
@@ -174,7 +177,7 @@ const docTool = (slugName: string, name: string, desc: string, kind: string, fea
       ...(k.prices ? [curOpt, nm("tax", "Tax rate", kind === "receipt" ? 5 : 18, 0, 100, 0.5, "%"), tog("gst", "Split tax into CGST + SGST", kind !== "receipt"), tx("taxName", "Tax name", "GST"), nm("disc", "Discount", 0, 0, 100, 0.5, "%"), nm("ship", "Shipping", 0, 0), tog("words", "Amount in words", true)] : []),
       ta("notes", "Notes", k.note, 2), ...(k.prices && !k.paid ? [ta("pay", "Payment details", "Bank: HDFC Bank · A/C 50100123456789 · IFSC HDFC0001234 · UPI studionine@hdfcbank", 2)] : []),
       pic("logo", "Logo (PNG or JPEG)"), col("accent", "Accent colour", "#6b4eff"), sel("size", "Paper", [["a4", "A4"], ["letter", "US Letter"], ["legal", "US Legal"]]), tog("sign", "Signature line", !!k.signature), tx("footer", "Footer", "Made privately with Nopload"),
-    ],
+    ]),
     run: async ({ o }) => { const r = await documentPdf(k, o); return { pdf: r.blob, name: `${String(o.num || kind).replace(/[^\w.-]+/g, "_")}.pdf`, note: k.prices ? `Total ${moneyOf(r.total, o.cur)}` : undefined }; },
   });
 };
