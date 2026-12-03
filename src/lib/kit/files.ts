@@ -1,4 +1,4 @@
-import { type KitTool, fmt, sel, tog, nm, tx, bytes, own, num } from "./types";
+import { type KitTool, type Out, fmt, sel, tog, nm, tx, ta, bytes, own, num } from "./types";
 import { md5, crc32, crc32Update, crc32Hex, hex } from "./lib/hash";
 import { chart } from "./lib/chart";
 
@@ -230,19 +230,28 @@ export const FILE_TOOLS: KitTool[] = [
       ] : []),
     ] };
   } }),
-  f({ slug: "hex-viewer", name: "Hex Viewer", desc: "See any file's raw bytes as hex and ASCII", input: "file", opts: [nm("from", "Start at byte", 0, 0), nm("len", "Bytes to show", 4096, 16, 262144)], run: async ({ files, o }) => { const b = new Uint8Array(await files[0].slice(+o.from, +o.from + +o.len).arrayBuffer()); return { parts: [{ stats: [["File size", bytes(files[0].size)], ["Showing", `${fmt(+o.from, 0)}–${fmt(+o.from + b.length, 0)}`], ["Type", sniff(new Uint8Array(await files[0].slice(0, 65536).arrayBuffer()), files[0].name).type]] }, { text: hexDump(b, 0, b.length).replace(/^([0-9a-f]{8})/gm, (m) => (parseInt(m, 16) + +o.from).toString(16).padStart(8, "0")) }] }; } }),
-  f({ slug: "file-checksum", name: "File Checksum Calculator", desc: "MD5, SHA-1, SHA-256, SHA-512 and CRC32 for many files at once", run: async ({ files, progress }) => {
+  f({ slug: "hex-viewer", name: "Hex Viewer", desc: "See any file's raw bytes as hex and ASCII", input: "file", opts: [nm("from", "Start at byte", 0, 0), nm("len", "Bytes to show", 4096, 16, 262144)], run: async ({ files, o }) => { if (+o.from >= files[0].size && files[0].size) return { error: `The file is ${fmt(files[0].size, 0)} bytes; start below that.` }; const b = new Uint8Array(await files[0].slice(+o.from, +o.from + +o.len).arrayBuffer()); return { parts: [{ stats: [["File size", bytes(files[0].size)], ["Showing", `${fmt(+o.from, 0)}–${fmt(+o.from + b.length, 0)}`], ["Type", sniff(new Uint8Array(await files[0].slice(0, 65536).arrayBuffer()), files[0].name).type]] }, { text: hexDump(b, 0, b.length).replace(/^([0-9a-f]{8})/gm, (m) => (parseInt(m, 16) + +o.from).toString(16).padStart(8, "0")) }] }; } }),
+  f({ slug: "file-checksum", name: "File Checksum Calculator", desc: "MD5, SHA-1, SHA-256, SHA-512 and CRC32 for many files at once, and check a file against the checksum you were given", opts: [{ ...ta("expect", "Expected checksum (optional)", "", 2), help: "Paste the hash from the download page; it is checked against every file." }, sel("sums", "Checksum file to save", [["3", "SHA256SUMS"], ["4", "SHA512SUMS"], ["2", "SHA1SUMS"], ["1", "MD5SUMS"]]), tog("upper", "Upper-case letters")], run: async ({ files, o, progress }) => {
     const rows: string[][] = []; let i = 0;
-    for (const x of files) { const b = new Uint8Array(await x.arrayBuffer()); const sha = async (al: string) => hex(new Uint8Array(await crypto.subtle.digest(al, b as BufferSource))); rows.push([x.name, md5(b), await sha("SHA-1"), await sha("SHA-256"), crc32(b)]); progress(++i / files.length); }
-    const sums = rows.map((r) => `${r[3]}  ${r[0]}`).join("\n");
-    return { parts: [{ table: { head: ["File", "MD5", "SHA-1", "SHA-256", "CRC32"], rows } }, { text: sums, name: "SHA256SUMS" }] };
+    for (const x of files) { const b = new Uint8Array(await x.arrayBuffer()); const sha = async (al: string) => hex(new Uint8Array(await crypto.subtle.digest(al, b as BufferSource))); rows.push([x.name, md5(b), await sha("SHA-1"), await sha("SHA-256"), await sha("SHA-512"), crc32(b)]); progress(++i / files.length); }
+    const up = (v: string) => (o.upper ? v.toUpperCase() : v), col = +o.sums || 3, label = ["", "MD5", "SHA1", "SHA256", "SHA512"][col];
+    const shown = rows.map((r) => [r[0], ...r.slice(1).map(up)]);
+    const want = String(o.expect ?? "").trim().toLowerCase().replace(/^[a-z0-9-]+[:=]\s*/, "").replace(/\s.*$/, "");
+    const check: Out[] = [];
+    if (want) {
+      const hits = rows.flatMap((r) => r.slice(1).map((h, k) => (h.toLowerCase() === want ? `${r[0]} (${["MD5", "SHA-1", "SHA-256", "SHA-512", "CRC32"][k]})` : ""))).filter(Boolean);
+      check.push({ stats: [["Matches the expected checksum", hits.length ? `Yes ✓ ${hits.join(", ")}` : "No ✗ none of the files has this checksum"], ["Expected", want.slice(0, 40) + (want.length > 40 ? "…" : "")]] });
+    }
+    return { parts: [...check, { table: { head: ["File", "MD5", "SHA-1", "SHA-256", "SHA-512", "CRC32"], rows: shown }, csv: true }, { text: rows.map((r) => `${up(r[col])}  ${r[0]}`).join("\n"), name: `${label}SUMS` }] };
   } }),
-  f({ slug: "file-splitter", name: "File Splitter", desc: "Split a big file into parts (for email or upload limits)", input: "file", live: false, opts: [nm("mb", "Part size", 10, 0.1, 4000, 0.1, "MB")], run: async ({ files, o, progress }) => {
-    const x = files[0], size = Math.max(1024, Math.round(+o.mb * 1024 * 1024)), n = Math.ceil(x.size / size);
+  f({ slug: "file-splitter", name: "File Splitter", desc: "Split a big file into parts by size or into a set number of parts, for email or upload limits", input: "file", live: false, opts: [sel("by", "Split", [["size", "Into parts of a size"], ["count", "Into a number of parts"]]), { ...own(sel("mb", "Part size", [["8", "8 MB (Outlook)"], ["20", "20 MB (Gmail)"], ["25", "25 MB"], ["100", "100 MB"], ["2000", "2 GB"]]), { kind: "number", min: 0.1, max: 4000, step: "any", unit: "MB", default: "10" }), when: { key: "by", is: ["size"] } }, { ...nm("n", "Number of parts", 3, 2, 2000), when: { key: "by", is: ["count"] } }, tog("sums", "Add a SHA-256 checksum file", true)], run: async ({ files, o, progress }) => {
+    const x = files[0], size = o.by === "count" ? Math.max(1, Math.ceil(x.size / Math.max(2, num(o.n, 3)))) : Math.max(1024, Math.round(num(o.mb, 10) * 1024 * 1024)), n = Math.ceil(x.size / size);
     if (n > 2000) return { error: "That would make over 2,000 parts; choose a bigger part size." };
-    const out = [];
+    if (n < 2) return { files: [{ name: x.name, blob: x }], note: `The file is ${bytes(x.size)}: already smaller than one part, so there's nothing to split.` };
+    const out: { name: string; blob: Blob }[] = [];
     for (let i = 0; i < n; i++) { out.push({ name: `${x.name}.${String(i + 1).padStart(3, "0")}`, blob: x.slice(i * size, (i + 1) * size) }); progress((i + 1) / n); }
-    return { files: out, note: `${n} parts. Join them with the File Joiner, or: cat ${x.name}.* > ${x.name}` };
+    if (o.sums && x.size <= 1024 * 1024 * 1024) { const h = await sha256(new Uint8Array(await x.arrayBuffer())); out.push({ name: `${x.name}.sha256`, blob: new Blob([`${h}  ${x.name}\n`], { type: "text/plain" }) }); }
+    return { files: out, zip: `${x.name}-parts.zip`, note: `${n} parts of up to ${bytes(size)}. Join them with File Joiner, or: cat ${x.name}.0* > ${x.name}` };
   } }),
   f({ slug: "file-joiner", name: "File Joiner", desc: "Join split parts (.001, .002… or any order) back into one file", live: false, opts: [tx("name", "Output name (empty = guess)", "")], run: async ({ files, o }) => {
     if (!files.length) return { error: "Add the parts." };

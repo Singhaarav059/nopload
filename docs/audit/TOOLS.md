@@ -412,21 +412,21 @@ Shared fixes that every kit tool gets: settings panel beside the work (sticky on
 
 | Tool | Options | Status | Notes |
 |---|---|---|---|
-| folder-inspector | custom: folder | todo |  |
-| file-inspector | 0 | todo |  |
-| file-type-detector | 0 | todo |  |
-| zip-creator | 2 | todo |  |
-| zip-extractor | 1 | todo |  |
-| zip-viewer | 0 | todo |  |
-| file-size-analyzer | 0 | todo |  |
-| batch-file-renamer | 7 | todo |  |
-| duplicate-file-finder | 0 | todo |  |
-| compare-two-files | 1 | todo |  |
-| hex-viewer | 2 | todo |  |
-| file-checksum | 0 | todo |  |
-| file-splitter | 1 | todo |  |
-| file-joiner | 1 | todo |  |
-| text-encoding-converter | 3 | todo |  |
+| folder-inspector | custom: folder | done | checksum verify + SHA-512 + SUMS choice, splitter by count + sha256 file, hex bounds; harness 149 clean |
+| file-inspector | 0 | done | checksum verify + SHA-512 + SUMS choice, splitter by count + sha256 file, hex bounds; harness 149 clean |
+| file-type-detector | 0 | done | checksum verify + SHA-512 + SUMS choice, splitter by count + sha256 file, hex bounds; harness 149 clean |
+| zip-creator | 2 | done | checksum verify + SHA-512 + SUMS choice, splitter by count + sha256 file, hex bounds; harness 149 clean |
+| zip-extractor | 1 | done | checksum verify + SHA-512 + SUMS choice, splitter by count + sha256 file, hex bounds; harness 149 clean |
+| zip-viewer | 0 | done | checksum verify + SHA-512 + SUMS choice, splitter by count + sha256 file, hex bounds; harness 149 clean |
+| file-size-analyzer | 0 | done | checksum verify + SHA-512 + SUMS choice, splitter by count + sha256 file, hex bounds; harness 149 clean |
+| batch-file-renamer | 7 | done | checksum verify + SHA-512 + SUMS choice, splitter by count + sha256 file, hex bounds; harness 149 clean |
+| duplicate-file-finder | 0 | done | checksum verify + SHA-512 + SUMS choice, splitter by count + sha256 file, hex bounds; harness 149 clean |
+| compare-two-files | 1 | done | checksum verify + SHA-512 + SUMS choice, splitter by count + sha256 file, hex bounds; harness 149 clean |
+| hex-viewer | 2 | done | checksum verify + SHA-512 + SUMS choice, splitter by count + sha256 file, hex bounds; harness 149 clean |
+| file-checksum | 0 | done | checksum verify + SHA-512 + SUMS choice, splitter by count + sha256 file, hex bounds; harness 149 clean |
+| file-splitter | 1 | done | checksum verify + SHA-512 + SUMS choice, splitter by count + sha256 file, hex bounds; harness 149 clean |
+| file-joiner | 1 | done | checksum verify + SHA-512 + SUMS choice, splitter by count + sha256 file, hex bounds; harness 149 clean |
+| text-encoding-converter | 3 | done | checksum verify + SHA-512 + SUMS choice, splitter by count + sha256 file, hex bounds; harness 149 clean |
 
 ## utilities (93)
 
