@@ -1076,6 +1076,7 @@ const d: { [K in DictKey]?: string } = {
   "res.doneTitlePlural": "Faili zako ziko tayari",
   "res.download": "Pakua",
   "res.downloadAll": "Pakua zote (ZIP)",
+  "res.zipTooLarge": "Faili hizi kwa pamoja ni kubwa mno kwa ZIP moja (zaidi ya GB 4 au faili 65,535). Zipakue moja moja kutoka kwenye orodha iliyo hapa chini.",
   "res.copy": "Nakili",
   "res.copied": "Imenakiliwa",
   "res.summaryTitle": "Muhtasari wako uko tayari",

@@ -236,6 +236,8 @@ export function Options({ opts, o, setO, slug = "" }: { opts: Opt[]; o: Vals; se
   // Selects whose Custom… was picked: the field stays while a value is typed or
   // cleared, even when it passes a choice ("1" on the way to "12", "" = Detect).
   const [picked, setPicked] = useState<Record<string, boolean>>({});
+  // Image options: the last file picked wasn't a PNG or JPEG within the size.
+  const [pickError, setPickError] = useState<Record<string, boolean>>({});
   return (
     <div className="card grid gap-x-5 gap-y-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
       {opts.map((x) => {
@@ -262,6 +264,35 @@ export function Options({ opts, o, setO, slug = "" }: { opts: Opt[]; o: Vals; se
                 </span>
               </span>
               <input id={id} type="range" min={x.min} max={x.max} step={x.step ?? 1} value={Number(v)} onChange={(e) => set(x.key, +e.target.value)} className="h-10 accent-(--brand)" />
+            </div>
+          );
+        }
+        if (x.type === "image") {
+          const max = x.maxBytes ?? 4 * 1024 * 1024;
+          return (
+            <div key={x.key} className="grid gap-1.5 text-[13px] font-medium text-muted">
+              <label htmlFor={id}>{x.label}</label>
+              <span className="flex items-center gap-2">
+                {v ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={String(v)} alt="" className="h-10 max-w-24 rounded border border-line bg-surface object-contain" />
+                    <button type="button" className="btn btn-quiet btn-sm" onClick={() => set(x.key, "")}>Remove</button>
+                  </>
+                ) : null}
+                <input id={id} type="file" accept="image/png,image/jpeg" className="min-w-0 flex-1 text-[13px]"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!f) return;
+                    if (f.size > max || !/^image\/(png|jpeg)$/.test(f.type)) { setPickError((p) => ({ ...p, [x.key]: true })); return; }
+                    setPickError((p) => ({ ...p, [x.key]: false }));
+                    const r = new FileReader();
+                    r.onload = () => set(x.key, String(r.result));
+                    r.readAsDataURL(f);
+                  }} />
+              </span>
+              {pickError[x.key] && <span role="alert" className="text-[12px] font-normal text-danger">A PNG or JPEG of at most {Math.round(max / 1048576)} MB.</span>}
             </div>
           );
         }
@@ -512,11 +543,16 @@ function PdfOut({ blob, name, note }: { blob: Blob; name: string; note?: string 
 }
 
 function FilesOut({ files, zip, note }: { files: { name: string; blob: Blob }[]; zip?: string; note?: string }) {
+  const [zipError, setZipError] = useState(false);
   const zipAll = async () => {
-    const { zipSync } = await import("fflate");
-    const entries: Record<string, Uint8Array> = {};
-    for (const f of files) entries[f.name] = new Uint8Array(await f.blob.arrayBuffer());
-    save(new Blob([zipSync(entries, { level: 0 }) as BlobPart], { type: "application/zip" }), zip ?? "files.zip");
+    const { zipBlob, ZipTooLargeError } = await import("@/lib/zipstream");
+    setZipError(false);
+    try {
+      save(await zipBlob(files), zip ?? "files.zip");
+    } catch (e) {
+      if (!(e instanceof ZipTooLargeError)) throw e;
+      setZipError(true);
+    }
   };
   const images = files.filter((f) => f.blob.type.startsWith("image/")).slice(0, 60);
   return (
@@ -525,6 +561,7 @@ function FilesOut({ files, zip, note }: { files: { name: string; blob: Blob }[];
         {files.length > 1 && <button type="button" className="btn btn-primary btn-sm" onClick={zipAll}><Download size={14} /> All as ZIP</button>}
         <span className="text-[13px] text-muted tabular">{files.length} file{files.length === 1 ? "" : "s"} · {bytes(files.reduce((a, f) => a + f.blob.size, 0))}{note ? ` · ${note}` : ""}</span>
       </div>
+      {zipError && <p role="alert" className="text-[13px] text-danger">A ZIP can hold up to 4 GB and 65,535 files: download these one by one.</p>}
       {images.length > 0 && (
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-8">
           {images.map((f) => <Thumb key={f.name} f={f} />)}

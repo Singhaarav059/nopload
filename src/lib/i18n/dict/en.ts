@@ -1857,6 +1857,7 @@ const en = {
   "res.doneTitlePlural": "Your files are ready",
   "res.download": "Download",
   "res.downloadAll": "Download all (ZIP)",
+  "res.zipTooLarge": "These files are too large together for one ZIP (over 4 GB or 65,535 files). Download them one by one from the list below.",
   "res.copy": "Copy",
   "res.copied": "Copied",
   "res.summaryTitle": "Your summary is ready",

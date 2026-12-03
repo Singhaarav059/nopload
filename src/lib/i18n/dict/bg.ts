@@ -1076,6 +1076,7 @@ const d: { [K in DictKey]?: string } = {
   "res.doneTitlePlural": "Файловете ви са готови",
   "res.download": "Изтегли",
   "res.downloadAll": "Изтегли всички (ZIP)",
+  "res.zipTooLarge": "Тези файлове заедно са твърде големи за един ZIP (над 4 GB или 65 535 файла). Изтеглете ги един по един от списъка по-долу.",
   "res.copy": "Копирай",
   "res.copied": "Копирано",
   "res.summaryTitle": "Резюмето ви е готово",

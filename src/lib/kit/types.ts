@@ -26,7 +26,9 @@ export type Opt =
   | { key: string; label: string; type: "toggle"; default: boolean; when?: When }
   | { key: string; label: string; type: "color"; default: string; when?: When }
   | { key: string; label: string; type: "date"; default: string; when?: When }
-  | { key: string; label: string; type: "datetime"; default: string; when?: When };
+  | { key: string; label: string; type: "datetime"; default: string; when?: When }
+  // A picture (PNG or JPEG) chosen from a file, kept as a data URL; "" = none.
+  | { key: string; label: string; type: "image"; default: string; maxBytes?: number; when?: When };
 
 // A select's own value: a number from min to max, or text (a size "1080x1350",
 // a ratio "4:5", a delimiter) the tool parses as it parses its choices.
@@ -147,4 +149,5 @@ export const wide = (o: Opt, typedMin: number | undefined, typedMax: number | un
 export const tx = (key: string, label: string, def = "", placeholder?: string): Opt => ({ key, label, type: "text", default: def, placeholder });
 export const ta = (key: string, label: string, def = "", rows = 4): Opt => ({ key, label, type: "textarea", default: def, rows });
 export const col = (key: string, label: string, def: string): Opt => ({ key, label, type: "color", default: def });
+export const pic = (key: string, label: string, maxBytes = 4 * 1024 * 1024): Opt => ({ key, label, type: "image", default: "", maxBytes });
 export const blobText = (s: string, type = "text/plain") => new Blob([s], { type: `${type};charset=utf-8` });

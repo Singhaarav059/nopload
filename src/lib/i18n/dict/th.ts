@@ -488,6 +488,7 @@ const d: { [K in DictKey]?: string } = {
   "res.doneTitlePlural": "ไฟล์ของคุณพร้อมแล้ว",
   "res.download": "ดาวน์โหลด",
   "res.downloadAll": "ดาวน์โหลดทั้งหมด (ZIP)",
+  "res.zipTooLarge": "ไฟล์เหล่านี้รวมกันใหญ่เกินกว่าจะใส่ใน ZIP เดียว (เกิน 4 GB หรือ 65,535 ไฟล์) ดาวน์โหลดทีละไฟล์จากรายการด้านล่าง",
   "res.copy": "คัดลอก",
   "res.copied": "คัดลอกแล้ว",
   "res.summaryTitle": "สรุปของคุณพร้อมแล้ว",

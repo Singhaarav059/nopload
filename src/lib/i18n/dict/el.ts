@@ -1076,6 +1076,7 @@ const d: { [K in DictKey]?: string } = {
   "res.doneTitlePlural": "Τα αρχεία σας είναι έτοιμα",
   "res.download": "Λήψη",
   "res.downloadAll": "Λήψη όλων (ZIP)",
+  "res.zipTooLarge": "Αυτά τα αρχεία μαζί είναι πολύ μεγάλα για ένα ZIP (πάνω από 4 GB ή 65.535 αρχεία). Κατεβάστε τα ένα ένα από τη λίστα παρακάτω.",
   "res.copy": "Αντιγραφή",
   "res.copied": "Αντιγράφηκε",
   "res.summaryTitle": "Η σύνοψή σας είναι έτοιμη",

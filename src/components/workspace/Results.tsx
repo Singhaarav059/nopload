@@ -29,23 +29,16 @@ function save(blob: Blob, name: string) {
 }
 
 async function zipAll(outputs: Output[]) {
-  const { zipSync } = await import("fflate");
-  const used = new Set<string>();
-  const entries: Record<string, [Uint8Array, { level: 0 | 6 }]> = {};
-  for (const o of outputs) {
-    let name = o.name;
-    for (let k = 2; used.has(name); k++) name = o.name.replace(/(\.[^.]+)$/, `-${k}$1`);
-    used.add(name);
-    // Text (Markdown, CSV, HTML) is deflated; PDFs and pictures are compressed already and are stored.
-    const text = /\.(md|txt|csv|html?|json|xml|svg)$/i.test(name);
-    entries[name] = [new Uint8Array(await o.blob.arrayBuffer()), { level: text ? 6 : 0 }];
-  }
-  return new Blob([zipSync(entries) as BlobPart], { type: "application/zip" });
+  const { zipBlob } = await import("@/lib/zipstream");
+  // Text (Markdown, CSV, HTML) is deflated; PDFs and pictures are compressed already and are stored.
+  return zipBlob(outputs.map((o) => ({ name: o.name, blob: o.blob, level: /\.(md|txt|csv|html?|json|xml|svg)$/i.test(o.name) ? 6 : 0 })));
 }
 
 export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Output[]; onReset: () => void }) {
   const { t, href } = useI18n();
   const [zipping, setZipping] = useState(false);
+  // The files are too large together for one ZIP.
+  const [zipTooLarge, setZipTooLarge] = useState(false);
   const pdfs = outputs.filter((o) => o.name.toLowerCase().endsWith(".pdf"));
   const first = outputs[0];
   // Summaries are read on the page; downloading is the user's choice.
@@ -207,9 +200,14 @@ export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Outpu
         ) : (
           <button className="btn btn-primary btn-lg" disabled={zipping} onClick={async () => {
             setZipping(true);
+            setZipTooLarge(false);
             try {
               save(await zipAll(outputs), `${tool.slug}-${outputs.length}-files.zip`);
               setDrops((n) => n + 1);
+            } catch (e) {
+              const { ZipTooLargeError } = await import("@/lib/zipstream");
+              if (!(e instanceof ZipTooLargeError)) throw e;
+              setZipTooLarge(true);
             } finally {
               setZipping(false);
             }
@@ -219,6 +217,7 @@ export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Outpu
         )}
         <button className="btn btn-quiet btn-lg" onClick={onReset}><RefreshCw size={18} /> {t("res.startOver")}</button>
       </div>
+      {zipTooLarge && <p role="alert" className="mx-auto mt-3 max-w-[520px] text-[14px] text-danger">{t("res.zipTooLarge")}</p>}
 
       {outputs.length > 1 && !summary && (
         <ul className="mx-auto mt-6 max-h-[320px] max-w-[520px] divide-y divide-line overflow-auto rounded-xl border border-line bg-surface text-start">

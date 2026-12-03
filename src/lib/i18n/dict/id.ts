@@ -1076,6 +1076,7 @@ const d: { [K in DictKey]?: string } = {
   "res.doneTitlePlural": "File Anda sudah siap",
   "res.download": "Unduh",
   "res.downloadAll": "Unduh semua (ZIP)",
+  "res.zipTooLarge": "File-file ini terlalu besar untuk satu ZIP (lebih dari 4 GB atau 65.535 file). Unduh satu per satu dari daftar di bawah.",
   "res.copy": "Salin",
   "res.copied": "Disalin",
   "res.summaryTitle": "Ringkasan Anda sudah siap",

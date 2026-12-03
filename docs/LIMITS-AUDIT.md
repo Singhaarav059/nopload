@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 48, Kept 2, Left 23, Not added (no new dependencies in this change) 4, Partly 4, — 56; C Already open 1, Done 129, Left 13, Not added (no new dependencies in this change) 13, Partly 43, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 49, Kept 2, Left 22, Not added (no new dependencies in this change) 4, Partly 4, — 56; C Already open 1, Done 132, Left 9, Not added (no new dependencies in this change) 13, Partly 44, — 115.
 
 ## What changed for every tool
 
@@ -283,7 +283,7 @@ thumbnails) does **not** go through `fitScale`.
 
 | Tool / area | file:line | Limit as the user sees it | Why it exists (your best reading of the code) | Verdict | Suggested fix | Status |
 |---|---|---|---|---|---|---|
-| "Download all" ZIP | src/components/workspace/Results.tsx:31-41 | The ZIP is built **in memory** with `zipSync` (store-only). Batches near or over 2–4 GB fail (ArrayBuffer / no ZIP64), with no streaming. | Simplicity. | RELAX | Use fflate's streaming `Zip` + `ZipPassThrough`. With `showSaveFilePicker` (Chromium), pipe into `createWritable()`; elsewhere keep `zipSync`, but warn above `memoryBudget()`. | Left: streaming to disk needs the File System Access API and a fallback |
+| "Download all" ZIP | src/components/workspace/Results.tsx:31-41 | The ZIP is built **in memory** with `zipSync` (store-only). Batches near or over 2–4 GB fail (ArrayBuffer / no ZIP64), with no streaming. | Simplicity. | RELAX | Use fflate's streaming `Zip` + `ZipPassThrough`. With `showSaveFilePicker` (Chromium), pipe into `createWritable()`; elsewhere keep `zipSync`, but warn above `memoryBudget()`. | Done: built with fflate's streaming Zip from each file's stream into a list of Blobs (no single array); over 4 GB or 65,535 files is refused with a message, as there is no ZIP64 |
 | ZIP | src/components/workspace/Results.tsx:41 | `level: 0` means no compression (fine for PDF/JPG), but Markdown, TXT and DOCX batches stay big. | Speed; PDFs are already compressed. | RELAX | `level: /\.(md\|txt\|csv\|json\|html)$/.test(name) ? 6 : 0` per entry. | Done: text files deflated, PDFs/images stored |
 | Share target | public/manifest.webmanifest:28 | Sharing to Nopload from another app accepts PDF, images and DOCX only. PPTX, XLSX, ODT and HTML cannot be shared in, even though tools accept them. | The list was not extended. | REMOVE | Add the pptx/xlsx/odt/ods/odp/csv/html MIME types and extensions to `share_target.params.files[0].accept`. | Done: Office, OpenDocument, RTF, CSV and HTML added |
 | Service worker | public/sw.js:28 | Only the last 60 visited pages are kept offline. | Cache size. | KEEP | Tool code and vendor assets are cached separately and unbounded; this only affects page HTML. | — |
@@ -333,7 +333,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | every `nm()` option | KitWorkspace.tsx:249 | Spinner stops at `max`, field shows invalid styling past it, so users believe they are capped | `max` passed straight to the input | RELAX | Drop `max` from the DOM for non-semantic number fields (keep it as a "recommended" hint text), or keep it and say "up to N recommended" (S3) | Done: S3 |
 | any tool returning `table` | KitWorkspace.tsx:326 | Only the first 2,000 rows are drawn; header still says "N rows" with no hint | DOM size | RELAX | Keep the 2,000-row render cap but add "showing first 2,000 of N; CSV has all" and a "Show more" button like CsvStudio | Partly: the header now says the first 2,000 are shown and Copy/CSV have all; no Show more yet |
 | any tool returning `files` | KitWorkspace.tsx:446 | Only the first 60 image thumbnails are previewed | Memory / object URLs | KEEP | Fine as is (list below still shows all); maybe add "+N more" text | — |
-| any tool returning `files` | KitWorkspace.tsx:444 | "All as ZIP" builds the whole zip in memory with `zipSync` (level 0) | Simplicity | RELAX | Use fflate's streaming `Zip` + `ZipPassThrough` into a Blob array so multi-GB results zip without one giant Uint8Array. Also: duplicate names overwrite each other in `entries` (bug) | Left: needs per-tool code beyond the shared option changes |
+| any tool returning `files` | KitWorkspace.tsx:444 | "All as ZIP" builds the whole zip in memory with `zipSync` (level 0) | Simplicity | RELAX | Use fflate's streaming `Zip` + `ZipPassThrough` into a Blob array so multi-GB results zip without one giant Uint8Array. Also: duplicate names overwrite each other in `entries` (bug) | Done: All as ZIP streams through lib/zipstream.ts (no single array); over 4 GB or 65,535 files gives a message |
 | any `text` output | KitWorkspace.tsx:385 | Result textarea grows to 22 rows max | Layout | KEEP | Resizable already | — |
 | single-file tools | KitWorkspace.tsx:77, 172 | Extra dropped files are silently ignored (`slice(0, 1)`) | `input: "file"` | KEEP | Maybe a one-line notice "only the first file is used" | — |
 | Drop Anything handoff | DropAnything.tsx:32 | Text files ≥ 4 MB are not pre-loaded into text tools (they open empty) | Avoid freezing the textarea | RELAX | Raise to ~20 MB, or still hand off and show a "large text, loading…" notice; textarea handles 10–20 MB | Done: text up to 20 MB is handed over |
@@ -559,7 +559,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 
 | Tool | file:line | Limit as the user sees it | Why | Verdict | Suggested fix | Status |
 |---|---|---|---|---|---|---|
-| zip-creator | files.ts:124-129 | Whole archive built in memory with `zipSync`; fails around 2 GB total; no ZIP64 (>4 GB / >65,535 entries); folder structure flattened; no password | fflate sync API | RELAX (stream with fflate `Zip`, keep `webkitRelativePath` paths) / NEEDS-DEPENDENCY (password + ZIP64: `@zip.js/zip.js`) | | Left: needs per-tool code beyond the shared option changes |
+| zip-creator | files.ts:124-129 | Whole archive built in memory with `zipSync`; fails around 2 GB total; no ZIP64 (>4 GB / >65,535 entries); folder structure flattened; no password | fflate sync API | RELAX (stream with fflate `Zip`, keep `webkitRelativePath` paths) / NEEDS-DEPENDENCY (password + ZIP64: `@zip.js/zip.js`) | | Partly: streamed (no single array, up to 4 GB and 65,535 files, with a message past that); folder paths kept for files picked from a folder; no password (needs a dependency) |
 | zip-extractor | files.ts:136 | Password-protected ZIPs refused | fflate has no decryption | NEEDS-DEPENDENCY | `@zip.js/zip.js` (ZipCrypto + AES) | Not added (no new dependencies in this change) |
 | zip-extractor / zip-viewer | files.ts:133-145 | Whole ZIP read into memory | fflate sync | RELAX | `unzip` streaming per entry; zip-viewer already lists without inflating | Left: needs per-tool code beyond the shared option changes |
 | zip-viewer | files.ts:143 | "Possible zip bomb" warning at >200× and >1 GB | Safety note | KEEP | informational | — |
@@ -567,7 +567,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | file-type-detector / sniff | files.ts:27, 123 | Reads first 64 KB / 4,000 chars | speed | KEEP | correct design | — |
 | file-inspector | files.ts:118 | SHA-256 shown as first 16 hex chars | width | RELAX | Full hash on hover or a copy button | Done: the whole SHA-256 |
 | batch-file-renamer | files.ts:152 | start 0–1e6, digits 1–8 (soft); case list | hint | KEEP | soft | — |
-| compare-two-files | files.ts:179 | Both files loaded fully; >~2 GB fails; only "first difference" offset | arrayBuffer | RELAX | Compare in 8 MB slices; list first N differing ranges | Left: needs per-tool code beyond the shared option changes |
+| compare-two-files | files.ts:179 | Both files loaded fully; >~2 GB fails; only "first difference" offset | arrayBuffer | RELAX | Compare in 8 MB slices; list first N differing ranges | Done: read in 8 MB slices (any size); every differing range listed (Differing ranges to list, 50 by default); CRC32 always, SHA-256 for files up to 512 MB |
 | hex-viewer | files.ts:184 | Shows 16–262,144 bytes (soft) | DOM text size | KEEP | soft; paging buttons would help | — |
 | file-checksum / file-hash | files.ts:186-188, security.ts:171 | Whole file in memory; >~2 GB fails (`crypto.subtle.digest` is one-shot) | WebCrypto has no streaming hash | NEEDS-DEPENDENCY | `hash-wasm` (streaming MD5/SHA-1/SHA-2/CRC32 over `file.stream()`) | Not added (no new dependencies in this change) |
 | file-splitter | files.ts:191-193 | Part size 0.1–4000 MB (soft); refuses > 2,000 parts | Guard against tiny parts | RELAX | Raise to 10,000 (parts are zero-copy `Blob.slice`); the result list is the only cost | Done: the field no longer stops at max (S3) |
@@ -621,7 +621,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | docTool currency | business.ts:8-9 | 9 currencies | preset | RELAX | Custom… (code + symbol text) | Done: Custom… any code or symbol, printed before the amount |
 | docTool paper | business.ts:147 | A4 / US Letter | preset | RELAX | Add A5, Legal | Done: US Legal added |
 | docTool tax | business.ts:145 | One tax rate for the whole document (0–100 %, soft); CGST/SGST split only | simple model | RELAX | Optional per-line tax column (`desc | qty | price | tax%`) | Done: the field no longer stops at max (S3) |
-| docTool | business.ts | No logo image | scope | RELAX | Add a logo file input (pdf-lib embedPng/Jpg) | Left: needs per-tool code beyond the shared option changes |
+| docTool | business.ts | No logo image | scope | RELAX | Add a logo file input (pdf-lib embedPng/Jpg) | Done: Logo (PNG or JPEG, up to 4 MB), top left at up to 160 × 48 pt; the business name goes under it |
 | calculators currency | business.ts:156 | ₹ $ € £ None | preset | RELAX | Custom… | Done: Custom… any symbol or code |
 | gst-calculator rate | business.ts:183 | 5/12/18/28/3/0.25 % | Indian GST slabs | RELAX | Custom… rate (also covers the 2025 slab changes and cess) | Done: Custom… on the select (S2) |
 | markup-calculator margin | business.ts:171 | 0–99 % (soft) | 100 % divides by zero | KEEP | Semantic: must stay < 100 | — |

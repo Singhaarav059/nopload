@@ -7,7 +7,7 @@
 //   node tests/e2e/options.mjs [chromium] [firefox] [webkit]
 //
 // BASE_URL and CHROME_PATH work as in tests/e2e.mjs.
-import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream } from "pdf-lib";
+import { PDFArray, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from "pdf-lib";
 import { readFileSync } from "node:fs";
 import { open, pick, suite } from "./kit.mjs";
 
@@ -241,6 +241,41 @@ await suite(async ({ browser, test }) => {
     });
     if (a[0] !== 0 || a[1] !== 255) throw new Error(`alpha magenta ${a[0]}, white ${a[1]}`);
     return "magenta cleared, white kept";
+  });
+
+  await test("kit: an invoice carries a chosen logo", async () => {
+    await open(page, "/en/invoice-generator");
+    const png = await page.evaluate(async () => {
+      const c = new OffscreenCanvas(120, 40), x = c.getContext("2d");
+      x.fillStyle = "#e11d48"; x.fillRect(0, 0, 120, 40);
+      return [...new Uint8Array(await (await c.convertToBlob({ type: "image/png" })).arrayBuffer())];
+    });
+    await page.locator("#opt-logo").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: Buffer.from(png) });
+    await page.getByRole("button", { name: "Remove", exact: true }).waitFor({ timeout: 10000 });
+    await page.waitForTimeout(800);
+    const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }), page.getByRole("button", { name: "Download PDF" }).click()]);
+    const doc = await PDFDocument.load(readFileSync(await dl.path()));
+    const xo = doc.getPage(0).node.Resources()?.lookup(PDFName.of("XObject"));
+    const n = xo ? xo.keys().length : 0;
+    if (n !== 1) throw new Error(`${n} images on the page`);
+    return "logo on page 1";
+  });
+
+  await test("kit: Compare Two Files lists every range that differs", async () => {
+    await open(page, "/en/compare-two-files");
+    const a = Buffer.alloc(9 * 1024 * 1024, 7), b = Buffer.from(a);
+    // One range in the first 8 MB slice, one across the slice boundary, and a longer second file.
+    b[10] = b[11] = b[12] = 1;
+    for (let i = 8 * 1024 * 1024 - 2; i < 8 * 1024 * 1024 + 2; i++) b[i] = 1;
+    const longer = Buffer.concat([b, Buffer.from([1, 2, 3])]);
+    await page.locator("input[type=file]").first().setInputFiles([{ name: "a.bin", mimeType: "application/octet-stream", buffer: a }, { name: "b.bin", mimeType: "application/octet-stream", buffer: longer }]);
+    const run = page.getByRole("button", { name: "Run", exact: true });
+    if (await run.isVisible().catch(() => false)) await run.click();
+    await page.getByRole("cell", { name: "10 (0xa)", exact: true }).waitFor({ timeout: 30000 });
+    const rows = await page.locator("main table tbody tr").allInnerTexts();
+    const want = ["10 (0xa)\t12 (0xc)\t3", "8,388,606 (0x7ffffe)\t8,388,609 (0x800001)\t4", "9,437,184 (0x900000)\t9,437,186 (0x900002)\t3"];
+    if (rows.join("|") !== want.join("|")) throw new Error(rows.join(" | "));
+    return "3 ranges, across the slice boundary too";
   });
 
   await ctx.close();

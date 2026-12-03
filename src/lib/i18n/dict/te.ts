@@ -1692,6 +1692,7 @@ const d: { [K in DictKey]?: string } = {
   "res.doneTitlePlural": "మీ ఫైల్‌లు సిద్ధంగా ఉన్నాయి",
   "res.download": "డౌన్‌లోడ్",
   "res.downloadAll": "అన్నీ డౌన్‌లోడ్ చేయండి (ZIP)",
+  "res.zipTooLarge": "ఈ ఫైళ్లు కలిపి ఒక ZIP కి చాలా పెద్దవి (4 GB లేదా 65,535 ఫైళ్లకు మించి). కింది జాబితా నుండి ఒక్కొక్కటిగా డౌన్‌లోడ్ చేయండి.",
   "res.copy": "కాపీ",
   "res.copied": "కాపీ అయింది",
   "res.summaryTitle": "మీ సారాంశం సిద్ధంగా ఉంది",

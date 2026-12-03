@@ -1076,6 +1076,7 @@ const d: { [K in DictKey]?: string } = {
   "res.doneTitlePlural": "Dosyalarınız hazır",
   "res.download": "İndir",
   "res.downloadAll": "Tümünü indir (ZIP)",
+  "res.zipTooLarge": "Bu dosyalar birlikte tek bir ZIP için çok büyük (4 GB veya 65.535 dosyadan fazla). Aşağıdaki listeden tek tek indirin.",
   "res.copy": "Kopyala",
   "res.copied": "Kopyalandı",
   "res.summaryTitle": "Özetiniz hazır",

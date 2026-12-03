@@ -1076,6 +1076,7 @@ const d: { [K in DictKey]?: string } = {
   "res.doneTitlePlural": "Els fitxers són a punt",
   "res.download": "Baixa",
   "res.downloadAll": "Baixa-ho tot (ZIP)",
+  "res.zipTooLarge": "Aquests fitxers junts són massa grans per a un sol ZIP (més de 4 GB o 65.535 fitxers). Baixeu-los un per un de la llista de sota.",
   "res.copy": "Copia",
   "res.copied": "Copiat",
   "res.summaryTitle": "El teu resum és a punt",

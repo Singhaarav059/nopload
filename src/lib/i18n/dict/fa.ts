@@ -1692,6 +1692,7 @@ const d: { [K in DictKey]?: string } = {
   "res.doneTitlePlural": "فایل‌های شما آماده‌اند",
   "res.download": "دانلود",
   "res.downloadAll": "دانلود همه (ZIP)",
+  "res.zipTooLarge": "این فایل‌ها روی هم برای یک ZIP بیش از حد بزرگ‌اند (بیش از ۴ گیگابایت یا ۶۵٬۵۳۵ فایل). آن‌ها را یکی‌یکی از فهرست زیر بارگیری کنید.",
   "res.copy": "کپی",
   "res.copied": "کپی شد",
   "res.summaryTitle": "خلاصهٔ شما آماده است",

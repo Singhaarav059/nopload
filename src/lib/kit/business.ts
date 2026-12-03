@@ -1,4 +1,4 @@
-import { type KitTool, type Opt, fmt, sel, tog, nm, tx, ta, col, num, own } from "./types";
+import { type KitTool, type Opt, fmt, sel, tog, nm, tx, ta, col, pic, num, own } from "./types";
 import { words } from "./utilities";
 
 const b = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool, "input" | "live">>): KitTool =>
@@ -59,6 +59,16 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
   };
   page.drawRectangle({ x: 0, y: H - 8, width: W, height: 8, color: accent });
   let y = H - 64;
+  // A logo, top left, at most 160 × 48 pt; the business name goes under it.
+  const logo = String(o.logo ?? "").match(/^data:image\/(png|jpeg);base64,(.+)$/);
+  if (logo) {
+    const data = Uint8Array.from(atob(logo[2]), (c) => c.charCodeAt(0));
+    const img = logo[1] === "png" ? await doc.embedPng(data) : await doc.embedJpg(data);
+    const k0 = Math.min(160 / img.width, 48 / img.height);
+    const lw = img.width * k0, lh = img.height * k0;
+    page.drawImage(img, { x: M, y: H - 28 - lh, width: lw, height: lh });
+    y = Math.min(y, H - 28 - lh - 22);
+  }
   text(String(o.from_name || "Your business"), M, y, 16, bold);
   text(k.title, W - M, y, 20, bold, accent, "r");
   y -= 18;
@@ -145,7 +155,7 @@ const docTool = (slugName: string, name: string, desc: string, kind: string, fea
       { key: "items", label: k.prices ? `Items: description | ${k.hours ? "hours | rate" : "qty | price"} (one per line)` : "Items: description | qty (one per line)", type: "textarea", default: k.items, rows: 5 },
       ...(k.prices ? [curOpt, nm("tax", "Tax rate", kind === "receipt" ? 5 : 18, 0, 100, 0.5, "%"), tog("gst", "Split tax into CGST + SGST", kind !== "receipt"), tx("taxName", "Tax name", "GST"), nm("disc", "Discount", 0, 0, 100, 0.5, "%"), nm("ship", "Shipping", 0, 0), tog("words", "Amount in words", true)] : []),
       ta("notes", "Notes", k.note, 2), ...(k.prices && !k.paid ? [ta("pay", "Payment details", "Bank: HDFC Bank · A/C 50100123456789 · IFSC HDFC0001234 · UPI studionine@hdfcbank", 2)] : []),
-      col("accent", "Accent colour", "#6b4eff"), sel("size", "Paper", [["a4", "A4"], ["letter", "US Letter"], ["legal", "US Legal"]]), tog("sign", "Signature line", !!k.signature), tx("footer", "Footer", "Made privately with Nopload"),
+      pic("logo", "Logo (PNG or JPEG)"), col("accent", "Accent colour", "#6b4eff"), sel("size", "Paper", [["a4", "A4"], ["letter", "US Letter"], ["legal", "US Legal"]]), tog("sign", "Signature line", !!k.signature), tx("footer", "Footer", "Made privately with Nopload"),
     ],
     run: async ({ o }) => { const r = await documentPdf(k, o); return { pdf: r.blob, name: `${String(o.num || kind).replace(/[^\w.-]+/g, "_")}.pdf`, note: k.prices ? `Total ${moneyOf(r.total, o.cur).replace("Rs.", "₹")}` : undefined }; },
   });

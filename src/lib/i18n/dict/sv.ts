@@ -1076,6 +1076,7 @@ const d: { [K in DictKey]?: string } = {
   "res.doneTitlePlural": "Dina filer är klara",
   "res.download": "Ladda ned",
   "res.downloadAll": "Ladda ned alla (ZIP)",
+  "res.zipTooLarge": "Filerna är tillsammans för stora för en ZIP (över 4 GB eller 65 535 filer). Ladda ner dem en i taget från listan nedan.",
   "res.copy": "Kopiera",
   "res.copied": "Kopierat",
   "res.summaryTitle": "Din sammanfattning är klar",

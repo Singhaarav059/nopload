@@ -488,6 +488,7 @@ const d: { [K in DictKey]?: string } = {
   "res.doneTitlePlural": "파일이 준비되었습니다",
   "res.download": "다운로드",
   "res.downloadAll": "모두 다운로드(ZIP)",
+  "res.zipTooLarge": "이 파일들은 합쳐서 ZIP 하나에 담기에는 너무 큽니다(4GB 또는 65,535개 초과). 아래 목록에서 하나씩 다운로드하세요.",
   "res.copy": "복사",
   "res.copied": "복사됨",
   "res.summaryTitle": "요약이 준비되었습니다",

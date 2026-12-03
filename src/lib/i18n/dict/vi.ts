@@ -1076,6 +1076,7 @@ const d: { [K in DictKey]?: string } = {
   "res.doneTitlePlural": "Các tệp của bạn đã sẵn sàng",
   "res.download": "Tải xuống",
   "res.downloadAll": "Tải xuống tất cả (ZIP)",
+  "res.zipTooLarge": "Các tệp này gộp lại quá lớn cho một tệp ZIP (hơn 4 GB hoặc 65.535 tệp). Hãy tải từng tệp trong danh sách bên dưới.",
   "res.copy": "Sao chép",
   "res.copied": "Đã sao chép",
   "res.summaryTitle": "Bản tóm tắt của bạn đã sẵn sàng",

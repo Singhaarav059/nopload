@@ -1076,6 +1076,7 @@ const d: { [K in DictKey]?: string } = {
   "res.doneTitlePlural": "Fail anda sudah sedia",
   "res.download": "Muat turun",
   "res.downloadAll": "Muat turun semua (ZIP)",
+  "res.zipTooLarge": "Fail-fail ini terlalu besar untuk satu ZIP (melebihi 4 GB atau 65,535 fail). Muat turun satu demi satu daripada senarai di bawah.",
   "res.copy": "Salin",
   "res.copied": "Disalin",
   "res.summaryTitle": "Ringkasan anda sudah sedia",

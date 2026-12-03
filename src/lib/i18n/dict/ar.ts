@@ -488,6 +488,7 @@ const d: { [K in DictKey]?: string } = {
   "res.doneTitlePlural": "ملفاتك جاهزة",
   "res.download": "تنزيل",
   "res.downloadAll": "تنزيل الكل (ZIP)",
+  "res.zipTooLarge": "هذه الملفات معًا أكبر من أن تُضم في ملف ZIP واحد (أكثر من 4 غيغابايت أو 65,535 ملفًا). نزّلها واحدًا تلو الآخر من القائمة أدناه.",
   "res.copy": "نسخ",
   "res.copied": "تم النسخ",
   "res.summaryTitle": "ملخصك جاهز",

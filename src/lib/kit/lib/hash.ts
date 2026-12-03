@@ -41,13 +41,18 @@ export function md5(data: Uint8Array): string {
 
 let crcTable: Uint32Array | null = null;
 export function crc32(data: Uint8Array) {
+  return crc32Hex(crc32Update(0xffffffff, data));
+}
+// CRC-32 over pieces: start at 0xffffffff, update with each piece in order, then crc32Hex.
+export const crc32Hex = (c: number) => ((c ^ 0xffffffff) >>> 0).toString(16).padStart(8, "0");
+export function crc32Update(start: number, data: Uint8Array) {
   if (!crcTable) {
     crcTable = new Uint32Array(256);
     for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcTable[n] = c >>> 0; }
   }
-  let c = 0xffffffff;
+  let c = start;
   for (let i = 0; i < data.length; i++) c = crcTable[(c ^ data[i]) & 0xff] ^ (c >>> 8);
-  return ((c ^ 0xffffffff) >>> 0).toString(16).padStart(8, "0");
+  return c >>> 0;
 }
 
 export async function hmac(algo: "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512", key: Uint8Array, data: Uint8Array) {

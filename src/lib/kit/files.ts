@@ -1,5 +1,5 @@
-import { type KitTool, fmt, sel, tog, nm, tx, bytes, own } from "./types";
-import { md5, crc32, hex } from "./lib/hash";
+import { type KitTool, fmt, sel, tog, nm, tx, bytes, own, num } from "./types";
+import { md5, crc32, crc32Update, crc32Hex, hex } from "./lib/hash";
 import { chart } from "./lib/chart";
 
 const f = (x: Omit<KitTool, "family" | "input"> & Partial<Pick<KitTool, "input">>): KitTool => ({ family: "files", input: "files", ...x });
@@ -122,12 +122,17 @@ export const FILE_TOOLS: KitTool[] = [
   } }),
   f({ slug: "file-type-detector", name: "File Type Detector", desc: "Identify unknown files and files with the wrong extension", run: async ({ files }) => ({ table: { head: ["File", "Really is", "MIME type", "Suggested extension"], rows: await Promise.all(files.map(async (x) => { const t = sniff(new Uint8Array(await x.slice(0, 65536).arrayBuffer()), x.name); return [x.name, t.type, t.mime, `.${t.ext}`]; })) } }) }),
   f({ slug: "zip-creator", name: "Create ZIP", desc: "Zip files together, with compression level and size savings", featured: true, live: false, opts: [tx("name", "ZIP name", "archive"), sel("level", "Compression", [["6", "Normal"], ["9", "Maximum"], ["1", "Fast"], ["0", "Store only"]])], run: async ({ files, o, progress }) => {
-    const { zipSync } = await import("fflate");
-    const map: Record<string, [Uint8Array, { level: 0 | 1 | 6 | 9 }]> = {}, seen: Record<string, number> = {};
-    let i = 0;
-    for (const x of files) { let n = x.name; if (seen[n]) n = n.replace(/(\.[^.]*)?$/, ` (${seen[n]})$1`); seen[x.name] = (seen[x.name] ?? 0) + 1; map[n] = [new Uint8Array(await x.arrayBuffer()), { level: +o.level as 6 }]; progress(++i / files.length / 2); }
-    const zip = zipSync(map), before = files.reduce((a, x) => a + x.size, 0);
-    return { files: [{ name: `${String(o.name).replace(/\.zip$/i, "") || "archive"}.zip`, blob: new Blob([zip as BlobPart], { type: "application/zip" }) }], note: `${files.length} files · ${bytes(before)} → ${bytes(zip.length)} (${fmt((1 - zip.length / Math.max(1, before)) * 100, 1)}% smaller)` };
+    const { zipBlob, ZipTooLargeError } = await import("../zipstream");
+    // Files picked from a folder keep their place in it.
+    const level = +o.level as 0 | 1 | 6 | 9, before = files.reduce((a, x) => a + x.size, 0);
+    let zip: Blob;
+    try {
+      zip = await zipBlob(files.map((x) => ({ name: x.webkitRelativePath || x.name, blob: x, level })), progress);
+    } catch (e) {
+      if (e instanceof ZipTooLargeError) return { error: "A ZIP can hold up to 4 GB and 65,535 files. Make two archives, or more." };
+      throw e;
+    }
+    return { files: [{ name: `${String(o.name).replace(/\.zip$/i, "") || "archive"}.zip`, blob: zip }], note: `${files.length} files · ${bytes(before)} → ${bytes(zip.size)} (${fmt((1 - zip.size / Math.max(1, before)) * 100, 1)}% smaller)` };
   } }),
   f({ slug: "zip-extractor", name: "Extract ZIP", desc: "Open a ZIP and save any or all of its files; nothing is uploaded", featured: true, input: "file", accept: ".zip,.docx,.xlsx,.pptx,.epub,.apk,.jar,.odt,application/zip", opts: [tx("only", "Only files matching (optional, e.g. *.jpg)", "")], run: async ({ files, o }) => {
     const { unzipSync } = await import("fflate");
@@ -174,12 +179,38 @@ export const FILE_TOOLS: KitTool[] = [
     const dupes = Object.values(groups).filter((g) => g.length > 1), wasted = dupes.reduce((a, g) => a + g[0].size * (g.length - 1), 0);
     return { parts: [{ stats: [["Files checked", files.length], ["Duplicate groups", dupes.length], ["Extra copies", dupes.reduce((a, g) => a + g.length - 1, 0)], ["Space wasted", bytes(wasted)]] }, dupes.length ? { table: { head: ["Group", "File", "Size"], rows: dupes.flatMap((g, k) => g.map((x) => [k + 1, x.name, bytes(x.size)])) } } : "No duplicates found."] };
   } }),
-  f({ slug: "compare-two-files", name: "Compare Two Files", desc: "Are two files identical? Hashes, sizes and the first byte that differs", run: async ({ files }) => {
+  f({ slug: "compare-two-files", name: "Compare Two Files", desc: "Are two files identical? Sizes, checksums and every range of bytes that differs", opts: [nm("ranges", "Differing ranges to list", 50, 1, 100000)], run: async ({ files, o, progress }) => {
     if (files.length < 2) return { error: "Add two files." };
-    const [a, b] = await Promise.all(files.slice(0, 2).map(async (x) => new Uint8Array(await x.arrayBuffer())));
-    let first = -1; const n = Math.min(a.length, b.length); for (let i = 0; i < n; i++) if (a[i] !== b[i]) { first = i; break; } if (first < 0 && a.length !== b.length) first = n;
-    let diff = 0; for (let i = 0; i < n; i++) if (a[i] !== b[i]) diff++; diff += Math.abs(a.length - b.length);
-    return { parts: [{ stats: [["Identical", first < 0 ? "Yes ✓" : "No"], ["First difference at byte", first < 0 ? "—" : `${first} (0x${first.toString(16)})`], ["Bytes that differ", fmt(diff, 0)], [files[0].name, `${bytes(a.length)} · SHA-256 ${(await sha256(a)).slice(0, 16)}…`], [files[1].name, `${bytes(b.length)} · SHA-256 ${(await sha256(b)).slice(0, 16)}…`]] }, ...(first >= 0 ? [{ text: `${files[0].name}\n${hexDump(a, Math.max(0, first - 32) & ~15, 96)}\n\n${files[1].name}\n${hexDump(b, Math.max(0, first - 32) & ~15, 96)}` }] : [])] };
+    // Read in 8 MB slices, so files of any size compare without being held whole.
+    const [fa, fb] = files, end = Math.max(fa.size, fb.size), SLICE = 8 * 1024 * 1024, most = Math.max(1, Math.floor(num(o.ranges, 50)));
+    const ranges: [number, number][] = [];
+    let diff = 0, open = -1, crcA = 0xffffffff, crcB = 0xffffffff, more = false;
+    const close = (at: number) => { if (open < 0) return; if (ranges.length < most) ranges.push([open, at]); else more = true; open = -1; };
+    for (let at = 0; at < end; at += SLICE) {
+      const [a, b] = await Promise.all([fa, fb].map(async (x) => new Uint8Array(await x.slice(at, at + SLICE).arrayBuffer())));
+      crcA = crc32Update(crcA, a); crcB = crc32Update(crcB, b);
+      const n = Math.min(SLICE, end - at);
+      for (let i = 0; i < n; i++) {
+        const same = i < a.length && i < b.length && a[i] === b[i];
+        if (!same) { diff++; if (open < 0) open = at + i; } else close(at + i);
+      }
+      progress(Math.min(1, (at + SLICE) / end));
+    }
+    close(end);
+    const first = ranges[0]?.[0] ?? -1;
+    // SHA-256 needs the whole file at once: given for files up to 512 MB.
+    const sha = async (x: File) => (x.size <= 512 * 1024 * 1024 ? ` · SHA-256 ${(await sha256(new Uint8Array(await x.arrayBuffer()))).slice(0, 16)}…` : "");
+    const at = (k: number) => `${fmt(k, 0)} (0x${k.toString(16)})`;
+    const dump = async (x: File, from: number) => hexDump(new Uint8Array(await x.slice(from, from + 96).arrayBuffer()), 0, 96).replace(/^([0-9a-f]{8})/gm, (m) => (parseInt(m, 16) + from).toString(16).padStart(8, "0"));
+    const from = Math.max(0, first - 32) & ~15;
+    return { parts: [
+      { stats: [["Identical", first < 0 ? "Yes ✓" : "No"], ["First difference at byte", first < 0 ? "—" : at(first)], ["Bytes that differ", fmt(diff, 0)], ["Differing ranges", first < 0 ? "0" : `${fmt(ranges.length, 0)}${more ? "+ (the first listed)" : ""}`],
+        [fa.name, `${bytes(fa.size)} · CRC32 ${crc32Hex(crcA)}${await sha(fa)}`], [fb.name, `${bytes(fb.size)} · CRC32 ${crc32Hex(crcB)}${await sha(fb)}`]] },
+      ...(first >= 0 ? [
+        { table: { head: ["From byte", "To byte", "Length"], rows: ranges.map(([s, e]) => [at(s), at(e - 1), fmt(e - s, 0)]) } },
+        { text: `${fa.name}\n${await dump(fa, from)}\n\n${fb.name}\n${await dump(fb, from)}` },
+      ] : []),
+    ] };
   } }),
   f({ slug: "hex-viewer", name: "Hex Viewer", desc: "See any file's raw bytes as hex and ASCII", input: "file", opts: [nm("from", "Start at byte", 0, 0), nm("len", "Bytes to show", 4096, 16, 262144)], run: async ({ files, o }) => { const b = new Uint8Array(await files[0].slice(+o.from, +o.from + +o.len).arrayBuffer()); return { parts: [{ stats: [["File size", bytes(files[0].size)], ["Showing", `${fmt(+o.from, 0)}–${fmt(+o.from + b.length, 0)}`], ["Type", sniff(new Uint8Array(await files[0].slice(0, 65536).arrayBuffer()), files[0].name).type]] }, { text: hexDump(b, 0, b.length).replace(/^([0-9a-f]{8})/gm, (m) => (parseInt(m, 16) + +o.from).toString(16).padStart(8, "0")) }] }; } }),
   f({ slug: "file-checksum", name: "File Checksum Calculator", desc: "MD5, SHA-1, SHA-256, SHA-512 and CRC32 for many files at once", run: async ({ files, progress }) => {
