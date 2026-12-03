@@ -181,6 +181,7 @@ function readDpi(b: Uint8Array): number | null {
   if (b[0] === 0x89) { let o = 8; const dv = new DataView(b.buffer, b.byteOffset); while (o + 8 < b.length) { const len = dv.getUint32(o), t = String.fromCharCode(...b.subarray(o + 4, o + 8)); if (t === "pHYs") return b[o + 16] === 1 ? Math.round(dv.getUint32(o + 8) * 0.0254) : null; if (t === "IDAT") break; o += 12 + len; } }
   return null;
 }
+const b64 = async (b: Blob) => { const u = new Uint8Array(await b.arrayBuffer()); let t = ""; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(t); };
 // Structural similarity on brightness, over 8×8 windows (Wang et al. 2004), from 0 to 1.
 function ssimOf(A: Uint8ClampedArray, B: Uint8ClampedArray, W: number, H: number) {
   const C1 = (0.01 * 255) ** 2, C2 = (0.03 * 255) ** 2, L = (d: Uint8ClampedArray, i: number) => 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
@@ -829,19 +830,41 @@ export const IMAGE_TOOLS: KitTool[] = [
     return { image: blob, name: rename(files[0].name, "gif", "-edited"), note: `${fr.length} frames · ${bytes(blob.size)}${total > frames.length ? ` (the first ${frames.length} of ${total}: more would not fit in this device's memory)` : ""}` };
   } }),
   // ---- Icons
-  raw({ slug: "favicon-generator", name: "Favicon Generator", desc: "favicon.ico, PNG sizes, Apple touch icon and a web manifest from one image", featured: true, input: "file", accept: ACCEPT, opts: [tx("name", "Site name", "My Site"), col("theme", "Theme colour", "#ffffff"), rg("pad", "Padding", 0, 0, 30, 1, "%"), tog("round", "Rounded"), sel("ico", "Sizes in favicon.ico", [["s", "16, 32, 48"], ["l", "16 to 256"]]), tx("extra", "More PNG sizes (px, comma-separated)", "", "64, 128, 256")], run: async ({ files, o }) => {
+  raw({ slug: "favicon-generator", name: "Favicon Generator", desc: "favicon.ico, favicon.svg (with a dark-mode look), PNG sizes, Apple touch icon, a maskable Android icon, Windows tiles and the web manifest, with the HTML to paste", featured: true, input: "file", accept: ACCEPT, opts: [
+    tx("name", "Site name", "My Site"), col("theme", "Theme colour", "#ffffff"), rg("pad", "Padding", 0, 0, 30, 1, "%"), tog("round", "Rounded"),
+    sel("ico", "Sizes in favicon.ico", [["s", "16, 32, 48"], ["l", "16 to 256"]]), tx("extra", "More PNG sizes (px, comma-separated)", "", "64, 128, 256"),
+    { ...tog("svg", "favicon.svg too (sharp at every size)", true), group: "Extras" },
+    { ...sel("dark", "In dark mode, favicon.svg shows", [["same", "The same icon"], ["invert", "Inverted colours"], ["white", "All white (for dark logos)"]]), group: "Extras", when: { key: "svg", is: [true] }, help: "Browsers with a dark tab bar switch to this look." },
+    { ...tog("maskable", "Maskable Android icon (logo kept inside the safe circle)", true), group: "Extras" },
+    { ...tog("tiles", "Windows tiles (mstile and browserconfig.xml)"), group: "Extras" },
+  ], run: async ({ files, o }) => {
     const img = await decode(files[0]);
     // Typed sizes: whole pixels from 8 to 2048, each once, the standard ones left out.
     const std = new Set([16, 32, 180, 192, 512]);
     const extra = [...new Set(String(o.extra ?? "").split(/[\s,;x×]+/).map((v) => Math.round(+v)).filter((v) => v >= 8 && v <= 2048 && !std.has(v)))].sort((a, b) => a - b);
-    const sq = (s: number) => { const c = canvas(s, s), g = ctx(c), p = (s * +o.pad) / 100, inner = s - 2 * p, k = Math.min(inner / img.width, inner / img.height); if (o.round) { roundRect(g, 0, 0, s, s, s * 0.22); g.clip(); } if (+o.pad || o.round) { g.fillStyle = String(o.theme); g.fillRect(0, 0, s, s); } g.drawImage(resample(img, img.width * k, img.height * k), (s - img.width * k) / 2, (s - img.height * k) / 2); return c; };
+    const sq = (s: number, padPct = +o.pad, fill = false) => { const c = canvas(s, s), g = ctx(c), p = (s * padPct) / 100, inner = s - 2 * p, k = Math.min(inner / img.width, inner / img.height); if (o.round && !fill) { roundRect(g, 0, 0, s, s, s * 0.22); g.clip(); } if (+o.pad || o.round || fill) { g.fillStyle = String(o.theme); g.fillRect(0, 0, s, s); } g.drawImage(resizeWith(img, img.width * k, img.height * k, "lanczos"), (s - img.width * k) / 2, (s - img.height * k) / 2); return c; };
     const big = sq(512);
-    const files0 = [
+    const icons = [{ src: "/android-chrome-192x192.png", sizes: "192x192", type: "image/png" }, { src: "/android-chrome-512x512.png", sizes: "512x512", type: "image/png" }];
+    const files0: { name: string; blob: Blob }[] = [
       { name: "favicon.ico", blob: await ico(big, o.ico === "l" ? [16, 24, 32, 48, 64, 128, 256] : [16, 32, 48]) },
       ...(await Promise.all([[16, "favicon-16x16.png"], [32, "favicon-32x32.png"], [180, "apple-touch-icon.png"], [192, "android-chrome-192x192.png"], [512, "android-chrome-512x512.png"], ...extra.map((s) => [s, `favicon-${s}x${s}.png`])].map(async ([s, n]) => ({ name: String(n), blob: await encode(sq(+s), "png") })))),
-      { name: "site.webmanifest", blob: new Blob([JSON.stringify({ name: o.name, short_name: o.name, icons: [{ src: "/android-chrome-192x192.png", sizes: "192x192", type: "image/png" }, { src: "/android-chrome-512x512.png", sizes: "512x512", type: "image/png" }], theme_color: o.theme, background_color: o.theme, display: "standalone" }, null, 2)], { type: "application/manifest+json" }) },
     ];
-    const html = `<link rel="icon" href="/favicon.ico" sizes="48x48">\n<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">\n<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">\n<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">\n<link rel="manifest" href="/site.webmanifest">\n<meta name="theme-color" content="${o.theme}">`;
+    // Maskable: launchers crop to a circle of 80% of the width, so the logo sits inside a 56.6% square, on the theme colour.
+    if (o.maskable) { files0.push({ name: "maskable-icon-512x512.png", blob: await encode(sq(512, (100 - 80 / Math.SQRT2) / 2, true), "png") }); icons.push({ src: "/maskable-icon-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" } as (typeof icons)[number]); }
+    if (o.tiles) {
+      files0.push({ name: "mstile-150x150.png", blob: await encode(sq(150), "png") }, { name: "mstile-310x310.png", blob: await encode(sq(310), "png") });
+      files0.push({ name: "browserconfig.xml", blob: new Blob([`<?xml version="1.0" encoding="utf-8"?>\n<browserconfig><msapplication><tile><square150x150logo src="/mstile-150x150.png"/><square310x310logo src="/mstile-310x310.png"/><TileColor>${o.theme}</TileColor></tile></msapplication></browserconfig>\n`], { type: "application/xml" }) });
+    }
+    if (o.svg) {
+      // An SVG source goes in as it is; a picture is embedded at 256 px. Dark mode swaps in a filtered copy.
+      const isSvg = /svg/.test(files[0].type) || /\.svg$/i.test(files[0].name);
+      const inner = isSvg ? (await files[0].text()).replace(/<\?xml[^>]*>/, "").replace(/<!DOCTYPE[^>]*>/i, "").replace(/<svg\b/, '<svg width="100%" height="100%"') : `<image width="100%" height="100%" href="data:image/png;base64,${await b64(await encode(sq(256), "png"))}"/>`;
+      const filt = o.dark === "invert" ? '<filter id="d"><feColorMatrix type="matrix" values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0"/></filter>' : o.dark === "white" ? '<filter id="d"><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/></filter>' : "";
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">${filt ? `<style>@media (prefers-color-scheme: dark) { #i { filter: url(#d); } }</style><defs>${filt}</defs>` : ""}<g id="i">${inner}</g></svg>`;
+      files0.push({ name: "favicon.svg", blob: new Blob([svg], { type: "image/svg+xml" }) });
+    }
+    files0.push({ name: "site.webmanifest", blob: new Blob([JSON.stringify({ name: o.name, short_name: o.name, icons, theme_color: o.theme, background_color: o.theme, display: "standalone" }, null, 2)], { type: "application/manifest+json" }) });
+    const html = [`<link rel="icon" href="/favicon.ico" sizes="48x48">`, ...(o.svg ? [`<link rel="icon" href="/favicon.svg" type="image/svg+xml">`] : []), `<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">`, `<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">`, `<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">`, `<link rel="manifest" href="/site.webmanifest">`, ...(o.tiles ? [`<meta name="msapplication-config" content="/browserconfig.xml">`] : []), `<meta name="theme-color" content="${o.theme}">`].join("\n");
     return { parts: [{ files: files0, zip: "favicons.zip" }, { text: html, lang: "html", name: "head.html" }] };
   } }),
   raw({ slug: "app-icon-generator", name: "App Icon Generator", desc: "Every iOS, Android, macOS and watchOS icon size from one 1024 px image", input: "file", accept: ACCEPT, opts: [tog("ios", "iOS", true), tog("android", "Android", true), tog("adaptive", "Android adaptive icon (foreground and background layers)", false), tog("macos", "macOS", false), tog("watchos", "watchOS", false), col("bg", "Background (iOS, watchOS and adaptive can't be transparent)", "#ffffff"), tx("extra", "Extra sizes (px, comma-separated)", "")], run: async ({ files, o, progress }) => {

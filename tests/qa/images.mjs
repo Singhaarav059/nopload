@@ -26,6 +26,7 @@ ff("-f", "lavfi", "-i", "testsrc2=size=320x200:duration=1", "-frames:v", "1", jo
 // A JPEG that says 200 DPI (JFIF density), and a WebP (no DPI field) made by copying the PNG's pixels into a lossless WebP is not possible here, so a tiny real WebP header stands in.
 { const j = readFileSync(join(FX, "tall.jpg")); const b = Buffer.from(j); if (b[2] === 0xff && b[3] === 0xe0) { b[13] = 1; b.writeUInt16BE(200, 14); b.writeUInt16BE(200, 16); } writeFileSync(join(FX, "dpi200.jpg"), b); }
 copyFileSync(new URL("../fixtures/images/orient-6.jpg", import.meta.url), join(FX, "orient-6.jpg"));
+copyFileSync(new URL("../fixtures/images/drawing.svg", import.meta.url), join(FX, "drawing.svg"));
 // Grainy, like a phone photo: a PNG of it is far bigger than the JPEG.
 ff("-f", "lavfi", "-i", "testsrc2=size=640x480:duration=1", "-vf", "noise=alls=40:allf=t", "-frames:v", "1", "-q:v", "8", join(FX, "noisy.jpg"));
 ff("-i", join(FX, "noisy.jpg"), "-q:v", "25", join(FX, "noisy-q.jpg"));
@@ -53,7 +54,8 @@ const size = (buf, name) => {
   try {
     const j = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=width,height,codec_name", "-of", "json", p]).toString());
     return { w: j.streams[0].width, h: j.streams[0].height, codec: j.streams[0].codec_name };
-  } finally { rmSync(p, { force: true }); }
+  } catch { return {}; } // not a picture (a manifest, XML, SVG)
+  finally { rmSync(p, { force: true }); }
 };
 const anim = (buf, name) => {
   const p = join(FX, `anim-${Date.now()}-${name.replace(/[^\w.-]/g, "_")}`);
@@ -104,6 +106,18 @@ const CASES = [
   ["collage big left square", "photo-collage", ["wide.png", "tall.jpg", "noisy.jpg", "small.bmp", "wide.png", "tall.jpg"], { layout: "big-left", whole: "1:1", W: 1600 }, (r, p) => must(p[0].w === 1600 && p[0].h === 1600, dims(p))],
   ["collage big top story PNG", "photo-collage", ["wide.png", "tall.jpg", "noisy.jpg"], { layout: "big-top", whole: "9:16", W: 1080, fmt: "png" }, (r, p) => must(p[0].w === 1080 && p[0].h === 1920 && p[0].codec === "png", `${dims(p)} ${p[0].codec}`)],
   ["collage mosaic keeps width", "photo-collage", ["wide.png", "tall.jpg", "noisy.jpg", "small.bmp", "wide.png"], { layout: "mosaic", W: 1500 }, (r, p) => { must(p[0].w === 1500 && p[0].h > 300, dims(p)); return `${dims(p)} · ${r.note}`; }],
+  // Favicons: every file the HTML points at exists; SVG keeps a vector source; maskable sits in the safe circle.
+  ["favicon full set", "favicon-generator", ["wide.png"], { tiles: true, dark: "white", theme: "#112233" }, (r) => {
+    const names = r.files.map((f) => f.name), file = (n) => Buffer.from(r.files.find((f) => f.name === n)?.b64 ?? "", "base64");
+    for (const n of ["favicon.ico", "favicon.svg", "maskable-icon-512x512.png", "mstile-150x150.png", "browserconfig.xml", "site.webmanifest", "apple-touch-icon.png"]) must(names.includes(n), `missing ${n}`);
+    const man = JSON.parse(file("site.webmanifest").toString());
+    must(man.icons.some((i) => i.purpose === "maskable"), JSON.stringify(man.icons));
+    const svg = file("favicon.svg").toString();
+    must(/<image /.test(svg) && /prefers-color-scheme: dark/.test(svg), svg.slice(0, 200));
+    must(/href="\/favicon.svg"/.test(r.text ?? "") && /browserconfig/.test(r.text ?? ""), r.text);
+    return names.join(", ");
+  }],
+  ["favicon from SVG keeps vectors", "favicon-generator", ["drawing.svg"], { dark: "same" }, (r) => { const svg = Buffer.from(r.files.find((f) => f.name === "favicon.svg").b64, "base64").toString(); must(!/<image /.test(svg) && /<svg[^>]*width="100%"/.test(svg) && !/prefers-color-scheme/.test(svg), svg.slice(0, 300)); }],
   // Compare: PSNR agrees with ffmpeg's; views.
   ["compare PSNR and SSIM", "compare-images", ["noisy.png", "noisy-q.png"], {}, (r) => { const ps = parseFloat(stat(r, "PSNR")), ss = parseFloat(stat(r, "SSIM")); const ref = psnrDb(spawnSync("ffmpeg", ["-hide_banner", "-i", join(FX, "noisy.png"), "-i", join(FX, "noisy-q.png"), "-lavfi", "[0]format=rgb24[a];[1]format=rgb24[b];[a][b]psnr", "-f", "null", "-"], { encoding: "utf8" }).stderr); near(ps, ref, 0.05, "PSNR vs ffmpeg"); const sref = +(spawnSync("ffmpeg", ["-hide_banner", "-i", join(FX, "noisy.png"), "-i", join(FX, "noisy-q.png"), "-lavfi", "[0]format=gray[a];[1]format=gray[b];[a][b]ssim", "-f", "null", "-"], { encoding: "utf8" }).stderr.match(/All:([\d.]+)/)?.[1] ?? 0); near(ss, sref, 0.02, "SSIM vs ffmpeg"); return `PSNR ${ps} (ffmpeg ${ref}) · SSIM ${ss} (ffmpeg ${sref})`; }],
   ["compare identical", "compare-images", ["wide.png", "wide.png"], { view: "heat" }, (r) => must(/∞/.test(stat(r, "PSNR")) && /^1(\.0+)? /.test(stat(r, "SSIM")), `${stat(r, "PSNR")} ${stat(r, "SSIM")}`)],
