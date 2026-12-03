@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 62, Kept 3, Left 2, Not added (no new dependencies in this change) 4, Partly 10, — 56; C Already open 1, Done 139, Done for files 1, Not added (no new dependencies in this change) 13, Partly 45, — 115.
+Status totals: A Already open 1, Done 30, — 5; B Already open 1, Done 62, Kept 3, Left 2, Not added (no new dependencies in this change) 4, Partly 10, — 56; C Already open 1, Done 139, Done for files 1, Not added (no new dependencies in this change) 13, Partly 45, — 115.
 
 ## What changed for every tool
 
@@ -51,7 +51,7 @@ Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 
 | Page numbers: skip pages | src/lib/tools.ts:390-391, 445 | At most 9,999 | Arbitrary | RELAX | Done: up to 10,000,000 |
 | Page numbers / header-footer font size | src/lib/tools.ts:393,447 | Slider 6–36 pt | Slider length | RELAX | Done: typed 1–400 pt beside the slider (still kept inside the page by edit.ts) |
 | Page numbers / header-footer margin | src/lib/tools.ts:395,449, edit.ts:245 | Small/normal/large | Presets | RELAX | Done: Custom… 0–200 mm (kept within a third of the page) |
-| Fonts (numbers, watermark, header) | src/lib/tools.ts:392,406,446 | Five bundled families | Fonts are vendored files; a user font needs a font-file option | RELAX | Left: a 'your own font file' option needs a new option type, embedding checks and 32-language strings; follow-up |
+| Fonts (numbers, watermark, header) | src/lib/tools.ts:442,456,501 | Five bundled families | Fonts are vendored files; a user font needs a font-file option | RELAX | Done: Your own font file (font: custom, fontFile): a .ttf, .otf, .woff or .woff2 chosen on the device is subset-embedded (fonts.ts ownFont), with Noto for characters it lacks; no file, or one that is not a font, is a clear error (missing_font, bad_font); tests/stamps.mjs and tests/e2e/options.mjs |
 | Watermark font size | src/lib/tools.ts:408 | Slider 8–160 pt | Slider length | RELAX | Done: typed 1–2,000 pt (edit.ts still shrinks a mark larger than the page) |
 | Watermark image scale / opacity | src/lib/tools.ts:411,415 | 5–100 % | % of the page / alpha | RELAX | Done: typed down to 1 %; 100 % stays the end |
 | Watermark tile spacing | src/lib/tools.ts:414 | 60–300 % | Slider length | RELAX | Done: typed 10–2,000 % |

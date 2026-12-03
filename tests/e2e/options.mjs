@@ -45,6 +45,20 @@ await suite(async ({ browser, test }) => {
     return "120 pt kept, 5000 → 400";
   });
 
+  await test("PDF tools: page numbers in your own font file", async () => {
+    await open(page, "/en/add-page-numbers");
+    await pick(page, ["report.pdf"]);
+    await page.getByLabel("Font", { exact: true }).selectOption({ label: "Your own font file" });
+    const run = page.getByRole("button", { name: "Add page numbers", exact: true });
+    await page.getByLabel("Choose a .ttf, .otf or .woff file").setInputFiles(new URL("../../node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf", import.meta.url).pathname);
+    await page.getByRole("button", { name: "LiberationSans-Regular.ttf" }).waitFor();
+    const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), run.click()]);
+    const doc = await PDFDocument.load(readFileSync(await dl.path()));
+    const names = doc.context.enumerateIndirectObjects().map(([, o]) => o?.get?.(PDFName.of("BaseFont"))?.toString()).filter(Boolean);
+    if (!names.some((n) => /LiberationSans/.test(n))) throw new Error(`fonts: ${names.join(", ")}`);
+    return names.filter((n) => /Liberation/.test(n)).join(", ");
+  });
+
   await test("PDF tools: a number field can be typed digit by digit", async () => {
     await open(page, "/en/split-pdf");
     await pick(page, ["report.pdf"]);

@@ -37,6 +37,8 @@ const MESSAGES: Record<ErrorCode, [key: string, fix?: Fix]> = {
   all_blank: ["err.allBlank"],
   empty_document: ["err.emptyDocument"],
   missing_image: ["err.missingImage"],
+  missing_font: ["err.missingFont"],
+  bad_font: ["err.badFont"],
   text_edit_failed: ["err.textEdit"],
   download_failed: ["err.download"],
   office_isolation: ["ws.officeReload"],

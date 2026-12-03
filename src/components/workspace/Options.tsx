@@ -1,8 +1,8 @@
 "use client";
 
 import { colorKey } from "@/lib/colors";
-import { useId, useRef, useState } from "react";
-import { Eye, EyeOff, ImagePlus, Sparkles, X } from "lucide-react";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { Eye, EyeOff, FileType, ImagePlus, Sparkles, X } from "lucide-react";
 import { passwordStrength, suggestPassword } from "@/lib/pdf/password";
 import { useI18n } from "../I18n";
 import { optionVisible, type OptionDef } from "@/lib/tools";
@@ -186,7 +186,8 @@ export function Options({
                 ))}
               </div>
             )}
-            {d.type === "image" && <ImageOption value={value as File | undefined} onChange={(f) => onChange(d.key, f)} />}
+            {d.type === "image" && <FileOption accept="image/*" label={t("opt.markImage")} icon={<ImagePlus size={16} />} value={value as File | undefined} onChange={(f) => onChange(d.key, f)} />}
+            {d.type === "font" && <FileOption accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" label={t("opt.fontFileChoose")} icon={<FileType size={16} />} value={value as File | undefined} onChange={(f) => onChange(d.key, f)} />}
             {notes?.[d.key] && <p id={`${id}-note`} className="mt-1.5 text-[13px] text-muted">{notes[d.key]}</p>}
           </div>
         );
@@ -237,15 +238,16 @@ function NumberField({ id, label, value, min, max, step, unit, describedBy, clas
   );
 }
 
-function ImageOption({ value, onChange }: { value?: File; onChange: (f: File | undefined) => void }) {
+// A file the option needs (a watermark image, a font), read in the browser only.
+function FileOption({ accept, label, icon, value, onChange }: { accept: string; label: string; icon: ReactNode; value?: File; onChange: (f: File | undefined) => void }) {
   const ref = useRef<HTMLInputElement>(null);
   const { t } = useI18n();
   return (
     <div className="flex items-center gap-2">
-      <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && onChange(e.target.files[0])} />
+      <input ref={ref} type="file" accept={accept} hidden aria-label={label} onChange={(e) => { if (e.target.files?.[0]) onChange(e.target.files[0]); e.target.value = ""; }} />
       <button className="btn btn-quiet btn-sm min-w-0 flex-1" onClick={() => ref.current?.click()}>
-        <ImagePlus size={16} />
-        <span className="truncate">{value ? value.name : t("opt.markImage")}</span>
+        {icon}
+        <span className="truncate">{value ? value.name : label}</span>
       </button>
       {value && (
         <button className="icon-btn" aria-label={t("ws.remove")} onClick={() => onChange(undefined)}>

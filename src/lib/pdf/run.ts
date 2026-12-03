@@ -171,7 +171,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
       return each(files, progress, (f) => pageNumbers(f, {
         position: s(o.position), numberFormat: s(o.numberFormat), startAt: n(o.startAt), pageRange: s(o.pageRange),
         skipFirst: n(o.skipFirstPages), skipLast: n(o.skipLastPages), fontSize: n(o.fontSize), color: s(o.color), facing: b(o.facing),
-        template: s(o.template), numberStyle: s(o.numberStyle), margin: s(o.margin), font: s(o.font),
+        template: s(o.template), numberStyle: s(o.numberStyle), margin: s(o.margin), font: s(o.font), fontFile: o.fontFile as File | undefined,
         batesPrefix: s(o.batesPrefix), batesDigits: n(o.batesDigits), counter,
         labels,
       }), signal);
@@ -182,7 +182,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
         markType: s(o.markType), markText: s(o.markText), markImage: o.markImage as File | undefined,
         fontSize: n(o.fontSize), color: s(o.color), imageScale: n(o.imageScale), position: s(o.position),
         mosaic: b(o.mosaic), opacity: n(o.opacity), rotation: n(o.rotation), layer: s(o.layer), pageRange: s(o.pageRange),
-        font: s(o.font), markBox: b(o.markBox), tileSpacing: n(o.tileSpacing), inset: o.markInset === undefined ? undefined : n(o.markInset),
+        font: s(o.font), fontFile: o.fontFile as File | undefined, markBox: b(o.markBox), tileSpacing: n(o.tileSpacing), inset: o.markInset === undefined ? undefined : n(o.markInset),
       }), signal);
     }
     case "metadata": {
@@ -242,7 +242,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     case "headerFooter": {
       const { headerFooter } = await import("./edit");
       return each(files, progress, (f) => headerFooter(f, {
-        header: s(o.hfHeader), footer: s(o.hfFooter), align: s(o.hfAlign), font: s(o.font), fontSize: n(o.fontSize), color: s(o.color),
+        header: s(o.hfHeader), footer: s(o.hfFooter), align: s(o.hfAlign), font: s(o.font), fontFile: o.fontFile as File | undefined, fontSize: n(o.fontSize), color: s(o.color),
         margin: s(o.margin), pageRange: s(o.pageRange), skipFirst: n(o.hfSkipFirst),
         startAt: o.startAt === undefined ? 1 : n(o.startAt), numberStyle: s(o.numberStyle) || "1",
       }), signal);

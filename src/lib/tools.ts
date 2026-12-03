@@ -51,7 +51,9 @@ export type OptionDef =
   | { key: string; type: "password"; default: string; when?: Cond; strength?: boolean; confirm?: string }
   | { key: string; type: "color"; default: string; when?: Cond }
   | { key: string; type: "position"; default: string; grid: 6 | 9; when?: Cond }
-  | { key: string; type: "image"; when?: Cond };
+  | { key: string; type: "image"; when?: Cond }
+  // A font file (TrueType, OpenType, WOFF, WOFF2) for the "custom" font choice.
+  | { key: string; type: "font"; when?: Cond };
 
 // Show an option only when another option has one of these values.
 // unset: also met while nothing has set the key (a value no option holds, like pdfaRaster).
@@ -439,7 +441,8 @@ const ALL: Tool[] = [
       { key: "pageRange", type: "text", default: "", placeholder: "all" },
       { key: "skipFirstPages", type: "number", min: 0, max: 1e7, default: 0 },
       { key: "skipLastPages", type: "number", min: 0, max: 1e7, default: 0 },
-      { key: "font", type: "select", choices: ["helvetica", "arimo", "tinos", "cousine", "noto"], default: "helvetica" },
+      { key: "font", type: "select", choices: ["helvetica", "arimo", "tinos", "cousine", "noto", "custom"], default: "helvetica" },
+      { key: "fontFile", type: "font", when: { key: "font", is: ["custom"] } },
       { key: "fontSize", type: "range", min: 6, max: 36, typedMin: 1, typedMax: 400, default: 11, unit: "pt" },
       { key: "color", type: "color", default: "#1f2937" },
       { key: "margin", type: "select", choices: ["small", "normal", "large"], default: "normal", custom: MARGIN_MM },
@@ -453,7 +456,8 @@ const ALL: Tool[] = [
       { key: "markType", type: "select", choices: ["text", "image"], default: "text" },
       // {filename} and {date} are filled in per file.
       { key: "markText", type: "text", default: "CONFIDENTIAL", when: { key: "markType", is: ["text"] } },
-      { key: "font", type: "select", choices: ["helvetica", "arimo", "tinos", "cousine", "noto"], default: "helvetica", when: { key: "markType", is: ["text"] } },
+      { key: "font", type: "select", choices: ["helvetica", "arimo", "tinos", "cousine", "noto", "custom"], default: "helvetica", when: { key: "markType", is: ["text"] } },
+      { key: "fontFile", type: "font", when: { key: "font", is: ["custom"] } },
       { key: "markImage", type: "image", when: { key: "markType", is: ["image"] } },
       { key: "fontSize", type: "range", min: 8, max: 160, typedMin: 1, typedMax: 2000, default: 56, unit: "pt", when: { key: "markType", is: ["text"] } },
       { key: "color", type: "color", default: "#d33f6a", when: { key: "markType", is: ["text"] } },
@@ -498,7 +502,8 @@ const ALL: Tool[] = [
       // What {page} counts from and how it is written (the Page numbers strings).
       { key: "startAt", type: "number", min: 0, max: 1e12, default: 1 },
       { key: "numberStyle", type: "select", choices: ["1", "i", "I", "a", "A"], default: "1" },
-      { key: "font", type: "select", choices: ["helvetica", "arimo", "tinos", "cousine", "noto"], default: "helvetica" },
+      { key: "font", type: "select", choices: ["helvetica", "arimo", "tinos", "cousine", "noto", "custom"], default: "helvetica" },
+      { key: "fontFile", type: "font", when: { key: "font", is: ["custom"] } },
       { key: "fontSize", type: "range", min: 6, max: 36, typedMin: 1, typedMax: 400, default: 10, unit: "pt" },
       { key: "color", type: "color", default: "#1f2937" },
       { key: "margin", type: "select", choices: ["small", "normal", "large"], default: "normal", custom: MARGIN_MM },

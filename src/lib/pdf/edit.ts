@@ -8,7 +8,7 @@ import {
 import { baseName, hexToRgb, isWinAnsi, normaliseImage, pageSet, pdfBlob, textToPng, type Output } from "./common";
 import { loadPdf } from "./organize";
 import { PdfError } from "./errors";
-import { FAMILIES, fontCovering, layoutText, type Family, type LaidOut } from "./fonts";
+import { FAMILIES, fontCovering, layoutText, ownFont, type Family, type LaidOut, type OwnFont } from "./fonts";
 import { addField } from "./forms";
 import { dateFormatOf, isFieldKind, type DateFormat, type FieldKind } from "./formsmeta";
 
@@ -136,9 +136,17 @@ async function save(doc: PDFDocument) {
 // ── Text helpers. Helvetica (not embedded) when it can encode the text, or
 // the chosen bundled family; Noto for other scripts; and an image of the text
 // as a last resort (no bundled glyph, or the fonts couldn't be fetched).
-export type FontChoice = "helvetica" | Family | "noto";
+// "custom" is a font file the visitor chose (`fontFile`).
+export type FontChoice = "helvetica" | Family | "noto" | OwnFont;
 const fontChoice = (v: unknown): FontChoice =>
   v === "noto" || FAMILIES.includes(v as Family) ? (v as FontChoice) : "helvetica";
+async function fontOption(v: unknown, file?: File): Promise<FontChoice> {
+  if (v !== "custom") return fontChoice(v);
+  if (!file) throw new PdfError("missing_font");
+  const own = await ownFont(new Uint8Array(await file.arrayBuffer()));
+  if (!own) throw new PdfError("bad_font", file.name);
+  return own;
+}
 
 const standard = new WeakMap<PDFDocument, Map<string, Promise<PDFFont>>>();
 function standardFont(doc: PDFDocument, name: StandardFonts) {
@@ -150,7 +158,7 @@ function standardFont(doc: PDFDocument, name: StandardFonts) {
 }
 
 // The standard font closest to each family, for when its file can't be fetched.
-const FALLBACK: Record<FontChoice, [StandardFonts, StandardFonts]> = {
+const FALLBACK: Record<Exclude<FontChoice, OwnFont>, [StandardFonts, StandardFonts]> = {
   helvetica: [StandardFonts.Helvetica, StandardFonts.HelveticaBold],
   arimo: [StandardFonts.Helvetica, StandardFonts.HelveticaBold],
   noto: [StandardFonts.Helvetica, StandardFonts.HelveticaBold],
@@ -160,7 +168,7 @@ const FALLBACK: Record<FontChoice, [StandardFonts, StandardFonts]> = {
 
 async function textLine(doc: PDFDocument, family: FontChoice, text: string, size: number, bold = false): Promise<LaidOut | null> {
   const plain = async () => {
-    const font = await standardFont(doc, FALLBACK[family][bold ? 1 : 0]);
+    const font = await standardFont(doc, FALLBACK[typeof family === "string" ? family : "helvetica"][bold ? 1 : 0]);
     return { width: font.widthOfTextAtSize(text, size), runs: [{ font, text, x: 0 }] };
   };
   if (family === "helvetica" && isWinAnsi(text)) return plain();
@@ -274,19 +282,19 @@ export async function markLayer(
     await watermark(file, {
       markType: s(o.markType), markText: s(o.markText), markImage: o.markImage as File | undefined, fontSize: n(o.fontSize), color: s(o.color),
       imageScale: n(o.imageScale), position: s(o.position), mosaic: !!o.mosaic, opacity: 100, rotation: n(o.rotation), layer: "over",
-      pageRange: s(o.pageRange), font: s(o.font), markBox: !!o.markBox, tileSpacing: n(o.tileSpacing) || 100,
+      pageRange: s(o.pageRange), font: s(o.font), fontFile: o.fontFile as File | undefined, markBox: !!o.markBox, tileSpacing: n(o.tileSpacing) || 100,
       inset: o.markInset === undefined ? undefined : n(o.markInset),
     }, onto);
   } else if (tool === "pageNumbers") {
     await pageNumbers(file, {
       position: s(o.position), numberFormat: s(o.numberFormat), startAt: n(o.startAt) || 1, pageRange: s(o.pageRange),
       skipFirst: n(o.skipFirstPages), skipLast: n(o.skipLastPages), fontSize: n(o.fontSize), color: s(o.color), facing: !!o.facing,
-      template: s(o.template), numberStyle: s(o.numberStyle) || "1", margin: s(o.margin), font: s(o.font),
+      template: s(o.template), numberStyle: s(o.numberStyle) || "1", margin: s(o.margin), font: s(o.font), fontFile: o.fontFile as File | undefined,
       batesPrefix: s(o.batesPrefix), batesDigits: n(o.batesDigits), counter: { next: n(o.startAt) || 1 }, labels,
     }, onto);
   } else {
     await headerFooter(file, {
-      header: s(o.hfHeader), footer: s(o.hfFooter), align: s(o.hfAlign), font: s(o.font), fontSize: n(o.fontSize), color: s(o.color),
+      header: s(o.hfHeader), footer: s(o.hfFooter), align: s(o.hfAlign), font: s(o.font), fontFile: o.fontFile as File | undefined, fontSize: n(o.fontSize), color: s(o.color),
       margin: s(o.margin), pageRange: s(o.pageRange), skipFirst: n(o.hfSkipFirst),
       startAt: o.startAt === undefined ? 1 : n(o.startAt), numberStyle: s(o.numberStyle) || "1",
     }, onto);
@@ -305,7 +313,7 @@ export async function pageNumbers(
     skipFirst: number | boolean; skipLast?: number;
     fontSize: number; color: string; facing: boolean;
     // Custom: {page} and {pages}, plus {filename} and {date}.
-    template?: string; numberStyle?: string; margin?: string; font?: string;
+    template?: string; numberStyle?: string; margin?: string; font?: string; fontFile?: File;
     // Bates: prefix and a zero-padded counter. Pass the same counter to every
     // file of a batch so the numbers run on.
     batesPrefix?: string; batesDigits?: number; counter?: { next: number };
@@ -315,7 +323,7 @@ export async function pageNumbers(
   onto?: Onto,
 ): Promise<Output[]> {
   const doc = onto?.doc ?? (await loadPdf(file, file.name));
-  const family = fontChoice(o.font);
+  const family = await fontOption(o.font, o.fontFile);
   const pages = doc.getPages();
   const total = pages.length;
   const chosen = pageSet(o.pageRange, total);
@@ -364,11 +372,11 @@ export async function pageNumbers(
 export async function headerFooter(
   file: File,
   // {page} counts from `startAt` (1) in `numberStyle` (1, i, I, a, A); {pages} is the last such number.
-  o: { header: string; footer: string; align: string; font?: string; fontSize: number; color: string; margin?: string; pageRange: string; skipFirst: number; startAt?: number; numberStyle?: string },
+  o: { header: string; footer: string; align: string; font?: string; fontFile?: File; fontSize: number; color: string; margin?: string; pageRange: string; skipFirst: number; startAt?: number; numberStyle?: string },
   onto?: Onto,
 ): Promise<Output[]> {
   const doc = onto?.doc ?? (await loadPdf(file, file.name));
-  const family = fontChoice(o.font);
+  const family = await fontOption(o.font, o.fontFile);
   const pages = doc.getPages();
   const total = pages.length;
   const chosen = pageSet(o.pageRange, total);
@@ -415,14 +423,14 @@ export async function watermark(
     markType: string; markText: string; markImage?: File; fontSize: number; color: string; imageScale: number;
     position: string; mosaic: boolean; opacity: number; rotation: string | number; layer: string; pageRange: string;
     // Font family, a white box behind the mark, and the gap between tiles (100 = default).
-    font?: string; markBox?: boolean; tileSpacing?: number;
+    font?: string; fontFile?: File; markBox?: boolean; tileSpacing?: number;
     // Millimetres from the edge for a mark at an edge or corner (24 pt when not given).
     inset?: number;
   },
   onto?: Onto,
 ): Promise<Output[]> {
   const doc = onto?.doc ?? (await loadPdf(file, file.name));
-  const family = fontChoice(o.font);
+  const family = o.markType === "image" ? "helvetica" : await fontOption(o.font, o.fontFile);
   const pages = doc.getPages();
   const chosen = pageSet(o.pageRange, pages.length);
   const opacity = o.opacity / 100;
