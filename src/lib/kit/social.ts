@@ -1,5 +1,5 @@
 import { type KitTool, type Opt, type Vals, fmt, sel, tog, nm, rg, tx, ta, col, bytes, num, own } from "./types";
-import { canvas, ctx, decode, resample, encode, rename, roundRect, wrap, extOf, type Cv, type Fmt } from "./lib/img";
+import { canvas, ctx, decode, resample, encode, encodeUnder, rename, roundRect, wrap, extOf, type Cv, type Fmt } from "./lib/img";
 import { encFrom, imgFmt } from "./fmtopts";
 import { CARD_FONTS, cardFont, hasBold } from "./lib/fonts";
 import { qrSvg } from "./lib/qr";
@@ -258,28 +258,69 @@ const re = /(\p{Emoji_Presentation}|\p{Extended_Pictographic}️|\p{Emoji_Modifi
     run: async ({ o }) => { const r = await cardOut(o, 1200, 630), name = `og-image.${r.ext}`; return { parts: [{ image: r.blob, name, note: `${r.w} × ${r.h} px` }, { text: `<meta property="og:image" content="https://example.com/${name}">\n<meta property="og:image:width" content="${r.w}">\n<meta property="og:image:height" content="${r.h}">\n<meta name="twitter:card" content="summary_large_image">`, lang: "html" }] }; },
   },
   {
-    slug: "youtube-thumbnail-maker", family: "social", name: "YouTube Thumbnail Maker", desc: "Bold-text 1280×720 thumbnails from your own frame or photo", input: "file", accept: "image/*,.heic", live: true,
-    opts: [tx("t", "Big text", "I TRIED IT"), col("c", "Text colour", "#ffe600"), col("stroke", "Outline", "#000000"), sel("pos", "Text side", [["left", "Left"], ["right", "Right"], ["bottom", "Bottom"]]), rg("dark", "Darken photo", 0.2, 0, 0.8, 0.05)],
+    slug: "youtube-thumbnail-maker", family: "social", name: "YouTube Thumbnail Maker", desc: "Bold-text 1280×720 thumbnails from your own frame or photo, with your font, colours and logo", input: "file", accept: "image/*,.heic", live: true,
+    opts: [tx("t", "Big text", "I TRIED IT"), tx("t2", "Small line (optional)", ""), col("c", "Text colour", "#ffe600"), col("stroke", "Outline", "#000000"),
+      sel("pos", "Text side", [["left", "Left"], ["right", "Right"], ["bottom", "Bottom"], ["top", "Top"], ["center", "Centre"]]), rg("dark", "Darken photo", 0.2, 0, 0.8, 0.05),
+      { ...sel("font", "Font", CARD_FONTS, "impact"), group: "Text" }, { ...rg("tsize", "Text size", 100, 40, 160, 1, "%"), help: "The text still shrinks to fit." }, tog("caps", "Capital letters", true),
+      { key: "logo", label: "Logo (PNG or JPG)", type: "image", default: "", maxBytes: 4 * 1024 * 1024, group: "Logo" } as Opt, sel("lpos", "Logo place", [["tr", "Top right"], ["tl", "Top left"], ["br", "Bottom right"], ["bl", "Bottom left"]]),
+      ...imgFmt("Save as", "jpeg")],
     run: async ({ files, o }) => {
-      const img = await decode(files[0]), c = await fitTo(img, 1280, 720, "cover", "#000"), g = ctx(c);
-      g.fillStyle = `rgb(0 0 0 / ${o.dark})`; g.fillRect(0, 0, 1280, 720);
-      const area = o.pos === "bottom" ? 1180 : 620; let fs = 150; g.font = `900 ${fs}px Impact, 'Arial Black', ${FONT}`;
-      let ls = wrap(g, String(o.t).toUpperCase(), area); while ((ls.length * fs * 1.02 > (o.pos === "bottom" ? 300 : 620) || ls.some((l) => g.measureText(l).width > area)) && fs > 40) { fs -= 6; g.font = `900 ${fs}px Impact, 'Arial Black', ${FONT}`; ls = wrap(g, String(o.t).toUpperCase(), area); }
-      const x = o.pos === "right" ? 1280 - 50 : 50, y0 = o.pos === "bottom" ? 720 - 40 - ls.length * fs * 1.02 : (720 - ls.length * fs * 1.02) / 2;
-      g.textAlign = o.pos === "right" ? "right" : "left"; g.textBaseline = "top"; g.lineJoin = "round"; g.lineWidth = fs / 6; g.strokeStyle = String(o.stroke); g.fillStyle = String(o.c);
+      const img = await decode(files[0]), c = await fitTo(img, 1280, 720, "cover", "#000"), g = ctx(c), W = 1280, H = 720, p = String(o.pos);
+      g.fillStyle = `rgb(0 0 0 / ${o.dark})`; g.fillRect(0, 0, W, H);
+      const txt = o.caps === false ? String(o.t) : String(o.t).toUpperCase(), small = String(o.t2 ?? "").trim(), fk = String(o.font || "impact"), wt = hasBold(fk) ? 900 : 400, ff = await cardFont(fk, txt + small, wt);
+      const side = p === "left" || p === "right", area = side ? 620 : 1180, maxH = side ? 620 : p === "center" ? 520 : 300;
+      let fs = 150 * (num(o.tsize, 100) / 100); g.font = `${wt} ${fs}px ${ff}`;
+      let ls = wrap(g, txt, area); while ((ls.length * fs * 1.02 > maxH || ls.some((l) => g.measureText(l).width > area)) && fs > 30) { fs -= 6; g.font = `${wt} ${fs}px ${ff}`; ls = wrap(g, txt, area); }
+      const sfs = small ? Math.max(24, fs * 0.36) : 0, block = ls.length * fs * 1.02 + (small ? sfs * 1.5 : 0);
+      const x = p === "right" ? W - 50 : p === "center" || p === "top" ? W / 2 : 50;
+      const y0 = p === "bottom" ? H - 40 - block : p === "top" ? 40 : (H - block) / 2;
+      g.textAlign = p === "right" ? "right" : p === "center" || p === "top" ? "center" : "left"; g.textBaseline = "top"; g.lineJoin = "round"; g.lineWidth = fs / 6; g.strokeStyle = String(o.stroke); g.fillStyle = String(o.c);
       ls.forEach((l, i) => { g.strokeText(l, x, y0 + i * fs * 1.02); g.fillText(l, x, y0 + i * fs * 1.02); });
-      return { image: await encode(c, "jpeg", 0.92), name: "thumbnail.jpg", note: "1280 × 720, under YouTube's 2 MB limit" };
+      if (small) { g.font = `${hasBold(fk) ? 700 : 400} ${sfs}px ${ff}`; g.lineWidth = sfs / 5; const ys = y0 + ls.length * fs * 1.02 + sfs * 0.3; g.strokeText(small, x, ys); g.fillStyle = "#ffffff"; g.fillText(small, x, ys); }
+      if (o.logo) {
+        const lg = await decode(await (await fetch(String(o.logo))).blob()), k = Math.min(110 / lg.width, 110 / lg.height), lw = lg.width * k, lh = lg.height * k, lp = String(o.lpos || "tr");
+        g.drawImage(resample(lg, lw, lh), lp.endsWith("l") ? 30 : W - 30 - lw, lp.startsWith("b") ? H - 30 - lh : 30);
+      }
+      const f = (o.fmt as Fmt) || "jpeg", LIMIT = 2 * 1024 * 1024;
+      let blob = await encode(c, f, num(o.q, 0.92), true, encFrom(o));
+      // YouTube takes thumbnails up to 2 MB: a lossy format is brought under it; a lossless one is only flagged.
+      let squeezed = false;
+      if (blob.size > LIMIT && (f === "jpeg" || f === "webp")) { blob = (await encodeUnder(c, f, LIMIT, encFrom(o))).blob; squeezed = true; }
+      return { image: blob, name: `thumbnail.${extOf(f)}`, note: `1280 × 720 · ${bytes(blob.size)}${blob.size > LIMIT ? " · over YouTube's 2 MB limit: save as JPG or WebP" : squeezed ? " · lowered quality to fit YouTube's 2 MB limit" : " · under YouTube's 2 MB limit"}` };
     },
   },
   {
     slug: "profile-picture-maker", family: "social", name: "Profile Picture Maker", desc: "Round, bordered profile pictures sized for every network", input: "file", accept: "image/*,.heic", live: true,
-    opts: [nm("size", "Size", 800, 100, 2000, 1, "px"), rg("zoom", "Zoom", 1, 1, 3, 0.01), sel("shape", "Shape", [["circle", "Circle"], ["rounded", "Rounded square"], ["square", "Square"]]), sel("bg", "Ring", [["none", "None"], ["solid", "Solid colour"], ["gradient", "Gradient (story style)"]]), col("ring", "Ring colour", "#22c55e")],
+    opts: [nm("size", "Size", 800, 100, 2000, 1, "px"), rg("zoom", "Zoom", 1, 1, 3, 0.01),
+      { ...rg("px", "Move left / right", 0, -50, 50, 1, "%"), help: "Which part of the photo is in the middle when zoomed in." }, rg("py", "Move up / down", 0, -50, 50, 1, "%"),
+      sel("shape", "Shape", [["circle", "Circle"], ["rounded", "Rounded square"], ["square", "Square"]]), sel("bg", "Ring", [["none", "None"], ["solid", "Solid colour"], ["gradient", "Gradient (story style)"], ["two", "Gradient of my two colours"]]),
+      { ...col("ring", "Ring colour", "#22c55e"), when: { key: "bg", is: ["solid", "two"] } }, { ...col("ring2", "Second ring colour", "#3b82f6"), when: { key: "bg", is: ["two"] } },
+      { ...rg("ringw", "Ring width", 4.5, 1, 15, 0.5, "%"), when: { key: "bg", is: ["solid", "gradient", "two"] } }, { ...col("gapc", "Gap inside the ring", "#ffffff"), when: { key: "bg", is: ["solid", "gradient", "two"] } },
+      { ...sel("out", "Outside the shape", [["clear", "See-through"], ["color", "A colour"]]), when: { key: "shape", is: ["circle", "rounded"] } }, { ...col("outc", "Colour", "#ffffff"), when: { key: "out", is: ["color"] } },
+      { ...tog("every", "Every network's profile size, in a ZIP"), help: "Instagram, Facebook, X, LinkedIn, YouTube, TikTok, WhatsApp and the rest, each at its own size." },
+      ...imgFmt("Save as", "png")],
     run: async ({ files, o }) => {
-      const img = await decode(files[0]), S = +o.size, c = canvas(S, S), g = ctx(c), ring = o.bg === "none" ? 0 : S * 0.045, inner = S - 2 * ring;
-      const clip = (x: number, s: number) => { if (o.shape === "circle") { g.beginPath(); g.arc(x + s / 2, x + s / 2, s / 2, 0, Math.PI * 2); } else roundRect(g, x, x, s, s, o.shape === "rounded" ? s * 0.22 : 0); };
-      if (ring) { clip(0, S); if (o.bg === "gradient") { const gr = g.createLinearGradient(0, S, S, 0); ["#feda75", "#fa7e1e", "#d62976", "#962fbf", "#4f5bd5"].forEach((s, i) => gr.addColorStop(i / 4, s)); g.fillStyle = gr; } else g.fillStyle = String(o.ring); g.fill(); clip(ring * 0.6, S - ring * 1.2); g.fillStyle = "#fff"; g.fill(); }
-      g.save(); clip(ring, inner); g.clip(); const s = Math.max(inner / img.width, inner / img.height) * +o.zoom, w = img.width * s, h = img.height * s; g.drawImage(resample(img, w, h), ring + (inner - w) / 2, ring + (inner - h) / 2); g.restore();
-      return { image: await encode(c, "png"), name: "profile.png" };
+      const img = await decode(files[0]), f = (o.fmt as Fmt) || "png";
+      const one = (S: number) => {
+        const c = canvas(S, S), g = ctx(c), ring = o.bg === "none" ? 0 : S * (num(o.ringw, 4.5) / 100), inner = S - 2 * ring;
+        const clip = (x: number, s: number) => { if (o.shape === "circle") { g.beginPath(); g.arc(x + s / 2, x + s / 2, s / 2, 0, Math.PI * 2); } else roundRect(g, x, x, s, s, o.shape === "rounded" ? s * 0.22 : 0); };
+        if (o.out === "color" && o.shape !== "square") { g.fillStyle = String(o.outc || "#ffffff"); g.fillRect(0, 0, S, S); }
+        if (ring) {
+          clip(0, S);
+          if (o.bg === "gradient" || o.bg === "two") { const gr = g.createLinearGradient(0, S, S, 0); (o.bg === "two" ? [String(o.ring), String(o.ring2)] : ["#feda75", "#fa7e1e", "#d62976", "#962fbf", "#4f5bd5"]).forEach((s, i, a) => gr.addColorStop(i / (a.length - 1), s)); g.fillStyle = gr; } else g.fillStyle = String(o.ring);
+          g.fill(); clip(ring * 0.6, S - ring * 1.2); g.fillStyle = String(o.gapc || "#ffffff"); g.fill();
+        }
+        g.save(); clip(ring, inner); g.clip();
+        const s = Math.max(inner / img.width, inner / img.height) * +o.zoom, w = img.width * s, h = img.height * s, spareX = (w - inner) / 2, spareY = (h - inner) / 2;
+        g.drawImage(resample(img, w, h), ring + (inner - w) / 2 - spareX * (num(o.px, 0) / 50), ring + (inner - h) / 2 - spareY * (num(o.py, 0) / 50));
+        g.restore();
+        return c;
+      };
+      if (!o.every) return { image: await encode(one(+o.size), f, num(o.q, 0.92), true, encFrom(o)), name: `profile.${extOf(f)}` };
+      const list = Object.entries(SIZES).flatMap(([net, l]) => l.filter(([n]) => /profile/i.test(n)).map(([, w]) => [net, w] as const));
+      const out = [];
+      for (const [net, S] of list) out.push({ name: `profile-${net.toLowerCase().replace(/[^a-z]+/g, "-").replace(/-+$/, "")}-${S}.${extOf(f)}`, blob: await encode(one(S), f, num(o.q, 0.92), true, encFrom(o)) });
+      return { files: out, zip: "profile-pictures.zip", note: `${out.length} sizes: ${list.map(([n, S]) => `${n} ${S}`).join(", ")}` };
     },
   },
 ];
