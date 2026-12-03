@@ -5,7 +5,7 @@ import { Crop, Download, FileUp, FlipHorizontal2, FlipVertical2, Pencil, RotateC
 import type { KitTool, Out } from "@/lib/kit/types";
 import { Result } from "../KitWorkspace";
 import { clearHandoff, peekHandoff } from "../handoff";
-import { canvas, convolve, ctx, decode, draw, encode, extOf, pixels, put, rename, type Cv, type Fmt } from "@/lib/kit/lib/img";
+import { canvas, convolve, ctx, decode, draw, encode, extOf, pixels, put, rename, resample, type Cv, type Fmt } from "@/lib/kit/lib/img";
 import { adjust, boxBlur, FILTERS } from "@/lib/kit/images";
 
 type Adj = { exp: number; b: number; c: number; s: number; vib: number; temp: number; tint: number; h: number; blur: number; sharp: number; vig: number; filter: string; amt: number };
@@ -88,7 +88,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
   const [ownRatio, setOwnRatio] = useState("");
   const [box, setBox] = useState<Box | null>(null);
   const [pen, setPen] = useState({ color: "#ef4444", size: 12 });
-  const [fmt, setFmt] = useState<Fmt>("same"), [q, setQ] = useState(90);
+  const [fmt, setFmt] = useState<Fmt>("same"), [q, setQ] = useState(90), [maxSide, setMaxSide] = useState(0);
   const [out, setOut] = useState<Out | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const view = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
@@ -162,7 +162,8 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
     setBusy(true); setErr("");
     try {
       await new Promise((r) => setTimeout(r, 20));
-      const c = render(tilt ? straighten(base, tilt) : base, adj, strokes, 1, texts), f = fmt === "same" ? (/png|gif|svg|bmp/i.test(file.type) ? "png" : /webp/.test(file.type) ? "webp" : "jpeg") : fmt;
+      const full = render(tilt ? straighten(base, tilt) : base, adj, strokes, 1, texts), side = Math.max(full.width, full.height);
+      const c = maxSide && side > maxSide ? resample(full, Math.max(1, Math.round((full.width * maxSide) / side)), Math.max(1, Math.round((full.height * maxSide) / side))) : full, f = fmt === "same" ? (/png|gif|svg|bmp/i.test(file.type) ? "png" : /webp/.test(file.type) ? "webp" : "jpeg") : fmt;
       const blob = await encode(c, f, q / 100);
       setOut({ image: blob, name: rename(file.name, extOf(f), "-edited"), note: `${c.width} × ${c.height} px` });
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
@@ -246,6 +247,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
       <div className="card flex flex-wrap items-end gap-3 p-4">
         <label className="grid gap-1 text-[13px] font-medium text-muted">Save as<select className="field w-36" value={fmt} onChange={(e) => setFmt(e.target.value as Fmt)}><option value="same">Same as original</option><option value="jpeg">JPG</option><option value="png">PNG</option><option value="webp">WebP</option><option value="avif">AVIF</option></select></label>
         {fmt !== "png" && <div className="w-48"><Slider label="Quality" value={q} min={10} max={100} set={setQ} /></div>}
+        <label className="grid gap-1 text-[13px] font-medium text-muted">Size<select className="field w-40" value={maxSide} onChange={(e) => setMaxSide(+e.target.value)}><option value={0}>Full size</option>{[4096, 2048, 1920, 1280, 1080, 800].map((n) => <option key={n} value={n}>Longest side {n} px</option>)}</select></label>
         <button type="button" className="btn btn-primary" onClick={save} disabled={busy}><Download size={16} />{busy ? "Saving…" : "Save photo"}</button>
         <label className="btn cursor-pointer">Open another<input type="file" accept="image/*,.heic,.heif,.tif,.tiff" className="sr-only" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ""; }} /></label>
       </div>

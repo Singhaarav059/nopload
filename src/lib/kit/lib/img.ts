@@ -12,8 +12,13 @@ export const canvas = (w: number, h: number): Cv => new OffscreenCanvas(Math.max
 export const ctx = (c: Cv) => c.getContext("2d", { willReadFrequently: true }) as G;
 
 export async function decode(file: Blob): Promise<ImageBitmap> {
+  const name = file instanceof File && file.name ? `“${file.name}”` : "That file";
+  if (!file.size) throw new Error(`${name} is empty (0 bytes). Pick the picture again.`);
   try { return await loadImage(file); }
-  catch { return await createImageBitmap(file, { imageOrientation: "from-image" }); }
+  catch {
+    try { return await createImageBitmap(file, { imageOrientation: "from-image" }); }
+    catch { throw new Error(`${name} couldn't be opened as a picture. It may be damaged, or a type this browser can't read (JPG, PNG, WebP, GIF, AVIF, BMP, SVG, HEIC and TIFF work).`); }
+  }
 }
 
 export function draw(src: CanvasImageSource & { width: number; height: number }, w = src.width, h = src.height): Cv {

@@ -159,18 +159,36 @@ export const col = (key: string, label: string, def: string): Opt => ({ key, lab
 export const pic = (key: string, label: string, maxBytes = 4 * 1024 * 1024): Opt => ({ key, label, type: "image", default: "", maxBytes });
 export const blobText = (s: string, type = "text/plain") => new Blob([s], { type: `${type};charset=utf-8` });
 
+// Ranges whose max is the real end, not just as far as the slider goes:
+// shares (0–1, or % of something), angles, 8-bit levels, colour distances and
+// audio levels past which the result breaks or clips. The rest take a typed
+// value up to 10 times the slider's reach.
+const HARD_KEYS = new Set(["q", "op", "opacity", "alpha", "amt", "sev", "vol", "deg", "angle", "rot", "hue", "tol", "soft", "t", "th", "cents", "pitch", "dark", "sh", "gs", "inv", "sep", "contrast", "border", "a", "skx", "sky", "rx", "ry", "x", "y", "w", "h", "cw", "ch", "target"]);
+const HARD = new Set([
+  "rounded-corners:r", "square-image:pad", "favicon-generator:pad", "circle-crop:rw", "text-favicon:size", "logo-watermark:size",
+  "adjust-image:b", "adjust-image:c", "neumorphism-generator:int", "wave-generator:height", "border-radius-generator:tl", "border-radius-generator:tr",
+  "border-radius-generator:br", "border-radius-generator:bl", "border-radius-generator:tl2", "border-radius-generator:tr2", "border-radius-generator:br2",
+  "border-radius-generator:bl2", "text-to-speech:rate", "video-speed-changer:s", "frequency-sweep:b", "tone-generator:f", "ringtone-maker:len",
+]);
+export function typedRange(slug: string, x: Extract<Opt, { type: "range" }>): [number, number] {
+  const hard = x.hard ?? (HARD.has(`${slug}:${x.key}`) || HARD_KEYS.has(x.key) || /%|°|deg/.test(x.unit ?? "") || (x.min >= 0 && x.max <= 1));
+  if (hard) return [x.typedMin ?? x.min, x.typedMax ?? x.max];
+  const reach = x.max - Math.min(0, x.min);
+  return [x.typedMin ?? (x.min < 0 ? x.min * 10 : x.min), x.typedMax ?? x.max + reach * 9];
+}
+
 // Options as the page hands them to run(): an empty number field means its
 // default, and a typed number stays inside the field's own limits.
-export function normalizeOpts(tool: Pick<KitTool, "opts">, o: Vals): Vals {
+export function normalizeOpts(tool: Pick<KitTool, "opts" | "slug">, o: Vals): Vals {
   const out: Vals = { ...o };
   for (const x of tool.opts ?? []) {
     const v = out[x.key];
     if (v === undefined) { out[x.key] = x.default; continue; }
+    if (x.type === "color") { if (typeof v !== "string" || !(/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v) || (typeof CSS !== "undefined" && CSS.supports?.("color", v)))) out[x.key] = x.default; continue; }
     if (x.type !== "number" && x.type !== "range") continue;
     let n = typeof v === "number" ? v : Number(v);
     if (!Number.isFinite(n)) { out[x.key] = x.default; continue; }
-    const lo = x.type === "range" ? (x.typedMin ?? (x.hard ? x.min : Math.min(x.min, x.min * 10))) : x.min;
-    const hi = x.type === "range" ? (x.typedMax ?? (x.hard ? x.max : x.max * 10)) : x.max;
+    const [lo, hi] = x.type === "range" ? typedRange(tool.slug, x) : [x.min, x.max];
     if (lo !== undefined) n = Math.max(lo, n);
     if (hi !== undefined) n = Math.min(hi, n);
     out[x.key] = n;
@@ -195,6 +213,7 @@ export function jsonProblem(e: unknown, src?: string): string | null {
 export async function runKitTool(tool: KitTool, c: Ctx): Promise<Out> {
   if (!tool.run) return { error: "This tool has its own screen." };
   const ctx = { ...c, o: normalizeOpts(tool, c.o) };
+  if ((tool.input === "file" || tool.input === "files") && !c.files.length) return { error: "Add a file first." };
   try {
     return await tool.run(ctx);
   } catch (e) {

@@ -8,97 +8,97 @@ Shared fixes that every kit tool gets: settings panel beside the work (sticky on
 
 | Tool | Options | Status | Notes |
 |---|---|---|---|
-| image-converter | 2 | todo |  |
-| jpg-to-png | 0 | todo |  |
-| png-to-jpg | 1 | todo |  |
-| webp-to-png | 0 | todo |  |
-| webp-to-jpg | 1 | todo |  |
-| png-to-webp | 1 | todo |  |
-| jpg-to-webp | 1 | todo |  |
-| heic-to-jpg | 1 | todo |  |
-| heic-to-png | 0 | todo |  |
-| avif-to-jpg | 1 | todo |  |
-| avif-to-png | 0 | todo |  |
-| tiff-to-jpg | 1 | todo |  |
-| tiff-to-png | 0 | todo |  |
-| bmp-to-png | 0 | todo |  |
-| gif-to-png | 0 | todo |  |
-| png-to-ico | 0 | todo |  |
-| svg-to-jpg | 1 | todo |  |
-| jpg-to-bmp | 0 | todo |  |
-| image-resizer | 10 | todo |  |
-| image-compressor | 3 | todo |  |
-| compress-image-to-kb | 3 | todo |  |
-| crop-image | 8 | todo |  |
-| rotate-image | 6 | todo |  |
-| flip-image | 3 | todo |  |
-| image-upscaler | 4 | todo |  |
-| square-image | 6 | todo |  |
-| add-padding-to-image | 8 | todo |  |
-| passport-photo-maker | 7 | todo |  |
-| redact-image | custom: redact | todo |  |
-| photo-editor | custom: photo | todo |  |
-| adjust-image | 11 | todo |  |
-| image-filters | 4 | todo |  |
-| grayscale-image | 2 | todo |  |
-| sepia-image | 2 | todo |  |
-| invert-image | 2 | todo |  |
-| blur-image | 3 | todo |  |
-| sharpen-image | 3 | todo |  |
-| pixelate-image | 8 | todo |  |
-| posterize-image | 3 | todo |  |
-| duotone-image | 4 | todo |  |
-| threshold-image | 4 | todo |  |
-| vignette-image | 5 | todo |  |
-| add-noise-to-image | 4 | todo |  |
-| tint-image | 5 | todo |  |
-| emboss-image | 3 | todo |  |
-| mirror-image | 3 | todo |  |
-| color-blind-image-simulator | 4 | todo |  |
-| add-border-to-image | 7 | todo |  |
-| rounded-corners | 1 | todo |  |
-| circle-crop | 4 | todo |  |
-| screenshot-beautifier | 10 | todo |  |
-| device-mockup | 3 | todo |  |
-| image-shadow | 6 | todo |  |
-| image-watermark | 9 | todo |  |
-| logo-watermark | 6 | todo |  |
-| add-text-to-image | 10 | todo |  |
-| meme-generator | 6 | todo |  |
-| image-caption | 8 | todo |  |
-| remove-background | 5 | todo |  |
-| signature-cleaner | 4 | todo |  |
-| make-color-transparent | 2 | todo |  |
-| flatten-transparency | 3 | todo |  |
-| trim-image | 4 | todo |  |
-| combine-images | 6 | todo |  |
-| photo-collage | 6 | todo |  |
-| contact-sheet | 3 | todo |  |
-| split-image | 3 | todo |  |
-| sprite-sheet-generator | 3 | todo |  |
-| gif-maker | 6 | todo |  |
-| gif-to-frames | 0 | todo |  |
-| gif-speed-changer | 3 | todo |  |
-| favicon-generator | 6 | todo |  |
-| app-icon-generator | 7 | todo |  |
-| placeholder-image | 6 | todo |  |
-| image-info | 0 | todo |  |
-| change-image-dpi | 1 | todo |  |
-| image-to-base64 | 0 | todo |  |
-| base64-to-image | 0 | todo |  |
-| compare-images | 2 | todo |  |
-| image-histogram | 0 | todo |  |
-| image-to-ascii | 3 | todo |  |
-| edge-detection | 5 | todo |  |
-| photo-to-sketch | 5 | todo |  |
-| halftone-generator | 6 | todo |  |
-| solarize-image | 3 | todo |  |
-| colorize-image | 5 | todo |  |
-| green-screen-remover | 5 | todo |  |
-| pixel-art-converter | 6 | todo |  |
-| window-frame | 5 | todo |  |
-| background-generator | 7 | todo |  |
-| text-favicon | 6 | todo |  |
+| image-converter | 2 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| jpg-to-png | 0 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| png-to-jpg | 1 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| webp-to-png | 0 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| webp-to-jpg | 1 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| png-to-webp | 1 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| jpg-to-webp | 1 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| heic-to-jpg | 1 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| heic-to-png | 0 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| avif-to-jpg | 1 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| avif-to-png | 0 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| tiff-to-jpg | 1 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| tiff-to-png | 0 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| bmp-to-png | 0 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| gif-to-png | 0 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| png-to-ico | 0 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| svg-to-jpg | 1 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| jpg-to-bmp | 0 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| image-resizer | 10 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| image-compressor | 3 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| compress-image-to-kb | 3 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| crop-image | 8 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| rotate-image | 6 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| flip-image | 3 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| image-upscaler | 4 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| square-image | 6 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| add-padding-to-image | 8 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| passport-photo-maker | 7 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| redact-image | custom: redact | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| photo-editor | custom: photo | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| adjust-image | 11 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| image-filters | 4 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| grayscale-image | 2 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| sepia-image | 2 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| invert-image | 2 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| blur-image | 3 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| sharpen-image | 3 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| pixelate-image | 8 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| posterize-image | 3 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| duotone-image | 4 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| threshold-image | 4 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| vignette-image | 5 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| add-noise-to-image | 4 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| tint-image | 5 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| emboss-image | 3 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| mirror-image | 3 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| color-blind-image-simulator | 4 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| add-border-to-image | 7 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| rounded-corners | 1 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| circle-crop | 4 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| screenshot-beautifier | 10 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| device-mockup | 3 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| image-shadow | 6 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| image-watermark | 9 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| logo-watermark | 6 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| add-text-to-image | 10 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| meme-generator | 6 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| image-caption | 8 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| remove-background | 5 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| signature-cleaner | 4 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| make-color-transparent | 2 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| flatten-transparency | 3 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| trim-image | 4 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| combine-images | 6 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| photo-collage | 6 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| contact-sheet | 3 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| split-image | 3 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| sprite-sheet-generator | 3 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| gif-maker | 6 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| gif-to-frames | 0 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| gif-speed-changer | 3 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| favicon-generator | 6 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| app-icon-generator | 7 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| placeholder-image | 6 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| image-info | 0 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| change-image-dpi | 1 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| image-to-base64 | 0 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| base64-to-image | 0 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| compare-images | 2 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| image-histogram | 0 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| image-to-ascii | 3 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| edge-detection | 5 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| photo-to-sketch | 5 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| halftone-generator | 6 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| solarize-image | 3 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| colorize-image | 5 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| green-screen-remover | 5 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| pixel-art-converter | 6 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| window-frame | 5 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| background-generator | 7 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
+| text-favicon | 6 | done | converters: size cap + fill colour; GIF frames range/step/sheet; base64 formats; corners; friendly decode; harness 2731 clean |
 
 ## pdf (23)
 

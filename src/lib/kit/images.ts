@@ -55,10 +55,23 @@ const im = (x: { slug: string; name: string; desc: string; opts?: Opt[]; fn: Fn;
 });
 const raw = (x: Omit<KitTool, "family">): KitTool => ({ family: "images", ...x });
 
+// What every converter offers besides quality: a size cap and, for formats
+// without transparency, the colour that fills see-through areas.
+const convOpts = (flat: boolean | "when"): Opt[] => [
+  { ...own(sel("max", "Largest side", [["0", "Keep the original size"], ["4096", "4096 px"], ["2048", "2048 px"], ["1920", "1920 px"], ["1280", "1280 px"], ["800", "800 px"]]), { kind: "number", min: 16, max: 20000, unit: "px", default: "1600" }), group: "Size", help: "Only ever shrinks; smaller pictures stay as they are." },
+  ...(flat ? [{ ...col("bg", "Fill transparent areas with", "#ffffff"), group: "Transparency", ...(flat === "when" ? { when: { key: "to", is: ["jpeg", "bmp"] } } : {}), help: "JPG and BMP can't be see-through." } as Opt] : []),
+];
+const convDraw = (img: Src, o: Vals, to: string) => {
+  const max = num(o.max, 0), side = Math.max(img.width, img.height);
+  const c = max && side > max ? resample(img, Math.max(1, Math.round((img.width * max) / side)), Math.max(1, Math.round((img.height * max) / side))) : draw(img);
+  if ((to === "jpeg" || to === "bmp") && o.bg) { const f = canvas(c.width, c.height), g = ctx(f); g.fillStyle = String(o.bg); g.fillRect(0, 0, f.width, f.height); g.drawImage(c, 0, 0); return f; }
+  return c;
+};
+
 // One file type to another.
 const conv = (slug: string, from: string, to: Fmt, accept: string, extra = ""): KitTool => im({
   slug, name: `${from} to ${to === "jpeg" ? "JPG" : to.toUpperCase()}`, desc: `Convert ${from} images to ${to === "jpeg" ? "JPG" : to.toUpperCase()} in your browser, in bulk${extra}`, accept, out: to, keywords: `${from} ${to} convert`,
-  opts: to === "jpeg" || to === "webp" ? [rg("q", "Quality", 0.9, 0.1, 1, 0.01)] : [], fn: (img) => draw(img),
+  opts: [...(to === "jpeg" || to === "webp" ? [{ ...rg("q", "Quality", 0.9, 0.1, 1, 0.01), help: "0.8–0.9 looks the same as the original at a fraction of the size." }] : []), ...convOpts(to === "jpeg" || to === "bmp")], fn: (img, o) => convDraw(img, o, to),
 });
 
 // Pixel helpers (work on ImageData in place).
@@ -234,7 +247,7 @@ async function grabFrames(file: File): Promise<{ frames: ImageBitmap[]; delays: 
 
 export const IMAGE_TOOLS: KitTool[] = [
   // ---- Convert
-  im({ slug: "image-converter", name: "Image Converter", desc: "Convert between JPG, PNG, WebP, AVIF, GIF, BMP, ICO, HEIC, TIFF and SVG", featured: true, noFmt: true, opts: [sel("to", "Convert to", [["png", "PNG"], ["jpeg", "JPG"], ["webp", "WebP"], ["avif", "AVIF (where supported)"], ["gif", "GIF"], ["bmp", "BMP"], ["ico", "ICO"]]), rg("q", "Quality", 0.9, 0.1, 1, 0.01)], fn: (img) => draw(img) }),
+  im({ slug: "image-converter", name: "Image Converter", desc: "Convert between JPG, PNG, WebP, AVIF, GIF, BMP, ICO, HEIC, TIFF and SVG, in bulk, with a size cap", featured: true, noFmt: true, opts: [sel("to", "Convert to", [["png", "PNG"], ["jpeg", "JPG"], ["webp", "WebP"], ["avif", "AVIF (where supported)"], ["gif", "GIF"], ["bmp", "BMP"], ["ico", "ICO"]]), { ...rg("q", "Quality", 0.9, 0.1, 1, 0.01), when: { key: "to", is: ["jpeg", "webp", "avif"] } }, ...convOpts("when")], fn: (img, o) => convDraw(img, o, String(o.to)) }),
   conv("jpg-to-png", "JPG", "png", ".jpg,.jpeg,.jfif,image/jpeg"),
   conv("png-to-jpg", "PNG", "jpeg", ".png,image/png", "; transparency becomes white"),
   conv("webp-to-png", "WebP", "png", ".webp,image/webp"),
@@ -349,7 +362,16 @@ export const IMAGE_TOOLS: KitTool[] = [
     if (o.style === "double") { g.strokeStyle = String(o.c2); g.lineWidth = Math.max(1, b / 8); g.strokeRect(b / 2, b / 2, c.width - b, c.height - b); }
     return c;
   } }),
-  im({ slug: "rounded-corners", name: "Round Image Corners", desc: "Rounded corners with a transparent PNG", out: "png", opts: [rg("r", "Radius", 8, 0, 50, 0.5, "%")], fn: (img, o) => { const c = canvas(img.width, img.height), g = ctx(c); roundRect(g, 0, 0, c.width, c.height, (Math.min(c.width, c.height) * +o.r) / 100); g.clip(); g.drawImage(img, 0, 0); return c; } }),
+  im({ slug: "rounded-corners", name: "Round Image Corners", desc: "Rounded corners, all four or just some, on a transparent or coloured background", opts: [rg("r", "Radius", 8, 0, 50, 0.5, "%"), sel("which", "Corners", [["all", "All four"], ["top", "Top two"], ["bottom", "Bottom two"], ["left", "Left two"], ["right", "Right two"], ["tl-br", "Top-left and bottom-right"]]), sel("bgk", "Outside the corners", [["clear", "Transparent"], ["color", "A colour"]]), { ...col("bg", "Colour", "#ffffff"), when: { key: "bgk", is: ["color"] } }, nm("bw", "Border", 0, 0, 200, 1, "px"), col("bc", "Border colour", "#111111"), { ...sel("fmt", "Save as", [["png", "PNG (keeps transparency)"], ["webp", "WebP (keeps transparency)"], ["jpeg", "JPG"]]), help: "JPG can't be see-through: corners are filled with the colour." }], noFmt: true, fn: (img, o) => {
+    const W = img.width, H = img.height, r = (Math.min(W, H) * num(o.r, 8)) / 100, w = String(o.which);
+    const on = { tl: /all|top|left|tl-br/.test(w), tr: /all|top|right/.test(w), br: /all|bottom|right|tl-br/.test(w), bl: /all|bottom|left/.test(w) };
+    const path = (g: G, x: number, y: number, ww: number, hh: number, rr: number) => { const k = (b: boolean) => (b ? Math.min(rr, ww / 2, hh / 2) : 0); const [a, b2, c2, d2] = [k(on.tl), k(on.tr), k(on.br), k(on.bl)]; g.beginPath(); g.moveTo(x + a, y); g.lineTo(x + ww - b2, y); g.arcTo(x + ww, y, x + ww, y + b2, b2); g.lineTo(x + ww, y + hh - c2); g.arcTo(x + ww, y + hh, x + ww - c2, y + hh, c2); g.lineTo(x + d2, y + hh); g.arcTo(x, y + hh, x, y + hh - d2, d2); g.lineTo(x, y + a); g.arcTo(x, y, x + a, y, a); g.closePath(); };
+    const c = canvas(W, H), g = ctx(c);
+    if (o.bgk === "color" || o.fmt === "jpeg") { g.fillStyle = String(o.bg || "#ffffff"); g.fillRect(0, 0, W, H); }
+    g.save(); path(g, 0, 0, W, H, r); g.clip(); g.drawImage(img, 0, 0); g.restore();
+    const bw = num(o.bw, 0); if (bw > 0) { g.lineWidth = bw; g.strokeStyle = String(o.bc || "#111111"); path(g, bw / 2, bw / 2, W - bw, H - bw, Math.max(0, r - bw / 2)); g.stroke(); }
+    return c;
+  } }),
   im({ slug: "circle-crop", name: "Circle Crop", desc: "Round profile pictures with a transparent background", out: "png", keywords: "profile picture avatar round", opts: [sel("pos", "Keep", POS, "c"), tog("ring", "Add a ring"), col("rc", "Ring colour", "#ffffff"), rg("rw", "Ring width", 3, 0, 20, 0.5, "%")], fn: (img, o) => {
     const s = Math.min(img.width, img.height), c = canvas(s, s), g = ctx(c);
     // Which part of a long picture the circle keeps: the centre, or an edge or corner.
@@ -517,11 +539,15 @@ export const IMAGE_TOOLS: KitTool[] = [
     const blob = encodeGif(frames, { loop: +o.loop, dither: !!o.dither });
     return { image: blob, name: "animation.gif", note: `${frames.length} frames · ${bytes(blob.size)}` };
   } }),
-  raw({ slug: "gif-to-frames", name: "GIF to Frames", desc: "Split an animated GIF, WebP or APNG into PNG frames", input: "file", accept: ".gif,.webp,.png,.apng,image/gif,image/webp,image/apng", run: async ({ files, progress }) => {
+  raw({ slug: "gif-to-frames", name: "GIF to Frames", desc: "Split an animated GIF, WebP or APNG into frames: all of them, a range, or every few", input: "file", accept: ".gif,.webp,.png,.apng,image/gif,image/webp,image/apng", live: false, actionLabel: "Extract frames", opts: [sel("fmt", "Save frames as", [["png", "PNG (lossless)"], ["jpeg", "JPG"], ["webp", "WebP"]]), nm("from", "From frame", 1, 1, 100000), nm("to", "To frame (0 = last)", 0, 0, 100000), nm("step", "Keep every", 1, 1, 1000, 1, "frame(s)"), tog("sheet", "Also make one sprite sheet of them")], run: async ({ files, o, progress }) => {
     const { frames, delays, total } = await grabFrames(files[0]);
-    const out = [];
-    for (let i = 0; i < frames.length; i++) { out.push({ name: `frame-${String(i + 1).padStart(3, "0")}.png`, blob: await encode(draw(frames[i]), "png") }); progress((i + 1) / frames.length); }
-    return { files: out, zip: "frames.zip", note: `${frames.length} frames, ${fmt(delays.reduce((a, x) => a + x, 0) / 1000, 2)} s in all${total > frames.length ? ` (the first ${frames.length} of ${total}: more would not fit in this device's memory)` : ""}` };
+    const a = Math.max(1, num(o.from, 1)) - 1, b = Math.min(frames.length, num(o.to, 0) || frames.length), step = Math.max(1, num(o.step, 1));
+    if (a >= b) return { error: `The file has ${frames.length} frame${frames.length === 1 ? "" : "s"}; “From” must be below “To”.` };
+    const pick: number[] = []; for (let i = a; i < b; i += step) pick.push(i);
+    const f = (o.fmt as Fmt) || "png", ext = f === "jpeg" ? "jpg" : f, out: { name: string; blob: Blob }[] = [];
+    for (let k = 0; k < pick.length; k++) { const i = pick[k]; out.push({ name: `frame-${String(i + 1).padStart(String(total).length < 3 ? 3 : String(total).length, "0")}.${ext}`, blob: await encode(draw(frames[i]), f, 0.92) }); progress((k + 1) / pick.length); }
+    if (o.sheet && pick.length) { const w = frames[0].width, h = frames[0].height, cols = Math.ceil(Math.sqrt(pick.length)), rows = Math.ceil(pick.length / cols), scale = Math.min(1, 8192 / Math.max(cols * w, rows * h)); const c = canvas(Math.round(cols * w * scale), Math.round(rows * h * scale)), g = ctx(c); pick.forEach((i, k) => g.drawImage(frames[i], (k % cols) * w * scale, Math.floor(k / cols) * h * scale, w * scale, h * scale)); out.push({ name: `sprite-sheet-${cols}x${rows}.png`, blob: await encode(c, "png") }); }
+    return { files: out, zip: "frames.zip", note: `${pick.length} of ${frames.length} frames, ${fmt(delays.reduce((x, y) => x + y, 0) / 1000, 2)} s in all${total > frames.length ? ` (the file has ${total}; only the first ${frames.length} fit in this device's memory)` : ""}` };
   } }),
   raw({ slug: "gif-speed-changer", name: "GIF Speed Changer", desc: "Speed up, slow down or reverse an animated GIF", input: "file", accept: ".gif,image/gif,.webp,image/webp", live: false, opts: [rg("speed", "Speed", 1.5, 0.1, 5, 0.05, "×"), tog("reverse", "Reverse"), nm("w", "Width (0 = keep)", 0, 0, 1600, 1, "px")], run: async ({ files, o }) => {
     const { frames, delays, total } = await grabFrames(files[0]);
@@ -592,12 +618,16 @@ export const IMAGE_TOOLS: KitTool[] = [
     const out = []; for (const f of files) { const b = new Uint8Array(await f.arrayBuffer()); out.push({ name: f.name, blob: new Blob([writeDpi(b, +o.dpi) as BlobPart], { type: f.type }) }); }
     return out.length === 1 ? { image: out[0].blob, name: out[0].name, note: `Now ${o.dpi} DPI; pixels unchanged.` } : { files: out, zip: "dpi.zip" };
   } }),
-  raw({ slug: "image-to-base64", name: "Image to Base64", desc: "Data URI, CSS and HTML for an image", input: "file", accept: ACCEPT, run: async ({ files }) => {
-    const f = files[0], b = new Uint8Array(await f.arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
-    const uri = `data:${f.type || "image/png"};base64,${btoa(s)}`;
-    return { parts: [{ stats: [["Original", bytes(f.size)], ["Base64", bytes(uri.length)], ["Overhead", `${fmt((uri.length / f.size - 1) * 100, 0)}%`]] }, { text: uri, name: "image.txt" }, { text: `<img src="${uri.slice(0, 60)}…" alt="">`, lang: "html" }, { text: `background-image: url("${uri}");`, lang: "css" }] };
+  raw({ slug: "image-to-base64", name: "Image to Base64", desc: "A data URI, raw Base64, or ready HTML, CSS, Markdown and JSON for an image, optionally shrunk first", input: "file", accept: ACCEPT, opts: [sel("as", "Give me", [["uri", "Data URI"], ["raw", "Base64 only"], ["html", "HTML <img>"], ["css", "CSS background"], ["md", "Markdown image"], ["json", "JSON string"]]), sel("re", "Re-encode first", [["keep", "No, keep the file as it is"], ["webp", "As WebP (smaller)"], ["jpeg", "As JPG"], ["png", "As PNG"]]), { ...nm("max", "Largest side (0 = keep)", 0, 0, 8000, 1, "px"), when: { key: "re", is: ["webp", "jpeg", "png"] } }, { ...rg("q", "Quality", 0.85, 0.1, 1, 0.01), when: { key: "re", is: ["webp", "jpeg"] } }, { ...tx("alt", "Alt text", ""), when: { key: "as", is: ["html", "md"] } }], run: async ({ files, o }) => {
+    const f = files[0]; let blob: Blob = f;
+    if (o.re !== "keep") { const img = await decode(f), max = num(o.max, 0), side = Math.max(img.width, img.height); const c = max && side > max ? resample(img, Math.round((img.width * max) / side), Math.round((img.height * max) / side)) : draw(img); blob = await encode(c, o.re as Fmt, num(o.q, 0.85)); }
+    const b = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+    const b64 = btoa(s), uri = `data:${blob.type || f.type || "image/png"};base64,${b64}`, alt = String(o.alt ?? "").replace(/"/g, "&quot;");
+    const text = o.as === "raw" ? b64 : o.as === "html" ? `<img src="${uri}" alt="${alt}">` : o.as === "css" ? `background-image: url("${uri}");` : o.as === "md" ? `![${String(o.alt ?? "")}](${uri})` : o.as === "json" ? JSON.stringify(uri) : uri;
+    return { parts: [{ stats: [["Original", bytes(f.size)], ...(blob !== f ? [["Re-encoded", bytes(blob.size)] as [string, string]] : []), ["As text", bytes(text.length)], ["Overhead", `${fmt((b64.length / b.length - 1) * 100, 0)}%`]] }, { text, lang: o.as === "html" ? "html" : o.as === "css" ? "css" : o.as === "json" ? "json" : undefined, name: `image-base64.${o.as === "html" ? "html" : o.as === "css" ? "css" : o.as === "md" ? "md" : o.as === "json" ? "json" : "txt"}` }] };
   } }),
   raw({ slug: "base64-to-image", name: "Base64 to Image", desc: "Paste a data URI or Base64 and get the image back", input: "text", sample: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48Y2lyY2xlIGN4PSI1MCIgY3k9IjUwIiByPSI0MCIgZmlsbD0iIzhiNWNmNiIvPjwvc3ZnPg==", run: async ({ text }) => {
+    if (!text.trim()) return { error: "Paste a data: URI or Base64 text first." };
     // data:[mime][;charset=…][;base64],data — parameters in any order; without ;base64 the data is percent-encoded text (common for SVG).
     const m = text.trim().match(/^data:([^,]*),([\s\S]*)$/i), params = (m?.[1] ?? "").split(";").map((x) => x.trim()), mime = params[0] || "image/png";
     const pct = (s: string) => { const out: number[] = []; for (const [t, h] of s.matchAll(/%([0-9a-f]{2})|[^%]+|%/gi)) out.push(...(h ? [parseInt(h, 16)] : new TextEncoder().encode(t))); return new Uint8Array(out); };
@@ -775,4 +805,4 @@ logoTool.run = async ({ files, o, progress }) => {
 
 // The image converter takes its format from "Convert to".
 const conv0 = IMAGE_TOOLS.find((t) => t.slug === "image-converter")!;
-conv0.run = ({ files, o, progress }) => each(files, o, (img) => draw(img), progress, o.to as Fmt);
+conv0.run = ({ files, o, progress }) => each(files, o, (img) => convDraw(img, o, String(o.to)), progress, o.to as Fmt);

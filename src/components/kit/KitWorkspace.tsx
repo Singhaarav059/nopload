@@ -5,7 +5,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useS
 const noop = () => () => {};
 import { Check, ClipboardPaste, Copy, Download, FileUp, Loader2, Play, RotateCcw, X } from "lucide-react";
 import type { FamilyId, KitTool, Opt, Out, Vals } from "@/lib/kit/types";
-import { bytes, runKitTool } from "@/lib/kit/types";
+import { bytes, runKitTool, typedRange } from "@/lib/kit/types";
+export { typedRange };
 import { rememberRecent } from "./KitSearch";
 import { ToolObject } from "@/components/three/ToolObject";
 import { accepts, clearHandoff, peekHandoff } from "./handoff";
@@ -240,23 +241,6 @@ function Drop({ tool, files, setFiles }: { tool: KitTool; files: File[]; setFile
   );
 }
 
-// Ranges whose max is the real end, not just as far as the slider goes:
-// shares (0–1, or % of something), angles, 8-bit levels, colour distances and
-// audio levels past which the result breaks or clips. The rest take a typed
-// value up to 10 times the slider's reach.
-const HARD_KEYS = new Set(["q", "op", "opacity", "alpha", "amt", "sev", "vol", "deg", "angle", "rot", "hue", "tol", "soft", "t", "th", "cents", "pitch", "dark", "sh", "gs", "inv", "sep", "contrast", "border", "a", "skx", "sky", "rx", "ry", "x", "y", "w", "h", "cw", "ch", "target"]);
-const HARD = new Set([
-  "rounded-corners:r", "square-image:pad", "favicon-generator:pad", "circle-crop:rw", "text-favicon:size", "logo-watermark:size",
-  "adjust-image:b", "adjust-image:c", "neumorphism-generator:int", "wave-generator:height", "border-radius-generator:tl", "border-radius-generator:tr",
-  "border-radius-generator:br", "border-radius-generator:bl", "border-radius-generator:tl2", "border-radius-generator:tr2", "border-radius-generator:br2",
-  "border-radius-generator:bl2", "text-to-speech:rate", "video-speed-changer:s", "frequency-sweep:b", "tone-generator:f", "ringtone-maker:len",
-]);
-export function typedRange(slug: string, x: Extract<Opt, { type: "range" }>): [number, number] {
-  const hard = x.hard ?? (HARD.has(`${slug}:${x.key}`) || HARD_KEYS.has(x.key) || /%|°|deg/.test(x.unit ?? "") || (x.min >= 0 && x.max <= 1));
-  if (hard) return [x.typedMin ?? x.min, x.typedMax ?? x.max];
-  const reach = x.max - Math.min(0, x.min);
-  return [x.typedMin ?? (x.min < 0 ? x.min * 10 : x.min), x.typedMax ?? x.max + reach * 9];
-}
 
 // The value that stands for "Custom…" in a select (no tool uses it as a choice).
 const OWN = "__custom__";
