@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "カスタム：白紙とみなすインク量を指定",
   "opt.blankInk": "白紙とみなす最大インク量（ページの%）",
   "opt.mixReverse": "2 つ目のファイルは逆順",
+  "opt.mergeDuplex": "各ファイルを新しい用紙から始める（両面印刷用に、奇数ページのファイルの後に白紙を追加）",
   "opt.resizeNoUp": "用紙より小さいページは拡大しない",
   "opt.hfHeader": "ヘッダー（{page}、{pages}、{filename}、{date} は自動で置き換わります）",
   "opt.hfFooter": "フッター",

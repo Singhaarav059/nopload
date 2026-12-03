@@ -1128,6 +1128,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "دلخواه: صفحهٔ خالی چه مقدار جوهر می‌تواند داشته باشد",
   "opt.blankInk": "بیشترین جوهر در صفحهٔ خالی (% صفحه)",
   "opt.mixReverse": "فایل دوم به ترتیب معکوس است",
+  "opt.mergeDuplex": "هر فایل از برگهٔ تازه شروع شود (صفحهٔ خالی پس از فایل‌های با تعداد صفحهٔ فرد، برای چاپ دورو)",
   "opt.resizeNoUp": "صفحه‌های کوچک‌تر از کاغذ بزرگ نشوند",
   "opt.hfHeader": "سرصفحه ({page}، {pages}، {filename} و {date} پر می‌شوند)",
   "opt.hfFooter": "پاصفحه",

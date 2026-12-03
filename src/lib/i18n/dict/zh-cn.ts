@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "自定义：设置空白页允许的墨量",
   "opt.blankInk": "空白页最多墨量（占页面的 %）",
   "opt.mixReverse": "第二个文件为倒序",
+  "opt.mergeDuplex": "每个文件从新的一张纸开始（双面打印时，在页数为奇数的文件后加一页空白页）",
   "opt.resizeNoUp": "不放大比纸张小的页面",
   "opt.hfHeader": "页眉（会自动填入 {page}、{pages}、{filename} 和 {date}）",
   "opt.hfFooter": "页脚",

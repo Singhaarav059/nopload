@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "Personalizado: quanta tinta uma página em branco pode ter",
   "opt.blankInk": "Tinta máxima numa página em branco (% da página)",
   "opt.mixReverse": "O segundo arquivo está em ordem inversa",
+  "opt.mergeDuplex": "Começar cada arquivo numa folha nova (página em branco após arquivos com número ímpar de páginas, para impressão frente e verso)",
   "opt.resizeNoUp": "Não ampliar páginas menores que o papel",
   "opt.hfHeader": "Cabeçalho ({page}, {pages}, {filename} e {date} são preenchidos)",
   "opt.hfFooter": "Rodapé",

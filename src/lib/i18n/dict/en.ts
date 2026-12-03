@@ -1436,6 +1436,7 @@ const en = {
   "choice.blankLevel.custom": "Custom: choose how much ink a blank page may have",
   "opt.blankInk": "Most ink on a blank page (% of the page)",
   "opt.mixReverse": "The second file is in reverse order",
+  "opt.mergeDuplex": "Start each file on a new sheet (blank page after odd-length files, for double-sided printing)",
   "opt.resizeNoUp": "Don't enlarge pages that are smaller than the paper",
   "opt.hfHeader": "Header ({page}, {pages}, {filename} and {date} are filled in)",
   "opt.hfFooter": "Footer",

@@ -96,7 +96,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
   switch (id) {
     case "merge": {
       const { merge } = await import("./organize");
-      return merge(files, { bookmarks: b(o.bookmarks) }, progress);
+      return merge(files, { bookmarks: b(o.bookmarks), duplex: b(o.mergeDuplex) }, progress);
     }
     case "split": {
       const { split } = await import("./organize");

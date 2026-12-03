@@ -146,7 +146,9 @@ const ALL: Tool[] = [
   {
     id: "merge", slug: "merge-pdf", category: "organize", icon: "Combine", mode: "files",
     runtime: "browser", accept: PDF, multiple: true, minFiles: 2, chainable: true,
-    options: [{ key: "bookmarks", type: "toggle", default: true }],
+    // mergeDuplex: a blank page after each file with an odd page count (not the last),
+    // so every file starts on the front of a sheet when printed double-sided.
+    options: [{ key: "bookmarks", type: "toggle", default: true }, { key: "mergeDuplex", type: "toggle", default: false }],
   },
   {
     id: "split", slug: "split-pdf", category: "organize", icon: "Split", mode: "files",

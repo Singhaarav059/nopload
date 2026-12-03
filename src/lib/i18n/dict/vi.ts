@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "Tùy chỉnh: tự đặt lượng mực tối đa của trang trống",
   "opt.blankInk": "Lượng mực tối đa trên trang trống (% trang)",
   "opt.mixReverse": "Tệp thứ hai theo thứ tự ngược",
+  "opt.mergeDuplex": "Bắt đầu mỗi tệp trên tờ mới (thêm trang trống sau tệp có số trang lẻ, để in hai mặt)",
   "opt.resizeNoUp": "Không phóng to các trang nhỏ hơn khổ giấy",
   "opt.hfHeader": "Đầu trang ({page}, {pages}, {filename} và {date} được tự điền)",
   "opt.hfFooter": "Chân trang",

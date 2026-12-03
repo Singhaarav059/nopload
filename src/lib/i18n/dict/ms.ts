@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "Tersuai: tetapkan jumlah dakwat pada halaman kosong",
   "opt.blankInk": "Dakwat maksimum pada halaman kosong (% halaman)",
   "opt.mixReverse": "Fail kedua dalam susunan terbalik",
+  "opt.mergeDuplex": "Mulakan setiap fail pada helaian baharu (halaman kosong selepas fail berhalaman ganjil, untuk cetakan dua muka)",
   "opt.resizeNoUp": "Jangan besarkan halaman yang lebih kecil daripada kertas",
   "opt.hfHeader": "Pengepala ({page}, {pages}, {filename} dan {date} diisi)",
   "opt.hfFooter": "Pengaki",

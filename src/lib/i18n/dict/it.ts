@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "Personalizzato: quanto inchiostro può avere una pagina vuota",
   "opt.blankInk": "Inchiostro massimo su una pagina vuota (% della pagina)",
   "opt.mixReverse": "Il secondo file è in ordine inverso",
+  "opt.mergeDuplex": "Inizia ogni file su un nuovo foglio (pagina bianca dopo i file con un numero dispari di pagine, per la stampa fronte-retro)",
   "opt.resizeNoUp": "Non ingrandire le pagine più piccole del foglio",
   "opt.hfHeader": "Intestazione ({page}, {pages}, {filename} e {date} vengono compilati)",
   "opt.hfFooter": "Piè di pagina",

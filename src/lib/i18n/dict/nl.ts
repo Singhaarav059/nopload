@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "Aangepast: hoeveel inkt een lege pagina mag hebben",
   "opt.blankInk": "Maximale inkt op een lege pagina (% van de pagina)",
   "opt.mixReverse": "Het tweede bestand staat in omgekeerde volgorde",
+  "opt.mergeDuplex": "Elk bestand op een nieuw vel laten beginnen (lege pagina na bestanden met een oneven aantal pagina's, voor dubbelzijdig afdrukken)",
   "opt.resizeNoUp": "Pagina's die kleiner zijn dan het papier niet vergroten",
   "opt.hfHeader": "Koptekst ({page}, {pages}, {filename} en {date} worden ingevuld)",
   "opt.hfFooter": "Voettekst",

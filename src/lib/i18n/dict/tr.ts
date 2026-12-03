@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "Özel: boş bir sayfada ne kadar mürekkep olabileceğini seçin",
   "opt.blankInk": "Boş sayfada en fazla mürekkep (sayfanın yüzdesi)",
   "opt.mixReverse": "İkinci dosya ters sırada",
+  "opt.mergeDuplex": "Her dosyayı yeni bir sayfada başlat (çift taraflı baskı için tek sayıda sayfası olan dosyalardan sonra boş sayfa)",
   "opt.resizeNoUp": "Kağıttan küçük sayfaları büyütme",
   "opt.hfHeader": "Üst bilgi ({page}, {pages}, {filename} ve {date} doldurulur)",
   "opt.hfFooter": "Alt bilgi",

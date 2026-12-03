@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "Własne: ile tuszu może mieć pusta strona",
   "opt.blankInk": "Najwięcej tuszu na pustej stronie (% strony)",
   "opt.mixReverse": "Drugi plik jest w odwrotnej kolejności",
+  "opt.mergeDuplex": "Zaczynaj każdy plik na nowym arkuszu (pusta strona po plikach o nieparzystej liczbie stron, do druku dwustronnego)",
   "opt.resizeNoUp": "Nie powiększaj stron mniejszych niż papier",
   "opt.hfHeader": "Nagłówek ({page}, {pages}, {filename} i {date} są uzupełniane)",
   "opt.hfFooter": "Stopka",

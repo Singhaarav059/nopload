@@ -297,7 +297,7 @@ function streamNames(s: PDFStream): Set<string> | undefined {
   return names;
 }
 
-export async function merge(files: File[], opts: { bookmarks?: boolean }, progress?: Progress): Promise<Output[]> {
+export async function merge(files: File[], opts: { bookmarks?: boolean; duplex?: boolean }, progress?: Progress): Promise<Output[]> {
   const out = await PDFDocument.create();
   const sources: Source[] = [];
   let decrypted = false;
@@ -308,6 +308,8 @@ export async function merge(files: File[], opts: { bookmarks?: boolean }, progre
     const start = out.getPageCount();
     const take = pageCopier(src, out, src.getPageIndices());
     for (const p of src.getPageIndices()) out.addPage(take(p));
+    // A blank back for an odd-length file, the size of its last page.
+    if (opts.duplex && i < files.length - 1 && src.getPageCount() % 2) { const last = out.getPage(out.getPageCount() - 1); out.addPage([last.getWidth(), last.getHeight()]); }
     sources.push({ doc: src, take, title: baseName(files[i].name), first: start, pageAt: (p) => start + p });
     progress?.(i + 1, files.length);
   }
