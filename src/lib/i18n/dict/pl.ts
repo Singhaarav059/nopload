@@ -462,7 +462,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.q3": "Co się dzieje z tekstem wokół tabel?",
   "tool.pdfToExcel.a3": "Zostaje zachowany w wierszach nad i pod tabelami, w kolejności czytania, więc tytuły i uwagi pozostają obok liczb, które opisują.",
   "tool.pdfToExcel.q4": "Która opcja jest najlepsza dla długiego wyciągu?",
-  "tool.pdfToExcel.a4": "Wybierz jeden arkusz na cały dokument. Wtedy wszystkie strony trafiają po kolei do jednego arkusza, gotowe do sortowania i sumowania.",
+  "tool.pdfToExcel.a4": "Wybierz Wyciąg bankowy lub z karty. Opisy zawinięte do drugiej linii wracają do swojej transakcji, daty stają się prawdziwymi datami, wszystkie strony trafiają do jednego arkusza Transactions, a arkusz Summary sprawdza, że saldo początkowe plus wpływy minus wydatki daje saldo końcowe.",
   "tool.pdfToExcel.q5": "Jakie aplikacje otworzą wynik?",
   "tool.pdfToExcel.a5": "Plik XLSX otworzysz m.in. w Microsoft Excel, Apple Numbers, Arkuszach Google i LibreOffice Calc.",
   "tool.pdfToExcel.private": "Wyciągi bankowe i faktury należą do plików PDF najczęściej zamienianych w arkusze, i do najbardziej prywatnych. Wykrywanie tabel i zapis XLSX działają w przeglądarce, więc te liczby nigdy nie są wysyłane.",
@@ -2648,6 +2648,12 @@ const d: { [K in DictKey]?: string } = {
   "srv.listen.sent": "Nic przy głosach przeglądarki. Tylko gdy wybierzesz głos studyjny lub tłumaczenie i się zgodzisz: czytany tekst.",
   "srv.listen.why": "Głos studyjny i niektóre tłumaczenia wymagają modeli, których twoja przeglądarka nie ma.",
   "srv.listen.stays": "Sam plik PDF, zawsze.",
+  "choice.excelMode.statement": "Wyciąg bankowy lub z karty: transakcje, prawdziwe daty i sprawdzenie, że wszystko się zgadza",
+  "res.stmtOk": "Wyciąg się zgadza: saldo początkowe {opening} + wpływy {in} − wydatki {out} = saldo końcowe {closing}. Wszystkie transakcje są ujęte; obliczenia są na arkuszu Summary.",
+  "res.stmtBad": "Wyciąg się nie zgadza: saldo początkowe {opening} + wpływy {in} − wydatki {out} nie daje salda końcowego {closing} ani wydrukowanego. Może brakować transakcji lub została źle odczytana; arkusze Summary i Checks pokazują gdzie.",
+  "res.stmtNone": "Nie znaleziono tabeli wyciągu (data, wpływy i wydatki lub kwota oraz saldo), więc tabele zapisano bez zmian.",
+  "tool.pdfToExcel.q6": "Skąd mam wiedzieć, że żadna transakcja nie zginęła?",
+  "tool.pdfToExcel.a6": "Arkusz Summary sumuje wpływy i wydatki formułami, które możesz sprawdzić, i porównuje saldo początkowe + wpływy − wydatki z saldem końcowym oraz z saldami początkowym i końcowym wydrukowanymi na wyciągu. Każde saldo jest sprawdzane względem poprzedniego; niezgodne jest oznaczone na czerwono z oczekiwaną kwotą.",
 };
 
 export default d;

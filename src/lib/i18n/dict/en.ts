@@ -557,7 +557,7 @@ const en = {
   "tool.pdfToExcel.q3": "What happens to the text around tables?",
   "tool.pdfToExcel.a3": "It is kept in rows above and below the tables, in reading order, so titles and notes stay next to the figures they describe.",
   "tool.pdfToExcel.q4": "Which option is best for a long statement?",
-  "tool.pdfToExcel.a4": "Choose one sheet for the whole document. All pages then go into a single sheet, one after another, ready for sorting and totals.",
+  "tool.pdfToExcel.a4": "Choose Bank or card statement. Descriptions that wrap onto a second line go back into their transaction, dates become real dates, every page goes into one Transactions sheet, and a Summary sheet checks that the opening balance plus money in, less money out, comes to the closing balance.",
   "tool.pdfToExcel.q5": "Which apps can open the result?",
   "tool.pdfToExcel.a5": "The XLSX file opens in Microsoft Excel, Apple Numbers, Google Sheets and LibreOffice Calc, among others.",
   "tool.pdfToExcel.private": "Bank statements and invoices are among the most common PDFs turned into spreadsheets, and among the most private. The table detection and the XLSX writer run inside your browser, so those figures are never uploaded.",
@@ -2735,6 +2735,12 @@ const en = {
   "srv.listen.sent": "Nothing with your browser's own voices. Only if you pick the studio voice or a translation, after you agree: the text being read.",
   "srv.listen.why": "The studio voice and some translations need models your browser doesn't have.",
   "srv.listen.stays": "The PDF file itself, always.",
+  "choice.excelMode.statement": "Bank or card statement: transactions, real dates, and a check it all adds up",
+  "res.stmtOk": "The statement adds up: opening {opening} + in {in} − out {out} = closing {closing}. Every transaction is accounted for; the Summary sheet shows the working.",
+  "res.stmtBad": "The statement doesn't add up: opening {opening} + in {in} − out {out} doesn't match the closing balance {closing} or the one printed on it. A transaction may be missing or misread; the Summary and Checks sheets show where.",
+  "res.stmtNone": "No statement table was found (a date, money in and out or an amount, and a balance), so the tables are written as they are.",
+  "tool.pdfToExcel.q6": "How do I know no transaction was missed?",
+  "tool.pdfToExcel.a6": "The Summary sheet adds up money in and out with formulas you can inspect, and checks opening + in − out against the closing balance, and against the opening and closing balances printed on the statement. Each running balance is checked against the one before it; any that doesn't follow is marked red with the expected figure.",
 };
 
 export default en;

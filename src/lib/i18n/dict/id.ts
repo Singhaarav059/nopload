@@ -462,7 +462,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.q3": "Apa yang terjadi pada teks di sekitar tabel?",
   "tool.pdfToExcel.a3": "Teks tersebut dipertahankan di baris di atas dan di bawah tabel, sesuai urutan baca, sehingga judul dan catatan tetap berada di dekat angka yang dijelaskannya.",
   "tool.pdfToExcel.q4": "Opsi mana yang terbaik untuk rekening koran yang panjang?",
-  "tool.pdfToExcel.a4": "Pilih satu sheet untuk seluruh dokumen. Dengan begitu semua halaman masuk ke satu sheet, berurutan, siap diurutkan dan dijumlahkan.",
+  "tool.pdfToExcel.a4": "Pilih Rekening koran bank atau kartu. Keterangan yang terlipat ke baris kedua kembali ke transaksinya, tanggal menjadi tanggal asli, semua halaman masuk ke satu sheet Transactions, dan sheet Summary memeriksa bahwa saldo awal ditambah masuk dikurangi keluar sama dengan saldo akhir.",
   "tool.pdfToExcel.q5": "Aplikasi apa yang bisa membuka hasilnya?",
   "tool.pdfToExcel.a5": "File XLSX bisa dibuka di Microsoft Excel, Apple Numbers, Google Spreadsheet, dan LibreOffice Calc, antara lain.",
   "tool.pdfToExcel.private": "Rekening koran dan faktur termasuk PDF yang paling sering diubah menjadi spreadsheet, dan termasuk yang paling pribadi. Deteksi tabel dan penulis XLSX berjalan di browser Anda, jadi angka-angka itu tidak pernah diunggah.",
@@ -2648,6 +2648,12 @@ const d: { [K in DictKey]?: string } = {
   "srv.listen.sent": "Tidak ada dengan suara bawaan browser. Hanya jika Anda memilih suara studio atau terjemahan, setelah setuju: teks yang dibacakan.",
   "srv.listen.why": "Suara studio dan beberapa terjemahan butuh model yang tidak dimiliki browser Anda.",
   "srv.listen.stays": "File PDF itu sendiri, selalu.",
+  "choice.excelMode.statement": "Rekening koran bank atau kartu: transaksi, tanggal asli, dan cek bahwa semuanya cocok",
+  "res.stmtOk": "Rekening koran cocok: saldo awal {opening} + masuk {in} − keluar {out} = saldo akhir {closing}. Semua transaksi tercatat; hitungannya ada di sheet Summary.",
+  "res.stmtBad": "Rekening koran tidak cocok: saldo awal {opening} + masuk {in} − keluar {out} tidak sama dengan saldo akhir {closing} atau yang tercetak. Mungkin ada transaksi yang hilang atau salah baca; sheet Summary dan Checks menunjukkan letaknya.",
+  "res.stmtNone": "Tidak ditemukan tabel rekening koran (tanggal, masuk dan keluar atau jumlah, dan saldo), jadi tabel ditulis apa adanya.",
+  "tool.pdfToExcel.q6": "Bagaimana saya tahu tidak ada transaksi yang terlewat?",
+  "tool.pdfToExcel.a6": "Sheet Summary menjumlahkan masuk dan keluar dengan rumus yang bisa Anda periksa, lalu membandingkan saldo awal + masuk − keluar dengan saldo akhir serta saldo awal dan akhir yang tercetak. Setiap saldo dicek terhadap saldo sebelumnya; yang tidak cocok ditandai merah dengan angka yang seharusnya.",
 };
 
 export default d;

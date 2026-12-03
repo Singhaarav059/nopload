@@ -462,7 +462,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.q3": "Nini hutokea kwa maandishi yanayozunguka majedwali?",
   "tool.pdfToExcel.a3": "Huhifadhiwa kwenye safu zilizo juu na chini ya majedwali, kwa mpangilio wa kusoma, ili vichwa na madokezo vibaki karibu na takwimu vinazozieleza.",
   "tool.pdfToExcel.q4": "Chaguo lipi ni bora kwa taarifa ndefu ya akaunti?",
-  "tool.pdfToExcel.a4": "Chagua laha moja kwa hati nzima. Hapo kurasa zote huingia kwenye laha moja, moja baada ya nyingine, tayari kwa kupangwa na kujumlishwa.",
+  "tool.pdfToExcel.a4": "Chagua Taarifa ya benki au kadi. Maelezo yanayoendelea mstari wa pili yanarudi kwenye muamala wake, tarehe zinakuwa tarehe halisi, kurasa zote zinaingia laha moja ya Transactions, na laha ya Summary inakagua kwamba salio la mwanzo pamoja na yaliyoingia toa yaliyotoka ni salio la mwisho.",
   "tool.pdfToExcel.q5": "Ni programu gani zinaweza kufungua matokeo?",
   "tool.pdfToExcel.a5": "Faili ya XLSX hufunguka kwenye Microsoft Excel, Apple Numbers, Google Sheets na LibreOffice Calc, miongoni mwa nyingine.",
   "tool.pdfToExcel.private": "Taarifa za benki na ankara ni miongoni mwa PDF zinazobadilishwa kuwa lahajedwali mara nyingi zaidi, na miongoni mwa zilizo binafsi zaidi. Utambuzi wa majedwali na kiandishi cha XLSX huendeshwa ndani ya kivinjari chako, kwa hiyo takwimu hizo hazipakiwi kamwe.",
@@ -2648,6 +2648,12 @@ const d: { [K in DictKey]?: string } = {
   "srv.listen.sent": "Hakuna kitu kwa sauti za kivinjari chako. Ukichagua sauti ya studio au tafsiri tu, baada ya kukubali: maandishi yanayosomwa.",
   "srv.listen.why": "Sauti ya studio na baadhi ya tafsiri zinahitaji miundo ambayo kivinjari chako hakina.",
   "srv.listen.stays": "Faili la PDF lenyewe, daima.",
+  "choice.excelMode.statement": "Taarifa ya benki au kadi: miamala, tarehe halisi na ukaguzi kwamba yote yanalingana",
+  "res.stmtOk": "Taarifa inalingana: salio la mwanzo {opening} + yaliyoingia {in} − yaliyotoka {out} = salio la mwisho {closing}. Kila muamala umehesabiwa; hesabu iko kwenye laha ya Summary.",
+  "res.stmtBad": "Taarifa hailingani: salio la mwanzo {opening} + yaliyoingia {in} − yaliyotoka {out} si salio la mwisho {closing} wala lililochapishwa. Huenda muamala umekosekana au umesomwa vibaya; laha za Summary na Checks zinaonyesha wapi.",
+  "res.stmtNone": "Jedwali la taarifa (tarehe, yaliyoingia na yaliyotoka au kiasi, na salio) halikupatikana, kwa hiyo majedwali yameandikwa kama yalivyo.",
+  "tool.pdfToExcel.q6": "Nitajuaje kwamba hakuna muamala uliokosekana?",
+  "tool.pdfToExcel.a6": "Laha ya Summary inajumlisha yaliyoingia na yaliyotoka kwa fomula unazoweza kukagua, na inalinganisha salio la mwanzo + yaliyoingia − yaliyotoka na salio la mwisho na pia na salio la mwanzo na la mwisho yaliyochapishwa kwenye taarifa. Kila salio linakaguliwa dhidi ya lililotangulia; lisilolingana linawekwa alama nyekundu pamoja na kiasi kinachotarajiwa.",
 };
 
 export default d;

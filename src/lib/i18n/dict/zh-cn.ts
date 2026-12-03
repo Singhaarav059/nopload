@@ -1510,7 +1510,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.q3": "表格周围的文字会怎样？",
   "tool.pdfToExcel.a3": "会按阅读顺序保留在表格上方和下方的行中，所以标题和注释仍在它们所说明的数字旁边。",
   "tool.pdfToExcel.q4": "长对账单最适合哪个选项？",
-  "tool.pdfToExcel.a4": "选择整个文档一个工作表。所有页面会依次放进同一个工作表，随时可以排序和汇总。",
+  "tool.pdfToExcel.a4": "选择“银行或信用卡对账单”。折到第二行的摘要会放回原交易，日期变成真正的日期，所有页面放进一个 Transactions 工作表，Summary 工作表核对期初余额加收入减支出是否等于期末余额。",
   "tool.pdfToExcel.q5": "结果可以用哪些应用打开？",
   "tool.pdfToExcel.a5": "XLSX 文件可以在 Microsoft Excel、Apple Numbers、Google 表格和 LibreOffice Calc 等应用中打开。",
   "tool.pdfToExcel.private": "银行对账单和发票是最常被转成表格的 PDF，也是最私密的。表格检测和 XLSX 生成都在你的浏览器中进行，所以这些数字永远不会被上传。",
@@ -2648,6 +2648,12 @@ const d: { [K in DictKey]?: string } = {
   "srv.listen.sent": "使用浏览器自带语音时不发送任何内容。只有在你选择录音室语音或翻译并同意后，才会发送正在朗读的文字。",
   "srv.listen.why": "录音室语音和部分翻译需要浏览器没有的模型。",
   "srv.listen.stays": "PDF 文件本身，始终留在设备上。",
+  "choice.excelMode.statement": "银行或信用卡对账单：交易、真实日期，并核对是否对得上",
+  "res.stmtOk": "对账单对得上：期初余额 {opening} + 收入 {in} − 支出 {out} = 期末余额 {closing}。所有交易都已计入，计算过程见 Summary 工作表。",
+  "res.stmtBad": "对账单对不上：期初余额 {opening} + 收入 {in} − 支出 {out} 与期末余额 {closing} 或印出的余额不符。可能漏了或读错了某笔交易，位置见 Summary 和 Checks 工作表。",
+  "res.stmtNone": "未找到对账单表格（日期、收入和支出或金额、余额），因此按原样写出表格。",
+  "tool.pdfToExcel.q6": "怎么知道没有漏掉交易？",
+  "tool.pdfToExcel.a6": "Summary 工作表用可查看的公式汇总收入和支出，并把期初余额 + 收入 − 支出与期末余额以及对账单上印出的期初、期末余额比较。每个余额都与前一个核对，对不上的会标红并注明应有的数字。",
 };
 
 export default d;

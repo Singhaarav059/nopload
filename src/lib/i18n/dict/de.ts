@@ -462,7 +462,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.q3": "Was passiert mit dem Text rund um die Tabellen?",
   "tool.pdfToExcel.a3": "Er bleibt in Zeilen über und unter den Tabellen erhalten, in Lesereihenfolge, sodass Titel und Anmerkungen neben den Zahlen stehen, die sie beschreiben.",
   "tool.pdfToExcel.q4": "Welche Option ist für einen langen Kontoauszug am besten?",
-  "tool.pdfToExcel.a4": "Wähle ein Blatt für das ganze Dokument. Dann kommen alle Seiten nacheinander in ein einziges Blatt, bereit zum Sortieren und für Summen.",
+  "tool.pdfToExcel.a4": "Wähle Konto- oder Kartenauszug. Verwendungszwecke über zwei Zeilen kommen zurück in ihre Buchung, Daten werden echte Daten, alle Seiten landen in einem Blatt Transactions, und ein Blatt Summary prüft, dass Anfangssaldo plus Eingänge minus Ausgänge den Endsaldo ergibt.",
   "tool.pdfToExcel.q5": "Welche Apps können das Ergebnis öffnen?",
   "tool.pdfToExcel.a5": "Die XLSX-Datei öffnet sich unter anderem in Microsoft Excel, Apple Numbers, Google Tabellen und LibreOffice Calc.",
   "tool.pdfToExcel.private": "Kontoauszüge und Rechnungen gehören zu den PDFs, die am häufigsten in Tabellen umgewandelt werden, und zu den privatesten. Die Tabellenerkennung und der XLSX-Schreiber laufen in deinem Browser, diese Zahlen werden also nie hochgeladen.",
@@ -2648,6 +2648,12 @@ const d: { [K in DictKey]?: string } = {
   "srv.listen.sent": "Nichts mit den eigenen Stimmen deines Browsers. Nur wenn du die Studiostimme oder eine Übersetzung wählst, nach deiner Zustimmung: der vorgelesene Text.",
   "srv.listen.why": "Die Studiostimme und manche Übersetzungen brauchen Modelle, die dein Browser nicht hat.",
   "srv.listen.stays": "Die PDF-Datei selbst, immer.",
+  "choice.excelMode.statement": "Konto- oder Kartenauszug: Buchungen, echte Daten und eine Prüfung, dass alles aufgeht",
+  "res.stmtOk": "Der Auszug geht auf: Anfangssaldo {opening} + Eingänge {in} − Ausgänge {out} = Endsaldo {closing}. Jede Buchung ist erfasst; das Blatt Summary zeigt die Rechnung.",
+  "res.stmtBad": "Der Auszug geht nicht auf: Anfangssaldo {opening} + Eingänge {in} − Ausgänge {out} ergibt nicht den Endsaldo {closing} oder den aufgedruckten. Eine Buchung fehlt oder wurde falsch gelesen; die Blätter Summary und Checks zeigen, wo.",
+  "res.stmtNone": "Keine Auszugstabelle gefunden (Datum, Eingänge und Ausgänge oder Betrag, Saldo), daher werden die Tabellen unverändert geschrieben.",
+  "tool.pdfToExcel.q6": "Woher weiß ich, dass keine Buchung fehlt?",
+  "tool.pdfToExcel.a6": "Das Blatt Summary summiert Eingänge und Ausgänge mit Formeln, die du prüfen kannst, und vergleicht Anfangssaldo + Eingänge − Ausgänge mit dem Endsaldo und mit den auf dem Auszug gedruckten Anfangs- und Endsalden. Jeder Saldo wird gegen den vorherigen geprüft; einer, der nicht passt, wird rot mit dem erwarteten Betrag markiert.",
 };
 
 export default d;

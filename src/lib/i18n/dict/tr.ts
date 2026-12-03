@@ -462,7 +462,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.q3": "Tabloların çevresindeki metne ne olur?",
   "tool.pdfToExcel.a3": "Okuma sırasıyla tabloların üstündeki ve altındaki satırlarda korunur; başlıklar ve notlar açıkladıkları rakamların yanında kalır.",
   "tool.pdfToExcel.q4": "Uzun bir ekstre için en iyi seçenek hangisi?",
-  "tool.pdfToExcel.a4": "Tüm belge için tek sayfa seçin. Böylece tüm sayfalar art arda tek bir sayfaya gider, sıralama ve toplamlar için hazır olur.",
+  "tool.pdfToExcel.a4": "Banka veya kart ekstresi'ni seçin. İkinci satıra taşan açıklamalar kendi işlemine döner, tarihler gerçek tarih olur, tüm sayfalar tek bir Transactions sayfasına gider ve Summary sayfası açılış bakiyesi artı girişler eksi çıkışların kapanış bakiyesini verdiğini kontrol eder.",
   "tool.pdfToExcel.q5": "Sonucu hangi uygulamalar açabilir?",
   "tool.pdfToExcel.a5": "XLSX dosyası Microsoft Excel, Apple Numbers, Google E-Tablolar ve LibreOffice Calc gibi uygulamalarda açılır.",
   "tool.pdfToExcel.private": "Banka ekstreleri ve faturalar, elektronik tabloya en sık dönüştürülen ve en özel PDF’ler arasındadır. Tablo algılama ve XLSX yazıcı tarayıcınızda çalışır; bu rakamlar asla yüklenmez.",
@@ -2648,6 +2648,12 @@ const d: { [K in DictKey]?: string } = {
   "srv.listen.sent": "Tarayıcının kendi sesleriyle hiçbir şey. Yalnızca stüdyo sesini ya da çeviriyi seçip onaylarsanız: okunan metin.",
   "srv.listen.why": "Stüdyo sesi ve bazı çeviriler tarayıcınızda olmayan modeller gerektirir.",
   "srv.listen.stays": "PDF dosyasının kendisi, her zaman.",
+  "choice.excelMode.statement": "Banka veya kart ekstresi: işlemler, gerçek tarihler ve her şeyin tuttuğunun kontrolü",
+  "res.stmtOk": "Ekstre tutuyor: açılış bakiyesi {opening} + giriş {in} − çıkış {out} = kapanış bakiyesi {closing}. Her işlem hesaba katıldı; hesap Summary sayfasında.",
+  "res.stmtBad": "Ekstre tutmuyor: açılış bakiyesi {opening} + giriş {in} − çıkış {out} kapanış bakiyesi {closing} ya da basılı olanla eşleşmiyor. Bir işlem eksik ya da yanlış okunmuş olabilir; yeri Summary ve Checks sayfalarında.",
+  "res.stmtNone": "Ekstre tablosu (tarih, giriş ve çıkış ya da tutar, bakiye) bulunamadı; tablolar olduğu gibi yazıldı.",
+  "tool.pdfToExcel.q6": "Hiçbir işlemin atlanmadığını nasıl bilirim?",
+  "tool.pdfToExcel.a6": "Summary sayfası girişleri ve çıkışları inceleyebileceğiniz formüllerle toplar; açılış + giriş − çıkışı kapanış bakiyesiyle ve ekstrede basılı açılış ve kapanış bakiyeleriyle karşılaştırır. Her bakiye bir öncekiyle kontrol edilir; tutmayan, beklenen tutarla kırmızı işaretlenir.",
 };
 
 export default d;

@@ -19,6 +19,21 @@ const spec = {
         table(r);
       },
     },
+    // A two-page statement: one Transactions sheet, the wrapped narration joined, a Summary
+    // that adds up to the printed closing balance, and the result says so in numbers.
+    statement: {
+      files: ["statement.pdf"],
+      set: (h) => h.select("excelMode", "statement"),
+      check: async (r, h) => {
+        must(r.type === "xlsx" && r.sheets === 3, `${r.type} ${r.sheets} sheets, expected Summary, Transactions, Checks`);
+        must(/UPI\/604211\/Grocer Mart Pvt Ltd/.test(r.text), `narration not joined: ${r.text?.slice(0, 120)}`);
+        const line = h.page.locator("[data-statement]");
+        must((await line.getAttribute("data-statement")) === "ok", `result: ${await line.innerText().catch(() => "none")}`);
+        const said = await line.innerText();
+        must(/10,000\.00/.test(said) && /52,121\.40/.test(said) && /21,560\.50/.test(said) && /40,560\.90/.test(said), said);
+        return said;
+      },
+    },
   },
 };
 export default spec;

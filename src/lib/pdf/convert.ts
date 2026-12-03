@@ -373,7 +373,7 @@ export function sheetName(stem: string) {
 type ExcelOptions = { sheetPer: string; excelMode?: string; excelFormat?: string; totalsCheck?: boolean };
 
 export async function pdfToExcel(file: File, o: ExcelOptions, progress?: Progress): Promise<Output[]> {
-  const [ExcelJS, { joinTables, checkTable }] = await Promise.all([import("exceljs").then((m) => m.default), import("./sheets")]);
+  const [ExcelJS, { joinTables, checkTable, readStatement, cellNumber }] = await Promise.all([import("exceljs").then((m) => m.default), import("./sheets")]);
   const doc = await openPdf(await file.arrayBuffer());
   const layouts = await documentLayout(doc, (i) => progress?.(i, doc.numPages));
   await closePdf(doc);
@@ -432,7 +432,91 @@ export async function pdfToExcel(file: File, o: ExcelOptions, progress?: Progres
     widths.forEach((w, k) => (ws.getColumn(k + 1).width = w));
   };
   const stem = baseName(file.name);
-  if (o.excelMode === "tables") {
+  const notes: string[] = [];
+  if (o.excelMode === "statement") {
+    // A statement: its transactions on one sheet, a summary that proves them, other tables as data.
+    const perPage = layouts.flatMap((l, page) => l.tables.map((t, k) => ({ page, rows: textRows(t), first: k === 0, last: k === l.tables.length - 1 })));
+    const tables = joinTables(perPage);
+    const context = layouts.flatMap((l) => l.lines.map((x) => x.text));
+    // The tables that read as transactions (a date, money in and out or an amount, a balance); several with one header are one list.
+    const found = tables.map((t) => readStatement(t.rows, context));
+    const firstAt = found.findIndex((s) => s);
+    const key = (r: string[]) => r.map((c) => c.trim().toLowerCase()).join("|");
+    const parts = firstAt < 0 ? [] : tables.map((t, i) => (found[i] && key(t.rows[0]) === key(tables[firstAt].rows[0]) ? i : -1)).filter((i) => i >= 0);
+    const st = parts.length ? readStatement([tables[parts[0]].rows[0], ...parts.flatMap((i) => tables[i].rows.slice(1))], context) : null;
+    if (st) {
+      const sum = wb.addWorksheet("Summary");
+      const ws = wb.addWorksheet("Transactions");
+      const { cols, summary } = st;
+      const money = new Set([cols.debit, cols.credit, cols.amount, cols.balance].filter((k) => k >= 0));
+      st.rows.forEach((r, i) => {
+        const added = ws.addRow([]);
+        r.forEach((text, k) => {
+          if (!text.trim()) return;
+          const cell = added.getCell(k + 1);
+          if (i === 0) {
+            cell.value = text;
+            cell.font = { bold: true };
+            return;
+          }
+          const d = cols.dates.indexOf(k) >= 0 ? st.dates[i][cols.dates.indexOf(k)] : null;
+          const v = money.has(k) ? cellNumber(text) : null;
+          if (d) {
+            cell.value = d;
+            cell.numFmt = "dd mmm yyyy";
+          } else if (v !== null) {
+            cell.value = v;
+            cell.numFmt = "#,##0.00";
+          } else cell.value = text; // references and cheque numbers stay text: leading zeros, 16 digits
+        });
+      });
+      ws.views = [{ state: "frozen", ySplit: 1 }];
+      ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: st.rows[0].length } };
+      st.rows[0].forEach((_, k) => (ws.getColumn(k + 1).width = cols.dates.includes(k) ? 13 : Math.min(60, Math.max(8, ...st.rows.map((r) => (r[k] ?? "").length + 2)))));
+      if (o.totalsCheck) for (const c of checkTable(st.rows, 0)) mark(ws, c.row + 1, c.col + 1, c);
+      // The summary works from the Transactions sheet with formulas, so it can be checked, and still holds if a row is fixed.
+      const col = (k: number) => ws.getColumn(k + 1).letter;
+      const span = (k: number) => `Transactions!${col(k)}2:${col(k)}${st.rows.length}`;
+      const inF = cols.amount >= 0 ? `SUMIF(${span(cols.amount)},">0")` : `SUM(${span(cols.credit)})`;
+      const outF = cols.amount >= 0 ? `-SUMIF(${span(cols.amount)},"<0")` : `SUMPRODUCT(ABS(${span(cols.debit)}))`;
+      const fmt = "#,##0.00";
+      const line = (label: string, value: import("exceljs").CellValue, numFmt?: string) => {
+        const row = sum.addRow([label, value]);
+        if (numFmt) row.getCell(2).numFmt = numFmt;
+        return row;
+      };
+      sum.addRow(["Statement", stem]).font = { bold: true };
+      if (summary.from && summary.to) {
+        line("From", summary.from, "dd mmm yyyy");
+        line("To", summary.to, "dd mmm yyyy");
+      }
+      line("Transactions", summary.count);
+      const at = sum.rowCount + 1;
+      line("Opening balance", summary.opening, fmt);
+      line("Money in", { formula: inF, result: summary.moneyIn }, fmt);
+      line("Money out", { formula: outF, result: summary.moneyOut }, fmt);
+      line("Opening + in − out", { formula: `B${at}+B${at + 1}-B${at + 2}`, result: summary.computed }, fmt).font = { bold: true };
+      line("Closing balance", summary.closing, fmt).font = { bold: true };
+      if (summary.statedOpening !== null) line("Opening balance printed on the statement", summary.statedOpening, fmt);
+      if (summary.statedClosing !== null) line("Closing balance printed on the statement", summary.statedClosing, fmt);
+      const res = sum.addRow(["Result", summary.ok ? "Adds up: every transaction is accounted for" : "Doesn't add up: a transaction may be missing or misread. Compare the marked rows with the PDF."]);
+      res.getCell(2).font = { bold: true, color: { argb: summary.ok ? "FF12763F" : "FFC0262D" } };
+      sum.getColumn(1).width = 40;
+      sum.getColumn(2).width = 24;
+      checks.push({ table: 0, row: 0, col: 0, kind: "statement", stated: summary.closing, computed: summary.computed, ok: summary.ok, sheet: "Summary", cell: `B${at + 3}` });
+      notes.push(`stmt:${summary.opening}:${summary.moneyIn}:${summary.moneyOut}:${summary.closing}:${summary.ok ? 1 : 0}`);
+    } else notes.push("stmt:none");
+    // Every other table, as data, so nothing on the statement is lost.
+    tables.forEach((t, n) => {
+      if (st && parts.includes(n)) return;
+      const ws = wb.addWorksheet(sheetName(`Table ${n + 1}`));
+      t.rows.forEach((r) => {
+        const added = ws.addRow([]);
+        r.forEach((text, k) => text && put(added.getCell(k + 1), text, false));
+      });
+    });
+    if (!tables.length) layouts.forEach((l, i) => write(wb.addWorksheet(`Page ${i + 1}`), l));
+  } else if (o.excelMode === "tables") {
     // Each table as data, joined where it runs on to the next page: one sheet each, its header frozen and filterable.
     const perPage = layouts.flatMap((l, page) => l.tables.map((t, k) => ({ page, rows: textRows(t), first: k === 0, last: k === l.tables.length - 1 })));
     const tables = joinTables(perPage);
@@ -467,13 +551,15 @@ export async function pdfToExcel(file: File, o: ExcelOptions, progress?: Progres
     const ws = wb.addWorksheet("Checks");
     ws.addRow(["Sheet", "Cell", "Check", "In the PDF", "Adds up to", "Result"]).font = { bold: true };
     for (const c of checks) {
-      const row = ws.addRow([c.sheet, c.cell, c.kind === "total" ? "Total" : "Running balance", c.stated, Math.round(c.computed * 100) / 100, c.ok ? "OK" : "Doesn't add up"]);
+      const kind = c.kind === "total" ? "Total" : c.kind === "balance" ? "Running balance" : "Opening + in − out = closing";
+      const row = ws.addRow([c.sheet, c.cell, kind, c.stated, Math.round(c.computed * 100) / 100, c.ok ? "OK" : "Doesn't add up"]);
       row.getCell(6).font = { bold: !c.ok, color: { argb: c.ok ? "FF12763F" : "FFC0262D" } };
     }
-    [16, 8, 16, 14, 14, 16].forEach((w, k) => (ws.getColumn(k + 1).width = w));
+    [16, 8, 28, 14, 14, 16].forEach((w, k) => (ws.getColumn(k + 1).width = w));
     ws.views = [{ state: "frozen", ySplit: 1 }];
   }
-  const note = checks.length ? `totals:${checks.length}:${checks.filter((c) => !c.ok).length}` : undefined;
+  if (checks.length) notes.unshift(`totals:${checks.length}:${checks.filter((c) => !c.ok).length}`);
+  const note = notes.length ? notes.join(";") : undefined;
   if (o.excelFormat === "csv") {
     // One CSV per sheet (Excel opens UTF-8 with its byte-order mark), zipped by the workspace when there are several.
     const out: Output[] = [];

@@ -462,7 +462,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.q3": "Que devient le texte autour des tableaux ?",
   "tool.pdfToExcel.a3": "Il est conservé dans des lignes au-dessus et en dessous des tableaux, dans l’ordre de lecture, pour que titres et notes restent à côté des chiffres qu’ils décrivent.",
   "tool.pdfToExcel.q4": "Quelle option convient le mieux à un long relevé ?",
-  "tool.pdfToExcel.a4": "Choisissez une feuille pour tout le document. Toutes les pages vont alors dans une seule feuille, l’une après l’autre, prêtes pour le tri et les totaux.",
+  "tool.pdfToExcel.a4": "Choisissez Relevé bancaire ou de carte. Les libellés sur deux lignes reviennent dans leur opération, les dates deviennent de vraies dates, toutes les pages vont dans une feuille Transactions, et une feuille Summary vérifie que solde initial plus crédits moins débits donne le solde final.",
   "tool.pdfToExcel.q5": "Quelles applications peuvent ouvrir le résultat ?",
   "tool.pdfToExcel.a5": "Le fichier XLSX s’ouvre notamment dans Microsoft Excel, Apple Numbers, Google Sheets et LibreOffice Calc.",
   "tool.pdfToExcel.private": "Les relevés bancaires et les factures sont parmi les PDF les plus souvent convertis en tableurs, et parmi les plus privés. La détection des tableaux et l’écriture du XLSX se font dans votre navigateur : ces chiffres ne sont jamais envoyés.",
@@ -2648,6 +2648,12 @@ const d: { [K in DictKey]?: string } = {
   "srv.listen.sent": "Rien avec les voix de votre navigateur. Seulement si vous choisissez la voix studio ou une traduction, après accord : le texte lu.",
   "srv.listen.why": "La voix studio et certaines traductions demandent des modèles que votre navigateur n’a pas.",
   "srv.listen.stays": "Le fichier PDF lui-même, toujours.",
+  "choice.excelMode.statement": "Relevé bancaire ou de carte : opérations, vraies dates et contrôle que tout tombe juste",
+  "res.stmtOk": "Le relevé tombe juste : solde initial {opening} + crédits {in} − débits {out} = solde final {closing}. Toutes les opérations sont là ; la feuille Summary montre le calcul.",
+  "res.stmtBad": "Le relevé ne tombe pas juste : solde initial {opening} + crédits {in} − débits {out} ne donne pas le solde final {closing} ni celui imprimé. Une opération manque ou a été mal lue ; les feuilles Summary et Checks montrent où.",
+  "res.stmtNone": "Aucun tableau de relevé trouvé (une date, des crédits et débits ou un montant, et un solde) : les tableaux sont écrits tels quels.",
+  "tool.pdfToExcel.q6": "Comment savoir qu’aucune opération ne manque ?",
+  "tool.pdfToExcel.a6": "La feuille Summary additionne crédits et débits avec des formules consultables, et compare solde initial + crédits − débits au solde final ainsi qu’aux soldes initial et final imprimés sur le relevé. Chaque solde est vérifié par rapport au précédent ; celui qui ne suit pas est marqué en rouge avec le chiffre attendu.",
 };
 
 export default d;

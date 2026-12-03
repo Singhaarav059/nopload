@@ -462,7 +462,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.q3": "Chữ xung quanh bảng sẽ ra sao?",
   "tool.pdfToExcel.a3": "Chúng được giữ trong các hàng phía trên và dưới bảng, theo thứ tự đọc, để tiêu đề và ghi chú nằm cạnh số liệu mà chúng mô tả.",
   "tool.pdfToExcel.q4": "Tùy chọn nào tốt nhất cho một bản sao kê dài?",
-  "tool.pdfToExcel.a4": "Chọn một trang tính cho cả tài liệu. Khi đó tất cả các trang được xếp nối tiếp vào một trang tính, sẵn sàng để sắp xếp và tính tổng.",
+  "tool.pdfToExcel.a4": "Chọn Sao kê ngân hàng hoặc thẻ. Mô tả xuống dòng thứ hai được đưa về giao dịch của nó, ngày trở thành ngày thật, mọi trang vào một trang Transactions, và trang Summary kiểm tra số dư đầu cộng tiền vào trừ tiền ra bằng số dư cuối.",
   "tool.pdfToExcel.q5": "Ứng dụng nào mở được kết quả?",
   "tool.pdfToExcel.a5": "Tệp XLSX mở được trong Microsoft Excel, Apple Numbers, Google Sheets và LibreOffice Calc, cùng nhiều ứng dụng khác.",
   "tool.pdfToExcel.private": "Sao kê ngân hàng và hóa đơn là những PDF hay được chuyển sang bảng tính nhất, và cũng riêng tư nhất. Việc nhận diện bảng và ghi XLSX chạy trong trình duyệt của bạn, nên các con số đó không bao giờ bị tải lên.",
@@ -2648,6 +2648,12 @@ const d: { [K in DictKey]?: string } = {
   "srv.listen.sent": "Không gửi gì với giọng của trình duyệt. Chỉ khi bạn chọn giọng phòng thu hoặc bản dịch và đồng ý: văn bản đang đọc.",
   "srv.listen.why": "Giọng phòng thu và một số bản dịch cần mô hình mà trình duyệt của bạn không có.",
   "srv.listen.stays": "Chính tệp PDF, luôn luôn.",
+  "choice.excelMode.statement": "Sao kê ngân hàng hoặc thẻ: giao dịch, ngày thật và kiểm tra mọi thứ khớp",
+  "res.stmtOk": "Sao kê khớp: số dư đầu {opening} + tiền vào {in} − tiền ra {out} = số dư cuối {closing}. Mọi giao dịch đều được tính; cách tính có trong trang Summary.",
+  "res.stmtBad": "Sao kê không khớp: số dư đầu {opening} + tiền vào {in} − tiền ra {out} không bằng số dư cuối {closing} hoặc số in trên sao kê. Có thể thiếu hoặc đọc sai một giao dịch; trang Summary và Checks cho biết ở đâu.",
+  "res.stmtNone": "Không tìm thấy bảng sao kê (ngày, tiền vào và ra hoặc số tiền, số dư), nên các bảng được ghi nguyên như cũ.",
+  "tool.pdfToExcel.q6": "Làm sao biết không sót giao dịch nào?",
+  "tool.pdfToExcel.a6": "Trang Summary cộng tiền vào và ra bằng công thức bạn xem được, rồi so số dư đầu + tiền vào − tiền ra với số dư cuối và với số dư đầu, cuối in trên sao kê. Mỗi số dư được đối chiếu với số dư trước; số nào không khớp được đánh dấu đỏ kèm con số đúng.",
 };
 
 export default d;

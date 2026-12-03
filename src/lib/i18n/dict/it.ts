@@ -462,7 +462,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.q3": "Cosa succede al testo intorno alle tabelle?",
   "tool.pdfToExcel.a3": "Viene mantenuto in righe sopra e sotto le tabelle, in ordine di lettura, così titoli e note restano accanto ai numeri che descrivono.",
   "tool.pdfToExcel.q4": "Quale opzione è migliore per un estratto conto lungo?",
-  "tool.pdfToExcel.a4": "Scegli un foglio per l’intero documento. Tutte le pagine finiscono così in un unico foglio, una dopo l’altra, pronte per ordinamenti e totali.",
+  "tool.pdfToExcel.a4": "Scegli Estratto conto bancario o carta. Le descrizioni su due righe tornano nel loro movimento, le date diventano date vere, tutte le pagine vanno in un foglio Transactions e un foglio Summary verifica che saldo iniziale più entrate meno uscite dia il saldo finale.",
   "tool.pdfToExcel.q5": "Quali app possono aprire il risultato?",
   "tool.pdfToExcel.a5": "Il file XLSX si apre in Microsoft Excel, Apple Numbers, Fogli Google e LibreOffice Calc, tra gli altri.",
   "tool.pdfToExcel.private": "Estratti conto e fatture sono tra i PDF più spesso trasformati in fogli di calcolo, e tra i più privati. Il rilevamento delle tabelle e la scrittura dell’XLSX avvengono nel browser, quindi quei numeri non vengono mai caricati.",
@@ -2648,6 +2648,12 @@ const d: { [K in DictKey]?: string } = {
   "srv.listen.sent": "Niente con le voci del tuo browser. Solo se scegli la voce da studio o una traduzione, dopo il tuo consenso: il testo letto.",
   "srv.listen.why": "La voce da studio e alcune traduzioni richiedono modelli che il tuo browser non ha.",
   "srv.listen.stays": "Il file PDF stesso, sempre.",
+  "choice.excelMode.statement": "Estratto conto bancario o carta: movimenti, date vere e verifica che tutto torni",
+  "res.stmtOk": "L’estratto torna: saldo iniziale {opening} + entrate {in} − uscite {out} = saldo finale {closing}. Ci sono tutti i movimenti; il foglio Summary mostra il calcolo.",
+  "res.stmtBad": "L’estratto non torna: saldo iniziale {opening} + entrate {in} − uscite {out} non dà il saldo finale {closing} o quello stampato. Un movimento manca o è stato letto male; i fogli Summary e Checks mostrano dove.",
+  "res.stmtNone": "Nessuna tabella di estratto trovata (data, entrate e uscite o importo, saldo), quindi le tabelle sono scritte così come sono.",
+  "tool.pdfToExcel.q6": "Come so che non manca nessun movimento?",
+  "tool.pdfToExcel.a6": "Il foglio Summary somma entrate e uscite con formule che puoi controllare e confronta saldo iniziale + entrate − uscite con il saldo finale e con i saldi iniziale e finale stampati sull’estratto. Ogni saldo è verificato rispetto al precedente; quello che non torna è segnato in rosso con la cifra attesa.",
 };
 
 export default d;

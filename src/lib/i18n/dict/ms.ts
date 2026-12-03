@@ -462,7 +462,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.q3": "Apakah yang berlaku kepada teks di sekeliling jadual?",
   "tool.pdfToExcel.a3": "Ia dikekalkan dalam baris di atas dan di bawah jadual, mengikut susunan bacaan, supaya tajuk dan nota kekal di sebelah angka yang diterangkannya.",
   "tool.pdfToExcel.q4": "Pilihan mana yang terbaik untuk penyata yang panjang?",
-  "tool.pdfToExcel.a4": "Pilih satu helaian untuk seluruh dokumen. Dengan itu semua halaman masuk ke dalam satu helaian, satu demi satu, sedia untuk diisih dan dijumlahkan.",
+  "tool.pdfToExcel.a4": "Pilih Penyata bank atau kad. Keterangan yang berlipat ke baris kedua kembali ke transaksinya, tarikh menjadi tarikh sebenar, semua halaman masuk ke satu helaian Transactions, dan helaian Summary menyemak bahawa baki awal tambah masuk tolak keluar sama dengan baki akhir.",
   "tool.pdfToExcel.q5": "Aplikasi manakah yang boleh membuka hasilnya?",
   "tool.pdfToExcel.a5": "Fail XLSX boleh dibuka dalam Microsoft Excel, Apple Numbers, Google Sheets dan LibreOffice Calc, antara lain.",
   "tool.pdfToExcel.private": "Penyata bank dan invois termasuk antara PDF yang paling kerap ditukar kepada hamparan, dan antara yang paling peribadi. Pengesanan jadual dan penulis XLSX berjalan dalam pelayar anda, jadi angka-angka itu tidak pernah dimuat naik.",
@@ -2648,6 +2648,12 @@ const d: { [K in DictKey]?: string } = {
   "srv.listen.sent": "Tiada apa-apa dengan suara pelayar anda sendiri. Hanya jika anda memilih suara studio atau terjemahan, selepas bersetuju: teks yang dibaca.",
   "srv.listen.why": "Suara studio dan sesetengah terjemahan memerlukan model yang tiada pada pelayar anda.",
   "srv.listen.stays": "Fail PDF itu sendiri, sentiasa.",
+  "choice.excelMode.statement": "Penyata bank atau kad: transaksi, tarikh sebenar dan semakan bahawa semuanya sepadan",
+  "res.stmtOk": "Penyata sepadan: baki awal {opening} + masuk {in} − keluar {out} = baki akhir {closing}. Setiap transaksi dikira; kiraan ada dalam helaian Summary.",
+  "res.stmtBad": "Penyata tidak sepadan: baki awal {opening} + masuk {in} − keluar {out} tidak sama dengan baki akhir {closing} atau yang dicetak. Mungkin ada transaksi tertinggal atau tersalah baca; helaian Summary dan Checks menunjukkan di mana.",
+  "res.stmtNone": "Tiada jadual penyata ditemui (tarikh, masuk dan keluar atau amaun, dan baki), jadi jadual ditulis seperti asal.",
+  "tool.pdfToExcel.q6": "Bagaimana saya tahu tiada transaksi tertinggal?",
+  "tool.pdfToExcel.a6": "Helaian Summary menjumlahkan masuk dan keluar dengan formula yang boleh anda semak, dan membandingkan baki awal + masuk − keluar dengan baki akhir serta baki awal dan akhir yang dicetak pada penyata. Setiap baki disemak dengan baki sebelumnya; yang tidak sepadan ditanda merah dengan angka yang dijangka.",
 };
 
 export default d;

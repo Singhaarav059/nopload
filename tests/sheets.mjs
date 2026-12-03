@@ -7,7 +7,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { load, check, eq, openPdf } from "./lib/load.mjs";
 
-const { cellNumber, checkTable, joinTables } = await load("sheets");
+const { cellNumber, checkTable, joinTables, readDates, readStatement, statedBalance } = await load("sheets");
 const { pdfToExcel } = await load("convert");
 const ExcelJS = (await import("exceljs")).default;
 // pdf.js sets its worker up in Node on the first document it opens.
@@ -68,15 +68,16 @@ await test("a table split over pages is one table, its header once", async () =>
   return "ok";
 });
 
-// A bank statement over two pages, ruled, its header repeated on page 2, one balance wrong.
-async function statement() {
+// A bank statement over two pages, ruled, its header repeated on page 2, one balance
+// wrong (or all right, a narration wrapped onto a second row and the closing balance printed below).
+async function statement(right = false) {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const cols = [50, 120, 300, 380, 460, 545];
   const head = ["Date", "Description", "Debit", "Credit", "Balance"];
   const pages = [
-    [head, ["01/03/2026", "Opening balance", "", "", "1,000.00"], ["02/03/2026", "Rent", "400.00", "", "600.00"], ["03/03/2026", "Salary", "", "2,000.00", "2,600.00"]],
-    [head, ["04/03/2026", "Groceries", "50.00", "", "2,500.00"], ["05/03/2026", "Refund", "", "25.00", "2,525.00"]],
+    [head, ["01/03/2026", "Opening balance", "", "", "1,000.00"], ["02/03/2026", "Rent", "400.00", "", "600.00"], ...(right ? [["", "UPI/0042/landlord", "", "", ""]] : []), ["03/03/2026", "Salary", "", "2,000.00", "2,600.00"]],
+    [head, ["04/03/2026", "Groceries", "50.00", "", right ? "2,550.00" : "2,500.00"], ["05/03/2026", "Refund", "", "25.00", right ? "2,575.00" : "2,525.00"]],
   ];
   for (const rows of pages) {
     const p = doc.addPage([595, 842]);
@@ -85,6 +86,7 @@ async function statement() {
     rows.forEach((r, i) => r.forEach((c, k) => c && p.drawText(c, { x: cols[k] + 4, y: top - i * h - 15, size: 10, font })));
     for (let i = 0; i <= rows.length; i++) p.drawLine({ start: { x: cols[0], y: top - i * h }, end: { x: cols[5], y: top - i * h }, thickness: 0.8, color: rgb(0, 0, 0) });
     for (const x of cols) p.drawLine({ start: { x, y: top }, end: { x, y: top - rows.length * h }, thickness: 0.8, color: rgb(0, 0, 0) });
+    if (right && rows === pages[1]) p.drawText("Closing balance: 2,575.00", { x: 50, y: top - rows.length * h - 40, size: 11, font });
   }
   return new File([await doc.save()], "statement.pdf", { type: "application/pdf" });
 }
@@ -116,6 +118,71 @@ await test("layout mode still writes pages, and checks its tables", async () => 
   const off = await pdfToExcel(await statement(), { sheetPer: "page", excelMode: "layout", excelFormat: "xlsx", totalsCheck: false });
   eq(off[0].note, undefined, "no checks when off");
   return out.note;
+});
+
+
+await test("dates: day first unless a date says otherwise; names and ISO; dotted dates aren't numbers", async () => {
+  const iso = (d) => d?.toISOString().slice(0, 10) ?? null;
+  eq(readDates(["03/04/2026", "13/04/2026"]).dates.map(iso).join(), "2026-04-03,2026-04-13", "day first");
+  const us = readDates(["03/04/2026", "12/31/2026"]);
+  eq(us.dayFirst, false, "month first");
+  eq(iso(us.dates[0]), "2026-03-04", "month first read");
+  eq(readDates(["01-Apr-24", "2026-03-04", "5 Jan 2026", "Feb 7, 2026", "31/02/2026", "Rent"]).dates.map(iso).join(), "2024-04-01,2026-03-04,2026-01-05,2026-02-07,,", "forms");
+  eq(cellNumber("01.03.2026"), null, "dotted date");
+  return "ok";
+});
+
+await test("a statement: wrapped narration joined, newest first, money in and out, the printed closing balance", async () => {
+  const rows = [
+    ["Txn Date", "Narration", "Ref No", "Withdrawal", "Deposit", "Balance"],
+    ["05/03/2026", "Refund", "000123", "", "25.00", "2,575.00 Cr"],
+    ["04/03/2026", "Groceries", "000122", "50.00", "", "2,550.00 Cr"],
+    ["02/03/2026", "UPI/0042/", "000121", "400.00", "", "2,600.00 Cr"],
+    ["", "landlord rent", "", "", "", ""],
+    ["01/03/2026", "Salary", "000120", "", "2,000.00", "3,000.00 Cr"],
+  ];
+  const st = readStatement(rows, ["Account summary", "Closing Balance : 2,575.00"]);
+  ok(st, "read as a statement");
+  eq(st.rows.length, 5, "the wrapped line joined");
+  eq(st.rows[3][1], "UPI/0042/ landlord rent", "narration");
+  eq(st.newestFirst, true, "newest first");
+  const s = st.summary;
+  eq([s.opening, s.moneyIn, s.moneyOut, s.closing, s.computed].join(), "1000,2025,450,2575,2575", "summary");
+  eq(s.statedClosing, 2575, "printed closing");
+  ok(s.ok, "adds up");
+  eq(s.from.toISOString().slice(0, 10) + " " + s.to.toISOString().slice(0, 10), "2026-03-01 2026-03-05", "period");
+  // A missing transaction: the summary no longer adds up to the printed closing balance.
+  const short = readStatement(rows.filter((r) => r[1] !== "Groceries"), ["Closing balance 2,575.00"]);
+  ok(short && !short.summary.ok, "a missing row is caught");
+  eq(statedBalance(["Opening Bal: 1,000.00 Dr"], "opening"), -1000, "Dr opening");
+  eq(readStatement([["Item", "Qty"], ["Pens", "2"], ["Paper", "1"]]), null, "not a statement");
+  return `${s.count} transactions`;
+});
+
+await test("statement mode: Summary with formulas, Transactions with real dates, the wrong balance caught", async () => {
+  const [good] = await pdfToExcel(await statement(true), { sheetPer: "page", excelMode: "statement", excelFormat: "xlsx", totalsCheck: true });
+  ok(/;stmt:1000:2025:450:2575:1$/.test(good.note), good.note);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await good.blob.arrayBuffer());
+  eq(wb.worksheets.map((w) => w.name).join(), "Summary,Transactions,Checks", "sheets");
+  const tx = wb.getWorksheet("Transactions");
+  eq(tx.rowCount, 6, "header and five transactions, the wrapped line joined");
+  ok(tx.getCell("A2").value instanceof Date && tx.getCell("A2").value.toISOString().startsWith("2026-03-01"), `date: ${tx.getCell("A2").value}`);
+  eq(tx.getCell("B3").value, "Rent UPI/0042/landlord", "narration joined");
+  eq(tx.getCell("E6").value, 2575, "balance as a number");
+  const sum = wb.getWorksheet("Summary");
+  const cells = Object.fromEntries(sum.getSheetValues().filter(Boolean).map((r) => [r[1], r[2]]));
+  ok(/ABS\(Transactions!C2:C6\)/.test(JSON.stringify(cells["Money out"])) && /SUM\(Transactions!D2:D6\)/.test(JSON.stringify(cells["Money in"])), JSON.stringify(cells["Money out"]));
+  eq(cells["Closing balance printed on the statement"], 2575, "printed closing read");
+  ok(/^Adds up/.test(cells.Result), cells.Result);
+  const [bad] = await pdfToExcel(await statement(), { sheetPer: "page", excelMode: "statement", excelFormat: "xlsx", totalsCheck: true });
+  ok(/^totals:\d+:2;stmt:1000:2025:450:2525:0$/.test(bad.note), bad.note);
+  // A PDF with no statement in it: its tables still come out, and the result says so.
+  const plain = await PDFDocument.create();
+  plain.addPage().drawText("No tables here", { x: 50, y: 700, size: 12, font: await plain.embedFont(StandardFonts.Helvetica) });
+  const [none] = await pdfToExcel(new File([await plain.save()], "plain.pdf"), { sheetPer: "page", excelMode: "statement", excelFormat: "xlsx", totalsCheck: true });
+  eq(none.note, "stmt:none", "none found");
+  return `${good.note} | ${bad.note}`;
 });
 
 console.log(results.failed ? `\n${results.failed} failed` : "\nall passed");

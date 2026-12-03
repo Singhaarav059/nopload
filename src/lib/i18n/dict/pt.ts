@@ -462,7 +462,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.q3": "O que acontece com o texto em volta das tabelas?",
   "tool.pdfToExcel.a3": "Ele é mantido em linhas acima e abaixo das tabelas, na ordem de leitura, para que títulos e notas fiquem ao lado dos números que descrevem.",
   "tool.pdfToExcel.q4": "Qual opção é melhor para um extrato longo?",
-  "tool.pdfToExcel.a4": "Escolha uma planilha para o documento inteiro. Assim todas as páginas vão para uma única planilha, uma depois da outra, prontas para ordenar e somar.",
+  "tool.pdfToExcel.a4": "Escolha Extrato bancário ou de cartão. Descrições em duas linhas voltam ao seu movimento, as datas passam a datas reais, todas as páginas vão para uma folha Transactions e uma folha Summary verifica que saldo inicial mais entradas menos saídas dá o saldo final.",
   "tool.pdfToExcel.q5": "Quais apps abrem o resultado?",
   "tool.pdfToExcel.a5": "O arquivo XLSX abre no Microsoft Excel, Apple Numbers, Planilhas Google e LibreOffice Calc, entre outros.",
   "tool.pdfToExcel.private": "Extratos bancários e notas fiscais estão entre os PDFs mais convertidos em planilhas, e entre os mais privados. A detecção de tabelas e a gravação do XLSX rodam no seu navegador, então esses números nunca são enviados.",
@@ -2648,6 +2648,12 @@ const d: { [K in DictKey]?: string } = {
   "srv.listen.sent": "Nada com as vozes do seu navegador. Só se escolher a voz de estúdio ou uma tradução, depois de aceitar: o texto lido.",
   "srv.listen.why": "A voz de estúdio e algumas traduções precisam de modelos que o seu navegador não tem.",
   "srv.listen.stays": "O próprio ficheiro PDF, sempre.",
+  "choice.excelMode.statement": "Extrato bancário ou de cartão: movimentos, datas reais e verificação de que tudo bate certo",
+  "res.stmtOk": "O extrato bate certo: saldo inicial {opening} + entradas {in} − saídas {out} = saldo final {closing}. Todos os movimentos estão lá; a folha Summary mostra o cálculo.",
+  "res.stmtBad": "O extrato não bate certo: saldo inicial {opening} + entradas {in} − saídas {out} não dá o saldo final {closing} nem o impresso. Pode faltar ou estar mal lido um movimento; as folhas Summary e Checks mostram onde.",
+  "res.stmtNone": "Não foi encontrada uma tabela de extrato (data, entradas e saídas ou valor, e saldo), por isso as tabelas são escritas como estão.",
+  "tool.pdfToExcel.q6": "Como sei que não falta nenhum movimento?",
+  "tool.pdfToExcel.a6": "A folha Summary soma entradas e saídas com fórmulas que pode verificar e compara saldo inicial + entradas − saídas com o saldo final e com os saldos inicial e final impressos no extrato. Cada saldo é verificado face ao anterior; o que não bate é marcado a vermelho com o valor esperado.",
 };
 
 export default d;

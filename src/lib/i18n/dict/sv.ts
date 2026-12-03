@@ -462,7 +462,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.q3": "Vad händer med texten runt tabellerna?",
   "tool.pdfToExcel.a3": "Den behålls i rader ovanför och under tabellerna, i läsordning, så att rubriker och anteckningar hamnar intill siffrorna de beskriver.",
   "tool.pdfToExcel.q4": "Vilket alternativ är bäst för ett långt kontoutdrag?",
-  "tool.pdfToExcel.a4": "Välj ett blad för hela dokumentet. Då hamnar alla sidor i ett enda blad, en efter en, redo för sortering och summor.",
+  "tool.pdfToExcel.a4": "Välj Bank- eller kortutdrag. Beskrivningar som bryts till en andra rad läggs tillbaka i sin transaktion, datum blir riktiga datum, alla sidor hamnar på ett blad Transactions och ett blad Summary kontrollerar att ingående saldo plus in minus ut blir utgående saldo.",
   "tool.pdfToExcel.q5": "Vilka appar kan öppna resultatet?",
   "tool.pdfToExcel.a5": "XLSX-filen öppnas bland annat i Microsoft Excel, Apple Numbers, Google Kalkylark och LibreOffice Calc.",
   "tool.pdfToExcel.private": "Kontoutdrag och fakturor hör till de PDF-filer som oftast görs om till kalkylblad, och till de mest privata. Tabellidentifieringen och XLSX-skrivaren körs i webbläsaren, så de siffrorna laddas aldrig upp.",
@@ -2648,6 +2648,12 @@ const d: { [K in DictKey]?: string } = {
   "srv.listen.sent": "Inget med webbläsarens egna röster. Bara om du väljer studiorösten eller en översättning, efter ditt godkännande: texten som läses.",
   "srv.listen.why": "Studiorösten och vissa översättningar behöver modeller som din webbläsare saknar.",
   "srv.listen.stays": "Själva pdf-filen, alltid.",
+  "choice.excelMode.statement": "Bank- eller kortutdrag: transaktioner, riktiga datum och en kontroll att allt går ihop",
+  "res.stmtOk": "Utdraget går ihop: ingående saldo {opening} + in {in} − ut {out} = utgående saldo {closing}. Varje transaktion är med; bladet Summary visar uträkningen.",
+  "res.stmtBad": "Utdraget går inte ihop: ingående saldo {opening} + in {in} − ut {out} blir inte utgående saldo {closing} eller det tryckta. En transaktion kan saknas eller vara feltolkad; bladen Summary och Checks visar var.",
+  "res.stmtNone": "Ingen utdragstabell hittades (datum, in och ut eller belopp, och saldo), så tabellerna skrivs som de är.",
+  "tool.pdfToExcel.q6": "Hur vet jag att ingen transaktion saknas?",
+  "tool.pdfToExcel.a6": "Bladet Summary summerar in och ut med formler du kan granska och jämför ingående saldo + in − ut med utgående saldo och med de ingående och utgående saldon som står på utdraget. Varje saldo kontrolleras mot det föregående; ett som inte stämmer markeras rött med det väntade beloppet.",
 };
 
 export default d;

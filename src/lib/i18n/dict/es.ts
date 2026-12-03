@@ -462,7 +462,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.q3": "¿Qué pasa con el texto que rodea las tablas?",
   "tool.pdfToExcel.a3": "Se conserva en filas por encima y por debajo de las tablas, en orden de lectura, para que los títulos y notas queden junto a las cifras que describen.",
   "tool.pdfToExcel.q4": "¿Qué opción es mejor para un extracto largo?",
-  "tool.pdfToExcel.a4": "Elige una hoja para todo el documento. Así todas las páginas van a una sola hoja, una tras otra, listas para ordenar y sumar.",
+  "tool.pdfToExcel.a4": "Elige Extracto bancario o de tarjeta. Las descripciones que ocupan dos líneas vuelven a su movimiento, las fechas pasan a ser fechas reales, todas las páginas van a una hoja Transactions y una hoja Summary comprueba que el saldo inicial más ingresos menos gastos da el saldo final.",
   "tool.pdfToExcel.q5": "¿Qué aplicaciones pueden abrir el resultado?",
   "tool.pdfToExcel.a5": "El archivo XLSX se abre en Microsoft Excel, Apple Numbers, Hojas de cálculo de Google y LibreOffice Calc, entre otras.",
   "tool.pdfToExcel.private": "Los extractos bancarios y las facturas están entre los PDF que más se convierten en hojas de cálculo, y entre los más privados. La detección de tablas y la escritura del XLSX se ejecutan dentro de tu navegador, así que esas cifras nunca se suben.",
@@ -2648,6 +2648,12 @@ const d: { [K in DictKey]?: string } = {
   "srv.listen.sent": "Nada con las voces de tu navegador. Solo si eliges la voz de estudio o una traducción, y tras aceptarlo: el texto que se lee.",
   "srv.listen.why": "La voz de estudio y algunas traducciones necesitan modelos que tu navegador no tiene.",
   "srv.listen.stays": "El propio archivo PDF, siempre.",
+  "choice.excelMode.statement": "Extracto bancario o de tarjeta: movimientos, fechas reales y comprobación de que todo cuadra",
+  "res.stmtOk": "El extracto cuadra: saldo inicial {opening} + ingresos {in} − gastos {out} = saldo final {closing}. Están todos los movimientos; la hoja Summary muestra el cálculo.",
+  "res.stmtBad": "El extracto no cuadra: saldo inicial {opening} + ingresos {in} − gastos {out} no coincide con el saldo final {closing} ni con el impreso. Puede faltar o estar mal leído un movimiento; las hojas Summary y Checks muestran dónde.",
+  "res.stmtNone": "No se encontró una tabla de extracto (fecha, ingresos y gastos o importe, y saldo), así que las tablas se escriben tal cual.",
+  "tool.pdfToExcel.q6": "¿Cómo sé que no falta ningún movimiento?",
+  "tool.pdfToExcel.a6": "La hoja Summary suma ingresos y gastos con fórmulas que puedes revisar, y compara saldo inicial + ingresos − gastos con el saldo final y con los saldos inicial y final impresos en el extracto. Cada saldo se comprueba contra el anterior; el que no cuadra se marca en rojo con la cifra esperada.",
 };
 
 export default d;

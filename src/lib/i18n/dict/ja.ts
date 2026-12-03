@@ -1510,7 +1510,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.q3": "表の周りの文字はどうなりますか？",
   "tool.pdfToExcel.a3": "表の上下の行に読む順番で残るので、タイトルや注記は説明する数字のそばにとどまります。",
   "tool.pdfToExcel.q4": "長い明細書にはどのオプションがよいですか？",
-  "tool.pdfToExcel.a4": "文書全体で 1 シートを選んでください。すべてのページが 1 つのシートに順番に入り、並べ替えや合計にすぐ使えます。",
+  "tool.pdfToExcel.a4": "「銀行・カードの明細書」を選んでください。2 行に折り返した摘要は元の取引に戻り、日付は本物の日付になり、全ページが 1 枚の Transactions シートにまとまり、Summary シートで期首残高 + 入金 − 出金が期末残高になるかを確認します。",
   "tool.pdfToExcel.q5": "結果はどのアプリで開けますか？",
   "tool.pdfToExcel.a5": "XLSX ファイルは Microsoft Excel、Apple Numbers、Google スプレッドシート、LibreOffice Calc などで開けます。",
   "tool.pdfToExcel.private": "銀行の明細や請求書は、表計算に変換される PDF の中でも特に多く、特にプライベートなものです。表の検出も XLSX の書き出しもブラウザー内で行われるので、その数字がアップロードされることはありません。",
@@ -2648,6 +2648,12 @@ const d: { [K in DictKey]?: string } = {
   "srv.listen.sent": "ブラウザーの音声なら何も送りません。スタジオ音声や翻訳を選び、同意した場合のみ、読み上げるテキストを送ります。",
   "srv.listen.why": "スタジオ音声と一部の翻訳には、ブラウザーにないモデルが必要です。",
   "srv.listen.stays": "PDF ファイル自体は常に端末に残ります。",
+  "choice.excelMode.statement": "銀行・カードの明細書：取引、正しい日付、合計が合うかの確認",
+  "res.stmtOk": "明細書の計算が合っています：期首残高 {opening} + 入金 {in} − 出金 {out} = 期末残高 {closing}。すべての取引がそろっています。計算は Summary シートで確認できます。",
+  "res.stmtBad": "明細書の計算が合いません：期首残高 {opening} + 入金 {in} − 出金 {out} が期末残高 {closing} または印字された残高と一致しません。取引の抜けや読み違いの可能性があります。場所は Summary と Checks シートで確認できます。",
+  "res.stmtNone": "明細書の表（日付、入金と出金または金額、残高）が見つからないため、表をそのまま書き出しました。",
+  "tool.pdfToExcel.q6": "取引の抜けがないとどうしてわかりますか？",
+  "tool.pdfToExcel.a6": "Summary シートが入金と出金を確認できる数式で合計し、期首残高 + 入金 − 出金を期末残高、および明細書に印字された期首・期末残高と比べます。各残高は直前の残高と照合され、合わないものは赤で示され、正しい数値がメモに入ります。",
 };
 
 export default d;

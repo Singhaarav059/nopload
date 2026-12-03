@@ -462,7 +462,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.q3": "Wat gebeurt er met de tekst rond tabellen?",
   "tool.pdfToExcel.a3": "Die blijft behouden in rijen boven en onder de tabellen, in leesvolgorde, zodat titels en opmerkingen naast de cijfers blijven staan die ze beschrijven.",
   "tool.pdfToExcel.q4": "Welke optie is het beste voor een lang afschrift?",
-  "tool.pdfToExcel.a4": "Kies één blad voor het hele document. Dan komen alle pagina’s na elkaar in één blad, klaar om te sorteren en op te tellen.",
+  "tool.pdfToExcel.a4": "Kies Bank- of kaartafschrift. Omschrijvingen over twee regels gaan terug in hun transactie, datums worden echte datums, alle pagina’s komen in één blad Transactions en een blad Summary controleert dat beginsaldo plus bij min af het eindsaldo geeft.",
   "tool.pdfToExcel.q5": "Welke apps kunnen het resultaat openen?",
   "tool.pdfToExcel.a5": "Het XLSX-bestand opent onder meer in Microsoft Excel, Apple Numbers, Google Spreadsheets en LibreOffice Calc.",
   "tool.pdfToExcel.private": "Bankafschriften en facturen horen bij de pdf’s die het vaakst naar spreadsheets worden omgezet, en bij de meest privé. De tabelherkenning en de XLSX-schrijver draaien in je browser, dus die cijfers worden nooit geüpload.",
@@ -2648,6 +2648,12 @@ const d: { [K in DictKey]?: string } = {
   "srv.listen.sent": "Niets met de eigen stemmen van je browser. Alleen als je de studiostem of een vertaling kiest, na je akkoord: de voorgelezen tekst.",
   "srv.listen.why": "De studiostem en sommige vertalingen hebben modellen nodig die je browser niet heeft.",
   "srv.listen.stays": "Het pdf-bestand zelf, altijd.",
+  "choice.excelMode.statement": "Bank- of kaartafschrift: transacties, echte datums en een controle dat alles klopt",
+  "res.stmtOk": "Het afschrift klopt: beginsaldo {opening} + bij {in} − af {out} = eindsaldo {closing}. Elke transactie is meegeteld; het blad Summary toont de berekening.",
+  "res.stmtBad": "Het afschrift klopt niet: beginsaldo {opening} + bij {in} − af {out} komt niet uit op het eindsaldo {closing} of het afgedrukte. Een transactie ontbreekt of is verkeerd gelezen; de bladen Summary en Checks tonen waar.",
+  "res.stmtNone": "Geen afschrifttabel gevonden (datum, bij en af of bedrag, saldo), dus de tabellen zijn geschreven zoals ze zijn.",
+  "tool.pdfToExcel.q6": "Hoe weet ik dat er geen transactie mist?",
+  "tool.pdfToExcel.a6": "Het blad Summary telt bij en af op met formules die je kunt nakijken, en vergelijkt beginsaldo + bij − af met het eindsaldo en met het begin- en eindsaldo op het afschrift. Elk saldo wordt gecontroleerd tegen het vorige; een dat niet aansluit wordt rood gemarkeerd met het verwachte bedrag.",
 };
 
 export default d;

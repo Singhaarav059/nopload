@@ -462,7 +462,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.q3": "Què passa amb el text que envolta les taules?",
   "tool.pdfToExcel.a3": "Es conserva en files per sobre i per sota de les taules, en ordre de lectura, perquè els títols i les notes quedin al costat de les xifres que descriuen.",
   "tool.pdfToExcel.q4": "Quina opció és millor per a un extracte llarg?",
-  "tool.pdfToExcel.a4": "Tria un full per a tot el document. Així totes les pàgines van a un sol full, l’una darrere l’altra, a punt per ordenar i sumar.",
+  "tool.pdfToExcel.a4": "Tria Extracte bancari o de targeta. Les descripcions en dues línies tornen al seu moviment, les dates passen a ser dates reals, totes les pàgines van a un full Transactions i un full Summary comprova que saldo inicial més entrades menys sortides dona el saldo final.",
   "tool.pdfToExcel.q5": "Quines aplicacions poden obrir el resultat?",
   "tool.pdfToExcel.a5": "El fitxer XLSX s’obre amb Microsoft Excel, Apple Numbers, Fulls de càlcul de Google i LibreOffice Calc, entre d’altres.",
   "tool.pdfToExcel.private": "Els extractes bancaris i les factures són dels PDF que més es converteixen en fulls de càlcul, i dels més privats. La detecció de taules i l’escriptura de l’XLSX s’executen dins del navegador, així que aquestes xifres no es pugen mai.",
@@ -2648,6 +2648,12 @@ const d: { [K in DictKey]?: string } = {
   "srv.listen.sent": "Res amb les veus del teu navegador. Només si tries la veu d’estudi o una traducció, després d’acceptar-ho: el text que es llegeix.",
   "srv.listen.why": "La veu d’estudi i algunes traduccions necessiten models que el teu navegador no té.",
   "srv.listen.stays": "El fitxer PDF mateix, sempre.",
+  "choice.excelMode.statement": "Extracte bancari o de targeta: moviments, dates reals i comprovació que tot quadra",
+  "res.stmtOk": "L’extracte quadra: saldo inicial {opening} + entrades {in} − sortides {out} = saldo final {closing}. Hi són tots els moviments; el full Summary mostra el càlcul.",
+  "res.stmtBad": "L’extracte no quadra: saldo inicial {opening} + entrades {in} − sortides {out} no coincideix amb el saldo final {closing} ni amb l’imprès. Pot faltar o estar mal llegit un moviment; els fulls Summary i Checks mostren on.",
+  "res.stmtNone": "No s’ha trobat cap taula d’extracte (data, entrades i sortides o import, i saldo), així que les taules s’escriuen tal com són.",
+  "tool.pdfToExcel.q6": "Com sé que no falta cap moviment?",
+  "tool.pdfToExcel.a6": "El full Summary suma entrades i sortides amb fórmules que pots revisar, i compara saldo inicial + entrades − sortides amb el saldo final i amb els saldos inicial i final impresos a l’extracte. Cada saldo es comprova contra l’anterior; el que no quadra es marca en vermell amb la xifra esperada.",
 };
 
 export default d;

@@ -1510,7 +1510,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.q3": "表格周圍的文字會怎樣？",
   "tool.pdfToExcel.a3": "會依閱讀順序保留在表格上方和下方的列中，所以標題和附註仍在它們所說明的數字旁邊。",
   "tool.pdfToExcel.q4": "長對帳單最適合哪個選項？",
-  "tool.pdfToExcel.a4": "選擇整份文件一個工作表。所有頁面會依序放進同一個工作表，隨時可以排序和加總。",
+  "tool.pdfToExcel.a4": "選擇「銀行或信用卡對帳單」。折到第二行的摘要會放回原交易，日期變成真正的日期，所有頁面放進一個 Transactions 工作表，Summary 工作表核對期初餘額加收入減支出是否等於期末餘額。",
   "tool.pdfToExcel.q5": "結果可以用哪些 App 開啟？",
   "tool.pdfToExcel.a5": "XLSX 檔案可以在 Microsoft Excel、Apple Numbers、Google 試算表和 LibreOffice Calc 等 App 中開啟。",
   "tool.pdfToExcel.private": "銀行對帳單和發票是最常被轉成試算表的 PDF，也是最私密的。表格偵測和 XLSX 產生都在你的瀏覽器中進行，所以這些數字永遠不會被上傳。",
@@ -2648,6 +2648,12 @@ const d: { [K in DictKey]?: string } = {
   "srv.listen.sent": "使用瀏覽器內建語音時不傳送任何內容。只有在你選擇錄音室語音或翻譯並同意後，才會傳送正在朗讀的文字。",
   "srv.listen.why": "錄音室語音和部分翻譯需要瀏覽器沒有的模型。",
   "srv.listen.stays": "PDF 檔案本身，始終留在裝置上。",
+  "choice.excelMode.statement": "銀行或信用卡對帳單：交易、真實日期，並核對是否對得上",
+  "res.stmtOk": "對帳單對得上：期初餘額 {opening} + 收入 {in} − 支出 {out} = 期末餘額 {closing}。所有交易都已計入，計算過程見 Summary 工作表。",
+  "res.stmtBad": "對帳單對不上：期初餘額 {opening} + 收入 {in} − 支出 {out} 與期末餘額 {closing} 或印出的餘額不符。可能漏了或讀錯了某筆交易，位置見 Summary 和 Checks 工作表。",
+  "res.stmtNone": "找不到對帳單表格（日期、收入和支出或金額、餘額），因此按原樣寫出表格。",
+  "tool.pdfToExcel.q6": "怎麼知道沒有漏掉交易？",
+  "tool.pdfToExcel.a6": "Summary 工作表用可查看的公式加總收入和支出，並把期初餘額 + 收入 − 支出與期末餘額以及對帳單上印出的期初、期末餘額比較。每個餘額都與前一個核對，對不上的會標紅並註明應有的數字。",
 };
 
 export default d;

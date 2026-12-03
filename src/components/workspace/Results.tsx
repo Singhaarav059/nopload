@@ -38,7 +38,7 @@ async function zipAll(outputs: Output[]) {
 }
 
 export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Output[]; onReset: () => void }) {
-  const { t, href } = useI18n();
+  const { t, href, locale } = useI18n();
   const [zipping, setZipping] = useState(false);
   // The files are too large together for one ZIP.
   const [zipTooLarge, setZipTooLarge] = useState(false);
@@ -184,8 +184,21 @@ export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Outpu
         </p>
       )}
       {first?.note?.startsWith("totals:") && (() => {
-        const [, n, bad] = first.note!.split(":").map(Number);
+        const [, n, bad] = first.note!.split(";")[0].split(":").map(Number);
         return <p className={`mt-2 text-[15px] ${bad ? "font-medium text-danger" : "text-ink-2"}`} data-totals={bad ? "bad" : "ok"}>{t(bad ? "res.totalsBad" : "res.totalsOk", { n, bad })}</p>;
+      })()}
+      {(() => {
+        // A statement's proof in one line: opening + in − out against the closing balance.
+        const part = first?.note?.split(";").find((p) => p.startsWith("stmt:"));
+        if (!part) return null;
+        if (part === "stmt:none") return <p className="mt-2 text-[15px] text-muted" data-statement="none">{t("res.stmtNone")}</p>;
+        const [opening, moneyIn, moneyOut, closing, ok] = part.split(":").slice(1).map(Number);
+        const f = (v: number) => v.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return (
+          <p className={`mt-2 text-[15px] ${ok ? "text-ink-2" : "font-medium text-danger"}`} data-statement={ok ? "ok" : "bad"}>
+            {t(ok ? "res.stmtOk" : "res.stmtBad", { opening: f(opening), in: f(moneyIn), out: f(moneyOut), closing: f(closing) })}
+          </p>
+        );
       })()}
       {first?.note === "ocrNone" && <p className="mt-2 text-[15px] text-muted">{t("res.ocrNone")}</p>}
       {first?.note === "ocrDoubtful" && <p className="mt-2 text-[15px] text-muted">{t("res.ocrDoubtful")}</p>}

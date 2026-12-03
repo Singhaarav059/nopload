@@ -1510,7 +1510,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.q3": "표 주변의 글자는 어떻게 되나요?",
   "tool.pdfToExcel.a3": "표 위아래 행에 읽는 순서대로 남으므로, 제목과 메모가 설명하는 숫자 곁에 그대로 있습니다.",
   "tool.pdfToExcel.q4": "긴 거래 내역에는 어떤 옵션이 좋나요?",
-  "tool.pdfToExcel.a4": "문서 전체에 시트 하나를 고르세요. 모든 페이지가 차례로 한 시트에 들어가 바로 정렬하고 합계를 낼 수 있습니다.",
+  "tool.pdfToExcel.a4": "은행·카드 명세서를 선택하세요. 두 줄로 넘어간 적요는 해당 거래로 돌아가고, 날짜는 실제 날짜가 되며, 모든 페이지가 Transactions 시트 하나에 모이고, Summary 시트가 기초 잔액 + 입금 − 출금이 기말 잔액과 같은지 확인합니다.",
   "tool.pdfToExcel.q5": "결과는 어떤 앱에서 열 수 있나요?",
   "tool.pdfToExcel.a5": "XLSX 파일은 Microsoft Excel, Apple Numbers, Google 스프레드시트, LibreOffice Calc 등에서 열립니다.",
   "tool.pdfToExcel.private": "은행 거래 내역과 청구서는 스프레드시트로 바뀌는 PDF 가운데 가장 흔하고, 가장 사적인 것이기도 합니다. 표 감지와 XLSX 작성이 모두 브라우저에서 이루어지므로 그 숫자들은 업로드되지 않습니다.",
@@ -2648,6 +2648,12 @@ const d: { [K in DictKey]?: string } = {
   "srv.listen.sent": "브라우저 자체 음성이면 아무것도 보내지 않습니다. 스튜디오 음성이나 번역을 골라 동의한 경우에만 읽는 텍스트를 보냅니다.",
   "srv.listen.why": "스튜디오 음성과 일부 번역에는 브라우저에 없는 모델이 필요합니다.",
   "srv.listen.stays": "PDF 파일 자체는 항상 남습니다.",
+  "choice.excelMode.statement": "은행·카드 명세서: 거래 내역, 실제 날짜, 합계가 맞는지 확인",
+  "res.stmtOk": "명세서가 맞습니다: 기초 잔액 {opening} + 입금 {in} − 출금 {out} = 기말 잔액 {closing}. 모든 거래가 반영되었으며 계산은 Summary 시트에 있습니다.",
+  "res.stmtBad": "명세서가 맞지 않습니다: 기초 잔액 {opening} + 입금 {in} − 출금 {out}이 기말 잔액 {closing} 또는 인쇄된 잔액과 다릅니다. 거래가 빠졌거나 잘못 읽혔을 수 있으며, 위치는 Summary와 Checks 시트에 있습니다.",
+  "res.stmtNone": "명세서 표(날짜, 입금과 출금 또는 금액, 잔액)를 찾지 못해 표를 그대로 기록했습니다.",
+  "tool.pdfToExcel.q6": "빠진 거래가 없는지 어떻게 알 수 있나요?",
+  "tool.pdfToExcel.a6": "Summary 시트가 확인 가능한 수식으로 입금과 출금을 합산하고, 기초 잔액 + 입금 − 출금을 기말 잔액 및 명세서에 인쇄된 기초·기말 잔액과 비교합니다. 각 잔액은 바로 앞 잔액과 대조되며, 맞지 않는 잔액은 예상 금액과 함께 빨간색으로 표시됩니다.",
 };
 
 export default d;
