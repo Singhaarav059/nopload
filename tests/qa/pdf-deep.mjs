@@ -205,6 +205,8 @@ for (const engine of engines()) {
           const kept = JSON.stringify(r.file.rot.slice(0, 4)) === "[0,90,180,270]";
           if (!kept) return { ok: "warn", detail: `${v.detail}; page rotation now ${JSON.stringify(r.file.rot)}` };
         }
+        // A page board with nothing on it: a hint to pick pages isn't an answer.
+        if (name === "zero pages" && r.kind === "disabled" && !/no pages/i.test(r.text ?? "")) return { ok: "warn", detail: `a PDF with no pages shows an empty board: "${r.text}"` };
         // Nothing to work on: the tool should say "This PDF has no pages", not hand back an empty file.
         if (name === "zero pages" && r.file) return { ok: "warn", detail: `a PDF with no pages gives ${r.file.type ?? "a file"}${r.file.pages === 0 ? " with no pages" : ""}, without a word` };
         return v;
