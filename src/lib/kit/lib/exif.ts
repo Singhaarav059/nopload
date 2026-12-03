@@ -76,6 +76,8 @@ export function readExif(buf: ArrayBuffer): Record<string, unknown> {
       o += 8 + len + (len & 1);
     }
   }
+  // A TIFF file is its own EXIF block.
+  if (dv.getUint32(0) === 0x49492a00 || dv.getUint32(0) === 0x4d4d002a) return tidy(readTiff(dv, 0));
   return {};
 }
 
@@ -366,7 +368,7 @@ function writeDirs(d: Dirs): Uint8Array {
   return out;
 }
 
-export type ExifEdits = { artist?: string; copyright?: string; desc?: string; date?: string; gps?: { lat: number; lng: number } | "remove"; orientation?: number };
+export type ExifEdits = { artist?: string; copyright?: string; desc?: string; date?: string; gps?: { lat: number; lng: number } | "remove"; orientation?: number; dpi?: number };
 // "2024-05-06 07:08" and the like, as EXIF's "2024:05:06 07:08:00"; null if it isn't a date.
 export function exifDate(v: string): string | null {
   const m = v.trim().match(/^(\d{4})[-:/.](\d{1,2})[-:/.](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
@@ -381,6 +383,11 @@ function applyEdits(d: Dirs, e: ExifEdits) {
   const le = d.le, ascii = (tag: number, s: string): Raw => { const b = new TextEncoder().encode(s.replace(/[\x00-\x1f\x7f]/g, " ") + "\0"); /* UTF-8, as exiftool, Windows and macOS read it */ return { tag, type: 2, count: b.length, data: b }; };
   const set = (list: Raw[], r: Raw) => { const i = list.findIndex((x) => x.tag === r.tag); if (i >= 0) list[i] = r; else list.push(r); };
   if (e.orientation) { const b = new Uint8Array(2); new DataView(b.buffer).setUint16(0, e.orientation, le); set(d.ifd0, { tag: 0x0112, type: 3, count: 1, data: b }); }
+  if (e.dpi) {
+    const r = new Uint8Array(8), dv = new DataView(r.buffer); dv.setUint32(0, e.dpi, le); dv.setUint32(4, 1, le);
+    const u = new Uint8Array(2); new DataView(u.buffer).setUint16(0, 2, le);
+    set(d.ifd0, { tag: 0x011a, type: 5, count: 1, data: r }); set(d.ifd0, { tag: 0x011b, type: 5, count: 1, data: r.slice() }); set(d.ifd0, { tag: 0x0128, type: 3, count: 1, data: u });
+  }
   if (e.artist) set(d.ifd0, ascii(0x013b, e.artist));
   if (e.copyright) set(d.ifd0, ascii(0x8298, e.copyright));
   if (e.desc) set(d.ifd0, ascii(0x010e, e.desc));
@@ -435,8 +442,19 @@ export function editImage(buf: ArrayBuffer, e: ExifEdits): Uint8Array | string {
   if (src.length >= 20 && dv.getUint32(0) === 0x52494646 && dv.getUint32(8) === 0x57454250) {
     const end = Math.min(src.length, 8 + dv.getUint32(4, true)), chunks: { type: string; b: Uint8Array }[] = [];
     for (let o = 12; o + 8 <= end;) { const len = dv.getUint32(o + 4, true), next = Math.min(end, o + 8 + len + (len & 1)); chunks.push({ type: String.fromCharCode(...src.subarray(o, o + 4)), b: src.slice(o, next) }); o = next; }
-    const vp8x = chunks.find((c) => c.type === "VP8X");
-    if (!vp8x) return "This WebP is the simple kind with no room for details. Convert it with the Image Converter first (it writes the extended kind).";
+    let vp8x = chunks.find((c) => c.type === "VP8X");
+    if (!vp8x) {
+      // A simple WebP (one VP8 or VP8L chunk): add the VP8X header that makes room for EXIF, sized from the picture's own header.
+      const img = chunks.find((c) => c.type === "VP8 " || c.type === "VP8L");
+      if (!img || img.b.length < 18) return "This WebP couldn't be read.";
+      const b = img.b, q = new DataView(b.buffer, b.byteOffset);
+      let w: number, h: number, alpha = false;
+      if (img.type === "VP8 ") { if (b[11] !== 0x9d || b[12] !== 0x01 || b[13] !== 0x2a) return "This WebP couldn't be read."; w = q.getUint16(14, true) & 0x3fff; h = q.getUint16(16, true) & 0x3fff; }
+      else { if (b[8] !== 0x2f) return "This WebP couldn't be read."; const v = q.getUint32(9, true); w = (v & 0x3fff) + 1; h = ((v >> 14) & 0x3fff) + 1; alpha = ((v >>> 28) & 1) === 1; }
+      const x = new Uint8Array(18); x.set([0x56, 0x50, 0x38, 0x58, 10, 0, 0, 0, alpha ? 0x10 : 0]);
+      x[12] = (w - 1) & 255; x[13] = ((w - 1) >> 8) & 255; x[14] = ((w - 1) >> 16) & 255; x[15] = (h - 1) & 255; x[16] = ((h - 1) >> 8) & 255; x[17] = ((h - 1) >> 16) & 255;
+      vp8x = { type: "VP8X", b: x }; chunks.unshift(vp8x);
+    }
     const old = chunks.find((c) => c.type === "EXIF"), oldT = old ? old.b.subarray(8 + (new DataView(old.b.buffer).getUint32(8) === 0x45786966 ? 6 : 0)) : null;
     const d = oldT ? readDirs(oldT) : empty(); applyEdits(d, e);
     const tiff = writeDirs(d), ch = new Uint8Array(8 + tiff.length + (tiff.length & 1)); ch.set([0x45, 0x58, 0x49, 0x46]); new DataView(ch.buffer).setUint32(4, tiff.length, true); ch.set(tiff, 8);
@@ -447,4 +465,30 @@ export function editImage(buf: ArrayBuffer, e: ExifEdits): Uint8Array | string {
     return r;
   }
   return "Only JPEG, PNG and WebP can be edited here.";
+}
+
+// A TIFF with its resolution set (dpi/1 per inch). The first directory is copied to the end of the
+// file with the three entries replaced or added, and the header pointed at it; the picture data and
+// every other entry stay where they are.
+export function setTiffDpi(src: Uint8Array, dpi: number): Uint8Array | string {
+  if (src.length < 8) return "This TIFF couldn't be read.";
+  const dv = new DataView(src.buffer, src.byteOffset, src.byteLength), le = dv.getUint16(0) === 0x4949;
+  if (dv.getUint16(2, le) !== 42) return src.length > 8 && dv.getUint16(2, le) === 43 ? "BigTIFF files aren't supported." : "This TIFF couldn't be read.";
+  const off = dv.getUint32(4, le);
+  if (off + 2 > src.length) return "This TIFF couldn't be read.";
+  const n = dv.getUint16(off, le);
+  if (off + 2 + n * 12 + 4 > src.length) return "This TIFF couldn't be read.";
+  const entries: Uint8Array[] = [], next = dv.getUint32(off + 2 + n * 12, le);
+  for (let i = 0; i < n; i++) { const e = src.subarray(off + 2 + i * 12, off + 14 + i * 12), tag = new DataView(e.buffer, e.byteOffset).getUint16(0, le); if (tag !== 0x011a && tag !== 0x011b && tag !== 0x0128) entries.push(e); }
+  const base = src.length + (src.length & 1), count = entries.length + 3, ratAt = base + 2 + count * 12 + 4, total = ratAt + 8;
+  const out = new Uint8Array(total), o = new DataView(out.buffer);
+  out.set(src); o.setUint32(4, base, le);
+  const ent = (tag: number, type: number, val: (q: DataView) => void) => { const e = new Uint8Array(12), q = new DataView(e.buffer); q.setUint16(0, tag, le); q.setUint16(2, type, le); q.setUint32(4, 1, le); val(q); return e; };
+  const all = [...entries, ent(0x011a, 5, (q) => q.setUint32(8, ratAt, le)), ent(0x011b, 5, (q) => q.setUint32(8, ratAt, le)), ent(0x0128, 3, (q) => q.setUint16(8, 2, le))]
+    .sort((a, b) => new DataView(a.buffer, a.byteOffset).getUint16(0, le) - new DataView(b.buffer, b.byteOffset).getUint16(0, le));
+  o.setUint16(base, count, le);
+  all.forEach((e, i) => out.set(e, base + 2 + i * 12));
+  o.setUint32(base + 2 + count * 12, next, le);
+  o.setUint32(ratAt, dpi, le); o.setUint32(ratAt + 4, 1, le);
+  return out;
 }

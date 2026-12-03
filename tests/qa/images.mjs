@@ -50,6 +50,10 @@ ex = im.getexif(); ex[0x010f] = "QACam"
 g = ex.get_ifd(0x8825); g[1] = "N"; g[2] = (12.0, 58.0, 17.76); g[3] = "E"; g[4] = (77.0, 35.0, 40.56)
 icc = open(sys.argv[2], "rb").read() if sys.argv[2] else None
 im.save(sys.argv[1], "JPEG", exif=ex, icc_profile=icc, quality=95)`, join(FX, "gps.jpg"), existsSync(P3) ? P3 : ""]); } catch { /* no Pillow: the case below fails and says so */ }
+execFileSync("python3", ["-c", "import sys\nfrom PIL import Image\nImage.open(sys.argv[1]).save(sys.argv[2], 'WEBP', quality=80)", join(FX, "tall.jpg"), join(FX, "photo.webp")]); // simple lossy (VP8)
+ff("-i", join(FX, "wide.png"), "-frames:v", "1", join(FX, "wide.tif"));
+// Three photos laid on a white scanner bed, with a speck of dust.
+ff("-f", "lavfi", "-i", "color=white:s=1600x1200", "-f", "lavfi", "-i", "testsrc2=size=400x300", "-f", "lavfi", "-i", "testsrc2=size=500x350", "-f", "lavfi", "-i", "testsrc2=size=360x480", "-filter_complex", "[0][1]overlay=100:100[a];[a][2]overlay=800:150[b];[b][3]overlay=300:620,drawbox=x=1400:y=1000:w=4:h=4:color=black:t=fill", "-frames:v", "1", join(FX, "scan.png"));
 writeFileSync(join(FX, "small.webp"), Buffer.from("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==", "base64"));
 // RGBA PNGs written by hand: a 100×80 icon, see-through except a 40×30 red block at (10, 20), and a 24×24 solid blue one.
 const crcT = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
@@ -105,6 +109,12 @@ im = Image.open(sys.argv[1]); im.load(); ex = im.getexif(); e = ex.get_ifd(0x876
 u = lambda v: v.encode("latin-1").decode("utf-8") if isinstance(v, str) else v
 dms = lambda v, ref: None if v is None else round((float(v[0]) + float(v[1]) / 60 + float(v[2]) / 3600) * (-1 if ref in ("S", "W") else 1), 5)
 print(json.dumps({"orient": ex.get(0x0112), "artist": u(ex.get(0x013b)), "copyright": u(ex.get(0x8298)), "desc": u(ex.get(0x010e)), "date": ex.get(0x0132), "taken": e.get(0x9003), "make": ex.get(0x010f), "lat": dms(g.get(2), g.get(1)), "lng": dms(g.get(4), g.get(3)), "gps": len(g), "size": im.size}))`, p]).toString()); } finally { rmSync(p, { force: true }); } };
+// DPI as Pillow reads it: the file's own density (TIFF, JPEG, PNG) or EXIF XResolution (WebP), plus the size it decodes to.
+const pilDpi = (buf, ext) => { const p = join(FX, `pd-${Date.now()}.${ext}`); writeFileSync(p, buf); try { return JSON.parse(execFileSync("python3", ["-c", `
+import sys, json
+from PIL import Image
+im = Image.open(sys.argv[1]); im.load(); x = im.getexif().get(0x011a); d = im.info.get("dpi")
+print(json.dumps({"dpi": round(float(d[0])) if d else None, "exif": round(float(x)) if x else None, "unit": im.getexif().get(0x0128), "size": im.size, "mode": im.mode}))`, p]).toString()); } finally { rmSync(p, { force: true }); } };
 // The compressed picture itself: from the start-of-scan segment on (walking segments, so a thumbnail's own SOS inside EXIF isn't taken).
 const scanData = (b) => { let o = 2; while (o + 4 <= b.length && b[o] === 0xff && b[o + 1] !== 0xda) o += 2 + b.readUInt16BE(o + 2); return b.subarray(o); };
 // A flat, low-contrast photo (auto levels), a mid-grey and a white square (shadows, vignette).
@@ -229,10 +239,17 @@ const CASES = [
   ["passport form cap 50 KB", "passport-photo-maker", ["tall.jpg"], { size: "35x45", sheet: "single", e_kb: 50 }, (r, p) => { const n = p[0].buf.length; must(n <= 50 * 1024 && p[0].w === 413, `${n} bytes ${dims(p)}`); return `${dims(p)} ${(n / 1024).toFixed(1)} KB`; }],
   ["passport too big for sheet refused", "passport-photo-maker", ["tall.jpg"], { size: "200x200", sheet: "4x6" }, (r) => must(/doesn't fit on that sheet/.test(r.error ?? ""), r.error)],
   // DPI: says what it was and what it prints at; set by DPI or by print width; pixels untouched.
+  ["split scan finds three photos in reading order", "split-scanned-photos", ["scan.png"], { mode: "auto", fmt: "png" }, (r, p) => { must(p.length === 3, `${p.length} files`); const want = [[400, 300], [500, 350], [360, 480]]; p.forEach((x, i) => must(Math.abs(x.w - want[i][0]) <= 4 && Math.abs(x.h - want[i][1]) <= 4, `#${i + 1} ${x.w}×${x.h}`)); must(r.files.map((f) => f.name).join() === "scan-1.png,scan-2.png,scan-3.png" && /3 photos/.test(r.note), `${r.files.map((f) => f.name)} ${r.note}`); return dims(p); }],
+  ["split scan typed areas, percent and pixels", "split-scanned-photos", ["wide.png"], { mode: "areas", areas: "0, 0, 50%, 50%\n600 400 600 400", fmt: "jpeg" }, (r, p) => { must(p.length === 2 && p.every((x) => x.w === 600 && x.h === 400 && x.codec === "mjpeg"), dims(p)); }],
+  ["split scan bad line refused", "split-scanned-photos", ["wide.png"], { mode: "areas", areas: "1, 2, 3" }, (r) => must(/Line 1 needs four/.test(r.error ?? ""), r.error)],
+  ["split scan margin minus trims", "split-scanned-photos", ["scan.png"], { mode: "auto", pad: -10, fmt: "png" }, (r, p) => must(p.length === 3 && Math.abs(p[0].w - 380) <= 4, dims(p))],
   ["DPI set 300 on a PNG", "change-image-dpi", ["wide.png"], { by: "dpi", dpi: "300" }, (r, p) => { must(dpiOf(p[0].buf) === 300 && p[0].w === 1200, `dpi ${dpiOf(p[0].buf)} ${dims(p)}`); const row = r.table?.rows?.[0] ?? []; must(String(row[4]) === "300" && /10\.2 cm/.test(String(row[5])), JSON.stringify(row)); return row.join(" | "); }],
   ["DPI by print width 4 in", "change-image-dpi", ["tall.jpg"], { by: "width", pw: 4, unit: "in" }, (r, p) => { must(dpiOf(p[0].buf) === 150, `dpi ${dpiOf(p[0].buf)}`); return r.table?.rows?.[0]?.join(" | "); }],
   ["DPI reads the old value", "change-image-dpi", ["dpi200.jpg"], { by: "dpi", dpi: "72" }, (r, p) => { const row = r.table?.rows?.[0] ?? []; must(String(row[2]) === "200" && dpiOf(p[0].buf) === 72, JSON.stringify(row)); return row.join(" | "); }],
-  ["DPI batch with a WebP named", "change-image-dpi", ["wide.png", "tall.jpg", "small.webp"], { by: "dpi", dpi: "150" }, (r, p) => { must(p.length === 2, `files ${p.length}`); must((r.failed ?? []).some((f) => f.name === "small.webp" && /WebP/.test(f.error)), JSON.stringify(r.failed)); }],
+  ["DPI batch with a BMP named", "change-image-dpi", ["wide.png", "tall.jpg", "small.bmp"], { by: "dpi", dpi: "150" }, (r, p) => { must(p.length === 2, `files ${p.length}`); must((r.failed ?? []).some((f) => f.name === "small.bmp" && /BMP/.test(f.error)), JSON.stringify(r.failed)); }],
+  ["DPI on a lossy WebP", "change-image-dpi", ["photo.webp"], { by: "dpi", dpi: "300" }, (r) => { const b = Buffer.from(r.files[0].b64, "base64"), v = pilDpi(b, "webp"); must(v.exif === 300 && v.unit === 2 && v.size[0] === 600 && v.size[1] === 900, JSON.stringify(v)); must(b.indexOf("VP8X") === 12, "no VP8X first"); return JSON.stringify(v); }],
+  ["DPI on a lossless 1×1 WebP, read back", "change-image-dpi", ["small.webp"], { by: "dpi", dpi: "240" }, (r) => { const v = pilDpi(Buffer.from(r.files[0].b64, "base64"), "webp"); must(v.exif === 240 && v.size[0] === 1, JSON.stringify(v)); }],
+  ["DPI on a TIFF, pixels kept", "change-image-dpi", ["wide.tif"], { by: "width", pw: 20, unit: "cm" }, (r) => { const b = Buffer.from(r.files[0].b64, "base64"), v = pilDpi(b, "tif"), src = readFileSync(join(FX, "wide.tif")); must(v.dpi === 152 && v.size[0] === 1200, JSON.stringify(v)); must(b.subarray(8, src.length).equals(src.subarray(8)), "picture bytes changed"); const row = r.table?.rows?.[0] ?? []; must(String(row[2]) === "72" && /^20\.\d cm/.test(String(row[5])), JSON.stringify(row)); return JSON.stringify(v); }],
   // Image Info: profile, GPS, every EXIF tag, main colours, fingerprint, JSON.
   ["info reads profile, GPS, EXIF, colours", "image-info", ["gps.jpg"], {}, (r) => {
     must(existsSync(join(FX, "gps.jpg")), "gps.jpg wasn't made (needs python3 with Pillow)");
@@ -357,7 +374,7 @@ const CASES = [
   ["exif editor bad date refused", "exif-editor", ["camera.jpg"], { date: "next tuesday" }, (r) => must(/isn't a date/.test(r.error ?? ""), r.error)],
   ["exif editor bad latitude refused", "exif-editor", ["camera.jpg"], { gps: "set", lat: "95", lng: "10" }, (r) => must(/Latitude/.test(r.error ?? ""), r.error)],
   ["exif editor nothing refused", "exif-editor", ["camera.jpg"], {}, (r) => must(/at least one/.test(r.error ?? ""), r.error)],
-  ["exif editor simple WebP refused", "exif-editor", ["small.webp"], { artist: "A" }, (r) => must(/simple kind/.test(r.error ?? ""), r.error)],
+  ["exif editor on a simple WebP", "exif-editor", ["photo.webp"], { artist: "A" }, (r) => { const v = exifVals(Buffer.from(r.files[0].b64, "base64"), "webp"); must(v.artist === "A" && v.size[0] === 600 && v.size[1] === 900, JSON.stringify(v)); }],
   ["rotate JPEG lossless 90", "rotate-image", ["camera.jpg"], { a: "90", lossless: true }, (r, p) => { const x = exifVals(p[0].buf, "jpg"); must(x.orient === 6 && x.make === "QACam", JSON.stringify(x)); must(scanData(p[0].buf).equals(scanData(readFileSync(join(FX, "camera.jpg")))) && /no quality lost/.test(r.note), `re-encoded? ${r.note}`); }],
   ["rotate JPEG lossless 180 + mirror, no EXIF before", "rotate-image", ["tall.jpg"], { a: "180", flip: "h", lossless: true }, (r, p) => { const x = exifVals(p[0].buf, "jpg"); must(x.orient === 4, JSON.stringify(x)); must(scanData(p[0].buf).equals(scanData(readFileSync(join(FX, "tall.jpg")))), "picture data changed"); }],
   ["rotate JPEG lossless adds to its turn", "rotate-image", ["turned6.jpg"], { a: "90", lossless: true }, (r, p) => { const x = exifVals(p[0].buf, "jpg"); must(x.orient === 3, `6 then 90° right should be 3: ${x.orient}`); }],

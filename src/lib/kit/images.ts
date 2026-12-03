@@ -4,7 +4,7 @@ import { IMAGE_FORMATS, IMAGE_FORMAT_IDS, type ImageFormatId } from "../formats"
 import { fmtOpt, fmtCheck, encControls, encFrom, imgFmt } from "./fmtopts";
 import { resizeWith, METHODS, type Method } from "./lib/resample";
 import { type Fmt, type Cv, type G, canvas, ctx, decode, draw, resample, encode, encodeUnder, extOf, rename, mimeOf, ico, pixels, put, convolve, roundRect, wrap, hexRgb } from "./lib/img";
-import { readExif, setExifDpi, editImage } from "./lib/exif";
+import { readExif, setExifDpi, editImage, setTiffDpi } from "./lib/exif";
 import { crc32 } from "./lib/hash";
 import { memoryBudget } from "../budget";
 import { simulatePixels, CVD_TYPES } from "./lib/color";
@@ -374,6 +374,8 @@ function readDpi(b: Uint8Array): number | null {
     try { const e = readExif(b.slice().buffer), x = e.XResolution, u = e.ResolutionUnit ?? 2; if (typeof x === "number" && x > 0 && (u === 2 || u === 3)) return Math.round(u === 3 ? x * 2.54 : x); } catch { /* no EXIF */ }
   }
   if (b[0] === 0x89) { let o = 8; const dv = new DataView(b.buffer, b.byteOffset); while (o + 8 < b.length) { const len = dv.getUint32(o), t = String.fromCharCode(...b.subarray(o + 4, o + 8)); if (t === "pHYs") return b[o + 16] === 1 ? Math.round(dv.getUint32(o + 8) * 0.0254) : null; if (t === "IDAT") break; o += 12 + len; } }
+  // WebP (its EXIF chunk) and TIFF (its own tags) keep the resolution as EXIF does.
+  if (kindOf(b) === "webp" || kindOf(b) === "tiff") { try { const e = readExif(b.slice().buffer), x = e.XResolution, u = e.ResolutionUnit ?? 2; if (typeof x === "number" && x > 0 && (u === 2 || u === 3)) return Math.round(u === 3 ? x * 2.54 : x); } catch { /* none */ } }
   return null;
 }
 const b64 = async (b: Blob) => { const u = new Uint8Array(await b.arrayBuffer()); let t = ""; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(t); };
@@ -445,8 +447,12 @@ function writeDpi(b: Uint8Array, dpi: number): Uint8Array {
     while (o + 8 <= b.length) { const len = dv.getUint32(o), t = String.fromCharCode(...b.subarray(o + 4, o + 8)); if (t === "pHYs") { o += 12 + len; continue; } if (t === "IDAT" && !done) { parts.push(chunk); done = true; } parts.push(b.subarray(o, o + 12 + len)); o += 12 + len; }
     const r = new Uint8Array(parts.reduce((a, x) => a + x.length, 0)); let p = 0; for (const x of parts) { r.set(x, p); p += x.length; } return r;
   }
-  throw new Error("DPI can be set on JPG and PNG files.");
+  const k = kindOf(b);
+  if (k === "webp" || k === "tiff") { const r = k === "webp" ? editImage(b.slice().buffer, { dpi }) : setTiffDpi(b, dpi); if (typeof r === "string") throw new Error(r); return r; }
+  throw new Error("DPI can be set on JPG, PNG, WebP and TIFF files (AVIF, GIF and BMP pictures have no DPI field browsers or print apps read).");
 }
+const kindOf = (b: Uint8Array) => (b[0] === 0xff && b[1] === 0xd8 ? "jpeg" : b[0] === 0x89 && b[1] === 0x50 ? "png" : b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57 && b[9] === 0x45 ? "webp" : (b[0] === 0x49 && b[1] === 0x49 && b[2] === 42) || (b[0] === 0x4d && b[1] === 0x4d && b[3] === 42) ? "tiff" : null);
+const DPI_MIME = { jpeg: "image/jpeg", png: "image/png", webp: "image/webp", tiff: "image/tiff" } as const;
 
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 const MEME = "Impact, 'Anton', 'Arial Black', 'Helvetica Neue', sans-serif";
@@ -1280,6 +1286,62 @@ export const IMAGE_TOOLS: KitTool[] = [
     if (blobs.length === 1) return { image: blobs[0], name: `contact-sheet.${ext}`, note };
     return { files: blobs.map((blob, i) => ({ name: `contact-sheet-${String(i + 1).padStart(String(blobs.length).length, "0")}.${ext}`, blob })), zip: "contact-sheets.zip", note };
   } }),
+  raw({ slug: "split-scanned-photos", name: "Split Scanned Photos", desc: "Several photos scanned together? Find each one and save it as its own file, or crop the areas you type", keywords: "multi crop scan several photos flatbed extract crop many areas", input: "file", accept: ACCEPT, opts: [
+    sel("mode", "Find", [["auto", "The photos automatically"], ["areas", "Areas I type"]]),
+    { ...sel("bgk", "Scanner background", [["auto", "Work it out from the corners"], ["white", "White"], ["own", "My colour"]]), when: { key: "mode", is: ["auto"] } },
+    { ...col("bg", "Background colour", "#ffffff"), when: { key: "bgk", is: ["own"] } },
+    { ...rg("tol", "Tolerance", 40, 5, 120), when: { key: "mode", is: ["auto"] }, help: "How different from the background a pixel has to be to count as photo. Raise it for a noisy or tinted scan." },
+    { ...rg("min", "Smallest photo", 2, 0.5, 30, 0.5, "%"), when: { key: "mode", is: ["auto"] }, help: "Of the whole scan; smaller marks (dust, a staple) are ignored." },
+    { ...ta("areas", "Areas: left, top, width, height (one per line)", "0, 0, 50%, 50%\n50%, 50%, 50%, 50%", 4), when: { key: "mode", is: ["areas"] }, help: "Pixels, or percent with %. Each line becomes its own file." } as Opt,
+    { ...nm("pad", "Margin", 0, -50, 200, 1, "px"), help: "Added around each crop; minus trims inside the edges." },
+    ...imgFmt("Save as", "jpeg"),
+  ], run: async ({ files, o }) => {
+    const img = await decode(files[0]), W = img.width, H = img.height, base = files[0].name.replace(/\.[^.]+$/, "");
+    const rects: [number, number, number, number][] = [];
+    if (o.mode === "areas") {
+      const lines = String(o.areas ?? "").split(/\n/).map((l) => l.trim()).filter(Boolean);
+      for (const [n, l] of lines.entries()) {
+        const v = l.split(/[,;\s]+/).filter(Boolean);
+        if (v.length !== 4) return { error: `Line ${n + 1} needs four values (left, top, width, height): "${l}".` };
+        const q = v.map((x, i) => { const pc = /%$/.test(x), k = parseFloat(x); return Number.isFinite(k) ? (pc ? (k / 100) * (i % 2 ? H : W) : k) : NaN; });
+        if (q.some((x) => !Number.isFinite(x) || x < 0) || q[2] < 1 || q[3] < 1) return { error: `Line ${n + 1} has a value that isn't a size: "${l}".` };
+        rects.push(q as [number, number, number, number]);
+      }
+      if (!rects.length) return { error: "Type at least one area." };
+    } else {
+      // Work on a small copy: mark what differs from the background, close small gaps, then find each blob.
+      const k = Math.min(1, 800 / Math.max(W, H)), w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k)), d = pixels(resample(img, w, h)).data;
+      let bgc: number[];
+      if (o.bgk === "white") bgc = [255, 255, 255];
+      else if (o.bgk === "own") { const n = parseInt(String(o.bg).slice(1), 16); bgc = [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+      else { const at = (x: number, y: number) => [d[(y * w + x) * 4], d[(y * w + x) * 4 + 1], d[(y * w + x) * 4 + 2]], cs = [at(1, 1), at(w - 2, 1), at(1, h - 2), at(w - 2, h - 2)]; bgc = [0, 1, 2].map((c) => cs.map((p) => p[c]).sort((a, b) => a - b)[1]); }
+      const tol = num(o.tol, 40);
+      let m = new Uint8Array(w * h);
+      for (let i = 0; i < w * h; i++) m[i] = Math.max(Math.abs(d[i * 4] - bgc[0]), Math.abs(d[i * 4 + 1] - bgc[1]), Math.abs(d[i * 4 + 2] - bgc[2])) > tol ? 1 : 0;
+      // Closing (grow then shrink by 2 px): pale patches inside a photo don't split it in two.
+      const grow = (src: Uint8Array, v: number) => { const out = new Uint8Array(src); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (src[y * w + x] === v) continue; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h && src[yy * w + xx] === v) { out[y * w + x] = v; dy = 3; break; } } } return out; };
+      m = grow(grow(m, 1), 0);
+      const seen = new Uint8Array(w * h), minA = (num(o.min, 2) / 100) * w * h, stack: number[] = [];
+      for (let s0 = 0; s0 < w * h; s0++) {
+        if (!m[s0] || seen[s0]) continue;
+        let x0 = w, y0 = h, x1 = 0, y1 = 0, n = 0; stack.push(s0); seen[s0] = 1;
+        while (stack.length) { const p = stack.pop()!, x = p % w, y = (p / w) | 0; n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; for (const q of [p - 1, p + 1, p - w, p + w]) if (q >= 0 && q < w * h && !seen[q] && m[q] && Math.abs((q % w) - x) <= 1) { seen[q] = 1; stack.push(q); } }
+        if ((x1 - x0 + 1) * (y1 - y0 + 1) >= minA && n >= minA * 0.3) rects.push([x0 / k, y0 / k, (x1 - x0 + 1) / k, (y1 - y0 + 1) / k]);
+      }
+      if (!rects.length) return { error: "Found no photos on this scan. Try a lower tolerance, a smaller \"Smallest photo\", or set the background colour." };
+      // Reading order: top to bottom, then left to right within a row.
+      rects.sort((a, b) => (Math.abs(a[1] - b[1]) < Math.min(a[3], b[3]) / 2 ? a[0] - b[0] : a[1] - b[1]));
+    }
+    const pad = num(o.pad, 0), f = o.fmt as Fmt, out: OutFile[] = [];
+    for (const [i, [x, y, rw, rh]] of rects.entries()) {
+      const x0 = Math.max(0, Math.round(x - pad)), y0 = Math.max(0, Math.round(y - pad)), x1 = Math.min(W, Math.round(x + rw + pad)), y1 = Math.min(H, Math.round(y + rh + pad));
+      if (x1 - x0 < 1 || y1 - y0 < 1) continue;
+      const c = canvas(x1 - x0, y1 - y0); ctx(c).drawImage(img, x0, y0, x1 - x0, y1 - y0, 0, 0, x1 - x0, y1 - y0);
+      out.push({ name: `${base}-${String(i + 1).padStart(String(rects.length).length, "0")}.${extOf(f, files[0].name)}`, blob: await encode(c, f, num(o.q, 0.92), true, encFrom(o, files[0])) });
+    }
+    if (!out.length) return { error: "Every area falls outside the picture." };
+    return { files: out, zip: `${base}-photos.zip`, note: `${out.length} ${o.mode === "areas" ? "area" : "photo"}${out.length === 1 ? "" : "s"} from ${W} × ${H} px` };
+  } }),
   raw({ slug: "split-image", name: "Split Image into Grid", desc: "Cut an image into tiles: a grid, tiles of an exact pixel size, or an Instagram carousel (square or 4:5) that swipes as one panorama", featured: true, keywords: "instagram grid carousel tiles slice panorama", input: "file", accept: ACCEPT, opts: [
     sel("by", "Split by", [["grid", "Columns and rows"], ["size", "Tile size in pixels"], ["carousel", "Instagram carousel (panorama)"]]),
     { ...nm("cols", "Columns", 3, 1, 20), when: { key: "by", is: ["grid"] } }, { ...nm("rows", "Rows", 1, 1, 20), when: { key: "by", is: ["grid"] } },
@@ -1554,24 +1616,25 @@ export const IMAGE_TOOLS: KitTool[] = [
     }
     return { parts: [{ table: { head: ["File", "Size (px)", "Megapixels", "Aspect", "File size", "Type", "DPI", "Transparency", "Camera", "Taken", "GPS"], rows } }, ...parts, { text: JSON.stringify(files.length === 1 ? all[0] : all, null, 2), lang: "json", name: "image-info.json" }] };
   } }),
-  raw({ slug: "change-image-dpi", name: "Change Image DPI", desc: "See each picture's DPI and print size, then set 72, 150, 300 or any DPI (or the print width you want) on JPG and PNG without touching the pixels", keywords: "dpi ppi 300 dpi print size cm inches", input: "files", accept: ".jpg,.jpeg,.png,image/jpeg,image/png", opts: [
+  raw({ slug: "change-image-dpi", name: "Change Image DPI", desc: "See each picture's DPI and print size, then set 72, 150, 300 or any DPI (or the print width you want) on JPG, PNG, WebP and TIFF without touching the pixels", keywords: "dpi ppi 300 dpi print size cm inches tiff webp", input: "files", accept: ".jpg,.jpeg,.png,.webp,.tif,.tiff,image/jpeg,image/png,image/webp,image/tiff", opts: [
     sel("by", "Set", [["dpi", "A DPI"], ["width", "A print width (works out the DPI)"]]),
     { ...own(sel("dpi", "DPI", [["300", "300 (photos, print shops)"], ["150", "150"], ["600", "600"], ["96", "96 (Windows screens)"], ["72", "72 (Mac, web)"]]), { kind: "number", min: 1, max: 2400, unit: "DPI", default: "240" }), when: { key: "by", is: ["dpi"] } } as Opt,
     { ...nm("pw", "Print width", 10, 0.1, 1000, 0.1), when: { key: "by", is: ["width"] }, help: "Each picture gets the DPI that makes it this wide on paper; its height follows." },
     { ...sel("unit", "Unit", [["cm", "cm"], ["mm", "mm"], ["in", "inches"]]), when: { key: "by", is: ["width"] } },
   ], run: async ({ files, o, progress }) => {
-    if (!files.length) return { error: "Add a JPG or PNG." };
+    if (!files.length) return { error: "Add a JPG, PNG, WebP or TIFF." };
     const out: { name: string; blob: Blob; original: Blob }[] = [], rows: (string | number)[][] = [], failed: Failure[] = [];
     const size = (px: number, d: number) => `${fmt((px / d) * 2.54, 1)} cm (${fmt(px / d, 2)} in)`;
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
       try {
         const b = new Uint8Array(await f.arrayBuffer());
-        if (!(b[0] === 0xff && b[1] === 0xd8) && b[0] !== 0x89) throw new Error("DPI can be set on JPG and PNG files only (WebP and AVIF have no DPI field).");
+        const kind = kindOf(b);
+        if (!kind) throw new Error("DPI can be set on JPG, PNG, WebP and TIFF files only (AVIF, GIF and BMP have no DPI field print apps read).");
         const img = await decode(f), was = readDpi(b);
         const inch = num(o.pw, 10) / ({ cm: 2.54, mm: 25.4, in: 1 }[String(o.unit) as "cm"] ?? 2.54);
         const dpi = Math.max(1, Math.min(65535, Math.round(o.by === "width" ? img.width / inch : num(o.dpi, 300))));
-        out.push({ name: f.name, blob: new Blob([writeDpi(b, dpi) as BlobPart], { type: f.type || (b[0] === 0x89 ? "image/png" : "image/jpeg") }), original: f });
+        out.push({ name: f.name, blob: new Blob([writeDpi(b, dpi) as BlobPart], { type: f.type || DPI_MIME[kind] }), original: f });
         rows.push([f.name, `${img.width} × ${img.height}`, was ? `${fmt(was, 0)}` : "none (apps assume 72 or 96)", was ? `${size(img.width, was)} wide` : "—", dpi, `${size(img.width, dpi)} × ${size(img.height, dpi)}`]);
       } catch (e) { failed.push({ name: f.name, error: why(e, "couldn't be read") }); }
       progress((i + 1) / files.length);
