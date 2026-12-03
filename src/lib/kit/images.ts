@@ -683,13 +683,57 @@ export const IMAGE_TOOLS: KitTool[] = [
     let p = 0; for (const i of imgs) { if (h) { g.drawImage(i, p, (H - i.height) / 2); p += i.width + gap; } else { g.drawImage(i, (W - i.width) / 2, p); p += i.height + gap; } }
     return { image: await encode(c, o.fmt as Fmt, num(o.q, 0.92), true, encFrom(o)), name: `combined.${extOf(o.fmt as Fmt)}` };
   } }),
-  raw({ slug: "photo-collage", name: "Photo Collage Maker", desc: "A neat grid collage from several photos", input: "files", accept: ACCEPT, opts: [nm("cols", "Columns (0 = auto)", 0, 0, 10), nm("cell", "Cell size", 600, 100, 2000, 1, "px"), own(sel("shape", "Cells", [["1:1", "Square"], ["4:5", "Portrait"], ["16:9", "Wide"]]), { kind: "text", placeholder: "W:H, like 3:2", default: "3:2" }), rg("gap", "Gap", 12, 0, 80, 1, "px"), rg("r", "Corner radius", 12, 0, 100, 1, "px"), col("bg", "Background", "#ffffff")], run: async ({ files, o }) => {
+  raw({ slug: "photo-collage", name: "Photo Collage Maker", desc: "A collage from several photos: grid, one big photo with the rest beside or below, a row, a column, or a mosaic that keeps every photo whole", keywords: "collage layout template grid mosaic", input: "files", accept: ACCEPT, opts: [
+    sel("layout", "Layout", [["grid", "Grid"], ["big-left", "One big, the rest beside it"], ["big-top", "One big, the rest below"], ["row", "One row"], ["column", "One column"], ["mosaic", "Mosaic (no cropping)"]]),
+    { ...nm("cols", "Columns (0 = auto)", 0, 0, 10), when: { key: "layout", is: ["grid"] } },
+    { ...nm("cell", "Cell size", 600, 100, 2000, 1, "px"), when: { key: "layout", is: ["grid", "row", "column"] } },
+    { ...own(sel("shape", "Cells", [["1:1", "Square"], ["4:5", "Portrait"], ["16:9", "Wide"]]), { kind: "text", placeholder: "W:H, like 3:2", default: "3:2" }), when: { key: "layout", is: ["grid", "row", "column"] } } as Opt,
+    { ...nm("W", "Width", 2000, 200, 8000, 1, "px"), when: { key: "layout", is: ["big-left", "big-top", "mosaic"] } },
+    { ...own(sel("whole", "Whole collage", [["1:1", "Square"], ["4:5", "Portrait 4:5"], ["9:16", "Story 9:16"], ["16:9", "Wide 16:9"], ["3:2", "3:2"]]), { kind: "text", placeholder: "W:H", default: "2:1" }), when: { key: "layout", is: ["big-left", "big-top"] } } as Opt,
+    { ...rg("big", "Big photo takes", 60, 30, 80, 1, "%"), when: { key: "layout", is: ["big-left", "big-top"] } },
+    rg("gap", "Gap", 12, 0, 80, 1, "px"), rg("r", "Corner radius", 12, 0, 100, 1, "px"), col("bg", "Background", "#ffffff"),
+    ...imgFmt("Save as", "jpeg"),
+  ], run: async ({ files, o }) => {
     if (!files.length) return { error: "Add photos." };
-    const imgs = await Promise.all(files.map(decode)), n = imgs.length, cols = +o.cols || Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
-    const cw = +o.cell, ch = cw / ratioOf(o.shape), gap = +o.gap;
-    const c = canvas(cols * cw + (cols + 1) * gap, rows * ch + (rows + 1) * gap), g = ctx(c); g.fillStyle = String(o.bg); g.fillRect(0, 0, c.width, c.height);
-    imgs.forEach((im0, i) => { const x = gap + (i % cols) * (cw + gap), y = gap + Math.floor(i / cols) * (ch + gap), s = Math.max(cw / im0.width, ch / im0.height), w = im0.width * s, h = im0.height * s; g.save(); roundRect(g, x, y, cw, ch, +o.r); g.clip(); g.drawImage(resample(im0, w, h), x + (cw - w) / 2, y + (ch - h) / 2); g.restore(); });
-    return { image: await encode(c, "jpeg", 0.92), name: "collage.jpg" };
+    const imgs = await Promise.all(files.map(decode)), n = imgs.length, gap = num(o.gap, 12);
+    // Each cell as [x, y, w, h] in pixels, then the photo fills (or, for mosaic, fits) it.
+    let W = 0, H = 0, cells: [number, number, number, number][] = [];
+    const L = String(o.layout || "grid");
+    if (L === "grid" || L === "row" || L === "column") {
+      const cols = L === "row" ? n : L === "column" ? 1 : +o.cols || Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols), cw = +o.cell, ch = cw / ratioOf(o.shape);
+      W = cols * cw + (cols + 1) * gap; H = rows * ch + (rows + 1) * gap;
+      cells = imgs.map((_, i) => [gap + (i % cols) * (cw + gap), gap + Math.floor(i / cols) * (ch + gap), cw, ch]);
+    } else if (L === "big-left" || L === "big-top") {
+      W = num(o.W, 2000); H = W / ratioOf(o.whole);
+      const k = num(o.big, 60) / 100, rest = n - 1, left = L === "big-left";
+      const bw = left && rest ? (W - 3 * gap) * k : W - 2 * gap, bh = !left && rest ? (H - 3 * gap) * k : H - 2 * gap;
+      cells = [[gap, gap, bw, bh]];
+      // The rest in one or two lines beside (or below) the big one.
+      const lines = rest > 4 ? 2 : 1, per = Math.ceil(rest / lines);
+      for (let i = 0; i < rest; i++) {
+        const line = Math.floor(i / per), inLine = Math.min(per, rest - line * per), j = i - line * per;
+        if (left) { const x0 = 2 * gap + bw, lw = (W - x0 - gap - (lines - 1) * gap) / lines, ch = (H - (inLine + 1) * gap) / inLine; cells.push([x0 + line * (lw + gap), gap + j * (ch + gap), lw, ch]); }
+        else { const y0 = 2 * gap + bh, lh = (H - y0 - gap - (lines - 1) * gap) / lines, cw = (W - (inLine + 1) * gap) / inLine; cells.push([gap + j * (cw + gap), y0 + line * (lh + gap), cw, lh]); }
+      }
+    } else {
+      // Mosaic: rows of photos at their own shapes, each row scaled to the full width.
+      W = num(o.W, 2000);
+      const target = W / Math.max(2, Math.round(Math.sqrt(n * 0.8))), inner = W - 2 * gap;
+      let y = gap, row: number[] = [];
+      const flush = (last: boolean) => {
+        const ar = row.reduce((t, i) => t + imgs[i].width / imgs[i].height, 0), avail = inner - (row.length - 1) * gap;
+        const h = last ? Math.min(target, avail / ar) : avail / ar;
+        let x = gap; for (const i of row) { const w = h * (imgs[i].width / imgs[i].height); cells[i] = [x, y, w, h]; x += w + gap; }
+        y += h + gap; row = [];
+      };
+      for (let i = 0; i < n; i++) { row.push(i); const ar = row.reduce((t, j) => t + imgs[j].width / imgs[j].height, 0); if ((inner - (row.length - 1) * gap) / ar <= target) flush(false); }
+      if (row.length) flush(true);
+      H = y;
+    }
+    const c = canvas(W, H), g = ctx(c); g.fillStyle = String(o.bg); g.fillRect(0, 0, c.width, c.height);
+    imgs.forEach((im0, i) => { const cell = cells[i]; if (!cell) return; const [x, y, cw, ch] = cell, s = Math.max(cw / im0.width, ch / im0.height), w = im0.width * s, h = im0.height * s; g.save(); roundRect(g, x, y, cw, ch, +o.r); g.clip(); g.drawImage(resample(im0, w, h), x + (cw - w) / 2, y + (ch - h) / 2); g.restore(); });
+    const f = (o.fmt as Fmt) || "jpeg";
+    return { image: await encode(c, f, num(o.q, 0.92), true, encFrom(o)), name: `collage.${extOf(f)}`, note: `${n} photo${n === 1 ? "" : "s"} · ${Math.round(W)} × ${Math.round(H)} px` };
   } }),
   raw({ slug: "contact-sheet", name: "Contact Sheet", desc: "Thumbnails of many images with file names, on one page", input: "files", accept: ACCEPT, opts: [nm("cols", "Columns", 5, 1, 12), nm("thumb", "Thumbnail size", 240, 60, 800, 1, "px"), tog("names", "Show file names", true)], run: async ({ files, o, progress }) => {
     const cols = +o.cols, T = +o.thumb, lab = o.names ? 22 : 0, gap = 16, rows = Math.ceil(files.length / cols);
@@ -697,10 +741,39 @@ export const IMAGE_TOOLS: KitTool[] = [
     for (let i = 0; i < files.length; i++) { const im0 = await decode(files[i]), s = Math.min(T / im0.width, T / im0.height), w = im0.width * s, h = im0.height * s, x = gap + (i % cols) * (T + gap), y = gap + Math.floor(i / cols) * (T + lab + gap); g.drawImage(resample(im0, w, h), x + (T - w) / 2, y + (T - h) / 2); if (o.names) { let n = files[i].name; while (g.measureText(n).width > T && n.length > 4) n = n.slice(0, -4) + "…"; g.fillText(n, x + T / 2, y + T + 16); } progress((i + 1) / files.length); }
     return { image: await encode(c, "jpeg", 0.9), name: "contact-sheet.jpg" };
   } }),
-  raw({ slug: "split-image", name: "Split Image into Grid", desc: "Cut an image into tiles: Instagram grids, carousels, puzzles", featured: true, keywords: "instagram grid carousel tiles slice", input: "file", accept: ACCEPT, opts: [nm("cols", "Columns", 3, 1, 20), nm("rows", "Rows", 1, 1, 20), ...imgFmt("Save as", "jpeg")], run: async ({ files, o }) => {
-    const img = await decode(files[0]), cols = +o.cols, rows = +o.rows, tw = img.width / cols, th = img.height / rows, out: { name: string; blob: Blob }[] = [];
-    for (let r = 0; r < rows; r++) for (let c0 = 0; c0 < cols; c0++) { const c = canvas(tw, th); ctx(c).drawImage(img, c0 * tw, r * th, tw, th, 0, 0, c.width, c.height); out.push({ name: rename(files[0].name, extOf(o.fmt as Fmt), `-${r + 1}-${c0 + 1}`), blob: await encode(c, o.fmt as Fmt, num(o.q, 0.92), true, encFrom(o)) }); }
-    return { files: out, zip: "tiles.zip", note: "Instagram grids post from the last tile to the first." };
+  raw({ slug: "split-image", name: "Split Image into Grid", desc: "Cut an image into tiles: a grid, tiles of an exact pixel size, or an Instagram carousel (square or 4:5) that swipes as one panorama", featured: true, keywords: "instagram grid carousel tiles slice panorama", input: "file", accept: ACCEPT, opts: [
+    sel("by", "Split by", [["grid", "Columns and rows"], ["size", "Tile size in pixels"], ["carousel", "Instagram carousel (panorama)"]]),
+    { ...nm("cols", "Columns", 3, 1, 20), when: { key: "by", is: ["grid"] } }, { ...nm("rows", "Rows", 1, 1, 20), when: { key: "by", is: ["grid"] } },
+    { ...nm("tw", "Tile width", 512, 8, 10000, 1, "px"), when: { key: "by", is: ["size"] } }, { ...nm("th", "Tile height", 512, 8, 10000, 1, "px"), when: { key: "by", is: ["size"] }, help: "Tiles at the right and bottom edges are smaller when the picture doesn't divide evenly." },
+    { ...nm("slides", "Slides", 3, 2, 20), when: { key: "by", is: ["carousel"] } },
+    { ...sel("slide", "Slide shape", [["1080x1350", "Portrait 4:5 (1080 × 1350)"], ["1080x1080", "Square (1080 × 1080)"], ["1080x566", "Landscape (1080 × 566)"]]), when: { key: "by", is: ["carousel"] }, help: "The picture is cropped from the centre to fit the slides side by side." },
+    { ...nm("overlap", "Overlap", 0, 0, 500, 1, "px"), when: { key: "by", is: ["grid", "size"] }, help: "Each tile takes this much of its neighbours too (for printing or stitching)." },
+    ...imgFmt("Save as", "jpeg"),
+  ], run: async ({ files, o, progress }) => {
+    const img = await decode(files[0]), f = (o.fmt as Fmt) || "jpeg", out: { name: string; blob: Blob }[] = [];
+    let src: CanvasImageSource & { width: number; height: number } = img, xs: number[] = [], ys: number[] = [];
+    if (o.by === "carousel") {
+      const [sw, sh] = String(o.slide).split("x").map(Number), n = Math.max(2, num(o.slides, 3)), W = sw * n, H = sh;
+      const s = Math.max(W / img.width, H / img.height), big = resizeWith(img, img.width * s, img.height * s, "lanczos"), c = canvas(W, H);
+      ctx(c).drawImage(big, Math.round((W - big.width) / 2), Math.round((H - big.height) / 2)); src = c;
+      xs = Array.from({ length: n + 1 }, (_, i) => i * sw); ys = [0, H];
+    } else if (o.by === "size") {
+      const tw = Math.max(8, num(o.tw, 512)), th = Math.max(8, num(o.th, 512));
+      for (let x = 0; x < img.width; x += tw) xs.push(x); xs.push(img.width);
+      for (let y = 0; y < img.height; y += th) ys.push(y); ys.push(img.height);
+      if (xs.length * ys.length > 2500) return { error: `That makes ${(xs.length - 1) * (ys.length - 1)} tiles; pick a bigger tile size (2,500 at most).` };
+    } else {
+      const cols = Math.max(1, num(o.cols, 3)), rows = Math.max(1, num(o.rows, 1));
+      xs = Array.from({ length: cols + 1 }, (_, i) => (i * img.width) / cols); ys = Array.from({ length: rows + 1 }, (_, i) => (i * img.height) / rows);
+    }
+    const ov = o.by === "carousel" ? 0 : num(o.overlap, 0), R = ys.length - 1, C = xs.length - 1, pad = (n: number) => String(n).padStart(String(Math.max(R, C)).length, "0");
+    for (let r = 0; r < R; r++) for (let c0 = 0; c0 < C; c0++) {
+      const x0 = Math.max(0, xs[c0] - ov), y0 = Math.max(0, ys[r] - ov), x1 = Math.min(src.width, xs[c0 + 1] + ov), y1 = Math.min(src.height, ys[r + 1] + ov);
+      const c = canvas(x1 - x0, y1 - y0); ctx(c).drawImage(src, x0, y0, x1 - x0, y1 - y0, 0, 0, c.width, c.height);
+      out.push({ name: rename(files[0].name, extOf(f), o.by === "carousel" ? `-slide-${pad(c0 + 1)}` : `-${pad(r + 1)}-${pad(c0 + 1)}`), blob: await encode(c, f, num(o.q, 0.92), true, encFrom(o)) });
+      progress(out.length / (R * C));
+    }
+    return { files: out, zip: "tiles.zip", note: o.by === "carousel" ? `${out.length} slides: post them in order and they swipe as one picture.` : `${out.length} tiles${o.by === "grid" && R === 1 ? ". Instagram grids post from the last tile to the first." : ""}` };
   } }),
   raw({ slug: "sprite-sheet-generator", name: "Sprite Sheet Generator", desc: "Pack icons or frames into one sprite sheet, with CSS", input: "files", accept: ACCEPT, opts: [nm("cols", "Columns (0 = auto)", 0, 0, 50), nm("pad", "Padding", 2, 0, 50, 1, "px"), tx("prefix", "CSS class prefix", "sprite")], run: async ({ files, o }) => {
     const imgs = await Promise.all(files.map(decode)), cw = Math.max(...imgs.map((i) => i.width)) + 2 * +o.pad, ch = Math.max(...imgs.map((i) => i.height)) + 2 * +o.pad, cols = +o.cols || Math.ceil(Math.sqrt(imgs.length)), rows = Math.ceil(imgs.length / cols);

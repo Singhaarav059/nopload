@@ -94,6 +94,17 @@ const CASES = [
   ["resize @1x @2x @3x", "image-resizer", ["wide.png"], { mode: "set", setKind: "retina", base: 300, fmt: "webp" }, (r, p) => must(p.map((x) => x.w).join() === "300,600,900" && p[1].name === "wide@2x.webp", `${dims(p)} ${p.map((x) => x.name)}`)],
   ["resize round to 16", "image-resizer", ["wide.png"], { mode: "width", w: 1000, mult: 16 }, (r, p) => must(p[0].w === 1008 && p[0].h === 672, dims(p))],
   ["resize don't shrink", "image-resizer", ["small.bmp"], { mode: "width", w: 100, noDown: true }, (r, p) => must(p[0].w === 320, dims(p))],
+  // Collage layouts.
+  ["collage grid as before", "photo-collage", ["wide.png", "tall.jpg", "noisy.jpg"], {}, (r, p) => must(p[0].w === 1236 && p[0].h === 1236 && p[0].codec === "mjpeg", `${dims(p)} ${p[0].codec}`)],
+  ["collage one row", "photo-collage", ["wide.png", "tall.jpg", "noisy.jpg"], { layout: "row" }, (r, p) => must(p[0].w === 1848 && p[0].h === 624, dims(p))],
+  ["collage big left square", "photo-collage", ["wide.png", "tall.jpg", "noisy.jpg", "small.bmp", "wide.png", "tall.jpg"], { layout: "big-left", whole: "1:1", W: 1600 }, (r, p) => must(p[0].w === 1600 && p[0].h === 1600, dims(p))],
+  ["collage big top story PNG", "photo-collage", ["wide.png", "tall.jpg", "noisy.jpg"], { layout: "big-top", whole: "9:16", W: 1080, fmt: "png" }, (r, p) => must(p[0].w === 1080 && p[0].h === 1920 && p[0].codec === "png", `${dims(p)} ${p[0].codec}`)],
+  ["collage mosaic keeps width", "photo-collage", ["wide.png", "tall.jpg", "noisy.jpg", "small.bmp", "wide.png"], { layout: "mosaic", W: 1500 }, (r, p) => { must(p[0].w === 1500 && p[0].h > 300, dims(p)); return `${dims(p)} · ${r.note}`; }],
+  // Split.
+  ["split grid 3×1 as before", "split-image", ["wide.png"], {}, (r, p) => must(p.length === 3 && p[0].w === 400 && p[0].h === 800 && r.files[0].name === "wide-1-1.jpg", `${dims(p)} ${r.files[0].name}`)],
+  ["split by 500 px tiles", "split-image", ["wide.png"], { by: "size", tw: 500, th: 500 }, (r, p) => must(p.length === 6 && p[2].w === 200 && p[5].h === 300, dims(p))],
+  ["split carousel 3 × 4:5", "split-image", ["wide.png"], { by: "carousel", slides: 3, slide: "1080x1350" }, (r, p) => must(p.length === 3 && p.every((x) => x.w === 1080 && x.h === 1350) && r.files[2].name === "wide-slide-3.jpg", `${dims(p)} ${r.files.map((f) => f.name)}`)],
+  ["split overlap 20", "split-image", ["wide.png"], { cols: 2, rows: 2, overlap: 20 }, (r, p) => must(p[0].w === 620 && p[0].h === 420, dims(p))],
   // Compressor: never a bigger file without saying so; the original is kept when it's already smaller.
   ["compress PNG to JPG saves", "image-compressor", ["wide.png"], { fmt: "jpeg" }, (r, p) => { must(p[0].codec === "mjpeg" && /% smaller/.test(r.note), `${p[0].codec} ${r.note}`); return r.note; }],
   ["compress keeps a smaller original", "image-compressor", ["noisy.jpg"], { fmt: "png" }, (r) => { must(r.files[0].name === "noisy.jpg" && Buffer.from(r.files[0].b64, "base64").equals(readFileSync(join(FX, "noisy.jpg"))), r.files[0].name); must(/kept as it was/.test(r.note), r.note); return r.note; }],
