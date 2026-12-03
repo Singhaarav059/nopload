@@ -184,7 +184,8 @@ await suite(async ({ name, browser, test }) => {
       await page.keyboard.press("Enter");
       await page.waitForURL(/\/en\/compress-pdf/);
       // Opened again, the tool just used is first under Recent.
-      await page.getByRole("button", { name: t["cmd.label"] }).first().click();
+      // The header's search field (a button named by its words, "Search tools").
+      await page.locator("button[data-command]").click();
       await bar.getByText(t["cmd.recent"]).waitFor();
       await bar.getByRole("combobox").fill("join files");
       if (!(await bar.getByRole("option").first().textContent()).includes(t["tool.merge.name"])) throw new Error("join files isn't Merge");

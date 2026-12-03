@@ -630,7 +630,7 @@ for (const engine of engines()) {
     return `${pick}: ${name}`;
   });
 
-  await t("drop anything: a file no tool takes says so", async (page) => {
+  await t("drop anything: a file of an unknown type still gets the general tools", async (page) => {
     const p = join(FX, "unknown.qqq");
     writeFileSync(p, "x");
     await page.goto(base + "/en");

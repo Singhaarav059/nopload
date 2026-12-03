@@ -177,10 +177,11 @@ export function Header() {
           <InstallButton />
 
           {/* search: a field on wide screens, an icon on phones; both open the command bar */}
-          <button type="button" data-command className="hdr-narrow hidden h-9 w-[240px] items-center gap-2 rounded-full border border-line bg-surface ps-3.5 pe-2 text-[13px] text-muted transition-colors hover:border-line-strong lg:inline-flex" aria-label={t("cmd.label")} onClick={openCommandBar}>
+          <button type="button" data-command className="hdr-narrow hidden h-9 w-[240px] items-center gap-2 rounded-full border border-line bg-surface ps-3.5 pe-2 text-[13px] text-muted transition-colors hover:border-line-strong lg:inline-flex" title={t("cmd.label")} aria-keyshortcuts="/" onClick={openCommandBar}>
+            {/* Named by its visible words (an aria-label must contain them, WCAG 2.5.3), the key hint left out. */}
             <Search size={15} strokeWidth={1.75} aria-hidden />
             <span className="flex-1 text-start">{t("home.searchPlaceholder")}</span>
-            <kbd className="rounded border border-line px-1.5 font-mono text-[11px] leading-5">/</kbd>
+            <kbd aria-hidden className="rounded border border-line px-1.5 font-mono text-[11px] leading-5">/</kbd>
           </button>
           <button type="button" className="icon-btn lg:hidden" aria-label={t("cmd.label")} title={t("cmd.label")} onClick={openCommandBar}>
             <Search size={18} strokeWidth={1.75} />
