@@ -10,8 +10,9 @@ type Src = ImageBitmap | Cv;
 type Fn = (img: Src, o: Vals, file: File, i: number) => Cv | Promise<Cv>;
 
 const ACCEPT = "image/*,.heic,.heif,.tif,.tiff,.avif,.svg";
-const fmtOpt: Opt = sel("fmt", "Save as", [["same", "Same as original"], ["png", "PNG"], ["jpeg", "JPG"], ["webp", "WebP"]]);
-const qOpt: Opt = { ...rg("q", "Quality", 0.9, 0.1, 1, 0.01), when: { key: "fmt", is: ["jpeg", "webp", "same"] } };
+// The same formats as Image Converter (AVIF where the browser can write it).
+const fmtOpt: Opt = sel("fmt", "Save as", [["same", "Same as original"], ["png", "PNG"], ["jpeg", "JPG"], ["webp", "WebP"], ["avif", "AVIF (where supported)"], ["gif", "GIF"], ["bmp", "BMP"], ["ico", "ICO"]]);
+const qOpt: Opt = { ...rg("q", "Quality", 0.9, 0.1, 1, 0.01), when: { key: "fmt", is: ["jpeg", "webp", "avif", "same"] } };
 
 // HEIC, TIFF and SVG can't be written back: "same" saves them as JPG or PNG.
 const outFmt = (o: Vals, f: File, fixed?: Fmt): Fmt => {

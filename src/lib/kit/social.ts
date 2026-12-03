@@ -12,13 +12,19 @@ const SIZES: Record<string, [string, number, number][]> = {
   Facebook: [["Post", 1200, 630], ["Cover photo", 1640, 624], ["Story", 1080, 1920], ["Event cover", 1920, 1005], ["Profile picture", 720, 720]],
   "X (Twitter)": [["Post image", 1600, 900], ["Header", 1500, 500], ["Profile picture", 400, 400]],
   LinkedIn: [["Post", 1200, 627], ["Square post", 1080, 1080], ["Personal banner", 1584, 396], ["Company cover", 1128, 191], ["Profile picture", 400, 400]],
-  YouTube: [["Thumbnail", 1280, 720], ["Channel banner", 2560, 1440], ["Profile picture", 800, 800], ["Shorts", 1080, 1920]],
+  YouTube: [["Thumbnail", 1280, 720], ["Channel banner", 2560, 1440], ["Profile picture", 800, 800], ["Shorts", 1080, 1920], ["Video / end screen", 1920, 1080]],
   TikTok: [["Video / photo", 1080, 1920], ["Profile picture", 200, 200]],
   Pinterest: [["Pin (2:3)", 1000, 1500], ["Square pin", 1000, 1000], ["Board cover", 600, 600]],
   Threads: [["Post", 1080, 1350], ["Square", 1080, 1080]],
   WhatsApp: [["Status", 1080, 1920], ["Profile picture", 500, 500]],
   Website: [["Open Graph / link preview", 1200, 630], ["Email header", 600, 200]],
   Discord: [["Server banner", 960, 540], ["Profile banner", 680, 240]],
+  Snapchat: [["Story / Spotlight", 1080, 1920]],
+  Reddit: [["Banner", 1920, 384], ["Avatar", 256, 256]],
+  Twitch: [["Profile banner", 1200, 480], ["Offline screen", 1920, 1080], ["Profile picture", 256, 256]],
+  Telegram: [["Sticker", 512, 512], ["Channel photo", 640, 640]],
+  Mastodon: [["Header", 1500, 500], ["Profile picture", 400, 400]],
+  Bluesky: [["Banner", 3000, 1000], ["Profile picture", 1000, 1000]],
 };
 const ALL = Object.entries(SIZES).flatMap(([p, list]) => list.map(([n, w, h]) => [`${p}|${n}`, `${p}: ${n} (${w}×${h})`, w, h] as const));
 // A preset by key, or a custom "WxH" in pixels (up to the canvas limit, 16,384 a side).

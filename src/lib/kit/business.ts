@@ -35,7 +35,7 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
   doc.setProducer("Nopload");
   const reg = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const A4: [number, number] = o.size === "letter" ? [612, 792] : [595.28, 841.89];
+  const A4: [number, number] = o.size === "letter" ? [612, 792] : o.size === "legal" ? [612, 1008] : [595.28, 841.89];
   let page = doc.addPage(A4);
   const [W, H] = A4;
   const M = 48;
@@ -144,7 +144,7 @@ const docTool = (slugName: string, name: string, desc: string, kind: string, fea
       { key: "items", label: k.prices ? `Items: description | ${k.hours ? "hours | rate" : "qty | price"} (one per line)` : "Items: description | qty (one per line)", type: "textarea", default: k.items, rows: 5 },
       ...(k.prices ? [curOpt, nm("tax", "Tax rate", kind === "receipt" ? 5 : 18, 0, 100, 0.5, "%"), tog("gst", "Split tax into CGST + SGST", kind !== "receipt"), tx("taxName", "Tax name", "GST"), nm("disc", "Discount", 0, 0, 100, 0.5, "%"), nm("ship", "Shipping", 0, 0), tog("words", "Amount in words", true)] : []),
       ta("notes", "Notes", k.note, 2), ...(k.prices && !k.paid ? [ta("pay", "Payment details", "Bank: HDFC Bank · A/C 50100123456789 · IFSC HDFC0001234 · UPI studionine@hdfcbank", 2)] : []),
-      col("accent", "Accent colour", "#6b4eff"), sel("size", "Paper", [["a4", "A4"], ["letter", "US Letter"]]), tog("sign", "Signature line", !!k.signature), tx("footer", "Footer", "Made privately with Nopload"),
+      col("accent", "Accent colour", "#6b4eff"), sel("size", "Paper", [["a4", "A4"], ["letter", "US Letter"], ["legal", "US Legal"]]), tog("sign", "Signature line", !!k.signature), tx("footer", "Footer", "Made privately with Nopload"),
     ],
     run: async ({ o }) => { const r = await documentPdf(k, o); return { pdf: r.blob, name: `${String(o.num || kind).replace(/[^\w.-]+/g, "_")}.pdf`, note: k.prices ? `Total ${moneyOf(r.total, o.cur).replace("Rs.", "₹")}` : undefined }; },
   });

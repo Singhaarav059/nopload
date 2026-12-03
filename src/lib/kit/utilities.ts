@@ -113,8 +113,8 @@ export function calc(expr: string, deg = true): number {
   return v;
 }
 
-const qrOpts: Opt[] = [sel("ecc", "Error correction", [["M", "Medium (15%)"], ["L", "Low (7%)"], ["Q", "Quartile (25%)"], ["H", "High (30%)"]]), col("fg", "Colour", "#111111"), col("bg", "Background", "#ffffff"), tog("round", "Round dots"), nm("scale", "Pixels per module", 10, 2, 40)];
-const qr = (text: string, o: Record<string, unknown>): Out => { if (!text) return { error: "Nothing to encode yet." }; return { svg: qrSvg(text, { ecc: o.ecc as Ecc, fg: String(o.fg), bg: String(o.bg), round: !!o.round, scale: Number(o.scale) || 10 }), name: "qr-code.svg" }; };
+const qrOpts: Opt[] = [sel("ecc", "Error correction", [["M", "Medium (15%)"], ["L", "Low (7%)"], ["Q", "Quartile (25%)"], ["H", "High (30%)"]]), col("fg", "Colour", "#111111"), col("bg", "Background", "#ffffff"), tog("round", "Round dots"), nm("scale", "Pixels per module", 10, 2, 40), nm("margin", "Quiet zone (modules; 4 is the standard)", 4, 0, 40)];
+const qr = (text: string, o: Record<string, unknown>): Out => { if (!text) return { error: "Nothing to encode yet." }; return { svg: qrSvg(text, { ecc: o.ecc as Ecc, fg: String(o.fg), bg: String(o.bg), round: !!o.round, scale: Number(o.scale) || 10, margin: Number.isFinite(Number(o.margin)) && o.margin !== "" ? Math.max(0, Number(o.margin)) : 4 }), name: "qr-code.svg" }; };
 const vEsc = (s: unknown) => String(s ?? "").replace(/([\\;,:"])/g, "\\$1");
 
 export const UTILITY_TOOLS: KitTool[] = [
