@@ -51,7 +51,9 @@ for (const lang of LANGS) {
   for (const slug of tools) {
     const page = html(lang, slug).replace(/<script\b[\s\S]*?<\/script>/g, "").replace(/<noscript\b[\s\S]*?<\/noscript>/g, "");
     await tab.setContent(page, { waitUntil: "domcontentloaded" });
-    visible[`${lang}/${slug}`] = await tab.evaluate(() => document.body.innerText);
+    // Without the sidebar listing every tool (the redesign's navigation, the same
+    // on each page): it isn't the page's own words, for the count or the overlap.
+    visible[`${lang}/${slug}`] = await tab.evaluate(() => { document.querySelectorAll("aside.tp-side").forEach((a) => a.remove()); return document.body.innerText; });
   }
 }
 await browser.close();
