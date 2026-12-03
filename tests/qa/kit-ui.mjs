@@ -85,6 +85,8 @@ for (const engine of engines()) {
         if (errors.length) throw new Error("page error: " + errors[0]);
         if (foreign.length || csp.length) throw new Error("egress/CSP: " + [...foreign, ...csp].slice(0, 2).join(" "));
         // A clear message is the right default for tools that need input first.
+        // WebKit on Linux has no video MediaRecorder: the tool says so, which is right; the environment can't test it.
+        if (res.kind === "alert" && /can't record video \(MediaRecorder\)/.test(res.text)) return { ok: "skip", detail: `environment: ${res.text}` };
         if (res.kind === "alert") return { ok: NEEDS_INPUT.test(t.slug) ? true : "warn", detail: `alert: ${res.text}` };
         if (res.broken) throw new Error(`${res.broken} broken image(s) in result`);
         if (consoleErr.length) return { ok: "warn", detail: `${res.kind}; console error: ${consoleErr[0]}` };
