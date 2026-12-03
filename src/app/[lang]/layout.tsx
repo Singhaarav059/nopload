@@ -17,7 +17,9 @@ import { Welcome } from "@/components/Welcome";
 import { PageTransition } from "@/components/PageTransition";
 import { CommandBar } from "@/components/CommandBar";
 import { InstallSheet } from "@/components/InstallGuide";
-import { getDictionary } from "@/lib/i18n/dictionary";
+import { format, getDictionary } from "@/lib/i18n/dictionary";
+import { TOOLS } from "@/lib/tools";
+import { KIT } from "@/lib/kit";
 import { hasLocale, isRtl, LOCALE_CODES } from "@/lib/i18n/locales";
 import { BRAND, SITE_URL } from "@/lib/brand";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -40,8 +42,8 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
   // Canonical and language links are per page (src/lib/seo.ts).
   return {
     metadataBase: new URL(SITE_URL),
-    title: { default: `${BRAND.name}: ${t["home.title"]}`, template: `%s · ${BRAND.name}` },
-    description: t["home.subtitle"],
+    title: { default: `${BRAND.name}: ${t["home.allTitle"]}`, template: `%s · ${BRAND.name}` },
+    description: format(t["home.allSubtitle"], { n: TOOLS.length + KIT.length }),
     applicationName: BRAND.name,
     icons: {
       icon: [{ url: "/favicon.ico", sizes: "48x48" }, { url: "/icon.svg", type: "image/svg+xml" }],
