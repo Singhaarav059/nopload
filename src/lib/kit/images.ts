@@ -1,4 +1,4 @@
-import { type KitTool, type Opt, type Out, type Vals, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, own, ratioOf } from "./types";
+import { type KitTool, type Opt, type Out, type Vals, type Failure, why, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, own, ratioOf } from "./types";
 import { IMAGE_FORMATS, IMAGE_FORMAT_IDS, type ImageFormatId } from "../formats";
 import { fmtOpt, fmtCheck, encControls, encFrom, imgFmt } from "./fmtopts";
 import { type Fmt, type Cv, type G, canvas, ctx, decode, draw, resample, encode, encodeUnder, extOf, rename, mimeOf, ico, pixels, put, convolve, roundRect, wrap, hexRgb } from "./lib/img";
@@ -25,7 +25,7 @@ const outFmt = (o: Vals, f: File, fixed?: Fmt): Fmt => {
 async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => void, fixed?: Fmt, suffix = "", zip = "images.zip", dpi = 0): Promise<Out> {
   if (!files.length) return { error: "Add an image." };
   const out: { name: string; blob: Blob; original: Blob }[] = [];
-  const failed: string[] = [];
+  const failed: Failure[] = [];
   let before = 0;
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
@@ -42,14 +42,15 @@ async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => voi
       out.push({ name: rename(f.name, extOf(ff, f.name), suffix), blob, original: f });
     } catch (e) {
       if (files.length === 1) throw e;
-      failed.push(f.name);
+      failed.push({ name: f.name, error: why(e, "couldn't be opened as a picture") });
     }
     progress((i + 1) / files.length);
   }
-  if (!out.length) return { error: `None of the ${files.length} files could be opened as pictures.` };
+  if (!out.length) return { error: `None of the ${files.length} files could be opened as pictures.`, failed };
   const after = out.reduce((a, x) => a + x.blob.size, 0);
-  const note = `${bytes(before)} → ${bytes(after)}` + (failed.length ? ` · Skipped ${failed.length} that couldn't be opened: ${failed.slice(0, 5).join(", ")}${failed.length > 5 ? "…" : ""}` : "");
-  return out.length === 1 ? { image: out[0].blob, name: out[0].name, note } : { files: out, zip, note };
+  const note = `${bytes(before)} → ${bytes(after)}` + (failed.length ? ` · Skipped ${failed.length} that couldn't be opened: ${failed.slice(0, 5).map((x) => x.name).join(", ")}${failed.length > 5 ? "…" : ""}` : "");
+  // Several files in: a gallery even when one came out, so the ones that failed can be retried.
+  return files.length === 1 ? { image: out[0].blob, name: out[0].name, note } : { files: out, zip, note, failed };
 }
 const num = (v: unknown, d: number) => (Number.isFinite(+String(v)) && String(v) !== "" ? +String(v) : d);
 

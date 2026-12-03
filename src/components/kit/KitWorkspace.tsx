@@ -3,7 +3,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 const noop = () => () => {};
-import { Check, ClipboardPaste, Copy, Download, FileUp, Loader2, Play, RotateCcw, X } from "lucide-react";
+import { Check, ClipboardPaste, Copy, Download, Loader2, Play, RotateCcw, X } from "lucide-react";
 import type { FamilyId, KitTool, Opt, Out, OutFile, Vals } from "@/lib/kit/types";
 import { bytes, runKitTool, typedRange } from "@/lib/kit/types";
 export { typedRange };
@@ -11,6 +11,7 @@ import { rememberRecent } from "./KitSearch";
 import { ToolObject } from "@/components/three/ToolObject";
 import { ResultGallery } from "@/components/ResultGallery";
 import { accepts, clearHandoff, peekHandoff } from "./handoff";
+import { Tray, trayId, type FileState } from "./Tray";
 
 // A family's tools, code and all, loaded when one of them opens.
 const LOADERS: Record<FamilyId, () => Promise<KitTool[]>> = {
@@ -107,6 +108,42 @@ function Generic({ tool }: { tool: KitTool }) {
     }
   }, [tool, text, text2, files, o, fileInput]);
 
+  // Each input's state after a run: done (with how many results), or failed and why.
+  const status = useMemo(() => {
+    const st: Record<string, FileState> = {};
+    if (!fileInput || !files.length) return st;
+    if (busy) { for (const f of files) st[trayId(f)] = { state: "working" }; return st; }
+    if (!out || typeof out !== "object") return st;
+    const failed = "failed" in out ? out.failed ?? [] : [];
+    for (const f of files) {
+      const bad = failed.find((x) => x.name === f.name);
+      if (bad) { st[trayId(f)] = { state: "failed", error: bad.error }; continue; }
+      if ("files" in out) { const n = out.files.filter((x) => x.original === f).length; if (n) st[trayId(f)] = { state: "done", outputs: n }; }
+      else if (files.length === 1 && !("error" in out)) st[trayId(f)] = { state: "done", outputs: 1 };
+    }
+    return st;
+  }, [busy, out, files, fileInput]);
+
+  // One failed file again, on its own; what it makes joins the results.
+  async function retry(f: File) {
+    if (!out || typeof out !== "object" || !("files" in out || "error" in out)) return;
+    const id = job.current;
+    setBusy(true);
+    try {
+      const r = await runKitTool(tool, { text, text2, files: [f], o, progress: () => {} });
+      if (id !== job.current) return;
+      setOut((cur) => {
+        if (!cur || typeof cur !== "object") return cur;
+        const prev = "files" in cur ? cur.files : [], failed = ("failed" in cur ? cur.failed ?? [] : []).filter((x) => x.name !== f.name);
+        if (r && typeof r === "object" && "error" in r) return { ...("files" in cur ? cur : { files: [] }), failed: [...failed, { name: f.name, error: r.error }] };
+        const made = r && typeof r === "object" && "files" in r ? r.files : r && typeof r === "object" && "image" in r ? [{ name: r.name, blob: r.image, original: f }] : r && typeof r === "object" && "audio" in r ? [{ name: r.name, blob: r.audio, original: f }] : [];
+        return { ...("files" in cur ? cur : {}), files: [...prev, ...made], failed };
+      });
+    } catch (e) {
+      setOut((cur) => (cur && typeof cur === "object" && ("files" in cur || "error" in cur) ? { ...cur, failed: [...(("failed" in cur ? cur.failed : []) ?? []).filter((x) => x.name !== f.name), { name: f.name, error: (e as Error).message || "Failed again." }] } : cur));
+    } finally { setBusy(false); }
+  }
+
   useEffect(() => {
     if (!auto) return;
     const h = setTimeout(run, fileInput ? 250 : 120);
@@ -146,7 +183,7 @@ function Generic({ tool }: { tool: KitTool }) {
             <Area label={tool.input2Label ?? "Changed"} value={text2} onChange={setText2} onClear={() => setText2("")} sample={tool.sample2} />
           </div>
         )}
-        {fileInput && <Drop tool={tool} files={files} setFiles={setFiles} />}
+        {fileInput && <Tray tool={tool} files={files} setFiles={setFiles} status={status} onRetry={tool.input === "files" ? retry : undefined} />}
         {busy && progress > 0 && progress < 1 && <Working family={tool.family} />}
         {busy && progress > 0 && progress < 1 && (
           <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-brand transition-[width]" style={{ width: `${progress * 100}%` }} /></div>
@@ -197,52 +234,6 @@ function PasteBtn({ onPaste }: { onPaste: (v: string) => void }) {
   return <button type="button" className="btn btn-quiet btn-sm" onClick={async () => { try { onPaste(await navigator.clipboard.readText()); } catch { /* clipboard blocked */ } }}><ClipboardPaste size={14} /> Paste</button>;
 }
 
-function Drop({ tool, files, setFiles }: { tool: KitTool; files: File[]; setFiles: (f: File[]) => void }) {
-  const [over, setOver] = useState(false);
-  const many = tool.input === "files";
-  const add = (list: FileList | null) => {
-    if (!list?.length) return;
-    const arr = Array.from(list);
-    setFiles(many ? [...files, ...arr] : arr.slice(0, 1));
-  };
-  // Pasting an image or file works too.
-  useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-      const el = e.target as HTMLElement;
-      if (/^(INPUT|TEXTAREA)$/.test(el?.tagName)) return;
-      if (e.clipboardData?.files.length) add(e.clipboardData.files);
-    };
-    document.addEventListener("paste", onPaste);
-    return () => document.removeEventListener("paste", onPaste);
-  });
-  return (
-    <div
-      onDragOver={(e) => { e.preventDefault(); setOver(true); }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}
-      className={`dropzone rounded-[20px] border-[1.5px] border-dashed p-5 transition-colors ${over ? "border-ink bg-surface" : "border-line-strong bg-surface-2"}`}
-    >
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="btn btn-primary cursor-pointer">
-          <FileUp size={16} /> {files.length && many ? "Add files" : files.length ? "Choose another" : many ? "Choose files" : "Choose a file"}
-          <input type="file" className="sr-only" multiple={many} accept={tool.accept} onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
-        </label>
-        <span className="text-[14px] text-muted">or drop {many ? "files" : "a file"} here, or paste. Nothing is uploaded.</span>
-      </div>
-      {files.length > 0 && (
-        <ul className="mt-4 flex flex-wrap gap-2">
-          {files.map((f, i) => (
-            <li key={i} className="pill h-8 gap-2 ps-3 pe-1">
-              <span className="max-w-[220px] truncate">{f.name}</span>
-              <span className="tabular text-muted">{bytes(f.size)}</span>
-              <button type="button" aria-label={`Remove ${f.name}`} className="icon-btn h-6 w-6" onClick={() => setFiles(files.filter((_, j) => j !== i))}><X size={12} /></button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 
 // The value that stands for "Custom…" in a select (no tool uses it as a choice).

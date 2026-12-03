@@ -175,6 +175,40 @@ async function videoFrames(page) {
   return `scenes ${sc.length} · keyframes ${kf.length} · repeats-skipped ${rp.length} · ZIP ${z.names.length}`;
 }
 
+// The input tray: a ZIP is opened (keeping only pictures), a broken file fails on
+// its own with a reason and a Retry while the rest are done, sorting and the
+// keyboard reorder change the order the results come out in.
+async function tray(page) {
+  await page.goto(`${base}/en/image-compressor`, { waitUntil: "load" });
+  await page.waitForSelector("[data-tray]", { timeout: 20000 });
+  const { zipSync } = await import("fflate");
+  const big = await stripes(page, 300, 200), small = await stripes(page, 60, 40);
+  const zip = Buffer.from(zipSync({ "pics/b-big.png": new Uint8Array(big), "pics/a-small.png": new Uint8Array(small), "notes.txt": new TextEncoder().encode("hi") }));
+  await page.locator("[data-tray] input[type=file]").first().setInputFiles([
+    { name: "bundle.zip", mimeType: "application/zip", buffer: zip },
+    { name: "c-broken.png", mimeType: "image/png", buffer: Buffer.from([1, 2, 3]) },
+  ]);
+  await page.waitForFunction(() => document.querySelectorAll("[data-tray-status=done]").length === 2 && document.querySelector("[data-tray-status=failed]"), null, { timeout: 30000 });
+  const rows = () => page.locator("[data-tray-item]").evaluateAll((els) => els.map((e) => e.getAttribute("data-tray-item")));
+  must((await rows()).join() === "b-big.png,a-small.png,c-broken.png", `tray: ${(await rows()).join(", ")}`);
+  must(/left out/.test(await page.locator("[data-tray] [role=status]").innerText()), "the .txt in the ZIP wasn't reported");
+  must(await page.locator("[data-tray-retry]").count() === 1, "no Retry on the failed file");
+  must(/3 files .* 1 failed/.test(await page.locator("[data-tray-limits]").innerText()), "limits line");
+  await page.locator("[data-tray-sort]").selectOption("name");
+  must((await rows()).join() === "a-small.png,b-big.png,c-broken.png", `sorted: ${(await rows()).join(", ")}`);
+  await page.waitForFunction(() => document.querySelector("[data-gallery-item]")?.getAttribute("data-gallery-item") === "a-small.jpg", null, { timeout: 30000 });
+  // Keyboard: lift the first, move it one place on, drop it.
+  const handle = page.locator("[data-tray-item]").first().getByRole("button", { name: /^Move / });
+  await handle.focus();
+  await page.keyboard.press("Space");
+  const cols = await page.locator("[data-tray] ul").evaluate((u) => getComputedStyle(u).gridTemplateColumns.split(" ").length);
+  await page.keyboard.press(cols > 1 ? "ArrowRight" : "ArrowDown");
+  await page.keyboard.press("Space");
+  await page.waitForFunction(() => document.querySelector("[data-tray-item]")?.getAttribute("data-tray-item") === "b-big.png", null, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector("[data-gallery-item]")?.getAttribute("data-gallery-item") === "b-big.jpg", null, { timeout: 30000 });
+  return `tray ${(await rows()).join(", ")}`;
+}
+
 // The smallest valid 3-page PDF, with an xref table that has the right offsets.
 function threePagePdf() {
   const objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>"];
@@ -192,6 +226,8 @@ const CASES = [
   ["split-image phone", splitImage, { width: 360, height: 700 }],
   ["pdf-to-jpg desktop", pdfToJpg, { width: 1280, height: 900 }],
   ["pdf-to-jpg phone", pdfToJpg, { width: 360, height: 700 }],
+  ["tray desktop", tray, { width: 1280, height: 900 }],
+  ["tray phone", tray, { width: 360, height: 700 }],
   ["video-frames desktop", videoFrames, { width: 1280, height: 900 }],
   ["video-frames phone", videoFrames, { width: 360, height: 700 }],
 ];

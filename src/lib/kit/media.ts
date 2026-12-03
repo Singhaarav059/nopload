@@ -1,4 +1,4 @@
-import { type KitTool, type Opt, type Out, type Vals, fmt, sel, tog, nm, rg, wide, tx, ta, bytes, own, ratioOf } from "./types";
+import { type KitTool, type Opt, type Out, type Vals, type Failure, why, fmt, sel, tog, nm, rg, wide, tx, ta, bytes, own, ratioOf } from "./types";
 import { AUDIO_FORMATS, type AudioFormatId } from "../formats";
 import { decodeAudio, makeBuffer, wav, render, slice, peak, rms, db, gain, waveformSvg, fmtTime, parseTime, videoEl, seek, reencode, recorderMime } from "./lib/audio";
 
@@ -185,7 +185,7 @@ export const MEDIA_TOOLS: KitTool[] = [
   me({ slug: "audio-converter", name: "Audio Converter", desc: "Any audio or video to MP3, WAV, M4A (AAC), OGG, Opus, FLAC, AIFF or WebM, in bulk, with bitrate, sample rate, channels and song details", featured: true, keywords: "mp3 converter wav to mp3 m4a to mp3 flac", input: "files", accept: AUDIO, opts: [own(sel("rate", "Sample rate", [["keep", "Keep"], ["48000", "48 kHz"], ["44100", "44.1 kHz"], ["22050", "22.05 kHz"], ["16000", "16 kHz (speech)"], ["8000", "8 kHz (phone)"]]), { kind: "number", min: 3000, max: 768000, unit: "Hz", default: "32000" }), sel("ch", "Channels", [["keep", "Keep"], ["1", "Mono"], ["2", "Stereo"]]), ...bitsOpt], run: async ({ files, o, progress }) => {
     if (!files.length) return { error: "Add a sound or video file." };
     // One file that won't open doesn't stop the rest: it's named in the note.
-    const done: { name: string; blob: Blob; original: Blob }[] = [], failed: string[] = [];
+    const done: { name: string; blob: Blob; original: Blob }[] = [], failed: Failure[] = [];
     for (let i = 0; i < files.length; i++) {
       try {
         const b = await decodeAudio(files[i]);
@@ -194,11 +194,11 @@ export const MEDIA_TOOLS: KitTool[] = [
         if (files.length === 1) return out;
         if (typeof out === "object" && "error" in out) return out;
         if (typeof out === "object" && "audio" in out) done.push({ name: out.name, blob: out.audio, original: files[i] });
-      } catch (e) { if (files.length === 1) throw e; failed.push(files[i].name); }
+      } catch (e) { if (files.length === 1) throw e; failed.push({ name: files[i].name, error: why(e, "couldn't be read as sound") }); }
       progress((i + 1) / files.length);
     }
-    if (!done.length) return { error: `None of the ${files.length} files could be read as sound.` };
-    return { files: done, zip: "converted-audio.zip", note: `${done.length} converted${failed.length ? ` · skipped ${failed.length} that couldn't be read: ${failed.slice(0, 5).join(", ")}` : ""}` };
+    if (!done.length) return { error: `None of the ${files.length} files could be read as sound.`, failed };
+    return { files: done, zip: "converted-audio.zip", failed, note: `${done.length} converted${failed.length ? ` · skipped ${failed.length} that couldn't be read: ${failed.slice(0, 5).map((x) => x.name).join(", ")}` : ""}` };
   } }),
   me({ slug: "extract-audio-from-video", name: "Extract Audio from Video", desc: "Save the soundtrack of an MP4, MOV or WebM as MP3, WAV, M4A, FLAC and more, whole or one part", featured: true, keywords: "video to audio mp4 to mp3 mp4 to wav", accept: VIDEO, opts: [sel("ch", "Channels", [["keep", "Keep"], ["1", "Mono"]]), tx("from", "Only from (m:ss, optional)", ""), tx("to", "Only to (m:ss, optional)", ""), tog("norm", "Normalise the loudness (peak −1 dB)"), ...bitsOpt], run: async ({ files, o }) => {
     let b: AudioBuffer; try { b = await decodeAudio(files[0]); } catch { return { error: "This video has no sound track I can read (or it's silent)." }; }

@@ -108,7 +108,7 @@ function Thumb({ item, big = false }: { item: GalleryItem; big?: boolean }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
       ) : kind === "pdf" ? (
-        <PdfThumb file={item.blob} page={1} width={240} className="h-full w-full object-contain" />
+        <PdfThumb file={item.blob} page={0} width={240} className="h-full w-full object-contain" />
       ) : kind === "video" && url ? (
         <video src={`${url}#t=0.1`} muted preload="metadata" className="h-full w-full object-contain" />
       ) : (
@@ -404,7 +404,7 @@ function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, 
             <img src={url} alt={it.name} className={zoom ? "" : "max-h-[78dvh] max-w-full object-contain"} style={imgStyle} onLoad={(e) => setDim([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])} onDoubleClick={() => setZoom((z) => (z ? 0 : 1))} />
           )
         )}
-        {kind === "pdf" && <div className="w-[min(900px,92vw)] bg-white"><PdfThumb file={it.blob} page={1} width={900} className="w-full" /></div>}
+        {kind === "pdf" && <div className="w-[min(900px,92vw)] bg-white"><PdfThumb file={it.blob} page={0} width={900} className="w-full" /></div>}
         {kind === "video" && url && <video src={url} controls className="max-h-[78dvh] max-w-full" />}
         {kind === "audio" && url && <audio src={url} controls className="w-[min(560px,90vw)]" />}
         {kind === "text" && <pre className="max-h-[78dvh] w-[min(900px,92vw)] overflow-auto whitespace-pre-wrap rounded-lg bg-white/5 p-4 text-[13px]">{text ?? ""}</pre>}

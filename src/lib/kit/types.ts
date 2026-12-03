@@ -57,9 +57,21 @@ export type Out =
   | { audio: Blob; name: string; note?: string }
   | { video: Blob; name: string; note?: string }
   | { pdf: Blob; name: string; note?: string }
-  | { files: OutFile[]; zip?: string; note?: string }
-  | { error: string }
+  | { files: OutFile[]; zip?: string; note?: string; failed?: Failure[] }
+  | { error: string; failed?: Failure[] }
   | { parts: Out[] };
+
+// An input file a batch tool couldn't do, and why (the rest of the batch goes on).
+export type Failure = { name: string; error: string };
+
+// Why a file failed, in words: what went wrong, then the browser's own message if it adds anything.
+export const why = (e: unknown, what: string) => {
+  const m = String((e as Error)?.message ?? "").trim();
+  if (!m || /^(undefined|null|\w*Error)$/.test(m)) return what;
+  // Our own messages already say it in words; the browser's get the plain reason first.
+  if (/^[“"A-Z]/.test(m) && / /.test(m) && m.length <= 160 && !/\b(DOMException|undefined|null|NaN)\b/.test(m)) return m;
+  return `${what} (${m.length > 100 ? `${m.slice(0, 100)}…` : m})`;
+};
 
 // One result file. `original`: the input it came from (before/after view); `folder`: groups results by input in the ZIP.
 export type OutFile = { name: string; blob: Blob; original?: Blob; folder?: string; detail?: string; page?: number; time?: number; from?: string };
