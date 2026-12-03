@@ -1,0 +1,120 @@
+// Fixtures for the QA suites, generated in code (nothing large is checked in).
+// Writes to tests/qa/.fixtures/ (git-ignored) once; delete the folder to remake.
+// Uses ffmpeg for audio/video/odd image formats when it's installed; tools that
+// need a missing format are reported as "no fixture" rather than failing.
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { zipSync, strToU8 } from "fflate";
+import { root } from "../e2e/kit.mjs";
+
+export const FX = join(root, "tests/qa/.fixtures");
+const f = (n) => join(FX, n);
+const has = (bin) => { try { execFileSync(bin, ["-version"], { stdio: "ignore" }); return true; } catch { return false; } };
+
+// A small RGB test card as raw PPM, which ffmpeg turns into every format.
+function ppm(w, h) {
+  const head = Buffer.from(`P6\n${w} ${h}\n255\n`);
+  const px = Buffer.alloc(w * h * 3);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 3;
+    const band = Math.floor((x / w) * 6);
+    const c = [[230, 60, 60], [240, 200, 40], [60, 180, 80], [40, 160, 220], [90, 70, 200], [240, 240, 240]][band];
+    const shade = 0.55 + 0.45 * (y / h);
+    px[i] = c[0] * shade; px[i + 1] = c[1] * shade; px[i + 2] = c[2] * shade;
+    if (Math.abs(x - w / 2) < 2 || Math.abs(y - h / 2) < 2) px[i] = px[i + 1] = px[i + 2] = 10;
+  }
+  return Buffer.concat([head, px]);
+}
+
+const wav = (seconds = 2, rate = 22050, freq = 440) => {
+  const n = seconds * rate, b = Buffer.alloc(44 + n * 2);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28);
+  b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) {
+    const env = i < rate * 0.3 ? 0 : 1; // 0.3 s of silence at the start (silence tools)
+    b.writeInt16LE(Math.round(env * 12000 * Math.sin((2 * Math.PI * freq * i) / rate)), 44 + i * 2);
+  }
+  return b;
+};
+
+export async function makeFixtures() {
+  if (existsSync(f("done.json"))) return JSON.parse(readFileSync(f("done.json"), "utf8"));
+  mkdirSync(FX, { recursive: true });
+  const made = {};
+  const ff = has("ffmpeg");
+  const run = (...a) => execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...a], { stdio: "pipe" });
+  writeFileSync(f("card.ppm"), ppm(640, 480));
+  writeFileSync(f("big.ppm"), ppm(6000, 4000));
+  if (ff) {
+    for (const [name, args] of Object.entries({
+      "photo.png": [], "photo.jpg": ["-q:v", "3"], "photo.webp": [], "photo.bmp": [], "photo.gif": [], "photo.tiff": [],
+      "photo.avif": ["-c:v", "libaom-av1", "-still-picture", "1", "-crf", "40"], "photo.ico": ["-vf", "scale=64:64"],
+      "tiny.png": ["-vf", "scale=1:1"],
+    })) { try { run("-i", f("card.ppm"), ...args, f(name)); made[name] = true; } catch (e) { made[name] = "ffmpeg: " + e.message.slice(0, 80); } }
+    try { run("-i", f("big.ppm"), "-q:v", "4", f("huge.jpg")); made["huge.jpg"] = true; } catch { /* optional */ }
+    // An animated GIF and WebP (gif tools), 10 frames.
+    try { run("-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=1", f("anim.gif")); made["anim.gif"] = true; } catch { /* */ }
+    try { run("-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=1", "-loop", "0", f("anim.webp")); made["anim.webp"] = true; } catch { /* */ }
+    writeFileSync(f("tone.wav"), wav());
+    for (const [name, args] of Object.entries({ "tone.mp3": ["-c:a", "libmp3lame"], "tone.ogg": ["-c:a", "libvorbis"], "tone.m4a": ["-c:a", "aac"], "tone.flac": ["-c:a", "flac"] })) {
+      try { run("-i", f("tone.wav"), ...args, f(name)); made[name] = true; } catch (e) { made[name] = "ffmpeg: " + e.message.slice(0, 80); }
+    }
+    const src = ["-f", "lavfi", "-i", "testsrc=size=320x240:rate=15:duration=3", "-f", "lavfi", "-i", "sine=frequency=440:duration=3"];
+    for (const [name, args] of Object.entries({
+      "clip.mp4": ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest"],
+      "clip.webm": ["-c:v", "libvpx", "-b:v", "300k", "-c:a", "libvorbis", "-shortest"],
+      "clip.mov": ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest"],
+    })) { try { run(...src, ...args, f(name)); made[name] = true; } catch (e) { made[name] = "ffmpeg: " + e.message.slice(0, 80); } }
+  } else {
+    writeFileSync(f("tone.wav"), wav());
+  }
+  made["tone.wav"] = true;
+  // Repo fixtures reused.
+  for (const n of ["report.pdf", "report-v2.pdf", "locked-report.pdf", "scanned.pdf", "brief.docx", "budget.xlsx", "plan.pptx", "photo.heic"]) copyFileSync(join(root, "tests/fixtures", n), f(n));
+  copyFileSync(join(root, "tests/fixtures/images/drawing.svg"), f("drawing.svg"));
+  copyFileSync(join(root, "tests/fixtures/images/orient-6.jpg"), f("exif.jpg"));
+  // A TrueType font.
+  const vend = readdirSync(join(root, "public/vendor")).find((d) => existsSync(join(root, "public/vendor", d, "pdfjs/standard_fonts")));
+  if (vend) { copyFileSync(join(root, "public/vendor", vend, "pdfjs/standard_fonts/LiberationSans-Bold.ttf"), f("font.ttf")); made["font.ttf"] = true; }
+  // Text and data.
+  const csv = "name,city,amount,date\nAsha,Delhi,120.5,2026-01-03\nBen,Leeds,80,2026-02-11\nChloé,Paris,,2026-03-30\n\"Dev, Jr\",Pune,45.25,2026-04-01\nAsha,Delhi,120.5,2026-01-03\n";
+  writeFileSync(f("data.csv"), csv);
+  writeFileSync(f("data.tsv"), csv.replace(/,/g, "\t"));
+  writeFileSync(f("data2.csv"), "name,city,amount,date\nEve,Oslo,10,2026-05-05\n");
+  writeFileSync(f("data.json"), JSON.stringify([{ name: "Asha", n: 1, tags: ["a", "b"] }, { name: "Ben", n: 2, tags: [] }]));
+  writeFileSync(f("notes.txt"), "Hello world\nSecond line — ünïcødé ✓ 😀 مرحبا\n");
+  writeFileSync(f("empty.txt"), "");
+  writeFileSync(f("fake.png"), "this is not a png at all");
+  writeFileSync(f("fake.pdf"), "%PDF-1.7\nnot really\n");
+  writeFileSync(f("archive.zip"), Buffer.from(zipSync({ "a.txt": strToU8("alpha"), "dir/b.csv": strToU8(csv), "dir/c.json": strToU8("{}") })));
+  // A two-page PDF with text, a zero-page-ish oddity, and a PDF with an image.
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  for (const t of ["Invoice 4471 total 99.10 EUR", "Second page: the quick brown fox"]) {
+    const p = doc.addPage([595, 842]);
+    p.drawText(t, { x: 60, y: 760, size: 20, font, color: rgb(0.1, 0.1, 0.4) });
+  }
+  doc.setTitle("QA two pager"); doc.setAuthor("QA");
+  writeFileSync(f("two.pdf"), await doc.save());
+  const img = await PDFDocument.create();
+  const ip = img.addPage([400, 300]);
+  if (made["photo.jpg"] === true) ip.drawImage(await img.embedJpg(readFileSync(f("photo.jpg"))), { x: 0, y: 0, width: 400, height: 300 });
+  if (made["photo.png"] === true) ip.drawImage(await img.embedPng(readFileSync(f("photo.png"))), { x: 200, y: 150, width: 100, height: 75 });
+  writeFileSync(f("images.pdf"), await img.save());
+  const truncated = readFileSync(f("two.pdf"));
+  writeFileSync(f("corrupt.pdf"), truncated.subarray(0, Math.floor(truncated.length * 0.5)));
+  // An XLSX (exceljs).
+  const ExcelJS = (await import("exceljs")).default;
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("People");
+  ws.addRows([["name", "age"], ["Asha", 31], ["Ben", 27]]);
+  await wb.xlsx.writeFile(f("people.xlsx"));
+  made.ffmpeg = ff;
+  writeFileSync(f("done.json"), JSON.stringify(made, null, 1));
+  return made;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) console.log(await makeFixtures());
