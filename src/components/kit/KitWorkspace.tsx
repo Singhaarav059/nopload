@@ -349,6 +349,8 @@ export function Options({ opts, o, setO, slug = "", layout = "grid" }: { opts: O
                 <input id={id} type="number" inputMode="decimal" className="field tabular" min={x.min} step={x.step ?? "any"} value={Number.isNaN(Number(v)) ? "" : String(v)} onChange={(e) => set(x.key, e.target.value === "" ? NaN : +e.target.value)} />
                 {x.unit && <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[13px] text-muted">{x.unit}</span>}
               </span>
+            ) : x.type === "text" && x.secret ? (
+              <SecretField id={id} value={String(v)} set={(s) => set(x.key, s)} />
             ) : (
               <input id={id} type={x.type === "date" ? "date" : x.type === "datetime" ? "datetime-local" : "text"} className="field" value={String(v)} placeholder={"placeholder" in x ? x.placeholder : undefined} onChange={(e) => set(x.key, e.target.value)} />
             )}
@@ -615,4 +617,16 @@ function Working({ family }: { family: FamilyId }) {
     return () => clearTimeout(id);
   }, []);
   return show ? <ToolObject tool={`kit-${family}`} mode="play" duration={2.4} className="ws-object ws-object-kit" /> : null;
+}
+
+// A password typed into a tool: hidden by default, shown on request, kept out
+// of the browser's autofill and spellcheck.
+function SecretField({ id, value, set }: { id: string; value: string; set: (v: string) => void }) {
+  const [show, setShow] = useState(false);
+  return (
+    <span className="relative block">
+      <input id={id} type={show ? "text" : "password"} className="field pe-16" value={value} onChange={(e) => set(e.target.value)} autoComplete="new-password" spellCheck={false} autoCapitalize="off" />
+      <button type="button" className="absolute end-1.5 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-[12px] font-medium text-muted hover:text-ink" aria-pressed={show} onClick={() => setShow((s) => !s)}>{show ? "Hide" : "Show"}</button>
+    </span>
+  );
 }

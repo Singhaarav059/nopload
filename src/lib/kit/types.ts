@@ -16,7 +16,8 @@ export const FAMILY_TINT: Record<FamilyId, string> = {
 // `help`: one line under the control; `group`: a heading over the options that share it.
 export type Opt = OptBase & ({ help?: string; group?: string });
 type OptBase =
-  | { key: string; label: string; type: "text"; default: string; placeholder?: string; when?: When }
+  // `secret`: typed like a password (hidden, with a Show button, never autofilled).
+  | { key: string; label: string; type: "text"; default: string; placeholder?: string; secret?: boolean; when?: When }
   | { key: string; label: string; type: "textarea"; default: string; placeholder?: string; rows?: number; when?: When }
   | { key: string; label: string; type: "number"; default: number; min?: number; max?: number; step?: number; unit?: string; when?: When }
   // The slider runs min..max; a value can be typed beside it from typedMin to
@@ -154,6 +155,7 @@ export const rg = (key: string, label: string, def: number, min: number, max: nu
 // A slider whose typed value may go past its ends, to where the setting still means something.
 export const wide = (o: Opt, typedMin: number | undefined, typedMax: number | undefined): Opt => (o.type === "range" ? { ...o, typedMin, typedMax } : o);
 export const tx = (key: string, label: string, def = "", placeholder?: string): Opt => ({ key, label, type: "text", default: def, placeholder });
+export const pw = (key: string, label = "Password"): Opt => ({ key, label, type: "text", default: "", secret: true });
 export const ta = (key: string, label: string, def = "", rows = 4): Opt => ({ key, label, type: "textarea", default: def, rows });
 export const col = (key: string, label: string, def: string): Opt => ({ key, label, type: "color", default: def });
 export const pic = (key: string, label: string, maxBytes = 4 * 1024 * 1024): Opt => ({ key, label, type: "image", default: "", maxBytes });

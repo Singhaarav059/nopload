@@ -590,30 +590,30 @@ Shared fixes that every kit tool gets: settings panel beside the work (sticky on
 
 | Tool | Options | Status | Notes |
 |---|---|---|---|
-| password-generator | 7 | todo |  |
-| passphrase-generator | 5 | todo |  |
-| password-strength-checker | 0 | todo |  |
-| random-string | 4 | todo |  |
-| secret-generator | 3 | todo |  |
-| random-hex | 3 | todo |  |
-| random-base64 | 2 | todo |  |
-| pin-generator | 3 | todo |  |
-| exif-viewer | 0 | todo |  |
-| exif-remover | 0 | todo |  |
-| text-redactor | 7 | todo |  |
-| jwt-inspect | 0 | todo |  |
-| file-hash | 1 | todo |  |
-| encrypt-file | 1 | todo |  |
-| decrypt-file | 1 | todo |  |
-| encrypt-text | 1 | todo |  |
-| decrypt-text | 1 | todo |  |
-| totp-generator | 6 | todo |  |
-| totp-secret-generator | 1 | todo |  |
-| key-pair-generator | 1 | todo |  |
-| ssh-key-generator | 2 | todo |  |
-| rsa-key-generator | 2 | todo |  |
-| hmac-signature-verifier | 4 | todo |  |
-| luhn-checker | 0 | todo |  |
+| password-generator | 7 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| passphrase-generator | 5 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| password-strength-checker | 0 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| random-string | 4 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| secret-generator | 3 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| random-hex | 3 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| random-base64 | 2 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| pin-generator | 3 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| exif-viewer | 0 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| exif-remover | 0 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| text-redactor | 7 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| jwt-inspect | 0 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| file-hash | 1 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| encrypt-file | 1 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| decrypt-file | 1 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| encrypt-text | 1 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| decrypt-text | 1 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| totp-generator | 6 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| totp-secret-generator | 1 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| key-pair-generator | 1 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| ssh-key-generator | 2 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| rsa-key-generator | 2 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| hmac-signature-verifier | 4 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
+| luhn-checker | 0 | done | password fields (masked + Show), confirm, output forms, 2FA secret QR, URL-safe base64, token/EXIF errors; harness 244 clean |
 
 ## media (41)
 

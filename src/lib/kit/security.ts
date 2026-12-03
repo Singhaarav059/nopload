@@ -1,5 +1,5 @@
-import { type KitTool, fmt, sel, tog, nm, tx, own } from "./types";
-import { md5, crc32, hex, b64, utf8, hmac } from "./lib/hash";
+import { type KitTool, fmt, sel, tog, nm, tx, own, pw } from "./types";
+import { md5, crc32, hex, b64, utf8, hmac, fromB64url } from "./lib/hash";
 import { base32, unbase32 } from "./developer";
 import { readExif, stripJpeg, stripPng, stripWebp } from "./lib/exif";
 import { qrSvg } from "./lib/qr";
@@ -179,7 +179,7 @@ export const SECURITY_TOOLS: KitTool[] = [
   s({ slug: "random-string", name: "Random String Generator", desc: "Random strings from any character set", live: false, opts: [nm("len", "Length", 32, 1, 4096), sel("set", "Characters", [["alnum", "Letters and digits"], ["alpha", "Letters"], ["lower", "Lowercase + digits"], ["hex", "Hex"], ["digits", "Digits"], ["custom", "Custom"]]), tx("custom", "Custom characters", "ABCDEF123"), nm("n", "How many", 5, 1, 1000)], run: ({ o }) => { const set = { alnum: SETS.lower + SETS.upper + SETS.digits, alpha: SETS.lower + SETS.upper, lower: SETS.lower + SETS.digits, hex: "0123456789abcdef", digits: SETS.digits, custom: String(o.custom) }[String(o.set) as "alnum"]; if (!set) return { error: "Add some characters." }; return Array.from({ length: +o.n }, () => Array.from({ length: +o.len }, () => set[rand(set.length)]).join("")).join("\n"); } }),
   s({ slug: "secret-generator", name: "Secret Key Generator", desc: "256-bit keys as hex, Base64 or Base64URL (for JWT, sessions, APIs)", live: false, opts: [sel("bits", "Size", [["128", "128-bit"], ["256", "256-bit"], ["384", "384-bit"], ["512", "512-bit"]], "256"), sel("as", "Encoding", [["hex", "Hex"], ["b64", "Base64"], ["b64url", "Base64URL"]]), nm("n", "How many", 3, 1, 100)], run: ({ o }) => Array.from({ length: +o.n }, () => { const k = crypto.getRandomValues(new Uint8Array(+o.bits / 8)); return o.as === "hex" ? hex(k) : o.as === "b64" ? b64(k) : b64(k).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }).join("\n") }),
   s({ slug: "random-hex", name: "Random Hex Generator", desc: "Random hex strings of any length", live: false, opts: [nm("bytes", "Bytes", 16, 1, 1024), tog("upper", "Uppercase"), nm("n", "How many", 5, 1, 1000)], run: ({ o }) => Array.from({ length: +o.n }, () => { const h0 = hex(crypto.getRandomValues(new Uint8Array(+o.bytes))); return o.upper ? h0.toUpperCase() : h0; }).join("\n") }),
-  s({ slug: "random-base64", name: "Random Base64 Generator", desc: "Random bytes as Base64", live: false, opts: [nm("bytes", "Bytes", 32, 1, 4096), nm("n", "How many", 5, 1, 1000)], run: ({ o }) => Array.from({ length: +o.n }, () => b64(crypto.getRandomValues(new Uint8Array(+o.bytes)))).join("\n") }),
+  s({ slug: "random-base64", name: "Random Base64 Generator", desc: "Random bytes as Base64, standard or URL-safe", live: false, opts: [nm("bytes", "Bytes", 32, 1, 4096), nm("n", "How many", 5, 1, 1000), tog("url", "URL-safe (- and _ instead of + and /)"), tog("nopad", "No = padding")], run: ({ o }) => Array.from({ length: +o.n }, () => { let v = b64(crypto.getRandomValues(new Uint8Array(+o.bytes))); if (o.url) v = v.replace(/\+/g, "-").replace(/\//g, "_"); if (o.nopad) v = v.replace(/=+$/, ""); return v; }).join("\n") }),
   s({ slug: "pin-generator", name: "PIN Generator", desc: "Random PINs that avoid easy patterns", live: false, opts: [nm("len", "Digits", 4, 3, 12), tog("avoid", "Avoid 1234, 0000 and similar", true), nm("n", "How many", 10, 1, 1000)], run: ({ o }) => Array.from({ length: +o.n }, () => { for (;;) { const p = Array.from({ length: +o.len }, () => rand(10)).join(""); if (!o.avoid || !(/^(\d)\1+$/.test(p) || "01234567890123".includes(p) || "98765432109876".includes(p) || /^(19|20)\d\d$/.test(p))) return p; } }).join("\n") }),
   s({ slug: "exif-viewer", name: "EXIF Viewer", desc: "See exactly what your photos reveal: camera, time, GPS", input: "file", accept: "image/jpeg,image/png,image/webp,.heic", run: async ({ files }) => {
     const x = readExif(await files[0].arrayBuffer());
@@ -197,7 +197,8 @@ export const SECURITY_TOOLS: KitTool[] = [
       const webp = stripWebp(buf);
       if (webp) return { name: f.name, blob: new Blob([webp as BlobPart], { type: "image/webp" }) };
       // Others: redraw, which drops all metadata.
-      const bmp = await createImageBitmap(f);
+      const { decode } = await import("./lib/img");
+      const bmp = await decode(f);
       const c = new OffscreenCanvas(bmp.width, bmp.height);
       c.getContext("2d")!.drawImage(bmp, 0, 0);
       return { name: f.name, blob: await c.convertToBlob({ type: f.type || "image/png", quality: 0.95 }) };
@@ -218,8 +219,9 @@ export const SECURITY_TOOLS: KitTool[] = [
     return { parts: [{ stats: [["Redactions", n]] }, t] };
   } }),
   s({ slug: "jwt-inspect", name: "Token Inspector", desc: "Check a JWT's claims and expiry before using it", input: "text", sample: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMiLCJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3MDAwMDAwMDAsImV4cCI6MTcwMDAwMzYwMH0.sig", run: ({ text }) => {
-    const [h, p] = text.trim().split(".");
-    const dec = (x: string) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(x.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((x.length + 3) % 4)), (c) => c.charCodeAt(0))));
+    const [h, p] = text.trim().replace(/^Bearer\s+/i, "").split(".");
+    if (!h || !p) return { error: "A JWT has three parts separated by dots (xxxxx.yyyyy.zzzzz)." };
+    const dec = (x: string) => { try { return JSON.parse(new TextDecoder().decode(fromB64url(x))); } catch { throw new Error("That isn't a JWT: its header and claims should be Base64url-encoded JSON (they start eyJ…)."); } };
     const header = dec(h), pay = dec(p);
     const now = Date.now() / 1000;
     const warn: string[] = [];
@@ -243,10 +245,23 @@ export const SECURITY_TOOLS: KitTool[] = [
     }
     return { table: { head: ["File", "Algorithm", "Hash", "Match"], rows } };
   } }),
-  s({ slug: "encrypt-file", name: "Encrypt File", desc: "Lock any file with a password (AES-256-GCM), in your browser", input: "files", live: false, opts: [{ key: "pass", label: "Password", type: "text", default: "" }], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: `${f.name}.nopload`, blob: await encryptFile(f, String(o.pass), (p) => progress((i + p) / files.length)) }); progress(++i / files.length); } return { files: out, zip: "encrypted.zip", note: "Keep the password safe: without it the file can't be opened." }; } }),
-  s({ slug: "decrypt-file", name: "Decrypt File", desc: "Open a .nopload file with its password", input: "files", accept: ".nopload", live: false, opts: [{ key: "pass", label: "Password", type: "text", default: "" }], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: f.name.replace(/\.nopload$/, ""), blob: await decryptFile(f, String(o.pass), (p) => progress((i + p) / files.length)) }); i++; } return { files: out, zip: "decrypted.zip" }; } }),
-  s({ slug: "encrypt-text", name: "Encrypt Text", desc: "Turn a message into password-protected text you can paste anywhere", input: "text", live: false, sample: "Meet at the café at 6.", opts: [{ key: "pass", label: "Password", type: "text", default: "" }], run: async ({ text, o }) => b64(await encrypt(utf8(text), String(o.pass))) }),
-  s({ slug: "decrypt-text", name: "Decrypt Text", desc: "Read text made with Encrypt Text, using its password", input: "text", live: false, sample: "", opts: [{ key: "pass", label: "Password", type: "text", default: "" }], run: async ({ text, o }) => new TextDecoder().decode(await decrypt(Uint8Array.from(atob(text.trim()), (c) => c.charCodeAt(0)), String(o.pass))) }),
+  s({ slug: "encrypt-file", name: "Encrypt File", desc: "Lock any file with a password (AES-256-GCM), in your browser", input: "files", live: false, opts: [pw("pass")], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: `${f.name}.nopload`, blob: await encryptFile(f, String(o.pass), (p) => progress((i + p) / files.length)) }); progress(++i / files.length); } return { files: out, zip: "encrypted.zip", note: "Keep the password safe: without it the file can't be opened." }; } }),
+  s({ slug: "decrypt-file", name: "Decrypt File", desc: "Open a .nopload file with its password", input: "files", accept: ".nopload", live: false, opts: [pw("pass")], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: f.name.replace(/\.nopload$/, ""), blob: await decryptFile(f, String(o.pass), (p) => progress((i + p) / files.length)) }); i++; } return { files: out, zip: "decrypted.zip" }; } }),
+  s({ slug: "encrypt-text", name: "Encrypt Text", desc: "Turn a message into password-protected text (AES-256-GCM) you can paste anywhere", input: "text", live: false, actionLabel: "Encrypt", sample: "Meet at the café at 6.", opts: [pw("pass"), pw("pass2", "Password again"), sel("as", "Output", [["b64", "Base64 (one line)"], ["url", "URL-safe (for links)"], ["block", "Block with header (for email)"]])], run: async ({ text, o }) => {
+    if (!String(o.pass)) return { error: "Choose a password." };
+    if (String(o.pass2) && o.pass2 !== o.pass) return { error: "The two passwords don't match." };
+    if (!text) return { error: "Type the message to encrypt." };
+    const raw = b64(await encrypt(utf8(text), String(o.pass)));
+    const out = o.as === "url" ? raw.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") : o.as === "block" ? `-----BEGIN NOPLOAD MESSAGE-----\n${raw.replace(/(.{64})/g, "$1\n").trim()}\n-----END NOPLOAD MESSAGE-----` : raw;
+    return { parts: [{ text: out, name: "message.txt" }, { stats: [["Cipher", "AES-256-GCM, key from PBKDF2-SHA-256"], ["Password strength", String(o.pass).length >= 14 ? "Long ✓" : `Short (${String(o.pass).length} characters): 14 or more is safer`]] }] };
+  } }),
+  s({ slug: "decrypt-text", name: "Decrypt Text", desc: "Read text made with Encrypt Text, using its password (Base64, URL-safe or block form)", input: "text", live: false, actionLabel: "Decrypt", sample: "", opts: [pw("pass")], run: async ({ text, o }) => {
+    const body = text.replace(/-----(BEGIN|END) NOPLOAD MESSAGE-----/g, "").replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
+    if (!body) return { error: "Paste the encrypted text first." };
+    if (!String(o.pass)) return { error: "Enter the password." };
+    let bytes0: Uint8Array; try { bytes0 = Uint8Array.from(atob(body + "===".slice((body.length + 3) % 4)), (c) => c.charCodeAt(0)); } catch { return { error: "That isn't text made by Encrypt Text: it should be Base64 letters and digits." }; }
+    return new TextDecoder().decode(await decrypt(bytes0, String(o.pass)));
+  } }),
   s({ slug: "totp-generator", name: "TOTP Code Generator", desc: "Two-factor codes from a secret, plus a setup QR code", opts: [tx("secret", "Secret (Base32)", "JBSWY3DPEHPK3PXP"), tx("label", "Account", "you@example.com"), tx("issuer", "Issuer", "Nopload"), own(sel("digits", "Digits", ["6", "8"]), { kind: "number", min: 4, max: 10, default: "7" }), own(sel("period", "Period", [["30", "30 seconds"], ["60", "60 seconds"]]), { kind: "number", min: 5, max: 3600, unit: "s", default: "45" }), sel("algo", "Algorithm", [["SHA-1", "SHA-1 (most apps)"], ["SHA-256", "SHA-256"], ["SHA-512", "SHA-512"]])], run: async ({ o }) => {
     const step = +o.period, dg = +o.digits, a = o.algo as "SHA-1";
     const now = Date.now();
@@ -254,7 +269,11 @@ export const SECURITY_TOOLS: KitTool[] = [
     const uri = `otpauth://totp/${encodeURIComponent(`${o.issuer}:${o.label}`)}?secret=${String(o.secret).replace(/\s/g, "").toUpperCase()}&issuer=${encodeURIComponent(String(o.issuer))}&digits=${dg}&period=${step}&algorithm=${a.replace("-", "")}`;
     return { parts: [{ stats: [["Current code", await totp(String(o.secret), step, dg, a, now)], ["Valid for", `${left} s`], ["Next code", await totp(String(o.secret), step, dg, a, now + step * 1000)], ["Previous code", await totp(String(o.secret), step, dg, a, now - step * 1000)]], note: "Change any field to refresh. Codes use this device's clock." }, { svg: qrSvg(uri, { scale: 6 }), name: "totp-setup.svg" }, uri] };
   } }),
-  s({ slug: "totp-secret-generator", name: "2FA Secret Generator", desc: "A fresh random Base32 secret for TOTP apps", live: false, opts: [sel("bits", "Size", [["160", "160-bit (standard)"], ["256", "256-bit"]])], run: ({ o }) => base32(crypto.getRandomValues(new Uint8Array(+o.bits / 8))).replace(/=+$/, "") }),
+  s({ slug: "totp-secret-generator", name: "2FA Secret Generator", desc: "A fresh random Base32 secret for TOTP apps, with the setup link and QR code", live: false, actionLabel: "Make a secret", opts: [sel("bits", "Size", [["160", "160-bit (standard)"], ["256", "256-bit"]]), tx("label", "Account", "you@example.com"), tx("issuer", "Issuer", "My App"), tog("group", "Show in groups of 4 (easier to type)", true)], run: ({ o }) => {
+    const sec = base32(crypto.getRandomValues(new Uint8Array(+o.bits / 8))).replace(/=+$/, "");
+    const uri = `otpauth://totp/${encodeURIComponent(String(o.issuer))}:${encodeURIComponent(String(o.label))}?secret=${sec}&issuer=${encodeURIComponent(String(o.issuer))}&algorithm=SHA1&digits=6&period=30`;
+    return { parts: [{ text: o.group ? sec.replace(/(.{4})(?=.)/g, "$1 ") : sec, name: "secret.txt" }, { svg: qrSvg(uri, { scale: 6 }), name: "2fa-setup.svg" }, { text: uri }] };
+  } }),
   s({ slug: "key-pair-generator", name: "Key Pair Generator", desc: "ECDSA, Ed25519 or RSA key pairs as PEM", live: false, opts: [sel("kind", "Type", [["p256", "ECDSA P-256"], ["p384", "ECDSA P-384"], ["ed25519", "Ed25519"], ["rsa2048", "RSA 2048"], ["rsa4096", "RSA 4096"]])], run: async ({ o }) => {
     const k = String(o.kind);
     const alg = k.startsWith("p") ? { name: "ECDSA", namedCurve: k === "p256" ? "P-256" : "P-384" } : k === "ed25519" ? { name: "Ed25519" } : { name: "RSASSA-PKCS1-v1_5", modulusLength: +k.slice(3), publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" };
