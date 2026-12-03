@@ -22,7 +22,7 @@ import { LandingPage, landingText } from "@/components/LandingPage";
 import { Words } from "@/components/Motion";
 import { Wash } from "@/components/Decor";
 import { Sparkle } from "@/components/Studio";
-import { KIT, FAMILIES, kitBySlug, familyBySlug } from "@/lib/kit";
+import { KIT, FAMILIES, kitBySlug, familyBySlug, kitOf } from "@/lib/kit";
 import { KitToolPage, FamilyPage } from "@/components/kit/KitPages";
 
 // Tools and intent pages at their slugs in each language; the old English
@@ -66,7 +66,8 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/[slug]">):
   const { en, tool, intent, landing, info, kit, family } = pageOf(lang, slug);
   if (kit || family) {
     const title = kit ? `${kit.name}: free, private, no upload` : `${family!.name} tools: free, in your browser`;
-    const description = kit ? `${kit.desc}. Runs in your browser; nothing is uploaded.` : family!.blurb;
+    // A family's blurb alone is too short for a search snippet; the count and the promise fill it out.
+    const description = kit ? `${kit.desc}. Runs in your browser; nothing is uploaded.` : `${family!.blurb} ${kitOf(family!.id).length} free tools that run in your browser; nothing is uploaded.`;
     const images = [{ url: "/og/home.png", ...OG_SIZE }];
     return { title, description, alternates: { canonical: `/en/${en}` }, openGraph: { title, description, url: `/en/${en}`, images }, twitter: { card: "summary_large_image", title, description, images } };
   }

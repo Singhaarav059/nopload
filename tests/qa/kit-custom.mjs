@@ -10,6 +10,9 @@
 import { readFileSync, mkdirSync, copyFileSync } from "node:fs";
 import { join } from "node:path";
 import { arg, base, engines, ensureServer, launch, recorder, must, RESULTS } from "./lib/common.mjs";
+// WebKit reports a fetch cut short by the next navigation (a service-worker
+// update check, a route prefetch) as an "access control" error; not a page bug.
+const CANCELLED = /due to access control checks/;
 import { makeFixtures, FX } from "./fixtures.mjs";
 
 const only = arg("only") ? new RegExp(arg("only")) : null;
@@ -57,7 +60,7 @@ for (const engine of engines()) {
     await R.test(engine, name, async () => {
       const page = await ctx.newPage();
       const errors = [];
-      page.on("pageerror", (e) => errors.push(e.message.slice(0, 200)));
+      page.on("pageerror", (e) => !CANCELLED.test(e.message) && errors.push(e.message.slice(0, 200)));
       try {
         const v = await fn(page);
         if (errors.length) return { ok: "warn", detail: `${typeof v === "string" ? v + "; " : ""}page error: ${errors[0]}` };

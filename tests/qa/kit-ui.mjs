@@ -11,10 +11,16 @@
 // drives them). Results: tests/qa/.results/kit-ui-<browser>.json.
 import { join } from "node:path";
 import { arg, base, engines, ensureServer, launch, recorder } from "./lib/common.mjs";
+// WebKit reports a fetch cut short by the next navigation (a service-worker
+// update check, a route prefetch) as an "access control" error; not a page bug.
+const CANCELLED = /due to access control checks/;
 import { makeFixtures, FX } from "./fixtures.mjs";
 import { defaultFiles } from "./lib/kitplan.mjs";
 import { kitForNode } from "./lib/bundle.mjs";
 
+// Defaults that can't run by design: a password to type, a sample that is broken
+// on purpose to show the validator, a start time past the 2-second test clip.
+const NEEDS_INPUT = /^(encrypt-file|encrypt-text|decrypt-text|xml-validator|json-validator|ringtone-maker)$/;
 const only = arg("only") ? new RegExp(arg("only")) : null;
 await makeFixtures();
 const server = await ensureServer();
@@ -25,12 +31,14 @@ for (const engine of engines()) {
   const browser = await launch(engine);
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const foreign = [];
-  await ctx.route((u) => u.origin !== new URL(base).origin && !/^(blob|data):$/.test(u.protocol), (r) => { foreign.push(r.request().url()); return r.abort(); });
+  // Only web requests count: chrome:// and chrome-extension:// are Chromium's own
+  // PDF viewer drawing a PDF result, not the page reaching out.
+  await ctx.route((u) => /^https?:$/.test(u.protocol) && u.origin !== new URL(base).origin, (r) => { foreign.push(r.request().url()); return r.abort(); });
   for (const t of KIT.filter((t) => !only || only.test(t.slug))) {
     await R.test(engine, t.slug, async () => {
       const page = await ctx.newPage();
       const errors = [], consoleErr = [];
-      page.on("pageerror", (e) => errors.push(e.message.slice(0, 160)));
+      page.on("pageerror", (e) => !CANCELLED.test(e.message) && errors.push(e.message.slice(0, 160)));
       page.on("console", (m) => { if (m.type() === "error" && !/favicon|Failed to load resource: the server responded with a status of 404/.test(m.text())) consoleErr.push(m.text().slice(0, 160)); });
       foreign.length = 0;
       try {
@@ -75,7 +83,8 @@ for (const engine of engines()) {
         const csp = (await page.evaluate(() => window.__csp ?? [])).filter((x) => !/^(chrome|chrome-extension):/.test(x));
         if (errors.length) throw new Error("page error: " + errors[0]);
         if (foreign.length || csp.length) throw new Error("egress/CSP: " + [...foreign, ...csp].slice(0, 2).join(" "));
-        if (res.kind === "alert") return { ok: "warn", detail: `alert: ${res.text}` };
+        // A clear message is the right default for tools that need input first.
+        if (res.kind === "alert") return { ok: NEEDS_INPUT.test(t.slug) ? true : "warn", detail: `alert: ${res.text}` };
         if (res.broken) throw new Error(`${res.broken} broken image(s) in result`);
         if (consoleErr.length) return { ok: "warn", detail: `${res.kind}; console error: ${consoleErr[0]}` };
         return `${res.kind} ${res.len ? res.len + " chars" : ""}`;

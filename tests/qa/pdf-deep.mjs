@@ -130,7 +130,8 @@ async function optionVariants(ctx, fx, slug, files, prepare) {
       const scope = document.querySelector("main aside.card");
       scope.querySelectorAll("[role=radiogroup]").forEach((g, gi) => g.querySelectorAll("[role=radio]").forEach((r, ri) => { if (r.getAttribute("aria-checked") !== "true") v.push({ type: "radio", gi, ri, name: `radio ${gi}: ${(r.innerText || r.getAttribute("aria-label") || ri).toString().trim().slice(0, 30)}` }); }));
       scope.querySelectorAll("select").forEach((s) => [...s.options].forEach((o) => { if (!o.selected && !o.disabled) v.push({ type: "select", id: s.id, value: o.value, name: `${s.id.replace(/^.*-/, "")} = ${o.text.slice(0, 30)}` }); }));
-      scope.querySelectorAll("input[type=checkbox]").forEach((c) => v.push({ type: "check", id: c.id, name: `${c.id.replace(/^.*-/, "")} ${c.checked ? "off" : "on"}` }));
+      // By position: some checkboxes (the OCR language list) have no id.
+      scope.querySelectorAll("input[type=checkbox]").forEach((c, ci) => v.push({ type: "check", ci, on: !c.checked, name: `${c.id ? c.id.replace(/^.*-/, "") : (c.closest("label")?.innerText.trim().slice(0, 24) || `checkbox ${ci}`)} ${c.checked ? "off" : "on"}` }));
       scope.querySelectorAll("input[type=number]").forEach((n) => { for (const x of ["0", "-5", "99999", n.min, n.max].filter((x, i, a) => x !== "" && a.indexOf(x) === i)) v.push({ type: "fill", id: n.id, value: x, name: `${n.id.replace(/^.*-/, "")} = ${x}` }); });
       scope.querySelectorAll("input[type=text]").forEach((n) => { for (const x of ["", "zz!!", "99-1", "Ünïcødé ✓ مرحبا 中文"]) v.push({ type: "fill", id: n.id, value: x, name: `${n.id.replace(/^.*-/, "")} = "${x}"` }); });
       scope.querySelectorAll("input[type=range]").forEach((n) => { for (const x of [n.min, n.max]) v.push({ type: "range", id: n.id, value: x, name: `${n.id.replace(/^.*-/, "")} = ${x}` }); });
@@ -144,7 +145,7 @@ const apply = (v) => async (page) => {
   const scope = page.locator("main aside.card");
   if (v.type === "radio") await scope.locator("[role=radiogroup]").nth(v.gi).locator("[role=radio]").nth(v.ri).click();
   else if (v.type === "select") await page.locator(`[id="${v.id}"]`).selectOption(v.value);
-  else if (v.type === "check") await page.locator(`label[for="${v.id}"]`).first().click().catch(() => page.locator(`[id="${v.id}"]`).click({ force: true }));
+  else if (v.type === "check") await scope.locator("input[type=checkbox]").nth(v.ci).setChecked(v.on, { force: true });
   else if (v.type === "fill") await page.locator(`[id="${v.id}"]`).fill(v.value);
   else if (v.type === "range") await page.locator(`[id="${v.id}"]`).evaluate((el, x) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(el, x); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }, v.value);
   await page.waitForTimeout(150);

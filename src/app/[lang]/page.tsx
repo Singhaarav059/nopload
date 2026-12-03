@@ -87,8 +87,9 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         <ToolGrid />
       </div>
 
-      {/* Beyond PDF: the everyday kit (src/lib/kit), just as private. */}
-      <section id="kit" aria-labelledby="kit-title" className="mt-28 scroll-mt-20">
+      {/* Beyond PDF: the everyday kit (src/lib/kit), just as private. The kit is
+          in English only, so the section says so to screen readers. */}
+      <section id="kit" aria-labelledby="kit-title" lang={lang === "en" ? undefined : "en"} className="mt-28 scroll-mt-20">
         <div className="max-w-[680px]">
           <p className="reveal eyebrow">Beyond PDF</p>
           <h2 id="kit-title" className="reveal display mt-3 text-[2rem] sm:text-[2.75rem]">{KIT.length} more tools, same promise</h2>

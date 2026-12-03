@@ -8,6 +8,9 @@ import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import { arg, base, engines, ensureServer, launch, recorder, must, root } from "./lib/common.mjs";
+// WebKit reports a fetch cut short by the next navigation (a service-worker
+// update check, a route prefetch) as an "access control" error; not a page bug.
+const CANCELLED = /due to access control checks/;
 import { dict } from "../e2e/kit.mjs";
 
 const only = arg("only") ? new RegExp(arg("only")) : null;
@@ -30,6 +33,9 @@ const overflow = (page) => page.evaluate(() => {
   return { scroll: document.documentElement.scrollWidth, client: w, offenders: wide.slice(0, 3).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).split(" ").slice(0, 2).join(".")} ${Math.round(e.getBoundingClientRect().right)}`) };
 });
 async function axe(page, tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]) {
+  // Scroll-driven reveals (animation-timeline: view()) fade text by scroll
+  // position, which axe reads as low contrast; reduced motion turns them off.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addScriptTag({ content: axeSrc });
   return page.evaluate(async (tags) => {
     // Scroll-driven reveal animations leave text half-faded until it has been on screen.
@@ -51,7 +57,7 @@ for (const engine of engines()) {
       await ctx.route((u) => /^https?:$/.test(u.protocol) && u.origin !== new URL(base).origin, (r) => { foreign.push(r.request().url()); return r.abort(); });
       const page = await ctx.newPage();
       const errors = [];
-      page.on("pageerror", (e) => errors.push(e.message.slice(0, 160)));
+      page.on("pageerror", (e) => !CANCELLED.test(e.message) && errors.push(e.message.slice(0, 160)));
       try {
         const v = await fn(page, ctx);
         if (foreign.length) return { ok: false, detail: `request left the site: ${foreign[0]}` };
@@ -92,8 +98,14 @@ for (const engine of engines()) {
       must(attrs.title && attrs.h1, "no title or h1");
       // English left on a non-English homepage (the kit section is English by design).
       if (lang !== "en") {
-        const english = await page.evaluate(() => /Drop anything|Search \d+ tools|Everything else|Recently opened/.test(document.body.innerText));
-        if (english) notes.push("English kit section on this homepage");
+        // English text outside an element marked lang="en" is a finding (WCAG 3.1.2).
+        const english = await page.evaluate(() => {
+          const kit = document.getElementById("kit");
+          const marked = kit?.closest("[lang]")?.getAttribute("lang") === "en";
+          const text = document.body.innerText.replace(marked ? kit.innerText : "", "");
+          return /Drop anything|Search \d+ tools|Everything else|Recently opened|more tools, same promise/.test(text);
+        });
+        if (english) notes.push("English text on this homepage not marked lang=en");
       }
       const href = await toolHref(page, lang);
       must(href, "no merge tool link on the homepage");
