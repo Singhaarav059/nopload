@@ -1,17 +1,20 @@
 // Chat with a PDF. The document is read page by page (its text layer, after
-// auto-OCR of pages that are pictures of text), cut into chunks (./chunk.ts) and
-// indexed (./retrieve.ts). A question finds its chunks; then either
-//  - light: the sentences that answer it best are shown, each with its page, or
-//  - a language model on this device writes the answer from those chunks,
-//    citing them, and the citations become pages (./cite.ts).
-// Nothing leaves the device: the models run here (./engine.ts).
+// auto-OCR of pages that are pictures of text), tidied and cut into chunks
+// that keep each row whole (./chunk.ts), and indexed (./retrieve.ts). A
+// question finds its chunks (many more, across the whole document, when it
+// asks for the biggest, a total or a list); then the server AI (./cloud.ts)
+// writes the answer from them, citing pages (./cite.ts). Only the question,
+// the passages found for it and the earlier turns are sent, never the file.
+// The passages themselves are never the answer.
 
 import { closePdf, openPdf, type Progress } from "../pdf/common";
 import { documentLayout, type PageLayout } from "../pdf/layout";
 import { blocks, bodySizeOf, type Line } from "../pdf/text";
-import { chunkPages, type Chunk, type PageText } from "./chunk";
-import { answerSentences, attribute, citations, extractiveAnswer, numberSources, type Answer } from "./cite";
-import { cosine, search, type Hit } from "./retrieve";
+import { chunkPages, cleanText, type Chunk, type PageText } from "./chunk";
+import { attribute, citations, numberSources, type Answer } from "./cite";
+import { cloudText, type Provider } from "./cloud";
+import { blocksOf } from "./format";
+import { isAggregate, isOverview, missingTerms, search, type Hit } from "./retrieve";
 
 export type { Answer, Part } from "./cite";
 export type { PageText } from "./chunk";
@@ -42,7 +45,7 @@ export async function readPages(file: File, progress?: Progress): Promise<PageTe
             }
           }
       out.push(...layout.footer.map((l) => l.text.trim()));
-      return { page: i + 1, text: out.filter(Boolean).join("\n") };
+      return { page: i + 1, text: cleanText(out.filter(Boolean).join("\n")) };
     });
   } finally {
     await closePdf(doc);
@@ -73,76 +76,109 @@ export async function readDocument(file: File, o: { ocr?: string; ocrLang?: stri
   return { pages, note };
 }
 
-// Embeds texts with the light model: one unit-length vector each.
-export type Embed = (texts: string[]) => Promise<number[][]>;
+export type DocIndex = { pages: PageText[]; chunks: Chunk[] };
 
-export type DocIndex = { pages: PageText[]; chunks: Chunk[]; vectors?: number[][] };
-
-export async function buildIndex(pages: PageText[], embed?: Embed): Promise<DocIndex> {
-  const chunks = chunkPages(pages);
-  return { pages, chunks, vectors: embed && chunks.length ? await embed(chunks.map((c) => c.text)) : undefined };
+export function buildIndex(pages: PageText[]): DocIndex {
+  return { pages, chunks: chunkPages(pages) };
 }
 
-async function find(index: DocIndex, question: string, k: number, embed?: Embed): Promise<Hit[]> {
-  const vectors = index.vectors && embed ? { query: (await embed([question]))[0], chunks: index.vectors } : undefined;
-  return search(index.chunks, question, { k, vectors });
-}
+// Has an amount or a number worth comparing in it.
+const NUMBERED = /\d/;
 
-// Light: the document's own sentences that answer the question, each citing its page.
-export async function askLight(input: PageText[] | DocIndex, question: string, embed?: Embed): Promise<Answer> {
-  const index = Array.isArray(input) ? await buildIndex(input, embed) : input;
-  const hits = await find(index, question, 4, embed);
-  let similar: number[] | undefined;
-  if (embed && index.vectors) {
-    const list = answerSentences(hits);
-    if (list.length) {
-      const [q, ...vs] = await embed([question, ...list]);
-      similar = vs.map((v) => cosine(q, v));
+// The chunks to answer from, in document order. A question looking across
+// the whole document ("the biggest payment", "the total", "list all") gets
+// at least `wide` of the best chunks, then, while `budget` characters allow,
+// the rest of the chunks with numbers in them, so a maximum or a sum is
+// taken over all of them and not just the few that sound most like the question.
+function find(index: DocIndex, question: string, o: { k: number; wide: number; budget: number }): Hit[] {
+  if (isOverview(question)) return overview(index, o.budget);
+  const wide = isAggregate(question);
+  const hits = search(index.chunks, question, { k: wide ? Math.max(o.k, o.wide) : o.k });
+  if (wide) {
+    let used = hits.reduce((n, h) => n + h.chunk.text.length, 0);
+    const taken = new Set(hits.map((h) => h.chunk.id));
+    for (const chunk of index.chunks) {
+      if (taken.has(chunk.id) || !NUMBERED.test(chunk.text) || used + chunk.text.length > o.budget) continue;
+      hits.push({ chunk, score: 0 });
+      taken.add(chunk.id);
+      used += chunk.text.length;
     }
   }
-  const sentences = extractiveAnswer(question, hits, { similar });
-  return { parts: sentences.map((s) => ({ text: s.text, pages: [s.page] })), pages: [...new Set(sentences.map((s) => s.page))] };
+  // Nothing matches: the opening and a little of every page, so the AI can
+  // say what isn't there rather than getting no excerpts at all.
+  if (!hits.length) return overview(index, 6000);
+  return hits.sort((a, b) => a.chunk.id - b.chunk.id);
 }
 
-export type Message = { role: "system" | "user" | "assistant"; content: string };
-// Streams the model's reply; `onText` gets the text so far.
-export type Generate = (messages: Message[], o: { maxNewTokens: number; onText?: (text: string) => void; signal?: AbortSignal }) => Promise<string>;
+// "What is this about?", "Summarise it": the opening of the document (its
+// title, introduction, contents), then the first chunk of every page, then
+// the rest in turn across the pages, while `budget` characters allow.
+function overview(index: DocIndex, budget: number): Hit[] {
+  const byPage = new Map<number, Chunk[]>();
+  for (const c of index.chunks) byPage.set(c.page, [...(byPage.get(c.page) ?? []), c]);
+  const order: Chunk[] = [...(byPage.get(index.chunks[0]?.page) ?? []).slice(0, 4)];
+  for (let round = 0; order.length < index.chunks.length; round++) {
+    let any = false;
+    for (const list of byPage.values())
+      if (list[round]) {
+        any = true;
+        order.push(list[round]);
+      }
+    if (!any) break;
+  }
+  const hits: Hit[] = [];
+  const taken = new Set<number>();
+  let used = 0;
+  for (const chunk of order) {
+    if (taken.has(chunk.id) || used + chunk.text.length > budget) continue;
+    hits.push({ chunk, score: 0 });
+    taken.add(chunk.id);
+    used += chunk.text.length;
+  }
+  return hits.sort((a, b) => a.chunk.id - b.chunk.id);
+}
 
-// The instructions. English: the small models follow English instructions
-// best, and are told to answer in the question's language.
-export const SYSTEM =
-  "You answer questions about a document using only the numbered sources from it. " +
-  "Cite every fact with its source number in square brackets, like [1] or [2][3]. " +
-  "If the sources don't contain the answer, say you couldn't find it in the document. " +
-  "Answer briefly, in the language of the question.";
-
-// With a model: the answer written from the best chunks, with its citations
-// as pages. Earlier turns (questions and answers, without their sources)
-// come along so follow-up questions make sense. The large model (a 32k
-// context) sees eight sources and the last four turns, the small one four and
-// two; on a GPU an answer may run to 768 new tokens, on the CPU 320.
-export async function askModel(
-  index: DocIndex,
-  question: string,
-  o: { generate: Generate; embed?: Embed; history?: Message[]; onPartial?: (a: Answer) => void; signal?: AbortSignal; k?: number; large?: boolean; gpu?: boolean },
-): Promise<Answer> {
-  const hits = await find(index, question, o.k ?? (o.large ? 8 : 4), o.embed);
+// The excerpts for the prompt, with a note naming any of the question's
+// distinctive words that appear nowhere in the document, so the model says
+// it couldn't find them rather than answering from whatever came closest.
+function excerpts(index: DocIndex, question: string, hits: Hit[]) {
   const { sources, context } = numberSources(hits);
-  const messages: Message[] = [
-    { role: "system", content: SYSTEM },
-    ...(o.history ?? []).slice(o.large ? -8 : -4),
-    { role: "user", content: `Sources:\n${context}\n\nQuestion: ${question}` },
-  ];
-  const text = await o.generate(messages, {
-    maxNewTokens: o.gpu ? 768 : 320,
-    signal: o.signal,
-    onText: o.onPartial && ((t) => o.onPartial!(citations(t, sources))),
-  });
-  const answer = citations(text, sources);
-  // No markers: cite the sources the answer's words come from.
-  if (!answer.pages.length && answer.parts.length) {
+  const missing = missingTerms(index.chunks, question);
+  const note = missing.length ? `Note: ${missing.map((m) => `"${m}"`).join(", ")} ${missing.length > 1 ? "appear" : "appears"} nowhere in the document.\n\n` : "";
+  return { sources, context: note + context };
+}
+
+export type Message = { role: "user" | "assistant"; content: string };
+
+function cited(text: string, sources: ReturnType<typeof numberSources>["sources"], final = true): Answer {
+  const answer = { ...citations(text, sources), blocks: blocksOf(text, sources), text };
+  // No markers: cite the sources the answer's words come from, at its end.
+  if (final && !answer.pages.length && answer.parts.length) {
     const pages = attribute(text, sources);
-    if (pages.length) return { parts: [{ text: answer.parts.map((p) => p.text).join(" "), pages }], pages };
+    if (pages.length) {
+      answer.blocks.push({ kind: "p", parts: [{ text: "", pages }] });
+      return { ...answer, parts: [{ text: answer.parts.map((p) => p.text).join(" "), pages }], pages };
+    }
   }
   return answer;
+}
+
+// The answer, written by the server AI (functions/api/ai.ts says which model)
+// from the best chunks, with its citations as pages. Earlier turns
+// (questions and answers, without their sources) come along so follow-up
+// questions make sense. Throws CloudUnavailable when it can't answer.
+export async function askCloud(
+  index: DocIndex,
+  question: string,
+  o: { history?: Message[]; onPartial?: (a: Answer) => void; signal?: AbortSignal },
+): Promise<Answer & { provider: Provider }> {
+  // 10 chunks, or for a question across the document 15 and then every
+  // chunk with numbers that fits (the endpoint takes 24,000 characters).
+  const hits = find(index, question, { k: 10, wide: 15, budget: 21_000 });
+  const { sources, context } = excerpts(index, question, hits);
+  const { text, provider } = await cloudText(
+    { task: "chat", sources: context, question, history: (o.history ?? []).slice(-4) },
+    { signal: o.signal, onText: o.onPartial && ((t) => o.onPartial!(cited(t, sources, false))) },
+  );
+  return { ...cited(text, sources), provider };
 }

@@ -1,16 +1,22 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { Search, Server, X } from "lucide-react";
+import { IntentLink } from "./IntentLink";
+import { useEffect, useRef, useState, ViewTransition } from "react";
+import { ArrowUpRight, Cloud, Search, Server, X } from "lucide-react";
 import { ToolIcon } from "./ToolIcon";
 import { CategoryBadge } from "./Studio";
+import { Mascot } from "./Logo";
 import { useI18n } from "./I18n";
-import { CATEGORIES, TOOLS, descKey, type CategoryId } from "@/lib/tools";
+import { CATEGORIES, RANK, TOOLS, byRank, descKey, type CategoryId, type Tool, type ToolId } from "@/lib/tools";
 import { textMatcher } from "@/lib/kit/search";
 
-// The tools by family, each in its own colour, with a search field and
-// family chips that stay at the top while the list scrolls.
+// The eight shown first, large.
+const TOP = new Set<ToolId>(RANK.slice(0, 8));
+
+// The tools: the most used first, as large cards, then every family in its
+// own colour as a compact panel, its tools by how much they're used. A search
+// or a family chip shows the matching tools as cards instead. The search
+// field and the chips stay at the top while the list scrolls.
 export function ToolGrid() {
   const { t, href } = useI18n();
   const [q, setQ] = useState("");
@@ -44,7 +50,7 @@ export function ToolGrid() {
     const match = textMatcher(needle);
     return CATEGORIES.map((c) => ({
       id: c.id,
-      tools: TOOLS.filter((tool) => {
+      tools: byRank(TOOLS).filter((tool) => {
         if (tool.category !== c.id) return false;
         if (!needle) return true;
         return match(`${t(`tool.${tool.id}.name`)} ${t(descKey(tool))} ${tool.slug.replace(/-/g, " ")} ${tool.id} ${tool.accept.join(" ")}`);
@@ -54,12 +60,14 @@ export function ToolGrid() {
 
   return (
     <section ref={top} id="tools" aria-labelledby="tools-title" className="scroll-mt-20">
-      <div className="max-w-[640px]">
+      <div data-web-only className="max-w-[640px]">
         <h2 id="tools-title" className="reveal display text-[2rem] sm:text-[2.75rem]">{t("home.toolsTitle")}</h2>
         <p className="reveal mt-4 text-pretty text-[16px] leading-relaxed text-muted">{t("home.toolsBody")}</p>
       </div>
-      <div className="sticky top-16 z-20 -mx-4 mt-8 bg-[color-mix(in_oklab,var(--bg)_86%,transparent)] px-4 py-3 backdrop-blur-[14px] sm:-mx-6 sm:px-6">
-        <label className="relative block">
+      <div data-sticky-bar className="sticky top-16 z-20 -mx-4 mt-8 border-b border-line/60 bg-[color-mix(in_oklab,var(--bg)_86%,transparent)] px-4 py-3 backdrop-blur-[14px] sm:-mx-6 sm:px-6">
+        {/* The mascot peeks over the search box. */}
+        <Mascot peek size={58} className="search-peek" />
+        <label className="relative z-[1] block">
           <span className="sr-only">{t("home.searchPlaceholder")}</span>
           <Search size={18} strokeWidth={1.75} className="pointer-events-none absolute start-5 top-1/2 -translate-y-1/2 text-muted" />
           <input
@@ -68,10 +76,10 @@ export function ToolGrid() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={t("home.searchPlaceholder")}
-            className="field h-14 rounded-full ps-12 pe-12 text-[16px] shadow-card [&::-webkit-search-cancel-button]:hidden"
+            className="field search-field h-14 rounded-full ps-12 pe-12 text-[16px] [&::-webkit-search-cancel-button]:hidden"
           />
           {!q && (
-            <kbd aria-hidden className="pointer-events-none absolute end-4 top-1/2 hidden h-7 min-w-7 -translate-y-1/2 place-items-center rounded-lg border border-line bg-surface-2 px-1.5 font-mono text-[12px] text-muted sm:grid">/</kbd>
+            <kbd aria-hidden className="pointer-events-none absolute end-4 top-1/2 hidden h-7 min-w-7 -translate-y-1/2 place-items-center rounded-lg border border-line bg-surface-2 px-1.5 font-mono text-[12px] text-muted sm:grid pointer-coarse:hidden">/</kbd>
           )}
           {q && (
             <button
@@ -93,7 +101,7 @@ export function ToolGrid() {
               aria-pressed={cat === id}
               data-cat={id === "all" ? undefined : id}
               onClick={() => choose(id)}
-              className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-[13px] font-medium text-ink-2 transition-[background-color,border-color,color,scale] duration-300 ease-(--ease-spring) hover:border-line-strong hover:text-ink active:scale-95 aria-pressed:border-transparent aria-pressed:bg-(--tint) aria-pressed:text-(--tint-ink) [&:not([data-cat])]:aria-pressed:bg-ink [&:not([data-cat])]:aria-pressed:text-bg"
+              className="pill-tab"
             >
               {id !== "all" && <span aria-hidden className="h-2 w-2 rounded-full bg-(--tint-ink)" />}
               {id === "all" ? t("home.filterAll") : t(`cat.${id}`)}
@@ -102,7 +110,9 @@ export function ToolGrid() {
         </div>
       </div>
 
-      {sections.length === 0 ? (
+      {!q.trim() && cat === "all" ? (
+        <Browse />
+      ) : sections.length === 0 ? (
         <div className="rise flex flex-col items-center py-24 text-center">
           <p className="text-[1.4rem] font-medium tracking-[-0.02em] text-muted">{t("home.noResults")}</p>
         </div>
@@ -112,7 +122,7 @@ export function ToolGrid() {
             key={s.id}
             data-cat={s.id}
             aria-labelledby={`cat-${s.id}`}
-            className="pt-12"
+            className="tool-family pt-12"
           >
             <header className="reveal mb-5 flex items-center gap-4">
               <CategoryBadge id={s.id} size={52} />
@@ -122,26 +132,30 @@ export function ToolGrid() {
               </div>
               <span className="pill hidden tabular sm:inline-flex">{s.tools.length}</span>
             </header>
-            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <ul className="tool-cards grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3">
               {s.tools.map((tool) => (
                 <li key={tool.id} className="reveal">
-                  <Link
+                  <IntentLink
                     href={href(`/${tool.slug}`)}
                     data-tool={tool.id}
-                    className="spot group flex h-full items-start gap-3.5 rounded-[22px] border border-line bg-surface p-4 transition-[border-color,box-shadow,translate] duration-500 ease-(--ease-out) hover:-translate-y-1 hover:border-(--tint-ink)/30 hover:shadow-lift"
+                    className="tool-card spot group flex h-full flex-col items-start gap-3 rounded-[22px] border border-line bg-surface p-3.5 transition-[border-color,box-shadow,translate,opacity,scale] duration-500 ease-(--ease-out) hover:-translate-y-1 hover:border-(--tint-ink)/30 hover:shadow-lift sm:flex-row sm:gap-3.5 sm:p-4"
                   >
-                    <ToolIcon tool={tool} size={44} />
+                    {/* Grows into the tool page's icon when opened ([slug]/page.tsx). */}
+                    <ViewTransition name={`tool-${tool.id}`} share="morph" default="none">
+                      <span className="block shrink-0"><ToolIcon tool={tool} size={44} /></span>
+                    </ViewTransition>
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-2">
-                        <span className="text-[15px] font-semibold tracking-[-0.01em]">{t(`tool.${tool.id}.name`)}</span>
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="text-[15px] font-semibold leading-tight tracking-[-0.01em]">{t(`tool.${tool.id}.name`)}</span>
                         {tool.isNew && <span data-cat="convertTo" className="pill h-5 px-2 text-[11px]">{t("home.new")}</span>}
                         {tool.runtime === "server" && (
                           <Server size={12} className="text-muted" aria-label={t("home.serverBadge")} />
                         )}
+                        {tool.ai && <Cloud size={12} className="text-muted" aria-label={t("home.aiBadge")} />}
                       </span>
-                      <span className="mt-1 block text-pretty text-[14px] leading-snug text-muted">{t(descKey(tool))}</span>
+                      <span className="mt-1 line-clamp-2 block text-pretty text-[13px] leading-snug text-muted sm:line-clamp-none sm:text-[14px]">{t(descKey(tool))}</span>
                     </span>
-                  </Link>
+                  </IntentLink>
                 </li>
               ))}
             </ul>
@@ -149,5 +163,110 @@ export function ToolGrid() {
         ))
       )}
     </section>
+  );
+}
+
+// Browsing, with no search: the most used tools large, then each family.
+function Browse() {
+  const { t } = useI18n();
+  return (
+    <>
+      <section aria-labelledby="tools-top" className="pt-8">
+        <h3 id="tools-top" className="mb-3 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">
+          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-(--brand)" /> {t("home.popular")}
+        </h3>
+        <ul className="tool-cards grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+          {RANK.slice(0, 8).map((id) => {
+            const tool = TOOLS.find((x) => x.id === id)!;
+            return (
+              <li key={id} data-cat={tool.category}>
+                <TopCard tool={tool} />
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <section aria-labelledby="tools-all" className="pt-10">
+        <h3 id="tools-all" className="mb-3 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">
+          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-ink-2" /> {t("nav.allTools")}
+        </h3>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {CATEGORIES.map((c) => {
+            const list = byRank(TOOLS.filter((x) => x.category === c.id));
+            return (
+              <section key={c.id} data-cat={c.id} aria-labelledby={`cat-${c.id}`} className="family-panel">
+                <header className="flex items-center gap-3 px-1 pb-2">
+                  <CategoryBadge id={c.id} size={38} />
+                  <div className="min-w-0 flex-1">
+                    <h4 id={`cat-${c.id}`} className="text-[16px] font-semibold tracking-[-0.015em]">{t(`cat.${c.id}`)}</h4>
+                    <p className="truncate text-[12.5px] text-muted">{t(`cat.${c.id}.blurb`)}</p>
+                  </div>
+                  <span className="pill h-6 px-2 tabular text-[12px]">{list.length}</span>
+                </header>
+                <ul className="tool-cards">
+                  {list.map((tool) => (
+                    <li key={tool.id}>
+                      <ToolRow tool={tool} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      </section>
+    </>
+  );
+}
+
+function Badges({ tool }: { tool: Tool }) {
+  const { t } = useI18n();
+  return (
+    <>
+      {tool.isNew && <span data-cat="convertTo" className="pill h-5 px-2 text-[11px]">{t("home.new")}</span>}
+      {tool.runtime === "server" && <Server size={12} className="shrink-0 text-muted" aria-label={t("home.serverBadge")} />}
+      {tool.ai && <Cloud size={12} className="shrink-0 text-muted" aria-label={t("home.aiBadge")} />}
+    </>
+  );
+}
+
+// A most-used tool: a large card in its family's colour.
+function TopCard({ tool }: { tool: Tool }) {
+  const { t, href } = useI18n();
+  return (
+    <IntentLink href={href(`/${tool.slug}`)} data-tool={tool.id} className="tool-card top-card group">
+      <ViewTransition name={`tool-${tool.id}`} share="morph" default="none">
+        <span className="top-card-icon shrink-0"><ToolIcon tool={tool} size={44} /></span>
+      </ViewTransition>
+      <span className="mt-auto block min-w-0">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-[16px] font-semibold leading-tight tracking-[-0.015em]">{t(`tool.${tool.id}.name`)}</span>
+          <Badges tool={tool} />
+        </span>
+        <span className="mt-1 line-clamp-2 block text-pretty text-[13px] leading-snug text-ink-2">{t(descKey(tool))}</span>
+      </span>
+      <ArrowUpRight aria-hidden size={18} className="top-card-go rtl:-scale-x-100" />
+    </IntentLink>
+  );
+}
+
+// A tool in its family's panel: one compact row. The most-used ones are
+// already a card above, so the card is the one that carries their name for
+// the morph and for tests (data-tool).
+function ToolRow({ tool }: { tool: Tool }) {
+  const { t, href } = useI18n();
+  const top = TOP.has(tool.id);
+  const icon = <span className="block shrink-0"><ToolIcon tool={tool} size={34} /></span>;
+  return (
+    <IntentLink href={href(`/${tool.slug}`)} data-tool={top ? undefined : tool.id} className="tool-card tool-row">
+      {top ? icon : <ViewTransition name={`tool-${tool.id}`} share="morph" default="none">{icon}</ViewTransition>}
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className="truncate text-[14.5px] font-medium tracking-[-0.01em]">{t(`tool.${tool.id}.name`)}</span>
+          <Badges tool={tool} />
+        </span>
+        <span className="block truncate text-[12.5px] text-muted">{t(descKey(tool))}</span>
+      </span>
+    </IntentLink>
   );
 }

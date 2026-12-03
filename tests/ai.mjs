@@ -1,7 +1,9 @@
-// On-device AI without a model: how documents are cut into page-sized
-// chunks, how the chunks for a question are found, and how an answer's
-// citations become page numbers. Then the light chat end to end on a real
-// 20-page PDF, with a stand-in for the embedding model.
+// Chat's retrieval: how documents are tidied and cut into page-sized chunks
+// that keep statement rows whole, how the chunks for a question are found
+// (keywords and exact names; many more for "the biggest" or "the total"),
+// what the server AI is sent, and how an answer's citations become page
+// numbers. Then chat end to end on a real 20-page PDF, and Translate PDF,
+// with a stand-in server AI.
 //
 //   node tests/ai.mjs
 import { PDFDocument, StandardFonts } from "pdf-lib";
@@ -11,19 +13,31 @@ import { load, loadLib, openPdf, check, eq, root, vendorDir } from "./lib/load.m
 
 const { chunkPages } = await load("../ai/chunk");
 const { search, fuse, tokens } = await load("../ai/retrieve");
-const { numberSources, citations, attribute, extractiveAnswer } = await load("../ai/cite");
-const { readPages, askLight, askModel, buildIndex } = await load("../ai/chat");
-const { translatePdf, translationPieces } = await load("../ai/translate");
+const { exactTerms, missingTerms, isAggregate, isOverview } = await load("../ai/retrieve");
+const { blocksOf, emphasis } = await load("../ai/format");
+const { cleanText, unitsOf } = await load("../ai/chunk");
+const { numberSources, citations, attribute } = await load("../ai/cite");
+const { readPages, buildIndex, askCloud } = await load("../ai/chat");
+const { translatePdf } = await load("../ai/translate");
 const results = { failed: 0 };
 const test = check(results);
 const ok = (c, what) => { if (!c) throw new Error(what); };
 
-// No request may leave the page. The Noto fonts translations are drawn in
-// come from /vendor, read from disk here.
+// No request may leave the page but the ones to the server AI (/api/ai),
+// which `ai` answers when set: what it was sent goes in `aiSent`. The Noto
+// fonts translations are drawn in come from /vendor, read from disk here.
 let requests = 0;
-globalThis.fetch = async (url) => {
+let ai = null;
+const aiSent = [];
+globalThis.fetch = async (url, init) => {
   const m = String(url).match(/^\/vendor\/[^/]+\/(fonts\/.+)$/);
   if (m) return new Response(readFileSync(join(vendorDir, m[1])));
+  if (url === "/api/ai" && ai && init?.method === "POST") {
+    const body = JSON.parse(init.body);
+    aiSent.push(body);
+    const reply = ai(body);
+    return typeof reply === "string" ? new Response(reply, { headers: { "X-AI-Provider": "groq" } }) : Response.json(reply, { status: reply.status ?? 200, headers: { "X-AI-Provider": "groq" } });
+  }
   requests++;
   throw new Error("network");
 };
@@ -83,22 +97,25 @@ await test("search: 'what is the invoice total' finds page 3 first", () => {
   eq(hits.every((h, i) => i === 0 || h.score <= hits[i - 1].score), true, "best first");
 });
 
-await test("search: embeddings fused with keywords (reciprocal rank fusion)", () => {
-  const chunks = chunkPages(invoice);
-  // A stand-in embedding that only knows page 2 is about staff.
-  const vec = (t) => (/engineer|staff|hire/i.test(t) ? [1, 0] : [0, 1]);
-  const hits = search(chunks, "how many staff joined", { k: 2, vectors: { query: vec("staff"), chunks: chunks.map((c) => vec(c.text)) } });
-  eq(hits[0].chunk.page, 2, "meaning wins when no keyword matches");
+await test("search: reciprocal rank fusion", () => {
   const fused = fuse([[{ id: 1 }, { id: 2 }], [{ id: 2 }, { id: 3 }]], (x) => x.id);
   eq(fused.map((x) => x.item.id).join(","), "2,1,3", "fused order");
 });
 
-await test("sources: numbered, with their pages, for the prompt", () => {
+await test("sources: each page once, in document order, starting with its page", () => {
   const hits = search(chunkPages(invoice), "invoice total", { k: 2 });
   const { sources, context } = numberSources(hits);
-  eq(sources[0].n, 1, "numbered from 1");
-  eq(sources[0].page, 3, "page");
-  eq(context.split("\n")[0].startsWith("[1] (page 3) Invoice INV-2041"), true, `context: ${context.split("\n")[0]}`);
+  eq(sources.map((x) => x.page).join(","), [...hits.map((h) => h.chunk.page)].sort((a, b) => a - b).join(","), "pages in order");
+  eq(context.startsWith(`(p. ${sources[0].page})\n`), true, `context: ${context.split("\n")[0]}`);
+  eq(context.includes("(p. 3)\nInvoice INV-2041"), true, "page 3's excerpt");
+});
+
+await test("sources: where chunks of a page overlap, each row is sent once", () => {
+  const rows = Array.from({ length: 30 }, (_, i) => `0${(i % 9) + 1}/10/2026 UPI/DR/${4000 + i}/Merchant ${i} ₹${(i + 1) * 10}.00`);
+  const chunks = chunkPages([{ page: 4, text: rows.join("\n") }], { maxWords: 20 });
+  eq(chunks.length > 3, true, `several chunks (${chunks.length})`);
+  const { context } = numberSources(chunks.map((chunk) => ({ chunk, score: 1 })));
+  for (const r of rows) eq(context.split(r).length - 1, 1, `once: ${r}`);
 });
 
 await test("citations: [n], [n, m], [n][m], (page n) and [p. n] become pages; unknown ones are dropped", () => {
@@ -120,16 +137,77 @@ await test("attribution: an answer without citations gets the sources it borrows
   eq(attribute("I don't know.", sources).length, 0, "nothing borrowed");
 });
 
-await test("extractive answer: the sentences that answer, each with its page", () => {
-  const hits = search(chunkPages(invoice), "what is the invoice total", { k: 3 });
-  const answer = extractiveAnswer("what is the invoice total", hits);
-  eq(answer[0].page, 3, "page");
-  eq(answer[0].text, "The invoice total is $1,234.50, due on 30 November.", "sentence");
-  eq(answer.length <= 3, true, "short");
-  // By meaning: sentences far behind the best are left out.
-  const two = [{ chunk: { id: 0, page: 1, text: "Alpha is first. Beta is second. Gamma is third." }, score: 1 }];
-  const kept = extractiveAnswer("which is first", two, { similar: [0.62, 0.15, 0.55] });
-  eq(kept.map((k) => k.text).join("|"), "Alpha is first.|Gamma is third.", "close ones only");
+await test("citations: (p. 5), (p. 2, p. 7) and a bare p. 5 at a sentence's end become pages", () => {
+  const sources = [{ n: 1, page: 2, text: "a" }, { n: 2, page: 5, text: "b" }, { n: 3, page: 7, text: "c" }];
+  const r = citations("You paid ₹500 to Hazelnut Cafe (p. 5). Two refunds came in (p. 2, p. 7). The rent went out on 1 October p. 2.", sources);
+  eq(JSON.stringify(r.parts.map((p) => p.pages ?? [])), JSON.stringify([[5], [2, 7], [2], []]), "pages per sentence");
+  eq(r.parts.map((p) => p.text).join("|"), "You paid ₹500 to Hazelnut Cafe|. Two refunds came in|. The rent went out on 1 October|.", "text without markers");
+});
+
+await test("clean text: spaces and invisible characters tidied, hyphenated words joined, rows on their own lines", () => {
+  eq(cleanText("Paid\u00a0to   Hazel\u200bnut\tCafe\r\nrecon-\nciled\n\n\n\nnext"), "Paid to Hazelnut Cafe\nreconciled\n\nnext", "tidied");
+  const page = "Statement for October\nThis account is in good\nstanding and was opened in 2019.\n01/10/2026 UPI/DR/4471/HAZELNUTCAFE@okaxis ₹450.00\n02/10/2026 NEFT/CR/Salary Acme Ltd 85,000.00 Cr\nDate | Narration | Amount";
+  eq(JSON.stringify(unitsOf(page)), JSON.stringify([
+    "Statement for October This account is in good standing and was opened in 2019.",
+    "01/10/2026 UPI/DR/4471/HAZELNUTCAFE@okaxis ₹450.00",
+    "02/10/2026 NEFT/CR/Salary Acme Ltd 85,000.00 Cr",
+    "Date | Narration | Amount",
+  ]), "rows whole, prose joined");
+});
+
+await test("chunks: a statement's rows are never cut, however many there are", () => {
+  const rows = Array.from({ length: 80 }, (_, i) => `${String((i % 28) + 1).padStart(2, "0")}/10/2026 UPI/DR/${5000 + i}/PAYEE${i}@okhdfc Groceries and household items ₹${(i * 37) % 900}.50`);
+  const chunks = chunkPages([{ page: 1, text: rows.join("\n") }]);
+  for (const c of chunks) for (const u of c.units) eq(rows.includes(u), true, `a whole row: ${u}`);
+  for (const r of rows) eq(chunks.some((c) => c.units.includes(r)), true, `kept: ${r}`);
+});
+
+const statement = [
+  { page: 1, text: "Account statement, October 2026\nOpening balance ₹12,000.00" },
+  { page: 2, text: "03/10/2026 UPI/DR/4471/HAZELNUTCAFE@okaxis Coffee ₹450.00\n05/10/2026 UPI/DR/4502/rent.landlord@oksbi ₹18,500.00\n06/10/2026 NEFT/CR/Salary Acme Ltd ₹85,000.00" },
+  { page: 3, text: "09/10/2026 UPI/DR/4633/bigbasket@ybl Groceries ₹2,310.75\n12/10/2026 IMPS/CR/Refund Flipkart ₹999.00" },
+];
+
+await test("exact terms: a name inside a UPI ID is found; question words aren't looked for", () => {
+  eq(exactTerms("How much did I pay Hazelnut?").join(","), "hazelnut", "distinctive words only");
+  eq(exactTerms("What is the biggest payment in total?").join(","), "", "nothing distinctive");
+  const hits = search(chunkPages(statement), "How much did I pay hazelnut", { k: 2 });
+  eq(hits[0].chunk.page, 2, "page with HAZELNUTCAFE@okaxis first");
+  eq(missingTerms(chunkPages(statement), "Did I pay Starbucks?").join(","), "starbucks", "missing");
+  eq(missingTerms(chunkPages(statement), "How much went to Hazelnut?").length, 0, "present");
+});
+
+await test("aggregate questions are told apart", () => {
+  for (const q of ["What is the biggest payment?", "total spent on groceries", "List all refunds", "how much did I spend", "lowest balance"]) eq(isAggregate(q), true, q);
+  for (const q of ["When was the rent paid?", "Who is the landlord?"]) eq(isAggregate(q), false, q);
+});
+
+// A stand-in server AI that answers every question with `answer`.
+const answering = (answer) => (ai = (body) => (body.task === "chat" ? answer : { status: 400, error: "unexpected" }));
+
+await test("chat: 'the biggest payment' sends every page with amounts, each row once, never the file", async () => {
+  const index = buildIndex(statement);
+  answering("The biggest payment was ₹18,500.00 to rent.landlord@oksbi on 5 October (p. 2).");
+  const a = await askCloud(index, "What is the biggest payment?", {});
+  const sent = aiSent.at(-1);
+  eq(`${sent.task}: ${sent.question}`, "chat: What is the biggest payment?", "the question");
+  for (const p of [1, 2, 3]) eq(sent.sources.includes(`(p. ${p})`), true, `page ${p} sent`);
+  eq(sent.sources.split("rent.landlord@oksbi").length - 1, 1, "each row once");
+  eq(a.pages.join(","), "2", "cites page 2");
+  eq(a.provider, "groq", "who answered");
+});
+
+await test("chat: a name that isn't in the document is named as missing", async () => {
+  answering("I couldn't find any mention of Starbucks in the document.");
+  await askCloud(buildIndex(statement), "How much did I pay Starbucks?", {});
+  eq(aiSent.at(-1).sources.includes('Note: "starbucks" appears nowhere in the document.'), true, "note");
+});
+
+await test("chat: earlier turns go along, the last four", async () => {
+  answering("It was paid on 5 October (p. 2).");
+  const history = Array.from({ length: 6 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `turn ${i}` }));
+  await askCloud(buildIndex(statement), "When was the rent paid?", { history });
+  eq(aiSent.at(-1).history.map((m) => m.content).join(","), "turn 2,turn 3,turn 4,turn 5", "history");
 });
 
 // A 20-page PDF: report filler, with the invoice on page 14.
@@ -146,7 +224,7 @@ async function twenty() {
   return new File([await doc.save()], "twenty.pdf", { type: "application/pdf" });
 }
 
-await test("twenty pages: read page by page, then the light chat cites page 14 for the invoice total", async () => {
+await test("twenty pages: read page by page, then chat finds page 14 for the invoice total and cites it", async () => {
   const file = await twenty();
   // pdf.js in Node runs its worker in the main thread once a document has been opened directly.
   await openPdf(new Uint8Array(await file.arrayBuffer()));
@@ -156,9 +234,11 @@ await test("twenty pages: read page by page, then the light chat cites page 14 f
   eq(pages[13].text.includes("$1,234.50"), true, "page 14 text");
   // Lines repeated on every page count as headers and footers in the layout; they're still text.
   eq(pages[0].text.includes("project milestone 1 "), true, `page 1 text: ${pages[0].text}`);
-  const answer = await askLight(pages, "What is the invoice total?");
+  answering("The invoice total is $1,234.50 (p. 14).");
+  const answer = await askCloud(buildIndex(pages), "What is the invoice total?", {});
+  eq(aiSent.at(-1).sources.includes("(p. 14)\nInvoice INV-2041"), true, "page 14 sent");
+  eq(JSON.stringify(aiSent.at(-1)).length < 24000, true, "text only, not the file");
   eq(answer.pages[0], 14, `cites page 14 (got ${answer.pages})`);
-  eq(answer.parts.map((p) => p.text).join(" ").includes("$1,234.50"), true, "the amount");
   eq(requests, 0, "requests");
 });
 
@@ -196,15 +276,59 @@ await test("translate to Markdown: the translated blocks, page by page, headings
   eq(md.split("\n\n").filter((b) => b.startsWith("ES[")).length > 2, true, "paragraphs");
 });
 
-await test("translate without a translator: a clear error, not English output", async () => {
+await test("translate with the server AI: blocks in batches, named who answered", async () => {
   const bytes = readFileSync(join(root, "tests/fixtures/report.pdf"));
+  ai = (body) => ({ texts: body.texts.map((t) => `ES ${t}`) });
+  const before = aiSent.length;
+  const [out] = await translatePdf(new File([bytes], "report.pdf"), { translateLang: "es", translateFormat: "md" });
+  const sent = aiSent.slice(before);
+  eq(sent.length > 0 && sent.every((b) => b.task === "translate" && b.language === "es"), true, "translate requests");
+  eq(out.note, "translate:cloud:groq", "note");
+  eq(/^ES /m.test(await out.blob.text()), true, "translated text");
+});
+
+await test("translate when the server AI doesn't answer: a clear error, not English output", async () => {
+  const bytes = readFileSync(join(root, "tests/fixtures/report.pdf"));
+  ai = () => ({ status: 503, error: "no AI provider answered" });
   let code = "";
   try {
-    await translatePdf(new File([bytes], "report.pdf"), { translateLang: "es", translateFormat: "pdf" });
+    await translatePdf(new File([bytes], "report.pdf"), { translateLang: "fr", translateFormat: "pdf" });
   } catch (e) {
     code = e.code;
   }
-  eq(code, "no_translator", "error code");
+  eq(code, "cloud_failed", "error code");
+});
+
+await test("an answer's lists, table, heading and bold are laid out, with their citations", () => {
+  const sources = [{ n: 1, page: 3, text: "" }, { n: 2, page: 9, text: "" }];
+  const b = blocksOf("Health spending rose (p. 3).\n\n### By state\n- **Kerala** leads (p. 9)\n- Bihar trails (p. 3)\n\n| State | Share | Page |\n|---|---|---|\n| Kerala | 69% | p. 9 |\n| Bihar | 31% | p. 3 |\n\n1. First\n2. Second", sources);
+  eq(b.map((x) => x.kind).join(","), "p,h,ul,table,ol", "blocks");
+  eq(JSON.stringify(b[0].parts), JSON.stringify([{ text: "Health spending rose", pages: [3] }, { text: ".", pages: [] }]), "paragraph citation");
+  eq(b[2].items.map((it) => it[0].pages).join("|"), "9|3", "list citations");
+  eq(b[3].rows.length, 2, "table rows");
+  eq(JSON.stringify(b[3].rows[0][2]), JSON.stringify([{ text: "", pages: [9] }]), "a page column becomes a citation");
+  eq(JSON.stringify(emphasis("a **b** c")), JSON.stringify([{ text: "a " }, { text: "b", bold: true }, { text: " c" }]), "bold");
+});
+
+await test("a question matching nothing still sends excerpts, so the AI can say it isn't there", async () => {
+  const index = buildIndex([{ page: 1, text: "Health budget 2026-27 is Rs 1,05,530 crore, up 11%." }, { page: 2, text: "Infant mortality is 25 per 1,000." }]);
+  let sent = null;
+  const real = globalThis.fetch;
+  globalThis.fetch = async (_u, init) => {
+    sent = JSON.parse(init.body);
+    return new Response("I couldn't find any mention of cancer in the document.", { headers: { "X-AI-Provider": "groq" } });
+  };
+  try {
+    await askCloud(index, "What does it say about cancer?", {});
+  } finally {
+    globalThis.fetch = real;
+  }
+  if (!sent?.sources.includes("(p. 1)")) throw new Error(`excerpts: ${sent?.sources}`);
+});
+
+await test("overview questions read the whole document, other questions don't", () => {
+  for (const q of ["What is this document about?", "what is this about", "Summarise it", "key points?", "What are the main figures in it?".replace("main figures", "main points")]) if (!isOverview(q)) throw new Error(`not an overview: ${q}`);
+  for (const q of ["what does the pdf say about rent", "show all the big statistics", "what is the total", "who is it addressed to"]) if (isOverview(q)) throw new Error(`an overview: ${q}`);
 });
 
 await test("a long paragraph is translated in pieces of whole sentences", async () => {

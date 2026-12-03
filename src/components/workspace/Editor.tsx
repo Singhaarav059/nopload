@@ -1,12 +1,12 @@
 "use client";
 
 import { colorKey } from "@/lib/colors";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   MousePointer2, Type, ImagePlus, Square, Circle, Minus, Pencil, Highlighter, Eraser, Undo2, Redo2, Trash2,
   ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Shrink, MoveHorizontal, Signature as SignatureIcon, CalendarDays, Search, ScanEye, Crop as CropIcon,
   TextCursorInput, SquareCheck, Copy, Bold, Stamp, UserRound, Crosshair, CircleDot, SquareChevronDown, List, PenLine,
-  LetterText, BringToFront, SendToBack, RotateCcw, Loader2,
+  LetterText, BringToFront, SendToBack, Loader2, ArrowUpRight, ShieldCheck, Underline as UnderlineIcon, Strikethrough, StickyNote, Link2, Check, X, Brush,
 } from "lucide-react";
 import { useI18n } from "../I18n";
 import { SignaturePad, type SignatureImage } from "./SignaturePad";
@@ -14,7 +14,14 @@ import { DetectPanel, FIELD_LABELS, FieldInput, FieldPreview, FieldSettings, Sug
 import type { Suggestion } from "@/lib/pdf/formsdetect";
 import { CertificateSign, prepareCertificate, type CertChoice } from "./CertificateSign";
 import { thumbUrl, pageSizes, docFor } from "@/lib/pdf/thumbs";
-import type { EditorItem, FieldInfo, FracRect, TextBox } from "@/lib/pdf/edit";
+import type { EditorItem, FieldInfo, FracRect } from "@/lib/pdf/edit";
+import { ContentLayer, itemFor, isFor, type ContentTarget, type PageContent } from "./ContentLayer";
+import { ContentPanel } from "./ContentPanel";
+import { useProblem } from "./ErrorBox";
+import { contentChanged } from "@/lib/pdf/contentchange";
+import { linkTarget } from "@/lib/pdf/links";
+import { scratchOut, loop } from "@/lib/gestures";
+import { haptic } from "@/lib/device";
 import { AutofillPanel } from "./AutofillPanel";
 import type { PresetName } from "@/lib/pdf/security";
 import type { PageText } from "@/lib/pdf/text";
@@ -23,8 +30,14 @@ import { parseRanges, type Output, type Progress } from "@/lib/pdf/common";
 import { forFile } from "@/lib/pdf/errors";
 import { isFieldKind, type FieldKind } from "@/lib/pdf/formsmeta";
 import type { ToolId } from "@/lib/tools";
+import { setEditorSource, type EditorSnapshot } from "@/lib/session";
 
-type EdTool = "select" | "editText" | "text" | "image" | "rect" | "ellipse" | "line" | "path" | "highlight" | "whiteout" | "redact" | "crop" | FieldKind | "place";
+type EdTool = "select" | "editText" | "text" | "image" | "rect" | "ellipse" | "line" | "path" | "highlight" | "whiteout" | "redact" | "crop" | FieldKind | "place"
+  | "erase" | "arrow" | "underline" | "strike" | "note" | "link" | "stamp" | "check" | "cross";
+// Placed with a click at a fixed size (points): a note's icon, a mark, a stamp.
+const POINT_SIZES: Partial<Record<EdTool, [number, number]>> = { note: [22, 22], check: [14, 14], cross: [14, 14], stamp: [150, 44] };
+// Stamps: their words (in the page's language) and colours.
+const STAMPS = [["approved", "#12a37f"], ["paid", "#12a37f"], ["received", "#2f6fed"], ["draft", "#2f6fed"], ["final", "#7b4fe0"], ["copy", "#e2662b"], ["confidential", "#d33f6a"], ["void", "#d33f6a"]] as const;
 type Size = { w: number; h: number };
 // Marks from a search keep the text matched, the search they came from (and
 // its pattern, to run it again on the result) and how many boxes that text
@@ -37,16 +50,11 @@ const PRESET_NAMES = ["emails", "phones", "numbers", "cards", "ibans", "aadhaar"
 // How an item on the page is announced.
 const ITEM_LABELS: Record<EditorItem["kind"], string> = {
   text: "ed.text", image: "ed.image", rect: "ed.rect", ellipse: "ed.ellipse", line: "ed.line", path: "ed.draw",
-  highlight: "ed.highlight", whiteout: "ed.whiteout", textEdit: "ed.editText", ...FIELD_LABELS,
+  highlight: "ed.highlight", whiteout: "ed.whiteout", erase: "ed.erase", arrow: "ed.arrow", underline: "ed.underline", strike: "ed.strike",
+  note: "ed.note", link: "ed.link", stamp: "ed.stampText", check: "ed.check", cross: "ed.cross", textEdit: "ed.editText", paraEdit: "ed.editText", objEdit: "ed.object", scanEdit: "ed.editText", ...FIELD_LABELS,
 };
-// What saving will do with a change to the page's own text (edit.ts textFonts), for the text it was checked with.
-type FontNote = { text: string; result: Awaited<ReturnType<typeof import("@/lib/pdf/edit").textFonts>> };
-const fontBlocks = (n?: FontNote) => Boolean(n && ("unsupported" in n.result || (!n.result.kept && !n.result.fallback)));
-// A CSS stand-in for a PDF font, for showing changed text in the editor.
-const cssFamily = (font = "") =>
-  /mono|courier|cousine|consol/i.test(font) ? "'Courier New', Cousine, monospace"
-  : /times|serif|tinos|georgia|roman|garamond|cambria|caladea|mincho|song|batang/i.test(font) && !/sans/i.test(font) ? "'Times New Roman', Tinos, serif"
-  : "Helvetica, Arial, Arimo, sans-serif";
+// Changes to the page's own content (Edit content), drawn by the preview rather than as items on top.
+const isContent = (i: EditorItem) => i.kind === "textEdit" || i.kind === "paraEdit" || i.kind === "objEdit" || i.kind === "scanEdit";
 // Pages a signature can be copied to.
 const PLACEMENTS = ["all", "allButLast", "last", "custom"] as const;
 // Zoom steps: quarters up to 300 %, halves to 800 %; down to 10 % (a "whole page" fit can land between steps).
@@ -71,7 +79,9 @@ export function formatDate(d: Date, format: DateFormat, locale: string) {
   if (format === "iso") return `${y}-${m}-${day}`;
   if (format === "dmy") return `${day}/${m}/${y}`;
   if (format === "mdy") return `${m}/${day}/${y}`;
-  return d.toLocaleDateString(locale, format === "long" ? { day: "numeric", month: "long", year: "numeric" } : undefined);
+  // Without the invisible direction marks some locales add (Arabic: "18\u200f/10\u200f/2026"),
+  // which have no glyph: a numeric date stays real text in reading order, not a picture.
+  return d.toLocaleDateString(locale, format === "long" ? { day: "numeric", month: "long", year: "numeric" } : undefined).replace(/[\u200e\u200f\u061c\u2066-\u2069]/g, "");
 }
 
 // The zero-based pages a placement covers, in order; empty when none match.
@@ -114,9 +124,13 @@ export const prepareEditor = (toolId: ToolId) =>
 // `others`: more files for a batch (crop, redact), which get the same crop box
 // or the same searches as `file`, the one on the canvas.
 export function Editor({
-  toolId, file, others = [], options, actionLabel, onRun, onError,
+  toolId, file, others = [], options, actionLabel, onRun, onError, resume, onCancel,
 }: {
   toolId: ToolId; file: File; others?: File[]; options: Record<string, unknown>; actionLabel: string;
+  // Leaves the editor without saving: back to where the file came from.
+  onCancel?: () => void;
+  // Changes kept from before a change of language (src/lib/session.ts).
+  resume?: EditorSnapshot | null;
   onRun: (job: (p: Progress) => Promise<Output[]>) => void;
   // The file can't be opened (not a PDF, damaged, password-protected).
   onError: (e: unknown) => void;
@@ -124,18 +138,43 @@ export function Editor({
   const { t, locale } = useI18n();
   const [sizes, setSizes] = useState<Size[]>([]);
   const [sizeDraft, setSizeDraft] = useState<string | null>(null);
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(resume?.page ?? 0);
   // 1 is the page's width in the panel; 10 % to 800 %.
   const [zoom, setZoom] = useState(1);
+  const zoomRef = useRef(zoom);
+  useEffect(() => {
+    zoomRef.current = zoom;
+  }, [zoom]);
   const [fit, setFit] = useState(640);
-  const [rendered, setRendered] = useState<{ key: string; url: string } | null>(null);
-  const items = useHistory<EditorItem[]>([]);
-  const marks = useHistory<Mark[]>([]);
+  const [rendered, setRendered] = useState<{ key: string; url: string; page: number } | null>(null);
+  const items = useHistory<EditorItem[]>((resume?.items as EditorItem[]) ?? []);
+  const marks = useHistory<Mark[]>((resume?.marks as Mark[]) ?? []);
+  // What has changed, for a change of language to keep, and for leaving to warn about.
+  useEffect(() => {
+    setEditorSource(() => ({ items: items.value, marks: marks.value, page }));
+    return () => setEditorSource(null);
+  }, [items.value, marks.value, page]);
   const [crops, setCrops] = useState<Map<number, FracRect>>(new Map());
-  const [tool, setTool] = useState<EdTool>(toolId === "redact" ? "redact" : toolId === "crop" ? "crop" : toolId === "sign" ? "place" : "select");
+  // Edit PDF starts on Edit content: anything on the page, ready to click.
+  const [tool, setTool] = useState<EdTool>(toolId === "redact" ? "redact" : toolId === "crop" ? "crop" : toolId === "sign" ? "place" : toolId === "edit" ? "editText" : "select");
   const [sel, setSel] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [style, setStyle] = useState({ color: "#111827", fill: null as string | null, stroke: 2, opacity: 1, font: "helvetica", fontSize: 16, bold: false });
+  // The Eraser's width, in points.
+  const [eraserSize, setEraserSize] = useState(14);
+  // The Eraser stroke under way, drawn as a track until it's lifted.
+  const [erasing, setErasing] = useState<string | null>(null);
+  // A loop drawn with the pen around part of the page: what to do with it is asked next to it.
+  const [lasso, setLasso] = useState<{ page: number; box: FracRect } | null>(null);
+  // Where something was just crossed out: a puff of dust there for a moment.
+  const [poofs, setPoofs] = useState<{ id: string; page: number; box: FracRect }[]>([]);
+  const poof = (pg: number, box: FracRect) => {
+    const id = uid();
+    setPoofs((l) => [...l, { id, page: pg, box }]);
+    setTimeout(() => setPoofs((l) => l.filter((x) => x.id !== id)), 700);
+  };
+  // The stamp the Stamp tool places next.
+  const [stampPick, setStampPick] = useState<{ text: string; color: string }>({ text: "", color: STAMPS[0][1] });
   const [pad, setPad] = useState<null | "signature" | "initials" | "stamp">(null);
   const [signer, setSigner] = useState(() => {
     try {
@@ -160,9 +199,19 @@ export function Editor({
   // Fields found on a flat form, waiting to be accepted or rejected.
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [detected, setDetected] = useState<null | "busy" | number>(null);
-  // The page's own text objects, for the Edit text tool, and what saving each change will do to its font.
-  const [pageText, setPageText] = useState<{ page: number; list: TextBox[] } | null>(null);
-  const [fontNotes, setFontNotes] = useState<Record<string, FontNote>>({});
+  // Everything the page draws, for the Edit content tool; or why it couldn't
+  // be read (shown as that, with a way to try again, never as an empty page).
+  const [content, setContent] = useState<PageContent | null>(null);
+  const [contentFailed, setContentFailed] = useState<{ page: number; text: string; download: boolean } | null>(null);
+  const [contentTry, setContentTry] = useState(0);
+  const toProblem = useProblem();
+  // Reading a scanned page's lines with OCR (Edit content), and in which languages.
+  const [scanRead, setScanRead] = useState<{ page: number; state: "busy" | "done" | "none" | "turned" | "failed" } | null>(null);
+  const [scanLang, setScanLang] = useState("eng");
+  // The page drawn from the file with the content changes made (Edit content),
+  // for the changes it was made with; or why they can't be made.
+  const [preview, setPreview] = useState<{ key: string; page: number; width: number; url: string; blob: Blob } | null>(null);
+  const [previewState, setPreviewState] = useState<{ key: string; busy: boolean; error: string | null; note: string | null }>({ key: "[]", busy: false, error: null, note: null });
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<number | null>(null);
   const [matchCase, setMatchCase] = useState(false);
@@ -176,7 +225,24 @@ export function Editor({
   const stage = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const imageInput = useRef<HTMLInputElement>(null);
-  const drag = useRef<null | { kind: "new" | "move" | "resize" | "crop-move" | "crop-resize"; id?: string; x0: number; y0: number; orig?: FracRect; handle?: string }>(null);
+  const drag = useRef<null | { kind: "new" | "move" | "resize" | "crop-move" | "crop-resize"; id?: string; x0: number; y0: number; orig?: FracRect; handle?: string; slop?: number; sx?: number; sy?: number }>(null);
+  // A finger down on the page that may be a tap (not a scroll), and where.
+  const tap = useRef<{ x: number; y: number } | null>(null);
+  const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
+  // Where a zoom keeps its spot: that point of the page (fractions) at that point of the screen.
+  const anchor = useRef<{ fx: number; fy: number; cx: number; cy: number } | null>(null);
+  // The Eraser wipes as it goes: each bit of its path is painted at once in
+  // the colour of the paper around it (wipe), until the preview, with the
+  // page's own content really deleted, takes over. A stroke that starts on
+  // something drawn or added only takes those away and leaves the page be.
+  const pageImg = useRef<HTMLImageElement>(null);
+  const wipe = useRef<HTMLCanvasElement>(null);
+  const paper = useRef<CanvasRenderingContext2D | null>(null);
+  const wiped = useRef(new Map<string, { c: string; w: number; a: [number, number]; b: [number, number] }[]>());
+  const eraseMode = useRef<"items" | "page">("page");
+  // The preview the page image has finished loading (its key), so the wipe
+  // gives way only once the real result is on screen.
+  const shownKey = useRef("");
 
   // The latest handler, without reloading the file when it changes.
   const failed = useRef(onError);
@@ -201,7 +267,7 @@ export function Editor({
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setFit(Math.max(260, Math.min(900, el.clientWidth - 32))));
+    const ro = new ResizeObserver(() => setFit(Math.max(260, Math.min(900, el.clientWidth - (innerWidth < 640 ? 16 : 32)))));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -211,45 +277,99 @@ export function Editor({
   const height = size ? Math.round((width * size.h) / size.w) : Math.round(width * 1.414);
   const ptToPx = size ? width / size.w : 1;
 
-  const imgKey = `${page}:${width}`;
-  const img = rendered?.key === imgKey ? rendered.url : null;
+  // At a new zoom the page drawn at the old size stays, stretched, until the new one is ready.
+  const original = rendered?.page === page ? rendered.url : null;
   useEffect(() => {
     let live = true;
-    thumbUrl(file, page, width).then((r) => live && setRendered({ key: `${page}:${width}`, url: r.url })).catch(() => {});
+    thumbUrl(file, page, width).then((r) => live && setRendered({ key: `${page}:${width}`, url: r.url, page })).catch(() => {});
     return () => {
       live = false;
     };
   }, [file, page, width]);
 
   useEffect(() => {
-    if (tool !== "editText" || pageText?.page === page) return;
+    if (tool !== "editText" || content?.page === page) return;
     let live = true;
-    import("@/lib/pdf/edit").then(({ listText }) => listText(file, page)).catch(() => [] as TextBox[])
-      .then((list) => live && setPageText({ page, list }));
+    // Once more after a moment if it fails: a part of the engine still
+    // downloading, or a moment's shortage of memory, often passes.
+    const read = () => import("@/lib/pdf/edit").then(({ listContent }) => listContent(file, page));
+    read()
+      .catch(() => new Promise((r) => setTimeout(r, 900)).then(() => (live ? read() : Promise.reject(new Error("gone")))))
+      .then((c) => {
+        if (!live) return;
+        setContentFailed(null);
+        setContent({ page, ...c });
+      })
+      .catch((e) => {
+        if (!live) return;
+        const p = toProblem(e, file.name);
+        setContentFailed({ page, text: p.text, download: p.code === "download_failed" });
+      });
     return () => {
       live = false;
     };
-  }, [tool, page, file, pageText?.page]);
+  }, [tool, page, file, content?.page, contentTry, toProblem]);
 
-  // Checks each changed text once typing stops, and again after undo or redo.
+  // The preview: the file saved with the content changes, this page drawn
+  // from it, once changes stop for a moment. A paragraph being typed in is
+  // left out (the text box shows it), so typing doesn't redraw the page.
+  // The Eraser leaves nothing on top to show, so its result is part of the preview too.
+  // A stroke still under way isn't saved yet: the wipe shows it.
+  const changes = useMemo(() => items.value.filter((i) => (isContent(i) && i.source) || (i.kind === "erase" && i.id !== erasing)), [items.value, erasing]);
+  const previewKey = useMemo(() => JSON.stringify(changes.map((i) => (
+    { ...i, image: i.image ? `${i.image.length}:${i.image.slice(-64)}` : undefined, ...(i.id === editing ? { removed: true } : {}) }
+  ))), [changes, editing]);
+  const editedFile = useRef<{ key: string; blob: Promise<{ blob: Blob; note?: string }> } | null>(null);
   useEffect(() => {
-    for (const i of items.value) {
-      if (i.kind !== "textEdit" || !i.source || editing === i.id || !i.text || i.text === i.source.was) continue;
-      if (fontNotes[i.id]?.text === i.text) continue;
-      const { id, page: p, text } = i, index = i.source.index;
-      import("@/lib/pdf/edit").then(({ textFonts }) => textFonts(file, p, index, text))
-        .then((result) => setFontNotes((n) => ({ ...n, [id]: { text, result } })))
-        .catch(() => {});
-    }
-  }, [items.value, editing, fontNotes, file]);
+    if (!changes.length) return;
+    let live = true;
+    const timer = setTimeout(async () => {
+      try {
+        if (editedFile.current?.key !== previewKey) {
+          const list = changes.map((i) => (i.id === editing ? { ...i, removed: true } : i));
+          editedFile.current = {
+            key: previewKey,
+            blob: import("@/lib/pdf/edit").then(({ editPdf, contentChanged }) =>
+              list.some((i) => i.kind === "erase" || contentChanged(i)) ? editPdf(file, list, "preview").then(([o]) => ({ blob: o.blob, note: o.note })) : { blob: file as Blob }),
+          };
+        }
+        const { blob, note } = await editedFile.current.blob;
+        const { url } = await thumbUrl(blob, page, width);
+        if (!live) return;
+        setPreview((old) => {
+          if (old && old.blob !== blob && old.blob !== file) {
+            void import("@/lib/pdf/thumbs").then((m) => m.forgetDoc(old.blob));
+          }
+          return { key: previewKey, page, width, url, blob };
+        });
+        const swap = note?.startsWith("textFallback:") ? note.slice(13).split("; ")[0].split(" → ") : null;
+        setPreviewState({ key: previewKey, busy: false, error: null, note: swap ? t("ed.fontFallback", { font: swap[0], fallback: swap[1] }) : null });
+      } catch (e) {
+        if (!live) return;
+        editedFile.current = null;
+        const code = (e as { code?: string })?.code;
+        setPreviewState({ key: previewKey, busy: false, error: t(code === "text_edit_failed" ? "ed.scriptUnsupported" : "ed.previewFailed"), note: null });
+      }
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewKey, page, width, file]);
 
-  const pageItems = items.value.filter((i) => i.page === page);
+  const pageItems = items.value.filter((i) => i.page === page && !isContent(i));
+  const pageContent = content?.page === page ? content : null;
+  const pageFailed = !pageContent && contentFailed?.page === page ? contentFailed : null;
+  const contentItems = changes.filter((i) => i.page === page && isContent(i) && i.kind !== "textEdit");
   const pageMarks = marks.value.filter((m) => m.page === page);
   // The chosen box colour (80% opaque, so the page shows through while marking) and a readable text colour.
   const fill = /^#[0-9a-f]{6}$/i.test(String(options.redactFill ?? "")) ? String(options.redactFill) : "#000000";
   const lum = [1, 3, 5].map((k) => parseInt(fill.slice(k, k + 2), 16) / 255).reduce((a, v, k) => a + v * [0.2126, 0.7152, 0.0722][k], 0);
   const boxLook = { backgroundColor: `${fill}cc`, color: lum > 0.5 ? "#000" : "#fff" };
   const selected = items.value.find((i) => i.id === sel) ?? null;
+  // The page as it will be saved: the latest preview of this page while there are changes.
+  const img = changes.length && preview && preview.page === page && preview.width === width ? preview.url : original;
   const cropRect = crops.get(options.cropScope === "current" ? page : -1) ?? null;
 
   const frac = (e: { clientX: number; clientY: number }) => {
@@ -297,6 +417,13 @@ export function Editor({
 
   const onDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
+    tap.current = null;
+    // A finger on the page with nothing to draw scrolls it: a tap (not a
+    // scroll, which the browser takes over) clears the selection when lifted.
+    if (e.pointerType === "touch" && (tool === "select" || tool === "editText" || (tool === "place" && !pending))) {
+      tap.current = { x: e.clientX, y: e.clientY };
+      return;
+    }
     // Stops the browser moving focus to the page on mousedown, which would
     // immediately blur a text box created by this same press.
     e.preventDefault();
@@ -319,6 +446,23 @@ export function Editor({
       setEditing(null);
       return;
     }
+    const fixed = POINT_SIZES[tool];
+    if (fixed) {
+      const [pw, ph] = fixed;
+      const w = pw / (size?.w ?? 612), h = ph / (size?.h ?? 792);
+      const stamp = tool === "stamp" ? { text: stampPick.text || t(`ed.stamp.${STAMPS[0][0]}`), color: stampPick.color } : null;
+      const it: EditorItem = {
+        id: uid(), page, kind: tool as EditorItem["kind"], x: Math.max(0, Math.min(1 - w, p.x - w / 2)), y: Math.max(0, Math.min(1 - h, p.y - h / 2)), w, h,
+        color: stamp?.color ?? (tool === "note" ? "#facc15" : tool === "check" ? "#12a37f" : tool === "cross" ? "#d33f6a" : style.color),
+        text: stamp?.text ?? (tool === "note" ? "" : undefined),
+      };
+      items.set((l) => [...l, it]);
+      setSel(it.id);
+      // A note's text is typed next, in the panel; marks keep the tool for the next one.
+      if (tool === "note" || tool === "stamp") setTool("select");
+      if (tool === "note") focusItem.current = "note-text";
+      return;
+    }
     if (tool === "crop") {
       drag.current = { kind: "new", x0: p.x, y0: p.y };
       setCrops((m) => new Map(m).set(options.cropScope === "current" ? page : -1, { x: p.x, y: p.y, w: 0, h: 0 }));
@@ -334,13 +478,38 @@ export function Editor({
     const it: EditorItem = {
       id: uid(), page, kind, x: p.x, y: p.y, w: 0, h: 0,
       // A highlight is yellow unless a colour other than the default ink was picked.
-      color: tool === "highlight" ? (style.color === COLORS[0] ? "#facc15" : style.color) : style.color, fill: tool === "rect" || tool === "ellipse" ? style.fill : null, stroke: style.stroke,
-      ...(["rect", "ellipse", "line", "path"].includes(tool) && style.opacity < 1 ? { opacity: style.opacity } : {}),
-      points: tool === "path" || tool === "line" ? [[p.x, p.y], [p.x, p.y]] : undefined,
+      color: tool === "highlight" ? (style.color === COLORS[0] ? "#facc15" : style.color) : tool === "link" ? "#2f6fed" : style.color, fill: tool === "rect" || tool === "ellipse" ? style.fill : null, stroke: style.stroke,
+      ...(["rect", "ellipse", "line", "path", "arrow"].includes(tool) && style.opacity < 1 ? { opacity: style.opacity } : {}),
+      points: tool === "path" || tool === "line" || tool === "arrow" || tool === "erase" ? [[p.x, p.y], [p.x, p.y]] : undefined,
+      ...(tool === "erase" ? { stroke: eraserSize } : {}),
       ...(isFieldKind(kind) ? newField(kind, items.value.filter((i) => i.kind === kind).length, t) : {}),
     };
     items.set((l) => [...l, it]);
-    setSel(it.id);
+    // A stroke being drawn isn't selected: no frame grows around it as the pen moves.
+    setSel(["path", "line", "arrow", "erase"].includes(kind) ? null : it.id);
+    if (kind === "erase") {
+      setErasing(it.id);
+      const hit = touchedBy(page, [[p.x, p.y]], eraserSize / 2);
+      eraseMode.current = hit.length ? "items" : "page";
+      if (hit.length) items.set((l) => l.filter((o) => !hit.includes(o.id)), false);
+      // The page as shown, to read the paper's colour from.
+      const im = pageImg.current;
+      paper.current = null;
+      if (im?.complete && im.naturalWidth) {
+        const cv = document.createElement("canvas");
+        cv.width = Math.round(width);
+        cv.height = Math.round(height);
+        const ctx = cv.getContext("2d", { willReadFrequently: true });
+        try {
+          ctx?.drawImage(im, 0, 0, cv.width, cv.height);
+          paper.current = ctx;
+        } catch {
+          // Not readable: the wipe is white.
+        }
+      }
+      wiped.current.set(it.id, []);
+      if (eraseMode.current === "page") wipeTo(it.id, [p.x, p.y], [p.x, p.y]);
+    }
     drag.current = { kind: "new", id: it.id, x0: p.x, y0: p.y };
   };
 
@@ -370,12 +539,24 @@ export function Editor({
     if (d.kind === "new" && d.id) {
       const it = items.value.find((i) => i.id === d.id);
       if (!it) return;
-      if (it.kind === "path") patch(d.id, { points: [...(it.points ?? []), [p.x, p.y]] }, false);
-      else if (it.kind === "line") patch(d.id, { points: [[d.x0, d.y0], [p.x, p.y]], ...box }, false);
+      if (it.kind === "erase") {
+        const last = it.points?.[it.points.length - 1] ?? [p.x, p.y];
+        const r = eraserSize / 2;
+        const hit = touchedBy(page, along([last, [p.x, p.y]], r), r, it.id);
+        items.set((l) => l.filter((o) => !hit.includes(o.id)).map((o) => (o.id === it.id ? { ...o, points: [...(o.points ?? []), [p.x, p.y]] } : o)), false);
+        if (hit.includes(sel ?? "")) setSel(null);
+        if (eraseMode.current === "page") wipeTo(it.id, last, [p.x, p.y]);
+      } else if (it.kind === "path") patch(d.id, { points: [...(it.points ?? []), [p.x, p.y]] }, false);
+      else if (it.kind === "line" || it.kind === "arrow") patch(d.id, { points: [[d.x0, d.y0], [p.x, p.y]], ...box }, false);
       else patch(d.id, box, false);
       return;
     }
     if ((d.kind === "move" || d.kind === "resize") && d.id && d.orig) {
+      // A press that barely moves is a tap: the item stays where it was.
+      if (d.slop) {
+        if (Math.hypot(e.clientX - d.sx!, e.clientY - d.sy!) < d.slop) return;
+        d.slop = 0;
+      }
       const dx = p.x - d.x0, dy = p.y - d.y0;
       const it = items.value.find((i) => i.id === d.id);
       if (!it) return;
@@ -393,9 +574,171 @@ export function Editor({
     }
   };
 
-  const onUp = () => {
+  // The Eraser, once lifted: what was drawn or added here that the stroke
+  // touched goes; if it touched none of that, the stroke erases the page
+  // itself, along its path (saving empties it: edit.ts erase areas), shown
+  // by the preview. Either way it's one step to undo.
+  // The points a brush of radius r (in points) covers along raw, filled in
+  // between the ones the pointer reported, so a quick swipe can't jump over a thin line.
+  const along = (raw: [number, number][], r: number) => {
+    const pw = size?.w ?? 612, ph = size?.h ?? 792;
+    const pts: [number, number][] = raw.slice(0, 1);
+    for (let k = 1; k < raw.length; k++) {
+      const [ax, ay] = raw[k - 1], [bx, by] = raw[k];
+      const steps = Math.max(1, Math.ceil(Math.hypot((bx - ax) * pw, (by - ay) * ph) / Math.max(1, r * 0.5)));
+      for (let j = 1; j <= steps; j++) pts.push([ax + ((bx - ax) * j) / steps, ay + ((by - ay) * j) / steps]);
+    }
+    return pts;
+  };
+
+  // What was drawn or added on page pg that a brush of radius r at pts touches.
+  const touchedBy = (pg: number, pts: [number, number][], r: number, skip?: string) => {
+    const pw = size?.w ?? 612, ph = size?.h ?? 792;
+    const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot((ax - bx) * pw, (ay - by) * ph);
+    const segDist = (px: number, py: number, [ax, ay]: [number, number], [bx, by]: [number, number]) => {
+      const vx = (bx - ax) * pw, vy = (by - ay) * ph, wx = (px - ax) * pw, wy = (py - ay) * ph;
+      const len = vx * vx + vy * vy;
+      const k = len ? Math.max(0, Math.min(1, (wx * vx + wy * vy) / len)) : 0;
+      return Math.hypot(wx - k * vx, wy - k * vy);
+    };
+    const touches = (o: EditorItem) => {
+      if (o.page !== pg || o.id === skip || isContent(o) || o.kind === "erase") return false;
+      if ((o.kind === "path" || o.kind === "line" || o.kind === "arrow") && o.points?.length) {
+        const reach = r + (o.stroke ?? 2) / 2;
+        return pts.some(([px, py]) => o.points!.some((q, k) => (k ? segDist(px, py, o.points![k - 1], q) : dist(px, py, q[0], q[1])) <= reach));
+      }
+      const mx = r / pw, my = r / ph;
+      return pts.some(([px, py]) => px >= o.x - mx && px <= o.x + o.w + mx && py >= o.y - my && py <= o.y + o.h + my);
+    };
+    return items.value.filter(touches).map((o) => o.id);
+  };
+
+  // The colour of the paper around (x, y) on the page as shown, r pixels out:
+  // the lighter middle of a ring of samples, so the text the ring crosses doesn't count.
+  const paperAround = (x: number, y: number, r: number) => {
+    const ctx = paper.current;
+    if (!ctx) return "#ffffff";
+    const seen: [number, number, number][] = [];
+    for (let k = 0; k < 12; k++) {
+      const sx = Math.round(x + Math.cos((k * Math.PI) / 6) * r), sy = Math.round(y + Math.sin((k * Math.PI) / 6) * r);
+      if (sx < 0 || sy < 0 || sx >= ctx.canvas.width || sy >= ctx.canvas.height) continue;
+      const d = ctx.getImageData(sx, sy, 1, 1).data;
+      seen.push([d[0], d[1], d[2]]);
+    }
+    if (!seen.length) return "#ffffff";
+    seen.sort((a, b) => a[0] + a[1] + a[2] - (b[0] + b[1] + b[2]));
+    const [cr, cg, cb] = seen[Math.floor(seen.length * 0.7)];
+    return `rgb(${cr} ${cg} ${cb})`;
+  };
+
+  // Paints the wipe: every stroke not yet in the preview, the one under way included.
+  const paintWipe = () => {
+    const cv = wipe.current;
+    if (!cv) return;
+    const dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(width * dpr) || cv.height !== Math.round(height * dpr)) {
+      cv.width = Math.round(width * dpr);
+      cv.height = Math.round(height * dpr);
+    }
+    const ctx = cv.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    const shown = shownKey.current;
+    for (const it of items.value) {
+      const segs = wiped.current.get(it.id);
+      if (!segs || it.page !== page || (it.id !== erasing && shown.includes(`"${it.id}"`))) continue;
+      for (const s of segs) {
+        ctx.strokeStyle = s.c;
+        ctx.lineWidth = s.w * ptToPx;
+        ctx.beginPath();
+        ctx.moveTo(s.a[0] * width, s.a[1] * height);
+        ctx.lineTo(s.b[0] * width, s.b[1] * height);
+        ctx.stroke();
+      }
+    }
+  };
+
+  // Undo, redo, another page or a new size: the wipe drawn again for what's there now.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => paintWipe(), [items.value, page, width, height]);
+
+  // One more bit of the stroke under way, from a to b, wiped at once.
+  const wipeTo = (id: string, a: [number, number], b: [number, number]) => {
+    const segs = wiped.current.get(id);
+    const ctx = wipe.current?.getContext("2d");
+    if (!segs) return;
+    const r = (eraserSize / 2) * ptToPx;
+    const s = { c: paperAround(b[0] * width, b[1] * height, r * 1.5 + 2), w: eraserSize, a, b };
+    segs.push(s);
+    if (!ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.lineCap = "round";
+    ctx.strokeStyle = s.c;
+    ctx.lineWidth = s.w * ptToPx;
+    ctx.beginPath();
+    ctx.moveTo(a[0] * width, a[1] * height);
+    ctx.lineTo(b[0] * width, b[1] * height);
+    ctx.stroke();
+  };
+
+  const finishErase = (it: EditorItem) => {
+    setErasing(null);
+    // Distances in points, so the brush is round on the page.
+    const r = (it.stroke ?? eraserSize) / 2;
+    const pts = along(it.points ?? [], r);
+    const hit = touchedBy(it.page, pts, r, it.id);
+    const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+    items.set((l) => {
+      const rest = l.filter((o) => !hit.includes(o.id));
+      if (hit.length) return rest.filter((o) => o.id !== it.id);
+      return rest.map((o) => (o.id === it.id ? { ...o, x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) } : o));
+    }, false);
+    if (hit.includes(sel ?? "")) setSel(null);
+  };
+
+  // What a loop's choice does to the area it went round, as one step to undo.
+  const applyLasso = (what: "highlight" | "whiteout" | "erase") => {
+    if (!lasso) return;
+    const { page: pg, box } = lasso;
+    setLasso(null);
+    if (what === "erase") {
+      const pw = size?.w ?? 612, ph = size?.h ?? 792;
+      const wide = box.w * pw >= box.h * ph;
+      const mid = wide ? box.y + box.h / 2 : box.x + box.w / 2;
+      const points: [number, number][] = wide ? [[box.x, mid], [box.x + box.w, mid]] : [[mid, box.y], [mid, box.y + box.h]];
+      const it: EditorItem = { id: uid(), page: pg, kind: "erase", ...box, color: "#000000", fill: null, stroke: wide ? box.h * ph : box.w * pw, points };
+      items.set((l) => [...l, it]);
+      poof(pg, box);
+      finishErase(it);
+      return;
+    }
+    const it: EditorItem = { id: uid(), page: pg, kind: what, ...box, color: what === "highlight" ? "#facc15" : "#ffffff", fill: null, stroke: style.stroke };
+    items.set((l) => [...l, it]);
+    setSel(it.id);
+  };
+
+  const onUp = (e?: React.PointerEvent) => {
     const d = drag.current;
     drag.current = null;
+    const t0 = tap.current;
+    tap.current = null;
+    if (t0 && e && Math.hypot(e.clientX - t0.x, e.clientY - t0.y) < 10) {
+      setSel(null);
+      setEditing(null);
+      // A second tap close by: zoom in there, or back out to the page's width.
+      const last = lastTap.current;
+      lastTap.current = { x: e.clientX, y: e.clientY, at: e.timeStamp };
+      const r = stage.current?.getBoundingClientRect();
+      if (r && last && e.timeStamp - last.at < 320 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) {
+        lastTap.current = null;
+        anchor.current = { fx: (e.clientX - r.left) / r.width, fy: (e.clientY - r.top) / r.height, cx: e.clientX, cy: e.clientY };
+        setZoom(zoom > 1.2 ? 1 : 2.5);
+      }
+    }
     if (!d) return;
     if (tool === "redact" && d.id) {
       marks.set((l) => l.filter((m) => m.rect.w > 0.004 && m.rect.h > 0.004), false);
@@ -404,12 +747,57 @@ export function Editor({
     if (d.kind === "new" && d.id) {
       const it = items.value.find((i) => i.id === d.id);
       if (!it) return;
+      if (it.kind === "erase") {
+        // Started on something drawn: that's gone already, and the page is left as it was.
+        if (eraseMode.current === "items") {
+          setErasing(null);
+          wiped.current.delete(it.id);
+          items.set((l) => l.filter((o) => o.id !== it.id), false);
+          return;
+        }
+        finishErase(it);
+        return;
+      }
+      // Scribbled over something with the pen: crossed out, as on paper. The
+      // scribble becomes an eraser stroke along its band, as wide as the band.
+      if (it.kind === "path" && it.points) {
+        const pw = size?.w ?? 612, ph = size?.h ?? 792;
+        const box = scratchOut(it.points.map(([a, b]) => [a * pw, b * ph]));
+        if (box) {
+          const wide = box.w >= box.h;
+          const band = (wide ? box.h : box.w) + 6;
+          const mid = wide ? (box.y + box.h / 2) / ph : (box.x + box.w / 2) / pw;
+          const ends: [number, number][] = wide ? [[box.x / pw, mid], [(box.x + box.w) / pw, mid]] : [[mid, box.y / ph], [mid, (box.y + box.h) / ph]];
+          const erase: EditorItem = { ...it, kind: "erase", color: "#000000", fill: null, stroke: Math.max(band, eraserSize), points: ends };
+          items.set((l) => l.map((o) => (o.id === it.id ? erase : o)), false);
+          poof(it.page, { x: box.x / pw, y: box.y / ph, w: box.w / pw, h: box.h / ph });
+          haptic("done");
+          finishErase(erase);
+          return;
+        }
+        // A loop around something: it's picked, and the choices show beside it.
+        const ring = toolId === "edit" ? loop(it.points.map(([a, b]) => [a * pw, b * ph])) : null;
+        if (ring) {
+          items.set((l) => l.filter((o) => o.id !== it.id), false);
+          setLasso({ page: it.page, box: { x: ring.x / pw, y: ring.y / ph, w: ring.w / pw, h: ring.h / ph } });
+          haptic();
+          return;
+        }
+      }
       // A click without a drag drops a default-sized shape.
-      if (it.kind !== "path" && it.kind !== "line" && (it.w < 0.01 || it.h < 0.006)) {
-        const def = isFieldKind(it.kind) ? fieldSize(it, (size?.w ?? 1) / (size?.h ?? 1.414)) : { w: 0.18, h: 0.08 };
+      // A click without a drag: areas (erase, white-out, marks, links) aren't made at all, so a stray click changes nothing.
+      if (["whiteout", "highlight", "underline", "strike", "link", "line", "arrow"].includes(it.kind) && it.w < 0.01 && it.h < 0.006) {
+        items.set((l) => l.filter((x) => x.id !== it.id), false);
+        setSel(null);
+        return;
+      }
+      if (it.kind !== "path" && it.kind !== "line" && it.kind !== "arrow" && (it.w < 0.01 || it.h < 0.006)) {
+        const def = isFieldKind(it.kind) ? fieldSize(it, (size?.w ?? 1) / (size?.h ?? 1.414))
+          : it.kind === "link" || it.kind === "underline" || it.kind === "strike" ? { w: 0.25, h: 0.025 } : { w: 0.18, h: 0.08 };
         patch(it.id, def, false);
       }
-      if ((it.kind === "path" || it.kind === "line") && it.points) {
+      if (it.kind === "link") focusItem.current = "link-url";
+      if ((it.kind === "path" || it.kind === "line" || it.kind === "arrow") && it.points) {
         const xs = it.points.map((q) => q[0]), ys = it.points.map((q) => q[1]);
         patch(it.id, { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }, false);
       }
@@ -420,13 +808,119 @@ export function Editor({
     if (tool !== "select" && tool !== "place" && tool !== "editText") return;
     e.stopPropagation();
     if (editing === it.id && kind === "move") return;
+    // A finger on something not yet selected selects it, nothing more: the
+    // page still scrolls under it, and nothing moves by accident.
+    if (e.pointerType === "touch" && kind === "move" && sel !== it.id) {
+      tap.current = null;
+      setSel(it.id);
+      return;
+    }
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     setSel(it.id);
     // Snapshot once per gesture so a whole drag undoes in one step.
     items.set((l) => [...l]);
     const p = frac(e);
-    drag.current = { kind, id: it.id, x0: p.x, y0: p.y, orig: { x: it.x, y: it.y, w: it.w, h: it.h } };
+    drag.current = { kind, id: it.id, x0: p.x, y0: p.y, orig: { x: it.x, y: it.y, w: it.w, h: it.h }, slop: e.pointerType === "touch" ? 8 : 3, sx: e.clientX, sy: e.clientY };
   };
+
+  // Pinch to zoom: two fingers on a touch screen, or a trackpad pinch (which
+  // browsers send as a wheel with Ctrl). Two fingers stop any stroke the
+  // first one started. While the fingers move only the page's picture is
+  // stretched (a transform, cheap every frame); the page is laid out and
+  // drawn at the new size once, when they lift, with the spot pinched kept
+  // under them.
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    let pinch: { d: number; z: number; fx: number; fy: number; mx: number; my: number; s: number; cx: number; cy: number } | null = null;
+    let wheelEnd: ReturnType<typeof setTimeout> | undefined;
+    const gap = (e: TouchEvent) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const mid = (e: TouchEvent) => ({ x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 });
+    const clamp = (z: number) => Math.min(4, Math.max(0.5, +z.toFixed(2)));
+    const begin = (x: number, y: number, d: number) => {
+      const st = stage.current;
+      if (!st) return null;
+      const r = st.getBoundingClientRect();
+      const fx = (x - r.left) / r.width, fy = (y - r.top) / r.height;
+      st.style.transformOrigin = `${fx * 100}% ${fy * 100}%`;
+      st.style.willChange = "transform";
+      return { d, z: zoomRef.current, fx, fy, mx: x, my: y, s: 1, cx: x, cy: y };
+    };
+    const stretch = (p: NonNullable<typeof pinch>, s: number, x: number, y: number) => {
+      p.s = clamp(p.z * s) / p.z;
+      p.cx = x;
+      p.cy = y;
+      if (stage.current) stage.current.style.transform = `translate(${x - p.mx}px, ${y - p.my}px) scale(${p.s})`;
+    };
+    const finish = (p: NonNullable<typeof pinch>) => {
+      const next = clamp(p.z * p.s);
+      if (next === zoomRef.current) return unstretch(stage.current);
+      // The transform comes off in the same frame the page is laid out at its new size (below).
+      anchor.current = { fx: p.fx, fy: p.fy, cx: p.cx, cy: p.cy };
+      setZoom(next);
+    };
+    const start = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return;
+      const d = drag.current;
+      drag.current = null;
+      tap.current = null;
+      if (d?.kind === "new" && d.id) items.set((l) => l.filter((o) => o.id !== d.id), false);
+      setErasing(null);
+      const m = mid(e);
+      pinch = begin(m.x, m.y, gap(e));
+    };
+    const move = (e: TouchEvent) => {
+      if (!pinch || e.touches.length !== 2) return;
+      e.preventDefault();
+      const m = mid(e);
+      stretch(pinch, gap(e) / pinch.d, m.x, m.y);
+    };
+    const end = (e: TouchEvent) => {
+      if (!pinch || e.touches.length >= 2) return;
+      const p = pinch;
+      pinch = null;
+      finish(p);
+    };
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      pinch ??= begin(e.clientX, e.clientY, 1);
+      if (!pinch) return;
+      stretch(pinch, (pinch.s * Math.exp(-e.deltaY / 200)), pinch.mx, pinch.my);
+      clearTimeout(wheelEnd);
+      wheelEnd = setTimeout(() => {
+        const p = pinch;
+        pinch = null;
+        if (p) finish(p);
+      }, 180);
+    };
+    el.addEventListener("touchstart", start, { passive: true });
+    el.addEventListener("touchmove", move, { passive: false });
+    el.addEventListener("touchend", end);
+    el.addEventListener("touchcancel", end);
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      clearTimeout(wheelEnd);
+      el.removeEventListener("touchstart", start);
+      el.removeEventListener("touchmove", move);
+      el.removeEventListener("touchend", end);
+      el.removeEventListener("touchcancel", end);
+      el.removeEventListener("wheel", wheel);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // The page at its new size: the pinch's stretch comes off, and the page
+  // scrolls so the spot pinched is where the fingers left it.
+  useLayoutEffect(() => {
+    const a = anchor.current;
+    anchor.current = null;
+    unstretch(stage.current);
+    const st = stage.current, el = wrap.current;
+    if (!a || !st || !el) return;
+    const r = st.getBoundingClientRect();
+    el.scrollLeft += r.left + a.fx * r.width - a.cx;
+    scrollerOf(el).scrollBy(0, r.top + a.fy * r.height - a.cy);
+  }, [width]);
 
   // Keyboard: delete, undo/redo, nudge.
   useEffect(() => {
@@ -440,7 +934,9 @@ export function Editor({
       } else if ((e.key === "Delete" || e.key === "Backspace") && sel) {
         e.preventDefault();
         // The page's own text is deleted from the file, not just from the list.
-        if (items.value.find((i) => i.id === sel)?.kind === "textEdit") patch(sel, { text: "" });
+        const it = items.value.find((i) => i.id === sel);
+        if (it?.kind === "textEdit") patch(sel, { text: "" });
+        else if (it && isContent(it)) patch(sel, { removed: true });
         else {
           items.set((l) => l.filter((i) => i.id !== sel));
           setSel(null);
@@ -466,12 +962,14 @@ export function Editor({
   // ── Redaction search across all pages.
   // `preset` names one of the quick marks; otherwise `typed` is the search box text.
   const ocrLang = String(options.ocrLang ?? "eng");
-  const markMatches = async (typed: string, preset?: (typeof PRESET_NAMES)[number]) => {
+  // `presets`: one or more quick marks (all of them for "Everything personal"), in one step to undo.
+  const markMatches = async (typed: string, presets: (typeof PRESET_NAMES)[number][] = []) => {
     if (readable === "busy") return;
     const { searchable, searchMatches, searchPattern, PRESETS, BadPatternError } = await import("@/lib/pdf/security");
-    let pattern: RegExp;
+    // A typed search is checked first: a bad regular expression says so before any reading.
+    let typedPattern: RegExp | undefined;
     try {
-      pattern = preset ? PRESETS[preset] : searchPattern(typed, { matchCase, wholeWord, regex });
+      if (!presets.length) typedPattern = searchPattern(typed, { matchCase, wholeWord, regex });
     } catch (e) {
       if (!(e instanceof BadPatternError)) throw e;
       setBadPattern(true);
@@ -489,13 +987,20 @@ export function Editor({
       }
       setReadable(text);
     }
-    const hits = searchMatches(text.pages, { pattern, preset });
-    const search = uid();
-    const of = new Map<string, number>();
-    for (const h of hits) of.set(h.text, (of.get(h.text) ?? 0) + 1);
-    marks.set((l) => [...l, ...hits.map((h) => ({ id: uid(), page: h.page, rect: h.rect, term: h.text, search, pattern, preset, of: of.get(h.text) }))]);
-    // A match that wraps to the next line has a box on each line but counts once.
-    setFound(new Set(hits.map((h) => h.hit)).size);
+    const added: Mark[] = [];
+    let n = 0;
+    for (const preset of presets.length ? presets : [undefined]) {
+      const pattern = preset ? PRESETS[preset] : typedPattern!;
+      const hits = searchMatches(text.pages, { pattern, preset });
+      const search = uid();
+      const of = new Map<string, number>();
+      for (const h of hits) of.set(h.text, (of.get(h.text) ?? 0) + 1);
+      added.push(...hits.map((h) => ({ id: uid(), page: h.page, rect: h.rect, term: h.text, search, pattern, preset, of: of.get(h.text) })));
+      // A match that wraps to the next line has a box on each line but counts once.
+      n += new Set(hits.map((h) => h.hit)).size;
+    }
+    marks.set((l) => [...l, ...added]);
+    setFound(n);
   };
 
   // ── Forms: suggest fields for the blanks of a flat form.
@@ -549,22 +1054,61 @@ export function Editor({
     setCrops((mp) => new Map(mp).set(options.cropScope === "current" ? page : -1, r));
   };
 
-  // ── Edit text: a change to one of the page's own text objects.
-  const editExisting = (o: TextBox) => {
-    const have = items.value.find((i) => i.kind === "textEdit" && i.page === page && i.source?.index === o.index);
-    if (have) {
-      setSel(have.id);
-      setEditing(have.id);
-      return;
+  const readScan = async () => {
+    const at = page;
+    setScanRead({ page: at, state: "busy" });
+    try {
+      const { scanLines } = await import("@/lib/pdf/scanedit");
+      const { lines, turned } = await scanLines(file, at, scanLang);
+      setContent((c) => (c && c.page === at ? { ...c, scan: lines } : c));
+      setScanRead({ page: at, state: turned ? "turned" : lines.length ? "done" : "none" });
+    } catch {
+      setScanRead({ page: at, state: "failed" });
     }
-    const it: EditorItem = {
-      id: uid(), page, kind: "textEdit", x: o.box.x, y: o.box.y, w: o.box.w, h: o.box.h, text: o.text,
-      fontSize: o.size, color: o.color, bold: o.bold,
-      source: { index: o.index, was: o.text, x: o.box.x, y: o.box.y, font: o.font, angle: o.angle },
-    };
-    items.set((l) => [...l, it]);
-    setSel(it.id);
-    setEditing(it.id);
+  };
+
+  // Find and replace: every page's paragraphs (scans aside), each changed one
+  // becoming a change to it, all in one step to undo. A paragraph already
+  // changed is searched as it is now.
+  const replaceAll = async (find: string, replace: string, o: { matchCase: boolean; wholeWord: boolean }) => {
+    const [{ listContent }, { searchPattern }] = await Promise.all([import("@/lib/pdf/edit"), import("@/lib/pdf/security")]);
+    const re = searchPattern(find, o);
+    const now = items.value;
+    const add: EditorItem[] = [];
+    const texts = new Map<string, string>();
+    let n = 0;
+    const pages = new Set<number>();
+    for (let p = 0; p < sizes.length; p++) {
+      const c = pageContent?.page === p ? pageContent : await listContent(file, p).catch(() => null);
+      for (const para of c?.paragraphs ?? []) {
+        if (para.invisible) continue;
+        const have = now.find((i) => i.page === p && isFor(i, { para }));
+        if (have?.removed) continue;
+        const was = have?.text ?? para.text;
+        let hits = 0;
+        const next = was.replace(re, () => (hits++, replace));
+        if (!hits) continue;
+        n += hits;
+        pages.add(p);
+        if (have) texts.set(have.id, next);
+        else add.push({ ...itemFor(p, { para }), text: next });
+      }
+    }
+    if (n) items.set((l) => [...l.map((i) => (texts.has(i.id) ? { ...i, text: texts.get(i.id) } : i)), ...add]);
+    return { n, pages: pages.size };
+  };
+
+  // ── Edit content: picking a paragraph or object starts a change to it
+  // (one that changes nothing until something is changed).
+  const pickContent = (x: ContentTarget, edit: boolean) => {
+    const have = items.value.find((i) => i.page === page && isFor(i, x));
+    const id = have?.id ?? itemFor(page, x).id;
+    if (!have) {
+      const it = { ...itemFor(page, x), id };
+      items.set((l) => [...l, it], false);
+    }
+    setSel(id);
+    setEditing(edit && "para" in x ? id : null);
   };
 
   const run = () => {
@@ -624,22 +1168,39 @@ export function Editor({
   const canRun =
     toolId === "redact" ? marks.value.length > 0 :
     toolId === "crop" ? [...crops.values()].some((r) => r.w > 0.02 && r.h > 0.02) :
-    toolId === "forms" || (toolId === "sign" && cert) ? true : items.value.length > 0 && !items.value.some((i) => i.kind === "textEdit" && fontBlocks(fontNotes[i.id]));
+    toolId === "forms" || (toolId === "sign" && cert) ? true :
+    items.value.some((i) => !isContent(i) || contentChanged(i)) && !(previewState.key === previewKey && previewState.error);
 
-  const tools: { id: EdTool; icon: React.ReactNode; label: string }[] = useMemo(() => {
+  // `group` starts a new group in the toolbar.
+  const tools: { id: EdTool; icon: React.ReactNode; label: string; group?: boolean }[] = useMemo(() => {
     const base = [{ id: "select" as EdTool, icon: <MousePointer2 size={18} />, label: t("ed.select") }];
     if (toolId === "edit") return [...base,
-      { id: "editText", icon: <LetterText size={18} />, label: t("ed.editText") },
-      { id: "text", icon: <Type size={18} />, label: t("ed.text") },
+      { id: "editText", icon: <LetterText size={18} />, label: t("ed.editContent") },
+      { id: "text", icon: <Type size={18} />, label: t("ed.text"), group: true },
       { id: "image", icon: <ImagePlus size={18} />, label: t("ed.image") },
-      { id: "rect", icon: <Square size={18} />, label: t("ed.rect") },
+      { id: "stamp", icon: <Stamp size={18} />, label: t("ed.stampText") },
+      { id: "note", icon: <StickyNote size={18} />, label: t("ed.note") },
+      { id: "link", icon: <Link2 size={18} />, label: t("ed.link") },
+      { id: "rect", icon: <Square size={18} />, label: t("ed.rect"), group: true },
       { id: "ellipse", icon: <Circle size={18} />, label: t("ed.ellipse") },
       { id: "line", icon: <Minus size={18} />, label: t("ed.line") },
+      { id: "arrow", icon: <ArrowUpRight size={18} />, label: t("ed.arrow") },
       { id: "path", icon: <Pencil size={18} />, label: t("ed.draw") },
-      { id: "highlight", icon: <Highlighter size={18} />, label: t("ed.highlight") },
-      { id: "whiteout", icon: <Eraser size={18} />, label: t("ed.whiteout") },
+      { id: "highlight", icon: <Highlighter size={18} />, label: t("ed.highlight"), group: true },
+      { id: "underline", icon: <UnderlineIcon size={18} />, label: t("ed.underline") },
+      { id: "strike", icon: <Strikethrough size={18} />, label: t("ed.strike") },
+      { id: "check", icon: <Check size={18} />, label: t("ed.check") },
+      { id: "cross", icon: <X size={18} />, label: t("ed.cross") },
+      { id: "erase", icon: <Eraser size={18} />, label: t("ed.erase"), group: true },
+      { id: "whiteout", icon: <Brush size={18} />, label: t("ed.whiteout") },
     ];
-    if (toolId === "sign") return [...base, { id: "text", icon: <Type size={18} />, label: t("ed.text") }];
+    // Signing a paper form: text, ticks and crosses in its boxes, a line through what doesn't apply.
+    const marks = [
+      { id: "check" as EdTool, icon: <Check size={18} />, label: t("ed.check") },
+      { id: "cross" as EdTool, icon: <X size={18} />, label: t("ed.cross") },
+      { id: "line" as EdTool, icon: <Minus size={18} />, label: t("ed.line") },
+    ];
+    if (toolId === "sign") return [...base, { id: "text", icon: <Type size={18} />, label: t("ed.text"), group: true }, ...marks];
     if (toolId === "forms") return [...base,
       { id: "textField", icon: <TextCursorInput size={18} />, label: t("ed.addTextField") },
       { id: "checkbox", icon: <SquareCheck size={18} />, label: t("ed.addCheckbox") },
@@ -648,32 +1209,55 @@ export function Editor({
       { id: "optionList", icon: <List size={18} />, label: t("ed.addList") },
       { id: "dateField", icon: <CalendarDays size={18} />, label: t("ed.addDate") },
       { id: "signatureField", icon: <PenLine size={18} />, label: t("ed.addSignatureField") },
-      { id: "text", icon: <Type size={18} />, label: t("ed.text") },
+      // Or fill it in by hand, as on paper.
+      { id: "text", icon: <Type size={18} />, label: t("ed.text"), group: true },
+      ...marks,
     ];
     if (toolId === "redact") return [{ id: "redact", icon: <ScanEye size={18} />, label: t("ed.redactArea") }];
     return [{ id: "crop", icon: <CropIcon size={18} />, label: t("tool.crop.name") }];
   }, [toolId, t]);
 
-  const cursor = tool === "select" || tool === "editText" ? "default" : tool === "text" ? "text" : "crosshair";
+  // Each tool's own pointer: a pencil draws, the Eraser is a circle its size, text gets a caret.
+  const svgCursor = (svg: string, x: number, y: number, fallback: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${x} ${y}, ${fallback}`;
+  const pen = (paths: string) => svgCursor(`<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='white' stroke='black' stroke-width='1.6' stroke-linejoin='round'>${paths}</svg>`, 2, 22, "crosshair");
+  const eraserPx = Math.max(6, Math.min(120, Math.round(eraserSize * ptToPx)));
+  const cursor =
+    tool === "select" || tool === "editText" ? "default"
+    : tool === "text" ? "text"
+    : tool === "path" ? pen("<path d='M3 21l1.5-5L16 4.5a2.1 2.1 0 013 3L7.5 19z'/><path d='M14 6.5l3 3' fill='none'/>")
+    : tool === "highlight" ? pen("<path d='M3 21l3-1 1-3 9-9 3 3-9 9-3 1z' fill='#facc15'/><path d='M13 6l5 5' fill='none'/>")
+    : tool === "erase" ? svgCursor(`<svg xmlns='http://www.w3.org/2000/svg' width='${eraserPx + 2}' height='${eraserPx + 2}'><circle cx='${eraserPx / 2 + 1}' cy='${eraserPx / 2 + 1}' r='${eraserPx / 2}' fill='rgba(255,255,255,0.35)' stroke='black' stroke-width='1'/></svg>`, eraserPx / 2 + 1, eraserPx / 2 + 1, "cell")
+    : tool === "note" || tool === "stamp" || tool === "check" || tool === "cross" ? "copy"
+    : "crosshair";
 
   const placeLabel = t("ed.placeCentre");
   const runButton = <button className="btn btn-primary btn-lg w-full" disabled={!canRun} onClick={run}>{actionLabel}</button>;
+  const cancelButton = onCancel && <button className="btn btn-quiet btn-lg" onClick={onCancel}>{t("ws.cancel")}</button>;
 
   return (
     <div>
-    <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="min-w-0">
         {/* Toolbar */}
         <div className="sticky top-[72px] z-20 mb-3 flex flex-wrap items-center gap-1 rounded-xl border border-line bg-[color-mix(in_oklab,var(--surface)_92%,transparent)] p-1.5 shadow-card backdrop-blur-md">
-          {tools.map((x) => (
-            <button key={x.id} className="icon-btn" aria-pressed={tool === x.id} aria-label={x.label} title={x.label}
-              onClick={() => {
-                setTool(x.id);
-                if (x.id === "image") imageInput.current?.click();
-              }}>
-              {x.icon}
-            </button>
-          ))}
+          {/* Each tool named under its icon, in one row that scrolls sideways when it doesn't fit. */}
+          <ToolRow label={t("ed.tools")}>
+            {tools.map((x) => (
+              <span key={x.id} className="flex items-stretch">
+                {x.group && <span aria-hidden className="mx-1 my-1.5 w-px shrink-0 bg-line" />}
+                <button className="flex w-[60px] shrink-0 flex-col items-center gap-0.5 rounded-lg px-1 py-1 text-[11px] leading-[1.15] text-ink-2 hover:bg-surface-2 aria-pressed:bg-accent aria-pressed:text-white"
+                  aria-pressed={tool === x.id} title={x.label}
+                  onClick={(e) => {
+                    setTool(x.id);
+                    e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+                    if (x.id === "image") imageInput.current?.click();
+                  }}>
+                  {x.icon}
+                  <span className="line-clamp-2 w-full break-words text-center">{x.label}</span>
+                </button>
+              </span>
+            ))}
+          </ToolRow>
           <input ref={imageInput} type="file" accept="image/*" hidden onChange={async (e) => {
             const f = e.target.files?.[0];
             e.target.value = "";
@@ -683,10 +1267,10 @@ export function Editor({
             setPendingImage({ url, ratio: bmp.height / bmp.width });
             setTool("image");
           }} />
-          <span className="mx-1 h-6 w-px bg-line" />
           <button className="icon-btn" aria-label={t("ed.undo")} title={t("ed.undo")} disabled={!items.canUndo && !marks.canUndo} onClick={() => { items.undo(); marks.undo(); }}><Undo2 size={18} /></button>
           <button className="icon-btn" aria-label={t("ed.redo")} title={t("ed.redo")} disabled={!items.canRedo && !marks.canRedo} onClick={() => { items.redo(); marks.redo(); }}><Redo2 size={18} /></button>
-          <span className="ms-auto flex items-center gap-1">
+          {/* Zoom: on a phone, pinching does it, and the tools need the room. */}
+          <span className="ms-auto hidden items-center gap-1 sm:flex">
             <button className="icon-btn" aria-label={t("ed.zoomOut")} onClick={() => setZoom((z) => zoomStep(z, -1))}><ZoomOut size={18} /></button>
             <span className="tabular w-11 text-center text-[13px] text-muted">{Math.round(zoom * 100)}%</span>
             <button className="icon-btn" aria-label={t("ed.zoomIn")} onClick={() => setZoom((z) => zoomStep(z, 1))}><ZoomIn size={18} /></button>
@@ -701,17 +1285,23 @@ export function Editor({
         </div>
 
         {/* Page */}
-        <div ref={wrap} className="overflow-auto rounded-xl bg-surface-2 p-4">
+        <div ref={wrap} className="overflow-auto rounded-xl bg-surface-2 p-2 sm:p-4">
           <div
             ref={stage}
-            className="relative mx-auto touch-none select-none bg-white shadow-[0_0_0_1px_var(--line),0_8px_24px_rgb(0_0_0/0.08)]"
-            style={{ width, height, cursor }}
+            data-stage
+            className="relative mx-auto select-none bg-white data-[drawing]:[&_[data-item]]:pointer-events-none shadow-[0_0_0_1px_var(--line),0_8px_24px_rgb(0_0_0/0.08)]"
+            // A finger scrolls the page unless a tool draws with it; two fingers zoom (below).
+            style={{ width, height, cursor, touchAction: ["select", "editText", "place"].includes(tool) && !pending ? "pan-x pan-y" : "none" }}
+            // With a tool that draws or places, what's already on the page lets the pointer through: the tool's own pointer stays, and it draws over them.
+            data-drawing={!["select", "editText", "place"].includes(tool) || undefined}
             onPointerDown={onDown}
             onPointerMove={onMove}
             onPointerUp={onUp}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {img && <img src={img} alt="" draggable={false} className="absolute inset-0 h-full w-full" />}
+            {img && <img ref={pageImg} src={img} alt="" draggable={false} data-preview={img !== original || undefined} className="absolute inset-0 h-full w-full"
+              onLoad={() => { shownKey.current = img !== original && preview ? preview.key : ""; paintWipe(); }} />}
+            <canvas ref={wipe} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
 
             {/* Existing form fields */}
             {toolId === "forms" && fields.filter((f) => f.page === page && f.rect).map((f) => (
@@ -732,6 +1322,27 @@ export function Editor({
             {suggestions.filter((s) => s.page === page).map((s) => (
               <SuggestionBox key={s.id} s={s} onAccept={() => void acceptSuggestions([s])} onReject={() => setSuggestions((l) => l.filter((x) => x !== s))} />
             ))}
+
+            {/* Just crossed out: dust where it was */}
+            {poofs.filter((x) => x.page === page).map((x) => (
+              <span key={x.id} aria-hidden data-poof className="poof pointer-events-none absolute"
+                style={{ left: `${x.box.x * 100}%`, top: `${x.box.y * 100}%`, width: `${x.box.w * 100}%`, height: `${x.box.h * 100}%` }}>
+                {Array.from({ length: 10 }, (_, k) => <i key={k} style={{ "--k": k } as React.CSSProperties} />)}
+              </span>
+            ))}
+
+            {/* A loop's area, and what to do with it */}
+            {lasso && lasso.page === page && tool === "path" && (
+              <div data-lasso className="lasso pointer-events-none absolute"
+                style={{ left: `${lasso.box.x * 100}%`, top: `${lasso.box.y * 100}%`, width: `${lasso.box.w * 100}%`, height: `${lasso.box.h * 100}%` }}>
+                <div role="toolbar" aria-label={t("ed.loopActions")} className="lasso-bar pointer-events-auto" onPointerDown={(e) => e.stopPropagation()}>
+                  <button type="button" onClick={() => applyLasso("highlight")}><Highlighter size={15} /> {t("ed.highlight")}</button>
+                  <button type="button" onClick={() => applyLasso("erase")}><Eraser size={15} /> {t("ed.lassoErase")}</button>
+                  <button type="button" onClick={() => applyLasso("whiteout")}><Square size={15} /> {t("ed.whiteout")}</button>
+                  <button type="button" aria-label={t("nav.close")} onClick={() => setLasso(null)}><X size={15} /></button>
+                </div>
+              </div>
+            )}
 
             {/* Redaction marks */}
             {pageMarks.map((m) => (
@@ -755,15 +1366,12 @@ export function Editor({
               }} />
             )}
 
-            {/* The page's own text, to click and change */}
-            {tool === "editText" && pageText?.page === page && pageText.list
-              .filter((o) => !pageItems.some((i) => i.kind === "textEdit" && i.source?.index === o.index))
-              .map((o) => (
-                <button key={o.index} type="button" data-text-object={o.index} aria-label={`${t("ed.editText")}: ${o.text}`} title={o.text}
-                  className="absolute cursor-text rounded-[2px] outline-dashed outline-1 outline-[color-mix(in_oklab,var(--accent)_55%,transparent)] hover:bg-[color-mix(in_oklab,var(--accent)_12%,transparent)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
-                  style={{ left: `${o.box.x * 100}%`, top: `${o.box.y * 100}%`, width: `${o.box.w * 100}%`, height: `${o.box.h * 100}%` }}
-                  onPointerDown={(e) => e.stopPropagation()} onClick={() => editExisting(o)} />
-              ))}
+            {/* The page's own content, to click and change */}
+            {tool === "editText" && pageContent && (
+              <ContentLayer content={pageContent} items={contentItems} sel={sel} editing={editing} stage={stage} ptToPx={ptToPx} pageHeight={height}
+                onPick={pickContent} onSelect={setSel} onEdit={setEditing}
+                update={(id, p, record) => patch(id, p, record)} snapshot={() => items.set((l) => [...l])} />
+            )}
 
             {/* Items */}
             <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1000 1000" preserveAspectRatio="none">
@@ -772,9 +1380,25 @@ export function Editor({
                   strokeWidth={(i.stroke ?? 2) * ptToPx} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
               ))}
             </svg>
+            {/* Arrows, in pixels so their heads keep their shape. */}
+            <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${width} ${height}`}>
+              {pageItems.filter((i) => i.kind === "arrow" && (i.points?.length ?? 0) > 1).map((i) => {
+                const [[ax, ay], [bx, by]] = [i.points![0], i.points![i.points!.length - 1]].map(([x, y]) => [x * width, y * height]);
+                const sw = (i.stroke ?? 2) * ptToPx, len = Math.hypot(bx - ax, by - ay) || 1;
+                const head = Math.min(len * 0.6, Math.max(8 * ptToPx, sw * 4)), ang = Math.atan2(by - ay, bx - ax);
+                const wing = (k: number) => `${bx + Math.cos(ang + Math.PI + k * 0.45) * head},${by + Math.sin(ang + Math.PI + k * 0.45) * head}`;
+                return (
+                  <g key={i.id} fill={i.color} stroke={i.color}>
+                    <line x1={ax} y1={ay} x2={bx - Math.cos(ang) * head * 0.8} y2={by - Math.sin(ang) * head * 0.8} strokeWidth={sw} strokeLinecap="round" />
+                    <polygon points={`${bx},${by} ${wing(1)} ${wing(-1)}`} stroke="none" />
+                  </g>
+                );
+              })}
+            </svg>
             {pageItems.map((i) => {
-              const boxStyle: React.CSSProperties = { left: `${i.x * 100}%`, top: `${i.y * 100}%`, width: `${i.w * 100}%`, height: `${i.h * 100}%` };
               const isSel = sel === i.id;
+              // Only what's selected takes a finger's drag; the rest lets the page scroll.
+              const boxStyle: React.CSSProperties = { left: `${i.x * 100}%`, top: `${i.y * 100}%`, width: `${i.w * 100}%`, height: `${i.h * 100}%`, touchAction: isSel ? "none" : undefined };
               const frame = isSel ? "outline outline-2 outline-offset-2 outline-[var(--accent)]" : "";
               // Items take focus, so the arrow keys and Delete work on them without a mouse.
               const common = {
@@ -790,49 +1414,12 @@ export function Editor({
                 ...(editing === i.id ? {} : { tabIndex: 0, role: "button", "aria-label": i.kind === "text" ? i.text || t("ed.text") : t(ITEM_LABELS[i.kind]) }),
               };
               let inner: React.ReactNode = null;
-              if (i.kind === "textEdit" && i.source) {
-                const src = i.source;
-                const fs = (i.fontSize ?? 12) * ptToPx;
-                const changed = i.text !== src.was || i.x !== src.x || i.y !== src.y;
-                const bad = fontBlocks(fontNotes[i.id]);
-                return (
-                  <div key={i.id} className="contents">
-                    {/* Hides the old text in the preview; saving removes it from the file. */}
-                    {/* Padded for anti-aliasing, and below for descenders the box may leave out. */}
-                    {changed && <div aria-hidden className="pointer-events-none absolute bg-white"
-                      style={{ fontSize: fs, left: `calc(${src.x * 100}% - 2px)`, top: `calc(${src.y * 100}% - 2px)`, width: `calc(${i.w * 100}% + 4px)`, height: `calc(${i.h * 100}% + 0.25em + 4px)` }} />}
-                    <div {...common} onDoubleClick={() => setEditing(i.id)} data-text-edit={src.index}
-                      aria-label={i.text ? `${t("ed.editText")}: ${i.text}` : t("ed.textDeleted")}
-                      className={`absolute flex items-end whitespace-pre leading-none ${frame} ${bad ? "outline outline-2 outline-[var(--danger)]" : ""} ${editing === i.id ? "" : "cursor-move"}`}
-                      style={{
-                        left: `${i.x * 100}%`, top: `${i.y * 100}%`, minWidth: `${i.w * 100}%`, height: `${i.h * 100}%`, fontSize: fs, color: i.color,
-                        fontWeight: i.bold ? 700 : 400, fontFamily: cssFamily(src.font),
-                        transform: src.angle && Math.abs(src.angle) > 0.5 ? `rotate(${-src.angle}deg)` : undefined, transformOrigin: "0 100%",
-                      }}>
-                      {editing === i.id ? (
-                        <input ref={(el) => { if (el && document.activeElement !== el) el.focus(); }} value={i.text ?? ""} aria-label={t("ed.editText")}
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onChange={(e) => patch(i.id, { text: e.target.value }, false)}
-                          onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur(); }}
-                          onBlur={() => setEditing(null)}
-                          className="-mb-[0.22em] h-[calc(100%+0.22em)] bg-[color-mix(in_oklab,var(--accent)_8%,white)] p-0 outline-none"
-                          style={{ font: "inherit", color: "inherit", width: `${Math.max(4, (i.text ?? "").length + 2)}ch` }} />
-                      ) : changed && !i.text ? (
-                        <span className="h-full w-full min-w-4 border border-dashed border-[var(--danger)]" />
-                      ) : changed ? (
-                        // The box ends at the baseline; the line's descent goes below it.
-                        <span style={{ marginBottom: "-0.22em" }}>{i.text}</span>
-                      ) : null}
-                    </div>
-                  </div>
-                );
-              }
               if (i.kind === "text") {
                 const fs = (i.fontSize ?? 16) * ptToPx;
                 return (
                   <div key={i.id} {...common} onDoubleClick={() => setEditing(i.id)}
                     className={`absolute whitespace-pre ${frame} ${editing === i.id ? "" : "cursor-move"}`}
-                    style={{ left: `${i.x * 100}%`, top: `${i.y * 100}%`, fontSize: fs, lineHeight: 1.25, color: i.color, fontWeight: i.bold ? 700 : 400, fontFamily: FONT_CSS[i.font ?? "helvetica"] ?? FONT_CSS.helvetica, opacity: i.opacity ?? 1, minWidth: 8, minHeight: fs * 1.25 }}>
+                    style={{ left: `${i.x * 100}%`, top: `${i.y * 100}%`, touchAction: isSel ? "none" : undefined, fontSize: fs, lineHeight: 1.25, color: i.color, fontWeight: i.bold ? 700 : 400, fontFamily: FONT_CSS[i.font ?? "helvetica"] ?? FONT_CSS.helvetica, opacity: i.opacity ?? 1, minWidth: 8, minHeight: fs * 1.25 }}>
                     {editing === i.id ? (
                       <textarea ref={(el) => { if (el && document.activeElement !== el) el.focus(); }} value={i.text ?? ""} rows={Math.max(1, (i.text ?? "").split("\n").length)}
                         onPointerDown={(e) => e.stopPropagation()}
@@ -845,25 +1432,47 @@ export function Editor({
                   </div>
                 );
               }
-              if (i.kind === "path" || i.kind === "line") {
-                return <div key={i.id} {...common} className={`absolute cursor-move ${frame}`} style={{ ...boxStyle, minWidth: 6, minHeight: 6 }} />;
+              // The Eraser leaves nothing on the page to pick: the wipe shows it, then the preview.
+              if (i.kind === "erase") return null;
+              if (i.kind === "path" || i.kind === "line" || i.kind === "arrow") {
+                // A drawing selected shows a light dashed outline, not a box (it isn't one), and no resize handle.
+                return <div key={i.id} {...common} className={`absolute cursor-move rounded-sm ${isSel ? "outline-dashed outline-1 outline-offset-4 outline-[color-mix(in_oklab,var(--accent)_70%,transparent)]" : ""}`} style={{ ...boxStyle, minWidth: 6, minHeight: 6 }} />;
               }
               if (i.kind === "image") {
                 // eslint-disable-next-line @next/next/no-img-element
                 inner = <img src={i.image} alt="" draggable={false} className="h-full w-full" />;
               }
+              if (i.kind === "underline" || i.kind === "strike") {
+                inner = <span className="absolute inset-x-0" style={{ top: `${i.kind === "underline" ? 94 : 58}%`, height: Math.max(1, Math.min(3, i.h * (size?.h ?? 792) * 0.07) * ptToPx), background: i.color, transform: "translateY(-50%)" }} />;
+              }
+              if (i.kind === "check" || i.kind === "cross") {
+                inner = (
+                  <svg viewBox="0 0 1 1" className="h-full w-full overflow-visible" fill="none" stroke={i.color} strokeWidth={0.13} strokeLinecap="round">
+                    {i.kind === "check" ? <polyline points="0.12,0.55 0.4,0.82 0.88,0.18" strokeLinejoin="round" /> : <path d="M0.18 0.18L0.82 0.82M0.82 0.18L0.18 0.82" />}
+                  </svg>
+                );
+              }
+              if (i.kind === "stamp") {
+                const sh = i.h * height;
+                inner = <span className="grid h-full w-full place-items-center overflow-hidden whitespace-nowrap font-bold uppercase" style={{ color: i.color, fontSize: Math.min(sh * 0.55, (i.w * width * 0.88) / Math.max(1, (i.text ?? "").length * 0.62)), fontFamily: "Helvetica, Arial, sans-serif" }}>{i.text}</span>;
+              }
+              if (i.kind === "note") inner = <StickyNote className="h-full w-full p-[12%] text-ink" strokeWidth={2.2} />;
+              if (i.kind === "link") inner = <Link2 size={14} className="absolute -top-2 -left-2 rounded-full bg-[#2f6fed] p-0.5 text-white" />;
               const shape: React.CSSProperties =
                 i.kind === "rect" ? { border: `${(i.stroke ?? 2) * ptToPx}px solid ${i.color}`, background: i.fill ?? "transparent", opacity: i.opacity ?? 1 } :
                 i.kind === "ellipse" ? { border: `${(i.stroke ?? 2) * ptToPx}px solid ${i.color}`, background: i.fill ?? "transparent", borderRadius: "50%", opacity: i.opacity ?? 1 } :
                 i.kind === "highlight" ? { background: i.color, opacity: 0.38, mixBlendMode: "multiply" } :
                 i.kind === "whiteout" ? { background: "#fff", boxShadow: isSel ? undefined : "0 0 0 1px rgb(0 0 0 / 0.06)" } :
+                i.kind === "stamp" ? { border: `${Math.max(1.5, i.h * (size?.h ?? 792) * 0.07) * ptToPx}px solid ${i.color}`, borderRadius: 4, opacity: 0.9 } :
+                i.kind === "note" ? { background: i.color, borderRadius: 4, boxShadow: "0 1px 3px rgb(0 0 0 / 0.3)" } :
+                i.kind === "link" ? { outline: "1.5px dashed #2f6fed", background: "rgb(47 111 237 / 0.1)" } :
                 isFieldKind(i.kind) ? fieldShape(i.kind) : {};
               return (
                 <div key={i.id} {...common} className={`absolute cursor-move ${frame}`} style={{ ...boxStyle, ...shape }}>
                   {inner}
                   {isFieldKind(i.kind) && <FieldPreview item={i} px={ptToPx} />}
                   {isSel && (
-                    <span onPointerDown={(e) => startItemDrag(e, i, "resize")}
+                    <span onPointerDown={(e) => startItemDrag(e, i, "resize")} data-handle style={{ touchAction: "none" }}
                       className="absolute -bottom-2 -right-2 h-4 w-4 cursor-nwse-resize rounded-full border-2 border-white bg-accent shadow" />
                   )}
                 </div>
@@ -956,9 +1565,14 @@ export function Editor({
             {badPattern && <p role="alert" className="text-[14px] text-danger">{t("ed.redactBadPattern")}</p>}
             <div>
               <p className="mb-1.5 text-[13px] font-medium text-ink-2">{t("ed.redactPresets")}</p>
+              {/* Everything a document can give away about a person (long numbers aside: the ID presets cover those), at once. */}
+              <button className="btn btn-quiet btn-sm mb-2 w-full justify-center font-medium" data-redact-all
+                onClick={() => markMatches("", PRESET_NAMES.filter((k) => k !== "numbers"))}>
+                <ShieldCheck size={15} /> {t("ed.redactAll")}
+              </button>
               <div className="flex flex-wrap gap-1.5">
                 {PRESET_NAMES.map((k) => (
-                  <button key={k} className="btn btn-quiet btn-sm" onClick={() => markMatches("", k)}>
+                  <button key={k} className="btn btn-quiet btn-sm" onClick={() => markMatches("", [k])}>
                     {t(`ed.redact${k[0].toUpperCase()}${k.slice(1)}`)}
                   </button>
                 ))}
@@ -1014,39 +1628,90 @@ export function Editor({
         {/* Style for new and selected items */}
         {selected && isFieldKind(selected.kind) && <FieldSettings item={selected} onChange={(p) => patch(selected.id, p)} />}
 
-        {tool === "editText" && !selected && (
-          <p className="text-[14px] text-muted">
-            {pageText?.page === page && pageText.list.length === 0 ? t("ed.noEditableText") : t("ed.editTextHint")}
-          </p>
+        {(tool === "editText" || (selected && isContent(selected))) && (
+          <ContentPanel content={pageContent ?? (tool === "editText" && !pageFailed ? "busy" : null)}
+            failed={pageFailed} onRetry={() => { setContentFailed(null); setContentTry((n) => n + 1); }}
+            item={selected && isContent(selected) ? selected : null} items={contentItems}
+            status={previewState.key === previewKey ? previewState : { busy: changes.length > 0, error: null, note: null }}
+            pageAspect={size ? size.h / size.w : 1.414}
+            scan={scanRead?.page === page ? scanRead.state : "idle"} ocrLang={scanLang} onOcrLang={setScanLang} onReadScan={() => void readScan()} onReplaceAll={replaceAll}
+            onPick={(x, edit) => { setTool("editText"); pickContent(x, edit); }}
+            update={(p, record = true) => selected && patch(selected.id, p, record)}
+            restore={() => {
+              if (!selected?.source) return;
+              const s = selected.source;
+              patch(selected.id, {
+                x: s.x, y: s.y, w: s.w ?? selected.w, h: s.h ?? selected.h, text: s.was, fontSize: s.size ?? selected.fontSize, color: s.color, fill: s.fill,
+                stroke: s.stroke, align: s.align, family: selected.kind === "scanEdit" ? (s.font as EditorItem["family"]) : undefined, rotate: undefined, flipX: undefined, flipY: undefined, removed: undefined, order: undefined, image: undefined,
+              });
+            }} />
         )}
 
-        {selected?.kind === "textEdit" && selected.source && (() => {
-          const note = fontNotes[selected.id];
-          const changedText = selected.text !== selected.source.was;
-          const r = note?.text === selected.text ? note.result : null;
-          return (
-            <div className="space-y-3" aria-live="polite">
-              {!selected.text ? <p className="text-[14px] text-ink-2">{t("ed.textDeleted")}</p>
-                : !changedText || !r ? <p className="text-[14px] text-muted">{t("ed.fontKept", { font: selected.source.font ?? "" })}</p>
-                : "unsupported" in r ? <p className="text-[14px] text-danger">{t("ed.scriptUnsupported")}</p>
-                : r.kept ? <p className="text-[14px] text-muted">{t("ed.fontKept", { font: r.font })}</p>
-                : r.fallback ? <p className="rounded-xl bg-surface-2 p-3 text-[13px] text-ink-2">{t("ed.fontFallback", { font: r.font, fallback: r.fallback })}</p>
-                : <p className="text-[14px] text-danger">{t("ed.fontNone")}</p>}
-              <div className="flex flex-wrap gap-2">
-                {selected.text ? (
-                  <button className="btn btn-quiet btn-sm text-danger" onClick={() => patch(selected.id, { text: "" })}>
-                    <Trash2 size={15} /> {t("ed.deleteText")}
+        {toolId === "edit" && (tool === "erase" || tool === "whiteout" || selected?.kind === "erase" || selected?.kind === "whiteout") && (
+          <p className="rounded-xl bg-surface-2 p-3 text-[13px] text-ink-2">
+            {t(tool === "erase" || selected?.kind === "erase" ? "ed.eraseHint" : "ed.whiteoutHint")}
+          </p>
+        )}
+        {toolId === "edit" && tool === "path" && (
+          <p data-scribble-hint className="rounded-xl bg-surface-2 p-3 text-[13px] text-ink-2">{t("ed.scribbleHint")} {t("ed.loopHint")}</p>
+        )}
+        {toolId === "edit" && tool === "erase" && (
+          <label className="flex items-center gap-2 text-[13px] text-ink-2">
+            {t("ed.eraserSize")}
+            <input type="range" min={4} max={60} step={1} className="flex-1 accent-[var(--accent)]" value={eraserSize} onChange={(e) => setEraserSize(Number(e.target.value))} />
+            <span className="tabular w-10 text-end">{eraserSize} pt</span>
+          </label>
+        )}
+
+        {/* Stamps: pick the words, for the next one or the one selected. */}
+        {toolId === "edit" && (tool === "stamp" || selected?.kind === "stamp") && (
+          <div className="space-y-2" data-stamp-picker>
+            <p className="text-[13px] font-medium text-ink-2">{t("ed.stampPick")}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {STAMPS.map(([k, color]) => {
+                const text = t(`ed.stamp.${k}`);
+                const on = (selected?.kind === "stamp" ? selected.text : stampPick.text || t(`ed.stamp.${STAMPS[0][0]}`)) === text;
+                return (
+                  <button key={k} aria-pressed={on} onClick={() => { setStampPick({ text, color }); if (selected?.kind === "stamp") patch(selected.id, { text, color }); }}
+                    className="rounded border-2 px-2 py-0.5 text-[12px] font-bold uppercase aria-pressed:ring-2 aria-pressed:ring-[var(--ink)] aria-pressed:ring-offset-1" style={{ borderColor: color, color }}>
+                    {text}
                   </button>
-                ) : null}
-                <button className="btn btn-quiet btn-sm" onClick={() => { items.set((l) => l.filter((i) => i.id !== selected.id)); setSel(null); }}>
-                  <RotateCcw size={15} /> {t("ed.restoreText")}
-                </button>
-              </div>
+                );
+              })}
             </div>
+            <input className="field h-10 w-full" placeholder={t("ed.stampCustom")} aria-label={t("ed.stampCustom")}
+              value={selected?.kind === "stamp" ? selected.text ?? "" : stampPick.text}
+              onChange={(e) => { setStampPick((p) => ({ ...p, text: e.target.value })); if (selected?.kind === "stamp") patch(selected.id, { text: e.target.value }, false); }} />
+            {tool === "stamp" && <p className="text-[13px] text-muted">{t("ed.clickToPlace")}</p>}
+          </div>
+        )}
+
+        {selected?.kind === "note" && (
+          <label className="block">
+            <span className="mb-1 block text-[13px] font-medium text-ink-2">{t("ed.noteText")}</span>
+            <textarea className="field min-h-[96px] w-full resize-y py-2 text-[14px]" value={selected.text ?? ""} placeholder={t("ed.typeHere")}
+              ref={(el) => { if (el && focusItem.current === "note-text") { focusItem.current = null; el.focus(); } }}
+              onChange={(e) => patch(selected.id, { text: e.target.value }, false)} />
+            <span className="mt-1 block text-[13px] text-muted">{t("ed.noteHint")}</span>
+          </label>
+        )}
+
+        {selected?.kind === "link" && (() => {
+          const target = selected.url ? linkTarget(selected.url, sizes.length) : null;
+          return (
+            <label className="block">
+              <span className="mb-1 block text-[13px] font-medium text-ink-2">{t("ed.linkTo")}</span>
+              <input className="field h-10 w-full" value={selected.url ?? ""} placeholder={t("ed.linkPlaceholder")} inputMode="url"
+                ref={(el) => { if (el && focusItem.current === "link-url") { focusItem.current = null; el.focus(); } }}
+                onChange={(e) => patch(selected.id, { url: e.target.value }, false)} />
+              <span className={`mt-1 block text-[13px] ${selected.url && !target ? "text-danger" : "text-muted"}`}>
+                {!selected.url ? t("ed.linkHint") : !target ? t("ed.linkBad") : "page" in target ? t("ed.linkPage", { n: target.page + 1 }) : t("ed.linkUrl", { url: target.uri })}
+              </span>
+            </label>
           );
         })()}
 
-        {(toolId === "edit" || toolId === "sign" || toolId === "forms") && selected?.kind !== "image" && selected?.kind !== "textEdit" && !(selected && isFieldKind(selected.kind)) && !(tool === "editText" && !selected) && (
+        {(toolId === "edit" || toolId === "sign" || toolId === "forms") && selected?.kind !== "image" && !(selected && (isContent(selected) || isFieldKind(selected.kind) || ["note", "link", "stamp", "erase", "whiteout"].includes(selected.kind))) && !["editText", "stamp", "note", "link", "erase", "whiteout"].includes(tool) && (
           <div className="space-y-3">
             <div className="flex flex-wrap gap-1.5">
               {COLORS.map((c) => (
@@ -1059,7 +1724,7 @@ export function Editor({
                 onChange={(e) => { const c = e.target.value; setStyle((s) => ({ ...s, color: c })); if (selected) patch(selected.id, { color: c }); }}
                 className="h-7 w-9 cursor-pointer rounded-md border border-line bg-transparent" />
             </div>
-            {(!selected || selected.kind === "text") && (
+            {(selected ? selected.kind === "text" : tool === "text" || toolId !== "edit") && (
               <div className="flex items-center gap-2">
                 <label className="flex flex-1 items-center gap-2 text-[13px] text-ink-2">
                   {t("ed.fontSize")}
@@ -1078,14 +1743,14 @@ export function Editor({
                 </button>
               </div>
             )}
-            {(!selected || ["rect", "ellipse", "line", "path"].includes(selected.kind)) && toolId === "edit" && (
+            {(selected ? ["rect", "ellipse", "line", "path", "arrow"].includes(selected.kind) : ["rect", "ellipse", "line", "path", "arrow", "select"].includes(tool)) && toolId === "edit" && (
               <label className="flex items-center gap-2 text-[13px] text-ink-2">
                 {t("ed.stroke")}
                 <input type="range" min={0.5} max={48} step={0.5} className="flex-1 accent-[var(--accent)]" value={selected?.stroke ?? style.stroke}
                   onChange={(e) => { const v = Number(e.target.value); setStyle((s) => ({ ...s, stroke: v })); if (selected) patch(selected.id, { stroke: v }, false); }} />
               </label>
             )}
-            {(!selected || ["rect", "ellipse"].includes(selected.kind)) && toolId === "edit" && (
+            {(selected ? ["rect", "ellipse"].includes(selected.kind) : ["rect", "ellipse", "select"].includes(tool)) && toolId === "edit" && (
               <label className="flex items-center gap-2 text-[13px] text-ink-2">
                 <input type="checkbox" className="accent-[var(--accent)]" checked={Boolean(selected?.fill ?? style.fill)}
                   onChange={(e) => { const f = e.target.checked ? (selected?.color ?? style.color) : null; setStyle((s) => ({ ...s, fill: f })); if (selected) patch(selected.id, { fill: f }); }} />
@@ -1112,7 +1777,7 @@ export function Editor({
           </div>
         )}
 
-        {selected && selected.kind !== "textEdit" && (
+        {selected && !isContent(selected) && (
           <div className="flex flex-wrap gap-2 border-t border-line pt-4">
             <button className="btn btn-quiet btn-sm" disabled={moveLayer(items.value, selected.id, 1) === items.value}
               onClick={() => items.set((l) => moveLayer(l, selected.id, 1))}>
@@ -1151,7 +1816,7 @@ export function Editor({
           </div>
         )}
 
-        <div className="hidden lg:block">{runButton}</div>
+        <div className="hidden flex-col gap-2 lg:flex">{runButton}{cancelButton}</div>
       </aside>
 
       {pad && (
@@ -1159,9 +1824,43 @@ export function Editor({
       )}
     </div>
       {/* Below lg the panel sits under the page, so the action stays in reach at the bottom of the screen. */}
-      <div className="sticky bottom-0 z-30 mt-4 rounded-t-xl border border-b-0 border-line bg-[color-mix(in_oklab,var(--surface)_92%,transparent)] p-3 shadow-card backdrop-blur-md lg:hidden">
-        {runButton}
+      <div data-sticky-action className="sticky bottom-0 z-30 mt-4 rounded-t-xl border border-b-0 border-line bg-[color-mix(in_oklab,var(--surface)_92%,transparent)] p-3 shadow-card backdrop-blur-md lg:hidden">
+        <div className="flex gap-2">{cancelButton}{runButton}</div>
       </div>
+    </div>
+  );
+}
+
+// The toolbar's tools: one row that scrolls sideways (the mouse wheel scrolls
+// it too), its edge fading where more tools are out of sight.
+function ToolRow({ label, children }: { label: string; children: React.ReactNode }) {
+  const row = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const check = () => setMore({ left: el.scrollLeft > 2, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 });
+    const wheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    el.addEventListener("scroll", check, { passive: true });
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", check);
+      el.removeEventListener("wheel", wheel);
+    };
+  }, []);
+  const fade = `linear-gradient(to right, ${more.left ? "transparent, black 32px" : "black"}, ${more.right ? "black calc(100% - 32px), transparent" : "black"})`;
+  return (
+    <div ref={row} role="toolbar" aria-label={label} className="-my-0.5 flex min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto py-0.5 [scrollbar-width:none]"
+      style={{ maskImage: fade, WebkitMaskImage: fade }}>
+      {children}
     </div>
   );
 }
@@ -1196,4 +1895,21 @@ function CropOverlay({ rect, onStart }: { rect: FracRect; onStart: (e: React.Poi
       </div>
     </>
   );
+}
+
+// What scrolls el up and down: the nearest box that scrolls, else the page.
+function scrollerOf(el: HTMLElement): Element {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const y = getComputedStyle(p).overflowY;
+    if ((y === "auto" || y === "scroll") && p.scrollHeight > p.clientHeight) return p;
+  }
+  return document.scrollingElement ?? document.documentElement;
+}
+
+// A pinch's stretch taken off the page.
+function unstretch(st: HTMLElement | null) {
+  if (!st) return;
+  st.style.transform = "";
+  st.style.transformOrigin = "";
+  st.style.willChange = "";
 }

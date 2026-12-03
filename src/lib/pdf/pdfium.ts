@@ -4,12 +4,19 @@
 // then FPDFPage_GenerateContent writes the page back out.
 
 import { VENDOR } from "../vendor";
+import { renderLimits } from "./common";
 
 type Pdfium = Awaited<ReturnType<typeof import("@embedpdf/pdfium").init>>;
 
 // Tests read the file from disk instead.
 export const pdfiumWasm = {
-  load: async (): Promise<ArrayBuffer> => (await fetch(`${VENDOR}pdfium.wasm`)).arrayBuffer(),
+  // A missing file (this tab's build gone after a deploy) is a download that
+  // failed, not a broken engine.
+  load: async (): Promise<ArrayBuffer> => {
+    const res = await fetch(`${VENDOR}pdfium.wasm`);
+    if (!res.ok) throw new Error(`Couldn't download pdfium.wasm (${res.status})`);
+    return res.arrayBuffer();
+  },
 };
 
 let loading: Promise<Pdfium> | null = null;
@@ -32,39 +39,10 @@ export function pdfium() {
 // Boxes in PDF user space (points, bottom-left origin).
 export type Box = { x0: number; y0: number; x1: number; y1: number };
 
-// Pixels in the biggest image PDFium is asked to redact. Removing pixels
-// under a box decodes the whole picture: a 20000 × 20000 image (a
-// decompression bomb compresses that into a few hundred kB) needs gigabytes.
-// Such pages are left to the caller, which draws them as images instead.
-export const REDACT_IMAGE_PIXELS = 40e6;
-
-// The pixels of the biggest image on a page, form XObjects included.
-function biggestImage(m: Pdfium, page: number): number {
-  const sizes = m.pdfium.wasmExports as unknown as { malloc: (n: number) => number; free: (p: number) => void };
-  const wh = sizes.malloc(8);
-  let most = 0;
-  const visit = (count: number, get: (i: number) => number, depth: number) => {
-    for (let i = 0; i < count; i++) {
-      const obj = get(i);
-      const type = m.FPDFPageObj_GetType(obj);
-      // 3: image, 5: form XObject.
-      if (type === 3 && m.FPDFImageObj_GetImagePixelSize(obj, wh, wh + 4)) {
-        most = Math.max(most, (m.pdfium.getValue(wh, "i32") as number) * (m.pdfium.getValue(wh + 4, "i32") as number));
-      } else if (type === 5 && depth < 8) visit(m.FPDFFormObj_CountObjects(obj), (k) => m.FPDFFormObj_GetObject(obj, k), depth + 1);
-    }
-  };
-  try {
-    visit(m.FPDFPage_CountObjects(page), (i) => m.FPDFPage_GetObject(page, i), 0);
-  } finally {
-    sizes.free(wh);
-  }
-  return most;
-}
-
-// Redacts each page's boxes in place and draws black boxes over them.
-// Returns the new file and the pages PDFium couldn't redact, or didn't try
-// to because an image on them is too big to decode.
-export async function redactInPlace(bytes: Uint8Array, boxes: Map<number, Box[]>): Promise<{ bytes: Uint8Array; failed: number[] }> {
+// Redacts each page's boxes in place and draws black boxes over them (or,
+// with `draw` false, leaves the areas empty: White-out, scan edits).
+// Returns the new file and the pages PDFium couldn't redact.
+export async function redactInPlace(bytes: Uint8Array, boxes: Map<number, Box[]>, draw = true): Promise<{ bytes: Uint8Array; failed: number[] }> {
   const m = await pdfium();
   const { malloc, free } = m.pdfium.wasmExports as unknown as { malloc: (n: number) => number; free: (p: number) => void };
   // Read the heap each time: it's replaced when WASM memory grows.
@@ -84,9 +62,12 @@ export async function redactInPlace(bytes: Uint8Array, boxes: Map<number, Box[]>
         failed.push(index);
         continue;
       }
-      if (biggestImage(m, page) > REDACT_IMAGE_PIXELS) {
-        m.FPDF_ClosePage(page);
+      // PDFium decodes every picture it cuts into, and a decompression bomb
+      // fills its memory, which never shrinks again. Such a page is drawn as
+      // an image instead, where pdf.js leaves the picture out (renderLimits).
+      if (hugeImage(memOf(m), page)) {
         failed.push(index);
+        m.FPDF_ClosePage(page);
         continue;
       }
       // FS_QUADPOINTSF: top-left, top-right, bottom-left, bottom-right as float pairs.
@@ -96,7 +77,7 @@ export async function redactInPlace(bytes: Uint8Array, boxes: Map<number, Box[]>
       });
       try {
         // Arguments: page, quads, count, also inside form XObjects, draw black boxes.
-        const ok = m.EPDFText_RedactInQuads(page, quads, list.length, true, true) && m.FPDFPage_GenerateContent(page);
+        const ok = m.EPDFText_RedactInQuads(page, quads, list.length, true, draw) && m.FPDFPage_GenerateContent(page);
         if (!ok) failed.push(index);
       } finally {
         free(quads);
@@ -108,6 +89,25 @@ export async function redactInPlace(bytes: Uint8Array, boxes: Map<number, Box[]>
     m.FPDF_CloseDocument(doc);
     free(file);
   }
+}
+
+// Whether the page shows a picture over renderLimits.image pixels, itself or
+// in a form XObject. Reads only the sizes, without decoding anything.
+export function hugeImage(x: Mem, page: number) {
+  const { m } = x;
+  const IMAGE = 3, FORM = 5;
+  const visit = (count: number, at: (i: number) => number, depth: number): boolean => {
+    for (let i = 0; i < count; i++) {
+      const o = at(i);
+      const type = o ? m.FPDFPageObj_GetType(o) : 0;
+      if (type === IMAGE) {
+        const [w, h] = values(x, 2, "i32", (p) => m.FPDFImageObj_GetImagePixelSize(o, p, p + 4)) ?? [0, 0];
+        if ((w >>> 0) * (h >>> 0) > renderLimits.image) return true;
+      } else if (type === FORM && depth < 12 && visit(m.FPDFFormObj_CountObjects(o), (k) => m.FPDFFormObj_GetObject(o, k), depth + 1)) return true;
+    }
+    return false;
+  };
+  return visit(m.FPDFPage_CountObjects(page), (i) => m.FPDFPage_GetObject(page, i), 0);
 }
 
 // A whole new file of the document. `removeSecurity` writes it unencrypted.
@@ -157,15 +157,15 @@ export async function decryptedCopy(bytes: Uint8Array, password: string): Promis
 // again, so the old text is not left in it. Text inside form XObjects is not
 // listed and can't be changed.
 
-type Mem = { m: Pdfium; malloc: (n: number) => number; free: (p: number) => void; heap: () => Uint8Array };
+export type Mem = { m: Pdfium; malloc: (n: number) => number; free: (p: number) => void; heap: () => Uint8Array };
 
-function memOf(m: Pdfium): Mem {
+export function memOf(m: Pdfium): Mem {
   const { malloc, free } = m.pdfium.wasmExports as unknown as { malloc: (n: number) => number; free: (p: number) => void };
   return { m, malloc, free, heap: () => (m.pdfium as unknown as { HEAPU8: Uint8Array }).HEAPU8 };
 }
 
 // Calls `fn` with room for `n` values, and reads them back as `type`.
-function values(x: Mem, n: number, type: "float" | "i32", fn: (p: number) => unknown): number[] | null {
+export function values(x: Mem, n: number, type: "float" | "i32", fn: (p: number) => unknown): number[] | null {
   const p = x.malloc(4 * n);
   try {
     if (fn(p) === false) return null;
@@ -176,7 +176,7 @@ function values(x: Mem, n: number, type: "float" | "i32", fn: (p: number) => unk
 }
 
 // A string PDFium writes into a buffer it was asked the size of first.
-function readString(x: Mem, utf16: boolean, fn: (buf: number, len: number) => number): string {
+export function readString(x: Mem, utf16: boolean, fn: (buf: number, len: number) => number): string {
   const len = fn(0, 0);
   if (len <= (utf16 ? 2 : 1)) return "";
   const p = x.malloc(len);
@@ -189,7 +189,7 @@ function readString(x: Mem, utf16: boolean, fn: (buf: number, len: number) => nu
   }
 }
 
-function withWide<T>(x: Mem, s: string, fn: (p: number) => T): T {
+export function withWide<T>(x: Mem, s: string, fn: (p: number) => T): T {
   const p = x.malloc((s.length + 1) * 2);
   try {
     for (let i = 0; i < s.length; i++) x.m.pdfium.setValue(p + i * 2, s.charCodeAt(i), "i16");
@@ -200,7 +200,7 @@ function withWide<T>(x: Mem, s: string, fn: (p: number) => T): T {
   }
 }
 
-async function openDoc(bytes: Uint8Array) {
+export async function openDoc(bytes: Uint8Array) {
   const m = await pdfium();
   const x = memOf(m);
   const file = x.malloc(bytes.length);
@@ -213,7 +213,7 @@ async function openDoc(bytes: Uint8Array) {
   return { x, doc, close: () => (m.FPDF_CloseDocument(doc), x.free(file)) };
 }
 
-function saveDoc(x: Mem, doc: number): Uint8Array {
+export function saveDoc(x: Mem, doc: number): Uint8Array {
   const { m } = x;
   const writer = m.PDFiumExt_OpenFileWriter();
   try {
@@ -232,7 +232,7 @@ function saveDoc(x: Mem, doc: number): Uint8Array {
 // The page's boxes (as stored, left/bottom/right/top) and /Rotate in degrees.
 export type PageGeom = { media: Box; crop: Box | null; rotate: number };
 
-function geomOf(x: Mem, page: number): PageGeom {
+export function geomOf(x: Mem, page: number): PageGeom {
   const { m } = x;
   const box = (fn: (l: number, b: number, r: number, t: number) => unknown) => {
     const v = values(x, 4, "float", (p) => fn(p, p + 4, p + 8, p + 12));
@@ -259,7 +259,7 @@ export type TextObject = {
 
 const TEXT = 1;
 
-function fontInfo(x: Mem, font: number) {
+export function fontInfo(x: Mem, font: number) {
   const name = readString(x, false, (b, l) => x.m.FPDFFont_GetBaseFontName(font, b, l));
   const weight = x.m.FPDFFont_GetWeight(font) as number;
   const angle = values(x, 1, "i32", (p) => x.m.FPDFFont_GetItalicAngle(font, p))?.[0] ?? 0;
@@ -272,7 +272,7 @@ function fontInfo(x: Mem, font: number) {
   };
 }
 
-function textObjectAt(x: Mem, page: number, textPage: number, index: number): (TextObject & { handle: number; fontHandle: number }) | null {
+export function textObjectAt(x: Mem, page: number, textPage: number, index: number): (TextObject & { handle: number; fontHandle: number }) | null {
   const { m } = x;
   const o = m.FPDFPage_GetObject(page, index);
   if (!o || m.FPDFPageObj_GetType(o) !== TEXT) return null;
@@ -331,7 +331,7 @@ export const canSetText = (text: string) => UNSHAPED.test(text) && !/[‌‍‪-
 // Whether `font` can show `text`: every character has a code in the font's
 // encoding (set on a scratch object and read back the same) and every
 // visible character a real glyph, not the one shown for a missing glyph.
-function fontCovers(x: Mem, doc: number, page: number, font: number, text: string): boolean {
+export function fontCovers(x: Mem, doc: number, page: number, font: number, text: string): boolean {
   const { m } = x;
   if (!text) return true;
   const scratch = m.FPDFPageObj_CreateTextObj(doc, font, 12);

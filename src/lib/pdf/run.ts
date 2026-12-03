@@ -1,9 +1,10 @@
 "use client";
 
-import { LIGHT_OFFICE, type ToolId } from "../tools";
+import { LIGHT_OFFICE, optionVisible, toolById, type ToolId } from "../tools";
 import { baseName, type Output, type Progress, type Skipped } from "./common";
 import { forFile, PdfError, ServerError, toPdfError } from "./errors";
 import { STATIC } from "../mode";
+import type { Say } from "./compare-export";
 
 type Opts = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
@@ -80,7 +81,10 @@ async function withOcr(f: File, o: Opts, p: Progress, convert: (f: File, p: Prog
   return out.map((x) => ({ ...x, note: x.note ?? scan.note }));
 }
 
-export type Labels = { page: string; pageOf: string; nOf: string };
+// `index`: the exhibit index's title and column headings (Add page numbers).
+// `say` and `locale`: the page's language, for words a tool writes into a
+// file (Make PDF accessible's report); without them it is English.
+export type Labels = { page: string; pageOf: string; nOf: string; index?: { title: string; file: string; numbers: string; pages: string }; say?: Say; locale?: string };
 export type FileState = "wait" | "work" | "done" | "fail";
 export type Track = (index: number, state: FileState) => void;
 
@@ -137,6 +141,15 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
       const { ocr } = await import("./optimize");
       return each(files, progress, (f, p) => ocr(f, { ocrLang: s(o.ocrLang), dpi: s(o.dpi), ocrEngine: s(o.ocrEngine), force: b(o.ocrForce) }, p, signal), signal);
     }
+    case "cleanScans": {
+      const { cleanScans } = await import("./cleanscan");
+      // A step saved before an option existed gets its default (on).
+      const on = (v: unknown) => v !== false;
+      return each(files, progress, (f, p) => cleanScans(f, {
+        straighten: on(o.cleanStraighten), whiten: on(o.cleanWhiten), upright: on(o.cleanUpright), borders: on(o.cleanBorders),
+        color: s(o.cleanColor) || "keep", dpi: s(o.dpi) || "200", ocr: on(o.cleanOcr), ocrLang: s(o.ocrLang) || "eng",
+      }, p, signal), signal);
+    }
     case "jpgToPdf": {
       const { imagesToPdf } = await import("./convert");
       return imagesToPdf(files, files.map((f) => f.name), {
@@ -177,7 +190,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
       const { pdfToExcel } = await import("./convert");
       return each(files, progress, async (f, p) => {
         await needPages(f, f.name);
-        return withOcr(f, o, p, (g, q) => pdfToExcel(g, { sheetPer: s(o.sheetPer) }, q), signal);
+        return withOcr(f, o, p, (g, q) => pdfToExcel(g, { sheetPer: s(o.sheetPer), excelMode: s(o.excelMode), excelFormat: s(o.excelFormat), totalsCheck: o.totalsCheck !== false }, q), signal);
       }, signal);
     }
     case "pdfToPdfa": {
@@ -190,23 +203,51 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "summarize": {
       const { summarizePdf } = await import("../ai/summarize");
-      return each(files, progress, (f, p) => summarizePdf(f, { summaryLength: s(o.summaryLength), summaryLang: s(o.summaryLang), aiModel: s(o.aiModel) }, p));
+      return each(files, progress, (f, p) => summarizePdf(f, { summaryLength: s(o.summaryLength), summaryLang: s(o.summaryLang) }, p));
     }
     case "translate": {
       const { translatePdf } = await import("../ai/translate");
-      return each(files, progress, (f, p) => translatePdf(f, { translateLang: s(o.translateLang), translateFormat: s(o.translateFormat), aiModel: s(o.aiModel) }, p));
+      return each(files, progress, (f, p) => translatePdf(f, { translateLang: s(o.translateLang), translateFormat: s(o.translateFormat) }, p));
     }
     case "pageNumbers": {
-      const { pageNumbers } = await import("./edit");
-      // Bates numbers run on from one file to the next.
-      const counter = { next: n(o.startAt) };
-      return each(files, progress, (f) => pageNumbers(f, {
+      const { pageNumbers, numberedPages, exhibitIndex } = await import("./edit");
+      const opts = {
         position: s(o.position), numberFormat: s(o.numberFormat), startAt: n(o.startAt), pageRange: s(o.pageRange),
         skipFirst: n(o.skipFirstPages), skipLast: n(o.skipLastPages), fontSize: n(o.fontSize), color: s(o.color), facing: b(o.facing),
         template: s(o.template), numberStyle: s(o.numberStyle), margin: s(o.margin), font: s(o.font), fontFile: o.fontFile as File | undefined,
-        batesPrefix: s(o.batesPrefix), batesDigits: n(o.batesDigits), counter,
+        batesPrefix: s(o.batesPrefix), batesDigits: n(o.batesDigits),
         labels,
-      }), signal);
+      };
+      const shown = (key: string) => {
+        const defs = toolById("pageNumbers").options;
+        return b(o[key]) && optionVisible(defs.find((d) => d.key === key)!, o, defs);
+      };
+      // Bates numbers run on across files unless turned off (a job saved before the choice existed has it unset).
+      const runOn = o.numberFormat === "bates" && (o.continueNumbers === undefined || shown("continueNumbers"));
+      const index = runOn && shown("exhibitIndex");
+      if (!runOn || (files.length < 2 && !index)) return each(files, progress, (f) => pageNumbers(f, opts), signal);
+      // Numbered as one set, in the order given: first every file's page count,
+      // so each knows where its numbers start and what the total is. A file
+      // that can't be read stops the run, since numbering on without it would
+      // give every later file the wrong numbers.
+      const { loadPdf } = await import("./organize");
+      const rows: import("./edit").IndexRow[] = [];
+      let used = 0;
+      for (let i = 0; i < files.length; i++) {
+        signal?.throwIfAborted();
+        const pages = await forFile(files[i], () => loadPdf(files[i], files[i].name)).then((d) => d.getPageCount()).catch((e) => {
+          track?.(i, "fail");
+          throw e;
+        });
+        const count = numberedPages(pages, opts).length;
+        rows.push({ name: files[i].name, pages, first: opts.startAt + used, last: opts.startAt + used + count - 1 });
+        used += count;
+      }
+      // Files are numbered one after another, so the k-th call is the k-th file.
+      let k = 0;
+      const out = await each(files, progress, (f) => pageNumbers(f, { ...opts, offset: rows[k++].first - opts.startAt, setCount: used }), signal, true);
+      if (!index) return out;
+      return [...out, await exhibitIndex(rows, { ...opts, labels: labels?.index && { ...labels.index, pageOf: labels.pageOf } })];
     }
     case "watermark": {
       const { watermark } = await import("./edit");
@@ -268,7 +309,10 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "accessible": {
       const { tagPdf } = await import("./tag");
-      return each(files, progress, (f, p) => tagPdf(f, { title: s(o.accTitle), lang: s(o.accLang) }, p), signal);
+      return each(files, progress, async (f, p) => {
+        const out = await tagPdf(f, { title: s(o.accTitle), lang: s(o.accLang) }, (d, t) => p(d / Math.max(1, t) * 0.7, 1));
+        return [...out, ...(await a11yReportFor(f, out[0], labels, (d, t) => p(0.7 + d / Math.max(1, t) * 0.3, 1), signal))];
+      }, signal);
     }
     case "grayscale": {
       const { grayscale } = await import("./gray");
@@ -395,9 +439,12 @@ export async function prepare(id: ToolId): Promise<unknown> {
     case "removeBlank":
       return Promise.all([import("./impose"), (await import("./qpdf")).prepareQpdf(), (await import("./common")).pdfjs()]);
     case "accessible":
-      return Promise.all([import("./tag"), (await import("./qpdf")).prepareQpdf(), (await import("./common")).pdfjs()]);
+      return Promise.all([import("./tag"), import("./a11ycheck"), import("./a11yreport"), (await import("./qpdf")).prepareQpdf(), (await import("./common")).pdfjs()]);
     case "grayscale":
       return Promise.all([import("./gray"), (await import("./qpdf")).prepareQpdf(), (await import("./jpeg")).prepareJpeg()]);
+    // Tesseract, which making the result searchable needs, is left to first use as for OCR.
+    case "cleanScans":
+      return Promise.all([import("./cleanscan"), (await import("./qpdf")).prepareQpdf(), (await import("./jpeg")).prepareJpeg(), (await import("./common")).pdfjs()]);
     case "protect":
     case "unlock":
       return (await import("./security")).prepare();
@@ -410,6 +457,28 @@ export async function prepare(id: ToolId): Promise<unknown> {
       return Promise.all([import("./structure"), (await import("./qpdf")).prepareQpdf(), (await import("./common")).pdfjs()]);
     default:
       return null;
+  }
+}
+
+// Make PDF accessible's report: the check run on the tagged file the user
+// downloads, and on the original to say what tagging fixed. If the check
+// can't run (a file pdf.js can't read), the PDF comes back alone.
+async function a11yReportFor(f: File, tagged: Output, labels: Labels | undefined, p: Progress, signal?: AbortSignal): Promise<Output[]> {
+  try {
+    const { checkA11y } = await import("./a11ycheck");
+    const { a11yOutput } = await import("./a11yreport");
+    const after = await checkA11y(new Uint8Array(await tagged.blob.arrayBuffer()), (d, t) => p(d / Math.max(1, t) * 0.6, 1), signal);
+    let before = null;
+    try {
+      before = await checkA11y(new Uint8Array(await f.arrayBuffer()), (d, t) => p(0.6 + d / Math.max(1, t) * 0.4, 1), signal);
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      // The original didn't open as it was (tagging repaired it): the report leaves out what was fixed.
+    }
+    return [a11yOutput(after, { file: f.name, before, t: labels?.say, locale: labels?.locale })];
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    return [];
   }
 }
 

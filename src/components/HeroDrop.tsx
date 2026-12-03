@@ -40,7 +40,7 @@ export function HeroDrop() {
 
   const open = async (tool: Tool) => {
     if (!files) return;
-    await handOffTo(tool.id, files);
+    void handOffTo(tool.id, files);
     router.push(href(`/${tool.slug}`));
   };
 
@@ -51,7 +51,7 @@ export function HeroDrop() {
           <span data-cat="edit" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-(--tint) text-(--tint-ink)">
             <FileText size={20} strokeWidth={1.75} aria-hidden />
           </span>
-          <p className="min-w-0 flex-1 text-pretty text-[15px] font-medium leading-snug">
+          <p className="line-clamp-3 min-w-0 flex-1 text-pretty text-[15px] font-medium leading-snug [overflow-wrap:anywhere]">
             {t("handoff.pick", { name: files.length > 1 ? `${files[0].name} +${files.length - 1}` : files[0].name })}
           </p>
           <button type="button" className="icon-btn shrink-0" aria-label={t("res.startOver")} onClick={() => setFiles(null)}>
@@ -99,6 +99,8 @@ export function HeroDrop() {
       <div className="min-w-0 flex-1">
         <p className="text-pretty text-[16px] font-semibold leading-snug tracking-[-0.01em]">{over ? t("ws.dropActive") : t("home.dropTitle")}</p>
         <p className="mt-1 text-pretty text-[14px] leading-snug text-muted">{t("home.dropBody")}</p>
+        {/* Phones: a visible button says the card is tapped to choose (the whole card is the picker). */}
+        <span aria-hidden className="btn btn-primary btn-sm mt-3 sm:hidden"><Upload size={15} strokeWidth={1.75} /> {t("ws.selectOne")}</span>
       </div>
       <label className="btn btn-primary hidden shrink-0 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-(--focus) sm:inline-flex">
         <Upload size={17} strokeWidth={1.75} /> {t("ws.selectOne")}

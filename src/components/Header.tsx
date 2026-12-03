@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Globe2, Menu, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, Globe2, Menu, Search, X } from "lucide-react";
 import { Logo } from "./Logo";
 import { BRAND } from "@/lib/brand";
 import dynamic from "next/dynamic";
@@ -11,7 +11,12 @@ import { useI18n } from "./I18n";
 import { CATEGORIES, TOOLS } from "@/lib/tools";
 import { LOCALES, type Locale } from "@/lib/i18n/locales";
 import { switchLanguage } from "@/lib/i18n/slugs";
+import { goToLanguage } from "@/lib/session";
+import { useDialog } from "@/lib/useDialog";
 import { ThemeMenu, ThemeSwitch } from "./ThemeMenu";
+import { openCommandBar } from "./CommandBar";
+import { InstallButton } from "./InstallGuide";
+import { goHome } from "@/lib/home";
 
 // Every tool's icon only shows in the phone menu: loaded when it opens (P3-03).
 const ToolIcon = dynamic(() => import("./ToolIcon").then((m) => m.ToolIcon), { ssr: false });
@@ -36,10 +41,12 @@ export function Header() {
   const { t, href, locale } = useI18n();
   const pathname = usePathname();
   const router = useRouter();
+  const home = pathname === href("/") || pathname === `${href("/")}/`;
   const [menu, setMenu] = useState<null | "tools" | "lang" | "mobile">(null);
   const close = () => setMenu(null);
   const toolsRef = useDismiss(menu === "tools", close);
   const langRef = useDismiss(menu === "lang", close);
+  const mobileRef = useDialog<HTMLDivElement>(menu === "mobile", close);
 
   // Close any open menu when the route changes.
   const [lastPath, setLastPath] = useState(pathname);
@@ -51,22 +58,31 @@ export function Header() {
     document.body.style.overflow = menu === "mobile" ? "hidden" : "";
   }, [menu]);
 
+  // A change of language loads a new page; the work on this one goes along (src/lib/session.ts).
   const switchLocale = (code: Locale) => {
-    router.push(switchLanguage(pathname, code));
     close();
+    void goToLanguage(switchLanguage(pathname, code), () => confirm(t("session.notKept")));
   };
 
   return (
-    <header className="sticky top-0 z-40 isolate px-3 pt-2 sm:px-4">
+    <header data-site-header className="sticky top-0 z-40 isolate px-3 pt-2 sm:px-4">
       <div className="relative mx-auto flex h-14 max-w-[1240px] items-center gap-2 rounded-full ps-4 pe-2 sm:ps-5">
         {/* The frosted island is its own layer: a backdrop-filter on an
             ancestor would make it the containing block of the fixed menus below. */}
         <div aria-hidden className="header-scroll absolute inset-0 -z-10 rounded-full border border-line bg-[color-mix(in_oklab,var(--surface)_86%,transparent)] backdrop-blur-[16px] backdrop-saturate-150" />
-        <Link href={href("/")} className="me-4 rounded-full sm:me-6" aria-label={`${BRAND.name}: ${t("nav.home")}`}>
+        {/* The app on a phone has no tab bar: Back, on every page but home. */}
+        {!home && (
+          <span data-tabs-only className="contents">
+            <button type="button" data-back className="icon-btn -ms-2 me-1" aria-label={t("app.back")} onClick={() => (history.length > 1 ? router.back() : router.push(href("/")))}>
+              <ChevronLeft size={24} className="rtl:rotate-180" />
+            </button>
+          </span>
+        )}
+        <Link href={href("/")} className="me-4 rounded-full sm:me-6" aria-label={`${BRAND.name}: ${t("nav.home")}`} onClick={(e) => { close(); goHome(e, href("/")); }}>
           <Logo />
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav data-web-only className="hidden items-center gap-1 md:flex">
           <div ref={toolsRef} className="relative">
             <button
               className="inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-[14px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink aria-expanded:bg-surface-2 aria-expanded:text-ink"
@@ -110,7 +126,7 @@ export function Header() {
         </nav>
 
         <div className="ms-auto flex items-center gap-1">
-          <div ref={langRef} className="relative hidden sm:block">
+          <div ref={langRef} data-web-only className="relative hidden sm:block">
             <button
               className="icon-btn h-9 w-auto gap-1.5 px-3 text-[13px] aria-expanded:bg-surface-2"
               aria-label={`${t("nav.language")}: ${locale === "zh-cn" ? "简" : locale === "zh-tw" ? "繁" : locale.toUpperCase()}`}
@@ -132,7 +148,12 @@ export function Header() {
                     hrefLang={l.code}
                     lang={l.code}
                     aria-current={l.code === locale ? "true" : undefined}
-                    onClick={close}
+                    onClick={(e) => {
+                      close();
+                      if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                      e.preventDefault();
+                      void goToLanguage(switchLanguage(pathname, l.code), () => confirm(t("session.notKept")));
+                    }}
                     className={`rounded-xl px-3 py-1.5 text-start text-[14px] transition-colors hover:bg-surface-2 ${l.code === locale ? "bg-surface-2 font-medium text-ink" : "text-ink-2"}`}
                   >
                     {l.name}
@@ -142,16 +163,23 @@ export function Header() {
             )}
           </div>
 
-          <ThemeMenu />
+          <InstallButton />
 
-          <button className="icon-btn md:hidden" aria-label={t("nav.menu")} onClick={() => setMenu("mobile")}>
+          <button type="button" data-command className="icon-btn" aria-label={t("cmd.label")} title={t("cmd.label")} onClick={openCommandBar}>
+            <Search size={18} strokeWidth={1.75} />
+          </button>
+
+          {/* The app has the theme in its Settings. */}
+          <span data-web-only className="contents"><ThemeMenu /></span>
+
+          <button data-web-only className="icon-btn md:hidden" aria-label={t("nav.menu")} aria-haspopup="dialog" aria-expanded={menu === "mobile"} onClick={() => setMenu("mobile")}>
             <Menu size={22} />
           </button>
         </div>
       </div>
 
       {menu === "mobile" && (
-        <div className="rise fixed inset-0 z-50 flex flex-col bg-bg md:hidden" role="dialog" aria-modal>
+        <div ref={mobileRef} className="rise fixed inset-0 z-50 flex flex-col bg-bg md:hidden" role="dialog" aria-modal aria-label={t("nav.menu")}>
           <div className="flex h-16 items-center justify-between border-b border-line px-4">
             <Logo />
             <button className="icon-btn" aria-label={t("nav.close")} onClick={close}>

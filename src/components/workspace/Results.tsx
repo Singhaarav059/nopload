@@ -11,6 +11,8 @@ import { ReportView } from "./ReportView";
 import { handOff } from "@/lib/handoff";
 import { humanSize, type Output } from "@/lib/pdf/common";
 import { markdownToText } from "@/lib/ai/extractive";
+import { blocksOf } from "@/lib/ai/format";
+import { Blocks } from "./AnswerBlocks";
 import { TOOLS, type Tool, type ToolId } from "@/lib/tools";
 import { reducedMotion } from "@/lib/paper";
 import { gsap } from "gsap";
@@ -88,6 +90,11 @@ export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Outpu
   const sized = sizes.filter((x): x is [number, number] => !!x);
   const saved = sized.length && sized.some(([a, b]) => b < a)
     ? [0, sized.reduce((n, [a]) => n + a, 0), sized.reduce((n, [, b]) => n + b, 0)] : null;
+  // Server AI wrote these (summary:cloud:<provider>, translate:cloud:<provider>):
+  // "cloudflare" when the backup answered any of them. The page says "server
+  // AI"; the privacy policy names the providers.
+  const providers = outputs.flatMap((o) => (/^(summary|translate):cloud:/.test(o.note ?? "") ? [o.note!.split(":")[2]] : []));
+  const cloud = providers.includes("cloudflare") ? "cloudflare" : providers.length ? "anthropic" : null;
   const pdfaLevel = outputs.find((o) => o.note?.startsWith("pdfaDowngraded:"))?.note?.split(":")[1];
   // Pages drawn at less than the chosen dpi (too big for the browser's canvas), and what failed.
   const lowerDpi = outputs.flatMap((o) => (o.note?.startsWith("lowerDpi:") ? [Number(o.note.slice(9))] : []));
@@ -99,6 +106,10 @@ export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Outpu
   // Sanitize: what was taken out of any of the files (src/lib/pdf/structure.ts).
   // A count summed over a batch's outputs: "blankRemoved:3".
   const total = (prefix: string) => outputs.reduce((sum, o) => sum + (o.note?.startsWith(prefix) ? Number(o.note.slice(prefix.length)) || 0 : 0), 0);
+  // Make PDF accessible's check (src/lib/pdf/a11yreport.ts), a11y:<passed>:<warnings>:<failed>
+  // on each report; a batch's are added up.
+  const a11yNotes = outputs.flatMap((o) => (o.note?.startsWith("a11y:") ? [o.note.split(":").slice(1).map(Number)] : []));
+  const a11y = a11yNotes.length ? [0, 1, 2].map((k) => a11yNotes.reduce((n, x) => n + (x[k] || 0), 0)) : null;
   const sanitized = outputs.some((o) => o.note?.startsWith("sanitized:"))
     ? [...new Set(outputs.flatMap((o) => (o.note?.startsWith("sanitized:") ? o.note.slice(10).split(",").filter(Boolean) : [])))]
     : null;
@@ -122,6 +133,7 @@ export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Outpu
           {t("res.saved", { pct: Math.round((1 - saved[2] / saved[1]) * 100), from: humanSize(saved[1]), to: humanSize(saved[2]) })}
         </p>
       )}
+      {saved && <Shrink ratio={saved[2] / saved[1]} />}
       {kind === "target" && (
         <p className="tabular mt-2 text-[15px] text-ink-2">
           {t("res.target", { to: kb(n3), target: kb(n1), from: humanSize(n2) })}
@@ -159,6 +171,10 @@ export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Outpu
         </p>
       )}
       {first?.note === "tagKept" && <p className="mt-2 text-[15px] text-ink-2">{t("res.tagKept")}</p>}
+      {a11y && <p className="tabular mt-2 text-[15px] text-ink-2" data-a11y>{t("res.a11y", { passed: a11y[0], warnings: a11y[1], failed: a11y[2] })}</p>}
+      {outputs.some((o) => o.note?.startsWith("cleaned:")) && (
+        <p className="mt-2 text-[15px] text-ink-2">{total("cleaned:") ? t("res.cleaned", { n: total("cleaned:") }) : t("res.cleanedNone")}</p>
+      )}
       {total("grayPartial:") > 0 && <p className="mt-2 text-[15px] text-muted">{t("res.grayPartial", { n: total("grayPartial:") })}</p>}
       {kind === "attached" && <p className="mt-2 text-[15px] text-ink-2">{t("res.attached", { n: n1 })}</p>}
       {sanitized && (
@@ -166,7 +182,15 @@ export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Outpu
           {sanitized.length ? t("res.sanitized", { list: sanitized.map((k) => t(`res.sanitized.${k}`)).join(", ") }) : t("res.sanitizedNone")}
         </p>
       )}
-      {first?.note?.startsWith("translate:") && <p className="mt-2 text-[15px] text-muted">{t(first.note === "translate:builtin" ? "res.translateBuiltin" : "res.translateModel")}</p>}
+      {first?.note?.startsWith("translate:") && (
+        <p className="mt-2 text-[15px] text-muted">
+          {t("res.translateServer")}
+        </p>
+      )}
+      {first?.note?.startsWith("totals:") && (() => {
+        const [, n, bad] = first.note!.split(":").map(Number);
+        return <p className={`mt-2 text-[15px] ${bad ? "font-medium text-danger" : "text-ink-2"}`} data-totals={bad ? "bad" : "ok"}>{t(bad ? "res.totalsBad" : "res.totalsOk", { n, bad })}</p>;
+      })()}
       {first?.note === "ocrNone" && <p className="mt-2 text-[15px] text-muted">{t("res.ocrNone")}</p>}
       {first?.note === "ocrDoubtful" && <p className="mt-2 text-[15px] text-muted">{t("res.ocrDoubtful")}</p>}
       {first?.note === "ocrUsed" && <p className="mt-2 text-[15px] text-muted">{t("res.ocrUsed")}</p>}
@@ -182,13 +206,14 @@ export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Outpu
       {pdfaLevel && <p className="mt-2 text-[15px] text-muted">{t("res.pdfaDowngraded", { level: pdfaLevel })}</p>}
       {summary && (
         <p className="mt-2 text-[15px] text-muted">
-          {t(outputs.every((o) => o.note?.startsWith("summary:model")) ? "res.summaryModel" : outputs.every((o) => o.note?.startsWith("summary:builtin")) ? "res.summaryBuiltin" : "res.summaryExtractive")}
-          {outputs.some((o) => o.note?.endsWith(":noLang")) && <> {t("res.summaryNoLang")}</>}
+          {t("res.summaryServer")}
+          {/* Part of a long document: what the summary rests on. */}
+          {outputs.some((o) => o.note?.includes(":truncated")) && <> {t("res.summaryTruncated")}</>}
         </p>
       )}
       <p className="mt-2 flex items-center justify-center gap-1.5 text-[13px] text-muted">
-        {tool.runtime === "browser" ? <ShieldCheck size={14} strokeWidth={1.75} /> : <Server size={14} strokeWidth={1.75} />}
-        {tool.runtime === "browser" ? t("ws.processedLocally") : t("ws.processedServer")}
+        {tool.runtime === "browser" && !cloud ? <ShieldCheck size={14} strokeWidth={1.75} /> : <Server size={14} strokeWidth={1.75} />}
+        {cloud ? t("ws.processedServerAi") : tool.runtime === "browser" ? t("ws.processedLocally") : t("ws.processedServer")}
       </p>
 
       {pdfs.length === 1 && outputs.length === 1 && (
@@ -281,11 +306,12 @@ function Summary({ output, named }: { output: Output; named: boolean }) {
     };
   }, [output]);
   const text = useMemo(() => markdownToText(md), [md]);
+  const blocks = useMemo(() => blocksOf(md, []), [md]);
   const base = output.name.replace(/\.md$/i, "");
   return (
     <section className="mx-auto mt-6 max-w-[640px] rounded-xl border border-line bg-surface text-start">
       {named && <h3 className="truncate border-b border-line px-4 py-2.5 text-[14px] font-medium">{base}</h3>}
-      <div data-summary className="max-h-[420px] overflow-auto whitespace-pre-wrap px-4 py-3 text-[15px] leading-relaxed">{text}</div>
+      <div data-summary className="max-h-[60dvh] overflow-auto overscroll-contain px-5 py-4 text-[15px] leading-relaxed [overflow-wrap:anywhere]"><Blocks blocks={blocks} /></div>
       <div className="flex flex-wrap gap-2 border-t border-line px-4 py-2.5">
         <button className="btn btn-quiet" onClick={async () => {
           try {
@@ -302,5 +328,20 @@ function Summary({ output, named }: { output: Output; named: boolean }) {
         <button className="btn btn-quiet" onClick={() => save(new Blob([text + "\n"], { type: "text/plain" }), `${base}.txt`)}><Download size={17} /> {t("res.downloadTxt")}</button>
       </div>
     </section>
+  );
+}
+
+// Compress: the file's size as a bar that shrinks from what it was to what it
+// is now, once the result is in. The sentence above says the same in words.
+function Shrink({ ratio }: { ratio: number }) {
+  const [now, setNow] = useState(1);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setNow(Math.max(0.02, ratio)));
+    return () => cancelAnimationFrame(id);
+  }, [ratio]);
+  return (
+    <div aria-hidden data-shrink className="mx-auto mt-3 h-2.5 w-full max-w-[320px] overflow-hidden rounded-full bg-surface-2">
+      <div className="shrink-bar h-full rounded-full bg-success" style={{ width: `${now * 100}%` }} />
+    </div>
   );
 }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's web view (WebApp.java): black, as the site is unless light
+         is chosen there, so the launch screen and the site match. -->
+    <style name="WebApp" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/ink</item>
+    </style>
+</resources>

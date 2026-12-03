@@ -1,0 +1,955 @@
+/* The installed app: the frame around the pages (src/components/AppShell.tsx)
+   and how it behaves on each system. Keyed off <html>:
+     data-os    ios | ipados | android | mac | windows | linux | chromeos
+     data-form  phone | tablet | desktop
+     data-app   standalone | wco      (opened as an installed app)
+     data-nav   tabs | rail | sidebar | fluent   (the navigation it gets)
+   set before the first paint by src/lib/device.ts. */
+
+/* Touch screens, app or not: no grey flash on tap, no double-tap delay. */
+:root:is([data-form="phone"], [data-form="tablet"]) {
+  -webkit-tap-highlight-color: transparent;
+}
+:root:is([data-form="phone"], [data-form="tablet"]) :is(a, button, label, input, select, textarea) {
+  touch-action: manipulation;
+}
+
+/* ---------- App mode: what changes for every system ---------- */
+:root[data-app] {
+  --tabbar-h: 0px;
+  --side-w: 0px;
+  overscroll-behavior: none;
+}
+:root[data-app][data-nav="tabs"] { --tabbar-h: 86px; }
+:root[data-app][data-nav="rail"] { --side-w: 80px; }
+:root[data-app][data-nav="sidebar"] { --side-w: 264px; }
+:root[data-app][data-nav="fluent"] { --side-w: 280px; }
+
+:root[data-app] body {
+  overscroll-behavior-y: none;
+  padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  padding-inline-start: var(--side-w);
+}
+/* With the tab bar, a little room above it, so the last thing on the page doesn't touch it. */
+:root[data-app][data-nav="tabs"] body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px); }
+:root[data-app][data-sheet] body { overflow: hidden; }
+
+/* An app's controls aren't text to select or links to preview. */
+:root[data-app] :is(nav, header, button, .btn, .app-tab, .app-side-item, .app-launch) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The site's marketing parts stay on the website. */
+:root[data-app] :is([data-web-only], [data-site-footer]) { display: none !important; }
+
+/* The header becomes the app's title bar: flat, edge to edge, under the
+   status bar on phones and in the window's title bar where it's ours. */
+:root[data-app] header[data-site-header] {
+  padding: env(safe-area-inset-top) 0 0;
+  background: color-mix(in oklab, var(--bg) 82%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
+  border-bottom: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
+}
+:root[data-app] header[data-site-header] > div {
+  max-width: none;
+  height: 52px;
+  border-radius: 0;
+  padding-inline: 16px 10px;
+}
+:root[data-app] header[data-site-header] .header-scroll { display: none; }
+:root[data-app][data-form="phone"] header[data-site-header] > div { height: 46px; }
+/* Bars that stick under the header stick under the app's shorter one. */
+:root[data-app] [data-sticky-bar] { top: calc(52px + env(safe-area-inset-top)); }
+:root[data-app][data-form="phone"] [data-sticky-bar] { top: calc(46px + env(safe-area-inset-top)); }
+
+/* Desktop window with its own title bar (window-controls-overlay): the
+   header sits in the title bar's space and drags the window; the system's
+   buttons keep their corner. */
+:root[data-app="wco"] header[data-site-header] {
+  padding: 0;
+  padding-inline-start: env(titlebar-area-x, 0);
+  width: env(titlebar-area-width, 100%);
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+:root[data-app="wco"] header[data-site-header] > div { height: env(titlebar-area-height, 40px); }
+:root[data-app="wco"] header[data-site-header] :is(a, button, input, select) {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+/* ---------- Tab bar (phones, and narrow windows) ---------- */
+.app-tabbar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 45;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+}
+/* The tab bar in the page as built, before the app has started: shown at
+   once where the app will show it, so the first frame is the app's. */
+.app-tabbar[data-tabbar="pre"] { display: none; }
+:root[data-app][data-nav="tabs"] .app-tabbar[data-tabbar="pre"] { display: grid; }
+.app-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  color: var(--muted);
+  cursor: default;
+}
+/* Android's icons are a little smaller. */
+:root[data-os="android"] .app-tab-icon svg { width: 22px; height: 22px; }
+.app-tab-icon {
+  display: grid;
+  place-items: center;
+  transition: transform 300ms var(--ease-spring), background-color 300ms var(--ease-out), color 200ms;
+}
+.app-tab:active .app-tab-icon { transform: scale(0.84); transition-duration: 90ms; }
+.app-tab-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* iPhone: frosted, hairline on top, icons tinted when chosen. */
+[data-tabbar="ios"], :root:not([data-os="android"]) [data-tabbar="pre"] {
+  background: color-mix(in oklab, var(--surface) 88%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8);
+  border-top: 0.5px solid var(--line-strong);
+}
+[data-tabbar="ios"] .app-tab, :root:not([data-os="android"]) [data-tabbar="pre"] .app-tab { padding-top: 5px; justify-content: flex-start; }
+[data-tabbar="ios"] .app-tab-label, :root:not([data-os="android"]) [data-tabbar="pre"] .app-tab-label { font-size: 10px; font-weight: 560; letter-spacing: 0.01em; }
+[data-tabbar="ios"] .app-tab[aria-current], :root:not([data-os="android"]) [data-tabbar="pre"] .app-tab[aria-current] { color: var(--brand); }
+
+/* Android: Material's navigation bar, a pill behind the chosen icon. */
+[data-tabbar="material"], :root[data-os="android"] [data-tabbar="pre"] {
+  background: var(--surface-2);
+}
+[data-tabbar="material"] .app-tab, :root[data-os="android"] [data-tabbar="pre"] .app-tab { gap: 4px; }
+[data-tabbar="material"] .app-tab-icon, :root[data-os="android"] [data-tabbar="pre"] .app-tab-icon {
+  width: 64px;
+  height: 32px;
+  border-radius: 16px;
+}
+[data-tabbar="material"] .app-tab[aria-current], :root[data-os="android"] [data-tabbar="pre"] .app-tab[aria-current] { color: var(--ink); }
+[data-tabbar="material"] .app-tab[aria-current] .app-tab-icon, :root[data-os="android"] [data-tabbar="pre"] .app-tab[aria-current] .app-tab-icon {
+  background: color-mix(in oklab, var(--brand) 24%, transparent);
+  animation: app-pill 360ms var(--ease-out);
+}
+[data-tabbar="material"] .app-tab-label, :root[data-os="android"] [data-tabbar="pre"] .app-tab-label { font-size: 12px; font-weight: 600; }
+
+/* ---------- Side navigation (tablets, desktops) ---------- */
+.app-side {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  inset-inline-start: 0;
+  z-index: 41;
+  width: var(--side-w);
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top);
+
+}
+.app-side-drag { height: 8px; flex: none; }
+:root[data-app="wco"] .app-side-drag { height: env(titlebar-area-height, 40px); -webkit-app-region: drag; app-region: drag; }
+.app-side-top { padding: 6px 10px; display: grid; gap: 1px; }
+.app-side-list { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 4px 10px 24px; scrollbar-width: thin; }
+.app-side-head {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 10px 4px;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--muted);
+  cursor: default;
+}
+.app-side-chev { transition: rotate 240ms var(--ease-out); opacity: 0; }
+.app-side-head:hover .app-side-chev { opacity: 1; }
+.app-side-head[aria-expanded="false"] .app-side-chev { rotate: -90deg; opacity: 1; }
+.app-side-item {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 9px;
+  height: 32px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+  cursor: default;
+  transition: background-color 160ms, color 160ms;
+}
+.app-side-item:hover { background: color-mix(in oklab, var(--ink) 6%, transparent); color: var(--ink); }
+.app-side-item[aria-current] { background: color-mix(in oklab, var(--brand) 16%, transparent); color: var(--ink); font-weight: 560; }
+
+/* iPad and Mac: a translucent sidebar, like Finder's and Notes'. */
+[data-side="sidebar"] {
+  background: color-mix(in oklab, var(--surface-2) 74%, transparent);
+  -webkit-backdrop-filter: blur(30px) saturate(1.7); backdrop-filter: blur(30px) saturate(1.7);
+  border-inline-end: 1px solid var(--line);
+}
+:root[data-os="ipados"] [data-side="sidebar"] .app-side-item { height: 40px; border-radius: 11px; font-size: 15px; }
+:root[data-os="ipados"] [data-side="sidebar"] .app-side-head { font-size: 13px; }
+
+/* Windows: a navigation pane, the chosen item marked by a bar at its edge. */
+[data-side="fluent"] {
+  background: var(--surface-2);
+  border-inline-end: 1px solid var(--line);
+}
+[data-side="fluent"] .app-side-item { height: 36px; border-radius: 4px; }
+[data-side="fluent"] .app-side-item[aria-current] { background: color-mix(in oklab, var(--ink) 7%, transparent); }
+[data-side="fluent"] .app-side-item[aria-current]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  width: 3px;
+  height: 16px;
+  translate: 0 -50%;
+  border-radius: 2px;
+  background: var(--brand);
+  animation: app-indicator 300ms var(--ease-spring);
+}
+
+/* Android tablets and ChromeOS: Material's navigation rail. */
+[data-side="rail"] {
+  align-items: center;
+  gap: 12px;
+  padding-top: calc(env(safe-area-inset-top) + 64px);
+  background: var(--surface-2);
+}
+[data-side="rail"] .app-tab { gap: 4px; width: 100%; color: var(--ink-2); }
+[data-side="rail"] .app-tab-icon { width: 56px; height: 32px; border-radius: 16px; }
+[data-side="rail"] .app-tab[aria-current] .app-tab-icon { background: color-mix(in oklab, var(--brand) 24%, transparent); color: var(--ink); }
+[data-side="rail"] .app-tab-label { font-size: 12px; font-weight: 600; }
+
+/* ---------- Sheets ---------- */
+.app-sheet-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  align-items: end;
+}
+.app-sheet-wrap[hidden] { display: none; }
+.app-sheet-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgb(12 9 22 / 0.34);
+  animation: app-fade 300ms var(--ease-out) both;
+  transition: opacity 260ms;
+  cursor: default;
+}
+.app-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+  border-radius: 28px 28px 0 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
+  padding-bottom: env(safe-area-inset-bottom);
+  animation: app-sheet-up 460ms var(--ease-out) both;
+  transition: translate 340ms var(--ease-out), scale 340ms var(--ease-out), opacity 260ms;
+}
+.app-sheet-grip { touch-action: none; flex: none; }
+.app-sheet-handle {
+  display: block;
+  width: 36px;
+  height: 5px;
+  margin: 8px auto 6px;
+  border-radius: 3px;
+  background: var(--line-strong);
+}
+.app-sheet-body { overflow: auto; overscroll-behavior: contain; }
+/* Only the families on screen are laid out and drawn when a sheet opens. */
+.app-sheet-body section[data-cat] { content-visibility: auto; contain-intrinsic-size: auto 260px; }
+.app-sheet-wrap[data-leaving] .app-sheet { translate: 0 105%; }
+.app-sheet-wrap[data-leaving] .app-sheet-scrim { opacity: 0; }
+/* Bigger screens: a panel in the middle. */
+.app-sheet-wrap:not([data-phone]) { place-items: center; }
+.app-sheet-wrap:not([data-phone]) .app-sheet {
+  width: min(760px, calc(100vw - 48px));
+  max-height: min(82dvh, 760px);
+  border-radius: 24px;
+  animation-name: app-pop;
+}
+.app-sheet-wrap:not([data-phone]) .app-sheet-handle { visibility: hidden; height: 0; margin: 6px; }
+.app-sheet-wrap:not([data-phone])[data-leaving] .app-sheet { translate: none; scale: 0.96; opacity: 0; }
+.app-sheet-wrap[data-os="windows"] .app-sheet { border-radius: 8px; }
+
+/* Launcher tiles in the tools sheet. */
+.app-launch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 2px;
+  border-radius: 14px;
+  cursor: default;
+  transition: transform 260ms var(--ease-spring);
+}
+.app-launch:active { transform: scale(0.9); transition-duration: 90ms; }
+
+/* Grouped rows, as in a settings screen. */
+.app-group { border-radius: 16px; background: var(--surface-2); overflow: hidden; }
+.app-group li + li { border-top: 1px solid var(--line); }
+.app-row { display: flex; align-items: center; min-height: 46px; padding-inline: 16px; font-size: 15px; color: var(--ink); }
+.app-row::after { content: "›"; margin-inline-start: auto; color: var(--muted); font-size: 20px; }
+[dir="rtl"] .app-row::after { content: "‹"; }
+.app-row:active { background: color-mix(in oklab, var(--ink) 6%, transparent); }
+
+/* ---------- Each system's manners ---------- */
+
+/* Mac and Windows apps don't use the hand cursor on their own controls. */
+:root[data-app]:is([data-os="mac"], [data-os="windows"], [data-os="linux"]) :is(button, .btn, nav a) { cursor: default; }
+
+/* Windows: Fluent's squarer corners and a focus ring that always shows. */
+:root[data-app][data-os="windows"] { --radius: 8px; }
+:root[data-app][data-os="windows"] :is(.btn, .field) { border-radius: 6px; }
+:root[data-app][data-os="windows"] .card { border-radius: 8px; }
+:root[data-app][data-os="windows"] :focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+/* iPhone and iPad: larger targets, a press that dims rather than ripples. */
+:root[data-app]:is([data-os="ios"], [data-os="ipados"]) .btn { min-height: 44px; }
+:root[data-app]:is([data-os="ios"], [data-os="ipados"]) :is(.btn, .icon-btn):active:not(:disabled) { opacity: 0.72; }
+
+/* Android: a ripple from where the finger lands (AppShell sets --rx/--ry). */
+:root[data-os="android"] :is(.btn, .icon-btn, .app-tab, .app-row)[data-ripple]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: currentColor;
+  opacity: 0.14;
+  clip-path: circle(var(--ripple) at var(--rx) var(--ry));
+  animation: app-ripple 520ms var(--ease-out) forwards;
+}
+:root[data-os="android"] :is(.icon-btn, .app-tab, .app-row) { position: relative; overflow: hidden; }
+:root[data-os="android"][data-app] .btn { min-height: 48px; }
+
+/* The app opens already there: the website's entrance animations don't run. */
+:root[data-app] :is(.words > span, .stagger > *, .fade-up, .page-in, .unfold) { animation: none; }
+
+/* ---------- Moving between pages ---------- */
+::view-transition { pointer-events: none; }
+::view-transition-old(.app-out) { animation: 160ms var(--ease-in-out) both app-page-out; }
+::view-transition-new(.app-in) { animation: 380ms var(--ease-out) 60ms both app-page-in; }
+:root[data-nav="tabs"]::view-transition-new(.app-in) { animation-name: app-page-push; }
+
+/* The bars stay put while the page under them changes: each is its own
+   layer, above the page's, so the page sliding in never shows through or
+   over them. */
+:root[data-app] .app-tabbar { view-transition-name: app-tabbar; }
+:root[data-app] .app-side { view-transition-name: app-side; }
+:root[data-app] [data-site-header] { view-transition-name: app-header; }
+::view-transition-group(app-tabbar), ::view-transition-group(app-side), ::view-transition-group(app-header) { animation: none; }
+::view-transition-old(app-tabbar), ::view-transition-old(app-side), ::view-transition-old(app-header) { display: none; }
+::view-transition-new(app-tabbar), ::view-transition-new(app-side), ::view-transition-new(app-header) { animation: none; }
+
+@keyframes app-page-out { to { opacity: 0; scale: 0.985; } }
+@keyframes app-page-in { from { opacity: 0; translate: 0 10px; } }
+@keyframes app-page-push { from { opacity: 0; translate: 28px 0; } }
+@keyframes app-rise { from { translate: 0 100%; } }
+@keyframes app-slide-in { from { translate: -100% 0; opacity: 0; } }
+[dir="rtl"] .app-side { animation-name: app-slide-in-rtl; }
+@keyframes app-slide-in-rtl { from { translate: 100% 0; opacity: 0; } }
+@keyframes app-fade { from { opacity: 0; } }
+@keyframes app-sheet-up { from { translate: 0 100%; } }
+@keyframes app-pop { from { opacity: 0; scale: 0.94; translate: 0 12px; } }
+@keyframes app-pill { from { scale: 0.4 1; opacity: 0.4; } }
+@keyframes app-indicator { from { height: 4px; } }
+@keyframes app-ripple { from { --ripple: 0%; opacity: 0.22; } to { --ripple: 150%; opacity: 0; } }
+@property --ripple {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-tabbar, .app-side, .app-sheet, .app-sheet-scrim { animation: none !important; }
+}
+
+/* The home screen as an app's start screen: a title, the drop area, the
+   tools. The website's introduction stays on the website. */
+:root[data-app] [data-app-hero] { padding-top: 1.25rem; padding-bottom: 0; }
+:root[data-app] [data-app-title] { margin-top: 0; font-size: clamp(1.9rem, 5vw, 2.6rem); max-width: 22ch; }
+
+/* ---------- Gestures ---------- */
+
+/* Crossed out with a scribble: the spot clouds over and blows away. */
+.poof { animation: poof-cloud 620ms var(--ease-out) forwards; border-radius: 40%; background: radial-gradient(closest-side, rgb(180 176 196 / 0.45), transparent); }
+.poof i {
+  position: absolute;
+  left: calc(10% + var(--k) * 8%);
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(150 145 170 / 0.7);
+  animation: poof-dust 620ms var(--ease-out) forwards;
+  --a: calc(var(--k) * 36deg);
+}
+@keyframes poof-cloud { from { scale: 0.9; opacity: 1; } to { scale: 1.25; opacity: 0; } }
+@keyframes poof-dust {
+  from { translate: 0 0; scale: 1; opacity: 0.9; }
+  to { translate: calc(cos(var(--a)) * 28px) calc(sin(var(--a)) * 22px - 14px); scale: 0.2; opacity: 0; }
+}
+
+/* ---------- Command bar (⌘K) ---------- */
+.cmd-wrap { position: fixed; inset: 0; z-index: 80; display: grid; justify-items: center; align-items: start; padding: max(10vh, calc(env(safe-area-inset-top) + 16px)) 16px 16px; }
+.cmd-scrim { position: absolute; inset: 0; background: rgb(12 9 22 / 0.3); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);animation: app-fade 220ms var(--ease-out) both; cursor: default; }
+.cmd {
+  position: relative;
+  width: min(640px, 100%);
+  max-height: min(70dvh, 560px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: color-mix(in oklab, var(--surface) 94%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: var(--shadow-lift);
+  animation: cmd-in 340ms var(--ease-spring) both;
+}
+.cmd-field { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.cmd-kbd { border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font: 11px var(--font-geist-mono), monospace; color: var(--muted); }
+.cmd-list { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 6px 8px 10px; }
+.cmd-group { display: flex; align-items: center; gap: 6px; padding: 10px 10px 4px; font-size: 11.5px; font-weight: 650; color: var(--muted); }
+.cmd-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-size: 15px;
+  cursor: default;
+  animation: cmd-row 300ms var(--ease-out) both;
+  animation-delay: calc(min(var(--i), 10) * 18ms);
+}
+.cmd-row[aria-selected="true"] { background: color-mix(in oklab, var(--brand) 13%, transparent); }
+.cmd-foot { border-top: 1px solid var(--line); padding: 8px 16px; font-size: 12px; color: var(--muted); }
+:root[data-form="phone"] .cmd-foot { display: none; }
+@keyframes cmd-in { from { opacity: 0; scale: 0.96; translate: 0 -8px; } }
+@keyframes cmd-row { from { opacity: 0; translate: 0 4px; } }
+
+/* A loop drawn round part of the page: marching ants, and the choices. */
+.lasso {
+  border-radius: 10px;
+  background:
+    linear-gradient(90deg, var(--brand) 50%, transparent 0) repeat-x top / 10px 1.5px,
+    linear-gradient(90deg, var(--brand) 50%, transparent 0) repeat-x bottom / 10px 1.5px,
+    linear-gradient(0deg, var(--brand) 50%, transparent 0) repeat-y left / 1.5px 10px,
+    linear-gradient(0deg, var(--brand) 50%, transparent 0) repeat-y right / 1.5px 10px,
+    color-mix(in oklab, var(--brand) 8%, transparent);
+  animation: lasso-ants 600ms linear infinite, app-pop 280ms var(--ease-spring) both;
+}
+@keyframes lasso-ants { to { background-position: 10px 0, -10px 100%, 0 -10px, 100% 10px, 0 0; } }
+.lasso-bar {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 10px);
+  translate: -50% 0;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: var(--shadow-lift);
+  white-space: nowrap;
+  animation: lasso-bar 360ms var(--ease-spring) 80ms both;
+}
+.lasso-bar button { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 11px; border-radius: 10px; font-size: 13px; font-weight: 550; }
+.lasso-bar button:hover { background: color-mix(in oklab, var(--bg) 16%, transparent); }
+@keyframes lasso-bar { from { opacity: 0; translate: -50% -6px; scale: 0.9; } }
+
+/* Page cards that swipe: they spring back, or turn, when let go. */
+.page-swipe { transition: box-shadow 200ms, translate 420ms var(--ease-spring), rotate 420ms var(--ease-spring), opacity 300ms; }
+.page-swipe[data-swiping] { transition: box-shadow 200ms; cursor: grabbing; }
+.page-swipe img, .page-swipe canvas, .page-swipe > div { transition: transform 460ms var(--ease-spring); }
+
+/* Compress's result: the size bar shrinks to the new size, with a little bounce. */
+.shrink-bar { transition: width 1100ms var(--ease-spring) 450ms; }
+
+/* ── PDF viewer (src/components/workspace/ViewerView.tsx) ──────────────────
+   Full screen, the pages on a quiet backdrop; the bar and the dock float over
+   them and fade while you read (data-chrome). Night mode darkens the backdrop
+   and the pages themselves. */
+html[data-viewer] { overflow: hidden; }
+html[data-viewer] body { overflow: hidden; }
+.vw {
+  --vw-bg: color-mix(in oklab, var(--surface-2) 70%, var(--bg));
+  --vw-glass: color-mix(in oklab, var(--surface) 78%, transparent);
+  position: fixed; inset: 0; z-index: 90; background: var(--vw-bg); color: var(--ink);
+  animation: vw-in 320ms var(--ease-spring) both;
+}
+.vw[data-night] { --vw-bg: #121214; --vw-glass: rgb(30 30 34 / 0.8); color: #e8e6e3; }
+@keyframes vw-in { from { opacity: 0; transform: scale(0.985); } }
+/* Held while the viewer loads: there at once, the viewer then fades in over it. */
+.vw.vw-shell { animation: none; }
+.vw-scroll { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; outline: none; padding-top: calc(env(safe-area-inset-top) + 58px); padding-bottom: 96px; }
+/* The bar floats over the pages: showing or hiding it never moves them. */
+.vw-pages { position: relative; margin: 0 auto; }
+/* At fit width the browser keeps vertical scrolling and leaves sideways swipes to the viewer (page turns). */
+.vw-scroll { touch-action: pan-y; }
+.vw-scroll[data-zoomed] { touch-action: pan-x pan-y; }
+.vw-page {
+  position: absolute; background: #fff; border-radius: 3px; overflow: hidden;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06), 0 6px 22px rgb(0 0 0 / 0.08);
+}
+.vw-art, .vw-art canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vw[data-night] .vw-page { background: #1b1b1e; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06); }
+.vw[data-night] .vw-art { filter: invert(0.9) hue-rotate(180deg) contrast(0.92); }
+.vw-hit { background: rgb(250 204 21 / 0.45); border-radius: 2px; }
+.vw-loading { display: flex; gap: 10px; align-items: center; justify-content: center; padding-top: 30vh; opacity: 0.7; }
+
+.vw-bar, .vw-dock, .vw-search, .vw-side, .vw-sheet {
+  background: var(--vw-glass); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);  box-shadow: 0 0 0 1px color-mix(in oklab, var(--line) 80%, transparent), 0 10px 30px rgb(0 0 0 / 0.1);
+}
+.vw-bar {
+  position: absolute; z-index: 3; top: calc(env(safe-area-inset-top) + 8px); left: 8px; right: 8px; height: 46px;
+  display: flex; align-items: center; gap: 2px; padding: 0 6px 0 4px; border-radius: 16px;
+  transition: translate 380ms var(--ease-spring), opacity 260ms;
+}
+.vw-dock {
+  position: absolute; z-index: 3; bottom: calc(env(safe-area-inset-bottom) + 14px); left: 50%; translate: -50% 0;
+  display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px;
+  transition: translate 380ms var(--ease-spring), opacity 260ms;
+}
+.vw:not([data-chrome]) .vw-bar { translate: 0 calc(-100% - 20px); opacity: 0; pointer-events: none; }
+.vw:not([data-chrome]) .vw-dock { translate: -50% calc(100% + 24px); opacity: 0; pointer-events: none; }
+.vw-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 38px; height: 38px; padding: 0 8px;
+  border-radius: 12px; font-size: 14px; color: inherit; transition: background 160ms, scale 160ms var(--ease-spring);
+}
+.vw-btn:hover { background: color-mix(in oklab, currentColor 9%, transparent); }
+.vw-btn:active { scale: 0.92; }
+.vw-btn[aria-pressed="true"] { background: color-mix(in oklab, var(--accent) 16%, transparent); color: var(--accent); }
+.vw-btn:disabled { opacity: 0.35; }
+.vw-more { font-weight: 600; }
+.vw-count, .vw-zoom { white-space: nowrap; height: 38px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; color: inherit; }
+.vw-count:hover, .vw-zoom:hover { background: color-mix(in oklab, currentColor 9%, transparent); }
+.vw-zoom { min-width: 64px; padding: 0 8px; }
+.vw-sep { width: 1px; height: 20px; background: color-mix(in oklab, currentColor 18%, transparent); margin: 0 2px; }
+.vw-toast {
+  position: absolute; z-index: 4; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 72px); translate: -50% 0;
+  padding: 8px 14px; border-radius: 999px; font-size: 13px; background: var(--ink); color: var(--bg);
+  animation: vw-toast 3.5s var(--ease-spring) both;
+}
+@keyframes vw-toast { 0% { opacity: 0; translate: -50% 10px; } 8%, 85% { opacity: 1; translate: -50% 0; } 100% { opacity: 0; } }
+/* Once, the first time a file is kept on this device: says so, with a way out. */
+.vw-notice {
+  position: absolute; z-index: 4; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 72px); translate: -50% 0;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px;
+  width: min(520px, calc(100% - 24px)); padding: 12px 12px 12px 16px; border-radius: 20px;
+  background: var(--ink); color: var(--bg); box-shadow: 0 18px 40px rgb(0 0 0 / 0.25);
+  animation: vw-drop 360ms var(--ease-spring) both;
+}
+.vw-notice p { flex: 1 1 240px; font-size: 13.5px; line-height: 1.4; }
+.vw-notice div { display: flex; gap: 4px; }
+.vw-notice .vw-btn { height: 34px; padding: 0 12px; font-weight: 500; }
+.vw-notice .vw-btn-on { background: var(--bg); color: var(--ink); }
+.vw-notice .vw-btn-on:hover { background: color-mix(in oklab, var(--bg) 88%, var(--ink)); }
+
+.vw-search {
+  position: absolute; z-index: 3; top: calc(env(safe-area-inset-top) + 62px); right: 8px; width: min(440px, calc(100% - 16px));
+  display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 12px; border-radius: 14px;
+  animation: vw-drop 280ms var(--ease-spring) both;
+}
+.vw-search input { flex: 1; min-width: 0; background: transparent; outline: none; font-size: 15px; height: 36px; }
+@keyframes vw-drop { from { opacity: 0; translate: 0 -8px; } }
+
+.vw-side, .vw-sheet { background: color-mix(in oklab, var(--vw-glass) 70%, var(--surface)); }
+.vw[data-night] :is(.vw-side, .vw-sheet) { background: rgb(28 28 32 / 0.96); }
+.vw-side {
+  position: absolute; z-index: 3; top: calc(env(safe-area-inset-top) + 62px); left: 8px; bottom: 76px; width: 236px;
+  border-radius: 16px; overflow: auto; animation: vw-slide 300ms var(--ease-spring) both;
+}
+@keyframes vw-slide { from { opacity: 0; translate: -16px 0; } }
+.vw-tabs { position: sticky; top: 0; display: flex; gap: 4px; padding: 6px; background: inherit; z-index: 1; }
+.vw-tabs button { flex: 1; display: inline-flex; gap: 6px; align-items: center; justify-content: center; height: 34px; border-radius: 10px; font-size: 13px; font-weight: 500; }
+.vw-tabs button[aria-selected="true"] { background: color-mix(in oklab, var(--accent) 14%, transparent); color: var(--accent); }
+.vw-thumbs { display: grid; gap: 10px; padding: 6px 14px 16px; }
+.vw-thumbs button { display: grid; justify-items: center; gap: 4px; width: 100%; font-size: 12px; opacity: 0.85; }
+.vw-thumb { display: block; width: 120px; background: #fff; border-radius: 3px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08); overflow: hidden; transition: box-shadow 160ms; }
+.vw-thumb img { width: 100%; height: 100%; display: block; }
+.vw-thumbs button[aria-current="page"] .vw-thumb { box-shadow: 0 0 0 2.5px var(--accent); }
+.vw-thumbs button[aria-current="page"] { opacity: 1; font-weight: 600; color: var(--accent); }
+.vw[data-night] .vw-thumb img { filter: invert(0.9) hue-rotate(180deg); }
+.vw-toc { padding: 2px 6px 8px; font-size: 14px; }
+.vw-toc .vw-toc { padding: 0 0 0 14px; }
+.vw-toc button { display: flex; gap: 8px; width: 100%; padding: 8px 10px; border-radius: 10px; text-align: start; }
+.vw-toc button:hover:not(:disabled) { background: color-mix(in oklab, currentColor 8%, transparent); }
+
+.vw-sheet {
+  position: absolute; z-index: 3; top: calc(env(safe-area-inset-top) + 62px); right: 8px; width: min(320px, calc(100% - 16px));
+  border-radius: 18px; padding: 8px; animation: vw-drop 280ms var(--ease-spring) both;
+}
+.vw-sheet-title { padding: 6px 10px 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.6; }
+.vw-sheet button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border-radius: 12px; font-size: 15px; text-align: start; }
+.vw-sheet button:hover { background: color-mix(in oklab, currentColor 8%, transparent); }
+.vw-sheet li { animation: vw-drop 320ms var(--ease-spring) both; animation-delay: calc(var(--i, 0) * 30ms); }
+
+.vw-read { max-width: 38em; margin: 0 auto; padding: 8px 22px 40px; line-height: 1.65; font-family: Georgia, "Iowan Old Style", "Noto Serif", serif; }
+.vw-read h2 { font-family: var(--font-sans); font-weight: 700; font-size: 1.25em; line-height: 1.3; margin: 1.6em 0 0.5em; }
+.vw-read p { margin: 0 0 0.9em; text-wrap: pretty; }
+.vw-read-table { overflow-x: auto; margin: 0 0 1em; font-family: var(--font-sans); font-size: 0.8em; }
+.vw-read-table table { width: 100%; border-collapse: collapse; }
+.vw-read-table th, .vw-read-table td { padding: 5px 8px; border-bottom: 1px solid currentColor; border-color: color-mix(in oklab, currentColor 18%, transparent); text-align: start; }
+.vw-read-table th { font-weight: 600; }
+.vw-read p[data-list] { padding-inline-start: 1.1em; text-indent: -0.8em; }
+.vw-read p[data-list]::before { content: "•  "; }
+
+/* Sepia: warm paper for long reading. */
+.vw[data-theme="sepia"] { --vw-bg: #e9dfc8; --vw-glass: rgb(248 241 226 / 0.82); color: #4a3b28; }
+.vw[data-theme="sepia"] .vw-page { background: #f6efdd; }
+.vw[data-theme="sepia"] .vw-art { filter: sepia(0.45) saturate(0.9) brightness(0.97); mix-blend-mode: multiply; }
+.vw[data-theme="sepia"] .vw-read { color: #3d2f1f; }
+.vw-display { display: grid; gap: 12px; padding: 12px; }
+.vw-choice { display: grid; gap: 6px; }
+.vw-choice > span { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.6; padding-inline: 2px; }
+.vw-choice > div { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: color-mix(in oklab, currentColor 7%, transparent); }
+.vw-choice button { flex: 1; height: 34px; border-radius: 9px; font-size: 14px; transition: background 180ms, color 180ms, box-shadow 180ms; }
+.vw-choice button[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); font-weight: 600; }
+.vw[data-night] .vw-choice button[aria-checked="true"] { background: #3a3a40; color: #fff; }
+.vw-choice button:disabled { opacity: 0.35; }
+.vw-row { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 12px; font-size: 14px; background: color-mix(in oklab, currentColor 7%, transparent); }
+.vw-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 6px; padding: 4px 4px 10px; margin-bottom: 4px; border-bottom: 1px solid color-mix(in oklab, currentColor 12%, transparent); }
+.vw-actions button { display: grid; justify-items: center; gap: 4px; padding: 10px 4px; border-radius: 12px; font-size: 12.5px; background: color-mix(in oklab, currentColor 6%, transparent); }
+.vw-actions button:hover { background: color-mix(in oklab, currentColor 11%, transparent); }
+.vw-jump { display: flex; align-items: center; gap: 8px; padding: 2px 14px 8px; font-size: 13px; }
+.vw-jump input { width: 64px; height: 30px; margin-inline-start: 6px; padding: 0 8px; border-radius: 8px; background: color-mix(in oklab, currentColor 8%, transparent); outline: none; }
+.vw-jump input:focus { box-shadow: 0 0 0 2px var(--accent); }
+
+/* Phones: panels come up from the bottom as sheets. */
+@media (max-width: 759px) {
+  .vw-side, .vw-sheet { top: auto; left: 8px; right: 8px; width: auto; bottom: calc(env(safe-area-inset-bottom) + 72px); max-height: 62vh; animation-name: vw-rise; }
+  .vw-thumbs { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .vw-thumb { width: 96px; }
+  @keyframes vw-rise { from { opacity: 0; translate: 0 24px; } }
+}
+
+/* pdf.js text layer, so the page's text can be selected, copied and found. */
+.textLayer {
+  position: absolute; inset: 0; overflow: clip; line-height: 1; text-align: initial; opacity: 1;
+  text-size-adjust: none; -webkit-text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0; z-index: 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; user-select: text; -webkit-user-select: text; }
+.textLayer > :not(.markedContent), .textLayer .markedContent span:not(.markedContent) {
+  z-index: 1; --font-height: 0; font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1; --rotate: 0deg; transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.textLayer .markedContent { display: contents; }
+.textLayer ::selection { background: color-mix(in srgb, AccentColor, transparent 60%); color: transparent; }
+.textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; }
+@media (prefers-reduced-motion: reduce) { .vw, .vw-search, .vw-side, .vw-sheet, .vw-sheet li { animation: none; } }
+
+/* Recent files (src/components/RecentFiles.tsx): the app's library. */
+.recent-list { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.recent-list > li { position: relative; animation: vw-drop 360ms var(--ease-spring) both; animation-delay: calc(var(--i, 0) * 40ms); }
+.recent-card {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 36px 12px 12px; border-radius: 18px;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-card, 0 1px 2px rgb(0 0 0 / 0.04));
+  transition: translate 300ms var(--ease-spring), box-shadow 300ms, border-color 200ms;
+}
+.recent-card:hover { translate: 0 -2px; border-color: var(--line-strong); box-shadow: 0 10px 24px rgb(0 0 0 / 0.08); }
+.recent-card:active { scale: 0.985; }
+.recent-icon { display: grid; place-items: center; width: 40px; height: 48px; border-radius: 8px; background: color-mix(in oklab, var(--accent) 10%, var(--surface-2)); color: var(--accent); flex-shrink: 0; }
+.recent-bar { display: block; height: 3px; margin-top: 6px; border-radius: 3px; background: color-mix(in oklab, currentColor 10%, transparent); overflow: hidden; }
+.recent-bar > span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.recent-x { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; color: var(--muted); opacity: 0; transition: opacity 160ms, background 160ms; }
+.recent-list > li:hover .recent-x, .recent-x:focus-visible { opacity: 1; }
+.recent-x:hover { background: var(--surface-2); color: var(--ink); }
+@media (hover: none) { .recent-x { opacity: 0.7; } }
+
+/* Install: the header's pill, the home banner and the sheet (InstallGuide.tsx). */
+.install-pill {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px;
+  font-size: 13.5px; font-weight: 600; color: var(--bg); background: var(--ink);
+  box-shadow: 0 6px 18px -6px rgb(0 0 0 / 0.35);
+  transition: translate 300ms var(--ease-spring), box-shadow 300ms; position: relative; overflow: hidden;
+}
+.install-pill::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.35) 50%, transparent 70%); translate: -120% 0; animation: install-shine 4.5s 2s ease-in-out infinite; }
+.install-pill:hover { translate: 0 -1px; box-shadow: 0 10px 24px -6px color-mix(in oklab, var(--brand) 55%, transparent); }
+/* Black (white in dark) with the orange download arrow. */
+.install-pill svg { color: var(--brand); }
+@keyframes install-shine { 0%, 70% { translate: -120% 0; } 100% { translate: 120% 0; } }
+@media (max-width: 420px) { .install-pill { padding: 0 11px; } .install-pill span { display: none; } }
+html[data-app] .install-pill { display: none; }
+.install-banner:not(.aurora) {
+  background: linear-gradient(135deg, color-mix(in oklab, var(--accent) 12%, var(--surface)), var(--surface));
+  border: 1px solid color-mix(in oklab, var(--accent) 22%, var(--line));
+}
+.install-banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 16px 20px; margin: 0 0 12px; padding: 16px 18px; border-radius: 24px;
+  animation: vw-drop 500ms 900ms var(--ease-spring) both;
+}
+.install-wrap { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 16px; }
+.install-sheet {
+  position: relative; width: min(420px, 100%); max-height: calc(100dvh - 32px); overflow: auto; padding: 24px;
+  border-radius: 28px; background: var(--surface); box-shadow: 0 30px 80px rgb(0 0 0 / 0.25);
+  animation: install-in 420ms var(--ease-spring) both;
+}
+@keyframes install-in { from { opacity: 0; translate: 0 24px; scale: 0.97; } }
+@media (max-width: 640px) {
+  .install-wrap { place-items: end center; padding: 0; }
+  .install-sheet { width: 100%; border-radius: 28px 28px 0 0; padding-bottom: calc(24px + env(safe-area-inset-bottom)); animation-name: install-up; }
+  @keyframes install-up { from { translate: 0 100%; } }
+}
+.install-why { display: flex; align-items: center; gap: 10px; font-size: 14.5px; animation: vw-drop 400ms var(--ease-spring) both; animation-delay: calc(120ms + var(--i, 0) * 70ms); }
+.install-why svg { color: var(--accent); flex-shrink: 0; }
+.install-art { display: grid; place-items: center; height: 120px; margin: -4px 0 14px; border-radius: 20px; background: radial-gradient(circle at 50% 120%, color-mix(in oklab, var(--accent) 22%, transparent), transparent 70%); }
+.install-art-sm { height: 64px; width: 64px; margin: 0; border-radius: 18px; }
+.install-phone { position: relative; display: grid; grid-template-columns: repeat(2, 14px); gap: 6px; padding: 18px 10px; width: 56px; height: 96px; border-radius: 14px; background: var(--surface); border: 2px solid var(--ink); animation: install-float 4s ease-in-out infinite; }
+.install-art-sm .install-phone { scale: 0.55; }
+.install-phone > span { width: 14px; height: 14px; border-radius: 4px; background: color-mix(in oklab, var(--accent) 30%, var(--surface-2)); }
+.install-phone > span:first-child { background: var(--accent); animation: install-pop 4s ease-in-out infinite; }
+@keyframes install-float { 50% { translate: 0 -5px; rotate: -3deg; } }
+@keyframes install-pop { 0%, 30% { scale: 0; } 40% { scale: 1.25; } 50%, 100% { scale: 1; } }
+@media (prefers-reduced-motion: reduce) { .install-pill::after, .install-phone, .install-phone > span, .install-sheet, .install-why, .install-banner { animation: none; } }
+
+/* Viewer highlights: over the text in multiply, a bar to make and remove them. */
+.vw-hl { position: absolute; z-index: 2; border-radius: 2px; mix-blend-mode: multiply; cursor: pointer; background: var(--hl); opacity: 0.55; }
+.vw[data-night] .vw-hl { mix-blend-mode: screen; opacity: 0.4; }
+[data-color="yellow"] { --hl: #ffd633; }
+[data-color="green"] { --hl: #8ce673; }
+[data-color="blue"] { --hl: #80bfff; }
+[data-color="pink"] { --hl: #ff99cc; }
+.vw-pick {
+  position: fixed; z-index: 5; translate: -50% 0; display: flex; align-items: center; gap: 4px; padding: 5px;
+  border-radius: 999px; background: var(--vw-glass); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);  box-shadow: 0 0 0 1px color-mix(in oklab, var(--line) 80%, transparent), 0 12px 30px rgb(0 0 0 / 0.18);
+  animation: vw-pop 260ms var(--ease-spring) both;
+}
+@keyframes vw-pop { from { opacity: 0; scale: 0.85; } }
+.vw-swatch { width: 30px; height: 30px; border-radius: 999px; background: var(--hl); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12); transition: scale 160ms var(--ease-spring); }
+.vw-swatch:hover { scale: 1.12; }
+.vw-swatch:active { scale: 0.9; }
+.vw-dot { width: 10px; height: 10px; border-radius: 999px; background: var(--hl); flex-shrink: 0; margin-top: 5px; }
+.vw-mark-row { align-items: flex-start !important; }
+.vw-mark-row .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.vw-tabs button span { font-size: 11px; padding: 0 5px; border-radius: 999px; background: color-mix(in oklab, currentColor 14%, transparent); }
+
+/* App mode, phones: the sticky action bar sits above the tab bar, not under it. */
+:root[data-app][data-nav="tabs"] [data-sticky-action] { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
+/* App mode: a tool's page opens with its name and the work, not the website's introduction. */
+:root[data-app] [data-app-toolhead] { padding-top: 6px; padding-bottom: 10px; }
+:root[data-app] [data-app-toolhead] > div:not([aria-hidden]) { margin-top: 0; }
+:root[data-app] [data-app-toolhead] h1 { font-size: clamp(1.5rem, 4vw, 2.2rem); }
+:root[data-app] [data-app-toolhead] .sparkle, :root[data-app] [data-app-toolhead] svg.absolute { display: none; }
+/* Touch screens: every control at least 42px, comfortably tappable. */
+@media (pointer: coarse) {
+  .icon-btn { min-width: 42px; min-height: 42px; }
+  .install-pill { height: 42px; }
+  .vw-btn, .vw-count, .vw-zoom { min-height: 44px; }
+  .vw-btn { min-width: 44px; }
+}
+
+/* ---------- Only in the app ---------- */
+[data-app-only] { display: none; }
+:root[data-app] [data-app-only] { display: revert; }
+
+/* ---------- The app's home: one screen, not a long page ---------- */
+:root[data-app] .board { margin-bottom: 8px; }
+:root[data-app] .board-read { min-height: 168px; grid-column: 1 / -1; grid-row: auto; }
+/* The drop area as a row: the app opens files from its picker and Open with. */
+:root[data-app] .dropzone { border-width: 1px; border-style: solid; border-radius: 22px; padding: 12px 14px; gap: 12px; }
+:root[data-app] .dropzone > div:first-child { width: 44px; }
+:root[data-app][data-form="phone"] .dropzone p + p { display: none; }
+
+/* ---------- Phones: the header gets out of the way ---------- */
+/* Clear over the page at the top, glass with a shadow once it scrolls, and
+   out of sight while scrolling down, back as soon as it scrolls up
+   (data-scrolled, data-hide-header: AppShell.tsx). */
+:root[data-app][data-form="phone"] header[data-site-header] {
+  transition: translate 340ms var(--ease-out), background-color 240ms, box-shadow 240ms, border-color 240ms;
+  background: transparent;
+  border-bottom-color: transparent;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+:root[data-app][data-form="phone"][data-scrolled] header[data-site-header] {
+  background: color-mix(in oklab, var(--bg) 80%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+  border-bottom-color: color-mix(in oklab, var(--line) 70%, transparent);
+  box-shadow: 0 8px 24px -16px rgb(0 0 0 / 0.5);
+}
+:root[data-app][data-form="phone"][data-hide-header] header[data-site-header] { translate: 0 -100%; }
+:root[data-app][data-form="phone"] header[data-site-header] .icon-btn { border-radius: 14px; }
+:root[data-app][data-form="phone"] header[data-site-header] .icon-btn:active { scale: 0.9; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-app] header[data-site-header] { transition: none !important; }
+}
+
+/* ---------- While a page loads ---------- */
+/* A page's shape in grey, shimmering, until it's there (loading.tsx). */
+.skeleton { position: relative; overflow: hidden; border-radius: 14px; background: var(--surface-2); }
+.skeleton::after {
+  content: ""; position: absolute; inset: 0; translate: -100% 0;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--ink) 7%, transparent), transparent);
+  animation: skeleton-shine 1.3s var(--ease-in-out) infinite;
+}
+@keyframes skeleton-shine { to { translate: 100% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton::after { animation: none; } }
+
+/* ---------- Only in the app on a phone (no tab bar: AppShell.tsx) ---------- */
+:root:not([data-app][data-nav="tabs"]) [data-tabs-only] { display: none !important; }
+/* The home: the title, the reading card, then every tool. */
+:root[data-app] [data-home-tools] { margin-top: 8px; }
+:root[data-app][data-nav="tabs"] [data-app-hero] { padding-top: 14px; padding-bottom: 12px; }
+:root[data-app][data-nav="tabs"] [data-app-title] { margin-top: 0; font-size: 2.1rem; }
+
+/* ---------- The app's welcome, once (src/components/Welcome.tsx) ---------- */
+/* Two stickers slapped on, a line of handwriting, the mascot rising from the
+   bottom with its eyes looking around, and Get started. On Get started the
+   mascot rolls up into a ball and the app is there. */
+:root[data-welcome] body { overflow: hidden; }
+.welcome {
+  position: fixed; inset: 0; z-index: 100; overflow: hidden; display: flex; flex-direction: column;
+  padding: calc(env(safe-area-inset-top) + 14px) 24px 0; background: #000; color: #fff;
+  animation: app-fade 300ms var(--ease-out) both;
+}
+.welcome-lang { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: rgb(255 255 255 / 0.5); }
+.welcome-pen { position: absolute; top: calc(env(safe-area-inset-top) + 54px); inset-inline-end: 34px; color: rgb(255 255 255 / 0.35); rotate: -18deg; animation: welcome-draw 900ms var(--ease-out) 900ms both; }
+.welcome-title { display: flex; flex-direction: column; align-items: flex-start; gap: 0; margin-top: 9vh; font-size: clamp(2.4rem, 11vw, 4.4rem); font-weight: 750; letter-spacing: -0.035em; line-height: 1; }
+.welcome-tape {
+  position: relative; display: inline-block; padding: 0.06em 0.22em 0.1em; color: #fff7ea;
+  text-shadow: 0 2px 0 rgb(120 40 0 / 0.35);
+  box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.6);
+}
+.welcome-tape::before, .welcome-tape::after { content: ""; position: absolute; width: 14px; height: 14px; border: 1.5px dashed rgb(255 255 255 / 0.4); }
+.welcome-tape::before { top: -8px; inset-inline-start: -8px; border-right: 0; border-bottom: 0; }
+.welcome-tape::after { bottom: -8px; inset-inline-end: -8px; border-left: 0; border-top: 0; }
+.welcome-tape-1 { background: linear-gradient(100deg, #ffb21e, #ff8a1e); rotate: -3deg; animation: welcome-slap 560ms var(--ease-spring) 150ms both; }
+.welcome-tape-2 { background: linear-gradient(100deg, #ff7a1a, #ff5a0a); rotate: 2.5deg; margin-top: 0.12em; margin-inline-start: 0.9em; animation: welcome-slap 560ms var(--ease-spring) 420ms both; --r: 2.5deg; }
+.welcome-sub {
+  max-width: 30ch; margin-top: 22px; margin-inline-start: 0.3em; font-family: var(--font-hand), "Segoe Print", "Bradley Hand", cursive;
+  font-size: clamp(1.25rem, 5.4vw, 1.6rem); line-height: 1.25; color: rgb(255 255 255 / 0.62); rotate: -1.5deg;
+  animation: welcome-write 1100ms var(--ease-out) 800ms both;
+}
+.welcome-blob { position: absolute; inset-inline: 0; bottom: 0; height: 56%; animation: welcome-rise 900ms var(--ease-spring) 250ms both; }
+.welcome-blob-shape { position: absolute; inset: 0; width: 100%; height: 100%; }
+.welcome-face { position: absolute; left: 50%; top: 18%; width: min(62%, 300px); translate: -50% 0; overflow: visible; }
+.welcome-face ellipse:not(.welcome-pupils ellipse) { transform-box: fill-box; transform-origin: center; animation: blink 5.2s infinite 2s; }
+.welcome-pupils { animation: welcome-look 6s var(--ease-in-out) 1.2s infinite; }
+.welcome-start {
+  position: absolute; z-index: 1; inset-inline: 24px; bottom: calc(env(safe-area-inset-bottom) + 34px); height: 56px; border-radius: 999px;
+  background: #fff; color: #000; font-size: 16px; font-weight: 650;
+  box-shadow: 0 12px 30px -10px rgb(0 0 0 / 0.5); animation: welcome-up 600ms var(--ease-spring) 1100ms both;
+  transition: scale 200ms var(--ease-spring);
+}
+.welcome-start:active { scale: 0.96; }
+@media (min-width: 768px) {
+  .welcome { padding-inline: max(48px, calc(50vw - 340px)); }
+  .welcome-start { inset-inline: auto; left: 50%; translate: -50% 0; width: 340px; }
+}
+/* Get started: the mascot rolls up into a ball, the rest fades. */
+.welcome[data-leaving] { animation: welcome-out 700ms var(--ease-in-out) both; }
+.welcome[data-leaving] .welcome-blob { animation: welcome-ball 640ms var(--ease-in-out) both; }
+.welcome[data-leaving] :is(.welcome-title, .welcome-sub, .welcome-start, .welcome-pen, .welcome-lang) { opacity: 0; transition: opacity 220ms; }
+@keyframes welcome-slap { from { opacity: 0; scale: 1.5; rotate: calc(var(--r, -3deg) * -4); } }
+@keyframes welcome-write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes welcome-draw { from { opacity: 0; translate: -12px 10px; } }
+@keyframes welcome-rise { from { translate: 0 100%; } }
+@keyframes welcome-up { from { opacity: 0; translate: 0 24px; } }
+@keyframes welcome-look { 0%, 15% { translate: 0 0; } 25%, 40% { translate: -10px -4px; } 50%, 65% { translate: 12px -6px; } 75%, 90% { translate: 6px 8px; } 100% { translate: 0 0; } }
+@keyframes welcome-ball { from { clip-path: circle(150% at 50% 34%); } to { clip-path: circle(70px at 50% 34%); translate: 0 -22vh; } }
+@keyframes welcome-out { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+@media (min-width: 768px) { .welcome-start:active { scale: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .welcome, .welcome *, .welcome[data-leaving] .welcome-blob { animation: none !important; }
+}
+:root[data-app][data-nav="tabs"] header [data-command] { background: var(--surface-2); }
+
+/* ── The viewer's controls: each its own piece of glass floating over the
+   pages, as in the reference: round buttons, a pill for the title and one
+   for the page, the main action in orange. They spring in one by one when
+   the controls come back. ── */
+.vw-bar, .vw-dock { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+.vw-bar { gap: 8px; padding: 0; height: 46px; left: 10px; right: 10px; }
+.vw-dock { gap: 8px; padding: 0; }
+/* Tinted, not blurred: a live blur on each piece stalls Safari's drawing. */
+.vw-bar > :is(.vw-btn, p), .vw-dock > :is(.vw-btn, .vw-count, .vw-zoom) {
+  background: color-mix(in oklab, var(--vw-glass), var(--vw-bg) 30%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 0 0 1px color-mix(in oklab, currentColor 10%, transparent), 0 10px 26px -10px rgb(0 0 0 / 0.45);
+}
+.vw-bar > .vw-btn, .vw-dock > .vw-btn { width: 46px; min-width: 46px; height: 46px; padding: 0; border-radius: 999px; }
+.vw-bar > p { height: 46px; line-height: 46px; padding: 0 18px; border-radius: 999px; }
+.vw-bar > .vw-more { width: auto; padding: 0 16px; background: var(--brand-fill); color: #fff; font-weight: 600; box-shadow: 0 10px 24px -10px color-mix(in oklab, var(--brand) 80%, transparent); }
+.vw-bar > .vw-more:hover { background: var(--brand-fill); filter: brightness(1.07); }
+.vw-bar > .vw-more[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.vw-dock > .vw-sep { display: none; }
+.vw-dock > .vw-count, .vw-dock > .vw-zoom { height: 46px; padding: 0 18px; }
+.vw-bar > .vw-btn:hover, .vw-dock > :is(.vw-btn, .vw-count, .vw-zoom):hover { background: color-mix(in oklab, var(--vw-glass) 80%, currentColor); }
+.vw-bar > .vw-btn[aria-pressed="true"], .vw-dock > .vw-count[aria-pressed="true"] { background: color-mix(in oklab, var(--accent) 22%, var(--vw-glass)); color: var(--accent); }
+.vw[data-chrome] :is(.vw-bar, .vw-dock) > * { animation: vw-piece 460ms var(--ease-spring) both; }
+.vw[data-chrome] :is(.vw-bar, .vw-dock) > :nth-child(2) { animation-delay: 30ms; }
+.vw[data-chrome] :is(.vw-bar, .vw-dock) > :nth-child(3) { animation-delay: 60ms; }
+.vw[data-chrome] :is(.vw-bar, .vw-dock) > :nth-child(4) { animation-delay: 90ms; }
+.vw[data-chrome] :is(.vw-bar, .vw-dock) > :nth-child(5) { animation-delay: 120ms; }
+.vw[data-chrome] :is(.vw-bar, .vw-dock) > :nth-child(n + 6) { animation-delay: 150ms; }
+@keyframes vw-piece { from { opacity: 0; scale: 0.8; } }
+@media (max-width: 480px) { .vw-bar > p { padding: 0 14px; } .vw-bar { gap: 6px; } .vw-bar > .vw-btn { width: 42px; min-width: 42px; height: 42px; } .vw-bar > p { height: 42px; line-height: 42px; } }
+
+@media (prefers-reduced-motion: reduce) { .vw[data-chrome] :is(.vw-bar, .vw-dock) > * { animation: none !important; } }
+
+/* ---------- The tab bar, phones (AppShell.tsx TabBar) ---------- */
+/* A frosted pill floating off the bottom edge. The chosen tab grows into an
+   orange pill with its name (white on the deep orange); the others are
+   icons. The pill glides: its width and colour move with a spring, its
+   name unfolds, its icon pops. */
+:root[data-app] .app-tabbar[data-tabbar] {
+  display: flex; align-items: center; gap: 4px;
+  inset-inline: 14px; bottom: calc(12px + env(safe-area-inset-bottom)); height: 64px; padding: 7px;
+  border-radius: 999px; border: 1px solid color-mix(in oklab, var(--ink) 10%, transparent);
+  background: color-mix(in oklab, var(--surface) 78%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 16px 36px -14px rgb(0 0 0 / 0.55), 0 2px 8px -4px rgb(0 0 0 / 0.25);
+  animation: app-bar-in 560ms var(--ease-spring) both;
+}
+.app-tabbar[data-tabbar="pre"] { display: none; }
+:root[data-app][data-nav="tabs"] .app-tabbar[data-tabbar="pre"] { display: flex; }
+:root[data-app] .app-tabbar[data-tabbar] .app-tab {
+  position: relative; flex: 1 1 0; min-width: 0; height: 100%; flex-direction: row; gap: 0; padding: 0 10px;
+  border-radius: 999px; color: var(--muted);
+  transition: flex-grow 520ms var(--ease-spring), background-color 300ms, color 200ms, gap 400ms var(--ease-spring);
+}
+:root[data-app] .app-tabbar[data-tabbar] .app-tab:active { scale: 0.94; transition-duration: 90ms; }
+:root[data-app] .app-tabbar[data-tabbar] .app-tab[aria-current] {
+  flex-grow: 3.4; gap: 7px; color: #fff; background: var(--brand-fill);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 8px 18px -8px color-mix(in oklab, var(--brand) 80%, transparent);
+}
+:root[data-app] .app-tabbar[data-tabbar] .app-tab-icon { width: auto; height: auto; background: none; }
+:root[data-app] .app-tabbar[data-tabbar] .app-tab[aria-current] .app-tab-icon { animation: app-tab-pop 460ms var(--ease-spring); }
+/* The name: folded to nothing, unfolded on the chosen tab. */
+:root[data-app] .app-tabbar[data-tabbar] .app-tab-label {
+  display: grid; grid-template-columns: 0fr; overflow: hidden; font-size: 13.5px; font-weight: 650; letter-spacing: -0.01em;
+  opacity: 0; transition: grid-template-columns 480ms var(--ease-spring), opacity 220ms;
+}
+:root[data-app] .app-tabbar[data-tabbar] .app-tab-label > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:root[data-app] .app-tabbar[data-tabbar] .app-tab[aria-current] .app-tab-label { grid-template-columns: 1fr; opacity: 1; transition-delay: 0ms, 90ms; text-shadow: 0 1px 1px rgb(120 30 0 / 0.35); }
+@keyframes app-tab-pop { 0% { scale: 0.7; rotate: -12deg; } 60% { scale: 1.15; rotate: 4deg; } 100% { scale: 1; rotate: 0deg; } }
+@keyframes app-bar-in { from { translate: 0 calc(100% + 24px); opacity: 0; } }
+:root[data-sheet] .app-tabbar[data-tabbar] .app-tab:not([aria-current]) { opacity: 0.7; }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-app] .app-tabbar[data-tabbar], :root[data-app] .app-tabbar[data-tabbar] * { animation: none !important; transition: none !important; }
+}

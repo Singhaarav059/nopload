@@ -31,7 +31,8 @@ export const CATEGORIES: { id: CategoryId }[] = [
 //  check   – a report on the file's signatures, nothing to download
 //  url     – a web address instead of a file
 //  chat    – questions about one file, answered with page citations
-export type ToolMode = "files" | "pages" | "editor" | "scan" | "compare" | "check" | "url" | "chat" | "listen";
+//  view    – the file to read, full screen, nothing to download
+export type ToolMode = "files" | "pages" | "editor" | "scan" | "compare" | "check" | "url" | "chat" | "listen" | "view";
 
 // A select's `custom`: a "Custom…" entry beside the choices, for a number
 // typed in (`default` when first picked; it must not be one of the choices).
@@ -68,7 +69,7 @@ export type ToolId =
   | "unlock" | "protect" | "sign" | "verify" | "redact" | "compare"
   | "metadata" | "bookmarks" | "flatten" | "attachments" | "sanitize" | "linearize"
   | "nUp" | "booklet" | "removeBlank" | "mix" | "resize" | "grayscale" | "headerFooter"
-  | "listen" | "accessible";
+  | "listen" | "accessible" | "cleanScans" | "view";
 
 export type Tool = {
   id: ToolId;
@@ -88,8 +89,8 @@ export type Tool = {
   isNew?: boolean;
   // The dictionary key of its description, when not tool.<id>.desc (see descKey).
   desc?: string;
-  // On-device AI models it can use (src/lib/ai/models.json), offered for download beside its options.
-  ai?: string[];
+  // Uses the server AI (src/lib/ai/cloud.ts).
+  ai?: true;
 };
 
 const PDF = ["pdf"];
@@ -302,6 +303,21 @@ const ALL: Tool[] = [
       { key: "ocrForce", type: "toggle", default: false },
     ],
   },
+  {
+    // Scanned pages straightened, turned upright, trimmed and whitened (src/lib/pdf/cleanscan.ts).
+    id: "cleanScans", slug: "clean-up-scans", category: "optimize", icon: "BrushCleaning", mode: "files",
+    runtime: "browser", accept: PDF, multiple: true, chainable: true, isNew: true,
+    options: [
+      { key: "cleanStraighten", type: "toggle", default: true },
+      { key: "cleanUpright", type: "toggle", default: true },
+      { key: "cleanBorders", type: "toggle", default: true },
+      { key: "cleanWhiten", type: "toggle", default: true },
+      { key: "cleanColor", type: "select", choices: ["keep", "gray", "bw"], default: "keep" },
+      { key: "dpi", type: "select", choices: ["150", "200", "300"], default: "200" },
+      { key: "cleanOcr", type: "toggle", default: true },
+      { key: "ocrLang", type: "multi", choices: OCR_LANGS, max: MAX_OCR_LANGS, default: "eng", when: { key: "cleanOcr", is: [true] } },
+    ],
+  },
   // ── Convert to PDF
   {
     id: "jpgToPdf", slug: "jpg-to-pdf", category: "convertTo", icon: "ImagePlus", mode: "files",
@@ -371,7 +387,15 @@ const ALL: Tool[] = [
   {
     id: "pdfToExcel", slug: "pdf-to-excel", category: "convertFrom", icon: "Table", mode: "files",
     runtime: "browser", accept: PDF, multiple: true,
-    options: [{ key: "sheetPer", type: "select", choices: ["page", "document"], default: "page" }, ...AUTO_OCR],
+    options: [
+      // Layout: everything on the page, where it is. Tables: only the tables, joined across pages, as data (sheets.ts).
+      { key: "excelMode", type: "select", choices: ["layout", "tables"], default: "layout" },
+      { key: "sheetPer", type: "select", choices: ["page", "document"], default: "page", when: { key: "excelMode", is: ["layout"] } },
+      { key: "excelFormat", type: "select", choices: ["xlsx", "csv"], default: "xlsx" },
+      // Rows that say they're totals must add up; a statement's balance must follow from its money in and out.
+      { key: "totalsCheck", type: "toggle", default: true },
+      ...AUTO_OCR,
+    ],
   },
   {
     id: "pdfToPdfa", slug: "pdf-to-pdfa", category: "convertFrom", icon: "Archive", mode: "files",
@@ -390,18 +414,18 @@ const ALL: Tool[] = [
     options: [{ key: "pageBreaks", type: "toggle", default: false }, ...AUTO_OCR],
   },
   {
-    // src/lib/ai/summarize.ts: the browser's built-in AI when already on the device, else extractive.
+    // src/lib/ai/summarize.ts: the server AI writes the key points.
     id: "summarize", slug: "summarize-pdf", category: "convertFrom", icon: "TextQuote", mode: "files",
-    runtime: "browser", accept: PDF, multiple: true, isNew: true, ai: ["small", "large"],
+    runtime: "browser", accept: PDF, multiple: true, isNew: true, ai: true,
     options: [
       { key: "summaryLength", type: "select", choices: ["short", "medium", "long"], default: "medium" },
       { key: "summaryLang", type: "select", choices: ["same", ...LOCALE_CODES], default: "same" },
     ],
   },
   {
-    // src/lib/ai/chat.ts: answers from the PDF's own text, citing pages; better with a model.
+    // src/lib/ai/chat.ts: the server AI answers from the PDF's own text, citing pages.
     id: "chat", slug: "chat-with-pdf", category: "convertFrom", icon: "MessagesSquare", mode: "chat",
-    runtime: "browser", accept: PDF, multiple: false, isNew: true, ai: ["light", "small", "large"],
+    runtime: "browser", accept: PDF, multiple: false, isNew: true, ai: true,
     // Scanned pages are read like the PDF conversions read them.
     options: AUTO_OCR,
   },
@@ -411,15 +435,20 @@ const ALL: Tool[] = [
     runtime: "browser", accept: PDF, multiple: false, isNew: true, options: [],
   },
   {
-    // src/lib/ai/translate.ts: the browser's built-in Translator, else the large model.
+    // src/lib/ai/translate.ts: the server AI translates block by block.
     id: "translate", slug: "translate-pdf", category: "convertFrom", icon: "Languages", mode: "files",
-    runtime: "browser", accept: PDF, multiple: true, isNew: true, ai: ["large"],
+    runtime: "browser", accept: PDF, multiple: true, isNew: true, ai: true,
     options: [
       { key: "translateLang", type: "select", choices: [...LOCALE_CODES], default: "es" },
       { key: "translateFormat", type: "select", choices: ["pdf", "md"], default: "pdf" },
     ],
   },
   // ── Edit
+  {
+    // src/components/workspace/ViewerView.tsx: pages first, controls out of the way.
+    id: "view", slug: "pdf-viewer", category: "edit", icon: "BookOpenText", mode: "view",
+    runtime: "browser", accept: PDF, multiple: false, isNew: true, options: [],
+  },
   {
     id: "rotate", slug: "rotate-pdf", category: "edit", icon: "RotateCw", mode: "pages",
     runtime: "browser", accept: PDF, multiple: true, chainable: true,
@@ -441,6 +470,11 @@ const ALL: Tool[] = [
       { key: "pageRange", type: "text", default: "", placeholder: "all" },
       { key: "skipFirstPages", type: "number", min: 0, max: 1e7, default: 0 },
       { key: "skipLastPages", type: "number", min: 0, max: 1e7, default: 0 },
+      // Several files numbered as one set, in the order given (run.ts), and a
+      // table of each file's first and last number as one more PDF.
+      // Bates numbers run on from file to file, as a set's do (on unless turned off); other numbers start again in each file.
+      { key: "continueNumbers", type: "toggle", default: true, when: { key: "numberFormat", is: ["bates"] } },
+      { key: "exhibitIndex", type: "toggle", default: false, when: { key: "continueNumbers", is: [true] } },
       { key: "font", type: "select", choices: ["helvetica", "arimo", "tinos", "cousine", "noto", "custom"], default: "helvetica" },
       { key: "fontFile", type: "font", when: { key: "font", is: ["custom"] } },
       { key: "fontSize", type: "range", min: 6, max: 36, typedMin: 1, typedMax: 400, default: 11, unit: "pt" },
@@ -697,3 +731,20 @@ export function optionVisible(o: OptionDef, values: Record<string, unknown>, def
 // have no cap: past the device's memory budget (src/lib/budget.ts) the
 // workspace only warns.
 export const LIMITS = { files: 100, mb: 200 };
+
+// How much each tool is used, most first: the order tools are shown in,
+// within the top cards and within each family. Tools not listed follow.
+export const RANK: ToolId[] = [
+  "compress", "merge", "edit", "sign", "pdfToWord", "split", "jpgToPdf", "chat",
+  "protect", "pdfToJpg", "rotate", "organize", "wordToPdf", "unlock", "summarize", "ocr",
+  "pdfToExcel", "watermark", "pageNumbers", "extract", "remove", "redact", "translate", "excelToPdf",
+  "pptToPdf", "pdfToPpt", "crop", "forms", "examKit", "scan", "compare", "listen", "htmlToPdf",
+  "resize", "flatten", "metadata", "headerFooter", "removeBlank", "grayscale", "repair", "cleanScans",
+  "pdfToPdfa", "pdfToMarkdown", "bookmarks", "attachments", "nUp", "booklet", "mix", "linearize",
+  "accessible", "sanitize", "verify",
+];
+const rankOf = (id: ToolId) => {
+  const i = RANK.indexOf(id);
+  return i < 0 ? RANK.length : i;
+};
+export const byRank = <T extends { id: ToolId }>(list: T[]) => [...list].sort((a, b) => rankOf(a.id) - rankOf(b.id));

@@ -1,12 +1,9 @@
 "use client";
 
 // Translate PDF. Text goes, block by block (paragraphs, headings, list items,
-// table cells, headers and footers), to the browser's built-in Translator
-// when it has this language pair on the device, else to the large model
-// (Qwen3-0.6B, Apache-2.0) when the visitor has downloaded it. There is no
-// other fallback: the permissively licensed translation-only models were
-// either too large or not clearly licensed, so without one of these two the
-// tool says how to get one.
+// table cells, headers and footers), to the server AI in batches (./cloud.ts:
+// the blocks' text is sent, never the file). When the server AI doesn't
+// answer, the tool says so.
 //
 // Output: Markdown (the text, page by page), or a PDF that keeps the layout:
 // the original text is taken out (../pdf/strip.ts), graphics and pictures
@@ -18,13 +15,14 @@ import { baseName, bytesOf, closePdf, hexToRgb, openPdf, pdfBlob, type Output, t
 import { PdfError } from "../pdf/errors";
 import { documentLayout, type PageLayout } from "../pdf/layout";
 import { blocks, bodySizeOf, type Line } from "../pdf/text";
-import { guessLanguage, splitSentences } from "./extractive";
 import { languageTag } from "./summarize";
+import { cloudJson, CloudUnavailable } from "./cloud";
 
 // A piece of text and the box it sat in (viewport points, top-left origin).
 // `room`: how wide its translation may run, to the edge of its column.
 export type Unit = { page: number; text: string; x: number; y: number; w: number; h: number; room: number; size: number; bold: boolean; color?: string; heading?: number };
 export type Translate = (text: string) => Promise<string>;
+type Engine = { translate: Translate; engine: string; done(): void; many?: (texts: string[]) => Promise<string[]>; provider?: string };
 
 const linesOf = (l: PageLayout) =>
   l.sections.flatMap((s) => s.columns.flatMap((c) => c.items.flatMap((it) => (it.kind === "lines" ? [it.lines] : []))));
@@ -60,85 +58,50 @@ export function unitsOf(layouts: PageLayout[]): Unit[] {
 // Numbers, codes and the like stay as they are.
 const words = (u: Unit) => /\p{L}{2}/u.test(u.text);
 
-// The translator to use, or null: the browser's when it has the pair, else
-// the large model when it's on the device.
-export async function translator(from: string | undefined, to: string, aiModel?: string): Promise<{ translate: Translate; engine: string; done(): void } | null> {
-  if (aiModel !== "large" && !("Translator" in globalThis)) return null;
-  const { builtinTranslator, status, generator } = await import("./engine");
-  if (from) {
-    const t = await builtinTranslator(from, to);
-    if (t) return { translate: (s) => t.translate(s), engine: "builtin", done: () => t.destroy?.() };
-  }
-  if (aiModel !== "large") return null;
-  if (!(await status()).stored.large) return null;
-  const generate = generator("large");
-  const name = languageName(to);
-  return {
-    engine: "model",
-    done: () => {},
-    translate: async (whole) => {
-      // A long block goes in pieces of whole sentences, so no answer is cut off at the token limit.
-      const parts = translationPieces(whole);
-      if (parts.length > 1) {
-        const done: string[] = [];
-        for (const p of parts) done.push(p.text ? await one(p.text) : "");
-        return parts.map((p, i) => (i ? p.sep : "") + done[i]).join("");
-      }
-      return one(whole);
-    },
+// The cloud AI (./cloud.ts) translates blocks in batches of up to this many
+// characters (functions/api/ai.ts takes 12,000) and blocks.
+const BATCH = { chars: 9_000, items: 80 };
+
+// The cloud translator: batches of blocks, each sent as text only. A batch
+// that comes back incomplete is split and tried again; a block that still
+// fails, or a cloud that doesn't answer, throws CloudUnavailable.
+function cloudTranslator(to: string): Engine {
+  const engine: Engine = { engine: "cloud", done: () => {}, translate: async (text) => (await batch([text]))[0] };
+  const batch = async (texts: string[]): Promise<string[]> => {
+    try {
+      const { data, provider } = await cloudJson<{ texts: string[] }>({ task: "translate", texts, language: to });
+      // The backup answered any part: say so.
+      if (engine.provider !== "cloudflare") engine.provider = provider;
+      if (data.texts?.length === texts.length) return data.texts;
+      throw new CloudUnavailable("incomplete");
+    } catch (e) {
+      // Split only an incomplete batch (502 from the endpoint); anything else means the cloud isn't answering.
+      if (texts.length === 1 || !(e instanceof CloudUnavailable) || !/^(502|incomplete)/.test(e.message)) throw e;
+      const half = Math.ceil(texts.length / 2);
+      return [...(await batch(texts.slice(0, half))), ...(await batch(texts.slice(half)))];
+    }
   };
-  async function one(text: string) {
-    const out = await generate(
-      [
-        { role: "system", content: `You are a professional translator into ${name}.` },
-        { role: "user", content: `Translate into ${name}:\n\n${text}` },
-      ],
-      { maxNewTokens: Math.min(1024, 40 + text.length) },
-    );
-    // A label or quotes around the translation, and anything after it when the text was one paragraph.
-    let t = out.trim().replace(/^(translation|traducción|traduction|übersetzung)[^:\n]*:\s*/i, "").replace(/^["“«]([\s\S]*)["”»]$/, "$1");
-    if (!text.includes("\n")) t = t.split(/\n\s*\n/)[0];
-    return t.trim() || text;
-  }
+  engine.many = batch;
+  return engine;
 }
 
-// Text over `max` characters as pieces of whole paragraphs and sentences,
-// each with the separator that goes before it. A single sentence longer than
-// `max` is cut at spaces.
-export function translationPieces(text: string, max = 1200): { text: string; sep: string }[] {
-  if (text.length <= max) return [{ text, sep: "" }];
-  const out: { text: string; sep: string }[] = [];
-  const paras = text.split(/(\n\s*\n)/);
-  for (let i = 0; i < paras.length; i += 2) {
-    const para = paras[i], before = i ? paras[i - 1] : "";
-    const sentences = splitSentences(para).flatMap((s) => {
-      if (s.length <= max) return [s];
-      const cut: string[] = [];
-      let cur = "";
-      for (const w of s.split(" ")) {
-        if (cur && cur.length + 1 + w.length > max) { cut.push(cur); cur = w; } else cur = cur ? `${cur} ${w}` : w;
-      }
-      if (cur) cut.push(cur);
-      return cut.flatMap((c) => (c.length <= max ? [c] : c.match(new RegExp(`[\\s\\S]{1,${max}}`, "gu")) ?? []));
-    });
-    let cur = "", first = true;
-    const push = () => { out.push({ text: cur, sep: first ? before : " " }); first = false; cur = ""; };
-    for (const s of sentences) {
-      if (cur && cur.length + 1 + s.length > max) push();
-      cur = cur ? `${cur} ${s}` : s;
+// Groups of block indexes, each group within BATCH.
+function batches(texts: string[]): number[][] {
+  const out: number[][] = [];
+  let cur: number[] = [];
+  let chars = 0;
+  texts.forEach((t, i) => {
+    if (cur.length && (chars + t.length > BATCH.chars || cur.length >= BATCH.items)) {
+      out.push(cur);
+      cur = [];
+      chars = 0;
     }
-    if (cur || first) push();
-  }
+    cur.push(i);
+    chars += t.length;
+  });
+  if (cur.length) out.push(cur);
   return out;
 }
-
-const languageName = (tag: string) => {
-  try {
-    return new Intl.DisplayNames(["en"], { type: "language" }).of(tag) ?? tag;
-  } catch {
-    return tag;
-  }
-};
 
 // Lines of `text` no wider than `width` at `size`, broken at spaces (or
 // anywhere, for scripts written without them).
@@ -207,10 +170,10 @@ async function drawPdf(bytes: Uint8Array, layouts: PageLayout[], units: Unit[], 
 
 export async function translatePdf(
   file: File,
-  o: { translateLang: string; translateFormat: string; aiModel?: string },
+  o: { translateLang: string; translateFormat: string },
   progress?: Progress,
   // Tests pass their own.
-  engine?: { translate: Translate; engine: string; done(): void },
+  engine?: Engine,
 ): Promise<Output[]> {
   const bytes = await bytesOf(file);
   const doc = await openPdf(bytes.slice());
@@ -223,19 +186,36 @@ export async function translatePdf(
   const units = unitsOf(layouts);
   if (!units.some(words)) throw new PdfError("no_text", file.name);
   const to = languageTag(o.translateLang);
-  const from = guessLanguage(units.filter(words).map((u) => u.text).join("\n"));
-  const t = engine ?? (await translator(from, to, o.aiModel));
-  if (!t) throw new PdfError("no_translator", file.name);
-  const done: string[] = [];
+  const t = engine ?? cloudTranslator(to);
+  // Blocks with words are translated; numbers, codes and the like stay.
+  const done = units.map((u) => u.text);
+  const todo = units.flatMap((u, k) => (words(u) ? [k] : []));
+  const source = (k: number) => units[k].text.replace(/\s+/g, " ").trim();
+  let n = 0;
+  const step = () => progress?.(layouts.length + (n / Math.max(1, todo.length)) * layouts.length * 2, layouts.length * 4);
   try {
-    for (const [k, u] of units.entries()) {
-      done.push(words(u) ? (await t.translate(u.text.replace(/\s+/g, " ").trim())).trim() || u.text : u.text);
-      progress?.(layouts.length + ((k + 1) / units.length) * layouts.length * 2, layouts.length * 4);
+    if (t.many) {
+      try {
+        for (const group of batches(todo.map(source))) {
+          const out = await t.many(group.map((i) => source(todo[i])));
+          group.forEach((i, j) => (done[todo[i]] = out[j].trim() || units[todo[i]].text));
+          n += group.length;
+          step();
+        }
+      } catch (e) {
+        if (!(e instanceof CloudUnavailable)) throw e;
+        console.warn("The server AI didn't answer.", e);
+        throw new PdfError("cloud_failed", file.name);
+      }
+    }
+    for (; n < todo.length; n++) {
+      done[todo[n]] = (await t.translate(source(todo[n]))).trim() || units[todo[n]].text;
+      step();
     }
   } finally {
     t.done();
   }
-  const note = `translate:${t.engine}`;
+  const note = `translate:${t.engine}${t.provider ? `:${t.provider}` : ""}`;
   const stem = `${baseName(file.name)}-${to}`;
   if (o.translateFormat === "md") {
     const md: string[] = [];

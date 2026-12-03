@@ -8,6 +8,8 @@ import {
 import { baseName, hexToRgb, isWinAnsi, normaliseImage, pageSet, pdfBlob, textToPng, type Output } from "./common";
 import { loadPdf } from "./organize";
 import { PdfError } from "./errors";
+import { contentChanged } from "./contentchange";
+import { linkTarget } from "./links";
 import { FAMILIES, fontCovering, layoutText, ownFont, type Family, type LaidOut, type OwnFont } from "./fonts";
 import { addField } from "./forms";
 import { dateFormatOf, isFieldKind, type DateFormat, type FieldKind } from "./formsmeta";
@@ -290,7 +292,7 @@ export async function markLayer(
       position: s(o.position), numberFormat: s(o.numberFormat), startAt: n(o.startAt) || 1, pageRange: s(o.pageRange),
       skipFirst: n(o.skipFirstPages), skipLast: n(o.skipLastPages), fontSize: n(o.fontSize), color: s(o.color), facing: !!o.facing,
       template: s(o.template), numberStyle: s(o.numberStyle) || "1", margin: s(o.margin), font: s(o.font), fontFile: o.fontFile as File | undefined,
-      batesPrefix: s(o.batesPrefix), batesDigits: n(o.batesDigits), counter: { next: n(o.startAt) || 1 }, labels,
+      batesPrefix: s(o.batesPrefix), batesDigits: n(o.batesDigits), labels,
     }, onto);
   } else {
     await headerFooter(file, {
@@ -305,6 +307,21 @@ export async function markLayer(
 }
 
 // ── Page numbers
+// The pages (0-based, in order) that get a number: those in the range, less
+// the ones left unnumbered at each end (true means 1, as the old toggle did).
+export function numberedPages(total: number, o: { pageRange: string; skipFirst: number | boolean; skipLast?: number }) {
+  const skipFirst = o.skipFirst === true ? 1 : Math.max(0, Number(o.skipFirst) || 0);
+  const skipLast = Math.max(0, Number(o.skipLast) || 0);
+  return [...pageSet(o.pageRange, total)].filter((i) => i >= skipFirst && i < total - skipLast).sort((a, b) => a - b);
+}
+
+// A number as the index shows it: the Bates label, or the number in its style.
+export function numberText(n: number, o: { numberFormat: string; numberStyle?: string; batesPrefix?: string; batesDigits?: number }) {
+  if (o.numberFormat !== "bates") return formatNumber(n, o.numberStyle ?? "1");
+  const digits = Math.min(12, Math.max(1, Math.round(o.batesDigits ?? 6)));
+  return `${o.batesPrefix ?? ""}${String(n).padStart(digits, "0")}`;
+}
+
 export async function pageNumbers(
   file: File,
   o: {
@@ -314,9 +331,12 @@ export async function pageNumbers(
     fontSize: number; color: string; facing: boolean;
     // Custom: {page} and {pages}, plus {filename} and {date}.
     template?: string; numberStyle?: string; margin?: string; font?: string; fontFile?: File;
-    // Bates: prefix and a zero-padded counter. Pass the same counter to every
-    // file of a batch so the numbers run on.
-    batesPrefix?: string; batesDigits?: number; counter?: { next: number };
+    // Bates: prefix and a zero-padded number.
+    batesPrefix?: string; batesDigits?: number;
+    // Files numbered as one set (run.ts): how many numbers the files before
+    // this one used, and how many the whole set uses, which {pages} and
+    // "of total" then count to.
+    offset?: number; setCount?: number;
     // Translated templates: "Page {n}", "Page {n} of {total}", "{n} of {total}".
     labels?: { page: string; pageOf: string; nOf: string };
   },
@@ -326,25 +346,22 @@ export async function pageNumbers(
   const family = await fontOption(o.font, o.fontFile);
   const pages = doc.getPages();
   const total = pages.length;
-  const chosen = pageSet(o.pageRange, total);
-  const skipFirst = o.skipFirst === true ? 1 : Math.max(0, Number(o.skipFirst) || 0);
-  const skipLast = Math.max(0, Number(o.skipLast) || 0);
-  const numbered = [...chosen].filter((i) => i >= skipFirst && i < total - skipLast).sort((a, b) => a - b);
-  const count = numbered.length;
+  const numbered = numberedPages(total, o);
+  const first = o.startAt + (o.offset ?? 0);
+  const last = o.startAt + (o.setCount ?? numbered.length) - 1;
   const labels = o.labels ?? { page: "Page {n}", pageOf: "Page {n} of {total}", nOf: "{n} of {total}" };
   const style = o.numberStyle ?? "1";
   const fill = (tpl: string, n: number, total: number) =>
     tpl.replace("{n}", formatNumber(n, style)).replace("{total}", formatNumber(total, style));
-  const digits = Math.min(12, Math.max(1, Math.round(o.batesDigits ?? 6)));
+
   const [vert, horiz] = o.position.split("-");
   for (let k = 0; k < numbered.length; k++) {
     const i = numbered[k];
     const page = pages[i];
-    const n = o.numberFormat === "bates" && o.counter ? o.counter.next++ : o.startAt + k;
+    const n = first + k;
     if (onto && i !== onto.only) continue;
-    const last = o.startAt + count - 1;
     const text =
-      o.numberFormat === "bates" ? `${o.batesPrefix ?? ""}${String(n).padStart(digits, "0")}`
+      o.numberFormat === "bates" ? numberText(n, o)
       : o.numberFormat === "custom" ? fillVariables(o.template ?? "{page}", file).replaceAll("{page}", formatNumber(n, style)).replaceAll("{pages}", formatNumber(last, style))
       : o.numberFormat === "pageN" ? fill(labels.page, n, last)
       : o.numberFormat === "nOfTotal" ? fill(labels.nOf, n, last)
@@ -365,6 +382,70 @@ export async function pageNumbers(
   }
   if (onto) return [];
   return [{ name: `${baseName(file.name)}-numbered.pdf`, blob: await save(doc) }];
+}
+
+// ── Exhibit index: a table of the files in a set numbered as one, each
+// with its first and last number and its page count. US Letter, the header
+// row repeated on every page. A file with no numbered page has last < first.
+export type IndexRow = { name: string; pages: number; first: number; last: number };
+export type IndexLabels = { title: string; file: string; numbers: string; pages: string; pageOf: string };
+
+export async function exhibitIndex(
+  rows: IndexRow[],
+  o: { numberFormat: string; numberStyle?: string; batesPrefix?: string; batesDigits?: number; font?: string; labels?: Partial<IndexLabels> },
+): Promise<Output> {
+  const doc = await PDFDocument.create();
+  const family = fontChoice(o.font);
+  const labels = { title: "Exhibit index", file: "File", numbers: "Numbers", pages: "Pages", pageOf: "Page {n} of {total}", ...o.labels };
+  const [W, H, M] = [612, 792, 54];
+  const size = 10, row = 22;
+  const ink = "#1f2937", muted = "#6b7280";
+  const rule = (page: PDFPage, y: number, strong: boolean) =>
+    page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: strong ? 0.8 : 0.4, color: strong ? rgb(0.12, 0.16, 0.22) : rgb(0.82, 0.84, 0.87) });
+  // Columns: exhibit number, file name, numbers, and the page count against the right margin.
+  const cols = { no: M, file: M + 30, numbers: M + 300, pages: W - M };
+  const cells = async (page: PDFPage, y: number, text: [string, string, string, string], bold: boolean) => {
+    await drawLabel(doc, page, family, text[0], { vx: cols.no, vy: y, size, color: muted, anchor: "left", bold, maxWidth: 26 });
+    await drawLabel(doc, page, family, text[1], { vx: cols.file, vy: y, size, color: ink, anchor: "left", bold, maxWidth: cols.numbers - cols.file - 12 });
+    await drawLabel(doc, page, family, text[2], { vx: cols.numbers, vy: y, size, color: ink, anchor: "left", bold, maxWidth: cols.pages - cols.numbers - 50 });
+    await drawLabel(doc, page, family, text[3], { vx: cols.pages, vy: y, size, color: ink, anchor: "right", bold, maxWidth: 44 });
+  };
+  const pages: PDFPage[] = [];
+  let page!: PDFPage;
+  let y = 0;
+  const startPage = async () => {
+    page = doc.addPage([W, H]);
+    pages.push(page);
+    y = H - M - 16;
+    // The title on the first page only.
+    if (pages.length === 1) {
+      await drawLabel(doc, page, family, labels.title, { vx: M, vy: y, size: 16, color: ink, anchor: "left", bold: true, maxWidth: W - 2 * M });
+      y -= 34;
+    }
+    await cells(page, y, ["#", labels.file, labels.numbers, labels.pages], true);
+    rule(page, y - 7, true);
+    y -= row;
+  };
+  await startPage();
+  for (let i = 0; i < rows.length; i++) {
+    if (y < M + row) await startPage();
+    const r = rows[i];
+    const range = r.last < r.first ? "—" : r.last === r.first ? numberText(r.first, o) : `${numberText(r.first, o)} – ${numberText(r.last, o)}`;
+    // A long name keeps its start and end, so it stays readable rather than shrinking to fit.
+    const chars = Array.from(r.name);
+    const name = chars.length > 48 ? `${chars.slice(0, 32).join("")}…${chars.slice(-15).join("")}` : r.name;
+    await cells(page, y, [String(i + 1), name, range, String(r.pages)], false);
+    rule(page, y - 7, false);
+    y -= row;
+  }
+  // Page numbers at the foot once the index runs to more than one page.
+  if (pages.length > 1) {
+    for (let k = 0; k < pages.length; k++) {
+      const text = labels.pageOf.replace("{n}", String(k + 1)).replace("{total}", String(pages.length));
+      await drawLabel(doc, pages[k], family, text, { vx: W / 2, vy: M / 2, size: 9, color: muted, anchor: "center" });
+    }
+  }
+  return { name: "exhibit-index.pdf", blob: await save(doc) };
 }
 
 // ── Header and footer: a line of text at the top and/or bottom of each
@@ -550,7 +631,8 @@ export async function crop(file: File, rects: Map<number, FracRect> | FracRect):
 export type EditorItem = {
   id: string;
   page: number;
-  kind: "text" | "image" | "rect" | "ellipse" | "line" | "path" | "highlight" | "whiteout" | "textEdit" | FieldKind;
+  kind: "text" | "image" | "rect" | "ellipse" | "line" | "path" | "highlight" | "whiteout" | "textEdit" | "paraEdit" | "objEdit" | "scanEdit"
+    | "erase" | "arrow" | "underline" | "strike" | "note" | "link" | "stamp" | "check" | "cross" | FieldKind;
   // Visual fractions of the page, top-left origin.
   x: number; y: number; w: number; h: number;
   color?: string;
@@ -573,10 +655,30 @@ export type EditorItem = {
   multiline?: boolean;
   dateFormat?: DateFormat;
   tooltip?: string;
-  // textEdit: the page's own text object it changes (see listText), and where
-  // its box was, so x and y say how far it moved. `text` "" deletes it.
-  source?: { index: number; was: string; x: number; y: number; font?: string; angle?: number };
+  // textEdit, paraEdit, objEdit: what on the page it changes (see listText,
+  // listContent) and how it was, so the item's own fields say what changed.
+  // `text` "" (or `removed`) deletes it.
+  source?: {
+    index: number; was: string; x: number; y: number; font?: string; angle?: number;
+    sig?: string; w?: number; h?: number; kind?: ContentKind; parts?: Target[];
+    size?: number; color?: string; fill?: string | null; stroke?: number; align?: Align; pixels?: [number, number]; lines?: number;
+  };
+  // objEdit and paraEdit: degrees counter-clockwise, flips, deletion, order.
+  rotate?: number;
+  flipX?: boolean;
+  flipY?: boolean;
+  removed?: boolean;
+  order?: "front" | "back";
+  align?: Align;
+  // scanEdit: a line of a scan read with OCR, retyped. Its box on the scan is
+  // emptied to `fill` (the paper's colour) and the text drawn in `color` (the
+  // ink's), in `family`, no wider than the box.
+  family?: Family;
+  // link: where it goes (linkTarget); note: its text is `text`.
+  url?: string;
 };
+
+export { linkTarget } from "./links";
 
 function dataUrlBytes(url: string) {
   const b64 = url.split(",")[1];
@@ -614,6 +716,82 @@ export async function applyItems(doc: PDFDocument, items: EditorItem[]) {
             vx, vy: vyTop - size * 0.86 - li * size * 1.25, size, color: it.color ?? "#111827", anchor: "left", bold: it.bold, ...(alpha < 1 ? { opacity: alpha } : {}),
           });
         }
+        break;
+      }
+      case "arrow": {
+        const pts = it.points ?? [];
+        if (pts.length < 2) break;
+        const [[ax, ay], [bx, by]] = [pts[0], pts[pts.length - 1]].map(([px, py]) => [px * f.vw, (1 - py) * f.vh]);
+        const sw = it.stroke ?? 2;
+        const len = Math.hypot(bx - ax, by - ay);
+        if (len < 1) break;
+        const [ux, uy] = [(bx - ax) / len, (by - ay) / len];
+        const head = Math.min(len * 0.6, Math.max(8, sw * 4));
+        // The shaft stops where the head starts, so a thick line doesn't poke through its tip.
+        const [sx, sy] = [bx - ux * head * 0.8, by - uy * head * 0.8];
+        page.drawLine({ start: pt(f, ax, ay), end: pt(f, sx, sy), thickness: sw, color: c, lineCap: 1 });
+        const wing = (k: number) => {
+          const a = Math.atan2(uy, ux) + Math.PI + k * 0.45;
+          return [bx + Math.cos(a) * head, by + Math.sin(a) * head];
+        };
+        const tri = [[bx, by], wing(1), wing(-1)].map(([px, py]) => pt(f, px, py));
+        page.drawSvgPath(`M${tri[0].x} ${-tri[0].y} L${tri[1].x} ${-tri[1].y} L${tri[2].x} ${-tri[2].y} Z`, { x: 0, y: 0, color: c, borderWidth: 0 });
+        break;
+      }
+      case "underline":
+      case "strike": {
+        // Under the line's letters, or through the middle of its small letters.
+        const along = vyTop - h * (it.kind === "underline" ? 0.94 : 0.58);
+        const thickness = Math.max(0.6, Math.min(3, h * 0.07));
+        page.drawLine({ start: pt(f, vx, along), end: pt(f, vx + w, along), thickness, color: c });
+        break;
+      }
+      case "check":
+      case "cross": {
+        const sw = Math.max(1, Math.min(w, h) * 0.13);
+        const at = (fx: number, fy: number) => pt(f, vx + fx * w, vyTop - fy * h);
+        const strokes = it.kind === "check" ? [[[0.12, 0.55], [0.4, 0.82]], [[0.4, 0.82], [0.88, 0.18]]] : [[[0.18, 0.18], [0.82, 0.82]], [[0.82, 0.18], [0.18, 0.82]]];
+        for (const [[x0, y0], [x1, y1]] of strokes) page.drawLine({ start: at(x0, y0), end: at(x1, y1), thickness: sw, color: c, lineCap: 1 });
+        break;
+      }
+      case "stamp": {
+        // In capitals, as the editor shows it.
+        const label = (it.text ?? "").trim().toLocaleUpperCase();
+        if (!label) break;
+        page.drawRectangle({ x, y, width: w, height: h, rotate, borderColor: c, borderWidth: Math.max(1.5, h * 0.07), borderOpacity: 0.9 });
+        const size = Math.min(h * 0.55, it.fontSize ?? h * 0.55);
+        await drawLabel(doc, page, "helvetica", label, { vx: vx + w / 2, vy: vyTop - h / 2 - size * 0.35, size, color: it.color ?? "#d33f6a", anchor: "center", bold: true, maxWidth: w * 0.88, opacity: 0.9 });
+        break;
+      }
+      case "note":
+      case "link": {
+        // Real annotations: a comment readers open, or a link they follow. The box in user space.
+        const corners = [[vx, vyTop], [vx + w, vyTop], [vx, vyTop - h], [vx + w, vyTop - h]].map(([px, py]) => f.map(px, py));
+        const rect = [Math.min(...corners.map((q) => q[0])), Math.min(...corners.map((q) => q[1])), Math.max(...corners.map((q) => q[0])), Math.max(...corners.map((q) => q[1]))];
+        let dict: Record<string, unknown> | null = null;
+        if (it.kind === "note") {
+          if (!(it.text ?? "").trim()) break;
+          dict = { Type: "Annot", Subtype: "Text", Rect: rect, Contents: PDFHexString.fromText(it.text!), Name: "Comment", F: 4, C: [color.r, color.g, color.b], M: PDFString.fromDate(new Date()) };
+        } else {
+          const target = linkTarget(it.url ?? "", pages.length);
+          if (!target) break;
+          const action = "uri" in target
+            ? { A: doc.context.obj({ Type: "Action", S: "URI", URI: PDFString.of(target.uri) }) }
+            : { Dest: doc.context.obj([pages[target.page].ref, PDFName.of("Fit")]) };
+          dict = { Type: "Annot", Subtype: "Link", Rect: rect, Border: [0, 0, 0], F: 4, ...action };
+        }
+        page.node.addAnnot(doc.context.register(doc.context.obj(dict as never)));
+        break;
+      }
+      case "scanEdit": {
+        const text = (it.text ?? "").replace(/\s+/g, " ").trim();
+        if (it.removed || !text) break;
+        const size = it.fontSize ?? 12;
+        // Room: to the right margin (as wide as the left one), or the box's width once it's been resized; longer text is drawn smaller.
+        const resized = it.source?.w !== undefined && Math.abs(it.source.w - it.w) > 1e-4;
+        const room = resized ? w : Math.max(w, (1 - it.x - Math.max(it.x, 0.04)) * f.vw);
+        // The box's top is the line's tallest letters, about three quarters of the size above its baseline.
+        await drawLabel(doc, page, it.family ?? "arimo", text, { vx, vy: vyTop - size * 0.78, size, color: it.color ?? "#111827", anchor: "left", bold: it.bold, maxWidth: room });
         break;
       }
       case "image": {
@@ -657,17 +835,42 @@ export async function applyItems(doc: PDFDocument, items: EditorItem[]) {
   }
 }
 
-// Changes to the page's own text go first (PDFium), then what was added on top (pdf-lib).
+// Changes to the page's own content go first (PDFium), then what was added on top (pdf-lib).
+// A point in visual points (y up), as pdf-lib wants it.
+const pt = (f: ReturnType<typeof visualFrame>, vx: number, vy: number) => {
+  const [x, y] = f.map(vx, vy);
+  return { x, y };
+};
+
+export const isContentEdit = (i: EditorItem) => i.kind === "textEdit" || i.kind === "paraEdit" || i.kind === "objEdit" || i.kind === "scanEdit";
+
+export { contentChanged } from "./contentchange";
+
+// White-out empties what's under it; a retyped scan line empties its old
+// place, then is drawn like an added item.
 export async function editPdf(file: File, items: EditorItem[], suffix: string): Promise<Output[]> {
-  const edits = items.filter((i) => i.kind === "textEdit" && i.source);
-  const added = items.filter((i) => i.kind !== "textEdit");
+  const changed = items.filter((i) => isContentEdit(i) && contentChanged(i));
+  const edits = [...changed, ...items.filter((i) => i.kind === "whiteout" || i.kind === "erase")];
+  const added = items.filter((i) => i.kind !== "erase" && (!isContentEdit(i) || (i.kind === "scanEdit" && changed.includes(i))));
   const name = `${baseName(file.name)}-${suffix}.pdf`;
   if (!edits.length) {
     const doc = await loadPdf(file, file.name);
     await applyItems(doc, added);
     return [{ name, blob: await save(doc) }];
   }
-  const { bytes, note } = await applyTextEdits(file, edits);
+  let out: Awaited<ReturnType<typeof applyContent>>;
+  try {
+    out = await applyContent(file, edits);
+  } catch (e) {
+    // White-out alone still covers what's under it where the file can't be changed underneath.
+    if (!changed.length && !edits.some((i) => i.kind === "erase")) {
+      const doc = await loadPdf(file, file.name);
+      await applyItems(doc, added);
+      return [{ name, blob: await save(doc) }];
+    }
+    throw e;
+  }
+  const { bytes, note } = out;
   if (!added.length) return [{ name, blob: pdfBlob(bytes), note }];
   const doc = await loadPdf(new File([bytes as BlobPart], file.name, { type: "application/pdf" }), file.name);
   await applyItems(doc, added);
@@ -698,6 +901,14 @@ function frameOf(g: PageGeom) {
   // User-space vector → visual vector.
   const back = (x: number, y: number): [number, number] => [(x * v[1] - y * v[0]) / det, (u[0] * y - u[1] * x) / det];
   return { ...f, u, v, toVisual: (x: number, y: number) => back(x - ox, y - oy), back };
+}
+
+// A box on screen (visual fractions) → its bounds in user space.
+function userBox(g: PageGeom, r: FracRect): import("./pdfium").Box {
+  const f = frameOf(g);
+  const corners = [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]].map(([fx, fy]) => f.map(fx * f.vw, (1 - fy) * f.vh));
+  const xs = corners.map((c) => c[0]), ys = corners.map((c) => c[1]);
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
 }
 
 // Fractions of the page moved on screen → points moved in user space.
@@ -809,20 +1020,413 @@ export async function textFonts(file: File, page: number, index: number, text: s
   return { kept: false, font: r.font, fallback: r.fallback ? r.fallback.join(", ") : null };
 }
 
-async function applyTextEdits(file: File, edits: EditorItem[]) {
-  const { editTextObjects } = await import("./pdfium");
-  const changes = edits.map((e) => ({
-    page: e.page, index: e.source!.index, was: e.source!.was, text: (e.text ?? "").replace(/\s*\n\s*/g, " "),
-    move: [e.x - e.source!.x, e.y - e.source!.y] as [number, number],
+// ── Everything on the page (Edit PDF's Edit content tool, objects.ts)
+
+export type ContentKind = import("./objects").ObjKind;
+export type Align = import("./objects").Align;
+type Target = import("./objects").Target;
+
+// One object as the editor shows it: its box in visual fractions (top-left
+// origin), the angle it's turned on screen (degrees counter-clockwise) and,
+// for paths, its colours.
+export type ContentObject = {
+  index: number; sig: string; kind: ContentKind;
+  box: FracRect; angle: number;
+  fill: string | null; stroke: string | null; strokeWidth: number;
+  pixels?: [number, number];
+};
+
+// Text as paragraphs: the text objects that make one (lines, or pieces of
+// lines), read in order.
+export type Paragraph = {
+  parts: Target[];
+  text: string; box: FracRect; angle: number;
+  font: string; size: number; // visual points
+  color: string; bold: boolean; italic: boolean;
+  align: Align; lines: number;
+  // More than one font, size or colour: editing sets it all like the first part.
+  mixed: boolean;
+  // Text that isn't drawn (an OCR layer over a scan).
+  invisible: boolean;
+};
+
+const hexOf = (c: number[] | null) => (c ? `#${c.slice(0, 3).map((n) => Math.round(n).toString(16).padStart(2, "0")).join("")}` : null);
+const rgbaOf = (hex: string): import("./objects").RGBA => {
+  const v = hexToRgb(hex);
+  return [Math.round(v.r * 255), Math.round(v.g * 255), Math.round(v.b * 255), 255];
+};
+
+type Raw = import("./objects").PageObject;
+type Placed = { o: Raw; box: FracRect; angle: number; dir: [number, number]; up: [number, number]; base: number; left: number; right: number; size: number };
+
+// The file as the content editor reads and writes it: through the shared
+// load pre-pass (open.ts: owner-only encryption removed, a damaged file
+// repaired, a locked one refused), then, when PDFium still can't open it or
+// its first page (garbage before the header, a page tree too deep or looping),
+// with its page tree rebuilt by qpdf. Listing and saving both start from
+// these same bytes, so what was listed is what's changed.
+const editable = new WeakMap<File, Promise<Uint8Array>>();
+function contentBytes(file: File): Promise<Uint8Array> {
+  let p = editable.get(file);
+  if (!p) {
+    p = (async () => {
+      const [{ openForEdit }, { pdfiumOpens }, { pdfium }] = await Promise.all([import("./open"), import("./objects"), import("./pdfium")]);
+      // The engine first: if it can't be had (offline, or this tab's build
+      // gone after a deploy), that's the failure, not a damaged file.
+      await pdfium();
+      const { bytes, doc } = await openForEdit(await fileBytes(file), file.name);
+      if (await pdfiumOpens(bytes)) return bytes;
+      // pdf-lib read it: written out again, with one flat page tree.
+      try {
+        const flat = await flatPages(doc);
+        if (await pdfiumOpens(flat)) return flat;
+      } catch {
+        /* qpdf next */
+      }
+      const { runQpdf } = await import("./qpdf");
+      try {
+        const { output } = await runQpdf(bytes, (i, o) => ["--deterministic-id", "--decode-level=none", i, "--pages", i, "--", o]);
+        if (await pdfiumOpens(output)) return output;
+      } catch {
+        /* reported below */
+      }
+      throw new PdfError("damaged", file.name);
+    })();
+    p.catch(() => editable.delete(file));
+    editable.set(file, p);
+  }
+  return p;
+}
+
+// The document written out with every page directly under one page tree
+// node, each page carrying the attributes it inherited from the levels that
+// are gone.
+async function flatPages(doc: PDFDocument): Promise<Uint8Array> {
+  const pages = doc.getPages();
+  const ctx = doc.context;
+  const tree = ctx.obj({ Type: "Pages", Kids: pages.map((p) => p.ref), Count: pages.length });
+  const ref = ctx.register(tree);
+  for (const p of pages) {
+    for (const name of ["Resources", "MediaBox", "CropBox", "Rotate"]) {
+      const key = PDFName.of(name);
+      const v = p.node.getInheritableAttribute(key);
+      if (v && !p.node.get(key)) p.node.set(key, v);
+    }
+    p.node.set(PDFName.of("Parent"), ref);
+  }
+  doc.catalog.set(PDFName.of("Pages"), ref);
+  return doc.save({ useObjectStreams: false, addDefaultPage: false });
+}
+
+// The page's objects, and its text grouped into paragraphs.
+export async function listContent(file: File, page: number): Promise<{ objects: ContentObject[]; paragraphs: Paragraph[] }> {
+  const { pageObjects } = await import("./objects");
+  const { geom, objects } = await pageObjects(await contentBytes(file), page);
+  const f = frameOf(geom);
+  const boxOf = (b: Raw["bounds"]): FracRect => {
+    const corners = [[b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]].map(([x, y]) => f.toVisual(x, y));
+    const xs = corners.map((c) => c[0]), ys = corners.map((c) => c[1]);
+    return { x: Math.min(...xs) / f.vw, y: 1 - Math.max(...ys) / f.vh, w: (Math.max(...xs) - Math.min(...xs)) / f.vw, h: (Math.max(...ys) - Math.min(...ys)) / f.vh };
+  };
+  const angleOf = (mx: number[]) => {
+    const d = f.back(mx[0], mx[1]);
+    return (Math.atan2(d[1], d[0]) * 180) / Math.PI;
+  };
+  const list: ContentObject[] = objects.map((o) => ({
+    index: o.index, sig: o.sig, kind: o.kind, box: boxOf(o.bounds),
+    angle: o.kind === "path" || o.kind === "shading" ? 0 : angleOf(o.matrix),
+    fill: hexOf(o.fill), stroke: hexOf(o.stroke), strokeWidth: o.strokeWidth, pixels: o.pixels,
   }));
+  // Text in visual points: each object's baseline, extent along it, and size.
+  const placed: Placed[] = objects.filter((o) => o.kind === "text" && o.text).map((o) => {
+    const [a, b] = o.matrix;
+    const d = f.back(a, b);
+    const len = Math.hypot(d[0], d[1]) || 1;
+    const dir: [number, number] = [d[0] / len, d[1] / len];
+    const up: [number, number] = [-dir[1], dir[0]];
+    const origin = f.toVisual(o.matrix[4], o.matrix[5]);
+    const corners = [[o.bounds.x0, o.bounds.y0], [o.bounds.x1, o.bounds.y0], [o.bounds.x0, o.bounds.y1], [o.bounds.x1, o.bounds.y1]].map(([x, y]) => f.toVisual(x, y));
+    const along = corners.map((c) => c[0] * dir[0] + c[1] * dir[1]);
+    return {
+      o, box: boxOf(o.bounds), angle: angleOf(o.matrix), dir, up,
+      base: origin[0] * up[0] + origin[1] * up[1],
+      left: Math.min(...along), right: Math.max(...along),
+      size: o.text!.size * Math.hypot(a, b),
+    };
+  });
+  return { objects: list, paragraphs: paragraphsOf(placed) };
+}
+
+const START = /^\s*([•◦▪●○■\-–*]|\d{1,3}[.)]|[a-z][.)])\s/;
+
+// Lines, then paragraphs: lines of one size, font and colour, a steady line
+// spacing apart and overlapping across, each starting under the last unless
+// it's indented (a new paragraph's first line) or starts a list item.
+function paragraphsOf(placed: Placed[]): Paragraph[] {
+  const byAngle = new Map<number, Placed[]>();
+  for (const p of placed) {
+    const k = Math.round(p.angle);
+    byAngle.set(k, [...(byAngle.get(k) ?? []), p]);
+  }
+  const out: Paragraph[] = [];
+  for (const group of byAngle.values()) {
+    // Lines: pieces on one baseline, near each other.
+    const sorted = [...group].sort((p, q) => q.base - p.base || p.left - q.left);
+    type Line = { parts: Placed[]; base: number; left: number; right: number; size: number };
+    const lines: Line[] = [];
+    for (const p of sorted) {
+      const line = lines.find((l) => Math.abs(l.base - p.base) < 0.35 * Math.max(l.size, p.size) && p.left - l.right < 1.0 * p.size && p.right - l.left > -1.0 * p.size && Math.abs(l.size - p.size) < 0.5 * p.size);
+      if (line) {
+        line.parts.push(p);
+        line.left = Math.min(line.left, p.left);
+        line.right = Math.max(line.right, p.right);
+      } else lines.push({ parts: [p], base: p.base, left: p.left, right: p.right, size: p.size });
+    }
+    for (const l of lines) l.parts.sort((p, q) => p.left - q.left);
+    lines.sort((p, q) => q.base - p.base || p.left - q.left);
+    // A short line sharing its baseline with another is a table cell (or a
+    // label beside a value): its column isn't a paragraph.
+    const cell = (l: Line) => l.right - l.left < 14 * l.size && lines.some((o) => o !== l && Math.abs(o.base - l.base) < 0.35 * l.size);
+    const styleOf = (l: Line) => {
+      const p = l.parts[0];
+      return `${p.o.text!.font}|${p.size.toFixed(1)}|${p.o.fill?.join(",")}`;
+    };
+    const textOf = (l: Line) => l.parts.reduce((s, p, i) => {
+      const t = p.o.text!.text;
+      if (!i) return t;
+      const gap = p.left - l.parts[i - 1].right;
+      return s + (gap > 0.2 * p.size && !/\s$/.test(s) && !/^\s/.test(t) ? " " : "") + t;
+    }, "");
+    // Paragraphs, top to bottom.
+    type Para = { lines: Line[]; style: string; left: number; right: number; gap: number; size: number };
+    const paras: Para[] = [];
+    for (const l of lines) {
+      const style = styleOf(l);
+      const text = textOf(l);
+      const p = paras.findLast((q) => {
+        const last = q.lines[q.lines.length - 1];
+        const g = last.base - l.base;
+        if (q.style !== style || g < 0.9 * q.size || g > 2.1 * q.size) return false;
+        if (q.gap && Math.abs(g - q.gap) > 0.25 * q.gap) return false;
+        if (l.right < q.left || l.left > q.right) return false;
+        if (START.test(text) || l.left > q.left + q.size) return false;
+        if (cell(l) || cell(last)) return false;
+        return true;
+      });
+      if (p) {
+        p.gap ||= p.lines[p.lines.length - 1].base - l.base;
+        p.lines.push(l);
+        p.left = Math.min(p.left, l.left);
+        p.right = Math.max(p.right, l.right);
+      } else paras.push({ lines: [l], style, left: l.left, right: l.right, gap: 0, size: l.size });
+    }
+    for (const q of paras) {
+      const parts = q.lines.flatMap((l) => l.parts);
+      // Lines joined with a space, a word broken by a hyphen at a line end joined again.
+      const text = q.lines.map(textOf).reduce((s, t, i) => (!i ? t : /\p{L}-$/u.test(s) && /^\p{Ll}/u.test(t) ? s.slice(0, -1) + t : `${s.replace(/\s+$/, "")} ${t.replace(/^\s+/, "")}`), "");
+      const boxes = parts.map((p) => p.box);
+      const x0 = Math.min(...boxes.map((b) => b.x)), y0 = Math.min(...boxes.map((b) => b.y));
+      const x1 = Math.max(...boxes.map((b) => b.x + b.w)), y1 = Math.max(...boxes.map((b) => b.y + b.h));
+      const first = parts[0];
+      const tol = 1.5;
+      const body = q.lines.length > 2 ? q.lines.slice(0, -1) : q.lines;
+      const sameLeft = body.every((l) => Math.abs(l.left - q.left) < tol), sameRight = body.every((l) => Math.abs(l.right - q.right) < tol);
+      const sameMid = body.every((l) => Math.abs((l.left + l.right) / 2 - (q.left + q.right) / 2) < tol);
+      out.push({
+        parts: parts.map((p) => ({ index: p.o.index, sig: p.o.sig })),
+        text, box: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, angle: first.angle,
+        font: first.o.text!.font, size: first.size, color: hexOf(first.o.fill) ?? "#000000",
+        bold: first.o.text!.bold, italic: first.o.text!.italic,
+        align: q.lines.length < 2 ? "left" : sameLeft && sameRight && q.lines.length > 2 ? "justify" : sameLeft ? "left" : sameRight ? "right" : sameMid ? "center" : "left",
+        lines: q.lines.length,
+        mixed: new Set(parts.map((p) => `${p.o.text!.font}|${p.size.toFixed(1)}|${p.o.fill?.join(",")}`)).size > 1,
+        invisible: parts.every((p) => p.o.text!.mode === 3),
+      });
+    }
+  }
+  return out.sort((p, q) => p.box.y - q.box.y || p.box.x - q.box.x);
+}
+
+// 3×3 affine matrices as [a b c d e f]: x' = a x + c y + e, y' = b x + d y + f.
+type Mat = [number, number, number, number, number, number];
+const mul = (p: Mat, q: Mat): Mat => [
+  p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1],
+  p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3],
+  p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5],
+];
+const inv = (p: Mat): Mat => {
+  const det = p[0] * p[3] - p[1] * p[2];
+  return [p[3] / det, -p[1] / det, -p[2] / det, p[0] / det, (p[2] * p[5] - p[3] * p[4]) / det, (p[1] * p[4] - p[0] * p[5]) / det];
+};
+
+// The user-space transform that takes what's in `from` (visual fractions) to
+// `to`, turned `rotate` degrees counter-clockwise about its centre on screen
+// and flipped as asked: what moving, resizing, rotating and flipping an
+// object on screen does to it in the file.
+export function boxTransform(g: PageGeom, from: FracRect, to: FracRect, rotate = 0, flipX = false, flipY = false): number[] {
+  const f = frameOf(g);
+  // Visual points, y up from the bottom-left.
+  const fx = from.x * f.vw, fy = (1 - from.y - from.h) * f.vh, fw = from.w * f.vw, fh = from.h * f.vh;
+  const tx = to.x * f.vw, ty = (1 - to.y - to.h) * f.vh, tw = to.w * f.vw, th = to.h * f.vh;
+  const sx = fw ? tw / fw : 1, sy = fh ? th / fh : 1;
+  const cx = tx + tw / 2, cy = ty + th / 2;
+  const r = (rotate * Math.PI) / 180;
+  let v: Mat = [1, 0, 0, 1, -fx, -fy];
+  v = mul([sx, 0, 0, sy, 0, 0], v);
+  v = mul([1, 0, 0, 1, tx, ty], v);
+  // Flips and rotation about the new box's centre.
+  v = mul([1, 0, 0, 1, -cx, -cy], v);
+  v = mul([flipX ? -1 : 1, 0, 0, flipY ? -1 : 1, 0, 0], v);
+  v = mul([Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0], v);
+  v = mul([1, 0, 0, 1, cx, cy], v);
+  // Visual → user space and back.
+  const [ox, oy] = f.map(0, 0);
+  const M: Mat = [f.u[0], f.u[1], f.v[0], f.v[1], ox, oy];
+  return mul(mul(M, v), inv(M));
+}
+
+// A JPEG's size from its header (SOFn), or null.
+export function jpegSize(b: Uint8Array): [number, number] | null {
+  if (b[0] !== 0xff || b[1] !== 0xd8) return null;
+  let i = 2;
+  while (i + 9 < b.length) {
+    if (b[i] !== 0xff) return null;
+    const marker = b[i + 1];
+    const len = (b[i + 2] << 8) | b[i + 3];
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return [(b[i + 7] << 8) | b[i + 8], (b[i + 5] << 8) | b[i + 6]];
+    i += 2 + len;
+  }
+  return null;
+}
+
+// A replacement picture for objects.ts, upright (a phone photo's EXIF
+// turn applied): a plain JPEG as it is, anything else (PNG, WebP, HEIC,
+// TIFF, a CMYK JPEG, which some readers draw inverted) as pixels, at most
+// 4096 on a side.
+async function newImage(dataUrl: string): Promise<import("./objects").NewImage> {
+  const { pdfImages, jpegInfo } = await import("./images");
+  let bytes: Uint8Array = dataUrlBytes(dataUrl).bytes;
+  const plain = (b: Uint8Array) => {
+    const i = jpegInfo(b);
+    return i && i.orientation === 1 && i.components === 3 ? i : null;
+  };
+  let info = plain(bytes);
+  if (info) return { jpeg: bytes, width: info.width, height: info.height };
+  for await (const img of pdfImages(new Blob([bytes as BlobPart]), { upright: true })) {
+    bytes = img.bytes;
+    break;
+  }
+  info = plain(bytes);
+  if (info) return { jpeg: bytes, width: info.width, height: info.height };
+  const bmp = await createImageBitmap(new Blob([bytes as BlobPart]));
+  const scale = Math.min(1, 4096 / Math.max(bmp.width, bmp.height));
+  const [width, height] = [Math.max(1, Math.round(bmp.width * scale)), Math.max(1, Math.round(bmp.height * scale))];
+  const c = document.createElement("canvas");
+  [c.width, c.height] = [width, height];
+  const ctx = c.getContext("2d")!;
+  ctx.drawImage(bmp, 0, 0, width, height);
+  bmp.close();
+  const rgba = ctx.getImageData(0, 0, width, height).data;
+  c.width = c.height = 0;
+  const bgra = new Uint8Array(rgba.length);
+  for (let i = 0; i < rgba.length; i += 4) [bgra[i], bgra[i + 1], bgra[i + 2], bgra[i + 3]] = [rgba[i + 2], rgba[i + 1], rgba[i], rgba[i + 3]];
+  return { bgra, width, height };
+}
+
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-4;
+const sameBox = (a: FracRect, b: { x: number; y: number; w?: number; h?: number }) => near(a.x, b.x) && near(a.y, b.y) && near(a.w, b.w ?? a.w) && near(a.h, b.h ?? a.h);
+
+// The editor's changes to the page's own content, applied to the file.
+async function applyContent(file: File, items: EditorItem[]) {
+  const { editContent } = await import("./objects");
+  // Replacement pictures are decoded first: the change list is built synchronously per page.
+  const pictures = new Map<string, import("./objects").NewImage>();
+  for (const it of items) if (it.kind === "objEdit" && it.image) pictures.set(it.id, await newImage(it.image));
+  const pages = [...new Set(items.map((i) => i.page))];
+  const forPage = (page: number, geom: PageGeom) => {
+    const objects: import("./objects").ObjectChange[] = [];
+    const texts: import("./objects").TextChange[] = [];
+    const paragraphs: import("./objects").ParagraphChange[] = [];
+    const erase: import("./objects").Erase[] = [];
+    for (const it of items.filter((i) => i.page === page)) {
+      // An Eraser stroke: small squares along its path, its width across, close enough to leave no gaps.
+      if (it.kind === "erase" && it.points?.length) {
+        const f = frameOf(geom);
+        const r = (it.stroke ?? 14) / 2;
+        const pts = it.points.map(([px, py]) => [px * f.vw, py * f.vh]);
+        const along: number[][] = [pts[0]];
+        for (let k = 1; k < pts.length; k++) {
+          const [ax, ay] = pts[k - 1], [bx, by] = pts[k];
+          const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (r * 0.6)));
+          for (let j = 1; j <= steps; j++) along.push([ax + ((bx - ax) * j) / steps, ay + ((by - ay) * j) / steps]);
+        }
+        for (const [vx, vy] of along.slice(0, 4000)) {
+          erase.push({ box: userBox(geom, { x: (vx - r) / f.vw, y: (vy - r) / f.vh, w: (2 * r) / f.vw, h: (2 * r) / f.vh }), fill: "around" });
+        }
+        continue;
+      }
+      if (it.kind === "whiteout" || it.kind === "scanEdit" || it.kind === "erase") {
+        const r = it.kind === "scanEdit" ? { x: it.source!.x, y: it.source!.y, w: it.source!.w ?? it.w, h: it.source!.h ?? it.h } : it;
+        const fill = it.kind === "scanEdit" && it.fill ? rgbaOf(it.fill) : it.kind === "erase" ? ("around" as const) : undefined;
+        erase.push({ box: userBox(geom, r), ...(fill ? { fill } : {}) });
+        continue;
+      }
+      const src = it.source!;
+      const from = { x: src.x, y: src.y, w: src.w ?? it.w, h: src.h ?? it.h };
+      const box = { x: it.x, y: it.y, w: it.w, h: it.h };
+      if (it.kind === "objEdit") {
+        const target = { page, index: src.index, sig: src.sig! };
+        if (it.removed) {
+          objects.push({ ...target, remove: true });
+          continue;
+        }
+        const c: import("./objects").ObjectChange = { ...target };
+        if (!sameBox(from, box) || it.rotate || it.flipX || it.flipY) c.transform = boxTransform(geom, from, box, it.rotate ?? 0, it.flipX, it.flipY);
+        if (it.fill && it.fill !== src.fill) c.fill = rgbaOf(it.fill);
+        if (it.color && it.color !== src.color) c.stroke = rgbaOf(it.color);
+        if (it.stroke !== undefined && it.stroke !== src.stroke) c.strokeWidth = it.stroke;
+        if (pictures.has(it.id)) c.image = pictures.get(it.id);
+        if (it.order) c.order = it.order;
+        objects.push(c);
+        continue;
+      }
+      // Text: a paragraph (paraEdit), or one object as listText gave it (textEdit).
+      const parts = src.parts ?? [{ index: src.index, sig: src.sig ?? "" }];
+      const text = it.text ?? "";
+      const moved = !near(it.x, src.x) || !near(it.y, src.y);
+      const move = moved ? moveDelta(geom, [it.x - src.x, it.y - src.y]) : undefined;
+      const fill = it.color && it.color !== src.color ? rgbaOf(it.color) : undefined;
+      if (it.removed || !text.trim()) {
+        for (const p of parts) objects.push({ page, ...p, remove: true });
+        continue;
+      }
+      const scale = it.fontSize && src.size ? it.fontSize / src.size : 1;
+      const rewrap = !near(it.w, src.w ?? it.w) || (it.align && it.align !== src.align) || !near(scale, 1) || text.includes("\n");
+      if (text === src.was && !rewrap) {
+        // Moved or recoloured only: each part keeps its exact text and font.
+        for (const p of parts) objects.push({ page, ...p, ...(move ? { transform: [1, 0, 0, 1, move[0], move[1]] } : {}), ...(fill ? { fill } : {}) });
+        continue;
+      }
+      if (parts.length === 1 && !rewrap) {
+        texts.push({ page, ...parts[0], text, move, fill, was: src.parts ? undefined : src.was });
+        continue;
+      }
+      // Width along the text: the box's side that runs with it.
+      const f = frameOf(geom);
+      const upright = Math.abs(Math.sin(((src.angle ?? 0) * Math.PI) / 180)) < 0.5;
+      const width = !near(it.w, src.w ?? it.w) || !near(it.h, src.h ?? it.h) ? (upright ? it.w * f.vw : it.h * f.vh) : undefined;
+      paragraphs.push({ page, parts, text, move, scale, width, fill, align: it.align });
+    }
+    return { objects, texts, paragraphs, erase };
+  };
   let out;
   try {
-    out = await editTextObjects(await fileBytes(file), changes, fallbackRuns, moveDelta);
+    out = await editContent(await contentBytes(file), pages, forPage, fallbackRuns);
   } catch (e) {
-    throw new PdfError("damaged", file.name, e);
+    throw e instanceof PdfError ? e : new PdfError("damaged", file.name, e);
   }
   if (out.results.some((r) => r.error)) throw new PdfError("text_edit_failed", file.name, out.results.filter((r) => r.error));
-  const swaps = [...new Set(out.results.filter((r) => r.fallback).map((r) => `${r.font} → ${r.fallback!.join(", ")}`))];
+  const swaps = [...new Set(out.results.filter((r) => r.fallback?.length).map((r) => `${r.font} → ${r.fallback!.join(", ")}`))];
   return { bytes: out.bytes, note: swaps.length ? `textFallback:${swaps.join("; ")}` : undefined };
 }
 

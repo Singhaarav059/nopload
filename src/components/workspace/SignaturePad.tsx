@@ -275,13 +275,13 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
         )}
         {tab === "type" && kind === "stamp" && (
           <div className="space-y-3">
-            <textarea className="field" rows={3} aria-label={t("ed.stampText")} placeholder={t("ed.stampText")} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+            <textarea className="field" rows={3} aria-label={t("ed.stampLines")} placeholder={t("ed.stampLines")} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
             <div className="grid min-h-[120px] place-items-center rounded-xl border border-line bg-white p-4">
               {name.trim() ? (
                 <div className="rounded-lg px-5 py-3 text-center text-[22px] font-bold uppercase leading-tight" style={{ color: ink, border: `4px double ${ink}` }}>
                   {name.split("\n").filter((l) => l.trim()).map((l, i) => <div key={i}>{l}</div>)}
                 </div>
-              ) : <span className="text-muted">{t("ed.stampText")}</span>}
+              ) : <span className="text-muted">{t("ed.stampLines")}</span>}
             </div>
           </div>
         )}

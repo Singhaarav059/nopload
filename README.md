@@ -4,25 +4,25 @@ Nopload is a free, open-source (MIT) PDF toolkit that runs in your web browser. 
 
 ## At a glance
 
-- **31 tools**: merge, split, compress, OCR, convert to and from Word, Excel, PowerPoint and images, PDF/A, edit, sign, redact, compare, protect and more (full list below).
+- **53 tools**: merge, split, compress, OCR, convert to and from Word, Excel, PowerPoint and images, PDF/A, edit, sign, redact, compare, protect and more (full list below).
 - **Free, with no daily or hourly limits and no account.** Each task takes files up to 200 MB, up to 100 at a time.
 - **Private by construction.** Processing happens in the browser tab with WebAssembly builds of PDF.js, qpdf, PDFium, Tesseract and LibreOffice. A Content-Security-Policy stops the page from contacting any other site, and each tool page shows a live count of bytes uploaded (0).
 - **Works offline** after the first visit, and installs as an app.
-- **26 interface languages**, including right-to-left Arabic.
+- **32 interface languages**, including right-to-left Arabic, Persian and Urdu.
 - **No analytics, ads or tracking cookies.**
 
 ## Tools
 
 | | |
 |---|---|
-| **Organise** | Merge, split, extract pages, remove pages, organise (reorder, rotate, insert), scan to PDF with the camera |
-| **Optimise** | Compress, repair, OCR (makes scans searchable, 26 languages) |
+| **Organise** | Merge, split, extract pages, remove pages, organise (reorder, rotate, insert), several pages per sheet, booklet, remove blank pages, alternate and mix, scan to PDF with the camera |
+| **Optimise** | Compress (also to a target size), exam photo resizer, optimise for the web, accessible PDF, grayscale, repair, OCR (makes scans searchable, 123 languages), clean up scans |
 | **Convert to PDF** | Images, Word, PowerPoint, Excel/CSV, web pages or HTML files |
-| **Convert from PDF** | Images (JPG/PNG), Word, PowerPoint, Excel, PDF/A, Markdown |
-| **Edit** | Rotate, page numbers, watermark, crop, edit (text, images, shapes, drawing), fill and create forms |
-| **Security** | Unlock, protect with a password, sign, redact (removes the text, not just covers it), compare two versions |
+| **Convert from PDF** | Images (JPG/PNG), Word, PowerPoint, Excel, PDF/A, Markdown; AI summary, chat with a PDF, translate; read aloud |
+| **Edit** | Viewer, rotate, page numbers, watermark, header and footer, crop, resize pages, edit (text, images, shapes, drawing), fill and create forms, metadata, bookmarks, attachments, flatten |
+| **Security** | Unlock, protect with a password, sign, verify signatures, redact (removes the text, not just covers it), sanitise, compare two versions |
 
-Also: saved workflows that run several tools in a row, "continue with" another tool without downloading, an installable offline app, and 26 interface languages including right-to-left Arabic.
+Also: saved workflows that run several tools in a row, "continue with" another tool without downloading, and an installable offline app.
 
 ## Two ways to run it
 
@@ -42,10 +42,11 @@ Honest ones, so you can decide whether it fits:
 
 - **Your device does the work.** Large files take as long as your computer or phone needs, and memory is the real limit: very large or many-page files can fail on phones.
 - **Word, Excel and PowerPoint to PDF** at full fidelity uses LibreOffice in the browser: a 79 MB download the first time and about 1 GB of memory. On phones and small devices the file is laid out in the browser and saved through the print dialog instead, which is less faithful for complex documents. In Safari LibreOffice can stop partway; Automatic then prints instead too.
-- **OCR** reads 26 languages. Accuracy depends on the scan; the high-accuracy engine (PaddleOCR) is a further 36 MB download.
-- **Redaction** rebuilds pages that have redactions as images, so nothing hidden survives; the text outside the redacted areas stays searchable.
+- **OCR** reads 123 languages, up to 3 at once. Accuracy depends on the scan; the high-accuracy engine (PaddleOCR) is a further 36 MB download.
+- **Redaction** removes the marked text, images and drawings from the page itself, so the rest stays sharp and searchable. Pages it can't clean that way, scanned pages, and any page where removed text still shows up afterwards are rebuilt as images, so nothing hidden survives.
 - **Web pages by address** and the contact form need the server build. The static build converts HTML files, not URLs.
 - **Hosting**: the site must be served from the root of a domain, not a sub-path.
+- **The AI tools** (Chat with PDF, Summarize, Translate) use server AI on every device; there's no on-device AI. The PDF stays on the device, but the text the tool needs goes to the first provider that answers: Groq, then Anthropic's Claude, then Google's Gemini (whose free tier may train on it), then Cloudflare Workers AI. Each tool says so next to its options (see [Cloud AI](#cloud-ai)). Without server AI, the AI tools say they can't run.
 
 ## Deploy your own on Cloudflare Pages
 
@@ -58,6 +59,20 @@ For a school, an office or anyone who wants their own copy: the static build is 
 5. Deploy, then add your own domain under **Custom domains** if you have one.
 
 Cloudflare Pages reads the `_headers` file the build writes: the Content-Security-Policy, cross-origin isolation (so Office conversion works from the first visit) and long-term caching all apply without further setup. The build fails rather than produce something the free plan won't take (more than 18,000 files or a file over 24 MiB). To check the live site every week, see [Keeping an eye on the live site](#keeping-an-eye-on-the-live-site).
+
+### Cloud AI
+
+Server AI, which every AI tool uses, is a Cloudflare Pages Function, `functions/api/ai.ts`, deployed with the site from the same repository. It holds one fixed prompt per task and caps every input, so it can't be used as a general chatbot. Set it up in the Pages project's **Settings**:
+
+- **Variables and Secrets**: add `GROQ_API_KEYS` (type Secret; one or more Groq keys, comma-separated), `ANTHROPIC_API_KEY` (type Secret) with a key from the Anthropic Console, and optionally `GEMINI_API_KEYS` (Google AI Studio keys; Gemini's free tier may use what it's sent to improve Google's AI, which the privacy policy says). The function rotates through every key and model, rests one that hits its rate limit, and tries the next. `GET /api/ai?check` asks every key and model for one word and reports which work, naming keys by number only.
+- **Bindings**: add a **Workers AI** binding named `AI`. It's the backup when Anthropic can't answer (no credit, an outage), covered by Cloudflare's free daily allowance of 10,000 neurons (roughly 400 questions). A request with `"provider": "cloudflare"` uses it alone, for testing.
+- **Bindings**: add a **D1 database** binding named `AI_QUOTA` for exact usage limits. Create the database with `npx wrangler d1 create nopload-ai-quota` (or under **Storage & Databases → D1**), then bind it in the Pages project under **Settings → Bindings → D1 database**, variable name `AI_QUOTA`. The function creates its two tables (`ai_day`, `ai_visitor`) itself on first use; there's no migration to run. Each visitor gets 40 requests a minute, 200 an hour and 600,000 characters an hour, and every request reserves its characters in a single SQL statement before any model runs, so concurrent requests can't slip past a limit together. With `AI_QUOTA` bound, D1 is the only judge: if it fails, AI requests are refused (503) until it's back, rather than counted somewhere weaker. A request that no model answered gets its characters back. Each AI request costs two or three D1 queries, well within the free plan's daily allowance.
+- Without `AI_QUOTA`: a **KV namespace** binding named `AI_LIMITS` (create the namespace under **Storage & Databases → KV** first) shares the same counts between instances, but only as a best effort, not a hard limit: KV keeps the last write and takes a few seconds to agree everywhere, so requests arriving together can each get through and be counted once. Without either binding, or when KV fails, each instance counts on its own and forgets on restart, so the real limit is several times higher. Each AI request costs one KV write (two with `AI_DAILY_CHARS`). The free plan allows 1,000 writes a day; past that, KV refuses writes and the function goes back to counting per instance until the next day. `AI_LIMITS` is ignored when `AI_QUOTA` is bound.
+- Optional: `AI_DAILY_CHARS`, a cap on the characters all visitors together send in a day (UTC), for example `2000000` (about 600,000 input tokens). With `AI_QUOTA` it's exact; with only `AI_LIMITS` a burst can go over.
+- Spend limits at the providers: these limits keep one visitor from running up the bill, but only the providers can stop all spending, and characters aren't dollars (output tokens, model prices and retries aren't counted). Even with `AI_QUOTA`, set a monthly spend limit and an alert below it in the Anthropic Console (**Settings → Limits**); it's the hard cap. Workers AI is capped by Cloudflare's free allowance unless the account is on a paid plan; there, watch usage under **AI → Workers AI**.
+- Optional: `ALLOWED_ORIGINS`, other copies of the site whose pages may call it (comma-separated; the default is `https://nopload.vercel.app`), and `ANTHROPIC_MODEL` / `FALLBACK_MODEL` to change the models (`claude-haiku-5-5`, `@cf/qwen/qwen3-30b-a3b-fp8`).
+
+With no provider set, `/api/ai` answers 503 and the AI tools say they can't run. To leave the cloud AI out entirely (a host that can't run Functions), build with `NOPLOAD_AI_CLOUD=0`. The Vercel build forwards `/api/ai` to the Cloudflare copy named by `AI_ORIGIN` (default `https://nopload.pages.dev`; empty turns it off).
 
 ## Quick start
 
@@ -150,6 +165,7 @@ What the server build does to protect itself:
 ## Privacy notes
 
 - On-device tools never send files anywhere. Server tools (server build only) delete files as soon as the result is returned.
+- The AI tools never send the file either. On devices that can run a model they send nothing at all. On phones and older devices, server AI (their default there) sends the text the tool needs to `/api/ai` on the site's own address, which passes it to Anthropic or Cloudflare Workers AI and stores nothing. The panel next to each tool's options says what is sent, and "On this device" sends nothing. The privacy policy's "The AI tools" section names the providers.
 - Everything, including OCR and fonts, is served from your own site. Nothing is loaded from a CDN, and the static build fails if a page or stylesheet loads anything from another site.
 - No analytics, ads or tracking cookies.
 - The browser enforces it: every response carries a Content-Security-Policy (`security-headers.json`) that allows connections, scripts, images, fonts and frames only from the site itself (plus `blob:` and `data:`). The static build also puts a `<meta>` copy in every page for hosts that ignore `_headers`. LibreOffice's worker scripts get the same policy plus `'unsafe-eval'`, which its WebAssembly glue needs; a worker's policy comes from its own response, so pages don't get it. That rule uses Cloudflare's `! Header` syntax to replace the site-wide policy; on hosts without it, LibreOffice fails and Office files fall back to printing.

@@ -53,6 +53,17 @@ async function savePdf(o, i = 0) {
   return b;
 }
 // Same-shape checks for tools whose output should be the input, page for page.
+// Where pdf.js (the editor's renderer) shows a text item, as fractions of the page.
+function textFrame(it, vp) {
+  const [a, b, , , e, f2] = it.transform;
+  const len = Math.hypot(a, b) || 1;
+  const ux = a / len, uy = b / len;
+  const corners = [[e, f2], [e + ux * it.width, f2 + uy * it.width], [e - uy * it.height, f2 + ux * it.height], [e + ux * it.width - uy * it.height, f2 + uy * it.width + ux * it.height]]
+    .map(([x, y]) => vp.convertToViewportPoint(x, y)).map(([x, y]) => [x / vp.width, y / vp.height]);
+  const xs = corners.map((p) => p[0]), ys = corners.map((p) => p[1]);
+  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+}
+
 async function samePages(out, label, { rotateBy = null, keepAnnots = true, keepExtras = true, password } = {}) {
   const s = await pdfSummary(out.blob, password);
   result.info.out = { size: s.size, numPages: s.numPages, note: out.note };
@@ -207,6 +218,35 @@ try {
       }
       break;
     }
+    case "edit": {
+      // Edit PDF's Edit content tool on the first page, as the editor makes
+      // its changes: a paragraph gets a word, a picture moves and turns, a
+      // shape goes. The pages, every other word and the new one must be there.
+      const edit = await load("edit");
+      const { objects: os, paragraphs } = await edit.listContent(f, 0);
+      const items = [];
+      const src = (o, extra = {}) => ({ index: o.index ?? o.parts[0].index, was: "", x: o.box.x, y: o.box.y, w: o.box.w, h: o.box.h, angle: o.angle, ...extra });
+      const para = paragraphs.find((p) => !p.invisible && p.text.trim() && /^[\p{Script=Latin}\p{N}\p{P}\p{Zs}]+$/u.test(p.text));
+      if (para) items.push({ id: "p", page: 0, kind: "paraEdit", x: para.box.x, y: para.box.y, w: para.box.w, h: para.box.h, text: `${para.text} EDITEDWORD`, fontSize: para.size, color: para.color, source: src(para, { parts: para.parts, was: para.text, size: para.size, color: para.color, align: para.align, font: para.font }) });
+      const img = os.find((o) => o.kind === "image");
+      if (img) items.push({ id: "i", page: 0, kind: "objEdit", x: Math.max(0, img.box.x - 0.02), y: img.box.y, w: img.box.w * 0.8, h: img.box.h * 0.8, rotate: 15, source: src(img, { sig: img.sig, kind: img.kind }) });
+      const shape = os.find((o) => o.kind === "path" && o.box.w < 0.5 && o.box.h < 0.5);
+      if (shape) items.push({ id: "s", page: 0, kind: "objEdit", x: shape.box.x, y: shape.box.y, w: shape.box.w, h: shape.box.h, removed: true, source: src(shape, { sig: shape.sig, kind: shape.kind }) });
+      result.info.edits = items.map((i) => i.id).join("") || "none";
+      if (!items.length) break;
+      const [o] = await edit.editPdf(f, items, "edited");
+      await savePdf(o);
+      const s = await samePages(o, "edit");
+      // A page under an inch across has no room for another word to be seen.
+      let roomy = true;
+      try {
+        const { width, height } = (await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false })).getPage(0).getSize();
+        roomy = width >= 72 && height >= 72;
+      } catch { /* assume it has room */ }
+      if (!roomy) result.info.tinyPage = true;
+      if (s?.ok && para && roomy && !s.pages[0]?.text.replace(/\s+/g, "").includes("EDITEDWORD")) problem("edit: the new word is missing from page 1");
+      break;
+    }
     case "pagenumbers": {
       const { pageNumbers } = await load("edit");
       const [o] = await pageNumbers(f, { position: "bottom-center", numberFormat: "pageNOfTotal", startAt: 1, pageRange: "", skipFirst: false, fontSize: 11, color: "#1f2937", facing: false });
@@ -306,18 +346,42 @@ try {
       }
       break;
     }
+    case "whiteout": {
+      // White-out drawn around page 1's first line, as it is shown: the line's
+      // first word must be gone from the file there (it may be elsewhere too,
+      // so there must be fewer of it), with every page still there.
+      const edit = await load("edit");
+      const doc = await refOpen(bytes, meta.password);
+      let mark = null, word = "", before = 0;
+      if (doc.numPages) {
+        const page = await doc.getPage(1);
+        const vp = page.getViewport({ scale: 1 });
+        const items = (await page.getTextContent()).items;
+        const it = items.find((t) => t.str.trim().split(" ")[0].length > 2);
+        if (it) {
+          const box = textFrame(it, vp), pad = 3 / Math.max(vp.width, vp.height);
+          mark = { x: box.x0 - pad, y: box.y0 - pad, w: box.x1 - box.x0 + 2 * pad, h: box.y1 - box.y0 + 2 * pad };
+          word = it.str.trim().split(" ")[0];
+          before = items.map((t) => t.str).join(" ").split(word).length - 1;
+        }
+      }
+      await doc.loadingTask.destroy();
+      result.info.word = word || "none";
+      if (!mark) break;
+      const [o] = await edit.editPdf(f, [{ id: "w", page: 0, kind: "whiteout", ...mark }], "edited");
+      await savePdf(o);
+      const s = await pdfSummary(o.blob);
+      if (!s.ok) problem(`whiteout: output unreadable (${s.error})`);
+      else {
+        if (refIn && s.numPages !== refIn.numPages) problem(`whiteout: page count ${refIn.numPages} -> ${s.numPages}`);
+        const after = (s.pages[0]?.text ?? "").split(word).length - 1;
+        if (after >= before) problem(`whiteout: "${word}" still in the file under the box (${before} -> ${after})`);
+      }
+      break;
+    }
     case "redact": {
       const { redact } = await load("security");
-      // Where pdf.js (the editor's renderer) shows a text item, as fractions of the page.
-      const frame = (it, vp) => {
-        const [a, b, , , e, f2] = it.transform;
-        const len = Math.hypot(a, b) || 1;
-        const ux = a / len, uy = b / len;
-        const corners = [[e, f2], [e + ux * it.width, f2 + uy * it.width], [e - uy * it.height, f2 + ux * it.height], [e + ux * it.width - uy * it.height, f2 + uy * it.width + ux * it.height]]
-          .map(([x, y]) => vp.convertToViewportPoint(x, y)).map(([x, y]) => [x / vp.width, y / vp.height]);
-        const xs = corners.map((p) => p[0]), ys = corners.map((p) => p[1]);
-        return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
-      };
+      const frame = textFrame;
       if (variant === "labels") {
         // A box drawn around each page's first line, exactly as it is shown;
         // that line must be gone afterwards, whatever the page's boxes and rotation.

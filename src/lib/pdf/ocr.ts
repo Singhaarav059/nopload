@@ -110,17 +110,20 @@ export async function readPage(recognise: Recognise, image: Gray) {
   const doubtful = best!.score < 45;
   const floor = doubtful ? 70 : 25;
 
-  const words: { text: string; corners: [number, number][] }[] = [];
+  // `line`: which of the lines Tesseract read the word is on, in reading order.
+  const words: { text: string; corners: [number, number][]; line: number }[] = [];
+  let lineNo = 0;
   for (const block of page.blocks ?? [])
     for (const para of block.paragraphs)
       for (const line of para.lines) {
+        lineNo++;
         const b = line.baseline;
         const base = (x: number, fallback: number) =>
           b && b.has_baseline !== false && b.x1 !== b.x0 ? b.y0 + ((b.y1 - b.y0) * (x - b.x0)) / (b.x1 - b.x0) : fallback;
         for (const w of line.words) {
           if (!w.text.trim() || w.confidence < floor) continue;
           const { x0, y0, x1, y1 } = w.bbox;
-          words.push({ text: w.text, corners: [unmap(x0, base(x0, y1)), unmap(x1, base(x1, y1)), unmap(x0, y0)] });
+          words.push({ text: w.text, corners: [unmap(x0, base(x0, y1)), unmap(x1, base(x1, y1)), unmap(x0, y0)], line: lineNo });
         }
       }
   return { words, turns, skew, confidence: best!.score, doubtful: doubtful && words.length > 0 };
@@ -152,9 +155,9 @@ export async function autoOcr(file: File, o: { ocrLang: string }, progress?: Pro
   return { file: new File([r.bytes as BlobPart], file.name, { type: "application/pdf" }), pages: r.pages, note: r.note ?? "ocrUsed" };
 }
 
-const IMAGE_OPS = ["paintImageXObject", "paintInlineImageXObject", "paintImageXObjectRepeat", "paintInlineImageXObjectGroup", "paintImageMaskXObject"] as const;
+export const IMAGE_OPS = ["paintImageXObject", "paintInlineImageXObject", "paintImageXObjectRepeat", "paintInlineImageXObjectGroup", "paintImageMaskXObject"] as const;
 // Share of the page a picture must cover for the page to count as a scan.
-const SCAN_COVER = 0.5;
+export const SCAN_COVER = 0.5;
 
 type Matrix = [number, number, number, number, number, number];
 const mul = (m: Matrix, n: Matrix): Matrix => [
@@ -175,7 +178,7 @@ const COVER_GRID = 64;
 // or tiles counts like one stored whole: pictures are drawn into the unit
 // square under the current transform, which save, restore, transform and
 // form XObjects change.
-function imageCover(ops: { fnArray: number[]; argsArray: unknown[][] }, OPS: Record<string, number>, view: number[], images: Set<number>) {
+export function imageCover(ops: { fnArray: number[]; argsArray: unknown[][] }, OPS: Record<string, number>, view: number[], images: Set<number>) {
   const [vx0, vy0, vx1, vy1] = view;
   const [px0, px1, py0, py1] = [Math.min(vx0, vx1), Math.max(vx0, vx1), Math.min(vy0, vy1), Math.max(vy0, vy1)];
   const cw = (px1 - px0) / COVER_GRID || 1, ch = (py1 - py0) / COVER_GRID || 1;

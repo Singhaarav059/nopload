@@ -45,8 +45,12 @@ register(pathToFileURL(join(out, "office-hooks.mjs")));
 globalThis.crossOriginIsolated = true;
 globalThis.location = { origin: "http://test.local" };
 const part = gzipSync(Buffer.from("x"));
+// net.hang: how many more part downloads answer and then go quiet.
+const net = { hang: 0 };
 globalThis.fetch = async (url) =>
-  String(url).endsWith("manifest.json")
+  !String(url).endsWith("manifest.json") && net.hang > 0 && net.hang--
+    ? new Response(new ReadableStream({ pull: () => new Promise(() => {}) }))
+    : String(url).endsWith("manifest.json")
     ? Response.json({ version: "1", files: { "soffice.wasm": { parts: ["w.gz"], size: part.length }, "soffice.data": { parts: ["d.gz"], size: part.length } } })
     : new Response(part);
 
@@ -56,7 +60,7 @@ const never = () => new Promise(() => {});
 const pdf = async () => ({ data: new Uint8Array([37, 80, 68, 70]) });
 const lo = (globalThis.lo = { made: [], initialize: async () => {}, convert: pdf });
 const reset = (o) => Object.assign(lo, { made: [], initialize: async () => {}, convert: pdf }, o);
-if (officeLimits) Object.assign(officeLimits, { startMs: 200, convertMs: 200 });
+if (officeLimits) Object.assign(officeLimits, { startMs: 200, convertMs: 200, firstMs: 200, idleMs: 200 });
 
 const results = { failed: 0 };
 const test = check(results);
@@ -105,19 +109,43 @@ await test("automatic prints as soon as LibreOffice's worker dies", async () => 
   if (officeLimits) officeLimits.startMs = 200;
 });
 
+// Twice, so it ends printed and the next test starts LibreOffice afresh.
+await test("a download that goes quiet is given up and tried again, then printed", async () => {
+  reset();
+  net.hang = 2;
+  eq(names(await job("auto")), "brief.docx.print.html", "output");
+  eq(net.hang, 0, "both tries' downloads went quiet and were given up");
+  eq(lo.made.length, 0, "no LibreOffice started on half a download");
+});
+
+await test("a start that stalls once is tried again with a fresh LibreOffice", async () => {
+  let starts = 0;
+  reset({ initialize: () => (++starts === 1 ? never() : Promise.resolve()) });
+  eq(names(await job("auto")), "brief.pdf", "output");
+  eq(lo.made.length === 2 && lo.made[0].terminated === true, true, "the stuck one stopped, a second started");
+});
+
 await test("automatic writes the PDF with LibreOffice", async () => {
   reset();
   eq(names(await job("auto")), "brief.pdf", "output");
 });
 
+await test("a conversion that stalls once is tried again with a fresh LibreOffice", async () => {
+  const used = [];
+  reset({ convert: (c) => (used.push(c), used.length === 1 ? never() : pdf()) });
+  eq(names(await job("auto")), "brief.pdf", "output");
+  eq(used.length === 2 && used[0] !== used[1], true, "the second try on another LibreOffice");
+  eq(used[0].terminated, true, "the stuck one stopped");
+});
+
 await test("a conversion that never ends prints, and the next job starts LibreOffice afresh", async () => {
-  let stuck = null;
-  reset({ convert: (c) => ((stuck = c), never()) });
+  const stuck = [];
+  reset({ convert: (c) => (stuck.push(c), never()) });
   eq(names(await job("auto")), "brief.docx.print.html", "output");
-  eq(stuck?.terminated, true, "stuck worker stopped");
+  eq(stuck.length === 2 && stuck.every((c) => c.terminated) && stuck[0] !== stuck[1], true, "two tries, each worker stopped");
   lo.convert = pdf;
   eq(names(await job("auto")), "brief.pdf", "next output");
-  eq(lo.made.length === 1 && lo.made[0] !== stuck, true, "a new LibreOffice started");
+  eq(lo.made.length === 2 && !stuck.includes(lo.made.at(-1)), true, "a new LibreOffice started");
 });
 
 // ── The job kept over the reload

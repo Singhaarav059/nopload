@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { AlertTriangle, ArrowRight, Download, Loader2, X } from "lucide-react";
+import { RecentFiles } from "../RecentFiles";
 import { useI18n } from "../I18n";
 import type { Stamp } from "./StampPreview";
 import { Dropzone, useFileIntake } from "./Dropzone";
@@ -10,17 +11,21 @@ import { FileBoard, type Item } from "./FileBoard";
 import { Options } from "./Options";
 import { StepTrail } from "./StepTrail";
 import { Processing } from "./Processing";
+import { LoadingOrb } from "../LoadingOrb";
+import { ToolFacts } from "./ToolFacts";
 import { useSplitHints } from "./splitHints";
 import type { PageItem } from "./PageBoard";
-import { AiModels, prepareAi } from "./AiModels";
+import { AiNotice } from "./AiNotice";
 import { ErrorBox, useProblem, type Problem } from "./ErrorBox";
 import { peekHandoff, restoreHandoff } from "@/lib/handoff";
+import { forgetSession, hasUnsavedEdits, resumeSession, setSessionSource, type EditorSnapshot } from "@/lib/session";
 import { fileExt, humanSize, type Output, type Progress } from "@/lib/pdf/common";
 import type { FileState, Track } from "@/lib/pdf/run";
 import { overBudget } from "@/lib/budget";
 import { fileError, PdfError } from "@/lib/pdf/errors";
 import { markUnrestricted, PERMISSIONS, protectProblem } from "@/lib/pdf/password";
 import { pageCount } from "@/lib/pdf/thumbs";
+import { reducedMotion } from "@/lib/paper";
 import { defaultOptions, LIGHT_OFFICE, LIMITS, toolById, type ToolId } from "@/lib/tools";
 
 type Stage = "select" | "work" | "busy" | "done";
@@ -28,6 +33,8 @@ type Caps = { chrome: boolean; libreoffice: boolean };
 type Job = { files: File[]; options: Record<string, unknown>; reloaded: boolean; agreed?: boolean };
 
 const uid = () => crypto.randomUUID();
+// The least time the busy view stays up, so a quick job's machine can be seen at work.
+const SHOW_MS = 2200;
 
 // Each mode's view is loaded when a tool uses it (P3-03), so a tool that only
 // lists files doesn't carry the editor, the page board or the scanner.
@@ -42,18 +49,28 @@ const load = {
   SignatureCheck: () => import("./SignatureCheck"),
   ChatView: () => import("./ChatView"),
   ListenView: () => import("./ListenView"),
+  ViewerView: () => import("./ViewerView"),
   PrintResults: () => import("./PrintResults"),
   PasteHtml: () => import("./PasteHtml"),
   Results: () => import("./Results"),
   StampPreview: () => import("./StampPreview"),
 };
-const Editor = dynamic(() => load.Editor().then((m) => m.Editor), { ssr: false });
+// While a view's code loads, its place is held: the viewer's backdrop full
+// screen at once, the editor's room on the page, so nothing jumps when it arrives.
+function ViewerShell() {
+  return <div className="vw vw-shell" aria-busy="true"><div className="vw-loading"><LoadingOrb small /></div></div>;
+}
+function EditorShell() {
+  return <div className="flex min-h-[70vh] items-center justify-center rounded-2xl border border-line bg-surface" aria-busy="true"><LoadingOrb small /></div>;
+}
+const Editor = dynamic(() => load.Editor().then((m) => m.Editor), { ssr: false, loading: EditorShell });
 const PageBoard = dynamic(() => load.PageBoard().then((m) => m.PageBoard), { ssr: false });
 const Scanner = dynamic(() => load.Scanner().then((m) => m.Scanner), { ssr: false });
 const CompareView = dynamic(() => load.CompareView().then((m) => m.CompareView), { ssr: false });
 const SignatureCheck = dynamic(() => load.SignatureCheck().then((m) => m.SignatureCheck), { ssr: false });
 const ChatView = dynamic(() => load.ChatView().then((m) => m.ChatView), { ssr: false });
 const ListenView = dynamic(() => load.ListenView().then((m) => m.ListenView), { ssr: false });
+const ViewerView = dynamic(() => load.ViewerView().then((m) => m.ViewerView), { ssr: false, loading: ViewerShell });
 const PrintResults = dynamic(() => load.PrintResults().then((m) => m.PrintResults), { ssr: false });
 const PasteHtml = dynamic(() => load.PasteHtml().then((m) => m.PasteHtml), { ssr: false });
 const Results = dynamic(() => load.Results().then((m) => m.Results), { ssr: false });
@@ -63,13 +80,14 @@ const prepareCompare = () => load.CompareView().then((m) => m.prepareCompare());
 const prepareCheck = () => load.SignatureCheck().then((m) => m.prepareCheck());
 const prepareChat = () => load.ChatView().then((m) => m.prepareChat());
 const prepareListen = () => load.ListenView().then((m) => m.prepareListen());
+const prepareViewer = () => load.ViewerView().then((m) => m.prepareViewer());
 // The tools with a live preview (StampPreview.tsx).
 const STAMPS: string[] = ["watermark", "pageNumbers", "headerFooter"];
 
 // `preset`: options to start from instead of the defaults (a landing page's, see src/lib/landings.ts).
 export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<string, unknown> }) {
   const tool = toolById(toolId);
-  const { t, tOr } = useI18n();
+  const { t, tOr, locale } = useI18n();
   const problem = useProblem();
   // Files handed over from the previous tool's result, or from the browser
   // add-on, start the workspace pre-filled, when this tool takes them.
@@ -77,6 +95,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   const [items, setItems] = useState<Item[]>(() => handed().map((file) => ({ id: uid(), file })));
   const [options, setOptions] = useState<Record<string, unknown>>(() => ({ ...defaultOptions(tool), ...preset }));
   const [stage, setStage] = useState<Stage>(() => (handed().length ? "work" : "select"));
+  const openedWithFiles = useRef(items.length > 0);
   const [progress, setProgress] = useState<{ value: number; label?: string }>({ value: 0 });
   const [outputs, setOutputs] = useState<Output[]>([]);
   const [error, setError] = useState<Problem | null>(null);
@@ -100,6 +119,15 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     abort.current = null;
   };
   useEffect(() => () => abort.current?.abort(), []);
+  // A job's machine is what to watch: on a phone the tool's header can push
+  // it below the fold, so it comes up into view when the job starts.
+  const busyView = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = busyView.current;
+    if (stage !== "busy" || !el) return;
+    const top = el.getBoundingClientRect().top;
+    if (top < 0 || top > innerHeight * 0.3) el.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
+  }, [stage]);
   const files = useMemo(() => items.map((i) => i.file), [items]);
   // Rotate turns every page by the chosen angle, on top of each page's own turn.
   const turn = tool.id === "rotate" ? Number(options.angle) || 0 : 0;
@@ -148,6 +176,29 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   // come from storage once the page is up.
   const restored = useEffectEvent((handed: File[]) => void (handed.length && addFiles(handed, [])));
   useEffect(() => void restoreHandoff(toolId).then(restored), [toolId]);
+  // Work kept from this tool before a change of language (src/lib/session.ts).
+  const [keptEdits, setResumedEdits] = useState<EditorSnapshot | null>(null);
+  useEffect(() => {
+    if (openedWithFiles.current) return;
+    void resumeSession(toolId).then((kept) => {
+      if (!kept) return;
+      setOptions((o) => ({ ...o, ...kept.options }));
+      if (kept.editor) setResumedEdits(kept.editor);
+      restored(kept.files);
+    });
+  }, [toolId]);
+  // What this page holds, for a change of language to take along.
+  useEffect(() => {
+    setSessionSource(() => (items.length ? { tool: toolId, files: items.map((i) => i.file), options } : null));
+    return () => setSessionSource(null);
+  }, [items, options, toolId]);
+  // The reader opened at a document (?doc=, from Back after handing it to a
+  // tool, or a reload): it comes from Recent, where it was kept.
+  useEffect(() => {
+    if (tool.mode !== "view" || openedWithFiles.current) return;
+    const doc = new URLSearchParams(location.search).get("doc");
+    if (doc) void import("@/lib/library").then((m) => m.openRecent(doc)).then((f) => f && restored([f]));
+  }, [tool.mode]);
 
   // Once the page has settled, load what this tool runs on, so it also works
   // offline. The imports match the ones each stage makes when it runs.
@@ -159,6 +210,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       : tool.mode === "check" ? prepareCheck
       : tool.mode === "chat" ? prepareChat
       : tool.mode === "listen" ? prepareListen
+      : tool.mode === "view" ? prepareViewer
       : () => import("@/lib/pdf/run").then((m) => m.prepare(tool.id));
     // The views this tool shows load on demand too (the dynamic imports above),
     // so they're fetched with its code, for offline use.
@@ -170,10 +222,9 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       STAMPS.includes(tool.id) ? load.StampPreview() : null,
     ]);
     const code = () => Promise.all([engine(), views()]);
-    const ai = !!tool.ai && tool.mode !== "chat";
-    const timer = setTimeout(() => void import("@/lib/offline").then((m) => m.warm(tool.id, ai ? () => Promise.all([code(), prepareAi()]) : code)).catch(() => {}), 1500);
+    const timer = setTimeout(() => void import("@/lib/offline").then((m) => m.warm(tool.id, code)).catch(() => {}), 1500);
     return () => clearTimeout(timer);
-  }, [tool.id, tool.mode, tool.ai]);
+  }, [tool.id, tool.mode]);
 
   // PDF/A: resolution and text layer only matter when some page has to become an image.
   const pdfaLevel = tool.id === "pdfToPdfa" ? String(options.pdfaLevel) : null;
@@ -236,6 +287,8 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
 
   const reset = () => {
     stop();
+    void forgetSession();
+    setResumedEdits(null);
     setItems([]);
     setPages([]);
     setSelected(new Set());
@@ -275,11 +328,19 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     setFileStates(files.map(() => "wait"));
     const track: Track = (i, state) => ticket === run.current && setFileStates((list) => list.map((s, k) => (k === i ? state : s)));
     setStage("busy");
+    const began = performance.now();
     try {
       const made = await job((done, total) => ticket === run.current && setProgress((p) => ({ ...p, value: total ? Math.min(1, done / total) : 0 })), controller.signal, track);
       const out = tool.id === "protect" || tool.id === "unlock" ? made : await markUnrestricted(files, made);
       if (ticket !== run.current) return;
       if (!out.length) throw new Error(t("res.error"));
+      // A quick job still lets its machine finish its show (src/components/machines).
+      const left = SHOW_MS - (performance.now() - began);
+      if (left > 0 && !reducedMotion()) {
+        setProgress((p) => ({ ...p, value: 1 }));
+        await new Promise((ok) => setTimeout(ok, left));
+        if (ticket !== run.current) return;
+      }
       setOutputs(out);
       setStage("done");
     } catch (e) {
@@ -408,7 +469,11 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     }
     void execute(async (progress, signal, track) => {
       const { runTool } = await import("@/lib/pdf/run");
-      return runTool(tool.id, files, { ...options, url }, progress, { page: tOr("ws.page", "Page {n}"), pageOf: tOr("ws.processingPage", "Page {n} of {total}"), nOf: tOr("fmt.nOfTotal", "{n} of {total}") }, signal, track);
+      return runTool(tool.id, files, { ...options, url }, progress, {
+        page: tOr("ws.page", "Page {n}"), pageOf: tOr("ws.processingPage", "Page {n} of {total}"), nOf: tOr("fmt.nOfTotal", "{n} of {total}"),
+        index: { title: tOr("pn.indexTitle", "Exhibit index"), file: tOr("pn.indexFile", "File"), numbers: tOr("pn.indexNumbers", "Numbers"), pages: tOr("pn.indexPages", "Pages") },
+        say: t, locale,
+      }, signal, track);
     });
   };
 
@@ -464,8 +529,8 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
 
   if (view === "busy") {
     return (
-      <div className="mx-auto flex max-w-[520px] flex-col items-center py-8 text-center" aria-live="polite">
-        <Processing tool={tool.id} value={progress.value} label={progress.label} />
+      <div ref={busyView} className="mx-auto flex max-w-[520px] scroll-mt-24 flex-col items-center py-8 text-center" aria-live="polite">
+        <Processing tool={tool.id} value={progress.value} label={progress.label} files={files} />
         {fileStates.length > 1 && fileStates.some((st) => st !== "wait") && (
           <ul aria-label={t("ws.fileQueue")} className="mt-6 max-h-[40vh] w-full overflow-y-auto rounded-xl border border-line bg-surface text-start text-[14px]">
             {files.map((f, i) => (
@@ -512,7 +577,13 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
             <Scanner onCapture={(f) => addFiles([f])} />
           </div>
         )}
-        <Dropzone tool={tool} onFiles={addFiles} over={over} />
+        {/* The reader's library comes first: what was read lately, one tap away. */}
+        {tool.mode === "view" && <RecentFiles onOpen={(f) => void addFiles([f])} className="mx-auto mb-8 max-w-[760px]" />}
+        {/* Wide screens: the drop area with the tool's facts beside it. */}
+        <div className="select-grid">
+          <Dropzone tool={tool} onFiles={addFiles} over={over} />
+          <ToolFacts tool={tool} />
+        </div>
         {tool.id === "htmlToPdf" && <PasteHtml onFile={(f) => void addFiles([f])} />}
       </div>
     );
@@ -543,10 +614,15 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       <div>
         {dropHint}
         {errorBox}
-        <FileBoard items={items} onChange={(n) => { setItems(n); if (!n.length) reset(); }} sortable={false} />
-        <ListenView key={items[0].id} file={files[0]} onError={(e) => void drop(items[0].id, files[0], e)} />
+        <ListenView key={items[0].id} file={files[0]} onError={(e) => void drop(items[0].id, files[0], e)} onClose={() => { setItems([]); reset(); }} />
       </div>
     );
+  }
+
+  // The viewer opens full screen as soon as the file is in, straight to the
+  // document (nothing of the tool page shows first); closing it starts over.
+  if (tool.mode === "view") {
+    return <ViewerView key={items[0].id} file={files[0]} onClose={reset} onError={(e) => void drop(items[0].id, files[0], e)} />;
   }
 
   // Chat reads the file as soon as it's in, and answers questions about it.
@@ -555,11 +631,10 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       <div>
         {dropHint}
         {errorBox}
-        <FileBoard items={items} onChange={(n) => { setItems(n); if (!n.length) reset(); }} sortable={false} />
-        <div className="mt-6">
-          <ChatView key={items[0].id} file={files[0]} models={tool.ai ?? []} options={options} defs={tool.options}
-            onOption={(k, v) => setOptions((o) => ({ ...o, [k]: v }))} onError={(e) => void drop(items[0].id, files[0], e)} />
-        </div>
+        {/* No file board: the chat names its file in a slim bar of its own. */}
+        <ChatView key={items[0].id} file={files[0]} options={options} defs={tool.options}
+          onOption={(k, v) => setOptions((o) => ({ ...o, [k]: v }))} onError={(e) => void drop(items[0].id, files[0], e)}
+          onClose={() => { setItems([]); reset(); }} />
       </div>
     );
   }
@@ -602,7 +677,15 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
           </ul>
         )}
         {heavyNote}
-        <Editor key={items[0].id} toolId={tool.id} file={files[0]} others={files.slice(1)} options={options} actionLabel={t(`tool.${tool.id}.action`)} onRun={execute}
+        <Editor key={items[0].id} toolId={tool.id} file={files[0]} others={files.slice(1)} options={options} actionLabel={t(`tool.${tool.id}.action`)} onRun={execute} resume={keptEdits}
+          onCancel={() => {
+            if (hasUnsavedEdits() && !confirm(t("ed.discardChanges"))) return;
+            // A file brought from another screen (the reader's Edit) goes back there; one added here, back to adding.
+            if (openedWithFiles.current) {
+              void forgetSession();
+              history.back();
+            } else reset();
+          }}
           onError={(e) => void drop(items[0].id, files[0], e)} />
       </div>
     );
@@ -639,14 +722,14 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         <aside className="card h-max p-5 lg:sticky lg:top-[88px]">
           <p className="mb-5 text-[14px] font-medium">{t("ws.options")}</p>
           <Options restore defs={tool.options} values={options} notes={notes} onChange={(k, v) => setOptions((o) => ({ ...o, [k]: v }))} />
-          {tool.ai && <AiModels models={tool.ai} value={String(options.aiModel ?? "")} onChange={(v) => setOptions((o) => ({ ...o, aiModel: v }))} />}
+          {tool.ai && <AiNotice task={tool.id} />}
           <button className="btn btn-primary btn-lg mt-6 hidden w-full lg:inline-flex" onClick={start}>
             {t(`tool.${tool.id}.action`)} <ArrowRight size={18} className="rtl:rotate-180" />
           </button>
         </aside>
       </div>
       {/* Phones: the action stays in reach at the bottom. */}
-      <div className="sticky bottom-0 z-30 -mx-4 mt-6 border-t border-line bg-[color-mix(in_oklab,var(--bg)_92%,transparent)] px-4 py-3 backdrop-blur lg:hidden">
+      <div data-sticky-action className="sticky bottom-0 z-30 -mx-4 mt-6 border-t border-line bg-[color-mix(in_oklab,var(--bg)_92%,transparent)] px-4 py-3 backdrop-blur lg:hidden">
         <button className="btn btn-primary btn-lg w-full" onClick={start}>
           {t(`tool.${tool.id}.action`)} <ArrowRight size={18} className="rtl:rotate-180" />
         </button>
@@ -656,7 +739,8 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   })();
   return (
     <>
-      <StepTrail view={view} mode={tool.mode} cat={tool.category} />
+      {/* The viewer has nothing to set up or download: no steps. */}
+      {tool.mode !== "view" && <StepTrail view={view} mode={tool.mode} cat={tool.category} edit={tool.id === "edit"} />}
       {body}
     </>
   );

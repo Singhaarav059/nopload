@@ -1,21 +1,16 @@
-// Translate PDF: with no translator in the browser and no model downloaded,
-// it says so instead of returning the file untranslated. (tests/e2e/ai.mjs
-// translates with the model.) Headless Chromium has the built-in Translator
-// but crashes when one is created, so the page is made to go without it.
+// Translate PDF: the server AI (stood in for by ../ai-standin.mjs, which puts
+// "ES " in front of each block) translates the report, and it comes back as
+// a PDF with the translated text in it.
 import { must } from "./lib.mjs";
 
 const spec = {
   slug: "translate-pdf",
   files: ["report.pdf"],
   variants: {
-    "no model": {
-      set: (h) => h.page.evaluate(() => {
-        delete globalThis.Translator;
-        delete globalThis.LanguageDetector;
-      }),
+    "server AI": {
       check: (r) => {
-        must(r.kind === "error" && r.text.length > 20, `${r.kind}: ${r.text ?? r.type}`);
-        return "asks for a translator";
+        must(r.kind === "single" && /\bES\b/.test(r.text ?? ""), `${r.kind}: ${(r.text ?? r.type ?? "").slice(0, 120)}`);
+        return "translated by server AI";
       },
     },
   },
