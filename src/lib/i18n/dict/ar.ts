@@ -221,6 +221,8 @@ const d: { [K in DictKey]?: string } = {
   "opt.allowCopy": "السماح بنسخ النص",
   "opt.allowModify": "السماح بالتعديل",
   "opt.redactDpi": "دقة الصفحات المحجوبة (DPI)",
+  "opt.redactFill": "لون المربع",
+  "opt.redactLabel": "نص على كل مربع (اختياري)",
   "choice.splitMode.ranges": "نطاقات مخصصة",
   "choice.splitMode.every": "عدد صفحات ثابت",
   "choice.splitMode.size": "حجم الملف",

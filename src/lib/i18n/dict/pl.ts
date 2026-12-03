@@ -790,6 +790,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "Pokaż hasło",
   "pw.hide": "Ukryj hasło",
   "opt.redactDpi": "Rozdzielczość utajnionych stron (DPI)",
+  "opt.redactFill": "Kolor pól",
+  "opt.redactLabel": "Tekst na każdym polu (opcjonalnie)",
   "choice.splitMode.ranges": "Własne zakresy",
   "choice.splitMode.every": "Stała liczba stron",
   "choice.splitMode.size": "Rozmiar pliku",

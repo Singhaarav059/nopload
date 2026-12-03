@@ -179,7 +179,7 @@ function asOneString(page: PDFPage, text: string, pieces: number, draw: () => vo
   page.pushOperators(PDFOperator.of(Ops.EndMarkedContent));
 }
 
-async function drawLabel(
+export async function drawLabel(
   doc: PDFDocument, page: PDFPage, family: FontChoice, text: string,
   o: {
     vx: number; vy: number; size: number; color: string; anchor: "left" | "center" | "right"; opacity?: number; angle?: number; bold?: boolean;

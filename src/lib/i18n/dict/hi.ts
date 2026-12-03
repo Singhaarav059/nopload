@@ -221,6 +221,8 @@ const d: { [K in DictKey]?: string } = {
   "opt.allowCopy": "टेक्स्ट कॉपी करने दें",
   "opt.allowModify": "एडिट करने दें",
   "opt.redactDpi": "छिपाए गए पेजों का रिज़ॉल्यूशन (DPI)",
+  "opt.redactFill": "बॉक्स का रंग",
+  "opt.redactLabel": "हर बॉक्स पर लिखा पाठ (वैकल्पिक)",
   "choice.splitMode.ranges": "अपनी रेंज",
   "choice.splitMode.every": "तय पेज संख्या",
   "choice.splitMode.size": "फ़ाइल साइज़",

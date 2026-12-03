@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 34, Kept 1, Left 40, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Done 89, Left 60, Not added (no new dependencies in this change) 13, Partly 37, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Done 89, Left 60, Not added (no new dependencies in this change) 13, Partly 37, — 115.
 
 ## What changed for every tool
 
@@ -218,7 +218,7 @@ thumbnails) does **not** go through `fitScale`.
 | Certificate sign | src/lib/pdf/p12.ts:43-50 | Only RSA (always SHA-256) and ECDSA P-256/384/521 keys; Ed25519 and RSA-PSS are refused. | WebCrypto plus reader support. | KEEP | Acrobat's support for Ed25519 is poor. | — |
 | Protect | src/lib/pdf/password.ts:9 | Password ≤127 bytes (UTF-8). | AES-256 R6 key-derivation limit (spec). | KEEP | Spec limit. | — |
 | Protect | src/lib/pdf/security.ts:118 | AES-256 or AES-128 only; there is no RC4 or 40-bit. | RC4 is insecure. | KEEP | Security. | — |
-| Redact | src/lib/pdf/security.ts:690 | Boxes are always **black** with no overlay text ("REDACTED", exemption codes such as FOIA (b)(6)). | Fixed. | RELAX | Add `fill` colour and `label` options; draw them in both the PDFium path and the raster path (`ctx.fillStyle = fill`; `fillText(label)`). | Left: fill colour and label need options and strings |
+| Redact | src/lib/pdf/security.ts:690 | Boxes are always **black** with no overlay text ("REDACTED", exemption codes such as FOIA (b)(6)). | Fixed. | RELAX | Add `fill` colour and `label` options; draw them in both the PDFium path and the raster path (`ctx.fillStyle = fill`; `fillText(label)`). | Done: Box colour (redactFill) and Text on each box (redactLabel); PDFium still removes what is under each box, the colour and label are painted over it; a label that is a searched text is left off |
 | Redact | src/lib/pdf/security.ts:162-189 | Presets are fixed (emails, phones, cards, IBAN, Aadhaar, PAN, SSN, dates); there is no user regex in the quick marks. | Curated, validated patterns. | RELAX | `searchPattern()` already exists; expose a "regex" checkbox in the editor's search (security.ts:269). | Left: a user regex needs UI and strings |
 | Redact | src/lib/pdf/security.ts:575-580 | If a searched term survives, the result is refused (`RedactionLeakError`). | Safety guarantee. | KEEP | Privacy-critical. | — |
 | PDF/A preflight | src/lib/pdf/pdfa.ts:620 | Files over 50 MB always show the raster options (they are not inspected). | Avoids parsing big files just to show or hide options. | KEEP | It only affects which options are shown. | — |
@@ -785,7 +785,7 @@ Pass `soft: false` / `hardMax` for these when applying S1/S3. Going past max eit
 ## Not done, and why (short list)
 
 - **New dependencies** (all NEEDS-DEPENDENCY rows): MP3/AAC/Opus output and faster video (`mediabunny`, `@breezystack/lamejs`), password ZIP and ZIP64 (`@zip.js/zip.js`), hashing past 2 GB (`hash-wasm`), `.xls`/`.ods` in the kit (`xlsx`), WOFF2 (`wawoff2`), QR scanning outside Chromium (`zxing-wasm`), vector SVG input (`svg2pdf.js`), non-Latin typed signatures (Fontsource script fonts). None was added.
-- **Options that need new strings in 32 languages and their own UI** (OCR force, redaction fill/label, editor font; N-up order and margin and the watermark's distance from the edge are now done): left for a follow-up so each gets proper translations.
+- **Options that need new strings in 32 languages and their own UI** (OCR force, editor font; N-up order and margin, the watermark's distance from the edge and the redaction box colour and label are now done): left for a follow-up so each gets proper translations.
 - **Memory-bound limits on phones** (light-renderer page cap, in-memory ZIP): kept until they can be tested on low-memory devices. Scanner capture and flattening, scan filter size, OCR workers and the target-size cache now follow the memory the device reports.
 - **AI context limits** (chat chunks, answer length, history, model summary input): bound by the small models' context windows; raising them needs measuring per model.
 - **Kit rows marked Left**: each needs its own tool code (a new mode, a parser, an output format) rather than the shared option changes.
@@ -798,4 +798,5 @@ Bugs found while working on limits that are outside this change's lane (options,
 |---|---|---|
 | src/lib/pdf/impose.ts:44 (`shownPages`, `embedPages`) | N-up and booklet fail with "Can't embed page with missing Contents" on a page that has no /Contents stream (a valid blank page some generators write). | `PDFDocument.create()`, `addPage()` twice, save, run N-up or Booklet. A fix: give such pages an empty content stream before embedding. |
 | contact pages (`out/*/contact.html`) | `node tests/seo.mjs` fails: the contact pages have no canonical or alternates, are missing from sitemap.xml and have no og:image; `_redirects` has unexpected `__next._full.txt` rules. Not touched by this change. | Build static, run `node tests/seo.mjs`. |
+| home page category chips (`/en`) | `node tests/e2e/a11y.mjs chromium` fails color-contrast (12 nodes) on the light theme: the count inside a pressed category chip (`.opacity-70.tabular`) is too faint. Not touched by this change. | Build static, serve, run the a11y suite. |
 | footer (static build, `out/en/merge-pdf.html`) | `node tests/legal.mjs` fails: "footer has no Contact link" (the test wants an `<a href="mailto:…\|https:…">Contact</a>` in the footer). Not touched by this change. | Build static, run `node tests/legal.mjs`. |

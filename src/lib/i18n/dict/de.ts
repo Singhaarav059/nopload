@@ -807,6 +807,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "Passwort anzeigen",
   "pw.hide": "Passwort verbergen",
   "opt.redactDpi": "Auflösung geschwärzter Seiten (DPI)",
+  "opt.redactFill": "Farbe der Felder",
+  "opt.redactLabel": "Text auf jedem Feld (optional)",
   "choice.splitMode.ranges": "Eigene Bereiche",
   "choice.splitMode.every": "Feste Seitenzahl",
   "choice.splitMode.size": "Dateigröße",

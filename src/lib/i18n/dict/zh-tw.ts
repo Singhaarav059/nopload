@@ -221,6 +221,8 @@ const d: { [K in DictKey]?: string } = {
   "opt.allowCopy": "允許複製文字",
   "opt.allowModify": "允許編輯",
   "opt.redactDpi": "塗黑頁面的解析度（DPI）",
+  "opt.redactFill": "方框顏色",
+  "opt.redactLabel": "每個方框上的文字（選填）",
   "choice.splitMode.ranges": "自訂範圍",
   "choice.splitMode.every": "固定頁數",
   "choice.splitMode.size": "檔案大小",

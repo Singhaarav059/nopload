@@ -790,6 +790,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "Visa lösenord",
   "pw.hide": "Dölj lösenord",
   "opt.redactDpi": "Upplösning för maskade sidor (DPI)",
+  "opt.redactFill": "Rutornas färg",
+  "opt.redactLabel": "Text på varje ruta (valfritt)",
   "choice.splitMode.ranges": "Egna intervall",
   "choice.splitMode.every": "Fast antal sidor",
   "choice.splitMode.size": "Filstorlek",

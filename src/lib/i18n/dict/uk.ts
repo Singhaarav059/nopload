@@ -790,6 +790,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "Показати пароль",
   "pw.hide": "Сховати пароль",
   "opt.redactDpi": "Роздільна здатність прихованих сторінок (DPI)",
+  "opt.redactFill": "Колір блоків",
+  "opt.redactLabel": "Текст на кожному блоці (необов’язково)",
   "choice.splitMode.ranges": "Власні діапазони",
   "choice.splitMode.every": "Фіксована кількість сторінок",
   "choice.splitMode.size": "Розмір файлу",

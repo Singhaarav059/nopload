@@ -576,6 +576,9 @@ const ALL: Tool[] = [
     runtime: "browser", accept: PDF, multiple: true,
     options: [
       { key: "redactDpi", type: "select", choices: ["150", "200", "300"], default: "200", custom: DPI },
+      // How the boxes look; what is under them goes either way (src/lib/pdf/security.ts decorate).
+      { key: "redactFill", type: "color", default: "#000000" },
+      { key: "redactLabel", type: "text", default: "" },
       // Scanned pages are read with OCR before searching (src/lib/pdf/security.ts searchable).
       { key: "ocrLang", type: "multi", choices: OCR_LANGS, max: MAX_OCR_LANGS, default: "eng" },
     ],

@@ -221,6 +221,8 @@ const d: { [K in DictKey]?: string } = {
   "opt.allowCopy": "テキストのコピーを許可",
   "opt.allowModify": "編集を許可",
   "opt.redactDpi": "墨消ししたページの解像度（DPI）",
+  "opt.redactFill": "ボックスの色",
+  "opt.redactLabel": "各ボックスに入れる文字（任意）",
   "choice.splitMode.ranges": "範囲を指定",
   "choice.splitMode.every": "一定のページ数",
   "choice.splitMode.size": "ファイルサイズ",

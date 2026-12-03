@@ -1256,6 +1256,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "نمایش رمز",
   "pw.hide": "پنهان کردن رمز",
   "opt.redactDpi": "وضوح صفحهٔ سانسورشده (DPI)",
+  "opt.redactFill": "رنگ کادر",
+  "opt.redactLabel": "متن روی هر کادر (اختیاری)",
   "choice.splitMode.ranges": "بازه‌های دلخواه",
   "choice.splitMode.every": "تعداد صفحهٔ ثابت",
   "choice.splitMode.size": "حجم فایل",

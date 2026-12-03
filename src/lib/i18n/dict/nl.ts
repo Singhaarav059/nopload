@@ -790,6 +790,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "Wachtwoord tonen",
   "pw.hide": "Wachtwoord verbergen",
   "opt.redactDpi": "Resolutie van zwartgelakte pagina’s (DPI)",
+  "opt.redactFill": "Kleur van de vakken",
+  "opt.redactLabel": "Tekst op elk vak (optioneel)",
   "choice.splitMode.ranges": "Eigen bereiken",
   "choice.splitMode.every": "Vast aantal pagina’s",
   "choice.splitMode.size": "Bestandsgrootte",

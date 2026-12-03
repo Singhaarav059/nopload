@@ -221,6 +221,8 @@ const d: { [K in DictKey]?: string } = {
   "opt.allowCopy": "텍스트 복사 허용",
   "opt.allowModify": "편집 허용",
   "opt.redactDpi": "가린 페이지 해상도(DPI)",
+  "opt.redactFill": "상자 색",
+  "opt.redactLabel": "각 상자에 넣을 텍스트(선택)",
   "choice.splitMode.ranges": "직접 지정한 범위",
   "choice.splitMode.every": "고정된 페이지 수",
   "choice.splitMode.size": "파일 크기",

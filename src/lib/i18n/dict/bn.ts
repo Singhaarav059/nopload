@@ -1256,6 +1256,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "পাসওয়ার্ড দেখান",
   "pw.hide": "পাসওয়ার্ড লুকান",
   "opt.redactDpi": "রিড্যাক্ট করা পেজের রেজোলিউশন (DPI)",
+  "opt.redactFill": "বাক্সের রং",
+  "opt.redactLabel": "প্রতিটি বাক্সে লেখা (ঐচ্ছিক)",
   "choice.splitMode.ranges": "নিজের মতো রেঞ্জ",
   "choice.splitMode.every": "নির্দিষ্ট পেজ সংখ্যা",
   "choice.splitMode.size": "ফাইলের সাইজ",

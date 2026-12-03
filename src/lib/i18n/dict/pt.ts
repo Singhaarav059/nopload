@@ -790,6 +790,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "Mostrar senha",
   "pw.hide": "Ocultar senha",
   "opt.redactDpi": "Resolução das páginas tarjadas (DPI)",
+  "opt.redactFill": "Cor das caixas",
+  "opt.redactLabel": "Texto em cada caixa (opcional)",
   "choice.splitMode.ranges": "Intervalos personalizados",
   "choice.splitMode.every": "Quantidade fixa de páginas",
   "choice.splitMode.size": "Tamanho do arquivo",

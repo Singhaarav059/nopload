@@ -229,6 +229,10 @@ export function Editor({
 
   const pageItems = items.value.filter((i) => i.page === page);
   const pageMarks = marks.value.filter((m) => m.page === page);
+  // The chosen box colour (80% opaque, so the page shows through while marking) and a readable text colour.
+  const fill = /^#[0-9a-f]{6}$/i.test(String(options.redactFill ?? "")) ? String(options.redactFill) : "#000000";
+  const lum = [1, 3, 5].map((k) => parseInt(fill.slice(k, k + 2), 16) / 255).reduce((a, v, k) => a + v * [0.2126, 0.7152, 0.0722][k], 0);
+  const boxLook = { backgroundColor: `${fill}cc`, color: lum > 0.5 ? "#000" : "#fff" };
   const selected = items.value.find((i) => i.id === sel) ?? null;
   const cropRect = crops.get(options.cropScope === "current" ? page : -1) ?? null;
 
@@ -553,15 +557,16 @@ export function Editor({
         }
         const terms = [...kept.values()].filter((e) => e.n >= e.of).map(({ text, pattern }) => ({ text, pattern }));
         const redactDpi = String(options.redactDpi ?? "200");
+        const look = { redactFill: String(options.redactFill ?? "#000000"), redactLabel: String(options.redactLabel ?? "") };
         const total = 1 + others.length;
         // Searched scans are redacted from their OCR'd copy, as images, and read again.
         const text = readable && readable !== "busy" && readable.lang === ocrLang ? readable : null;
-        const out = await redact(text?.file ?? file, marks.value.map((m) => ({ page: m.page, rect: m.rect })), { redactDpi, terms, scanned: text?.scanned, ocrLang },
+        const out = await redact(text?.file ?? file, marks.value.map((m) => ({ page: m.page, rect: m.rect })), { redactDpi, ...look, terms, scanned: text?.scanned, ocrLang },
           (d, n) => progress(d / Math.max(1, n), total));
         // The other files get the searches only: boxes drawn by hand fit this file's pages.
         const searches = [...new Map(marks.value.filter((m) => m.pattern && m.search).map((m) => [m.search, { pattern: m.pattern!, preset: m.preset }])).values()];
         for (const [i, f] of others.entries()) {
-          out.push(...(await forFile(f, () => redactSearches(f, searches, { redactDpi, ocrLang }, (d, n) => progress(1 + i + d / Math.max(1, n), total)))));
+          out.push(...(await forFile(f, () => redactSearches(f, searches, { redactDpi, ...look, ocrLang }, (d, n) => progress(1 + i + d / Math.max(1, n), total)))));
         }
         return out;
       }
@@ -694,8 +699,9 @@ export function Editor({
 
             {/* Redaction marks */}
             {pageMarks.map((m) => (
-              <div key={m.id} className="group absolute bg-black/80 outline outline-2 outline-[var(--danger)]"
-                style={{ left: `${m.rect.x * 100}%`, top: `${m.rect.y * 100}%`, width: `${m.rect.w * 100}%`, height: `${m.rect.h * 100}%` }}>
+              <div key={m.id} className="group absolute grid place-items-center overflow-hidden bg-black/80 text-[10px] font-bold leading-none outline outline-2 outline-[var(--danger)]"
+                style={{ left: `${m.rect.x * 100}%`, top: `${m.rect.y * 100}%`, width: `${m.rect.w * 100}%`, height: `${m.rect.h * 100}%`, ...boxLook }}>
+                {String(options.redactLabel ?? "").trim() && <span aria-hidden className="truncate px-0.5">{String(options.redactLabel).trim()}</span>}
                 <button className="absolute -right-2.5 -top-2.5 hidden h-5 w-5 place-items-center rounded-full bg-danger text-white group-hover:grid"
                   aria-label={t("ws.remove")} onPointerDown={(e) => e.stopPropagation()} onClick={() => marks.set((l) => l.filter((x) => x.id !== m.id))}>
                   <Trash2 size={11} />

@@ -221,6 +221,8 @@ const d: { [K in DictKey]?: string } = {
   "opt.allowCopy": "อนุญาตให้คัดลอกข้อความ",
   "opt.allowModify": "อนุญาตให้แก้ไข",
   "opt.redactDpi": "ความละเอียดของหน้าที่ปกปิด (DPI)",
+  "opt.redactFill": "สีของกล่อง",
+  "opt.redactLabel": "ข้อความบนแต่ละกล่อง (ไม่บังคับ)",
   "choice.splitMode.ranges": "กำหนดช่วงเอง",
   "choice.splitMode.every": "จำนวนหน้าคงที่",
   "choice.splitMode.size": "ขนาดไฟล์",

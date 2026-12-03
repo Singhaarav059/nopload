@@ -790,6 +790,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "Mostra la contrasenya",
   "pw.hide": "Amaga la contrasenya",
   "opt.redactDpi": "Resolució de les pàgines censurades (DPI)",
+  "opt.redactFill": "Color del requadre",
+  "opt.redactLabel": "Text a cada requadre (opcional)",
   "choice.splitMode.ranges": "Intervals personalitzats",
   "choice.splitMode.every": "Nombre fix de pàgines",
   "choice.splitMode.size": "Mida del fitxer",

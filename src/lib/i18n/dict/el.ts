@@ -790,6 +790,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "Εμφάνιση κωδικού",
   "pw.hide": "Απόκρυψη κωδικού",
   "opt.redactDpi": "Ανάλυση σελίδων με απόκρυψη (DPI)",
+  "opt.redactFill": "Χρώμα πλαισίου",
+  "opt.redactLabel": "Κείμενο σε κάθε πλαίσιο (προαιρετικό)",
   "choice.splitMode.ranges": "Προσαρμοσμένα εύρη",
   "choice.splitMode.every": "Σταθερός αριθμός σελίδων",
   "choice.splitMode.size": "Μέγεθος αρχείου",

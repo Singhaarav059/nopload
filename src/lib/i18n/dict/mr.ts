@@ -1256,6 +1256,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "पासवर्ड दाखवा",
   "pw.hide": "पासवर्ड लपवा",
   "opt.redactDpi": "रिडॅक्ट केलेल्या पानाचे रिझोल्यूशन (DPI)",
+  "opt.redactFill": "चौकटीचा रंग",
+  "opt.redactLabel": "प्रत्येक चौकटीवरील मजकूर (ऐच्छिक)",
   "choice.splitMode.ranges": "स्वतःच्या रेंज",
   "choice.splitMode.every": "ठरावीक पानांची संख्या",
   "choice.splitMode.size": "फाइलचा आकार",

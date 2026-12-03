@@ -1256,6 +1256,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "పాస్‌వర్డ్ చూపించండి",
   "pw.hide": "పాస్‌వర్డ్ దాచండి",
   "opt.redactDpi": "రిడాక్ట్ చేసిన పేజీ రిజల్యూషన్ (DPI)",
+  "opt.redactFill": "పెట్టె రంగు",
+  "opt.redactLabel": "ప్రతి పెట్టెపై వచనం (ఐచ్ఛికం)",
   "choice.splitMode.ranges": "కస్టమ్ పరిధులు",
   "choice.splitMode.every": "నిర్ణీత పేజీల సంఖ్య",
   "choice.splitMode.size": "ఫైల్ సైజు",

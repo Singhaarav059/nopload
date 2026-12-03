@@ -807,6 +807,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "Afficher le mot de passe",
   "pw.hide": "Masquer le mot de passe",
   "opt.redactDpi": "Résolution des pages caviardées (DPI)",
+  "opt.redactFill": "Couleur des cadres",
+  "opt.redactLabel": "Texte sur chaque cadre (facultatif)",
   "choice.splitMode.ranges": "Plages personnalisées",
   "choice.splitMode.every": "Nombre de pages fixe",
   "choice.splitMode.size": "Taille de fichier",

@@ -790,6 +790,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "Parolayı göster",
   "pw.hide": "Parolayı gizle",
   "opt.redactDpi": "Karartılan sayfaların çözünürlüğü (DPI)",
+  "opt.redactFill": "Kutu rengi",
+  "opt.redactLabel": "Her kutudaki yazı (isteğe bağlı)",
   "choice.splitMode.ranges": "Özel aralıklar",
   "choice.splitMode.every": "Sabit sayfa sayısı",
   "choice.splitMode.size": "Dosya boyutu",

@@ -221,6 +221,8 @@ const d: { [K in DictKey]?: string } = {
   "opt.allowCopy": "允许复制文字",
   "opt.allowModify": "允许编辑",
   "opt.redactDpi": "涂黑页面的分辨率（DPI）",
+  "opt.redactFill": "方框颜色",
+  "opt.redactLabel": "每个方框上的文字（可选）",
   "choice.splitMode.ranges": "自定义范围",
   "choice.splitMode.every": "固定页数",
   "choice.splitMode.size": "文件大小",

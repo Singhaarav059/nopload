@@ -1256,6 +1256,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "پاس ورڈ دکھائیں",
   "pw.hide": "پاس ورڈ چھپائیں",
   "opt.redactDpi": "ریڈیکٹ شدہ صفحے کی ریزولوشن (DPI)",
+  "opt.redactFill": "خانے کا رنگ",
+  "opt.redactLabel": "ہر خانے پر متن (اختیاری)",
   "choice.splitMode.ranges": "اپنی مرضی کی رینجز",
   "choice.splitMode.every": "صفحات کی مقررہ تعداد",
   "choice.splitMode.size": "فائل کا سائز",

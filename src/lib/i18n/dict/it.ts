@@ -790,6 +790,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "Mostra password",
   "pw.hide": "Nascondi password",
   "opt.redactDpi": "Risoluzione delle pagine oscurate (DPI)",
+  "opt.redactFill": "Colore dei riquadri",
+  "opt.redactLabel": "Testo su ogni riquadro (facoltativo)",
   "choice.splitMode.ranges": "Intervalli personalizzati",
   "choice.splitMode.every": "Numero fisso di pagine",
   "choice.splitMode.size": "Dimensione del file",

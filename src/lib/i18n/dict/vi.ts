@@ -790,6 +790,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "Hiện mật khẩu",
   "pw.hide": "Ẩn mật khẩu",
   "opt.redactDpi": "Độ phân giải trang đã che (DPI)",
+  "opt.redactFill": "Màu ô",
+  "opt.redactLabel": "Chữ trên mỗi ô (không bắt buộc)",
   "choice.splitMode.ranges": "Khoảng tùy chỉnh",
   "choice.splitMode.every": "Số trang cố định",
   "choice.splitMode.size": "Dung lượng tệp",

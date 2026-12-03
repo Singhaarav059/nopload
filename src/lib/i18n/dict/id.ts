@@ -790,6 +790,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "Tampilkan kata sandi",
   "pw.hide": "Sembunyikan kata sandi",
   "opt.redactDpi": "Resolusi halaman yang disensor (DPI)",
+  "opt.redactFill": "Warna kotak",
+  "opt.redactLabel": "Teks di setiap kotak (opsional)",
   "choice.splitMode.ranges": "Rentang khusus",
   "choice.splitMode.every": "Jumlah halaman tetap",
   "choice.splitMode.size": "Ukuran file",

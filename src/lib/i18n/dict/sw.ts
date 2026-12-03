@@ -790,6 +790,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "Onyesha nenosiri",
   "pw.hide": "Ficha nenosiri",
   "opt.redactDpi": "Ubora wa kurasa zilizofichwa (DPI)",
+  "opt.redactFill": "Rangi ya kisanduku",
+  "opt.redactLabel": "Maandishi kwenye kila kisanduku (si lazima)",
   "choice.splitMode.ranges": "Safu maalum",
   "choice.splitMode.every": "Idadi maalum ya kurasa",
   "choice.splitMode.size": "Ukubwa wa faili",

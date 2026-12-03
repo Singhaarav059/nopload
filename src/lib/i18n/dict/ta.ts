@@ -1256,6 +1256,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "கடவுச்சொல்லைக் காட்டு",
   "pw.hide": "கடவுச்சொல்லை மறை",
   "opt.redactDpi": "ரெடாக்ட் செய்த பக்கத்தின் ரெசல்யூஷன் (DPI)",
+  "opt.redactFill": "பெட்டியின் நிறம்",
+  "opt.redactLabel": "ஒவ்வொரு பெட்டியிலும் உரை (விருப்பம்)",
   "choice.splitMode.ranges": "தனிப்பயன் வரம்புகள்",
   "choice.splitMode.every": "நிலையான பக்க எண்ணிக்கை",
   "choice.splitMode.size": "கோப்பு அளவு",

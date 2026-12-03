@@ -1373,6 +1373,8 @@ const en = {
   "pw.show": "Show password",
   "pw.hide": "Hide password",
   "opt.redactDpi": "Redacted page resolution (DPI)",
+  "opt.redactFill": "Box colour",
+  "opt.redactLabel": "Text on each box (optional)",
 
   // Option choices
   "choice.splitMode.ranges": "Custom ranges",

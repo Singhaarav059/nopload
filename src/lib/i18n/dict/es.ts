@@ -790,6 +790,8 @@ const d: { [K in DictKey]?: string } = {
   "pw.show": "Mostrar contraseña",
   "pw.hide": "Ocultar contraseña",
   "opt.redactDpi": "Resolución de las páginas censuradas (DPI)",
+  "opt.redactFill": "Color del recuadro",
+  "opt.redactLabel": "Texto en cada recuadro (opcional)",
   "choice.splitMode.ranges": "Rangos personalizados",
   "choice.splitMode.every": "Número fijo de páginas",
   "choice.splitMode.size": "Tamaño de archivo",
