@@ -375,6 +375,8 @@ for (const engine of engines()) {
     const notes = [];
     for (const l of ["en", "de", "ar", "ja"]) {
       const r = await page.goto(`${base}/${l}/no-such-tool-xyz`, { waitUntil: "load" });
+      // The server build's 404 is Next's not-found shell: the page sets its language as it starts.
+      await page.waitForFunction(() => document.documentElement.lang, null, { timeout: 5000 }).catch(() => {});
       const lang = await page.evaluate(() => document.documentElement.lang);
       const robots = await page.evaluate(() => document.querySelector("meta[name=robots]")?.content ?? "");
       if (r.status() !== 404) notes.push(`${l}: status ${r.status()}`);

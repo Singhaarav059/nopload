@@ -270,7 +270,10 @@ self.addEventListener("fetch", (event) => {
         // Offline: the page as last seen, else the home page in its language.
         .catch(async () => {
           const hit = await caches.match(req);
-          if (hit || !navigation) return hit ?? Response.error();
+          if (hit) return hit;
+          // A link's prefetch: a plain failure the app falls back from. An
+          // error response surfaces in WebKit as an uncaught page error.
+          if (!navigation) return new Response(null, { status: 503, statusText: "Offline" });
           // A page never opened here: go to the home page in its language. Sent as
           // a redirect, not the home page's HTML under this address, which the
           // app would try to build as this page (a hydration error).

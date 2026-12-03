@@ -27,7 +27,9 @@ export function proxy(request: NextRequest) {
     if (slug && (rest.some(Boolean) || (!ROUTES.has(slug) && !hasPage(first, slug)))) {
       const url = request.nextUrl.clone();
       url.pathname = `/${first}/404`;
-      return NextResponse.rewrite(url, { status: 404 });
+      // The page calls notFound(), built ahead, so the status is 404 (a status
+      // given here would be lost).
+      return NextResponse.rewrite(url);
     }
     // Remember the language in use, so a bare "/" later returns to it.
     if (request.cookies.get("locale")?.value === first) return;
