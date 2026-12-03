@@ -654,7 +654,8 @@ export const IMAGE_TOOLS: KitTool[] = [
       for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 127) boxes[0].push([d[i], d[i + 1], d[i + 2]]);
       while (boxes.length < want) {
         boxes.sort((a, b) => b.length - a.length); const bx = boxes.shift()!; if (bx.length < 2) { boxes.push(bx); break; }
-        const rng = [0, 1, 2].map((c) => Math.max(...bx.map((x) => x[c])) - Math.min(...bx.map((x) => x[c]))), ch = rng.indexOf(Math.max(...rng));
+        // A reduce, not Math.max(...): a 512-px-wide picture has 260k+ pixels, past the argument limit.
+        const rng = [0, 1, 2].map((c) => { let lo = 255, hi = 0; for (const x of bx) { if (x[c] < lo) lo = x[c]; if (x[c] > hi) hi = x[c]; } return hi - lo; }), ch = rng.indexOf(Math.max(...rng));
         bx.sort((a, b) => a[ch] - b[ch]); boxes.push(bx.slice(0, bx.length >> 1), bx.slice(bx.length >> 1));
       }
       pal = boxes.filter((b) => b.length).map((b) => [0, 1, 2].map((c) => Math.round(b.reduce((s, x) => s + x[c], 0) / b.length)));

@@ -77,8 +77,11 @@ export function barcodeSvg(kind: string, value: string, o: { height?: number; sc
   else if (kind === "code39") bits = code39(value);
   else if (kind === "itf") bits = itf(value);
   else bits = code128(value).split("").map((w, i) => (i % 2 ? "0" : "1").repeat(+w)).join("");
-  const s = o.scale ?? 2, h = o.height ?? 80, q = 10 * s, txt = o.text !== false ? 22 : 0;
-  const w = bits.length * s + q * 2;
+  // Quiet zones in modules: EAN-13 needs 11 left and 7 right, EAN-8 7 each,
+  // UPC-A 9 each (GS1); 10 suits Code 128, Code 39 and ITF.
+  const [ql, qr] = kind === "ean13" ? [11, 7] : kind === "ean8" ? [7, 7] : kind === "upca" ? [9, 9] : [10, 10];
+  const s = o.scale ?? 2, h = o.height ?? 80, q = ql * s, txt = o.text !== false ? 22 : 0;
+  const w = bits.length * s + q + qr * s;
   let rects = "";
   for (let i = 0; i < bits.length; ) {
     if (bits[i] === "1") { let j = i; while (bits[j] === "1") j++; rects += `<rect x="${q + i * s}" y="10" width="${(j - i) * s}" height="${h}"/>`; i = j; } else i++;

@@ -43,7 +43,7 @@ const wav = (seconds = 2, rate = 22050, freq = 440) => {
 
 export async function makeFixtures() {
   // Remade when a fixture added later is missing.
-  if (existsSync(f("done.json")) && existsSync(f("cmyk.jpg"))) return JSON.parse(readFileSync(f("done.json"), "utf8"));
+  if (existsSync(f("done.json")) && existsSync(f("adobe-rgb.jpg"))) return JSON.parse(readFileSync(f("done.json"), "utf8"));
   mkdirSync(FX, { recursive: true });
   const made = {};
   const ff = has("ffmpeg");
@@ -141,6 +141,9 @@ export async function makeFixtures() {
   // A 16×16 CMYK JPEG, solid cyan (C=100%), as Photoshop writes it: inverted
   // CMYK with an APP14 "Adobe" segment (transform 0). Made with Pillow 13.
   writeFileSync(f("cmyk.jpg"), Buffer.from("/9j/7gAOQWRvYmUAZAAAAAAA/9sAQwACAQEBAQECAQEBAgICAgIEAwICAgIFBAQDBAYFBgYGBQYGBgcJCAYHCQcGBggLCAkKCgoKCgYICwwLCgwJCgoK/8AAFAgAEAAQBEMRAE0RAFkRAEsRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/aAA4EQwBNAFkASwAAPwD+f+v38r9/K/fyiiiiiiiiiiiiv//Z", "base64"));
+  // A 16×16 solid red JPEG stored as RGB (APP14 "Adobe" transform 0) with plain
+  // component IDs 1, 2, 3, so only APP14 says it isn't YCbCr. Pillow 13 (keep_rgb), IDs patched.
+  writeFileSync(f("adobe-rgb.jpg"), Buffer.from("/9j/7gAOQWRvYmUAZAAAAAAA/9sAQwACAQEBAQECAQEBAgICAgIEAwICAgIFBAQDBAYFBgYGBQYGBgcJCAYHCQcGBggLCAkKCgoKCgYICwwLCgwJCgoK/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/aAAwDAQACAAMAAD8A/fyv5/6/n/ooooooooor/9k=", "base64"));
   const img = await PDFDocument.create();
   const ip = img.addPage([400, 300]);
   if (made["photo.jpg"] === true) ip.drawImage(await img.embedJpg(readFileSync(f("photo.jpg"))), { x: 0, y: 0, width: 400, height: 300 });

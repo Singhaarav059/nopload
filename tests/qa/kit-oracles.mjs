@@ -220,6 +220,9 @@ export const ORACLES = {
 
 // Cases found by reading the code, confirmed (or refuted) by running them.
 const EXTRA = {
+  "statistics-calculator": [{ name: "150k numbers (no stack overflow)", spec: { text: Array.from({ length: 150000 }, (_, i) => i % 1000).join(", ") }, expect: has(/Count:? 150,?000/) }],
+  "pixel-art-converter": [{ name: "512 px across with a palette", spec: { files: ["photo.png"], o: { px: 512, pal: "16" } }, expect: (o) => (find(o, "image") || find(o, "files") ? true : `no image: ${o?.kind} ${o?.error ?? ""}`) }],
+  "barcode-generator": [{ name: "EAN-13 quiet zones 11 and 7 modules", spec: { text: "4006381333931", o: { kind: "ean13" } }, expect: (o) => { const w = find(o, "svg")?.dim?.w; return w === (95 + 18) * 2 || `svg width ${w}, expected ${(95 + 18) * 2} (95 modules + 11 + 7, scale 2)`; } }],
   "emi-calculator": [{ name: "yearly schedule sums interest over the year", spec: { o: { p: 2500000, r: 8.5, m: 240 } }, expect: has("210,591.24") }],
   "invoice-generator": [
     { name: "amount in words keeps paise", spec: { o: { items: "Pen | 1 | 99.50", tax: 0, gst: false } }, expect: has(/Fifty Paise/i) },
@@ -237,8 +240,6 @@ const EXTRA = {
   "emoji-remover": [{ name: "keeps © and ™", spec: { text: "© 2026 Acme™ 😀" }, expect: has("©", "™") }],
   "youtube-timestamp-link": [{ name: "upper-case units", spec: { o: { t: "1H2M" } }, expect: all(lacks("NaN"), has(/t=3720/)) }],
   "fraction-calculator": [{ name: "divide by zero", spec: { text: "1/2 ÷ 0" }, expect: lacks("1/0") }],
-  "modulo-calculator": [{ name: "b = 0", spec: { o: { a: 5, b: 0 } }, expect: lacks("NaN") }],
-  "date-difference": [{ name: "To before From", spec: { o: { a: "2026-12-03", b: "2026-01-01" } }, expect: lacks("-1 y 0 m") }],
   "password-generator": [{ name: "crack time of a weak password isn't '0 minutes'", spec: { o: { len: 8, lower: true, upper: false, digits: false, symbols: false, ambig: true, n: 1 } }, expect: lacks("0 minutes", "0 days") }],
   "average-calculator": [{ name: "thousands separators", spec: { text: "1,000\n2,000" }, expect: has("1,500") }],
   // developer / text / data
@@ -307,16 +308,17 @@ const EXTRA = {
     { name: "bare domain is a 23-character link", spec: { text: "visit nopload.com" }, expect: has("X post | 29 |") }],
   "hashtag-counter": [{ name: "emails and URL #fragments aren't counted", spec: { text: "mail ada@example.com, see https://ex.com/p#top #real @bob." }, expect: all(has("Hashtags: 1", "Mentions: 1", "@bob"), lacks("@example", "@bob.")) }],
   "exponent-calculator": [{ name: "ordinal root", spec: { o: { b: 8, e: 3 } }, expect: all(has("3rd root of 8: 2"), lacks("3th")) }, { name: "square root", spec: { o: { b: 9, e: 2 } }, expect: all(has("2nd root of 9: 3"), lacks("2th")) }],
-  "modulo-calculator": [{ name: "decimals without float noise", spec: { o: { a: -1.1, b: 0.4 } }, expect: has("a mod b: 0.1", "Remainder (JS %): -0.3", "Quotient: -2", "Floor division: -3") }],
+  "modulo-calculator": [{ name: "b = 0", spec: { o: { a: 5, b: 0 } }, expect: lacks("NaN") }, { name: "decimals without float noise", spec: { o: { a: -1.1, b: 0.4 } }, expect: has("a mod b: 0.1", "Remainder (JS %): -0.3", "Quotient: -2", "Floor division: -3") }],
   "week-number": [{ name: "day of year (run with TZ=Australia/Sydney)", spec: { o: { d: "2026-07-01" } }, expect: has("Day of year: 182") }],
-  "date-difference": [{ name: "weekdays follow 'include end day' (off)", spec: { o: { a: "2026-11-30", b: "2026-12-04", incl: false } }, expect: has("Days: 4", "Weekdays: 4") },
+  "date-difference": [{ name: "To before From", spec: { o: { a: "2026-12-03", b: "2026-01-01" } }, expect: lacks("-1 y 0 m") }, { name: "weekdays follow 'include end day' (off)", spec: { o: { a: "2026-11-30", b: "2026-12-04", incl: false } }, expect: has("Days: 4", "Weekdays: 4") },
     { name: "weekdays follow 'include end day' (on)", spec: { o: { a: "2026-11-30", b: "2026-12-04", incl: true } }, expect: has("Days: 5", "Weekdays: 5") }],
   "working-days": [{ name: "holidays outside the range or at weekends aren't 'skipped'", spec: { o: { a: "2026-12-01", b: "2026-12-31", sat: false, hol: "2026-12-25\n2026-12-26\n2027-01-01" } }, expect: has("Working days: 22", "Holidays skipped: 1") }],
   // The default is "now" on this device's clock (run with a TZ other than UTC to see the bug).
   "iso-8601-formatter": [{ name: "default is now, not UTC read as local", spec: {}, expect: (o) => { const m = flat(o).match(/ISO 8601 \| (\S+)/); const d = m ? Math.abs(Date.parse(m[1]) - Date.now()) : NaN; return d < 3 * 6e4 ? true : `default ${m?.[1]} is ${Math.round(d / 6e4)} min from now`; } }],
   "timezone-converter": [{ name: "default is now in the chosen zone", spec: {}, expect: (o) => { const m = flat(o).match(/UTC \| [^|\n]*?(\d\d):(\d\d)/); const n = new Date(), d = m ? Math.abs(((+m[1] * 60 + +m[2]) - (n.getUTCHours() * 60 + n.getUTCMinutes()) + 1440 + 720) % 1440 - 720) : NaN; return d <= 3 ? true : `UTC row ${m?.[0]} is ${d} min from now`; } }],
   // images, media, files: QA fixes (values from the formats' specs, not the tools)
-  "exif-remover": [{ name: "keeps APP14 Adobe: CMYK cyan stays cyan", spec: { files: ["cmyk.jpg"] }, expect: (o) => { const l = (find(o, "files")?.files?.[0]?.last ?? "").split(",").map(Number); return l.length === 3 && l[0] < 16 && l[1] > 239 && l[2] > 239 ? true : `last pixel ${l} (expected ≈0,255,255)`; } }],
+  "exif-remover": [{ name: "keeps APP14 Adobe: RGB-stored red stays red", spec: { files: ["adobe-rgb.jpg"] }, expect: (o) => { const l = (find(o, "files")?.files?.[0]?.last ?? "").split(",").map(Number); return l.length === 3 && l[0] > 239 && l[1] < 16 && l[2] < 16 ? true : `last pixel ${l} (expected ≈255,0,0)`; } },
+    { name: "keeps APP14 Adobe: CMYK cyan stays cyan", spec: { files: ["cmyk.jpg"] }, expect: (o) => { const l = (find(o, "files")?.files?.[0]?.last ?? "").split(",").map(Number); return l.length === 3 && l[0] < 16 && l[1] > 239 && l[2] > 239 ? true : `last pixel ${l} (expected ≈0,255,255)`; } }],
   "image-converter": [{ name: "BMP: transparency becomes white", spec: { files: ["alpha.png"], o: { to: "bmp" } }, expect: img((i) => i.last === "255,255,255", "white last pixel") }],
   "image-info": [{ name: "DPI from EXIF when there's no JFIF (25400/1000 per inch)", spec: { files: ["exif.jpg"] }, expect: has(/\| 25 \|/) }],
   "compress-image-to-kb": [{ name: "says when 2 KB can't be reached", spec: { files: ["huge.jpg"], o: { kb: 2 } }, expect: (o) => { const i = find(o, "image"); return !i ? `got ${o.kind}` : i.size <= 2048 || /couldn't get under/.test(i.note ?? "") ? true : `${i.size} bytes, note: ${i.note}`; } }],
