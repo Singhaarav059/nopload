@@ -10,6 +10,22 @@ const s = (v: unknown) => String(v ?? "");
 const b = (v: unknown) => Boolean(v);
 const n = (v: unknown) => Number(v);
 
+// A PDF with no pages has nothing to convert: say so, instead of making an
+// empty document or failing with a puzzling error. When pdf.js can't open it
+// (a password, damage) this says nothing, and the tool reports that itself.
+async function needPages(file: Blob, name: string) {
+  const { openPdf, closePdf } = await import("./common");
+  let pages: number | null = null;
+  try {
+    const doc = await openPdf(await file.arrayBuffer());
+    pages = doc.numPages;
+    await closePdf(doc);
+  } catch {
+    /* the tool reports it */
+  }
+  if (pages === 0) throw new PdfError("no_pages", name);
+}
+
 // Runs the per-file loop for tools that take several files and treat each alone.
 // A failure names the file it happened on. In a batch, a file that fails is
 // left out and listed in the first result's `skipped`, and the batch fails
@@ -104,7 +120,12 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "repair": {
       const { repair } = await import("./optimize");
-      return each(files, progress, (f) => repair(f), signal);
+      // A file can look empty and still be repaired, so it's the result that must have pages.
+      return each(files, progress, async (f) => {
+        const out = await repair(f);
+        for (const x of out) await needPages(x.blob, f.name);
+        return out;
+      }, signal);
     }
     case "ocr": {
       const { ocr } = await import("./optimize");
@@ -126,21 +147,32 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "pdfToJpg": {
       const { pdfToImages, extractImages } = await import("./convert");
-      return each(files, progress, (f, p) =>
-        s(o.jpgMode) === "images" ? extractImages(f, signal)
-          : pdfToImages(f, { dpi: s(o.dpi), customDpi: s(o.customDpi), format: s(o.format), pageRange: s(o.pageRange), transparent: b(o.transparent) }, p, signal), signal);
+      return each(files, progress, async (f, p) => {
+        await needPages(f, f.name);
+        return s(o.jpgMode) === "images" ? extractImages(f, signal)
+          : pdfToImages(f, { dpi: s(o.dpi), customDpi: s(o.customDpi), format: s(o.format), pageRange: s(o.pageRange), transparent: b(o.transparent) }, p, signal);
+      }, signal);
     }
     case "pdfToWord": {
       const { pdfToWord } = await import("./convert");
-      return each(files, progress, (f, p) => withOcr(f, o, p, (g, q) => pdfToWord(g, { wordMode: s(o.wordMode) }, q), signal), signal);
+      return each(files, progress, async (f, p) => {
+        await needPages(f, f.name);
+        return withOcr(f, o, p, (g, q) => pdfToWord(g, { wordMode: s(o.wordMode) }, q), signal);
+      }, signal);
     }
     case "pdfToPpt": {
       const { pdfToPpt } = await import("./convert");
-      return each(files, progress, (f, p) => withOcr(f, o, p, (g, q) => pdfToPpt(g, { pptText: b(o.pptText) }, q), signal), signal);
+      return each(files, progress, async (f, p) => {
+        await needPages(f, f.name);
+        return withOcr(f, o, p, (g, q) => pdfToPpt(g, { pptText: b(o.pptText) }, q), signal);
+      }, signal);
     }
     case "pdfToExcel": {
       const { pdfToExcel } = await import("./convert");
-      return each(files, progress, (f, p) => withOcr(f, o, p, (g, q) => pdfToExcel(g, { sheetPer: s(o.sheetPer) }, q), signal), signal);
+      return each(files, progress, async (f, p) => {
+        await needPages(f, f.name);
+        return withOcr(f, o, p, (g, q) => pdfToExcel(g, { sheetPer: s(o.sheetPer) }, q), signal);
+      }, signal);
     }
     case "pdfToPdfa": {
       const { pdfToPdfa } = await import("./convert");
@@ -215,7 +247,10 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "removeBlank": {
       const { removeBlank } = await import("./impose");
-      return each(files, progress, (f, p) => removeBlank(f, { level: s(o.blankLevel) }, p, signal), signal);
+      return each(files, progress, async (f, p) => {
+        await needPages(f, f.name);
+        return removeBlank(f, { level: s(o.blankLevel) }, p, signal);
+      }, signal);
     }
     case "mix": {
       const { mix } = await import("./impose");

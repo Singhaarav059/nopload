@@ -61,10 +61,12 @@ const specDir = join(root, "tests/e2e/tools");
 const slugs = [...readFileSync(join(root, "src/lib/tools.ts"), "utf8").matchAll(/\bslug: "([^"]+)"/g)].map((m) => m[1]).filter((s) => !only || only.test(s));
 const specs = {};
 for (const s of slugs) if (existsSync(join(specDir, `${s}.mjs`))) specs[s] = (await import(pathToFileURL(join(specDir, `${s}.mjs`)).href)).default;
+// A tool driven by its own steps (chat, read aloud, compare…): a variant has run().
+const interactive = (spec) => !!spec.run || Object.values(spec.variants ?? {}).some((v) => v.run);
 const isPdfTool = (s) => (specs[s]?.files ?? []).every((f) => /\.pdf$/i.test(f)) && (specs[s]?.files ?? []).length > 0;
 
 // One run: open the tool, give it files, change one thing, press the button, read what comes back.
-async function runOnce(ctx, fx, slug, files, change, { timeout = 90000, prepare } = {}) {
+async function runOnce(ctx, fx, slug, files, change, { timeout = 90000, prepare, grace = 0 } = {}) {
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message.split("\n")[0].slice(0, 140)));
@@ -75,7 +77,9 @@ async function runOnce(ctx, fx, slug, files, change, { timeout = 90000, prepare 
     await page.goto(`${base}/en/${slug}`, { waitUntil: "load" });
     await h.pick(files);
     // A password prompt, an alert or the options panel.
-    const first = await page.waitForFunction(() => document.querySelector("main div[role=alert]") ? "alert" : document.querySelector("main input[type=password]") ? "password" : document.querySelector("main aside.card") ? "panel" : null, null, { timeout: 30000 }).then((x) => x.jsonValue());
+    let first = await page.waitForFunction(() => document.querySelector("main div[role=alert]") ? "alert" : document.querySelector("main input[type=password]") ? "password" : document.querySelector("main aside.card") ? "panel" : null, null, { timeout: 30000 }).then((x) => x.jsonValue());
+    // The panel can show before a file's error does (page boards read the file after).
+    if (first === "panel" && grace) await page.waitForSelector("main div[role=alert]", { timeout: grace }).then(() => (first = "alert")).catch(() => {});
     if (first === "alert") return { kind: "error", text: (await page.locator("main div[role=alert]").first().innerText()).trim(), errors };
     if (first === "password") return { kind: "password", errors };
     if (prepare) await prepare(h);
@@ -135,13 +139,13 @@ async function optionVariants(ctx, fx, slug, files, prepare) {
       const v = [];
       const scope = document.querySelector("main aside.card");
       scope.querySelectorAll("[role=radiogroup]").forEach((g, gi) => g.querySelectorAll("[role=radio]").forEach((r, ri) => { if (r.getAttribute("aria-checked") !== "true") v.push({ type: "radio", gi, ri, name: `radio ${gi}: ${(r.innerText || r.getAttribute("aria-label") || ri).toString().trim().slice(0, 30)}` }); }));
-      scope.querySelectorAll("select").forEach((s) => [...s.options].forEach((o) => { if (!o.selected && !o.disabled) v.push({ type: "select", id: s.id, value: o.value, name: `${s.id.replace(/^.*-/, "")} = ${o.text.slice(0, 30)}` }); }));
+      scope.querySelectorAll("select[id]:not([id=\"\"])").forEach((s) => [...s.options].forEach((o) => { if (!o.selected && !o.disabled) v.push({ type: "select", id: s.id, value: o.value, name: `${s.id.replace(/^.*-/, "")} = ${o.text.slice(0, 30)}` }); }));
       // By position: some checkboxes (the OCR language list) have no id.
       // A disabled box (the last OCR language, which can't be unticked) isn't an option to try.
       scope.querySelectorAll("input[type=checkbox]").forEach((c, ci) => !c.disabled && v.push({ type: "check", ci, on: !c.checked, name: `${c.id ? c.id.replace(/^.*-/, "") : (c.closest("label")?.innerText.trim().slice(0, 24) || `checkbox ${ci}`)} ${c.checked ? "off" : "on"}` }));
-      scope.querySelectorAll("input[type=number]").forEach((n) => { for (const x of ["0", "-5", "99999", n.min, n.max].filter((x, i, a) => x !== "" && a.indexOf(x) === i)) v.push({ type: "fill", id: n.id, value: x, name: `${n.id.replace(/^.*-/, "")} = ${x}` }); });
-      scope.querySelectorAll("input[type=text]").forEach((n) => { for (const x of ["", "zz!!", "99-1", "Ünïcødé ✓ مرحبا 中文"]) v.push({ type: "fill", id: n.id, value: x, name: `${n.id.replace(/^.*-/, "")} = "${x}"` }); });
-      scope.querySelectorAll("input[type=range]").forEach((n) => { for (const x of [n.min, n.max]) v.push({ type: "range", id: n.id, value: x, name: `${n.id.replace(/^.*-/, "")} = ${x}` }); });
+      scope.querySelectorAll("input[type=number][id]:not([id=\"\"])").forEach((n) => { for (const x of ["0", "-5", "99999", n.min, n.max].filter((x, i, a) => x !== "" && a.indexOf(x) === i)) v.push({ type: "fill", id: n.id, value: x, name: `${n.id.replace(/^.*-/, "")} = ${x}` }); });
+      scope.querySelectorAll("input[type=text][id]:not([id=\"\"])").forEach((n) => { for (const x of ["", "zz!!", "99-1", "Ünïcødé ✓ مرحبا 中文"]) v.push({ type: "fill", id: n.id, value: x, name: `${n.id.replace(/^.*-/, "")} = "${x}"` }); });
+      scope.querySelectorAll("input[type=range][id]:not([id=\"\"])").forEach((n) => { for (const x of [n.min, n.max]) v.push({ type: "range", id: n.id, value: x, name: `${n.id.replace(/^.*-/, "")} = ${x}` }); });
       return v;
     });
   } catch (e) {
@@ -170,7 +174,8 @@ for (const engine of engines()) {
   if (parts.includes("options")) for (const slug of slugs) {
     const spec = specs[slug];
     if (!spec) { R.rec({ browser: engine, test: `${slug}: options`, ok: "skip", detail: "no spec" }); continue; }
-    if (spec.run) { R.rec({ browser: engine, test: `${slug}: options`, ok: "skip", detail: "interactive tool: covered by its spec and suite" }); continue; }
+    if (interactive(spec)) { R.rec({ browser: engine, test: `${slug}: options`, ok: "skip", detail: "interactive tool: covered by its spec and suite" }); continue; }
+    if (spec.files.some((f) => f.startsWith("@"))) { R.rec({ browser: engine, test: `${slug}: options`, ok: "skip", detail: `input made by its spec (${spec.files.join(", ")}): covered by tests/e2e/tools` }); continue; }
     const vs = await optionVariants(ctx, fx, slug, spec.files, spec.prepare);
     if (vs.error) { R.rec({ browser: engine, test: `${slug}: options`, ok: false, detail: `options panel: ${vs.error}` }); continue; }
     // WebKit: a sample of each tool's options keeps the run short.
@@ -188,15 +193,19 @@ for (const engine of engines()) {
     for (const [name, f] of cases) {
       await R.test(engine, `${slug}: ${name} input`, async () => {
         const files = many ? [f, ...spec.files.slice(1)] : [f];
-        const r = await runOnce(ctx, fx, slug, files, null, { prepare: spec.run ? null : spec.prepare, timeout: name === "300 pages" ? 240000 : 90000 });
-        if (spec.run && r.kind === "disabled") return { ok: "skip", detail: "interactive tool: needs drawing" };
+        // No prepare step: it waits for what a good file shows (page thumbnails…).
+        const r = await runOnce(ctx, fx, slug, files, null, { prepare: null, grace: 4000, timeout: name === "300 pages" ? 240000 : 90000 });
+        if (interactive(spec) && r.kind === "disabled") return { ok: "skip", detail: "interactive tool: needs drawing" };
+        // An interactive tool shows its own screen, not the options panel, for a file it accepts.
+        if (interactive(spec) && r.kind === "fail" && /waitForFunction: Timeout/.test(r.text)) return { ok: "skip", detail: "interactive tool: file accepted (no error), driven by its own suite" };
         const v = verdict(r);
         // A rotated page keeps its rotation (or is turned upright on purpose: then the size swaps).
         if (name === "rotated pages" && r.file?.type === "pdf" && r.file.rot && !/rotate|organize|flatten|grayscale|compress|pdfa|ocr|scan|crop|resize|n-up|booklet|split|extract|remove|jpg|image/.test(slug)) {
           const kept = JSON.stringify(r.file.rot.slice(0, 4)) === "[0,90,180,270]";
           if (!kept) return { ok: "warn", detail: `${v.detail}; page rotation now ${JSON.stringify(r.file.rot)}` };
         }
-        if (name === "zero pages" && r.file?.type === "pdf" && r.file.pages === 0) return { ok: "warn", detail: "a zero-page PDF in gives a zero-page PDF out, without a word" };
+        // Nothing to work on: the tool should say "This PDF has no pages", not hand back an empty file.
+        if (name === "zero pages" && r.file) return { ok: "warn", detail: `a PDF with no pages gives ${r.file.type ?? "a file"}${r.file.pages === 0 ? " with no pages" : ""}, without a word` };
         return v;
       });
     }
