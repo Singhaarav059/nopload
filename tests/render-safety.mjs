@@ -245,5 +245,21 @@ await test("extract gives ICC, Indexed and RGBA images, once each, alpha kept", 
   eq(pix[2](70, 10)[3], 0, "RGBA clear half");
 });
 
+await test("extract: the smallest picture size is a choice (64 px a side by default, 0 for every one)", async () => {
+  const d = await PDFDocument.create();
+  const page = d.addPage([300, 200]);
+  const ctx = d.context;
+  for (const [i, w] of [[0, 40], [1, 80]]) {
+    const ref = ctx.register(PDFRawStream.of(ctx.obj({ Type: "XObject", Subtype: "Image", Width: w, Height: w, BitsPerComponent: 8, ColorSpace: "DeviceGray", Filter: "FlateDecode" }), new Uint8Array(zlib.deflateSync(Buffer.alloc(w * w, 90 + i * 60)))));
+    page.node.setXObject(PDFName.of(`Im${i}`), ref);
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(w, 0, 0, w, 20 + i * 120, 50), drawObject(`Im${i}`), popGraphicsState());
+  }
+  const bytes = await d.save({ useObjectStreams: false });
+  const count = async (min) => (await extractImages(new File([bytes], "two.pdf"), undefined, min)).length;
+  eq(await count(undefined), 1, "default leaves out the 40 px one");
+  eq(await count(0), 2, "0 keeps both");
+  eq(await count(100).catch((e) => String(e.message ?? e)), "no_images: two.pdf", "100 leaves out both: nothing to give");
+});
+
 console.log(results.failed ? `\n${results.failed} failed` : "\nall passed");
 process.exit(results.failed ? 1 : 0);

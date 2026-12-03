@@ -7,7 +7,7 @@
 //   node tests/e2e/options.mjs [chromium] [firefox] [webkit]
 //
 // BASE_URL and CHROME_PATH work as in tests/e2e.mjs.
-import { PDFDocument } from "pdf-lib";
+import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream } from "pdf-lib";
 import { readFileSync } from "node:fs";
 import { open, pick, suite } from "./kit.mjs";
 
@@ -187,6 +187,20 @@ await suite(async ({ browser, test }) => {
     });
     if (ok !== "verified") throw new Error(ok);
     return "ES256 token verified";
+  });
+
+  await test("JPG to PDF: Fill the page covers the whole area inside the margins", async () => {
+    await open(page, "/en/jpg-to-pdf");
+    await pick(page, ["images/orient-1.jpg"]);
+    await page.getByLabel("Picture on the page", { exact: true }).selectOption({ label: "Fill the page (edges cut off)" });
+    const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.locator("main aside.card button.btn-primary").first().click()]);
+    const doc = await PDFDocument.load(readFileSync(await dl.path()));
+    const c = doc.getPage(0).node.Contents();
+    const streams = c instanceof PDFArray ? c.asArray().map((r) => doc.context.lookup(r)) : [c];
+    const ops = streams.map((st) => Buffer.from(st instanceof PDFRawStream ? decodePDFRawStream(st).decode() : st.getContents()).toString("latin1")).join("\n");
+    // A clip to the area inside the 7 mm margins, then the picture drawn larger than it.
+    if (!/re\s+W\s+n/.test(ops)) throw new Error(`no clip in ${ops.slice(0, 200)}`);
+    return "clipped to the page area";
   });
 
   await ctx.close();

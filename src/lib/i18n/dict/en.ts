@@ -1373,6 +1373,12 @@ const en = {
   "pw.show": "Show password",
   "pw.hide": "Hide password",
   "opt.redactDpi": "Redacted page resolution (DPI)",
+  "opt.imageFit": "Picture on the page",
+  "choice.imageFit.contain": "Whole picture",
+  "choice.imageFit.cover": "Fill the page (edges cut off)",
+  "choice.imageFit.stretch": "Stretch to fill",
+  "opt.imageMin": "Skip pictures smaller than (px a side)",
+  "opt.ocrForce": "Also read pages that already have text",
   "opt.redactFill": "Box colour",
   "opt.redactLabel": "Text on each box (optional)",
 

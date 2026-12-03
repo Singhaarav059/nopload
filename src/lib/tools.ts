@@ -287,6 +287,8 @@ const ALL: Tool[] = [
       // PaddleOCR (src/lib/pdf/paddle.ts); downloads about 36 MB the first time.
       { key: "ocrEngine", type: "select", choices: ["standard", "accurate"], default: "standard", when: { key: "ocrLang", is: PADDLE_LANGS } },
       { key: "dpi", type: "select", choices: ["150", "200", "300"], default: "200", custom: DPI },
+      // Pages with text are read too; words already there aren't added twice (src/lib/pdf/ocr.ts).
+      { key: "ocrForce", type: "toggle", default: false },
     ],
   },
   // ── Convert to PDF
@@ -300,6 +302,8 @@ const ALL: Tool[] = [
       { key: "pageHeight", type: "number", min: 10, max: 5000, default: 297, when: { key: "pageSize", is: ["custom"] } },
       { key: "orientation", type: "select", choices: ["auto", "portrait", "landscape"], default: "auto", when: { key: "pageSize", is: ["a4", "a3", "a5", "letter", "legal"] } },
       { key: "margin", type: "range", min: 0, max: 50, typedMax: 500, default: 7, unit: " mm", when: { key: "pageSize", is: ["a4", "a3", "a5", "letter", "legal", "custom"] } },
+      // How each picture sits in the page (src/lib/pdf/convert.ts imagesToPdf `fit`).
+      { key: "imageFit", type: "select", choices: ["contain", "cover", "stretch"], default: "contain", when: { key: "pageSize", is: ["a4", "a3", "a5", "letter", "legal", "custom"] } },
       { key: "separate", type: "toggle", default: false },
     ],
   },
@@ -339,6 +343,8 @@ const ALL: Tool[] = [
       { key: "imageQuality", type: "range", min: 10, max: 100, default: 92, unit: "%", when: { key: "format", is: ["jpg", "webp"] } },
       { key: "pageRange", type: "text", default: "", placeholder: "all", when: { key: "jpgMode", is: ["pages"] } },
       { key: "transparent", type: "toggle", default: false, when: { key: "format", is: ["png", "webp"] } },
+      // Pixels a side (by area); 0 keeps every picture (src/lib/pdf/convert.ts extractImages).
+      { key: "imageMin", type: "number", min: 0, max: 10000, default: 64, when: { key: "jpgMode", is: ["images"] } },
     ],
   },
   {

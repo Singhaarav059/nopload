@@ -131,7 +131,9 @@ export function toWord(text: string, corners: [number, number][], viewport: Page
   return { text, x: ax, y: ay, width: Math.hypot(bx - ax, by - ay), height: Math.hypot(cx - ax, cy - ay), angle: Math.atan2(by - ay, bx - ax) };
 }
 
-type OcrOptions = { ocrLang: string; dpi: string; ocrEngine?: string };
+// `force`: read every page, also ones that have text already (a scan with a
+// typed header, or a broken text layer); words already there aren't added twice.
+type OcrOptions = { ocrLang: string; dpi: string; ocrEngine?: string; force?: boolean };
 
 export async function ocr(file: File, o: OcrOptions, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
   const r = await textLayer(await bytesOf(file), file.name, o, false, progress, signal);
@@ -269,7 +271,7 @@ async function readScans(src: PDFDocumentProxy, bytes: Uint8Array, name: string,
     const existing = await page.getTextContent();
     const chars = existing.items.reduce((s, it) => s + ("str" in it ? it.str.trim().length : 0), 0);
     // The operator list decodes the page's pictures; cleanup lets them go again.
-    const scan = chars <= 40 && (!scansOnly || imageCover(await page.getOperatorList(), OPS as Record<string, number>, page.view, images) >= SCAN_COVER);
+    const scan = (!scansOnly && !!o.force) || (chars <= 40 && (!scansOnly || imageCover(await page.getOperatorList(), OPS as Record<string, number>, page.view, images) >= SCAN_COVER));
     page.cleanup();
     if (!scan) continue;
     todo.push(i);

@@ -111,13 +111,13 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "ocr": {
       const { ocr } = await import("./optimize");
-      return each(files, progress, (f, p) => ocr(f, { ocrLang: s(o.ocrLang), dpi: s(o.dpi), ocrEngine: s(o.ocrEngine) }, p, signal), signal);
+      return each(files, progress, (f, p) => ocr(f, { ocrLang: s(o.ocrLang), dpi: s(o.dpi), ocrEngine: s(o.ocrEngine), force: b(o.ocrForce) }, p, signal), signal);
     }
     case "jpgToPdf": {
       const { imagesToPdf } = await import("./convert");
       return imagesToPdf(files, files.map((f) => f.name), {
         orientation: s(o.orientation), pageSize: s(o.pageSize), margin: n(o.margin), width: n(o.pageWidth), height: n(o.pageHeight),
-        separate: b(o.separate),
+        separate: b(o.separate), fit: s(o.imageFit),
       }, progress);
     }
     case "scan": {
@@ -130,7 +130,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     case "pdfToJpg": {
       const { pdfToImages, extractImages } = await import("./convert");
       return each(files, progress, (f, p) =>
-        s(o.jpgMode) === "images" ? extractImages(f, signal)
+        s(o.jpgMode) === "images" ? extractImages(f, signal, o.imageMin === undefined ? 64 : n(o.imageMin))
           : pdfToImages(f, { dpi: s(o.dpi), customDpi: s(o.customDpi), format: s(o.format), pageRange: s(o.pageRange), transparent: b(o.transparent), quality: n(o.imageQuality) || undefined }, p, signal), signal);
     }
     case "pdfToWord": {

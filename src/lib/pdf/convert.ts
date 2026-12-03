@@ -3,7 +3,7 @@
 import type { PDFPageProxy } from "pdfjs-dist";
 import {
   PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, PDFNumber, PDFHexString, PDFString,
-  concatTransformationMatrix, drawObject, popGraphicsState, pushGraphicsState,
+  clip, concatTransformationMatrix, drawObject, endPath, popGraphicsState, pushGraphicsState, rectangle,
 } from "pdf-lib";
 import {
   baseName, bytesOf, canvasToBlob, closePdf, fitScale, openPdf, pageSet, pdfBlob, pdfjs, renderPage,
@@ -36,7 +36,8 @@ const MIN_PAGE = 3;
 export async function imagesToPdf(
   files: Blob[],
   names: string[],
-  o: { orientation: string; pageSize: string; margin: number; width?: number; height?: number; separate: boolean },
+  // `fit`: "contain" (whole image, centred; the default), "cover" (fills the area inside the margins, the overflow cut off) or "stretch".
+  o: { orientation: string; pageSize: string; margin: number; width?: number; height?: number; separate: boolean; fit?: string },
   progress?: Progress,
 ): Promise<Output[]> {
   const make = async (subset: number[]) => {
@@ -67,11 +68,16 @@ export async function imagesToPdf(
           // is widened, and the image keeps its shape in the middle.
           [pw, ph] = [Math.max(pw, MIN_PAGE), Math.max(ph, MIN_PAGE)];
           const page = doc.addPage([pw, ph]);
-          const scale = Math.min((pw - margin * 2) / img.width, (ph - margin * 2) / img.height);
-          const w = img.width * scale;
-          const h = img.height * scale;
+          // A page sized to the image ("fit") is filled either way.
+          const fit = o.pageSize === "fit" ? "contain" : o.fit === "cover" || o.fit === "stretch" ? o.fit : "contain";
+          const aw = pw - margin * 2, ah = ph - margin * 2;
+          const scale = (fit === "cover" ? Math.max : Math.min)(aw / img.width, ah / img.height);
+          const w = fit === "stretch" ? aw : img.width * scale;
+          const h = fit === "stretch" ? ah : img.height * scale;
           const x = (pw - w) / 2;
           const y = (ph - h) / 2;
+          // What spills past the margins when filling is cut off there.
+          if (fit === "cover") page.pushOperators(pushGraphicsState(), rectangle(margin, margin, aw, ah), clip(), endPath());
           if (img.orientation === 1) {
             page.drawImage(embedded, { x, y, width: w, height: h });
           } else {
@@ -80,6 +86,7 @@ export async function imagesToPdf(
             const name = page.node.newXObject("Image", embedded.ref);
             page.pushOperators(pushGraphicsState(), concatTransformationMatrix(...pdfImageMatrix(img.orientation, sw, sh, x, y, w, h)), drawObject(name), popGraphicsState());
           }
+          if (fit === "cover") page.pushOperators(popGraphicsState());
         }
       });
       progress?.(i + 1, files.length);
@@ -224,7 +231,9 @@ export async function pdfToImages(file: File, o: ImageOptions, progress?: Progre
 // Pulls out the pictures stored in the file, each once: JPEGs byte for byte,
 // the rest as PNG with their soft mask as alpha. Palettes, ICC profiles, PNG
 // predictors, 16-bit and CMYK samples are read as Compress reads them.
-export async function extractImages(file: File, signal?: AbortSignal): Promise<Output[]> {
+// Pictures smaller than `minSide` × `minSide` pixels in area (64 by default:
+// icons and spacers) are left out; 0 keeps every one.
+export async function extractImages(file: File, signal?: AbortSignal, minSide = 64): Promise<Output[]> {
   const { doc } = await openForEdit(await bytesOf(file), file.name);
   const ctx = doc.context;
   const { readImage, colourOf, filterNames, num } = await import("./optimize");
@@ -243,7 +252,7 @@ export async function extractImages(file: File, signal?: AbortSignal): Promise<O
     const d = obj.dict;
     if (d.get(PDFName.of("Subtype")) !== PDFName.of("Image") || d.lookup(PDFName.of("ImageMask"))) continue;
     const w = num(d, "Width"), h = num(d, "Height");
-    if (!w || !h || w * h < 64 * 64) continue; // skip icons and spacer pixels
+    if (!w || !h || w * h < minSide * minSide) continue; // icons and spacer pixels
     // The same picture stored twice (pasted on several pages) comes out once.
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", obj.contents as BufferSource))).join(",");
     if (seen.has(hash)) continue;
