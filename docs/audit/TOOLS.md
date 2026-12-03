@@ -619,45 +619,45 @@ Shared fixes that every kit tool gets: settings panel beside the work (sticky on
 
 | Tool | Options | Status | Notes |
 |---|---|---|---|
-| voice-recorder | custom: recorder | todo |  |
-| screen-recorder | custom: recorder | todo |  |
-| webcam-photo | custom: camera | todo |  |
-| webcam-recorder | custom: recorder | todo |  |
-| metronome | custom: metronome | todo |  |
-| audio-trimmer | 5 | todo |  |
-| audio-joiner | 3 | todo |  |
-| change-audio-volume | 5 | todo |  |
-| audio-speed-changer | 2 | todo |  |
-| reverse-audio | 0 | todo |  |
-| audio-converter | 3 | todo |  |
-| extract-audio-from-video | 2 | todo |  |
-| remove-silence | 4 | todo |  |
-| audio-info | 0 | todo |  |
-| waveform-generator | 7 | todo |  |
-| ringtone-maker | 2 | todo |  |
-| tone-generator | 4 | todo |  |
-| noise-generator | 3 | todo |  |
-| frequency-sweep | 5 | todo |  |
-| binaural-beats | 4 | todo |  |
-| dtmf-generator | 3 | todo |  |
+| voice-recorder | custom: recorder | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| screen-recorder | custom: recorder | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| webcam-photo | custom: camera | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| webcam-recorder | custom: recorder | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| metronome | custom: metronome | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| audio-trimmer | 5 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| audio-joiner | 3 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| change-audio-volume | 5 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| audio-speed-changer | 2 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| reverse-audio | 0 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| audio-converter | 3 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| extract-audio-from-video | 2 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| remove-silence | 4 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| audio-info | 0 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| waveform-generator | 7 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| ringtone-maker | 2 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| tone-generator | 4 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| noise-generator | 3 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| frequency-sweep | 5 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| binaural-beats | 4 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| dtmf-generator | 3 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
 | text-to-speech | 3 | done | Rebuilt: language and voice pickers, preview, speed/pitch/volume/pauses, play/pause/stop/skip, word highlight, studio-voice WAV download |
-| video-to-gif | 6 | todo |  |
-| video-frame-extractor | 5 | todo |  |
-| video-thumbnail | 2 | todo |  |
-| video-info | 0 | todo |  |
-| video-trimmer | 4 | todo |  |
-| video-compressor | 3 | todo |  |
-| mute-video | 2 | todo |  |
-| rotate-video | 3 | todo |  |
-| video-speed-changer | 2 | todo |  |
-| add-text-to-video | 7 | todo |  |
-| video-recorder-check | 0 | todo |  |
-| audio-tempo-changer | 2 | todo |  |
-| audio-pitch-changer | 3 | todo |  |
-| audio-fade | 4 | todo |  |
-| stereo-to-mono | 2 | todo |  |
-| audio-spectrogram | 5 | todo |  |
-| video-crop | 7 | todo |  |
-| video-converter | 3 | todo |  |
-| video-contact-sheet | 5 | todo |  |
+| video-to-gif | 6 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| video-frame-extractor | 5 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| video-thumbnail | 2 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| video-info | 0 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| video-trimmer | 4 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| video-compressor | 3 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| mute-video | 2 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| rotate-video | 3 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| video-speed-changer | 2 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| add-text-to-video | 7 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| video-recorder-check | 0 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| audio-tempo-changer | 2 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| audio-pitch-changer | 3 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| audio-fade | 4 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| stereo-to-mono | 2 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| audio-spectrogram | 5 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| video-crop | 7 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| video-converter | 3 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
+| video-contact-sheet | 5 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
 

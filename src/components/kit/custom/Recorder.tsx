@@ -21,6 +21,8 @@ export default function Recorder({ tool }: { tool: KitTool }) {
   const [mic, setMic] = useState(""), [cam, setCam] = useState("");
   const [withMic, setWithMic] = useState(kind !== "screen"), [sysAudio, setSysAudio] = useState(true);
   const [quality, setQuality] = useState("720");
+  // Voice memos keep the raw sound by default (music, instruments); calls and screen talk-overs get cleaned.
+  const [clean, setClean] = useState(kind !== "voice"), [countIn, setCountIn] = useState(false), [limit, setLimit] = useState(0), [counting, setCounting] = useState(0);
   const [state, setState] = useState<"idle" | "live" | "paused">("idle");
   const [elapsed, setElapsed] = useState(0), [level, setLevel] = useState(0);
   const [out, setOut] = useState<Out | null>(null);
@@ -36,9 +38,9 @@ export default function Recorder({ tool }: { tool: KitTool }) {
 
   useEffect(() => {
     if (state !== "live") return;
-    const h = setInterval(() => setElapsed(clock.current.banked + performance.now() - clock.current.start), 200);
+    const h = setInterval(() => { const e = clock.current.banked + performance.now() - clock.current.start; setElapsed(e); if (limit && e >= limit * 60000) stop(); }, 200);
     return () => clearInterval(h);
-  }, [state]);
+  }, [state, limit]);
 
   async function start() {
     setErr(""); setOut(null);
@@ -52,7 +54,7 @@ export default function Recorder({ tool }: { tool: KitTool }) {
         // Tracked at once, so a refused microphone below still ends the screen share.
         extras.current = [s];
         if (withMic) {
-          const m = await navigator.mediaDevices.getUserMedia({ audio: mic ? { deviceId: { exact: mic } } : true });
+          const m = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: mic ? { exact: mic } : undefined, echoCancellation: clean, noiseSuppression: clean, autoGainControl: clean } });
           // Mix the microphone with system audio into one track.
           const ctx = (ac.current = new AudioContext()), dest = ctx.createMediaStreamDestination();
           [s, m].forEach((x) => x.getAudioTracks().length && ctx.createMediaStreamSource(x).connect(dest));
@@ -61,7 +63,7 @@ export default function Recorder({ tool }: { tool: KitTool }) {
         }
       } else {
         s = await navigator.mediaDevices.getUserMedia({
-          audio: kind === "voice" || withMic ? { deviceId: mic ? { exact: mic } : undefined, echoCancellation: kind !== "voice", noiseSuppression: kind !== "voice" } : false,
+          audio: kind === "voice" || withMic ? { deviceId: mic ? { exact: mic } : undefined, echoCancellation: clean, noiseSuppression: clean, autoGainControl: clean } : false,
           video: kind === "webcam" ? { deviceId: cam ? { exact: cam } : undefined, height: { ideal: h } } : false,
         });
       }
@@ -88,6 +90,7 @@ export default function Recorder({ tool }: { tool: KitTool }) {
       };
       // The user can end screen sharing from the browser bar.
       s.getVideoTracks()[0]?.addEventListener("ended", () => stop());
+      if (countIn) { for (let k = 3; k > 0; k--) { setCounting(k); await new Promise((res) => setTimeout(res, 1000)); if (!stream.current) { setCounting(0); return; } } setCounting(0); }
       r.start(1000); rec.current = r;
       clock.current = { start: performance.now(), banked: 0 }; setElapsed(0); setState("live");
     } catch (e) {
@@ -121,7 +124,7 @@ export default function Recorder({ tool }: { tool: KitTool }) {
         <Icon size={28} className={state === "live" ? "text-[#dc2626]" : "text-muted"} aria-hidden />
         <div className="tabular text-[48px] font-semibold leading-none">{fmtTime(elapsed / 1000)}</div>
         <div className="h-2 w-full max-w-[360px] overflow-hidden rounded-full bg-surface-2" aria-hidden><div className="h-full bg-brand transition-[width] duration-75" style={{ width: `${Math.min(1, level * 1.4) * 100}%` }} /></div>
-        <div className="text-[14px] text-muted">{state === "live" ? "Recording" : state === "paused" ? "Paused" : "Ready. Recordings stay on this device."}</div>
+        <div className="text-[14px] text-muted">{counting ? `Starting in ${counting}…` : state === "live" ? `Recording${limit ? ` · stops at ${limit} min` : ""}` : state === "paused" ? "Paused" : "Ready. Recordings stay on this device."}</div>
       </div>
       {!busy && (
         <div className="card flex flex-wrap items-end gap-4 p-4">
@@ -130,6 +133,9 @@ export default function Recorder({ tool }: { tool: KitTool }) {
           {kind !== "voice" && <label className="grid gap-1 text-[13px] font-medium text-muted">Quality<select className="field w-32" value={quality} onChange={(e) => setQuality(e.target.value)}>{Object.keys(BITRATE).map((q) => <option key={q} value={q}>{q === "2160" ? "4K (2160p)" : `${q}p`}</option>)}</select></label>}
           {kind !== "voice" && <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={withMic} onChange={(e) => setWithMic(e.target.checked)} />Record my microphone</label>}
           {kind === "screen" && <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={sysAudio} onChange={(e) => setSysAudio(e.target.checked)} />Tab or system audio</label>}
+          {(kind === "voice" || withMic) && <label className="flex h-10 items-center gap-2 text-[15px]" title="Echo cancellation, noise suppression and automatic level. Turn off for music."><input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} />Clean up the sound (noise, echo, level)</label>}
+          <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={countIn} onChange={(e) => setCountIn(e.target.checked)} />3-second count-in</label>
+          <label className="grid gap-1 text-[13px] font-medium text-muted">Stop after<select className="field w-36" value={limit} onChange={(e) => setLimit(+e.target.value)}>{[0, 1, 5, 10, 15, 30, 60, 120].map((m) => <option key={m} value={m}>{m ? `${m} min` : "No limit"}</option>)}</select></label>
         </div>
       )}
       <div className="flex flex-wrap gap-2">

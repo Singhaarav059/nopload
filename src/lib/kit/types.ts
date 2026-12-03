@@ -170,7 +170,7 @@ const HARD = new Set([
   "rounded-corners:r", "square-image:pad", "favicon-generator:pad", "circle-crop:rw", "text-favicon:size", "logo-watermark:size",
   "adjust-image:b", "adjust-image:c", "neumorphism-generator:int", "wave-generator:height", "border-radius-generator:tl", "border-radius-generator:tr",
   "border-radius-generator:br", "border-radius-generator:bl", "border-radius-generator:tl2", "border-radius-generator:tr2", "border-radius-generator:br2",
-  "border-radius-generator:bl2", "text-to-speech:rate", "video-speed-changer:s", "frequency-sweep:b", "tone-generator:f", "ringtone-maker:len",
+  "border-radius-generator:bl2", "text-to-speech:rate", "video-speed-changer:s", "frequency-sweep:b", "tone-generator:f", "ringtone-maker:len", "noise-generator:dur",
 ]);
 export function typedRange(slug: string, x: Extract<Opt, { type: "range" }>): [number, number] {
   const hard = x.hard ?? (HARD.has(`${slug}:${x.key}`) || HARD_KEYS.has(x.key) || /%|°|deg/.test(x.unit ?? "") || (x.min >= 0 && x.max <= 1));
