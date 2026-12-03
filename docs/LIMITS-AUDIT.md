@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Already open 1, Done 122, Left 21, Not added (no new dependencies in this change) 13, Partly 42, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Already open 1, Done 123, Left 20, Not added (no new dependencies in this change) 13, Partly 42, — 115.
 
 ## What changed for every tool
 
@@ -687,7 +687,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | video-frame-extractor | media.ts:174-176 | "Every N s" silently stops at 500 frames; every 0.1–60 s; count 1–500 (soft); w 0–3840 (soft) | Memory | RELAX | Encode and release each frame as it is captured (frames() keeps all ImageData) and say "first 500 of N" if a cap remains; `every` typed up to 3600 s | Partly: the slider takes a typed value (S1); the rest needs per-tool code |
 | video-trimmer / compressor / mute / rotate / speed / add-text / crop / converter | media.ts:189-195, 257-266, lib/audio.ts:96-122 | Re-encoding runs in real time via MediaRecorder (a 1-hour video takes 1 hour, tab must stay open); output mostly WebM; MP4 "where supported" | MediaRecorder is the only built-in encoder path used | NEEDS-DEPENDENCY | WebCodecs `VideoEncoder`/`AudioEncoder` + `mediabunny` (demux + mux MP4/WebM, faster than real time) | Not added (no new dependencies in this change) |
 | video-trimmer / compressor / converter bitrate | media.ts:189, 190, 266 | Bitrate presets only (1–8 Mbps), widths 1080p/720p/480p/360p | presets | RELAX | Custom… Mbps and Custom width | Done: Custom… on the select (S2) |
-| mute-video / rotate-video / add-text-to-video | media.ts:191, 192, 195 | Bitrate hard-coded 4 Mbps; output always .webm even where MP4 works | hard-coded | RELAX | Add the same Quality + Format selects as video-trimmer | Left: needs per-tool code beyond the shared option changes |
+| mute-video / rotate-video / add-text-to-video | media.ts:191, 192, 195 | Bitrate hard-coded 4 Mbps; output always .webm even where MP4 works | hard-coded | RELAX | Add the same Quality + Format selects as video-trimmer | Done: the trimmer's Quality (with Custom… bps) and WebM/MP4 Format |
 | rotate-video | media.ts:192 | 90/180/270 only | preset | KEEP | free angles would need cropping; fine | — |
 | video-speed-changer | media.ts:193 | 0.25–4× | arbitrary (playbackRate allows 0.0625–16 in Chrome) | RELAX | typed 0.0625–16 | Partly: typed values stop at the slider's end where that end is a real bound (KitWorkspace typedRange) |
 | add-text-to-video | media.ts:194-199 | size 2–15 %; 4 positions; one font; always 4 Mbps | presets | RELAX | size typed up to 40 %; add left/top-left/top-right; font select | Partly: the slider takes a typed value (S1); the rest needs per-tool code |
