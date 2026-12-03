@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { SecondsField } from "./SecondsField";
 import { Copy, Globe, Loader2, Send, Square } from "lucide-react";
 import type { KitTool, Out } from "@/lib/kit/types";
 import { bytes } from "@/lib/kit/types";
@@ -106,7 +107,7 @@ export default function HttpClient({ tool }: { tool: KitTool }) {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-[14px] text-muted">Time limit<select className="field h-9 w-auto py-0" value={timeout} onChange={(e) => setTimeoutS(+e.target.value)}>{[10, 30, 60, 120].map((s) => <option key={s} value={s}>{s} s</option>)}</select></label>
+          <SecondsField label="Time limit" value={timeout} set={setTimeoutS} presets={[10, 30, 60, 120]} min={1} max={3600} className="field h-9 w-28 py-0 tabular" />
           <button type="button" className="btn" onClick={() => { void navigator.clipboard?.writeText(curl()); setCopied(true); setTimeout(() => setCopied(false), 1200); }}><Copy size={16} />{copied ? "Copied" : "Copy as cURL"}</button>
           {history.length > 0 && (
             <label className="flex min-w-0 items-center gap-2 text-[14px] text-muted">Recent<select className="field h-9 min-w-0 max-w-[340px] py-0" value="" onChange={(e) => { const s = history[+e.target.value]; if (s) { setMethod(s.method); setUrl(s.url); setHeaders(s.headers); setBody(s.body); setKind(s.kind); } }}><option value="">Pick a past request…</option>{history.map((s, i) => <option key={i} value={i}>{s.method} {s.url}</option>)}</select></label>

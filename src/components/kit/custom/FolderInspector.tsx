@@ -101,9 +101,9 @@ function report(root: string, entries: Entry[], dirs: Set<string>): Out {
     { stats: [["Folder", root], ["Files", fmt(entries.length, 0)], ["Folders", fmt(Math.max(0, dirs.size - 1), 0)], ["Total size", bytes(total)], ["Average file", bytes(entries.length ? total / entries.length : 0)], ["Largest file", sorted[0] ? `${sorted[0].path.split("/").pop()} (${bytes(sorted[0].size)})` : "—"], ["Deepest nesting", `${depth} levels`], ["Empty files", entries.filter((e) => !e.size).length], ["Hidden files", hidden], ["Oldest change", date(dated[0]?.modified ?? 0)], ["Newest change", date(dated.at(-1)?.modified ?? 0)], ["Possible duplicates", dupes.length ? `${dupes.length} sets, ${bytes(wasted)} extra` : "None"]] },
     { table: { head: ["Type", "Files", "Size", "Share"], rows: [...types].sort((a, b) => b[1].size - a[1].size).map(([t, v]) => [t, v.n, bytes(v.size), pct(v.size)]) }, csv: true },
     { table: { head: ["Subfolder", "Files", "Size", "Share"], rows: [...tops].sort((a, b) => b[1].size - a[1].size).map(([t, v]) => [t, v.n, bytes(v.size), pct(v.size)]) }, csv: true },
-    { table: { head: ["Largest files", "Size", "Modified"], rows: sorted.slice(0, 25).map((e) => [e.path, bytes(e.size), date(e.modified)]) }, csv: true },
+    { table: { head: ["Largest files", "Size", "Modified"], rows: sorted.slice(0, 200).map((e) => [e.path, bytes(e.size), date(e.modified)]) }, csv: true },
   ];
-  if (dupes.length) parts.push({ table: { head: ["Same name and size", "Copies", "Each", "Where"], rows: dupes.slice(0, 50).map((g) => [g[0].path.split("/").pop()!, g.length, bytes(g[0].size), g.map((e) => e.path.split("/").slice(0, -1).join("/") || "/").join(" · ")]) } });
+  if (dupes.length) parts.push({ table: { head: ["Same name and size", "Copies", "Each", "Where"], rows: dupes.map((g) => [g[0].path.split("/").pop()!, g.length, bytes(g[0].size), g.map((e) => e.path.split("/").slice(0, -1).join("/") || "/").join(" · ")]) } });
   parts.push({ files: [{ name: `${root.replace(/[^\w.-]+/g, "-")}-files.csv`, blob: new Blob([csv], { type: "text/csv" }) }], note: "Every file with its size and date, as CSV" });
   return { parts };
 }

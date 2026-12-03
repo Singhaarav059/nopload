@@ -1,4 +1,4 @@
-import { type KitTool, fmt, sel, tog, nm, tx, bytes } from "./types";
+import { type KitTool, fmt, sel, tog, nm, tx, bytes, own } from "./types";
 import { md5, crc32, hex } from "./lib/hash";
 import { chart } from "./lib/chart";
 
@@ -115,7 +115,7 @@ export const FILE_TOOLS: KitTool[] = [
     for (const file of files) {
       const b = new Uint8Array(await file.arrayBuffer()), t = sniff(b, file.name), ext = file.name.split(".").pop()?.toLowerCase() ?? "";
       const mismatch = ext && t.ext !== ext && !(t.ext === "jpg" && /jpe?g|jfif/.test(ext)) && !(t.ext === "tif" && ext === "tiff") && !(t.ext === "txt" && /md|log|ini|cfg|txt|ts|js|py|css|yml|yaml|toml/.test(ext));
-      rows.push([file.name, t.type, mismatch ? `⚠ named .${ext}, looks like .${t.ext}` : "✓", bytes(file.size), new Date(file.lastModified).toLocaleString(), t.mime.startsWith("text") || /json|xml|csv|svg/.test(t.mime) ? encodingOf(b) : "—", (await sha256(b)).slice(0, 16) + "…"]);
+      rows.push([file.name, t.type, mismatch ? `⚠ named .${ext}, looks like .${t.ext}` : "✓", bytes(file.size), new Date(file.lastModified).toLocaleString(), t.mime.startsWith("text") || /json|xml|csv|svg/.test(t.mime) ? encodingOf(b) : "—", await sha256(b)]);
       progress(++i / files.length);
     }
     return { table: { head: ["File", "Detected type", "Extension", "Size", "Modified", "Encoding", "SHA-256"], rows } };
@@ -201,13 +201,15 @@ export const FILE_TOOLS: KitTool[] = [
     const name = String(o.name) || parts[0].name.replace(/\.(part)?0*1$|\.\d{3}$/i, "");
     return { files: [{ name, blob: new Blob(parts) }], note: `Joined in this order: ${parts.map((p) => p.name).join(", ")}` };
   } }),
-  f({ slug: "text-encoding-converter", name: "Text Encoding Converter", desc: "Fix garbled text: convert Latin-1, Windows-1252, UTF-16 and more to UTF-8", featured: false, opts: [sel("from", "Read as", [["auto", "Detect"], ["utf-8", "UTF-8"], ["windows-1252", "Windows-1252 / Latin-1"], ["utf-16le", "UTF-16 LE"], ["utf-16be", "UTF-16 BE"], ["iso-8859-2", "ISO-8859-2 (Central European)"], ["windows-1251", "Windows-1251 (Cyrillic)"], ["shift_jis", "Shift-JIS"], ["gbk", "GBK (Chinese)"], ["big5", "Big5"]]), tog("bom", "Add a BOM (helps Excel open CSVs)"), sel("eol", "Line endings", [["keep", "Keep"], ["lf", "LF (Mac, Linux)"], ["crlf", "CRLF (Windows)"]])], run: async ({ files, o }) => {
+  f({ slug: "text-encoding-converter", name: "Text Encoding Converter", desc: "Fix garbled text: convert Latin-1, Windows-1252, UTF-16 and more to UTF-8", featured: false, opts: [own(sel("from", "Read as", [["auto", "Detect"], ["utf-8", "UTF-8"], ["windows-1252", "Windows-1252 / Latin-1"], ["utf-16le", "UTF-16 LE"], ["utf-16be", "UTF-16 BE"], ["iso-8859-2", "ISO-8859-2 (Central European)"], ["windows-1251", "Windows-1251 (Cyrillic)"], ["shift_jis", "Shift-JIS"], ["gbk", "GBK (Chinese)"], ["big5", "Big5"]]), { kind: "text", placeholder: "Any encoding label, like euc-kr, koi8-r or windows-874", default: "euc-kr" }), tog("bom", "Add a BOM (helps Excel open CSVs)"), sel("eol", "Line endings", [["keep", "Keep"], ["lf", "LF (Mac, Linux)"], ["crlf", "CRLF (Windows)"]])], run: async ({ files, o }) => {
     const out = [];
     for (const x of files) {
       const b = new Uint8Array(await x.arrayBuffer());
       let enc = String(o.from);
       if (enc === "auto") { const e = encodingOf(b); enc = e.startsWith("UTF-16 LE") ? "utf-16le" : e.startsWith("UTF-16 BE") ? "utf-16be" : e.startsWith("Not UTF-8") ? "windows-1252" : "utf-8"; }
-      let t = new TextDecoder(enc).decode(b).replace(/^﻿/, "");
+      let dec: TextDecoder;
+      try { dec = new TextDecoder(enc.trim()); } catch { throw new Error(`"${enc}" isn't an encoding this browser knows (try euc-kr, koi8-r or windows-874).`); }
+      let t = dec.decode(b).replace(/^﻿/, "");
       if (o.eol === "lf") t = t.replace(/\r\n?/g, "\n"); if (o.eol === "crlf") t = t.replace(/\r?\n/g, "\r\n");
       out.push({ name: x.name, blob: new Blob([o.bom ? "﻿" : "", t], { type: "text/plain;charset=utf-8" }) });
     }

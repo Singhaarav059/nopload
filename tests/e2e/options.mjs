@@ -109,5 +109,34 @@ await suite(async ({ browser, test }) => {
     return "cleared, then ||";
   });
 
+  await test("kit timers: a cleared field takes a new number, past the old caps", async () => {
+    await open(page, "/en/pomodoro-timer");
+    const focus = page.getByRole("spinbutton", { name: "Focus (min)" });
+    // Clearing used to put 1 back at once, so typing 25 gave 125.
+    await focus.fill("");
+    await focus.pressSequentially("240");
+    await focus.blur();
+    if ((await focus.inputValue()) !== "240") throw new Error(`focus ${await focus.inputValue()}`);
+    await open(page, "/en/countdown-timer");
+    const min = page.getByRole("spinbutton", { name: "Minutes" });
+    await min.fill("90");
+    await min.blur();
+    if ((await min.inputValue()) !== "90") throw new Error(`minutes ${await min.inputValue()}`);
+    return "focus 240 min, 90 minutes";
+  });
+
+  await test("kit: a typed time zone and a custom TOTP period are used", async () => {
+    await open(page, "/en/timezone-converter");
+    await page.getByRole("textbox", { name: "Also show (zones, comma-separated)" }).fill("Pacific/Chatham");
+    await page.getByText("Pacific/Chatham", { exact: true }).first().waitFor({ timeout: 10000 });
+    await open(page, "/en/totp-generator");
+    await page.locator("#opt-digits").selectOption({ label: "Custom…" });
+    const digits = page.getByRole("spinbutton", { name: "Digits, custom" });
+    await digits.fill("10");
+    await digits.blur();
+    await page.getByText(/^\d{5} ?\d{5}$|^\d{10}$/).first().waitFor({ timeout: 10000 });
+    return "Pacific/Chatham listed; a 10-digit code";
+  });
+
   await ctx.close();
 });

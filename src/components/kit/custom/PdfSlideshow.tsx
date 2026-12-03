@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SecondsField } from "./SecondsField";
 import { ChevronLeft, ChevronRight, FileUp, Maximize, Play, X } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { KitTool } from "@/lib/kit/types";
@@ -136,7 +137,7 @@ export default function PdfSlideshow({ tool }: { tool: KitTool }) {
         {doc && (
           <>
             <button type="button" className="btn" onClick={() => present(1)}><Play size={16} />Present from the start</button>
-            <label className="grid gap-1 text-[13px] font-medium text-muted">Advance<select className="field w-40" value={auto} onChange={(e) => setAuto(+e.target.value)}><option value={0}>When I click</option>{[3, 5, 10, 15, 30, 60].map((s) => <option key={s} value={s}>Every {s} seconds</option>)}</select></label>
+            <SecondsField label="Advance every" value={auto} set={setAuto} presets={[3, 5, 10, 15, 30, 60]} max={3600} zero="When I click" />
             <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} />Loop</label>
           </>
         )}

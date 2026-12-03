@@ -2,6 +2,7 @@ import { type KitTool, type Opt, type Out, type Vals, fmt, sel, tog, nm, rg, tx,
 import { type Fmt, type Cv, type G, canvas, ctx, decode, draw, resample, encode, encodeUnder, extOf, rename, mimeOf, ico, pixels, put, convolve, roundRect, wrap, hexRgb } from "./lib/img";
 import { readExif } from "./lib/exif";
 import { crc32 } from "./lib/hash";
+import { memoryBudget } from "../budget";
 import { simulatePixels, CVD_TYPES } from "./lib/color";
 import { chart } from "./lib/chart";
 
@@ -201,15 +202,23 @@ function resizeTo(img: Src, o: Vals): Cv {
 
 const RATIOS: [string, string][] = [["free", "Free (use the numbers)"], ["1:1", "Square 1:1"], ["4:5", "Portrait 4:5"], ["3:4", "3:4"], ["2:3", "2:3"], ["9:16", "Story 9:16"], ["16:9", "Wide 16:9"], ["4:3", "4:3"], ["3:2", "3:2"], ["21:9", "Ultrawide 21:9"]];
 
-async function grabFrames(file: File, max = 300): Promise<{ frames: ImageBitmap[]; delays: number[] }> {
+// Every frame that fits in a third of the device's memory budget (300 at least),
+// and how many the file has, so a cut is said, not silent.
+async function grabFrames(file: File): Promise<{ frames: ImageBitmap[]; delays: number[]; total: number }> {
   const Dec = (globalThis as unknown as { ImageDecoder?: new (o: object) => { tracks: { ready: Promise<void>; selectedTrack: { frameCount: number } }; decode(o: object): Promise<{ image: VideoFrame }>; close(): void } }).ImageDecoder;
   if (!Dec) throw new Error("This browser can't split animations yet (needs ImageDecoder: Chrome, Edge or Opera).");
   const dec = new Dec({ data: file.stream(), type: file.type || "image/gif" });
   await dec.tracks.ready;
-  const n = Math.min(dec.tracks.selectedTrack.frameCount, max), frames: ImageBitmap[] = [], delays: number[] = [];
-  for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); frames.push(await createImageBitmap(image)); delays.push((image.duration ?? 100000) / 1000); image.close(); }
+  const total = dec.tracks.selectedTrack.frameCount, frames: ImageBitmap[] = [], delays: number[] = [];
+  let n = total;
+  for (let i = 0; i < n; i++) {
+    const { image } = await dec.decode({ frameIndex: i });
+    const bmp = await createImageBitmap(image);
+    if (i === 0) n = Math.min(total, Math.max(300, Math.floor(memoryBudget() / 3 / Math.max(1, bmp.width * bmp.height * 4))));
+    frames.push(bmp); delays.push((image.duration ?? 100000) / 1000); image.close();
+  }
   dec.close();
-  return { frames, delays };
+  return { frames, delays, total };
 }
 
 export const IMAGE_TOOLS: KitTool[] = [
@@ -476,19 +485,19 @@ export const IMAGE_TOOLS: KitTool[] = [
     return { image: blob, name: "animation.gif", note: `${frames.length} frames · ${bytes(blob.size)}` };
   } }),
   raw({ slug: "gif-to-frames", name: "GIF to Frames", desc: "Split an animated GIF, WebP or APNG into PNG frames", input: "file", accept: ".gif,.webp,.png,.apng,image/gif,image/webp,image/apng", run: async ({ files, progress }) => {
-    const { frames, delays } = await grabFrames(files[0]);
+    const { frames, delays, total } = await grabFrames(files[0]);
     const out = [];
     for (let i = 0; i < frames.length; i++) { out.push({ name: `frame-${String(i + 1).padStart(3, "0")}.png`, blob: await encode(draw(frames[i]), "png") }); progress((i + 1) / frames.length); }
-    return { files: out, zip: "frames.zip", note: `${frames.length} frames, ${fmt(delays.reduce((a, x) => a + x, 0) / 1000, 2)} s in all` };
+    return { files: out, zip: "frames.zip", note: `${frames.length} frames, ${fmt(delays.reduce((a, x) => a + x, 0) / 1000, 2)} s in all${total > frames.length ? ` (the first ${frames.length} of ${total}: more would not fit in this device's memory)` : ""}` };
   } }),
   raw({ slug: "gif-speed-changer", name: "GIF Speed Changer", desc: "Speed up, slow down or reverse an animated GIF", input: "file", accept: ".gif,image/gif,.webp,image/webp", live: false, opts: [rg("speed", "Speed", 1.5, 0.1, 5, 0.05, "×"), tog("reverse", "Reverse"), nm("w", "Width (0 = keep)", 0, 0, 1600, 1, "px")], run: async ({ files, o }) => {
-    const { frames, delays } = await grabFrames(files[0]);
+    const { frames, delays, total } = await grabFrames(files[0]);
     const W = +o.w || frames[0].width, H = Math.round((W * frames[0].height) / frames[0].width);
     let fr = frames.map((f, i) => ({ data: ctx(resample(f, W, H)).getImageData(0, 0, W, H).data, w: W, h: H, delay: Math.max(20, (delays[i] || 100) / +o.speed) }));
     if (o.reverse) fr = fr.reverse();
     const { encodeGif } = await import("./lib/gif");
     const blob = encodeGif(fr, { dither: false });
-    return { image: blob, name: rename(files[0].name, "gif", "-edited"), note: `${fr.length} frames · ${bytes(blob.size)}` };
+    return { image: blob, name: rename(files[0].name, "gif", "-edited"), note: `${fr.length} frames · ${bytes(blob.size)}${total > frames.length ? ` (the first ${frames.length} of ${total}: more would not fit in this device's memory)` : ""}` };
   } }),
   // ---- Icons
   raw({ slug: "favicon-generator", name: "Favicon Generator", desc: "favicon.ico, PNG sizes, Apple touch icon and a web manifest from one image", featured: true, input: "file", accept: ACCEPT, opts: [tx("name", "Site name", "My Site"), col("theme", "Theme colour", "#ffffff"), rg("pad", "Padding", 0, 0, 30, 1, "%"), tog("round", "Rounded")], run: async ({ files, o }) => {

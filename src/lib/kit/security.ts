@@ -1,4 +1,4 @@
-import { type KitTool, fmt, sel, tog, nm, tx } from "./types";
+import { type KitTool, fmt, sel, tog, nm, tx, own } from "./types";
 import { md5, crc32, hex, b64, utf8, hmac } from "./lib/hash";
 import { base32, unbase32 } from "./developer";
 import { readExif, stripJpeg, stripPng } from "./lib/exif";
@@ -185,7 +185,7 @@ export const SECURITY_TOOLS: KitTool[] = [
   s({ slug: "decrypt-file", name: "Decrypt File", desc: "Open a .nopload file with its password", input: "files", accept: ".nopload", live: false, opts: [{ key: "pass", label: "Password", type: "text", default: "" }], run: async ({ files, o }) => { const out = []; for (const f of files) out.push({ name: f.name.replace(/\.nopload$/, ""), blob: new Blob([(await decrypt(new Uint8Array(await f.arrayBuffer()), String(o.pass))) as BlobPart]) }); return { files: out, zip: "decrypted.zip" }; } }),
   s({ slug: "encrypt-text", name: "Encrypt Text", desc: "Turn a message into password-protected text you can paste anywhere", input: "text", live: false, sample: "Meet at the café at 6.", opts: [{ key: "pass", label: "Password", type: "text", default: "" }], run: async ({ text, o }) => b64(await encrypt(utf8(text), String(o.pass))) }),
   s({ slug: "decrypt-text", name: "Decrypt Text", desc: "Read text made with Encrypt Text, using its password", input: "text", live: false, sample: "", opts: [{ key: "pass", label: "Password", type: "text", default: "" }], run: async ({ text, o }) => new TextDecoder().decode(await decrypt(Uint8Array.from(atob(text.trim()), (c) => c.charCodeAt(0)), String(o.pass))) }),
-  s({ slug: "totp-generator", name: "TOTP Code Generator", desc: "Two-factor codes from a secret, plus a setup QR code", opts: [tx("secret", "Secret (Base32)", "JBSWY3DPEHPK3PXP"), tx("label", "Account", "you@example.com"), tx("issuer", "Issuer", "Nopload"), sel("digits", "Digits", ["6", "8"]), sel("period", "Period", [["30", "30 seconds"], ["60", "60 seconds"]]), sel("algo", "Algorithm", [["SHA-1", "SHA-1 (most apps)"], ["SHA-256", "SHA-256"], ["SHA-512", "SHA-512"]])], run: async ({ o }) => {
+  s({ slug: "totp-generator", name: "TOTP Code Generator", desc: "Two-factor codes from a secret, plus a setup QR code", opts: [tx("secret", "Secret (Base32)", "JBSWY3DPEHPK3PXP"), tx("label", "Account", "you@example.com"), tx("issuer", "Issuer", "Nopload"), own(sel("digits", "Digits", ["6", "8"]), { kind: "number", min: 4, max: 10, default: "7" }), own(sel("period", "Period", [["30", "30 seconds"], ["60", "60 seconds"]]), { kind: "number", min: 5, max: 3600, unit: "s", default: "45" }), sel("algo", "Algorithm", [["SHA-1", "SHA-1 (most apps)"], ["SHA-256", "SHA-256"], ["SHA-512", "SHA-512"]])], run: async ({ o }) => {
     const step = +o.period, dg = +o.digits, a = o.algo as "SHA-1";
     const now = Date.now();
     const left = step - Math.floor(now / 1000) % step;

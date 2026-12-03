@@ -244,7 +244,7 @@ export const TEXT_TOOLS: KitTool[] = [
     const twice = [...text.matchAll(/\b([\p{L}\p{N}']+)\s+\1\b/giu)].map((m) => m[0]);
     const f = new Map<string, number>();
     for (const w of words(text.toLowerCase())) f.set(w, (f.get(w) ?? 0) + 1);
-    return { parts: [{ stats: [["Doubled words", twice.length]] }, { table: { head: ["Doubled", ""], rows: twice.map((x) => [x, ""]) } }, { table: { head: ["Word", "Times"], rows: [...f].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 30) } }] };
+    return { parts: [{ stats: [["Doubled words", twice.length]] }, { table: { head: ["Doubled", ""], rows: twice.map((x) => [x, ""]) } }, { table: { head: ["Word", "Times"], rows: [...f].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]) } }] };
   } }),
   t({ slug: "repeated-phrase-finder", name: "Repeated Phrase Finder", desc: "Phrases of 2 to 6 words used more than once", opts: [nm("n", "Words per phrase", 3, 2, 8)], run: ({ text, o }) => {
     const w = words(text.toLowerCase());
@@ -255,10 +255,11 @@ export const TEXT_TOOLS: KitTool[] = [
   t({ slug: "reverse-text", name: "Reverse Text", desc: "Reverse characters, words or lines", opts: [sel("by", "Reverse", [["chars", "Characters"], ["words", "Word order"], ["each", "Each word"]])], run: ({ text, o }) => o.by === "words" ? lines(text).map((l) => l.split(/\s+/).reverse().join(" ")).join("\n") : o.by === "each" ? text.replace(/\S+/g, (w) => [...w].reverse().join("")) : [...text].reverse().join("") }),
   t({ slug: "add-prefix-suffix", name: "Add Prefix and Suffix", desc: "Wrap every line in text you choose", opts: [tx("pre", "Prefix", "- "), tx("suf", "Suffix", "")], run: ({ text, o }) => lines(text).map((l) => `${o.pre}${l}${o.suf}`).join("\n") }),
   t({ slug: "join-lines", name: "Join Lines", desc: "Merge lines with a separator, or split text into lines", opts: [sel("mode", "Mode", [["join", "Join lines"], ["split", "Split into lines"]]), tx("sep", "Separator", ", ")], run: ({ text, o }) => o.mode === "split" ? text.split(String(o.sep) || ",").map((x) => x.trim()).join("\n") : lines(text).filter((x) => x.trim()).join(String(o.sep).replace(/\\n/g, "\n")) }),
-  t({ slug: "word-frequency", name: "Word Frequency", desc: "How often each word appears", opts: [nm("min", "Shortest word", 1, 1, 20), tog("stop", "Skip common words", true)], run: ({ text, o }) => {
-    const stop = new Set("the a an and or of to in on at for is it this that with as by be are was were from i you he she we they not but".split(" "));
+  t({ slug: "word-frequency", name: "Word Frequency", desc: "How often each word appears", opts: [nm("min", "Shortest word", 1, 1, 20), tog("stop", "Skip common English words", true), tx("extra", "Also skip (any language, comma-separated)", "")], run: ({ text, o }) => {
+    const stop = new Set(o.stop ? "the a an and or of to in on at for is it this that with as by be are was were from i you he she we they not but".split(" ") : []);
+    for (const w of String(o.extra ?? "").toLowerCase().split(/[,\n]/)) if (w.trim()) stop.add(w.trim());
     const f = new Map<string, number>();
-    for (const w of words(text.toLowerCase())) if (w.length >= +o.min && !(o.stop && stop.has(w))) f.set(w, (f.get(w) ?? 0) + 1);
+    for (const w of words(text.toLowerCase())) if (w.length >= +o.min && !stop.has(w)) f.set(w, (f.get(w) ?? 0) + 1);
     return { table: { head: ["Word", "Count", "Share"], rows: [...f].sort((a, b) => b[1] - a[1]).map(([w, n]) => [w, n, `${fmt((n / Math.max(1, words(text).length)) * 100, 1)}%`]) }, csv: true };
   } }),
   t({ slug: "text-repeater", name: "Text Repeater", desc: "Repeat text any number of times", sample: "Hello", opts: [nm("n", "Times", 5, 1, 10000), tx("sep", "Separator (\\n for new line)", "\\n")], run: ({ text, o }) => Array(Math.max(1, +o.n)).fill(text).join(String(o.sep).replace(/\\n/g, "\n")) }),

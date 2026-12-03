@@ -154,7 +154,7 @@ export const PDF_EXTRA_TOOLS: KitTool[] = [
       sums[kind] += len;
       if (sub === "/Image") biggest.push([`Image ${ref.objectNumber} (${String(d.get(N("Width")))}×${String(d.get(N("Height")))}, ${String(d.get(N("Filter")) ?? "raw").replace("/", "")})`, len]);
     }
-    biggest = biggest.sort((a, b) => b[1] - a[1]).slice(0, 10);
+    biggest = biggest.sort((a, b) => b[1] - a[1]).slice(0, 25);
     const known = Object.values(sums).reduce((a, x) => a + x, 0), total = files[0].size;
     sums["Structure and metadata"] = Math.max(0, total - known);
     return { parts: [{ table: { head: ["Part", "Size", "Share"], rows: Object.entries(sums).sort((a, b) => b[1] - a[1]).map(([k0, v]) => [k0, bytes(v), `${fmt((v / total) * 100, 1)}%`]) } }, ...(biggest.length ? [{ table: { head: ["Largest images", "Size"], rows: biggest.map(([n, v]) => [n, bytes(v)]) } } as Out] : []), { stats: [["Tip", sums.Images / total > 0.5 ? "Images are most of the file: Compress PDF will help a lot." : sums.Fonts / total > 0.3 ? "Fonts are a big share: subsetting (Compress PDF) helps." : "Mostly text and structure: already lean."]] }] };

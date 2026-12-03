@@ -147,11 +147,12 @@ await test("range 2-3 at a custom 200 dpi as PNG gives two files of points x 200
   }
 });
 
-await test("custom dpi is held to 72-600", async () => {
-  const [lo] = await pdfToImages(await threePages(), { dpi: "custom", customDpi: "10", format: "jpg", pageRange: "3" });
-  const [hi] = await pdfToImages(await threePages(), { dpi: "custom", customDpi: "5000", format: "jpg", pageRange: "3" });
-  eq((await size(lo.blob)).w, 400, "72 dpi width");
-  eq((await size(hi.blob)).w, Math.round((400 * 600) / 72), "600 dpi width");
+await test("custom dpi is held to 10-2400", async () => {
+  const at = async (customDpi) => (await size((await pdfToImages(await threePages(), { dpi: "custom", customDpi, format: "jpg", pageRange: "3" }))[0].blob)).w;
+  eq(await at("5"), Math.round((400 * 10) / 72), "5 dpi is drawn at 10");
+  eq(await at("1200"), Math.round((400 * 1200) / 72), "1200 dpi width");
+  // Past 2,400 it is drawn at 2,400 (or less, where the device's canvas limit says so).
+  eq(await at("5000"), await at("2400"), "5000 dpi is drawn as 2400");
 });
 
 await test("transparent PNG leaves the page's background clear", async () => {

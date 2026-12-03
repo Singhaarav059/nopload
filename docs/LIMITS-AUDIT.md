@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 34, Kept 1, Left 40, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Done 54, Left 97, Not added (no new dependencies in this change) 13, Partly 35, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 34, Kept 1, Left 40, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Done 79, Left 70, Not added (no new dependencies in this change) 13, Partly 37, — 115.
 
 ## What changed for every tool
 
@@ -396,7 +396,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | split-image | images.ts:455 | cols/rows 1–20 (soft) | hint | KEEP | soft; fine | — |
 | sprite-sheet-generator | images.ts:460 | cols 0–50, pad 0–50 (soft) | hint | KEEP | soft | — |
 | gif-maker | images.ts:468 | width 16–1600 px (soft), delay 20–10000 ms, loops 0–100 (soft); one frame time for all | hint | RELAX | Per-frame delay list (textarea); max width soft already. GIF min delay 20 ms is a real player limit → KEEP the 20 | Done: the field no longer stops at max (S3) |
-| gif-to-frames / gif-speed-changer | images.ts:204, 209 | Only the first 300 frames are read (silently) | Memory: every frame kept as ImageBitmap | RELAX | Replace the fixed 300 with a pixel budget (e.g. frames × w × h ≤ 1.5 G px) and say "first N of M frames" when truncated | Left: needs per-tool code beyond the shared option changes |
+| gif-to-frames / gif-speed-changer | images.ts:204, 209 | Only the first 300 frames are read (silently) | Memory: every frame kept as ImageBitmap | RELAX | Replace the fixed 300 with a pixel budget (e.g. frames × w × h ≤ 1.5 G px) and say "first N of M frames" when truncated | Done: every frame that fits in a third of the device's memory budget (300 at least), with a note when the file has more |
 | gif-to-frames / gif-speed-changer | images.ts:205-206 | Needs ImageDecoder (Chromium only); Firefox/Safari error | Browser API | NEEDS-DEPENDENCY | `gifuct-js` (GIF) fallback; APNG via `upng-js` | Not added (no new dependencies in this change) |
 | gif-speed-changer speed | images.ts:484 | 0.1–5× | arbitrary | RELAX | typed up to 20× (delay floor of 20 ms already guards it) | Done: typed value beside the slider (S1) |
 | gif-speed-changer w | images.ts:484 | 0–1600 (soft) | hint | KEEP | soft | — |
@@ -431,7 +431,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 |---|---|---|---|---|---|---|
 | pdf-image-extractor | pdf.ts:137-139 | Only JPEG, JPX and 8-bit RGB/Gray Flate images are saved; CMYK, indexed, 1-bit, JBIG2, CCITT, masks are "skipped" | Raw stream decoding only | RELAX | Fall back to pdf.js (`pdfjs-dist`, already a dep): walk `page.getOperatorList()` for `paintImageXObject` and read the decoded `page.objs` bitmaps for anything skipped | Left: needs per-tool code beyond the shared option changes |
 | pdf-image-extractor | pdf.ts:137 | Images ≥ 60 MP skipped | Memory guard (ImageData) | KEEP | Crash protection | — |
-| pdf-size-analyzer | pdf.ts:157 | "Largest images" lists top 10 only | Brevity | RELAX | Show top 50 or all (table already scrolls) | Left: needs per-tool code beyond the shared option changes |
+| pdf-size-analyzer | pdf.ts:157 | "Largest images" lists top 10 only | Brevity | RELAX | Show top 50 or all (table already scrolls) | Done: the 25 largest images |
 | pdf-inspector | pdf.ts:64 | /Encrypt is searched in the tail and first 200 KB only | Speed | KEEP | Fine heuristic; pdf.js also reports | — |
 | duplicate-pdf-pages | pdf.ts:169 | Copies 2–50 (soft) | hint | KEEP | soft | — |
 | insert-blank-pages | pdf.ts:175 | 1–20 each time (soft) | hint | KEEP | soft | — |
@@ -445,7 +445,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | markdown-to-pdf | lib/typeset.ts:25 | h4–h6 render as h3 | 3 heading styles | RELAX | Add h4–h6 styles | Left: needs per-tool code beyond the shared option changes |
 | markdown-to-pdf | lib/typeset.ts:8-12 | Inline **bold**, *italic*, `code` and links are flattened to plain text; images dropped to "[alt]"; links not clickable | Simple typesetter | RELAX | Carry inline runs (bold/italic) to `layoutText`, add link annotations with pdf-lib | Left: needs per-tool code beyond the shared option changes |
 | pdf-slideshow screen | custom/PdfSlideshow.tsx:70, 154 | Thumbnails (and the "start here" grid) only for the first 500 pages | Memory (data-URL thumbs) | RELAX | Lazy-render thumbs with IntersectionObserver; drop the cap | Left: this custom screen has its own controls, outside the shared Options |
-| pdf-slideshow screen | custom/PdfSlideshow.tsx:139 | Auto-advance 3/5/10/15/30/60 s | preset | RELAX | Add Custom… seconds | Left: this custom screen has its own controls, outside the shared Options |
+| pdf-slideshow screen | custom/PdfSlideshow.tsx:139 | Auto-advance 3/5/10/15/30/60 s | preset | RELAX | Add Custom… seconds | Done: advance every any number of seconds (SecondsField) |
 
 ### 4. Data (src/lib/kit/data.ts, lib/chart.ts, lib/csv.ts, custom/CsvStudio.tsx)
 
@@ -454,7 +454,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | all CSV tools delimiter | data.ts:20 | Detect / , / Tab / ; / \| only | preset | RELAX | Add Custom… (any single character or string) | — |
 | csv-delimiter-converter | data.ts:189 | Output ; , Tab \| only | preset | RELAX | Custom… | — |
 | json-to-csv | data.ts:122 | Output , Tab ; only | preset | RELAX | Custom… | Done: Custom… on the select (S2) |
-| json-studio / json-formatter / json-formatter-dev | data.ts:102, 111; developer.ts:511 | Indent 2 / 4 / Tab | preset | RELAX | Custom… number (1–8) | Left: needs per-tool code beyond the shared option changes |
+| json-studio / json-formatter / json-formatter-dev | data.ts:102, 111; developer.ts:511 | Indent 2 / 4 / Tab | preset | RELAX | Custom… number (1–8) | Done: Custom… number of spaces (0–10, JSON.stringify's own limit) |
 | csv-profile (column summary) | data.ts:34 | Top value cut to 24 chars | table width | KEEP | cosmetic | — |
 | csv-validator | data.ts:193 | Bad-row preview cut to 80 chars | table width | KEEP | cosmetic | — |
 | csv-chart | data.ts:133, lib/chart.ts:12 | Chart fixed 840 × 460 px, SVG only; 8-colour palette repeats; x labels cut to 18 chars; series legend 150 px apart | Fixed layout | RELAX | Add width/height options, PNG export (render SVG to canvas), longer labels with wrap | Left: needs per-tool code beyond the shared option changes |
@@ -473,27 +473,27 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 
 | Tool | file:line | Limit as the user sees it | Why | Verdict | Suggested fix | Status |
 |---|---|---|---|---|---|---|
-| regex-tester | developer.ts:372 | Only the first 2,000 matches highlighted / listed | DOM | RELAX | Count all matches, render first 2,000 and say "N more" | Left: needs per-tool code beyond the shared option changes |
-| unicode-inspector | developer.ts:465 | Only the first 2,000 characters inspected | DOM | RELAX | Same: count all, note truncation (table already caps at 2,000 rows anyway) | Left: needs per-tool code beyond the shared option changes |
+| regex-tester | developer.ts:372 | Only the first 2,000 matches highlighted / listed | DOM | RELAX | Count all matches, render first 2,000 and say "N more" | Done: up to 100,000 matches counted and listed (Copy and CSV have them all), 5,000 highlighted |
+| unicode-inspector | developer.ts:465 | Only the first 2,000 characters inspected | DOM | RELAX | Same: count all, note truncation (table already caps at 2,000 rows anyway) | Done: up to 100,000 characters |
 | regex-match-extractor group | developer.ts:384 | 0–20 (soft) | hint | KEEP | soft; also allow named groups | — |
 | cron explainer | developer.ts:240 | Always "next 8 runs"; search capped at 600,000 minutes (~14 months) | Brute-force minute walk | RELAX | Option "How many runs" (soft nm); extend guard to ~5 years by skipping non-matching hours/days | Done: the field no longer stops at max (S3) |
 | jwt-generator | developer.ts:387 | HS256/384/512 only | HMAC only | RELAX | Add RS256/ES256/EdDSA with a PEM key field — WebCrypto supports them, no dependency | Left: needs per-tool code beyond the shared option changes |
-| hmac-generator | developer.ts:402 | SHA-256/384/512 (no SHA-1, no MD5) | preset | RELAX | Add SHA-1 (WebCrypto supports it, still used by many webhooks); MD5-HMAC via existing `md5` helper | Left: needs per-tool code beyond the shared option changes |
+| hmac-generator | developer.ts:402 | SHA-256/384/512 (no SHA-1, no MD5) | preset | RELAX | Add SHA-1 (WebCrypto supports it, still used by many webhooks); MD5-HMAC via existing `md5` helper | Partly: SHA-1 added; MD5 isn't in WebCrypto |
 | uuid-generator | developer.ts:403 | v4 and v7 only; 1–1000 (soft) | preset | RELAX | Add v1/v6 (time) and v5/v3 (namespace + name, SHA-1/MD5 already available) | Done: the field no longer stops at max (S3) |
 | nanoid-generator | developer.ts:409 | length 4–128, count 1–1000 (soft) | hint | KEEP | soft; add custom alphabet text field | — |
 | rot13 shift | developer.ts:468 | −25…25 (soft) | mod 26 | KEEP | semantic (equivalent mod 26) | — |
 | git-branch-name | developer.ts:499 | max length 10–120 (soft); prefix list of 6 | preset | RELAX | Prefix: Custom… text | Done: the field no longer stops at max (S3) |
 | conventional-commit | developer.ts:498 | 11 fixed types | Conventional Commits spec list | RELAX | Custom… type text (spec allows any) | Left: needs per-tool code beyond the shared option changes |
 | mock-data / mock-json / mock-csv | developer.ts:503-505 | 1–5000 / 1–5000 / 1–10000 rows (soft); fixed field vocabulary | hint | KEEP (count, soft) / RELAX (fields) | Allow `name:enum(a,b,c)` / `name:int(1,100)` field specs | Done: the field no longer stops at max (S3) |
-| cidr-splitter | developer.ts:516 | Error over 4,096 subnets; new prefix 1–32 | Table size | RELAX | Raise to 65,536 (table renders 2,000 rows; CSV has all) | Left: needs per-tool code beyond the shared option changes |
+| cidr-splitter | developer.ts:516 | Error over 4,096 subnets; new prefix 1–32 | Table size | RELAX | Raise to 65,536 (table renders 2,000 rows; CSV has all) | Done: up to 65,536 subnets |
 | code-to-image | developer.ts:527-530 | Fixed font metrics (8.6 px char, 22 px line), 2 themes, no font size, no syntax colours, SVG out | Simple SVG | RELAX | Font-size option, PNG export, light syntax highlighting | Left: needs per-tool code beyond the shared option changes |
-| sql-formatter / xml-formatter indent | developer.ts:422, 436 | 2 / 4 / Tab | preset | RELAX | Custom… number | Left: needs per-tool code beyond the shared option changes |
-| hex-encoder sep | developer.ts:453 | space / none / : / \x | preset | RELAX | Custom… separator text | Left: needs per-tool code beyond the shared option changes |
+| sql-formatter / xml-formatter indent | developer.ts:422, 436 | 2 / 4 / Tab | preset | RELAX | Custom… number | Done: Custom… number of spaces (0–16) |
+| hex-encoder sep | developer.ts:453 | space / none / : / \x | preset | RELAX | Custom… separator text | Done: Custom… separator |
 | unicode-converter fmt | developer.ts:458 | 6 escape styles | preset | KEEP | complete enough | — |
 | number-formatter-dev from | developer.ts:540 | bases 10/16/2/8/36 | preset | RELAX | Custom base 2–36 (number-base-converter already does it) | Left: needs per-tool code beyond the shared option changes |
 | curl-converter to | developer.ts:491 | fetch/axios/requests/HTTPie/wget | preset | RELAX | add PHP, Go, Node http; no dependency | Left: needs per-tool code beyond the shared option changes |
 | HTTP Client screen | custom/HttpClient.tsx:77 | Response body cut at 2 MB in the viewer ("download for the rest") | Textarea/JSON highlight freeze | KEEP | Reasonable; maybe raise to 10 MB | — |
-| HTTP Client screen | custom/HttpClient.tsx:109 | Time limit 10/30/60/120 s | preset | RELAX | Add "No limit" and Custom… | Left: this custom screen has its own controls, outside the shared Options |
+| HTTP Client screen | custom/HttpClient.tsx:109 | Time limit 10/30/60/120 s | preset | RELAX | Add "No limit" and Custom… | Done: any time limit from 1 to 3,600 s (SecondsField); the page's CSP exception is unchanged |
 | HTTP Client screen | custom/HttpClient.tsx:57 | History keeps 12 requests | localStorage tidy | KEEP | fine | — |
 | HTTP Client screen | custom/HttpClient.tsx:84 | Cross-origin requests fail unless the server sends CORS headers | Browser same-origin policy (no proxy by design) | KEEP | Privacy design; nothing to fix client-side | — |
 
@@ -502,12 +502,12 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | Tool | file:line | Limit as the user sees it | Why | Verdict | Suggested fix | Status |
 |---|---|---|---|---|---|---|
 | text-analyzer | text.ts:173 | Top words list = 15, only words > 3 letters | brevity | RELAX | Option "Top N" (soft nm) and min length | Done: the field no longer stops at max (S3) |
-| duplicate-word-finder | text.ts:247 | Top 30 repeated words only | brevity | RELAX | Show all (table handles 2,000) | Left: needs per-tool code beyond the shared option changes |
+| duplicate-word-finder | text.ts:247 | Top 30 repeated words only | brevity | RELAX | Show all (table handles 2,000) | Done: every repeated word |
 | repeated-phrase-finder | text.ts:249, 253 | Top 50 phrases; n 2–8 words (soft) | brevity | RELAX | Show all; n soft already | Done: the field no longer stops at max (S3) |
 | slug-generator | text.ts:219 | Separator hyphen/underscore only; max 0–200 (soft) | preset | RELAX | Custom… separator (e.g. "." or "") | Done: the field no longer stops at max (S3) |
 | lorem-ipsum | text.ts:220 | 1–200 (soft) | hint | KEEP | soft | — |
 | markdown-toc depth | text.ts:237 | 1–6 | Markdown has 6 heading levels | KEEP | Semantic | — |
-| word-frequency | text.ts:258 | Fixed English stop-word list (31 words) | English only | RELAX | Add a textarea of extra stop words | Left: needs per-tool code beyond the shared option changes |
+| word-frequency | text.ts:258 | Fixed English stop-word list (31 words) | English only | RELAX | Add a textarea of extra stop words | Done: an Also skip list in any language; the English list is optional |
 | text-repeater | text.ts:264 | 1–10000 (soft) | hint | KEEP | soft; output textarea is the real limit | — |
 | wrap-text | text.ts:285 | 10–400 chars (soft) | hint | KEEP | soft | — |
 | case-converter etc. | text.ts:207 | fixed case list | complete set | KEEP | — | — |
@@ -565,15 +565,15 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | zip-viewer | files.ts:143 | "Possible zip bomb" warning at >200× and >1 GB | Safety note | KEEP | informational | — |
 | file-size-analyzer | files.ts:150 | Donut shows top 8 types | chart legibility | KEEP | table has all | — |
 | file-type-detector / sniff | files.ts:27, 123 | Reads first 64 KB / 4,000 chars | speed | KEEP | correct design | — |
-| file-inspector | files.ts:118 | SHA-256 shown as first 16 hex chars | width | RELAX | Full hash on hover or a copy button | Left: needs per-tool code beyond the shared option changes |
+| file-inspector | files.ts:118 | SHA-256 shown as first 16 hex chars | width | RELAX | Full hash on hover or a copy button | Done: the whole SHA-256 |
 | batch-file-renamer | files.ts:152 | start 0–1e6, digits 1–8 (soft); case list | hint | KEEP | soft | — |
 | compare-two-files | files.ts:179 | Both files loaded fully; >~2 GB fails; only "first difference" offset | arrayBuffer | RELAX | Compare in 8 MB slices; list first N differing ranges | Left: needs per-tool code beyond the shared option changes |
 | hex-viewer | files.ts:184 | Shows 16–262,144 bytes (soft) | DOM text size | KEEP | soft; paging buttons would help | — |
 | file-checksum / file-hash | files.ts:186-188, security.ts:171 | Whole file in memory; >~2 GB fails (`crypto.subtle.digest` is one-shot) | WebCrypto has no streaming hash | NEEDS-DEPENDENCY | `hash-wasm` (streaming MD5/SHA-1/SHA-2/CRC32 over `file.stream()`) | Not added (no new dependencies in this change) |
 | file-splitter | files.ts:191-193 | Part size 0.1–4000 MB (soft); refuses > 2,000 parts | Guard against tiny parts | RELAX | Raise to 10,000 (parts are zero-copy `Blob.slice`); the result list is the only cost | Done: the field no longer stops at max (S3) |
-| text-encoding-converter | files.ts:204 | 10 encodings | preset | RELAX | Custom… label (TextDecoder supports ~40: koi8-r, euc-kr, euc-jp, gb18030, iso-8859-x, windows-125x…) | Left: needs per-tool code beyond the shared option changes |
-| Folder Inspector screen | custom/FolderInspector.tsx:104 | Largest files: top 25 | brevity | RELAX | Top 100 or all (CSV export already has all) | Left: this custom screen has its own controls, outside the shared Options |
-| Folder Inspector screen | custom/FolderInspector.tsx:90, 106 | Duplicates = same name + size only; top 50 groups | Reads names/sizes only (privacy promise: contents not read) | KEEP (method) / RELAX (50 → all) | Optional "verify by hash" toggle | Left: this custom screen has its own controls, outside the shared Options |
+| text-encoding-converter | files.ts:204 | 10 encodings | preset | RELAX | Custom… label (TextDecoder supports ~40: koi8-r, euc-kr, euc-jp, gb18030, iso-8859-x, windows-125x…) | Done: Custom… takes any label the browser's TextDecoder knows, with a clear error otherwise |
+| Folder Inspector screen | custom/FolderInspector.tsx:104 | Largest files: top 25 | brevity | RELAX | Top 100 or all (CSV export already has all) | Done: the 200 largest files (CSV) |
+| Folder Inspector screen | custom/FolderInspector.tsx:90, 106 | Duplicates = same name + size only; top 50 groups | Reads names/sizes only (privacy promise: contents not read) | KEEP (method) / RELAX (50 → all) | Optional "verify by hash" toggle | Partly: every duplicate group is listed; duplicates are still judged by name and size |
 
 ### 9. Utilities (src/lib/kit/utilities.ts, lib/qr.ts, lib/barcode.ts, custom/Timers.tsx, custom/QrScanner.tsx, custom/Keyboard.tsx, custom/ColorPicker.tsx)
 
@@ -588,10 +588,10 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | discount / vat / tip percent | utilities.ts:155-159 | 0–100 % (soft) | semantic for discount | KEEP | Discount ≤100 semantic; VAT/tip may exceed (soft already) | — |
 | gpa-calculator scale | utilities.ts:162 | 4.0 or 10-point | preset | RELAX | Add 5.0 and Custom max | Left: needs per-tool code beyond the shared option changes |
 | factorial-calculator | utilities.ts:165 | n 0–5000 (soft) | BigInt cost | KEEP | soft; >20,000 gets slow, keep the hint | — |
-| exponent-calculator | utilities.ts:166 | Exact BigInt only for e < 5000; result shown as first 40 digits | speed / width | RELAX | Raise to 100,000 digits with a "copy full" text block | Left: needs per-tool code beyond the shared option changes |
+| exponent-calculator | utilities.ts:166 | Exact BigInt only for e < 5000; result shown as first 40 digits | speed / width | RELAX | Raise to 100,000 digits with a "copy full" text block | Done: exact up to about a million digits, the whole number as text |
 | number-base-converter | utilities.ts:172 | base 2–36 | `toString(radix)` | KEEP | Semantic | — |
 | roman numerals | utilities.ts:79 | 1–3999 | Standard Roman notation | KEEP | (vinculum notation for larger is niche) | — |
-| timezone-converter | utilities.ts:184 | 23 hard-coded zones | curated list | RELAX | Use `Intl.supportedValuesOf("timeZone")` with a datalist, as the World Clock screen already does (Timers.tsx:289) | Left: needs per-tool code beyond the shared option changes |
+| timezone-converter | utilities.ts:184 | 23 hard-coded zones | curated list | RELAX | Use `Intl.supportedValuesOf("timeZone")` with a datalist, as the World Clock screen already does (Timers.tsx:289) | Done: every IANA zone the browser knows, and an Also show list |
 | relative-time | utilities.ts:183 | English output (`"en"`) | scope (kit is English-only) | KEEP | — | — |
 | QR tools (all) | utilities.ts:112, lib/qr.ts:57 | ~2,900 bytes max | QR version 40 capacity | KEEP | Spec limit | — |
 | QR tools scale | utilities.ts:112 | 2–40 px per module (soft) | hint | KEEP | soft | — |
@@ -603,11 +603,11 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | grid-calculator cols | utilities.ts:217 | 1–48 (soft) | hint | KEEP | soft | — |
 | calorie-calculator age | utilities.ts:220 | 10–100 (soft) | formula validity | KEEP | Mifflin–St Jeor is for adults; leave | — |
 | electricity-cost hours | utilities.ts:224 | 0–24 per day (soft) | semantic | KEEP | Semantic | — |
-| Timers screen (timer) | custom/Timers.tsx:105, 136 | Hours 0–99 (clamped in code), minutes/seconds 0–59 | display format | RELAX (hours) / KEEP (min/sec) | Allow 999 h | Left: this custom screen has its own controls, outside the shared Options |
-| Timers screen (pomodoro) | custom/Timers.tsx:190-193 | focus ≤180, short ≤60, long ≤90, every ≤12 (clamped) | arbitrary | RELAX | Raise to 600 / 180 / 240 / 24 | Left: this custom screen has its own controls, outside the shared Options |
-| Timers screen (metronome) | custom/Timers.tsx:227, 237, 242 | 20–300 BPM (slider and tap tempo clamp) | arbitrary | RELAX | 10–600 typed (Web Audio scheduling handles it) | Left: this custom screen has its own controls, outside the shared Options |
-| Timers screen (metronome) | custom/Timers.tsx:246 | Beats per bar 1,2,3,4,5,6,7,9,12 | preset | RELAX | Custom… 1–32 (8, 10, 11 missing) | Left: this custom screen has its own controls, outside the shared Options |
-| Timers screen (world clock) | custom/Timers.tsx:284 | Shift −24…+48 h | arbitrary | RELAX | ±168 h (a week) | Left: this custom screen has its own controls, outside the shared Options |
+| Timers screen (timer) | custom/Timers.tsx:105, 136 | Hours 0–99 (clamped in code), minutes/seconds 0–59 | display format | RELAX (hours) / KEEP (min/sec) | Allow 999 h | Done: hours to 9,999, minutes and seconds typed freely; fields no longer clamp on each keystroke |
+| Timers screen (pomodoro) | custom/Timers.tsx:190-193 | focus ≤180, short ≤60, long ≤90, every ≤12 (clamped) | arbitrary | RELAX | Raise to 600 / 180 / 240 / 24 | Done: focus up to 1,440 min, breaks up to 720, long break every up to 100 |
+| Timers screen (metronome) | custom/Timers.tsx:227, 237, 242 | 20–300 BPM (slider and tap tempo clamp) | arbitrary | RELAX | 10–600 typed (Web Audio scheduling handles it) | Done: a typed tempo from 1 to 600 BPM beside the 20–300 slider |
+| Timers screen (metronome) | custom/Timers.tsx:246 | Beats per bar 1,2,3,4,5,6,7,9,12 | preset | RELAX | Custom… 1–32 (8, 10, 11 missing) | Done: beats per bar typed, 1 to 32 |
+| Timers screen (world clock) | custom/Timers.tsx:284 | Shift −24…+48 h | arbitrary | RELAX | ±168 h (a week) | Done: a typed shift up to a year either way beside the slider |
 | QR Scanner screen | custom/QrScanner.tsx:13, 80 | Works only where BarcodeDetector exists (Chromium on Android/macOS/ChromeOS); Firefox, Safari, Windows Chrome get "not supported" | Browser API | NEEDS-DEPENDENCY | `zxing-wasm` (or `jsqr` for QR only) fallback | Not added (no new dependencies in this change) |
 | QR Scanner screen | custom/QrScanner.tsx:44 | History 20 | tidy | KEEP | — | — |
 | Keyboard tester screen | custom/Keyboard.tsx:41 | Event log 30 lines | tidy | KEEP | — | — |
@@ -660,7 +660,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | exif parser | lib/exif.ts:20-21 | Array tags show at most 32 values, UNDEFINED tags 64 bytes | display | KEEP | cosmetic | — |
 | text-redactor | security.ts:149 | Block style draws at most 12 █ | Don't reveal exact length | KEEP | Privacy by design | — |
 | password-strength-checker | security.ts:115 | Common-password list small; score capped at 20 bits when matched | heuristic | NEEDS-DEPENDENCY | `@zxcvbn-ts/core` + language packs for a real estimate | Not added (no new dependencies in this change) |
-| totp-generator | security.ts:188 | digits 6/8, period 30/60 s | presets | RELAX | Custom… period (any seconds), digits 6–10 (RFC 4226 allows) | Left: needs per-tool code beyond the shared option changes |
+| totp-generator | security.ts:188 | digits 6/8, period 30/60 s | presets | RELAX | Custom… period (any seconds), digits 6–10 (RFC 4226 allows) | Done: Custom… digits (4–10) and period (5–3,600 s) |
 | key-pair-generator / ssh / rsa | security.ts:196-205 | P-256/P-384/Ed25519/RSA 2048–4096 | WebCrypto supported set | KEEP | (P-521 is in WebCrypto: could add) | — |
 | hmac-signature-verifier | security.ts:206 | SHA-256 only, hex/base64 | preset | RELAX | Add SHA-1/SHA-512 select | Left: needs per-tool code beyond the shared option changes |
 
@@ -700,8 +700,8 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | video-contact-sheet | media.ts:271 | cols 1–10, rows 1–12, w 80–960 (soft) | hint | KEEP | soft | — |
 | Recorder screen | custom/Recorder.tsx:21, 126 | Quality 720p or 1080p only; bitrate fixed 2.5 / 5 Mbps | preset | RELAX | Add 480p, 1440p, 2160p and "Source"; Custom bitrate | Left: this custom screen has its own controls, outside the shared Options |
 | Recorder screen | custom/Recorder.tsx:74 | Output WebM (or MP4 in Safari) only | MediaRecorder | NEEDS-DEPENDENCY | `mediabunny` to remux WebM → MP4 without re-encoding | Not added (no new dependencies in this change) |
-| Webcam Photo screen | custom/WebcamPhoto.tsx:77 | Timer None/3/10 s (list) | preset | RELAX | Custom… seconds | Left: this custom screen has its own controls, outside the shared Options |
-| metronome (media family, Timers screen) | see §9 | 20–300 BPM | | RELAX | see §9 | Left: this custom screen has its own controls, outside the shared Options |
+| Webcam Photo screen | custom/WebcamPhoto.tsx:77 | Timer None/3/10 s (list) | preset | RELAX | Custom… seconds | Done: any timer from 0 to 600 s (SecondsField), the usual ones suggested |
+| metronome (media family, Timers screen) | see §9 | 20–300 BPM | | RELAX | see §9 | Done: see the Timers screen rows |
 
 ---
 
@@ -797,4 +797,5 @@ Bugs found while working on limits that are outside this change's lane (options,
 | Where | Bug | How to see it |
 |---|---|---|
 | src/lib/pdf/impose.ts:44 (`shownPages`, `embedPages`) | N-up and booklet fail with "Can't embed page with missing Contents" on a page that has no /Contents stream (a valid blank page some generators write). | `PDFDocument.create()`, `addPage()` twice, save, run N-up or Booklet. A fix: give such pages an empty content stream before embedding. |
+| contact pages (`out/*/contact.html`) | `node tests/seo.mjs` fails: the contact pages have no canonical or alternates, are missing from sitemap.xml and have no og:image; `_redirects` has unexpected `__next._full.txt` rules. Not touched by this change. | Build static, run `node tests/seo.mjs`. |
 | footer (static build, `out/en/merge-pdf.html`) | `node tests/legal.mjs` fails: "footer has no Contact link" (the test wants an `<a href="mailto:…\|https:…">Contact</a>` in the footer). Not touched by this change. | Build static, run `node tests/legal.mjs`. |
