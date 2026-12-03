@@ -14,6 +14,15 @@ const spec = {
   variants: {
     defaults: { check },
     extreme: { set: (h) => h.radio("level", 0), check },
+    // Grey images and no document details: the switches do what they say.
+    "greyscale, details removed": {
+      set: async (h) => { await h.toggle("compressGray"); await h.toggle("stripMeta"); },
+      check: async (r, h) => {
+        check(r, h);
+        const m = await r.meta();
+        must(!m.info && !m.xmp, `details still there: ${JSON.stringify(m)}`);
+      },
+    },
     batch: {
       files: ["scanned.pdf", "report.pdf"],
       check: async (r, h) => {

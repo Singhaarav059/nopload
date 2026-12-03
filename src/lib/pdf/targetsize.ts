@@ -13,7 +13,7 @@
 
 import { PDFDocument } from "pdf-lib";
 import { baseName, bytesOf, closePdf, openPdf, pdfBlob, renderPage, type Output, type Progress } from "./common";
-import { shrink, type PixelCache, type Settings } from "./optimize";
+import { shrink, stripPdf, wantsStrip, type PixelCache, type Settings, type Strip } from "./optimize";
 import { memoryBudget } from "../budget";
 
 const MIN_DPI = 30;
@@ -47,11 +47,14 @@ export function settingsAt(t: number, gray: boolean): Settings {
 //   targetMissed:{target}:{original}:{size}         can't fit; the smallest result
 //   targetRaster:{target}:{original}:{size}:{dpi}:{grey}  fits with the pages as pictures
 //   targetMissedRaster:{target}:{original}:{size}   can't fit even as pictures
-export async function compressToSize(file: File, o: { targetBytes: number; gray: boolean; raster?: boolean }, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
+export async function compressToSize(file: File, o: { targetBytes: number; gray: boolean; raster?: boolean; strip?: Strip }, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
   const original = await bytesOf(file);
   const target = Math.max(1, Math.floor(o.targetBytes));
   const name = `${baseName(file.name)}-${Math.round(target / 1024)}kb.pdf`;
-  if (original.length <= target) return [{ name, blob: pdfBlob(original), note: `underTarget:${target}:${original.length}` }];
+  if (original.length <= target) {
+    const kept = wantsStrip(o.strip) ? await stripPdf(original, o.strip) : original;
+    return [{ name, blob: pdfBlob(kept), note: `underTarget:${target}:${kept.length}` }];
+  }
 
   // Decoded images are reused between passes, up to a quarter of the device's
   // budget (src/lib/budget.ts): 256 MB at least, 1 GB at most.
@@ -59,7 +62,7 @@ export async function compressToSize(file: File, o: { targetBytes: number; gray:
   const total = STEPS + 2;
   let pass = 0;
   const run = async (t: number, gray: boolean) => {
-    const bytes = await shrink(file, settingsAt(t, gray), (d, n) => progress?.(pass + d / Math.max(1, n), total), cache, signal);
+    const bytes = await shrink(file, { ...settingsAt(t, gray), strip: o.strip }, (d, n) => progress?.(pass + d / Math.max(1, n), total), cache, signal);
     progress?.(++pass, total);
     return bytes;
   };
@@ -75,7 +78,7 @@ export async function compressToSize(file: File, o: { targetBytes: number; gray:
     }
   }
   if (low.length > target) {
-    let smallest = low.length < original.length ? low : original;
+    let smallest = low.length < original.length ? low : wantsStrip(o.strip) ? await stripPdf(original, o.strip) : original;
     if (o.raster) {
       const r = await asPictures(file, target, o.gray, progress, signal);
       if (r.fits) return [{ name, blob: pdfBlob(r.bytes), note: `targetRaster:${target}:${original.length}:${r.bytes.length}:${r.dpi}:${r.gray ? 1 : 0}` }];

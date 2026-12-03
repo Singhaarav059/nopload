@@ -197,8 +197,10 @@ export function PageBoard({
               value={range}
               onChange={(e) => applyRange(e.target.value)}
             />
-            <button className="btn btn-quiet btn-sm" onClick={() => setSelected(new Set(ids))}>{t("ws.selectAll")}</button>
-            <button className="btn btn-quiet btn-sm" onClick={() => setSelected((cur) => new Set(ids.filter((k) => !cur.has(k))))}>{t("ws.invert")}</button>
+            <button className="btn btn-quiet btn-sm" onClick={() => { setSelected(new Set(ids)); setRange(""); }}>{t("ws.selectAll")}</button>
+            <button className="btn btn-quiet btn-sm" data-select="odd" onClick={() => { setSelected(new Set(ids.filter((_, i) => i % 2 === 0))); setRange(""); }}>{t("ws.selectOdd")}</button>
+            <button className="btn btn-quiet btn-sm" data-select="even" onClick={() => { setSelected(new Set(ids.filter((_, i) => i % 2 === 1))); setRange(""); }}>{t("ws.selectEven")}</button>
+            <button className="btn btn-quiet btn-sm" onClick={() => { setSelected((cur) => new Set(ids.filter((k) => !cur.has(k)))); setRange(""); }}>{t("ws.invert")}</button>
             <button className="btn btn-quiet btn-sm" onClick={() => { setSelected(new Set()); setRange(""); }}>{t("ws.selectNone")}</button>
             <span className="tabular text-[14px] text-muted">{t("ws.selected", { n: selected.size })}</span>
           </>
@@ -220,6 +222,12 @@ export function PageBoard({
             </button>
             <button className="btn btn-quiet btn-sm" onClick={() => void turnShaped("landscape")}>
               <RectangleHorizontal size={16} /> {t("ws.rotateLandscape")}
+            </button>
+            <button className="btn btn-quiet btn-sm" data-turn="odd" onClick={() => turnBy(90, new Set(pages.filter((_, i) => i % 2 === 0).map((p) => p.key)))}>
+              <RotateCw size={16} /> {t("ws.rotateOdd")}
+            </button>
+            <button className="btn btn-quiet btn-sm" data-turn="even" onClick={() => turnBy(90, new Set(pages.filter((_, i) => i % 2 === 1).map((p) => p.key)))}>
+              <RotateCw size={16} /> {t("ws.rotateEven")}
             </button>
           </>
         )}

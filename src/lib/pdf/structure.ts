@@ -24,7 +24,16 @@ const save = async (doc: PDFDocument) => doc.save({ useObjectStreams: true, addD
 
 // ── Metadata
 
-export type MetaOptions = { mode: string; title: string; author: string; subject: string; keywords: string };
+export type MetaOptions = { mode: string; title: string; author: string; subject: string; keywords: string; creator?: string; producer?: string; created?: string; lang?: string };
+
+// "2024-05-31" or "2024-05-31 14:30" as a date (local time); null if it isn't one.
+export function metaDate(v: string): Date | null {
+  const m = v.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?$/);
+  if (!m) return null;
+  const [y, mo, d, h = "0", mi = "0"] = m.slice(1).map((x) => x ?? "0");
+  const date = new Date(+y, +mo - 1, +d, +h, +mi);
+  return date.getMonth() === +mo - 1 && date.getDate() === +d && +h < 24 && +mi < 60 ? date : null;
+}
 const INFO_KEYS = ["Title", "Author", "Subject", "Keywords", "Creator", "Producer", "CreationDate", "ModDate", "Trapped"];
 
 // "edit": each field filled in replaces the file's, an empty one keeps it.
@@ -46,6 +55,11 @@ export async function editMetadata(file: File, o: MetaOptions): Promise<Output[]
     if (o.author.trim()) doc.setAuthor(o.author.trim());
     if (o.subject.trim()) doc.setSubject(o.subject.trim());
     if (o.keywords.trim()) doc.setKeywords(o.keywords.split(/[,;]/).map((k) => k.trim()).filter(Boolean));
+    if (o.creator?.trim()) doc.setCreator(o.creator.trim());
+    if (o.producer?.trim()) doc.setProducer(o.producer.trim());
+    if (o.created?.trim()) { const d = metaDate(o.created); if (!d) throw new PdfError("bad_date", file.name); doc.setCreationDate(d); }
+    // The document's language, as a tag like "en-GB": what screen readers read it in.
+    if (o.lang?.trim()) { const tag = o.lang.trim().replace(/_/g, "-"); if (!/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(tag)) throw new PdfError("bad_lang", file.name); doc.catalog.set(N("Lang"), PDFString.of(tag)); }
     doc.setModificationDate(new Date());
     writeXmp(doc, pdfaClaim(oldXmp));
   }
@@ -123,12 +137,35 @@ export async function readMetadata(file: Blob): Promise<Record<string, string>> 
 // "auto": one bookmark per heading (text set larger or bolder than the body,
 // see text.ts blocks), nested by heading level, at most `depth` levels,
 // replacing the outline the file had. "remove": no outline at all.
-export async function bookmarks(file: File, o: { mode: string; depth: number }, progress?: Progress): Promise<Output[]> {
+// "list": the outline typed as lines "Title page", a line indented two spaces (or a tab) more
+// than the one above going under it: "Introduction 1", "  Background 2". A bullet ("-", "*") is dropped.
+export function parseOutline(text: string, pages: number): OutlineItem[] | null {
+  const root: OutlineItem[] = [], stack: { level: number; item: OutlineItem }[] = [];
+  for (const raw of text.split(/\r?\n/)) {
+    if (!raw.trim()) continue;
+    const space = raw.match(/^[\t ]*/)![0], lead = raw.match(/^[\t ]*(?:[-*•>]+\s*)?/)![0];
+    const level = [...space].reduce((n, c) => n + (c === "\t" ? 2 : 1), 0) >> 1;
+    const m = raw.slice(lead.length).match(/^(.*?\S)[\s.,:|·…]+(?:p\.?\s*)?(\d+)\s*$/i);
+    if (!m || +m[2] < 1 || +m[2] > pages) return null;
+    const item: OutlineItem = { title: m[1].replace(/[\s.·…]+$/, "").slice(0, 200), page: +m[2] - 1, view: [N("Fit")], children: [], open: level < 1 };
+    while (stack.length && stack[stack.length - 1].level >= level) stack.pop();
+    (stack.length ? stack[stack.length - 1].item.children : root).push(item);
+    stack.push({ level, item });
+  }
+  return root.length ? root : null;
+}
+
+export async function bookmarks(file: File, o: { mode: string; depth: number; list?: string }, progress?: Progress): Promise<Output[]> {
   const { doc, bytes } = await openForEdit(await bytesOf(file), file.name);
+  const typed = o.mode === "list" ? parseOutline(o.list ?? "", doc.getPageCount()) : undefined;
+  if (typed === null) throw new PdfError("bad_outline", file.name);
   doc.catalog.delete(N("Outlines"));
   if (doc.catalog.get(N("PageMode")) === N("UseOutlines")) doc.catalog.delete(N("PageMode"));
   let count = 0;
-  if (o.mode !== "remove") {
+  if (typed) {
+    count = countItems(typed);
+    writeOutline(doc, typed);
+  } else if (o.mode !== "remove") {
     const items = await headingOutline(bytes, Math.max(1, Math.min(6, o.depth || 3)), progress);
     count = countItems(items);
     writeOutline(doc, items);

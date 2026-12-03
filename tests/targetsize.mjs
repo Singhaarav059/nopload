@@ -257,5 +257,17 @@ await test("exam crop keeps the chosen part, and the JPEG says its DPI", async (
   eq([b[13], (b[14] << 8) | b[15], (b[16] << 8) | b[17]].join(), "1,300,300", "units and density");
 });
 
+await test("a file already under the target still loses its details when asked", async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage([200, 200]);
+  doc.setTitle("Secret plan");
+  const f = new File([await doc.save()], "small.pdf", { type: "application/pdf" });
+  const [out] = await compressToSize(f, { targetBytes: 1 << 20, gray: false, strip: { meta: true } });
+  eq(out.note.startsWith("underTarget:"), true, "under target");
+  const back = await PDFDocument.load(new Uint8Array(await out.blob.arrayBuffer()), { updateMetadata: false });
+  eq(back.getTitle(), undefined, "title removed");
+  eq(Number(out.note.split(":")[2]), out.blob.size, "the size shown is the file's");
+});
+
 console.log(results.failed ? `\n${results.failed} failed` : "\nall passed");
 process.exit(results.failed ? 1 : 0);

@@ -174,11 +174,14 @@ function boxBlur(src: Float32Array, w: number, h: number, r: number) {
 
 // ── PDF → images
 // `quality`: JPG and WebP, 1 to 100 (92 when unset).
-type ImageOptions = { dpi: string; customDpi?: string; format: string; pageRange?: string; transparent?: boolean; quality?: number };
+// dpi "width": each page drawn `pxWidth` pixels wide. gray: shades of grey only.
+type ImageOptions = { dpi: string; customDpi?: string; format: string; pageRange?: string; transparent?: boolean; quality?: number; pxWidth?: number; gray?: boolean };
 // The most dpi asked for; past what the device can draw, fitScale lowers it and the image says so.
 export const MAX_IMAGE_DPI = 2400;
 const IMAGE_TYPES = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" } as const;
-const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif", "image/tiff": "tiff", "image/bmp": "bmp", "image/gif": "gif" };
+// Formats the browser's canvas doesn't write: the image tools' own encoders.
+const KIT_FORMATS = new Set(["avif", "tiff", "bmp", "gif"]);
 
 // Each chosen page as an image. A page too big to draw at the chosen dpi is
 // drawn at the most that fits, and its image notes the dpi it got
@@ -188,9 +191,11 @@ export async function pdfToImages(file: File, o: ImageOptions, progress?: Progre
   try {
     const dpi = o.dpi === "custom" ? Math.min(MAX_IMAGE_DPI, Math.max(10, Number(o.customDpi) || 150)) : Number(o.dpi) || 150;
     const quality = o.quality && o.quality > 0 ? Math.min(100, o.quality) / 100 : 0.92;
-    const type = IMAGE_TYPES[o.format as keyof typeof IMAGE_TYPES] ?? IMAGE_TYPES.jpg;
-    // JPEG has no alpha: a clear background would come out black.
-    const background = o.transparent && type !== "image/jpeg" ? "rgba(0,0,0,0)" : "#ffffff";
+    const kit = KIT_FORMATS.has(o.format);
+    const type = kit ? `image/${o.format}` : IMAGE_TYPES[o.format as keyof typeof IMAGE_TYPES] ?? IMAGE_TYPES.jpg;
+    // JPEG and BMP have no alpha: a clear background would come out black.
+    const background = o.transparent && type !== "image/jpeg" && type !== "image/bmp" ? "rgba(0,0,0,0)" : "#ffffff";
+    const enc = kit ? await import("@/lib/kit/lib/img") : null;
     const pages = [...pageSet(o.pageRange, doc.numPages)].sort((a, b) => a - b);
     if (!pages.length) throw new PdfError("bad_ranges", file.name);
     const out: Output[] = [];
@@ -202,15 +207,26 @@ export async function pdfToImages(file: File, o: ImageOptions, progress?: Progre
       let canvas: HTMLCanvasElement | undefined;
       try {
         const page = await doc.getPage(i + 1);
-        const scale = fitScale(page, dpi / 72);
+        // By width: the scale that makes the page (as shown, turned) that many pixels wide.
+        const want = o.dpi === "width" ? Math.max(16, Math.min(20000, Number(o.pxWidth) || 1600)) / page.getViewport({ scale: 1 }).width : dpi / 72;
+        const scale = fitScale(page, want);
         canvas = await renderPage(page, scale, background, { signal });
         page.cleanup();
-        // Safari writes PNG when asked for WebP: name the file by what it got.
-        const blob = await canvasToBlob(canvas, type, quality);
+        if (o.gray) {
+          const g = canvas.getContext("2d")!, img = g.getImageData(0, 0, canvas.width, canvas.height), d = img.data;
+          for (let k = 0; k < d.length; k += 4) d[k] = d[k + 1] = d[k + 2] = Math.round(0.2126 * d[k] + 0.7152 * d[k + 1] + 0.0722 * d[k + 2]);
+          g.putImageData(img, 0, 0);
+        }
+        let blob: Blob;
+        if (enc) {
+          const off = new OffscreenCanvas(canvas.width, canvas.height);
+          off.getContext("2d")!.drawImage(canvas, 0, 0);
+          blob = await enc.encode(off, o.format as "avif", quality);
+        } else blob = await canvasToBlob(canvas, type, quality); // Safari writes PNG when asked for WebP: the name follows what it got.
         out.push({
           name: `${baseName(file.name)}-${String(i + 1).padStart(pad, "0")}.${EXT[blob.type] ?? EXT[type]}`,
           blob,
-          note: scale < dpi / 72 ? `lowerDpi:${Math.floor(scale * 72)}` : undefined,
+          note: scale < want ? `lowerDpi:${Math.floor(scale * 72)}` : undefined,
         });
       } catch (e) {
         if (signal?.aborted) throw signal.reason;

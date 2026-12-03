@@ -333,7 +333,7 @@ function ItemRow({ item, renaming, onRename, onStartRename, onRemove, compact = 
       ) : (
         <span className="min-w-0 flex-1" title={item.detail ? `${item.name} · ${item.detail}` : item.name}>
           <span className="block truncate font-mono">{item.name}</span>
-          {item.detail && !compact && <span className="block text-[12px] text-muted" data-file-note>{item.detail}</span>}
+          {item.detail && <span className={`block text-muted ${compact ? "truncate text-[11px]" : "text-[12px]"}`} data-file-note>{item.detail}</span>}
         </span>
       )}
       {!compact && <span className="shrink-0 tabular text-muted">{size(item.blob.size, locale)}</span>}

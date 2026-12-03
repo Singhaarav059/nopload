@@ -9,6 +9,13 @@ const spec = {
       keep: "bookmarked",
       check: (r) => must(r.type === "pdf" && r.pages === 3 && r.outline, `${r.type} ${r.pages}p outline ${r.outline}`),
     },
+    "typed in": {
+      set: async (h) => {
+        await h.radio("bookmarkMode", 2);
+        await h.page.locator('main textarea[id$="-bookmarkList"]').fill("Start 1\n  Middle 2\nEnd 3");
+      },
+      check: (r) => must(r.type === "pdf" && r.pages === 3 && r.outline, `${r.type} ${r.pages}p outline ${r.outline}`),
+    },
     "remove all": {
       files: ["@bookmarked"],
       set: (h) => h.radio("bookmarkMode", 1),

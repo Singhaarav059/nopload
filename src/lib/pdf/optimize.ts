@@ -26,7 +26,10 @@ const LEVELS = {
 // What one pass uses: a level above, or a point Compress to a size
 // (./targetsize.ts) tries. `gray` turns colour images grey; `resampleBelow`
 // is the scale under which an image is downsampled (default 0.8).
-export type Settings = { dpi: number; quality: number; maxSide: number; keepCmyk: boolean; gray?: boolean; resampleBelow?: number };
+// strip: data a reader never needs to show the pages: the document's details
+// (title, author, XMP) and files attached to it.
+export type Strip = { meta?: boolean; files?: boolean };
+export type Settings = { dpi: number; quality: number; maxSide: number; keepCmyk: boolean; gray?: boolean; resampleBelow?: number; strip?: Strip };
 
 // Decoded images kept between passes over the same file, up to `limit` bytes.
 export type PixelCache = { map: Map<string, Pixels | null>; bytes: number; limit: number };
@@ -223,18 +226,21 @@ async function dedupe(doc: PDFDocument) {
 // and JPEG `quality` (10 to 100), as large as they need for that, colours kept
 // as they are from quality 80 up, as "light" keeps them.
 export function levelSettings(o: { level: string; dpi?: number; quality?: number }): Settings {
-  if (o.level !== "custom") return LEVELS[o.level as keyof typeof LEVELS] ?? LEVELS.recommended;
+  if (o.level !== "custom") return { ...(LEVELS[o.level as keyof typeof LEVELS] ?? LEVELS.recommended) };
   const dpi = Math.min(1200, Math.max(36, Number(o.dpi) || 150));
   const quality = Math.min(100, Math.max(10, Number(o.quality) || 70));
   return { dpi, quality, maxSide: Math.round(dpi * 11.5), keepCmyk: quality >= 80 };
 }
 
-export async function compress(file: File, o: { level: string; dpi?: number; quality?: number }, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
+export async function compress(file: File, o: { level: string; dpi?: number; quality?: number; gray?: boolean; strip?: Strip }, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
   const original = await bytesOf(file);
-  const out = await shrink(file, levelSettings(o), progress, undefined, signal);
+  const out = await shrink(file, { ...levelSettings(o), gray: !!o.gray, strip: o.strip }, progress, undefined, signal);
   const stem = baseName(file.name);
   if (out.length >= original.length) {
-    return [{ name: `${stem}-compressed.pdf`, blob: pdfBlob(original), note: "notSmaller" }];
+    // Nothing to gain from the pixels; the parts asked to go still go.
+    const kept = wantsStrip(o.strip) ? await stripPdf(original, o.strip) : original;
+    if (kept.length < original.length) return [{ name: `${stem}-compressed.pdf`, blob: pdfBlob(kept), note: `saved:${original.length}:${kept.length}` }];
+    return [{ name: `${stem}-compressed.pdf`, blob: pdfBlob(kept), note: "notSmaller" }];
   }
   return [{ name: `${stem}-compressed.pdf`, blob: pdfBlob(out), note: `saved:${original.length}:${out.length}` }];
 }
@@ -377,6 +383,8 @@ export async function shrink(file: File, settings: Settings, progress?: Progress
     }
   }
 
+  // Asked for: the document's details and attached files.
+  if (settings.strip) applyStrip(doc, settings.strip);
   // Drop data viewers never show.
   doc.catalog.delete(PDFName.of("PieceInfo"));
   for (const page of doc.getPages()) {
@@ -394,6 +402,35 @@ export async function shrink(file: File, settings: Settings, progress?: Progress
     /* keep pdf-lib output */
   }
   return out;
+}
+
+// The same strip on a file otherwise left as it was (already small enough):
+// its bytes without those parts, packed again by qpdf.
+export async function stripPdf(bytes: Uint8Array, strip: Strip): Promise<Uint8Array> {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true });
+  applyStrip(doc, strip);
+  let out = await doc.save({ useObjectStreams: true });
+  try {
+    const packed = (await runQpdf(out, (i, o) => ["--object-streams=generate", "--compression-level=9", i, o])).output;
+    if (packed.length < out.length) out = packed;
+  } catch {
+    /* keep pdf-lib output */
+  }
+  return out;
+}
+export const wantsStrip = (s?: Strip): s is Strip => !!(s?.meta || s?.files);
+function applyStrip(doc: PDFDocument, strip: Strip) {
+  const ctx = doc.context;
+  if (strip.meta) {
+    doc.catalog.delete(PDFName.of("Metadata"));
+    ctx.trailerInfo.Info = undefined;
+    for (const [, obj] of ctx.enumerateIndirectObjects()) if (obj instanceof PDFDict || obj instanceof PDFRawStream) (obj instanceof PDFRawStream ? obj.dict : obj).delete(PDFName.of("Metadata"));
+  }
+  if (strip.files) {
+    const names = doc.catalog.lookup(PDFName.of("Names"));
+    if (names instanceof PDFDict) names.delete(PDFName.of("EmbeddedFiles"));
+    doc.catalog.delete(PDFName.of("AF"));
+  }
 }
 
 // ── Repair

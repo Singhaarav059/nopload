@@ -76,6 +76,36 @@ await test("bookmarks: one per heading, sections nested under chapters, each on 
   eq(await (await openPdf(await bytesOf(none.blob))).getOutline(), null, "removed");
 });
 
+await test("metadata: creator, producer, created date and language are written; a bad date or language is refused", async () => {
+  const [out] = await st.editMetadata(asFile(await report()), { mode: "edit", title: "", author: "", subject: "", keywords: "", creator: "Writer 7", producer: "Press 2", created: "2024-05-31 14:30", lang: "en_GB" });
+  const pdf = await openPdf(await bytesOf(out.blob));
+  const { info, metadata } = await pdf.getMetadata();
+  eq(info.Creator, "Writer 7", "creator");
+  eq(info.Producer, "Press 2", "producer");
+  // Typed as local time, stored as the same moment in UTC.
+  eq(info.CreationDate.slice(2, 14), new Date(2024, 4, 31, 14, 30).toISOString().replace(/\D/g, "").slice(0, 12), "created");
+  eq(metadata?.get("xmp:creatortool"), "Writer 7", "XMP creator tool");
+  const doc = await PDFDocument.load(await bytesOf(out.blob));
+  eq(doc.catalog.lookup(PDFName.of("Lang")).decodeText(), "en-GB", "language, _ made -");
+  for (const [k, v, code] of [["created", "31/05/2024", "bad_date"], ["created", "2024-02-30", "bad_date"], ["lang", "English!", "bad_lang"]]) {
+    try { await st.editMetadata(asFile(await report()), { mode: "edit", title: "", author: "", subject: "", keywords: "", [k]: v }); throw new Error(`${v} was taken`); } catch (e) { eq(e.code, code, v); }
+  }
+});
+
+await test("bookmarks typed in: nested by indent, each on its page; a line past the last page is refused", async () => {
+  const [out] = await st.bookmarks(asFile(await report()), { mode: "list", depth: 3, list: "Cover 1\n  Why we did it ..... 1\n  - Chapter 2 notes, p. 2\nResults · 2\n\n" });
+  const pdf = await openPdf(await bytesOf(out.blob));
+  const outline = await pdf.getOutline();
+  eq(outline.map((o) => o.title).join(" / "), "Cover / Results", "top level");
+  eq(outline[0].items.map((c) => c.title).join(" / "), "Why we did it / Chapter 2 notes", "nested");
+  const page = async (o) => (await pdf.getPageIndex(o.dest[0])) + 1;
+  eq(`${await page(outline[0].items[1])},${await page(outline[1])}`, "2,2", "pages");
+  eq(out.note, "bookmarks:4", "note");
+  for (const bad of ["Cover 3", "No page here", ""]) {
+    try { await st.bookmarks(asFile(await report()), { mode: "list", depth: 3, list: bad }); throw new Error(`"${bad}" was taken`); } catch (e) { eq(e.code, "bad_outline", bad); }
+  }
+});
+
 async function form() {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);

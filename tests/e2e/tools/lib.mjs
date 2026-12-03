@@ -112,6 +112,11 @@ export async function inspect(path) {
       outline: !!doc.catalog.get(PDFName.of("Outlines")),
       pdfa: /pdfaid:part/.test(b.toString("latin1")),
       pageText,
+      // The document's own details as saved (loaded again without pdf-lib's defaults).
+      meta: async () => {
+        const raw = await PDFDocument.load(b, { updateMetadata: false });
+        return { info: !!raw.context.trailerInfo.Info, title: raw.getTitle(), xmp: !!raw.catalog.get(PDFName.of("Metadata")) };
+      },
     };
   }
   if (["zip", "docx", "pptx", "xlsx"].includes(ext)) {
@@ -135,6 +140,17 @@ export async function inspect(path) {
         if (ie === "jpg" && !(ib[0] === 0xff && ib[1] === 0xd8)) throw new Error(`${n} is not a JPEG`);
         if (ie === "png" && ib.subarray(1, 4).toString("latin1") !== "PNG") throw new Error(`${n} is not a PNG`);
         if (ie === "webp" && ib.subarray(8, 12).toString("latin1") !== "WEBP") throw new Error(`${n} is not a WebP`);
+        if (ie === "avif" && ib.subarray(4, 12).toString("latin1") !== "ftypavif") throw new Error(`${n} is not an AVIF`);
+        if (ie === "tiff" && !["II*\0", "MM\0*"].includes(ib.subarray(0, 4).toString("latin1"))) throw new Error(`${n} is not a TIFF`);
+        if (ie === "bmp" && ib.subarray(0, 2).toString("latin1") !== "BM") throw new Error(`${n} is not a BMP`);
+        if (ie === "gif" && ib.subarray(0, 4).toString("latin1") !== "GIF8") throw new Error(`${n} is not a GIF`);
+        // Pictures: their size, and whether every pixel is grey (sharp reads them all, AVIF and TIFF too).
+        if (["jpg", "png", "webp", "avif", "tiff", "bmp", "gif"].includes(ie) && ie !== "bmp") {
+          const sharp = (await import("sharp")).default, { data, info } = await sharp(ib).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+          e.w = info.width; e.h = info.height;
+          let grey = true; for (let i = 0; i < data.length && grey; i += 3 * 97) if (Math.abs(data[i] - data[i + 1]) > 2 || Math.abs(data[i + 1] - data[i + 2]) > 2) grey = false;
+          e.grey = grey;
+        }
         info.entries.push(e);
       }
     } else if (ext === "docx") {

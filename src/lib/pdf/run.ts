@@ -96,7 +96,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
   switch (id) {
     case "merge": {
       const { merge } = await import("./organize");
-      return merge(files, { bookmarks: b(o.bookmarks), duplex: b(o.mergeDuplex) }, progress);
+      return merge(files, { bookmarks: b(o.bookmarks), duplex: b(o.mergeDuplex), separator: b(o.mergeSeparator), ranges: s(o.mergePages).split(/\r?\n/) }, progress);
     }
     case "split": {
       const { split } = await import("./organize");
@@ -118,12 +118,13 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     case "compress": {
       // A size to reach (KB of 1,024 bytes), or a level.
       const kb = o.targetKb === "custom" ? n(o.customKb) : n(o.targetKb);
+      const strip = { meta: b(o.stripMeta), files: b(o.stripFiles) };
       if (kb > 0) {
         const { compressToSize } = await import("./targetsize");
-        return each(files, progress, (f, p) => compressToSize(f, { targetBytes: kb * 1024, gray: b(o.allowGray), raster: b(o.allowRaster) }, p, signal), signal);
+        return each(files, progress, (f, p) => compressToSize(f, { targetBytes: kb * 1024, gray: b(o.allowGray), raster: b(o.allowRaster), strip }, p, signal), signal);
       }
       const { compress } = await import("./optimize");
-      return each(files, progress, (f, p) => compress(f, { level: s(o.level), dpi: n(o.imageDpi), quality: n(o.imageQuality) }, p, signal), signal);
+      return each(files, progress, (f, p) => compress(f, { level: s(o.level), dpi: n(o.imageDpi), quality: n(o.imageQuality), gray: b(o.compressGray), strip }, p, signal), signal);
     }
     case "examKit": {
       const { examKit, examSpec } = await import("./examkit");
@@ -171,7 +172,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
       return each(files, progress, async (f, p) => {
         await needPages(f, f.name);
         return s(o.jpgMode) === "images" ? extractImages(f, signal, o.imageMin === undefined ? 64 : n(o.imageMin))
-          : pdfToImages(f, { dpi: s(o.dpi), customDpi: s(o.customDpi), format: s(o.format), pageRange: s(o.pageRange), transparent: b(o.transparent), quality: n(o.imageQuality) || undefined }, p, signal);
+          : pdfToImages(f, { dpi: s(o.dpi), customDpi: s(o.customDpi), format: s(o.format), pageRange: s(o.pageRange), transparent: b(o.transparent), quality: n(o.imageQuality) || undefined, pxWidth: n(o.pxWidth), gray: b(o.grayPages) }, p, signal);
       }, signal);
     }
     case "pdfToWord": {
@@ -262,11 +263,11 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "metadata": {
       const { editMetadata } = await import("./structure");
-      return each(files, progress, (f) => editMetadata(f, { mode: s(o.metaMode), title: s(o.metaTitle), author: s(o.metaAuthor), subject: s(o.metaSubject), keywords: s(o.metaKeywords) }), signal);
+      return each(files, progress, (f) => editMetadata(f, { mode: s(o.metaMode), title: s(o.metaTitle), author: s(o.metaAuthor), subject: s(o.metaSubject), keywords: s(o.metaKeywords), creator: s(o.metaCreator), producer: s(o.metaProducer), created: s(o.metaCreated), lang: s(o.metaLang) }), signal);
     }
     case "bookmarks": {
       const { bookmarks } = await import("./structure");
-      return each(files, progress, (f, p) => bookmarks(f, { mode: s(o.bookmarkMode), depth: n(o.bookmarkDepth) }, p), signal);
+      return each(files, progress, (f, p) => bookmarks(f, { mode: s(o.bookmarkMode), depth: n(o.bookmarkDepth), list: s(o.bookmarkList) }, p), signal);
     }
     case "flatten": {
       const { flatten } = await import("./structure");

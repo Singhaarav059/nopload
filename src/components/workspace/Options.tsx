@@ -124,7 +124,19 @@ export function Options({
                 if (suggested && d.confirm) onChange(d.confirm, v);
               }} />
             )}
-            {(d.type === "text" || (d.type === "password" && !d.strength)) && (
+            {d.type === "text" && d.lines && (
+              <textarea
+                id={id}
+                className="field font-mono text-[13px]"
+                rows={d.lines}
+                value={String(value ?? "")}
+                placeholder={d.placeholder}
+                aria-describedby={notes?.[d.key] ? `${id}-note` : undefined}
+                spellCheck={false}
+                onChange={(e) => onChange(d.key, e.target.value)}
+              />
+            )}
+            {((d.type === "text" && !d.lines) || (d.type === "password" && !d.strength)) && (
               <input
                 id={id}
                 type={d.type}

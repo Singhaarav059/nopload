@@ -297,7 +297,9 @@ function streamNames(s: PDFStream): Set<string> | undefined {
   return names;
 }
 
-export async function merge(files: File[], opts: { bookmarks?: boolean; duplex?: boolean }, progress?: Progress): Promise<Output[]> {
+// ranges: one page list per file, in order ("1-3, 5"; empty or missing = every page);
+// separator: a blank page between files, the size of the page before it.
+export async function merge(files: File[], opts: { bookmarks?: boolean; duplex?: boolean; ranges?: string[]; separator?: boolean }, progress?: Progress): Promise<Output[]> {
   const out = await PDFDocument.create();
   const sources: Source[] = [];
   let decrypted = false;
@@ -306,11 +308,17 @@ export async function merge(files: File[], opts: { bookmarks?: boolean; duplex?:
     const src = opened.doc;
     decrypted ||= opened.decrypted;
     const start = out.getPageCount();
-    const take = pageCopier(src, out, src.getPageIndices());
-    for (const p of src.getPageIndices()) out.addPage(take(p));
+    const typed = opts.ranges?.[i]?.trim();
+    const keep = typed && typed.toLowerCase() !== "all" ? parseRanges(typed, src.getPageCount()).flat() : src.getPageIndices();
+    if (!keep.length) throw new PdfError("bad_ranges", `${files[i].name}: ${typed}`);
+    const take = pageCopier(src, out, keep);
+    const at = new Map<number, number>();
+    keep.forEach((p, k) => { if (!at.has(p)) at.set(p, start + k); out.addPage(take(p)); });
+    const blank = () => { const last = out.getPage(out.getPageCount() - 1); out.addPage([last.getWidth(), last.getHeight()]); };
     // A blank back for an odd-length file, the size of its last page.
-    if (opts.duplex && i < files.length - 1 && src.getPageCount() % 2) { const last = out.getPage(out.getPageCount() - 1); out.addPage([last.getWidth(), last.getHeight()]); }
-    sources.push({ doc: src, take, title: baseName(files[i].name), first: start, pageAt: (p) => start + p });
+    if (opts.duplex && i < files.length - 1 && keep.length % 2) blank();
+    if (opts.separator && i < files.length - 1) blank();
+    sources.push({ doc: src, take, title: baseName(files[i].name), first: start, pageAt: (p) => at.get(p) });
     progress?.(i + 1, files.length);
   }
   carryOver(out, sources, !!opts.bookmarks);

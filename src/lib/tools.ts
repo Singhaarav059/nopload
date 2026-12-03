@@ -47,7 +47,8 @@ export type OptionDef =
   | { key: string; type: "number"; min: number; max: number; step?: number; default: number; when?: Cond }
   // The slider runs from min to max; typedMin and typedMax widen what can be typed beside it.
   | { key: string; type: "range"; min: number; max: number; step?: number; default: number; unit?: string; typedMin?: number; typedMax?: number; when?: Cond }
-  | { key: string; type: "text"; default: string; placeholder?: string; when?: Cond }
+  // `lines`: a box of that many lines, not one line.
+  | { key: string; type: "text"; default: string; placeholder?: string; lines?: number; when?: Cond }
   // `strength`: a strength meter and a suggested password, which also fills `confirm`.
   | { key: string; type: "password"; default: string; when?: Cond; strength?: boolean; confirm?: string }
   | { key: string; type: "color"; default: string; when?: Cond }
@@ -148,7 +149,12 @@ const ALL: Tool[] = [
     runtime: "browser", accept: PDF, multiple: true, minFiles: 2, chainable: true,
     // mergeDuplex: a blank page after each file with an odd page count (not the last),
     // so every file starts on the front of a sheet when printed double-sided.
-    options: [{ key: "bookmarks", type: "toggle", default: true }, { key: "mergeDuplex", type: "toggle", default: false }],
+    // mergePages: one line of pages per file, in the order shown (an empty line = all of it).
+    options: [
+      { key: "bookmarks", type: "toggle", default: true }, { key: "mergeDuplex", type: "toggle", default: false },
+      { key: "mergeSeparator", type: "toggle", default: false },
+      { key: "mergePages", type: "text", lines: 4, default: "", placeholder: "1-3\n\n5-9" },
+    ],
   },
   {
     id: "split", slug: "split-pdf", category: "organize", icon: "Split", mode: "files",
@@ -252,6 +258,10 @@ const ALL: Tool[] = [
       // src/lib/pdf/optimize.ts levelSettings.
       { key: "imageDpi", type: "number", min: 36, max: 1200, default: 150, when: { key: "level", is: ["custom"] } },
       { key: "imageQuality", type: "range", min: 10, max: 100, default: 70, unit: "%", when: { key: "level", is: ["custom"] } },
+      { key: "compressGray", type: "toggle", default: false, when: { key: "targetKb", is: ["off"] } },
+      // Off by default: a compressed file keeps everything but its pixels' weight.
+      { key: "stripMeta", type: "toggle", default: false },
+      { key: "stripFiles", type: "toggle", default: false },
     ],
   },
   {
@@ -370,13 +380,15 @@ const ALL: Tool[] = [
     runtime: "browser", accept: PDF, multiple: true,
     options: [
       { key: "jpgMode", type: "select", choices: ["pages", "images"], default: "pages" },
-      { key: "format", type: "select", choices: ["jpg", "png", "webp"], default: "jpg", when: { key: "jpgMode", is: ["pages"] } },
-      { key: "dpi", type: "select", choices: ["72", "150", "300", "custom"], default: "150", when: { key: "jpgMode", is: ["pages"] } },
+      { key: "format", type: "select", choices: ["jpg", "png", "webp", "avif", "tiff", "bmp", "gif"], default: "jpg", when: { key: "jpgMode", is: ["pages"] } },
+      { key: "dpi", type: "select", choices: ["72", "150", "300", "custom", "width"], default: "150", when: { key: "jpgMode", is: ["pages"] } },
       // Past what the device can draw, the page is drawn at the most that fits and says so (src/lib/pdf/convert.ts).
       { key: "customDpi", type: "number", min: 10, max: 2400, step: 1, default: 200, when: { key: "dpi", is: ["custom"] } },
-      { key: "imageQuality", type: "range", min: 10, max: 100, default: 92, unit: "%", when: { key: "format", is: ["jpg", "webp"] } },
+      { key: "pxWidth", type: "number", min: 16, max: 20000, step: 1, default: 1600, when: { key: "dpi", is: ["width"] } },
+      { key: "imageQuality", type: "range", min: 10, max: 100, default: 92, unit: "%", when: { key: "format", is: ["jpg", "webp", "avif"] } },
       { key: "pageRange", type: "text", default: "", placeholder: "all", when: { key: "jpgMode", is: ["pages"] } },
-      { key: "transparent", type: "toggle", default: false, when: { key: "format", is: ["png", "webp"] } },
+      { key: "transparent", type: "toggle", default: false, when: { key: "format", is: ["png", "webp", "avif", "tiff", "gif"] } },
+      { key: "grayPages", type: "toggle", default: false, when: { key: "jpgMode", is: ["pages"] } },
       // Pixels a side (by area); 0 keeps every picture (src/lib/pdf/convert.ts extractImages).
       { key: "imageMin", type: "number", min: 0, max: 10000, default: 64, when: { key: "jpgMode", is: ["images"] } },
     ],
@@ -574,14 +586,20 @@ const ALL: Tool[] = [
       { key: "metaAuthor", type: "text", default: "", when: { key: "metaMode", is: ["edit"] } },
       { key: "metaSubject", type: "text", default: "", when: { key: "metaMode", is: ["edit"] } },
       { key: "metaKeywords", type: "text", default: "", when: { key: "metaMode", is: ["edit"] } },
+      { key: "metaCreator", type: "text", default: "", when: { key: "metaMode", is: ["edit"] } },
+      { key: "metaProducer", type: "text", default: "", when: { key: "metaMode", is: ["edit"] } },
+      { key: "metaCreated", type: "text", default: "", placeholder: "2024-05-31 14:30", when: { key: "metaMode", is: ["edit"] } },
+      { key: "metaLang", type: "text", default: "", placeholder: "en-GB", when: { key: "metaMode", is: ["edit"] } },
     ],
   },
   {
     id: "bookmarks", slug: "pdf-bookmarks", category: "edit", icon: "Bookmark", mode: "files",
     runtime: "browser", accept: PDF, multiple: true, chainable: true, isNew: true,
     options: [
-      { key: "bookmarkMode", type: "select", choices: ["auto", "remove"], default: "auto" },
+      { key: "bookmarkMode", type: "select", choices: ["auto", "remove", "list"], default: "auto" },
       { key: "bookmarkDepth", type: "number", min: 1, max: 6, default: 2, when: { key: "bookmarkMode", is: ["auto"] } },
+      // "Title page" per line; two spaces in puts a bookmark under the one above (structure.ts parseOutline).
+      { key: "bookmarkList", type: "text", lines: 8, default: "Introduction 1\n  Background 1\nResults 2", when: { key: "bookmarkMode", is: ["list"] } },
     ],
   },
   {

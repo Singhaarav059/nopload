@@ -1594,6 +1594,10 @@ export function Editor({
               <button className="btn btn-quiet btn-sm" onClick={autoCrop}><CropIcon size={16} /> {t("ed.cropAuto")}</button>
               <button className="btn btn-quiet btn-sm" onClick={() => setCrops(new Map())}>{t("ed.cropReset")}</button>
             </div>
+            {size && (
+              <CropMargins rect={cropRect} size={size}
+                onChange={(r) => setCrops((m) => new Map(m).set(options.cropScope === "current" ? page : -1, r))} />
+            )}
           </div>
         )}
 
@@ -1872,6 +1876,47 @@ function resizeRect(o: FracRect, handle: string, dx: number, dy: number): FracRe
   if (handle.includes("w")) { const nx = Math.max(0, Math.min(x + w - 0.02, x + dx)); w += x - nx; x = nx; }
   if (handle.includes("n")) { const ny = Math.max(0, Math.min(y + h - 0.02, y + dy)); h += y - ny; y = ny; }
   return { x, y, w, h };
+}
+
+// The crop box as four margins in mm, inches or points of this page, typed;
+// a value is applied on Enter or when the field is left.
+const UNITS = { mm: 72 / 25.4, in: 72, pt: 1 } as const;
+const SIDE_KEY = { top: "ed.cropTop", right: "ed.cropRight", bottom: "ed.cropBottom", left: "ed.cropLeft" } as const;
+function CropMargins({ rect, size, onChange }: { rect: FracRect | null; size: Size; onChange: (r: FracRect) => void }) {
+  const { t } = useI18n();
+  const [unit, setUnit] = useState<keyof typeof UNITS>("mm");
+  const r = rect && rect.w > 0 ? rect : { x: 0, y: 0, w: 1, h: 1 };
+  const side = { top: r.y * size.h, right: (1 - r.x - r.w) * size.w, bottom: (1 - r.y - r.h) * size.h, left: r.x * size.w };
+  const shown = (pt: number) => String(Math.round((pt / UNITS[unit]) * (unit === "pt" ? 1 : 10)) / (unit === "pt" ? 1 : 10));
+  const set = (key: keyof typeof side, text: string) => {
+    const v = Number(text.replace(",", "."));
+    if (!Number.isFinite(v) || v < 0) return;
+    const m = { ...side, [key]: v * UNITS[unit] };
+    // At least 2% of the page is kept each way.
+    const min = 0.02;
+    const left = Math.min(m.left / size.w, 1 - min), top = Math.min(m.top / size.h, 1 - min);
+    const w = Math.max(min, 1 - left - m.right / size.w), h = Math.max(min, 1 - top - m.bottom / size.h);
+    onChange({ x: left, y: top, w: Math.min(w, 1 - left), h: Math.min(h, 1 - top) });
+  };
+  return (
+    <fieldset className="space-y-2" data-crop-margins>
+      <legend className="mb-1 flex w-full items-center justify-between text-[14px] text-ink-2">
+        {t("ed.cropMargins")}
+        <select className="field h-8 w-auto py-0 text-[13px]" aria-label={t("ed.cropUnit")} value={unit} onChange={(e) => setUnit(e.target.value as keyof typeof UNITS)}>
+          <option value="mm">mm</option><option value="in">in</option><option value="pt">pt</option>
+        </select>
+      </legend>
+      <div className="grid grid-cols-2 gap-2">
+        {(["top", "right", "bottom", "left"] as const).map((k) => (
+          <label key={k} className="text-[13px] text-muted">
+            {t(SIDE_KEY[k])}
+            <input key={`${unit}:${shown(side[k])}`} data-side={k} className="field mt-1 h-9 text-[14px] tabular" inputMode="decimal" defaultValue={shown(side[k])}
+              onBlur={(e) => set(k, e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") set(k, e.currentTarget.value); }} />
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
 }
 
 function CropOverlay({ rect, onStart }: { rect: FracRect; onStart: (e: React.PointerEvent, handle?: string) => void }) {

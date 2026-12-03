@@ -285,6 +285,19 @@ await test("merge keeps each file's links inside that file", async () => {
   eq(linkTargets(doc, 61).join(), Array.from({ length: 60 }, (_, i) => 62 + i).join(), "second contents links");
 });
 
+await test("merge takes the pages typed for each file, in that order, with a blank between files", async () => {
+  const [out] = await merge([file(), file(input, "copy.pdf")], { bookmarks: false, ranges: ["3, 1-2", "61"], separator: true });
+  const { doc } = await open(out.blob);
+  eq(doc.getPageCount(), 5, "3 + blank + 1 pages");
+  eq(images(doc), 3, "only the kept chapters' images");
+  eq(doc.getPage(3).node.Resources() === undefined || doc.getPage(3).node.Contents() === undefined, true, "page 4 is the blank one");
+  const [all] = await merge([file(), file(input, "copy.pdf")], { bookmarks: false, ranges: ["", "all"] });
+  eq((await open(all.blob)).doc.getPageCount(), 122, "empty line and 'all' take every page");
+  let code = "";
+  await merge([file(), file(input, "copy.pdf")], { ranges: ["1", "900-999"] }).catch((e) => (code = e.code));
+  eq(code, "bad_ranges", "a line that matches no page is refused");
+});
+
 await test("outputs open in pdf.js with working links", async () => {
   const { bytes } = await open(await buildFromPlan([file()], [{ file: 0, page: 0, rotate: 0 }, { file: 0, page: 7, rotate: 0 }]));
   const pdf = await openPdf(bytes);
@@ -500,6 +513,20 @@ await test("merge keeps attached files", async () => {
   eq((await extras(out.blob)).attachments.length, 2, "attachments");
   const [twice] = await merge([fxFile("attachments.pdf"), fxFile("attachments.pdf", "again.pdf")], { bookmarks: false });
   eq((await extras(twice.blob)).attachments.length, 4, "attachments of both copies, renamed where they clash");
+});
+await test("compress keeps attached files and details unless asked to remove them", async () => {
+  const titled = await PDFDocument.load(fx["base.pdf"]);
+  titled.setTitle("Secret plan"); titled.setAuthor("Someone");
+  const withTitle = file(await titled.save(), "titled.pdf");
+  const kept = (await compress(fxFile("attachments.pdf"), { level: "recommended" }))[0];
+  eq((await extras(kept.blob)).attachments.length, 2, "attachments kept by default");
+  const plain = (await compress(withTitle, { level: "recommended" }))[0];
+  eq((await PDFDocument.load(new Uint8Array(await plain.blob.arrayBuffer()), { updateMetadata: false })).getTitle(), "Secret plan", "title kept by default");
+  const gone = (await compress(fxFile("attachments.pdf"), { level: "recommended", strip: { files: true } }))[0];
+  eq((await extras(gone.blob)).attachments.length, 0, "attachments removed");
+  const bare = (await compress(withTitle, { level: "recommended", strip: { meta: true } }))[0];
+  const doc = await PDFDocument.load(new Uint8Array(await bare.blob.arrayBuffer()), { updateMetadata: false });
+  eq([doc.getTitle(), doc.getAuthor(), doc.catalog.get(PDFName.of("Metadata"))].join("|"), "||", "details removed");
 });
 await test("merge nests each file's bookmarks under the file's own", async () => {
   const [out] = await merge([fxFile("base.pdf"), fxFile("base.pdf", "second.pdf")], { bookmarks: true });
