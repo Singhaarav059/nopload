@@ -6,8 +6,9 @@ const b = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool,
 
 const CUR: [string, string][] = [["INR", "₹ Indian rupee"], ["USD", "$ US dollar"], ["EUR", "€ Euro"], ["GBP", "£ Pound"], ["AED", "AED Dirham"], ["SGD", "S$ Singapore dollar"], ["AUD", "A$ Australian dollar"], ["CAD", "C$ Canadian dollar"], ["JPY", "¥ Yen"]];
 const SYM: Record<string, string> = { INR: "Rs.", USD: "$", EUR: "€", GBP: "£", AED: "AED ", SGD: "S$", AUD: "A$", CAD: "C$", JPY: "¥" };
-const curOpt = sel("cur", "Currency", CUR);
-const moneyOf = (n: number, c: unknown) => `${SYM[String(c)] ?? ""}${n.toLocaleString("en-IN", { minimumFractionDigits: String(c) === "JPY" ? 0 : 2, maximumFractionDigits: String(c) === "JPY" ? 0 : 2 })}`;
+// A typed currency is printed as typed, before the amount (WinAnsi characters; others print as "?").
+const curOpt = own(sel("cur", "Currency", CUR), { kind: "text", placeholder: "A code or symbol, like CHF", default: "CHF" });
+const moneyOf = (n: number, c: unknown) => `${SYM[String(c)] ?? (String(c).trim() ? `${String(c).trim()} ` : "")}${n.toLocaleString("en-IN", { minimumFractionDigits: String(c) === "JPY" ? 0 : 2, maximumFractionDigits: String(c) === "JPY" ? 0 : 2 })}`;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const later = (days: number) => { const d = new Date(Date.now() + days * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 

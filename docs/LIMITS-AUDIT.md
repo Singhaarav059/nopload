@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Done 89, Left 60, Not added (no new dependencies in this change) 13, Partly 37, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Done 109, Left 38, Not added (no new dependencies in this change) 13, Partly 39, — 115.
 
 ## What changed for every tool
 
@@ -369,7 +369,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | pixelate-image box | images.ts:295 | 0–100 % box | percent | KEEP | Semantic; also add multiple boxes → already in Redact screen | — |
 | posterize-image levels | images.ts:301 | 2–16 | arbitrary | RELAX | typed up to 128 (256 = no-op) | Done: typed value beside the slider (S1) |
 | threshold-image t | images.ts:303 | 1–254 | 8-bit range | KEEP | Semantic | — |
-| vignette-image amt/size | images.ts:309 | 0–1 / 0.1–1 | alpha / radius share | KEEP (amt) / RELAX (size → typed up to 2) | | Left: needs per-tool code beyond the shared option changes |
+| vignette-image amt/size | images.ts:309 | 0–1 / 0.1–1 | alpha / radius share | KEEP (amt) / RELAX (size → typed up to 2) | | Done: size typed 0.01–1.6 (past 1.6 the inner edge passes the outer); strength stays 0–1 |
 | add-noise-to-image amt | images.ts:310 | 1–100 | arbitrary | RELAX | typed up to 255 | Partly: typed values stop at the slider's end where that end is a real bound (KitWorkspace typedRange) |
 | tint-image amt | images.ts:311 | 0–1 | globalAlpha | KEEP | Semantic | — |
 | color-blind-image-simulator sev | images.ts:322 | 0.1–1 | severity | KEEP | Semantic | — |
@@ -385,8 +385,8 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | add-text-to-image | images.ts:373 | size 1–30 %, weight 400/600/800 only, one font, box opacity fixed 0.65 | presets | RELAX | size typed up to 100 %; weight 100–900 or Custom; add font select + Custom family; box opacity slider | Partly: Custom… added to its select (S2); any other part needs per-tool code |
 | meme-generator | images.ts:388 | size 3–20 %; Impact only | preset | RELAX | size typed up to 40 %; font select | Partly: the slider takes a typed value (S1); the rest needs per-tool code |
 | image-caption | images.ts:396 | size 1–15 %; align centre/left only | preset | RELAX | typed up to 30 %; add right | Partly: the slider takes a typed value (S1); the rest needs per-tool code |
-| remove-background | images.ts:402 | tol 1–80, feather 0–6; solid-colour keying only (no subject segmentation) | Colour distance (80 ×4.42 ≈ 354 of 441 max) | KEEP (tol ≤100) / RELAX (feather → typed 30) / NEEDS-DEPENDENCY (AI cut-out) | AI background removal: `@huggingface/transformers` + RMBG-1.4/BiRefNet ONNX model (transformers and onnxruntime-web already in deps; only the model is missing) | Left: needs per-tool code beyond the shared option changes |
-| signature-cleaner t | images.ts:403 | ink threshold 50–230 | luminance | RELAX | full 1–254 (semantic end 255) | Left: needs per-tool code beyond the shared option changes |
+| remove-background | images.ts:402 | tol 1–80, feather 0–6; solid-colour keying only (no subject segmentation) | Colour distance (80 ×4.42 ≈ 354 of 441 max) | KEEP (tol ≤100) / RELAX (feather → typed 30) / NEEDS-DEPENDENCY (AI cut-out) | AI background removal: `@huggingface/transformers` + RMBG-1.4/BiRefNet ONNX model (transformers and onnxruntime-web already in deps; only the model is missing) | Partly: tolerance typed to 100 (all colour distances), soften edge typed to 60; AI cut-out needs a model |
+| signature-cleaner t | images.ts:403 | ink threshold 50–230 | luminance | RELAX | full 1–254 (semantic end 255) | Done: ink threshold typed 1–254 |
 | make-color-transparent / trim-image tol | images.ts:418, 420 | 0–80 | colour distance | KEEP | ≤100 is the semantic end (100×4.42 ≥ 441); allow 0–100 | — |
 | trim-image m | images.ts:420 | margin 0–500 px (soft) | hint | KEEP | soft | — |
 | combine-images gap | images.ts:430 | 0–200 px | arbitrary | RELAX | typed up to 2000 | Done: a Grid direction with any number of columns |
@@ -406,10 +406,10 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | image-histogram | images.ts:556 | Computed on a ≤800 px-wide downsample | speed | KEEP | statistically fine | — |
 | image-to-base64 | images.ts:539 | `<img>` snippet shows only first 60 chars of the data URI | readability | KEEP | full URI is in the first text block | — |
 | image-to-ascii w | images.ts:562 | 20–300 chars (soft) | hint | KEEP | soft | — |
-| compare-images tol | images.ts:546 | 0–120 | per-channel diff | RELAX | allow 0–255 (semantic end) | Left: needs per-tool code beyond the shared option changes |
+| compare-images tol | images.ts:546 | 0–120 | per-channel diff | RELAX | allow 0–255 (semantic end) | Done: typed to 255 |
 | edge-detection k / t | images.ts:570 | 0.5–5 / 0–120 | arbitrary | RELAX | k typed up to 20; t up to 255 | Partly: typed values stop at the slider's end where that end is a real bound (KitWorkspace typedRange) |
 | photo-to-sketch r / dark | images.ts:582 | 1–40 / 0.5–3 | arbitrary | RELAX | typed r up to 200, dark up to 6 | Done: typed value beside the slider (S1) |
-| halftone-generator cell / angle | images.ts:592 | dot 3–60 px / 0–90° | angle period is 90° | RELAX (cell → typed 300) / KEEP (angle) | | Left: needs per-tool code beyond the shared option changes |
+| halftone-generator cell / angle | images.ts:592 | dot 3–60 px / 0–90° | angle period is 90° | RELAX (cell → typed 300) / KEEP (angle) | | Done: dot size typed to 600 px (the shared 10× rule); angle stays 0–90°, its period |
 | solarize-image t | images.ts:613 | 0–255 | 8-bit | KEEP | Semantic | — |
 | colorize-image amt | images.ts:614 | 0–100 % | mix | KEEP | Semantic | — |
 | green-screen-remover | images.ts:623 | Screen green/blue only; tol 5–100, soft 0–100 | presets | RELAX | Add "Pick a colour" (col) like remove-background; ranges are semantic % | Left: this custom screen has its own controls, outside the shared Options |
@@ -516,7 +516,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 
 | Tool | file:line | Limit as the user sees it | Why | Verdict | Suggested fix | Status |
 |---|---|---|---|---|---|---|
-| glassmorphism-generator | design.ts:161 | blur 0–40 px, radius 0–60 px; alpha/border 0–1 | arbitrary / alpha | RELAX (blur → typed 200, radius → 500) / KEEP (alpha, border opacity) | | Left: needs per-tool code beyond the shared option changes |
+| glassmorphism-generator | design.ts:161 | blur 0–40 px, radius 0–60 px; alpha/border 0–1 | arbitrary / alpha | RELAX (blur → typed 200, radius → 500) / KEEP (alpha, border opacity) | | Done: blur typed to 400 px, radius to 600 px (the shared 10× rule); alpha and border stay 0–1 |
 | color-picker alpha | design.ts:165 | 0–1 | alpha | KEEP | Semantic | — |
 | color-mixer steps | design.ts:188 | 2–21 (soft) | hint | KEEP | soft | — |
 | color-blindness-simulator sev | design.ts:189 | 0.1–1 | severity | KEEP | Semantic | — |
@@ -527,12 +527,12 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | text-shadow-generator | design.ts:233 | offset ±30, blur 0–60 px | arbitrary | RELAX | typed ±200 / 0–300 | Done: typed value beside the slider (S1) |
 | border-radius-generator all | design.ts:238 | 0–150 px | arbitrary | RELAX | typed up to 1000 (CSS clamps itself) | Done: typed value beside the slider (S1) |
 | border-radius-generator per-corner % | design.ts:238 | 0–100 % | percent of box | KEEP | Semantic | — |
-| neumorphism-generator | design.ts:246 | size 60–300, radius 0–150, distance 2–50, blur 0–100 px; intensity 0.02–0.5 | arbitrary | RELAX (px fields → typed up to 1000) / KEEP (intensity: lightness shift is clamped to 0–1 in code, design.ts:248) | | Left: needs per-tool code beyond the shared option changes |
+| neumorphism-generator | design.ts:246 | size 60–300, radius 0–150, distance 2–50, blur 0–100 px; intensity 0.02–0.5 | arbitrary | RELAX (px fields → typed up to 1000) / KEEP (intensity: lightness shift is clamped to 0–1 in code, design.ts:248) | | Done: px fields typed to 10× the slider (size 3,000, radius 1,500, distance 500, blur 1,000); intensity stays 0.02–0.5 |
 | neo-brutalism-generator | design.ts:254 | border 1–8, offset 0–20, radius 0–40 px; 2 fonts | arbitrary | RELAX | typed up to 40 / 100 / 200; font Custom… | Partly: the slider takes a typed value (S1); the rest needs per-tool code |
 | button-generator | design.ts:258 | radius 0–40, padding 2–30 / 4–60, font 10–32 px, weight 400–800 | arbitrary | RELAX | typed radius up to 999 (pill), padding up to 120, font up to 96; weights 100–900 | Done: typed value beside the slider (S1) |
-| blob-generator | design.ts:265 | complexity 3–12; randomness 0.1–1 | arbitrary / ratio | RELAX (points → typed 32) / KEEP (randomness ≤1) | | Left: needs per-tool code beyond the shared option changes |
-| wave-generator | design.ts:271 | layers 1–5, waves 2–12; height 0.1–1 | arbitrary / ratio | RELAX (layers → 10, waves → 40) / KEEP (height ≤1) | | Left: needs per-tool code beyond the shared option changes |
-| noise-texture-generator | design.ts:282-283 | grain 0.05–2, detail 1–6 octaves; opacity; tile 300 × 300 fixed | arbitrary | RELAX (freq typed to 5; octaves to 10; add tile size) / KEEP (opacity) | | Left: needs per-tool code beyond the shared option changes |
+| blob-generator | design.ts:265 | complexity 3–12; randomness 0.1–1 | arbitrary / ratio | RELAX (points → typed 32) / KEEP (randomness ≤1) | | Done: complexity typed to 120 points; randomness stays ≤1 |
+| wave-generator | design.ts:271 | layers 1–5, waves 2–12; height 0.1–1 | arbitrary / ratio | RELAX (layers → 10, waves → 40) / KEEP (height ≤1) | | Done: layers typed to 50, waves to 120; height stays ≤1 |
+| noise-texture-generator | design.ts:282-283 | grain 0.05–2, detail 1–6 octaves; opacity; tile 300 × 300 fixed | arbitrary | RELAX (freq typed to 5; octaves to 10; add tile size) / KEEP (opacity) | | Partly: grain typed to 20, detail to 60 octaves; the tile size is still 300 × 300 |
 | css-pattern-generator s | design.ts:287 | 6–120 px | arbitrary | RELAX | typed up to 500 | Done: typed value beside the slider (S1) |
 | css-triangle-generator | design.ts:302 | w/h 10–300 px | arbitrary | RELAX | typed up to 2000 | Done: typed value beside the slider (S1) |
 | clamp-generator | design.ts:309 | sizes 1–400 px, screens 200–2000 / 300–3840 (soft), root 8–32 (soft) | hint | KEEP | soft | — |
@@ -544,8 +544,8 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | flexbox-generator | design.ts:347 | gap 0–40 px; items 1–12 (soft) | arbitrary | RELAX | gap typed up to 200 | Done: typed value beside the slider (S1) |
 | cubic-bezier-generator | design.ts:352 | duration 0.2–4 s; x1/x2 0–1, y1/y2 −1…2 (soft) | CSS spec: x ∈ [0,1] | RELAX (dur → typed 30 s; y → typed −5…5) / KEEP (x1, x2) | | Done: the field no longer stops at max (S3) |
 | css-animation-generator | design.ts:359 | duration 0.1–5 s, delay 0–3 s; repeat infinite/1/2/3 | preset | RELAX | duration/delay typed up to 60 s; Repeat: Custom… number | Partly: the slider takes a typed value (S1); the rest needs per-tool code |
-| css-filter-generator | design.ts:365 | blur 0–20 px, brightness/contrast 0–200 %, saturate 0–300 %, hue 0–360, grayscale/invert/sepia/opacity 0–100 % | CSS | RELAX (blur → 100, brightness/contrast/saturate → typed 1000 %) / KEEP (hue, grayscale, invert, sepia, opacity) | | Left: needs per-tool code beyond the shared option changes |
-| css-transform-generator | design.ts:369 | scale 0.2–2, move ±100 px, perspective 100–2000, skew ±60, tilt ±80, rotate ±180 | arbitrary / angle | RELAX (scale → 0.01–10, move → ±2000, perspective → 10000) / KEEP (rotate, skew, tilt: angles; skew could go to ±89) | | Left: needs per-tool code beyond the shared option changes |
+| css-filter-generator | design.ts:365 | blur 0–20 px, brightness/contrast 0–200 %, saturate 0–300 %, hue 0–360, grayscale/invert/sepia/opacity 0–100 % | CSS | RELAX (blur → 100, brightness/contrast/saturate → typed 1000 %) / KEEP (hue, grayscale, invert, sepia, opacity) | | Done: blur typed to 200 px; brightness, contrast and saturate typed to 1,000 %; the 0–100 % ones stay |
+| css-transform-generator | design.ts:369 | scale 0.2–2, move ±100 px, perspective 100–2000, skew ±60, tilt ±80, rotate ±180 | arbitrary / angle | RELAX (scale → 0.01–10, move → ±2000, perspective → 10000) / KEEP (rotate, skew, tilt: angles; skew could go to ±89) | | Done: scale typed 0.01–10, move ±1,000 px, perspective to 20,000 px; angles stay |
 | squircle-generator | design.ts:373 | smoothness 2–10, size 40–512 px | arbitrary | RELAX | n typed up to 50; size up to 2048 | Done: typed value beside the slider (S1) |
 | aspect-ratio-calculator | design.ts:380 | no max | — | KEEP | — | — |
 | svg-optimizer prec | design.ts:386 | 0–6 decimals (soft) | hint | KEEP | Semantic enough | — |
@@ -580,13 +580,13 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | Tool | file:line | Limit as the user sees it | Why | Verdict | Suggested fix | Status |
 |---|---|---|---|---|---|---|
 | unit converters | utilities.ts:10-21 | Fixed unit tables | curated | KEEP | add units as needed | — |
-| money calculators currency | utilities.ts:38 | ₹ $ € £ ¥ None | preset | RELAX | Custom… text (any symbol/code) | Left: needs per-tool code beyond the shared option changes |
+| money calculators currency | utilities.ts:38 | ₹ $ € £ ¥ None | preset | RELAX | Custom… text (any symbol/code) | Done: Custom… any symbol or code |
 | compound-interest | utilities.ts:135 | Compounded monthly/quarterly/yearly/daily; rate 0–100 %, years 1–100 (soft) | preset | RELAX | Add half-yearly, weekly and Custom… periods per year | Partly: Custom… added to its select (S2); any other part needs per-tool code |
 | loan / emi / mortgage / sip / lumpsum / inflation / savings | utilities.ts:147-153 | rate 0–30/50/100 %, years 0.5–40/50/60 (soft) | hint | KEEP | soft; percent ranges are fine to type past | — |
 | emi-calculator schedule | utilities.ts:51 | Schedule shown yearly when > 60 months | readability | RELAX | Toggle "monthly rows" | Left: needs per-tool code beyond the shared option changes |
 | tip-calculator / fuel-cost | utilities.ts:156, 223 | people 1–100 / 1–50 (soft) | hint | KEEP | soft | — |
 | discount / vat / tip percent | utilities.ts:155-159 | 0–100 % (soft) | semantic for discount | KEEP | Discount ≤100 semantic; VAT/tip may exceed (soft already) | — |
-| gpa-calculator scale | utilities.ts:162 | 4.0 or 10-point | preset | RELAX | Add 5.0 and Custom max | Left: needs per-tool code beyond the shared option changes |
+| gpa-calculator scale | utilities.ts:162 | 4.0 or 10-point | preset | RELAX | Add 5.0 and Custom max | Done: 5.0 added, and Custom… any scale 1–100 (the result says out of what) |
 | factorial-calculator | utilities.ts:165 | n 0–5000 (soft) | BigInt cost | KEEP | soft; >20,000 gets slow, keep the hint | — |
 | exponent-calculator | utilities.ts:166 | Exact BigInt only for e < 5000; result shown as first 40 digits | speed / width | RELAX | Raise to 100,000 digits with a "copy full" text block | Done: exact up to about a million digits, the whole number as text |
 | number-base-converter | utilities.ts:172 | base 2–36 | `toString(radix)` | KEEP | Semantic | — |
@@ -622,7 +622,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | docTool paper | business.ts:147 | A4 / US Letter | preset | RELAX | Add A5, Legal | Done: US Legal added |
 | docTool tax | business.ts:145 | One tax rate for the whole document (0–100 %, soft); CGST/SGST split only | simple model | RELAX | Optional per-line tax column (`desc | qty | price | tax%`) | Done: the field no longer stops at max (S3) |
 | docTool | business.ts | No logo image | scope | RELAX | Add a logo file input (pdf-lib embedPng/Jpg) | Left: needs per-tool code beyond the shared option changes |
-| calculators currency | business.ts:156 | ₹ $ € £ None | preset | RELAX | Custom… | Left: needs per-tool code beyond the shared option changes |
+| calculators currency | business.ts:156 | ₹ $ € £ None | preset | RELAX | Custom… | Done: Custom… any symbol or code |
 | gst-calculator rate | business.ts:183 | 5/12/18/28/3/0.25 % | Indian GST slabs | RELAX | Custom… rate (also covers the 2025 slab changes and cess) | Done: Custom… on the select (S2) |
 | markup-calculator margin | business.ts:171 | 0–99 % (soft) | 100 % divides by zero | KEEP | Semantic: must stay < 100 | — |
 | roas / clv margin | business.ts:177, 185 | 1–100 % | semantic | KEEP | Semantic | — |
@@ -644,7 +644,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | thread-splitter | social.ts:115 | Platforms X 280 / Threads-Mastodon 500 / Bluesky 300 | preset | RELAX | Custom… limit (Mastodon instances differ, X Premium 25,000) | Done: Custom… on the select (S2) |
 | hashtag-formatter max | social.ts:118 | 1–100 (soft) | hint | KEEP | soft | — |
 | invisible-text n | social.ts:128 | 1–100 (soft) | hint | KEEP | soft | — |
-| social-character-counter | social.ts:56-60 | Fixed platform list | curated | RELAX | Add "Custom limit" row from a number option | Left: needs per-tool code beyond the shared option changes |
+| social-character-counter | social.ts:56-60 | Fixed platform list | curated | RELAX | Add "Custom limit" row from a number option | Done: Your own limit row |
 | social-text-formatter | social.ts:100-105 | Bold/italic/underline/strike/mono only; Unicode maths letters (Latin only) | Unicode blocks exist only for Latin/Greek/digits | KEEP | Unicode limitation | — |
 
 ### 12. Security (src/lib/kit/security.ts)
@@ -662,27 +662,27 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | password-strength-checker | security.ts:115 | Common-password list small; score capped at 20 bits when matched | heuristic | NEEDS-DEPENDENCY | `@zxcvbn-ts/core` + language packs for a real estimate | Not added (no new dependencies in this change) |
 | totp-generator | security.ts:188 | digits 6/8, period 30/60 s | presets | RELAX | Custom… period (any seconds), digits 6–10 (RFC 4226 allows) | Done: Custom… digits (4–10) and period (5–3,600 s) |
 | key-pair-generator / ssh / rsa | security.ts:196-205 | P-256/P-384/Ed25519/RSA 2048–4096 | WebCrypto supported set | KEEP | (P-521 is in WebCrypto: could add) | — |
-| hmac-signature-verifier | security.ts:206 | SHA-256 only, hex/base64 | preset | RELAX | Add SHA-1/SHA-512 select | Left: needs per-tool code beyond the shared option changes |
+| hmac-signature-verifier | security.ts:206 | SHA-256 only, hex/base64 | preset | RELAX | Add SHA-1/SHA-512 select | Done: SHA-1, SHA-384 and SHA-512 too; sha1=/sha256=/v1= prefixes are read |
 
 ### 13. Media (src/lib/kit/media.ts, lib/audio.ts, custom/Recorder.tsx, custom/WebcamPhoto.tsx)
 
 | Tool | file:line | Limit as the user sees it | Why | Verdict | Suggested fix | Status |
 |---|---|---|---|---|---|---|
 | all audio tools output | media.ts:8-9 | Output is WAV only (16/24/32-bit) — no MP3, M4A/AAC, OGG/Opus, FLAC | No encoder in the browser for most | NEEDS-DEPENDENCY | MP3: `@breezystack/lamejs` (or `wasm-media-encoders`); Opus/AAC: WebCodecs `AudioEncoder` + `mediabunny` (or `webm-muxer`/`mp4-muxer`) | Not added (no new dependencies in this change) |
-| ringtone-maker | media.ts:137 | Length 5–40 s; WAV out (iPhone needs .m4r AAC) | iPhone ringtones ≤40 s | KEEP (40 s for iPhone) / RELAX (Android: typed up to 120) / NEEDS-DEPENDENCY (.m4r via `mediabunny`) | | Left: needs per-tool code beyond the shared option changes |
+| ringtone-maker | media.ts:137 | Length 5–40 s; WAV out (iPhone needs .m4r AAC) | iPhone ringtones ≤40 s | KEEP (40 s for iPhone) / RELAX (Android: typed up to 120) / NEEDS-DEPENDENCY (.m4r via `mediabunny`) | | Done: typed up to 120 s (Android); the slider keeps iPhone's 40 s |
 | audio-trimmer fades | media.ts:84 | fade in/out 0–10 s | arbitrary | RELAX | typed up to 60 s | Done: typed value beside the slider (S1) |
 | audio-joiner | media.ts:91 | crossfade 0–10 s, gap 0–10 s | arbitrary | RELAX | typed up to 60 s | Done: typed value beside the slider (S1) |
-| change-audio-volume | media.ts:106 | gain −30…+30 dB; peak target −20…0 dBFS | arbitrary / 0 dBFS ceiling | RELAX (gain → ±60) / KEEP (target ≤0) | | Left: needs per-tool code beyond the shared option changes |
+| change-audio-volume | media.ts:106 | gain −30…+30 dB; peak target −20…0 dBFS | arbitrary / 0 dBFS ceiling | RELAX (gain → ±60) / KEEP (target ≤0) | | Done: change typed to ±300 dB (the shared 10× rule); peak stays ≤0 dBFS |
 | audio-speed-changer | media.ts:113 | 0.25–4× | arbitrary | RELAX | typed 0.05–16× | Done: typed value beside the slider (S1) |
 | audio-converter sample rate | media.ts:115 | keep/48/44.1/22.05/16/8 kHz | preset | RELAX | Custom… Hz (OfflineAudioContext accepts 3,000–768,000) and 96 kHz | Done: Custom… on the select (S2) |
 | remove-silence | media.ts:117 | threshold −80…−10 dB; pause 0.1–5 s; keep 0–2 s | arbitrary | RELAX | threshold −100…0 (0 dBFS is the semantic top); pause typed up to 60 s; keep up to 10 s | Partly: typed values stop at the slider's end where that end is a real bound (KitWorkspace typedRange) |
 | waveform-generator | media.ts:136 | bars 10–400, w 200–4000, h 40–2000 (soft) | hint | KEEP | soft | — |
 | tone-generator | media.ts:139 | length 0.1–60 s; freq 1–22,000 Hz (soft); volume 0–1 | arbitrary / Nyquist / gain | RELAX (length → typed 3600 s) / KEEP (freq ≤ sampleRate/2; volume ≤1) | | Done: the field no longer stops at max (S3) |
-| noise-generator | media.ts:140 | length 1–600 s; volume 0–1 | arbitrary / gain | RELAX (length → 3600 s, memory: 1 h stereo 48 kHz float ≈ 1.4 GB, so warn) / KEEP (volume) | | Left: needs per-tool code beyond the shared option changes |
+| noise-generator | media.ts:140 | length 1–600 s; volume 0–1 | arbitrary / gain | RELAX (length → 3600 s, memory: 1 h stereo 48 kHz float ≈ 1.4 GB, so warn) / KEEP (volume) | | Done: length typed to 6,000 s (the shared 10× rule); volume stays 0–1 |
 | frequency-sweep | media.ts:145 | length 1–120 s; from/to 1–22,000 Hz (soft) | arbitrary / Nyquist | RELAX (length → 600) / KEEP (Hz) | | Done: the field no longer stops at max (S3) |
 | binaural-beats | media.ts:146 | length 5–1800 s; carrier 40–1000 Hz (soft); beat 2/6/10/18/40 Hz | presets | RELAX | Beat: Custom… Hz (0.5–100); length typed up to 3600 | Partly: the slider takes a typed value (S1); the rest needs per-tool code |
 | dtmf-generator | media.ts:147 | tone 0.05–1 s, gap 0.02–1 s | arbitrary | RELAX | typed up to 5 s | Done: typed value beside the slider (S1) |
-| text-to-speech | media.ts:154-162 | rate 0.5–2, pitch 0–2; cannot save to a file | Web Speech API: rate 0.1–10, pitch 0–2; speechSynthesis has no audio output stream | RELAX (rate → 0.1–10) / KEEP (pitch, no download) / NEEDS-DEPENDENCY (download: an on-device TTS model, e.g. `kokoro-js` or Piper via `onnxruntime-web`) | | Left: needs per-tool code beyond the shared option changes |
+| text-to-speech | media.ts:154-162 | rate 0.5–2, pitch 0–2; cannot save to a file | Web Speech API: rate 0.1–10, pitch 0–2; speechSynthesis has no audio output stream | RELAX (rate → 0.1–10) / KEEP (pitch, no download) / NEEDS-DEPENDENCY (download: an on-device TTS model, e.g. `kokoro-js` or Piper via `onnxruntime-web`) | | Done: speed typed 0.1–10 (the Web Speech range); pitch stays 0–2 |
 | video-to-gif | media.ts:165 | length 0.5–20 s; width 64–1280 (soft); fps 8/10/15/20; speed 0.25–4× | Memory: every frame held as ImageData | RELAX | Replace 20 s with a frame-budget check (frames × w × h ≤ ~400 MP, i.e. length typed up to 60 s at 480 px); fps Custom… (1–30) | Partly: Custom… added to its select (S2); any other part needs per-tool code |
 | video-frame-extractor | media.ts:174-176 | "Every N s" silently stops at 500 frames; every 0.1–60 s; count 1–500 (soft); w 0–3840 (soft) | Memory | RELAX | Encode and release each frame as it is captured (frames() keeps all ImageData) and say "first 500 of N" if a cap remains; `every` typed up to 3600 s | Partly: the slider takes a typed value (S1); the rest needs per-tool code |
 | video-trimmer / compressor / mute / rotate / speed / add-text / crop / converter | media.ts:189-195, 257-266, lib/audio.ts:96-122 | Re-encoding runs in real time via MediaRecorder (a 1-hour video takes 1 hour, tab must stay open); output mostly WebM; MP4 "where supported" | MediaRecorder is the only built-in encoder path used | NEEDS-DEPENDENCY | WebCodecs `VideoEncoder`/`AudioEncoder` + `mediabunny` (demux + mux MP4/WebM, faster than real time) | Not added (no new dependencies in this change) |
@@ -694,7 +694,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | video-crop | media.ts:257, 263 | 4 aspect presets + custom %; bitrate clamped 1.5–8 Mbps | presets | RELAX | Add 2:3, 3:4, 21:9 and Custom ratio; bitrate Custom… | Partly: Custom… added to its select (S2); any other part needs per-tool code |
 | video-crop x/y/cw/ch | media.ts:257 | 0–95 %, 5–100 % | percent | KEEP | Semantic | — |
 | audio-tempo-changer | media.ts:209 | 50–200 % | arbitrary (WSOLA works beyond) | RELAX | typed 25–400 % | Partly: typed values stop at the slider's end where that end is a real bound (KitWorkspace typedRange) |
-| audio-pitch-changer | media.ts:214 | ±12 semitones, ±100 cents | one octave | RELAX (semitones → ±24) / KEEP (cents: ±100 = one semitone) | | Left: needs per-tool code beyond the shared option changes |
+| audio-pitch-changer | media.ts:214 | ±12 semitones, ±100 cents | one octave | RELAX (semitones → ±24) / KEEP (cents: ±100 = one semitone) | | Done: semitones typed to ±120 (the shared 10× rule); cents stay ±100 |
 | audio-fade | media.ts:222 | fade 0–30 s each | arbitrary | RELAX | typed up to 600 s | Done: typed value beside the slider (S1) |
 | audio-spectrogram | media.ts:235 | range 40–120 dB; w 400–4000, h 200–1600 (soft); FFT 1024/2048/4096 | presets | RELAX | FFT Custom… (256, 512, 8192, 16384) | Done: the field no longer stops at max (S3) |
 | video-contact-sheet | media.ts:271 | cols 1–10, rows 1–12, w 80–960 (soft) | hint | KEEP | soft | — |

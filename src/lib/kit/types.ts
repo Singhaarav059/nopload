@@ -142,6 +142,8 @@ export const nm = (key: string, label: string, def: number, min?: number, max?: 
   ({ key, label, type: "number", default: def, min, max, step, unit });
 export const rg = (key: string, label: string, def: number, min: number, max: number, step = 1, unit?: string): Opt =>
   ({ key, label, type: "range", default: def, min, max, step, unit });
+// A slider whose typed value may go past its ends, to where the setting still means something.
+export const wide = (o: Opt, typedMin: number | undefined, typedMax: number | undefined): Opt => (o.type === "range" ? { ...o, typedMin, typedMax } : o);
 export const tx = (key: string, label: string, def = "", placeholder?: string): Opt => ({ key, label, type: "text", default: def, placeholder });
 export const ta = (key: string, label: string, def = "", rows = 4): Opt => ({ key, label, type: "textarea", default: def, rows });
 export const col = (key: string, label: string, def: string): Opt => ({ key, label, type: "color", default: def });

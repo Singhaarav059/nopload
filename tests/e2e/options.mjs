@@ -139,5 +139,25 @@ await suite(async ({ browser, test }) => {
     return "Pacific/Chatham listed; a 10-digit code";
   });
 
+  await test("kit: your own character limit, a custom GPA scale, a threshold typed to its real end", async () => {
+    await open(page, "/en/social-character-counter");
+    const own = page.getByRole("spinbutton", { name: "Your own limit (0 = none)" });
+    await own.fill("42");
+    await own.blur();
+    await page.getByRole("row", { name: /^Your limit/ }).getByRole("cell", { name: "42", exact: true }).waitFor({ timeout: 10000 });
+    await open(page, "/en/gpa-calculator");
+    await page.locator("#opt-scale").selectOption({ label: "Custom…" });
+    const scale = page.getByRole("spinbutton", { name: "Scale, custom" });
+    await scale.fill("20");
+    await scale.blur();
+    await page.getByText(/out of 20/).first().waitFor({ timeout: 10000 });
+    await open(page, "/en/signature-cleaner");
+    const t = page.getByRole("spinbutton", { name: "Ink threshold value" });
+    await t.fill("254");
+    await t.blur();
+    if (await t.inputValue() !== "254") throw new Error(`threshold ${await t.inputValue()}`);
+    return "limit 42 row, GPA out of 20, threshold 254";
+  });
+
   await ctx.close();
 });

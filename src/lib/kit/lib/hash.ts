@@ -50,7 +50,7 @@ export function crc32(data: Uint8Array) {
   return ((c ^ 0xffffffff) >>> 0).toString(16).padStart(8, "0");
 }
 
-export async function hmac(algo: "SHA-256" | "SHA-384" | "SHA-512", key: Uint8Array, data: Uint8Array) {
+export async function hmac(algo: "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512", key: Uint8Array, data: Uint8Array) {
   const k = await crypto.subtle.importKey("raw", key as BufferSource, { name: "HMAC", hash: algo }, false, ["sign"]);
   return new Uint8Array(await crypto.subtle.sign("HMAC", k, data as BufferSource));
 }
