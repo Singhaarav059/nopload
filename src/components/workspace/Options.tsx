@@ -48,19 +48,24 @@ export function Options({
         }
         return (
           <div key={d.key}>
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-              <label id={`${id}-label`} htmlFor={asGroup || d.type === "position" ? undefined : id} className="text-[13px] font-medium text-ink-2">
-                {label}
-              </label>
-              {d.type === "range" && (
-                // The slider covers the usual values; any value from typedMin to typedMax can be typed here.
+            {d.type === "range" ? (
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label id={`${id}-label`} htmlFor={id} className="text-[13px] font-medium text-ink-2">
+                  {label}
+                </label>
+                {/* The slider covers the usual values; any value from typedMin to typedMax can be typed here. */}
                 <span className="flex items-center gap-1 text-[13px] text-muted">
                   <NumberField className="h-8 w-[5.5rem] py-0 text-end" label={label} value={Number(value)} min={d.typedMin ?? d.min} max={d.typedMax ?? d.max}
                     step={d.step ?? 1} onChange={(v) => onChange(d.key, v)} />
                   {d.unit?.trim()}
                 </span>
-              )}
-            </div>
+              </div>
+            ) : (
+              // Every other option keeps its label right before its control (tests and assistive tech find the control from it).
+              <label id={`${id}-label`} htmlFor={asGroup || d.type === "position" ? undefined : id} className="mb-1.5 flex items-baseline justify-between text-[13px] font-medium text-ink-2">
+                {label}
+              </label>
+            )}
             {d.type === "select" && (
               asGroup ? (
                 <div role="radiogroup" aria-labelledby={`${id}-label`} className="grid gap-1.5" onKeyDown={(e) => radioKeys(e, d.choices, String(value), (c) => onChange(d.key, c))}>
