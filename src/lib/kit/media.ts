@@ -2,6 +2,7 @@ import { type KitTool, type Opt, type Out, type Vals, type Failure, batchify, wh
 import { AUDIO_FORMATS, type AudioFormatId } from "../formats";
 import { VIDEO_TOOLS, upgradeVideo } from "./video";
 import { LOUDNESS_PRESETS } from "./lib/loudness";
+import { keptParts, joinParts } from "./lib/pauses";
 import { decodeAudio, makeBuffer, wav, render, slice, peak, rms, db, gain, waveformSvg, fmtTime, parseTime, videoEl, seek, reencode, recorderMime } from "./lib/audio";
 
 // The sample rate written in the file (WAV, FLAC, Ogg Vorbis/Opus, MP3): the
@@ -242,18 +243,9 @@ export const MEDIA_TOOLS: KitTool[] = [
     return audioOut(out, base(files[0].name), o);
   } }),
   me({ slug: "remove-silence", name: "Remove Silence", desc: "Trim silent starts, ends and long pauses from recordings", keywords: "podcast trim pauses", accept: AUDIO, opts: [rg("th", "Silence below", -45, -80, -10, 1, "dB"), rg("min", "Shorten pauses longer than", 0.6, 0.1, 5, 0.1, "s"), rg("keep", "Leave this much pause", 0.25, 0, 2, 0.05, "s"), tog("edgesOnly", "Only trim start and end")], run: async ({ files, o }) => {
-    const b = await decodeAudio(files[0]), rate = b.sampleRate, win = Math.round(rate * 0.02), th = 10 ** (+o.th / 20), n = Math.ceil(b.length / win);
-    const loud = new Array(n).fill(false);
-    for (let w = 0; w < n; w++) { let s = 0, k = 0; for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = w * win; i < Math.min(b.length, (w + 1) * win); i++) { s += d[i] * d[i]; k++; } } loud[w] = Math.sqrt(s / Math.max(1, k)) > th; }
-    const first = loud.indexOf(true), last = loud.lastIndexOf(true);
-    if (first < 0) return { error: "The whole file is below the silence level." };
-    const keepW = Math.round((+o.keep * rate) / win), minW = Math.round((+o.min * rate) / win), segs: [number, number][] = [];
-    let w = Math.max(0, first - keepW);
-    const end = Math.min(n, last + 1 + keepW);
-    if (o.edgesOnly) segs.push([w, end]);
-    else { let segStart = w; while (w < end) { if (!loud[w]) { let r = w; while (r < end && !loud[r]) r++; if (r - w > Math.max(minW, 2 * keepW)) { segs.push([segStart, w + keepW]); segStart = r - keepW; } /* a pause shorter than the two kept ends stays whole: cutting it would overlap and repeat audio */ w = r; } else w++; } segs.push([segStart, end]); }
-    const len = segs.reduce((a, [s0, e]) => a + (e - s0) * win, 0), out = makeBuffer(b.numberOfChannels, len, rate);
-    for (let c = 0; c < b.numberOfChannels; c++) { const src = b.getChannelData(c), dst = out.getChannelData(c); let p = 0; for (const [s0, e] of segs) { const part = src.subarray(s0 * win, Math.min(b.length, e * win)); dst.set(part, p); p += part.length; } }
+    const b = await decodeAudio(files[0]), kept = keptParts(b, { th: +o.th, min: +o.min, keep: +o.keep, edgesOnly: !!o.edgesOnly });
+    if (!kept.length) return { error: "The whole file is below the silence level." };
+    const out = joinParts(b, kept);
     return audioOut(out, `${base(files[0].name)}-tight`, o, `${fmtTime(b.duration)} → ${fmtTime(out.duration)} (${fmt((1 - out.duration / b.duration) * 100, 0)}% shorter)`);
   } }),
   me({ slug: "audio-info", name: "Audio Info and Loudness", desc: "Duration, sample rate, channels, loudness in LUFS, true peak, loudness range, clipping and a waveform", keywords: "lufs meter loudness meter true peak lra", accept: AUDIO, run: async ({ files }) => {
@@ -466,6 +458,13 @@ if (conv) {
 // Video on the WebCodecs engine: new tools, and the older ones moved onto it.
 MEDIA_TOOLS.push(...VIDEO_TOOLS);
 upgradeVideo(MEDIA_TOOLS);
+// A waveform with a draggable part, fades and pauses, for the tools that cut sound.
+const WAVES: Record<string, KitTool["wave"]> = {
+  "audio-trimmer": { from: "from", to: "to", fin: "fin", fout: "fout" }, "ringtone-maker": { from: "from", len: "len", fin: "fin", fout: "fout" },
+  "audio-fade": { fin: "fin", fout: "fout" }, "remove-silence": { pauses: true }, "extract-audio-from-video": { from: "from", to: "to" }, "video-to-mp3": { from: "from", to: "to" },
+  "reverse-audio": { from: "from", to: "to" }, "audio-speed-changer": { from: "from", to: "to" },
+};
+for (const t of MEDIA_TOOLS) if (WAVES[t.slug]) t.wave = WAVES[t.slug];
 // One-file tools take many files: each is done on its own with the same settings.
 const BATCH = new Set(["audio-trimmer", "change-audio-volume", "audio-speed-changer", "reverse-audio", "remove-silence", "ringtone-maker", "audio-tempo-changer", "audio-pitch-changer", "audio-fade", "stereo-to-mono", "extract-audio-from-video", "video-to-mp3", "waveform-generator", "audio-spectrogram",
   "video-to-gif", "video-thumbnail", "video-trimmer", "mute-video", "rotate-video", "video-speed-changer", "add-text-to-video", "video-crop", "video-contact-sheet", "reverse-video", "loop-video", "stabilize-video"]);

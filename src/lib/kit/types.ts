@@ -63,6 +63,8 @@ export type Out =
 
 // An input file a batch tool couldn't do, and why (the rest of the batch goes on).
 export type Failure = { name: string; error: string };
+// Settings a waveform drives: a part (from + to, or from + len), fades, or Remove Silence's pauses.
+export type WaveSpec = { from?: string; to?: string; len?: string; fin?: string; fout?: string; pauses?: boolean };
 
 // Why a file failed, in words: what went wrong, then the browser's own message if it adds anything.
 export const why = (e: unknown, what: string) => {
@@ -114,6 +116,8 @@ export type KitTool = {
   custom?: string;
   // Each input file is done on its own (a batch), so the first file alone is a fair preview.
   perFile?: boolean;
+  // A waveform of the first file with a draggable selection, tied to these settings.
+  wave?: WaveSpec;
   featured?: boolean;
   // A PDF tool elsewhere on the site that does this better: the page points there.
   pdfTool?: string;

@@ -86,6 +86,50 @@ for (const engine of engines()) {
       return r.error ? `says: ${r.error.slice(0, 90)}` : r.stats ? `${stat(r, "Integrated loudness")} (ffmpeg ${ref.I}) · LRA ${stat(r, "Loudness range (LRA)")}` : `${r.files.length} file(s) · ${p.map((x) => `${x.codec} ${x.dur}s ${x.loud.I} LUFS TP ${x.loud.TP}`).join(" | ")}`;
     });
   }
+  // The waveform through the real page, mouse at desktop and touch-sized at phone width.
+  for (const [label, vp] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 360, height: 740 }]]) {
+    if (only && !only.test(`ui ${label}`)) continue;
+    await R.test(engine, `ui waveform trim ${label}`, async () => {
+      const c2 = await browser.newContext({ viewport: vp, hasTouch: label === "phone" });
+      const pg = await c2.newPage();
+      try {
+        await pg.goto(`${base}/en/audio-trimmer`, { waitUntil: "load" });
+        await pg.waitForSelector('[data-kit-tool="audio-trimmer"]', { timeout: 30000 });
+        await pg.locator("[data-tray] input[type=file]").first().setInputFiles({ name: "tone.mp3", mimeType: "audio/mpeg", buffer: readFileSync(join(FX, "tone.mp3")) });
+        const wave = pg.locator("[data-wave] > div").first();
+        await pg.waitForSelector("[data-wave] canvas", { timeout: 20000 });
+        await wave.scrollIntoViewIfNeeded();
+        const b = await wave.boundingBox();
+        await pg.mouse.move(b.x + b.width * 0.25, b.y + b.height / 2);
+        await pg.mouse.down();
+        await pg.mouse.move(b.x + b.width * 0.5, b.y + b.height / 2, { steps: 5 });
+        await pg.mouse.move(b.x + b.width * 0.75, b.y + b.height / 2, { steps: 5 });
+        await pg.mouse.up();
+        const part = await pg.locator("[data-wave-part]").innerText();
+        const dur = await pg.evaluate(() => new Promise((res) => { const t0 = Date.now(); const f = () => { const a = document.querySelector(".kw-out audio"); if (a && Number.isFinite(a.duration) && a.duration > 0 && a.duration < 5.5) res(a.duration); else if (Date.now() - t0 > 20000) res(a?.duration ?? null); else setTimeout(f, 200); }; f(); }));
+        near(dur, 3, 0.2, `result length (part ${part})`);
+        await pg.locator("[data-wave-handle=a]").focus();
+        await pg.keyboard.press("Shift+ArrowRight");
+        must(/0:02\.[45]/.test(await pg.locator("[data-wave-part]").innerText()), `after Shift+→: ${await pg.locator("[data-wave-part]").innerText()}`);
+        const wide = await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        must(wide <= 0, `page scrolls sideways by ${wide}px`);
+        return `${part} → ${dur.toFixed(2)} s`;
+      } finally { await c2.close(); }
+    });
+  }
+  await R.test(engine, "ui waveform shows pauses Remove Silence cuts", async () => {
+    const c2 = await browser.newContext();
+    const pg = await c2.newPage();
+    try {
+      await pg.goto(`${base}/en/remove-silence`, { waitUntil: "load" });
+      await pg.waitForSelector('[data-kit-tool="remove-silence"]', { timeout: 30000 });
+      await pg.locator("[data-tray] input[type=file]").first().setInputFiles({ name: "padded.wav", mimeType: "audio/wav", buffer: readFileSync(join(FX, "padded.wav")) });
+      await pg.waitForSelector("[data-wave-pauses]", { timeout: 20000 });
+      const said = await pg.locator("[data-wave-pauses]").innerText();
+      must(/cut \(shaded\)/.test(said) && /0:05\.5 → 0:03\.[45]/.test(said), said);
+      return said;
+    } finally { await c2.close(); }
+  });
   await browser.close();
 }
 rmSync(FX, { recursive: true, force: true });
