@@ -106,12 +106,13 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
   };
   const up = () => { drag.current = null; live.current = null; };
 
-  const geo = (f: (src: Cv) => Cv) => { if (!base) return; snapshot(); setBase(f(base)); setStrokes([]); setBox(null); };
+  // Drawing is baked in before any geometry change (rotate, flip, crop), so
+  // strokes turn and move with the photo instead of disappearing.
+  const geo = (f: (src: Cv) => Cv) => { if (!base) return; snapshot(); setBase(f(bake(base))); setStrokes([]); setBox(null); };
   const rot = (deg: 90 | -90) => geo((s) => { const c = canvas(s.height, s.width), g = ctx(c); g.translate(c.width / 2, c.height / 2); g.rotate((deg * Math.PI) / 180); g.drawImage(s, -s.width / 2, -s.height / 2); return c; });
   const flip = (hz: boolean) => geo((s) => { const c = canvas(s.width, s.height), g = ctx(c); g.translate(hz ? c.width : 0, hz ? 0 : c.height); g.scale(hz ? -1 : 1, hz ? 1 : -1); g.drawImage(s, 0, 0); return c; });
-  // Drawing is baked in before geometry changes, so strokes stay where they were drawn.
   const bake = (s: Cv) => (strokes.length ? render(s, ZERO, strokes, 1) : s);
-  const applyCrop = () => { if (!box || box.w < 2 || box.h < 2) return; geo((s) => { const b = bake(s), c = canvas(box.w, box.h); ctx(c).drawImage(b, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h); return c; }); setMode("adjust"); };
+  const applyCrop = () => { if (!box || box.w < 2 || box.h < 2) return; geo((s) => { const c = canvas(box.w, box.h); ctx(c).drawImage(s, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h); return c; }); setMode("adjust"); };
 
   async function save() {
     if (!base || !file) return;

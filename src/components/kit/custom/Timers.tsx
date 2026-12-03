@@ -51,12 +51,14 @@ function Face({ text, sub, ratio }: { text: string; sub?: string; ratio?: number
   );
 }
 
-// Keyboard shortcuts that ignore typing in fields.
+// Keyboard shortcuts that ignore typing in fields and focused controls.
 function useKeys(map: Record<string, () => void>) {
   const ref = useRef(map); useEffect(() => { ref.current = map; });
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+      // Space and Enter on a focused button or link press that control (Reset, Lap…), not the shortcut.
+      if (/^(A|BUTTON|SUMMARY)$/.test((e.target as HTMLElement)?.tagName) && (e.code === "Space" || e.key === "Enter")) return;
       const f = ref.current[e.code] ?? ref.current[e.key.toLowerCase()];
       if (f) { e.preventDefault(); f(); }
     };
