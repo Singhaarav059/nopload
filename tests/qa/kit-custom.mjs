@@ -382,6 +382,50 @@ for (const engine of engines()) {
     return `centre ${c.rgb} (crosshair gone); styles: ${styles.join(", ")}`;
   });
 
+  await t("redact-image: colour oval leaves the corners", async (page) => {
+    await page.goto(base + "/en/redact-image");
+    await hydrated(page, "redact-image");
+    const s = scope(page, "redact-image");
+    await s.locator("input[type=file]").first().setInputFiles(join(FX, "photo.png"));
+    await s.getByRole("radio", { name: "Colour box" }).click();
+    await s.locator("input[type=color]").first().evaluate((el) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(el, "#00ff00"); el.dispatchEvent(new Event("input", { bubbles: true })); });
+    await s.getByRole("radio", { name: "Oval" }).click();
+    const cv = s.getByLabel(/drag to draw a box/);
+    const box = await cv.boundingBox();
+    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.7, { steps: 6 });
+    await page.mouse.up();
+    must(/1\. Colour oval/.test(await s.getByRole("list", { name: "Boxes" }).innerText()), "box list");
+    await s.getByLabel("Save as").selectOption("jpeg");
+    await s.getByRole("button", { name: "Save redacted image" }).click();
+    const file = await dl(page, () => s.getByRole("button", { name: /^Download/ }).first().click(), dir);
+    must(/-redacted\.jpg$/.test(file), file);
+    const mid = await pixelOf(page, file, 0.5, 0.5), corner = await pixelOf(page, file, 0.31, 0.31);
+    must(mid.rgb[1] > 200 && mid.rgb[0] < 60, `centre ${mid.rgb}`);
+    must(!(corner.rgb[1] > 200 && corner.rgb[0] < 60), `box corner is outside the oval but green: ${corner.rgb}`);
+    return `centre ${mid.rgb}, corner ${corner.rgb}`;
+  });
+
+  await t("redact-image: finds an email and covers it", async (page) => {
+    await page.goto(base + "/en/redact-image");
+    await hydrated(page, "redact-image");
+    const s = scope(page, "redact-image");
+    const png = await page.evaluate(async () => { const c = document.createElement("canvas"); c.width = 900; c.height = 240; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 900, 240); g.fillStyle = "#111"; g.font = "24px Arial"; g.fillText("Write to ada@example.com for the report.", 30, 80); g.fillText("Nothing secret on this line.", 30, 170); return c.toDataURL("image/png").split(",")[1]; });
+    await s.locator("input[type=file]").first().setInputFiles({ name: "shot.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+    await s.getByText("Find text to hide").click();
+    await s.getByRole("button", { name: "Find and cover" }).click();
+    await s.getByRole("status").filter({ hasText: /^(Covered \d|Read \d|Found no)/ }).waitFor({ timeout: 90000 });
+    const st = await s.getByRole("status").innerText();
+    must(/Covered 1: email/.test(st), st);
+    await s.getByRole("button", { name: "Save redacted image" }).click();
+    const file = await dl(page, () => s.getByRole("button", { name: /^Download/ }).first().click(), dir);
+    // The email sits from about x 170 to 400 on the first line; the second line stays.
+    const on = await pixelOf(page, file, 260 / 900, 72 / 240), off = await pixelOf(page, file, 0.9, 0.9);
+    must(on.rgb.every((c) => c < 30) && off.rgb.every((c) => c > 230), `email ${on.rgb}, blank ${off.rgb}`);
+    return st;
+  });
+
   await t("folder-inspector: a folder of 6 files", async (page) => {
     const folder = join(dir, "folder");
     mkdirSync(join(folder, "sub"), { recursive: true });
