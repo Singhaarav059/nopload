@@ -229,11 +229,8 @@ for (const engine of engines()) {
         await outcome(page, 60000);
         const cont = page.locator("main").getByText(/Continue with/i).first();
         await cont.waitFor({ timeout: 10000 });
-        const next = page.locator("main a, main button").filter({ hasText: /^Compress PDF$/ }).first();
-        if (!(await next.count())) {
-          await cont.click().catch(() => {});
-        }
-        await page.locator("main a, main button").filter({ hasText: /Compress/ }).first().click({ timeout: 10000 });
+        // The Continue-with list itself: the site's tool menu also sits in main and has its own "Compress PDF" link.
+        await page.locator("main .ws-next a").filter({ hasText: /^Compress PDF$/ }).first().click({ timeout: 10000 });
         await page.waitForURL(/compress/, { timeout: 15000 });
         await page.waitForSelector("main aside.card", { timeout: 30000 });
         const listed = await page.locator("main").innerText();
