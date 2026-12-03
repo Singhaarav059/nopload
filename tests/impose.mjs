@@ -70,6 +70,15 @@ await test("N-up: 4 per sheet, left to right and top to bottom; 2 per sheet on a
   eq((await pagesText(await bytesOf(nine.blob)))[0], "P1 P2 P3 P4 P5 P6 P7 P8 P9", "9-up");
 });
 
+await test("N-up: a landscape cover doesn't decide the grid for portrait pages", async () => {
+  const src = await PDFDocument.load(await labelled(4));
+  src.getPage(0).setSize(842, 595);
+  const [two] = await im.nUp(asFile(await src.save()), { per: 2, paper: "a4" });
+  const { width, height } = (await PDFDocument.load(await bytesOf(two.blob))).getPage(0).getSize();
+  // Portrait pages two to a sheet go side by side on a landscape sheet.
+  ok(width > height, `sheet ${width}×${height}`);
+});
+
 await test("N-up keeps a rotated page upright", async () => {
   const src = await PDFDocument.load(await labelled(2));
   src.getPage(1).setRotation({ type: "degrees", angle: 90 });

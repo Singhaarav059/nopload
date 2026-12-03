@@ -233,6 +233,9 @@ const OWN = "__custom__";
 
 export function Options({ opts, o, setO, slug = "" }: { opts: Opt[]; o: Vals; setO: React.Dispatch<React.SetStateAction<Vals>>; slug?: string }) {
   const set = (k: string, v: string | number | boolean) => setO((p) => ({ ...p, [k]: v }));
+  // Selects whose Custom… was picked: the field stays while a value is typed or
+  // cleared, even when it passes a choice ("1" on the way to "12", "" = Detect).
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
   return (
     <div className="card grid gap-x-5 gap-y-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
       {opts.map((x) => {
@@ -262,7 +265,7 @@ export function Options({ opts, o, setO, slug = "" }: { opts: Opt[]; o: Vals; se
             </div>
           );
         }
-        const own = x.type === "select" && x.custom && !x.choices.some((c) => (Array.isArray(c) ? c[0] : c) === String(v)) ? x.custom : undefined;
+        const own = x.type === "select" && x.custom && (picked[x.key] || !x.choices.some((c) => (Array.isArray(c) ? c[0] : c) === String(v))) ? x.custom : undefined;
         return (
           <label key={x.key} htmlFor={id} className={`grid gap-1.5 text-[13px] font-medium text-muted ${x.type === "textarea" ? "sm:col-span-2 lg:col-span-3" : ""}`}>
             <span className="flex justify-between gap-2">
@@ -270,7 +273,11 @@ export function Options({ opts, o, setO, slug = "" }: { opts: Opt[]; o: Vals; se
             </span>
             {x.type === "select" ? (
               <>
-                <select id={id} className="field" value={own ? OWN : String(v)} onChange={(e) => set(x.key, e.target.value === OWN && x.custom ? x.custom.default : e.target.value)}>
+                <select id={id} className="field" value={own ? OWN : String(v)} onChange={(e) => {
+                  const mine = e.target.value === OWN;
+                  setPicked((p) => ({ ...p, [x.key]: mine }));
+                  set(x.key, mine && x.custom ? x.custom.default : e.target.value);
+                }}>
                   {x.choices.map((c) => { const [val, lab] = Array.isArray(c) ? c : [c, c]; return <option key={val} value={val}>{lab}</option>; })}
                   {x.custom && <option value={OWN}>Custom…</option>}
                 </select>

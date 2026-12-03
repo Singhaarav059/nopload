@@ -111,6 +111,7 @@ export function Editor({
 }) {
   const { t, locale } = useI18n();
   const [sizes, setSizes] = useState<Size[]>([]);
+  const [sizeDraft, setSizeDraft] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [fit, setFit] = useState(640);
@@ -1015,8 +1016,10 @@ export function Editor({
               <div className="flex items-center gap-2">
                 <label className="flex flex-1 items-center gap-2 text-[13px] text-ink-2">
                   {t("ed.fontSize")}
-                  <input type="number" min={1} max={999} className="field h-9 w-20" value={selected?.fontSize ?? style.fontSize}
-                    onChange={(e) => { const v = Number(e.target.value); if (!(v >= 1 && v <= 999)) return; setStyle((s) => ({ ...s, fontSize: v })); if (selected) patch(selected.id, { fontSize: v }); }} />
+                  {/* A draft while typing, so the field can be emptied and retyped; a size from 1 to 999 counts at once. */}
+                  <input type="number" min={1} max={999} className="field h-9 w-20" value={sizeDraft ?? selected?.fontSize ?? style.fontSize}
+                    onChange={(e) => { setSizeDraft(e.target.value); const v = Number(e.target.value); if (!(e.target.value.trim() && v >= 1 && v <= 999)) return; setStyle((s) => ({ ...s, fontSize: v })); if (selected) patch(selected.id, { fontSize: v }); }}
+                    onBlur={() => setSizeDraft(null)} />
                 </label>
                 <button className="icon-btn border border-line" aria-pressed={selected?.bold ?? style.bold} aria-label={t("ed.bold")}
                   onClick={() => { const b = !(selected?.bold ?? style.bold); setStyle((s) => ({ ...s, bold: b })); if (selected) patch(selected.id, { bold: b }); }}>

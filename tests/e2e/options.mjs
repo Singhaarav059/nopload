@@ -84,5 +84,30 @@ await suite(async ({ browser, test }) => {
     return "posts of at most 40 characters";
   });
 
+  await test("Custom… stays open while a typed number passes a preset", async () => {
+    await open(page, "/en/n-up-pdf");
+    await pick(page, ["report.pdf"]);
+    await page.getByLabel("Pages per sheet", { exact: true }).selectOption({ label: "Custom…" });
+    const own = page.getByLabel("Pages per sheet (Custom…)");
+    await own.fill("");
+    // "4" is a preset on the way to "48": the field must not close on it.
+    await own.pressSequentially("48");
+    await own.blur();
+    if ((await own.inputValue()) !== "48") throw new Error(`value ${await own.inputValue()}`);
+    return "48 typed through the 4 preset";
+  });
+
+  await test("kit: a custom text value can be cleared and retyped", async () => {
+    await open(page, "/en/csv-to-json");
+    const delim = page.locator("#opt-delim");
+    await delim.selectOption({ label: "Custom…" });
+    const own = page.getByRole("textbox", { name: "Delimiter, custom" });
+    // "" is the Detect choice: clearing the field must keep it open.
+    await own.fill("");
+    await own.fill("||");
+    if ((await own.inputValue()) !== "||") throw new Error(`value ${await own.inputValue()}`);
+    return "cleared, then ||";
+  });
+
   await ctx.close();
 });

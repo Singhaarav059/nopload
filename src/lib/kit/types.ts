@@ -128,6 +128,14 @@ export const bytes = (n: number) => {
 export const sel = (key: string, label: string, choices: (string | [string, string])[], def?: string): Opt =>
   ({ key, label, type: "select", choices, default: def ?? (Array.isArray(choices[0]) ? choices[0][0] : choices[0]) });
 // A select that also takes a typed value (see Custom).
+// A shape typed as "W:H" (also "WxH" or "W/H"), as width over height.
+export function ratioOf(v: unknown): number {
+  const [a, b] = String(v).split(/\s*[:x×/]\s*/i).map(Number);
+  const r = a / b;
+  if (!(r > 0 && Number.isFinite(r))) throw new Error(`"${String(v)}" isn't a shape: type it as width:height, like 3:2.`);
+  return r;
+}
+
 export const own = (o: Opt, custom: Custom): Opt => (o.type === "select" ? { ...o, custom } : o);
 export const tog = (key: string, label: string, def = false): Opt => ({ key, label, type: "toggle", default: def });
 export const nm = (key: string, label: string, def: number, min?: number, max?: number, step?: number, unit?: string): Opt =>

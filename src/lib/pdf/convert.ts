@@ -112,7 +112,9 @@ export async function scanFilter(image: Blob, filter: string): Promise<Blob> {
     cx.putImageData(new ImageData(bw.data as Uint8ClampedArray<ArrayBuffer>, bw.width, bw.height), 0, 0);
     return canvasToBlob(c, "image/png");
   }
-  const maxSide = 2400;
+  // About 300 dpi on A4 (3508 px); 2400 on a device with under 4 GB.
+  const memory = typeof navigator !== "undefined" ? (navigator as { deviceMemory?: number }).deviceMemory : undefined;
+  const maxSide = memory !== undefined && memory < 4 ? 2400 : 3508;
   const s = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bmp.width * s);
@@ -137,7 +139,7 @@ export async function scanFilter(image: Blob, filter: string): Promise<Blob> {
     px[i] = px[i + 1] = px[i + 2] = v;
   }
   ctx.putImageData(data, 0, 0);
-  return canvasToBlob(canvas, "image/jpeg", 0.85);
+  return canvasToBlob(canvas, "image/jpeg", 0.9);
 }
 
 function boxBlur(src: Float32Array, w: number, h: number, r: number) {

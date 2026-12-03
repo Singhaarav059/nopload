@@ -1,7 +1,7 @@
 "use client";
 
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { closePdf, openPdf } from "./common";
+import { closePdf, fitScale, openPdf } from "./common";
 
 // One open pdf.js document per File, shared by every thumbnail and editor view.
 const docs = new WeakMap<Blob, Promise<PDFDocumentProxy>>();
@@ -54,7 +54,9 @@ export function thumbUrl(file: Blob, pageIndex: number, cssWidth: number, signal
     const doc = await docFor(file);
     const page = await doc.getPage(pageIndex + 1);
     const base = page.getViewport({ scale: 1 });
-    const scale = (cssWidth * dpr) / base.width;
+    // Within what the device can draw (an iPad at 300% zoom asks for about 41 MP);
+    // past it the browser scales the image up instead of showing a blank page.
+    const scale = fitScale(page, (cssWidth * dpr) / base.width);
     const viewport = page.getViewport({ scale });
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil(viewport.width);

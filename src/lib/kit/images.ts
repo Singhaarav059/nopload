@@ -1,4 +1,4 @@
-import { type KitTool, type Opt, type Out, type Vals, fmt, sel, tog, nm, rg, tx, ta, col, bytes, own } from "./types";
+import { type KitTool, type Opt, type Out, type Vals, fmt, sel, tog, nm, rg, tx, ta, col, bytes, own, ratioOf } from "./types";
 import { type Fmt, type Cv, type G, canvas, ctx, decode, draw, resample, encode, encodeUnder, extOf, rename, mimeOf, ico, pixels, put, convolve, roundRect, wrap, hexRgb } from "./lib/img";
 import { readExif } from "./lib/exif";
 import { crc32 } from "./lib/hash";
@@ -251,7 +251,7 @@ export const IMAGE_TOOLS: KitTool[] = [
     const W = img.width, H = img.height;
     let x: number, y: number, w: number, h: number;
     if (o.ratio === "free") { x = (W * +o.x) / 100; y = (H * +o.y) / 100; w = Math.min(W - x, (W * +o.w) / 100); h = Math.min(H - y, (H * +o.h) / 100); }
-    else { const [a, b] = String(o.ratio).split(":").map(Number); const r = a / b; if (W / H > r) { h = H; w = H * r; } else { w = W; h = W / r; } [x, y] = place(String(o.anchor), W, H, w, h, 0); }
+    else { const r = ratioOf(o.ratio); if (W / H > r) { h = H; w = H * r; } else { w = W; h = W / r; } [x, y] = place(String(o.anchor), W, H, w, h, 0); }
     const c = canvas(w, h); ctx(c).drawImage(img, x, y, w, h, 0, 0, c.width, c.height); return c;
   } }),
   im({ slug: "rotate-image", name: "Rotate Image", desc: "Rotate by 90°, 180° or any angle", opts: [sel("a", "Angle", [["90", "90° right"], ["-90", "90° left"], ["180", "180°"], ["custom", "Custom"]]), { ...rg("deg", "Degrees", 15, -180, 180, 0.5, "°"), when: { key: "a", is: ["custom"] } }, { ...tog("fill", "Fill corners (otherwise transparent)"), when: { key: "a", is: ["custom"] } }, { ...col("bg", "Corner colour", "#ffffff"), when: { key: "fill", is: [true] } }], fn: (img, o) => {
@@ -338,7 +338,7 @@ export const IMAGE_TOOLS: KitTool[] = [
     const barH = o.bar === "none" ? 0 : Math.max(28, Math.round(img.width * 0.035)), iw = img.width, ih = img.height + barH;
     const p = (Math.max(iw, ih) * +o.pad) / 100;
     let W = iw + 2 * p, H = ih + 2 * p;
-    if (o.ratio !== "auto") { const [a, b] = String(o.ratio).split(":").map(Number); if (W / H > a / b) H = (W * b) / a; else W = (H * a) / b; }
+    if (o.ratio !== "auto") { const r = ratioOf(o.ratio); if (W / H > r) H = W / r; else W = H * r; }
     const c = canvas(W, H), g = ctx(c);
     const GR: Record<string, string[]> = { sunset: ["#ff9a8b", "#ff6a88", "#ff99ac"], ocean: ["#2193b0", "#6dd5ed", "#b4ecff"], candy: ["#a18cd1", "#fbc2eb", "#fad0c4"], mint: ["#84fab0", "#8fd3f4", "#e0f7fa"], night: ["#0f2027", "#203a43", "#2c5364"] };
     if (GR[String(o.bg)]) { const gr = g.createLinearGradient(0, 0, W, H); GR[String(o.bg)].forEach((s, i, a) => gr.addColorStop(i / (a.length - 1), s)); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
@@ -441,7 +441,7 @@ export const IMAGE_TOOLS: KitTool[] = [
   raw({ slug: "photo-collage", name: "Photo Collage Maker", desc: "A neat grid collage from several photos", input: "files", accept: ACCEPT, opts: [nm("cols", "Columns (0 = auto)", 0, 0, 10), nm("cell", "Cell size", 600, 100, 2000, 1, "px"), own(sel("shape", "Cells", [["1:1", "Square"], ["4:5", "Portrait"], ["16:9", "Wide"]]), { kind: "text", placeholder: "W:H, like 3:2", default: "3:2" }), rg("gap", "Gap", 12, 0, 80, 1, "px"), rg("r", "Corner radius", 12, 0, 100, 1, "px"), col("bg", "Background", "#ffffff")], run: async ({ files, o }) => {
     if (!files.length) return { error: "Add photos." };
     const imgs = await Promise.all(files.map(decode)), n = imgs.length, cols = +o.cols || Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
-    const [a, b] = String(o.shape).split(":").map(Number), cw = +o.cell, ch = (cw * b) / a, gap = +o.gap;
+    const cw = +o.cell, ch = cw / ratioOf(o.shape), gap = +o.gap;
     const c = canvas(cols * cw + (cols + 1) * gap, rows * ch + (rows + 1) * gap), g = ctx(c); g.fillStyle = String(o.bg); g.fillRect(0, 0, c.width, c.height);
     imgs.forEach((im0, i) => { const x = gap + (i % cols) * (cw + gap), y = gap + Math.floor(i / cols) * (ch + gap), s = Math.max(cw / im0.width, ch / im0.height), w = im0.width * s, h = im0.height * s; g.save(); roundRect(g, x, y, cw, ch, +o.r); g.clip(); g.drawImage(resample(im0, w, h), x + (cw - w) / 2, y + (ch - h) / 2); g.restore(); });
     return { image: await encode(c, "jpeg", 0.92), name: "collage.jpg" };

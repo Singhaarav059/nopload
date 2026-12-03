@@ -15,6 +15,9 @@ export function Options({
 }: { defs: OptionDef[]; values: Record<string, unknown>; onChange: (key: string, value: unknown) => void; restore?: boolean; notes?: Record<string, string> }) {
   const { t, tOr } = useI18n();
   const uid = useId();
+  // Selects whose Custom… was picked: the field stays while a value is typed,
+  // even one that passes a choice on the way ("4" on the way to "48").
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
   const visible = defs.filter((d) => optionVisible(d, values, defs));
   if (!visible.length) return null;
 
@@ -30,7 +33,7 @@ export function Options({
           !["dpi", "pdfaDpi", "redactDpi", "rotation", "screenWidth"].includes(d.key);
         const value = values[d.key];
         // A select's own value, typed in when none of its choices fits (a margin in mm, 6 pages a sheet).
-        const own = d.type === "select" && d.custom && !d.choices.includes(String(value)) ? d.custom : undefined;
+        const own = d.type === "select" && d.custom && (picked[d.key] || !d.choices.includes(String(value))) ? d.custom : undefined;
         if (d.type === "toggle") {
           return (
             <label key={d.key} htmlFor={id} className="flex cursor-pointer items-center justify-between gap-4">
@@ -86,7 +89,11 @@ export function Options({
               ) : (
                 <>
                   <select id={id} className="field" value={own ? CUSTOM : String(value)}
-                    onChange={(e) => onChange(d.key, e.target.value === CUSTOM && d.custom ? d.custom.default : e.target.value)}>
+                    onChange={(e) => {
+                      const mine = e.target.value === CUSTOM;
+                      setPicked((p) => ({ ...p, [d.key]: mine }));
+                      onChange(d.key, mine && d.custom ? d.custom.default : e.target.value);
+                    }}>
                     {d.choices.map((c) => (
                       <option key={c} value={c}>
                         {d.key === "summaryLang" && c !== "same" ? LOCALES.find((l) => l.code === c)?.name ?? c : d.key === "rotation" || d.key === "angle" ? `${c}°` : tOr(`choice.${d.key}.${c}`, c)}

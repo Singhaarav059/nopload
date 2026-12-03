@@ -11,6 +11,7 @@
 
 import { baseName, bytesOf, pdfBlob, type Output, type Progress } from "./common";
 import { shrink, type PixelCache, type Settings } from "./optimize";
+import { memoryBudget } from "../budget";
 
 const MIN_DPI = 30;
 const MAX_DPI = 300;
@@ -47,8 +48,9 @@ export async function compressToSize(file: File, o: { targetBytes: number; gray:
   const name = `${baseName(file.name)}-${Math.round(target / 1024)}kb.pdf`;
   if (original.length <= target) return [{ name, blob: pdfBlob(original), note: `underTarget:${target}:${original.length}` }];
 
-  // Decoded images are reused between passes, up to 256 MB of samples.
-  const cache: PixelCache = { map: new Map(), bytes: 0, limit: 256 << 20 };
+  // Decoded images are reused between passes, up to a quarter of the device's
+  // budget (src/lib/budget.ts): 256 MB at least, 1 GB at most.
+  const cache: PixelCache = { map: new Map(), bytes: 0, limit: Math.min(1024 << 20, Math.max(256 << 20, memoryBudget() / 4)) };
   const total = STEPS + 2;
   let pass = 0;
   const run = async (t: number, gray: boolean) => {

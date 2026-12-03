@@ -94,6 +94,19 @@ function gridFor(per: number, w: number, h: number, size?: [number, number]) {
   return { sw: best.sw, sh: best.sh, cols: best.cols, rows: best.rows };
 }
 
+// The page size most pages have (by whole points), the first page's on a tie.
+function commonShape(pages: Shown[]): { w: number; h: number } {
+  const count = new Map<string, number>();
+  let best = pages[0], most = 0;
+  for (const p of pages) {
+    const k = `${Math.round(p.w)}x${Math.round(p.h)}`;
+    const n = (count.get(k) ?? 0) + 1;
+    count.set(k, n);
+    if (n > most) [best, most] = [p, n];
+  }
+  return { w: best.w, h: best.h };
+}
+
 const MARGIN = 0.03;
 // Many pages to a sheet: a thinner margin, so the pages keep their room.
 const marginFor = (per: number) => (per > 16 ? MARGIN / Math.sqrt(per / 16) : MARGIN);
@@ -104,8 +117,9 @@ export async function nUp(file: File, o: { per: number; paper: string; frame: bo
   const pages = await shownPages(src, out);
   // Any whole number from 1; 2, 4 and 9 are the presets.
   const per = Number.isFinite(o.per) && o.per >= 1 ? Math.min(Math.round(o.per), 1024) : 2;
-  const first = pages[0];
-  if (!first) throw new PdfError("damaged", file.name);
+  if (!pages.length) throw new PdfError("damaged", file.name);
+  // The grid fits the most common page shape (a cover or a fold-out doesn't decide it).
+  const first = commonShape(pages);
   const { sw, sh, cols, rows } = sheetFor(per, first.w, first.h, o.paper);
   const m = Math.min(sw, sh) * marginFor(per);
   const cw = (sw - 2 * m) / cols, ch = (sh - 2 * m) / rows;

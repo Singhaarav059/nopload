@@ -5,6 +5,10 @@ import { Camera, CameraOff, Check, Circle, Maximize, RotateCcw, RotateCw, ScanSe
 import { useI18n } from "../I18n";
 import { detectQuad, pageSize, rotate, textTurn, warp, type Pt, type Quad, type Raster } from "@/lib/pdf/quad";
 
+// The flattened page's long side: 4000 px (about 340 dpi on A4), 3000 on a
+// device that reports under 4 GB.
+const WARP_SIDE = typeof navigator !== "undefined" && ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) < 4 ? 3000 : 4000;
+
 // Scan to PDF's camera. While the camera runs, the page's corners are found
 // a few times a second and outlined. A capture opens the still with four
 // draggable corners (found again on the full frame) and a preview of the
@@ -118,7 +122,7 @@ export function Scanner({ onCapture }: { onCapture: (f: File) => void }) {
   const start = async () => {
     try {
       const s = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 2560 }, height: { ideal: 1920 } },
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 4096 }, height: { ideal: 3072 } },
         audio: false,
       });
       shared = s;
@@ -165,7 +169,7 @@ export function Scanner({ onCapture }: { onCapture: (f: File) => void }) {
     setBusy(true);
     // Let the busy state paint before the warp blocks the thread.
     setTimeout(() => {
-      const page = toCanvas(flatten(shot.img, corners, turn, 3000));
+      const page = toCanvas(flatten(shot.img, corners, turn, WARP_SIDE));
       page.toBlob((b) => {
         setBusy(false);
         if (!b) return;
