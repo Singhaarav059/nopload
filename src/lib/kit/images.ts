@@ -1069,13 +1069,34 @@ export const IMAGE_TOOLS: KitTool[] = [
     const note = `Pixels unchanged; only the print size changes.${failed.length ? ` Skipped ${failed.map((x) => x.name).join(", ")}: ${failed[0].error}` : ""}`;
     return out.length === 1 && files.length === 1 ? { parts: [{ image: out[0].blob, name: out[0].name, note }, table] } : { parts: [{ files: out, zip: "dpi.zip", note, failed }, table] };
   } }),
-  raw({ slug: "image-to-base64", name: "Image to Base64", desc: "A data URI, raw Base64, or ready HTML, CSS, Markdown and JSON for an image, optionally shrunk first", input: "file", accept: ACCEPT, opts: [sel("as", "Give me", [["uri", "Data URI"], ["raw", "Base64 only"], ["html", "HTML <img>"], ["css", "CSS background"], ["md", "Markdown image"], ["json", "JSON string"]]), sel("re", "Re-encode first", [["keep", "No, keep the file as it is"], ["webp", "As WebP (smaller)"], ["jpeg", "As JPG"], ["png", "As PNG"]]), { ...nm("max", "Largest side (0 = keep)", 0, 0, 8000, 1, "px"), when: { key: "re", is: ["webp", "jpeg", "png"] } }, { ...rg("q", "Quality", 0.85, 0.1, 1, 0.01), when: { key: "re", is: ["webp", "jpeg"] } }, { ...tx("alt", "Alt text", ""), when: { key: "as", is: ["html", "md"] } }], run: async ({ files, o }) => {
-    const f = files[0]; let blob: Blob = f;
-    if (o.re !== "keep") { const img = await decode(f), max = num(o.max, 0), side = Math.max(img.width, img.height); const c = max && side > max ? resample(img, Math.round((img.width * max) / side), Math.round((img.height * max) / side)) : draw(img); blob = await encode(c, o.re as Fmt, num(o.q, 0.85)); }
-    const b = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
-    const b64 = btoa(s), uri = `data:${blob.type || f.type || "image/png"};base64,${b64}`, alt = String(o.alt ?? "").replace(/"/g, "&quot;");
-    const text = o.as === "raw" ? b64 : o.as === "html" ? `<img src="${uri}" alt="${alt}">` : o.as === "css" ? `background-image: url("${uri}");` : o.as === "md" ? `![${String(o.alt ?? "")}](${uri})` : o.as === "json" ? JSON.stringify(uri) : uri;
-    return { parts: [{ stats: [["Original", bytes(f.size)], ...(blob !== f ? [["Re-encoded", bytes(blob.size)] as [string, string]] : []), ["As text", bytes(text.length)], ["Overhead", `${fmt((b64.length / b.length - 1) * 100, 0)}%`]] }, { text, lang: o.as === "html" ? "html" : o.as === "css" ? "css" : o.as === "json" ? "json" : undefined, name: `image-base64.${o.as === "html" ? "html" : o.as === "css" ? "css" : o.as === "md" ? "md" : o.as === "json" ? "json" : "txt"}` }] };
+  raw({ slug: "image-to-base64", name: "Image to Base64", desc: "A data URI, raw Base64, or ready HTML, CSS, Markdown and JSON for one image or many, optionally shrunk first", input: "files", accept: ACCEPT, opts: [
+    sel("as", "Give me", [["uri", "Data URI"], ["raw", "Base64 only"], ["html", "HTML <img>"], ["css", "CSS background"], ["md", "Markdown image"], ["json", "JSON string"]]),
+    sel("re", "Re-encode first", [["keep", "No, keep the file as it is"], ["webp", "As WebP (smaller)"], ["jpeg", "As JPG"], ["png", "As PNG"], ["avif", "As AVIF (smallest)"]]),
+    { ...nm("max", "Largest side (0 = keep)", 0, 0, 8000, 1, "px"), when: { key: "re", is: ["webp", "jpeg", "png", "avif"] } }, { ...rg("q", "Quality", 0.85, 0.1, 1, 0.01), when: { key: "re", is: ["webp", "jpeg", "avif"] } },
+    { ...tx("alt", "Alt text", ""), when: { key: "as", is: ["html", "md"] }, help: "With several images, empty uses each file's name." },
+    { ...tog("svgtext", "SVG as URL-encoded text (smaller than Base64)"), help: "Only for SVG files kept as they are: data:image/svg+xml,… works in every browser and is about a quarter smaller." },
+    { ...tx("cls", "CSS class prefix", "img"), when: { key: "as", is: ["css"] }, help: "With several images each gets .prefix-filename." },
+  ], run: async ({ files, o, progress }) => {
+    if (!files.length) return { error: "Add an image." };
+    const many = files.length > 1, items: { name: string; uri: string; b64: string; size: number; enc: number }[] = [];
+    for (const [i, f] of files.entries()) {
+      let blob: Blob = f;
+      if (o.re !== "keep") { const img = await decode(f), max = num(o.max, 0), side = Math.max(img.width, img.height); const c = max && side > max ? resample(img, Math.round((img.width * max) / side), Math.round((img.height * max) / side)) : draw(img); blob = await encode(c, o.re as Fmt, num(o.q, 0.85)); }
+      const type = blob.type || f.type || "image/png", svg = blob === f && (/svg/.test(type) || /\.svg$/i.test(f.name));
+      const b = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let k = 0; k < b.length; k += 0x8000) s += String.fromCharCode(...b.subarray(k, k + 0x8000));
+      const b64 = btoa(s);
+      // URL-encoding only what must be: quotes, %, #, <, >, and line breaks; the rest stays readable.
+      const uri = svg && o.svgtext ? `data:image/svg+xml,${new TextDecoder().decode(b).replace(/\s+/g, " ").trim().replace(/"/g, "'").replace(/[%#<>{}]/g, (c) => encodeURIComponent(c))}` : `data:${svg ? "image/svg+xml" : type};base64,${b64}`;
+      items.push({ name: f.name, uri, b64, size: f.size, enc: blob.size });
+      progress((i + 1) / files.length);
+    }
+    const stem = (n: string) => n.replace(/\.[^.]+$/, ""), slug = (n: string) => stem(n).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "image";
+    const altOf = (n: string) => String(o.alt ?? "").trim() || (many ? stem(n) : ""), q = (v: string) => v.replace(/"/g, "&quot;"), pre = String(o.cls || "img").trim() || "img";
+    const one = (x: (typeof items)[number]) => o.as === "raw" ? x.b64 : o.as === "html" ? `<img src="${x.uri}" alt="${q(altOf(x.name))}">` : o.as === "css" ? (many ? `.${pre}-${slug(x.name)} { background-image: url("${x.uri}"); }` : `background-image: url("${x.uri}");`) : o.as === "md" ? `![${altOf(x.name)}](${x.uri})` : o.as === "json" ? JSON.stringify(x.uri) : x.uri;
+    const text = !many ? one(items[0]) : o.as === "json" ? JSON.stringify(Object.fromEntries(items.map((x) => [x.name, x.uri])), null, 2) : items.map((x) => (o.as === "css" || o.as === "html" ? one(x) : o.as === "md" ? one(x) : `${x.name}\n${one(x)}`)).join("\n\n");
+    const orig = items.reduce((s, x) => s + x.size, 0), enc = items.reduce((s, x) => s + x.enc, 0);
+    const ext = o.as === "html" ? "html" : o.as === "css" ? "css" : o.as === "md" ? "md" : o.as === "json" ? "json" : "txt";
+    return { parts: [{ stats: [...(many ? [["Images", items.length] as [string, number]] : []), ["Original", bytes(orig)], ...(o.re !== "keep" ? [["Re-encoded", bytes(enc)] as [string, string]] : []), ["As text", bytes(text.length)], ["Overhead", `${fmt((text.length / enc - 1) * 100, 0)}%`]] }, { text, lang: o.as === "html" ? "html" : o.as === "css" ? "css" : o.as === "json" ? "json" : undefined, name: `image-base64.${ext}` }] };
   } }),
   raw({ slug: "base64-to-image", name: "Base64 to Image", desc: "Paste a data URI or Base64 and get the image back", input: "text", sample: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48Y2lyY2xlIGN4PSI1MCIgY3k9IjUwIiByPSI0MCIgZmlsbD0iIzhiNWNmNiIvPjwvc3ZnPg==", run: async ({ text }) => {
     if (!text.trim()) return { error: "Paste a data: URI or Base64 text first." };
@@ -1423,6 +1444,60 @@ IMAGE_TOOLS.push(
     return out.length === 1 && files.length === 1 ? { image: out[0].blob, name: out[0].name, note: `Now ${said}; frames untouched.` } : { files: out, zip: "gifs.zip", note: `Now ${said}; frames untouched.`, failed };
   } }),
 );
+// GIF Maker and GIF Speed Changer save through the same GIF / MP4 / WebM writer as the other
+// animation tools (they sit earlier in the list, so they're filled in here).
+const SHAPES: [string, string][] = [["first", "Same as the first picture"], ["1:1", "Square 1:1"], ["4:5", "Portrait 4:5"], ["16:9", "Wide 16:9"], ["9:16", "Story 9:16"], ["4:3", "4:3"]];
+Object.assign(IMAGE_TOOLS.find((t) => t.slug === "gif-maker")!, raw({ slug: "gif-maker", name: "GIF Maker", desc: "Turn photos into an animated GIF, MP4 or WebM, with a time for each frame and crossfades", featured: true, keywords: "animated gif from images slideshow", input: "files", accept: ACCEPT, live: false, opts: [
+  nm("delay", "Frame time", 500, 20, 10000, 10, "ms"),
+  { ...tx("delays", "Time for each picture (optional)", "", "e.g. 1500, 400, 400"), help: "In milliseconds, in order, comma-separated. Pictures without one use the frame time above." },
+  { ...nm("fade", "Crossfade", 0, 0, 2000, 50, "ms"), help: "Blends each picture into the next with in-between frames (one every 50 ms)." },
+  nm("w", "Width", 480, 16, 1600, 1, "px"), sel("shape", "Shape", SHAPES),
+  sel("fit", "Fit", [["cover", "Fill and crop"], ["contain", "Fit inside"]]), { ...col("bg", "Background", "#ffffff"), when: { key: "fit", is: ["contain"] } },
+  tog("boomerang", "Boomerang (play back and forth)"),
+  ...animOut("gif"),
+], run: async ({ files, o, progress }) => {
+  if (!files.length) return { error: "Add images." };
+  const imgs = await Promise.all(files.map(decode)), W = Math.round(num(o.w, 480));
+  const shape = String(o.shape || "first"), r = shape === "first" ? imgs[0].width / imgs[0].height : ratioOf(shape), H = Math.max(1, Math.round(W / r));
+  const list = String(o.delays || "").split(/[\s,;]+/).filter(Boolean).map(Number), base = num(o.delay, 500);
+  const frames0 = imgs.map((im0) => { const c = canvas(W, H), g = ctx(c); g.fillStyle = String(o.bg || "#fff"); g.fillRect(0, 0, W, H); const s = o.fit === "cover" ? Math.max(W / im0.width, H / im0.height) : Math.min(W / im0.width, H / im0.height); const w = im0.width * s, h = im0.height * s; g.drawImage(resample(im0, w, h), (W - w) / 2, (H - h) / 2); return c; });
+  let seq = frames0.map((c, i) => ({ c, d: Math.max(20, Number.isFinite(list[i]) && list[i] > 0 ? list[i] : base) }));
+  if (o.boomerang && seq.length > 2) seq = [...seq, ...seq.slice(1, -1).reverse()];
+  progress(0.4);
+  // Crossfades: blended frames between each picture and the next (and back to the first when it loops).
+  const steps = Math.round(num(o.fade, 0) / 50), out: { c: Cv; d: number }[] = [];
+  seq.forEach((x, i) => {
+    out.push(x);
+    const nx = seq[(i + 1) % seq.length];
+    if (!steps || seq.length < 2 || (i === seq.length - 1 && String(o.afmt || "gif") === "gif" && num(o.loop, 0) === 1)) return;
+    for (let k = 1; k <= steps; k++) { const c = canvas(W, H), g = ctx(c); g.drawImage(x.c, 0, 0); g.globalAlpha = k / (steps + 1); g.drawImage(nx.c, 0, 0); out.push({ c, d: 50 }); }
+  });
+  progress(0.6);
+  return writeAnim({ frames: out.map((x) => x.c), delays: out.map((x) => x.d) }, o, "animation", files.reduce((s, f) => s + f.size, 0));
+} }));
+Object.assign(IMAGE_TOOLS.find((t) => t.slug === "gif-speed-changer")!, animTool({ slug: "gif-speed-changer", name: "GIF Speed Changer", desc: "Speed up, slow down, set the frame rate or total length of an animated GIF, WebP or APNG; trim it, thin out frames or play it backwards", keywords: "gif speed slow fast fps trim", suffix: "-edited",
+  opts: [
+    sel("how", "Change", [["speed", "Speed"], ["fps", "Frame rate"], ["dur", "Total length"]]),
+    { ...rg("speed", "Speed", 1.5, 0.1, 5, 0.05, "×"), when: { key: "how", is: ["speed"] } },
+    { ...nm("fps", "Frames per second", 10, 1, 50), when: { key: "how", is: ["fps"] }, help: "Every frame gets the same time. GIFs count time in hundredths of a second, so 50 is the most." },
+    { ...nm("dur", "Total length", 2, 0.1, 600, 0.1, "s"), when: { key: "how", is: ["dur"] }, help: "Each frame keeps its share of the time." },
+    { ...nm("from", "From frame", 1, 1, 100000), group: "Trim" }, { ...nm("to", "To frame (0 = last)", 0, 0, 100000), group: "Trim" },
+    { ...nm("every", "Keep every", 1, 1, 20, 1, "frame(s)"), group: "Trim", help: "2 keeps every other frame: a smaller file, same speed (the dropped frames' time goes to the ones kept)." },
+    tog("reverse", "Reverse"), nm("w", "Width (0 = keep)", 0, 0, 1600, 1, "px"),
+  ],
+  fx: (a, o) => {
+    const n = a.frames.length, from = Math.min(n, Math.max(1, Math.round(num(o.from, 1)))) - 1, to = Math.min(n, Math.round(num(o.to, 0)) || n), every = Math.max(1, Math.round(num(o.every, 1)));
+    if (from >= to) throw new Error(`The animation has ${n} frame${n === 1 ? "" : "s"}; “From” must be below “To”.`);
+    let frames: Cv[] = [], delays: number[] = [];
+    for (let i = from; i < to; i += every) { frames.push(a.frames[i]); let d = 0; for (let j = i; j < Math.min(i + every, to); j++) d += a.delays[j] || 100; delays.push(d); }
+    const total = delays.reduce((s, d) => s + d, 0);
+    delays = o.how === "fps" ? delays.map(() => 1000 / Math.max(1, num(o.fps, 10))) : o.how === "dur" ? delays.map((d) => (d * num(o.dur, 2) * 1000) / total) : delays.map((d) => d / Math.max(0.01, num(o.speed, 1.5)));
+    delays = delays.map((d) => Math.max(20, Math.round(d / 10) * 10));
+    if (o.reverse) { frames = frames.reverse(); delays = delays.reverse(); }
+    const W = Math.round(num(o.w, 0));
+    if (W && W !== frames[0].width) { const H = Math.round((W * frames[0].height) / frames[0].width); frames = frames.map((c) => resample(c, W, H)); }
+    return { frames, delays };
+  } }));
 
 // The GIF's NETSCAPE2.0 loop block, set without touching the frames: `plays` 0 is forever,
 // 1 is once (the block is removed), n plays n times (the block says n − 1 repeats).

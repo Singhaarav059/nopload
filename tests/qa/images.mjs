@@ -244,6 +244,22 @@ const CASES = [
   ["contact sheet square crops", "contact-sheet", ["wide.png"], { fit: "cover", cols: 1, names: false, bg: "#ffffff" }, (r, p) => { must(!white(pixel(p[0].buf, 16 + 2, 16 + 2)), "a square crop fills the corner"); }],
   ["contact sheet 2 sheets", "contact-sheet", ["wide.png", "tall.jpg", "small.bmp", "noisy.jpg"], { cols: 2, perpage: 1 }, (r, p) => must(p.length === 2 && r.files[1].name === "contact-sheet-2.jpg" && /2 sheets/.test(r.note), `${dims(p)} ${r.files.map((f) => f.name)} ${r.note}`)],
   ["contact sheet PDF", "contact-sheet", ["wide.png", "tall.jpg", "small.bmp", "noisy.jpg"], { cols: 2, perpage: 1, fmt: "pdf" }, (r) => { const f = join(FX, "cs.pdf"); writeFileSync(f, Buffer.from(r.files[0].b64, "base64")); const pages = +(execFileSync("pdfinfo", [f]).toString().match(/Pages:\s+(\d+)/)?.[1] ?? 0); must(r.files[0].name === "contact-sheet.pdf" && pages === 2, `${r.files[0].name} pages ${pages}`); }],
+  // GIF Maker: a time per picture, crossfades, a shape, video out.
+  ["gif maker times per picture", "gif-maker", ["wide.png", "tall.jpg", "small.bmp"], { delays: "1000, 300" }, (r, p) => { const a = anim(p[0].buf, "m.gif"); must(a.frames === 3 && a.w === 480 && a.h === 320, JSON.stringify(a)); near(a.dur, 1.8, 0.05, "length"); return JSON.stringify(a); }],
+  ["gif maker crossfade", "gif-maker", ["wide.png", "tall.jpg", "small.bmp"], { fade: 200, delay: 400 }, (r, p) => { const a = anim(p[0].buf, "f.gif"); must(a.frames === 15, JSON.stringify(a)); near(a.dur, 3 * 0.4 + 12 * 0.05, 0.05, "length"); }],
+  ["gif maker square MP4", "gif-maker", ["wide.png", "tall.jpg"], { shape: "1:1", w: 300, afmt: "mp4" }, (r, p) => { const a = anim(p[0].buf, "m.mp4"); must(a.codec === "h264" && a.w === 300 && a.h === 300, JSON.stringify(a)); near(a.dur, 1, 0.1, "length"); }],
+  // Speed changer: frame rate, total length, trim and thinning, video out.
+  ["gif speed as before", "gif-speed-changer", ["anim.gif"], {}, (r, p) => { const a = anim(p[0].buf, "s.gif"); must(a.frames === 10, JSON.stringify(a)); near(a.dur, 0.7, 0.05, "1.5× of 1 s (GIF hundredths)"); }],
+  ["gif speed 20 fps", "gif-speed-changer", ["anim.gif"], { how: "fps", fps: 20 }, (r, p) => { const a = anim(p[0].buf, "s.gif"); near(a.dur, 0.5, 0.03, "length"); }],
+  ["gif speed total 3 s", "gif-speed-changer", ["anim.gif"], { how: "dur", dur: 3 }, (r, p) => { const a = anim(p[0].buf, "s.gif"); near(a.dur, 3, 0.03, "length"); }],
+  ["gif speed trim 3–6 every 2nd", "gif-speed-changer", ["anim.gif"], { how: "speed", speed: 1, from: 3, to: 6, every: 2 }, (r, p) => { const a = anim(p[0].buf, "s.gif"); must(a.frames === 2, JSON.stringify(a)); near(a.dur, 0.4, 0.03, "length"); }],
+  ["gif speed to WebM", "gif-speed-changer", ["anim.gif"], { speed: 2, afmt: "webm" }, (r, p) => { const a = anim(p[0].buf, "s.webm"); must(/vp8|vp9|av1/.test(a.codec), JSON.stringify(a)); near(a.dur, 0.5, 0.1, "length"); }],
+  ["gif speed bad trim refused", "gif-speed-changer", ["anim.gif"], { from: 8, to: 4 }, (r) => must(/From/.test(JSON.stringify(r.failed ?? r.error ?? "")), JSON.stringify(r).slice(0, 200))],
+  // Base64: one as before, many as JSON or CSS classes, SVG as text.
+  ["base64 one as before", "image-to-base64", ["small.bmp"], {}, (r) => must(/^data:image\/(bmp|x-ms-bmp);base64,Qk/.test(r.text), r.text.slice(0, 60))],
+  ["base64 many as JSON", "image-to-base64", ["small.bmp", "icon-b.png"], { as: "json" }, (r) => { const j = JSON.parse(r.text); must(Object.keys(j).join() === "small.bmp,icon-b.png" && j["icon-b.png"].startsWith("data:image/png;base64,"), r.text.slice(0, 120)); must(stat(r, "Images") === "2", JSON.stringify(r.stats)); }],
+  ["base64 many as CSS classes", "image-to-base64", ["small.bmp", "icon-b.png"], { as: "css", re: "webp", cls: "bg" }, (r) => must(/^\.bg-small \{ background-image: url\("data:image\/webp;base64,/.test(r.text) && /\n\n\.bg-icon-b \{/.test(r.text), r.text.slice(0, 80))],
+  ["base64 SVG as text", "image-to-base64", ["drawing.svg"], { svgtext: true }, (r) => must(/^data:image\/svg\+xml,%3Csvg/.test(r.text) && !/base64/.test(r.text), r.text.slice(0, 80))],
 ];
 
 for (const engine of engines()) {
