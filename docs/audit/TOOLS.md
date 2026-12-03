@@ -104,29 +104,29 @@ Shared fixes that every kit tool gets: settings panel beside the work (sticky on
 
 | Tool | Options | Status | Notes |
 |---|---|---|---|
-| pdf-viewer | 0 | todo |  |
-| pdf-slideshow | custom: slides | todo |  |
-| pdf-to-text | 1 | todo |  |
-| pdf-to-html | 0 | todo |  |
-| pdf-inspector | 0 | todo |  |
-| pdf-page-counter | 0 | todo |  |
-| pdf-page-size | 0 | todo |  |
-| pdf-word-counter | 0 | todo |  |
-| search-in-pdf | 3 | todo |  |
-| pdf-link-extractor | 0 | todo |  |
-| pdf-image-extractor | 0 | todo |  |
-| pdf-size-analyzer | 0 | todo |  |
-| pdf-odd-even-pages | 2 | todo |  |
-| reverse-pdf | 0 | todo |  |
-| duplicate-pdf-pages | 3 | todo |  |
-| insert-blank-pages | 3 | todo |  |
-| split-pdf-pages-in-half | 2 | todo |  |
-| bates-numbering | 7 | todo |  |
-| add-date-to-pdf | 9 | todo |  |
-| pdf-margins | 4 | todo |  |
-| pdf-fonts | 0 | todo |  |
-| text-to-pdf | 5 | todo |  |
-| markdown-to-pdf | 5 | todo |  |
+| pdf-viewer | 0 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| pdf-slideshow | custom: slides | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| pdf-to-text | 1 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| pdf-to-html | 0 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| pdf-inspector | 0 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| pdf-page-counter | 0 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| pdf-page-size | 0 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| pdf-word-counter | 0 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| search-in-pdf | 3 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| pdf-link-extractor | 0 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| pdf-image-extractor | 0 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| pdf-size-analyzer | 0 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| pdf-odd-even-pages | 2 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| reverse-pdf | 0 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| duplicate-pdf-pages | 3 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| insert-blank-pages | 3 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| split-pdf-pages-in-half | 2 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| bates-numbering | 7 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| add-date-to-pdf | 9 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| pdf-margins | 4 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| pdf-fonts | 0 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| text-to-pdf | 5 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
+| markdown-to-pdf | 5 | done | page ranges, paragraphs, header/footer skip, link kinds, image size filter; harness 342 clean |
 
 ## data (33)
 

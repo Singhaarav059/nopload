@@ -54,6 +54,11 @@ async function pageTexts(f: File, progress?: (p: number) => void): Promise<strin
   } finally { void closePdf(doc); }
 }
 
+// Soft line breaks inside paragraphs joined; hyphenated words at line ends rejoined.
+const unwrap = (t: string) => t.replace(/(\p{L})-\n(\p{Ll})/gu, "$1$2").replace(/([^\n.!?:;])\n(?=[\p{Ll}\d(“"'])/gu, "$1 ");
+// The pages a tool should read, as 0-based indexes in order.
+const pick = (spec: unknown, total: number) => [...pageSet(String(spec ?? ""), total)].sort((a, b) => a - b);
+
 type Raw = { dict: { get(k: unknown): unknown; lookup?(k: unknown): unknown }; contents?: Uint8Array };
 async function objects(doc: PdfDoc) {
   const { PDFName, PDFRawStream, PDFDict } = await lib();
@@ -65,14 +70,23 @@ async function objects(doc: PdfDoc) {
 export const PDF_EXTRA_TOOLS: KitTool[] = [
   p({ slug: "pdf-viewer", name: "PDF Viewer", desc: "Open and read a PDF right here; it never leaves your device", featured: true, run: async ({ files }) => { const doc = await openPdf(await files[0].arrayBuffer()); const n = doc.numPages; void closePdf(doc); return { pdf: files[0], name: files[0].name, note: `${n} pages · ${bytes(files[0].size)}` }; } }),
   p({ slug: "pdf-slideshow", name: "PDF Slideshow", desc: "Present a PDF full screen like slides: keys, clicks, auto-advance and a clock", keywords: "presentation present fullscreen slides deck", input: "none", custom: "slides" }),
-  p({ slug: "pdf-to-text", name: "PDF to Text", desc: "All the text of a PDF, page by page, as plain text", featured: true, pdfTool: "ocr-pdf", opts: [tog("marks", "Mark page breaks", true)], run: async ({ files, o, progress }) => {
-    const pages = await pageTexts(files[0], progress), text = pages.map((t, i) => (o.marks ? `--- Page ${i + 1} ---\n${t}` : t)).join("\n\n");
+  p({ slug: "pdf-to-text", name: "PDF to Text", desc: "All the text of a PDF, or chosen pages, as plain text or Markdown, with lines joined into paragraphs", featured: true, pdfTool: "ocr-pdf", opts: [tx("pages", "Pages (blank = all)", "", "1-3, 5"), sel("marks", "Between pages", [["line", "--- Page 3 ---"], ["md", "## Page 3 (Markdown heading)"], ["ff", "Form feed (for printers)"], ["none", "Nothing"]]), tog("unwrap", "Join broken lines into paragraphs", true), tog("dehead", "Drop lines repeated on most pages (headers, footers)")], run: async ({ files, o, progress }) => {
+    const all = await pageTexts(files[0], progress), idx = pick(o.pages, all.length);
+    if (!idx.length) return { error: `This PDF has ${all.length} pages; none matched “${o.pages}”.` };
+    let pages = idx.map((i) => all[i]);
+    if (o.dehead && pages.length > 2) { const count = new Map<string, number>(); for (const t of pages) for (const l of new Set(t.split("\n").map((x) => x.trim().replace(/\d+/g, "#")).filter(Boolean))) count.set(l, (count.get(l) ?? 0) + 1); const rep = new Set([...count].filter(([, n]) => n >= Math.max(3, pages.length * 0.6)).map(([l]) => l)); pages = pages.map((t) => t.split("\n").filter((l) => !rep.has(l.trim().replace(/\d+/g, "#"))).join("\n")); }
+    if (o.unwrap) pages = pages.map(unwrap);
+    const sep = (i: number) => (o.marks === "line" ? `--- Page ${i + 1} ---\n` : o.marks === "md" ? `## Page ${i + 1}\n\n` : "");
+    const text = pages.map((t, k) => sep(idx[k]) + t).join(o.marks === "ff" ? "\n\f\n" : "\n\n");
     const empty = pages.filter((t) => !t.trim()).length;
-    return { parts: [{ stats: [["Pages", pages.length], ["Words", fmt(text.split(/\s+/).filter(Boolean).length, 0)], ["Pages without text", empty ? `${empty} (scanned? try OCR PDF)` : "0"]] }, { text, name: `${base(files[0].name)}.txt` }] };
+    return { parts: [{ stats: [["Pages", `${idx.length} of ${all.length}`], ["Words", fmt(text.split(/\s+/).filter(Boolean).length, 0)], ["Pages without text", empty ? `${empty} (scanned? try OCR PDF)` : "0"]] }, { text, name: `${base(files[0].name)}.${o.marks === "md" ? "md" : "txt"}` }] };
   } }),
-  p({ slug: "pdf-to-html", name: "PDF to HTML", desc: "The text of a PDF as a simple, clean web page", pdfTool: "pdf-to-word", run: async ({ files, progress }) => {
-    const pages = await pageTexts(files[0], progress), esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
-    const html = `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(base(files[0].name))}</title>\n<style>body{font:17px/1.6 system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem;color:#222}section{border-bottom:1px solid #ddd;padding-bottom:1rem;margin-bottom:2rem}h2{font-size:.8rem;color:#888;text-transform:none}</style>\n</head>\n<body>\n${pages.map((t, i) => `<section id="page-${i + 1}">\n<h2>Page ${i + 1}</h2>\n${t.split(/\n{2,}/).map((para) => `<p>${esc(para).replace(/\n/g, "<br>")}</p>`).join("\n")}\n</section>`).join("\n")}\n</body>\n</html>`;
+  p({ slug: "pdf-to-html", name: "PDF to HTML", desc: "The text of a PDF as a simple, clean web page you can restyle", pdfTool: "pdf-to-word", opts: [tx("pages", "Pages (blank = all)", "", "1-3, 5"), tog("unwrap", "Join broken lines into paragraphs", true), tog("sections", "Keep page sections and numbers", true), sel("font", "Font", [["system-ui,sans-serif", "Sans serif"], ["Georgia,serif", "Serif"], ["ui-monospace,monospace", "Monospace"]])], run: async ({ files, o, progress }) => {
+    const all = await pageTexts(files[0], progress), idx = pick(o.pages, all.length);
+    if (!idx.length) return { error: `This PDF has ${all.length} pages; none matched “${o.pages}”.` };
+    const pages = idx.map((k) => (o.unwrap ? unwrap(all[k]) : all[k]));
+    const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
+    const html = `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(base(files[0].name))}</title>\n<style>body{font:17px/1.6 ${o.font};max-width:46rem;margin:2rem auto;padding:0 1rem;color:#222}section{border-bottom:1px solid #ddd;padding-bottom:1rem;margin-bottom:2rem}h2{font-size:.8rem;color:#888;text-transform:none}</style>\n</head>\n<body>\n${pages.map((t, k) => { const body = t.split(/\n{2,}/).filter((x) => x.trim()).map((para) => `<p>${esc(para).replace(/\n/g, "<br>")}</p>`).join("\n"); return o.sections ? `<section id="page-${idx[k] + 1}">\n<h2>Page ${idx[k] + 1}</h2>\n${body}\n</section>` : body; }).join("\n")}\n</body>\n</html>`;
     return { parts: [{ html, name: `${base(files[0].name)}.html` }, { text: html, lang: "html", name: `${base(files[0].name)}.html` }] };
   } }),
   p({ slug: "pdf-inspector", name: "PDF Inspector", desc: "Version, metadata, security, fonts, forms, attachments, JavaScript and more", featured: true, run: async ({ files }) => {
@@ -118,9 +132,13 @@ export const PDF_EXTRA_TOOLS: KitTool[] = [
     void closePdf(d);
     return { parts: [{ stats: [...kinds].map(([k, n]) => [k, `${n} page${n > 1 ? "s" : ""}`] as [string, string]) }, { table: { head: ["Page", "Millimetres", "Inches", "Points", "Paper", "Rotation"], rows } }] };
   } }),
-  p({ slug: "pdf-word-counter", name: "PDF Word Counter", desc: "Words and characters in a PDF, page by page", run: async ({ files, progress }) => {
-    const pages = await pageTexts(files[0], progress), wc = (s: string) => s.split(/\s+/).filter(Boolean).length, all = pages.join("\n");
-    return { parts: [{ stats: [["Words", fmt(wc(all), 0)], ["Characters", fmt([...all.replace(/\s/g, "")].length, 0)], ["Pages", pages.length], ["Reading time", `${Math.max(1, Math.round(wc(all) / 230))} min`]] }, { table: { head: ["Page", "Words", "Characters"], rows: pages.map((t, i) => [i + 1, wc(t), [...t.replace(/\s/g, "")].length]) } }] };
+  p({ slug: "pdf-word-counter", name: "PDF Word Counter", desc: "Words, characters, sentences and reading time of a PDF, page by page", opts: [tx("pages", "Pages (blank = all)", "", "1-3, 5"), nm("wpm", "Reading speed", 230, 50, 1000, 10, "words/min"), tog("dehead", "Skip lines repeated on most pages (headers, footers)")], run: async ({ files, o, progress }) => {
+    const all = await pageTexts(files[0], progress), idx = pick(o.pages, all.length);
+    if (!idx.length) return { error: `This PDF has ${all.length} pages; none matched “${o.pages}”.` };
+    let pages = idx.map((i) => all[i]);
+    if (o.dehead && pages.length > 2) { const count = new Map<string, number>(); for (const t of pages) for (const l of new Set(t.split("\n").map((x) => x.trim().replace(/\d+/g, "#")).filter(Boolean))) count.set(l, (count.get(l) ?? 0) + 1); const rep = new Set([...count].filter(([, n]) => n >= Math.max(3, pages.length * 0.6)).map(([l]) => l)); pages = pages.map((t) => t.split("\n").filter((l) => !rep.has(l.trim().replace(/\d+/g, "#"))).join("\n")); }
+    const wc = (s: string) => s.split(/\s+/).filter(Boolean).length, cc = (s: string) => [...s.replace(/\s/g, "")].length, sc = (s: string) => (s.match(/[.!?]+(\s|$)/g) ?? []).length, joined = pages.join("\n"), words = wc(joined);
+    return { parts: [{ stats: [["Words", fmt(words, 0)], ["Characters (no spaces)", fmt(cc(joined), 0)], ["Characters", fmt([...joined].length, 0)], ["Sentences", fmt(sc(joined), 0)], ["Pages", `${idx.length} of ${all.length}`], ["Words per page", fmt(words / Math.max(1, idx.length), 0)], ["Reading time", `${Math.max(1, Math.round(words / num(o.wpm, 230)))} min`]] }, { table: { head: ["Page", "Words", "Characters", "Sentences"], rows: pages.map((t, k) => [idx[k] + 1, wc(t), cc(t), sc(t)]) }, csv: true }] };
   } }),
   p({ slug: "search-in-pdf", name: "Search in PDF", desc: "Find every match of a word or phrase, with page numbers and context", input: "files", opts: [tx("q", "Find", "privacy"), tog("case", "Match case"), tog("word", "Whole words")], run: async ({ files, o, progress }) => {
     const q = String(o.q).trim(); if (!q) return { error: "Type something to find." };
@@ -129,22 +147,32 @@ export const PDF_EXTRA_TOOLS: KitTool[] = [
     for (let f = 0; f < files.length; f++) { const pages = await pageTexts(files[f]); pages.forEach((t, i) => { const flat = t.replace(/\s+/g, " "); for (const m of flat.matchAll(re)) rows.push([files[f].name, i + 1, `…${flat.slice(Math.max(0, m.index! - 50), m.index!)}【${m[0]}】${flat.slice(m.index! + m[0].length, m.index! + m[0].length + 50)}…`]); }); progress((f + 1) / files.length); }
     return { parts: [{ stats: [["Matches", rows.length], ["Pages with matches", new Set(rows.map((r) => `${r[0]}#${r[1]}`)).size]] }, rows.length ? { table: { head: ["File", "Page", "Context"], rows } } : "No matches. Scanned PDFs need OCR first."] };
   } }),
-  p({ slug: "pdf-link-extractor", name: "PDF Link Extractor", desc: "Every web link and email address in a PDF, with page numbers", run: async ({ files }) => {
-    const d = await openPdf(await files[0].arrayBuffer()), rows: (string | number)[][] = [], seen = new Set<string>();
-    for (let i = 1; i <= d.numPages; i++) { const pg = await d.getPage(i); for (const a of (await pg.getAnnotations()) as { url?: string; unsafeUrl?: string }[]) { const u = a.url ?? a.unsafeUrl; if (u) { rows.push([i, u, "Link"]); seen.add(u); } } const t = (await pg.getTextContent()).items.map((x) => ("str" in x ? x.str : "")).join(" "); for (const m of t.matchAll(/https?:\/\/[^\s)>\]]+|[\w.+-]+@[\w-]+\.[\w.]+/g)) if (!seen.has(m[0])) { rows.push([i, m[0], m[0].includes("@") ? "Email (in text)" : "URL (in text)"]); seen.add(m[0]); } }
-    void closePdf(d);
-    return rows.length ? { table: { head: ["Page", "Address", "Kind"], rows } } : { stats: [["Links", "None found"]] };
+  p({ slug: "pdf-link-extractor", name: "PDF Link Extractor", desc: "Every web link, email address and phone number in a PDF, with page numbers, as a table or a plain list", opts: [sel("kind", "Find", [["all", "Links, emails and phone numbers"], ["web", "Web links only"], ["mail", "Email addresses only"], ["tel", "Phone numbers only"]]), tog("text", "Also look in the text (not only clickable links)", true), tog("uniq", "Each address once", true), sel("as", "Show as", [["table", "Table with pages"], ["list", "Plain list"]])], run: async ({ files, o, progress }) => {
+    const d = await openPdf(await files[0].arrayBuffer()), rows: [number, string, string][] = [], seen = new Set<string>();
+    const kindOf = (u: string) => (/^mailto:|@/.test(u) ? "Email" : /^tel:/.test(u) || /^\+?[\d\s().-]{7,}$/.test(u) ? "Phone" : "Web link");
+    const want = (k: string) => o.kind === "all" || (o.kind === "web" && k === "Web link") || (o.kind === "mail" && k === "Email") || (o.kind === "tel" && k === "Phone");
+    const add = (page: number, u0: string, where: string) => { const u = u0.replace(/^mailto:/i, "").replace(/^tel:/i, "").replace(/[.,;:]+$/, ""); const k = kindOf(u0); if (!want(k)) return; if (o.uniq && seen.has(u.toLowerCase())) return; seen.add(u.toLowerCase()); rows.push([page, u, `${k}${where}`]); };
+    try {
+      for (let i = 1; i <= d.numPages; i++) {
+        const pg = await d.getPage(i);
+        for (const a of (await pg.getAnnotations()) as { url?: string; unsafeUrl?: string }[]) { const u = a.url ?? a.unsafeUrl; if (u) add(i, u, ""); }
+        if (o.text) { const t = (await pg.getTextContent()).items.map((x) => ("str" in x ? x.str : "")).join(" "); for (const m of t.matchAll(/https?:\/\/[^\s)>\]"]+|www\.[^\s)>\]"]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\+?\d[\d ().-]{7,}\d/g)) add(i, m[0], " (in text)"); }
+        progress(i / d.numPages);
+      }
+    } finally { void closePdf(d); }
+    if (!rows.length) return { stats: [["Found", "Nothing"], ["Tip", o.text ? "Scanned PDFs need OCR first." : "Turn on “Also look in the text”."]] };
+    return o.as === "list" ? { text: rows.map((r) => r[1]).join("\n"), name: `${base(files[0].name)}-links.txt` } : { parts: [{ stats: [["Found", rows.length], ["Pages", new Set(rows.map((r) => r[0])).size]] }, { table: { head: ["Page", "Address", "Kind"], rows }, csv: true }] };
   } }),
-  p({ slug: "pdf-image-extractor", name: "Extract Images from PDF", desc: "Save the original photos and pictures inside a PDF, without re-rendering", featured: true, pdfTool: "pdf-to-jpg", run: async ({ files, progress }) => {
+  p({ slug: "pdf-image-extractor", name: "Extract Images from PDF", desc: "Save the original photos and pictures inside a PDF, without re-rendering; skip icons and lines", featured: true, pdfTool: "pdf-to-jpg", opts: [{ ...own(sel("min", "Skip pictures smaller than", [["0", "Keep everything"], ["64", "64 px (icons, bullets)"], ["200", "200 px (logos)"], ["600", "600 px (keep only photos)"]]), { kind: "number", min: 0, max: 10000, unit: "px", default: "300" }), help: "Measured on the longer side." }], run: async ({ files, o, progress }) => {
     // The same extraction as the Extract images tool: JPEGs byte for byte, everything else
     // (JPEG 2000, JBIG2, CCITT, CMYK, palettes, 16-bit, Lab, soft masks as alpha) as PNG, each picture once.
     const { extractImages } = await import("../pdf/convert");
     progress(0.1);
     try {
-      const out = await extractImages(files[0], undefined, 0);
+      const out = await extractImages(files[0], undefined, num(o.min, 0));
       return { files: out.map((o) => ({ name: o.name, blob: o.blob })), zip: `${base(files[0].name)}-images.zip`, note: `${out.length} saved` };
     } catch (e) {
-      if ((e as { code?: string }).code === "no_images") return { error: "This PDF has no embedded images." };
+      if ((e as { code?: string }).code === "no_images") return { error: num(o.min, 0) ? `No pictures at least ${num(o.min, 0)} px were found. Try a smaller limit.` : "This PDF has no embedded images." };
       throw e;
     }
   } }),
