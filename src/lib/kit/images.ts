@@ -637,9 +637,22 @@ export const IMAGE_TOOLS: KitTool[] = [
     const head = files.length > 1 ? `${hit} of ${out.length} in range · ` : "";
     return out.length === 1 && files.length === 1 ? { image: out[0].blob, name: out[0].name, note: notes[0] } : { files: out, zip: "compressed.zip", note: head + notes.join(" · "), failed };
   } }),
-  im({ slug: "crop-image", name: "Crop Image", desc: "Crop by dragging a box on the photo, or to a shape (1:1, 4:5, 9:16 and more) from any side, with exact numbers", box: { x: "x", y: "y", w: "w", h: "h", ratio: "ratio", anchor: "anchor" }, opts: [own(sel("ratio", "Aspect", RATIOS, "1:1"), { kind: "text", placeholder: "W:H, like 7:5", default: "7:5" }), { ...sel("anchor", "Keep", POS), help: "Where the shape sits inside the area when the area is wider or taller than it. With Free, the area is the crop." } as Opt, { ...rg("x", "Area left", 0, 0, 100, 0.1, "%"), group: "Area" } as Opt, { ...rg("y", "Area top", 0, 0, 100, 0.1, "%"), group: "Area" } as Opt, { ...rg("w", "Area width", 100, 1, 100, 0.1, "%"), group: "Area" } as Opt, { ...rg("h", "Area height", 100, 1, 100, 0.1, "%"), group: "Area" } as Opt], fn: (img, o) => {
+  im({ slug: "crop-image", name: "Crop Image", desc: "Crop by dragging a box on the photo, or to a shape (1:1, 4:5, 9:16 and more) from any side, with exact numbers", box: { x: "x", y: "y", w: "w", h: "h", ratio: "ratio", anchor: "anchor" }, opts: [own(sel("ratio", "Aspect", RATIOS, "1:1"), { kind: "text", placeholder: "W:H, like 7:5", default: "7:5" }), { ...sel("anchor", "Keep", POS), help: "Where the shape sits inside the area when the area is wider or taller than it. With Free, the area is the crop." } as Opt, { ...rg("x", "Area left", 0, 0, 100, 0.1, "%"), group: "Area" } as Opt, { ...rg("y", "Area top", 0, 0, 100, 0.1, "%"), group: "Area" } as Opt, { ...rg("w", "Area width", 100, 1, 100, 0.1, "%"), group: "Area" } as Opt, { ...rg("h", "Area height", 100, 1, 100, 0.1, "%"), group: "Area" } as Opt,
+    { ...sel("mask", "Shape", [["none", "Rectangle"], ["round", "Rounded corners"], ["ellipse", "Circle or oval"]]), group: "Shape", help: "Outside the shape is see-through in PNG, WebP and AVIF." } as Opt,
+    { ...rg("rad", "Corner radius", 10, 1, 50, 0.5, "%"), group: "Shape", when: { key: "mask", is: ["round"] } } as Opt,
+    { ...col("mbg", "Outside the shape in JPG and BMP", "#ffffff"), group: "Shape", when: { key: "mask", is: ["round", "ellipse"] }, help: "JPG and BMP can't be see-through." } as Opt,
+  ], fn: (img, o, f) => {
     const { x, y, w, h } = cropRect(img.width, img.height, o);
-    const c = canvas(w, h); ctx(c).drawImage(img, x, y, w, h, 0, 0, c.width, c.height); return c;
+    const c = canvas(w, h), g = ctx(c);
+    if (o.mask === "round" || o.mask === "ellipse") {
+      if (!IMAGE_FORMATS[outFmt(o, f, undefined) as ImageFormatId]?.alpha) { g.fillStyle = String(o.mbg || "#ffffff"); g.fillRect(0, 0, w, h); }
+      g.save();
+      if (o.mask === "ellipse") { g.beginPath(); g.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); } else roundRect(g, 0, 0, w, h, (Math.min(w, h) * num(o.rad, 10)) / 100);
+      g.clip();
+    }
+    g.drawImage(img, x, y, w, h, 0, 0, c.width, c.height);
+    if (o.mask === "round" || o.mask === "ellipse") g.restore();
+    return c;
   } }),
   losslessTurn(im({ slug: "rotate-image", name: "Rotate Image", desc: "Rotate by 90°, 180° or any angle, straighten a tilted photo (corners cropped away), and flip in the same step", keywords: "straighten tilt flip mirror", opts: [
     sel("a", "Angle", [["90", "90° right"], ["-90", "90° left"], ["180", "180°"], ["0", "Don't rotate (flip only)"], ["custom", "Custom"]]),
