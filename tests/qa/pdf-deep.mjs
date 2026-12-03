@@ -144,7 +144,8 @@ async function optionVariants(ctx, fx, slug, files, prepare) {
       scope.querySelectorAll("select[id]:not([id=\"\"])").forEach((s) => [...s.options].forEach((o) => { if (!o.selected && !o.disabled) v.push({ type: "select", id: s.id, value: o.value, name: `${s.id.replace(/^.*-/, "")} = ${o.text.slice(0, 30)}` }); }));
       // By position: some checkboxes (the OCR language list) have no id.
       // A disabled box (the last OCR language, which can't be unticked) isn't an option to try.
-      scope.querySelectorAll("input[type=checkbox]").forEach((c, ci) => !c.disabled && v.push({ type: "check", ci, on: !c.checked, name: `${c.id ? c.id.replace(/^.*-/, "") : (c.closest("label")?.innerText.trim().slice(0, 24) || `checkbox ${ci}`)} ${c.checked ? "off" : "on"}` }));
+      // Nor one inside a closed section (Edit PDF's collapsed panels): a person opens it first.
+      scope.querySelectorAll("input[type=checkbox]").forEach((c, ci) => !c.disabled && !c.closest("[hidden],details:not([open])") && v.push({ type: "check", ci, on: !c.checked, name: `${c.id ? c.id.replace(/^.*-/, "") : (c.closest("label")?.innerText.trim().slice(0, 24) || `checkbox ${ci}`)} ${c.checked ? "off" : "on"}` }));
       scope.querySelectorAll("input[type=number][id]:not([id=\"\"])").forEach((n) => { for (const x of ["0", "-5", "99999", n.min, n.max].filter((x, i, a) => x !== "" && a.indexOf(x) === i)) v.push({ type: "fill", id: n.id, value: x, name: `${n.id.replace(/^.*-/, "")} = ${x}` }); });
       scope.querySelectorAll("input[type=text][id]:not([id=\"\"])").forEach((n) => { for (const x of ["", "zz!!", "99-1", "Ünïcødé ✓ مرحبا 中文"]) v.push({ type: "fill", id: n.id, value: x, name: `${n.id.replace(/^.*-/, "")} = "${x}"` }); });
       scope.querySelectorAll("input[type=range][id]:not([id=\"\"])").forEach((n) => { for (const x of [n.min, n.max]) v.push({ type: "range", id: n.id, value: x, name: `${n.id.replace(/^.*-/, "")} = ${x}` }); });
