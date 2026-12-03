@@ -102,8 +102,8 @@ print(json.dumps({"artist": u(ex.get(0x013b)), "copyright": u(ex.get(0x8298)), "
 const scanData = (b) => { let o = 2; while (o + 4 <= b.length && b[o] === 0xff && b[o + 1] !== 0xda) o += 2 + b.readUInt16BE(o + 2); return b.subarray(o); };
 // A flat, low-contrast photo (auto levels), a mid-grey and a white square (shadows, vignette).
 ff("-f", "lavfi", "-i", "testsrc2=size=400x300:duration=1", "-vf", "eq=contrast=0.35:saturation=0.3", "-frames:v", "1", join(FX, "flat.png"));
-ff("-f", "lavfi", "-i", "color=c=0x282828:size=200x200:duration=1", "-frames:v", "1", join(FX, "dark.png"));
-ff("-f", "lavfi", "-i", "color=c=white:size=200x200:duration=1", "-frames:v", "1", join(FX, "white.png"));
+writeFileSync(join(FX, "dark.png"), rgbaPng(200, 200, () => [40, 40, 40, 255])); // exact RGB (ffmpeg's colour source goes through YUV: 40 → 38)
+writeFileSync(join(FX, "white.png"), rgbaPng(200, 200, () => [255, 255, 255, 255]));
 // Darkest and brightest brightness (Y, 0-255) by ffmpeg's signalstats.
 const ylevels = (buf) => { const p = join(FX, `yl-${Date.now()}.png`); writeFileSync(p, buf); try { const t = spawnSync("ffmpeg", ["-hide_banner", "-i", p, "-vf", "signalstats,metadata=print", "-f", "null", "-"], { encoding: "utf8" }).stderr; return { min: +(t.match(/YMIN=(\d+)/)?.[1] ?? -1), max: +(t.match(/YMAX=(\d+)/)?.[1] ?? -1) }; } finally { rmSync(p, { force: true }); } };
 // PSNR of the same crop of a result and a fixture (99 = identical).
@@ -370,6 +370,29 @@ const CASES = [
   ["adjust defaults leave it alone", "adjust-image", ["noisy.png"], {}, (r, p) => { const db = cropPsnr(p[0].buf, "noisy.png", "640:480:0:0"); must(db >= 60, `PSNR ${db}`); }],
   ["adjust auto levels stretches", "adjust-image", ["flat.png"], { auto: true, fmt: "png" }, (r, p) => { const a = ylevels(readFileSync(join(FX, "flat.png"))), b = ylevels(p[0].buf); must(b.max - b.min > (a.max - a.min) + 60, `range ${a.min}-${a.max} → ${b.min}-${b.max}`); return `Y ${a.min}-${a.max} → ${b.min}-${b.max}`; }],
   ["adjust auto levels together keeps hue", "adjust-image", ["flat.png"], { auto: true, autoby: "all", fmt: "png" }, (r, p) => { const a = ylevels(readFileSync(join(FX, "flat.png"))), b = ylevels(p[0].buf); must(b.max - b.min > (a.max - a.min) + 40, `range ${a.min}-${a.max} → ${b.min}-${b.max}`); return `Y ${a.min}-${a.max} → ${b.min}-${b.max}`; }],
+  ["levels defaults leave it alone", "levels-image", ["wide.png"], { fmt: "png" }, (r, p) => { const db = cropPsnr(p[0].buf, "wide.png", "1200:800:0:0"); must(db >= 99, `PSNR ${db}`); }],
+  ["levels black and white points stretch", "levels-image", ["flat.png"], { ib: 90, iw: 165, fmt: "png" }, (r, p) => { const a = ylevels(readFileSync(join(FX, "flat.png"))), b = ylevels(p[0].buf); must(b.max - b.min > (a.max - a.min) + 60, `${a.min}-${a.max} → ${b.min}-${b.max}`); }],
+  ["levels output white 128", "levels-image", ["white.png"], { ow: 128, fmt: "png" }, (r, p) => { const c = pixel(p[0].buf, 50, 50); near(c[0], 128, 1, "white → 128"); }],
+  ["levels red channel only", "levels-image", ["white.png"], { ch: "r", ow: 0, fmt: "png" }, (r, p) => { const c = pixel(p[0].buf, 50, 50); must(c[0] === 0 && c[1] === 255 && c[2] === 255, `${c}`); }],
+  ["levels midtones lighten", "levels-image", ["dark.png"], { gamma: 2, fmt: "png" }, (r, p) => { const c = pixel(p[0].buf, 50, 50); near(c[0], Math.round(255 * Math.sqrt(40 / 255)), 2, "gamma 2 on grey 40"); }],
+  ["levels auto", "levels-image", ["flat.png"], { auto: true, fmt: "png" }, (r, p) => { const a = ylevels(readFileSync(join(FX, "flat.png"))), b = ylevels(p[0].buf); must(b.max - b.min > (a.max - a.min) + 40, `${a.min}-${a.max} → ${b.min}-${b.max}`); }],
+  ["levels black over white refused", "levels-image", ["wide.png", "tall.jpg"], { ib: 200, iw: 100 }, (r) => must(/darker than input white/.test(r.error ?? ""), r.error)],
+  ["curves default S-curve", "curves-image", ["flat.png"], { fmt: "png" }, (r, p) => { const a = ylevels(readFileSync(join(FX, "flat.png"))), b = ylevels(p[0].buf); must(b.max - b.min > a.max - a.min, `${a.min}-${a.max} → ${b.min}-${b.max}`); }],
+  ["curves negative", "curves-image", ["white.png"], { preset: "negative", fmt: "png" }, (r, p) => { const c = pixel(p[0].buf, 50, 50); must(c[0] === 0 && c[2] === 0, `${c}`); }],
+  ["curves my points", "curves-image", ["white.png"], { preset: "custom", pts: "0,0 255,128", fmt: "png" }, (r, p) => { near(pixel(p[0].buf, 50, 50)[1], 128, 1, "white through 255,128"); }],
+  ["curves warm preset", "curves-image", ["dark.png"], { preset: "warm", fmt: "png" }, (r, p) => { const c = pixel(p[0].buf, 50, 50); must(c[0] > c[2] + 6 && c[1] === 40, `${c}`); }],
+  ["curves blue channel typed", "curves-image", ["white.png"], { preset: "custom", pts: "", pb: "0,0 255,0", fmt: "png" }, (r, p) => { const c = pixel(p[0].buf, 50, 50); must(c[0] === 255 && c[2] === 0, `${c}`); }],
+  ["curves bad points refused", "curves-image", ["white.png"], { preset: "custom", pts: "0,0 banana" }, (r) => must(/input,output pairs/.test(r.error ?? ""), r.error)],
+  ["curves same input twice refused", "curves-image", ["white.png"], { preset: "custom", pts: "0,0 100,20 100,90 255,255" }, (r) => must(/input 100/.test(r.error ?? ""), r.error)],
+  ["hsl reds towards orange", "hsl-image", ["icon-a.png"], { c: "red", red_h: 100, fmt: "png" }, (r, p) => { const c = pixel(p[0].buf, 20, 30); must(c[0] > 240 && c[1] > 100 && c[1] < 160 && c[2] < 10, `red → ${c}`); }],
+  ["hsl reds to grey", "hsl-image", ["icon-a.png"], { red_s: -100, fmt: "png" }, (r, p) => { const c = pixel(p[0].buf, 20, 30); must(Math.abs(c[0] - c[1]) < 3 && Math.abs(c[1] - c[2]) < 3, `${c}`); }],
+  ["hsl leaves greys", "hsl-image", ["dark.png"], { red_l: 100, blue_s: 100, green_h: -100, fmt: "png" }, (r, p) => { const c = pixel(p[0].buf, 50, 50); must(c[0] === 40 && c[2] === 40, `${c}`); }],
+  ["hsl blues untouched by reds", "hsl-image", ["icon-b.png"], { red_s: -100, fmt: "png" }, (r, p) => { const c = pixel(p[0].buf, 10, 10); must(c[0] === 0 && c[1] === 0 && c[2] === 255, `blue → ${c}`); }],
+  ["lut invert", "apply-lut", ["white.png"], { cube: "TITLE \"invert\"\nLUT_3D_SIZE 2\n1 1 1\n0 1 1\n1 0 1\n0 0 1\n1 1 0\n0 1 0\n1 0 0\n0 0 0", fmt: "png" }, (r, p) => { const c = pixel(p[0].buf, 50, 50); must(c[0] === 0 && c[1] === 0 && c[2] === 0, `${c}`); }],
+  ["lut identity keeps", "apply-lut", ["wide.png"], { cube: "# identity\nLUT_3D_SIZE 2\nDOMAIN_MIN 0 0 0\nDOMAIN_MAX 1 1 1\n0.0 0.0 0.0\n1.0 0.0 0.0\n0.0 1.0 0.0\n1.0 1.0 0.0\n0.0 0.0 1.0\n1.0 0.0 1.0\n0.0 1.0 1.0\n1.0 1.0 1.0", fmt: "png" }, (r, p) => { const db = cropPsnr(p[0].buf, "wide.png", "1200:800:0:0"); must(db > 50, `PSNR ${db}`); }],
+  ["lut 1D at half strength", "apply-lut", ["white.png"], { cube: "LUT_1D_SIZE 2\n1 1 1\n0 0 0", amt: 50, fmt: "png" }, (r, p) => { near(pixel(p[0].buf, 50, 50)[0], 128, 1, "half way to black"); }],
+  ["lut short refused", "apply-lut", ["white.png"], { cube: "LUT_3D_SIZE 2\n0 0 0\n1 1 1" }, (r) => must(/2 × 2 × 2 entries but has 2/.test(r.error ?? ""), r.error)],
+  ["lut empty refused", "apply-lut", ["white.png"], {}, (r) => must(/Open a .cube/.test(r.error ?? ""), r.error)],
   ["adjust shadows lift dark", "adjust-image", ["dark.png"], { sh: 100, fmt: "png" }, (r, p) => { const c = pixel(p[0].buf, 100, 100); must(c[0] > 40 + 25, `grey 40 → ${c}`); }],
   ["adjust vignette darkens corners only", "adjust-image", ["white.png"], { vig: 100, fmt: "png" }, (r, p) => { const k = pixel(p[0].buf, 0, 0), m = pixel(p[0].buf, 100, 100); must(k[0] < 80 && m[0] > 250, `corner ${k} centre ${m}`); }],
   ["blur everything but a box", "blur-image", ["wide.png"], { where: "outside", x: 25, y: 25, w: 50, h: 50, r: 20, fmt: "png" }, (r, p) => { const inside = cropPsnr(p[0].buf, "wide.png", "500:300:350:250"), all = cropPsnr(p[0].buf, "wide.png", "1200:800:0:0"); must(inside >= 99 && all < 35, `inside ${inside} dB, whole ${all} dB`); }],

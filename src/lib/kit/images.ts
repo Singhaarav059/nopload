@@ -177,6 +177,89 @@ function tones(d: Uint8ClampedArray, w: number, h: number, a: { sh: number; hl: 
     }
   }
 }
+
+// Check the options before any picture is opened: one clear message, not one per file.
+const pre = (t: KitTool, check: (o: Vals) => string | null): KitTool => { const run = t.run; t.run = async (c) => { const e = check(c.o); return e ? { error: e } : run!(c); }; return t; };
+
+function levelsLut(ib: number, iw: number, gamma: number, ob: number, ow: number) {
+  const lut = new Uint8ClampedArray(256);
+  for (let v = 0; v < 256; v++) { const t = Math.min(1, Math.max(0, (v - ib) / (iw - ib))); lut[v] = ob + Math.pow(t, 1 / gamma) * (ow - ob); }
+  return lut;
+}
+
+// A smooth curve through points (0-255) that never overshoots them: monotone cubic (Fritsch–Carlson).
+function curveLut(pts: [number, number][]) {
+  const p = [...pts].sort((a, b) => a[0] - b[0]), n = p.length, lut = new Uint8ClampedArray(256), dx: number[] = [], m: number[] = [], t: number[] = [];
+  for (let i = 0; i < n - 1; i++) { dx[i] = p[i + 1][0] - p[i][0]; m[i] = (p[i + 1][1] - p[i][1]) / dx[i]; }
+  t[0] = m[0]; t[n - 1] = m[n - 2];
+  for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (m[i] === 0) { t[i] = 0; t[i + 1] = 0; continue; }
+    const a = t[i] / m[i], b = t[i + 1] / m[i], s = a * a + b * b;
+    if (s > 9) { const k = 3 / Math.sqrt(s); t[i] = k * a * m[i]; t[i + 1] = k * b * m[i]; }
+  }
+  for (let x = 0; x < 256; x++) {
+    if (x <= p[0][0]) { lut[x] = p[0][1]; continue; }
+    if (x >= p[n - 1][0]) { lut[x] = p[n - 1][1]; continue; }
+    let i = 0; while (x > p[i + 1][0]) i++;
+    const h = dx[i], u = (x - p[i][0]) / h, u2 = u * u, u3 = u2 * u;
+    lut[x] = (2 * u3 - 3 * u2 + 1) * p[i][1] + (u3 - 2 * u2 + u) * h * t[i] + (-2 * u3 + 3 * u2) * p[i + 1][1] + (u3 - u2) * h * t[i + 1];
+  }
+  return lut;
+}
+function parsePts(s: string, label: string): [number, number][] | string {
+  const t = s.trim(), re = /(-?\d+(?:\.\d+)?)\s*[,:]\s*(-?\d+(?:\.\d+)?)/g;
+  if (!t) return [];
+  if (t.replace(re, "").replace(/[\s;|,]+/g, "")) return `${label}: write input,output pairs from 0 to 255, like 0,0 128,150 255,255.`;
+  const pts: [number, number][] = [];
+  for (const m of t.matchAll(re)) { const x = +m[1], y = +m[2]; if (x < 0 || x > 255 || y < 0 || y > 255) return `${label}: ${m[0]} is outside 0 to 255.`; pts.push([x, y]); }
+  if (pts.length < 2) return `${label}: a curve needs at least two points.`;
+  const dup = pts.find((p, i) => pts.findIndex((q) => q[0] === p[0]) !== i);
+  if (dup) return `${label}: two points have the input ${dup[0]}.`;
+  return pts;
+}
+// [key, label, all colours, red, green, blue]
+const CURVE_PRESETS: [string, string, string, string?, string?, string?][] = [
+  ["contrast", "More contrast (S-curve)", "0,0 64,52 192,204 255,255"], ["strong", "Strong contrast", "0,0 64,38 192,218 255,255"],
+  ["lighter", "Lighter", "0,0 128,160 255,255"], ["darker", "Darker", "0,0 128,96 255,255"], ["matte", "Faded matte", "0,36 64,74 192,198 255,236"],
+  ["negative", "Negative", "0,255 255,0"], ["cross", "Cross-processed", "", "0,0 64,48 192,220 255,255", "0,0 64,58 192,206 255,255", "0,40 255,214"],
+  ["warm", "Warm", "", "0,0 128,142 255,255", "", "0,0 128,112 255,255"], ["cool", "Cool", "", "0,0 128,114 255,255", "", "0,0 128,144 255,255"],
+  ["custom", "My own points", ""],
+];
+function curveSet(o: Vals): string | { m: Uint8ClampedArray; r: Uint8ClampedArray; g: Uint8ClampedArray; b: Uint8ClampedArray } {
+  const p = CURVE_PRESETS.find((x) => x[0] === o.preset) ?? CURVE_PRESETS[0];
+  const get = (typed: unknown, preset: string | undefined, label: string) => { const q = parsePts(String(typed ?? "").trim() || preset || "", label); return typeof q === "string" ? q : q.length ? curveLut(q) : curveLut([[0, 0], [255, 255]]); };
+  const m = get(o.preset === "custom" ? o.pts : "", p[2], "Points"), r = get(o.pr, p[3], "Red curve"), g = get(o.pg, p[4], "Green curve"), b = get(o.pb, p[5], "Blue curve");
+  for (const x of [m, r, g, b]) if (typeof x === "string") return x;
+  return { m: m as Uint8ClampedArray, r: r as Uint8ClampedArray, g: g as Uint8ClampedArray, b: b as Uint8ClampedArray };
+}
+// [key, label, hue centre in degrees], in hue order.
+const HSL_COLOURS: [string, string, number][] = [["red", "Reds", 0], ["orange", "Oranges", 30], ["yellow", "Yellows", 60], ["green", "Greens", 120], ["aqua", "Aquas", 180], ["blue", "Blues", 240], ["purple", "Purples", 270], ["magenta", "Magentas", 300]];
+
+type Cube = { size: number; d1: boolean; data: Float32Array; min: number[]; max: number[] };
+function parseCube(t: string): Cube | string {
+  if (!t.trim()) return "Open a .cube LUT file, or paste its text.";
+  let size = 0, d1 = false, min = [0, 0, 0], max = [1, 1, 1];
+  const vals: number[] = [];
+  for (const raw of t.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line[0] === "#") continue;
+    const w = line.split(/\s+/), k = w[0].toUpperCase();
+    if (k === "LUT_3D_SIZE" || k === "LUT_1D_SIZE") { size = +w[1]; d1 = k === "LUT_1D_SIZE"; continue; }
+    if (k === "DOMAIN_MIN") { min = w.slice(1, 4).map(Number); continue; }
+    if (k === "DOMAIN_MAX") { max = w.slice(1, 4).map(Number); continue; }
+    if (k === "LUT_3D_INPUT_RANGE" || k === "LUT_1D_INPUT_RANGE") { min = [+w[1], +w[1], +w[1]]; max = [+w[2], +w[2], +w[2]]; continue; }
+    if (/^[A-Z][A-Z0-9_]*$/.test(k)) continue; // TITLE and other keywords
+    if (w.length < 3) return `This line isn't three numbers: "${line.slice(0, 40)}".`;
+    vals.push(+w[0], +w[1], +w[2]);
+  }
+  if (!Number.isInteger(size) || size < 2 || size > (d1 ? 65536 : 256)) return "This isn't a .cube LUT: it needs a LUT_3D_SIZE (2 to 256) or LUT_1D_SIZE line.";
+  const want = d1 ? size : size ** 3;
+  if (vals.length !== want * 3) return `The LUT says ${d1 ? size : `${size} × ${size} × ${size}`} entries but has ${vals.length / 3}.`;
+  if (vals.some((v) => !Number.isFinite(v))) return "The LUT has a value that isn't a number.";
+  if (min.length < 3 || max.length < 3 || [...min, ...max].some((v) => !Number.isFinite(v)) || max.some((x, c) => x <= min[c])) return "The LUT's DOMAIN_MIN and DOMAIN_MAX don't make sense.";
+  return { size, d1, data: Float32Array.from(vals), min, max };
+}
 // Unsharp mask: add back `amt` times the difference from a blurred copy, where it's above `thr` (0..255).
 function unsharp(d: Uint8ClampedArray, w: number, h: number, radius: number, amt: number, thr: number) {
   const b = d.slice();
@@ -598,6 +681,98 @@ export const IMAGE_TOOLS: KitTool[] = [
   raw({ slug: "redact-image", name: "Redact Image", desc: "Black out, pixelate or blur faces, names and numbers in a photo or screenshot", featured: true, keywords: "censor hide blur face screenshot privacy blackout", input: "none", custom: "redact" }),
   raw({ slug: "photo-editor", name: "Photo Editor", desc: "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place", featured: true, input: "none", custom: "photo" }),
   im({ slug: "adjust-image", name: "Adjust Brightness, Contrast and Colour", desc: "Exposure, contrast, shadows, highlights, saturation, warmth, tint, hue, gamma, vignette and auto levels", keywords: "brightness contrast saturation", opts: [rg("exp", "Exposure", 0, -100, 100), rg("b", "Brightness", 0, -100, 100), rg("c", "Contrast", 0, -100, 100), rg("s", "Saturation", 0, -100, 100), rg("vib", "Vibrance", 0, -100, 100), rg("temp", "Warmth", 0, -100, 100), rg("tint", "Tint", 0, -100, 100), rg("h", "Hue", 0, -180, 180, 1, "°"), rg("gamma", "Gamma", 1, 0.2, 3, 0.01), rg("sh", "Shadows", 0, -100, 100), rg("hl", "Highlights", 0, -100, 100), rg("vig", "Vignette", 0, 0, 100), { ...tog("auto", "Auto levels first"), help: "Stretches the tones to the full range (the darkest and brightest 0.5% aside): fixes flat or hazy photos." }, { ...sel("autoby", "Stretch", [["each", "Each colour on its own (also fixes a colour cast)"], ["all", "All colours together (keeps the colours)"]]), when: { key: "auto", is: [true] } }], fn: (img, o) => withPixels(img, (d, w, h) => { if (o.auto) tones(d, w, h, { sh: 0, hl: 0, auto: true, vig: 0, together: o.autoby === "all" }); adjust(d, { exp: +o.exp, b: +o.b, c: +o.c, s: +o.s, vib: +o.vib, temp: +o.temp, tint: +o.tint, h: +o.h, gamma: +o.gamma }); tones(d, w, h, { sh: num(o.sh, 0), hl: num(o.hl, 0), auto: false, vig: num(o.vig, 0) }); }) }),
+  pre(im({ slug: "levels-image", name: "Levels", desc: "Set the black point, white point and midtones of a photo, for all colours or one channel, by hand or automatically", keywords: "levels black point white point midtones gamma histogram", opts: [
+    sel("ch", "Channel", [["rgb", "All colours"], ["r", "Red"], ["g", "Green"], ["b", "Blue"]]),
+    { ...tog("auto", "Find the black and white points for me"), help: "The darkest and brightest 0.5% of the picture become black and white." },
+    { ...nm("ib", "Input black", 0, 0, 254), when: { key: "auto", is: [false] }, help: "Everything this dark or darker becomes the output black." },
+    { ...nm("iw", "Input white", 255, 1, 255), when: { key: "auto", is: [false] }, help: "Everything this bright or brighter becomes the output white." },
+    { ...rg("gamma", "Midtones", 1, 0.1, 5, 0.01), help: "Above 1 lightens the middle tones, below 1 darkens them." },
+    nm("ob", "Output black", 0, 0, 255), nm("ow", "Output white", 255, 0, 255),
+  ], fn: (img, o) => withPixels(img, (d) => {
+    const chans = o.ch === "r" ? [0] : o.ch === "g" ? [1] : o.ch === "b" ? [2] : [0, 1, 2];
+    let ib = num(o.ib, 0), iw = num(o.iw, 255);
+    if (o.auto) {
+      const hist = new Uint32Array(256);
+      for (let i = 0; i < d.length; i += 4) for (const c of chans) hist[d[i + c]]++;
+      const cut = (d.length / 4) * chans.length * 0.005;
+      let acc = 0; ib = 0; while (ib < 254 && (acc += hist[ib]) <= cut) ib++;
+      acc = 0; iw = 255; while (iw > ib + 1 && (acc += hist[iw]) <= cut) iw--;
+    }
+    const lut = levelsLut(ib, iw, num(o.gamma, 1), num(o.ob, 0), num(o.ow, 255));
+    for (let i = 0; i < d.length; i += 4) for (const c of chans) d[i + c] = lut[d[i + c]];
+  }) }), (o) => (!o.auto && num(o.ib, 0) >= num(o.iw, 255) ? "Input black has to be darker than input white." : null)),
+  pre(im({ slug: "curves-image", name: "Curves", desc: "Tone curves for all colours and for red, green and blue, from presets or your own points", keywords: "curves tone curve s-curve contrast matte cross process rgb", opts: [
+    { ...sel("preset", "Curve", CURVE_PRESETS.map(([k, l]) => [k, l] as [string, string])), help: "A preset, or your own points below. Red, green and blue curves are applied first, then this one." },
+    { ...tx("pts", "Points (input,output)", "0,0 64,52 192,204 255,255"), when: { key: "preset", is: ["custom"] }, help: "Pairs from 0 to 255, like 0,0 128,150 255,255. The curve passes through each one smoothly." },
+    { ...tx("pr", "Red curve", ""), group: "Channels", help: "Empty leaves red as the preset has it (most leave it alone)." },
+    tx("pg", "Green curve", ""), tx("pb", "Blue curve", ""),
+  ], fn: (img, o) => {
+    const c = curveSet(o) as Exclude<ReturnType<typeof curveSet>, string>;
+    return withPixels(img, (d) => {
+      for (let i = 0; i < d.length; i += 4) { d[i] = c.m[c.r[d[i]]]; d[i + 1] = c.m[c.g[d[i + 1]]]; d[i + 2] = c.m[c.b[d[i + 2]]]; }
+    });
+  } }), (o) => { const c = curveSet(o); return typeof c === "string" ? c : null; }),
+  im({ slug: "hsl-image", name: "HSL Colour Mixer", desc: "Change the hue, saturation and lightness of one colour range (reds, oranges, yellows, greens, aquas, blues, purples, magentas) and leave the rest", keywords: "hsl colour mixer selective color hue saturation luminance lightroom", opts: [
+    { ...sel("c", "Colour", HSL_COLOURS.map(([k, l]) => [k, l] as [string, string])), help: "Each colour keeps its own settings: switch to set another. Greys and whites are never changed." },
+    ...HSL_COLOURS.flatMap(([k, l]) => [
+      { ...rg(`${k}_h`, `${l}: hue`, 0, -100, 100), when: { key: "c", is: [k] }, help: "Turns this colour towards its neighbours, up to 30° either way." } as Opt,
+      { ...rg(`${k}_s`, `${l}: saturation`, 0, -100, 100), when: { key: "c", is: [k] } } as Opt,
+      { ...rg(`${k}_l`, `${l}: lightness`, 0, -100, 100), when: { key: "c", is: [k] } } as Opt,
+    ]),
+  ], fn: (img, o) => withPixels(img, (d) => {
+    // How much each hue (one per degree) moves, blending between neighbouring colour centres.
+    const dh = new Float32Array(360), ds = new Float32Array(360), dl = new Float32Array(360);
+    let any = false;
+    for (let h = 0; h < 360; h++) {
+      let i = HSL_COLOURS.length - 1;
+      for (let k = 0; k < HSL_COLOURS.length; k++) if (HSL_COLOURS[k][2] <= h) i = k;
+      const j = (i + 1) % HSL_COLOURS.length, a = HSL_COLOURS[i][2], b = HSL_COLOURS[j][2] + (j === 0 ? 360 : 0), w = 1 - (h - a) / (b - a);
+      const v = (s: string) => w * num(o[`${HSL_COLOURS[i][0]}_${s}`], 0) / 100 + (1 - w) * num(o[`${HSL_COLOURS[j][0]}_${s}`], 0) / 100;
+      dh[h] = v("h") * 30; ds[h] = v("s"); dl[h] = v("l");
+      if (dh[h] || ds[h] || dl[h]) any = true;
+    }
+    if (!any) return;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), L = (mx + mn) / 2, C = mx - mn;
+      if (C < 1e-4) continue;
+      const S = C / (1 - Math.abs(2 * L - 1));
+      let H = mx === r ? ((g - b) / C) % 6 : mx === g ? (b - r) / C + 2 : (r - g) / C + 4; H *= 60; if (H < 0) H += 360;
+      const k = Math.min(359, Math.floor(H)), sw = Math.min(1, S * 2);
+      let h2 = (H + dh[k] + 360) % 360, s2 = ds[k] > 0 ? S + (1 - S) * ds[k] : S * (1 + ds[k]), l2 = L;
+      if (dl[k]) l2 = dl[k] > 0 ? L + (1 - L) * dl[k] * 0.5 * sw : L * (1 + dl[k] * 0.5 * sw);
+      s2 = Math.min(1, Math.max(0, s2)); h2 /= 60;
+      const c2 = (1 - Math.abs(2 * l2 - 1)) * s2, x = c2 * (1 - Math.abs((h2 % 2) - 1)), m = l2 - c2 / 2;
+      const [rr, gg, bb] = h2 < 1 ? [c2, x, 0] : h2 < 2 ? [x, c2, 0] : h2 < 3 ? [0, c2, x] : h2 < 4 ? [0, x, c2] : h2 < 5 ? [x, 0, c2] : [c2, 0, x];
+      d[i] = (rr + m) * 255; d[i + 1] = (gg + m) * 255; d[i + 2] = (bb + m) * 255;
+    }
+  }) }),
+  pre(im({ slug: "apply-lut", name: "Apply LUT (.cube)", desc: "Colour-grade photos with a .cube look-up table from Lightroom, Premiere, DaVinci Resolve or any LUT pack", keywords: "lut cube 3d lut colour grading film look preset", opts: [
+    { ...ta("cube", "LUT (.cube)", "", 6), fromFile: ".cube,text/plain", placeholder: "Open a .cube file, or paste its text here", help: "3D and 1D LUTs, any size up to 256, with their DOMAIN_MIN/MAX or INPUT_RANGE." } as Opt,
+    rg("amt", "Strength", 100, 0, 100, 1, "%"),
+  ], fn: (img, o) => {
+    const L = parseCube(String(o.cube)) as Cube, k = num(o.amt, 100) / 100;
+    return withPixels(img, (d) => {
+      const N = L.size, n1 = N - 1, D = L.data, lo = L.min, sp = L.max.map((x, c) => x - lo[c]);
+      const at = (v: number, c: number) => { const t = ((v / 255 - lo[c]) / sp[c]) * n1; return t < 0 ? 0 : t > n1 ? n1 : t; };
+      for (let i = 0; i < d.length; i += 4) {
+        let r: number, g: number, b: number;
+        if (L.d1) {
+          const one = (c: number) => { const t = at(d[i + c], c), a = Math.floor(t), f = t - a, a2 = Math.min(n1, a + 1); return D[a * 3 + c] * (1 - f) + D[a2 * 3 + c] * f; };
+          r = one(0); g = one(1); b = one(2);
+        } else {
+          const x = at(d[i], 0), y = at(d[i + 1], 1), z = at(d[i + 2], 2), x0 = Math.floor(x), y0 = Math.floor(y), z0 = Math.floor(z), x1 = Math.min(n1, x0 + 1), y1 = Math.min(n1, y0 + 1), z1 = Math.min(n1, z0 + 1), fx = x - x0, fy = y - y0, fz = z - z0;
+          const idx = (a: number, b2: number, c: number) => ((c * N + b2) * N + a) * 3;
+          const lerp3 = (ch: number) => {
+            const c00 = D[idx(x0, y0, z0) + ch] * (1 - fx) + D[idx(x1, y0, z0) + ch] * fx, c10 = D[idx(x0, y1, z0) + ch] * (1 - fx) + D[idx(x1, y1, z0) + ch] * fx;
+            const c01 = D[idx(x0, y0, z1) + ch] * (1 - fx) + D[idx(x1, y0, z1) + ch] * fx, c11 = D[idx(x0, y1, z1) + ch] * (1 - fx) + D[idx(x1, y1, z1) + ch] * fx;
+            return (c00 * (1 - fy) + c10 * fy) * (1 - fz) + (c01 * (1 - fy) + c11 * fy) * fz;
+          };
+          r = lerp3(0); g = lerp3(1); b = lerp3(2);
+        }
+        d[i] = d[i] + (r * 255 - d[i]) * k; d[i + 1] = d[i + 1] + (g * 255 - d[i + 1]) * k; d[i + 2] = d[i + 2] + (b * 255 - d[i + 2]) * k;
+      }
+    });
+  } }), (o) => { const L = parseCube(String(o.cube)); return typeof L === "string" ? L : null; }),
   im({ slug: "image-filters", name: "Photo Filters", desc: "One-tap looks: vintage, noir, golden hour, cyberpunk and more", featured: true, opts: [sel("f", "Filter", Object.keys(FILTERS).map((k) => [k, k[0].toUpperCase() + k.slice(1).replace("-", " ")] as [string, string]), "vintage"), rg("amt", "Strength", 1, 0, 1, 0.05)], fn: (img, o) => withPixels(img, (d) => { const orig = d.slice(); FILTERS[String(o.f)](d); const a = +o.amt; if (a < 1) for (let i = 0; i < d.length; i++) d[i] = orig[i] + (d[i] - orig[i]) * a; }) }),
   im({ slug: "grayscale-image", name: "Black and White Image", desc: "Convert photos to greyscale: natural, average, lightness or one colour channel", keywords: "grayscale greyscale black white", opts: [{ ...sel("how", "Method", [["lum", "Natural (how bright each colour looks)"], ["avg", "Average of red, green and blue"], ["light", "Lightness (brightest + darkest ÷ 2)"], ["r", "Red channel (dark skies, smooth skin)"], ["g", "Green channel"], ["b", "Blue channel (moody, grainy)"]]) }], fn: (img, o) => withPixels(img, (d) => {
     if (o.how === "lum" || !o.how) return FILTERS.grayscale(d);

@@ -414,7 +414,16 @@ export function Options({ opts, o, setO, slug = "", layout = "grid" }: { opts: O
                 )}
               </>
             ) : x.type === "textarea" ? (
-              <textarea id={id} className="field font-mono text-[13px]" rows={x.rows ?? 4} value={String(v)} placeholder={x.placeholder} onChange={(e) => set(x.key, e.target.value)} />
+              <>
+                <textarea id={id} className="field font-mono text-[13px]" rows={x.rows ?? 4} value={String(v)} placeholder={x.placeholder} onChange={(e) => set(x.key, e.target.value)} />
+                {x.fromFile && (
+                  <span className="flex">
+                    <button type="button" className="btn btn-sm" onClick={(e) => (e.currentTarget.nextElementSibling as HTMLInputElement).click()}>Open a file…</button>
+                    <input type="file" accept={x.fromFile} aria-label={`Open ${x.label} from a file`} className="sr-only" tabIndex={-1} data-from-file={x.key}
+                      onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) f.text().then((t) => set(x.key, t)); }} />
+                  </span>
+                )}
+              </>
             ) : x.type === "color" ? (
               <span className="flex gap-2">
                 <input id={id} type="color" value={/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v) : "#000000"} onChange={(e) => set(x.key, e.target.value)} className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-line bg-surface p-1" />

@@ -18,7 +18,8 @@ export type Opt = OptBase & ({ help?: string; group?: string });
 type OptBase =
   // `secret`: typed like a password (hidden, with a Show button, never autofilled).
   | { key: string; label: string; type: "text"; default: string; placeholder?: string; secret?: boolean; when?: When }
-  | { key: string; label: string; type: "textarea"; default: string; placeholder?: string; rows?: number; when?: When }
+  // `fromFile`: also an "Open a file" picker (this accept list) that reads a text file into the box.
+  | { key: string; label: string; type: "textarea"; default: string; placeholder?: string; rows?: number; fromFile?: string; when?: When }
   | { key: string; label: string; type: "number"; default: number; min?: number; max?: number; step?: number; unit?: string; when?: When }
   // The slider runs min..max; a value can be typed beside it from typedMin to
   // typedMax (by default: 10 times the slider's reach, or just min..max when
