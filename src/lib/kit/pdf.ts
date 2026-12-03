@@ -68,7 +68,7 @@ async function objects(doc: PdfDoc) {
 }
 
 export const PDF_EXTRA_TOOLS: KitTool[] = [
-  p({ slug: "pdf-viewer", name: "PDF Viewer", desc: "Open and read a PDF right here; it never leaves your device", featured: true, run: async ({ files }) => { const doc = await openPdf(await files[0].arrayBuffer()); const n = doc.numPages; void closePdf(doc); return { pdf: files[0], name: files[0].name, note: `${n} pages · ${bytes(files[0].size)}` }; } }),
+  // No viewer here: /pdf-viewer is the main PDF Viewer (src/lib/tools.ts, id "view").
   p({ slug: "pdf-slideshow", name: "PDF Slideshow", desc: "Present a PDF full screen like slides: keys, clicks, auto-advance and a clock", keywords: "presentation present fullscreen slides deck", input: "none", custom: "slides" }),
   p({ slug: "pdf-to-text", name: "PDF to Text", desc: "All the text of a PDF, or chosen pages, as plain text or Markdown, with lines joined into paragraphs", featured: true, pdfTool: "ocr-pdf", opts: [tx("pages", "Pages (blank = all)", "", "1-3, 5"), sel("marks", "Between pages", [["line", "--- Page 3 ---"], ["md", "## Page 3 (Markdown heading)"], ["ff", "Form feed (for printers)"], ["none", "Nothing"]]), tog("unwrap", "Join broken lines into paragraphs", true), tog("dehead", "Drop lines repeated on most pages (headers, footers)")], run: async ({ files, o, progress }) => {
     const all = await pageTexts(files[0], progress), idx = pick(o.pages, all.length);
