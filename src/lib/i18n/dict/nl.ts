@@ -1451,6 +1451,8 @@ const d: { [K in DictKey]?: string } = {
   "cert.remove": "Certificaat verwijderen",
   "cert.reason": "Reden (optioneel)",
   "cert.location": "Locatie (optioneel)",
+  "cert.visible": "Handtekening op de pagina tonen",
+  "cert.visibleHint": "Een vak met uw naam, de datum en de reden, onder uw getekende handtekening of rechtsonder op de laatste pagina.",
   "cert.private": "Je certificaat en wachtwoord blijven op dit apparaat en worden niet opgeslagen.",
   "cert.noTimestamp": "Er wordt geen vertrouwde tijdstempel toegevoegd: daarvoor zou een tijdstempelserver op een andere site moeten worden benaderd. Het tijdstip van ondertekening komt van de klok van dit apparaat.",
   "cert.err.not_p12": "Dit is geen .p12- of .pfx-certificaatbestand.",

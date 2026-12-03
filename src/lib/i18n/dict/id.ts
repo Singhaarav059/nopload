@@ -1451,6 +1451,8 @@ const d: { [K in DictKey]?: string } = {
   "cert.remove": "Hapus sertifikat",
   "cert.reason": "Alasan (opsional)",
   "cert.location": "Lokasi (opsional)",
+  "cert.visible": "Tampilkan tanda tangan di halaman",
+  "cert.visibleHint": "Kotak berisi nama Anda, tanggal, dan alasan, di bawah tanda tangan yang Anda gambar atau di kanan bawah halaman terakhir.",
   "cert.private": "Sertifikat dan kata sandi Anda tetap di perangkat ini dan tidak disimpan.",
   "cert.noTimestamp": "Tidak ada stempel waktu tepercaya yang ditambahkan: itu memerlukan koneksi ke server stempel waktu di situs lain. Waktu penandatanganan berasal dari jam perangkat ini.",
   "cert.err.not_p12": "Ini bukan file sertifikat .p12 atau .pfx.",

@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 57, Kept 2, Left 9, Not added (no new dependencies in this change) 4, Partly 9, — 56; C Already open 1, Done 138, Done for files 1, Left 1, Not added (no new dependencies in this change) 13, Partly 45, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 58, Kept 2, Left 8, Not added (no new dependencies in this change) 4, Partly 9, — 56; C Already open 1, Done 138, Done for files 1, Left 1, Not added (no new dependencies in this change) 13, Partly 45, — 115.
 
 ## What changed for every tool
 
@@ -213,7 +213,7 @@ thumbnails) does **not** go through `fitScale`.
 
 | Tool / area | file:line | Limit as the user sees it | Why it exists (your best reading of the code) | Verdict | Suggested fix | Status |
 |---|---|---|---|---|---|---|
-| Certificate sign | src/lib/pdf/sign.ts:195,212 | The digital signature is always **invisible** and always on page 1; there is no visible appearance or placement. | Simplest valid signature. | RELAX | `Rect` from a placed editor box (the editor already has placement) with `AP` built from the signer name/date (pdf-lib `drawText` into the existing `apRef` form). | Left: a visible signature is a new feature |
+| Certificate sign | src/lib/pdf/sign.ts:195,212 | The digital signature is always **invisible** and always on page 1; there is no visible appearance or placement. | Simplest valid signature. | RELAX | `Rect` from a placed editor box (the editor already has placement) with `AP` built from the signer name/date (pdf-lib `drawText` into the existing `apRef` form). | Done: Show the signature on the page (cert.visible): a box with the signer, date, reason and location, under the drawn signature when there is room, else at the bottom right of the last page; upright on turned pages; the signature stays valid PAdES |
 | Certificate sign | src/lib/pdf/sign.ts (cms) | No RFC 3161 timestamp and no LTV (OCSP/CRL), so the signature shows "time from signer's clock". | A TSA needs a network call to a third party; CSP is `connect-src 'self'` (privacy). | KEEP | Privacy/CSP. An opt-in TSA would need a CSP change, which is a product decision. | — |
 | Certificate sign | src/lib/pdf/p12.ts:43-50 | Only RSA (always SHA-256) and ECDSA P-256/384/521 keys; Ed25519 and RSA-PSS are refused. | WebCrypto plus reader support. | KEEP | Acrobat's support for Ed25519 is poor. | — |
 | Protect | src/lib/pdf/password.ts:9 | Password ≤127 bytes (UTF-8). | AES-256 R6 key-derivation limit (spec). | KEEP | Spec limit. | — |

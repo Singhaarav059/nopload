@@ -18,14 +18,18 @@
 
 import * as asn1js from "asn1js";
 import * as pkijs from "pkijs";
-import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString, type PDFContext, type PDFObject } from "pdf-lib";
+import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString, StandardFonts, type PDFContext, type PDFObject } from "pdf-lib";
 import { PdfError, toPdfError } from "./errors";
 import { baseName, bytesOf, pdfBlob, type Output } from "./common";
 
 // A private key that never leaves WebCrypto (imported as non-extractable)
 // and its certificates as DER, the signer's own first.
 export type Signer = { key: CryptoKey; chain: Uint8Array[] };
-export type SignInfo = { reason?: string; location?: string; date?: Date };
+// `visible`: show the signature on the page, a box with the signer, date and
+// reason, on page `page` (0-based; the last page when it's past the end). Under
+// `under` (visual fractions of the page, top-left origin: a drawn signature)
+// when there is room, else at the bottom right.
+export type SignInfo = { reason?: string; location?: string; date?: Date; visible?: { page: number; under?: { x: number; y: number; w: number; h: number } } };
 
 const OID = {
   data: "1.2.840.113549.1.7.1",
@@ -126,6 +130,56 @@ function firstPage(ctx: PDFContext, catalog: PDFDict): { ref: PDFRef; dict: PDFD
   throw new PdfError("damaged");
 }
 
+// A page's box and rotation, inherited from its parents when it has none of its own.
+function pageGeometry(dict: PDFDict) {
+  const inherited = (key: string) => {
+    let d: PDFDict | undefined = dict;
+    for (let i = 0; i < 64 && d; i++) {
+      const v = d.lookup(PDFName.of(key));
+      if (v !== undefined) return v;
+      const parent: PDFObject | undefined = d.lookup(PDFName.of("Parent"));
+      d = parent instanceof PDFDict ? parent : undefined;
+    }
+    return undefined;
+  };
+  const box = (inherited("CropBox") ?? inherited("MediaBox")) as PDFArray | undefined;
+  const n = (i: number, dflt: number) => { const v = box instanceof PDFArray ? box.lookup(i) : undefined; return v instanceof PDFNumber ? v.asNumber() : dflt; };
+  const [x0, y0, x1, y1] = [n(0, 0), n(1, 0), n(2, 612), n(3, 792)];
+  const r = inherited("Rotate");
+  const rotate = ((((r instanceof PDFNumber ? r.asNumber() : 0) % 360) + 360) % 360) as 0 | 90 | 180 | 270;
+  return { llx: Math.min(x0, x1), lly: Math.min(y0, y1), urx: Math.max(x0, x1), ury: Math.max(y0, y1), rotate };
+}
+
+// A visual point (fractions, top-left origin) of a page as it is shown, in its user space.
+function fromVisual(g: ReturnType<typeof pageGeometry>, u: number, v: number): [number, number] {
+  const W = g.urx - g.llx, H = g.ury - g.lly;
+  if (g.rotate === 90) return [g.llx + v * W, g.lly + u * H];
+  if (g.rotate === 180) return [g.urx - u * W, g.lly + v * H];
+  if (g.rotate === 270) return [g.urx - v * W, g.ury - u * H];
+  return [g.llx + u * W, g.ury - v * H];
+}
+
+// The pages in order, as far as 100,000 of them.
+function allPages(ctx: PDFContext, catalog: PDFDict): { ref: PDFRef; dict: PDFDict }[] {
+  const out: { ref: PDFRef; dict: PDFDict }[] = [];
+  const seen = new Set<string>();
+  const walk = (ref: PDFObject | undefined, depth: number) => {
+    if (!(ref instanceof PDFRef) || depth > 64 || seen.has(ref.toString()) || out.length > 100000) return;
+    seen.add(ref.toString());
+    const dict = ctx.lookup(ref);
+    if (!(dict instanceof PDFDict)) return;
+    if (dict.get(PDFName.of("Type")) === PDFName.of("Page")) { out.push({ ref, dict }); return; }
+    const kids = dict.lookup(PDFName.of("Kids"));
+    if (kids instanceof PDFArray) for (let i = 0; i < kids.size(); i++) walk(kids.get(i), depth + 1);
+  };
+  walk(catalog.get(PDFName.of("Pages")), 0);
+  return out;
+}
+
+// What a visible signature says, in Helvetica (characters it lacks print as "?").
+const winAnsiText = (s: string) => s.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[–—]/g, "-").replace(/[^\x20-\x7e\xa0-\xff]/g, "?");
+const pdfLiteral = (s: string) => `(${winAnsiText(s).replace(/[\\()]/g, "\\$&")})`;
+
 const cloneArray = (ctx: PDFContext, a: PDFObject | undefined) => {
   const out = PDFArray.withContext(ctx);
   if (a instanceof PDFArray) for (let i = 0; i < a.size(); i++) out.push(a.get(i));
@@ -186,16 +240,55 @@ export async function signPdf(input: Uint8Array, signer: Signer, info: SignInfo 
   let n = 1;
   while (taken.has(`Signature${n}`)) n++;
 
-  const page = firstPage(ctx, catalog);
+  const cert = describeCertificate(signer.chain[0]);
   const sigRef = alloc();
   const apRef = alloc();
   const widgetRef = alloc();
+  let page = firstPage(ctx, catalog);
+  let rect = [0, 0, 0, 0];
+  if (info.visible) {
+    // A box with who signed, when, and why, upright however the page is turned.
+    const pages = allPages(ctx, catalog);
+    page = pages[Math.min(Math.max(0, info.visible.page), pages.length - 1)] ?? page;
+    const g = pageGeometry(page.dict);
+    const turned = g.rotate === 90 || g.rotate === 270;
+    const vw = turned ? g.ury - g.lly : g.urx - g.llx, vh = turned ? g.urx - g.llx : g.ury - g.lly;
+    const when = info.date ?? new Date();
+    const pad = (k: number) => String(k).padStart(2, "0");
+    const stamp = `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())} ${pad(when.getHours())}:${pad(when.getMinutes())}`;
+    const lines: [string, boolean][] = [["Digitally signed by", false], [cert.name || "Unknown signer", true], [`Date: ${stamp}`, false]];
+    if (info.reason) lines.push([`Reason: ${info.reason}`, false]);
+    if (info.location) lines.push([`Location: ${info.location}`, false]);
+    const helv = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+    const under = info.visible.under;
+    const bw = Math.min(vw - 24, Math.max(180, under ? under.w * vw : 0, 220));
+    let size = 9;
+    const widest = () => Math.max(...lines.map(([t, b]) => (b ? bold : helv).widthOfTextAtSize(winAnsiText(t), size)));
+    while (size > 5 && widest() > bw - 14) size -= 0.5;
+    const bh = 10 + lines.length * size * 1.3;
+    // Under the drawn signature when it fits below it, else bottom right, 36 pt in.
+    let x = 1 - (36 + bw) / vw, y = 1 - (36 + bh) / vh;
+    if (under) {
+      const top = under.y + under.h + 4 / vh;
+      if (top + bh / vh <= 1 - 8 / vh) { y = top; x = Math.min(Math.max(8 / vw, under.x), 1 - (bw + 8) / vw); }
+      else if (under.y - (bh + 4) / vh >= 8 / vh) { y = under.y - (bh + 4) / vh; x = Math.min(Math.max(8 / vw, under.x), 1 - (bw + 8) / vw); }
+    }
+    const corners = [fromVisual(g, x, y), fromVisual(g, x + bw / vw, y + bh / vh)];
+    rect = [Math.min(corners[0][0], corners[1][0]), Math.min(corners[0][1], corners[1][1]), Math.max(corners[0][0], corners[1][0]), Math.max(corners[0][1], corners[1][1])].map((v) => Math.round(v * 100) / 100);
+    const matrix = { 0: "1 0 0 1 0 0", 90: "0 1 -1 0 0 0", 180: "-1 0 0 -1 0 0", 270: "0 -1 1 0 0 0" }[g.rotate];
+    let ty = bh - 6 - size;
+    const text = lines.map(([t, b], i) => { const op = `BT /${b ? "HeB" : "He"} ${size} Tf 7 ${ty.toFixed(2)} Td ${pdfLiteral(t)} Tj ET`; ty -= size * 1.3; return i === 0 ? `0.35 0.35 0.33 rg ${op} 0.1 0.1 0.1 rg` : op; }).join("\n");
+    const content = `q 0.97 0.98 1 rg 0 0 ${bw.toFixed(2)} ${bh.toFixed(2)} re f Q\nq 0.25 0.35 0.7 RG 0.8 w 0.4 0.4 ${(bw - 0.8).toFixed(2)} ${(bh - 0.8).toFixed(2)} re S Q\n${text}`;
+    const fontRef = alloc(), boldRef = alloc();
+    objects.set(fontRef, "<<\n/Type /Font\n/Subtype /Type1\n/BaseFont /Helvetica\n/Encoding /WinAnsiEncoding\n>>");
+    objects.set(boldRef, "<<\n/Type /Font\n/Subtype /Type1\n/BaseFont /Helvetica-Bold\n/Encoding /WinAnsiEncoding\n>>");
+    objects.set(apRef, `<<\n/Type /XObject\n/Subtype /Form\n/BBox [0 0 ${bw.toFixed(2)} ${bh.toFixed(2)}]\n/Matrix [${matrix}]\n/Resources << /Font << /He ${fontRef} /HeB ${boldRef} >> >>\n/Length ${content.length}\n>>\nstream\n${content}\nendstream`);
+  } else objects.set(apRef, "<<\n/Type /XObject\n/Subtype /Form\n/BBox [0 0 0 0]\n/Length 0\n>>\nstream\n\nendstream");
   const widget = ctx.obj({
     Type: "Annot", Subtype: "Widget", FT: "Sig", T: PDFString.of(`Signature${n}`), V: sigRef,
-    F: 132, Rect: [0, 0, 0, 0], P: page.ref, AP: { N: apRef },
+    F: 132, Rect: rect, P: page.ref, AP: { N: apRef },
   });
   objects.set(widgetRef, widget.toString());
-  objects.set(apRef, "<<\n/Type /XObject\n/Subtype /Form\n/BBox [0 0 0 0]\n/Length 0\n>>\nstream\n\nendstream");
 
   fields.push(widgetRef);
   if (fieldsRaw instanceof PDFRef) objects.set(fieldsRaw, fields.toString());
@@ -209,7 +302,7 @@ export async function signPdf(input: Uint8Array, signer: Signer, info: SignInfo 
     objects.set(Root, cat.toString());
   }
 
-  // The widget goes on the first page, as an invisible signature does.
+  // The widget goes on its page: the first, for an invisible signature.
   const annotsRaw = page.dict.get(PDFName.of("Annots"));
   const annots = cloneArray(ctx, annotsRaw instanceof PDFRef ? ctx.lookup(annotsRaw) : annotsRaw);
   annots.push(widgetRef);
@@ -222,7 +315,6 @@ export async function signPdf(input: Uint8Array, signer: Signer, info: SignInfo 
 
   // Room for the CMS: the certificates, the signature and its attributes.
   const room = signer.chain.reduce((s, c) => s + c.length, 0) + 4096;
-  const cert = describeCertificate(signer.chain[0]);
   const sig = [
     "<<", "/Type /Sig", "/Filter /Adobe.PPKLite", "/SubFilter /ETSI.CAdES.detached",
     `/ByteRange ${PLACEHOLDER_RANGE}`, `/Contents <${"0".repeat(room * 2)}>`,

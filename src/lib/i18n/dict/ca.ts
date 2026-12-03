@@ -1451,6 +1451,8 @@ const d: { [K in DictKey]?: string } = {
   "cert.remove": "Treu el certificat",
   "cert.reason": "Motiu (opcional)",
   "cert.location": "Lloc (opcional)",
+  "cert.visible": "Mostra la signatura a la pàgina",
+  "cert.visibleHint": "Un requadre amb el teu nom, la data i el motiu, sota la signatura dibuixada o a baix a la dreta de l'última pàgina.",
   "cert.private": "El certificat i la contrasenya es queden en aquest dispositiu i no es desen.",
   "cert.noTimestamp": "No s'afegeix cap segell de temps de confiança: caldria contactar amb un servidor de segellat d'un altre lloc. L'hora de signatura ve del rellotge d'aquest dispositiu.",
   "cert.err.not_p12": "Això no és un fitxer de certificat .p12 o .pfx.",

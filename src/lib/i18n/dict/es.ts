@@ -1451,6 +1451,8 @@ const d: { [K in DictKey]?: string } = {
   "cert.remove": "Quitar certificado",
   "cert.reason": "Motivo (opcional)",
   "cert.location": "Lugar (opcional)",
+  "cert.visible": "Mostrar la firma en la página",
+  "cert.visibleHint": "Un recuadro con tu nombre, la fecha y el motivo, bajo tu firma dibujada o abajo a la derecha de la última página.",
   "cert.private": "Tu certificado y tu contraseña se quedan en este dispositivo y no se guardan.",
   "cert.noTimestamp": "No se añade un sello de tiempo de confianza: eso supondría contactar con un servidor de sellado de otro sitio. La hora de firma viene del reloj de este dispositivo.",
   "cert.err.not_p12": "Esto no es un archivo de certificado .p12 o .pfx.",

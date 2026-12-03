@@ -9,7 +9,8 @@ import type { CertInfo, Signer } from "@/lib/pdf/sign";
 // Opening a certificate and signing go through this too, so they get the same chunks.
 export const prepareCertificate = () => Promise.all([import("@/lib/pdf/p12"), import("@/lib/pdf/sign")]);
 
-export type CertChoice = { signer: Signer; info: CertInfo; reason: string; location: string };
+// `visible`: a box with the signer, date and reason on the page, linked to the signature.
+export type CertChoice = { signer: Signer; info: CertInfo; reason: string; location: string; visible: boolean };
 
 const ERRORS = ["not_p12", "wrong_password", "no_key", "no_certificate", "unsupported_key"];
 
@@ -33,7 +34,7 @@ export function CertificateSign({ value, onChange }: { value: CertChoice | null;
     try {
       const [{ openCertificate }] = await prepareCertificate();
       const c = await openCertificate(new Uint8Array(await file.arrayBuffer()), password);
-      onChange({ signer: { key: c.key, chain: c.chain }, info: c.info, reason: "", location: "" });
+      onChange({ signer: { key: c.key, chain: c.chain }, info: c.info, reason: "", location: "", visible: false });
       setFile(null);
       setPassword("");
       if (input.current) input.current.value = "";
@@ -69,6 +70,10 @@ export function CertificateSign({ value, onChange }: { value: CertChoice | null;
             onChange={(e) => onChange({ ...value, reason: e.target.value })} />
           <input className="field h-11" value={value.location} aria-label={t("cert.location")} placeholder={t("cert.location")}
             onChange={(e) => onChange({ ...value, location: e.target.value })} />
+          <label className="flex items-start gap-2 text-[14px]">
+            <input type="checkbox" className="mt-1 size-4 accent-[var(--accent)]" checked={value.visible} onChange={(e) => onChange({ ...value, visible: e.target.checked })} />
+            <span>{t("cert.visible")}<span className="block text-[13px] text-muted">{t("cert.visibleHint")}</span></span>
+          </label>
         </>
       ) : (
         <>

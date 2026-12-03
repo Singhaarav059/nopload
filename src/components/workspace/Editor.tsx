@@ -612,7 +612,10 @@ export function Editor({
         // Drawn items first, then the certificate signature over the result.
         const [, sign] = await prepareCertificate();
         const drawn = items.value.length ? (await edit.editPdf(file, items.value, "signed"))[0].blob : file;
-        return [await sign.signFile(drawn, file.name, cert.signer, cert)];
+        // A visible signature goes under the last drawn signature, else at the bottom right of the last page.
+        const mark = [...items.value].reverse().find((i) => i.kind === "image");
+        const visible = cert.visible ? { page: mark?.page ?? Number.MAX_SAFE_INTEGER, under: mark && { x: mark.x, y: mark.y, w: mark.w, h: mark.h } } : undefined;
+        return [await sign.signFile(drawn, file.name, cert.signer, { reason: cert.reason, location: cert.location, visible })];
       }
       return edit.editPdf(file, items.value, toolId === "sign" ? "signed" : "edited");
     });

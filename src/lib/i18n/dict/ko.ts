@@ -857,6 +857,8 @@ const d: { [K in DictKey]?: string } = {
   "cert.remove": "인증서 제거",
   "cert.reason": "사유(선택)",
   "cert.location": "장소(선택)",
+  "cert.visible": "페이지에 서명 표시",
+  "cert.visibleHint": "이름, 날짜, 사유가 담긴 상자를 그린 서명 아래나 마지막 페이지 오른쪽 아래에 넣습니다.",
   "cert.private": "인증서와 비밀번호는 이 기기에만 머물며 저장되지 않습니다.",
   "cert.noTimestamp": "신뢰할 수 있는 타임스탬프는 추가하지 않습니다. 그러려면 다른 사이트의 타임스탬프 서버에 연결해야 하기 때문입니다. 서명 시각은 이 기기의 시계에서 가져옵니다.",
   "cert.err.not_p12": ".p12 또는 .pfx 인증서 파일이 아닙니다.",

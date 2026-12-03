@@ -857,6 +857,8 @@ const d: { [K in DictKey]?: string } = {
   "cert.remove": "移除证书",
   "cert.reason": "原因（可选）",
   "cert.location": "地点（可选）",
+  "cert.visible": "在页面上显示签名",
+  "cert.visibleHint": "一个包含你的姓名、日期和原因的方框，放在你手写的签名下方，或最后一页的右下角。",
   "cert.private": "你的证书和密码只留在这台设备上，不会被保存。",
   "cert.noTimestamp": "不会添加可信时间戳：那需要连接其他网站的时间戳服务器。签名时间来自这台设备的时钟。",
   "cert.err.not_p12": "这不是 .p12 或 .pfx 证书文件。",

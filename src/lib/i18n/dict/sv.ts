@@ -1451,6 +1451,8 @@ const d: { [K in DictKey]?: string } = {
   "cert.remove": "Ta bort certifikat",
   "cert.reason": "Anledning (valfritt)",
   "cert.location": "Plats (valfritt)",
+  "cert.visible": "Visa signaturen på sidan",
+  "cert.visibleHint": "En ruta med ditt namn, datumet och skälet, under din ritade signatur eller längst ned till höger på sista sidan.",
   "cert.private": "Ditt certifikat och lösenord stannar på den här enheten och sparas inte.",
   "cert.noTimestamp": "Ingen betrodd tidsstämpel läggs till: det skulle kräva kontakt med en tidsstämpelserver på en annan webbplats. Signeringstiden kommer från den här enhetens klocka.",
   "cert.err.not_p12": "Det här är ingen .p12- eller .pfx-certifikatfil.",

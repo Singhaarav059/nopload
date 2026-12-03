@@ -1451,6 +1451,8 @@ const d: { [K in DictKey]?: string } = {
   "cert.remove": "Ondoa cheti",
   "cert.reason": "Sababu (si lazima)",
   "cert.location": "Mahali (si lazima)",
+  "cert.visible": "Onyesha sahihi kwenye ukurasa",
+  "cert.visibleHint": "Kisanduku chenye jina lako, tarehe na sababu, chini ya sahihi uliyochora au chini kulia mwa ukurasa wa mwisho.",
   "cert.private": "Cheti na nenosiri lako hubaki kwenye kifaa hiki na hazihifadhiwi.",
   "cert.noTimestamp": "Hakuna muhuri wa muda unaoaminika unaoongezwa: hilo lingehitaji kuwasiliana na seva ya mihuri ya muda kwenye tovuti nyingine. Muda wa kusaini unatoka kwenye saa ya kifaa hiki.",
   "cert.err.not_p12": "Hili si faili la cheti la .p12 au .pfx.",

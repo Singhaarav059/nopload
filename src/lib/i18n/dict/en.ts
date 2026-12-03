@@ -1704,6 +1704,8 @@ const en = {
   "cert.remove": "Remove certificate",
   "cert.reason": "Reason (optional)",
   "cert.location": "Location (optional)",
+  "cert.visible": "Show the signature on the page",
+  "cert.visibleHint": "A box with your name, the date and the reason, under your drawn signature or at the bottom right of the last page.",
   "cert.private": "Your certificate and password stay on this device and aren't saved.",
   "cert.noTimestamp": "No trusted timestamp is added: that would mean contacting a timestamp server on another site. The signing time comes from this device's clock.",
   "cert.err.not_p12": "This isn't a .p12 or .pfx certificate file.",

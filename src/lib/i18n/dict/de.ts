@@ -1457,6 +1457,8 @@ const d: { [K in DictKey]?: string } = {
   "cert.remove": "Zertifikat entfernen",
   "cert.reason": "Grund (optional)",
   "cert.location": "Ort (optional)",
+  "cert.visible": "Signatur auf der Seite zeigen",
+  "cert.visibleHint": "Ein Feld mit Ihrem Namen, dem Datum und dem Grund, unter Ihrer gezeichneten Unterschrift oder unten rechts auf der letzten Seite.",
   "cert.private": "Dein Zertifikat und dein Passwort bleiben auf diesem Gerät und werden nicht gespeichert.",
   "cert.noTimestamp": "Es wird kein vertrauenswürdiger Zeitstempel hinzugefügt: Dafür müsste ein Zeitstempelserver auf einer anderen Website kontaktiert werden. Die Signaturzeit stammt von der Uhr dieses Geräts.",
   "cert.err.not_p12": "Das ist keine .p12- oder .pfx-Zertifikatsdatei.",

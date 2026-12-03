@@ -1451,6 +1451,8 @@ const d: { [K in DictKey]?: string } = {
   "cert.remove": "Usuń certyfikat",
   "cert.reason": "Powód (opcjonalnie)",
   "cert.location": "Miejsce (opcjonalnie)",
+  "cert.visible": "Pokaż podpis na stronie",
+  "cert.visibleHint": "Ramka z Twoim imieniem i nazwiskiem, datą i powodem, pod narysowanym podpisem lub w prawym dolnym rogu ostatniej strony.",
   "cert.private": "Twój certyfikat i hasło zostają na tym urządzeniu i nie są zapisywane.",
   "cert.noTimestamp": "Nie jest dodawany zaufany znacznik czasu: wymagałoby to kontaktu z serwerem znaczników czasu na innej stronie. Czas podpisu pochodzi z zegara tego urządzenia.",
   "cert.err.not_p12": "To nie jest plik certyfikatu .p12 ani .pfx.",

@@ -1451,6 +1451,8 @@ const d: { [K in DictKey]?: string } = {
   "cert.remove": "Sertifikayı kaldır",
   "cert.reason": "Neden (isteğe bağlı)",
   "cert.location": "Yer (isteğe bağlı)",
+  "cert.visible": "İmzayı sayfada göster",
+  "cert.visibleHint": "Adınızın, tarihin ve nedenin yer aldığı bir kutu; çizdiğiniz imzanın altında ya da son sayfanın sağ altında.",
   "cert.private": "Sertifikanız ve parolanız bu cihazda kalır ve kaydedilmez.",
   "cert.noTimestamp": "Güvenilir zaman damgası eklenmez: bunun için başka bir sitedeki zaman damgası sunucusuyla iletişim kurmak gerekir. İmza saati bu cihazın saatinden gelir.",
   "cert.err.not_p12": "Bu bir .p12 veya .pfx sertifika dosyası değil.",

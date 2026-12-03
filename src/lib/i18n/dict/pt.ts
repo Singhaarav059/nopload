@@ -1451,6 +1451,8 @@ const d: { [K in DictKey]?: string } = {
   "cert.remove": "Remover certificado",
   "cert.reason": "Motivo (opcional)",
   "cert.location": "Local (opcional)",
+  "cert.visible": "Mostrar a assinatura na página",
+  "cert.visibleHint": "Uma caixa com o seu nome, a data e o motivo, por baixo da assinatura desenhada ou no canto inferior direito da última página.",
   "cert.private": "Seu certificado e sua senha ficam neste dispositivo e não são salvos.",
   "cert.noTimestamp": "Nenhum carimbo de tempo confiável é adicionado: isso exigiria contatar um servidor de carimbo de outro site. O horário de assinatura vem do relógio deste dispositivo.",
   "cert.err.not_p12": "Este não é um arquivo de certificado .p12 ou .pfx.",

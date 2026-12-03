@@ -1451,6 +1451,8 @@ const d: { [K in DictKey]?: string } = {
   "cert.remove": "Gỡ chứng thư",
   "cert.reason": "Lý do (không bắt buộc)",
   "cert.location": "Địa điểm (không bắt buộc)",
+  "cert.visible": "Hiện chữ ký trên trang",
+  "cert.visibleHint": "Một khung có tên của bạn, ngày và lý do, bên dưới chữ ký bạn vẽ hoặc ở góc dưới bên phải trang cuối.",
   "cert.private": "Chứng thư và mật khẩu của bạn ở lại trên thiết bị này và không được lưu.",
   "cert.noTimestamp": "Không thêm dấu thời gian tin cậy: việc đó cần liên hệ máy chủ dấu thời gian ở trang khác. Thời điểm ký lấy từ đồng hồ của thiết bị này.",
   "cert.err.not_p12": "Đây không phải tệp chứng thư .p12 hoặc .pfx.",

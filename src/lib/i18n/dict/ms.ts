@@ -1451,6 +1451,8 @@ const d: { [K in DictKey]?: string } = {
   "cert.remove": "Buang sijil",
   "cert.reason": "Sebab (pilihan)",
   "cert.location": "Lokasi (pilihan)",
+  "cert.visible": "Tunjukkan tandatangan pada halaman",
+  "cert.visibleHint": "Kotak dengan nama anda, tarikh dan sebab, di bawah tandatangan yang anda lukis atau di kanan bawah halaman terakhir.",
   "cert.private": "Sijil dan kata laluan anda kekal pada peranti ini dan tidak disimpan.",
   "cert.noTimestamp": "Tiada setem masa yang dipercayai ditambah: itu memerlukan hubungan dengan pelayan setem masa di laman lain. Masa menandatangani datang daripada jam peranti ini.",
   "cert.err.not_p12": "Ini bukan fail sijil .p12 atau .pfx.",

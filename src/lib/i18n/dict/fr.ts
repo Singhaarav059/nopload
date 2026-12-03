@@ -1457,6 +1457,8 @@ const d: { [K in DictKey]?: string } = {
   "cert.remove": "Retirer le certificat",
   "cert.reason": "Motif (facultatif)",
   "cert.location": "Lieu (facultatif)",
+  "cert.visible": "Afficher la signature sur la page",
+  "cert.visibleHint": "Un cadre avec votre nom, la date et le motif, sous votre signature dessinée ou en bas à droite de la dernière page.",
   "cert.private": "Votre certificat et votre mot de passe restent sur cet appareil et ne sont pas enregistrés.",
   "cert.noTimestamp": "Aucun horodatage de confiance n’est ajouté : il faudrait contacter un serveur d’horodatage sur un autre site. L’heure de signature vient de l’horloge de cet appareil.",
   "cert.err.not_p12": "Ce n’est pas un fichier de certificat .p12 ou .pfx.",
