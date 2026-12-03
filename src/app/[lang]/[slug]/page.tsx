@@ -209,7 +209,7 @@ function InfoPage({ slug, t, lang }: { slug: Info; t: Dict; lang: Locale }) {
   if (slug === "features") {
     return wrap(t["feat.title"], (
       <ol className="doc-feats">
-        {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
           <li key={n} className="doc-feat">
             <h2 className="doc-feat-title">{k(`feat.f${n}t`)}</h2>
             <p className="doc-feat-body">{k(`feat.f${n}b`)}</p>
