@@ -129,8 +129,10 @@ async function translate(md: string, from: string | undefined, to: string): Prom
   }
 }
 
-// How many key points a language model writes for each length.
+// How many key points a language model writes for each length; the large
+// model, with its longer context, writes more for medium and long.
 const POINTS: Record<Length, number> = { short: 3, medium: 5, long: 8 };
+const POINTS_LARGE: Record<Length, number> = { short: 3, medium: 6, long: 12 };
 
 // A language model's summary, written from the extractive long summary (the
 // document's key sentences) so it stays with what the document says and
@@ -144,13 +146,14 @@ async function modelSummary(doc: Doc, length: Length, lang: string | undefined, 
   const write = out ?? lang ?? "en";
   const inOut = aiModel === "large" || write.startsWith("en");
   const language = new Intl.DisplayNames(["en"], { type: "language" }).of(inOut ? write : "en") ?? "English";
+  const count = (aiModel === "large" ? POINTS_LARGE : POINTS)[length];
   const facts = summarize(doc, "long", lang).replace(/^#+ .*$/gm, "").replace(/^- /gm, "").trim();
   const text = await generator(aiModel)(
     [
-      { role: "system", content: `You summarise documents. Write exactly ${POINTS[length]} key points as a Markdown list, one line each starting with "- ". Use only facts from the user's text. Write in ${language}.` },
+      { role: "system", content: `You summarise documents. Write exactly ${count} key points as a Markdown list, one line each starting with "- ". Use only facts from the user's text. Write in ${language}.` },
       { role: "user", content: facts },
     ],
-    { maxNewTokens: 60 * POINTS[length] },
+    { maxNewTokens: 60 * count },
   );
   const points = text.split("\n").map((l) => l.trim()).filter((l) => /^([-*•]|\d+[.)])\s+\S/.test(l)).map((l) => l.replace(/^([-*•]|\d+[.)])\s+/, "- "));
   return points.length ? { md: points.join("\n"), inOut: inOut && !!out } : null;

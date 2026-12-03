@@ -12,7 +12,7 @@ import { load, loadLib, openPdf, check, eq, root, vendorDir } from "./lib/load.m
 const { chunkPages } = await load("../ai/chunk");
 const { search, fuse, tokens } = await load("../ai/retrieve");
 const { numberSources, citations, attribute, extractiveAnswer } = await load("../ai/cite");
-const { readPages, askLight } = await load("../ai/chat");
+const { readPages, askLight, askModel, buildIndex } = await load("../ai/chat");
 const { translatePdf, translationPieces } = await load("../ai/translate");
 const results = { failed: 0 };
 const test = check(results);
@@ -226,6 +226,23 @@ await test("a long paragraph is translated in pieces of whole sentences", async 
   eq(cellText(3.5), "3.5", "number");
   const run = "word ".repeat(600).trim();
   ok(translationPieces(run, 1200).every((p) => p.text.length <= 1200), "a sentence without stops is cut at spaces");
+});
+
+await test("the large model sees eight sources and four turns; on a GPU an answer may be longer", async () => {
+  const pages = Array.from({ length: 12 }, (_, i) => ({ page: i + 1, text: `Section ${i + 1}. The budget item ${i + 1} costs ${100 + i} dollars. ${words(80)}` }));
+  const index = await buildIndex(pages);
+  const history = Array.from({ length: 10 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `turn ${i}` }));
+  const seen = [];
+  const generate = async (messages, opts) => { seen.push({ messages, opts }); return "It costs 105 dollars [1]."; };
+  await askModel(index, "How much does the budget item cost?", { generate, history });
+  await askModel(index, "How much does the budget item cost?", { generate, history, large: true, gpu: true });
+  const sources = (m) => (m.at(-1).content.match(/^\[\d+\]/gm) ?? []).length;
+  eq(sources(seen[0].messages), 4, "small: sources");
+  eq(seen[0].messages.length, 1 + 4 + 1, "small: two turns of history");
+  eq(seen[0].opts.maxNewTokens, 320, "CPU: tokens");
+  eq(sources(seen[1].messages), 8, "large: sources");
+  eq(seen[1].messages.length, 1 + 8 + 1, "large: four turns of history");
+  eq(seen[1].opts.maxNewTokens, 768, "GPU: tokens");
 });
 
 console.log(results.failed ? `\n${results.failed} failed` : "\nall passed");

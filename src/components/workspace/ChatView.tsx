@@ -96,10 +96,10 @@ export function ChatView({ file, models, options, defs, onOption, onError }: {
       let by: Turn["by"];
       if ((aiModel === "small" || aiModel === "large") && s?.stored[aiModel]) {
         setBusy("loading");
-        await e.loadModel(aiModel);
+        const backend = await e.loadModel(aiModel);
         setBusy("answering");
         const history: Message[] = turns.flatMap((x) => (x.a ? [{ role: "user" as const, content: x.q }, { role: "assistant" as const, content: x.a.parts.map((p) => p.text).join(" ") }] : []));
-        a = await c.askModel(ix, question, { generate: e.generator(aiModel), embed, history, signal: ctl.signal, onPartial: (p) => update({ a: p }) });
+        a = await c.askModel(ix, question, { generate: e.generator(aiModel), embed, history, signal: ctl.signal, onPartial: (p) => update({ a: p }), large: aiModel === "large", gpu: backend === "webgpu" });
         by = "model";
       } else {
         setBusy("answering");
