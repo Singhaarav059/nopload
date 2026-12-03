@@ -108,6 +108,8 @@ export type KitTool = {
   run?: (c: Ctx) => Out | Promise<Out>;
   // A purpose-built screen instead of the generic one (components/kit/custom).
   custom?: string;
+  // Each input file is done on its own (a batch), so the first file alone is a fair preview.
+  perFile?: boolean;
   featured?: boolean;
   // A PDF tool elsewhere on the site that does this better: the page points there.
   pdfTool?: string;

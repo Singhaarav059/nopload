@@ -91,16 +91,23 @@ function Generic({ tool }: { tool: KitTool }) {
   // Generators and file tools that are cheap run by themselves too.
   const auto = tool.live !== false && !(tool.input === "none" && tool.live === undefined);
 
-  const run = useCallback(async () => {
+  // firstOnly: try the settings on the first file before running them all.
+  const [previewOf, setPreviewOf] = useState<string | null>(null);
+  // Batch tools: while on, changes run on the first file only, until "Process all".
+  const [previewFirst, setPreviewFirst] = useState(false);
+  const firstMode = !!tool.perFile && previewFirst && files.length > 1;
+  const run = useCallback(async (firstOnly = false) => {
     if (!tool.run) return;
     if (fileInput && !files.length) { setOut(null); return; }
+    const use = firstOnly === true ? files.slice(0, 1) : files;
+    setPreviewOf(firstOnly === true ? files[0].name : null);
     const id = ++job.current;
     setBusy(true);
     setProgress(0);
     try {
-      const r = await runKitTool(tool, { text, text2, files, o, progress: (p) => id === job.current && setProgress(p) });
+      const r = await runKitTool(tool, { text, text2, files: use, o, progress: (p) => id === job.current && setProgress(p) });
       // One file in, several out: each comes from that file (for the {name} naming token).
-      if (id === job.current) setOut(files.length === 1 && r && typeof r === "object" && "files" in r ? { ...r, files: r.files.map((f) => ({ from: files[0].name, ...f })) } : r);
+      if (id === job.current) setOut(use.length === 1 && r && typeof r === "object" && "files" in r ? { ...r, files: r.files.map((f) => ({ from: use[0].name, ...f })) } : r);
     } catch (e) {
       if (id === job.current) setOut({ error: (e as Error)?.message || String(e) });
     } finally {
@@ -146,9 +153,9 @@ function Generic({ tool }: { tool: KitTool }) {
 
   useEffect(() => {
     if (!auto) return;
-    const h = setTimeout(run, fileInput ? 250 : 120);
+    const h = setTimeout(() => run(firstMode), fileInput ? 250 : 120);
     return () => clearTimeout(h);
-  }, [auto, run, fileInput]);
+  }, [auto, run, fileInput, firstMode]);
 
   // Generators show a first result straight away.
   const first = useRef(false);
@@ -161,15 +168,24 @@ function Generic({ tool }: { tool: KitTool }) {
   const visible = (tool.opts ?? []).filter((x) => !x.when || x.when.is.includes(o[x.when.key] as string | boolean));
   const wide = tool.input === "two";
   const changed = (tool.opts ?? []).some((x) => o[x.key] !== x.default);
-  const needsButton = !auto || (fileInput && tool.live === false);
+  const needsButton = !auto || (fileInput && tool.live === false) || firstMode;
   const action = tool.actionLabel ?? (tool.input === "none" ? "Generate" : fileInput ? `Process ${tool.input === "files" && files.length > 1 ? `${files.length} files` : "file"}` : "Run");
   const button = needsButton && (
-    <button type="button" className="btn btn-primary kw-go" onClick={run} disabled={busy || (fileInput && !files.length)}>
-      {busy ? <Loader2 size={16} className="animate-spin" /> : tool.input === "none" ? <RotateCcw size={16} /> : <Play size={16} />}
-      {busy ? "Working…" : action}
-    </button>
+    <div className="grid gap-2">
+      {firstMode && !auto && <button type="button" className="btn" onClick={() => run(true)} disabled={busy} data-kit-preview-first>Preview the first file</button>}
+      <button type="button" className="btn btn-primary kw-go" onClick={() => { if (firstMode) { setPreviewFirst(false); if (!auto) run(); } else run(); }} disabled={busy || (fileInput && !files.length)} data-kit-run>
+        {busy ? <Loader2 size={16} className="animate-spin" /> : tool.input === "none" ? <RotateCcw size={16} /> : <Play size={16} />}
+        {busy ? "Working…" : firstMode ? `Process all ${files.length} files` : action}
+      </button>
+    </div>
   );
-  const panel = visible.length > 0 || needsButton;
+  const firstToggle = tool.perFile && files.length > 1 && (
+    <label className="flex min-h-10 cursor-pointer items-center gap-3 text-[14px]" title="Settings are tried on the first file only, so changes show quickly. Process all when it looks right.">
+      <input type="checkbox" checked={previewFirst} onChange={(e) => setPreviewFirst(e.target.checked)} className="h-4 w-4 accent-(--brand)" data-kit-first-toggle />
+      Preview the first file only while I adjust
+    </label>
+  );
+  const panel = visible.length > 0 || needsButton || !!firstToggle;
 
   return (
     <div data-kit-tool={tool.slug} className={`kw ${panel ? "kw-split" : ""}`}>
@@ -189,6 +205,7 @@ function Generic({ tool }: { tool: KitTool }) {
           <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-brand transition-[width]" style={{ width: `${progress * 100}%` }} /></div>
         )}
         <section aria-live="polite" aria-busy={busy} className="kw-out min-w-0">
+          {out != null && previewOf && !busy && <p className="mb-3 rounded-lg bg-surface-2 px-3 py-2 text-[13px] text-muted" data-kit-preview-note>Preview of the first file only ({previewOf}). When it looks right, press {firstMode ? `Process all ${files.length} files` : action}.</p>}
           {out != null && <Result out={out} tool={tool} />}
           {out == null && fileInput && !files.length && <p className="kw-empty">{tool.emptyHint ?? `Add ${tool.input === "files" ? "files" : "a file"} to see the result here.`}</p>}
         </section>
@@ -202,6 +219,7 @@ function Generic({ tool }: { tool: KitTool }) {
             </div>
           )}
           {visible.length > 0 && <Options opts={visible} o={o} setO={setO} slug={tool.slug} layout="stack" />}
+          {firstToggle}
           {button}
         </aside>
       )}

@@ -352,6 +352,8 @@ function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, 
   const [zoom, setZoom] = useState(0); // 0 = fit
   const [dim, setDim] = useState<[number, number] | null>(null);
   const [split, setSplit] = useState(50);
+  // How a result with its original is shown: a slider over one picture, the two side by side, or the result alone.
+  const [mode, setMode] = useState<"slider" | "side" | "result">("slider");
   const [text, setText] = useState<string | null>(null);
   const close = useRef<HTMLButtonElement>(null);
   const touch = useRef<number | null>(null);
@@ -380,7 +382,7 @@ function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, 
   const imgStyle = zoom && dim ? { width: dim[0] * zoom, maxWidth: "none", maxHeight: "none" } : undefined;
   return (
     <div role="dialog" aria-modal="true" aria-label={it.name} className="fixed inset-0 z-[100] grid grid-rows-[auto_1fr_auto] bg-black/95 text-white"
-      onPointerDown={(e) => { touch.current = e.clientX; }} onPointerUp={(e) => { if (touch.current !== null && !zoom && Math.abs(e.clientX - touch.current) > 60) go(e.clientX < touch.current ? 1 : -1); touch.current = null; }}>
+      onPointerDown={(e) => { touch.current = (e.target as HTMLElement).closest("input, button, select, label") ? null : e.clientX; }} onPointerUp={(e) => { if (touch.current !== null && !zoom && Math.abs(e.clientX - touch.current) > 60) go(e.clientX < touch.current ? 1 : -1); touch.current = null; }}>
       <div className="flex items-center gap-2 px-3 py-2 text-[13px]">
         <label className="flex items-center gap-2"><input type="checkbox" checked={selected} onChange={onSelect} />{t("gal.selectThis")}</label>
         <span className="min-w-0 flex-1 truncate text-center font-mono">{it.name}</span>
@@ -389,10 +391,21 @@ function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, 
       </div>
       <div className="relative grid min-h-0 place-items-center overflow-auto p-2">
         {kind === "image" && url && (
-          before ? (
-            <div className="relative max-h-full max-w-full select-none">
+          before && mode === "side" ? (
+            <div className={`grid max-w-full gap-2 select-none ${zoom ? "grid-cols-[max-content_max-content]" : "grid-cols-2"}`} data-compare="side">
+              {[[before, t("gal.before")], [url, t("gal.after")]].map(([src, label]) => (
+                <figure key={label} className="relative grid min-w-0 place-items-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={src} alt={label} className={zoom ? "" : "max-h-[72dvh] max-w-full object-contain"} style={zoom && dim ? { width: dim[0] * zoom, maxWidth: "none" } : undefined}
+                    onLoad={(e) => src === url && setDim([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])} />
+                  <figcaption className="absolute start-2 top-2 rounded bg-black/60 px-1.5 text-[12px]">{label}</figcaption>
+                </figure>
+              ))}
+            </div>
+          ) : before && mode === "slider" ? (
+            <div className="relative max-w-full select-none" data-compare="slider" style={zoom && dim ? { width: dim[0] * zoom } : undefined}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={url} alt={it.name} className="max-h-[75dvh] max-w-full object-contain" onLoad={(e) => setDim([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])} />
+              <img src={url} alt={it.name} className={zoom ? "w-full max-w-none" : "max-h-[75dvh] max-w-full object-contain"} onLoad={(e) => setDim([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={before} alt="" className="absolute inset-0 h-full w-full object-contain" style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }} />
               <input type="range" min={0} max={100} value={split} onChange={(e) => setSplit(+e.target.value)} aria-label={t("gal.compare")} className="absolute inset-x-0 bottom-2 mx-auto w-2/3" />
@@ -414,7 +427,19 @@ function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, 
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2 px-3 py-2 text-[13px]">
         <span className="tabular text-white/70">{dim ? `${dim[0]} × ${dim[1]} px · ` : ""}{size(it.blob.size, locale)}{before && it.original ? ` (${t("gal.before").toLowerCase()} ${size(it.original.size, locale)})` : ""}</span>
-        {kind === "image" && !before && (
+        {kind === "image" && before && it.original && (
+          <span className={`rounded px-1.5 tabular ${it.blob.size <= it.original.size ? "bg-emerald-500/20 text-emerald-200" : "bg-amber-500/20 text-amber-200"}`} data-size-delta>
+            {it.blob.size <= it.original.size ? t("gal.smaller", { pct: Math.floor((1 - it.blob.size / it.original.size) * 100) }) : t("gal.larger", { pct: Math.ceil((it.blob.size / it.original.size - 1) * 100) })}
+          </span>
+        )}
+        {kind === "image" && before && (
+          <span className="flex items-center rounded-lg bg-white/10 p-0.5" role="group" aria-label={t("gal.compare")}>
+            {([["slider", t("gal.modeSlider")], ["side", t("gal.modeSide")], ["result", t("gal.modeResult")]] as const).map(([m, label]) => (
+              <button key={m} type="button" aria-pressed={mode === m} className={`h-9 rounded-md px-2.5 ${mode === m ? "bg-white text-black" : "hover:bg-white/10"}`} onClick={() => setMode(m)} data-compare-mode={m}>{label}</button>
+            ))}
+          </span>
+        )}
+        {kind === "image" && (
           <>
             <button type="button" className="grid h-10 w-10 place-items-center rounded-lg hover:bg-white/10" aria-label={t("gal.zoomOut")} onClick={() => setZoom((z) => (z <= 1 ? 0 : z / 1.5))}><ZoomOut size={18} /></button>
             <button type="button" className="h-10 rounded-lg px-2 tabular hover:bg-white/10" onClick={() => setZoom((z) => (z ? 0 : 1))}>{zoom ? `${Math.round(zoom * 100)}%` : t("gal.fit")}</button>

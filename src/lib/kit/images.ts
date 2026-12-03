@@ -55,7 +55,7 @@ async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => voi
 const num = (v: unknown, d: number) => (Number.isFinite(+String(v)) && String(v) !== "" ? +String(v) : d);
 
 const im = (x: { slug: string; name: string; desc: string; opts?: Opt[]; fn: Fn; out?: Fmt; suffix?: string; featured?: boolean; keywords?: string; accept?: string; pdfTool?: string; noFmt?: boolean; dpi?: number }): KitTool => ({
-  slug: x.slug, family: "images", name: x.name, desc: x.desc, input: "files", accept: x.accept ?? ACCEPT, featured: x.featured, keywords: x.keywords, pdfTool: x.pdfTool, live: true,
+  slug: x.slug, family: "images", name: x.name, desc: x.desc, input: "files", accept: x.accept ?? ACCEPT, featured: x.featured, keywords: x.keywords, pdfTool: x.pdfTool, live: true, perFile: true,
   opts: withControls(x.opts ?? [], x.noFmt ? [] : x.out ? encControls("fmt", x.out) : [fmtOpt, ...encControls("fmt")]),
   run: ({ files, o, progress }) => each(files, o, x.fn, progress, x.out, x.suffix ?? "", `${x.slug}.zip`, x.dpi),
 });
@@ -805,6 +805,7 @@ export const IMAGE_TOOLS: KitTool[] = [
 
 // The logo watermark needs the first file as the logo, so it gets its own run.
 const logoTool = IMAGE_TOOLS.find((t) => t.slug === "logo-watermark")!;
+logoTool.perFile = false; // the first file is the logo
 logoTool.run = async ({ files, o, progress }) => {
   if (files.length < 2) return { error: "Add your logo first, then the photos." };
   const logo = await decode(files[0]);

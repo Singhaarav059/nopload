@@ -7,6 +7,7 @@ import { useI18n } from "../I18n";
 import { ToolIcon } from "../ToolIcon";
 import { PdfThumb } from "../PdfThumb";
 import { ReportView } from "./ReportView";
+import { PdfPages } from "./PdfPages";
 import { ResultGallery } from "../ResultGallery";
 import { handOff } from "@/lib/handoff";
 import { humanSize, type Output } from "@/lib/pdf/common";
@@ -216,6 +217,7 @@ export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Outpu
           <PdfThumb file={pdfs[0].blob} page={0} width={150} className="rounded-sm shadow-lift" />
         </div>
       )}
+      {pdfs.length === 1 && outputs.length === 1 && <PdfPages file={pdfs[0].blob} />}
 
       {summary && outputs.map((o, i) => <Summary key={i} output={o} named={outputs.length > 1} />)}
       <ReportView outputs={outputs} />

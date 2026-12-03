@@ -209,6 +209,45 @@ async function tray(page) {
   return `tray ${(await rows()).join(", ")}`;
 }
 
+// Before/after: the three compare views, the size change, and the first-file preview
+// mode of a batch tool; then every page of a PDF result.
+async function compare(page) {
+  await page.goto(`${base}/en/image-compressor`, { waitUntil: "load" });
+  await page.waitForSelector("[data-tray]", { timeout: 20000 });
+  await page.locator("[data-tray] input[type=file]").first().setInputFiles([
+    { name: "a.png", mimeType: "image/png", buffer: await stripes(page, 400, 300) },
+    { name: "b.png", mimeType: "image/png", buffer: await stripes(page, 300, 200) },
+  ]);
+  await page.waitForFunction(() => document.querySelectorAll("[data-gallery-item]").length === 2, null, { timeout: 30000 });
+  await page.locator("[data-gallery-item]").first().locator("button").first().click();
+  const dialog = page.getByRole("dialog");
+  must(await dialog.locator("[data-compare=slider]").count() === 1, "slider view missing");
+  must(/\d+% (smaller|larger)/.test(await dialog.locator("[data-size-delta]").innerText()), "size change missing");
+  await dialog.locator("[data-compare-mode=side]").click();
+  must(await dialog.locator("[data-compare=side] img").count() === 2, "side by side needs two pictures");
+  await dialog.locator("[data-compare-mode=result]").click();
+  must(await dialog.locator("[data-compare]").count() === 0, "result-only still compares");
+  await page.keyboard.press("Escape");
+  // First-file preview: one result, then all of them.
+  await page.locator("[data-kit-first-toggle]").check();
+  await page.waitForSelector("[data-kit-preview-note]", { timeout: 30000 });
+  must(/a\.png/.test(await page.locator("[data-kit-preview-note]").innerText()), "preview note names the wrong file");
+  await page.locator("[data-kit-run]").click();
+  await page.waitForFunction(() => document.querySelectorAll("[data-gallery-item]").length === 2 && !document.querySelector("[data-kit-preview-note]"), null, { timeout: 30000 });
+  // A PDF result: all its pages.
+  await page.goto(`${base}/en/rotate-pdf`, { waitUntil: "load" });
+  await page.locator('input[type="file"]').first().setInputFiles({ name: "three.pdf", mimeType: "application/pdf", buffer: Buffer.from(threePagePdf()) });
+  const run = page.locator("main aside.card button.btn-primary").first();
+  await run.waitFor({ timeout: 30000 });
+  await run.click();
+  await page.waitForSelector("[data-pdf-pages='3']", { timeout: 60000 });
+  await page.locator("[data-pdf-pages] > button").click();
+  must(await page.locator("[data-pdf-pages] ol li").count() === 3, "not every page shown");
+  await page.locator("[data-pdf-pages] ol li button").nth(2).click();
+  must((await page.getByRole("dialog").innerText()).includes("3 / 3"), "page viewer position");
+  return "slider, side by side, result · first-file preview · 3 PDF pages";
+}
+
 // The smallest valid 3-page PDF, with an xref table that has the right offsets.
 function threePagePdf() {
   const objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>"];
@@ -228,6 +267,8 @@ const CASES = [
   ["pdf-to-jpg phone", pdfToJpg, { width: 360, height: 700 }],
   ["tray desktop", tray, { width: 1280, height: 900 }],
   ["tray phone", tray, { width: 360, height: 700 }],
+  ["compare desktop", compare, { width: 1280, height: 900 }],
+  ["compare phone", compare, { width: 360, height: 700 }],
   ["video-frames desktop", videoFrames, { width: 1280, height: 900 }],
   ["video-frames phone", videoFrames, { width: 360, height: 700 }],
 ];
