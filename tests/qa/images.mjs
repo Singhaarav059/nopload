@@ -7,6 +7,7 @@
 //
 // Pictures are made by ffmpeg in a temp folder of their own. Results:
 // tests/qa/.results/images-<browser>.json.
+import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -92,6 +93,10 @@ im = Image.open(sys.argv[1]); im.load(); ex = im.getexif()
 print(json.dumps({"ifd0": sorted(ex.keys()), "exif": sorted(ex.get_ifd(0x8769).keys()), "gps": sorted(ex.get_ifd(0x8825).keys()), "size": im.size}))`, p]).toString()); } finally { rmSync(p, { force: true }); } };
 // camera.jpg already shown turned 90° right (orientation 6), for combining turns.
 { const b = Buffer.from(readFileSync(join(FX, "camera.jpg"))), at = b.indexOf(Buffer.from([0x01, 0x12, 0x00, 0x03, 0, 0, 0, 1, 0, 1])); if (at > 0) b[at + 9] = 6; writeFileSync(join(FX, "turned6.jpg"), b); }
+// A fixture as a data URL (what a picture option holds), and a hash to compare two results.
+const dataUrl = (n) => `data:image/png;base64,${readFileSync(join(FX, n)).toString("base64")}`;
+const sha = (b) => createHash("sha1").update(b).digest("hex");
+const cardHash = {};
 // The values the EXIF Editor writes, read back by Pillow.
 const exifVals = (buf, ext) => { const p = join(FX, `ev-${Date.now()}.${ext}`); writeFileSync(p, buf); try { return JSON.parse(execFileSync("python3", ["-c", `
 import sys, json
@@ -371,6 +376,14 @@ const CASES = [
   ["collage template says empty cells", "photo-collage", ["dark.png", "white.png"], { layout: "template", tpl: "9f" }, (r) => must(/7 cells left empty/.test(r.note), r.note)],
   ["collage template says extras unused", "photo-collage", ["dark.png", "white.png", "icon-b.png"], { layout: "template", tpl: "2v" }, (r) => must(/only the first 2 used/.test(r.note), r.note)],
   ["collage shadow", "photo-collage", ["dark.png", "dark.png"], { layout: "template", tpl: "2v", W: 1000, whole: "2:1", gap: 40, r: 0, shadow: true, fmt: "png" }, (r, p) => { const under = pixel(p[0].buf, 250, 474), far = pixel(p[0].buf, 500, 10); must(under[0] < 245 && far[0] > 250, `under ${under}, far ${far}`); }],
+  ["card as before", "quote-card-maker", [], {}, (r, p) => must(p[0].codec === "png" && /^post-\d+x\d+\.png$/.test(r.files[0].name), `${p[0].codec} ${r.files[0].name}`)],
+  ["card my colour, dark text on light", "quote-card-maker", [], { bgk: "colors", c1: "#00ff00", dir: "solid", size: "800x800", title: "HELLO" }, (r, p) => { const k = pixel(p[0].buf, 3, 3); must(k[1] === 255 && k[0] === 0, `corner ${k}`); }],
+  ["card on a photo, darkened", "quote-card-maker", [], { bgk: "photo", photo: dataUrl("white.png"), dim: 0.5, size: "600x600", title: "x" }, (r, p) => { near(pixel(p[0].buf, 3, 3)[0], 128, 2, "white photo at half dark"); }],
+  ["card fonts differ (Tinos)", "quote-card-maker", [], { font: "tinos", size: "600x600", title: "Quiet type" }, (r, p) => { cardHash.tinos = sha(p[0].buf); }],
+  ["card fonts differ (Arimo)", "quote-card-maker", [], { font: "arimo", size: "600x600", title: "Quiet type" }, (r, p) => { must(cardHash.tinos && sha(p[0].buf) !== cardHash.tinos, "Tinos and Arimo drew the same picture: the font didn't load"); }],
+  ["card 2x as JPG", "quote-card-maker", [], { size: "500x400", scale: "2", fmt: "jpeg" }, (r, p) => must(p[0].w === 1000 && p[0].h === 800 && p[0].codec === "mjpeg" && r.files[0].name === "post-500x400@2x.jpg", `${dims(p)} ${r.files[0].name}`)],
+  ["og image 2x says its size", "og-image-generator", [], { scale: "2" }, (r, p) => must(p[0].w === 2400 && /og:image:width" content="2400"/.test(r.text), `${dims(p)} ${r.text}`)],
+  ["og image logo top left", "og-image-generator", [], { logo: dataUrl("icon-b.png"), lpos: "tl" }, (r, p) => { const c = pixel(p[0].buf, 85, 85); must(c[2] > 240 && c[0] < 20, `logo ${c}`); }],
   ["exif PNG only location", "exif-remover", ["camera.png"], { what: "gps" }, (r, p) => { const x = exifOf(p[0].buf, "png"); must(!x.gps.length && x.ifd0.includes(0x010f), JSON.stringify(x)); }],
   ["exif WebP only dates + people", "exif-remover", ["camera.webp"], { what: "pick", x_gps: false, x_camera: false, x_dates: true, x_people: true, x_software: false, x_thumb: false }, (r, p) => { const x = exifOf(p[0].buf, "webp"); must(!x.ifd0.includes(0x013b) && !x.exif.includes(0x9003) && x.ifd0.includes(0x010f) && x.gps.length === 4, JSON.stringify(x)); }],
   // Placeholder: as before, presets, several sizes, looks, SVG data URI.

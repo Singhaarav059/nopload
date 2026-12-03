@@ -1,6 +1,7 @@
 import { type KitTool, type Opt, type Vals, fmt, sel, tog, nm, rg, tx, ta, col, bytes, num, own } from "./types";
 import { canvas, ctx, decode, resample, encode, rename, roundRect, wrap, extOf, type Cv, type Fmt } from "./lib/img";
 import { encFrom, imgFmt } from "./fmtopts";
+import { CARD_FONTS, cardFont, hasBold } from "./lib/fonts";
 import { qrSvg } from "./lib/qr";
 import { FANCY } from "./text";
 
@@ -104,23 +105,69 @@ function splitThread(text: string, limit: number, number: boolean, style: string
   return posts.map((p, i) => (number ? (style === "slash" ? `${p} ${i + 1}/${posts.length}` : style === "emoji" ? `${p} 🧵${i + 1}` : `${i + 1}. ${p}`) : p));
 }
 
-function card(o: Vals, w: number, h: number) {
+// A card: background (theme, own colours or a photo), big text, a second line, a handle and a logo.
+// With the defaults it draws exactly as it did before these options existed.
+async function card(o: Vals, w: number, h: number) {
   const c = canvas(w, h), g = ctx(c);
-  const theme = { sunrise: ["#ff9a8b", "#ff6a88"], ocean: ["#2193b0", "#6dd5ed"], grape: ["#5b247a", "#1bcedf"], forest: ["#134e5e", "#71b280"], night: ["#0f172a", "#334155"], paper: ["#fdfbf7", "#f1ece1"] }[String(o.theme) as "ocean"];
-  const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, theme[0]); gr.addColorStop(1, theme[1]); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  const dark = o.theme === "paper", ink = dark ? "#1c1917" : "#ffffff", m = w * 0.08;
-  let fs = Math.min(w, h) * 0.085; g.font = `800 ${fs}px ${FONT}`;
-  let ls = wrap(g, String(o.title), w - 2 * m);
-  while (ls.length * fs * 1.15 > h * 0.55 && fs > 14) { fs *= 0.9; g.font = `800 ${fs}px ${FONT}`; ls = wrap(g, String(o.title), w - 2 * m); }
-  const sub = String(o.sub ?? ""), sfs = fs * 0.42, total = ls.length * fs * 1.15 + (sub ? sfs * 2.2 : 0);
+  const theme = { sunrise: ["#ff9a8b", "#ff6a88"], ocean: ["#2193b0", "#6dd5ed"], grape: ["#5b247a", "#1bcedf"], forest: ["#134e5e", "#71b280"], night: ["#0f172a", "#334155"], paper: ["#fdfbf7", "#f1ece1"] }[String(o.theme) as "ocean"] ?? ["#2193b0", "#6dd5ed"];
+  const bk = String(o.bgk || "theme"), lum = (hex: string) => { const n = parseInt(hex.replace("#", "").padEnd(6, "0").slice(0, 6), 16); return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; };
+  let dark = o.theme === "paper";
+  if (bk === "photo" && o.photo) {
+    const img = await decode(await (await fetch(String(o.photo))).blob()), k = Math.max(w / img.width, h / img.height);
+    g.drawImage(resample(img, img.width * k, img.height * k), (w - img.width * k) / 2, (h - img.height * k) / 2);
+    g.fillStyle = `rgb(0 0 0 / ${num(o.dim, 0.45)})`; g.fillRect(0, 0, w, h); dark = false;
+  } else {
+    const [a, b] = bk === "colors" ? [String(o.c1 || "#111827"), String(o.c2 || "#4f46e5")] : theme, dir = bk === "colors" ? String(o.dir || "diag") : "diag";
+    if (dir === "solid") g.fillStyle = a;
+    else { const gr = dir === "v" ? g.createLinearGradient(0, 0, 0, h) : dir === "h" ? g.createLinearGradient(0, 0, w, 0) : g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; }
+    g.fillRect(0, 0, w, h);
+    if (bk === "colors") dark = (lum(a) + (dir === "solid" ? lum(a) : lum(b))) / 2 > 0.6;
+  }
+  const ink = o.inkk === "own" ? String(o.ink || "#ffffff") : dark ? "#1c1917" : "#ffffff", m = w * 0.08;
+  const title = String(o.title ?? ""), sub = String(o.sub ?? ""), handle = String(o.handle ?? "");
+  const fk = String(o.font || "system"), wt = o.weight === "regular" || !hasBold(fk) ? 400 : 800, ff = await cardFont(fk, title + sub + handle, wt), sw = hasBold(fk) ? 500 : 400;
+  let fs = Math.min(w, h) * 0.085 * (num(o.tsize, 100) / 100); g.font = `${wt} ${fs}px ${ff}`;
+  let ls = wrap(g, title, w - 2 * m);
+  while ((ls.length * fs * 1.15 > h * 0.55 || ls.some((l) => g.measureText(l).width > w - 2 * m)) && fs > 14) { fs *= 0.9; g.font = `${wt} ${fs}px ${ff}`; ls = wrap(g, title, w - 2 * m); }
+  const sfs = fs * 0.42, total = ls.length * fs * 1.15 + (sub ? sfs * 2.2 : 0);
   let y = (h - total) / 2;
   g.fillStyle = ink; g.textBaseline = "top"; g.textAlign = o.align === "left" ? "left" : "center";
   const x = o.align === "left" ? m : w / 2;
   for (const l of ls) { g.fillText(l, x, y); y += fs * 1.15; }
-  if (sub) { g.font = `500 ${sfs}px ${FONT}`; g.globalAlpha = 0.85; g.fillText(sub, x, y + sfs * 0.8); g.globalAlpha = 1; }
-  if (String(o.handle ?? "")) { const hf = Math.min(w, h) * 0.032; g.font = `600 ${hf}px ${FONT}`; g.textAlign = "left"; g.globalAlpha = 0.9; roundRect(g, m - hf * 0.6, h - m - hf * 1.1, g.measureText(String(o.handle)).width + hf * 1.2, hf * 1.9, hf); g.fillStyle = dark ? "rgb(0 0 0 / .08)" : "rgb(255 255 255 / .18)"; g.fill(); g.fillStyle = ink; g.fillText(String(o.handle), m, h - m - hf * 0.65); g.globalAlpha = 1; }
+  if (sub) { g.font = `${sw} ${sfs}px ${ff}`; g.globalAlpha = 0.85; g.fillText(sub, x, y + sfs * 0.8); g.globalAlpha = 1; }
+  if (handle) { const hf = Math.min(w, h) * 0.032; g.font = `600 ${hf}px ${FONT}`; g.textAlign = "left"; g.globalAlpha = 0.9; roundRect(g, m - hf * 0.6, h - m - hf * 1.1, g.measureText(handle).width + hf * 1.2, hf * 1.9, hf); g.fillStyle = dark ? "rgb(0 0 0 / .08)" : "rgb(255 255 255 / .18)"; g.fill(); g.fillStyle = ink; g.fillText(handle, m, h - m - hf * 0.65); g.globalAlpha = 1; }
+  if (o.logo) {
+    // The logo fits a box an eighth of the shorter side, in the corner asked for.
+    const lg = await decode(await (await fetch(String(o.logo))).blob()), box = Math.min(w, h) * (num(o.lsize, 12) / 100), k = Math.min(box / lg.width, box / lg.height), lw = lg.width * k, lh = lg.height * k, p = String(o.lpos || "tr");
+    const lx = p.endsWith("l") ? m * 0.6 : p === "tc" ? (w - lw) / 2 : w - m * 0.6 - lw, ly = p.startsWith("b") ? h - m * 0.6 - lh : m * 0.6;
+    g.drawImage(resample(lg, lw, lh), lx, ly);
+  }
   return c;
 }
+// The options every card maker shares, after its own text options.
+const cardLook = (theme = "ocean"): Opt[] => [
+  { ...sel("bgk", "Background", [["theme", "A theme"], ["colors", "My colours"], ["photo", "A photo"]]), group: "Background" },
+  { ...sel("theme", "Theme", THEMES, theme), when: { key: "bgk", is: ["theme"] } },
+  { ...col("c1", "Colour", "#111827"), when: { key: "bgk", is: ["colors"] } }, { ...col("c2", "Second colour", "#4f46e5"), when: { key: "bgk", is: ["colors"] } },
+  { ...sel("dir", "Blend", [["diag", "Diagonal"], ["v", "Top to bottom"], ["h", "Left to right"], ["solid", "No blend (first colour)"]]), when: { key: "bgk", is: ["colors"] } },
+  { key: "photo", label: "Photo", type: "image", default: "", maxBytes: 12 * 1024 * 1024, when: { key: "bgk", is: ["photo"] } },
+  { ...rg("dim", "Darken the photo", 0.45, 0, 0.9, 0.05), when: { key: "bgk", is: ["photo"] }, help: "So white text stays readable." },
+  { ...sel("font", "Font", CARD_FONTS), group: "Text" },
+  sel("weight", "Weight", [["bold", "Bold"], ["regular", "Regular"]]),
+  { ...rg("tsize", "Text size", 100, 50, 160, 1, "%"), help: "The text still shrinks to fit when it's long." },
+  sel("inkk", "Text colour", [["auto", "Automatic (dark or white)"], ["own", "My colour"]]), { ...col("ink", "Colour", "#ffffff"), when: { key: "inkk", is: ["own"] } },
+  { key: "logo", label: "Logo (PNG or JPG)", type: "image", default: "", maxBytes: 4 * 1024 * 1024, group: "Logo" },
+  sel("lpos", "Logo place", [["tr", "Top right"], ["tl", "Top left"], ["tc", "Top centre"], ["br", "Bottom right"], ["bl", "Bottom left"]]),
+  { ...rg("lsize", "Logo size", 12, 4, 40, 1, "%"), help: "Of the card's shorter side." },
+  { ...sel("scale", "Pixels", [["1", "1× (the size above)"], ["2", "2× (sharper on high-density screens)"], ["3", "3×"]]), group: "Export" },
+  ...imgFmt("Save as", "png"),
+];
+// Draws at the asked scale and encodes in the chosen format.
+async function cardOut(o: Vals, w: number, h: number) {
+  const k = Math.max(1, Math.min(3, Math.round(num(o.scale, 1)))), c = await card(o, w * k, h * k), f = (o.fmt as Fmt) || "png";
+  return { blob: await encode(c, f, num(o.q, 0.92), true, encFrom(o)), w: w * k, h: h * k, ext: extOf(f) };
+}
+
 const THEMES: [string, string][] = [["ocean", "Ocean"], ["sunrise", "Sunrise"], ["grape", "Grape"], ["forest", "Forest"], ["night", "Night"], ["paper", "Paper"]];
 
 const toUnicode = (s: string, bullets = true) => (bullets ? s : s.replace(/^([-*]) /gm, "\u0000$1 "))
@@ -201,14 +248,14 @@ const re = /(\p{Emoji_Presentation}|\p{Extended_Pictographic}️|\p{Emoji_Modifi
     return { stats: [["Engagement per post", fmt(e, 0)], ["Rate by followers", `${fmt(byF, 2)}%`], ["Rate by reach", +o.reach ? `${fmt((e / +o.reach) * 100, 2)}%` : "—"], ["Rough verdict", byF >= 6 ? "Excellent" : byF >= 3 ? "Good" : byF >= 1 ? "Average" : "Low"]], note: "Typical rates: Instagram 1–3%, TikTok 3–9%, LinkedIn 1–4%, X under 1%." };
   } }),
   {
-    slug: "quote-card-maker", family: "social", name: "Quote and Post Card Maker", desc: "Text-only posts as images: quotes, announcements, tips", featured: true, input: "none", live: true,
-    opts: [ta("title", "Text", "Your files never leave your device.", 3), tx("sub", "Second line", "— Nopload"), tx("handle", "Handle", "@nopload"), sel("theme", "Theme", THEMES), sel("align", "Align", [["center", "Centre"], ["left", "Left"]]), own(sel("size", "Size", ALL.map((a) => [a[0], a[1]] as [string, string])), { kind: "text", placeholder: "W x H in px, like 1080x1350", default: "1200x1500" })],
-    run: async ({ o }) => { const [w, h] = sizeOf(String(o.size)); return { image: await encode(card(o, w, h), "png"), name: `post-${w}x${h}.png` }; },
+    slug: "quote-card-maker", family: "social", name: "Quote and Post Card Maker", desc: "Quotes, announcements and tips as post images, on a theme, your colours or a photo, with your font and logo", featured: true, input: "none", live: true,
+    opts: [ta("title", "Text", "Your files never leave your device.", 3), tx("sub", "Second line", "— Nopload"), tx("handle", "Handle", "@nopload"), sel("align", "Align", [["center", "Centre"], ["left", "Left"]]), own(sel("size", "Size", ALL.map((a) => [a[0], a[1]] as [string, string])), { kind: "text", placeholder: "W x H in px, like 1080x1350", default: "1200x1500" }), ...cardLook()],
+    run: async ({ o }) => { const [w, h] = sizeOf(String(o.size)), r = await cardOut(o, w, h); return { image: r.blob, name: `post-${w}x${h}${r.w !== w ? `@${r.w / w}x` : ""}.${r.ext}`, note: `${r.w} × ${r.h} px` }; },
   },
   {
-    slug: "og-image-generator", family: "social", name: "Open Graph Image Generator", desc: "1200×630 link preview images for websites and blog posts", input: "none", live: true,
-    opts: [ta("title", "Title", "How to compress a PDF without uploading it", 2), tx("sub", "Subtitle", "nopload.com/blog"), tx("handle", "Site", "Nopload"), sel("theme", "Theme", THEMES, "night"), sel("align", "Align", [["left", "Left"], ["center", "Centre"]])],
-    run: async ({ o }) => ({ parts: [{ image: await encode(card(o, 1200, 630), "png"), name: "og-image.png" }, { text: `<meta property="og:image" content="https://example.com/og-image.png">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta name="twitter:card" content="summary_large_image">`, lang: "html" }] }),
+    slug: "og-image-generator", family: "social", name: "Open Graph Image Generator", desc: "1200×630 link preview images for websites and blog posts, with your colours or photo, font and logo, at 1× or 2×", input: "none", live: true,
+    opts: [ta("title", "Title", "How to compress a PDF without uploading it", 2), tx("sub", "Subtitle", "nopload.com/blog"), tx("handle", "Site", "Nopload"), sel("align", "Align", [["left", "Left"], ["center", "Centre"]]), ...cardLook("night")],
+    run: async ({ o }) => { const r = await cardOut(o, 1200, 630), name = `og-image.${r.ext}`; return { parts: [{ image: r.blob, name, note: `${r.w} × ${r.h} px` }, { text: `<meta property="og:image" content="https://example.com/${name}">\n<meta property="og:image:width" content="${r.w}">\n<meta property="og:image:height" content="${r.h}">\n<meta name="twitter:card" content="summary_large_image">`, lang: "html" }] }; },
   },
   {
     slug: "youtube-thumbnail-maker", family: "social", name: "YouTube Thumbnail Maker", desc: "Bold-text 1280×720 thumbnails from your own frame or photo", input: "file", accept: "image/*,.heic", live: true,
