@@ -19,8 +19,9 @@ import { defaultFiles } from "./lib/kitplan.mjs";
 import { kitForNode } from "./lib/bundle.mjs";
 
 // Defaults that can't run by design: a password to type, a sample that is broken
-// on purpose to show the validator, a start time past the 2-second test clip.
-const NEEDS_INPUT = /^(encrypt-file|encrypt-text|decrypt-text|xml-validator|json-validator|ringtone-maker)$/;
+// on purpose to show the validator, a start time past the 2-second test clip,
+// an empty paste box, an image given to a text tool.
+const NEEDS_INPUT = /^(encrypt-file|encrypt-text|decrypt-text|xml-validator|json-validator|ringtone-maker|base64-to-file|text-encoding-converter)$/;
 const only = arg("only") ? new RegExp(arg("only")) : null;
 await makeFixtures();
 const server = await ensureServer();
