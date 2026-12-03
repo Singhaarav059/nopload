@@ -31,7 +31,7 @@ Verdicts: **works**, **works with issues** (works, with an open issue in section
 | Protect, unlock, sanitize, attachments, PAdES verify, compare | Passwords and permissions; signatures valid, tampered and unsigned; compare text and pixels | Correct verdicts; compare highlights the changes | works | pdf-deep; `test:protect`, `test:pades`, `test:compare`, e2e `pades`, `compare` |
 | Chaining, recipes, batch, cancel, resume | "Continue with" across tools; saved recipes; many files; cancel mid-job; reopening a session | Output carries over; cancel stops work (CPU drops); session restores | works | pdf-deep chaining; `test:recipe`, `test:batch`, e2e `workflows`, `cancel`, `session` |
 
-### Kit (597 tools)
+### Kit (596 tools)
 
 | Feature | What was tested | Behaviour | Verdict | Evidence |
 |---|---|---|---|---|
@@ -45,7 +45,7 @@ Verdicts: **works**, **works with issues** (works, with an open issue in section
 
 | Feature | What was tested | Behaviour | Verdict | Evidence |
 |---|---|---|---|---|
-| Drop anything | PDF, image, Office, audio, text files dropped on the home page; file carried into the chosen tool | Offers the right tools; the file arrives | works | kit-custom |
+| Drop anything (the home page desk) | PDF, image, Office, audio, text and unknown files dropped on the desk; file carried into the chosen main or kit tool | Offers the right tools, kit ones too; the file arrives | works | kit-custom |
 | Favourites | Star, reload, unstar, order | Kept in this browser | works | kit-custom |
 | Search | Synonyms, word order, plurals, kit and PDF tools | Finds "combine pdf", "shrink image", "mp3 cut" | works | kit-search, kit-custom |
 
@@ -61,7 +61,7 @@ Verdicts: **works**, **works with issues** (works, with an open issue in section
 | 375 px layouts, dark mode | Every language's home and tool page; kit pages | No sideways scroll; dark everywhere | works | site |
 | Performance | First load bytes and timings | Within budget | works | site |
 | SEO, sitemap | Titles, descriptions, canonicals, hreflang, sitemap, robots | Complete; some translated titles and descriptions run long | works with issues | site, `test:seo` |
-| 404 pages | Unknown slugs and deep paths, per language, both builds | Localized 404; server build streams 200 for unknown slugs | works with issues | site, site-server |
+| 404 pages | Unknown slugs and deep paths, per language, both builds | Localized 404 with status 404 and noindex, the first time too | works | site, site-server, `test:server-routes` |
 
 ## 3. Bugs
 
@@ -119,7 +119,7 @@ Each fix has a regression test, named in the Evidence column.
 
 | Severity | Fix | Where | Evidence |
 |---|---|---|---|
-| major | Server build: an address with no page (`/en/no-such-tool`, `/de/nope`) answered 200 the first time anyone asked for it, a soft 404 that search engines may index. Partial Prefetching streams the route's fallback shell before the page can call `notFound()`, and the status is sent with the first chunk. Only the cached repeat got a 404. Kit pages also rendered under every language on the server (`/de/json-formatter`), though they live under /en only, as in the static build. The proxy now sends any address with no page to a prerendered `/{lang}/404`, which answers 404 at once with the localized page, in the right language and direction, marked noindex. |  `src/proxy.server.ts`, `src/lib/pages.ts` (pageOf and hasPage, shared with `src/app/[lang]/[slug]/page.tsx`), `src/app/[lang]/404/page.server.tsx` | `test:server-routes` "an address with no page answers 404 the first time"; site-server "404 pages per language" |
+| major | Server build: an address with no page (`/en/no-such-tool`, `/de/nope`) answered 200 the first time anyone asked for it, a soft 404 that search engines may index. Partial Prefetching streams the route's fallback shell before the page can call `notFound()`, and the status is sent with the first chunk. Only the cached repeat got a 404. Kit pages also rendered under every language on the server (`/de/json-formatter`), though they live under /en only, as in the static build. A path deeper than a tool page (`/de/pdf-zusammenfuegen/x/y`) showed Next's bare English 404. The proxy now sends any address with no page, deep ones included, to a prerendered `/{lang}/404`, which answers 404 at once with the localized page, in the right language and direction, marked noindex. |  `src/proxy.server.ts`, `src/lib/pages.ts` (pageOf and hasPage, shared with `src/app/[lang]/[slug]/page.tsx`), `src/app/[lang]/404/page.server.tsx` | `test:server-routes` "an address with no page answers 404 the first time"; site-server "404 pages per language" |
 | major | Homepage search matched the whole query as one phrase: "pdf merge", "combine pdf", "shrink pdf" and "reduce pdf size" found nothing. In the kit, "shrink image" and "mp3 cut" found nothing. Both searches now match every word in any order, with English synonyms, plurals and filler words handled. | `src/lib/kit/search.ts`, `src/components/ToolGrid.tsx:44`, `src/components/kit/KitSearch.tsx` | `node tests/qa/kit-search.mjs` |
 | minor | Scroll-driven reveals faded text by scroll position, so a heading resting just above the fold (for example `#how-title` on /ar at 1440 × 900) stayed half-transparent and blurred, below WCAG contrast, until the page was scrolled. Reveals now slide without fading. | `src/app/globals.css` (.reveal) | site "axe WCAG 2.1 AA", now run with motion on |
 | major | Offline, Add watermark, Add page numbers and Header and footer failed after one visit with "Failed to load chunk" (a regression from the merged live preview). Turbopack defined the loader for `edit.ts` once per `import()` site under one module id, each with its own chunks; an offline reload could pick a chunk the warm-up never fetched. The preview now loads `edit.ts` through `run.ts`, the run and the warm-up share one `import()` of `run.ts`, and `run.ts` imports each engine through one `import()`. | `src/components/workspace/Workspace.tsx`, `StampPreview.tsx`, `src/lib/pdf/run.ts`, `src/lib/offline.ts` | e2e `offline` "watermark opens an owner-password file offline" (Chromium, WebKit) |
@@ -149,12 +149,10 @@ Nothing open is a blocker or major. These are what's left, with why each stays o
 
 | # | Severity | Issue | Repro | Expected | Actual | Where |
 |---|---|---|---|---|---|---|
-| 1 | minor | Server build: an unknown tool slug answers 200, not 404 | `curl -I http://localhost:3300/en/no-such-tool` on `next start` | 404 status | The localized 404 page, but with status 200. Next streams the response before `notFound()` runs (framework behaviour; the static build's host serves 404.html with 404) | `src/app/[lang]/[slug]/page.tsx:125` |
-| 2 | minor | Server build: a path deeper than a tool page shows Next's bare English 404 | `curl http://localhost:3300/de/pdf-zusammenfuegen/x/y` on `next start` | The 404 page in German, inside the site's layout | "This page could not be found" in English (status 404). A catch-all route fixed this earlier in this pass, but after `main` was merged the layout's client components read the URL outside `<Suspense>`, which made that route fail the server build, so it was removed. Wrapping those components (`Header.tsx:41`, `ExtensionHandoff.tsx:13`) in `<Suspense>` would allow it again. | `src/components/Header.tsx:41` |
-| 3 | minor | Offline, a page not visited before isn't available | Visit `/en/json-formatter`, go offline, open `/en/merge-pdf` | That tool | A redirect to the home page in that language, by design (pages are cached as they are visited; tool code is fetched by a one-visit warm-up) | `public/sw.js:258` |
-| 4 | minor | Code 128, Data Matrix and other non-shop barcodes need `BarcodeDetector` | Scan a Code 128 label in Firefox or Safari | Read | The screen says this browser reads QR and shop barcodes only | `src/components/kit/custom/QrScanner.tsx` |
-| 5 | cosmetic | 96 translated titles and 288 descriptions run past the usual 60 / 160 characters | `/fr/fusionner-pdf` title is 89 characters; `/de` description 185 | Shown in full in search results | Search engines cut them off | `src/lib/i18n/dict/*.ts` (title and description strings) |
-| 6 | cosmetic | The kit's 597 tools are in English on every language's pages | Open `/de/word-counter` | German | English, marked `lang="en"` so screen readers read it right | `src/lib/kit/*` |
+| 1 | minor | Offline, a page not visited before isn't available | Visit `/en/json-formatter`, go offline, open `/en/merge-pdf` | That tool | A redirect to the home page in that language, by design (pages are cached as they are visited; tool code is fetched by a one-visit warm-up) | `public/sw.js:258` |
+| 2 | minor | Code 128, Data Matrix and other non-shop barcodes need `BarcodeDetector` | Scan a Code 128 label in Firefox or Safari | Read | The screen says this browser reads QR and shop barcodes only | `src/components/kit/custom/QrScanner.tsx` |
+| 3 | cosmetic | 96 translated titles and 288 descriptions run past the usual 60 / 160 characters | `/fr/fusionner-pdf` title is 89 characters; `/de` description 185 | Shown in full in search results | Search engines cut them off | `src/lib/i18n/dict/*.ts` (title and description strings) |
+| 4 | cosmetic | The kit's 596 tools are in English, under /en only | From `/de`, open a kit tool from the desk or the directory | German | The English page at `/en/…`, its links marked `lang="en"` so screen readers read them right | `src/lib/kit/*` |
 
 **Untestable here, and why**
 
@@ -176,7 +174,7 @@ Ranked within each feature, most useful first.
 - Compare: add an "only changed pages" export, to match iLovePDF's compare.
 - Recipes: ship 3–5 ready-made recipes, such as "Scan to searchable PDF/A", "Job application bundle" and "Email-ready (under 5 MB)". They would show off chaining, and PDF24 has a similar feature.
 
-**Kit (597 tools)**
+**Kit (596 tools)**
 - Translate the kit's tool names, descriptions and option labels. It is the biggest remaining difference from the PDF side (gap 4). Each tool has short strings, so they could go through the existing dictionary pipeline.
 - Show each tool's known-answer example (the oracle inputs in `tests/qa/kit-oracles.mjs`) as a "Try an example" button. Users get a working demo, and the tests stay tied to the UI.
 - Image tools: keep the original format and metadata choice visible ("Keep EXIF", "Keep ICC") on every converter, not only EXIF remover.
@@ -201,7 +199,7 @@ Checked on 2026-12-03 against each competitor's own website. The family-by-famil
 
 | | Nopload | Jellykit | iLovePDF | Smallpdf | PDF24 | Stirling-PDF | TinyWow |
 |---|---|---|---|---|---|---|---|
-| Tools | 51 PDF + 597 kit | 546 (61 PDF) | about 33 | 30–40 | about 125 | 50–100 | 200+ |
+| Tools | 53 PDF + 596 kit | 546 (61 PDF) | about 33 | 30–40 | about 125 | 50–100 | 200+ |
 | Where files go | Stay in the browser | Stay in the browser | Uploaded | Uploaded | Uploaded (Creator app is local) | Your own server or their cloud | Uploaded |
 | Free limits | None besides the device | None stated | Caps on file size and file count | Daily task limit | None (ads) | Credits for automation | Ads and CAPTCHAs |
 | UI languages | 32, with RTL | English | 26 | 24 | 43 | 40+ | Unverified |
@@ -237,7 +235,7 @@ Checked on 2026-12-03 against each competitor's own website. The family-by-famil
 1. **No "request a signature".** iLovePDF and Smallpdf let you send a document for others to sign.
 2. **No API, CLI or automation integrations.** Stirling has REST and MCP; iLovePDF has iLoveAPI and Zapier.
 3. **No app-store or desktop presence.** iLovePDF, Smallpdf, PDF24 and Stirling all have native apps.
-4. **The kit is English only.** The PDF side has 32 languages, but the 597 kit tools don't.
+4. **The kit is English only.** The PDF side has 32 languages, but the 596 kit tools don't.
 5. **Fewer UI languages than PDF24 (43) and Stirling (40+).**
 6. **No ready-made recipe bundles.** PDF24 has packs such as a job-application bundle.
 7. **Memory limits are not published.** Competitors state their size caps. Nopload depends on the device and gives no warning before a very large job.

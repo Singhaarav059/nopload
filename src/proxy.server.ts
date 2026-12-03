@@ -19,10 +19,12 @@ export function proxy(request: NextRequest) {
       url.pathname = moved;
       return NextResponse.redirect(url, 301);
     }
-    // An address with no page: 404 now. Left to the page, the fallback shell
-    // would already have streamed with 200 by the time it found out.
+    // An address with no page: 404 now, in its language. Left to the page,
+    // the fallback shell would already have streamed with 200 by the time it
+    // found out; and nothing lives deeper than /{lang}/{slug}, where Next
+    // would show its bare English 404.
     const [, , slug, ...rest] = pathname.split("/");
-    if (slug && !rest.length && !ROUTES.has(slug) && !hasPage(first, slug)) {
+    if (slug && (rest.some(Boolean) || (!ROUTES.has(slug) && !hasPage(first, slug)))) {
       const url = request.nextUrl.clone();
       url.pathname = `/${first}/404`;
       return NextResponse.rewrite(url, { status: 404 });

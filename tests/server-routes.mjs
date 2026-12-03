@@ -75,13 +75,16 @@ const post = (path, body, { headers = site(), cookie, type = "application/json",
   });
 
 try {
-  await test("an address with no page answers 404 the first time it's asked for", async () => {
+  await test("an address with no page answers 404 the first time, with the site's own page", async () => {
     // Fresh each run: a streamed first render would have sent 200 (a soft 404).
     const fresh = `no-such-page-${Date.now()}`;
-    for (const path of [`/en/${fresh}`, `/de/${fresh}`, `/ar/${fresh}`, "/de/json-formatter"]) {
+    for (const path of [`/en/${fresh}`, `/de/${fresh}`, `/ar/${fresh}`, "/de/json-formatter", "/de/pdf-zusammenfuegen/x/y", `/en/merge-pdf/${fresh}`]) {
       const res = await fetch(BASE + path, { redirect: "manual" });
       eq(res.status, 404, path);
-      ok(/noindex/.test(await res.text()), `${path}: noindex`);
+      const html = await res.text();
+      ok(/noindex/.test(html), `${path}: noindex`);
+      // The site's own 404 in the address's language, not Next's bare English one.
+      ok(!/<title>404: This page could not be found/.test(html), `${path}: Next's bare 404`);
     }
     for (const path of ["/en/merge-pdf", "/fr/fusionner-pdf", "/en/json-formatter", "/en/developer-tools", "/en/privacy", "/en/contact", "/de/open", "/en/workflows"]) {
       eq((await fetch(BASE + path, { redirect: "manual" })).status, 200, path);
