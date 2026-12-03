@@ -296,14 +296,7 @@ export const MEDIA_TOOLS: KitTool[] = [
     progress(1);
     return { image: blob, name: `${base(files[0].name)}.gif`, note: `${n} frames · ${w}×${h} · ${bytes(blob.size)}` };
   } }),
-  me({ slug: "video-frame-extractor", name: "Video to Images", desc: "Save frames from a video as JPG or PNG: every N seconds or a set number", keywords: "video screenshots frames", accept: VIDEO, live: false, opts: [sel("mode", "Take", [["every", "Every N seconds"], ["count", "A number of frames, evenly"]]), { ...rg("every", "Every", 1, 0.1, 60, 0.1, "s"), when: { key: "mode", is: ["every"] } }, { ...nm("count", "Frames", 12, 1, 500), when: { key: "mode", is: ["count"] } }, nm("w", "Width (0 = original)", 0, 0, 3840, 1, "px"), sel("fmt", "Format", [["jpeg", "JPG"], ["png", "PNG"], ["webp", "WebP"]])], run: async ({ files, o, progress }) => {
-    const { v, url } = await videoEl(files[0]); const dur = v.duration, vw = v.videoWidth; URL.revokeObjectURL(url);
-    const times = o.mode === "every" ? Array.from({ length: Math.min(500, Math.floor(dur / +o.every) + 1) }, (_, i) => i * +o.every) : Array.from({ length: +o.count }, (_, i) => ((i + 0.5) * dur) / +o.count);
-    const { out, w, h } = await frames(files[0], times, +o.w || vw, progress);
-    const c = new OffscreenCanvas(w, h), g = c.getContext("2d")!, res = [];
-    for (let i = 0; i < out.length; i++) { g.putImageData(out[i], 0, 0); res.push({ name: `${base(files[0].name)}-${fmtTime(times[i]).replace(/[:.]/g, "-")}.${o.fmt === "jpeg" ? "jpg" : o.fmt}`, blob: await c.convertToBlob({ type: `image/${o.fmt}`, quality: 0.92 }) }); }
-    return { files: res, zip: "frames.zip" };
-  } }),
+  me({ slug: "video-frame-extractor", name: "Video to Images", desc: "Save frames from a video as JPG, PNG, WebP, AVIF and more: scrub and grab, every N seconds or frames, keyframes, scene changes or chosen times, then pick which to keep", keywords: "video screenshots frames extract stills", accept: VIDEO, custom: "vframes" }),
   me({ slug: "video-thumbnail", name: "Video Thumbnail Grabber", desc: "A full-size still from any moment of a video, as JPG, PNG or WebP", accept: VIDEO, opts: [tx("at", "Time (m:ss, or 50% for the middle)", "0:01"), own(sel("w", "Width", [["0", "Full size"], ["1920", "1920 px"], ["1280", "1280 px (YouTube thumbnail)"], ["640", "640 px"]]), { kind: "number", min: 16, max: 7680, unit: "px", default: "1080" }), sel("fmt", "Format", [["jpeg", "JPG"], ["png", "PNG (lossless)"], ["webp", "WebP"]]), { ...rg("q", "Quality", 92, 40, 100, 1, "%"), when: { key: "fmt", is: ["jpeg", "webp"] } }], run: async ({ files, o, progress }) => {
     const { v, url } = await videoEl(files[0]); const vw = v.videoWidth, dur = v.duration; URL.revokeObjectURL(url);
     const at = /%$/.test(String(o.at).trim()) ? (parseFloat(String(o.at)) / 100) * dur : parseTime(String(o.at));

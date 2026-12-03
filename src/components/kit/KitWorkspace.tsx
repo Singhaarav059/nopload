@@ -36,6 +36,7 @@ const CUSTOM: Record<string, React.LazyExoticComponent<React.ComponentType<{ too
   pomodoro: lazy(() => import("./custom/Timers").then((m) => ({ default: m.Pomodoro }))),
   metronome: lazy(() => import("./custom/Timers").then((m) => ({ default: m.Metronome }))),
   recorder: lazy(() => import("./custom/Recorder")),
+  vframes: lazy(() => import("./custom/VideoFrames")),
   playground: lazy(() => import("./custom/Playground")),
   csv: lazy(() => import("./custom/CsvStudio")),
   photo: lazy(() => import("./custom/PhotoEditor")),

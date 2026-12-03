@@ -7,6 +7,10 @@
 // and phone width (360 × 700). Pictures are drawn in the page, so the shared
 // fixtures are never touched. Downloads are caught in the page (anchor clicks),
 // never saved to disk. Results: tests/qa/.results/gallery-<browser>.json.
+import { execFileSync } from "node:child_process";
+import { readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { arg, base, engines, ensureServer, launch, must, recorder } from "./lib/common.mjs";
 
 const only = arg("only") ? new RegExp(arg("only")) : null;
@@ -105,6 +109,59 @@ async function pdfToJpg(page) {
   return `ZIP ${z.names[0]}`;
 }
 
+// A 10-second clip: a moving test card for 6 s, then 2 s of red and 2 s of blue
+// (cuts at 6 s and 8 s), a keyframe every second. Made with ffmpeg once.
+let clip;
+function scenesClip() {
+  if (clip) return clip;
+  const out = join(tmpdir(), `qa-scenes-${process.pid}.mp4`);
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=6", "-f", "lavfi", "-i", "color=c=red:size=640x360:rate=30:duration=2", "-f", "lavfi", "-i", "color=c=blue:size=640x360:rate=30:duration=2",
+    "-filter_complex", "[0][1][2]concat=n=3:v=1:a=0,format=yuv420p", "-c:v", "libx264", "-g", "30", "-movflags", "+faststart", out]);
+  clip = readFileSync(out);
+  rmSync(out);
+  return clip;
+}
+
+// Video to Images: scene changes find the two cuts, keyframes are the file's
+// own, skipping repeats drops the still parts, and what's ticked is what's zipped.
+async function videoFrames(page) {
+  await page.goto(`${base}/en/video-frame-extractor`, { waitUntil: "load" });
+  await page.locator('input[type="file"]').first().setInputFiles({ name: "scenes.mp4", mimeType: "video/mp4", buffer: scenesClip() });
+  await page.waitForSelector("[data-vframes-run]", { timeout: 30000 });
+  const mode = page.locator("[data-vframes-mode]");
+  const names = () => page.locator("[data-gallery-item]").evaluateAll((els) => els.map((e) => e.getAttribute("data-gallery-item")));
+  const run = async () => {
+    await page.locator("[data-vframes-run]").click();
+    await page.locator("[data-vframes-run]").waitFor({ timeout: 120000 });
+    await page.waitForSelector("[data-result-gallery]", { timeout: 10000 });
+    return names();
+  };
+  await mode.selectOption("scenes");
+  const sc = await run();
+  must(sc.length === 3 && /00\.000/.test(sc[0]) && /06\.000/.test(sc[1]) && /08\.000/.test(sc[2]), `scenes: ${sc.join(", ")}`);
+  await mode.selectOption("keyframes");
+  const kf = await run();
+  must(kf.length === 10, `keyframes: ${kf.length}`);
+  await mode.selectOption("frames");
+  await page.locator("[data-vframes] aside input[type=number]").fill("1");
+  await page.getByLabel(/^Repeats/).fill("5");
+  const rp = await run();
+  must(rp.length > 60 && rp.length < 200 && /repeats skipped/.test(await count(page)), `repeats: ${rp.length} · ${await count(page)}`);
+  await page.getByLabel(/^Repeats/).fill("0");
+  await mode.selectOption("count");
+  await page.locator("[data-vframes] aside input[type=number]").fill("4");
+  await page.locator("[data-naming] input").first().fill("shot-{n:2}-{w}x{h}");
+  const ct = await run();
+  must(ct.join() === "shot-01-640x360.jpg,shot-02-640x360.jpg,shot-03-640x360.jpg,shot-04-640x360.jpg", `count + names: ${ct.join(", ")}`);
+  await page.locator("[data-gallery-item]").nth(1).locator("[data-gallery-check]").click();
+  await catchSaves(page);
+  await page.locator("[data-gallery-zip]").click();
+  await page.waitForFunction(() => window.__saves.length > 0, null, { timeout: 30000 });
+  const z = await lastZip(page);
+  must(z.names.join() === "shot-01-640x360.jpg,shot-03-640x360.jpg,shot-04-640x360.jpg", `ZIP: ${z.names.join(", ")}`);
+  return `scenes ${sc.length} · keyframes ${kf.length} · repeats-skipped ${rp.length} · ZIP ${z.names.length}`;
+}
+
 // The smallest valid 3-page PDF, with an xref table that has the right offsets.
 function threePagePdf() {
   const objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>"];
@@ -122,6 +179,8 @@ const CASES = [
   ["split-image phone", splitImage, { width: 360, height: 700 }],
   ["pdf-to-jpg desktop", pdfToJpg, { width: 1280, height: 900 }],
   ["pdf-to-jpg phone", pdfToJpg, { width: 360, height: 700 }],
+  ["video-frames desktop", videoFrames, { width: 1280, height: 900 }],
+  ["video-frames phone", videoFrames, { width: 360, height: 700 }],
 ];
 
 for (const engine of engines()) {

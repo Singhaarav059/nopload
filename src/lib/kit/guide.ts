@@ -36,6 +36,7 @@ const CUSTOM_STEPS: Record<string, string[]> = {
   worldclock: ["Add the cities or time zones you need.", "Slide the time to plan a call across zones.", "Your list is kept on this device for next time."],
   metronome: ["Set the tempo, or tap it in.", "Choose the beats per bar, the subdivision and the accent.", "Press Start; change anything while it plays."],
   tts: ["Type or paste your text in any language, or open a .txt file.", "Choose the voice's language and the voice. Text in another language is translated into it first; you can read and edit the translation, or turn translation off.", "Set the speed and pitch, then press Play to listen, or save it as an audio file."],
+  vframes: ["Drop or choose a video. Play or scrub it; step frame by frame with the arrows (or , and .) and press Grab this frame (G) for the one on screen.", "To take many at once, set the part of the video, then how to pick them: every few seconds or frames, a number spread evenly, keyframes, scene changes or a list of times. Choose the format, size and file names, and skip blurry or repeated frames if you like.", "Press Extract frames. Tick the ones to keep in the gallery and download them one by one or as a ZIP."],
   http: ["Enter the address and method, or paste a cURL command.", "Add headers, a body or sign-in details if the API needs them.", "Send it and read the status, headers and body; copy it as code if you like."],
 };
 
@@ -60,7 +61,7 @@ export function kitGuide(tool: KitTool): KitGuide {
   }
 
   // What stays on the device, and whether it reads as plural.
-  const SCREEN: Record<string, [string, boolean]> = { recorder: ["your recordings", true], camera: ["your photos", true], qrscan: ["the camera picture and the codes you scan", true], photo: ["your photos", true], redact: ["your pictures", true], folder: ["your folder", false], csv: ["your data", false], playground: ["your code", false], color: ["your picture", false], slides: ["your PDF", false], keyboard: ["what you type", false] };
+  const SCREEN: Record<string, [string, boolean]> = { recorder: ["your recordings", true], camera: ["your photos", true], qrscan: ["the camera picture and the codes you scan", true], photo: ["your photos", true], redact: ["your pictures", true], folder: ["your folder", false], csv: ["your data", false], playground: ["your code", false], color: ["your picture", false], slides: ["your PDF", false], keyboard: ["what you type", false], vframes: ["your video", false] };
   const [what, many] = (tool.custom && SCREEN[tool.custom]) || (fileIn ? (tool.input === "files" ? ["your files", true] : ["your file", false]) : tool.input === "none" ? ["what you enter", false] : ["your text", false]);
   const privacy = network
     ? `${name} sends the request you build to the address you enter, straight from your browser, and nowhere else. Nopload never sees it, and your history stays on this device.`
@@ -77,6 +78,6 @@ export function kitGuide(tool: KitTool): KitGuide {
   if (fileIn && kinds) faq.push({ q: "Which files does it take?", a: `${kinds[0].toUpperCase()}${kinds.slice(1)}.${tool.input === "files" ? " You can add several at once." : ""} Very large files can be slow on older phones, since your own device does the work.` });
   // A custom screen has its own controls, described in its steps.
   if (opts.length > 1 && !tool.custom) faq.push({ q: "What can I change?", a: `${(tool.opts ?? []).length} settings, including ${opts.slice(0, 6).map(quote).join(", ")}. Every setting has a sensible default, and Reset puts them all back.` });
-  if (!tool.custom || ["timer", "stopwatch", "pomodoro", "worldclock", "metronome", "tts", "qrscan", "camera"].includes(tool.custom)) faq.push({ q: "Does it work on a phone?", a: "Yes, in any current browser on Android, iPhone, iPad and desktop. You can also install Nopload as an app from the browser menu." });
+  if (!tool.custom || ["timer", "stopwatch", "pomodoro", "worldclock", "metronome", "tts", "qrscan", "camera", "vframes"].includes(tool.custom)) faq.push({ q: "Does it work on a phone?", a: "Yes, in any current browser on Android, iPhone, iPad and desktop. You can also install Nopload as an app from the browser menu." });
   return { howTo: `How to use ${name}`, steps, privacy, faq };
 }
