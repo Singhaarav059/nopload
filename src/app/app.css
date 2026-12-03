@@ -412,7 +412,7 @@
 
 /* ---------- Command bar (⌘K) ---------- */
 .cmd-wrap { position: fixed; inset: 0; z-index: 80; display: grid; justify-items: center; align-items: start; padding: max(10vh, calc(env(safe-area-inset-top) + 16px)) 16px 16px; }
-.cmd-scrim { position: absolute; inset: 0; background: rgb(12 9 22 / 0.3); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);animation: app-fade 220ms var(--ease-out) both; cursor: default; }
+.cmd-scrim { position: absolute; inset: 0; background: rgb(10 10 11 / 0.32); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); animation: app-fade 220ms var(--ease-out) both; cursor: default; }
 .cmd {
   position: relative;
   width: min(640px, 100%);
@@ -420,15 +420,16 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 22px;
+  border-radius: 16px;
   border: 1px solid var(--line);
-  background: color-mix(in oklab, var(--surface) 94%, transparent);
+  background: var(--surface);
   -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6);
   box-shadow: var(--shadow-lift);
   animation: cmd-in 340ms var(--ease-spring) both;
 }
 .cmd-field { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
-.cmd-kbd { border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font: 11px var(--font-geist-mono), monospace; color: var(--muted); }
+.cmd-field input:focus-visible { outline: none; }
+.cmd-kbd { border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font: 11px var(--font-mono), ui-monospace, monospace; color: var(--muted); }
 .cmd-list { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 6px 8px 10px; }
 .cmd-group { display: flex; align-items: center; gap: 6px; padding: 10px 10px 4px; font-size: 11.5px; font-weight: 650; color: var(--muted); }
 .cmd-row {
@@ -437,13 +438,13 @@
   gap: 12px;
   min-height: 46px;
   padding: 6px 10px;
-  border-radius: 12px;
-  font-size: 15px;
+  border-radius: 10px;
+  font-size: 14.5px;
   cursor: default;
   animation: cmd-row 300ms var(--ease-out) both;
   animation-delay: calc(min(var(--i), 10) * 18ms);
 }
-.cmd-row[aria-selected="true"] { background: color-mix(in oklab, var(--brand) 13%, transparent); }
+.cmd-row[aria-selected="true"] { background: var(--surface-2); }
 .cmd-foot { border-top: 1px solid var(--line); padding: 8px 16px; font-size: 12px; color: var(--muted); }
 :root[data-form="phone"] .cmd-foot { display: none; }
 @keyframes cmd-in { from { opacity: 0; scale: 0.96; translate: 0 -8px; } }
@@ -890,7 +891,7 @@ html[data-app] .install-pill { display: none; }
 }
 .vw-bar > .vw-btn, .vw-dock > .vw-btn { width: 46px; min-width: 46px; height: 46px; padding: 0; border-radius: 999px; }
 .vw-bar > p { height: 46px; line-height: 46px; padding: 0 18px; border-radius: 999px; }
-.vw-bar > .vw-more { width: auto; padding: 0 16px; background: var(--brand-fill); color: #fff; font-weight: 600; box-shadow: 0 10px 24px -10px color-mix(in oklab, var(--brand) 80%, transparent); }
+.vw-bar > .vw-more { width: auto; padding: 0 16px; background: var(--brand-fill); color: var(--brand-ink); font-weight: 600; box-shadow: 0 10px 24px -10px color-mix(in oklab, var(--brand) 80%, transparent); }
 .vw-bar > .vw-more:hover { background: var(--brand-fill); filter: brightness(1.07); }
 .vw-bar > .vw-more[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 .vw-dock > .vw-sep { display: none; }
@@ -931,7 +932,7 @@ html[data-app] .install-pill { display: none; }
 }
 :root[data-app] .app-tabbar[data-tabbar] .app-tab:active { scale: 0.94; transition-duration: 90ms; }
 :root[data-app] .app-tabbar[data-tabbar] .app-tab[aria-current] {
-  flex-grow: 3.4; gap: 7px; color: #fff; background: var(--brand-fill);
+  flex-grow: 3.4; gap: 7px; color: var(--brand-ink); background: var(--brand-fill);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 8px 18px -8px color-mix(in oklab, var(--brand) 80%, transparent);
 }
 :root[data-app] .app-tabbar[data-tabbar] .app-tab-icon { width: auto; height: auto; background: none; }

@@ -1,9 +1,7 @@
 @import "tailwindcss";
 
-/* Black and orange. A black room (or a warm white one in light), one
-   orange for actions and for the mascot, and a pastel per family of tools, so a colour always means the same kind of job:
-   mint organises, butter optimises, peach converts to PDF, sky converts
-   from it, lilac edits, rose protects. */
+/* Desk: white paper, black ink, one blue for focus. Families no longer carry
+   colours; the --*-tint tokens stay so older parts read as neutral grey. */
 :root {
   --bg: #ffffff;
   --surface: #ffffff;
@@ -28,18 +26,18 @@
   --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.05), 0 24px 48px -24px rgb(0 0 0 / 0.18);
   --radius: 16px;
 
-  --organize-tint: #dcf3e6;
-  --organize-ink: #17704a;
-  --optimize-tint: #d6f0f7;
-  --optimize-ink: #0a6580;
-  --convertTo-tint: #ffe3d6;
-  --convertTo-ink: #ad3d14;
-  --convertFrom-tint: #dceafe;
-  --convertFrom-ink: #1f55a6;
-  --edit-tint: #ece5ff;
-  --edit-ink: #5537c9;
-  --security-tint: #ffe0ea;
-  --security-ink: #a92252;
+  --organize-tint: #f4f5f7;
+  --organize-ink: #0a0a0b;
+  --optimize-tint: #f4f5f7;
+  --optimize-ink: #0a0a0b;
+  --convertTo-tint: #f4f5f7;
+  --convertTo-ink: #0a0a0b;
+  --convertFrom-tint: #f4f5f7;
+  --convertFrom-ink: #0a0a0b;
+  --edit-tint: #f4f5f7;
+  --edit-ink: #0a0a0b;
+  --security-tint: #f4f5f7;
+  --security-ink: #0a0a0b;
   --tint: var(--edit-tint);
   --tint-ink: var(--edit-ink);
 
@@ -77,18 +75,18 @@
     --focus: #6f9bff;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 36px -14px rgb(0 0 0 / 0.7);
     --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.35), 0 30px 60px -20px rgb(0 0 0 / 0.8);
-    --organize-tint: rgb(85 200 145 / 0.1);
-    --organize-ink: #7fdcae;
-    --optimize-tint: rgb(96 205 235 / 0.1);
-    --optimize-ink: #7fd5ec;
-    --convertTo-tint: rgb(255 150 119 / 0.1);
-    --convertTo-ink: #ffa487;
-    --convertFrom-tint: rgb(127 178 255 / 0.1);
-    --convertFrom-ink: #8dbbff;
-    --edit-tint: rgb(171 157 255 / 0.11);
-    --edit-ink: #bcb0ff;
-    --security-tint: rgb(255 143 179 / 0.1);
-    --security-ink: #ff9cbd;
+    --organize-tint: #18191c;
+    --organize-ink: #f4f4f5;
+    --optimize-tint: #18191c;
+    --optimize-ink: #f4f4f5;
+    --convertTo-tint: #18191c;
+    --convertTo-ink: #f4f4f5;
+    --convertFrom-tint: #18191c;
+    --convertFrom-ink: #f4f4f5;
+    --edit-tint: #18191c;
+    --edit-ink: #f4f4f5;
+    --security-tint: #18191c;
+    --security-ink: #f4f4f5;
   }
 }
 :root[data-theme="dark"] {
@@ -111,18 +109,18 @@
   --focus: #6f9bff;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 36px -14px rgb(0 0 0 / 0.7);
   --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.35), 0 30px 60px -20px rgb(0 0 0 / 0.8);
-  --organize-tint: rgb(85 200 145 / 0.1);
-  --organize-ink: #7fdcae;
-  --optimize-tint: rgb(96 205 235 / 0.1);
-  --optimize-ink: #7fd5ec;
-  --convertTo-tint: rgb(255 150 119 / 0.1);
-  --convertTo-ink: #ffa487;
-  --convertFrom-tint: rgb(127 178 255 / 0.1);
-  --convertFrom-ink: #8dbbff;
-  --edit-tint: rgb(171 157 255 / 0.11);
-  --edit-ink: #bcb0ff;
-  --security-tint: rgb(255 143 179 / 0.1);
-  --security-ink: #ff9cbd;
+  --organize-tint: #18191c;
+  --organize-ink: #f4f4f5;
+  --optimize-tint: #18191c;
+  --optimize-ink: #f4f4f5;
+  --convertTo-tint: #18191c;
+  --convertTo-ink: #f4f4f5;
+  --convertFrom-tint: #18191c;
+  --convertFrom-ink: #f4f4f5;
+  --edit-tint: #18191c;
+  --edit-ink: #f4f4f5;
+  --security-tint: #18191c;
+  --security-ink: #f4f4f5;
 }
 :root { color-scheme: light dark; }
 :root[data-theme="light"] { color-scheme: light; }
@@ -914,16 +912,12 @@ select.field {
   }
 }
 
-/* ── The signature: a black card lit orange from its corner (the home
-   board, the install banner), white text on it in both themes. The wash
-   behind the hero is a faint orange glow. */
+/* ── A plain black card (the home board, the install banner), white text on
+   it in both themes. The old wash behind the hero stays switched off. */
 .aurora, .board-card.aurora {
   color: #fff;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  background:
-    radial-gradient(70% 90% at 100% 0%, color-mix(in oklab, var(--brand) 55%, transparent) 0%, transparent 60%),
-    radial-gradient(60% 70% at 0% 100%, color-mix(in oklab, #ff3d7f 22%, transparent) 0%, transparent 70%),
-    #111;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background: #111214;
 }
 /* Edge to edge and up behind the header, so it has no edges of its own: it
    only fades out downwards. (body clips the sideways overflow 100vw makes
@@ -931,13 +925,11 @@ select.field {
 .aurora-wash {
   position: absolute; top: -120px; left: calc(50% - 50vw); width: 100vw; height: 760px; z-index: 0; pointer-events: none;
   background: radial-gradient(40% 50% at 80% 10%, var(--brand) 0%, transparent 70%);
-  opacity: 0.1;
+  opacity: 0;
   -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent 96%);
   mask-image: linear-gradient(to bottom, #000 35%, transparent 96%);
 }
 body { overflow-x: clip; }
-:root[data-theme="dark"] .aurora-wash { opacity: 0.18; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .aurora-wash { opacity: 0.18; } }
 :root[data-app] .aurora-wash { height: 640px; }
 [data-app-hero] { z-index: 1; }
 .hero-title { letter-spacing: calc(var(--display-track) - 0.01em); }

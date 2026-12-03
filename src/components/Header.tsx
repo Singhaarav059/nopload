@@ -9,6 +9,7 @@ import { BRAND } from "@/lib/brand";
 import dynamic from "next/dynamic";
 import { useI18n } from "./I18n";
 import { CATEGORIES, TOOLS } from "@/lib/tools";
+import { FAMILIES } from "@/lib/kit/types";
 import { LOCALES, type Locale } from "@/lib/i18n/locales";
 import { switchLanguage } from "@/lib/i18n/slugs";
 import { goToLanguage } from "@/lib/session";
@@ -94,24 +95,28 @@ export function Header() {
             </button>
             {menu === "tools" && (
               <div className="fixed inset-x-0 top-[64px] mx-auto max-w-[1240px] px-4 sm:px-8">
-                <div className="unfold card grid max-h-[75vh] grid-cols-3 gap-x-4 gap-y-6 overflow-auto rounded-2xl p-5 shadow-lift lg:grid-cols-6">
-                  {CATEGORIES.map((c, ci) => (
-                    <div key={c.id} data-cat={c.id} className="stagger rounded-xl p-2">
-                      <p className="mb-2 flex items-center gap-2 px-2 pt-1" style={{ "--i": ci } as React.CSSProperties}>
-                        <span className="text-[13px] font-semibold leading-none tracking-[-0.01em] text-ink">{t(`cat.${c.id}`)}</span>
-                      </p>
-                      {TOOLS.filter((x) => x.category === c.id).map((tool, i) => (
-                        <Link
-                          key={tool.id}
-                          href={href(`/${tool.slug}`)}
-                          style={{ "--i": ci + i * 0.6 } as React.CSSProperties}
-                          className="block rounded-lg px-2 py-1.5 text-[14px] text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
-                        >
-                          {t(`tool.${tool.id}.name`)}
-                        </Link>
-                      ))}
-                    </div>
-                  ))}
+                <div className="unfold mega">
+                  <div className="mega-pdf">
+                    {CATEGORIES.map((c) => (
+                      <div key={c.id} className="min-w-0">
+                        <p className="mega-title">{t(`cat.${c.id}`)}</p>
+                        {TOOLS.filter((x) => x.category === c.id).map((tool) => (
+                          <Link key={tool.id} href={href(`/${tool.slug}`)} className="mega-link" onClick={close}>
+                            {t(`tool.${tool.id}.name`)}
+                          </Link>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                  {/* The other families live in English, under /en. */}
+                  <div className="mega-fams">
+                    {FAMILIES.filter((f) => f.id !== "pdf").map((f) => (
+                      <Link key={f.id} href={`/en/${f.slug}`} className="mega-fam" onClick={close}>{f.name}</Link>
+                    ))}
+                    <Link href={`${href("/")}#tools`} className="mega-all" onClick={close}>
+                      {t("nav.allTools")} <ChevronDown size={14} aria-hidden className="-rotate-90 rtl:rotate-90" />
+                    </Link>
+                  </div>
                 </div>
               </div>
             )}
@@ -136,7 +141,7 @@ export function Header() {
               <span className="font-medium uppercase">{locale === "zh-cn" ? "简" : locale === "zh-tw" ? "繁" : locale}</span>
             </button>
             {menu === "lang" && (
-              <div className="unfold absolute end-0 top-12 card grid w-[420px] grid-cols-2 gap-0.5 rounded-[22px] p-1.5 shadow-lift">
+              <div className="unfold absolute end-0 top-12 grid w-[420px] grid-cols-2 gap-0.5 rounded-2xl border border-line bg-surface p-1.5 shadow-lift">
                 {/* Plain links to this page in each language: they work without
                     scripts, open in a new tab, and a language change loads a
                     new root layout (<html lang>) anyway. */}
@@ -153,7 +158,7 @@ export function Header() {
                       e.preventDefault();
                       void goToLanguage(switchLanguage(pathname, l.code), () => confirm(t("session.notKept")));
                     }}
-                    className={`rounded-xl px-3 py-1.5 text-start text-[14px] transition-colors hover:bg-surface-2 ${l.code === locale ? "bg-surface-2 font-medium text-ink" : "text-ink-2"}`}
+                    className={`rounded-lg px-3 py-1.5 text-start text-[14px] transition-colors hover:bg-surface-2 ${l.code === locale ? "bg-surface-2 font-medium text-ink" : "text-ink-2"}`}
                   >
                     {l.name}
                   </a>
@@ -197,15 +202,12 @@ export function Header() {
               <Link href={href("/guide")} className="btn btn-quiet btn-sm flex-1">{t("foot.guide")}</Link>
             </div>
             {CATEGORIES.map((c, ci) => (
-              <div key={c.id} data-cat={c.id} className="stagger mb-8" style={{ "--i": ci } as React.CSSProperties}>
-                <p className="mb-1 flex items-center gap-2">
-                  <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-(--tint-ink)" />
-                  <span className="text-[1.2rem] font-semibold leading-tight tracking-[-0.02em]">{t(`cat.${c.id}`)}</span>
-                </p>
+              <div key={c.id} className="stagger mb-7" style={{ "--i": ci } as React.CSSProperties}>
+                <p className="mb-1 text-[13px] font-semibold text-muted">{t(`cat.${c.id}`)}</p>
                 <ul>
                   {TOOLS.filter((x) => x.category === c.id).map((tool) => (
                     <li key={tool.id}>
-                      <Link href={href(`/${tool.slug}`)} className="group flex items-center gap-3 rounded-2xl px-1 py-2 text-[16px] transition-colors hover:bg-surface">
+                      <Link href={href(`/${tool.slug}`)} className="group flex items-center gap-3 rounded-lg px-1 py-1.5 text-[16px] transition-colors hover:bg-surface-2">
                         <ToolIcon tool={tool} size={32} />
                         {t(`tool.${tool.id}.name`)}
                       </Link>
@@ -214,6 +216,11 @@ export function Header() {
                 </ul>
               </div>
             ))}
+            <div className="mb-8 flex flex-wrap gap-2">
+              {FAMILIES.filter((f) => f.id !== "pdf").map((f) => (
+                <Link key={f.id} href={`/en/${f.slug}`} className="rounded-lg border border-line px-3 py-1.5 text-[14px] text-ink-2">{f.name}</Link>
+              ))}
+            </div>
             <p className="mt-2 mb-1.5 text-[13px] font-semibold text-muted">{t("theme.label")}</p>
             <ThemeSwitch />
             <label className="mt-6 block text-[13px] font-semibold text-muted" htmlFor="m-lang">{t("nav.language")}</label>

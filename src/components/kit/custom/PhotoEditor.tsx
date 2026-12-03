@@ -180,7 +180,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
     </div>
   );
 
-  const tab = (m: typeof mode, icon: React.ReactNode, label: string) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setBox(null); }} className={`pill h-9 gap-2 px-3 ${mode === m ? "bg-brand text-white" : ""}`}>{icon}{label}</button>;
+  const tab = (m: typeof mode, icon: React.ReactNode, label: string) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setBox(null); }} className={`pill h-9 gap-2 px-3 ${mode === m ? "bg-brand text-brand-ink" : ""}`}>{icon}{label}</button>;
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -209,7 +209,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
           {mode === "crop" && (
             <>
               <div className="text-[13px] font-medium text-muted">Aspect ratio</div>
-              <div className="flex flex-wrap gap-2">{RATIOS.map(([l, r]) => <button key={l} type="button" className={`pill h-8 px-3 ${ratio === r ? "bg-brand text-white" : ""}`} onClick={() => pickRatio(r)}>{l}</button>)}</div>
+              <div className="flex flex-wrap gap-2">{RATIOS.map(([l, r]) => <button key={l} type="button" className={`pill h-8 px-3 ${ratio === r ? "bg-brand text-brand-ink" : ""}`} onClick={() => pickRatio(r)}>{l}</button>)}</div>
               <label className="flex items-center gap-2 text-[13px] font-medium text-muted">Your own (width:height)
                 <input className="field h-8 w-28" placeholder="5:7" value={ownRatio} onChange={(e) => { setOwnRatio(e.target.value); const [a, b] = e.target.value.split(/\s*[:x×/]\s*/i).map(Number); if (a > 0 && b > 0 && Number.isFinite(a / b)) pickRatio(a / b); }} />
               </label>

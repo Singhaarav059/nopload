@@ -3,7 +3,7 @@
 // builds can serve it, and the icons scripts/icons.mjs draws from the logo).
 export const BRAND = {
   name: "Nopload",
-  tagline: "Every PDF tool, private by default",
+  tagline: "Every file tool, private by default",
 };
 
 // Site settings that differ per deployment. Set them as environment variables

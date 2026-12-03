@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Nopload",
   "short_name": "Nopload",
-  "description": "Every PDF tool, private by default",
+  "description": "Every file tool, private by default",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

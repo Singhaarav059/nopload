@@ -73,7 +73,7 @@ export function OpenFab() {
             <div className="app-sheet-body px-4 pb-6">
               {/* The file, and a line from it down to what it can become. */}
               <p className="file-chip glass blur-in">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-(--brand) text-white"><FileText size={16} /></span>
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-(--brand) text-(--brand-ink)"><FileText size={16} /></span>
                 <span className="truncate text-[14px] font-medium">{files.length > 1 ? `${files[0].name} +${files.length - 1}` : files[0].name}</span>
               </p>
               <span aria-hidden className="link-line" />

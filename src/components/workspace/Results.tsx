@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, Download, FileArchive, RefreshCw, ShieldCheck, Server } from "lucide-react";
-import { Friend, Sparkle } from "../Studio";
+import { ArrowRight, Check, Copy, Download, FileArchive, RefreshCw, ShieldCheck, Server } from "lucide-react";
 import { useI18n } from "../I18n";
 import { ToolIcon } from "../ToolIcon";
 import { PdfThumb } from "../PdfThumb";
@@ -116,16 +115,11 @@ export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Outpu
 
   return (
     <div ref={box} className="mx-auto max-w-[760px] text-center" role="status">
-      {/* The friend, pleased, with a tick and a few sparkles. */}
-      <span data-badge data-cat={tool.category} className="relative mx-auto grid h-24 w-24 place-items-center rounded-full bg-(--tint)">
-        <Friend mood="proud" wave className="w-[50%]" />
-        <span className="absolute -end-1 top-0 grid h-9 w-9 place-items-center rounded-full bg-success text-white shadow-card">
-          <Check size={18} strokeWidth={3} className="ink-check" />
-        </span>
-        <Sparkle className="absolute -start-4 top-2 w-5 text-coral" delay="-0.4s" />
-        <Sparkle className="absolute -end-6 bottom-3 w-3.5 text-brand" delay="-1.3s" />
+      {/* Done: one tick, drawn in. */}
+      <span data-badge className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-ink text-bg">
+        <Check size={24} strokeWidth={2.5} className="ink-check" />
       </span>
-      <h2 ref={heading} tabIndex={-1} data-result className="mt-5 text-[1.75rem] font-semibold tracking-[-0.035em] outline-none">
+      <h2 ref={heading} tabIndex={-1} data-result className="mt-5 font-(family-name:--display-family) text-[1.9rem] font-bold tracking-[-0.04em] outline-none">
         {summary ? t(outputs.length > 1 ? "res.summaryTitlePlural" : "res.summaryTitle") : outputs.length > 1 ? t("res.doneTitlePlural") : t("res.doneTitle")}
       </h2>
       {saved && (
@@ -272,18 +266,21 @@ export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Outpu
       )}
 
       {pdfs.length > 0 && (
-        <div className="mt-12 text-start">
-          <p className="eyebrow mb-3 text-center">{t("res.continue")}</p>
-          <div className="flex flex-wrap justify-center gap-2">
+        <div className="ws-next">
+          <p className="ws-next-label">{t("res.continue")}</p>
+          <div className="ws-next-grid">
             {next.map((n) => (
               <Link
                 key={n.id}
                 href={href(`/${n.slug}`)}
                 onClick={() => handOff(pdfs.map((o) => new File([o.blob], o.name, { type: "application/pdf" })))}
-                className="group flex items-center gap-2 rounded-lg border border-line bg-surface py-1 ps-1 pe-3 text-[14px] transition-colors hover:border-line-strong"
+                className="desk-opt"
               >
-                <ToolIcon tool={n} size={26} />
-                {t(`tool.${n.id}.name`)}
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <ToolIcon tool={n} size={26} />
+                  <span className="truncate">{t(`tool.${n.id}.name`)}</span>
+                </span>
+                <ArrowRight size={15} aria-hidden className="desk-opt-go rtl:rotate-180" />
               </Link>
             ))}
           </div>
@@ -341,7 +338,7 @@ function Shrink({ ratio }: { ratio: number }) {
   }, [ratio]);
   return (
     <div aria-hidden data-shrink className="mx-auto mt-3 h-2.5 w-full max-w-[320px] overflow-hidden rounded-full bg-surface-2">
-      <div className="shrink-bar h-full rounded-full bg-success" style={{ width: `${now * 100}%` }} />
+      <div className="shrink-bar h-full rounded-full bg-ink" style={{ width: `${now * 100}%` }} />
     </div>
   );
 }
