@@ -136,6 +136,7 @@ for (const engine of engines()) {
     await page.goto(base + "/en/metronome");
     await hydrated(page, "metronome");
     const s = scope(page, "metronome");
+    // The slider; "Tempo (BPM)" is the typed field next to it.
     const tempo = s.getByLabel("Tempo", { exact: true });
     const v0 = await tempo.inputValue();
     await s.getByRole("button", { name: "+1" }).click();
@@ -144,6 +145,8 @@ for (const engine of engines()) {
     await s.getByRole("button", { name: "Start" }).click();
     await page.waitForTimeout(1200);
     await s.getByRole("button", { name: "Stop" }).click();
+    const typed = s.getByLabel("Tempo (BPM)", { exact: true });
+    must(+(await typed.inputValue()) === +v1, `typed field shows ${await typed.inputValue()}, slider ${v1}`);
     return `tempo ${v0} → ${v1}, start/stop ok`;
   });
 
@@ -167,8 +170,11 @@ for (const engine of engines()) {
     // The offset is exact at any second of the minute (it read UTC+08:59 in the second half of each minute).
     must(/UTC\+09:00/.test(after), `Tokyo offset shown as ${after.match(/UTC[^ ·]*/)?.[0]}`);
     must(!/UTC[+−-]\d\d:(59|29|01|31)\b/.test(txt), `an offset a minute off: ${txt.match(/UTC[+−-]\d\d:(59|29|01|31)/)?.[0]}`);
-    await s.getByLabel("Hours from now", { exact: true }).fill("3");
-    return "Tokyo added at UTC+9";
+    await s.getByLabel("Hours from now, typed", { exact: true }).fill("3");
+    await page.waitForTimeout(200);
+    const slider = await s.getByLabel("Hours from now", { exact: true }).inputValue();
+    must(+slider === 3, `typed +3 h, slider at ${slider}`);
+    return "Tokyo added at UTC+9, +3 h planned";
   });
 
   await t("keyboard-tester: keys light up, reset", async (page) => {
