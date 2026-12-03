@@ -94,7 +94,9 @@ function Generic({ tool }: { tool: KitTool }) {
     setBusy(true);
     setProgress(0);
     try {
-      const r = await tool.run({ text, text2, files, o, progress: (p) => id === job.current && setProgress(p) });
+      // A number field left empty means its default, not "not a number".
+      const vals = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "number" && Number.isNaN(v) ? (tool.opts?.find((x) => x.key === k)?.default ?? v) : v])) as Vals;
+      const r = await tool.run({ text, text2, files, o: vals, progress: (p) => id === job.current && setProgress(p) });
       if (id === job.current) setOut(r);
     } catch (e) {
       if (id === job.current) setOut({ error: (e as Error)?.message || String(e) });

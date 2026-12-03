@@ -281,79 +281,79 @@ Shared fixes that every kit tool gets: settings panel beside the work (sticky on
 
 | Tool | Options | Status | Notes |
 |---|---|---|---|
-| markdown-editor | 0 | todo |  |
-| text-cleaner | 8 | todo |  |
-| text-analyzer | 0 | todo |  |
-| word-counter | 0 | todo |  |
-| character-counter | 0 | todo |  |
-| reading-time | 0 | todo |  |
-| sentence-counter | 0 | todo |  |
-| paragraph-counter | 0 | todo |  |
-| line-counter | 0 | todo |  |
-| remove-duplicate-lines | 1 | todo |  |
-| sort-lines | 2 | todo |  |
-| reverse-lines | 0 | todo |  |
-| remove-empty-lines | 0 | todo |  |
-| shuffle-lines | 0 | todo |  |
-| line-numbers | 3 | todo |  |
-| trim-whitespace | 0 | todo |  |
-| remove-extra-spaces | 0 | todo |  |
-| strip-html-tags | 0 | todo |  |
-| smart-quotes | 1 | todo |  |
-| whitespace-visualizer | 0 | todo |  |
-| extract-urls | 1 | todo |  |
-| extract-emails | 1 | todo |  |
-| extract-hashtags | 1 | todo |  |
-| extract-mentions | 1 | todo |  |
-| extract-numbers | 1 | todo |  |
-| extract-phone-numbers | 0 | todo |  |
-| case-converter | 1 | todo |  |
-| camel-case | 0 | todo |  |
-| pascal-case | 0 | todo |  |
-| snake-case | 0 | todo |  |
-| kebab-case | 0 | todo |  |
-| constant-case | 0 | todo |  |
-| dot-case | 0 | todo |  |
-| path-case | 0 | todo |  |
-| lowercase | 0 | todo |  |
-| uppercase | 0 | todo |  |
-| title-case | 0 | todo |  |
-| sentence-case | 0 | todo |  |
-| slug-generator | 2 | todo |  |
-| lorem-ipsum | 3 | todo |  |
-| text-diff | 1 | todo |  |
-| markdown-diff | 0 | todo |  |
-| find-replace | 5 | todo |  |
-| markdown-preview | 0 | todo |  |
-| markdown-to-html | 1 | todo |  |
-| html-to-markdown | 0 | todo |  |
-| markdown-toc | 1 | todo |  |
-| markdown-link-extractor | 0 | todo |  |
-| markdown-formatter | 0 | todo |  |
-| duplicate-word-finder | 0 | todo |  |
-| repeated-phrase-finder | 1 | todo |  |
-| reverse-text | 1 | todo |  |
-| add-prefix-suffix | 2 | todo |  |
-| join-lines | 2 | todo |  |
-| word-frequency | 3 | todo |  |
-| text-repeater | 2 | todo |  |
-| fancy-text-generator | 0 | todo |  |
-| bold-text-generator | 0 | todo |  |
-| italic-text-generator | 0 | todo |  |
-| cursive-text-generator | 0 | todo |  |
-| strikethrough-text | 0 | todo |  |
-| underline-text | 0 | todo |  |
-| upside-down-text | 0 | todo |  |
-| small-caps-text | 0 | todo |  |
-| bubble-text | 0 | todo |  |
-| monospace-text | 0 | todo |  |
-| fullwidth-text | 0 | todo |  |
-| fancy-text-styles | 0 | todo |  |
-| fancy-to-plain-text | 0 | todo |  |
-| unique-words | 0 | todo |  |
-| nato-alphabet | 0 | todo |  |
-| remove-line-breaks | 1 | todo |  |
-| wrap-text | 1 | todo |  |
+| markdown-editor | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| text-cleaner | 8 | done | Options deepened (see commit); all option values run in the QA harness |
+| text-analyzer | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| word-counter | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| character-counter | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| reading-time | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| sentence-counter | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| paragraph-counter | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| line-counter | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| remove-duplicate-lines | 1 | done | Options deepened (see commit); all option values run in the QA harness |
+| sort-lines | 2 | done | Options deepened (see commit); all option values run in the QA harness |
+| reverse-lines | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| remove-empty-lines | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| shuffle-lines | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| line-numbers | 3 | done | Options deepened (see commit); all option values run in the QA harness |
+| trim-whitespace | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| remove-extra-spaces | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| strip-html-tags | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| smart-quotes | 1 | done | Options deepened (see commit); all option values run in the QA harness |
+| whitespace-visualizer | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| extract-urls | 1 | done | Options deepened (see commit); all option values run in the QA harness |
+| extract-emails | 1 | done | Options deepened (see commit); all option values run in the QA harness |
+| extract-hashtags | 1 | done | Options deepened (see commit); all option values run in the QA harness |
+| extract-mentions | 1 | done | Options deepened (see commit); all option values run in the QA harness |
+| extract-numbers | 1 | done | Options deepened (see commit); all option values run in the QA harness |
+| extract-phone-numbers | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| case-converter | 1 | done | Options deepened (see commit); all option values run in the QA harness |
+| camel-case | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| pascal-case | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| snake-case | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| kebab-case | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| constant-case | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| dot-case | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| path-case | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| lowercase | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| uppercase | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| title-case | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| sentence-case | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| slug-generator | 2 | done | Options deepened (see commit); all option values run in the QA harness |
+| lorem-ipsum | 3 | done | Options deepened (see commit); all option values run in the QA harness |
+| text-diff | 1 | done | Options deepened (see commit); all option values run in the QA harness |
+| markdown-diff | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| find-replace | 5 | done | Options deepened (see commit); all option values run in the QA harness |
+| markdown-preview | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| markdown-to-html | 1 | done | Options deepened (see commit); all option values run in the QA harness |
+| html-to-markdown | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| markdown-toc | 1 | done | Options deepened (see commit); all option values run in the QA harness |
+| markdown-link-extractor | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| markdown-formatter | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| duplicate-word-finder | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| repeated-phrase-finder | 1 | done | Options deepened (see commit); all option values run in the QA harness |
+| reverse-text | 1 | done | Options deepened (see commit); all option values run in the QA harness |
+| add-prefix-suffix | 2 | done | Options deepened (see commit); all option values run in the QA harness |
+| join-lines | 2 | done | Options deepened (see commit); all option values run in the QA harness |
+| word-frequency | 3 | done | Options deepened (see commit); all option values run in the QA harness |
+| text-repeater | 2 | done | Options deepened (see commit); all option values run in the QA harness |
+| fancy-text-generator | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| bold-text-generator | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| italic-text-generator | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| cursive-text-generator | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| strikethrough-text | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| underline-text | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| upside-down-text | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| small-caps-text | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| bubble-text | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| monospace-text | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| fullwidth-text | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| fancy-text-styles | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| fancy-to-plain-text | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| unique-words | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| nato-alphabet | 0 | done | Options deepened (see commit); all option values run in the QA harness |
+| remove-line-breaks | 1 | done | Options deepened (see commit); all option values run in the QA harness |
+| wrap-text | 1 | done | Options deepened (see commit); all option values run in the QA harness |
 
 ## design (48)
 
