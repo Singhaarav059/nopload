@@ -338,9 +338,11 @@ export const IMAGE_TOOLS: KitTool[] = [
     return c;
   } }),
   im({ slug: "rounded-corners", name: "Round Image Corners", desc: "Rounded corners with a transparent PNG", out: "png", opts: [rg("r", "Radius", 8, 0, 50, 0.5, "%")], fn: (img, o) => { const c = canvas(img.width, img.height), g = ctx(c); roundRect(g, 0, 0, c.width, c.height, (Math.min(c.width, c.height) * +o.r) / 100); g.clip(); g.drawImage(img, 0, 0); return c; } }),
-  im({ slug: "circle-crop", name: "Circle Crop", desc: "Round profile pictures with a transparent background", out: "png", keywords: "profile picture avatar round", opts: [tog("ring", "Add a ring"), col("rc", "Ring colour", "#ffffff"), rg("rw", "Ring width", 3, 0, 20, 0.5, "%")], fn: (img, o) => {
+  im({ slug: "circle-crop", name: "Circle Crop", desc: "Round profile pictures with a transparent background", out: "png", keywords: "profile picture avatar round", opts: [sel("pos", "Keep", POS, "c"), tog("ring", "Add a ring"), col("rc", "Ring colour", "#ffffff"), rg("rw", "Ring width", 3, 0, 20, 0.5, "%")], fn: (img, o) => {
     const s = Math.min(img.width, img.height), c = canvas(s, s), g = ctx(c);
-    g.beginPath(); g.arc(s / 2, s / 2, s / 2, 0, Math.PI * 2); g.clip(); g.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, s, s);
+    // Which part of a long picture the circle keeps: the centre, or an edge or corner.
+    const p = String(o.pos ?? "c"), x0 = p.includes("l") ? 0 : p.includes("r") ? img.width - s : (img.width - s) / 2, y0 = p.includes("t") ? 0 : p.includes("b") ? img.height - s : (img.height - s) / 2;
+    g.beginPath(); g.arc(s / 2, s / 2, s / 2, 0, Math.PI * 2); g.clip(); g.drawImage(img, x0, y0, s, s, 0, 0, s, s);
     if (o.ring) { const w = (s * +o.rw) / 100; g.lineWidth = w * 2; g.strokeStyle = String(o.rc); g.stroke(); }
     return c;
   } }),
@@ -437,10 +439,23 @@ export const IMAGE_TOOLS: KitTool[] = [
     const out = canvas(x1 - x0 + 1, y1 - y0 + 1); ctx(out).drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height); return out;
   } }),
   // ---- Combine, split, layout
-  raw({ slug: "combine-images", name: "Combine Images", desc: "Join images side by side or stacked, with gaps and alignment", featured: true, keywords: "merge stitch join images", input: "files", accept: ACCEPT, opts: [sel("dir", "Direction", [["h", "Side by side"], ["v", "Stacked"]]), sel("fitto", "Match", [["none", "Keep sizes"], ["h", "Same height (side by side)"], ["w", "Same width (stacked)"]]), rg("gap", "Gap", 0, 0, 200, 1, "px"), col("bg", "Background", "#ffffff"), sel("fmt", "Save as", [["png", "PNG"], ["jpeg", "JPG"], ["webp", "WebP"]])], run: async ({ files, o }) => {
+  raw({ slug: "combine-images", name: "Combine Images", desc: "Join images side by side or stacked, with gaps and alignment", featured: true, keywords: "merge stitch join images", input: "files", accept: ACCEPT, opts: [sel("dir", "Direction", [["h", "Side by side"], ["v", "Stacked"], ["g", "Grid"]]), { ...nm("cols", "Columns", 2, 1, 100), when: { key: "dir", is: ["g"] } }, sel("fitto", "Match", [["none", "Keep sizes"], ["h", "Same height (side by side, grid)"], ["w", "Same width (stacked)"]]), rg("gap", "Gap", 0, 0, 200, 1, "px"), col("bg", "Background", "#ffffff"), sel("fmt", "Save as", [["png", "PNG"], ["jpeg", "JPG"], ["webp", "WebP"]])], run: async ({ files, o }) => {
     if (files.length < 2) return { error: "Add two or more images." };
     let imgs: Src[] = await Promise.all(files.map(decode));
     const h = o.dir === "h", gap = +o.gap;
+    if (o.dir === "g") {
+      // Rows of `cols` pictures, each row as tall as its tallest, centred in their cells.
+      if (o.fitto === "h" || o.fitto === "w") { const tgt = o.fitto === "h" ? Math.min(...imgs.map((i) => i.height)) : Math.min(...imgs.map((i) => i.width)); imgs = imgs.map((i) => (o.fitto === "h" ? resample(i, (i.width * tgt) / i.height, tgt) : resample(i, tgt, (i.height * tgt) / i.width))); }
+      const cols = Math.max(1, Math.min(imgs.length, Math.round(+o.cols) || 2)), rows: Src[][] = [];
+      for (let i = 0; i < imgs.length; i += cols) rows.push(imgs.slice(i, i + cols));
+      const cw = Array.from({ length: cols }, (_, k) => Math.max(...rows.map((r) => r[k]?.width ?? 0)));
+      const rh = rows.map((r) => Math.max(...r.map((i) => i.height)));
+      const W = cw.reduce((a, x) => a + x, 0) + gap * (cols - 1), H = rh.reduce((a, x) => a + x, 0) + gap * (rows.length - 1);
+      const c = canvas(W, H), g = ctx(c); g.fillStyle = String(o.bg); g.fillRect(0, 0, W, H);
+      let y = 0;
+      rows.forEach((r, ri) => { let x = 0; r.forEach((i, k) => { g.drawImage(i, x + (cw[k] - i.width) / 2, y + (rh[ri] - i.height) / 2); x += cw[k] + gap; }); y += rh[ri] + gap; });
+      return { image: await encode(c, o.fmt as Fmt, 0.92), name: `combined.${extOf(o.fmt as Fmt)}` };
+    }
     if (o.fitto === "h" || (o.fitto === "w")) { const tgt = o.fitto === "h" ? Math.min(...imgs.map((i) => i.height)) : Math.min(...imgs.map((i) => i.width)); imgs = imgs.map((i) => (o.fitto === "h" ? resample(i, (i.width * tgt) / i.height, tgt) : resample(i, tgt, (i.height * tgt) / i.width))); }
     const W = h ? imgs.reduce((a, i) => a + i.width, 0) + gap * (imgs.length - 1) : Math.max(...imgs.map((i) => i.width));
     const H = h ? Math.max(...imgs.map((i) => i.height)) : imgs.reduce((a, i) => a + i.height, 0) + gap * (imgs.length - 1);

@@ -109,4 +109,13 @@ export async function typeset(doc: PDFDocument, blocks: TBlock[], o: TOpts, prog
   return pages.length;
 }
 
-export const PAPER: Record<string, [number, number]> = { a4: [595.28, 841.89], letter: [612, 792], legal: [612, 1008], a5: [419.53, 595.28] };
+export const PAPER: Record<string, [number, number]> = { a4: [595.28, 841.89], letter: [612, 792], legal: [612, 1008], a5: [419.53, 595.28], a3: [841.89, 1190.55] };
+// A paper by name, or "W x H" in millimetres ("210x99", "100 × 150 mm"), 50 to 2,000 mm a side.
+export function paperOf(v: unknown): [number, number] {
+  const name = String(v ?? "").trim().toLowerCase();
+  if (PAPER[name]) return PAPER[name];
+  const m = /^(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)\s*(mm)?$/.exec(name);
+  if (!m) throw new Error(`"${String(v)}" isn't a paper size: type width x height in mm, like 210x99.`);
+  const pt = (mm: string) => (Math.min(2000, Math.max(50, Number(mm))) / 25.4) * 72;
+  return [pt(m[1]), pt(m[2])];
+}

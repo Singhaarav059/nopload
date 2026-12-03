@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 34, Kept 1, Left 40, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Done 83, Left 65, Not added (no new dependencies in this change) 13, Partly 38, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 34, Kept 1, Left 40, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Done 89, Left 60, Not added (no new dependencies in this change) 13, Partly 37, — 115.
 
 ## What changed for every tool
 
@@ -375,8 +375,8 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | color-blind-image-simulator sev | images.ts:322 | 0.1–1 | severity | KEEP | Semantic | — |
 | add-border-to-image w / r | images.ts:324 | 1–300 px / 0–200 px | arbitrary | RELAX | typed up to 2000 px (or add a "% of width" unit option) | Partly: the slider takes a typed value (S1); the rest needs per-tool code |
 | rounded-corners r | images.ts:330 | 0–50 % | 50 % = ellipse | KEEP | Semantic | — |
-| circle-crop rw | images.ts:331 | ring 0–20 % | arbitrary | RELAX | typed up to 45 % | Partly: typed values stop at the slider's end where that end is a real bound (KitWorkspace typedRange) |
-| circle-crop | images.ts:332 | Always centre crop of the short side, no position | simple | RELAX | Add anchor (POS) or x/y offset | Left: needs per-tool code beyond the shared option changes |
+| circle-crop rw | images.ts:331 | ring 0–20 % | arbitrary | RELAX | typed up to 45 % | Done: Keep: the centre, an edge or a corner |
+| circle-crop | images.ts:332 | Always centre crop of the short side, no position | simple | RELAX | Add anchor (POS) or x/y offset | Done: Keep: the centre, an edge or a corner |
 | screenshot-beautifier | images.ts:337 | pad 0–25 %, radius 0–60 px, 5 gradient presets, canvas Fit/16:9/1:1/4:5 | presets | RELAX | radius typed up to 300; add custom 2-colour gradient (2 `col`), add Custom ratio and 9:16, 4:3 | Left: this custom screen has its own controls, outside the shared Options |
 | device-mockup | images.ts:352 | 4 generic frames; no real device models | drawn frames | KEEP | Design choice (real device art = asset licensing) | — |
 | image-shadow | images.ts:361 | blur 0–150, offset ±100, radius 0–100 px | arbitrary | RELAX | typed up to 1000 px each; op stays 0–1 | Partly: typed values stop at the slider's end where that end is a real bound (KitWorkspace typedRange) |
@@ -389,8 +389,8 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | signature-cleaner t | images.ts:403 | ink threshold 50–230 | luminance | RELAX | full 1–254 (semantic end 255) | Left: needs per-tool code beyond the shared option changes |
 | make-color-transparent / trim-image tol | images.ts:418, 420 | 0–80 | colour distance | KEEP | ≤100 is the semantic end (100×4.42 ≥ 441); allow 0–100 | — |
 | trim-image m | images.ts:420 | margin 0–500 px (soft) | hint | KEEP | soft | — |
-| combine-images gap | images.ts:430 | 0–200 px | arbitrary | RELAX | typed up to 2000 | Done: typed value beside the slider (S1) |
-| combine-images | images.ts:430 | Only one row or one column; no grid | scope | RELAX | Add "Grid (N columns)" mode or point to photo-collage | Left: needs per-tool code beyond the shared option changes |
+| combine-images gap | images.ts:430 | 0–200 px | arbitrary | RELAX | typed up to 2000 | Done: a Grid direction with any number of columns |
+| combine-images | images.ts:430 | Only one row or one column; no grid | scope | RELAX | Add "Grid (N columns)" mode or point to photo-collage | Done: a Grid direction with any number of columns |
 | photo-collage | images.ts:441 | cols 0–10 (soft), cell 100–2000 px (soft), shapes 1:1/4:5/16:9, gap 0–80, radius 0–100 px; always JPEG out | presets | RELAX | gap/radius typed past max; add 3:2, 2:3, 9:16 and Custom ratio; add Save-as select (PNG keeps rounded corners on transparent) | Partly: Custom… added to its select (S2); any other part needs per-tool code |
 | contact-sheet | images.ts:449-452 | cols 1–12, thumb 60–800 (soft); file names truncated to fit; JPEG only; single page | layout | RELAX | Add "Rows per page" → multi-page PDF/zip for big sets | Done: the field no longer stops at max (S3) |
 | split-image | images.ts:455 | cols/rows 1–20 (soft) | hint | KEEP | soft; fine | — |
@@ -438,7 +438,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | bates-numbering | pdf.ts:194-201 | Helvetica only: non-ASCII prefix/suffix become "?"; colour always black; margin fixed 18 pt; 5 positions | Standard-14 font | RELAX | Embed a bundled font (Arimo/Noto via `lib/pdf/fonts` `layoutText`, as typeset does); add colour, margin and font-size options (size nm soft) | Done: the field no longer stops at max (S3) |
 | add-date-to-pdf | pdf.ts:211-218 | 4 date formats; English month names; font size fixed 11 pt; margin 28 pt; ASCII only | Presets + Helvetica | RELAX | Add "Custom format" (e.g. `dd MMM yyyy`) using a tiny formatter or `Intl.DateTimeFormat`, size and margin options, bundled font | Left: needs per-tool code beyond the shared option changes |
 | pdf-margins | pdf.ts:226 | Margin 0–200 mm, binding 0–100 mm (soft) | hint | KEEP | soft | — |
-| text-to-pdf / markdown-to-pdf | pdf.ts:247, 254, lib/typeset.ts:112 | Paper A4/Letter/Legal/A5 only | preset | RELAX | Add A3, B5, Tabloid and "Custom (w × h mm)"; landscape toggle | Left: needs per-tool code beyond the shared option changes |
+| text-to-pdf / markdown-to-pdf | pdf.ts:247, 254, lib/typeset.ts:112 | Paper A4/Letter/Legal/A5 only | preset | RELAX | Add A3, B5, Tabloid and "Custom (w × h mm)"; landscape toggle | Done: A3 and a Custom… W x H in mm (50–2,000 mm) |
 | text-to-pdf | pdf.ts:247 | Fonts: Sans/Serif/Mono (Arimo/Tinos/Cousine) | bundled fonts | RELAX | Add the other bundled families (Noto Sans, Carlito, Caladea, Caveat…) | Left: needs per-tool code beyond the shared option changes |
 | markdown-to-pdf | pdf.ts:254 | Body font Sans/Serif only | preset | RELAX | Same list as text-to-pdf | Left: needs per-tool code beyond the shared option changes |
 | text-to-pdf / markdown-to-pdf size, margin | pdf.ts:247, 254 | size 6–32 / 7–20 pt, margin 5–50 mm (soft) | hint | KEEP | soft | — |
@@ -483,14 +483,14 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | nanoid-generator | developer.ts:409 | length 4–128, count 1–1000 (soft) | hint | KEEP | soft; add custom alphabet text field | — |
 | rot13 shift | developer.ts:468 | −25…25 (soft) | mod 26 | KEEP | semantic (equivalent mod 26) | — |
 | git-branch-name | developer.ts:499 | max length 10–120 (soft); prefix list of 6 | preset | RELAX | Prefix: Custom… text | Done: the field no longer stops at max (S3) |
-| conventional-commit | developer.ts:498 | 11 fixed types | Conventional Commits spec list | RELAX | Custom… type text (spec allows any) | Left: needs per-tool code beyond the shared option changes |
+| conventional-commit | developer.ts:498 | 11 fixed types | Conventional Commits spec list | RELAX | Custom… type text (spec allows any) | Done: Custom… type |
 | mock-data / mock-json / mock-csv | developer.ts:503-505 | 1–5000 / 1–5000 / 1–10000 rows (soft); fixed field vocabulary | hint | KEEP (count, soft) / RELAX (fields) | Allow `name:enum(a,b,c)` / `name:int(1,100)` field specs | Done: the field no longer stops at max (S3) |
 | cidr-splitter | developer.ts:516 | Error over 4,096 subnets; new prefix 1–32 | Table size | RELAX | Raise to 65,536 (table renders 2,000 rows; CSV has all) | Done: up to 65,536 subnets |
 | code-to-image | developer.ts:527-530 | Fixed font metrics (8.6 px char, 22 px line), 2 themes, no font size, no syntax colours, SVG out | Simple SVG | RELAX | Font-size option, PNG export, light syntax highlighting | Left: needs per-tool code beyond the shared option changes |
 | sql-formatter / xml-formatter indent | developer.ts:422, 436 | 2 / 4 / Tab | preset | RELAX | Custom… number | Done: Custom… number of spaces (0–16) |
 | hex-encoder sep | developer.ts:453 | space / none / : / \x | preset | RELAX | Custom… separator text | Done: Custom… separator |
 | unicode-converter fmt | developer.ts:458 | 6 escape styles | preset | KEEP | complete enough | — |
-| number-formatter-dev from | developer.ts:540 | bases 10/16/2/8/36 | preset | RELAX | Custom base 2–36 (number-base-converter already does it) | Left: needs per-tool code beyond the shared option changes |
+| number-formatter-dev from | developer.ts:540 | bases 10/16/2/8/36 | preset | RELAX | Custom base 2–36 (number-base-converter already does it) | Done: Custom… input base 2–36, read digit by digit (base 36 input no longer fails) |
 | curl-converter to | developer.ts:491 | fetch/axios/requests/HTTPie/wget | preset | RELAX | add PHP, Go, Node http; no dependency | Left: needs per-tool code beyond the shared option changes |
 | HTTP Client screen | custom/HttpClient.tsx:77 | Response body cut at 2 MB in the viewer ("download for the rest") | Textarea/JSON highlight freeze | KEEP | Reasonable; maybe raise to 10 MB | — |
 | HTTP Client screen | custom/HttpClient.tsx:109 | Time limit 10/30/60/120 s | preset | RELAX | Add "No limit" and Custom… | Done: any time limit from 1 to 3,600 s (SecondsField); the page's CSP exception is unchanged |

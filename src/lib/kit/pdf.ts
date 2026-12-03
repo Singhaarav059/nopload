@@ -1,4 +1,4 @@
-import { type KitTool, type Out, fmt, sel, tog, nm, tx, bytes } from "./types";
+import { type KitTool, type Out, fmt, sel, tog, nm, tx, bytes, own } from "./types";
 import { openPdf, closePdf, pageSet } from "../pdf/common";
 import type { PDFDocument as PdfDoc } from "pdf-lib";
 
@@ -244,20 +244,20 @@ export const PDF_EXTRA_TOOLS: KitTool[] = [
     const missing = rows.filter((r) => r[2] === "No ⚠").length;
     return rows.length ? { parts: [{ stats: [["Fonts", rows.length], ["Not embedded", missing], ["Print-ready", missing ? "Not quite: embed fonts (PDF to PDF/A does)" : "Yes ✓"]] }, { table: { head: ["Font", "Type", "Embedded", "Subset"], rows } }] } : { stats: [["Fonts", "None: image-only or scanned PDF"]] };
   } }),
-  p({ slug: "text-to-pdf", name: "Text to PDF", desc: "Turn plain text or a .txt file into a clean, searchable PDF in any language", featured: true, keywords: "txt to pdf notes", input: "text", accept: undefined, sample: "Meeting notes, 3 December\n\nTopics\n- Launch checklist\n- नमस्ते and こんにちは render with real fonts\n\nThe text stays selectable and searchable in the PDF.", opts: [sel("paper", "Paper", [["a4", "A4"], ["letter", "Letter"], ["legal", "Legal"], ["a5", "A5"]]), sel("font", "Font", [["arimo", "Sans (Arial-like)"], ["tinos", "Serif (Times-like)"], ["cousine", "Monospace (Courier-like)"]]), nm("size", "Font size", 11, 6, 32, 0.5, "pt"), nm("margin", "Margins", 20, 5, 50, 1, "mm"), tog("num", "Page numbers", true)], run: async ({ text, o, progress }) => {
+  p({ slug: "text-to-pdf", name: "Text to PDF", desc: "Turn plain text or a .txt file into a clean, searchable PDF in any language", featured: true, keywords: "txt to pdf notes", input: "text", accept: undefined, sample: "Meeting notes, 3 December\n\nTopics\n- Launch checklist\n- नमस्ते and こんにちは render with real fonts\n\nThe text stays selectable and searchable in the PDF.", opts: [own(sel("paper", "Paper", [["a4", "A4"], ["letter", "Letter"], ["legal", "Legal"], ["a5", "A5"], ["a3", "A3"]]), { kind: "text", placeholder: "W x H in mm, like 210x99", default: "210x99" }), sel("font", "Font", [["arimo", "Sans (Arial-like)"], ["tinos", "Serif (Times-like)"], ["cousine", "Monospace (Courier-like)"]]), nm("size", "Font size", 11, 6, 32, 0.5, "pt"), nm("margin", "Margins", 20, 5, 50, 1, "mm"), tog("num", "Page numbers", true)], run: async ({ text, o, progress }) => {
     if (!text.trim()) return { error: "Type or paste some text." };
     const { PDFDocument } = await lib(), doc = await PDFDocument.create();
-    const { typeset, PAPER } = await import("./lib/typeset");
-    const n = await typeset(doc, text.replace(/\r\n?/g, "\n").split(/\n{2,}/).map((t) => ({ kind: "p" as const, text: t })), { size: PAPER[String(o.paper)], margin: (+o.margin / 25.4) * 72, font: o.font as "arimo", fontSize: +o.size, lineHeight: 1.45, pageNumbers: !!o.num }, progress);
+    const { typeset, paperOf } = await import("./lib/typeset");
+    const n = await typeset(doc, text.replace(/\r\n?/g, "\n").split(/\n{2,}/).map((t) => ({ kind: "p" as const, text: t })), { size: paperOf(o.paper), margin: (+o.margin / 25.4) * 72, font: o.font as "arimo", fontSize: +o.size, lineHeight: 1.45, pageNumbers: !!o.num }, progress);
     return save(doc, "text.pdf", `${n} page${n === 1 ? "" : "s"}`);
   } }),
-  p({ slug: "markdown-to-pdf", name: "Markdown to PDF", desc: "Headings, lists, quotes, tables and code blocks typeset into a tidy PDF", featured: true, keywords: "md to pdf readme", input: "text", accept: undefined, sample: "# Project notes\n\nA short **Markdown** document, typeset with real fonts.\n\n## To do\n\n- [x] Write the outline\n- [ ] Review with the team\n  - Check numbers\n\n> Quotes get a rule on the left.\n\n| Item | Cost |\n|---|---:|\n| Hosting | 12 |\n| Domain | 9 |\n\n```js\nconsole.log(\"code keeps its spacing\");\n```\n", opts: [sel("paper", "Paper", [["a4", "A4"], ["letter", "Letter"], ["legal", "Legal"], ["a5", "A5"]]), sel("font", "Body font", [["arimo", "Sans"], ["tinos", "Serif"]]), nm("size", "Font size", 11, 7, 20, 0.5, "pt"), nm("margin", "Margins", 22, 5, 50, 1, "mm"), tog("num", "Page numbers", true)], run: async ({ text, o, progress }) => {
+  p({ slug: "markdown-to-pdf", name: "Markdown to PDF", desc: "Headings, lists, quotes, tables and code blocks typeset into a tidy PDF", featured: true, keywords: "md to pdf readme", input: "text", accept: undefined, sample: "# Project notes\n\nA short **Markdown** document, typeset with real fonts.\n\n## To do\n\n- [x] Write the outline\n- [ ] Review with the team\n  - Check numbers\n\n> Quotes get a rule on the left.\n\n| Item | Cost |\n|---|---:|\n| Hosting | 12 |\n| Domain | 9 |\n\n```js\nconsole.log(\"code keeps its spacing\");\n```\n", opts: [own(sel("paper", "Paper", [["a4", "A4"], ["letter", "Letter"], ["legal", "Legal"], ["a5", "A5"], ["a3", "A3"]]), { kind: "text", placeholder: "W x H in mm, like 210x99", default: "210x99" }), sel("font", "Body font", [["arimo", "Sans"], ["tinos", "Serif"]]), nm("size", "Font size", 11, 7, 20, 0.5, "pt"), nm("margin", "Margins", 22, 5, 50, 1, "mm"), tog("num", "Page numbers", true)], run: async ({ text, o, progress }) => {
     if (!text.trim()) return { error: "Type or paste some Markdown." };
     const { PDFDocument } = await lib(), doc = await PDFDocument.create();
-    const { typeset, parseMarkdown, PAPER } = await import("./lib/typeset"), blocks = parseMarkdown(text);
+    const { typeset, parseMarkdown, paperOf } = await import("./lib/typeset"), blocks = parseMarkdown(text);
     const title = blocks.find((b) => b.kind === "h1")?.text;
     if (title) doc.setTitle(title);
-    const n = await typeset(doc, blocks, { size: PAPER[String(o.paper)], margin: (+o.margin / 25.4) * 72, font: o.font as "arimo", fontSize: +o.size, lineHeight: 1.5, pageNumbers: !!o.num }, progress);
+    const n = await typeset(doc, blocks, { size: paperOf(o.paper), margin: (+o.margin / 25.4) * 72, font: o.font as "arimo", fontSize: +o.size, lineHeight: 1.5, pageNumbers: !!o.num }, progress);
     return save(doc, `${(title ?? "document").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) || "document"}.pdf`, `${n} page${n === 1 ? "" : "s"}`);
   } }),
 ];
