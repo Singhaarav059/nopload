@@ -236,7 +236,10 @@ for (const engine of engines()) {
         await page.waitForSelector("main aside.card");
         await h.action().click();
         await outcome(page, 60000);
-        const cont = page.locator("main").getByText(/Continue with/i).first();
+        // The tool's own column: the sidebar beside it links every tool too,
+        // and opening Compress from there would bring no file.
+        const tool = page.locator("main .tp-main");
+        const cont = tool.getByText(/Continue with/i).first();
         await cont.waitFor({ timeout: 10000 });
         // The Continue-with list itself: the site's tool menu also sits in main and has its own "Compress PDF" link.
         await page.locator("main .ws-next a").filter({ hasText: /^Compress PDF$/ }).first().click({ timeout: 10000 });
