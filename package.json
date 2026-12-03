@@ -101,6 +101,7 @@
     "test:e2e:listen": "node tests/e2e/listen.mjs",
     "test:e2e:a11y": "node tests/e2e/a11y.mjs",
     "test:e2e:sw": "node tests/e2e/sw.mjs",
+    "test:e2e:options": "node tests/e2e/options.mjs",
     "test:e2e:autofill": "node tests/e2e/autofill.mjs",
     "test:e2e:csp": "node tests/e2e/csp.mjs",
     "test:e2e:promise": "node tests/e2e/promise.mjs",

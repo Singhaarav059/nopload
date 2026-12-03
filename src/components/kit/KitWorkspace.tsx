@@ -128,7 +128,7 @@ function Generic({ tool }: { tool: KitTool }) {
         </div>
       )}
       {fileInput && <Drop tool={tool} files={files} setFiles={setFiles} />}
-      {visible.length > 0 && <Options opts={visible} o={o} setO={setO} />}
+      {visible.length > 0 && <Options opts={visible} o={o} setO={setO} slug={tool.slug} />}
       {(!auto || (fileInput && tool.live === false)) && (
         <div>
           <button type="button" className="btn btn-primary" onClick={run} disabled={busy || (fileInput && !files.length)}>
@@ -210,7 +210,28 @@ function Drop({ tool, files, setFiles }: { tool: KitTool; files: File[]; setFile
   );
 }
 
-export function Options({ opts, o, setO }: { opts: Opt[]; o: Vals; setO: React.Dispatch<React.SetStateAction<Vals>> }) {
+// Ranges whose max is the real end, not just as far as the slider goes:
+// shares (0–1, or % of something), angles, 8-bit levels, colour distances and
+// audio levels past which the result breaks or clips. The rest take a typed
+// value up to 10 times the slider's reach.
+const HARD_KEYS = new Set(["q", "op", "opacity", "alpha", "amt", "sev", "vol", "deg", "angle", "rot", "hue", "tol", "soft", "t", "th", "cents", "pitch", "dark", "sh", "gs", "inv", "sep", "contrast", "border", "a", "skx", "sky", "rx", "ry", "x", "y", "w", "h", "cw", "ch", "target"]);
+const HARD = new Set([
+  "rounded-corners:r", "square-image:pad", "favicon-generator:pad", "circle-crop:rw", "text-favicon:size", "logo-watermark:size",
+  "adjust-image:b", "adjust-image:c", "neumorphism-generator:int", "wave-generator:height", "border-radius-generator:tl", "border-radius-generator:tr",
+  "border-radius-generator:br", "border-radius-generator:bl", "border-radius-generator:tl2", "border-radius-generator:tr2", "border-radius-generator:br2",
+  "border-radius-generator:bl2", "text-to-speech:rate", "video-speed-changer:s", "frequency-sweep:b", "tone-generator:f", "ringtone-maker:len",
+]);
+export function typedRange(slug: string, x: Extract<Opt, { type: "range" }>): [number, number] {
+  const hard = x.hard ?? (HARD.has(`${slug}:${x.key}`) || HARD_KEYS.has(x.key) || /%|°|deg/.test(x.unit ?? "") || (x.min >= 0 && x.max <= 1));
+  if (hard) return [x.typedMin ?? x.min, x.typedMax ?? x.max];
+  const reach = x.max - Math.min(0, x.min);
+  return [x.typedMin ?? (x.min < 0 ? x.min * 10 : x.min), x.typedMax ?? x.max + reach * 9];
+}
+
+// The value that stands for "Custom…" in a select (no tool uses it as a choice).
+const OWN = "__custom__";
+
+export function Options({ opts, o, setO, slug = "" }: { opts: Opt[]; o: Vals; setO: React.Dispatch<React.SetStateAction<Vals>>; slug?: string }) {
   const set = (k: string, v: string | number | boolean) => setO((p) => ({ ...p, [k]: v }));
   return (
     <div className="card grid gap-x-5 gap-y-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -225,20 +246,43 @@ export function Options({ opts, o, setO }: { opts: Opt[]; o: Vals; setO: React.D
             </label>
           );
         }
+        if (x.type === "range") {
+          const [lo, hi] = typedRange(slug, x);
+          return (
+            <div key={x.key} className="grid gap-1.5 text-[13px] font-medium text-muted">
+              <span className="flex items-center justify-between gap-2">
+                <label htmlFor={id}>{x.label}</label>
+                <span className="flex items-center gap-1 text-ink">
+                  <NumberBox label={`${x.label} value`} value={Number(v)} min={lo} max={hi} step={x.step ?? 1} onChange={(n) => set(x.key, n)}
+                    className="h-8 w-[5.5rem] py-0 text-end" />
+                  {x.unit && <span className="text-muted">{x.unit}</span>}
+                </span>
+              </span>
+              <input id={id} type="range" min={x.min} max={x.max} step={x.step ?? 1} value={Number(v)} onChange={(e) => set(x.key, +e.target.value)} className="h-10 accent-(--brand)" />
+            </div>
+          );
+        }
+        const own = x.type === "select" && x.custom && !x.choices.some((c) => (Array.isArray(c) ? c[0] : c) === String(v)) ? x.custom : undefined;
         return (
           <label key={x.key} htmlFor={id} className={`grid gap-1.5 text-[13px] font-medium text-muted ${x.type === "textarea" ? "sm:col-span-2 lg:col-span-3" : ""}`}>
             <span className="flex justify-between gap-2">
               {x.label}
-              {x.type === "range" && <span className="tabular text-ink">{String(v)}{x.unit ?? ""}</span>}
             </span>
             {x.type === "select" ? (
-              <select id={id} className="field" value={String(v)} onChange={(e) => set(x.key, e.target.value)}>
-                {x.choices.map((c) => { const [val, lab] = Array.isArray(c) ? c : [c, c]; return <option key={val} value={val}>{lab}</option>; })}
-              </select>
+              <>
+                <select id={id} className="field" value={own ? OWN : String(v)} onChange={(e) => set(x.key, e.target.value === OWN && x.custom ? x.custom.default : e.target.value)}>
+                  {x.choices.map((c) => { const [val, lab] = Array.isArray(c) ? c : [c, c]; return <option key={val} value={val}>{lab}</option>; })}
+                  {x.custom && <option value={OWN}>Custom…</option>}
+                </select>
+                {own?.kind === "number" && (
+                  <NumberBox label={`${x.label}, custom`} value={Number(v)} min={own.min} max={own.max} step={own.step ?? "any"} unit={own.unit} onChange={(n) => set(x.key, String(n))} />
+                )}
+                {own?.kind === "text" && (
+                  <input aria-label={`${x.label}, custom`} className="field font-mono" value={String(v)} placeholder={own.placeholder} onChange={(e) => set(x.key, e.target.value)} />
+                )}
+              </>
             ) : x.type === "textarea" ? (
               <textarea id={id} className="field font-mono text-[13px]" rows={x.rows ?? 4} value={String(v)} placeholder={x.placeholder} onChange={(e) => set(x.key, e.target.value)} />
-            ) : x.type === "range" ? (
-              <input id={id} type="range" min={x.min} max={x.max} step={x.step ?? 1} value={Number(v)} onChange={(e) => set(x.key, +e.target.value)} className="h-10 accent-(--brand)" />
             ) : x.type === "color" ? (
               <span className="flex gap-2">
                 <input id={id} type="color" value={/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v) : "#000000"} onChange={(e) => set(x.key, e.target.value)} className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-line bg-surface p-1" />
@@ -246,7 +290,8 @@ export function Options({ opts, o, setO }: { opts: Opt[]; o: Vals; setO: React.D
               </span>
             ) : x.type === "number" ? (
               <span className="relative">
-                <input id={id} type="number" inputMode="decimal" className="field tabular" min={x.min} max={x.max} step={x.step ?? "any"} value={Number.isNaN(Number(v)) ? "" : String(v)} onChange={(e) => set(x.key, e.target.value === "" ? NaN : +e.target.value)} />
+                {/* max is only a hint, left off the field so it isn't shown as an error: a typed value past it reaches the tool, which checks what it must. */}
+                <input id={id} type="number" inputMode="decimal" className="field tabular" min={x.min} step={x.step ?? "any"} value={Number.isNaN(Number(v)) ? "" : String(v)} onChange={(e) => set(x.key, e.target.value === "" ? NaN : +e.target.value)} />
                 {x.unit && <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[13px] text-muted">{x.unit}</span>}
               </span>
             ) : (
@@ -256,6 +301,29 @@ export function Options({ opts, o, setO }: { opts: Opt[]; o: Vals; setO: React.D
         );
       })}
     </div>
+  );
+}
+
+// A number typed freely: a keystroke that makes a number in [min, max] counts
+// at once; anything else is brought into range when the field is left.
+function NumberBox({ label, value, min, max, step, unit, className = "", onChange }: {
+  label: string; value: number; min: number; max: number; step: number | "any"; unit?: string; className?: string; onChange: (v: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const ok = (n: number) => Number.isFinite(n) && n >= min && n <= max;
+  return (
+    <span className="relative block">
+      <input type="number" inputMode="decimal" aria-label={label} className={`field tabular ${unit ? "pe-12" : ""} ${className}`} min={min} max={max} step={step}
+        value={draft ?? (Number.isFinite(value) ? String(value) : "")}
+        onChange={(e) => { const t = e.target.value; setDraft(t); if (t.trim() !== "" && ok(Number(t))) onChange(Number(t)); }}
+        onBlur={() => {
+          if (draft === null) return;
+          const n = Number(draft);
+          onChange(draft.trim() === "" || !Number.isFinite(n) ? (ok(value) ? value : min) : Math.min(max, Math.max(min, n)));
+          setDraft(null);
+        }} />
+      {unit && <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[13px] text-muted">{unit}</span>}
+    </span>
   );
 }
 
@@ -314,7 +382,7 @@ export function Result({ out, tool }: { out: Out; tool: KitTool }) {
     return (
       <div className="card overflow-hidden">
         <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2 text-[13px] text-muted">
-          <span className="tabular">{rows.length.toLocaleString()} rows</span>
+          <span className="tabular">{rows.length.toLocaleString()} rows{rows.length > 2000 && ", the first 2,000 shown; Copy and CSV have them all"}</span>
           <span className="flex gap-2">
             <CopyBtn text={csvOf(head, rows).replace(/,/g, "\t")} label="Copy" />
             <DlBtn blob={new Blob([csvOf(head, rows)], { type: "text/csv" })} name={`${tool.slug}.csv`} label="CSV" />

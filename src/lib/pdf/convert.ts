@@ -163,7 +163,10 @@ function boxBlur(src: Float32Array, w: number, h: number, r: number) {
 }
 
 // ── PDF → images
-type ImageOptions = { dpi: string; customDpi?: string; format: string; pageRange?: string; transparent?: boolean };
+// `quality`: JPG and WebP, 1 to 100 (92 when unset).
+type ImageOptions = { dpi: string; customDpi?: string; format: string; pageRange?: string; transparent?: boolean; quality?: number };
+// The most dpi asked for; past what the device can draw, fitScale lowers it and the image says so.
+export const MAX_IMAGE_DPI = 2400;
 const IMAGE_TYPES = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" } as const;
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
@@ -173,7 +176,8 @@ const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "
 export async function pdfToImages(file: File, o: ImageOptions, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
   const doc = await openPdf(await file.arrayBuffer());
   try {
-    const dpi = o.dpi === "custom" ? Math.min(600, Math.max(72, Number(o.customDpi) || 150)) : Number(o.dpi) || 150;
+    const dpi = o.dpi === "custom" ? Math.min(MAX_IMAGE_DPI, Math.max(10, Number(o.customDpi) || 150)) : Number(o.dpi) || 150;
+    const quality = o.quality && o.quality > 0 ? Math.min(100, o.quality) / 100 : 0.92;
     const type = IMAGE_TYPES[o.format as keyof typeof IMAGE_TYPES] ?? IMAGE_TYPES.jpg;
     // JPEG has no alpha: a clear background would come out black.
     const background = o.transparent && type !== "image/jpeg" ? "rgba(0,0,0,0)" : "#ffffff";
@@ -192,7 +196,7 @@ export async function pdfToImages(file: File, o: ImageOptions, progress?: Progre
         canvas = await renderPage(page, scale, background, { signal });
         page.cleanup();
         // Safari writes PNG when asked for WebP: name the file by what it got.
-        const blob = await canvasToBlob(canvas, type, 0.92);
+        const blob = await canvasToBlob(canvas, type, quality);
         out.push({
           name: `${baseName(file.name)}-${String(i + 1).padStart(pad, "0")}.${EXT[blob.type] ?? EXT[type]}`,
           blob,

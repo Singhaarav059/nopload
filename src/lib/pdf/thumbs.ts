@@ -22,11 +22,13 @@ export async function forgetDoc(file: Blob) {
   if (p) closePdf(await p).catch(() => {});
 }
 
-// Renders run two at a time so a 300-page file doesn't freeze the tab.
+// Renders run two at a time so a 300-page file doesn't freeze the tab; four
+// on a machine with 8 or more cores.
+const SLOTS = typeof navigator !== "undefined" && (navigator.hardwareConcurrency ?? 0) >= 8 ? 4 : 2;
 let active = 0;
 const queue: (() => void)[] = [];
 async function slot<T>(fn: () => Promise<T>): Promise<T> {
-  if (active >= 2) await new Promise<void>((r) => queue.push(r));
+  if (active >= SLOTS) await new Promise<void>((r) => queue.push(r));
   active++;
   try {
     return await fn();

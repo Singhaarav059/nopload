@@ -33,13 +33,19 @@ export const CATEGORIES: { id: CategoryId }[] = [
 //  chat    – questions about one file, answered with page citations
 export type ToolMode = "files" | "pages" | "editor" | "scan" | "compare" | "check" | "url" | "chat" | "listen";
 
+// A select's `custom`: a "Custom…" entry beside the choices, for a number
+// typed in (`default` when first picked; it must not be one of the choices).
+// The value stays a string ("6", "12"), so processing reads it like a choice.
+export type CustomValue = { min: number; max: number; step?: number; unit?: string; default: string };
+
 export type OptionDef =
-  | { key: string; type: "select"; choices: string[]; default: string; when?: Cond }
+  | { key: string; type: "select"; choices: string[]; default: string; custom?: CustomValue; when?: Cond }
   // Up to `max` of the choices, joined with "+" ("eng+hin"), in the order picked.
   | { key: string; type: "multi"; choices: string[]; max: number; default: string; when?: Cond }
   | { key: string; type: "toggle"; default: boolean; when?: Cond }
   | { key: string; type: "number"; min: number; max: number; step?: number; default: number; when?: Cond }
-  | { key: string; type: "range"; min: number; max: number; step?: number; default: number; unit?: string; when?: Cond }
+  // The slider runs from min to max; typedMin and typedMax widen what can be typed beside it.
+  | { key: string; type: "range"; min: number; max: number; step?: number; default: number; unit?: string; typedMin?: number; typedMax?: number; when?: Cond }
   | { key: string; type: "text"; default: string; placeholder?: string; when?: Cond }
   // `strength`: a strength meter and a suggested password, which also fills `confirm`.
   | { key: string; type: "password"; default: string; when?: Cond; strength?: boolean; confirm?: string }
@@ -111,6 +117,18 @@ export const OCR_LANGS = [
   "vie", "yid", "yor",
 ];
 
+// Paper sizes beside a page's own; "custom" takes pageWidth × pageHeight in mm
+// (src/lib/pdf/impose.ts paperSize).
+const SHEETS = ["same", "a4", "letter", "a3", "a5", "legal", "custom"];
+const PAPER_MM = (on: Cond): OptionDef[] => [
+  { key: "pageWidth", type: "number", min: 10, max: 5080, default: 210, when: on },
+  { key: "pageHeight", type: "number", min: 10, max: 5080, default: 297, when: on },
+];
+// A resolution to read or draw pages at, typed in beside the presets.
+const DPI: CustomValue = { min: 72, max: 1200, unit: "dpi", default: "400" };
+// A margin for page numbers and headers, in millimetres, beside the presets.
+const MARGIN_MM: CustomValue = { min: 0, max: 200, step: 0.5, unit: "mm", default: "10" };
+
 // Compress to a size: the sizes offered, in KB.
 const TARGET_KB = ["100", "200", "300", "500", "1000", "custom"];
 
@@ -133,7 +151,7 @@ const ALL: Tool[] = [
     options: [
       { key: "splitMode", type: "select", choices: ["ranges", "every", "size", "bookmarks"], default: "ranges" },
       { key: "ranges", type: "text", default: "1-2, 3-4", placeholder: "1-3, 4, 5-8", when: { key: "splitMode", is: ["ranges"] } },
-      { key: "every", type: "number", min: 1, max: 500, default: 1, when: { key: "splitMode", is: ["every"] } },
+      { key: "every", type: "number", min: 1, max: 100000, default: 1, when: { key: "splitMode", is: ["every"] } },
       { key: "maxSize", type: "number", min: 1, max: 512000, default: 5, when: { key: "splitMode", is: ["size"] } },
       { key: "sizeUnit", type: "select", choices: ["MB", "KB"], default: "MB", when: { key: "splitMode", is: ["size"] } },
       { key: "allowCompression", type: "toggle", default: false, when: { key: "splitMode", is: ["size"] } },
@@ -159,8 +177,10 @@ const ALL: Tool[] = [
     id: "nUp", slug: "n-up-pdf", category: "organize", icon: "Grid2x2", mode: "files",
     runtime: "browser", accept: PDF, multiple: true, chainable: true, isNew: true,
     options: [
-      { key: "nupPages", type: "select", choices: ["2", "4", "9"], default: "2" },
-      { key: "sheetSize", type: "select", choices: ["same", "a4", "letter"], default: "same" },
+      // Any number of pages a sheet (src/lib/pdf/impose.ts gridFor).
+      { key: "nupPages", type: "select", choices: ["2", "4", "9"], default: "2", custom: { min: 1, max: 1024, default: "6" } },
+      { key: "sheetSize", type: "select", choices: SHEETS, default: "same" },
+      ...PAPER_MM({ key: "sheetSize", is: ["custom"] }),
       { key: "nupFrame", type: "toggle", default: false },
     ],
   },
@@ -168,14 +188,19 @@ const ALL: Tool[] = [
     id: "booklet", slug: "pdf-booklet", category: "organize", icon: "BookOpen", mode: "files",
     runtime: "browser", accept: PDF, multiple: true, chainable: true, isNew: true,
     options: [
-      { key: "sheetSize", type: "select", choices: ["same", "a4", "letter"], default: "same" },
+      { key: "sheetSize", type: "select", choices: SHEETS, default: "same" },
+      ...PAPER_MM({ key: "sheetSize", is: ["custom"] }),
       { key: "binding", type: "select", choices: ["left", "right"], default: "left" },
     ],
   },
   {
     id: "removeBlank", slug: "remove-blank-pages", category: "organize", icon: "Eraser", mode: "files",
     runtime: "browser", accept: PDF, multiple: true, chainable: true, isNew: true,
-    options: [{ key: "blankLevel", type: "select", choices: ["strict", "normal", "lenient"], default: "normal" }],
+    options: [
+      { key: "blankLevel", type: "select", choices: ["strict", "normal", "lenient", "custom"], default: "normal" },
+      // % of the page dark enough to be ink; "normal" is 0.005.
+      { key: "blankInk", type: "number", min: 0, max: 100, step: 0.001, default: 0.005, when: { key: "blankLevel", is: ["custom"] } },
+    ],
   },
   {
     // Page 1 of each file, then page 2 of each…; the order of the files counts.
@@ -188,9 +213,10 @@ const ALL: Tool[] = [
     runtime: "browser", accept: IMAGES, multiple: true,
     options: [
       { key: "filter", type: "select", choices: ["document", "bw", "grayscale", "color"], default: "document" },
-      { key: "pageSize", type: "select", choices: ["fit", "a4", "letter"], default: "a4" },
-      { key: "orientation", type: "select", choices: ["auto", "portrait", "landscape"], default: "auto", when: { key: "pageSize", is: ["a4", "letter"] } },
-      { key: "margin", type: "range", min: 0, max: 50, default: 0, unit: " mm", when: { key: "pageSize", is: ["a4", "letter"] } },
+      { key: "pageSize", type: "select", choices: ["fit", "a4", "letter", "a3", "a5", "legal", "custom"], default: "a4" },
+      ...PAPER_MM({ key: "pageSize", is: ["custom"] }),
+      { key: "orientation", type: "select", choices: ["auto", "portrait", "landscape"], default: "auto", when: { key: "pageSize", is: ["a4", "letter", "a3", "a5", "legal"] } },
+      { key: "margin", type: "range", min: 0, max: 50, typedMax: 500, default: 0, unit: " mm", when: { key: "pageSize", is: ["a4", "letter", "a3", "a5", "legal", "custom"] } },
       { key: "separate", type: "toggle", default: false },
     ],
   },
@@ -201,9 +227,12 @@ const ALL: Tool[] = [
     options: [
       // A size to get under, in KB of 1,024 bytes (src/lib/pdf/targetsize.ts), or "off" for a level.
       { key: "targetKb", type: "select", choices: ["off", ...TARGET_KB], default: "off" },
-      { key: "customKb", type: "number", min: 10, max: 100000, default: 150, when: { key: "targetKb", is: ["custom"] } },
+      { key: "customKb", type: "number", min: 1, max: 10000000, default: 150, when: { key: "targetKb", is: ["custom"] } },
       { key: "allowGray", type: "toggle", default: false, when: { key: "targetKb", is: TARGET_KB } },
-      { key: "level", type: "select", choices: ["extreme", "recommended", "light"], default: "recommended", when: { key: "targetKb", is: ["off"] } },
+      { key: "level", type: "select", choices: ["extreme", "recommended", "light", "custom"], default: "recommended", when: { key: "targetKb", is: ["off"] } },
+      // src/lib/pdf/optimize.ts levelSettings.
+      { key: "imageDpi", type: "number", min: 36, max: 1200, default: 150, when: { key: "level", is: ["custom"] } },
+      { key: "imageQuality", type: "range", min: 10, max: 100, default: 70, unit: "%", when: { key: "level", is: ["custom"] } },
     ],
   },
   {
@@ -213,10 +242,10 @@ const ALL: Tool[] = [
     runtime: "browser", accept: IMAGES, multiple: true, isNew: true,
     options: [
       { key: "examPreset", type: "select", choices: ["photo", "signature", "passport", "custom"], default: "photo" },
-      { key: "examWidth", type: "number", min: 10, max: 4000, default: 200, when: { key: "examPreset", is: ["custom"] } },
-      { key: "examHeight", type: "number", min: 10, max: 4000, default: 230, when: { key: "examPreset", is: ["custom"] } },
-      { key: "examMinKb", type: "number", min: 0, max: 5000, default: 10, when: { key: "examPreset", is: ["custom"] } },
-      { key: "examMaxKb", type: "number", min: 1, max: 5000, default: 50, when: { key: "examPreset", is: ["custom"] } },
+      { key: "examWidth", type: "number", min: 1, max: 16384, default: 200, when: { key: "examPreset", is: ["custom"] } },
+      { key: "examHeight", type: "number", min: 1, max: 16384, default: 230, when: { key: "examPreset", is: ["custom"] } },
+      { key: "examMinKb", type: "number", min: 0, max: 100000, default: 10, when: { key: "examPreset", is: ["custom"] } },
+      { key: "examMaxKb", type: "number", min: 1, max: 100000, default: 50, when: { key: "examPreset", is: ["custom"] } },
       { key: "examFit", type: "select", choices: ["crop", "pad"], default: "crop" },
       { key: "examGray", type: "toggle", default: false },
     ],
@@ -253,7 +282,7 @@ const ALL: Tool[] = [
       { key: "ocrLang", type: "multi", choices: OCR_LANGS, max: MAX_OCR_LANGS, default: "eng" },
       // PaddleOCR (src/lib/pdf/paddle.ts); downloads about 36 MB the first time.
       { key: "ocrEngine", type: "select", choices: ["standard", "accurate"], default: "standard", when: { key: "ocrLang", is: PADDLE_LANGS } },
-      { key: "dpi", type: "select", choices: ["150", "200", "300"], default: "200" },
+      { key: "dpi", type: "select", choices: ["150", "200", "300"], default: "200", custom: DPI },
     ],
   },
   // ── Convert to PDF
@@ -266,7 +295,7 @@ const ALL: Tool[] = [
       { key: "pageWidth", type: "number", min: 10, max: 5000, default: 210, when: { key: "pageSize", is: ["custom"] } },
       { key: "pageHeight", type: "number", min: 10, max: 5000, default: 297, when: { key: "pageSize", is: ["custom"] } },
       { key: "orientation", type: "select", choices: ["auto", "portrait", "landscape"], default: "auto", when: { key: "pageSize", is: ["a4", "a3", "a5", "letter", "legal"] } },
-      { key: "margin", type: "range", min: 0, max: 50, default: 7, unit: " mm", when: { key: "pageSize", is: ["a4", "a3", "a5", "letter", "legal", "custom"] } },
+      { key: "margin", type: "range", min: 0, max: 50, typedMax: 500, default: 7, unit: " mm", when: { key: "pageSize", is: ["a4", "a3", "a5", "letter", "legal", "custom"] } },
       { key: "separate", type: "toggle", default: false },
     ],
   },
@@ -301,7 +330,9 @@ const ALL: Tool[] = [
       { key: "jpgMode", type: "select", choices: ["pages", "images"], default: "pages" },
       { key: "format", type: "select", choices: ["jpg", "png", "webp"], default: "jpg", when: { key: "jpgMode", is: ["pages"] } },
       { key: "dpi", type: "select", choices: ["72", "150", "300", "custom"], default: "150", when: { key: "jpgMode", is: ["pages"] } },
-      { key: "customDpi", type: "number", min: 72, max: 600, step: 1, default: 200, when: { key: "dpi", is: ["custom"] } },
+      // Past what the device can draw, the page is drawn at the most that fits and says so (src/lib/pdf/convert.ts).
+      { key: "customDpi", type: "number", min: 10, max: 2400, step: 1, default: 200, when: { key: "dpi", is: ["custom"] } },
+      { key: "imageQuality", type: "range", min: 10, max: 100, default: 92, unit: "%", when: { key: "format", is: ["jpg", "webp"] } },
       { key: "pageRange", type: "text", default: "", placeholder: "all", when: { key: "jpgMode", is: ["pages"] } },
       { key: "transparent", type: "toggle", default: false, when: { key: "format", is: ["png", "webp"] } },
     ],
@@ -328,7 +359,7 @@ const ALL: Tool[] = [
       { key: "pdfaLevel", type: "select", choices: ["1b", "2b", "2u", "3b", "3u"], default: "2b" },
       // pdfaRaster isn't an option: the workspace sets it once it knows whether some page must become an image.
       // Workflow steps never set it, and show both.
-      { key: "pdfaDpi", type: "select", choices: ["150", "200", "300"], default: "200", when: { key: "pdfaRaster", is: [true], unset: true } },
+      { key: "pdfaDpi", type: "select", choices: ["150", "200", "300"], default: "200", custom: DPI, when: { key: "pdfaRaster", is: [true], unset: true } },
       { key: "keepText", type: "toggle", default: true, when: { key: "pdfaRaster", is: [true], unset: true } },
     ],
   },
@@ -383,16 +414,16 @@ const ALL: Tool[] = [
       // {page} and {pages}; {filename} and {date} work too.
       { key: "template", type: "text", default: "{page} / {pages}", when: { key: "numberFormat", is: ["custom"] } },
       { key: "batesPrefix", type: "text", default: "", placeholder: "ABC", when: { key: "numberFormat", is: ["bates"] } },
-      { key: "batesDigits", type: "number", min: 1, max: 12, default: 6, when: { key: "numberFormat", is: ["bates"] } },
+      { key: "batesDigits", type: "number", min: 1, max: 20, default: 6, when: { key: "numberFormat", is: ["bates"] } },
       { key: "numberStyle", type: "select", choices: ["1", "i", "I", "a", "A"], default: "1", when: { key: "numberFormat", is: ["n", "pageN", "nOfTotal", "pageNOfTotal", "custom"] } },
-      { key: "startAt", type: "number", min: 1, max: 999999, default: 1 },
+      { key: "startAt", type: "number", min: 0, max: 1e12, default: 1 },
       { key: "pageRange", type: "text", default: "", placeholder: "all" },
-      { key: "skipFirstPages", type: "number", min: 0, max: 9999, default: 0 },
-      { key: "skipLastPages", type: "number", min: 0, max: 9999, default: 0 },
+      { key: "skipFirstPages", type: "number", min: 0, max: 1e7, default: 0 },
+      { key: "skipLastPages", type: "number", min: 0, max: 1e7, default: 0 },
       { key: "font", type: "select", choices: ["helvetica", "arimo", "tinos", "cousine", "noto"], default: "helvetica" },
-      { key: "fontSize", type: "range", min: 6, max: 36, default: 11, unit: "pt" },
+      { key: "fontSize", type: "range", min: 6, max: 36, typedMin: 1, typedMax: 400, default: 11, unit: "pt" },
       { key: "color", type: "color", default: "#1f2937" },
-      { key: "margin", type: "select", choices: ["small", "normal", "large"], default: "normal" },
+      { key: "margin", type: "select", choices: ["small", "normal", "large"], default: "normal", custom: MARGIN_MM },
       { key: "facing", type: "toggle", default: false },
     ],
   },
@@ -405,14 +436,14 @@ const ALL: Tool[] = [
       { key: "markText", type: "text", default: "CONFIDENTIAL", when: { key: "markType", is: ["text"] } },
       { key: "font", type: "select", choices: ["helvetica", "arimo", "tinos", "cousine", "noto"], default: "helvetica", when: { key: "markType", is: ["text"] } },
       { key: "markImage", type: "image", when: { key: "markType", is: ["image"] } },
-      { key: "fontSize", type: "range", min: 8, max: 160, default: 56, unit: "pt", when: { key: "markType", is: ["text"] } },
+      { key: "fontSize", type: "range", min: 8, max: 160, typedMin: 1, typedMax: 2000, default: 56, unit: "pt", when: { key: "markType", is: ["text"] } },
       { key: "color", type: "color", default: "#d33f6a", when: { key: "markType", is: ["text"] } },
       { key: "markBox", type: "toggle", default: false, when: { key: "markType", is: ["text"] } },
-      { key: "imageScale", type: "range", min: 5, max: 100, default: 40, unit: "%", when: { key: "markType", is: ["image"] } },
+      { key: "imageScale", type: "range", min: 5, max: 100, typedMin: 1, default: 40, unit: "%", when: { key: "markType", is: ["image"] } },
       { key: "position", type: "position", grid: 9, default: "middle-center" },
       { key: "mosaic", type: "toggle", default: false },
-      { key: "tileSpacing", type: "range", min: 60, max: 300, step: 10, default: 100, unit: "%", when: { key: "mosaic", is: [true] } },
-      { key: "opacity", type: "range", min: 5, max: 100, default: 30, unit: "%" },
+      { key: "tileSpacing", type: "range", min: 60, max: 300, step: 10, typedMin: 10, typedMax: 2000, default: 100, unit: "%", when: { key: "mosaic", is: [true] } },
+      { key: "opacity", type: "range", min: 5, max: 100, typedMin: 1, default: 30, unit: "%" },
       { key: "rotation", type: "range", min: -180, max: 180, default: 45, unit: "°" },
       { key: "layer", type: "select", choices: ["over", "under"], default: "over" },
       { key: "pageRange", type: "text", default: "", placeholder: "all" },
@@ -442,17 +473,20 @@ const ALL: Tool[] = [
       { key: "hfFooter", type: "text", default: "{page} / {pages}" },
       { key: "hfAlign", type: "select", choices: ["center", "left", "right"], default: "center" },
       { key: "pageRange", type: "text", default: "", placeholder: "all" },
-      { key: "hfSkipFirst", type: "number", min: 0, max: 9999, default: 0 },
+      { key: "hfSkipFirst", type: "number", min: 0, max: 1e7, default: 0 },
       { key: "font", type: "select", choices: ["helvetica", "arimo", "tinos", "cousine", "noto"], default: "helvetica" },
-      { key: "fontSize", type: "range", min: 6, max: 36, default: 10, unit: "pt" },
+      { key: "fontSize", type: "range", min: 6, max: 36, typedMin: 1, typedMax: 400, default: 10, unit: "pt" },
       { key: "color", type: "color", default: "#1f2937" },
-      { key: "margin", type: "select", choices: ["small", "normal", "large"], default: "normal" },
+      { key: "margin", type: "select", choices: ["small", "normal", "large"], default: "normal", custom: MARGIN_MM },
     ],
   },
   {
     id: "resize", slug: "resize-pdf", category: "edit", icon: "Scaling", mode: "files",
     runtime: "browser", accept: PDF, multiple: true, chainable: true, isNew: true,
-    options: [{ key: "pageSize", type: "select", choices: ["a4", "letter", "a3", "a5", "legal"], default: "a4" }],
+    options: [
+      { key: "pageSize", type: "select", choices: ["a4", "letter", "a3", "a5", "legal", "custom"], default: "a4" },
+      ...PAPER_MM({ key: "pageSize", is: ["custom"] }),
+    ],
   },
   // Document structure (src/lib/pdf/structure.ts).
   {
@@ -472,7 +506,7 @@ const ALL: Tool[] = [
     runtime: "browser", accept: PDF, multiple: true, chainable: true, isNew: true,
     options: [
       { key: "bookmarkMode", type: "select", choices: ["auto", "remove"], default: "auto" },
-      { key: "bookmarkDepth", type: "number", min: 1, max: 3, default: 2, when: { key: "bookmarkMode", is: ["auto"] } },
+      { key: "bookmarkDepth", type: "number", min: 1, max: 6, default: 2, when: { key: "bookmarkMode", is: ["auto"] } },
     ],
   },
   {
@@ -535,7 +569,7 @@ const ALL: Tool[] = [
     id: "redact", slug: "redact-pdf", category: "security", icon: "SquareSlash", mode: "editor",
     runtime: "browser", accept: PDF, multiple: true,
     options: [
-      { key: "redactDpi", type: "select", choices: ["150", "200", "300"], default: "200" },
+      { key: "redactDpi", type: "select", choices: ["150", "200", "300"], default: "200", custom: DPI },
       // Scanned pages are read with OCR before searching (src/lib/pdf/security.ts searchable).
       { key: "ocrLang", type: "multi", choices: OCR_LANGS, max: MAX_OCR_LANGS, default: "eng" },
     ],
@@ -591,10 +625,12 @@ const IN_BROWSER: Partial<Record<ToolId, Partial<Tool>>> = {
     desc: "tool.htmlToPdf.descStatic",
     accept: ["html", "htm", "zip"],
     options: [
-      { key: "pageSize", type: "select", choices: ["a4", "letter", "a3", "a5"], default: "a4" },
-      { key: "orientation", type: "select", choices: ["portrait", "landscape"], default: "portrait" },
-      { key: "margin", type: "select", choices: ["none", "small", "large"], default: "small" },
-      { key: "screenWidth", type: "select", choices: ["page", "1440", "1024", "390"], default: "page" },
+      { key: "pageSize", type: "select", choices: ["a4", "letter", "a3", "a5", "legal", "custom"], default: "a4" },
+      ...PAPER_MM({ key: "pageSize", is: ["custom"] }),
+      { key: "orientation", type: "select", choices: ["portrait", "landscape"], default: "portrait", when: { key: "pageSize", is: ["a4", "letter", "a3", "a5", "legal"] } },
+      { key: "margin", type: "select", choices: ["none", "small", "large"], default: "small", custom: { min: 0, max: 200, step: 0.5, unit: "mm", default: "8" } },
+      // The width the page is laid out at, in CSS pixels.
+      { key: "screenWidth", type: "select", choices: ["page", "1440", "1024", "390"], default: "page", custom: { min: 200, max: 10000, unit: "px", default: "800" } },
     ],
   },
 };

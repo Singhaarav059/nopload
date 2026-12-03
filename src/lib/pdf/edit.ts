@@ -243,6 +243,14 @@ function fillVariables(text: string, file: File) {
 }
 
 const MARGINS: Record<string, [number, number]> = { small: [9, 0.025], normal: [18, 0.045], large: [36, 0.08] };
+// A preset's margin on a page vw × vh, or a custom one in millimetres ("12"),
+// which is kept as asked up to a third of the page.
+function marginOf(name: string | undefined, vw: number, vh: number) {
+  const mm = Number(name);
+  if (name && Number.isFinite(mm) && mm >= 0) return Math.min((mm / 25.4) * 72, Math.min(vw, vh) / 3);
+  const [mMin, mFrac] = MARGINS[name ?? "normal"] ?? MARGINS.normal;
+  return Math.min(Math.max(mMin, Math.min(vw, vh) * mFrac), Math.min(vw, vh) * 0.1);
+}
 
 // ── Previews (P2-12, StampPreview.tsx). `onto` makes a stamping tool draw into
 // a document it is given, on one page only, instead of opening the file.
@@ -318,7 +326,6 @@ export async function pageNumbers(
   const fill = (tpl: string, n: number, total: number) =>
     tpl.replace("{n}", formatNumber(n, style)).replace("{total}", formatNumber(total, style));
   const digits = Math.min(12, Math.max(1, Math.round(o.batesDigits ?? 6)));
-  const [mMin, mFrac] = MARGINS[o.margin ?? "normal"] ?? MARGINS.normal;
   const [vert, horiz] = o.position.split("-");
   for (let k = 0; k < numbered.length; k++) {
     const i = numbered[k];
@@ -335,7 +342,7 @@ export async function pageNumbers(
       : formatNumber(n, style);
     const { vw, vh } = visualFrame(page);
     // On a very small page the margin and the text shrink so the label stays on it.
-    const margin = Math.min(Math.max(mMin, Math.min(vw, vh) * mFrac), Math.min(vw, vh) * 0.1);
+    const margin = marginOf(o.margin, vw, vh);
     const size = Math.min(o.fontSize, (vh - 2 * margin) * 0.8);
     let h = horiz;
     // Facing pages: outer edge alternates.
@@ -362,14 +369,13 @@ export async function headerFooter(
   const pages = doc.getPages();
   const total = pages.length;
   const chosen = pageSet(o.pageRange, total);
-  const [mMin, mFrac] = MARGINS[o.margin ?? "normal"] ?? MARGINS.normal;
   const anchor = o.align === "left" ? "left" : o.align === "right" ? "right" : "center";
   const header = fillVariables(o.header.trim(), file), footer = fillVariables(o.footer.trim(), file);
   for (let i = 0; i < total; i++) {
     if (!chosen.has(i) || i < Math.max(0, o.skipFirst || 0) || (onto && i !== onto.only)) continue;
     const page = pages[i];
     const { vw, vh } = visualFrame(page);
-    const margin = Math.min(Math.max(mMin, Math.min(vw, vh) * mFrac), Math.min(vw, vh) * 0.1);
+    const margin = marginOf(o.margin, vw, vh);
     const size = Math.min(o.fontSize, (vh - 2 * margin) * 0.4);
     const vx = anchor === "left" ? margin : anchor === "right" ? vw - margin : vw / 2;
     const fill = (t: string) => t.replaceAll("{page}", String(i + 1)).replaceAll("{pages}", String(total));

@@ -9,6 +9,9 @@ type Opts = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
 const b = (v: unknown) => Boolean(v);
 const n = (v: unknown) => Number(v);
+// A paper option's value: a size by name, or "custom" as "<w>x<h>mm" from
+// pageWidth and pageHeight (src/lib/pdf/impose.ts paperSize).
+const paper = (o: Opts, key: string) => o[key] === "custom" ? `${n(o.pageWidth) || 210}x${n(o.pageHeight) || 297}mm` : s(o[key]);
 
 // Runs the per-file loop for tools that take several files and treat each alone.
 // A failure names the file it happened on. In a batch, a file that fails is
@@ -95,7 +98,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
         return each(files, progress, (f, p) => compressToSize(f, { targetBytes: kb * 1024, gray: b(o.allowGray) }, p, signal), signal);
       }
       const { compress } = await import("./optimize");
-      return each(files, progress, (f, p) => compress(f, { level: s(o.level) }, p, signal), signal);
+      return each(files, progress, (f, p) => compress(f, { level: s(o.level), dpi: n(o.imageDpi), quality: n(o.imageQuality) }, p, signal), signal);
     }
     case "examKit": {
       const { examKit, examSpec } = await import("./examkit");
@@ -121,14 +124,14 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
       const { imagesToPdf, scanFilter } = await import("./convert");
       const filtered = await Promise.all(files.map((f) => scanFilter(f, s(o.filter))));
       return imagesToPdf(filtered, files.map((_, i) => `scan-${i + 1}`), {
-        orientation: s(o.orientation) || "auto", pageSize: s(o.pageSize), margin: n(o.margin) || 0, separate: b(o.separate),
+        orientation: s(o.orientation) || "auto", pageSize: s(o.pageSize), margin: n(o.margin) || 0, width: n(o.pageWidth), height: n(o.pageHeight), separate: b(o.separate),
       }, progress).then((r) => r.length > 1 ? r : r.map((x) => ({ ...x, name: `scan-${new Date().toISOString().slice(0, 10)}.pdf` })));
     }
     case "pdfToJpg": {
       const { pdfToImages, extractImages } = await import("./convert");
       return each(files, progress, (f, p) =>
         s(o.jpgMode) === "images" ? extractImages(f, signal)
-          : pdfToImages(f, { dpi: s(o.dpi), customDpi: s(o.customDpi), format: s(o.format), pageRange: s(o.pageRange), transparent: b(o.transparent) }, p, signal), signal);
+          : pdfToImages(f, { dpi: s(o.dpi), customDpi: s(o.customDpi), format: s(o.format), pageRange: s(o.pageRange), transparent: b(o.transparent), quality: n(o.imageQuality) || undefined }, p, signal), signal);
     }
     case "pdfToWord": {
       const { pdfToWord } = await import("./convert");
@@ -207,15 +210,15 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "nUp": {
       const { nUp } = await import("./impose");
-      return each(files, progress, (f, p) => nUp(f, { per: Number(o.nupPages) || 2, paper: s(o.sheetSize), frame: b(o.nupFrame) }, p), signal);
+      return each(files, progress, (f, p) => nUp(f, { per: Number(o.nupPages) || 2, paper: paper(o, "sheetSize"), frame: b(o.nupFrame) }, p), signal);
     }
     case "booklet": {
       const { booklet } = await import("./impose");
-      return each(files, progress, (f, p) => booklet(f, { paper: s(o.sheetSize), binding: s(o.binding) }, p), signal);
+      return each(files, progress, (f, p) => booklet(f, { paper: paper(o, "sheetSize"), binding: s(o.binding) }, p), signal);
     }
     case "removeBlank": {
       const { removeBlank } = await import("./impose");
-      return each(files, progress, (f, p) => removeBlank(f, { level: s(o.blankLevel) }, p, signal), signal);
+      return each(files, progress, (f, p) => removeBlank(f, { level: s(o.blankLevel), inkPercent: n(o.blankInk) }, p, signal), signal);
     }
     case "mix": {
       const { mix } = await import("./impose");
@@ -223,7 +226,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "resize": {
       const { resize } = await import("./impose");
-      return each(files, progress, (f) => resize(f, { paper: s(o.pageSize) }), signal);
+      return each(files, progress, (f) => resize(f, { paper: paper(o, "pageSize") }), signal);
     }
     case "accessible": {
       const { tagPdf } = await import("./tag");
@@ -291,7 +294,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     case "htmlToPdf": {
       if (STATIC) {
         const { printable } = await import("@/lib/office/print");
-        return [await printable(files[0], { pageSize: s(o.pageSize), orientation: s(o.orientation), margin: s(o.margin), screenWidth: s(o.screenWidth) })];
+        return [await printable(files[0], { pageSize: paper(o, "pageSize"), orientation: s(o.orientation), margin: s(o.margin), screenWidth: s(o.screenWidth) })];
       }
       const form = new FormData();
       if (files[0]) form.append("file", files[0]);

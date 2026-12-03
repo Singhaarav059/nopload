@@ -1,4 +1,4 @@
-import { type KitTool, type Opt, type Out, fmt, sel, tog, nm, tx, col, num } from "./types";
+import { type KitTool, type Opt, type Out, fmt, sel, tog, nm, tx, col, num, own } from "./types";
 import { qrSvg, type Ecc } from "./lib/qr";
 import { barcodeSvg } from "./lib/barcode";
 
@@ -35,7 +35,7 @@ const toK = (v: number, f: string) => (f === "c" ? v + 273.15 : f === "f" ? (v -
 const fromK = (k: number, t: string) => (t === "c" ? k - 273.15 : t === "f" ? (k - 273.15) * (9 / 5) + 32 : t === "r" ? k * (9 / 5) : k);
 
 // ---- money --------------------------------------------------------------
-const cur = sel("cur", "Currency", [["₹", "₹ INR"], ["$", "$ USD"], ["€", "€ EUR"], ["£", "£ GBP"], ["¥", "¥ JPY"], ["", "None"]]);
+const cur = own(sel("cur", "Currency", [["₹", "₹ INR"], ["$", "$ USD"], ["€", "€ EUR"], ["£", "£ GBP"], ["¥", "¥ JPY"], ["", "None"]]), { kind: "text", placeholder: "Any symbol or code", default: "CHF" });
 const m = (n: number, c: unknown) => `${c ?? ""}${fmt(n, 2)}`;
 function emi(p: number, annual: number, months: number) {
   const r = annual / 1200;
@@ -132,7 +132,7 @@ export const UTILITY_TOOLS: KitTool[] = [
   u({ slug: "percentage-change", name: "Percentage Change", desc: "Increase or decrease between two values", opts: [nm("a", "From", 80), nm("b", "To", 100)], run: ({ o }) => { const a = num(o.a), b = num(o.b); const c = ((b - a) / Math.abs(a)) * 100; return { stats: [["Change", `${c >= 0 ? "+" : ""}${fmt(c, 4)}%`], ["Difference", fmt(b - a, 6)], ["Percentage difference", `${fmt((Math.abs(a - b) / ((a + b) / 2)) * 100, 4)}%`], ["Ratio", `${fmt(b / a, 6)}×`]] }; } }),
   u({ slug: "ratio-calculator", name: "Ratio Calculator", desc: "Simplify a ratio and scale it to a new value", opts: [nm("a", "A", 1920), nm("b", "B", 1080), nm("c", "New A (to scale)", 1280)], run: ({ o }) => { const a = num(o.a), b = num(o.b), g = gcd(Math.round(a), Math.round(b)) || 1; return { stats: [["Simplified", `${Math.round(a) / g} : ${Math.round(b) / g}`], ["As decimal", fmt(a / b, 6)], [`B when A = ${o.c}`, fmt((num(o.c) * b) / a, 4)], ["A as % of total", `${fmt((a / (a + b)) * 100, 2)}%`]] }; } }),
   u({ slug: "proportion-calculator", name: "Proportion Calculator", desc: "Solve A/B = C/x (the rule of three)", opts: [nm("a", "A", 3), nm("b", "B", 5), nm("c", "C", 12)], run: ({ o }) => ({ stats: [["x", fmt((num(o.b) * num(o.c)) / num(o.a), 8)], ["Equation", `${o.a}/${o.b} = ${o.c}/x`]] }) }),
-  u({ slug: "compound-interest", name: "Compound Interest", desc: "Growth with regular contributions, year by year", featured: true, opts: [nm("p", "Starting amount", 100000), nm("pmt", "Monthly contribution", 5000), nm("r", "Annual rate", 8, 0, 100, 0.1, "%"), nm("y", "Years", 10, 1, 100), sel("n", "Compounded", [["12", "Monthly"], ["4", "Quarterly"], ["1", "Yearly"], ["365", "Daily"]]), cur], run: ({ o }) => {
+  u({ slug: "compound-interest", name: "Compound Interest", desc: "Growth with regular contributions, year by year", featured: true, opts: [nm("p", "Starting amount", 100000), nm("pmt", "Monthly contribution", 5000), nm("r", "Annual rate", 8, 0, 100, 0.1, "%"), nm("y", "Years", 10, 1, 100), own(sel("n", "Compounded", [["12", "Monthly"], ["4", "Quarterly"], ["1", "Yearly"], ["365", "Daily"]]), { kind: "number", min: 1, max: 100000, default: "2" }), cur], run: ({ o }) => {
     const p = num(o.p), pmt = num(o.pmt), r = num(o.r) / 100, n = +o.n, Y = num(o.y);
     let bal = p, put = p;
     const rows: (string | number)[][] = [];

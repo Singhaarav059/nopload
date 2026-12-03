@@ -24,9 +24,13 @@ export function Options({
         const id = `${uid}-${d.key}`;
         const label = t(`opt.${d.key}`);
         // A short choice list shows as radio buttons, named by the label above them.
-        const asGroup = d.type === "select" && d.choices.length <= 3 && d.choices.every((c) => (t(`choice.${d.key}.${c}`)).length < 60) &&
+        // Compress's levels and the blank-page levels keep their descriptions with a fourth (custom) choice.
+        const asGroup = d.type === "select" && !d.custom && (d.choices.length <= 3 || (d.choices.length === 4 && ["level", "blankLevel"].includes(d.key))) &&
+          d.choices.every((c) => (t(`choice.${d.key}.${c}`)).length < 60) &&
           !["dpi", "pdfaDpi", "redactDpi", "rotation", "screenWidth"].includes(d.key);
         const value = values[d.key];
+        // A select's own value, typed in when none of its choices fits (a margin in mm, 6 pages a sheet).
+        const own = d.type === "select" && d.custom && !d.choices.includes(String(value)) ? d.custom : undefined;
         if (d.type === "toggle") {
           return (
             <label key={d.key} htmlFor={id} className="flex cursor-pointer items-center justify-between gap-4">
@@ -41,10 +45,19 @@ export function Options({
         }
         return (
           <div key={d.key}>
-            <label id={`${id}-label`} htmlFor={asGroup || d.type === "position" ? undefined : id} className="mb-1.5 flex items-baseline justify-between text-[13px] font-medium text-ink-2">
-              {label}
-              {d.type === "range" && <span className="tabular font-normal text-muted">{String(value)}{d.unit}</span>}
-            </label>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label id={`${id}-label`} htmlFor={asGroup || d.type === "position" ? undefined : id} className="text-[13px] font-medium text-ink-2">
+                {label}
+              </label>
+              {d.type === "range" && (
+                // The slider covers the usual values; any value from typedMin to typedMax can be typed here.
+                <span className="flex items-center gap-1 text-[13px] text-muted">
+                  <NumberField className="h-8 w-[5.5rem] py-0 text-end" label={label} value={Number(value)} min={d.typedMin ?? d.min} max={d.typedMax ?? d.max}
+                    step={d.step ?? 1} onChange={(v) => onChange(d.key, v)} />
+                  {d.unit?.trim()}
+                </span>
+              )}
+            </div>
             {d.type === "select" && (
               asGroup ? (
                 <div role="radiogroup" aria-labelledby={`${id}-label`} className="grid gap-1.5" onKeyDown={(e) => radioKeys(e, d.choices, String(value), (c) => onChange(d.key, c))}>
@@ -71,13 +84,23 @@ export function Options({
                   })}
                 </div>
               ) : (
-                <select id={id} className="field" value={String(value)} onChange={(e) => onChange(d.key, e.target.value)}>
-                  {d.choices.map((c) => (
-                    <option key={c} value={c}>
-                      {d.key === "summaryLang" && c !== "same" ? LOCALES.find((l) => l.code === c)?.name ?? c : d.key === "rotation" || d.key === "angle" ? `${c}°` : tOr(`choice.${d.key}.${c}`, c)}
-                    </option>
-                  ))}
-                </select>
+                <>
+                  <select id={id} className="field" value={own ? CUSTOM : String(value)}
+                    onChange={(e) => onChange(d.key, e.target.value === CUSTOM && d.custom ? d.custom.default : e.target.value)}>
+                    {d.choices.map((c) => (
+                      <option key={c} value={c}>
+                        {d.key === "summaryLang" && c !== "same" ? LOCALES.find((l) => l.code === c)?.name ?? c : d.key === "rotation" || d.key === "angle" ? `${c}°` : tOr(`choice.${d.key}.${c}`, c)}
+                      </option>
+                    ))}
+                    {d.custom && <option value={CUSTOM}>{t("opt.customValue")}</option>}
+                  </select>
+                  {own && (
+                    <div className="mt-2">
+                      <NumberField label={`${label} (${t("opt.customValue")})`} value={Number(value)} min={own.min} max={own.max} step={own.step ?? 1} unit={own.unit}
+                        onChange={(v) => onChange(d.key, String(v))} />
+                    </div>
+                  )}
+                </>
               )
             )}
             {d.type === "multi" && (
@@ -102,18 +125,8 @@ export function Options({
               />
             )}
             {d.type === "number" && (
-              <input
-                id={id}
-                type="number"
-                inputMode="numeric"
-                className="field tabular"
-                min={d.min}
-                max={d.max}
-                step={d.step ?? 1}
-                value={Number(value)}
-                aria-describedby={notes?.[d.key] ? `${id}-note` : undefined}
-                onChange={(e) => onChange(d.key, Math.min(d.max, Math.max(d.min, Number(e.target.value) || d.min)))}
-              />
+              <NumberField id={id} value={Number(value)} min={d.min} max={d.max} step={d.step ?? 1}
+                describedBy={notes?.[d.key] ? `${id}-note` : undefined} onChange={(v) => onChange(d.key, v)} />
             )}
             {d.type === "range" && (
               <input
@@ -167,6 +180,48 @@ export function Options({
         );
       })}
     </div>
+  );
+}
+
+// The select value that stands for "type your own" (never a real choice).
+const CUSTOM = "__custom__";
+
+// A number typed freely: each keystroke that makes a number in [min, max]
+// counts at once; anything else is brought into range when the field is left,
+// so typing "1" on the way to "12" in a field that starts at 10 isn't undone.
+function NumberField({ id, label, value, min, max, step, unit, describedBy, className = "", onChange }: {
+  id?: string; label?: string; value: number; min: number; max: number; step: number; unit?: string; describedBy?: string; className?: string;
+  onChange: (v: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const inRange = (n: number) => Number.isFinite(n) && n >= min && n <= max;
+  return (
+    <span className="relative block">
+      <input
+        id={id}
+        type="number"
+        inputMode={Number.isInteger(step) ? "numeric" : "decimal"}
+        className={`field tabular ${unit ? "pe-12" : ""} ${className}`}
+        min={min}
+        max={max}
+        step={step}
+        aria-label={label}
+        aria-describedby={describedBy}
+        value={draft ?? (Number.isFinite(value) ? String(value) : "")}
+        onChange={(e) => {
+          const text = e.target.value;
+          setDraft(text);
+          if (text.trim() !== "" && inRange(Number(text))) onChange(Number(text));
+        }}
+        onBlur={() => {
+          if (draft === null) return;
+          const n = Number(draft);
+          onChange(draft.trim() === "" || !Number.isFinite(n) ? (inRange(value) ? value : min) : Math.min(max, Math.max(min, n)));
+          setDraft(null);
+        }}
+      />
+      {unit && <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[13px] text-muted">{unit}</span>}
+    </span>
   );
 }
 

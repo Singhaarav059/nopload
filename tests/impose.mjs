@@ -206,6 +206,54 @@ await test("header and footer: filled in on the chosen pages", async () => {
   ok(/minutes/.test(texts[1]) && /2 \/ 3/.test(texts[1]) && /3 \/ 3/.test(texts[2]), JSON.stringify(texts));
 });
 
+await test("N-up: any count a sheet (6 and 16), on a custom paper size", async () => {
+  const [six] = await im.nUp(asFile(await labelled(7)), { per: 6, paper: "a4" });
+  const texts = await pagesText(await bytesOf(six.blob));
+  eq(texts.length, 2, "sheets");
+  eq(texts[0].split(" ").length, 6, `6 on the first sheet: ${texts[0]}`);
+  ok(texts[0].startsWith("P1 P2") && texts[1] === "P7", JSON.stringify(texts));
+  // 16 on a 300 x 200 mm sheet: the sheet is that size (either way round).
+  const [sixteen] = await runTool("nUp", [asFile(await labelled(16))], { nupPages: "16", sheetSize: "custom", pageWidth: 300, pageHeight: 200 });
+  const doc = await PDFDocument.load(await bytesOf(sixteen.blob));
+  eq(doc.getPageCount(), 1, "one sheet");
+  const { width, height } = doc.getPage(0).getSize();
+  const mm = [width, height].map((v) => Math.round((v / 72) * 25.4)).sort((a, b) => a - b);
+  eq(JSON.stringify(mm), JSON.stringify([200, 300]), "custom sheet in mm");
+  eq((await pagesText(await bytesOf(sixteen.blob)))[0].split(" ").length, 16, "16 pages");
+});
+
+await test("resize and booklet: a custom paper size in millimetres", async () => {
+  const [out] = await runTool("resize", [asFile(await labelled(2))], { pageSize: "custom", pageWidth: 100, pageHeight: 150 });
+  const page = (await PDFDocument.load(await bytesOf(out.blob))).getPage(0);
+  const { width, height } = page.getSize();
+  eq([width, height].map((v) => Math.round((v / 72) * 25.4)).join("x"), "100x150", "resized page");
+  eq(JSON.stringify(await pagesText(await bytesOf(out.blob))), JSON.stringify(["P1", "P2"]), "text kept");
+  const [book] = await runTool("booklet", [asFile(await labelled(4))], { sheetSize: "custom", pageWidth: 420, pageHeight: 297, binding: "left" });
+  const sheet = (await PDFDocument.load(await bytesOf(book.blob))).getPage(0).getSize();
+  eq(Math.round((Math.max(sheet.width, sheet.height) / 72) * 25.4), 420, "booklet sheet");
+});
+
+await test("remove blank pages: a custom ink limit decides what is blank", async () => {
+  const label = (i) => (i === 2 ? "" : i === 3 ? "ok" : `Page ${i} has text`);
+  const src = await labelled(3, label);
+  // A generous limit counts the page with one short word as blank too; a zero limit keeps every page with any ink.
+  const [lenient] = await runTool("removeBlank", [asFile(src)], { blankLevel: "custom", blankInk: 0.1 });
+  eq(lenient.note, "blankRemoved:2", "0.1% of the page");
+  const [strict] = await runTool("removeBlank", [asFile(src)], { blankLevel: "custom", blankInk: 0 });
+  eq(strict.note, "blankRemoved:1", "no ink at all");
+});
+
+await test("page numbers and header/footer take a margin in millimetres", async () => {
+  const pos = async (margin) => {
+    const [out] = await runTool("headerFooter", [asFile(await labelled(1, () => ""))], { hfHeader: "", hfFooter: "FOOT", hfAlign: "center", pageRange: "", hfSkipFirst: 0, fontSize: 10, color: "#000000", margin });
+    const pdf = await openPdf(await bytesOf(out.blob));
+    return (await (await pdf.getPage(1)).getTextContent()).items.find((t) => t.str === "FOOT").transform[5];
+  };
+  const y = await pos("40");
+  ok(Math.abs(y - (40 / 25.4) * 72) < 2, `40 mm footer at y ${y}`);
+  ok(y > (await pos("small")), "further in than the small preset");
+});
+
 await test("the tools run through runTool as a workflow step does", async () => {
   const src = asFile(await labelled(4));
   for (const [id, o] of [["nUp", { nupPages: "4", sheetSize: "same" }], ["booklet", { sheetSize: "a4", binding: "left" }], ["resize", { pageSize: "letter" }], ["grayscale", {}], ["removeBlank", { blankLevel: "normal" }]]) {

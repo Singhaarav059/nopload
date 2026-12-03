@@ -312,7 +312,8 @@ export function Editor({
     const kind = tool as EditorItem["kind"];
     const it: EditorItem = {
       id: uid(), page, kind, x: p.x, y: p.y, w: 0, h: 0,
-      color: tool === "highlight" ? "#facc15" : style.color, fill: tool === "rect" || tool === "ellipse" ? style.fill : null, stroke: style.stroke,
+      // A highlight is yellow unless a colour other than the default ink was picked.
+      color: tool === "highlight" ? (style.color === COLORS[0] ? "#facc15" : style.color) : style.color, fill: tool === "rect" || tool === "ellipse" ? style.fill : null, stroke: style.stroke,
       points: tool === "path" || tool === "line" ? [[p.x, p.y], [p.x, p.y]] : undefined,
       ...(isFieldKind(kind) ? newField(kind, items.value.filter((i) => i.kind === kind).length, t) : {}),
     };
@@ -1005,13 +1006,17 @@ export function Editor({
                   onClick={() => { setStyle((s) => ({ ...s, color: c })); if (selected) patch(selected.id, { color: c }); }}
                   className="h-7 w-7 rounded-full border border-line ring-offset-2 ring-offset-[var(--surface)] aria-pressed:ring-2 aria-pressed:ring-[var(--ink)]" style={{ background: c }} />
               ))}
+              {/* Any other colour. */}
+              <input type="color" aria-label={t("opt.color")} value={selected?.color ?? style.color}
+                onChange={(e) => { const c = e.target.value; setStyle((s) => ({ ...s, color: c })); if (selected) patch(selected.id, { color: c }); }}
+                className="h-7 w-9 cursor-pointer rounded-md border border-line bg-transparent" />
             </div>
             {(!selected || selected.kind === "text") && (
               <div className="flex items-center gap-2">
                 <label className="flex flex-1 items-center gap-2 text-[13px] text-ink-2">
                   {t("ed.fontSize")}
-                  <input type="number" min={6} max={96} className="field h-9 w-20" value={selected?.fontSize ?? style.fontSize}
-                    onChange={(e) => { const v = Math.max(6, Math.min(96, Number(e.target.value) || 12)); setStyle((s) => ({ ...s, fontSize: v })); if (selected) patch(selected.id, { fontSize: v }); }} />
+                  <input type="number" min={1} max={999} className="field h-9 w-20" value={selected?.fontSize ?? style.fontSize}
+                    onChange={(e) => { const v = Number(e.target.value); if (!(v >= 1 && v <= 999)) return; setStyle((s) => ({ ...s, fontSize: v })); if (selected) patch(selected.id, { fontSize: v }); }} />
                 </label>
                 <button className="icon-btn border border-line" aria-pressed={selected?.bold ?? style.bold} aria-label={t("ed.bold")}
                   onClick={() => { const b = !(selected?.bold ?? style.bold); setStyle((s) => ({ ...s, bold: b })); if (selected) patch(selected.id, { bold: b }); }}>
@@ -1022,7 +1027,7 @@ export function Editor({
             {(!selected || ["rect", "ellipse", "line", "path"].includes(selected.kind)) && toolId === "edit" && (
               <label className="flex items-center gap-2 text-[13px] text-ink-2">
                 {t("ed.stroke")}
-                <input type="range" min={0.5} max={12} step={0.5} className="flex-1 accent-[var(--accent)]" value={selected?.stroke ?? style.stroke}
+                <input type="range" min={0.5} max={48} step={0.5} className="flex-1 accent-[var(--accent)]" value={selected?.stroke ?? style.stroke}
                   onChange={(e) => { const v = Number(e.target.value); setStyle((s) => ({ ...s, stroke: v })); if (selected) patch(selected.id, { stroke: v }, false); }} />
               </label>
             )}

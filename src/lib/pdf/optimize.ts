@@ -218,9 +218,19 @@ async function dedupe(doc: PDFDocument) {
   return replace.size;
 }
 
-export async function compress(file: File, o: { level: string }, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
+// The settings for a level, or for "custom": images at `dpi` (36 to 1,200)
+// and JPEG `quality` (10 to 100), as large as they need for that, colours kept
+// as they are from quality 80 up, as "light" keeps them.
+export function levelSettings(o: { level: string; dpi?: number; quality?: number }): Settings {
+  if (o.level !== "custom") return LEVELS[o.level as keyof typeof LEVELS] ?? LEVELS.recommended;
+  const dpi = Math.min(1200, Math.max(36, Number(o.dpi) || 150));
+  const quality = Math.min(100, Math.max(10, Number(o.quality) || 70));
+  return { dpi, quality, maxSide: Math.round(dpi * 11.5), keepCmyk: quality >= 80 };
+}
+
+export async function compress(file: File, o: { level: string; dpi?: number; quality?: number }, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
   const original = await bytesOf(file);
-  const out = await shrink(file, LEVELS[o.level as keyof typeof LEVELS] ?? LEVELS.recommended, progress, undefined, signal);
+  const out = await shrink(file, levelSettings(o), progress, undefined, signal);
   const stem = baseName(file.name);
   if (out.length >= original.length) {
     return [{ name: `${stem}-compressed.pdf`, blob: pdfBlob(original), note: "notSmaller" }];

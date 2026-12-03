@@ -2,8 +2,9 @@
 // library imports so Node can test them directly.
 
 // Most pages a TIFF may have. A scanner's multi-page file has tens; a crafted
-// one can claim millions.
-export const TIFF_MAX_PAGES = 1000;
+// one can claim millions. Each page is decoded on its own, so the cap only
+// stops a file from running for hours.
+export const TIFF_MAX_PAGES = 10000;
 
 // Bytes per value of each TIFF field type (1–13); 0 for unknown types.
 const TIFF_TYPE_SIZE = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8, 4];

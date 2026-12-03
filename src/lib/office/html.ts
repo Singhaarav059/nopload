@@ -614,14 +614,26 @@ export function blockRemote(input: string): { html: string; blocked: number } {
 const PAPER: Record<string, { css: string; w: number; h: number }> = {
   a4: { css: "A4", w: 210, h: 297 }, letter: { css: "letter", w: 215.9, h: 279.4 },
   a3: { css: "A3", w: 297, h: 420 }, a5: { css: "A5", w: 148, h: 210 },
+  legal: { css: "legal", w: 215.9, h: 355.6 },
 };
+// A paper by name, or a custom one in millimetres ("210x297mm").
+function paperOf(name: string) {
+  if (PAPER[name]) return PAPER[name];
+  const m = /^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)mm$/.exec(name);
+  if (!m) return PAPER.a4;
+  const w = Math.min(5080, Math.max(10, +m[1])), h = Math.min(5080, Math.max(10, +m[2]));
+  return { css: `${w}mm ${h}mm`, w, h };
+}
 const MARGINS: Record<string, number> = { none: 0, small: 12, large: 25 };
 
 export function htmlPage(html: string, o: { pageSize?: string; orientation?: string; margin?: string; screenWidth?: string }) {
-  const paper = PAPER[o.pageSize ?? ""] ?? PAPER.a4;
-  const landscape = o.orientation === "landscape";
-  const margin = MARGINS[o.margin ?? ""] ?? MARGINS.small;
-  let css = `@page { size: ${paper.css} ${landscape ? "landscape" : "portrait"}; margin: ${margin ? `${margin}mm` : "0"}; }`;
+  const paper = paperOf(o.pageSize ?? "");
+  const custom = !PAPER[o.pageSize ?? ""] && paper !== PAPER.a4;
+  const landscape = !custom && o.orientation === "landscape";
+  // A preset, or a custom margin in millimetres ("8"), up to a third of the paper.
+  const mm = Number(o.margin);
+  const margin = o.margin && Number.isFinite(mm) && mm >= 0 ? Math.min(mm, Math.min(paper.w, paper.h) / 3) : MARGINS[o.margin ?? ""] ?? MARGINS.small;
+  let css = `@page { size: ${paper.css}${custom ? "" : landscape ? " landscape" : " portrait"}; margin: ${margin ? `${margin}mm` : "0"}; }`;
   const screen = Number(o.screenWidth);
   if (screen > 0) {
     const printable = (((landscape ? paper.h : paper.w) - 2 * margin) / 25.4) * 96;

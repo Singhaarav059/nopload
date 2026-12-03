@@ -31,14 +31,16 @@ function save(blob: Blob, name: string) {
 async function zipAll(outputs: Output[]) {
   const { zipSync } = await import("fflate");
   const used = new Set<string>();
-  const entries: Record<string, Uint8Array> = {};
+  const entries: Record<string, [Uint8Array, { level: 0 | 6 }]> = {};
   for (const o of outputs) {
     let name = o.name;
     for (let k = 2; used.has(name); k++) name = o.name.replace(/(\.[^.]+)$/, `-${k}$1`);
     used.add(name);
-    entries[name] = new Uint8Array(await o.blob.arrayBuffer());
+    // Text (Markdown, CSV, HTML) is deflated; PDFs and pictures are compressed already and are stored.
+    const text = /\.(md|txt|csv|html?|json|xml|svg)$/i.test(name);
+    entries[name] = [new Uint8Array(await o.blob.arrayBuffer()), { level: text ? 6 : 0 }];
   }
-  return new Blob([zipSync(entries, { level: 0 }) as BlobPart], { type: "application/zip" });
+  return new Blob([zipSync(entries) as BlobPart], { type: "application/zip" });
 }
 
 export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Output[]; onReset: () => void }) {

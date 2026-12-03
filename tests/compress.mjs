@@ -206,6 +206,15 @@ await test("photo downsampled to 150 dpi and re-encoded", () => {
   eq(filter(stream.dict), "/DCTDecode", "filter");
 });
 
+await test("custom level: the photo comes out at the dpi asked for", async () => {
+  const [custom] = await compress(new File([bytes], "images.pdf"), { level: "custom", dpi: 100, quality: 60 });
+  const d = await PDFDocument.load(new Uint8Array(await custom.blob.arrayBuffer()));
+  const xo = d.getPages()[0].node.Resources().lookup(PDFName.of("XObject"), PDFDict);
+  const img = d.context.lookup([...xo.entries()][0][1]);
+  // Drawn 4 x 2.67 inches: 400 x 267 pixels at 100 dpi.
+  eq(n(img.dict, "Width"), 400, "width at 100 dpi");
+});
+
 await test("duplicate photo stored once", () => {
   eq(imageOf(0).ref, imageOf(1).ref, "same object");
 });

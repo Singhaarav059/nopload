@@ -118,8 +118,11 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
     // Canvas text doesn't wait for a font, so load it (and any slice this name needs) first.
     await loadScriptFonts();
     await document.fonts.load(font, name).catch(() => {});
+    // As wide as the name needs (a long name was cut off at 1,400 px), within the canvas limit.
     const c = document.createElement("canvas");
-    c.width = 1400;
+    const probe = c.getContext("2d")!;
+    probe.font = font;
+    c.width = Math.min(16384, Math.max(400, Math.ceil(probe.measureText(name).width) + 80));
     c.height = 360;
     const ctx = c.getContext("2d")!;
     ctx.fillStyle = ink;
@@ -266,6 +269,10 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
             <button key={c} aria-label={t(colorKey(c))} aria-pressed={ink === c} onClick={() => setInk(c)}
               className="h-7 w-7 rounded-full ring-offset-2 ring-offset-[var(--surface)] aria-pressed:ring-2 aria-pressed:ring-[var(--ink)]" style={{ background: c }} />
           ))}
+          {tab !== "upload" && (
+            <input type="color" aria-label={t("opt.color")} value={ink} onChange={(e) => setInk(e.target.value)}
+              className="h-7 w-9 cursor-pointer rounded-md border border-line bg-transparent" />
+          )}
           {tab === "draw" && (
             <button className="btn btn-quiet btn-sm ms-2" onClick={() => {
               const c = canvas.current!;

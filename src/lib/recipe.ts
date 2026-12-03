@@ -10,8 +10,9 @@ export type Step = { tool: ToolId; options: Record<string, unknown> };
 export type Recipe = { name: string; steps: Step[] };
 
 const KEY = "recipe=";
-// A recipe longer than this isn't one this page made.
-const MAX = 8000;
+// A recipe longer than this isn't one this page made (a long list of steps
+// with long texts is a few thousand; browsers take links far longer).
+const MAX = 64000;
 const CHAINABLE = new Set(TOOLS.filter((t) => t.chainable).map((t) => t.id));
 // Option values a link can carry: plain text, numbers and switches.
 const plain = (v: unknown) => typeof v === "string" || typeof v === "number" || typeof v === "boolean";

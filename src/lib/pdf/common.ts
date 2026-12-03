@@ -43,7 +43,12 @@ export function pdfjs() {
 // shrunk in pdf.js's worker before they reach the page.
 const ios = typeof navigator !== "undefined" &&
   (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
-export const renderLimits = ios ? { pixels: 16e6, side: 16384, image: 50e6 } : { pixels: 64e6, side: 16384, image: 200e6 };
+// A device that says it has 8 GB or more (Chromium's navigator.deviceMemory)
+// draws a page at up to 128 million pixels and decodes pictures up to 300 million.
+const memory = typeof navigator !== "undefined" ? (navigator as { deviceMemory?: number }).deviceMemory ?? 0 : 0;
+export const renderLimits = ios ? { pixels: 16e6, side: 16384, image: 50e6 }
+  : memory >= 8 ? { pixels: 128e6, side: 16384, image: 300e6 }
+  : { pixels: 64e6, side: 16384, image: 200e6 };
 
 // The scale a page is drawn at: `scale`, or less when that would go over
 // renderLimits, or over `pixels` when the caller needs less (OCR).

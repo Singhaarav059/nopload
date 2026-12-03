@@ -181,6 +181,11 @@ await test("page size, orientation, margins and screen width", () => {
   eq(/zoom/.test(fit), false, "fit to page by default");
   eq(/size: A5 portrait; margin: 25mm/.test(htmlPage("<p>x</p>", { pageSize: "a5", margin: "large" })), true, "A5, large margin");
   eq(/size: letter portrait/.test(htmlPage("<p>x</p>", { pageSize: "letter" })), true, "letter");
+  // A custom paper in millimetres, a custom margin and screen width.
+  const own = htmlPage("<p>x</p>", { pageSize: "100x150mm", orientation: "landscape", margin: "7.5", screenWidth: "800" });
+  eq(/@page \{ size: 100mm 150mm; margin: 7\.5mm; \}/.test(own), true, `custom @page: ${own.match(/@page[^}]*}/)?.[0]}`);
+  eq(/width: 800px/.test(own), true, "custom screen width");
+  eq(/size: legal portrait/.test(htmlPage("<p>x</p>", { pageSize: "legal" })), true, "legal");
 });
 
 // The description is shared by the pages, the tool grid and the OG image. The

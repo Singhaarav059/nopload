@@ -1,0 +1,88 @@
+// Open options in real browsers: a select's Custom… value, a value typed past
+// a slider's end, and number fields that let a number be typed digit by digit.
+// The PDF tools and the kit's generic screen each have their own option panel.
+//
+//   npm run build:static
+//   node scripts/serve-static.mjs out 3202 &
+//   node tests/e2e/options.mjs [chromium] [firefox] [webkit]
+//
+// BASE_URL and CHROME_PATH work as in tests/e2e.mjs.
+import { PDFDocument } from "pdf-lib";
+import { readFileSync } from "node:fs";
+import { open, pick, suite } from "./kit.mjs";
+
+await suite(async ({ browser, test }) => {
+  const ctx = await browser.newContext({ acceptDownloads: true, locale: "en-US", viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage();
+
+  await test("N-up: Custom… takes any count a sheet", async () => {
+    await open(page, "/en/n-up-pdf");
+    await pick(page, ["report.pdf"]);
+    await page.getByLabel("Pages per sheet", { exact: true }).selectOption({ label: "Custom…" });
+    const own = page.getByLabel("Pages per sheet (Custom…)");
+    await own.fill("3");
+    await own.blur();
+    const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.getByRole("button", { name: "Make N-up PDF", exact: true }).click()]);
+    const doc = await PDFDocument.load(readFileSync(await dl.path()));
+    // report.pdf has 3 pages: one sheet at 3 a sheet (two at the 2-a-sheet default).
+    if (doc.getPageCount() !== 1) throw new Error(`${doc.getPageCount()} sheets`);
+    return "3 pages on 1 sheet";
+  });
+
+  await test("PDF tools: a value typed past the slider's end is kept", async () => {
+    await open(page, "/en/add-page-numbers");
+    await pick(page, ["report.pdf"]);
+    const box = page.getByRole("spinbutton", { name: "Text size", exact: true });
+    await box.fill("120");
+    await box.blur();
+    const slider = page.locator("input[type=range]").first();
+    const [typed, slid] = [await box.inputValue(), await slider.inputValue()];
+    if (typed !== "120" || slid !== "36") throw new Error(`box ${typed}, slider ${slid}`);
+    // Past typedMax (400) it comes back to the end when the field is left.
+    await box.fill("5000");
+    await box.blur();
+    if ((await box.inputValue()) !== "400") throw new Error(`clamped to ${await box.inputValue()}`);
+    return "120 pt kept, 5000 → 400";
+  });
+
+  await test("PDF tools: a number field can be typed digit by digit", async () => {
+    await open(page, "/en/split-pdf");
+    await pick(page, ["report.pdf"]);
+    await page.getByLabel("Split by", { exact: true }).selectOption("every");
+    // Starts at 1; with a clamp on each keystroke, "12" came out as "2" (the 1 was replaced).
+    const every = page.getByLabel("Pages per file", { exact: true });
+    await every.click();
+    await every.fill("");
+    await every.pressSequentially("12");
+    await every.blur();
+    if ((await every.inputValue()) !== "12") throw new Error(`value ${await every.inputValue()}`);
+    return "12";
+  });
+
+  await test("kit: a slider takes a typed value; a quality stays within 0.1–1", async () => {
+    await open(page, "/en/blur-image");
+    const radius = page.getByRole("spinbutton", { name: "Radius value" });
+    await radius.fill("300");
+    await radius.blur();
+    if ((await radius.inputValue()) !== "300") throw new Error(`radius ${await radius.inputValue()}`);
+    await open(page, "/en/image-converter");
+    const q = page.getByRole("spinbutton", { name: "Quality value" });
+    await q.fill("5");
+    await q.blur();
+    if ((await q.inputValue()) !== "1") throw new Error(`quality ${await q.inputValue()}`);
+    return "radius 300 kept, quality 5 → 1";
+  });
+
+  await test("kit: a select's Custom… value is used", async () => {
+    await open(page, "/en/thread-splitter");
+    await page.locator("#opt-limit").selectOption({ label: "Custom…" });
+    const own = page.getByRole("spinbutton", { name: "Platform, custom" });
+    await own.fill("40");
+    await own.blur();
+    await page.locator("textarea").first().fill("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen");
+    await page.getByText("/ 40", { exact: false }).first().waitFor({ timeout: 10000 });
+    return "posts of at most 40 characters";
+  });
+
+  await ctx.close();
+});

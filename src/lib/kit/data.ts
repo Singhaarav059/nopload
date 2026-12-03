@@ -1,4 +1,4 @@
-import { type KitTool, type Out, fmt, sel, tog, nm, tx } from "./types";
+import { type KitTool, type Out, fmt, sel, tog, nm, tx, own } from "./types";
 import { table, toCsv, parseCsv, columnType, isNum, toNum, stats, numbersIn, type Table } from "./lib/csv";
 import { chart, histogram } from "./lib/chart";
 import { flatten } from "./developer";
@@ -17,7 +17,7 @@ const c = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool,
   ({ family: "data", input: "text", live: true, sample: CSV, ...x });
 
 const hdr = tog("header", "First row is the header", true);
-const delimOpt = sel("delim", "Delimiter", [["", "Detect"], [",", "Comma"], ["\t", "Tab"], [";", "Semicolon"], ["|", "Pipe"]]);
+const delimOpt = own(sel("delim", "Delimiter", [["", "Detect"], [",", "Comma"], ["\t", "Tab"], [";", "Semicolon"], ["|", "Pipe"]]), { kind: "text", placeholder: "Any character or text", default: ":" });
 const T = (text: string, o: Record<string, unknown>): Table => table(text, String(o.delim ?? "") || undefined, o.header !== false);
 const tableOut = (t: Table, name = "data.csv"): Out => ({ parts: [{ table: { head: t.head, rows: t.rows } }, { text: toCsv([t.head, ...t.rows]), name }] });
 const colIndex = (t: Table, name: string) => { const i = t.head.findIndex((h) => h.toLowerCase() === name.trim().toLowerCase()); if (i >= 0) return i; const n = parseInt(name, 10); if (n >= 1 && n <= t.head.length) return n - 1; throw new Error(`No column "${name}". Columns: ${t.head.join(", ")}`); };
@@ -119,7 +119,7 @@ export const DATA_TOOLS: KitTool[] = [
     const out = o.shape === "arrays" ? [t.head, ...t.rows.map((r) => r.map(val))] : o.shape === "columns" ? Object.fromEntries(t.head.map((h, i) => [h, t.rows.map((r) => val(r[i]))])) : t.rows.map((r) => Object.fromEntries(t.head.map((h, i) => [h, val(r[i])])));
     return { text: JSON.stringify(out, null, 2), name: "data.json" };
   } }),
-  c({ slug: "json-to-csv", name: "JSON to CSV", desc: "An array of objects to CSV, nested fields flattened", sample: JSON_SAMPLE, opts: [sel("delim", "Delimiter", [[",", "Comma"], ["\t", "Tab"], [";", "Semicolon"]])], run: ({ text, o }) => { const rows = ([] as unknown[]).concat(json(text)).map((x) => (x && typeof x === "object" ? flatten(x) : { value: x })); const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))]; const t = { head: cols, rows: rows.map((r) => cols.map((k) => (r[k] == null ? "" : String(r[k])))) }; return { parts: [{ table: t }, { text: toCsv([t.head, ...t.rows], String(o.delim)), name: "data.csv" }] }; } }),
+  c({ slug: "json-to-csv", name: "JSON to CSV", desc: "An array of objects to CSV, nested fields flattened", sample: JSON_SAMPLE, opts: [own(sel("delim", "Delimiter", [[",", "Comma"], ["\t", "Tab"], [";", "Semicolon"]]), { kind: "text", placeholder: "Any character or text", default: ":" })], run: ({ text, o }) => { const rows = ([] as unknown[]).concat(json(text)).map((x) => (x && typeof x === "object" ? flatten(x) : { value: x })); const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))]; const t = { head: cols, rows: rows.map((r) => cols.map((k) => (r[k] == null ? "" : String(r[k])))) }; return { parts: [{ table: t }, { text: toCsv([t.head, ...t.rows], String(o.delim)), name: "data.csv" }] }; } }),
   c({ slug: "csv-analyzer", name: "CSV Analyzer", desc: "Column types, fill rate, unique values, min, max and mean", opts: [delimOpt, hdr], run: ({ text, o }) => { const t = T(text, o); return { parts: [{ stats: [["Rows", t.rows.length], ["Columns", t.head.length], ["Empty cells", t.rows.flat().filter((x) => !x.trim()).length], ["Duplicate rows", t.rows.length - new Set(t.rows.map((r) => r.join("\u0001"))).size]] }, { table: { head: ["Column", "Type", "Filled", "Empty", "Unique", "Min", "Max", "Mean", "Median", "Most common"], rows: profile(t) } }] }; } }),
   c({ slug: "csv-cleaner", name: "CSV Cleaner", desc: "Trim spaces, drop empty and duplicate rows, tidy headers", opts: [delimOpt, tog("trim", "Trim cells", true), tog("empty", "Drop empty rows", true), tog("dupes", "Drop duplicate rows", true), tog("snake", "snake_case headers"), tog("emptyCols", "Drop empty columns")], run: ({ text, o }) => {
     const t = T(text, { ...o, header: true });

@@ -1,11 +1,11 @@
 "use client";
 
 // Print and scan helpers (P2-10):
-//   nUp          2, 4 or 9 pages on each sheet
+//   nUp          any number of pages on each sheet (2, 4 and 9 are presets)
 //   booklet      pages in saddle-stitch order, two to a side, to fold in half
 //   removeBlank  pages with (almost) no ink dropped, judged from a rendering
 //   mix          two or more files interleaved, for double-sided scans
-//   resize       every page scaled onto A4, Letter or another paper size
+//   resize       every page scaled onto A4, Letter, another paper size or a custom one
 // Sheets are built from form XObjects (pdf-lib's embedPage), which keep the
 // pages' text and vectors as they are.
 
@@ -19,6 +19,17 @@ import { PdfError } from "./errors";
 export const PAPER: Record<string, [number, number]> = {
   a4: [595.28, 841.89], letter: [612, 792], a3: [841.89, 1190.55], a5: [419.53, 595.28], legal: [612, 1008],
 };
+
+// A paper by name, or a custom size in millimetres ("210x297mm", as
+// src/lib/pdf/run.ts passes it); undefined for anything else (the pages' own size).
+// PDF viewers handle pages up to 14,400 pt (200 inches) a side.
+export function paperSize(paper: string): [number, number] | undefined {
+  if (PAPER[paper]) return PAPER[paper];
+  const m = /^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)mm$/.exec(paper);
+  if (!m) return undefined;
+  const pt = (mm: string) => Math.min(14400, Math.max(10, (Number(mm) / 25.4) * 72));
+  return [pt(m[1]), pt(m[2])];
+}
 
 const save = async (doc: PDFDocument) => pdfBlob(await doc.save({ useObjectStreams: true, addDefaultPage: false }));
 
@@ -55,26 +66,48 @@ function place(sheet: PDFPage, p: Shown, x: number, y: number, w: number, h: num
 // own size; turned so the grid's cells match the pages' shape.
 function sheetFor(per: number, w: number, h: number, paper: string) {
   const portrait = h >= w;
+  const size = paperSize(paper);
+  if (![2, 4, 9].includes(per)) return gridFor(per, w, h, size);
   const [cols, rows] = per === 2 ? (portrait ? [2, 1] : [1, 2]) : per === 9 ? [3, 3] : [2, 2];
-  let [sw, sh] = PAPER[paper] ?? [w, h];
-  if (!PAPER[paper] && per === 2) [sw, sh] = [h, w];
+  let [sw, sh] = size ?? [w, h];
+  if (!size && per === 2) [sw, sh] = [h, w];
   // Two portrait pages side by side want a landscape sheet, and the reverse.
   const landscape = per === 2 ? portrait : !portrait;
   if (landscape !== sw > sh) [sw, sh] = [sh, sw];
   return { sw, sh, cols, rows };
 }
 
+// Any other count: the grid and sheet turn that draw the pages largest. With
+// no paper asked for, the sheet is one page's size, as for 4 and 9.
+function gridFor(per: number, w: number, h: number, size?: [number, number]) {
+  const [a, b] = size ?? [w, h];
+  let best = { sw: a, sh: b, cols: 1, rows: per, s: 0 };
+  for (const [sw, sh] of [[a, b], [b, a]]) {
+    for (let cols = 1; cols <= per; cols++) {
+      const rows = Math.ceil(per / cols);
+      // Leave out grids with a whole empty row.
+      if ((rows - 1) * cols >= per) continue;
+      const s = Math.min(sw / cols / w, sh / rows / h);
+      if (s > best.s + 1e-9) best = { sw, sh, cols, rows, s };
+    }
+  }
+  return { sw: best.sw, sh: best.sh, cols: best.cols, rows: best.rows };
+}
+
 const MARGIN = 0.03;
+// Many pages to a sheet: a thinner margin, so the pages keep their room.
+const marginFor = (per: number) => (per > 16 ? MARGIN / Math.sqrt(per / 16) : MARGIN);
 
 export async function nUp(file: File, o: { per: number; paper: string; frame: boolean }, progress?: Progress): Promise<Output[]> {
   const src = await loadPdf(file, file.name);
   const out = await PDFDocument.create();
   const pages = await shownPages(src, out);
-  const per = [2, 4, 9].includes(o.per) ? o.per : 2;
+  // Any whole number from 1; 2, 4 and 9 are the presets.
+  const per = Number.isFinite(o.per) && o.per >= 1 ? Math.min(Math.round(o.per), 1024) : 2;
   const first = pages[0];
   if (!first) throw new PdfError("damaged", file.name);
   const { sw, sh, cols, rows } = sheetFor(per, first.w, first.h, o.paper);
-  const m = Math.min(sw, sh) * MARGIN;
+  const m = Math.min(sw, sh) * marginFor(per);
   const cw = (sw - 2 * m) / cols, ch = (sh - 2 * m) / rows;
   for (let i = 0; i < pages.length; i += per) {
     progress?.(i, pages.length);
@@ -146,8 +179,12 @@ export function inkShare(data: Uint8ClampedArray | Uint8Array, w: number, h: num
   return all ? ink / all : 0;
 }
 
-export async function blankPages(bytes: Uint8Array, level: string, progress?: Progress, signal?: AbortSignal) {
-  const { ink, share } = BLANK[level] ?? BLANK.normal;
+// `level` is a preset, or "custom" with `custom`: the most ink, in % of the
+// page, a page may have and still be blank (0.005 is "normal").
+export async function blankPages(bytes: Uint8Array, level: string, progress?: Progress, signal?: AbortSignal, custom?: number) {
+  const { ink, share } = level === "custom" && Number.isFinite(custom) && custom! >= 0
+    ? { ink: BLANK.normal.ink, share: custom! / 100 }
+    : BLANK[level] ?? BLANK.normal;
   const pdf = await openPdf(bytes.slice());
   const blank: number[] = [];
   try {
@@ -158,7 +195,9 @@ export async function blankPages(bytes: Uint8Array, level: string, progress?: Pr
       // About 50 dpi: enough to see a line of text, small enough to be quick.
       const canvas = await renderPage(page, 50 / 72, "#ffffff", { signal });
       const img = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
-      if (inkShare(img.data, canvas.width, canvas.height, ink) < share) blank.push(i - 1);
+      // A page with no ink at all is blank at any limit, 0 included.
+      const inked = inkShare(img.data, canvas.width, canvas.height, ink);
+      if (inked < share || inked === 0) blank.push(i - 1);
       canvas.width = canvas.height = 0;
       page.cleanup();
       await yieldToPage();
@@ -169,9 +208,9 @@ export async function blankPages(bytes: Uint8Array, level: string, progress?: Pr
   return blank;
 }
 
-export async function removeBlank(file: File, o: { level: string }, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
+export async function removeBlank(file: File, o: { level: string; inkPercent?: number }, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
   const bytes = await bytesOf(file);
-  const blank = new Set(await blankPages(bytes, o.level, progress, signal));
+  const blank = new Set(await blankPages(bytes, o.level, progress, signal, o.inkPercent));
   const name = `${baseName(file.name)}-no-blank-pages.pdf`;
   if (!blank.size) return [{ name, blob: pdfBlob(bytes), note: "blankNone" }];
   const total = (await loadPdf(file, file.name)).getPageCount();
@@ -202,7 +241,7 @@ export async function mix(files: File[], o: { reverse: boolean }): Promise<Outpu
 // other annotations move with it.
 export async function resize(file: File, o: { paper: string }): Promise<Output[]> {
   const doc = await loadPdf(file, file.name);
-  const [pw, ph] = PAPER[o.paper] ?? PAPER.a4;
+  const [pw, ph] = paperSize(o.paper) ?? PAPER.a4;
   for (const page of doc.getPages()) {
     const box = viewBox(page);
     const { vw, vh, rot } = visualFrame(page);

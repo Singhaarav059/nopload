@@ -17,12 +17,20 @@ export type Opt =
   | { key: string; label: string; type: "text"; default: string; placeholder?: string; when?: When }
   | { key: string; label: string; type: "textarea"; default: string; placeholder?: string; rows?: number; when?: When }
   | { key: string; label: string; type: "number"; default: number; min?: number; max?: number; step?: number; unit?: string; when?: When }
-  | { key: string; label: string; type: "range"; default: number; min: number; max: number; step?: number; unit?: string; when?: When }
-  | { key: string; label: string; type: "select"; default: string; choices: (string | [string, string])[]; when?: When }
+  // The slider runs min..max; a value can be typed beside it from typedMin to
+  // typedMax (by default: 10 times the slider's reach, or just min..max when
+  // `hard` — or a rule in KitWorkspace's hardRange — says max is the real end).
+  | { key: string; label: string; type: "range"; default: number; min: number; max: number; step?: number; unit?: string; typedMin?: number; typedMax?: number; hard?: boolean; when?: When }
+  // `custom`: a "Custom…" entry that takes a typed value, stored as typed (a string).
+  | { key: string; label: string; type: "select"; default: string; choices: (string | [string, string])[]; custom?: Custom; when?: When }
   | { key: string; label: string; type: "toggle"; default: boolean; when?: When }
   | { key: string; label: string; type: "color"; default: string; when?: When }
   | { key: string; label: string; type: "date"; default: string; when?: When }
   | { key: string; label: string; type: "datetime"; default: string; when?: When };
+
+// A select's own value: a number from min to max, or text (a size "1080x1350",
+// a ratio "4:5", a delimiter) the tool parses as it parses its choices.
+export type Custom = { kind: "number"; min: number; max: number; step?: number | "any"; unit?: string; default: string } | { kind: "text"; placeholder?: string; default: string };
 
 // Show an option only while another holds one of these values.
 export type When = { key: string; is: (string | boolean)[] };
@@ -119,6 +127,8 @@ export const bytes = (n: number) => {
 };
 export const sel = (key: string, label: string, choices: (string | [string, string])[], def?: string): Opt =>
   ({ key, label, type: "select", choices, default: def ?? (Array.isArray(choices[0]) ? choices[0][0] : choices[0]) });
+// A select that also takes a typed value (see Custom).
+export const own = (o: Opt, custom: Custom): Opt => (o.type === "select" ? { ...o, custom } : o);
 export const tog = (key: string, label: string, def = false): Opt => ({ key, label, type: "toggle", default: def });
 export const nm = (key: string, label: string, def: number, min?: number, max?: number, step?: number, unit?: string): Opt =>
   ({ key, label, type: "number", default: def, min, max, step, unit });

@@ -58,8 +58,9 @@ export function ocrVariant(code: string): OcrVariant | undefined {
   return undefined;
 }
 
-// Each language read at once costs a model download and time on every page.
-export const MAX_OCR_LANGS = 3;
+// Each language read at once costs a model download and time on every page;
+// five covers a page in a local script, English, Hindi and two more.
+export const MAX_OCR_LANGS = 5;
 
 // The languages in an option value: known ones, each once, at most MAX_OCR_LANGS,
 // and English when none is left.
