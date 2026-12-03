@@ -159,7 +159,15 @@ const apply = (v) => async (page) => {
   await scope.evaluate((s) => s.querySelectorAll("details").forEach((d) => { d.open = true; }));
   if (v.type === "radio") await scope.locator("[role=radiogroup]").nth(v.gi).locator("[role=radio]").nth(v.ri).click();
   else if (v.type === "select") await page.locator(`[id="${v.id}"]`).selectOption(v.value);
-  else if (v.type === "check") await scope.locator("input[type=checkbox]").nth(v.ci).setChecked(v.on, { force: true });
+  else if (v.type === "check") {
+    // As a person does: the label (a switch's input is a 1 px box under its styling,
+    // which WebKit's forced click misses). The box itself when it has no label.
+    const box = scope.locator("input[type=checkbox]").nth(v.ci);
+    const id = await box.getAttribute("id");
+    const label = id ? page.locator(`label[for="${id}"]`) : box.locator("xpath=ancestor::label[1]");
+    if ((await box.isChecked()) !== v.on && (await label.count())) await label.first().click();
+    if ((await box.isChecked()) !== v.on) await box.setChecked(v.on, { force: true });
+  }
   else if (v.type === "fill") await page.locator(`[id="${v.id}"]`).fill(v.value);
   else if (v.type === "range") await page.locator(`[id="${v.id}"]`).evaluate((el, x) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(el, x); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }, v.value);
   await page.waitForTimeout(150);
