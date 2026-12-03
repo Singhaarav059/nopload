@@ -2654,6 +2654,10 @@ const d: { [K in DictKey]?: string } = {
   "res.stmtNone": "Nie znaleziono tabeli wyciągu (data, wpływy i wydatki lub kwota oraz saldo), więc tabele zapisano bez zmian.",
   "tool.pdfToExcel.q6": "Skąd mam wiedzieć, że żadna transakcja nie zginęła?",
   "tool.pdfToExcel.a6": "Arkusz Summary sumuje wpływy i wydatki formułami, które możesz sprawdzić, i porównuje saldo początkowe + wpływy − wydatki z saldem końcowym oraz z saldami początkowym i końcowym wydrukowanymi na wyciągu. Każde saldo jest sprawdzane względem poprzedniego; niezgodne jest oznaczone na czerwono z oczekiwaną kwotą.",
+  "res.redactUnder": "Pod ramkami było {n|one:# znak|few:# znaki|many:# znaków|other:# znaku} tekstu. Wynik odczytano ponownie: nie został żaden.",
+  "res.redactUnderNone": "Pod ramkami nie było tekstu; to, co było tam widać, jest zamalowane w wyniku.",
+  "tool.redact.q6": "Skąd mam wiedzieć, że tekst pod ramkami naprawdę zniknął?",
+  "tool.redact.a6": "Przed zapisem liczone są znaki pod każdą ramką, a gotowy plik jest odczytywany ponownie w ten sam sposób. Jeśli zostanie choć jeden, strona jest odtwarzana jako obraz i sprawdzana ponownie; jeśli tekst nadal jest, nic nie zostaje zapisane. Wynik podaje, ile znaków usunięto i że nie został żaden.",
 };
 
 export default d;

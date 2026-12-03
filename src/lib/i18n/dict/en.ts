@@ -2741,6 +2741,10 @@ const en = {
   "res.stmtNone": "No statement table was found (a date, money in and out or an amount, and a balance), so the tables are written as they are.",
   "tool.pdfToExcel.q6": "How do I know no transaction was missed?",
   "tool.pdfToExcel.a6": "The Summary sheet adds up money in and out with formulas you can inspect, and checks opening + in − out against the closing balance, and against the opening and closing balances printed on the statement. Each running balance is checked against the one before it; any that doesn't follow is marked red with the expected figure.",
+  "res.redactUnder": "{n|one:# character|other:# characters} of text sat under the boxes. The result was read again: none is left.",
+  "res.redactUnderNone": "No text sat under the boxes; what showed there is painted over in the result.",
+  "tool.redact.q6": "How do I know the text under my boxes is really gone?",
+  "tool.redact.a6": "Before saving, the characters under every box are counted, and the finished file is read again the same way. If even one is left, that page is rebuilt as an image and read again; if text still remains, nothing is saved. The result tells you how many characters were removed and that none are left.",
 };
 
 export default en;

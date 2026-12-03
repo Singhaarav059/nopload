@@ -2654,6 +2654,10 @@ const d: { [K in DictKey]?: string } = {
   "res.stmtNone": "Tiada jadual penyata ditemui (tarikh, masuk dan keluar atau amaun, dan baki), jadi jadual ditulis seperti asal.",
   "tool.pdfToExcel.q6": "Bagaimana saya tahu tiada transaksi tertinggal?",
   "tool.pdfToExcel.a6": "Helaian Summary menjumlahkan masuk dan keluar dengan formula yang boleh anda semak, dan membandingkan baki awal + masuk − keluar dengan baki akhir serta baki awal dan akhir yang dicetak pada penyata. Setiap baki disemak dengan baki sebelumnya; yang tidak sepadan ditanda merah dengan angka yang dijangka.",
+  "res.redactUnder": "Terdapat {n} aksara teks di bawah kotak. Hasil dibaca semula: tiada yang tinggal.",
+  "res.redactUnderNone": "Tiada teks di bawah kotak; apa yang kelihatan di situ ditutup dalam hasil.",
+  "tool.redact.q6": "Bagaimana saya tahu teks di bawah kotak benar-benar hilang?",
+  "tool.redact.a6": "Sebelum disimpan, aksara di bawah setiap kotak dikira, dan fail siap dibaca semula dengan cara yang sama. Jika tinggal walaupun satu, halaman itu dibina semula sebagai imej dan dibaca lagi; jika teks masih ada, tiada apa yang disimpan. Hasil memberitahu berapa aksara dibuang dan tiada yang tinggal.",
 };
 
 export default d;

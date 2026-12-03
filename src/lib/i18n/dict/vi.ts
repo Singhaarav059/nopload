@@ -2654,6 +2654,10 @@ const d: { [K in DictKey]?: string } = {
   "res.stmtNone": "Không tìm thấy bảng sao kê (ngày, tiền vào và ra hoặc số tiền, số dư), nên các bảng được ghi nguyên như cũ.",
   "tool.pdfToExcel.q6": "Làm sao biết không sót giao dịch nào?",
   "tool.pdfToExcel.a6": "Trang Summary cộng tiền vào và ra bằng công thức bạn xem được, rồi so số dư đầu + tiền vào − tiền ra với số dư cuối và với số dư đầu, cuối in trên sao kê. Mỗi số dư được đối chiếu với số dư trước; số nào không khớp được đánh dấu đỏ kèm con số đúng.",
+  "res.redactUnder": "Có {n} ký tự văn bản dưới các ô. Kết quả đã được đọc lại: không còn ký tự nào.",
+  "res.redactUnderNone": "Không có văn bản dưới các ô; phần hiển thị ở đó đã bị tô kín trong kết quả.",
+  "tool.redact.q6": "Làm sao biết văn bản dưới các ô thật sự đã mất?",
+  "tool.redact.a6": "Trước khi lưu, các ký tự dưới mỗi ô được đếm, rồi tệp hoàn chỉnh được đọc lại theo cùng cách. Nếu còn dù chỉ một ký tự, trang đó được dựng lại thành ảnh và đọc lại; nếu vẫn còn chữ thì không lưu gì cả. Kết quả cho biết đã xóa bao nhiêu ký tự và không còn ký tự nào.",
 };
 
 export default d;

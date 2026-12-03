@@ -2654,6 +2654,10 @@ const d: { [K in DictKey]?: string } = {
   "res.stmtNone": "Jedwali la taarifa (tarehe, yaliyoingia na yaliyotoka au kiasi, na salio) halikupatikana, kwa hiyo majedwali yameandikwa kama yalivyo.",
   "tool.pdfToExcel.q6": "Nitajuaje kwamba hakuna muamala uliokosekana?",
   "tool.pdfToExcel.a6": "Laha ya Summary inajumlisha yaliyoingia na yaliyotoka kwa fomula unazoweza kukagua, na inalinganisha salio la mwanzo + yaliyoingia − yaliyotoka na salio la mwisho na pia na salio la mwanzo na la mwisho yaliyochapishwa kwenye taarifa. Kila salio linakaguliwa dhidi ya lililotangulia; lisilolingana linawekwa alama nyekundu pamoja na kiasi kinachotarajiwa.",
+  "res.redactUnder": "Herufi {n} za maandishi zilikuwa chini ya visanduku. Matokeo yamesomwa upya: hakuna iliyobaki.",
+  "res.redactUnderNone": "Hakukuwa na maandishi chini ya visanduku; kilichoonekana hapo kimefunikwa kwenye matokeo.",
+  "tool.redact.q6": "Nitajuaje kwamba maandishi chini ya visanduku vyangu yametoweka kweli?",
+  "tool.redact.a6": "Kabla ya kuhifadhi, herufi chini ya kila kisanduku huhesabiwa, kisha faili iliyokamilika husomwa upya kwa njia ileile. Ikibaki hata moja, ukurasa huo hujengwa upya kama picha na kusomwa tena; maandishi yakibaki bado, hakuna kinachohifadhiwa. Matokeo yanaeleza herufi ngapi zimeondolewa na kwamba hakuna iliyobaki.",
 };
 
 export default d;

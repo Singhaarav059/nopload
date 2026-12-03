@@ -11,7 +11,7 @@ import {
 } from "pdf-lib";
 import { load, openPdf, check, eq, nodeCanvas } from "./lib/load.mjs";
 
-const { redact, findMatches } = await load("security");
+const { redact, findMatches, textUnder } = await load("security");
 const { pageText: textOf } = await load("text");
 const results = { failed: 0 };
 const test = check(results);
@@ -562,6 +562,20 @@ await test("a search can be a regular expression of its own", async () => {
   }
   // As plain text the same characters are searched literally.
   eq(searchPattern("a*").test("a*"), true, "literal a*");
+});
+
+await test("proof for drawn boxes: the text under them is counted, and none is left in the result", async () => {
+  const byPage = new Map([[0, [marks[0].rect]]]);
+  const was = (await textUnder(new Uint8Array(input), byPage)).get(0);
+  eq(was >= SECRET.length, true, `characters under the first box before: ${was}`);
+  eq((await textUnder(bytes, byPage)).get(0), 0, "characters left after");
+  eq(out.report.underBoxes >= SECRET.length, true, `report: ${out.report.underBoxes}`);
+  // A box drawn over empty space has nothing to remove, and says so.
+  const d = await PDFDocument.create();
+  d.addPage([W, H]).drawText("Only this", { x: 20, y: 250, size: 12, font: await d.embedFont(StandardFonts.Helvetica) });
+  const [empty] = await redact(new File([await d.save()], "empty.pdf"), [{ page: 0, rect: frac(200, 150, 300, 250) }], { redactDpi: "100" });
+  eq(empty.report.underBoxes, 0, "nothing under an empty box");
+  return `${was} characters under the box, 0 after`;
 });
 
 process.exit(results.failed ? 1 : 0);

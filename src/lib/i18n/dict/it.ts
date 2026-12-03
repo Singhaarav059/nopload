@@ -2654,6 +2654,10 @@ const d: { [K in DictKey]?: string } = {
   "res.stmtNone": "Nessuna tabella di estratto trovata (data, entrate e uscite o importo, saldo), quindi le tabelle sono scritte così come sono.",
   "tool.pdfToExcel.q6": "Come so che non manca nessun movimento?",
   "tool.pdfToExcel.a6": "Il foglio Summary somma entrate e uscite con formule che puoi controllare e confronta saldo iniziale + entrate − uscite con il saldo finale e con i saldi iniziale e finale stampati sull’estratto. Ogni saldo è verificato rispetto al precedente; quello che non torna è segnato in rosso con la cifra attesa.",
+  "res.redactUnder": "{n|one:# carattere|other:# caratteri} di testo erano sotto i riquadri. Il risultato è stato riletto: non ne resta nessuno.",
+  "res.redactUnderNone": "Sotto i riquadri non c’era testo; ciò che si vedeva è coperto nel risultato.",
+  "tool.redact.q6": "Come so che il testo sotto i miei riquadri è davvero sparito?",
+  "tool.redact.a6": "Prima di salvare si contano i caratteri sotto ogni riquadro e il file finito viene riletto allo stesso modo. Se ne resta anche uno, la pagina viene rifatta come immagine e riletta; se resta ancora testo, non viene salvato nulla. Il risultato dice quanti caratteri sono stati tolti e che non ne resta nessuno.",
 };
 
 export default d;

@@ -15,6 +15,8 @@ export type Output = { name: string; blob: Blob; note?: string; print?: boolean;
 // couldn't run); what else went: annotations, attached files, document properties.
 export type RedactReport = {
   kind: "redact"; areas: number; pages: number; terms: number; textLeft: number; ocrPages: number; ocrLeft: number | null;
+  // Characters of text that sat under the boxes; read again in the result, none are left (or nothing is returned).
+  underBoxes?: number;
   annots: number; attachments: number; metadata: string[];
 };
 // PDF/A: the checks run on the result (src/lib/pdf/pdfacheck.ts) and what failed, by ISO 19005 clause.

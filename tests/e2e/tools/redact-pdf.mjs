@@ -33,6 +33,20 @@ const spec = {
         must(!/jane\.doe@example\.com/.test(r.text) && !/555 0134/.test(r.text) && /Quarterly/.test(r.text), `text: ${r.text.slice(0, 160)}`);
       },
     },
+    // A box drawn by hand: the report counts the characters that were under it, and says none are left.
+    "drawn box, proof": {
+      set: async (h) => {
+        await h.drag(0.05, 0.04, 0.95, 0.16);
+        await h.page.waitForTimeout(300);
+      },
+      check: async (r, h) => {
+        must(r.type === "pdf" && r.pages === 3, `${r.type} ${r.pages}p`);
+        const line = h.page.locator("main [data-report] li[data-under]");
+        const n = Number(await line.getAttribute("data-under"));
+        must(n > 0, `characters under the box: ${await line.innerText().catch(() => "no line")}`);
+        return await line.innerText();
+      },
+    },
     "two files, one search": {
       files: ["report.pdf", "report-v2.pdf"],
       set: async (h) => {

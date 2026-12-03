@@ -2654,6 +2654,10 @@ const d: { [K in DictKey]?: string } = {
   "res.stmtNone": "No se encontró una tabla de extracto (fecha, ingresos y gastos o importe, y saldo), así que las tablas se escriben tal cual.",
   "tool.pdfToExcel.q6": "¿Cómo sé que no falta ningún movimiento?",
   "tool.pdfToExcel.a6": "La hoja Summary suma ingresos y gastos con fórmulas que puedes revisar, y compara saldo inicial + ingresos − gastos con el saldo final y con los saldos inicial y final impresos en el extracto. Cada saldo se comprueba contra el anterior; el que no cuadra se marca en rojo con la cifra esperada.",
+  "res.redactUnder": "{n|one:# carácter|other:# caracteres} de texto había bajo los recuadros. Se volvió a leer el resultado: no queda ninguno.",
+  "res.redactUnderNone": "No había texto bajo los recuadros; lo que se veía ahí queda tapado en el resultado.",
+  "tool.redact.q6": "¿Cómo sé que el texto bajo mis recuadros ha desaparecido de verdad?",
+  "tool.redact.a6": "Antes de guardar se cuentan los caracteres bajo cada recuadro y el archivo final se vuelve a leer igual. Si queda aunque sea uno, esa página se rehace como imagen y se vuelve a leer; si aún queda texto, no se guarda nada. El resultado indica cuántos caracteres se quitaron y que no queda ninguno.",
 };
 
 export default d;

@@ -2654,6 +2654,10 @@ const d: { [K in DictKey]?: string } = {
   "res.stmtNone": "Ekstre tablosu (tarih, giriş ve çıkış ya da tutar, bakiye) bulunamadı; tablolar olduğu gibi yazıldı.",
   "tool.pdfToExcel.q6": "Hiçbir işlemin atlanmadığını nasıl bilirim?",
   "tool.pdfToExcel.a6": "Summary sayfası girişleri ve çıkışları inceleyebileceğiniz formüllerle toplar; açılış + giriş − çıkışı kapanış bakiyesiyle ve ekstrede basılı açılış ve kapanış bakiyeleriyle karşılaştırır. Her bakiye bir öncekiyle kontrol edilir; tutmayan, beklenen tutarla kırmızı işaretlenir.",
+  "res.redactUnder": "Kutuların altında {n} karakter metin vardı. Sonuç yeniden okundu: hiçbiri kalmadı.",
+  "res.redactUnderNone": "Kutuların altında metin yoktu; orada görünen sonuçta üstü boyandı.",
+  "tool.redact.q6": "Kutularımın altındaki metnin gerçekten gittiğini nasıl bilirim?",
+  "tool.redact.a6": "Kaydetmeden önce her kutunun altındaki karakterler sayılır ve bitmiş dosya aynı şekilde yeniden okunur. Tek bir karakter bile kalırsa o sayfa resim olarak yeniden oluşturulup tekrar okunur; metin hâlâ kalıyorsa hiçbir şey kaydedilmez. Sonuç, kaç karakterin kaldırıldığını ve hiçbirinin kalmadığını söyler.",
 };
 
 export default d;

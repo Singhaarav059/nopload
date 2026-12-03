@@ -2654,6 +2654,10 @@ const d: { [K in DictKey]?: string } = {
   "res.stmtNone": "Keine Auszugstabelle gefunden (Datum, Eingänge und Ausgänge oder Betrag, Saldo), daher werden die Tabellen unverändert geschrieben.",
   "tool.pdfToExcel.q6": "Woher weiß ich, dass keine Buchung fehlt?",
   "tool.pdfToExcel.a6": "Das Blatt Summary summiert Eingänge und Ausgänge mit Formeln, die du prüfen kannst, und vergleicht Anfangssaldo + Eingänge − Ausgänge mit dem Endsaldo und mit den auf dem Auszug gedruckten Anfangs- und Endsalden. Jeder Saldo wird gegen den vorherigen geprüft; einer, der nicht passt, wird rot mit dem erwarteten Betrag markiert.",
+  "res.redactUnder": "{n|one:# Zeichen|other:# Zeichen} Text lagen unter den Kästen. Das Ergebnis wurde erneut gelesen: keines ist übrig.",
+  "res.redactUnderNone": "Unter den Kästen lag kein Text; was dort zu sehen war, ist im Ergebnis übermalt.",
+  "tool.redact.q6": "Woher weiß ich, dass der Text unter meinen Kästen wirklich weg ist?",
+  "tool.redact.a6": "Vor dem Speichern werden die Zeichen unter jedem Kasten gezählt und die fertige Datei wird genauso erneut gelesen. Bleibt auch nur eines übrig, wird die Seite als Bild neu aufgebaut und erneut gelesen; bleibt dann noch Text, wird nichts gespeichert. Das Ergebnis nennt, wie viele Zeichen entfernt wurden und dass keines übrig ist.",
 };
 
 export default d;

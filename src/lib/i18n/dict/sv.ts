@@ -2654,6 +2654,10 @@ const d: { [K in DictKey]?: string } = {
   "res.stmtNone": "Ingen utdragstabell hittades (datum, in och ut eller belopp, och saldo), så tabellerna skrivs som de är.",
   "tool.pdfToExcel.q6": "Hur vet jag att ingen transaktion saknas?",
   "tool.pdfToExcel.a6": "Bladet Summary summerar in och ut med formler du kan granska och jämför ingående saldo + in − ut med utgående saldo och med de ingående och utgående saldon som står på utdraget. Varje saldo kontrolleras mot det föregående; ett som inte stämmer markeras rött med det väntade beloppet.",
+  "res.redactUnder": "{n|one:# tecken|other:# tecken} text låg under rutorna. Resultatet lästes igen: inget finns kvar.",
+  "res.redactUnderNone": "Ingen text låg under rutorna; det som syntes där är övermålat i resultatet.",
+  "tool.redact.q6": "Hur vet jag att texten under mina rutor verkligen är borta?",
+  "tool.redact.a6": "Innan du sparar räknas tecknen under varje ruta, och den färdiga filen läses igen på samma sätt. Finns ens ett kvar byggs sidan om som bild och läses igen; finns det fortfarande text sparas ingenting. Resultatet visar hur många tecken som togs bort och att inget finns kvar.",
 };
 
 export default d;

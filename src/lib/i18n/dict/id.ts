@@ -2654,6 +2654,10 @@ const d: { [K in DictKey]?: string } = {
   "res.stmtNone": "Tidak ditemukan tabel rekening koran (tanggal, masuk dan keluar atau jumlah, dan saldo), jadi tabel ditulis apa adanya.",
   "tool.pdfToExcel.q6": "Bagaimana saya tahu tidak ada transaksi yang terlewat?",
   "tool.pdfToExcel.a6": "Sheet Summary menjumlahkan masuk dan keluar dengan rumus yang bisa Anda periksa, lalu membandingkan saldo awal + masuk − keluar dengan saldo akhir serta saldo awal dan akhir yang tercetak. Setiap saldo dicek terhadap saldo sebelumnya; yang tidak cocok ditandai merah dengan angka yang seharusnya.",
+  "res.redactUnder": "Ada {n} karakter teks di bawah kotak. Hasilnya dibaca ulang: tidak ada yang tersisa.",
+  "res.redactUnderNone": "Tidak ada teks di bawah kotak; yang terlihat di sana tertutup di hasil.",
+  "tool.redact.q6": "Bagaimana saya tahu teks di bawah kotak benar-benar hilang?",
+  "tool.redact.a6": "Sebelum disimpan, karakter di bawah setiap kotak dihitung, lalu file jadi dibaca ulang dengan cara yang sama. Jika masih ada satu saja, halaman itu dibuat ulang sebagai gambar dan dibaca lagi; jika teks masih ada, tidak ada yang disimpan. Hasil menyebutkan berapa karakter yang dihapus dan bahwa tidak ada yang tersisa.",
 };
 
 export default d;

@@ -2654,6 +2654,10 @@ const d: { [K in DictKey]?: string } = {
   "res.stmtNone": "Aucun tableau de relevé trouvé (une date, des crédits et débits ou un montant, et un solde) : les tableaux sont écrits tels quels.",
   "tool.pdfToExcel.q6": "Comment savoir qu’aucune opération ne manque ?",
   "tool.pdfToExcel.a6": "La feuille Summary additionne crédits et débits avec des formules consultables, et compare solde initial + crédits − débits au solde final ainsi qu’aux soldes initial et final imprimés sur le relevé. Chaque solde est vérifié par rapport au précédent ; celui qui ne suit pas est marqué en rouge avec le chiffre attendu.",
+  "res.redactUnder": "{n|one:# caractère|other:# caractères} de texte se trouvaient sous les cadres. Le résultat a été relu : il n’en reste aucun.",
+  "res.redactUnderNone": "Aucun texte sous les cadres ; ce qui s’y voyait est recouvert dans le résultat.",
+  "tool.redact.q6": "Comment savoir que le texte sous mes cadres a vraiment disparu ?",
+  "tool.redact.a6": "Avant l’enregistrement, les caractères sous chaque cadre sont comptés, puis le fichier final est relu de la même façon. S’il en reste un seul, la page est refaite en image et relue ; s’il reste encore du texte, rien n’est enregistré. Le résultat indique combien de caractères ont été retirés et qu’il n’en reste aucun.",
 };
 
 export default d;

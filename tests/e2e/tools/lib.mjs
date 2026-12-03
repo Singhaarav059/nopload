@@ -25,6 +25,8 @@ export const helpers = (page, fx) => ({
   icon: (name, scope = "main") => page.locator(`${scope} button:has(svg.lucide-${name})`).first(),
   stage: () => page.locator("main [data-stage]").first(),
   async drag(x0, y0, x1, y1) {
+    // The stage may start below the fold: the mouse only draws on what's on screen.
+    await this.stage().scrollIntoViewIfNeeded();
     const box = await this.stage().boundingBox();
     await page.mouse.move(box.x + box.width * x0, box.y + box.height * y0);
     await page.mouse.down();

@@ -36,9 +36,11 @@ function Redaction({ reports }: { reports: RedactReport[] }) {
   const ocrPages = sum("ocrPages");
   const ocrSkipped = reports.some((r) => r.ocrPages > 0 && r.terms > 0 && r.ocrLeft === null);
   const metadata = [...new Set(reports.flatMap((r) => r.metadata))];
+  const under = reports.reduce((n, r) => n + (r.underBoxes ?? 0), 0);
   return (
     <Box ok title={t("res.reportTitle")}>
       <li>{t("res.redactAreas", { n: sum("areas"), pages: sum("pages") })}</li>
+      {sum("areas") > 0 && <li data-under={under}>{under ? t("res.redactUnder", { n: under }) : t("res.redactUnderNone")}</li>}
       <li>{sum("terms") ? t("res.redactTerms", { n: sum("terms") }) : t("res.redactNoTerms")}</li>
       {ocrPages > 0 && sum("terms") > 0 && <li>{ocrSkipped ? t("res.redactOcrSkipped") : t("res.redactOcr", { n: ocrPages })}</li>}
       {sum("annots") > 0 && <li>{t("res.redactAnnots", { n: sum("annots") })}</li>}

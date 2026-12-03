@@ -2654,6 +2654,10 @@ const d: { [K in DictKey]?: string } = {
   "res.stmtNone": "No s’ha trobat cap taula d’extracte (data, entrades i sortides o import, i saldo), així que les taules s’escriuen tal com són.",
   "tool.pdfToExcel.q6": "Com sé que no falta cap moviment?",
   "tool.pdfToExcel.a6": "El full Summary suma entrades i sortides amb fórmules que pots revisar, i compara saldo inicial + entrades − sortides amb el saldo final i amb els saldos inicial i final impresos a l’extracte. Cada saldo es comprova contra l’anterior; el que no quadra es marca en vermell amb la xifra esperada.",
+  "res.redactUnder": "Hi havia {n|one:# caràcter|other:# caràcters} de text sota els requadres. S’ha tornat a llegir el resultat: no en queda cap.",
+  "res.redactUnderNone": "No hi havia text sota els requadres; el que s’hi veia queda tapat al resultat.",
+  "tool.redact.q6": "Com sé que el text sota els meus requadres ha desaparegut de debò?",
+  "tool.redact.a6": "Abans de desar es compten els caràcters sota cada requadre i el fitxer final es torna a llegir igual. Si en queda un sol, aquella pàgina es refà com a imatge i es torna a llegir; si encara queda text, no es desa res. El resultat diu quants caràcters s’han tret i que no en queda cap.",
 };
 
 export default d;

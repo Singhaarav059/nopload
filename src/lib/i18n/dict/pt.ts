@@ -2654,6 +2654,10 @@ const d: { [K in DictKey]?: string } = {
   "res.stmtNone": "Não foi encontrada uma tabela de extrato (data, entradas e saídas ou valor, e saldo), por isso as tabelas são escritas como estão.",
   "tool.pdfToExcel.q6": "Como sei que não falta nenhum movimento?",
   "tool.pdfToExcel.a6": "A folha Summary soma entradas e saídas com fórmulas que pode verificar e compara saldo inicial + entradas − saídas com o saldo final e com os saldos inicial e final impressos no extrato. Cada saldo é verificado face ao anterior; o que não bate é marcado a vermelho com o valor esperado.",
+  "res.redactUnder": "{n|one:# carácter|other:# caracteres} de texto estavam sob as caixas. O resultado foi lido de novo: não resta nenhum.",
+  "res.redactUnderNone": "Não havia texto sob as caixas; o que se via lá fica tapado no resultado.",
+  "tool.redact.q6": "Como sei que o texto sob as minhas caixas desapareceu mesmo?",
+  "tool.redact.a6": "Antes de guardar, contam-se os caracteres sob cada caixa e o ficheiro final é lido de novo da mesma forma. Se restar um que seja, essa página é refeita como imagem e lida de novo; se ainda restar texto, nada é guardado. O resultado diz quantos caracteres foram removidos e que não resta nenhum.",
 };
 
 export default d;

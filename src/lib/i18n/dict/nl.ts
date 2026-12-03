@@ -2654,6 +2654,10 @@ const d: { [K in DictKey]?: string } = {
   "res.stmtNone": "Geen afschrifttabel gevonden (datum, bij en af of bedrag, saldo), dus de tabellen zijn geschreven zoals ze zijn.",
   "tool.pdfToExcel.q6": "Hoe weet ik dat er geen transactie mist?",
   "tool.pdfToExcel.a6": "Het blad Summary telt bij en af op met formules die je kunt nakijken, en vergelijkt beginsaldo + bij − af met het eindsaldo en met het begin- en eindsaldo op het afschrift. Elk saldo wordt gecontroleerd tegen het vorige; een dat niet aansluit wordt rood gemarkeerd met het verwachte bedrag.",
+  "res.redactUnder": "Er stonden {n|one:# teken|other:# tekens} tekst onder de vakken. Het resultaat is opnieuw gelezen: er is er geen over.",
+  "res.redactUnderNone": "Er stond geen tekst onder de vakken; wat daar te zien was, is in het resultaat overgeschilderd.",
+  "tool.redact.q6": "Hoe weet ik dat de tekst onder mijn vakken echt weg is?",
+  "tool.redact.a6": "Voor het opslaan worden de tekens onder elk vak geteld en wordt het eindbestand op dezelfde manier opnieuw gelezen. Blijft er ook maar één over, dan wordt die pagina als afbeelding opnieuw opgebouwd en opnieuw gelezen; staat er dan nog tekst, dan wordt niets opgeslagen. Het resultaat zegt hoeveel tekens zijn verwijderd en dat er geen over is.",
 };
 
 export default d;

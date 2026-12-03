@@ -601,10 +601,13 @@ export async function redact(
   if (look.label && terms.some((t) => look.label.includes(t.text) || (t.pattern && new RegExp(t.pattern.source, t.pattern.flags.replace(/[gy]/g, "")).test(look.label)))) look.label = "";
   const build = (raster: Set<number>) => assemble(bytes, pdfium?.bytes ?? null, byPage, boxes, raster, Number(o.redactDpi) / 72, title, look, progress);
   const scanned = (o.scanned ?? []).filter((i) => i < original.getPageCount());
+  // What there is to remove: the characters under the boxes, counted before, and counted again in the result.
+  const before = await textUnder(bytes, byPage);
+  const leaks = async (pdf: Uint8Array) => [...(await textUnder(pdf, byPage, look.label)).values()].some((n) => n > 0) || (terms.length > 0 && (await leftovers(pdf, terms)).length > 0);
   let out = await build(new Set([...(pdfium ? pdfium.failed : byPage.keys()), ...scanned]));
-  if (terms.length && (await leftovers(out, terms)).length) {
+  if (await leaks(out)) {
     out = await build(new Set([...byPage.keys(), ...scanned]));
-    if ((await leftovers(out, terms)).length) throw new RedactionLeakError();
+    if (await leaks(out)) throw new RedactionLeakError();
   }
   // Pictures of text are read again: OCR must not find a searched text either.
   let ocrLeft: number | null = null;
@@ -620,9 +623,44 @@ export async function redact(
   }
   const report: RedactReport = {
     kind: "redact", areas: marks.length, pages: byPage.size, terms: terms.length, textLeft: 0,
+    underBoxes: [...before.values()].reduce((a, b) => a + b, 0),
     ocrPages: scanned.length, ocrLeft, ...(await removedParts(bytes, out)),
   };
   return [{ name: `${baseName(file.name)}-redacted.pdf`, blob: pdfBlob(out), report }];
+}
+
+// Characters of text whose middle lies inside a box, by page: before a
+// redaction, what it has to remove; after, what is left, which must be none.
+// `label` is the boxes' own text (decorate), not counted.
+export async function textUnder(bytes: Uint8Array, byPage: Map<number, FracRect[]>, label = ""): Promise<Map<number, number>> {
+  const doc = await openPdf(bytes.slice());
+  const out = new Map<number, number>();
+  try {
+    for (const [i, rects] of byPage) {
+      if (i >= doc.numPages) continue;
+      const page = await doc.getPage(i + 1);
+      const { items, width, height } = await pageText(page);
+      let n = 0;
+      for (const r of items) {
+        const words = r.text.trim();
+        if (!words || (label && label.includes(words))) continue;
+        const exact = r.xs && r.xs.length === r.text.length + 1;
+        const cy = (r.y + r.h / 2) / height;
+        for (let k = 0; k < r.text.length; k++) {
+          if (!r.text[k].trim()) continue;
+          const x0 = exact ? r.xs![k] : r.x + (r.w * k) / r.text.length;
+          const x1 = exact ? r.xs![k + 1] : r.x + (r.w * (k + 1)) / r.text.length;
+          const cx = (x0 + x1) / 2 / width;
+          if (rects.some((b) => cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h)) n++;
+        }
+      }
+      out.set(i, n);
+      page.cleanup();
+    }
+  } finally {
+    await closePdf(doc);
+  }
+  return out;
 }
 
 // What a redaction took out besides the boxes: annotations and attached
