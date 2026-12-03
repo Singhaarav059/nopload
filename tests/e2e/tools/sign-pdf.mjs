@@ -22,7 +22,8 @@ const spec = {
       check: (r) => must(r.type === "pdf" && r.pages === 3 && r.xobjects[0] > 0, `${r.type} ${r.pages}p, page 1 images ${r.xobjects?.[0]}`),
     },
     date: {
-      set: async (h) => { await h.icon("calendar-days", "main aside").click(); await h.clickStage(0.6, 0.3); },
+      // The panel can take a while to settle on a busy machine (two Arabic and Japanese runs timed out at 10 s).
+      set: async (h) => { await h.icon("calendar-days", "main aside").click({ timeout: 30000 }); await h.clickStage(0.6, 0.3); },
       check: (r) => {
         must(r.type === "pdf" && r.pages === 3, `${r.type} ${r.pages}p`);
         // A date such as 18/10/2026, 2026/10/18 or 18.10.2026, in whatever form the language writes it.
