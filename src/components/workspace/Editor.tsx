@@ -27,7 +27,7 @@ import type { PresetName } from "@/lib/pdf/security";
 import type { PageText } from "@/lib/pdf/text";
 import { moveLayer } from "@/lib/pdf/layers";
 import { parseRanges, type Output, type Progress } from "@/lib/pdf/common";
-import { forFile } from "@/lib/pdf/errors";
+import { forFile, PdfError } from "@/lib/pdf/errors";
 import { isFieldKind, type FieldKind } from "@/lib/pdf/formsmeta";
 import type { ToolId } from "@/lib/tools";
 import { setEditorSource, type EditorSnapshot } from "@/lib/session";
@@ -286,7 +286,11 @@ export function Editor({
   });
 
   useEffect(() => {
-    pageSizes(file).then(setSizes).catch((e) => {
+    pageSizes(file).then((list) => {
+      // Nothing to edit: say so rather than show a blank editor.
+      if (!list.length) throw new PdfError("no_pages", file.name);
+      setSizes(list);
+    }).catch((e) => {
       setSizes([]);
       failed.current(e);
     });
