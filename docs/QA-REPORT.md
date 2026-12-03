@@ -93,10 +93,10 @@ Ranked within each feature, most useful first.
 - Image tools: keep the original format and metadata choice visible ("Keep EXIF", "Keep ICC") on every converter, not only EXIF remover.
 - Media tools: Safari and Firefox lack some MediaRecorder formats. State the output format before the run, not only in the file name.
 - Developer tools: add "copy as cURL / fetch / Python" to the HTTP client, and offer a matching "Paste cURL" input.
-- QR scanner: shop barcodes (EAN/UPC) still need `BarcodeDetector`. A small 1D decoder like the jsQR fallback would make it work everywhere.
 
 **Drop anything, favourites, search**
-- Search: match synonyms and common misspellings ("jpeg", "combine pdf", "shrink") and every UI language, not only English tool names.
+- QR scanner: Code 128 and Data Matrix still need `BarcodeDetector`. Shop barcodes and QR codes now work everywhere.
+- Search: synonyms now work in English only. Add synonym lists per UI language and tolerate typos ("compres", "mearge").
 - Favourites: let people reorder them and export/import them, since they live only in this browser's storage.
 - Drop anything: when a file type has one obvious tool (for example .heic), offer it as the first, highlighted choice.
 
@@ -105,7 +105,6 @@ Ranked within each feature, most useful first.
 - Offline: pages not yet visited fall back to the home page. Pre-cache the most used tools' pages after install, or show an "available when online" page that lists what does work offline.
 - Server build: send a real 404 status for unknown slugs on the first request. Today the framework streams a 200 before `notFound()` runs (see open bugs).
 - Publish a "limits and privacy" page: what runs where, the memory needed per tool type, and the checks the privacy chip performs. Competitors publish size caps; this is the honest equivalent.
-- Accessibility: the axe checks pass with reduced motion. Without it, the scroll-driven `.reveal` animation briefly shows text at low contrast. Start the animation from a higher opacity, or show text at full contrast once it is in view.
 
 ## 5. Against the competition
 
