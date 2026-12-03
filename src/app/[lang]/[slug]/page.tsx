@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
-import { Suspense, ViewTransition } from "react";
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { ShieldCheck, Server, ArrowRight, ArrowUpRight, Cloud } from "lucide-react";
-import { Workspace } from "@/components/workspace/LazyWorkspace";
-import { PrivacyChip } from "@/components/workspace/PrivacyChip";
+import { ArrowRight } from "lucide-react";
 import { ToolIcon } from "@/components/ToolIcon";
-import { ToolContent, toolText } from "@/components/ToolContent";
+import { toolText } from "@/components/ToolContent";
 import { getDictionary, format, type Dict, type DictKey } from "@/lib/i18n/dictionary";
 import { hasLocale, LOCALE_CODES, type Locale } from "@/lib/i18n/locales";
-import { CATEGORIES, LIMITS, RANK, TOOLS, byRank, descKey, toolById, toolBySlug, type Tool } from "@/lib/tools";
+import { CATEGORIES, LIMITS, TOOLS, descKey, toolById, toolBySlug, type Tool } from "@/lib/tools";
 import { LEGAL, LEGAL_UPDATED } from "@/lib/legal";
 import { BRAND, OPERATOR } from "@/lib/brand";
 import { readLicenses, LICENSES_URL } from "@/lib/licenses";
@@ -21,9 +19,9 @@ import { LANDINGS, landingBySlug } from "@/lib/landings";
 import { LandingPage, landingText } from "@/components/LandingPage";
 import { Words } from "@/components/Motion";
 import { Wash } from "@/components/Decor";
-import { Sparkle } from "@/components/Studio";
 import { KIT, FAMILIES, kitBySlug, familyBySlug, kitOf } from "@/lib/kit";
 import { KitToolPage, FamilyPage } from "@/components/kit/KitPages";
+import { ToolPageView } from "@/components/tools/ToolPageView";
 
 // Tools and intent pages at their slugs in each language; the old English
 // slugs are redirects (scripts/static-extras.mjs, src/proxy.server.ts).
@@ -126,79 +124,7 @@ async function SlugContent({ params }: { params: PageProps<"/[lang]/[slug]">["pa
 }
 
 function ToolPage({ tool, t, lang }: { tool: Tool; t: Dict; lang: Locale }) {
-  const k = (s: string) => t[s as DictKey];
-  // Its family's most used tools, then the most used of the others.
-  const related = byRank(TOOLS.filter((x) => x.category === tool.category && x.id !== tool.id)).slice(0, 4);
-  const popular = RANK.filter((id) => id !== tool.id && !related.some((r) => r.id === id)).slice(0, 4).map((id) => toolById(id));
-  // AI tools default to the cloud AI: they say so instead of "Runs on your device".
-  const cloudAi = !!tool.ai;
-  const Badge = cloudAi ? Cloud : tool.runtime === "browser" ? ShieldCheck : Server;
-  return (
-    <div data-cat={tool.category} className="mx-auto max-w-[1240px] px-4 sm:px-6">
-      <header data-app-toolhead className="relative isolate mx-auto flex max-w-[760px] flex-col items-center pb-4 pt-4 text-center sm:pt-6">
-        <div aria-hidden className="pointer-events-none absolute start-1/2 -top-10 -z-10 h-[360px] w-[min(760px,100%)] -translate-x-1/2 bg-[radial-gradient(closest-side,var(--tint),transparent)] rtl:translate-x-1/2" />
-        <Sparkle className="absolute start-[8%] top-16 hidden w-5 text-coral md:block" delay="-0.5s" />
-        <Sparkle className="absolute end-[10%] top-28 hidden w-3.5 text-(--tint-ink) md:block" delay="-1.4s" />
-        <nav data-web-only aria-label={t["nav.breadcrumb"]} className="flex items-center gap-1.5 text-[13px]">
-          <Link href={`/${lang}`} className="rounded-full px-2.5 py-1 font-medium text-muted transition-colors hover:bg-surface hover:text-ink">{t["nav.allTools"]}</Link>
-          <span aria-hidden className="text-line-strong">/</span>
-          <span className="pill h-7">{k(`cat.${tool.category}`)}</span>
-        </nav>
-        <div className="mt-4 flex items-center justify-center gap-3 sm:gap-4">
-          <span className="hop shrink-0" style={{ "--d": "100ms" } as React.CSSProperties}>
-            {/* The icon of the card tapped on the home page, grown into place (ToolGrid.tsx). */}
-            <ViewTransition name={`tool-${tool.id}`} share="morph" default="none">
-              <span className="block rounded-[18px] bg-surface p-1 shadow-lift">
-                <ToolIcon tool={tool} size={44} />
-              </span>
-            </ViewTransition>
-          </span>
-          <h1 className="display text-start text-[2rem] sm:text-[2.6rem]"><Words text={k(`tool.${tool.id}.name`)} /></h1>
-        </div>
-        <p data-web-only className="fade-up mt-3 max-w-[540px] text-pretty text-[17px] leading-relaxed text-ink-2">{k(descKey(tool))}</p>
-        <div data-web-only className="fade-up mt-4 flex flex-wrap items-center justify-center gap-2" style={{ "--d": "420ms" } as React.CSSProperties}>
-          <p data-cat={tool.runtime === "browser" && !cloudAi ? "organize" : "optimize"} className="pill">
-            <Badge size={14} strokeWidth={2} aria-hidden />
-            {cloudAi ? t["home.aiBadge"] : tool.runtime === "browser" ? t["home.privateBadge"] : t["home.serverBadge"]}
-          </p>
-          <PrivacyChip />
-        </div>
-      </header>
-
-      <Workspace toolId={tool.id} />
-
-      {/* What the page says to search engines and first-time visitors: not in the app. */}
-      <section data-web-only className="mx-auto mt-14 max-w-[1100px] sm:mt-20">
-        <ToolContent tool={tool} t={t} lang={lang} />
-        {/* More of the same family, then the tools most used, as the home's cards. */}
-        {[
-          { title: t[`cat.${tool.category}` as DictKey], list: related },
-          { title: t["home.popular"], list: popular },
-        ].map((g) => g.list.length > 0 && (
-          <div key={g.title} className="mt-14">
-            <h2 className="mb-3 flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted">
-              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-(--brand)" /> {g.title}
-            </h2>
-            <ul className="tool-cards grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-              {g.list.map((r) => (
-                <li key={r.id} data-cat={r.category}>
-                  <Link href={pageUrl(lang, `/${r.slug}`)} className="tool-card top-card group">
-                    <span className="top-card-icon shrink-0"><ToolIcon tool={r} size={40} /></span>
-                    <span className="mt-auto block min-w-0">
-                      <span className="block text-[15px] font-semibold leading-tight tracking-[-0.015em]">{k(`tool.${r.id}.name`)}</span>
-                      {/* Names only for the popular ones: the same on every page. */}
-                      {g.list === related && <span className="mt-1 line-clamp-2 block text-pretty text-[13px] leading-snug text-ink-2">{k(descKey(r))}</span>}
-                    </span>
-                    <ArrowUpRight aria-hidden size={18} className="top-card-go rtl:-scale-x-100" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </section>
-    </div>
-  );
+  return <ToolPageView tool={tool} t={t} lang={lang} />;
 }
 
 // A search-intent page (src/lib/intents.ts): the tools that answer one

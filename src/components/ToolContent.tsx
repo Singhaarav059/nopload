@@ -28,7 +28,7 @@ function numbered(t: Dict, tool: Tool, part: string) {
 // in the browser. A tool that the server build runs on its server gets the
 // general steps and the server's privacy note, and no questions, since those
 // answers are about the in-browser version.
-function contentOf(t: Dict, tool: Tool) {
+export function contentOf(t: Dict, tool: Tool) {
   const name = toolText(t, tool, "name");
   const onServer = tool.runtime === "server";
   const questions = numbered(t, tool, "q");

@@ -5,14 +5,14 @@
    mint organises, butter optimises, peach converts to PDF, sky converts
    from it, lilac edits, rose protects. */
 :root {
-  --bg: #f5f4f1;
+  --bg: #f4f6f9;
   --surface: #ffffff;
-  --surface-2: #ecebe7;
+  --surface-2: #e9edf2;
   --ink: #0d0d0d;
-  --ink-2: #3a3a3a;
-  --muted: #666462;
-  --line: #e4e2dd;
-  --line-strong: #d0cdc6;
+  --ink-2: #343a44;
+  --muted: #5b6270;
+  --line: #e0e4ea;
+  --line-strong: #c9d0da;
   --brand: #ff6a13;
   --brand-ink: #ffffff;
   --brand-hover: #ff7f33;
@@ -59,14 +59,14 @@
    pastels become glows: a faint tint behind a brighter glyph. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0a0a0b;
-    --surface: #131315;
+    --bg: #0a0b0e;
+    --surface: #121419;
     --surface-2: #1b1b1e;
     --ink: #f4f4f5;
     --ink-2: #b9b9c0;
-    --muted: #8a8a92;
-    --line: #232326;
-    --line-strong: #323236;
+    --muted: #8d93a0;
+    --line: #22252c;
+    --line-strong: #31353e;
     --brand: #ff6a13;
     --brand-ink: #ffffff;
     --brand-hover: #ff8540;
@@ -93,14 +93,14 @@
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0a0a0b;
-  --surface: #131315;
+  --bg: #0a0b0e;
+  --surface: #121419;
   --surface-2: #1b1b1e;
   --ink: #f4f4f5;
   --ink-2: #b9b9c0;
-  --muted: #8a8a92;
-  --line: #232326;
-  --line-strong: #323236;
+  --muted: #8d93a0;
+  --line: #22252c;
+  --line-strong: #31353e;
   --brand: #ff6a13;
   --brand-ink: #ffffff;
   --brand-hover: #ff8540;
