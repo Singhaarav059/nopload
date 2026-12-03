@@ -161,7 +161,10 @@ export async function tagPdf(file: File, o: TagOptions, progress?: Progress): Pr
   const hLevel = (b: Block) => levels.indexOf(b.level ?? 3) + 1;
   const allText = pages.map((p) => p.lines.map((l) => l.text).join("\n")).join("\n");
 
-  const lang = o.lang && o.lang !== "auto" ? o.lang : guessLanguage(allText) ?? "en";
+  // A typed language must be a real tag (en, pt-BR, zh-Hant); anything else is
+  // ignored in favour of the guess, as /Lang has to be a valid BCP 47 tag.
+  const tag = (x: string) => { try { return /^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/.test(x) ? Intl.getCanonicalLocales(x)[0] : undefined; } catch { return undefined; } };
+  const lang = (o.lang && o.lang !== "auto" ? tag(o.lang.trim()) : undefined) ?? guessLanguage(allText) ?? "en";
   const firstHeading = layout.flat().find((b) => b.kind === "heading")?.text;
   const title = o.title.trim() || doc.getTitle()?.trim() || firstHeading?.slice(0, 120) || stem;
 
