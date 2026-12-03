@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { hasLocale, matchLocale } from "@/lib/i18n/locales";
 import { movedTo } from "@/lib/i18n/slugs";
+import { hasPage } from "@/lib/pages";
+
+// Pages of their own under /{lang}, beside the tools and the kit.
+const ROUTES = new Set(["contact", "open", "workflows"]);
 
 // Every page lives under a locale prefix. Requests without one are sent to
 // the visitor's saved or preferred language.
@@ -14,6 +18,14 @@ export function proxy(request: NextRequest) {
       const url = request.nextUrl.clone();
       url.pathname = moved;
       return NextResponse.redirect(url, 301);
+    }
+    // An address with no page: 404 now. Left to the page, the fallback shell
+    // would already have streamed with 200 by the time it found out.
+    const [, , slug, ...rest] = pathname.split("/");
+    if (slug && !rest.length && !ROUTES.has(slug) && !hasPage(first, slug)) {
+      const url = request.nextUrl.clone();
+      url.pathname = `/${first}/404`;
+      return NextResponse.rewrite(url, { status: 404 });
     }
     // Remember the language in use, so a bare "/" later returns to it.
     if (request.cookies.get("locale")?.value === first) return;

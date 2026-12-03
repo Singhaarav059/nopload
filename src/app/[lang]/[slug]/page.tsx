@@ -7,17 +7,18 @@ import { ToolIcon } from "@/components/ToolIcon";
 import { toolText } from "@/components/ToolContent";
 import { getDictionary, format, type Dict, type DictKey } from "@/lib/i18n/dictionary";
 import { hasLocale, LOCALE_CODES, type Locale } from "@/lib/i18n/locales";
-import { CATEGORIES, LIMITS, TOOLS, descKey, toolById, toolBySlug, type Tool } from "@/lib/tools";
+import { CATEGORIES, LIMITS, TOOLS, descKey, toolById, type Tool } from "@/lib/tools";
 import { LEGAL, LEGAL_UPDATED } from "@/lib/legal";
 import { BRAND, OPERATOR } from "@/lib/brand";
 import { readLicenses, LICENSES_URL } from "@/lib/licenses";
 import { REPO_URL, STATIC } from "@/lib/mode";
+import { pageOf } from "@/lib/pages";
 import { INFO, OG_SIZE, pageMetadata, pageUrl, type Info } from "@/lib/seo";
-import { englishSlug, localSlug, movedTo } from "@/lib/i18n/slugs";
-import { INTENTS, intentBySlug, type Intent } from "@/lib/intents";
-import { LANDINGS, landingBySlug } from "@/lib/landings";
+import { localSlug, movedTo } from "@/lib/i18n/slugs";
+import { INTENTS, type Intent } from "@/lib/intents";
+import { LANDINGS } from "@/lib/landings";
 import { LandingPage, landingText } from "@/components/LandingPage";
-import { KIT, FAMILIES, kitBySlug, familyBySlug, kitOf } from "@/lib/kit";
+import { KIT, FAMILIES, kitOf } from "@/lib/kit";
 import { KitToolPage, FamilyPage } from "@/components/kit/KitPages";
 import { ToolPageView } from "@/components/tools/ToolPageView";
 import { Underline } from "@/components/Doodles";
@@ -31,16 +32,6 @@ export function generateStaticParams() {
   // A kit tool that shares a main tool's slug (pdf-viewer) is shown as the main tool.
   const kit = [...KIT.map((t) => t.slug), ...FAMILIES.map((f) => f.slug)].filter((slug) => !slugs.includes(slug)).map((slug) => ({ lang: "en", slug }));
   return [...LOCALE_CODES.flatMap((lang) => slugs.map((slug) => ({ lang, slug: localSlug(slug, lang) }))), ...kit];
-}
-
-// What /{lang}/{slug} shows, by the page's English slug.
-function pageOf(lang: Locale, slug: string) {
-  const en = englishSlug(slug, lang);
-  if (!en) return {};
-  return {
-    en, tool: toolBySlug(en), intent: intentBySlug(en), landing: landingBySlug(en), info: (INFO as readonly string[]).includes(en) ? (en as Info) : undefined,
-    kit: kitBySlug(en), family: familyBySlug(en),
-  };
 }
 
 function infoTitle(slug: Info, t: Dict) {
