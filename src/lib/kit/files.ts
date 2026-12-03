@@ -207,6 +207,8 @@ export const FILE_TOOLS: KitTool[] = [
       const b = new Uint8Array(await x.arrayBuffer());
       let enc = String(o.from);
       if (enc === "auto") { const e = encodingOf(b); enc = e.startsWith("UTF-16 LE") ? "utf-16le" : e.startsWith("UTF-16 BE") ? "utf-16be" : e.startsWith("Not UTF-8") ? "windows-1252" : "utf-8"; }
+      // NUL bytes outside UTF-16 mean a binary file (an image, a PDF…), not text.
+      if (!enc.startsWith("utf-16") && b.subarray(0, 8192).includes(0)) return { error: `${x.name} isn't a text file (it looks like an image, PDF or other binary file).` };
       let t = new TextDecoder(enc).decode(b).replace(/^﻿/, "");
       if (o.eol === "lf") t = t.replace(/\r\n?/g, "\n"); if (o.eol === "crlf") t = t.replace(/\r?\n/g, "\r\n");
       out.push({ name: x.name, blob: new Blob([o.bom ? "﻿" : "", t], { type: "text/plain;charset=utf-8" }) });

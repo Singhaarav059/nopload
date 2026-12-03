@@ -84,6 +84,8 @@ export const ORACLES = {
   "base32-encoder": [{ name: "RFC 4648 vector", spec: { text: "foobar" }, expect: has("MZXW6YTBOI") }],
   "hex-encoder": [{ spec: { text: "Hi" }, expect: has(/48\s?69/i) }],
   "nato-alphabet": [{ spec: { text: "abc" }, expect: has(/Alfa|Alpha/, "Bravo", "Charlie") }],
+  "text-encoding-converter": [{ name: "Windows-1252 to UTF-8", spec: { files: ["latin1.txt"] }, expect: has("café – 5 €") }, { name: "an image is refused", spec: { files: ["photo.png"] }, expect: has(/isn't a text file/) }],
+  "base64-to-file": [{ name: "data URL back to text", spec: { text: "data:text/plain;base64,aGVsbG8=", o: { name: "a.txt" } }, expect: has("a.txt hello") }],
   "jwt-decoder": [{ spec: { text: JWT }, expect: has("John Doe", "HS256") }],
   "luhn-checker": [{ name: "valid", spec: { text: "4111 1111 1111 1111" }, expect: all(has(/valid/i), lacks(/invalid|fails/i)) }, { name: "invalid", spec: { text: "4111 1111 1111 1112" }, expect: has(/invalid|not valid|fails|✗/i) }],
   "file-checksum": [{ name: "SHA-256 of a file", spec: { files: ["notes.txt"] }, expect: (o) => has(createHash("sha256").update(fileOf("notes.txt")).digest("hex"))(o) }],

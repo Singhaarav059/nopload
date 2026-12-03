@@ -42,7 +42,7 @@ const wav = (seconds = 2, rate = 22050, freq = 440) => {
 
 export async function makeFixtures() {
   // Remade when a fixture added later is missing.
-  if (existsSync(f("done.json")) && existsSync(f("rotated90.pdf"))) return JSON.parse(readFileSync(f("done.json"), "utf8"));
+  if (existsSync(f("done.json")) && existsSync(f("latin1.txt"))) return JSON.parse(readFileSync(f("done.json"), "utf8"));
   mkdirSync(FX, { recursive: true });
   const made = {};
   const ff = has("ffmpeg");
@@ -105,6 +105,8 @@ export async function makeFixtures() {
   const rot = await PDFDocument.create();
   rot.addPage([595, 842]).setRotation(degrees(90));
   writeFileSync(f("rotated90.pdf"), await rot.save());
+  // Windows-1252 text: "café – 5 €" as single bytes.
+  writeFileSync(f("latin1.txt"), Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x20, 0x96, 0x20, 0x35, 0x20, 0x80, 0x0a]));
   const img = await PDFDocument.create();
   const ip = img.addPage([400, 300]);
   if (made["photo.jpg"] === true) ip.drawImage(await img.embedJpg(readFileSync(f("photo.jpg"))), { x: 0, y: 0, width: 400, height: 300 });
