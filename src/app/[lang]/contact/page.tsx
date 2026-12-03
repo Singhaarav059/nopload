@@ -15,10 +15,14 @@ export default async function Contact({ params }: { params: Promise<{ lang: stri
   if (!hasLocale(lang)) notFound();
   const t = await getDictionary(lang);
   return (
-    <div className="mx-auto max-w-[620px] px-4 pb-10 pt-14">
-      <h1 className="display text-[2.4rem] sm:text-[3rem]">{t["contact.title"]}</h1>
-      <p className="mb-8 mt-2 text-[16px] text-muted">{t[STATIC ? "contact.staticBody" : "contact.body"]}</p>
-      <ContactForm />
+    <div className="doc doc-wide doc-narrow">
+      <div className="tp-main">
+        <header className="tp-head">
+          <h1 className="tp-title">{t["contact.title"]}</h1>
+          <p className="tp-lede">{t[STATIC ? "contact.staticBody" : "contact.body"]}</p>
+        </header>
+        <div className="doc-body"><ContactForm /></div>
+      </div>
     </div>
   );
 }

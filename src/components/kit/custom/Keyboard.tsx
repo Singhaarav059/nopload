@@ -53,7 +53,7 @@ export default function Keyboard() {
   }, []);
   const last = log[0];
   const cap = ([code, label, w = 1]: K, i: number) => code
-    ? <span key={code} title={code} style={{ flex: `${w} ${w} 0` }} className={`grid h-11 min-w-0 place-items-center truncate rounded-[10px] border px-1 text-[12px] font-medium transition-colors duration-75 sm:text-[13px] ${down.has(code) ? "border-brand bg-brand text-white" : seen.has(code) ? "border-line bg-surface-2" : "border-line bg-surface"}`}>{label}</span>
+    ? <span key={code} title={code} style={{ flex: `${w} ${w} 0` }} className={`grid h-11 min-w-0 place-items-center truncate rounded-[10px] border px-1 text-[12px] font-medium transition-colors duration-75 sm:text-[13px] ${down.has(code) ? "border-brand bg-brand text-brand-ink" : seen.has(code) ? "border-line bg-surface-2" : "border-line bg-surface"}`}>{label}</span>
     : <span key={`gap${i}`} style={{ flex: "1 1 0" }} />;
   return (
     <div className="grid gap-4">

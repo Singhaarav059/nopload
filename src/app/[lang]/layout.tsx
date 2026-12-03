@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import localFont from "next/font/local";
 import "../globals.css";
 import "../app.css";
+import "../tools.css";
 import { I18nProvider } from "@/components/I18n";
 import { clientDict } from "@/lib/i18n/meta";
 import { Header } from "@/components/Header";
@@ -16,7 +17,9 @@ import { Welcome } from "@/components/Welcome";
 import { PageTransition } from "@/components/PageTransition";
 import { CommandBar } from "@/components/CommandBar";
 import { InstallSheet } from "@/components/InstallGuide";
-import { getDictionary } from "@/lib/i18n/dictionary";
+import { format, getDictionary } from "@/lib/i18n/dictionary";
+import { TOOLS } from "@/lib/tools";
+import { KIT } from "@/lib/kit";
 import { hasLocale, isRtl, LOCALE_CODES } from "@/lib/i18n/locales";
 import { BRAND, SITE_URL } from "@/lib/brand";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -39,8 +42,8 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
   // Canonical and language links are per page (src/lib/seo.ts).
   return {
     metadataBase: new URL(SITE_URL),
-    title: { default: `${BRAND.name}: ${t["home.title"]}`, template: `%s · ${BRAND.name}` },
-    description: t["home.subtitle"],
+    title: { default: `${BRAND.name}: ${t["home.allTitle"]}`, template: `%s · ${BRAND.name}` },
+    description: format(t["home.allSubtitle"], { n: TOOLS.length + KIT.length }),
     applicationName: BRAND.name,
     icons: {
       icon: [{ url: "/favicon.ico", sizes: "48x48" }, { url: "/icon.svg", type: "image/svg+xml" }],
@@ -71,7 +74,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   return (
     // Dark as built; THEME_SCRIPT sets the chosen theme before the first paint
     // (suppressHydrationWarning: so data-theme can differ from what React built).
-    <html lang={lang} dir={isRtl(lang) ? "rtl" : "ltr"} data-theme="dark" className={`${sans.variable} ${mono.variable} ${hand.variable}`} suppressHydrationWarning>
+    <html lang={lang} dir={isRtl(lang) ? "rtl" : "ltr"} data-theme="light" className={`${sans.variable} ${mono.variable} ${hand.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: DEVICE_SCRIPT }} />

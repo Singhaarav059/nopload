@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowDown, Download, FolderOpen, Link2, Loader2, Play, Plus, Save, Trash2, Upload, X } from "lucide-react";
+import Link from "next/link";
 import { useI18n } from "./I18n";
 import { ToolIcon } from "./ToolIcon";
 import { Options } from "./workspace/Options";
@@ -44,7 +45,7 @@ const withDefaults = (steps: Step[]) =>
   steps.map((s) => ({ tool: s.tool, options: { ...defaultOptions(toolById(s.tool)), ...sizeFromMb(s.options), ...batesRunOn(s), ...s.options } }));
 
 export function Workflows() {
-  const { t, tOr, locale } = useI18n();
+  const { t, tOr, locale, href } = useI18n();
   const problem = useProblem();
   const [saved, setSaved] = useState<Saved[]>([]);
   const [name, setName] = useState("");
@@ -256,13 +257,19 @@ export function Workflows() {
   const pdfTool = toolById("merge");
 
   return (
-    <div className="mx-auto max-w-[1100px] px-4 pb-10 pt-12 sm:px-6">
-      <h1 className="display text-[2.4rem] sm:text-[3.4rem]">{t("wf.title")}</h1>
-      <p className="mt-2 max-w-[620px] text-[16px] text-muted">{t("wf.subtitle")}</p>
+    <div className="tp tp-solo tp-wide pb-16">
+      <div className="tp-main">
+      <header className="tp-head">
+        <nav data-web-only aria-label={t("nav.breadcrumb")} className="tp-crumbs">
+          <Link href={href("/")}>{t("nav.allTools")}</Link>
+        </nav>
+        <h1 className="tp-title">{t("wf.title")}</h1>
+        <p className="tp-lede">{t("wf.subtitle")}</p>
+      </header>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="mt-7 grid gap-5 lg:grid-cols-[1fr_320px]">
         <section className="card min-w-0 p-5 sm:p-6">
-          <h2 className="mb-4 text-[16px] font-medium tracking-[-0.01em]">{t("wf.new")}</h2>
+          <h2 className="mb-4 text-[15px] font-semibold">{t("wf.new")}</h2>
           <input className="field mb-5" placeholder={t("wf.name")} aria-label={t("wf.name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
 
           <ol className="space-y-2">
@@ -271,9 +278,9 @@ export function Workflows() {
               return (
                 <li key={i}>
                   {i > 0 && <ArrowDown size={16} className="mx-auto my-1 text-muted" aria-hidden />}
-                  <details className="rounded-xl border border-line bg-bg" open={tool.options.length > 0 && i === steps.length - 1}>
+                  <details className="rounded-xl border border-line bg-surface" open={tool.options.length > 0 && i === steps.length - 1}>
                     <summary className="flex cursor-pointer list-none items-center gap-3 p-3">
-                      <span className="tabular text-[13px] text-muted">{i + 1}</span>
+                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ink text-[12px] font-semibold tabular-nums text-bg">{i + 1}</span>
                       <ToolIcon tool={tool} size={32} />
                       <span className="flex-1 font-medium">{t(`tool.${tool.id}.name`)}</span>
                       <button className="icon-btn" aria-label={t("ws.remove")} onClick={(e) => { e.preventDefault(); setSteps((list) => list.filter((_, k) => k !== i)); }}>
@@ -293,12 +300,12 @@ export function Workflows() {
           </ol>
 
           <div className="mt-4">
-            <p className="eyebrow mb-2.5">{t("wf.addStep")}</p>
-            <div className="flex flex-wrap gap-2">
+            <p className="mb-2.5 text-[12.5px] text-muted">{t("wf.addStep")}</p>
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">
               {CHAINABLE.map((tool) => (
-                <button key={tool.id} className="group flex items-center gap-2 rounded-lg border border-line bg-surface py-1 ps-1 pe-3 text-[14px] transition-colors hover:border-line-strong"
+                <button key={tool.id} className="group flex min-w-0 items-center gap-2 rounded-lg border border-line bg-surface py-1 ps-1 pe-2.5 text-start text-[13.5px] transition-colors hover:border-ink"
                   disabled={tool.id === "merge" && steps.length > 0} onClick={() => addStep(tool.id)}>
-                  <ToolIcon tool={tool} size={24} /> {t(`tool.${tool.id}.name`)} <Plus size={14} className="text-muted" />
+                  <ToolIcon tool={tool} size={24} /> <span className="min-w-0 flex-1 truncate">{t(`tool.${tool.id}.name`)}</span> <Plus size={14} className="shrink-0 text-muted group-hover:text-ink" />
                 </button>
               ))}
             </div>
@@ -335,13 +342,13 @@ export function Workflows() {
           )}
         </section>
 
-        <aside className="card h-max min-w-0 p-5">
-          <h2 className="mb-3 text-[16px] font-medium tracking-[-0.01em]">{t("wf.title")}</h2>
+        <aside className="h-max min-w-0 rounded-[var(--radius)] bg-surface-2 p-5 lg:sticky lg:top-20">
+          <h2 className="mb-1 text-[15px] font-semibold">{t("wf.title")}</h2>
           <p className="mb-3 text-[13px] text-muted">{t("wf.savedHere")}</p>
           {saved.length === 0 ? <p className="text-[15px] text-muted">{t("wf.empty")}</p> : (
             <ul className="space-y-2">
               {saved.map((w) => (
-                <li key={w.id} className="flex items-center gap-2 rounded-xl border border-line p-2.5">
+                <li key={w.id} className="flex items-center gap-2 rounded-xl border border-line bg-surface p-2.5">
                   <button className="min-w-0 flex-1 text-start" onClick={() => { setSteps(withDefaults(w.steps)); setName(w.name); }}>
                     <p className="truncate text-[15px] font-medium">{w.name}</p>
                     <p className="truncate text-[13px] text-muted">{w.steps.map((s) => t(`tool.${s.tool}.name`)).join(" → ")}</p>
@@ -362,6 +369,7 @@ export function Workflows() {
             </label>
           </div>
         </aside>
+      </div>
       </div>
     </div>
   );

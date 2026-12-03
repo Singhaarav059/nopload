@@ -191,7 +191,7 @@ export function Pomodoro() {
   const names: Record<Phase, string> = { focus: "Focus", short: "Short break", long: "Long break" };
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap gap-2" role="tablist">{(Object.keys(names) as Phase[]).map((p) => <button key={p} role="tab" aria-selected={phase === p} type="button" className={`pill h-9 px-4 ${phase === p ? "bg-brand text-white" : ""}`} onClick={() => go(p)}>{names[p]}</button>)}</div>
+      <div className="flex flex-wrap gap-2" role="tablist">{(Object.keys(names) as Phase[]).map((p) => <button key={p} role="tab" aria-selected={phase === p} type="button" className={`pill h-9 px-4 ${phase === p ? "bg-brand text-brand-ink" : ""}`} onClick={() => go(p)}>{names[p]}</button>)}</div>
       <Face text={clock(Math.max(0, remaining), false)} sub={`${names[phase]} · ${count} focus session${count === 1 ? "" : "s"} done today`} ratio={1 - Math.max(0, remaining) / total} />
       <div className="flex flex-wrap gap-2">
         {end === null ? <button type="button" className="btn btn-primary" onClick={start}><Play size={16} />{left !== null ? "Resume" : "Start"}</button> : <button type="button" className="btn btn-primary" onClick={pause}><Pause size={16} />Pause</button>}

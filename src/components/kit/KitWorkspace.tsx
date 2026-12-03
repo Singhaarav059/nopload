@@ -5,6 +5,7 @@ import { Check, Copy, Download, FileUp, Loader2, Play, RotateCcw, X } from "luci
 import type { FamilyId, KitTool, Opt, Out, Vals } from "@/lib/kit/types";
 import { bytes } from "@/lib/kit/types";
 import { rememberRecent } from "./KitSearch";
+import { ToolObject } from "@/components/three/ToolObject";
 import { accepts, clearHandoff, peekHandoff } from "./handoff";
 
 // A family's tools, code and all, loaded when one of them opens.
@@ -137,6 +138,7 @@ function Generic({ tool }: { tool: KitTool }) {
           </button>
         </div>
       )}
+      {busy && progress > 0 && progress < 1 && <Working family={tool.family} />}
       {busy && progress > 0 && progress < 1 && (
         <div className="h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="h-full bg-brand transition-[width]" style={{ width: `${progress * 100}%` }} /></div>
       )}
@@ -186,7 +188,7 @@ function Drop({ tool, files, setFiles }: { tool: KitTool; files: File[]; setFile
       onDragOver={(e) => { e.preventDefault(); setOver(true); }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}
-      className={`dropzone rounded-[24px] border-2 border-dashed p-5 transition-colors ${over ? "border-brand bg-surface-2" : "border-line bg-surface"}`}
+      className={`dropzone rounded-[20px] border-[1.5px] border-dashed p-5 transition-colors ${over ? "border-ink bg-surface" : "border-line-strong bg-surface-2"}`}
     >
       <div className="flex flex-wrap items-center gap-3">
         <label className="btn btn-primary cursor-pointer">
@@ -502,7 +504,7 @@ function CssOut({ css, preview, inner }: { css: string; preview: string; inner?:
   }, [preview, inner]);
   return (
     <div className="grid gap-4 md:grid-cols-[1.1fr_1fr]">
-      <div className="checker grid min-h-[300px] place-items-center overflow-hidden rounded-[22px] border border-line p-8"><div ref={box} /></div>
+      <div className="checker grid min-h-[300px] place-items-center overflow-hidden rounded-[16px] border border-line p-8"><div ref={box} /></div>
       <div className="card p-3">
         <div className="mb-2 flex items-center justify-between text-[13px] text-muted">CSS <CopyBtn text={css} /></div>
         <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap break-all rounded-xl bg-surface-2 p-3 font-mono text-[13px]">{css}</pre>
@@ -586,3 +588,14 @@ function Thumb({ f }: { f: { name: string; blob: Blob } }) {
 }
 
 export { save, CopyBtn, DlBtn };
+
+// A long job's own object at work: only while a job that reports progress is
+// still running after 400 ms, so quick and live runs never flash it.
+function Working({ family }: { family: FamilyId }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setShow(true), 400);
+    return () => clearTimeout(id);
+  }, []);
+  return show ? <ToolObject tool={`kit-${family}`} mode="play" duration={2.4} className="ws-object ws-object-kit" /> : null;
+}

@@ -3,6 +3,8 @@ import { BRAND, SITE_URL } from "@/lib/brand";
 import en, { type DictKey } from "@/lib/i18n/dict/en";
 import { OG_SIZE } from "@/lib/seo";
 import { TOOLS, descKey } from "@/lib/tools";
+import { KIT } from "@/lib/kit";
+import { format } from "@/lib/i18n/dictionary";
 
 // Social cards (og:image, twitter:image), drawn at build time: one per tool
 // and "home" for every other page. Every language shares them, so the text
@@ -15,8 +17,8 @@ export async function GET(_req: Request, { params }: RouteContext<"/og/[image]">
   const { image } = await params;
   const tool = TOOLS.find((t) => `${t.slug}.png` === image);
   if (!tool && image !== "home.png") return new Response("Not found", { status: 404 });
-  const title = tool ? en[`tool.${tool.id}.name` as DictKey] : en["home.title"];
-  const body = tool ? en[descKey(tool) as DictKey] : en["home.subtitle"];
+  const title = tool ? en[`tool.${tool.id}.name` as DictKey] : en["home.allTitle"];
+  const body = tool ? en[descKey(tool) as DictKey] : format(en["home.allSubtitle"], { n: TOOLS.length + KIT.length });
   const note = !tool ? BRAND.tagline : tool.ai ? en["home.aiBadge"] : tool.runtime === "browser" ? en["home.privateBadge"] : en["home.serverBadge"];
 
   return new ImageResponse(

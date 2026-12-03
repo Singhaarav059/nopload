@@ -3,8 +3,6 @@ import { ArrowRight, ShieldCheck } from "lucide-react";
 import { FamilyChip } from "./FamilyChip";
 import { KitWorkspace } from "./KitWorkspace";
 import { KitSearch } from "./KitSearch";
-import { Words } from "@/components/Motion";
-import { Sparkle } from "@/components/Studio";
 import { FAMILY_TINT, type FamilyId, type KitTool, type Family } from "@/lib/kit/types";
 import { FAMILIES, KIT, familyOf, kitMeta, kitOf } from "@/lib/kit";
 import type { Dict } from "@/lib/i18n/dictionary";
@@ -17,50 +15,75 @@ export function FamilyIcon({ id, size = 40 }: { id: FamilyId; size?: number }) {
 // Kit tools are written in English; their pages live under /en (see generateStaticParams).
 export const kitHref = (slug: string) => `/en/${slug}`;
 
+// The sidebar every kit page shares: this family's tools, then every family.
+function KitSide({ fam, current }: { fam: Family; current?: string }) {
+  return (
+    <aside className="tp-side" aria-label={`${fam.name} tools`}>
+      <div className="tp-side-group">
+        <p className="tp-side-title">{fam.name}</p>
+        <ul>
+          {kitOf(fam.id).map((x) => (
+            <li key={x.slug}><Link href={kitHref(x.slug)} aria-current={x.slug === current ? "page" : undefined} className="tp-side-link">{x.name}</Link></li>
+          ))}
+        </ul>
+      </div>
+      <div className="tp-side-group">
+        <p className="tp-side-title">Families</p>
+        <ul>
+          {FAMILIES.map((f) => (
+            <li key={f.id}><Link href={kitHref(f.slug)} aria-current={!current && f.id === fam.id ? "page" : undefined} className="tp-side-link">{f.name}</Link></li>
+          ))}
+        </ul>
+      </div>
+    </aside>
+  );
+}
+
 export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: Locale }) {
   const fam = familyOf(tool.family);
-  const related = kitOf(tool.family).filter((x) => x.slug !== tool.slug).slice(0, 8);
+  const related = kitOf(tool.family).filter((x) => x.slug !== tool.slug).slice(0, 12);
   return (
-    <div data-cat={FAMILY_TINT[tool.family]} className="mx-auto max-w-[1240px] px-4 sm:px-6">
-      <header className="relative isolate mx-auto flex max-w-[760px] flex-col items-center pb-6 pt-6 text-center sm:pt-8">
-        <div aria-hidden className="pointer-events-none absolute start-1/2 -top-10 -z-10 h-[360px] w-[min(760px,100%)] -translate-x-1/2 bg-[radial-gradient(closest-side,var(--tint),transparent)] rtl:translate-x-1/2" />
-        <Sparkle className="absolute start-[8%] top-16 hidden w-5 text-coral md:block" delay="-0.5s" />
-        <nav aria-label={t["nav.breadcrumb"]} className="flex items-center gap-1.5 text-[13px]">
-          <Link href={`/${lang}`} className="rounded-full px-2.5 py-1 font-medium text-muted transition-colors hover:bg-surface hover:text-ink">{t["nav.allTools"]}</Link>
-          <span aria-hidden className="text-line-strong">/</span>
-          <Link href={kitHref(fam.slug)} className="pill h-7 hover:text-ink">{fam.name}</Link>
-        </nav>
-        <div className="mt-4 flex items-center justify-center gap-3 sm:gap-4">
-          <span className="hop shrink-0"><span className="block rounded-[18px] bg-surface p-1 shadow-lift"><FamilyIcon id={tool.family} size={44} /></span></span>
-          <h1 className="display text-start text-[2.1rem] sm:text-[3rem]"><Words text={tool.name} /></h1>
-        </div>
-        <p className="fade-up mt-3 max-w-[540px] text-pretty text-[17px] leading-relaxed text-ink-2">{tool.desc}</p>
-        <p data-cat="organize" className="fade-up pill mt-4" style={{ "--d": "420ms" } as React.CSSProperties}>
-          <ShieldCheck size={14} strokeWidth={2} aria-hidden /> {t["home.privateBadge"]}
-        </p>
-      </header>
-
-      <KitWorkspace slug={tool.slug} family={tool.family} />
-
-      {related.length > 0 && (
-        <section className="mx-auto mt-24 max-w-[1080px]">
-          <div className="mb-4 flex items-end justify-between gap-4">
-            <h2 className="text-[1.25rem] font-semibold tracking-[-0.02em]">More {fam.name.toLowerCase()} tools</h2>
-            <Link href={kitHref(fam.slug)} className="link-u text-[14px] font-medium text-ink-2">All {kitOf(tool.family).length}</Link>
+    <div data-cat={FAMILY_TINT[tool.family]} className="tp">
+      <KitSide fam={fam} current={tool.slug} />
+      <div className="tp-main">
+        <header className="tp-head">
+          <nav aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
+            <Link href={`/${lang}`}>{t["nav.allTools"]}</Link>
+            <span aria-hidden>/</span>
+            <Link href={kitHref(fam.slug)}>{fam.name}</Link>
+          </nav>
+          <h1 className="tp-title">{tool.name}</h1>
+          <p className="tp-lede">{tool.desc}</p>
+          <div className="tp-badges">
+            <p className="tp-badge"><ShieldCheck size={15} strokeWidth={2} aria-hidden /> {t["home.privateBadge"]}</p>
           </div>
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {related.map((r) => (
-              <li key={r.slug}>
-                <Link href={kitHref(r.slug)} className="group card flex h-full items-center gap-3 p-3 transition-[border-color,box-shadow,translate] duration-500 ease-(--ease-out) hover:-translate-y-1 hover:border-line-strong hover:shadow-lift">
-                  <FamilyIcon id={r.family} size={32} />
-                  <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{r.name}</span>
-                  <ArrowRight size={14} className="text-muted opacity-0 transition-opacity group-hover:opacity-100 rtl:rotate-180" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+        </header>
+
+        <div className="tp-work">
+          <KitWorkspace slug={tool.slug} family={tool.family} />
+        </div>
+
+        {related.length > 0 && (
+          <div className="tp-more">
+            <section className="tp-family">
+              <header className="family-head">
+                <h2 className="family-title">More {fam.name.toLowerCase()} tools</h2>
+              </header>
+              <ul className="tp-family-list">
+                {related.map((r) => (
+                  <li key={r.slug}>
+                    <Link href={kitHref(r.slug)} className="tp-family-link">
+                      <span className="tp-family-name">{r.name}</span>
+                      <span className="tp-family-desc">{r.desc}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <Link href={kitHref(fam.slug)} className="home-link">All {kitOf(tool.family).length} {fam.name.toLowerCase()} tools <ArrowRight size={15} aria-hidden className="rtl:rotate-180" /></Link>
+            </section>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -68,15 +91,17 @@ export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: L
 export function FamilyPage({ fam, t, lang }: { fam: Family; t: Dict; lang: Locale }) {
   const tools = kitOf(fam.id);
   return (
-    <div data-cat={FAMILY_TINT[fam.id]} className="mx-auto max-w-[1240px] px-4 pb-10 pt-10 sm:px-6 sm:pt-14">
-      <nav aria-label={t["nav.breadcrumb"]} className="eyebrow"><Link href={`/${lang}`} className="hover:text-ink">{t["nav.allTools"]}</Link></nav>
-      <div className="mt-5 flex items-center gap-4">
-        <FamilyIcon id={fam.id} size={56} />
-        <h1 className="display text-[2.4rem] sm:text-[3.4rem]"><Words text={`${fam.name} tools`} /></h1>
-      </div>
-      <p className="mt-4 max-w-[640px] text-pretty text-[17px] leading-relaxed text-ink-2">{fam.blurb} {tools.length} tools, all running in your browser.</p>
-      <div className="mt-10">
-        <KitSearch tools={tools.map(kitMeta)} families={[fam]} compact />
+    <div data-cat={FAMILY_TINT[fam.id]} className="tp">
+      <KitSide fam={fam} />
+      <div className="tp-main">
+        <header className="tp-head">
+          <nav aria-label={t["nav.breadcrumb"]} className="tp-crumbs"><Link href={`/${lang}`}>{t["nav.allTools"]}</Link></nav>
+          <h1 className="tp-title">{fam.name} tools</h1>
+          <p className="tp-lede">{fam.blurb} {tools.length} tools, all running in your browser.</p>
+        </header>
+        <div className="tp-work">
+          <KitSearch tools={tools.map(kitMeta)} families={[fam]} compact />
+        </div>
       </div>
     </div>
   );

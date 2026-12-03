@@ -88,7 +88,7 @@ export default function ImageRedact({ tool }: { tool: KitTool }) {
         <label className="btn btn-primary cursor-pointer"><FileUp size={16} />{img ? "Open another image" : "Choose an image"}<input type="file" accept="image/*,.heic,.heif,.tif,.tiff" className="sr-only" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ""; }} /></label>
         <div role="radiogroup" aria-label="Box style" className="flex flex-wrap gap-1">
           {([["black", "Black box"], ["white", "White box"], ["pixelate", "Pixelate"], ["blur", "Blur"]] as const).map(([k, l]) => (
-            <button key={k} type="button" role="radio" aria-checked={style === k} onClick={() => setStyle(k)} className={`pill h-9 px-3 ${style === k ? "bg-brand text-white" : ""}`}>{l}</button>
+            <button key={k} type="button" role="radio" aria-checked={style === k} onClick={() => setStyle(k)} className={`pill h-9 px-3 ${style === k ? "bg-brand text-brand-ink" : ""}`}>{l}</button>
           ))}
         </div>
         {(style === "pixelate" || style === "blur") && (

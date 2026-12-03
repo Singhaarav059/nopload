@@ -69,7 +69,7 @@ export default function Playground({ tool }: { tool: KitTool }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="card flex min-w-0 flex-col p-3">
           <div className="mb-2 flex flex-wrap items-center gap-2" role="tablist">
-            {tabs.map((t) => <button key={t} role="tab" aria-selected={tab === t} type="button" onClick={() => setTab(t)} className={`pill h-8 px-3 ${tab === t ? "bg-brand text-white" : ""}`}>{names[t]}{code[t].trim() ? "" : " ·"}</button>)}
+            {tabs.map((t) => <button key={t} role="tab" aria-selected={tab === t} type="button" onClick={() => setTab(t)} className={`pill h-8 px-3 ${tab === t ? "bg-brand text-brand-ink" : ""}`}>{names[t]}{code[t].trim() ? "" : " ·"}</button>)}
           </div>
           <textarea
             aria-label={`${names[tab]} code`}

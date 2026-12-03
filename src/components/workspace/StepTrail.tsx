@@ -3,7 +3,6 @@
 import { useSyncExternalStore } from "react";
 import { Check, Lightbulb, X } from "lucide-react";
 import { useI18n } from "../I18n";
-import { Friend } from "../Studio";
 import { deviceForm, subscribeDevice } from "@/lib/device";
 import type { ToolMode } from "@/lib/tools";
 
@@ -55,29 +54,29 @@ export function StepTrail({ view, mode, cat, edit = false }: { view: "select" | 
   const tip = tipFor(view, mode, edit, phone);
   return (
     <div data-cat={cat} className="mx-auto mb-5 flex max-w-[1040px] flex-col items-center gap-x-4 gap-y-2 lg:flex-row lg:justify-center">
-      <ol aria-label={t("ws.steps")} className="flex items-center justify-center gap-1.5 rounded-full border border-line bg-surface p-1.5 shadow-card sm:gap-2">
+      <ol aria-label={t("ws.steps")} className="flex items-center justify-center gap-2 sm:gap-3">
         {LABELS.map((label, i) => {
           const state = i < current ? "done" : i === current ? "now" : "next";
           return (
             <li key={label} aria-current={state === "now" ? "step" : undefined} className="flex min-w-0 items-center gap-1.5 sm:gap-2">
               {i > 0 && (
-                <span aria-hidden className="relative h-0.5 w-3 overflow-hidden rounded-full bg-line sm:w-6">
-                  <span className={`absolute inset-0 origin-left rounded-full bg-(--tint-ink) transition-transform duration-700 ease-(--ease-out) rtl:origin-right ${i <= current ? "scale-x-100" : "scale-x-0"}`} />
+                <span aria-hidden className="relative h-px w-4 overflow-hidden bg-line-strong sm:w-8">
+                  <span className={`absolute inset-0 origin-left rounded-full bg-ink transition-transform duration-700 ease-(--ease-out) rtl:origin-right ${i <= current ? "scale-x-100" : "scale-x-0"}`} />
                 </span>
               )}
               <span
-                className={`flex h-8 min-w-0 items-center gap-2 rounded-full pe-3 ps-1 transition-[background-color,color] duration-500 ease-(--ease-out) ${
-                  state === "now" ? "bg-(--tint) text-(--tint-ink)" : state === "done" ? "text-ink" : "text-muted"
+                className={`flex h-8 min-w-0 items-center gap-2 transition-colors duration-300 ${
+                  state === "now" ? "text-ink" : state === "done" ? "text-ink-2" : "text-muted"
                 }`}
               >
                 <span
-                  className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold transition-[background-color,color,scale] duration-500 ease-(--ease-spring) ${
-                    state === "next" ? "bg-surface-2 text-muted" : "scale-105 bg-(--tint-ink) text-surface"
+                  className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold tabular-nums transition-[background-color,color,box-shadow] duration-300 ${
+                    state === "now" ? "bg-ink text-bg" : state === "done" ? "bg-surface-2 text-ink" : "text-muted shadow-[inset_0_0_0_1px_var(--line-strong)]"
                   } ${state === "now" && view === "busy" ? "animate-pulse" : ""}`}
                 >
                   {state === "done" ? <Check size={13} strokeWidth={3} aria-hidden /> : i + 1}
                 </span>
-                <span className="truncate text-[13px] font-medium sm:text-[14px]">{t(label)}</span>
+                <span className={`truncate text-[13px] sm:text-[14px] ${state === "now" ? "font-semibold" : "font-medium"}`}>{t(label)}</span>
               </span>
             </li>
           );
@@ -85,10 +84,8 @@ export function StepTrail({ view, mode, cat, edit = false }: { view: "select" | 
       </ol>
 
       {tip && tips && (
-        <p key={tip} role="note" className="rise flex max-w-full items-center lg:max-w-[440px] gap-2.5 rounded-[18px] py-1 pe-1 ps-1 text-start text-[13.5px] leading-snug text-ink-2">
-          <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-(--tint)">
-            <Friend mood={view === "done" ? "proud" : "happy"} className="w-[62%]" />
-          </span>
+        <p key={tip} role="note" className="rise flex max-w-full items-center gap-2 rounded-xl bg-surface-2 py-1 pe-1 ps-3 text-start text-[13px] leading-snug text-ink-2 lg:max-w-[460px]">
+          <Lightbulb size={15} aria-hidden className="shrink-0 text-muted" />
           <span className="sr-only">{t("coach.label")}: </span>
           <span className="min-w-0 text-pretty">{t(tip)}</span>
           <button type="button" className="icon-btn h-7 w-7 shrink-0 text-muted" aria-label={t("coach.hide")} title={t("coach.hide")} onClick={() => setTips(false)}>
