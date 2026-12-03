@@ -27,6 +27,10 @@ async function build(entry, out, format, platform) {
     entryPoints: [entry], bundle: true, format, platform,
     outfile: out, alias: { "@": join(root, "src") }, target: "es2022", logLevel: "error",
     define: { "process.env.NODE_ENV": '"production"' }, loader: { ".wasm": "file" }, minify: false,
+    // Emscripten builds (qpdf) require Node's fs/path only when run under Node.
+    external: platform === "browser" ? ["fs", "path"] : [],
+    // Next gives the site a `process`; Emscripten builds (qpdf) look for one.
+    ...(platform === "browser" ? { banner: { js: 'var process = globalThis.process || { env: { NODE_ENV: "production" }, versions: {}, argv: [] };' } } : {}),
   };
   let esbuild;
   for (const p of [process.env.QA_ESBUILD, "esbuild"]) {
@@ -36,7 +40,7 @@ async function build(entry, out, format, platform) {
   if (esbuild) await (esbuild.build ?? esbuild.default.build)(opts);
   else {
     execFileSync("npx", ["--yes", "esbuild@0.25.12", opts.entryPoints[0], "--bundle", `--format=${format}`, `--platform=${platform}`, `--outfile=${out}`,
-      `--alias:@=${join(root, "src")}`, "--target=es2022", "--define:process.env.NODE_ENV=\"production\"", "--loader:.wasm=file", "--log-level=error"], { stdio: "inherit" });
+      `--alias:@=${join(root, "src")}`, "--target=es2022", "--define:process.env.NODE_ENV=\"production\"", "--loader:.wasm=file", "--log-level=error", ...opts.external.map((m) => `--external:${m}`), ...(opts.banner ? [`--banner:js=${opts.banner.js}`] : [])], { stdio: "inherit" });
   }
   if (!existsSync(out)) throw new Error("bundle failed");
   return readFileSync(out, "utf8");

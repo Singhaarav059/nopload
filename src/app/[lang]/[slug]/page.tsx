@@ -30,7 +30,8 @@ import { KitToolPage, FamilyPage } from "@/components/kit/KitPages";
 export function generateStaticParams() {
   const slugs = [...TOOLS.map((t) => t.slug), ...INTENTS.map((i) => i.slug), ...LANDINGS.map((l) => l.slug), ...INFO];
   // The kit (src/lib/kit) is written in English and lives under /en only.
-  const kit = [...KIT.map((t) => t.slug), ...FAMILIES.map((f) => f.slug)].map((slug) => ({ lang: "en", slug }));
+  // A kit tool that shares a main tool's slug (pdf-viewer) is shown as the main tool.
+  const kit = [...KIT.map((t) => t.slug), ...FAMILIES.map((f) => f.slug)].filter((slug) => !slugs.includes(slug)).map((slug) => ({ lang: "en", slug }));
   return [...LOCALE_CODES.flatMap((lang) => slugs.map((slug) => ({ lang, slug: localSlug(slug, lang) }))), ...kit];
 }
 
@@ -64,7 +65,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/[slug]">):
   if (!hasLocale(lang)) return {};
   const t = await getDictionary(lang);
   const { en, tool, intent, landing, info, kit, family } = pageOf(lang, slug);
-  if (kit || family) {
+  if (!tool && (kit || family)) {
     const title = kit ? `${kit.name}: free, private, no upload` : `${family!.name} tools: free, in your browser`;
     // A family's blurb alone is too short for a search snippet; the count and the promise fill it out.
     const description = kit ? `${kit.desc}. Runs in your browser; nothing is uploaded.` : `${family!.blurb} ${kitOf(family!.id).length} free tools that run in your browser; nothing is uploaded.`;

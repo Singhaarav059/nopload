@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { crc32 } from "node:zlib";
-import { PDFDocument, StandardFonts, degrees, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, concatTransformationMatrix, degrees, drawObject, popGraphicsState, pushGraphicsState, rgb } from "pdf-lib";
 import { zipSync, zlibSync, strToU8 } from "fflate";
 import { root } from "../e2e/kit.mjs";
 
@@ -70,6 +70,11 @@ export async function makeFixtures() {
       "photo.avif": ["-c:v", "libaom-av1", "-still-picture", "1", "-crf", "40"], "photo.ico": ["-vf", "scale=64:64"],
       "tiny.png": ["-vf", "scale=1:1"],
     })) { try { run("-i", f("card.ppm"), ...args, f(name)); made[name] = true; } catch (e) { made[name] = "ffmpeg: " + e.message.slice(0, 80); } }
+    // An ffmpeg built without libwebp/libaom (Homebrew's ffmpeg 9): sharp makes them instead.
+    for (const [name, fmt] of [["photo.webp", "webp"], ["photo.avif", "avif"]]) {
+      if (made[name] === true || !existsSync(f("photo.png"))) continue;
+      try { const sharp = (await import("sharp")).default; await sharp(f("photo.png"))[fmt]().toFile(f(name)); made[name] = true; } catch { /* stays reported */ }
+    }
     try { run("-i", f("big.ppm"), "-q:v", "4", f("huge.jpg")); made["huge.jpg"] = true; } catch { /* optional */ }
     // An animated GIF and WebP (gif tools), 10 frames.
     try { run("-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=1", f("anim.gif")); made["anim.gif"] = true; } catch { /* */ }
@@ -137,7 +142,9 @@ export async function makeFixtures() {
       rows.push(...r);
     }
     const st = pr.context.stream(zlibSync(new Uint8Array(rows)), { Type: "XObject", Subtype: "Image", Width: w, Height: h, ColorSpace: "DeviceRGB", BitsPerComponent: 8, Filter: "FlateDecode", DecodeParms: { Predictor: 15, Colors: 3, Columns: w, BitsPerComponent: 8 } });
-    pr.context.register(st);
+    // Drawn on the page: qpdf (which opens files in the browser) drops objects nothing uses.
+    const im = pr.getPage(0).node.newXObject("Im", pr.context.register(st));
+    pr.getPage(0).pushOperators(pushGraphicsState(), concatTransformationMatrix(160, 0, 0, 40, 20, 80), drawObject(im), popGraphicsState());
     writeFileSync(f("predictor.pdf"), await pr.save());
   }
   // Windows-1252 text: "café – 5 €" as single bytes.
@@ -160,8 +167,8 @@ export async function makeFixtures() {
   writeFileSync(f("adobe-rgb.jpg"), Buffer.from("/9j/7gAOQWRvYmUAZAAAAAAA/9sAQwACAQEBAQECAQEBAgICAgIEAwICAgIFBAQDBAYFBgYGBQYGBgcJCAYHCQcGBggLCAkKCgoKCgYICwwLCgwJCgoK/8AAEQgAEAAQAwERAAIRAAMRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/aAAwDAQACAAMAAD8A/fyv5/6/n/ooooooooor/9k=", "base64"));
   const img = await PDFDocument.create();
   const ip = img.addPage([400, 300]);
-  if (made["photo.jpg"] === true) ip.drawImage(await img.embedJpg(readFileSync(f("photo.jpg"))), { x: 0, y: 0, width: 400, height: 300 });
-  if (made["photo.png"] === true) ip.drawImage(await img.embedPng(readFileSync(f("photo.png"))), { x: 200, y: 150, width: 100, height: 75 });
+  if (made["photo.jpg"] === true) ip.drawImage(await img.embedJpg(new Uint8Array(readFileSync(f("photo.jpg")))), { x: 0, y: 0, width: 400, height: 300 });
+  if (made["photo.png"] === true) ip.drawImage(await img.embedPng(new Uint8Array(readFileSync(f("photo.png")))), { x: 200, y: 150, width: 100, height: 75 });
   writeFileSync(f("images.pdf"), await img.save());
   const truncated = readFileSync(f("two.pdf"));
   writeFileSync(f("corrupt.pdf"), truncated.subarray(0, Math.floor(truncated.length * 0.5)));

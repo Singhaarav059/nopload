@@ -138,6 +138,8 @@ async function optionVariants(ctx, fx, slug, files, prepare) {
     return await page.evaluate(() => {
       const v = [];
       const scope = document.querySelector("main aside.card");
+      // Options in a collapsed section (the editor's Find) are tried with it open.
+      scope.querySelectorAll("details").forEach((d) => { d.open = true; });
       scope.querySelectorAll("[role=radiogroup]").forEach((g, gi) => g.querySelectorAll("[role=radio]").forEach((r, ri) => { if (r.getAttribute("aria-checked") !== "true") v.push({ type: "radio", gi, ri, name: `radio ${gi}: ${(r.innerText || r.getAttribute("aria-label") || ri).toString().trim().slice(0, 30)}` }); }));
       scope.querySelectorAll("select[id]:not([id=\"\"])").forEach((s) => [...s.options].forEach((o) => { if (!o.selected && !o.disabled) v.push({ type: "select", id: s.id, value: o.value, name: `${s.id.replace(/^.*-/, "")} = ${o.text.slice(0, 30)}` }); }));
       // By position: some checkboxes (the OCR language list) have no id.
@@ -154,6 +156,7 @@ async function optionVariants(ctx, fx, slug, files, prepare) {
 }
 const apply = (v) => async (page) => {
   const scope = page.locator("main aside.card");
+  await scope.evaluate((s) => s.querySelectorAll("details").forEach((d) => { d.open = true; }));
   if (v.type === "radio") await scope.locator("[role=radiogroup]").nth(v.gi).locator("[role=radio]").nth(v.ri).click();
   else if (v.type === "select") await page.locator(`[id="${v.id}"]`).selectOption(v.value);
   else if (v.type === "check") await scope.locator("input[type=checkbox]").nth(v.ci).setChecked(v.on, { force: true });

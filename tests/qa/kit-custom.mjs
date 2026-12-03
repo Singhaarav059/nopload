@@ -136,7 +136,7 @@ for (const engine of engines()) {
     await page.goto(base + "/en/metronome");
     await hydrated(page, "metronome");
     const s = scope(page, "metronome");
-    const tempo = s.getByLabel("Tempo");
+    const tempo = s.getByLabel("Tempo", { exact: true });
     const v0 = await tempo.inputValue();
     await s.getByRole("button", { name: "+1" }).click();
     const v1 = await tempo.inputValue();
@@ -167,7 +167,7 @@ for (const engine of engines()) {
     // The offset is exact at any second of the minute (it read UTC+08:59 in the second half of each minute).
     must(/UTC\+09:00/.test(after), `Tokyo offset shown as ${after.match(/UTC[^ ·]*/)?.[0]}`);
     must(!/UTC[+−-]\d\d:(59|29|01|31)\b/.test(txt), `an offset a minute off: ${txt.match(/UTC[+−-]\d\d:(59|29|01|31)/)?.[0]}`);
-    await s.getByLabel("Hours from now").fill("3");
+    await s.getByLabel("Hours from now", { exact: true }).fill("3");
     return "Tokyo added at UTC+9";
   });
 

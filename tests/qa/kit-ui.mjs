@@ -10,7 +10,8 @@
 // origin. Custom screens are only checked for rendering here (kit-custom.mjs
 // drives them). Results: tests/qa/.results/kit-ui-<browser>.json.
 import { join } from "node:path";
-import { arg, base, engines, ensureServer, launch, recorder } from "./lib/common.mjs";
+import { readFileSync } from "node:fs";
+import { arg, base, engines, ensureServer, launch, recorder, root } from "./lib/common.mjs";
 // WebKit reports a fetch cut short by the next navigation (a service-worker
 // update check, a route prefetch) as an "access control" error; not a page bug.
 const CANCELLED = /due to access control checks/;
@@ -26,6 +27,7 @@ const only = arg("only") ? new RegExp(arg("only")) : null;
 await makeFixtures();
 const server = await ensureServer();
 const KIT = await kitForNode();
+const MAIN = new Set([...readFileSync(join(root, "src/lib/tools.ts"), "utf8").matchAll(/\bslug: "([a-z0-9-]+)"/g)].map((m) => m[1]));
 const R = recorder("kit-ui");
 
 for (const engine of engines()) {
@@ -43,7 +45,10 @@ for (const engine of engines()) {
       page.on("console", (m) => { if (m.type() === "error" && !/favicon|Failed to load resource: the server responded with a status of 404/.test(m.text())) consoleErr.push(m.text().slice(0, 160)); });
       foreign.length = 0;
       try {
+        // A kit tool sharing a main tool's slug (pdf-viewer) is shown as the main tool.
+        if (MAIN.has(t.slug)) return { ok: "skip", detail: "shown as the main tool of the same name" };
         await page.goto(`${base}/en/${t.slug}`, { waitUntil: "load" });
+        // A kit tool sharing a main tool's slug (pdf-viewer) is shown as the main tool.
         await page.addInitScript(() => {});
         await page.evaluate(() => { window.__csp = []; document.addEventListener("securitypolicyviolation", (e) => window.__csp.push(e.blockedURI + " " + e.violatedDirective)); });
         await page.waitForSelector(`[data-kit-tool="${t.slug}"]`, { timeout: 20000 });
