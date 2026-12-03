@@ -1,3 +1,1 @@
-{
-  "redact bomb-image.pdf": {"why": "P1-09 a decompression-bomb image: memory over the limit", "fails": ["MB of memory (limit"]}
-}
+{}
