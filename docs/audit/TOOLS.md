@@ -562,29 +562,29 @@ Shared fixes that every kit tool gets: settings panel beside the work (sticky on
 
 | Tool | Options | Status | Notes |
 |---|---|---|---|
-| social-media-image-resizer | 4 | todo |  |
-| instagram-image-resizer | 4 | todo |  |
-| youtube-thumbnail-resizer | 4 | todo |  |
-| linkedin-image-resizer | 4 | todo |  |
-| twitter-image-resizer | 4 | todo |  |
-| facebook-cover-resizer | 4 | todo |  |
-| social-character-counter | 1 | todo |  |
-| thread-splitter | 3 | todo |  |
-| instagram-line-break | 0 | todo |  |
-| social-text-formatter | 0 | todo |  |
-| hashtag-formatter | 3 | todo |  |
-| hashtag-counter | 0 | todo |  |
-| emoji-remover | 1 | todo |  |
-| invisible-text | 2 | todo |  |
-| whatsapp-link-generator | 2 | todo |  |
-| share-link-generator | 2 | todo |  |
-| youtube-timestamp-link | 2 | todo |  |
-| youtube-embed-code | 6 | todo |  |
-| engagement-rate-calculator | 7 | todo |  |
-| quote-card-maker | 6 | todo |  |
-| og-image-generator | 5 | todo |  |
-| youtube-thumbnail-maker | 5 | todo |  |
-| profile-picture-maker | 5 | todo |  |
+| social-media-image-resizer | 4 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| instagram-image-resizer | 4 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| youtube-thumbnail-resizer | 4 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| linkedin-image-resizer | 4 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| twitter-image-resizer | 4 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| facebook-cover-resizer | 4 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| social-character-counter | 1 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| thread-splitter | 3 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| instagram-line-break | 0 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| social-text-formatter | 0 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| hashtag-formatter | 3 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| hashtag-counter | 0 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| emoji-remover | 1 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| invisible-text | 2 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| whatsapp-link-generator | 2 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| share-link-generator | 2 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| youtube-timestamp-link | 2 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| youtube-embed-code | 6 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| engagement-rate-calculator | 7 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| quote-card-maker | 6 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| og-image-generator | 5 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| youtube-thumbnail-maker | 5 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
+| profile-picture-maker | 5 | done | IG line breaks (fill, hashtags below, limits), whole-text styles, share links hashtags/via/UTM, timestamp full+embed; harness 469 clean |
 
 ## security (24)
 
