@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Already open 1, Done 116, Left 27, Not added (no new dependencies in this change) 13, Partly 42, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Already open 1, Done 117, Left 26, Not added (no new dependencies in this change) 13, Partly 42, — 115.
 
 ## What changed for every tool
 
@@ -477,7 +477,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | unicode-inspector | developer.ts:465 | Only the first 2,000 characters inspected | DOM | RELAX | Same: count all, note truncation (table already caps at 2,000 rows anyway) | Done: up to 100,000 characters |
 | regex-match-extractor group | developer.ts:384 | 0–20 (soft) | hint | KEEP | soft; also allow named groups | — |
 | cron explainer | developer.ts:240 | Always "next 8 runs"; search capped at 600,000 minutes (~14 months) | Brute-force minute walk | RELAX | Option "How many runs" (soft nm); extend guard to ~5 years by skipping non-matching hours/days | Done: the field no longer stops at max (S3) |
-| jwt-generator | developer.ts:387 | HS256/384/512 only | HMAC only | RELAX | Add RS256/ES256/EdDSA with a PEM key field — WebCrypto supports them, no dependency | Left: needs per-tool code beyond the shared option changes |
+| jwt-generator | developer.ts:387 | HS256/384/512 only | HMAC only | RELAX | Add RS256/ES256/EdDSA with a PEM key field — WebCrypto supports them, no dependency | Done: RS, PS and ES 256/384/512 and EdDSA with a PKCS#8 private key, or a new key pair made on the spot (WebCrypto, no dependency) |
 | hmac-generator | developer.ts:402 | SHA-256/384/512 (no SHA-1, no MD5) | preset | RELAX | Add SHA-1 (WebCrypto supports it, still used by many webhooks); MD5-HMAC via existing `md5` helper | Partly: SHA-1 added; MD5 isn't in WebCrypto |
 | uuid-generator | developer.ts:403 | v4 and v7 only; 1–1000 (soft) | preset | RELAX | Add v1/v6 (time) and v5/v3 (namespace + name, SHA-1/MD5 already available) | Done: the field no longer stops at max (S3) |
 | nanoid-generator | developer.ts:409 | length 4–128, count 1–1000 (soft) | hint | KEEP | soft; add custom alphabet text field | — |

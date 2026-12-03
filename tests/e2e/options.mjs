@@ -170,5 +170,24 @@ await suite(async ({ browser, test }) => {
     return seen.join(", ");
   });
 
+  await test("kit: a JWT signed with a new ES256 key verifies with its public key", async () => {
+    await open(page, "/en/jwt-generator");
+    await page.locator("#opt-alg").selectOption("ES256");
+    await page.getByText("BEGIN PUBLIC KEY", { exact: false }).first().waitFor({ timeout: 15000 });
+    const ok = await page.evaluate(async () => {
+      const text = document.querySelector("main")?.innerText ?? "";
+      const token = text.match(/eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+/)?.[0];
+      const pem = text.match(/-----BEGIN PUBLIC KEY-----[\s\S]+?-----END PUBLIC KEY-----/)?.[0];
+      if (!token || !pem) return `token ${!!token}, key ${!!pem}`;
+      const der = Uint8Array.from(atob(pem.replace(/-----[^-]+-----|\s/g, "")), (c) => c.charCodeAt(0));
+      const key = await crypto.subtle.importKey("spki", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+      const [h, p, sg] = token.split(".");
+      const sig = Uint8Array.from(atob(sg.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((sg.length + 3) % 4)), (c) => c.charCodeAt(0));
+      return (await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, sig, new TextEncoder().encode(`${h}.${p}`))) ? "verified" : "bad signature";
+    });
+    if (ok !== "verified") throw new Error(ok);
+    return "ES256 token verified";
+  });
+
   await ctx.close();
 });

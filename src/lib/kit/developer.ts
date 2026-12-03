@@ -256,6 +256,38 @@ function parseUA(ua: string) {
   return [["Browser", browser], ["Engine", engine], ["Operating system", os], ["Device", device], ["Bot", /bot|crawl|spider|slurp|headless/i.test(ua) ? "Yes" : "No"]] as [string, string][];
 }
 
+// ---- JWT with keys --------------------------------------------------------------
+const JWT_ALGS = ["HS256", "HS384", "HS512", "RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "EdDSA"];
+const pemOf = (label: string, der: ArrayBuffer) => `-----BEGIN ${label}-----\n${b64(new Uint8Array(der)).replace(/(.{64})/g, "$1\n").replace(/\n$/, "")}\n-----END ${label}-----`;
+// The WebCrypto algorithm for a JWS name, a PKCS#8 key read from PEM (or a new
+// pair when none is given), and a signer that gives JWS bytes: ECDSA comes out
+// of WebCrypto as r‖s already.
+async function jwtSigner(alg: string, keyPem: string) {
+  const bits = alg.slice(2), hash = `SHA-${bits}`;
+  const curve = { 256: "P-256", 384: "P-384", 512: "P-521" }[bits as "256"];
+  const algo: RsaHashedImportParams | EcKeyImportParams | { name: "Ed25519" } = alg === "EdDSA" ? { name: "Ed25519" }
+    : alg.startsWith("ES") ? { name: "ECDSA", namedCurve: curve } : { name: alg.startsWith("PS") ? "RSA-PSS" : "RSASSA-PKCS1-v1_5", hash };
+  const params = alg.startsWith("PS") ? { name: "RSA-PSS", saltLength: Number(bits) / 8 } : alg.startsWith("ES") ? { name: "ECDSA", hash } : { name: algo.name };
+  let key: CryptoKey, made: { pub: string; priv: string } | null = null;
+  const body = keyPem.replace(/-----(BEGIN|END)[^-]*-----/g, "").replace(/\s/g, "");
+  try {
+    if (body) {
+      if (/BEGIN (RSA|EC) PRIVATE KEY/.test(keyPem)) throw new Error("pkcs1");
+      key = await crypto.subtle.importKey("pkcs8", fromB64url(body), algo, false, ["sign"]);
+    } else {
+      const gen = algo.name === "Ed25519" || algo.name === "ECDSA" ? algo : { ...algo, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) };
+      const kp = (await crypto.subtle.generateKey(gen as RsaHashedKeyGenParams, true, ["sign", "verify"])) as CryptoKeyPair;
+      key = kp.privateKey;
+      made = { pub: pemOf("PUBLIC KEY", await crypto.subtle.exportKey("spki", kp.publicKey)), priv: pemOf("PRIVATE KEY", await crypto.subtle.exportKey("pkcs8", kp.privateKey)) };
+    }
+  } catch (e) {
+    if (e instanceof Error && e.message === "pkcs1") throw new Error("That key is in the older PKCS#1/SEC1 form. Convert it to PKCS#8 (BEGIN PRIVATE KEY), for example: openssl pkcs8 -topk8 -nocrypt -in key.pem");
+    if (alg === "EdDSA" && !body) throw new Error("This browser can't make Ed25519 keys yet; try ES256 or another browser.");
+    throw new Error(`That private key doesn't fit ${alg}: it needs a PKCS#8 ${alg.startsWith("ES") ? `EC key on ${curve}` : alg === "EdDSA" ? "Ed25519 key" : "RSA key"}.`);
+  }
+  return { made, sign: async (data: Uint8Array) => new Uint8Array(await crypto.subtle.sign(params, key, data as BufferSource)) };
+}
+
 // ---- curl -------------------------------------------------------------------
 type Req = { method: string; url: string; headers: [string, string][]; body?: string };
 function parseCurl(cmd: string): Req {
@@ -395,11 +427,14 @@ export const DEV_TOOLS: KitTool[] = [
   d({ slug: "regex-match-extractor", name: "Regex Match Extractor", desc: "List every match (or one group) of a pattern", sample: "id=42 id=7 id=1009", opts: [tx("re", "Pattern", "id=(\\d+)"), nm("group", "Group (0 = whole match)", 1, 0, 20), tog("uniq", "Unique only")], run: ({ text, o }) => { try { let m = [...text.matchAll(new RegExp(String(o.re), "g"))].map((x) => x[+o.group] ?? ""); if (o.uniq) m = [...new Set(m)]; return m.join("\n"); } catch (e) { return { error: (e as Error).message }; } } }),
   d({ slug: "diff-checker", name: "Diff Checker", desc: "Compare text, JSON or code side by side", input: "two", featured: true, sample: "function add(a, b) {\n  return a + b;\n}", sample2: "function add(a, b, c = 0) {\n  return a + b + c;\n}", opts: [sel("by", "Compare by", [["lines", "Lines"], ["words", "Words"]]), tog("json", "Normalize JSON first")], run: ({ text, text2, o }) => { let a = text, b = text2; if (o.json) { try { a = pretty(sortKeys(json(a))); b = pretty(sortKeys(json(b))); } catch (e) { return { error: `JSON: ${(e as Error).message}` }; } } return diffHtml(a, b, String(o.by)); } }),
   d({ slug: "jwt-decoder", name: "JWT Decoder", desc: "Decode header and claims, verify HMAC signatures", featured: true, sample: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkFkYSIsImlhdCI6MTcwMDAwMDAwMCwiZXhwIjo0MTAyNDQ0ODAwfQ.yh9tpDq2B-GgVUCZ1qz1QvQ2l4y8qVdUcpsU5x7TCuE", opts: [tx("secret", "Secret (optional, to verify)", "")], run: ({ text, o }) => jwtDecode(text, String(o.secret)) }),
-  d({ slug: "jwt-generator", name: "JWT Generator", desc: "Sign a JWT with HS256, HS384 or HS512", sample: `{\n  "sub": "123",\n  "name": "Ada",\n  "role": "admin"\n}`, opts: [sel("alg", "Algorithm", ["HS256", "HS384", "HS512"]), tx("secret", "Secret", "change-me"), nm("exp", "Expires in (hours, 0 = never)", 24, 0)], run: async ({ text, o }) => {
+  d({ slug: "jwt-generator", name: "JWT Generator", desc: "Sign a JWT with a shared secret (HS) or a private key (RS, PS, ES, EdDSA)", sample: `{\n  "sub": "123",\n  "name": "Ada",\n  "role": "admin"\n}`, opts: [sel("alg", "Algorithm", JWT_ALGS), tx("secret", "Secret", "change-me"), { ...ta("key", "Private key (PKCS#8 PEM; empty = make a new pair)", "", 4), when: { key: "alg", is: JWT_ALGS.filter((a) => !a.startsWith("HS")) } }, nm("exp", "Expires in (hours, 0 = never)", 24, 0)], run: async ({ text, o }) => {
+    const alg = JWT_ALGS.includes(String(o.alg)) ? String(o.alg) : "HS256";
     const payload = { ...json(text), iat: Math.floor(Date.now() / 1000), ...(+o.exp ? { exp: Math.floor(Date.now() / 1000) + +o.exp * 3600 } : {}) };
-    const h = b64url(utf8(JSON.stringify({ alg: o.alg, typ: "JWT" }))), p = b64url(utf8(JSON.stringify(payload)));
-    const sig = b64url(await hmac(`SHA-${String(o.alg).slice(2)}` as "SHA-256", utf8(String(o.secret)), utf8(`${h}.${p}`)));
-    return `${h}.${p}.${sig}`;
+    const h = b64url(utf8(JSON.stringify({ alg, typ: "JWT" }))), p = b64url(utf8(JSON.stringify(payload)));
+    if (alg.startsWith("HS")) return `${h}.${p}.${b64url(await hmac(`SHA-${alg.slice(2)}` as "SHA-256", utf8(String(o.secret)), utf8(`${h}.${p}`)))}`;
+    const { sign, made } = await jwtSigner(alg, String(o.key ?? ""));
+    const token = `${h}.${p}.${b64url(await sign(utf8(`${h}.${p}`)))}`;
+    return made ? { parts: [{ text: token, name: "token.txt" }, { text: made.pub, name: "public.pem" }, { text: made.priv, name: "private.pem" }] } : token;
   } }),
   d({ slug: "base64", name: "Base64 Encoder", desc: "Encode text as Base64 (UTF-8 safe)", sample: "Hello, Nopload! ✓", opts: [tog("url", "URL-safe alphabet"), tog("wrap", "Wrap at 76 characters")], run: ({ text, o }) => { let s = b64(utf8(text)); if (o.url) s = s.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); return o.wrap ? s.replace(/(.{76})/g, "$1\n") : s; } }),
   d({ slug: "base64-decode", name: "Base64 Decoder", desc: "Decode Base64 (standard or URL-safe) back to text", sample: "SGVsbG8sIE5vcGxvYWQhIOKckw==", run: ({ text }) => { try { return new TextDecoder("utf-8", { fatal: false }).decode(fromB64url(text.replace(/\s/g, "").replace(/^data:[^,]+,/, ""))); } catch { return { error: "That isn't valid Base64." }; } } }),
