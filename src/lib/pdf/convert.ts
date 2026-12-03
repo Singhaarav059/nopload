@@ -523,15 +523,24 @@ export async function pdfToPpt(file: File, o: { pptText: boolean }, progress?: P
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i);
     const v = page.getViewport({ scale: 1 });
-    const sx = first.width / v.width;
-    const sy = first.height / v.height;
+    // A page of another shape is fitted whole and centred, never stretched:
+    // one scale both ways, with the room left over at the sides or the ends.
+    const k = Math.min(first.width / v.width, first.height / v.height);
+    const same = Math.abs(first.width / v.width - first.height / v.height) < 0.005 * k;
+    const sx = k, sy = k;
+    const ox = same ? 0 : (first.width - v.width * k) / 2, oy = same ? 0 : (first.height - v.height * k) / 2;
     const slide = pptx.addSlide();
+    // The page drawing: the slide's background, or a picture in the fitted area.
+    const behind = (data: string) => {
+      if (same) slide.background = { data };
+      else slide.addImage({ data, x: inch(ox), y: inch(oy), w: inch(v.width * k), h: inch(v.height * k) });
+    };
     if (!o.pptText) {
-      slide.background = { data: await imageData(await renderPage(page, SCALE), "jpg") };
+      behind(await imageData(await renderPage(page, SCALE), "jpg"));
     } else {
       const { figures, ops } = await slidePictures(page);
       const art = await slideRender(page, SCALE, ops);
-      if (!blank(art)) slide.background = { data: await imageData(art, "jpg") };
+      if (!blank(art)) behind(await imageData(art, "jpg"));
       if (figures.length) {
         const shown = await slideRender(page, SCALE, new Set());
         for (const f of figures) {
@@ -547,11 +556,11 @@ export async function pdfToPpt(file: File, o: { pptText: boolean }, progress?: P
           const jpg = await imageData(crop, "jpg");
           slide.addImage({
             data: png.length <= jpg.length * 2 ? png : jpg,
-            x: inch(f.x0 * sx), y: inch(f.y0 * sy), w: inch((f.x1 - f.x0) * sx), h: inch((f.y1 - f.y0) * sy),
+            x: inch(ox + f.x0 * sx), y: inch(oy + f.y0 * sy), w: inch((f.x1 - f.x0) * sx), h: inch((f.y1 - f.y0) * sy),
           });
         }
       }
-      const scale = Math.min(sx, sy);
+      const scale = k;
       for (const l of (await pageText(page)).lines) {
         for (const seg of lineSegments(l)) {
           slide.addText(
@@ -560,7 +569,7 @@ export async function pdfToPpt(file: File, o: { pptText: boolean }, progress?: P
               options: { color: p.color, bold: p.bold, italic: p.italic, fontFace: p.font, fontSize: Math.max(4, p.size * scale), ...(p.hidden ? { transparency: 100 } : {}) },
             })),
             {
-              x: inch(seg.x * sx), y: inch(l.y * sy), w: inch(Math.max(seg.w, l.size) * sx * 1.04), h: inch(l.size * 1.3 * sy),
+              x: inch(ox + seg.x * sx), y: inch(oy + l.y * sy), w: inch(Math.max(seg.w, l.size) * sx * 1.04), h: inch(l.size * 1.3 * sy),
               fontSize: Math.max(4, l.size * scale), margin: 0, valign: "top", fit: "none", wrap: false,
             },
           );

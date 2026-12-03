@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 47, Kept 2, Left 24, Not added (no new dependencies in this change) 4, Partly 4, — 56; C Already open 1, Done 129, Left 13, Not added (no new dependencies in this change) 13, Partly 43, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 48, Kept 2, Left 23, Not added (no new dependencies in this change) 4, Partly 4, — 56; C Already open 1, Done 129, Left 13, Not added (no new dependencies in this change) 13, Partly 43, — 115.
 
 ## What changed for every tool
 
@@ -253,7 +253,7 @@ thumbnails) does **not** go through `fitScale`.
 | Light renderer / HTML | src/lib/office/html.ts (`blockRemote`) | Remote images, fonts and CSS in HTML/zip input are blocked. | Privacy (CSP `connect-src 'self'`). | KEEP | Privacy by design. A zip upload carries local assets. | — |
 | HTML → PDF (static) | src/lib/office/html.ts:614-627 | Paper A4/Letter/A3/A5 only; margin is a preset. | Fixed table. | RELAX | WIP adds Legal, custom `WxHmm` and an mm margin. Wire tools.ts:596. | Done: Legal, custom mm, Custom… margin |
 | HTML → PDF (static) | src/lib/pdf/run.ts:294 | One file per run; `hideOverlays` ignored. | Print dialog per page. | RELAX | Loop `each(files, …)` returning multiple `print:true` outputs (PrintResults can already list several). Implement `hideOverlays` with an injected CSS rule (`[class*=cookie],[id*=consent]{display:none}`) in `htmlPage`. | Left: several files would change the result layout |
-| PDF → PowerPoint | src/lib/pdf/convert.ts:505-511 | Slide size comes from **page 1**; other pages are **stretched non-uniformly** (sx≠sy) to it. | PPTX has one slide size per deck. | RELAX | Keep one slide size, but use `k = min(sx, sy)` for x, y, w and h with centring offsets (letterbox) instead of independent sx/sy. Use `sizing: {type:"contain"}` for the background. | Left: checked by the layout suites; follow-up |
+| PDF → PowerPoint | src/lib/pdf/convert.ts:505-511 | Slide size comes from **page 1**; other pages are **stretched non-uniformly** (sx≠sy) to it. | PPTX has one slide size per deck. | RELAX | Keep one slide size, but use `k = min(sx, sy)` for x, y, w and h with centring offsets (letterbox) instead of independent sx/sy. Use `sizing: {type:"contain"}` for the background. | Done: one scale both ways; a page of another shape is fitted whole and centred on the slide (page 1 still sets the slide size) |
 | PDF → PowerPoint / Word | src/lib/pdf/convert.ts:507, word.ts:49,158,187 | Fixed render resolution: 144 dpi (`SCALE=2`) for slides/figures/"exact" Word, 115 dpi backgrounds; JPEG 0.85–0.9. | Output size. | RELAX | Add a "image quality: standard/high" option mapping to SCALE 2/4 (with `fitScale`). | Left: checked by the layout suites; follow-up |
 | PDF → PowerPoint | src/lib/pdf/convert.ts:624 | Pictures smaller than 16×16 pt are not separate picture objects (they stay in the background). | Noise filter. | KEEP | Sensible. | — |
 | PDF → Excel | src/lib/pdf/convert.ts:346 | Column width is capped at 60 characters. | Readability. | KEEP | Cosmetic; users can widen columns in Excel. | — |
