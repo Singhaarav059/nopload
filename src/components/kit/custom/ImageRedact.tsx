@@ -9,7 +9,8 @@ import { clearHandoff, peekHandoff } from "../handoff";
 import { decode } from "@/lib/kit/lib/img";
 
 type Style = "black" | "white" | "pixelate" | "blur";
-type Box = { x: number; y: number; w: number; h: number; style: Style };
+// `strength` 1–10 (5 as before): how coarse pixelate and blur are, for boxes drawn with it.
+type Box = { x: number; y: number; w: number; h: number; style: Style; strength?: number };
 
 // Hide parts of an image by drawing boxes over them. The saved file is drawn
 // again from pixels, so EXIF data (location, camera) doesn't come along.
@@ -19,6 +20,7 @@ export default function ImageRedact({ tool }: { tool: KitTool }) {
   const [boxes, setBoxes] = useState<Box[]>([]);
   const [draft, setDraft] = useState<Box | null>(null);
   const [style, setStyle] = useState<Style>("black");
+  const [strength, setStrength] = useState(5);
   const [err, setErr] = useState("");
   const [saved, setSaved] = useState<{ blob: Blob; name: string } | null>(null);
   const view = useRef<HTMLCanvasElement>(null), from = useRef<{ x: number; y: number } | null>(null);
@@ -50,7 +52,7 @@ export default function ImageRedact({ tool }: { tool: KitTool }) {
     const r = e.currentTarget.getBoundingClientRect();
     return { x: Math.max(0, Math.min(img!.width, ((e.clientX - r.left) / r.width) * img!.width)), y: Math.max(0, Math.min(img!.height, ((e.clientY - r.top) / r.height) * img!.height)) };
   };
-  const rect = (a: { x: number; y: number }, b: { x: number; y: number }): Box => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y), style });
+  const rect = (a: { x: number; y: number }, b: { x: number; y: number }): Box => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y), style, strength });
 
   async function save() {
     if (!img) return;
@@ -71,6 +73,12 @@ export default function ImageRedact({ tool }: { tool: KitTool }) {
             <button key={k} type="button" role="radio" aria-checked={style === k} onClick={() => setStyle(k)} className={`pill h-9 px-3 ${style === k ? "bg-brand text-white" : ""}`}>{l}</button>
           ))}
         </div>
+        {(style === "pixelate" || style === "blur") && (
+          <label className="flex items-center gap-2 text-[13px] font-medium text-muted">Strength
+            <input type="range" min={1} max={10} value={strength} onChange={(e) => setStrength(+e.target.value)} className="w-28 accent-(--brand)" />
+            <span className="tabular text-ink">{strength}</span>
+          </label>
+        )}
         {img && <span className="text-[14px] text-muted">Drag over anything to hide it.</span>}
       </div>
       <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void open(e.dataTransfer.files[0]); }} className="card grid min-h-[320px] place-items-center overflow-hidden p-2">
@@ -105,7 +113,10 @@ function paint(g: CanvasRenderingContext2D, img: ImageBitmap, boxes: Box[]) {
     const x = Math.round(b.x), y = Math.round(b.y), w = Math.max(1, Math.round(b.w)), h = Math.max(1, Math.round(b.h));
     if (b.style === "black" || b.style === "white") { g.fillStyle = b.style === "black" ? "#000" : "#fff"; g.fillRect(x, y, w, h); continue; }
     // Shrink the area and draw it back: hard edges for pixelate, smoothed (three passes) for blur.
-    const cell = Math.max(6, Math.round(Math.max(w, h) / (b.style === "pixelate" ? 14 : 10)));
+    // Cells across the longer side: 14 (pixelate) or 10 (blur) at strength 5, fewer when stronger.
+    // Never more than 24, and never under 6 px, so a weak setting still can't be read back.
+    const across = Math.min(24, Math.max(2, Math.round(((b.style === "pixelate" ? 14 : 10) * 5) / (b.strength ?? 5))));
+    const cell = Math.max(6, Math.round(Math.max(w, h) / across));
     const sw = Math.max(1, Math.round(w / cell)), sh = Math.max(1, Math.round(h / cell));
     const small = document.createElement("canvas"); small.width = sw; small.height = sh;
     const s = small.getContext("2d")!; s.imageSmoothingEnabled = true; s.drawImage(g.canvas, x, y, w, h, 0, 0, sw, sh);

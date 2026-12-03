@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Already open 1, Done 123, Left 20, Not added (no new dependencies in this change) 13, Partly 42, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 35, Kept 1, Left 39, Not added (no new dependencies in this change) 4, Partly 2, — 56; C Already open 1, Done 127, Left 15, Not added (no new dependencies in this change) 13, Partly 43, — 115.
 
 ## What changed for every tool
 
@@ -417,13 +417,13 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | window-frame pad | images.ts:654 | 0–20 % | arbitrary | RELAX | typed up to 40 % | Partly: typed values stop at the slider's end where that end is a real bound (KitWorkspace typedRange) |
 | background-generator | images.ts:668 | 6 fixed sizes; seed 1–999 (soft) | preset | RELAX | Add "Custom (w × h)" with two number fields; seed soft already | Partly: Custom… added to its select (S2); any other part needs per-tool code |
 | text-favicon | images.ts:679-680 | Text cut to first 3 characters; size 30–95 % | favicon legibility | KEEP (chars) / KEEP (size ≤100) | Could allow 4 chars; mostly a design choice | — |
-| Photo Editor screen | custom/PhotoEditor.tsx:13 | Warmth/Tint ±50, Blur 0–40, Sharpen 0–100, Vignette 0–100 | slider list | RELAX | Warmth/Tint to ±100 (same `adjust()` as adjust-image); Blur typed up to 200 | Left: this custom screen has its own controls, outside the shared Options |
-| Photo Editor screen | custom/PhotoEditor.tsx:176 | Brush 1–120 px | arbitrary | RELAX | typed up to 500 | Left: this custom screen has its own controls, outside the shared Options |
-| Photo Editor screen | custom/PhotoEditor.tsx:185 | Quality 40–100 | arbitrary floor | RELAX | 10–100 (encoder accepts it) | Left: this custom screen has its own controls, outside the shared Options |
-| Photo Editor screen | custom/PhotoEditor.tsx:15 | Crop ratios Free/1:1/4:5/3:2/4:3/16:9/9:16 | preset | RELAX | Add 2:3, 3:4, 21:9 and Custom ratio fields | Left: this custom screen has its own controls, outside the shared Options |
+| Photo Editor screen | custom/PhotoEditor.tsx:13 | Warmth/Tint ±50, Blur 0–40, Sharpen 0–100, Vignette 0–100 | slider list | RELAX | Warmth/Tint to ±100 (same `adjust()` as adjust-image); Blur typed up to 200 | Done: Warmth and Tint ±100; every slider has a typed field, Blur typed to 200 |
+| Photo Editor screen | custom/PhotoEditor.tsx:176 | Brush 1–120 px | arbitrary | RELAX | typed up to 500 | Done: brush typed up to 500 px |
+| Photo Editor screen | custom/PhotoEditor.tsx:185 | Quality 40–100 | arbitrary floor | RELAX | 10–100 (encoder accepts it) | Done: quality 10–100 |
+| Photo Editor screen | custom/PhotoEditor.tsx:15 | Crop ratios Free/1:1/4:5/3:2/4:3/16:9/9:16 | preset | RELAX | Add 2:3, 3:4, 21:9 and Custom ratio fields | Done: 2:3, 3:4 and 21:9 added, and your own width:height |
 | Photo Editor screen | custom/PhotoEditor.tsx:57 | Preview works on a ≤1400 px copy (export is full size) | speed | KEEP | correct design | — |
 | Photo Editor screen | custom/PhotoEditor.tsx | No text tool, no straighten angle | scope | RELAX | Add text and free-angle rotate (rotate-image code exists) | Left: this custom screen has its own controls, outside the shared Options |
-| Redact Image screen | custom/ImageRedact.tsx:107 | Pixelate/blur strength fixed (cell = box/14 or /10, min 6 px); rectangles only | simple | RELAX | Add a "Strength" slider driving `cell`; freehand/ellipse optional. Note: weak blur on small boxes can be reversible, so keep a floor (privacy) | Left: this custom screen has its own controls, outside the shared Options |
+| Redact Image screen | custom/ImageRedact.tsx:107 | Pixelate/blur strength fixed (cell = box/14 or /10, min 6 px); rectangles only | simple | RELAX | Add a "Strength" slider driving `cell`; freehand/ellipse optional. Note: weak blur on small boxes can be reversible, so keep a floor (privacy) | Partly: a Strength slider (1–10) for pixelate and blur, never under 6 px cells or over 24 across; still rectangles only |
 
 ### 3. PDF extras (src/lib/kit/pdf.ts, lib/typeset.ts, custom/PdfSlideshow.tsx)
 
