@@ -2,6 +2,7 @@ import { cropRect } from "./lib/cropbox";
 import { type KitTool, type Opt, type Out, type Vals, type Failure, type Ctx, why, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, own, ratioOf } from "./types";
 import { IMAGE_FORMATS, IMAGE_FORMAT_IDS, type ImageFormatId } from "../formats";
 import { fmtOpt, fmtCheck, encControls, encFrom, imgFmt } from "./fmtopts";
+import { resizeWith, METHODS, type Method } from "./lib/resample";
 import { type Fmt, type Cv, type G, canvas, ctx, decode, draw, resample, encode, encodeUnder, extOf, rename, mimeOf, ico, pixels, put, convolve, roundRect, wrap, hexRgb } from "./lib/img";
 import { readExif, setExifDpi } from "./lib/exif";
 import { crc32 } from "./lib/hash";
@@ -221,27 +222,74 @@ function cornerColor(d: Uint8ClampedArray, w: number, h: number) {
   return [0, 1, 2].map((c) => Math.round(pts.reduce((a, p) => a + d[p + c], 0) / 4));
 }
 
-const sizeOpts: Opt[] = [sel("mode", "Resize by", [["percent", "Percentage"], ["width", "Width"], ["height", "Height"], ["exact", "Exact size"], ["long", "Longest side"]]), { ...nm("pct", "Percent", 50, 1, 1000, 1, "%"), when: { key: "mode", is: ["percent"] } }, { ...nm("w", "Width", 1200, 1, 20000, 1, "px"), when: { key: "mode", is: ["width", "exact"] } }, { ...nm("h", "Height", 800, 1, 20000, 1, "px"), when: { key: "mode", is: ["height", "exact"] } }, { ...nm("long", "Longest side", 1600, 1, 20000, 1, "px"), when: { key: "mode", is: ["long"] } }, { ...sel("fit", "Fit", [["contain", "Fit inside (no crop)"], ["cover", "Fill and crop"], ["stretch", "Stretch"], ["pad", "Fit and pad"]]), when: { key: "mode", is: ["exact"] } }, { ...col("padc", "Pad colour", "#ffffff"), when: { key: "fit", is: ["pad"] } }, tog("noUp", "Don't enlarge small images")];
-function resizeTo(img: Src, o: Vals): Cv {
-  const W = img.width, H = img.height;
-  let w = W, h = H;
-  if (o.mode === "percent") { w = (W * +o.pct) / 100; h = (H * +o.pct) / 100; }
-  else if (o.mode === "width") { w = +o.w; h = (H * w) / W; }
-  else if (o.mode === "height") { h = +o.h; w = (W * h) / H; }
-  else if (o.mode === "long") { const s = +o.long / Math.max(W, H); w = W * s; h = H * s; }
-  else {
-    w = +o.w; h = +o.h;
-    if (o.fit === "contain") { const s = Math.min(w / W, h / H); w = W * s; h = H * s; }
-    else if (o.fit === "cover" || o.fit === "pad") {
-      const s = o.fit === "cover" ? Math.max(w / W, h / H) : Math.min(w / W, h / H);
-      const big = resample(img, W * s, H * s), c = canvas(w, h), g = ctx(c);
-      if (o.fit === "pad") { g.fillStyle = String(o.padc); g.fillRect(0, 0, w, h); }
-      g.drawImage(big, (w - big.width) / 2, (h - big.height) / 2);
-      return c;
-    }
+// Common sizes, by what they're for: [id, label, width, height].
+export const SIZE_PRESETS: [string, string, number, number][] = [
+  ["ig-post", "Instagram post, square (1080 × 1080)", 1080, 1080], ["ig-portrait", "Instagram portrait (1080 × 1350)", 1080, 1350], ["story", "Story or Reel (1080 × 1920)", 1080, 1920],
+  ["yt-thumb", "YouTube thumbnail (1280 × 720)", 1280, 720], ["x-post", "X post (1600 × 900)", 1600, 900], ["x-header", "X header (1500 × 500)", 1500, 500],
+  ["fb-cover", "Facebook cover (1640 × 624)", 1640, 624], ["li-banner", "LinkedIn banner (1584 × 396)", 1584, 396], ["og", "Link preview, Open Graph (1200 × 630)", 1200, 630],
+  ["hd", "HD 720p (1280 × 720)", 1280, 720], ["fhd", "Full HD 1080p (1920 × 1080)", 1920, 1080], ["qhd", "QHD 1440p (2560 × 1440)", 2560, 1440], ["4k", "4K UHD (3840 × 2160)", 3840, 2160],
+  ["iphone", "iPhone wallpaper (1179 × 2556)", 1179, 2556], ["android", "Android wallpaper (1080 × 2400)", 1080, 2400], ["ipad", "iPad wallpaper (2048 × 2732)", 2048, 2732],
+  ["email", "Email header (600 × 200)", 600, 200], ["avatar", "Profile picture (400 × 400)", 400, 400], ["favicon", "Icon (512 × 512)", 512, 512],
+  ["a4", "A4 print at 300 DPI (2480 × 3508)", 2480, 3508], ["letter", "US Letter at 300 DPI (2550 × 3300)", 2550, 3300], ["4x6", "4 × 6 in photo at 300 DPI (1200 × 1800)", 1200, 1800],
+  ["passport-in", "Passport 35 × 45 mm at 300 DPI (413 × 531)", 413, 531], ["us-2x2", "US passport 2 × 2 in at 300 DPI (600 × 600)", 600, 600],
+];
+const MM = { mm: 1, cm: 10, in: 25.4 } as const;
+const sizeOpts: Opt[] = [
+  sel("mode", "Resize by", [["percent", "Percentage"], ["width", "Width"], ["height", "Height"], ["exact", "Exact size"], ["long", "Longest side"], ["preset", "A common size (social, screens, print)"], ["print", "Print size (cm, mm, inches)"], ["set", "Several sizes at once (srcset, @2x, @3x)"]]),
+  { ...nm("pct", "Percent", 50, 1, 1000, 1, "%"), when: { key: "mode", is: ["percent"] } },
+  { ...nm("w", "Width", 1200, 1, 20000, 1, "px"), when: { key: "mode", is: ["width", "exact"] } },
+  { ...nm("h", "Height", 800, 1, 20000, 1, "px"), when: { key: "mode", is: ["height", "exact"] } },
+  { ...nm("long", "Longest side", 1600, 1, 20000, 1, "px"), when: { key: "mode", is: ["long"] } },
+  { ...sel("preset", "Size", SIZE_PRESETS.map(([id, l]) => [id, l] as [string, string])), when: { key: "mode", is: ["preset"] } },
+  { ...nm("pw", "Print width (0 = from the height)", 10, 0, 1000, 0.1), when: { key: "mode", is: ["print"] } },
+  { ...nm("ph", "Print height (0 = from the width)", 0, 0, 1000, 0.1), when: { key: "mode", is: ["print"] } },
+  { ...sel("unit", "Unit", [["cm", "cm"], ["mm", "mm"], ["in", "inches"]]), when: { key: "mode", is: ["print"] } },
+  { ...own(sel("dpi", "Print quality (DPI)", [["300", "300 (photos, print shops)"], ["150", "150 (posters seen from afar)"], ["600", "600 (line art)"], ["96", "96 (screen)"], ["72", "72 (old screens)"]]), { kind: "number", min: 10, max: 2400, unit: "DPI", default: "240" }), when: { key: "mode", is: ["print"] }, help: "Saved in JPG and PNG files, so it prints at this size." } as Opt,
+  { ...sel("setKind", "Sizes", [["widths", "Widths for srcset"], ["retina", "1×, 2× and 3× of one width"]]), when: { key: "mode", is: ["set"] } },
+  { ...tx("widths", "Widths (px, comma-separated)", "320, 640, 960, 1280, 1920"), when: { key: "setKind", is: ["widths"] } },
+  { ...nm("base", "1× width", 400, 1, 10000, 1, "px"), when: { key: "setKind", is: ["retina"] } },
+  { ...sel("fit", "Fit", [["contain", "Fit inside (no crop)"], ["cover", "Fill and crop"], ["stretch", "Stretch"], ["pad", "Fit and pad"]]), when: { key: "mode", is: ["exact", "preset", "print"] } },
+  { ...col("padc", "Pad colour", "#ffffff"), when: { key: "fit", is: ["pad"] } },
+  tog("noUp", "Don't enlarge small images"),
+  tog("noDown", "Don't shrink large images"),
+  { ...sel("method", "Resampling", METHODS), group: "Quality", help: "Lanczos keeps fine detail when shrinking; Nearest keeps pixel art blocky." },
+  { ...tog("sharp", "Sharpen a little after shrinking"), group: "Quality" },
+  { ...nm("mult", "Round sizes to a multiple of (0 = off)", 0, 0, 512, 1, "px"), group: "Quality", help: "Some video encoders and grids want sizes divisible by 2, 8 or 16." },
+];
+// The size asked for, before Fit: [width, height, fit applies].
+function wantSize(W: number, H: number, o: Vals): [number, number, boolean] {
+  if (o.mode === "percent") return [(W * +o.pct) / 100, (H * +o.pct) / 100, false];
+  if (o.mode === "width") return [+o.w, (H * +o.w) / W, false];
+  if (o.mode === "height") return [(W * +o.h) / H, +o.h, false];
+  if (o.mode === "long") { const s = +o.long / Math.max(W, H); return [W * s, H * s, false]; }
+  if (o.mode === "preset") { const p = SIZE_PRESETS.find((x) => x[0] === o.preset) ?? SIZE_PRESETS[0]; return [p[2], p[3], true]; }
+  if (o.mode === "print") {
+    const k = num(o.dpi, 300) / 25.4 * (MM[o.unit as keyof typeof MM] ?? 10), pw = num(o.pw, 0) * k, ph = num(o.ph, 0) * k;
+    if (pw && ph) return [pw, ph, true];
+    if (pw) return [pw, (H * pw) / W, false];
+    if (ph) return [(W * ph) / H, ph, false];
+    return [W, H, false];
   }
-  if (o.noUp && (w > W || h > H)) return draw(img);
-  return resample(img, Math.max(1, Math.round(w)), Math.max(1, Math.round(h)));
+  return [+o.w, +o.h, true];
+}
+function resizeTo(img: Src, o: Vals, size?: [number, number, boolean]): Cv {
+  const W = img.width, H = img.height, method = (o.method as Method) || "smooth", m = Math.max(0, Math.round(num(o.mult, 0)));
+  const snap = (v: number) => Math.max(1, m > 1 ? Math.max(m, Math.round(v / m) * m) : Math.round(v));
+  const want = size ?? wantSize(W, H, o), fits = want[2];
+  let [w, h] = want;
+  if ((o.noUp && (w > W || h > H)) || (o.noDown && (w < W || h < H))) return draw(img);
+  const shrink = w < W && h < H;
+  const finish = (c: Cv) => (o.sharp && shrink ? convolve(c, [0, -1, 0, -1, 5, -1, 0, -1, 0], 0.25) : c);
+  if (fits && o.fit !== "stretch") {
+    w = snap(w); h = snap(h);
+    if (o.fit === "contain") { const s = Math.min(w / W, h / H); return finish(resizeWith(img, snap(W * s), snap(H * s), method)); }
+    const s = o.fit === "cover" ? Math.max(w / W, h / H) : Math.min(w / W, h / H);
+    const big = resizeWith(img, W * s, H * s, method), c = canvas(w, h), g = ctx(c);
+    if (o.fit === "pad") { g.fillStyle = String(o.padc); g.fillRect(0, 0, w, h); }
+    g.drawImage(big, Math.round((w - big.width) / 2), Math.round((h - big.height) / 2));
+    return finish(c);
+  }
+  return finish(resizeWith(img, snap(w), snap(h), method));
 }
 
 const RATIOS: [string, string][] = [["free", "Free (use the numbers)"], ["1:1", "Square 1:1"], ["4:5", "Portrait 4:5"], ["3:4", "3:4"], ["2:3", "2:3"], ["9:16", "Story 9:16"], ["16:9", "Wide 16:9"], ["4:3", "4:3"], ["3:2", "3:2"], ["21:9", "Ultrawide 21:9"]];
@@ -286,7 +334,7 @@ export const IMAGE_TOOLS: KitTool[] = [
   conv("svg-to-jpg", "SVG", "jpeg", ".svg,image/svg+xml"),
   conv("jpg-to-bmp", "JPG", "bmp", ".jpg,.jpeg,image/jpeg,image/*"),
   // ---- Resize, compress, crop
-  im({ slug: "image-resizer", name: "Image Resizer", desc: "Resize by percent, width, height or exact size, many at once", featured: true, opts: sizeOpts, fn: resizeTo }),
+  im({ slug: "image-resizer", name: "Image Resizer", desc: "Resize by percent, width, height, exact size, a common size or print size in cm or inches; several sizes at once for srcset and @2x; Lanczos or pixel-art resampling", featured: true, keywords: "srcset retina 2x print cm inches dpi lanczos pixel art", opts: sizeOpts, fn: (img, o) => resizeTo(img, o) }),
   im({ slug: "image-compressor", name: "Image Compressor", desc: "Smaller JPG, WebP and PNG files; MozJPEG for the best JPGs", featured: true, noFmt: true, opts: [sel("fmt", "Save as", [["jpeg", "JPG (MozJPEG)"], ["webp", "WebP"], ["avif", "AVIF (smallest)"], ["jxl", "JPEG XL"], ["same", "Same as original"], ["png", "PNG (fewer colours, oxipng)"]]), ...encControls("fmt").map((x) => (x.key === "q" ? { ...x, default: 0.75 } as Opt : x.key === "e_colors" ? { ...x, default: "256" } as Opt : x)), nm("maxw", "Shrink if wider than (0 = keep)", 0, 0, 20000, 1, "px")], fn: (img, o) => (+o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img)) }),
   raw({ slug: "compress-image-to-kb", name: "Compress Image to a Size (KB)", desc: "Hit an exact file size: 20 KB, 50 KB, 100 KB, 1 MB…", featured: true, input: "files", accept: ACCEPT, pdfTool: "exam-photo-resizer", keywords: "20kb 50kb 100kb target size", opts: [nm("kb", "Target size", 50, 2, 20000, 1, "KB"), sel("fmt", "Format", [["jpeg", "JPG"], ["webp", "WebP"], ["avif", "AVIF"], ["jxl", "JPEG XL"]]), nm("maxw", "Max width first (0 = keep)", 0, 0, 20000, 1, "px"), ...encControls("fmt").filter((x) => x.key !== "q" && x.key !== "e_kb" && x.key !== "e_lossless")], run: async ({ files, o, progress }) => {
     const out: { name: string; blob: Blob }[] = [], notes: string[] = [];
@@ -824,3 +872,46 @@ logoTool.run = async ({ files, o, progress, signal, onFile }) => {
 // The image converter takes its format from "Convert to".
 const conv0 = IMAGE_TOOLS.find((t) => t.slug === "image-converter")!;
 conv0.run = ({ files, o, progress, signal, onFile }) => each(files, o, (img) => convDraw(img, o, String(o.to)), progress, o.to as Fmt, "", "images.zip", 0, { signal, onFile });
+
+// The resizer: print sizes carry their DPI into the file; "several sizes" makes a set per
+// picture (widths for srcset, or 1×/2×/3×) plus the <img> code that uses them.
+const rs0 = IMAGE_TOOLS.find((t) => t.slug === "image-resizer")!;
+rs0.run = async ({ files, o, progress, signal, onFile }) => {
+  if (o.mode === "print") return each(files, o, (img) => resizeTo(img, o), progress, undefined, "", "resized.zip", Math.round(num(o.dpi, 300)), { signal, onFile });
+  if (o.mode !== "set") return each(files, o, (img) => resizeTo(img, o), progress, undefined, "", "resized.zip", 0, { signal, onFile });
+  if (!files.length) return { error: "Add an image." };
+  const retina = o.setKind === "retina";
+  const widths = retina ? [1, 2, 3].map((k) => Math.round(num(o.base, 400) * k)) : [...new Set(String(o.widths).split(/[\s,;]+/).map((v) => Math.round(+v)).filter((v) => v > 0 && v <= 20000))].sort((a, b) => a - b);
+  if (!widths.length) return { error: "Type at least one width, like 320, 640, 1280." };
+  const out: { name: string; blob: Blob; original?: Blob }[] = [], failed: Failure[] = [], skipped: string[] = [], html: string[] = [];
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    if (signal?.aborted) break;
+    onFile?.(f, { state: "working" });
+    try {
+      const img = await decode(f), ff = outFmt(o, f), x = encFrom(o, f), kb = num(o.e_kb, 0), made: [string, number, number][] = [];
+      for (const [j, w] of widths.entries()) {
+        if (w > img.width) { skipped.push(`${f.name} at ${w} px (the original is ${img.width} px wide)`); continue; }
+        const h = Math.round((img.height * w) / img.width), c = resizeTo(img, o, [w, h, false]);
+        const blob = kb > 0 && IMAGE_FORMATS[ff as ImageFormatId]?.controls.includes("target") ? (await encodeUnder(c, ff, kb * 1024, x)).blob : await encode(c, ff, num(o.q, 0.9), true, x);
+        const name = rename(f.name, extOf(ff, f.name), retina ? (j ? `@${j + 1}x` : "") : `-${w}w`);
+        out.push({ name, blob, original: f }); made.push([name, w, h]);
+      }
+      if (made.length) {
+        const [n0, w0, h0] = made[0], alt = f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").replace(/"/g, "&quot;");
+        html.push(retina
+          ? `<img src="${n0}" srcset="${made.map(([n], k) => `${n} ${k + 1}x`).join(", ")}" width="${w0}" height="${h0}" alt="${alt}">`
+          : `<img src="${made[Math.min(1, made.length - 1)][0]}" srcset="${made.map(([n, w]) => `${n} ${w}w`).join(", ")}" sizes="(max-width: ${made[made.length - 1][1]}px) 100vw, ${made[made.length - 1][1]}px" width="${made[made.length - 1][1]}" height="${made[made.length - 1][2]}" alt="${alt}">`);
+      }
+      onFile?.(f, { state: "done", outputs: made.length });
+    } catch (e) {
+      failed.push({ name: f.name, error: why(e, "couldn't be opened as a picture") });
+      onFile?.(f, { state: "failed", error: failed[failed.length - 1].error });
+    }
+    progress((i + 1) / files.length);
+  }
+  if (!out.length) return { error: skipped.length ? `Every size is bigger than the picture (${skipped[0]}). Pick smaller widths.` : failed[0]?.error ?? "Nothing was made.", failed };
+  out.push({ name: "srcset.html", blob: new Blob([`<!-- Paste where the picture goes. Generated by Nopload. -->\n${html.join("\n")}\n`], { type: "text/html" }) });
+  const note = `${out.length - 1} pictures from ${files.length} file${files.length > 1 ? "s" : ""} · srcset.html has the <img> code` + (skipped.length ? ` · Not made (would be enlarged): ${skipped.slice(0, 4).join(", ")}${skipped.length > 4 ? "…" : ""}` : "") + (failed.length ? ` · Skipped ${failed.length} that couldn't be opened` : "");
+  return { files: out, zip: "sizes.zip", note, failed };
+};
