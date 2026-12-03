@@ -19,6 +19,25 @@ const c = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool,
 const hdr = tog("header", "First row is the header", true);
 const delimOpt = own(sel("delim", "Delimiter", [["", "Detect"], [",", "Comma"], ["\t", "Tab"], [";", "Semicolon"], ["|", "Pipe"]]), { kind: "text", placeholder: "Any character or text", default: ":" });
 const T = (text: string, o: Record<string, unknown>): Table => table(text, String(o.delim ?? "") || undefined, o.header !== false);
+// A spreadsheet cell as CSV text. Dates (Excel keeps them as UTC) read
+// "2024-03-05", or "2024-03-05 14:30:00" when they have a time; formulas give
+// their result; rich text its plain text.
+export function cellText(v: unknown): string {
+  if (v == null) return "";
+  if (v instanceof Date) {
+    if (isNaN(v.getTime())) return "";
+    const [d, t] = v.toISOString().split("T");
+    const time = t.slice(0, 8);
+    return time === "00:00:00" ? d : `${d} ${time}`;
+  }
+  if (typeof v !== "object") return String(v);
+  const c = v as { text?: unknown; result?: unknown; richText?: { text: string }[]; error?: string; hyperlink?: string };
+  if (c.richText) return c.richText.map((r) => r.text).join("");
+  if (c.text != null) return cellText(c.text);
+  if ("result" in c) return cellText(c.result);
+  if (c.error) return c.error;
+  return JSON.stringify(v);
+}
 const tableOut = (t: Table, name = "data.csv"): Out => ({ parts: [{ table: { head: t.head, rows: t.rows } }, { text: toCsv([t.head, ...t.rows]), name }] });
 const colIndex = (t: Table, name: string) => { const i = t.head.findIndex((h) => h.toLowerCase() === name.trim().toLowerCase()); if (i >= 0) return i; const n = parseInt(name, 10); if (n >= 1 && n <= t.head.length) return n - 1; throw new Error(`No column "${name}". Columns: ${t.head.join(", ")}`); };
 const json = (s: string) => JSON.parse(s);
@@ -227,7 +246,7 @@ export const DATA_TOOLS: KitTool[] = [
     let first: Table | null = null;
     wb.eachSheet((ws) => {
       const rows: string[][] = [];
-      ws.eachRow({ includeEmpty: false }, (row) => { const vals = (row.values as unknown[]).slice(1).map((v) => (v == null ? "" : typeof v === "object" ? String((v as { text?: string; result?: unknown }).text ?? (v as { result?: unknown }).result ?? (v instanceof Date ? v.toISOString().slice(0, 10) : JSON.stringify(v))) : String(v))); rows.push(vals); });
+      ws.eachRow({ includeEmpty: false }, (row) => { const vals = (row.values as unknown[]).slice(1).map(cellText); rows.push(vals); });
       if (!first && rows.length) first = { head: rows[0], rows: rows.slice(1) };
       out.push({ name: `${ws.name.replace(/[^\w.-]+/g, "_")}.csv`, blob: new Blob([toCsv(rows)], { type: "text/csv" }) });
     });

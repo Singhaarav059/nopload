@@ -18,7 +18,7 @@ import { baseName, bytesOf, closePdf, hexToRgb, openPdf, pdfBlob, type Output, t
 import { PdfError } from "../pdf/errors";
 import { documentLayout, type PageLayout } from "../pdf/layout";
 import { blocks, bodySizeOf, type Line } from "../pdf/text";
-import { guessLanguage } from "./extractive";
+import { guessLanguage, splitSentences } from "./extractive";
 import { languageTag } from "./summarize";
 
 // A piece of text and the box it sat in (viewport points, top-left origin).
@@ -76,20 +76,60 @@ export async function translator(from: string | undefined, to: string, aiModel?:
   return {
     engine: "model",
     done: () => {},
-    translate: async (text) => {
-      const out = await generate(
-        [
-          { role: "system", content: `You are a professional translator into ${name}.` },
-          { role: "user", content: `Translate into ${name}:\n\n${text}` },
-        ],
-        { maxNewTokens: Math.min(1024, 40 + text.length) },
-      );
-      // A label or quotes around the translation, and anything after it when the text was one paragraph.
-      let t = out.trim().replace(/^(translation|traducción|traduction|übersetzung)[^:\n]*:\s*/i, "").replace(/^["“«]([\s\S]*)["”»]$/, "$1");
-      if (!text.includes("\n")) t = t.split(/\n\s*\n/)[0];
-      return t.trim() || text;
+    translate: async (whole) => {
+      // A long block goes in pieces of whole sentences, so no answer is cut off at the token limit.
+      const parts = translationPieces(whole);
+      if (parts.length > 1) {
+        const done: string[] = [];
+        for (const p of parts) done.push(p.text ? await one(p.text) : "");
+        return parts.map((p, i) => (i ? p.sep : "") + done[i]).join("");
+      }
+      return one(whole);
     },
   };
+  async function one(text: string) {
+    const out = await generate(
+      [
+        { role: "system", content: `You are a professional translator into ${name}.` },
+        { role: "user", content: `Translate into ${name}:\n\n${text}` },
+      ],
+      { maxNewTokens: Math.min(1024, 40 + text.length) },
+    );
+    // A label or quotes around the translation, and anything after it when the text was one paragraph.
+    let t = out.trim().replace(/^(translation|traducción|traduction|übersetzung)[^:\n]*:\s*/i, "").replace(/^["“«]([\s\S]*)["”»]$/, "$1");
+    if (!text.includes("\n")) t = t.split(/\n\s*\n/)[0];
+    return t.trim() || text;
+  }
+}
+
+// Text over `max` characters as pieces of whole paragraphs and sentences,
+// each with the separator that goes before it. A single sentence longer than
+// `max` is cut at spaces.
+export function translationPieces(text: string, max = 1200): { text: string; sep: string }[] {
+  if (text.length <= max) return [{ text, sep: "" }];
+  const out: { text: string; sep: string }[] = [];
+  const paras = text.split(/(\n\s*\n)/);
+  for (let i = 0; i < paras.length; i += 2) {
+    const para = paras[i], before = i ? paras[i - 1] : "";
+    const sentences = splitSentences(para).flatMap((s) => {
+      if (s.length <= max) return [s];
+      const cut: string[] = [];
+      let cur = "";
+      for (const w of s.split(" ")) {
+        if (cur && cur.length + 1 + w.length > max) { cut.push(cur); cur = w; } else cur = cur ? `${cur} ${w}` : w;
+      }
+      if (cur) cut.push(cur);
+      return cut.flatMap((c) => (c.length <= max ? [c] : c.match(new RegExp(`[\\s\\S]{1,${max}}`, "gu")) ?? []));
+    });
+    let cur = "", first = true;
+    const push = () => { out.push({ text: cur, sep: first ? before : " " }); first = false; cur = ""; };
+    for (const s of sentences) {
+      if (cur && cur.length + 1 + s.length > max) push();
+      cur = cur ? `${cur} ${s}` : s;
+    }
+    if (cur || first) push();
+  }
+  return out;
 }
 
 const languageName = (tag: string) => {

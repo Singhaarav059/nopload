@@ -7,15 +7,16 @@
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { load, openPdf, check, eq, root, vendorDir } from "./lib/load.mjs";
+import { load, loadLib, openPdf, check, eq, root, vendorDir } from "./lib/load.mjs";
 
 const { chunkPages } = await load("../ai/chunk");
 const { search, fuse, tokens } = await load("../ai/retrieve");
 const { numberSources, citations, attribute, extractiveAnswer } = await load("../ai/cite");
 const { readPages, askLight } = await load("../ai/chat");
-const { translatePdf } = await load("../ai/translate");
+const { translatePdf, translationPieces } = await load("../ai/translate");
 const results = { failed: 0 };
 const test = check(results);
+const ok = (c, what) => { if (!c) throw new Error(what); };
 
 // No request may leave the page. The Noto fonts translations are drawn in
 // come from /vendor, read from disk here.
@@ -204,6 +205,27 @@ await test("translate without a translator: a clear error, not English output", 
     code = e.code;
   }
   eq(code, "no_translator", "error code");
+});
+
+await test("a long paragraph is translated in pieces of whole sentences", async () => {
+  const sentence = "This sentence is about forty-five characters. ";
+  const para = sentence.repeat(60).trim();
+  const text = `Short heading\n\n${para}\n\nEnd.`;
+  const parts = translationPieces(text, 1200);
+  ok(parts.length >= 4, `pieces: ${parts.length}`);
+  ok(parts.every((p) => p.text.length <= 1200), "every piece fits");
+  ok(parts.every((p) => !p.text || /(^Short heading$|\.$)/.test(p.text)), "pieces end at a sentence");
+  eq(parts.map((p, i) => (i ? p.sep : "") + p.text).join(""), text, "joined back unchanged");
+  eq(translationPieces("Short.", 1200).length, 1, "short text is one piece");
+  const { cellText } = await loadLib("kit/data");
+  eq(cellText(new Date(Date.UTC(2024, 2, 5))), "2024-03-05", "date");
+  eq(cellText(new Date(Date.UTC(2024, 2, 5, 14, 30))), "2024-03-05 14:30:00", "date with time");
+  eq(cellText({ formula: "A1+1", result: new Date(Date.UTC(2024, 0, 1, 9)) }), "2024-01-01 09:00:00", "formula date");
+  eq(cellText({ richText: [{ text: "a" }, { text: "b" }] }), "ab", "rich text");
+  eq(cellText({ text: "site", hyperlink: "https://x" }), "site", "link");
+  eq(cellText(3.5), "3.5", "number");
+  const run = "word ".repeat(600).trim();
+  ok(translationPieces(run, 1200).every((p) => p.text.length <= 1200), "a sentence without stops is cut at spaces");
 });
 
 console.log(results.failed ? `\n${results.failed} failed` : "\nall passed");
