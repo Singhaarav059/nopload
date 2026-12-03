@@ -36,7 +36,10 @@ export const rename = (name: string, ext: string, suffix = "") => `${name.replac
 export const mimeOf = (name: string): Fmt => { const e = name.toLowerCase().match(/\.(\w+)$/)?.[1] ?? ""; return e === "jpg" || e === "jpeg" ? "jpeg" : e === "webp" ? "webp" : e === "avif" ? "avif" : e === "gif" ? "gif" : e === "bmp" ? "bmp" : "png"; };
 
 function bmp(c: Cv): Blob {
-  const { width: w, height: h } = c, d = ctx(c).getImageData(0, 0, w, h).data;
+  // 24-bit BMP has no alpha: put transparency on white (as for JPEG), not black.
+  const { width: w, height: h } = c, flat = canvas(w, h), g = ctx(flat);
+  g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(c, 0, 0);
+  const d = g.getImageData(0, 0, w, h).data;
   const row = Math.ceil((w * 3) / 4) * 4, size = 54 + row * h, b = new DataView(new ArrayBuffer(size));
   b.setUint16(0, 0x424d); b.setUint32(2, size, true); b.setUint32(10, 54, true); b.setUint32(14, 40, true);
   b.setInt32(18, w, true); b.setInt32(22, h, true); b.setUint16(26, 1, true); b.setUint16(28, 24, true); b.setUint32(34, row * h, true);

@@ -5,6 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { crc32 } from "node:zlib";
 import { PDFDocument, StandardFonts, degrees, rgb } from "pdf-lib";
 import { zipSync, zlibSync, strToU8 } from "fflate";
 import { root } from "../e2e/kit.mjs";
@@ -42,7 +43,7 @@ const wav = (seconds = 2, rate = 22050, freq = 440) => {
 
 export async function makeFixtures() {
   // Remade when a fixture added later is missing.
-  if (existsSync(f("done.json")) && existsSync(f("predictor.pdf"))) return JSON.parse(readFileSync(f("done.json"), "utf8"));
+  if (existsSync(f("done.json")) && existsSync(f("cmyk.jpg"))) return JSON.parse(readFileSync(f("done.json"), "utf8"));
   mkdirSync(FX, { recursive: true });
   const made = {};
   const ff = has("ffmpeg");
@@ -60,7 +61,8 @@ export async function makeFixtures() {
     try { run("-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=1", f("anim.gif")); made["anim.gif"] = true; } catch { /* */ }
     try { run("-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=1", "-loop", "0", f("anim.webp")); made["anim.webp"] = true; } catch { /* */ }
     writeFileSync(f("tone.wav"), wav());
-    for (const [name, args] of Object.entries({ "tone.mp3": ["-c:a", "libmp3lame"], "tone.ogg": ["-c:a", "libvorbis"], "tone.m4a": ["-c:a", "aac"], "tone.flac": ["-c:a", "flac"] })) {
+    // tone.aac: raw ADTS AAC, whose frame sync looks like MP3's (file-type tools).
+    for (const [name, args] of Object.entries({ "tone.mp3": ["-c:a", "libmp3lame"], "tone.ogg": ["-c:a", "libvorbis"], "tone.m4a": ["-c:a", "aac"], "tone.flac": ["-c:a", "flac"], "tone.aac": ["-c:a", "aac", "-f", "adts"] })) {
       try { run("-i", f("tone.wav"), ...args, f(name)); made[name] = true; } catch (e) { made[name] = "ffmpeg: " + e.message.slice(0, 80); }
     }
     const src = ["-f", "lavfi", "-i", "testsrc=size=320x240:rate=15:duration=3", "-f", "lavfi", "-i", "sine=frequency=440:duration=3"];
@@ -126,6 +128,19 @@ export async function makeFixtures() {
   }
   // Windows-1252 text: "café – 5 €" as single bytes.
   writeFileSync(f("latin1.txt"), Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x20, 0x96, 0x20, 0x35, 0x20, 0x80, 0x0a]));
+  // 1 MiB of ASCII then "é" (C3 A9) straddling byte 1,048,576: the text sniffers
+  // sample the first MiB and mustn't call a split character invalid UTF-8.
+  writeFileSync(f("split-utf8.txt"), Buffer.concat([Buffer.alloc((1 << 20) - 1, "a"), Buffer.from("é\n")]));
+  // An 8×8 PNG, fully transparent (RGBA 0,0,0,0): formats without alpha should show white.
+  {
+    const chunk = (type, data) => { const len = Buffer.alloc(4), crc = Buffer.alloc(4), td = Buffer.concat([Buffer.from(type), data]); len.writeUInt32BE(data.length); crc.writeUInt32BE(crc32(td)); return Buffer.concat([len, td, crc]); };
+    const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(8, 0); ihdr.writeUInt32BE(8, 4); ihdr[8] = 8; ihdr[9] = 6; // 8-bit RGBA
+    const raw = Buffer.alloc(8 * (1 + 8 * 4)); // filter byte 0 per row, all pixels zero
+    writeFileSync(f("alpha.png"), Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", ihdr), chunk("IDAT", Buffer.from(zlibSync(raw))), chunk("IEND", Buffer.alloc(0))]));
+  }
+  // A 16×16 CMYK JPEG, solid cyan (C=100%), as Photoshop writes it: inverted
+  // CMYK with an APP14 "Adobe" segment (transform 0). Made with Pillow 13.
+  writeFileSync(f("cmyk.jpg"), Buffer.from("/9j/7gAOQWRvYmUAZAAAAAAA/9sAQwACAQEBAQECAQEBAgICAgIEAwICAgIFBAQDBAYFBgYGBQYGBgcJCAYHCQcGBggLCAkKCgoKCgYICwwLCgwJCgoK/8AAFAgAEAAQBEMRAE0RAFkRAEsRAP/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/aAA4EQwBNAFkASwAAPwD+f+v38r9/K/fyiiiiiiiiiiiiv//Z", "base64"));
   const img = await PDFDocument.create();
   const ip = img.addPage([400, 300]);
   if (made["photo.jpg"] === true) ip.drawImage(await img.embedJpg(readFileSync(f("photo.jpg"))), { x: 0, y: 0, width: 400, height: 300 });

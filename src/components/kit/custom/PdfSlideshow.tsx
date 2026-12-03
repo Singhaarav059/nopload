@@ -26,7 +26,7 @@ export default function PdfSlideshow({ tool }: { tool: KitTool }) {
   const [now, setNow] = useState(0);
   const [err, setErr] = useState("");
   const [full, setFull] = useState(false);
-  const stage = useRef<HTMLDivElement>(null), screen = useRef<HTMLCanvasElement>(null);
+  const stage = useRef<HTMLDivElement>(null), screen = useRef<HTMLCanvasElement>(null), back = useRef<HTMLElement | null>(null);
   const cache = useRef(new Map<string, HTMLCanvasElement>()), queue = useRef<Promise<unknown>>(Promise.resolve());
   const total = doc?.numPages ?? 0;
 
@@ -35,6 +35,8 @@ export default function PdfSlideshow({ tool }: { tool: KitTool }) {
     setErr("");
     try {
       const d = await openPdf(await f.arrayBuffer());
+      // Nothing to present: rendering "page 1" of it would fail with no message.
+      if (!d.numPages) { void closePdf(d); setErr("This PDF has no pages."); return; }
       setDoc(d);
       setName(f.name); setPage(1); setThumbs([]); cache.current.clear();
     } catch (e) { setErr((e as Error).name === "PasswordException" ? "This PDF needs a password. Unlock it first with Unlock PDF." : "Couldn't open that PDF."); }
@@ -95,6 +97,7 @@ export default function PdfSlideshow({ tool }: { tool: KitTool }) {
   const go = useCallback((d: number) => setPage((p) => (p + d > total ? (loop ? 1 : total) : p + d < 1 ? (loop ? total : 1) : p + d)), [total, loop]);
 
   async function present(from = page) {
+    back.current = document.activeElement as HTMLElement | null;
     setPage(from); setBlank(""); setPresenting(true); setStarted(Date.now()); setNow(Date.now());
     try { await stage.current?.requestFullscreen?.(); setFull(true); } catch { /* the page fills the window instead */ }
   }
@@ -118,6 +121,12 @@ export default function PdfSlideshow({ tool }: { tool: KitTool }) {
     return () => { window.removeEventListener("keydown", key); document.removeEventListener("fullscreenchange", fs); window.removeEventListener("resize", resize); };
   }, [presenting, go, total, exit]);
 
+  // Focus moves into the slideshow, so Space or Enter can't press the thumbnail
+  // button left behind it, and returns to that button afterwards.
+  useEffect(() => {
+    if (presenting) stage.current?.focus({ preventScroll: true });
+    else if (back.current) { back.current.focus({ preventScroll: true }); back.current = null; }
+  }, [presenting]);
   useEffect(() => {
     if (!presenting) return;
     const h = setInterval(() => setNow(Date.now()), 1000);
@@ -163,7 +172,7 @@ export default function PdfSlideshow({ tool }: { tool: KitTool }) {
           </ul>
         </section>
       )}
-      <div ref={stage} className={presenting ? "fixed inset-0 z-[100] grid place-items-center bg-black" : "hidden"} onClick={(e) => { if ((e.target as HTMLElement).closest("[data-controls]")) return; setBlank(""); go(e.clientX < window.innerWidth / 4 ? -1 : 1); }}>
+      <div ref={stage} tabIndex={-1} role={presenting ? "dialog" : undefined} aria-modal={presenting || undefined} aria-label={presenting ? `Slideshow: ${name}` : undefined} className={presenting ? "fixed inset-0 z-[100] grid place-items-center bg-black" : "hidden"} onClick={(e) => { if ((e.target as HTMLElement).closest("[data-controls]")) return; setBlank(""); go(e.clientX < window.innerWidth / 4 ? -1 : 1); }}>
         {presenting && (
           <>
             <canvas ref={screen} className="max-h-full max-w-full" aria-label={`Page ${page} of ${total}`} style={{ width: "auto", height: "auto", maxWidth: "100vw", maxHeight: "100vh" }} />

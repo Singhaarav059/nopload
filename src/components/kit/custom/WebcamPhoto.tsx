@@ -21,10 +21,10 @@ export default function WebcamPhoto({ tool }: { tool: KitTool }) {
   const [shots, setShots] = useState<Shot[]>([]);
   const [err, setErr] = useState("");
   const video = useRef<HTMLVideoElement>(null), stream = useRef<MediaStream | null>(null);
-  const urls = useRef<string[]>([]);
+  const urls = useRef<string[]>([]), timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
-  const stop = () => { stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; if (video.current) video.current.srcObject = null; setOn(false); };
-  useEffect(() => () => { stream.current?.getTracks().forEach((t) => t.stop()); urls.current.forEach((u) => URL.revokeObjectURL(u)); }, []);
+  const stop = () => { clearInterval(timer.current); setCount(0); stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; if (video.current) video.current.srcObject = null; setOn(false); };
+  useEffect(() => () => { clearInterval(timer.current); stream.current?.getTracks().forEach((t) => t.stop()); urls.current.forEach((u) => URL.revokeObjectURL(u)); }, []);
 
   async function start(id = cam) {
     setErr("");
@@ -53,14 +53,15 @@ export default function WebcamPhoto({ tool }: { tool: KitTool }) {
     c.toBlob((blob) => {
       if (!blob) { setErr("This browser couldn't save the photo."); return; }
       const url = URL.createObjectURL(blob); urls.current.push(url);
-      const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-"), ext = fmt.split("/")[1].replace("jpeg", "jpg");
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-"), ext = (blob.type || fmt).split("/")[1].replace("jpeg", "jpg"); // Safari has no WebP encoder and hands back PNG
       setShots((s) => [{ url, blob, name: `photo-${stamp}${s.length ? `-${s.length + 1}` : ""}.${ext}`, w: c.width, h: c.height }, ...s]);
     }, fmt, 0.92);
   }
   function shoot() {
     if (!delay) return capture();
     let left = delay; setCount(left);
-    const h = setInterval(() => { left -= 1; setCount(left); if (left <= 0) { clearInterval(h); capture(); } }, 1000);
+    clearInterval(timer.current);
+    timer.current = setInterval(() => { left -= 1; setCount(left); if (left <= 0) { clearInterval(timer.current); capture(); } }, 1000);
   }
   const remove = (s: Shot) => { URL.revokeObjectURL(s.url); setShots((all) => all.filter((x) => x !== s)); };
 

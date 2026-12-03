@@ -89,6 +89,24 @@ function tidy(x: Record<string, unknown>) {
   return x;
 }
 
+// Overwrite IFD0's XResolution/YResolution (as dpi/1) and ResolutionUnit (inch)
+// in a JPEG's EXIF, in place. Many apps read these before JFIF's density.
+export function setExifDpi(b: Uint8Array, dpi: number): void {
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  for (let o = 2; o + 10 < b.length && dv.getUint16(o) !== 0xffda; o += 2 + dv.getUint16(o + 2)) {
+    if (dv.getUint16(o) !== 0xffe1 || dv.getUint32(o + 4) !== 0x45786966) continue;
+    const t = o + 10, end = o + 2 + dv.getUint16(o + 2), le = dv.getUint16(t) === 0x4949;
+    const ifd = t + dv.getUint32(t + 4, le);
+    if (ifd + 2 > end) return;
+    for (let i = 0, n = dv.getUint16(ifd, le); i < n && ifd + 14 + i * 12 <= end; i++) {
+      const e = ifd + 2 + i * 12, tag = dv.getUint16(e, le), type = dv.getUint16(e + 2, le);
+      if ((tag === 0x011a || tag === 0x011b) && type === 5) { const at = t + dv.getUint32(e + 8, le); if (at + 8 <= end) { dv.setUint32(at, dpi, le); dv.setUint32(at + 4, 1, le); } }
+      if (tag === 0x0128 && type === 3) dv.setUint16(e + 8, 2, le);
+    }
+    return;
+  }
+}
+
 // The orientation alone, as a 36-byte APP1 EXIF segment: dropping it would turn
 // portrait phone photos on their side.
 function orientationApp1(n: number): Uint8Array {
@@ -97,7 +115,7 @@ function orientationApp1(n: number): Uint8Array {
 }
 
 // JPEG without APP1–APP15 (EXIF, XMP, IPTC) and comments; keeps APP0, ICC
-// (APP2 ICC_PROFILE) and the orientation.
+// (APP2 ICC_PROFILE), Adobe APP14 and the orientation.
 export function stripJpeg(buf: ArrayBuffer, keepIcc = true): Uint8Array {
   const b = new Uint8Array(buf), dv = new DataView(buf);
   const out: Uint8Array[] = [b.subarray(0, 2)];
@@ -111,7 +129,9 @@ export function stripJpeg(buf: ArrayBuffer, keepIcc = true): Uint8Array {
     if (marker === 0xffda) { out.push(b.subarray(o)); break; }
     const len = dv.getUint16(o + 2);
     const isIcc = marker === 0xffe2 && String.fromCharCode(...b.subarray(o + 4, o + 15)) === "ICC_PROFILE";
-    const drop = (marker >= 0xffe1 && marker <= 0xffef && !(keepIcc && isIcc)) || marker === 0xfffe;
+    // APP14 "Adobe" says how CMYK/YCCK channels are stored: without it the colours change.
+    const isAdobe = marker === 0xffee && String.fromCharCode(...b.subarray(o + 4, o + 9)) === "Adobe";
+    const drop = (marker >= 0xffe1 && marker <= 0xffef && !(keepIcc && isIcc) && !isAdobe) || marker === 0xfffe;
     if (!drop) out.push(b.subarray(o, o + 2 + len));
     o += 2 + len;
   }

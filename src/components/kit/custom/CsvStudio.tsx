@@ -151,9 +151,10 @@ export default function CsvStudio() {
               <tr key={r} className="group border-b border-line/70 hover:bg-surface-2/60">
                 <td className="p-2 text-center text-[12px] text-muted"><span className="group-hover:hidden group-focus-within:hidden">{r + 1}</span>{/* In the tab order, shown on hover or focus, so keyboard users can delete rows too. */}<button type="button" className="sr-only text-[#b91c1c] group-hover:not-sr-only focus:not-sr-only" aria-label={`Delete row ${r + 1}`} onClick={() => delRow(r)}><Trash2 size={13} /></button></td>
                 {data.head.map((_, c) => (
-                  <td key={c} className={`max-w-[320px] px-2 py-1.5 ${numCol(c) ? "text-right" : ""}`} onDoubleClick={() => setEdit({ r, c })}>
+                  <td key={c} tabIndex={0} className={`max-w-[320px] px-2 py-1.5 ${numCol(c) ? "text-right" : ""}`} onDoubleClick={() => setEdit({ r, c })}
+                    onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === "F2")) { e.preventDefault(); setEdit({ r, c }); } }}>
                     {edit?.r === r && edit.c === c
-                      ? <input autoFocus defaultValue={data.rows[r][c]} onBlur={(e) => { setCell(r, c, e.target.value); setEdit(null); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setEdit(null); }} className="field h-8 w-full px-2" />
+                      ? <input autoFocus defaultValue={data.rows[r][c]} onBlur={(e) => { setCell(r, c, e.target.value); setEdit(null); }} onKeyDown={(e) => { const td = e.currentTarget.closest("td"); if (e.key === "Enter") { e.currentTarget.blur(); td?.focus(); } if (e.key === "Escape") { setEdit(null); td?.focus(); } }} className="field h-8 w-full px-2" />
                       : <span className="block truncate" title={data.rows[r][c]}>{data.rows[r][c]}</span>}
                   </td>
                 ))}
@@ -167,7 +168,7 @@ export default function CsvStudio() {
       <div className="flex flex-wrap items-center gap-2 text-[14px]">
         <button type="button" className="btn" onClick={addRow}><Plus size={16} />Add row</button>
         {actions.map(([label, f]) => <button key={label} type="button" className="pill h-9 px-3" onClick={f}>{label}</button>)}
-        <span className="text-muted">Double-click a cell to edit it.</span>
+        <span className="text-muted">Double-click a cell, or select it and press Enter, to edit it.</span>
       </div>
       {msg && <p role="status" className="text-[14px] text-muted">{msg}</p>}
 
