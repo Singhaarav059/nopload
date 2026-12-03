@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "Khusus: tentukan seberapa banyak tinta di halaman kosong",
   "opt.blankInk": "Tinta maksimum di halaman kosong (% halaman)",
   "opt.mixReverse": "File kedua dalam urutan terbalik",
+  "opt.resizeNoUp": "Jangan perbesar halaman yang lebih kecil dari kertas",
   "opt.hfHeader": "Header ({page}, {pages}, {filename}, dan {date} diisi otomatis)",
   "opt.hfFooter": "Footer",
   "opt.hfAlign": "Perataan",

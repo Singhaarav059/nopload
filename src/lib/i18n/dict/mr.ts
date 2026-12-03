@@ -1128,6 +1128,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "कस्टम: रिकाम्या पानावर किती शाई चालेल ते ठरवा",
   "opt.blankInk": "रिकाम्या पानावर जास्तीत जास्त शाई (पानाच्या %)",
   "opt.mixReverse": "दुसरी फाइल उलट क्रमाने आहे",
+  "opt.resizeNoUp": "कागदापेक्षा लहान पाने मोठी करू नका",
   "opt.hfHeader": "हेडर ({page}, {pages}, {filename} आणि {date} भरले जातात)",
   "opt.hfFooter": "फूटर",
   "opt.hfAlign": "संरेखन",

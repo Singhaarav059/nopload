@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "Свой: сколько краски может быть на пустой странице",
   "opt.blankInk": "Максимум краски на пустой странице (% страницы)",
   "opt.mixReverse": "Второй файл в обратном порядке",
+  "opt.resizeNoUp": "Не увеличивать страницы меньше бумаги",
   "opt.hfHeader": "Верхний колонтитул ({page}, {pages}, {filename} и {date} заполняются)",
   "opt.hfFooter": "Нижний колонтитул",
   "opt.hfAlign": "Выравнивание",

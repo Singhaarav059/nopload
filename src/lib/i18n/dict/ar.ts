@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "مخصص: حدد مقدار الحبر المسموح في الصفحة الفارغة",
   "opt.blankInk": "أقصى حبر في الصفحة الفارغة (% من الصفحة)",
   "opt.mixReverse": "الملف الثاني بترتيب معكوس",
+  "opt.resizeNoUp": "لا تكبّر الصفحات الأصغر من الورق",
   "opt.hfHeader": "الرأس (تُملأ {page} و{pages} و{filename} و{date})",
   "opt.hfFooter": "التذييل",
   "opt.hfAlign": "المحاذاة",

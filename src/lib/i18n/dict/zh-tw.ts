@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "自訂：設定空白頁允許的墨量",
   "opt.blankInk": "空白頁最多墨量（占頁面的 %）",
   "opt.mixReverse": "第二個檔案為倒序",
+  "opt.resizeNoUp": "不放大比紙張小的頁面",
   "opt.hfHeader": "頁首（會自動填入 {page}、{pages}、{filename} 和 {date}）",
   "opt.hfFooter": "頁尾",
   "opt.hfAlign": "對齊方式",

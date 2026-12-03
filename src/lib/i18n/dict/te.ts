@@ -1128,6 +1128,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "కస్టమ్: ఖాళీ పేజీలో ఎంత సిరా ఉండవచ్చో మీరే నిర్ణయించండి",
   "opt.blankInk": "ఖాళీ పేజీలో గరిష్ఠ సిరా (పేజీలో %)",
   "opt.mixReverse": "రెండో ఫైల్ రివర్స్ క్రమంలో ఉంది",
+  "opt.resizeNoUp": "కాగితం కంటే చిన్న పేజీలను పెద్దవి చేయవద్దు",
   "opt.hfHeader": "హెడర్ ({page}, {pages}, {filename}, {date} నింపబడతాయి)",
   "opt.hfFooter": "ఫుటర్",
   "opt.hfAlign": "అలైన్‌మెంట్",

@@ -305,7 +305,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "resize": {
       const { resize } = await import("./impose");
-      return each(files, progress, (f) => resize(f, { paper: paper(o, "pageSize") }), signal);
+      return each(files, progress, (f) => resize(f, { paper: paper(o, "pageSize"), orientation: s(o.orientation) || "auto", margin: n(o.margin) || 0, noUp: b(o.resizeNoUp) }), signal);
     }
     case "accessible": {
       const { tagPdf } = await import("./tag");

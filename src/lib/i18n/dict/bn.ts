@@ -1128,6 +1128,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "কাস্টম: ফাঁকা পাতায় কতটা কালি থাকতে পারে তা ঠিক করুন",
   "opt.blankInk": "ফাঁকা পাতায় সর্বোচ্চ কালি (পাতার %)",
   "opt.mixReverse": "দ্বিতীয় ফাইলটি উল্টো ক্রমে আছে",
+  "opt.resizeNoUp": "কাগজের চেয়ে ছোট পৃষ্ঠা বড় করবেন না",
   "opt.hfHeader": "হেডার ({page}, {pages}, {filename} আর {date} পূরণ করা হবে)",
   "opt.hfFooter": "ফুটার",
   "opt.hfAlign": "অ্যালাইনমেন্ট",

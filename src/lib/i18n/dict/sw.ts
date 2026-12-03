@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "Maalum: weka kiasi cha wino ukurasa tupu unaweza kuwa nacho",
   "opt.blankInk": "Wino mwingi zaidi kwenye ukurasa tupu (% ya ukurasa)",
   "opt.mixReverse": "Faili ya pili iko kwa mpangilio wa kinyume",
+  "opt.resizeNoUp": "Usikuze kurasa zilizo ndogo kuliko karatasi",
   "opt.hfHeader": "Kichwa ({page}, {pages}, {filename} na {date} hujazwa)",
   "opt.hfFooter": "Kijachini",
   "opt.hfAlign": "Mpangilio",

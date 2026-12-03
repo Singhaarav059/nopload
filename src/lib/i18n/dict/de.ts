@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "Eigene: wie viel Tinte eine leere Seite haben darf",
   "opt.blankInk": "Höchstens so viel Tinte auf einer leeren Seite (% der Seite)",
   "opt.mixReverse": "Die zweite Datei ist in umgekehrter Reihenfolge",
+  "opt.resizeNoUp": "Seiten, die kleiner als das Papier sind, nicht vergrößern",
   "opt.hfHeader": "Kopfzeile ({page}, {pages}, {filename} und {date} werden ausgefüllt)",
   "opt.hfFooter": "Fußzeile",
   "opt.hfAlign": "Ausrichtung",

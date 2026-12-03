@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "कस्टम: खाली पेज पर कितनी स्याही चल सकती है, खुद तय करें",
   "opt.blankInk": "खाली पेज पर अधिकतम स्याही (पेज का %)",
   "opt.mixReverse": "दूसरी फ़ाइल उल्टे क्रम में है",
+  "opt.resizeNoUp": "काग़ज़ से छोटे पेज बड़े न करें",
   "opt.hfHeader": "हेडर ({page}, {pages}, {filename} और {date} भरे जाते हैं)",
   "opt.hfFooter": "फ़ुटर",
   "opt.hfAlign": "अलाइनमेंट",

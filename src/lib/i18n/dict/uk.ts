@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "Власне: скільки фарби може мати порожня сторінка",
   "opt.blankInk": "Найбільше фарби на порожній сторінці (% сторінки)",
   "opt.mixReverse": "Другий файл у зворотному порядку",
+  "opt.resizeNoUp": "Не збільшувати сторінки, менші за папір",
   "opt.hfHeader": "Верхній колонтитул ({page}, {pages}, {filename} і {date} заповнюються)",
   "opt.hfFooter": "Нижній колонтитул",
   "opt.hfAlign": "Вирівнювання",

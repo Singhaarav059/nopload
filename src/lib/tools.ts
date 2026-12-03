@@ -549,6 +549,11 @@ const ALL: Tool[] = [
     options: [
       { key: "pageSize", type: "select", choices: ["a4", "letter", "a3", "a5", "legal", "custom"], default: "a4" },
       ...PAPER_MM({ key: "pageSize", is: ["custom"] }),
+      // Auto: each page keeps the way it faces (landscape pages on landscape paper).
+      { key: "orientation", type: "select", choices: ["auto", "portrait", "landscape"], default: "auto", when: { key: "pageSize", is: ["a4", "letter", "a3", "a5", "legal"] } },
+      { key: "margin", type: "range", min: 0, max: 50, typedMax: 200, default: 0, unit: " mm" },
+      // Small pages stay their size on bigger paper, centred, instead of being blown up.
+      { key: "resizeNoUp", type: "toggle", default: false },
     ],
   },
   // Document structure (src/lib/pdf/structure.ts).

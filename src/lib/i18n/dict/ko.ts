@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "사용자 지정: 빈 페이지로 볼 잉크 양을 직접 지정",
   "opt.blankInk": "빈 페이지의 최대 잉크 양(페이지의 %)",
   "opt.mixReverse": "두 번째 파일이 역순",
+  "opt.resizeNoUp": "용지보다 작은 페이지는 확대하지 않기",
   "opt.hfHeader": "머리글({page}, {pages}, {filename}, {date}는 자동으로 채워짐)",
   "opt.hfFooter": "바닥글",
   "opt.hfAlign": "정렬",

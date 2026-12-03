@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "Personnalisé : quantité d'encre tolérée sur une page blanche",
   "opt.blankInk": "Encre maximale sur une page blanche (% de la page)",
   "opt.mixReverse": "Le second fichier est dans l’ordre inverse",
+  "opt.resizeNoUp": "Ne pas agrandir les pages plus petites que le papier",
   "opt.hfHeader": "En-tête ({page}, {pages}, {filename} et {date} sont remplis)",
   "opt.hfFooter": "Pied de page",
   "opt.hfAlign": "Alignement",

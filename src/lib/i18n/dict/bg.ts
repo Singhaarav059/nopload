@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "Собствено: колко мастило може да има празна страница",
   "opt.blankInk": "Най-много мастило на празна страница (% от страницата)",
   "opt.mixReverse": "Вторият файл е в обратен ред",
+  "opt.resizeNoUp": "Не уголемявай страници, по-малки от хартията",
   "opt.hfHeader": "Горен колонтитул ({page}, {pages}, {filename} и {date} се попълват)",
   "opt.hfFooter": "Долен колонтитул",
   "opt.hfAlign": "Подравняване",

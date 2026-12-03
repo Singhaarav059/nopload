@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "Egen: hur mycket bläck en tom sida får ha",
   "opt.blankInk": "Mest bläck på en tom sida (% av sidan)",
   "opt.mixReverse": "Den andra filen är i omvänd ordning",
+  "opt.resizeNoUp": "Förstora inte sidor som är mindre än papperet",
   "opt.hfHeader": "Sidhuvud ({page}, {pages}, {filename} och {date} fylls i)",
   "opt.hfFooter": "Sidfot",
   "opt.hfAlign": "Justering",

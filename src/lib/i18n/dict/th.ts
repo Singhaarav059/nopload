@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "กำหนดเอง: ตั้งปริมาณหมึกที่หน้าว่างมีได้",
   "opt.blankInk": "หมึกสูงสุดบนหน้าว่าง (% ของหน้า)",
   "opt.mixReverse": "ไฟล์ที่สองเรียงย้อนลำดับ",
+  "opt.resizeNoUp": "ไม่ขยายหน้าที่เล็กกว่ากระดาษ",
   "opt.hfHeader": "หัวกระดาษ (เติมค่า {page}, {pages}, {filename} และ {date} ให้)",
   "opt.hfFooter": "ท้ายกระดาษ",
   "opt.hfAlign": "การจัดแนว",

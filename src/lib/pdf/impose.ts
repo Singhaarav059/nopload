@@ -269,17 +269,21 @@ export async function mix(files: File[], o: { reverse: boolean }): Promise<Outpu
 // ── Resize: each page's content scaled to fit the paper, centred, turned
 // the way the page is shown (landscape pages on landscape paper). Links and
 // other annotations move with it.
-export async function resize(file: File, o: { paper: string }): Promise<Output[]> {
+export async function resize(file: File, o: { paper: string; orientation?: string; margin?: number; noUp?: boolean }): Promise<Output[]> {
   const doc = await loadPdf(file, file.name);
   const [pw, ph] = paperSize(o.paper) ?? PAPER.a4;
+  // A margin in mm on every side, never more than leaves an inch of room.
+  const margin = Math.max(0, Math.min((o.margin ?? 0) * (72 / 25.4), (Math.min(pw, ph) - 72) / 2));
   for (const page of doc.getPages()) {
     const box = viewBox(page);
     const { vw, vh, rot } = visualFrame(page);
     // Target in the page's own (unrotated) axes.
-    const landscape = vw > vh;
-    let [tw, th] = landscape ? [ph, pw] : [pw, ph];
+    const landscape = o.orientation === "landscape" ? true : o.orientation === "portrait" ? false : vw > vh;
+    const [short, long] = pw < ph ? [pw, ph] : [ph, pw];
+    let [tw, th] = o.orientation && o.orientation !== "auto" ? (landscape ? [long, short] : [short, long]) : landscape ? [ph, pw] : [pw, ph];
     if (rot === 90 || rot === 270) [tw, th] = [th, tw];
-    const s = Math.min(tw / box.width, th / box.height);
+    const fit = Math.min((tw - 2 * margin) / box.width, (th - 2 * margin) / box.height);
+    const s = o.noUp ? Math.min(1, fit) : fit;
     const dx = (tw - box.width * s) / 2 - box.x * s;
     const dy = (th - box.height * s) / 2 - box.y * s;
     isolate(page);

@@ -1128,6 +1128,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "اپنی مرضی: خالی صفحے پر کتنی سیاہی ہو سکتی ہے، خود طے کریں",
   "opt.blankInk": "خالی صفحے پر زیادہ سے زیادہ سیاہی (صفحے کا %)",
   "opt.mixReverse": "دوسری فائل الٹی ترتیب میں ہے",
+  "opt.resizeNoUp": "کاغذ سے چھوٹے صفحات بڑے نہ کریں",
   "opt.hfHeader": "ہیڈر ({page}، {pages}، {filename} اور {date} خود بھر جاتے ہیں)",
   "opt.hfFooter": "فوٹر",
   "opt.hfAlign": "سیدھ",

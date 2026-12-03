@@ -2151,6 +2151,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "Personalitzat: quanta tinta pot tenir una pàgina en blanc",
   "opt.blankInk": "Tinta màxima en una pàgina en blanc (% de la pàgina)",
   "opt.mixReverse": "El segon fitxer està en ordre invers",
+  "opt.resizeNoUp": "No amplieu les pàgines més petites que el paper",
   "opt.hfHeader": "Capçalera ({page}, {pages}, {filename} i {date} s’emplenen)",
   "opt.hfFooter": "Peu de pàgina",
   "opt.hfAlign": "Alineació",

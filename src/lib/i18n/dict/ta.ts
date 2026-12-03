@@ -1128,6 +1128,7 @@ const d: { [K in DictKey]?: string } = {
   "choice.blankLevel.custom": "தனிப்பயன்: வெற்றுப் பக்கத்தில் எவ்வளவு மை இருக்கலாம் என்பதை அமைக்கவும்",
   "opt.blankInk": "வெற்றுப் பக்கத்தில் அதிகபட்ச மை (பக்கத்தின் %)",
   "opt.mixReverse": "இரண்டாவது கோப்பு தலைகீழ் வரிசையில் உள்ளது",
+  "opt.resizeNoUp": "தாளை விடச் சிறிய பக்கங்களைப் பெரிதாக்க வேண்டாம்",
   "opt.hfHeader": "ஹெடர் ({page}, {pages}, {filename}, {date} நிரப்பப்படும்)",
   "opt.hfFooter": "ஃபுட்டர்",
   "opt.hfAlign": "சீரமைப்பு",
