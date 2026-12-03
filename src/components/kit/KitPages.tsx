@@ -5,7 +5,6 @@ import { KitWorkspace } from "./KitWorkspace";
 import { KitSearch } from "./KitSearch";
 import { Words } from "@/components/Motion";
 import { Sparkle } from "@/components/Studio";
-import { ToolObject } from "@/components/three/ToolObject";
 import { FAMILY_TINT, type FamilyId, type KitTool, type Family } from "@/lib/kit/types";
 import { FAMILIES, KIT, familyOf, kitMeta, kitOf } from "@/lib/kit";
 import type { Dict } from "@/lib/i18n/dictionary";
@@ -39,10 +38,6 @@ export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: L
         <p data-cat="organize" className="fade-up pill mt-4" style={{ "--d": "420ms" } as React.CSSProperties}>
           <ShieldCheck size={14} strokeWidth={2} aria-hidden /> {t["home.privateBadge"]}
         </p>
-        {/* the family's own object: a receipt printer for invoices, a calculator for the calculators */}
-        <div data-web-only className="kit-art kit-art-wide">
-          <ToolObject tool={`kit-${tool.family}`} mode="play" className="kit-art-object" fallback={<FamilyChip id={tool.family} size={64} />} />
-        </div>
       </header>
 
       <KitWorkspace slug={tool.slug} family={tool.family} />
@@ -82,9 +77,6 @@ export function FamilyPage({ fam, t, lang }: { fam: Family; t: Dict; lang: Local
             <h1 className="display text-[2.4rem] sm:text-[3.4rem]"><Words text={`${fam.name} tools`} /></h1>
           </div>
           <p className="mt-4 max-w-[640px] text-pretty text-[17px] leading-relaxed text-ink-2">{fam.blurb} {tools.length} tools, all running in your browser.</p>
-        </div>
-        <div data-web-only className="kit-art">
-          <ToolObject tool={`kit-${fam.id}`} mode="play" className="kit-art-object" fallback={<FamilyChip id={fam.id} size={64} />} />
         </div>
       </div>
       <div className="mt-10">

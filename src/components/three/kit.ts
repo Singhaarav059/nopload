@@ -33,7 +33,7 @@ export const easeInOut = (x: number) => { const v = clamp(x); return v < 0.5 ? 4
 export const bump = (p: number, a: number, b: number) => Math.sin(Math.PI * seg(p, a, b));
 export const mix = (a: number, b: number, x: number) => a + (b - a) * x;
 
-type Mat = "body" | "bodyDark" | "graphite" | "metal" | "chrome" | "rubber" | "glass" | "accent" | "accentSoft" | "paper" | "black" | "wood" | "screen" | "ledGreen" | "ledAccent" | "ledRed" | "brass" | "white";
+type Mat = "body" | "bodyDark" | "graphite" | "metal" | "chrome" | "rubber" | "glass" | "accent" | "accentSoft" | "signal" | "paper" | "black" | "wood" | "screen" | "ledGreen" | "ledAccent" | "ledRed" | "brass" | "white";
 
 export class Kit {
   readonly m: Record<Mat, THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial | THREE.MeshBasicMaterial>;
@@ -47,7 +47,6 @@ export class Kit {
     this.owned.push(brushed);
     const P = (o: THREE.MeshPhysicalMaterialParameters) => this.own(new THREE.MeshPhysicalMaterial(o));
     const S = (o: THREE.MeshStandardMaterialParameters) => this.own(new THREE.MeshStandardMaterial(o));
-    const soft = this.accent.clone().lerp(new THREE.Color(0xffffff), 0.55);
     // moulded and painted parts are never mirror-smooth: a faint orange peel breaks up their highlights
     const peel = this.own(surfaceNormal(48, 3, 7));
     peel.repeat.set(6, 6);
@@ -63,8 +62,12 @@ export class Kit {
       chrome: S({ color: 0xe8ecf1, metalness: 1, roughness: 0.12 }),
       rubber: P({ color: 0x1a1d22, roughness: 0.85, normalMap: grain, normalScale: ns(0.108), sheen: 0.3, sheenRoughness: 0.7, sheenColor: new THREE.Color(0x6a7280) }),
       glass: P({ color: 0xdfe9f3, roughness: 0.05, transmission: 0, transparent: true, opacity: 0.28, clearcoat: 1, depthWrite: false }),
-      accent: P({ color: this.accent, roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.18, normalMap: peel, normalScale: ns(0.054), clearcoatNormalMap: peel, clearcoatNormalScale: ns(0.036) }),
-      accentSoft: P({ color: soft, roughness: 0.46, clearcoat: 0.3, normalMap: peel, normalScale: ns(0.054) }),
+      // the main shell: bead-blasted anodised aluminium with only a breath of the
+      // family colour; real tools are not painted toy colours
+      accent: P({ color: new THREE.Color(0xb4bac2).lerp(this.accent, 0.08), metalness: 0.85, roughness: 0.4, roughnessMap: brushed, anisotropy: 0.35, clearcoat: 0.2, clearcoatRoughness: 0.5 }),
+      accentSoft: P({ color: 0xdadee3, roughness: 0.5, clearcoat: 0.2, normalMap: peel, normalScale: ns(0.054) }),
+      // the family colour itself, kept for small signal parts: a button, a key, a knob
+      signal: P({ color: this.accent, roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.18, normalMap: peel, normalScale: ns(0.054), clearcoatNormalMap: peel, clearcoatNormalScale: ns(0.036) }),
       paper: P({ color: 0xffffff, roughness: 0.9, sheen: 0.2, sheenRoughness: 0.9, sheenColor: new THREE.Color(0xffffff) }),
       black: P({ color: 0x0e1014, roughness: 0.62, normalMap: grain, normalScale: ns(0.054) }),
       wood: S({ color: 0x8a6a4f, roughness: 0.7 }),
@@ -123,7 +126,7 @@ export class Kit {
     return l;
   }
   /** a round push button in a ring */
-  button(r: number, m: Mat = "accent") {
+  button(r: number, m: Mat = "signal") {
     const g = new THREE.Group();
     g.add(this.cyl(r * 1.25, r * 1.3, 0.012, "graphite"));
     g.add(at(this.cyl(r, r, 0.03, m), 0, 0.01, 0));

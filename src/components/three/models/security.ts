@@ -69,9 +69,10 @@ export function protect(k: Kit): Model {
   for (let a = 0; a < 3; a++) {
     const sp = new THREE.Group();
     sp.add(at(k.rod(0.011, 0.13, "chrome"), 0.065, 0, 0), at(k.sphere(0.02, "chrome"), 0.13, 0, 0));
-    sp.rotation.z = (a / 3) * Math.PI * 2 + 0.3;
-    wheel.add(at(sp, 0, 0, 0.04));
+    // at() sets the rotation, so the spoke's angle goes in its call
+    wheel.add(at(sp, 0, 0, 0.04, 0, 0, (a / 3) * Math.PI * 2 + 0.3));
   }
+  wheel.add(at(k.torus(0.13, 0.009, "chrome"), 0, 0, 0.04));
   door.add(wheel);
   root.add(door);
   const lamp = at(k.led("ledRed", 0.022), 0.33, H + 0.065, 0.3);

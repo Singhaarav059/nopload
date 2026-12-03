@@ -11,9 +11,6 @@ import { ArrowRight, Cloud, Server, ShieldCheck } from "lucide-react";
 import { Workspace } from "@/components/workspace/LazyWorkspace";
 import { PrivacyChip } from "@/components/workspace/PrivacyChip";
 import { ToolIcon } from "@/components/ToolIcon";
-import { ToolObject } from "@/components/three/ToolObject";
-import { TileObject } from "@/components/three/TileObject";
-import { ScrollStory } from "@/components/tools/ScrollStory";
 import { contentOf } from "@/components/ToolContent";
 import { format, type Dict, type DictKey } from "@/lib/i18n/dictionary";
 import type { Locale } from "@/lib/i18n/locales";
@@ -25,7 +22,6 @@ import { pageUrl, toolJsonLd } from "@/lib/seo";
 
 // Where the pinned object stands in the story: the families take turns, so
 // neighbouring tools in a family read the same way and families differ.
-const SIDE: Record<string, "start" | "end"> = { organize: "end", optimize: "start", convertTo: "end", convertFrom: "start", edit: "end", security: "start" };
 
 export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Locale }) {
   const k = (s: string) => t[s as DictKey];
@@ -64,9 +60,6 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
             <PrivacyChip />
           </div>
         </div>
-        <div data-web-only className="tp-head-art">
-          <ToolObject tool={tool.id} mode="play" className="tp-hero-object" fallback={<ToolIcon tool={tool} size={96} />} />
-        </div>
       </header>
 
       <div className="tp-work">
@@ -74,7 +67,12 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
       </div>
 
       <div data-web-only className="tp-more">
-        <ScrollStory tool={tool.id} title={c.howTo} steps={steps} side={SIDE[tool.category]} fallback={<ToolIcon tool={tool} size={120} />} />
+        <section className="tp-steps" aria-labelledby="tp-steps">
+          <h2 id="tp-steps" className="tp-h2">{c.howTo}</h2>
+          <ol className="tp-steps-list">
+            {steps.map((s, i) => <li key={i}><p>{s}</p></li>)}
+          </ol>
+        </section>
 
         <section className="tp-about">
           <div>
@@ -125,7 +123,7 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
             {family.map((r) => (
               <li key={r.id}>
                 <Link href={pageUrl(lang, `/${r.slug}`)} data-cat={r.category} className="tool-tile">
-                  <TileObject tool={r.id} className="tool-tile-art" fallback={<ToolIcon tool={r} size={56} />} />
+                  <span className="tool-tile-icon"><ToolIcon tool={r} size={40} /></span>
                   <span className="tool-tile-text">
                     <span className="tool-tile-name">{k(`tool.${r.id}.name`)}</span>
                     <span className="tool-tile-desc">{k(descKey(r))}</span>

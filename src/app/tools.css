@@ -28,6 +28,10 @@
 .tool-object[data-ready] .tool-object-fallback,
 .tile-object[data-ready] .tool-object-fallback { opacity: 0; }
 
+/* the object at work, shown only while a tool runs */
+.ws-object { width: min(100%, 440px); aspect-ratio: 4 / 3; margin-inline: auto; }
+.ws-object-kit { width: min(100%, 320px); }
+
 /* ---------- Home: the opening ---------- */
 
 .home-hero {
@@ -376,3 +380,13 @@
   .kit-family-art { order: -1; aspect-ratio: 16 / 9; }
   .kit-rows { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- no 3D on pages: icons and plain steps ---------- */
+.tool-tile-icon, .glance-icon { display: inline-grid; place-items: center; }
+.tool-tile-icon { padding: 20px 20px 0; justify-self: start; }
+.glance-icon { padding: 18px 18px 0; justify-self: start; }
+.tp-steps { display: grid; gap: 20px; }
+.tp-steps-list { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); counter-reset: step; list-style: none; padding: 0; margin: 0; }
+.tp-steps-list li { counter-increment: step; border: 1px solid var(--line); border-radius: 16px; padding: 20px; background: var(--surface); }
+.tp-steps-list li::before { content: counter(step); display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+.tp-steps-list p { margin: 0; color: var(--ink-2); line-height: 1.55; }

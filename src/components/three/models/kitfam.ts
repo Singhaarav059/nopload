@@ -62,7 +62,8 @@ export function calculator(k: Kit): Model {
   for (let r = 0; r < 5; r++)
     for (let c = 0; c < 4; c++) {
       const accent = c === 3 || (r === 4 && c === 2);
-      const key = at(k.box(0.115, 0.04, 0.1, 0.02, accent ? "accent" : r === 0 ? "bodyDark" : "body"), -0.21 + c * 0.14, 0.075, -0.13 + r * 0.12);
+      const signal = r === 4 && c === 3;
+      const key = at(k.box(0.115, 0.04, 0.1, 0.02, signal ? "signal" : accent ? "accent" : r === 0 ? "bodyDark" : "body"), -0.21 + c * 0.14, 0.075, -0.13 + r * 0.12);
       base.add(key);
       keys.push(key);
     }

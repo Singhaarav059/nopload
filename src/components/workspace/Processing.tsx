@@ -1,29 +1,32 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { useI18n } from "../I18n";
-import { Machine } from "../machines/Machines";
+import { ToolObject, createDriver } from "../three/ToolObject";
+import { ToolIcon } from "../ToolIcon";
 import { LoadingOrb } from "../LoadingOrb";
 import { toolById } from "@/lib/tools";
 import { reducedMotion } from "@/lib/paper";
 import type { ToolId } from "@/lib/tools";
 
-// While a tool works: its machine does the tool's work to the user's own
-// page (src/components/machines), and the bar and
+// While a tool works, and only then: the tool's own 3D object does its job,
+// advanced by the real progress (src/components/three), and the bar and
 // percentage glide to each new value instead of jumping. The AI tools,
 // whose work happens on the server, show the orb working instead (LoadingOrb.tsx).
-export function Processing({ tool, value, label, files }: { tool: ToolId; value: number; label?: string; files?: File[] }) {
+export function Processing({ tool, value, label }: { tool: ToolId; value: number; label?: string; files?: File[] }) {
   const { t } = useI18n();
   const bar = useRef<HTMLDivElement>(null);
   const pct = useRef<HTMLParagraphElement>(null);
   const shown = useRef({ v: 0 });
+  const [driver] = useState(() => createDriver(0));
 
   useEffect(() => {
     const target = Math.max(0.04, Math.min(1, value));
     const write = () => {
       if (bar.current) bar.current.style.transform = `scaleX(${shown.current.v})`;
       if (pct.current) pct.current.textContent = `${Math.round(shown.current.v * 100)}%`;
+      driver.set(shown.current.v);
     };
     if (reducedMotion()) {
       shown.current.v = target;
@@ -34,13 +37,13 @@ export function Processing({ tool, value, label, files }: { tool: ToolId; value:
     return () => {
       tween.kill();
     };
-  }, [value]);
+  }, [value, driver]);
 
   if (toolById(tool).ai)
     return <LoadingOrb value={Math.max(0.04, value)} label={label ? `${t("ws.processing")} · ${label}` : t("ws.processing")} />;
   return (
     <>
-      <Machine tool={tool} files={files} value={value} />
+      <ToolObject tool={tool} mode="driven" driver={driver} className="ws-object" fallback={<ToolIcon tool={toolById(tool)} size={72} />} />
       <p className="mt-4 text-[17px] font-medium tracking-[-0.01em]">{t("ws.processing")}</p>
       {label && <p className="mt-1 text-[14px] text-muted">{label}</p>}
       <div className="relative mt-6 h-1.5 w-full overflow-hidden rounded-full bg-line">

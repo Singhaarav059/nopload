@@ -5,6 +5,7 @@ import { Check, Copy, Download, FileUp, Loader2, Play, RotateCcw, X } from "luci
 import type { FamilyId, KitTool, Opt, Out, Vals } from "@/lib/kit/types";
 import { bytes } from "@/lib/kit/types";
 import { rememberRecent } from "./KitSearch";
+import { ToolObject } from "@/components/three/ToolObject";
 import { accepts, clearHandoff, peekHandoff } from "./handoff";
 
 // A family's tools, code and all, loaded when one of them opens.
@@ -137,6 +138,7 @@ function Generic({ tool }: { tool: KitTool }) {
           </button>
         </div>
       )}
+      {busy && progress > 0 && progress < 1 && <Working family={tool.family} />}
       {busy && progress > 0 && progress < 1 && (
         <div className="h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="h-full bg-brand transition-[width]" style={{ width: `${progress * 100}%` }} /></div>
       )}
@@ -586,3 +588,14 @@ function Thumb({ f }: { f: { name: string; blob: Blob } }) {
 }
 
 export { save, CopyBtn, DlBtn };
+
+// A long job's own object at work: only while a job that reports progress is
+// still running after 400 ms, so quick and live runs never flash it.
+function Working({ family }: { family: FamilyId }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setShow(true), 400);
+    return () => clearTimeout(id);
+  }, []);
+  return show ? <ToolObject tool={`kit-${family}`} mode="play" duration={2.4} className="ws-object ws-object-kit" /> : null;
+}

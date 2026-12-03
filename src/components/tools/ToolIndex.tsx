@@ -2,16 +2,15 @@
 
 // The home page's list of every tool: the site itself. PDF is one family
 // among twelve (images, data, developer, text, design, files, utilities,
-// business, social, security, media), each with its own object at the top of
+// business, social, security, media), each with its own heading at the top of
 // its section. A strip of families says at a glance what is here; one search
-// covers all of it. PDF tools are cards drawn by their own objects; the rest
-// of the kit is listed as rows under its family's object.
+// covers all of it. No 3D here: a tool's object appears only while it works.
 
 import { useEffect, useRef, useState, ViewTransition } from "react";
 import { ArrowRight, Cloud, Search, X } from "lucide-react";
 import { IntentLink } from "@/components/IntentLink";
 import { ToolIcon } from "@/components/ToolIcon";
-import { TileObject } from "@/components/three/TileObject";
+import { FamilyChip } from "@/components/kit/FamilyChip";
 import { useI18n } from "@/components/I18n";
 import { CATEGORIES, TOOLS, byRank, descKey, type CategoryId } from "@/lib/tools";
 import { textMatcher, kitMatcher } from "@/lib/kit/search";
@@ -72,13 +71,13 @@ export function ToolIndex({ kit, families }: Props) {
       {/* at a glance: every family, its object and how many tools it has */}
       <nav aria-label={t("nav.allTools")} className="glance" lang="en">
         <a href="#family-pdf" data-cat="convertTo" className="glance-card">
-          <TileObject tool="merge" className="glance-art" fallback={<ToolIcon tool={TOOLS[0]} size={40} />} />
+          <span className="glance-icon"><ToolIcon tool={TOOLS[0]} size={32} /></span>
           <span className="glance-name">PDF</span>
           <span className="glance-n">{pdfCount}</span>
         </a>
         {others.map(({ f, total: n }) => (
           <a key={f.id} href={`#family-${f.id}`} data-cat={FAMILY_TINT[f.id as FamilyId]} className="glance-card">
-            <TileObject tool={`kit-${f.id}`} className="glance-art" />
+            <span className="glance-icon"><FamilyChip id={f.id as FamilyId} size={32} /></span>
             <span className="glance-name">{f.name}</span>
             <span className="glance-n">{n}</span>
           </a>
@@ -130,7 +129,7 @@ export function ToolIndex({ kit, families }: Props) {
               {g.tools.map((tool) => (
                 <li key={tool.id} hidden={!shows(tool.id)}>
                   <IntentLink href={href(`/${tool.slug}`)} data-tool={tool.id} data-cat={tool.category} className="tool-tile">
-                    <TileObject tool={tool.id} className="tool-tile-art" fallback={<ToolIcon tool={tool} size={56} />} />
+                    <span className="tool-tile-icon"><ToolIcon tool={tool} size={40} /></span>
                     <span className="tool-tile-text">
                       <ViewTransition name={`tool-${tool.id}`} share="morph" default="none">
                         <span className="tool-tile-name">{t(`tool.${tool.id}.name`)}</span>
@@ -163,7 +162,6 @@ export function ToolIndex({ kit, families }: Props) {
               <p className="family-blurb">{f.blurb}</p>
               <a href={kitHref(f.slug)} className="home-link">All {n} {f.name.toLowerCase()} tools <ArrowRight size={15} aria-hidden className="rtl:rotate-180" /></a>
             </div>
-            <TileObject tool={`kit-${f.id}`} className="kit-family-art" />
           </header>
           <KitRows list={list} />
         </section>
