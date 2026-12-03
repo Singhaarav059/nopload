@@ -582,6 +582,50 @@ export function upgradeVideo(tools: KitTool[]) {
       return { video: r.blob, name: `${base(f.name)}-rotated.${extFor(fmt)}`, note: `${bytes(r.blob.size)}${c.o.bake ? "" : " · rotation set in the file, picture untouched"}` };
     };
   }
+  const crop = find("video-crop");
+  if (crop) {
+    const old = crop.run!;
+    crop.desc = "Crop a video to 9:16 for Reels and Shorts, 1:1, 4:5 or a custom area, faster than real time, sound kept";
+    crop.opts = [...(crop.opts ?? []).map((x) => (x.key === "fmt" ? vfmt("fmt", "same", [["same", "Same as the original"]]) : x)), vquality("fmt", "very-high")];
+    crop.run = async (c) => {
+      if (noWebCodecs()) return old({ ...c, o: { ...c.o, fmt: c.o.fmt === "webm" ? "webm" : "mp4" } });
+      const f = c.files[0], info = await probeVideo(f), W = info.width, H = info.height, o = c.o;
+      let sx = 0, sy = 0, sw = W, sh = H;
+      if (o.ar === "custom") { sx = (W * +o.x) / 100; sy = (H * +o.y) / 100; sw = Math.min(W - sx, (W * +o.cw) / 100); sh = Math.min(H - sy, (H * +o.ch) / 100); }
+      else {
+        const m = String(o.ar).match(/^(\d+(?:\.\d+)?)\s*[:x×/]\s*(\d+(?:\.\d+)?)$/);
+        if (!m) return { error: "Write the shape like 3:2." };
+        const r = +m[1] / +m[2];
+        if (W / H > r) { sw = H * r; sx = o.pos === "start" ? 0 : o.pos === "end" ? W - sw : (W - sw) / 2; } else { sh = W / r; sy = o.pos === "start" ? 0 : o.pos === "end" ? H - sh : (H - sh) / 2; }
+      }
+      const e2 = (n: number) => Math.max(2, Math.floor(n / 2) * 2), fmt = (o.fmt === "same" ? sameFormat(f) : String(o.fmt)) as VideoFormatId;
+      const box = { left: e2(sx), top: e2(sy), width: e2(sw), height: e2(sh) };
+      const r = await convert(f, { format: fmt, crop: box, quality: o.vq as QualityLevel, mode: "exact" }, c.progress, c.signal);
+      const made = await probeVideo(r.blob);
+      return { video: r.blob, name: `${base(f.name)}-${String(o.ar).replace(":", "x")}.${extFor(fmt)}`, note: `${W}×${H} → ${made.width}×${made.height} · ${bytes(r.blob.size)}` };
+    };
+  }
+  const text = find("add-text-to-video");
+  if (text) {
+    const old = text.run!;
+    text.desc = "Captions or a watermark burned into a video, faster than real time, sound kept";
+    text.opts = [...(text.opts ?? []).map((x) => (x.key === "fmt" ? vfmt("fmt", "same", [["same", "Same as the original"]]) : x.key === "q" ? ({ ...vquality("fmt", "very-high") } as Opt) : x)), tx("from", "Show from (m:ss, optional)", ""), tx("until", "Until (m:ss, optional)", "")];
+    text.run = async (c) => {
+      if (noWebCodecs()) return old({ ...c, o: { ...c.o, q: "4000000", fmt: c.o.fmt === "webm" ? "webm" : "mp4" } });
+      const f = c.files[0], o = c.o, fmt = (o.fmt === "same" ? sameFormat(f) : String(o.fmt)) as VideoFormatId;
+      const a = String(o.from ?? "").trim() ? parseTime(String(o.from)) : 0, b = String(o.until ?? "").trim() ? parseTime(String(o.until)) : Infinity;
+      const r = await convert(f, { format: fmt, quality: o.vq as QualityLevel, mode: "exact", process: ({ canvas, width: w, height: h }, t) => {
+        if (t < a || t >= b) return canvas;
+        const g = canvas.getContext("2d")!;
+        const fs = ((Math.min(w, h) * +o.size) / 100) * 1.6; g.font = `700 ${fs}px system-ui, sans-serif`; const ls = String(o.t).split("\n"), tw = Math.max(...ls.map((l) => g.measureText(l).width)), th = ls.length * fs * 1.2, m = fs * 0.8;
+        const x = o.pos === "br" ? w - tw - m : (w - tw) / 2, y = o.pos === "t" ? m : o.pos === "c" ? (h - th) / 2 : h - th - m;
+        if (o.box) { g.fillStyle = "rgb(0 0 0 / .55)"; g.fillRect(x - fs * 0.4, y - fs * 0.2, tw + fs * 0.8, th + fs * 0.3); }
+        g.fillStyle = String(o.c); g.textBaseline = "top"; ls.forEach((l, i) => g.fillText(l, x + (o.pos === "br" ? 0 : (tw - g.measureText(l).width) / 2), y + i * fs * 1.2));
+        return canvas;
+      } }, c.progress, c.signal);
+      return { video: r.blob, name: `${base(f.name)}-text.${extFor(fmt)}`, note: bytes(r.blob.size) };
+    };
+  }
   // Video to MP3: Extract Audio set up for MP3.
   if (audio && !find("video-to-mp3")) {
     tools.push({ ...audio, slug: "video-to-mp3", name: "Video to MP3", desc: "The sound of a video as an MP3 (or WAV, M4A, FLAC…), whole or one part, with song details", keywords: "mp4 to mp3 video to mp3 convert video to audio", featured: false,

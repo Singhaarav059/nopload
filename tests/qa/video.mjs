@@ -85,6 +85,9 @@ const CASES = [
   ["subtitles typed", "burn-subtitles", ["a.mp4"], { subs: "00:00:01,000 --> 00:00:02,000\nTyped", vfmt: "webm" }, (r) => must(/1 subtitles/.test(r.note ?? ""), r.note)],
   ["subtitles none says why", "burn-subtitles", ["a.mp4"], { subs: "" }, (r) => must(/No subtitles/.test(r.error ?? ""), r.error)],
   ["images to video + music", "images-to-video", ["p1.png", "p2.png", "song.mp3"], { each: 1.5, fade: 0.5, size: "640x360", fps: "30", vfmt: "mp4" }, (r, p) => { near(p[0].dur, 3, 0.15, "length"); must(p[0].v.w === 640 && p[0].v.h === 360, `${p[0].v.w}x${p[0].v.h}`); near(p[0].v.frames, 90, 1, "frames"); must(p[0].a, "music"); }],
+  ["crop 9:16", "video-crop", ["a.mp4"], { ar: "9:16", fmt: "same" }, (r, p) => { near(p[0].v.w / p[0].v.h, 9 / 16, 0.01, "shape"); must(p[0].v.h >= 356, `${p[0].v.w}x${p[0].v.h}`); must(r.note.includes(`${p[0].v.w}×${p[0].v.h}`), `note ${r.note}`); must(p[0].a, "sound kept"); }],
+  ["crop custom webm", "video-crop", ["a.mp4"], { ar: "custom", x: 10, y: 10, cw: 50, ch: 50, fmt: "webm" }, (r, p) => must(p[0].v.w === 320 && p[0].v.h === 180, `${p[0].v.w}x${p[0].v.h}`)],
+  ["add text for a while", "add-text-to-video", ["a.mp4"], { t: "Hello", from: "1", until: "2", fmt: "mkv" }, (r, p) => { must(/matroska/.test(p[0].fmt), p[0].fmt); must(p[0].a, "sound kept"); near(p[0].dur, 4, 0.2, "length"); }],
   ["video to mp3", "video-to-mp3", ["a.mp4"], {}, (r, p) => must(p[0].a?.codec === "mp3", JSON.stringify(p[0]))],
 ];
 
