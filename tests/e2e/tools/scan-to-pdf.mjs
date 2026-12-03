@@ -13,7 +13,7 @@ const spec = {
       },
     },
     "colour, fit": {
-      set: async (h) => { await h.select("filter", "color"); await h.radio("pageSize", 0); },
+      set: async (h) => { await h.select("filter", "color"); await h.select("pageSize", "fit"); },
       check: (r) => must(r.type === "pdf" && r.pages === 1 && r.size[0].join("x") !== "595x842", `${r.type} ${r.size?.[0]}`),
     },
     "black and white, margin": {
