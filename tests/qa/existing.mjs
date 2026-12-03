@@ -21,9 +21,11 @@ const SUITES = [
   // Browser suites against the static build.
   ["e2e.mjs", "node tests/e2e.mjs", 20],
   ...browsers.map((b) => [`tools/run.mjs ${b} en,ar,ja`, `node tests/e2e/tools/run.mjs --browser ${b} --lang ${b === "chromium" ? "en,ar,ja" : "en"}`, 60]),
-  ...["csp", "cancel", "workflows", "pades", "sign", "protect", "ocr-langs", "office-phone", "html", "offline", "sw", "share", "a11y", "compare", "forms", "autofill",
+  ...["csp", "workflows", "pades", "sign", "protect", "ocr-langs", "office-phone", "html", "offline", "sw", "share", "a11y", "compare", "forms", "autofill",
     "preview", "listen", "textedit", "images", "intake", "errors", "isolation", "promise", "rotate", "pageboard", "scanner", "summarize", "kit"]
     .map((s) => [`e2e/${s}.mjs`, `node tests/e2e/${s}.mjs`, 20]),
+  // Chromium only: CPU and memory come from the DevTools protocol.
+  ["e2e/cancel.mjs", "node tests/e2e/cancel.mjs chromium", 20],
   ["e2e/exactsize.mjs", "node tests/e2e/exactsize.mjs chromium", 20],
   ["e2e/office-high.mjs", "node tests/e2e/office-high.mjs chromium", 20],
 ];
