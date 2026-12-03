@@ -5,7 +5,6 @@ import { ArrowRight, Check } from "lucide-react";
 import { ToolIndex } from "@/components/tools/ToolIndex";
 import { KIT, FAMILIES, kitMeta } from "@/lib/kit";
 import { format } from "@/lib/i18n/dictionary";
-import { Words } from "@/components/Motion";
 import { HeroDrop } from "@/components/HeroDrop";
 import { HomeBoard } from "@/components/HomeBoard";
 import { InstallBanner } from "@/components/InstallGuide";
@@ -25,17 +24,15 @@ export async function generateMetadata({ params }: PageProps<"/[lang]">): Promis
   return pageMetadata({ lang, title: `${BRAND.name}: ${t["home.allTitle"]}`, description: format(t["home.allSubtitle"], { n: TOOLS.length + KIT.length }) });
 }
 
-// The home page is the list of every tool. A short opening says what this is
-// (every tool for your files, running on your device) and offers to start from
-// a file; then every family follows, PDF among images, data, code, text and the
-// rest, each shown by its own 3D object. The promise comes after.
+// The home page is a desk: a file goes in on the right and the tools that take
+// it come out (HeroDrop); below, every tool in one directory, PDF first among
+// images, data, code, text and the rest. The promise comes after. No 3D here:
+// a tool's object appears only while it works.
 export default async function Home({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   const t = await getDictionary(lang);
   const total = TOOLS.length + KIT.length;
-  // every kit tool runs in the tab; of the PDF tools, the ones marked browser
-  const local = TOOLS.filter((x) => x.runtime === "browser").length + KIT.length;
 
   return (
     <div className="home">
@@ -43,15 +40,15 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         <div className="home-hero-copy">
           <p data-app-only className="mb-1"><Greeting /></p>
           <h1 data-app-title className="home-title">
-            <span data-web-only><Words text={t["home.allTitle"]} /></span>
+            <span data-web-only>{t["home.allTitle"]}</span>
             <span data-app-only>{t["app.hello"]}</span>
           </h1>
           <div data-app-only className="mt-4"><OpenFab /></div>
           <p data-web-only className="home-lede">{format(t["home.allSubtitle"], { n: total })}</p>
-          <p data-web-only className="home-facts">
-            <span><strong>{total}</strong> {t["nav.allTools"].toLowerCase()}</span>
-            <span><strong>{local}</strong> {t["home.privateBadge"].toLowerCase()}</span>
-          </p>
+          <div data-web-only className="home-acts">
+            <label htmlFor="desk-file" className="btn btn-primary cursor-pointer">{t["ws.selectOne"]}</label>
+            <a href="#tools" className="btn btn-quiet">{t["nav.allTools"]} ({total})</a>
+          </div>
         </div>
         <div data-web-only className="home-hero-drop">
           <HeroDrop />

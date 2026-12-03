@@ -65,11 +65,11 @@ export function Header() {
   };
 
   return (
-    <header data-site-header className="sticky top-0 z-40 isolate px-3 pt-2 sm:px-4">
-      <div className="relative mx-auto flex h-14 max-w-[1240px] items-center gap-2 rounded-full ps-4 pe-2 sm:ps-5">
-        {/* The frosted island is its own layer: a backdrop-filter on an
-            ancestor would make it the containing block of the fixed menus below. */}
-        <div aria-hidden className="header-scroll absolute inset-0 -z-10 rounded-full border border-line bg-[color-mix(in_oklab,var(--surface)_86%,transparent)] backdrop-blur-[16px] backdrop-saturate-150" />
+    <header data-site-header className="sticky top-0 z-40 isolate">
+      {/* The bar's frosted fill is its own layer: a backdrop-filter on an
+          ancestor would make it the containing block of the fixed menus below. */}
+      <div aria-hidden className="absolute inset-0 -z-10 border-b border-line bg-[color-mix(in_oklab,var(--bg)_88%,transparent)] backdrop-blur-[14px]" />
+      <div className="relative mx-auto flex h-[60px] max-w-[1240px] items-center gap-2 px-4 sm:px-8">
         {/* The app on a phone has no tab bar: Back, on every page but home. */}
         {!home && (
           <span data-tabs-only className="contents">
@@ -78,14 +78,14 @@ export function Header() {
             </button>
           </span>
         )}
-        <Link href={href("/")} className="me-4 rounded-full sm:me-6" aria-label={`${BRAND.name}: ${t("nav.home")}`} onClick={(e) => { close(); goHome(e, href("/")); }}>
+        <Link href={href("/")} className="me-4 rounded-md sm:me-7" aria-label={`${BRAND.name}: ${t("nav.home")}`} onClick={(e) => { close(); goHome(e, href("/")); }}>
           <Logo />
         </Link>
 
         <nav data-web-only className="hidden items-center gap-1 md:flex">
           <div ref={toolsRef} className="relative">
             <button
-              className="inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-[14px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink aria-expanded:bg-surface-2 aria-expanded:text-ink"
+              className="inline-flex h-9 items-center gap-1 rounded-lg px-3 text-[14px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink aria-expanded:bg-surface-2 aria-expanded:text-ink"
               aria-expanded={menu === "tools"}
               onClick={() => setMenu(menu === "tools" ? null : "tools")}
             >
@@ -93,20 +93,19 @@ export function Header() {
               <ChevronDown size={14} strokeWidth={2} className={`text-muted transition-transform duration-300 ease-(--ease-spring) ${menu === "tools" ? "rotate-180" : ""}`} />
             </button>
             {menu === "tools" && (
-              <div className="fixed inset-x-0 top-[72px] mx-auto max-w-[1220px] px-4 sm:px-6">
-                <div className="unfold card grid max-h-[75vh] grid-cols-3 gap-x-4 gap-y-6 overflow-auto rounded-[28px] p-5 shadow-lift lg:grid-cols-6">
+              <div className="fixed inset-x-0 top-[64px] mx-auto max-w-[1240px] px-4 sm:px-8">
+                <div className="unfold card grid max-h-[75vh] grid-cols-3 gap-x-4 gap-y-6 overflow-auto rounded-2xl p-5 shadow-lift lg:grid-cols-6">
                   {CATEGORIES.map((c, ci) => (
-                    <div key={c.id} data-cat={c.id} className="stagger rounded-[20px] p-2 transition-colors hover:bg-(--tint)/40">
+                    <div key={c.id} data-cat={c.id} className="stagger rounded-xl p-2">
                       <p className="mb-2 flex items-center gap-2 px-2 pt-1" style={{ "--i": ci } as React.CSSProperties}>
-                        <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-(--tint-ink)" />
-                        <span className="text-[14px] font-semibold leading-none tracking-[-0.01em] text-ink">{t(`cat.${c.id}`)}</span>
+                        <span className="text-[13px] font-semibold leading-none tracking-[-0.01em] text-ink">{t(`cat.${c.id}`)}</span>
                       </p>
                       {TOOLS.filter((x) => x.category === c.id).map((tool, i) => (
                         <Link
                           key={tool.id}
                           href={href(`/${tool.slug}`)}
                           style={{ "--i": ci + i * 0.6 } as React.CSSProperties}
-                          className="block rounded-xl px-2 py-1.5 text-[14px] text-ink-2 transition-[background-color,color,translate] duration-300 ease-(--ease-out) hover:translate-x-0.5 hover:bg-surface hover:text-(--tint-ink) rtl:hover:-translate-x-0.5"
+                          className="block rounded-lg px-2 py-1.5 text-[14px] text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
                         >
                           {t(`tool.${tool.id}.name`)}
                         </Link>
@@ -117,10 +116,10 @@ export function Header() {
               </div>
             )}
           </div>
-          <Link href={href("/workflows")} aria-current={pathname.endsWith("/workflows") ? "page" : undefined} className="inline-flex h-9 items-center rounded-full px-3.5 text-[14px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink aria-[current]:bg-surface-2 aria-[current]:text-ink">
+          <Link href={href("/workflows")} aria-current={pathname.endsWith("/workflows") ? "page" : undefined} className="inline-flex h-9 items-center rounded-lg px-3 text-[14px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink aria-[current]:bg-surface-2 aria-[current]:text-ink">
             {t("nav.workflows")}
           </Link>
-          <Link href={href("/guide")} aria-current={pathname.endsWith("/guide") ? "page" : undefined} className="inline-flex h-9 items-center rounded-full px-3.5 text-[14px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink aria-[current]:bg-surface-2 aria-[current]:text-ink">
+          <Link href={href("/guide")} aria-current={pathname.endsWith("/guide") ? "page" : undefined} className="inline-flex h-9 items-center rounded-lg px-3 text-[14px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink aria-[current]:bg-surface-2 aria-[current]:text-ink">
             {t("foot.guide")}
           </Link>
         </nav>
@@ -165,7 +164,13 @@ export function Header() {
 
           <InstallButton />
 
-          <button type="button" data-command className="icon-btn" aria-label={t("cmd.label")} title={t("cmd.label")} onClick={openCommandBar}>
+          {/* search: a field on wide screens, an icon on phones; both open the command bar */}
+          <button type="button" data-command className="hidden h-9 w-[240px] items-center gap-2 rounded-full border border-line bg-surface ps-3.5 pe-2 text-[13px] text-muted transition-colors hover:border-line-strong lg:inline-flex" aria-label={t("cmd.label")} onClick={openCommandBar}>
+            <Search size={15} strokeWidth={1.75} aria-hidden />
+            <span className="flex-1 text-start">{t("home.searchPlaceholder")}</span>
+            <kbd className="rounded border border-line px-1.5 font-mono text-[11px] leading-5">/</kbd>
+          </button>
+          <button type="button" className="icon-btn lg:hidden" aria-label={t("cmd.label")} title={t("cmd.label")} onClick={openCommandBar}>
             <Search size={18} strokeWidth={1.75} />
           </button>
 

@@ -74,7 +74,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   return (
     // Dark as built; THEME_SCRIPT sets the chosen theme before the first paint
     // (suppressHydrationWarning: so data-theme can differ from what React built).
-    <html lang={lang} dir={isRtl(lang) ? "rtl" : "ltr"} data-theme="dark" className={`${sans.variable} ${mono.variable} ${hand.variable}`} suppressHydrationWarning>
+    <html lang={lang} dir={isRtl(lang) ? "rtl" : "ltr"} data-theme="light" className={`${sans.variable} ${mono.variable} ${hand.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: DEVICE_SCRIPT }} />

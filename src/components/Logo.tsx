@@ -48,11 +48,12 @@ export function Mascot({ size = 96, peek = false, className = "" }: { size?: num
   );
 }
 
+// The wordmark: a small ink diamond and the name, set tight.
 export function Logo() {
   return (
-    <span className="group inline-flex items-center gap-2">
-      <LogoMark />
-      <span className="text-[1.15rem] font-semibold leading-none tracking-[-0.035em]">{BRAND.name}</span>
+    <span className="inline-flex items-center gap-2">
+      <span aria-hidden className="block h-3 w-3 rotate-45 rounded-[2px] bg-ink" />
+      <span className="text-[1.05rem] font-bold leading-none tracking-[-0.03em]">{BRAND.name}</span>
     </span>
   );
 }

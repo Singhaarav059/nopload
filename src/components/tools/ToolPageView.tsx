@@ -1,16 +1,15 @@
-// A tool's own page, built around its own object. The first screen is the
-// tool itself: its name, one line, its object doing the job, and the working
-// drop area. Below, the page unfolds with the scroll: the object stays pinned
-// and runs the tool's job step by step beside the tool's own steps; then what
-// it does and why the file stays put, the tool's own questions, its sub-pages
-// and the rest of its family, each card with its own object.
+// A tool's own page, laid out like documentation: every PDF tool in a
+// sidebar (this tool's group first), and the tool itself in the main column:
+// its name, one line, the working drop area, then its steps, what it does and
+// why the file stays put, its questions, its sub-pages and the rest of its
+// group. No 3D here: the tool's object appears in the workspace only while
+// it works.
 
 import Link from "next/link";
 import { ViewTransition } from "react";
 import { ArrowRight, Cloud, Server, ShieldCheck } from "lucide-react";
 import { Workspace } from "@/components/workspace/LazyWorkspace";
 import { PrivacyChip } from "@/components/workspace/PrivacyChip";
-import { ToolIcon } from "@/components/ToolIcon";
 import { contentOf } from "@/components/ToolContent";
 import { format, type Dict, type DictKey } from "@/lib/i18n/dictionary";
 import type { Locale } from "@/lib/i18n/locales";
@@ -19,9 +18,6 @@ import { INTENTS } from "@/lib/intents";
 import { LANDINGS } from "@/lib/landings";
 import { landingText } from "@/components/LandingPage";
 import { pageUrl, toolJsonLd } from "@/lib/seo";
-
-// Where the pinned object stands in the story: the families take turns, so
-// neighbouring tools in a family read the same way and families differ.
 
 export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Locale }) {
   const k = (s: string) => t[s as DictKey];
@@ -33,11 +29,28 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
   const landings = LANDINGS.filter((l) => l.tool === tool.id);
   const famIndex = CATEGORIES.findIndex((x) => x.id === tool.category);
   const nextFamily = CATEGORIES[(famIndex + 1) % CATEGORIES.length].id;
+  // the sidebar: this tool's group first, then the others in their order
+  const groups = [CATEGORIES[famIndex], ...CATEGORIES.filter((_, i) => i !== famIndex)];
   const steps = c.steps.length ? c.steps : [k(descKey(tool))];
 
   return (
     <div data-cat={tool.category} className="tp">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toolJsonLd({ lang, slug: tool.slug, home: t["nav.allTools"], content: c }) }} />
+      <aside data-web-only className="tp-side" aria-label={t["nav.allTools"]}>
+        {groups.map((g) => (
+          <div key={g.id} className="tp-side-group">
+            <p className="tp-side-title">{k(`cat.${g.id}`)}</p>
+            <ul>
+              {byRank(TOOLS.filter((x) => x.category === g.id)).map((x) => (
+                <li key={x.id}>
+                  <Link href={pageUrl(lang, `/${x.slug}`)} aria-current={x.id === tool.id ? "page" : undefined} className="tp-side-link">{k(`tool.${x.id}.name`)}</Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </aside>
+      <div className="tp-main">
 
       <header data-app-toolhead className="tp-head">
         <div className="tp-head-copy">
@@ -119,15 +132,12 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
             <h2 id="tp-family" className="family-title">{k(`cat.${tool.category}`)}</h2>
             <p className="family-blurb">{k(`cat.${tool.category}.blurb`)}</p>
           </header>
-          <ul className="family-grid">
+          <ul className="tp-family-list">
             {family.map((r) => (
               <li key={r.id}>
-                <Link href={pageUrl(lang, `/${r.slug}`)} data-cat={r.category} className="tool-tile">
-                  <span className="tool-tile-icon"><ToolIcon tool={r} size={40} /></span>
-                  <span className="tool-tile-text">
-                    <span className="tool-tile-name">{k(`tool.${r.id}.name`)}</span>
-                    <span className="tool-tile-desc">{k(descKey(r))}</span>
-                  </span>
+                <Link href={pageUrl(lang, `/${r.slug}`)} className="tp-family-link">
+                  <span className="tp-family-name">{k(`tool.${r.id}.name`)}</span>
+                  <span className="tp-family-desc">{k(descKey(r))}</span>
                 </Link>
               </li>
             ))}
@@ -136,6 +146,7 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
             {k(`cat.${nextFamily}`)} <ArrowRight size={15} aria-hidden className="rtl:rotate-180" />
           </Link>
         </section>
+      </div>
       </div>
     </div>
   );

@@ -5,29 +5,28 @@
    mint organises, butter optimises, peach converts to PDF, sky converts
    from it, lilac edits, rose protects. */
 :root {
-  --bg: #f4f6f9;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface-2: #e9edf2;
-  --ink: #0d0d0d;
-  --ink-2: #343a44;
-  --muted: #5b6270;
-  --line: #e0e4ea;
-  --line-strong: #c9d0da;
-  --brand: #ff6a13;
+  --surface-2: #f4f5f7;
+  --ink: #0a0a0b;
+  --ink-2: #45474d;
+  --muted: #6b6e76;
+  --line: #e8e9ec;
+  --line-strong: #d3d5da;
+  --brand: #0a0a0b;
   --brand-ink: #ffffff;
-  --brand-hover: #ff7f33;
-  /* Orange that white text can sit on: lit at the top, deep where the
-     text is (4.8:1 for white), so the colour stays bright and the words read. */
-  --brand-fill: linear-gradient(180deg, #ff7f30 0%, #e2560e 32%, #cc4409 52%, #c13f09 100%);
-  --accent: #c2410c;
-  --coral: #ff6a13;
-  --blush: #ffb38a;
+  --brand-hover: #2b2c30;
+  /* buttons are solid ink: black on light, white on dark */
+  --brand-fill: var(--brand);
+  --accent: #0a0a0b;
+  --coral: #0a0a0b;
+  --blush: #d3d5da;
   --danger: #cf3838;
   --success: #1d8656;
-  --focus: #ea580c;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 10px 28px -12px rgb(0 0 0 / 0.14);
-  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.06), 0 28px 56px -20px rgb(0 0 0 / 0.24);
-  --radius: 20px;
+  --focus: #2f6bff;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -14px rgb(0 0 0 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.05), 0 24px 48px -24px rgb(0 0 0 / 0.18);
+  --radius: 16px;
 
   --organize-tint: #dcf3e6;
   --organize-ink: #17704a;
@@ -44,9 +43,9 @@
   --tint: var(--edit-tint);
   --tint-ink: var(--edit-ink);
 
-  --display-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --display-weight: 650;
-  --display-track: -0.045em;
+  --display-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --display-weight: 700;
+  --display-track: -0.04em;
   --display-leading: 1.02;
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -59,23 +58,23 @@
    pastels become glows: a faint tint behind a brighter glyph. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0a0b0e;
-    --surface: #121419;
-    --surface-2: #1b1b1e;
+    --bg: #0a0a0b;
+    --surface: #111214;
+    --surface-2: #18191c;
     --ink: #f4f4f5;
-    --ink-2: #b9b9c0;
-    --muted: #8d93a0;
-    --line: #22252c;
-    --line-strong: #31353e;
-    --brand: #ff6a13;
-    --brand-ink: #ffffff;
-    --brand-hover: #ff8540;
-    --accent: #ff8540;
-    --coral: #ff6a13;
-    --blush: #a85a35;
+    --ink-2: #b4b6bc;
+    --muted: #8b8e96;
+    --line: #232428;
+    --line-strong: #33353a;
+    --brand: #f4f4f5;
+    --brand-ink: #0a0a0b;
+    --brand-hover: #ffffff;
+    --accent: #f4f4f5;
+    --coral: #f4f4f5;
+    --blush: #33353a;
     --danger: #f27272;
     --success: #55c891;
-    --focus: #ff8540;
+    --focus: #6f9bff;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 36px -14px rgb(0 0 0 / 0.7);
     --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.35), 0 30px 60px -20px rgb(0 0 0 / 0.8);
     --organize-tint: rgb(85 200 145 / 0.1);
@@ -93,23 +92,23 @@
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0a0b0e;
-  --surface: #121419;
-  --surface-2: #1b1b1e;
+  --bg: #0a0a0b;
+  --surface: #111214;
+  --surface-2: #18191c;
   --ink: #f4f4f5;
-  --ink-2: #b9b9c0;
-  --muted: #8d93a0;
-  --line: #22252c;
-  --line-strong: #31353e;
-  --brand: #ff6a13;
-  --brand-ink: #ffffff;
-  --brand-hover: #ff8540;
-  --accent: #ff8540;
-  --coral: #ff6a13;
-  --blush: #a85a35;
+  --ink-2: #b4b6bc;
+  --muted: #8b8e96;
+  --line: #232428;
+  --line-strong: #33353a;
+  --brand: #f4f4f5;
+  --brand-ink: #0a0a0b;
+  --brand-hover: #ffffff;
+  --accent: #f4f4f5;
+  --coral: #f4f4f5;
+  --blush: #33353a;
   --danger: #f27272;
   --success: #55c891;
-  --focus: #ff8540;
+  --focus: #6f9bff;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 36px -14px rgb(0 0 0 / 0.7);
   --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.35), 0 30px 60px -20px rgb(0 0 0 / 0.8);
   --organize-tint: rgb(85 200 145 / 0.1);
@@ -161,8 +160,8 @@
   --color-success: var(--success);
   --color-tint: var(--tint);
   --color-tint-ink: var(--tint-ink);
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
   --font-display: var(--display-family);
   --shadow-card: var(--shadow);
   --shadow-lift: var(--shadow-lift);
@@ -268,30 +267,12 @@ html {
   cursor: not-allowed;
 }
 .btn-primary {
-  background: var(--brand-fill);
-  color: #fff;
-  font-weight: 620;
-  text-shadow: 0 1px 1px rgb(120 30 0 / 0.35);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), inset 0 -1px 0 rgb(0 0 0 / 0.15), 0 1px 2px rgb(0 0 0 / 0.2);
-}
-/* A soft sheen that sweeps across on hover. */
-.btn-primary::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.22) 50%, transparent 70%);
-  transform: translateX(-120%);
-  transition: transform 800ms var(--ease-out);
-}
-.btn-primary:hover:not(:disabled)::before {
-  transform: translateX(120%);
+  background: var(--brand);
+  color: var(--brand-ink);
+  font-weight: 560;
 }
 .btn-primary:hover:not(:disabled) {
-  background: var(--brand-fill);
-  filter: brightness(1.07);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), inset 0 -1px 0 rgb(0 0 0 / 0.15), 0 6px 16px -8px rgb(0 0 0 / 0.4);
-  transform: translateY(-1px);
+  background: var(--brand-hover);
 }
 .btn-quiet {
   background: var(--surface);
@@ -446,13 +427,8 @@ select.field {
 }
 
 /* The drop target: a soft tray on a dot grid. */
-.dropzone {
-  background-image: radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--brand) 16%, transparent) 1px, transparent 0);
-  background-size: 20px 20px;
-  background-position: center;
-}
 .dropzone[data-over] {
-  background-color: color-mix(in oklab, var(--brand) 6%, var(--surface));
+  background-color: var(--surface);
 }
 /* Marching dashes while files hover over the page. */
 .dropzone-edge rect {
@@ -993,7 +969,7 @@ body { overflow-x: clip; }
 .board-title { display: block; font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 650; letter-spacing: -0.035em; line-height: 1.05; }
 .board-bar { display: block; height: 4px; margin-top: 14px; border-radius: 4px; background: rgb(255 255 255 / 0.18); overflow: hidden; }
 .board-bar > span { display: block; height: 100%; border-radius: 4px; background: var(--brand); }
-.board-go { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 999px; background: var(--brand-fill); color: #fff; transition: scale 300ms var(--ease-spring); }
+.board-go { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 999px; background: var(--brand-fill); color: var(--brand-ink); transition: scale 300ms var(--ease-spring); }
 .board-read:hover .board-go { scale: 1.08; }
 .board-tool { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 4px; border-radius: 18px; color: var(--ink); transition: background 200ms, scale 200ms; }
 .board-tool:hover { background: var(--surface-2); }
@@ -1239,7 +1215,6 @@ body { overflow-x: clip; }
 @keyframes stage-glow { 50% { opacity: 0.6; scale: 0.92; } }
 .progress-fill {
   background-color: var(--brand);
-  box-shadow: 0 0 14px color-mix(in oklab, var(--brand) 60%, transparent);
 }
 @media (prefers-reduced-motion: reduce) { .machine-stage::before { animation: none; } }
 
@@ -1303,11 +1278,11 @@ body { overflow-x: clip; }
 .select-grid { display: grid; gap: 16px; max-width: 1100px; margin: 0 auto; }
 @media (min-width: 1024px) { .select-grid { grid-template-columns: 1fr 300px; align-items: stretch; } .select-grid .dropzone { max-width: none; margin: 0; } }
 .tool-facts {
-  flex-direction: column; gap: 12px; padding: 18px; border-radius: 28px; border: 1px solid var(--line);
-  background: linear-gradient(180deg, color-mix(in oklab, var(--tint) 60%, var(--surface)), var(--surface) 55%);
+  flex-direction: column; gap: 12px; padding: 18px; border-radius: 20px; border: 1px solid var(--line);
+  background: var(--surface);
 }
 .tool-facts-row { display: flex; align-items: center; gap: 10px; font-size: 14px; }
-.tool-facts-icon { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 10px; background: var(--surface); color: var(--tint-ink); box-shadow: 0 2px 8px -4px rgb(0 0 0 / 0.3); }
+.tool-facts-icon { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 8px; background: var(--surface-2); color: var(--ink-2); }
 .tool-facts-chip { height: 22px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: var(--surface); color: var(--ink-2); border: 1px solid var(--line); }
 .tp-step { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); transition: translate 400ms var(--ease-spring), box-shadow 300ms; }
 .tp-step:hover { translate: 0 -3px; box-shadow: var(--shadow); }
@@ -1366,7 +1341,7 @@ body { overflow-x: clip; }
 .chat-box { display: flex; align-items: center; gap: 6px; flex: none; margin: 0 12px 12px; padding: 4px 4px 4px 16px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface-2); transition: border-color 200ms, box-shadow 200ms; }
 .chat-box:focus-within { border-color: color-mix(in oklab, var(--brand) 55%, var(--line)); box-shadow: 0 0 0 3px color-mix(in oklab, var(--brand) 9%, transparent); }
 .chat-box input, .chat-box input:focus-visible { outline: none; }
-.chat-send { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 999px; color: #fff; background: var(--brand-fill); box-shadow: 0 1px 0 rgb(255 255 255 / 0.25) inset, 0 4px 12px -4px color-mix(in oklab, var(--brand) 60%, transparent); transition: scale 200ms var(--ease-spring), background 200ms, color 200ms, box-shadow 200ms; }
+.chat-send { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 999px; color: var(--brand-ink); background: var(--brand-fill); box-shadow: 0 1px 0 rgb(255 255 255 / 0.25) inset, 0 4px 12px -4px color-mix(in oklab, var(--brand) 60%, transparent); transition: scale 200ms var(--ease-spring), background 200ms, color 200ms, box-shadow 200ms; }
 .chat-send:active { scale: 0.9; }
 .chat-send:disabled { background: color-mix(in oklab, var(--ink) 9%, transparent); color: var(--muted); box-shadow: none; }
 .chat-send.is-stop { background: var(--ink); color: var(--bg); box-shadow: none; }
@@ -1415,7 +1390,7 @@ body { overflow-x: clip; }
 [dir="rtl"] .ls-track-part i { transform-origin: right; }
 .ls-track-meta { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11.5px; color: var(--muted); }
 .ls-controls { display: flex; align-items: center; justify-content: center; gap: clamp(8px, 3vw, 18px); margin-top: 10px; }
-.ls-play { display: grid; place-items: center; width: 68px; height: 68px; flex: none; border-radius: 999px; color: #fff; background: var(--brand-fill); box-shadow: 0 1px 0 rgb(255 255 255 / 0.25) inset, 0 10px 24px -10px color-mix(in oklab, var(--brand) 70%, transparent); transition: scale 220ms var(--ease-spring); }
+.ls-play { display: grid; place-items: center; width: 68px; height: 68px; flex: none; border-radius: 999px; color: var(--brand-ink); background: var(--brand-fill); box-shadow: 0 1px 0 rgb(255 255 255 / 0.25) inset, 0 10px 24px -10px color-mix(in oklab, var(--brand) 70%, transparent); transition: scale 220ms var(--ease-spring); }
 .ls-play:active { scale: 0.93; }
 .ls-play-sm { width: 42px; height: 42px; box-shadow: 0 1px 0 rgb(255 255 255 / 0.25) inset; }
 .ls-wait { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid rgb(255 255 255 / 0.35); border-top-color: #fff; animation: lr-spin 0.9s linear infinite; }
