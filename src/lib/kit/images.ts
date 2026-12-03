@@ -1607,12 +1607,52 @@ export const IMAGE_TOOLS: KitTool[] = [
     const pct = (arr: number[]) => (arr.reduce((a, x) => a + x, 0) / n) * 100;
     return { parts: [{ stats: [["Shadows clipped", `${fmt(pct(H[3].slice(0, 1)), 2)}%`], ["Highlights clipped", `${fmt(pct(H[3].slice(63)), 2)}%`], ["Mean brightness", fmt(H[3].reduce((a, x, i) => a + x * i * 4, 0) / n, 0)]] }, { svg: chart("area", Array.from({ length: 64 }, (_, i) => String(i * 4)), [{ name: "Red", values: H[0] }, { name: "Green", values: H[1] }, { name: "Blue", values: H[2] }, { name: "Brightness", values: H[3] }], "Histogram"), name: "histogram.svg" }] };
   } }),
-  raw({ slug: "image-to-ascii", name: "Image to ASCII Art", desc: "Turn a picture into text art", input: "file", accept: ACCEPT, opts: [nm("w", "Width (characters)", 100, 20, 300), sel("set", "Characters", [["std", "Standard"], ["blocks", "Blocks ░▒▓█"], ["detailed", "Detailed"]]), tog("inv", "Invert (for dark backgrounds)")], run: async ({ files, o }) => {
-    const img = await decode(files[0]), W = +o.w, H = Math.round((W * img.height) / img.width / 2.1), d = pixels(resample(img, W, Math.max(1, H))).data;
-    let chars = { std: "@%#*+=-:. ", blocks: "█▓▒░ ", detailed: "$@B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?-_+~<>i!lI;:,\"^`'. " }[String(o.set) as "std"];
-    if (o.inv) chars = [...chars].reverse().join("");
-    let s = ""; for (let y = 0; y < Math.max(1, H); y++) { for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, a = d[i + 3] / 255, l = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) * a + 255 * (1 - a); s += chars[Math.min(chars.length - 1, Math.floor((l / 256) * chars.length))]; } s += "\n"; }
-    return { text: s, name: "ascii.txt" };
+  raw({ slug: "image-to-ascii", name: "Image to ASCII Art", desc: "Turn a picture into text art, plain or in colour, as text, HTML, SVG or a PNG", keywords: "ascii art text art characters", input: "file", accept: ACCEPT, opts: [
+    nm("w", "Width (characters)", 100, 20, 300),
+    sel("set", "Characters", [["std", "Standard"], ["blocks", "Blocks ░▒▓█"], ["detailed", "Detailed"], ["binary", "0 and 1"], ["own", "My own"]]),
+    { ...tx("chars", "Characters, darkest first", "#Oo:. "), when: { key: "set", is: ["own"] }, help: "Each pixel takes the character for its brightness; the last one is used for white." },
+    tog("inv", "Invert (for dark backgrounds)"),
+    { ...tog("auto", "Stretch the contrast first"), help: "Uses the whole range of characters on flat or hazy pictures." },
+    sel("out", "Save as", [["txt", "Text"], ["html", "Web page (HTML)"], ["svg", "SVG"], ["png", "PNG picture"]]),
+    { ...tog("color", "In colour"), when: { key: "out", is: ["html", "svg", "png"] }, help: "Each character takes the colour of its part of the picture." },
+    { ...nm("fs", "Font size", 12, 4, 72, 1, "px"), when: { key: "out", is: ["html", "svg", "png"] } },
+    { ...col("bg", "Background", "#ffffff"), when: { key: "out", is: ["html", "svg", "png"] } },
+    { ...col("fg", "Text colour", "#111111"), when: { key: "color", is: [false] } },
+  ], run: async ({ files, o }) => {
+    const img = await decode(files[0]), W = Math.max(1, Math.round(+o.w)), H = Math.max(1, Math.round((W * img.height) / img.width / 2.1)), d = pixels(resample(img, W, H)).data;
+    let chars = o.set === "own" ? [...String(o.chars ?? "")].filter((ch) => ch !== "\n" && ch !== "\r") : [...({ std: "@%#*+=-:. ", blocks: "█▓▒░ ", detailed: "$@B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?-_+~<>i!lI;:,\"^`'. ", binary: "10 " }[String(o.set)] ?? "@%#*+=-:. ")];
+    if (chars.length < 2) return { error: "Give at least two characters, darkest first, like #O:. (ending in a space for white)." };
+    if (o.inv) chars = chars.reverse();
+    // Brightness of each cell, over white where see-through, then stretched if asked.
+    const L = new Float32Array(W * H);
+    for (let k = 0; k < W * H; k++) { const i = k * 4, a = d[i + 3] / 255; L[k] = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) * a + 255 * (1 - a); }
+    if (o.auto) { let lo = 255, hi = 0; for (const v of L) { if (v < lo) lo = v; if (v > hi) hi = v; } if (hi - lo > 4) for (let k = 0; k < L.length; k++) L[k] = ((L[k] - lo) * 255) / (hi - lo); }
+    const at = (k: number) => chars[Math.min(chars.length - 1, Math.floor((L[k] / 256) * chars.length))];
+    const rows: string[] = [];
+    for (let y = 0; y < H; y++) { let r = ""; for (let x = 0; x < W; x++) r += at(y * W + x); rows.push(r); }
+    const text = rows.join("\n") + "\n", out = String(o.out || "txt");
+    if (out === "txt") return { text, name: "ascii.txt" };
+    const hex = (k: number) => "#" + [0, 1, 2].map((c) => d[k * 4 + c].toString(16).padStart(2, "0")).join("");
+    const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const fs = num(o.fs, 12), bg = String(o.bg || "#ffffff"), fg = String(o.fg || "#111111"), mono = "ui-monospace, Menlo, Consolas, 'DejaVu Sans Mono', monospace";
+    // Runs of one colour share a span, so a big picture stays a reasonable size.
+    const coloured = (y: number, wrap: (t: string, c: string) => string) => { let r = "", run = "", c0 = ""; for (let x = 0; x < W; x++) { const k = y * W + x, c = hex(k); if (c !== c0 && run) { r += wrap(run, c0); run = ""; } c0 = c; run += at(k); } return r + (run ? wrap(run, c0) : ""); };
+    let part: Out;
+    if (out === "html") {
+      const body = o.color ? rows.map((_, y) => coloured(y, (t, c) => `<span style="color:${c}">${esc(t)}</span>`)).join("\n") : esc(text);
+      part = { html: `<!doctype html><html><head><meta charset="utf-8"><title>ASCII art</title><style>body{margin:0;background:${bg}}pre{margin:0;padding:16px;font:${fs}px/1.15 ${mono};color:${fg};white-space:pre}</style></head><body><pre>${body}</pre></body></html>\n`, name: "ascii.html" };
+    } else if (out === "svg") {
+      const cw = fs * 0.6, lh = fs * 1.15, pad = 8;
+      const lines = rows.map((r, y) => `<text x="${pad}" y="${(pad + fs + y * lh).toFixed(2)}" textLength="${(W * cw).toFixed(2)}" lengthAdjust="spacingAndGlyphs">${o.color ? coloured(y, (t, c) => `<tspan fill="${c}">${esc(t)}</tspan>`) : esc(r)}</text>`).join("");
+      part = { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(W * cw + 2 * pad)}" height="${Math.ceil(H * lh + 2 * pad)}"><rect width="100%" height="100%" fill="${bg}"/><g font-family="${mono.replace(/'/g, "")}" font-size="${fs}" fill="${fg}" xml:space="preserve">${lines}</g></svg>`, name: "ascii.svg" };
+    } else {
+      const m = canvas(1, 1), g0 = ctx(m); g0.font = `${fs}px ${mono}`;
+      const cw = g0.measureText("M").width, lh = Math.round(fs * 1.15), pad = 8, c = canvas(Math.ceil(W * cw + 2 * pad), H * lh + 2 * pad), g = ctx(c);
+      g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); g.font = `${fs}px ${mono}`; g.textBaseline = "top"; g.fillStyle = fg;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = y * W + x, ch = at(k); if (ch === " ") continue; if (o.color) g.fillStyle = hex(k); g.fillText(ch, pad + x * cw, pad + y * lh); }
+      part = { image: await encode(c, "png"), name: "ascii.png", note: `${W} × ${H} characters · ${c.width} × ${c.height} px` };
+    }
+    return { parts: [part, { text, name: "ascii.txt" }] };
   } }),
   // ---- More effects
   im({ slug: "edge-detection", name: "Edge Detection", desc: "Outline the edges in a photo (Sobel), as white on black or ink on paper", keywords: "outline sobel line art", opts: [sel("style", "Style", [["dark", "White lines on black"], ["light", "Dark lines on white"], ["color", "Coloured edges"]]), rg("k", "Strength", 1.5, 0.5, 5, 0.1), rg("t", "Ignore faint edges", 10, 0, 120)], fn: (img, o) => withPixels(img, (d, w, h) => {

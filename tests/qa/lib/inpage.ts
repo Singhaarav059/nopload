@@ -242,7 +242,9 @@ async function blobs(slug: string, spec: Spec) {
   const ms = Math.round(performance.now() - t0);
   const o = out as Record<string, unknown>;
   if (typeof o.error === "string") return { error: o.error, ms };
-  const flat = (x: Record<string, unknown>): { name: string; blob: Blob }[] => Array.isArray(x.parts) ? (x.parts as Record<string, unknown>[]).flatMap(flat) : Array.isArray(x.files) ? (x.files as { name: string; blob: Blob }[]) : (["video", "audio", "image", "pdf"] as const).filter((k) => x[k] instanceof Blob).map((k) => ({ name: String(x.name ?? k), blob: x[k] as Blob }));
+  const flat = (x: Record<string, unknown>): { name: string; blob: Blob }[] => Array.isArray(x.parts) ? (x.parts as Record<string, unknown>[]).flatMap(flat) : Array.isArray(x.files) ? (x.files as { name: string; blob: Blob }[]) : [...(["video", "audio", "image", "pdf"] as const).filter((k) => x[k] instanceof Blob).map((k) => ({ name: String(x.name ?? k), blob: x[k] as Blob })),
+    // An HTML page or an SVG with a file name is a download too.
+    ...(["html", "svg"] as const).filter((k) => typeof x[k] === "string" && typeof x.name === "string").map((k) => ({ name: String(x.name), blob: new Blob([x[k] as string], { type: k === "html" ? "text/html" : "image/svg+xml" }) }))];
   const list = flat(o);
   const b64 = async (b: Blob) => { const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
   const parts = Array.isArray(o.parts) ? (o.parts as Record<string, unknown>[]) : [o];
