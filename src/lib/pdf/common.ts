@@ -82,10 +82,12 @@ export const closePdf = (doc: PDFDocumentProxy) => doc.loadingTask.destroy();
 // read in. `withoutText` leaves out the text-drawing operators: what's left is
 // the page's pictures and vector art. A page too big for renderLimits is drawn
 // at the largest scale that fits (fitScale says which). `signal` stops the drawing.
-export async function renderPage(page: PDFPageProxy, scale: number, background = "#ffffff", o: { rotation?: number; withoutText?: boolean; signal?: AbortSignal } = {}) {
-  const { rotation, withoutText = false, signal } = o;
+// `pixels` lowers the canvas budget for callers that need less than the
+// maximum; the scale actually drawn at is canvas.width / the page's width.
+export async function renderPage(page: PDFPageProxy, scale: number, background = "#ffffff", o: { rotation?: number; withoutText?: boolean; signal?: AbortSignal; pixels?: number } = {}) {
+  const { rotation, withoutText = false, signal, pixels } = o;
   signal?.throwIfAborted();
-  const viewport = page.getViewport({ scale: fitScale(page, scale, rotation), rotation });
+  const viewport = page.getViewport({ scale: fitScale(page, scale, rotation, pixels), rotation });
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(viewport.width));
   canvas.height = Math.max(1, Math.round(viewport.height));
