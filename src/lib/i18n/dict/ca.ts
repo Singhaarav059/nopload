@@ -1097,6 +1097,7 @@ const d: { [K in DictKey]?: string } = {
   "res.ocrNone": "No s’ha reconegut cap text. Revisa la llengua del document i prova amb una resolució més alta.",
   "res.ocrUsed": "Les pàgines escanejades s’han llegit amb OCR. Comprova els noms i les xifres amb l’original.",
   "res.ocrSkipped": "L’OCR no s’ha pogut iniciar, així que les pàgines escanejades s’han convertit sense el text. Si no tens connexió, torna-ho a provar quan en tinguis.",
+  "res.officeTruncated": "Un full supera les {n} pàgines, així que el PDF s'atura aquí. Divideix el full o tria alta fidelitat per obtenir-lo sencer.",
   "res.ocrDoubtful": "Algunes pàgines eren difícils de llegir, així que només s’hi han afegit les paraules reconegudes amb seguretat. Un escaneig més net o una resolució més alta hi pot ajudar.",
   "res.unrestricted": "L’original tenia restriccions definides per l’autor, com ara no permetre imprimir o copiar. El fitxer nou no les conserva.",
   "res.continue": "Continua amb",

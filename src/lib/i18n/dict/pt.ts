@@ -1097,6 +1097,7 @@ const d: { [K in DictKey]?: string } = {
   "res.ocrNone": "Nenhum texto foi reconhecido. Confira o idioma do documento e tente uma resolução maior.",
   "res.ocrUsed": "As páginas digitalizadas foram lidas com OCR. Confira nomes e números com o original.",
   "res.ocrSkipped": "O OCR não conseguiu iniciar, então as páginas digitalizadas foram convertidas sem o texto. Se você estiver offline, tente de novo quando estiver online.",
+  "res.officeTruncated": "Uma folha ultrapassou {n} páginas, por isso o PDF termina aí. Divida a folha ou escolha alta fidelidade para a obter completa.",
   "res.ocrDoubtful": "Algumas páginas estavam difíceis de ler, por isso só foram adicionadas as palavras reconhecidas com segurança. Uma digitalização mais nítida ou uma resolução maior pode ajudar.",
   "res.unrestricted": "O original tinha restrições definidas pelo autor, como não permitir imprimir ou copiar. O novo arquivo não as mantém.",
   "res.continue": "Continuar com",

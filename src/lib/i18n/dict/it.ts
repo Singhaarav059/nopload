@@ -1097,6 +1097,7 @@ const d: { [K in DictKey]?: string } = {
   "res.ocrNone": "Non è stato riconosciuto alcun testo. Controlla la lingua del documento e prova una risoluzione più alta.",
   "res.ocrUsed": "Le pagine scansionate sono state lette con l’OCR. Controlla nomi e numeri rispetto all’originale.",
   "res.ocrSkipped": "L’OCR non è riuscito ad avviarsi, quindi le pagine scansionate sono state convertite senza il loro testo. Se sei offline, riprova quando sarai online.",
+  "res.officeTruncated": "Un foglio supera le {n} pagine, quindi il PDF si ferma lì. Dividi il foglio o scegli alta fedeltà per ottenerlo tutto.",
   "res.ocrDoubtful": "Alcune pagine erano difficili da leggere, quindi sono state aggiunte solo le parole riconosciute con sicurezza. Una scansione più pulita o una risoluzione più alta può aiutare.",
   "res.unrestricted": "L’originale aveva restrizioni impostate dal suo autore, come il divieto di stampa o di copia. Il nuovo file non le mantiene.",
   "res.continue": "Continua con",

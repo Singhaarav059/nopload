@@ -1097,6 +1097,7 @@ const d: { [K in DictKey]?: string } = {
   "res.ocrNone": "Er is geen tekst herkend. Controleer de taal van het document en probeer een hogere resolutie.",
   "res.ocrUsed": "Gescande pagina’s zijn gelezen met OCR. Controleer namen en getallen met het origineel.",
   "res.ocrSkipped": "OCR kon niet starten, dus gescande pagina’s zijn zonder hun tekst geconverteerd. Ben je offline, probeer het dan opnieuw zodra je weer online bent.",
+  "res.officeTruncated": "Een blad is langer dan {n} pagina's, dus de pdf stopt daar. Splits het blad of kies hoge getrouwheid om alles te krijgen.",
   "res.ocrDoubtful": "Sommige pagina’s waren moeilijk leesbaar, dus alleen woorden die met zekerheid zijn herkend, zijn toegevoegd. Een schonere scan of een hogere resolutie kan helpen.",
   "res.unrestricted": "Het origineel had beperkingen die de maker had ingesteld, zoals niet afdrukken of kopiëren. Het nieuwe bestand neemt die niet over.",
   "res.continue": "Verder met",

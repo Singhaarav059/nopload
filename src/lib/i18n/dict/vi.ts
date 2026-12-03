@@ -1097,6 +1097,7 @@ const d: { [K in DictKey]?: string } = {
   "res.ocrNone": "Không nhận dạng được chữ nào. Hãy kiểm tra ngôn ngữ tài liệu và thử độ phân giải cao hơn.",
   "res.ocrUsed": "Các trang scan đã được đọc bằng OCR. Hãy đối chiếu tên và số liệu với bản gốc.",
   "res.ocrSkipped": "Không thể khởi động OCR, nên các trang scan đã được chuyển đổi mà không có chữ. Nếu bạn đang ngoại tuyến, hãy thử lại khi có mạng.",
+  "res.officeTruncated": "Một trang tính dài quá {n} trang nên PDF dừng ở đó. Hãy chia nhỏ trang tính hoặc chọn độ trung thực cao để có toàn bộ.",
   "res.ocrDoubtful": "Một số trang khó đọc nên chỉ những từ được nhận dạng chắc chắn mới được thêm vào. Bản quét rõ hơn hoặc độ phân giải cao hơn có thể giúp ích.",
   "res.unrestricted": "Bản gốc có các hạn chế do tác giả đặt, như cấm in hoặc sao chép. Tệp mới không giữ lại các hạn chế đó.",
   "res.continue": "Tiếp tục với",

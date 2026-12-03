@@ -1564,6 +1564,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.noRestriction": "如果不设打开密码，请至少关闭一项权限，否则文件完全没有受到保护。",
   "res.ocrUsed": "扫描页已用 OCR 识别。请对照原件核对姓名和数字。",
   "res.ocrSkipped": "OCR 无法启动，因此扫描页在转换时不含文字。如果你处于离线状态，请联网后重试。",
+  "res.officeTruncated": "有一个工作表超过 {n} 页，因此 PDF 到此为止。请拆分该工作表或选择高保真，以获得全部内容。",
   "res.unrestricted": "原文件带有作者设置的限制，例如禁止打印或复制。新文件不会保留这些限制。",
   "feat.f3b": "OCR 可用 123 种语言（包括中文、阿拉伯文和印地文）添加隐藏文字层，页面混有多种语言时可同时识别。",
   "lic.lgpl": "libheif 和 libde265 用于在不支持 HEIC 的浏览器中打开 HEIC 照片，按 GNU 宽通用公共许可证 3.0 发布。它们作为独立文件运行（heif/libheif.js 和 heif/libheif.wasm），只在需要打开 HEIC 照片时加载，你可以用自己构建的版本替换它们。其源代码可通过上方链接免费获取。",

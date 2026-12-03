@@ -1097,6 +1097,7 @@ const d: { [K in DictKey]?: string } = {
   "res.ocrNone": "Ingen text kändes igen. Kontrollera dokumentets språk och prova en högre upplösning.",
   "res.ocrUsed": "Skannade sidor lästes med OCR. Kontrollera namn och siffror mot originalet.",
   "res.ocrSkipped": "OCR kunde inte starta, så skannade sidor konverterades utan sin text. Om du är offline kan du försöka igen när du är online.",
+  "res.officeTruncated": "Ett blad blev längre än {n} sidor, så PDF:en slutar där. Dela upp bladet eller välj hög precision för att få med allt.",
   "res.ocrDoubtful": "Vissa sidor var svåra att läsa, så bara ord som kändes igen säkert lades till. En renare skanning eller högre upplösning kan hjälpa.",
   "res.unrestricted": "Originalet hade begränsningar som upphovspersonen satt, till exempel ingen utskrift eller kopiering. Den nya filen tar inte med dem.",
   "res.continue": "Fortsätt med",

@@ -1097,6 +1097,7 @@ const d: { [K in DictKey]?: string } = {
   "res.ocrNone": "Hakuna maandishi yaliyotambuliwa. Kagua lugha ya hati na ujaribu ubora wa juu zaidi.",
   "res.ocrUsed": "Kurasa zilizochanganuliwa zimesomwa kwa OCR. Hakiki majina na namba dhidi ya asili.",
   "res.ocrSkipped": "OCR haikuweza kuanza, kwa hiyo kurasa zilizochanganuliwa zimebadilishwa bila maandishi yake. Kama uko nje ya mtandao, jaribu tena utakapokuwa mtandaoni.",
+  "res.officeTruncated": "Laha moja limezidi kurasa {n}, kwa hivyo PDF inaishia hapo. Gawanya laha, au chagua uaminifu wa juu, ili kupata yote.",
   "res.ocrDoubtful": "Baadhi ya kurasa zilikuwa ngumu kusoma, kwa hivyo maneno yaliyotambuliwa kwa uhakika pekee ndiyo yaliyoongezwa. Skani safi zaidi au ubora wa juu zaidi unaweza kusaidia.",
   "res.unrestricted": "Hati asili ilikuwa na vizuizi vilivyowekwa na mwandishi wake, kama kutoruhusu kuchapisha au kunakili. Faili mpya haivibebi.",
   "res.continue": "Endelea na",

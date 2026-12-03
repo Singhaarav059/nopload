@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 56, Kept 2, Left 11, Not added (no new dependencies in this change) 4, Partly 8, — 56; C Already open 1, Done 138, Done for files 1, Left 1, Not added (no new dependencies in this change) 13, Partly 45, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 57, Kept 2, Left 9, Not added (no new dependencies in this change) 4, Partly 9, — 56; C Already open 1, Done 138, Done for files 1, Left 1, Not added (no new dependencies in this change) 13, Partly 45, — 115.
 
 ## What changed for every tool
 
@@ -245,10 +245,10 @@ thumbnails) does **not** go through `fitScale`.
 | Office route | src/lib/office/route.ts:32 | "Automatic" never uses LibreOffice on phones, Safari/iOS or devices reporting <4 GB, so it uses the lighter renderer. | LibreOffice needs about 1 GB and a 79 MB download; it does not start in WebKit. | KEEP | Genuine platform/memory limit. "High" fidelity still lets users try on capable non-WebKit devices. | — |
 | LibreOffice | src/lib/office/libreoffice.ts:50 | A conversion is abandoned after 120 s + 60 s per MB. | Hang detection. | KEEP | Generous. Crash protection. | — |
 | LibreOffice | src/lib/office/libreoffice.ts:7-10 | First use downloads about 79 MB (consent asked once). | Size of LibreOffice wasm. | KEEP | Inherent. | — |
-| Light renderer (Excel/CSV) | src/lib/office/topdf.ts:494-495 | Spreadsheets always print on **A4** with a 28 pt margin, shrunk to fit the width; Letter users get A4. | Fixed constants. | RELAX | Pass `pageSize`/`margin` through `officePdf(…, o)` (print.ts already has `PrintOptions.pageSize`); default to Letter for `en-US` / `en-CA` locales. | Left: LibreOffice (the default) follows each file's page setup |
+| Light renderer (Excel/CSV) | src/lib/office/topdf.ts:494-495 | Spreadsheets always print on **A4** with a 28 pt margin, shrunk to fit the width; Letter users get A4. | Fixed constants. | RELAX | Pass `pageSize`/`margin` through `officePdf(…, o)` (print.ts already has `PrintOptions.pageSize`); default to Letter for `en-US` / `en-CA` locales. | Partly: Letter where it is the usual paper (US, Canada, Mexico, the Philippines and much of Latin America, from the browser's language), A4 elsewhere; LibreOffice (the default) follows each file's page setup; no paper option, as High fidelity ignores one |
 | Light renderer (Excel/CSV) | src/lib/office/html.ts:71 | CSV column widths are clamped to 48–320 px, so long text columns wrap. | Readable layout. | KEEP | Cosmetic and sensible. | — |
 | Light renderer (Excel/CSV) | src/lib/office/html.ts:163 | Always "fit all columns to page width" (zoom ≤1); there is no "actual size". | Avoids cut-off columns. | RELAX | Add `fitWidth` toggle; when off, set `zoom=1` and let `slice()` paginate horizontally too. | Left: light renderer layout option |
-| Light renderer | src/lib/office/topdf.ts:538 | A single sheet/section is cut off after 2000 pages. | Runaway-loop guard. | RELAX | Raise to 20,000, or add a `truncated` note when it hits the limit. | Left: memory; LibreOffice is the default |
+| Light renderer | src/lib/office/topdf.ts:538 | A single sheet/section is cut off after 2000 pages. | Runaway-loop guard. | RELAX | Raise to 20,000, or add a `truncated` note when it hits the limit. | Done: 5,000 pages a sheet, and a note (res.officeTruncated) says when a sheet was cut off and how to get all of it |
 | Light renderer | src/lib/office/topdf.ts:219 | Non-PNG/JPEG images (GIF/WebP/SVG/BMP) are rasterised at ≤2× and ≤2400 px. | Canvas conversion for pdf-lib. | KEEP | Good enough for documents. | — |
 | Light renderer / HTML | src/lib/office/html.ts (`blockRemote`) | Remote images, fonts and CSS in HTML/zip input are blocked. | Privacy (CSP `connect-src 'self'`). | KEEP | Privacy by design. A zip upload carries local assets. | — |
 | HTML → PDF (static) | src/lib/office/html.ts:614-627 | Paper A4/Letter/A3/A5 only; margin is a preset. | Fixed table. | RELAX | WIP adds Legal, custom `WxHmm` and an mm margin. Wire tools.ts:596. | Done: Legal, custom mm, Custom… margin |

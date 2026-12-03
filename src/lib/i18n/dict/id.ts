@@ -1097,6 +1097,7 @@ const d: { [K in DictKey]?: string } = {
   "res.ocrNone": "Tidak ada teks yang dikenali. Periksa bahasa dokumen dan coba resolusi lebih tinggi.",
   "res.ocrUsed": "Halaman hasil pindai dibaca dengan OCR. Periksa nama dan angka dengan dokumen aslinya.",
   "res.ocrSkipped": "OCR tidak bisa dimulai, jadi halaman hasil pindai dikonversi tanpa teksnya. Jika Anda sedang offline, coba lagi setelah online.",
+  "res.officeTruncated": "Satu lembar melebihi {n} halaman, jadi PDF berhenti di sana. Pisahkan lembar itu, atau pilih fidelitas tinggi, untuk mendapatkan semuanya.",
   "res.ocrDoubtful": "Beberapa halaman sulit dibaca, jadi hanya kata yang dikenali dengan yakin yang ditambahkan. Pindaian yang lebih bersih atau resolusi lebih tinggi bisa membantu.",
   "res.unrestricted": "Dokumen asli memiliki batasan yang ditetapkan pembuatnya, seperti larangan mencetak atau menyalin. File baru tidak membawa batasan tersebut.",
   "res.continue": "Lanjutkan dengan",

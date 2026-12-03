@@ -1097,6 +1097,7 @@ const d: { [K in DictKey]?: string } = {
   "res.ocrNone": "Hiç metin tanınmadı. Belgenin dilini kontrol edin ve daha yüksek bir çözünürlük deneyin.",
   "res.ocrUsed": "Taranmış sayfalar OCR ile okundu. Adları ve sayıları asıl belgeyle karşılaştırın.",
   "res.ocrSkipped": "OCR başlatılamadı, bu yüzden taranmış sayfalar metinleri olmadan dönüştürüldü. Çevrimdışıysanız çevrimiçi olduğunuzda yeniden deneyin.",
+  "res.officeTruncated": "Bir sayfa {n} sayfayı aştığı için PDF orada bitiyor. Tamamını almak için sayfayı bölün veya yüksek doğruluğu seçin.",
   "res.ocrDoubtful": "Bazı sayfaların okunması zordu, bu yüzden yalnızca güvenle tanınan sözcükler eklendi. Daha temiz bir tarama veya daha yüksek bir çözünürlük yardımcı olabilir.",
   "res.unrestricted": "Asıl belgede yazarının koyduğu kısıtlamalar vardı, örneğin yazdırma ya da kopyalama yasağı. Yeni dosya bunları taşımaz.",
   "res.continue": "Şununla devam et",

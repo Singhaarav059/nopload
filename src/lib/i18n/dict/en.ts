@@ -1949,6 +1949,7 @@ const en = {
   "res.skipped": "Left out because they couldn't be processed: {list}.",
   "res.skippedPage": "{file}, page {n}",
   "res.ocrSkipped": "OCR couldn't start, so scanned pages were converted without their text. If you are offline, try again once you are online.",
+  "res.officeTruncated": "A sheet ran past {n} pages, so the PDF stops there. Split the sheet, or choose High fidelity, to get all of it.",
   "res.ocrDoubtful": "Some pages were hard to read, so only the words read with confidence were added. A cleaner scan or a higher resolution may help.",
   "res.unrestricted": "The original had restrictions set by its author, such as no printing or copying. The new file doesn't carry them over.",
   "res.continue": "Continue with",

@@ -164,6 +164,7 @@ export function Results({ tool, outputs, onReset }: { tool: Tool; outputs: Outpu
       {first?.note === "ocrDoubtful" && <p className="mt-2 text-[15px] text-muted">{t("res.ocrDoubtful")}</p>}
       {first?.note === "ocrUsed" && <p className="mt-2 text-[15px] text-muted">{t("res.ocrUsed")}</p>}
       {first?.note === "ocrSkipped" && <p className="mt-2 text-[15px] text-muted">{t("res.ocrSkipped")}</p>}
+      {outputs.some((o) => o.note === "officeTruncated") && <p className="mt-2 text-[15px] text-muted">{t("res.officeTruncated", { n: "5,000" })}</p>}
       {lowerDpi.length > 0 && <p className="mt-2 text-[15px] text-muted">{t("res.lowerDpi", { dpi: Math.min(...lowerDpi) })}</p>}
       {skipped.length > 0 && (
         <p className="mt-2 text-[15px] text-muted">

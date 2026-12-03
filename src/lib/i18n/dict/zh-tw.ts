@@ -1564,6 +1564,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.noRestriction": "如果不設開啟密碼，請至少關閉一項權限，否則檔案完全沒有受到保護。",
   "res.ocrUsed": "掃描頁面已用 OCR 辨識。請對照原件核對姓名和數字。",
   "res.ocrSkipped": "OCR 無法啟動，因此掃描頁面轉換時不含文字。如果你目前離線，請在連上網路後再試一次。",
+  "res.officeTruncated": "有一個工作表超過 {n} 頁，因此 PDF 到此為止。請拆分該工作表或選擇高保真，以取得全部內容。",
   "res.unrestricted": "原始檔案帶有作者設定的限制，例如禁止列印或複製。新檔案不會保留這些限制。",
   "feat.f3b": "OCR 能以 123 種語言（包括中文、阿拉伯文和印地文）加上隱藏文字層，頁面混合多種語言時可同時辨識。",
   "lic.lgpl": "libheif 和 libde265 用於在不支援 HEIC 的瀏覽器中開啟 HEIC 照片，依 GNU 較寬鬆通用公共授權條款 3.0 發布。它們以獨立檔案執行（heif/libheif.js 和 heif/libheif.wasm），只在需要開啟 HEIC 照片時載入，你可以用自己建置的版本替換它們。其原始碼可透過上方連結免費取得。",

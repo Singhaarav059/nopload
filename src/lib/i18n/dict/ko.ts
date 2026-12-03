@@ -1564,6 +1564,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.noRestriction": "여는 비밀번호가 없다면 권한을 하나 이상 꺼야 합니다. 그렇지 않으면 파일이 전혀 보호되지 않습니다.",
   "res.ocrUsed": "스캔한 페이지를 OCR로 읽었습니다. 이름과 숫자는 원본과 대조해 확인하세요.",
   "res.ocrSkipped": "OCR을 시작하지 못해 스캔한 페이지는 텍스트 없이 변환했습니다. 오프라인이라면 온라인이 된 뒤 다시 시도하세요.",
+  "res.officeTruncated": "시트가 {n}페이지를 넘어 PDF가 그 지점에서 끝납니다. 전체를 받으려면 시트를 나누거나 높은 충실도를 선택하세요.",
   "res.unrestricted": "원본에는 인쇄 금지, 복사 금지 같은 작성자의 제한이 있었습니다. 새 파일에는 그 제한이 이어지지 않습니다.",
   "feat.f3b": "OCR은 중국어, 아랍어, 힌디어를 포함한 123개 언어로 보이지 않는 텍스트 레이어를 더하며, 여러 언어가 섞인 페이지에서는 여러 언어를 함께 씁니다.",
   "lic.lgpl": "HEIC를 열지 못하는 브라우저에서 HEIC 사진을 여는 libheif와 libde265는 GNU Lesser General Public License 3.0으로 배포됩니다. 별도 파일(heif/libheif.js와 heif/libheif.wasm)로 실행되어 HEIC 사진이 필요할 때만 불러오며, 직접 빌드한 것으로 바꿀 수 있습니다. 소스 코드는 위 링크에서 무료로 받을 수 있습니다.",

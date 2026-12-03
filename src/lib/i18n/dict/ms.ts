@@ -1097,6 +1097,7 @@ const d: { [K in DictKey]?: string } = {
   "res.ocrNone": "Tiada teks dikenal pasti. Semak bahasa dokumen dan cuba resolusi lebih tinggi.",
   "res.ocrUsed": "Halaman imbasan dibaca dengan OCR. Semak nama dan nombor dengan dokumen asal.",
   "res.ocrSkipped": "OCR tidak dapat dimulakan, jadi halaman imbasan ditukar tanpa teksnya. Jika anda di luar talian, cuba lagi apabila anda dalam talian.",
+  "res.officeTruncated": "Satu helaian melebihi {n} halaman, jadi PDF berhenti di situ. Pisahkan helaian itu, atau pilih kesetiaan tinggi, untuk mendapatkan semuanya.",
   "res.ocrDoubtful": "Sesetengah halaman sukar dibaca, jadi hanya perkataan yang dikenal pasti dengan yakin telah ditambah. Imbasan yang lebih jelas atau resolusi lebih tinggi mungkin membantu.",
   "res.unrestricted": "Dokumen asal mempunyai sekatan yang ditetapkan oleh pengarangnya, seperti larangan mencetak atau menyalin. Fail baharu tidak membawa sekatan itu.",
   "res.continue": "Teruskan dengan",

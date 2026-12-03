@@ -13,8 +13,9 @@ export async function printable(file: File, o: PrintOptions): Promise<Output> {
   if (["docx", "pptx", "xlsx", "csv"].includes(ext)) {
     try {
       const { officePdf } = await import("./topdf");
-      const pdf = await officePdf(data, ext, o, baseName(file.name));
-      return { name: `${baseName(file.name)}.pdf`, blob: new Blob([pdf as Uint8Array<ArrayBuffer>], { type: "application/pdf" }) };
+      const info: { truncated?: boolean } = {};
+      const pdf = await officePdf(data, ext, o, baseName(file.name), info);
+      return { name: `${baseName(file.name)}.pdf`, blob: new Blob([pdf as Uint8Array<ArrayBuffer>], { type: "application/pdf" }), note: info.truncated ? "officeTruncated" : undefined };
     } catch (e) {
       console.warn("Drawing the PDF failed; printing instead.", e);
     }
