@@ -175,7 +175,8 @@ await suite(async ({ browser, test }) => {
     await page.locator("#opt-alg").selectOption("ES256");
     await page.getByText("BEGIN PUBLIC KEY", { exact: false }).first().waitFor({ timeout: 15000 });
     const ok = await page.evaluate(async () => {
-      const text = document.querySelector("main")?.innerText ?? "";
+      // The token and the keys are shown in read-only boxes as well as text.
+      const text = [document.querySelector("main")?.innerText ?? "", ...[...document.querySelectorAll("main textarea, main input")].map((e) => e.value)].join("\n");
       const token = text.match(/eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+/)?.[0];
       const pem = text.match(/-----BEGIN PUBLIC KEY-----[\s\S]+?-----END PUBLIC KEY-----/)?.[0];
       if (!token || !pem) return `token ${!!token}, key ${!!pem}`;
@@ -192,7 +193,7 @@ await suite(async ({ browser, test }) => {
   await test("JPG to PDF: Fill the page covers the whole area inside the margins", async () => {
     await open(page, "/en/jpg-to-pdf");
     await pick(page, ["images/orient-1.jpg"]);
-    await page.getByLabel("Picture on the page", { exact: true }).selectOption({ label: "Fill the page (edges cut off)" });
+    await page.getByRole("radio", { name: "Fill the page (edges cut off)" }).check();
     const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.locator("main aside.card button.btn-primary").first().click()]);
     const doc = await PDFDocument.load(readFileSync(await dl.path()));
     const c = doc.getPage(0).node.Contents();
@@ -209,10 +210,12 @@ await suite(async ({ browser, test }) => {
     await page.locator("#opt-shape").selectOption("ellipse");
     await page.locator("#opt-at").selectOption("top left");
     await page.locator("#opt-more").fill("#ffd166 70%\noklch(0.7 0.2 30) 90%");
+    await page.getByRole("button", { name: "Generate", exact: true }).click();
     await page.getByText("radial-gradient(ellipse at top left", { exact: false }).first().waitFor({ timeout: 10000 });
     await page.getByText("oklch(0.7 0.2 30) 90%", { exact: false }).first().waitFor({ timeout: 10000 });
     // Anything but a colour and a position is refused, so nothing else reaches the style.
     await page.locator("#opt-more").fill("red; background:url(x)");
+    await page.getByRole("button", { name: "Generate", exact: true }).click();
     await page.getByText("isn't a colour with an optional position", { exact: false }).first().waitFor({ timeout: 10000 });
     return "ellipse at top left, 4 stops; a bad line refused";
   });
