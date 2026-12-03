@@ -25,6 +25,8 @@ const d: { [K in DictKey]?: string } = {
   "nav.skip": "본문으로 건너뛰기",
   "home.title": "필요한 모든 PDF 도구를 한곳에서",
   "home.subtitle": "PDF를 합치고, 나누고, 압축하고, 변환하고, 서명하고, 편집하세요. 대부분의 도구가 브라우저 안에서만 동작하므로 파일이 기기를 떠나지 않습니다.",
+  "home.allTitle": "파일에 필요한 모든 도구를 한곳에",
+  "home.allSubtitle": "PDF, 이미지, 텍스트, 데이터, 코드, 미디어까지 {n}개의 도구가 브라우저 안에서 실행되므로 파일이 기기 밖으로 나가지 않습니다.",
   "home.filterAll": "전체",
   "home.privateBadge": "기기에서 처리",
   "home.aiBadge": "AI는 저희 서버에서",

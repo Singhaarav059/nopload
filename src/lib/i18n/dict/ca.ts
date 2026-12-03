@@ -25,6 +25,8 @@ const d: { [K in DictKey]?: string } = {
   "nav.skip": "Vés al contingut",
   "home.title": "Totes les eines PDF que necessites, en un sol lloc",
   "home.subtitle": "Uneix, divideix, comprimeix, converteix, signa i edita PDF. La majoria d’eines funcionen del tot al navegador, de manera que els fitxers mai no surten del teu dispositiu.",
+  "home.allTitle": "Totes les eines per als teus fitxers, en un sol lloc",
+  "home.allSubtitle": "PDF, imatges, text, dades, codi i multimèdia: {n} eines que funcionen al navegador, de manera que els fitxers no surten mai del dispositiu.",
   "home.filterAll": "Totes",
   "home.privateBadge": "Funciona al teu dispositiu",
   "home.aiBadge": "IA al nostre servidor",

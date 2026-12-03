@@ -25,6 +25,8 @@ const d: { [K in DictKey]?: string } = {
   "nav.skip": "本文へ移動",
   "home.title": "必要な PDF ツールが、ひとつの場所に",
   "home.subtitle": "PDF の結合、分割、圧縮、変換、署名、編集。ほとんどのツールはブラウザ内だけで動くので、ファイルが端末の外に出ることはありません。",
+  "home.allTitle": "ファイルのためのツールが、ひとつの場所に",
+  "home.allSubtitle": "PDF、画像、テキスト、データ、コード、メディア。{n} 個のツールがブラウザ内で動くので、ファイルが端末の外に出ることはありません。",
   "home.filterAll": "すべて",
   "home.privateBadge": "端末上で処理",
   "home.aiBadge": "AI は当サイトのサーバーで",

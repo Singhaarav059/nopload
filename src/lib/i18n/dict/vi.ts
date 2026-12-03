@@ -25,6 +25,8 @@ const d: { [K in DictKey]?: string } = {
   "nav.skip": "Chuyển đến nội dung",
   "home.title": "Mọi công cụ PDF bạn cần, ở cùng một nơi",
   "home.subtitle": "Gộp, tách, nén, chuyển đổi, ký và chỉnh sửa PDF. Hầu hết công cụ chạy hoàn toàn trong trình duyệt, nên tệp của bạn không bao giờ rời khỏi thiết bị.",
+  "home.allTitle": "Mọi công cụ cho tệp của bạn, ở cùng một nơi",
+  "home.allSubtitle": "PDF, hình ảnh, văn bản, dữ liệu, mã và đa phương tiện: {n} công cụ chạy ngay trong trình duyệt, nên tệp của bạn không bao giờ rời khỏi thiết bị.",
   "home.filterAll": "Tất cả",
   "home.privateBadge": "Chạy trên thiết bị của bạn",
   "home.aiBadge": "AI trên máy chủ của chúng tôi",

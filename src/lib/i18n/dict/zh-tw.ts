@@ -25,6 +25,8 @@ const d: { [K in DictKey]?: string } = {
   "nav.skip": "跳到主要內容",
   "home.title": "你需要的 PDF 工具，全都在這裡",
   "home.subtitle": "合併、分割、壓縮、轉換、簽署及編輯 PDF。大多數工具完全在瀏覽器中執行，檔案不會離開你的裝置。",
+  "home.allTitle": "處理檔案的所有工具，盡在一處",
+  "home.allSubtitle": "PDF、圖片、文字、資料、程式碼和媒體：{n} 個工具都在瀏覽器中執行，檔案不會離開你的裝置。",
   "home.filterAll": "全部",
   "home.privateBadge": "在你的裝置上處理",
   "home.aiBadge": "AI 在我們的伺服器上執行",

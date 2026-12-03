@@ -25,6 +25,8 @@ const d: { [K in DictKey]?: string } = {
   "nav.skip": "Hoppa till innehållet",
   "home.title": "Alla PDF-verktyg du behöver, på ett ställe",
   "home.subtitle": "Slå ihop, dela, komprimera, konvertera, signera och redigera PDF-filer. De flesta verktygen körs helt i webbläsaren, så dina filer lämnar aldrig din enhet.",
+  "home.allTitle": "Alla verktyg för dina filer, på ett ställe",
+  "home.allSubtitle": "PDF, bilder, text, data, kod och media: {n} verktyg som körs i webbläsaren, så dina filer lämnar aldrig enheten.",
   "home.filterAll": "Alla",
   "home.privateBadge": "Körs på din enhet",
   "home.aiBadge": "AI på vår server",

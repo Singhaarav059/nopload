@@ -25,6 +25,8 @@ const d: { [K in DictKey]?: string } = {
   "nav.skip": "Ruka hadi maudhui",
   "home.title": "Kila zana ya PDF unayohitaji, mahali pamoja",
   "home.subtitle": "Unganisha, gawanya, punguza ukubwa, badilisha, tia sahihi na hariri PDF. Zana nyingi hufanya kazi ndani ya kivinjari chako kabisa, kwa hivyo faili zako hazitoki kwenye kifaa chako.",
+  "home.allTitle": "Kila zana kwa faili zako, mahali pamoja",
+  "home.allSubtitle": "PDF, picha, maandishi, data, msimbo na midia: zana {n} zinazofanya kazi ndani ya kivinjari chako, kwa hivyo faili zako haziondoki kwenye kifaa chako.",
   "home.filterAll": "Zote",
   "home.privateBadge": "Hufanya kazi kwenye kifaa chako",
   "home.aiBadge": "AI kwenye seva yetu",

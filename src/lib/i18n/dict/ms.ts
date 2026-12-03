@@ -25,6 +25,8 @@ const d: { [K in DictKey]?: string } = {
   "nav.skip": "Langkau ke kandungan",
   "home.title": "Semua alat PDF yang anda perlukan, di satu tempat",
   "home.subtitle": "Gabung, pisah, mampat, tukar, tandatangan dan edit PDF. Kebanyakan alat berjalan sepenuhnya dalam pelayar anda, jadi fail anda tidak pernah meninggalkan peranti.",
+  "home.allTitle": "Setiap alat untuk fail anda, di satu tempat",
+  "home.allSubtitle": "PDF, imej, teks, data, kod dan media: {n} alat yang berjalan dalam pelayar anda, jadi fail anda tidak pernah meninggalkan peranti.",
   "home.filterAll": "Semua",
   "home.privateBadge": "Berjalan pada peranti anda",
   "home.aiBadge": "AI pada pelayan kami",

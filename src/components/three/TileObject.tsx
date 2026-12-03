@@ -13,6 +13,8 @@ type Rt = typeof import("./runtime");
 type Job = { tool: string; canvas: HTMLCanvasElement; host: HTMLElement; done?: boolean };
 
 const W = 320, H = 240;
+// renders averaged into each resting card
+const SPP = 20;
 let shared: Promise<{ rt: Rt; stage: InstanceType<Rt["Stage"]>; work: HTMLCanvasElement } | null> | null = null;
 function renderer() {
   shared ??= import("./runtime").then((rt) => {
@@ -49,7 +51,9 @@ function paint(r: NonNullable<Awaited<typeof shared>>, job: Job, p: number | und
     r.rt.showTool(r.stage, job.tool, r.rt.toneOf(job.host));
     current = key;
   }
-  r.stage.frame(p ?? 1, t);
+  // a resting card is a finished still; a playing card is one quick render per frame
+  if (p === undefined || p >= 1) r.stage.still(1, t, SPP);
+  else r.stage.frame(p, t);
   const g = job.canvas.getContext("2d");
   if (!g) return;
   g.clearRect(0, 0, job.canvas.width, job.canvas.height);

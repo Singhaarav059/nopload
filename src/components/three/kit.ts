@@ -48,26 +48,32 @@ export class Kit {
     const P = (o: THREE.MeshPhysicalMaterialParameters) => this.own(new THREE.MeshPhysicalMaterial(o));
     const S = (o: THREE.MeshStandardMaterialParameters) => this.own(new THREE.MeshStandardMaterial(o));
     const soft = this.accent.clone().lerp(new THREE.Color(0xffffff), 0.55);
+    // moulded and painted parts are never mirror-smooth: a faint orange peel breaks up their highlights
+    const peel = this.own(surfaceNormal(48, 3, 7));
+    peel.repeat.set(6, 6);
+    const grain = this.own(surfaceNormal(64, 4, 19));
+    grain.repeat.set(8, 8);
+    const ns = (v: number) => new THREE.Vector2(v, v);
     this.m = {
       // cool neutrals only (no beige): the painted shell and its darker trim
-      body: P({ color: 0xeef1f5, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35 }),
-      bodyDark: P({ color: 0xc9d0da, roughness: 0.5, clearcoat: 0.2 }),
-      graphite: P({ color: 0x2b3038, roughness: 0.48, clearcoat: 0.25, clearcoatRoughness: 0.5 }),
-      metal: S({ color: 0xc6ccd4, metalness: 1, roughness: 0.34, roughnessMap: brushed }),
+      body: P({ color: 0xeef1f5, roughness: 0.38, clearcoat: 0.45, clearcoatRoughness: 0.28, normalMap: peel, normalScale: ns(0.063), clearcoatNormalMap: peel, clearcoatNormalScale: ns(0.045) }),
+      bodyDark: P({ color: 0xc9d0da, roughness: 0.46, clearcoat: 0.25, normalMap: peel, normalScale: ns(0.063) }),
+      graphite: P({ color: 0x262b33, roughness: 0.52, clearcoat: 0.3, clearcoatRoughness: 0.45, normalMap: peel, normalScale: ns(0.09), sheen: 0.15, sheenRoughness: 0.8, sheenColor: new THREE.Color(0xc8d2e0) }),
+      metal: P({ color: 0xc6ccd4, metalness: 1, roughness: 0.3, roughnessMap: brushed, anisotropy: 0.6 }),
       chrome: S({ color: 0xe8ecf1, metalness: 1, roughness: 0.12 }),
-      rubber: S({ color: 0x1a1d22, roughness: 0.92 }),
+      rubber: P({ color: 0x1a1d22, roughness: 0.85, normalMap: grain, normalScale: ns(0.108), sheen: 0.3, sheenRoughness: 0.7, sheenColor: new THREE.Color(0x6a7280) }),
       glass: P({ color: 0xdfe9f3, roughness: 0.05, transmission: 0, transparent: true, opacity: 0.28, clearcoat: 1, depthWrite: false }),
-      accent: P({ color: this.accent, roughness: 0.38, clearcoat: 0.5, clearcoatRoughness: 0.25 }),
-      accentSoft: P({ color: soft, roughness: 0.5 }),
-      paper: S({ color: 0xffffff, roughness: 0.88 }),
-      black: S({ color: 0x0e1014, roughness: 0.7 }),
+      accent: P({ color: this.accent, roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.18, normalMap: peel, normalScale: ns(0.054), clearcoatNormalMap: peel, clearcoatNormalScale: ns(0.036) }),
+      accentSoft: P({ color: soft, roughness: 0.46, clearcoat: 0.3, normalMap: peel, normalScale: ns(0.054) }),
+      paper: P({ color: 0xffffff, roughness: 0.9, sheen: 0.2, sheenRoughness: 0.9, sheenColor: new THREE.Color(0xffffff) }),
+      black: P({ color: 0x0e1014, roughness: 0.62, normalMap: grain, normalScale: ns(0.054) }),
       wood: S({ color: 0x8a6a4f, roughness: 0.7 }),
       screen: P({ color: 0x0c1118, roughness: 0.15, clearcoat: 1, emissive: 0x0c1118 }),
       ledGreen: this.own(new THREE.MeshBasicMaterial({ color: 0x31d27a })),
       ledAccent: this.own(new THREE.MeshBasicMaterial({ color: this.accent.clone().multiplyScalar(1.15) })),
       ledRed: this.own(new THREE.MeshBasicMaterial({ color: 0xff4a3a })),
       brass: S({ color: 0xc9a66b, metalness: 1, roughness: 0.3 }),
-      white: P({ color: 0xffffff, roughness: 0.3, clearcoat: 0.6 }),
+      white: P({ color: 0xf7f9fb, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.2, normalMap: peel, normalScale: ns(0.045) }),
     };
   }
 
@@ -87,7 +93,7 @@ export class Kit {
 
   // ---------- parts ----------
   /** a rounded box resting on y=0, centred on x and z */
-  box(w: number, h: number, d: number, r: number, m: Mat | THREE.Material, seg = 3) {
+  box(w: number, h: number, d: number, r: number, m: Mat | THREE.Material, seg = 5) {
     const geo = this.own(new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2, h / 2, d / 2) || 0.0001));
     geo.translate(0, h / 2, 0);
     return new THREE.Mesh(geo, this.mat(m));
@@ -121,6 +127,72 @@ export class Kit {
     const g = new THREE.Group();
     g.add(this.cyl(r * 1.25, r * 1.3, 0.012, "graphite"));
     g.add(at(this.cyl(r, r, 0.03, m), 0, 0.01, 0));
+    return g;
+  }
+  // ---------- details that make a part read as manufactured ----------
+  /** a countersunk screw head facing +y, with its slot */
+  screw(r = 0.018) {
+    const g = new THREE.Group();
+    g.add(this.cyl(r, r * 1.08, r * 0.45, "metal", 18), at(this.box(r * 1.5, r * 0.2, r * 0.28, r * 0.08, "black", 2), 0, r * 0.35, 0));
+    return g;
+  }
+  /** four rubber feet under a w by d footprint, inset by `i` */
+  feet(w: number, d: number, i = 0.08, r = 0.04) {
+    const g = new THREE.Group();
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(at(this.cyl(r, r * 1.1, 0.025, "rubber", 20), sx * (w / 2 - i), -0.022, sz * (d / 2 - i)));
+    return g;
+  }
+  /** a row of n cooling slots, each w by l, `gap` apart along x, cut into a top face (y up) */
+  vents(n: number, w = 0.022, l = 0.16, gap = 0.045) {
+    const g = new THREE.Group();
+    for (let i = 0; i < n; i++) g.add(at(this.box(w, 0.006, l, w / 2.2, "black", 3), (i - (n - 1) / 2) * gap, -0.002, 0));
+    return g;
+  }
+  /** dress a w by d desk pad lying at y=0: stitching round the edge and leather corner pockets */
+  blotter(w: number, d: number) {
+    const g = new THREE.Group();
+    const inset = 0.035, step = 0.045;
+    for (const z of [-d / 2 + inset, d / 2 - inset]) for (let x = -w / 2 + inset; x <= w / 2 - inset; x += step) g.add(at(this.box(0.022, 0.003, 0.004, 0.001, "metal", 1), x, 0, z));
+    for (const x of [-w / 2 + inset, w / 2 - inset]) for (let z = -d / 2 + inset + step; z <= d / 2 - inset - step; z += step) g.add(at(this.box(0.004, 0.003, 0.022, 0.001, "metal", 1), x, 0, z));
+    const tri = new THREE.Shape();
+    tri.moveTo(0, 0); tri.lineTo(0.2, 0); tri.lineTo(0, 0.2); tri.closePath();
+    const geo = this.own(new THREE.ExtrudeGeometry(tri, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.004, bevelSegments: 2 }));
+    geo.rotateX(Math.PI / 2);
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const m = new THREE.Mesh(geo, this.m.black);
+      m.position.set(sx * (w / 2 - 0.005), 0.01, sz * (d / 2 - 0.005));
+      m.rotation.y = sx === -1 && sz === -1 ? 0 : sx === 1 && sz === -1 ? -Math.PI / 2 : sx === 1 ? Math.PI : Math.PI / 2;
+      m.scale.set(1, 1, 1);
+      g.add(m);
+    }
+    return g;
+  }
+  /** a parting line: a thin dark band round a w by d body at its height */
+  seam(w: number, d: number, r = 0.04) {
+    return this.box(w + 0.004, 0.006, d + 0.004, Math.min(r, 0.003 + r), "black", 3);
+  }
+  /** a small printed name plate (y up), the wordmark on dark or metal */
+  plate(w: number, d: number, text = "NOPLOAD", m: Mat = "black") {
+    const g = new THREE.Group();
+    g.add(this.box(w, 0.006, d, Math.min(w, d) * 0.2, m, 3));
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = Math.max(16, Math.round((256 * d) / w));
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = m === "black" || m === "graphite" ? "#d9dee6" : "#1b2028";
+    ctx.font = `600 ${Math.round(c.height * 0.5)}px ui-sans-serif, system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.letterSpacing = `${Math.round(c.height * 0.08)}px`;
+    ctx.fillText(text, 128, c.height / 2 + 1);
+    const tex = this.own(new THREE.CanvasTexture(c));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    const label = new THREE.Mesh(this.own(new THREE.PlaneGeometry(w * 0.9, d * 0.8)), this.own(new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.5, metalness: 0.2 })));
+    label.rotation.x = -Math.PI / 2;
+    label.position.y = 0.0065;
+    label.userData.noShadow = true;
+    g.add(label);
     return g;
   }
   /** a sheet of paper lying flat (x by z), its page printed on top; bend > 0 curls it up along z */
@@ -216,6 +288,39 @@ export function fade(o: THREE.Object3D, alpha: number) {
     mat.transparent = alpha < 0.999;
     mat.opacity = alpha;
   });
+}
+
+/** a tileable normal map from soft noise: orange peel on paint (fine) or grain on rubber (coarse) */
+function surfaceNormal(cells: number, strength: number, seed: number) {
+  const N = 128;
+  let x = seed | 0;
+  const rnd = () => ((x = (x * 1664525 + 1013904223) | 0) >>> 0) / 4294967296;
+  const g = Array.from({ length: cells * cells }, rnd);
+  const at = (i: number, j: number) => g[(((j % cells) + cells) % cells) * cells + (((i % cells) + cells) % cells)];
+  const height = (u: number, v: number) => {
+    const fx = u * cells, fy = v * cells, xi = Math.floor(fx), yi = Math.floor(fy);
+    const sx = (fx - xi) ** 2 * (3 - 2 * (fx - xi)), sy = (fy - yi) ** 2 * (3 - 2 * (fy - yi));
+    const top = at(xi, yi) + (at(xi + 1, yi) - at(xi, yi)) * sx, bot = at(xi, yi + 1) + (at(xi + 1, yi + 1) - at(xi, yi + 1)) * sx;
+    return top + (bot - top) * sy;
+  };
+  const c = document.createElement("canvas");
+  c.width = c.height = N;
+  const ctx = c.getContext("2d")!;
+  const img = ctx.createImageData(N, N);
+  for (let y = 0; y < N; y++)
+    for (let i = 0; i < N; i++) {
+      const u = i / N, v = y / N, e = 1 / N;
+      const dx = (height(u + e, v) - height(u - e, v)) * strength, dy = (height(u, v + e) - height(u, v - e)) * strength;
+      const l = Math.hypot(dx, dy, 1), k = (y * N + i) * 4;
+      img.data[k] = (-dx / l * 0.5 + 0.5) * 255;
+      img.data[k + 1] = (dy / l * 0.5 + 0.5) * 255;
+      img.data[k + 2] = (1 / l * 0.5 + 0.5) * 255;
+      img.data[k + 3] = 255;
+    }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
 }
 
 function brushTexture() {

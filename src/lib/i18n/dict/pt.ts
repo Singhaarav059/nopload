@@ -25,6 +25,8 @@ const d: { [K in DictKey]?: string } = {
   "nav.skip": "Ir para o conteúdo",
   "home.title": "Todas as ferramentas de PDF de que você precisa, em um só lugar",
   "home.subtitle": "Junte, divida, comprima, converta, assine e edite PDFs. A maioria das ferramentas funciona inteiramente no seu navegador, então seus arquivos nunca saem do seu dispositivo.",
+  "home.allTitle": "Todas as ferramentas para seus arquivos, em um só lugar",
+  "home.allSubtitle": "PDFs, imagens, texto, dados, código e mídia: {n} ferramentas que funcionam no seu navegador, então seus arquivos nunca saem do seu dispositivo.",
   "home.filterAll": "Todas",
   "home.privateBadge": "Funciona no seu dispositivo",
   "home.aiBadge": "IA no nosso servidor",

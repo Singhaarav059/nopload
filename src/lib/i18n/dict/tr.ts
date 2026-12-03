@@ -25,6 +25,8 @@ const d: { [K in DictKey]?: string } = {
   "nav.skip": "İçeriğe geç",
   "home.title": "İhtiyacınız olan tüm PDF araçları tek bir yerde",
   "home.subtitle": "PDF’leri birleştirin, bölün, sıkıştırın, dönüştürün, imzalayın ve düzenleyin. Araçların çoğu tamamen tarayıcınızda çalışır, böylece dosyalarınız cihazınızdan hiç çıkmaz.",
+  "home.allTitle": "Dosyalarınız için her araç tek bir yerde",
+  "home.allSubtitle": "PDF, görsel, metin, veri, kod ve medya: {n} araç tarayıcınızda çalışır, böylece dosyalarınız cihazınızdan hiç çıkmaz.",
   "home.filterAll": "Tümü",
   "home.privateBadge": "Cihazınızda çalışır",
   "home.aiBadge": "Yapay zekâ sunucumuzda",

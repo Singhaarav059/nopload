@@ -59,7 +59,18 @@ export function ToolObject({ tool, mode = "play", driver, duration = 3.2, classN
           let raf = 0;
           let start = 0;
           let p = still ? 1 : mode === "driven" ? (driver?.get() ?? 0) : 0;
-          const draw = (t = 0) => stage.frame(p, t);
+          // one quick render per move; once the object rests a moment, keep refining it into a soft, clean still
+          let settle = 0;
+          let settleRaf = 0;
+          const refine = () => {
+            settleRaf = stage.refine(2, 40) ? requestAnimationFrame(refine) : 0;
+          };
+          const draw = (t = 0) => {
+            stage.frame(p, t);
+            clearTimeout(settle);
+            cancelAnimationFrame(settleRaf);
+            settle = window.setTimeout(() => (settleRaf = requestAnimationFrame(refine)), 140);
+          };
           const fit = () => {
             const r = box.getBoundingClientRect();
             stage.size(r.width, r.height, Math.min(2, devicePixelRatio || 1));
@@ -103,6 +114,8 @@ export function ToolObject({ tool, mode = "play", driver, duration = 3.2, classN
           stop = () => {
             cancelAnimationFrame(raf);
             cancelAnimationFrame(pending);
+            cancelAnimationFrame(settleRaf);
+            clearTimeout(settle);
             ro.disconnect();
             vis.disconnect();
             offTheme();

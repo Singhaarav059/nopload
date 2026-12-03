@@ -41,6 +41,8 @@ const en = {
   // Home
   "home.title": "Every PDF tool you need, in one place",
   "home.subtitle": "Merge, split, compress, convert, sign and edit PDFs. Most tools run entirely in your browser, so your files never leave your device.",
+  "home.allTitle": "Every tool for your files, in one place",
+  "home.allSubtitle": "PDFs, images, text, data, code and media: {n} tools that run in your browser, so your files never leave your device.",
   "home.filterAll": "All",
   "home.privateBadge": "Runs on your device",
   "home.aiBadge": "AI on our server",

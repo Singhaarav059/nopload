@@ -15,6 +15,9 @@ export function sign(k: Kit): Model {
   pen.rotation.set(0.35, 0, -0.45);
   root.add(pen);
   const total = (ink.geometry.index?.count ?? 0);
+  // detail: a stitched blotter, a clip on the pen, a cap resting beside the page
+  root.add(at(k.blotter(1.3, 1.2), 0, 0.041, 0), at(k.cyl(0.034, 0.034, 0.2, "accent", 32), 0.45, 0.075, -0.3, 0, 0, Math.PI / 2), at(k.box(0.012, 0.006, 0.14, 0.003, "chrome"), 0.47, 0.11, -0.3, 0, Math.PI / 2));
+  pen.add(at(k.box(0.01, 0.12, 0.012, 0.004, "chrome"), 0.035, 0.36, 0), at(k.torus(0.031, 0.004, "brass"), 0, 0.29, 0, Math.PI / 2));
   return {
     root,
     update(p) {
@@ -31,27 +34,59 @@ export function sign(k: Kit): Model {
 /** Protect: a safe. The page goes in, the door swings shut, the dial turns and the lamp goes green. */
 export function protect(k: Kit): Model {
   const root = new THREE.Group();
-  root.add(at(k.box(0.95, 0.9, 0.85, 0.06, "graphite"), 0, 0.04, 0), at(k.box(0.75, 0.7, 0.02, 0.02, "black"), 0, 0.14, 0.42));
-  for (const x of [-0.38, 0.38]) root.add(at(k.box(0.12, 0.05, 0.6, 0.02, "rubber"), x, 0, 0));
-  root.add(at(k.page(0.4, 0.5, "contract"), 0, 0.2, 0.1));
-  const door = at(new THREE.Group(), -0.4, 0.14, 0.44);
-  door.add(at(k.box(0.8, 0.72, 0.08, 0.03, "accent"), 0.4, 0, 0));
-  const dial = at(new THREE.Group(), 0.45, 0.42, 0.06);
-  dial.add(at(k.cyl(0.11, 0.11, 0.04, "chrome"), 0, 0, 0, Math.PI / 2), at(k.box(0.02, 0.06, 0.02, 0.005, "black"), 0, 0.07, 0.03));
-  door.add(dial, at(k.box(0.05, 0.2, 0.05, 0.02, "chrome"), 0.68, 0.36, 0.06));
+  const W = 0.95, H = 0.9, D = 0.85;
+  // the body: a heavy shell on a plinth, a recessed front frame, a seam, feet, a name plate on top
+  root.add(
+    at(k.box(W, 0.06, D - 0.04, 0.02, "black"), 0, 0.025, 0),
+    at(k.box(W, H, D, 0.07, "graphite"), 0, 0.06, 0),
+    at(k.box(W - 0.1, H - 0.1, 0.03, 0.03, "black"), 0, 0.11, D / 2 - 0.012),
+    at(k.seam(W, D, 0.07), 0, 0.12, 0),
+    at(k.feet(W, D, 0.09, 0.045), 0, 0.05, 0),
+    at(k.plate(0.3, 0.07, "NOPLOAD", "brass"), -0.18, H + 0.06, 0.18),
+  );
+  root.add(at(k.page(0.4, 0.5, "contract"), 0, 0.22, 0.05));
+  // hinge barrels on the left
+  for (const y of [0.28, 0.72]) root.add(at(k.cyl(0.03, 0.03, 0.14, "chrome", 24), -0.43, 0.06 + y - 0.07, D / 2 + 0.03));
+  const door = at(new THREE.Group(), -0.42, 0.13, D / 2 + 0.02);
+  // a thick door with a raised inner panel and four bolt heads
+  door.add(at(k.box(0.8, 0.74, 0.08, 0.035, "accent"), 0.42, 0, 0));
+  door.add(at(k.box(0.62, 0.56, 0.02, 0.03, "accent"), 0.42, 0.09, 0.075));
+  for (const [x, y] of [[0.09, 0.05], [0.75, 0.05], [0.09, 0.69], [0.75, 0.69]]) door.add(at(k.screw(0.022), x, y, 0.08, Math.PI / 2));
+  // the combination dial: a chrome knob with a grip ring, in a ring of ticks
+  const dialSeat = at(new THREE.Group(), 0.3, 0.42, 0.095);
+  dialSeat.add(at(k.cyl(0.13, 0.13, 0.008, "black", 48), 0, 0, 0, Math.PI / 2));
+  for (let a = 0; a < 24; a++) {
+    const ang = (a / 24) * Math.PI * 2, L = a % 6 === 0 ? 0.03 : 0.016;
+    dialSeat.add(at(k.box(0.006, L, 0.004, 0.001, "white", 1), Math.sin(ang) * 0.115, Math.cos(ang) * 0.115, 0.006, 0, 0, -ang));
+  }
+  const dial = new THREE.Group();
+  dial.add(at(k.cyl(0.085, 0.09, 0.05, "chrome", 48), 0, 0, 0.004, Math.PI / 2), at(k.torus(0.088, 0.008, "metal"), 0, 0, 0.03), at(k.box(0.012, 0.05, 0.012, 0.004, "black"), 0, 0.05, 0.058));
+  dialSeat.add(dial);
+  door.add(dialSeat);
+  // a three-spoke handle wheel
+  const wheel = at(new THREE.Group(), 0.62, 0.42, 0.1);
+  wheel.add(at(k.cyl(0.035, 0.035, 0.05, "chrome", 24), 0, 0, 0, Math.PI / 2));
+  for (let a = 0; a < 3; a++) {
+    const sp = new THREE.Group();
+    sp.add(at(k.rod(0.011, 0.13, "chrome"), 0.065, 0, 0), at(k.sphere(0.02, "chrome"), 0.13, 0, 0));
+    sp.rotation.z = (a / 3) * Math.PI * 2 + 0.3;
+    wheel.add(at(sp, 0, 0, 0.04));
+  }
+  door.add(wheel);
   root.add(door);
-  const lamp = at(k.led("ledRed", 0.025), 0.35, 0.94, 0.3);
-  const lampOk = at(k.led("ledGreen", 0.025), 0.35, 0.94, 0.3);
+  const lamp = at(k.led("ledRed", 0.022), 0.33, H + 0.065, 0.3);
+  const lampOk = at(k.led("ledGreen", 0.022), 0.33, H + 0.065, 0.3);
   root.add(lamp, lampOk);
   return {
     root,
     update(p) {
       door.rotation.y = mix(-1.6, 0, easeInOut(seg(p, 0.1, 0.5)));
-      dial.rotation.z = easeInOut(seg(p, 0.5, 0.85)) * Math.PI * 2.5;
+      dial.rotation.z = easeInOut(seg(p, 0.5, 0.75)) * Math.PI * 2.5;
+      wheel.rotation.z = -easeInOut(seg(p, 0.75, 0.88)) * 1.2;
       lampOk.visible = p > 0.86;
       lamp.visible = !lampOk.visible;
     },
-    view: { yaw: -0.5, pitch: 0.3 },
+    view: { yaw: -0.5, pitch: 0.28 },
   };
 }
 
@@ -70,6 +105,11 @@ export function unlock(k: Kit): Model {
   key.add(at(k.box(0.025, 0.025, 0.16, 0.005, "brass"), 0, 0, 0.08), at(k.torus(0.05, 0.015, "brass"), 0, 0, 0.2));
   lock.add(key);
   root.add(lock);
+  // detail: a hardened shackle collar, a keyway with a brass cylinder, rivets, a blotter under the page
+  lock.add(at(k.box(0.44, 0.04, 0.18, 0.02, "metal"), 0, 0.33, 0), at(k.cyl(0.05, 0.05, 0.012, "brass", 32), 0, 0.15, 0.08, Math.PI / 2));
+  for (const [x, y] of [[-0.16, 0.05], [0.16, 0.05], [-0.16, 0.28], [0.16, 0.28]]) lock.add(at(k.screw(0.012), x, y, 0.08, Math.PI / 2));
+  key.add(at(k.box(0.025, 0.04, 0.02, 0.004, "brass"), 0, -0.02, 0.03), at(k.box(0.025, 0.03, 0.02, 0.004, "brass"), 0, -0.018, 0.07));
+  root.add(at(k.box(1.3, 0.04, 1.2, 0.02, "graphite"), 0, -0.045, 0), at(k.blotter(1.3, 1.2), 0, -0.004, 0));
   return {
     root,
     update(p) {
@@ -94,6 +134,8 @@ export function redact(k: Kit): Model {
   const roller = new THREE.Group();
   roller.add(at(k.rod(0.04, 0.16, "rubber"), 0, 0.04, 0, 0, Math.PI / 2), at(k.box(0.03, 0.02, 0.24, 0.01, "chrome"), 0, 0.06, 0.12), at(k.cyl(0.025, 0.025, 0.22, "accent"), 0, 0.08, 0.32, Math.PI / 2.6));
   root.add(roller);
+  // detail: a blotter, an ink tray with black ink, a tray of the roller's spare sleeve
+  root.add(at(k.blotter(1.3, 1.2), 0, 0.041, 0), at(k.box(0.3, 0.03, 0.2, 0.02, "metal"), 0.45, 0.04, -0.45), at(k.box(0.26, 0.004, 0.16, 0.01, "black"), 0.45, 0.07, -0.45));
   return {
     root,
     update(p) {
@@ -122,6 +164,9 @@ export function compare(k: Kit): Model {
   const b = group(k.sheet(0.55, 0.78, "contract"));
   root.add(a, b);
   const marks = [[-0.05, -0.12], [0.08, 0.15]].map(([x, z]) => { const m = at(k.box(0.3, 0.003, 0.035, 0.002, k.own(new THREE.MeshBasicMaterial({ color: k.accent, transparent: true, opacity: 0.55 }))), x, 0.162, z); root.add(m); return m; });
+  // detail: a frosted panel edge, corner clamps, a dimmer knob, feet
+  for (const [x, z] of [[-0.74, -0.49], [0.74, -0.49], [-0.74, 0.49], [0.74, 0.49]]) root.add(at(k.box(0.08, 0.02, 0.08, 0.015, "metal"), x, 0.14, z));
+  root.add(at(k.cyl(0.04, 0.045, 0.04, "chrome", 32), 0.7, 0.07, 0.56, Math.PI / 2), at(k.feet(1.6, 1.1, 0.1, 0.035), 0, 0.02, 0), at(k.plate(0.26, 0.05, "NOPLOAD", "metal"), -0.5, 0.07, 0.551, Math.PI / 2));
   return {
     root,
     update(p) {
@@ -148,6 +193,11 @@ export function sanitize(k: Kit): Model {
   for (let i = 0; i < 9; i++) flecks.add(at(k.box(0.04, 0.012, 0.04, 0.01, "ledRed"), -0.2 + (i % 3) * 0.2, 0.006, -0.25 + Math.floor(i / 3) * 0.25));
   page.add(flecks);
   root.add(page);
+  // detail: brush curtains at the openings, a status panel, vents, screws, feet
+  for (const x of [-0.41, 0.41]) for (let i = 0; i < 10; i++) root.add(at(k.box(0.01, 0.12, 0.06, 0.003, "black", 1), x, 0.08, -0.27 + i * 0.06));
+  root.add(at(k.vents(8, 0.02, 0.12, 0.045), 0, 0.6, -0.15), at(k.led("ledGreen", 0.016), 0.3, 0.601, 0.3), at(k.button(0.022, "graphite"), 0.22, 0.6, 0.3));
+  for (const [x, y] of [[-0.35, 0.12], [0.35, 0.12], [-0.35, 0.48], [0.35, 0.48]]) root.add(at(k.screw(0.012), x, y, 0.392, Math.PI / 2));
+  root.add(at(k.feet(2.0, 0.8, 0.12, 0.035), 0, 0.02, 0));
   return {
     root,
     update(p) {
@@ -169,6 +219,10 @@ export function verify(k: Kit): Model {
   const loupe = new THREE.Group();
   loupe.add(at(k.torus(0.14, 0.02, "graphite"), 0, 0, 0, Math.PI / 2), at(k.cyl(0.13, 0.13, 0.01, "glass"), 0, -0.005, 0), at(k.cyl(0.025, 0.025, 0.32, "accent"), 0.22, 0, 0.12, Math.PI / 2, 0, -1.0));
   root.add(loupe);
+  // detail: a blotter, a ribboned seal edge, a knurled grip on the loupe
+  root.add(at(k.blotter(1.3, 1.2), 0, 0.041, 0));
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; root.add(at(k.box(0.025, 0.012, 0.012, 0.004, "accent", 1), 0.18 + Math.cos(a) * 0.09, 0.042, 0.28 + Math.sin(a) * 0.09, 0, -a, 0)); }
+  loupe.add(at(k.torus(0.03, 0.006, "chrome"), 0.12, 0, 0.05, Math.PI / 2, 0, -1.0));
   return {
     root,
     update(p) {

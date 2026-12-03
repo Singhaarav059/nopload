@@ -21,10 +21,16 @@ export function merge(k: Kit): Model {
   const arm = at(k.box(1.45, 0.11, 0.2, 0.05, "accent"), -0.72, 0, 0);
   const nose = at(k.box(0.16, 0.08, 0.22, 0.03, "graphite"), -1.38, -0.05, 0);
   const cap = at(k.cyl(0.07, 0.07, 0.24, "metal"), 0, -0.02, -0.12, Math.PI / 2);
-  hinge.add(arm, nose, cap);
+  // a chrome strip along the arm's top, a rubber grip pad, and screws at the hinge block
+  const strip = at(k.box(1.2, 0.012, 0.1, 0.006, "chrome"), -0.75, 0.11, 0);
+  const pad = at(k.box(0.4, 0.02, 0.16, 0.01, "rubber"), -0.95, 0.11, 0);
+  hinge.add(arm, nose, cap, strip, pad);
+  for (const z of [-0.69, -0.55]) root.add(at(k.screw(0.014), 0.86, 0.14, z));
   root.add(hinge, at(k.box(0.12, 0.14, 0.2, 0.03, "graphite"), 0.8, 0.0, -0.62));
   const staple = at(k.box(0.08, 0.008, 0.012, 0.002, "chrome"), -0.55, 0.05, -0.33);
   root.add(staple);
+  // detail: rubber feet under the base, a printed plate on the bed
+  root.add(at(k.feet(1.5, 0.34, 0.1, 0.03), 0.1, 0.02, -0.62), at(k.plate(0.3, 0.06, "NOPLOAD", "graphite"), 0.45, 0.071, -0.62));
   return {
     root,
     update(p) {
@@ -61,6 +67,11 @@ export function split(k: Kit): Model {
   const knob = at(k.sphere(0.06, "accent"), -1.45, 0.14, 0);
   pivot.add(blade, handle, knob, at(k.cyl(0.07, 0.07, 0.1, "metal"), 0, 0, 0, Math.PI / 2));
   root.add(pivot);
+  // detail: a cutting mat's grid and ruler ticks along the fence, a pivot bolt, feet and a plate
+  for (let i = 0; i < 11; i++) root.add(at(k.box(0.004, 0.002, i % 5 === 0 ? 0.08 : 0.045, 0.001, "graphite", 1), -0.55 + i * 0.11, 0.061, -0.5));
+  for (let j = 0; j < 9; j++) root.add(at(k.box(1.04, 0.002, 0.004, 0.001, "bodyDark", 1), 0, 0.061, -0.4 + j * 0.1));
+  root.add(at(k.feet(1.3, 1.1, 0.1, 0.035), 0, 0.02, 0), at(k.plate(0.28, 0.06, "NOPLOAD", "graphite"), 0.35, 0.061, 0.48));
+  pivot.add(at(k.screw(0.03), 0, 0, 0.055, Math.PI / 2));
   return {
     root,
     update(p) {
@@ -88,6 +99,10 @@ export function organize(k: Kit): Model {
     return g;
   });
   for (const x of slots) root.add(at(k.box(0.44, 0.006, 0.6, 0.003, "bodyDark"), x, 0.05, 0));
+  // detail: raised dividers between the slots, label tabs, feet and a plate on the front edge
+  for (const x of [-0.46, 0, 0.46]) root.add(at(k.box(0.025, 0.035, 0.62, 0.01, "metal"), x, 0.05, 0));
+  slots.forEach((x, i) => root.add(at(k.box(0.12, 0.004, 0.04, 0.008, i % 2 ? "white" : "accentSoft"), x, 0.05, 0.43)));
+  root.add(at(k.feet(1.9, 1.0, 0.12, 0.035), 0, 0.02, 0), at(k.plate(0.3, 0.06, "NOPLOAD", "graphite"), 0.7, 0.052, 0.45));
   return {
     root,
     update(p) {
@@ -121,6 +136,11 @@ export function extract(k: Kit): Model {
   root.add(carriage);
   const page = group(k.sheet(PW * 0.8, PD * 0.8, "invoice"));
   root.add(page);
+  // detail: a chrome rail and a cable chain on the beam, a motor block, screws on the posts, feet
+  root.add(at(k.rod(0.014, 1.6, "chrome"), 0, 0.955, -0.355), at(k.box(0.16, 0.16, 0.16, 0.03, "black"), 0.82, 0.92, -0.4), at(k.led("ledGreen", 0.016), 0.82, 1.081, -0.36));
+  for (let i = 0; i < 16; i++) root.add(at(k.box(0.05, 0.03, 0.05, 0.008, "black", 2), -0.75 + i * 0.1, 1.0, -0.4));
+  for (const x of [-0.85, 0.85]) root.add(at(k.screw(0.014), x, 0.99, -0.36, Math.PI / 2), at(k.box(0.14, 0.02, 0.14, 0.01, "graphite"), x, 0.05, -0.4));
+  root.add(at(k.feet(1.8, 1.0, 0.12, 0.035), 0, 0.02, 0));
   return {
     root,
     update(p) {
@@ -156,6 +176,10 @@ export function remove(k: Kit): Model {
     strips.add(s);
   }
   root.add(strips);
+  // detail: vents and a rocker switch on the head, a seam, a handle slot in the bin, feet and a plate
+  root.add(at(k.vents(8, 0.02, 0.12, 0.04), -0.18, 1.101, -0.22), at(k.box(0.09, 0.04, 0.05, 0.012, "black"), 0.3, 1.1, 0.2), at(k.box(0.04, 0.03, 0.04, 0.008, "accent"), 0.31, 1.12, 0.2, 0, 0, 0.25));
+  root.add(at(k.seam(1.08, 0.7, 0.06), 0, 0.98, 0), at(k.box(0.3, 0.05, 0.02, 0.02, "graphite"), 0, 0.72, 0.31), at(k.feet(1.0, 0.62, 0.08, 0.03), 0, 0.02, 0));
+  root.add(at(k.plate(0.26, 0.055, "NOPLOAD", "graphite"), -0.3, 1.101, 0.22));
   return {
     root,
     update(p) {
@@ -190,6 +214,12 @@ export function scan(k: Kit): Model {
   root.add(beam);
   const clean = group(k.sheet(PW, PD, "letter"));
   root.add(clean);
+  // detail: a control strip on the base, a joint knob, a lit ring round the lens, a cable and feet
+  root.add(at(k.box(0.3, 0.012, 0.08, 0.02, "black"), -0.42, 0.04, 0.44), at(k.button(0.022, "accent"), -0.5, 0.045, 0.44), at(k.button(0.022, "graphite"), -0.42, 0.045, 0.44), at(k.led("ledGreen", 0.012), -0.33, 0.046, 0.44));
+  root.add(at(k.cyl(0.07, 0.07, 0.16, "metal", 32), -0.55, 1.12, -0.42 - 0.08, Math.PI / 2), at(k.feet(1.3, 1.1, 0.1, 0.035), 0, 0.02, 0));
+  headG.add(at(k.torus(0.075, 0.01, "ledAccent"), 0, -0.012, 0.06, Math.PI / 2));
+  const scanCable = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.55, 0.3, -0.49), new THREE.Vector3(-0.6, 0.06, -0.62), new THREE.Vector3(-0.9, 0.02, -0.7)]);
+  root.add(new THREE.Mesh(k.own(new THREE.TubeGeometry(scanCable, 24, 0.014, 8)), k.m.rubber));
   return {
     root,
     update(p) {
@@ -220,6 +250,13 @@ export function removeBlank(k: Kit): Model {
   root.add(pusher);
   const docs = ["letter", "blank", "invoice"] as const;
   const pages = docs.map((d) => { const g = group(k.sheet(0.45, 0.55, d)); root.add(g); return g; });
+  // detail: side rails with screws, roller caps, a control box with a light, feet
+  for (const z of [-0.37, 0.37]) {
+    root.add(at(k.box(2.2, 0.06, 0.03, 0.01, "metal"), 0, 0.26, z));
+    for (let i = 0; i < 6; i++) root.add(at(k.screw(0.012), -0.9 + i * 0.36, 0.29, z + Math.sign(z) * 0.016, Math.sign(z) * Math.PI / 2));
+  }
+  for (const x of [-1.05, 1.05]) for (const z of [-0.41, 0.41]) root.add(at(k.cyl(0.05, 0.05, 0.02, "chrome", 24), x, 0.26, z, Math.PI / 2));
+  root.add(at(k.box(0.3, 0.22, 0.2, 0.04, "graphite"), -0.9, 0.2, -0.55), at(k.led("ledGreen", 0.016), -0.82, 0.421, -0.55), at(k.button(0.025), -0.95, 0.42, -0.55), at(k.feet(2.3, 0.78, 0.12, 0.04), 0, 0.02, 0));
   return {
     root,
     update(p) {
@@ -250,6 +287,9 @@ export function nUp(k: Kit): Model {
   const spots: [number, number][] = [[-0.215, -0.31], [0.215, -0.31], [-0.215, 0.31], [0.215, 0.31]];
   const from: [number, number][] = [[-1.2, -1.0], [1.2, -1.0], [-1.2, 1.1], [1.2, 1.1]];
   const pages = docs.map((d) => { const g = group(k.sheet(0.4, 0.57, d)); root.add(g); return g; });
+  // detail: corner registration marks on the sheet, feet and a plate
+  for (const [x, z] of [[-0.43, -0.6], [0.43, -0.6], [-0.43, 0.6], [0.43, 0.6]]) root.add(at(k.box(0.04, 0.002, 0.004, 0.001, "accent", 1), x, 0.054, z), at(k.box(0.004, 0.002, 0.04, 0.001, "accent", 1), x, 0.054, z));
+  root.add(at(k.feet(1.4, 1.5, 0.1, 0.035), 0, 0.02, 0), at(k.plate(0.3, 0.06, "NOPLOAD", "white"), 0.45, 0.052, 0.7));
   return {
     root,
     update(p) {
@@ -277,6 +317,10 @@ export function booklet(k: Kit): Model {
   root.add(hinge);
   const bone = at(k.box(0.5, 0.025, 0.07, 0.012, "graphite"), 0.35, 0.06, 0.62, 0, 0.3);
   root.add(bone);
+  // detail: a ruler along the front edge, hinge screws, feet
+  for (let i = 0; i < 15; i++) root.add(at(k.box(0.004, 0.002, i % 5 === 0 ? 0.06 : 0.03, 0.001, "white", 1), -0.7 + i * 0.1, 0.051, 0.5));
+  for (const z of [-0.45, 0.45]) root.add(at(k.screw(0.014), 0, 0.07, z));
+  root.add(at(k.feet(1.6, 1.1, 0.1, 0.035), 0, 0.02, 0));
   return {
     root,
     update(p) {
@@ -303,6 +347,11 @@ export function mix2(k: Kit): Model {
   b.rotation.z = -0.28;
   root.add(a, b);
   const out = Array.from({ length: 6 }, (_, i) => { const g = group(k.sheet(0.48, 0.62, i % 2 ? "invoice" : "letter")); root.add(g); return g; });
+  // detail: a display and buttons on the front, vents, a seam, feet and a plate
+  root.add(at(k.box(0.34, 0.12, 0.02, 0.02, "screen"), 0.25, 0.25, 0.4), at(k.button(0.025), -0.2, 0.3, 0.41), at(k.button(0.025, "graphite"), -0.32, 0.3, 0.41));
+  root.children[root.children.length - 2].rotation.x = Math.PI / 2;
+  root.children[root.children.length - 1].rotation.x = Math.PI / 2;
+  root.add(at(k.seam(1.2, 0.8, 0.08), 0, 0.1, 0), at(k.feet(1.24, 0.84, 0.1, 0.035), 0, 0.02, 0), at(k.plate(0.26, 0.055, "NOPLOAD", "graphite"), -0.3, 0.12, 0.401, Math.PI / 2));
   return {
     root,
     update(p) {

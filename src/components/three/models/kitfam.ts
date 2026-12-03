@@ -19,6 +19,12 @@ export function receiptPrinter(k: Kit): Model {
     at(k.button(0.035, "accent"), 0.2, 0.34, 0.3),
     at(k.box(0.86, 0.02, 0.74, 0.01, "rubber"), 0, -0.01, 0),
   );
+  // what makes it a manufactured thing: vents, screws, feet, a name plate and its cable
+  body.add(at(k.vents(7, 0.02, 0.14, 0.04), -0.22, 0.342, 0.27), at(k.feet(0.86, 0.74, 0.1, 0.035), 0, 0, 0));
+  for (const x of [-0.36, 0.36]) body.add(at(k.screw(0.016), x, 0.33, -0.31));
+  body.add(at(k.plate(0.22, 0.05, "NOPLOAD", "graphite"), 0.25, 0.341, 0.17));
+  const cable = new THREE.CatmullRomCurve3([new THREE.Vector3(0.25, 0.08, -0.37), new THREE.Vector3(0.28, 0.04, -0.55), new THREE.Vector3(0.5, 0.02, -0.75), new THREE.Vector3(0.9, 0.02, -0.8)]);
+  body.add(new THREE.Mesh(k.own(new THREE.TubeGeometry(cable, 40, 0.018, 10)), k.m.rubber));
   root.add(body);
   // the receipt rolls out of the slot and curls toward the viewer
   const paper = new THREE.Mesh(k.own(new THREE.PlaneGeometry(0.5, 1)), k.paperMat("receipt"));
@@ -61,6 +67,10 @@ export function calculator(k: Kit): Model {
       keys.push(key);
     }
   const order = [4, 9, 14, 7, 19, 2, 13, 19];
+  // detail: a solar strip, a name plate, corner screws and rubber feet
+  for (let i = 0; i < 4; i++) base.add(at(k.box(0.06, 0.006, 0.05, 0.004, "screen"), 0.06 + i * 0.065, 0.082, -0.44));
+  base.add(at(k.plate(0.2, 0.04, "NOPLOAD", "graphite"), -0.15, 0.082, -0.44), at(k.feet(0.7, 0.98, 0.08, 0.03), 0, -0.02, 0));
+  for (const x of [-0.31, 0.31]) for (const z of [-0.45, 0.45]) base.add(at(k.screw(0.012), x, 0.081, z));
   return {
     root,
     update(p) {

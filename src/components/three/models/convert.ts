@@ -26,6 +26,9 @@ function officePrinter(k: Kit, docIn: Doc, docOut: Doc, wide = false): Model {
   root.add(out.g);
   const accentLine = at(k.box(W - 0.02, 0.025, 0.02, 0.01, "accent"), 0, 0.48, 0.451);
   root.add(accentLine);
+  // detail: a seam, vents on the side of the lid, a front cassette with a finger slot, feet and a plate
+  root.add(at(k.seam(W, 0.9, 0.08), 0, 0.2, 0), at(k.box(W * 0.8, 0.14, 0.02, 0.03, "bodyDark"), 0, 0.05, 0.445), at(k.box(0.22, 0.03, 0.02, 0.015, "graphite"), 0, 0.16, 0.457));
+  root.add(at(k.vents(6, 0.02, 0.14, 0.045), -W / 2 + 0.22, 0.611, 0.2), at(k.feet(W, 0.9, 0.1, 0.035), 0, 0.02, 0), at(k.plate(0.24, 0.05, "NOPLOAD", "graphite"), -W / 2 + 0.3, 0.42, 0.451, Math.PI / 2));
   return {
     root,
     update(p) {
@@ -50,6 +53,11 @@ export const excelToPdf = (k: Kit) => {
   const sheet = new THREE.Mesh(k.own(new THREE.PlaneGeometry(1.4, 1.0)), k.paperMat("sheet"));
   sheet.rotation.x = -0.25;
   root.add(sheet);
+  // detail: casters on the legs, a cross brace, an ink cartridge bay, end caps and a plate
+  for (const x of [-0.9, 0.9]) for (const z of [-0.2, 0.2]) root.add(at(k.sphere(0.035, "rubber"), x, 0.0, z));
+  root.add(at(k.rod(0.018, 1.8, "metal"), 0, 0.25, -0.12), at(k.box(0.36, 0.06, 0.02, 0.02, "graphite"), 0.65, 0.86, 0.212), at(k.led("ledGreen", 0.014), 0.86, 0.962, 0.15));
+  for (const x of [-1.0, 1.0]) root.add(at(k.box(0.06, 0.3, 0.44, 0.04, "graphite"), x, 0.68, 0));
+  root.add(at(k.plate(0.26, 0.05, "NOPLOAD", "graphite"), -0.6, 0.85, 0.212, Math.PI / 2));
   return {
     root,
     update(p: number) {
@@ -79,6 +87,9 @@ export function pptToPdf(k: Kit): Model {
   root.add(at(beam, 0.08, 0.55, 0.05, 0, -0.35, 0.18));
   const page = group(k.sheet(0.6, 0.38, "slides"));
   root.add(page);
+  // detail: projector vents, a focus ring, feet; a screen case at the top and a tripod foot for the stand
+  proj.add(at(k.vents(5, 0.018, 0.12, 0.04), -0.1, 0.201, 0.08), at(k.torus(0.075, 0.008, "metal"), 0.32, 0.08, 0, 0, Math.PI / 2), at(k.feet(0.5, 0.4, 0.07, 0.025), 0, 0.02, 0));
+  for (let a = 0; a < 3; a++) root.add(at(k.box(0.3, 0.02, 0.03, 0.01, "metal"), 0.75 + Math.cos(a * 2.1) * 0.13, 0.01, -0.2 + Math.sin(a * 2.1) * 0.13, 0, -a * 2.1, 0));
   return {
     root,
     update(p) {
@@ -106,6 +117,9 @@ export function jpgToPdf(k: Kit): Model {
   const frame = at(k.box(0.56, 0.002, 0.76, 0.001, "paper"), 0, -0.002, 0);
   out.add(frame);
   root.add(out);
+  // detail: a paper cassette, a small screen and buttons on top, a seam, feet
+  root.add(at(k.box(0.5, 0.06, 0.04, 0.02, "bodyDark"), 0, 0.04, 0.3), at(k.box(0.18, 0.006, 0.12, 0.01, "screen"), 0.22, 0.32, 0.05), at(k.button(0.02), 0.22, 0.32, 0.17), at(k.button(0.02, "graphite"), 0.3, 0.32, 0.17));
+  root.add(at(k.seam(0.8, 0.6, 0.12), 0, 0.16, 0), at(k.feet(0.8, 0.6, 0.08, 0.03), 0, 0.02, 0));
   return {
     root,
     update(p) {
@@ -129,6 +143,10 @@ export function htmlToPdf(k: Kit): Model {
   root.add(face);
   const page = group(k.sheet(0.6, 0.85, "web"));
   root.add(page);
+  // detail: thin bezel, a chin with a light, a cable through the stand, a keyboard in front
+  root.add(at(k.box(1.3, 0.05, 0.052, 0.025, "black"), 0, 0.38, -0.25), at(k.led("ledGreen", 0.01), 0.55, 0.405, -0.222));
+  root.add(at(k.box(0.9, 0.025, 0.28, 0.02, "metal"), 0, 0, 0.35));
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 13; c++) root.add(at(k.box(0.055, 0.012, 0.05, 0.01, "white", 2), -0.39 + c * 0.065, 0.025, 0.25 + r * 0.06));
   return {
     root,
     update(p) {
@@ -156,6 +174,9 @@ export function pdfToWord(k: Kit): Model {
   root.add(lid);
   const page = group(k.sheet(0.5, 0.7, "letter"));
   root.add(page);
+  // detail: a keyboard and trackpad on the deck, rubber feet, a camera dot on the lid
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 14; c++) root.add(at(k.box(0.06, 0.008, 0.055, 0.01, "black", 2), -0.5 + c * 0.077, 0.04, -0.17 + r * 0.068));
+  root.add(at(k.box(0.36, 0.003, 0.2, 0.02, "bodyDark"), 0, 0.04, 0.38), at(k.feet(1.3, 0.9, 0.08, 0.02), 0, 0.012, 0.1));
   return {
     root,
     update(p, t) {
@@ -181,6 +202,10 @@ export function pdfToExcel(k: Kit): Model {
   root.add(tape);
   const page = group(k.sheet(0.5, 0.7, "invoice"));
   root.add(at(page, -0.95, 0.002, 0.2, 0, 0.2));
+  // detail: a display window, a crank handle, the paper roll's spindle caps, a seam and feet
+  root.add(at(k.box(0.5, 0.08, 0.02, 0.02, "screen"), 0, 0.12, 0.401), at(k.seam(1.0, 0.8, 0.08), 0, 0.08, 0), at(k.feet(1.0, 0.8, 0.08, 0.03), 0, 0.02, 0));
+  root.add(at(k.box(0.04, 0.24, 0.04, 0.015, "chrome"), 0.53, 0.14, 0.1), at(k.sphere(0.04, "accent"), 0.56, 0.38, 0.1));
+  for (const x of [-0.27, 0.27]) root.add(at(k.cyl(0.05, 0.05, 0.02, "chrome"), x, 0.34, -0.32, 0, 0, Math.PI / 2));
   return {
     root,
     update(p) {
@@ -208,6 +233,8 @@ export function pdfToPpt(k: Kit): Model {
   root.add(carousel, at(k.cyl(0.07, 0.08, 0.16, "black"), 0.48, 0.08, 0, 0, 0, -Math.PI / 2));
   const page = group(k.sheet(0.5, 0.7, "slides"));
   root.add(page);
+  // detail: slide frames in the carousel ring, a lens ring, vents and feet on the projector base
+  root.add(at(k.vents(6, 0.018, 0.12, 0.04), -0.15, 0.201, 0.2), at(k.torus(0.08, 0.01, "metal"), 0.56, 0.08, 0, 0, Math.PI / 2), at(k.feet(0.9, 0.6, 0.08, 0.03), 0, 0.02, 0));
   return {
     root,
     update(p) {
@@ -239,6 +266,9 @@ export function chat(k: Kit): Model {
     root.add(b);
     return b;
   });
+  // detail: a fabric wrap in rows on the speaker, a rubber foot and a mute button
+  for (let i = 0; i < 10; i++) speaker.add(at(k.torus(0.2215 + i * 0.0002, 0.003, "black"), 0, 0.06 + i * 0.045, 0, Math.PI / 2));
+  speaker.add(at(k.cyl(0.2, 0.2, 0.012, "rubber"), 0, -0.006, 0), at(k.button(0.022, "ledRed"), 0, 0.565, -0.12));
   return {
     root,
     update(p) {
@@ -266,6 +296,8 @@ export function pdfToJpg(k: Kit): Model {
   const flash = at(k.sphere(0.4, k.own(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }))), 0.2, 0.4, 0);
   flash.userData.noShadow = true;
   root.add(flash);
+  // detail: the shutter button, a viewfinder window, a flash panel and a strap lug
+  cam.add(at(k.button(0.035, "ledRed"), 0.15, 0.46, -0.12), at(k.box(0.06, 0.08, 0.1, 0.02, "black"), -0.28, 0.38, 0.12), at(k.box(0.04, 0.12, 0.2, 0.01, "glass"), -0.3, 0.36, -0.12), at(k.torus(0.03, 0.008, "metal"), 0.31, 0.3, 0.15, 0, Math.PI / 2));
   return {
     root,
     update(p) {
@@ -292,6 +324,8 @@ export function summarize(k: Kit): Model {
   const pages = Array.from({ length: 5 }, (_, i) => { const g = group(k.sheet(0.34, 0.48, (["letter", "invoice", "contract", "form", "sheet"] as const)[i])); root.add(g); return g; });
   const card = group(k.sheet(0.34, 0.2, "markdown"));
   root.add(card);
+  // detail: a rolled rim on the funnel, a clamp ring and screws on the stand, feet
+  root.add(at(k.torus(0.5, 0.02, "chrome"), 0, 1.15, 0, Math.PI / 2), at(k.torus(0.14, 0.02, "metal"), 0, 0.5, 0, Math.PI / 2), at(k.screw(0.016), -0.55, 0.3, 0.062, Math.PI / 2), at(k.feet(1.0, 0.8, 0.08, 0.03), 0, 0.02, 0));
   return {
     root,
     update(p) {
@@ -322,6 +356,10 @@ export function translate(k: Kit): Model {
     root.add(f);
     flaps.push(f);
   }
+  // detail: a frame bezel round the flaps, screws in the corners, a clock dot row and legs feet
+  root.add(at(k.box(1.62, 0.04, 0.18, 0.02, "metal"), 0, 0.7, 0), at(k.box(1.62, 0.04, 0.18, 0.02, "metal"), 0, 0.08, 0));
+  for (const [x, y] of [[-0.75, 0.13], [0.75, 0.13], [-0.75, 0.65], [0.75, 0.65]]) root.add(at(k.screw(0.012), x, y, 0.082, Math.PI / 2));
+  for (let i = 0; i < 3; i++) root.add(at(k.led(i === 0 ? "ledGreen" : "ledAccent", 0.01), -0.7 + i * 0.04, 0.62, 0.082, Math.PI / 2));
   return {
     root,
     update(p) {
@@ -346,6 +384,11 @@ export function listen(k: Kit): Model {
   root.add(needle, at(k.cyl(0.06, 0.06, 0.05, "chrome"), 0.2, 0.14, 0.26, Math.PI / 2), at(k.cyl(0.06, 0.06, 0.05, "chrome"), 0.42, 0.14, 0.26, Math.PI / 2));
   root.add(at(group(k.sheet(0.5, 0.36, "letter")), 0.0, 0.62, -0.02, 0, 0.1));
   const rings = [0, 1, 2].map((i) => { const r = at(k.torus(0.25 + i * 0.12, 0.006, "ledAccent", Math.PI * 0.8), -0.3, 0.32, 0.32, 0, 0, Math.PI * 0.1); r.userData.noShadow = true; root.add(r); return r; });
+  // detail: a grille pattern, a carry handle, a dial scale, an antenna and feet
+  for (let i = 0; i < 6; i++) root.add(at(k.torus(0.04 + i * 0.03, 0.004, "black"), -0.3, 0.32, 0.268));
+  root.add(at(k.box(0.7, 0.04, 0.06, 0.02, "graphite"), 0, 0.75, 0), at(k.box(0.04, 0.14, 0.05, 0.015, "graphite"), -0.33, 0.62, 0), at(k.box(0.04, 0.14, 0.05, 0.015, "graphite"), 0.33, 0.62, 0));
+  for (let i = 0; i < 9; i++) root.add(at(k.box(0.004, i % 2 ? 0.03 : 0.05, 0.002, 0.001, "graphite", 1), 0.1 + i * 0.045, 0.44, 0.267));
+  root.add(at(k.rod(0.008, 0.7, "chrome"), 0.45, 0.95, -0.15, 0, 0, 1.0), at(k.feet(1.3, 0.5, 0.1, 0.03), 0, 0.02, 0));
   return {
     root,
     update(p, t) {
@@ -369,6 +412,9 @@ export function pdfToPdfa(k: Kit): Model {
   root.add(at(drawer, 0, 0.9, 0));
   const page = k.page(0.5, 0.3, "letter");
   root.add(page);
+  // detail: label holders on each drawer, a lock at the top, a plinth, feet
+  for (let i = 0; i < 3; i++) root.add(at(k.box(0.16, 0.08, 0.012, 0.008, "chrome"), 0, 0.17 + i * 0.41, 0.392), at(k.box(0.12, 0.05, 0.004, 0.004, "white"), 0, 0.185 + i * 0.41, 0.396));
+  root.add(at(k.cyl(0.025, 0.025, 0.02, "chrome"), 0.24, 1.22, 0.375, Math.PI / 2), at(k.box(0.72, 0.06, 0.74, 0.02, "graphite"), 0, -0.02, 0), at(k.feet(0.7, 0.75, 0.08, 0.03), 0, 0.0, 0));
   return {
     root,
     update(p) {
@@ -391,6 +437,9 @@ export function pdfToMarkdown(k: Kit): Model {
   root.add(head);
   const paper = new THREE.Mesh(k.own(new THREE.PlaneGeometry(0.9, 1)), k.paperMat("markdown"));
   root.add(paper);
+  // detail: a tractor feed, a front grille, power switch, feet and a plate
+  for (const x of [-0.48, 0.48]) for (let i = 0; i < 6; i++) root.add(at(k.cyl(0.012, 0.012, 0.01, "black", 12), x, 0.4, 0.02 - i * 0.03));
+  root.add(at(k.vents(12, 0.02, 0.1, 0.06), 0, 0.341, 0.25), at(k.box(0.06, 0.04, 0.04, 0.01, "accent"), 0.55, 0.2, 0.351), at(k.feet(1.3, 0.7, 0.1, 0.035), 0, 0.02, 0), at(k.plate(0.26, 0.05, "NOPLOAD", "graphite"), -0.4, 0.12, 0.351, Math.PI / 2));
   return {
     root,
     update(p) {

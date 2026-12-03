@@ -25,6 +25,8 @@ const d: { [K in DictKey]?: string } = {
   "nav.skip": "Naar de inhoud",
   "home.title": "Alle pdf-tools die je nodig hebt, op één plek",
   "home.subtitle": "Pdf’s samenvoegen, splitsen, comprimeren, converteren, ondertekenen en bewerken. De meeste tools werken volledig in je browser, dus je bestanden verlaten je apparaat nooit.",
+  "home.allTitle": "Elke tool voor je bestanden, op één plek",
+  "home.allSubtitle": "Pdf’s, afbeeldingen, tekst, data, code en media: {n} tools die in je browser werken, zodat je bestanden je apparaat nooit verlaten.",
   "home.filterAll": "Alle",
   "home.privateBadge": "Werkt op je apparaat",
   "home.aiBadge": "AI op onze server",

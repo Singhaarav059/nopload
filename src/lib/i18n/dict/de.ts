@@ -25,6 +25,8 @@ const d: { [K in DictKey]?: string } = {
   "nav.skip": "Zum Inhalt springen",
   "home.title": "Alle PDF-Werkzeuge, die du brauchst, an einem Ort",
   "home.subtitle": "PDFs zusammenfügen, teilen, komprimieren, umwandeln, unterschreiben und bearbeiten. Die meisten Werkzeuge laufen komplett in deinem Browser, deine Dateien verlassen also nie dein Gerät.",
+  "home.allTitle": "Jedes Werkzeug für deine Dateien, an einem Ort",
+  "home.allSubtitle": "PDFs, Bilder, Text, Daten, Code und Medien: {n} Werkzeuge, die in deinem Browser laufen, sodass deine Dateien dein Gerät nie verlassen.",
   "home.filterAll": "Alle",
   "home.privateBadge": "Läuft auf deinem Gerät",
   "home.aiBadge": "KI auf unserem Server",
