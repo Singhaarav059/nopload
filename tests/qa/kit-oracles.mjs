@@ -42,6 +42,15 @@ const all = (...fs) => (o, r) => { for (const f of fs) { const v = f(o, r); if (
 const img = (test, label) => (o) => { const i = find(o, "image"); if (!i) return `no image (${o?.kind})`; return test(i) ? true : `${label}: got ${JSON.stringify({ w: i.w, h: i.h, type: i.type, size: i.size })}`; };
 const aud = (test, label) => (o) => { const a = find(o, "audio"); if (!a) return `no audio (${o?.kind} ${o?.error ?? ""})`; return test(a) ? true : `${label}: got ${JSON.stringify(a)}`; };
 const pdf = (pages) => (o) => { const p = find(o, "pdf"); if (!p) return `no pdf (${o?.kind} ${o?.error ?? ""})`; return p.pages === pages ? true : `expected ${pages} pages, got ${p.pages}`; };
+// A PDF text item (matching `re`) on page 1, as shown: upright and in the corner
+// ("br", "tr"…), i.e. within the outer 30% each way.
+const stamped = (re, corner) => (o) => {
+  const p = find(o, "pdf"); if (!p?.pdfItems) return `no pdf (${o?.kind} ${o?.error ?? ""})`;
+  const it = p.pdfItems.find((x) => x.page === 1 && re.test(x.str));
+  if (!it) return `no text matching ${re} on page 1`;
+  const okX = corner.endsWith("r") ? it.x > 0.7 : corner.endsWith("l") ? it.x < 0.3 : it.x > 0.3 && it.x < 0.7, okY = corner.startsWith("b") ? it.y > 0.7 : it.y < 0.3;
+  return it.upright && okX && okY ? true : `"${it.str}" at (${it.x}, ${it.y}) of the shown ${p.pdfShown[0].join("×")} page, ${it.upright ? "upright" : "sideways"}; expected upright in the ${corner} corner`;
+};
 const fileOf = (n) => readFileSync(join(FX, n));
 const totp = (secret, t, digits = 6, period = 30) => {
   const alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -174,7 +183,11 @@ export const ORACLES = {
   "pdf-to-text": [{ spec: { files: ["two.pdf"] }, expect: has("Invoice 4471", "quick brown fox") }],
   "pdf-inspector": [{ spec: { files: ["two.pdf"] }, expect: has("QA two pager") }],
   "reverse-pdf": [{ spec: { files: ["two.pdf"] }, expect: pdf(2) }],
-  "split-pdf-pages-in-half": [{ spec: { files: ["two.pdf"] }, expect: pdf(4) }],
+  "split-pdf-pages-in-half": [{ spec: { files: ["two.pdf"] }, expect: pdf(4) },
+    // The 595×842 page shows as 842×595 (Rotate 90): cutting down the middle gives two shown 421×595 halves.
+    { name: "cuts the page as shown (Rotate 90)", spec: { files: ["rotated90.pdf"], o: { dir: "v" } }, expect: all(pdf(2), (o) => { const s = find(o, "pdf").pdfShown; return s.every(([w, h]) => w === 421 && h === 595) || `shown sizes ${JSON.stringify(s)}`; }) }],
+  "bates-numbering": [{ name: "stamp upright bottom-right on a rotated page", spec: { files: ["rotated90.pdf"], o: { pos: "br" } }, expect: stamped(/ABC0+1/, "br") }],
+  "add-date-to-pdf": [{ name: "stamp upright top-right on a rotated page", spec: { files: ["rotated90.pdf"], o: { pos: "tr", date: "2026-01-05", fmt: "yyyy-mm-dd" } }, expect: stamped(/2026-01-05/, "tr") }],
   "text-to-pdf": [{ name: "mixed scripts", spec: { text: "Hello नमस्ते مرحبا 日本語 😀\n".repeat(80) }, expect: (o) => { const p = find(o, "pdf"); return p && p.pages >= 1 ? true : `got ${o?.kind} ${o?.error ?? ""}`; } }],
   // ---- files
   "zip-viewer": [{ spec: { files: ["archive.zip"] }, expect: has("a.txt", "dir/b.csv") }],

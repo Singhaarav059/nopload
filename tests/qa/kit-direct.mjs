@@ -112,7 +112,19 @@ async function addPdfText(o) {
     pdfjs ??= await import(join(root, "node_modules/pdfjs-dist/legacy/build/pdf.mjs"));
     const doc = await pdfjs.getDocument({ data: new Uint8Array(Buffer.from(o.b64, "base64")), verbosity: 0, isEvalSupported: false }).promise;
     const pages = [];
-    for (let i = 1; i <= doc.numPages; i++) pages.push((await (await doc.getPage(i)).getTextContent()).items.map((x) => x.str).join(" "));
+    // Also where each text item sits on the page as shown (after /Rotate), as
+    // fractions from the top-left, and whether it reads left to right.
+    o.pdfItems = []; o.pdfShown = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const pg = await doc.getPage(i), vp = pg.getViewport({ scale: 1 }), items = (await pg.getTextContent()).items;
+      pages.push(items.map((x) => x.str).join(" "));
+      o.pdfShown.push([Math.round(vp.width), Math.round(vp.height)]);
+      for (const it of items.filter((x) => x.str.trim())) {
+        const [vx, vy] = vp.convertToViewportPoint(it.transform[4], it.transform[5]), t = vp.transform;
+        const dx = t[0] * it.transform[0] + t[2] * it.transform[1], dy = t[1] * it.transform[0] + t[3] * it.transform[1];
+        o.pdfItems.push({ page: i, str: it.str, x: +(vx / vp.width).toFixed(3), y: +(vy / vp.height).toFixed(3), upright: dx > 0 && Math.abs(dy) < Math.abs(dx) / 10 });
+      }
+    }
     o.pdfText = pages.join("\n");
     delete o.b64;
   }

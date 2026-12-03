@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, degrees, rgb } from "pdf-lib";
 import { zipSync, strToU8 } from "fflate";
 import { root } from "../e2e/kit.mjs";
 
@@ -41,7 +41,8 @@ const wav = (seconds = 2, rate = 22050, freq = 440) => {
 };
 
 export async function makeFixtures() {
-  if (existsSync(f("done.json"))) return JSON.parse(readFileSync(f("done.json"), "utf8"));
+  // Remade when a fixture added later is missing.
+  if (existsSync(f("done.json")) && existsSync(f("rotated90.pdf"))) return JSON.parse(readFileSync(f("done.json"), "utf8"));
   mkdirSync(FX, { recursive: true });
   const made = {};
   const ff = has("ffmpeg");
@@ -99,6 +100,11 @@ export async function makeFixtures() {
   }
   doc.setTitle("QA two pager"); doc.setAuthor("QA");
   writeFileSync(f("two.pdf"), await doc.save());
+  // A portrait page stored with /Rotate 90, so it shows as landscape: stamps and
+  // cuts have to follow the page as shown.
+  const rot = await PDFDocument.create();
+  rot.addPage([595, 842]).setRotation(degrees(90));
+  writeFileSync(f("rotated90.pdf"), await rot.save());
   const img = await PDFDocument.create();
   const ip = img.addPage([400, 300]);
   if (made["photo.jpg"] === true) ip.drawImage(await img.embedJpg(readFileSync(f("photo.jpg"))), { x: 0, y: 0, width: 400, height: 300 });
