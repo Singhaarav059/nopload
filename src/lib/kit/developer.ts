@@ -67,7 +67,7 @@ export function formatXml(xml: string, indent = "  ") {
     if (n.nodeType === 7) return `${pad}<?${(n as ProcessingInstruction).target} ${(n as ProcessingInstruction).data}?>`;
     if (n.nodeType !== 1) return "";
     const el = n as Element;
-    const attrs = Array.from(el.attributes).map((a) => ` ${a.name}="${a.value.replace(/"/g, "&quot;")}"`).join("");
+    const attrs = Array.from(el.attributes).map((a) => ` ${a.name}="${a.value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;")}"`).join("");
     const kids = Array.from(el.childNodes).map((c) => walk(c, depth + 1)).filter(Boolean);
     if (!kids.length) return `${pad}<${el.tagName}${attrs}/>`;
     if (kids.length === 1 && el.childNodes.length === 1 && el.firstChild!.nodeType === 3) return `${pad}<${el.tagName}${attrs}>${kids[0].trim()}</${el.tagName}>`;
@@ -105,7 +105,7 @@ export function formatCss(css: string, indent = "  ") {
     .split("\n").reduce<{ d: number; out: string[] }>((a, l) => { const t = l.trim(); if (!t) { if (a.out.at(-1) !== "") a.out.push(""); return a; } if (t.startsWith("}")) a.d = Math.max(0, a.d - 1); a.out.push(indent.repeat(a.d) + (t.endsWith("{") ? t /* a selector: a:hover stays as written */ : t.replace(/:\s*/, ": ").replace(/: \/\//, "://"))); if (t.endsWith("{")) a.d++; return a; }, { d: 0, out: [] })
     .out.join("\n").replace(/\u0000/g, "\n").trim() + "\n";
 }
-export const minifyCss = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/\s*([{}:;,>~+])\s*/g, "$1").replace(/;}/g, "}").trim();
+export const minifyCss = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/\s*([{}:;,>~])\s*/g, "$1") /* not "+": calc(1px + 2px) needs its spaces */.replace(/;}/g, "}").trim();
 // Strings and template literals are kept as written, so "//" or "/*" inside them survive.
 export const minifyJs = (s: string) => {
   const keep: string[] = [];
@@ -152,7 +152,8 @@ export function toTypeScript(v: unknown, name = "Root") {
     const body = Object.entries(o).map(([k, x]) => `  ${/^[a-z_$][\w$]*$/i.test(k) ? k : JSON.stringify(k)}${x === null ? "?" : ""}: ${typeOf(x, k)};`).join("\n");
     out.push(`export interface ${n} {\n${body}\n}`);
   };
-  const top = typeOf(v, name);
+  // An array at the top names its items RootItem, so "type Root = Root[]" can't happen.
+  const top = typeOf(v, Array.isArray(v) ? `${name}Item` : name);
   if (!(v && typeof v === "object" && !Array.isArray(v))) out.push(`export type ${name} = ${top};`);
   return out.reverse().join("\n\n");
 }
@@ -416,9 +417,9 @@ export const DEV_TOOLS: KitTool[] = [
     if (o.v === "7") { const ts = Date.now().toString(16).padStart(12, "0"); const r = crypto.getRandomValues(new Uint8Array(10)); const h = hex(r); u = `${ts.slice(0, 8)}-${ts.slice(8)}-7${h.slice(0, 3)}-${((r[2] & 0x3f) | 0x80).toString(16)}${h.slice(6, 8)}-${h.slice(8, 20)}`; }
     if (o.nodash) u = u.replace(/-/g, "");
     return o.upper ? u.toUpperCase() : u;
-  }).join("\n") }),
+  }).sort((a, b) => (o.v === "7" ? (a < b ? -1 : 1) : 0)).join("\n") }), // v7 within one millisecond: sorted, so the list is in order
   d({ slug: "nanoid-generator", name: "Nano ID Generator", desc: "Short, URL-safe unique IDs", input: "none", live: false, opts: [nm("size", "Length", 21, 4, 128), nm("n", "How many", 10, 1, 1000), tx("alpha", "Alphabet", "_-0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")], run: ({ o }) => { const a = String(o.alpha) || "abc"; return Array.from({ length: +o.n || 1 }, () => Array.from(crypto.getRandomValues(new Uint32Array(+o.size || 21)), (x) => a[x % a.length]).join("")).join("\n"); } }),
-  d({ slug: "ulid-generator", name: "ULID Generator", desc: "Sortable 26-character IDs (time + randomness)", input: "none", live: false, opts: [nm("n", "How many", 10, 1, 1000)], run: ({ o }) => { const E = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; return Array.from({ length: +o.n || 1 }, () => { let t = Date.now(), ts = ""; for (let i = 0; i < 10; i++) { ts = E[t % 32] + ts; t = Math.floor(t / 32); } return ts + Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => E[x % 32]).join(""); }).join("\n"); } }),
+  d({ slug: "ulid-generator", name: "ULID Generator", desc: "Sortable 26-character IDs (time + randomness)", input: "none", live: false, opts: [nm("n", "How many", 10, 1, 1000)], run: ({ o }) => { const E = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"; return Array.from({ length: +o.n || 1 }, () => { let t = Date.now(), ts = ""; for (let i = 0; i < 10; i++) { ts = E[t % 32] + ts; t = Math.floor(t / 32); } return ts + Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => E[x % 32]).join(""); }).sort().join("\n"); } }), // sorted: IDs made in the same millisecond stay in order
   d({ slug: "timestamp-converter", name: "Timestamp Converter", desc: "Unix seconds or milliseconds, ISO dates and more, both ways", sample: "1764720000\n1764720000000\n2026-12-03T10:30:00Z\nDecember 3, 2026 4:00 PM", run: ({ text }) => ({ table: { head: ["Input", "ISO 8601 (UTC)", "Local time", "Unix seconds", "Relative"], rows: lines(text).filter((l) => l.trim()).map((l) => {
     const s = l.trim();
     const n = /^-?\d+(\.\d+)?$/.test(s) ? +s : NaN;
@@ -447,7 +448,7 @@ export const DEV_TOOLS: KitTool[] = [
   d({ slug: "xml-formatter", name: "XML Formatter", desc: "Pretty-print XML with clean indentation", sample: `<?xml version="1.0"?><catalog><book id="b1"><title>Pride &amp; Prejudice</title><year>1813</year></book><book id="b2"><title>Dune</title></book></catalog>`, opts: [sel("ind", "Indent", [["  ", "2 spaces"], ["    ", "4 spaces"], ["\t", "Tab"]])], run: ({ text, o }) => ({ text: formatXml(text, String(o.ind)), name: "document.xml" }) }),
   d({ slug: "xml-validator", name: "XML Validator", desc: "Check that XML is well-formed and see where it breaks", sample: "<root><item>one</item><item>two</root>", run: ({ text }) => { const doc = new DOMParser().parseFromString(text, "application/xml"); const err = doc.querySelector("parsererror"); return err ? { error: err.textContent ?? "Invalid XML" } : { stats: [["Well-formed", "Yes ✓"], ["Root element", doc.documentElement.tagName], ["Elements", doc.getElementsByTagName("*").length]] }; } }),
   d({ slug: "xml-to-json", name: "XML to JSON", desc: "Convert XML into JSON (attributes as @name)", sample: `<catalog><book id="b1"><title>Dune</title><year>1965</year></book><book id="b2"><title>Emma</title></book></catalog>`, run: ({ text }) => { const doc = new DOMParser().parseFromString(text, "application/xml"); if (doc.querySelector("parsererror")) return { error: "Invalid XML" }; return { text: pretty({ [doc.documentElement.tagName]: xmlToJson(doc.documentElement) }), name: "data.json" }; } }),
-  d({ slug: "json-to-xml", name: "JSON to XML", desc: "Convert JSON into XML", sample: JSON_SAMPLE, opts: [tx("root", "Root element", "root")], run: ({ text, o }) => { const x = (v: unknown, tag: string, pad: string): string => Array.isArray(v) ? v.map((i) => x(i, tag, pad)).join("\n") : v && typeof v === "object" ? `${pad}<${tag}>\n${Object.entries(v).map(([k, i]) => x(i, k.replace(/[^\w.-]/g, "_"), pad + "  ")).join("\n")}\n${pad}</${tag}>` : `${pad}<${tag}>${String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")}</${tag}>`; return { text: `<?xml version="1.0" encoding="UTF-8"?>\n${x(json(text), String(o.root), "")}`, name: "data.xml" }; } }),
+  d({ slug: "json-to-xml", name: "JSON to XML", desc: "Convert JSON into XML", sample: JSON_SAMPLE, opts: [tx("root", "Root element", "root")], run: ({ text, o }) => { const x = (v: unknown, tag: string, pad: string): string => Array.isArray(v) ? v.map((i) => x(i, tag, pad)).join("\n") : v && typeof v === "object" ? `${pad}<${tag}>\n${Object.entries(v).map(([k, i]) => x(i, k.replace(/[^\w.-]/g, "_"), pad + "  ")).join("\n")}\n${pad}</${tag}>` : `${pad}<${tag}>${String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")}</${tag}>`; const v = json(text); /* an array at the top becomes <root><item/>…</root>: XML has one root element */ return { text: `<?xml version="1.0" encoding="UTF-8"?>\n${Array.isArray(v) ? `<${o.root}>\n${x(v, "item", "  ")}\n</${o.root}>` : x(v, String(o.root), "")}`, name: "data.xml" }; } }),
   d({ slug: "cron-helper", name: "Cron Expression Helper", desc: "Explain a cron schedule and list its next runs", sample: "*/15 9-17 * * 1-5", run: ({ text }) => { const c = cron(text); return { parts: [{ text: c.text }, { table: { head: ["Next runs (your time)"], rows: c.next.map((x) => [x]) } }] }; } }),
   d({ slug: "http-status", name: "HTTP Status Codes", desc: "Every status code and what it means; type to filter", sample: "", run: ({ text }) => { const q0 = text.trim().toLowerCase(); return { table: { head: ["Code", "Meaning", "Class"], rows: HTTP.filter((r) => !q0 || r.join(" ").toLowerCase().includes(q0)).map((r) => [...r, HTTP_CLASS(r[0])]) } }; } }),
   d({ slug: "mime-lookup", name: "MIME Type Lookup", desc: "File extension to MIME type and back", sample: "", run: ({ text }) => { const q0 = text.trim().toLowerCase().replace(/^\./, ""); return { table: { head: ["Extension", "MIME type"], rows: MIME.filter((r) => !q0 || r.join(" ").includes(q0)).map(([e, m]) => [`.${e}`, m]) } }; } }),

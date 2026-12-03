@@ -35,6 +35,8 @@ const KINDS: Record<string, Kind> = {
 // Characters the standard PDF fonts can draw (WinAnsi); others become close stand-ins.
 const winAnsi = (s: string) => s.replace(/₹/g, "Rs.").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[–—]/g, "-").replace(/[^\x20-\x7e\xa0-\xff€£¥•…\n]/g, "?");
 
+const needsNoto = (s: string) => /[^\x20-\x7e\xa0-\xff€£¥•…“”‘’–—₹\n]/.test(s);
+
 async function documentPdf(k: Kind, o: Record<string, unknown>) {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
   const doc = await PDFDocument.create();
@@ -49,16 +51,16 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
   const hex = String(o.accent || "#6b4eff").replace("#", "");
   const accent = rgb(parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4, 6), 16) / 255);
   const ink = rgb(0.11, 0.11, 0.1), muted = rgb(0.45, 0.45, 0.42), line = rgb(0.88, 0.88, 0.85);
-  const text = (s: string, x: number, y: number, size = 10, f = reg, color = ink, align: "l" | "r" = "l") => {
-    const t = winAnsi(s);
-    const w = f.widthOfTextAtSize(t, size);
-    page.drawText(t, { x: align === "r" ? x - w : x, y, size, font: f, color });
-  };
+  // Text is queued and drawn at the end: lines in scripts Helvetica can't
+  // encode (Chinese, Hindi, Cyrillic…) are laid out with the bundled Noto fonts.
+  type Op = { page: typeof page; s: string; x: number; y: number; size: number; f: typeof reg; color: typeof ink; align: "l" | "r" | "c" };
+  const ops: Op[] = [];
+  const text = (s: string, x: number, y: number, size = 10, f = reg, color = ink, align: Op["align"] = "l") => { ops.push({ page, s, x, y, size, f, color, align }); };
   const wrap = (s: string, width: number, size = 10, f = reg) => {
     const out: string[] = [];
-    for (const para of winAnsi(s).split("\n")) {
+    for (const para of s.split("\n")) {
       let cur = "";
-      for (const w of para.split(" ")) { const t = cur ? `${cur} ${w}` : w; if (f.widthOfTextAtSize(t, size) > width && cur) { out.push(cur); cur = w; } else cur = t; }
+      for (const w of para.split(" ")) { const t = cur ? `${cur} ${w}` : w; if (f.widthOfTextAtSize(winAnsi(t), size) > width && cur) { out.push(cur); cur = w; } else cur = t; }
       out.push(cur);
     }
     return out;
@@ -134,7 +136,15 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
   if (o.pay) { y -= 8; text("PAYMENT DETAILS", M, y, 8.5, bold, muted); y -= 14; for (const l of wrap(String(o.pay), W - 2 * M, 9.5)) { text(l, M, y, 9.5); y -= 13; } }
   // The toggle defaults to on for kinds that usually carry a signature; turning it off removes it.
   if (o.sign) { const sy = Math.max(70, y - 40); page.drawLine({ start: { x: W - M - 180, y: sy }, end: { x: W - M, y: sy }, thickness: 0.8, color: muted }); text("Authorised signature", W - M, sy - 13, 9, reg, muted, "r"); }
-  text(winAnsi(String(o.footer || "")), W / 2 - reg.widthOfTextAtSize(winAnsi(String(o.footer || "")), 8.5) / 2, 28, 8.5, reg, muted);
+  text(String(o.footer || ""), W / 2, 28, 8.5, reg, muted, "c");
+  const { layoutText } = needsNoto(ops.map((op) => op.s).join("")) ? await import("../pdf/fonts") : { layoutText: null };
+  for (const op of ops) {
+    const at = (w: number) => (op.align === "r" ? op.x - w : op.align === "c" ? op.x - w / 2 : op.x);
+    const laid = layoutText && needsNoto(op.s) ? await layoutText(doc, op.s, op.size, op.f === bold).catch(() => null) : null;
+    if (laid) { const x0 = at(laid.width); for (const r of laid.runs) op.page.drawText(r.text, { x: x0 + r.x, y: op.y, size: op.size, font: r.font, color: op.color }); continue; }
+    const t = winAnsi(op.s);
+    op.page.drawText(t, { x: at(op.f.widthOfTextAtSize(t, op.size)), y: op.y, size: op.size, font: op.f, color: op.color });
+  }
   const bytes = await doc.save();
   return { blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), total };
 }

@@ -1,6 +1,22 @@
 import { type KitTool, type Out, fmt, sel, tog, nm, rg, tx, ta, bytes } from "./types";
 import { decodeAudio, makeBuffer, wav, render, slice, peak, rms, db, gain, waveformSvg, fmtTime, parseTime, videoEl, seek, reencode, recorderMime } from "./lib/audio";
 
+// The sample rate written in the file (WAV, FLAC, Ogg Vorbis/Opus, MP3): the
+// browser's decoder resamples everything to its own rate, often 44.1 or 48 kHz.
+async function fileRate(f: Blob): Promise<number | undefined> {
+  const u = new Uint8Array(await f.slice(0, 65536).arrayBuffer()), v = new DataView(u.buffer), s = (o: number, n: number) => String.fromCharCode(...u.subarray(o, o + n));
+  if (s(0, 4) === "RIFF" && s(8, 4) === "WAVE") for (let o = 12; o + 8 <= u.length; o += 8 + v.getUint32(o + 4, true) + (v.getUint32(o + 4, true) & 1)) if (s(o, 4) === "fmt ") return v.getUint32(o + 12, true);
+  if (s(0, 4) === "fLaC" && u.length > 21) return (u[18] << 12) | (u[19] << 4) | (u[20] >> 4);
+  if (s(0, 4) === "OggS") { const i = s(0, u.length).indexOf("\x01vorbis"); if (i >= 0) return v.getUint32(i + 12, true); if (s(0, u.length).includes("OpusHead")) return 48000; }
+  let o = s(0, 3) === "ID3" ? 10 + ((u[6] << 21) | (u[7] << 14) | (u[8] << 7) | u[9]) : 0;
+  for (; o + 4 < u.length; o++) if (u[o] === 0xff && (u[o + 1] & 0xe0) === 0xe0) {
+    const ver = (u[o + 1] >> 3) & 3, idx = (u[o + 2] >> 2) & 3;
+    if (ver === 1 || idx === 3) continue;
+    return [44100, 48000, 32000][idx] / (ver === 3 ? 1 : ver === 2 ? 2 : 4);
+  }
+  return undefined;
+}
+
 const AUDIO = "audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm,.mp4,.mov";
 const VIDEO = "video/*,.mp4,.webm,.mov,.m4v,.mkv";
 const me = (x: Omit<KitTool, "family" | "input"> & Partial<Pick<KitTool, "input">>): KitTool => ({ family: "media", input: "file", ...x });
@@ -131,8 +147,8 @@ export const MEDIA_TOOLS: KitTool[] = [
     return audioOut(out, `${base(files[0].name)}-tight`, 16, `${fmtTime(b.duration)} → ${fmtTime(out.duration)} (${fmt((1 - out.duration / b.duration) * 100, 0)}% shorter)`);
   } }),
   me({ slug: "audio-info", name: "Audio Info and Loudness", desc: "Duration, sample rate, channels, peak, RMS and a waveform", accept: AUDIO, run: async ({ files }) => {
-    const b = await decodeAudio(files[0]), p = peak(b), r = rms(b);
-    return { parts: [{ stats: [["Duration", fmtTime(b.duration)], ["Sample rate", `${fmt(b.sampleRate, 0)} Hz`], ["Channels", b.numberOfChannels === 1 ? "Mono" : b.numberOfChannels === 2 ? "Stereo" : b.numberOfChannels], ["File size", bytes(files[0].size)], ["Average bitrate", `${fmt((files[0].size * 8) / b.duration / 1000, 0)} kbps`], ["Peak", `${fmt(db(p), 1)} dBFS${p >= 0.999 ? " (clipping)" : ""}`], ["RMS loudness", `${fmt(db(r), 1)} dBFS`], ["Crest factor", `${fmt(db(p) - db(r), 1)} dB`]] }, { svg: waveformSvg(b, 1200, 180), name: "waveform.svg" }] };
+    const b = await decodeAudio(files[0]), p = peak(b), r = rms(b), own = await fileRate(files[0]);
+    return { parts: [{ stats: [["Duration", fmtTime(b.duration)], ["Sample rate", own ? `${fmt(own, 0)} Hz` : `${fmt(b.sampleRate, 0)} Hz (as decoded)`], ["Channels", b.numberOfChannels === 1 ? "Mono" : b.numberOfChannels === 2 ? "Stereo" : b.numberOfChannels], ["File size", bytes(files[0].size)], ["Average bitrate", `${fmt((files[0].size * 8) / b.duration / 1000, 0)} kbps`], ["Peak", `${fmt(db(p), 1)} dBFS${p >= 0.999 ? " (clipping)" : ""}`], ["RMS loudness", `${fmt(db(r), 1)} dBFS`], ["Crest factor", `${fmt(db(p) - db(r), 1)} dB`]] }, { svg: waveformSvg(b, 1200, 180), name: "waveform.svg" }] };
   } }),
   me({ slug: "waveform-generator", name: "Waveform Image Generator", desc: "A clean waveform image of any audio, for podcasts and posts", accept: AUDIO, opts: [sel("style", "Style", [["bars", "Rounded bars"], ["wave", "Solid wave"]]), nm("bars", "Bars", 90, 10, 400), nm("w", "Width", 1200, 200, 4000, 1, "px"), nm("h", "Height", 300, 40, 2000, 1, "px"), { key: "c", label: "Colour", type: "color", default: "#7c3aed" }, { key: "bg", label: "Background", type: "color", default: "#ffffff" }, tog("trans", "Transparent background")], run: async ({ files, o }) => { const b = await decodeAudio(files[0]); return { svg: waveformSvg(b, +o.w, +o.h, String(o.c), o.trans ? "none" : String(o.bg), o.style === "bars" ? +o.bars : 0), name: `${base(files[0].name)}-waveform.svg` }; } }),
   me({ slug: "ringtone-maker", name: "Ringtone Maker", desc: "Cut a 30-second ringtone with fades, ready for any phone", accept: AUDIO, opts: [tx("from", "Start (m:ss)", "0:30"), rg("len", "Length", 30, 5, 40, 1, "s")], run: async ({ files, o }) => { const src = await decodeAudio(files[0]), a = parseTime(String(o.from)); if (!(a < src.duration)) return { error: `The start is past the end of the recording (it lasts ${src.duration.toFixed(1)} s).` }; const cut = slice(src, a, a + +o.len); gain(cut, (t) => Math.min(1, t / 1, (cut.duration - t) / 2)); return audioOut(cut, `${base(files[0].name)}-ringtone`); } }),

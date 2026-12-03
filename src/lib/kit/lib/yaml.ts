@@ -130,7 +130,7 @@ function parseDoc(src: string): Y {
 }
 
 const needsQuote = (s: string) =>
-  s === "" || /^[\s-?:,[\]{}#&*!|>'"%@`]|[:#]\s|\s$|^(true|false|null|yes|no|on|off|~)$/i.test(s) || /^[-+]?(\d|\.\d)/.test(s) || s.includes("\n");
+  s === "" || /^[\s-?:,[\]{}#&*!|>'"%@`]|[:#]\s|\s#|:$|\s$|^(true|false|null|yes|no|on|off|~)$/i.test(s) || /^[-+]?(\d|\.\d)/.test(s) || s.includes("\n");
 
 export function stringifyYaml(v: Y, ind = 0): string {
   const pad = " ".repeat(ind);

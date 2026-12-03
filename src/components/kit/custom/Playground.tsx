@@ -13,7 +13,7 @@ const START: Record<string, Record<Tab, string>> = {
   "html-playground": {
     html: `<main>\n  <h1>Hello</h1>\n  <p>Edit the HTML, CSS and JavaScript. The preview updates as you type.</p>\n  <button id="go">Click me</button>\n</main>`,
     css: `body { font: 18px/1.5 system-ui, sans-serif; padding: 2rem; color: #1f2937; }\nh1 { color: #7c3aed; }\nbutton { font: inherit; padding: .5rem 1rem; border-radius: 999px; border: 0; background: #7c3aed; color: white; }`,
-    js: `let n = 0;\ndocument.getElementById("go").onclick = () => {\n  n++;\n  console.log("clicked", n, "times");\n};`,
+    js: `let n = 0;\n// "?." keeps the sample quiet once you replace the HTML.\ndocument.getElementById("go")?.addEventListener("click", () => {\n  n++;\n  console.log("clicked", n, "times");\n});`,
   },
   "css-playground": {
     html: `<div class="card">\n  <h2>Card title</h2>\n  <p>Style me.</p>\n</div>`,

@@ -61,8 +61,16 @@ export const caseOf = (s: string, kind: string) => s.split(/\n/).map((line) => {
   }
 }).join("\n");
 
-export const slug = (s: string, sep = "-") => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
-  .replace(/[^a-z0-9]+/g, sep).replace(new RegExp(`^\\${sep}+|\\${sep}+$`, "g"), "");
+// Cyrillic, Greek and the Latin letters NFKD can't split get spelled in ASCII;
+// other scripts (Chinese, Arabic, Hindi…) stay as they are, as modern URLs allow.
+const TRANSLIT: Record<string, string> = Object.fromEntries([
+  ..."а a б b в v г g д d е e ё yo ж zh з z и i й y к k л l м m н n о o п p р r с s т t у u ф f х kh ц ts ч ch ш sh щ shch ъ _ ы y ь _ э e ю yu я ya і i ї yi є ye ґ g ў u".split(" ").reduce<string[][]>((a, x, i) => (i % 2 ? a[a.length - 1].push(x) : a.push([x]), a), []),
+  ..."α a β v γ g δ d ε e ζ z η i θ th ι i κ k λ l μ m ν n ξ x ο o π p ρ r σ s ς s τ t υ y φ f χ ch ψ ps ω o".split(" ").reduce<string[][]>((a, x, i) => (i % 2 ? a[a.length - 1].push(x) : a.push([x]), a), []),
+  ["ß", "ss"], ["æ", "ae"], ["ø", "o"], ["œ", "oe"], ["ł", "l"], ["đ", "d"], ["ð", "d"], ["þ", "th"], ["ı", "i"],
+].map(([k, v]) => [k, v === "_" ? "" : v]));
+export const slug = (s: string, sep = "-") => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").normalize("NFC").toLowerCase()
+  .replace(/[^\x00-\x7f]/g, (c) => TRANSLIT[c] ?? c)
+  .replace(/[^\p{L}\p{M}\p{N}]+/gu, sep).replace(new RegExp(`^\\${sep}+|\\${sep}+$`, "g"), "");
 
 const LOREM = "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in reprehenderit voluptate velit esse cillum fugiat nulla pariatur excepteur sint occaecat cupidatat non proident sunt culpa qui officia deserunt mollit anim id est laborum".split(" ");
 const rnd = (n: number) => Math.floor(Math.random() * n);
@@ -293,9 +301,11 @@ export function diffHtml(a: string, b: string, by: string): Out {
   const parts = by === "lines" ? diffLines(a, b) : diffWordsWithSpace(a, b);
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   let add = 0, del = 0;
+  // Words are counted as words: the diff's own count includes the spaces between them.
+  const n = (p: { value: string; count?: number }) => by === "lines" ? p.count ?? 1 : p.value.split(/\s+/).filter(Boolean).length;
   const body = parts.map((p) => {
-    if (p.added) { add += p.count ?? 1; return `<ins>${esc(p.value)}</ins>`; }
-    if (p.removed) { del += p.count ?? 1; return `<del>${esc(p.value)}</del>`; }
+    if (p.added) { add += n(p); return `<ins>${esc(p.value)}</ins>`; }
+    if (p.removed) { del += n(p); return `<del>${esc(p.value)}</del>`; }
     return esc(p.value);
   }).join("");
   const unit = by === "lines" ? "lines" : "words";
