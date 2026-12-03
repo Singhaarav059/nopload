@@ -103,7 +103,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     case "examKit": {
       const { examKit, examSpec } = await import("./examkit");
       const spec = examSpec({ preset: s(o.examPreset), w: n(o.examWidth), h: n(o.examHeight), minKb: n(o.examMinKb), maxKb: n(o.examMaxKb) });
-      return examKit(files, { spec, fit: o.examFit === "pad" ? "pad" : "crop", gray: b(o.examGray) }, progress);
+      return examKit(files, { spec, fit: o.examFit === "pad" ? "pad" : "crop", gray: b(o.examGray), anchor: s(o.examAnchor) || undefined, dpi: s(o.examDpi) === "none" ? undefined : n(o.examDpi) || undefined }, progress);
     }
     case "repair": {
       const { repair } = await import("./optimize");

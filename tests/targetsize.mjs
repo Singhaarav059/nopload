@@ -215,5 +215,18 @@ await test("an exam size that can't be met is reported, not faked", async () => 
   ok(r.bytes.length > KB, "fits after all");
 });
 
+await test("exam crop keeps the chosen part, and the JPEG says its DPI", async () => {
+  // Left half black, right half white: a square crop from a 2:1 picture.
+  const w = 400, h = 200, data = new Uint8Array(w * h * 3);
+  for (let y = 0; y < h; y++) data.fill(255, (y * w + w / 2) * 3, (y * w + w) * 3);
+  const mean = async (bytes) => { const p = await decodeJpeg(bytes); let t = 0; for (const v of p.data) t += v; return t / p.data.length; };
+  const left = await fitImage({ w, h, ch: 3, data }, { w: 100, h: 100, minKb: 0, maxKb: 50, fit: "crop", gray: false, anchor: "middle-left", dpi: 300 });
+  const right = await fitImage({ w, h, ch: 3, data }, { w: 100, h: 100, minKb: 0, maxKb: 50, fit: "crop", gray: false, anchor: "top-right" });
+  ok(await mean(left.bytes) < 30 && await mean(right.bytes) > 225, `left ${await mean(left.bytes)}, right ${await mean(right.bytes)}`);
+  const b = left.bytes;
+  eq(String.fromCharCode(...b.subarray(6, 11)), "JFIF\0", "JFIF header");
+  eq([b[13], (b[14] << 8) | b[15], (b[16] << 8) | b[17]].join(), "1,300,300", "units and density");
+});
+
 console.log(results.failed ? `\n${results.failed} failed` : "\nall passed");
 process.exit(results.failed ? 1 : 0);

@@ -17,7 +17,7 @@ Line numbers are those of `combined` at dab5e50, before this change.
 
 Rows with a split verdict ("RELAX the length, KEEP the volume") count under each.
 
-Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 38, Kept 1, Left 35, Not added (no new dependencies in this change) 4, Partly 3, — 56; C Already open 1, Done 127, Left 15, Not added (no new dependencies in this change) 13, Partly 43, — 115.
+Status totals: A Already open 1, Done 29, Left 1, — 5; B Already open 1, Done 39, Kept 1, Left 33, Not added (no new dependencies in this change) 4, Partly 4, — 56; C Already open 1, Done 127, Left 15, Not added (no new dependencies in this change) 13, Partly 43, — 115.
 
 ## What changed for every tool
 
@@ -149,9 +149,9 @@ thumbnails) does **not** go through `fitScale`.
 | Compress to size | src/lib/pdf/targetsize.ts:15-18 | The search range is 30–300 dpi and quality 20–85. Text and vectors are never rasterised, so text-heavy files hit a floor (`targetMissed`). | Keeps the text layer. | RELAX | Add an opt-in "allow rasterising pages" last resort: render pages to JPEG at the found dpi (PDF/A raster code path exists in convert.ts:723) when `targetMissed`. | Left: the search is tuned by tests/targetsize.mjs; widening needs re-tuning |
 | Compress to size | src/lib/pdf/targetsize.ts:20 | At most 6 refinement passes after the floor pass, so the result may sit at 70–90% of the target. | Each pass re-encodes every image. | KEEP | Reasonable for time. Could be 8 when the file is under 20 MB. | — |
 | Compress to size | src/lib/pdf/targetsize.ts:51 | Decoded-image cache capped at 256 MB. | Memory. | RELAX | `Math.min(1024, memoryBudget()/4)` MB (budget.ts). | Done: a quarter of the device budget, 256 MB to 1 GB |
-| Exam kit | src/lib/pdf/examkit.ts:29-37 | The crop is always the **centre**; the face or signature cannot be positioned. | Simplicity. | RELAX | Accept `cropX/cropY` fractions (0–1) and use them for `x0/y0`, or reuse the Scanner corner UI for a crop box. | Left: needs a crop-position control and strings |
+| Exam kit | src/lib/pdf/examkit.ts:29-37 | The crop is always the **centre**; the face or signature cannot be positioned. | Simplicity. | RELAX | Accept `cropX/cropY` fractions (0–1) and use them for `x0/y0`, or reuse the Scanner corner UI for a crop box. | Done: Part to keep, any of nine positions (examAnchor), for Crop |
 | Exam kit | src/lib/pdf/examkit.ts:88-90 | JPEG quality is searched from 10 to 95; below q10 the result is `tooBig`. | JPEG floor. | KEEP | At fixed pixel dims nothing else is lossless-safe. Optional: say "try greyscale" in the tooBig note. | — |
-| Exam kit | src/lib/pdf/examkit.ts:125 | Output is always JPEG, with no DPI metadata (some portals check 200/300 dpi in JFIF). | Fixed. | RELAX | Write the JFIF density (bytes 13-17 of the APP0) from a `dpi` option. This is a few bytes of patching; `pad()` already edits segments. | Left: needs a format option and strings |
+| Exam kit | src/lib/pdf/examkit.ts:125 | Output is always JPEG, with no DPI metadata (some portals check 200/300 dpi in JFIF). | Fixed. | RELAX | Write the JFIF density (bytes 13-17 of the APP0) from a `dpi` option. This is a few bytes of patching; `pad()` already edits segments. | Partly: Resolution written in the file: not set, 200, 300 or Custom… 1–2,400 dpi (JFIF density); output stays JPEG, which portals ask for |
 
 #### Organise, split, impose
 

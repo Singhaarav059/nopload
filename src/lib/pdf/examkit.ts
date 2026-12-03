@@ -24,14 +24,16 @@ export const EXAM_PRESETS = {
 
 export type Fit = "crop" | "pad";
 
-// The middle of `p` at the aspect ratio of w x h ("crop"), or all of it on
+// The part of `p` at the aspect ratio of w x h ("crop"; `anchor` says which
+// part, "top-center" to keep a head, the middle by default), or all of it on
 // white ("pad"), resampled to exactly w x h.
-function frame(p: Pixels & { ch: 1 | 3 }, w: number, h: number, fit: Fit): Pixels {
+function frame(p: Pixels & { ch: 1 | 3 }, w: number, h: number, fit: Fit, anchor = "middle-center"): Pixels {
   if (fit === "crop") {
     const cw = Math.min(p.w, Math.round((p.h * w) / h));
     const chh = Math.min(p.h, Math.round((p.w * h) / w));
-    const x0 = Math.floor((p.w - cw) / 2);
-    const y0 = Math.floor((p.h - chh) / 2);
+    const [v, hz] = anchor.split("-");
+    const x0 = hz === "left" ? 0 : hz === "right" ? p.w - cw : Math.floor((p.w - cw) / 2);
+    const y0 = v === "top" ? 0 : v === "bottom" ? p.h - chh : Math.floor((p.h - chh) / 2);
     const data = new Uint8Array(cw * chh * p.ch);
     for (let y = 0; y < chh; y++) data.set(p.data.subarray(((y0 + y) * p.w + x0) * p.ch, ((y0 + y) * p.w + x0 + cw) * p.ch), y * cw * p.ch);
     return resample({ w: cw, h: chh, ch: p.ch, data }, w, h);
@@ -72,7 +74,24 @@ function pad(jpg: Uint8Array, extra: number): Uint8Array {
 // tooBig: over the maximum even at the lowest quality.
 export type FitNote = "fits" | "padded" | "tooBig";
 
-export async function fitImage(src: Pixels, o: ExamSpec & { fit: Fit; gray: boolean }): Promise<{ bytes: Uint8Array; quality: number; note: FitNote }> {
+// The JPEG's JFIF header says `dpi` dots per inch (portals that check 200 or
+// 300 dpi read it there). Same length, so sizes found while fitting still hold.
+export function withDpi(jpeg: Uint8Array, dpi: number): Uint8Array {
+  const d = Math.round(dpi);
+  if (!(d >= 1 && d <= 65535)) return jpeg;
+  const jfif = jpeg[2] === 0xff && jpeg[3] === 0xe0 && String.fromCharCode(...jpeg.subarray(6, 11)) === "JFIF\0";
+  if (!jfif) {
+    // No JFIF header: one is added (18 bytes) right after the start marker.
+    const app0 = new Uint8Array([0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 1, d >> 8, d & 255, d >> 8, d & 255, 0, 0]);
+    return new Uint8Array([...jpeg.subarray(0, 2), ...app0, ...jpeg.subarray(2)]);
+  }
+  const out = jpeg.slice();
+  out[13] = 1; // dots per inch
+  out[14] = d >> 8; out[15] = d & 255; out[16] = d >> 8; out[17] = d & 255;
+  return out;
+}
+
+export async function fitImage(src: Pixels, o: ExamSpec & { fit: Fit; gray: boolean; anchor?: string; dpi?: number }): Promise<{ bytes: Uint8Array; quality: number; note: FitNote }> {
   const w = Math.max(1, Math.round(o.w));
   const h = Math.max(1, Math.round(o.h));
   const maxBytes = Math.floor(o.maxKb * 1024);
@@ -80,11 +99,11 @@ export async function fitImage(src: Pixels, o: ExamSpec & { fit: Fit; gray: bool
   let px = src.ch === 4 ? null : (src as Pixels & { ch: 1 | 3 });
   if (!px) throw new Error("CMYK pixels");
   if (o.gray && px.ch === 3) px = luma(px) as Pixels & { ch: 1 };
-  const out = frame(px, w, h, o.fit) as Pixels & { ch: 1 | 3 };
+  const out = frame(px, w, h, o.fit, o.anchor) as Pixels & { ch: 1 | 3 };
 
   // The highest quality from 10 to 95 that fits under the maximum.
   const at = new Map<number, Uint8Array>();
-  const enc = async (q: number) => at.get(q) ?? at.set(q, await encodeJpeg(out, q)).get(q)!;
+  const enc = async (q: number) => at.get(q) ?? at.set(q, o.dpi ? withDpi(await encodeJpeg(out, q), o.dpi) : await encodeJpeg(out, q)).get(q)!;
   let lo = 10;
   let hi = 95;
   if ((await enc(lo)).length > maxBytes) return { bytes: at.get(lo)!, quality: lo, note: "tooBig" };
@@ -110,7 +129,7 @@ export function examSpec(o: { preset: string; w: number; h: number; minKb: numbe
 // Very large photos are first drawn at most four times the target size, which
 // keeps memory low; the final resampling is fitImage's own.
 // Notes: exam:{fits|padded|tooBig}:{w}:{h}:{bytes}:{minKb}:{maxKb}
-export async function examKit(files: File[], o: { spec: ExamSpec; fit: Fit; gray: boolean }, progress?: Progress): Promise<Output[]> {
+export async function examKit(files: File[], o: { spec: ExamSpec; fit: Fit; gray: boolean; anchor?: string; dpi?: number }, progress?: Progress): Promise<Output[]> {
   const { loadImage } = await import("./images");
   const out: Output[] = [];
   for (let i = 0; i < files.length; i++) {
@@ -127,7 +146,7 @@ export async function examKit(files: File[], o: { spec: ExamSpec; fit: Fit; gray
     bmp.close();
     const px = fromRGBA(ctx.getImageData(0, 0, canvas.width, canvas.height), 3);
     canvas.width = canvas.height = 0;
-    const r = await fitImage(px, { ...o.spec, fit: o.fit, gray: o.gray });
+    const r = await fitImage(px, { ...o.spec, fit: o.fit, gray: o.gray, anchor: o.anchor, dpi: o.dpi });
     out.push({
       name: `${baseName(files[i].name)}-${o.spec.w}x${o.spec.h}.jpg`,
       blob: new Blob([r.bytes as BlobPart], { type: "image/jpeg" }),

@@ -251,7 +251,11 @@ const ALL: Tool[] = [
       { key: "examMinKb", type: "number", min: 0, max: 100000, default: 10, when: { key: "examPreset", is: ["custom"] } },
       { key: "examMaxKb", type: "number", min: 1, max: 100000, default: 50, when: { key: "examPreset", is: ["custom"] } },
       { key: "examFit", type: "select", choices: ["crop", "pad"], default: "crop" },
+      // Which part a crop keeps (src/lib/pdf/examkit.ts frame).
+      { key: "examAnchor", type: "position", default: "middle-center", grid: 9, when: { key: "examFit", is: ["crop"] } },
       { key: "examGray", type: "toggle", default: false },
+      // Written in the JPEG's JFIF header (src/lib/pdf/examkit.ts withDpi).
+      { key: "examDpi", type: "select", choices: ["none", "200", "300"], default: "none", custom: { min: 1, max: 2400, unit: "dpi", default: "600" } },
     ],
   },
   {
