@@ -13,7 +13,9 @@ export const FAMILY_TINT: Record<FamilyId, string> = {
   files: "optimize", utilities: "organize", business: "optimize", social: "security", security: "security", media: "convertFrom",
 };
 
-export type Opt =
+// `help`: one line under the control; `group`: a heading over the options that share it.
+export type Opt = OptBase & ({ help?: string; group?: string });
+type OptBase =
   | { key: string; label: string; type: "text"; default: string; placeholder?: string; when?: When }
   | { key: string; label: string; type: "textarea"; default: string; placeholder?: string; rows?: number; when?: When }
   | { key: string; label: string; type: "number"; default: number; min?: number; max?: number; step?: number; unit?: string; when?: When }
@@ -92,6 +94,11 @@ export type KitTool = {
   featured?: boolean;
   // A PDF tool elsewhere on the site that does this better: the page points there.
   pdfTool?: string;
+  // Words on the workspace: the main button, the text fields, the empty result.
+  actionLabel?: string;
+  inputLabel?: string;
+  input2Label?: string;
+  emptyHint?: string;
 };
 
 export type Family = { id: FamilyId; name: string; blurb: string; slug: string };

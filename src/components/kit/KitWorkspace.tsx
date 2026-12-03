@@ -1,7 +1,9 @@
 "use client";
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, Download, FileUp, Loader2, Play, RotateCcw, X } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+
+const noop = () => () => {};
+import { Check, ClipboardPaste, Copy, Download, FileUp, Loader2, Play, RotateCcw, X } from "lucide-react";
 import type { FamilyId, KitTool, Opt, Out, Vals } from "@/lib/kit/types";
 import { bytes } from "@/lib/kit/types";
 import { rememberRecent } from "./KitSearch";
@@ -43,6 +45,7 @@ const CUSTOM: Record<string, React.LazyExoticComponent<React.ComponentType<{ too
   folder: lazy(() => import("./custom/FolderInspector")),
   slides: lazy(() => import("./custom/PdfSlideshow")),
   http: lazy(() => import("./custom/HttpClient")),
+  tts: lazy(() => import("./custom/TextToSpeech")),
 };
 
 const defaults = (opts: Opt[] = []) => Object.fromEntries(opts.map((o) => [o.key, o.default])) as Vals;
@@ -116,53 +119,78 @@ function Generic({ tool }: { tool: KitTool }) {
 
   const visible = (tool.opts ?? []).filter((x) => !x.when || x.when.is.includes(o[x.when.key] as string | boolean));
   const wide = tool.input === "two";
+  const changed = (tool.opts ?? []).some((x) => o[x.key] !== x.default);
+  const needsButton = !auto || (fileInput && tool.live === false);
+  const action = tool.actionLabel ?? (tool.input === "none" ? "Generate" : fileInput ? `Process ${tool.input === "files" && files.length > 1 ? `${files.length} files` : "file"}` : "Run");
+  const button = needsButton && (
+    <button type="button" className="btn btn-primary kw-go" onClick={run} disabled={busy || (fileInput && !files.length)}>
+      {busy ? <Loader2 size={16} className="animate-spin" /> : tool.input === "none" ? <RotateCcw size={16} /> : <Play size={16} />}
+      {busy ? "Working…" : action}
+    </button>
+  );
+  const panel = visible.length > 0 || needsButton;
 
   return (
-    <div data-kit-tool={tool.slug} className="mx-auto grid max-w-[1080px] gap-4">
-      {tool.input === "text" && (
-        <Area label="Input" value={text} onChange={setText} onClear={() => setText("")} />
+    <div data-kit-tool={tool.slug} className={`kw ${panel ? "kw-split" : ""}`}>
+      <div className="kw-main">
+        {tool.input === "text" && (
+          <Area label={tool.inputLabel ?? "Input"} value={text} onChange={setText} onClear={() => setText("")} sample={tool.sample} />
+        )}
+        {wide && (
+          <div className="grid gap-4 md:grid-cols-2">
+            <Area label={tool.inputLabel ?? "Original"} value={text} onChange={setText} onClear={() => setText("")} sample={tool.sample} />
+            <Area label={tool.input2Label ?? "Changed"} value={text2} onChange={setText2} onClear={() => setText2("")} sample={tool.sample2} />
+          </div>
+        )}
+        {fileInput && <Drop tool={tool} files={files} setFiles={setFiles} />}
+        {busy && progress > 0 && progress < 1 && <Working family={tool.family} />}
+        {busy && progress > 0 && progress < 1 && (
+          <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-brand transition-[width]" style={{ width: `${progress * 100}%` }} /></div>
+        )}
+        <section aria-live="polite" aria-busy={busy} className="kw-out min-w-0">
+          {out != null && <Result out={out} tool={tool} />}
+          {out == null && fileInput && !files.length && <p className="kw-empty">{tool.emptyHint ?? `Add ${tool.input === "files" ? "files" : "a file"} to see the result here.`}</p>}
+        </section>
+      </div>
+      {panel && (
+        <aside className="kw-panel" aria-label="Settings">
+          {visible.length > 0 && (
+            <div className="kw-panel-head">
+              <h2 className="kw-panel-title">Settings</h2>
+              {changed && <button type="button" className="kw-reset" onClick={() => setO(defaults(tool.opts))}><RotateCcw size={13} /> Reset</button>}
+            </div>
+          )}
+          {visible.length > 0 && <Options opts={visible} o={o} setO={setO} slug={tool.slug} layout="stack" />}
+          {button}
+        </aside>
       )}
-      {wide && (
-        <div className="grid gap-4 md:grid-cols-2">
-          <Area label="Original" value={text} onChange={setText} onClear={() => setText("")} />
-          <Area label="Changed" value={text2} onChange={setText2} onClear={() => setText2("")} />
-        </div>
-      )}
-      {fileInput && <Drop tool={tool} files={files} setFiles={setFiles} />}
-      {visible.length > 0 && <Options opts={visible} o={o} setO={setO} slug={tool.slug} />}
-      {(!auto || (fileInput && tool.live === false)) && (
-        <div>
-          <button type="button" className="btn btn-primary" onClick={run} disabled={busy || (fileInput && !files.length)}>
-            {busy ? <Loader2 size={16} className="animate-spin" /> : tool.input === "none" ? <RotateCcw size={16} /> : <Play size={16} />}
-            {tool.input === "none" ? "Generate" : "Run"}
-          </button>
-        </div>
-      )}
-      {busy && progress > 0 && progress < 1 && <Working family={tool.family} />}
-      {busy && progress > 0 && progress < 1 && (
-        <div className="h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="h-full bg-brand transition-[width]" style={{ width: `${progress * 100}%` }} /></div>
-      )}
-      <section aria-live="polite" aria-busy={busy} className="min-w-0">
-        {out != null && <Result out={out} tool={tool} />}
-        {out == null && fileInput && !files.length && null}
-      </section>
     </div>
   );
 }
 
-function Area({ label, value, onChange, onClear }: { label: string; value: string; onChange: (v: string) => void; onClear: () => void }) {
+function Area({ label, value, onChange, onClear, sample }: { label: string; value: string; onChange: (v: string) => void; onClear: () => void; sample?: string }) {
+  const words = value.trim() ? value.trim().split(/\s+/).length : 0;
+  const lineCount = value ? value.split("\n").length : 0;
   return (
-    <label className="card block p-3">
-      <span className="mb-2 flex items-center justify-between text-[13px] font-medium text-muted">
-        {label}
-        <span className="flex items-center gap-2">
-          <span className="tabular">{[...value].length.toLocaleString()} chars</span>
-          {value && <button type="button" onClick={onClear} className="icon-btn h-7 w-7" aria-label="Clear"><X size={14} /></button>}
+    <div className="card kw-area">
+      <span className="kw-area-head">
+        <label className="kw-area-label" htmlFor={`area-${label}`}>{label}</label>
+        <span className="flex items-center gap-1.5">
+          <span className="tabular kw-count">{[...value].length.toLocaleString()} chars · {words.toLocaleString()} words · {lineCount.toLocaleString()} lines</span>
+          <PasteBtn onPaste={onChange} />
+          {!value && sample && <button type="button" className="btn btn-quiet btn-sm" onClick={() => onChange(sample)}>Sample</button>}
+          {value && <button type="button" onClick={onClear} className="btn btn-quiet btn-sm" aria-label={`Clear ${label}`}><X size={14} /> Clear</button>}
         </span>
       </span>
-      <textarea value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} rows={8} className="field min-h-[180px] resize-y font-mono text-[14px] leading-relaxed" />
-    </label>
+      <textarea id={`area-${label}`} value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} rows={8} className="field min-h-[200px] resize-y font-mono text-[14px] leading-relaxed" />
+    </div>
   );
+}
+
+function PasteBtn({ onPaste }: { onPaste: (v: string) => void }) {
+  const can = useSyncExternalStore(noop, () => !!navigator.clipboard?.readText, () => false);
+  if (!can) return null;
+  return <button type="button" className="btn btn-quiet btn-sm" onClick={async () => { try { onPaste(await navigator.clipboard.readText()); } catch { /* clipboard blocked */ } }}><ClipboardPaste size={14} /> Paste</button>;
 }
 
 function Drop({ tool, files, setFiles }: { tool: KitTool; files: File[]; setFiles: (f: File[]) => void }) {
@@ -233,7 +261,7 @@ export function typedRange(slug: string, x: Extract<Opt, { type: "range" }>): [n
 // The value that stands for "Custom…" in a select (no tool uses it as a choice).
 const OWN = "__custom__";
 
-export function Options({ opts, o, setO, slug = "" }: { opts: Opt[]; o: Vals; setO: React.Dispatch<React.SetStateAction<Vals>>; slug?: string }) {
+export function Options({ opts, o, setO, slug = "", layout = "grid" }: { opts: Opt[]; o: Vals; setO: React.Dispatch<React.SetStateAction<Vals>>; slug?: string; layout?: "grid" | "stack" }) {
   const set = (k: string, v: string | number | boolean) => setO((p) => ({ ...p, [k]: v }));
   // Selects whose Custom… was picked: the field stays while a value is typed or
   // cleared, even when it passes a choice ("1" on the way to "12", "" = Detect).
@@ -241,8 +269,11 @@ export function Options({ opts, o, setO, slug = "" }: { opts: Opt[]; o: Vals; se
   // Image options: the last file picked wasn't a PNG or JPEG within the size.
   const [pickError, setPickError] = useState<Record<string, boolean>>({});
   return (
-    <div className="card grid gap-x-5 gap-y-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
-      {opts.map((x) => {
+    <div className={layout === "stack" ? "kw-opts" : "card grid gap-x-5 gap-y-3 p-4 sm:grid-cols-2 lg:grid-cols-3"}>
+      {opts.map((x, i) => {
+        const head = layout === "stack" && x.group && x.group !== opts[i - 1]?.group ? <p key={`g-${x.group}`} className="kw-group">{x.group}</p> : null;
+        const help = x.help ? <span className="kw-help">{x.help}</span> : null;
+        const field = (() => {
         const id = `opt-${x.key}`;
         const v = o[x.key];
         if (x.type === "toggle") {
@@ -300,7 +331,7 @@ export function Options({ opts, o, setO, slug = "" }: { opts: Opt[]; o: Vals; se
         }
         const own = x.type === "select" && x.custom && (picked[x.key] || !x.choices.some((c) => (Array.isArray(c) ? c[0] : c) === String(v))) ? x.custom : undefined;
         return (
-          <label key={x.key} htmlFor={id} className={`grid gap-1.5 text-[13px] font-medium text-muted ${x.type === "textarea" ? "sm:col-span-2 lg:col-span-3" : ""}`}>
+          <label key={x.key} htmlFor={id} className={`grid gap-1.5 text-[13px] font-medium text-muted ${x.type === "textarea" && layout === "grid" ? "sm:col-span-2 lg:col-span-3" : ""}`}>
             <span className="flex justify-between gap-2">
               {x.label}
             </span>
@@ -339,6 +370,8 @@ export function Options({ opts, o, setO, slug = "" }: { opts: Opt[]; o: Vals; se
             )}
           </label>
         );
+        })();
+        return head || help ? <div key={x.key} className="kw-opt">{head}{field}{help}</div> : field;
       })}
     </div>
   );
@@ -409,7 +442,7 @@ export function Result({ out, tool }: { out: Out; tool: KitTool }) {
           {out.stats.map(([k, v]) => (
             <div key={k} className="card p-4">
               <dt className="text-[12.5px] font-medium text-muted">{k}</dt>
-              <dd className="mt-1 break-words text-[1.35rem] font-semibold tracking-[-0.02em] tabular">{v}</dd>
+              <dd className={`mt-1 break-words tabular ${String(v).length > 22 ? "text-[14.5px] font-medium leading-snug" : "text-[1.35rem] font-semibold tracking-[-0.02em]"}`}>{v}</dd>
             </div>
           ))}
         </dl>

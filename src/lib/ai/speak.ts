@@ -108,6 +108,9 @@ export class DeviceEngine implements Engine {
   private cancelledAt = 0;
   private cur: { seg: Segment; rate: number; onWord: (s: number, e: number) => void; done: () => void; from: number; heard: number } | null = null;
   private paused = false;
+  // Text to Speech's own controls; Read aloud leaves them at 1.
+  pitch = 1;
+  volume = 1;
   constructor(private synth: SpeechSynthesis, private voice: SpeechSynthesisVoice | undefined, private lang: string) {}
 
   say(seg: Segment, rate: number, onWord: (s: number, e: number) => void) {
@@ -131,6 +134,8 @@ export class DeviceEngine implements Engine {
     u.lang = this.voice?.lang ?? this.lang;
     if (this.voice) u.voice = this.voice;
     u.rate = pace(cur.seg, cur.rate);
+    u.pitch = this.pitch;
+    u.volume = this.volume;
     u.onboundary = (e) => {
       if (token !== this.token || e.name === "sentence") return;
       const start = from + e.charIndex;

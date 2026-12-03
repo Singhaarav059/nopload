@@ -326,3 +326,37 @@
   .doc-feats, .doc-guide-list { grid-template-columns: minmax(0, 1fr); }
 }
 .doc-body > .tp-faqs:first-child { border-top: 0; margin-top: -18px; }
+
+/* ---------- Kit workspace: work on the left, settings on the right ---------- */
+
+.kw { display: grid; gap: 16px; align-items: start; }
+.kw-main { display: grid; gap: 16px; min-width: 0; }
+@media (min-width: 1024px) {
+  .kw-split { grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; }
+  .kw-panel { position: sticky; top: 76px; max-height: calc(100svh - 92px); overflow-y: auto; scrollbar-width: thin; }
+}
+@media (max-width: 1023px) {
+  /* On a phone the settings come before the result, the button last among them. */
+  .kw-split .kw-main { display: contents; }
+  .kw-split .kw-out { order: 3; }
+  .kw-split .kw-panel { order: 2; }
+}
+.kw-panel {
+  display: grid; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface);
+}
+.kw-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.kw-panel-title { margin: 0; font-size: 14px; font-weight: 650; color: var(--ink); }
+.kw-reset { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 4px 6px; border-radius: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.kw-reset:hover { color: var(--ink); background: var(--surface-2); }
+.kw-opts { display: grid; gap: 14px; }
+.kw-opt { display: grid; gap: 4px; }
+.kw-group { margin: 6px 0 -4px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--ink); }
+.kw-opts > .kw-opt:first-child .kw-group { margin-top: 0; padding-top: 0; border-top: 0; }
+.kw-help { font-size: 12px; line-height: 1.45; color: var(--muted); }
+.kw-go { width: 100%; justify-content: center; height: 44px; font-size: 15px; }
+.kw-panel .kw-go:only-child { margin: 0; }
+.kw-area { display: grid; gap: 8px; padding: 12px; }
+.kw-area-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; font-size: 13px; color: var(--muted); }
+.kw-area-label { font-weight: 600; color: var(--ink); }
+.kw-count { font-size: 12.5px; margin-inline-end: 4px; }
+.kw-empty { margin: 0; padding: 28px 16px; border: 1px dashed var(--line); border-radius: 14px; text-align: center; font-size: 14px; color: var(--muted); }

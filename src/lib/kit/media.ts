@@ -173,7 +173,7 @@ export const MEDIA_TOOLS: KitTool[] = [
     for (const k of keys) { if (k === ",") { at += 0.5; continue; } const [lo, hi] = DTMF[k], s = Math.round(at * 8000); for (let i = 0; i < T * 8000; i++) { const t = i / 8000; d[s + i] = (Math.sin(2 * Math.PI * lo * t) + Math.sin(2 * Math.PI * hi * t)) * 0.35 * Math.min(1, t / 0.005, (T - t) / 0.005); } at += T + G; }
     return audioOut(b, "dtmf");
   } }),
-  me({ slug: "text-to-speech", name: "Text to Speech", desc: "Read text aloud with your device's voices (plays here; nothing is sent)", input: "text", live: false, sample: "Hello! Everything on this page runs on your device. Your text is never uploaded.", opts: [wide(rg("rate", "Speed", 1, 0.5, 2, 0.05, "×"), 0.1, 10), rg("pitch", "Pitch", 1, 0, 2, 0.05), tx("lang", "Language (e.g. en-IN, hi-IN; empty = auto)", "")], run: async ({ text, o }) => {
+  me({ slug: "text-to-speech", name: "Text to Speech", desc: "Read text aloud in any language your device speaks: pick the voice, speed, pitch and volume, follow along word by word", keywords: "tts read aloud voice speak narrator", custom: "tts", featured: true, input: "text", live: false, sample: "Hello! Everything on this page runs on your device. Your text is never uploaded.", opts: [wide(rg("rate", "Speed", 1, 0.5, 2, 0.05, "×"), 0.1, 10), rg("pitch", "Pitch", 1, 0, 2, 0.05), tx("lang", "Language (e.g. en-IN, hi-IN; empty = auto)", "")], run: async ({ text, o }) => {
     if (!("speechSynthesis" in globalThis)) return { error: "This browser has no speech voices." };
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text); u.rate = +o.rate; u.pitch = +o.pitch;

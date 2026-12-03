@@ -60,3 +60,4 @@ lighthouse/
 # QA suite (tests/qa)
 tests/qa/.fixtures/
 tests/qa/.results/
+scripts/audit/.inventory.json
