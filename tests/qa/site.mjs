@@ -43,8 +43,15 @@ async function axe(page, tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]) {
     window.scrollTo(0, 0);
     // Entrance animations (the install banner fades in after 0.9 s) run to
     // their end first: contrast is measured as it rests, not half-faded.
-    const ends = document.getAnimations().filter((a) => a.effect?.getComputedTiming?.().endTime !== Infinity).map((a) => a.finished.catch(() => {}));
-    await Promise.race([Promise.all(ends), new Promise((r) => setTimeout(r, 3000))]);
+    // The banner itself mounts a frame after hydration, so its fade can start
+    // after a first look: check again until nothing finite is left running.
+    const until = Date.now() + 4000;
+    while (Date.now() < until) {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const running = document.getAnimations().filter((a) => a.playState !== "finished" && a.effect?.getComputedTiming?.().endTime !== Infinity);
+      if (!running.length) break;
+      await Promise.race([Promise.all(running.map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, until - Date.now()))]);
+    }
     // The contrast checker's preview shows the colours being checked, failing ones included, on purpose.
     const r = await window.axe.run({ exclude: [[".checker"]] }, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"] });
     return r.violations.map((v) => ({ id: v.id, impact: v.impact, n: v.nodes.length, sample: v.nodes[0]?.target?.join(" ") }));
