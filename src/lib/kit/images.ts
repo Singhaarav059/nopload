@@ -37,8 +37,10 @@ async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => voi
     if (c.signal?.aborted) { stopped = files.length - i; break; }
     c.onFile?.(f, { state: "working" });
     // One picture that won't open doesn't stop the rest: it's named in the note instead.
+    let opened = false;
     try {
       const img = await decode(f);
+      opened = true;
       const cv = await fn(img, o, f, i, { progress: (p) => progress((i + Math.min(1, Math.max(0, p))) / files.length), signal: c.signal });
       const ff = outFmt(o, f, fixed);
       const x = encFrom(o, f), kb = num(o.e_kb, 0);
@@ -50,12 +52,15 @@ async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => voi
       c.onFile?.(f, { state: "done", outputs: 1 });
     } catch (e) {
       if (files.length === 1) throw e;
-      failed.push({ name: f.name, error: why(e, "couldn't be opened as a picture") });
+      // A picture that opened but couldn't be done (the AI model is missing, say) says so, not "couldn't be opened".
+      failed.push({ name: f.name, error: why(e, opened ? "couldn't be done" : "couldn't be opened as a picture") });
       c.onFile?.(f, { state: "failed", error: failed[failed.length - 1].error });
     }
     progress((i + 1) / files.length);
   }
-  if (!out.length) return { error: stopped ? "Stopped before any file was done." : `None of the ${files.length} files could be opened as pictures.`, failed };
+  // Every file failing the same way (the AI model is missing, say) is one reason, so it's the message.
+  const same = failed.length && failed.every((x) => x.error === failed[0].error) ? failed[0].error : "";
+  if (!out.length) return { error: stopped ? "Stopped before any file was done." : /^[“"A-Z]/.test(same) ? same : `None of the ${files.length} files could be opened as pictures.`, failed };
   const after = out.reduce((a, x) => a + x.blob.size, 0);
   const note = `${bytes(before)} → ${bytes(after)}` + (failed.length ? ` · Skipped ${failed.length} that couldn't be opened: ${failed.slice(0, 5).map((x) => x.name).join(", ")}${failed.length > 5 ? "…" : ""}` : "") + (stopped ? ` · Stopped: ${stopped} not done` : "");
   // Several files in: a gallery even when one came out, so the ones that failed can be retried.
