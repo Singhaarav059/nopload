@@ -25,12 +25,7 @@ const spec = {
     // that adds up to the printed closing balance, and the result says so in numbers.
     statement: {
       files: ["statement.pdf"],
-      // A list when its labels are long (English), cards otherwise (Japanese): the third choice either way.
-      set: async (h) => {
-        const list = h.page.locator('main select[id$="-excelMode"]');
-        if (await list.count()) await list.first().selectOption("statement");
-        else await h.page.locator("main aside.card button").nth(2).click();
-      },
+      set: (h) => h.select("excelMode", "statement"),
       check: async (r, h) => {
         must(r.type === "xlsx" && r.sheets === 3, `${r.type} ${r.sheets} sheets, expected Summary, Transactions, Checks`);
         must(/UPI\/604211\/Grocer Mart Pvt Ltd/.test(r.text), `narration not joined: ${r.text?.slice(0, 120)}`);
