@@ -5,7 +5,7 @@
 // and can be clicked and retyped in place; new text gets a Word-style toolbar. Shapes,
 // arrows, pen and highlighter, blur, erase, numbered steps and pictures sit on top.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowUpRight, Bold, BringToFront, ChevronDown, ChevronUp, Circle, ClipboardCopy, Copy, Crop, Download, Droplets, Eraser, Eye, EyeOff,
   FileUp, FlipHorizontal2, FlipVertical2, Hash, Highlighter, ImagePlus, Italic, Lock, Maximize, Minus, MousePointer2, Pencil, Redo2, RotateCcw, RotateCw, ScanText, SendToBack,
@@ -244,8 +244,9 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
   const tol = 6 / Math.max(z, 0.01);
 
   const startEdit = (id: string) => { setSel(id); setEditing(id); };
-  // The typing box takes the keys as soon as it shows, with its words selected.
-  useEffect(() => { if (editing) { typing.current?.focus(); typing.current?.select(); } }, [editing]);
+  // The typing box takes the keys as soon as it shows, with its words selected: before it is
+  // painted, so a key pressed the moment it appears isn't lost.
+  useLayoutEffect(() => { if (editing) { typing.current?.focus(); typing.current?.select(); } }, [editing]);
   const stopEdit = () => {
     const id = editing, d = docRef.current;
     setEditing(null);

@@ -286,7 +286,7 @@ export async function readLines(src: Cv, lang: string, signal?: AbortSignal): Pr
   bg.fillStyle = "#fff"; bg.fillRect(0, 0, big.width, big.height); bg.imageSmoothingQuality = "high"; bg.drawImage(src, 0, 0, big.width, big.height);
   const { recognise, stop } = await engine.create(lang, 1, signal);
   let read;
-  try { read = await readPage(recognise, grayOf(bg.getImageData(0, 0, big.width, big.height))); }
+  try { read = await readPage(recognise, lightPaper(grayOf(bg.getImageData(0, 0, big.width, big.height)))); }
   finally { await stop(); big.width = big.height = 0; }
   if (read.turns) return [];
   const W = src.width, H = src.height, d = ctx(src).getImageData(0, 0, W, H).data;
@@ -306,6 +306,29 @@ export async function readLines(src: Cv, lang: string, signal?: AbortSignal): Pr
     out.push({ ...b, id: newId(), text: words.map((w) => w.text).join(" "), base, size: Math.round(size * 2) / 2, ink, paper, bold });
   }
   return out.sort((a, c) => a.y - c.y || a.x - c.x);
+}
+
+// Screenshots put light words on dark bars, buttons and dark themes; the reader (made for
+// scans: dark ink on light paper) takes a dark bar for ink and loses the words in it. Where
+// the surroundings are dark (the mean over about two letters' height), the picture is
+// turned negative, so every word reaches it dark on light. Dark words on light stay.
+function lightPaper(g: { w: number; h: number; data: Uint8Array }) {
+  const { w, h, data } = g, R = 24, sum = new Float64Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += data[y * w + x]; sum[(y + 1) * (w + 1) + x + 1] = sum[y * (w + 1) + x + 1] + row; } }
+  const flip = new Uint8Array(w * h);
+  let any = false;
+  for (let y = 0; y < h; y++) {
+    const ya = Math.max(0, y - R), yb = Math.min(h, y + R + 1);
+    for (let x = 0; x < w; x++) {
+      const xa = Math.max(0, x - R), xb = Math.min(w, x + R + 1);
+      const mean = (sum[yb * (w + 1) + xb] - sum[ya * (w + 1) + xb] - sum[yb * (w + 1) + xa] + sum[ya * (w + 1) + xa]) / ((yb - ya) * (xb - xa));
+      if (mean < 100) { flip[y * w + x] = 1; any = true; }
+    }
+  }
+  if (!any) return g;
+  const out = new Uint8Array(data);
+  for (let i = 0; i < out.length; i++) if (flip[i]) out[i] = 255 - out[i];
+  return { w, h, data: out };
 }
 
 // The paper: the middle colour along the box's edge. The ink: the pixels farthest from it.
