@@ -1,6 +1,7 @@
 // Keyboard and screen-reader basics at phone width: the menu is a real modal
 // (focus moves in, Tab stays inside, Escape closes it, focus comes back to the
-// Menu button), the Install button has a name when its text is hidden, and
+// Menu button), the header keeps only Buy me a coffee (with a name while its
+// words are hidden) and Install sits at the foot of the menu, and
 // the home page's file card shows a button to tap. The logo goes home, at the
 // top (and on the home page, back to the top); the Android app's download is
 // offered on Android only.
@@ -34,13 +35,18 @@ await suite(async ({ browser, test }) => {
     return "modal";
   });
 
-  await test("the Install button has a name at phone width", async () => {
-    const pill = page.locator("[data-install-button]");
-    if (!(await pill.count())) return "not offered here";
-    const name = await pill.getAttribute("aria-label");
-    if (!name) throw new Error("no accessible name");
-    await page.getByRole("button", { name }).first().waitFor();
-    return name;
+  await test("phone header: the coffee cup has a name; Install is at the foot of the menu, not the header", async () => {
+    const cup = page.locator('header [data-coffee="header"]');
+    if (!(await cup.isVisible())) throw new Error("no coffee link in the header");
+    const name = (await cup.textContent()).trim();
+    if (!name.startsWith(t["support.coffee"])) throw new Error(`name "${name}"`);
+    if (await page.locator("header .hdr-bar [data-install-button]").count()) throw new Error("Install is still in the header bar");
+    await page.getByRole("button", { name: t["nav.menu"] }).click();
+    const install = page.getByRole("dialog", { name: t["nav.menu"] }).locator("[data-install-button]");
+    if (!(await install.isVisible())) throw new Error("no Install in the menu");
+    if ((await install.getAttribute("aria-label")) !== t["install.cta"]) throw new Error("Install has no name");
+    await page.keyboard.press("Escape");
+    return `cup "${name}"; Install in the menu`;
   });
 
   await test("the home page's file card shows a button to tap", async () => {
@@ -82,7 +88,8 @@ await suite(async ({ browser, test }) => {
       const p = await c.newPage();
       try {
         await open(p, "/en");
-        const pill = p.locator("[data-install-button]").first();
+        await p.getByRole("button", { name: t["nav.menu"] }).click();
+        const pill = p.getByRole("dialog", { name: t["nav.menu"] }).locator("[data-install-button]");
         if (!(await pill.waitFor({ timeout: 5000 }).then(() => pill.isVisible(), () => false))) return "no Install button here";
         await pill.click();
         await p.getByRole("dialog").first().waitFor();

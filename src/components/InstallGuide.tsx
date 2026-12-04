@@ -55,13 +55,15 @@ export const openInstall = () => window.dispatchEvent(new Event(OPEN));
 
 // The header's "Install app": the browser's own prompt where there is one,
 // else the sheet with this device's steps. Hidden in the installed app.
-export function InstallButton() {
+// Out of the header since 12-05 (Aarav: less in the way): at the foot of the
+// sidebar and of the phone menu, styled by `className` there.
+export function InstallButton({ className = "install-pill" }: { className?: string }) {
   const { t } = useI18n();
   const { ready, installed, prompt } = useInstall();
   if (installed) return null;
   return (
-    <button type="button" data-install-button className="install-pill" aria-label={t("install.cta")} onClick={() => void (ready ? prompt() : openInstall())}>
-      <Download size={15} strokeWidth={2} aria-hidden /> <span>{t("install.cta")}</span>
+    <button type="button" data-install-button className={className} aria-label={t("install.cta")} onClick={() => void (ready ? prompt() : openInstall())}>
+      <Download size={16} strokeWidth={1.9} aria-hidden /> <span>{t("install.cta")}</span>
     </button>
   );
 }

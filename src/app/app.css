@@ -691,6 +691,19 @@ html[data-viewer] body { overflow: hidden; }
 .install-pill:hover { background: var(--surface-2); color: var(--ink); }
 @media (max-width: 420px) { .install-pill { padding: 0 11px; } .install-pill span { display: none; } }
 html[data-app] .install-pill { display: none; }
+/* The header's support link (Coffee.tsx): quiet like the icons beside it, the
+   words dropped on narrow phones (kept for screen readers), the cup always. */
+.coffee-pill {
+  display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px 0 9px; border-radius: 999px;
+  font-size: 13px; font-weight: 550; color: var(--ink-2); text-decoration: none; white-space: nowrap;
+  transition: background-color 160ms, color 160ms;
+}
+.coffee-pill:hover, .coffee-pill:focus-visible { background: var(--surface-2); color: var(--ink); }
+@media (max-width: 480px) {
+  .coffee-pill { padding: 0; width: 36px; justify-content: center; }
+  .coffee-pill .coffee-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (pointer: coarse) { .coffee-pill { height: 42px; min-width: 42px; } }
 .install-banner:not(.aurora) {
   background: linear-gradient(135deg, color-mix(in oklab, var(--accent) 12%, var(--surface)), var(--surface));
   border: 1px solid color-mix(in oklab, var(--accent) 22%, var(--line));

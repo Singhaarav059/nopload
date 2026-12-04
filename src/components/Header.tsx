@@ -17,6 +17,7 @@ import { useDialog } from "@/lib/useDialog";
 import { ThemeMenu, ThemeSwitch } from "./ThemeMenu";
 import { openCommandBar } from "./CommandBar";
 import { InstallButton } from "./InstallGuide";
+import { CoffeeCup, CoffeeLink } from "./Coffee";
 import { goHome } from "@/lib/home";
 
 // Every tool's icon only shows in the phone menu: loaded when it opens (P3-03).
@@ -174,7 +175,11 @@ export function Header() {
             )}
           </div>
 
-          <InstallButton />
+          {/* Always in view, on every screen size: the owner's support page (Coffee.tsx). */}
+          <CoffeeLink where="header" className="coffee-pill">
+            <CoffeeCup size={20} />
+            <span className="coffee-label">{t("support.coffee")}</span>
+          </CoffeeLink>
 
           {/* search: a field on wide screens, an icon on phones; both open the command bar */}
           <button type="button" data-command className="hdr-narrow hidden h-9 w-[240px] items-center gap-2 rounded-full border border-line bg-surface ps-3.5 pe-2 text-[13px] text-muted transition-colors hover:border-line-strong lg:inline-flex" aria-label={t("cmd.label")} onClick={openCommandBar}>
@@ -234,6 +239,9 @@ export function Header() {
             <select id="m-lang" className="field mt-1.5" value={locale} onChange={(e) => switchLocale(e.target.value as Locale)}>
               {LOCALES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
             </select>
+            <div className="mt-8 border-t border-line pt-4">
+              <InstallButton className="btn btn-quiet btn-sm" />
+            </div>
           </div>
         </div>
       )}

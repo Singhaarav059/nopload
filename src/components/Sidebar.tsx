@@ -19,6 +19,7 @@ import { BRAND } from "@/lib/brand";
 import { Glyph } from "./Glyph";
 import { Padlock } from "./Doodles";
 import { CoffeeCup, CoffeeLink } from "./Coffee";
+import { InstallButton } from "./InstallGuide";
 
 export type SideFamily = { id: string; slug: string; name: string; n: number; colour: string };
 
@@ -103,6 +104,7 @@ function Rail({ families, contact, path }: Props & { path: string }) {
               : <Link href={href(contact)} className="side-link"><Mail size={16} strokeWidth={1.9} aria-hidden /> {t("foot.contact")}</Link>}
           </li>
         )}
+        <li><InstallButton className="side-link w-full text-start" /></li>
         <li><CoffeeLink where="sidebar" className="side-link"><CoffeeCup size={18} /> {t("support.coffee")}</CoffeeLink></li>
       </ul>
     </aside>

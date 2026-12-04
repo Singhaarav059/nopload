@@ -1,5 +1,6 @@
-// "Buy me a coffee": the owner's support link, in the footer, the sidebar and
-// a quiet line once a tool has finished. Every copy goes to exactly the same
+// "Buy me a coffee": the owner's support link, in the header (always in view,
+// at every width), the footer, the sidebar and a quiet line once a tool has
+// finished. Every copy goes to exactly the same
 // address, opens a new tab with no opener and no referrer, and is a plain
 // link (no script, frame or request of its own). The line never shows before
 // a result, can be hidden for good, and reads right in Arabic, on a 360 px
@@ -47,10 +48,10 @@ await suite(async ({ browser, test }) => {
   const page = await ctx.newPage();
   const t = dict("en");
 
-  await test("footer and sidebar: the exact address, a new tab, no opener, no referrer", async () => {
+  await test("header, footer and sidebar: the exact address, a new tab, no opener, no referrer", async () => {
     await open(page, "/en");
     const all = await links(page);
-    for (const where of ["footer", "sidebar"]) {
+    for (const where of ["header", "footer", "sidebar"]) {
       const l = all.find((x) => x.where === where);
       if (!l) throw new Error(`no ${where} link`);
       exact(l);
@@ -103,7 +104,7 @@ await suite(async ({ browser, test }) => {
     if (await line.count()) throw new Error("back after the next run");
     // The footer and sidebar links stay: only the line is hidden.
     const left = (await links(page)).map((l) => l.where).sort().join(",");
-    if (left !== "footer,sidebar") throw new Error(left);
+    if (left !== "footer,header,sidebar") throw new Error(left);
     await page.evaluate(() => localStorage.removeItem("nopload:coffee-hidden"));
     return "closed, remembered, links kept";
   });
@@ -127,7 +128,7 @@ await suite(async ({ browser, test }) => {
     await page.locator("[data-coffee-nudge]").waitFor({ timeout: 10000 });
     if ((await page.evaluate(() => document.documentElement.dir)) !== "rtl") throw new Error("not rtl");
     const all = await links(page);
-    for (const where of ["footer", "sidebar", "result"]) {
+    for (const where of ["header", "footer", "sidebar", "result"]) {
       const l = all.find((x) => x.where === where);
       exact(l);
       if (!l.text.startsWith(ar["support.coffee"])) throw new Error(`${where}: ${l.text}`);
@@ -146,9 +147,12 @@ await suite(async ({ browser, test }) => {
     await line.scrollIntoViewIfNeeded();
     const r = await page.evaluate(() => {
       const box = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; };
-      return { line: box("[data-coffee-nudge]"), foot: box('[data-coffee="footer"]'), close: document.querySelector("[data-coffee-hide]").getBoundingClientRect().height, wide: document.documentElement.scrollWidth, vw: innerWidth };
+      const cup = document.querySelector('[data-coffee="header"]').getBoundingClientRect();
+      return { line: box("[data-coffee-nudge]"), foot: box('[data-coffee="footer"]'), head: [Math.round(cup.left), Math.round(cup.right), Math.round(cup.top)], close: document.querySelector("[data-coffee-hide]").getBoundingClientRect().height, wide: document.documentElement.scrollWidth, vw: innerWidth };
     });
     if (r.wide > r.vw || r.line[0] < 0 || r.line[1] > r.vw || r.foot[0] < 0 || r.foot[1] > r.vw || r.close < 24) throw new Error(JSON.stringify(r));
+    // The header stays on screen while scrolled: the cup is still in view down by the result.
+    if (r.head[0] < 0 || r.head[1] > r.vw || r.head[2] < 0 || r.head[2] > 60 || r.head[1] - r.head[0] < 24) throw new Error(`header cup ${JSON.stringify(r)}`);
     await page.setViewportSize({ width: 1280, height: 900 });
     return JSON.stringify(r);
   });
@@ -163,7 +167,7 @@ await suite(async ({ browser, test }) => {
       await p.locator("[data-coffee-nudge]").waitFor({ timeout: 10000 });
       if ((await p.evaluate(() => document.documentElement.dataset.theme)) !== theme) throw new Error("theme not applied");
       const out = [];
-      for (const where of ["footer", "sidebar", "result"]) {
+      for (const where of ["header", "footer", "sidebar", "result"]) {
         const ratio = await contrast(p.locator(`[data-coffee="${where}"]`));
         if (ratio < 4.5) throw new Error(`${where} contrast ${ratio.toFixed(2)}`);
         out.push(`${where} ${ratio.toFixed(1)}:1`);
