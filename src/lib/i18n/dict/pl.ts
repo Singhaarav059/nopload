@@ -1751,6 +1751,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.rejectSuggestion": "Odrzuć: {label}",
   "res.summaryServer": "Napisane przez AI na serwerze na podstawie tekstu dokumentu. Sprawdź wszystko, co ważne.",
   "res.translateServer": "Przetłumaczone przez AI na serwerze. Sprawdź wszystko, co ważne.",
+  "res.tableRows": "{sheet} · wiersze: {n}",
   "ai.server": "AI na serwerze",
   "ai.server.who": "Tekst trafia szyfrowanym połączeniem do usług AI, z których korzystamy, i nie przechowujemy go. Gemini od Google, pytany tylko wtedy, gdy pozostałe usługi nie odpowiadają, może go używać do ulepszania swojej AI, więc nie używaj narzędzi AI do poufnych dokumentów.",
   "ai.server.more": "Jakie to usługi i jak traktują twój tekst",

@@ -1757,6 +1757,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.rejectSuggestion": "{label} ablehnen",
   "res.summaryServer": "Von der Server-KI aus dem Text des Dokuments geschrieben. Prüfe alles, was wichtig ist.",
   "res.translateServer": "Von der Server-KI übersetzt. Prüfe alles, was wichtig ist.",
+  "res.tableRows": "{sheet} · {n} Zeilen",
   "ai.server": "Server-KI",
   "ai.server.who": "Er geht über eine verschlüsselte Verbindung an die KI-Dienste, die wir nutzen, und wir speichern ihn nicht. Gemini von Google, das nur gefragt wird, wenn die anderen nicht antworten, kann ihn zur Verbesserung seiner KI nutzen. Verwende die KI-Tools deshalb nicht für vertrauliche Dokumente.",
   "ai.server.more": "Welche Dienste, und wie sie mit deinem Text umgehen",

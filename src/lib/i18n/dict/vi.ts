@@ -1751,6 +1751,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.rejectSuggestion": "Từ chối {label}",
   "res.summaryServer": "Do AI máy chủ viết từ văn bản của tài liệu. Hãy kiểm tra mọi điều quan trọng.",
   "res.translateServer": "Do AI máy chủ dịch. Hãy kiểm tra mọi điều quan trọng.",
+  "res.tableRows": "{sheet} · {n} hàng",
   "ai.server": "AI máy chủ",
   "ai.server.who": "Dữ liệu được gửi qua kết nối mã hóa đến các dịch vụ AI mà chúng tôi sử dụng, và chúng tôi không lưu trữ nó. Gemini của Google, chỉ được dùng khi các dịch vụ khác không phản hồi, có thể dùng nó để cải thiện AI của mình, vì vậy đừng dùng các công cụ AI cho tài liệu nhạy cảm.",
   "ai.server.more": "Những dịch vụ nào, và họ xử lý văn bản của bạn ra sao",

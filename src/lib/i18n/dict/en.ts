@@ -2280,6 +2280,7 @@ const en = {
   "res.summaryTruncated": "The document is long, so the server AI read its opening and key sentences, not all of it.",
   "res.summaryServer": "Written by server AI from the document's text. Check anything important.",
   "res.translateServer": "Translated by server AI. Check anything important.",
+  "res.tableRows": "{sheet} · {n} rows",
   "ai.server": "Server AI",
   "ai.server.who": "It goes over an encrypted connection to the AI services we use, and we don't store it. Google's Gemini, asked only when the others don't answer, may use it to improve its AI, so don't use the AI tools on sensitive documents.",
   "ai.server.more": "Which services, and how they handle your text",

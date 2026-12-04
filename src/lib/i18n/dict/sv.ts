@@ -1751,6 +1751,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.rejectSuggestion": "Avvisa {label}",
   "res.summaryServer": "Skriven av AI:n på servern utifrån dokumentets text. Kontrollera allt som är viktigt.",
   "res.translateServer": "Översatt av AI:n på servern. Kontrollera allt som är viktigt.",
+  "res.tableRows": "{sheet} · {n} rader",
   "ai.server": "AI på servern",
   "ai.server.who": "Den skickas över en krypterad anslutning till de AI-tjänster vi använder, och vi sparar den inte. Googles Gemini, som bara tillfrågas när de andra inte svarar, kan använda den för att förbättra sin AI, så använd inte AI-verktygen för känsliga dokument.",
   "ai.server.more": "Vilka tjänster, och hur de hanterar din text",

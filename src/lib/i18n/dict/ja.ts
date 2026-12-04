@@ -1151,6 +1151,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.rejectSuggestion": "{label} を却下",
   "res.summaryServer": "文書のテキストをもとにサーバー AI が書きました。重要な点は確認してください。",
   "res.translateServer": "サーバー AI が翻訳しました。重要な点は確認してください。",
+  "res.tableRows": "{sheet} · {n} 行",
   "ai.server": "サーバー AI",
   "ai.server.who": "テキストは暗号化された接続で、当サイトが利用する AI サービスに送られます。当サイトは保存しません。ほかのサービスが応答しないときにだけ使う Google の Gemini は、テキストを自社の AI の改善に使うことがあります。機密性の高い文書には AI ツールを使わないでください。",
   "ai.server.more": "利用しているサービスと、テキストの扱い",

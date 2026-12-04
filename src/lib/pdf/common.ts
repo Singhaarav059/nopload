@@ -9,7 +9,10 @@ import { PdfError } from "./errors";
 // `skipped`: files, or pages of a file, that failed and were left out while the rest came through.
 export type Skipped = { file: string; page?: number; code: string };
 // `report`: what a tool checked about its result (redaction, PDF/A), shown with it.
-export type Output = { name: string; blob: Blob; note?: string; print?: boolean; unrestricted?: boolean; skipped?: Skipped[]; report?: Report };
+export type Output = { name: string; blob: Blob; note?: string; print?: boolean; unrestricted?: boolean; skipped?: Skipped[]; report?: Report; table?: TablePreview };
+// A spreadsheet result's first rows, shown before it's downloaded; `marks`: cells
+// the totals check passed or failed (0-based, in `rows`).
+export type TablePreview = { sheet: string; rows: string[][]; total: number; marks: { r: number; c: number; ok: boolean }[] };
 // Redaction: boxes drawn, searched texts, and how many of them a fresh read of
 // the result still finds (pdf.js text, and OCR of scanned pages; null when OCR
 // couldn't run); what else went: annotations, attached files, document properties.

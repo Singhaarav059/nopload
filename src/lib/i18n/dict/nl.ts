@@ -1751,6 +1751,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.rejectSuggestion": "{label} weigeren",
   "res.summaryServer": "Geschreven door de Server-AI op basis van de tekst van het document. Controleer alles wat belangrijk is.",
   "res.translateServer": "Vertaald door de Server-AI. Controleer alles wat belangrijk is.",
+  "res.tableRows": "{sheet} · {n} rijen",
   "ai.server": "Server-AI",
   "ai.server.who": "Het gaat via een versleutelde verbinding naar de AI-diensten die we gebruiken, en wij bewaren het niet. Gemini van Google, dat alleen wordt gevraagd als de andere niet antwoorden, kan het gebruiken om zijn AI te verbeteren, dus gebruik de AI-tools niet voor gevoelige documenten.",
   "ai.server.more": "Welke diensten, en hoe ze met je tekst omgaan",

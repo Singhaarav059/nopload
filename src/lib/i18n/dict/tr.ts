@@ -1751,6 +1751,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.rejectSuggestion": "Reddet: {label}",
   "res.summaryServer": "Belgenin metninden sunucu yapay zekâsı tarafından yazıldı. Önemli olan her şeyi kontrol edin.",
   "res.translateServer": "Sunucu yapay zekâsı tarafından çevrildi. Önemli olan her şeyi kontrol edin.",
+  "res.tableRows": "{sheet} · {n} satır",
   "ai.server": "Sunucu yapay zekâsı",
   "ai.server.who": "Kullandığımız yapay zekâ hizmetlerine şifreli bir bağlantı üzerinden gider ve biz saklamayız. Yalnızca diğerleri yanıt vermediğinde başvurulan Google'ın Gemini modeli bunu kendi yapay zekâsını geliştirmek için kullanabilir; bu yüzden yapay zekâ araçlarını hassas belgelerde kullanmayın.",
   "ai.server.more": "Hangi hizmetler ve metninizi nasıl işledikleri",

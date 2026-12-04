@@ -7,9 +7,11 @@ const spec = {
   files: ["report.pdf"],
   variants: {
     defaults: {
-      check: (r) => {
+      check: async (r, h) => {
         must(r.type === "xlsx" && r.sheets === 3, `${r.type} ${r.sheets} sheets, expected 3`);
         table(r);
+        const shown = await h.page.locator("[data-table-preview] table").innerText();
+        must(/North/.test(shown), `preview: ${shown.slice(0, 80)}`);
       },
     },
     "one sheet": {
@@ -31,7 +33,14 @@ const spec = {
         must((await line.getAttribute("data-statement")) === "ok", `result: ${await line.innerText().catch(() => "none")}`);
         const said = await line.innerText();
         must(/10,000\.00/.test(said) && /52,121\.40/.test(said) && /21,560\.50/.test(said) && /40,560\.90/.test(said), said);
-        return said;
+        // Before download: the Transactions sheet's first rows, the checked balances marked, none failed.
+        const preview = h.page.locator("[data-table-preview]");
+        const cap = await preview.locator("figcaption").innerText();
+        must(/^Transactions · /.test(cap), `preview caption: ${cap}`);
+        must(/Grocer Mart/.test(await preview.locator("table").innerText()), "preview has no transactions");
+        const ok = await preview.locator("td[data-mark=ok]").count(), bad = await preview.locator("td[data-mark=bad]").count();
+        must(ok > 0 && bad === 0, `preview marks: ${ok} ok, ${bad} bad`);
+        return `${said} · preview ${cap}, ${ok} cells marked`;
       },
     },
   },

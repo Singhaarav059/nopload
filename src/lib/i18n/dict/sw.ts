@@ -1751,6 +1751,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.rejectSuggestion": "Kataa {label}",
   "res.summaryServer": "Imeandikwa na AI ya seva kutokana na maandishi ya hati. Hakiki chochote muhimu.",
   "res.translateServer": "Imetafsiriwa na AI ya seva. Hakiki chochote muhimu.",
+  "res.tableRows": "{sheet} · safu {n}",
   "ai.server": "AI ya seva",
   "ai.server.who": "Hutumwa kupitia muunganisho uliosimbwa kwa huduma za AI tunazotumia, na hatuyahifadhi. Gemini ya Google, inayoulizwa tu pale huduma nyingine zisipojibu, inaweza kuyatumia kuboresha AI yake, kwa hiyo usitumie zana za AI kwa hati nyeti.",
   "ai.server.more": "Huduma zipi, na jinsi zinavyoshughulikia maandishi yako",

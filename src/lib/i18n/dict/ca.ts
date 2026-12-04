@@ -1751,6 +1751,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.rejectSuggestion": "Rebutja {label}",
   "res.summaryServer": "Escrit per la IA al servidor a partir del text del document. Comprova tot el que sigui important.",
   "res.translateServer": "Traduït per la IA al servidor. Comprova tot el que sigui important.",
+  "res.tableRows": "{sheet} · {n} files",
   "ai.server": "IA al servidor",
   "ai.server.who": "Viatja per una connexió xifrada als serveis d'IA que fem servir, i no el desem. Gemini de Google, a qui només es recorre quan els altres no responen, el pot fer servir per millorar la seva IA, així que no facis servir les eines d'IA amb documents sensibles.",
   "ai.server.more": "Quins serveis són i com tracten el teu text",

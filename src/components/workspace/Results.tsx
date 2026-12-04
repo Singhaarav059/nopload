@@ -12,6 +12,7 @@ import { ResultGallery } from "../ResultGallery";
 import { handOff } from "@/lib/handoff";
 import { humanSize, type Output } from "@/lib/pdf/common";
 import { markdownToText } from "@/lib/ai/extractive";
+import { TablePreview } from "./TablePreview";
 import { blocksOf } from "@/lib/ai/format";
 import { Blocks } from "./AnswerBlocks";
 import { TOOLS, type Tool, type ToolId } from "@/lib/tools";
@@ -249,6 +250,7 @@ export function Results({ tool, outputs, onReset, egress }: { tool: Tool; output
         </div>
       )}
       {pdfs.length === 1 && outputs.length === 1 && <PdfPages file={pdfs[0].blob} />}
+      {first?.table && <TablePreview table={first.table} />}
 
       {summary && outputs.map((o, i) => <Summary key={i} output={o} named={outputs.length > 1} />)}
       <ReportView outputs={outputs} />

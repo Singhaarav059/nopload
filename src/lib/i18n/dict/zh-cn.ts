@@ -1151,6 +1151,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.rejectSuggestion": "拒绝{label}",
   "res.summaryServer": "由服务器 AI 根据文档的文字写成。重要内容请自行核实。",
   "res.translateServer": "由服务器 AI 翻译。重要内容请自行核实。",
+  "res.tableRows": "{sheet} · {n} 行",
   "ai.server": "服务器 AI",
   "ai.server.who": "文字通过加密连接发送给我们使用的 AI 服务，我们不会保存。只有在其他服务没有响应时才会用到的 Google Gemini，可能会用它来改进自己的 AI，所以请不要用 AI 工具处理敏感文档。",
   "ai.server.more": "是哪些服务，以及它们如何处理你的文字",

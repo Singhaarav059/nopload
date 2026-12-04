@@ -582,13 +582,14 @@ export async function pdfToExcel(file: File, o: ExcelOptions, progress?: Progres
   }
   if (checks.length) notes.unshift(`totals:${checks.length}:${checks.filter((c) => !c.ok).length}`);
   const note = notes.length ? notes.join(";") : undefined;
+  const table = tablePreview(wb, checks);
   if (o.excelFormat === "csv") {
     // One CSV per sheet (Excel opens UTF-8 with its byte-order mark), zipped by the workspace when there are several.
     const out: Output[] = [];
     for (const ws of wb.worksheets) {
       const buf = await wb.csv.writeBuffer({ sheetName: ws.name, formatterOptions: { writeBOM: true } });
       const name = wb.worksheets.length > 1 ? `${stem}-${ws.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "")}.csv` : `${stem}.csv`;
-      out.push({ name, blob: new Blob([buf], { type: "text/csv" }), note });
+      out.push({ name, blob: new Blob([buf], { type: "text/csv" }), note, ...(out.length ? {} : { table }) });
     }
     return out;
   }
@@ -597,7 +598,44 @@ export async function pdfToExcel(file: File, o: ExcelOptions, progress?: Progres
     name: `${stem}.xlsx`,
     blob: new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
     note,
+    table,
   }];
+}
+
+// The rows to show before download: a statement's Transactions, else the first
+// sheet with more than a line in it; 12 rows of up to 8 columns, as Excel shows them.
+const PREVIEW_ROWS = 12, PREVIEW_COLS = 8;
+function tablePreview(wb: import("exceljs").Workbook, checks: { sheet: string; cell: string; ok: boolean }[]): import("./common").TablePreview | undefined {
+  const ws = wb.getWorksheet("Transactions") ?? wb.worksheets.find((w) => w.actualRowCount > 1) ?? wb.worksheets[0];
+  if (!ws || !ws.actualRowCount) return undefined;
+  const shown = (v: import("exceljs").CellValue, numFmt?: string): string => {
+    if (v === null || v === undefined) return "";
+    if (v instanceof Date) return v.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+    if (typeof v === "number") return numFmt?.includes("0.00") ? v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v.toLocaleString();
+    if (typeof v === "object") {
+      if ("result" in v) return shown(v.result as import("exceljs").CellValue, numFmt);
+      if ("richText" in v) return v.richText.map((x) => x.text).join("");
+      if ("text" in v) return String(v.text);
+    }
+    return String(v);
+  };
+  const width = Math.min(PREVIEW_COLS, Math.max(1, ws.actualColumnCount));
+  const rows: string[][] = [];
+  ws.eachRow({ includeEmpty: false }, (row) => {
+    if (rows.length >= PREVIEW_ROWS) return;
+    rows.push(Array.from({ length: width }, (_, k) => { const c = row.getCell(k + 1); return shown(c.value, c.numFmt); }));
+  });
+  // Marks on this sheet, by where their row landed in the preview.
+  const at = new Map<number, number>();
+  let i = 0;
+  ws.eachRow({ includeEmpty: false }, (row) => { if (i < PREVIEW_ROWS) at.set(row.number, i++); });
+  const marks = checks.filter((c) => c.sheet === ws.name).flatMap((c) => {
+    const m = /^([A-Z]+)(\d+)$/.exec(c.cell);
+    if (!m) return [];
+    const col = [...m[1]].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1, r = at.get(+m[2]);
+    return r === undefined || col >= width ? [] : [{ r, c: col, ok: c.ok }];
+  });
+  return { sheet: ws.name, rows, total: ws.actualRowCount, marks };
 }
 
 // ── PDF → Markdown

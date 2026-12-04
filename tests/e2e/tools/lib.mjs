@@ -20,7 +20,12 @@ export const helpers = (page, fx) => ({
   action: () => page.locator("main aside.card button.btn-primary").first(),
   toggle: (key) => page.locator(`main label[for$="-${key}"]`).first().click(),
   radio: (key, i) => page.locator(`main label[id$="-${key}-label"] + [role=radiogroup] [role=radio]`).nth(i).click(),
-  select: (key, v) => page.locator(`main select[id$="-${key}"]`).first().selectOption(v),
+  // A select, or the same choices as cards (where their labels are short enough, as in Japanese).
+  select: async (key, v) => {
+    const sel = page.locator(`main select[id$="-${key}"]`);
+    if (await sel.count()) return sel.first().selectOption(v);
+    return page.locator(`main label[id$="-${key}-label"] + [role=radiogroup] [data-choice="${v}"]`).first().click();
+  },
   fill: (key, v) => page.locator(`main input[id$="-${key}"]`).first().fill(v),
   icon: (name, scope = "main") => page.locator(`${scope} button:has(svg.lucide-${name})`).first(),
   stage: () => page.locator("main [data-stage]").first(),

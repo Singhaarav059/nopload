@@ -1751,6 +1751,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.rejectSuggestion": "Tolak {label}",
   "res.summaryServer": "Ditulis oleh AI pelayan daripada teks dokumen. Semak apa-apa yang penting.",
   "res.translateServer": "Diterjemah oleh AI pelayan. Semak apa-apa yang penting.",
+  "res.tableRows": "{sheet} · {n} baris",
   "ai.server": "AI pelayan",
   "ai.server.who": "Ia dihantar melalui sambungan yang disulitkan kepada perkhidmatan AI yang kami gunakan, dan kami tidak menyimpannya. Gemini daripada Google, yang hanya digunakan apabila yang lain tidak menjawab, mungkin menggunakannya untuk menambah baik AI-nya, jadi jangan gunakan alat AI untuk dokumen sensitif.",
   "ai.server.more": "Perkhidmatan yang mana, dan cara ia mengendalikan teks anda",
