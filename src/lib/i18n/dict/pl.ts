@@ -2700,6 +2700,15 @@ const d: { [K in DictKey]?: string } = {
   "opt.perPage": "Obrazy na stronie",
   "tool.jpgToPdf.q6": "Czy mogę umieścić przód i tył dowodu osobistego na jednej stronie?",
   "tool.jpgToPdf.a6": "Tak. Ustaw Obrazy na stronie na 2 i dodaj najpierw przód, potem tył: trafią jeden nad drugim na pionową stronę, w marginesach i z marginesem między nimi. 4, 6 i 9 tworzą siatkę wypełnianą od lewej do prawej i z góry na dół; strona pozioma kładzie 2 obok siebie. Przy kilku na stronie opcja Automatycznie zostawia stronę pionową.",
+  "ed.stampShape": "Kształt",
+  "ed.stampShape.box": "Ramka",
+  "ed.stampShape.double": "Podwójna ramka",
+  "ed.stampShape.round": "Okrągła pieczęć",
+  "ed.stampSub": "Wiersze pod spodem",
+  "ed.stampSubHint": "Imię, firma lub data; do 3 wierszy",
+  "ed.stampToday": "Dodaj dzisiejszą datę",
+  "tool.edit.q6": "Czy mogę zrobić własną pieczątkę z nazwiskiem lub datą?",
+  "tool.edit.a6": "Tak. Wybierz Pieczątkę, słowo takie jak Zapłacono lub Otrzymano albo wpisz własne, a potem ramkę, podwójną ramkę lub okrągłą pieczęć. Dodaj pod spodem do trzech wierszy, np. imię, firmę lub datę („Dodaj dzisiejszą datę” wpisze ją za Ciebie). Pieczątka zapisuje się dokładnie tak, jak pokazuje ją edytor.",
 };
 
 export default d;

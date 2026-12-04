@@ -2700,6 +2700,15 @@ const d: { [K in DictKey]?: string } = {
   "opt.perPage": "Gambar per halaman",
   "tool.jpgToPdf.q6": "Bisakah sisi depan dan belakang KTP saya ditaruh di satu halaman?",
   "tool.jpgToPdf.a6": "Bisa. Atur Gambar per halaman ke 2 lalu tambahkan sisi depan, kemudian sisi belakang: keduanya ditaruh atas-bawah di halaman tegak, di dalam margin dan berjarak selebar margin. 4, 6, dan 9 membuat kisi yang diisi dari kiri ke kanan, atas ke bawah; halaman mendatar menaruh 2 berdampingan. Dengan beberapa gambar per halaman, Otomatis menjaga halaman tetap tegak.",
+  "ed.stampShape": "Bentuk",
+  "ed.stampShape.box": "Kotak",
+  "ed.stampShape.double": "Kotak ganda",
+  "ed.stampShape.round": "Stempel bulat",
+  "ed.stampSub": "Baris di bawahnya",
+  "ed.stampSubHint": "Nama, perusahaan, atau tanggal; hingga 3 baris",
+  "ed.stampToday": "Tambahkan tanggal hari ini",
+  "tool.edit.q6": "Bisakah saya membuat stempel sendiri dengan nama atau tanggal?",
+  "tool.edit.a6": "Bisa. Pilih Stempel, pilih kata seperti Lunas atau Diterima atau ketik sendiri, lalu pilih kotak, kotak ganda, atau stempel bulat. Tambahkan hingga tiga baris di bawahnya, seperti nama, perusahaan, atau tanggal (Tambahkan tanggal hari ini menuliskannya untuk Anda). Stempel disimpan persis seperti yang ditampilkan editor.",
 };
 
 export default d;

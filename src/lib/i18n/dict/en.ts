@@ -2783,6 +2783,15 @@ const en = {
   "opt.perPage": "Pictures on each page",
   "tool.jpgToPdf.q6": "Can I put the front and back of my ID card on one page?",
   "tool.jpgToPdf.a6": "Yes. Set Pictures on each page to 2 and add the front, then the back: they go one above the other on an upright page, inside the margins and with the margin between them. 4, 6 and 9 make a grid filled left to right, top to bottom; a landscape page puts 2 side by side. With several to a page, Automatic keeps the page upright.",
+  "ed.stampShape": "Shape",
+  "ed.stampShape.box": "Box",
+  "ed.stampShape.double": "Double box",
+  "ed.stampShape.round": "Round seal",
+  "ed.stampSub": "Lines under it",
+  "ed.stampSubHint": "Name, company or date; up to 3 lines",
+  "ed.stampToday": "Add today's date",
+  "tool.edit.q6": "Can I make my own stamp, with a name or a date?",
+  "tool.edit.a6": "Yes. Pick Stamp, choose a word such as Paid or Received or type your own, then pick a box, a double box or a round seal. Add up to three lines under it, such as a name, a company or the date (Add today's date writes it for you). The stamp is saved exactly as the editor shows it.",
 };
 
 export default en;

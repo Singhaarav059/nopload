@@ -2700,6 +2700,15 @@ const d: { [K in DictKey]?: string } = {
   "opt.perPage": "Gambar setiap halaman",
   "tool.jpgToPdf.q6": "Bolehkah saya letak bahagian depan dan belakang kad pengenalan pada satu halaman?",
   "tool.jpgToPdf.a6": "Boleh. Tetapkan Gambar setiap halaman kepada 2 dan tambah bahagian depan, kemudian belakang: kedua-duanya diletakkan atas bawah pada halaman tegak, di dalam margin dan berjarak selebar margin. 4, 6 dan 9 membentuk grid yang diisi dari kiri ke kanan, atas ke bawah; halaman melintang meletakkan 2 sebelah-menyebelah. Dengan beberapa gambar setiap halaman, Automatik mengekalkan halaman tegak.",
+  "ed.stampShape": "Bentuk",
+  "ed.stampShape.box": "Kotak",
+  "ed.stampShape.double": "Kotak berganda",
+  "ed.stampShape.round": "Cop bulat",
+  "ed.stampSub": "Baris di bawahnya",
+  "ed.stampSubHint": "Nama, syarikat atau tarikh; sehingga 3 baris",
+  "ed.stampToday": "Tambah tarikh hari ini",
+  "tool.edit.q6": "Bolehkah saya buat cop sendiri dengan nama atau tarikh?",
+  "tool.edit.a6": "Boleh. Pilih Cop, pilih perkataan seperti Dibayar atau Diterima atau taip sendiri, kemudian pilih kotak, kotak berganda atau cop bulat. Tambah sehingga tiga baris di bawahnya, seperti nama, syarikat atau tarikh (Tambah tarikh hari ini menulisnya untuk anda). Cop disimpan tepat seperti yang ditunjukkan oleh editor.",
 };
 
 export default d;

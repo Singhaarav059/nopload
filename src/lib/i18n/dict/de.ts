@@ -2700,6 +2700,15 @@ const d: { [K in DictKey]?: string } = {
   "opt.perPage": "Bilder pro Seite",
   "tool.jpgToPdf.q6": "Kann ich Vorder- und Rückseite meines Ausweises auf eine Seite legen?",
   "tool.jpgToPdf.a6": "Ja. Stellen Sie „Bilder pro Seite“ auf 2 und fügen Sie zuerst die Vorder-, dann die Rückseite hinzu: Sie stehen übereinander auf einer Hochformatseite, innerhalb der Ränder und mit dem Rand als Abstand. 4, 6 und 9 ergeben ein Raster, das von links nach rechts und oben nach unten gefüllt wird; eine Querformatseite stellt 2 nebeneinander. Bei mehreren pro Seite bleibt die Seite mit „Automatisch“ im Hochformat.",
+  "ed.stampShape": "Form",
+  "ed.stampShape.box": "Rahmen",
+  "ed.stampShape.double": "Doppelrahmen",
+  "ed.stampShape.round": "Runder Stempel",
+  "ed.stampSub": "Zeilen darunter",
+  "ed.stampSubHint": "Name, Firma oder Datum; bis zu 3 Zeilen",
+  "ed.stampToday": "Heutiges Datum einfügen",
+  "tool.edit.q6": "Kann ich einen eigenen Stempel mit Namen oder Datum machen?",
+  "tool.edit.a6": "Ja. Wählen Sie Stempel, ein Wort wie Bezahlt oder Eingegangen oder tippen Sie Ihr eigenes, dann Rahmen, Doppelrahmen oder runden Stempel. Fügen Sie bis zu drei Zeilen darunter hinzu, etwa einen Namen, eine Firma oder das Datum („Heutiges Datum einfügen“ schreibt es für Sie). Der Stempel wird genau so gespeichert, wie der Editor ihn zeigt.",
 };
 
 export default d;

@@ -2700,6 +2700,15 @@ const d: { [K in DictKey]?: string } = {
   "opt.perPage": "Imágenes por página",
   "tool.jpgToPdf.q6": "¿Puedo poner el anverso y el reverso de mi documento de identidad en una página?",
   "tool.jpgToPdf.a6": "Sí. Pon 2 en Imágenes por página y añade primero el anverso y luego el reverso: quedan uno sobre otro en una página vertical, dentro de los márgenes y con el margen entre ellos. 4, 6 y 9 forman una cuadrícula que se llena de izquierda a derecha y de arriba abajo; una página horizontal pone 2 lado a lado. Con varias por página, Automática mantiene la página vertical.",
+  "ed.stampShape": "Forma",
+  "ed.stampShape.box": "Recuadro",
+  "ed.stampShape.double": "Recuadro doble",
+  "ed.stampShape.round": "Sello redondo",
+  "ed.stampSub": "Líneas debajo",
+  "ed.stampSubHint": "Nombre, empresa o fecha; hasta 3 líneas",
+  "ed.stampToday": "Añadir la fecha de hoy",
+  "tool.edit.q6": "¿Puedo hacer mi propio sello, con un nombre o una fecha?",
+  "tool.edit.a6": "Sí. Elija Sello, una palabra como Pagado o Recibido o escriba la suya, y luego un recuadro, un recuadro doble o un sello redondo. Añada hasta tres líneas debajo, como un nombre, una empresa o la fecha (Añadir la fecha de hoy la escribe por usted). El sello se guarda tal como lo muestra el editor.",
 };
 
 export default d;

@@ -145,7 +145,11 @@ await suite(async ({ name, browser, test }) => {
       box = await fresh();
       await tool("ed.stampText").click();
       await panel().getByRole("button", { name: t["ed.stamp.paid"], exact: true }).click();
+      await panel().getByRole("button", { name: t["ed.stampShape.round"], exact: true }).click();
+      await panel().getByRole("textbox", { name: t["ed.stampSub"] }).fill("Checked by J. Roe");
+      await panel().getByRole("button", { name: t["ed.stampToday"], exact: true }).click();
       await page.mouse.click(...at(0.7, 0.4));
+      await page.locator("[data-stamp-shape=round]").waitFor();
 
       step = "tick and arrow";
       box = await fresh();
@@ -186,7 +190,7 @@ await suite(async ({ name, browser, test }) => {
       const text = (await (await pdf.getPage(1)).getTextContent()).items.map((i) => i.str).join(" ");
       if (/SECRET/.test(text)) throw new Error(`erased text still there: ${text}`);
       if (!/Dear customer/.test(text) || !/Thank you/.test(text)) throw new Error(`text around it went: ${text}`);
-      if (!/PAID/.test(text)) throw new Error(`no stamp: ${text}`);
+      if (!/PAID/.test(text) || !/Checked by J\. Roe/.test(text) || !/20\d\d/.test(text)) throw new Error(`no stamp, or its lines: ${text}`);
       const lib = await PDFDocument.load(readFileSync(saved));
       const annots = lib.getPages()[0].node.Annots()?.asArray().map((r) => lib.context.lookup(r)) ?? [];
       const sub = (a) => String(a.get(PDFName.of("Subtype")));

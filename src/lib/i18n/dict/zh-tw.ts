@@ -2700,6 +2700,15 @@ const d: { [K in DictKey]?: string } = {
   "opt.perPage": "每頁圖片數",
   "tool.jpgToPdf.q6": "能把身分證正反面放在同一頁嗎？",
   "tool.jpgToPdf.a6": "可以。把「每頁圖片數」設為 2，先加入正面，再加入反面：它們會在直向頁面上一上一下排列，位於邊界以內，中間也隔一個邊界。4、6、9 會組成從左到右、從上到下填滿的網格；橫向頁面會把 2 張並排放置。每頁多張時，「自動」會讓頁面保持直向。",
+  "ed.stampShape": "形狀",
+  "ed.stampShape.box": "方框",
+  "ed.stampShape.double": "雙線框",
+  "ed.stampShape.round": "圓形印章",
+  "ed.stampSub": "下方文字",
+  "ed.stampSubHint": "姓名、公司或日期，最多 3 行",
+  "ed.stampToday": "加入今天的日期",
+  "tool.edit.q6": "我能做帶姓名或日期的自己的印章嗎？",
+  "tool.edit.a6": "可以。選擇「印章」，選一個詞，如「已付款」或「已收到」，或自行輸入，再選方框、雙線框或圓形印章。在下方最多加入三行，如姓名、公司或日期（「加入今天的日期」會替你寫上）。印章會照編輯器中顯示的樣子原樣儲存。",
 };
 
 export default d;

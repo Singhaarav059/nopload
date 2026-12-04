@@ -2700,6 +2700,15 @@ const d: { [K in DictKey]?: string } = {
   "opt.perPage": "Bilder per sida",
   "tool.jpgToPdf.q6": "Kan jag lägga fram- och baksidan av mitt id-kort på en sida?",
   "tool.jpgToPdf.a6": "Ja. Välj 2 vid Bilder per sida och lägg till framsidan och sedan baksidan: de hamnar ovanför varandra på en stående sida, innanför marginalerna och med marginalen emellan. 4, 6 och 9 blir ett rutnät som fylls från vänster till höger och uppifrån och ned; en liggande sida lägger 2 bredvid varandra. Med flera per sida håller Automatisk sidan stående.",
+  "ed.stampShape": "Form",
+  "ed.stampShape.box": "Ram",
+  "ed.stampShape.double": "Dubbel ram",
+  "ed.stampShape.round": "Rund stämpel",
+  "ed.stampSub": "Rader under",
+  "ed.stampSubHint": "Namn, företag eller datum; upp till 3 rader",
+  "ed.stampToday": "Lägg till dagens datum",
+  "tool.edit.q6": "Kan jag göra en egen stämpel med namn eller datum?",
+  "tool.edit.a6": "Ja. Välj Stämpel, ett ord som Betald eller Mottagen eller skriv ditt eget, och välj sedan ram, dubbel ram eller rund stämpel. Lägg till upp till tre rader under, till exempel ett namn, ett företag eller datumet (Lägg till dagens datum skriver det åt dig). Stämpeln sparas exakt som redigeraren visar den.",
 };
 
 export default d;

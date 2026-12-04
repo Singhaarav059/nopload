@@ -2700,6 +2700,15 @@ const d: { [K in DictKey]?: string } = {
   "opt.perPage": "Sayfa başına resim",
   "tool.jpgToPdf.q6": "Kimlik kartımın ön ve arka yüzünü tek sayfaya koyabilir miyim?",
   "tool.jpgToPdf.a6": "Evet. Sayfa başına resim'i 2 yapın ve önce ön, sonra arka yüzü ekleyin: dikey bir sayfada kenar boşluklarının içinde, aralarında kenar boşluğu kadar mesafeyle üst üste yerleşirler. 4, 6 ve 9, soldan sağa ve yukarıdan aşağı doldurulan bir ızgara oluşturur; yatay sayfa 2 resmi yan yana koyar. Sayfa başına birden fazla resim olduğunda Otomatik sayfayı dikey tutar.",
+  "ed.stampShape": "Şekil",
+  "ed.stampShape.box": "Çerçeve",
+  "ed.stampShape.double": "Çift çerçeve",
+  "ed.stampShape.round": "Yuvarlak mühür",
+  "ed.stampSub": "Altındaki satırlar",
+  "ed.stampSubHint": "Ad, şirket veya tarih; en fazla 3 satır",
+  "ed.stampToday": "Bugünün tarihini ekle",
+  "tool.edit.q6": "Ad veya tarih içeren kendi damgamı yapabilir miyim?",
+  "tool.edit.a6": "Evet. Damga'yı seçin, Ödendi veya Alındı gibi bir kelime seçin ya da kendiniz yazın, sonra çerçeve, çift çerçeve veya yuvarlak mühür seçin. Altına ad, şirket veya tarih gibi en fazla üç satır ekleyin (Bugünün tarihini ekle onu sizin için yazar). Damga, düzenleyicinin gösterdiği gibi kaydedilir.",
 };
 
 export default d;

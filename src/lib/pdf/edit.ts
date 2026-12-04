@@ -1,5 +1,6 @@
 "use client";
 
+import { stampLayout, type StampShape } from "./stamplayout";
 import {
   PDFDocument, PDFPage, PDFFont, StandardFonts, rgb, degrees, BlendMode, PDFArray, PDFName,
   PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFTextField, PDFOptionList, PDFSignature, PDFString,
@@ -645,6 +646,9 @@ export type EditorItem = {
   fontSize?: number; // points
   bold?: boolean;
   text?: string;
+  // Stamps: the lines under the word, and the outline.
+  sub?: string;
+  shape?: StampShape;
   image?: string; // data URL
   points?: [number, number][]; // fractions, for path and line
   // Form fields (see forms.ts).
@@ -755,12 +759,23 @@ export async function applyItems(doc: PDFDocument, items: EditorItem[]) {
         break;
       }
       case "stamp": {
-        // In capitals, as the editor shows it.
-        const label = (it.text ?? "").trim().toLocaleUpperCase();
-        if (!label) break;
-        page.drawRectangle({ x, y, width: w, height: h, rotate, borderColor: c, borderWidth: Math.max(1.5, h * 0.07), borderOpacity: 0.9 });
-        const size = Math.min(h * 0.55, it.fontSize ?? h * 0.55);
-        await drawLabel(doc, page, "helvetica", label, { vx: vx + w / 2, vy: vyTop - h / 2 - size * 0.35, size, color: it.color ?? "#d33f6a", anchor: "center", bold: true, maxWidth: w * 0.88, opacity: 0.9 });
+        // The word in capitals, as the editor shows it, and the lines under it.
+        const L = stampLayout((it.text ?? "").toLocaleUpperCase(), it.sub, it.shape, w, h, it.fontSize ?? Infinity);
+        if (!L.rows.length) break;
+        const outline = (inset: number, bw: number) => {
+          if (it.shape === "round") {
+            const [cx, cy] = f.map(vx + w / 2, vyTop - h / 2);
+            page.drawEllipse({ x: cx, y: cy, xScale: w / 2 - inset, yScale: h / 2 - inset, rotate, borderColor: c, borderWidth: bw, borderOpacity: 0.9 });
+          } else {
+            const [ix, iy] = f.map(vx + inset, vyTop - h + inset);
+            page.drawRectangle({ x: ix, y: iy, width: w - 2 * inset, height: h - 2 * inset, rotate, borderColor: c, borderWidth: bw, borderOpacity: 0.9 });
+          }
+        };
+        outline(0, L.border);
+        if (L.inner) outline(L.inner.inset, L.inner.border);
+        for (const r of L.rows) {
+          await drawLabel(doc, page, "helvetica", r.text, { vx: vx + w / 2, vy: vyTop - r.cy - r.size * 0.35, size: r.size, color: it.color ?? "#d33f6a", anchor: "center", bold: r.bold, maxWidth: r.maxWidth, opacity: 0.9 });
+        }
         break;
       }
       case "note":

@@ -31,10 +31,22 @@ import { forFile } from "@/lib/pdf/errors";
 import { isFieldKind, type FieldKind } from "@/lib/pdf/formsmeta";
 import type { ToolId } from "@/lib/tools";
 import { setEditorSource, type EditorSnapshot } from "@/lib/session";
+import { STAMP_MAX_LINES, STAMP_SHAPES, stampLayout, stampLines, stampSize, type StampShape } from "@/lib/pdf/stamplayout";
 
 type EdTool = "select" | "editText" | "text" | "image" | "rect" | "ellipse" | "line" | "path" | "highlight" | "whiteout" | "redact" | "crop" | FieldKind | "place"
   | "erase" | "arrow" | "underline" | "strike" | "note" | "link" | "stamp" | "check" | "cross";
 // Placed with a click at a fixed size (points): a note's icon, a mark, a stamp.
+// The size a line of text takes at `size`, shrunk to fit `maxWidth`, as the PDF draws it.
+let measure: CanvasRenderingContext2D | null | undefined;
+function fitSize(text: string, size: number, maxWidth: number, bold: boolean) {
+  if (measure === undefined) measure = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+  let width = text.length * size * 0.62;
+  if (measure) {
+    measure.font = `${bold ? "bold " : ""}100px Helvetica, Arial, sans-serif`;
+    width = (measure.measureText(text).width / 100) * size;
+  }
+  return width > maxWidth ? (size * maxWidth) / width : size;
+}
 const POINT_SIZES: Partial<Record<EdTool, [number, number]>> = { note: [22, 22], check: [14, 14], cross: [14, 14], stamp: [150, 44] };
 // Stamps: their words (in the page's language) and colours.
 const STAMPS = [["approved", "#12a37f"], ["paid", "#12a37f"], ["received", "#2f6fed"], ["draft", "#2f6fed"], ["final", "#7b4fe0"], ["copy", "#e2662b"], ["confidential", "#d33f6a"], ["void", "#d33f6a"]] as const;
@@ -197,7 +209,7 @@ export function Editor({
     setTimeout(() => setPoofs((l) => l.filter((x) => x.id !== id)), 700);
   };
   // The stamp the Stamp tool places next.
-  const [stampPick, setStampPick] = useState<{ text: string; color: string }>({ text: "", color: STAMPS[0][1] });
+  const [stampPick, setStampPick] = useState<{ text: string; color: string; shape: StampShape; sub: string }>({ text: "", color: STAMPS[0][1], shape: "box", sub: "" });
   const [pad, setPad] = useState<null | "signature" | "initials" | "stamp">(null);
   const [signer, setSigner] = useState(() => {
     try {
@@ -402,6 +414,24 @@ export function Editor({
 
   const patch = (id: string, p: Partial<EditorItem>, record = true) => items.set((list) => list.map((i) => (i.id === id ? { ...i, ...p } : i)), record);
 
+  // A stamp's outline or its lines under the word: for the next one, and the
+  // one selected, which takes its new shape's size when the shape or the
+  // number of lines changes (keeping its middle where it was).
+  const restamp = (next: { shape?: StampShape; sub?: string }, record = next.sub === undefined) => {
+    setStampPick((p) => ({ ...p, ...next }));
+    if (selected?.kind !== "stamp") return;
+    const shape = next.shape ?? selected.shape ?? "box";
+    const sub = next.sub ?? selected.sub ?? "";
+    const change: Partial<EditorItem> = { shape: shape === "box" ? undefined : shape, sub: sub || undefined };
+    const lines = stampLines(sub).length;
+    if (shape !== (selected.shape ?? "box") || lines !== stampLines(selected.sub).length) {
+      const [pw, ph] = stampSize(shape, lines);
+      const w = Math.min(1, pw / (size?.w ?? 612)), h = Math.min(1, ph / (size?.h ?? 792));
+      Object.assign(change, { w, h, x: Math.max(0, Math.min(1 - w, selected.x + selected.w / 2 - w / 2)), y: Math.max(0, Math.min(1 - h, selected.y + selected.h / 2 - h / 2)) });
+    }
+    patch(selected.id, change, record);
+  };
+
   const placeImage = (img: SignatureImage, x: number, y: number, kind: "image" = "image") => {
     const w = img.ratio > 1 ? 0.14 : 0.26;
     const h = (w * img.ratio * (size?.w ?? 1)) / (size?.h ?? 1.414);
@@ -472,13 +502,14 @@ export function Editor({
     }
     const fixed = POINT_SIZES[tool];
     if (fixed) {
-      const [pw, ph] = fixed;
+      const [pw, ph] = tool === "stamp" ? stampSize(stampPick.shape, stampLines(stampPick.sub).length) : fixed;
       const w = pw / (size?.w ?? 612), h = ph / (size?.h ?? 792);
-      const stamp = tool === "stamp" ? { text: stampPick.text || t(`ed.stamp.${STAMPS[0][0]}`), color: stampPick.color } : null;
+      const stamp = tool === "stamp" ? { text: stampPick.text || t(`ed.stamp.${STAMPS[0][0]}`), color: stampPick.color, ...(stampPick.shape !== "box" ? { shape: stampPick.shape } : {}), ...(stampLines(stampPick.sub).length ? { sub: stampPick.sub } : {}) } : null;
       const it: EditorItem = {
         id: uid(), page, kind: tool as EditorItem["kind"], x: Math.max(0, Math.min(1 - w, p.x - w / 2)), y: Math.max(0, Math.min(1 - h, p.y - h / 2)), w, h,
         color: stamp?.color ?? (tool === "note" ? "#facc15" : tool === "check" ? "#12a37f" : tool === "cross" ? "#d33f6a" : style.color),
         text: stamp?.text ?? (tool === "note" ? "" : undefined),
+        ...(stamp?.shape ? { shape: stamp.shape } : {}), ...(stamp?.sub ? { sub: stamp.sub } : {}),
       };
       items.set((l) => [...l, it]);
       setSel(it.id);
@@ -1485,8 +1516,20 @@ export function Editor({
                 );
               }
               if (i.kind === "stamp") {
-                const sh = i.h * height;
-                inner = <span className="grid h-full w-full place-items-center overflow-hidden whitespace-nowrap font-bold uppercase" style={{ color: i.color, fontSize: Math.min(sh * 0.55, (i.w * width * 0.88) / Math.max(1, (i.text ?? "").length * 0.62)), fontFamily: "Helvetica, Arial, sans-serif" }}>{i.text}</span>;
+                // Drawn in points, as the saved page has it (stamplayout.ts).
+                const W = i.w * (size?.w ?? 612), H = i.h * (size?.h ?? 792);
+                const L = stampLayout((i.text ?? "").toLocaleUpperCase(), i.sub, i.shape, W, H, i.fontSize ?? Infinity);
+                const ring = (inset: number, bw: number) => i.shape === "round"
+                  ? <ellipse cx={W / 2} cy={H / 2} rx={Math.max(0, W / 2 - inset)} ry={Math.max(0, H / 2 - inset)} strokeWidth={bw} />
+                  : <rect x={inset} y={inset} width={Math.max(0, W - 2 * inset)} height={Math.max(0, H - 2 * inset)} strokeWidth={bw} />;
+                inner = (
+                  <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-full w-full overflow-visible" style={{ opacity: 0.9 }} data-stamp-shape={i.shape ?? "box"}>
+                    <g fill="none" stroke={i.color}>{ring(0, L.border)}{L.inner && ring(L.inner.inset, L.inner.border)}</g>
+                    {L.rows.map((r, n) => (
+                      <text key={n} x={W / 2} y={r.cy + r.size * 0.35} fontSize={fitSize(r.text, r.size, r.maxWidth, r.bold)} textAnchor="middle" fontWeight={r.bold ? 700 : 400} fill={i.color} fontFamily="Helvetica, Arial, sans-serif">{r.text}</text>
+                    ))}
+                  </svg>
+                );
               }
               if (i.kind === "note") inner = <StickyNote className="h-full w-full p-[12%] text-ink" strokeWidth={2.2} />;
               if (i.kind === "link") inner = <Link2 size={14} className="absolute -top-2 -left-2 rounded-full bg-[#2f6fed] p-0.5 text-white" />;
@@ -1495,7 +1538,6 @@ export function Editor({
                 i.kind === "ellipse" ? { border: `${(i.stroke ?? 2) * ptToPx}px solid ${i.color}`, background: i.fill ?? "transparent", borderRadius: "50%", opacity: i.opacity ?? 1 } :
                 i.kind === "highlight" ? { background: i.color, opacity: 0.38, mixBlendMode: "multiply" } :
                 i.kind === "whiteout" ? { background: "#fff", boxShadow: isSel ? undefined : "0 0 0 1px rgb(0 0 0 / 0.06)" } :
-                i.kind === "stamp" ? { border: `${Math.max(1.5, i.h * (size?.h ?? 792) * 0.07) * ptToPx}px solid ${i.color}`, borderRadius: 4, opacity: 0.9 } :
                 i.kind === "note" ? { background: i.color, borderRadius: 4, boxShadow: "0 1px 3px rgb(0 0 0 / 0.3)" } :
                 i.kind === "link" ? { outline: "1.5px dashed #2f6fed", background: "rgb(47 111 237 / 0.1)" } :
                 isFieldKind(i.kind) ? fieldShape(i.kind) : {};
@@ -1708,7 +1750,7 @@ export function Editor({
                 const text = t(`ed.stamp.${k}`);
                 const on = (selected?.kind === "stamp" ? selected.text : stampPick.text || t(`ed.stamp.${STAMPS[0][0]}`)) === text;
                 return (
-                  <button key={k} aria-pressed={on} onClick={() => { setStampPick({ text, color }); if (selected?.kind === "stamp") patch(selected.id, { text, color }); }}
+                  <button key={k} aria-pressed={on} onClick={() => { setStampPick((p) => ({ ...p, text, color })); if (selected?.kind === "stamp") patch(selected.id, { text, color }); }}
                     className="rounded border-2 px-2 py-0.5 text-[12px] font-bold uppercase aria-pressed:ring-2 aria-pressed:ring-[var(--ink)] aria-pressed:ring-offset-1" style={{ borderColor: color, color }}>
                     {text}
                   </button>
@@ -1718,6 +1760,25 @@ export function Editor({
             <input className="field h-10 w-full" placeholder={t("ed.stampCustom")} aria-label={t("ed.stampCustom")}
               value={selected?.kind === "stamp" ? selected.text ?? "" : stampPick.text}
               onChange={(e) => { setStampPick((p) => ({ ...p, text: e.target.value })); if (selected?.kind === "stamp") patch(selected.id, { text: e.target.value }, false); }} />
+            <p className="pt-1 text-[13px] font-medium text-ink-2" id="stamp-shape">{t("ed.stampShape")}</p>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby="stamp-shape">
+              {STAMP_SHAPES.map((k) => (
+                <button key={k} aria-pressed={(selected?.kind === "stamp" ? selected.shape ?? "box" : stampPick.shape) === k} onClick={() => restamp({ shape: k })}
+                  className="h-9 rounded-full border border-line bg-surface px-3 text-[13px] font-medium text-ink hover:border-line-strong aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-white">
+                  {t(`ed.stampShape.${k}`)}
+                </button>
+              ))}
+            </div>
+            <label className="block pt-1 text-[13px] font-medium text-ink-2">
+              {t("ed.stampSub")}
+              <textarea className="field mt-1 w-full py-2 font-normal" rows={2} placeholder={t("ed.stampSubHint")}
+                value={selected?.kind === "stamp" ? selected.sub ?? "" : stampPick.sub}
+                onChange={(e) => restamp({ sub: e.target.value.split("\n").slice(0, STAMP_MAX_LINES).join("\n") })} />
+            </label>
+            <button className="btn btn-quiet h-9 px-3 text-[13px]" disabled={stampLines(selected?.kind === "stamp" ? selected.sub : stampPick.sub).length >= STAMP_MAX_LINES}
+              onClick={() => { const sub = selected?.kind === "stamp" ? selected.sub ?? "" : stampPick.sub; restamp({ sub: [...stampLines(sub), formatDate(new Date(), "locale", locale)].join("\n") }, true); }}>
+              {t("ed.stampToday")}
+            </button>
             {tool === "stamp" && <p className="text-[13px] text-muted">{t("ed.clickToPlace")}</p>}
           </div>
         )}

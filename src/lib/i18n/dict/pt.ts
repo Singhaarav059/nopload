@@ -2700,6 +2700,15 @@ const d: { [K in DictKey]?: string } = {
   "opt.perPage": "Imagens por página",
   "tool.jpgToPdf.q6": "Posso pôr a frente e o verso do meu cartão de identificação numa só página?",
   "tool.jpgToPdf.a6": "Sim. Escolha 2 em Imagens por página e adicione primeiro a frente e depois o verso: ficam uma sobre a outra numa página vertical, dentro das margens e com a margem entre elas. 4, 6 e 9 formam uma grelha preenchida da esquerda para a direita e de cima para baixo; uma página horizontal põe 2 lado a lado. Com várias por página, Automática mantém a página vertical.",
+  "ed.stampShape": "Forma",
+  "ed.stampShape.box": "Caixa",
+  "ed.stampShape.double": "Caixa dupla",
+  "ed.stampShape.round": "Carimbo redondo",
+  "ed.stampSub": "Linhas abaixo",
+  "ed.stampSubHint": "Nome, empresa ou data; até 3 linhas",
+  "ed.stampToday": "Adicionar a data de hoje",
+  "tool.edit.q6": "Posso fazer o meu próprio carimbo, com um nome ou uma data?",
+  "tool.edit.a6": "Sim. Escolha Carimbo, uma palavra como Pago ou Recebido ou digite a sua, e depois uma caixa, uma caixa dupla ou um carimbo redondo. Adicione até três linhas abaixo, como um nome, uma empresa ou a data (Adicionar a data de hoje escreve-a por si). O carimbo é guardado exatamente como o editor o mostra.",
 };
 
 export default d;

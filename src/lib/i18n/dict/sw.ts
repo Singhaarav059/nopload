@@ -2700,6 +2700,15 @@ const d: { [K in DictKey]?: string } = {
   "opt.perPage": "Picha kwa kila ukurasa",
   "tool.jpgToPdf.q6": "Je, naweza kuweka upande wa mbele na wa nyuma wa kitambulisho changu kwenye ukurasa mmoja?",
   "tool.jpgToPdf.a6": "Ndiyo. Weka Picha kwa kila ukurasa kuwa 2 kisha ongeza upande wa mbele, halafu wa nyuma: zinawekwa moja juu ya nyingine kwenye ukurasa uliosimama, ndani ya pambizo na pambizo kati yao. 4, 6 na 9 huunda gridi inayojazwa kutoka kushoto kwenda kulia, juu kwenda chini; ukurasa wa mlalo huweka 2 kando kwa kando. Picha kadhaa zikiwa kwenye ukurasa mmoja, Kiotomatiki huacha ukurasa ukiwa umesimama.",
+  "ed.stampShape": "Umbo",
+  "ed.stampShape.box": "Kisanduku",
+  "ed.stampShape.double": "Kisanduku maradufu",
+  "ed.stampShape.round": "Muhuri wa duara",
+  "ed.stampSub": "Mistari chini yake",
+  "ed.stampSubHint": "Jina, kampuni au tarehe; hadi mistari 3",
+  "ed.stampToday": "Ongeza tarehe ya leo",
+  "tool.edit.q6": "Je, naweza kutengeneza muhuri wangu wenye jina au tarehe?",
+  "tool.edit.a6": "Ndiyo. Chagua Muhuri, neno kama Imelipwa au Imepokelewa au andika lako, kisha kisanduku, kisanduku maradufu au muhuri wa duara. Ongeza hadi mistari mitatu chini yake, kama jina, kampuni au tarehe (Ongeza tarehe ya leo inaiandika kwa ajili yako). Muhuri huhifadhiwa kama kihariri kinavyouonyesha.",
 };
 
 export default d;

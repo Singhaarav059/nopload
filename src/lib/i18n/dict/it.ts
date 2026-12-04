@@ -2700,6 +2700,15 @@ const d: { [K in DictKey]?: string } = {
   "opt.perPage": "Immagini per pagina",
   "tool.jpgToPdf.q6": "Posso mettere fronte e retro della mia carta d'identità su una sola pagina?",
   "tool.jpgToPdf.a6": "Sì. Imposta Immagini per pagina su 2 e aggiungi prima il fronte, poi il retro: vanno uno sopra l'altro su una pagina verticale, dentro i margini e con il margine tra loro. 4, 6 e 9 creano una griglia riempita da sinistra a destra e dall'alto in basso; una pagina orizzontale ne mette 2 affiancate. Con più immagini per pagina, Automatico mantiene la pagina verticale.",
+  "ed.stampShape": "Forma",
+  "ed.stampShape.box": "Riquadro",
+  "ed.stampShape.double": "Riquadro doppio",
+  "ed.stampShape.round": "Timbro rotondo",
+  "ed.stampSub": "Righe sotto",
+  "ed.stampSubHint": "Nome, azienda o data; fino a 3 righe",
+  "ed.stampToday": "Aggiungi la data di oggi",
+  "tool.edit.q6": "Posso creare un mio timbro, con un nome o una data?",
+  "tool.edit.a6": "Sì. Scegli Timbro, una parola come Pagato o Ricevuto o scrivi la tua, poi un riquadro, un riquadro doppio o un timbro rotondo. Aggiungi fino a tre righe sotto, come un nome, un'azienda o la data (Aggiungi la data di oggi la scrive per te). Il timbro viene salvato esattamente come lo mostra l'editor.",
 };
 
 export default d;

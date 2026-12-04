@@ -2700,6 +2700,15 @@ const d: { [K in DictKey]?: string } = {
   "opt.perPage": "每页图片数",
   "tool.jpgToPdf.q6": "能把身份证正反面放在同一页吗？",
   "tool.jpgToPdf.a6": "可以。把“每页图片数”设为 2，先添加正面，再添加反面：它们会在纵向页面上一上一下排列，位于页边距以内，中间也隔一个页边距。4、6、9 会组成从左到右、从上到下填满的网格；横向页面会把 2 张并排放置。每页多张时，“自动”会让页面保持纵向。",
+  "ed.stampShape": "形状",
+  "ed.stampShape.box": "方框",
+  "ed.stampShape.double": "双线框",
+  "ed.stampShape.round": "圆形印章",
+  "ed.stampSub": "下方文字",
+  "ed.stampSubHint": "姓名、公司或日期，最多 3 行",
+  "ed.stampToday": "添加今天的日期",
+  "tool.edit.q6": "我能做带姓名或日期的自己的印章吗？",
+  "tool.edit.a6": "可以。选择“印章”，选一个词，如“已付款”或“已收到”，或自己输入，再选方框、双线框或圆形印章。在下方最多添加三行，如姓名、公司或日期（“添加今天的日期”会替你写上）。印章按编辑器中显示的样子原样保存。",
 };
 
 export default d;

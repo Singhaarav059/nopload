@@ -2700,6 +2700,15 @@ const d: { [K in DictKey]?: string } = {
   "opt.perPage": "Số ảnh mỗi trang",
   "tool.jpgToPdf.q6": "Tôi có thể đặt mặt trước và mặt sau thẻ căn cước trên một trang không?",
   "tool.jpgToPdf.a6": "Được. Đặt Số ảnh mỗi trang là 2 rồi thêm mặt trước, sau đó mặt sau: hai ảnh nằm trên dưới trên một trang dọc, trong lề và cách nhau đúng bằng lề. 4, 6 và 9 tạo lưới được lấp từ trái sang phải, từ trên xuống dưới; trang ngang đặt 2 ảnh cạnh nhau. Khi một trang có nhiều ảnh, Tự động giữ trang ở chiều dọc.",
+  "ed.stampShape": "Hình dạng",
+  "ed.stampShape.box": "Khung",
+  "ed.stampShape.double": "Khung đôi",
+  "ed.stampShape.round": "Con dấu tròn",
+  "ed.stampSub": "Các dòng bên dưới",
+  "ed.stampSubHint": "Tên, công ty hoặc ngày; tối đa 3 dòng",
+  "ed.stampToday": "Thêm ngày hôm nay",
+  "tool.edit.q6": "Tôi có thể tạo con dấu riêng có tên hoặc ngày không?",
+  "tool.edit.a6": "Có. Chọn Con dấu, chọn một từ như Đã thanh toán hoặc Đã nhận hoặc tự gõ, rồi chọn khung, khung đôi hoặc con dấu tròn. Thêm tối đa ba dòng bên dưới, như tên, công ty hoặc ngày (Thêm ngày hôm nay sẽ viết ngày cho bạn). Con dấu được lưu đúng như trình chỉnh sửa hiển thị.",
 };
 
 export default d;

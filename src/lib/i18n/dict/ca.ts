@@ -2700,6 +2700,15 @@ const d: { [K in DictKey]?: string } = {
   "opt.perPage": "Imatges per pàgina",
   "tool.jpgToPdf.q6": "Puc posar l'anvers i el revers del meu DNI en una sola pàgina?",
   "tool.jpgToPdf.a6": "Sí. Posa 2 a Imatges per pàgina i afegeix primer l'anvers i després el revers: van l'un sobre l'altre en una pàgina vertical, dins dels marges i amb el marge entre ells. 4, 6 i 9 fan una graella que s'omple d'esquerra a dreta i de dalt a baix; una pàgina horitzontal en posa 2 de costat. Amb diverses per pàgina, Automàtic manté la pàgina vertical.",
+  "ed.stampShape": "Forma",
+  "ed.stampShape.box": "Caixa",
+  "ed.stampShape.double": "Caixa doble",
+  "ed.stampShape.round": "Segell rodó",
+  "ed.stampSub": "Línies a sota",
+  "ed.stampSubHint": "Nom, empresa o data; fins a 3 línies",
+  "ed.stampToday": "Afegeix la data d'avui",
+  "tool.edit.q6": "Puc fer el meu propi segell, amb un nom o una data?",
+  "tool.edit.a6": "Sí. Trieu Segell, una paraula com Pagat o Rebut o escriviu-ne una, i després una caixa, una caixa doble o un segell rodó. Afegiu fins a tres línies a sota, com un nom, una empresa o la data (Afegeix la data d'avui l'escriu per vosaltres). El segell es desa tal com el mostra l'editor.",
 };
 
 export default d;

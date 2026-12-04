@@ -2700,6 +2700,15 @@ const d: { [K in DictKey]?: string } = {
   "opt.perPage": "Afbeeldingen per pagina",
   "tool.jpgToPdf.q6": "Kan ik de voor- en achterkant van mijn identiteitskaart op één pagina zetten?",
   "tool.jpgToPdf.a6": "Ja. Zet Afbeeldingen per pagina op 2 en voeg eerst de voorkant en dan de achterkant toe: ze komen onder elkaar op een staande pagina, binnen de marges en met de marge ertussen. 4, 6 en 9 vormen een raster dat van links naar rechts en van boven naar beneden wordt gevuld; een liggende pagina zet er 2 naast elkaar. Met meerdere per pagina houdt Automatisch de pagina staand.",
+  "ed.stampShape": "Vorm",
+  "ed.stampShape.box": "Kader",
+  "ed.stampShape.double": "Dubbel kader",
+  "ed.stampShape.round": "Ronde stempel",
+  "ed.stampSub": "Regels eronder",
+  "ed.stampSubHint": "Naam, bedrijf of datum; tot 3 regels",
+  "ed.stampToday": "Datum van vandaag toevoegen",
+  "tool.edit.q6": "Kan ik mijn eigen stempel maken, met een naam of datum?",
+  "tool.edit.a6": "Ja. Kies Stempel, een woord zoals Betaald of Ontvangen of typ je eigen woord, en kies dan een kader, een dubbel kader of een ronde stempel. Voeg tot drie regels eronder toe, zoals een naam, een bedrijf of de datum (Datum van vandaag toevoegen schrijft die voor je). De stempel wordt precies bewaard zoals de editor hem toont.",
 };
 
 export default d;

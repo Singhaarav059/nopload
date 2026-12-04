@@ -2700,6 +2700,15 @@ const d: { [K in DictKey]?: string } = {
   "opt.perPage": "Images par page",
   "tool.jpgToPdf.q6": "Puis-je mettre le recto et le verso de ma carte d'identité sur une seule page ?",
   "tool.jpgToPdf.a6": "Oui. Choisissez 2 pour Images par page et ajoutez le recto puis le verso : ils se placent l'un au-dessus de l'autre sur une page en portrait, dans les marges et séparés par la marge. 4, 6 et 9 forment une grille remplie de gauche à droite et de haut en bas ; une page en paysage en met 2 côte à côte. Avec plusieurs images par page, Automatique garde la page en portrait.",
+  "ed.stampShape": "Forme",
+  "ed.stampShape.box": "Cadre",
+  "ed.stampShape.double": "Double cadre",
+  "ed.stampShape.round": "Tampon rond",
+  "ed.stampSub": "Lignes en dessous",
+  "ed.stampSubHint": "Nom, société ou date ; jusqu'à 3 lignes",
+  "ed.stampToday": "Ajouter la date du jour",
+  "tool.edit.q6": "Puis-je créer mon propre tampon, avec un nom ou une date ?",
+  "tool.edit.a6": "Oui. Choisissez Tampon, un mot comme Payé ou Reçu ou tapez le vôtre, puis un cadre, un double cadre ou un tampon rond. Ajoutez jusqu'à trois lignes en dessous, comme un nom, une société ou la date (Ajouter la date du jour l'écrit pour vous). Le tampon est enregistré exactement comme l'éditeur le montre.",
 };
 
 export default d;
