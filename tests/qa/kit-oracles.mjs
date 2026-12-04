@@ -334,7 +334,7 @@ const EXTRA = {
   "percentage-calculator": [{ name: "A = 0 has no '—%'", spec: { o: { a: 0, b: 50 } }, expect: all(has("0% of 50: 0"), lacks("—%", "NaN")) }],
   "percentage-change": [{ name: "from 0 has no '+—%'", spec: { o: { a: 0, b: 50 } }, expect: lacks("—%", "—×", "NaN") }],
   "social-character-counter": [{ name: "emoji sequences count 2 each", spec: { text: "👍🏽👨‍👩‍👧🇮🇳" }, expect: has("X post | 6 |") },
-    { name: "bare domain is a 23-character link", spec: { text: "visit nopload.com" }, expect: has("X post | 29 |") }],
+    { name: "bare domain is a 23-character link", spec: { text: "visit allkit.site" }, expect: has("X post | 29 |") }],
   "hashtag-counter": [{ name: "emails and URL #fragments aren't counted", spec: { text: "mail ada@example.com, see https://ex.com/p#top #real @bob." }, expect: all(has("Hashtags: 1", "Mentions: 1", "@bob"), lacks("@example", "@bob.")) }],
   "exponent-calculator": [{ name: "ordinal root", spec: { o: { b: 8, e: 3 } }, expect: all(has("3rd root of 8: 2"), lacks("3th")) }, { name: "square root", spec: { o: { b: 9, e: 2 } }, expect: all(has("2nd root of 9: 3"), lacks("2th")) }],
   "modulo-calculator": [{ name: "b = 0", spec: { o: { a: 5, b: 0 } }, expect: lacks("NaN") }, { name: "decimals without float noise", spec: { o: { a: -1.1, b: 0.4 } }, expect: has("a mod b: 0.1", "Remainder (JS %): -0.3", "Quotient: -2", "Floor division: -3") }],

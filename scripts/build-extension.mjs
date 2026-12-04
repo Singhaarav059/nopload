@@ -1,4 +1,4 @@
-// Builds the "Open in Nopload" browser add-on (extension/src) for each store:
+// Builds the "Open in AllKit" browser add-on (extension/src) for each store:
 //
 //   extension/dist/chrome/                 unpacked, for chrome://extensions and edge://extensions
 //   extension/dist/firefox/                unpacked, for about:debugging

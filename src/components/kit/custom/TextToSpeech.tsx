@@ -16,7 +16,7 @@ import type { DeviceEngine, Engine, StudioEngine } from "@/lib/ai/speak";
 import { detectLanguage, deviceAvailability, hasDeviceTranslator, NeedsServer, NoTranslator, translateText } from "@/lib/ai/translate-text";
 import { save } from "../KitWorkspace";
 
-const SAMPLE = "Hello! This is Nopload's text to speech. Pick a language and a voice, set the speed and pitch, then press Play. Pick a voice in another language and the text is translated into it first. Everything runs on your device, and your text is never uploaded unless you choose the studio voice or server translation.";
+const SAMPLE = "Hello! This is AllKit's text to speech. Pick a language and a voice, set the speed and pitch, then press Play. Pick a voice in another language and the text is translated into it first. Everything runs on your device, and your text is never uploaded unless you choose the studio voice or server translation.";
 const STORE = "nopload:tts";
 
 // translate: put the text into the voice's language; server: the visitor agreed to server translation
@@ -297,7 +297,7 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
           <div className="card kw-area" data-tts-translation>
             <span className="kw-area-head">
               <label className="kw-area-label" htmlFor="tts-spoken"><Languages size={14} className="me-1 inline" aria-hidden />Spoken in {toName}</label>
-              <span className="kw-count">{ready ? (spoken.engine === "device" ? `Translated from ${srcName} on this device` : `Translated from ${srcName} by Nopload's server`) : tState === "working" ? `Translating from ${srcName}…${tProgress > 0 && tProgress < 1 ? ` ${Math.round(tProgress * 100)}%` : ""}` : ""}</span>
+              <span className="kw-count">{ready ? (spoken.engine === "device" ? `Translated from ${srcName} on this device` : `Translated from ${srcName} by AllKit's server`) : tState === "working" ? `Translating from ${srcName}…${tProgress > 0 && tProgress < 1 ? ` ${Math.round(tProgress * 100)}%` : ""}` : ""}</span>
             </span>
             {ready && state !== "idle" ? reading : ready ? (
               <textarea id="tts-spoken" className="field min-h-[140px] resize-y text-[15px] leading-relaxed" rows={6} lang={targetTag} value={spoken.text} onChange={(e) => setSpoken({ ...spoken, text: e.target.value })} aria-describedby="tts-spoken-help" />
@@ -310,9 +310,9 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
                   </span>
                 ) : tState === "server" ? (
                   <span className="grid justify-items-center gap-2">
-                    <span>This browser can&apos;t translate {srcName} to {toName} on the device{onDevice ? "" : " (Chrome 138 or later on a computer can)"}. Nopload&apos;s server can: your text is sent there to be translated.</span>
+                    <span>This browser can&apos;t translate {srcName} to {toName} on the device{onDevice ? "" : " (Chrome 138 or later on a computer can)"}. AllKit&apos;s server can: your text is sent there to be translated.</span>
                     <span className="flex flex-wrap justify-center gap-2">
-                      <button type="button" className="btn btn-sm" onClick={() => { set({ server: true }); void translate(true, true); }}>Translate on Nopload&apos;s server</button>
+                      <button type="button" className="btn btn-sm" onClick={() => { set({ server: true }); void translate(true, true); }}>Translate on AllKit&apos;s server</button>
                       <button type="button" className="btn btn-quiet btn-sm" onClick={() => set({ translate: false })}>Read the text as written</button>
                     </span>
                   </span>
@@ -412,7 +412,7 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
                 {langs.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
               </select>
             </label>
-            <span className="kw-help">{onDevice ? "Translated on this device by your browser's built-in translator; nothing is sent." : prefs.server ? "This browser can't translate on the device, so Nopload's server translates (your text is sent there)." : "This browser has no built-in translator (Chrome 138 or later on a computer has one). You'll be asked before any text is sent to translate."}</span>
+            <span className="kw-help">{onDevice ? "Translated on this device by your browser's built-in translator; nothing is sent." : prefs.server ? "This browser can't translate on the device, so AllKit's server translates (your text is sent there)." : "This browser has no built-in translator (Chrome 138 or later on a computer has one). You'll be asked before any text is sent to translate."}</span>
           </fieldset>
           <Slider label="Speed" value={prefs.rate} min={0.5} max={2.5} step={0.05} unit="×" onChange={(rate) => set({ rate })} />
           {!useStudio && <Slider label="Pitch" value={prefs.pitch} min={0} max={2} step={0.05} onChange={(pitch) => set({ pitch })} />}

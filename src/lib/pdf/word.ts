@@ -31,7 +31,7 @@ export async function pdfToWord(file: File, o: { wordMode: string; quality?: str
   await closePdf(pdf);
   const { Document, Packer, LevelFormat, AlignmentType } = docx;
   const blob = await Packer.toBlob(new Document({
-    creator: "Nopload",
+    creator: "AllKit",
     numbering: {
       config: [{
         reference: "ordered",

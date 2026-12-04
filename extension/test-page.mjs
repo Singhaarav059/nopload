@@ -2,7 +2,7 @@
 // It serves on port 3711. Open it as files.localhost: browsers send any
 // *.localhost name to this computer, and other.localhost counts as a second
 // site. (Plain localhost may not prompt: Firefox can count the add-on's
-// content script on the local Nopload site as access to localhost.) It prints
+// content script on the local AllKit site as access to localhost.) It prints
 // every request, so you can see that each file is fetched once, by the add-on.
 //
 //   node extension/test-page.mjs
@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 const pdf = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../tests/fixtures/report.pdf"));
 const page = `<!doctype html>
 <meta charset="utf-8">
-<title>Nopload add-on test page</title>
+<title>AllKit add-on test page</title>
 <style>body { font: 16px/1.6 system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px } li { margin: 6px 0 } code { color: #666 }</style>
 <h1>Add-on test page</h1>
 <ol>

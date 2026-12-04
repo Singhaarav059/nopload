@@ -194,7 +194,7 @@ await suite(async ({ name, browser, test }) => {
       const was = await first.getAttribute("title");
       await first.dblclick();
       const box = page.locator("[data-content-editing]");
-      await box.fill("Nopload edited this scan");
+      await box.fill("AllKit edited this scan");
       await box.press("Enter");
       await settled();
 
@@ -206,7 +206,7 @@ await suite(async ({ name, browser, test }) => {
       const saved = join(downloads, `${name}-scan-${dl.suggestedFilename()}`);
       await dl.saveAs(saved);
       const text = await textOf(saved);
-      if (!text.includes("Nopload edited this scan")) throw new Error(`no new line in ${text.slice(0, 200)}`);
+      if (!text.includes("AllKit edited this scan")) throw new Error(`no new line in ${text.slice(0, 200)}`);
       return `${lines} lines read; "${was}" retyped`;
     } catch (e) {
       await page.screenshot({ path: join(downloads, `${name}-scan-failed.png`) }).catch(() => {});

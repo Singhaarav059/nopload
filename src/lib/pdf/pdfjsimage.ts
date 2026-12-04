@@ -4,7 +4,7 @@ import { PDFDocument, PDFName, PDFObjectCopier, PDFRawStream, type PDFContext } 
 import { closePdf, openPdf, pdfjs } from "./common";
 import type { Pixels } from "./pixels";
 
-// A picture Nopload's own decoders can't read (JPEG 2000, JBIG2, CCITT, Lab,
+// A picture AllKit's own decoders can't read (JPEG 2000, JBIG2, CCITT, Lab,
 // Separation, DeviceN) goes alone onto a one-page PDF of its
 // own size, and pdf.js (which reads every image type, JPEG 2000 with its
 // vendored OpenJPEG) decodes it; the pixels are read back from its page objects.

@@ -1,4 +1,4 @@
-// Runs on Nopload's own pages. In a tab background.js opened for a file
+// Runs on AllKit's own pages. In a tab background.js opened for a file
 // (marked by #nopload-extension), it waits until the page says it is ready,
 // fetches the file from the add-on and posts it to the page, which takes it
 // in with src/lib/extension-handoff.ts. Messages stay inside this tab.

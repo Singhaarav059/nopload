@@ -51,7 +51,7 @@ await suite(async ({ browser, test }) => {
     if (name !== "qr-code.png") throw new Error(`name ${name}`);
     const { data, info } = await sharp(buf).flatten({ background: "#fff" }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     const read = jsQR(new Uint8ClampedArray(data), info.width, info.height)?.data;
-    if (read !== "https://nopload.com") throw new Error(`read ${read}`);
+    if (read !== "https://allkit.site") throw new Error(`read ${read}`);
     return `${info.width}×${info.height} PNG reads ${read}`;
   });
 

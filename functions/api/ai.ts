@@ -127,7 +127,7 @@ type Context = { request: Request; env: Env };
 
 const ANTHROPIC_MODEL = "claude-haiku-5-5";
 const FALLBACK_MODEL = "@cf/qwen/qwen3-30b-a3b-fp8";
-const DEFAULT_ORIGINS = ["https://nopload.vercel.app"];
+const DEFAULT_ORIGINS = ["https://allkit.site", "https://nopload.vercel.app"];
 
 // Input caps, in characters.
 const MAX = { sources: 24_000, question: 2_000, history: 4, turn: 2_000, text: 60_000, texts: 12_000, items: 200, section: 8_000, speak: 700 };
@@ -569,7 +569,7 @@ async function* openAi(p: Pool, key: string, model: string, job: Job, signal: Ab
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${key}`,
-      ...(p.name === "openrouter" ? { "HTTP-Referer": "https://nopload.pages.dev", "X-Title": "Nopload" } : {}),
+      ...(p.name === "openrouter" ? { "HTTP-Referer": "https://allkit.site", "X-Title": "AllKit" } : {}),
     },
     body: JSON.stringify({
       model,

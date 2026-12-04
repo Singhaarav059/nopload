@@ -57,10 +57,11 @@ import java.util.List;
 // would do for the site, done here: picking files, saving results to
 // Downloads, the camera for the scanner, links to other sites in the browser,
 // Read aloud's voices and printing (Native.java), and the files Android opens
-// or shares with Nopload, handed to /en/open through window.NoploadApp
+// or shares with AllKit, handed to /en/open through window.NoploadApp
 // (src/components/OpenFiles.tsx).
 public class WebApp extends Activity {
     static final String EXTRA_URL = "dev.pages.nopload.URL";
+    // Where the app opens. Switch to https://allkit.site once that domain serves the site.
     static final String ORIGIN = "https://nopload.pages.dev";
     private static final int PICK = 1;
     private static final int CAMERA = 2;
@@ -75,7 +76,7 @@ public class WebApp extends Activity {
     private ValueCallback<Uri[]> picking;
     private PermissionRequest asking;
     // Files Android handed over, given to the page once, and whether they
-    // were opened with Nopload (one PDF then goes straight to the viewer).
+    // were opened with AllKit (one PDF then goes straight to the viewer).
     private final List<Uri> incoming = new ArrayList<>();
     private boolean launched;
 
@@ -234,7 +235,8 @@ public class WebApp extends Activity {
     }
 
     static boolean isOurs(Uri u) {
-        return u != null && "https".equals(u.getScheme()) && "nopload.pages.dev".equals(u.getHost());
+        // allkit.site is the name; nopload.pages.dev still serves it and older links point there.
+        return u != null && "https".equals(u.getScheme()) && ("allkit.site".equals(u.getHost()) || "nopload.pages.dev".equals(u.getHost()));
     }
 
     private void openOutside(Uri u) {
@@ -325,7 +327,7 @@ public class WebApp extends Activity {
                 ContentValues v = new ContentValues();
                 v.put(MediaStore.Downloads.DISPLAY_NAME, name);
                 v.put(MediaStore.Downloads.MIME_TYPE, mime);
-                v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Nopload");
+                v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/AllKit");
                 out = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                 if (out == null) throw new IllegalStateException("no Downloads");
                 try (OutputStream o = getContentResolver().openOutputStream(out)) {

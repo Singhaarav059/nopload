@@ -130,6 +130,9 @@ export async function inspect(path) {
       xobjects: pages.map((p) => p.node.Resources()?.lookup(PDFName.of("XObject"))?.keys().length ?? 0),
       outline: !!doc.catalog.get(PDFName.of("Outlines")),
       pdfa: /pdfaid:part/.test(b.toString("latin1")),
+      // The PDF/A level the metadata claims ("2B", "1A"…), and whether the file is tagged.
+      pdfaLevel: (() => { const x = b.toString("latin1"); return `${x.match(/<pdfaid:part>(\d)</)?.[1] ?? ""}${x.match(/<pdfaid:conformance>([A-Z])</)?.[1] ?? ""}`; })(),
+      tagged: !!doc.catalog.get(PDFName.of("StructTreeRoot")) && String(doc.catalog.lookup(PDFName.of("MarkInfo"))?.get?.(PDFName.of("Marked"))) === "true",
       pageText,
       // The document's own details as saved (loaded again without pdf-lib's defaults).
       meta: async () => {

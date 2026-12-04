@@ -1,4 +1,4 @@
-# Nopload: work status
+# AllKit: work status
 
 Last updated: 2026-10-23. Backlog details: [backlog.json](backlog.json). Plan and iLovePDF scorecard: [plan.md](plan.md).
 
@@ -131,7 +131,7 @@ The static build is the public site. Cloudflare Pages' free plan allows 20,000 f
 
 ## Owner to-do (only you can do these)
 
-1. Buy nopload.com (or .app) after a trademark search (WIPO, USPTO, EUIPO).
+1. Buy allkit.site (or .app) after a trademark search (WIPO, USPTO, EUIPO).
 2. Create a free Cloudflare account and connect the GitHub repo to Cloudflare Pages: build command `NOPLOAD_RELEASE=1 npm run build:static`, output `out`.
 3. Set NEXT_PUBLIC_SITE_URL, NEXT_PUBLIC_OPERATOR_NAME, NEXT_PUBLIC_OPERATOR_COUNTRY, NEXT_PUBLIC_OPERATOR_CONTACT in Cloudflare, and the repository variable SITE_URL on GitHub.
 4. Have src/lib/legal.ts reviewed.

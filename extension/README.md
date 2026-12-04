@@ -1,8 +1,8 @@
-# Open in Nopload (browser add-on)
+# Open in AllKit (browser add-on)
 
-A Manifest V3 add-on for Chrome, Edge and Firefox. It adds "Open in Nopload" to
+A Manifest V3 add-on for Chrome, Edge and Firefox. It adds "Open in AllKit" to
 PDF links and PDF tabs, and a toolbar button. The add-on downloads the PDF
-itself and passes it to the Nopload page in a new tab with `postMessage`
+itself and passes it to the AllKit page in a new tab with `postMessage`
 (`src/content.js` → `src/lib/extension-handoff.ts` on the site), so the file is
 never uploaded anywhere.
 

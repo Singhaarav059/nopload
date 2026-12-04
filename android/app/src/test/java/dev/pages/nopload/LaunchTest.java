@@ -91,6 +91,8 @@ public class LaunchTest {
     @Test
     public void otherSitesLeave() {
         assertTrue(WebApp.isOurs(Uri.parse("https://nopload.pages.dev/en/merge-pdf")));
+        assertTrue(WebApp.isOurs(Uri.parse("https://allkit.site/en/merge-pdf")));
+        assertFalse(WebApp.isOurs(Uri.parse("https://allkit.site.example.com/")));
         assertFalse(WebApp.isOurs(Uri.parse("https://example.com/")));
         assertFalse(WebApp.isOurs(Uri.parse("http://nopload.pages.dev/")));
         assertFalse(WebApp.isOurs(Uri.parse("https://nopload.pages.dev.example.com/")));

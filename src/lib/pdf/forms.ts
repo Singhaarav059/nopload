@@ -5,7 +5,7 @@
 // with pdf-lib (MIT). A date field is a text field whose tooltip names the
 // format it expects; it carries no JavaScript format action. A signature
 // field is an unsigned /Sig field with a plain box as its appearance, ready
-// for a signing app (or Nopload's digital signatures) to fill.
+// for a signing app (or AllKit's digital signatures) to fill.
 
 import {
   PDFDocument, PDFPage, PDFFont, PDFForm, PDFName, PDFHexString, PDFField, PDFOptionList, StandardFonts, rgb, degrees,

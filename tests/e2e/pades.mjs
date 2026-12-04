@@ -21,7 +21,7 @@ process.on("exit", () => rmSync(dir, { recursive: true, force: true }));
 const pw = randomBytes(12).toString("hex");
 const env = { ...process.env, NOPLOAD_P12: pw };
 const openssl = (...args) => execFileSync("openssl", args, { cwd: dir, env, stdio: ["ignore", "pipe", "pipe"] });
-openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "k.pem", "-out", "c.pem", "-subj", "/CN=Nopload E2E Signer/O=Nopload Tests", "-days", "30");
+openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "k.pem", "-out", "c.pem", "-subj", "/CN=AllKit E2E Signer/O=AllKit Tests", "-days", "30");
 openssl("pkcs12", "-export", "-inkey", "k.pem", "-in", "c.pem", "-out", "test.p12", "-passout", "env:NOPLOAD_P12");
 const p12 = join(dir, "test.p12");
 
@@ -74,7 +74,7 @@ await suite(async ({ name, browser, test }) => {
     await page.getByRole("alert").filter({ hasText: t["cert.err.wrong_password"] }).waitFor();
     await page.getByLabel(t["cert.password"]).fill(pw);
     await page.getByRole("button", { name: t["cert.open"] }).click();
-    await page.getByText(t["cert.signingAs"].replace("{name}", "Nopload E2E Signer")).waitFor();
+    await page.getByText(t["cert.signingAs"].replace("{name}", "AllKit E2E Signer")).waitFor();
     // The password field is gone with the file; only the opened key is held.
     if (await page.getByLabel(t["cert.password"]).count()) throw new Error("password field still shown");
   });
@@ -86,7 +86,7 @@ await suite(async ({ name, browser, test }) => {
     const [r, ...rest] = await checkSignatures(bytes);
     if (rest.length) throw new Error(`${rest.length + 1} signatures`);
     if (r.status !== "valid" || !r.pades || !r.wholeFile) throw new Error(`status ${r.status}, pades ${r.pades}, whole ${r.wholeFile}`);
-    if (r.signer?.name !== "Nopload E2E Signer" || r.reason !== "Approved in the browser") throw new Error(`signer ${r.signer?.name}, reason ${r.reason}`);
+    if (r.signer?.name !== "AllKit E2E Signer" || r.reason !== "Approved in the browser") throw new Error(`signer ${r.signer?.name}, reason ${r.reason}`);
     if (!opensslVerifies(bytes, r)) throw new Error("openssl cms -verify failed");
     // The original file's bytes are the start of the signed one.
     const original = readFileSync(join(import.meta.dirname, "../fixtures/report.pdf"));
@@ -102,7 +102,7 @@ await suite(async ({ name, browser, test }) => {
     await dialog.getByRole("button", { name: t["ed.useSignature"] }).click();
     await page.getByRole("button", { name: t["ed.placeCentre"] }).click();
     await useCertificate(pw);
-    await page.getByText(t["cert.signingAs"].replace("{name}", "Nopload E2E Signer")).waitFor();
+    await page.getByText(t["cert.signingAs"].replace("{name}", "AllKit E2E Signer")).waitFor();
     const bytes = new Uint8Array(readFileSync(await save()));
     const [r] = await checkSignatures(bytes);
     if (r?.status !== "valid" || !r.wholeFile) throw new Error(`status ${r?.status}`);
@@ -126,7 +126,7 @@ await suite(async ({ name, browser, test }) => {
     if (r?.status !== "valid" || !r.wholeFile) throw new Error(`status ${r?.status}`);
     if (!opensslVerifies(bytes, r)) throw new Error("openssl cms -verify failed");
     const text = Buffer.from(bytes).toString("latin1");
-    for (const want of ["(Digitally signed by)", "(Nopload E2E Signer)", "(Reason: Approved)"]) if (!text.includes(want)) throw new Error(`no ${want}`);
+    for (const want of ["(Digitally signed by)", "(AllKit E2E Signer)", "(Reason: Approved)"]) if (!text.includes(want)) throw new Error(`no ${want}`);
     const rect = /\/FT\s*\/Sig[\s\S]*?\/Rect\s*\[([^\]]+)\]/.exec(text)?.[1].trim().split(/\s+/).map(Number);
     if (!rect || rect[2] - rect[0] < 100 || rect[3] - rect[1] < 30) throw new Error(`rect ${rect}`);
   });
@@ -140,7 +140,7 @@ await suite(async ({ name, browser, test }) => {
     // The certificate's own bytes, base64 as storage would hold them, or its subject.
     const der = Buffer.from(readFileSync(join(dir, "c.pem"), "utf8").replace(/-----[^-]+-----|\s/g, ""), "base64");
     const p12b64 = readFileSync(p12).toString("base64").slice(0, 64);
-    if (stored.values.includes("Nopload E2E Signer") || stored.values.includes(der.toString("base64").slice(0, 64)) || stored.values.includes(p12b64)) {
+    if (stored.values.includes("AllKit E2E Signer") || stored.values.includes(der.toString("base64").slice(0, 64)) || stored.values.includes(p12b64)) {
       throw new Error("certificate found in storage");
     }
     const odd = stored.keys.filter((k) => /p12|pfx|cert|sign-key|private/i.test(k));
@@ -156,7 +156,7 @@ await suite(async ({ name, browser, test }) => {
     await check(signedPath);
     const card = page.locator("article").first();
     await card.getByRole("heading", { name: t["check.status.valid"] }).waitFor();
-    await card.getByText("Nopload E2E Signer").first().waitFor();
+    await card.getByText("AllKit E2E Signer").first().waitFor();
     await card.getByText(t["check.wholeFile"]).waitFor();
   });
 

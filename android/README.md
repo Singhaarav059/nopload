@@ -1,4 +1,4 @@
-# Nopload for Android
+# AllKit for Android
 
 The website in the app's own web view (`WebApp.java`): full screen, with a
 launch screen until the first page has drawn, and never a browser bar.
@@ -9,13 +9,13 @@ PDF work stays in the site; every deploy of the site updates the app.
 What a browser would do for the site, the app does:
 
 - **Open with**: PDFs, pictures and Word files from any app (Files, Gmail,
-  WhatsApp, Drive…) open in Nopload, on `/en/open`, which takes them through
+  WhatsApp, Drive…) open in AllKit, on `/en/open`, which takes them through
   `window.NoploadApp` (`src/components/OpenFiles.tsx`). One PDF goes straight
   to the viewer.
-- **Share**: files shared to Nopload arrive the same way.
+- **Share**: files shared to AllKit arrive the same way.
 - **Links** to nopload.pages.dev open in the app; links to other sites open in
   the browser.
-- **Files**: picking files, and saving results to Downloads/Nopload.
+- **Files**: picking files, and saving results to Downloads/AllKit.
 - **Camera** for Scan to PDF, asked for when the scanner starts.
 - **Read aloud** with Android's voices, and **printing** (and Save as PDF)
   through Android's print dialog (`Native.java`, which stands in for the

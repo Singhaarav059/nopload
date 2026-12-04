@@ -25,7 +25,7 @@ public class App extends Application {
             try {
                 StringWriter trace = new StringWriter();
                 e.printStackTrace(new PrintWriter(trace));
-                String report = "Nopload " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")\n"
+                String report = "AllKit " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")\n"
                         + "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + "), "
                         + Build.MANUFACTURER + " " + Build.MODEL + "\n\n" + trace;
                 try (FileOutputStream out = new FileOutputStream(new File(base.getFilesDir(), CRASH))) {

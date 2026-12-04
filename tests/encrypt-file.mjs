@@ -5,7 +5,7 @@
 //   node tests/encrypt-file.mjs
 import { loadLib, check, eq } from "./lib/load.mjs";
 
-const { encrypt, encryptFile, decryptFile } = await loadLib("kit/security");
+const { encrypt, encryptFile, decryptFile, SECURITY_TOOLS } = await loadLib("kit/security");
 const results = { failed: 0 };
 const test = check(results);
 const SEG = 1024 * 1024;
@@ -24,6 +24,31 @@ await test("round trip at segment edges, including an empty file", async () => {
 await test("a NOPLOAD1 file from before still opens", async () => {
   const old = await encrypt(new TextEncoder().encode("from last year"), "pw");
   eq(await (await decryptFile(new Blob([old]), "pw")).text(), "from last year", "old format");
+});
+
+await test("Encrypt File names its output .allkit; Decrypt File opens .allkit and old .nopload names", async () => {
+  const enc = SECURITY_TOOLS.find((t) => t.slug === "encrypt-file");
+  const dec = SECURITY_TOOLS.find((t) => t.slug === "decrypt-file");
+  const progress = () => {};
+  const out = await enc.run({ files: [new File(["hello"], "a.txt")], o: { pass: "pw" }, progress });
+  eq(out.files[0].name, "a.txt.allkit", "encrypted name");
+  eq(dec.accept, ".allkit,.nopload", "accepted extensions");
+  for (const name of ["a.txt.allkit", "a.txt.nopload"]) {
+    const back = await dec.run({ files: [new File([out.files[0].blob], name)], o: { pass: "pw" }, progress });
+    eq(back.files[0].name, "a.txt", `${name}: name restored`);
+    eq(await back.files[0].blob.text(), "hello", `${name}: content`);
+  }
+});
+
+await test("Encrypt Text's block form says ALLKIT; old NOPLOAD blocks still decrypt", async () => {
+  const enc = SECURITY_TOOLS.find((t) => t.slug === "encrypt-text");
+  const dec = SECURITY_TOOLS.find((t) => t.slug === "decrypt-text");
+  const r = await enc.run({ text: "secret note", o: { pass: "pw", pass2: "", as: "block" } });
+  const block = r.parts[0].text;
+  eq(block.startsWith("-----BEGIN ALLKIT MESSAGE-----") && block.endsWith("-----END ALLKIT MESSAGE-----"), true, "armour");
+  const plain = (x) => JSON.stringify(x).includes("secret note");
+  eq(plain(await dec.run({ text: block, o: { pass: "pw" } })), true, "new block");
+  eq(plain(await dec.run({ text: block.replace(/ALLKIT/g, "NOPLOAD"), o: { pass: "pw" } })), true, "old block");
 });
 
 await test("wrong password, cut-off and swapped segments are refused", async () => {

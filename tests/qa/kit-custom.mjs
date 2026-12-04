@@ -9,6 +9,9 @@
 // checked (decoded images, parsed CSV, playable audio/video).
 import { readFileSync, mkdirSync, copyFileSync } from "node:fs";
 import { join } from "node:path";
+
+// The tray's file input (it also has a folder picker and, on some tools, a second "from file" input).
+const FILE_IN = "input[type=file]:not([webkitdirectory]):not([data-from-file])";
 import { arg, base, engines, ensureServer, launch, recorder, must, RESULTS } from "./lib/common.mjs";
 // WebKit reports a fetch cut short by the next navigation (a service-worker
 // update check, a route prefetch) as an "access control" error; not a page bug.
@@ -245,7 +248,7 @@ for (const engine of engines()) {
     await s.waitFor();
     const support = await page.evaluate(() => "BarcodeDetector" in window);
     await hydrated(page, "qr-scanner");
-    await s.locator("input[type=file]").setInputFiles(png);
+    await s.locator(FILE_IN).first().setInputFiles(png);
     // jsQR is used where the browser has no BarcodeDetector.
     await s.getByText("example.com/qa?x=1").first().waitFor({ timeout: 8000 }).catch(() => {});
     const txt = (await s.innerText()).replace(/\s+/g, " ");
@@ -265,7 +268,7 @@ for (const engine of engines()) {
       await page.goto(base + "/en/qr-scanner");
       await hydrated(page, "qr-scanner");
       const s = scope(page, "qr-scanner");
-      await s.locator("input[type=file]").setInputFiles(png);
+      await s.locator(FILE_IN).first().setInputFiles(png);
       await s.getByText(want).first().waitFor({ timeout: 8000 }).catch(() => {});
       const txt = (await s.innerText()).replace(/\s+/g, " ");
       if (!txt.includes(want)) return { ok: false, detail: `${kind}: BarcodeDetector ${support ? "present" : "missing"}; screen says: ${txt.slice(0, 200)}` };
@@ -278,7 +281,7 @@ for (const engine of engines()) {
     await page.goto(base + "/en/image-color-picker");
     await hydrated(page, "image-color-picker");
     const s = scope(page, "image-color-picker");
-    await s.locator("input[type=file]").setInputFiles(join(FX, "photo.png"));
+    await s.locator(FILE_IN).first().setInputFiles(join(FX, "photo.png"));
     const cv = s.getByLabel("Image: click to pick a colour");
     await cv.waitFor();
     const box = await cv.boundingBox();
@@ -297,7 +300,7 @@ for (const engine of engines()) {
     await page.goto(base + "/en/photo-editor");
     await hydrated(page, "photo-editor");
     const s = scope(page, "photo-editor");
-    await s.locator("input[type=file]").setInputFiles(join(FX, "photo.png"));
+    await s.locator(FILE_IN).first().setInputFiles(join(FX, "photo.png"));
     await s.getByLabel("Rotate right").waitFor();
     await s.getByLabel("Rotate right").click();
     await s.getByLabel("Flip horizontally").click();
@@ -316,7 +319,7 @@ for (const engine of engines()) {
     await page.goto(base + "/en/photo-editor");
     await hydrated(page, "photo-editor");
     const s = scope(page, "photo-editor");
-    await s.locator("input[type=file]").setInputFiles(join(FX, "photo.png"));
+    await s.locator(FILE_IN).first().setInputFiles(join(FX, "photo.png"));
     await s.getByLabel("Rotate right").waitFor();
     await s.getByRole("tab", { name: "Draw" }).click();
     await s.locator("input[type=color]").fill("#ff00ff");
@@ -339,7 +342,7 @@ for (const engine of engines()) {
     await page.goto(base + "/en/redact-image");
     await hydrated(page, "redact-image");
     const s = scope(page, "redact-image");
-    await s.locator("input[type=file]").setInputFiles(join(FX, "photo.png"));
+    await s.locator(FILE_IN).first().setInputFiles(join(FX, "photo.png"));
     const cv = s.getByLabel(/drag to draw a box/);
     await cv.waitFor();
     const box = await cv.boundingBox();
@@ -361,7 +364,7 @@ for (const engine of engines()) {
     await page.goto(base + "/en/redact-image");
     await hydrated(page, "redact-image");
     const s = scope(page, "redact-image");
-    await s.locator("input[type=file]").setInputFiles(join(FX, "photo.png"));
+    await s.locator(FILE_IN).first().setInputFiles(join(FX, "photo.png"));
     const styles = await s.getByRole("radio").allInnerTexts();
     const pix = s.getByRole("radio", { name: /pixel/i });
     if (!(await pix.count())) return { ok: "skip", detail: `styles: ${styles.join(", ")}` };
@@ -386,7 +389,7 @@ for (const engine of engines()) {
     await page.goto(base + "/en/redact-image");
     await hydrated(page, "redact-image");
     const s = scope(page, "redact-image");
-    await s.locator("input[type=file]").first().setInputFiles(join(FX, "photo.png"));
+    await s.locator(FILE_IN).first().setInputFiles(join(FX, "photo.png"));
     await s.getByRole("radio", { name: "Colour box" }).click();
     await s.locator("input[type=color]").first().evaluate((el) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(el, "#00ff00"); el.dispatchEvent(new Event("input", { bubbles: true })); });
     await s.getByRole("radio", { name: "Oval" }).click();
@@ -412,7 +415,7 @@ for (const engine of engines()) {
     await hydrated(page, "redact-image");
     const s = scope(page, "redact-image");
     const png = await page.evaluate(async () => { const c = document.createElement("canvas"); c.width = 900; c.height = 240; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 900, 240); g.fillStyle = "#111"; g.font = "24px Arial"; g.fillText("Write to ada@example.com for the report.", 30, 80); g.fillText("Nothing secret on this line.", 30, 170); return c.toDataURL("image/png").split(",")[1]; });
-    await s.locator("input[type=file]").first().setInputFiles({ name: "shot.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+    await s.locator(FILE_IN).first().setInputFiles({ name: "shot.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
     await s.getByText("Find text to hide").click();
     await s.getByRole("button", { name: "Find and cover" }).click();
     await s.getByRole("status").filter({ hasText: /^(Covered \d|Read \d|Found no)/ }).waitFor({ timeout: 90000 });
@@ -445,7 +448,7 @@ for (const engine of engines()) {
     await page.goto(base + "/en/pdf-slideshow");
     await hydrated(page, "pdf-slideshow");
     const s = scope(page, "pdf-slideshow");
-    await s.locator("input[type=file]").setInputFiles(join(FX, "two.pdf"));
+    await s.locator(FILE_IN).first().setInputFiles(join(FX, "two.pdf"));
     await s.getByRole("button", { name: "Present from the start" }).click({ timeout: 20000 });
     await page.getByLabel("Next page").click();
     const p2 = await page.locator("body").innerText();
@@ -494,7 +497,7 @@ for (const engine of engines()) {
     await page.goto(base + "/en/csv-studio");
     await hydrated(page, "csv-studio");
     const s = scope(page, "csv-studio");
-    await s.locator("input[type=file]").setInputFiles(join(FX, "data.csv"));
+    await s.locator(FILE_IN).first().setInputFiles(join(FX, "data.csv"));
     await page.waitForTimeout(500);
     const rows0 = await s.locator("tbody tr").count();
     await s.getByRole("button", { name: "Sort by amount" }).click();
@@ -576,15 +579,15 @@ for (const engine of engines()) {
     await page.goto(base + "/en/encrypt-file");
     await hydrated(page, "encrypt-file");
     let s = scope(page, "encrypt-file");
-    await s.locator("input[type=file]").setInputFiles(join(FX, "two.pdf"));
+    await s.locator(FILE_IN).first().setInputFiles(join(FX, "two.pdf"));
     await s.locator("input[type=text], input[type=password], input:not([type])").first().fill("pw-123");
     if (await s.getByRole("button", { name: /Run/ }).count()) await s.getByRole("button", { name: /Run/ }).click();
     const enc = await dl(page, () => s.getByRole("button", { name: /Download/ }).first().click(), dir);
-    must(enc.endsWith(".nopload"), `saved as ${enc}`);
+    must(enc.endsWith(".allkit"), `saved as ${enc}`);
     await page.goto(base + "/en/decrypt-file");
     await hydrated(page, "decrypt-file");
     s = scope(page, "decrypt-file");
-    await s.locator("input[type=file]").setInputFiles(enc);
+    await s.locator(FILE_IN).first().setInputFiles(enc);
     await s.locator("input[type=text], input[type=password], input:not([type])").first().fill("pw-123");
     if (await s.getByRole("button", { name: /Run/ }).count()) await s.getByRole("button", { name: /Run/ }).click();
     const dec = await dl(page, () => s.getByRole("button", { name: /Download/ }).first().click(), dir);

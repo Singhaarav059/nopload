@@ -7,11 +7,11 @@ const error = params.get("error");
 const $ = (id) => document.getElementById(id);
 
 const ERRORS = {
-  scheme: ["This can't be opened", "Nopload can open PDFs from web addresses (http and https). For a file on your computer, open Nopload and drop the file there."],
+  scheme: ["This can't be opened", "AllKit can open PDFs from web addresses (http and https). For a file on your computer, open AllKit and drop the file there."],
   network: ["The file didn't download", "The site couldn't be reached. Check your connection and try again."],
   http: ["The file didn't download", "The site answered with error {detail}. The link may have expired, or the file may need you to sign in."],
   notPdf: ["This isn't a PDF", "The link didn't lead to a PDF file. Open the PDF itself, then try again."],
-  tooBig: ["This file is too big", "Nopload opens files up to __MAX_MB__ MB."],
+  tooBig: ["This file is too big", "AllKit opens files up to __MAX_MB__ MB."],
 };
 
 let host = "";

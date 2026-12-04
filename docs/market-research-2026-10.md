@@ -6,7 +6,7 @@ Hacker News, the Stirling-PDF issue tracker, Trustpilot, G2, Capterra and
 Adobe Community). Reddit couldn't be read directly, so nothing here rests on
 it. Vendor claims are marked as such; uncertain items say so.
 
-## Where Nopload already wins
+## Where AllKit already wins
 
 - No task, hourly or daily caps; no size caps beyond the device; no account;
   no watermark. Competitors: iLovePDF 1 task per tool for most tools and 15 MB
@@ -17,7 +17,7 @@ it. Vendor claims are marked as such; uncertain items say so.
 - Files never leave the device. iLovePDF, Smallpdf, Sejda online, PDF24 web
   and Acrobat online all upload. Users ask for privacy they can verify (open
   source, offline mode, visible network activity:
-  [HN 43880962](https://news.ycombinator.com/item?id=43880962)); Nopload has
+  [HN 43880962](https://news.ycombinator.com/item?id=43880962)); AllKit has
   all three (privacy chip, offline, MIT).
 - Free certificate (PAdES) signing, verifiable redaction, exact-size
   compression with exam presets, workflows, Bates numbering, compare with
@@ -47,7 +47,7 @@ What the leaders do:
 - Almost no web tool has an object or layers panel. Sejda and PDFgear can't
   edit scanned text in place.
 
-Nopload's plan (in progress): every object on the page editable (text,
+AllKit's plan (in progress): every object on the page editable (text,
 images, shapes, embedded graphics: move, resize, rotate, delete, restyle,
 reorder, replace images), a live preview drawn from the edited PDF itself,
 paragraph editing with reflow in the original font, scanned-page editing via
@@ -55,7 +55,7 @@ OCR, an objects panel, undo and redo for all of it.
 
 ## What to add next, ranked
 
-Ranked by demand in the sources, by fit with Nopload's privacy model, and by
+Ranked by demand in the sources, by fit with AllKit's privacy model, and by
 what competitors charge for.
 
 1. **Annotations and links in the editor.** Sticky notes, underline,
@@ -66,7 +66,7 @@ what competitors charge for.
 2. **Statements and tables to Excel/CSV, with a totals check.** Accountants
    won't upload client statements; the paid alternatives are upload-based and
    tell users to "always review" ([example](https://www.capterra.co.uk/software/1238259/Secure-Bank-Statement-Converter)).
-   Nopload already extracts tables; a check that extracted totals add up would
+   AllKit already extracts tables; a check that extracted totals add up would
    be unique. (Demand inferred.)
 3. **Scrub personal data before AI.** Detect and truly redact names, emails,
    ID numbers (PAN, Aadhaar, SSN) on the device, then summarize or chat
@@ -75,7 +75,7 @@ what competitors charge for.
 4. **Accessibility checker with AI alt text.** US ADA Title II requires WCAG
    2.1 AA documents from public bodies by April 2027/2028
    ([source](https://www.jamworks.com/news/ada-title-ii-compliance-higher-education-2027-deadline-documents-jama11y)).
-   No credible free tool. Nopload has tagging; add a checker (reading order,
+   No credible free tool. AllKit has tagging; add a checker (reading order,
    headings, alt text, contrast) and on-device alt-text drafts.
 5. **Scan cleanup.** Whiten grey backgrounds while keeping photos, deskew,
    auto-rotate by text direction ([HN 47563103](https://news.ycombinator.com/item?id=47563103);

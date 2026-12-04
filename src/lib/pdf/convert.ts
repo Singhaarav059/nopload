@@ -400,7 +400,7 @@ export async function pdfToExcel(file: File, o: ExcelOptions, progress?: Progres
   const layouts = await documentLayout(doc, (i) => progress?.(i, doc.numPages));
   await closePdf(doc);
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Nopload";
+  wb.creator = "AllKit";
   const thin = { style: "thin" as const };
   const textRows = (t: Table) => grid(t).map((r) => r.map((c) => c?.text.replace(/\s*\n\s*/g, " ") ?? ""));
   // Checked cells: green when they add up, red with the right figure in a note when they don't.
@@ -962,12 +962,12 @@ const face = (f?: string) => (f ?? "").replace(/[&<>"']/g, "").trim() || "Arial"
 const sameLook = (p: Piece, r: Run) =>
   p.color === hex(r.color) && p.bold === r.bold && p.italic === r.italic && p.font === face(r.font) && Math.abs(p.size - r.size) < 0.6 && p.hidden === !!r.hidden;
 
-// ── PDF → PDF/A (1b, 2b, 2u, 3b, 3u)
+// ── PDF → PDF/A (1a, 1b, 2a, 2b, 2u, 3a, 3b, 3u)
 // Pages stay as they are (real text, vector graphics); pdfa.ts fixes what the
 // standard forbids. Only pages it can't fix are rendered as images, with their
 // text kept as an invisible searchable layer.
 export async function pdfToPdfa(file: File, o: { pdfaDpi: string; keepText: boolean; pdfaLevel?: string }, progress?: Progress): Promise<Output[]> {
-  const doc = await loadPdf(file, file.name);
+  let doc = await loadPdf(file, file.name);
   const { fixForPdfA, pdfaVersion, PDFA_LEVELS } = await import("./pdfa");
   const asked = PDFA_LEVELS.find((l) => l === o.pdfaLevel) ?? "2b";
   const { raster, level } = await fixForPdfA(doc, asked);
@@ -996,6 +996,15 @@ export async function pdfToPdfa(file: File, o: { pdfaDpi: string; keepText: bool
       progress?.(++done, raster.size);
     }
     await closePdf(src);
+  }
+  // The a levels: the document is tagged as it now stands, raster pages included
+  // (the picture a Figure, the kept words paragraphs).
+  // Read back from the saved bytes, so pages drawn here are raw streams the tagger can mark.
+  if (level.endsWith("a")) {
+    const { tagDocument } = await import("./tag");
+    const saved = await doc.save({ useObjectStreams: false });
+    doc = await PDFDocument.load(saved, { updateMetadata: false });
+    await tagDocument(doc, saved, { title: "", lang: "auto" }, baseName(file.name));
   }
   makePdfA(doc, doc.getTitle() || baseName(file.name), level);
   const bytes = pdfaVersion(await doc.save({ useObjectStreams: false }), level);
@@ -1029,8 +1038,8 @@ function makePdfA(doc: PDFDocument, title: string, level: string) {
   const info = doc.context.lookup(doc.context.trailerInfo.Info);
   if (info instanceof PDFDict) info.delete(PDFName.of("Trapped"));
   doc.setTitle(title);
-  doc.setProducer("Nopload");
-  doc.setCreator("Nopload");
+  doc.setProducer("AllKit");
+  doc.setCreator("AllKit");
   doc.setCreationDate(now);
   doc.setModificationDate(now);
   const xmp = `<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>
@@ -1049,8 +1058,8 @@ function makePdfA(doc: PDFDocument, title: string, level: string) {
    <xmp:CreateDate>${iso}</xmp:CreateDate>
    <xmp:ModifyDate>${iso}</xmp:ModifyDate>
    <xmp:MetadataDate>${iso}</xmp:MetadataDate>
-   <xmp:CreatorTool>Nopload</xmp:CreatorTool>
-   <pdf:Producer>Nopload</pdf:Producer>
+   <xmp:CreatorTool>AllKit</xmp:CreatorTool>
+   <pdf:Producer>AllKit</pdf:Producer>
    <pdfaid:part>${level[0]}</pdfaid:part>
    <pdfaid:conformance>${level[1].toUpperCase()}</pdfaid:conformance>
   </rdf:Description>

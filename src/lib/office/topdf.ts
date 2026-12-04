@@ -266,8 +266,8 @@ export type Sheet = { root: Element; box: Box; size: { w: number; h: number }; a
 export async function paint(sheets: Sheet[], title?: string): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   if (title) doc.setTitle(title);
-  doc.setCreator("Nopload");
-  doc.setProducer("Nopload (pdf-lib)");
+  doc.setCreator("AllKit");
+  doc.setProducer("AllKit (pdf-lib)");
   const fonts = new Fonts(doc);
   const images = new Map<string, Promise<PDFImage | null>>();
   const laidOut = new Map<Element, Item[]>();

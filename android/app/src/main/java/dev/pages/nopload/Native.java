@@ -151,7 +151,7 @@ class Native {
                 @Override
                 public void onPageFinished(WebView view, String url) {
                     PrintManager pm = (PrintManager) activity.getSystemService(Context.PRINT_SERVICE);
-                    pm.print("Nopload", view.createPrintDocumentAdapter("Nopload"), new PrintAttributes.Builder().build());
+                    pm.print("AllKit", view.createPrintDocumentAdapter("AllKit"), new PrintAttributes.Builder().build());
                 }
             });
             page.loadDataWithBaseURL(base, html, "text/html", "utf-8", null);
@@ -176,7 +176,7 @@ class Native {
                     o.write(bytes);
                 }
                 PrintManager pm = (PrintManager) activity.getSystemService(Context.PRINT_SERVICE);
-                pm.print(title == null || title.isEmpty() ? "Nopload" : title, new PdfAdapter(f), null);
+                pm.print(title == null || title.isEmpty() ? "AllKit" : title, new PdfAdapter(f), null);
             } catch (Exception ignored) {
                 // Nothing to print.
             }

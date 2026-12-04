@@ -9,6 +9,8 @@
 //   metadata   XMP metadata naming the part and level   1: 6.7.2     2, 3: 6.6.2.1
 //              (pdfaid:part, pdfaid:conformance)        1: 6.7.11    2, 3: 6.6.4
 //   transparency (level 1 only) none at all             1: 6.4
+//   structure  (a levels) MarkInfo Marked, a structure   1: 6.8.2.2   2, 3: 6.7.2.2
+//              tree, and standard or role-mapped types   1: 6.8.3.3   2, 3: 6.7.3.3
 //
 // The clause numbers are the ones veraPDF reports for the same rule.
 
@@ -19,8 +21,8 @@ type Issue = PdfaCheckReport["issues"][number];
 type Part = "1" | "2" | "3";
 
 const CLAUSES: Record<"1" | "2", Record<string, string>> = {
-  "1": { trailer: "6.1.3", intent: "6.2.2", fonts: "6.3.4", actions: "6.6.1", metadata: "6.7.2", pdfaid: "6.7.11", transparency: "6.4" },
-  "2": { trailer: "6.1.3", intent: "6.2.3", fonts: "6.2.11.4.1", actions: "6.5.1", metadata: "6.6.2.1", pdfaid: "6.6.4" },
+  "1": { trailer: "6.1.3", intent: "6.2.2", fonts: "6.3.4", actions: "6.6.1", metadata: "6.7.2", pdfaid: "6.7.11", transparency: "6.4", marked: "6.8.2.2", structure: "6.8.3.3" },
+  "2": { trailer: "6.1.3", intent: "6.2.3", fonts: "6.2.11.4.1", actions: "6.5.1", metadata: "6.6.2.1", pdfaid: "6.6.4", marked: "6.7.2.2", structure: "6.7.3.3" },
 };
 
 // Actions PDF/A forbids. Part 1 lists Launch, Sound, Movie, ResetForm,
@@ -30,6 +32,11 @@ const BANNED_1 = ["Launch", "Sound", "Movie", "ResetForm", "ImportData", "JavaSc
 const BANNED_2 = [...BANNED_1, "Hide", "SetOCGState", "Rendition", "Trans", "GoTo3DView"];
 
 const N = (s: string) => PDFName.of(s);
+
+// The standard structure types of ISO 32000-1 §14.8.4; others need a RoleMap entry.
+const STANDARD_TYPES = new Set(("Document Part Art Sect Div BlockQuote Caption TOC TOCI Index NonStruct Private " +
+  "H H1 H2 H3 H4 H5 H6 P L LI Lbl LBody Table TR TH TD THead TBody TFoot Span Quote Note Reference BibEntry Code " +
+  "Link Annot Ruby RB RT RP Warichu WT WP Figure Formula Form").split(" "));
 
 export async function checkPdfa(bytes: Uint8Array, level: string): Promise<PdfaCheckReport> {
   const part = (level[0] === "1" ? "1" : level[0] === "3" ? "3" : "2") as Part;
@@ -163,6 +170,35 @@ export async function checkPdfa(bytes: Uint8Array, level: string): Promise<PdfaC
   for (const f of fonts) fail("fonts", f);
   if (transparent) fail("transparency", transparent);
 
-  const checked = part === "1" ? 7 : 6;
+  // ── The a levels: a tagged document.
+  if (level[1] === "a") {
+    const mark = dict(doc.catalog.get(N("MarkInfo")));
+    if (String(mark?.get(N("Marked"))) !== "true") fail("marked", "MarkInfo");
+    const root = dict(doc.catalog.get(N("StructTreeRoot")));
+    if (!root) fail("structure", "StructTreeRoot");
+    else {
+      const roles = dict(root.get(N("RoleMap")));
+      const odd = new Set<string>();
+      const seen = new Set<unknown>();
+      const visit = (o: unknown, depth: number) => {
+        if (depth > 200 || seen.has(o)) return;
+        seen.add(o);
+        const v = lookup(o);
+        if (v instanceof PDFArray) return v.asArray().forEach((k) => visit(k, depth + 1));
+        if (!(v instanceof PDFDict)) return;
+        const s = v.get(N("S"));
+        if (s instanceof PDFName) {
+          const name = s.decodeText();
+          if (!STANDARD_TYPES.has(name) && !(roles?.get(N(name)) instanceof PDFName)) odd.add(name);
+        }
+        const kids = v.get(N("K"));
+        if (kids) visit(kids, depth + 1);
+      };
+      visit(root.get(N("K")), 0);
+      for (const name of odd) fail("structure", name);
+    }
+  }
+
+  const checked = (part === "1" ? 7 : 6) + (level[1] === "a" ? 2 : 0);
   return { kind: "pdfa", level, checked, issues };
 }

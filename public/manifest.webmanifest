@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Nopload",
-  "short_name": "Nopload",
+  "name": "AllKit",
+  "short_name": "AllKit",
   "description": "Every file tool, private by default",
   "start_url": "/",
   "scope": "/",

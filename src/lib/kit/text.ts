@@ -6,7 +6,7 @@ import { markdownToHtml, markdownToc, htmlToMarkdown, formatMarkdown, MD_CSS } f
 const graphemes = (s: string) => typeof Intl.Segmenter === "function" ? Array.from(new Intl.Segmenter().segment(s), (x) => x.segment) : [...s];
 
 const SAMPLE = `The quick brown fox jumps over the lazy dog.  It was a bright, cold day in April.
-Visit https://example.com or write to hello@example.com — #privacy matters, says @nopload.
+Visit https://example.com or write to hello@example.com — #privacy matters, says @allkit.
 
 the quick brown fox jumps over the lazy dog.
 Call +1 (555) 010-2030 before 5 pm; it costs 12.50 or 3,000 points.`;
@@ -26,7 +26,7 @@ A **bold** idea with _a little_ ~~doubt~~ and \`inline code\`.
 
 > Files never leave your device.
 
-[Nopload](https://nopload.com)
+[AllKit](https://allkit.site)
 `;
 
 // Minutes as "45 s", "3 min" or "1 h 5 min".
@@ -188,10 +188,10 @@ const caseOpts = (kind: string): KitTool["opts"] => [
   ...(CODE_CASES.has(kind) ? [tog("ascii", "Remove accents (café → cafe)", true)] : []),
 ];
 const caseTool = (slugName: string, name: string, kind: string, example: string) =>
-  t({ slug: slugName, name, desc: `Convert text to ${example}, line by line`, opts: caseOpts(kind), run: ({ text, o }) => caseOf(text, kind, { acronyms: !!o.acronyms, ascii: !!o.ascii, title: (o.title as CaseOpts["title"]) ?? "smart" }), sample: "hello world from Nopload\nuser account ID" });
+  t({ slug: slugName, name, desc: `Convert text to ${example}, line by line`, opts: caseOpts(kind), run: ({ text, o }) => caseOf(text, kind, { acronyms: !!o.acronyms, ascii: !!o.ascii, title: (o.title as CaseOpts["title"]) ?? "smart" }), sample: "hello world from AllKit\nuser account ID" });
 
 const fancyTool = (slugName: string, name: string, key: string, desc: string) =>
-  t({ slug: slugName, name, desc, sample: "Nopload makes files feel light",
+  t({ slug: slugName, name, desc, sample: "AllKit makes files feel light",
     opts: [sel("style", "Style", Object.keys(FANCY).map((k) => [k, k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase())] as [string, string]), key), tog("all", "Also show every other style"), { ...tx("only", "Style only these words (empty = all)", ""), help: "Comma-separated, e.g. “files, light”." }],
     run: ({ text, o }) => {
       const f = FANCY[String(o.style)] ?? FANCY[key];
@@ -640,7 +640,7 @@ export const TEXT_TOOLS: KitTool[] = [
   fancyTool("bubble-text", "Bubble Text", "bubble", "Ⓑⓤⓑⓑⓛⓔ letters"),
   fancyTool("monospace-text", "Monospace Text", "monospace", "𝚖𝚘𝚗𝚘𝚜𝚙𝚊𝚌𝚎 letters"),
   fancyTool("fullwidth-text", "Fullwidth Text", "fullwidth", "Ｗｉｄｅ ａｅｓｔｈｅｔｉｃ letters"),
-  t({ slug: "fancy-text-styles", name: "All Fancy Text Styles", desc: "Every Unicode style at once, ready to copy", sample: "Nopload", run: ({ text }) => ({ table: { head: ["Style", "Text"], rows: Object.entries(FANCY).map(([k, f]) => [k.replace(/([A-Z])/g, " $1").toLowerCase(), f(text)]) } }) }),
+  t({ slug: "fancy-text-styles", name: "All Fancy Text Styles", desc: "Every Unicode style at once, ready to copy", sample: "AllKit", run: ({ text }) => ({ table: { head: ["Style", "Text"], rows: Object.entries(FANCY).map(([k, f]) => [k.replace(/([A-Z])/g, " $1").toLowerCase(), f(text)]) } }) }),
   t({ slug: "fancy-to-plain-text", name: "Fancy to Plain Text", desc: "Turn styled Unicode letters back into normal text", sample: "𝐍𝐨𝐩𝐥𝐨𝐚𝐝 ｗｏｒｋｓ ⓞⓕⓕⓛⓘⓝⓔ", opts: [tog("marks", "Also remove other combining marks (z̴a̴l̴g̴o̴)", true)], run: ({ text, o }) => { const p = plain(text); return o.marks ? p.normalize("NFD").replace(/[̀-ͯ҉]{2,}|[̴-̸]/g, "").normalize("NFC") : p; } }),
   t({ slug: "unique-words", name: "Unique Words", desc: "Every distinct word once, in order of first use, A to Z or by how often", opts: [sel("order", "Order", [["first", "First appearance"], ["alpha", "A to Z"], ["freq", "Most used first"]]), tog("ci", "Ignore upper and lower case", true), tog("count", "Show how many times each is used"), nm("min", "Shortest word", 1, 1, 30)],
     run: ({ text, o }) => {
@@ -651,7 +651,7 @@ export const TEXT_TOOLS: KitTool[] = [
       if (o.order === "freq") r.sort((a, b) => b[1] - a[1]);
       return o.count ? { table: { head: ["Word", "Times"], rows: r } } : { parts: [{ stats: [["Unique words", fmt(r.length)]] }, { text: r.map(([w]) => w).join("\n"), name: "unique-words.txt" }] };
     } }),
-  t({ slug: "nato-alphabet", name: "NATO Phonetic Alphabet", desc: "Spell text out as Alfa, Bravo, Charlie, or read a spelled-out message back", sample: "Nopload 42", opts: [sel("dir", "Direction", [["to", "Text → NATO words"], ["from", "NATO words → text"]]), { ...sel("case", "Write the words", [["title", "Alfa Bravo"], ["upper", "ALFA BRAVO"], ["lower", "alfa bravo"]]), when: { key: "dir", is: ["to"] } }, { ...sel("sep", "Between letters", [[" ", "Space"], ["\n", "New line each"], [" - ", "Dash"]]), when: { key: "dir", is: ["to"] } }],
+  t({ slug: "nato-alphabet", name: "NATO Phonetic Alphabet", desc: "Spell text out as Alfa, Bravo, Charlie, or read a spelled-out message back", sample: "AllKit 42", opts: [sel("dir", "Direction", [["to", "Text → NATO words"], ["from", "NATO words → text"]]), { ...sel("case", "Write the words", [["title", "Alfa Bravo"], ["upper", "ALFA BRAVO"], ["lower", "alfa bravo"]]), when: { key: "dir", is: ["to"] } }, { ...sel("sep", "Between letters", [[" ", "Space"], ["\n", "New line each"], [" - ", "Dash"]]), when: { key: "dir", is: ["to"] } }],
     run: ({ text, o }) => {
       const N = "Alfa Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliett Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whiskey X-ray Yankee Zulu".split(" ");
       const D = "Zero One Two Three Four Five Six Seven Eight Niner".split(" ");

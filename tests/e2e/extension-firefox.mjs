@@ -130,7 +130,7 @@ try {
   const control = await until(async () => (await tabs()).find((c) => c.url.startsWith(`${EXT}/open.html`))?.context, "the add-on's page");
   await until(() => evaluate(control, `document.readyState === "complete"`), "the add-on's page to load");
 
-  // Runs "Open in Nopload" on a URL, as the menu does, and returns the tab it opens.
+  // Runs "Open in AllKit" on a URL, as the menu does, and returns the tab it opens.
   async function openIn(url) {
     const before = new Set((await tabs()).map((c) => c.context));
     await evaluate(
@@ -201,7 +201,7 @@ try {
     ok(hits.length === before, "fetched before asking");
     // Once allowed, open.html asks the add-on to go on, in the same tab.
     await evaluate(tab, `browser.runtime.sendMessage({ type: "open", url: "http://127.0.0.1:3711/files/report.pdf" }).then(() => true)`);
-    await until(async () => (await url(tab)) === `${SITE}/en`, "the same tab to open Nopload");
+    await until(async () => (await url(tab)) === `${SITE}/en`, "the same tab to open AllKit");
     await until(() => bar(tab), "the file bar");
     await close(tab);
   });

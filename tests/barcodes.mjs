@@ -31,8 +31,8 @@ async function readQr(svg) {
   const { data, info } = await sharp(Buffer.from(svg)).flatten({ background: "#ffffff" }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   return jsQR(new Uint8ClampedArray(data), info.width, info.height)?.data ?? null;
 }
-const SHORT = "https://nopload.com";
-const LONG = "https://nopload.com/en/edit-pdf?utm_source=print&utm_medium=flyer&utm_campaign=winter-2026&ref=ABCDEFGHIJKLMNOP";
+const SHORT = "https://allkit.site";
+const LONG = "https://allkit.site/en/edit-pdf?utm_source=print&utm_medium=flyer&utm_campaign=winter-2026&ref=ABCDEFGHIJKLMNOP";
 for (const text of [SHORT, LONG]) {
   for (const eyes of ["square", "rounded", "dot"]) {
     for (const round of [false, true]) {
@@ -95,7 +95,7 @@ const cases = [
   ["code_128", barcodeSvg("code128", "NOPLOAD-2026"), "NOPLOAD-2026"],
   ["code_39", barcodeSvg("code39", "NOPLOAD 26"), "NOPLOAD 26"],
   ["data_matrix", dmSvg("Hi"), "Hi"],
-  ["data_matrix", dmSvg("Nopload makes PDF tools that run in your browser."), "Nopload makes PDF tools that run in your browser."],
+  ["data_matrix", dmSvg("AllKit makes PDF tools that run in your browser."), "AllKit makes PDF tools that run in your browser."],
   ["data_matrix", dmSvg("A", { size: 52 }), "A"],
   ["data_matrix", dmSvg("0123456789".repeat(50), { scale: 5 }), "0123456789".repeat(50)],
   ["data_matrix", dmSvg("The quick brown fox jumps over the lazy dog. ".repeat(20), { scale: 4 }), "The quick brown fox jumps over the lazy dog. ".repeat(20)],

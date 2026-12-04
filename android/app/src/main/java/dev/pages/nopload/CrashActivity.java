@@ -76,7 +76,7 @@ public class CrashActivity extends Activity {
         Button copy = new Button(this);
         copy.setText(R.string.crash_copy);
         copy.setOnClickListener(v -> {
-            ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Nopload crash", text));
+            ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("AllKit crash", text));
             Toast.makeText(this, R.string.crash_copied, Toast.LENGTH_SHORT).show();
         });
         Button share = new Button(this);

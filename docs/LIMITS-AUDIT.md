@@ -1,6 +1,6 @@
 # Limits audit
 
-Every limit a user meets in Nopload, why it is there, and what this change did about it.
+Every limit a user meets in AllKit, why it is there, and what this change did about it.
 Verdicts: **REMOVE** (arbitrary; no dependency needed), **RELAX** (raised, made adjustable, or turned into a warning),
 **KEEP** (a real browser, platform, privacy or crash limit; the reason is given), **NEEDS-DEPENDENCY** (the package is named; nothing was added).
 The Status column says what happened: *Done*, *Partly*, *Left* (with the reason), or — for KEEP.
@@ -285,7 +285,7 @@ thumbnails) does **not** go through `fitScale`.
 |---|---|---|---|---|---|---|
 | "Download all" ZIP | src/components/workspace/Results.tsx:31-41 | The ZIP is built **in memory** with `zipSync` (store-only). Batches near or over 2–4 GB fail (ArrayBuffer / no ZIP64), with no streaming. | Simplicity. | RELAX | Use fflate's streaming `Zip` + `ZipPassThrough`. With `showSaveFilePicker` (Chromium), pipe into `createWritable()`; elsewhere keep `zipSync`, but warn above `memoryBudget()`. | Done: built with fflate's streaming Zip from each file's stream into a list of Blobs (no single array); over 4 GB or 65,535 files is refused with a message, as there is no ZIP64 |
 | ZIP | src/components/workspace/Results.tsx:41 | `level: 0` means no compression (fine for PDF/JPG), but Markdown, TXT and DOCX batches stay big. | Speed; PDFs are already compressed. | RELAX | `level: /\.(md\|txt\|csv\|json\|html)$/.test(name) ? 6 : 0` per entry. | Done: text files deflated, PDFs/images stored |
-| Share target | public/manifest.webmanifest:28 | Sharing to Nopload from another app accepts PDF, images and DOCX only. PPTX, XLSX, ODT and HTML cannot be shared in, even though tools accept them. | The list was not extended. | REMOVE | Add the pptx/xlsx/odt/ods/odp/csv/html MIME types and extensions to `share_target.params.files[0].accept`. | Done: Office, OpenDocument, RTF, CSV and HTML added |
+| Share target | public/manifest.webmanifest:28 | Sharing to AllKit from another app accepts PDF, images and DOCX only. PPTX, XLSX, ODT and HTML cannot be shared in, even though tools accept them. | The list was not extended. | REMOVE | Add the pptx/xlsx/odt/ods/odp/csv/html MIME types and extensions to `share_target.params.files[0].accept`. | Done: Office, OpenDocument, RTF, CSV and HTML added |
 | Service worker | public/sw.js:28 | Only the last 60 visited pages are kept offline. | Cache size. | KEEP | Tool code and vendor assets are cached separately and unbounded; this only affects page HTML. | — |
 | Handoff stash | src/lib/handoff.ts:29 | Files handed between tools or shared in expire after 10 minutes. | Avoids reviving files from an old visit. | KEEP | Privacy: don't keep user files around. | — |
 | Resume | src/lib/resume.ts:10 | An interrupted job can only be resumed within 5 minutes. | Same as above. | KEEP | Privacy. | — |
@@ -655,7 +655,7 @@ Verdict key: REMOVE (arbitrary, drop it) · RELAX (raise, or make adjustable) ·
 | passphrase-generator | security.ts:102 | words 3–20, count 1–50 (soft); built-in word list | hint | KEEP | soft (separator is already free text) | — |
 | random-string / random-hex / random-base64 / pin / secret | security.ts:121-125 | counts and lengths soft (1–4096 etc.); secret sizes 128–512 bit | hint / preset | KEEP | soft; secret-generator: Custom… bits optional | — |
 | encrypt-file / decrypt-file / encrypt-text | security.ts:19-38 | Single-shot AES-GCM on the whole file: fails above ~2 GB (and needs 2× RAM) | WebCrypto one-shot API | RELAX | Chunked format (e.g. 1 MB AES-GCM segments with counter nonces, "NOPLOAD2") over `file.stream()`; no dependency | Done for files: NOPLOAD2, 1 MB AES-256-GCM segments read and written one at a time (segment number and last flag authenticated); NOPLOAD1 files still open; Encrypt Text keeps the one-shot format (text is small) |
-| encrypt-file / decrypt-file | security.ts:35 | Only Nopload's own format | design | NEEDS-DEPENDENCY | For interoperability: `age-encryption` (age) or `openpgp` (password-based OpenPGP) | Not added (no new dependencies in this change) |
+| encrypt-file / decrypt-file | security.ts:35 | Only AllKit's own format | design | NEEDS-DEPENDENCY | For interoperability: `age-encryption` (age) or `openpgp` (password-based OpenPGP) | Not added (no new dependencies in this change) |
 | exif-viewer / exif-remover | security.ts:126, 133 | Remover takes JPG/PNG/WebP only (no HEIC, TIFF, AVIF) | Lossless chunk stripping implemented for these | NEEDS-DEPENDENCY | HEIC/AVIF lossless strip needs an ISOBMFF box editor (e.g. `exifr` to read; writing has no small lib) — or re-encode to JPEG via `libheif-js` (already a dep) as a lossy option | Not added (no new dependencies in this change) |
 | exif parser | lib/exif.ts:20-21 | Array tags show at most 32 values, UNDEFINED tags 64 bytes | display | KEEP | cosmetic | — |
 | text-redactor | security.ts:149 | Block style draws at most 12 █ | Don't reveal exact length | KEEP | Privacy by design | — |

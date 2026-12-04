@@ -1,23 +1,14 @@
 import { BRAND } from "@/lib/brand";
+import { MARK_BOX, MARK_D, MARK_INK, MARK_OFFSET, MARK_PRINT, WORD_A, WORD_BOX, WORD_DOT, WORD_INK, WORD_OFFSET, WORD_PRINT, WORD_RATIO, WORD_REST } from "@/lib/brand-art";
 
-// The mascot: a page that floats like a little ghost (your files leave no
-// trace), orange, with big eyes. Same drawing as public/icon.svg. Inside a
-// `group`, it bobs up a little on hover; its eyes blink.
+// The mark alone, at a size.
 export function LogoMark({ size = 28 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="5 2 22 28"
-      aria-hidden
-      className="shrink-0 overflow-visible transition-transform duration-500 ease-(--ease-spring) group-hover:-translate-y-1 group-hover:-rotate-6"
-    >
-      <Ghost />
-    </svg>
-  );
+  return <BrandMark size={size} />;
 }
 
-// The drawing, in the 22 × 28 box at (5, 2). `look` moves the pupils.
+// The mascot: a page that floats like a little ghost (your files leave no
+// trace), orange, with big eyes; its eyes blink. In the 22 × 28 box at (5, 2).
+// `look` moves the pupils.
 function Ghost({ look = false }: { look?: boolean }) {
   return (
     <>
@@ -48,26 +39,33 @@ export function Mascot({ size = 96, peek = false, className = "" }: { size?: num
   );
 }
 
-// The logo (Aarav 12-03): an orange page whose arrow goes up and comes
-// straight back down: nothing leaves. Same drawing as public/icon.svg; the
-// one colour on an otherwise ink-and-paper site.
+// The orange print sits a little out of register behind the ink, like the
+// tool icons; inside a `group`, hovering snaps it into place.
+const print = (offset: number) => ({ transform: `translate(${offset}px, ${offset}px)` });
+const PRINT_CLASS = "transition-transform duration-300 ease-(--ease-spring) group-hover:[transform:translate(0,0)]";
+
+// The mark (src/lib/brand-art.ts): a paperclip wire bent into an "a". Ink is
+// the text colour, so it follows the theme.
 export function BrandMark({ size = 22, className = "" }: { size?: number; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="5 2 22 28" aria-hidden className={`shrink-0 overflow-visible ${className}`}>
-      <path d="M8.5 2.5h10.5l7.5 7.5v17a2.5 2.5 0 0 1-2.5 2.5H8.5A2.5 2.5 0 0 1 6 27V5a2.5 2.5 0 0 1 2.5-2.5z" fill="#ff6a13" />
-      <path d="M19 2.5v5.5a2 2 0 0 0 2 2h5.5z" fill="#000" opacity=".28" />
-      <path d="M11 24.5v-8a5 5 0 0 1 10 0v3.2" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
-      <path d="M16.6 19.2h8.8L21 25z" fill="#fff" stroke="#fff" strokeWidth="1" strokeLinejoin="round" />
+    <svg width={size} height={size} viewBox={MARK_BOX} aria-hidden className={`shrink-0 overflow-visible ${className}`}>
+      <path d={MARK_D} fill="none" stroke="var(--brand)" strokeWidth={MARK_PRINT} strokeLinecap="round" strokeLinejoin="round" style={print(MARK_OFFSET)} className={PRINT_CLASS} />
+      <path d={MARK_D} fill="none" stroke="currentColor" strokeWidth={MARK_INK} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
-// The wordmark: the mark and the name, set tight.
-export function Logo() {
+// The wordmark: "allkit" in the same wire, its "a" the mark. `height` in px.
+export function Logo({ height = 30 }: { height?: number }) {
   return (
-    <span className="group inline-flex items-center gap-2">
-      <BrandMark size={22} className="transition-transform duration-500 ease-(--ease-spring) group-hover:-translate-y-0.5" />
-      <span className="text-[1.05rem] font-bold leading-none tracking-[-0.03em]">{BRAND.name}</span>
+    <span className="group inline-flex items-center">
+      <svg width={Math.round(height * WORD_RATIO)} height={height} viewBox={WORD_BOX} role="img" aria-label={BRAND.name} className="overflow-visible">
+        <path d={WORD_A} fill="none" stroke="var(--brand)" strokeWidth={WORD_PRINT} strokeLinecap="round" strokeLinejoin="round" style={print(WORD_OFFSET)} className={PRINT_CLASS} />
+        {[WORD_A, ...WORD_REST].map((d) => (
+          <path key={d} d={d} fill="none" stroke="currentColor" strokeWidth={WORD_INK} strokeLinecap="round" strokeLinejoin="round" />
+        ))}
+        <circle {...WORD_DOT} fill="var(--brand)" />
+      </svg>
     </span>
   );
 }

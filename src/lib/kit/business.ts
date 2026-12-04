@@ -74,7 +74,7 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
   const { layoutText } = await import("../pdf/fonts");
   const doc = await PDFDocument.create();
   doc.setTitle(`${k.title} ${o.num}`);
-  doc.setProducer("Nopload");
+  doc.setProducer("AllKit");
   const reg = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const A4: [number, number] = o.size === "letter" ? [612, 792] : o.size === "legal" ? [612, 1008] : [595.28, 841.89];
@@ -268,7 +268,7 @@ const docTool = (slugName: string, name: string, desc: string, kind: string, fea
       tx("codeName", "Code column heading", "HSN/SAC"),
       ...(k.prices ? [curOpt, nm("tax", "Tax rate", kind === "receipt" ? 5 : 18, 0, 100, 0.5, "%"), tog("gst", "Split tax into CGST + SGST", kind !== "receipt"), tx("taxName", "Tax name", "GST"), tog("incl", "Prices already include tax"), nm("disc", "Discount", 0, 0, 100, 0.5, "%"), nm("discAmt", "Discount, as an amount", 0, 0), nm("ship", "Shipping", 0, 0), tog("round", "Round the total to a whole number"), ...(!k.paid && kind !== "credit" ? [nm("paidAmt", "Paid so far (shows the balance due)", 0, 0)] : []), tog("words", "Amount in words", true)] : []),
       ta("notes", "Notes", k.note, 2), ...(k.prices && !k.paid ? [ta("pay", "Payment details", "Bank: HDFC Bank · A/C 50100123456789 · IFSC HDFC0001234 · UPI studionine@hdfcbank", 2), sel("payqr", "Payment QR code", [["none", "None"], ["upi", "UPI (India), with the amount due"], ["link", "A payment link"]]), { ...tx("upi", "UPI ID", "studionine@hdfcbank"), when: { key: "payqr", is: ["upi"] } } as Opt, { ...tx("paylink", "Payment link (https://…)", "", "https://pay.example.com/inv-0042"), when: { key: "payqr", is: ["link"] } } as Opt] : []),
-      pic("logo", "Logo (PNG or JPEG)"), col("accent", "Accent colour", "#6b4eff"), sel("size", "Paper", [["a4", "A4"], ["letter", "US Letter"], ["legal", "US Legal"]]), tog("sign", "Signature line", !!k.signature), { ...pic("signImg", "Signature picture (PNG or JPEG)"), when: { key: "sign", is: [true] } } as Opt, tx("footer", "Footer", "Made privately with Nopload"),
+      pic("logo", "Logo (PNG or JPEG)"), col("accent", "Accent colour", "#6b4eff"), sel("size", "Paper", [["a4", "A4"], ["letter", "US Letter"], ["legal", "US Legal"]]), tog("sign", "Signature line", !!k.signature), { ...pic("signImg", "Signature picture (PNG or JPEG)"), when: { key: "sign", is: [true] } } as Opt, tx("footer", "Footer", "Made privately with AllKit"),
     ]),
     run: async ({ o }) => { const r = await documentPdf(k, o); return { pdf: r.blob, name: `${String(o.num || kind).replace(/[^\w.-]+/g, "_")}.pdf`, note: k.prices ? `Total ${moneyOf(r.total, o.cur)}${r.due !== null ? `, ${r.due < 0 ? "overpaid" : "balance due"} ${moneyOf(Math.abs(r.due), o.cur)}` : ""}` : undefined }; },
   });

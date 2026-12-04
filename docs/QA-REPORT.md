@@ -1,4 +1,4 @@
-# Nopload QA report
+# AllKit QA report
 
 Pre-launch QA of every feature, on branch `claude/admiring-knuth-o5zu27` (cut from `combined` at dab5e50).
 
@@ -113,7 +113,7 @@ Ranked within each feature, most useful first.
 
 Checked on 2026-12-03 against each competitor's own website. The family-by-family tool count against Jellykit is in [JELLYKIT-GAP.md](JELLYKIT-GAP.md).
 
-| | Nopload | Jellykit | iLovePDF | Smallpdf | PDF24 | Stirling-PDF | TinyWow |
+| | AllKit | Jellykit | iLovePDF | Smallpdf | PDF24 | Stirling-PDF | TinyWow |
 |---|---|---|---|---|---|---|---|
 | Tools | 51 PDF + 597 kit | 546 (61 PDF) | about 33 | 30–40 | about 125 | 50–100 | 200+ |
 | Where files go | Stay in the browser | Stay in the browser | Uploaded | Uploaded | Uploaded (Creator app is local) | Your own server or their cloud | Uploaded |
@@ -128,7 +128,7 @@ Checked on 2026-12-03 against each competitor's own website. The family-by-famil
 - **Invoices in any script.** Indian, Chinese, Arabic and Cyrillic names used to print as "??". Business documents are a draw for Jellykit-style users.
 - **Rotated PDFs.** Stamps and page halves now land where the page is shown, and PDF to Word keeps the text on rotated pages.
 
-### Where Nopload is ahead
+### Where AllKit is ahead
 
 - It is the only one that is both fully in the browser and deep:
   - OCR in about 100 languages;
@@ -154,7 +154,7 @@ Checked on 2026-12-03 against each competitor's own website. The family-by-famil
 4. **The kit is English only.** The PDF side has 32 languages, but the 597 kit tools don't.
 5. **Fewer UI languages than PDF24 (43) and Stirling (40+).**
 6. **No ready-made recipe bundles.** PDF24 has packs such as a job-application bundle.
-7. **Memory limits are not published.** Competitors state their size caps. Nopload depends on the device and gives no warning before a very large job.
+7. **Memory limits are not published.** Competitors state their size caps. AllKit depends on the device and gives no warning before a very large job.
 
 ## 6. For limits session
 

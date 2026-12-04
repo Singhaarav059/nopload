@@ -427,7 +427,7 @@ const ALL: Tool[] = [
     id: "pdfToPdfa", slug: "pdf-to-pdfa", category: "convertFrom", icon: "Archive", mode: "files",
     runtime: "browser", accept: PDF, multiple: true, chainable: true,
     options: [
-      { key: "pdfaLevel", type: "select", choices: ["1b", "2b", "2u", "3b", "3u"], default: "2b" },
+      { key: "pdfaLevel", type: "select", choices: ["1b", "1a", "2b", "2u", "2a", "3b", "3u", "3a"], default: "2b" },
       // pdfaRaster isn't an option: the workspace sets it once it knows whether some page must become an image.
       // Workflow steps never set it, and show both.
       { key: "pdfaDpi", type: "select", choices: ["150", "200", "300"], default: "200", custom: DPI, when: { key: "pdfaRaster", is: [true], unset: true } },

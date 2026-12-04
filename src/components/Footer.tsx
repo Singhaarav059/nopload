@@ -55,7 +55,7 @@ export function Footer() {
     <footer data-site-footer className="mt-28 border-t border-line">
       <div className="foot-top mx-auto max-w-[1240px] px-4 pt-10 sm:px-8">
         <p className="foot-brand">
-          <Link href={href("/")} className="inline-block rounded-md" aria-label={`${BRAND.name}: ${t("nav.home")}`}><Logo /></Link>
+          <Link href={href("/")} className="inline-block rounded-md" aria-label={`${BRAND.name}: ${t("nav.home")}`}><Logo height={40} /></Link>
           <span className="hand">{t("home.noteYours")} *</span>
         </p>
         <nav aria-label={t("nav.allTools")} className="foot-fams" lang="en">

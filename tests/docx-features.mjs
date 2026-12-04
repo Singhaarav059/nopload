@@ -50,7 +50,7 @@ execFileSync(join(root, "node_modules/.bin/tsc"), ["--outDir", out, "--module", 
 const FOLIO = "FOLIOFIELD";
 async function build(firstContinuous) {
   const doc = new Document({
-    creator: "Nopload tests",
+    creator: "AllKit tests",
     footnotes: { 1: { children: [new Paragraph("Source: the 2025 ledger, audited in March.")] } },
     sections: [
       {

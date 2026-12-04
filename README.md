@@ -1,6 +1,6 @@
-# Nopload
+# AllKit
 
-Nopload is a free, open-source (MIT) PDF toolkit that runs in your web browser. In the static build, every tool works on your own device: files are never uploaded, the browser itself blocks connections to other sites, and the site keeps working offline once opened. Anyone can host their own copy for free, for example a school or an office on Cloudflare Pages.
+AllKit is a free, open-source (MIT) PDF toolkit that runs in your web browser. In the static build, every tool works on your own device: files are never uploaded, the browser itself blocks connections to other sites, and the site keeps working offline once opened. Anyone can host their own copy for free, for example a school or an office on Cloudflare Pages.
 
 ## At a glance
 
@@ -114,7 +114,7 @@ Other hosts work with limits (upload `out/` from a release build, as above):
 - **GitHub Pages** ignores `_headers`: there's no long-term caching, and high-fidelity Office conversion needs a second page load (the service worker adds the isolation headers). Deploy with a GitHub Actions workflow (`actions/upload-pages-artifact`); `.nojekyll` keeps `_next/` if you push `out/` to a branch instead. Sites are limited to 1 GB and a soft 100 GB of traffic a month.
 - **Netlify** reads `_headers`, but its free plan is credit-based (300 credits a month at 20 per GB, about 15 GB of traffic) and pauses the site when they run out.
 
-The site must be served from the root of a domain (for example `nopload.example` or `username.github.io`), not from a sub-path.
+The site must be served from the root of a domain (for example `allkit.example` or `username.github.io`), not from a sub-path.
 
 ### Keeping an eye on the live site
 
@@ -227,4 +227,4 @@ Building in a git worktree whose `node_modules` is a link into another checkout 
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). The libraries Nopload uses keep their own licences: `scripts/vendor.mjs` collects their licence texts into `public/vendor/licenses/<hash>/`, and the site lists them at `/{lang}/licenses`, including where to get LibreOffice's source code (MPL-2.0).
+MIT. See [LICENSE](LICENSE). The libraries AllKit uses keep their own licences: `scripts/vendor.mjs` collects their licence texts into `public/vendor/licenses/<hash>/`, and the site lists them at `/{lang}/licenses`, including where to get LibreOffice's source code (MPL-2.0).

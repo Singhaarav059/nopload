@@ -2,7 +2,7 @@
 
 import { handOff } from "./handoff";
 
-// The receiving end of the "Open in Nopload" browser add-on (extension/).
+// The receiving end of the "Open in AllKit" browser add-on (extension/).
 // The add-on opens the site at /#nopload-extension and its content script,
 // which shares this page's window, posts the PDF it downloaded once the page
 // says it is ready. The file then goes the way "Continue with …" results go

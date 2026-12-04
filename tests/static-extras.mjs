@@ -118,7 +118,7 @@ await test("sends the Content-Security-Policy, and puts a <meta> copy first in e
 await test("fails when a page loads anything from another site", () => {
   const { status, log } = finish((out) => {
     writeFileSync(join(out, "about.html"),
-      '<!doctype html><html><head><link rel="canonical" href="https://nopload.example/en/about"/><link rel="stylesheet" href="https://fonts.example/a.css"/></head>' +
+      '<!doctype html><html><head><link rel="canonical" href="https://allkit.example/en/about"/><link rel="stylesheet" href="https://fonts.example/a.css"/></head>' +
       '<body><a href="https://github.com/x/y">source</a><img src="//cdn.example/pixel.gif"></body></html>');
     writeFileSync(join(out, "_next/static/chunks/app.css"), "@font-face{src:url(https://fonts.example/f.woff2)}");
   });
@@ -127,7 +127,7 @@ await test("fails when a page loads anything from another site", () => {
     eq(log.includes(url), true, `names ${url} (${log.trim().split("\n").slice(-3).join(" | ")})`);
   }
   // Links and canonical URLs aren't loads.
-  eq(log.includes("github.com") || log.includes("nopload.example"), false, "ignores links");
+  eq(log.includes("github.com") || log.includes("allkit.example"), false, "ignores links");
 });
 
 // A sitemap entry: the page's address and its English translation.

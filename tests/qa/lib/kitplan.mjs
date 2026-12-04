@@ -18,7 +18,7 @@ export function defaultFiles(t) {
   if (/audio/.test(a)) return many ? ["tone.wav", "tone.mp3"] : ["tone.wav"];
   if (/video/.test(a)) return many ? ["clip.mp4", "clip.webm"] : ["clip.mp4"];
   if (/font|ttf/.test(a)) return ["font.ttf"];
-  if (/nopload/.test(a)) return [];
+  if (/allkit|nopload/.test(a)) return [];
   return many ? ["notes.txt", "photo.png"] : ["notes.txt"];
 }
 

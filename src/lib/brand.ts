@@ -2,7 +2,7 @@
 // it (plus public/manifest.webmanifest, which is a plain file so static
 // builds can serve it, and the icons scripts/icons.mjs draws from the logo).
 export const BRAND = {
-  name: "Nopload",
+  name: "AllKit",
   tagline: "Every file tool, private by default",
 };
 
@@ -14,7 +14,7 @@ const SETTINGS = {
   // The public address, without a trailing slash: canonical links, language
   // alternates, the sitemap and social cards use it. ".example" is reserved,
   // so the placeholder can never point at someone else's site.
-  NEXT_PUBLIC_SITE_URL: { value: process.env.NEXT_PUBLIC_SITE_URL, placeholder: "https://nopload.example" },
+  NEXT_PUBLIC_SITE_URL: { value: process.env.NEXT_PUBLIC_SITE_URL, placeholder: "https://allkit.example" },
   // Who runs the site, a person or a company, as the privacy policy and
   // terms name them.
   NEXT_PUBLIC_OPERATOR_NAME: { value: process.env.NEXT_PUBLIC_OPERATOR_NAME, placeholder: "[operator name]" },

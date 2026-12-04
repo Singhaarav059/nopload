@@ -485,6 +485,30 @@ await test("render-options preflight: one file at a time, stops at the first tha
     eq([...(await fixForPdfA(await PDFDocument.load(bytes), lvl, true)).raster].join(","), [...(await fixForPdfA(await PDFDocument.load(bytes), lvl)).raster].join(","), `scan-only pages at ${lvl}`);
 });
 
+// The a levels: the u rules plus a structure tree (tag.ts), MarkInfo and a language.
+const out1a = await outputOf(transparent, "1a");
+const out2a = await outputOf(input, "2a");
+const out3a = await outputOf(await build({ attachment: true }), "3a");
+await test("PDF/A-1a, 2a and 3a: tagged, marked, with a language, identified as A", async () => {
+  for (const [want, out] of [["1A", out1a], ["2A", out2a], ["3A", out3a]]) {
+    const d = await PDFDocument.load(out.bytes);
+    eq(pdfaId(d), want, "pdfaid");
+    eq(out.note, undefined, `${want}: no downgrade`);
+    const root = d.catalog.lookup(PDFName.of("StructTreeRoot"), PDFDict);
+    eq(!!root.get(PDFName.of("K")), true, `${want}: structure tree`);
+    eq(String(d.catalog.lookup(PDFName.of("MarkInfo"), PDFDict).get(PDFName.of("Marked"))), "true", `${want}: marked`);
+    eq(!!d.catalog.get(PDFName.of("Lang")), true, `${want}: language`);
+    eq(d.getPages().every((p) => p.node.has(PDFName.of("StructParents"))), true, `${want}: every page in the parent tree`);
+  }
+  eq(header(out1a.bytes), "%PDF-1.4", "1a header");
+  eq((await text(out1a.bytes))[1].includes("Under glass"), true, "1a: the rendered page stays searchable");
+  eq((await text(out2a.bytes))[0], (await text(input))[0], "2a keeps the real text");
+});
+await test("an a level whose text can't all map to Unicode comes down to b", async () => {
+  const bytes = await build({ unmappedFontPage: true });
+  eq((await fixForPdfA(await PDFDocument.load(bytes), "2a")).level, "2b", "level reached");
+});
+
 // The in-browser check (src/lib/pdf/pdfacheck.ts): every converted output
 // passes it, and files that break a rule are reported with the clause veraPDF names.
 const { checkPdfa } = await load("pdfacheck");
@@ -501,10 +525,10 @@ const veraClauses = (bytes, flavour) => {
   return [...report.matchAll(/FAIL (\d[\d.]*)-\d+/g)].map((m) => m[1]);
 };
 await test("the in-browser check passes every converted output", async () => {
-  for (const [flavour, bytes] of [["2b", output], ["1b", out1b.bytes], ["2u", out2u.bytes], ["3b", out3b.bytes], ["1b", out1bAF.bytes], ["2b", out2bAF.bytes], ["1b", out1bQuote.bytes]]) {
+  for (const [flavour, bytes] of [["2b", output], ["1b", out1b.bytes], ["2u", out2u.bytes], ["3b", out3b.bytes], ["1b", out1bAF.bytes], ["2b", out2bAF.bytes], ["1b", out1bQuote.bytes], ["1a", out1a.bytes], ["2a", out2a.bytes], ["3a", out3a.bytes]]) {
     const r = await checkPdfa(bytes, flavour);
     eq(JSON.stringify(r.issues), "[]", `PDF/A-${flavour} issues`);
-    eq(r.checked, flavour === "1b" ? 7 : 6, "rules checked");
+    eq(r.checked, (flavour[0] === "1" ? 7 : 6) + (flavour[1] === "a" ? 2 : 0), "rules checked");
   }
 });
 // A file that says it is PDF/A but isn't: Helvetica not embedded, a script
@@ -548,12 +572,24 @@ await test("scripts, transparency at level 1, a missing output intent and file I
   eq((await checkPdfa(output, "1b")).issues.map((i) => i.rule).join(), "pdfaid", "a 2b file checked as 1b fails its identification");
 });
 
+await test("an untagged file that claims an a level is reported under the clauses veraPDF names", async () => {
+  for (const [flavour, marked, structure] of [["2a", "6.7.2.2", "6.7.3.3"], ["1a", "6.8.2.2", "6.8.3.3"]]) {
+    const bytes = await claims(flavour, new Set());
+    const r = await checkPdfa(bytes, flavour);
+    eq(r.issues.find((i) => i.rule === "marked")?.clause, marked, `PDF/A-${flavour} MarkInfo clause`);
+    eq(r.issues.find((i) => i.rule === "structure")?.clause, structure, `PDF/A-${flavour} structure clause`);
+    const vera = veraClauses(bytes, flavour);
+    if (vera) console.log(`      veraPDF ${flavour}: ${[...new Set(vera)].join(", ")}`);
+  }
+});
+
 // Full validation, when a veraPDF command line is available (CI).
 if (process.env.VERAPDF) {
   const dir = mkdtempSync(join(tmpdir(), "pdfa-"));
   for (const [flavour, bytes, tag] of [
     ["2b", output, ""], ["1b", out1b.bytes, ""], ["2u", out2u.bytes, ""], ["3b", out3b.bytes, ""],
     ["1b", out1bAF.bytes, "attachments"], ["2b", out2bAF.bytes, "attachments"], ["3b", out3bAF.bytes, "attachments"], ["1b", out1bQuote.bytes, "legacy Helvetica"],
+    ["1a", out1a.bytes, ""], ["2a", out2a.bytes, ""], ["3a", out3a.bytes, ""],
   ]) {
     await test(`veraPDF: PDF/A-${flavour}${tag ? ` (${tag})` : ""} compliant`, () => {
       const file = join(dir, `report-pdfa-${flavour}${tag ? `-${tag.replace(/ /g, "-")}` : ""}.pdf`);
@@ -568,6 +604,6 @@ if (process.env.VERAPDF) {
       eq(/^PASS /m.test(report), true, "veraPDF verdict");
     });
   }
-} else console.log("skip  veraPDF (set VERAPDF to validate the 1b, 2b, 2u and 3b outputs)");
+} else console.log("skip  veraPDF (set VERAPDF to validate the 1a, 1b, 2a, 2b, 2u, 3a and 3b outputs)");
 
 process.exit(results.failed ? 1 : 0);

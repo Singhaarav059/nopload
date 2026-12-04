@@ -1,7 +1,7 @@
-// "Open in Nopload": a context-menu entry on PDF links and PDF tabs, and the
+// "Open in AllKit": a context-menu entry on PDF links and PDF tabs, and the
 // toolbar button. The add-on downloads the PDF itself, opens the site in a
 // new tab and hands the bytes to that page through content.js, so the file
-// never goes to any server, Nopload's included. Nothing is stored or sent
+// never goes to any server, AllKit's included. Nothing is stored or sent
 // anywhere else.
 //
 // scripts/build-extension.mjs fills in the site, its match pattern and the size limit.
@@ -16,8 +16,8 @@ const PDF_URLS = ["pdf", "PDF", "Pdf"].flatMap((ext) => [`*://*/*.${ext}`, `*://
 
 api.runtime.onInstalled.addListener(async () => {
   await api.contextMenus.removeAll();
-  api.contextMenus.create({ id: "link", title: "Open in Nopload", contexts: ["link"], targetUrlPatterns: PDF_URLS });
-  api.contextMenus.create({ id: "page", title: "Open in Nopload", contexts: ["page", "frame"], documentUrlPatterns: PDF_URLS });
+  api.contextMenus.create({ id: "link", title: "Open in AllKit", contexts: ["link"], targetUrlPatterns: PDF_URLS });
+  api.contextMenus.create({ id: "page", title: "Open in AllKit", contexts: ["page", "frame"], documentUrlPatterns: PDF_URLS });
 });
 
 api.contextMenus.onClicked.addListener((info, tab) => {
@@ -33,7 +33,7 @@ api.runtime.onMessage.addListener((msg, sender) => {
   open(msg.url, { reuse: sender.tab?.id });
 });
 
-// Files waiting for their Nopload tab to load, by tab id. Kept in memory
+// Files waiting for their AllKit tab to load, by tab id. Kept in memory
 // only, and dropped after a couple of minutes if the page never asks.
 const pending = new Map();
 
@@ -104,7 +104,7 @@ function fileName(u, disposition) {
   return /\.pdf$/i.test(name) ? name : `${name}.pdf`;
 }
 
-// content.js on the Nopload tab asks for its file once the page is ready.
+// content.js on the AllKit tab asks for its file once the page is ready.
 // Extension messages carry JSON, so the bytes travel as base64 in pieces.
 const CHUNK = 1024 * 1024;
 api.runtime.onConnect.addListener((port) => {

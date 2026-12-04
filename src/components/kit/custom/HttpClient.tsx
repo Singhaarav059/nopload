@@ -135,7 +135,7 @@ export default function HttpClient({ tool }: { tool: KitTool }) {
 
   return (
     <div className="grid gap-4">
-      <p className="card flex items-start gap-3 p-4 text-[14px] text-muted"><Globe size={18} className="mt-0.5 shrink-0" aria-hidden />This is the only Nopload page that may contact other sites: it sends exactly the request below, to the address below, when you press Send. No cookies are sent. The privacy chip counts it.</p>
+      <p className="card flex items-start gap-3 p-4 text-[14px] text-muted"><Globe size={18} className="mt-0.5 shrink-0" aria-hidden />This is the only AllKit page that may contact other sites: it sends exactly the request below, to the address below, when you press Send. No cookies are sent. The privacy chip counts it.</p>
       <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); if (!busy) void send(); }}>
         <div className="flex flex-wrap gap-2">
           <label className="sr-only" htmlFor="http-method">Method</label>

@@ -156,7 +156,7 @@ export function InstallSheet() {
 }
 
 // Android lists only real apps under "Open with": the Android app (android/,
-// a Trusted Web Activity: this site, full screen) adds Nopload there and to
+// a Trusted Web Activity: this site, full screen) adds AllKit there and to
 // the share sheet. Offered on Android, outside that app.
 export const ANDROID_APK = "/app/nopload.apk";
 export function AndroidApp({ compact = false }: { compact?: boolean }) {

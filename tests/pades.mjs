@@ -38,8 +38,8 @@ const openssl = (...args) => {
 const ok = (...args) => spawnSync(OPENSSL, args, { cwd: dir, env, encoding: "utf8" });
 
 // ── Test certificates
-const subj = (cn) => `/CN=${cn}/O=Nopload Tests`;
-openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "rsa.key", "-out", "rsa.pem", "-subj", subj("Nopload Test Signer"), "-days", "30");
+const subj = (cn) => `/CN=${cn}/O=AllKit Tests`;
+openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "rsa.key", "-out", "rsa.pem", "-subj", subj("AllKit Test Signer"), "-days", "30");
 // Legacy 3DES with a SHA-1 MAC, as macOS and Windows export, spelled out so
 // OpenSSL 3 (AES by default) writes the same kind of file as LibreSSL.
 const legacy = ["-keypbe", "PBE-SHA1-3DES", "-certpbe", "PBE-SHA1-3DES", "-macalg", "sha1"];
@@ -47,14 +47,14 @@ openssl("pkcs12", "-export", ...legacy, "-inkey", "rsa.key", "-in", "rsa.pem", "
 // AES-256 with a SHA-256 MAC, OpenSSL 3's default.
 openssl("pkcs12", "-export", "-keypbe", "AES-256-CBC", "-certpbe", "AES-256-CBC", "-macalg", "sha256", "-inkey", "rsa.key", "-in", "rsa.pem", "-out", "aes-openssl.p12", "-passout", "env:NOPLOAD_P12");
 openssl("ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", "ec.key");
-openssl("req", "-new", "-x509", "-key", "ec.key", "-out", "ec.pem", "-subj", subj("Nopload EC Signer"), "-days", "30");
+openssl("req", "-new", "-x509", "-key", "ec.key", "-out", "ec.pem", "-subj", subj("AllKit EC Signer"), "-days", "30");
 openssl("pkcs12", "-export", "-inkey", "ec.key", "-in", "ec.pem", "-out", "ec.p12", "-passout", "env:NOPLOAD_P12");
 // A CA and a certificate it issued, in one file.
 writeFileSync(at("ca.ext"), "basicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\n");
 writeFileSync(at("leaf.ext"), "basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature,nonRepudiation\n");
-openssl("req", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.csr", "-subj", subj("Nopload Test CA"));
+openssl("req", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.csr", "-subj", subj("AllKit Test CA"));
 openssl("x509", "-req", "-in", "ca.csr", "-signkey", "ca.key", "-out", "ca.pem", "-days", "30", "-extfile", "ca.ext");
-openssl("req", "-newkey", "rsa:2048", "-nodes", "-keyout", "leaf.key", "-out", "leaf.csr", "-subj", subj("Nopload Leaf Signer"));
+openssl("req", "-newkey", "rsa:2048", "-nodes", "-keyout", "leaf.key", "-out", "leaf.csr", "-subj", subj("AllKit Leaf Signer"));
 openssl("x509", "-req", "-in", "leaf.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-set_serial", "4242", "-out", "leaf.pem", "-days", "30", "-extfile", "leaf.ext");
 openssl("pkcs12", "-export", "-inkey", "leaf.key", "-in", "leaf.pem", "-certfile", "ca.pem", "-out", "chain.p12", "-passout", "env:NOPLOAD_P12");
 openssl("pkcs12", "-export", "-nokeys", "-in", "rsa.pem", "-out", "nokey.p12", "-passout", "env:NOPLOAD_P12");
@@ -108,14 +108,14 @@ const when = new Date("2026-10-18T09:30:00Z");
 const rsa = await openCertificate(p12("rsa.p12"), pw);
 
 await test("a legacy (3DES) .p12 opens, with a key that can't be exported", async () => {
-  eq(rsa.info.name, "Nopload Test Signer", "certificate name");
+  eq(rsa.info.name, "AllKit Test Signer", "certificate name");
   eq(rsa.info.selfSigned, true, "self-signed");
   eq(rsa.key.extractable, false, "key extractable");
   eq(rsa.chain.length, 1, "certificates");
 });
 
 await test("AES-256 .p12 files open (OpenSSL 3's default, and node-forge's)", async () => {
-  for (const f of ["aes-openssl.p12", "aes.p12"]) eq((await openCertificate(p12(f), pw)).info.name, "Nopload Test Signer", f);
+  for (const f of ["aes-openssl.p12", "aes.p12"]) eq((await openCertificate(p12(f), pw)).info.name, "AllKit Test Signer", f);
 });
 
 await test("a wrong password, a file without a key and a file that isn't a .p12 are refused", async () => {
@@ -140,7 +140,7 @@ await test("a signed file keeps the original bytes, opens, and its signature is 
   eq(r.pades, true, "PAdES");
   eq(r.subFilter, "ETSI.CAdES.detached", "SubFilter");
   eq(r.wholeFile, true, "covers the whole file");
-  eq(r.signer?.name, "Nopload Test Signer", "signer");
+  eq(r.signer?.name, "AllKit Test Signer", "signer");
   eq(r.signer?.selfSigned, true, "self-signed");
   eq(r.reason, "Approved", "reason");
   eq(r.location, "Zürich", "location");
@@ -178,7 +178,7 @@ await test("a visible signature: a box with the signer under the drawn one, upri
   eq(annots.length, 1, "one widget");
   eq(annots[0].fieldType, "Sig", "signature field");
   const text = Buffer.from(ap.contents).toString("latin1");
-  must(text.includes("(Digitally signed by)") && text.includes("(Nopload Test Signer)") && text.includes("(Reason: Approved)"), text.slice(0, 300));
+  must(text.includes("(Digitally signed by)") && text.includes("(AllKit Test Signer)") && text.includes("(Reason: Approved)"), text.slice(0, 300));
 });
 
 await test("a visible signature with no drawn one goes to the bottom right, and the page number is kept in range", async () => {
@@ -223,20 +223,20 @@ await test("an EC P-256 certificate signs, and openssl verifies it", async () =>
   const out = await signPdf(report, ec, { date: when });
   const [r] = await checkSignatures(out);
   eq(r.status, "valid", "status");
-  eq(r.signer?.name, "Nopload EC Signer", "signer");
+  eq(r.signer?.name, "AllKit EC Signer", "signer");
   eq(opensslVerifies(out, r), true, "openssl");
 });
 
 await test("a certificate issued by a CA embeds the chain, and openssl verifies the chain to that CA", async () => {
   const leaf = await openCertificate(p12("chain.p12"), pw);
-  eq(leaf.info.name, "Nopload Leaf Signer", "signing certificate picked");
+  eq(leaf.info.name, "AllKit Leaf Signer", "signing certificate picked");
   eq(leaf.chain.length, 2, "chain");
   const out = await signPdf(report, leaf, { date: when });
   const [r] = await checkSignatures(out);
   eq(r.status, "valid", "status");
   eq(r.signer?.selfSigned, false, "self-signed");
-  eq(r.signer?.issuer, "Nopload Test CA", "issuer");
-  eq(r.chain.map((c) => c.name).join(), "Nopload Test CA", "chain names");
+  eq(r.signer?.issuer, "AllKit Test CA", "issuer");
+  eq(r.chain.map((c) => c.name).join(), "AllKit Test CA", "chain names");
   eq(opensslVerifies(out, r, "-CAfile", "ca.pem", "-purpose", "any"), true, "openssl with the CA");
 });
 
@@ -312,7 +312,7 @@ await test("a second signature keeps the first: both verify, and the first knows
   eq(b.wholeFile, true, "second covers the whole file");
   eq(a.field, "Signature1", "first field");
   eq(b.field, "Signature2", "second field");
-  eq(b.signer?.name, "Nopload Leaf Signer", "second signer");
+  eq(b.signer?.name, "AllKit Leaf Signer", "second signer");
   eq(opensslVerifies(twice, a), true, "openssl, first");
   eq(opensslVerifies(twice, b), true, "openssl, second");
   eq(await qpdfWarnings(twice), "", "qpdf warnings");
@@ -381,7 +381,7 @@ else {
     eq(/Certificate Validation: Certificate is Trusted/.test(b), false, "certificate trusted");
     eq(/Signature Type: ETSI\.CAdES\.detached/.test(b), true, "PAdES type");
     eq(/Signing Hash Algorithm: SHA-256/.test(b), true, "SHA-256");
-    eq(/Common Name: Nopload Test Signer/.test(b), true, "signer");
+    eq(/Common Name: AllKit Test Signer/.test(b), true, "signer");
   });
 
   await test("pdfsig: EC and CA-issued signatures are valid too", async () => {

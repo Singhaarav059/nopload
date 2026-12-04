@@ -1,4 +1,4 @@
-// PDF → PDF/A (1b, 2b, 2u, 3b or 3u) that keeps the pages as they are, the way Ghostscript and
+// PDF → PDF/A (1a, 1b, 2a, 2b, 2u, 3a, 3b or 3u) that keeps the pages as they are, the way Ghostscript and
 // OCRmyPDF do it: fix what the standard forbids instead of turning pages into
 // pictures. What it fixes:
 //   - fonts named but not embedded get a metric-compatible substitute (Arimo,
@@ -16,6 +16,11 @@
 //   2u, 3u  every character maps to Unicode; when a font can't, the file is
 //       made to the b level of the same part instead (report.level says which)
 //   3b, 3u  embedded files stay, as associated files with an AFRelationship
+//   1a, 2a, 3a  the u rules, plus a structure tree (tag.ts: headings,
+//       paragraphs, lists, figures, links, reading order), marked content,
+//       MarkInfo and the document language; a tree the file has is kept.
+//       Alt text for figures can't be known and is left out (the standard
+//       recommends it, veraPDF doesn't require it)
 
 import "regenerator-runtime/runtime";
 import fontkit from "@pdf-lib/fontkit";
@@ -33,7 +38,7 @@ export const pdfaFonts = {
   load: async (file: string): Promise<Uint8Array> => new Uint8Array(await (await fetch(`${VENDOR}pdfa-fonts/${file}`)).arrayBuffer()),
 };
 
-export const PDFA_LEVELS = ["1b", "2b", "2u", "3b", "3u"] as const;
+export const PDFA_LEVELS = ["1b", "1a", "2b", "2u", "2a", "3b", "3u", "3a"] as const;
 export type PdfaLevel = (typeof PDFA_LEVELS)[number];
 // level: the level the file was made to, which is the one asked for unless it had to come down.
 export type PdfaReport = { raster: Set<number>; substituted: Map<string, string>; removed: Set<string>; level: PdfaLevel };
@@ -809,10 +814,10 @@ export async function fixForPdfA(doc: PDFDocument, level: PdfaLevel = "2b", scan
     substituted.set(base, name);
   }
 
-  // The u levels: every character on a page kept as it is maps to Unicode, or
-  // the file comes down to the b level of the same part.
+  // The u and a levels: every character on a page kept as it is maps to
+  // Unicode, or the file comes down to the b level of the same part.
   let reached = level;
-  if (level.endsWith("u")) {
+  if (level.endsWith("u") || level.endsWith("a")) {
     for (const [font, codes] of allCodes)
       if ([...fontPages.get(font)!].some((p) => !raster.has(p)) && !mapsToUnicode(font, codes, doc)) reached = `${part}b` as PdfaLevel;
   }

@@ -18,6 +18,8 @@ const crackTime = (bits: number) => { const sec = 2 ** bits / 1e10; return sec <
 const WORDS = "able acid aged also area army away baby back ball band bank base bath bear beat bell belt best bird blow blue boat body bold bone book boom born boss both bowl bulk burn bush busy cafe cake calm came camp card care cart case cash cast cell chat chef chip city clay clip club coal coat code coin cold cook cool copy cord corn cost cozy crew crop cube cure curl cute dark dart dash data dawn deal deck deep deer desk dial dice diet dime dish dock dome door dose dove down draw drop drum duck dune dust duty each earn east easy echo edge epic even exit face fact fade fair fall fame farm fast fawn feet fern film fine fire firm fish five flag flat flip flow foam fold folk font food foot fork form fort four free frog fuel fund gain game gate gear gift glad glow glue goal goat gold golf good gown grab gray grid grin grow gulf hair half hall hand harp hawk head heat herb hero hike hill hint hive hold hole home honk hook hope horn host hour huge hunt idea inch iron isle item jade jazz jeep jest join joke jump june jury keen keep kelp kept kick kind king kite kiwi knee knot lace lady lake lamp land lane last lava lawn lead leaf lean left lens life lift lime line link lion list loaf lock loft logo long loop lord loud love luck lung made mail main make mall many maps mark mask mast math maze meal meet melt menu mild milk mill mind mint mist mode mood moon moss most moth move much mule muse nail name navy neat neck nest news next nice nine node noon nose note nova oak oath oboe odor okay once open oval oven pace pack page pail palm park part path peak pear pine pink pipe plan play plot plum poem poet pole pond pony pool port pose pour pray prop pull pump pure push quiz race rack raft rain ramp rank rare read real reef rest rice rich ride ring ripe rise road rock role roof room root rope rose ruby rule rush safe saga sage sail salt same sand save scan seal seat seed self send shed ship shoe shop show side sign silk sing sink site size skip slow snow soap sock sofa soft soil song soup spin spot star stay stem step stew stop suit sung sure swan swim tail tale tall tank tape task team tent test text tide tile time tiny toad tofu tone tool tour town tram tree trip true tube tuna tune twin type unit urge used vase vast verb vest view vine visa void volt vote wade wage wait wake walk wall wand warm wave wavy wax weed week well west whip wide wild wind wing wire wise wish wolf wood wool word work worm yard yarn year yell yoga zero zest zinc zone zoom".split(" ");
 
 // AES-256-GCM with a PBKDF2-SHA-256 key (600,000 rounds). File layout:
+// The magic bytes keep the old name on purpose: files made before the rename
+// (2026-12-04) must still open, and new ones must open in older copies.
 // "NOPLOAD1" | salt (16) | iv (12) | ciphertext+tag.
 const MAGIC = utf8("NOPLOAD1");
 async function keyFrom(pass: string, salt: Uint8Array) {
@@ -33,7 +35,7 @@ export async function encrypt(data: Uint8Array, pass: string) {
   return out;
 }
 export async function decrypt(data: Uint8Array, pass: string) {
-  if (String.fromCharCode(...data.subarray(0, 8)) !== "NOPLOAD1") throw new Error("This wasn't encrypted with Nopload's encrypt tool.");
+  if (String.fromCharCode(...data.subarray(0, 8)) !== "NOPLOAD1") throw new Error("This wasn't encrypted with AllKit's encrypt tool.");
   try { return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: data.subarray(24, 36) as BufferSource }, await keyFrom(pass, data.subarray(8, 24)), data.subarray(36) as BufferSource)); }
   catch { throw new Error("Wrong password, or the file was changed."); }
 }
@@ -76,7 +78,7 @@ export async function encryptFile(file: Blob, pass: string, progress?: (p: numbe
 export async function decryptFile(file: Blob, pass: string, progress?: (p: number) => void) {
   const magic = new TextDecoder().decode(await file.slice(0, 8).arrayBuffer());
   if (magic === "NOPLOAD1") return new Blob([(await decrypt(new Uint8Array(await file.arrayBuffer()), pass)) as BlobPart]);
-  if (magic !== "NOPLOAD2") throw new Error("This wasn't encrypted with Nopload's encrypt tool.");
+  if (magic !== "NOPLOAD2") throw new Error("This wasn't encrypted with AllKit's encrypt tool.");
   const head = new Uint8Array(await file.slice(0, 36).arrayBuffer());
   const salt = head.subarray(8, 24), prefix = head.subarray(24, 32), size = new DataView(head.buffer).getUint32(32);
   if (!size || size > 64 * 1024 * 1024) throw new Error("This file is damaged.");
@@ -276,24 +278,24 @@ export const SECURITY_TOOLS: KitTool[] = [
     }
     return { table: { head: ["File", "Algorithm", "Hash", "Match"], rows } };
   } }),
-  s({ slug: "encrypt-file", name: "Encrypt File", desc: "Lock any file with a password (AES-256-GCM), in your browser", input: "files", live: false, opts: [pw("pass")], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: `${f.name}.nopload`, blob: await encryptFile(f, String(o.pass), (p) => progress((i + p) / files.length)) }); progress(++i / files.length); } return { files: out, zip: "encrypted.zip", note: "Keep the password safe: without it the file can't be opened." }; } }),
-  s({ slug: "decrypt-file", name: "Decrypt File", desc: "Open a .nopload file with its password", input: "files", accept: ".nopload", live: false, opts: [pw("pass")], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: f.name.replace(/\.nopload$/, ""), blob: await decryptFile(f, String(o.pass), (p) => progress((i + p) / files.length)) }); i++; } return { files: out, zip: "decrypted.zip" }; } }),
+  s({ slug: "encrypt-file", name: "Encrypt File", desc: "Lock any file with a password (AES-256-GCM), in your browser", input: "files", live: false, opts: [pw("pass")], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: `${f.name}.allkit`, blob: await encryptFile(f, String(o.pass), (p) => progress((i + p) / files.length)) }); progress(++i / files.length); } return { files: out, zip: "encrypted.zip", note: "Keep the password safe: without it the file can't be opened." }; } }),
+  s({ slug: "decrypt-file", name: "Decrypt File", desc: "Open an .allkit file with its password", input: "files", accept: ".allkit,.nopload", live: false, opts: [pw("pass")], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: f.name.replace(/\.(allkit|nopload)$/, ""), blob: await decryptFile(f, String(o.pass), (p) => progress((i + p) / files.length)) }); i++; } return { files: out, zip: "decrypted.zip" }; } }),
   s({ slug: "encrypt-text", name: "Encrypt Text", desc: "Turn a message into password-protected text (AES-256-GCM) you can paste anywhere", input: "text", live: false, actionLabel: "Encrypt", sample: "Meet at the café at 6.", opts: [pw("pass"), pw("pass2", "Password again"), sel("as", "Output", [["b64", "Base64 (one line)"], ["url", "URL-safe (for links)"], ["block", "Block with header (for email)"]])], run: async ({ text, o }) => {
     if (!String(o.pass)) return { error: "Choose a password." };
     if (String(o.pass2) && o.pass2 !== o.pass) return { error: "The two passwords don't match." };
     if (!text) return { error: "Type the message to encrypt." };
     const raw = b64(await encrypt(utf8(text), String(o.pass)));
-    const out = o.as === "url" ? raw.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") : o.as === "block" ? `-----BEGIN NOPLOAD MESSAGE-----\n${raw.replace(/(.{64})/g, "$1\n").trim()}\n-----END NOPLOAD MESSAGE-----` : raw;
+    const out = o.as === "url" ? raw.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") : o.as === "block" ? `-----BEGIN ALLKIT MESSAGE-----\n${raw.replace(/(.{64})/g, "$1\n").trim()}\n-----END ALLKIT MESSAGE-----` : raw;
     return { parts: [{ text: out, name: "message.txt" }, { stats: [["Cipher", "AES-256-GCM, key from PBKDF2-SHA-256"], ["Password strength", String(o.pass).length >= 14 ? "Long ✓" : `Short (${String(o.pass).length} characters): 14 or more is safer`]] }] };
   } }),
   s({ slug: "decrypt-text", name: "Decrypt Text", desc: "Read text made with Encrypt Text, using its password (Base64, URL-safe or block form)", input: "text", live: false, actionLabel: "Decrypt", sample: "", opts: [pw("pass")], run: async ({ text, o }) => {
-    const body = text.replace(/-----(BEGIN|END) NOPLOAD MESSAGE-----/g, "").replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
+    const body = text.replace(/-----(BEGIN|END) (ALLKIT|NOPLOAD) MESSAGE-----/g, "").replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
     if (!body) return { error: "Paste the encrypted text first." };
     if (!String(o.pass)) return { error: "Enter the password." };
     let bytes0: Uint8Array; try { bytes0 = Uint8Array.from(atob(body + "===".slice((body.length + 3) % 4)), (c) => c.charCodeAt(0)); } catch { return { error: "That isn't text made by Encrypt Text: it should be Base64 letters and digits." }; }
     return new TextDecoder().decode(await decrypt(bytes0, String(o.pass)));
   } }),
-  s({ slug: "totp-generator", name: "TOTP Code Generator", desc: "Two-factor codes from a secret, plus a setup QR code", opts: [tx("secret", "Secret (Base32)", "JBSWY3DPEHPK3PXP"), tx("label", "Account", "you@example.com"), tx("issuer", "Issuer", "Nopload"), own(sel("digits", "Digits", ["6", "8"]), { kind: "number", min: 4, max: 10, default: "7" }), own(sel("period", "Period", [["30", "30 seconds"], ["60", "60 seconds"]]), { kind: "number", min: 5, max: 3600, unit: "s", default: "45" }), sel("algo", "Algorithm", [["SHA-1", "SHA-1 (most apps)"], ["SHA-256", "SHA-256"], ["SHA-512", "SHA-512"]])], run: async ({ o }) => {
+  s({ slug: "totp-generator", name: "TOTP Code Generator", desc: "Two-factor codes from a secret, plus a setup QR code", opts: [tx("secret", "Secret (Base32)", "JBSWY3DPEHPK3PXP"), tx("label", "Account", "you@example.com"), tx("issuer", "Issuer", "AllKit"), own(sel("digits", "Digits", ["6", "8"]), { kind: "number", min: 4, max: 10, default: "7" }), own(sel("period", "Period", [["30", "30 seconds"], ["60", "60 seconds"]]), { kind: "number", min: 5, max: 3600, unit: "s", default: "45" }), sel("algo", "Algorithm", [["SHA-1", "SHA-1 (most apps)"], ["SHA-256", "SHA-256"], ["SHA-512", "SHA-512"]])], run: async ({ o }) => {
     const step = +o.period, dg = +o.digits, a = o.algo as "SHA-1";
     const now = Date.now();
     const left = step - Math.floor(now / 1000) % step;

@@ -796,8 +796,8 @@ async function assemble(
   if (view) await closePdf(view);
   if (look.fill !== "#000000" || look.label) await decorate(out, byPage, look);
   // Nothing from the original's metadata survives.
-  out.setProducer("Nopload");
-  out.setCreator("Nopload");
+  out.setProducer("AllKit");
+  out.setCreator("AllKit");
   if (title) out.setTitle(title);
   out.catalog.delete(name("Metadata"));
   // qpdf rewrites the file from what it still refers to, so nothing left over

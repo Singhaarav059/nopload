@@ -1,4 +1,4 @@
-// Nopload for Android: a Trusted Web Activity. The app is the website
+// AllKit for Android: a Trusted Web Activity. The app is the website
 // (https://nopload.pages.dev) shown full screen by Chrome; this shell only
 // adds what a web app can't declare on Android: an entry under "Open with"
 // for PDFs, images and Word files, and the share sheet, both handed to the

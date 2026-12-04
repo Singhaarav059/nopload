@@ -13,7 +13,7 @@
 // What it can't know is left for a person: alt text for figures (counted in
 // the note), and tables, which are read as paragraphs.
 
-import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFString, type PDFObject } from "pdf-lib";
+import { PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFString, type PDFDocument, type PDFObject } from "pdf-lib";
 import { zlibSync } from "fflate";
 import { baseName, bytesOf, closePdf, openPdf, pdfBlob, type Output, type Progress } from "./common";
 import { contentBytes, tokens, type Token } from "./content";
@@ -138,8 +138,22 @@ export type TagOptions = { title: string; lang: string };
 export async function tagPdf(file: File, o: TagOptions, progress?: Progress): Promise<Output[]> {
   const bytes = await bytesOf(file);
   const { doc } = await openForEdit(bytes, file.name);
-  const ctx = doc.context;
   const stem = baseName(file.name);
+  const { already, tagged, figures } = await tagDocument(doc, bytes, o, stem, progress);
+  writeXmp(doc, pdfaClaim(xmpOf(doc)), 1);
+
+  const out = await doc.save({ useObjectStreams: true, addDefaultPage: false, updateFieldAppearances: false });
+  return [{
+    name: `${stem}-accessible.pdf`, blob: pdfBlob(out),
+    note: already ? "tagKept" : `tagged:${tagged}:${figures}`,
+  }];
+}
+
+// Tags `doc` in place (structure tree, marked content, MarkInfo, Lang, title).
+// `bytes` is the same document saved, for pdf.js to read the layout from.
+// PDF → PDF/A uses it for the a levels; a tree the file already has is kept.
+export async function tagDocument(doc: PDFDocument, bytes: Uint8Array, o: TagOptions, stem: string, progress?: Progress) {
+  const ctx = doc.context;
 
   // The layout, as pdf.js reads it: lines grouped into headings, paragraphs and list items.
   const pdf = await openPdf(bytes.slice());
@@ -339,13 +353,7 @@ export async function tagPdf(file: File, o: TagOptions, progress?: Progress): Pr
   if (prefs instanceof PDFDict) prefs.set(N("DisplayDocTitle"), ctx.obj(true));
   else doc.catalog.set(N("ViewerPreferences"), ctx.obj({ DisplayDocTitle: true }));
   doc.setTitle(title);
-  writeXmp(doc, pdfaClaim(xmpOf(doc)), 1);
-
-  const out = await doc.save({ useObjectStreams: true, addDefaultPage: false, updateFieldAppearances: false });
-  return [{
-    name: `${stem}-accessible.pdf`, blob: pdfBlob(out),
-    note: already ? "tagKept" : `tagged:${tagged}:${figures}`,
-  }];
+  return { already, tagged, figures, title };
 }
 
 // A link's own words when it has any, else where it goes.

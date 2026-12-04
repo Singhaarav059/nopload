@@ -1,5 +1,5 @@
 // The browser add-on (extension/) loaded unpacked in Chromium, against the
-// static build: "Open in Nopload" downloads the PDF in the add-on, opens the
+// static build: "Open in AllKit" downloads the PDF in the add-on, opens the
 // site and hands the file to the page, and the next tool starts with it.
 //
 //   npm run build:static
@@ -45,7 +45,7 @@ try {
   const start = await ctx.newPage();
   await start.goto(`${FILES}/`);
 
-  // Runs "Open in Nopload" on a URL, as the menu does from `start`'s tab, and
+  // Runs "Open in AllKit" on a URL, as the menu does from `start`'s tab, and
   // returns the tab it opens.
   async function openIn(url) {
     const tab = await worker.evaluate(() => chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(([t]) => t));

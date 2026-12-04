@@ -1,12 +1,12 @@
-# Nopload vs Jellykit: gap analysis
+# AllKit vs Jellykit: gap analysis
 
 Compared on 2026-12-03 against jellykit.site's sitemap (546 tools in 12 families).
 
 ## Count by family
 
-| Family | Jellykit | Nopload | Notes |
+| Family | Jellykit | AllKit | Notes |
 |---|---:|---:|---|
-| Images | 99 | 91 | Their extra count is mostly single-purpose duplicates (`batch-resize`, `batch-crop`, `image-flip`…): every Nopload image tool already takes many files at once. |
+| Images | 99 | 91 | Their extra count is mostly single-purpose duplicates (`batch-resize`, `batch-crop`, `image-flip`…): every AllKit image tool already takes many files at once. |
 | PDF | 61 | 74 | 51 full PDF tools (OCR, PAdES signing, PDF/A, redaction, forms, compare, 32 languages) plus 23 PDF extras in the kit. |
 | Data | 38 | 33 | All Jellykit data slugs exist here; theirs include format pairs we fold into one tool. |
 | Developer | 134 | 106 | Every Jellykit developer tool has a match here, the HTTP client included. |
@@ -47,7 +47,7 @@ Compared on 2026-12-03 against jellykit.site's sitemap (546 tools in 12 families
   - inspector, image extractor, size analyser and font checker;
   - Bates numbering, date stamp, margins, page halves, odd/even and blank pages.
 
-## Where Nopload is ahead
+## Where AllKit is ahead
 
 - **PDF depth:** real OCR, PAdES signatures with a checker, PDF/A, true redaction, form fields, visual compare, exact-size compression and an exam photo kit.
 - **Languages:** 32 for the PDF tools.

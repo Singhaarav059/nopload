@@ -629,7 +629,7 @@ function mediaSession(title: string, artist: string, state: string, on: { toggle
   const ms = typeof navigator !== "undefined" ? navigator.mediaSession : undefined;
   if (!ms) return;
   try {
-    ms.metadata = new MediaMetadata({ title, artist, album: "Nopload", artwork: [{ src: "/icon-512.png", sizes: "512x512", type: "image/png" }] });
+    ms.metadata = new MediaMetadata({ title, artist, album: "AllKit", artwork: [{ src: "/icon-512.png", sizes: "512x512", type: "image/png" }] });
     ms.playbackState = state === "playing" ? "playing" : state === "paused" ? "paused" : "none";
     ms.setActionHandler("play", on.toggle);
     ms.setActionHandler("pause", on.toggle);
