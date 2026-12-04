@@ -2664,6 +2664,15 @@ const d: { [K in DictKey]?: string } = {
   "res.runSitesPage": "Çalışırken tarayıcınız saydı: başka sitelere istek: {n}.",
   "res.runOffsite": "Başka sitelere istek: {n}.",
   "res.runOffline": "Cihazınız baştan sona çevrimdışıydı.",
+  "opt.officeWhere": "Nerede dönüştürülsün",
+  "choice.officeWhere.server": "Sunucumuzda: LibreOffice ile birebir düzen",
+  "choice.officeWhere.browser": "Tarayıcınızda: hiçbir şey gönderilmez",
+  "srv.instead": "Hiçbir şey göndermemek için",
+  "srv.office.local": "“Nerede dönüştürülsün” altında “Tarayıcınızda”yı seçin. Dosya böylece cihazınızdan hiç çıkmaz.",
+  "choice.format.avif": "AVIF",
+  "choice.format.tiff": "TIFF",
+  "choice.format.bmp": "BMP",
+  "choice.format.gif": "GIF",
 };
 
 export default d;

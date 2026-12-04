@@ -2751,6 +2751,11 @@ const en = {
   "res.runSitesPage": "Counted by your browser while this ran: requests to other sites: {n}.",
   "res.runOffsite": "Requests to other sites: {n}.",
   "res.runOffline": "Your device was offline the whole time.",
+  "opt.officeWhere": "Where to convert",
+  "choice.officeWhere.server": "On our server: exact layout with LibreOffice",
+  "choice.officeWhere.browser": "In your browser: nothing is sent",
+  "srv.instead": "To send nothing",
+  "srv.office.local": "Under “Where to convert”, choose “In your browser”. The file then never leaves your device.",
 };
 
 export default en;

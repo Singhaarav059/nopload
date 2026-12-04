@@ -2664,6 +2664,15 @@ const d: { [K in DictKey]?: string } = {
   "res.runSitesPage": "चालू असताना तुमच्या ब्राउझरने मोजले: इतर साइटना विनंत्या: {n}.",
   "res.runOffsite": "इतर साइटना विनंत्या: {n}.",
   "res.runOffline": "तुमचे डिव्हाइस पूर्ण वेळ ऑफलाइन होते.",
+  "opt.officeWhere": "कुठे रूपांतर करायचे",
+  "choice.officeWhere.server": "आमच्या सर्व्हरवर: LibreOffice ने अचूक मांडणी",
+  "choice.officeWhere.browser": "तुमच्या ब्राउझरमध्ये: काहीही पाठवले जात नाही",
+  "srv.instead": "काहीही न पाठवण्यासाठी",
+  "srv.office.local": "“कुठे रूपांतर करायचे” मध्ये “तुमच्या ब्राउझरमध्ये” निवडा. मग फाइल तुमच्या डिव्हाइसबाहेर कधीच जात नाही.",
+  "choice.format.avif": "AVIF",
+  "choice.format.tiff": "TIFF",
+  "choice.format.bmp": "BMP",
+  "choice.format.gif": "GIF",
 };
 
 export default d;

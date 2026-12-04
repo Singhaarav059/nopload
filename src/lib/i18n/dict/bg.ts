@@ -2664,6 +2664,15 @@ const d: { [K in DictKey]?: string } = {
   "res.runSitesPage": "Преброено от браузъра ви по време на работа: заявки към други сайтове: {n}.",
   "res.runOffsite": "Заявки към други сайтове: {n}.",
   "res.runOffline": "Устройството ви беше офлайн през цялото време.",
+  "opt.officeWhere": "Къде да се преобразува",
+  "choice.officeWhere.server": "На нашия сървър: точен вид с LibreOffice",
+  "choice.officeWhere.browser": "Във вашия браузър: нищо не се изпраща",
+  "srv.instead": "За да не се изпраща нищо",
+  "srv.office.local": "В „Къде да се преобразува“ изберете „Във вашия браузър“. Тогава файлът никога не напуска устройството ви.",
+  "choice.format.avif": "AVIF",
+  "choice.format.tiff": "TIFF",
+  "choice.format.bmp": "BMP",
+  "choice.format.gif": "GIF",
 };
 
 export default d;

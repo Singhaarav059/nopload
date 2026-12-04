@@ -2664,6 +2664,15 @@ const d: { [K in DictKey]?: string } = {
   "res.runSitesPage": "నడుస్తున్నప్పుడు మీ బ్రౌజర్ లెక్కించింది: ఇతర సైట్లకు అభ్యర్థనలు: {n}.",
   "res.runOffsite": "ఇతర సైట్లకు అభ్యర్థనలు: {n}.",
   "res.runOffline": "మీ పరికరం మొత్తం సమయం ఆఫ్‌లైన్‌లో ఉంది.",
+  "opt.officeWhere": "ఎక్కడ మార్చాలి",
+  "choice.officeWhere.server": "మా సర్వర్‌లో: LibreOfficeతో అచ్చమైన లేఅవుట్",
+  "choice.officeWhere.browser": "మీ బ్రౌజర్‌లో: ఏమీ పంపబడదు",
+  "srv.instead": "ఏమీ పంపకుండా ఉండటానికి",
+  "srv.office.local": "“ఎక్కడ మార్చాలి”లో “మీ బ్రౌజర్‌లో” ఎంచుకోండి. అప్పుడు ఫైల్ మీ పరికరాన్ని ఎప్పటికీ విడిచి వెళ్లదు.",
+  "choice.format.avif": "AVIF",
+  "choice.format.tiff": "TIFF",
+  "choice.format.bmp": "BMP",
+  "choice.format.gif": "GIF",
 };
 
 export default d;

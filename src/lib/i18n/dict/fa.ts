@@ -2664,6 +2664,15 @@ const d: { [K in DictKey]?: string } = {
   "res.runSitesPage": "مرورگر شما هنگام اجرا شمرد: درخواست به سایت‌های دیگر: {n}.",
   "res.runOffsite": "درخواست به سایت‌های دیگر: {n}.",
   "res.runOffline": "دستگاه شما تمام مدت آفلاین بود.",
+  "opt.officeWhere": "کجا تبدیل شود",
+  "choice.officeWhere.server": "روی سرور ما: چیدمان دقیق با LibreOffice",
+  "choice.officeWhere.browser": "در مرورگر شما: چیزی فرستاده نمی‌شود",
+  "srv.instead": "برای اینکه چیزی فرستاده نشود",
+  "srv.office.local": "در «کجا تبدیل شود» گزینهٔ «در مرورگر شما» را انتخاب کنید. آن‌وقت فایل هرگز از دستگاه شما بیرون نمی‌رود.",
+  "choice.format.avif": "AVIF",
+  "choice.format.tiff": "TIFF",
+  "choice.format.bmp": "BMP",
+  "choice.format.gif": "GIF",
 };
 
 export default d;

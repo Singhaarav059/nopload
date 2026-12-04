@@ -2664,6 +2664,15 @@ const d: { [K in DictKey]?: string } = {
   "res.runSitesPage": "執行期間由你的瀏覽器統計：對其他網站的請求：{n} 個。",
   "res.runOffsite": "對其他網站的請求：{n} 個。",
   "res.runOffline": "你的裝置全程處於離線狀態。",
+  "opt.officeWhere": "轉換位置",
+  "choice.officeWhere.server": "在我們的伺服器上：用 LibreOffice 精確保留版面",
+  "choice.officeWhere.browser": "在你的瀏覽器中：不傳送任何內容",
+  "srv.instead": "不傳送任何內容",
+  "srv.office.local": "在「轉換位置」中選擇「在你的瀏覽器中」，檔案就不會離開你的裝置。",
+  "choice.format.avif": "AVIF",
+  "choice.format.tiff": "TIFF",
+  "choice.format.bmp": "BMP",
+  "choice.format.gif": "GIF",
 };
 
 export default d;

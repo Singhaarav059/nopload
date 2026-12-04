@@ -135,7 +135,8 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   // Rotate turns every page by the chosen angle, on top of each page's own turn.
   const turn = tool.id === "rotate" ? Number(options.angle) || 0 : 0;
   // Office → PDF in the static build, which has a fidelity choice.
-  const office = tool.options.some((o) => o.key === "fidelity");
+  // Office files converted in this browser: always in the static build; in the server build when chosen.
+  const office = tool.options.some((o) => o.key === "fidelity") && options.officeWhere !== "server";
   const notes = useSplitHints(tool, files.length === 1 ? files[0] : undefined, options, setOptions);
   // More than this device comfortably holds at once: a warning, never a refusal.
   const heavy = useMemo(() => (tool.runtime === "browser" ? overBudget(files) : null), [files, tool.runtime]);
@@ -370,7 +371,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     if (tool.minFiles && files.length < tool.minFiles) return t("ws.needMore", { n: tool.minFiles });
     if (tool.id === "extract" && selected.size === 0) return t("ws.pickPages");
     if (tool.id === "remove" && (selected.size === 0 || selected.size >= pages.length)) return t("ws.pickPagesRemove");
-    if (tool.runtime !== "browser" && typeof navigator !== "undefined" && !navigator.onLine) return t("ws.offline");
+    if (tool.runtime !== "browser" && !office && typeof navigator !== "undefined" && !navigator.onLine) return t("ws.offline");
     return null;
   };
 

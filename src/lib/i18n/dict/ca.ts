@@ -2664,6 +2664,15 @@ const d: { [K in DictKey]?: string } = {
   "res.runSitesPage": "Comptat pel teu navegador mentre s’executava: peticions a altres llocs: {n}.",
   "res.runOffsite": "Peticions a altres llocs: {n}.",
   "res.runOffline": "El teu dispositiu ha estat sense connexió tota l’estona.",
+  "opt.officeWhere": "On convertir",
+  "choice.officeWhere.server": "Al nostre servidor: disseny exacte amb LibreOffice",
+  "choice.officeWhere.browser": "Al teu navegador: no s’envia res",
+  "srv.instead": "Per no enviar res",
+  "srv.office.local": "A «On convertir», tria «Al teu navegador». Així el fitxer no surt mai del teu dispositiu.",
+  "choice.format.avif": "AVIF",
+  "choice.format.tiff": "TIFF",
+  "choice.format.bmp": "BMP",
+  "choice.format.gif": "GIF",
 };
 
 export default d;

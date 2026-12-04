@@ -168,7 +168,8 @@ const OFFICE = ["wordToPdf", "pptToPdf", "excelToPdf"];
 const AI_TOOLS = ["summarize", "chat", "translate"];
 function egressLines(tool: Tool, k: (s: string) => string): [string, string][] | null {
   const rows = (sent: string, why: string, stays: string): [string, string][] => [[k("srv.sent"), k(sent)], [k("srv.why"), k(why)], [k("srv.stays"), k(stays)]];
-  if (tool.runtime === "server" && OFFICE.includes(tool.id)) return rows(`srv.${tool.id}.sent`, "srv.office.why", "srv.office.stays");
+  // The server build also converts Office files in the browser, when chosen: the badge says how.
+  if (tool.runtime === "server" && OFFICE.includes(tool.id)) return [...rows(`srv.${tool.id}.sent`, "srv.office.why", "srv.office.stays"), ...(tool.options.some((o) => o.key === "officeWhere") ? [[k("srv.instead"), k("srv.office.local")] as [string, string]] : [])];
   if (tool.runtime === "server" && tool.id === "htmlToPdf") return rows("srv.htmlToPdf.sent", "srv.htmlToPdf.why", "srv.htmlToPdf.stays");
   if (tool.ai && AI_TOOLS.includes(tool.id)) return rows(`srv.${tool.id}.sent`, "srv.ai.why", "srv.ai.stays");
   if (tool.id === "listen") return rows("srv.listen.sent", "srv.listen.why", "srv.listen.stays");

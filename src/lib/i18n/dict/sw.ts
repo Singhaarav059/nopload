@@ -2664,6 +2664,15 @@ const d: { [K in DictKey]?: string } = {
   "res.runSitesPage": "Imehesabiwa na kivinjari chako wakati ikiendeshwa: maombi kwa tovuti nyingine: {n}.",
   "res.runOffsite": "Maombi kwa tovuti nyingine: {n}.",
   "res.runOffline": "Kifaa chako kilikuwa nje ya mtandao muda wote.",
+  "opt.officeWhere": "Mahali pa kubadilisha",
+  "choice.officeWhere.server": "Kwenye seva yetu: mpangilio kamili kwa LibreOffice",
+  "choice.officeWhere.browser": "Kwenye kivinjari chako: hakuna kinachotumwa",
+  "srv.instead": "Ili usitume chochote",
+  "srv.office.local": "Kwenye “Mahali pa kubadilisha”, chagua “Kwenye kivinjari chako”. Hapo faili haliondoki kwenye kifaa chako.",
+  "choice.format.avif": "AVIF",
+  "choice.format.tiff": "TIFF",
+  "choice.format.bmp": "BMP",
+  "choice.format.gif": "GIF",
 };
 
 export default d;

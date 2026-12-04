@@ -2664,6 +2664,15 @@ const d: { [K in DictKey]?: string } = {
   "res.runSitesPage": "இயங்கும்போது உங்கள் உலாவி எண்ணியது: வேறு தளங்களுக்கான கோரிக்கைகள்: {n}.",
   "res.runOffsite": "வேறு தளங்களுக்கான கோரிக்கைகள்: {n}.",
   "res.runOffline": "உங்கள் சாதனம் முழு நேரமும் இணைப்பில்லாமல் இருந்தது.",
+  "opt.officeWhere": "எங்கே மாற்றுவது",
+  "choice.officeWhere.server": "எங்கள் சர்வரில்: LibreOffice மூலம் துல்லியமான அமைப்பு",
+  "choice.officeWhere.browser": "உங்கள் உலாவியில்: எதுவும் அனுப்பப்படாது",
+  "srv.instead": "எதையும் அனுப்பாமல் இருக்க",
+  "srv.office.local": "“எங்கே மாற்றுவது” என்பதில் “உங்கள் உலாவியில்” என்பதைத் தேர்ந்தெடுக்கவும். அப்போது கோப்பு உங்கள் சாதனத்தை விட்டு வெளியேறாது.",
+  "choice.format.avif": "AVIF",
+  "choice.format.tiff": "TIFF",
+  "choice.format.bmp": "BMP",
+  "choice.format.gif": "GIF",
 };
 
 export default d;

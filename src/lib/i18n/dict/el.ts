@@ -2664,6 +2664,15 @@ const d: { [K in DictKey]?: string } = {
   "res.runSitesPage": "Μετρήθηκε από τον περιηγητή σας κατά την εκτέλεση: αιτήματα σε άλλους ιστότοπους: {n}.",
   "res.runOffsite": "Αιτήματα σε άλλους ιστότοπους: {n}.",
   "res.runOffline": "Η συσκευή σας ήταν εκτός σύνδεσης όλη την ώρα.",
+  "opt.officeWhere": "Πού γίνεται η μετατροπή",
+  "choice.officeWhere.server": "Στον διακομιστή μας: ακριβής διάταξη με το LibreOffice",
+  "choice.officeWhere.browser": "Στο πρόγραμμα περιήγησής σας: δεν στέλνεται τίποτα",
+  "srv.instead": "Για να μη σταλεί τίποτα",
+  "srv.office.local": "Στο «Πού γίνεται η μετατροπή» επιλέξτε «Στο πρόγραμμα περιήγησής σας». Τότε το αρχείο δεν φεύγει ποτέ από τη συσκευή σας.",
+  "choice.format.avif": "AVIF",
+  "choice.format.tiff": "TIFF",
+  "choice.format.bmp": "BMP",
+  "choice.format.gif": "GIF",
 };
 
 export default d;

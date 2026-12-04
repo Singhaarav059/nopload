@@ -2664,6 +2664,15 @@ const d: { [K in DictKey]?: string } = {
   "res.runSitesPage": "Dikira oleh pelayar anda semasa berjalan: permintaan ke laman lain: {n}.",
   "res.runOffsite": "Permintaan ke laman lain: {n}.",
   "res.runOffline": "Peranti anda luar talian sepanjang masa.",
+  "opt.officeWhere": "Tempat menukar",
+  "choice.officeWhere.server": "Di pelayan kami: susun atur tepat dengan LibreOffice",
+  "choice.officeWhere.browser": "Dalam pelayar anda: tiada apa-apa dihantar",
+  "srv.instead": "Untuk tidak menghantar apa-apa",
+  "srv.office.local": "Di “Tempat menukar”, pilih “Dalam pelayar anda”. Fail itu tidak akan meninggalkan peranti anda.",
+  "choice.format.avif": "AVIF",
+  "choice.format.tiff": "TIFF",
+  "choice.format.bmp": "BMP",
+  "choice.format.gif": "GIF",
 };
 
 export default d;

@@ -732,9 +732,23 @@ const IN_BROWSER: Partial<Record<ToolId, Partial<Tool>>> = {
   },
 };
 
+// The server build converts Office files on our server, and offers the static
+// build's in-browser conversion beside it: "In your browser" sends nothing.
+// Its options show only when it's chosen; the server's own show only otherwise.
+const WHERE: OptionDef = { key: "officeWhere", type: "select", choices: ["server", "browser"], default: "server" };
+const ON_SERVER: Cond = { key: "officeWhere", is: ["server"] };
+const orBrowser = (t: Tool): Tool => ({
+  ...t,
+  options: [
+    WHERE,
+    ...t.options.map((o) => ({ ...o, when: o.when ?? ON_SERVER })),
+    ...(IN_BROWSER[t.id]?.options ?? []).map((o) => (o.when ? o : { ...o, when: { key: "officeWhere", is: ["browser"] } })),
+  ],
+});
+
 export const TOOLS: Tool[] = STATIC
   ? ALL.map((t) => (t.runtime === "server" ? { ...t, ...IN_BROWSER[t.id], runtime: "browser" } : t))
-  : ALL;
+  : ALL.map((t) => (t.id === "wordToPdf" || t.id === "pptToPdf" || t.id === "excelToPdf" ? orBrowser(t) : t));
 
 // A build can describe a tool differently (the static HTML to PDF takes no URL).
 export const descKey = (tool: Tool) => tool.desc ?? `tool.${tool.id}.desc`;

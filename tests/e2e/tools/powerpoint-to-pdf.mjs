@@ -14,8 +14,12 @@ const spec = {
         must(TEXT.test(r.text), `text: ${r.text.slice(0, 80)}`);
       },
     },
+    // The server build offers this too, under "In your browser" (the static build always converts here).
     standard: {
-      set: (h) => h.radio("fidelity", 1),
+      set: async (h) => {
+        if (await h.page.locator('main label[id$="-officeWhere-label"]').count()) await h.radio("officeWhere", 1);
+        await h.radio("fidelity", 1);
+      },
       check: (r) => {
         must(r.type === "pdf" && r.pages >= 1, r.kind === "error" ? `error: ${r.text}` : `${r.kind} ${r.type}, expected a PDF`);
         must(TEXT.test(r.text), `text: ${r.text.slice(0, 80)}`);

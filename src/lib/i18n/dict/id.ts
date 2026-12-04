@@ -2664,6 +2664,15 @@ const d: { [K in DictKey]?: string } = {
   "res.runSitesPage": "Dihitung browser Anda selama berjalan: permintaan ke situs lain: {n}.",
   "res.runOffsite": "Permintaan ke situs lain: {n}.",
   "res.runOffline": "Perangkat Anda offline sepanjang waktu.",
+  "opt.officeWhere": "Tempat mengonversi",
+  "choice.officeWhere.server": "Di server kami: tata letak persis dengan LibreOffice",
+  "choice.officeWhere.browser": "Di browser Anda: tidak ada yang dikirim",
+  "srv.instead": "Agar tidak mengirim apa pun",
+  "srv.office.local": "Di “Tempat mengonversi”, pilih “Di browser Anda”. File tidak akan pernah meninggalkan perangkat Anda.",
+  "choice.format.avif": "AVIF",
+  "choice.format.tiff": "TIFF",
+  "choice.format.bmp": "BMP",
+  "choice.format.gif": "GIF",
 };
 
 export default d;

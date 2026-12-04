@@ -2664,6 +2664,15 @@ const d: { [K in DictKey]?: string } = {
   "res.runSitesPage": "Trình duyệt của bạn đếm trong lúc chạy: yêu cầu tới trang khác: {n}.",
   "res.runOffsite": "Yêu cầu tới trang khác: {n}.",
   "res.runOffline": "Thiết bị của bạn ngoại tuyến suốt thời gian đó.",
+  "opt.officeWhere": "Chuyển đổi ở đâu",
+  "choice.officeWhere.server": "Trên máy chủ của chúng tôi: bố cục chính xác với LibreOffice",
+  "choice.officeWhere.browser": "Trong trình duyệt của bạn: không gửi gì cả",
+  "srv.instead": "Để không gửi gì",
+  "srv.office.local": "Ở “Chuyển đổi ở đâu”, chọn “Trong trình duyệt của bạn”. Khi đó tệp không bao giờ rời khỏi thiết bị của bạn.",
+  "choice.format.avif": "AVIF",
+  "choice.format.tiff": "TIFF",
+  "choice.format.bmp": "BMP",
+  "choice.format.gif": "GIF",
 };
 
 export default d;

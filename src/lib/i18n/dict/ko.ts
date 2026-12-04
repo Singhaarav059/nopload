@@ -2664,6 +2664,15 @@ const d: { [K in DictKey]?: string } = {
   "res.runSitesPage": "실행 중 브라우저가 측정: 다른 사이트 요청 {n}건.",
   "res.runOffsite": "다른 사이트 요청: {n}건.",
   "res.runOffline": "기기는 내내 오프라인이었습니다.",
+  "opt.officeWhere": "변환 위치",
+  "choice.officeWhere.server": "우리 서버: LibreOffice로 정확한 레이아웃",
+  "choice.officeWhere.browser": "내 브라우저: 아무것도 전송되지 않음",
+  "srv.instead": "아무것도 보내지 않으려면",
+  "srv.office.local": "‘변환 위치’에서 ‘내 브라우저’를 선택하세요. 그러면 파일이 기기를 떠나지 않습니다.",
+  "choice.format.avif": "AVIF",
+  "choice.format.tiff": "TIFF",
+  "choice.format.bmp": "BMP",
+  "choice.format.gif": "GIF",
 };
 
 export default d;

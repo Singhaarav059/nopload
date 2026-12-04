@@ -2664,6 +2664,15 @@ const d: { [K in DictKey]?: string } = {
   "res.runSitesPage": "Contado por tu navegador mientras se ejecutaba: solicitudes a otros sitios: {n}.",
   "res.runOffsite": "Solicitudes a otros sitios: {n}.",
   "res.runOffline": "Tu dispositivo estuvo sin conexión todo el tiempo.",
+  "opt.officeWhere": "Dónde convertir",
+  "choice.officeWhere.server": "En nuestro servidor: diseño exacto con LibreOffice",
+  "choice.officeWhere.browser": "En tu navegador: no se envía nada",
+  "srv.instead": "Para no enviar nada",
+  "srv.office.local": "En «Dónde convertir», elige «En tu navegador». Así el archivo nunca sale de tu dispositivo.",
+  "choice.format.avif": "AVIF",
+  "choice.format.tiff": "TIFF",
+  "choice.format.bmp": "BMP",
+  "choice.format.gif": "GIF",
 };
 
 export default d;

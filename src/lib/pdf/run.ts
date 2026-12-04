@@ -347,7 +347,8 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     case "wordToPdf":
     case "pptToPdf":
     case "excelToPdf": {
-      if (STATIC) {
+      // The static build always converts here; the server build when "In your browser" is chosen.
+      if (STATIC || o.officeWhere === "browser") {
         // LibreOffice writes the PDF unless Standard is chosen; formats only it reads always use it.
         // Automatic (the workspace has already ruled out phones) prints instead when
         // LibreOffice can't run here or fails. The whole batch goes one way, so
