@@ -6,7 +6,7 @@
 //   node scripts/kit-i18n.mjs merge <locale> <part> <file>
 //                                              adds "N<TAB>translation" lines to the language's file
 //
-// check fails when a language misses a phrase, keeps a phrase nothing uses any
+// check skips a language not started yet (English shown) and fails when a started one misses a phrase, keeps a phrase nothing uses any
 // more, or changes a placeholder ({name}, {n}, a plural block) or a code-like token.
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -54,7 +54,11 @@ if (cmd === "check") {
   let bad = 0;
   const cats = Object.fromEntries(PARTS.map((p) => [p, catalogue(p)]));
   for (const p of PARTS) console.log(`${p}: ${cats[p].size} phrases`);
+  const waiting = [];
   for (const lang of LOCALES) {
+    // A language nobody has started (both files {}) shows the English and
+    // isn't counted against; once started it must be whole.
+    if (PARTS.every((part) => !Object.keys(load(lang, part)).length)) { waiting.push(lang); continue; }
     const line = [];
     for (const part of PARTS) {
       const want = cats[part], have = load(lang, part);
@@ -69,6 +73,7 @@ if (cmd === "check") {
     }
     console.log(`${lang.padEnd(6)} ${line.join("  ")}`);
   }
+  if (waiting.length) console.log(`not started (English shown): ${waiting.join(", ")}`);
   process.exit(bad ? 1 : 0);
 }
 

@@ -17,6 +17,7 @@ import { CropBox } from "./CropBox";
 import { HistoryButtons, Presets, ShortcutHelp, ShortcutList, useHistory, useShortcuts } from "./OptTools";
 import { kui as kuiIn, localizeTool, type KitStrings, type KitUiKey } from "@/lib/kit/i18n";
 import { useI18n } from "@/components/I18n";
+import { KitWordsProvider, useKitWords } from "./words";
 
 // A family's tools, code and all, loaded when one of them opens.
 const LOADERS: Record<FamilyId, () => Promise<KitTool[]>> = {
@@ -223,10 +224,10 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const action = tool.actionLabel ?? (tool.input === "none" ? kui(s, "ws.generate") : fileInput ? (tool.input === "files" && files.length > 1 ? kui(s, "ws.processN", { n: files.length }) : kui(s, "ws.processFile")) : kui(s, "ws.run"));
   const button = needsButton && (
     <div className="grid gap-2">
-      {firstMode && !auto && <button type="button" className="btn" onClick={() => run(true)} disabled={busy} data-kit-preview-first>Preview the first file</button>}
+      {firstMode && !auto && <button type="button" className="btn" onClick={() => run(true)} disabled={busy} data-kit-preview-first>{kui(s, "ws.previewFirst")}</button>}
       <button type="button" className="btn btn-primary kw-go" onClick={() => { if (firstMode) { setPreviewFirst(false); if (!auto) run(); } else run(); }} disabled={busy || (fileInput && !files.length)} data-kit-run>
         {busy ? <Loader2 size={16} className="animate-spin" /> : tool.input === "none" ? <RotateCcw size={16} /> : <Play size={16} />}
-        {busy ? "Working…" : firstMode ? `Process all ${files.length} files` : action}
+        {busy ? kui(s, "ws.working") : firstMode ? kui(s, "ws.processAll", { n: files.length }) : action}
       </button>
     </div>
   );
@@ -241,6 +242,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const [keysOpen, setKeysOpen] = useShortcuts({ run: needsButton ? () => run(firstMode && !auto) : undefined, stop, h: hist, busy });
 
   return (
+    <KitWordsProvider value={{ s, lang: locale }}>
     <div data-kit-tool={tool.slug} className={`kw ${panel ? "kw-split" : ""}`}>
       <div className="kw-main">
         {tool.input === "text" && (
@@ -261,24 +263,24 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
             <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-brand transition-[width]" style={{ width: `${progress * 100}%` }} /></div>
             <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted tabular">
               <span>{Math.round(progress * 100)}%{eta !== null ? ` · about ${eta < 60 ? `${Math.max(1, Math.round(eta))} s` : `${Math.round(eta / 60)} min`} left` : ""}</span>
-              <button type="button" className="btn btn-sm ms-auto h-11 sm:h-9" onClick={stop} disabled={stopped} data-kit-stop>{stopped ? "Stopping…" : "Stop (Esc)"}</button>
+              <button type="button" className="btn btn-sm ms-auto h-11 sm:h-9" onClick={stop} disabled={stopped} data-kit-stop>{kui(s, stopped ? "ws.stopping" : "ws.stop")}</button>
             </div>
           </div>
         )}
         <section aria-live="polite" aria-busy={busy} className="kw-out min-w-0">
-          {out != null && previewOf && !busy && <p className="mb-3 rounded-lg bg-surface-2 px-3 py-2 text-[13px] text-muted" data-kit-preview-note>Preview of the first file only ({previewOf}). When it looks right, press {firstMode ? `Process all ${files.length} files` : action}.</p>}
+          {out != null && previewOf && !busy && <p className="mb-3 rounded-lg bg-surface-2 px-3 py-2 text-[13px] text-muted" data-kit-preview-note>Preview of the first file only ({previewOf}). When it looks right, press {firstMode ? kui(s, "ws.processAll", { n: files.length }) : action}.</p>}
           {stopped && !busy && <p className="mb-3 text-[13px] text-muted" role="status" data-kit-stopped>Stopped. {out && typeof out === "object" && "files" in out ? "The files done before stopping are below." : out ? "The result below is from before." : "Nothing was finished."}</p>}
           {out != null && <Result out={out} tool={tool} />}
           {out == null && fileInput && !files.length && <p className="kw-empty">{tool.emptyHint ?? kui(s, tool.input === "files" ? "ws.emptyFiles" : "ws.emptyFile")}</p>}
         </section>
       </div>
       {panel && (
-        <aside className="kw-panel" aria-label="Settings">
+        <aside className="kw-panel" aria-label={kui(s, "ws.settings")}>
           {visible.length > 0 && (
             <div className="kw-panel-head">
-              <h2 className="kw-panel-title">Settings</h2>
+              <h2 className="kw-panel-title">{kui(s, "ws.settings")}</h2>
               <span className="flex items-center">
-                {changed && <button type="button" className="kw-reset" onClick={() => setO(defaults(tool.opts))}><RotateCcw size={13} /> Reset</button>}
+                {changed && <button type="button" className="kw-reset" onClick={() => setO(defaults(tool.opts))}><RotateCcw size={13} /> {kui(s, "ws.reset")}</button>}
                 <HistoryButtons h={hist} />
                 <ShortcutHelp open={keysOpen} setOpen={setKeysOpen} />
               </span>
@@ -292,10 +294,12 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
         </aside>
       )}
     </div>
+    </KitWordsProvider>
   );
 }
 
 function Area({ label, value, onChange, onClear, sample }: { label: string; value: string; onChange: (v: string) => void; onClear: () => void; sample?: string }) {
+  const w = useKitWords();
   const words = value.trim() ? value.trim().split(/\s+/).length : 0;
   const lineCount = value ? value.split("\n").length : 0;
   return (
@@ -303,10 +307,10 @@ function Area({ label, value, onChange, onClear, sample }: { label: string; valu
       <span className="kw-area-head">
         <label className="kw-area-label" htmlFor={`area-${label}`}>{label}</label>
         <span className="flex items-center gap-1.5">
-          <span className="tabular kw-count">{[...value].length.toLocaleString()} chars · {words.toLocaleString()} words · {lineCount.toLocaleString()} lines</span>
+          <span className="tabular kw-count">{w("ws.counts", { c: [...value].length.toLocaleString(), w: words.toLocaleString(), l: lineCount.toLocaleString() })}</span>
           <PasteBtn onPaste={onChange} />
-          {!value && sample && <button type="button" className="btn btn-quiet btn-sm" onClick={() => onChange(sample)}>Sample</button>}
-          {value && <button type="button" onClick={onClear} className="btn btn-quiet btn-sm" aria-label={`Clear ${label}`}><X size={14} /> Clear</button>}
+          {!value && sample && <button type="button" className="btn btn-quiet btn-sm" onClick={() => onChange(sample)}>{w("ws.sample")}</button>}
+          {value && <button type="button" onClick={onClear} className="btn btn-quiet btn-sm" aria-label={w("ws.clearWhat", { x: label })}><X size={14} /> {w("ws.clear")}</button>}
         </span>
       </span>
       <textarea id={`area-${label}`} value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} rows={8} className="field min-h-[200px] resize-y font-mono text-[14px] leading-relaxed" />
@@ -315,9 +319,10 @@ function Area({ label, value, onChange, onClear, sample }: { label: string; valu
 }
 
 function PasteBtn({ onPaste }: { onPaste: (v: string) => void }) {
+  const w = useKitWords();
   const can = useSyncExternalStore(noop, () => !!navigator.clipboard?.readText, () => false);
   if (!can) return null;
-  return <button type="button" className="btn btn-quiet btn-sm" onClick={async () => { try { onPaste(await navigator.clipboard.readText()); } catch { /* clipboard blocked */ } }}><ClipboardPaste size={14} /> Paste</button>;
+  return <button type="button" className="btn btn-quiet btn-sm" onClick={async () => { try { onPaste(await navigator.clipboard.readText()); } catch { /* clipboard blocked */ } }}><ClipboardPaste size={14} /> {w("ws.paste")}</button>;
 }
 
 
@@ -326,6 +331,7 @@ function PasteBtn({ onPaste }: { onPaste: (v: string) => void }) {
 const OWN = "__custom__";
 
 export function Options({ opts, o, setO, slug = "", layout = "grid" }: { opts: Opt[]; o: Vals; setO: React.Dispatch<React.SetStateAction<Vals>>; slug?: string; layout?: "grid" | "stack" }) {
+  const w = useKitWords();
   const set = (k: string, v: string | number | boolean) => setO((p) => ({ ...p, [k]: v }));
   // Selects whose Custom… was picked: the field stays while a value is typed or
   // cleared, even when it passes a choice ("1" on the way to "12", "" = Detect).
@@ -418,8 +424,8 @@ export function Options({ opts, o, setO, slug = "", layout = "grid" }: { opts: O
                   setPicked((p) => ({ ...p, [x.key]: mine }));
                   set(x.key, mine && x.custom ? x.custom.default : e.target.value);
                 }}>
-                  {x.choices.map((c) => { const [val, lab] = Array.isArray(c) ? c : [c, c]; const why = blocked[x.key]?.[val]; return <option key={val} value={val} disabled={!!why} title={why}>{why ? `${lab} (not in this browser)` : lab}</option>; })}
-                  {x.custom && <option value={OWN}>Custom…</option>}
+                  {x.choices.map((c) => { const [val, lab] = Array.isArray(c) ? c : [c, c]; const why = blocked[x.key]?.[val]; return <option key={val} value={val} disabled={!!why} title={why}>{why ? w("ws.notHere", { x: lab }) : lab}</option>; })}
+                  {x.custom && <option value={OWN}>{w("ws.custom")}</option>}
                 </select>
                 {blocked[x.key]?.[String(v)] && <span role="alert" className="text-[12px] font-normal text-danger">{blocked[x.key][String(v)]}</span>}
                 {Object.keys(blocked[x.key] ?? {}).length > 0 && !blocked[x.key][String(v)] && <span className="text-[12px] font-normal">{Object.entries(blocked[x.key]).map(([val, why]) => { const c = x.choices.find((c) => (Array.isArray(c) ? c[0] : c) === val); return `${Array.isArray(c) ? c[1] : val}: ${why}`; }).join(" ")}</span>}
@@ -427,7 +433,7 @@ export function Options({ opts, o, setO, slug = "", layout = "grid" }: { opts: O
                   <NumberBox label={`${x.label}, custom`} value={Number(v)} min={own.min} max={own.max} step={own.step ?? "any"} unit={own.unit} onChange={(n) => set(x.key, String(n))} />
                 )}
                 {own?.kind === "text" && (
-                  <input aria-label={`${x.label}, custom`} className="field font-mono" value={String(v)} placeholder={own.placeholder} onChange={(e) => set(x.key, e.target.value)} />
+                  <input aria-label={w("ws.ownValue", { x: x.label })} className="field font-mono" value={String(v)} placeholder={own.placeholder} onChange={(e) => set(x.key, e.target.value)} />
                 )}
               </>
             ) : x.type === "textarea" ? (
@@ -436,7 +442,7 @@ export function Options({ opts, o, setO, slug = "", layout = "grid" }: { opts: O
                 {x.fromFile && (
                   <span className="flex">
                     <button type="button" className="btn btn-sm" onClick={(e) => (e.currentTarget.nextElementSibling as HTMLInputElement).click()}>Open a file…</button>
-                    <input type="file" accept={x.fromFile} aria-label={`Open ${x.label} from a file`} className="sr-only" tabIndex={-1} data-from-file={x.key}
+                    <input type="file" accept={x.fromFile} aria-label={w("ws.fromFile", { x: x.label })} className="sr-only" tabIndex={-1} data-from-file={x.key}
                       onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) f.text().then((t) => set(x.key, t)); }} />
                   </span>
                 )}
@@ -444,7 +450,7 @@ export function Options({ opts, o, setO, slug = "", layout = "grid" }: { opts: O
             ) : x.type === "color" ? (
               <span className="flex gap-2">
                 <input id={id} type="color" value={/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v) : "#000000"} onChange={(e) => set(x.key, e.target.value)} className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-line bg-surface p-1" />
-                <input aria-label={`${x.label} value`} className="field font-mono" value={String(v)} onChange={(e) => set(x.key, e.target.value)} />
+                <input aria-label={w("ws.valueOf", { x: x.label })} className="field font-mono" value={String(v)} onChange={(e) => set(x.key, e.target.value)} />
               </span>
             ) : x.type === "number" ? (
               <span className="relative">
@@ -464,7 +470,7 @@ export function Options({ opts, o, setO, slug = "", layout = "grid" }: { opts: O
         const dflt = x.type === "select" ? (x.choices.find((c) => (Array.isArray(c) ? c[0] : c) === x.default) ?? x.default) : x.default;
         const shown = Array.isArray(dflt) ? dflt[1] : typeof dflt === "boolean" ? (dflt ? "on" : "off") : String(dflt ?? "");
         const back = layout === "stack" && x.type !== "image" && o[x.key] !== undefined && o[x.key] !== x.default && !(x.type === "range" || x.type === "number" ? +String(o[x.key]) === +String(x.default) : false)
-          ? <button type="button" className="kw-reset-one" onClick={() => set(x.key, x.default as string | number | boolean)} aria-label={`Reset ${x.label} to ${shown}`} data-opt-reset={x.key}><RotateCcw size={11} /> Reset{shown && shown.length < 24 ? ` to ${shown}` : ""}</button>
+          ? <button type="button" className="kw-reset-one" onClick={() => set(x.key, x.default as string | number | boolean)} aria-label={w("ws.resetTo", { x: x.label, v: shown })} data-opt-reset={x.key}><RotateCcw size={11} /> Reset{shown && shown.length < 24 ? ` to ${shown}` : ""}</button>
           : null;
         return head || help || back ? <div key={x.key} className="kw-opt">{head}{field}{back}{help}</div> : field;
       })}
@@ -511,11 +517,12 @@ function useUrl(blob: Blob | null) {
   return url;
 }
 
-function CopyBtn({ text, label = "Copy" }: { text: string; label?: string }) {
+function CopyBtn({ text, label }: { text: string; label?: string }) {
+  const w = useKitWords();
   const [done, setDone] = useState(false);
   return (
     <button type="button" className="btn btn-quiet btn-sm" onClick={async () => { try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1400); } catch { /* clipboard blocked */ } }}>
-      {done ? <Check size={14} /> : <Copy size={14} />} {done ? "Copied" : label}
+      {done ? <Check size={14} /> : <Copy size={14} />} {done ? w("ws.copied") : label ?? w("ws.copy")}
     </button>
   );
 }
@@ -528,8 +535,9 @@ function save(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
-function DlBtn({ blob, name, label = "Download" }: { blob: Blob; name: string; label?: string }) {
-  return <button type="button" className="btn btn-primary btn-sm" onClick={() => save(blob, name)}><Download size={14} /> {label}</button>;
+function DlBtn({ blob, name, label }: { blob: Blob; name: string; label?: string }) {
+  const w = useKitWords();
+  return <button type="button" className="btn btn-primary btn-sm" onClick={() => save(blob, name)}><Download size={14} /> {label ?? w("ws.download")}</button>;
 }
 
 // An SVG result as a PNG: at the size the SVG gives itself (a QR code's pixels
@@ -578,6 +586,7 @@ const csvOf = (head: string[], rows: (string | number)[][]) =>
   [head, ...rows].map((r) => r.map((c) => { const s = String(c); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(",")).join("\n");
 
 export function Result({ out, tool }: { out: Out; tool: KitTool }) {
+  const w = useKitWords();
   if (typeof out === "string") return <TextOut text={out} name={`${tool.slug}.txt`} />;
   if ("parts" in out) return <div className="grid gap-4">{out.parts.map((p, i) => <Result key={i} out={p} tool={tool} />)}</div>;
   if ("error" in out) return <p role="alert" className="card border-danger/40 p-4 text-[14px] text-danger">{out.error}</p>;
@@ -604,11 +613,11 @@ export function Result({ out, tool }: { out: Out; tool: KitTool }) {
         <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2 text-[13px] text-muted">
           <span className="tabular">{rows.length.toLocaleString()} rows{rows.length > 2000 && ", the first 2,000 shown; Copy and CSV have them all"}</span>
           <span className="flex gap-2">
-            <CopyBtn text={csvOf(head, rows).replace(/,/g, "\t")} label="Copy" />
+            <CopyBtn text={csvOf(head, rows).replace(/,/g, "\t")} />
             <DlBtn blob={new Blob([csvOf(head, rows)], { type: "text/csv" })} name={`${tool.slug}.csv`} label="CSV" />
           </span>
         </div>
-        <div className="max-h-[520px] overflow-auto" tabIndex={0} role="region" aria-label="Result table">
+        <div className="max-h-[520px] overflow-auto" tabIndex={0} role="region" aria-label={w("ws.resultTable")}>
           <table className="w-full text-start text-[13.5px]">
             <thead className="sticky top-0 bg-surface-2"><tr>{head.map((h, i) => <th key={i} className="whitespace-nowrap px-3 py-2 text-start font-semibold">{h}</th>)}</tr></thead>
             <tbody>{rows.slice(0, 2000).map((r, i) => <tr key={i} className="border-t border-line">{r.map((c, j) => <td key={j} className="max-w-[44ch] px-3 py-1.5 align-top font-mono text-[13px] [overflow-wrap:break-word]">{String(c)}</td>)}</tr>)}</tbody>
@@ -664,13 +673,14 @@ function SvgPreview({ blob }: { blob: Blob }) {
 }
 
 function TextOut({ text, name }: { text: string; name: string }) {
+  const w = useKitWords();
   return (
     <div className="card p-3">
       <div className="mb-2 flex items-center justify-between gap-2 text-[13px] text-muted">
-        <span>Result</span>
-        <span className="flex gap-2"><CopyBtn text={text} /><DlBtn blob={new Blob([text], { type: "text/plain;charset=utf-8" })} name={name} label="Save" /></span>
+        <span>{w("ws.result")}</span>
+        <span className="flex gap-2"><CopyBtn text={text} /><DlBtn blob={new Blob([text], { type: "text/plain;charset=utf-8" })} name={name} label={w("ws.save")} /></span>
       </div>
-      <textarea readOnly aria-label="Result" value={text} rows={Math.min(22, Math.max(4, text.split("\n").length + 1))} className="field resize-y font-mono text-[14px] leading-relaxed" />
+      <textarea readOnly aria-label={w("ws.result")} value={text} rows={Math.min(22, Math.max(4, text.split("\n").length + 1))} className="field resize-y font-mono text-[14px] leading-relaxed" />
     </div>
   );
 }
