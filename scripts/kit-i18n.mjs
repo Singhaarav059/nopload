@@ -6,7 +6,7 @@
 //   node scripts/kit-i18n.mjs merge <locale> <part> <file>
 //                                              adds "N<TAB>translation" lines to the language's file
 //
-// check skips a language not started yet (English shown) and fails when a started one misses a phrase, keeps a phrase nothing uses any
+// check skips a language not started yet (English shown) and fails when a started one misses a phrase, gives two tools one name, keeps a phrase nothing uses any
 // more, or changes a placeholder ({name}, {n}, a plural block) or a code-like token.
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -65,8 +65,16 @@ if (cmd === "check") {
       const missing = [...want.keys()].filter((k) => !have[k]);
       const extra = Object.keys(have).filter((k) => !k.startsWith("#") && !want.has(k));
       const broken = Object.entries(have).filter(([k, v]) => want.has(k) && (vars(v) !== vars(english(k)) || !pluralOk(v, lang)));
-      if (missing.length || extra.length || broken.length) bad++;
+      // Two tools with different English names must not end up with the same name.
+      const named = new Map(), same = [];
+      if (part === "meta") for (const t of KIT) for (const [id, en] of kitEntries(t, "meta")) {
+        if (!id.endsWith(".name")) continue;
+        const v = (have[`#${id}`] ?? have[en] ?? en).toLowerCase(), prev = named.get(v);
+        if (prev && prev !== en) same.push(`${prev} = ${en}`); else named.set(v, en);
+      }
+      if (missing.length || extra.length || broken.length || same.length) bad++;
       line.push(`${part} ${String(Object.keys(have).length).padStart(4)}/${want.size}` +
+        (same.length ? ` same name: ${same.slice(0, 3).join("; ")}` : "") +
         (missing.length ? ` missing ${missing.length} (${missing.slice(0, 3).map((k) => JSON.stringify(english(k).slice(0, 40))).join(", ")})` : "") +
         (extra.length ? ` unused ${extra.length} (${extra.slice(0, 3).map((k) => JSON.stringify(k.slice(0, 40))).join(", ")})` : "") +
         (broken.length ? ` placeholders: ${broken.slice(0, 4).map(([k]) => JSON.stringify(english(k).slice(0, 50))).join(", ")}` : ""));
