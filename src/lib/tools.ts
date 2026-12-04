@@ -279,6 +279,10 @@ const ALL: Tool[] = [
       // Which part a crop keeps (src/lib/pdf/examkit.ts frame).
       { key: "examAnchor", type: "position", default: "middle-center", grid: 9, when: { key: "examFit", is: ["crop"] } },
       { key: "examGray", type: "toggle", default: false },
+      // Printed in a white strip under the photo, as some forms ask
+      // (src/lib/pdf/examkit.ts band). Empty prints nothing.
+      { key: "examName", type: "text", default: "", when: { key: "examPreset", is: ["photo", "passport", "custom"] } },
+      { key: "examDate", type: "text", default: "", placeholder: "DD.MM.YYYY", when: { key: "examPreset", is: ["photo", "passport", "custom"] } },
       // Written in the JPEG's JFIF header (src/lib/pdf/examkit.ts withDpi).
       { key: "examDpi", type: "select", choices: ["none", "200", "300"], default: "none", custom: { min: 1, max: 2400, unit: "dpi", default: "600" } },
     ],

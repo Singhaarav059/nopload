@@ -2693,6 +2693,10 @@ const d: { [K in DictKey]?: string } = {
   "goal.exam": "按考试报名要求调整照片",
   "choice.examPreset.thumb": "左手拇指印示例（银行考试）：240 x 240 像素，20 到 50 KB",
   "choice.examPreset.declaration": "手写声明示例（银行考试）：800 x 400 像素，50 到 100 KB",
+  "opt.examName": "印在照片下方的姓名",
+  "opt.examDate": "印在照片下方的日期",
+  "tool.examKit.q6": "报名表要求照片上有姓名和日期，能做到吗？",
+  "tool.examKit.a6": "可以。在“姓名”和“日期”中填写你的姓名和拍照日期，它们会以黑字印在底部的白色条带上，尺寸仍是同样的宽和高，照片填满条带上方的空间。两项都留空则得到普通照片。",
 };
 
 export default d;

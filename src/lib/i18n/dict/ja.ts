@@ -2693,6 +2693,10 @@ const d: { [K in DictKey]?: string } = {
   "goal.exam": "試験の願書用に写真のサイズを変える",
   "choice.examPreset.thumb": "左手親指の指紋の例（銀行の試験）：240 x 240 px、20〜50 KB",
   "choice.examPreset.declaration": "手書きの宣誓文の例（銀行の試験）：800 x 400 px、50〜100 KB",
+  "opt.examName": "写真の下に印字する名前",
+  "opt.examDate": "写真の下に印字する日付",
+  "tool.examKit.q6": "願書で写真に名前と日付を入れるよう求められています。できますか？",
+  "tool.examKit.a6": "はい。「名前」と「日付」に氏名と撮影日を入力すると、同じ幅と高さのまま、下端の白い帯に黒字で印字され、写真はその上を埋めます。普通の写真にするには両方とも空欄にしてください。",
 };
 
 export default d;

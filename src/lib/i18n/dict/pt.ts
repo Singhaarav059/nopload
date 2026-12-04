@@ -2693,6 +2693,10 @@ const d: { [K in DictKey]?: string } = {
   "goal.exam": "Ajustar uma foto para um formulário de exame",
   "choice.examPreset.thumb": "Exemplo de impressão do polegar esquerdo (exames bancários): 240 x 240 px, de 20 a 50 KB",
   "choice.examPreset.declaration": "Exemplo de declaração manuscrita (exames bancários): 800 x 400 px, de 50 a 100 KB",
+  "opt.examName": "Nome impresso sob a foto",
+  "opt.examDate": "Data impressa sob a foto",
+  "tool.examKit.q6": "O meu formulário pede o nome e a data na foto. Dá para fazer?",
+  "tool.examKit.a6": "Sim. Escreva o seu nome e a data da foto em Nome e Data; são impressos a preto numa faixa branca em baixo, dentro da mesma largura e altura, e a foto ocupa o espaço acima. Deixe ambos vazios para uma foto simples.",
 };
 
 export default d;

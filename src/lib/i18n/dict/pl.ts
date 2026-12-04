@@ -2693,6 +2693,10 @@ const d: { [K in DictKey]?: string } = {
   "goal.exam": "Dopasować zdjęcie do formularza egzaminacyjnego",
   "choice.examPreset.thumb": "Przykład odcisku lewego kciuka (egzaminy bankowe): 240 x 240 px, od 20 do 50 KB",
   "choice.examPreset.declaration": "Przykład odręcznego oświadczenia (egzaminy bankowe): 800 x 400 px, od 50 do 100 KB",
+  "opt.examName": "Imię i nazwisko pod zdjęciem",
+  "opt.examDate": "Data pod zdjęciem",
+  "tool.examKit.q6": "Formularz wymaga imienia i daty na zdjęciu. Da się?",
+  "tool.examKit.a6": "Tak. Wpisz imię i nazwisko oraz datę zrobienia zdjęcia w polach Imię i nazwisko oraz Data; zostaną wydrukowane na czarno na białym pasku u dołu, w tej samej szerokości i wysokości, a zdjęcie wypełni miejsce nad nim. Zostaw oba pola puste, by dostać zwykłe zdjęcie.",
 };
 
 export default d;

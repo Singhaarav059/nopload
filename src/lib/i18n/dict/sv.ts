@@ -2693,6 +2693,10 @@ const d: { [K in DictKey]?: string } = {
   "goal.exam": "Ändra storlek på ett foto för en provanmälan",
   "choice.examPreset.thumb": "Exempel på vänster tumavtryck (bankprov): 240 x 240 px, 20 till 50 kB",
   "choice.examPreset.declaration": "Exempel på handskriven försäkran (bankprov): 800 x 400 px, 50 till 100 kB",
+  "opt.examName": "Namn under fotot",
+  "opt.examDate": "Datum under fotot",
+  "tool.examKit.q6": "Mitt formulär vill ha namn och datum på fotot. Går det?",
+  "tool.examKit.a6": "Ja. Skriv ditt namn och datumet då fotot togs under Namn och Datum; de skrivs i svart på en vit remsa längst ned, inom samma bredd och höjd, och fotot fyller utrymmet ovanför. Lämna båda tomma för ett vanligt foto.",
 };
 
 export default d;

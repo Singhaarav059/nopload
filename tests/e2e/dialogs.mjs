@@ -44,9 +44,13 @@ await suite(async ({ browser, test }) => {
   });
 
   await test("the home page's file card shows a button to tap", async () => {
-    const button = page.locator(".dropzone .btn", { hasText: t["ws.selectOne"] }).first();
+    // The hero's Select a file opens the same picker as the file card beside it.
+    const button = page.locator(".home-hero .btn", { hasText: t["ws.selectOne"] }).first();
     if (!(await button.isVisible())) throw new Error("no visible Select a file");
-    return "visible";
+    const picks = await button.evaluate((b) => document.getElementById(b.getAttribute("for"))?.type);
+    if (picks !== "file") throw new Error(`Select a file opens ${picks}`);
+    if (!(await page.locator(".desk-file label.btn").isVisible())) throw new Error("the file card has no button");
+    return "visible, opens the file picker";
   });
   await test("the logo: home at the top from a tool; on the home page, back to the top", async () => {
     await open(page, "/en/merge-pdf");

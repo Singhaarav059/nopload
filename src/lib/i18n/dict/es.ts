@@ -2693,6 +2693,10 @@ const d: { [K in DictKey]?: string } = {
   "goal.exam": "Ajustar una foto para un formulario de examen",
   "choice.examPreset.thumb": "Ejemplo de huella del pulgar izquierdo (exámenes bancarios): 240 x 240 px, de 20 a 50 KB",
   "choice.examPreset.declaration": "Ejemplo de declaración manuscrita (exámenes bancarios): 800 x 400 px, de 50 a 100 KB",
+  "opt.examName": "Nombre impreso bajo la foto",
+  "opt.examDate": "Fecha impresa bajo la foto",
+  "tool.examKit.q6": "Mi formulario pide mi nombre y la fecha en la foto. ¿Se puede?",
+  "tool.examKit.a6": "Sí. Escribe tu nombre y la fecha en que se tomó la foto en Nombre y Fecha, y se imprimen en negro en una franja blanca en la parte inferior, dentro del mismo ancho y alto; la foto ocupa el espacio de arriba. Déjalos vacíos para una foto normal.",
 };
 
 export default d;

@@ -2693,6 +2693,10 @@ const d: { [K in DictKey]?: string } = {
   "goal.exam": "Redimensionner une photo pour un formulaire d'examen",
   "choice.examPreset.thumb": "Exemple d'empreinte du pouce gauche (concours bancaires) : 240 x 240 px, de 20 à 50 Ko",
   "choice.examPreset.declaration": "Exemple de déclaration manuscrite (concours bancaires) : 800 x 400 px, de 50 à 100 Ko",
+  "opt.examName": "Nom imprimé sous la photo",
+  "opt.examDate": "Date imprimée sous la photo",
+  "tool.examKit.q6": "Mon formulaire demande mon nom et la date sur la photo. C'est possible ?",
+  "tool.examKit.a6": "Oui. Saisissez votre nom et la date de la photo dans Nom et Date : ils sont imprimés en noir sur une bande blanche en bas, dans la même largeur et la même hauteur, et la photo remplit l'espace au-dessus. Laissez les deux champs vides pour une photo simple.",
 };
 
 export default d;

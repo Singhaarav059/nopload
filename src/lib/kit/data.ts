@@ -1,6 +1,7 @@
 import { type KitTool, type Out, fmt, sel, tog, nm, tx, own, jsonProblem } from "./types";
 import { table, toCsv, parseCsv, columnType, isNum, toNum, stats, numbersIn, type Table } from "./lib/csv";
 import { chart, histogram } from "./lib/chart";
+import { quality, type Fixes } from "./lib/quality";
 import { flatten } from "./developer";
 
 const CSV = `id,name,city,age,salary,joined
@@ -201,6 +202,45 @@ export const DATA_TOOLS: KitTool[] = [
     else rows = rows.map((r) => r.map((x, i) => { if (x.trim()) return x; if (o.act === "mean") { const s = stats(t.rows.map((rr) => rr[i]).filter((v) => v.trim() && isNum(v)).map(toNum)); return s ? String(+s.mean.toFixed(4)) : String(o.fill); } return String(o.fill); }));
     return { parts: [report, tableOut({ head: t.head, rows }, "filled.csv")] };
   } }),
+  // One report for everything that's wrong with a table, then a cleaned copy (src/lib/kit/lib/quality.ts).
+  c({ slug: "data-quality-report", name: "Data Quality Report", desc: "Missing values, wrong types, outliers, duplicates, stray spaces and spelling variants in a CSV, with the lines and a cleaned copy",
+    sample: `id,name,city,age,salary,joined
+1,Ada Lovelace,London,36,82000,2021-03-14
+2,Lin Mei,Oslo,29,N/A,2022-07-01
+3,Mo Salah,Rome,41,91000,2019-11-23
+4, Priya Shah ,Mumbai,33,64000,2023-01-09
+2,Lin Mei,Oslo,29,N/A,2022-07-01
+5,Diego Silva,,27,58000,2024-05-30
+6,Yuki Tanaka,tokyo,thirty,99000,17/02/2020
+7,Sara Ali,Tokyo,35,990000,2020-06-01
+7,Omar Khan,london,31,61000,2021-09-12`,
+    opts: [delimOpt, hdr,
+      sel("out", "Show", [["report", "The report"], ["clean", "The report and a cleaned copy"]]),
+      { ...tog("trim", "Trim spaces", true), group: "Fixes", when: { key: "out", is: ["clean"] } },
+      { ...tog("placeholders", "Treat N/A, null, none and - as empty", true), when: { key: "out", is: ["clean"] } },
+      { ...tog("variants", "Unify spellings that differ only in case or spaces", true), when: { key: "out", is: ["clean"] } },
+      { ...tog("dupes", "Drop duplicate rows", true), when: { key: "out", is: ["clean"] } },
+      { ...tog("empty", "Drop empty rows", true), when: { key: "out", is: ["clean"] } },
+      { ...sel("missing", "Missing values", [["keep", "Leave empty"], ["drop", "Drop the row"], ["mean", "Fill: numbers with the mean, text with the most common"], ["median", "Fill: numbers with the median, text with the most common"], ["mode", "Fill with the most common value"]]), when: { key: "out", is: ["clean"] } },
+      { ...sel("outliers", "Outliers", [["keep", "Keep"], ["drop", "Drop the row"]]), when: { key: "out", is: ["clean"] } },
+      { ...tog("flag", "Add an Issues column naming each row's problems", false), when: { key: "out", is: ["clean"] } },
+    ],
+    run: ({ text, o }) => {
+      const clean = o.out === "clean";
+      const fixes: Fixes = clean
+        ? { trim: !!o.trim, placeholders: !!o.placeholders, variants: !!o.variants, dupes: !!o.dupes, empty: !!o.empty, missing: String(o.missing) as Fixes["missing"], outliers: String(o.outliers) as Fixes["outliers"], flag: !!o.flag }
+        : { trim: false, placeholders: false, variants: false, dupes: false, empty: false, missing: "keep", outliers: "keep", flag: false };
+      const r = quality(text, { delim: String(o.delim ?? ""), header: o.header !== false, fixes });
+      if (!r.cols) return { error: "There's no table here: paste a CSV or open a file." };
+      const found = r.issues.reduce((n, i) => n + i.count, 0);
+      const parts: Out[] = [
+        { stats: [["Rows", r.rows], ["Columns", r.cols], ["Cells without a problem", `${fmt(r.clean * 100, 1)}%`], ["Problems found", found]], note: found ? undefined : "Nothing to fix: every check passed." },
+      ];
+      if (r.issues.length) parts.push({ table: { head: ["Problem", "Column", "How many", "Lines", "Example", clean ? "Fix" : "What to do"], rows: r.issues.map((i) => [i.issue, i.column, i.count, i.lines.join(", ") + (i.count > i.lines.length ? ", …" : ""), i.example, i.fix]) } });
+      parts.push({ table: { head: ["Column", "Type", "Filled", "Missing", "Unique", "Wrong type", "Outliers", "Spelling variants"], rows: r.columns.map((c) => [c.column, c.type, c.filled, c.missing, c.unique, c.mismatches, c.outliers, c.variants]) } });
+      if (clean) parts.push({ stats: [["Rows before", r.rows], ["Rows after", r.fixed.rows.length], ["Cells and rows changed", r.changes]] }, tableOut(r.fixed, "clean.csv"));
+      return { parts };
+    } }),
   c({ slug: "csv-split-column", name: "CSV Split Column", desc: "Split one column into several on a separator", sample: "id,full_name\n1,Ada Lovelace\n2,Lin Mei Chen", opts: [delimOpt, tx("col", "Column", "full_name"), tx("sep", "Split on", " "), tx("names", "New column names", "first,last"), tog("keep", "Keep the original column")], run: ({ text, o }) => {
     const t = T(text, { ...o, header: true });
     const i = colIndex(t, String(o.col));

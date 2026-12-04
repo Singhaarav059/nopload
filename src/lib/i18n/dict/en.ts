@@ -2776,6 +2776,10 @@ const en = {
   "goal.exam": "Resize a photo for an exam form",
   "choice.examPreset.thumb": "Left thumb impression example (bank exams): 240 x 240 px, 20 to 50 KB",
   "choice.examPreset.declaration": "Handwritten declaration example (bank exams): 800 x 400 px, 50 to 100 KB",
+  "opt.examName": "Name printed under the photo",
+  "opt.examDate": "Date printed under the photo",
+  "tool.examKit.q6": "My form wants my name and the date on the photo. Can it do that?",
+  "tool.examKit.a6": "Yes. Fill in \"Name printed under the photo\" and \"Date printed under the photo\" (for example the day it was taken), and they are printed in black on a white strip along the bottom, inside the same width and height; the photo fills the space above. Leave both empty for a plain photo.",
 };
 
 export default en;

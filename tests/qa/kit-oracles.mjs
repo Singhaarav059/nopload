@@ -283,6 +283,7 @@ const EXTRA = {
     { name: "bullets then numbers are two lists", spec: { text: "- a\n- b\n1. one\n2. two" }, expect: has("<ul><li>a</li><li>b</li></ul>", "<ol><li>one</li><li>two</li></ol>") },
     { name: "40k unclosed markers stay fast", spec: { text: "_x *y ~~z **w ".repeat(10000) }, expect: all(lacks("<em>", "<strong>", "<del>"), has("_x *y ~~z **w")) }],
   "word-frequency": [{ name: "share of all words", spec: { text: "kiwi plum kiwi", o: { stop: false } }, expect: has("kiwi | 2 | 66.7%", "plum | 1 | 33.3%") }],
+  "data-quality-report": [{ name: "finds the duplicate, the N/A and the outlier; the cleaned copy drops them", spec: { o: { out: "clean", missing: "keep", outliers: "drop" } }, expect: all(has("Duplicate rows", "990000", "thirty", "clean.csv"), lacks("ERROR")) }],
   "csv-analyzer": [{ name: "150k distinct numbers don't overflow the stack", spec: { text: "n\n" + Array.from({ length: 150000 }, (_, i) => i + 1).join("\n") }, expect: all(lacks("ERROR"), has(/Rows:? 150,?000/, /75,?000\.5/)) }],
   "mock-data-generator": [{ name: "São Paulo is one city", spec: { o: { n: 500, fields: "city", as: "json" } }, expect: all(has('"São Paulo"'), lacks('"Paulo"', '"São"')) }],
   // media / images / files

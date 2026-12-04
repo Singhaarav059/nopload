@@ -1,5 +1,6 @@
 // Exam Photo Resizer: a photo comes back as a JPEG at the preset's exact
-// pixels and inside its KB range; the signature preset gives its own size.
+// pixels and inside its KB range; the signature preset gives its own size;
+// a name and date printed under the photo keep the frame the same.
 import { readFileSync } from "node:fs";
 import { must } from "./lib.mjs";
 
@@ -23,6 +24,14 @@ const spec = {
   variants: {
     defaults: { check: fits("200x230", 20, 50) },
     signature: { set: (h) => h.select("examPreset", "signature"), check: fits("140x60", 10, 20) },
+    // Name and date go in a strip inside the same frame, not under it.
+    nameAndDate: {
+      set: async (h) => {
+        await h.fill("examName", "ASHA RAO");
+        await h.fill("examDate", "04.12.2026");
+      },
+      check: fits("200x230", 20, 50),
+    },
   },
 };
 export default spec;

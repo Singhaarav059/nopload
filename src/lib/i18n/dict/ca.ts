@@ -2693,6 +2693,10 @@ const d: { [K in DictKey]?: string } = {
   "goal.exam": "Redimensionar una foto per a un formulari d'examen",
   "choice.examPreset.thumb": "Exemple d'empremta del polze esquerre (exàmens de banca): 240 x 240 px, de 20 a 50 KB",
   "choice.examPreset.declaration": "Exemple de declaració manuscrita (exàmens de banca): 800 x 400 px, de 50 a 100 KB",
+  "opt.examName": "Nom imprès sota la foto",
+  "opt.examDate": "Data impresa sota la foto",
+  "tool.examKit.q6": "El formulari demana el meu nom i la data a la foto. Es pot fer?",
+  "tool.examKit.a6": "Sí. Escriu el teu nom i la data de la foto a Nom i Data, i s'imprimeixen en negre en una franja blanca a la part inferior, dins la mateixa amplada i alçada; la foto omple l'espai de sobre. Deixa'ls buits per a una foto normal.",
 };
 
 export default d;

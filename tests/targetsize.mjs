@@ -13,7 +13,7 @@ import { load, openPdf, check, eq, root, nodeCanvas } from "./lib/load.mjs";
 const { compressToSize } = await load("targetsize");
 nodeCanvas();
 globalThis.pdfjsWorker ??= await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
-const { fitImage, EXAM_PRESETS } = await load("examkit");
+const { fitImage, bandHeight, EXAM_PRESETS } = await load("examkit");
 const { jpegFrame, decodeJpeg } = await load("jpeg");
 const sharp = createRequire(join(root, "package.json"))("sharp");
 const results = { failed: 0 };
@@ -230,6 +230,25 @@ for (const [name, size, fit] of [["thumb", "240x240", "crop"], ["declaration", "
     return `${(r.bytes.length / KB).toFixed(1)} KB, ${r.note}`;
   });
 }
+
+await test("a name and date strip under the photo: same frame, photo above, strip below", async () => {
+  const w = 200, h = 230, bh = bandHeight(h, 2);
+  ok(bh === 46, `strip ${bh} px for two lines`);
+  ok(bandHeight(h, 0) === 0 && bandHeight(60, 3) === 20, "no lines no strip; never more than a third");
+  // A strip that's white with a black bar in the middle, like a line of text.
+  const below = { w, h: bh, ch: 1, data: new Uint8Array(w * bh).fill(255) };
+  below.data.fill(0, (bh >> 1) * w + 40, (bh >> 1) * w + 160);
+  const src = { w: 400, h: 400, ch: 3, data: new Uint8Array(400 * 400 * 3).fill(200) };
+  const r = await fitImage(src, { ...EXAM_PRESETS.photo, fit: "crop", gray: false, below });
+  const f = jpegFrame(r.bytes);
+  eq(`${f.w}x${f.h}`, "200x230", "output size");
+  const px = await decodeJpeg(r.bytes);
+  const at = (x, y) => px.data[(y * px.w + x) * px.ch];
+  ok(Math.abs(at(100, (h - bh) >> 1) - 200) < 20, `photo grey above, ${at(100, (h - bh) >> 1)}`);
+  ok(at(10, h - bh + 4) > 230, `strip white at its edge, ${at(10, h - bh + 4)}`);
+  ok(at(100, h - bh + (bh >> 1)) < 60, `text dark in the strip, ${at(100, h - bh + (bh >> 1))}`);
+  return `${(r.bytes.length / KB).toFixed(1)} KB, strip ${bh} px`;
+});
 
 await test("exam signature preset meets its KB range, padding if it must", async () => {
   const spec = EXAM_PRESETS.signature;

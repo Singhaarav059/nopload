@@ -2693,6 +2693,10 @@ const d: { [K in DictKey]?: string } = {
   "goal.exam": "Ubah saiz foto untuk borang peperiksaan",
   "choice.examPreset.thumb": "Contoh cap ibu jari kiri (peperiksaan bank): 240 x 240 px, 20 hingga 50 KB",
   "choice.examPreset.declaration": "Contoh akuan tulisan tangan (peperiksaan bank): 800 x 400 px, 50 hingga 100 KB",
+  "opt.examName": "Nama di bawah foto",
+  "opt.examDate": "Tarikh di bawah foto",
+  "tool.examKit.q6": "Borang saya mahu nama dan tarikh pada foto. Boleh?",
+  "tool.examKit.a6": "Boleh. Taip nama anda dan tarikh foto diambil di ruangan Nama dan Tarikh; kedua-duanya dicetak hitam pada jalur putih di bahagian bawah, dalam lebar dan tinggi yang sama, dan foto mengisi ruang di atasnya. Biarkan kedua-duanya kosong untuk foto biasa.",
 };
 
 export default d;

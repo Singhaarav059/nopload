@@ -71,7 +71,9 @@ await suite(async ({ browser, test }) => {
     const text = await main();
     if (text.includes(fill("cmp.changes", { n: 0 })) || text.includes(t["cmp.noChanges"])) throw new Error("shows no changes");
     if (!text.includes(t["cmp.noText"])) throw new Error("doesn't say there's no text");
-    if ((await page.getByRole("link", { name: t["tool.ocr.name"] }).getAttribute("href")) !== "/en/ocr-pdf") throw new Error("no OCR link");
+    // The result's own link, not the sidebar's list of tools.
+    const hrefs = await page.getByRole("link", { name: t["tool.ocr.name"], exact: true }).evaluateAll((as) => as.filter((a) => !a.closest(".tp-side")).map((a) => a.getAttribute("href")));
+    if (hrefs.length !== 1 || hrefs[0] !== "/en/ocr-pdf") throw new Error(`OCR links ${JSON.stringify(hrefs)}`);
     return "says there's no text to compare";
   });
 

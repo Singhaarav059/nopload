@@ -49,7 +49,7 @@ export const SUGGEST: Record<Kind, string[]> = {
   heic: ["heic-to-jpg", "heic-to-png", "image-compressor", "image-resizer", "jpg-to-pdf", "exif-viewer"],
   audio: ["audio-trimmer", "audio-converter", "change-audio-volume", "audio-tempo-changer", "audio-pitch-changer", "audio-fade", "stereo-to-mono", "audio-spectrogram", "waveform-generator", "remove-silence", "ringtone-maker", "audio-info"],
   video: ["video-to-gif", "video-compressor", "video-trimmer", "video-crop", "video-converter", "extract-audio-from-video", "mute-video", "rotate-video", "video-frame-extractor", "video-contact-sheet", "video-thumbnail", "video-info"],
-  csv: ["csv-studio", "csv-to-json", "csv-to-excel", "csv-chart", "csv-cleaner", "csv-analyzer", "csv-to-sql", "csv-validator", "csv-duplicates"],
+  csv: ["csv-studio", "data-quality-report", "csv-to-json", "csv-to-excel", "csv-chart", "csv-cleaner", "csv-analyzer", "csv-to-sql", "csv-validator", "csv-duplicates"],
   json: ["json-formatter", "json-viewer", "json-to-csv", "json-to-yaml", "json-to-typescript", "json-validator", "json-to-xml"],
   xml: ["xml-formatter", "xml-to-json", "xml-validator"],
   yaml: ["yaml-formatter", "yaml-json"],

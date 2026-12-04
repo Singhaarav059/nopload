@@ -2693,6 +2693,10 @@ const d: { [K in DictKey]?: string } = {
   "goal.exam": "Sınav formu için fotoğrafı boyutlandır",
   "choice.examPreset.thumb": "Sol başparmak izi örneği (banka sınavları): 240 x 240 px, 20 ila 50 KB",
   "choice.examPreset.declaration": "El yazısı beyan örneği (banka sınavları): 800 x 400 px, 50 ila 100 KB",
+  "opt.examName": "Fotoğrafın altına basılacak ad",
+  "opt.examDate": "Fotoğrafın altına basılacak tarih",
+  "tool.examKit.q6": "Formum fotoğrafta adımı ve tarihi istiyor. Olur mu?",
+  "tool.examKit.a6": "Evet. Ad ve Tarih alanlarına adınızı ve fotoğrafın çekildiği tarihi yazın; aynı genişlik ve yükseklik içinde alttaki beyaz şeride siyahla basılır, fotoğraf da üstündeki alanı doldurur. Düz bir fotoğraf için ikisini de boş bırakın.",
 };
 
 export default d;

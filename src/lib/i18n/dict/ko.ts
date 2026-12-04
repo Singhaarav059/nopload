@@ -2693,6 +2693,10 @@ const d: { [K in DictKey]?: string } = {
   "goal.exam": "시험 원서용 사진 크기 맞추기",
   "choice.examPreset.thumb": "왼손 엄지 지문 예시(은행 시험): 240 x 240 px, 20~50 KB",
   "choice.examPreset.declaration": "자필 서약서 예시(은행 시험): 800 x 400 px, 50~100 KB",
+  "opt.examName": "사진 아래에 넣을 이름",
+  "opt.examDate": "사진 아래에 넣을 날짜",
+  "tool.examKit.q6": "원서에서 사진에 이름과 날짜를 넣으라고 해요. 가능한가요?",
+  "tool.examKit.a6": "네. 이름과 날짜 칸에 이름과 촬영 날짜를 입력하면 같은 너비와 높이 안에서 아래쪽 흰 띠에 검은 글씨로 인쇄되고, 사진은 그 위 공간을 채웁니다. 일반 사진은 두 칸을 비워 두세요.",
 };
 
 export default d;

@@ -10,12 +10,14 @@
 // a test, so it calls the menu's handler in the add-on's service worker.
 // Chrome-branded builds no longer load unpacked add-ons from the command
 // line, so this runs Playwright's Chromium, or CHROME_PATH if that is a
-// Chromium or Chrome for Testing.
+// Chromium or Chrome for Testing (a CHROME_PATH set for the other suites that
+// names branded Chrome is passed over).
 import pw from "playwright-core";
 import { join } from "node:path";
 import { checksum, fail, FILES, ok, report, requireBrowser, setup, SITE, t, test } from "./extension-kit.mjs";
 
-const chromium = requireBrowser(process.env.CHROME_PATH || pw.chromium.executablePath(), "Playwright's Chromium isn't installed (npx playwright-core install chromium)");
+const branded = (p) => /Google Chrome(?! for Testing)|Microsoft Edge|Brave/.test(p ?? "");
+const chromium = requireBrowser(process.env.CHROME_PATH && !branded(process.env.CHROME_PATH) ? process.env.CHROME_PATH : pw.chromium.executablePath(), "Playwright's Chromium isn't installed (npx playwright-core install chromium)");
 const { temp, ext, hits, big } = await setup();
 
 let ctx;

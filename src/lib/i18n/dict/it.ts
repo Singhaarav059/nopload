@@ -2693,6 +2693,10 @@ const d: { [K in DictKey]?: string } = {
   "goal.exam": "Ridimensionare una foto per un modulo d'esame",
   "choice.examPreset.thumb": "Esempio di impronta del pollice sinistro (concorsi bancari): 240 x 240 px, da 20 a 50 KB",
   "choice.examPreset.declaration": "Esempio di dichiarazione scritta a mano (concorsi bancari): 800 x 400 px, da 50 a 100 KB",
+  "opt.examName": "Nome stampato sotto la foto",
+  "opt.examDate": "Data stampata sotto la foto",
+  "tool.examKit.q6": "Il modulo vuole il mio nome e la data sulla foto. Si può fare?",
+  "tool.examKit.a6": "Sì. Scrivi il tuo nome e la data della foto in Nome e Data: vengono stampati in nero su una striscia bianca in basso, nella stessa larghezza e altezza, e la foto riempie lo spazio sopra. Lasciali vuoti per una foto semplice.",
 };
 
 export default d;

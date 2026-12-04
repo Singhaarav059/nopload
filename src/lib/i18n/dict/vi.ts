@@ -2693,6 +2693,10 @@ const d: { [K in DictKey]?: string } = {
   "goal.exam": "Đổi kích thước ảnh cho đơn dự thi",
   "choice.examPreset.thumb": "Ví dụ dấu vân tay cái trái (thi ngân hàng): 240 x 240 px, 20 đến 50 KB",
   "choice.examPreset.declaration": "Ví dụ bản cam kết viết tay (thi ngân hàng): 800 x 400 px, 50 đến 100 KB",
+  "opt.examName": "Tên in dưới ảnh",
+  "opt.examDate": "Ngày in dưới ảnh",
+  "tool.examKit.q6": "Đơn của tôi yêu cầu tên và ngày trên ảnh. Làm được không?",
+  "tool.examKit.a6": "Được. Nhập tên và ngày chụp ảnh vào ô Tên và Ngày; chúng được in màu đen trên một dải trắng ở phía dưới, trong cùng chiều rộng và chiều cao, còn ảnh lấp đầy phần phía trên. Để trống cả hai nếu muốn ảnh thường.",
 };
 
 export default d;

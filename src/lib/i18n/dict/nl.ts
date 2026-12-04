@@ -2693,6 +2693,10 @@ const d: { [K in DictKey]?: string } = {
   "goal.exam": "Een foto op maat maken voor een examenformulier",
   "choice.examPreset.thumb": "Voorbeeld linkerduimafdruk (bankexamens): 240 x 240 px, 20 tot 50 KB",
   "choice.examPreset.declaration": "Voorbeeld handgeschreven verklaring (bankexamens): 800 x 400 px, 50 tot 100 KB",
+  "opt.examName": "Naam onder de foto",
+  "opt.examDate": "Datum onder de foto",
+  "tool.examKit.q6": "Mijn formulier wil mijn naam en de datum op de foto. Kan dat?",
+  "tool.examKit.a6": "Ja. Typ je naam en de datum van de foto bij Naam en Datum; ze worden zwart gedrukt op een witte strook onderaan, binnen dezelfde breedte en hoogte, en de foto vult de ruimte erboven. Laat beide leeg voor een gewone foto.",
 };
 
 export default d;

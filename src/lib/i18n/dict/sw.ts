@@ -2693,6 +2693,10 @@ const d: { [K in DictKey]?: string } = {
   "goal.exam": "Badilisha ukubwa wa picha kwa fomu ya mtihani",
   "choice.examPreset.thumb": "Mfano wa alama ya kidole gumba cha kushoto (mitihani ya benki): 240 x 240 px, KB 20 hadi 50",
   "choice.examPreset.declaration": "Mfano wa tamko la kuandikwa kwa mkono (mitihani ya benki): 800 x 400 px, KB 50 hadi 100",
+  "opt.examName": "Jina chini ya picha",
+  "opt.examDate": "Tarehe chini ya picha",
+  "tool.examKit.q6": "Fomu yangu inataka jina na tarehe kwenye picha. Inawezekana?",
+  "tool.examKit.a6": "Ndiyo. Andika jina lako na tarehe picha ilipopigwa kwenye Jina na Tarehe; vinachapishwa kwa rangi nyeusi kwenye ukanda mweupe chini, ndani ya upana na urefu uleule, na picha inajaza nafasi iliyo juu yake. Viache vyote viwili wazi kwa picha ya kawaida.",
 };
 
 export default d;

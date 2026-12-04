@@ -2693,6 +2693,10 @@ const d: { [K in DictKey]?: string } = {
   "goal.exam": "Ubah ukuran foto untuk formulir ujian",
   "choice.examPreset.thumb": "Contoh cap jempol kiri (ujian bank): 240 x 240 px, 20 sampai 50 KB",
   "choice.examPreset.declaration": "Contoh pernyataan tulisan tangan (ujian bank): 800 x 400 px, 50 sampai 100 KB",
+  "opt.examName": "Nama di bawah foto",
+  "opt.examDate": "Tanggal di bawah foto",
+  "tool.examKit.q6": "Formulir saya meminta nama dan tanggal di foto. Bisa?",
+  "tool.examKit.a6": "Bisa. Ketik nama Anda dan tanggal foto diambil di kolom Nama dan Tanggal; keduanya dicetak hitam di strip putih di bagian bawah, dalam lebar dan tinggi yang sama, dan foto mengisi ruang di atasnya. Kosongkan keduanya untuk foto biasa.",
 };
 
 export default d;

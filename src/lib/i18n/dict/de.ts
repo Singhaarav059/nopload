@@ -2693,6 +2693,10 @@ const d: { [K in DictKey]?: string } = {
   "goal.exam": "Foto für ein Prüfungsformular zuschneiden",
   "choice.examPreset.thumb": "Beispiel linker Daumenabdruck (Bankprüfungen): 240 x 240 px, 20 bis 50 KB",
   "choice.examPreset.declaration": "Beispiel handschriftliche Erklärung (Bankprüfungen): 800 x 400 px, 50 bis 100 KB",
+  "opt.examName": "Name unter dem Foto",
+  "opt.examDate": "Datum unter dem Foto",
+  "tool.examKit.q6": "Mein Formular verlangt Namen und Datum auf dem Foto. Geht das?",
+  "tool.examKit.a6": "Ja. Tragen Sie Ihren Namen und das Aufnahmedatum unter Name und Datum ein; beides wird schwarz auf einem weißen Streifen am unteren Rand gedruckt, in derselben Breite und Höhe, und das Foto füllt den Platz darüber. Lassen Sie beide Felder leer für ein normales Foto.",
 };
 
 export default d;
