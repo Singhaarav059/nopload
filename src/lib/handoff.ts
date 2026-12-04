@@ -1,5 +1,3 @@
-"use client";
-
 import { TOOLS, type Tool, type ToolId } from "./tools";
 
 // Carries files into a tool without re-uploading: a result into the next tool

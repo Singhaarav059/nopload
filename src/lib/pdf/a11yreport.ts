@@ -1,5 +1,3 @@
-"use client";
-
 // The accessibility check (a11ycheck.ts) as a page to keep, print or send
 // on: one HTML file with every check, its result, why it matters and how to
 // fix it. It opens anywhere without loading anything: inline styles, no

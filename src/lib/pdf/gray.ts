@@ -1,5 +1,3 @@
-"use client";
-
 // Greyscale (P2-10): every colour in the file becomes a grey of the same
 // lightness. Written from the PDF specification (ISO 32000-1 §8.6):
 //   content   rg/RG and k/K become g/G; cs/CS to a colour space with 3 or 4

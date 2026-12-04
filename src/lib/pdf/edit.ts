@@ -1,5 +1,3 @@
-"use client";
-
 import { stampLayout, type StampShape } from "./stamplayout";
 import {
   PDFDocument, PDFPage, PDFFont, StandardFonts, rgb, degrees, BlendMode, PDFArray, PDFName,

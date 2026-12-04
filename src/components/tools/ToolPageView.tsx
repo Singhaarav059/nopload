@@ -5,6 +5,7 @@
 // 1100 px) lists every family.
 
 import Link from "next/link";
+import { IntentLink } from "@/components/IntentLink";
 import { ViewTransition } from "react";
 import { ArrowRight, Cloud, Server, ShieldCheck } from "lucide-react";
 import { Workspace } from "@/components/workspace/LazyWorkspace";
@@ -124,14 +125,14 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
         {(intents.length > 0 || landings.length > 0) && (
           <nav aria-label={c.name} className="tp-subpages">
             {landings.map((l) => (
-              <Link key={l.slug} href={pageUrl(lang, `/${l.slug}`)} className="tp-subpage">
+              <IntentLink key={l.slug} href={pageUrl(lang, `/${l.slug}`)} className="tp-subpage">
                 <span>{landingText(t, l, "h1")}</span> <ArrowRight size={16} aria-hidden className="rtl:rotate-180" />
-              </Link>
+              </IntentLink>
             ))}
             {intents.map((i) => (
-              <Link key={i.slug} href={pageUrl(lang, `/${i.slug}`)} className="tp-subpage">
+              <IntentLink key={i.slug} href={pageUrl(lang, `/${i.slug}`)} className="tp-subpage">
                 <span>{i.title[lang]}</span> <ArrowRight size={16} aria-hidden className="rtl:rotate-180" />
-              </Link>
+              </IntentLink>
             ))}
           </nav>
         )}
@@ -144,13 +145,13 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
           <ul className="cards">
             {family.map((r) => (
               <li key={r.id}>
-                <Link href={pageUrl(lang, `/${r.slug}`)} className="tcard">
+                <IntentLink href={pageUrl(lang, `/${r.slug}`)} className="tcard">
                   <span className="card-still" aria-hidden><Still id={r.id} /></span>
                   <span className="card-copy">
                     <span className="card-name">{k(`tool.${r.id}.name`)}</span>
                     <span className="card-desc">{k(descKey(r))}</span>
                   </span>
-                </Link>
+                </IntentLink>
               </li>
             ))}
           </ul>

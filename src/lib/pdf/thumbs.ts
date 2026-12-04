@@ -1,5 +1,3 @@
-"use client";
-
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { closePdf, fitScale, openPdf } from "./common";
 

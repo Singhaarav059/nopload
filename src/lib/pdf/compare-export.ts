@@ -1,5 +1,3 @@
-"use client";
-
 // Compare's differences, to keep or send on (src/components/workspace/CompareView.tsx):
 // - annotatedCopy: the revised file with a highlight over every changed
 //   passage (its note says what it replaced), a note where text was removed

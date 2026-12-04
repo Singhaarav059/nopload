@@ -1,5 +1,3 @@
-"use client";
-
 // A job that has to survive a page reload (Office → PDF reloads once to become
 // cross-origin isolated): its files and options wait in IndexedDB, which keeps
 // File objects as they are, and the reloaded workspace picks them up.

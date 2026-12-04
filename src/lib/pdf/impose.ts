@@ -1,5 +1,3 @@
-"use client";
-
 // Print and scan helpers (P2-10):
 //   nUp          any number of pages on each sheet (2, 4 and 9 are presets)
 //   booklet      pages in saddle-stitch order, two to a side, to fold in half

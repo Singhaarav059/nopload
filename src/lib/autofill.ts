@@ -1,5 +1,3 @@
-"use client";
-
 // Form autofill (P3-07): the details forms keep asking for (name, date of
 // birth, address, PIN code…), kept on this device only, encrypted with a key
 // made from the user's passphrase, and matched to a PDF form's fields by

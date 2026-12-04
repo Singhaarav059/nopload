@@ -1,5 +1,3 @@
-"use client";
-
 // Real, selectable text for scripts Helvetica can't encode (Arabic, Hindi,
 // Thai, CJK, Cyrillic, Greek, Vietnamese…), using the Noto slices that
 // scripts/vendor.mjs copies to /vendor/<hash>/fonts. A line is split into runs by

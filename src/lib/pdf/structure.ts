@@ -1,5 +1,3 @@
-"use client";
-
 // Document structure tools (P2-09), written from the PDF specification
 // (ISO 32000) on pdf-lib and the vendored qpdf:
 //   metadata     the document information dictionary and XMP

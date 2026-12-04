@@ -3,6 +3,7 @@
 // tool. Ends with a link to the whole family. Server-rendered, no script.
 
 import Link from "next/link";
+import { IntentLink } from "@/components/IntentLink";
 import { ArrowRight } from "lucide-react";
 import { Glyph } from "@/components/Glyph";
 
@@ -17,10 +18,10 @@ export function ToolStrip({ label, items, all }: { label: string; items: StripIt
       <ul>
         {items.map((x) => (
           <li key={x.key}>
-            <Link href={x.href} className="tp-strip-tool">
+            <IntentLink href={x.href} className="tp-strip-tool">
               <Glyph of={x.glyph} size={0} className="tp-strip-still" />
               {x.name}
-            </Link>
+            </IntentLink>
           </li>
         ))}
         <li>

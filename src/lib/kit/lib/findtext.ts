@@ -1,5 +1,3 @@
-"use client";
-
 // Finds emails, phone numbers, card and ID numbers (and any words asked for) in a picture,
 // by reading it on this device with the same Tesseract engine as the PDF OCR tool.
 // Returns boxes in the picture's own pixels, padded a little so nothing peeks out.

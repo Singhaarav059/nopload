@@ -1,5 +1,3 @@
-"use client";
-
 // Opens a PDF for editing the way readers open it. pdf-lib reads a file from
 // top to bottom, so where an object number is defined twice it takes the
 // last copy, while readers follow the cross-reference table; it refuses any

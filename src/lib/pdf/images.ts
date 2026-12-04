@@ -1,5 +1,3 @@
-"use client";
-
 // Reads the images Images → PDF and Scan accept, in every browser:
 //  JPEG             kept as it is (no re-encoding) less its metadata, with its
 //                   EXIF orientation applied when it's drawn on the page

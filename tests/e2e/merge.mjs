@@ -77,7 +77,7 @@ for (const name of engines) {
     const turn = page.getByRole("button", { name: "Rotate right statement.pdf" });
     await turn.click();
     await turn.click();
-    const shown = await page.locator("main ul li").nth(1).evaluate((li) => li.querySelector("[style*=rotate]")?.style.transform ?? "");
+    const shown = await page.locator("main li", { has: turn }).evaluate((li) => li.querySelector("[style*=rotate]")?.style.transform ?? "");
     if (!/rotate\(180deg\)/.test(shown)) throw new Error(`card shows "${shown}"`);
     await page.getByRole("button", { name: "Merge PDFs" }).last().click();
     const [dl] = await Promise.all([

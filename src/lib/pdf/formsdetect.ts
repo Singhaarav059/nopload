@@ -1,5 +1,3 @@
-"use client";
-
 // Finds the blanks of a flat form, on the device and without a model, from
 // what the page draws: runs of underscores in the text, answer lines drawn
 // beside a label or above a caption, small empty squares and box glyphs (☐),

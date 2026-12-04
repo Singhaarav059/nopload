@@ -1,5 +1,3 @@
-"use client";
-
 import { LIGHT_OFFICE, optionVisible, toolById, type ToolId } from "../tools";
 import { baseName, type Output, type Progress, type Skipped } from "./common";
 import { forFile, PdfError, ServerError, toPdfError } from "./errors";

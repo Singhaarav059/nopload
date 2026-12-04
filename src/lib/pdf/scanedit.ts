@@ -1,5 +1,3 @@
-"use client";
-
 // Editing a scanned page's text (Edit PDF's Edit content tool): the page is
 // read with OCR, line by line, each line with its box on the page, its size,
 // and the colours of its ink and of the paper behind it, so a retyped line

@@ -1,5 +1,3 @@
-"use client";
-
 import {
   PDFDocument, PDFPage, PDFPageLeaf, PDFDict, PDFStream, PDFRawStream, PDFRef, PDFNull, degrees, PDFName, PDFArray, PDFHexString, PDFNumber, PDFString,
   decodePDFRawStream, type PDFObject,

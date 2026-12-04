@@ -1,5 +1,3 @@
-"use client";
-
 import { PDFDocument, PDFName, PDFParser, PDFRawStream, PDFStream, PDFNumber, PDFRef, PDFArray, PDFDict, PDFHexString, PDFString, PDFWriter, decodePDFRawStream, type PDFContext, type PDFObject } from "pdf-lib";
 import { Unzlib, zlibSync } from "fflate";
 import { baseName, bytesOf, canvasToBlob, closePdf, openPdf, pdfBlob, pdfjs, renderPage, yieldToPage, type Output, type Progress } from "./common";

@@ -1,5 +1,3 @@
-"use client";
-
 // Turns pdf.js text items into lines and paragraphs with sizes and positions.
 // Word, Excel, Markdown, compare, redact and translate all build on this.
 

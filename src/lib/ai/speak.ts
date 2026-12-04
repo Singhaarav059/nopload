@@ -1,5 +1,3 @@
-"use client";
-
 // Read aloud (P2-16): a PDF's text in reading order, told by a narrator
 // (./narrate.ts) in one of two voices:
 //  - the device's own (speech synthesis): nothing is sent anywhere;

@@ -1,5 +1,3 @@
-"use client";
-
 // ── Exam photo and signature kit
 // Application forms (exams, scholarships, KYC) want a photo or signature at
 // exact pixel dimensions and inside a range of kilobytes. This crops (or

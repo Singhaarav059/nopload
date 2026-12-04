@@ -1,5 +1,3 @@
-"use client";
-
 // qpdf compiled to WebAssembly. A fresh module per run: Emscripten's main()
 // tears the runtime down on exit, so instances aren't reusable.
 import { VENDOR } from "../vendor";

@@ -1,5 +1,3 @@
-"use client";
-
 // Make PDF accessible (P2-16): a structure tree written from the page layout,
 // following ISO 32000-1 §14.7-14.8 and PDF/UA-1 (ISO 14289-1):
 //   - every text object (BT … ET) is marked content with an MCID, under the

@@ -1,5 +1,3 @@
-"use client";
-
 // Page structure for PDF → Word and Markdown: reading order across columns,
 // figures, links, and the headers and footers that repeat on every page.
 //

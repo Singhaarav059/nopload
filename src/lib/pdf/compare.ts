@@ -1,5 +1,3 @@
-"use client";
-
 import { diffArrays, diffWordsWithSpace, type Change } from "diff";
 import { closePdf, openPdf, renderPage } from "./common";
 import { fileError } from "./errors";

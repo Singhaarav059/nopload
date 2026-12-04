@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { IntentLink } from "@/components/IntentLink";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { Search, Star, X } from "lucide-react";
 import { FAMILY_TINT, type Family, type FamilyId } from "@/lib/kit/types";
@@ -122,13 +123,13 @@ function Shelf({ title, list, favs, onFav, w, lang }: { title: string; list: Kit
 function Row({ t, fav, onFav, w, lang }: { t: KitMeta; fav: boolean; onFav: (s: string) => void; w: W; lang: Locale }) {
   return (
     <li data-cat={FAMILY_TINT[t.family]} className="group relative">
-      <Link href={`/${lang}/${t.slug}`} data-kit={t.slug} className="tcard tcard-pin">
+      <IntentLink href={`/${lang}/${t.slug}`} data-kit={t.slug} className="tcard tcard-pin">
         <Glyph of={{ name: t.name, family: t.family, slug: t.slug }} size={0} className="card-still" />
         <span className="card-copy">
           <span className="card-name">{t.name}</span>
           <span className="card-desc">{t.desc}</span>
         </span>
-      </Link>
+      </IntentLink>
       <button type="button" aria-pressed={fav} aria-label={w(fav ? "search.unpin" : "search.pin", { name: t.name })} onClick={() => onFav(t.slug)} className="icon-btn absolute end-1.5 top-1.5 h-8 w-8 text-muted opacity-60 hover:opacity-100 aria-pressed:text-amber-500 aria-pressed:opacity-100">
         <Star size={15} fill={fav ? "currentColor" : "none"} />
       </button>

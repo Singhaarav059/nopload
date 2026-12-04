@@ -1,5 +1,3 @@
-"use client";
-
 // ── Compress to a size
 // Portals for exams, visas and KYC cap uploads at 100 or 200 KB. This runs
 // Compress (./optimize.ts) at a sliding setting, from 30 dpi at JPEG quality

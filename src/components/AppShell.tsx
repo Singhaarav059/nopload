@@ -304,10 +304,10 @@ function Side({ nav, open }: { nav: Nav | null; open: (s: Sheet) => void }) {
                     const on = pathname === to || pathname === `${to}/`;
                     return (
                       <li key={tool.id}>
-                        <Link href={to} aria-current={on ? "page" : undefined} className="app-side-item">
+                        <IntentLink href={to} aria-current={on ? "page" : undefined} className="app-side-item">
                           <ToolIcon tool={tool} size={22} />
                           <span className="truncate">{t(`tool.${tool.id}.name`)}</span>
-                        </Link>
+                        </IntentLink>
                       </li>
                     );
                   })}

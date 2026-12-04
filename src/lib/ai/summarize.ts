@@ -1,5 +1,3 @@
-"use client";
-
 // Summarize PDF: the server AI (./cloud.ts) writes the key points from the
 // document's text, in the language asked for. Only the text is sent, never
 // the file. When the server AI doesn't answer, the tool says so.

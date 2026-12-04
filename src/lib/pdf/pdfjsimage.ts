@@ -1,5 +1,3 @@
-"use client";
-
 import { PDFDocument, PDFName, PDFObjectCopier, PDFRawStream, type PDFContext } from "pdf-lib";
 import { closePdf, openPdf, pdfjs } from "./common";
 import type { Pixels } from "./pixels";

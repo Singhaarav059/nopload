@@ -1,5 +1,3 @@
-"use client";
-
 // OCR: makes scanned pages searchable. Pages are rendered, cleaned up
 // (ocrprep.ts), and read by a pool of Tesseract workers in parallel; the words
 // go back onto the original page as invisible text, rotated to match the scan.

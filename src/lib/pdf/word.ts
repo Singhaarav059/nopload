@@ -1,5 +1,3 @@
-"use client";
-
 // PDF → Word. "editable" rebuilds the document: columns become Word section
 // columns, text keeps its font, size, colour and links, tables become Word
 // tables, pictures stay where they were, and lines repeated on every page

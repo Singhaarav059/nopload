@@ -1,5 +1,3 @@
-"use client";
-
 // Plain text in one language, put into another: Text to Speech uses it so the
 // voice always speaks its own language, whatever the text was written in.
 //

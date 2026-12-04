@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { IntentLink } from "@/components/IntentLink";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { FamilyChip } from "./FamilyChip";
 import { KitWorkspace } from "./KitWorkspace";
@@ -105,13 +106,13 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
               <ul className="cards">
                 {related.map((r) => (
                   <li key={r.slug}>
-                    <Link href={kitHref(r.slug, lang)} className="tcard">
+                    <IntentLink href={kitHref(r.slug, lang)} className="tcard">
                       <Glyph of={{ name: r.name, family: r.family, slug: r.slug }} size={0} className="card-still" />
                       <span className="card-copy">
                         <span className="card-name">{r.name}</span>
                         <span className="card-desc">{r.desc}</span>
                       </span>
-                    </Link>
+                    </IntentLink>
                   </li>
                 ))}
               </ul>

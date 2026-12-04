@@ -1,5 +1,3 @@
-"use client";
-
 import { INBOX, fromStored, toStored, type Stored } from "./handoff";
 import { withoutSecrets } from "./pdf/password";
 import type { ToolId } from "./tools";

@@ -1,5 +1,3 @@
-"use client";
-
 // Translate PDF. Text goes, block by block (paragraphs, headings, list items,
 // table cells, headers and footers), to the server AI in batches (./cloud.ts:
 // the blocks' text is sent, never the file). When the server AI doesn't

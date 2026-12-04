@@ -1,5 +1,3 @@
-"use client";
-
 import type { PDFPageProxy } from "pdfjs-dist";
 import {
   PDFDict, PDFDocument, type PDFPage, PDFName, PDFRawStream, PDFRef, PDFNumber, PDFHexString, PDFString,

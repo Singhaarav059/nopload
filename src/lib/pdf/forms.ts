@@ -1,5 +1,3 @@
-"use client";
-
 // Form fields the editor creates (PDF forms): text fields, checkboxes, radio
 // groups, dropdowns, lists, date fields and empty signature fields, built
 // with pdf-lib (MIT). A date field is a text field whose tooltip names the

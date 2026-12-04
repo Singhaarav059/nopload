@@ -1,5 +1,3 @@
-"use client";
-
 // An accessibility check, run in the browser on what Make PDF accessible
 // returns (src/lib/pdf/tag.ts), toward WCAG 2.1 AA and PDF/UA-1. Like
 // pdfacheck.ts it covers what files most often get wrong, not the whole

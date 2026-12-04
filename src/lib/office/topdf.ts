@@ -1,5 +1,3 @@
-"use client";
-
 // Laid-out HTML → a real PDF file, without the print dialog. The browser lays
 // the document out (docx-preview for Word, html.ts for PowerPoint and Excel);
 // this walks the boxes it made and draws them with pdf-lib:

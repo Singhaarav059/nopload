@@ -1,5 +1,3 @@
-"use client";
-
 // Fetches what a tool runs on once its page has settled, so the service
 // worker (public/sw.js) keeps it and the tool works offline after a single
 // visit. `code` loads the tool's modules through the same imports a real run

@@ -1,5 +1,3 @@
-"use client";
-
 // Recent files: the PDFs opened in the viewer, kept in this browser
 // (IndexedDB) so the app opens them again in one tap, offline, the way a
 // reader app's library does. Nothing leaves the device; the list can be

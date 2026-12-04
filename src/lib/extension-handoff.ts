@@ -1,5 +1,3 @@
-"use client";
-
 import { handOff } from "./handoff";
 
 // The receiving end of the "Open in AllKit" browser add-on (extension/).

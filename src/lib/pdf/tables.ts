@@ -1,5 +1,3 @@
-"use client";
-
 // Finds tables from the lines drawn on a page, the way pdfplumber does:
 // collect horizontal and vertical edges, snap and join them, find where they
 // cross, and take the smallest rectangles the crossings form as cells.

@@ -1,5 +1,3 @@
-"use client";
-
 // Clean up scans: phone and office scans come out crooked, grey, sideways
 // and framed by the dark scanner lid or table. Each scanned page is drawn,
 // turned upright, straightened, trimmed to the paper and whitened, then put
