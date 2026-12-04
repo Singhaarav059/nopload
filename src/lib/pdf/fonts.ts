@@ -229,9 +229,13 @@ export async function layoutText(doc: PDFDocument, text: string, size: number, b
   const runs: TextRun[] = [];
   for (const seg of reorder(segs)) {
     let t = seg.text;
-    // fontkit reverses runs in a right-to-left script; a right-to-left run of
-    // only spaces and punctuation it would leave as is.
-    if (seg.level % 2 && !Array.from(t).some((c) => isRtl(c.codePointAt(0)!))) t = Array.from(t).reverse().join("");
+    // fontkit lays out a run in a right-to-left script backwards, by its
+    // script alone. A right-to-left run of only spaces and punctuation it
+    // would leave as is; a left-to-right run in such a script, which can only
+    // be numbers (Arabic-Indic digits, as in ٢٠٢٦ or صفحة ١٢), it would turn
+    // around ("٦٢٠٢"). Either way, turn it first so it comes out in order.
+    const rtlScript = Array.from(t).some((c) => isRtl(c.codePointAt(0)!));
+    if (seg.level % 2 ? !rtlScript : rtlScript) t = Array.from(t).reverse().join("");
     const font = await embed(doc, seg.face);
     runs.push({ font, text: t, x });
     x += font.widthOfTextAtSize(t, size);
