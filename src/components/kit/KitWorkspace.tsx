@@ -58,6 +58,7 @@ const CUSTOM: Record<string, React.LazyExoticComponent<React.ComponentType<{ too
   imageeditor: lazy(() => import("./custom/ImageEditor")),
   docs: lazy(() => import("./custom/DocEditor")),
   sheet: lazy(() => import("./custom/SheetEditor")),
+  slideseditor: lazy(() => import("./custom/SlidesEditor")),
   color: lazy(() => import("./custom/ColorPicker")),
   qrscan: lazy(() => import("./custom/QrScanner")),
   worldclock: lazy(() => import("./custom/Timers").then((m) => ({ default: m.WorldClock }))),

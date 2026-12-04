@@ -109,6 +109,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   const drag = useRef<null | { kind: "sel" | "fill" | "col" | "row" | "point"; start: number; size: number; i: number; ref?: { from: number; c: number; r: number } }>(null);
   const clip = useRef<{ text: string; c: number; r: number; cells: (Cell | undefined)[][] } | null>(null);
   const [fillTo, setFillTo] = useState<Sel | null>(null);
+  const opening = useRef(0);
   // The sheet whose cell is being typed in (a formula can point at cells on other sheets).
   const [editSi, setEditSi] = useState(0);
 
@@ -504,8 +505,10 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   async function openFile(f?: File | null) {
     if (!f) return;
     setErr(""); setOut(null);
-    try { const { readBook } = await import("@/lib/kit/lib/sheetio"); start(await readBook(f), f.name.replace(/\.[^.]+$/, "")); }
-    catch (e) { setErr((e as Error).message || "Couldn't open that file."); }
+    // Only the file opened last is shown, however long each takes to read.
+    const ticket = ++opening.current;
+    try { const { readBook } = await import("@/lib/kit/lib/sheetio"); const bk = await readBook(f); if (ticket === opening.current) start(bk, f.name.replace(/\.[^.]+$/, "")); }
+    catch (e) { if (ticket === opening.current) setErr((e as Error).message || "Couldn't open that file."); }
   }
   async function saveAs() {
     if (edit) finish();

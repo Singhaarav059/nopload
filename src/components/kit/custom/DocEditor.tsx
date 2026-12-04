@@ -156,6 +156,7 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
   const [out, setOut] = useState<Out | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const savedRange = useRef<Range | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const opening = useRef(0); // only the file opened last is shown
   // Undo and redo are the editor's own: snapshots of the page after each change, typing
   // grouped into runs. The browsers' history misses changes made on the page directly
   // (lists, tables, pictures) and WebKit's can empty the page.
@@ -396,6 +397,7 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
   async function openFile(f?: File | null) {
     if (!f) return;
     setErr(""); setOut(null);
+    const ticket = ++opening.current;
     try {
       const ext = f.name.toLowerCase().split(".").pop() ?? "";
       const base = f.name.replace(/\.[^.]+$/, "");
@@ -408,7 +410,7 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
         if (m) {
           const wmm = (+m[1] / 72) * 25.4, hmm = (+m[2] / 72) * 25.4, land = wmm > hmm, [a, b] = land ? [hmm, wmm] : [wmm, hmm];
           const size = (Object.keys(PAPERS) as Paper["size"][]).find((k) => Math.abs(PAPERS[k][0] - a) < 3 && Math.abs(PAPERS[k][1] - b) < 3) ?? "a4";
-          setPaper({ size, land, margin: Math.round(((+m[3] / 72) * 25.4) * 10) / 10 });
+          if (ticket === opening.current) setPaper({ size, land, margin: Math.round(((+m[3] / 72) * 25.4) * 10) / 10 });
         }
       } else if (ext === "html" || ext === "htm") {
         const t = await f.text();
@@ -420,9 +422,10 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
       } else if (ext === "txt" || f.type.startsWith("text/")) {
         html = (await f.text()).split(/\r?\n\r?\n/).map((p) => `<p>${p.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\r?\n/g, "<br>") || "<br>"}</p>`).join("");
       } else throw new Error("Open a Word (.docx), HTML, Markdown or text file. For .doc, .odt or .rtf, save it as .docx first.");
+      if (ticket !== opening.current) return;
       setName(base);
       setHtml(html);
-    } catch (e) { setErr((e as Error).message || "Couldn't open that file."); }
+    } catch (e) { if (ticket === opening.current) setErr((e as Error).message || "Couldn't open that file."); }
   }
 
   async function saveAs() {

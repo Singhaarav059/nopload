@@ -374,3 +374,36 @@ button.ie-none { background: linear-gradient(to top right, transparent 46%, #e11
 .sx-sugg { position: absolute; z-index: 7; display: grid; min-width: 140px; background: #fff; border: 1px solid #d0d4d9; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.15); overflow: hidden; }
 .sx-sugg button { text-align: left; padding: 4px 10px; font: 12px ui-monospace, monospace; color: #111; }
 .sx-sugg button[aria-selected="true"], .sx-sugg button:hover { background: #dfe7fb; }
+
+/* Slides editor (components/kit/custom/SlidesEditor.tsx). A slide is drawn at 960 px wide
+   and scaled to fit; the selection frame and handles sit on top, unscaled. */
+.sl-slide { position: relative; overflow: hidden; font-family: Calibri, Carlito, sans-serif; }
+.sl-el { position: absolute; box-sizing: border-box; }
+img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
+.sl-geo { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.sl-tb { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 6pt 9pt; line-height: 1.15; overflow-wrap: break-word; }
+.sl-tx { outline: none; min-height: 1.15em; }
+.sl-tx p, .sl-tx li { margin: 0 0 0.25em; }
+.sl-tx ul, .sl-tx ol { margin: 0; padding-left: 1.1em; }
+.sl-tx ul { list-style: disc; }
+.sl-tx ol { list-style: decimal; }
+.sl-tx table { border-collapse: collapse; width: 100%; }
+.sl-tx td, .sl-tx th { border: 1px solid currentColor; padding: 4pt 6pt; vertical-align: top; }
+.sl-tx tr:first-child td { font-weight: 700; }
+.sl-stage { user-select: none; touch-action: pan-y; background: #fff; }
+.sl-stage .sl-el, .sl-stage .sl-h { touch-action: none; }
+.sl-stage .sl-tx[data-blank]::before { content: attr(data-prompt); opacity: 0.45; }
+.sl-stage .sl-el:empty { outline: 1px dashed #9ca3af; }
+.sl-stage .sl-tx[contenteditable] { cursor: text; user-select: text; -webkit-user-select: text; }
+.sl-sel { position: absolute; outline: 1.5px solid var(--accent); pointer-events: none; }
+.sl-h { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; background: #fff; border: 1.5px solid var(--accent); border-radius: 2px; pointer-events: auto; }
+.sl-h-nw { left: 0; top: 0; cursor: nwse-resize; } .sl-h-n { left: 50%; top: 0; cursor: ns-resize; } .sl-h-ne { left: 100%; top: 0; cursor: nesw-resize; }
+.sl-h-e { left: 100%; top: 50%; cursor: ew-resize; } .sl-h-se { left: 100%; top: 100%; cursor: nwse-resize; } .sl-h-s { left: 50%; top: 100%; cursor: ns-resize; }
+.sl-h-sw { left: 0; top: 100%; cursor: nesw-resize; } .sl-h-w { left: 0; top: 50%; cursor: ew-resize; }
+.sl-h-rot { left: 50%; top: -22px; border-radius: 50%; cursor: grab; }
+@media (pointer: coarse) { .sl-h { width: 18px; height: 18px; margin: -9px 0 0 -9px; } .sl-h-rot { top: -32px; } }
+.sl-guide { position: absolute; background: #ec4899; pointer-events: none; }
+.sl-marquee { position: absolute; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); pointer-events: none; }
+@keyframes sl-fade { from { opacity: 0; } to { opacity: 1; } }
+.sl-fade { animation: sl-fade 0.35s ease; }
+@media (prefers-reduced-motion: reduce) { .sl-fade { animation: none; } }

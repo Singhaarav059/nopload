@@ -36,7 +36,7 @@ function acceptWords(accept = "", s?: KitStrings, lang = "en") {
 }
 
 // Screens built for one job: their own three steps.
-const CUSTOM_STEPS = ["recorder", "camera", "qrscan", "timer", "stopwatch", "pomodoro", "worldclock", "metronome", "tts", "vframes", "http"];
+const CUSTOM_STEPS = ["docs", "sheet", "slideseditor", "imageeditor", "recorder", "camera", "qrscan", "timer", "stopwatch", "pomodoro", "worldclock", "metronome", "tts", "vframes", "http"];
 
 // What stays on the device, per custom screen (see "stays" in i18n.ts).
 const SCREEN: Record<string, string> = { recorder: "recordings", camera: "photos", qrscan: "scans", photo: "photos", redact: "pictures", folder: "folder", csv: "data", playground: "code", color: "picture", slides: "pdf", keyboard: "typing", vframes: "video" };
