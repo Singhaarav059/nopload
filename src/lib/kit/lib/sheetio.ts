@@ -87,11 +87,11 @@ export async function readBook(file: File): Promise<Book> {
         else if (val instanceof Date) { v = String(toSerial(val.getUTCFullYear(), val.getUTCMonth() + 1, val.getUTCDate()) + (val.getUTCHours() * 3600 + val.getUTCMinutes() * 60 + val.getUTCSeconds()) / 86400); if (!s.fmt) s.fmt = "date"; }
         else if (typeof val === "number") v = String(val);
         else if (typeof val === "boolean") v = val ? "TRUE" : "FALSE";
-        else if (typeof val === "string") v = typeof literal(val).val === "string" ? val : `'${val}`;
+        else if (typeof val === "string") v = asText(val);
         else if (val && typeof val === "object") {
           const o = val as { richText?: { text: string }[]; text?: string; result?: unknown; error?: string };
-          if (o.richText) v = o.richText.map((x) => x.text).join("");
-          else if (typeof o.text === "string") v = o.text;
+          if (o.richText) v = asText(o.richText.map((x) => x.text).join(""));
+          else if (typeof o.text === "string") v = asText(o.text);
           else if (o.error) v = o.error;
           else if (o.result !== undefined) v = String(o.result);
         }
@@ -147,6 +147,15 @@ export async function writeBook(book: Book, opts: { shown?: boolean } = {}): Pro
   const buf = await wb.xlsx.writeBuffer();
   return new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }
+
+// Text from a workbook stays text: one that reads as a number, or starts with "=" (which here
+// would make it a live formula) or "'", keeps a leading ' as typed text does.
+const asText = (t: string) => (/^[='+@-]/.test(t) || typeof literal(t).val !== "string" ? `'${t}` : t);
+
+// Spreadsheet apps run a CSV cell that starts with = + - @ (or a tab or return) as a formula:
+// =HYPERLINK(…) or +cmd|… from an opened file would run in whoever opens the saved CSV. Such
+// text goes out with a leading ', as Excel itself writes it; numbers (-5, +3%) stay numbers.
+export const csvSafe = (rows: string[][]) => rows.map((r) => r.map((s) => (/^[=+\-@\t\r]/.test(s) && Number.isNaN(Number(s.replace(/[\s,%$€£¥₹]/g, ""))) ? `'${s}` : s)));
 
 // The used part of one sheet as rows of shown text (CSV, HTML).
 export function shownRows(book: Book, si: number): string[][] {

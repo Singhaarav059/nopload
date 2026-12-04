@@ -129,10 +129,12 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   };
   // Every change is one undo step and goes into this browser.
   const commit = (next: Book) => { setBookRaw(next); hist.push(next); persist(next, name); setOut(null); };
-  const withSheet = (f: (cells: Record<string, Cell>, sh: Sheet) => Partial<Sheet> | void) => {
+  const withSheet = (f: (cells: Record<string, Cell>, sh: Sheet) => Partial<Sheet> | void): Book => {
     const sh = book.sheets[si], cells = { ...sh.cells };
     const extra = f(cells, sh) ?? {};
-    commit({ sheets: book.sheets.map((s, i) => (i === si ? { ...sh, cells, ...extra } : s)) });
+    const next = { sheets: book.sheets.map((s, i) => (i === si ? { ...sh, cells, ...extra } : s)) };
+    commit(next);
+    return next;
   };
   const start = (bk: Book, nm: string) => { setBookRaw(bk); hist.reset(bk); setSi(0); setName(nm); setSel({ c: 0, r: 0, c2: 0, r2: 0 }); setEdit(null); setOut(null); setErr(""); persist(bk, nm); };
   const undo = (by: -1 | 1) => { const bk = hist.step(by); if (bk) { setBookRaw(bk); persist(bk, name); if (si >= bk.sheets.length) setSi(bk.sheets.length - 1); } };
@@ -176,16 +178,19 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   // land in it directly (no keystroke lost before it's ready; IME and phone keyboards work).
   const focusKeys = () => input.current?.focus({ preventScroll: true });
   const begin = (text: string, typed: boolean) => { setEditSi(si); setEdit({ c: sel.c, r: sel.r, text, typed }); focusKeys(); requestAnimationFrame(() => { const i = input.current; if (i) i.setSelectionRange(i.value.length, i.value.length); }); };
-  const finish = (move?: [number, number]) => {
+  // The workbook with the edit in it, for a caller that needs it before the next render (Save).
+  const finish = (move?: [number, number]): Book => {
+    let next = book;
     if (edit) {
       let t = edit.text;
       // Unclosed brackets are closed, as Excel offers to.
       if (t.startsWith("=")) { const open = (t.match(/\(/g) ?? []).length - (t.match(/\)/g) ?? []).length; if (open > 0) t += ")".repeat(open); t = t.replace(/^=\s*/, "="); }
-      if (t !== raw(edit.c, edit.r)) setCell(edit.c, edit.r, t);
+      if (t !== raw(edit.c, edit.r)) next = setCell(edit.c, edit.r, t);
       setEdit(null);
     }
     if (move) go(sel.c + move[0], sel.r + move[1]);
     focusKeys();
+    return next;
   };
   const go = (c: number, r: number, extend = false) => {
     c = Math.max(0, Math.min(16383, c)); r = Math.max(0, r);
@@ -511,22 +516,23 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
     catch (e) { if (ticket === opening.current) setErr((e as Error).message || "Couldn't open that file."); }
   }
   async function saveAs() {
-    if (edit) finish();
+    // What is being typed (in the cell or the formula bar) goes in first: saved as it shows.
+    const bk = edit ? finish() : book;
     setBusy(true); setErr(""); setOut(null);
     try {
       const io = await import("@/lib/kit/lib/sheetio"), file = name.trim() || "Workbook";
-      if (save === "xlsx") setOut({ files: [{ name: `${file}.xlsx`, blob: await io.writeBook(book), detail: `${book.sheets.length} sheet${book.sheets.length === 1 ? "" : "s"}` }] });
+      if (save === "xlsx") setOut({ files: [{ name: `${file}.xlsx`, blob: await io.writeBook(bk), detail: `${bk.sheets.length} sheet${bk.sheets.length === 1 ? "" : "s"}` }] });
       else if (save === "pdf") {
         const { officePdf } = await import("@/lib/office/topdf");
-        const x = await io.writeBook(book, { shown: true });
+        const x = await io.writeBook(bk, { shown: true });
         const pdf = await officePdf(new Uint8Array(await x.arrayBuffer()), "xlsx", { orientation: "auto" }, file);
         setOut({ pdf: new Blob([pdf as BlobPart], { type: "application/pdf" }), name: `${file}.pdf` });
       } else if (save === "csv" || save === "tsv") {
         const { toCsv } = await import("@/lib/kit/lib/csv");
-        setOut({ text: toCsv(io.shownRows(book, si), save === "tsv" ? "\t" : ","), name: `${file}${book.sheets.length > 1 ? ` - ${sheet.name}` : ""}.${save}` });
+        setOut({ text: toCsv(io.csvSafe(io.shownRows(bk, si)), save === "tsv" ? "\t" : ","), name: `${file}${bk.sheets.length > 1 ? ` - ${sheet.name}` : ""}.${save}` });
       } else {
         const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-        const rows = io.shownRows(book, si);
+        const rows = io.shownRows(bk, si);
         setOut({ html: `<!doctype html><html><head><meta charset="utf-8"><title>${esc(file)}</title><style>body{font:14px system-ui,sans-serif;margin:24px}table{border-collapse:collapse}td{border:1px solid #ccc;padding:4px 8px}</style></head><body><table>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table></body></html>`, name: `${file}.html` });
       }
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }

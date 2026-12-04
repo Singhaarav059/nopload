@@ -36,6 +36,50 @@ export const uid = () => `e${Date.now().toString(36)}${(seq++).toString(36)}`;
 // Text with nothing to read (an empty paragraph, list item or line break).
 export const blankHtml = (html?: string) => !html || !html.replace(/<[^>]*>/g, "").replace(/&nbsp;|\s/g, "");
 
+// ---------- what comes in from outside ----------
+// A deck from a file, the clipboard (any page can put "allkit-slides:…" there) or this browser's
+// storage is checked before it is shown: numbers are numbers, names come from their lists,
+// colours are hex, pictures are data, and text keeps only document markup (lib/kit/lib/docs.ts).
+const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+const n = (v: unknown, d = 0) => (typeof v === "number" && Number.isFinite(v) ? v : d);
+const pick = <T extends string>(v: unknown, ok: readonly T[]): T | undefined => (ok.includes(v as T) ? (v as T) : undefined);
+export function safeEl(x: unknown, clean: (html: string) => string): El | null {
+  if (!x || typeof x !== "object") return null;
+  const o = x as Record<string, unknown>;
+  const kind = pick(o.kind, ["box", "image"] as const);
+  if (!kind) return null;
+  const e: El = { id: typeof o.id === "string" ? o.id.slice(0, 40) : uid(), kind, x: n(o.x), y: n(o.y), w: Math.max(1, n(o.w, 100)), h: Math.max(1, n(o.h, 40)) };
+  if (o.rot !== undefined) e.rot = n(o.rot);
+  const shape = pick(o.shape, ["rect", "round", "ellipse", "triangle", "arrow", "star", "line"] as const); if (shape) e.shape = shape;
+  for (const k of ["fill", "line", "color"] as const) if (typeof o[k] === "string" && HEX.test(o[k] as string)) e[k] = o[k] as string;
+  if (o.lineW !== undefined) e.lineW = n(o.lineW, 1);
+  if (o.size !== undefined) e.size = Math.min(400, Math.max(1, n(o.size, 20)));
+  if (typeof o.font === "string" && FONTS.includes(o.font)) e.font = o.font;
+  const align = pick(o.align, ["left", "center", "right"] as const); if (align) e.align = align;
+  const valign = pick(o.valign, ["top", "middle", "bottom"] as const); if (valign) e.valign = valign;
+  const ph = pick(o.ph, ["title", "body"] as const); if (ph) e.ph = ph;
+  if (o.list === 1) e.list = 1;
+  if (typeof o.html === "string") e.html = clean(o.html);
+  if (kind === "image") { if (typeof o.src !== "string" || !/^data:image\/(png|jpe?g|gif|webp|bmp|svg\+xml);/i.test(o.src)) return null; e.src = o.src; }
+  return e;
+}
+export function safeDeck(x: unknown, clean: (html: string) => string): Deck | null {
+  if (!x || typeof x !== "object") return null;
+  const o = x as Record<string, unknown>;
+  if (!Array.isArray(o.slides)) return null;
+  const slides: Slide[] = o.slides.filter((s) => s && typeof s === "object").map((s) => {
+    const sl = s as Record<string, unknown>;
+    return {
+      id: typeof sl.id === "string" ? sl.id.slice(0, 40) : uid(),
+      ...(typeof sl.bg === "string" && HEX.test(sl.bg) ? { bg: sl.bg } : {}),
+      ...(typeof sl.notes === "string" ? { notes: sl.notes } : {}),
+      els: (Array.isArray(sl.els) ? sl.els : []).map((e) => safeEl(e, clean)).filter((e): e is El => !!e),
+    };
+  });
+  if (!slides.length) return null;
+  return { w: Math.max(100, n(o.w, 960)), h: Math.max(100, n(o.h, 540)), theme: themeOf(String(o.theme)).id, slides };
+}
+
 // ---------- layouts ----------
 export const LAYOUTS = [["title", "Title"], ["content", "Title and text"], ["two", "Two columns"], ["section", "Section"], ["blank", "Blank"]] as const;
 export type Layout = (typeof LAYOUTS)[number][0];

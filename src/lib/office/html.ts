@@ -2,6 +2,10 @@
 // (which prints it with Chrome) and the static build (which opens the
 // browser's own print dialog).
 
+// A colour from the file goes into a style attribute: only six hex digits are a colour. Anything
+// else (a crafted file's `000;background:url(…)` or `"><img onerror=…>`) is dropped.
+const hexColour = (v: string | null | undefined) => (v && /^[0-9a-f]{6}$/i.test(v) ? `#${v}` : null);
+
 const onServer = typeof window === "undefined";
 const arrayBufferOf = (data: Uint8Array) => data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -60,7 +64,7 @@ function parseCsv(text: string) {
   return rows;
 }
 
-const argb = (c?: { argb?: string }) => (c?.argb && c.argb.length === 8 ? `#${c.argb.slice(2)}` : undefined);
+const argb = (c?: { argb?: string }) => (c?.argb && /^[0-9a-f]{8}$/i.test(c.argb) ? `#${c.argb.slice(2)}` : undefined);
 
 export async function sheetHtml(data: Uint8Array, ext: string, orientation: string) {
   type Sheet = { name: string; widths: number[]; rows: { height?: number; cells: { html: string; style: string; colspan: number; rowspan: number; skip: boolean }[] }[] };
@@ -124,7 +128,7 @@ export async function sheetHtml(data: Uint8Array, ext: string, orientation: stri
           if (f?.bold) st.push("font-weight:700");
           if (f?.italic) st.push("font-style:italic");
           if (f?.underline) st.push("text-decoration:underline");
-          if (f?.size) st.push(`font-size:${f.size}pt`);
+          if (f?.size && Number.isFinite(+f.size)) st.push(`font-size:${+f.size}pt`);
           const fc = argb(f?.color as { argb?: string });
           if (fc) st.push(`color:${fc}`);
           const fill = cell.fill as { type?: string; fgColor?: { argb?: string } } | undefined;
@@ -132,8 +136,10 @@ export async function sheetHtml(data: Uint8Array, ext: string, orientation: stri
           if (bg) st.push(`background:${bg}`);
           const al = cell.alignment;
           const numeric = typeof cell.value === "number" || cell.type === 4;
-          st.push(`text-align:${al?.horizontal ?? (numeric ? "right" : "left")}`);
-          if (al?.vertical) st.push(`vertical-align:${al.vertical === "middle" ? "middle" : al.vertical}`);
+          // Only words CSS knows: these come from the file, into a style attribute.
+          const h = String(al?.horizontal ?? ""), v = String(al?.vertical ?? "");
+          st.push(`text-align:${/^(left|right|center|justify)$/.test(h) ? h : h === "centerContinuous" ? "center" : numeric ? "right" : "left"}`);
+          if (/^(top|middle|bottom)$/.test(v)) st.push(`vertical-align:${v}`);
           st.push(al?.wrapText ? "white-space:pre-wrap" : "white-space:nowrap");
           const b = cell.border;
           for (const side of ["top", "right", "bottom", "left"] as const) {
@@ -164,7 +170,7 @@ export async function sheetHtml(data: Uint8Array, ext: string, orientation: stri
     const cols = s.widths.map((w) => `<col style="width:${w}px">`).join("");
     const rows = s.rows.map((r) =>
       `<tr${r.height ? ` style="height:${r.height}px"` : ""}>${r.cells.filter((c) => !c.skip).map((c) =>
-        `<td style="${c.style}"${c.colspan > 1 ? ` colspan="${c.colspan}"` : ""}${c.rowspan > 1 ? ` rowspan="${c.rowspan}"` : ""}>${c.html}</td>`).join("")}</tr>`).join("");
+        `<td style="${esc(c.style)}"${c.colspan > 1 ? ` colspan="${c.colspan}"` : ""}${c.rowspan > 1 ? ` rowspan="${c.rowspan}"` : ""}>${c.html}</td>`).join("")}</tr>`).join("");
     return `<section class="sheet" style="page:${landscape ? "land" : "port"};${i ? "break-before:page;" : ""}">
       <table style="zoom:${zoom.toFixed(3)}"><colgroup>${cols}</colgroup>${rows}</table></section>`;
   }).join("");
@@ -277,18 +283,18 @@ export function renderSlides(input: SlideInput): string[] {
     const scheme: Record<string, string> = {};
     const cs = theme.getElementsByTagNameNS(A, "clrScheme")[0];
     if (cs) for (const c of Array.from(cs.children)) {
-      const v = c.getElementsByTagNameNS(A, "srgbClr")[0]?.getAttribute("val") ?? c.getElementsByTagNameNS(A, "sysClr")[0]?.getAttribute("lastClr");
-      if (v) scheme[c.localName] = `#${v}`;
+      const v = hexColour(c.getElementsByTagNameNS(A, "srgbClr")[0]?.getAttribute("val") ?? c.getElementsByTagNameNS(A, "sysClr")[0]?.getAttribute("lastClr"));
+      if (v) scheme[c.localName] = v;
     }
     const alias: Record<string, string> = { tx1: "dk1", bg1: "lt1", tx2: "dk2", bg2: "lt2" };
     const color = (holder: Element | null): string | null => {
       if (!holder) return null;
       const srgb = kid(holder, A, "srgbClr");
-      if (srgb) return `#${srgb.getAttribute("val")}`;
+      if (srgb) return hexColour(srgb.getAttribute("val"));
       const sch = kid(holder, A, "schemeClr");
       if (sch) { const v = sch.getAttribute("val") ?? ""; return scheme[alias[v] ?? v] ?? null; }
       const sys = kid(holder, A, "sysClr");
-      if (sys) return `#${sys.getAttribute("lastClr") ?? "000000"}`;
+      if (sys) return hexColour(sys.getAttribute("lastClr") ?? "000000");
       return null;
     };
     const fillOf = (spPr: Element | null) => color(kid(spPr, A, "solidFill"));
@@ -344,7 +350,7 @@ export function renderSlides(input: SlideInput): string[] {
           if (rPr?.getAttribute("u") && rPr.getAttribute("u") !== "none") st.push("text-decoration:underline");
           const c = color(kid(rPr, A, "solidFill"));
           if (c) st.push(`color:${c}`);
-          html += `<span style="${st.join(";")}">${esc(t)}</span>`;
+          html += `<span style="${esc(st.join(";"))}">${esc(t)}</span>`;
         }
         const size = firstSize || (endSz ? Number(endSz) / 100 : isTitle ? titleSize : bodySize);
         // Body placeholders bullet by default; other shapes only when the XML asks.
@@ -387,7 +393,7 @@ export function renderSlides(input: SlideInput): string[] {
         if (el.localName === "pic") {
           const id = el.getElementsByTagNameNS(A, "blip")[0]?.getAttributeNS(RNS, "embed");
           const src = id && input.media[rels[id]];
-          if (src) out += `<img class="sh" style="${st.join(";")};object-fit:fill" src="${src}">`;
+          if (src) out += `<img class="sh" style="${esc(st.join(";"))};object-fit:fill" src="${src}">`;
           continue;
         }
         if (el.localName === "graphicFrame") {
@@ -398,11 +404,11 @@ export function renderSlides(input: SlideInput): string[] {
             const c = fillOf(tcPr) ?? (ri === 0 ? scheme.accent1 ?? "#4472c4" : ri % 2 ? "#e9ebf5" : "#cfd5ea");
             return `<td style="background:${c};${ri === 0 ? "color:#fff;font-weight:700" : ""}">${text(kid(tc, A, "txBody"), false)}</td>`;
           }).join("")}</tr>`).join("");
-          out += `<div class="sh" style="${st.join(";")}"><table>${rows}</table></div>`;
+          out += `<div class="sh" style="${esc(st.join(";"))}"><table>${rows}</table></div>`;
           continue;
         }
         const isTitle = ["title", "ctrTitle"].includes(ph(el)?.getAttribute("type") ?? "");
-        out += `<div class="sh" style="${st.join(";")}">${text(kid(el, PNS, "txBody"), isTitle)}</div>`;
+        out += `<div class="sh" style="${esc(st.join(";"))}">${text(kid(el, PNS, "txBody"), isTitle)}</div>`;
       }
       return out;
     };
@@ -410,7 +416,7 @@ export function renderSlides(input: SlideInput): string[] {
     const background = bg(slide, s.rels) ?? bg(layout, s.layoutRels) ?? bg(master, s.masterRels) ?? "background:#fff";
     // Master and layout decorations (logos, bars) sit under the slide's own shapes.
     const showMaster = slide.documentElement.getAttribute("showMasterSp") !== "0" && layout.documentElement?.getAttribute("showMasterSp") !== "0";
-    return `<div class="slide" style="${background}">${showMaster ? shapes(tree(master), s.masterRels, true) : ""}${shapes(tree(layout), s.layoutRels, true)}${shapes(tree(slide), s.rels, false)}</div>`;
+    return `<div class="slide" style="${esc(background)}">${showMaster ? shapes(tree(master), s.masterRels, true) : ""}${shapes(tree(layout), s.layoutRels, true)}${shapes(tree(slide), s.rels, false)}</div>`;
   });
 }
 

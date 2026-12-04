@@ -362,11 +362,12 @@ for (const name of engines) {
       const p = await c.newPage();
       await p.goto(base + "/en/compress-pdf");
       const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-      await p.getByRole("button", { name: "Menu" }).tap();
+      // On a phone the menu is the tab bar's More (the header keeps the logo and the coffee cup).
+      await p.locator('nav.app-tabbar:visible [data-tab="settings"]').tap();
       await p.getByRole("dialog").waitFor({ timeout: 5000 });
       await c.close();
       if (over > 0) throw new Error(`${over}px overflow`);
-      return "fits, menu opens";
+      return "fits, the tab bar's More opens";
     });
   }
 
