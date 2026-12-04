@@ -81,7 +81,7 @@ function exifWebp() {
 
 export async function makeFixtures() {
   // Remade when a fixture added later is missing.
-  if (existsSync(f("done.json")) && existsSync(f("adobe-rgb.jpg"))) { exifWebp(); await predictorPdf(); return JSON.parse(readFileSync(f("done.json"), "utf8")); }
+  if (existsSync(f("done.json")) && existsSync(f("adobe-rgb.jpg")) && existsSync(f("subs.srt"))) { exifWebp(); await predictorPdf(); return JSON.parse(readFileSync(f("done.json"), "utf8")); }
   mkdirSync(FX, { recursive: true });
   const made = {};
   const ff = has("ffmpeg");
