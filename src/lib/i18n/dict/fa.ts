@@ -2691,6 +2691,8 @@ const d: { [K in DictKey]?: string } = {
   "goal.toWord": "تبدیل PDF به Word",
   "goal.fill": "پرکردن فرم PDF",
   "goal.exam": "تغییر اندازهٔ عکس برای فرم آزمون",
+  "choice.examPreset.thumb": "نمونهٔ اثر انگشت شست چپ (آزمون‌های بانکی): 240 × 240 پیکسل، 20 تا 50 کیلوبایت",
+  "choice.examPreset.declaration": "نمونهٔ اظهارنامهٔ دست‌نویس (آزمون‌های بانکی): 800 × 400 پیکسل، 50 تا 100 کیلوبایت",
 };
 
 export default d;

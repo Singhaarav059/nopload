@@ -2691,6 +2691,8 @@ const d: { [K in DictKey]?: string } = {
   "goal.toWord": "PDF থেকে Word বানান",
   "goal.fill": "PDF ফর্ম পূরণ করুন",
   "goal.exam": "পরীক্ষার ফর্মের জন্য ছবির মাপ বদলান",
+  "choice.examPreset.thumb": "বাঁ বুড়ো আঙুলের ছাপের উদাহরণ (ব্যাংক পরীক্ষা): 240 x 240 px, 20 থেকে 50 KB",
+  "choice.examPreset.declaration": "হাতে লেখা ঘোষণার উদাহরণ (ব্যাংক পরীক্ষা): 800 x 400 px, 50 থেকে 100 KB",
 };
 
 export default d;

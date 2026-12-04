@@ -2774,6 +2774,8 @@ const en = {
   "goal.toWord": "Turn a PDF into Word",
   "goal.fill": "Fill in a PDF form",
   "goal.exam": "Resize a photo for an exam form",
+  "choice.examPreset.thumb": "Left thumb impression example (bank exams): 240 x 240 px, 20 to 50 KB",
+  "choice.examPreset.declaration": "Handwritten declaration example (bank exams): 800 x 400 px, 50 to 100 KB",
 };
 
 export default en;

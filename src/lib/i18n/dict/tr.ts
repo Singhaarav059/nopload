@@ -2691,6 +2691,8 @@ const d: { [K in DictKey]?: string } = {
   "goal.toWord": "PDF'yi Word'e çevir",
   "goal.fill": "PDF formunu doldur",
   "goal.exam": "Sınav formu için fotoğrafı boyutlandır",
+  "choice.examPreset.thumb": "Sol başparmak izi örneği (banka sınavları): 240 x 240 px, 20 ila 50 KB",
+  "choice.examPreset.declaration": "El yazısı beyan örneği (banka sınavları): 800 x 400 px, 50 ila 100 KB",
 };
 
 export default d;

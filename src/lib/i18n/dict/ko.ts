@@ -2691,6 +2691,8 @@ const d: { [K in DictKey]?: string } = {
   "goal.toWord": "PDF를 Word로 바꾸기",
   "goal.fill": "PDF 양식 작성하기",
   "goal.exam": "시험 원서용 사진 크기 맞추기",
+  "choice.examPreset.thumb": "왼손 엄지 지문 예시(은행 시험): 240 x 240 px, 20~50 KB",
+  "choice.examPreset.declaration": "자필 서약서 예시(은행 시험): 800 x 400 px, 50~100 KB",
 };
 
 export default d;

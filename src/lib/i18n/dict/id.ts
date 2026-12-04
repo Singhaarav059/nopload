@@ -2691,6 +2691,8 @@ const d: { [K in DictKey]?: string } = {
   "goal.toWord": "Ubah PDF ke Word",
   "goal.fill": "Isi formulir PDF",
   "goal.exam": "Ubah ukuran foto untuk formulir ujian",
+  "choice.examPreset.thumb": "Contoh cap jempol kiri (ujian bank): 240 x 240 px, 20 sampai 50 KB",
+  "choice.examPreset.declaration": "Contoh pernyataan tulisan tangan (ujian bank): 800 x 400 px, 50 sampai 100 KB",
 };
 
 export default d;

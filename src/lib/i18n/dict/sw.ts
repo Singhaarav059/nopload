@@ -2691,6 +2691,8 @@ const d: { [K in DictKey]?: string } = {
   "goal.toWord": "Geuza PDF kuwa Word",
   "goal.fill": "Jaza fomu ya PDF",
   "goal.exam": "Badilisha ukubwa wa picha kwa fomu ya mtihani",
+  "choice.examPreset.thumb": "Mfano wa alama ya kidole gumba cha kushoto (mitihani ya benki): 240 x 240 px, KB 20 hadi 50",
+  "choice.examPreset.declaration": "Mfano wa tamko la kuandikwa kwa mkono (mitihani ya benki): 800 x 400 px, KB 50 hadi 100",
 };
 
 export default d;

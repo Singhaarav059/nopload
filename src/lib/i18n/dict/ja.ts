@@ -2691,6 +2691,8 @@ const d: { [K in DictKey]?: string } = {
   "goal.toWord": "PDF を Word にする",
   "goal.fill": "PDF フォームに記入する",
   "goal.exam": "試験の願書用に写真のサイズを変える",
+  "choice.examPreset.thumb": "左手親指の指紋の例（銀行の試験）：240 x 240 px、20〜50 KB",
+  "choice.examPreset.declaration": "手書きの宣誓文の例（銀行の試験）：800 x 400 px、50〜100 KB",
 };
 
 export default d;

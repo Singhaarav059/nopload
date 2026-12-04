@@ -2691,6 +2691,8 @@ const d: { [K in DictKey]?: string } = {
   "goal.toWord": "แปลง PDF เป็น Word",
   "goal.fill": "กรอกแบบฟอร์ม PDF",
   "goal.exam": "ปรับขนาดรูปสำหรับใบสมัครสอบ",
+  "choice.examPreset.thumb": "ตัวอย่างลายนิ้วโป้งซ้าย (สอบธนาคาร): 240 x 240 px, 20 ถึง 50 KB",
+  "choice.examPreset.declaration": "ตัวอย่างคำประกาศเขียนด้วยลายมือ (สอบธนาคาร): 800 x 400 px, 50 ถึง 100 KB",
 };
 
 export default d;

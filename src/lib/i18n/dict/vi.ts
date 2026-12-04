@@ -2691,6 +2691,8 @@ const d: { [K in DictKey]?: string } = {
   "goal.toWord": "Chuyển PDF sang Word",
   "goal.fill": "Điền biểu mẫu PDF",
   "goal.exam": "Đổi kích thước ảnh cho đơn dự thi",
+  "choice.examPreset.thumb": "Ví dụ dấu vân tay cái trái (thi ngân hàng): 240 x 240 px, 20 đến 50 KB",
+  "choice.examPreset.declaration": "Ví dụ bản cam kết viết tay (thi ngân hàng): 800 x 400 px, 50 đến 100 KB",
 };
 
 export default d;

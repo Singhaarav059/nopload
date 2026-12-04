@@ -2691,6 +2691,8 @@ const d: { [K in DictKey]?: string } = {
   "goal.toWord": "تحويل PDF إلى Word",
   "goal.fill": "ملء نموذج PDF",
   "goal.exam": "تغيير حجم صورة لاستمارة امتحان",
+  "choice.examPreset.thumb": "مثال بصمة الإبهام الأيسر (امتحانات البنوك): 240 × 240 بكسل، من 20 إلى 50 كيلوبايت",
+  "choice.examPreset.declaration": "مثال الإقرار المكتوب بخط اليد (امتحانات البنوك): 800 × 400 بكسل، من 50 إلى 100 كيلوبايت",
 };
 
 export default d;

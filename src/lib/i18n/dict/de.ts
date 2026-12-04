@@ -2691,6 +2691,8 @@ const d: { [K in DictKey]?: string } = {
   "goal.toWord": "PDF in Word umwandeln",
   "goal.fill": "PDF-Formular ausfüllen",
   "goal.exam": "Foto für ein Prüfungsformular zuschneiden",
+  "choice.examPreset.thumb": "Beispiel linker Daumenabdruck (Bankprüfungen): 240 x 240 px, 20 bis 50 KB",
+  "choice.examPreset.declaration": "Beispiel handschriftliche Erklärung (Bankprüfungen): 800 x 400 px, 50 bis 100 KB",
 };
 
 export default d;

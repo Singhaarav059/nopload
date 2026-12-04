@@ -219,6 +219,18 @@ await test("exam photo preset: 200x230 px, at most 50 KB", async () => {
   ok(["fits", "padded"].includes(r.note), `note ${r.note}`);
 });
 
+for (const [name, size, fit] of [["thumb", "240x240", "crop"], ["declaration", "800x400", "pad"]]) {
+  await test(`bank-exam ${name} preset: ${size} px inside its KB range`, async () => {
+    const spec = EXAM_PRESETS[name];
+    eq(`${spec.w}x${spec.h}`, size, "preset size");
+    const r = await fitImage(await rgbPixels(1600, 1200), { ...spec, fit, gray: name === "declaration" });
+    const f = jpegFrame(r.bytes);
+    eq(`${f.w}x${f.h}`, size, "output size");
+    ok(r.bytes.length <= spec.maxKb * KB && r.bytes.length >= spec.minKb * KB, `${r.bytes.length} bytes, wanted ${spec.minKb} to ${spec.maxKb} KB`);
+    return `${(r.bytes.length / KB).toFixed(1)} KB, ${r.note}`;
+  });
+}
+
 await test("exam signature preset meets its KB range, padding if it must", async () => {
   const spec = EXAM_PRESETS.signature;
   // A dark scribble on white: very little to encode.

@@ -2691,6 +2691,8 @@ const d: { [K in DictKey]?: string } = {
   "goal.toWord": "把 PDF 轉成 Word",
   "goal.fill": "填寫 PDF 表單",
   "goal.exam": "按考試報名要求調整照片",
+  "choice.examPreset.thumb": "左手拇指印範例（銀行考試）：240 x 240 像素，20 到 50 KB",
+  "choice.examPreset.declaration": "手寫聲明範例（銀行考試）：800 x 400 像素，50 到 100 KB",
 };
 
 export default d;

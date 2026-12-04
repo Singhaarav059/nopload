@@ -2691,6 +2691,8 @@ const d: { [K in DictKey]?: string } = {
   "goal.toWord": "Μετατροπή PDF σε Word",
   "goal.fill": "Συμπλήρωση φόρμας PDF",
   "goal.exam": "Μέγεθος φωτογραφίας για αίτηση εξετάσεων",
+  "choice.examPreset.thumb": "Παράδειγμα αποτυπώματος αριστερού αντίχειρα (τραπεζικές εξετάσεις): 240 x 240 px, 20 έως 50 KB",
+  "choice.examPreset.declaration": "Παράδειγμα χειρόγραφης δήλωσης (τραπεζικές εξετάσεις): 800 x 400 px, 50 έως 100 KB",
 };
 
 export default d;

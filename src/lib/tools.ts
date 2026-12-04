@@ -270,7 +270,7 @@ const ALL: Tool[] = [
     id: "examKit", slug: "exam-photo-resizer", category: "optimize", icon: "SquareUser", mode: "files",
     runtime: "browser", accept: IMAGES, multiple: true, isNew: true,
     options: [
-      { key: "examPreset", type: "select", choices: ["photo", "signature", "passport", "custom"], default: "photo" },
+      { key: "examPreset", type: "select", choices: ["photo", "signature", "thumb", "declaration", "passport", "custom"], default: "photo" },
       { key: "examWidth", type: "number", min: 1, max: 16384, default: 200, when: { key: "examPreset", is: ["custom"] } },
       { key: "examHeight", type: "number", min: 1, max: 16384, default: 230, when: { key: "examPreset", is: ["custom"] } },
       { key: "examMinKb", type: "number", min: 0, max: 100000, default: 10, when: { key: "examPreset", is: ["custom"] } },

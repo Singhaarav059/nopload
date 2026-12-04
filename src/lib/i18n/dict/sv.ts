@@ -2691,6 +2691,8 @@ const d: { [K in DictKey]?: string } = {
   "goal.toWord": "Göra om en PDF till Word",
   "goal.fill": "Fylla i ett PDF-formulär",
   "goal.exam": "Ändra storlek på ett foto för en provanmälan",
+  "choice.examPreset.thumb": "Exempel på vänster tumavtryck (bankprov): 240 x 240 px, 20 till 50 kB",
+  "choice.examPreset.declaration": "Exempel på handskriven försäkran (bankprov): 800 x 400 px, 50 till 100 kB",
 };
 
 export default d;

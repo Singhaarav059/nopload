@@ -2691,6 +2691,8 @@ const d: { [K in DictKey]?: string } = {
   "goal.toWord": "PDFను Wordగా మార్చండి",
   "goal.fill": "PDF ఫారం నింపండి",
   "goal.exam": "పరీక్ష ఫారం కోసం ఫోటో పరిమాణం మార్చండి",
+  "choice.examPreset.thumb": "ఎడమ బొటనవేలి ముద్ర ఉదాహరణ (బ్యాంక్ పరీక్షలు): 240 x 240 px, 20 నుండి 50 KB",
+  "choice.examPreset.declaration": "చేతిరాత ప్రకటన ఉదాహరణ (బ్యాంక్ పరీక్షలు): 800 x 400 px, 50 నుండి 100 KB",
 };
 
 export default d;

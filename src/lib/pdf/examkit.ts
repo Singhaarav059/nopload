@@ -18,6 +18,10 @@ export type ExamSpec = { w: number; h: number; minKb: number; maxKb: number };
 export const EXAM_PRESETS = {
   photo: { w: 200, h: 230, minKb: 20, maxKb: 50 },
   signature: { w: 140, h: 60, minKb: 10, maxKb: 20 },
+  // What bank exams (IBPS, SBI, RBI) have long asked for besides the photo
+  // and signature above, scanned at 200 dpi.
+  thumb: { w: 240, h: 240, minKb: 20, maxKb: 50 },
+  declaration: { w: 800, h: 400, minKb: 50, maxKb: 100 },
   // 35 x 45 mm at 300 dpi, the common passport-photo shape.
   passport: { w: 413, h: 531, minKb: 20, maxKb: 100 },
 } satisfies Record<string, ExamSpec>;

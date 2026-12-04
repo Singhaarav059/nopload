@@ -2691,6 +2691,8 @@ const d: { [K in DictKey]?: string } = {
   "goal.toWord": "PDF-ஐ Word ஆக்கு",
   "goal.fill": "PDF படிவத்தை நிரப்பு",
   "goal.exam": "தேர்வுப் படிவத்துக்குப் புகைப்பட அளவை மாற்று",
+  "choice.examPreset.thumb": "இடது கட்டைவிரல் ரேகை உதாரணம் (வங்கித் தேர்வுகள்): 240 x 240 px, 20 முதல் 50 KB",
+  "choice.examPreset.declaration": "கையால் எழுதிய உறுதிமொழி உதாரணம் (வங்கித் தேர்வுகள்): 800 x 400 px, 50 முதல் 100 KB",
 };
 
 export default d;

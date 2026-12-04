@@ -2691,6 +2691,8 @@ const d: { [K in DictKey]?: string } = {
   "goal.toWord": "PDF کو Word میں بدلیں",
   "goal.fill": "PDF فارم پُر کریں",
   "goal.exam": "امتحانی فارم کے لیے تصویر کا سائز بدلیں",
+  "choice.examPreset.thumb": "بائیں انگوٹھے کے نشان کی مثال (بینک امتحانات): 240 x 240 px، 20 سے 50 KB",
+  "choice.examPreset.declaration": "ہاتھ سے لکھے اقرار نامے کی مثال (بینک امتحانات): 800 x 400 px، 50 سے 100 KB",
 };
 
 export default d;
