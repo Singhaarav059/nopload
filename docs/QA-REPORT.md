@@ -31,7 +31,7 @@ Verdicts: **works**, **works with issues** (works, with an open issue in section
 | Protect, unlock, sanitize, attachments, PAdES verify, compare | Passwords and permissions; signatures valid, tampered and unsigned; compare text and pixels | Correct verdicts; compare highlights the changes | works | pdf-deep; `test:protect`, `test:pades`, `test:compare`, e2e `pades`, `compare` |
 | Chaining, recipes, batch, cancel, resume | "Continue with" across tools; saved recipes; many files; cancel mid-job; reopening a session | Output carries over; cancel stops work (CPU drops); session restores | works | pdf-deep chaining; `test:recipe`, `test:batch`, e2e `workflows`, `cancel`, `session` |
 
-### Kit (596 tools)
+### Kit (625 tools)
 
 | Feature | What was tested | Behaviour | Verdict | Evidence |
 |---|---|---|---|---|
@@ -39,7 +39,7 @@ Verdicts: **works**, **works with issues** (works, with an open issue in section
 | Known answers | 300+ hand-checked answers (calculators, converters, formatters, PDFs, images, media) | Right answers | works | kit-direct `--oracles` (Chromium, WebKit) |
 | Every kit page through the UI | Load, run, result, no console errors, no network egress | All run | works | kit-ui (Chromium, WebKit) |
 | Custom screens (QR, camera, recorder, photo editor, CSV studio, HTTP client, timers, keyboard tester…) | Real interaction with a fake camera and microphone; QR and shop barcodes from photos | Work in Chromium; WebKit lacks a fake camera and video MediaRecorder | works with issues (WebKit media untestable here) | kit-custom |
-| Kit languages | — | English only | works with issues | section 5, gap 4 |
+| Kit languages | Names, descriptions, options and help in 32 languages (merged from `combined`) on the home index, search and the desk; the server build's kit pages in each language | Translated; the static build keeps kit pages at `/en/…` | works with issues | open #3 |
 
 ### Drop anything, favourites, search
 
@@ -57,6 +57,7 @@ Verdicts: **works**, **works with issues** (works, with an open issue in section
 | Contact page | Static build (mail app) and server build (API, validation) | Works in both | works | site, site-server, `test:server-routes` |
 | PWA, share target, offline | Manifest, file handlers, share target; offline after one visit | Installs; every tool works offline after one visit; a page never opened falls back to home, by design | works | site, site-server, e2e `share`, `offline`, `sw` |
 | Privacy chip, CSP | 0 bytes sent after a tool run; CSP blocks inline and foreign scripts | Holds | works | site, e2e `csp`, `isolation` |
+| Phone tab bar (Home, Tools, Search, Workflows, More) | Pixel in Chromium, iPhone in WebKit: tab sizes, the lit label in 32 languages at 320 px, the Tools sheet (modal; closes with its button and Escape), Search to a tool, More's theme, the action button and footer clear of the bar, two tiles a row, a kit tool, right to left | Works; labels fit after the fix | works | phone |
 | Accessibility | axe WCAG 2.1 AA in light and dark; keyboard only; screen-reader names | 0 violations | works | site, e2e `a11y` |
 | 375 px layouts, dark mode | Every language's home and tool page; kit pages | No sideways scroll; dark everywhere | works | site |
 | Performance | First load bytes and timings | Within budget | works | site |
@@ -129,6 +130,7 @@ Each fix has a regression test, named in the Evidence column.
 
 | Severity | Fix | Where | Evidence |
 |---|---|---|---|
+| minor | On phones, the tab bar's chosen tab cut its name off in many languages: Polish "Strona główna", Russian and Bulgarian "Инструменты", Spanish "Herramientas", Portuguese, Malay and Arabic Home. The other tabs now give way, down to 44 px each, so the name fits whole even at 320 px. | `src/app/app.css` (the tab bar, phones) | phone "every language's lit tab label fits at 320 px" (Chromium, WebKit) |
 | minor | 32 kit pages had search descriptions of 161–223 characters, cut off in results: the tool's line plus "Runs in your browser; nothing is uploaded." Their lines grew in the options audit (`/en/image-resizer` 208, `/en/ai-background-remover` 222). The promise now goes when it doesn't fit, and a line still over 160 is cut at a word. | `src/app/[lang]/[slug]/page.tsx` kitSnippet | site "SEO": `/en/image-resizer` within 160; every kit description is at most 159 characters |
 | major | Server build: an address with no page (`/en/no-such-tool`, `/de/nope`) answered 200 the first time anyone asked for it, a soft 404 that search engines may index. Partial Prefetching streams the route's fallback shell before the page can call `notFound()`, and the status is sent with the first chunk. Only the cached repeat got a 404. Kit pages also rendered under every language on the server (`/de/json-formatter`), though they live under /en only, as in the static build. A path deeper than a tool page (`/de/pdf-zusammenfuegen/x/y`) showed Next's bare English 404. The proxy now sends any address with no page, deep ones included, to a prerendered `/{lang}/404`, which answers 404 at once with the localized page, in the right language and direction, marked noindex. |  `src/proxy.server.ts`, `src/lib/pages.ts` (pageOf and hasPage, shared with `src/app/[lang]/[slug]/page.tsx`), `src/app/[lang]/404/page.server.tsx` | `test:server-routes` "an address with no page answers 404 the first time"; site-server "404 pages per language" |
 | major | Homepage search matched the whole query as one phrase: "pdf merge", "combine pdf", "shrink pdf" and "reduce pdf size" found nothing. In the kit, "shrink image" and "mp3 cut" found nothing. Both searches now match every word in any order, with English synonyms, plurals and filler words handled. | `src/lib/kit/search.ts`, `src/components/ToolGrid.tsx:44`, `src/components/kit/KitSearch.tsx` | `node tests/qa/kit-search.mjs` |
@@ -156,7 +158,7 @@ Each fix has a regression test, named in the Evidence column.
 | minor | Offline in Safari (WebKit), every link prefetch on a page (`/en?_rsc=…`, `/en/workflows?_rsc=…`) threw an uncaught page error, "Response served by service worker is an error": the service worker answered a prefetch it had no copy of with `Response.error()`. It answers with a plain 503 now, which the app falls back from. Server build; the static build's prefetches don't go through that branch. | `public/sw.js` (fetch handler, offline fallback) | site-server "offline" in WebKit: no page errors (3 runs) |
 | test | kit-custom after the merge: the countdown timer opens counting to a date, so the 1-minute check picks the Timer tab first; Encrypt and Decrypt Text have password fields, "Password again" and Encrypt/Decrypt buttons; Encrypt File's button is "Process file" and text boxes can open a file (a second file input). | `tests/qa/kit-custom.mjs` | kit-custom 8/8 on those checks in both browsers |
 | test | pdf-deep's chaining check looked for "Compress PDF" anywhere in `main`, found the sidebar's link first and opened Compress with no file. It looks in the tool's own column now. Also the axe helper waits for the install banner's fade, which can start after its first look, so contrast isn't measured mid-fade. | `tests/qa/pdf-deep.mjs`, `tests/qa/site.mjs` | pdf-deep "chaining" in both browsers; site axe (dark) |
-| major | The sitemap left out all 597 kit pages and the contact page. | `src/lib/seo.ts`, `src/app/sitemap.xml/*` | site "sitemap and robots", `test:seo` |
+| major | The sitemap left out all the kit pages (597 then) and the contact page. | `src/lib/seo.ts`, `src/app/sitemap.xml/*` | site "sitemap and robots", `test:seo` |
 | minor | The logo and language button had unclear accessible names. The English kit section on non-English homepages had no `lang="en"`. Kit result textarea and table had no label. The search box had low contrast. | `Header.tsx`, `Footer.tsx`, `KitWorkspace.tsx`, `KitSearch.tsx`, `src/app/[lang]/page.tsx` | site axe and keyboard checks |
 | minor | Kit pages had no OG image or Twitter card. Family pages had 40–50 character descriptions. The contact page had no description. | `src/app/[lang]/[slug]/page.tsx`, `contact/page.tsx` | site "SEO: titles, descriptions, canonicals, hreflang", `test:seo` |
 
@@ -168,7 +170,7 @@ Nothing open is a blocker or major. These are what's left, with why each stays o
 |---|---|---|---|---|---|---|
 | 1 | minor | Code 128, Data Matrix and other non-shop barcodes need `BarcodeDetector` | Scan a Code 128 label in Firefox or Safari | Read | The screen says this browser reads QR and shop barcodes only, and names the browsers that read the rest | `src/components/kit/custom/QrScanner.tsx:128` |
 | 2 | cosmetic | Two translated search titles are over 70 characters on their own: Tamil Exam kit (77) and Telugu PDF Attachments (77) | Open `/ta` Exam kit or `/te` Attachments and read the `<title>` | Under 70 | Search results cut the end off (the pages already drop " · Nopload") | `src/lib/i18n/dict/ta.ts`, `te.ts` (`tool.examKit.title`, `tool.attachments.title`); needs a native speaker |
-| 3 | cosmetic | The kit's 597 tools are in English, under /en only | From `/de`, open a kit tool from the desk or the directory | German | The English page at `/en/…`, its links marked `lang="en"` so screen readers read them right | `src/lib/kit/*` |
+| 3 | cosmetic | In the static build, the 625 kit pages are English, under /en only (their names and descriptions on the home index and in search are translated; the server build serves each language) | From `/de` on the static site, open a kit tool | German | The English page at `/en/…`, its links marked `lang="en"` | `src/components/kit/KitPages.tsx` kitLang |
 
 **Untestable here, and why**
 
@@ -192,8 +194,8 @@ Ranked within each feature, most useful first.
 - Compare: add an "only changed pages" export, to match iLovePDF's compare.
 - Recipes: ship 3–5 ready-made recipes, such as "Scan to searchable PDF/A", "Job application bundle" and "Email-ready (under 5 MB)". They would show off chaining, and PDF24 has a similar feature.
 
-**Kit (596 tools)**
-- Translate the kit's tool names, descriptions and option labels. It is the biggest remaining difference from the PDF side (gap 4). Each tool has short strings, so they could go through the existing dictionary pipeline.
+**Kit (625 tools)**
+- Static build: give kit pages their language too (`/de/<kit-slug>`), as the server build does; the strings are already translated (open #3). Each tool has short strings, so they could go through the existing dictionary pipeline.
 - Show each tool's known-answer example (the oracle inputs in `tests/qa/kit-oracles.mjs`) as a "Try an example" button. Users get a working demo, and the tests stay tied to the UI.
 - Image tools: keep the original format and metadata choice visible ("Keep EXIF", "Keep ICC") on every converter, not only EXIF remover.
 - PNG "Squeeze" level 6 takes about 30 s on a 1080p picture for under 1% more saving than level 2 (5 s), with no progress shown. Show progress or a time estimate, or label level 6 "slow, tiny gain".
@@ -218,7 +220,7 @@ Checked on 2026-12-03 against each competitor's own website. The family-by-famil
 
 | | AllKit | Jellykit | iLovePDF | Smallpdf | PDF24 | Stirling-PDF | TinyWow |
 |---|---|---|---|---|---|---|---|
-| Tools | 53 PDF + 596 kit | 546 (61 PDF) | about 33 | 30–40 | about 125 | 50–100 | 200+ |
+| Tools | 53 PDF + 625 kit | 546 (61 PDF) | about 33 | 30–40 | about 125 | 50–100 | 200+ |
 | Where files go | Stay in the browser | Stay in the browser | Uploaded | Uploaded | Uploaded (Creator app is local) | Your own server or their cloud | Uploaded |
 | Free limits | None besides the device | None stated | Caps on file size and file count | Daily task limit | None (ads) | Credits for automation | Ads and CAPTCHAs |
 | UI languages | 32, with RTL | English | 26 | 24 | 43 | 40+ | Unverified |
@@ -254,7 +256,7 @@ Checked on 2026-12-03 against each competitor's own website. The family-by-famil
 1. **No "request a signature".** iLovePDF and Smallpdf let you send a document for others to sign.
 2. **No API, CLI or automation integrations.** Stirling has REST and MCP; iLovePDF has iLoveAPI and Zapier.
 3. **No app-store or desktop presence.** iLovePDF, Smallpdf, PDF24 and Stirling all have native apps.
-4. **The kit is English only.** The PDF side has 32 languages, but the 596 kit tools don't.
+4. **Kit pages are English in the static build.** Their strings are in 32 languages now (home, search, the desk, and the server build's pages); the static site's kit pages are still `/en` only.
 5. **Fewer UI languages than PDF24 (43) and Stirling (40+).**
 6. **No ready-made recipe bundles.** PDF24 has packs such as a job-application bundle.
 7. **Memory limits are not published.** Competitors state their size caps. AllKit depends on the device and gives no warning before a very large job.
@@ -296,6 +298,7 @@ node tests/qa/run.mjs
 | `tests/qa/kit-ui.mjs` | Every kit page through the UI: load, run, result, no errors, no network egress. |
 | `tests/qa/kit-custom.mjs` | The custom kit screens (QR, camera, recorder, photo editor, CSV studio, HTTP client, timers…), Drop anything, favourites and search. Uses a fake camera and microphone. |
 | `tests/qa/site.mjs` | 32 languages and RTL, the language redirect, the contact page, the PWA manifest and share target, offline, the privacy chip, CSP, axe WCAG 2.1 AA, keyboard use, 375 px layouts, dark mode, performance, SEO and the sitemap. `BASE_URL=http://localhost:3300` runs it against the server build. |
+| `tests/qa/phone.mjs` | The website on a phone (Pixel in Chromium, iPhone in WebKit): the tab bar, its labels in 32 languages at 320 px, the Tools and More sheets, Search, two tiles a row, and nothing hidden under the bar. |
 | `tests/qa/pdf-deep.mjs` | The main PDF tools: every option in each options panel, odd inputs (locked, truncated, not a PDF, zero pages, rotated…) and chaining. |
 | `tests/qa/existing.mjs` | The repository's own node and browser suites, one after another. |
 | `tests/qa/summarize.mjs` | Writes [qa/RESULTS.md](qa/RESULTS.md) from `tests/qa/.results/`. |
