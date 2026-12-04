@@ -518,7 +518,18 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
   });
 
   // ---------- presenting ----------
-  const presentAt = (i: number) => { finishEdit(); setBlack(false); setPresent(i); };
+  // Full screen is asked for in the click itself: Safari refuses it a moment later (from the
+  // effect, after the show is drawn), and older Safari knows only the webkit names.
+  type FsDoc = Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void };
+  type FsEl = HTMLElement & { webkitRequestFullscreen?: () => void };
+  const fsNow = () => document.fullscreenElement ?? (document as FsDoc).webkitFullscreenElement ?? null;
+  const backTo = useRef<HTMLElement | null>(null);
+  const presentAt = (i: number) => {
+    finishEdit(); setBlack(false); setPresent(i);
+    backTo.current = document.activeElement as HTMLElement | null;
+    const root = document.documentElement as FsEl;
+    try { if (root.requestFullscreen) root.requestFullscreen().catch(() => {}); else root.webkitRequestFullscreen?.(); } catch { /* not allowed: the show fills the window */ }
+  };
   useEffect(() => {
     if (present === null) return;
     const el = show.current;
@@ -526,11 +537,17 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
     const fit = () => setScreen({ w: innerWidth, h: innerHeight });
     fit();
     addEventListener("resize", fit);
-    let wasFull = false;
-    const onFs = () => { if (document.fullscreenElement) wasFull = true; else if (wasFull) setPresent(null); };
+    let wasFull = !!fsNow();
+    const onFs = () => { if (fsNow()) wasFull = true; else if (wasFull) setPresent(null); };
     document.addEventListener("fullscreenchange", onFs);
-    el?.requestFullscreen?.().catch(() => {});
-    return () => { removeEventListener("resize", fit); document.removeEventListener("fullscreenchange", onFs); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); };
+    document.addEventListener("webkitfullscreenchange", onFs);
+    const back = backTo.current, slideEl = stage.current;
+    return () => {
+      removeEventListener("resize", fit); document.removeEventListener("fullscreenchange", onFs); document.removeEventListener("webkitfullscreenchange", onFs);
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); else if ((document as FsDoc).webkitFullscreenElement) (document as FsDoc).webkitExitFullscreen?.();
+      // Back to where the show was started from (the Present button, or the slide).
+      if (back?.isConnected) back.focus({ preventScroll: true }); else slideEl?.focus({ preventScroll: true });
+    };
   }, [present === null]); // eslint-disable-line react-hooks/exhaustive-deps
   const step = (by: number) => setPresent((p) => (p === null ? p : Math.max(0, Math.min(deck.slides.length - 1, p + by))));
   const onShowKey = (e: React.KeyboardEvent) => {

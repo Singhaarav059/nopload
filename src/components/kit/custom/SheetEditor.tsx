@@ -109,6 +109,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   const drag = useRef<null | { kind: "sel" | "fill" | "col" | "row" | "point"; start: number; size: number; i: number; ref?: { from: number; c: number; r: number } }>(null);
   const clip = useRef<{ text: string; c: number; r: number; cells: (Cell | undefined)[][] } | null>(null);
   const [fillTo, setFillTo] = useState<Sel | null>(null);
+  const fillRef = useRef<typeof fillTo>(null);
   const opening = useRef(0);
   // The sheet whose cell is being typed in (a formula can point at cells on other sheets).
   const [editSi, setEditSi] = useState(0);
@@ -342,8 +343,10 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
     else if (d.kind === "fill") {
       // Down or across, whichever the pointer has gone further.
       const down = Math.max(0, p.r - b.r2) - Math.max(0, b.r1 - p.r), across = Math.max(0, p.c - b.c2) - Math.max(0, b.c1 - p.c);
-      if (Math.abs(down) >= Math.abs(across)) setFillTo(down > 0 ? { c: b.c1, r: b.r1, c2: b.c2, r2: p.r } : down < 0 ? { c: b.c1, r: p.r, c2: b.c2, r2: b.r2 } : null);
-      else setFillTo(across > 0 ? { c: b.c1, r: b.r1, c2: p.c, r2: b.r2 } : { c: p.c, r: b.r1, c2: b.c2, r2: b.r2 });
+      const to = Math.abs(down) >= Math.abs(across)
+        ? (down > 0 ? { c: b.c1, r: b.r1, c2: b.c2, r2: p.r } : down < 0 ? { c: b.c1, r: p.r, c2: b.c2, r2: b.r2 } : null)
+        : (across > 0 ? { c: b.c1, r: b.r1, c2: p.c, r2: b.r2 } : { c: p.c, r: b.r1, c2: b.c2, r2: b.r2 });
+      fillRef.current = to; setFillTo(to);
     } else if (d.kind === "point" && d.ref && edit) {
       const a = sheetPrefix() + addr(d.ref.c, d.ref.r), z = addr(p.c, p.r), now = a + (p.c !== d.ref.c || p.r !== d.ref.r ? `:${z}` : "");
       const cur = edit.text.slice(d.ref.from).match(/^[^,)+\-*/^&<>=;]*/)?.[0] ?? "";
@@ -355,7 +358,8 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
     drag.current = null;
     if (!d) return;
     if (d.kind === "col" || d.kind === "row") { hist.push(book); persist(book, name); }
-    if (d.kind === "fill" && fillTo) { fill(box(fillTo), null); setFillTo(null); }
+    // From the ref: a button let go right after the last move comes before that move's render.
+    if (d.kind === "fill") { const to = fillRef.current; fillRef.current = null; setFillTo(null); if (to) fill(box(to), null); }
   };
   const sheetPrefix = () => (edit && si !== editSi ? q(book.sheets[si].name) + "!" : "");
   const q = (s: string) => (/^[A-Za-z_][\w.]*$/.test(s) ? s : `'${s.replace(/'/g, "''")}'`);
