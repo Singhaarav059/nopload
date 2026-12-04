@@ -180,8 +180,9 @@ export function Tray({ tool, files, setFiles, status = {}, onRetry }: { tool: Ki
     >
       <div className="flex flex-wrap items-center gap-2">
         <label className="btn btn-primary cursor-pointer">
+          {/* A ZIP is unpacked, so the picker offers ZIPs beside the tool's own types. A tool that takes any file sets no filter at all: ".zip" alone would offer nothing else. */}
           <FileUp size={16} /> {files.length && many ? "Add files" : files.length ? "Choose another" : many ? "Choose files" : "Choose a file"}
-          <input type="file" className="sr-only" multiple={many} accept={many && !takesZip ? `${tool.accept ?? ""}${tool.accept ? "," : ""}.zip` : tool.accept} onChange={(e) => { void add(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
+          <input type="file" className="sr-only" multiple={many} accept={tool.accept && many && !takesZip ? `${tool.accept},.zip` : tool.accept} onChange={(e) => { void add(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
         </label>
         {many && (
           <label className="btn cursor-pointer">

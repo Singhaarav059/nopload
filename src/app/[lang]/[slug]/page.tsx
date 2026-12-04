@@ -34,6 +34,16 @@ export function generateStaticParams() {
   return [...LOCALE_CODES.flatMap((lang) => slugs.map((slug) => ({ lang, slug: localSlug(slug, lang) }))), ...kit];
 }
 
+// A kit tool's search snippet: its line and the promise, within the 160
+// characters search results show. A long line goes without the promise, and
+// one still too long is cut at a word.
+function kitSnippet(desc: string) {
+  const full = `${desc}. Runs in your browser; nothing is uploaded.`;
+  if (full.length <= 160) return full;
+  if (desc.length < 160) return `${desc}.`;
+  return `${desc.slice(0, 159).replace(/[\s,;:.]+\S*$/, "")}…`;
+}
+
 function infoTitle(slug: Info, t: Dict) {
   if (slug === "privacy" || slug === "terms" || slug === "cookies") return LEGAL[slug].title;
   const key = { features: "feat.title", faq: "faq.title", security: "sec.title", about: "about.title", guide: "guide.title", licenses: "lic.title" }[slug] as DictKey;
@@ -58,7 +68,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/[slug]">):
   if (!tool && (kit || family)) {
     const title = kit ? `${kit.name}: free, private, no upload` : `${family!.name} tools: free, in your browser`;
     // A family's blurb alone is too short for a search snippet; the count and the promise fill it out.
-    const description = kit ? `${kit.desc}. Runs in your browser; nothing is uploaded.` : `${family!.blurb} ${kitOf(family!.id).length} free tools that run in your browser; nothing is uploaded.`;
+    const description = kit ? kitSnippet(kit.desc) : `${family!.blurb} ${kitOf(family!.id).length} free tools that run in your browser; nothing is uploaded.`;
     const images = [{ url: "/og/home.png", ...OG_SIZE }];
     return { title, description, alternates: { canonical: `/en/${en}` }, openGraph: { title, description, url: `/en/${en}`, images }, twitter: { card: "summary_large_image", title, description, images } };
   }

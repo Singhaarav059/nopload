@@ -103,6 +103,9 @@ for (const engine of engines()) {
       await page.goto(base + "/en/" + slug);
       await hydrated(page, slug);
       const s = scope(page, slug);
+      // The countdown page opens counting to a date; the timer is its other mode.
+      const mode = s.getByRole("tab", { name: "Timer", exact: true });
+      if (await mode.count()) await mode.click();
       await s.getByRole("button", { name: "1 min", exact: true }).click();
       await s.getByRole("button", { name: "Start" }).click();
       await page.clock.runFor(30000);
@@ -458,7 +461,8 @@ for (const engine of engines()) {
     await page.goto(base + "/en/pdf-slideshow");
     await hydrated(page, "pdf-slideshow");
     const s = scope(page, "pdf-slideshow");
-    await s.locator("input[type=file]").setInputFiles(join(FX, "two.pdf"));
+    // The tool's own file input (a text box's "open a file" has one too).
+    await s.locator("input[type=file]").first().setInputFiles(join(FX, "two.pdf"));
     await s.getByRole("button", { name: "Present from the start" }).click({ timeout: 20000 });
     await page.getByLabel("Next page").click();
     const p2 = await page.locator("body").innerText();
@@ -560,9 +564,10 @@ for (const engine of engines()) {
     await hydrated(page, "encrypt-text");
     let s = scope(page, "encrypt-text");
     await s.locator("textarea").first().fill("Ünïcødé secret 😀 مرحبا");
-    await s.locator("input[type=text], input:not([type])").first().fill("correct horse");
-    const run = s.getByRole("button", { name: /Run/ });
-    if (await run.count()) await run.click();
+    // Password and "Password again" (password fields since the options audit).
+    for (const f of await s.locator("input[type=password], input[type=text], input:not([type])").all()) if (await f.isVisible()) await f.fill("correct horse");
+    const run = s.getByRole("button", { name: /^(Run|Encrypt)/ });
+    if (await run.count()) await run.first().click();
     const out = s.locator("section textarea");
     await out.waitFor({ timeout: 15000 });
     const cipher = await out.inputValue();
@@ -571,14 +576,14 @@ for (const engine of engines()) {
     await hydrated(page, "decrypt-text");
     s = scope(page, "decrypt-text");
     await s.locator("textarea").first().fill(cipher);
-    await s.locator("input[type=text], input:not([type])").first().fill("correct horse");
-    if (await s.getByRole("button", { name: /Run/ }).count()) await s.getByRole("button", { name: /Run/ }).click();
+    await s.locator("input[type=password], input[type=text], input:not([type])").first().fill("correct horse");
+    if (await s.getByRole("button", { name: /^(Run|Decrypt)/ }).count()) await s.getByRole("button", { name: /^(Run|Decrypt)/ }).first().click();
     await page.waitForTimeout(2500);
     const plain = await s.locator("section").innerText().then(async (x) => x + (await s.locator("section textarea").inputValue().catch(() => "")));
     must(plain.includes("Ünïcødé secret 😀 مرحبا"), `decrypted: ${plain.slice(0, 80)}`);
     // Wrong password is refused with a message.
-    await s.locator("input[type=text], input:not([type])").first().fill("wrong");
-    if (await s.getByRole("button", { name: /Run/ }).count()) await s.getByRole("button", { name: /Run/ }).click();
+    await s.locator("input[type=password], input[type=text], input:not([type])").first().fill("wrong");
+    if (await s.getByRole("button", { name: /^(Run|Decrypt)/ }).count()) await s.getByRole("button", { name: /^(Run|Decrypt)/ }).first().click();
     await page.waitForTimeout(2500);
     const bad = await s.locator("section").innerText();
     must(!bad.includes("Ünïcødé secret"), "wrong password decrypted");
@@ -589,17 +594,23 @@ for (const engine of engines()) {
     await page.goto(base + "/en/encrypt-file");
     await hydrated(page, "encrypt-file");
     let s = scope(page, "encrypt-file");
-    await s.locator("input[type=file]").setInputFiles(join(FX, "two.pdf"));
+    // The tool takes any file: its picker must not be limited to ZIPs (it was ".zip" alone).
+    const filter = await s.locator("[data-tray] input[type=file]").first().getAttribute("accept");
+    must(!filter, `the file picker only offers ${filter}`);
+    // The tool's own file input (a text box's "open a file" has one too).
+    await s.locator("input[type=file]").first().setInputFiles(join(FX, "two.pdf"));
     await s.locator("input[type=text], input[type=password], input:not([type])").first().fill("pw-123");
-    if (await s.getByRole("button", { name: /Run/ }).count()) await s.getByRole("button", { name: /Run/ }).click();
+    const go = s.getByRole("button", { name: /^(Run|Process|Encrypt)/ });
+    if (await go.count()) await go.first().click();
     const enc = await dl(page, () => s.getByRole("button", { name: /Download/ }).first().click(), dir);
     must(enc.endsWith(".nopload"), `saved as ${enc}`);
     await page.goto(base + "/en/decrypt-file");
     await hydrated(page, "decrypt-file");
     s = scope(page, "decrypt-file");
-    await s.locator("input[type=file]").setInputFiles(enc);
+    await s.locator("input[type=file]").first().setInputFiles(enc);
     await s.locator("input[type=text], input[type=password], input:not([type])").first().fill("pw-123");
-    if (await s.getByRole("button", { name: /Run/ }).count()) await s.getByRole("button", { name: /Run/ }).click();
+    const back = s.getByRole("button", { name: /^(Run|Process|Decrypt)/ });
+    if (await back.count()) await back.first().click();
     const dec = await dl(page, () => s.getByRole("button", { name: /Download/ }).first().click(), dir);
     must(readFileSync(dec).equals(readFileSync(join(FX, "two.pdf"))), "decrypted bytes differ");
     return `${dec.split("/").pop()} identical to the original`;
