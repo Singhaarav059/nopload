@@ -21,8 +21,10 @@ export type KitPart = "meta" | "opts";
 export type KitStrings = Record<string, string>;
 type Meta = { slug: string; family: KitTool["family"]; name: string; desc: string; featured?: boolean; keywords?: string };
 
-// Wording a translation must cover: a word, not just format names, codes or numbers ("PNG", "WebP", "1080p", "UTF-8").
-export const hasWords = (s: string) => /(^|[^\p{L}])\p{Lu}?\p{Ll}{2,}(?![\p{L}])/u.test(s);
+// Wording a translation must cover: a word, not just format names, codes or numbers ("PNG", "WebP", "1080p", "UTF-8"),
+// and not a time zone ID ("America/New York"), which is a name the reader looks for as written.
+const ZONE = /^(Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific|Etc)\//;
+export const hasWords = (s: string) => !ZONE.test(s) && /(^|[^\p{L}])\p{Lu}?\p{Ll}{2,}(?![\p{L}])/u.test(s);
 
 // The page and guide wording, in English; translations sit under "@<key>" in each meta file.
 export const KIT_UI = {

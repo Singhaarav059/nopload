@@ -33,7 +33,7 @@ export function catalogue(part) {
   return m;
 }
 // The English a key stands for ("@x" is page wording).
-const english = (k) => (k.startsWith("@") ? KIT_UI[k.slice(1)] : k);
+const english = (k) => (k.startsWith("@") && k.slice(1) in KIT_UI ? KIT_UI[k.slice(1)] : k);
 
 const file = (lang, part) => join(DIR, `${lang}.${part}.json`);
 const load = (lang, part) => (existsSync(file(lang, part)) ? JSON.parse(readFileSync(file(lang, part), "utf8")) : {});
