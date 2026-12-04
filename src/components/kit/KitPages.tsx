@@ -13,6 +13,7 @@ import { STATIC } from "@/lib/mode";
 import { toolJsonLd } from "@/lib/seo";
 import { Glyph } from "@/components/Glyph";
 import { Underline } from "@/components/Doodles";
+import { ToolStrip, around } from "@/components/tools/ToolStrip";
 import { FAMILY_COLOUR } from "@/lib/palette";
 
 export function FamilyIcon({ id, size = 40 }: { id: FamilyId; size?: number }) {
@@ -33,6 +34,8 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
   const tool = localizeTool(en, s);
   const fam = localizeFamily(familyOf(tool.family), meta);
   const related = kitOf(tool.family).filter((x) => x.slug !== tool.slug).slice(0, 12).map((x) => localizeMeta(kitMeta(x), meta));
+  const siblings = kitOf(tool.family);
+  const near = around(siblings, siblings.findIndex((x) => x.slug === tool.slug)).map((x) => localizeMeta(kitMeta(x), meta));
   const guide = kitGuide(tool, meta, lang);
   const ui = (k: Parameters<typeof kui>[1], v?: Record<string, string | number>) => kui(meta, k, v, lang);
   return (
@@ -54,6 +57,12 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
           </div>
           </div>
         </header>
+
+        <ToolStrip
+          label={fam.name}
+          items={near.map((r) => ({ key: r.slug, href: kitHref(r.slug, lang), name: r.name, glyph: { name: r.name, family: r.family, slug: r.slug } }))}
+          all={{ href: kitHref(fam.slug, lang), label: ui("page.all", { n: siblings.length, family: famWord(fam.name, lang) }) }}
+        />
 
         <div className="tp-work">
           <KitWorkspace slug={tool.slug} family={tool.family} strings={toolStrings(en, meta, opts)} />

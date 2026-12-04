@@ -21,6 +21,7 @@ import { Still } from "@/components/Still";
 import { Glyph } from "@/components/Glyph";
 import { Underline } from "@/components/Doodles";
 import { CATEGORY_COLOUR } from "@/lib/palette";
+import { ToolStrip, around } from "@/components/tools/ToolStrip";
 
 export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Locale }) {
   const k = (s: string) => t[s as DictKey];
@@ -33,6 +34,9 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
   const famIndex = CATEGORIES.findIndex((x) => x.id === tool.category);
   const nextFamily = CATEGORIES[(famIndex + 1) % CATEGORIES.length].id;
   const steps = c.steps.length ? c.steps : [k(descKey(tool))];
+  // The strip under the title: this group in rank order, the tools either side of this one.
+  const group = byRank(TOOLS.filter((x) => x.category === tool.category));
+  const near = around(group, group.findIndex((x) => x.id === tool.id));
 
   return (
     <div data-cat={tool.category} className="tp tp-solo" style={{ "--fam": CATEGORY_COLOUR[tool.category] } as React.CSSProperties}>
@@ -73,6 +77,12 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
           </div>
         </div>
       </header>
+
+      <ToolStrip
+        label={k(`cat.${tool.category}`)}
+        items={near.map((r) => ({ key: r.id, href: pageUrl(lang, `/${r.slug}`), name: k(`tool.${r.id}.name`), glyph: { id: r.id, category: r.category } }))}
+        all={{ href: `/${lang}#family-${tool.category}`, label: k(`cat.${tool.category}`) }}
+      />
 
       <div className="tp-work">
         <Workspace toolId={tool.id} />

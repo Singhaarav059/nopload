@@ -85,6 +85,28 @@
 .tp-egress dt { font-weight: 650; color: var(--ink); }
 .tp-egress dd { margin: 0; color: var(--ink-2); text-wrap: pretty; }
 .tp-work { margin-top: 28px; }
+
+/* The tool's neighbours under its title (components/tools/ToolStrip.tsx), only
+   where the sidebar isn't: one swipe to the next tool. */
+.tp-strip { display: none; }
+@media (max-width: 1099px) {
+  .tp-strip { display: block; margin-top: 4px; }
+  .tp-strip + .tp-work { margin-top: 18px; }
+  .tp-strip ul {
+    display: flex; gap: 6px; margin: 0; padding: 2px 0 6px; list-style: none;
+    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none;
+  }
+  .tp-strip ul::-webkit-scrollbar { display: none; }
+  .tp-strip li { flex: none; scroll-snap-align: start; }
+  .tp-strip-tool {
+    display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 6px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    font-size: 13.5px; font-weight: 600; white-space: nowrap; text-decoration: none;
+  }
+  .tp-strip-tool:active { scale: 0.96; }
+  .tp-strip-still { width: 32px; height: 32px; }
+  .tp-strip-all { padding-inline-start: 14px; color: var(--muted); }
+}
 .tp-more { display: grid; gap: clamp(44px, 6vw, 64px); margin-top: clamp(48px, 7vw, 72px); }
 .tp .tp-h2 { margin: 0; font-family: var(--display-family); font-size: clamp(1.35rem, 2.4vw, 1.6rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; }
 .tp .tp-h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 650; }

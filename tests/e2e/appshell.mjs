@@ -214,6 +214,56 @@ await suite(async ({ name, browser, test }) => {
     }
   });
 
+  await test("website on a phone: tools as two-column tiles, six per PDF group, Show all opens the rest", async () => {
+    const ctx = await browser.newContext({ locale: "en-US", ...DEVICES[0].ctx, ...(mobileOk ? {} : { isMobile: undefined }) });
+    const page = await ctx.newPage();
+    try {
+      await open(page, "/en?app=0", { waitUntil: "load" });
+      const group = page.locator("#family-organize");
+      const shown = () => group.locator(".tcard").evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.getBoundingClientRect()));
+      const tiles = await shown();
+      if (tiles.length !== 6) throw new Error(`${tiles.length} tiles before Show all`);
+      // Two to a row, the description hidden, no wider than the screen.
+      if (Math.round(tiles[0].top) !== Math.round(tiles[1].top) || tiles[1].right > 390) throw new Error(`not two to a row: ${JSON.stringify(tiles.slice(0, 2))}`);
+      if (await group.locator(".card-desc").first().isVisible()) throw new Error("description shown on a phone tile");
+      const total = await group.locator(".tcard").count();
+      await group.getByRole("button", { name: t["home.showAll"].replace("{n}", total) }).click();
+      const after = (await shown()).length;
+      if (after !== total) throw new Error(`${after} of ${total} after Show all`);
+      if (await group.locator(".fam-more").count()) throw new Error("Show all still there");
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      if (wide > 0) throw new Error(`page ${wide}px wider than the screen`);
+      return `6 tiles, two a row; Show all ${total} opens ${after}`;
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  await test("tool pages on a phone: the tool's neighbours in a row under the title, sideways only", async () => {
+    const ctx = await browser.newContext({ locale: "en-US", ...DEVICES[0].ctx, ...(mobileOk ? {} : { isMobile: undefined }) });
+    const page = await ctx.newPage();
+    try {
+      const out = [];
+      for (const [path, next] of [["/en/split-pdf", t["tool.merge.name"]], ["/en/image-resizer", "Image Compressor"]]) {
+        await open(page, `${path}?app=0`, { waitUntil: "load" });
+        const strip = page.locator(".tp-strip");
+        if (!(await strip.isVisible())) throw new Error(`no strip on ${path}`);
+        // Above the work area, so it's on the first screen.
+        const [s, w] = await page.evaluate(() => [".tp-strip", ".tp-work"].map((q) => document.querySelector(q).getBoundingClientRect().top));
+        if (!(s < w && s < 844)) throw new Error(`strip at ${s}, work at ${w}`);
+        const names = await strip.locator(".tp-strip-tool").allInnerTexts();
+        if (names.length < 5 || !names.some((n) => n.includes(next))) throw new Error(`${path}: ${names.join(" | ")}`);
+        if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error(`${path} scrolls sideways`);
+        await strip.getByRole("link", { name: next }).click();
+        await page.waitForURL((u) => !u.pathname.endsWith(path));
+        out.push(`${path}: ${names.length} → ${new URL(page.url()).pathname}`);
+      }
+      return out.join("; ");
+    } finally {
+      await ctx.close();
+    }
+  });
+
   await test("website on a desktop: no tab bar", async () => {
     const ctx = await browser.newContext({ locale: "en-US", ...DEVICES[4].ctx });
     const page = await ctx.newPage();
@@ -221,7 +271,11 @@ await suite(async ({ name, browser, test }) => {
       await open(page, "/en", { waitUntil: "load" });
       await page.waitForTimeout(800);
       if (await page.getByRole("navigation", { name: t["app.nav"] }).isVisible()) throw new Error("a tab bar on the desktop website");
-      return "none";
+      // The sidebar lists every tool here, so no strip on tool pages and no "Show all".
+      if (await page.locator(".fam-more").first().isVisible()) throw new Error("Show all on the desktop");
+      await open(page, "/en/split-pdf", { waitUntil: "load" });
+      if (await page.locator(".tp-strip").isVisible()) throw new Error("the phone strip on the desktop");
+      return "no tab bar, no strip, no Show all";
     } finally {
       await ctx.close();
     }

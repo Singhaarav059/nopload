@@ -24,6 +24,8 @@ import type { Locale } from "@/lib/i18n/locales";
 
 // tools a family shows before "All N tools", when nobody is searching
 const PREVIEW = 8;
+// Tiles a PDF group shows on a phone before "Show all" (keep in step with studio.css).
+const PHONE_PREVIEW = 6;
 
 // `kit` and `families` come already in the page's language (lib/kit/i18n.ts), with `kitUi` its
 // "@page." wording and `kitAt` the language their pages are in (kitLang: /en in the static build).
@@ -40,6 +42,8 @@ export function ToolIndex({ kit, families, kitUi, kitAt = "en" }: Props) {
   const kitHref = (slug: string) => `/${kitAt}/${slug}`;
   const [q, setQ] = useState("");
   const [lit, setLit] = useState("pdf");
+  // PDF groups opened past their phone preview (src/app/studio.css shows six on a phone).
+  const [opened, setOpened] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
   const pills = useRef<HTMLElement>(null);
 
@@ -126,7 +130,7 @@ export function ToolIndex({ kit, families, kitUi, kitAt = "en" }: Props) {
       <section id="family-pdf" aria-labelledby="family-pdf-title" className="fam fam-pdf" style={famStyle(pdfFam.colour)} hidden={pdfN === 0}>
         <FamHead i={0} hand="pdf" id="family-pdf-title" title={t("home.pdfTitle")} blurb={t("home.pdfBlurb")} n={pdfFam.n} tools={t("home.statTools")} />
         {pdfGroups.map((g, gi) => (
-          <div key={g.id} id={`family-${g.id}`} className="fam-group" hidden={pdfShown[gi] === 0} style={famStyle(CATEGORY_COLOUR[g.id])}>
+          <div key={g.id} id={`family-${g.id}`} className="fam-group" hidden={pdfShown[gi] === 0} data-open={opened.includes(g.id) ? "" : undefined} style={famStyle(CATEGORY_COLOUR[g.id])}>
             <h3 className="fam-group-title"><span aria-hidden className="dir-dot" />{t(`cat.${g.id}`)} <span className="fam-group-blurb">{t(`cat.${g.id}.blurb`)}</span></h3>
             <ul className="cards">
               {g.tools.map((tool) => (
@@ -144,6 +148,10 @@ export function ToolIndex({ kit, families, kitUi, kitAt = "en" }: Props) {
                 </li>
               ))}
             </ul>
+            {/* Phones only (studio.css): the rest of a long group, one tap away. */}
+            {!needle && g.tools.length > PHONE_PREVIEW && !opened.includes(g.id) && (
+              <button type="button" className="fam-more" onClick={() => setOpened((o) => [...o, g.id])}>{t("home.showAll", { n: g.tools.length })}</button>
+            )}
           </div>
         ))}
         {pdfExtras.length > 0 && (
