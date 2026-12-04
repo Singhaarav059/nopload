@@ -2673,6 +2673,15 @@ const d: { [K in DictKey]?: string } = {
   "choice.format.tiff": "TIFF",
   "choice.format.bmp": "BMP",
   "choice.format.gif": "GIF",
+  "opt.scrub": "Persoonsgegevens op dit apparaat houden",
+  "res.kept": "{n} persoonsgegevens bleven op dit apparaat: de AI zag plaatshouders en de echte waarden zijn hier teruggezet.",
+  "ai.server.scrub": "Met ‘Persoonsgegevens op dit apparaat houden’ aan worden e-mailadressen, telefoon-, kaart- en rekeningnummers, ID-nummers (Aadhaar, PAN, SSN), IP-adressen en gelabelde namen en geboortedata vóór het versturen vervangen door plaatshouders en daarna hier teruggezet. De rest wordt verstuurd zoals het is.",
+  "tool.summarize.q6": "Worden mijn persoonsgegevens naar de AI gestuurd?",
+  "tool.summarize.a6": "De gegevens die jou identificeren niet, tenzij je dat uitzet. Voordat er tekst wordt verstuurd, vervangt je apparaat e-mailadressen, telefoon-, kaart- en rekeningnummers, ID-nummers zoals Aadhaar, PAN en SSN, IP-adressen en de namen en geboortedata die het document labelt door plaatshouders. De AI werkt met de plaatshouders en de echte waarden worden hier teruggezet. Overige tekst wordt verstuurd zoals hij is.",
+  "tool.translate.q6": "Worden mijn persoonsgegevens naar de AI gestuurd?",
+  "tool.translate.a6": "De gegevens die jou identificeren niet, tenzij je dat uitzet. Voordat er tekst wordt verstuurd, vervangt je apparaat e-mailadressen, telefoon-, kaart- en rekeningnummers, ID-nummers zoals Aadhaar, PAN en SSN, IP-adressen en de namen en geboortedata die het document labelt door plaatshouders. De AI werkt met de plaatshouders en de echte waarden worden hier teruggezet. Overige tekst wordt verstuurd zoals hij is.",
+  "tool.chat.q6": "Worden mijn persoonsgegevens naar de AI gestuurd?",
+  "tool.chat.a6": "De gegevens die jou identificeren niet, tenzij je dat uitzet. Voordat er tekst wordt verstuurd, vervangt je apparaat e-mailadressen, telefoon-, kaart- en rekeningnummers, ID-nummers zoals Aadhaar, PAN en SSN, IP-adressen en de namen en geboortedata die het document labelt door plaatshouders. De AI werkt met de plaatshouders en de echte waarden worden hier teruggezet. Overige tekst wordt verstuurd zoals hij is.",
 };
 
 export default d;

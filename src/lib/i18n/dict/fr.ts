@@ -2673,6 +2673,15 @@ const d: { [K in DictKey]?: string } = {
   "choice.format.tiff": "TIFF",
   "choice.format.bmp": "BMP",
   "choice.format.gif": "GIF",
+  "opt.scrub": "Garder les données personnelles sur cet appareil",
+  "res.kept": "{n} données personnelles sont restées sur cet appareil : l'IA a vu des repères, et les vraies valeurs ont été remises ici.",
+  "ai.server.scrub": "Avec « Garder les données personnelles sur cet appareil » activé, les e-mails, les numéros de téléphone, de carte et de compte, les identifiants (Aadhaar, PAN, SSN), les adresses IP, ainsi que les noms et dates de naissance étiquetés sont remplacés par des repères avant l'envoi, puis remis ici. Le reste est envoyé tel quel.",
+  "tool.summarize.q6": "Mes données personnelles sont-elles envoyées à l'IA ?",
+  "tool.summarize.a6": "Pas celles qui vous identifient, sauf si vous le désactivez. Avant tout envoi, votre appareil remplace par des repères les e-mails, les numéros de téléphone, de carte et de compte, les identifiants comme Aadhaar, PAN et SSN, les adresses IP, ainsi que les noms et dates de naissance étiquetés dans le document. L'IA travaille avec ces repères, et les vraies valeurs sont remises ici. Le reste du texte est envoyé tel quel.",
+  "tool.translate.q6": "Mes données personnelles sont-elles envoyées à l'IA ?",
+  "tool.translate.a6": "Pas celles qui vous identifient, sauf si vous le désactivez. Avant tout envoi, votre appareil remplace par des repères les e-mails, les numéros de téléphone, de carte et de compte, les identifiants comme Aadhaar, PAN et SSN, les adresses IP, ainsi que les noms et dates de naissance étiquetés dans le document. L'IA travaille avec ces repères, et les vraies valeurs sont remises ici. Le reste du texte est envoyé tel quel.",
+  "tool.chat.q6": "Mes données personnelles sont-elles envoyées à l'IA ?",
+  "tool.chat.a6": "Pas celles qui vous identifient, sauf si vous le désactivez. Avant tout envoi, votre appareil remplace par des repères les e-mails, les numéros de téléphone, de carte et de compte, les identifiants comme Aadhaar, PAN et SSN, les adresses IP, ainsi que les noms et dates de naissance étiquetés dans le document. L'IA travaille avec ces repères, et les vraies valeurs sont remises ici. Le reste du texte est envoyé tel quel.",
 };
 
 export default d;

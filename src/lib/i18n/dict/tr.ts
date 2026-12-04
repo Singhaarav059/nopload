@@ -2673,6 +2673,15 @@ const d: { [K in DictKey]?: string } = {
   "choice.format.tiff": "TIFF",
   "choice.format.bmp": "BMP",
   "choice.format.gif": "GIF",
+  "opt.scrub": "Kişisel bilgileri bu cihazda tut",
+  "res.kept": "{n} kişisel bilgi bu cihazda kaldı: yapay zekâ yalnızca yer tutucuları gördü, gerçek değerler burada geri kondu.",
+  "ai.server.scrub": "“Kişisel bilgileri bu cihazda tut” açıkken e-postalar, telefon, kart ve hesap numaraları, kimlik numaraları (Aadhaar, PAN, SSN), IP adresleri ve etiketli adlar ile doğum tarihleri gönderilmeden önce yer tutucularla değiştirilir, sonra burada geri konur. Geri kalan her şey olduğu gibi gönderilir.",
+  "tool.summarize.q6": "Kişisel bilgilerim yapay zekâya gönderiliyor mu?",
+  "tool.summarize.a6": "Sizi tanımlayan bilgiler gönderilmez, siz bunu kapatmadıkça. Herhangi bir metin gönderilmeden önce cihazınız e-postaları, telefon, kart ve hesap numaralarını, Aadhaar, PAN ve SSN gibi kimlik numaralarını, IP adreslerini ve belgede etiketli adlarla doğum tarihlerini yer tutucularla değiştirir. Yapay zekâ yer tutucularla çalışır, gerçek değerler burada geri konur. Diğer metin olduğu gibi gönderilir.",
+  "tool.translate.q6": "Kişisel bilgilerim yapay zekâya gönderiliyor mu?",
+  "tool.translate.a6": "Sizi tanımlayan bilgiler gönderilmez, siz bunu kapatmadıkça. Herhangi bir metin gönderilmeden önce cihazınız e-postaları, telefon, kart ve hesap numaralarını, Aadhaar, PAN ve SSN gibi kimlik numaralarını, IP adreslerini ve belgede etiketli adlarla doğum tarihlerini yer tutucularla değiştirir. Yapay zekâ yer tutucularla çalışır, gerçek değerler burada geri konur. Diğer metin olduğu gibi gönderilir.",
+  "tool.chat.q6": "Kişisel bilgilerim yapay zekâya gönderiliyor mu?",
+  "tool.chat.a6": "Sizi tanımlayan bilgiler gönderilmez, siz bunu kapatmadıkça. Herhangi bir metin gönderilmeden önce cihazınız e-postaları, telefon, kart ve hesap numaralarını, Aadhaar, PAN ve SSN gibi kimlik numaralarını, IP adreslerini ve belgede etiketli adlarla doğum tarihlerini yer tutucularla değiştirir. Yapay zekâ yer tutucularla çalışır, gerçek değerler burada geri konur. Diğer metin olduğu gibi gönderilir.",
 };
 
 export default d;

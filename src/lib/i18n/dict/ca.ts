@@ -2673,6 +2673,15 @@ const d: { [K in DictKey]?: string } = {
   "choice.format.tiff": "TIFF",
   "choice.format.bmp": "BMP",
   "choice.format.gif": "GIF",
+  "opt.scrub": "Mantén les dades personals en aquest dispositiu",
+  "res.kept": "{n} dades personals s'han quedat en aquest dispositiu: la IA ha vist marcadors i els valors reals s'han tornat a posar aquí.",
+  "ai.server.scrub": "Amb «Mantén les dades personals en aquest dispositiu» activat, els correus, els números de telèfon, de targeta i de compte, els identificadors (Aadhaar, PAN, SSN), les adreces IP i els noms i dates de naixement etiquetats es canvien per marcadors abans d'enviar-los i després es tornen a posar aquí. La resta s'envia tal com és.",
+  "tool.summarize.q6": "S'envien les meves dades personals a la IA?",
+  "tool.summarize.a6": "Les que t'identifiquen no, tret que ho desactivis. Abans d'enviar cap text, els correus, els números de telèfon, de targeta i de compte, identificadors com Aadhaar, PAN i SSN, les adreces IP i els noms i dates de naixement que el document etiqueta es canvien per marcadors al teu dispositiu. La IA treballa amb els marcadors i els valors reals es tornen a posar aquí. La resta del text s'envia tal com és.",
+  "tool.translate.q6": "S'envien les meves dades personals a la IA?",
+  "tool.translate.a6": "Les que t'identifiquen no, tret que ho desactivis. Abans d'enviar cap text, els correus, els números de telèfon, de targeta i de compte, identificadors com Aadhaar, PAN i SSN, les adreces IP i els noms i dates de naixement que el document etiqueta es canvien per marcadors al teu dispositiu. La IA treballa amb els marcadors i els valors reals es tornen a posar aquí. La resta del text s'envia tal com és.",
+  "tool.chat.q6": "S'envien les meves dades personals a la IA?",
+  "tool.chat.a6": "Les que t'identifiquen no, tret que ho desactivis. Abans d'enviar cap text, els correus, els números de telèfon, de targeta i de compte, identificadors com Aadhaar, PAN i SSN, les adreces IP i els noms i dates de naixement que el document etiqueta es canvien per marcadors al teu dispositiu. La IA treballa amb els marcadors i els valors reals es tornen a posar aquí. La resta del text s'envia tal com és.",
 };
 
 export default d;

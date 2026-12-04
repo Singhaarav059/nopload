@@ -2673,6 +2673,15 @@ const d: { [K in DictKey]?: string } = {
   "choice.format.tiff": "TIFF",
   "choice.format.bmp": "BMP",
   "choice.format.gif": "GIF",
+  "opt.scrub": "Behåll personuppgifter på den här enheten",
+  "res.kept": "{n} personuppgifter stannade på den här enheten: AI:n såg platshållare, och de riktiga värdena sattes tillbaka här.",
+  "ai.server.scrub": "Med ”Behåll personuppgifter på den här enheten” på byts e-postadresser, telefon-, kort- och kontonummer, id-nummer (Aadhaar, PAN, SSN), IP-adresser samt märkta namn och födelsedatum ut mot platshållare innan de skickas, och sätts sedan tillbaka här. Allt annat skickas som det är.",
+  "tool.summarize.q6": "Skickas mina personuppgifter till AI:n?",
+  "tool.summarize.a6": "Inte de uppgifter som identifierar dig, om du inte stänger av det. Innan någon text skickas byter din enhet ut e-postadresser, telefon-, kort- och kontonummer, id-nummer som Aadhaar, PAN och SSN, IP-adresser samt de namn och födelsedatum som dokumentet märker mot platshållare. AI:n arbetar med platshållarna och de riktiga värdena sätts tillbaka här. Övrig text skickas som den är.",
+  "tool.translate.q6": "Skickas mina personuppgifter till AI:n?",
+  "tool.translate.a6": "Inte de uppgifter som identifierar dig, om du inte stänger av det. Innan någon text skickas byter din enhet ut e-postadresser, telefon-, kort- och kontonummer, id-nummer som Aadhaar, PAN och SSN, IP-adresser samt de namn och födelsedatum som dokumentet märker mot platshållare. AI:n arbetar med platshållarna och de riktiga värdena sätts tillbaka här. Övrig text skickas som den är.",
+  "tool.chat.q6": "Skickas mina personuppgifter till AI:n?",
+  "tool.chat.a6": "Inte de uppgifter som identifierar dig, om du inte stänger av det. Innan någon text skickas byter din enhet ut e-postadresser, telefon-, kort- och kontonummer, id-nummer som Aadhaar, PAN och SSN, IP-adresser samt de namn och födelsedatum som dokumentet märker mot platshållare. AI:n arbetar med platshållarna och de riktiga värdena sätts tillbaka här. Övrig text skickas som den är.",
 };
 
 export default d;

@@ -2673,6 +2673,15 @@ const d: { [K in DictKey]?: string } = {
   "choice.format.tiff": "TIFF",
   "choice.format.bmp": "BMP",
   "choice.format.gif": "GIF",
+  "opt.scrub": "Weka taarifa binafsi kwenye kifaa hiki",
+  "res.kept": "Taarifa binafsi {n} zilibaki kwenye kifaa hiki: AI iliona vishika-nafasi tu, na thamani halisi zilirudishwa hapa.",
+  "ai.server.scrub": "“Weka taarifa binafsi kwenye kifaa hiki” ikiwa imewashwa, barua pepe, namba za simu, kadi na akaunti, namba za utambulisho (Aadhaar, PAN, SSN), anwani za IP, na majina na tarehe za kuzaliwa zenye lebo hubadilishwa kuwa vishika-nafasi kabla ya kutumwa, kisha hurudishwa hapa. Mengine yote hutumwa kama yalivyo.",
+  "tool.summarize.q6": "Je, taarifa zangu binafsi hutumwa kwa AI?",
+  "tool.summarize.a6": "Zile zinazokutambulisha hapana, isipokuwa ukizima hilo. Kabla maandishi yoyote hayajatumwa, kifaa chako hubadilisha barua pepe, namba za simu, kadi na akaunti, namba za utambulisho kama Aadhaar, PAN na SSN, anwani za IP, na majina na tarehe za kuzaliwa zenye lebo kwenye hati kuwa vishika-nafasi. AI hufanya kazi na vishika-nafasi hivyo, na thamani halisi hurudishwa hapa. Maandishi mengine hutumwa kama yalivyo.",
+  "tool.translate.q6": "Je, taarifa zangu binafsi hutumwa kwa AI?",
+  "tool.translate.a6": "Zile zinazokutambulisha hapana, isipokuwa ukizima hilo. Kabla maandishi yoyote hayajatumwa, kifaa chako hubadilisha barua pepe, namba za simu, kadi na akaunti, namba za utambulisho kama Aadhaar, PAN na SSN, anwani za IP, na majina na tarehe za kuzaliwa zenye lebo kwenye hati kuwa vishika-nafasi. AI hufanya kazi na vishika-nafasi hivyo, na thamani halisi hurudishwa hapa. Maandishi mengine hutumwa kama yalivyo.",
+  "tool.chat.q6": "Je, taarifa zangu binafsi hutumwa kwa AI?",
+  "tool.chat.a6": "Zile zinazokutambulisha hapana, isipokuwa ukizima hilo. Kabla maandishi yoyote hayajatumwa, kifaa chako hubadilisha barua pepe, namba za simu, kadi na akaunti, namba za utambulisho kama Aadhaar, PAN na SSN, anwani za IP, na majina na tarehe za kuzaliwa zenye lebo kwenye hati kuwa vishika-nafasi. AI hufanya kazi na vishika-nafasi hivyo, na thamani halisi hurudishwa hapa. Maandishi mengine hutumwa kama yalivyo.",
 };
 
 export default d;

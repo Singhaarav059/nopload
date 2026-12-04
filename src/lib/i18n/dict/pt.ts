@@ -2673,6 +2673,15 @@ const d: { [K in DictKey]?: string } = {
   "choice.format.tiff": "TIFF",
   "choice.format.bmp": "BMP",
   "choice.format.gif": "GIF",
+  "opt.scrub": "Manter dados pessoais neste dispositivo",
+  "res.kept": "{n} dados pessoais ficaram neste dispositivo: a IA viu marcadores, e os valores reais foram repostos aqui.",
+  "ai.server.scrub": "Com «Manter dados pessoais neste dispositivo» ativado, e-mails, números de telefone, cartão e conta, identificadores (Aadhaar, PAN, SSN), endereços IP e nomes e datas de nascimento rotulados são trocados por marcadores antes do envio e depois repostos aqui. O resto é enviado como está.",
+  "tool.summarize.q6": "Os meus dados pessoais são enviados para a IA?",
+  "tool.summarize.a6": "Os que o identificam não, a menos que desative isso. Antes de enviar qualquer texto, o seu dispositivo troca por marcadores e-mails, números de telefone, cartão e conta, identificadores como Aadhaar, PAN e SSN, endereços IP e os nomes e datas de nascimento que o documento rotula. A IA trabalha com os marcadores, e os valores reais são repostos aqui. O resto do texto é enviado como está.",
+  "tool.translate.q6": "Os meus dados pessoais são enviados para a IA?",
+  "tool.translate.a6": "Os que o identificam não, a menos que desative isso. Antes de enviar qualquer texto, o seu dispositivo troca por marcadores e-mails, números de telefone, cartão e conta, identificadores como Aadhaar, PAN e SSN, endereços IP e os nomes e datas de nascimento que o documento rotula. A IA trabalha com os marcadores, e os valores reais são repostos aqui. O resto do texto é enviado como está.",
+  "tool.chat.q6": "Os meus dados pessoais são enviados para a IA?",
+  "tool.chat.a6": "Os que o identificam não, a menos que desative isso. Antes de enviar qualquer texto, o seu dispositivo troca por marcadores e-mails, números de telefone, cartão e conta, identificadores como Aadhaar, PAN e SSN, endereços IP e os nomes e datas de nascimento que o documento rotula. A IA trabalha com os marcadores, e os valores reais são repostos aqui. O resto do texto é enviado como está.",
 };
 
 export default d;

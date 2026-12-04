@@ -7,7 +7,7 @@
 //   node tests/ai-cloud.mjs
 import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
-import { onRequestGet, onRequestPost, jobOf, parseTexts, CHAT_SYSTEM } from "../functions/api/ai.ts";
+import { onRequestGet, onRequestPost, jobOf, parseTexts, CHAT_SYSTEM, PLACEHOLDERS } from "../functions/api/ai.ts";
 
 let failed = 0;
 async function test(name, fn) {
@@ -505,23 +505,23 @@ const summaryOf = (n) => {
   return { ...body, text: "t".repeat(n - size(jobOf(body)) + 1) };
 };
 
-await test("with AI_QUOTA, a burst can't overshoot AI_DAILY_CHARS (5 × 359 against 500)", async () => {
+await test("with AI_QUOTA, a burst can't overshoot AI_DAILY_CHARS (5 × 600 against 900)", async () => {
   mode = { reply: "- ok", status: 200 };
   const quota = d1();
-  const env = { ...claude, AI_QUOTA: quota, AI_DAILY_CHARS: "500" };
+  const env = { ...claude, AI_QUOTA: quota, AI_DAILY_CHARS: "900" };
   const before = seen.length;
-  const statuses = await Promise.all([0, 1, 2, 3, 4].map((i) => postTo(i % 2 ? other : { onRequestPost }, summaryOf(359), env, { "cf-connecting-ip": `10.4.4.${i}` }).then((r) => r.status)));
+  const statuses = await Promise.all([0, 1, 2, 3, 4].map((i) => postTo(i % 2 ? other : { onRequestPost }, summaryOf(600), env, { "cf-connecting-ip": `10.4.4.${i}` }).then((r) => r.status)));
   eq(statuses.filter((s) => s === 200).length, 1, `one admitted (${statuses})`);
   eq(statuses.filter((s) => s === 429).length, 4, "the rest refused");
   eq(seen.length - before, 1, "Claude called once");
-  eq(quota.db.prepare("SELECT chars FROM ai_day").all().map((r) => r.chars), [359], "recorded usage");
+  eq(quota.db.prepare("SELECT chars FROM ai_day").all().map((r) => r.chars), [600], "recorded usage");
 });
 
 await test("with only AI_LIMITS, the same burst gets through: KV is a budget, not a ceiling", async () => {
   mode = { reply: "- ok", status: 200 };
   const kv = kvStore();
-  const env = { ...claude, AI_LIMITS: kv, AI_DAILY_CHARS: "500" };
-  const statuses = await Promise.all([0, 1, 2, 3, 4].map((i) => post(summaryOf(359), env, { "cf-connecting-ip": `10.4.5.${i}` }).then((r) => r.status)));
+  const env = { ...claude, AI_LIMITS: kv, AI_DAILY_CHARS: "900" };
+  const statuses = await Promise.all([0, 1, 2, 3, 4].map((i) => post(summaryOf(600), env, { "cf-connecting-ip": `10.4.5.${i}` }).then((r) => r.status)));
   eq(statuses.filter((s) => s === 200).length > 1, true, `more than one admitted (${statuses})`);
 });
 
@@ -551,12 +551,12 @@ await test("when AI_QUOTA fails, requests are refused (503) and no model runs", 
 
 await test("with AI_QUOTA, a request no model answered is given back", async () => {
   const quota = d1();
-  const env = { ...claude, AI_QUOTA: quota, AI_DAILY_CHARS: "500" };
+  const env = { ...claude, AI_QUOTA: quota, AI_DAILY_CHARS: "900" };
   mode = { reply: "", status: 529 };
-  eq((await post(summaryOf(359), env)).status, 503, "Claude down");
+  eq((await post(summaryOf(600), env)).status, 503, "Claude down");
   eq(quota.db.prepare("SELECT chars FROM ai_day").get().chars, 0, "the day's characters back");
   mode = { reply: "- ok", status: 200 };
-  eq((await post(summaryOf(359), env)).status, 200, "so the next one fits");
+  eq((await post(summaryOf(600), env)).status, 200, "so the next one fits");
 });
 
 await test("a POST without an Origin is refused", async () => {
@@ -664,6 +664,13 @@ await test("narrate: one section explained aloud, as a presenter, in its languag
   eq(job.messages[0].content, "## Results\nRevenue rose 12%.", "the section");
   eq(typeof jobOf({ task: "narrate", text: " " }), "string", "empty refused");
   eq(jobOf({ task: "narrate", text: "z".repeat(20_000) }).messages[0].content.length, 8000, "capped");
+});
+
+await test("every task tells the model to keep the page's placeholders", async () => {
+  for (const body of [{ task: "chat", sources: "p. 1 [NAME_1]", question: "Who?" }, { task: "summarize", text: "[EMAIL_1] wrote." }, { task: "translate", texts: ["Hi [NAME_1]"], language: "fr" }, { task: "narrate", text: "Call [PHONE_1]." }]) {
+    const job = jobOf(body);
+    ok(typeof job === "object" && job.system.includes(PLACEHOLDERS), body.task);
+  }
 });
 
 server.close();

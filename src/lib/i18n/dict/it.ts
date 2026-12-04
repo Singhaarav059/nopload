@@ -2673,6 +2673,15 @@ const d: { [K in DictKey]?: string } = {
   "choice.format.tiff": "TIFF",
   "choice.format.bmp": "BMP",
   "choice.format.gif": "GIF",
+  "opt.scrub": "Tieni i dati personali su questo dispositivo",
+  "res.kept": "{n} dati personali sono rimasti su questo dispositivo: l'IA ha visto dei segnaposto e i valori reali sono stati rimessi qui.",
+  "ai.server.scrub": "Con «Tieni i dati personali su questo dispositivo» attivo, email, numeri di telefono, di carta e di conto, codici identificativi (Aadhaar, PAN, SSN), indirizzi IP e nomi e date di nascita etichettati vengono sostituiti da segnaposto prima dell'invio e poi rimessi qui. Tutto il resto viene inviato così com'è.",
+  "tool.summarize.q6": "I miei dati personali vengono inviati all'IA?",
+  "tool.summarize.a6": "Quelli che ti identificano no, a meno che tu non lo disattivi. Prima di inviare qualsiasi testo, il tuo dispositivo sostituisce con segnaposto email, numeri di telefono, di carta e di conto, codici come Aadhaar, PAN e SSN, indirizzi IP e i nomi e le date di nascita etichettati nel documento. L'IA lavora con i segnaposto e i valori reali vengono rimessi qui. Il resto del testo viene inviato così com'è.",
+  "tool.translate.q6": "I miei dati personali vengono inviati all'IA?",
+  "tool.translate.a6": "Quelli che ti identificano no, a meno che tu non lo disattivi. Prima di inviare qualsiasi testo, il tuo dispositivo sostituisce con segnaposto email, numeri di telefono, di carta e di conto, codici come Aadhaar, PAN e SSN, indirizzi IP e i nomi e le date di nascita etichettati nel documento. L'IA lavora con i segnaposto e i valori reali vengono rimessi qui. Il resto del testo viene inviato così com'è.",
+  "tool.chat.q6": "I miei dati personali vengono inviati all'IA?",
+  "tool.chat.a6": "Quelli che ti identificano no, a meno che tu non lo disattivi. Prima di inviare qualsiasi testo, il tuo dispositivo sostituisce con segnaposto email, numeri di telefono, di carta e di conto, codici come Aadhaar, PAN e SSN, indirizzi IP e i nomi e le date di nascita etichettati nel documento. L'IA lavora con i segnaposto e i valori reali vengono rimessi qui. Il resto del testo viene inviato così com'è.",
 };
 
 export default d;

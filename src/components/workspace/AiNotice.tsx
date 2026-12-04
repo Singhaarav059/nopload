@@ -28,6 +28,7 @@ export function AiNotice({ task }: { task: string }) {
       {here ? (
         <div className="mt-2 text-[13px] leading-relaxed text-ink-2">
           <p>{t(`ai.server.sends.${task}`)}</p>
+          {["chat", "summarize", "translate"].includes(task) && <p className="mt-1.5">{t("ai.server.scrub")}</p>}
           <p className="mt-1.5">{t("ai.server.who")}</p>
           <a className="mt-1.5 inline-block underline underline-offset-2 hover:text-ink" href={`${href("/privacy")}#ai`}>{t("ai.server.more")}</a>
         </div>

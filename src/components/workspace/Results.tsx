@@ -101,6 +101,8 @@ export function Results({ tool, outputs, onReset, egress }: { tool: Tool; output
   // AI"; the privacy policy names the providers.
   const providers = outputs.flatMap((o) => (/^(summary|translate):cloud:/.test(o.note ?? "") ? [o.note!.split(":")[2]] : []));
   const cloud = providers.includes("cloudflare") ? "cloudflare" : providers.length ? "anthropic" : null;
+  // Personal details swapped for placeholders before sending (src/lib/ai/scrub.ts): ":kept<n>".
+  const kept = outputs.reduce((sum, o) => sum + Number(/:kept(\d+)/.exec(o.note ?? "")?.[1] ?? 0), 0);
   const pdfaLevel = outputs.find((o) => o.note?.startsWith("pdfaDowngraded:"))?.note?.split(":")[1];
   // Pages drawn at less than the chosen dpi (too big for the browser's canvas), and what failed.
   const lowerDpi = outputs.flatMap((o) => (o.note?.startsWith("lowerDpi:") ? [Number(o.note.slice(9))] : []));
@@ -229,6 +231,7 @@ export function Results({ tool, outputs, onReset, egress }: { tool: Tool; output
         {tool.runtime === "browser" && !cloud ? <ShieldCheck size={14} strokeWidth={1.75} /> : <Server size={14} strokeWidth={1.75} />}
         {cloud ? t("ws.processedServerAi") : tool.runtime === "browser" ? t("ws.processedLocally") : t("ws.processedServer")}
       </p>
+      {cloud && kept > 0 && <p className="tabular mt-1 text-[13px] text-muted" data-kept={kept}>{t("res.kept", { n: kept })}</p>}
       {/* Not a claim: what your browser counted while this ran (src/lib/egress.ts). Uploads need the service worker. */}
       {egress && (
         <p className="tabular mt-1 text-[13px] text-muted" data-run-egress data-sent={egress.sent} data-offsite={egress.offsite} data-offline={egress.offline || undefined}>

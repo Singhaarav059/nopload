@@ -2673,6 +2673,15 @@ const d: { [K in DictKey]?: string } = {
   "choice.format.tiff": "TIFF",
   "choice.format.bmp": "BMP",
   "choice.format.gif": "GIF",
+  "opt.scrub": "Persönliche Daten auf diesem Gerät behalten",
+  "res.kept": "{n} persönliche Angaben sind auf diesem Gerät geblieben: Die KI sah Platzhalter, die echten Werte wurden hier wieder eingesetzt.",
+  "ai.server.scrub": "Mit „Persönliche Daten auf diesem Gerät behalten“ werden E-Mail-Adressen, Telefon-, Karten- und Kontonummern, Ausweisnummern (Aadhaar, PAN, SSN), IP-Adressen sowie beschriftete Namen und Geburtsdaten vor dem Senden durch Platzhalter ersetzt und danach hier wieder eingesetzt. Alles andere wird unverändert gesendet.",
+  "tool.summarize.q6": "Werden meine persönlichen Daten an die KI gesendet?",
+  "tool.summarize.a6": "Die Angaben, die Sie identifizieren, nicht, außer Sie schalten das aus. Bevor Text gesendet wird, ersetzt Ihr Gerät E-Mail-Adressen, Telefon-, Karten- und Kontonummern, Ausweisnummern wie Aadhaar, PAN und SSN, IP-Adressen sowie im Dokument beschriftete Namen und Geburtsdaten durch Platzhalter. Die KI arbeitet mit den Platzhaltern, die echten Werte werden hier wieder eingesetzt. Anderer Text wird unverändert gesendet.",
+  "tool.translate.q6": "Werden meine persönlichen Daten an die KI gesendet?",
+  "tool.translate.a6": "Die Angaben, die Sie identifizieren, nicht, außer Sie schalten das aus. Bevor Text gesendet wird, ersetzt Ihr Gerät E-Mail-Adressen, Telefon-, Karten- und Kontonummern, Ausweisnummern wie Aadhaar, PAN und SSN, IP-Adressen sowie im Dokument beschriftete Namen und Geburtsdaten durch Platzhalter. Die KI arbeitet mit den Platzhaltern, die echten Werte werden hier wieder eingesetzt. Anderer Text wird unverändert gesendet.",
+  "tool.chat.q6": "Werden meine persönlichen Daten an die KI gesendet?",
+  "tool.chat.a6": "Die Angaben, die Sie identifizieren, nicht, außer Sie schalten das aus. Bevor Text gesendet wird, ersetzt Ihr Gerät E-Mail-Adressen, Telefon-, Karten- und Kontonummern, Ausweisnummern wie Aadhaar, PAN und SSN, IP-Adressen sowie im Dokument beschriftete Namen und Geburtsdaten durch Platzhalter. Die KI arbeitet mit den Platzhaltern, die echten Werte werden hier wieder eingesetzt. Anderer Text wird unverändert gesendet.",
 };
 
 export default d;

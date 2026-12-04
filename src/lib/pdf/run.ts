@@ -206,11 +206,11 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "summarize": {
       const { summarizePdf } = await import("../ai/summarize");
-      return each(files, progress, (f, p) => summarizePdf(f, { summaryLength: s(o.summaryLength), summaryLang: s(o.summaryLang) }, p));
+      return each(files, progress, (f, p) => summarizePdf(f, { summaryLength: s(o.summaryLength), summaryLang: s(o.summaryLang), scrub: o.scrub !== false }, p));
     }
     case "translate": {
       const { translatePdf } = await import("../ai/translate");
-      return each(files, progress, (f, p) => translatePdf(f, { translateLang: s(o.translateLang), translateFormat: s(o.translateFormat) }, p));
+      return each(files, progress, (f, p) => translatePdf(f, { translateLang: s(o.translateLang), translateFormat: s(o.translateFormat), scrub: o.scrub !== false }, p));
     }
     case "pageNumbers": {
       const { pageNumbers, numberedPages, exhibitIndex } = await import("./edit");

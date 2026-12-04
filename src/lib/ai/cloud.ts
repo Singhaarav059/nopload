@@ -7,9 +7,14 @@
 // fast), which the tools tell the visitor about.
 // Answers are kept on this device for a week (./answers.ts): the same
 // request again costs no request.
+// Unless a tool's "Keep personal details on this device" is off, emails,
+// phone and card numbers, IDs and the like are swapped for placeholders
+// before the text leaves (./scrub.ts) and put back in the reply; `kept`
+// says how many different ones stayed here.
 
 import { AI_CLOUD } from "../mode";
 import { answerKey, keepAnswer, keptAnswer } from "./answers";
+import { Scrubber } from "./scrub";
 
 // Who answered, as the endpoint's X-AI-Provider header names it.
 export type Provider = "groq" | "anthropic" | "gemini" | "openrouter" | "cloudflare";
@@ -76,17 +81,47 @@ async function send(body: object, signal?: AbortSignal): Promise<Response> {
 
 const known = (p: string): Provider => (PROVIDERS.includes(p as Provider) ? (p as Provider) : "anthropic");
 
+// `scrub`: true (the default) for a scrubber of this request's own, a
+// Scrubber to share one across several requests (a document translated in
+// batches), false to send the text as it is.
+export type Scrub = boolean | Scrubber;
+
+// Every string in the request but its task and language, scrubbed together.
+const PLAIN = new Set(["task", "language", "role"]);
+function scrubBody(body: Record<string, unknown>, s: Scrubber | null): Record<string, unknown> {
+  if (!s) return body;
+  const found: string[] = [];
+  const walk = (v: unknown, key: string, put: boolean): unknown => {
+    if (typeof v === "string") return PLAIN.has(key) ? v : put ? found.shift() : (found.push(v), v);
+    if (Array.isArray(v)) return v.map((x) => walk(x, key, put));
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, k, put)]));
+    return v;
+  };
+  walk(body, "", false);
+  found.splice(0, found.length, ...s.scrubAll(found));
+  return walk(body, "", true) as Record<string, unknown>;
+}
+const scrubberOf = (scrub: Scrub | undefined) => (scrub instanceof Scrubber ? scrub : scrub === false ? null : new Scrubber());
+// The kept copy is looked up by what was asked, and whether it was scrubbed.
+const keyOf = (body: Record<string, unknown>, s: Scrubber | null) => answerKey(s ? { ...body, scrub: 1 } : body).catch(() => null);
+
 // A streamed reply; `onText` gets the text so far.
-export async function cloudText(body: Record<string, unknown>, o: { onText?: (text: string) => void; signal?: AbortSignal } = {}): Promise<{ text: string; provider: Provider }> {
-  const key = await answerKey(body).catch(() => null);
-  const kept = key && (await keptAnswer(key));
-  if (kept) {
-    o.onText?.(kept.value);
-    return { text: kept.value, provider: known(kept.provider) };
+export async function cloudText(
+  body: Record<string, unknown>,
+  o: { onText?: (text: string) => void; signal?: AbortSignal; scrub?: Scrub } = {},
+): Promise<{ text: string; provider: Provider; kept: number }> {
+  const s = scrubberOf(o.scrub);
+  const sent = scrubBody(body, s);
+  const key = await keyOf(body, s);
+  const cached = key && (await keptAnswer(key));
+  if (cached) {
+    o.onText?.(cached.value);
+    return { text: cached.value, provider: known(cached.provider), kept: s?.total ?? 0 };
   }
-  const { text, provider } = await fetchText(body, o);
+  const { text: raw, provider } = await fetchText(sent, { signal: o.signal, onText: o.onText && ((t) => o.onText!(s ? s.restorePartial(t) : t)) });
+  const text = s ? s.restore(raw) : raw;
   if (key) void keepAnswer(key, text, provider);
-  return { text, provider };
+  return { text, provider, kept: s?.total ?? 0 };
 }
 
 async function fetchText(body: object, o: { onText?: (text: string) => void; signal?: AbortSignal }): Promise<{ text: string; provider: Provider }> {
@@ -105,13 +140,20 @@ async function fetchText(body: object, o: { onText?: (text: string) => void; sig
   return { text, provider };
 }
 
-export async function cloudJson<T>(body: Record<string, unknown>, signal?: AbortSignal): Promise<{ data: T; provider: Provider }> {
-  const key = await answerKey(body).catch(() => null);
-  const kept = key && (await keptAnswer(key));
-  if (kept) return { data: JSON.parse(kept.value) as T, provider: known(kept.provider) };
-  const r = await send(body, signal);
-  const data = (await r.json()) as T;
+// Every string in a reply, with the real values back.
+const restoreAll = (v: unknown, s: Scrubber): unknown =>
+  typeof v === "string" ? s.restore(v) : Array.isArray(v) ? v.map((x) => restoreAll(x, s)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, restoreAll(x, s)])) : v;
+
+export async function cloudJson<T>(body: Record<string, unknown>, o: { signal?: AbortSignal; scrub?: Scrub } = {}): Promise<{ data: T; provider: Provider; kept: number }> {
+  const s = scrubberOf(o.scrub);
+  const sent = scrubBody(body, s);
+  const key = await keyOf(body, s);
+  const cached = key && (await keptAnswer(key));
+  if (cached) return { data: JSON.parse(cached.value) as T, provider: known(cached.provider), kept: s?.total ?? 0 };
+  const r = await send(sent, o.signal);
+  const raw = (await r.json()) as T;
+  const data = (s ? restoreAll(raw, s) : raw) as T;
   const provider = providerOf(r);
   if (key) void keepAnswer(key, JSON.stringify(data), provider);
-  return { data, provider };
+  return { data, provider, kept: s?.total ?? 0 };
 }

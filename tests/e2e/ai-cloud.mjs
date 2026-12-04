@@ -231,8 +231,10 @@ await suite(async ({ browser, test }) => {
 
   await test("the AI tools' pages say AI on our server, not 'Runs on your device'", async () => {
     await open(page, "/en/chat-with-pdf");
-    const pill = await page.locator("header .pill").filter({ hasText: t["home.aiBadge"] }).count();
-    const local = await page.locator("header .pill").filter({ hasText: t["home.privateBadge"] }).count();
+    // The badge under the tool's name (src/components/tools/ToolPageView.tsx).
+    await page.locator(".tp-badges .tp-badge").first().waitFor({ timeout: 15000 });
+    const pill = await page.locator(".tp-badges .tp-badge").filter({ hasText: t["home.aiBadge"] }).count();
+    const local = await page.locator(".tp-badges .tp-badge").filter({ hasText: t["home.privateBadge"] }).count();
     if (!pill || local) throw new Error(`aiBadge ${pill}, privateBadge ${local}`);
     return t["home.aiBadge"];
   });

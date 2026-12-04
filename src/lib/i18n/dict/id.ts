@@ -2673,6 +2673,15 @@ const d: { [K in DictKey]?: string } = {
   "choice.format.tiff": "TIFF",
   "choice.format.bmp": "BMP",
   "choice.format.gif": "GIF",
+  "opt.scrub": "Simpan data pribadi di perangkat ini",
+  "res.kept": "{n} data pribadi tetap di perangkat ini: AI hanya melihat penanda, dan nilai aslinya dikembalikan di sini.",
+  "ai.server.scrub": "Saat “Simpan data pribadi di perangkat ini” aktif, email, nomor telepon, kartu, dan rekening, nomor identitas (Aadhaar, PAN, SSN), alamat IP, serta nama dan tanggal lahir yang berlabel diganti dengan penanda sebelum dikirim, lalu dikembalikan di sini. Selebihnya dikirim apa adanya.",
+  "tool.summarize.q6": "Apakah data pribadi saya dikirim ke AI?",
+  "tool.summarize.a6": "Data yang mengenali Anda tidak, kecuali Anda mematikannya. Sebelum teks apa pun dikirim, perangkat Anda mengganti email, nomor telepon, kartu, dan rekening, nomor identitas seperti Aadhaar, PAN, dan SSN, alamat IP, serta nama dan tanggal lahir yang diberi label dalam dokumen dengan penanda. AI bekerja dengan penanda itu, dan nilai aslinya dikembalikan di sini. Teks lainnya dikirim apa adanya.",
+  "tool.translate.q6": "Apakah data pribadi saya dikirim ke AI?",
+  "tool.translate.a6": "Data yang mengenali Anda tidak, kecuali Anda mematikannya. Sebelum teks apa pun dikirim, perangkat Anda mengganti email, nomor telepon, kartu, dan rekening, nomor identitas seperti Aadhaar, PAN, dan SSN, alamat IP, serta nama dan tanggal lahir yang diberi label dalam dokumen dengan penanda. AI bekerja dengan penanda itu, dan nilai aslinya dikembalikan di sini. Teks lainnya dikirim apa adanya.",
+  "tool.chat.q6": "Apakah data pribadi saya dikirim ke AI?",
+  "tool.chat.a6": "Data yang mengenali Anda tidak, kecuali Anda mematikannya. Sebelum teks apa pun dikirim, perangkat Anda mengganti email, nomor telepon, kartu, dan rekening, nomor identitas seperti Aadhaar, PAN, dan SSN, alamat IP, serta nama dan tanggal lahir yang diberi label dalam dokumen dengan penanda. AI bekerja dengan penanda itu, dan nilai aslinya dikembalikan di sini. Teks lainnya dikirim apa adanya.",
 };
 
 export default d;

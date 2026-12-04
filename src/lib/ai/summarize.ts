@@ -93,22 +93,22 @@ function cloudInput(doc: Doc, text: string, lang: string | undefined) {
 
 // The cloud AI's summary (./cloud.ts), written in the wanted language. Only
 // the document's text is sent, never the file.
-async function cloudSummary(doc: Doc, text: string, length: Length, lang: string | undefined, out: string | undefined, name: string) {
-  let reply: { text: string; provider: string };
+async function cloudSummary(doc: Doc, text: string, length: Length, lang: string | undefined, out: string | undefined, name: string, scrub: boolean) {
+  let reply: { text: string; provider: string; kept: number };
   try {
-    reply = await cloudText({ task: "summarize", text: cloudInput(doc, text, lang), points: POINTS[length], language: out ?? lang ?? "en" });
+    reply = await cloudText({ task: "summarize", text: cloudInput(doc, text, lang), points: POINTS[length], language: out ?? lang ?? "en" }, { scrub });
   } catch (e) {
     console.warn("The server AI didn't answer.", e);
     throw new PdfError("cloud_failed", name);
   }
   const points = reply.text.split("\n").map((l) => l.trim()).filter((l) => /^([-*•]|\d+[.)])\s+\S/.test(l)).map((l) => l.replace(/^([-*•]|\d+[.)])\s+/, "- "));
   if (!points.length) throw new PdfError("cloud_failed", name);
-  return { md: points.join("\n"), provider: reply.provider };
+  return { md: points.join("\n"), provider: reply.provider, kept: reply.kept };
 }
 
 const same = (a: string | undefined, b: string) => !!a && a.split("-")[0].toLowerCase() === b.split("-")[0].toLowerCase() && !(b === "zh-Hant" && a === "zh");
 
-export async function summarizePdf(file: File, o: { summaryLength: string; summaryLang: string }, progress?: Progress): Promise<Output[]> {
+export async function summarizePdf(file: File, o: { summaryLength: string; summaryLang: string; scrub?: boolean }, progress?: Progress): Promise<Output[]> {
   const length = (LENGTHS.includes(o.summaryLength as Length) ? o.summaryLength : "medium") as Length;
   const doc = await readDoc(file, progress);
   const figures = tableText(doc.tables, length);
@@ -119,10 +119,10 @@ export async function summarizePdf(file: File, o: { summaryLength: string; summa
   const lang = guessLanguage(text);
   const target = o.summaryLang && o.summaryLang !== "same" ? languageTag(o.summaryLang) : undefined;
   const wanted = target && !same(lang, target) ? target : undefined;
-  const cloud = await cloudSummary(doc, text, length, lang, wanted, file.name);
+  const cloud = await cloudSummary(doc, text, length, lang, wanted, file.name, o.scrub !== false);
   progress?.(1, 1);
   // Too long to send whole (cloudInput): the note says the summary rests on part of it.
-  return [{ name: `${baseName(file.name)}-summary.md`, blob: new Blob([cloud.md.trim() + "\n"], { type: "text/markdown" }), note: `summary:cloud:${cloud.provider}${text.length > CLOUD_CHARS ? ":truncated" : ""}` }];
+  return [{ name: `${baseName(file.name)}-summary.md`, blob: new Blob([cloud.md.trim() + "\n"], { type: "text/markdown" }), note: `summary:cloud:${cloud.provider}${text.length > CLOUD_CHARS ? ":truncated" : ""}${cloud.kept ? `:kept${cloud.kept}` : ""}` }];
 }
 
 // Loads what a run loads (src/lib/offline.ts).

@@ -2673,6 +2673,15 @@ const d: { [K in DictKey]?: string } = {
   "choice.format.tiff": "TIFF",
   "choice.format.bmp": "BMP",
   "choice.format.gif": "GIF",
+  "opt.scrub": "Mantener los datos personales en este dispositivo",
+  "res.kept": "{n} datos personales se quedaron en este dispositivo: la IA vio marcadores y los valores reales se volvieron a poner aquí.",
+  "ai.server.scrub": "Con «Mantener los datos personales en este dispositivo» activado, los correos, los números de teléfono, de tarjeta y de cuenta, los identificadores (Aadhaar, PAN, SSN), las direcciones IP y los nombres y fechas de nacimiento etiquetados se cambian por marcadores antes de enviarse y luego se vuelven a poner aquí. Todo lo demás se envía tal cual.",
+  "tool.summarize.q6": "¿Se envían mis datos personales a la IA?",
+  "tool.summarize.a6": "Los que te identifican no, salvo que lo desactives. Antes de enviar cualquier texto, tu dispositivo cambia por marcadores los correos, los números de teléfono, de tarjeta y de cuenta, identificadores como Aadhaar, PAN y SSN, las direcciones IP y los nombres y fechas de nacimiento que el documento etiqueta. La IA trabaja con los marcadores y los valores reales se vuelven a poner aquí. El resto del texto se envía tal cual.",
+  "tool.translate.q6": "¿Se envían mis datos personales a la IA?",
+  "tool.translate.a6": "Los que te identifican no, salvo que lo desactives. Antes de enviar cualquier texto, tu dispositivo cambia por marcadores los correos, los números de teléfono, de tarjeta y de cuenta, identificadores como Aadhaar, PAN y SSN, las direcciones IP y los nombres y fechas de nacimiento que el documento etiqueta. La IA trabaja con los marcadores y los valores reales se vuelven a poner aquí. El resto del texto se envía tal cual.",
+  "tool.chat.q6": "¿Se envían mis datos personales a la IA?",
+  "tool.chat.a6": "Los que te identifican no, salvo que lo desactives. Antes de enviar cualquier texto, tu dispositivo cambia por marcadores los correos, los números de teléfono, de tarjeta y de cuenta, identificadores como Aadhaar, PAN y SSN, las direcciones IP y los nombres y fechas de nacimiento que el documento etiqueta. La IA trabaja con los marcadores y los valores reales se vuelven a poner aquí. El resto del texto se envía tal cual.",
 };
 
 export default d;

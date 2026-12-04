@@ -126,6 +126,8 @@
     "test:ai": "node tests/ai.mjs",
     "test:ai-cloud": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/ai-cloud.mjs",
     "test:e2e:ai-cloud": "node tests/e2e/ai-cloud.mjs",
+    "test:scrub": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/scrub.mjs",
+    "test:e2e:scrub": "node tests/e2e/scrub.mjs",
     "test:e2e:exactsize": "node tests/e2e/exactsize.mjs chromium",
     "test:ean": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/ean.mjs",
     "test:scanner": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/scanner-quad.mjs",

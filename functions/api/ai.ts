@@ -331,6 +331,11 @@ const languageName = (tag: string) => {
   }
 };
 
+// Personal details the page kept back (src/lib/ai/scrub.ts) arrive as
+// placeholders; the page puts the real values back into the reply.
+export const PLACEHOLDERS =
+  "Text in square brackets like [NAME_1], [EMAIL_2] or [PHONE_1] stands for a private detail kept off this request. Use each one exactly as written wherever that detail belongs; never translate, change, explain or guess it.";
+
 // Chat's instructions. The excerpts each start with their page ("p. 5"), and
 // the page may add a note that words of the question appear nowhere in the
 // document (src/lib/ai/chat.ts).
@@ -345,6 +350,7 @@ export const CHAT_SYSTEM = [
   "- In bank, card or UPI statements, keep money going out (debits, payments, withdrawals, transfers sent) apart from money coming in (credits, deposits, refunds, transfers received), and say which you mean. \"Payment\" means money going out unless the question says otherwise.",
   "- If the excerpts don't answer the question, or a name or word it asks about isn't in them, say \"I couldn't find any mention of X in the document.\" with X being what was asked about. Never guess or use outside knowledge.",
   "- Answer in the language of the question.",
+  `- ${PLACEHOLDERS}`,
 ].join("\n");
 
 // The request as a job for a model, or an error message.
@@ -374,7 +380,7 @@ export function jobOf(body: Record<string, unknown>): Job | string {
     return {
       system:
         `You summarise documents. Write exactly ${points} key points as a Markdown list, one line each starting with "- ". ` +
-        `Use only facts from the document. Write in ${language}. Reply with the list only.`,
+        `Use only facts from the document. Write in ${language}. Reply with the list only. ${PLACEHOLDERS}`,
       messages: [{ role: "user", content: text }],
       maxTokens: 120 * points + 200,
     };
@@ -390,7 +396,7 @@ export function jobOf(body: Record<string, unknown>): Job | string {
       system:
         `You are a professional translator into ${language}. The user sends a JSON object of numbered text blocks from one document. ` +
         `Reply with a JSON object with exactly the same keys, "1" to "${texts.length}", each holding that block translated into ${language}. ` +
-        "Never merge or split blocks. Keep numbers, codes, names and line breaks; put nothing else in the reply.",
+        "Never merge or split blocks. Keep numbers, codes, names and line breaks; put nothing else in the reply. " + PLACEHOLDERS,
       // Numbered, so a model keeps each block on its own (a plain list let blocks run together).
       messages: [{ role: "user", content: JSON.stringify(Object.fromEntries(texts.map((t, i) => [String(i + 1), t]))) }],
       maxTokens: Math.min(16_000, 400 + Math.ceil(total * 1.5)),
@@ -410,6 +416,7 @@ export function jobOf(body: Record<string, unknown>): Job | string {
         "Open by naming the section naturally (\"Next, the results.\"), then explain what it says: its main points, the figures that matter, and what they mean, in your own words.",
         "For a table, say what it compares and point out the notable values; never read every cell.",
         "Use only what the section says; never add facts, opinions or outside knowledge, and don't remark on what it leaves out. Say numbers, dates and names exactly as written.",
+        PLACEHOLDERS,
         "Keep it to about a third of the section's length, at most 220 words.",
         body.first ? "This is the first section: start with one sentence on what kind of document this is." : "Don't greet the listener or introduce yourself.",
       ].join("\n"),

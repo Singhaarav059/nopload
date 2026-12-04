@@ -170,15 +170,15 @@ function cited(text: string, sources: ReturnType<typeof numberSources>["sources"
 export async function askCloud(
   index: DocIndex,
   question: string,
-  o: { history?: Message[]; onPartial?: (a: Answer) => void; signal?: AbortSignal },
-): Promise<Answer & { provider: Provider }> {
+  o: { history?: Message[]; onPartial?: (a: Answer) => void; signal?: AbortSignal; scrub?: boolean },
+): Promise<Answer & { provider: Provider; kept: number }> {
   // 10 chunks, or for a question across the document 15 and then every
   // chunk with numbers that fits (the endpoint takes 24,000 characters).
   const hits = find(index, question, { k: 10, wide: 15, budget: 21_000 });
   const { sources, context } = excerpts(index, question, hits);
-  const { text, provider } = await cloudText(
+  const { text, provider, kept } = await cloudText(
     { task: "chat", sources: context, question, history: (o.history ?? []).slice(-4) },
-    { signal: o.signal, onText: o.onPartial && ((t) => o.onPartial!(cited(t, sources, false))) },
+    { signal: o.signal, scrub: o.scrub !== false, onText: o.onPartial && ((t) => o.onPartial!(cited(t, sources, false))) },
   );
-  return { ...cited(text, sources), provider };
+  return { ...cited(text, sources), provider, kept };
 }

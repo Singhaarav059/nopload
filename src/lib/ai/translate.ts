@@ -17,12 +17,14 @@ import { documentLayout, type PageLayout } from "../pdf/layout";
 import { blocks, bodySizeOf, type Line } from "../pdf/text";
 import { languageTag } from "./summarize";
 import { cloudJson, CloudUnavailable } from "./cloud";
+import { Scrubber } from "./scrub";
 
 // A piece of text and the box it sat in (viewport points, top-left origin).
 // `room`: how wide its translation may run, to the edge of its column.
 export type Unit = { page: number; text: string; x: number; y: number; w: number; h: number; room: number; size: number; bold: boolean; color?: string; heading?: number };
 export type Translate = (text: string) => Promise<string>;
-type Engine = { translate: Translate; engine: string; done(): void; many?: (texts: string[]) => Promise<string[]>; provider?: string };
+// kept: how many personal details stayed on this device (./scrub.ts).
+type Engine = { translate: Translate; engine: string; done(): void; many?: (texts: string[]) => Promise<string[]>; provider?: string; kept?: () => number };
 
 const linesOf = (l: PageLayout) =>
   l.sections.flatMap((s) => s.columns.flatMap((c) => c.items.flatMap((it) => (it.kind === "lines" ? [it.lines] : []))));
@@ -65,11 +67,14 @@ const BATCH = { chars: 9_000, items: 80 };
 // The cloud translator: batches of blocks, each sent as text only. A batch
 // that comes back incomplete is split and tried again; a block that still
 // fails, or a cloud that doesn't answer, throws CloudUnavailable.
-function cloudTranslator(to: string): Engine {
-  const engine: Engine = { engine: "cloud", done: () => {}, translate: async (text) => (await batch([text]))[0] };
+// One scrubber for the whole document, so a detail gets the same
+// placeholder in every batch and is counted once.
+function cloudTranslator(to: string, scrub: boolean): Engine {
+  const s = scrub ? new Scrubber() : null;
+  const engine: Engine = { engine: "cloud", done: () => {}, translate: async (text) => (await batch([text]))[0], kept: () => s?.total ?? 0 };
   const batch = async (texts: string[]): Promise<string[]> => {
     try {
-      const { data, provider } = await cloudJson<{ texts: string[] }>({ task: "translate", texts, language: to });
+      const { data, provider } = await cloudJson<{ texts: string[] }>({ task: "translate", texts, language: to }, { scrub: s ?? false });
       // The backup answered any part: say so.
       if (engine.provider !== "cloudflare") engine.provider = provider;
       if (data.texts?.length === texts.length) return data.texts;
@@ -170,7 +175,7 @@ async function drawPdf(bytes: Uint8Array, layouts: PageLayout[], units: Unit[], 
 
 export async function translatePdf(
   file: File,
-  o: { translateLang: string; translateFormat: string },
+  o: { translateLang: string; translateFormat: string; scrub?: boolean },
   progress?: Progress,
   // Tests pass their own.
   engine?: Engine,
@@ -186,7 +191,7 @@ export async function translatePdf(
   const units = unitsOf(layouts);
   if (!units.some(words)) throw new PdfError("no_text", file.name);
   const to = languageTag(o.translateLang);
-  const t = engine ?? cloudTranslator(to);
+  const t = engine ?? cloudTranslator(to, o.scrub !== false);
   // Blocks with words are translated; numbers, codes and the like stay.
   const done = units.map((u) => u.text);
   const todo = units.flatMap((u, k) => (words(u) ? [k] : []));
@@ -215,7 +220,8 @@ export async function translatePdf(
   } finally {
     t.done();
   }
-  const note = `translate:${t.engine}${t.provider ? `:${t.provider}` : ""}`;
+  const kept = t.kept?.() ?? 0;
+  const note = `translate:${t.engine}${t.provider ? `:${t.provider}` : ""}${kept ? `:kept${kept}` : ""}`;
   const stem = `${baseName(file.name)}-${to}`;
   if (o.translateFormat === "md") {
     const md: string[] = [];

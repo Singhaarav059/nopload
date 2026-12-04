@@ -2673,6 +2673,15 @@ const d: { [K in DictKey]?: string } = {
   "choice.format.tiff": "TIFF",
   "choice.format.bmp": "BMP",
   "choice.format.gif": "GIF",
+  "opt.scrub": "Simpan butiran peribadi pada peranti ini",
+  "res.kept": "{n} butiran peribadi kekal pada peranti ini: AI hanya melihat penanda, dan nilai sebenar dipulangkan di sini.",
+  "ai.server.scrub": "Apabila “Simpan butiran peribadi pada peranti ini” dihidupkan, e-mel, nombor telefon, kad dan akaun, nombor pengenalan (Aadhaar, PAN, SSN), alamat IP, serta nama dan tarikh lahir yang berlabel ditukar kepada penanda sebelum dihantar, kemudian dipulangkan di sini. Selebihnya dihantar seperti sedia ada.",
+  "tool.summarize.q6": "Adakah maklumat peribadi saya dihantar kepada AI?",
+  "tool.summarize.a6": "Butiran yang mengenal pasti anda tidak, melainkan anda mematikannya. Sebelum sebarang teks dihantar, peranti anda menukar e-mel, nombor telefon, kad dan akaun, nombor pengenalan seperti Aadhaar, PAN dan SSN, alamat IP, serta nama dan tarikh lahir yang dilabel dalam dokumen kepada penanda. AI bekerja dengan penanda itu, dan nilai sebenar dipulangkan di sini. Teks lain dihantar seperti sedia ada.",
+  "tool.translate.q6": "Adakah maklumat peribadi saya dihantar kepada AI?",
+  "tool.translate.a6": "Butiran yang mengenal pasti anda tidak, melainkan anda mematikannya. Sebelum sebarang teks dihantar, peranti anda menukar e-mel, nombor telefon, kad dan akaun, nombor pengenalan seperti Aadhaar, PAN dan SSN, alamat IP, serta nama dan tarikh lahir yang dilabel dalam dokumen kepada penanda. AI bekerja dengan penanda itu, dan nilai sebenar dipulangkan di sini. Teks lain dihantar seperti sedia ada.",
+  "tool.chat.q6": "Adakah maklumat peribadi saya dihantar kepada AI?",
+  "tool.chat.a6": "Butiran yang mengenal pasti anda tidak, melainkan anda mematikannya. Sebelum sebarang teks dihantar, peranti anda menukar e-mel, nombor telefon, kad dan akaun, nombor pengenalan seperti Aadhaar, PAN dan SSN, alamat IP, serta nama dan tarikh lahir yang dilabel dalam dokumen kepada penanda. AI bekerja dengan penanda itu, dan nilai sebenar dipulangkan di sini. Teks lain dihantar seperti sedia ada.",
 };
 
 export default d;

@@ -2756,6 +2756,15 @@ const en = {
   "choice.officeWhere.browser": "In your browser: nothing is sent",
   "srv.instead": "To send nothing",
   "srv.office.local": "Under “Where to convert”, choose “In your browser”. The file then never leaves your device.",
+  "opt.scrub": "Keep personal details on this device",
+  "res.kept": "{n} personal details stayed on this device: the AI saw placeholders, and the real ones were put back here.",
+  "ai.server.scrub": "With “Keep personal details on this device” on, emails, phone, card and account numbers, IDs (Aadhaar, PAN, SSN), IP addresses, and labelled names and birth dates are swapped for placeholders before sending, then put back here. Everything else is sent as it is.",
+  "tool.summarize.q6": "Is my personal information sent to the AI?",
+  "tool.summarize.a6": "Not the details that identify you, unless you turn that off. Before any text is sent, emails, phone, card and account numbers, IDs such as Aadhaar, PAN and SSN, IP addresses, and the names and birth dates a document labels are swapped for placeholders on your device. The AI works with the placeholders, and the real values are put back here. Other text is sent as it is.",
+  "tool.translate.q6": "Is my personal information sent to the AI?",
+  "tool.translate.a6": "Not the details that identify you, unless you turn that off. Before any text is sent, emails, phone, card and account numbers, IDs such as Aadhaar, PAN and SSN, IP addresses, and the names and birth dates a document labels are swapped for placeholders on your device. The AI works with the placeholders, and the real values are put back here. Other text is sent as it is.",
+  "tool.chat.q6": "Is my personal information sent to the AI?",
+  "tool.chat.a6": "Not the details that identify you, unless you turn that off. Before any text is sent, emails, phone, card and account numbers, IDs such as Aadhaar, PAN and SSN, IP addresses, and the names and birth dates a document labels are swapped for placeholders on your device. The AI works with the placeholders, and the real values are put back here. Other text is sent as it is.",
 };
 
 export default en;

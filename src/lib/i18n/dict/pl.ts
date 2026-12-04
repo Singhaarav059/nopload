@@ -2673,6 +2673,15 @@ const d: { [K in DictKey]?: string } = {
   "choice.format.tiff": "TIFF",
   "choice.format.bmp": "BMP",
   "choice.format.gif": "GIF",
+  "opt.scrub": "Zachowaj dane osobowe na tym urządzeniu",
+  "res.kept": "{n} danych osobowych zostało na tym urządzeniu: AI widziała symbole zastępcze, a prawdziwe wartości wróciły tutaj.",
+  "ai.server.scrub": "Gdy „Zachowaj dane osobowe na tym urządzeniu” jest włączone, adresy e-mail, numery telefonów, kart i kont, numery identyfikacyjne (Aadhaar, PAN, SSN), adresy IP oraz oznaczone imiona i nazwiska i daty urodzenia są przed wysłaniem zastępowane symbolami, a potem przywracane tutaj. Resztę wysyła się bez zmian.",
+  "tool.summarize.q6": "Czy moje dane osobowe trafiają do AI?",
+  "tool.summarize.a6": "Te, które cię identyfikują – nie, chyba że to wyłączysz. Zanim tekst zostanie wysłany, twoje urządzenie zastępuje symbolami adresy e-mail, numery telefonów, kart i kont, numery identyfikacyjne takie jak Aadhaar, PAN i SSN, adresy IP oraz oznaczone w dokumencie imiona i nazwiska i daty urodzenia. AI pracuje na symbolach, a prawdziwe wartości są przywracane tutaj. Pozostały tekst jest wysyłany bez zmian.",
+  "tool.translate.q6": "Czy moje dane osobowe trafiają do AI?",
+  "tool.translate.a6": "Te, które cię identyfikują – nie, chyba że to wyłączysz. Zanim tekst zostanie wysłany, twoje urządzenie zastępuje symbolami adresy e-mail, numery telefonów, kart i kont, numery identyfikacyjne takie jak Aadhaar, PAN i SSN, adresy IP oraz oznaczone w dokumencie imiona i nazwiska i daty urodzenia. AI pracuje na symbolach, a prawdziwe wartości są przywracane tutaj. Pozostały tekst jest wysyłany bez zmian.",
+  "tool.chat.q6": "Czy moje dane osobowe trafiają do AI?",
+  "tool.chat.a6": "Te, które cię identyfikują – nie, chyba że to wyłączysz. Zanim tekst zostanie wysłany, twoje urządzenie zastępuje symbolami adresy e-mail, numery telefonów, kart i kont, numery identyfikacyjne takie jak Aadhaar, PAN i SSN, adresy IP oraz oznaczone w dokumencie imiona i nazwiska i daty urodzenia. AI pracuje na symbolach, a prawdziwe wartości są przywracane tutaj. Pozostały tekst jest wysyłany bez zmian.",
 };
 
 export default d;

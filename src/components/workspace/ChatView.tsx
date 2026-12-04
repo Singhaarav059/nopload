@@ -16,7 +16,8 @@ import type { OptionDef } from "@/lib/tools";
 // A question and how it went: its answer, or that the server AI didn't
 // answer (cloudDown), this visitor reached its fair-use limit (limited), or
 // it failed.
-type Turn = { q: string; a?: Answer; cloudDown?: boolean; limited?: "minute" | "day"; failed?: boolean };
+// kept: personal details that stayed on this device (src/lib/ai/scrub.ts).
+type Turn = { q: string; a?: Answer & { kept?: number }; cloudDown?: boolean; limited?: "minute" | "day"; failed?: boolean };
 
 // Questions to start with (two rows of three).
 const SUGGEST = ["chat.q.about", "chat.q.points", "chat.q.figures", "chat.q.dates", "chat.q.actions", "chat.q.simple"] as const;
@@ -112,7 +113,7 @@ export function ChatView({ file, options, defs, onOption, onError, onClose }: {
       const [c, { CloudLimited, CloudUnavailable }] = await Promise.all([import("@/lib/ai/chat"), import("@/lib/ai/cloud")]);
       const history: Message[] = turns.slice(0, at).flatMap((x) => (x.a ? [{ role: "user" as const, content: x.q }, { role: "assistant" as const, content: x.a.text ?? x.a.parts.map((p) => p.text).join(" ") }] : []));
       try {
-        const a = await c.askCloud(index, question, { history, signal: ctl.signal, onPartial: (p) => update({ a: p }) });
+        const a = await c.askCloud(index, question, { history, signal: ctl.signal, scrub: options.scrub !== false, onPartial: (p) => update({ a: p }) });
         update({ a });
         if (a.pages[0]) setPage(a.pages[0]);
       } catch (err) {
@@ -218,7 +219,7 @@ export function ChatView({ file, options, defs, onOption, onError, onClose }: {
                         <button type="button" className="chat-ghost" onClick={() => copy(x, i)}>
                           {copied === i ? <Check size={14} /> : <Copy size={14} />} {t(copied === i ? "res.copied" : "res.copy")}
                         </button>
-                        <p className="text-[12px] leading-snug text-muted" data-answered-by="cloud">{t("chat.by.server")}</p>
+                        <p className="text-[12px] leading-snug text-muted" data-answered-by="cloud">{t("chat.by.server")}{x.a.kept ? <span data-kept={x.a.kept}> {t("res.kept", { n: x.a.kept })}</span> : null}</p>
                       </div>
                     ) : null}
                   </div>

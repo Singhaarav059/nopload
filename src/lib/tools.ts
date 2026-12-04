@@ -440,6 +440,8 @@ const ALL: Tool[] = [
     options: [
       { key: "summaryLength", type: "select", choices: ["short", "medium", "long"], default: "medium" },
       { key: "summaryLang", type: "select", choices: ["same", ...LOCALE_CODES], default: "same" },
+      // src/lib/ai/scrub.ts: emails, numbers, IDs swapped for placeholders before sending.
+      { key: "scrub", type: "toggle", default: true },
     ],
   },
   {
@@ -447,7 +449,7 @@ const ALL: Tool[] = [
     id: "chat", slug: "chat-with-pdf", category: "convertFrom", icon: "MessagesSquare", mode: "chat",
     runtime: "browser", accept: PDF, multiple: false, isNew: true, ai: true,
     // Scanned pages are read like the PDF conversions read them.
-    options: AUTO_OCR,
+    options: [{ key: "scrub", type: "toggle", default: true }, ...AUTO_OCR],
   },
   {
     // src/lib/ai/speak.ts: the browser's own voices, in reading order.
@@ -461,6 +463,7 @@ const ALL: Tool[] = [
     options: [
       { key: "translateLang", type: "select", choices: [...LOCALE_CODES], default: "es" },
       { key: "translateFormat", type: "select", choices: ["pdf", "md"], default: "pdf" },
+      { key: "scrub", type: "toggle", default: true },
     ],
   },
   // ── Edit
