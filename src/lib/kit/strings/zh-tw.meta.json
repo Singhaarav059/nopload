@@ -473,6 +473,8 @@
 "Turn plain text or a .txt file into a clean, searchable PDF in any language": "將純文字或 .txt 檔案轉為整潔、可搜尋的 PDF，支援任何語言",
 "Markdown to PDF": "Markdown 轉 PDF",
 "Headings, lists, quotes, tables and code blocks typeset into a tidy PDF": "將標題、清單、引用、表格和程式碼塊排版成整潔的 PDF",
+"Spreadsheet Editor": "試算表編輯器",
+"Work with spreadsheets like Excel: formulas, formatting, sorting, charts and several sheets; open and save Excel and CSV files, or save as PDF": "像 Excel 一樣處理試算表：公式、格式、排序、圖表和多個工作表；開啟並儲存 Excel 和 CSV 檔案，或另存為 PDF",
 "CSV Studio": "CSV 工作室",
 "Explore, sort, filter, profile, clean and export tabular data": "瀏覽、排序、篩選、分析、清理和匯出表格資料",
 "JSON Studio": "JSON 工作室",

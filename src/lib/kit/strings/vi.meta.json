@@ -473,6 +473,8 @@
 "Turn plain text or a .txt file into a clean, searchable PDF in any language": "Biến văn bản thuần hoặc tệp .txt thành PDF gọn gàng, tìm kiếm được, ở mọi ngôn ngữ",
 "Markdown to PDF": "Markdown sang PDF",
 "Headings, lists, quotes, tables and code blocks typeset into a tidy PDF": "Tiêu đề, danh sách, trích dẫn, bảng và khối mã được dàn trang thành PDF gọn gàng",
+"Spreadsheet Editor": "Trình chỉnh sửa bảng tính",
+"Work with spreadsheets like Excel: formulas, formatting, sorting, charts and several sheets; open and save Excel and CSV files, or save as PDF": "Làm việc với bảng tính như Excel: công thức, định dạng, sắp xếp, biểu đồ và nhiều trang tính; mở và lưu tệp Excel và CSV hoặc lưu dưới dạng PDF",
 "CSV Studio": "CSV Studio",
 "Explore, sort, filter, profile, clean and export tabular data": "Khám phá, sắp xếp, lọc, phân tích, làm sạch và xuất dữ liệu dạng bảng",
 "JSON Studio": "JSON Studio",

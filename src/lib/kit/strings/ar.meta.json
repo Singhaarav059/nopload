@@ -473,6 +473,8 @@
 "Turn plain text or a .txt file into a clean, searchable PDF in any language": "حوّل نصًا عاديًا أو ملف ‎.txt إلى PDF نظيف وقابل للبحث بأي لغة",
 "Markdown to PDF": "Markdown إلى PDF",
 "Headings, lists, quotes, tables and code blocks typeset into a tidy PDF": "العناوين والقوائم والاقتباسات والجداول وكتل الشيفرة مُنضَّدة في PDF مرتب",
+"Spreadsheet Editor": "محرر جداول البيانات",
+"Work with spreadsheets like Excel: formulas, formatting, sorting, charts and several sheets; open and save Excel and CSV files, or save as PDF": "اعمل على جداول البيانات مثل Excel: الصيغ والتنسيق والفرز والمخططات وأوراق متعددة؛ افتح ملفات Excel وCSV واحفظها، أو احفظ بصيغة PDF",
 "CSV Studio": "استوديو CSV",
 "Explore, sort, filter, profile, clean and export tabular data": "استكشف البيانات الجدولية ورتّبها وصفّها وحلّلها ونظّفها وصدّرها",
 "JSON Studio": "استوديو JSON",

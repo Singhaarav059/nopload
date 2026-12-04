@@ -473,6 +473,8 @@
 "Turn plain text or a .txt file into a clean, searchable PDF in any language": "일반 텍스트나 .txt 파일을 어떤 언어든 검색 가능한 깔끔한 PDF로",
 "Markdown to PDF": "Markdown을 PDF로",
 "Headings, lists, quotes, tables and code blocks typeset into a tidy PDF": "제목, 목록, 인용, 표, 코드 블록을 깔끔한 PDF로 조판",
+"Spreadsheet Editor": "스프레드시트 편집기",
+"Work with spreadsheets like Excel: formulas, formatting, sorting, charts and several sheets; open and save Excel and CSV files, or save as PDF": "Excel처럼 스프레드시트 작업: 수식, 서식, 정렬, 차트, 여러 시트; Excel 및 CSV 파일을 열고 저장하거나 PDF로 저장",
 "CSV Studio": "CSV 스튜디오",
 "Explore, sort, filter, profile, clean and export tabular data": "표 형식 데이터를 탐색, 정렬, 필터, 프로파일링, 정리, 내보내기",
 "JSON Studio": "JSON 스튜디오",

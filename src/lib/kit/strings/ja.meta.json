@@ -473,6 +473,8 @@
 "Turn plain text or a .txt file into a clean, searchable PDF in any language": "プレーンテキストや .txt ファイルを、どの言語でも整った検索可能な PDF に",
 "Markdown to PDF": "Markdown を PDF に",
 "Headings, lists, quotes, tables and code blocks typeset into a tidy PDF": "見出し、リスト、引用、表、コードブロックをきれいな PDF に組版",
+"Spreadsheet Editor": "スプレッドシートエディター",
+"Work with spreadsheets like Excel: formulas, formatting, sorting, charts and several sheets; open and save Excel and CSV files, or save as PDF": "Excel のように表計算：数式、書式設定、並べ替え、グラフ、複数シート。Excel や CSV ファイルを開いて保存、または PDF で保存",
 "CSV Studio": "CSV スタジオ",
 "Explore, sort, filter, profile, clean and export tabular data": "表形式データの確認、並べ替え、絞り込み、分析、整理、書き出し",
 "JSON Studio": "JSON スタジオ",

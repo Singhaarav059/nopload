@@ -473,6 +473,8 @@
 "Turn plain text or a .txt file into a clean, searchable PDF in any language": "เปลี่ยนข้อความธรรมดาหรือไฟล์ .txt เป็น PDF ที่สะอาดและค้นหาได้ ในภาษาใดก็ได้",
 "Markdown to PDF": "Markdown เป็น PDF",
 "Headings, lists, quotes, tables and code blocks typeset into a tidy PDF": "หัวข้อ รายการ คำพูด ตาราง และบล็อกโค้ด จัดเรียงเป็น PDF ที่เรียบร้อย",
+"Spreadsheet Editor": "โปรแกรมแก้ไขสเปรดชีต",
+"Work with spreadsheets like Excel: formulas, formatting, sorting, charts and several sheets; open and save Excel and CSV files, or save as PDF": "ทำงานกับสเปรดชีตเหมือน Excel: สูตร การจัดรูปแบบ การเรียงลำดับ แผนภูมิ และหลายชีต เปิดและบันทึกไฟล์ Excel และ CSV หรือบันทึกเป็น PDF",
 "CSV Studio": "CSV Studio",
 "Explore, sort, filter, profile, clean and export tabular data": "สำรวจ เรียง กรอง ทำโปรไฟล์ ทำความสะอาด และส่งออกข้อมูลตาราง",
 "JSON Studio": "JSON Studio",

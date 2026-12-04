@@ -345,3 +345,32 @@ button.ie-none { background: linear-gradient(to top right, transparent 46%, #e11
 .doc-page hr { border: 0; border-top: 1px solid #9aa0a6; margin: 8pt 0; }
 .doc-page hr.page-break { border-top: 1.5px dashed #2f5496; margin: 12pt 0; position: relative; overflow: visible; }
 .doc-page hr.page-break::after { content: "Page break"; position: absolute; left: 50%; top: -0.75em; transform: translateX(-50%); background: #fff; color: #2f5496; font: 600 9px/1.5 system-ui, sans-serif; padding: 0 6px; }
+
+/* Spreadsheet Editor (components/kit/custom/SheetEditor.tsx). The grid is light like
+   paper in both themes, as in the Document Editor. */
+.sx-grid { height: min(62vh, 640px); font: 11pt/1.2 Calibri, Carlito, Arial, sans-serif; color: #111; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }
+.sx-grid:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.sx-head-row { position: sticky; top: 0; z-index: 4; height: 24px; }
+.sx-corner { position: sticky; left: 0; z-index: 5; display: block; width: 44px; height: 24px; background: #f1f3f5; border-right: 1px solid #d0d4d9; border-bottom: 1px solid #d0d4d9; }
+.sx-colhead, .sx-rowhead { position: absolute; display: flex; align-items: center; justify-content: center; background: #f1f3f5; color: #4b5563; font: 12px system-ui, sans-serif; box-sizing: border-box; }
+.sx-colhead { top: 0; height: 24px; border-right: 1px solid #d0d4d9; border-bottom: 1px solid #d0d4d9; }
+.sx-rowcol { position: sticky; left: 0; z-index: 3; width: 44px; }
+.sx-rowhead { left: 0; width: 44px; border-right: 1px solid #d0d4d9; border-bottom: 1px solid #d0d4d9; }
+.sx-colhead.on, .sx-rowhead.on { background: #dfe7fb; color: #1f3d99; font-weight: 600; }
+.sx-rz-c { position: absolute; right: -3px; top: 0; width: 6px; height: 100%; cursor: col-resize; z-index: 1; }
+.sx-rz-r { position: absolute; bottom: -3px; left: 0; height: 6px; width: 100%; cursor: row-resize; z-index: 1; }
+.sx-body { position: absolute; }
+.sx-vl { position: absolute; width: 1px; background: #e3e6ea; pointer-events: none; }
+.sx-hl { position: absolute; height: 1px; background: #e3e6ea; pointer-events: none; }
+.sx-cell { position: absolute; display: flex; align-items: flex-end; padding: 0 4px 2px; box-sizing: border-box; overflow: visible; pointer-events: none; }
+.sx-sel { position: absolute; background: rgba(59, 130, 246, 0.1); border: 1px solid #2563eb; pointer-events: none; box-sizing: border-box; }
+.sx-active { position: absolute; border: 2px solid #2563eb; pointer-events: none; box-sizing: border-box; }
+.sx-fillto { position: absolute; border: 1px dashed #2563eb; pointer-events: none; }
+.sx-freeze { position: absolute; left: 0; height: 2px; background: #9ca3af; pointer-events: none; }
+.sx-handle { position: absolute; width: 8px; height: 8px; background: #2563eb; border: 1px solid #fff; cursor: crosshair; z-index: 2; }
+@media (pointer: coarse) { .sx-handle { width: 14px; height: 14px; } }
+.sx-input { position: absolute; z-index: 6; box-sizing: border-box; padding: 0 4px; border: 2px solid #2563eb; background: #fff; color: #111; font: inherit; outline: none; user-select: text; -webkit-user-select: text; }
+.sx-input.idle { opacity: 0; pointer-events: none; border: 0; caret-color: transparent; }
+.sx-sugg { position: absolute; z-index: 7; display: grid; min-width: 140px; background: #fff; border: 1px solid #d0d4d9; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.15); overflow: hidden; }
+.sx-sugg button { text-align: left; padding: 4px 10px; font: 12px ui-monospace, monospace; color: #111; }
+.sx-sugg button[aria-selected="true"], .sx-sugg button:hover { background: #dfe7fb; }

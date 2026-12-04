@@ -473,6 +473,8 @@
 "Turn plain text or a .txt file into a clean, searchable PDF in any language": "Geuza maandishi tupu au faili ya .txt kuwa PDF safi inayotafutika, kwa lugha yoyote",
 "Markdown to PDF": "Markdown kuwa PDF",
 "Headings, lists, quotes, tables and code blocks typeset into a tidy PDF": "Vichwa, orodha, nukuu, majedwali na vipande vya msimbo vikipangwa kuwa PDF nadhifu",
+"Spreadsheet Editor": "Kihariri cha Lahajedwali",
+"Work with spreadsheets like Excel: formulas, formatting, sorting, charts and several sheets; open and save Excel and CSV files, or save as PDF": "Fanya kazi na lahajedwali kama Excel: fomula, uumbizaji, upangaji, chati na laha kadhaa; fungua na uhifadhi faili za Excel na CSV, au hifadhi kama PDF",
 "CSV Studio": "CSV Studio",
 "Explore, sort, filter, profile, clean and export tabular data": "Chunguza, panga, chuja, changanua, safisha na hamisha data ya majedwali",
 "JSON Studio": "JSON Studio",

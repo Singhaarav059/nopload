@@ -473,6 +473,8 @@
 "Turn plain text or a .txt file into a clean, searchable PDF in any language": "Düz metni veya bir .txt dosyasını herhangi bir dilde temiz, aranabilir bir PDF’ye dönüştürün",
 "Markdown to PDF": "Markdown’dan PDF’ye",
 "Headings, lists, quotes, tables and code blocks typeset into a tidy PDF": "Başlıklar, listeler, alıntılar, tablolar ve kod blokları düzenli bir PDF’ye dizilir",
+"Spreadsheet Editor": "Elektronik Tablo Düzenleyici",
+"Work with spreadsheets like Excel: formulas, formatting, sorting, charts and several sheets; open and save Excel and CSV files, or save as PDF": "Elektronik tablolarla Excel gibi çalışın: formüller, biçimlendirme, sıralama, grafikler ve birden çok sayfa; Excel ve CSV dosyalarını açıp kaydedin veya PDF olarak kaydedin",
 "CSV Studio": "CSV Stüdyosu",
 "Explore, sort, filter, profile, clean and export tabular data": "Tablo verilerini keşfedin, sıralayın, filtreleyin, profilini çıkarın, temizleyin ve dışa aktarın",
 "JSON Studio": "JSON Stüdyosu",

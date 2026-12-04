@@ -473,6 +473,8 @@
 "Turn plain text or a .txt file into a clean, searchable PDF in any language": "Превратите обычный текст или файл .txt в чистый PDF с поиском на любом языке",
 "Markdown to PDF": "Markdown в PDF",
 "Headings, lists, quotes, tables and code blocks typeset into a tidy PDF": "Заголовки, списки, цитаты, таблицы и блоки кода, свёрстанные в аккуратный PDF",
+"Spreadsheet Editor": "Редактор таблиц",
+"Work with spreadsheets like Excel: formulas, formatting, sorting, charts and several sheets; open and save Excel and CSV files, or save as PDF": "Работайте с таблицами как в Excel: формулы, форматирование, сортировка, диаграммы и несколько листов; открывайте и сохраняйте файлы Excel и CSV или сохраняйте в PDF",
 "CSV Studio": "CSV-студия",
 "Explore, sort, filter, profile, clean and export tabular data": "Изучайте, сортируйте, фильтруйте, профилируйте, очищайте и экспортируйте табличные данные",
 "JSON Studio": "JSON-студия",

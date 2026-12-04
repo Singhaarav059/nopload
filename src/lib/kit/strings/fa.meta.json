@@ -473,6 +473,8 @@
 "Turn plain text or a .txt file into a clean, searchable PDF in any language": "متن ساده یا فایل .txt را به PDF تمیز و قابل جست‌وجو به هر زبانی تبدیل کنید",
 "Markdown to PDF": "Markdown به PDF",
 "Headings, lists, quotes, tables and code blocks typeset into a tidy PDF": "سرتیترها، فهرست‌ها، نقل‌قول‌ها، جدول‌ها و بلوک‌های کد در یک PDF مرتب حروف‌چینی می‌شوند",
+"Spreadsheet Editor": "ویرایشگر صفحه‌گسترده",
+"Work with spreadsheets like Excel: formulas, formatting, sorting, charts and several sheets; open and save Excel and CSV files, or save as PDF": "با صفحه‌گسترده‌ها مثل Excel کار کنید: فرمول‌ها، قالب‌بندی، مرتب‌سازی، نمودارها و چند برگه؛ فایل‌های Excel و CSV را باز و ذخیره کنید یا به PDF ذخیره کنید",
 "CSV Studio": "استودیوی CSV",
 "Explore, sort, filter, profile, clean and export tabular data": "داده‌های جدولی را بکاوید، مرتب کنید، فیلتر کنید، نمایه بگیرید، پاک‌سازی و صادر کنید",
 "JSON Studio": "استودیوی JSON",

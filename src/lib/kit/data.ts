@@ -127,6 +127,7 @@ function jsonError(text: string, e: Error): Out {
 }
 
 export const DATA_TOOLS: KitTool[] = [
+  c({ slug: "spreadsheet-editor", name: "Spreadsheet Editor", desc: "Work with spreadsheets like Excel: formulas, formatting, sorting, charts and several sheets; open and save Excel and CSV files, or save as PDF", keywords: "excel xlsx spreadsheet formulas sheets calc workbook table online free", input: "none", custom: "sheet", featured: true }),
   c({ slug: "csv-studio", name: "CSV Studio", desc: "Explore, sort, filter, profile, clean and export tabular data", input: "none", custom: "csv", featured: true }),
   c({ slug: "json-studio", name: "JSON Studio", desc: "Format, validate, explore and convert JSON", sample: JSON_SAMPLE, featured: true, opts: [sel("view", "Show", [["pretty", "Formatted"], ["tree", "Tree"], ["min", "Minified"], ["csv", "As CSV"], ["schema", "JSON Schema"]]), own(sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["t", "Tab"]]), { kind: "number", min: 0, max: 10, default: "3" })], run: ({ text, o }) => {
     let v: unknown;
