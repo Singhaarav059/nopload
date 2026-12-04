@@ -498,7 +498,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   if (view === "done") {
     return outputs[0]?.print
       ? <PrintResults outputs={outputs} onReset={reset} />
-      : <Results tool={tool} outputs={outputs} onReset={reset} egress={runEgress} />;
+      : <Results tool={tool} outputs={outputs} onReset={reset} egress={runEgress} originals={files} />;
   }
 
   const errorBox = error && <ErrorBox problem={error} toolId={tool.id} />;

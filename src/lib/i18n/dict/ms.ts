@@ -1178,6 +1178,8 @@ const d: { [K in DictKey]?: string } = {
   "res.pdfaDowngraded": "Bukan setiap aksara dipetakan kepada Unicode, jadi fail disimpan sebagai PDF/A-{level}.",
   "res.rebuilt": "Fail itu rosak teruk, jadi halamannya dibina semula sebagai imej. Jalankan OCR supaya teks boleh dicari semula.",
   "res.ocrNone": "Tiada teks dikenal pasti. Semak bahasa dokumen dan cuba resolusi lebih tinggi.",
+  "res.ocrRead": "{pages} daripada {total} halaman imbasan dibaca: {words} perkataan kini boleh dicari, dipilih dan disalin.",
+  "res.compareQuality": "Bandingkan kualiti dengan yang asal",
   "res.ocrUsed": "Halaman imbasan dibaca dengan OCR. Semak nama dan nombor dengan dokumen asal.",
   "res.ocrSkipped": "OCR tidak dapat dimulakan, jadi halaman imbasan ditukar tanpa teksnya. Jika anda di luar talian, cuba lagi apabila anda dalam talian.",
   "res.officeTruncated": "Satu helaian melebihi {n} halaman, jadi PDF berhenti di situ. Pisahkan helaian itu, atau pilih kesetiaan tinggi, untuk mendapatkan semuanya.",

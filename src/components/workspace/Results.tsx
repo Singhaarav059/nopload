@@ -13,6 +13,7 @@ import { handOff } from "@/lib/handoff";
 import { humanSize, type Output } from "@/lib/pdf/common";
 import { markdownToText } from "@/lib/ai/extractive";
 import { TablePreview } from "./TablePreview";
+import { CompareQuality } from "./CompareQuality";
 import { blocksOf } from "@/lib/ai/format";
 import { Blocks } from "./AnswerBlocks";
 import { TOOLS, type Tool, type ToolId } from "@/lib/tools";
@@ -43,7 +44,8 @@ async function zipAll(outputs: Output[]) {
   return zipBlob(outputs.map((o) => ({ name: o.name, blob: o.blob, level: /\.(md|txt|csv|html?|json|xml|svg)$/i.test(o.name) ? 6 : 0 })));
 }
 
-export function Results({ tool, outputs, onReset, egress }: { tool: Tool; outputs: Output[]; onReset: () => void; egress?: RunEgress | null }) {
+// originals: the files the job was given (Compress compares its result with them).
+export function Results({ tool, outputs, onReset, egress, originals }: { tool: Tool; outputs: Output[]; onReset: () => void; egress?: RunEgress | null; originals?: File[] }) {
   const { t, href, locale } = useI18n();
   const [zipping, setZipping] = useState(false);
   // The files are too large together for one ZIP.
@@ -208,6 +210,12 @@ export function Results({ tool, outputs, onReset, egress }: { tool: Tool; output
           </p>
         );
       })()}
+      {first?.note?.startsWith("ocrRead:") && (() => {
+        // Several files: added up.
+        const read = outputs.map((o) => o.note?.startsWith("ocrRead:") ? o.note.split(":").slice(1).map(Number) : [0, 0, 0]);
+        const [pages, total, words] = [0, 1, 2].map((k) => read.reduce((n, r) => n + (r[k] || 0), 0));
+        return <p className="tabular mt-2 text-[15px] text-ink-2" data-ocr-read={words}>{t("res.ocrRead", { pages, total, words: words.toLocaleString(locale) })}</p>;
+      })()}
       {first?.note === "ocrNone" && <p className="mt-2 text-[15px] text-muted">{t("res.ocrNone")}</p>}
       {first?.note === "ocrDoubtful" && <p className="mt-2 text-[15px] text-muted">{t("res.ocrDoubtful")}</p>}
       {first?.note === "ocrUsed" && <p className="mt-2 text-[15px] text-muted">{t("res.ocrUsed")}</p>}
@@ -281,6 +289,8 @@ export function Results({ tool, outputs, onReset, egress }: { tool: Tool; output
         <button className="btn btn-quiet btn-lg" onClick={onReset}><RefreshCw size={18} /> {t("res.startOver")}</button>
       </div>
       {zipTooLarge && <p role="alert" className="mx-auto mt-3 max-w-[520px] text-[14px] text-danger">{t("res.zipTooLarge")}</p>}
+      {/* Under the buttons, so opening it doesn't push Download away. */}
+      {tool.id === "compress" && pdfs.length === 1 && outputs.length === 1 && originals?.length === 1 && <CompareQuality before={originals[0]} after={pdfs[0].blob} />}
 
       {outputs.length > 1 && !summary && (
         <div className="mx-auto mt-6 max-w-[980px] rounded-xl border border-line bg-surface p-4 text-start">

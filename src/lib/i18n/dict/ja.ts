@@ -583,6 +583,8 @@ const d: { [K in DictKey]?: string } = {
   "res.pdfaDowngraded": "一部の文字が Unicode に対応付けられていないため、PDF/A-{level} として保存しました。",
   "res.rebuilt": "ファイルの破損がひどかったため、ページを画像として再構築しました。OCR を実行すると、再びテキストを検索できるようになります。",
   "res.ocrNone": "テキストを認識できませんでした。文書の言語を確認し、より高い解像度でお試しください。",
+  "res.ocrRead": "スキャンされた {total} ページのうち {pages} ページを読み取りました。{words} 語を検索・選択・コピーできるようになりました。",
+  "res.compareQuality": "元のファイルと画質を比べる",
   "res.ocrDoubtful": "読み取りにくいページがあったため、確実に認識できた単語だけを追加しました。より鮮明なスキャンや高い解像度で改善する場合があります。",
   "res.continue": "続けて使う",
   "res.startOver": "最初からやり直す",

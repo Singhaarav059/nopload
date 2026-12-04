@@ -1195,6 +1195,8 @@ const d: { [K in DictKey]?: string } = {
   "res.pdfaDowngraded": "Certains caractères ne sont pas associés à Unicode, le fichier a donc été enregistré en PDF/A-{level}.",
   "res.rebuilt": "Le fichier était très endommagé : ses pages ont été reconstruites en images. Lancez l’OCR pour rendre le texte de nouveau recherchable.",
   "res.ocrNone": "Aucun texte n’a été reconnu. Vérifiez la langue du document et essayez une résolution plus élevée.",
+  "res.ocrRead": "{pages} pages numérisées sur {total} lues : {words} mots que vous pouvez désormais rechercher, sélectionner et copier.",
+  "res.compareQuality": "Comparer la qualité avec l’original",
   "res.ocrUsed": "Les pages numérisées ont été lues par OCR. Vérifiez les noms et les chiffres par rapport à l’original.",
   "res.ocrSkipped": "L’OCR n’a pas pu démarrer, les pages numérisées ont donc été converties sans leur texte. Si vous êtes hors ligne, réessayez une fois en ligne.",
   "res.officeTruncated": "Une feuille dépasse {n} pages, le PDF s'arrête donc là. Divisez la feuille ou choisissez la haute fidélité pour l'obtenir en entier.",

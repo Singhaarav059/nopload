@@ -1178,6 +1178,8 @@ const d: { [K in DictKey]?: string } = {
   "res.pdfaDowngraded": "Alla tecken är inte kopplade till Unicode, så filen sparades som PDF/A-{level} i stället.",
   "res.rebuilt": "Filen var svårt skadad, så sidorna byggdes om som bilder. Kör OCR för att göra texten sökbar igen.",
   "res.ocrNone": "Ingen text kändes igen. Kontrollera dokumentets språk och prova en högre upplösning.",
+  "res.ocrRead": "{pages} av {total} skannade sidor lästa: {words} ord som du nu kan söka i, markera och kopiera.",
+  "res.compareQuality": "Jämför kvaliteten med originalet",
   "res.ocrUsed": "Skannade sidor lästes med OCR. Kontrollera namn och siffror mot originalet.",
   "res.ocrSkipped": "OCR kunde inte starta, så skannade sidor konverterades utan sin text. Om du är offline kan du försöka igen när du är online.",
   "res.officeTruncated": "Ett blad blev längre än {n} sidor, så PDF:en slutar där. Dela upp bladet eller välj hög precision för att få med allt.",

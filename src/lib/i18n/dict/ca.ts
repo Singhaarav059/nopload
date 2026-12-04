@@ -1178,6 +1178,8 @@ const d: { [K in DictKey]?: string } = {
   "res.pdfaDowngraded": "No tots els caràcters estan associats a Unicode, així que s’ha desat com a PDF/A-{level}.",
   "res.rebuilt": "El fitxer estava molt danyat, així que les pàgines s’han reconstruït com a imatges. Executa l’OCR perquè el text torni a ser cercable.",
   "res.ocrNone": "No s’ha reconegut cap text. Revisa la llengua del document i prova amb una resolució més alta.",
+  "res.ocrRead": "S'han llegit {pages} de {total} pàgines escanejades: {words} paraules que ara pots cercar, seleccionar i copiar.",
+  "res.compareQuality": "Compara la qualitat amb l'original",
   "res.ocrUsed": "Les pàgines escanejades s’han llegit amb OCR. Comprova els noms i les xifres amb l’original.",
   "res.ocrSkipped": "L’OCR no s’ha pogut iniciar, així que les pàgines escanejades s’han convertit sense el text. Si no tens connexió, torna-ho a provar quan en tinguis.",
   "res.officeTruncated": "Un full supera les {n} pàgines, així que el PDF s'atura aquí. Divideix el full o tria alta fidelitat per obtenir-lo sencer.",

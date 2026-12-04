@@ -583,6 +583,8 @@ const d: { [K in DictKey]?: string } = {
   "res.pdfaDowngraded": "모든 문자가 유니코드에 매핑되지 않아 PDF/A-{level}(으)로 저장했습니다.",
   "res.rebuilt": "파일이 심하게 손상되어 페이지를 이미지로 다시 만들었습니다. OCR을 실행하면 텍스트를 다시 검색할 수 있습니다.",
   "res.ocrNone": "인식된 텍스트가 없습니다. 문서 언어를 확인하고 더 높은 해상도로 시도하세요.",
+  "res.ocrRead": "스캔한 {total}페이지 중 {pages}페이지를 읽었습니다. 이제 {words}개 단어를 검색하고 선택하고 복사할 수 있습니다.",
+  "res.compareQuality": "원본과 품질 비교",
   "res.ocrDoubtful": "읽기 어려운 페이지가 있어 확실하게 인식된 단어만 추가했습니다. 더 깨끗한 스캔이나 더 높은 해상도가 도움이 될 수 있습니다.",
   "res.continue": "이어서 사용하기",
   "res.startOver": "처음부터",

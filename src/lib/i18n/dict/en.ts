@@ -2354,6 +2354,8 @@ const en = {
   "res.totalsOk": "{n|one:# total or balance checked|other:# totals and balances checked}: everything adds up. They're marked green, and listed on the Checks sheet.",
   "res.totalsBad": "{bad|one:# figure doesn't|other:# figures don't} add up, out of {n} checked. Each is marked red with the right figure in a note, and listed on the Checks sheet. Check them against the PDF: the PDF may be wrong, or a number was misread.",
   "res.ocrNone": "No text was recognised. Check the document language and try a higher resolution.",
+  "res.ocrRead": "Read {pages} of {total} scanned pages: {words} words you can now search, select and copy.",
+  "res.compareQuality": "Compare quality with the original",
   "res.ocrUsed": "Scanned pages were read with OCR. Check names and numbers against the original.",
   "res.lowerDpi": "Some pages were too big to make at this resolution, so they were made at {dpi} DPI.",
   "res.skipped": "Left out because they couldn't be processed: {list}.",

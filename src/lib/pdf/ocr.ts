@@ -140,7 +140,9 @@ type OcrOptions = { ocrLang: string; dpi: string; ocrEngine?: string; force?: bo
 
 export async function ocr(file: File, o: OcrOptions, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
   const r = await textLayer(await bytesOf(file), file.name, o, false, progress, signal);
-  return [{ name: `${baseName(file.name)}-ocr.pdf`, blob: pdfBlob(r.bytes), note: r.note, skipped: r.skipped }];
+  // Read well: how much, so the result can say what it found ("ocrRead:pages:of:words").
+  const note = r.note ?? ("read" in r && r.read ? `ocrRead:${r.read.pages}:${r.pages}:${r.read.words}` : undefined);
+  return [{ name: `${baseName(file.name)}-ocr.pdf`, blob: pdfBlob(r.bytes), note, skipped: r.skipped }];
 }
 
 // For PDF to Word, Excel, PowerPoint and Markdown: scanned pages get the OCR
@@ -300,6 +302,7 @@ async function readScans(src: PDFDocumentProxy, bytes: Uint8Array, name: string,
   const count = accurate ? 1 : Math.max(1, Math.min(most, Math.floor(cores / 2), todo.length));
   let recognised = 0;
   let doubtfulPages = 0;
+  let wordsRead = 0;
   const skipped: Skipped[] = [];
   let done = src.numPages - todo.length;
   progress?.(done, src.numPages);
@@ -341,6 +344,7 @@ async function readScans(src: PDFDocumentProxy, bytes: Uint8Array, name: string,
         }
         const { words, turns, confidence, doubtful } = read;
         if (words.length) recognised++;
+        wordsRead += words.length;
         if (doubtful) doubtfulPages++;
         const text = existingText.get(i) ?? [];
         addInvisibleText(doc, pages[i - 1], words.map((w) => toWord(w.text, w.corners, viewport)).filter((w) => !alreadyThere(w, text)));
@@ -354,5 +358,5 @@ async function readScans(src: PDFDocumentProxy, bytes: Uint8Array, name: string,
   }
   signal?.throwIfAborted();
   const note = recognised === 0 ? "ocrNone" : doubtfulPages ? "ocrDoubtful" : undefined;
-  return { bytes: await doc.save({ useObjectStreams: true, addDefaultPage: false }), pages: todo.length, note, skipped: skipped.length ? skipped : undefined };
+  return { bytes: await doc.save({ useObjectStreams: true, addDefaultPage: false }), pages: todo.length, note, skipped: skipped.length ? skipped : undefined, read: { pages: recognised, words: wordsRead } };
 }

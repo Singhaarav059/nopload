@@ -1178,6 +1178,8 @@ const d: { [K in DictKey]?: string } = {
   "res.pdfaDowngraded": "Si kila herufi imehusishwa na Unicode, kwa hiyo imehifadhiwa kama PDF/A-{level} badala yake.",
   "res.rebuilt": "Faili iliharibika sana, kwa hivyo kurasa zake zimejengwa upya kama picha. Endesha OCR ili maandishi yatafutike tena.",
   "res.ocrNone": "Hakuna maandishi yaliyotambuliwa. Kagua lugha ya hati na ujaribu ubora wa juu zaidi.",
+  "res.ocrRead": "Kurasa {pages} kati ya {total} zilizochanganuliwa zimesomwa: maneno {words} sasa yanaweza kutafutwa, kuchaguliwa na kunakiliwa.",
+  "res.compareQuality": "Linganisha ubora na asili",
   "res.ocrUsed": "Kurasa zilizochanganuliwa zimesomwa kwa OCR. Hakiki majina na namba dhidi ya asili.",
   "res.ocrSkipped": "OCR haikuweza kuanza, kwa hiyo kurasa zilizochanganuliwa zimebadilishwa bila maandishi yake. Kama uko nje ya mtandao, jaribu tena utakapokuwa mtandaoni.",
   "res.officeTruncated": "Laha moja limezidi kurasa {n}, kwa hivyo PDF inaishia hapo. Gawanya laha, au chagua uaminifu wa juu, ili kupata yote.",

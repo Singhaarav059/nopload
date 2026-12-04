@@ -1178,6 +1178,8 @@ const d: { [K in DictKey]?: string } = {
   "res.pdfaDowngraded": "No todos los caracteres están asociados a Unicode, así que se guardó como PDF/A-{level}.",
   "res.rebuilt": "El archivo estaba muy dañado, así que sus páginas se reconstruyeron como imágenes. Ejecuta el OCR para que el texto vuelva a poder buscarse.",
   "res.ocrNone": "No se reconoció ningún texto. Revisa el idioma del documento y prueba con una resolución más alta.",
+  "res.ocrRead": "Se leyeron {pages} de {total} páginas escaneadas: {words} palabras que ya puedes buscar, seleccionar y copiar.",
+  "res.compareQuality": "Comparar la calidad con el original",
   "res.ocrUsed": "Las páginas escaneadas se leyeron con OCR. Comprueba nombres y cifras con el original.",
   "res.ocrSkipped": "El OCR no pudo iniciarse, así que las páginas escaneadas se convirtieron sin su texto. Si no tienes conexión, vuelve a intentarlo cuando estés en línea.",
   "res.officeTruncated": "Una hoja supera las {n} páginas, así que el PDF se detiene ahí. Divide la hoja o elige alta fidelidad para obtenerla completa.",

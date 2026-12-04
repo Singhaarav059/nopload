@@ -583,6 +583,8 @@ const d: { [K in DictKey]?: string } = {
   "res.pdfaDowngraded": "並非所有字元都對應到 Unicode，因此已改存為 PDF/A-{level}。",
   "res.rebuilt": "檔案損壞嚴重，頁面已重建為圖片。進行文字辨識後即可再次搜尋文字。",
   "res.ocrNone": "沒有辨識到文字。請確認文件語言，並嘗試更高的解析度。",
+  "res.ocrRead": "已讀取 {total} 頁掃描頁中的 {pages} 頁：現在可以搜尋、選取和複製 {words} 個詞。",
+  "res.compareQuality": "與原檔案比較畫質",
   "res.ocrDoubtful": "部分頁面難以辨識，因此只加入了有把握辨識的文字。更清晰的掃描或更高的解析度可能會有幫助。",
   "res.continue": "接著使用",
   "res.startOver": "重新開始",

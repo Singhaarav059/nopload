@@ -1178,6 +1178,8 @@ const d: { [K in DictKey]?: string } = {
   "res.pdfaDowngraded": "Her karakter Unicode’a eşlenmiyor, bu yüzden PDF/A-{level} olarak kaydedildi.",
   "res.rebuilt": "Dosya ağır hasarlıydı, bu yüzden sayfaları görsel olarak yeniden oluşturuldu. Metni yeniden aranabilir yapmak için OCR çalıştırın.",
   "res.ocrNone": "Hiç metin tanınmadı. Belgenin dilini kontrol edin ve daha yüksek bir çözünürlük deneyin.",
+  "res.ocrRead": "Taranmış {total} sayfadan {pages} tanesi okundu: {words} kelime artık aranabilir, seçilebilir ve kopyalanabilir.",
+  "res.compareQuality": "Kaliteyi orijinalle karşılaştır",
   "res.ocrUsed": "Taranmış sayfalar OCR ile okundu. Adları ve sayıları asıl belgeyle karşılaştırın.",
   "res.ocrSkipped": "OCR başlatılamadı, bu yüzden taranmış sayfalar metinleri olmadan dönüştürüldü. Çevrimdışıysanız çevrimiçi olduğunuzda yeniden deneyin.",
   "res.officeTruncated": "Bir sayfa {n} sayfayı aştığı için PDF orada bitiyor. Tamamını almak için sayfayı bölün veya yüksek doğruluğu seçin.",

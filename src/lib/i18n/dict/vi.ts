@@ -1178,6 +1178,8 @@ const d: { [K in DictKey]?: string } = {
   "res.pdfaDowngraded": "Không phải ký tự nào cũng ánh xạ sang Unicode, nên tệp được lưu dưới dạng PDF/A-{level}.",
   "res.rebuilt": "Tệp bị hỏng nặng nên các trang đã được dựng lại dưới dạng ảnh. Hãy chạy OCR để tìm kiếm được chữ trở lại.",
   "res.ocrNone": "Không nhận dạng được chữ nào. Hãy kiểm tra ngôn ngữ tài liệu và thử độ phân giải cao hơn.",
+  "res.ocrRead": "Đã đọc {pages} trên {total} trang quét: giờ bạn có thể tìm, chọn và sao chép {words} từ.",
+  "res.compareQuality": "So sánh chất lượng với bản gốc",
   "res.ocrUsed": "Các trang scan đã được đọc bằng OCR. Hãy đối chiếu tên và số liệu với bản gốc.",
   "res.ocrSkipped": "Không thể khởi động OCR, nên các trang scan đã được chuyển đổi mà không có chữ. Nếu bạn đang ngoại tuyến, hãy thử lại khi có mạng.",
   "res.officeTruncated": "Một trang tính dài quá {n} trang nên PDF dừng ở đó. Hãy chia nhỏ trang tính hoặc chọn độ trung thực cao để có toàn bộ.",

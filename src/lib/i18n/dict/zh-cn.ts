@@ -583,6 +583,8 @@ const d: { [K in DictKey]?: string } = {
   "res.pdfaDowngraded": "并非所有字符都映射到 Unicode，因此已另存为 PDF/A-{level}。",
   "res.rebuilt": "文件损坏严重，页面已重建为图片。进行文字识别后即可重新搜索文字。",
   "res.ocrNone": "未识别到文字。请检查文档语言，并尝试更高的分辨率。",
+  "res.ocrRead": "已读取 {total} 页扫描页中的 {pages} 页：现在可以搜索、选择和复制 {words} 个词。",
+  "res.compareQuality": "与原文件比较画质",
   "res.ocrDoubtful": "部分页面难以辨认，因此只添加了有把握识别的文字。更清晰的扫描或更高的分辨率可能会有帮助。",
   "res.continue": "继续使用",
   "res.startOver": "重新开始",

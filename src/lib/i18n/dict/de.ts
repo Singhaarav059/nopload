@@ -1195,6 +1195,8 @@ const d: { [K in DictKey]?: string } = {
   "res.pdfaDowngraded": "Nicht jedes Zeichen ist Unicode zugeordnet, daher wurde stattdessen als PDF/A-{level} gespeichert.",
   "res.rebuilt": "Die Datei war stark beschädigt, daher wurden ihre Seiten als Bilder neu aufgebaut. Starte die OCR, damit der Text wieder durchsuchbar ist.",
   "res.ocrNone": "Es wurde kein Text erkannt. Prüfe die Sprache des Dokuments und versuche eine höhere Auflösung.",
+  "res.ocrRead": "{pages} von {total} gescannten Seiten gelesen: {words} Wörter, die Sie jetzt suchen, markieren und kopieren können.",
+  "res.compareQuality": "Qualität mit dem Original vergleichen",
   "res.ocrUsed": "Gescannte Seiten wurden per OCR gelesen. Prüfe Namen und Zahlen anhand des Originals.",
   "res.ocrSkipped": "Die OCR konnte nicht starten, gescannte Seiten wurden also ohne ihren Text umgewandelt. Wenn du offline bist, versuche es noch einmal, sobald du online bist.",
   "res.officeTruncated": "Ein Blatt ist länger als {n} Seiten, daher endet das PDF dort. Teilen Sie das Blatt oder wählen Sie Hohe Genauigkeit, um alles zu erhalten.",
