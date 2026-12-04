@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { AlertTriangle, ArrowRight, Download, Loader2, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, ChevronDown, Download, Loader2, X } from "lucide-react";
 import { RecentFiles } from "../RecentFiles";
 import { useI18n } from "../I18n";
 import type { Stamp } from "./StampPreview";
@@ -665,8 +665,18 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       <div>
         {dropHint}
         {errorBox}
-        {tool.options.length > 0 && (
+        {tool.options.length > 0 && tool.options.length <= 2 && (
           <div className="mb-4 max-w-[420px]"><Options restore defs={tool.options} values={options} onChange={(k, v) => setOptions((o) => ({ ...o, [k]: v }))} /></div>
+        )}
+        {/* Several settings (Redact's resolution, box look, OCR language): folded, so the page
+            comes first instead of a screen further down. */}
+        {tool.options.length > 2 && (
+          <details className="group mb-4 max-w-[420px] rounded-xl border border-line bg-surface px-4 py-3" data-editor-options>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-[15px] font-semibold [&::-webkit-details-marker]:hidden">
+              {t("ws.options")} <ChevronDown size={18} aria-hidden className="text-muted transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="mt-3"><Options restore defs={tool.options} values={options} onChange={(k, v) => setOptions((o) => ({ ...o, [k]: v }))} /></div>
+          </details>
         )}
         {/* Crop and redact take a batch: the first file is on the canvas, the rest get the same box or searches. */}
         {tool.multiple && (

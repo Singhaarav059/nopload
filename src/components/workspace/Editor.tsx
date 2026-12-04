@@ -27,7 +27,7 @@ import type { PresetName } from "@/lib/pdf/security";
 import type { PageText } from "@/lib/pdf/text";
 import { moveLayer } from "@/lib/pdf/layers";
 import { parseRanges, type Output, type Progress } from "@/lib/pdf/common";
-import { forFile } from "@/lib/pdf/errors";
+import { forFile, PdfError } from "@/lib/pdf/errors";
 import { isFieldKind, type FieldKind } from "@/lib/pdf/formsmeta";
 import type { ToolId } from "@/lib/tools";
 import { setEditorSource, type EditorSnapshot } from "@/lib/session";
@@ -248,6 +248,8 @@ export function Editor({
   const [preview, setPreview] = useState<{ key: string; page: number; width: number; url: string; blob: Blob } | null>(null);
   const [previewState, setPreviewState] = useState<{ key: string; busy: boolean; error: string | null; note: string | null }>({ key: "[]", busy: false, error: null, note: null });
   const [query, setQuery] = useState("");
+  // Redact: whole pages to black out, typed as ranges ("1-3, 5").
+  const [wholePages, setWholePages] = useState("");
   const [found, setFound] = useState<number | null>(null);
   const [matchCase, setMatchCase] = useState(false);
   const [wholeWord, setWholeWord] = useState(false);
@@ -286,7 +288,11 @@ export function Editor({
   });
 
   useEffect(() => {
-    pageSizes(file).then(setSizes).catch((e) => {
+    pageSizes(file).then((s) => {
+      // A PDF with no pages: say so, as the other tools do, instead of an empty board.
+      if (!s.length) throw new PdfError("no_pages", file.name);
+      setSizes(s);
+    }).catch((e) => {
       setSizes([]);
       failed.current(e);
     });
@@ -1058,6 +1064,18 @@ export function Editor({
     setFound(n);
   };
 
+  // Redact: a mark over the whole of each page (zero-based), once per page.
+  const blackOut = (pages: number[]) => {
+    const full = (m: Mark) => m.rect.x <= 0 && m.rect.y <= 0 && m.rect.w >= 1 && m.rect.h >= 1;
+    marks.set((l) => [...l, ...pages.filter((p) => !l.some((m) => m.page === p && full(m))).map((p) => ({ id: uid(), page: p, rect: { x: 0, y: 0, w: 1, h: 1 } }))]);
+  };
+  const applyWholePages = () => {
+    const pages = placementPages("custom", wholePages, sizes.length);
+    if (!pages.length) return;
+    blackOut(pages);
+    setWholePages("");
+  };
+
   // ── Forms: suggest fields for the blanks of a flat form.
   const detectFields = async () => {
     setDetected("busy");
@@ -1640,7 +1658,7 @@ export function Editor({
             <div>
               <p className="mb-1.5 text-[13px] font-medium text-ink-2">{t("ed.redactPresets")}</p>
               {/* Everything a document can give away about a person (long numbers aside: the ID presets cover those), at once. */}
-              <button className="btn btn-quiet btn-sm mb-2 w-full justify-center font-medium" data-redact-all
+              <button className="btn btn-quiet btn-sm mb-2 h-auto min-h-9 w-full justify-center whitespace-normal py-1.5 text-center font-medium leading-snug" data-redact-all
                 onClick={() => markMatches("", PRESET_NAMES.filter((k) => k !== "numbers"))}>
                 <ShieldCheck size={15} /> {t("ed.redactAll")}
               </button>
@@ -1650,6 +1668,21 @@ export function Editor({
                     {t(`ed.redact${k[0].toUpperCase()}${k.slice(1)}`)}
                   </button>
                 ))}
+              </div>
+            </div>
+            <div>
+              <p className="mb-1.5 text-[13px] font-medium text-ink-2">{t("ed.redactPages")}</p>
+              <button className="btn btn-quiet btn-sm mb-2" data-redact-page onClick={() => blackOut([page])}>
+                <Square size={15} /> {t("ed.redactThisPage")}
+              </button>
+              <div className="flex gap-2">
+                <input className="field h-9 min-w-0 flex-1" value={wholePages} onChange={(e) => setWholePages(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applyWholePages(); } }}
+                  data-redact-pages aria-label={t("ed.customPages")} placeholder={t("ed.customPagesHint")} />
+                <button type="button" className="icon-btn h-9 w-9 shrink-0 border border-line" aria-label={t("ed.applyPlacement")}
+                  disabled={!placementPages("custom", wholePages, sizes.length).length} onClick={applyWholePages}>
+                  <Check size={16} />
+                </button>
               </div>
             </div>
             {readable === "busy" && <p role="status" className="text-[14px] text-muted"><Loader2 size={14} className="me-1.5 inline animate-spin" />{t("ed.redactReading")}</p>}

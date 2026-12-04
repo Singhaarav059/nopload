@@ -13,26 +13,38 @@ import { root, fixtures } from "../kit.mjs";
 
 // The workspace helpers one spec gets. `fx` resolves a fixture name: the
 // checked-in ones in tests/fixtures, or the ones makeFixtures() writes.
+// An editor folds several settings into a closed section: open it before using one.
+const unfold = (page) => page.evaluate(() => document.querySelectorAll("main details[data-editor-options]:not([open])").forEach((d) => { d.open = true; }));
+
 export const helpers = (page, fx) => ({
   page,
   fx,
   pick: (files, nth = 0) => page.locator("input[type=file]").nth(nth).setInputFiles(files.map(fx)),
   action: () => page.locator("main aside.card button.btn-primary").first(),
-  toggle: (key) => page.locator(`main label[for$="-${key}"]`).first().click(),
-  radio: (key, i) => page.locator(`main label[id$="-${key}-label"] + [role=radiogroup] [role=radio]`).nth(i).click(),
+  toggle: async (key) => { await unfold(page); return page.locator(`main label[for$="-${key}"]`).first().click(); },
+  radio: async (key, i) => { await unfold(page); return page.locator(`main label[id$="-${key}-label"] + [role=radiogroup] [role=radio]`).nth(i).click(); },
   // A select, or the same choices as cards (where their labels are short enough, as in Japanese).
   select: async (key, v) => {
+    await unfold(page);
     const sel = page.locator(`main select[id$="-${key}"]`);
     if (await sel.count()) return sel.first().selectOption(v);
     return page.locator(`main label[id$="-${key}-label"] + [role=radiogroup] [data-choice="${v}"]`).first().click();
   },
-  fill: (key, v) => page.locator(`main input[id$="-${key}"]`).first().fill(v),
+  fill: async (key, v) => { await unfold(page); return page.locator(`main input[id$="-${key}"]`).first().fill(v); },
   icon: (name, scope = "main") => page.locator(`${scope} button:has(svg.lucide-${name})`).first(),
   stage: () => page.locator("main [data-stage]").first(),
   async drag(x0, y0, x1, y1) {
     // The stage may start below the fold: the mouse only draws on what's on screen.
     await this.stage().scrollIntoViewIfNeeded();
-    const box = await this.stage().boundingBox();
+    let box = await this.stage().boundingBox();
+    // Both ends must be on screen, and below the editor's sticky toolbar: a stage taller
+    // than the window can leave either off it.
+    const top = box.y + box.height * Math.min(y0, y1), bottom = box.y + box.height * Math.max(y0, y1);
+    const vh = page.viewportSize().height, below = 200;
+    if (top < below || bottom > vh - 40) {
+      await page.evaluate((d) => scrollBy(0, d), top - below);
+      box = await this.stage().boundingBox();
+    }
     await page.mouse.move(box.x + box.width * x0, box.y + box.height * y0);
     await page.mouse.down();
     for (let k = 1; k <= 8; k++) await page.mouse.move(box.x + box.width * (x0 + ((x1 - x0) * k) / 8), box.y + box.height * (y0 + ((y1 - y0) * k) / 8));

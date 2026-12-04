@@ -47,6 +47,22 @@ const spec = {
         return await line.innerText();
       },
     },
+    // Whole pages: "This page" blacks out page 1, and the range box adds page 3, once each;
+    // their text is gone and page 2's stays.
+    "whole pages": {
+      set: async (h) => {
+        await h.page.locator("main aside [data-redact-page]").click();
+        await h.page.locator("main aside [data-redact-page]").click();
+        const marks = await h.page.evaluate(() => document.querySelectorAll("main [data-stage] div.absolute").length);
+        must(marks === 1, `page 1 has ${marks} marks after two clicks, expected 1`);
+        await h.page.locator("main aside [data-redact-pages]").fill("3");
+        await h.page.locator("main aside [data-redact-pages] + button").click();
+      },
+      check: (r) => {
+        must(r.type === "pdf" && r.pages === 3, `${r.type} ${r.pages}p`);
+        must(!/part 1/.test(r.text) && !/part 3/.test(r.text) && /part 2/.test(r.text), `text: ${r.text.slice(0, 160)}`);
+      },
+    },
     "two files, one search": {
       files: ["report.pdf", "report-v2.pdf"],
       set: async (h) => {
