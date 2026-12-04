@@ -86,7 +86,8 @@ export function Options({
                         className={`rounded-lg border px-3 py-2.5 text-start text-[14px] transition-colors ${on ? "border-brand bg-[color-mix(in_oklab,var(--brand)_8%,var(--surface))]" : "border-line hover:border-line-strong"}`}
                       >
                         <span className={on ? "font-medium text-ink" : "text-ink-2"}>{title}</span>
-                        {desc && <span className="block text-[13px] text-muted">{desc}</span>}
+                        {/* On the tinted card, muted grey falls short of 4.5:1. */}
+                        {desc && <span className={`block text-[13px] ${on ? "text-ink-2" : "text-muted"}`}>{desc}</span>}
                       </button>
                     );
                   })}

@@ -2682,6 +2682,15 @@ const d: { [K in DictKey]?: string } = {
   "tool.translate.a6": "Data yang mengenali Anda tidak, kecuali Anda mematikannya. Sebelum teks apa pun dikirim, perangkat Anda mengganti email, nomor telepon, kartu, dan rekening, nomor identitas seperti Aadhaar, PAN, dan SSN, alamat IP, serta nama dan tanggal lahir yang diberi label dalam dokumen dengan penanda. AI bekerja dengan penanda itu, dan nilai aslinya dikembalikan di sini. Teks lainnya dikirim apa adanya.",
   "tool.chat.q6": "Apakah data pribadi saya dikirim ke AI?",
   "tool.chat.a6": "Data yang mengenali Anda tidak, kecuali Anda mematikannya. Sebelum teks apa pun dikirim, perangkat Anda mengganti email, nomor telepon, kartu, dan rekening, nomor identitas seperti Aadhaar, PAN, dan SSN, alamat IP, serta nama dan tanggal lahir yang diberi label dalam dokumen dengan penanda. AI bekerja dengan penanda itu, dan nilai aslinya dikembalikan di sini. Teks lainnya dikirim apa adanya.",
+  "home.goalsTitle": "Apa yang ingin Anda lakukan?",
+  "goal.smaller": "Perkecil ukuran PDF",
+  "goal.join": "Gabungkan PDF jadi satu",
+  "goal.photos": "Ubah foto jadi PDF",
+  "goal.sign": "Tanda tangani PDF",
+  "goal.editText": "Ubah teks di PDF",
+  "goal.toWord": "Ubah PDF ke Word",
+  "goal.fill": "Isi formulir PDF",
+  "goal.exam": "Ubah ukuran foto untuk formulir ujian",
 };
 
 export default d;

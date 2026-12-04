@@ -2682,6 +2682,15 @@ const d: { [K in DictKey]?: string } = {
   "tool.translate.a6": "Die Angaben, die Sie identifizieren, nicht, außer Sie schalten das aus. Bevor Text gesendet wird, ersetzt Ihr Gerät E-Mail-Adressen, Telefon-, Karten- und Kontonummern, Ausweisnummern wie Aadhaar, PAN und SSN, IP-Adressen sowie im Dokument beschriftete Namen und Geburtsdaten durch Platzhalter. Die KI arbeitet mit den Platzhaltern, die echten Werte werden hier wieder eingesetzt. Anderer Text wird unverändert gesendet.",
   "tool.chat.q6": "Werden meine persönlichen Daten an die KI gesendet?",
   "tool.chat.a6": "Die Angaben, die Sie identifizieren, nicht, außer Sie schalten das aus. Bevor Text gesendet wird, ersetzt Ihr Gerät E-Mail-Adressen, Telefon-, Karten- und Kontonummern, Ausweisnummern wie Aadhaar, PAN und SSN, IP-Adressen sowie im Dokument beschriftete Namen und Geburtsdaten durch Platzhalter. Die KI arbeitet mit den Platzhaltern, die echten Werte werden hier wieder eingesetzt. Anderer Text wird unverändert gesendet.",
+  "home.goalsTitle": "Was möchten Sie tun?",
+  "goal.smaller": "PDF verkleinern",
+  "goal.join": "PDFs zu einer zusammenfügen",
+  "goal.photos": "Fotos in ein PDF umwandeln",
+  "goal.sign": "PDF unterschreiben",
+  "goal.editText": "Text im PDF ändern",
+  "goal.toWord": "PDF in Word umwandeln",
+  "goal.fill": "PDF-Formular ausfüllen",
+  "goal.exam": "Foto für ein Prüfungsformular zuschneiden",
 };
 
 export default d;

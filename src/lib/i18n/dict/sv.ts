@@ -2682,6 +2682,15 @@ const d: { [K in DictKey]?: string } = {
   "tool.translate.a6": "Inte de uppgifter som identifierar dig, om du inte stänger av det. Innan någon text skickas byter din enhet ut e-postadresser, telefon-, kort- och kontonummer, id-nummer som Aadhaar, PAN och SSN, IP-adresser samt de namn och födelsedatum som dokumentet märker mot platshållare. AI:n arbetar med platshållarna och de riktiga värdena sätts tillbaka här. Övrig text skickas som den är.",
   "tool.chat.q6": "Skickas mina personuppgifter till AI:n?",
   "tool.chat.a6": "Inte de uppgifter som identifierar dig, om du inte stänger av det. Innan någon text skickas byter din enhet ut e-postadresser, telefon-, kort- och kontonummer, id-nummer som Aadhaar, PAN och SSN, IP-adresser samt de namn och födelsedatum som dokumentet märker mot platshållare. AI:n arbetar med platshållarna och de riktiga värdena sätts tillbaka här. Övrig text skickas som den är.",
+  "home.goalsTitle": "Vad vill du göra?",
+  "goal.smaller": "Göra en PDF mindre",
+  "goal.join": "Slå ihop PDF-filer till en",
+  "goal.photos": "Göra en PDF av foton",
+  "goal.sign": "Signera en PDF",
+  "goal.editText": "Ändra text i en PDF",
+  "goal.toWord": "Göra om en PDF till Word",
+  "goal.fill": "Fylla i ett PDF-formulär",
+  "goal.exam": "Ändra storlek på ett foto för en provanmälan",
 };
 
 export default d;

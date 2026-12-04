@@ -2682,6 +2682,15 @@ const d: { [K in DictKey]?: string } = {
   "tool.translate.a6": "能识别你的信息不会发送，除非你关掉此选项。发送任何文字之前，你的设备会把电子邮件、电话号码、卡号和账号、Aadhaar、PAN、SSN 等证件号、IP 地址，以及文档中带标签的姓名和出生日期替换为占位符。AI 只处理占位符，真实内容在这里填回。其余文字照原样发送。",
   "tool.chat.q6": "我的个人信息会发给 AI 吗？",
   "tool.chat.a6": "能识别你的信息不会发送，除非你关掉此选项。发送任何文字之前，你的设备会把电子邮件、电话号码、卡号和账号、Aadhaar、PAN、SSN 等证件号、IP 地址，以及文档中带标签的姓名和出生日期替换为占位符。AI 只处理占位符，真实内容在这里填回。其余文字照原样发送。",
+  "home.goalsTitle": "你想做什么？",
+  "goal.smaller": "把 PDF 变小",
+  "goal.join": "把多个 PDF 合成一个",
+  "goal.photos": "把照片做成 PDF",
+  "goal.sign": "在 PDF 上签名",
+  "goal.editText": "修改 PDF 里的文字",
+  "goal.toWord": "把 PDF 转成 Word",
+  "goal.fill": "填写 PDF 表单",
+  "goal.exam": "按考试报名要求调整照片",
 };
 
 export default d;

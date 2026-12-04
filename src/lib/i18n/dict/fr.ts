@@ -2682,6 +2682,15 @@ const d: { [K in DictKey]?: string } = {
   "tool.translate.a6": "Pas celles qui vous identifient, sauf si vous le désactivez. Avant tout envoi, votre appareil remplace par des repères les e-mails, les numéros de téléphone, de carte et de compte, les identifiants comme Aadhaar, PAN et SSN, les adresses IP, ainsi que les noms et dates de naissance étiquetés dans le document. L'IA travaille avec ces repères, et les vraies valeurs sont remises ici. Le reste du texte est envoyé tel quel.",
   "tool.chat.q6": "Mes données personnelles sont-elles envoyées à l'IA ?",
   "tool.chat.a6": "Pas celles qui vous identifient, sauf si vous le désactivez. Avant tout envoi, votre appareil remplace par des repères les e-mails, les numéros de téléphone, de carte et de compte, les identifiants comme Aadhaar, PAN et SSN, les adresses IP, ainsi que les noms et dates de naissance étiquetés dans le document. L'IA travaille avec ces repères, et les vraies valeurs sont remises ici. Le reste du texte est envoyé tel quel.",
+  "home.goalsTitle": "Que voulez-vous faire ?",
+  "goal.smaller": "Réduire la taille d'un PDF",
+  "goal.join": "Assembler des PDF en un seul",
+  "goal.photos": "Transformer des photos en PDF",
+  "goal.sign": "Signer un PDF",
+  "goal.editText": "Modifier le texte d'un PDF",
+  "goal.toWord": "Convertir un PDF en Word",
+  "goal.fill": "Remplir un formulaire PDF",
+  "goal.exam": "Redimensionner une photo pour un formulaire d'examen",
 };
 
 export default d;

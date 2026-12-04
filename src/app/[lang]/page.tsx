@@ -12,10 +12,11 @@ import { OpenFab } from "@/components/OpenFab";
 import { Greeting } from "@/components/Greeting";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import { hasLocale } from "@/lib/i18n/locales";
-import { TOOLS } from "@/lib/tools";
+import { TOOLS, toolById, type ToolId } from "@/lib/tools";
+import { ToolIcon } from "@/components/ToolIcon";
 import { STATIC } from "@/lib/mode";
 import { BRAND } from "@/lib/brand";
-import { pageMetadata } from "@/lib/seo";
+import { pageMetadata, pageUrl } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]">): Promise<Metadata> {
   const { lang } = await params;
@@ -23,6 +24,13 @@ export async function generateMetadata({ params }: PageProps<"/[lang]">): Promis
   const t = await getDictionary(lang);
   return pageMetadata({ lang, title: `${BRAND.name}: ${t["home.allTitle"]}`, description: format(t["home.allSubtitle"], { n: TOOLS.length + KIT.length }) });
 }
+
+// What people come to do, in plain words, each straight to its tool: for
+// anyone who doesn't know the tools' names. The names stay searchable below.
+const GOALS: [string, ToolId][] = [
+  ["smaller", "compress"], ["join", "merge"], ["photos", "jpgToPdf"], ["sign", "sign"],
+  ["editText", "edit"], ["toWord", "pdfToWord"], ["fill", "forms"], ["exam", "examKit"],
+];
 
 // The home page is a desk: a file goes in on the right and the tools that take
 // it come out (HeroDrop); below, every tool in one directory, PDF first among
@@ -55,6 +63,24 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         </div>
       </section>
 
+      <nav data-web-only aria-labelledby="home-goals" className="home-goals">
+        <h2 id="home-goals" className="home-goals-title">{t["home.goalsTitle"]}</h2>
+        <ul className="home-goals-list">
+          {GOALS.map(([goal, id]) => {
+            const tool = toolById(id);
+            return (
+              <li key={goal}>
+                <Link href={pageUrl(lang, `/${tool.slug}`)} className="home-goal group" data-goal={goal}>
+                  <ToolIcon tool={tool} size={32} />
+                  <span className="home-goal-label">{t[`goal.${goal}` as keyof typeof t]}</span>
+                  <ArrowRight size={15} aria-hidden className="home-goal-go rtl:rotate-180" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
       <div data-app-only><HomeBoard /></div>
 
       <div data-home-tools className="home-tools">
@@ -63,7 +89,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
 
       <InstallBanner />
 
-      <section data-web-only aria-labelledby="home-promise" className="home-promise">
+      <section data-web-only data-promise aria-labelledby="home-promise" className="home-promise">
         <div>
           <h2 id="home-promise" className="family-title">{t["home.cloudTitle"]}</h2>
           <p className="home-promise-body">{t["home.cloudBody"]}</p>

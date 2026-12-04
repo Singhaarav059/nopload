@@ -2682,6 +2682,15 @@ const d: { [K in DictKey]?: string } = {
   "tool.translate.a6": "能識別你的資料不會傳送，除非你關閉此選項。傳送任何文字之前，你的裝置會把電子郵件、電話號碼、卡號和帳號、Aadhaar、PAN、SSN 等證件號碼、IP 位址，以及文件中標示的姓名和出生日期換成預留位置。AI 只處理預留位置，真實內容在這裡填回。其餘文字照原樣傳送。",
   "tool.chat.q6": "我的個人資料會傳給 AI 嗎？",
   "tool.chat.a6": "能識別你的資料不會傳送，除非你關閉此選項。傳送任何文字之前，你的裝置會把電子郵件、電話號碼、卡號和帳號、Aadhaar、PAN、SSN 等證件號碼、IP 位址，以及文件中標示的姓名和出生日期換成預留位置。AI 只處理預留位置，真實內容在這裡填回。其餘文字照原樣傳送。",
+  "home.goalsTitle": "你想做什麼？",
+  "goal.smaller": "把 PDF 變小",
+  "goal.join": "把多個 PDF 合成一個",
+  "goal.photos": "把照片做成 PDF",
+  "goal.sign": "在 PDF 上簽名",
+  "goal.editText": "修改 PDF 裡的文字",
+  "goal.toWord": "把 PDF 轉成 Word",
+  "goal.fill": "填寫 PDF 表單",
+  "goal.exam": "按考試報名要求調整照片",
 };
 
 export default d;

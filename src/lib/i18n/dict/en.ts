@@ -2765,6 +2765,15 @@ const en = {
   "tool.translate.a6": "Not the details that identify you, unless you turn that off. Before any text is sent, emails, phone, card and account numbers, IDs such as Aadhaar, PAN and SSN, IP addresses, and the names and birth dates a document labels are swapped for placeholders on your device. The AI works with the placeholders, and the real values are put back here. Other text is sent as it is.",
   "tool.chat.q6": "Is my personal information sent to the AI?",
   "tool.chat.a6": "Not the details that identify you, unless you turn that off. Before any text is sent, emails, phone, card and account numbers, IDs such as Aadhaar, PAN and SSN, IP addresses, and the names and birth dates a document labels are swapped for placeholders on your device. The AI works with the placeholders, and the real values are put back here. Other text is sent as it is.",
+  "home.goalsTitle": "What do you want to do?",
+  "goal.smaller": "Make a PDF smaller",
+  "goal.join": "Join PDFs into one",
+  "goal.photos": "Turn photos into a PDF",
+  "goal.sign": "Sign a PDF",
+  "goal.editText": "Change text in a PDF",
+  "goal.toWord": "Turn a PDF into Word",
+  "goal.fill": "Fill in a PDF form",
+  "goal.exam": "Resize a photo for an exam form",
 };
 
 export default en;

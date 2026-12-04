@@ -2682,6 +2682,15 @@ const d: { [K in DictKey]?: string } = {
   "tool.translate.a6": "끄지 않는 한, 나를 식별하는 정보는 전송되지 않습니다. 텍스트를 보내기 전에 이메일, 전화·카드·계좌 번호, Aadhaar·PAN·SSN 같은 신분 번호, IP 주소, 문서에 라벨이 붙은 이름과 생년월일을 기기에서 자리표시자로 바꿉니다. AI는 자리표시자로 작업하고, 실제 값은 여기서 다시 넣습니다. 나머지 텍스트는 그대로 보냅니다.",
   "tool.chat.q6": "제 개인정보가 AI로 전송되나요?",
   "tool.chat.a6": "끄지 않는 한, 나를 식별하는 정보는 전송되지 않습니다. 텍스트를 보내기 전에 이메일, 전화·카드·계좌 번호, Aadhaar·PAN·SSN 같은 신분 번호, IP 주소, 문서에 라벨이 붙은 이름과 생년월일을 기기에서 자리표시자로 바꿉니다. AI는 자리표시자로 작업하고, 실제 값은 여기서 다시 넣습니다. 나머지 텍스트는 그대로 보냅니다.",
+  "home.goalsTitle": "무엇을 하고 싶으세요?",
+  "goal.smaller": "PDF 용량 줄이기",
+  "goal.join": "PDF 여러 개 합치기",
+  "goal.photos": "사진을 PDF로 만들기",
+  "goal.sign": "PDF에 서명하기",
+  "goal.editText": "PDF 글자 바꾸기",
+  "goal.toWord": "PDF를 Word로 바꾸기",
+  "goal.fill": "PDF 양식 작성하기",
+  "goal.exam": "시험 원서용 사진 크기 맞추기",
 };
 
 export default d;

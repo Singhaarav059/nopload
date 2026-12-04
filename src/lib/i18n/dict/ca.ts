@@ -2682,6 +2682,15 @@ const d: { [K in DictKey]?: string } = {
   "tool.translate.a6": "Les que t'identifiquen no, tret que ho desactivis. Abans d'enviar cap text, els correus, els números de telèfon, de targeta i de compte, identificadors com Aadhaar, PAN i SSN, les adreces IP i els noms i dates de naixement que el document etiqueta es canvien per marcadors al teu dispositiu. La IA treballa amb els marcadors i els valors reals es tornen a posar aquí. La resta del text s'envia tal com és.",
   "tool.chat.q6": "S'envien les meves dades personals a la IA?",
   "tool.chat.a6": "Les que t'identifiquen no, tret que ho desactivis. Abans d'enviar cap text, els correus, els números de telèfon, de targeta i de compte, identificadors com Aadhaar, PAN i SSN, les adreces IP i els noms i dates de naixement que el document etiqueta es canvien per marcadors al teu dispositiu. La IA treballa amb els marcadors i els valors reals es tornen a posar aquí. La resta del text s'envia tal com és.",
+  "home.goalsTitle": "Què vols fer?",
+  "goal.smaller": "Fer un PDF més petit",
+  "goal.join": "Ajuntar PDF en un de sol",
+  "goal.photos": "Convertir fotos en un PDF",
+  "goal.sign": "Signar un PDF",
+  "goal.editText": "Canviar text d'un PDF",
+  "goal.toWord": "Convertir un PDF a Word",
+  "goal.fill": "Omplir un formulari PDF",
+  "goal.exam": "Redimensionar una foto per a un formulari d'examen",
 };
 
 export default d;

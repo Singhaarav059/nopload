@@ -2682,6 +2682,15 @@ const d: { [K in DictKey]?: string } = {
   "tool.translate.a6": "Zile zinazokutambulisha hapana, isipokuwa ukizima hilo. Kabla maandishi yoyote hayajatumwa, kifaa chako hubadilisha barua pepe, namba za simu, kadi na akaunti, namba za utambulisho kama Aadhaar, PAN na SSN, anwani za IP, na majina na tarehe za kuzaliwa zenye lebo kwenye hati kuwa vishika-nafasi. AI hufanya kazi na vishika-nafasi hivyo, na thamani halisi hurudishwa hapa. Maandishi mengine hutumwa kama yalivyo.",
   "tool.chat.q6": "Je, taarifa zangu binafsi hutumwa kwa AI?",
   "tool.chat.a6": "Zile zinazokutambulisha hapana, isipokuwa ukizima hilo. Kabla maandishi yoyote hayajatumwa, kifaa chako hubadilisha barua pepe, namba za simu, kadi na akaunti, namba za utambulisho kama Aadhaar, PAN na SSN, anwani za IP, na majina na tarehe za kuzaliwa zenye lebo kwenye hati kuwa vishika-nafasi. AI hufanya kazi na vishika-nafasi hivyo, na thamani halisi hurudishwa hapa. Maandishi mengine hutumwa kama yalivyo.",
+  "home.goalsTitle": "Unataka kufanya nini?",
+  "goal.smaller": "Punguza ukubwa wa PDF",
+  "goal.join": "Unganisha PDF kuwa moja",
+  "goal.photos": "Geuza picha kuwa PDF",
+  "goal.sign": "Tia sahihi PDF",
+  "goal.editText": "Badilisha maandishi kwenye PDF",
+  "goal.toWord": "Geuza PDF kuwa Word",
+  "goal.fill": "Jaza fomu ya PDF",
+  "goal.exam": "Badilisha ukubwa wa picha kwa fomu ya mtihani",
 };
 
 export default d;

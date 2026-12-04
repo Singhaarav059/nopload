@@ -2682,6 +2682,15 @@ const d: { [K in DictKey]?: string } = {
   "tool.translate.a6": "Butiran yang mengenal pasti anda tidak, melainkan anda mematikannya. Sebelum sebarang teks dihantar, peranti anda menukar e-mel, nombor telefon, kad dan akaun, nombor pengenalan seperti Aadhaar, PAN dan SSN, alamat IP, serta nama dan tarikh lahir yang dilabel dalam dokumen kepada penanda. AI bekerja dengan penanda itu, dan nilai sebenar dipulangkan di sini. Teks lain dihantar seperti sedia ada.",
   "tool.chat.q6": "Adakah maklumat peribadi saya dihantar kepada AI?",
   "tool.chat.a6": "Butiran yang mengenal pasti anda tidak, melainkan anda mematikannya. Sebelum sebarang teks dihantar, peranti anda menukar e-mel, nombor telefon, kad dan akaun, nombor pengenalan seperti Aadhaar, PAN dan SSN, alamat IP, serta nama dan tarikh lahir yang dilabel dalam dokumen kepada penanda. AI bekerja dengan penanda itu, dan nilai sebenar dipulangkan di sini. Teks lain dihantar seperti sedia ada.",
+  "home.goalsTitle": "Apa yang anda mahu buat?",
+  "goal.smaller": "Kecilkan PDF",
+  "goal.join": "Gabungkan PDF menjadi satu",
+  "goal.photos": "Tukar foto menjadi PDF",
+  "goal.sign": "Tandatangan PDF",
+  "goal.editText": "Ubah teks dalam PDF",
+  "goal.toWord": "Tukar PDF kepada Word",
+  "goal.fill": "Isi borang PDF",
+  "goal.exam": "Ubah saiz foto untuk borang peperiksaan",
 };
 
 export default d;

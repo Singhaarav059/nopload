@@ -2682,6 +2682,15 @@ const d: { [K in DictKey]?: string } = {
   "tool.translate.a6": "Những thông tin nhận diện bạn thì không, trừ khi bạn tắt tùy chọn này. Trước khi gửi bất kỳ văn bản nào, thiết bị của bạn thay email, số điện thoại, số thẻ và số tài khoản, số định danh như Aadhaar, PAN và SSN, địa chỉ IP, cùng tên và ngày sinh có nhãn trong tài liệu bằng ký hiệu. AI làm việc với các ký hiệu đó, và giá trị thật được đặt lại tại đây. Phần văn bản còn lại được gửi nguyên trạng.",
   "tool.chat.q6": "Thông tin cá nhân của tôi có được gửi cho AI không?",
   "tool.chat.a6": "Những thông tin nhận diện bạn thì không, trừ khi bạn tắt tùy chọn này. Trước khi gửi bất kỳ văn bản nào, thiết bị của bạn thay email, số điện thoại, số thẻ và số tài khoản, số định danh như Aadhaar, PAN và SSN, địa chỉ IP, cùng tên và ngày sinh có nhãn trong tài liệu bằng ký hiệu. AI làm việc với các ký hiệu đó, và giá trị thật được đặt lại tại đây. Phần văn bản còn lại được gửi nguyên trạng.",
+  "home.goalsTitle": "Bạn muốn làm gì?",
+  "goal.smaller": "Giảm dung lượng PDF",
+  "goal.join": "Ghép nhiều PDF thành một",
+  "goal.photos": "Chuyển ảnh thành PDF",
+  "goal.sign": "Ký PDF",
+  "goal.editText": "Sửa chữ trong PDF",
+  "goal.toWord": "Chuyển PDF sang Word",
+  "goal.fill": "Điền biểu mẫu PDF",
+  "goal.exam": "Đổi kích thước ảnh cho đơn dự thi",
 };
 
 export default d;
