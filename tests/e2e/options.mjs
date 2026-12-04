@@ -132,6 +132,8 @@ await suite(async ({ browser, test }) => {
     await focus.blur();
     if ((await focus.inputValue()) !== "240") throw new Error(`focus ${await focus.inputValue()}`);
     await open(page, "/en/countdown-timer");
+    // Countdown Timer opens on "Until a date"; the kitchen timer is the other tab.
+    await page.getByRole("tab", { name: "Timer", exact: true }).click();
     const min = page.getByRole("spinbutton", { name: "Minutes" });
     await min.fill("90");
     await min.blur();

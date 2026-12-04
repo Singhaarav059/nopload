@@ -159,6 +159,29 @@ export function Editor({
   const [tool, setTool] = useState<EdTool>(toolId === "redact" ? "redact" : toolId === "crop" ? "crop" : toolId === "sign" ? "place" : toolId === "edit" ? "editText" : "select");
   const [sel, setSel] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  // Keys typed between the click that makes a text box and the moment its
+  // box takes focus (a fast typist, a busy page): kept here, then typed in.
+  const early = useRef<{ id: string; text: string; at: number } | null>(null);
+  // Only while that box is the one being edited, and for a few seconds at most.
+  useEffect(() => {
+    if (early.current && early.current.id !== editing) early.current = null;
+  }, [editing]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (early.current && e.timeStamp - early.current.at > 3000) early.current = null;
+      const b = early.current;
+      if (!b || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || document.activeElement instanceof HTMLTextAreaElement) return;
+      if (e.key.length === 1) b.text += e.key;
+      else if (e.key === "Enter") b.text += "\n";
+      else if (e.key === "Backspace") b.text = b.text.slice(0, -1);
+      else return;
+      // Not a shortcut, nor a press of the button that still has focus.
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
   const [style, setStyle] = useState({ color: "#111827", fill: null as string | null, stroke: 2, opacity: 1, font: "helvetica", fontSize: 16, bold: false });
   // The Eraser's width, in points.
   const [eraserSize, setEraserSize] = useState(14);
@@ -436,6 +459,7 @@ export function Editor({
     if (tool === "text") {
       const it: EditorItem = { id: uid(), page, kind: "text", x: p.x, y: p.y, w: 0.25, h: 0.04, text: "", fontSize: style.fontSize, color: style.color, bold: style.bold, font: style.font, ...(style.opacity < 1 ? { opacity: style.opacity } : {}) };
       items.set((l) => [...l, it]);
+      early.current = { id: it.id, text: "", at: e.timeStamp };
       setSel(it.id);
       setEditing(it.id);
       setTool("select");
@@ -1421,10 +1445,18 @@ export function Editor({
                     className={`absolute whitespace-pre ${frame} ${editing === i.id ? "" : "cursor-move"}`}
                     style={{ left: `${i.x * 100}%`, top: `${i.y * 100}%`, touchAction: isSel ? "none" : undefined, fontSize: fs, lineHeight: 1.25, color: i.color, fontWeight: i.bold ? 700 : 400, fontFamily: FONT_CSS[i.font ?? "helvetica"] ?? FONT_CSS.helvetica, opacity: i.opacity ?? 1, minWidth: 8, minHeight: fs * 1.25 }}>
                     {editing === i.id ? (
-                      <textarea ref={(el) => { if (el && document.activeElement !== el) el.focus(); }} value={i.text ?? ""} rows={Math.max(1, (i.text ?? "").split("\n").length)}
+                      <textarea ref={(el) => {
+                        if (!el || document.activeElement === el) return;
+                        el.focus();
+                        const b = early.current;
+                        if (b?.id === i.id) {
+                          early.current = null;
+                          if (b.text) patch(i.id, { text: (i.text ?? "") + b.text }, false);
+                        }
+                      }} value={i.text ?? ""} rows={Math.max(1, (i.text ?? "").split("\n").length)}
                         onPointerDown={(e) => e.stopPropagation()}
                         onChange={(e) => patch(i.id, { text: e.target.value }, false)}
-                        onBlur={() => { setEditing(null); if (!(i.text ?? "").trim()) items.set((l) => l.filter((x) => x.id !== i.id), false); }}
+                        onBlur={() => { if (early.current?.id === i.id) early.current = null; setEditing(null); if (!(i.text ?? "").trim()) items.set((l) => l.filter((x) => x.id !== i.id), false); }}
                         placeholder={t("ed.typeHere")}
                         className="resize-none overflow-hidden bg-[color-mix(in_oklab,var(--accent)_6%,transparent)] outline-none"
                         style={{ font: "inherit", color: "inherit", width: `${Math.max(6, ...((i.text || t("ed.typeHere")).split("\n").map((l) => l.length + 1)))}ch` }} />

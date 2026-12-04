@@ -72,7 +72,17 @@ await suite(async ({ name, browser, test }) => {
       await pick(page, [letter]);
       await page.waitForFunction(() => [...document.querySelectorAll("main img")].some((i) => i.src.startsWith("blob:") && i.naturalWidth > 0), null, { timeout: 30000 });
       const img = page.locator("main img").first();
-      const box = await img.boundingBox();
+      // The page's top just under the toolbar, which sticks over it once scrolled, so the points below are on the page.
+      const fresh = async () => {
+        // Some steps (the saved result) have no page or toolbar: the last box stands.
+        const b0 = await img.boundingBox({ timeout: 2000 }).catch(() => null);
+        const bar = await page.getByRole("toolbar").first().boundingBox({ timeout: 2000 }).catch(() => null);
+        if (!b0) return box;
+        if (bar) await page.evaluate((d) => window.scrollBy({ top: d, behavior: "instant" }), b0.y - (bar.y + bar.height + 8));
+        return img.boundingBox();
+      };
+      let box = null;
+      box = await fresh();
       const at = (fx, fy) => [box.x + box.width * fx, box.y + box.height * fy];
       const drag = async ([x0, y0], [x1, y1]) => {
         await page.mouse.move(x0, y0);
@@ -82,6 +92,7 @@ await suite(async ({ name, browser, test }) => {
       };
 
       step = "labels";
+      box = await fresh();
       for (const k of ["ed.editContent", "ed.erase", "ed.whiteout", "ed.stampText", "ed.note", "ed.link", "ed.arrow", "ed.underline", "ed.strike", "ed.check", "ed.cross"]) {
         const b = tool(k);
         if (!(await b.isVisible())) throw new Error(`no visible "${t[k]}" tool`);
@@ -89,6 +100,7 @@ await suite(async ({ name, browser, test }) => {
       }
 
       step = "cursors";
+      box = await fresh();
       // Each tool its own pointer: a pencil, a round eraser, not the same crosshair for all.
       const cursorOf = () => page.evaluate(() => getComputedStyle(document.querySelector("[data-stage]")).cursor);
       await tool("ed.draw").click();
@@ -98,6 +110,7 @@ await suite(async ({ name, browser, test }) => {
       if (!pencil.startsWith("url(") || !eraser.startsWith("url(") || pencil === eraser) throw new Error(`cursors: ${pencil.slice(0, 40)} / ${eraser.slice(0, 40)}`);
 
       step = "erase a drawing";
+      box = await fresh();
       await tool("ed.draw").click();
       await drag(at(0.3, 0.55), at(0.5, 0.6));
       if ((await page.locator("[data-item=path]").count()) !== 1) throw new Error("no pencil stroke");
@@ -111,6 +124,7 @@ await suite(async ({ name, browser, test }) => {
       if (await page.locator("[data-item=path]").count()) throw new Error("the stroke wasn't erased");
 
       step = "eraser";
+      box = await fresh();
       // Along "99-SECRET-12" (Helvetica 14 pt: x 325–425 of 612, baseline 700 of 792): a brush stroke, no box left.
       // It wipes as it goes: before the button is let go, the text it has passed is already covered in the paper's colour.
       await page.mouse.move(...at(322 / 612, 1 - 705 / 792));
@@ -128,22 +142,26 @@ await suite(async ({ name, browser, test }) => {
       if (await page.locator("[data-item=erase]").count()) throw new Error("the eraser left something to pick");
 
       step = "stamp";
+      box = await fresh();
       await tool("ed.stampText").click();
       await panel().getByRole("button", { name: t["ed.stamp.paid"], exact: true }).click();
       await page.mouse.click(...at(0.7, 0.4));
 
       step = "tick and arrow";
+      box = await fresh();
       await tool("ed.check").click();
       await page.mouse.click(...at(0.1, 0.5));
       await tool("ed.arrow").click();
       await drag(at(0.2, 0.6), at(0.4, 0.65));
 
       step = "note";
+      box = await fresh();
       await tool("ed.note").click();
       await page.mouse.click(...at(0.9, 0.1));
       await panel().getByRole("textbox", { name: t["ed.noteText"] }).fill("Please check the total");
 
       step = "link";
+      box = await fresh();
       await tool("ed.link").click();
       await drag(at(0.12, 1 - 672 / 792), at(0.5, 1 - 655 / 792));
       const url = panel().getByRole("textbox", { name: t["ed.linkTo"] });
@@ -154,6 +172,7 @@ await suite(async ({ name, browser, test }) => {
       await page.screenshot({ path: join(downloads, `${name}-tools.png`) });
 
       step = "save";
+      box = await fresh();
       const [dl] = await Promise.all([
         page.waitForEvent("download", { timeout: 60000 }),
         page.getByRole("button", { name: t["tool.edit.action"], exact: true }).locator("visible=true").first().click(),
@@ -162,6 +181,7 @@ await suite(async ({ name, browser, test }) => {
       await dl.saveAs(saved);
 
       step = "result";
+      box = await fresh();
       const pdf = await getDocument({ data: new Uint8Array(readFileSync(saved)), verbosity: 0 }).promise;
       const text = (await (await pdf.getPage(1)).getTextContent()).items.map((i) => i.str).join(" ");
       if (/SECRET/.test(text)) throw new Error(`erased text still there: ${text}`);

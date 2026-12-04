@@ -225,9 +225,17 @@ await suite(async ({ name, browser, test }) => {
       // under the sticky header and toolbar, so the last ones aren't below the window.
       const top = (await stage.boundingBox()).y;
       await p.evaluate((dy) => window.scrollBy({ top: dy, behavior: "instant" }), top - 160);
+      // The toolbar sticks over the page's top edge, and a slowed click on a
+      // tool may scroll the page to steady it: each click goes below the toolbar.
+      const clear = async () => {
+        const bar = await textTool.boundingBox();
+        const under = bar.y + bar.height + 12 - ((await stage.boundingBox()).y + 24);
+        if (under > 0) await p.evaluate((dy) => window.scrollBy({ top: -dy, behavior: "instant" }), under);
+      };
       const bad = [];
       for (let i = 0; i < 20; i++) {
         await textTool.click();
+        await clear();
         const box = await stage.boundingBox();
         const click = p.mouse.click(box.x + 40, box.y + 24 + i * 24);
         // Chromium: keys queued right behind the click, as a fast typist sends
