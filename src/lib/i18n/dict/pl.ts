@@ -2241,7 +2241,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.listen.q4": "Czy może przeczytać zeskanowany PDF?",
   "tool.listen.a4": "Tak. Skan bez tekstu jest najpierw odczytywany przez OCR na Twoim urządzeniu, po angielsku, a potem czytany na głos. Skan w innym języku najpierw przepuść przez OCR PDF z tym językiem, a potem otwórz tutaj wynik.",
   "tool.listen.q5": "Czy mogę zapisać mowę jako plik audio?",
-  "tool.listen.a5": "Jeszcze nie: przeglądarka wypowiada tekst bezpośrednio i nie przekazuje dźwięku stronie. Na razie słuchaj tutaj, gdy {brand} jest otwarty; czytanie trwa dalej, gdy przewijasz lub przełączasz się na inne karty.",
+  "tool.listen.a5": "Tak, głosem studyjnym: otwórz Głos i ustawienia, wybierz Studio, a potem Zapisz jako audio (WAV). Cały dokument jest tworzony z normalną prędkością i zapisywany jako jeden plik WAV; jego tekst jest wysyłany na nasz serwer, aby utworzyć dźwięk. Głosów urządzenia nie da się zapisać: przeglądarka wypowiada je bezpośrednio i nie przekazuje dźwięku stronie.",
   "tool.listen.private": "Często słuchamy rzeczy, którymi wolelibyśmy się nie dzielić: listów, wyników badań, umów, materiałów egzaminacyjnych. PDF nigdy nie opuszcza Twojego urządzenia, a z jego własnymi głosami tekst jest tam też wyodrębniany i czytany.",
   "tool.view.name": "Czytnik PDF",
   "tool.view.desc": "Czytaj PDF na pełnym ekranie, bez niczego, co przeszkadza: tryb czytania, tryb nocny, wyszukiwanie i spis treści.",
@@ -2709,6 +2709,14 @@ const d: { [K in DictKey]?: string } = {
   "ed.stampToday": "Dodaj dzisiejszą datę",
   "tool.edit.q6": "Czy mogę zrobić własną pieczątkę z nazwiskiem lub datą?",
   "tool.edit.a6": "Tak. Wybierz Pieczątkę, słowo takie jak Zapłacono lub Otrzymano albo wpisz własne, a potem ramkę, podwójną ramkę lub okrągłą pieczęć. Dodaj pod spodem do trzech wierszy, np. imię, firmę lub datę („Dodaj dzisiejszą datę” wpisze ją za Ciebie). Pieczątka zapisuje się dokładnie tak, jak pokazuje ją edytor.",
+  "listen.pitch": "Wysokość głosu",
+  "listen.keys": "Klawisze: Spacja odtwarza lub wstrzymuje · ← → akapit · Shift + ← → sekcja · [ ] wolniej lub szybciej",
+  "listen.saveAudio": "Zapisz jako audio (WAV)",
+  "listen.saving": "Tworzenie dźwięku… {n}%",
+  "listen.saveHint": "Cały dokument głosem studyjnym, z normalną prędkością, jako jeden plik WAV. Jego tekst jest wysyłany na nasz serwer, aby utworzyć dźwięk.",
+  "listen.saveLimit": "Dzisiejszy limit głosu studyjnego się wyczerpał, więc nic nie zostało zapisane. Spróbuj jutro.",
+  "listen.savePartial": "Dzisiejszy limit głosu studyjnego wyczerpał się przy {n}%; zapisano dźwięk utworzony do tej pory.",
+  "listen.saveFail": "Głos studyjny teraz nie odpowiada, więc nic nie zostało zapisane.",
 };
 
 export default d;

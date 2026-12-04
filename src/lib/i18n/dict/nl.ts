@@ -2241,7 +2241,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.listen.q4": "Kan het een gescande pdf voorlezen?",
   "tool.listen.a4": "Ja. Een scan zonder tekst wordt eerst op je apparaat met OCR gelezen, in het Engels, en daarna voorgelezen. Voor een scan in een andere taal haal je hem eerst door OCR PDF met die taal en open je het resultaat hier.",
   "tool.listen.q5": "Kan ik de spraak opslaan als audiobestand?",
-  "tool.listen.a5": "Nog niet: de browser spreekt de tekst direct uit en geeft het geluid niet door aan de pagina. Luister voorlopig hier terwijl {brand} open is; het voorlezen gaat door terwijl je scrolt of naar andere tabbladen gaat.",
+  "tool.listen.a5": "Ja, met de studiostem: open Stem en instellingen, kies Studio en dan Opslaan als audio (WAV). Het hele document wordt op normale snelheid gemaakt en als één WAV-bestand opgeslagen; de tekst wordt naar onze server gestuurd om het geluid te maken. Apparaatstemmen kun je niet opslaan: de browser spreekt ze direct uit en geeft het geluid niet aan de pagina.",
   "tool.listen.private": "Luisteren doe je vaak naar dingen die je liever niet deelt: brieven, medische uitslagen, contracten, examenstof. De pdf verlaat je apparaat nooit, en met de eigen stemmen ervan wordt de tekst daar ook uitgelezen en uitgesproken.",
   "tool.view.name": "Pdf-viewer",
   "tool.view.desc": "Lees een pdf schermvullend zonder dat er iets in de weg zit: leesmodus, nachtmodus, zoeken en inhoudsopgave.",
@@ -2709,6 +2709,14 @@ const d: { [K in DictKey]?: string } = {
   "ed.stampToday": "Datum van vandaag toevoegen",
   "tool.edit.q6": "Kan ik mijn eigen stempel maken, met een naam of datum?",
   "tool.edit.a6": "Ja. Kies Stempel, een woord zoals Betaald of Ontvangen of typ je eigen woord, en kies dan een kader, een dubbel kader of een ronde stempel. Voeg tot drie regels eronder toe, zoals een naam, een bedrijf of de datum (Datum van vandaag toevoegen schrijft die voor je). De stempel wordt precies bewaard zoals de editor hem toont.",
+  "listen.pitch": "Toonhoogte",
+  "listen.keys": "Toetsen: Spatie speelt of pauzeert · ← → een alinea · Shift + ← → een hoofdstuk · [ ] langzamer of sneller",
+  "listen.saveAudio": "Opslaan als audio (WAV)",
+  "listen.saving": "Audio maken… {n}%",
+  "listen.saveHint": "Het hele document met de studiostem, op normale snelheid, als één WAV-bestand. De tekst wordt naar onze server gestuurd om het geluid te maken.",
+  "listen.saveLimit": "Het dagtegoed van de studiostem is op, dus er is niets opgeslagen. Probeer het morgen opnieuw.",
+  "listen.savePartial": "Het dagtegoed van de studiostem raakte op bij {n}%; de audio die tot dan toe gemaakt was, is opgeslagen.",
+  "listen.saveFail": "De studiostem reageert nu niet, dus er is niets opgeslagen.",
 };
 
 export default d;

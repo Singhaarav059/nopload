@@ -2241,7 +2241,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.listen.q4": "Kan den läsa upp en skannad PDF?",
   "tool.listen.a4": "Ja. En skanning utan text läses först med OCR på din enhet, på engelska, och läses sedan upp. För en skanning på ett annat språk kör du först OCR PDF med det språket och öppnar resultatet här.",
   "tool.listen.q5": "Kan jag spara talet som en ljudfil?",
-  "tool.listen.a5": "Inte än: webbläsaren talar texten direkt och lämnar inte över ljudet till sidan. Lyssna här så länge, medan {brand} är öppet; uppläsningen fortsätter medan du scrollar eller byter till andra flikar.",
+  "tool.listen.a5": "Ja, med studiorösten: öppna Röst och inställningar, välj Studio och sedan Spara som ljud (WAV). Hela dokumentet skapas i normal hastighet och sparas som en WAV-fil; texten skickas till vår server för att skapa ljudet. Enhetens röster går inte att spara: webbläsaren läser upp dem direkt och lämnar inte ljudet till sidan.",
   "tool.listen.private": "Det man lyssnar på är ofta sådant man helst inte delar: brev, provsvar, avtal, tentamaterial. Pdf:en lämnar aldrig din enhet, och med dess egna röster tas texten ut och läses upp där också.",
   "tool.view.name": "PDF-visare",
   "tool.view.desc": "Läs en PDF i helskärm utan något i vägen: läsläge, nattläge, sökning och innehållsförteckning.",
@@ -2709,6 +2709,14 @@ const d: { [K in DictKey]?: string } = {
   "ed.stampToday": "Lägg till dagens datum",
   "tool.edit.q6": "Kan jag göra en egen stämpel med namn eller datum?",
   "tool.edit.a6": "Ja. Välj Stämpel, ett ord som Betald eller Mottagen eller skriv ditt eget, och välj sedan ram, dubbel ram eller rund stämpel. Lägg till upp till tre rader under, till exempel ett namn, ett företag eller datumet (Lägg till dagens datum skriver det åt dig). Stämpeln sparas exakt som redigeraren visar den.",
+  "listen.pitch": "Tonhöjd",
+  "listen.keys": "Tangenter: Mellanslag spelar eller pausar · ← → ett stycke · Skift + ← → ett avsnitt · [ ] långsammare eller snabbare",
+  "listen.saveAudio": "Spara som ljud (WAV)",
+  "listen.saving": "Skapar ljudet… {n} %",
+  "listen.saveHint": "Hela dokumentet med studiorösten, i normal hastighet, som en WAV-fil. Texten skickas till vår server för att skapa ljudet.",
+  "listen.saveLimit": "Dagens kvot för studiorösten är slut, så inget sparades. Försök igen i morgon.",
+  "listen.savePartial": "Dagens kvot för studiorösten tog slut vid {n} %; ljudet som hunnit skapas sparades.",
+  "listen.saveFail": "Studiorösten svarar inte just nu, så inget sparades.",
 };
 
 export default d;

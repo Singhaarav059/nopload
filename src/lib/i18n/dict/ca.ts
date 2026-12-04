@@ -2241,7 +2241,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.listen.q4": "Pot llegir un PDF escanejat?",
   "tool.listen.a4": "Sí. Un escaneig sense text es llegeix primer amb OCR al teu dispositiu, en anglès, i després es llegeix en veu alta. Per a un escaneig en una altra llengua, passa’l abans per OCR PDF amb aquesta llengua i obre aquí el resultat.",
   "tool.listen.q5": "Puc desar la lectura com a fitxer d’àudio?",
-  "tool.listen.a5": "Encara no: el navegador pronuncia el text directament i no passa el so a la pàgina. De moment, escolta aquí amb {brand} obert; la lectura continua mentre et desplaces o canvies a altres pestanyes.",
+  "tool.listen.a5": "Sí, amb la veu d'estudi: obre Veu i opcions, tria Estudi i després Desa com a àudio (WAV). Tot el document es crea a velocitat normal i es desa en un sol fitxer WAV; el text s'envia al nostre servidor per crear el so. Les veus del dispositiu no es poden desar: el navegador les pronuncia directament i no passa el so a la pàgina.",
   "tool.listen.private": "Sovint s’escolta allò que preferiries no compartir: cartes, resultats mèdics, contractes, material d’examen. El PDF mai no surt del teu dispositiu i, amb les seves veus, el text també s’hi extreu i s’hi llegeix.",
   "tool.view.name": "Visor de PDF",
   "tool.view.desc": "Llegeix un PDF a pantalla completa sense res que destorbi: mode lectura, mode nit, cerca i índex.",
@@ -2709,6 +2709,14 @@ const d: { [K in DictKey]?: string } = {
   "ed.stampToday": "Afegeix la data d'avui",
   "tool.edit.q6": "Puc fer el meu propi segell, amb un nom o una data?",
   "tool.edit.a6": "Sí. Trieu Segell, una paraula com Pagat o Rebut o escriviu-ne una, i després una caixa, una caixa doble o un segell rodó. Afegiu fins a tres línies a sota, com un nom, una empresa o la data (Afegeix la data d'avui l'escriu per vosaltres). El segell es desa tal com el mostra l'editor.",
+  "listen.pitch": "To",
+  "listen.keys": "Tecles: Espai reprodueix o atura · ← → un paràgraf · Maj + ← → una secció · [ ] més lent o més ràpid",
+  "listen.saveAudio": "Desa com a àudio (WAV)",
+  "listen.saving": "S'està creant l'àudio… {n}%",
+  "listen.saveHint": "Tot el document amb la veu d'estudi, a velocitat normal, en un sol fitxer WAV. El text s'envia al nostre servidor per crear el so.",
+  "listen.saveLimit": "S'ha esgotat el límit d'avui de la veu d'estudi, així que no s'ha desat res. Torna-ho a provar demà.",
+  "listen.savePartial": "El límit d'avui de la veu d'estudi s'ha esgotat al {n}%; s'ha desat l'àudio creat fins ara.",
+  "listen.saveFail": "La veu d'estudi no respon ara mateix, així que no s'ha desat res.",
 };
 
 export default d;

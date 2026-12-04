@@ -2241,7 +2241,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.listen.q4": "Je, inaweza kusoma PDF iliyoskaniwa?",
   "tool.listen.a4": "Ndiyo. Skani isiyo na maandishi husomwa kwanza kwa OCR kwenye kifaa chako, kwa Kiingereza, kisha husomwa kwa sauti. Kwa skani ya lugha nyingine, ipitishe kwanza kwenye OCR PDF ukichagua lugha hiyo, kisha fungua matokeo hapa.",
   "tool.listen.q5": "Je, ninaweza kuhifadhi usemi kama faili ya sauti?",
-  "tool.listen.a5": "Bado: kivinjari hutamka maandishi moja kwa moja na hakikabidhi sauti kwa ukurasa. Kwa sasa, sikiliza hapa huku {brand} ikiwa wazi; usomaji huendelea unaposogeza ukurasa au kubadili kwenda vichupo vingine.",
+  "tool.listen.a5": "Ndiyo, kwa sauti ya studio: fungua Sauti na mipangilio, chagua Studio, kisha Hifadhi kama sauti (WAV). Hati nzima hutengenezwa kwa kasi ya kawaida na kuhifadhiwa kama faili moja la WAV; maandishi yake hutumwa kwenye seva yetu ili kutengeneza sauti. Sauti za kifaa haziwezi kuhifadhiwa: kivinjari huzisoma moja kwa moja na hakiipi ukurasa sauti hiyo.",
   "tool.listen.private": "Mara nyingi tunasikiliza vitu ambavyo hatupendi kushiriki: barua, matokeo ya vipimo, mikataba, nyenzo za mitihani. PDF haitoki kwenye kifaa chako, na kwa sauti zake mwenyewe maandishi pia hutolewa na kusomwa hapo.",
   "tool.view.name": "Kitazamaji cha PDF",
   "tool.view.desc": "Soma PDF kwa skrini nzima bila chochote kukuzuia: hali ya kusoma, hali ya usiku, utafutaji na yaliyomo.",
@@ -2709,6 +2709,14 @@ const d: { [K in DictKey]?: string } = {
   "ed.stampToday": "Ongeza tarehe ya leo",
   "tool.edit.q6": "Je, naweza kutengeneza muhuri wangu wenye jina au tarehe?",
   "tool.edit.a6": "Ndiyo. Chagua Muhuri, neno kama Imelipwa au Imepokelewa au andika lako, kisha kisanduku, kisanduku maradufu au muhuri wa duara. Ongeza hadi mistari mitatu chini yake, kama jina, kampuni au tarehe (Ongeza tarehe ya leo inaiandika kwa ajili yako). Muhuri huhifadhiwa kama kihariri kinavyouonyesha.",
+  "listen.pitch": "Kiwango cha sauti",
+  "listen.keys": "Vitufe: Nafasi cheza au simamisha · ← → aya moja · Shift + ← → sehemu moja · [ ] polepole au haraka",
+  "listen.saveAudio": "Hifadhi kama sauti (WAV)",
+  "listen.saving": "Inatengeneza sauti… {n}%",
+  "listen.saveHint": "Hati nzima kwa sauti ya studio, kwa kasi ya kawaida, kama faili moja la WAV. Maandishi yake hutumwa kwenye seva yetu ili kutengeneza sauti.",
+  "listen.saveLimit": "Kikomo cha leo cha sauti ya studio kimekwisha, kwa hiyo hakuna kilichohifadhiwa. Jaribu tena kesho.",
+  "listen.savePartial": "Kikomo cha leo cha sauti ya studio kiliisha kwa {n}%; sauti iliyotengenezwa hadi sasa imehifadhiwa.",
+  "listen.saveFail": "Sauti ya studio haijibu kwa sasa, kwa hiyo hakuna kilichohifadhiwa.",
 };
 
 export default d;

@@ -2241,7 +2241,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.listen.q4": "Công cụ có đọc được PDF scan không?",
   "tool.listen.a4": "Có. Bản quét không có chữ sẽ được nhận dạng bằng OCR trên thiết bị của bạn trước (tiếng Anh), rồi mới đọc to. Với bản quét bằng ngôn ngữ khác, hãy chạy OCR PDF với ngôn ngữ đó trước, rồi mở kết quả ở đây.",
   "tool.listen.q5": "Tôi có thể lưu giọng đọc thành tệp âm thanh không?",
-  "tool.listen.a5": "Chưa được: trình duyệt đọc văn bản trực tiếp và không chuyển âm thanh cho trang web. Hiện tại, hãy nghe tại đây khi {brand} đang mở; việc đọc vẫn tiếp tục khi bạn cuộn trang hoặc chuyển sang thẻ khác.",
+  "tool.listen.a5": "Có, bằng giọng studio: mở Giọng và cài đặt, chọn Phòng thu, rồi Lưu thành âm thanh (WAV). Toàn bộ tài liệu được tạo ở tốc độ bình thường và lưu thành một tệp WAV; văn bản được gửi đến máy chủ của chúng tôi để tạo âm thanh. Giọng của thiết bị thì không lưu được: trình duyệt đọc trực tiếp và không chuyển âm thanh cho trang.",
   "tool.listen.private": "Những gì bạn nghe thường là thứ bạn không muốn chia sẻ: thư từ, kết quả khám bệnh, hợp đồng, tài liệu thi. Tệp PDF không bao giờ rời khỏi thiết bị, và với giọng của thiết bị, văn bản cũng được trích và đọc ngay tại đó.",
   "tool.view.name": "Trình xem PDF",
   "tool.view.desc": "Đọc PDF toàn màn hình mà không có gì cản trở: chế độ đọc, chế độ ban đêm, tìm kiếm và mục lục.",
@@ -2709,6 +2709,14 @@ const d: { [K in DictKey]?: string } = {
   "ed.stampToday": "Thêm ngày hôm nay",
   "tool.edit.q6": "Tôi có thể tạo con dấu riêng có tên hoặc ngày không?",
   "tool.edit.a6": "Có. Chọn Con dấu, chọn một từ như Đã thanh toán hoặc Đã nhận hoặc tự gõ, rồi chọn khung, khung đôi hoặc con dấu tròn. Thêm tối đa ba dòng bên dưới, như tên, công ty hoặc ngày (Thêm ngày hôm nay sẽ viết ngày cho bạn). Con dấu được lưu đúng như trình chỉnh sửa hiển thị.",
+  "listen.pitch": "Cao độ",
+  "listen.keys": "Phím: Dấu cách phát hoặc tạm dừng · ← → một đoạn · Shift + ← → một phần · [ ] chậm hơn hoặc nhanh hơn",
+  "listen.saveAudio": "Lưu thành âm thanh (WAV)",
+  "listen.saving": "Đang tạo âm thanh… {n}%",
+  "listen.saveHint": "Toàn bộ tài liệu bằng giọng studio, ở tốc độ bình thường, thành một tệp WAV. Văn bản được gửi đến máy chủ của chúng tôi để tạo âm thanh.",
+  "listen.saveLimit": "Hạn mức giọng studio hôm nay đã hết nên chưa lưu gì. Hãy thử lại vào ngày mai.",
+  "listen.savePartial": "Hạn mức giọng studio hôm nay đã hết ở {n}%; phần âm thanh tạo được đến lúc đó đã được lưu.",
+  "listen.saveFail": "Giọng studio hiện không phản hồi nên chưa lưu gì.",
 };
 
 export default d;

@@ -2241,7 +2241,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.listen.q4": "¿Puede leer un PDF escaneado?",
   "tool.listen.a4": "Sí. Un escaneo sin texto se lee primero con OCR en tu dispositivo, en inglés, y después se lee en voz alta. Para un escaneo en otro idioma, pásalo antes por OCR PDF con ese idioma y abre aquí el resultado.",
   "tool.listen.q5": "¿Puedo guardar la lectura como archivo de audio?",
-  "tool.listen.a5": "Todavía no: el navegador pronuncia el texto directamente y no entrega el sonido a la página. Por ahora, escucha aquí con {brand} abierto; la lectura continúa aunque te desplaces o cambies a otras pestañas.",
+  "tool.listen.a5": "Sí, con la voz de estudio: abre Voz y ajustes, elige Estudio y luego Guardar como audio (WAV). Todo el documento se crea a velocidad normal y se guarda en un solo archivo WAV; su texto se envía a nuestro servidor para crear el sonido. Las voces del dispositivo no se pueden guardar: el navegador las pronuncia directamente y no pasa el sonido a la página.",
   "tool.listen.private": "A menudo se escucha lo que preferirías no compartir: cartas, resultados médicos, contratos, material de examen. El PDF nunca sale de tu dispositivo y, con sus propias voces, el texto también se extrae y se lee allí.",
   "tool.view.name": "Visor de PDF",
   "tool.view.desc": "Lee un PDF a pantalla completa sin nada que estorbe: modo lectura, modo noche, búsqueda e índice.",
@@ -2709,6 +2709,14 @@ const d: { [K in DictKey]?: string } = {
   "ed.stampToday": "Añadir la fecha de hoy",
   "tool.edit.q6": "¿Puedo hacer mi propio sello, con un nombre o una fecha?",
   "tool.edit.a6": "Sí. Elija Sello, una palabra como Pagado o Recibido o escriba la suya, y luego un recuadro, un recuadro doble o un sello redondo. Añada hasta tres líneas debajo, como un nombre, una empresa o la fecha (Añadir la fecha de hoy la escribe por usted). El sello se guarda tal como lo muestra el editor.",
+  "listen.pitch": "Tono",
+  "listen.keys": "Teclas: Espacio reproduce o pausa · ← → un párrafo · Mayús + ← → una sección · [ ] más lento o más rápido",
+  "listen.saveAudio": "Guardar como audio (WAV)",
+  "listen.saving": "Creando el audio… {n} %",
+  "listen.saveHint": "Todo el documento con la voz de estudio, a velocidad normal, en un solo archivo WAV. Su texto se envía a nuestro servidor para crear el sonido.",
+  "listen.saveLimit": "Se ha agotado el límite de hoy de la voz de estudio, así que no se ha guardado nada. Vuelve a intentarlo mañana.",
+  "listen.savePartial": "El límite de hoy de la voz de estudio se agotó al {n} %; se ha guardado el audio creado hasta ahora.",
+  "listen.saveFail": "La voz de estudio no responde ahora mismo, así que no se ha guardado nada.",
 };
 
 export default d;

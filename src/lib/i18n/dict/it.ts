@@ -2241,7 +2241,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.listen.q4": "Può leggere un PDF scansionato?",
   "tool.listen.a4": "Sì. Una scansione senza testo viene prima letta con l’OCR sul tuo dispositivo, in inglese, e poi letta ad alta voce. Per una scansione in un’altra lingua, passala prima in OCR PDF con quella lingua e apri qui il risultato.",
   "tool.listen.q5": "Posso salvare la lettura come file audio?",
-  "tool.listen.a5": "Non ancora: il browser pronuncia direttamente il testo e non passa il suono alla pagina. Per ora ascolta qui tenendo aperto {brand}; la lettura continua mentre scorri la pagina o passi ad altre schede.",
+  "tool.listen.a5": "Sì, con la voce studio: apri Voce e impostazioni, scegli Studio e poi Salva come audio (WAV). Tutto il documento viene creato a velocità normale e salvato in un unico file WAV; il testo viene inviato al nostro server per creare il suono. Le voci del dispositivo non si possono salvare: il browser le pronuncia direttamente e non passa il suono alla pagina.",
   "tool.listen.private": "Spesso si ascoltano cose che preferiresti non condividere: lettere, referti medici, contratti, materiale d’esame. Il PDF non lascia mai il tuo dispositivo e, con le sue voci, anche il testo viene estratto e letto lì.",
   "tool.view.name": "Visualizzatore PDF",
   "tool.view.desc": "Leggi un PDF a schermo intero senza niente in mezzo: modalità lettura, modalità notte, ricerca e indice.",
@@ -2709,6 +2709,14 @@ const d: { [K in DictKey]?: string } = {
   "ed.stampToday": "Aggiungi la data di oggi",
   "tool.edit.q6": "Posso creare un mio timbro, con un nome o una data?",
   "tool.edit.a6": "Sì. Scegli Timbro, una parola come Pagato o Ricevuto o scrivi la tua, poi un riquadro, un riquadro doppio o un timbro rotondo. Aggiungi fino a tre righe sotto, come un nome, un'azienda o la data (Aggiungi la data di oggi la scrive per te). Il timbro viene salvato esattamente come lo mostra l'editor.",
+  "listen.pitch": "Tono",
+  "listen.keys": "Tasti: Spazio avvia o mette in pausa · ← → un paragrafo · Maiusc + ← → una sezione · [ ] più lento o più veloce",
+  "listen.saveAudio": "Salva come audio (WAV)",
+  "listen.saving": "Creazione dell’audio… {n}%",
+  "listen.saveHint": "Tutto il documento con la voce studio, a velocità normale, in un unico file WAV. Il testo viene inviato al nostro server per creare il suono.",
+  "listen.saveLimit": "Il limite di oggi della voce studio è esaurito, quindi non è stato salvato nulla. Riprova domani.",
+  "listen.savePartial": "Il limite di oggi della voce studio si è esaurito al {n}%; l’audio creato finora è stato salvato.",
+  "listen.saveFail": "La voce studio non risponde in questo momento, quindi non è stato salvato nulla.",
 };
 
 export default d;

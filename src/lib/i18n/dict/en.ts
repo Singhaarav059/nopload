@@ -1152,7 +1152,7 @@ const en = {
   "tool.listen.q4": "Can it read a scanned PDF?",
   "tool.listen.a4": "Yes. A scan with no text is first read with OCR on your device, in English, then read aloud. For a scan in another language, run OCR PDF with that language first, then open the result here.",
   "tool.listen.q5": "Can I save the speech as an audio file?",
-  "tool.listen.a5": "Not yet: the browser speaks the text directly and doesn’t hand the sound to the page. For now, listen here while {brand} is open; reading continues while you scroll or switch to other tabs.",
+  "tool.listen.a5": "Yes, with the studio voice: open Voice and settings, choose Studio, then Save as audio (WAV). The whole document is made at normal speed and saved as one WAV file; its text is sent to our server to make the sound. Device voices can't be saved: the browser speaks them directly and doesn't hand the sound to the page.",
   "tool.listen.private": "Listening is often for things you’d rather not share: letters, medical results, contracts, exam material. The PDF never leaves your device, and with its own voices the text is extracted and spoken there too.",
   "tool.view.name": "PDF viewer",
   "tool.view.desc": "Read a PDF full screen with nothing in the way: reading mode, night mode, search and contents.",
@@ -2792,6 +2792,14 @@ const en = {
   "ed.stampToday": "Add today's date",
   "tool.edit.q6": "Can I make my own stamp, with a name or a date?",
   "tool.edit.a6": "Yes. Pick Stamp, choose a word such as Paid or Received or type your own, then pick a box, a double box or a round seal. Add up to three lines under it, such as a name, a company or the date (Add today's date writes it for you). The stamp is saved exactly as the editor shows it.",
+  "listen.pitch": "Pitch",
+  "listen.keys": "Keys: Space plays or pauses · ← → a paragraph · Shift + ← → a section · [ ] slower or faster",
+  "listen.saveAudio": "Save as audio (WAV)",
+  "listen.saving": "Making the audio… {n}%",
+  "listen.saveHint": "The whole document in the studio voice, at normal speed, as one WAV file. Its text is sent to our server to make the sound.",
+  "listen.saveLimit": "Today's studio-voice allowance is used up, so nothing was saved. Try again tomorrow.",
+  "listen.savePartial": "Today's studio-voice allowance ran out at {n}%; the audio made so far was saved.",
+  "listen.saveFail": "The studio voice isn't answering right now, so nothing was saved.",
 };
 
 export default en;

@@ -2241,7 +2241,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.listen.q4": "Bisakah membacakan PDF hasil pindai?",
   "tool.listen.a4": "Ya. Hasil pindaian tanpa teks dibaca dulu dengan OCR di perangkat Anda, dalam bahasa Inggris, lalu dibacakan. Untuk pindaian dalam bahasa lain, jalankan dulu OCR PDF dengan bahasa itu, lalu buka hasilnya di sini.",
   "tool.listen.q5": "Bisakah saya menyimpan suaranya sebagai file audio?",
-  "tool.listen.a5": "Belum: browser mengucapkan teks secara langsung dan tidak menyerahkan suaranya ke halaman. Untuk saat ini, dengarkan di sini selama {brand} terbuka; pembacaan tetap berlanjut saat Anda menggulir atau beralih ke tab lain.",
+  "tool.listen.a5": "Ya, dengan suara studio: buka Suara dan pengaturan, pilih Studio, lalu Simpan sebagai audio (WAV). Seluruh dokumen dibuat pada kecepatan normal dan disimpan sebagai satu file WAV; teksnya dikirim ke server kami untuk membuat suaranya. Suara perangkat tidak bisa disimpan: browser mengucapkannya langsung dan tidak memberikan suaranya ke halaman.",
   "tool.listen.private": "Yang didengarkan sering kali hal yang tidak ingin Anda bagikan: surat, hasil medis, kontrak, materi ujian. PDF tidak pernah keluar dari perangkat Anda, dan dengan suara perangkat itu sendiri, teksnya juga diambil dan diucapkan di sana.",
   "tool.view.name": "Penampil PDF",
   "tool.view.desc": "Baca PDF dalam layar penuh tanpa gangguan: mode baca, mode malam, pencarian, dan daftar isi.",
@@ -2709,6 +2709,14 @@ const d: { [K in DictKey]?: string } = {
   "ed.stampToday": "Tambahkan tanggal hari ini",
   "tool.edit.q6": "Bisakah saya membuat stempel sendiri dengan nama atau tanggal?",
   "tool.edit.a6": "Bisa. Pilih Stempel, pilih kata seperti Lunas atau Diterima atau ketik sendiri, lalu pilih kotak, kotak ganda, atau stempel bulat. Tambahkan hingga tiga baris di bawahnya, seperti nama, perusahaan, atau tanggal (Tambahkan tanggal hari ini menuliskannya untuk Anda). Stempel disimpan persis seperti yang ditampilkan editor.",
+  "listen.pitch": "Nada",
+  "listen.keys": "Tombol: Spasi putar atau jeda · ← → satu paragraf · Shift + ← → satu bagian · [ ] lebih lambat atau lebih cepat",
+  "listen.saveAudio": "Simpan sebagai audio (WAV)",
+  "listen.saving": "Membuat audio… {n}%",
+  "listen.saveHint": "Seluruh dokumen dengan suara studio, pada kecepatan normal, sebagai satu file WAV. Teksnya dikirim ke server kami untuk membuat suaranya.",
+  "listen.saveLimit": "Jatah suara studio hari ini sudah habis, jadi tidak ada yang disimpan. Coba lagi besok.",
+  "listen.savePartial": "Jatah suara studio hari ini habis di {n}%; audio yang sudah dibuat telah disimpan.",
+  "listen.saveFail": "Suara studio sedang tidak merespons, jadi tidak ada yang disimpan.",
 };
 
 export default d;

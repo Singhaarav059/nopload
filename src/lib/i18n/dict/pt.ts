@@ -2241,7 +2241,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.listen.q4": "Ele consegue ler um PDF digitalizado?",
   "tool.listen.a4": "Sim. Uma digitalização sem texto é primeiro lida com OCR no seu dispositivo, em inglês, e depois lida em voz alta. Para uma digitalização em outro idioma, passe-a antes pelo OCR PDF com esse idioma e abra o resultado aqui.",
   "tool.listen.q5": "Posso salvar a leitura como arquivo de áudio?",
-  "tool.listen.a5": "Ainda não: o navegador fala o texto diretamente e não entrega o som à página. Por enquanto, ouça aqui com o {brand} aberto; a leitura continua enquanto você rola a página ou muda para outras abas.",
+  "tool.listen.a5": "Sim, com a voz de estúdio: abra Voz e ajustes, escolha Estúdio e depois Salvar como áudio (WAV). O documento inteiro é criado em velocidade normal e salvo num único arquivo WAV; o texto é enviado ao nosso servidor para criar o som. As vozes do dispositivo não podem ser salvas: o navegador as fala diretamente e não passa o som para a página.",
   "tool.listen.private": "Muitas vezes se ouve o que você prefere não compartilhar: cartas, exames médicos, contratos, material de prova. O PDF nunca sai do seu dispositivo e, com as vozes dele, o texto também é extraído e lido ali.",
   "tool.view.name": "Visualizador de PDF",
   "tool.view.desc": "Leia um PDF em tela cheia sem nada no caminho: modo leitura, modo noturno, busca e sumário.",
@@ -2709,6 +2709,14 @@ const d: { [K in DictKey]?: string } = {
   "ed.stampToday": "Adicionar a data de hoje",
   "tool.edit.q6": "Posso fazer o meu próprio carimbo, com um nome ou uma data?",
   "tool.edit.a6": "Sim. Escolha Carimbo, uma palavra como Pago ou Recebido ou digite a sua, e depois uma caixa, uma caixa dupla ou um carimbo redondo. Adicione até três linhas abaixo, como um nome, uma empresa ou a data (Adicionar a data de hoje escreve-a por si). O carimbo é guardado exatamente como o editor o mostra.",
+  "listen.pitch": "Tom",
+  "listen.keys": "Teclas: Espaço reproduz ou pausa · ← → um parágrafo · Shift + ← → uma secção · [ ] mais lento ou mais rápido",
+  "listen.saveAudio": "Salvar como áudio (WAV)",
+  "listen.saving": "Criando o áudio… {n}%",
+  "listen.saveHint": "O documento inteiro com a voz de estúdio, em velocidade normal, num único arquivo WAV. O texto é enviado ao nosso servidor para criar o som.",
+  "listen.saveLimit": "O limite de hoje da voz de estúdio acabou, então nada foi salvo. Tente de novo amanhã.",
+  "listen.savePartial": "O limite de hoje da voz de estúdio acabou em {n}%; o áudio criado até agora foi salvo.",
+  "listen.saveFail": "A voz de estúdio não está respondendo agora, então nada foi salvo.",
 };
 
 export default d;

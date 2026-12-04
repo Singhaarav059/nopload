@@ -2241,7 +2241,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.listen.q4": "Taranmış bir PDF’yi okuyabilir mi?",
   "tool.listen.a4": "Evet. Metin içermeyen bir tarama önce cihazınızda OCR ile, İngilizce olarak okunur, sonra sesli okunur. Başka bir dildeki tarama için önce o dille OCR PDF’ten geçirin, sonra sonucu burada açın.",
   "tool.listen.q5": "Konuşmayı ses dosyası olarak kaydedebilir miyim?",
-  "tool.listen.a5": "Henüz değil: tarayıcı metni doğrudan seslendirir ve sesi sayfaya aktarmaz. Şimdilik {brand} açıkken burada dinleyin; sayfayı kaydırırken veya başka sekmelere geçerken okuma devam eder.",
+  "tool.listen.a5": "Evet, stüdyo sesiyle: Ses ve ayarlar bölümünü açın, Stüdyo seçin, ardından Ses olarak kaydet (WAV). Belgenin tamamı normal hızda oluşturulup tek bir WAV dosyası olarak kaydedilir; sesi oluşturmak için metni sunucumuza gönderilir. Cihaz sesleri kaydedilemez: tarayıcı onları doğrudan seslendirir ve sesi sayfaya vermez.",
   "tool.listen.private": "Dinlediklerimiz çoğu zaman paylaşmak istemediğimiz şeylerdir: mektuplar, tıbbi sonuçlar, sözleşmeler, sınav materyalleri. PDF cihazınızdan hiç çıkmaz; cihazın kendi sesleriyle metin de orada çıkarılır ve okunur.",
   "tool.view.name": "PDF görüntüleyici",
   "tool.view.desc": "Bir PDF’yi hiçbir şey araya girmeden tam ekran okuyun: okuma modu, gece modu, arama ve içindekiler.",
@@ -2709,6 +2709,14 @@ const d: { [K in DictKey]?: string } = {
   "ed.stampToday": "Bugünün tarihini ekle",
   "tool.edit.q6": "Ad veya tarih içeren kendi damgamı yapabilir miyim?",
   "tool.edit.a6": "Evet. Damga'yı seçin, Ödendi veya Alındı gibi bir kelime seçin ya da kendiniz yazın, sonra çerçeve, çift çerçeve veya yuvarlak mühür seçin. Altına ad, şirket veya tarih gibi en fazla üç satır ekleyin (Bugünün tarihini ekle onu sizin için yazar). Damga, düzenleyicinin gösterdiği gibi kaydedilir.",
+  "listen.pitch": "Ses perdesi",
+  "listen.keys": "Tuşlar: Boşluk oynatır veya duraklatır · ← → bir paragraf · Shift + ← → bir bölüm · [ ] daha yavaş veya daha hızlı",
+  "listen.saveAudio": "Ses olarak kaydet (WAV)",
+  "listen.saving": "Ses oluşturuluyor… %{n}",
+  "listen.saveHint": "Belgenin tamamı stüdyo sesiyle, normal hızda, tek bir WAV dosyası olarak. Sesi oluşturmak için metni sunucumuza gönderilir.",
+  "listen.saveLimit": "Stüdyo sesinin bugünkü hakkı doldu, bu yüzden hiçbir şey kaydedilmedi. Yarın yeniden deneyin.",
+  "listen.savePartial": "Stüdyo sesinin bugünkü hakkı %{n} noktasında doldu; o ana kadar oluşturulan ses kaydedildi.",
+  "listen.saveFail": "Stüdyo sesi şu anda yanıt vermiyor, bu yüzden hiçbir şey kaydedilmedi.",
 };
 
 export default d;

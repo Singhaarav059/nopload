@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AudioLines, FileText, Moon, Pause, Play, RotateCcw, SkipBack, SkipForward, SlidersHorizontal, Sparkles, Square, Volume2 } from "lucide-react";
+import { AudioLines, Download, FileText, Moon, Pause, Play, RotateCcw, SkipBack, SkipForward, SlidersHorizontal, Sparkles, Square, Volume2 } from "lucide-react";
 import { useI18n } from "../I18n";
 import { LoadingOrb } from "../LoadingOrb";
 import { humanSize } from "@/lib/pdf/common";
@@ -13,7 +13,9 @@ import type { Engine, Mode, Narrator, Passage, Segment } from "@/lib/ai/speak";
 
 export const prepareListen = () => import("@/lib/ai/speak");
 
+// The speed chip cycles the usual ones; settings offer the whole range.
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
+const ALL_SPEEDS = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 const SLEEP = [0, 15, 30, 60];
 
 // Remembered on this device: a convenience, never needed.
@@ -58,6 +60,7 @@ export function ListenView({ file, onError, onClose }: { file: File; onError: (e
   const [engineKind, setEngineKind] = useState<"device" | "studio">(() => (store.get("engine") === "studio" ? "studio" : "device"));
   const [mode, setMode] = useState<Mode>(() => (store.get("mode") === "explain" ? "explain" : "read"));
   const [rate, setRate] = useState(() => Number(store.get("rate")) || 1);
+  const [pitch, setPitch] = useState(() => Number(store.get("pitch")) || 1);
   const [chimeOn, setChimeOn] = useState(() => store.get("chime") !== "off");
   const [sleep, setSleep] = useState(0);
   const [sleepLeft, setSleepLeft] = useState(0);
@@ -66,6 +69,9 @@ export function ListenView({ file, onError, onClose }: { file: File; onError: (e
   const [at, setAt] = useState<{ passage: number; word?: [number, number] }>({ passage: 0 });
   const [caption, setCaption] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [saving, setSaving] = useState<number | null>(null);
+  const saveStop = useRef<AbortController | null>(null);
+  useEffect(() => () => saveStop.current?.abort(), []);
   const [studioLangs, setStudioLangs] = useState<string[]>([]);
   const [cloud, setCloud] = useState(false);
   const [settings, setSettings] = useState(false);
@@ -148,10 +154,13 @@ export function ListenView({ file, onError, onClose }: { file: File; onError: (e
   const list = useMemo(() => (doc ? chapters(doc.passages) : []), [doc]);
   const chapter = chapterOf(list, at.passage);
 
-  const engineOf = (k: "device" | "studio", v = voice): Engine | null => {
+  const engineOf = (k: "device" | "studio", v = voice, p = pitch): Engine | null => {
     if (!mod || !doc) return null;
     if (k === "studio") return new mod.StudioEngine(doc.lang);
-    return synth ? new mod.DeviceEngine(synth, v, doc.lang) : null;
+    if (!synth) return null;
+    const e = new mod.DeviceEngine(synth, v, doc.lang);
+    e.pitch = p;
+    return e;
   };
 
   const planOf = (m: Mode) => {
@@ -226,12 +235,25 @@ export function ListenView({ file, onError, onClose }: { file: File; onError: (e
       play(list[k].start);
     } else play(Math.min(doc.passages.length - 1, Math.max(0, at.passage + by)));
   };
+  const skipSection = (by: 1 | -1) => {
+    if (!list.length) return;
+    play(list[Math.min(list.length - 1, Math.max(0, chapter + by))].start);
+  };
   // A setting changed while reading: the sentence being said starts again with it.
   const live = state !== "idle" && narrator.current;
   const changeRate = (r: number) => {
     setRate(r);
     store.set("rate", String(r));
     if (live) narrator.current!.restart({ rate: r });
+  };
+  // Pitch is the device voice's own; the studio voice keeps its natural one.
+  const changePitch = (p: number) => {
+    setPitch(p);
+    store.set("pitch", String(p));
+    if (live && kind === "device") {
+      const e = engineOf("device", voice, p);
+      if (e) narrator.current!.restart({ engine: e });
+    }
   };
   const changeVoice = (key: string) => {
     setVoiceKey(key);
@@ -267,6 +289,59 @@ export function ListenView({ file, onError, onClose }: { file: File; onError: (e
     void e.say({ passage: 0, text: cues.sample, style: "body", before: 0, after: 0 }, rate, () => {}).catch(() => setNotice(t("listen.studioDown")));
   };
 
+  // The whole document in the studio voice as one WAV: the narrator's script
+  // (as heard with Read), sent in pieces of about 600 characters and joined
+  // with short pauses. At normal speed: a faster file would raise the voice.
+  const saveAudio = async () => {
+    if (!mod || !doc || !cues || saving !== null) return;
+    const plan = mod.readPlan(doc.passages, doc.pages, cues.cues);
+    const chunks: string[] = [];
+    let cur = "";
+    for (let u = 0; u < plan.units; u++) {
+      for (const s of await plan.segments(u, u === 0)) {
+        if (cur && (cur + " " + s.text).length > 600) { chunks.push(cur); cur = ""; }
+        cur = cur ? `${cur} ${s.text}` : s.text;
+      }
+    }
+    if (cur.trim()) chunks.push(cur);
+    if (!chunks.length) return;
+    const stopper = new AbortController();
+    saveStop.current = stopper;
+    setNotice(null);
+    setSaving(0);
+    const { decodeAudio, makeBuffer, wav } = await import("@/lib/kit/lib/audio");
+    const parts: AudioBuffer[] = [];
+    let ranOut = false;
+    try {
+      for (let i = 0; i < chunks.length; i++) {
+        const r = await fetch("/api/ai", { method: "POST", signal: stopper.signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task: "speak", text: chunks[i], language: doc.lang }) });
+        if (r.status === 429) { ranOut = true; break; }
+        if (!r.ok || !(r.headers.get("Content-Type") ?? "").startsWith("audio/")) throw new Error(`${r.status}`);
+        parts.push(await decodeAudio(await r.blob()));
+        setSaving((i + 1) / chunks.length);
+      }
+      if (!parts.length) { setNotice(t(ranOut ? "listen.saveLimit" : "listen.saveFail")); return; }
+      const sr = parts[0].sampleRate;
+      const gap = Math.round(sr * 0.35);
+      const out = makeBuffer(1, parts.reduce((n, b) => n + b.length + gap, 0), sr);
+      const d = out.getChannelData(0);
+      let o = 0;
+      for (const b of parts) { d.set(b.getChannelData(0), o); o += b.length + gap; }
+      const url = URL.createObjectURL(wav(out));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${file.name.replace(/\.[^.]+$/, "") || "document"}.wav`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      if (ranOut) setNotice(t("listen.savePartial", { n: Math.round((parts.length / chunks.length) * 100) }));
+    } catch {
+      if (!stopper.signal.aborted) setNotice(t("listen.saveFail"));
+    } finally {
+      saveStop.current = null;
+      setSaving(null);
+    }
+  };
+
   // The sleep timer: reading pauses when it runs out.
   const cycleSleep = () => {
     const next = SLEEP[(SLEEP.indexOf(sleep) + 1) % SLEEP.length];
@@ -289,10 +364,32 @@ export function ListenView({ file, onError, onClose }: { file: File; onError: (e
   }, [sleep]);
 
   // The lock screen and headphones: play, pause, previous, next.
-  const controls = useRef({ toggle, skip });
+  const controls = useRef({ toggle, skip, skipSection, changeRate, rate });
   useEffect(() => {
-    controls.current = { toggle, skip };
+    controls.current = { toggle, skip, skipSection, changeRate, rate };
   });
+  // Keys: Space or K plays and pauses, ← → (or J L) a paragraph, with Shift a
+  // section, [ ] slower and faster. Not while typing or on a focused control.
+  useEffect(() => {
+    if (!doc) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+      if (el?.closest("input, select, textarea, button, a, [contenteditable=true]")) return;
+      const c = controls.current;
+      const k = e.key;
+      if (k === " " || k === "k" || k === "K") c.toggle();
+      else if (k === "ArrowLeft" || k === "j" || k === "J") (e.shiftKey ? c.skipSection : c.skip)(-1);
+      else if (k === "ArrowRight" || k === "l" || k === "L") (e.shiftKey ? c.skipSection : c.skip)(1);
+      else if (k === "[" || k === "]") {
+        const next = k === "]" ? ALL_SPEEDS.find((x) => x > c.rate) : [...ALL_SPEEDS].reverse().find((x) => x < c.rate);
+        if (next) c.changeRate(next);
+      } else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [doc]);
   useEffect(() => {
     if (!doc) return;
     mediaSession(list[chapter]?.title || file.name.replace(/\.pdf$/i, ""), file.name, state, {
@@ -421,6 +518,20 @@ export function ListenView({ file, onError, onClose }: { file: File; onError: (e
                 </select>
               </label>
             )}
+            <div className="flex flex-wrap gap-3">
+              <label className="ls-field">
+                <span>{t("listen.speed")}</span>
+                <select className="input" value={rate} onChange={(e) => changeRate(Number(e.target.value))}>
+                  {(ALL_SPEEDS.includes(rate) ? ALL_SPEEDS : [...ALL_SPEEDS, rate].sort((a, b) => a - b)).map((r) => <option key={r} value={r}>{r}×</option>)}
+                </select>
+              </label>
+              {kind === "device" && (
+                <label className="ls-field">
+                  <span>{t("listen.pitch")} <span className="tabular text-muted">{pitch.toFixed(1)}</span></span>
+                  <input type="range" min={0.5} max={2} step={0.1} value={pitch} onChange={(e) => changePitch(Number(e.target.value))} aria-valuetext={pitch.toFixed(1)} />
+                </label>
+              )}
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" className="ls-ghost ls-ghost-line" onClick={preview} disabled={playing || !cues}><Play size={13} fill="currentColor" /> {t("listen.preview")}</button>
               <label className="ls-check">
@@ -428,7 +539,21 @@ export function ListenView({ file, onError, onClose }: { file: File; onError: (e
                 {t("listen.chime")}
               </label>
             </div>
+            {kind === "studio" && (
+              <div className="flex flex-wrap items-center gap-2" data-listen-save>
+                {saving === null ? (
+                  <button type="button" className="ls-ghost ls-ghost-line" onClick={() => void saveAudio()} disabled={!cues}><Download size={13} /> {t("listen.saveAudio")}</button>
+                ) : (
+                  <>
+                    <span className="ls-hint tabular" role="status">{t("listen.saving", { n: Math.round(saving * 100) })}</span>
+                    <button type="button" className="ls-ghost ls-ghost-line" onClick={() => saveStop.current?.abort()}>{t("ws.cancel")}</button>
+                  </>
+                )}
+                <p className="ls-hint w-full">{t("listen.saveHint")}</p>
+              </div>
+            )}
             {noDeviceVoice && kind === "device" && <p className="ls-hint">{t("listen.noVoice")}</p>}
+            <p className="ls-hint" data-listen-keys>{t("listen.keys")}</p>
           </div>
         )}
         {notice && <p className="ls-notice" role="status">{notice}</p>}

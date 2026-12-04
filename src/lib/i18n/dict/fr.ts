@@ -2241,7 +2241,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.listen.q4": "Peut-il lire un PDF numérisé ?",
   "tool.listen.a4": "Oui. Un scan sans texte est d’abord lu par OCR sur votre appareil, en anglais, puis lu à voix haute. Pour un scan dans une autre langue, passez-le d’abord dans OCR PDF avec cette langue, puis ouvrez le résultat ici.",
   "tool.listen.q5": "Puis-je enregistrer la lecture en fichier audio ?",
-  "tool.listen.a5": "Pas encore : le navigateur prononce directement le texte sans transmettre le son à la page. Pour l’instant, écoutez ici pendant que {brand} est ouvert ; la lecture continue quand vous faites défiler la page ou passez à d’autres onglets.",
+  "tool.listen.a5": "Oui, avec la voix studio : ouvrez Voix et réglages, choisissez Studio, puis Enregistrer en audio (WAV). Tout le document est créé à vitesse normale et enregistré dans un seul fichier WAV ; son texte est envoyé à notre serveur pour créer le son. Les voix de l’appareil ne peuvent pas être enregistrées : le navigateur les prononce directement et ne transmet pas le son à la page.",
   "tool.listen.private": "On écoute souvent ce qu’on préfère ne pas partager : courriers, résultats médicaux, contrats, sujets d’examen. Le PDF ne quitte jamais votre appareil et, avec ses propres voix, le texte y est aussi extrait et lu.",
   "tool.view.name": "Lecteur PDF",
   "tool.view.desc": "Lisez un PDF en plein écran, sans rien qui gêne : mode lecture, mode nuit, recherche et sommaire.",
@@ -2709,6 +2709,14 @@ const d: { [K in DictKey]?: string } = {
   "ed.stampToday": "Ajouter la date du jour",
   "tool.edit.q6": "Puis-je créer mon propre tampon, avec un nom ou une date ?",
   "tool.edit.a6": "Oui. Choisissez Tampon, un mot comme Payé ou Reçu ou tapez le vôtre, puis un cadre, un double cadre ou un tampon rond. Ajoutez jusqu'à trois lignes en dessous, comme un nom, une société ou la date (Ajouter la date du jour l'écrit pour vous). Le tampon est enregistré exactement comme l'éditeur le montre.",
+  "listen.pitch": "Hauteur",
+  "listen.keys": "Touches : Espace lit ou met en pause · ← → un paragraphe · Maj + ← → une section · [ ] plus lent ou plus rapide",
+  "listen.saveAudio": "Enregistrer en audio (WAV)",
+  "listen.saving": "Création de l’audio… {n} %",
+  "listen.saveHint": "Tout le document avec la voix studio, à vitesse normale, dans un seul fichier WAV. Son texte est envoyé à notre serveur pour créer le son.",
+  "listen.saveLimit": "Le quota du jour de la voix studio est épuisé, rien n’a donc été enregistré. Réessayez demain.",
+  "listen.savePartial": "Le quota du jour de la voix studio s’est épuisé à {n} % ; l’audio créé jusque-là a été enregistré.",
+  "listen.saveFail": "La voix studio ne répond pas pour le moment, rien n’a donc été enregistré.",
 };
 
 export default d;

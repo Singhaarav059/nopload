@@ -2241,7 +2241,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.listen.q4": "Bolehkah ia membaca PDF imbasan?",
   "tool.listen.a4": "Ya. Imbasan tanpa teks dibaca dahulu dengan OCR pada peranti anda, dalam bahasa Inggeris, kemudian dibaca dengan kuat. Untuk imbasan dalam bahasa lain, jalankan OCR PDF dengan bahasa itu dahulu, kemudian buka hasilnya di sini.",
   "tool.listen.q5": "Bolehkah saya menyimpan pertuturan sebagai fail audio?",
-  "tool.listen.a5": "Belum lagi: pelayar menyebut teks secara terus dan tidak menyerahkan bunyinya kepada halaman. Buat masa ini, dengar di sini semasa {brand} dibuka; bacaan diteruskan semasa anda menatal atau bertukar ke tab lain.",
+  "tool.listen.a5": "Ya, dengan suara studio: buka Suara dan tetapan, pilih Studio, kemudian Simpan sebagai audio (WAV). Seluruh dokumen dibuat pada kelajuan biasa dan disimpan sebagai satu fail WAV; teksnya dihantar ke pelayan kami untuk membuat bunyinya. Suara peranti tidak boleh disimpan: pelayar menyebutnya terus dan tidak memberikan bunyinya kepada halaman.",
   "tool.listen.private": "Yang didengar selalunya perkara yang anda lebih suka tidak kongsi: surat, keputusan perubatan, kontrak, bahan peperiksaan. PDF tidak pernah keluar dari peranti anda, dan dengan suara peranti itu sendiri teksnya juga diekstrak dan dituturkan di situ.",
   "tool.view.name": "Pemapar PDF",
   "tool.view.desc": "Baca PDF dalam skrin penuh tanpa gangguan: mod bacaan, mod malam, carian dan kandungan.",
@@ -2709,6 +2709,14 @@ const d: { [K in DictKey]?: string } = {
   "ed.stampToday": "Tambah tarikh hari ini",
   "tool.edit.q6": "Bolehkah saya buat cop sendiri dengan nama atau tarikh?",
   "tool.edit.a6": "Boleh. Pilih Cop, pilih perkataan seperti Dibayar atau Diterima atau taip sendiri, kemudian pilih kotak, kotak berganda atau cop bulat. Tambah sehingga tiga baris di bawahnya, seperti nama, syarikat atau tarikh (Tambah tarikh hari ini menulisnya untuk anda). Cop disimpan tepat seperti yang ditunjukkan oleh editor.",
+  "listen.pitch": "Nada",
+  "listen.keys": "Kekunci: Ruang main atau jeda · ← → satu perenggan · Shift + ← → satu bahagian · [ ] lebih perlahan atau lebih laju",
+  "listen.saveAudio": "Simpan sebagai audio (WAV)",
+  "listen.saving": "Membuat audio… {n}%",
+  "listen.saveHint": "Seluruh dokumen dengan suara studio, pada kelajuan biasa, sebagai satu fail WAV. Teksnya dihantar ke pelayan kami untuk membuat bunyinya.",
+  "listen.saveLimit": "Had suara studio hari ini sudah habis, jadi tiada apa-apa yang disimpan. Cuba lagi esok.",
+  "listen.savePartial": "Had suara studio hari ini habis pada {n}%; audio yang dibuat setakat ini telah disimpan.",
+  "listen.saveFail": "Suara studio tidak menjawab sekarang, jadi tiada apa-apa yang disimpan.",
 };
 
 export default d;

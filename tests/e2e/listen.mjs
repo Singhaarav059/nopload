@@ -31,7 +31,7 @@ const fakeSpeech = () => {
     addEventListener() {},
     removeEventListener() {},
     speak(u) {
-      said.push({ text: u.text, at: performance.now(), voice: u.voice?.voiceURI });
+      said.push({ text: u.text, at: performance.now(), voice: u.voice?.voiceURI, pitch: u.pitch, rate: u.rate });
       queue.push(u);
       // The first word, as voices report it.
       setTimeout(() => u.onboundary?.({ name: "word", charIndex: 0, charLength: u.text.split(" ")[0].length }), 50);
@@ -123,7 +123,7 @@ await suite(async ({ browser, test }) => {
 
   await test("a voice chosen stays chosen, and takes over mid-sentence", async () => {
     await page.locator(".ls-voice").click();
-    const select = page.locator(".ls-settings select");
+    const select = page.locator(".ls-settings select").first();
     await select.selectOption("us-b");
     if ((await select.inputValue()) !== "us-b") throw new Error(`picker shows ${await select.inputValue()}`);
     const n = await page.evaluate(() => window.__speech.said.length);
@@ -135,8 +135,42 @@ await suite(async ({ browser, test }) => {
     await pick(page, ["report.pdf"]);
     await page.waitForSelector("[data-passage]");
     await page.locator(".ls-voice").click();
-    if ((await page.locator(".ls-settings select").inputValue()) !== "us-b") throw new Error("not remembered");
+    if ((await page.locator(".ls-settings select").first().inputValue()) !== "us-b") throw new Error("not remembered");
     return "us-b";
+  });
+
+  await test("keys: ] faster and [ slower, Space plays and pauses, Shift + → the next section; pitch reaches the voice", async () => {
+    const chip = page.locator(".ls-controls .ls-chip").first();
+    await page.evaluate(() => (document.activeElement)?.blur());
+    const start = await chip.textContent();
+    await page.keyboard.press("]");
+    await page.waitForFunction((s) => document.querySelector(".ls-controls .ls-chip")?.textContent !== s, start);
+    const up = await chip.textContent();
+    await page.keyboard.press("[");
+    await page.keyboard.press("[");
+    const down = await chip.textContent();
+    if (!(parseFloat(up) > parseFloat(start) && parseFloat(down) < parseFloat(start))) throw new Error(`${start} → ${up} → ${down}`);
+    // The settings' speed list shows the same speed; pitch 1.5 for the device voice.
+    if (`${await page.locator(".ls-settings select").nth(1).inputValue()}×` !== down) throw new Error("speed list disagrees");
+    await page.locator(".ls-settings input[type=range]").fill("1.5");
+    await page.evaluate(() => (document.activeElement)?.blur());
+    const n = await page.evaluate(() => window.__speech.said.length);
+    await page.keyboard.press("Space");
+    await page.waitForSelector("[data-listen=playing]");
+    await page.waitForFunction((k) => window.__speech.said.length > k, n);
+    const last = await page.evaluate(() => window.__speech.said.at(-1));
+    if (last.pitch !== 1.5) throw new Error(`pitch ${last.pitch}`);
+    const chapters = page.locator(".ls-chapter");
+    if ((await chapters.count()) > 1) {
+      const before = await page.evaluate(() => [...document.querySelectorAll(".ls-chapter")].findIndex((b) => b.getAttribute("aria-current") === "true"));
+      await page.keyboard.press("Shift+ArrowRight");
+      await page.waitForFunction((b) => [...document.querySelectorAll(".ls-chapter")].findIndex((x) => x.getAttribute("aria-current") === "true") === b + 1, before);
+    }
+    await page.keyboard.press("Space");
+    await page.waitForSelector("[data-listen=paused]");
+    if (!(await page.locator("[data-listen-keys]").isVisible())) throw new Error("the keys aren't listed");
+    await page.getByRole("button", { name: "Stop" }).click();
+    return `${start} → ${up} → ${down}, pitch ${last.pitch}`;
   });
 
   await ctx.close();
@@ -206,6 +240,42 @@ await suite(async ({ browser, test }) => {
     const spoken = ai.posts.filter((p) => p.body.task === "speak").map((p) => p.body.text);
     await page2.getByRole("button", { name: "Stop" }).click();
     return `${spoken.length} sentences made`;
+  });
+
+  await test("Save as audio: the whole document in the studio voice, one WAV; out of allowance says so", async () => {
+    // Half a second of a 440 Hz tone, 16-bit mono at 24 kHz, as the studio voice's stand-in.
+    const wavOf = (sec, sr = 24000) => {
+      const n = Math.round(sec * sr), b = Buffer.alloc(44 + n * 2);
+      b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+      b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40);
+      for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(8000 * Math.sin((2 * Math.PI * 440 * i) / sr)), 44 + i * 2);
+      return b;
+    };
+    ai.speak = () => ({ status: 200, contentType: "audio/wav", body: wavOf(0.5) });
+    ai.posts.length = 0;
+    await page2.reload();
+    await pick(page2, ["report.pdf"]);
+    await page2.waitForSelector("[data-passage]");
+    await page2.locator(".ls-voice").click();
+    await page2.locator("[data-engine=studio]").click();
+    const save = page2.getByRole("button", { name: "Save as audio (WAV)" });
+    const [dl] = await Promise.all([page2.waitForEvent("download", { timeout: 60000 }), save.click()]);
+    if (dl.suggestedFilename() !== "report.wav") throw new Error(`name ${dl.suggestedFilename()}`);
+    const buf = readFileSync(await dl.path());
+    if (buf.toString("ascii", 0, 4) !== "RIFF" || buf.toString("ascii", 8, 12) !== "WAVE") throw new Error("not a WAV");
+    const sent = ai.posts.filter((p) => p.body.task === "speak").map((p) => p.body.text);
+    if (sent.some((t) => t.length > 600 + 200)) throw new Error("a piece over 600 characters");
+    const passages = await page2.locator("[data-passage]").allInnerTexts();
+    const all = sent.join(" ");
+    for (const want of [passages[0], passages.at(-1)].map((t) => t.replace(/^Page \d+\s*/, "").trim().split(/\s+/).slice(0, 3).join(" "))) if (!all.includes(want)) throw new Error(`"${want}" not sent`);
+    // Each piece's half second and a 0.35 s pause after it.
+    const sr = buf.readUInt32LE(24), dataLen = buf.readUInt32LE(40), ch = buf.readUInt16LE(22);
+    const secs = dataLen / 2 / ch / sr;
+    if (Math.abs(secs - sent.length * 0.85) > 0.05) throw new Error(`${secs.toFixed(2)} s for ${sent.length} pieces`);
+    ai.speak = () => ({ status: 429, contentType: "application/json", body: "{}" });
+    await save.click();
+    await page2.getByText("allowance is used up").waitFor({ timeout: 15000 });
+    return `${sent.length} pieces, ${secs.toFixed(2)} s at ${sr} Hz`;
   });
 
   await ctx2.close();

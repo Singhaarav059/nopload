@@ -2241,7 +2241,7 @@ const d: { [K in DictKey]?: string } = {
   "tool.listen.q4": "Kann es eine gescannte PDF vorlesen?",
   "tool.listen.a4": "Ja. Ein Scan ohne Text wird zuerst auf Ihrem Gerät per OCR gelesen, auf Englisch, und dann vorgelesen. Bei einem Scan in einer anderen Sprache führen Sie zuerst OCR PDF mit dieser Sprache aus und öffnen das Ergebnis hier.",
   "tool.listen.q5": "Kann ich die Sprachausgabe als Audiodatei speichern?",
-  "tool.listen.a5": "Noch nicht: Der Browser spricht den Text direkt und gibt den Ton nicht an die Seite weiter. Hör vorerst hier zu, solange {brand} geöffnet ist; das Vorlesen läuft weiter, während du scrollst oder zu anderen Tabs wechselst.",
+  "tool.listen.a5": "Ja, mit der Studiostimme: Öffne Stimme und Einstellungen, wähle Studio und dann Als Audio speichern (WAV). Das ganze Dokument wird in normaler Geschwindigkeit erzeugt und als eine WAV-Datei gespeichert; der Text wird dazu an unseren Server gesendet. Gerätestimmen lassen sich nicht speichern: Der Browser spricht sie direkt und gibt den Ton nicht an die Seite weiter.",
   "tool.listen.private": "Man hört sich oft Dinge an, die man lieber nicht teilt: Briefe, Befunde, Verträge, Prüfungsunterlagen. Das PDF verlässt Ihr Gerät nie, und mit dessen eigenen Stimmen wird auch der Text dort ausgelesen und gesprochen.",
   "tool.view.name": "PDF-Viewer",
   "tool.view.desc": "Lies eine PDF im Vollbild, ohne dass etwas im Weg ist: Lesemodus, Nachtmodus, Suche und Inhaltsverzeichnis.",
@@ -2709,6 +2709,14 @@ const d: { [K in DictKey]?: string } = {
   "ed.stampToday": "Heutiges Datum einfügen",
   "tool.edit.q6": "Kann ich einen eigenen Stempel mit Namen oder Datum machen?",
   "tool.edit.a6": "Ja. Wählen Sie Stempel, ein Wort wie Bezahlt oder Eingegangen oder tippen Sie Ihr eigenes, dann Rahmen, Doppelrahmen oder runden Stempel. Fügen Sie bis zu drei Zeilen darunter hinzu, etwa einen Namen, eine Firma oder das Datum („Heutiges Datum einfügen“ schreibt es für Sie). Der Stempel wird genau so gespeichert, wie der Editor ihn zeigt.",
+  "listen.pitch": "Tonhöhe",
+  "listen.keys": "Tasten: Leertaste spielt oder pausiert · ← → ein Absatz · Umschalt + ← → ein Abschnitt · [ ] langsamer oder schneller",
+  "listen.saveAudio": "Als Audio speichern (WAV)",
+  "listen.saving": "Audio wird erstellt … {n} %",
+  "listen.saveHint": "Das ganze Dokument mit der Studiostimme, in normaler Geschwindigkeit, als eine WAV-Datei. Der Text wird an unseren Server gesendet, um den Ton zu erzeugen.",
+  "listen.saveLimit": "Das heutige Kontingent der Studiostimme ist aufgebraucht, daher wurde nichts gespeichert. Versuch es morgen wieder.",
+  "listen.savePartial": "Das heutige Kontingent der Studiostimme war bei {n} % aufgebraucht; das bis dahin erzeugte Audio wurde gespeichert.",
+  "listen.saveFail": "Die Studiostimme antwortet gerade nicht, daher wurde nichts gespeichert.",
 };
 
 export default d;
