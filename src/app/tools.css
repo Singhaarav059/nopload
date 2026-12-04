@@ -136,6 +136,15 @@
 .tp .tp-faq:last-child { border-bottom: 0; }
 .tp .tp-faq summary { padding: 18px 0; font-weight: 650; font-size: 15.5px; cursor: pointer; list-style: none; }
 .tp .tp-faq summary::-webkit-details-marker { display: none; }
+/* Questions closed (answers stay in the page for search): a + turns to a − when open. */
+.tp .tp-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.tp .tp-faq summary::after {
+  content: ""; flex: none; width: 22px; height: 22px; border-radius: 99px; border: 1px solid var(--line);
+  background: linear-gradient(currentColor, currentColor) center / 10px 1.6px no-repeat, linear-gradient(currentColor, currentColor) center / 1.6px 10px no-repeat;
+  color: var(--muted); transition: background-size 200ms var(--ease-out), rotate 200ms var(--ease-out);
+}
+.tp .tp-faq[open] summary::after { background-size: 10px 1.6px, 1.6px 0; rotate: 180deg; }
+.tp .tp-faq summary:hover::after { color: var(--ink); border-color: var(--ink); }
 .tp .tp-faq p { margin: -4px 0 16px; color: var(--ink-2); line-height: 1.65; max-width: 44rem; }
 
 .tp-subpages { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
@@ -279,4 +288,16 @@
   :is(.kw, [data-result-gallery], [data-tray], [data-vframes]) :is(.pill, .icon-btn, .kw-reset, .kw-reset-one) { min-height: 44px; min-width: 44px; }
   :is(.kw, [data-result-gallery], [data-tray], [data-vframes]) :is(.btn-sm, .field, input[type="range"]) { min-height: 44px; }
   :is(.kw, [data-result-gallery], [data-tray], [data-vframes]) label:has(> input[type="checkbox"]) { min-height: 44px; }
+}
+
+/* Phones: the reading part under a tool is short and quiet; the tool is the page. */
+@media (max-width: 640px) {
+  .tp-more { gap: 32px; margin-top: 40px; }
+  .tp-steps-list { gap: 6px; }
+  .tp-steps-list li { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 16px; }
+  .tp-steps-list li::before { flex: none; width: 28px; height: 28px; margin: 0; border-radius: 9px; font-size: 14px; }
+  .tp-steps-list p { font-size: 14.5px; line-height: 1.5; padding-top: 3px; }
+  .tp .tp-faq summary { padding: 14px 0; font-size: 15px; }
+  .tp .tp-about > div, .tp .tp-private { padding: 16px; border-radius: 18px; }
+  .tp .tp-body { font-size: 14.5px; line-height: 1.55; }
 }

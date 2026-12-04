@@ -75,7 +75,7 @@ export function LandingPage({ intent, t, lang }: { intent: Landing; t: Dict; lan
             <h2 id="tp-faq" className="tp-h2">{format(t["tp.faq"], { name })}</h2>
             <div className="tp-faqs">
               {faq.map(({ q, a }) => (
-                <details key={q} className="tp-faq" open>
+                <details key={q} className="tp-faq">
                   <summary>{q}</summary>
                   <p>{a}</p>
                 </details>

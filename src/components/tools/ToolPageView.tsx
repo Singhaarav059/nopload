@@ -113,7 +113,7 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
             <h2 id="tp-faq" className="tp-h2">{format(t["tp.faq"], { name: c.name })}</h2>
             <div className="tp-faqs">
               {c.faq.map(({ q, a }) => (
-                <details key={q} className="tp-faq" open>
+                <details key={q} className="tp-faq">
                   <summary>{q}</summary>
                   <p>{a}</p>
                 </details>

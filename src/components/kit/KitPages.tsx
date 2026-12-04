@@ -90,7 +90,7 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
             <h2 id="tp-faq" className="tp-h2">{ui("page.faqTitle", { name: tool.name })}</h2>
             <div className="tp-faqs">
               {guide.faq.map(({ q, a }) => (
-                <details key={q} className="tp-faq" open>
+                <details key={q} className="tp-faq">
                   <summary>{q}</summary>
                   <p>{a}</p>
                 </details>
