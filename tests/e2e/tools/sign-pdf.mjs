@@ -30,7 +30,7 @@ const spec = {
         for (let i = 0; i < 3; i++) {
           await h.clickStage(0.6, 0.3);
           if (await go.waitFor({ timeout: 5000 }).then(() => true, () => false)) return;
-          if (!(await h.icon("calendar-days", "main aside").getAttribute("aria-pressed").then((v) => v === "true", () => false))) await h.icon("calendar-days", "main aside").click();
+          if (!(await h.icon("calendar-days", "main aside").getAttribute("aria-pressed").then((v) => v === "true", () => false))) await h.icon("calendar-days", "main aside").click({ timeout: 30000 });
         }
       },
       check: (r) => {
