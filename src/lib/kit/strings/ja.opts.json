@@ -904,7 +904,7 @@
 "Only added": "追加のみ",
 "Only removed": "削除のみ",
 "Only changed": "変更のみ",
-"Delimiter": "区切り文字",
+"Delimiter": "列区切り文字",
 "Detect": "自動検出",
 "Comma": "カンマ",
 "Semicolon": "セミコロン",
