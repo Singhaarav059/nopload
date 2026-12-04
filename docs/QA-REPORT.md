@@ -299,6 +299,7 @@ node tests/qa/run.mjs
 | `tests/qa/kit-custom.mjs` | The custom kit screens (QR, camera, recorder, photo editor, CSV studio, HTTP client, timers…), Drop anything, favourites and search. Uses a fake camera and microphone. |
 | `tests/qa/site.mjs` | 32 languages and RTL, the language redirect, the contact page, the PWA manifest and share target, offline, the privacy chip, CSP, axe WCAG 2.1 AA, keyboard use, 375 px layouts, dark mode, performance, SEO and the sitemap. `BASE_URL=http://localhost:3300` runs it against the server build. |
 | `tests/qa/phone.mjs` | The website on a phone (Pixel in Chromium, iPhone in WebKit): the tab bar, its labels in 32 languages at 320 px, the Tools and More sheets, Search, two tiles a row, and nothing hidden under the bar. |
+| `tests/qa/editors.mjs` | The Image Editor and Document Editor beyond their own e2e: a blur kept over what it hid through a resize; the draft's name and paper kept; a draft typed on the first visit kept through the offline warm-up; Word files from odd HTML (list paragraphs, form feeds, `<pre>`, right to left) that Word opens; toolbar marks in Markdown; Ctrl+K and the keyboard's way out. |
 | `tests/qa/pdf-deep.mjs` | The main PDF tools: every option in each options panel, odd inputs (locked, truncated, not a PDF, zero pages, rotated…) and chaining. |
 | `tests/qa/existing.mjs` | The repository's own node and browser suites, one after another. |
 | `tests/qa/summarize.mjs` | Writes [qa/RESULTS.md](qa/RESULTS.md) from `tests/qa/.results/`. |

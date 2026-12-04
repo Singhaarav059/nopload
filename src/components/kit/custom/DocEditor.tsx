@@ -4,6 +4,7 @@
 // HTML, Markdown and text; saves Word, PDF (laid out page by page from the Word file,
 // office/topdf.ts), HTML, Markdown and text. The draft is kept in this browser.
 
+import { inWarmFrame } from "@/lib/warmframe";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Download, Eraser, FilePlus2, FileUp, Highlighter, ImagePlus, IndentDecrease, IndentIncrease, Italic, Link2,
@@ -185,7 +186,9 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
   const persist = useCallback(() => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
     const p = page.current;
-    if (!p) return;
+    // The copy warming up for offline use (a hidden frame, first visit) would put its empty page
+    // over the draft being written in the visitor's own.
+    if (!p || inWarmFrame()) return;
     // Only when the cursor isn't inside what would move.
     const at = document.getSelection()?.anchorNode;
     if (!at || !p.contains(at) || ![...p.querySelectorAll("p > ul, p > ol, p > table, h1 > ul, p > p, p > div")].some((x) => x.contains(at))) tidy(p);
@@ -545,7 +548,7 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
         {btn(false, <Minus size={15} />, "Horizontal line", () => exec("insertHorizontalRule"))}
         {btn(false, <Scissors size={15} />, "Page break", () => insertHtml('<hr class="page-break"><p><br></p>'))}{sep("s5")}
         {btn(panel === "find", <Search size={15} />, "Find and replace", () => setPanel(panel === "find" ? "" : "find"), "Ctrl+F")}
-        <button type="button" className="pill h-8 shrink-0 px-2 text-[13px]" onClick={() => setPanel(panel === "page" ? "" : "page")} aria-pressed={panel === "page"}>{PAPERS[paper.size][2]}{paper.land ? " ⟷" : ""}</button>
+        <button type="button" className="pill h-8 shrink-0 px-2 text-[13px]" onClick={() => setPanel(panel === "page" ? "" : "page")} aria-pressed={panel === "page"} aria-label={`Page setup: ${PAPERS[paper.size][2]}${paper.land ? ", landscape" : ""}`} title="Paper, orientation and margins">{PAPERS[paper.size][2]}{paper.land ? " ⟷" : ""}</button>
         {btn(false, <ZoomOut size={15} />, "Zoom out", () => setZoom(Math.max(0.3, z - 0.1)))}
         <button type="button" className="pill h-8 shrink-0 px-2 text-[13px] tabular" onClick={() => setZoom(zoom === "fit" ? (reflow ? fitZ : 1) : "fit")} title={reflow ? "Show the whole page" : "Fit to width or 100%"}>{reflow ? "Page" : zoom === "fit" ? "Fit" : `${Math.round(z * 100)}%`}</button>
         {btn(false, <ZoomIn size={15} />, "Zoom in", () => setZoom(Math.min(3, z + 0.1)))}
