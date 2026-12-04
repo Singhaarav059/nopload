@@ -14,6 +14,7 @@ import { Processing } from "./Processing";
 import { LoadingOrb } from "../LoadingOrb";
 import { ToolFacts } from "./ToolFacts";
 import { useSplitHints } from "./splitHints";
+import { SplitPreview } from "./SplitPreview";
 import type { PageItem } from "./PageBoard";
 import { AiNotice } from "./AiNotice";
 import { ErrorBox, useProblem, type Problem } from "./ErrorBox";
@@ -475,7 +476,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     }
     void execute(async (progress, signal, track) => {
       const { runTool } = await import("@/lib/pdf/run");
-      return runTool(tool.id, files, { ...options, url }, progress, {
+      return runTool(tool.id, files, { ...options, url, ...(tool.id === "merge" ? { mergeTurns: items.map((i) => i.turn ?? 0).join(",") } : {}) }, progress, {
         page: tOr("ws.page", "Page {n}"), pageOf: tOr("ws.processingPage", "Page {n} of {total}"), nOf: tOr("fmt.nOfTotal", "{n} of {total}"),
         index: { title: tOr("pn.indexTitle", "Exhibit index"), file: tOr("pn.indexFile", "File"), numbers: tOr("pn.indexNumbers", "Numbers"), pages: tOr("pn.indexPages", "Pages") },
         say: t, locale,
@@ -707,7 +708,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         <button className="btn btn-quiet btn-sm" onClick={reset}>{t("res.startOver")}</button>
       </div>
     ) : (
-      <FileBoard items={items} onChange={(n) => { setItems(n); if (!n.length) reset(); }} sortable={["merge", "jpgToPdf", "scan", "mix"].includes(tool.id)}>
+      <FileBoard items={items} onChange={(n) => { setItems(n); if (!n.length) reset(); }} sortable={["merge", "jpgToPdf", "scan", "mix"].includes(tool.id)} turnable={tool.id === "merge"}>
         {tool.multiple && <Dropzone tool={tool} onFiles={addFiles} compact />}
         {tool.mode === "scan" && <Scanner onCapture={(f) => addFiles([f])} />}
       </FileBoard>
@@ -724,6 +725,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         <div className="min-w-0">
           {board}
           {STAMPS.includes(tool.id) && files[0] && <StampPreview key={items[0].id} tool={tool.id as Stamp} file={files[0]} options={options} />}
+          {tool.id === "split" && files.length === 1 && <SplitPreview key={items[0].id} file={files[0]} options={options} />}
         </div>
         <aside className="card h-max p-5 lg:sticky lg:top-[88px]">
           <p className="mb-5 text-[14px] font-medium">{t("ws.options")}</p>

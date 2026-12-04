@@ -66,3 +66,41 @@ export function rangesPreview(o: { splitMode?: unknown; ranges?: unknown; every?
   if (o.mergeRanges) return groups.length ? [runs(groups.flat())] : [];
   return groups.map(rangeLabel);
 }
+
+// The pages (0-based) of each file a split makes, for the split preview, or
+// undefined when that's only known once it runs (size, bookmarks, blank
+// pages, text). Same plan as rangesPreview.
+export function rangesGroups(o: { splitMode?: unknown; ranges?: unknown; every?: unknown; mergeRanges?: unknown; splitParts?: unknown; splitCounts?: unknown }, total: number): number[][] | undefined {
+  const run = (from: number, n: number) => Array.from({ length: n }, (_, k) => from + k);
+  const mode = o.splitMode ?? "ranges";
+  if (mode === "oddeven") return total > 1 ? [0, 1].map((r) => run(0, total).filter((i) => i % 2 === r)) : [[0]];
+  if (mode === "parts") {
+    const n = Math.max(1, Math.min(total, Math.floor(Number(o.splitParts) || 2))), base = Math.floor(total / n), extra = total % n;
+    const out: number[][] = [];
+    for (let i = 0, at = 0; i < n; i++) { const len = base + (i < extra ? 1 : 0); out.push(run(at, len)); at += len; }
+    return out;
+  }
+  if (mode === "counts") {
+    const v = String(o.splitCounts ?? "").split(/[,;\s]+/).filter(Boolean);
+    if (!v.length || v.some((x) => !/^\d+$/.test(x) || +x < 1)) return [];
+    const out: number[][] = [];
+    let at = 0;
+    for (const c of v.map(Number)) { if (at >= total) break; const len = Math.min(c, total - at); out.push(run(at, len)); at += len; }
+    if (at < total) out.push(run(at, total - at));
+    return out;
+  }
+  if (mode === "every") {
+    const n = Math.max(1, Math.floor(Number(o.every) || 1));
+    const out: number[][] = [];
+    for (let i = 0; i < total; i += n) out.push(run(i, Math.min(n, total - i)));
+    return out;
+  }
+  if (mode !== "ranges") return undefined;
+  let groups: number[][];
+  try {
+    groups = parseRanges(String(o.ranges ?? ""), total);
+  } catch {
+    return [];
+  }
+  return o.mergeRanges ? (groups.length ? [groups.flat()] : []) : groups;
+}

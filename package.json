@@ -24,6 +24,7 @@
     "build:extension": "node scripts/build-extension.mjs",
     "test:e2e": "node tests/e2e.mjs",
     "test:e2e:rotate": "node tests/e2e/rotate.mjs",
+    "test:e2e:merge": "node tests/e2e/merge.mjs",
     "test:e2e:pageboard": "node tests/e2e/pageboard.mjs",
     "test:e2e:protect": "node tests/e2e/protect.mjs",
     "test:e2e:ocr-langs": "node tests/e2e/ocr-langs.mjs",

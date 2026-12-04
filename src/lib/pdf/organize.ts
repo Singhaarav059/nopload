@@ -299,7 +299,8 @@ function streamNames(s: PDFStream): Set<string> | undefined {
 
 // ranges: one page list per file, in order ("1-3, 5"; empty or missing = every page);
 // separator: a blank page between files, the size of the page before it.
-export async function merge(files: File[], opts: { bookmarks?: boolean; duplex?: boolean; ranges?: string[]; separator?: boolean }, progress?: Progress): Promise<Output[]> {
+// `turns`: degrees each file is turned clockwise (on top of how its pages already show).
+export async function merge(files: File[], opts: { bookmarks?: boolean; duplex?: boolean; ranges?: string[]; separator?: boolean; turns?: number[] }, progress?: Progress): Promise<Output[]> {
   const out = await PDFDocument.create();
   const sources: Source[] = [];
   let decrypted = false;
@@ -313,7 +314,13 @@ export async function merge(files: File[], opts: { bookmarks?: boolean; duplex?:
     if (!keep.length) throw new PdfError("bad_ranges", `${files[i].name}: ${typed}`);
     const take = pageCopier(src, out, keep);
     const at = new Map<number, number>();
-    keep.forEach((p, k) => { if (!at.has(p)) at.set(p, start + k); out.addPage(take(p)); });
+    const turn = ((Math.round((opts.turns?.[i] || 0) / 90) * 90) % 360 + 360) % 360;
+    keep.forEach((p, k) => {
+      if (!at.has(p)) at.set(p, start + k);
+      const page = take(p);
+      if (turn) page.setRotation(degrees((shownRotation(page) + turn) % 360));
+      out.addPage(page);
+    });
     const blank = () => { const last = out.getPage(out.getPageCount() - 1); out.addPage([last.getWidth(), last.getHeight()]); };
     // A blank back for an odd-length file, the size of its last page.
     if (opts.duplex && i < files.length - 1 && keep.length % 2) blank();

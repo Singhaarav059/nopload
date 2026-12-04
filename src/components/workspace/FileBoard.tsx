@@ -6,13 +6,14 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDownAZ, FileSpreadsheet, FileText, GripVertical, Presentation, X, Globe } from "lucide-react";
+import { ArrowDownAZ, ArrowDownZA, FileSpreadsheet, RotateCw, FileText, GripVertical, Presentation, X, Globe } from "lucide-react";
 import { PdfThumb } from "../PdfThumb";
 import { useI18n } from "../I18n";
 import { fileExt, humanSize } from "@/lib/pdf/common";
 import { pageCount } from "@/lib/pdf/thumbs";
 
-export type Item = { id: string; file: File };
+// `turn`: a quarter-turn count in degrees the whole file gets (Merge).
+export type Item = { id: string; file: File; turn?: number };
 
 function Preview({ file }: { file: File }) {
   const ext = fileExt(file.name);
@@ -47,7 +48,7 @@ function Pages({ file }: { file: File }) {
   return n ? <>{t("ws.pages", { n })} · </> : null;
 }
 
-function Card({ item, onRemove, sortable }: { item: Item; onRemove: () => void; sortable: boolean }) {
+function Card({ item, onRemove, onTurn, sortable }: { item: Item; onRemove: () => void; onTurn?: () => void; sortable: boolean }) {
   const { t } = useI18n();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled: !sortable });
   // The card drags from anywhere; for the keyboard it's the handle that is the
@@ -73,7 +74,20 @@ function Card({ item, onRemove, sortable }: { item: Item; onRemove: () => void; 
       >
         <X size={15} />
       </button>
-      <div className="grid h-[178px] place-items-center"><Preview file={item.file} /></div>
+      {onTurn && (
+        <button
+          aria-label={`${t("ws.rotateRight")} ${item.file.name}`}
+          title={t("ws.rotateRight")}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={onTurn}
+          className="absolute end-2 top-11 z-10 grid h-7 w-7 place-items-center rounded-md border border-line bg-surface text-muted opacity-100 transition-opacity hover:text-ink pointer-coarse:top-14 pointer-coarse:h-10 pointer-coarse:w-10 [@media(hover:hover)_and_(min-width:640px)]:opacity-0 [@media(hover:hover)_and_(min-width:640px)]:group-hover:opacity-100 [@media(hover:hover)_and_(min-width:640px)]:focus:opacity-100"
+        >
+          <RotateCw size={15} />
+        </button>
+      )}
+      <div className="grid h-[178px] place-items-center">
+        <div className="transition-transform duration-300 ease-(--ease-out)" style={item.turn ? { transform: `rotate(${item.turn}deg) scale(${item.turn % 180 ? 0.78 : 1})` } : undefined}><Preview file={item.file} /></div>
+      </div>
       <p className="mt-3 w-full truncate text-center text-[14px] font-medium" title={item.file.name}>{item.file.name}</p>
       <p className="tabular text-[12px] text-muted">
         <Pages file={item.file} />
@@ -84,8 +98,8 @@ function Card({ item, onRemove, sortable }: { item: Item; onRemove: () => void; 
 }
 
 export function FileBoard({
-  items, onChange, sortable, children,
-}: { items: Item[]; onChange: (items: Item[]) => void; sortable: boolean; children?: React.ReactNode }) {
+  items, onChange, sortable, turnable = false, children,
+}: { items: Item[]; onChange: (items: Item[]) => void; sortable: boolean; turnable?: boolean; children?: React.ReactNode }) {
   const { t } = useI18n();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -106,20 +120,23 @@ export function FileBoard({
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <h2 ref={heading} tabIndex={-1} data-files-heading className="me-auto text-[15px] font-medium tracking-[-0.01em]">{t("ws.filesHeading", { n: items.length })}</h2>
         {children}
-        {sortable && items.length > 1 && (
-          <button
-            className="btn btn-quiet btn-sm"
-            onClick={() => onChange([...items].sort((a, b) => a.file.name.localeCompare(b.file.name, undefined, { numeric: true })))}
-          >
-            <ArrowDownAZ size={16} /> {t("ws.sortAz")}
-          </button>
-        )}
+        {sortable && items.length > 1 && (() => {
+          // Already A–Z: the same button turns it round.
+          const byName = (a: Item, b: Item) => a.file.name.localeCompare(b.file.name, undefined, { numeric: true });
+          const az = items.every((x, i) => !i || byName(items[i - 1], x) <= 0);
+          return (
+            <button className="btn btn-quiet btn-sm" onClick={() => onChange([...items].sort((a, b) => (az ? -1 : 1) * byName(a, b)))}>
+              {az ? <ArrowDownZA size={16} /> : <ArrowDownAZ size={16} />} {t(az ? "ws.sortZa" : "ws.sortAz")}
+            </button>
+          );
+        })()}
       </div>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={ids} strategy={rectSortingStrategy}>
           <ul className="flex flex-wrap justify-center gap-4 sm:justify-start">
             {items.map((item) => (
-              <Card key={item.id} item={item} sortable={sortable} onRemove={() => onChange(items.filter((i) => i.id !== item.id))} />
+              <Card key={item.id} item={item} sortable={sortable} onRemove={() => onChange(items.filter((i) => i.id !== item.id))}
+                onTurn={turnable ? () => onChange(items.map((i) => (i.id === item.id ? { ...i, turn: ((i.turn ?? 0) + 90) % 360 } : i))) : undefined} />
             ))}
           </ul>
         </SortableContext>
