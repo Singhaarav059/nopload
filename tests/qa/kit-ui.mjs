@@ -74,6 +74,7 @@ for (const engine of engines()) {
         // The main button (in the settings panel since the side-panel layout), or an older top-level one.
         const btn = page.locator(`[data-kit-tool="${t.slug}"] button.kw-go, [data-kit-tool="${t.slug}"] > div > button.btn-primary`);
         if (await btn.count()) await btn.first().click();
+        // Video and audio take longer; an AI tool runs its model on the CPU (WebAssembly), longer still.
         const media = /audio|video/.test(t.accept ?? "");
         const res = await page.waitForFunction((s) => {
           const sec = document.querySelector(`[data-kit-tool="${s}"] section[aria-live]`);
@@ -87,7 +88,7 @@ for (const engine of engines()) {
           const broken = imgs.filter((i) => i.naturalWidth === 0).length;
           const txt = sec.querySelector("textarea")?.value ?? sec.innerText;
           return { kind: kinds.join("+") || "other", broken, len: txt.length, head: txt.slice(0, 120) };
-        }, t.slug, { timeout: media ? 60000 : 25000, polling: 250 }).then((h) => h.jsonValue());
+        }, t.slug, { timeout: media ? 60000 : /^ai-/.test(t.slug) ? 120000 : 25000, polling: 250 }).then((h) => h.jsonValue());
         const csp = (await page.evaluate(() => window.__csp ?? [])).filter((x) => !/^(chrome|chrome-extension):/.test(x));
         if (errors.length) throw new Error("page error: " + errors[0]);
         if (foreign.length || csp.length) throw new Error("egress/CSP: " + [...foreign, ...csp].slice(0, 2).join(" "));
