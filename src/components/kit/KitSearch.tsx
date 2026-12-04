@@ -8,6 +8,8 @@ import type { KitMeta } from "@/lib/kit";
 import { kitMatcher } from "@/lib/kit/search";
 import { FamilyChip } from "./FamilyChip";
 import { DropAnything } from "./DropAnything";
+import { kui, type KitStrings, type KitUiKey } from "@/lib/kit/i18n";
+import type { Locale } from "@/lib/i18n/locales";
 
 const FAV_KEY = "kit-favorites";
 const RECENT_KEY = "kit-recent";
@@ -27,7 +29,9 @@ export function rememberRecent(slug: string) {
   write(RECENT_KEY, [slug, ...read(RECENT_KEY).filter((s) => s !== slug)].slice(0, 12));
 }
 
-export function KitSearch({ tools, families, compact }: { tools: KitMeta[]; families: Family[]; compact?: boolean }) {
+// `lang`: where the tools' pages are (kitLang); `ui`: the "@search." wording in the page's language.
+export function KitSearch({ tools, families, compact, lang, ui }: { tools: KitMeta[]; families: Family[]; compact?: boolean; lang: Locale; ui: KitStrings }) {
+  const w = (k: KitUiKey, v?: Record<string, string | number>) => kui(ui, k, v, lang);
   const [q, setQ] = useState("");
   const [fam, setFam] = useState<FamilyId | "all">("all");
   const favs = useStored(FAV_KEY);
@@ -50,17 +54,17 @@ export function KitSearch({ tools, families, compact }: { tools: KitMeta[]; fami
       {!compact && <div className="mb-4"><DropAnything tools={tools} /></div>}
       <div className="sticky top-16 z-20 -mx-4 bg-[color-mix(in_oklab,var(--bg)_86%,transparent)] px-4 py-3 backdrop-blur-[14px] sm:-mx-6 sm:px-6">
         <label className="relative block">
-          <span className="sr-only">Search tools</span>
+          <span className="sr-only">{w("search.label")}</span>
           <Search size={18} strokeWidth={1.75} className="pointer-events-none absolute start-5 top-1/2 -translate-y-1/2 text-muted" />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${tools.length} tools: “json”, “resize”, “invoice”, “qr”…`} className="field h-14 rounded-full ps-12 pe-12 text-[16px] shadow-card [&::-webkit-search-cancel-button]:hidden" />
-          {q && <button type="button" onClick={() => setQ("")} aria-label="Clear search" className="icon-btn absolute end-2.5 top-1/2 h-9 w-9 -translate-y-1/2"><X size={16} /></button>}
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={w("search.placeholder", { n: tools.length })} className="field h-14 rounded-full ps-12 pe-12 text-[16px] shadow-card [&::-webkit-search-cancel-button]:hidden" />
+          {q && <button type="button" onClick={() => setQ("")} aria-label={w("search.clear")} className="icon-btn absolute end-2.5 top-1/2 h-9 w-9 -translate-y-1/2"><X size={16} /></button>}
         </label>
         {families.length > 1 && (
-          <div role="group" aria-label="Families" className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+          <div role="group" aria-label={w("page.families")} className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
             {(["all", ...families.map((f) => f.id)] as const).map((id) => (
               <button key={id} type="button" aria-pressed={fam === id} data-cat={id === "all" ? undefined : FAMILY_TINT[id]} onClick={() => setFam(id)}
                 className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-[13px] font-medium text-ink-2 transition-[background-color,border-color,color] hover:border-line-strong hover:text-ink aria-pressed:border-transparent aria-pressed:bg-(--tint) aria-pressed:text-(--tint-ink) [&:not([data-cat])]:aria-pressed:bg-ink [&:not([data-cat])]:aria-pressed:text-bg">
-                {id === "all" ? `All ${tools.length}` : <>{families.find((f) => f.id === id)!.name} <span className="tabular">{tools.filter((t) => t.family === id).length}</span></>}
+                {id === "all" ? w("search.all", { n: tools.length }) : <>{families.find((f) => f.id === id)!.name} <span className="tabular">{tools.filter((t) => t.family === id).length}</span></>}
               </button>
             ))}
           </div>
@@ -69,13 +73,13 @@ export function KitSearch({ tools, families, compact }: { tools: KitMeta[]; fami
 
       {!needle && !compact && (pinned.length > 0 || lately.length > 0) && (
         <div className="mt-6 grid gap-6 md:grid-cols-2">
-          {pinned.length > 0 && <Shelf title="Your favourites" list={pinned} favs={favs} onFav={toggleFav} />}
-          {lately.length > 0 && <Shelf title="Recently opened" list={lately.slice(0, 8)} favs={favs} onFav={toggleFav} />}
+          {pinned.length > 0 && <Shelf title={w("search.favs")} list={pinned} favs={favs} onFav={toggleFav} w={w} lang={lang} />}
+          {lately.length > 0 && <Shelf title={w("search.recent")} list={lately.slice(0, 8)} favs={favs} onFav={toggleFav} w={w} lang={lang} />}
         </div>
       )}
 
       {total === 0 ? (
-        <p className="py-20 text-center text-[1.2rem] text-muted">Nothing matches “{q}”.</p>
+        <p className="py-20 text-center text-[1.2rem] text-muted">{w("search.none", { q })}</p>
       ) : (
         groups.map(({ f, list }) => (
           <section key={f.id} data-cat={FAMILY_TINT[f.id]} aria-label={f.name} className="pt-10">
@@ -83,17 +87,17 @@ export function KitSearch({ tools, families, compact }: { tools: KitMeta[]; fami
               <header className="mb-4 flex items-center gap-3">
                 <FamilyChip id={f.id} />
                 <div className="min-w-0 flex-1">
-                  <h3 className="display text-[1.4rem] sm:text-[1.6rem]"><Link href={`/en/${f.slug}`} className="hover:underline">{f.name}</Link></h3>
+                  <h3 className="display text-[1.4rem] sm:text-[1.6rem]"><Link href={`/${lang}/${f.slug}`} className="hover:underline">{f.name}</Link></h3>
                   <p className="text-[14px] text-muted">{f.blurb}</p>
                 </div>
                 <span className="pill tabular">{list.length}</span>
               </header>
             )}
             <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {(needle || compact || fam !== "all" ? list : list.slice(0, 12)).map((t) => <Row key={t.slug} t={t} fav={favs.includes(t.slug)} onFav={toggleFav} />)}
+              {(needle || compact || fam !== "all" ? list : list.slice(0, 12)).map((t) => <Row key={t.slug} t={t} fav={favs.includes(t.slug)} onFav={toggleFav} w={w} lang={lang} />)}
             </ul>
             {!needle && !compact && fam === "all" && list.length > 12 && (
-              <Link href={`/en/${f.slug}`} className="link-u mt-4 inline-block text-[14px] font-medium text-ink-2">All {list.length} {f.name.toLowerCase()} tools →</Link>
+              <Link href={`/${lang}/${f.slug}`} className="link-u mt-4 inline-block text-[14px] font-medium text-ink-2">{w("page.all", { n: list.length, family: lang === "en" ? f.name.toLowerCase() : f.name })} →</Link>
             )}
           </section>
         ))
@@ -102,26 +106,27 @@ export function KitSearch({ tools, families, compact }: { tools: KitMeta[]; fami
   );
 }
 
-function Shelf({ title, list, favs, onFav }: { title: string; list: KitMeta[]; favs: string[]; onFav: (s: string) => void }) {
+type W = (k: KitUiKey, v?: Record<string, string | number>) => string;
+function Shelf({ title, list, favs, onFav, w, lang }: { title: string; list: KitMeta[]; favs: string[]; onFav: (s: string) => void; w: W; lang: Locale }) {
   return (
     <section>
       <h3 className="eyebrow mb-3">{title}</h3>
-      <ul className="grid gap-2 sm:grid-cols-2">{list.map((t) => <Row key={t.slug} t={t} fav={favs.includes(t.slug)} onFav={onFav} />)}</ul>
+      <ul className="grid gap-2 sm:grid-cols-2">{list.map((t) => <Row key={t.slug} t={t} fav={favs.includes(t.slug)} onFav={onFav} w={w} lang={lang} />)}</ul>
     </section>
   );
 }
 
-function Row({ t, fav, onFav }: { t: KitMeta; fav: boolean; onFav: (s: string) => void }) {
+function Row({ t, fav, onFav, w, lang }: { t: KitMeta; fav: boolean; onFav: (s: string) => void; w: W; lang: Locale }) {
   return (
     <li data-cat={FAMILY_TINT[t.family]} className="group relative">
-      <Link href={`/en/${t.slug}`} data-kit={t.slug} className="flex h-full items-start gap-3 rounded-[18px] border border-line bg-surface p-3.5 pe-10 transition-[border-color,box-shadow,translate] duration-500 ease-(--ease-out) hover:-translate-y-0.5 hover:border-(--tint-ink)/30 hover:shadow-lift">
+      <Link href={`/${lang}/${t.slug}`} data-kit={t.slug} className="flex h-full items-start gap-3 rounded-[18px] border border-line bg-surface p-3.5 pe-10 transition-[border-color,box-shadow,translate] duration-500 ease-(--ease-out) hover:-translate-y-0.5 hover:border-(--tint-ink)/30 hover:shadow-lift">
         <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-(--tint-ink)" />
         <span className="min-w-0">
           <span className="block text-[14.5px] font-semibold tracking-[-0.01em]">{t.name}</span>
           <span className="mt-0.5 block text-pretty text-[13px] leading-snug text-muted">{t.desc}</span>
         </span>
       </Link>
-      <button type="button" aria-pressed={fav} aria-label={fav ? `Unpin ${t.name}` : `Pin ${t.name}`} onClick={() => onFav(t.slug)} className="icon-btn absolute end-1.5 top-1.5 h-8 w-8 text-muted opacity-60 hover:opacity-100 aria-pressed:text-amber-500 aria-pressed:opacity-100">
+      <button type="button" aria-pressed={fav} aria-label={w(fav ? "search.unpin" : "search.pin", { name: t.name })} onClick={() => onFav(t.slug)} className="icon-btn absolute end-1.5 top-1.5 h-8 w-8 text-muted opacity-60 hover:opacity-100 aria-pressed:text-amber-500 aria-pressed:opacity-100">
         <Star size={15} fill={fav ? "currentColor" : "none"} />
       </button>
     </li>

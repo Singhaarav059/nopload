@@ -15,6 +15,8 @@ import { Tray, trayId, type FileState } from "./Tray";
 import { WaveSelect } from "./WaveSelect";
 import { CropBox } from "./CropBox";
 import { HistoryButtons, Presets, ShortcutHelp, ShortcutList, useHistory, useShortcuts } from "./OptTools";
+import { kui as kuiIn, localizeTool, type KitStrings, type KitUiKey } from "@/lib/kit/i18n";
+import { useI18n } from "@/components/I18n";
 
 // A family's tools, code and all, loaded when one of them opens.
 const LOADERS: Record<FamilyId, () => Promise<KitTool[]>> = {
@@ -64,14 +66,15 @@ const CUSTOM: Record<string, React.LazyExoticComponent<React.ComponentType<{ too
 
 const defaults = (opts: Opt[] = []) => Object.fromEntries(opts.map((o) => [o.key, o.default])) as Vals;
 
-export function KitWorkspace({ slug, family }: { slug: string; family: FamilyId }) {
+// `strings`: this tool's words in the page's language (toolStrings in lib/kit/i18n.ts); only what is shown changes.
+export function KitWorkspace({ slug, family, strings }: { slug: string; family: FamilyId; strings?: KitStrings }) {
   const [tool, setTool] = useState<KitTool | null>(null);
   useEffect(() => {
     rememberRecent(slug);
     let live = true;
-    LOADERS[family]().then((all) => live && setTool(all.find((t) => t.slug === slug) ?? null));
+    LOADERS[family]().then((all) => { const t = all.find((x) => x.slug === slug); if (live) setTool(t ? localizeTool(t, strings) : null); });
     return () => { live = false; };
-  }, [slug, family]);
+  }, [slug, family, strings]);
   useEffect(() => {
     const code = () => Promise.all([LOADERS[family](), PREPARE[family]?.()]);
     const timer = setTimeout(() => void import("@/lib/offline").then((m) => m.warmKit(slug, code)).catch(() => {}), 1500);
@@ -88,10 +91,12 @@ export function KitWorkspace({ slug, family }: { slug: string; family: FamilyId 
       </div>
     );
   }
-  return <Generic tool={tool} />;
+  return <Generic tool={tool} s={strings} />;
 }
 
-function Generic({ tool }: { tool: KitTool }) {
+function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
+  const { locale } = useI18n();
+  const kui = (_: KitStrings | undefined, k: KitUiKey, v?: Record<string, string | number>) => kuiIn(s, k, v, locale);
   const [o, setO] = useState<Vals>(() => defaults(tool.opts));
   const fileInput = tool.input === "file" || tool.input === "files";
   // A file dropped on "Drop anything" arrives already loaded.
@@ -215,7 +220,7 @@ function Generic({ tool }: { tool: KitTool }) {
   const wide = tool.input === "two";
   const changed = (tool.opts ?? []).some((x) => o[x.key] !== x.default);
   const needsButton = !auto || (fileInput && tool.live === false) || firstMode;
-  const action = tool.actionLabel ?? (tool.input === "none" ? "Generate" : fileInput ? `Process ${tool.input === "files" && files.length > 1 ? `${files.length} files` : "file"}` : "Run");
+  const action = tool.actionLabel ?? (tool.input === "none" ? kui(s, "ws.generate") : fileInput ? (tool.input === "files" && files.length > 1 ? kui(s, "ws.processN", { n: files.length }) : kui(s, "ws.processFile")) : kui(s, "ws.run"));
   const button = needsButton && (
     <div className="grid gap-2">
       {firstMode && !auto && <button type="button" className="btn" onClick={() => run(true)} disabled={busy} data-kit-preview-first>Preview the first file</button>}
@@ -239,12 +244,12 @@ function Generic({ tool }: { tool: KitTool }) {
     <div data-kit-tool={tool.slug} className={`kw ${panel ? "kw-split" : ""}`}>
       <div className="kw-main">
         {tool.input === "text" && (
-          <Area label={tool.inputLabel ?? "Input"} value={text} onChange={setText} onClear={() => setText("")} sample={tool.sample} />
+          <Area label={tool.inputLabel ?? kui(s, "ws.input")} value={text} onChange={setText} onClear={() => setText("")} sample={tool.sample} />
         )}
         {wide && (
           <div className="grid gap-4 md:grid-cols-2">
-            <Area label={tool.inputLabel ?? "Original"} value={text} onChange={setText} onClear={() => setText("")} sample={tool.sample} />
-            <Area label={tool.input2Label ?? "Changed"} value={text2} onChange={setText2} onClear={() => setText2("")} sample={tool.sample2} />
+            <Area label={tool.inputLabel ?? kui(s, "ws.original")} value={text} onChange={setText} onClear={() => setText("")} sample={tool.sample} />
+            <Area label={tool.input2Label ?? kui(s, "ws.changed")} value={text2} onChange={setText2} onClear={() => setText2("")} sample={tool.sample2} />
           </div>
         )}
         {fileInput && <Tray tool={tool} files={files} setFiles={setFiles} status={status} onRetry={tool.input === "files" ? retry : undefined} />}
@@ -264,7 +269,7 @@ function Generic({ tool }: { tool: KitTool }) {
           {out != null && previewOf && !busy && <p className="mb-3 rounded-lg bg-surface-2 px-3 py-2 text-[13px] text-muted" data-kit-preview-note>Preview of the first file only ({previewOf}). When it looks right, press {firstMode ? `Process all ${files.length} files` : action}.</p>}
           {stopped && !busy && <p className="mb-3 text-[13px] text-muted" role="status" data-kit-stopped>Stopped. {out && typeof out === "object" && "files" in out ? "The files done before stopping are below." : out ? "The result below is from before." : "Nothing was finished."}</p>}
           {out != null && <Result out={out} tool={tool} />}
-          {out == null && fileInput && !files.length && <p className="kw-empty">{tool.emptyHint ?? `Add ${tool.input === "files" ? "files" : "a file"} to see the result here.`}</p>}
+          {out == null && fileInput && !files.length && <p className="kw-empty">{tool.emptyHint ?? kui(s, tool.input === "files" ? "ws.emptyFiles" : "ws.emptyFile")}</p>}
         </section>
       </div>
       {panel && (

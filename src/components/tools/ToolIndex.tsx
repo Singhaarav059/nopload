@@ -14,16 +14,21 @@ import { CATEGORIES, TOOLS, byRank, descKey, type CategoryId } from "@/lib/tools
 import { textMatcher, kitMatcher } from "@/lib/kit/search";
 import type { Family } from "@/lib/kit/types";
 import type { KitMeta } from "@/lib/kit";
-
-// Kit tools are written in English; their pages live under /en.
-const kitHref = (slug: string) => `/en/${slug}`;
+import { kui, type KitStrings, type KitUiKey } from "@/lib/kit/i18n";
+import type { Locale } from "@/lib/i18n/locales";
 // rows a family shows before "all N tools", when nobody is searching
 const PREVIEW = 12;
 
-type Props = { kit: KitMeta[]; families: Pick<Family, "id" | "slug" | "name" | "blurb">[] };
+// `kit` and `families` come already in the page's language (lib/kit/i18n.ts), with `kitUi` its
+// "@page." wording and `kitAt` the language their pages are in (kitLang: /en in the static build).
+type Props = { kit: KitMeta[]; families: Pick<Family, "id" | "slug" | "name" | "blurb">[]; kitUi?: KitStrings; kitAt?: Locale };
 
-export function ToolIndex({ kit, families }: Props) {
-  const { t, href } = useI18n();
+export function ToolIndex({ kit, families, kitUi, kitAt = "en" }: Props) {
+  const { t, href, locale } = useI18n();
+  const w = (k: KitUiKey, v?: Record<string, string | number>) => kui(kitUi, k, v, locale);
+  // The kit's words are in this language once it has them; until then they're English.
+  const kitLang = kitUi && Object.keys(kitUi).length ? undefined : "en";
+  const kitHref = (slug: string) => `/${kitAt}/${slug}`;
   const [q, setQ] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
@@ -83,7 +88,7 @@ export function ToolIndex({ kit, families }: Props) {
         </label>
       </header>
 
-      <nav aria-label={t("nav.allTools")} className="dir-jump" lang="en">
+      <nav aria-label={t("nav.allTools")} className="dir-jump" lang={kitLang}>
         <a href="#family-pdf" data-empty={pdfN === 0 ? "" : undefined}>PDF <span>{needle ? pdfN : pdfCount}</span></a>
         {others.map((o) => (
           <a key={o.f.id} href={`#family-${o.f.id}`} data-empty={o.n === 0 ? "" : undefined}>{o.f.name} <span>{needle ? o.n : o.total}</span></a>
@@ -114,21 +119,21 @@ export function ToolIndex({ kit, families }: Props) {
             </div>
           ))}
           {pdfExtras.length > 0 && (
-            <div className="dir-col" lang="en">
-              <h4 className="dir-col-title">More PDF tools</h4>
-              <KitRows list={needle ? pdfExtras : pdfExtras.slice(0, 10)} />
+            <div className="dir-col" lang={kitLang}>
+              <h4 className="dir-col-title">{w("index.morePdf")}</h4>
+              <KitRows list={needle ? pdfExtras : pdfExtras.slice(0, 10)} href={kitHref} />
             </div>
           )}
         </div>
       </section>
 
       {/* everything else: a column per family */}
-      <div className="dir-fams" lang="en">
+      <div className="dir-fams" lang={kitLang}>
         {others.map(({ f, total: n, n: hits, list }) => (
           <section key={f.id} id={`family-${f.id}`} aria-labelledby={`family-${f.id}-title`} className="dir-col" hidden={hits === 0}>
             <h3 id={`family-${f.id}-title`} className="dir-col-title dir-col-title-lg">{f.name} <span>{n}</span></h3>
-            <KitRows list={needle ? list : list.slice(0, 6)} />
-            {!needle && <a href={kitHref(f.slug)} className="dir-all">All {n} {f.name.toLowerCase()} tools <ArrowRight size={13} aria-hidden className="rtl:rotate-180" /></a>}
+            <KitRows list={needle ? list : list.slice(0, 6)} href={kitHref} />
+            {!needle && <a href={kitHref(f.slug)} className="dir-all">{w("page.all", { n, family: locale === "en" ? f.name.toLowerCase() : f.name })} <ArrowRight size={13} aria-hidden className="rtl:rotate-180" /></a>}
           </section>
         ))}
       </div>
@@ -136,7 +141,7 @@ export function ToolIndex({ kit, families }: Props) {
   );
 }
 
-function KitRows({ list }: { list: KitMeta[] }) {
+function KitRows({ list, href: kitHref }: { list: KitMeta[]; href: (slug: string) => string }) {
   return (
     <ul>
       {list.map((x) => (
