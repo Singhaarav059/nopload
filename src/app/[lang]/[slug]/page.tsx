@@ -13,7 +13,7 @@ import { BRAND, OPERATOR } from "@/lib/brand";
 import { readLicenses, LICENSES_URL } from "@/lib/licenses";
 import { REPO_URL, STATIC } from "@/lib/mode";
 import { pageOf } from "@/lib/pages";
-import { INFO, OG_SIZE, pageMetadata, pageUrl, type Info } from "@/lib/seo";
+import { INFO, OG_SIZE, pageMetadata, pageUrl, searchText, type Info } from "@/lib/seo";
 import { localSlug, movedTo } from "@/lib/i18n/slugs";
 import { INTENTS, type Intent } from "@/lib/intents";
 import { LANDINGS } from "@/lib/landings";
@@ -70,28 +70,28 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/[slug]">):
     // A family's blurb alone is too short for a search snippet; the count and the promise fill it out.
     const description = kit ? kitSnippet(kit.desc) : `${family!.blurb} ${kitOf(family!.id).length} free tools that run in your browser; nothing is uploaded.`;
     const images = [{ url: "/og/home.png", ...OG_SIZE }];
-    return { title, description, alternates: { canonical: `/en/${en}` }, openGraph: { title, description, url: `/en/${en}`, images }, twitter: { card: "summary_large_image", title, description, images } };
+    return { ...searchText(title, description), alternates: { canonical: `/en/${en}` }, openGraph: { title, description, url: `/en/${en}`, images }, twitter: { card: "summary_large_image", title, description, images } };
   }
   if (tool) {
     // Tools without their own search title and description use their name and summary.
     const title = toolText(t, tool, "title") || t[`tool.${tool.id}.name` as DictKey];
     const description = toolText(t, tool, "meta") || t[descKey(tool) as DictKey];
-    return { title, description, ...pageMetadata({ lang, path: `/${en}`, title, description, image: tool.slug }) };
+    return { ...searchText(title, description), ...pageMetadata({ lang, path: `/${en}`, title, description, image: tool.slug }) };
   }
   if (intent) {
     const title = intent.title[lang];
     const description = intentDescription(intent, t);
-    return { title, description, ...pageMetadata({ lang, path: `/${en}`, title, description }) };
+    return { ...searchText(title, description), ...pageMetadata({ lang, path: `/${en}`, title, description }) };
   }
   if (landing) {
     const title = landingText(t, landing, "title");
     const description = landingText(t, landing, "meta");
-    return { title, description, ...pageMetadata({ lang, path: `/${en}`, title, description, image: toolById(landing.tool).slug }) };
+    return { ...searchText(title, description), ...pageMetadata({ lang, path: `/${en}`, title, description, image: toolById(landing.tool).slug }) };
   }
   if (info) {
     const title = infoTitle(info, t);
     const description = infoDescription(info, t);
-    return { title, description, ...pageMetadata({ lang, path: `/${en}`, title, description }) };
+    return { ...searchText(title, description), ...pageMetadata({ lang, path: `/${en}`, title, description }) };
   }
   return {};
 }

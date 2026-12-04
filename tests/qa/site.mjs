@@ -4,7 +4,7 @@
 // the contact page, 404s and first-load performance.
 //
 //   node tests/qa/site.mjs [--browsers chromium,webkit] [--only <regex>]
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import { arg, base, engines, ensureServer, launch, recorder, must, root } from "./lib/common.mjs";
@@ -304,7 +304,9 @@ for (const engine of engines()) {
     await page.evaluate(() => navigator.serviceWorker?.ready);
     await page.waitForTimeout(3000);
     await page.goto(base + "/en/json-formatter", { waitUntil: "load" });
-    await page.waitForTimeout(1500);
+    // The warm-up (src/lib/offline.ts) marks the page once the tool's files are
+    // kept; going offline sooner left its own chunk unfetched (WebKit "Load failed").
+    await page.waitForFunction(() => document.documentElement.dataset.warmed, null, { timeout: 60000 }).catch(() => {});
     await ctx.setOffline(true);
     const res = {};
     for (const p of ["/en/json-formatter", "/en/merge-pdf", "/en/word-counter"]) {
@@ -323,8 +325,8 @@ for (const engine of engines()) {
     }
     await ctx.setOffline(false);
     const failed = Object.entries(res).filter(([, v]) => /FAILED/.test(v));
-    const home = Object.entries(res).filter(([, v]) => /^Every PDF tool/.test(v)).map(([p]) => p);
-    if (!failed.length && home.length) return { ok: "warn", detail: `${JSON.stringify(res)}; ${works}; unvisited ${home.join(", ")} go to the home page offline (by design: a page is kept once visited; one never opened redirects home)` };
+    const home = Object.entries(res).filter(([, v]) => / \(at \/en\)$/.test(v)).map(([p]) => p);
+    if (!failed.length && home.length) return { ok: true, detail: `${JSON.stringify(res)}; ${works}; unvisited ${home.join(", ")} go to the home page offline (by design: a page is kept once visited; one never opened redirects home)` };
     if (failed.length === 3) return { ok: false, detail: JSON.stringify(res) };
     return { ok: failed.length ? "warn" : true, detail: `${JSON.stringify(res)}; ${works}` };
   });

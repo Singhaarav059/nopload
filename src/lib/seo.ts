@@ -34,6 +34,30 @@ export function languages(path: string): Record<string, string> {
 // its slug, and "home" for every other page. All languages share them.
 export const OG_SIZE = { width: 1200, height: 630 };
 
+// The title and description search results show: within 70 and 160
+// characters, where they cut the rest off mid-word. A title that would run
+// past 70 with " · Nopload" goes without it; a description is cut at the last
+// sentence that fits, or else at a word, with an ellipsis. Social cards keep
+// the full text.
+const SENTENCE = /[.!?。！？।؟](?=\s|$)|[。！？]/g;
+export function searchText(title: string, description: string): { title: string | { absolute: string }; description: string } {
+  const len = (x: string) => Array.from(x).length;
+  return {
+    title: len(title) + len(` · ${BRAND.name}`) > 70 ? { absolute: title } : title,
+    description: snippet(description),
+  };
+}
+export function snippet(text: string, max = 160): string {
+  const chars = Array.from(text);
+  if (chars.length <= max) return text;
+  const head = chars.slice(0, max).join("");
+  let end = -1;
+  for (const m of head.matchAll(SENTENCE)) end = m.index + m[0].length;
+  if (end >= head.length / 2) return head.slice(0, end);
+  const cut = chars.slice(0, max - 1).join("");
+  return `${/\s/.test(cut) ? cut.replace(/[\s,;:、，]+\S*$/, "") : cut}…`;
+}
+
 type Page = { lang?: Locale; path?: string; title: string; description: string; image?: string };
 
 // Canonical address, translations and social card of one page, given its
