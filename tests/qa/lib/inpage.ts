@@ -52,7 +52,15 @@ async function decodeImage(blob: Blob) {
 async function decodeAudio(blob: Blob) {
   const Ctx = window.OfflineAudioContext || (window as unknown as { webkitOfflineAudioContext: typeof OfflineAudioContext }).webkitOfflineAudioContext;
   const ctx = new Ctx(1, 44100, 44100);
-  const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+  const bytes = await blob.arrayBuffer();
+  // Chromium can't decode AIFF at all, so an AIFF's header is read instead (its COMM chunk).
+  const v = new DataView(bytes), tag = (o: number) => String.fromCharCode(...new Uint8Array(bytes, o, 4));
+  if (bytes.byteLength >= 54 && tag(0) === "FORM" && tag(8) === "AIFF" && tag(12) === "COMM") {
+    const ch = v.getUint16(20), frames = v.getUint32(22), rate = v.getUint32(30) / 2 ** (31 - (v.getUint16(28) - 16383));
+    if (!ch || !rate || tag(38) !== "SSND" || v.getUint32(42) - 8 !== frames * ch * (v.getUint16(26) / 8)) throw new Error("bad AIFF header");
+    return { duration: +(frames / rate).toFixed(3), channels: ch, rate };
+  }
+  const buf = await ctx.decodeAudioData(bytes);
   return { duration: +buf.duration.toFixed(3), channels: buf.numberOfChannels, rate: buf.sampleRate };
 }
 
