@@ -101,7 +101,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   const [chartKind, setChartKind] = useState("bar");
   const [rename, setRename] = useState<number | null>(null);
   const [save, setSave] = useState("xlsx");
-  const [kept, setKept] = useState(false);
+  const [kept, setKept] = useState<"" | "yes" | "full">("");
   const [out, setOut] = useState<Out | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const [hist] = useState(() => new History());
   const grid = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), bar = useRef<HTMLInputElement>(null);
@@ -126,7 +126,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   // ---------- changing the workbook ----------
   const persist = (bk: Book, nm: string) => {
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ book: bk, name: nm })); setKept(true); } catch { setKept(false); } }, 500);
+    timer.current = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ book: bk, name: nm })); setKept("yes"); } catch { setKept("full"); } }, 500);
   };
   // Every change is one undo step and goes into this browser.
   const commit = (next: Book) => { setBookRaw(next); hist.push(next); persist(next, name); setOut(null); };
@@ -635,7 +635,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
       <style>{fontFaces(fontBase())}</style>
       <div className="flex flex-wrap items-center gap-2">
         <input aria-label="Workbook name" className="field h-9 w-56 font-semibold" value={name} onChange={(e) => { setName(e.target.value); persist(book, e.target.value); }} />
-        <span className="text-[12px] text-muted" aria-live="polite">{kept ? "Kept in this browser" : ""}</span>
+        <span className="text-[12px] text-muted" aria-live="polite">{kept === "yes" ? "Kept in this browser" : kept === "full" ? "Too big to keep in this browser: save it as a file" : ""}</span>
         <span className="flex-1" />
         <button type="button" className="btn h-9" onClick={() => setPanel(panel === "new" ? "" : "new")}><FilePlus2 size={15} />New</button>
         <label className="btn h-9 cursor-pointer"><FileUp size={15} />Open<input type="file" className="sr-only" accept=".xlsx,.xlsm,.csv,.tsv,.txt" aria-label="Open a workbook" onChange={(e) => { void openFile(e.target.files?.[0]); e.target.value = ""; }} /></label>

@@ -385,6 +385,15 @@ line B</pre>
     return `${webp.startsWith("data:image/webp") ? "WebP" : "this browser made PNG; "} in, ${media[0]} out`;
   });
 
+  await t("spreadsheet: a workbook too big for the browser's storage says so", async (page) => {
+    await page.addInitScript(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === "allkit:sheet") throw new DOMException("full", "QuotaExceededError"); return set.call(this, k, v); }; });
+    const { click } = await sheetPage(page);
+    await click(0, 0);
+    await page.keyboard.type("123"); await page.keyboard.press("Enter");
+    await page.getByText(/Too big to keep in this browser/).waitFor({ timeout: 5000 }).catch(() => { throw new Error("nothing said the workbook wasn't kept"); });
+    return "says so";
+  });
+
   await browser.close();
 }
 server?.kill?.();
