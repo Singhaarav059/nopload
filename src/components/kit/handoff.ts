@@ -44,7 +44,7 @@ export function kindOf(f: File): Kind {
 const ANY = ["file-inspector", "file-checksum", "encrypt-file", "zip-creator", "hex-viewer"];
 export const SUGGEST: Record<Kind, string[]> = {
   pdf: ["compress-pdf", "merge-pdf", "split-pdf", "pdf-to-jpg", "pdf-to-word", "edit-pdf", "sign-pdf", "ocr-pdf", "pdf-to-text", "pdf-slideshow", "pdf-inspector", "pdf-image-extractor", "pdf-page-counter", "search-in-pdf", "bates-numbering", "protect-pdf", "rotate-pdf"],
-  image: ["image-compressor", "image-resizer", "image-converter", "crop-image", "photo-editor", "redact-image", "remove-background", "compress-image-to-kb", "jpg-to-pdf", "exif-viewer", "exif-remover", "exif-editor", "image-watermark", "image-upscaler", "photo-to-sketch", "image-color-picker", "image-to-base64", "favicon-generator"],
+  image: ["image-compressor", "image-resizer", "image-converter", "crop-image", "photo-editor", "redact-image", "remove-background", "ai-background-remover", "compress-image-to-kb", "jpg-to-pdf", "exif-viewer", "exif-remover", "exif-editor", "image-watermark", "image-upscaler", "ai-image-upscaler", "photo-to-sketch", "image-color-picker", "image-to-base64", "favicon-generator"],
   svg: ["svg-to-png", "svg-optimizer", "svg-to-jpg", "svg-to-css", "svg-inspector", "favicon-generator"],
   heic: ["heic-to-jpg", "heic-to-png", "image-compressor", "image-resizer", "jpg-to-pdf", "exif-viewer"],
   audio: ["audio-trimmer", "audio-converter", "change-audio-volume", "audio-tempo-changer", "audio-pitch-changer", "audio-fade", "stereo-to-mono", "audio-spectrogram", "waveform-generator", "remove-silence", "ringtone-maker", "audio-info"],

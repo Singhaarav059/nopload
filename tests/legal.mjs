@@ -197,7 +197,7 @@ await test("privacy policy and terms say who runs the site and how to reach them
 
 await test("the privacy policy says which engines download from this site", () => {
   const page = text("en/privacy.html");
-  ok(/LibreOffice/.test(page) && /PaddleOCR/.test(page), "LibreOffice or PaddleOCR not mentioned");
+  ok(/LibreOffice/.test(page) && /PaddleOCR/.test(page) && /Real-ESRGAN/.test(page), "LibreOffice, PaddleOCR or the image AI models not mentioned");
 });
 
 await test("every page offers a contact and an issues link", () => {

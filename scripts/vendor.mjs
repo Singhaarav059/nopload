@@ -236,6 +236,68 @@ console.log(`vendor: ${fontFiles} font slices`);
   console.log(`vendor: LibreOffice ${pkgVersion}, ${Object.values(manifest.files).reduce((n, f) => n + f.parts.length, 0)} parts`);
 }
 
+// On-device AI models for the image tools (src/lib/kit/lib/aimodels.ts),
+// each pinned to a repository revision and its SHA-256, and only ever
+// downloaded by a browser when that tool runs. All permissively licensed:
+//   Real-ESRGAN General x4v3 (BSD-3-Clause, Xintao Wang), Qualcomm AI Hub's
+//     ONNX export, 128 × 128 tiles in, × 4 out. AI Image Upscaler.
+//   BiRefNet lite (MIT, ZhengPeng7), an export with dynamic input size and
+//     native DeformConv, so it runs at 512–1024 px in WebAssembly's 4 GB
+//     (the stock 1024 export runs out of memory there). AI Background Remover.
+//   MODNet (Apache-2.0, ZHKKKe), portrait matting. AI Background Remover, People.
+// Licence texts are in scripts/licenses/ (see the components list below).
+// Kept in node_modules/.cache by hash; cut into 20 MiB parts for hosts with a
+// 25 MiB file limit, which the browser joins. A download that fails leaves the
+// model out (with a warning), and its tool says this build doesn't have it.
+const AI_MODELS = [
+  {
+    id: "esrgan", sha256: "b9201fd659b77335fcd746bde63d30a989c86a6f479744127a7678df806682c5",
+    url: "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/real_esrgan_general_x4v3/releases/v0.68.0/real_esrgan_general_x4v3-onnx-float.zip",
+    unzip: { "real_esrgan_general_x4v3-onnx-float/real_esrgan_general_x4v3_onnx/real_esrgan_general_x4v3.onnx": "esrgan.onnx", "real_esrgan_general_x4v3-onnx-float/real_esrgan_general_x4v3_onnx/real_esrgan_general_x4v3.data": "esrgan.data" },
+  },
+  { id: "birefnet", sha256: "1e0da42f0fde010e32e938bad388457ecefe35806fde9d923421997861ae9391", url: "https://huggingface.co/senty-au/BiRefNet_lite-ONNX-dynamic/resolve/173d635935b93839608b9b9039da8d1d212471e9/onnx/model.onnx", file: "birefnet.onnx" },
+  { id: "modnet", sha256: "07c308cf0fc7e6e8b2065a12ed7fc07e1de8febb7dc7839d7b7f15dd66584df9", url: "https://huggingface.co/Xenova/modnet/resolve/fa2fa546052fba4c08921230a26cc69a333fca12/onnx/model.onnx", file: "modnet.onnx" },
+];
+{
+  const { unzipSync } = await import("fflate");
+  const cache = join(process.cwd(), "node_modules", ".cache", "nopload-models");
+  mkdirSync(cache, { recursive: true });
+  const mOut = join(out, "models");
+  mkdirSync(mOut, { recursive: true });
+  const PART = 20 * 1024 * 1024;
+  const manifest = { files: {} };
+  for (const m of AI_MODELS) {
+    const kept = join(cache, m.sha256);
+    if (!existsSync(kept)) {
+      try {
+        const res = await fetch(m.url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = Buffer.from(await res.arrayBuffer());
+        const got = createHash("sha256").update(data).digest("hex");
+        if (got !== m.sha256) throw new Error(`SHA-256 ${got}, expected ${m.sha256}`);
+        writeFileSync(`${kept}.tmp`, data);
+        renameSync(`${kept}.tmp`, kept);
+      } catch (e) {
+        console.warn(`vendor: AI model ${m.id} not downloaded (${e.message}); its tool will say this build doesn't have it`);
+        continue;
+      }
+    }
+    const raw = readFileSync(kept);
+    const entries = m.unzip ? Object.entries(unzipSync(raw)).filter(([n]) => m.unzip[n]).map(([n, d]) => [m.unzip[n], Buffer.from(d)]) : [[m.file, raw]];
+    for (const [name, data] of entries) {
+      const parts = [];
+      for (let i = 0, n = 0; i < data.length; i += PART, n++) {
+        const part = `${name}.${String(n).padStart(2, "0")}`;
+        writeFileSync(join(mOut, part), data.subarray(i, i + PART));
+        parts.push(part);
+      }
+      manifest.files[name] = { parts, size: data.length, sha256: createHash("sha256").update(data).digest("hex") };
+    }
+  }
+  writeFileSync(join(mOut, "manifest.json"), JSON.stringify(manifest));
+  console.log(`vendor: AI models ${Object.keys(manifest.files).join(", ") || "none"}`);
+}
+
 // Licences of everything the browser gets, for the licences page
 // (/{lang}/licenses), in public/vendor/licenses/<hash>/. <component>.txt
 // holds the licence and notice files of each package above, plus those of the
@@ -325,6 +387,15 @@ const licOut = join(licRoot, "staging");
     },
     { name: "ONNX Runtime Web", file: "onnxruntime.txt", packages: [["onnxruntime-web"]], includes: [["ONNX Runtime", "MIT", "https://github.com/microsoft/onnxruntime"]] },
     { name: "PaddleOCR models", file: "paddleocr.txt", packages: [["pdfmarkdown-ppocrv5-models"]], includes: [["PaddleOCR PP-OCRv5", "Apache-2.0", "https://github.com/PaddlePaddle/PaddleOCR"]] },
+    // The AI image models above (AI_MODELS): weights only, no npm package.
+    {
+      name: "AI image models", file: "ai-image-models.txt", packages: [],
+      includes: [
+        ["Real-ESRGAN General x4v3 (ONNX export by Qualcomm AI Hub)", "BSD-3-Clause", "https://github.com/xinntao/Real-ESRGAN", ["Real-ESRGAN-LICENSE.txt"]],
+        ["BiRefNet lite (ONNX export with dynamic input size, huggingface.co/senty-au/BiRefNet_lite-ONNX-dynamic)", "MIT", "https://github.com/ZhengPeng7/BiRefNet", ["BiRefNet-LICENSE.txt"]],
+        ["MODNet (ONNX export, huggingface.co/Xenova/modnet)", "Apache-2.0", "https://github.com/ZHKKKe/MODNet", ["MODNet-LICENSE.txt"]],
+      ],
+    },
     // MPL-2.0 §3.2: say where the source of the WebAssembly build is.
     {
       name: "LibreOffice", file: "libreoffice.txt", packages: [["@matbee/libreoffice-converter"]],

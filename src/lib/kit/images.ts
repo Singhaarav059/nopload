@@ -9,9 +9,11 @@ import { crc32 } from "./lib/hash";
 import { memoryBudget } from "../budget";
 import { simulatePixels, CVD_TYPES } from "./lib/color";
 import { chart } from "./lib/chart";
+import { aiUpscale4, aiMatte, matteSize, tilesFor } from "./lib/ai";
 
 type Src = ImageBitmap | Cv;
-type Fn = (img: Src, o: Vals, file: File, i: number) => Cv | Promise<Cv>;
+// c: this file's own progress (0–1) and the Stop signal, for tools that take a while on one picture.
+type Fn = (img: Src, o: Vals, file: File, i: number, c: { progress: (p: number) => void; signal?: AbortSignal }) => Cv | Promise<Cv>;
 
 const ACCEPT = "image/*,.heic,.heif,.tif,.tiff,.avif,.svg";
 // HEIC, TIFF and SVG can't be written back: "same" saves them as JPG or PNG.
@@ -37,7 +39,7 @@ async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => voi
     // One picture that won't open doesn't stop the rest: it's named in the note instead.
     try {
       const img = await decode(f);
-      const cv = await fn(img, o, f, i);
+      const cv = await fn(img, o, f, i, { progress: (p) => progress((i + Math.min(1, Math.max(0, p))) / files.length), signal: c.signal });
       const ff = outFmt(o, f, fixed);
       const x = encFrom(o, f), kb = num(o.e_kb, 0);
       let blob = kb > 0 && IMAGE_FORMATS[ff as ImageFormatId]?.controls.includes("target") ? (await encodeUnder(cv, ff, kb * 1024, x)).blob : await encode(cv, ff, num(o.q, 0.9), true, x);
@@ -61,8 +63,26 @@ async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => voi
 }
 const num = (v: unknown, d: number) => (Number.isFinite(+String(v)) && String(v) !== "" ? +String(v) : d);
 
-const im = (x: { slug: string; name: string; desc: string; opts?: Opt[]; fn: Fn; out?: Fmt; suffix?: string; featured?: boolean; keywords?: string; accept?: string; pdfTool?: string; noFmt?: boolean; dpi?: number; box?: KitTool["box"] }): KitTool => ({
-  slug: x.slug, family: "images", name: x.name, desc: x.desc, input: "files", accept: x.accept ?? ACCEPT, featured: x.featured, keywords: x.keywords, pdfTool: x.pdfTool, live: true, perFile: true, box: x.box,
+// An AI mask made crisper or softer, then grown (n > 0) or shrunk (n < 0) by n pixels.
+// Each step is two one-dimensional passes (rows, then columns).
+function refineMask(a: Uint8Array, w: number, h: number, edge: string, n: number): Uint8Array {
+  const pass = (src: Uint8Array, r: number, rows: boolean, f: (row: number[]) => number) => {
+    const out = new Uint8Array(src.length), win: number[] = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      win.length = 0;
+      for (let k = -r; k <= r; k++) win.push(rows ? src[y * w + Math.min(w - 1, Math.max(0, x + k))] : src[Math.min(h - 1, Math.max(0, y + k)) * w + x]);
+      out[y * w + x] = f(win);
+    }
+    return out;
+  };
+  if (edge === "crisp") for (let j = 0; j < a.length; j++) { const t = Math.min(1, Math.max(0, (a[j] - 96) / 64)); a[j] = Math.round(255 * t * t * (3 - 2 * t)); }
+  if (n) { const f = (v: number[]) => (n > 0 ? Math.max(...v) : Math.min(...v)), r = Math.abs(n); a = pass(pass(a, r, true, f), r, false, f); }
+  if (edge === "soft") { const mean = (v: number[]) => Math.round(v.reduce((x, y) => x + y, 0) / v.length); a = pass(pass(a, 2, true, mean), 2, false, mean); }
+  return a;
+}
+
+const im = (x: { slug: string; name: string; desc: string; opts?: Opt[]; fn: Fn; out?: Fmt; suffix?: string; featured?: boolean; keywords?: string; accept?: string; pdfTool?: string; noFmt?: boolean; dpi?: number; box?: KitTool["box"]; live?: boolean; actionLabel?: string }): KitTool => ({
+  slug: x.slug, family: "images", name: x.name, desc: x.desc, input: "files", accept: x.accept ?? ACCEPT, featured: x.featured, keywords: x.keywords, pdfTool: x.pdfTool, live: x.live ?? true, perFile: true, box: x.box, actionLabel: x.actionLabel,
   opts: withControls(x.opts ?? [], x.noFmt ? [] : x.out ? encControls("fmt", x.out) : [fmtOpt, ...encControls("fmt")]),
   run: ({ files, o, progress, signal, onFile }) => each(files, o, x.fn, progress, x.out, x.suffix ?? "", `${x.slug}.zip`, x.dpi, { signal, onFile }),
 });
@@ -726,6 +746,33 @@ export const IMAGE_TOOLS: KitTool[] = [
     else c = resizeWith(img, W, H, o.method as Method);
     return +o.sharp && o.method !== "nearest" ? convolve(c, [0, -1, 0, -1, 5, -1, 0, -1, 0], +o.sharp) : c;
   } }),
+  // Real-ESRGAN on this device (lib/ai-engine.ts): invents believable detail where Image Enlarger only smooths.
+  im({ slug: "ai-image-upscaler", name: "AI Image Upscaler", desc: "Enlarge photos 2×–16× with an AI model (Real-ESRGAN) that redraws sharp detail, on your device: a 5 MB model downloads once, then it works offline", keywords: "ai upscale enhance super resolution real-esrgan sharpen low resolution", live: false, actionLabel: "Upscale with AI", opts: [
+    sel("by", "Enlarge", [["scale", "By a factor"], ["width", "To a width"], ["height", "To a height"]]),
+    { ...own(sel("s", "Scale", [["2", "2×"], ["3", "3×"], ["4", "4×"], ["8", "8× (two AI passes, slow)"]]), { kind: "number", min: 1.1, max: 16, step: "any", default: "6" }), when: { key: "by", is: ["scale"] }, help: "Up to 4× is one pass of the model; more is two (16 times the work)." },
+    { ...nm("tw", "Width", 2400, 2, 20000, 1, "px"), when: { key: "by", is: ["width"] } }, { ...nm("th", "Height", 2400, 2, 20000, 1, "px"), when: { key: "by", is: ["height"] } },
+    { ...rg("mix", "AI strength", 100, 0, 100, 5, "%"), help: "Below 100% blends in a plain Lanczos enlargement, for a less retouched look." },
+  ], fn: async (img, o, _f, _i, c) => {
+    const k = o.by === "width" ? num(o.tw, 2400) / img.width : o.by === "height" ? num(o.th, 2400) / img.height : num(o.s, 4);
+    if (!(k > 1)) throw new Error(`That's not bigger than the picture (${img.width} × ${img.height} px): the AI only enlarges. Image Resizer makes pictures smaller.`);
+    if (k > 16) throw new Error("16× is the most. Choose a smaller size.");
+    const passes = k > 4 ? 2 : 1, W = Math.round(img.width * k), H = Math.round(img.height * k);
+    const mp = (img.width * img.height * 16 ** passes) / 1e6;
+    if (mp > 120) throw new Error(`Too big for the AI: its ${passes > 1 ? "second pass" : "pass"} would make ${Math.round(mp)} megapixels. Choose a smaller size, or use Image Enlarger for very large pictures.`);
+    const work = [tilesFor(img.width, img.height), passes > 1 ? tilesFor(img.width * 4, img.height * 4) : 0], all = work[0] + work[1];
+    let cv: Cv = draw(img);
+    for (let p = 0; p < passes; p++) {
+      const d = pixels(cv);
+      const before = p ? work[0] : 0;
+      const out = await aiUpscale4(d.data, cv.width, cv.height, (x) => c.progress(x.phase === "download" ? (0.15 * x.done) / x.total : 0.15 + (0.85 * (before + x.done)) / all), c.signal);
+      const n = canvas(cv.width * 4, cv.height * 4);
+      cv = put(n, new ImageData(out as Uint8ClampedArray<ArrayBuffer>, n.width, n.height));
+    }
+    if (cv.width !== W || cv.height !== H) cv = resizeWith(cv, W, H, "lanczos");
+    const mix = num(o.mix, 100) / 100;
+    if (mix < 1) { const plain = resizeWith(img, W, H, "lanczos"), g = ctx(plain); g.globalAlpha = mix; g.drawImage(cv, 0, 0); cv = plain; }
+    return cv;
+  } }),
   im({ slug: "square-image", name: "Make Image Square", desc: "Fit any photo in a square without cropping: colour or blurred background", keywords: "instagram no crop", opts: [sel("bg", "Background", [["blur", "Blurred photo"], ["color", "Colour"], ["transparent", "Transparent"]]), { ...col("c", "Colour", "#ffffff"), when: { key: "bg", is: ["color"] } }, rg("pad", "Padding", 0, 0, 30, 1, "%"), nm("size", "Size (0 = keep)", 0, 0, 8000, 1, "px")], fn: (img, o) => {
     const S = +o.size || Math.max(img.width, img.height), c = canvas(S, S), g = ctx(c);
     if (o.bg === "color") { g.fillStyle = String(o.c); g.fillRect(0, 0, S, S); }
@@ -1101,6 +1148,55 @@ export const IMAGE_TOOLS: KitTool[] = [
   } }),
   // ---- Background and transparency
   im({ slug: "remove-background", name: "Remove Background (solid colour)", desc: "Clear white, green-screen or any plain backdrop to transparent", featured: true, keywords: "transparent background remove white green screen", out: "png", opts: [sel("key", "Background", [["auto", "Detect from corners"], ["white", "White"], ["green", "Green screen"], ["pick", "Pick a colour"]]), { ...col("c", "Colour", "#00ff00"), when: { key: "key", is: ["pick"] } }, wide(rg("tol", "Tolerance", 18, 1, 80), 0, 100), tog("flood", "Only connected to the edges (keeps the subject's own whites)", true), rg("feather", "Soften edge", 1, 0, 6)], fn: (img, o) => withPixels(img, (d, w, h) => { const key = o.key === "auto" ? cornerColor(d, w, h) : o.key === "white" ? [255, 255, 255] : o.key === "green" ? [0, 255, 0] : hexRgb(String(o.c)); keyOut(d, w, h, key, +o.tol, !!o.flood, +o.feather); }) }),
+  // BiRefNet or MODNet on this device (lib/ai-engine.ts): finds the subject in any photo, where the tool above keys out one colour.
+  im({ slug: "ai-background-remover", name: "AI Background Remover", desc: "Cut the subject out of any photo with an AI model, on your device: transparent, a new colour, a blurred backdrop or just the mask. The model downloads once, then it works offline", featured: true, keywords: "remove background ai cutout transparent png birefnet product photo portrait passport", out: "png", live: false, actionLabel: "Remove background", opts: [
+    { ...sel("model", "Subject", [["any", "Anything: people, products, animals (181 MB model)"], ["people", "People only, faster (26 MB model)"]]), help: "The model downloads once and stays on this device; after that it works offline." },
+    { ...sel("detail", "Detail", [["1024", "Best (1024 px)"], ["768", "Balanced (768 px)"], ["512", "Fast (512 px)"]]), when: { key: "model", is: ["any"] }, help: "The size the model looks at. Best keeps fine hair and edges; Fast takes about a quarter of the time." },
+    sel("bg", "Background", [["clear", "Transparent"], ["color", "A colour"], ["blur", "The photo, blurred"], ["mask", "Just the mask (white on black)"]]),
+    { ...col("c", "Colour", "#ffffff"), when: { key: "bg", is: ["color"] } },
+    { ...rg("blur", "Blur", 16, 2, 60, 1, "px"), when: { key: "bg", is: ["blur"] } },
+    sel("edge", "Edge", [["natural", "Natural (keeps hair soft)"], ["crisp", "Crisp"], ["soft", "Extra soft"]]),
+    { ...rg("grow", "Grow or shrink the cut-out", 0, -10, 10, 1, "px"), help: "Below 0 trims a fringe of old background; above 0 keeps more around the subject." },
+    tog("crop", "Crop to the subject"),
+    { ...rg("pad", "Margin around it", 4, 0, 30, 1, "%"), when: { key: "crop", is: [true] } },
+  ], fn: async (img, o, _f, _i, c) => {
+    const model = o.model === "people" ? "modnet" : "birefnet";
+    const [mw, mh] = matteSize(model, img.width, img.height, num(o.detail, 1024));
+    const small = pixels(resample(img, mw, mh));
+    const m = await aiMatte(model, small.data, mw, mh, (x) => c.progress(x.phase === "download" ? (0.6 * x.done) / x.total : 0.6 + 0.35 * (x.done / x.total)), c.signal);
+    // The mask, back at the picture's size.
+    const mc = canvas(mw, mh), md = new ImageData(mw, mh);
+    for (let j = 0; j < m.length; j++) { md.data[j * 4] = md.data[j * 4 + 1] = md.data[j * 4 + 2] = 255; md.data[j * 4 + 3] = m[j]; }
+    put(mc, md);
+    const W = img.width, H = img.height;
+    const full = pixels(draw(mc, W, H)).data;
+    let a: Uint8Array = new Uint8Array(W * H);
+    for (let j = 0; j < a.length; j++) a[j] = full[j * 4 + 3];
+    a = refineMask(a, W, H, String(o.edge), Math.round(num(o.grow, 0)));
+    const base = draw(img), d = pixels(base), p = d.data;
+    if (o.bg === "mask") for (let j = 0; j < a.length; j++) { p[j * 4] = p[j * 4 + 1] = p[j * 4 + 2] = a[j]; p[j * 4 + 3] = 255; }
+    else for (let j = 0; j < a.length; j++) p[j * 4 + 3] = (p[j * 4 + 3] * a[j]) / 255;
+    let cv: Cv = put(base, d);
+    if (o.bg === "color" || o.bg === "blur") {
+      const under = canvas(W, H), g = ctx(under);
+      if (o.bg === "color") { g.fillStyle = String(o.c); g.fillRect(0, 0, W, H); }
+      else { g.drawImage(img, 0, 0); g.filter = `blur(${num(o.blur, 16)}px)`; g.drawImage(img, 0, 0); g.filter = "none"; }
+      g.drawImage(cv, 0, 0);
+      cv = under;
+    }
+    if (o.crop) {
+      let x0 = W, y0 = H, x1 = -1, y1 = -1;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (a[y * W + x] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 < 0) throw new Error("Found no subject to crop to. Try “Anything” or Best detail.");
+      const m0 = Math.round((Math.max(x1 - x0, y1 - y0) * num(o.pad, 4)) / 100);
+      x0 = Math.max(0, x0 - m0); y0 = Math.max(0, y0 - m0); x1 = Math.min(W - 1, x1 + m0); y1 = Math.min(H - 1, y1 + m0);
+      const out = canvas(x1 - x0 + 1, y1 - y0 + 1);
+      ctx(out).drawImage(cv, -x0, -y0);
+      cv = out;
+    }
+    c.progress(1);
+    return cv;
+  } }),
   im({ slug: "signature-cleaner", name: "Signature Background Remover", desc: "Turn a photo of your signature into a clean transparent PNG", featured: true, keywords: "signature transparent png e-sign", out: "png", pdfTool: "sign-pdf", opts: [wide(rg("t", "Ink threshold", 150, 50, 230), 1, 254), col("ink", "Ink colour", "#0b2a8a"), tog("keepInk", "Keep the original ink colour"), tog("trim", "Trim to the signature", true)], fn: (img, o) => {
     const c = draw(img), p = pixels(c), d = p.data, [R, G0, B] = hexRgb(String(o.ink)), t = +o.t;
     let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;

@@ -35,10 +35,12 @@ export const LEGAL: Record<"privacy" | "terms" | "cookies", LegalDoc> = {
               "Every tool works on your files inside your browser. Your files are never sent to us or to anyone else. The AI tools are the one exception to keeping their contents on your device: see “The AI tools” below.",
               "Office and HTML files are laid out in your browser and saved through its own print dialog.",
               "High-fidelity Office conversion and high-accuracy OCR download their engines (LibreOffice, and PaddleOCR with ONNX Runtime) from this same site the first time you use them. They run on your device too, so your files still stay there.",
+              "AI Background Remover and AI Image Upscaler download their models (BiRefNet or MODNet, and Real-ESRGAN) from this same site the first time you use them and keep them on your device. They run there, so your pictures stay there too.",
             ]
           : [
               "Tools marked “Runs on your device” process files entirely in your browser. Those files are never sent to us.",
               "High-accuracy OCR downloads its engine (PaddleOCR with ONNX Runtime) from this same site the first time you use it. It runs on your device too, so your files still stay there.",
+              "AI Background Remover and AI Image Upscaler download their models (BiRefNet or MODNet, and Real-ESRGAN) from this same site the first time you use them and keep them on your device. They run there, so your pictures stay there too.",
               "The AI tools (Chat with PDF, Summarize, Translate) send some of a document's text to AI services: see “The AI tools” below.",
               "Office conversions and web page conversion send the file to our server over HTTPS. We process it in memory or a temporary folder and delete it as soon as the result is returned. We don't keep copies or look at the contents.",
             ],
