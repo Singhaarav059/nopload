@@ -25,11 +25,13 @@ const spec = {
       // On a busy machine the first click on the page can come before it takes clicks (Arabic and
       // Japanese runs in full chains left the button off): click again until the date is placed.
       set: async (h) => {
+        // A click before the page is drawn is lost; under load that takes a while.
+        await h.page.waitForFunction(() => [...document.querySelectorAll("main [data-stage] img")].some((e) => e.complete && e.naturalWidth > 0), null, { timeout: 60000 }).catch(() => {});
         await h.icon("calendar-days", "main aside").click({ timeout: 30000 });
         const go = h.page.locator("main aside.card button.btn-primary:not(:disabled)").first();
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < 4; i++) {
           await h.clickStage(0.6, 0.3);
-          if (await go.waitFor({ timeout: 5000 }).then(() => true, () => false)) return;
+          if (await go.waitFor({ timeout: 8000 }).then(() => true, () => false)) return;
           if (!(await h.icon("calendar-days", "main aside").getAttribute("aria-pressed").then((v) => v === "true", () => false))) await h.icon("calendar-days", "main aside").click({ timeout: 30000 });
         }
       },
