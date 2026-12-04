@@ -157,7 +157,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
       const { imagesToPdf } = await import("./convert");
       return imagesToPdf(files, files.map((f) => f.name), {
         orientation: s(o.orientation), pageSize: s(o.pageSize), margin: n(o.margin), width: n(o.pageWidth), height: n(o.pageHeight),
-        separate: b(o.separate), fit: s(o.imageFit),
+        separate: b(o.separate), fit: s(o.imageFit), perPage: n(o.perPage) || 1,
       }, progress);
     }
     case "scan": {

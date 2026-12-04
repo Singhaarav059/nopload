@@ -2697,6 +2697,9 @@ const d: { [K in DictKey]?: string } = {
   "opt.examDate": "Ngày in dưới ảnh",
   "tool.examKit.q6": "Đơn của tôi yêu cầu tên và ngày trên ảnh. Làm được không?",
   "tool.examKit.a6": "Được. Nhập tên và ngày chụp ảnh vào ô Tên và Ngày; chúng được in màu đen trên một dải trắng ở phía dưới, trong cùng chiều rộng và chiều cao, còn ảnh lấp đầy phần phía trên. Để trống cả hai nếu muốn ảnh thường.",
+  "opt.perPage": "Số ảnh mỗi trang",
+  "tool.jpgToPdf.q6": "Tôi có thể đặt mặt trước và mặt sau thẻ căn cước trên một trang không?",
+  "tool.jpgToPdf.a6": "Được. Đặt Số ảnh mỗi trang là 2 rồi thêm mặt trước, sau đó mặt sau: hai ảnh nằm trên dưới trên một trang dọc, trong lề và cách nhau đúng bằng lề. 4, 6 và 9 tạo lưới được lấp từ trái sang phải, từ trên xuống dưới; trang ngang đặt 2 ảnh cạnh nhau. Khi một trang có nhiều ảnh, Tự động giữ trang ở chiều dọc.",
 };
 
 export default d;

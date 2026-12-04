@@ -2,7 +2,7 @@
 
 import type { PDFPageProxy } from "pdfjs-dist";
 import {
-  PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, PDFNumber, PDFHexString, PDFString,
+  PDFDict, PDFDocument, type PDFPage, PDFName, PDFRawStream, PDFRef, PDFNumber, PDFHexString, PDFString,
   clip, concatTransformationMatrix, drawObject, endPath, popGraphicsState, pushGraphicsState, rectangle,
 } from "pdf-lib";
 import {
@@ -34,51 +34,73 @@ const MIN_PAGE = 3;
 // ── Images → PDF
 // `pageSize` "fit" makes each page the image's own size (no margin);
 // "custom" uses `width` × `height`. `margin` and those are in millimetres.
+// How many columns and rows a page of n pictures has: upright pages stack
+// (2 = one above the other, like an ID card's front and back), wide pages
+// sit side by side.
+export function cellsFor(n: number, landscape: boolean): [number, number] {
+  const [c, r] = n <= 1 ? [1, 1] : n === 2 ? [1, 2] : n <= 4 ? [2, 2] : n <= 6 ? [2, 3] : [3, 3];
+  return landscape ? [r, c] : [c, r];
+}
+
 export async function imagesToPdf(
   files: Blob[],
   names: string[],
   // `fit`: "contain" (whole image, centred; the default), "cover" (fills the area inside the margins, the overflow cut off) or "stretch".
-  o: { orientation: string; pageSize: string; margin: number; width?: number; height?: number; separate: boolean; fit?: string },
+  // `perPage`: pictures on each page, in a grid inside the margins, the margin also between them (not with "fit").
+  o: { orientation: string; pageSize: string; margin: number; width?: number; height?: number; separate: boolean; fit?: string; perPage?: number },
   progress?: Progress,
 ): Promise<Output[]> {
+  const perPage = o.pageSize === "fit" ? 1 : Math.max(1, Math.min(9, Math.round(o.perPage || 1)));
   const make = async (subset: number[]) => {
     const doc = await PDFDocument.create();
+    // The page being filled, and the next free cell on it.
+    let sheet: { page: PDFPage; cells: { x: number; y: number; w: number; h: number }[]; next: number } | null = null;
     for (const i of subset) {
       await forFile(files[i], async () => {
         for await (const img of pdfImages(files[i])) {
           const embedded = img.kind === "png" ? await doc.embedPng(img.bytes) : await doc.embedJpg(img.bytes);
-          let pw: number, ph: number;
-          if (o.pageSize === "fit") {
-            [pw, ph] = img.points;
-            // A tiny image (an icon, a 1-pixel line) is scaled up to a page readers accept.
-            const small = Math.min(pw, ph) / MIN_PAGE;
-            if (small < 1) [pw, ph] = [pw / small, ph / small];
-          } else if (o.pageSize === "custom") {
-            // Exactly as entered: the orientation choice doesn't apply.
-            [pw, ph] = [o.width || SIZES.a4[0], o.height || SIZES.a4[1]].map((v) => Math.min(Math.max(v, 10), MAX_PAGE / MM) * MM);
-          } else {
-            const [w, h] = (SIZES[o.pageSize as keyof typeof SIZES] ?? SIZES.a4).map((v) => v * MM);
-            const landscape = o.orientation === "landscape" || (o.orientation === "auto" && img.width > img.height);
-            [pw, ph] = landscape ? [h, w] : [w, h];
+          if (!sheet || sheet.next >= sheet.cells.length) {
+            let pw: number, ph: number;
+            if (o.pageSize === "fit") {
+              [pw, ph] = img.points;
+              // A tiny image (an icon, a 1-pixel line) is scaled up to a page readers accept.
+              const small = Math.min(pw, ph) / MIN_PAGE;
+              if (small < 1) [pw, ph] = [pw / small, ph / small];
+            } else if (o.pageSize === "custom") {
+              // Exactly as entered: the orientation choice doesn't apply.
+              [pw, ph] = [o.width || SIZES.a4[0], o.height || SIZES.a4[1]].map((v) => Math.min(Math.max(v, 10), MAX_PAGE / MM) * MM);
+            } else {
+              const [w, h] = (SIZES[o.pageSize as keyof typeof SIZES] ?? SIZES.a4).map((v) => v * MM);
+              // Several to a page: "auto" keeps the page upright.
+              const landscape = o.orientation === "landscape" || (o.orientation === "auto" && perPage === 1 && img.width > img.height);
+              [pw, ph] = landscape ? [h, w] : [w, h];
+            }
+            const margin = o.pageSize === "fit" ? 0 : Math.max(0, Math.min((o.margin || 0) * MM, Math.min(pw, ph) / 2 - 1));
+            // A huge image at 96 DPI would make a page readers refuse.
+            const big = Math.max(pw, ph) / MAX_PAGE;
+            if (big > 1) [pw, ph] = [pw / big, ph / big];
+            // Only an image over 4800 times longer than wide gets here: its page
+            // is widened, and the image keeps its shape in the middle.
+            [pw, ph] = [Math.max(pw, MIN_PAGE), Math.max(ph, MIN_PAGE)];
+            const page = doc.addPage([pw, ph]);
+            const [cols, rows] = cellsFor(perPage, pw > ph);
+            const cw = (pw - margin * (cols + 1)) / cols;
+            const chh = (ph - margin * (rows + 1)) / rows;
+            // Left to right, top to bottom.
+            const cells = Array.from({ length: cols * rows }, (_, k) => ({ x: margin + (k % cols) * (cw + margin), y: ph - margin - (Math.floor(k / cols) + 1) * chh - Math.floor(k / cols) * margin, w: cw, h: chh }));
+            sheet = { page, cells, next: 0 };
           }
-          const margin = o.pageSize === "fit" ? 0 : Math.max(0, Math.min((o.margin || 0) * MM, Math.min(pw, ph) / 2 - 1));
-          // A huge image at 96 DPI would make a page readers refuse.
-          const big = Math.max(pw, ph) / MAX_PAGE;
-          if (big > 1) [pw, ph] = [pw / big, ph / big];
-          // Only an image over 4800 times longer than wide gets here: its page
-          // is widened, and the image keeps its shape in the middle.
-          [pw, ph] = [Math.max(pw, MIN_PAGE), Math.max(ph, MIN_PAGE)];
-          const page = doc.addPage([pw, ph]);
+          const { page } = sheet;
+          const cell = sheet.cells[sheet.next++];
           // A page sized to the image ("fit") is filled either way.
           const fit = o.pageSize === "fit" ? "contain" : o.fit === "cover" || o.fit === "stretch" ? o.fit : "contain";
-          const aw = pw - margin * 2, ah = ph - margin * 2;
-          const scale = (fit === "cover" ? Math.max : Math.min)(aw / img.width, ah / img.height);
-          const w = fit === "stretch" ? aw : img.width * scale;
-          const h = fit === "stretch" ? ah : img.height * scale;
-          const x = (pw - w) / 2;
-          const y = (ph - h) / 2;
+          const scale = (fit === "cover" ? Math.max : Math.min)(cell.w / img.width, cell.h / img.height);
+          const w = fit === "stretch" ? cell.w : img.width * scale;
+          const h = fit === "stretch" ? cell.h : img.height * scale;
+          const x = cell.x + (cell.w - w) / 2;
+          const y = cell.y + (cell.h - h) / 2;
           // What spills past the margins when filling is cut off there.
-          if (fit === "cover") page.pushOperators(pushGraphicsState(), rectangle(margin, margin, aw, ah), clip(), endPath());
+          if (fit === "cover") page.pushOperators(pushGraphicsState(), rectangle(cell.x, cell.y, cell.w, cell.h), clip(), endPath());
           if (img.orientation === 1) {
             page.drawImage(embedded, { x, y, width: w, height: h });
           } else {

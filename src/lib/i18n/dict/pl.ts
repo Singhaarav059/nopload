@@ -2697,6 +2697,9 @@ const d: { [K in DictKey]?: string } = {
   "opt.examDate": "Data pod zdjęciem",
   "tool.examKit.q6": "Formularz wymaga imienia i daty na zdjęciu. Da się?",
   "tool.examKit.a6": "Tak. Wpisz imię i nazwisko oraz datę zrobienia zdjęcia w polach Imię i nazwisko oraz Data; zostaną wydrukowane na czarno na białym pasku u dołu, w tej samej szerokości i wysokości, a zdjęcie wypełni miejsce nad nim. Zostaw oba pola puste, by dostać zwykłe zdjęcie.",
+  "opt.perPage": "Obrazy na stronie",
+  "tool.jpgToPdf.q6": "Czy mogę umieścić przód i tył dowodu osobistego na jednej stronie?",
+  "tool.jpgToPdf.a6": "Tak. Ustaw Obrazy na stronie na 2 i dodaj najpierw przód, potem tył: trafią jeden nad drugim na pionową stronę, w marginesach i z marginesem między nimi. 4, 6 i 9 tworzą siatkę wypełnianą od lewej do prawej i z góry na dół; strona pozioma kładzie 2 obok siebie. Przy kilku na stronie opcja Automatycznie zostawia stronę pionową.",
 };
 
 export default d;

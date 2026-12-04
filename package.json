@@ -132,7 +132,8 @@
     "test:ean": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/ean.mjs",
     "test:scanner": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/scanner-quad.mjs",
     "test:e2e:scanner": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/e2e/scanner.mjs",
-    "test:quality": "node tests/quality.mjs"
+    "test:quality": "node tests/quality.mjs",
+    "test:images-to-pdf": "node tests/images-to-pdf.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",

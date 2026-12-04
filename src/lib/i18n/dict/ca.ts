@@ -2697,6 +2697,9 @@ const d: { [K in DictKey]?: string } = {
   "opt.examDate": "Data impresa sota la foto",
   "tool.examKit.q6": "El formulari demana el meu nom i la data a la foto. Es pot fer?",
   "tool.examKit.a6": "Sí. Escriu el teu nom i la data de la foto a Nom i Data, i s'imprimeixen en negre en una franja blanca a la part inferior, dins la mateixa amplada i alçada; la foto omple l'espai de sobre. Deixa'ls buits per a una foto normal.",
+  "opt.perPage": "Imatges per pàgina",
+  "tool.jpgToPdf.q6": "Puc posar l'anvers i el revers del meu DNI en una sola pàgina?",
+  "tool.jpgToPdf.a6": "Sí. Posa 2 a Imatges per pàgina i afegeix primer l'anvers i després el revers: van l'un sobre l'altre en una pàgina vertical, dins dels marges i amb el marge entre ells. 4, 6 i 9 fan una graella que s'omple d'esquerra a dreta i de dalt a baix; una pàgina horitzontal en posa 2 de costat. Amb diverses per pàgina, Automàtic manté la pàgina vertical.",
 };
 
 export default d;

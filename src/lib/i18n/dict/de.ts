@@ -2697,6 +2697,9 @@ const d: { [K in DictKey]?: string } = {
   "opt.examDate": "Datum unter dem Foto",
   "tool.examKit.q6": "Mein Formular verlangt Namen und Datum auf dem Foto. Geht das?",
   "tool.examKit.a6": "Ja. Tragen Sie Ihren Namen und das Aufnahmedatum unter Name und Datum ein; beides wird schwarz auf einem weißen Streifen am unteren Rand gedruckt, in derselben Breite und Höhe, und das Foto füllt den Platz darüber. Lassen Sie beide Felder leer für ein normales Foto.",
+  "opt.perPage": "Bilder pro Seite",
+  "tool.jpgToPdf.q6": "Kann ich Vorder- und Rückseite meines Ausweises auf eine Seite legen?",
+  "tool.jpgToPdf.a6": "Ja. Stellen Sie „Bilder pro Seite“ auf 2 und fügen Sie zuerst die Vorder-, dann die Rückseite hinzu: Sie stehen übereinander auf einer Hochformatseite, innerhalb der Ränder und mit dem Rand als Abstand. 4, 6 und 9 ergeben ein Raster, das von links nach rechts und oben nach unten gefüllt wird; eine Querformatseite stellt 2 nebeneinander. Bei mehreren pro Seite bleibt die Seite mit „Automatisch“ im Hochformat.",
 };
 
 export default d;

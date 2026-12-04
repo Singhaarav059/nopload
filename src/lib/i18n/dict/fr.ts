@@ -2697,6 +2697,9 @@ const d: { [K in DictKey]?: string } = {
   "opt.examDate": "Date imprimée sous la photo",
   "tool.examKit.q6": "Mon formulaire demande mon nom et la date sur la photo. C'est possible ?",
   "tool.examKit.a6": "Oui. Saisissez votre nom et la date de la photo dans Nom et Date : ils sont imprimés en noir sur une bande blanche en bas, dans la même largeur et la même hauteur, et la photo remplit l'espace au-dessus. Laissez les deux champs vides pour une photo simple.",
+  "opt.perPage": "Images par page",
+  "tool.jpgToPdf.q6": "Puis-je mettre le recto et le verso de ma carte d'identité sur une seule page ?",
+  "tool.jpgToPdf.a6": "Oui. Choisissez 2 pour Images par page et ajoutez le recto puis le verso : ils se placent l'un au-dessus de l'autre sur une page en portrait, dans les marges et séparés par la marge. 4, 6 et 9 forment une grille remplie de gauche à droite et de haut en bas ; une page en paysage en met 2 côte à côte. Avec plusieurs images par page, Automatique garde la page en portrait.",
 };
 
 export default d;

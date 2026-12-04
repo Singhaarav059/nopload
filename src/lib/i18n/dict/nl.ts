@@ -2697,6 +2697,9 @@ const d: { [K in DictKey]?: string } = {
   "opt.examDate": "Datum onder de foto",
   "tool.examKit.q6": "Mijn formulier wil mijn naam en de datum op de foto. Kan dat?",
   "tool.examKit.a6": "Ja. Typ je naam en de datum van de foto bij Naam en Datum; ze worden zwart gedrukt op een witte strook onderaan, binnen dezelfde breedte en hoogte, en de foto vult de ruimte erboven. Laat beide leeg voor een gewone foto.",
+  "opt.perPage": "Afbeeldingen per pagina",
+  "tool.jpgToPdf.q6": "Kan ik de voor- en achterkant van mijn identiteitskaart op één pagina zetten?",
+  "tool.jpgToPdf.a6": "Ja. Zet Afbeeldingen per pagina op 2 en voeg eerst de voorkant en dan de achterkant toe: ze komen onder elkaar op een staande pagina, binnen de marges en met de marge ertussen. 4, 6 en 9 vormen een raster dat van links naar rechts en van boven naar beneden wordt gevuld; een liggende pagina zet er 2 naast elkaar. Met meerdere per pagina houdt Automatisch de pagina staand.",
 };
 
 export default d;

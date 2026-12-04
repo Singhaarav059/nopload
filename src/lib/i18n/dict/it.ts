@@ -2697,6 +2697,9 @@ const d: { [K in DictKey]?: string } = {
   "opt.examDate": "Data stampata sotto la foto",
   "tool.examKit.q6": "Il modulo vuole il mio nome e la data sulla foto. Si può fare?",
   "tool.examKit.a6": "Sì. Scrivi il tuo nome e la data della foto in Nome e Data: vengono stampati in nero su una striscia bianca in basso, nella stessa larghezza e altezza, e la foto riempie lo spazio sopra. Lasciali vuoti per una foto semplice.",
+  "opt.perPage": "Immagini per pagina",
+  "tool.jpgToPdf.q6": "Posso mettere fronte e retro della mia carta d'identità su una sola pagina?",
+  "tool.jpgToPdf.a6": "Sì. Imposta Immagini per pagina su 2 e aggiungi prima il fronte, poi il retro: vanno uno sopra l'altro su una pagina verticale, dentro i margini e con il margine tra loro. 4, 6 e 9 creano una griglia riempita da sinistra a destra e dall'alto in basso; una pagina orizzontale ne mette 2 affiancate. Con più immagini per pagina, Automatico mantiene la pagina verticale.",
 };
 
 export default d;

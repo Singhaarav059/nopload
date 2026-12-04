@@ -2780,6 +2780,9 @@ const en = {
   "opt.examDate": "Date printed under the photo",
   "tool.examKit.q6": "My form wants my name and the date on the photo. Can it do that?",
   "tool.examKit.a6": "Yes. Fill in \"Name printed under the photo\" and \"Date printed under the photo\" (for example the day it was taken), and they are printed in black on a white strip along the bottom, inside the same width and height; the photo fills the space above. Leave both empty for a plain photo.",
+  "opt.perPage": "Pictures on each page",
+  "tool.jpgToPdf.q6": "Can I put the front and back of my ID card on one page?",
+  "tool.jpgToPdf.a6": "Yes. Set Pictures on each page to 2 and add the front, then the back: they go one above the other on an upright page, inside the margins and with the margin between them. 4, 6 and 9 make a grid filled left to right, top to bottom; a landscape page puts 2 side by side. With several to a page, Automatic keeps the page upright.",
 };
 
 export default en;

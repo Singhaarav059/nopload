@@ -2697,6 +2697,9 @@ const d: { [K in DictKey]?: string } = {
   "opt.examDate": "Data impressa sob a foto",
   "tool.examKit.q6": "O meu formulário pede o nome e a data na foto. Dá para fazer?",
   "tool.examKit.a6": "Sim. Escreva o seu nome e a data da foto em Nome e Data; são impressos a preto numa faixa branca em baixo, dentro da mesma largura e altura, e a foto ocupa o espaço acima. Deixe ambos vazios para uma foto simples.",
+  "opt.perPage": "Imagens por página",
+  "tool.jpgToPdf.q6": "Posso pôr a frente e o verso do meu cartão de identificação numa só página?",
+  "tool.jpgToPdf.a6": "Sim. Escolha 2 em Imagens por página e adicione primeiro a frente e depois o verso: ficam uma sobre a outra numa página vertical, dentro das margens e com a margem entre elas. 4, 6 e 9 formam uma grelha preenchida da esquerda para a direita e de cima para baixo; uma página horizontal põe 2 lado a lado. Com várias por página, Automática mantém a página vertical.",
 };
 
 export default d;

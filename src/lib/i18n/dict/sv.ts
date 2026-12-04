@@ -2697,6 +2697,9 @@ const d: { [K in DictKey]?: string } = {
   "opt.examDate": "Datum under fotot",
   "tool.examKit.q6": "Mitt formulär vill ha namn och datum på fotot. Går det?",
   "tool.examKit.a6": "Ja. Skriv ditt namn och datumet då fotot togs under Namn och Datum; de skrivs i svart på en vit remsa längst ned, inom samma bredd och höjd, och fotot fyller utrymmet ovanför. Lämna båda tomma för ett vanligt foto.",
+  "opt.perPage": "Bilder per sida",
+  "tool.jpgToPdf.q6": "Kan jag lägga fram- och baksidan av mitt id-kort på en sida?",
+  "tool.jpgToPdf.a6": "Ja. Välj 2 vid Bilder per sida och lägg till framsidan och sedan baksidan: de hamnar ovanför varandra på en stående sida, innanför marginalerna och med marginalen emellan. 4, 6 och 9 blir ett rutnät som fylls från vänster till höger och uppifrån och ned; en liggande sida lägger 2 bredvid varandra. Med flera per sida håller Automatisk sidan stående.",
 };
 
 export default d;

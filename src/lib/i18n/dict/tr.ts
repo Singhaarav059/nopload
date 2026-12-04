@@ -2697,6 +2697,9 @@ const d: { [K in DictKey]?: string } = {
   "opt.examDate": "Fotoğrafın altına basılacak tarih",
   "tool.examKit.q6": "Formum fotoğrafta adımı ve tarihi istiyor. Olur mu?",
   "tool.examKit.a6": "Evet. Ad ve Tarih alanlarına adınızı ve fotoğrafın çekildiği tarihi yazın; aynı genişlik ve yükseklik içinde alttaki beyaz şeride siyahla basılır, fotoğraf da üstündeki alanı doldurur. Düz bir fotoğraf için ikisini de boş bırakın.",
+  "opt.perPage": "Sayfa başına resim",
+  "tool.jpgToPdf.q6": "Kimlik kartımın ön ve arka yüzünü tek sayfaya koyabilir miyim?",
+  "tool.jpgToPdf.a6": "Evet. Sayfa başına resim'i 2 yapın ve önce ön, sonra arka yüzü ekleyin: dikey bir sayfada kenar boşluklarının içinde, aralarında kenar boşluğu kadar mesafeyle üst üste yerleşirler. 4, 6 ve 9, soldan sağa ve yukarıdan aşağı doldurulan bir ızgara oluşturur; yatay sayfa 2 resmi yan yana koyar. Sayfa başına birden fazla resim olduğunda Otomatik sayfayı dikey tutar.",
 };
 
 export default d;

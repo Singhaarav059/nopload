@@ -2697,6 +2697,9 @@ const d: { [K in DictKey]?: string } = {
   "opt.examDate": "Tarikh di bawah foto",
   "tool.examKit.q6": "Borang saya mahu nama dan tarikh pada foto. Boleh?",
   "tool.examKit.a6": "Boleh. Taip nama anda dan tarikh foto diambil di ruangan Nama dan Tarikh; kedua-duanya dicetak hitam pada jalur putih di bahagian bawah, dalam lebar dan tinggi yang sama, dan foto mengisi ruang di atasnya. Biarkan kedua-duanya kosong untuk foto biasa.",
+  "opt.perPage": "Gambar setiap halaman",
+  "tool.jpgToPdf.q6": "Bolehkah saya letak bahagian depan dan belakang kad pengenalan pada satu halaman?",
+  "tool.jpgToPdf.a6": "Boleh. Tetapkan Gambar setiap halaman kepada 2 dan tambah bahagian depan, kemudian belakang: kedua-duanya diletakkan atas bawah pada halaman tegak, di dalam margin dan berjarak selebar margin. 4, 6 dan 9 membentuk grid yang diisi dari kiri ke kanan, atas ke bawah; halaman melintang meletakkan 2 sebelah-menyebelah. Dengan beberapa gambar setiap halaman, Automatik mengekalkan halaman tegak.",
 };
 
 export default d;

@@ -2697,6 +2697,9 @@ const d: { [K in DictKey]?: string } = {
   "opt.examDate": "Fecha impresa bajo la foto",
   "tool.examKit.q6": "Mi formulario pide mi nombre y la fecha en la foto. ¿Se puede?",
   "tool.examKit.a6": "Sí. Escribe tu nombre y la fecha en que se tomó la foto en Nombre y Fecha, y se imprimen en negro en una franja blanca en la parte inferior, dentro del mismo ancho y alto; la foto ocupa el espacio de arriba. Déjalos vacíos para una foto normal.",
+  "opt.perPage": "Imágenes por página",
+  "tool.jpgToPdf.q6": "¿Puedo poner el anverso y el reverso de mi documento de identidad en una página?",
+  "tool.jpgToPdf.a6": "Sí. Pon 2 en Imágenes por página y añade primero el anverso y luego el reverso: quedan uno sobre otro en una página vertical, dentro de los márgenes y con el margen entre ellos. 4, 6 y 9 forman una cuadrícula que se llena de izquierda a derecha y de arriba abajo; una página horizontal pone 2 lado a lado. Con varias por página, Automática mantiene la página vertical.",
 };
 
 export default d;

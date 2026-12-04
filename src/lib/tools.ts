@@ -352,6 +352,8 @@ const ALL: Tool[] = [
       { key: "margin", type: "range", min: 0, max: 50, typedMax: 500, default: 7, unit: " mm", when: { key: "pageSize", is: ["a4", "a3", "a5", "letter", "legal", "custom"] } },
       // How each picture sits in the page (src/lib/pdf/convert.ts imagesToPdf `fit`).
       { key: "imageFit", type: "select", choices: ["contain", "cover", "stretch"], default: "contain", when: { key: "pageSize", is: ["a4", "a3", "a5", "letter", "legal", "custom"] } },
+      // A grid of pictures on each page, like an ID card's two sides (src/lib/pdf/convert.ts cellsFor).
+      { key: "perPage", type: "select", choices: ["1", "2", "4", "6", "9"], default: "1", when: { key: "pageSize", is: ["a4", "a3", "a5", "letter", "legal", "custom"] } },
       { key: "separate", type: "toggle", default: false },
     ],
   },

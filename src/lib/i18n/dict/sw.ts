@@ -2697,6 +2697,9 @@ const d: { [K in DictKey]?: string } = {
   "opt.examDate": "Tarehe chini ya picha",
   "tool.examKit.q6": "Fomu yangu inataka jina na tarehe kwenye picha. Inawezekana?",
   "tool.examKit.a6": "Ndiyo. Andika jina lako na tarehe picha ilipopigwa kwenye Jina na Tarehe; vinachapishwa kwa rangi nyeusi kwenye ukanda mweupe chini, ndani ya upana na urefu uleule, na picha inajaza nafasi iliyo juu yake. Viache vyote viwili wazi kwa picha ya kawaida.",
+  "opt.perPage": "Picha kwa kila ukurasa",
+  "tool.jpgToPdf.q6": "Je, naweza kuweka upande wa mbele na wa nyuma wa kitambulisho changu kwenye ukurasa mmoja?",
+  "tool.jpgToPdf.a6": "Ndiyo. Weka Picha kwa kila ukurasa kuwa 2 kisha ongeza upande wa mbele, halafu wa nyuma: zinawekwa moja juu ya nyingine kwenye ukurasa uliosimama, ndani ya pambizo na pambizo kati yao. 4, 6 na 9 huunda gridi inayojazwa kutoka kushoto kwenda kulia, juu kwenda chini; ukurasa wa mlalo huweka 2 kando kwa kando. Picha kadhaa zikiwa kwenye ukurasa mmoja, Kiotomatiki huacha ukurasa ukiwa umesimama.",
 };
 
 export default d;

@@ -2697,6 +2697,9 @@ const d: { [K in DictKey]?: string } = {
   "opt.examDate": "Tanggal di bawah foto",
   "tool.examKit.q6": "Formulir saya meminta nama dan tanggal di foto. Bisa?",
   "tool.examKit.a6": "Bisa. Ketik nama Anda dan tanggal foto diambil di kolom Nama dan Tanggal; keduanya dicetak hitam di strip putih di bagian bawah, dalam lebar dan tinggi yang sama, dan foto mengisi ruang di atasnya. Kosongkan keduanya untuk foto biasa.",
+  "opt.perPage": "Gambar per halaman",
+  "tool.jpgToPdf.q6": "Bisakah sisi depan dan belakang KTP saya ditaruh di satu halaman?",
+  "tool.jpgToPdf.a6": "Bisa. Atur Gambar per halaman ke 2 lalu tambahkan sisi depan, kemudian sisi belakang: keduanya ditaruh atas-bawah di halaman tegak, di dalam margin dan berjarak selebar margin. 4, 6, dan 9 membuat kisi yang diisi dari kiri ke kanan, atas ke bawah; halaman mendatar menaruh 2 berdampingan. Dengan beberapa gambar per halaman, Otomatis menjaga halaman tetap tegak.",
 };
 
 export default d;
