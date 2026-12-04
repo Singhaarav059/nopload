@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { ArrowRight, Check, ShieldCheck } from "lucide-react";
 import { ToolIndex } from "@/components/tools/ToolIndex";
 import { KIT, FAMILIES, kitMeta } from "@/lib/kit";
+import { kitStrings, localizeFamily, localizeMeta, uiStrings } from "@/lib/kit/i18n";
+import { kitLang } from "@/components/kit/KitPages";
 import { format } from "@/lib/i18n/dictionary";
 import { HeroDrop } from "@/components/HeroDrop";
 import { HomeBoard } from "@/components/HomeBoard";
@@ -42,12 +44,12 @@ const GOALS: [string, ToolId][] = [
 export default async function Home({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
-  const t = await getDictionary(lang);
+  const [t, kitMetaStrings] = await Promise.all([getDictionary(lang), kitStrings(lang, "meta")]);
   const total = TOOLS.length + KIT.length;
   // The title's last word gets the squiggle (all of it in scripts without spaces).
   const title = t["home.allTitle"];
   const cut = title.lastIndexOf(" ");
-  const families = FAMILIES.map(({ id, slug, name, blurb }) => ({ id, slug, name, blurb, colour: FAMILY_COLOUR[id], n: KIT.filter((k) => k.family === id).length + (id === "pdf" ? TOOLS.length : 0) }));
+  const families = FAMILIES.map(({ id, slug, name, blurb }) => ({ ...localizeFamily({ id, slug, name, blurb }, kitMetaStrings), colour: FAMILY_COLOUR[id], n: KIT.filter((k) => k.family === id).length + (id === "pdf" ? TOOLS.length : 0) }));
   families.sort((a, b) => (a.id === "pdf" ? -1 : b.id === "pdf" ? 1 : 0));
   const guard = TOOLS.filter((x) => x.category === "security");
 
@@ -108,7 +110,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       <div data-app-only><HomeBoard /></div>
 
       <div data-home-tools className="home-tools">
-        <ToolIndex kit={KIT.map(kitMeta)} families={families} />
+        <ToolIndex kit={KIT.map((x) => localizeMeta(kitMeta(x), kitMetaStrings))} families={families} kitUi={uiStrings(kitMetaStrings, "page.", "index.")} kitAt={kitLang(lang)} />
       </div>
 
       <InstallBanner />

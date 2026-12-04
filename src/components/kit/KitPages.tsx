@@ -8,6 +8,8 @@ import { FAMILIES, KIT, familyOf, kitMeta, kitOf } from "@/lib/kit";
 import type { Dict } from "@/lib/i18n/dictionary";
 import type { Locale } from "@/lib/i18n/locales";
 import { kitGuide } from "@/lib/kit/guide";
+import { kitStrings, kui, localizeFamily, localizeMeta, localizeTool, toolStrings, uiStrings } from "@/lib/kit/i18n";
+import { STATIC } from "@/lib/mode";
 import { toolJsonLd } from "@/lib/seo";
 import { Glyph } from "@/components/Glyph";
 import { Underline } from "@/components/Doodles";
@@ -17,13 +19,22 @@ export function FamilyIcon({ id, size = 40 }: { id: FamilyId; size?: number }) {
   return <span className="inline-flex transition-[rotate,scale] duration-500 ease-(--ease-spring) group-hover:-rotate-8 group-hover:scale-110"><FamilyChip id={id} size={size} /></span>;
 }
 
-// Kit tools are written in English; their pages live under /en (see generateStaticParams).
-export const kitHref = (slug: string) => `/en/${slug}`;
+// A kit page in a language. The static build has the kit's pages under /en
+// only (a page per tool per language would pass the host's file limit); the
+// server build renders each language's page when it's first asked for.
+export const kitLang = (lang: Locale): Locale => (STATIC ? "en" : lang);
+export const kitHref = (slug: string, lang: Locale = "en") => `/${kitLang(lang)}/${slug}`;
+// A family's name inside a sentence: lower case in English ("More images tools").
+export const famWord = (name: string, lang: Locale) => (lang === "en" ? name.toLowerCase() : name);
 
-export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: Locale }) {
-  const fam = familyOf(tool.family);
-  const related = kitOf(tool.family).filter((x) => x.slug !== tool.slug).slice(0, 12);
-  const guide = kitGuide(tool);
+export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dict; lang: Locale }) {
+  const [meta, opts] = await Promise.all([kitStrings(lang, "meta"), kitStrings(lang, "opts")]);
+  const s = { ...opts, ...meta };
+  const tool = localizeTool(en, s);
+  const fam = localizeFamily(familyOf(tool.family), meta);
+  const related = kitOf(tool.family).filter((x) => x.slug !== tool.slug).slice(0, 12).map((x) => localizeMeta(kitMeta(x), meta));
+  const guide = kitGuide(tool, meta, lang);
+  const ui = (k: Parameters<typeof kui>[1], v?: Record<string, string | number>) => kui(meta, k, v, lang);
   return (
     <div data-cat={FAMILY_TINT[tool.family]} className="tp tp-solo" style={{ "--fam": FAMILY_COLOUR[tool.family] } as React.CSSProperties}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toolJsonLd({ lang, slug: tool.slug, home: t["nav.allTools"], content: { name: tool.name, description: tool.desc, howTo: guide.howTo, steps: guide.steps, faq: guide.faq } }) }} />
@@ -34,7 +45,7 @@ export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: L
           <nav aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
             <Link href={`/${lang}`}>{t["nav.allTools"]}</Link>
             <span aria-hidden>/</span>
-            <Link href={kitHref(fam.slug)}>{fam.name}</Link>
+            <Link href={kitHref(fam.slug, lang)}>{fam.name}</Link>
           </nav>
           <h1 className="tp-title">{tool.name}<Underline className="tp-underline" /></h1>
           <p className="tp-lede">{tool.desc}</p>
@@ -45,7 +56,7 @@ export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: L
         </header>
 
         <div className="tp-work">
-          <KitWorkspace slug={tool.slug} family={tool.family} />
+          <KitWorkspace slug={tool.slug} family={tool.family} strings={toolStrings(en, meta, opts)} />
         </div>
 
         <div className="tp-more">
@@ -57,16 +68,16 @@ export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: L
           </section>
           <section className="tp-about">
             <div>
-              <h2 className="tp-h2">About {tool.name}</h2>
+              <h2 className="tp-h2">{ui("page.about", { name: tool.name })}</h2>
               <p className="tp-body">{tool.desc}.</p>
             </div>
             <aside className="tp-private">
-              <h2 className="tp-h3"><ShieldCheck size={18} strokeWidth={2} aria-hidden /> {tool.input === "file" || tool.input === "files" ? t["tp.private"] : "Why it stays private"}</h2>
+              <h2 className="tp-h3"><ShieldCheck size={18} strokeWidth={2} aria-hidden /> {tool.input === "file" || tool.input === "files" ? t["tp.private"] : ui("page.whyPrivate")}</h2>
               <p className="tp-body">{guide.privacy}</p>
             </aside>
           </section>
           <section className="tp-faq-wrap" aria-labelledby="tp-faq">
-            <h2 id="tp-faq" className="tp-h2">{tool.name}: common questions</h2>
+            <h2 id="tp-faq" className="tp-h2">{ui("page.faqTitle", { name: tool.name })}</h2>
             <div className="tp-faqs">
               {guide.faq.map(({ q, a }) => (
                 <details key={q} className="tp-faq" open>
@@ -80,12 +91,12 @@ export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: L
         {related.length > 0 && (
             <section className="tp-family">
               <header className="family-head">
-                <h2 className="family-title">More {fam.name.toLowerCase()} tools</h2>
+                <h2 className="family-title">{ui("page.more", { family: famWord(fam.name, lang) })}</h2>
               </header>
               <ul className="cards">
                 {related.map((r) => (
                   <li key={r.slug}>
-                    <Link href={kitHref(r.slug)} className="tcard">
+                    <Link href={kitHref(r.slug, lang)} className="tcard">
                       <Glyph of={{ name: r.name, family: r.family, slug: r.slug }} size={0} className="card-still" />
                       <span className="card-copy">
                         <span className="card-name">{r.name}</span>
@@ -95,7 +106,7 @@ export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: L
                   </li>
                 ))}
               </ul>
-              <Link href={kitHref(fam.slug)} className="home-link">All {kitOf(tool.family).length} {fam.name.toLowerCase()} tools <ArrowRight size={15} aria-hidden className="rtl:rotate-180" /></Link>
+              <Link href={kitHref(fam.slug, lang)} className="home-link">{ui("page.all", { n: kitOf(tool.family).length, family: famWord(fam.name, lang) })} <ArrowRight size={15} aria-hidden className="rtl:rotate-180" /></Link>
             </section>
         )}
         </div>
@@ -104,7 +115,9 @@ export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: L
   );
 }
 
-export function FamilyPage({ fam, t, lang }: { fam: Family; t: Dict; lang: Locale }) {
+export async function FamilyPage({ fam: en, t, lang }: { fam: Family; t: Dict; lang: Locale }) {
+  const meta = await kitStrings(lang, "meta");
+  const fam = localizeFamily(en, meta);
   const tools = kitOf(fam.id);
   return (
     <div data-cat={FAMILY_TINT[fam.id]} className="tp tp-solo" style={{ "--fam": FAMILY_COLOUR[fam.id] } as React.CSSProperties}>
@@ -113,12 +126,12 @@ export function FamilyPage({ fam, t, lang }: { fam: Family; t: Dict; lang: Local
           <span className="tp-head-still"><Glyph of={{ family: fam.id }} size={0} live className="tp-glyph" /></span>
           <div className="tp-head-copy">
           <nav aria-label={t["nav.breadcrumb"]} className="tp-crumbs"><Link href={`/${lang}`}>{t["nav.allTools"]}</Link></nav>
-          <h1 className="tp-title">{fam.name} tools<Underline className="tp-underline" /></h1>
-          <p className="tp-lede">{fam.blurb} {tools.length} tools, all running in your browser.</p>
+          <h1 className="tp-title">{kui(meta, "page.famH1", { family: fam.name }, lang)}<Underline className="tp-underline" /></h1>
+          <p className="tp-lede">{kui(meta, "page.famLede", { blurb: fam.blurb, n: tools.length }, lang)}</p>
           </div>
         </header>
         <div className="tp-work">
-          <KitSearch tools={tools.map(kitMeta)} families={[fam]} compact />
+          <KitSearch tools={tools.map((x) => localizeMeta(kitMeta(x), meta))} families={[fam]} compact lang={kitLang(lang)} ui={uiStrings(meta, "search.", "page.")} />
         </div>
       </div>
     </div>
@@ -127,5 +140,5 @@ export function FamilyPage({ fam, t, lang }: { fam: Family; t: Dict; lang: Local
 
 // The home page's "everything else" section: every family, searchable.
 export function KitHome() {
-  return <KitSearch tools={KIT.map(kitMeta)} families={FAMILIES} />;
+  return <KitSearch tools={KIT.map(kitMeta)} families={FAMILIES} lang="en" ui={{}} />;
 }

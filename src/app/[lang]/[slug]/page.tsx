@@ -18,7 +18,8 @@ import { INTENTS, intentBySlug, type Intent } from "@/lib/intents";
 import { LANDINGS, landingBySlug } from "@/lib/landings";
 import { LandingPage, landingText } from "@/components/LandingPage";
 import { KIT, FAMILIES, kitBySlug, familyBySlug, kitOf } from "@/lib/kit";
-import { KitToolPage, FamilyPage } from "@/components/kit/KitPages";
+import { KitToolPage, FamilyPage, kitLang } from "@/components/kit/KitPages";
+import { kitStrings, kui, localizeFamily, localizeMeta } from "@/lib/kit/i18n";
 import { ToolPageView } from "@/components/tools/ToolPageView";
 import { Underline } from "@/components/Doodles";
 import { Still } from "@/components/Still";
@@ -27,7 +28,8 @@ import { Still } from "@/components/Still";
 // slugs are redirects (scripts/static-extras.mjs, src/proxy.server.ts).
 export function generateStaticParams() {
   const slugs = [...TOOLS.map((t) => t.slug), ...INTENTS.map((i) => i.slug), ...LANDINGS.map((l) => l.slug), ...INFO];
-  // The kit (src/lib/kit) is written in English and lives under /en only.
+  // The kit (src/lib/kit) is built under /en only. The server build renders its
+  // other languages when first asked (see kitLang); the static build links to /en.
   // A kit tool that shares a main tool's slug (pdf-viewer) is shown as the main tool.
   const kit = [...KIT.map((t) => t.slug), ...FAMILIES.map((f) => f.slug)].filter((slug) => !slugs.includes(slug)).map((slug) => ({ lang: "en", slug }));
   return [...LOCALE_CODES.flatMap((lang) => slugs.map((slug) => ({ lang, slug: localSlug(slug, lang) }))), ...kit];
@@ -65,9 +67,14 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/[slug]">):
   const t = await getDictionary(lang);
   const { en, tool, intent, landing, info, kit, family } = pageOf(lang, slug);
   if (!tool && (kit || family)) {
-    const title = kit ? `${kit.name}: free, private, no upload` : `${family!.name} tools: free, in your browser`;
+    const here = kitLang(lang);
+    const meta = await kitStrings(here, "meta");
+    const k = kit && localizeMeta(kit, meta), f = family && localizeFamily(family, meta);
+    const title = k ? kui(meta, "page.title", { name: k.name }, here) : kui(meta, "page.famTitle", { family: f!.name }, here);
     // A family's blurb alone is too short for a search snippet; the count and the promise fill it out.
-    const description = kit ? `${kit.desc}. Runs in your browser; nothing is uploaded.` : `${family!.blurb} ${kitOf(family!.id).length} free tools that run in your browser; nothing is uploaded.`;
+    const description = k ? kui(meta, "page.desc", { desc: k.desc }, here) : kui(meta, "page.famDesc", { blurb: f!.blurb, n: kitOf(f!.id).length }, here);
+    // The server build has the kit in every language; the static one only under /en.
+    if (!STATIC) return { title, description, ...pageMetadata({ lang, path: `/${en}`, title, description }) };
     const images = [{ url: "/og/home.png", ...OG_SIZE }];
     return { title, description, alternates: { canonical: `/en/${en}` }, openGraph: { title, description, url: `/en/${en}`, images }, twitter: { card: "summary_large_image", title, description, images } };
   }

@@ -14,6 +14,7 @@ import type { KitTool } from "@/lib/kit/types";
 import { bytes } from "@/lib/kit/types";
 import { accepts } from "./handoff";
 import { PdfThumb } from "../PdfThumb";
+import { useKitWords } from "./words";
 
 export type FileState = { state: "waiting" } | { state: "working" } | { state: "done"; outputs: number } | { state: "failed"; error: string };
 
@@ -85,12 +86,13 @@ function Thumb({ file }: { file: File }) {
 }
 
 function Row({ file, status, onRemove, onRetry, sortable }: { file: File; status?: FileState; onRemove: () => void; onRetry?: () => void; sortable: boolean }) {
+  const w = useKitWords();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: idOf(file), disabled: !sortable });
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-tray-item={file.name}
       className={`flex min-w-0 items-center gap-2 rounded-lg border border-line bg-bg p-1.5 pe-1 ${isDragging ? "z-10 shadow-lg" : ""}`}>
       {sortable && (
-        <button type="button" className="icon-btn h-11 w-7 shrink-0 cursor-grab touch-none text-muted" aria-label={`Move ${file.name}`} {...attributes} {...listeners}>
+        <button type="button" className="icon-btn h-11 w-7 shrink-0 cursor-grab touch-none text-muted" aria-label={w("ws.move", { x: file.name })} {...attributes} {...listeners}>
           <GripVertical size={16} />
         </button>
       )}
@@ -108,7 +110,7 @@ function Row({ file, status, onRemove, onRetry, sortable }: { file: File; status
       {status?.state === "failed" && onRetry && (
         <button type="button" className="btn btn-sm h-11 shrink-0" onClick={onRetry} data-tray-retry><RotateCcw size={14} /> Retry</button>
       )}
-      <button type="button" aria-label={`Remove ${file.name}`} className="icon-btn h-11 w-11 shrink-0" onClick={onRemove}><X size={14} /></button>
+      <button type="button" aria-label={w("ws.remove", { x: file.name })} className="icon-btn h-11 w-11 shrink-0" onClick={onRemove}><X size={14} /></button>
     </li>
   );
 }
@@ -162,6 +164,7 @@ export function Tray({ tool, files, setFiles, status = {}, onRetry }: { tool: Ki
     return () => document.removeEventListener("paste", onPaste);
   }, []);
 
+  const w = useKitWords();
   const total = useMemo(() => files.reduce((a, f) => a + f.size, 0), [files]);
   const failed = files.filter((f) => status[idOf(f)]?.state === "failed").length;
   function end(e: DragEndEvent) {
@@ -180,17 +183,17 @@ export function Tray({ tool, files, setFiles, status = {}, onRetry }: { tool: Ki
     >
       <div className="flex flex-wrap items-center gap-2">
         <label className="btn btn-primary cursor-pointer">
-          <FileUp size={16} /> {files.length && many ? "Add files" : files.length ? "Choose another" : many ? "Choose files" : "Choose a file"}
+          <FileUp size={16} /> {w(files.length && many ? "ws.addFiles" : files.length ? "ws.chooseAnother" : many ? "ws.chooseFiles" : "ws.chooseFile")}
           <input type="file" className="sr-only" multiple={many} accept={many && !takesZip ? `${tool.accept ?? ""}${tool.accept ? "," : ""}.zip` : tool.accept} onChange={(e) => { void add(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
         </label>
         {many && (
           <label className="btn cursor-pointer">
-            <FolderOpen size={16} /> Add a folder
+            <FolderOpen size={16} /> {w("ws.addFolder")}
             {/* @ts-expect-error webkitdirectory is not in React's input types */}
             <input type="file" className="sr-only" webkitdirectory="" multiple onChange={(e) => { void add(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
           </label>
         )}
-        <span className="text-[14px] text-muted">or drop {many ? "files, a folder or a ZIP" : "a file"} here, or paste. Nothing is uploaded.</span>
+        <span className="text-[14px] text-muted">{w(many ? "ws.dropFiles" : "ws.dropFile")}</span>
       </div>
       {note && <p className="mt-2 text-[13px] text-muted" role="status">{note}</p>}
       {files.length > 0 && (
@@ -209,7 +212,7 @@ export function Tray({ tool, files, setFiles, status = {}, onRetry }: { tool: Ki
           )}
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={end}>
             <SortableContext items={files.map(idOf)} strategy={rectSortingStrategy}>
-              <ul className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label="Files, in order">
+              <ul className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label={w("ws.filesInOrder")}>
                 {files.map((f, i) => (
                   <Row key={idOf(f)} file={f} status={status[idOf(f)]} sortable={many && files.length > 1}
                     onRemove={() => setFiles(files.filter((_, j) => j !== i))} onRetry={onRetry ? () => onRetry(f) : undefined} />

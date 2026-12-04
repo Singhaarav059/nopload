@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bookmark, Keyboard, Redo2, Trash2, Undo2 } from "lucide-react";
 import type { Vals } from "@/lib/kit/types";
+import { useKitWords } from "./words";
 
 // Undo/redo over the settings. Every change counts, except the ones undo and redo make.
 export function useHistory(o: Vals, setO: (v: Vals) => void) {
@@ -35,6 +36,7 @@ function store(slug: string, list: Preset[]) {
 const plain = (o: Vals) => Object.fromEntries(Object.entries(o).filter(([, v]) => ["string", "number", "boolean"].includes(typeof v))) as Vals;
 
 export function Presets({ slug, o, apply }: { slug: string; o: Vals; apply: (v: Vals) => void }) {
+  const w = useKitWords();
   const [list, setList] = useState<Preset[]>([]);
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
@@ -51,17 +53,17 @@ export function Presets({ slug, o, apply }: { slug: string; o: Vals; apply: (v: 
     <div className="grid gap-2 text-[13px]" data-presets>
       <div className="flex items-center gap-1.5">
         <Bookmark size={14} className="shrink-0 text-muted" aria-hidden />
-        <select className="field h-9 min-w-0 flex-1 py-0" value={pick} aria-label="Presets" onChange={(e) => { const p = list.find((x) => x.name === e.target.value); setPick(e.target.value); if (p) apply(p.o); }}>
-          <option value="">{list.length ? "Presets…" : "No presets yet"}</option>
+        <select className="field h-9 min-w-0 flex-1 py-0" value={pick} aria-label={w("ws.presets")} onChange={(e) => { const p = list.find((x) => x.name === e.target.value); setPick(e.target.value); if (p) apply(p.o); }}>
+          <option value="">{w(list.length ? "ws.presetsPick" : "ws.noPresets")}</option>
           {list.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
         </select>
-        {pick && <button type="button" className="icon-btn h-9 w-9 shrink-0" aria-label={`Delete the preset ${pick}`} onClick={remove}><Trash2 size={14} /></button>}
-        <button type="button" className="kw-reset shrink-0" onClick={() => setNaming((v) => !v)} aria-expanded={naming}>Save…</button>
+        {pick && <button type="button" className="icon-btn h-9 w-9 shrink-0" aria-label={w("ws.deletePreset", { x: pick })} onClick={remove}><Trash2 size={14} /></button>}
+        <button type="button" className="kw-reset shrink-0" onClick={() => setNaming((v) => !v)} aria-expanded={naming}>{w("ws.saveAs")}</button>
       </div>
       {naming && (
         <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); save(); }}>
-          <input className="field h-9 min-w-0 flex-1" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, e.g. Web 1600 px" aria-label="Preset name" autoFocus />
-          <button type="submit" className="btn btn-sm h-9" disabled={!name.trim()}>Save</button>
+          <input className="field h-9 min-w-0 flex-1" value={name} onChange={(e) => setName(e.target.value)} placeholder={w("ws.presetHint")} aria-label={w("ws.presetName")} autoFocus />
+          <button type="submit" className="btn btn-sm h-9" disabled={!name.trim()}>{w("ws.save")}</button>
         </form>
       )}
     </div>
@@ -69,10 +71,11 @@ export function Presets({ slug, o, apply }: { slug: string; o: Vals; apply: (v: 
 }
 
 export function HistoryButtons({ h }: { h: ReturnType<typeof useHistory> }) {
+  const w = useKitWords();
   return (
     <span className="flex items-center">
-      <button type="button" className="icon-btn h-9 w-9" aria-label="Undo (Ctrl+Z)" title="Undo (Ctrl+Z)" disabled={!h.canUndo} onClick={h.undo} data-kit-undo><Undo2 size={15} /></button>
-      <button type="button" className="icon-btn h-9 w-9" aria-label="Redo (Ctrl+Shift+Z)" title="Redo (Ctrl+Shift+Z)" disabled={!h.canRedo} onClick={h.redo} data-kit-redo><Redo2 size={15} /></button>
+      <button type="button" className="icon-btn h-9 w-9" aria-label={w("ws.undo")} title={w("ws.undo")} disabled={!h.canUndo} onClick={h.undo} data-kit-undo><Undo2 size={15} /></button>
+      <button type="button" className="icon-btn h-9 w-9" aria-label={w("ws.redo")} title={w("ws.redo")} disabled={!h.canRedo} onClick={h.redo} data-kit-redo><Redo2 size={15} /></button>
     </span>
   );
 }
@@ -102,17 +105,19 @@ export function useShortcuts({ run, stop, h, busy }: { run?: () => void; stop?: 
 }
 
 export function ShortcutHelp({ open, setOpen }: { open: boolean; setOpen: (v: boolean) => void }) {
-  return <button type="button" className="icon-btn h-9 w-9" aria-label="Keyboard shortcuts (?)" title="Keyboard shortcuts (?)" aria-expanded={open} onClick={() => setOpen(!open)}><Keyboard size={15} /></button>;
+  const w = useKitWords();
+  return <button type="button" className="icon-btn h-9 w-9" aria-label={w("ws.keys")} title={w("ws.keys")} aria-expanded={open} onClick={() => setOpen(!open)}><Keyboard size={15} /></button>;
 }
 
 export function ShortcutList() {
+  const w = useKitWords();
   return (
     <dl className="kw-keys" data-kit-shortcuts>
-      <dt><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd></dt><dd>Run</dd>
-      <dt><kbd>Esc</kbd></dt><dd>Stop a run (what&apos;s done is kept)</dd>
-      <dt><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Z</kbd></dt><dd>Undo a setting</dd>
-      <dt><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></dt><dd>Redo</dd>
-      <dt><kbd>?</kbd></dt><dd>Show or hide this list</dd>
+      <dt><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd></dt><dd>{w("ws.kRun")}</dd>
+      <dt><kbd>Esc</kbd></dt><dd>{w("ws.kStop")}</dd>
+      <dt><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Z</kbd></dt><dd>{w("ws.kUndo")}</dd>
+      <dt><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></dt><dd>{w("ws.kRedo")}</dd>
+      <dt><kbd>?</kbd></dt><dd>{w("ws.kHelp")}</dd>
     </dl>
   );
 }

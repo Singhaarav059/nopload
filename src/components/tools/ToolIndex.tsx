@@ -19,19 +19,25 @@ import { CATEGORIES, TOOLS, byRank, descKey, type CategoryId } from "@/lib/tools
 import { CATEGORY_COLOUR } from "@/lib/palette";
 import { textMatcher, kitMatcher } from "@/lib/kit/search";
 import type { KitMeta } from "@/lib/kit";
+import { kui, type KitStrings, type KitUiKey } from "@/lib/kit/i18n";
+import type { Locale } from "@/lib/i18n/locales";
 
-// Kit tools are written in English; their pages live under /en.
-const kitHref = (slug: string) => `/en/${slug}`;
 // tools a family shows before "All N tools", when nobody is searching
 const PREVIEW = 8;
 
+// `kit` and `families` come already in the page's language (lib/kit/i18n.ts), with `kitUi` its
+// "@page." wording and `kitAt` the language their pages are in (kitLang: /en in the static build).
 type Fam = { id: string; slug: string; name: string; blurb: string; colour: string; n: number };
-type Props = { kit: KitMeta[]; families: Fam[] };
+type Props = { kit: KitMeta[]; families: Fam[]; kitUi?: KitStrings; kitAt?: Locale };
 const famStyle = (colour: string) => ({ "--fam": colour }) as React.CSSProperties;
 const num = (i: number) => String(i + 1).padStart(2, "0");
 
-export function ToolIndex({ kit, families }: Props) {
-  const { t, href } = useI18n();
+export function ToolIndex({ kit, families, kitUi, kitAt = "en" }: Props) {
+  const { t, href, locale } = useI18n();
+  const w = (k: KitUiKey, v?: Record<string, string | number>) => kui(kitUi, k, v, locale);
+  // The kit's words are in this language once it has them; until then they're English.
+  const kitLang = kitUi && Object.keys(kitUi).length ? undefined : "en";
+  const kitHref = (slug: string) => `/${kitAt}/${slug}`;
   const [q, setQ] = useState("");
   const [lit, setLit] = useState("pdf");
   const input = useRef<HTMLInputElement>(null);
@@ -107,7 +113,7 @@ export function ToolIndex({ kit, families }: Props) {
         </label>
         <nav ref={pills} aria-label={t("nav.allTools")} className="dir-pills">
           {families.map((f) => (
-            <a key={f.id} href={`#family-${f.id}`} data-fam={f.id} aria-current={lit === f.id ? "true" : undefined} data-empty={needle && hitsOf(f.id) === 0 ? "" : undefined} style={famStyle(f.colour)} lang={f.id === "pdf" ? undefined : "en"}>
+            <a key={f.id} href={`#family-${f.id}`} data-fam={f.id} aria-current={lit === f.id ? "true" : undefined} data-empty={needle && hitsOf(f.id) === 0 ? "" : undefined} style={famStyle(f.colour)} lang={f.id === "pdf" ? undefined : kitLang}>
               <span aria-hidden className="dir-dot" />{f.id === "pdf" ? "PDF" : f.name}{needle && <span className="dir-pill-n">{hitsOf(f.id)}</span>}
             </a>
           ))}
@@ -141,25 +147,25 @@ export function ToolIndex({ kit, families }: Props) {
           </div>
         ))}
         {pdfExtras.length > 0 && (
-          <div className="fam-group" lang="en">
-            <h3 className="fam-group-title"><span aria-hidden className="dir-dot" />More PDF tools <span className="fam-group-blurb">{pdfExtrasAll.length}</span></h3>
-            <KitCards list={needle ? pdfExtras : pdfExtras.slice(0, PREVIEW)} />
-            {!needle && <a href={kitHref(pdfFam.slug)} className="fam-all-link">All {pdfExtrasAll.length} PDF extras <ArrowRight size={14} aria-hidden className="rtl:rotate-180" /></a>}
+          <div className="fam-group" lang={kitLang}>
+            <h3 className="fam-group-title"><span aria-hidden className="dir-dot" />{w("index.morePdf")} <span className="fam-group-blurb">{pdfExtrasAll.length}</span></h3>
+            <KitCards list={needle ? pdfExtras : pdfExtras.slice(0, PREVIEW)} href={kitHref} />
+            {!needle && <a href={kitHref(pdfFam.slug)} className="fam-all-link">{w("page.all", { n: pdfExtrasAll.length, family: "PDF" })} <ArrowRight size={14} aria-hidden className="rtl:rotate-180" /></a>}
           </div>
         )}
       </section>
 
       {/* every other family: a lead card beside its tools */}
       {others.map(({ f, total: n, n: hits, list }, i) => (
-        <section key={f.id} id={`family-${f.id}`} aria-labelledby={`family-${f.id}-title`} className="fam fam-kit" hidden={hits === 0} lang="en" style={famStyle(f.colour)}>
+        <section key={f.id} id={`family-${f.id}`} aria-labelledby={`family-${f.id}-title`} className="fam fam-kit" hidden={hits === 0} lang={kitLang} style={famStyle(f.colour)}>
           <div className="fam-lead">
             <Glyph of={{ family: f.id }} size={0} live className="fam-lead-plate" />
-            <FamHead i={i + 1} hand={f.name.toLowerCase()} id={`family-${f.id}-title`} title={`${f.name} tools`} blurb={f.blurb} n={n} tools="Tools" />
+            <FamHead i={i + 1} hand={locale === "en" || kitLang ? f.name.toLowerCase() : f.name} id={`family-${f.id}-title`} title={w("page.famH1", { family: f.name })} blurb={f.blurb} n={n} tools={t("home.statTools")} />
           </div>
           <div className="min-w-0">
-            <KitCards list={list} />
+            <KitCards list={list} href={kitHref} />
             {!needle && n > list.length && (
-              <a href={kitHref(f.slug)} className="fam-all">All {n} {f.name.toLowerCase()} tools <ArrowRight size={15} aria-hidden className="rtl:rotate-180" /></a>
+              <a href={kitHref(f.slug)} className="fam-all">{w("page.all", { n, family: locale === "en" || kitLang ? f.name.toLowerCase() : f.name })} <ArrowRight size={15} aria-hidden className="rtl:rotate-180" /></a>
             )}
           </div>
         </section>
@@ -181,7 +187,7 @@ function FamHead({ i, hand, id, title, blurb, n, tools }: { i: number; hand: str
   );
 }
 
-function KitCards({ list }: { list: KitMeta[] }) {
+function KitCards({ list, href: kitHref }: { list: KitMeta[]; href: (slug: string) => string }) {
   return (
     <ul className="cards">
       {list.map((x) => (
