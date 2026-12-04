@@ -72,10 +72,13 @@ await suite(async ({ name, browser, test }) => {
     await dialog().getByRole("button", { name: t["ed.useSignature"] }).click();
   };
   // Presses Tab until `match` holds for the focused element.
+  // As a keyboard user does: Tab, and Enter on a skip link met on the way
+  // (past the header, past the sidebar's list of every tool).
   const tabTo = async (what, match, arg) => {
     for (let i = 0; i < 80; i++) {
       if (await page.evaluate(match, arg)) return;
-      await page.keyboard.press(TAB);
+      const skip = await page.evaluate(() => { const a = document.activeElement; return a?.tagName === "A" && (a.getAttribute("href") ?? "").startsWith("#") && /skip/i.test(a.textContent ?? ""); });
+      await page.keyboard.press(skip ? "Enter" : TAB);
     }
     throw new Error(`Tab never reached ${what}`);
   };

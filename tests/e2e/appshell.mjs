@@ -56,8 +56,12 @@ await suite(async ({ name, browser, test }) => {
           const lit = await nav.locator("[aria-current=page]").getAttribute("data-tab");
           if (lit !== "home") throw new Error(`lit tab: ${lit}`);
         } else {
-          await nav.waitFor();
-          const kind = await nav.evaluate((n) => n.dataset.side);
+          // The side navigation itself: the tab bar the page is built with is
+          // there too until the app starts (hidden by app.css, which a busy
+          // machine may not have applied yet when the page is first looked at).
+          const side = nav.and(page.locator("[data-side]"));
+          await side.waitFor();
+          const kind = await side.evaluate((n) => n.dataset.side);
           if (mobileOk && kind !== d.nav) throw new Error(`navigation is ${kind}`);
         }
         if (await page.locator("[data-site-footer]").isVisible()) throw new Error("footer shown");
@@ -180,7 +184,8 @@ await suite(async ({ name, browser, test }) => {
       await page.keyboard.press("Enter");
       await page.waitForURL(/\/en\/compress-pdf/);
       // Opened again, the tool just used is first under Recent.
-      await page.getByRole("button", { name: t["cmd.label"] }).first().click();
+      // The header's search field (a button named by its words, "Search tools").
+      await page.locator("button[data-command]").click();
       await bar.getByText(t["cmd.recent"]).waitFor();
       await bar.getByRole("combobox").fill("join files");
       if (!(await bar.getByRole("option").first().textContent()).includes(t["tool.merge.name"])) throw new Error("join files isn't Merge");

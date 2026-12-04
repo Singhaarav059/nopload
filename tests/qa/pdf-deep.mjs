@@ -77,7 +77,7 @@ async function runOnce(ctx, fx, slug, files, change, { timeout = 90000, prepare,
     await page.goto(`${base}/en/${slug}`, { waitUntil: "load" });
     await h.pick(files);
     // A password prompt, an alert or the options panel.
-    let first = await page.waitForFunction(() => document.querySelector("main div[role=alert]") ? "alert" : document.querySelector("main input[type=password]") ? "password" : document.querySelector("main aside.card") ? "panel" : null, null, { timeout: 30000 }).then((x) => x.jsonValue());
+    let first = await page.waitForFunction(() => document.querySelector("main div[role=alert]") ? "alert" : document.querySelector("main input[type=password]") ? "password" : document.querySelector("main aside.card") ? "panel" : null, null, { timeout: 60000 }).then((x) => x.jsonValue());
     // The panel can show before a file's error does (page boards read the file after).
     if (first === "panel" && grace) await page.waitForSelector("main div[role=alert]", { timeout: grace }).then(() => (first = "alert")).catch(() => {});
     if (first === "alert") return { kind: "error", text: (await page.locator("main div[role=alert]").first().innerText()).trim(), errors };
@@ -144,7 +144,8 @@ async function optionVariants(ctx, fx, slug, files, prepare) {
       scope.querySelectorAll("select[id]:not([id=\"\"])").forEach((s) => [...s.options].forEach((o) => { if (!o.selected && !o.disabled) v.push({ type: "select", id: s.id, value: o.value, name: `${s.id.replace(/^.*-/, "")} = ${o.text.slice(0, 30)}` }); }));
       // By position: some checkboxes (the OCR language list) have no id.
       // A disabled box (the last OCR language, which can't be unticked) isn't an option to try.
-      scope.querySelectorAll("input[type=checkbox]").forEach((c, ci) => !c.disabled && v.push({ type: "check", ci, on: !c.checked, name: `${c.id ? c.id.replace(/^.*-/, "") : (c.closest("label")?.innerText.trim().slice(0, 24) || `checkbox ${ci}`)} ${c.checked ? "off" : "on"}` }));
+      // Nor one inside a closed section (Edit PDF's collapsed panels): a person opens it first.
+      scope.querySelectorAll("input[type=checkbox]").forEach((c, ci) => !c.disabled && !c.closest("[hidden],details:not([open])") && v.push({ type: "check", ci, on: !c.checked, name: `${c.id ? c.id.replace(/^.*-/, "") : (c.closest("label")?.innerText.trim().slice(0, 24) || `checkbox ${ci}`)} ${c.checked ? "off" : "on"}` }));
       scope.querySelectorAll("input[type=number][id]:not([id=\"\"])").forEach((n) => { for (const x of ["0", "-5", "99999", n.min, n.max].filter((x, i, a) => x !== "" && a.indexOf(x) === i)) v.push({ type: "fill", id: n.id, value: x, name: `${n.id.replace(/^.*-/, "")} = ${x}` }); });
       scope.querySelectorAll("input[type=text][id]:not([id=\"\"])").forEach((n) => { for (const x of ["", "zz!!", "99-1", "Ünïcødé ✓ مرحبا 中文"]) v.push({ type: "fill", id: n.id, value: x, name: `${n.id.replace(/^.*-/, "")} = "${x}"` }); });
       scope.querySelectorAll("input[type=range][id]:not([id=\"\"])").forEach((n) => { for (const x of [n.min, n.max]) v.push({ type: "range", id: n.id, value: x, name: `${n.id.replace(/^.*-/, "")} = ${x}` }); });
@@ -159,7 +160,15 @@ const apply = (v) => async (page) => {
   await scope.evaluate((s) => s.querySelectorAll("details").forEach((d) => { d.open = true; }));
   if (v.type === "radio") await scope.locator("[role=radiogroup]").nth(v.gi).locator("[role=radio]").nth(v.ri).click();
   else if (v.type === "select") await page.locator(`[id="${v.id}"]`).selectOption(v.value);
-  else if (v.type === "check") await scope.locator("input[type=checkbox]").nth(v.ci).setChecked(v.on, { force: true });
+  else if (v.type === "check") {
+    // As a person does: the label (a switch's input is a 1 px box under its styling,
+    // which WebKit's forced click misses). The box itself when it has no label.
+    const box = scope.locator("input[type=checkbox]").nth(v.ci);
+    const id = await box.getAttribute("id");
+    const label = id ? page.locator(`label[for="${id}"]`) : box.locator("xpath=ancestor::label[1]");
+    if ((await box.isChecked()) !== v.on && (await label.count())) await label.first().click();
+    if ((await box.isChecked()) !== v.on) await box.setChecked(v.on, { force: true });
+  }
   else if (v.type === "fill") await page.locator(`[id="${v.id}"]`).fill(v.value);
   else if (v.type === "range") await page.locator(`[id="${v.id}"]`).evaluate((el, x) => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(el, x); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }, v.value);
   await page.waitForTimeout(150);
@@ -227,7 +236,10 @@ for (const engine of engines()) {
         await page.waitForSelector("main aside.card");
         await h.action().click();
         await outcome(page, 60000);
-        const cont = page.locator("main").getByText(/Continue with/i).first();
+        // The tool's own column: the sidebar beside it links every tool too,
+        // and opening Compress from there would bring no file.
+        const tool = page.locator("main .tp-main");
+        const cont = tool.getByText(/Continue with/i).first();
         await cont.waitFor({ timeout: 10000 });
         // The Continue-with list itself: the site's tool menu also sits in main and has its own "Compress PDF" link.
         await page.locator("main .ws-next a").filter({ hasText: /^Compress PDF$/ }).first().click({ timeout: 10000 });

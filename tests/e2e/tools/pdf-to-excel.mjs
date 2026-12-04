@@ -32,7 +32,9 @@ const spec = {
         const line = h.page.locator("[data-statement]");
         must((await line.getAttribute("data-statement")) === "ok", `result: ${await line.innerText().catch(() => "none")}`);
         const said = await line.innerText();
-        must(/10,000\.00/.test(said) && /52,121\.40/.test(said) && /21,560\.50/.test(said) && /40,560\.90/.test(said), said);
+        // Amounts as the language writes them (10,000.00, 10.000,00, ١٠٬٠٠٠٫٠٠): compared by their digits.
+        const digits = said.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/(?<=\d)[^\d\s](?=\d)/g, "");
+        must(["1000000", "5212140", "2156050", "4056090"].every((n) => digits.includes(n)), said);
         // Before download: the Transactions sheet's first rows, the checked balances marked, none failed.
         const preview = h.page.locator("[data-table-preview]");
         const cap = await preview.locator("figcaption").innerText();

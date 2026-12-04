@@ -10,6 +10,14 @@ type MB = typeof import("mediabunny");
 let mb: Promise<MB> | null = null;
 export const lib = () => (mb ??= import("mediabunny"));
 
+// The sound is written with our own AAC encoder (WebAssembly), as the audio tools
+// do (audioenc.ts): Safari's own one ends a re-encoded track with a packet dated
+// before the one ahead of it, which the MP4 writer refuses ("Timestamps cannot be
+// smaller than the largest timestamp of the previous GOP"), so every video tool
+// that re-encoded the sound failed there.
+let ownAac: Promise<void> | null = null;
+const registerOwnAac = () => (ownAac ??= import("@mediabunny/aac-encoder").then((x) => x.registerAacEncoder()));
+
 export type VCodec = "avc" | "hevc" | "vp9" | "av1" | "vp8";
 export type QualityLevel = "very-low" | "low" | "medium" | "high" | "very-high";
 export const VCODECS: Record<VCodec, { label: string; note: string }> = {
@@ -85,6 +93,7 @@ const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 // One file through the engine. Throws with a plain reason when the browser can't.
 export async function convert(file: Blob, o: VOpts, progress: (p: number) => void = () => {}, signal?: AbortSignal): Promise<{ blob: Blob; note: string }> {
   const m = await lib();
+  if (!o.audio?.discard) await registerOwnAac().catch(() => {});
   const input = new m.Input({ source: new m.BlobSource(file), formats: m.ALL_FORMATS });
   const output = new m.Output({ format: formatOf(m, o.format), target: new m.BufferTarget() });
   const codec = o.codec && o.codec !== "auto" ? o.codec : undefined;

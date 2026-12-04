@@ -335,11 +335,20 @@ const licOut = join(licRoot, "staging");
     if (/^(github:)?[\w.-]+\/[\w.-]+$/.test(repo)) return `https://github.com/${repo.replace(/^github:/, "")}`;
     return /^https:\/\//.test(p.homepage ?? "") ? p.homepage : `https://www.npmjs.com/package/${p.name}`;
   };
+  const ownLicences = (dir) => {
+    const top = readdirSync(dir, { withFileTypes: true });
+    const files = top.filter((f) => f.isFile() && /^(licen[cs]e|notice|copying)/i.test(f.name)).map((f) => f.name).sort();
+    const folder = top.find((f) => f.isDirectory() && /^licen[cs]es$/i.test(f.name));
+    const under = (d) => readdirSync(join(dir, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? under(`${d}/${e.name}`) : [`${d}/${e.name}`]));
+    const nested = folder ? under(folder.name).sort() : [];
+    return [...files, ...nested];
+  };
   const licence = (p) => (typeof p.license === "string" ? p.license : p.license?.type ?? p.licenses?.[0]?.type ?? "unknown");
   // A package's own licence files (and any extra ones), else the standard text.
   const text = (p, extra = []) => {
-    // Files only: some packages keep a folder of licences (read as its own files elsewhere).
-    const own = readdirSync(p.dir, { withFileTypes: true }).filter((f) => f.isFile() && /^(licen[cs]e|notice|copying)/i.test(f.name)).map((f) => f.name).sort();
+    // Its licence files, and those in a licenses/ folder: @mediabunny's encoders keep the
+    // licences of the code compiled into them there (FFmpeg's LGPL, LAME, libFLAC).
+    const own = ownLicences(p.dir);
     const body = joined([...own, ...extra].map((f) => [f, readFileSync(join(p.dir, f), "utf8").trim()]));
     if (body) return body;
     if (licence(p) === "unknown") return `The package names no licence in its package.json and includes no licence file. See ${source(p)}.`;

@@ -52,7 +52,15 @@ async function decodeImage(blob: Blob) {
 async function decodeAudio(blob: Blob) {
   const Ctx = window.OfflineAudioContext || (window as unknown as { webkitOfflineAudioContext: typeof OfflineAudioContext }).webkitOfflineAudioContext;
   const ctx = new Ctx(1, 44100, 44100);
-  const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+  const bytes = await blob.arrayBuffer();
+  // Chromium can't decode AIFF at all, so an AIFF's header is read instead (its COMM chunk).
+  const v = new DataView(bytes), tag = (o: number) => String.fromCharCode(...new Uint8Array(bytes, o, 4));
+  if (bytes.byteLength >= 54 && tag(0) === "FORM" && tag(8) === "AIFF" && tag(12) === "COMM") {
+    const ch = v.getUint16(20), frames = v.getUint32(22), rate = v.getUint32(30) / 2 ** (31 - (v.getUint16(28) - 16383));
+    if (!ch || !rate || tag(38) !== "SSND" || v.getUint32(42) - 8 !== frames * ch * (v.getUint16(26) / 8)) throw new Error("bad AIFF header");
+    return { duration: +(frames / rate).toFixed(3), channels: ch, rate };
+  }
+  const buf = await ctx.decodeAudioData(bytes);
   return { duration: +buf.duration.toFixed(3), channels: buf.numberOfChannels, rate: buf.sampleRate };
 }
 
@@ -221,7 +229,7 @@ async function run(slug: string, spec: Spec) {
     out = await runKitTool(tool, { text: spec.text ?? "", text2: spec.text2 ?? "", files, o: { ...defaults, ...(spec.o ?? {}) }, progress: () => { progressCalls++; } });
   } catch (e) {
     // KitWorkspace shows a thrown error's message as the result.
-    return { status: "threw", ms: Math.round(performance.now() - t0), error: String((e as Error)?.message ?? e).slice(0, 300) };
+    return { status: "threw", ms: Math.round(performance.now() - t0), error: String((e as Error)?.message ?? e).slice(0, 300), stack: String((e as Error)?.stack ?? "").slice(0, 800) };
   }
   const ms = Math.round(performance.now() - t0);
   const d = await describe(out, flags, !!spec.full);

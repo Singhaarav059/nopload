@@ -5,6 +5,7 @@ import { must } from "./lib.mjs";
 
 const spec = {
   slug: "chat-with-pdf",
+  serverAI: true,
   files: ["report.pdf"],
   variants: {
     "server AI": {

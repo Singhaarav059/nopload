@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getDictionary, type Dict, type DictKey } from "./dictionary";
 import { hasLocale } from "./locales";
-import { pageMetadata } from "../seo";
+import { pageMetadata, searchText } from "../seo";
 
 // generateMetadata for simple pages whose title is one dictionary key. Given
 // a page (its path after /{lang} and a description key), it also sets the
@@ -13,7 +13,7 @@ export function titleFrom(key: DictKey, page?: { path: string; description: Dict
     const t = await getDictionary(lang);
     if (!page) return { title: t[key] };
     const description = t[page.description];
-    return { title: t[key], description, ...pageMetadata({ lang, path: page.path, title: t[key], description }) };
+    return { ...searchText(t[key], description), ...pageMetadata({ lang, path: page.path, title: t[key], description }) };
   };
 }
 

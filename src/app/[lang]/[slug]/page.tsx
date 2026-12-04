@@ -7,17 +7,18 @@ import { ToolIcon } from "@/components/ToolIcon";
 import { toolText } from "@/components/ToolContent";
 import { getDictionary, format, type Dict, type DictKey } from "@/lib/i18n/dictionary";
 import { hasLocale, LOCALE_CODES, type Locale } from "@/lib/i18n/locales";
-import { CATEGORIES, LIMITS, TOOLS, descKey, toolById, toolBySlug, type Tool } from "@/lib/tools";
+import { CATEGORIES, LIMITS, TOOLS, descKey, toolById, type Tool } from "@/lib/tools";
 import { LEGAL, LEGAL_UPDATED } from "@/lib/legal";
 import { BRAND, OPERATOR } from "@/lib/brand";
 import { readLicenses, LICENSES_URL } from "@/lib/licenses";
 import { REPO_URL, STATIC } from "@/lib/mode";
-import { INFO, OG_SIZE, pageMetadata, pageUrl, type Info } from "@/lib/seo";
-import { englishSlug, localSlug, movedTo } from "@/lib/i18n/slugs";
-import { INTENTS, intentBySlug, type Intent } from "@/lib/intents";
-import { LANDINGS, landingBySlug } from "@/lib/landings";
+import { pageOf } from "@/lib/pages";
+import { INFO, OG_SIZE, pageMetadata, pageUrl, searchText, type Info } from "@/lib/seo";
+import { localSlug, movedTo } from "@/lib/i18n/slugs";
+import { INTENTS, type Intent } from "@/lib/intents";
+import { LANDINGS } from "@/lib/landings";
 import { LandingPage, landingText } from "@/components/LandingPage";
-import { KIT, FAMILIES, kitBySlug, familyBySlug, kitOf } from "@/lib/kit";
+import { KIT, FAMILIES, kitOf } from "@/lib/kit";
 import { KitToolPage, FamilyPage, kitLang } from "@/components/kit/KitPages";
 import { kitStrings, kui, localizeFamily, localizeMeta } from "@/lib/kit/i18n";
 import { ToolPageView } from "@/components/tools/ToolPageView";
@@ -35,14 +36,13 @@ export function generateStaticParams() {
   return [...LOCALE_CODES.flatMap((lang) => slugs.map((slug) => ({ lang, slug: localSlug(slug, lang) }))), ...kit];
 }
 
-// What /{lang}/{slug} shows, by the page's English slug.
-function pageOf(lang: Locale, slug: string) {
-  const en = englishSlug(slug, lang);
-  if (!en) return {};
-  return {
-    en, tool: toolBySlug(en), intent: intentBySlug(en), landing: landingBySlug(en), info: (INFO as readonly string[]).includes(en) ? (en as Info) : undefined,
-    kit: kitBySlug(en), family: familyBySlug(en),
-  };
+// A kit tool's search snippet: its line and the promise (`full`, in the
+// page's language), within the 160 characters search results show. A long
+// line goes without the promise, and one still too long is cut at a word.
+function kitSnippet(full: string, desc: string) {
+  if (full.length <= 160) return full;
+  if (desc.length < 160) return `${desc}.`;
+  return `${desc.slice(0, 159).replace(/[\s,;:.]+\S*$/, "")}…`;
 }
 
 function infoTitle(slug: Info, t: Dict) {
@@ -72,32 +72,32 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/[slug]">):
     const k = kit && localizeMeta(kit, meta), f = family && localizeFamily(family, meta);
     const title = k ? kui(meta, "page.title", { name: k.name }, here) : kui(meta, "page.famTitle", { family: f!.name }, here);
     // A family's blurb alone is too short for a search snippet; the count and the promise fill it out.
-    const description = k ? kui(meta, "page.desc", { desc: k.desc }, here) : kui(meta, "page.famDesc", { blurb: f!.blurb, n: kitOf(f!.id).length }, here);
+    const description = k ? kitSnippet(kui(meta, "page.desc", { desc: k.desc }, here), k.desc) : kui(meta, "page.famDesc", { blurb: f!.blurb, n: kitOf(f!.id).length }, here);
     // The server build has the kit in every language; the static one only under /en.
     if (!STATIC) return { title, description, ...pageMetadata({ lang, path: `/${en}`, title, description }) };
     const images = [{ url: "/og/home.png", ...OG_SIZE }];
-    return { title, description, alternates: { canonical: `/en/${en}` }, openGraph: { title, description, url: `/en/${en}`, images }, twitter: { card: "summary_large_image", title, description, images } };
+    return { ...searchText(title, description), alternates: { canonical: `/en/${en}` }, openGraph: { title, description, url: `/en/${en}`, images }, twitter: { card: "summary_large_image", title, description, images } };
   }
   if (tool) {
     // Tools without their own search title and description use their name and summary.
     const title = toolText(t, tool, "title") || t[`tool.${tool.id}.name` as DictKey];
     const description = toolText(t, tool, "meta") || t[descKey(tool) as DictKey];
-    return { title, description, ...pageMetadata({ lang, path: `/${en}`, title, description, image: tool.slug }) };
+    return { ...searchText(title, description), ...pageMetadata({ lang, path: `/${en}`, title, description, image: tool.slug }) };
   }
   if (intent) {
     const title = intent.title[lang];
     const description = intentDescription(intent, t);
-    return { title, description, ...pageMetadata({ lang, path: `/${en}`, title, description }) };
+    return { ...searchText(title, description), ...pageMetadata({ lang, path: `/${en}`, title, description }) };
   }
   if (landing) {
     const title = landingText(t, landing, "title");
     const description = landingText(t, landing, "meta");
-    return { title, description, ...pageMetadata({ lang, path: `/${en}`, title, description, image: toolById(landing.tool).slug }) };
+    return { ...searchText(title, description), ...pageMetadata({ lang, path: `/${en}`, title, description, image: toolById(landing.tool).slug }) };
   }
   if (info) {
     const title = infoTitle(info, t);
     const description = infoDescription(info, t);
-    return { title, description, ...pageMetadata({ lang, path: `/${en}`, title, description }) };
+    return { ...searchText(title, description), ...pageMetadata({ lang, path: `/${en}`, title, description }) };
   }
   return {};
 }

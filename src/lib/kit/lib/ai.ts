@@ -28,7 +28,7 @@ function inWorker<T extends Uint8Array | Uint8ClampedArray>(msg: Record<string, 
       if (data.out) job?.resolve(data.out);
       else job?.reject(new Error(data.error ?? "The AI model failed."));
     };
-    r.worker.onerror = (e) => stopWorker(r, new Error(`The AI worker failed: ${e.message}`));
+    r.worker.onerror = (e) => stopWorker(r, new Error(e.message ? `The AI worker failed: ${e.message}` : "The AI worker couldn't start. Reload the page and try again."));
     remote = r;
   }
   const r = remote;

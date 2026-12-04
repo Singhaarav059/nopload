@@ -54,14 +54,23 @@ const results = [];
 const state = {}; // files one spec leaves for a later one (protect → unlock)
 
 for (const lang of langs) {
-  const ctx = await browser.newContext({ acceptDownloads: true, locale: lang, viewport: { width: 1440, height: 900 } });
   let foreign = [];
-  await ctx.route((u) => u.origin !== new URL(base).origin && !/^(blob|data):$/.test(u.protocol), (r) => {
-    foreign.push(new URL(r.request().url()).host);
-    return r.abort();
-  });
-  // The AI tools' server AI, stood in for (the static build has none).
-  await aiStandIn(ctx);
+  const context = async (serviceWorkers) => {
+    const c = await browser.newContext({ acceptDownloads: true, locale: lang, viewport: { width: 1440, height: 900 }, serviceWorkers });
+    await c.route((u) => u.origin !== new URL(base).origin && !/^(blob|data):$/.test(u.protocol), (r) => {
+      foreign.push(new URL(r.request().url()).host);
+      return r.abort();
+    });
+    // The AI tools' server AI, stood in for (the static build has none).
+    await aiStandIn(c);
+    return c;
+  };
+  const ctx = await context("allow");
+  // WebKit doesn't route a request that went through a service worker, even
+  // one the worker lets pass (sw.js leaves /api/ alone), so the stand-in
+  // never hears it: the specs that call the server AI (`serverAI`) get a
+  // context of their own without the worker there.
+  const noWorker = engine === "webkit" ? await context("block") : ctx;
   // A returning visitor: the service worker is installed before the tools run.
   {
     const p = await ctx.newPage();
@@ -80,7 +89,7 @@ for (const lang of langs) {
       const t0 = Date.now();
       const rec = { lang, slug, variant, ok: false, detail: "" };
       foreign = [];
-      const page = await ctx.newPage();
+      const page = await (spec.serverAI ? noWorker : ctx).newPage();
       const downloads = [];
       const errors = [];
       page.on("download", (d) => downloads.push(d));
@@ -146,6 +155,7 @@ for (const lang of langs) {
       await page.close();
     }
   }
+  if (noWorker !== ctx) await noWorker.close();
   await ctx.close();
 }
 await browser.close();

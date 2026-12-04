@@ -15,14 +15,16 @@ const SUITES = [
   // Fast node tests of the engines.
   ...["tables", "organize", "split", "protect", "pades", "layout", "rotated-text", "word", "word-structure", "docx-features", "ppt", "compress", "targetsize",
     "ocr", "redact", "redact-trust", "stamps", "office", "office-route", "pdfa", "pdfua", "seo", "content", "legal", "errors", "compare", "batch", "recipe",
-    "autofill", "structure", "impose", "preview", "summarize", "forms", "formsdetect", "textedit", "handoff", "html-site", "image-bytes", "scanner", "ean", "plural", "pageboard", "robust"]
+    "autofill", "structure", "impose", "preview", "summarize", "forms", "formsdetect", "textedit", "handoff", "html-site", "image-bytes", "scanner", "ean", "plural", "pageboard", "robust",
+    "gestures", "highlights", "sheets", "cleanscan", "auto-ocr", "storage", "editcontent", "narrate", "ai", "ai-cloud"]
     .map((s) => [`npm:test:${s}`, `npm run -s test:${s}`, 15]),
   ["npm:test:static", "npm run -s test:static", 10],
   // Browser suites against the static build.
   ["e2e.mjs", "node tests/e2e.mjs", 20],
   ...browsers.map((b) => [`tools/run.mjs ${b} en,ar,ja`, `node tests/e2e/tools/run.mjs --browser ${b} --lang ${b === "chromium" ? "en,ar,ja" : "en"}`, 60]),
   ...["csp", "workflows", "pades", "sign", "protect", "ocr-langs", "office-phone", "html", "offline", "sw", "share", "a11y", "compare", "forms", "autofill",
-    "preview", "listen", "textedit", "images", "intake", "errors", "isolation", "promise", "rotate", "pageboard", "scanner", "summarize", "kit"]
+    "preview", "listen", "textedit", "images", "intake", "errors", "isolation", "promise", "rotate", "pageboard", "scanner", "summarize", "kit",
+    "ai-cloud", "appshell", "smooth", "session", "dialogs", "phone-editor", "viewer", "edittools", "editcontent", "options"]
     .map((s) => [`e2e/${s}.mjs`, `node tests/e2e/${s}.mjs`, 20]),
   // Chromium only: CPU and memory come from the DevTools protocol.
   ["e2e/cancel.mjs", "node tests/e2e/cancel.mjs chromium", 20],

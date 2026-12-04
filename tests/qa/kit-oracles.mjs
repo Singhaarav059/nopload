@@ -233,6 +233,8 @@ export const ORACLES = {
   // ---- media
   "reverse-audio": [{ spec: { files: ["tone.wav"] }, expect: aud((a) => Math.abs(a.duration - 2) < 0.1, "2 s") }],
   "stereo-to-mono": [{ spec: { files: ["tone.wav"] }, expect: aud((a) => a.channels === 1, "mono") }],
+  // tone.wav starts with 0.3 s of digital silence, where the AAC encoder used to stall for good.
+  "change-audio-volume": [{ name: "M4A from a sound that starts in silence", spec: { files: ["tone.wav"], o: { afmt: "m4a", mode: "gain", db: -6 } }, expect: aud((a) => Math.abs(a.duration - 2) < 0.1, "≈2 s M4A") }],
   "audio-trimmer": [{ spec: { files: ["tone.wav"] }, expect: aud((a) => a.duration > 0 && a.duration <= 2.05, "≤ 2 s") }],
   "remove-silence": [{ name: "0.3 s leading silence goes", spec: { files: ["tone.wav"] }, expect: aud((a) => a.duration < 2 && a.duration > 1.5, "shorter than 2 s") }],
   "video-info": [{ spec: { files: ["clip.mp4"] }, expect: has(/320\s?[×x]\s?240/, /\b3(\.0+)?\s?s|0:03/) }],

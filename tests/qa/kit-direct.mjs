@@ -104,6 +104,9 @@ function variants(t) {
     if (/csv/.test(a)) v.push({ name: "format tsv", kind: "format", spec: { ...dflt, files: ["data.tsv"] } });
   }
   for (const [i, oc] of (ORACLES[t.slug] ?? []).entries()) v.push({ name: `oracle ${i + 1}${oc.name ? ": " + oc.name : ""}`, kind: "oracle", oracle: oc, spec: { ...dflt, ...oc.spec, full: true } });
+  // Slow by design: oxipng's level 6 (and anything above, which is held to 6) takes
+  // about 30 s on a 1080p PNG; "every size" makes 48 pictures from each input.
+  for (const x of v) if (/^(e_level=(6|1e9)|every=true)$/.test(x.name)) x.perf = true;
   return v;
 }
 
@@ -199,6 +202,8 @@ async function main() {
         else if (rec.foreign) rec.verdict = "fail";
         else if (v.kind === "oracle") rec.verdict = rec.oracle === "pass" ? "pass" : "fail";
         else if (v.kind === "default" && engine === "webkit" && NO_RECORDER.test(r.error ?? "")) rec.verdict = "skip";
+        // The image AI runs in a module worker the esbuild bundle here doesn't emit; kit-ui runs it on the real site.
+        else if (v.kind === "default" && /^ai-(image-upscaler|background-remover)$/.test(t.slug) && /AI worker couldn't start/.test(r.error ?? "")) rec.verdict = "skip";
         else if (v.kind === "default") rec.verdict = r.status === "ok" && !r.flags?.length ? "pass" : r.status === "ok" ? "warn" : t.slug === "decrypt-file" ? "skip" : NEEDS_INPUT.test(t.slug) && !RAW.test(r.error ?? "") ? "pass-handled" : "fail";
         else if (r.status === "threw" || r.status === "error") rec.verdict = RAW.test(r.error ?? "") ? "warn-raw" : "pass-handled";
         else rec.verdict = r.flags?.length ? "warn" : "pass";

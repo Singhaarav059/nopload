@@ -75,14 +75,23 @@ export async function encodeAudio(buf: AudioBuffer, fmt: AudioFormatId, o: Audio
   });
   output.addAudioTrack(source);
   if (o.tags && fmt !== "wav") output.setMetadataTags(await tagsFor(o.tags));
+  // An encoder that stops answering ends in a message, not a page that works forever.
+  const stalled = <T>(p: Promise<T>) => new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => { void output.cancel().catch(() => {}); reject(new Error(`The ${AUDIO_FORMATS[fmt].label} encoder stopped responding on this recording. Try another format, such as MP3.`)); }, STALL_MS);
+    p.then(resolve, reject).finally(() => clearTimeout(t));
+  });
   await output.start();
   // In slices, so a long file shows progress and the page stays responsive.
   const step = Math.max(1, Math.round(buf.sampleRate * 10));
+  // The AAC encoder (FFmpeg's, in WebAssembly) can stall for good where a sound
+  // starts out of digital silence; a noise floor at −120 dBFS, below what 16 bits
+  // can even hold, keeps it going and can't be heard.
+  const floor = codec === "aac" ? 1e-6 : 0;
   for (let at = 0; at < buf.length; at += step) {
-    await source.add(slice(buf, at, Math.min(buf.length, at + step)));
+    await stalled(source.add(slice(buf, at, Math.min(buf.length, at + step), floor)));
     progress?.(Math.min(1, (at + step) / buf.length));
   }
-  await output.finalize();
+  await stalled(output.finalize());
   const data = (output.target as InstanceType<MB["BufferTarget"]>).buffer!;
   return new Blob([data], { type: AUDIO_FORMATS[fmt].mime });
 }
@@ -96,9 +105,17 @@ async function tagsFor(t: AudioTags) {
   };
 }
 
-function slice(buf: AudioBuffer, from: number, to: number) {
+// Long enough for a 10-second slice on a slow phone; an encoder that takes longer has stopped.
+const STALL_MS = 60_000;
+
+// Samples from..to; with `floor`, plus noise that small (the same each time, so a result is repeatable).
+function slice(buf: AudioBuffer, from: number, to: number, floor = 0) {
   const out = new AudioBuffer({ length: Math.max(1, to - from), numberOfChannels: buf.numberOfChannels, sampleRate: buf.sampleRate });
-  for (let c = 0; c < buf.numberOfChannels; c++) out.copyToChannel(buf.getChannelData(c).subarray(from, to), c);
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const d = buf.getChannelData(c).slice(from, to);
+    if (floor) { let x = (from * 2654435761 + c * 40503) >>> 0; for (let i = 0; i < d.length; i++) { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; d[i] += (x / 4294967296 - 0.5) * floor; } }
+    out.copyToChannel(d, c);
+  }
   return out;
 }
 

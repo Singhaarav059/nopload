@@ -4,7 +4,7 @@
 // the contact page, 404s and first-load performance.
 //
 //   node tests/qa/site.mjs [--browsers chromium,webkit] [--only <regex>]
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import { arg, base, engines, ensureServer, launch, recorder, must, root } from "./lib/common.mjs";
@@ -15,7 +15,8 @@ import { dict } from "../e2e/kit.mjs";
 
 const only = arg("only") ? new RegExp(arg("only")) : null;
 const server = await ensureServer();
-const R = recorder("site");
+// Against the server build (BASE_URL=http://localhost:3300) the results are kept apart.
+const R = recorder(process.env.BASE_URL && !/:3202\b/.test(process.env.BASE_URL) ? "site-server" : "site");
 const LANGS = readdirSync(join(root, "src/lib/i18n/dict")).map((f) => f.replace(/\.ts$/, ""));
 const RTL = ["ar", "fa", "ur"];
 const axeSrc = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
@@ -40,6 +41,17 @@ async function axe(page, tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]) {
     // Scroll-driven reveal animations leave text half-faded until it has been on screen.
     for (let y = 0; y < document.body.scrollHeight; y += 600) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); }
     window.scrollTo(0, 0);
+    // Entrance animations (the install banner fades in after 0.9 s) run to
+    // their end first: contrast is measured as it rests, not half-faded.
+    // The banner itself mounts a frame after hydration, so its fade can start
+    // after a first look: check again until nothing finite is left running.
+    const until = Date.now() + 4000;
+    while (Date.now() < until) {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const running = document.getAnimations().filter((a) => a.playState !== "finished" && a.effect?.getComputedTiming?.().endTime !== Infinity);
+      if (!running.length) break;
+      await Promise.race([Promise.all(running.map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, until - Date.now()))]);
+    }
     // The contrast checker's preview shows the colours being checked, failing ones included, on purpose.
     const r = await window.axe.run({ exclude: [[".checker"]] }, { runOnly: { type: "tag", values: tags }, resultTypes: ["violations"] });
     return r.violations.map((v) => ({ id: v.id, impact: v.impact, n: v.nodes.length, sample: v.nodes[0]?.target?.join(" ") }));
@@ -115,7 +127,8 @@ for (const engine of engines()) {
         if (o.scroll > o.client + 1) throw new Error(`${width}px: page scrolls sideways (${o.scroll} > ${o.client}): ${o.offenders.join(", ")}`);
       }
       const chip = await page.locator("[data-privacy-chip]").first().innerText().catch(() => "");
-      if (!/\d/.test(chip) || /[A-Za-z]{4}/.test(chip) && !["en", "ca", "de", "es", "fr", "id", "it", "ms", "nl", "pl", "pt", "sv", "sw", "tr", "vi"].includes(lang)) notes.push(`privacy chip "${chip}"`);
+      // "byte" is written in Latin letters in several languages (Greek among them).
+      if (!/\d/.test(chip) || /[A-Za-z]{4}/.test(chip.replace(/\bbytes?\b/gi, "")) && !["en", "ca", "de", "es", "fr", "id", "it", "ms", "nl", "pl", "pt", "sv", "sw", "tr", "vi"].includes(lang)) notes.push(`privacy chip "${chip}"`);
       return notes.length ? { ok: "warn", detail: `${href}; ${notes.join("; ")}` } : `${href} ok, ${attrs.dir}`;
     });
   }
@@ -151,25 +164,45 @@ for (const engine of engines()) {
     });
   }
 
+  // Light unless dark, or the device's setting, was chosen (src/lib/theme.ts,
+  // since the redesign): "dark" turns a page dark, "system" follows the device,
+  // and nothing chosen stays light whatever the device says.
   await t("dark mode: page and cards turn dark", async (page) => {
+    const look = () => page.evaluate(() => { const lum = (s) => { const m = s.match(/\d+(\.\d+)?/g)?.map(Number) ?? [255, 255, 255]; return (m[0] + m[1] + m[2]) / 3; }; return { body: lum(getComputedStyle(document.body).backgroundColor), text: lum(getComputedStyle(document.body).color), field: lum(getComputedStyle(document.querySelector("textarea")).backgroundColor) }; });
+    const open = async (theme) => {
+      await page.goto(base + "/en/json-formatter", { waitUntil: "load" });
+      await page.evaluate((v) => (v ? localStorage.setItem("theme", v) : localStorage.removeItem("theme")), theme);
+      await page.reload({ waitUntil: "load" });
+      await page.waitForSelector("[data-kit-tool] textarea");
+      return look();
+    };
     await page.emulateMedia({ colorScheme: "dark" });
-    await page.goto(base + "/en/json-formatter", { waitUntil: "load" });
-    await page.waitForSelector("[data-kit-tool] textarea");
-    const c = await page.evaluate(() => { const lum = (s) => { const m = s.match(/\d+(\.\d+)?/g)?.map(Number) ?? [255, 255, 255]; return (m[0] + m[1] + m[2]) / 3; }; return { body: lum(getComputedStyle(document.body).backgroundColor), text: lum(getComputedStyle(document.body).color), field: lum(getComputedStyle(document.querySelector("textarea")).backgroundColor) }; });
-    must(c.body < 80 && c.text > 150, `body bg ${c.body}, text ${c.text}`);
-    must(c.field < 90, `textarea background ${c.field} stays light`);
-    return JSON.stringify(c);
+    const dark = await open("dark");
+    must(dark.body < 80 && dark.text > 150, `dark: body bg ${dark.body}, text ${dark.text}`);
+    must(dark.field < 90, `dark: textarea background ${dark.field} stays light`);
+    const system = await open("system");
+    must(system.body < 80 && system.text > 150, `system on a dark device: body bg ${system.body}`);
+    const unset = await open(null);
+    must(unset.body > 200, `nothing chosen on a dark device: body bg ${unset.body} (light is the default)`);
+    await page.emulateMedia({ colorScheme: "light" });
+    const sysLight = await open("system");
+    must(sysLight.body > 200, `system on a light device: body bg ${sysLight.body}`);
+    await page.evaluate(() => localStorage.removeItem("theme"));
+    return `dark ${JSON.stringify(dark)}; system follows the device; default light`;
   });
 
+  // As a keyboard user does: Tab, and Enter on each skip link met (the page's,
+  // then the sidebar's, past its list of every tool in the family).
   await t("keyboard only: kit tool from skip link to result", async (page) => {
     await page.goto(base + "/en/base64", { waitUntil: "load" });
     await page.waitForTimeout(800);
     const seen = [];
     for (let i = 0; i < 40; i++) {
       await page.keyboard.press("Tab");
-      const f = await page.evaluate(() => { const a = document.activeElement; const cs = getComputedStyle(a); return { tag: a.tagName, label: (a.getAttribute("aria-label") || a.innerText || a.placeholder || "").trim().slice(0, 30), ring: cs.outlineStyle !== "none" || cs.boxShadow !== "none", inTool: !!a.closest("[data-kit-tool]") }; });
+      const f = await page.evaluate(() => { const a = document.activeElement; const cs = getComputedStyle(a); return { tag: a.tagName, label: (a.getAttribute("aria-label") || a.innerText || a.placeholder || "").trim().slice(0, 30), ring: cs.outlineStyle !== "none" || cs.boxShadow !== "none", inTool: !!a.closest("[data-kit-tool]"), skip: a.tagName === "A" && (a.getAttribute("href") ?? "").startsWith("#") && /skip/i.test(a.innerText) }; });
       seen.push(f);
       if (f.tag === "TEXTAREA" && f.inTool) break;
+      if (f.skip) await page.keyboard.press("Enter");
     }
     const first = seen[0];
     const reached = seen.find((f) => f.tag === "TEXTAREA" && f.inTool);
@@ -265,13 +298,15 @@ for (const engine of engines()) {
     await page.evaluate(() => navigator.serviceWorker?.ready);
     await page.waitForTimeout(3000);
     await page.goto(base + "/en/json-formatter", { waitUntil: "load" });
-    await page.waitForTimeout(1500);
+    // The warm-up (src/lib/offline.ts) marks the page once the tool's files are
+    // kept; going offline sooner left its own chunk unfetched (WebKit "Load failed").
+    await page.waitForFunction(() => document.documentElement.dataset.warmed, null, { timeout: 60000 }).catch(() => {});
     await ctx.setOffline(true);
     const res = {};
     for (const p of ["/en/json-formatter", "/en/merge-pdf", "/en/word-counter"]) {
       try {
         await page.goto(base + p, { waitUntil: "load", timeout: 15000 });
-        res[p] = (await page.locator("h1").first().innerText({ timeout: 5000 })).replace(/\s+/g, " ").slice(0, 30);
+        res[p] = (await page.locator("h1").first().innerText({ timeout: 5000 })).replace(/\s+/g, " ").slice(0, 30) + (new URL(page.url()).pathname !== p ? ` (at ${new URL(page.url()).pathname})` : "");
       } catch (e) { res[p] = "FAILED " + e.message.split("\n")[0].slice(0, 60); }
     }
     // A tool still works offline.
@@ -284,8 +319,8 @@ for (const engine of engines()) {
     }
     await ctx.setOffline(false);
     const failed = Object.entries(res).filter(([, v]) => /FAILED/.test(v));
-    const home = Object.entries(res).filter(([, v]) => /^Every PDF tool/.test(v)).map(([p]) => p);
-    if (!failed.length && home.length) return { ok: "warn", detail: `${JSON.stringify(res)}; ${works}; unvisited ${home.join(", ")} show the home page offline (by design: network-first with home fallback)` };
+    const home = Object.entries(res).filter(([, v]) => / \(at \/en\)$/.test(v)).map(([p]) => p);
+    if (!failed.length && home.length) return { ok: true, detail: `${JSON.stringify(res)}; ${works}; unvisited ${home.join(", ")} go to the home page offline (by design: a page is kept once visited; one never opened redirects home)` };
     if (failed.length === 3) return { ok: false, detail: JSON.stringify(res) };
     return { ok: failed.length ? "warn" : true, detail: `${JSON.stringify(res)}; ${works}` };
   });
@@ -336,6 +371,8 @@ for (const engine of engines()) {
     const notes = [];
     for (const l of ["en", "de", "ar", "ja"]) {
       const r = await page.goto(`${base}/${l}/no-such-tool-xyz`, { waitUntil: "load" });
+      // The server build's 404 is Next's not-found shell: the page sets its language as it starts.
+      await page.waitForFunction(() => document.documentElement.lang, null, { timeout: 5000 }).catch(() => {});
       const lang = await page.evaluate(() => document.documentElement.lang);
       const robots = await page.evaluate(() => document.querySelector("meta[name=robots]")?.content ?? "");
       if (r.status() !== 404) notes.push(`${l}: status ${r.status()}`);

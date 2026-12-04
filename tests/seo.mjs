@@ -235,6 +235,19 @@ await test("every page: canonical is itself, translations of the same page", () 
   ok(!bad.length, `${bad.length} problems, e.g. ${bad.slice(0, 3).join("; ")}`);
 });
 
+await test("every page's title and description fit search results (70 and 160 characters)", () => {
+  const text = (s) => s.replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  const len = (s) => Array.from(text(s)).length;
+  const bad = [];
+  for (const file of indexable) {
+    const title = read(file).match(/<title>([^<]*)<\/title>/)?.[1] ?? "";
+    // A long title goes without " · AllKit"; one too long on its own is the translation's.
+    if (/ · AllKit$/.test(title) && len(title) > 70) bad.push(`${file} title ${len(title)}`);
+    for (const d of head(file).meta("description")) if (len(d) > 160) bad.push(`${file} description ${len(d)}`);
+  }
+  ok(!bad.length, `${bad.length} problems, e.g. ${bad.slice(0, 3).join("; ")}`);
+});
+
 await test("/ is the indexable x-default home, error and /{lang}/open pages are noindex", () => {
   ok(!head("index.html").meta("robots").some((r) => /noindex/.test(r)), "/ is noindex");
   eq(head("index.html").alternates.length, LANGS + 1, "alternates on /");

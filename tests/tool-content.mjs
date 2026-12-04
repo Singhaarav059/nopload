@@ -8,7 +8,7 @@
 //
 // The visible text is what Chrome's innerText gives for the static HTML with
 // its scripts removed and every request blocked: the server-rendered page.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pw from "playwright-core";
@@ -51,13 +51,25 @@ for (const lang of LANGS) {
   for (const slug of tools) {
     const page = html(lang, slug).replace(/<script\b[\s\S]*?<\/script>/g, "").replace(/<noscript\b[\s\S]*?<\/noscript>/g, "");
     await tab.setContent(page, { waitUntil: "domcontentloaded" });
-    visible[`${lang}/${slug}`] = await tab.evaluate(() => document.body.innerText);
+    // Without the sidebar listing every tool (the redesign's navigation, the same
+    // on each page): it isn't the page's own words, for the count or the overlap.
+    visible[`${lang}/${slug}`] = await tab.evaluate(() => { document.querySelectorAll("aside.tp-side").forEach((a) => a.remove()); return document.body.innerText; });
   }
 }
 await browser.close();
 const words = (text) => text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
 
 await test(`${tools.length} tools found`, () => ok(tools.length >= 31, `${tools.length} tools in src/lib/tools.ts`));
+
+// A kit tool (src/lib/kit) at a tool's slug would take its page over: the
+// kit is looked up first, and is English only (the kit's own PDF Viewer once
+// hid the main one at /pdf-viewer in every language).
+await test("no kit tool has a tool's slug", () => {
+  const kitDir = join(root, "src/lib/kit");
+  const kit = new Set(readdirSync(kitDir).filter((f) => f.endsWith(".ts")).flatMap((f) => [...readFileSync(join(kitDir, f), "utf8").matchAll(/\bslug: "([a-z0-9-]+)"/g)].map((m) => m[1])));
+  const taken = tools.filter((s) => kit.has(s));
+  ok(!taken.length, `kit tools at tool slugs: ${taken.join(", ")}`);
+});
 
 await test("every English tool page shows at least 350 words", () => {
   const counts = tools.map((s) => [s, words(visible[`en/${s}`]).length]);

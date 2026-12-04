@@ -3,9 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, Check, ShieldCheck } from "lucide-react";
 import { ToolIndex } from "@/components/tools/ToolIndex";
-import { KIT, FAMILIES, kitMeta } from "@/lib/kit";
+import { KIT, FAMILIES, kitMeta, kitBySlug } from "@/lib/kit";
 import { kitStrings, localizeFamily, localizeMeta, uiStrings } from "@/lib/kit/i18n";
 import { kitLang } from "@/components/kit/KitPages";
+import { SUGGEST, suggestionsFor, type Kind } from "@/components/kit/handoff";
 import { format } from "@/lib/i18n/dictionary";
 import { HeroDrop } from "@/components/HeroDrop";
 import { HomeBoard } from "@/components/HomeBoard";
@@ -20,6 +21,13 @@ import { CATEGORY_COLOUR, FAMILY_COLOUR } from "@/lib/palette";
 import { STATIC } from "@/lib/mode";
 import { BRAND } from "@/lib/brand";
 import { pageMetadata, pageUrl } from "@/lib/seo";
+
+// The kit tools the desk can offer for a dropped file (src/components/kit/handoff.ts):
+// only these, not the whole kit, go to the page.
+const kitPicks = [...new Set((Object.keys(SUGGEST) as Kind[]).flatMap(suggestionsFor))].flatMap((slug) => {
+  const k = kitBySlug(slug);
+  return k ? [{ slug, name: k.name, desc: k.desc, family: k.family }] : [];
+});
 
 export async function generateMetadata({ params }: PageProps<"/[lang]">): Promise<Metadata> {
   const { lang } = await params;
@@ -79,7 +87,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           <span data-web-only aria-hidden className="hand hero-note">{t["home.noteDrop"]}<Arrow className="hero-note-arrow" /></span>
         </div>
         <div data-web-only className="contents">
-          <HeroDrop total={total} />
+          <HeroDrop total={total} kit={kitPicks} />
         </div>
         <Burst className="hero-burst" />
       </section>

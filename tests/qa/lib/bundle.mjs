@@ -25,17 +25,23 @@ export async function moduleForNode(rel, name) {
   return import(out + "?" + Date.now());
 }
 
+const NODE_BUILTINS = ["fs", "path", "crypto", "url", "module", "worker_threads"];
+
+// As next.config.ts inlines them for the static build.
+const STATIC_DEFINES = { "process.env.NODE_ENV": '"production"', "process.env.NEXT_PUBLIC_STATIC": '"1"', "process.env.NEXT_PUBLIC_AI_CLOUD": '""', "process.env.NEXT_PUBLIC_REPO_URL": '""' };
+
 async function build(entry, out, format, platform) {
   const opts = {
     entryPoints: [entry], bundle: true, format, platform,
     outfile: out, alias: { "@": join(root, "src") }, target: "es2022", logLevel: "error",
-    define: { "process.env.NODE_ENV": '"production"' }, loader: { ".wasm": "file" }, minify: false,
-    // Emscripten builds (qpdf) require Node's fs/path only when run under Node.
-    external: platform === "browser" ? ["fs", "path"] : [],
+    define: STATIC_DEFINES, loader: { ".wasm": "file" }, minify: false,
+    // Emscripten builds (qpdf-wasm) mention Node built-ins behind a Node-only
+    // branch; in the page they are never required, as in the site's bundle.
+    external: platform === "browser" ? NODE_BUILTINS : [],
     // Next gives the site a `process`; Emscripten builds (qpdf) look for one.
     // Emscripten and wasm-bindgen glue resolve their files against import.meta.url, which an
     // IIFE doesn't have: give it the page's address (the files are passed in compiled anyway).
-    ...(platform === "browser" ? { banner: { js: 'var process = globalThis.process || { env: { NODE_ENV: "production" }, versions: {}, argv: [] }; globalThis.__qaMeta = { url: location.href };' }, define: { "process.env.NODE_ENV": '"production"', "import.meta": "globalThis.__qaMeta" } } : {}),
+    ...(platform === "browser" ? { banner: { js: 'var process = globalThis.process || { env: { NODE_ENV: "production" }, versions: {}, argv: [] }; globalThis.__qaMeta = { url: location.href };' }, define: { ...STATIC_DEFINES, "import.meta": "globalThis.__qaMeta" } } : {}),
   };
   let esbuild;
   for (const p of [process.env.QA_ESBUILD, "esbuild"]) {

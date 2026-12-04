@@ -202,13 +202,19 @@ await suite(async ({ name, browser, test }) => {
       // Some engines don't take the service worker offline with the page.
       if (!(await swOffline(page))) return "skipped: setOffline doesn't reach the service worker here";
       let navigations = 0;
+      const errors = [];
       page.on("framenavigated", (f) => f === page.mainFrame() && navigations++);
+      page.on("pageerror", (e) => errors.push(e.message.slice(0, 120)));
       const res = await page.goto(base + "/de/pdf-teilen", { waitUntil: "commit" });
       const html = await res.text();
       if (!/<html[^>]*lang="de"/.test(html)) throw new Error(`served ${html.match(/<html[^>]*>/)?.[0] ?? "nothing"}`);
       await page.waitForTimeout(2000);
       if (navigations > 2) throw new Error(`${navigations} navigations: reload loop`);
-      return "served /de";
+      // Sent to /de itself: the home page's HTML under the tool's address made
+      // the app build it as the tool's page (hydration error #418).
+      if (new URL(page.url()).pathname !== "/de") throw new Error(`stayed at ${page.url()}`);
+      if (errors.length) throw new Error(`page errors: ${errors.join("; ")}`);
+      return "redirected to /de";
     } finally {
       await ctx.close();
     }

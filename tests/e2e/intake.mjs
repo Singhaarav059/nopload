@@ -87,11 +87,11 @@ await suite(async ({ browser, test }) => {
   await test("organize: dropping on the page board adds its pages", async () => {
     await open(page, "/en/organize-pdf");
     await pick(page, ["report.pdf"]);
-    const cards = page.locator("main li");
-    await page.waitForFunction(() => document.querySelectorAll("main li").length >= 3, null, { timeout: 15000 });
+    const cards = page.locator("main li:has(img)");
+    await page.waitForFunction(() => document.querySelectorAll("main li:has(img)").length >= 3, null, { timeout: 15000 });
     const before = await cards.count();
-    if (!(await drop(page, "report-v2.pdf", "application/pdf", "main li"))) throw new Error("dragover not cancelled");
-    await page.waitForFunction((n) => document.querySelectorAll("main li").length > n, before, { timeout: 15000 });
+    if (!(await drop(page, "report-v2.pdf", "application/pdf", "main li:has(img)"))) throw new Error("dragover not cancelled");
+    await page.waitForFunction((n) => document.querySelectorAll("main li:has(img)").length > n, before, { timeout: 15000 });
     return `${before} → ${await cards.count()} pages`;
   });
 

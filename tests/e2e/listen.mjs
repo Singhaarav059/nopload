@@ -50,11 +50,15 @@ const fakeSpeech = () => {
   Object.defineProperty(window, "speechSynthesis", { value: synth, configurable: true });
 };
 
-// Lets the stand-in finish what it's saying until `selector` shows.
+// Lets the stand-in finish what it's saying until `selector` shows. After
+// each, it waits for the next utterance to start (the page waits a moment
+// before speaking, longer in Firefox) and its first word to be reported
+// (50 ms in), so a passage isn't finished before it could be seen.
 const until = async (page, selector) => {
   for (let k = 0; k < 80; k++) {
     if (await page.locator(selector).count()) return;
-    await page.evaluate(() => window.__speech.finish());
+    const n = await page.evaluate(() => (window.__speech.finish(), window.__speech.said.length));
+    await page.waitForFunction((k) => window.__speech.said.length > k, n, { timeout: 2000 }).catch(() => {});
     await page.waitForTimeout(150);
   }
   throw new Error(`never got to ${selector}`);

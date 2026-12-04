@@ -38,11 +38,13 @@ async function manifest() {
 }
 
 // The language of the page that registered this worker, from its URL (/fr/…).
+// Without the static build's manifest (the server build), anything shaped like
+// a language code: its home page is still kept for offline use.
 async function clientLocale(locales) {
   const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   for (const c of clients) {
     const lang = new URL(c.url).pathname.split("/")[1];
-    if (locales.includes(lang)) return lang;
+    if (locales ? locales.includes(lang) : /^[a-z]{2}(-[a-z]{2})?$/.test(lang)) return lang;
   }
   return null;
 }
@@ -63,7 +65,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     const m = await manifest();
-    const lang = m ? await clientLocale(m.locales) : null;
+    const lang = await clientLocale(m?.locales ?? null);
     // /en/open is where "Open with" lands (the manifest's file_handlers).
     const urls = ["/icon.svg", ...(m?.shell ?? []), "/en/open", ...(lang ? [`/${lang}`, `/${lang}/open`] : [])];
     // Build files never change under the same URL; pages do. One missing
@@ -268,8 +270,17 @@ self.addEventListener("fetch", (event) => {
         // Offline: the page as last seen, else the home page in its language.
         .catch(async () => {
           const hit = await caches.match(req);
-          if (hit || !navigation) return hit ?? Response.error();
-          return (await caches.match(`/${url.pathname.split("/")[1]}`)) ?? (await caches.match("/en")) ?? Response.error();
+          if (hit) return hit;
+          // A link's prefetch: a plain failure the app falls back from. An
+          // error response surfaces in WebKit as an uncaught page error.
+          if (!navigation) return new Response(null, { status: 503, statusText: "Offline" });
+          // A page never opened here: go to the home page in its language. Sent as
+          // a redirect, not the home page's HTML under this address, which the
+          // app would try to build as this page (a hydration error).
+          for (const home of [`/${url.pathname.split("/")[1]}`, "/en"]) {
+            if (await caches.match(home)) return Response.redirect(new URL(home, url.origin).href, 302);
+          }
+          return Response.error();
         })
         .then(isolated),
     );

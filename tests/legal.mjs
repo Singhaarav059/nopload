@@ -62,7 +62,15 @@ const sectionOf = (all, prefix) => [...all].find(([title]) => title.startsWith(p
 const shipped = (name, version) => {
   const dir = join(root, "node_modules", name);
   if (!existsSync(join(dir, "package.json")) || JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).version !== version) return null;
-  return readdirSync(dir).filter((f) => /^(licen[cs]e|notice|copying)/i.test(f)).map((f) => [f, readFileSync(join(dir, f), "utf8").trim()]);
+  // Its licence files, and every file in a licenses/ folder (@mediabunny's encoders keep
+  // the licences of FFmpeg, LAME and libFLAC there).
+  const top = readdirSync(dir, { withFileTypes: true });
+  const under = (d) => readdirSync(join(dir, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? under(`${d}/${e.name}`) : [`${d}/${e.name}`]));
+  const names = [
+    ...top.filter((f) => f.isFile() && /^(licen[cs]e|notice|copying)/i.test(f.name)).map((f) => f.name),
+    ...top.filter((f) => f.isDirectory() && /^licen[cs]es$/i.test(f.name)).flatMap((f) => under(f.name)),
+  ];
+  return names.map((f) => [f, readFileSync(join(dir, f), "utf8").trim()]);
 };
 // Every package whose files scripts/vendor.mjs serves from /vendor.
 const vendored = [

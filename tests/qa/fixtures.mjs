@@ -41,6 +41,30 @@ const wav = (seconds = 2, rate = 22050, freq = 440) => {
   return b;
 };
 
+// A 16×4 RGB image stored as FlateDecode with PNG predictors (Predictor 15),
+// every row a different filter, all pixels (40, 120, 200).
+// Remade when an older set has the picture off the page.
+async function predictorPdf() {
+  if (existsSync(f("predictor.pdf")) && /\/Im \d+ 0 R/.test(readFileSync(f("predictor.pdf"), "latin1"))) return;
+  const pr = await PDFDocument.create(); pr.addPage([200, 200]);
+  const w = 16, h = 4, rows = [];
+  for (let y = 0; y < h; y++) {
+    const f = [1, 2, 3, 4][y], r = [f];
+    for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) {
+      const v = [40, 120, 200][c], a = x ? v : 0, b = y ? v : 0, cc = x && y ? v : 0;
+      const pa = Math.abs(b - cc), pb = Math.abs(a - cc), pc = Math.abs(a + b - 2 * cc);
+      const p = f === 1 ? a : f === 2 ? b : f === 3 ? (a + b) >> 1 : pa <= pb && pa <= pc ? a : pb <= pc ? b : cc;
+      r.push((v - p) & 255);
+    }
+    rows.push(...r);
+  }
+  const st = pr.context.stream(zlibSync(new Uint8Array(rows)), { Type: "XObject", Subtype: "Image", Width: w, Height: h, ColorSpace: "DeviceRGB", BitsPerComponent: 8, Filter: "FlateDecode", DecodeParms: { Predictor: 15, Colors: 3, Columns: w, BitsPerComponent: 8 } });
+  // Drawn on the page, as a real document would: extractors take the pictures pages use.
+  const page = pr.getPage(0), im = page.node.newXObject("Im", pr.context.register(st));
+  page.pushOperators(...[pushGraphicsState(), concatTransformationMatrix(160, 0, 0, 40, 20, 80), drawObject(im), popGraphicsState()]);
+  writeFileSync(f("predictor.pdf"), await pr.save({ useObjectStreams: false }));
+}
+
 // photo.webp with a VP8X header, an EXIF chunk (camera "QACam") and an XMP
 // chunk added: what a phone writes. Made on its own so cached sets get it.
 function exifWebp() {
@@ -57,7 +81,7 @@ function exifWebp() {
 
 export async function makeFixtures() {
   // Remade when a fixture added later is missing.
-  if (existsSync(f("done.json")) && existsSync(f("adobe-rgb.jpg"))) { exifWebp(); return JSON.parse(readFileSync(f("done.json"), "utf8")); }
+  if (existsSync(f("done.json")) && existsSync(f("adobe-rgb.jpg")) && existsSync(f("subs.srt"))) { exifWebp(); await predictorPdf(); return JSON.parse(readFileSync(f("done.json"), "utf8")); }
   mkdirSync(FX, { recursive: true });
   const made = {};
   const ff = has("ffmpeg");
@@ -129,27 +153,7 @@ export async function makeFixtures() {
   const rot = await PDFDocument.create();
   rot.addPage([595, 842]).setRotation(degrees(90));
   writeFileSync(f("rotated90.pdf"), await rot.save());
-  // A 16×4 RGB image stored as FlateDecode with PNG predictors (Predictor 15),
-  // every row a different filter, all pixels (40, 120, 200).
-  {
-    const pr = await PDFDocument.create(); pr.addPage([200, 200]);
-    const w = 16, h = 4, rows = [];
-    for (let y = 0; y < h; y++) {
-      const f = [1, 2, 3, 4][y], r = [f];
-      for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) {
-        const v = [40, 120, 200][c], a = x ? v : 0, b = y ? v : 0, cc = x && y ? v : 0;
-        const pa = Math.abs(b - cc), pb = Math.abs(a - cc), pc = Math.abs(a + b - 2 * cc);
-        const p = f === 1 ? a : f === 2 ? b : f === 3 ? (a + b) >> 1 : pa <= pb && pa <= pc ? a : pb <= pc ? b : cc;
-        r.push((v - p) & 255);
-      }
-      rows.push(...r);
-    }
-    const st = pr.context.stream(zlibSync(new Uint8Array(rows)), { Type: "XObject", Subtype: "Image", Width: w, Height: h, ColorSpace: "DeviceRGB", BitsPerComponent: 8, Filter: "FlateDecode", DecodeParms: { Predictor: 15, Colors: 3, Columns: w, BitsPerComponent: 8 } });
-    // Drawn on the page: qpdf (which opens files in the browser) drops objects nothing uses.
-    const im = pr.getPage(0).node.newXObject("Im", pr.context.register(st));
-    pr.getPage(0).pushOperators(pushGraphicsState(), concatTransformationMatrix(160, 0, 0, 40, 20, 80), drawObject(im), popGraphicsState());
-    writeFileSync(f("predictor.pdf"), await pr.save());
-  }
+  await predictorPdf();
   // Windows-1252 text: "café – 5 €" as single bytes.
   writeFileSync(f("latin1.txt"), Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x20, 0x96, 0x20, 0x35, 0x20, 0x80, 0x0a]));
   // 1 MiB of ASCII then "é" (C3 A9) straddling byte 1,048,576: the text sniffers

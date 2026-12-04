@@ -25,6 +25,7 @@ const check = (r) => {
 };
 const spec = {
   slug: "summarize-pdf",
+  serverAI: true,
   files: ["report.pdf"],
   variants: {
     short: { run: summary(0), check: (r, h) => { check(r); h.state.shortSummary = r.text.length; } },

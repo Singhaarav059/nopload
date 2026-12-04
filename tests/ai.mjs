@@ -283,7 +283,9 @@ await test("translate with the server AI: blocks in batches, named who answered"
   const [out] = await translatePdf(new File([bytes], "report.pdf"), { translateLang: "es", translateFormat: "md" });
   const sent = aiSent.slice(before);
   eq(sent.length > 0 && sent.every((b) => b.task === "translate" && b.language === "es"), true, "translate requests");
-  eq(out.note, "translate:cloud:groq", "note");
+  // The report's email and phone number stay here as placeholders (src/lib/ai/scrub.ts).
+  eq(sent.some((b) => b.texts.join(" ").includes("jane.doe@example.com")), false, "personal details kept here");
+  eq(out.note, "translate:cloud:groq:kept2", "note");
   eq(/^ES /m.test(await out.blob.text()), true, "translated text");
 });
 

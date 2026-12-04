@@ -66,7 +66,11 @@ for (const engine of engines()) {
         // Wait for hydration of the workspace.
         await page.waitForFunction((s) => { const el = document.querySelector(`[data-kit-tool="${s}"]`); return el && Object.keys(el.querySelector("textarea,input,button,select") ?? {}).some((k) => k.startsWith("__react")); }, t.slug, { timeout: 20000 }).catch(() => {});
         if (t.input === "file" || t.input === "files") {
-          const files = defaultFiles(t);
+          // Playwright's WebKit on Linux decodes through GStreamer, whose Vorbis decoder never
+          // answers: a WebM with Vorbis sound never finishes there (Safari has no Vorbis decoder,
+          // so the sound is dropped instead). The MP4 alone in WebKit; WebM is covered in Chromium.
+          const all = defaultFiles(t);
+          const files = engine === "webkit" && all.length > 1 ? all.filter((f) => !/\.webm$/.test(f)) : all;
           if (!files.length) return { ok: "skip", detail: "needs a file another tool makes (covered in kit-custom chain)" };
           // The tray's own picker: not its folder picker, nor a field that opens a value from a file.
           await page.locator(`[data-kit-tool="${t.slug}"] input[type=file]:not([webkitdirectory]):not([data-from-file])`).first().setInputFiles(files.map((f) => join(FX, f)));
@@ -74,6 +78,7 @@ for (const engine of engines()) {
         // The main button (in the settings panel since the side-panel layout), or an older top-level one.
         const btn = page.locator(`[data-kit-tool="${t.slug}"] button.kw-go, [data-kit-tool="${t.slug}"] > div > button.btn-primary`);
         if (await btn.count()) await btn.first().click();
+        // Video and audio take longer; an AI tool runs its model on the CPU (WebAssembly), longer still.
         const media = /audio|video/.test(t.accept ?? "");
         const res = await page.waitForFunction((s) => {
           const sec = document.querySelector(`[data-kit-tool="${s}"] section[aria-live]`);
@@ -87,7 +92,7 @@ for (const engine of engines()) {
           const broken = imgs.filter((i) => i.naturalWidth === 0).length;
           const txt = sec.querySelector("textarea")?.value ?? sec.innerText;
           return { kind: kinds.join("+") || "other", broken, len: txt.length, head: txt.slice(0, 120) };
-        }, t.slug, { timeout: media ? 60000 : 25000, polling: 250 }).then((h) => h.jsonValue());
+        }, t.slug, { timeout: media ? 60000 : /^ai-/.test(t.slug) ? 120000 : 25000, polling: 250 }).then((h) => h.jsonValue());
         const csp = (await page.evaluate(() => window.__csp ?? [])).filter((x) => !/^(chrome|chrome-extension):/.test(x));
         if (errors.length) throw new Error("page error: " + errors[0]);
         if (foreign.length || csp.length) throw new Error("egress/CSP: " + [...foreign, ...csp].slice(0, 2).join(" "));

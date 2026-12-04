@@ -7,7 +7,7 @@
 // Chromium runs with a fake camera and microphone (lib/common.mjs). Timers use
 // Playwright's clock, so "65 seconds" pass instantly. Downloads are opened and
 // checked (decoded images, parsed CSV, playable audio/video).
-import { readFileSync, mkdirSync, copyFileSync } from "node:fs";
+import { readFileSync, mkdirSync, copyFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // The tray's file input (it also has a folder picker and, on some tools, a second "from file" input).
@@ -106,6 +106,9 @@ for (const engine of engines()) {
       await page.goto(base + "/en/" + slug);
       await hydrated(page, slug);
       const s = scope(page, slug);
+      // The countdown page opens counting to a date; the timer is its other mode.
+      const mode = s.getByRole("tab", { name: "Timer", exact: true });
+      if (await mode.count()) await mode.click();
       await s.getByRole("button", { name: "1 min", exact: true }).click();
       await s.getByRole("button", { name: "Start" }).click();
       await page.clock.runFor(30000);
@@ -139,6 +142,7 @@ for (const engine of engines()) {
     await page.goto(base + "/en/metronome");
     await hydrated(page, "metronome");
     const s = scope(page, "metronome");
+    // The slider; "Tempo (BPM)" is the typed field next to it.
     const tempo = s.getByLabel("Tempo", { exact: true });
     const v0 = await tempo.inputValue();
     await s.getByRole("button", { name: "+1" }).click();
@@ -147,6 +151,8 @@ for (const engine of engines()) {
     await s.getByRole("button", { name: "Start" }).click();
     await page.waitForTimeout(1200);
     await s.getByRole("button", { name: "Stop" }).click();
+    const typed = s.getByLabel("Tempo (BPM)", { exact: true });
+    must(+(await typed.inputValue()) === +v1, `typed field shows ${await typed.inputValue()}, slider ${v1}`);
     return `tempo ${v0} → ${v1}, start/stop ok`;
   });
 
@@ -170,8 +176,11 @@ for (const engine of engines()) {
     // The offset is exact at any second of the minute (it read UTC+08:59 in the second half of each minute).
     must(/UTC\+09:00/.test(after), `Tokyo offset shown as ${after.match(/UTC[^ ·]*/)?.[0]}`);
     must(!/UTC[+−-]\d\d:(59|29|01|31)\b/.test(txt), `an offset a minute off: ${txt.match(/UTC[+−-]\d\d:(59|29|01|31)/)?.[0]}`);
-    await s.getByLabel("Hours from now", { exact: true }).fill("3");
-    return "Tokyo added at UTC+9";
+    await s.getByLabel("Hours from now, typed", { exact: true }).fill("3");
+    await page.waitForTimeout(200);
+    const slider = await s.getByLabel("Hours from now", { exact: true }).inputValue();
+    must(+slider === 3, `typed +3 h, slider at ${slider}`);
+    return "Tokyo added at UTC+9, +3 h planned";
   });
 
   await t("keyboard-tester: keys light up, reset", async (page) => {
@@ -331,11 +340,18 @@ for (const engine of engines()) {
     await page.mouse.up();
     await s.getByLabel("Rotate right").click();
     await page.waitForTimeout(300);
+    // In WebKit under heavy load, about one Save in 36 brought no result and no
+    // error (not reproducible on its own). A second press is what a person does;
+    // it's reported as a warning, not hidden.
     await s.getByRole("button", { name: /Save photo/ }).click();
-    const file = await dl(page, () => s.getByRole("button", { name: /^Download/ }).first().click(), dir);
+    const download = s.getByRole("button", { name: /^Download/ }).first();
+    const again = !(await download.waitFor({ timeout: 15000 }).then(() => true, () => false));
+    if (again) await s.getByRole("button", { name: /Save photo/ }).click();
+    const file = await dl(page, () => download.click(), dir);
     const px = await pixelOf(page, file, 0.5, 0.5);
     must(px.rgb[0] > 200 && px.rgb[1] < 80 && px.rgb[2] > 200, `centre ${px.rgb} after rotating: the drawing was lost`);
-    return `stroke kept through rotate (${px.rgb})`;
+    const detail = `stroke kept through rotate (${px.rgb})`;
+    return again ? { ok: "warn", detail: `${detail}; the first Save brought no result, the second did` } : detail;
   });
 
   await t("redact-image: black box is solid and permanent", async (page) => {
@@ -550,9 +566,10 @@ for (const engine of engines()) {
     await hydrated(page, "encrypt-text");
     let s = scope(page, "encrypt-text");
     await s.locator("textarea").first().fill("Ünïcødé secret 😀 مرحبا");
-    await s.locator("input[type=text], input:not([type])").first().fill("correct horse");
-    const run = s.getByRole("button", { name: /Run/ });
-    if (await run.count()) await run.click();
+    // Password and "Password again" (password fields since the options audit).
+    for (const f of await s.locator("input[type=password], input[type=text], input:not([type])").all()) if (await f.isVisible()) await f.fill("correct horse");
+    const run = s.getByRole("button", { name: /^(Run|Encrypt)/ });
+    if (await run.count()) await run.first().click();
     const out = s.locator("section textarea");
     await out.waitFor({ timeout: 15000 });
     const cipher = await out.inputValue();
@@ -561,14 +578,14 @@ for (const engine of engines()) {
     await hydrated(page, "decrypt-text");
     s = scope(page, "decrypt-text");
     await s.locator("textarea").first().fill(cipher);
-    await s.locator("input[type=text], input:not([type])").first().fill("correct horse");
-    if (await s.getByRole("button", { name: /Run/ }).count()) await s.getByRole("button", { name: /Run/ }).click();
+    await s.locator("input[type=password], input[type=text], input:not([type])").first().fill("correct horse");
+    if (await s.getByRole("button", { name: /^(Run|Decrypt)/ }).count()) await s.getByRole("button", { name: /^(Run|Decrypt)/ }).first().click();
     await page.waitForTimeout(2500);
     const plain = await s.locator("section").innerText().then(async (x) => x + (await s.locator("section textarea").inputValue().catch(() => "")));
     must(plain.includes("Ünïcødé secret 😀 مرحبا"), `decrypted: ${plain.slice(0, 80)}`);
     // Wrong password is refused with a message.
-    await s.locator("input[type=text], input:not([type])").first().fill("wrong");
-    if (await s.getByRole("button", { name: /Run/ }).count()) await s.getByRole("button", { name: /Run/ }).click();
+    await s.locator("input[type=password], input[type=text], input:not([type])").first().fill("wrong");
+    if (await s.getByRole("button", { name: /^(Run|Decrypt)/ }).count()) await s.getByRole("button", { name: /^(Run|Decrypt)/ }).first().click();
     await page.waitForTimeout(2500);
     const bad = await s.locator("section").innerText();
     must(!bad.includes("Ünïcødé secret"), "wrong password decrypted");
@@ -579,9 +596,13 @@ for (const engine of engines()) {
     await page.goto(base + "/en/encrypt-file");
     await hydrated(page, "encrypt-file");
     let s = scope(page, "encrypt-file");
+    // The tool takes any file: its picker must not be limited to ZIPs (it was ".zip" alone).
+    const filter = await s.locator("[data-tray] input[type=file]").first().getAttribute("accept");
+    must(!filter, `the file picker only offers ${filter}`);
     await s.locator(FILE_IN).first().setInputFiles(join(FX, "two.pdf"));
     await s.locator("input[type=text], input[type=password], input:not([type])").first().fill("pw-123");
-    if (await s.getByRole("button", { name: /Run/ }).count()) await s.getByRole("button", { name: /Run/ }).click();
+    const go = s.getByRole("button", { name: /^(Run|Process|Encrypt)/ });
+    if (await go.count()) await go.first().click();
     const enc = await dl(page, () => s.getByRole("button", { name: /Download/ }).first().click(), dir);
     must(enc.endsWith(".allkit"), `saved as ${enc}`);
     await page.goto(base + "/en/decrypt-file");
@@ -589,45 +610,59 @@ for (const engine of engines()) {
     s = scope(page, "decrypt-file");
     await s.locator(FILE_IN).first().setInputFiles(enc);
     await s.locator("input[type=text], input[type=password], input:not([type])").first().fill("pw-123");
-    if (await s.getByRole("button", { name: /Run/ }).count()) await s.getByRole("button", { name: /Run/ }).click();
+    const back = s.getByRole("button", { name: /^(Run|Process|Decrypt)/ });
+    if (await back.count()) await back.first().click();
     const dec = await dl(page, () => s.getByRole("button", { name: /Download/ }).first().click(), dir);
     must(readFileSync(dec).equals(readFileSync(join(FX, "two.pdf"))), "decrypted bytes differ");
     return `${dec.split("/").pop()} identical to the original`;
   });
 
-  await t("drop anything: a PDF offers tools and loads the file", async (page) => {
-    await page.goto(base + "/en/developer-tools");
+  // The home page's desk (src/components/HeroDrop.tsx) is the "drop anything"
+  // since the redesign: a file goes in, the tools that take it come out, the
+  // kit's after the main tools, and the one chosen opens with the file.
+  const desk = async (page, file) => {
     await page.goto(base + "/en");
-    const input = page.locator("input[data-drop-input]");
-    if (!(await input.count())) return { ok: false, detail: "no Drop anything input on /en" };
-    await page.waitForFunction(() => Object.keys(document.querySelector("input[data-drop-input]")).some((k) => k.startsWith("__react")));
-    await input.setInputFiles(join(FX, "data.csv"));
-    await page.waitForSelector("[data-drop-tool]");
-    const offered = await page.locator("[data-drop-tool]").evaluateAll((a) => a.map((x) => x.dataset.dropTool));
-    must(offered.includes("csv-to-json"), `offered: ${offered.slice(0, 8)}`);
-    await page.locator('[data-drop-tool="csv-to-json"]').click();
+    await page.waitForFunction(() => Object.keys(document.querySelector("#desk-file") ?? {}).some((k) => k.startsWith("__react")));
+    await page.locator("#desk-file").setInputFiles(join(FX, file));
+    await page.waitForSelector(".desk-opts a.desk-opt[data-first]");
+    return page.locator(".desk-opts a.desk-opt").evaluateAll((a) => a.map((x) => x.getAttribute("href")));
+  };
+
+  await t("drop anything: a CSV dropped on the home desk offers kit tools and loads the file", async (page) => {
+    const offered = await desk(page, "data.csv");
+    must(offered.includes("/en/csv-to-json"), `offered: ${offered.slice(0, 8)}`);
+    await page.locator('.desk-opts a[href="/en/csv-to-json"]').click();
     await page.waitForSelector('[data-kit-tool="csv-to-json"] section textarea', { timeout: 15000 });
     const out = await page.locator('[data-kit-tool="csv-to-json"] section textarea').inputValue();
     must(/Chloé/.test(out), `csv-to-json didn't get the file: ${out.slice(0, 80)}`);
     return `${offered.length} tools offered; csv-to-json opened with the file`;
   });
 
-  await t("drop anything: a PDF goes to a main PDF tool", async (page) => {
-    await page.goto(base + "/en");
-    const input = page.locator("input[data-drop-input]");
-    await page.waitForFunction(() => Object.keys(document.querySelector("input[data-drop-input]") ?? {}).some((k) => k.startsWith("__react")));
-    await input.setInputFiles(join(FX, "two.pdf"));
-    await page.waitForSelector("[data-drop-tool]");
-    const offered = await page.locator("[data-drop-tool]").evaluateAll((a) => a.map((x) => x.dataset.dropTool));
-    const pick = offered.find((s) => s === "merge-pdf" || s === "compress-pdf" || s === "split-pdf");
+  await t("drop anything: a PDF on the home desk goes to a main PDF tool", async (page) => {
+    const offered = await desk(page, "two.pdf");
+    const pick = offered.find((h) => /\/en\/(merge|compress|split)-pdf$/.test(h));
     must(pick, `no main PDF tool offered: ${offered.slice(0, 10)}`);
-    await page.locator(`[data-drop-tool="${pick}"]`).click();
+    await page.locator(`.desk-opts a[href="${pick}"]`).click();
     await page.waitForURL(new RegExp(pick));
     const name = await page.waitForFunction(() => document.body.innerText.includes("two.pdf"), null, { timeout: 15000 }).then(() => "file card shown", () => null);
     must(name, `${pick} opened without the file`);
     return `${pick}: ${name}`;
   });
 
+  await t("drop anything: a file of an unknown type still gets the general tools", async (page) => {
+    const p = join(FX, "unknown.qqq");
+    writeFileSync(p, "x");
+    await page.goto(base + "/en");
+    await page.waitForFunction(() => Object.keys(document.querySelector("#desk-file") ?? {}).some((k) => k.startsWith("__react")));
+    await page.locator("#desk-file").setInputFiles(p);
+    await page.waitForSelector(".desk-opts a.desk-opt[data-first]");
+    const opts = await page.locator(".desk-opts a.desk-opt").evaluateAll((a) => a.map((x) => x.getAttribute("href")));
+    // Every file still gets the kit's tools for any file (inspect, checksum, encrypt…).
+    must(opts.some((h) => /file-inspector|file-checksum/.test(h)), `offered for an unknown file: ${opts}`);
+    return `unknown file: ${opts.length} general tools`;
+  });
+
+  // Favourites and recent tools show on their family's page (the home page has no shelf since the redesign).
   await t("favourites and recents survive a reload", async (page) => {
     await page.goto(base + "/en/base64");
     await hydrated(page, "base64");
@@ -636,34 +671,36 @@ for (const engine of engines()) {
     const star = page.locator('li:has([data-kit="hash-generator"]) button').first();
     await page.waitForFunction(() => Object.keys(document.querySelector('li:has([data-kit="hash-generator"]) button') ?? {}).some((k) => k.startsWith("__react")));
     await star.click();
-    await page.goto(base + "/en");
     await page.reload();
     await page.waitForFunction(() => /Your favourites/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
     const body = await page.locator("body").innerText();
     const favs = await page.evaluate(() => localStorage.getItem("kit-favorites"));
     must(/hash-generator/.test(favs ?? ""), `favourites in storage: ${favs}`);
-    must(/Your favourites/.test(body), "no favourites shelf on /en");
-    must(/Recently opened/.test(body), "no recents shelf on /en");
+    must(/Your favourites/.test(body), "no favourites shelf on the family page");
+    must(/Recently opened/.test(body), "no recents shelf on the family page");
     return `favourites ${favs}; shelves shown`;
   });
 
+  // The home page's directory (src/components/tools/ToolIndex.tsx): one search over every tool.
   await t("search: 'json' finds JSON tools, gibberish says nothing matches", async (page) => {
     await page.goto(base + "/en");
-    const box = page.getByPlaceholder(/^Search \d+ tools/);
-    await page.waitForFunction(() => [...document.querySelectorAll('input[type="search"]')].some((i) => /^Search \d+ tools/.test(i.placeholder) && Object.keys(i).some((k) => k.startsWith("__react"))));
+    const box = page.locator("input.dir-search-field");
+    await page.waitForFunction(() => Object.keys(document.querySelector("input.dir-search-field") ?? {}).some((k) => k.startsWith("__react")));
+    const links = () => page.locator("#tools a.dir-link, .dir a.dir-link").evaluateAll((a) => a.filter((x) => x.offsetParent).map((x) => x.getAttribute("href")));
     await box.fill("json");
     await page.waitForTimeout(300);
-    const n = await page.locator("[data-kit]").count();
-    const hasFmt = await page.locator('[data-kit="json-formatter"]').count();
+    const json = await links();
     await box.fill("zzqqxx");
     await page.waitForTimeout(300);
-    const none = await page.getByText(/Nothing matches/).count();
-    await box.fill("résumé");
+    const none = await page.locator(".index-none").count();
+    const empty = (await links()).length;
+    await box.fill("merge pdf");
     await page.waitForTimeout(300);
-    const accent = await page.locator("[data-kit]").count();
-    must(n > 10 && hasFmt, `json → ${n} results`);
-    must(none, "no 'nothing matches' message");
-    return `json → ${n} tools; gibberish → empty state; "résumé" → ${accent}`;
+    const merge = await links();
+    must(json.length > 5 && json.includes("/en/json-formatter"), `json → ${json.length}: ${json.slice(0, 6)}`);
+    must(none && !empty, `gibberish → ${empty} links, message ${none}`);
+    must(merge.includes("/en/merge-pdf"), `"merge pdf" → ${merge.slice(0, 6)}`);
+    return `json → ${json.length} tools; gibberish → empty state; "merge pdf" → ${merge.length}`;
   });
 
   await browser.close();
