@@ -15,7 +15,7 @@ async function load(page) {
   await g.waitFor();
   // A cell by column and row (0-based), with the grid scrolled into view first.
   const at = async (c, r) => {
-    await g.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await g.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
     const q = await g.boundingBox();
     return { x: q.x + 44 + c * 96 + 48, y: q.y + 24 + r * 24 + 12 };
   };

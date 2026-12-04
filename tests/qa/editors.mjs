@@ -38,7 +38,7 @@ async function sheetPage(page) {
   await page.goto(`${base}/en/spreadsheet-editor`, { waitUntil: "networkidle" });
   const g = page.getByRole("application", { name: /Spreadsheet/ });
   await g.waitFor();
-  const click = async (c, r) => { await g.evaluate((e) => e.scrollIntoView({ block: "center" })); const q = await g.boundingBox(); await page.mouse.click(q.x + 44 + c * 96 + 48, q.y + 24 + r * 24 + 12); };
+  const click = async (c, r) => { await g.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" })); const q = await g.boundingBox(); await page.mouse.click(q.x + 44 + c * 96 + 48, q.y + 24 + r * 24 + 12); };
   const shown = () => page.evaluate(() => [...document.querySelectorAll(".sx-cell")].map((e) => e.textContent));
   const bar = () => page.getByRole("textbox", { name: "Formula bar" }).inputValue();
   return { click, shown, bar };
