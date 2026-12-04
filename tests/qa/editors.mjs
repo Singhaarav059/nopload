@@ -265,6 +265,7 @@ line B</pre>
   await t("spreadsheet: text in an Excel file that looks like a formula opens as text", async (page) => {
     const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet("Data");
     ws.getCell("A1").value = "=1+2"; ws.getCell("A2").value = "007"; ws.getCell("A3").value = { formula: "2*3", result: 6 };
+    ws.getCell("A4").value = { formula: '_xlfn.IFS(A3>5,"big",TRUE,"small")', result: "big" };
     const buf = Buffer.from(await wb.xlsx.writeBuffer());
     const { click, shown, bar } = await sheetPage(page);
     await page.locator("input[type=file]").first().setInputFiles({ name: "data.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: buf });
@@ -273,7 +274,13 @@ line B</pre>
     must(cells.includes("=1+2") && cells.includes("007") && cells.includes("6") && !cells.includes("3"), `cells: ${JSON.stringify(cells.filter(Boolean).slice(0, 8))}`);
     await click(0, 2);
     must(await bar() === "=2*3", `a real formula isn't a formula: ${await bar()}`);
-    return "text stays text; formulas stay formulas";
+    // Newer functions: read without Excel's _xlfn. prefix, worked out, and saved with it (Excel shows #NAME? without).
+    await click(0, 3);
+    must(await bar() === '=IFS(A3>5,"big",TRUE,"small")' && cells.includes("big"), `IFS read as ${await bar()}`);
+    const out = new ExcelJS.Workbook(); await out.xlsx.load(await saveFile(page, "xlsx"));
+    const f = out.worksheets[0].getCell("A4").formula;
+    must(f === '_xlfn.IFS(A3>5,"big",TRUE,"small")', `IFS saved as ${f}`);
+    return "text stays text; formulas stay formulas; _xlfn. read and written";
   });
 
   await t("spreadsheet: Save while still typing in a cell keeps what was typed", async (page) => {

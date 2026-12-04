@@ -83,7 +83,8 @@ export async function readBook(file: File): Promise<Book> {
         if (cell.isMerged && cell.master.address !== cell.address) { if (Object.keys(s).length) cells[addr(c - 1, r - 1)] = { v, s }; return; }
         const val = cell.value as unknown;
         const formula = (val as { formula?: string; sharedFormula?: string } | null)?.formula ?? (cell.formula || undefined);
-        if (formula) v = `=${formula}`;
+        // Newer functions are stored with a prefix (_xlfn.XLOOKUP, _xlfn._xlws.FILTER): read as Excel shows them.
+        if (formula) v = `=${formula.replace(/_xlfn\.(_xlws\.)?/gi, "")}`;
         else if (val instanceof Date) { v = String(toSerial(val.getUTCFullYear(), val.getUTCMonth() + 1, val.getUTCDate()) + (val.getUTCHours() * 3600 + val.getUTCMinutes() * 60 + val.getUTCSeconds()) / 86400); if (!s.fmt) s.fmt = "date"; }
         else if (typeof val === "number") v = String(val);
         else if (typeof val === "boolean") v = val ? "TRUE" : "FALSE";
@@ -134,7 +135,7 @@ export async function writeBook(book: Book, opts: { shown?: boolean } = {}): Pro
         else x.value = lit.val === null ? null : typeof lit.val === "object" ? lit.val.code : lit.val;
       } else {
         const result = v === null ? undefined : isErr(v) ? { error: v.code } : v;
-        x.value = { formula: cell.v.slice(1), result } as unknown as import("exceljs").CellValue;
+        x.value = { formula: xlfn(cell.v.slice(1)), result } as unknown as import("exceljs").CellValue;
       }
       if (!opts.shown) { const nf = numFmtOf(s, lit?.fmt); if (nf) x.numFmt = nf; }
       if (!s) continue;
@@ -151,6 +152,11 @@ export async function writeBook(book: Book, opts: { shown?: boolean } = {}): Pro
 // Text from a workbook stays text: one that reads as a number, or starts with "=" (which here
 // would make it a live formula) or "'", keeps a leading ' as typed text does.
 const asText = (t: string) => (/^[='+@-]/.test(t) || typeof literal(t).val !== "string" ? `'${t}` : t);
+
+// Functions newer than the 2007 file format are written with Excel's prefix, as Excel does:
+// without it Excel shows #NAME? (words in quotes are left alone).
+const FUTURE = /(^|[^A-Za-z0-9_.])(MAXIFS|MINIFS|IFNA|IFS|SWITCH|XOR|CONCAT|TEXTJOIN|DAYS|XLOOKUP)\(/gi;
+export const xlfn = (f: string) => f.split(/("(?:[^"]|"")*")/).map((part, i) => (i % 2 ? part : part.replace(FUTURE, (_, pre, fn) => `${pre}_xlfn.${fn.toUpperCase()}(`))).join("");
 
 // Spreadsheet apps run a CSV cell that starts with = + - @ (or a tab or return) as a formula:
 // =HYPERLINK(…) or +cmd|… from an opened file would run in whoever opens the saved CSV. Such
