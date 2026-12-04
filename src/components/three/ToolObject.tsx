@@ -58,7 +58,7 @@ export function ToolObject({ tool, mode = "play", driver, duration = 3.2, classN
         io.disconnect();
         prepareObject().then((rt) => {
           if (!alive || !rt.hasWebGL()) return;
-          const stage = new rt.Stage(cv, { dark: rt.toneOf(box).dark });
+          const stage = new rt.Stage(cv, { dark: false });
           const still = reducedMotion();
           let raf = 0;
           let start = 0;

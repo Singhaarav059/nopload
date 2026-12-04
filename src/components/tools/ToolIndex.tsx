@@ -145,7 +145,7 @@ export function ToolIndex({ kit, families }: Props) {
             <ul className="cards">
               {g.tools.map((tool) => (
                 <li key={tool.id} hidden={!shows(tool.id)}>
-                  <IntentLink href={href(`/${tool.slug}`)} data-tool={tool.id} className="card">
+                  <IntentLink href={href(`/${tool.slug}`)} data-tool={tool.id} className="tcard">
                     <span className="card-still" aria-hidden><Still id={tool.id} /></span>
                     <span className="card-copy">
                       <ViewTransition name={`tool-${tool.id}`} share="morph" default="none">
@@ -206,7 +206,7 @@ function KitCards({ list, still }: { list: KitMeta[]; still: string }) {
     <ul className="cards">
       {list.map((x) => (
         <li key={x.slug}>
-          <a href={kitHref(x.slug)} className="card">
+          <a href={kitHref(x.slug)} className="tcard">
             <span className="card-still card-still-fam" aria-hidden><Still id={still} /></span>
             <span className="card-copy">
               <span className="card-name">{x.name}</span>

@@ -1304,7 +1304,7 @@ export function Editor({
                   aria-pressed={tool === x.id} title={x.label}
                   onClick={(e) => {
                     setTool(x.id);
-                    e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+                    showInRow(e.currentTarget);
                     if (x.id === "image") imageInput.current?.click();
                   }}>
                   {x.icon}
@@ -1930,6 +1930,17 @@ export function Editor({
 
 // The toolbar's tools: one row that scrolls sideways (the mouse wheel scrolls
 // it too), its edge fading where more tools are out of sight.
+/** brings a tool button fully into its row, sideways only: scrollIntoView
+ * would also scroll the page to the sticky toolbar's resting place */
+function showInRow(btn: HTMLElement) {
+  const row = btn.closest<HTMLElement>("[role=toolbar]");
+  if (!row) return;
+  const b = btn.getBoundingClientRect();
+  const r = row.getBoundingClientRect();
+  if (b.left < r.left) row.scrollBy({ left: b.left - r.left - 8 });
+  else if (b.right > r.right) row.scrollBy({ left: b.right - r.right + 8 });
+}
+
 function ToolRow({ label, children }: { label: string; children: React.ReactNode }) {
   const row = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState({ left: false, right: false });

@@ -1,7 +1,8 @@
 import { stillSrc } from "@/lib/palette";
 
-// A tool's 3D object, as a picture: decoration beside its name, so no alt text.
-export function Still({ id, big = false, className }: { id: string; big?: boolean; className?: string }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={stillSrc(id, big)} alt="" loading="lazy" decoding="async" draggable={false} className={className} />;
+// A tool's mark, as a picture: decoration beside its name, so it is a
+// background, not an image (no alt text to read, and the page's own pictures
+// stay the only images in it).
+export function Still({ id, big = false, className = "" }: { id: string; big?: boolean; className?: string }) {
+  return <span aria-hidden className={`still ${className}`} style={{ backgroundImage: `url(${stillSrc(id, big)})` }} />;
 }

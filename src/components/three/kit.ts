@@ -16,6 +16,8 @@ export type Model = {
   /** the poses the camera frames (default: the resting pose) */
   frameAt?: number[];
   view?: { yaw?: number; pitch?: number; zoom?: number; lift?: number };
+  /** frame this part instead of the whole object (a mark frames its tile, so every mark sits at the same size) */
+  bounds?: THREE.Object3D;
 };
 
 export type Doc =

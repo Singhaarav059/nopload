@@ -747,10 +747,11 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   );
   })();
   return (
-    <>
+    // data-view lets the tool page fold its head away once there's work on it
+    <div data-view={view} className="contents">
       {/* The viewer has nothing to set up or download: no steps. */}
       {tool.mode !== "view" && <StepTrail view={view} mode={tool.mode} cat={tool.category} edit={tool.id === "edit"} />}
       {body}
-    </>
+    </div>
   );
 }

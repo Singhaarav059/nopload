@@ -343,7 +343,7 @@
 :root[data-os="android"][data-app] .btn { min-height: 48px; }
 
 /* The app opens already there: the website's entrance animations don't run. */
-:root[data-app] :is(.words > span, .stagger > *, .fade-up, .page-in, .unfold, .home-hero-copy > *, .home-hero-drop, .tp-main > header > *, .tp-work) { animation: none; }
+:root[data-app] :is(.words > span, .stagger > *, .fade-up, .page-in, .unfold, .hero-copy > *, .desk-drop, .desk-picks, .tp-main > header > *, .tp-work) { animation: none; }
 
 /* ---------- Moving between pages ---------- */
 ::view-transition { pointer-events: none; }

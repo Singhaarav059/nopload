@@ -3,6 +3,7 @@
 import { Stage } from "./engine";
 import { Kit, type Tone } from "./kit";
 import { MODELS } from "./models";
+import { markAccent } from "@/lib/palette";
 
 export { Stage, Kit, MODELS };
 
@@ -27,7 +28,9 @@ function normalise(colour: string) {
 export function showTool(stage: Stage, tool: string, tone: Tone) {
   const entry = MODELS[tool];
   if (!entry) return false;
-  const kit = new Kit(tone);
+  // a mark is always in its own colour, lit the same in either theme (like its still)
+  const kit = new Kit({ accent: markAccent(tool), dark: false });
+  void tone;
   stage.show({ model: entry.build(kit), kit });
   return true;
 }

@@ -13,7 +13,7 @@
   padding-inline: var(--gutter);
 }
 
-/* ---------- the object at work (only while a tool runs) ---------- */
+/* ---------- the tool's mark at work (tool page heads and while a tool runs) ---------- */
 
 .tool-object { position: relative; isolation: isolate; }
 .tool-object-canvas {
@@ -67,11 +67,17 @@
 .tp-head:has(> .tp-head-still) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 28px; }
 .tp-head-copy { min-width: 0; }
 .tp-head-still { display: grid; place-items: center; width: clamp(180px, 24vw, 300px); }
-.tp-head-still img { width: 100%; height: auto; max-height: 220px; object-fit: contain; filter: drop-shadow(0 18px 20px rgb(0 0 0 / 0.2)); }
+.tp-head-still .still { width: 100%; height: auto; max-height: 230px; object-fit: contain; }
+/* the mark plays its tool's job once when the page opens, then rests (its still is the fallback) */
+.tp-head-mark { width: 100%; aspect-ratio: 536 / 439; max-height: 240px; }
+.tp-head-mark .tool-object-fallback .still { width: 100%; height: 100%; max-height: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .tp-head-still img { animation: still-float 6s var(--ease-in-out) infinite alternate; }
+  .tp-head-still > .still, .tp-head-mark { animation: still-float 6s var(--ease-in-out) infinite alternate; }
 }
 @keyframes still-float { from { translate: 0 -4px; rotate: -1deg; } to { translate: 0 6px; rotate: 1deg; } }
+/* files in: the head folds to its name and badges, so the work sits high (as on iLovePDF) */
+.tp-main:has(.tp-work [data-view]:not([data-view="select"])) .tp-head { padding-block: clamp(14px, 2vw, 20px); }
+.tp-main:has(.tp-work [data-view]:not([data-view="select"])) :is(.tp-lede, .tp-head-still) { display: none; }
 :root[data-app] .tp-head { padding: 0; border: 0; background: none; border-radius: 0; }
 :root[data-app] .tp-head-still { display: none; }
 .tp-crumbs { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; font-weight: 550; color: var(--ink-2); }

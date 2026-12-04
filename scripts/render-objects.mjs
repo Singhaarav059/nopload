@@ -31,7 +31,7 @@ page.on("console", (m) => m.type() === "error" && console.log("console:", m.text
 await page.goto("https://objects.test/");
 await page.addScriptTag({ url: "https://objects.test/objects.js" });
 const tools = (await page.evaluate(() => window.tools)).filter((t) => !only || only.has(t));
-const out = join(root, "public/objects");
+const out = arg("out") ?? join(root, "public/objects");
 mkdirSync(out, { recursive: true });
 let bytes = 0;
 for (const tool of tools) {

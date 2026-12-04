@@ -1,5 +1,5 @@
 // A tool's own page: a head card on its family's colour with its name, one
-// line, what leaves the device and its 3D object; the working drop area; then
+// line, what leaves the device and its mark (playing the tool's job); the working drop area; then
 // its steps, what it does and why the file stays put, its questions, its
 // sub-pages and the rest of its group as cards. The site's sidebar (from
 // 1100 px) lists every family.
@@ -18,6 +18,7 @@ import { LANDINGS } from "@/lib/landings";
 import { landingText } from "@/components/LandingPage";
 import { pageUrl, toolJsonLd } from "@/lib/seo";
 import { Still } from "@/components/Still";
+import { ToolObject } from "@/components/three/ToolObject";
 import { CATEGORY_COLOUR } from "@/lib/palette";
 
 export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Locale }) {
@@ -68,7 +69,7 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
             <PrivacyChip />
           </div>
         </div>
-        <span data-web-only className="tp-head-still" aria-hidden><Still id={tool.id} big /></span>
+        <span data-web-only className="tp-head-still" aria-hidden><ToolObject tool={tool.id} duration={2.8} className="tp-head-mark" fallback={<Still id={tool.id} big />} /></span>
       </header>
 
       <div className="tp-work">
@@ -131,7 +132,7 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
           <ul className="cards">
             {family.map((r) => (
               <li key={r.id}>
-                <Link href={pageUrl(lang, `/${r.slug}`)} className="card">
+                <Link href={pageUrl(lang, `/${r.slug}`)} className="tcard">
                   <span className="card-still" aria-hidden><Still id={r.id} /></span>
                   <span className="card-copy">
                     <span className="card-name">{k(`tool.${r.id}.name`)}</span>

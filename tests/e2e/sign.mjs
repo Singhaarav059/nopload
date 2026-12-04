@@ -227,10 +227,13 @@ await suite(async ({ name, browser, test }) => {
       await p.evaluate((dy) => window.scrollBy({ top: dy, behavior: "instant" }), top - 160);
       // The toolbar sticks over the page's top edge, and a slowed click on a
       // tool may scroll the page to steady it: each click goes below the toolbar.
+      // It also brings the page's top back to 160 px if the window moved, so
+      // the 20th click (456 px further down) is still inside the window.
       const clear = async () => {
         const bar = await textTool.boundingBox();
-        const under = bar.y + bar.height + 12 - ((await stage.boundingBox()).y + 24);
-        if (under > 0) await p.evaluate((dy) => window.scrollBy({ top: -dy, behavior: "instant" }), under);
+        const want = Math.max(160, bar.y + bar.height + 12 - 24);
+        const off = (await stage.boundingBox()).y - want;
+        if (Math.abs(off) > 1) await p.evaluate((dy) => window.scrollBy({ top: dy, behavior: "instant" }), off);
       };
       const bad = [];
       for (let i = 0; i < 20; i++) {

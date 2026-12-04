@@ -131,7 +131,7 @@ await suite(async ({ name, browser, test }) => {
       await page.mouse.down();
       await page.mouse.move(...at(430 / 612, 1 - 705 / 792), { steps: 8 });
       const live = await page.evaluate(([x, y]) => {
-        const cv = document.querySelector("main canvas[aria-hidden]");
+        const cv = document.querySelector("main canvas[aria-hidden]:not(.tool-object-canvas)");
         const r = cv.getBoundingClientRect();
         const d = cv.getContext("2d").getImageData(Math.round(((x - r.left) / r.width) * cv.width), Math.round(((y - r.top) / r.height) * cv.height), 1, 1).data;
         return [...d];

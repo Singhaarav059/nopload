@@ -10,6 +10,7 @@ import type { Locale } from "@/lib/i18n/locales";
 import { kitGuide } from "@/lib/kit/guide";
 import { toolJsonLd } from "@/lib/seo";
 import { Still } from "@/components/Still";
+import { ToolObject } from "@/components/three/ToolObject";
 import { FAMILY_COLOUR } from "@/lib/palette";
 
 export function FamilyIcon({ id, size = 40 }: { id: FamilyId; size?: number }) {
@@ -40,7 +41,7 @@ export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: L
             <p className="tp-badge"><ShieldCheck size={15} strokeWidth={2} aria-hidden /> {t["home.privateBadge"]}</p>
           </div>
           </div>
-          <span className="tp-head-still" aria-hidden><Still id={`kit-${tool.family}`} big /></span>
+          <span className="tp-head-still" aria-hidden><ToolObject tool={`kit-${tool.family}`} duration={2.4} className="tp-head-mark" fallback={<Still id={`kit-${tool.family}`} big />} /></span>
         </header>
 
         <div className="tp-work">
@@ -84,7 +85,7 @@ export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: L
               <ul className="cards">
                 {related.map((r) => (
                   <li key={r.slug}>
-                    <Link href={kitHref(r.slug)} className="card">
+                    <Link href={kitHref(r.slug)} className="tcard">
                       <span className="card-still card-still-fam" aria-hidden><Still id={`kit-${r.family}`} /></span>
                       <span className="card-copy">
                         <span className="card-name">{r.name}</span>
@@ -114,7 +115,7 @@ export function FamilyPage({ fam, t, lang }: { fam: Family; t: Dict; lang: Local
           <h1 className="tp-title">{fam.name} tools</h1>
           <p className="tp-lede">{fam.blurb} {tools.length} tools, all running in your browser.</p>
           </div>
-          <span className="tp-head-still" aria-hidden><Still id={`kit-${fam.id}`} big /></span>
+          <span className="tp-head-still" aria-hidden><ToolObject tool={`kit-${fam.id}`} duration={2.4} className="tp-head-mark" fallback={<Still id={`kit-${fam.id}`} big />} /></span>
         </header>
         <div className="tp-work">
           <KitSearch tools={tools.map(kitMeta)} families={[fam]} compact />

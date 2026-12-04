@@ -28,7 +28,7 @@ function framing(model: Model, aspect: number) {
   for (const p of model.frameAt ?? [model.rest ?? 1]) {
     model.update(p, 0);
     model.root.updateMatrixWorld(true);
-    box.expandByObject(model.root);
+    box.expandByObject(model.bounds ?? model.root);
   }
   model.update(model.rest ?? 1, 0);
   const sphere = box.getBoundingSphere(new THREE.Sphere());
