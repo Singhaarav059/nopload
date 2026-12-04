@@ -95,3 +95,118 @@
 .doo-under { width: min(100%, 9.5em); height: 0.32em; margin-top: 0.08em; color: var(--fam, var(--accent)); stroke-width: 3; }
 :is(.tp-title, .sec-title, .fam-title) .doo-under { width: min(100%, 4.2em); }
 .tp-underline, .fam-underline, .sec-underline { opacity: 0.95; }
+
+/* ---------- work scenes (components/WorkScene.tsx) ----------
+   While a tool works: the job itself, in the icons' pen. Loops of about 2.4 s;
+   springy where something lands, linear where a machine turns. */
+.sc {
+  --gl-bg: color-mix(in oklab, var(--gl) 13%, var(--surface));
+  --gl-print: color-mix(in oklab, var(--gl) 78%, var(--surface));
+  --sc-t: 2.4s;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  width: min(320px, 100%); aspect-ratio: 240 / 150; margin-inline: auto;
+}
+.sc svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.sc g, .sc path, .sc rect, .sc ellipse, .sc circle { transform-box: fill-box; transform-origin: center; }
+.sc .sc-fill { fill: var(--gl-print); translate: 2.4px 2.2px; }
+.sc .sc-ink { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.sc .sc-dot { fill: var(--ink); }
+.sc .sc-knock { fill: var(--surface); stroke: var(--surface); stroke-width: 7; stroke-linejoin: round; }
+.sc .sc-shadow { fill: var(--ink); opacity: 0.1; }
+.sc .sc-tag rect { fill: var(--ink); }
+.sc .sc-tag text { fill: var(--surface); font: 800 11px var(--font-sans); letter-spacing: 0.03em; text-anchor: middle; }
+.sc .sc-tag-to rect { fill: var(--gl); }
+.sc .sc-tag-to text { fill: #fff; }
+.sc .sc-cut { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 0.04 0.035; stroke-linecap: round; opacity: 0.7; }
+.sc .sc-plate { stroke: var(--ink); stroke-width: 5; stroke-linecap: round; }
+.sc .sc-puff, .sc .sc-click { fill: none; stroke: var(--gl); stroke-width: 2.4; stroke-linecap: round; opacity: 0; }
+.sc .sc-line { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.sc .sc-beam { fill: var(--gl); opacity: 0.35; }
+.sc .sc-scrawl { stroke: var(--gl); stroke-width: 3; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.sc .sc-inkmark { fill: none; stroke: var(--gl); stroke-width: 3.2; stroke-dasharray: 5 3; opacity: 0; }
+.sc .sc-corner { fill: none; stroke: var(--gl); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.sc .sc-bar { fill: var(--gl-print); stroke: var(--ink); stroke-width: 2; scale: 1 0.25; }
+.sc .sc-belt { stroke: var(--ink); stroke-width: 2.4; stroke-dasharray: 6 7; stroke-linecap: round; opacity: 0.5; }
+.sc .sc-box { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linejoin: round; }
+.sc .sc-boxfill { fill: var(--gl-bg); }
+.sc .sc-done { opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* merge: two pages swing in, stack, the paperclip drops on */
+  .sc-merge .sc-a { animation: sc-in-l var(--sc-t) var(--spring) infinite; }
+  .sc-merge .sc-b { animation: sc-in-r var(--sc-t) var(--spring) infinite; }
+  .sc-merge .sc-clip { animation: sc-clip var(--sc-t) var(--spring) infinite; }
+  /* split: the cut draws, scissors run down it, the halves part */
+  .sc-split .sc-cut { animation: sc-cut var(--sc-t) ease-in-out infinite; }
+  .sc-split .sc-scissors { animation: sc-snip var(--sc-t) ease-in-out infinite; }
+  .sc-split .sc-left { animation: sc-part-l var(--sc-t) var(--spring) infinite; }
+  .sc-split .sc-right { animation: sc-part-r var(--sc-t) var(--spring) infinite; }
+  /* compress: the plates press, the page gives, air puffs out */
+  .sc-squeeze .sc-squash { animation: sc-squash var(--sc-t) var(--spring) infinite; }
+  .sc-squeeze .sc-plate-l { animation: sc-plate-l var(--sc-t) var(--spring) infinite; }
+  .sc-squeeze .sc-plate-r { animation: sc-plate-r var(--sc-t) var(--spring) infinite; }
+  .sc-squeeze .sc-puff { animation: sc-puff var(--sc-t) ease-out infinite; }
+  /* rotate: a quarter turn that settles */
+  .sc-turn .sc-spin { animation: sc-spin var(--sc-t) var(--spring) infinite; }
+  .sc-turn .sc-pop, .sc-sound .sc-pop { animation: sc-pop var(--sc-t) var(--spring) infinite; }
+  /* convert: the page flips from one format to the other */
+  .sc-convert .sc-front { animation: sc-flip-out var(--sc-t) ease-in-out infinite; }
+  .sc-convert .sc-back { animation: sc-flip-in var(--sc-t) ease-in-out infinite; }
+  /* protect: the padlock drops and clicks */
+  .sc-lock .sc-drop { animation: sc-drop var(--sc-t) var(--spring) infinite; }
+  .sc-lock .sc-click { animation: sc-click var(--sc-t) ease-out infinite; }
+  /* read: a beam goes down the page; each line is read behind it */
+  .sc-scan .sc-beam { animation: sc-beam var(--sc-t) ease-in-out infinite; }
+  .sc-scan .sc-line { animation: sc-read var(--sc-t) ease-out infinite; animation-delay: calc(var(--i) * 0.28s); }
+  .sc-scan .sc-look { animation: sc-look var(--sc-t) ease-in-out infinite; }
+  /* write: the pen moves and leaves its line */
+  .sc-write .sc-scrawl { animation: sc-scrawl var(--sc-t) ease-in-out infinite; }
+  .sc-write .sc-pen { animation: sc-pen var(--sc-t) ease-in-out infinite; }
+  /* stamp: down, squash, up; the mark stays */
+  .sc-stamp .sc-press { animation: sc-press var(--sc-t) var(--spring) infinite; }
+  .sc-stamp .sc-inkmark { animation: sc-inkmark var(--sc-t) ease-out infinite; }
+  /* crop: the marks close in (or open out) */
+  .sc-crop .sc-corner { animation: sc-crop var(--sc-t) var(--spring) infinite; }
+  .sc-crop .sc-tl { --dx: 14px; --dy: 10px; } .sc-crop .sc-tr { --dx: -14px; --dy: 10px; }
+  .sc-crop .sc-bl { --dx: 14px; --dy: -10px; } .sc-crop .sc-br { --dx: -14px; --dy: -10px; }
+  .sc-crop .sc-out { --dx: 0px; --dy: 0px; animation-name: sc-crop-out; }
+  /* sound: bars bounce, each a beat behind */
+  .sc-sound .sc-bar { animation: sc-bar 0.9s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -0.13s); }
+  /* anything else: in one side, gears turn, out the other, ticked */
+  .sc-machine .sc-ride { animation: sc-ride var(--sc-t) cubic-bezier(0.5, 0, 0.3, 1) infinite; }
+  .sc-machine .sc-gear { animation: sc-gear 2.4s linear infinite; }
+  .sc-machine .sc-gear-2 { animation-direction: reverse; animation-duration: 1.6s; }
+  .sc-machine .sc-done { animation: sc-done var(--sc-t) var(--spring) infinite; }
+  .sc-machine .sc-belt { animation: sc-belt 0.8s linear infinite; }
+}
+@keyframes sc-in-l { 0%, 8% { translate: -78px -6px; rotate: -12deg; opacity: 0; } 40%, 88% { translate: -5px 0; rotate: -3deg; opacity: 1; } 100% { translate: -5px 0; rotate: -3deg; opacity: 0; } }
+@keyframes sc-in-r { 0%, 18% { translate: 78px -6px; rotate: 12deg; opacity: 0; } 50%, 88% { translate: 5px 3px; rotate: 4deg; opacity: 1; } 100% { translate: 5px 3px; rotate: 4deg; opacity: 0; } }
+@keyframes sc-clip { 0%, 52% { translate: 0 -30px; opacity: 0; } 66%, 88% { translate: 0 0; opacity: 1; } 100% { translate: 0 0; opacity: 0; } }
+@keyframes sc-cut { 0%, 10% { stroke-dashoffset: 1; opacity: 0; } 15% { stroke-dashoffset: 1; opacity: 0.7; } 55%, 92% { stroke-dashoffset: 0; opacity: 0.7; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes sc-snip { 0%, 10% { translate: 0 -6px; rotate: 0deg; opacity: 0; } 15% { translate: 0 2px; rotate: 0deg; opacity: 1; } 30% { translate: 0 30px; rotate: -14deg; opacity: 1; } 40% { translate: 0 52px; rotate: 8deg; opacity: 1; } 55% { translate: 0 92px; rotate: 0deg; opacity: 1; } 65%, 100% { translate: 0 92px; rotate: 0deg; opacity: 0; } }
+@keyframes sc-part-l { 0%, 55% { translate: 0 0; rotate: 0deg; } 72%, 90% { translate: -12px 2px; rotate: -4deg; } 100% { translate: 0 0; rotate: 0deg; } }
+@keyframes sc-part-r { 0%, 55% { translate: 0 0; rotate: 0deg; } 72%, 90% { translate: 12px 2px; rotate: 4deg; } 100% { translate: 0 0; rotate: 0deg; } }
+@keyframes sc-squash { 0%, 20% { scale: 1 1; } 45%, 75% { scale: 0.6 1.04; } 100% { scale: 1 1; } }
+@keyframes sc-plate-l { 0%, 20% { translate: 0 0; } 45%, 75% { translate: 33px 0; } 100% { translate: 0 0; } }
+@keyframes sc-plate-r { 0%, 20% { translate: 0 0; } 45%, 75% { translate: -33px 0; } 100% { translate: 0 0; } }
+@keyframes sc-puff { 0%, 40% { opacity: 0; translate: 0 0; } 50% { opacity: 1; } 75%, 100% { opacity: 0; } }
+@keyframes sc-spin { 0%, 15% { rotate: 0deg; opacity: 1; } 55%, 85% { rotate: 90deg; opacity: 1; } 100% { rotate: 90deg; opacity: 0; } }
+@keyframes sc-pop { 0%, 10% { scale: 0.5; opacity: 0; } 30%, 85% { scale: 1; opacity: 1; } 100% { scale: 1; opacity: 0; } }
+@keyframes sc-flip-out { 0%, 25% { scale: 1 1; } 45%, 100% { scale: 0 1; } }
+@keyframes sc-flip-in { 0%, 45% { scale: 0 1; } 65%, 92% { scale: 1 1; } 100% { scale: 0 1; } }
+@keyframes sc-drop { 0%, 10% { translate: 0 -70px; scale: 1 1; opacity: 0; } 40% { translate: 0 0; scale: 1 1; opacity: 1; } 48% { translate: 0 0; scale: 1.08 0.9; opacity: 1; } 56%, 88% { scale: 1 1; translate: 0 0; opacity: 1; } 100% { translate: 0 0; scale: 1 1; opacity: 0; } }
+@keyframes sc-click { 0%, 42% { opacity: 0; scale: 0.6; } 50% { opacity: 1; scale: 1; } 70%, 100% { opacity: 0; scale: 1.2; } }
+@keyframes sc-beam { 0% { translate: 0 0; opacity: 0; } 10% { opacity: 0.35; } 80% { translate: 0 76px; opacity: 0.35; } 100% { translate: 0 76px; opacity: 0; } }
+@keyframes sc-read { 0%, 12% { stroke-dashoffset: 1; } 35%, 90% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 1; } }
+@keyframes sc-look { 0% { translate: 0 0; } 25% { translate: -6px 24px; } 50% { translate: 2px 46px; } 75% { translate: -4px 66px; } 100% { translate: 0 0; } }
+@keyframes sc-scrawl { 0%, 10% { stroke-dashoffset: 1; opacity: 1; } 70%, 90% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes sc-pen { 0%, 10% { translate: 0 0; opacity: 1; } 25% { translate: 18px -6px; opacity: 1; } 40% { translate: 34px 4px; opacity: 1; } 55% { translate: 52px -4px; opacity: 1; } 70%, 90% { translate: 68px 0; opacity: 1; } 100% { translate: 68px 0; opacity: 0; } }
+@keyframes sc-press { 0%, 15% { translate: 0 -34px; scale: 1 1; } 38% { translate: 0 6px; scale: 1.1 0.88; } 46% { scale: 1 1; translate: 0 2px; } 70%, 100% { translate: 0 -34px; scale: 1 1; } }
+@keyframes sc-inkmark { 0%, 38% { opacity: 0; scale: 0.8; } 44%, 90% { opacity: 0.9; scale: 1; } 100% { opacity: 0; } }
+@keyframes sc-crop { 0%, 15% { translate: 0 0; } 50%, 85% { translate: var(--dx) var(--dy); } 100% { translate: 0 0; } }
+@keyframes sc-crop-out { 0%, 15% { scale: 0.7; } 50%, 85% { scale: 1.15; } 100% { scale: 0.7; } }
+@keyframes sc-bar { from { scale: 1 0.2; } to { scale: 1 1; } }
+@keyframes sc-ride { 0% { translate: -30px 0; opacity: 0; } 12% { opacity: 1; } 35%, 55% { translate: 74px 0; opacity: 0; } 56% { translate: 74px 0; opacity: 0; } 80%, 92% { translate: 150px 0; opacity: 1; } 100% { translate: 170px 0; opacity: 0; } }
+@keyframes sc-gear { to { rotate: 360deg; } }
+@keyframes sc-done { 0%, 72% { scale: 0.4; opacity: 0; } 82%, 94% { scale: 1; opacity: 1; } 100% { opacity: 0; } }
+@keyframes sc-belt { to { stroke-dashoffset: -13; } }

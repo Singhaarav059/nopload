@@ -3,17 +3,17 @@
 import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
 import { useI18n } from "../I18n";
-import { Glyph } from "../Glyph";
+import { WorkScene } from "../WorkScene";
 import { LoadingOrb } from "../LoadingOrb";
 import { toolById } from "@/lib/tools";
 import { reducedMotion } from "@/lib/paper";
 import type { ToolId } from "@/lib/tools";
 
-// While a tool works, and only then: the tool's hand-drawn icon keeps doing
-// its job (its action mark loops, Glyph.tsx), and the bar and
+// While a tool works, and only then: a little scene of the job itself, in the
+// icons' pen, with your photo in it when it is one (WorkScene.tsx), and the bar and
 // percentage glide to each new value instead of jumping. The AI tools,
 // whose work happens on the server, show the orb working instead (LoadingOrb.tsx).
-export function Processing({ tool, value, label }: { tool: ToolId; value: number; label?: string; files?: File[] }) {
+export function Processing({ tool, value, label, files }: { tool: ToolId; value: number; label?: string; files?: File[] }) {
   const { t } = useI18n();
   const bar = useRef<HTMLDivElement>(null);
   const pct = useRef<HTMLParagraphElement>(null);
@@ -40,7 +40,7 @@ export function Processing({ tool, value, label }: { tool: ToolId; value: number
     return <LoadingOrb value={Math.max(0.04, value)} label={label ? `${t("ws.processing")} · ${label}` : t("ws.processing")} />;
   return (
     <>
-      <Glyph of={{ id: tool, category: toolById(tool).category }} size={96} live className="gl-work" />
+      <WorkScene of={{ id: tool, category: toolById(tool).category }} file={files?.[0]} />
       <p className="mt-4 text-[17px] font-medium tracking-[-0.01em]">{t("ws.processing")}</p>
       {label && <p className="mt-1 text-[14px] text-muted">{label}</p>}
       <div className="relative mt-6 h-1.5 w-full overflow-hidden rounded-full bg-line">
