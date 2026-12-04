@@ -6,6 +6,11 @@ export const BRAND = {
   tagline: "Every file tool, private by default",
 };
 
+// Where people can support the project: the owner's own Buy Me a Coffee page.
+// A plain link, opened in a new tab: no script, widget or proxy of ours is
+// involved, and the payment happens entirely on that site.
+export const SUPPORT_URL = "https://buymeacoffee.com/Singhaarav059";
+
 // Site settings that differ per deployment. Set them as environment variables
 // when building (or in .env.production.local). Until they are set, pages show
 // the placeholders below, and a release build (NOPLOAD_RELEASE=1) stops with

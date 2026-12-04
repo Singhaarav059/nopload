@@ -6,6 +6,7 @@ import { Download } from "lucide-react";
 import { Logo } from "./Logo";
 import { useI18n } from "./I18n";
 import { InstallGuide } from "./InstallGuide";
+import { CoffeeCup, CoffeeLink } from "./Coffee";
 import { BRAND, OPERATOR } from "@/lib/brand";
 import { REPO_URL, STATIC } from "@/lib/mode";
 import { FAMILIES } from "@/lib/kit/types";
@@ -72,6 +73,12 @@ export function Footer() {
             <Download size={15} strokeWidth={1.75} /> {t("foot.install")}
           </button>
           {hint && <div className="rise mt-3 max-w-[320px]"><InstallGuide /></div>}
+          <p className="mt-4">
+            <CoffeeLink where="footer" className="group inline-flex items-center gap-2 rounded-md text-[14px] text-ink-2 transition-colors hover:text-ink">
+              <CoffeeCup size={22} />
+              {t("support.coffee")}
+            </CoffeeLink>
+          </p>
         </div>
         {cols.map((c) => (
           <div key={c.title}>

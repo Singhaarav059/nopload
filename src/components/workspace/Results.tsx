@@ -13,6 +13,7 @@ import { handOff } from "@/lib/handoff";
 import { humanSize, type Output } from "@/lib/pdf/common";
 import { markdownToText } from "@/lib/ai/extractive";
 import { TablePreview } from "./TablePreview";
+import { CoffeeNudge } from "../Coffee";
 import { CompareQuality } from "./CompareQuality";
 import { blocksOf } from "@/lib/ai/format";
 import { Blocks } from "./AnswerBlocks";
@@ -319,6 +320,7 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
           </div>
         </div>
       )}
+      <CoffeeNudge />
     </div>
   );
 }

@@ -87,6 +87,7 @@
     "test:preview": "node tests/preview.mjs",
     "test:summarize": "node tests/summarize.mjs",
     "test:e2e:errors": "node tests/e2e/errors.mjs",
+    "test:e2e:coffee": "node tests/e2e/coffee.mjs",
     "test:e2e:intake": "node tests/e2e/intake.mjs",
     "test:e2e:offline": "node tests/e2e/offline.mjs",
     "test:e2e:compare": "node tests/e2e/compare.mjs",

@@ -17,6 +17,7 @@ import { CropBox } from "./CropBox";
 import { HistoryButtons, Presets, ShortcutHelp, ShortcutList, useHistory, useShortcuts } from "./OptTools";
 import { kui as kuiIn, localizeTool, type KitStrings, type KitUiKey } from "@/lib/kit/i18n";
 import { useI18n } from "@/components/I18n";
+import { CoffeeNudge } from "@/components/Coffee";
 import { KitWordsProvider, useKitWords } from "./words";
 
 // A family's tools, code and all, loaded when one of them opens.
@@ -271,6 +272,8 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
           {out != null && previewOf && !busy && <p className="mb-3 rounded-lg bg-surface-2 px-3 py-2 text-[13px] text-muted" data-kit-preview-note>Preview of the first file only ({previewOf}). When it looks right, press {firstMode ? kui(s, "ws.processAll", { n: files.length }) : action}.</p>}
           {stopped && !busy && <p className="mb-3 text-[13px] text-muted" role="status" data-kit-stopped>Stopped. {out && typeof out === "object" && "files" in out ? "The files done before stopping are below." : out ? "The result below is from before." : "Nothing was finished."}</p>}
           {out != null && <Result out={out} tool={tool} />}
+          {/* After a run the visitor started (a file tool, or one with its own button), not under live previews. */}
+          {out != null && !busy && !stopped && (fileInput || !auto) && finished(out) && <CoffeeNudge />}
           {out == null && fileInput && !files.length && <p className="kw-empty">{tool.emptyHint ?? kui(s, tool.input === "files" ? "ws.emptyFiles" : "ws.emptyFile")}</p>}
         </section>
       </div>
@@ -539,6 +542,9 @@ function DlBtn({ blob, name, label }: { blob: Blob; name: string; label?: string
   const w = useKitWords();
   return <button type="button" className="btn btn-primary btn-sm" onClick={() => save(blob, name)}><Download size={14} /> {label ?? w("ws.download")}</button>;
 }
+
+// A run that produced something: not an error, and not a batch where every file failed.
+const finished = (out: Out) => typeof out === "string" ? out.length > 0 : !("error" in out) && !("files" in out && out.files.length === 0);
 
 // An SVG result as a PNG: at the size the SVG gives itself (a QR code's pixels
 // per module, a barcode's bar width), or 1024 px on its long side when it gives
