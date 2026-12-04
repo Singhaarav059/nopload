@@ -13,6 +13,10 @@ const listLocale = (lang: string) => (lang === "en" ? "en-GB" : lang.replace(/-(
 export function listOf(items: string[], lang = "en", type: "conjunction" | "disjunction" = "conjunction") {
   try { return new Intl.ListFormat(listLocale(lang), { type }).format(items); } catch { return items.join(", "); }
 }
+// The language's own separator inside a list (", " · "، " · "、"), for open lists that end "and more".
+function listSep(lang = "en") {
+  try { return new Intl.ListFormat(listLocale(lang), { type: "conjunction" }).formatToParts(["a", "b", "c"])[1].value; } catch { return ", "; }
+}
 
 // File types a tool takes, in words: ".csv,.tsv" → "CSV or TSV".
 function acceptWords(accept = "", s?: KitStrings, lang = "en") {
@@ -41,7 +45,7 @@ const upper = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 export function kitGuide(tool: KitTool, s?: KitStrings, lang = "en"): KitGuide {
   const ui = (k: KitUiKey, v?: Record<string, string | number>) => kui(s, k, v, lang);
   const name = tool.name;
-  const quote = (o: Opt | string) => ui("guide.quote", { x: typeof o === "string" ? o : o.label.replace(/\s*\(.*\)$/, "") });
+  const quote = (o: Opt | string) => ui("guide.quote", { x: typeof o === "string" ? o : o.label.replace(/\s*[(（].*[)）]$/, "") });
   const opts = (tool.opts ?? []).filter((o) => !o.when);
   const fileIn = tool.input === "file" || tool.input === "files";
   const kinds = acceptWords(tool.accept, s, lang);
@@ -55,7 +59,7 @@ export function kitGuide(tool: KitTool, s?: KitStrings, lang = "en"): KitGuide {
     if (tool.input === "text") steps.push(tool.inputLabel ? ui(tool.sample ? "guide.step.textIntoSample" : "guide.step.textInto", { label: quote(tool.inputLabel) }) : ui(tool.sample ? "guide.step.textSample" : "guide.step.text"));
     else if (tool.input === "two") steps.push(ui("guide.step.two", { a: quote(tool.inputLabel ?? "A"), b: quote(tool.input2Label ?? "B") }));
     else if (fileIn) steps.push(ui(tool.input === "files" ? "guide.step.files" : "guide.step.file"));
-    if (opts.length > 4) steps.push(ui("guide.step.optsMore", { list: opts.slice(0, 4).map(quote).join(", ") }));
+    if (opts.length > 4) steps.push(ui("guide.step.optsMore", { list: opts.slice(0, 4).map(quote).join(listSep(lang)) }));
     else if (opts.length > 1) steps.push(ui("guide.step.opts", { list: listOf(opts.map(quote), lang) }));
     else if (opts.length) steps.push(ui("guide.step.opt1", { label: quote(opts[0]) }));
     else if (tool.input === "none") steps.push(ui("guide.step.none"));
