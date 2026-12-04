@@ -9,6 +9,10 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { reducedMotion, onThemeChange } from "@/lib/paper";
 
+// The object's code (three.js and the models), for the offline warm-up
+// (src/lib/offline.ts): the same import the object makes, so the same chunks.
+export const prepareObject = () => import("./runtime");
+
 export type Driver = { get(): number; set(p: number): void; on(fn: () => void): () => void };
 
 export function createDriver(start = 0): Driver {
@@ -52,7 +56,7 @@ export function ToolObject({ tool, mode = "play", driver, duration = 3.2, classN
       ([e]) => {
         if (!e.isIntersecting) return;
         io.disconnect();
-        import("./runtime").then((rt) => {
+        prepareObject().then((rt) => {
           if (!alive || !rt.hasWebGL()) return;
           const stage = new rt.Stage(cv, { dark: rt.toneOf(box).dark });
           const still = reducedMotion();

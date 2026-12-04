@@ -65,6 +65,18 @@ const oxi = () => once("oxipng", async () => {
   return m.optimise;
 });
 
+// For the offline warm-up (src/lib/offline.ts): every encoder's glue, through the
+// imports above, and its WebAssembly, fetched once so the service worker keeps it.
+export async function prepareEncoders() {
+  await Promise.all([
+    import("@jsquash/webp/codec/enc/webp_enc_simd.js"), import("@jsquash/webp/codec/enc/webp_enc.js"),
+    import("@jsquash/avif/codec/enc/avif_enc.js"), import("@jsquash/jxl/codec/enc/jxl_enc.js"),
+    import("@jsquash/png/codec/pkg/squoosh_png.js"), import("@jsquash/oxipng/codec/pkg/squoosh_oxipng.js"),
+  ]).catch(() => {});
+  for (const f of [hasSimd() ? "webp_enc_simd.wasm" : "webp_enc.wasm", "avif_enc.wasm", "jxl_enc.wasm", "squoosh_png_bg.wasm", "squoosh_oxipng_bg.wasm", "oxipng/worker.js"])
+    await fetch(`${VENDOR}${f}`).then((r) => r.arrayBuffer()).catch(() => {});
+}
+
 // oxipng in a worker (scripts/oxipng-worker.js), so a long squeeze doesn't freeze the page.
 // Where a worker can't start, it runs here instead; the result is the same.
 type OxiJob = { res: (b: Uint8Array) => void; rej: (e: Error) => void };

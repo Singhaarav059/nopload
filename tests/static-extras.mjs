@@ -52,6 +52,22 @@ await test("writes _headers and .nojekyll, and leaves Next's 404.html alone", ()
   eq(existsSync(join(out, ".nojekyll")), true, ".nojekyll");
 });
 
+await test("lists the chunks another loader of the same module fetches", () => {
+  const { out, status, log } = finish((out) => {
+    const c = (name, body) => writeFileSync(join(out, "_next/static/chunks", name), body);
+    c("a.js", 'x.push([7,e=>{e.v(t=>Promise.all(["static/chunks/one.js","static/chunks/core.js"].map(t=>e.l(t))).then(()=>t(9)))}])');
+    c("b.js", 'x.push([7,e=>{e.v(a=>Promise.all(["static/chunks/two.js","static/chunks/core.js"].map(a=>e.l(a))).then(()=>a(9)))}])');
+    c("c.js", 'x.push([8,e=>{e.v(t=>Promise.all(["static/chunks/solo.js"].map(t=>e.l(t))).then(()=>t(5)))}])');
+    for (const n of ["one.js", "two.js", "core.js", "solo.js"]) c(n, "");
+  });
+  eq(status, 0, `exit status (${log.trim()})`);
+  const { siblings } = JSON.parse(readFileSync(join(out, "sw-manifest.json"), "utf8"));
+  const p = (n) => `/_next/static/chunks/${n}`;
+  eq(JSON.stringify(siblings[p("one.js")]), JSON.stringify([p("core.js"), p("two.js")]), "one.js");
+  eq(JSON.stringify(siblings[p("core.js")]), JSON.stringify([p("one.js"), p("two.js")]), "core.js");
+  eq(siblings[p("solo.js")], undefined, "a module with one loader");
+});
+
 await test("fails on a file over 24 MiB", () => {
   const { status, log } = finish((out) => {
     mkdirSync(join(out, "vendor"));

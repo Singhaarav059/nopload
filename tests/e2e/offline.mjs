@@ -89,6 +89,8 @@ await suite(async ({ name, browser, test }) => {
           null, "the page itself to be cached", 60000);
         // Settled: nothing new cached for a second. (Not "networkidle": the
         // removed frame's requests are never reported as finished.)
+        // The tool's warm-up (src/lib/offline.ts) marks the page when it has kept everything.
+        await page.waitForFunction(() => document.documentElement.dataset.warmed, null, { timeout: 90000 });
         let paths = await cached(page);
         for (let before = -1; before !== paths.length; ) {
           before = paths.length;
@@ -141,6 +143,7 @@ await suite(async ({ name, browser, test }) => {
       await hydrated(page);
       await until(page, async () => !document.querySelector("iframe") && !!(await caches.match(location.pathname)),
         null, "the page itself to be cached", 60000);
+      await page.waitForFunction(() => document.documentElement.dataset.warmed, null, { timeout: 90000 });
       let paths = await cached(page);
       for (let before = -1; before !== paths.length; ) {
         before = paths.length;
@@ -155,6 +158,35 @@ await suite(async ({ name, browser, test }) => {
       await page.getByRole("button", { name: t["tool.watermark.action"], exact: true }).click();
       await page.getByText(t["res.doneTitle"]).waitFor({ timeout: 60000 });
       return "watermarked offline";
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  // A kit tool too: its family's code and the encoders it loads on demand (AVIF's WebAssembly,
+  // which no browser's canvas writes) are kept after one visit (src/lib/offline.ts warmKit).
+  await test("kit: image converter writes AVIF offline after one visit", async () => {
+    const ctx = await browser.newContext({ locale: "en-US", viewport: { width: 1280, height: 900 } });
+    const page = await ctx.newPage();
+    try {
+      await page.goto(base + "/en/image-converter");
+      await controlled(page);
+      await page.waitForFunction(() => document.documentElement.dataset.warmed, null, { timeout: 90000 });
+      await ctx.setOffline(true);
+      if (!(await swOffline(page))) return "skipped: setOffline doesn't reach the service worker here";
+      await page.reload({ waitUntil: "load" });
+      await page.waitForSelector('[data-kit-tool="image-converter"] input[type=file]', { state: "attached", timeout: 20000 });
+      await page.locator("[data-kit-tool] label").filter({ hasText: /^Convert to/ }).first().locator("select").selectOption("avif");
+      await page.locator("[data-kit-tool] input[type=file]").first().setInputFiles(fixture("images/motion.jpg"));
+      await page.waitForFunction(() => { const s = document.querySelector("[data-kit-tool] section[aria-live]"); return s && s.getAttribute("aria-busy") !== "true" && s.querySelector("img,[role=alert]"); }, null, { timeout: 60000 });
+      const out = await page.evaluate(async () => {
+        const img = document.querySelector("[data-kit-tool] section[aria-live] img");
+        if (!img) return { error: document.querySelector("[data-kit-tool] section[aria-live]").innerText };
+        const b = await (await fetch(img.src)).blob();
+        return { type: b.type, size: b.size };
+      });
+      if (out.type !== "image/avif") throw new Error(JSON.stringify(out).slice(0, 200));
+      return `AVIF, ${out.size} bytes, offline`;
     } finally {
       await ctx.close();
     }

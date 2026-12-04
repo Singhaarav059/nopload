@@ -3,7 +3,7 @@ import { type KitTool, type Opt, type Out, type OutFile, type Vals, type Failure
 import { IMAGE_FORMATS, IMAGE_FORMAT_IDS, type ImageFormatId } from "../formats";
 import { fmtOpt, fmtCheck, encControls, encFrom, imgFmt } from "./fmtopts";
 import { resizeWith, METHODS, type Method } from "./lib/resample";
-import { type Fmt, type Cv, type G, canvas, ctx, decode, draw, resample, encode, encodeUnder, extOf, rename, mimeOf, ico, pixels, put, convolve, roundRect, wrap, hexRgb } from "./lib/img";
+import { type Fmt, type Cv, type G, canvas, ctx, decode, draw, resample, encode, encodeUnder, extOf, rename, mimeOf, ico, pixels, put, convolve, roundRect, wrap, hexRgb, prepareImageCode } from "./lib/img";
 import { readExif, setExifDpi, editImage, setTiffDpi } from "./lib/exif";
 import { crc32 } from "./lib/hash";
 import { memoryBudget } from "../budget";
@@ -2250,3 +2250,6 @@ cmp0.run = async (c) => {
   if ("image" in r && list[0]) return { ...r, image: list[0].blob, name: list[0].name, note };
   return { ...r, note: note + (((r as { note?: string }).note ?? "").match(/ · (Skipped|Stopped).*$/)?.[0] ?? "") };
 };
+
+// What this family's tools load on demand, for the offline warm-up (components/kit/KitWorkspace.tsx).
+export const prepare = prepareImageCode;

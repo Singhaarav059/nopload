@@ -7,6 +7,10 @@ import { docFor } from "@/lib/pdf/thumbs";
 import { closePdf, openPdf, pageSet, renderPage } from "@/lib/pdf/common";
 
 export type Stamp = "watermark" | "pageNumbers" | "headerFooter";
+
+// The engine the preview draws with, for the offline warm-up (src/lib/offline.ts):
+// this component's own import, so the same chunks as when it draws.
+export const prepareStampPreview = () => import("@/lib/pdf/edit");
 const WIDTH = 300;
 
 // A live preview for the stamping tools (P2-12): the first page they draw
@@ -41,7 +45,7 @@ export function StampPreview({ tool, file, options }: { tool: Stamp; file: File;
       try {
         const page = await (await docFor(file)).getPage(index + 1);
         const view = page.getViewport({ scale: 1 });
-        const { markLayer } = await import("@/lib/pdf/edit");
+        const { markLayer } = await prepareStampPreview();
         const bytes = await markLayer(tool, file, options, { w: view.width, h: view.height, index, total: doc.total },
           { page: tOr("ws.page", "Page {n}"), pageOf: tOr("ws.processingPage", "Page {n} of {total}"), nOf: tOr("fmt.nOfTotal", "{n} of {total}") });
         if (!live) return;

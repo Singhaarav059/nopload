@@ -32,6 +32,13 @@ const LOADERS: Record<FamilyId, () => Promise<KitTool[]>> = {
   pdf: () => import("@/lib/kit/pdf").then((m) => m.PDF_EXTRA_TOOLS),
 };
 
+// What a family's tools load on demand (encoders and the like), fetched once
+// its page has settled so the tools work offline after one visit.
+const PREPARE: Partial<Record<FamilyId, () => Promise<unknown>>> = {
+  images: () => import("@/lib/kit/images").then((m) => m.prepare()),
+  social: () => import("@/lib/kit/social").then((m) => m.prepare()),
+};
+
 // Screens built for one job (timers, recorders, testers), by name.
 const CUSTOM: Record<string, React.LazyExoticComponent<React.ComponentType<{ tool: KitTool }>>> = {
   keyboard: lazy(() => import("./custom/Keyboard")),
@@ -64,6 +71,11 @@ export function KitWorkspace({ slug, family }: { slug: string; family: FamilyId 
     let live = true;
     LOADERS[family]().then((all) => live && setTool(all.find((t) => t.slug === slug) ?? null));
     return () => { live = false; };
+  }, [slug, family]);
+  useEffect(() => {
+    const code = () => Promise.all([LOADERS[family](), PREPARE[family]?.()]);
+    const timer = setTimeout(() => void import("@/lib/offline").then((m) => m.warmKit(slug, code)).catch(() => {}), 1500);
+    return () => clearTimeout(timer);
   }, [slug, family]);
   if (!tool) return <div className="mx-auto grid min-h-[320px] max-w-[1080px] place-items-center"><Loader2 className="animate-spin text-muted" /></div>;
   if (tool.custom) {

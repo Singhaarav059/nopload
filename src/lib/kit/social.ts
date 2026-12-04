@@ -1,5 +1,5 @@
 import { type KitTool, type Opt, type Vals, fmt, sel, tog, nm, rg, tx, ta, col, bytes, num, own } from "./types";
-import { canvas, ctx, decode, resample, encode, encodeUnder, rename, roundRect, wrap, extOf, type Cv, type Fmt } from "./lib/img";
+import { canvas, ctx, decode, resample, encode, encodeUnder, rename, roundRect, wrap, extOf, type Cv, type Fmt, prepareImageCode } from "./lib/img";
 import { encFrom, imgFmt } from "./fmtopts";
 import { CARD_FONTS, cardFont, hasBold } from "./lib/fonts";
 import { qrSvg } from "./lib/qr";
@@ -324,3 +324,6 @@ const re = /(\p{Emoji_Presentation}|\p{Extended_Pictographic}️|\p{Emoji_Modifi
     },
   },
 ];
+
+// What this family's tools load on demand, for the offline warm-up (components/kit/KitWorkspace.tsx).
+export const prepare = prepareImageCode;

@@ -188,9 +188,29 @@ for (const url of known) {
   const file = join(out, url);
   if (statSync(file).size < 2048 && /\.l\(/.test(readFileSync(file, "utf8"))) shell.add(url);
 }
+// A dynamic import can be split differently depending on which chunk holds
+// the code asking for it: the same module then has several loaders, each
+// fetching its own companion chunks, and which one runs depends on the order
+// chunks arrived in. A visit may use one and an offline reload another, so
+// the worker keeps a module's chunks together: `siblings` maps each chunk to
+// the ones the other loaders of the same module fetch.
+const variants = new Map();
+for (const url of known) {
+  if (!/^\/_next\/static\/chunks\/[^/]+\.js$/.test(url)) continue;
+  for (const [, id, list] of readFileSync(join(out, url), "utf8").matchAll(/(\d+),\w=>\{\w\.v\(\w=>Promise\.all\(\[([^\]]*)\]/g)) {
+    const chunks = [...list.matchAll(/"([^"]+)"/g)].map((m) => `/_next/${m[1]}`).filter((c) => known.has(c));
+    (variants.get(id) ?? variants.set(id, []).get(id)).push(chunks.join("\n"));
+  }
+}
+const siblings = {};
+for (const lists of variants.values()) {
+  if (new Set(lists).size < 2) continue;
+  const all = [...new Set(lists.flatMap((l) => l.split("\n")))];
+  for (const c of all) siblings[c] = [...new Set([...(siblings[c] ?? []), ...all.filter((x) => x !== c)])].sort();
+}
 const locales = [...readFileSync(join(root, "src/lib/i18n/locales.ts"), "utf8").matchAll(/code: "([\w-]+)"/g)].map((m) => m[1]);
 const build = createHash("sha256").update(files.join("\n")).digest("hex").slice(0, 12);
-writeFileSync(join(out, "sw-manifest.json"), JSON.stringify({ build, locales, shell: [...shell].sort(), files }));
+writeFileSync(join(out, "sw-manifest.json"), JSON.stringify({ build, locales, shell: [...shell].sort(), files, siblings }));
 
 const sw = join(out, "sw.js");
 const source = readFileSync(sw, "utf8");
@@ -200,7 +220,7 @@ writeFileSync(sw, source.replace('const BUILD = "dev";', `const BUILD = "${build
 const kb = (urls) => Math.round([...urls].reduce((n, u) => n + readFileSync(join(out, u)).length, 0) / 1024);
 console.log(`static: ${moved.length} old addresses redirect to localized ones`);
 console.log(`static: ${deduped} duplicate ${FULL} files now rewrite to their page's .txt`);
-console.log(`static: wrote out/_headers, out/.nojekyll and out/sw-manifest.json (shell: ${shell.size} files, ${kb(shell)} KB; build ${build})`);
+console.log(`static: wrote out/_headers, out/.nojekyll and out/sw-manifest.json (shell: ${shell.size} files, ${kb(shell)} KB; ${Object.keys(siblings).length} chunks with siblings; build ${build})`);
 
 const MAX_FILES = 18000;
 const MAX_FILE_BYTES = 24 * 1024 * 1024;

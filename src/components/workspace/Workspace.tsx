@@ -11,6 +11,7 @@ import { FileBoard, type Item } from "./FileBoard";
 import { Options } from "./Options";
 import { StepTrail } from "./StepTrail";
 import { Processing } from "./Processing";
+import { prepareObject } from "../three/ToolObject";
 import { LoadingOrb } from "../LoadingOrb";
 import { ToolFacts } from "./ToolFacts";
 import { useSplitHints } from "./splitHints";
@@ -219,11 +220,13 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     // The views this tool shows load on demand too (the dynamic imports above),
     // so they're fetched with its code, for offline use.
     const views = () => Promise.all([
-      load.Results(), load.PrintResults(),
+      load.Results().then((m) => m.prepareResults()), load.PrintResults(),
       tool.mode === "pages" ? load.PageBoard() : null,
       tool.mode === "scan" ? load.Scanner() : null,
       tool.id === "htmlToPdf" ? load.PasteHtml() : null,
-      STAMPS.includes(tool.id) ? load.StampPreview() : null,
+      STAMPS.includes(tool.id) ? load.StampPreview().then((m) => m.prepareStampPreview()) : null,
+      // The 3D object shown while it works: decoration, but offline it should look the same.
+      prepareObject(),
     ]);
     const code = () => Promise.all([engine(), views()]);
     const timer = setTimeout(() => void import("@/lib/offline").then((m) => m.warm(tool.id, code)).catch(() => {}), 1500);

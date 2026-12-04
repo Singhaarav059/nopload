@@ -24,15 +24,33 @@ const ENGINES: Partial<Record<ToolId, string[]>> = {
   jpgToPdf: ["heif/worker.js", "heif/libheif.js", "heif/libheif.wasm"],
 };
 
-export async function warm(id: ToolId, code: () => Promise<unknown>) {
-  if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+// Whether to warm up at all: in production, under a service worker, and not
+// on Data Saver or 2G. Waits for the worker to control the page.
+async function ready() {
+  if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return false;
   const connection = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-  if (connection?.saveData || /2g/.test(connection?.effectiveType ?? "")) return;
+  if (connection?.saveData || /2g/.test(connection?.effectiveType ?? "")) return false;
   // On a first visit the worker is still installing; it claims the page when it activates.
   await navigator.serviceWorker.ready;
   if (!navigator.serviceWorker.controller) {
     await new Promise((resolve) => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true }));
   }
+  return true;
+}
+
+// The same for a kit tool (components/kit/KitWorkspace.tsx): its family's code
+// and what that loads on demand, and the page when it was reached by a link.
+export async function warmKit(slug: string, code: () => Promise<unknown>) {
+  if (!(await ready())) return;
+  const visited = !!(await caches.match(location.pathname).catch(() => null));
+  await code().catch(() => {});
+  if (window.parent !== window) window.parent.postMessage(WARMED, location.origin);
+  else if (!visited) await inFrame(location.pathname);
+  document.documentElement.dataset.warmed = slug;
+}
+
+export async function warm(id: ToolId, code: () => Promise<unknown>) {
+  if (!(await ready())) return;
   // A page reached by a link inside the app was never loaded as a page: the
   // browser fetched only its data, and the code that page loads on its own
   // (offline, after a reload) comes in different chunks from the ones this
@@ -49,6 +67,8 @@ export async function warm(id: ToolId, code: () => Promise<unknown>) {
   }
   if (window.parent !== window) window.parent.postMessage(WARMED, location.origin);
   else if (!visited) await inFrame(location.pathname);
+  // Done: everything this tool needs offline is kept (tests wait for this).
+  document.documentElement.dataset.warmed = id;
 }
 
 const WARMED = "nopload:warmed";

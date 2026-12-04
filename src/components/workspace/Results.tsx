@@ -19,6 +19,10 @@ import { reducedMotion } from "@/lib/paper";
 import { gsap } from "gsap";
 import type { RunEgress } from "@/lib/egress";
 
+// What the results load on demand (the ZIP writer), for the offline warm-up
+// (src/lib/offline.ts): the same import, so the same chunks.
+export const prepareResults = () => import("@/lib/zipstream");
+
 const NEXT: ToolId[] = ["compress", "merge", "split", "pageNumbers", "watermark", "protect", "sign", "organize", "rotate", "pdfToWord", "ocr", "edit"];
 
 function save(blob: Blob, name: string) {
@@ -33,7 +37,7 @@ function save(blob: Blob, name: string) {
 }
 
 async function zipAll(outputs: Output[]) {
-  const { zipBlob } = await import("@/lib/zipstream");
+  const { zipBlob } = await prepareResults();
   // Text (Markdown, CSV, HTML) is deflated; PDFs and pictures are compressed already and are stored.
   return zipBlob(outputs.map((o) => ({ name: o.name, blob: o.blob, level: /\.(md|txt|csv|html?|json|xml|svg)$/i.test(o.name) ? 6 : 0 })));
 }
@@ -259,7 +263,7 @@ export function Results({ tool, outputs, onReset, egress }: { tool: Tool; output
               save(await zipAll(outputs), `${tool.slug}-${outputs.length}-files.zip`);
               setDrops((n) => n + 1);
             } catch (e) {
-              const { ZipTooLargeError } = await import("@/lib/zipstream");
+              const { ZipTooLargeError } = await prepareResults();
               if (!(e instanceof ZipTooLargeError)) throw e;
               setZipTooLarge(true);
             } finally {

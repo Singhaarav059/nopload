@@ -20,6 +20,14 @@ export const canvas = (w: number, h: number): Cv => {
 };
 export const ctx = (c: Cv) => c.getContext("2d", { willReadFrequently: true }) as G;
 
+// The encoders, GIF writer and MozJPEG this file loads on demand, for the offline
+// warm-up: the same imports as below, so the same chunks.
+export const prepareImageCode = () => Promise.all([
+  import("./encoders").then((m) => m.prepareEncoders()),
+  import("./gif"),
+  import("../../pdf/jpeg").then((m) => m.prepareJpeg()),
+]).catch(() => {});
+
 export async function decode(file: Blob): Promise<ImageBitmap> {
   const name = file instanceof File && file.name ? `“${file.name}”` : "That file";
   if (!file.size) throw new Error(`${name} is empty (0 bytes). Pick the picture again.`);

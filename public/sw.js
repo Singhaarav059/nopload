@@ -121,8 +121,17 @@ function isolated(res) {
 function keep(event, req, res) {
   if (res.status !== 200) return;
   const copy = plain(res.clone());
-  event.waitUntil(caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {}));
+  event.waitUntil(caches.open(CACHE).then(async (c) => {
+    await c.put(req, copy);
+    // A chunk's siblings (scripts/static-extras.mjs): the other ways the
+    // same lazily loaded module can arrive, kept with it for offline use.
+    const more = (await siblings())[new URL(req.url).pathname] ?? [];
+    for (const u of more) if (!(await c.match(u))) await store(c, u).catch(() => {});
+  }).catch(() => {}));
 }
+
+let siblingsP = null;
+const siblings = () => (siblingsP ??= manifest().then((m) => m?.siblings ?? {}, () => ({})));
 
 // A page's copy goes to the pages cache, as its newest entry; the oldest go
 // past PAGE_LIMIT. (Cache keys come back in the order they were put.)
