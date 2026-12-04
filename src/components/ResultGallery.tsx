@@ -326,12 +326,13 @@ type T = ReturnType<typeof useI18n>["t"];
 
 function ItemRow({ item, renaming, onRename, onStartRename, onRemove, compact = false, locale, t }: { item: Item; renaming: boolean; onRename: (v: string) => void; onStartRename: () => void; onRemove: () => void; compact?: boolean; locale: string; t: T }) {
   return (
-    <div className={`flex min-w-0 flex-1 items-center gap-1 ${compact ? "text-[12px]" : "text-[13.5px]"}`}>
+    // In a grid card the name has its own line, the buttons a row under it.
+    <div className={`flex min-w-0 flex-1 items-center gap-1 ${compact ? "flex-wrap justify-end text-[12px]" : "text-[13.5px]"}`}>
       {renaming ? (
-        <input autoFocus defaultValue={item.name} className="field h-7 min-w-0 flex-1 px-1.5 font-mono text-[12px]" aria-label={t("gal.rename")}
+        <input autoFocus defaultValue={item.name} className={`field h-7 min-w-0 flex-1 px-1.5 font-mono text-[12px] ${compact ? "basis-full" : ""}`} aria-label={t("gal.rename")}
           onKeyDown={(e) => { if (e.key === "Enter") onRename(e.currentTarget.value); if (e.key === "Escape") onRename(item.name); }} onBlur={(e) => onRename(e.currentTarget.value)} />
       ) : (
-        <span className="min-w-0 flex-1" title={item.detail ? `${item.name} · ${item.detail}` : item.name}>
+        <span className={`min-w-0 flex-1 ${compact ? "basis-full px-0.5" : ""}`} title={item.detail ? `${item.name} · ${item.detail}` : item.name}>
           <span className="block truncate font-mono">{item.name}</span>
           {item.detail && <span className={`block text-muted ${compact ? "truncate text-[11px]" : "text-[12px]"}`} data-file-note>{item.detail}</span>}
         </span>
