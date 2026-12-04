@@ -267,7 +267,7 @@ await suite(async ({ browser, test }) => {
     if (sent.some((t) => t.length > 600 + 200)) throw new Error("a piece over 600 characters");
     const passages = await page2.locator("[data-passage]").allInnerTexts();
     const all = sent.join(" ");
-    for (const want of [passages[0], passages.at(-1)].map((t) => t.replace(/^Page \d+\s*/, "").trim().split(/\s+/).slice(0, 3).join(" "))) if (!all.includes(want)) throw new Error(`"${want}" not sent`);
+    for (const want of [passages[0], passages.at(-1)].map((t) => t.replace(/^Page \d+\s*/, "").replace(/^[-•*·]\s*/, "").trim().split(/\s+/).slice(0, 3).join(" "))) if (!all.includes(want)) throw new Error(`"${want}" not sent`);
     // Each piece's half second and a 0.35 s pause after it.
     const sr = buf.readUInt32LE(24), dataLen = buf.readUInt32LE(40), ch = buf.readUInt16LE(22);
     const secs = dataLen / 2 / ch / sr;
