@@ -6,7 +6,7 @@
 // cells. Opens and saves Excel (.xlsx) and CSV, saves PDF and charts; the workbook is
 // kept in this browser.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowDownAZ, ArrowUpZA, Bold, ChartColumn, Columns3, Download, FilePlus2, FileUp, Grid2x2, Italic, Minus, PaintBucket, Palette, Plus,
   Redo2, Rows3, Search, Snowflake, Strikethrough, TableCellsMerge, Trash2, Underline, Undo2, WrapText,
@@ -177,7 +177,18 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   // Keys go to one input that's always there, sitting on the chosen cell: typed letters
   // land in it directly (no keystroke lost before it's ready; IME and phone keyboards work).
   const focusKeys = () => input.current?.focus({ preventScroll: true });
-  const begin = (text: string, typed: boolean) => { setEditSi(si); setEdit({ c: sel.c, r: sel.r, text, typed }); focusKeys(); requestAnimationFrame(() => { const i = input.current; if (i) i.setSelectionRange(i.value.length, i.value.length); }); };
+  // The caret goes after what was put in before the next key lands (a frame later, keys typed
+  // quickly went in before the address: =B22* for =B2*2).
+  const caretTo = useRef<{ at: number; focus: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const to = caretTo.current;
+    if (!to) return;
+    caretTo.current = null;
+    const i = to.focus ? input.current ?? bar.current : input.current;
+    if (to.focus) i?.focus();
+    i?.setSelectionRange(to.at, to.at);
+  }, [edit]);
+  const begin = (text: string, typed: boolean) => { setEditSi(si); setEdit({ c: sel.c, r: sel.r, text, typed }); focusKeys(); caretTo.current = { at: text.length, focus: false }; };
   // The workbook with the edit in it, for a caller that needs it before the next render (Save).
   const finish = (move?: [number, number]): Book => {
     let next = book;
@@ -255,8 +266,9 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
     if (!edit) return;
     const t = edit.text.slice(0, from) + ref + edit.text.slice(to);
     setEdit({ ...edit, text: t, typed: false });
-    requestAnimationFrame(() => { const i = input.current ?? bar.current; i?.focus(); i?.setSelectionRange(from + ref.length, from + ref.length); });
+    caretTo.current = { at: from + ref.length, focus: true };
   };
+
   const onEditKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!edit) return;
     const i = e.currentTarget;

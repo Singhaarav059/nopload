@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import JSZip from "jszip";
+import ExcelJS from "exceljs";
 import { arg, base, engines, ensureServer, launch, recorder, must } from "./lib/common.mjs";
 
 const only = arg("only") ? new RegExp(arg("only")) : null;
@@ -32,6 +33,24 @@ async function saveDoc(page, fmt) {
   return readFileSync(await d.path());
 }
 const docXml = async (buf) => (await JSZip.loadAsync(buf)).file("word/document.xml").async("string");
+// ---- Spreadsheet helpers (cell positions as in tests/e2e/sheet-editor.mjs)
+async function sheetPage(page) {
+  await page.goto(`${base}/en/spreadsheet-editor`, { waitUntil: "networkidle" });
+  const g = page.getByRole("application", { name: /Spreadsheet/ });
+  await g.waitFor();
+  const click = async (c, r) => { await g.evaluate((e) => e.scrollIntoView({ block: "center" })); const q = await g.boundingBox(); await page.mouse.click(q.x + 44 + c * 96 + 48, q.y + 24 + r * 24 + 12); };
+  const shown = () => page.evaluate(() => [...document.querySelectorAll(".sx-cell")].map((e) => e.textContent));
+  const bar = () => page.getByRole("textbox", { name: "Formula bar" }).inputValue();
+  return { click, shown, bar };
+}
+async function saveFile(page, fmt) {
+  await page.getByRole("combobox", { name: "Save as" }).selectOption(fmt);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const dl = page.locator("section[aria-live]").last().getByRole("button", { name: /^(download.*|save)$/i }).first();
+  await dl.waitFor({ timeout: 90000 });
+  const [d] = await Promise.all([page.waitForEvent("download"), dl.click()]);
+  return readFileSync(await d.path());
+}
 const wordText = (xml) => [...xml.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join("");
 
 for (const engine of engines()) {
@@ -189,6 +208,103 @@ line B</pre>
     await page.keyboard.press("Tab");
     must(!(await doc.evaluate((e) => e.contains(document.activeElement))), "Escape, then Tab, stayed in the page");
     return "link box; Tab indents; Escape, Tab leaves";
+  });
+
+  // ---- Slides Editor and the Office preview (lib/office/html.ts)
+  // A pptx whose colours carry markup: it went into style="" unescaped, so it could add
+  // elements and fetch from other sites. Now colours are checked and attributes escaped.
+  await t("slides editor: a crafted pptx can't add markup or reach other sites", async (page) => {
+    const z = await JSZip.loadAsync(readFileSync(join(process.cwd(), "tests/fixtures/plan.pptx")));
+    const evil = '0;background:url(https://evil.invalid/c)&quot;&gt;&lt;img src=x onerror=&quot;window.__pwn=1&quot;&gt;';
+    const s1 = (await z.file("ppt/slides/slide1.xml").async("string")).replace('val="1F3A68"', `val="${evil}"`).replace('val="FFFFFF"', `val="${evil}"`);
+    z.file("ppt/slides/slide1.xml", s1);
+    const th = (await z.file("ppt/theme/theme1.xml").async("string")).replace('val="4472C4"', `val="${evil}"`);
+    z.file("ppt/theme/theme1.xml", th);
+    const buf = await z.generateAsync({ type: "nodebuffer" });
+    const asked = [];
+    page.on("request", (r) => { if (/evil\.invalid/.test(r.url())) asked.push(r.url()); });
+    await page.goto(`${base}/en/slides-editor`, { waitUntil: "networkidle" });
+    await page.getByRole("application", { name: /^Slide \d+ of \d+$/ }).waitFor();
+    await page.locator("input[aria-label='Open a presentation']").setInputFiles({ name: "evil.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: buf });
+    await page.waitForFunction(() => [...document.querySelectorAll("button")].some((b) => /Launch plan/.test(b.textContent ?? "")), null, { timeout: 30000 });
+    await page.waitForTimeout(800);
+    const pwn = await page.evaluate(() => window.__pwn ?? null);
+    const imgs = await page.locator("img[src='x']").count();
+    must(!asked.length && pwn === null && !imgs, `requests ${asked.length}, script ran ${pwn}, injected images ${imgs}`);
+    return "opened, nothing injected";
+  });
+
+  await t("slides editor: a tampered saved draft is cleaned before it's shown", async (page) => {
+    await page.goto(`${base}/en/slides-editor`, { waitUntil: "networkidle" });
+    await page.evaluate(() => localStorage.setItem("allkit:slides", JSON.stringify({ name: "Draft", deck: { w: 960, h: 540, theme: "clean", slides: [{ id: "a", bg: "red;background:url(https://evil.invalid/b)", els: [
+      { id: "t", kind: "box", x: 50, y: 50, w: 400, h: 100, html: "Kept words<img src=x onerror=\"window.__pwn=1\">", color: "#000;background:url(https://evil.invalid/c)", font: "x;y" },
+      { id: "i", kind: "image", x: 0, y: 0, w: 10, h: 10, src: "https://evil.invalid/i.png" },
+    ] }] } })));
+    const asked = [];
+    page.on("request", (r) => { if (/evil\.invalid/.test(r.url())) asked.push(r.url()); });
+    await page.reload({ waitUntil: "networkidle" });
+    await page.getByRole("application", { name: /^Slide \d+ of \d+$/ }).waitFor();
+    await page.waitForTimeout(800);
+    const text = await page.getByRole("application", { name: /^Slide \d+ of \d+$/ }).textContent();
+    const pwn = await page.evaluate(() => window.__pwn ?? null);
+    must(/Kept words/.test(text), `the draft's words are gone: ${text.slice(0, 80)}`);
+    must(!asked.length && pwn === null, `requests ${asked.join(", ")}; script ran ${pwn}`);
+    return "words kept; markup, styles and the outside picture dropped";
+  });
+
+  // ---- Spreadsheet Editor
+  await t("spreadsheet: CSV export can't start a formula in Excel; numbers stay numbers", async (page) => {
+    const { click } = await sheetPage(page);
+    await click(0, 0);
+    for (const v of ["@SUM(1+1)", "+cmd", "-12.5", "plain"]) { await page.keyboard.type(v); await page.keyboard.press("Enter"); }
+    const csv = (await saveFile(page, "csv")).toString("utf8").replace(/^﻿/, "").trim().split(/\r?\n/).map((l) => l.replace(/^"|"$/g, ""));
+    must(csv[0] === "'@SUM(1+1)" && csv[1] === "'+cmd" && csv[2] === "-12.5" && csv[3] === "plain", `CSV lines: ${JSON.stringify(csv)}`);
+    return csv.join(" | ");
+  });
+
+  await t("spreadsheet: text in an Excel file that looks like a formula opens as text", async (page) => {
+    const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet("Data");
+    ws.getCell("A1").value = "=1+2"; ws.getCell("A2").value = "007"; ws.getCell("A3").value = { formula: "2*3", result: 6 };
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    const { click, shown, bar } = await sheetPage(page);
+    await page.locator("input[type=file]").first().setInputFiles({ name: "data.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: buf });
+    await page.waitForTimeout(1500);
+    const cells = await shown();
+    must(cells.includes("=1+2") && cells.includes("007") && cells.includes("6") && !cells.includes("3"), `cells: ${JSON.stringify(cells.filter(Boolean).slice(0, 8))}`);
+    await click(0, 2);
+    must(await bar() === "=2*3", `a real formula isn't a formula: ${await bar()}`);
+    return "text stays text; formulas stay formulas";
+  });
+
+  await t("spreadsheet: Save while still typing in a cell keeps what was typed", async (page) => {
+    const { click } = await sheetPage(page);
+    await click(1, 1);
+    await page.keyboard.type("typed, not entered");
+    const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await saveFile(page, "xlsx"));
+    const v = wb.worksheets[0].getCell("B2").value;
+    must(v === "typed, not entered", `B2 in the saved file: ${JSON.stringify(v)}`);
+    return "kept";
+  });
+
+  // A running total 5,000 rows long overflowed the stack and showed #VALUE!; SUMPRODUCT over it
+  // took seconds (each step flattened the ranges again).
+  await t("spreadsheet: a 5,000-row chain and SUMPRODUCT over it work out, quickly", async (page) => {
+    await page.goto(`${base}/en/spreadsheet-editor`, { waitUntil: "networkidle" });
+    await page.evaluate(() => {
+      const cells = { A1: { v: "1" }, B1: { v: "=A5000" }, C1: { v: "=SUMPRODUCT(A1:A5000,A1:A5000)" }, D1: { v: "=IFERROR(A5000,-1)" }, E1: { v: "=E2" }, E2: { v: "=E1" } };
+      for (let r = 2; r <= 5000; r++) cells[`A${r}`] = { v: `=A${r - 1}+1` };
+      localStorage.setItem("allkit:sheet", JSON.stringify({ name: "Chain", book: { sheets: [{ name: "Sheet1", cells, widths: {}, heights: {} }] } }));
+    });
+    const t0 = Date.now();
+    await page.reload({ waitUntil: "networkidle" });
+    await page.getByRole("application", { name: /Spreadsheet/ }).waitFor();
+    await page.waitForTimeout(500);
+    const cells = await page.evaluate(() => [...document.querySelectorAll(".sx-cell")].map((e) => e.textContent));
+    const ms = Date.now() - t0;
+    must(cells.includes("5000") && cells.some((c) => c.replace(/\D/g, "") === "41679167500") && cells.filter((c) => c === "5000").length >= 2, `cells: ${JSON.stringify(cells.filter(Boolean).slice(0, 12))}`);
+    must(!cells.includes("#VALUE!") && cells.includes("#CIRC!"), `errors: ${cells.filter((c) => c.startsWith("#")).join(", ")} (only E1:E2, a real loop, should be #CIRC!)`);
+    must(ms < 15000, `took ${ms} ms`);
+    return `5000, SUMPRODUCT 41,679,167,500, in ${ms} ms`;
   });
 
   await browser.close();
