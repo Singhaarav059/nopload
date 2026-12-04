@@ -57,10 +57,11 @@ function Rail({ families, contact, path }: Props & { path: string }) {
       <Link href={home} className="side-logo" aria-label={`${BRAND.name}: ${t("nav.home")}`} onClick={(e) => goHome(e, home)}>
         <Logo />
       </Link>
-      <button type="button" className="side-search" onClick={openCommandBar} aria-label={t("cmd.label")}>
+      {/* Named by its visible words (an aria-label must contain them, WCAG 2.5.3), the key hint left out. */}
+      <button type="button" data-command className="side-search" onClick={openCommandBar} title={t("cmd.label")} aria-keyshortcuts="Meta+K Control+K">
         <Search size={15} strokeWidth={2} aria-hidden />
         <span>{t("home.searchPlaceholder")}</span>
-        <kbd><span className="k-mac">⌘K</span><span className="k-pc">Ctrl K</span></kbd>
+        <kbd aria-hidden><span className="k-mac">⌘K</span><span className="k-pc">Ctrl K</span></kbd>
       </button>
       <nav className="side-nav">
         <ul>

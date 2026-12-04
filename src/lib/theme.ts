@@ -1,5 +1,5 @@
-// The colour theme: light unless dark or the device's setting ("system") was
-// chosen in the header or settings (src/components/ThemeMenu.tsx). A choice
+// The colour theme: dark (DEFAULT_THEME) unless light or the device's setting
+// ("system") was chosen in the header or settings (src/components/ThemeMenu.tsx). A choice
 // is kept in localStorage; dark and light show as data-theme on <html>,
 // which globals.css reads (no data-theme: the device's setting).
 

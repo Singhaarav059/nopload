@@ -183,12 +183,12 @@ for (const engine of engines()) {
     const system = await open("system");
     must(system.body < 80 && system.text > 150, `system on a dark device: body bg ${system.body}`);
     const unset = await open(null);
-    must(unset.body > 200, `nothing chosen on a dark device: body bg ${unset.body} (light is the default)`);
+    must(unset.body < 80, `nothing chosen: body bg ${unset.body} (dark is the default, src/lib/theme.ts)`);
     await page.emulateMedia({ colorScheme: "light" });
     const sysLight = await open("system");
     must(sysLight.body > 200, `system on a light device: body bg ${sysLight.body}`);
     await page.evaluate(() => localStorage.removeItem("theme"));
-    return `dark ${JSON.stringify(dark)}; system follows the device; default light`;
+    return `dark ${JSON.stringify(dark)}; system follows the device; default dark`;
   });
 
   // As a keyboard user does: Tab, and Enter on each skip link met (the page's,
@@ -217,7 +217,9 @@ for (const engine of engines()) {
     await page.goto(base + "/en/keyboard-tester", { waitUntil: "load" });
     await page.waitForTimeout(1000);
     const before = await page.evaluate(() => document.activeElement?.tagName);
-    for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
+    // Safari moves only between fields on Tab; Option+Tab reaches buttons too.
+    const key = page.context().browser().browserType().name() === "webkit" ? "Alt+Tab" : "Tab";
+    for (let i = 0; i < 3; i++) await page.keyboard.press(key);
     const after = await page.evaluate(() => `${document.activeElement?.tagName}:${(document.activeElement?.innerText || "").slice(0, 20)}`);
     must(!/^BODY/.test(after), `focus stayed on ${after} after 3× Tab (was ${before})`);
     return `focus moved to ${after}`;

@@ -376,7 +376,7 @@ await test("compress-pdf-to-{100,200,500}kb: in every language and the sitemap, 
       if (app?.url !== abs(path)) bad.push(`${path} JSON-LD url ${app?.url}`);
     }
   ok(!bad.length, `${bad.length} problems, e.g. ${bad.slice(0, 3).join("; ")}`);
-  ok(/<h1[^>]*>Compress PDF to 100 KB<\/h1>/.test(read("en/compress-pdf-to-100kb.html")), "en/compress-pdf-to-100kb has no h1");
+  ok(/<h1[^>]*>Compress PDF to 100 KB(<svg[^>]*aria-hidden[\s\S]*?<\/svg>)?<\/h1>/.test(read("en/compress-pdf-to-100kb.html")), "en/compress-pdf-to-100kb has no h1");
 });
 
 await test("a release build without NEXT_PUBLIC_SITE_URL stops", () => {
