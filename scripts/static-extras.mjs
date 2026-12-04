@@ -179,6 +179,10 @@ for (const html of walk(out).filter((f) => f.endsWith(".html"))) {
     if (known.has(url)) shell.add(url);
   }
 }
+// The site's own fonts (next/font, all in _next/static/media): one that isn't
+// preloaded (the hand-drawn notes' Caveat) is in no page's HTML, so a page
+// that first draws it offline would throw "Load failed" without this.
+for (const url of known) if (/^\/_next\/static\/media\/[^/]+\.woff2$/.test(url)) shell.add(url);
 // The stubs that load a dynamic import's chunks (next/dynamic views, P3-03):
 // a few hundred bytes each, and no page names them, so a page that used one
 // offline would find it missing. They're precached with the shell.
