@@ -131,6 +131,7 @@
     "test:e2e:scrub": "node tests/e2e/scrub.mjs",
     "test:e2e:exactsize": "node tests/e2e/exactsize.mjs chromium",
     "test:ean": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/ean.mjs",
+    "test:barcodes": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/barcodes.mjs",
     "test:scanner": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/scanner-quad.mjs",
     "test:e2e:scanner": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/e2e/scanner.mjs",
     "test:quality": "node tests/quality.mjs",

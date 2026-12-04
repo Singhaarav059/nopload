@@ -66,10 +66,13 @@ Compared on 2026-12-03 against jellykit.site's sitemap (546 tools in 12 families
 - **Folder inspector:** pick or drop a folder for sizes by type and subfolder, biggest files, likely duplicates and a CSV of every file.
 - **PDF slideshow:** full-screen presenting with keys, click/tap, auto-advance, loop, blank screen and a clock.
 
+## Also closed (2026-12-04)
+
+- **QR and barcode scanning everywhere:** jsQR and a built-in EAN/UPC reader take over where the browser has no BarcodeDetector (Firefox, Safari, Chrome on Windows and Linux).
+- **AI background removal:** BiRefNet or MODNet on the device finds the subject in any photo, beside the solid-colour keyer.
+- **Codes:** QR codes with a logo, corner styles and a transparent background; Code 93, UPC-E and ITF-14 barcodes; a Data Matrix generator (with GS1); every code saves as SVG or PNG.
+
 ## Still open
 
-- **QR scanning** uses the browser's own BarcodeDetector. Chrome and Edge have it on Android, Mac and ChromeOS, but desktop Windows/Linux and Firefox do not.
-  - Fix: bundle a decoder such as `jsqr`. That needs a new dependency and an updated lockfile, so it is the owner's call.
-- **Remove background** keys out a solid backdrop only. AI segmentation would need a model download, following the opt-in model approach of P2-06.
 - **Video tools re-encode in real time** with MediaRecorder: a 3-minute clip takes about 3 minutes, and the tab has to stay open.
 - **Not built:** per-platform social image pages as separate URLs (they are presets inside the social image resizer).

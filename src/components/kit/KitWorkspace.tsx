@@ -490,9 +490,19 @@ function NumberBox({ label, value, min, max, step, unit, className = "", onChang
   );
 }
 
+// A blob's URL, revoked once nothing shows it: when the blob changes or the
+// picture goes, not when React runs an effect's cleanup and set-up again in
+// development (that left the picture pointing at a revoked URL).
 function useUrl(blob: Blob | null) {
   const url = useMemo(() => (blob ? URL.createObjectURL(blob) : ""), [blob]);
-  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  const shown = useRef({ url: "", alive: false });
+  useEffect(() => {
+    shown.current = { url, alive: true };
+    return () => {
+      shown.current.alive = false;
+      setTimeout(() => { if (url && (!shown.current.alive || shown.current.url !== url)) URL.revokeObjectURL(url); }, 0);
+    };
+  }, [url]);
   return url;
 }
 
@@ -515,6 +525,38 @@ function save(blob: Blob, name: string) {
 
 function DlBtn({ blob, name, label = "Download" }: { blob: Blob; name: string; label?: string }) {
   return <button type="button" className="btn btn-primary btn-sm" onClick={() => save(blob, name)}><Download size={14} /> {label}</button>;
+}
+
+// An SVG result as a PNG: at the size the SVG gives itself (a QR code's pixels
+// per module, a barcode's bar width), or 1024 px on its long side when it gives
+// none. A transparent background stays transparent.
+async function svgToPng(svg: string) {
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const root = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
+    const sized = parseFloat(root.getAttribute("width") ?? "") > 0 && parseFloat(root.getAttribute("height") ?? "") > 0;
+    let w = img.naturalWidth || 1024, h = img.naturalHeight || 1024;
+    if (!sized) { const k = 1024 / Math.max(w, h); w *= k; h *= k; }
+    const c = document.createElement("canvas");
+    c.width = Math.round(w); c.height = Math.round(h);
+    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("no PNG"))), "image/png"));
+  } finally { URL.revokeObjectURL(url); }
+}
+function PngBtn({ svg, name }: { svg: string; name: string }) {
+  const [err, setErr] = useState("");
+  return (
+    <>
+      <button type="button" className="btn btn-primary btn-sm" data-kit-png onClick={async () => {
+        setErr("");
+        try { save(await svgToPng(svg), name.replace(/\.svg$/i, "") + ".png"); } catch { setErr("This browser couldn't draw it as a PNG; save the SVG instead."); }
+      }}><Download size={14} /> PNG</button>
+      {err && <span role="alert" className="self-center text-[13px] text-muted">{err}</span>}
+    </>
+  );
 }
 
 // The phone's share sheet (Messages, Mail, Drive…), where the browser can share files.
@@ -586,7 +628,7 @@ export function Result({ out, tool }: { out: Out; tool: KitTool }) {
     return (
       <div className="card grid gap-3 p-4">
         <SvgPreview blob={blob} />
-        <div className="flex flex-wrap gap-2"><DlBtn blob={blob} name={out.name ?? `${tool.slug}.svg`} label="SVG" /><CopyBtn text={out.svg} label="Copy SVG" /></div>
+        <div className="flex flex-wrap gap-2"><DlBtn blob={blob} name={out.name ?? `${tool.slug}.svg`} label="SVG" /><PngBtn svg={out.svg} name={out.name ?? `${tool.slug}.svg`} /><CopyBtn text={out.svg} label="Copy SVG" /></div>
       </div>
     );
   }

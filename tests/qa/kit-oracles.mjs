@@ -222,6 +222,7 @@ export const ORACLES = {
 const EXTRA = {
   "statistics-calculator": [{ name: "150k numbers (no stack overflow)", spec: { text: Array.from({ length: 150000 }, (_, i) => i % 1000).join(", ") }, expect: has(/Count:? 150,?000/) }],
   "pixel-art-converter": [{ name: "512 px across with a palette", spec: { files: ["photo.png"], o: { px: 512, pal: "16" } }, expect: (o) => (find(o, "image") || find(o, "files") ? true : `no image: ${o?.kind} ${o?.error ?? ""}`) }],
+  "data-matrix-generator": [{ name: "123456 is 3 codewords, the 10×10 symbol's capacity; with a 2-module quiet zone the SVG is 14 modules square", spec: { text: "123456", o: { gs1: false, size: "0", scale: 8, margin: 2 } }, expect: (o) => { const d = find(o, "svg")?.dim; return (d?.w === 14 * 8 && d?.h === 14 * 8) || `svg ${d?.w}×${d?.h}, expected 112×112`; } }],
   "barcode-generator": [{ name: "EAN-13 quiet zones 11 and 7 modules", spec: { text: "4006381333931", o: { kind: "ean13" } }, expect: (o) => { const w = find(o, "svg")?.dim?.w; return w === (95 + 18) * 2 || `svg width ${w}, expected ${(95 + 18) * 2} (95 modules + 11 + 7, scale 2)`; } }],
   "emi-calculator": [{ name: "yearly schedule sums interest over the year", spec: { o: { p: 2500000, r: 8.5, m: 240 } }, expect: has("210,591.24") }],
   "invoice-generator": [

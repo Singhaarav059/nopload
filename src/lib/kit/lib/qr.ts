@@ -146,10 +146,42 @@ export function qrMatrix(text: string, ecc: Ecc = "M"): boolean[][] {
   return m;
 }
 
-export function qrSvg(text: string, o: { ecc?: Ecc; fg?: string; bg?: string; margin?: number; scale?: number; round?: boolean } = {}) {
+// `eyes`: the three finder squares drawn square, rounded or round (data dots
+// stay as `round` says). `logo`: a picture (data URL) over the middle, `logoSize`
+// of the code's width (0.1–0.3), on a pad of the background; the modules under
+// it are left out, and error correction has to cover them. `bg` "none": no background.
+export type QrStyle = { ecc?: Ecc; fg?: string; bg?: string; margin?: number; scale?: number; round?: boolean; eyes?: "square" | "rounded" | "dot"; logo?: string; logoSize?: number };
+export function qrSvg(text: string, o: QrStyle = {}) {
   const m = qrMatrix(text, o.ecc ?? "M");
-  const mg = o.margin ?? 4, n = m.length + mg * 2, s = o.scale ?? 10;
+  const size = m.length, mg = o.margin ?? 4, n = size + mg * 2, s = o.scale ?? 10;
+  const fg = o.fg ?? "#000", bg = o.bg ?? "#fff";
+  const finder = (x: number, y: number) => (x < 7 && y < 7) || (x >= size - 7 && y < 7) || (x < 7 && y >= size - 7);
+  const shaped = !!o.round || (o.eyes ?? "square") !== "square";
+  // The logo's pad, in modules from the code's top left, kept to whole modules.
+  const pad = o.logo ? Math.min(Math.round(size * 0.3), Math.max(3, Math.round(size * Math.min(0.3, Math.max(0.1, o.logoSize ?? 0.2))))) + 2 : 0;
+  const p0 = Math.floor((size - pad) / 2);
+  const under = (x: number, y: number) => pad > 0 && x >= p0 && x < p0 + pad && y >= p0 && y < p0 + pad;
   let path = "";
-  m.forEach((row, y) => row.forEach((on, x) => { if (on) path += o.round ? `M${x + mg + 0.5} ${y + mg}a.5 .5 0 1 1 0 1a.5 .5 0 1 1 0-1z` : `M${x + mg} ${y + mg}h1v1h-1z`; }));
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" width="${n * s}" height="${n * s}" shape-rendering="${o.round ? "geometricPrecision" : "crispEdges"}"><rect width="100%" height="100%" fill="${o.bg ?? "#fff"}"/><path d="${path}" fill="${o.fg ?? "#000"}"/></svg>`;
+  m.forEach((row, y) => row.forEach((on, x) => {
+    if (!on || under(x, y) || (shaped && finder(x, y))) return;
+    path += o.round ? `M${x + mg + 0.5} ${y + mg}a.5 .5 0 1 1 0 1a.5 .5 0 1 1 0-1z` : `M${x + mg} ${y + mg}h1v1h-1z`;
+  }));
+  let eyes = "";
+  if (shaped) {
+    for (const [ex, ey] of [[0, 0], [size - 7, 0], [0, size - 7]]) {
+      const x = ex + mg, y = ey + mg;
+      eyes += o.eyes === "dot"
+        ? `<circle cx="${x + 3.5}" cy="${y + 3.5}" r="3" fill="none" stroke="${fg}" stroke-width="1"/><circle cx="${x + 3.5}" cy="${y + 3.5}" r="1.5" fill="${fg}"/>`
+        : o.eyes === "rounded"
+          ? `<rect x="${x + 0.5}" y="${y + 0.5}" width="6" height="6" rx="1.6" fill="none" stroke="${fg}" stroke-width="1"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3" rx="0.9" fill="${fg}"/>`
+          : `<path d="M${x} ${y}h7v7h-7zM${x + 1} ${y + 1}v5h5v-5zM${x + 2} ${y + 2}h3v3h-3z" fill="${fg}" fill-rule="evenodd"/>`;
+    }
+  }
+  let logo = "";
+  if (o.logo) {
+    const x = p0 + mg, inset = 0.6;
+    logo = `<rect x="${x}" y="${x}" width="${pad}" height="${pad}" rx="${pad * 0.12}" fill="${bg === "none" ? "#fff" : bg}"/><image href="${o.logo}" x="${x + inset}" y="${x + inset}" width="${pad - 2 * inset}" height="${pad - 2 * inset}" preserveAspectRatio="xMidYMid meet"/>`;
+  }
+  const back = bg === "none" ? "" : `<rect width="100%" height="100%" fill="${bg}"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" width="${n * s}" height="${n * s}" shape-rendering="${shaped ? "geometricPrecision" : "crispEdges"}">${back}<path d="${path}" fill="${fg}"/>${eyes}${logo}</svg>`;
 }
