@@ -378,7 +378,7 @@ line B</pre>
     await dl.waitFor({ timeout: 90000 });
     const [d] = await Promise.all([page.waitForEvent("download"), dl.click()]);
     const z = await JSZip.loadAsync(readFileSync(await d.path()));
-    const media = Object.keys(z.files).filter((f) => /^ppt\/media\//.test(f));
+    const media = Object.keys(z.files).filter((f) => /^ppt\/media\/./.test(f) && !z.files[f].dir);
     const heads = await Promise.all(media.map(async (f) => (await z.file(f).async("nodebuffer")).subarray(0, 12)));
     const webps = heads.filter((h) => h.subarray(8, 12).toString("latin1") === "WEBP").length;
     must(media.length === 1 && !webps, `media ${media.join(", ")}; ${webps} still WebP (${webp.slice(5, 15)} in)`);
