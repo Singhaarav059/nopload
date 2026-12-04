@@ -1257,6 +1257,7 @@ const d: { [K in DictKey]?: string } = {
   "app.reader": "Kisomaji",
   "app.tools": "Zana",
   "app.settings": "Mipangilio",
+  "nav.more": "Zaidi",
   "app.morning": "Habari za asubuhi",
   "app.afternoon": "Habari za mchana",
   "app.evening": "Habari za jioni",

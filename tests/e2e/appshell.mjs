@@ -184,8 +184,8 @@ await suite(async ({ name, browser, test }) => {
       await page.keyboard.press("Enter");
       await page.waitForURL(/\/en\/compress-pdf/);
       // Opened again, the tool just used is first under Recent.
-      // The header's search field (a button named by its words, "Search tools").
-      await page.locator("button[data-command]").click();
+      // The search field in view (the header's, or the sidebar's on a tool page), a button named by its words.
+      await page.locator("button[data-command]:visible").first().click();
       await bar.getByText(t["cmd.recent"]).waitFor();
       await bar.getByRole("combobox").fill("join files");
       if (!(await bar.getByRole("option").first().textContent()).includes(t["tool.merge.name"])) throw new Error("join files isn't Merge");
@@ -197,15 +197,31 @@ await suite(async ({ name, browser, test }) => {
     }
   });
 
-  await test("website: no app frame without ?app=1", async () => {
+  await test("website on a phone: not the app, but the phone tab bar with the website's tabs, and the footer", async () => {
     const ctx = await browser.newContext({ locale: "en-US", ...DEVICES[0].ctx, ...(mobileOk ? {} : { isMobile: undefined }) });
     const page = await ctx.newPage();
     try {
       await open(page, "/en?app=0", { waitUntil: "domcontentloaded" });
       if (await page.evaluate(() => document.documentElement.dataset.app)) throw new Error("app mode on the website");
-      if (await page.getByRole("navigation", { name: t["app.nav"] }).count()) throw new Error("app navigation shown");
+      const bar = page.getByRole("navigation", { name: t["app.nav"] });
+      await bar.waitFor();
+      const tabs = await bar.locator("[data-tab]").evaluateAll((els) => els.map((e) => e.dataset.tab).join(","));
+      if (tabs !== "home,tools,search,flows,settings") throw new Error(`tabs ${tabs}`);
       await page.locator("[data-site-footer]").waitFor({ state: "attached" });
-      return "website as before";
+      return `website tabs ${tabs}, footer kept`;
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  await test("website on a desktop: no tab bar", async () => {
+    const ctx = await browser.newContext({ locale: "en-US", ...DEVICES[4].ctx });
+    const page = await ctx.newPage();
+    try {
+      await open(page, "/en", { waitUntil: "load" });
+      await page.waitForTimeout(800);
+      if (await page.getByRole("navigation", { name: t["app.nav"] }).isVisible()) throw new Error("a tab bar on the desktop website");
+      return "none";
     } finally {
       await ctx.close();
     }

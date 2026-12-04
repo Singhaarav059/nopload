@@ -2472,6 +2472,7 @@ const en = {
   "app.reader": "Reader",
   "app.tools": "Tools",
   "app.settings": "Settings",
+  "nav.more": "More",
   "app.morning": "Good morning",
   "app.afternoon": "Good afternoon",
   "app.evening": "Good evening",

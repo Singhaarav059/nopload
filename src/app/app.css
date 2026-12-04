@@ -20,7 +20,7 @@
   --side-w: 0px;
   overscroll-behavior: none;
 }
-:root[data-app][data-nav="tabs"] { --tabbar-h: 86px; }
+:root[data-tabs] { --tabbar-h: 86px; }
 :root[data-app][data-nav="rail"] { --side-w: 80px; }
 :root[data-app][data-nav="sidebar"] { --side-w: 264px; }
 :root[data-app][data-nav="fluent"] { --side-w: 280px; }
@@ -31,8 +31,8 @@
   padding-inline-start: var(--side-w);
 }
 /* With the tab bar, a little room above it, so the last thing on the page doesn't touch it. */
-:root[data-app][data-nav="tabs"] body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px); }
-:root[data-app][data-sheet] body { overflow: hidden; }
+:root[data-tabs] body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px); }
+:root[data-sheet] body { overflow: hidden; }
 
 /* An app's controls aren't text to select or links to preview. */
 :root[data-app] :is(nav, header, button, .btn, .app-tab, .app-side-item, .app-launch) {
@@ -59,7 +59,7 @@
   padding-inline: 16px 10px;
 }
 
-:root[data-app][data-form="phone"] header[data-site-header] > div { height: 46px; }
+:root[data-tabs] header[data-site-header] > div { height: 46px; }
 /* Bars that stick under the header stick under the app's shorter one. */
 :root[data-app] [data-sticky-bar] { top: calc(52px + env(safe-area-inset-top)); }
 :root[data-app][data-form="phone"] [data-sticky-bar] { top: calc(46px + env(safe-area-inset-top)); }
@@ -94,7 +94,7 @@
 /* The tab bar in the page as built, before the app has started: shown at
    once where the app will show it, so the first frame is the app's. */
 .app-tabbar[data-tabbar="pre"] { display: none; }
-:root[data-app][data-nav="tabs"] .app-tabbar[data-tabbar="pre"] { display: grid; }
+:root[data-tabs] .app-tabbar[data-tabbar="pre"] { display: grid; }
 .app-tab {
   display: flex;
   flex-direction: column;
@@ -717,7 +717,7 @@ html[data-viewer] body { overflow: hidden; }
 .vw-tabs button span { font-size: 11px; padding: 0 5px; border-radius: 999px; background: color-mix(in oklab, currentColor 14%, transparent); }
 
 /* App mode, phones: the sticky action bar sits above the tab bar, not under it. */
-:root[data-app][data-nav="tabs"] [data-sticky-action] { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
+:root[data-tabs] [data-sticky-action] { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
 /* App mode: a tool's page opens with its name and the work, not the website's introduction. */
 :root[data-app] [data-app-toolhead] { padding-top: 6px; padding-bottom: 10px; }
 :root[data-app] [data-app-toolhead] > div:not([aria-hidden]) { margin-top: 0; }
@@ -763,8 +763,19 @@ html[data-viewer] body { overflow: hidden; }
 :root[data-app][data-form="phone"] header[data-site-header] .icon-btn:active { scale: 0.9; }
 
 @media (prefers-reduced-motion: reduce) {
-  :root[data-app] header[data-site-header] { transition: none !important; }
+  :root:is([data-app], [data-tabs]) header[data-site-header] { transition: none !important; }
 }
+/* The website on a phone: search, theme and the menu live in the tab bar
+   (Search, More), so the header keeps the logo and the coffee cup. */
+:root[data-tabs]:not([data-app]) [data-tabs-hide] { display: none !important; }
+/* Tools sheet: the other families as coloured chips, above the PDF tools. */
+.app-fams { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.app-fam {
+  display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); font-size: 14px; font-weight: 550; color: var(--ink);
+}
+.app-fam .dir-dot { width: 8px; height: 8px; border-radius: 99px; background: var(--fam); }
+.app-fam:active { scale: 0.95; }
 
 /* ---------- While a page loads ---------- */
 /* A page's shape in grey, shimmering, until it's there (loading.tsx). */
@@ -883,7 +894,7 @@ html[data-viewer] body { overflow: hidden; }
    orange pill with its name (white on the deep orange); the others are
    icons. The pill glides: its width and colour move with a spring, its
    name unfolds, its icon pops. */
-:root[data-app] .app-tabbar[data-tabbar] {
+:root[data-tabs] .app-tabbar[data-tabbar] {
   display: flex; align-items: center; gap: 4px;
   inset-inline: 14px; bottom: calc(12px + env(safe-area-inset-bottom)); height: 64px; padding: 7px;
   border-radius: 999px; border: 1px solid color-mix(in oklab, var(--ink) 10%, transparent);
@@ -893,29 +904,29 @@ html[data-viewer] body { overflow: hidden; }
   animation: app-bar-in 560ms var(--ease-spring) both;
 }
 .app-tabbar[data-tabbar="pre"] { display: none; }
-:root[data-app][data-nav="tabs"] .app-tabbar[data-tabbar="pre"] { display: flex; }
-:root[data-app] .app-tabbar[data-tabbar] .app-tab {
+:root[data-tabs] .app-tabbar[data-tabbar="pre"] { display: flex; }
+:root[data-tabs] .app-tabbar[data-tabbar] .app-tab {
   position: relative; flex: 1 1 0; min-width: 0; height: 100%; flex-direction: row; gap: 0; padding: 0 10px;
   border-radius: 999px; color: var(--muted);
   transition: flex-grow 520ms var(--ease-spring), background-color 300ms, color 200ms, gap 400ms var(--ease-spring);
 }
-:root[data-app] .app-tabbar[data-tabbar] .app-tab:active { scale: 0.94; transition-duration: 90ms; }
-:root[data-app] .app-tabbar[data-tabbar] .app-tab[aria-current] {
+:root[data-tabs] .app-tabbar[data-tabbar] .app-tab:active { scale: 0.94; transition-duration: 90ms; }
+:root[data-tabs] .app-tabbar[data-tabbar] .app-tab[aria-current] {
   flex-grow: 3.4; gap: 7px; color: var(--brand-ink); background: var(--brand-fill);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 8px 18px -8px color-mix(in oklab, var(--brand) 80%, transparent);
 }
-:root[data-app] .app-tabbar[data-tabbar] .app-tab-icon { width: auto; height: auto; background: none; }
-:root[data-app] .app-tabbar[data-tabbar] .app-tab[aria-current] .app-tab-icon { animation: app-tab-pop 460ms var(--ease-spring); }
+:root[data-tabs] .app-tabbar[data-tabbar] .app-tab-icon { width: auto; height: auto; background: none; }
+:root[data-tabs] .app-tabbar[data-tabbar] .app-tab[aria-current] .app-tab-icon { animation: app-tab-pop 460ms var(--ease-spring); }
 /* The name: folded to nothing, unfolded on the chosen tab. */
-:root[data-app] .app-tabbar[data-tabbar] .app-tab-label {
+:root[data-tabs] .app-tabbar[data-tabbar] .app-tab-label {
   display: grid; grid-template-columns: 0fr; overflow: hidden; font-size: 13.5px; font-weight: 650; letter-spacing: -0.01em;
   opacity: 0; transition: grid-template-columns 480ms var(--ease-spring), opacity 220ms;
 }
-:root[data-app] .app-tabbar[data-tabbar] .app-tab-label > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-:root[data-app] .app-tabbar[data-tabbar] .app-tab[aria-current] .app-tab-label { grid-template-columns: 1fr; opacity: 1; transition-delay: 0ms, 90ms; text-shadow: 0 1px 1px rgb(120 30 0 / 0.35); }
+:root[data-tabs] .app-tabbar[data-tabbar] .app-tab-label > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:root[data-tabs] .app-tabbar[data-tabbar] .app-tab[aria-current] .app-tab-label { grid-template-columns: 1fr; opacity: 1; transition-delay: 0ms, 90ms; text-shadow: 0 1px 1px rgb(120 30 0 / 0.35); }
 @keyframes app-tab-pop { 0% { scale: 0.7; rotate: -12deg; } 60% { scale: 1.15; rotate: 4deg; } 100% { scale: 1; rotate: 0deg; } }
 @keyframes app-bar-in { from { translate: 0 calc(100% + 24px); opacity: 0; } }
 :root[data-sheet] .app-tabbar[data-tabbar] .app-tab:not([aria-current]) { opacity: 0.7; }
 @media (prefers-reduced-motion: reduce) {
-  :root[data-app] .app-tabbar[data-tabbar], :root[data-app] .app-tabbar[data-tabbar] * { animation: none !important; transition: none !important; }
+  :root[data-tabs] .app-tabbar[data-tabbar], :root[data-tabs] .app-tabbar[data-tabbar] * { animation: none !important; transition: none !important; }
 }

@@ -656,6 +656,7 @@ const d: { [K in DictKey]?: string } = {
   "app.reader": "อ่าน",
   "app.tools": "เครื่องมือ",
   "app.settings": "การตั้งค่า",
+  "nav.more": "เพิ่มเติม",
   "app.morning": "อรุณสวัสดิ์",
   "app.afternoon": "สวัสดีตอนบ่าย",
   "app.evening": "สวัสดีตอนเย็น",

@@ -2096,6 +2096,7 @@ const d: { [K in DictKey]?: string } = {
   "app.reader": "वाचन",
   "app.tools": "टूल्स",
   "app.settings": "सेटिंग्ज",
+  "nav.more": "अधिक",
   "app.morning": "सुप्रभात",
   "app.afternoon": "नमस्कार",
   "app.evening": "शुभ संध्याकाळ",

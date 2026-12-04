@@ -3,12 +3,16 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Home, LayoutGrid, Workflow, Settings2, Search, X, ChevronDown, BookOpenText } from "lucide-react";
+import { Home, LayoutGrid, Workflow, Settings2, Search, X, ChevronDown, BookOpenText, Menu } from "lucide-react";
 import { useI18n } from "./I18n";
 import { ThemeSwitch } from "./ThemeMenu";
 import { ToolIcon } from "./ToolIcon";
 import { IntentLink } from "./IntentLink";
 import { RememberSwitch } from "./RecentFiles";
+import { openCommandBar } from "./CommandBar";
+import { CoffeeCup, CoffeeLink } from "./Coffee";
+import { FAMILIES } from "@/lib/kit/types";
+import { FAMILY_COLOUR } from "@/lib/palette";
 import { CATEGORIES, TOOLS } from "@/lib/tools";
 import { LOCALES, type Locale } from "@/lib/i18n/locales";
 import { switchLanguage } from "@/lib/i18n/slugs";
@@ -24,15 +28,17 @@ import { haptic, subscribeDevice, type Form, type Nav, type Os } from "@/lib/dev
 //   iPad, Mac     a sidebar of the tools by family
 //   Android tablet, ChromeOS  a navigation rail
 //   Windows       a navigation pane, the chosen item marked at its edge
-// In a browser tab it shows nothing: the site's own header and footer stay.
+// The website on a phone (or a window under 640 px) gets the phones' tab bar
+// too, since 12-05: Home, Tools, Search, Workflows and More, one thumb away,
+// with the site's own header (slimmer) and footer.
 
-type Device = { os: Os | null; form: Form | null; nav: Nav | null; app: boolean };
-const SERVER: Device = { os: null, form: null, nav: null, app: false };
+type Device = { os: Os | null; form: Form | null; nav: Nav | null; app: boolean; tabs: boolean };
+const SERVER: Device = { os: null, form: null, nav: null, app: false, tabs: false };
 let last: Device = SERVER;
 const read = (): Device => {
   const d = document.documentElement.dataset;
-  const next = { os: (d.os as Os) ?? null, form: (d.form as Form) ?? null, nav: (d.nav as Nav) ?? null, app: !!d.app };
-  if (next.os !== last.os || next.form !== last.form || next.nav !== last.nav || next.app !== last.app) last = next;
+  const next = { os: (d.os as Os) ?? null, form: (d.form as Form) ?? null, nav: (d.nav as Nav) ?? null, app: !!d.app, tabs: d.tabs !== undefined };
+  if (next.os !== last.os || next.form !== last.form || next.nav !== last.nav || next.app !== last.app || next.tabs !== last.tabs) last = next;
   return last;
 };
 
@@ -43,21 +49,21 @@ export function useDevice() {
 type Sheet = null | "tools" | "settings";
 
 export function AppShell() {
-  const { os, form, nav, app } = useDevice();
+  const { os, form, nav, app, tabs } = useDevice();
   const [sheet, setSheet] = useState<Sheet>(null);
   // The sheets are built once, while the app is idle, and then only shown
   // and hidden: a tap opens one at once instead of first building a hundred
   // tool tiles.
   const [warm, setWarm] = useState(false);
   useEffect(() => {
-    if (!app) return;
+    if (!app && !tabs) return;
     if (typeof requestIdleCallback === "function") {
       const id = requestIdleCallback(() => setWarm(true), { timeout: 4000 });
       return () => cancelIdleCallback(id);
     }
     const id = setTimeout(() => setWarm(true), 1500);
     return () => clearTimeout(id);
-  }, [app]);
+  }, [app, tabs]);
   // A page can open a sheet: the home's "Tools" tile (HomeBoard.tsx).
   useEffect(() => {
     const show = (e: Event) => {
@@ -74,15 +80,16 @@ export function AppShell() {
     setSheet(null);
   }
   useRipple(os === "android");
+  // The website keeps its header in place (the coffee cup stays in view); the app tucks it away.
   useHeaderOnScroll(app && form === "phone");
   useMascotGaze();
   // Until the app has started (and in the page as built), the tab bar is
   // there anyway, hidden unless the page turns out to be the app on a phone
   // (app.css): the app's first frame already has it, instead of it arriving.
-  if (!app) return <TabBar open={setSheet} sheet={null} pre />;
+  if (!app && !tabs) return <TabBar open={setSheet} sheet={null} pre />;
   return (
     <>
-      {nav === "tabs" ? <TabBar open={setSheet} sheet={sheet} /> : <Side nav={nav} open={setSheet} />}
+      {tabs ? <TabBar open={setSheet} sheet={sheet} /> : <Side nav={nav} open={setSheet} />}
       {(["tools", "settings"] as const).map((kind) =>
         warm || sheet === kind ? <BottomSheet key={kind} os={os} phone={form === "phone"} kind={kind} open={sheet === kind} close={() => setSheet(null)} /> : null,
       )}
@@ -90,18 +97,32 @@ export function AppShell() {
   );
 }
 
-function useTabs() {
+type Tab = { id: string; label: string; icon: typeof Home; href?: string; sheet?: Exclude<Sheet, null>; action?: () => void; current: boolean };
+
+function useTabs(): Tab[] {
   const { t, href } = useI18n();
   const pathname = usePathname();
+  const { app } = useDevice();
   const home = href("/");
   const at = (p: string) => pathname === p || pathname === `${p}/`;
+  const onTool = TOOLS.some((x) => x.id !== "view" && at(href(`/${x.slug}`)));
+  if (!app) {
+    // The website on a phone: every way in, one thumb away.
+    return [
+      { id: "home", label: t("nav.home"), icon: Home, href: home, current: at(home) },
+      { id: "tools", label: t("app.tools"), icon: LayoutGrid, sheet: "tools", current: onTool },
+      { id: "search", label: t("viewer.search"), icon: Search, action: openCommandBar, current: false },
+      { id: "flows", label: t("nav.workflows"), icon: Workflow, href: href("/workflows"), current: at(href("/workflows")) },
+      { id: "settings", label: t("nav.more"), icon: Menu, sheet: "settings", current: false },
+    ];
+  }
   return [
     { id: "home", label: t("nav.home"), icon: Home, href: home, current: at(home) },
     // The reader: recent files and the viewer, as a reader app's library.
     { id: "reader", label: t("app.reader"), icon: BookOpenText, href: href("/pdf-viewer"), current: at(href("/pdf-viewer")) },
-    { id: "tools", label: t("app.tools"), icon: LayoutGrid, sheet: "tools" as const, current: TOOLS.some((x) => x.id !== "view" && at(href(`/${x.slug}`))) },
+    { id: "tools", label: t("app.tools"), icon: LayoutGrid, sheet: "tools", current: onTool },
     { id: "flows", label: t("nav.workflows"), icon: Workflow, href: href("/workflows"), current: at(href("/workflows")) },
-    { id: "settings", label: t("app.settings"), icon: Settings2, sheet: "settings" as const, current: false },
+    { id: "settings", label: t("app.settings"), icon: Settings2, sheet: "settings", current: false },
   ];
 }
 
@@ -120,9 +141,13 @@ function TabBar({ open, sheet, pre }: { open: (s: Sheet) => void; sheet: Sheet; 
           </>
         );
         return tab.href ? (
-          <Link key={tab.id} href={tab.href} data-tab={tab.id} aria-current={on ? "page" : undefined} aria-label={tab.label} className="app-tab" onClick={(e) => { haptic(); open(null); if (tab.id === "home") goHome(e, tab.href); }}>
+          <Link key={tab.id} href={tab.href} data-tab={tab.id} aria-current={on ? "page" : undefined} aria-label={tab.label} className="app-tab" onClick={(e) => { haptic(); open(null); if (tab.id === "home") goHome(e, tab.href!); }}>
             {body}
           </Link>
+        ) : tab.action ? (
+          <button key={tab.id} type="button" data-tab={tab.id} aria-label={tab.label} className="app-tab" onClick={() => { haptic(); open(null); tab.action!(); }}>
+            {body}
+          </button>
         ) : (
           <button key={tab.id} type="button" data-tab={tab.id} aria-expanded={on} aria-current={on ? "page" : undefined} aria-label={tab.label} className="app-tab" onClick={() => { haptic(); open(on ? null : tab.sheet!); }}>
             {body}
@@ -300,6 +325,8 @@ function Side({ nav, open }: { nav: Nav | null; open: (s: Sheet) => void }) {
 // on bigger screens. Closed, it stays built but out of the page (hidden).
 function BottomSheet({ os, phone, kind, open, close }: { os: Os | null; phone: boolean; kind: Exclude<Sheet, null>; open: boolean; close: () => void }) {
   const { t } = useI18n();
+  const { app } = useDevice();
+  const title = kind === "tools" ? t("app.tools") : app ? t("app.settings") : t("nav.more");
   // A modal while open: focus inside, Tab kept in, Escape closes, focus back after.
   const ref = useDialog<HTMLDivElement>(open, close);
   const drag = useRef<{ y: number; dy: number; t: number } | null>(null);
@@ -350,11 +377,11 @@ function BottomSheet({ os, phone, kind, open, close }: { os: Os | null; phone: b
   return (
     <div className="app-sheet-wrap" hidden={!open} data-leaving={leaving || undefined} data-phone={phone || undefined} data-os={os ?? undefined}>
       <button type="button" aria-label={t("nav.close")} className="app-sheet-scrim" onClick={shut} tabIndex={-1} />
-      <div ref={ref} role="dialog" aria-modal aria-label={kind === "tools" ? t("app.tools") : t("app.settings")} data-sheet={kind} className="app-sheet">
+      <div ref={ref} role="dialog" aria-modal aria-label={title} data-sheet={kind} className="app-sheet">
         <div className="app-sheet-grip" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
           <span aria-hidden className="app-sheet-handle" />
           <div className="flex items-center justify-between px-5 pb-2">
-            <h2 className="text-[1.15rem] font-semibold tracking-[-0.02em]">{kind === "tools" ? t("app.tools") : t("app.settings")}</h2>
+            <h2 className="text-[1.15rem] font-semibold tracking-[-0.02em]">{title}</h2>
             <button type="button" className="icon-btn" aria-label={t("nav.close")} onClick={shut}><X size={20} /></button>
           </div>
         </div>
@@ -378,6 +405,16 @@ function ToolsList() {
         <Search size={17} className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-muted" />
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("home.searchPlaceholder")} className="field ps-10" />
       </label>
+      {/* The other families (images, data, developer…): each a page of its own tools. */}
+      {!q && (
+        <nav aria-label={t("nav.allTools")} className="app-fams" lang="en">
+          {FAMILIES.filter((f) => f.id !== "pdf").map((f) => (
+            <Link key={f.id} href={`/en/${f.slug}`} className="app-fam" style={{ "--fam": FAMILY_COLOUR[f.id] } as React.CSSProperties} onClick={() => haptic()}>
+              <span className="dir-dot" aria-hidden />{f.name}
+            </Link>
+          ))}
+        </nav>
+      )}
       {CATEGORIES.map((c) => {
         const list = shown.filter((x) => x.category === c.id);
         if (!list.length) return null;
@@ -418,10 +455,11 @@ function SettingsList() {
       </div>
       <RememberSwitch />
       <ul className="app-group">
-        {([["foot.guide", "/guide"], ["foot.privacy", "/privacy"], ["foot.about", "/about"], ["foot.licenses", "/licenses"]] as const).map(([k, p]) => (
+        {([["foot.guide", "/guide"], ["foot.faq", "/faq"], ["foot.features", "/features"], ["foot.privacy", "/privacy"], ["foot.about", "/about"], ["foot.licenses", "/licenses"]] as const).map(([k, p]) => (
           <li key={p}><Link href={href(p)} className="app-row">{t(k)}</Link></li>
         ))}
       </ul>
+      <p><CoffeeLink where="more" className="app-row inline-flex items-center gap-2"><CoffeeCup size={20} /> {t("support.coffee")}</CoffeeLink></p>
     </div>
   );
 }

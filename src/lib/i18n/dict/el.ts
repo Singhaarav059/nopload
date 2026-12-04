@@ -1257,6 +1257,7 @@ const d: { [K in DictKey]?: string } = {
   "app.reader": "Ανάγνωση",
   "app.tools": "Εργαλεία",
   "app.settings": "Ρυθμίσεις",
+  "nav.more": "Περισσότερα",
   "app.morning": "Καλημέρα",
   "app.afternoon": "Καλό απόγευμα",
   "app.evening": "Καλησπέρα",

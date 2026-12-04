@@ -187,14 +187,14 @@ export function Header() {
             <span className="flex-1 text-start">{t("home.searchPlaceholder")}</span>
             <kbd aria-hidden className="rounded border border-line px-1.5 font-mono text-[11px] leading-5">/</kbd>
           </button>
-          <button type="button" className="icon-btn lg:hidden" aria-label={t("cmd.label")} title={t("cmd.label")} onClick={openCommandBar}>
+          <button type="button" data-tabs-hide className="icon-btn lg:hidden" aria-label={t("cmd.label")} title={t("cmd.label")} onClick={openCommandBar}>
             <Search size={18} strokeWidth={1.75} />
           </button>
 
           {/* The app has the theme in its Settings. */}
-          <span data-web-only className="contents"><ThemeMenu /></span>
+          <span data-web-only data-tabs-hide className="contents"><ThemeMenu /></span>
 
-          <button data-web-only className="icon-btn md:hidden" aria-label={t("nav.menu")} aria-haspopup="dialog" aria-expanded={menu === "mobile"} onClick={() => setMenu("mobile")}>
+          <button data-web-only data-tabs-hide className="icon-btn md:hidden" aria-label={t("nav.menu")} aria-haspopup="dialog" aria-expanded={menu === "mobile"} onClick={() => setMenu("mobile")}>
             <Menu size={22} />
           </button>
         </div>

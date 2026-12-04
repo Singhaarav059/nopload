@@ -1257,6 +1257,7 @@ const d: { [K in DictKey]?: string } = {
   "app.reader": "Läsare",
   "app.tools": "Verktyg",
   "app.settings": "Inställningar",
+  "nav.more": "Mer",
   "app.morning": "God morgon",
   "app.afternoon": "God eftermiddag",
   "app.evening": "God kväll",
