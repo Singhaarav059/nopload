@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { GlyphText } from "@/components/Glyph";
 import { notFound } from "next/navigation";
 import localFont from "next/font/local";
@@ -103,23 +104,31 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
           <div className="shell">
             <Sidebar families={families} contact={contact} />
             <div className="shell-col">
-              <Header />
+              <Streamed><Header /></Streamed>
               {/* Decoration hangs past the edges; clip it without making a scroll container (sticky still works). */}
               <main id="main" className="flex-1 overflow-x-clip">
-                <ExtensionHandoff />
-                <PageTransition>{children}</PageTransition>
+                <Streamed><ExtensionHandoff /></Streamed>
+                <Streamed><PageTransition>{children}</PageTransition></Streamed>
               </main>
               <Footer />
             </div>
           </div>
           <ServiceWorker />
           <PointerLight />
-          <AppShell />
+          <Streamed><AppShell /></Streamed>
           <Welcome />
-          <CommandBar />
+          <Streamed><CommandBar /></Streamed>
           <InstallSheet />
         </I18nProvider>
       </body>
     </html>
   );
+}
+
+// Parts that read the address. The server build doesn't know it for its
+// catch-all 404, so there they stream in; the static build knows it for every
+// page and keeps them in the HTML as they are (a boundary would park them in a
+// hidden block until React's script reveals it: no first frame without JS).
+function Streamed({ children }: { children: React.ReactNode }) {
+  return STATIC ? children : <Suspense fallback={null}>{children}</Suspense>;
 }

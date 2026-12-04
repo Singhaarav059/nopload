@@ -7,6 +7,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
+import { STATIC } from "@/lib/mode";
 import { BookOpen, Home, Mail, Search, ShieldCheck, Workflow } from "lucide-react";
 import { Logo } from "./Logo";
 import { useI18n } from "./I18n";
@@ -19,9 +21,27 @@ import { Padlock } from "./Doodles";
 
 export type SideFamily = { id: string; slug: string; name: string; n: number; colour: string };
 
-export function Sidebar({ families, contact }: { families: SideFamily[]; contact: string | null }) {
+type Props = { families: SideFamily[]; contact: string | null };
+
+// The rail reads the address to light the place you're in. The static build
+// knows it for every page, so the rail goes in the HTML as it is; the server
+// build's catch-all 404 doesn't, so there the same rail with nothing lit
+// stands in while it streams.
+export function Sidebar(props: Props) {
+  if (STATIC) return <Lit {...props} />;
+  return (
+    <Suspense fallback={<Rail {...props} path="" />}>
+      <Lit {...props} />
+    </Suspense>
+  );
+}
+
+function Lit(props: Props) {
+  return <Rail {...props} path={usePathname().replace(/\/$/, "")} />;
+}
+
+function Rail({ families, contact, path }: Props & { path: string }) {
   const { t, href } = useI18n();
-  const path = usePathname().replace(/\/$/, "");
   const home = href("/");
   const at = (p: string) => path === href(p).replace(/\/$/, "");
   const pdfPage = TOOLS.some((x) => path.endsWith(`/${x.slug}`));
