@@ -92,9 +92,10 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
     // After this render: the saved choices and the voices already known.
     queueMicrotask(() => { setPrefs((p) => ({ ...p, ...load() })); if ("speechSynthesis" in window) read(); });
     if (!("speechSynthesis" in window)) return;
+    const reading = run; // a counter, not a node: the cleanup stops whatever is speaking then
     speechSynthesis.addEventListener?.("voiceschanged", read);
     import("@/lib/ai/cloud").then((c) => { void c.studioLanguages().then(setStudioLangs); void c.studioVoiceLanguages().then(setVoiceLangs); }).catch(() => {});
-    return () => { speechSynthesis.removeEventListener?.("voiceschanged", read); run.current++; speechSynthesis.cancel(); };
+    return () => { speechSynthesis.removeEventListener?.("voiceschanged", read); reading.current++; speechSynthesis.cancel(); };
   }, []);
   const set = (p: Partial<Prefs>) => setPrefs((old) => { const n = { ...old, ...p }; keep(n); return n; });
 
