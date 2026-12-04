@@ -32,7 +32,10 @@ const capped = (v: string) => (v.match(/(^|\s)\p{Lu}/gu) ?? []).length - (v === 
 const byUse = <T>(a: [string, T], b: [string, T], n: (x: T) => number) => n(b[1]) - n(a[1]) || capped(b[0]) - capped(a[0]);
 const LIMIT = 5;
 
-export function quality(text: string, o: { delim?: string; header: boolean; fixes: Fixes }): Report {
+// `clean`: a cleaned copy was asked for, so the fixes are switches beside the report.
+export function quality(text: string, o: { delim?: string; header: boolean; fixes: Fixes; clean?: boolean }): Report {
+  // What the Fix column says: done, the switch that does it, or that the cleaned copy can.
+  const can = (on: boolean, done: string, label: string) => (on ? done : o.clean ? `Turn on “${label}”` : `Fixable: choose a cleaned copy (${label})`);
   const raw = parseCsv(text.replace(/^﻿/, ""), o.delim || undefined);
   const width = o.header ? (raw[0]?.length ?? 0) : raw.reduce((m, r) => Math.max(m, r.length), 0);
   const first = o.header ? 1 : 0;
@@ -52,7 +55,7 @@ export function quality(text: string, o: { delim?: string; header: boolean; fixe
 
   if (ragged.length) add("Wrong number of cells", "", ragged, String(body[ragged[0] - first - 1]?.length ?? ""), "Check the delimiter and quotes on these lines");
   const blank = rows.flatMap((r, i) => (r.every((x) => !x.trim()) ? [i] : []));
-  add("Empty rows", "", blank.map(lineOf), "", o.fixes.empty ? "Dropped" : "Turn on Drop empty rows");
+  add("Empty rows", "", blank.map(lineOf), "", can(o.fixes.empty, "Dropped", "Drop empty rows"));
   const seen = new Map<string, number>();
   const dupes: number[] = [];
   rows.forEach((r, i) => {
@@ -63,7 +66,7 @@ export function quality(text: string, o: { delim?: string; header: boolean; fixe
       mark(i, "duplicate");
     } else seen.set(k, i);
   });
-  add("Duplicate rows", "", dupes.map(lineOf), dupes.length ? `same as line ${lineOf(seen.get(rows[dupes[0]].join("\u0001"))!)}` : "", o.fixes.dupes ? "Dropped, first kept" : "Turn on Drop duplicate rows");
+  add("Duplicate rows", "", dupes.map(lineOf), dupes.length ? `same as line ${lineOf(seen.get(rows[dupes[0]].join("\u0001"))!)}` : "", can(o.fixes.dupes, "Dropped, first kept", "Drop duplicate rows"));
 
   const columns: ColumnReport[] = head.map((name, c) => {
     const cells = rows.map((r) => r[c]);
@@ -73,12 +76,12 @@ export function quality(text: string, o: { delim?: string; header: boolean; fixe
     const empty = cells.flatMap((v, i) => (!v.trim() && !blank.includes(i) ? [i] : []));
     const fake = cells.flatMap((v, i) => (v.trim() && PLACEHOLDER.test(v.trim()) ? [i] : []));
     for (const i of [...empty, ...fake]) mark(i, `${name} missing`);
-    add("Missing values", name, empty.map(lineOf), "", o.fixes.missing === "keep" ? "Choose how to fill or drop them" : o.fixes.missing === "drop" ? "Rows dropped" : `Filled with the ${o.fixes.missing}`);
-    add("“No value” written as text", name, fake.map(lineOf), cells[fake[0]] ?? "", o.fixes.placeholders ? "Made empty" : "Turn on Treat N/A as empty");
+    add("Missing values", name, empty.map(lineOf), "", o.fixes.missing === "keep" ? (o.clean ? "Choose a fill under “Missing values”" : "Fixable: choose a cleaned copy (Missing values)") : o.fixes.missing === "drop" ? "Rows dropped" : `Filled with the ${o.fixes.missing}`);
+    add("“No value” written as text", name, fake.map(lineOf), cells[fake[0]] ?? "", can(o.fixes.placeholders, "Made empty", "Treat N/A, null, none and - as empty"));
 
     const spaced = filledIdx.filter((i) => cells[i] !== cells[i].trim() || /\s{2,}/.test(cells[i]));
     for (const i of spaced) mark(i, `${name} spaces`);
-    add("Extra spaces", name, spaced.map(lineOf), JSON.stringify(cells[spaced[0]] ?? ""), o.fixes.trim ? "Trimmed" : "Turn on Trim spaces");
+    add("Extra spaces", name, spaced.map(lineOf), JSON.stringify(cells[spaced[0]] ?? ""), can(o.fixes.trim, "Trimmed", "Trim spaces"));
 
     // The column's type: what most of its values are.
     const kinds = new Map<Kind, number>();
@@ -109,7 +112,7 @@ export function quality(text: string, o: { delim?: string; header: boolean; fixe
       const hi = s.q3 + 1.5 * (s.q3 - s.q1);
       outliers = numIdx.filter((i) => toNum(cells[i]) < lo || toNum(cells[i]) > hi);
       for (const i of outliers) mark(i, `${name} outlier`);
-      add(`Outliers (outside ${+lo.toFixed(4)} to ${+hi.toFixed(4)})`, name, outliers.map(lineOf), cells[outliers[0]] ?? "", o.fixes.outliers === "drop" ? "Rows dropped" : "Check these by hand");
+      add(`Outliers (outside ${+lo.toFixed(4)} to ${+hi.toFixed(4)})`, name, outliers.map(lineOf), cells[outliers[0]] ?? "", o.fixes.outliers === "drop" ? "Rows dropped" : o.clean ? "Check these by hand, or drop them under “Outliers”" : "Check these by hand");
     }
 
     // The same word spelled more than one way: case and spacing only.
@@ -127,7 +130,7 @@ export function quality(text: string, o: { delim?: string; header: boolean; fixe
         const [main, ...others] = [...g].sort((a, b) => byUse(a, b, (x) => x.length));
         const odd = others.flatMap(([, is]) => is).sort((a, b) => a - b);
         for (const i of odd) mark(i, `${name} spelling`);
-        add("Spelled more than one way", name, odd.map(lineOf), `${others.map(([v]) => v).join(", ")} → ${main[0]}`, o.fixes.variants ? `All written “${main[0]}”` : "Turn on Unify spellings");
+        add("Spelled more than one way", name, odd.map(lineOf), `${others.map(([v]) => v).join(", ")} → ${main[0]}`, can(o.fixes.variants, `All written “${main[0]}”`, "Unify spellings that differ only in case or spaces"));
       }
     }
     return { column: name, type, filled: filledIdx.length, missing: live - filledIdx.length, unique: new Set(filledIdx.map((i) => cells[i].trim())).size, mismatches: mismatch.length, outliers: outliers.length, variants };

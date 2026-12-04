@@ -230,7 +230,7 @@ export const DATA_TOOLS: KitTool[] = [
       const fixes: Fixes = clean
         ? { trim: !!o.trim, placeholders: !!o.placeholders, variants: !!o.variants, dupes: !!o.dupes, empty: !!o.empty, missing: String(o.missing) as Fixes["missing"], outliers: String(o.outliers) as Fixes["outliers"], flag: !!o.flag }
         : { trim: false, placeholders: false, variants: false, dupes: false, empty: false, missing: "keep", outliers: "keep", flag: false };
-      const r = quality(text, { delim: String(o.delim ?? ""), header: o.header !== false, fixes });
+      const r = quality(text, { delim: String(o.delim ?? ""), header: o.header !== false, fixes, clean });
       if (!r.cols) return { error: "There's no table here: paste a CSV or open a file." };
       const found = r.issues.reduce((n, i) => n + i.count, 0);
       const parts: Out[] = [

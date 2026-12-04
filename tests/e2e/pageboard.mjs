@@ -37,7 +37,8 @@ const expect = (what, got, want) => {
 await suite(async ({ browser, test }) => {
   const ctx = await browser.newContext({ acceptDownloads: true, locale: "en-US", viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
-  const cards = page.locator("main ul li");
+  // Page cards: the list items with a page picture (the tool list beside them has none).
+  const cards = page.locator("main ul li").filter({ has: page.locator("img") });
   // Opens a tool with these files and waits for every page's thumbnail.
   const ready = async (path, files, count) => {
     await open(page, `/en/${path}`);

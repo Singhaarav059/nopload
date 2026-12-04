@@ -89,6 +89,15 @@ await test("drop rows with missing values drops only those", () => {
   eq(r.fixed.rows.length, 6, "the empty row and three gappy rows gone");
 });
 
+await test("the Fix column names a switch only when the switches are shown", () => {
+  const report = quality(CSV, { header: true, fixes: NONE });
+  ok(find(report, "Extra spaces", "name").fix.startsWith("Fixable: choose a cleaned copy"), find(report, "Extra spaces", "name").fix);
+  const off = quality(CSV, { header: true, fixes: NONE, clean: true });
+  eq(find(off, "Extra spaces", "name").fix, "Turn on “Trim spaces”", "switch named");
+  const on = quality(CSV, { header: true, fixes: { ...NONE, trim: true }, clean: true });
+  eq(find(on, "Extra spaces", "name").fix, "Trimmed", "done");
+});
+
 await test("a clean table has nothing to report", () => {
   const r = quality("a,b\n1,x\n2,y\n3,z\n", { header: true, fixes: NONE });
   eq(r.issues.length, 0, JSON.stringify(r.issues));

@@ -245,7 +245,8 @@ await suite(async ({ browser, test }) => {
       return [...new Uint8Array(await (await c.convertToBlob({ type: "image/png" })).arrayBuffer())];
     });
     await page.locator("input[type=file]").first().setInputFiles({ name: "m.png", mimeType: "image/png", buffer: Buffer.from(png) });
-    const img = page.locator("main img[src^='blob:']").last();
+    // The result, not the picture just added (it shows first).
+    const img = page.locator("main img[src^='blob:'][alt='Result']").last();
     await img.waitFor({ timeout: 20000 });
     const a = await img.evaluate(async (el) => {
       await el.decode();
@@ -299,7 +300,7 @@ await suite(async ({ browser, test }) => {
     for (let i = 8 * 1024 * 1024 - 2; i < 8 * 1024 * 1024 + 2; i++) b[i] = 1;
     const longer = Buffer.concat([b, Buffer.from([1, 2, 3])]);
     await page.locator("input[type=file]").first().setInputFiles([{ name: "a.bin", mimeType: "application/octet-stream", buffer: a }, { name: "b.bin", mimeType: "application/octet-stream", buffer: longer }]);
-    const run = page.getByRole("button", { name: "Run", exact: true });
+    const run = page.locator("[data-kit-run]");
     if (await run.isVisible().catch(() => false)) await run.click();
     await page.getByRole("cell", { name: "10 (0xa)", exact: true }).waitFor({ timeout: 30000 });
     const rows = await page.locator("main table tbody tr").allInnerTexts();
@@ -311,7 +312,7 @@ await suite(async ({ browser, test }) => {
   await test("kit: app icons for macOS, adaptive Android layers and extra sizes", async () => {
     await open(page, "/en/app-icon-generator");
     await page.getByLabel("macOS", { exact: true }).check();
-    await page.getByLabel("Android adaptive icon (foreground and background layers)").check();
+    await page.getByLabel("Android adaptive icon (foreground and background layers)", { exact: true }).check();
     await page.getByLabel("iOS", { exact: true }).uncheck();
     await page.locator("#opt-extra").fill("300, 64");
     const png = await page.evaluate(async () => {
@@ -319,7 +320,7 @@ await suite(async ({ browser, test }) => {
       return [...new Uint8Array(await (await c.convertToBlob({ type: "image/png" })).arrayBuffer())];
     });
     await page.locator("input[type=file]").first().setInputFiles({ name: "icon.png", mimeType: "image/png", buffer: Buffer.from(png) });
-    const run = page.getByRole("button", { name: "Run", exact: true });
+    const run = page.locator("[data-kit-run]");
     if (await run.isVisible().catch(() => false)) await run.click();
     await page.getByRole("button", { name: "Download macos/icon_512x512@2x.png" }).waitFor({ timeout: 30000 });
     const names = await page.getByRole("button", { name: /^Download / }).evaluateAll((b) => b.map((x) => x.getAttribute("aria-label")).filter(Boolean));
@@ -336,7 +337,7 @@ await suite(async ({ browser, test }) => {
     const zip = Buffer.from(zipSync({ "docs/a.txt": new TextEncoder().encode("alpha"), "pics/b.jpg": [new Uint8Array(5000).fill(9), { level: 0 }], "c.txt": new TextEncoder().encode("gamma ".repeat(2000)) }));
     await page.locator("#opt-only").fill("*.txt");
     await page.locator("input[type=file]").first().setInputFiles({ name: "set.zip", mimeType: "application/zip", buffer: zip });
-    const run = page.getByRole("button", { name: "Run", exact: true });
+    const run = page.locator("[data-kit-run]");
     if (await run.isVisible().catch(() => false)) await run.click();
     await page.getByRole("button", { name: "Download c.txt" }).waitFor({ timeout: 20000 });
     const names = await page.getByRole("button", { name: /^Download / }).evaluateAll((b) => b.map((x) => x.getAttribute("aria-label")).filter(Boolean));
@@ -356,7 +357,7 @@ await suite(async ({ browser, test }) => {
     pg.node.setXObject(PDFName.of("Im0"), ref);
     pg.drawText(" ");
     await page.locator("input[type=file]").first().setInputFiles({ name: "jpx.pdf", mimeType: "application/pdf", buffer: Buffer.from(await d.save()) });
-    const run = page.getByRole("button", { name: "Run", exact: true });
+    const run = page.locator("[data-kit-run]");
     if (await run.isVisible().catch(() => false)) await run.click();
     const btn = page.getByRole("button", { name: "Download jpx-image-1.png" });
     await btn.waitFor({ timeout: 30000 });
@@ -409,14 +410,14 @@ await suite(async ({ browser, test }) => {
     await open(page, "/en/encrypt-file");
     await page.locator("#opt-pass").fill("correct horse");
     await page.locator("input[type=file]").first().setInputFiles({ name: "data.bin", mimeType: "application/octet-stream", buffer: plain });
-    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await page.locator("[data-kit-run]").click();
     const [enc] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.getByRole("button", { name: "Download data.bin.nopload" }).click()]);
     const sealed = readFileSync(await enc.path());
     if (sealed.subarray(0, 8).toString() !== "NOPLOAD2") throw new Error(`header ${sealed.subarray(0, 8)}`);
     await open(page, "/en/decrypt-file");
     await page.locator("#opt-pass").fill("correct horse");
     await page.locator("input[type=file]").first().setInputFiles({ name: "data.bin.nopload", mimeType: "application/octet-stream", buffer: sealed });
-    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await page.locator("[data-kit-run]").click();
     const [dec] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.getByRole("button", { name: "Download data.bin" }).click()]);
     if (Buffer.compare(readFileSync(await dec.path()), plain) !== 0) throw new Error("decrypted bytes differ");
     return "2.5 MB in 3 segments and back";

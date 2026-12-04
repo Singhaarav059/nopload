@@ -90,7 +90,7 @@ for (const name of engines) {
 
   await test("a page turned on its own adds to the angle", async () => {
     await ready();
-    const second = page.locator("main ul li").nth(1);
+    const second = page.locator("main ul li").filter({ has: page.locator("img") }).nth(1);
     await second.hover();
     await second.getByRole("button", { name: "Rotate right", exact: true }).click();
     const thumbs = await shown();
@@ -103,7 +103,7 @@ for (const name of engines) {
   await test("with 0°, only the page turned on its own changes", async () => {
     await ready();
     await page.getByLabel("Rotate all by", { exact: true }).selectOption("0");
-    const third = page.locator("main ul li").nth(2);
+    const third = page.locator("main ul li").filter({ has: page.locator("img") }).nth(2);
     await third.hover();
     await third.getByRole("button", { name: "Rotate left", exact: true }).click();
     const got = await rotate();
