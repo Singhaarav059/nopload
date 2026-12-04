@@ -1,4 +1,4 @@
-import { type KitTool, type Out, fmt, sel, tog, nm, num, tx, bytes, own } from "./types";
+import { type KitTool, type Out, fmt, sel, tog, nm, num, tx, bytes, own, batchSome } from "./types";
 import { openPdf, closePdf, pageSet } from "../pdf/common";
 import type { PDFDocument as PdfDoc } from "pdf-lib";
 
@@ -301,3 +301,5 @@ export const PDF_EXTRA_TOOLS: KitTool[] = [
     return save(doc, `${(title ?? "document").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) || "document"}.pdf`, `${n} page${n === 1 ? "" : "s"}`);
   } }),
 ];
+// One-file tools that make files take many: each is done on its own with the same settings.
+batchSome(PDF_EXTRA_TOOLS, ["pdf-to-text", "pdf-to-html", "pdf-image-extractor", "pdf-odd-even-pages", "reverse-pdf", "duplicate-pdf-pages", "insert-blank-pages", "split-pdf-pages-in-half", "add-date-to-pdf", "pdf-margins"]);

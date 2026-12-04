@@ -1,4 +1,4 @@
-import { type KitTool, type Out, fmt, sel, tog, nm, tx, ta, bytes, own, num } from "./types";
+import { type KitTool, type Out, fmt, sel, tog, nm, tx, ta, bytes, own, num, batchSome } from "./types";
 import { md5, crc32, crc32Update, crc32Hex, hex } from "./lib/hash";
 import { chart } from "./lib/chart";
 
@@ -276,4 +276,5 @@ export const FILE_TOOLS: KitTool[] = [
     return { files: out, zip: "utf8.zip", note: "Saved as UTF-8." };
   } }),
 ];
-
+// One-file tools that make files take many: each is done on its own with the same settings.
+batchSome(FILE_TOOLS, ["zip-extractor", "file-splitter"]);

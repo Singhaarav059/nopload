@@ -421,20 +421,74 @@ const satisfies = (v: string, range: string): boolean => range.split("||").some(
   return { ">=": d >= 0, "<=": d <= 0, ">": d > 0, "<": d < 0, "=": d === 0 }[op as ">="];
 }));
 
-async function jwtDecode(token: string, secret: string): Promise<Out> {
-  const [h, p, s] = token.trim().split(".");
-  if (!h || !p) return { error: "A JWT has three parts separated by dots." };
-  const dec = (x: string) => { try { return JSON.parse(new TextDecoder().decode(fromB64url(x))); } catch { throw new Error("That isn't a JWT: its header and claims should be Base64url-encoded JSON (eyJ…)."); } };
+// JWT Decoder and Token Inspector (security) share this: the header and
+// claims, when it was issued and runs out, warnings worth a second look, and
+// the signature checked with a shared secret (HS) or a public key as PEM, a
+// JWK or a JWKS (RS, PS, ES, EdDSA).
+export const jwtOpts = () => [{ ...ta("secret", "Secret or public key (optional, to check the signature)", "", 3), help: "HS256/384/512: the shared secret. RS, PS, ES or EdDSA: the public key (BEGIN PUBLIC KEY), a JWK or a JWKS. Nothing leaves this device." }, tog("b64", "The secret is Base64-encoded")];
+const ago = (sec: number) => { const a = Math.abs(sec), [n, u] = a < 120 ? [a, "s"] : a < 7200 ? [a / 60, "min"] : a < 172800 ? [a / 3600, "h"] : [a / 86400, "days"]; const v = `${fmt(n, u === "s" ? 0 : 1)} ${u}`; return sec < 0 ? `in ${v}` : `${v} ago`; };
+async function jwtVerify(alg: string, kid: string | undefined, keyText: string, b64: boolean, data: Uint8Array, sig: Uint8Array): Promise<string> {
+  if (/^HS(256|384|512)$/.test(alg)) {
+    let raw: Uint8Array;
+    try { raw = b64 ? fromB64url(keyText.trim().replace(/\s/g, "").replace(/=+$/, "")) : utf8(keyText); } catch { return "That secret isn't Base64."; }
+    const want = await hmac(`SHA-${alg.slice(2)}` as "SHA-256", raw, data);
+    return want.length === sig.length && want.every((v, i) => v === sig[i]) ? "Valid ✓" : "Does not match";
+  }
+  if (!/^(RS|PS|ES)(256|384|512)$|^EdDSA$/.test(alg)) return `Can't check ${alg || "an unknown algorithm"}`;
+  const bits = alg.slice(2), hash = `SHA-${bits}`, curve = { 256: "P-256", 384: "P-384", 512: "P-521" }[bits as "256"];
+  const algo = alg === "EdDSA" ? { name: "Ed25519" } : alg.startsWith("ES") ? { name: "ECDSA", namedCurve: curve } : { name: alg.startsWith("PS") ? "RSA-PSS" : "RSASSA-PKCS1-v1_5", hash };
+  const params = alg.startsWith("PS") ? { name: "RSA-PSS", saltLength: Number(bits) / 8 } : alg.startsWith("ES") ? { name: "ECDSA", hash } : { name: algo.name };
+  const t = keyText.trim();
+  if (/BEGIN CERTIFICATE/.test(t)) return "Paste the public key (BEGIN PUBLIC KEY), not the certificate: openssl x509 -pubkey -noout -in cert.pem";
+  if (/BEGIN RSA PUBLIC KEY/.test(t)) return "That key is in the older PKCS#1 form; convert it: openssl rsa -RSAPublicKey_in -pubout -in key.pem";
+  if (/PRIVATE KEY/.test(t)) return "That's a private key: paste the public one (keep the private key to yourself).";
+  let key: CryptoKey;
+  try {
+    if (t.startsWith("{")) {
+      const j = JSON.parse(t) as JsonWebKey & { keys?: (JsonWebKey & { kid?: string })[] };
+      const k = j.keys ? j.keys.find((x) => x.kid === kid) ?? (j.keys.length === 1 ? j.keys[0] : undefined) : j;
+      if (!k) return `No key in that JWKS has kid "${kid ?? ""}"`;
+      // The public parts only: a private JWK pasted by mistake still checks, and its alg/use can't clash.
+      const pub = Object.fromEntries(Object.entries(k).filter(([n]) => ["kty", "n", "e", "crv", "x", "y"].includes(n))) as JsonWebKey;
+      key = await crypto.subtle.importKey("jwk", pub, algo as RsaHashedImportParams, false, ["verify"]);
+    } else key = await crypto.subtle.importKey("spki", fromB64url(t.replace(/-----(BEGIN|END)[^-]*-----/g, "").replace(/\s/g, "")), algo as RsaHashedImportParams, false, ["verify"]);
+  } catch {
+    return `That key doesn't fit ${alg}: it needs ${alg.startsWith("ES") ? `an EC public key on ${curve}` : alg === "EdDSA" ? "an Ed25519 public key" : "an RSA public key"}.`;
+  }
+  try { return (await crypto.subtle.verify(params, key, sig as BufferSource, data as BufferSource)) ? "Valid ✓" : "Does not match"; }
+  catch { return alg === "EdDSA" ? "This browser can't check Ed25519 signatures." : "Does not match"; }
+}
+export async function jwtDecode(token: string, keyText: string, b64 = false): Promise<Out> {
+  const [h, p, s] = token.trim().replace(/^(Bearer|JWT)\s+/i, "").replace(/^["']|["']$/g, "").split(".");
+  if (!h || !p) return { error: "A JWT has three parts separated by dots (xxxxx.yyyyy.zzzzz)." };
+  const dec = (x: string) => { try { return JSON.parse(new TextDecoder().decode(fromB64url(x))); } catch { throw new Error("That isn't a JWT: its header and claims should be Base64url-encoded JSON (they start eyJ…)."); } };
   const header = dec(h), payload = dec(p);
+  const now = Date.now() / 1000;
   const rows: [string, string][] = [["Algorithm", header.alg ?? "—"], ["Type", header.typ ?? "—"]];
-  const when = (k: string) => payload[k] ? rows.push([k === "exp" ? "Expires" : k === "iat" ? "Issued" : "Not before", `${new Date(payload[k] * 1000).toLocaleString()}${k === "exp" ? (payload.exp * 1000 < Date.now() ? " (expired)" : " (valid)") : ""}`]) : 0;
-  when("iat"); when("nbf"); when("exp");
-  if (secret && /^HS(256|384|512)$/.test(header.alg)) {
-    const algo = `SHA-${header.alg.slice(2)}` as "SHA-256";
-    const sig = b64url(await hmac(algo, utf8(secret), utf8(`${h}.${p}`)));
-    rows.push(["Signature", sig === s ? "Valid ✓" : "Does not match"]);
-  } else rows.push(["Signature", secret ? `Can't check ${header.alg} with a shared secret` : "Not checked (add the secret for HS256/384/512)"]);
-  return { parts: [{ stats: rows }, { text: `// Header\n${pretty(header)}\n\n// Payload\n${pretty(payload)}` }] };
+  if (header.kid) rows.push(["Key ID", String(header.kid)]);
+  for (const [k, label] of [["sub", "Subject"], ["iss", "Issuer"]] as const) if (payload[k] !== undefined) rows.push([label, String(payload[k])]);
+  if (payload.aud !== undefined) rows.push(["Audience", ([] as unknown[]).concat(payload.aud).join(", ")]);
+  const at = (v: unknown) => `${new Date(Number(v) * 1000).toLocaleString()} (${ago(now - Number(v))})`;
+  if (typeof payload.iat === "number") rows.push(["Issued", at(payload.iat)]);
+  if (typeof payload.nbf === "number") rows.push(["Not before", at(payload.nbf)]);
+  rows.push(["Expires", typeof payload.exp === "number" ? `${at(payload.exp)}${payload.exp < now ? " · expired" : ""}` : "Never"]);
+  const warn: string[] = [];
+  if (String(header.alg).toLowerCase() === "none") warn.push('alg is "none": the token is unsigned, anyone could have written it');
+  if (typeof payload.exp === "number" && payload.exp < now) warn.push(`Expired ${ago(now - payload.exp)}`);
+  if (payload.exp === undefined) warn.push("No expiry (exp): it's valid until the key changes");
+  if (typeof payload.nbf === "number" && payload.nbf > now) warn.push(`Not valid yet: nbf is ${ago(now - payload.nbf)}`);
+  if (typeof payload.iat === "number" && payload.iat > now + 300) warn.push("Issued in the future (iat): check the issuer's clock");
+  if (typeof payload.exp === "number" && typeof payload.iat === "number" && payload.exp - payload.iat > 86400 * 30) warn.push(`Lifetime over 30 days (${fmt((payload.exp - payload.iat) / 86400, 0)} days)`);
+  if (String(header.alg).toLowerCase() !== "none" && !s) warn.push("No signature part");
+  let sig = keyText.trim() ? "" : `Not checked (add the ${/^HS/.test(header.alg) ? "secret" : "public key"} to check it)`;
+  if (!sig) {
+    let bytes: Uint8Array | null = null;
+    try { bytes = fromB64url(s ?? ""); } catch { sig = "The signature isn't Base64url"; }
+    if (bytes) sig = String(header.alg).toLowerCase() === "none" ? "None: the token is unsigned" : await jwtVerify(String(header.alg), header.kid, keyText, b64, utf8(`${h}.${p}`), bytes);
+  }
+  rows.push(["Signature", sig]);
+  rows.push(["Status", sig === "Does not match" ? "Signature does not match" : warn.length ? "Check the warnings" : "Looks fine"]);
+  return { parts: [{ stats: rows }, warn.length ? `Warnings:\n• ${warn.join("\n• ")}` : "No warnings.", { text: `// Header\n${pretty(header)}\n\n// Payload\n${pretty(payload)}` }] };
 }
 
 // An Indent value: the spaces or tab itself, or a typed number of spaces.
@@ -480,7 +534,7 @@ export const DEV_TOOLS: KitTool[] = [
     return { parts: [{ stats: [["Matches", fmt(all.length)], ...(o.uniq ? [["Unique", fmt(m.length)] as [string, string]] : [])] }, { text: out, name: o.as === "json" ? "matches.json" : "matches.txt" }] };
   } }),
   d({ slug: "diff-checker", name: "Diff Checker", desc: "Compare text, JSON or code side by side", input: "two", featured: true, sample: "function add(a, b) {\n  return a + b;\n}", sample2: "function add(a, b, c = 0) {\n  return a + b + c;\n}", opts: [sel("by", "Compare by", [["lines", "Lines"], ["words", "Words"]]), tog("json", "Normalize JSON first")], run: ({ text, text2, o }) => { let a = text, b = text2; if (o.json) { try { a = pretty(sortKeys(json(a))); b = pretty(sortKeys(json(b))); } catch (e) { return { error: `JSON: ${(e as Error).message}` }; } } return diffHtml(a, b, String(o.by)); } }),
-  d({ slug: "jwt-decoder", name: "JWT Decoder", desc: "Decode header and claims, verify HMAC signatures", featured: true, sample: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkFkYSIsImlhdCI6MTcwMDAwMDAwMCwiZXhwIjo0MTAyNDQ0ODAwfQ.yh9tpDq2B-GgVUCZ1qz1QvQ2l4y8qVdUcpsU5x7TCuE", opts: [tx("secret", "Secret (optional, to verify)", "")], run: ({ text, o }) => jwtDecode(text, String(o.secret)) }),
+  d({ slug: "jwt-decoder", name: "JWT Decoder", desc: "Decode the header and claims, see when it runs out, and check the signature (HS, RS, PS, ES, EdDSA)", featured: true, sample: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkFkYSIsImlhdCI6MTcwMDAwMDAwMCwiZXhwIjo0MTAyNDQ0ODAwfQ.yh9tpDq2B-GgVUCZ1qz1QvQ2l4y8qVdUcpsU5x7TCuE", opts: jwtOpts(), run: ({ text, o }) => jwtDecode(text, String(o.secret ?? ""), !!o.b64) }),
   d({ slug: "jwt-generator", name: "JWT Generator", desc: "Sign a JWT with a shared secret (HS) or a private key (RS, PS, ES, EdDSA)", sample: `{\n  "sub": "123",\n  "name": "Ada",\n  "role": "admin"\n}`, opts: [sel("alg", "Algorithm", JWT_ALGS), tx("secret", "Secret", "change-me"), { ...ta("key", "Private key (PKCS#8 PEM; empty = make a new pair)", "", 4), when: { key: "alg", is: JWT_ALGS.filter((a) => !a.startsWith("HS")) } }, nm("exp", "Expires in (hours, 0 = never)", 24, 0)], run: async ({ text, o }) => {
     const alg = JWT_ALGS.includes(String(o.alg)) ? String(o.alg) : "HS256";
     const payload = { ...json(text), iat: Math.floor(Date.now() / 1000), ...(+o.exp ? { exp: Math.floor(Date.now() / 1000) + +o.exp * 3600 } : {}) };

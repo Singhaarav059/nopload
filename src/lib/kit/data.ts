@@ -1,4 +1,4 @@
-import { type KitTool, type Out, fmt, sel, tog, nm, tx, own, jsonProblem } from "./types";
+import { type KitTool, type Out, fmt, sel, tog, nm, tx, own, jsonProblem, batchSome } from "./types";
 import { table, toCsv, parseCsv, columnType, isNum, toNum, stats, numbersIn, type Table } from "./lib/csv";
 import { chart, histogram } from "./lib/chart";
 import { quality, type Fixes } from "./lib/quality";
@@ -377,3 +377,5 @@ export const DATA_TOOLS: KitTool[] = [
     return { parts: [{ stats: [["Items", items.length], ["Different values", f.size], ["Most common", `${[...f].sort((a, b) => b[1] - a[1])[0][0]} (${[...f].sort((a, b) => b[1] - a[1])[0][1]})`]] }, { table: { head: ["Value", "Count", "Share", "Running total"], rows: tableRows }, csv: true }, ...(o.chart === "none" ? [] : [{ svg: chart(o.chart === "pie" ? "pie" : "bar", shown.map((r) => r[0]), [{ name: "Count", values: shown.map((r) => r[1]) }]), name: "frequency.svg" } as Out])] };
   } }),
 ];
+// One-file tools that make files take many: each is done on its own with the same settings.
+batchSome(DATA_TOOLS, ["csv-split-file", "excel-to-csv"]);

@@ -1,6 +1,6 @@
 import { type KitTool, fmt, sel, tog, nm, tx, own, pw } from "./types";
-import { md5, crc32, hex, b64, utf8, hmac, fromB64url } from "./lib/hash";
-import { base32, unbase32 } from "./developer";
+import { md5, crc32, hex, b64, utf8, hmac } from "./lib/hash";
+import { base32, unbase32, jwtDecode, jwtOpts } from "./developer";
 import { readExif, stripJpeg, stripPng, stripWebp, scrubImage, editImage, exifDate, EXIF_PARTS, type ExifPart, type ExifEdits } from "./lib/exif";
 import { qrSvg } from "./lib/qr";
 
@@ -262,20 +262,7 @@ export const SECURITY_TOOLS: KitTool[] = [
     if (o.phone) rep(/(?<![\d.])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{1,4}\)[\s.-]?)?\d{2,5}[\s.-]?\d{3,4}[\s.-]?\d{3,4}\b/g, "PHONE", (m) => /^\d+$/.test(m) && (m.length < 10 || m.length > 12));
     return { parts: [{ stats: [["Redactions", n]] }, t] };
   } }),
-  s({ slug: "jwt-inspect", name: "Token Inspector", desc: "Check a JWT's claims and expiry before using it", input: "text", sample: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMiLCJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3MDAwMDAwMDAsImV4cCI6MTcwMDAwMzYwMH0.sig", run: ({ text }) => {
-    const [h, p] = text.trim().replace(/^Bearer\s+/i, "").split(".");
-    if (!h || !p) return { error: "A JWT has three parts separated by dots (xxxxx.yyyyy.zzzzz)." };
-    const dec = (x: string) => { try { return JSON.parse(new TextDecoder().decode(fromB64url(x))); } catch { throw new Error("That isn't a JWT: its header and claims should be Base64url-encoded JSON (they start eyJ…)."); } };
-    const header = dec(h), pay = dec(p);
-    const now = Date.now() / 1000;
-    const warn: string[] = [];
-    if (header.alg === "none") warn.push("alg is \"none\": the token is unsigned");
-    if (pay.exp && pay.exp < now) warn.push(`Expired ${fmt((now - pay.exp) / 3600, 1)} hours ago`);
-    if (!pay.exp) warn.push("No expiry (exp)");
-    if (pay.nbf && pay.nbf > now) warn.push("Not valid yet (nbf in the future)");
-    if (pay.exp && pay.iat && pay.exp - pay.iat > 86400 * 30) warn.push("Lifetime over 30 days");
-    return { parts: [{ stats: [["Algorithm", header.alg], ["Subject", pay.sub ?? "—"], ["Issuer", pay.iss ?? "—"], ["Audience", [].concat(pay.aud ?? "—").join(", ")], ["Expires", pay.exp ? new Date(pay.exp * 1000).toLocaleString() : "Never"], ["Status", warn.length ? "Check the warnings" : "Looks fine"]] }, warn.length ? `Warnings:\n• ${warn.join("\n• ")}` : "No warnings.", { text: JSON.stringify(pay, null, 2) }] };
-  } }),
+  s({ slug: "jwt-inspect", name: "Token Inspector", desc: "Check a JWT's claims, expiry and signature before trusting it", input: "text", sample: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMiLCJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3MDAwMDAwMDAsImV4cCI6MTcwMDAwMzYwMH0.sig", opts: jwtOpts(), run: ({ text, o }) => jwtDecode(text, String(o.secret ?? ""), !!o.b64) }),
   s({ slug: "file-hash", name: "File Hash Checker", desc: "MD5, SHA-1, SHA-256, SHA-512 and CRC32 of any file; compare with an expected hash", input: "files", opts: [tx("expect", "Expected hash (optional)", "")], run: async ({ files, o, progress }) => {
     const rows: (string | number)[][] = [];
     let i = 0;

@@ -4,7 +4,7 @@
 // returns true or a message. Values were worked out independently (by hand,
 // Node's crypto, or the standard each tool implements), not copied from the
 // tool's own output.
-import { createHash, createHmac } from "node:crypto";
+import { createHash, createHmac, generateKeyPairSync, sign as nodeSign, constants } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { FX } from "./fixtures.mjs";
@@ -64,6 +64,29 @@ const totp = (secret, t, digits = 6, period = 30) => {
   return String((h.readUInt32BE(off) & 0x7fffffff) % 10 ** digits).padStart(digits, "0");
 };
 const FOX = "The quick brown fox jumps over the lazy dog";
+// Tokens signed here with Node's crypto, checked in the browser with WebCrypto.
+const b64u = (b) => Buffer.from(b).toString("base64url");
+function signed(alg, payload = { sub: "42", name: "Ada", exp: 4102444800 }, kid) {
+  const bits = alg.slice(2);
+  const kp = alg === "EdDSA" ? generateKeyPairSync("ed25519") : alg.startsWith("ES") ? generateKeyPairSync("ec", { namedCurve: { 256: "P-256", 384: "P-384", 512: "P-521" }[bits] }) : generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const head = b64u(JSON.stringify({ alg, typ: "JWT", ...(kid ? { kid } : {}) })), body = b64u(JSON.stringify(payload));
+  const data = Buffer.from(`${head}.${body}`);
+  const sig = alg === "EdDSA" ? nodeSign(null, data, kp.privateKey)
+    : nodeSign(`sha${bits}`, data, alg.startsWith("ES") ? { key: kp.privateKey, dsaEncoding: "ieee-p1363" } : alg.startsWith("PS") ? { key: kp.privateKey, padding: constants.RSA_PKCS1_PSS_PADDING, saltLength: Number(bits) / 8 } : kp.privateKey);
+  return { token: `${head}.${body}.${b64u(sig)}`, pem: kp.publicKey.export({ type: "spki", format: "pem" }), jwk: kp.publicKey.export({ format: "jwk" }) };
+}
+const JWS = Object.fromEntries(["RS256", "PS384", "ES256", "ES512", "EdDSA"].map((a) => [a, signed(a)]));
+const KIDS = signed("RS256", undefined, "k2"), OTHER = signed("RS256");
+const hsToken = (secret, payload = { sub: "1", exp: 4102444800 }) => { const h = b64u(JSON.stringify({ alg: "HS256", typ: "JWT" })), p = b64u(JSON.stringify(payload)); return `${h}.${p}.${b64u(createHmac("sha256", secret).update(`${h}.${p}`).digest())}`; };
+const jwtChecks = [
+  ...Object.entries(JWS).map(([a, t]) => ({ name: `${a} with its public key (PEM)`, spec: { text: t.token, o: { secret: t.pem } }, expect: has("Valid ✓", a) })),
+  { name: "ES256 with its JWK", spec: { text: JWS.ES256.token, o: { secret: JSON.stringify(JWS.ES256.jwk) } }, expect: has("Valid ✓") },
+  { name: "a JWKS picks the key by kid", spec: { text: KIDS.token, o: { secret: JSON.stringify({ keys: [{ ...OTHER.jwk, kid: "k1" }, { ...KIDS.jwk, kid: "k2" }] }) } }, expect: has("Valid ✓", "k2") },
+  { name: "another key: does not match", spec: { text: JWS.RS256.token, o: { secret: OTHER.pem } }, expect: has("Does not match") },
+  { name: "HS256 with a Base64 secret", spec: { text: hsToken(Buffer.from("s3cr3t-bytes")), o: { secret: Buffer.from("s3cr3t-bytes").toString("base64"), b64: true } }, expect: has("Valid ✓") },
+  { name: "Bearer prefix; expired and no-expiry warnings", spec: { text: `Bearer ${hsToken("k", { sub: "1", iat: 1700000000, exp: 1700003600 })}`, o: { secret: "k" } }, expect: has("Valid ✓", "Expired", "Check the warnings") },
+  { name: "alg none is flagged", spec: { text: `${b64u('{"alg":"none"}')}.${b64u('{"sub":"1"}')}.` }, expect: has("unsigned") },
+];
 const JWT = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
 
 export const ORACLES = {
@@ -86,7 +109,8 @@ export const ORACLES = {
   "nato-alphabet": [{ spec: { text: "abc" }, expect: has(/Alfa|Alpha/, "Bravo", "Charlie") }],
   "text-encoding-converter": [{ name: "Windows-1252 to UTF-8", spec: { files: ["latin1.txt"] }, expect: has("café – 5 €") }, { name: "an image is refused", spec: { files: ["photo.png"] }, expect: has(/isn't a text file/) }],
   "base64-to-file": [{ name: "data URL back to text", spec: { text: "data:text/plain;base64,aGVsbG8=", o: { name: "a.txt" } }, expect: has("a.txt hello") }],
-  "jwt-decoder": [{ spec: { text: JWT }, expect: has("John Doe", "HS256") }],
+  "jwt-decoder": [{ spec: { text: JWT }, expect: has("John Doe", "HS256") }, ...jwtChecks],
+  "jwt-inspect": jwtChecks,
   "luhn-checker": [{ name: "valid", spec: { text: "4111 1111 1111 1111" }, expect: all(has(/valid/i), lacks(/invalid|fails/i)) }, { name: "invalid", spec: { text: "4111 1111 1111 1112" }, expect: has(/invalid|not valid|fails|✗/i) }],
   "file-checksum": [{ name: "SHA-256 of a file", spec: { files: ["notes.txt"] }, expect: (o) => has(createHash("sha256").update(fileOf("notes.txt")).digest("hex"))(o) }],
   "file-hash": [{ name: "SHA-256 of a file", spec: { files: ["notes.txt"] }, expect: (o) => has(createHash("sha256").update(fileOf("notes.txt")).digest("hex"))(o) }],
@@ -182,7 +206,6 @@ export const ORACLES = {
   "tip-calculator": [{ spec: { o: { bill: 100, tip: 15, people: 4, round: false } }, expect: has("28.75") }],
   // ---- PDF extras
   "pdf-page-counter": [{ spec: { files: ["two.pdf"] }, expect: has(/\b2\b/) }],
-  "pdf-to-text": [{ spec: { files: ["two.pdf"] }, expect: has("Invoice 4471", "quick brown fox") }],
   "pdf-inspector": [{ spec: { files: ["two.pdf"] }, expect: has("QA two pager") }],
   "reverse-pdf": [{ spec: { files: ["two.pdf"] }, expect: pdf(2) }],
   "split-pdf-pages-in-half": [{ spec: { files: ["two.pdf"] }, expect: pdf(4) },
@@ -289,7 +312,11 @@ const EXTRA = {
   "mock-data-generator": [{ name: "São Paulo is one city", spec: { o: { n: 500, fields: "city", as: "json" } }, expect: all(has('"São Paulo"'), lacks('"Paulo"', '"São"')) }],
   // media / images / files
   "frequency-sweep": [{ name: "equal start and end", spec: { o: { a: 440, b: 440, dur: 1 } }, expect: (o) => (o.kind === "error" || find(o, "audio") ? true : `got ${o.kind}`) }],
-  "video-trimmer": [{ name: "to before from", spec: { files: ["clip.mp4"], o: { from: "0:02", to: "0:01" } }, expect: (o) => (o.kind === "error" ? true : `no error; got ${o.kind} ${JSON.stringify(find(o, "video") ?? {}).slice(0, 100)}`) }],
+  "video-splitter": [{ name: "two videos into 3 equal parts each", spec: { files: ["clip.mp4", "clip.mov"], o: { how: "parts", parts: 3 } }, expect: (o) => { const f = find(o, "files"); return f?.count === 6 ? true : `got ${f?.count ?? o.kind} ${o.error ?? ""}`; } }],
+  "video-trimmer": [{ name: "to before from", spec: { files: ["clip.mp4"], o: { from: "0:02", to: "0:01" } }, expect: (o) => (o.kind === "error" ? true : `no error; got ${o.kind} ${JSON.stringify(find(o, "video") ?? {}).slice(0, 100)}`) },
+    { name: "AVI says browsers can't write it", spec: { files: ["clip.mp4"], o: { fmt: "avi" } }, expect: (o) => (o.kind === "error" && /AVI/.test(o.error) ? true : `got ${o.kind} ${o.error ?? ""}`) }],
+  "pdf-to-text": [{ spec: { files: ["two.pdf"] }, expect: has("Invoice 4471", "quick brown fox") }, { name: "two PDFs, a text file each", spec: { files: ["two.pdf", "report.pdf"] }, expect: (o) => { const f = find(o, "files"); return f?.count === 2 && /\.txt/.test(JSON.stringify(f)) ? true : `got ${JSON.stringify(f ?? o).slice(0, 160)}`; } }],
+  "pdf-to-html": [{ name: "two PDFs, one page each (not the page and its source twice)", spec: { files: ["two.pdf", "report.pdf"] }, expect: (o) => { const f = find(o, "files"); return f?.count === 2 ? true : `got ${JSON.stringify(f ?? o).slice(0, 160)}`; } }],
   "audio-trimmer": [{ name: "start past the end", spec: { files: ["tone.wav"], o: { from: "0:30", to: "0:40" } }, expect: (o) => (o.kind === "error" ? true : `no error; ${JSON.stringify(find(o, "audio") ?? {}).slice(0, 120)}`) }],
   "audio-info": [{ name: "reports the file's own sample rate (22,050 Hz)", spec: { files: ["tone.wav"] }, expect: has(/22,?050/) }],
   "image-resizer": [{ name: "AVIF in, same format out", spec: { files: ["photo.avif"] }, expect: (o) => (find(o, "image") || find(o, "files") ? true : `got ${o.kind}: ${o.error ?? ""}`) },

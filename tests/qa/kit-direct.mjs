@@ -47,7 +47,8 @@ function variants(t) {
   const v = [];
   const isFile = t.input === "file" || t.input === "files";
   const files = isFile ? defaultFiles(t) : undefined;
-  const dflt = { text: t.sample ?? "", text2: t.sample2 ?? "", files };
+  // The fixtures' clips are 3 s long: Video Splitter's every 60 s has nothing to cut there.
+  const dflt = { text: t.sample ?? "", text2: t.sample2 ?? "", files, ...(t.slug === "video-splitter" ? { o: { every: 1 } } : {}) };
   v.push({ name: "default", kind: "default", spec: { ...dflt } });
   if (quick) return v;
   if (oraclesOnly) { for (const [i, oc] of (ORACLES[t.slug] ?? []).entries()) v.push({ name: `oracle ${i + 1}${oc.name ? ": " + oc.name : ""}`, kind: "oracle", oracle: oc, spec: { ...dflt, ...oc.spec, full: true } }); return v; }
@@ -64,22 +65,22 @@ function variants(t) {
     v.push({ name: "huge", kind: "edge", spec: { text: huge(t.sample), text2: huge(t.sample2) }, perf: true });
   }
   for (const o of t.opts) {
-    if (o.type === "select") for (const c of o.choices) { if (c !== o.default) v.push({ name: `${o.key}=${c}`, kind: "option", spec: { ...dflt, o: { [o.key]: c } } }); }
-    if (o.type === "toggle") v.push({ name: `${o.key}=${!o.default}`, kind: "option", spec: { ...dflt, o: { [o.key]: !o.default } } });
+    if (o.type === "select") for (const c of o.choices) { if (c !== o.default) v.push({ name: `${o.key}=${c}`, kind: "option", spec: { ...dflt, o: { ...dflt.o, [o.key]: c } } }); }
+    if (o.type === "toggle") v.push({ name: `${o.key}=${!o.default}`, kind: "option", spec: { ...dflt, o: { ...dflt.o, [o.key]: !o.default } } });
     if (o.type === "number" || o.type === "range") {
       const vals = new Set([o.min, o.max].filter((x) => x != null && x !== o.default));
-      for (const x of vals) v.push({ name: `${o.key}=${x}`, kind: "option", spec: { ...dflt, o: { [o.key]: x } } });
-      v.push({ name: `${o.key}=NaN (cleared field)`, kind: "extreme", spec: { ...dflt, o: { [o.key]: NaN } } });
-      v.push({ name: `${o.key}=0`, kind: "extreme", spec: { ...dflt, o: { [o.key]: 0 } } });
-      v.push({ name: `${o.key}=-1e6`, kind: "extreme", spec: { ...dflt, o: { [o.key]: -1e6 } } });
-      v.push({ name: `${o.key}=1e9`, kind: "extreme", spec: { ...dflt, o: { [o.key]: 1e9 } } });
+      for (const x of vals) v.push({ name: `${o.key}=${x}`, kind: "option", spec: { ...dflt, o: { ...dflt.o, [o.key]: x } } });
+      v.push({ name: `${o.key}=NaN (cleared field)`, kind: "extreme", spec: { ...dflt, o: { ...dflt.o, [o.key]: NaN } } });
+      v.push({ name: `${o.key}=0`, kind: "extreme", spec: { ...dflt, o: { ...dflt.o, [o.key]: 0 } } });
+      v.push({ name: `${o.key}=-1e6`, kind: "extreme", spec: { ...dflt, o: { ...dflt.o, [o.key]: -1e6 } } });
+      v.push({ name: `${o.key}=1e9`, kind: "extreme", spec: { ...dflt, o: { ...dflt.o, [o.key]: 1e9 } } });
     }
     if (o.type === "text" || o.type === "textarea") {
-      v.push({ name: `${o.key}=""`, kind: "extreme", spec: { ...dflt, o: { [o.key]: "" } } });
-      v.push({ name: `${o.key}=unicode`, kind: "extreme", spec: { ...dflt, o: { [o.key]: "Ünï 中文 مرحبا 😀" } } });
+      v.push({ name: `${o.key}=""`, kind: "extreme", spec: { ...dflt, o: { ...dflt.o, [o.key]: "" } } });
+      v.push({ name: `${o.key}=unicode`, kind: "extreme", spec: { ...dflt, o: { ...dflt.o, [o.key]: "Ünï 中文 مرحبا 😀" } } });
     }
-    if (o.type === "date" || o.type === "datetime") v.push({ name: `${o.key}=""`, kind: "extreme", spec: { ...dflt, o: { [o.key]: "" } } });
-    if (o.type === "color") v.push({ name: `${o.key}=bad colour`, kind: "extreme", spec: { ...dflt, o: { [o.key]: "notacolour" } } });
+    if (o.type === "date" || o.type === "datetime") v.push({ name: `${o.key}=""`, kind: "extreme", spec: { ...dflt, o: { ...dflt.o, [o.key]: "" } } });
+    if (o.type === "color") v.push({ name: `${o.key}=bad colour`, kind: "extreme", spec: { ...dflt, o: { ...dflt.o, [o.key]: "notacolour" } } });
   }
   if (isFile) {
     const a = (t.accept ?? "").toLowerCase();

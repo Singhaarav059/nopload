@@ -196,7 +196,7 @@ export const VIDEO_TOOLS: KitTool[] = [
         if (cuts.some((x) => !Number.isFinite(x))) return { error: "Write the times like 0:30, 1:15.5 or 90." };
       }
       cuts = [...new Set(cuts.filter((x) => x > 0.05 && x < d - 0.05))].sort((a, b) => a - b);
-      if (!cuts.length) return { error: `Nothing to cut: the video is ${fmtTime(d)} long.` };
+      if (!cuts.length) return { error: `Nothing to cut: the video is ${fmtTime(d)} long${o.how === "every" ? `, shorter than ${fmtTime(+o.every)}. Pick a shorter time, or Into equal parts` : o.how === "at" ? ", and none of the times falls inside it" : ""}.` };
       const edges = [0, ...cuts, d], fmt = (o.vfmt === "same" ? sameFormat(files[0]) : String(o.vfmt)) as VideoFormatId;
       const out: OutFile[] = [];
       for (let i = 0; i < edges.length - 1; i++) {
@@ -646,6 +646,13 @@ export function upgradeVideo(tools: KitTool[]) {
       const json = JSON.stringify({ file: c.files[0].name, size: c.files[0].size, ...d, tags: Object.fromEntries(Object.entries(d.tags ?? {}).filter(([, x]) => ["string", "number"].includes(typeof x))) }, null, 2);
       return { parts: [{ stats: rows }, { text: json, lang: "json", name: `${base(c.files[0].name)}-info.json` }] };
     };
+  }
+  // AVI is listed so it can say why it's off; picked anyway, every tool says so instead of failing.
+  for (const t of tools) {
+    const keys = (t.opts ?? []).filter((x) => "choices" in x && x.choices.some((c) => (Array.isArray(c) ? c[0] : c) === "avi")).map((x) => x.key);
+    if (!keys.length || !t.run) continue;
+    const run = t.run;
+    t.run = async (c) => (keys.some((k) => c.o[k] === "avi") ? { error: String(await videoWritable("avi")) } : run(c));
   }
   // Video to MP3: Extract Audio set up for MP3.
   if (audio && !find("video-to-mp3")) {

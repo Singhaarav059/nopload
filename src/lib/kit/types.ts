@@ -288,15 +288,26 @@ function filesOf(r: Out, from: File): { files: OutFile[] } | { error: string } {
   if ("files" in r) return { files: r.files.map((f) => ({ ...f, original: f.original ?? from, detail: f.detail ?? r.note })) };
   for (const k of ["image", "audio", "video", "pdf"] as const) if (k in r) { const x = r as { name: string; note?: string } & Record<typeof k, Blob>; return { files: [{ name: x.name, blob: x[k], original: from, detail: x.note }] }; }
   if ("svg" in r) return { files: [{ name: r.name ?? `${from.name.replace(/\.[^.]+$/, "")}.svg`, blob: new Blob([r.svg], { type: "image/svg+xml" }), original: from }] };
+  // A named text or page (PDF to Text, PDF to HTML) saves as that file.
+  if ("text" in r && r.name) return { files: [{ name: r.name, blob: new Blob([r.text], { type: "text/plain;charset=utf-8" }), original: from }] };
+  if ("html" in r && r.name) return { files: [{ name: r.name, blob: new Blob([r.html], { type: "text/html;charset=utf-8" }), original: from }] };
   if ("parts" in r) {
     // A sound or picture with a preview beside it (a waveform drawing): the batch keeps the sound or picture.
     const err = r.parts.find((p) => typeof p === "object" && "error" in p) as { error: string } | undefined;
     if (err) return { error: err.error };
     const media = r.parts.filter((p) => typeof p === "object" && ["image", "audio", "video", "pdf", "files"].some((k) => k in p));
     const all = (media.length ? media : r.parts).map((p) => filesOf(p, from)).filter((x): x is { files: OutFile[] } => "files" in x);
-    return all.length ? { files: all.flatMap((x) => x.files) } : { error: "Nothing to save from this file." };
+    // A page shown and its source to copy are one file: keep the first of each name.
+    const files = all.flatMap((x) => x.files).filter((f, i, a) => a.findIndex((g) => g.name === f.name) === i);
+    return files.length ? { files } : { error: "Nothing to save from this file." };
   }
   return { error: "This tool gives a result to read, not a file." };
+}
+
+// Batch these tools of a family in place (see batchify).
+export function batchSome(tools: KitTool[], slugs: string[]) {
+  const want = new Set(slugs);
+  tools.forEach((t, i) => { if (want.has(t.slug)) tools[i] = batchify(t); });
 }
 
 export async function runKitTool(tool: KitTool, c: Ctx): Promise<Out> {

@@ -1,4 +1,4 @@
-import { type KitTool, type Opt, type Vals, fmt, sel, tog, nm, rg, tx, ta, col, bytes, num, own } from "./types";
+import { type KitTool, type Opt, type Vals, fmt, sel, tog, nm, rg, tx, ta, col, bytes, num, own, batchSome } from "./types";
 import { canvas, ctx, decode, resample, encode, encodeUnder, rename, roundRect, wrap, extOf, type Cv, type Fmt, prepareImageCode } from "./lib/img";
 import { encFrom, imgFmt } from "./fmtopts";
 import { CARD_FONTS, cardFont, hasBold } from "./lib/fonts";
@@ -327,3 +327,5 @@ const re = /(\p{Emoji_Presentation}|\p{Extended_Pictographic}️|\p{Emoji_Modifi
 
 // What this family's tools load on demand, for the offline warm-up (components/kit/KitWorkspace.tsx).
 export const prepare = prepareImageCode;
+// One-file tools that make files take many: each is done on its own with the same settings.
+batchSome(SOCIAL_TOOLS, ["youtube-thumbnail-maker", "profile-picture-maker"]);

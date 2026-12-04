@@ -1,5 +1,5 @@
 import { cropRect } from "./lib/cropbox";
-import { type KitTool, type Opt, type Out, type OutFile, type Vals, type Failure, type Ctx, why, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, own, ratioOf, batchify } from "./types";
+import { type KitTool, type Opt, type Out, type OutFile, type Vals, type Failure, type Ctx, why, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, own, ratioOf, batchify, batchSome } from "./types";
 import { IMAGE_FORMATS, IMAGE_FORMAT_IDS, type ImageFormatId } from "../formats";
 import { fmtOpt, fmtCheck, encControls, encFrom, imgFmt } from "./fmtopts";
 import { resizeWith, METHODS, type Method } from "./lib/resample";
@@ -2253,3 +2253,5 @@ cmp0.run = async (c) => {
 
 // What this family's tools load on demand, for the offline warm-up (components/kit/KitWorkspace.tsx).
 export const prepare = prepareImageCode;
+// One-file tools that make files take many: each is done on its own with the same settings.
+batchSome(IMAGE_TOOLS, ["split-scanned-photos", "split-image", "gif-to-frames"]);

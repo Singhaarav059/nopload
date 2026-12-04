@@ -1,5 +1,8 @@
 // Which fixture a kit tool gets by default, from its accept list.
 export function defaultFiles(t) {
+  // Tools that take one file of each kind.
+  if (t.slug === "add-audio-to-video") return ["clip.mp4", "tone.mp3"];
+  if (t.slug === "burn-subtitles") return ["clip.mp4", "subs.srt"];
   const a = (t.accept ?? "").toLowerCase();
   const many = t.input === "files";
   const pickImg = () => {
@@ -8,7 +11,7 @@ export function defaultFiles(t) {
     return many ? ["photo.jpg", "photo.png"] : ["photo.jpg"];
   };
   if (/image|\.jpe?g|\.png|\.heic|\.svg|\.gif|\.bmp|\.tif|\.webp|\.avif/.test(a)) return pickImg();
-  if (/pdf/.test(a)) return many ? ["two.pdf", "report.pdf"] : /image/.test(t.slug) ? ["images.pdf"] : ["two.pdf"];
+  if (/pdf/.test(a)) return /image/.test(t.slug) ? (many ? ["images.pdf", "scanned.pdf"] : ["images.pdf"]) : many ? ["two.pdf", "report.pdf"] : ["two.pdf"];
   if (/xlsx/.test(a) && !/zip/.test(a)) return ["people.xlsx"];
   if (/zip/.test(a)) return ["archive.zip"];
   if (/csv/.test(a)) return many ? ["data.csv", "data2.csv"] : ["data.csv"];

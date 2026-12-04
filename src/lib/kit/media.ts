@@ -467,5 +467,5 @@ const WAVES: Record<string, KitTool["wave"]> = {
 for (const t of MEDIA_TOOLS) if (WAVES[t.slug]) t.wave = WAVES[t.slug];
 // One-file tools take many files: each is done on its own with the same settings.
 const BATCH = new Set(["audio-trimmer", "change-audio-volume", "audio-speed-changer", "reverse-audio", "remove-silence", "ringtone-maker", "audio-tempo-changer", "audio-pitch-changer", "audio-fade", "stereo-to-mono", "extract-audio-from-video", "video-to-mp3", "waveform-generator", "audio-spectrogram",
-  "video-to-gif", "video-thumbnail", "video-trimmer", "mute-video", "rotate-video", "video-speed-changer", "add-text-to-video", "video-crop", "video-contact-sheet", "reverse-video", "loop-video", "stabilize-video"]);
+  "video-to-gif", "video-thumbnail", "video-trimmer", "mute-video", "rotate-video", "video-speed-changer", "add-text-to-video", "video-crop", "video-contact-sheet", "reverse-video", "loop-video", "stabilize-video", "video-splitter"]);
 MEDIA_TOOLS.forEach((t, i) => { if (BATCH.has(t.slug)) MEDIA_TOOLS[i] = batchify(t, `${t.slug}.zip`); });

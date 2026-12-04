@@ -81,15 +81,17 @@ export async function makeFixtures() {
     try { run("-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=1", "-loop", "0", f("anim.webp")); made["anim.webp"] = true; } catch { /* */ }
     writeFileSync(f("tone.wav"), wav());
     // tone.aac: raw ADTS AAC, whose frame sync looks like MP3's (file-type tools).
+    // An ffmpeg built without libvorbis (Homebrew's) still makes the Ogg and WebM files, with Opus.
+    const vorbisOr = (args, go) => { try { go(args); } catch (e) { if (!args.includes("libvorbis")) throw e; go(args.map((x) => (x === "libvorbis" ? "libopus" : x))); } };
     for (const [name, args] of Object.entries({ "tone.mp3": ["-c:a", "libmp3lame"], "tone.ogg": ["-c:a", "libvorbis"], "tone.m4a": ["-c:a", "aac"], "tone.flac": ["-c:a", "flac"], "tone.aac": ["-c:a", "aac", "-f", "adts"] })) {
-      try { run("-i", f("tone.wav"), ...args, f(name)); made[name] = true; } catch (e) { made[name] = "ffmpeg: " + e.message.slice(0, 80); }
+      try { vorbisOr(args, (a) => run("-i", f("tone.wav"), ...a, f(name))); made[name] = true; } catch (e) { made[name] = "ffmpeg: " + e.message.slice(0, 80); }
     }
     const src = ["-f", "lavfi", "-i", "testsrc=size=320x240:rate=15:duration=3", "-f", "lavfi", "-i", "sine=frequency=440:duration=3"];
     for (const [name, args] of Object.entries({
       "clip.mp4": ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest"],
       "clip.webm": ["-c:v", "libvpx", "-b:v", "300k", "-c:a", "libvorbis", "-shortest"],
       "clip.mov": ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest"],
-    })) { try { run(...src, ...args, f(name)); made[name] = true; } catch (e) { made[name] = "ffmpeg: " + e.message.slice(0, 80); } }
+    })) { try { vorbisOr(args, (a) => run(...src, ...a, f(name))); made[name] = true; } catch (e) { made[name] = "ffmpeg: " + e.message.slice(0, 80); } }
   } else {
     writeFileSync(f("tone.wav"), wav());
   }
@@ -108,6 +110,7 @@ export async function makeFixtures() {
   writeFileSync(f("data2.csv"), "name,city,amount,date\nEve,Oslo,10,2026-05-05\n");
   writeFileSync(f("data.json"), JSON.stringify([{ name: "Asha", n: 1, tags: ["a", "b"] }, { name: "Ben", n: 2, tags: [] }]));
   writeFileSync(f("notes.txt"), "Hello world\nSecond line — ünïcødé ✓ 😀 مرحبا\n");
+  writeFileSync(f("subs.srt"), "1\n00:00:00,200 --> 00:00:01,400\nHello there\n\n2\n00:00:01,600 --> 00:00:02,800\nSecond line ✓\n");
   writeFileSync(f("empty.txt"), "");
   writeFileSync(f("fake.png"), "this is not a png at all");
   writeFileSync(f("fake.pdf"), "%PDF-1.7\nnot really\n");
