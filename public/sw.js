@@ -243,7 +243,8 @@ self.addEventListener("fetch", (event) => {
   // The image AI's models (up to 181 MB) are kept by the page in a cache of their own, once.
   if (url.pathname.startsWith("/vendor/") && url.pathname.includes("/models/")) return;
 
-  const assets = isBuildFile(url.pathname) || url.pathname.startsWith("/vendor/") || url.pathname.endsWith(".svg");
+  // The 3D object stills (public/objects) carry a version in their query (src/lib/palette.ts).
+  const assets = isBuildFile(url.pathname) || url.pathname.startsWith("/vendor/") || url.pathname.startsWith("/objects/") || url.pathname.endsWith(".svg");
   if (assets) {
     event.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {

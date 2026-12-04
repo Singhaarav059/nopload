@@ -9,6 +9,8 @@ import type { Dict } from "@/lib/i18n/dictionary";
 import type { Locale } from "@/lib/i18n/locales";
 import { kitGuide } from "@/lib/kit/guide";
 import { toolJsonLd } from "@/lib/seo";
+import { Still } from "@/components/Still";
+import { FAMILY_COLOUR } from "@/lib/palette";
 
 export function FamilyIcon({ id, size = 40 }: { id: FamilyId; size?: number }) {
   return <span className="inline-flex transition-[rotate,scale] duration-500 ease-(--ease-spring) group-hover:-rotate-8 group-hover:scale-110"><FamilyChip id={id} size={size} /></span>;
@@ -17,40 +19,16 @@ export function FamilyIcon({ id, size = 40 }: { id: FamilyId; size?: number }) {
 // Kit tools are written in English; their pages live under /en (see generateStaticParams).
 export const kitHref = (slug: string) => `/en/${slug}`;
 
-// The sidebar every kit page shares: this family's tools, then every family.
-function KitSide({ fam, current }: { fam: Family; current?: string }) {
-  return (
-    <aside className="tp-side" aria-label={`${fam.name} tools`}>
-      <div className="tp-side-group">
-        <p className="tp-side-title">{fam.name}</p>
-        <ul>
-          {kitOf(fam.id).map((x) => (
-            <li key={x.slug}><Link href={kitHref(x.slug)} aria-current={x.slug === current ? "page" : undefined} className="tp-side-link">{x.name}</Link></li>
-          ))}
-        </ul>
-      </div>
-      <div className="tp-side-group">
-        <p className="tp-side-title">Families</p>
-        <ul>
-          {FAMILIES.map((f) => (
-            <li key={f.id}><Link href={kitHref(f.slug)} aria-current={!current && f.id === fam.id ? "page" : undefined} className="tp-side-link">{f.name}</Link></li>
-          ))}
-        </ul>
-      </div>
-    </aside>
-  );
-}
-
 export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: Locale }) {
   const fam = familyOf(tool.family);
   const related = kitOf(tool.family).filter((x) => x.slug !== tool.slug).slice(0, 12);
   const guide = kitGuide(tool);
   return (
-    <div data-cat={FAMILY_TINT[tool.family]} className="tp">
+    <div data-cat={FAMILY_TINT[tool.family]} className="tp tp-solo" style={{ "--fam": FAMILY_COLOUR[tool.family] } as React.CSSProperties}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toolJsonLd({ lang, slug: tool.slug, home: t["nav.allTools"], content: { name: tool.name, description: tool.desc, howTo: guide.howTo, steps: guide.steps, faq: guide.faq } }) }} />
-      <KitSide fam={fam} current={tool.slug} />
       <div className="tp-main">
         <header className="tp-head">
+          <div className="tp-head-copy">
           <nav aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
             <Link href={`/${lang}`}>{t["nav.allTools"]}</Link>
             <span aria-hidden>/</span>
@@ -61,6 +39,8 @@ export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: L
           <div className="tp-badges">
             <p className="tp-badge"><ShieldCheck size={15} strokeWidth={2} aria-hidden /> {t["home.privateBadge"]}</p>
           </div>
+          </div>
+          <span className="tp-head-still" aria-hidden><Still id={`kit-${tool.family}`} big /></span>
         </header>
 
         <div className="tp-work">
@@ -101,12 +81,15 @@ export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: L
               <header className="family-head">
                 <h2 className="family-title">More {fam.name.toLowerCase()} tools</h2>
               </header>
-              <ul className="tp-family-list">
+              <ul className="cards">
                 {related.map((r) => (
                   <li key={r.slug}>
-                    <Link href={kitHref(r.slug)} className="tp-family-link">
-                      <span className="tp-family-name">{r.name}</span>
-                      <span className="tp-family-desc">{r.desc}</span>
+                    <Link href={kitHref(r.slug)} className="card">
+                      <span className="card-still card-still-fam" aria-hidden><Still id={`kit-${r.family}`} /></span>
+                      <span className="card-copy">
+                        <span className="card-name">{r.name}</span>
+                        <span className="card-desc">{r.desc}</span>
+                      </span>
                     </Link>
                   </li>
                 ))}
@@ -123,13 +106,15 @@ export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: L
 export function FamilyPage({ fam, t, lang }: { fam: Family; t: Dict; lang: Locale }) {
   const tools = kitOf(fam.id);
   return (
-    <div data-cat={FAMILY_TINT[fam.id]} className="tp">
-      <KitSide fam={fam} />
+    <div data-cat={FAMILY_TINT[fam.id]} className="tp tp-solo" style={{ "--fam": FAMILY_COLOUR[fam.id] } as React.CSSProperties}>
       <div className="tp-main">
         <header className="tp-head">
+          <div className="tp-head-copy">
           <nav aria-label={t["nav.breadcrumb"]} className="tp-crumbs"><Link href={`/${lang}`}>{t["nav.allTools"]}</Link></nav>
           <h1 className="tp-title">{fam.name} tools</h1>
           <p className="tp-lede">{fam.blurb} {tools.length} tools, all running in your browser.</p>
+          </div>
+          <span className="tp-head-still" aria-hidden><Still id={`kit-${fam.id}`} big /></span>
         </header>
         <div className="tp-work">
           <KitSearch tools={tools.map(kitMeta)} families={[fam]} compact />

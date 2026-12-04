@@ -2717,6 +2717,17 @@ const d: { [K in DictKey]?: string } = {
   "listen.saveLimit": "Dzisiejszy limit głosu studyjnego się wyczerpał, więc nic nie zostało zapisane. Spróbuj jutro.",
   "listen.savePartial": "Dzisiejszy limit głosu studyjnego wyczerpał się przy {n}%; zapisano dźwięk utworzony do tej pory.",
   "listen.saveFail": "Głos studyjny teraz nie odpowiada, więc nic nie zostało zapisane.",
+  "home.noteRuns": "działa w przeglądarce",
+  "home.noteDrop": "lub upuść plik poniżej",
+  "home.notePicked": "to, po co ludzie przychodzą",
+  "home.noteYours": "twoje pliki zostają twoje",
+  "home.sticker": "Prywatnie · Offline · Za darmo · Bez konta · ",
+  "home.statTools": "Narzędzia",
+  "home.statLangs": "Języki",
+  "home.statAccounts": "Potrzebne konta",
+  "home.pdfTitle": "Narzędzia PDF",
+  "home.pdfBlurb": "Łącz, dziel, kompresuj, konwertuj, podpisuj i edytuj PDF prosto w przeglądarce.",
+  "home.open": "Otwórz",
 };
 
 export default d;

@@ -1,0 +1,81 @@
+"use client";
+
+// The site's left rail on wide screens (from 1100 px): the logo, search,
+// the main places, every family with its colour and count, and the quiet
+// links at the bottom. Narrower screens keep the top bar and its menu. Gone
+// in the installed app, which has its own navigation (AppShell).
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { BookOpen, Home, Mail, Search, ShieldCheck, Workflow } from "lucide-react";
+import { Logo } from "./Logo";
+import { useI18n } from "./I18n";
+import { openCommandBar } from "./CommandBar";
+import { goHome } from "@/lib/home";
+import { TOOLS } from "@/lib/tools";
+import { BRAND } from "@/lib/brand";
+
+export type SideFamily = { id: string; slug: string; name: string; n: number; colour: string };
+
+export function Sidebar({ families, contact }: { families: SideFamily[]; contact: string | null }) {
+  const { t, href } = useI18n();
+  const path = usePathname().replace(/\/$/, "");
+  const home = href("/");
+  const at = (p: string) => path === href(p).replace(/\/$/, "");
+  const pdfPage = TOOLS.some((x) => path.endsWith(`/${x.slug}`));
+  const main: [string, string, typeof Home, boolean][] = [
+    [t("nav.home"), "/", Home, path === home.replace(/\/$/, "")],
+    [t("nav.workflows"), "/workflows", Workflow, at("/workflows")],
+    [t("foot.guide"), "/guide", BookOpen, at("/guide")],
+  ];
+
+  return (
+    <aside data-web-only data-sidebar className="side" aria-label={t("nav.menu")}>
+      <Link href={home} className="side-logo" aria-label={`${BRAND.name}: ${t("nav.home")}`} onClick={(e) => goHome(e, home)}>
+        <Logo />
+      </Link>
+      <button type="button" className="side-search" onClick={openCommandBar} aria-label={t("cmd.label")}>
+        <Search size={15} strokeWidth={2} aria-hidden />
+        <span>{t("home.searchPlaceholder")}</span>
+        <kbd><span className="k-mac">⌘K</span><span className="k-pc">Ctrl K</span></kbd>
+      </button>
+      <nav className="side-nav">
+        <ul>
+          {main.map(([label, p, Icon, on]) => (
+            <li key={p}>
+              <Link href={href(p)} className="side-link" aria-current={on ? "page" : undefined}>
+                <Icon size={16} strokeWidth={1.9} aria-hidden /> {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="side-label">{t("nav.allTools")}</p>
+        <ul>
+          {families.map((f) => {
+            const to = f.id === "pdf" ? `${home}#family-pdf` : `/en/${f.slug}`;
+            const on = f.id === "pdf" ? pdfPage : path === `/en/${f.slug}`;
+            return (
+              <li key={f.id}>
+                <Link href={to} className="side-link" aria-current={on ? "page" : undefined} style={{ "--fam": f.colour } as React.CSSProperties}>
+                  <span className="side-dot" aria-hidden />
+                  <span className="flex-1 truncate" lang="en">{f.id === "pdf" ? "PDF" : f.name}</span>
+                  <span className="side-n">{f.n}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      <ul className="side-foot">
+        <li><Link href={href("/security")} className="side-link"><ShieldCheck size={16} strokeWidth={1.9} aria-hidden /> {t("foot.security")}</Link></li>
+        {contact && (
+          <li>
+            {/^(https?|mailto):/.test(contact)
+              ? <a href={contact} className="side-link"><Mail size={16} strokeWidth={1.9} aria-hidden /> {t("foot.contact")}</a>
+              : <Link href={href(contact)} className="side-link"><Mail size={16} strokeWidth={1.9} aria-hidden /> {t("foot.contact")}</Link>}
+          </li>
+        )}
+      </ul>
+    </aside>
+  );
+}

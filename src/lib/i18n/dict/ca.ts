@@ -2717,6 +2717,17 @@ const d: { [K in DictKey]?: string } = {
   "listen.saveLimit": "S'ha esgotat el límit d'avui de la veu d'estudi, així que no s'ha desat res. Torna-ho a provar demà.",
   "listen.savePartial": "El límit d'avui de la veu d'estudi s'ha esgotat al {n}%; s'ha desat l'àudio creat fins ara.",
   "listen.saveFail": "La veu d'estudi no respon ara mateix, així que no s'ha desat res.",
+  "home.noteRuns": "funciona al navegador",
+  "home.noteDrop": "o deixa anar un fitxer a sota",
+  "home.notePicked": "el que la gent ve a fer",
+  "home.noteYours": "els teus fitxers són teus",
+  "home.sticker": "Privat · Sense connexió · Gratuït · Sense registre · ",
+  "home.statTools": "Eines",
+  "home.statLangs": "Idiomes",
+  "home.statAccounts": "Comptes necessaris",
+  "home.pdfTitle": "Eines PDF",
+  "home.pdfBlurb": "Uneix, divideix, comprimeix, converteix, signa i edita PDF directament al navegador.",
+  "home.open": "Obre",
 };
 
 export default d;

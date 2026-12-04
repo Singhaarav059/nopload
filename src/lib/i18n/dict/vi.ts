@@ -2717,6 +2717,17 @@ const d: { [K in DictKey]?: string } = {
   "listen.saveLimit": "Hạn mức giọng studio hôm nay đã hết nên chưa lưu gì. Hãy thử lại vào ngày mai.",
   "listen.savePartial": "Hạn mức giọng studio hôm nay đã hết ở {n}%; phần âm thanh tạo được đến lúc đó đã được lưu.",
   "listen.saveFail": "Giọng studio hiện không phản hồi nên chưa lưu gì.",
+  "home.noteRuns": "chạy ngay trong trình duyệt",
+  "home.noteDrop": "hoặc thả tệp xuống dưới",
+  "home.notePicked": "việc mọi người hay làm",
+  "home.noteYours": "tệp của bạn vẫn là của bạn",
+  "home.sticker": "Riêng tư · Ngoại tuyến · Miễn phí · Không cần đăng ký · ",
+  "home.statTools": "Công cụ",
+  "home.statLangs": "Ngôn ngữ",
+  "home.statAccounts": "Tài khoản cần có",
+  "home.pdfTitle": "Công cụ PDF",
+  "home.pdfBlurb": "Gộp, tách, nén, chuyển đổi, ký và chỉnh sửa PDF ngay trong trình duyệt.",
+  "home.open": "Mở",
 };
 
 export default d;

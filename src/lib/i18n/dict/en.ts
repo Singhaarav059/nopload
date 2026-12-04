@@ -2800,6 +2800,17 @@ const en = {
   "listen.saveLimit": "Today's studio-voice allowance is used up, so nothing was saved. Try again tomorrow.",
   "listen.savePartial": "Today's studio-voice allowance ran out at {n}%; the audio made so far was saved.",
   "listen.saveFail": "The studio voice isn't answering right now, so nothing was saved.",
+  "home.noteRuns": "runs in your browser",
+  "home.noteDrop": "or drop a file below",
+  "home.notePicked": "the jobs people come for",
+  "home.noteYours": "your files stay yours",
+  "home.sticker": "Private · Offline · Free · No sign-up · ",
+  "home.statTools": "Tools",
+  "home.statLangs": "Languages",
+  "home.statAccounts": "Accounts needed",
+  "home.pdfTitle": "PDF tools",
+  "home.pdfBlurb": "Merge, split, compress, convert, sign and edit PDFs, right in your browser.",
+  "home.open": "Open",
 };
 
 export default en;

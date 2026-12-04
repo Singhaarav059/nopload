@@ -2717,6 +2717,17 @@ const d: { [K in DictKey]?: string } = {
   "listen.saveLimit": "오늘의 스튜디오 음성 한도를 모두 써서 아무것도 저장되지 않았습니다. 내일 다시 시도하세요.",
   "listen.savePartial": "오늘의 스튜디오 음성 한도가 {n}%에서 끝났습니다. 지금까지 만든 오디오는 저장했습니다.",
   "listen.saveFail": "스튜디오 음성이 지금 응답하지 않아 아무것도 저장되지 않았습니다.",
+  "home.noteRuns": "브라우저에서 실행돼요",
+  "home.noteDrop": "또는 아래에 파일을 놓으세요",
+  "home.notePicked": "가장 많이 찾는 작업",
+  "home.noteYours": "파일은 당신의 것",
+  "home.sticker": "비공개 · 오프라인 · 무료 · 가입 없음 · ",
+  "home.statTools": "도구",
+  "home.statLangs": "언어",
+  "home.statAccounts": "필요한 계정",
+  "home.pdfTitle": "PDF 도구",
+  "home.pdfBlurb": "PDF 병합, 분할, 압축, 변환, 서명, 편집을 브라우저에서 바로.",
+  "home.open": "열기",
 };
 
 export default d;

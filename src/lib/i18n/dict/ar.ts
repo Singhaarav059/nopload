@@ -2717,6 +2717,17 @@ const d: { [K in DictKey]?: string } = {
   "listen.saveLimit": "نفد رصيد صوت الاستوديو لهذا اليوم، فلم يُحفَظ شيء. حاول مجددًا غدًا.",
   "listen.savePartial": "نفد رصيد صوت الاستوديو لهذا اليوم عند {n}%؛ وحُفِظ الصوت الذي أُنشئ حتى الآن.",
   "listen.saveFail": "صوت الاستوديو لا يستجيب الآن، فلم يُحفَظ شيء.",
+  "home.noteRuns": "يعمل في متصفحك",
+  "home.noteDrop": "أو أفلت ملفًا أدناه",
+  "home.notePicked": "المهام الأكثر طلبًا",
+  "home.noteYours": "ملفاتك تبقى لك",
+  "home.sticker": "خاص · دون اتصال · مجاني · بلا تسجيل · ",
+  "home.statTools": "أدوات",
+  "home.statLangs": "لغات",
+  "home.statAccounts": "حسابات مطلوبة",
+  "home.pdfTitle": "أدوات PDF",
+  "home.pdfBlurb": "ادمج ملفات PDF وقسّمها واضغطها وحوّلها ووقّعها وعدّلها، مباشرةً في متصفحك.",
+  "home.open": "فتح",
 };
 
 export default d;

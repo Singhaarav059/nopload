@@ -2717,6 +2717,17 @@ const d: { [K in DictKey]?: string } = {
   "listen.saveLimit": "Had suara studio hari ini sudah habis, jadi tiada apa-apa yang disimpan. Cuba lagi esok.",
   "listen.savePartial": "Had suara studio hari ini habis pada {n}%; audio yang dibuat setakat ini telah disimpan.",
   "listen.saveFail": "Suara studio tidak menjawab sekarang, jadi tiada apa-apa yang disimpan.",
+  "home.noteRuns": "berjalan dalam pelayar anda",
+  "home.noteDrop": "atau lepaskan fail di bawah",
+  "home.notePicked": "kerja yang paling dicari",
+  "home.noteYours": "fail anda kekal milik anda",
+  "home.sticker": "Peribadi · Luar talian · Percuma · Tanpa daftar · ",
+  "home.statTools": "Alat",
+  "home.statLangs": "Bahasa",
+  "home.statAccounts": "Akaun diperlukan",
+  "home.pdfTitle": "Alat PDF",
+  "home.pdfBlurb": "Gabung, pisah, mampat, tukar, tandatangan dan sunting PDF terus dalam pelayar.",
+  "home.open": "Buka",
 };
 
 export default d;

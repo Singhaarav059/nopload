@@ -2717,6 +2717,17 @@ const d: { [K in DictKey]?: string } = {
   "listen.saveLimit": "Het dagtegoed van de studiostem is op, dus er is niets opgeslagen. Probeer het morgen opnieuw.",
   "listen.savePartial": "Het dagtegoed van de studiostem raakte op bij {n}%; de audio die tot dan toe gemaakt was, is opgeslagen.",
   "listen.saveFail": "De studiostem reageert nu niet, dus er is niets opgeslagen.",
+  "home.noteRuns": "draait in je browser",
+  "home.noteDrop": "of zet hieronder een bestand neer",
+  "home.notePicked": "waar mensen voor komen",
+  "home.noteYours": "je bestanden blijven van jou",
+  "home.sticker": "Privé · Offline · Gratis · Geen account · ",
+  "home.statTools": "Tools",
+  "home.statLangs": "Talen",
+  "home.statAccounts": "Accounts nodig",
+  "home.pdfTitle": "PDF-tools",
+  "home.pdfBlurb": "PDF's samenvoegen, splitsen, comprimeren, omzetten, ondertekenen en bewerken in je browser.",
+  "home.open": "Openen",
 };
 
 export default d;

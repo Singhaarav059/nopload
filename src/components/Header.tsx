@@ -70,7 +70,7 @@ export function Header() {
       {/* The bar's frosted fill is its own layer: a backdrop-filter on an
           ancestor would make it the containing block of the fixed menus below. */}
       <div aria-hidden className="absolute inset-0 -z-10 border-b border-line bg-[color-mix(in_oklab,var(--bg)_88%,transparent)] backdrop-blur-[14px]" />
-      <div className="relative mx-auto flex h-[60px] max-w-[1240px] items-center gap-2 px-4 sm:px-8">
+      <div className="hdr-bar relative mx-auto flex h-[60px] max-w-[1240px] items-center gap-2 px-4 sm:px-8">
         {/* The app on a phone has no tab bar: Back, on every page but home. */}
         {!home && (
           <span data-tabs-only className="contents">
@@ -79,11 +79,11 @@ export function Header() {
             </button>
           </span>
         )}
-        <Link href={href("/")} className="me-4 rounded-md sm:me-7" aria-label={`${BRAND.name}: ${t("nav.home")}`} onClick={(e) => { close(); goHome(e, href("/")); }}>
+        <Link href={href("/")} className="hdr-narrow me-4 rounded-md sm:me-7" aria-label={`${BRAND.name}: ${t("nav.home")}`} onClick={(e) => { close(); goHome(e, href("/")); }}>
           <Logo />
         </Link>
 
-        <nav data-web-only className="hidden items-center gap-1 md:flex">
+        <nav data-web-only className="hdr-narrow hidden items-center gap-1 md:flex">
           <div ref={toolsRef} className="relative">
             <button
               className="inline-flex h-9 items-center gap-1 rounded-lg px-3 text-[14px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink aria-expanded:bg-surface-2 aria-expanded:text-ink"
@@ -129,6 +129,13 @@ export function Header() {
           </Link>
         </nav>
 
+        {/* Beside the sidebar: the way back to every tool, on every page but home. */}
+        <span data-web-only className="hdr-wide">
+          {home ? <span className="hdr-label">{t("nav.home")}</span> : (
+            <Link href={`${href("/")}#tools`} className="hdr-back"><ChevronLeft size={16} aria-hidden className="rtl:rotate-180" /> {t("nav.allTools")}</Link>
+          )}
+        </span>
+
         <div className="ms-auto flex items-center gap-1">
           <div ref={langRef} data-web-only className="relative hidden sm:block">
             <button
@@ -170,7 +177,7 @@ export function Header() {
           <InstallButton />
 
           {/* search: a field on wide screens, an icon on phones; both open the command bar */}
-          <button type="button" data-command className="hidden h-9 w-[240px] items-center gap-2 rounded-full border border-line bg-surface ps-3.5 pe-2 text-[13px] text-muted transition-colors hover:border-line-strong lg:inline-flex" aria-label={t("cmd.label")} onClick={openCommandBar}>
+          <button type="button" data-command className="hdr-narrow hidden h-9 w-[240px] items-center gap-2 rounded-full border border-line bg-surface ps-3.5 pe-2 text-[13px] text-muted transition-colors hover:border-line-strong lg:inline-flex" aria-label={t("cmd.label")} onClick={openCommandBar}>
             <Search size={15} strokeWidth={1.75} aria-hidden />
             <span className="flex-1 text-start">{t("home.searchPlaceholder")}</span>
             <kbd className="rounded border border-line px-1.5 font-mono text-[11px] leading-5">/</kbd>

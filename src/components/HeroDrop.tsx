@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowRight, FileText, RotateCcw, Upload } from "lucide-react";
+import { ArrowRight, FileText, Plus, RotateCcw, Upload } from "lucide-react";
+import { Still } from "./Still";
+import { CATEGORY_COLOUR } from "@/lib/palette";
 import { useI18n } from "./I18n";
 import { useFileIntake } from "./workspace/Dropzone";
 import { handOffTo, toolsFor } from "@/lib/handoff";
-import { toolById, type Tool, type ToolId } from "@/lib/tools";
+import { descKey, toolById, type Tool, type ToolId } from "@/lib/tools";
 
 // The jobs people come for most, first; everything else after, in the
 // registry's order.
@@ -26,9 +28,11 @@ const SHOWN = 6;
 // does, so it never has to be picked twice. The hero's "Select a file" button
 // is a label for this panel's input (#desk-file).
 const POPULAR: ToolId[] = ["compress", "merge", "pdfToWord", "split", "sign", "jpgToPdf"];
+// What it takes, at a glance (the drop card's chips).
+const FORMATS = ["PDF", "Word", "Excel", "JPG", "PNG", "HEIC", "CSV", "JSON", "MP4", "ZIP"];
 const size = (n: number) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`);
 
-export function HeroDrop() {
+export function HeroDrop({ total = 0 }: { total?: number }) {
   const { t, href } = useI18n();
   const router = useRouter();
   const [files, setFiles] = useState<File[] | null>(null);
@@ -55,10 +59,12 @@ export function HeroDrop() {
   };
 
   return (
-    <section aria-live="polite" data-over={over || undefined} className="desk">
-      <div className="desk-zone">
+    // Two cards in the hero's grid (the wrapper is display: contents): the
+    // drop card under the title, and the tools card beside it.
+    <div aria-live="polite" data-over={over || undefined} className="desk">
+      <section className="desk-drop">
         <div className="desk-file">
-          <span className="desk-file-icon" aria-hidden><FileText size={18} strokeWidth={1.6} /></span>
+          <span className="desk-file-icon" aria-hidden>{has ? <FileText size={20} strokeWidth={1.8} /> : <Plus size={22} strokeWidth={2} />}</span>
           <div className="min-w-0 flex-1">
             {has ? (
               <>
@@ -77,12 +83,19 @@ export function HeroDrop() {
               <RotateCcw size={16} />
             </button>
           ) : (
-            <label className="btn btn-quiet btn-sm shrink-0 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--focus)">
-              <Upload size={15} strokeWidth={1.75} aria-hidden /> <span className="max-sm:sr-only">{t("ws.selectOne")}</span>
+            <label className="btn btn-ink btn-sm shrink-0 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--focus)">
+              <Upload size={15} strokeWidth={1.9} aria-hidden /> <span className="max-sm:sr-only">{t("ws.selectOne")}</span>
               <input id="desk-file" type="file" multiple className="sr-only" onChange={(e) => { pick(e.target.files); e.target.value = ""; }} />
             </label>
           )}
         </div>
+        <ul className="desk-formats" aria-hidden lang="en">
+          {FORMATS.map((f) => <li key={f}>{f}</li>)}
+        </ul>
+        <p className="desk-safe"><span aria-hidden /> {t("home.privateBadge")}</p>
+      </section>
+
+      <section className="desk-picks" aria-label={has ? t("open.tools") : t("home.popular")}>
         <p className="desk-label">{has ? t("open.tools") : t("home.popular")}</p>
         {has && !tools.length ? (
           <p className="text-pretty text-[14px] text-ink-2">{t("open.noTool")}</p>
@@ -99,20 +112,28 @@ export function HeroDrop() {
                     open(tool);
                   }}
                   className="desk-opt"
+                  style={{ "--fam": CATEGORY_COLOUR[tool.category] } as React.CSSProperties}
                 >
-                  <span className="truncate">{t(`tool.${tool.id}.name`)}</span>
-                  <ArrowRight size={14} aria-hidden className="desk-opt-go rtl:rotate-180" />
+                  <span className="desk-opt-still" aria-hidden><Still id={tool.id} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="desk-opt-name">{t(`tool.${tool.id}.name`)}</span>
+                    <span className="desk-opt-desc">{t(descKey(tool))}</span>
+                  </span>
+                  <ArrowRight size={15} aria-hidden className="desk-opt-go rtl:rotate-180" />
                 </a>
               </li>
             ))}
           </ul>
         )}
         {has && tools.length > SHOWN && !all && (
-          <button type="button" className="btn btn-ghost btn-sm mt-3" onClick={() => setAll(true)}>
+          <button type="button" className="btn btn-ghost btn-sm mt-2" onClick={() => setAll(true)}>
             {t("home.showAll", { n: tools.length })}
           </button>
         )}
-      </div>
-    </section>
+        {!has && total > 0 && (
+          <a href="#tools" className="desk-more">{t("home.browseAll", { n: total })} <ArrowRight size={14} aria-hidden className="rotate-90" /></a>
+        )}
+      </section>
+    </div>
   );
 }

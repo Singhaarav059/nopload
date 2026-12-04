@@ -2717,6 +2717,17 @@ const d: { [K in DictKey]?: string } = {
   "listen.saveLimit": "Stüdyo sesinin bugünkü hakkı doldu, bu yüzden hiçbir şey kaydedilmedi. Yarın yeniden deneyin.",
   "listen.savePartial": "Stüdyo sesinin bugünkü hakkı %{n} noktasında doldu; o ana kadar oluşturulan ses kaydedildi.",
   "listen.saveFail": "Stüdyo sesi şu anda yanıt vermiyor, bu yüzden hiçbir şey kaydedilmedi.",
+  "home.noteRuns": "tarayıcınızda çalışır",
+  "home.noteDrop": "ya da aşağıya bir dosya bırakın",
+  "home.notePicked": "insanların en çok yaptığı işler",
+  "home.noteYours": "dosyalarınız sizde kalır",
+  "home.sticker": "Gizli · Çevrimdışı · Ücretsiz · Kayıt yok · ",
+  "home.statTools": "Araç",
+  "home.statLangs": "Dil",
+  "home.statAccounts": "Gereken hesap",
+  "home.pdfTitle": "PDF araçları",
+  "home.pdfBlurb": "PDF'leri birleştirin, bölün, sıkıştırın, dönüştürün, imzalayın ve düzenleyin; doğrudan tarayıcıda.",
+  "home.open": "Aç",
 };
 
 export default d;

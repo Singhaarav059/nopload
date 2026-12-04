@@ -2717,6 +2717,17 @@ const d: { [K in DictKey]?: string } = {
   "listen.saveLimit": "Dagens kvot för studiorösten är slut, så inget sparades. Försök igen i morgon.",
   "listen.savePartial": "Dagens kvot för studiorösten tog slut vid {n} %; ljudet som hunnit skapas sparades.",
   "listen.saveFail": "Studiorösten svarar inte just nu, så inget sparades.",
+  "home.noteRuns": "körs i din webbläsare",
+  "home.noteDrop": "eller släpp en fil nedan",
+  "home.notePicked": "det folk kommer för",
+  "home.noteYours": "dina filer förblir dina",
+  "home.sticker": "Privat · Offline · Gratis · Inget konto · ",
+  "home.statTools": "Verktyg",
+  "home.statLangs": "Språk",
+  "home.statAccounts": "Konton som krävs",
+  "home.pdfTitle": "PDF-verktyg",
+  "home.pdfBlurb": "Slå ihop, dela, komprimera, konvertera, signera och redigera PDF direkt i webbläsaren.",
+  "home.open": "Öppna",
 };
 
 export default d;

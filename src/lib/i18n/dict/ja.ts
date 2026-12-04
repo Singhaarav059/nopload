@@ -2717,6 +2717,17 @@ const d: { [K in DictKey]?: string } = {
   "listen.saveLimit": "本日のスタジオ音声の上限に達したため、何も保存されませんでした。明日もう一度お試しください。",
   "listen.savePartial": "本日のスタジオ音声の上限に {n}% で達しました。それまでに作成した音声を保存しました。",
   "listen.saveFail": "スタジオ音声が現在応答しないため、何も保存されませんでした。",
+  "home.noteRuns": "ブラウザで動きます",
+  "home.noteDrop": "または下にファイルをドロップ",
+  "home.notePicked": "よく使われる作業",
+  "home.noteYours": "ファイルはあなたのもの",
+  "home.sticker": "非公開 · オフライン · 無料 · 登録不要 · ",
+  "home.statTools": "ツール",
+  "home.statLangs": "言語",
+  "home.statAccounts": "必要なアカウント",
+  "home.pdfTitle": "PDF ツール",
+  "home.pdfBlurb": "PDF の結合、分割、圧縮、変換、署名、編集をブラウザだけで。",
+  "home.open": "開く",
 };
 
 export default d;

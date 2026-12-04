@@ -2717,6 +2717,17 @@ const d: { [K in DictKey]?: string } = {
   "listen.saveLimit": "Das heutige Kontingent der Studiostimme ist aufgebraucht, daher wurde nichts gespeichert. Versuch es morgen wieder.",
   "listen.savePartial": "Das heutige Kontingent der Studiostimme war bei {n} % aufgebraucht; das bis dahin erzeugte Audio wurde gespeichert.",
   "listen.saveFail": "Die Studiostimme antwortet gerade nicht, daher wurde nichts gespeichert.",
+  "home.noteRuns": "läuft in deinem Browser",
+  "home.noteDrop": "oder Datei unten ablegen",
+  "home.notePicked": "wofür die Leute kommen",
+  "home.noteYours": "deine Dateien bleiben deine",
+  "home.sticker": "Privat · Offline · Kostenlos · Ohne Konto · ",
+  "home.statTools": "Tools",
+  "home.statLangs": "Sprachen",
+  "home.statAccounts": "Nötige Konten",
+  "home.pdfTitle": "PDF-Tools",
+  "home.pdfBlurb": "PDFs zusammenfügen, teilen, komprimieren, umwandeln, signieren und bearbeiten, direkt im Browser.",
+  "home.open": "Öffnen",
 };
 
 export default d;

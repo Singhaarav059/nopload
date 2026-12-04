@@ -2717,6 +2717,17 @@ const d: { [K in DictKey]?: string } = {
   "listen.saveLimit": "今天的录音室语音额度已用完，因此没有保存任何内容。请明天再试。",
   "listen.savePartial": "今天的录音室语音额度在 {n}% 时用完；已保存到此为止生成的音频。",
   "listen.saveFail": "录音室语音暂时没有响应，因此没有保存任何内容。",
+  "home.noteRuns": "在浏览器里运行",
+  "home.noteDrop": "或把文件拖到下方",
+  "home.notePicked": "大家最常做的事",
+  "home.noteYours": "你的文件只属于你",
+  "home.sticker": "私密 · 离线 · 免费 · 无需注册 · ",
+  "home.statTools": "工具",
+  "home.statLangs": "语言",
+  "home.statAccounts": "所需账户",
+  "home.pdfTitle": "PDF 工具",
+  "home.pdfBlurb": "在浏览器里合并、拆分、压缩、转换、签署和编辑 PDF。",
+  "home.open": "打开",
 };
 
 export default d;

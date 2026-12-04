@@ -8,10 +8,10 @@ export const THEMES: Theme[] = ["system", "light", "dark"];
 export const THEME_KEY = "theme";
 
 // The browser bar colour for each theme, matching --bg.
-export const THEME_COLOR = { light: "#ffffff", dark: "#0a0a0b" } as const;
-export const DEFAULT_THEME: Theme = "light";
+export const THEME_COLOR = { light: "#f3f2ee", dark: "#0f0f10" } as const;
+export const DEFAULT_THEME: Theme = "dark";
 
 // Runs in <head> before the first paint, so a chosen theme never flashes the
 // other one. Plain ES5, wrapped in try: storage can be blocked.
 // The page is built with data-theme="light" (src/app/[lang]/layout.tsx).
-export const THEME_SCRIPT = `try{var t=localStorage.getItem("${THEME_KEY}")||"${"light"}",r=document.documentElement;if(t==="system")delete r.dataset.theme;else{if(t!=="dark")t="light";r.dataset.theme=t;document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=t==="dark"?"${THEME_COLOR.dark}":"${THEME_COLOR.light}"})}}catch(e){}`;
+export const THEME_SCRIPT = `try{var t=localStorage.getItem("${THEME_KEY}")||"${DEFAULT_THEME}",r=document.documentElement;if(t==="system")delete r.dataset.theme;else{if(t!=="dark")t="light";r.dataset.theme=t;document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=t==="dark"?"${THEME_COLOR.dark}":"${THEME_COLOR.light}"})}}catch(e){}`;

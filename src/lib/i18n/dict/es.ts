@@ -2717,6 +2717,17 @@ const d: { [K in DictKey]?: string } = {
   "listen.saveLimit": "Se ha agotado el límite de hoy de la voz de estudio, así que no se ha guardado nada. Vuelve a intentarlo mañana.",
   "listen.savePartial": "El límite de hoy de la voz de estudio se agotó al {n} %; se ha guardado el audio creado hasta ahora.",
   "listen.saveFail": "La voz de estudio no responde ahora mismo, así que no se ha guardado nada.",
+  "home.noteRuns": "funciona en tu navegador",
+  "home.noteDrop": "o suelta un archivo abajo",
+  "home.notePicked": "lo que la gente viene a hacer",
+  "home.noteYours": "tus archivos siguen siendo tuyos",
+  "home.sticker": "Privado · Sin conexión · Gratis · Sin registro · ",
+  "home.statTools": "Herramientas",
+  "home.statLangs": "Idiomas",
+  "home.statAccounts": "Cuentas necesarias",
+  "home.pdfTitle": "Herramientas PDF",
+  "home.pdfBlurb": "Une, divide, comprime, convierte, firma y edita PDF directamente en tu navegador.",
+  "home.open": "Abrir",
 };
 
 export default d;

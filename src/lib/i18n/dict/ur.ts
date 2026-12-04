@@ -2717,6 +2717,17 @@ const d: { [K in DictKey]?: string } = {
   "listen.saveLimit": "آج کی اسٹوڈیو آواز کی حد ختم ہو گئی ہے، اس لیے کچھ محفوظ نہیں ہوا۔ کل دوبارہ کوشش کریں۔",
   "listen.savePartial": "آج کی اسٹوڈیو آواز کی حد {n}% پر ختم ہو گئی؛ اب تک بنی آڈیو محفوظ کر دی گئی۔",
   "listen.saveFail": "اسٹوڈیو آواز ابھی جواب نہیں دے رہی، اس لیے کچھ محفوظ نہیں ہوا۔",
+  "home.noteRuns": "آپ کے براؤزر میں چلتا ہے",
+  "home.noteDrop": "یا نیچے فائل چھوڑیں",
+  "home.notePicked": "وہ کام جن کے لیے لوگ آتے ہیں",
+  "home.noteYours": "آپ کی فائلیں آپ ہی کی",
+  "home.sticker": "نجی · آف لائن · مفت · سائن اپ نہیں · ",
+  "home.statTools": "ٹولز",
+  "home.statLangs": "زبانیں",
+  "home.statAccounts": "درکار اکاؤنٹس",
+  "home.pdfTitle": "PDF ٹولز",
+  "home.pdfBlurb": "PDF جوڑیں، تقسیم کریں، چھوٹا کریں، تبدیل کریں، دستخط کریں اور ترمیم کریں، براہِ راست براؤزر میں۔",
+  "home.open": "کھولیں",
 };
 
 export default d;

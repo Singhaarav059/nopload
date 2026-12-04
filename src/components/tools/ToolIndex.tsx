@@ -1,31 +1,41 @@
 "use client";
 
-// The home page's list of every tool: the site itself. PDF is one family
-// among twelve (images, data, developer, text, design, files, utilities,
-// business, social, security, media), each with its own heading at the top of
-// its section. A strip of families says at a glance what is here; one search
-// covers all of it. No 3D here: a tool's object appears only while it works.
+// Every tool on the home page, family by family, after Aarav's reference (a
+// Jellykit redesign). A sticky bar holds the search and a pill per family (lit
+// while its section is in view). PDF comes first: three featured tools on
+// their 3D objects, then all its tools in their six groups, then the kit's PDF
+// extras. Each other family is a lead card (its object, blurb, count) beside
+// a grid of its best-known tools that ends in "All N tools". One search
+// covers all of it; while searching, every hit shows and the featured cards
+// step aside.
 
 import { useEffect, useRef, useState, ViewTransition } from "react";
 import { ArrowRight, Cloud, Search, X } from "lucide-react";
 import { IntentLink } from "@/components/IntentLink";
 import { useI18n } from "@/components/I18n";
-import { CATEGORIES, TOOLS, byRank, descKey, type CategoryId } from "@/lib/tools";
+import { Still } from "@/components/Still";
+import { CATEGORIES, TOOLS, byRank, descKey, toolById, type CategoryId, type ToolId } from "@/lib/tools";
+import { CATEGORY_COLOUR } from "@/lib/palette";
 import { textMatcher, kitMatcher } from "@/lib/kit/search";
-import type { Family } from "@/lib/kit/types";
 import type { KitMeta } from "@/lib/kit";
 
 // Kit tools are written in English; their pages live under /en.
 const kitHref = (slug: string) => `/en/${slug}`;
-// rows a family shows before "all N tools", when nobody is searching
-const PREVIEW = 12;
+// tools a family shows before "All N tools", when nobody is searching
+const PREVIEW = 11;
+const FEATURED: ToolId[] = ["merge", "compress", "sign"];
 
-type Props = { kit: KitMeta[]; families: Pick<Family, "id" | "slug" | "name" | "blurb">[] };
+type Fam = { id: string; slug: string; name: string; blurb: string; colour: string; n: number };
+type Props = { kit: KitMeta[]; families: Fam[] };
+const famStyle = (colour: string) => ({ "--fam": colour }) as React.CSSProperties;
+const num = (i: number) => String(i + 1).padStart(2, "0");
 
 export function ToolIndex({ kit, families }: Props) {
   const { t, href } = useI18n();
   const [q, setQ] = useState("");
+  const [lit, setLit] = useState("pdf");
   const input = useRef<HTMLInputElement>(null);
+  const pills = useRef<HTMLElement>(null);
 
   // "/" jumps to the search field unless already typing.
   useEffect(() => {
@@ -39,6 +49,22 @@ export function ToolIndex({ kit, families }: Props) {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
+  // The pill of the section under the bar is lit, and kept in view in its row.
+  useEffect(() => {
+    const els = families.map((f) => document.getElementById(`family-${f.id}`)).filter((x): x is HTMLElement => !!x);
+    const io = new IntersectionObserver((entries) => {
+      const on = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (on) setLit(on.target.id.replace("family-", ""));
+    }, { rootMargin: "-140px 0px -55% 0px" });
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [families]);
+  useEffect(() => {
+    const a = pills.current?.querySelector<HTMLElement>(`[data-fam="${lit}"]`);
+    const row = pills.current;
+    if (a && row) row.scrollTo({ left: a.offsetLeft - row.clientWidth / 2 + a.clientWidth / 2, behavior: "smooth" });
+  }, [lit]);
+
   const needle = q.trim().toLowerCase();
   const match = textMatcher(needle);
   const kitMatch = kitMatcher(needle);
@@ -50,9 +76,10 @@ export function ToolIndex({ kit, families }: Props) {
   const pdfGroups = CATEGORIES.map((c) => ({ id: c.id as CategoryId, tools: byRank(TOOLS.filter((x) => x.category === c.id)) }));
   const pdfShown = pdfGroups.map((g) => g.tools.filter((x) => shows(x.id)).length);
   // the kit's own "PDF extras" sit inside the PDF section
-  const pdfExtras = kit.filter((x) => x.family === "pdf" && kitMatch(x));
-  const pdfCount = TOOLS.length + kit.filter((x) => x.family === "pdf").length;
+  const pdfExtrasAll = kit.filter((x) => x.family === "pdf");
+  const pdfExtras = pdfExtrasAll.filter(kitMatch);
   const pdfN = pdfShown.reduce((a, b) => a + b, 0) + pdfExtras.length;
+  const pdfFam = families.find((f) => f.id === "pdf")!;
 
   const others = families.filter((f) => f.id !== "pdf").map((f) => {
     const all = kit.filter((x) => x.family === f.id);
@@ -63,17 +90,14 @@ export function ToolIndex({ kit, families }: Props) {
   });
   const total = TOOLS.length + kit.length;
   const none = pdfN === 0 && others.every((o) => o.n === 0);
+  const hitsOf = (id: string) => (id === "pdf" ? pdfN : others.find((o) => o.f.id === id)?.n ?? 0);
 
   return (
     <div id="tools" className="dir">
-      <header className="dir-head">
-        <div>
-          <h2 className="dir-title">{t("nav.allTools")}</h2>
-          <p className="dir-sub">{total} · {t("home.privateBadge")}</p>
-        </div>
+      <div className="dir-bar">
         <label className="dir-search">
           <span className="sr-only">{t("home.searchPlaceholder")}</span>
-          <Search size={17} strokeWidth={1.75} aria-hidden className="dir-search-icon" />
+          <Search size={16} strokeWidth={2} aria-hidden className="dir-search-icon" />
           <input ref={input} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`${t("home.searchPlaceholder")} (${total})`} className="dir-search-field" />
           {q ? (
             <button type="button" onClick={() => setQ("")} aria-label={t("nav.close")} className="dir-search-clear"><X size={15} aria-hidden /></button>
@@ -81,67 +105,114 @@ export function ToolIndex({ kit, families }: Props) {
             <kbd aria-hidden className="dir-kbd">/</kbd>
           )}
         </label>
-      </header>
-
-      <nav aria-label={t("nav.allTools")} className="dir-jump" lang="en">
-        <a href="#family-pdf" data-empty={pdfN === 0 ? "" : undefined}>PDF <span>{needle ? pdfN : pdfCount}</span></a>
-        {others.map((o) => (
-          <a key={o.f.id} href={`#family-${o.f.id}`} data-empty={o.n === 0 ? "" : undefined}>{o.f.name} <span>{needle ? o.n : o.total}</span></a>
-        ))}
-      </nav>
+        <nav ref={pills} aria-label={t("nav.allTools")} className="dir-pills">
+          {families.map((f) => (
+            <a key={f.id} href={`#family-${f.id}`} data-fam={f.id} aria-current={lit === f.id ? "true" : undefined} data-empty={needle && hitsOf(f.id) === 0 ? "" : undefined} style={famStyle(f.colour)} lang={f.id === "pdf" ? undefined : "en"}>
+              <span aria-hidden className="dir-dot" />{f.id === "pdf" ? "PDF" : f.name}{needle && <span className="dir-pill-n">{hitsOf(f.id)}</span>}
+            </a>
+          ))}
+        </nav>
+      </div>
 
       {none && <p className="index-none" role="status">{t("home.noResults")}</p>}
 
-      {/* PDF: every tool, in its six groups */}
-      <section id="family-pdf" aria-labelledby="family-pdf-title" className="dir-pdf" hidden={pdfN === 0}>
-        <h3 id="family-pdf-title" className="dir-fam-title">PDF <span>{pdfCount}</span></h3>
-        <div className="dir-pdf-cols">
-          {pdfGroups.map((g, gi) => (
-            <div key={g.id} id={`family-${g.id}`} className="dir-col" hidden={pdfShown[gi] === 0}>
-              <h4 className="dir-col-title">{t(`cat.${g.id}`)}</h4>
-              <ul>
-                {g.tools.map((tool) => (
-                  <li key={tool.id} hidden={!shows(tool.id)}>
-                    <IntentLink href={href(`/${tool.slug}`)} data-tool={tool.id} className="dir-link">
+      {/* PDF: featured, then every tool in its six groups, then the extras */}
+      <section id="family-pdf" aria-labelledby="family-pdf-title" className="fam fam-pdf" style={famStyle(pdfFam.colour)} hidden={pdfN === 0}>
+        <FamHead i={0} hand="pdf" id="family-pdf-title" title={t("home.pdfTitle")} blurb={t("home.pdfBlurb")} n={pdfFam.n} tools={t("home.statTools")} />
+        {!needle && (
+          <ul className="feat-row">
+            {FEATURED.map((id) => {
+              const tool = toolById(id);
+              return (
+                <li key={id} style={famStyle(CATEGORY_COLOUR[tool.category])}>
+                  <IntentLink href={href(`/${tool.slug}`)} className="feat">
+                    <span className="feat-plate" aria-hidden>
+                      <span className="feat-tag">{t(`cat.${tool.category}`)}</span>
+                      <Still id={id} big />
+                    </span>
+                    <span className="feat-name">{t(`tool.${id}.name`)}</span>
+                    <span className="feat-desc">{t(descKey(tool))}</span>
+                    <span className="feat-open" aria-hidden>{t("home.open")} <ArrowRight size={14} className="rtl:rotate-180" /></span>
+                  </IntentLink>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {pdfGroups.map((g, gi) => (
+          <div key={g.id} id={`family-${g.id}`} className="fam-group" hidden={pdfShown[gi] === 0} style={famStyle(CATEGORY_COLOUR[g.id])}>
+            <h3 className="fam-group-title"><span aria-hidden className="dir-dot" />{t(`cat.${g.id}`)} <span className="fam-group-blurb">{t(`cat.${g.id}.blurb`)}</span></h3>
+            <ul className="cards">
+              {g.tools.map((tool) => (
+                <li key={tool.id} hidden={!shows(tool.id)}>
+                  <IntentLink href={href(`/${tool.slug}`)} data-tool={tool.id} className="card">
+                    <span className="card-still" aria-hidden><Still id={tool.id} /></span>
+                    <span className="card-copy">
                       <ViewTransition name={`tool-${tool.id}`} share="morph" default="none">
-                        <span>{t(`tool.${tool.id}.name`)}</span>
+                        <span className="card-name">{t(`tool.${tool.id}.name`)}</span>
                       </ViewTransition>
-                      {(tool.ai || tool.runtime === "server") && <Cloud size={12} aria-label={tool.ai ? t("home.aiBadge") : t("home.serverBadge")} className="dir-cloud" />}
-                    </IntentLink>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-          {pdfExtras.length > 0 && (
-            <div className="dir-col" lang="en">
-              <h4 className="dir-col-title">More PDF tools</h4>
-              <KitRows list={needle ? pdfExtras : pdfExtras.slice(0, 10)} />
-            </div>
-          )}
-        </div>
+                      <span className="card-desc">{t(descKey(tool))}</span>
+                    </span>
+                    {(tool.ai || tool.runtime === "server") && <Cloud size={13} aria-label={tool.ai ? t("home.aiBadge") : t("home.serverBadge")} className="card-cloud" />}
+                  </IntentLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        {pdfExtras.length > 0 && (
+          <div className="fam-group" lang="en">
+            <h3 className="fam-group-title"><span aria-hidden className="dir-dot" />More PDF tools <span className="fam-group-blurb">{pdfExtrasAll.length}</span></h3>
+            <KitCards list={needle ? pdfExtras : pdfExtras.slice(0, 7)} still="kit-pdf" />
+            {!needle && <a href={kitHref(pdfFam.slug)} className="fam-all-link">All {pdfExtrasAll.length} PDF extras <ArrowRight size={14} aria-hidden className="rtl:rotate-180" /></a>}
+          </div>
+        )}
       </section>
 
-      {/* everything else: a column per family */}
-      <div className="dir-fams" lang="en">
-        {others.map(({ f, total: n, n: hits, list }) => (
-          <section key={f.id} id={`family-${f.id}`} aria-labelledby={`family-${f.id}-title`} className="dir-col" hidden={hits === 0}>
-            <h3 id={`family-${f.id}-title`} className="dir-col-title dir-col-title-lg">{f.name} <span>{n}</span></h3>
-            <KitRows list={needle ? list : list.slice(0, 6)} />
-            {!needle && <a href={kitHref(f.slug)} className="dir-all">All {n} {f.name.toLowerCase()} tools <ArrowRight size={13} aria-hidden className="rtl:rotate-180" /></a>}
-          </section>
-        ))}
-      </div>
+      {/* every other family: a lead card beside its tools */}
+      {others.map(({ f, total: n, n: hits, list }, i) => (
+        <section key={f.id} id={`family-${f.id}`} aria-labelledby={`family-${f.id}-title`} className="fam fam-kit" hidden={hits === 0} lang="en" style={famStyle(f.colour)}>
+          <div className="fam-lead">
+            <span className="fam-lead-plate" aria-hidden><Still id={`kit-${f.id}`} big /></span>
+            <FamHead i={i + 1} hand={f.name.toLowerCase()} id={`family-${f.id}-title`} title={`${f.name} tools`} blurb={f.blurb} n={n} tools="Tools" />
+          </div>
+          <div className="min-w-0">
+            <KitCards list={list} still={`kit-${f.id}`} />
+            {!needle && n > list.length && (
+              <a href={kitHref(f.slug)} className="fam-all">All {n} {f.name.toLowerCase()} tools <ArrowRight size={15} aria-hidden className="rtl:rotate-180" /></a>
+            )}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
 
-function KitRows({ list }: { list: KitMeta[] }) {
+function FamHead({ i, hand, id, title, blurb, n, tools }: { i: number; hand: string; id: string; title: string; blurb: string; n: number; tools: string }) {
   return (
-    <ul>
+    <header className="fam-head">
+      <div className="min-w-0">
+        <p className="fam-kicker"><span className="fam-num">{num(i)}</span><span className="hand">{hand}</span></p>
+        <h2 id={id} className="fam-title">{title}</h2>
+        <p className="fam-blurb">{blurb}</p>
+      </div>
+      <p className="fam-count"><b>{n}</b><span>{tools}</span></p>
+    </header>
+  );
+}
+
+function KitCards({ list, still }: { list: KitMeta[]; still: string }) {
+  return (
+    <ul className="cards">
       {list.map((x) => (
         <li key={x.slug}>
-          <a href={kitHref(x.slug)} className="dir-link" title={x.desc}>{x.name}</a>
+          <a href={kitHref(x.slug)} className="card">
+            <span className="card-still card-still-fam" aria-hidden><Still id={still} /></span>
+            <span className="card-copy">
+              <span className="card-name">{x.name}</span>
+              <span className="card-desc">{x.desc}</span>
+            </span>
+          </a>
         </li>
       ))}
     </ul>

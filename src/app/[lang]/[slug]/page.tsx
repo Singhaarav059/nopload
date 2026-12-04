@@ -20,6 +20,7 @@ import { LandingPage, landingText } from "@/components/LandingPage";
 import { KIT, FAMILIES, kitBySlug, familyBySlug, kitOf } from "@/lib/kit";
 import { KitToolPage, FamilyPage } from "@/components/kit/KitPages";
 import { ToolPageView } from "@/components/tools/ToolPageView";
+import { Still } from "@/components/Still";
 
 // Tools and intent pages at their slugs in each language; the old English
 // slugs are redirects (scripts/static-extras.mjs, src/proxy.server.ts).
@@ -174,6 +175,12 @@ const INFO_GROUPS: { title: DictKey; links: [Info, DictKey][] }[] = [
   { title: "foot.legal", links: [["privacy", "foot.privacy"], ["terms", "foot.terms"], ["cookies", "foot.cookies"], ["licenses", "foot.licenses"]] },
 ];
 
+// Each page about the site gets the object that fits it best.
+const INFO_STILL: Partial<Record<Info, string>> = {
+  about: "kit-utilities", features: "organize", security: "protect", privacy: "sanitize", faq: "chat",
+  guide: "view", terms: "sign", cookies: "kit-security", licenses: "kit-developer",
+};
+
 function InfoPage({ slug, t, lang }: { slug: Info; t: Dict; lang: Locale }) {
   const k = (s: string, vars?: Record<string, string | number>) => format(t[s as DictKey] ?? s, vars);
   const group = INFO_GROUPS.find((g) => g.links.some(([s]) => s === slug));
@@ -194,13 +201,16 @@ function InfoPage({ slug, t, lang }: { slug: Info; t: Dict; lang: Locale }) {
         ))}
       </aside>
       <div className="tp-main doc-main">
-        <header className="tp-head">
-          <nav data-web-only aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
-            <Link href={`/${lang}`}>{BRAND.name}</Link>
-            {group && <><span aria-hidden>/</span><span>{t[group.title]}</span></>}
-          </nav>
-          <h1 className="tp-title">{title}</h1>
-          {subtitle && <p className="tp-lede">{subtitle}</p>}
+        <header className="tp-head" style={{ "--fam": "#8a8a8a" } as React.CSSProperties}>
+          <div className="tp-head-copy">
+            <nav data-web-only aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
+              <Link href={`/${lang}`}>{BRAND.name}</Link>
+              {group && <><span aria-hidden>/</span><span>{t[group.title]}</span></>}
+            </nav>
+            <h1 className="tp-title">{title}</h1>
+            {subtitle && <p className="tp-lede">{subtitle}</p>}
+          </div>
+          <span data-web-only className="tp-head-still" aria-hidden><Still id={INFO_STILL[slug] ?? "kit-files"} big /></span>
         </header>
         <div className="doc-body">{body}</div>
       </div>

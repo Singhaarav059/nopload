@@ -2717,6 +2717,17 @@ const d: { [K in DictKey]?: string } = {
   "listen.saveLimit": "Il limite di oggi della voce studio è esaurito, quindi non è stato salvato nulla. Riprova domani.",
   "listen.savePartial": "Il limite di oggi della voce studio si è esaurito al {n}%; l’audio creato finora è stato salvato.",
   "listen.saveFail": "La voce studio non risponde in questo momento, quindi non è stato salvato nulla.",
+  "home.noteRuns": "funziona nel tuo browser",
+  "home.noteDrop": "o trascina un file qui sotto",
+  "home.notePicked": "quello per cui si viene",
+  "home.noteYours": "i tuoi file restano tuoi",
+  "home.sticker": "Privato · Offline · Gratis · Senza account · ",
+  "home.statTools": "Strumenti",
+  "home.statLangs": "Lingue",
+  "home.statAccounts": "Account richiesti",
+  "home.pdfTitle": "Strumenti PDF",
+  "home.pdfBlurb": "Unisci, dividi, comprimi, converti, firma e modifica PDF direttamente nel browser.",
+  "home.open": "Apri",
 };
 
 export default d;

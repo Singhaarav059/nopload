@@ -22,8 +22,7 @@ await suite(async ({ browser, test }) => {
       for (const g of goals) if (g.text !== t[`goal.${g.goal}`] || !g.href.startsWith(`/${lang}/`)) throw new Error(JSON.stringify(g));
       // Each goes where its tool's own link in the directory goes.
       for (const g of goals) {
-        const name = t[`tool.${GOALS[g.goal]}.name`];
-        const listed = await page.locator("[data-home-tools] a").filter({ hasText: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) }).first().getAttribute("href").catch(() => null);
+        const listed = await page.locator(`[data-home-tools] a[data-tool="${GOALS[g.goal]}"]`).first().getAttribute("href", { timeout: 5000 }).catch(() => null);
         if (listed && listed !== g.href) throw new Error(`${g.goal}: ${g.href}, the directory says ${listed}`);
       }
       return goals.map((g) => g.href.split("/").pop()).join(", ");

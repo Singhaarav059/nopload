@@ -2717,6 +2717,17 @@ const d: { [K in DictKey]?: string } = {
   "listen.saveLimit": "আজকের স্টুডিও ভয়েসের সীমা শেষ, তাই কিছু সেভ হয়নি। কাল আবার চেষ্টা করুন।",
   "listen.savePartial": "আজকের স্টুডিও ভয়েসের সীমা {n}%-এ শেষ হয়েছে; এ পর্যন্ত তৈরি অডিও সেভ করা হয়েছে।",
   "listen.saveFail": "স্টুডিও ভয়েস এখন সাড়া দিচ্ছে না, তাই কিছু সেভ হয়নি।",
+  "home.noteRuns": "আপনার ব্রাউজারেই চলে",
+  "home.noteDrop": "অথবা নিচে একটি ফাইল ছাড়ুন",
+  "home.notePicked": "মানুষ যে কাজের জন্য আসে",
+  "home.noteYours": "আপনার ফাইল আপনারই থাকে",
+  "home.sticker": "ব্যক্তিগত · অফলাইন · বিনামূল্যে · সাইন-আপ নেই · ",
+  "home.statTools": "টুল",
+  "home.statLangs": "ভাষা",
+  "home.statAccounts": "অ্যাকাউন্ট লাগে",
+  "home.pdfTitle": "PDF টুল",
+  "home.pdfBlurb": "PDF জোড়া, ভাগ, ছোট, রূপান্তর, সই ও সম্পাদনা করুন, সরাসরি আপনার ব্রাউজারে।",
+  "home.open": "খুলুন",
 };
 
 export default d;

@@ -8,6 +8,8 @@ import { useI18n } from "./I18n";
 import { InstallGuide } from "./InstallGuide";
 import { BRAND, OPERATOR } from "@/lib/brand";
 import { REPO_URL, STATIC } from "@/lib/mode";
+import { FAMILIES } from "@/lib/kit/types";
+import { FAMILY_COLOUR } from "@/lib/palette";
 
 const noop = () => () => {};
 
@@ -51,10 +53,21 @@ export function Footer() {
 
   return (
     <footer data-site-footer className="mt-28 border-t border-line">
+      <div className="foot-top mx-auto max-w-[1240px] px-4 pt-10 sm:px-8">
+        <p className="foot-brand">
+          <Link href={href("/")} className="inline-block rounded-md" aria-label={`${BRAND.name}: ${t("nav.home")}`}><Logo /></Link>
+          <span className="hand">{t("home.noteYours")} *</span>
+        </p>
+        <nav aria-label={t("nav.allTools")} className="foot-fams" lang="en">
+          <Link href={`${href("/")}#family-pdf`} style={{ "--fam": FAMILY_COLOUR.pdf } as React.CSSProperties}><span className="dir-dot" aria-hidden />PDF</Link>
+          {FAMILIES.filter((f) => f.id !== "pdf").map((f) => (
+            <Link key={f.id} href={`/en/${f.slug}`} style={{ "--fam": FAMILY_COLOUR[f.id] } as React.CSSProperties}><span className="dir-dot" aria-hidden />{f.name}</Link>
+          ))}
+        </nav>
+      </div>
       <div className="mx-auto grid max-w-[1240px] grid-cols-2 gap-x-6 gap-y-10 px-4 pb-10 pt-14 sm:px-8 md:grid-cols-[1.6fr_repeat(4,1fr)]">
         <div className="col-span-2 md:col-span-1">
-          <Link href={href("/")} className="inline-block rounded-md" aria-label={`${BRAND.name}: ${t("nav.home")}`}><Logo /></Link>
-          <p className="mt-4 max-w-[280px] text-pretty text-[15px] leading-snug text-ink-2">{t("foot.tagline")}</p>
+          <p className="max-w-[280px] text-pretty text-[15px] leading-snug text-ink-2">{t("foot.tagline")}</p>
           <button onClick={doInstall} className="btn btn-quiet btn-sm mt-5">
             <Download size={15} strokeWidth={1.75} /> {t("foot.install")}
           </button>

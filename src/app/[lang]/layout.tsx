@@ -4,10 +4,15 @@ import localFont from "next/font/local";
 import "../globals.css";
 import "../app.css";
 import "../tools.css";
+import "../studio.css";
 import { I18nProvider } from "@/components/I18n";
 import { clientDict } from "@/lib/i18n/meta";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { Sidebar } from "@/components/Sidebar";
+import { FAMILIES } from "@/lib/kit/types";
+import { FAMILY_COLOUR } from "@/lib/palette";
+import { REPO_URL, STATIC } from "@/lib/mode";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { ExtensionHandoff } from "@/components/ExtensionHandoff";
 import { PointerLight } from "@/components/PointerLight";
@@ -21,7 +26,7 @@ import { format, getDictionary } from "@/lib/i18n/dictionary";
 import { TOOLS } from "@/lib/tools";
 import { KIT } from "@/lib/kit";
 import { hasLocale, isRtl, LOCALE_CODES } from "@/lib/i18n/locales";
-import { BRAND, SITE_URL } from "@/lib/brand";
+import { BRAND, OPERATOR, SITE_URL } from "@/lib/brand";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { DEVICE_SCRIPT } from "@/lib/device";
 
@@ -71,10 +76,15 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   const dict = await getDictionary(lang);
+  // The sidebar's families: PDF first (its own tools and the kit's extras), then the rest.
+  const families = FAMILIES.map((f) => ({ id: f.id, slug: f.slug, name: f.name, colour: FAMILY_COLOUR[f.id], n: KIT.filter((k) => k.family === f.id).length + (f.id === "pdf" ? TOOLS.length : 0) }));
+  families.sort((a, b) => (a.id === "pdf" ? -1 : b.id === "pdf" ? 1 : 0));
+  // As in the footer: a contact page once the operator's contact is an email address.
+  const contact = !STATIC || OPERATOR.contactHref.startsWith("mailto:") ? "/contact" : OPERATOR.contactHref || (REPO_URL ? `${REPO_URL}/issues` : null);
   return (
     // Dark as built; THEME_SCRIPT sets the chosen theme before the first paint
     // (suppressHydrationWarning: so data-theme can differ from what React built).
-    <html lang={lang} dir={isRtl(lang) ? "rtl" : "ltr"} data-theme="light" className={`${sans.variable} ${mono.variable} ${hand.variable}`} suppressHydrationWarning>
+    <html lang={lang} dir={isRtl(lang) ? "rtl" : "ltr"} data-theme="dark" className={`${sans.variable} ${mono.variable} ${hand.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: DEVICE_SCRIPT }} />
@@ -87,13 +97,18 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
           <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2">
             {dict["nav.skip"]}
           </a>
-          <Header />
-          {/* Decoration hangs past the edges; clip it without making a scroll container (sticky still works). */}
-          <main id="main" className="flex-1 overflow-x-clip">
-            <ExtensionHandoff />
-            <PageTransition>{children}</PageTransition>
-          </main>
-          <Footer />
+          <div className="shell">
+            <Sidebar families={families} contact={contact} />
+            <div className="shell-col">
+              <Header />
+              {/* Decoration hangs past the edges; clip it without making a scroll container (sticky still works). */}
+              <main id="main" className="flex-1 overflow-x-clip">
+                <ExtensionHandoff />
+                <PageTransition>{children}</PageTransition>
+              </main>
+              <Footer />
+            </div>
+          </div>
           <ServiceWorker />
           <PointerLight />
           <AppShell />

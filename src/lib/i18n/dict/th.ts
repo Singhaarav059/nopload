@@ -2717,6 +2717,17 @@ const d: { [K in DictKey]?: string } = {
   "listen.saveLimit": "โควตาเสียงสตูดิโอของวันนี้หมดแล้ว จึงไม่ได้บันทึกอะไร ลองใหม่พรุ่งนี้",
   "listen.savePartial": "โควตาเสียงสตูดิโอของวันนี้หมดที่ {n}% บันทึกเสียงที่สร้างได้จนถึงตอนนั้นแล้ว",
   "listen.saveFail": "เสียงสตูดิโอไม่ตอบสนองในขณะนี้ จึงไม่ได้บันทึกอะไร",
+  "home.noteRuns": "ทำงานในเบราว์เซอร์",
+  "home.noteDrop": "หรือวางไฟล์ด้านล่าง",
+  "home.notePicked": "งานที่คนมาใช้บ่อย",
+  "home.noteYours": "ไฟล์ของคุณเป็นของคุณ",
+  "home.sticker": "ส่วนตัว · ออฟไลน์ · ฟรี · ไม่ต้องสมัคร · ",
+  "home.statTools": "เครื่องมือ",
+  "home.statLangs": "ภาษา",
+  "home.statAccounts": "บัญชีที่ต้องใช้",
+  "home.pdfTitle": "เครื่องมือ PDF",
+  "home.pdfBlurb": "รวม แยก บีบอัด แปลง เซ็น และแก้ไข PDF ได้ในเบราว์เซอร์",
+  "home.open": "เปิด",
 };
 
 export default d;

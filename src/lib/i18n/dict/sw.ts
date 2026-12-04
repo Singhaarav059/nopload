@@ -2717,6 +2717,17 @@ const d: { [K in DictKey]?: string } = {
   "listen.saveLimit": "Kikomo cha leo cha sauti ya studio kimekwisha, kwa hiyo hakuna kilichohifadhiwa. Jaribu tena kesho.",
   "listen.savePartial": "Kikomo cha leo cha sauti ya studio kiliisha kwa {n}%; sauti iliyotengenezwa hadi sasa imehifadhiwa.",
   "listen.saveFail": "Sauti ya studio haijibu kwa sasa, kwa hiyo hakuna kilichohifadhiwa.",
+  "home.noteRuns": "inaendeshwa kwenye kivinjari",
+  "home.noteDrop": "au dondosha faili hapa chini",
+  "home.notePicked": "kazi watu wanazokuja kufanya",
+  "home.noteYours": "faili zako zinabaki zako",
+  "home.sticker": "Binafsi · Nje ya mtandao · Bure · Bila kujisajili · ",
+  "home.statTools": "Zana",
+  "home.statLangs": "Lugha",
+  "home.statAccounts": "Akaunti zinazohitajika",
+  "home.pdfTitle": "Zana za PDF",
+  "home.pdfBlurb": "Unganisha, gawanya, punguza, badilisha, tia sahihi na hariri PDF moja kwa moja kwenye kivinjari.",
+  "home.open": "Fungua",
 };
 
 export default d;

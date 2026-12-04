@@ -1,9 +1,8 @@
-// A tool's own page, laid out like documentation: every PDF tool in a
-// sidebar (this tool's group first), and the tool itself in the main column:
-// its name, one line, the working drop area, then its steps, what it does and
-// why the file stays put, its questions, its sub-pages and the rest of its
-// group. No 3D here: the tool's object appears in the workspace only while
-// it works.
+// A tool's own page: a head card on its family's colour with its name, one
+// line, what leaves the device and its 3D object; the working drop area; then
+// its steps, what it does and why the file stays put, its questions, its
+// sub-pages and the rest of its group as cards. The site's sidebar (from
+// 1100 px) lists every family.
 
 import Link from "next/link";
 import { ViewTransition } from "react";
@@ -18,6 +17,8 @@ import { INTENTS } from "@/lib/intents";
 import { LANDINGS } from "@/lib/landings";
 import { landingText } from "@/components/LandingPage";
 import { pageUrl, toolJsonLd } from "@/lib/seo";
+import { Still } from "@/components/Still";
+import { CATEGORY_COLOUR } from "@/lib/palette";
 
 export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Locale }) {
   const k = (s: string) => t[s as DictKey];
@@ -29,27 +30,11 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
   const landings = LANDINGS.filter((l) => l.tool === tool.id);
   const famIndex = CATEGORIES.findIndex((x) => x.id === tool.category);
   const nextFamily = CATEGORIES[(famIndex + 1) % CATEGORIES.length].id;
-  // the sidebar: this tool's group first, then the others in their order
-  const groups = [CATEGORIES[famIndex], ...CATEGORIES.filter((_, i) => i !== famIndex)];
   const steps = c.steps.length ? c.steps : [k(descKey(tool))];
 
   return (
-    <div data-cat={tool.category} className="tp">
+    <div data-cat={tool.category} className="tp tp-solo" style={{ "--fam": CATEGORY_COLOUR[tool.category] } as React.CSSProperties}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toolJsonLd({ lang, slug: tool.slug, home: t["nav.allTools"], content: c }) }} />
-      <aside data-web-only className="tp-side" aria-label={t["nav.allTools"]}>
-        {groups.map((g) => (
-          <div key={g.id} className="tp-side-group">
-            <p className="tp-side-title">{k(`cat.${g.id}`)}</p>
-            <ul>
-              {byRank(TOOLS.filter((x) => x.category === g.id)).map((x) => (
-                <li key={x.id}>
-                  <Link href={pageUrl(lang, `/${x.slug}`)} aria-current={x.id === tool.id ? "page" : undefined} className="tp-side-link">{k(`tool.${x.id}.name`)}</Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </aside>
       <div className="tp-main">
 
       <header data-app-toolhead className="tp-head">
@@ -83,6 +68,7 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
             <PrivacyChip />
           </div>
         </div>
+        <span data-web-only className="tp-head-still" aria-hidden><Still id={tool.id} big /></span>
       </header>
 
       <div className="tp-work">
@@ -142,12 +128,15 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
             <h2 id="tp-family" className="family-title">{k(`cat.${tool.category}`)}</h2>
             <p className="family-blurb">{k(`cat.${tool.category}.blurb`)}</p>
           </header>
-          <ul className="tp-family-list">
+          <ul className="cards">
             {family.map((r) => (
               <li key={r.id}>
-                <Link href={pageUrl(lang, `/${r.slug}`)} className="tp-family-link">
-                  <span className="tp-family-name">{k(`tool.${r.id}.name`)}</span>
-                  <span className="tp-family-desc">{k(descKey(r))}</span>
+                <Link href={pageUrl(lang, `/${r.slug}`)} className="card">
+                  <span className="card-still" aria-hidden><Still id={r.id} /></span>
+                  <span className="card-copy">
+                    <span className="card-name">{k(`tool.${r.id}.name`)}</span>
+                    <span className="card-desc">{k(descKey(r))}</span>
+                  </span>
                 </Link>
               </li>
             ))}

@@ -2717,6 +2717,17 @@ const d: { [K in DictKey]?: string } = {
   "listen.saveLimit": "Jatah suara studio hari ini sudah habis, jadi tidak ada yang disimpan. Coba lagi besok.",
   "listen.savePartial": "Jatah suara studio hari ini habis di {n}%; audio yang sudah dibuat telah disimpan.",
   "listen.saveFail": "Suara studio sedang tidak merespons, jadi tidak ada yang disimpan.",
+  "home.noteRuns": "berjalan di browser Anda",
+  "home.noteDrop": "atau letakkan file di bawah",
+  "home.notePicked": "yang paling sering dicari",
+  "home.noteYours": "file Anda tetap milik Anda",
+  "home.sticker": "Privat · Offline · Gratis · Tanpa daftar · ",
+  "home.statTools": "Alat",
+  "home.statLangs": "Bahasa",
+  "home.statAccounts": "Akun diperlukan",
+  "home.pdfTitle": "Alat PDF",
+  "home.pdfBlurb": "Gabung, pisah, kompres, konversi, tanda tangani, dan edit PDF langsung di browser.",
+  "home.open": "Buka",
 };
 
 export default d;
