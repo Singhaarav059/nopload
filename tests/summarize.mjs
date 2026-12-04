@@ -89,7 +89,9 @@ await test("report.pdf: the text and table figures go to the server AI, never th
   eq(body.text.includes("%PDF"), false, "not the file");
   eq(out.name, "report-summary.md", "name");
   eq(out.blob.type.startsWith("text/markdown"), true, "type");
-  eq(out.note, "summary:cloud:groq", "note");
+  // The report's email and phone number stay here as placeholders (src/lib/ai/scrub.ts).
+  eq(body.text.includes("jane.doe@example.com") || body.text.includes("555 0134"), false, "personal details kept here");
+  eq(out.note, "summary:cloud:groq:kept2", "note");
   eq(out.text, "- Point 1 in en\n- Point 2 in en\n- Point 3 in en\n- Point 4 in en\n- Point 5 in en\n", "points as a Markdown list");
   eq(requests, 0, "other requests");
 });
