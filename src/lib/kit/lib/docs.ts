@@ -18,14 +18,16 @@ export const SIZES = [8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48
 
 const BLOCKS = new Set(["P", "H1", "H2", "H3", "H4", "H5", "H6", "UL", "OL", "LI", "TABLE", "THEAD", "TBODY", "TFOOT", "TR", "TD", "TH", "BLOCKQUOTE", "PRE", "HR", "DIV", "FIGURE", "FIGCAPTION", "CAPTION", "COLGROUP", "COL"]);
 const INLINE = new Set(["B", "STRONG", "I", "EM", "U", "S", "STRIKE", "DEL", "INS", "SUB", "SUP", "SPAN", "FONT", "A", "BR", "IMG", "CODE", "MARK", "SMALL", "BIG"]);
-const STYLES = new Set(["font-weight", "font-style", "text-decoration", "text-decoration-line", "color", "background-color", "font-size", "font-family", "text-align", "line-height", "margin-left", "padding-left", "text-indent", "vertical-align", "width", "border", "border-collapse", "list-style-type", "page-break-before", "break-before"]);
+const STYLES = new Set(["font-weight", "font-style", "text-decoration", "text-decoration-line", "color", "background-color", "font-size", "font-family", "text-align", "line-height", "margin-left", "padding-left", "text-indent", "vertical-align", "width", "border", "border-collapse", "list-style-type", "page-break-before", "break-before", "direction", "unicode-bidi"]);
 
 // Only plain document markup survives: no scripts, handlers, frames, forms or remote pictures.
 export function clean(html: string): string {
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
   const walk = (el: Element) => {
     for (const c of [...el.children]) {
-      const tag = c.tagName;
+      // SVG and MathML elements keep lower-case names (svg, script inside it): compared in upper case,
+      // so they go whole rather than leave their script's code behind as words.
+      const tag = c.tagName.toUpperCase();
       if (!BLOCKS.has(tag) && !INLINE.has(tag)) {
         // Unknown wrappers (article, section…) keep their words; dangerous ones go whole.
         if (/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|NOSCRIPT|TEMPLATE|SVG|MATH|FORM|INPUT|BUTTON|SELECT|TEXTAREA|LINK|META|TITLE|HEAD|VIDEO|AUDIO|CANVAS)$/.test(tag)) c.remove();
@@ -35,11 +37,12 @@ export function clean(html: string): string {
       for (const a of [...c.attributes]) {
         const n = a.name.toLowerCase(), v = a.value;
         const keep = n === "style" || (n === "href" && tag === "A" && /^(https?:|mailto:|tel:|#)/i.test(v.trim())) || (n === "src" && tag === "IMG" && /^data:image\/(png|jpe?g|gif|webp|bmp);/i.test(v)) ||
-          ((n === "colspan" || n === "rowspan") && /^\d+$/.test(v)) || (n === "class" && /^(page-break|title|subtitle)$/.test(v)) || ((n === "width" || n === "height") && tag === "IMG" && /^\d+$/.test(v)) || (n === "face" || n === "color" || n === "size") && tag === "FONT" || n === "alt";
+          ((n === "colspan" || n === "rowspan") && /^\d+$/.test(v)) || (n === "class" && /^(page-break|title|subtitle)$/.test(v)) || ((n === "width" || n === "height") && tag === "IMG" && /^\d+$/.test(v)) || (n === "face" || n === "color" || n === "size") && tag === "FONT" || n === "alt" || (n === "dir" && /^(ltr|rtl|auto)$/i.test(v));
         if (!keep) c.removeAttribute(a.name);
       }
       const st = (c as HTMLElement).style;
       if (st?.length) for (const p of [...st]) if (!STYLES.has(p) || /url\(|expression/i.test(st.getPropertyValue(p))) st.removeProperty(p);
+      if (!st?.length) c.removeAttribute("style"); // nothing kept, or nothing the browser could read
       if (tag === "A") c.setAttribute("rel", "noopener noreferrer");
       walk(c);
     }
@@ -64,7 +67,7 @@ export function tidy(page: HTMLElement) {
 
 // ---------- reading the page ----------
 
-type Run = { text: string; bold: boolean; italic: boolean; under: boolean; strike: boolean; color?: string; bg?: string; size?: number; font?: string; sup: boolean; sub: boolean; href?: string; br?: boolean; img?: HTMLImageElement };
+type Run = { text: string; bold: boolean; italic: boolean; under: boolean; strike: boolean; color?: string; bg?: string; size?: number; font?: string; sup: boolean; sub: boolean; href?: string; br?: boolean; img?: HTMLImageElement; rtl?: boolean };
 
 const hex = (css: string) => { const m = css.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s/]+([\d.]+))?/); if (!m || (m[4] !== undefined && +m[4] === 0)) return undefined; return [m[1], m[2], m[3]].map((v) => (+v).toString(16).padStart(2, "0")).join("").toUpperCase(); };
 const firstFont = (f: string) => f.split(",")[0].trim().replace(/^["']|["']$/g, "");
@@ -73,29 +76,45 @@ function runsOf(block: Element): Run[] {
   const out: Run[] = [];
   const visit = (n: Node, href?: string) => {
     if (n.nodeType === 3) {
-      const text = (n.textContent ?? "").replace(/[\n\r\t]+/g, " ");
-      if (!text) return;
       const el = n.parentElement!, cs = getComputedStyle(el), deco = cs.textDecorationLine || cs.textDecoration;
+      // Words as the page shows them: runs of spaces and line ends are one space, except in
+      // <pre>, whose lines stay lines. Characters XML can't hold (form feeds, other controls,
+      // a lone half of an emoji) would leave a Word file Word won't open.
+      const pre = /^pre/.test(cs.whiteSpace);
+      const raw = (n.textContent ?? "").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, pre ? "" : " ");
+      const lines = pre ? raw.replace(/\r/g, "").replace(/\t/g, "    ").split("\n") : [raw.replace(/[ \n\r\t\f]+/g, " ")];
+      if (!lines.some(Boolean)) return;
       // Background colour of the nearest inline element (a highlight), not of the block.
       let bg: string | undefined;
       for (let p: Element | null = el; p && p !== block; p = p.parentElement) { const b = hex(getComputedStyle(p).backgroundColor); if (b) { bg = b; break; } }
       const color = hex(cs.color), size = parseFloat(cs.fontSize) * 0.75;
-      out.push({
-        text, bold: +cs.fontWeight >= 600, italic: cs.fontStyle === "italic", under: /underline/.test(deco) || !!href, strike: /line-through/.test(deco),
-        color: color && color !== "000000" ? color : undefined, bg, size: Math.round(size * 2) / 2,
-        font: firstFont(cs.fontFamily), sup: cs.verticalAlign === "super", sub: cs.verticalAlign === "sub", href,
+      lines.forEach((text, i) => {
+        if (i) out.push({ text: "", bold: false, italic: false, under: false, strike: false, sup: false, sub: false, br: true });
+        if (text) out.push({
+          text, bold: +cs.fontWeight >= 600, italic: cs.fontStyle === "italic", under: /underline/.test(deco) || !!href, strike: /line-through/.test(deco),
+          color: color && color !== "000000" ? color : undefined, bg, size: Math.round(size * 2) / 2,
+          font: firstFont(cs.fontFamily), sup: cs.verticalAlign === "super", sub: cs.verticalAlign === "sub", href, rtl: cs.direction === "rtl",
+        });
       });
       return;
     }
     if (!(n instanceof Element)) return;
     if (n.tagName === "BR") { out.push({ text: "", bold: false, italic: false, under: false, strike: false, sup: false, sub: false, br: true }); return; }
     if (n.tagName === "IMG") { out.push({ text: "", bold: false, italic: false, under: false, strike: false, sup: false, sub: false, img: n as HTMLImageElement }); return; }
+    // A paragraph inside a list item (as Google Docs pastes a list) is the item's words.
+    if (block.tagName === "LI" && /^(P|DIV|H[1-6]|BLOCKQUOTE|PRE|FIGURE)$/.test(n.tagName)) { if (out.length) out.push({ text: "", bold: false, italic: false, under: false, strike: false, sup: false, sub: false, br: true }); n.childNodes.forEach((c) => visit(c, href)); return; }
     if (BLOCKS.has(n.tagName) && n !== block) return; // nested blocks are their own paragraphs
     const link = n.tagName === "A" ? n.getAttribute("href") ?? undefined : href;
     n.childNodes.forEach((c) => visit(c, link));
   };
   block.childNodes.forEach((c) => visit(c));
-  return out;
+  // As the page shows it: no space at the start or end of a line (source indentation).
+  if (!/^pre/.test(getComputedStyle(block).whiteSpace)) {
+    const edge = (list: Run[], trim: (t: string) => string) => { let at = true; for (const r of list) { if (r.br) at = true; else if (r.img) at = false; else if (at) { r.text = trim(r.text); if (r.text) at = false; } } };
+    edge(out, (t) => t.replace(/^ +/, ""));
+    edge([...out].reverse(), (t) => t.replace(/ +$/, ""));
+  }
+  return out.filter((r) => r.br || r.img || r.text);
 }
 
 const dataBytes = (src: string) => { const b = atob(src.split(",")[1] ?? ""); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
@@ -117,7 +136,8 @@ export async function toDocx(page: HTMLElement, paper: Paper, title: string): Pr
   const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, Table, TableRow, TableCell, WidthType, ImageRun, ExternalHyperlink, LevelFormat, BorderStyle, ShadingType, PageOrientation } = d;
   const pageCs = getComputedStyle(page);
   let lists = 0;
-  const align = (a: string) => (a === "center" ? AlignmentType.CENTER : a === "right" || a === "end" ? AlignmentType.RIGHT : a === "justify" ? AlignmentType.JUSTIFIED : AlignmentType.LEFT);
+  // start and end as the paragraph runs: right to left, start is the right.
+  const align = (a: string, rtl = false) => (a === "center" ? AlignmentType.CENTER : a === "right" || (a === "end" && !rtl) || (a === "start" && rtl) ? AlignmentType.RIGHT : a === "justify" ? AlignmentType.JUSTIFIED : AlignmentType.LEFT);
   const twip = (px: number) => Math.round(px * 15);
 
   const inline = async (block: Element) => {
@@ -133,7 +153,7 @@ export async function toDocx(page: HTMLElement, paper: Paper, title: string): Pr
       const run = new TextRun({
         text: r.text, bold: r.bold, italics: r.italic, underline: r.under ? {} : undefined, strike: r.strike, color: r.href ? "0563C1" : r.color,
         shading: r.bg ? { type: ShadingType.CLEAR, color: "auto", fill: r.bg } : undefined, size: r.size ? Math.round(r.size * 2) : undefined,
-        font: r.font, superScript: r.sup, subScript: r.sub,
+        font: r.font, superScript: r.sup, subScript: r.sub, ...(r.rtl ? { rightToLeft: true } : {}),
       });
       kids.push(r.href && /^(https?:|mailto:|tel:)/i.test(r.href) ? new ExternalHyperlink({ link: r.href, children: [run] }) : run);
     }
@@ -141,9 +161,11 @@ export async function toDocx(page: HTMLElement, paper: Paper, title: string): Pr
   };
 
   const paraOpts = (el: Element) => {
-    const cs = getComputedStyle(el), lh = parseFloat(cs.lineHeight), fs = parseFloat(cs.fontSize);
+    const cs = getComputedStyle(el), lh = parseFloat(cs.lineHeight), fs = parseFloat(cs.fontSize), rtl = cs.direction === "rtl";
     return {
-      alignment: align(cs.textAlign),
+      alignment: align(cs.textAlign, rtl),
+      // Arabic, Hebrew, Persian, Urdu: a right-to-left paragraph, so Word orders its words and numbers.
+      ...(rtl ? { bidirectional: true } : {}),
       spacing: { before: twip(parseFloat(cs.marginTop) || 0), after: twip(parseFloat(cs.marginBottom) || 0), ...(Number.isFinite(lh) && fs ? { line: Math.round((lh / fs / 1.15) * 240) } : {}) },
       indent: parseFloat(cs.marginLeft) + parseFloat(cs.paddingLeft) > 1 && !/^(LI)$/.test(el.tagName) ? { left: twip(parseFloat(cs.marginLeft) + parseFloat(cs.paddingLeft)) } : undefined,
     };
@@ -160,7 +182,8 @@ export async function toDocx(page: HTMLElement, paper: Paper, title: string): Pr
       const wrap = document.createElement("p");
       root.insertBefore(wrap, loose[0]);
       loose.forEach((n) => wrap.appendChild(n));
-      out.push(new Paragraph({ children: await inline(wrap), ...paraOpts(root) }));
+      // Styled as a paragraph in its place, not as its container (the page's margin, a cell's padding).
+      out.push(new Paragraph({ children: await inline(wrap), ...paraOpts(wrap) }));
       wrap.replaceWith(...wrap.childNodes);
       loose = [];
     };

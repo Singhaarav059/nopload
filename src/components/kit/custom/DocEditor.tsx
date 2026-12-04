@@ -151,7 +151,8 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
   const [find, setFind] = useState({ q: "", r: "", match: false, n: 0 });
   const [link, setLink] = useState("");
   const [img, setImg] = useState<HTMLImageElement | null>(null);
-  const [kept, setKept] = useState(false);
+  // true: the draft is in this browser; false: it didn't fit (pictures fill the browser's storage).
+  const [kept, setKept] = useState<boolean | null>(null);
   const [save, setSave] = useState("docx");
   const [out, setOut] = useState<Out | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const savedRange = useRef<Range | null>(null);
@@ -162,6 +163,8 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
   // (lists, tables, pictures) and WebKit's can empty the page.
   const [hist] = useState(() => new History());
   const typed = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Escape, then Tab: the way out of the page for the keyboard (Tab alone indents, as in Word).
+  const leaving = useRef(false);
   // On a phone the page is too small to work on at its real width: the words flow to fit the screen instead.
   const reflow = zoom === "fit" && fitZ < 0.6;
   const z = reflow ? 1 : zoom === "fit" ? fitZ : zoom;
@@ -176,6 +179,9 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
   }, [paper]);
   // The draft goes into this browser 600 ms after the last change, and at once when the
   // page is hidden or closed, or a file is saved.
+  // The name and paper as they are now: a save waits 600 ms, and they can change meanwhile.
+  const meta = useRef({ name, paper });
+  useEffect(() => { meta.current = { name, paper }; }, [name, paper]);
   const persist = useCallback(() => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
     const p = page.current;
@@ -183,9 +189,9 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
     // Only when the cursor isn't inside what would move.
     const at = document.getSelection()?.anchorNode;
     if (!at || !p.contains(at) || ![...p.querySelectorAll("p > ul, p > ol, p > table, h1 > ul, p > p, p > div")].some((x) => x.contains(at))) tidy(p);
-    try { localStorage.setItem(KEY, JSON.stringify({ html: p.innerHTML, name, paper })); setKept(true); } catch { setKept(false); }
+    try { localStorage.setItem(KEY, JSON.stringify({ html: p.innerHTML, ...meta.current })); setKept(true); } catch { setKept(false); }
     measure();
-  }, [name, paper, measure]);
+  }, [measure]);
   const keep = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(persist, 600);
@@ -233,6 +239,9 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => { measure(); }, [paper, measure]);
+  // A new name or paper is kept too, typed or not.
+  const named = useRef(false);
+  useEffect(() => { if (named.current) keep(); named.current = true; }, [name, paper, keep]);
 
   // Fit the page to the screen's width.
   useEffect(() => {
@@ -456,6 +465,9 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
   // ---------- keys ----------
   const onKey = (e: React.KeyboardEvent) => {
     const mod = e.metaKey || e.ctrlKey;
+    const out = leaving.current;
+    leaving.current = e.key === "Escape";
+    if (e.key === "Tab" && out) return;
     if (mod && !e.altKey && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y")) { e.preventDefault(); history(e.key.toLowerCase() === "y" || e.shiftKey ? 1 : -1); return; }
     if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); void saveAs(); return; }
     if (mod && e.key.toLowerCase() === "f") { e.preventDefault(); setPanel("find"); return; }
@@ -497,7 +509,8 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
       <style>{fontFaces(fontBase())}</style>
       <div className="flex flex-wrap items-center gap-2">
         <input aria-label="Document name" className="field h-9 w-56 font-semibold" value={name} onChange={(e) => { setName(e.target.value); keep(); }} />
-        <span className="text-[13px] text-muted" aria-live="polite">{kept ? "Kept in this browser" : ""}</span>
+        <span className="text-[13px] text-muted" aria-live="polite">{kept ? "Kept in this browser" : kept === false ? "Too big to keep in this browser: save it as a file" : ""}</span>
+        <span id="doc-keys" className="sr-only">Tab indents. To leave the page, press Escape, then Tab.</span>
         <span className="ms-auto flex flex-wrap gap-2">
           <button type="button" className="btn h-9" onClick={() => setPanel(panel === "new" ? "" : "new")}><FilePlus2 size={16} />New</button>
           <label className="btn h-9 cursor-pointer"><FileUp size={16} />Open<input type="file" className="sr-only" accept=".docx,.html,.htm,.md,.markdown,.txt,text/plain" onChange={(e) => { void openFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
@@ -514,9 +527,10 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
         {sel("Style", state.block, STYLES, style)}
         {sel("Font", state.font, FONTS, (v) => exec("fontName", v), "w-36")}
         {sel("Size", String(state.size), SIZES.map((s) => [String(s), String(s)]), (v) => fontSize(+v), "w-16")}{sep("s1")}
-        {btn(state.bold, <Bold size={15} />, "Bold", () => exec("bold"), "Ctrl+B")}{btn(state.italic, <Italic size={15} />, "Italic", () => exec("italic"), "Ctrl+I")}
-        {btn(state.under, <Underline size={15} />, "Underline", () => exec("underline"), "Ctrl+U")}{btn(state.strike, <Strikethrough size={15} />, "Strikethrough", () => exec("strikeThrough"))}
-        {btn(state.sup, <Superscript size={15} />, "Superscript", () => exec("superscript"))}{btn(state.sub, <Subscript size={15} />, "Subscript", () => exec("subscript"))}
+        {/* Marks as tags (<b>, <i>…), as Ctrl+B writes them, so Markdown and other editors read them. */}
+        {btn(state.bold, <Bold size={15} />, "Bold", () => exec("bold", undefined, false), "Ctrl+B")}{btn(state.italic, <Italic size={15} />, "Italic", () => exec("italic", undefined, false), "Ctrl+I")}
+        {btn(state.under, <Underline size={15} />, "Underline", () => exec("underline", undefined, false), "Ctrl+U")}{btn(state.strike, <Strikethrough size={15} />, "Strikethrough", () => exec("strikeThrough", undefined, false))}
+        {btn(state.sup, <Superscript size={15} />, "Superscript", () => exec("superscript", undefined, false))}{btn(state.sub, <Subscript size={15} />, "Subscript", () => exec("subscript", undefined, false))}
         <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title="Text colour" onMouseDown={() => restore()}><Palette size={15} /><input type="color" aria-label="Text colour" className="absolute inset-0 cursor-pointer opacity-0" onChange={(e) => exec("foreColor", e.target.value)} /></label>
         <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title="Highlight" onMouseDown={() => restore()}><Highlighter size={15} /><input type="color" aria-label="Highlight colour" defaultValue="#fff59d" className="absolute inset-0 cursor-pointer opacity-0" onChange={(e) => exec("hiliteColor", e.target.value)} /></label>
         {btn(false, <Eraser size={15} />, "Clear formatting", () => { exec("removeFormat"); exec("unlink"); })}{sep("s2")}
@@ -573,7 +587,7 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
       )}
       <div ref={scroller} className="doc-desk overflow-auto rounded-[16px] p-3" onClick={(e) => { const t = e.target as HTMLElement; setImg(t.tagName === "IMG" && page.current?.contains(t) ? (t as HTMLImageElement) : null); }}>
         <div className="mx-auto" style={{ width: reflow ? "100%" : mmPx(pw) * z }}>
-          <div ref={page} className="doc-page" data-reflow={reflow || undefined} contentEditable suppressContentEditableWarning spellCheck aria-label="Document text" role="textbox" aria-multiline="true"
+          <div ref={page} className="doc-page" data-reflow={reflow || undefined} contentEditable suppressContentEditableWarning spellCheck aria-label="Document text" role="textbox" aria-multiline="true" aria-describedby="doc-keys"
             style={reflow ? { width: "100%", minHeight: "60vh", padding: 16 } : { width: mmPx(pw), minHeight: mmPx(ph), padding: mmPx(paper.margin), zoom: z, ["--page-h" as string]: `${mmPx(ph)}px` }}
             onInput={(e) => {
               if (page.current) wrapLoose(page.current);

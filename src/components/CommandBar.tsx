@@ -56,7 +56,8 @@ export function CommandBar() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
+      // A page that took the keys for itself (the Document Editor's Ctrl+K link) keeps them.
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k" && !e.defaultPrevented) {
         e.preventDefault();
         setOpen((o) => !o);
       }
