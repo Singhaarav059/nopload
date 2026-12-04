@@ -183,12 +183,16 @@ for (const engine of engines()) {
     const system = await open("system");
     must(system.body < 80 && system.text > 150, `system on a dark device: body bg ${system.body}`);
     const unset = await open(null);
-    must(unset.body < 80, `nothing chosen: body bg ${unset.body} (dark is the default, src/lib/theme.ts)`);
+    must(unset.body < 80, `nothing chosen on a dark device: body bg ${unset.body} (dark is the default, src/lib/theme.ts)`);
     await page.emulateMedia({ colorScheme: "light" });
+    const unsetLight = await open(null);
+    must(unsetLight.body < 80, `nothing chosen on a light device: body bg ${unsetLight.body} (dark is the default)`);
+    const light = await open("light");
+    must(light.body > 200 && light.text < 100, `light chosen: body bg ${light.body}, text ${light.text}`);
     const sysLight = await open("system");
     must(sysLight.body > 200, `system on a light device: body bg ${sysLight.body}`);
     await page.evaluate(() => localStorage.removeItem("theme"));
-    return `dark ${JSON.stringify(dark)}; system follows the device; default dark`;
+    return `dark ${JSON.stringify(dark)}; light when chosen; system follows the device; default dark`;
   });
 
   // As a keyboard user does: Tab, and Enter on each skip link met (the page's,

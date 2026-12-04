@@ -125,7 +125,7 @@ export default function CsvStudio() {
         <label className="btn btn-primary cursor-pointer"><FileUp size={16} />Open CSV, TSV or JSON<input type="file" className="sr-only" accept=".csv,.tsv,.txt,.json,text/csv,application/json" onChange={(e) => { void onFiles(e.target.files?.[0]); e.target.value = ""; }} /></label>
         <button type="button" className="btn" onClick={() => setPaste(paste === null ? "" : null)}>Paste data</button>
         <label className="flex h-10 items-center gap-2 px-2 text-[15px]"><input type="checkbox" checked={header} onChange={(e) => { setHeader(e.target.checked); if (raw) setData(load(raw, e.target.checked)); }} />First row is the header</label>
-        <span className="ms-auto text-[14px] text-muted tabular">{data.rows.length.toLocaleString()} rows × {data.head.length} columns{view.length !== data.rows.length && ` · ${view.length.toLocaleString()} shown`}</span>
+        <span className="ms-auto text-[14px] text-muted tabular">{data.rows.length.toLocaleString()} {data.rows.length === 1 ? "row" : "rows"} × {data.head.length} {data.head.length === 1 ? "column" : "columns"}{view.length !== data.rows.length && ` · ${view.length.toLocaleString()} shown`}</span>
       </div>
 
       {paste !== null && (
