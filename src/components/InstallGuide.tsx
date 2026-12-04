@@ -93,14 +93,14 @@ export function InstallBanner() {
     }
   };
   return (
-    <section data-web-only aria-labelledby="install-banner" className="install-banner aurora">
+    <section data-web-only aria-labelledby="install-banner" className="install-banner">
       <div aria-hidden className="install-art install-art-sm"><span className="install-phone"><span /><span /><span /><span /></span></div>
       <div className="min-w-0 grow basis-[15rem]">
         <h2 id="install-banner" className="text-[1.15rem] font-semibold tracking-[-0.01em]">{t("install.bannerTitle", { brand: BRAND.name })}</h2>
         <p className="mt-1 text-pretty text-[14px] text-ink-2">{t("install.bannerBody")}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => void (ready ? prompt() : openInstall())}><Download size={15} /> {t("install.cta")}</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void (ready ? prompt() : openInstall())}><Download size={15} /> {t("install.cta")}</button>
         <button type="button" className="icon-btn" aria-label={t("install.later")} onClick={dismiss}><X size={16} /></button>
       </div>
     </section>

@@ -68,9 +68,11 @@ for (const engine of engines()) {
         if (t.input === "file" || t.input === "files") {
           const files = defaultFiles(t);
           if (!files.length) return { ok: "skip", detail: "needs a file another tool makes (covered in kit-custom chain)" };
-          await page.locator(`[data-kit-tool="${t.slug}"] input[type=file]`).setInputFiles(files.map((f) => join(FX, f)));
+          // The tray's own picker: not its folder picker, nor a field that opens a value from a file.
+          await page.locator(`[data-kit-tool="${t.slug}"] input[type=file]:not([webkitdirectory]):not([data-from-file])`).first().setInputFiles(files.map((f) => join(FX, f)));
         }
-        const btn = page.locator(`[data-kit-tool="${t.slug}"] > div > button.btn-primary`);
+        // The main button (in the settings panel since the side-panel layout), or an older top-level one.
+        const btn = page.locator(`[data-kit-tool="${t.slug}"] button.kw-go, [data-kit-tool="${t.slug}"] > div > button.btn-primary`);
         if (await btn.count()) await btn.first().click();
         const media = /audio|video/.test(t.accept ?? "");
         const res = await page.waitForFunction((s) => {
