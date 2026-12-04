@@ -153,6 +153,8 @@ export const SECURITY_TOOLS: KitTool[] = [
     if (o.ambig) pool = pool.replace(AMBIG, "");
     if (!pool) return { error: "Pick at least one character set." };
     const len = Math.floor(+o.len);
+    // A cleared field arrives as NaN: an empty password never has every set, and the loop below would never end.
+    if (!(len >= 1)) return { error: "Choose a length, from 4 to 256." };
     const one = () => { for (;;) { const p = Array.from({ length: len }, () => pool[rand(pool.length)]).join(""); if (Object.entries(SETS).filter(([k]) => o[k]).every(([, set]) => [...p].some((c) => set.includes(c))) || len < 4) return p; } };
     const bits = len * Math.log2(pool.length);
     return { parts: [{ stats: [["Entropy", `${fmt(bits, 0)} bits`], ["Strength", entropyNote(bits)], ["Time to guess at 10¹⁰/s", crackTime(bits)]] }, Array.from({ length: +o.n }, one).join("\n")] };
@@ -180,7 +182,11 @@ export const SECURITY_TOOLS: KitTool[] = [
   s({ slug: "secret-generator", name: "Secret Key Generator", desc: "256-bit keys as hex, Base64 or Base64URL (for JWT, sessions, APIs)", live: false, opts: [sel("bits", "Size", [["128", "128-bit"], ["256", "256-bit"], ["384", "384-bit"], ["512", "512-bit"]], "256"), sel("as", "Encoding", [["hex", "Hex"], ["b64", "Base64"], ["b64url", "Base64URL"]]), nm("n", "How many", 3, 1, 100)], run: ({ o }) => Array.from({ length: +o.n }, () => { const k = crypto.getRandomValues(new Uint8Array(+o.bits / 8)); return o.as === "hex" ? hex(k) : o.as === "b64" ? b64(k) : b64(k).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }).join("\n") }),
   s({ slug: "random-hex", name: "Random Hex Generator", desc: "Random hex strings of any length", live: false, opts: [nm("bytes", "Bytes", 16, 1, 1024), tog("upper", "Uppercase"), nm("n", "How many", 5, 1, 1000)], run: ({ o }) => Array.from({ length: +o.n }, () => { const h0 = hex(crypto.getRandomValues(new Uint8Array(+o.bytes))); return o.upper ? h0.toUpperCase() : h0; }).join("\n") }),
   s({ slug: "random-base64", name: "Random Base64 Generator", desc: "Random bytes as Base64, standard or URL-safe", live: false, opts: [nm("bytes", "Bytes", 32, 1, 4096), nm("n", "How many", 5, 1, 1000), tog("url", "URL-safe (- and _ instead of + and /)"), tog("nopad", "No = padding")], run: ({ o }) => Array.from({ length: +o.n }, () => { let v = b64(crypto.getRandomValues(new Uint8Array(+o.bytes))); if (o.url) v = v.replace(/\+/g, "-").replace(/\//g, "_"); if (o.nopad) v = v.replace(/=+$/, ""); return v; }).join("\n") }),
-  s({ slug: "pin-generator", name: "PIN Generator", desc: "Random PINs that avoid easy patterns", live: false, opts: [nm("len", "Digits", 4, 3, 12), tog("avoid", "Avoid 1234, 0000 and similar", true), nm("n", "How many", 10, 1, 1000)], run: ({ o }) => Array.from({ length: +o.n }, () => { for (;;) { const p = Array.from({ length: +o.len }, () => rand(10)).join(""); if (!o.avoid || !(/^(\d)\1+$/.test(p) || "01234567890123".includes(p) || "98765432109876".includes(p) || /^(19|20)\d\d$/.test(p))) return p; } }).join("\n") }),
+  s({ slug: "pin-generator", name: "PIN Generator", desc: "Random PINs that avoid easy patterns", live: false, opts: [nm("len", "Digits", 4, 3, 12), tog("avoid", "Avoid 1234, 0000 and similar", true), nm("n", "How many", 10, 1, 1000)], run: ({ o }) => {
+    // A cleared, zero or negative length gives an empty PIN, which is "easy" (it's in 0123…), so the loop would never end.
+    if (!(Math.floor(+o.len) >= 1)) return { error: "Choose how many digits, from 3 to 12." };
+    return Array.from({ length: +o.n }, () => { for (;;) { const p = Array.from({ length: Math.floor(+o.len) }, () => rand(10)).join(""); if (!o.avoid || !(/^(\d)\1+$/.test(p) || "01234567890123".includes(p) || "98765432109876".includes(p) || /^(19|20)\d\d$/.test(p))) return p; } }).join("\n");
+  } }),
   s({ slug: "exif-viewer", name: "EXIF Viewer", desc: "See exactly what your photos reveal: camera, time, GPS", input: "file", accept: "image/jpeg,image/png,image/webp,.heic", run: async ({ files }) => {
     const x = readExif(await files[0].arrayBuffer());
     const rows = Object.entries(x).map(([k, v]) => [k, Array.isArray(v) ? v.map((y) => (typeof y === "number" ? +y.toFixed(4) : y)).join(", ") : String(v)]);
