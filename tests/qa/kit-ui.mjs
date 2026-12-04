@@ -66,7 +66,11 @@ for (const engine of engines()) {
         // Wait for hydration of the workspace.
         await page.waitForFunction((s) => { const el = document.querySelector(`[data-kit-tool="${s}"]`); return el && Object.keys(el.querySelector("textarea,input,button,select") ?? {}).some((k) => k.startsWith("__react")); }, t.slug, { timeout: 20000 }).catch(() => {});
         if (t.input === "file" || t.input === "files") {
-          const files = defaultFiles(t);
+          // Playwright's WebKit on Linux decodes through GStreamer, whose Vorbis decoder never
+          // answers: a WebM with Vorbis sound never finishes there (Safari has no Vorbis decoder,
+          // so the sound is dropped instead). The MP4 alone in WebKit; WebM is covered in Chromium.
+          const all = defaultFiles(t);
+          const files = engine === "webkit" && all.length > 1 ? all.filter((f) => !/\.webm$/.test(f)) : all;
           if (!files.length) return { ok: "skip", detail: "needs a file another tool makes (covered in kit-custom chain)" };
           // The tray's own picker: not its folder picker, nor a field that opens a value from a file.
           await page.locator(`[data-kit-tool="${t.slug}"] input[type=file]:not([webkitdirectory]):not([data-from-file])`).first().setInputFiles(files.map((f) => join(FX, f)));
