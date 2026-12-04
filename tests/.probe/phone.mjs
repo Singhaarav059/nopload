@@ -1,0 +1,11 @@
+import pw from "playwright-core"; const { chromium } = pw;
+const [slug, out, ...files] = process.argv.slice(2);
+const b = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+const p = await b.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+await p.goto(`${process.env.BASE}/en/${slug}`); await p.waitForTimeout(3000);
+await p.locator(`input[type=file]:not([webkitdirectory])`).first().setInputFiles(files); await p.waitForTimeout(3500);
+const el = p.locator(process.env.SEL).first(); await el.scrollIntoViewIfNeeded();
+await p.waitForTimeout(800);
+console.log("overflow:", await p.evaluate(() => document.documentElement.scrollWidth > innerWidth));
+await p.screenshot({ path: out });
+await b.close();

@@ -169,7 +169,7 @@
 "@faq.changeQ": "O que posso mudar?",
 "@faq.changeA": "{n} configurações, incluindo {list}. Toda configuração tem um padrão sensato, e Redefinir volta tudo ao início.",
 "@faq.phoneQ": "Funciona no celular?",
-"@faq.phoneA": "Sim, em qualquer navegador atual no Android, iPhone, iPad e computador. Você também pode instalar o AllKit como app pelo menu do navegador.",
+"@faq.phoneA": "Sim, em qualquer navegador atual no Android, iPhone, iPad e computador.",
 "@guide.privacy.recordings": "{name} roda no seu navegador. Suas gravações nunca são enviadas: o trabalho acontece neste dispositivo, e continua funcionando offline depois que a página carrega.",
 "@faq.upQ.recordings": "Suas gravações são enviadas para algum lugar?",
 "@faq.upA.recordings": "Não. {name} funciona só neste dispositivo, então suas gravações continuam privadas. Você pode até desligar a internet depois que a página abrir.",

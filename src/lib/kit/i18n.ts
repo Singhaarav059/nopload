@@ -156,7 +156,7 @@ export const KIT_UI = {
   "faq.changeQ": "What can I change?",
   "faq.changeA": "{n} settings, including {list}. Every setting has a sensible default, and Reset puts them all back.",
   "faq.phoneQ": "Does it work on a phone?",
-  "faq.phoneA": "Yes, in any current browser on Android, iPhone, iPad and desktop. You can also install AllKit as an app from the browser menu.",
+  "faq.phoneA": "Yes, in any current browser on Android, iPhone, iPad and desktop.",
   // What stays on the device, per kind of page: the privacy note, then the upload question and its answer.
   ...stays("recordings", "Your recordings are never uploaded", "Are your recordings uploaded anywhere?", "so your recordings stay private"),
   ...stays("photos", "Your photos are never uploaded", "Are your photos uploaded anywhere?", "so your photos stay private"),

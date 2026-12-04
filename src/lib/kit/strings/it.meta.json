@@ -169,7 +169,7 @@
 "@faq.changeQ": "Cosa posso cambiare?",
 "@faq.changeA": "{n} impostazioni, tra cui {list}. Ogni impostazione ha un valore predefinito sensato, e Ripristina le riporta tutte indietro.",
 "@faq.phoneQ": "Funziona su un telefono?",
-"@faq.phoneA": "Sì, in qualsiasi browser recente su Android, iPhone, iPad e computer. Puoi anche installare AllKit come app dal menu del browser.",
+"@faq.phoneA": "Sì, in qualsiasi browser recente su Android, iPhone, iPad e computer.",
 "@guide.privacy.recordings": "{name} funziona nel browser. Le tue registrazioni non vengono mai caricate: il lavoro avviene su questo dispositivo, e continua a funzionare offline una volta caricata la pagina.",
 "@faq.upQ.recordings": "Le tue registrazioni vengono caricate da qualche parte?",
 "@faq.upA.recordings": "No. {name} funziona solo su questo dispositivo, quindi le tue registrazioni restano private. Puoi persino staccare internet una volta aperta la pagina.",

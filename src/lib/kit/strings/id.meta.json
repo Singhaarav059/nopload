@@ -169,7 +169,7 @@
 "@faq.changeQ": "Apa yang bisa saya ubah?",
 "@faq.changeA": "{n} pengaturan, termasuk {list}. Setiap pengaturan punya bawaan yang masuk akal, dan Atur ulang mengembalikan semuanya.",
 "@faq.phoneQ": "Apakah berfungsi di ponsel?",
-"@faq.phoneA": "Ya, di browser terkini mana pun di Android, iPhone, iPad, dan desktop. Anda juga bisa memasang AllKit sebagai aplikasi dari menu browser.",
+"@faq.phoneA": "Ya, di browser terkini mana pun di Android, iPhone, iPad, dan desktop.",
 "@guide.privacy.recordings": "{name} berjalan di browser Anda. Rekaman Anda tidak pernah diunggah: pekerjaan dilakukan di perangkat ini, dan tetap berfungsi offline setelah halaman dimuat.",
 "@faq.upQ.recordings": "Apakah rekaman Anda diunggah ke suatu tempat?",
 "@faq.upA.recordings": "Tidak. {name} hanya bekerja di perangkat ini, jadi rekaman Anda tetap privat. Anda bahkan bisa mematikan internet setelah halaman terbuka.",

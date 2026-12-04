@@ -95,10 +95,8 @@ await test("the service worker writes the inbox the page reads", () => {
   eq(inSw.db, INBOX.db, "database");
   eq(inSw.store, INBOX.store, "store");
   eq(inSw.shared, INBOX.shared, "key");
-  const manifest = JSON.parse(readFileSync(join(root, "public/manifest.webmanifest"), "utf8"));
-  eq(manifest.share_target?.action, "/share", "share_target action");
-  if (!sw.includes(`"${manifest.share_target.action}"`)) throw new Error("sw.js doesn't handle the share_target action");
-  eq(manifest.share_target.params.files[0].name, "files", "file field");
+  // The site isn't an installable app since 12-05 (no share_target), but the worker still takes /share posts.
+  if (!sw.includes('"/share"')) throw new Error("sw.js doesn't handle /share");
   // The same record shape as toStored.
   for (const field of ["name", "type", "lastModified", "data"]) if (!new RegExp(`\\b${field}:`).test(sw)) throw new Error(`sw.js doesn't store ${field}`);
 });

@@ -169,7 +169,7 @@
 "@faq.changeQ": "Co mogę zmienić?",
 "@faq.changeA": "Ustawienia ({n}), w tym {list}. Każde ma rozsądną wartość domyślną, a Resetuj przywraca je wszystkie.",
 "@faq.phoneQ": "Czy działa na telefonie?",
-"@faq.phoneA": "Tak, w każdej aktualnej przeglądarce na Androidzie, iPhonie, iPadzie i komputerze. Możesz też zainstalować AllKit jako aplikację z menu przeglądarki.",
+"@faq.phoneA": "Tak, w każdej aktualnej przeglądarce na Androidzie, iPhonie, iPadzie i komputerze.",
 "@guide.privacy.recordings": "{name} działa w Twojej przeglądarce. Twoje nagrania nigdy nie są wysyłane: praca odbywa się na tym urządzeniu, a po załadowaniu strony narzędzie działa także offline.",
 "@faq.upQ.recordings": "Czy Twoje nagrania są gdzieś wysyłane?",
 "@faq.upA.recordings": "Nie. {name} działa wyłącznie na tym urządzeniu, więc Twoje nagrania pozostają prywatne. Po otwarciu strony możesz nawet wyłączyć internet.",

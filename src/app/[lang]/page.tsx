@@ -9,7 +9,6 @@ import { kitLang } from "@/components/kit/KitPages";
 import { format } from "@/lib/i18n/dictionary";
 import { HeroDrop } from "@/components/HeroDrop";
 import { HomeBoard } from "@/components/HomeBoard";
-import { InstallBanner } from "@/components/InstallGuide";
 import { OpenFab } from "@/components/OpenFab";
 import { Greeting } from "@/components/Greeting";
 import { getDictionary } from "@/lib/i18n/dictionary";
@@ -112,8 +111,6 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       <div data-home-tools className="home-tools">
         <ToolIndex kit={KIT.map((x) => localizeMeta(kitMeta(x), kitMetaStrings))} families={families} kitUi={uiStrings(kitMetaStrings, "page.", "index.")} kitAt={kitLang(lang)} />
       </div>
-
-      <InstallBanner />
 
       <section data-web-only aria-labelledby="home-promise" className="promise">
         <div data-promise className="promise-card">

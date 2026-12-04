@@ -1,0 +1,12 @@
+import pw from "playwright-core"; const { chromium } = pw;
+const b = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+await p.goto(`${process.env.BASE}/en/redact-pdf`); await p.waitForTimeout(2000);
+await p.locator("input[type=file]").first().setInputFiles(process.argv[2]);
+await p.waitForFunction(() => !!document.querySelector("main [data-stage] img"), null, { timeout: 30000 });
+console.log("before", await p.evaluate(() => [scrollY, document.documentElement.scrollHeight, document.activeElement?.outerHTML.slice(0,120)])); const st = p.locator("main [data-stage]").first(); console.log("box0", await st.boundingBox()); await st.scrollIntoViewIfNeeded();
+const box = await st.boundingBox();
+console.log("stage", box, "scrollY", await p.evaluate(() => scrollY));
+console.log(await p.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e?.outerHTML.slice(0, 150); }, [box.x + box.width * 0.05, box.y + box.height * 0.04]));
+await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(300); await p.screenshot({ path: process.argv[3], scale: "css" });
+await b.close();

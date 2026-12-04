@@ -169,7 +169,7 @@
 "@faq.changeQ": "Was kann ich einstellen?",
 "@faq.changeA": "{n} Einstellungen, darunter {list}. Jede Einstellung hat einen sinnvollen Standardwert, und Zurücksetzen stellt alle wieder her.",
 "@faq.phoneQ": "Funktioniert es auf dem Handy?",
-"@faq.phoneA": "Ja, in jedem aktuellen Browser auf Android, iPhone, iPad und Desktop. Du kannst AllKit auch über das Browsermenü als App installieren.",
+"@faq.phoneA": "Ja, in jedem aktuellen Browser auf Android, iPhone, iPad und Desktop.",
 "@guide.privacy.recordings": "{name} läuft in deinem Browser. Deine Aufnahmen werden nie hochgeladen: Die Arbeit geschieht auf diesem Gerät und funktioniert offline weiter, sobald die Seite geladen ist.",
 "@faq.upQ.recordings": "Werden meine Aufnahmen irgendwo hochgeladen?",
 "@faq.upA.recordings": "Nein. {name} arbeitet nur auf diesem Gerät, deine Aufnahmen bleiben also privat. Du kannst sogar das Internet ausschalten, sobald die Seite offen ist.",

@@ -169,7 +169,7 @@
 "@faq.changeQ": "¿Qué puedo cambiar?",
 "@faq.changeA": "{n} ajustes, entre ellos {list}. Cada ajuste tiene un valor por defecto razonable, y Restablecer los devuelve todos.",
 "@faq.phoneQ": "¿Funciona en el móvil?",
-"@faq.phoneA": "Sí, en cualquier navegador actual en Android, iPhone, iPad y ordenador. También puedes instalar AllKit como app desde el menú del navegador.",
+"@faq.phoneA": "Sí, en cualquier navegador actual en Android, iPhone, iPad y ordenador.",
 "@guide.privacy.recordings": "{name} funciona en tu navegador. Tus grabaciones nunca se suben: el trabajo se hace en este dispositivo y sigue funcionando sin conexión una vez cargada la página.",
 "@faq.upQ.recordings": "¿Se suben tus grabaciones a algún sitio?",
 "@faq.upA.recordings": "No. {name} funciona solo en este dispositivo, así que tus grabaciones siguen siendo privadas. Incluso puedes desconectarte de internet con la página abierta.",

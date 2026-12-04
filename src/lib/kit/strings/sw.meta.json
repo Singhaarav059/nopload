@@ -169,7 +169,7 @@
 "@faq.changeQ": "Ninaweza kubadilisha nini?",
 "@faq.changeA": "Mipangilio {n}, ikiwemo {list}. Kila mpangilio una chaguo-msingi linalofaa, na Weka upya huirudisha yote.",
 "@faq.phoneQ": "Je, inafanya kazi kwenye simu?",
-"@faq.phoneA": "Ndiyo, kwenye kivinjari chochote cha sasa kwenye Android, iPhone, iPad na kompyuta. Unaweza pia kusakinisha AllKit kama programu kutoka kwenye menyu ya kivinjari.",
+"@faq.phoneA": "Ndiyo, kwenye kivinjari chochote cha sasa kwenye Android, iPhone, iPad na kompyuta.",
 "@guide.privacy.recordings": "{name} hufanya kazi ndani ya kivinjari chako. Rekodi zako hazipakiwi kamwe: kila kitu hufanyika kwenye kifaa hiki, na inaendelea kufanya kazi bila mtandao baada ya ukurasa kupakia.",
 "@faq.upQ.recordings": "Je, rekodi zako zinapakiwa popote?",
 "@faq.upA.recordings": "Hapana. {name} hufanya kazi kwenye kifaa hiki pekee, kwa hivyo rekodi zako zinabaki za faragha. Unaweza hata kuzima intaneti baada ya ukurasa kufunguka.",

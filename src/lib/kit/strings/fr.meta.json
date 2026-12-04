@@ -169,7 +169,7 @@
 "@faq.changeQ": "Que puis-je modifier ?",
 "@faq.changeA": "{n} réglages, dont {list}. Chaque réglage a une valeur par défaut raisonnable, et Réinitialiser les remet tous.",
 "@faq.phoneQ": "Fonctionne-t-il sur un téléphone ?",
-"@faq.phoneA": "Oui, dans tout navigateur récent sur Android, iPhone, iPad et ordinateur. Vous pouvez aussi installer AllKit comme une application depuis le menu du navigateur.",
+"@faq.phoneA": "Oui, dans tout navigateur récent sur Android, iPhone, iPad et ordinateur.",
 "@guide.privacy.recordings": "{name} fonctionne dans votre navigateur. Vos enregistrements ne sont jamais envoyés : le travail se fait sur cet appareil, et il continue de fonctionner hors ligne une fois la page chargée.",
 "@faq.upQ.recordings": "Vos enregistrements sont-ils envoyés quelque part ?",
 "@faq.upA.recordings": "Non. {name} fonctionne uniquement sur cet appareil, donc vos enregistrements restent privés. Vous pouvez même couper Internet une fois la page ouverte.",

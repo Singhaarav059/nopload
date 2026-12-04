@@ -1,6 +1,6 @@
 // Site-wide checks of the static build: languages and right-to-left layout,
 // phone width, accessibility (axe-core, keyboard, focus), dark mode, SEO and
-// the sitemap, the installable app's manifest, offline use, the privacy chip,
+// the sitemap, the manifest (a website, not an app), offline use, the privacy chip,
 // the contact page, 404s and first-load performance.
 //
 //   node tests/qa/site.mjs [--browsers chromium,webkit] [--only <regex>]
@@ -247,20 +247,14 @@ for (const engine of engines()) {
     return { ok: kit === 3 ? true : "warn", detail: `${urls.length} URLs (host ${host}); kit tools listed: ${kit}/3; ${sample.length} sampled all 200` };
   });
 
-  // ---- installable app
-  await t("PWA manifest: share target, Open with, icons", async (page) => {
+  // ---- a website, not an installable app (since 12-05)
+  await t("manifest: name and icons, nothing to install", async (page) => {
     const m = await (await page.request.get(base + "/manifest.webmanifest")).json();
-    must(m.share_target?.action && m.share_target.method === "POST" && m.share_target.enctype === "multipart/form-data", `share_target ${JSON.stringify(m.share_target)}`);
-    must(m.file_handlers?.length, "no file_handlers");
+    must(m.display === "browser" && !m.share_target && !m.file_handlers && !m.display_override, `installable: ${JSON.stringify(m).slice(0, 160)}`);
     const bad = [];
     for (const i of m.icons ?? []) { const r = await page.request.get(new URL(i.src, base).href); if (r.status() !== 200) bad.push(i.src); }
     must(!bad.length, `missing icons: ${bad}`);
-    must(m.icons.some((i) => /maskable/.test(i.purpose ?? "")) && m.icons.some((i) => /512/.test(i.sizes)), "no 512px or maskable icon");
-    const accepts = m.file_handlers.flatMap((h) => Object.keys(h.accept ?? {}));
-    // The share target's POST must be answered by the service worker; the page it posts to must exist.
-    const action = new URL(m.share_target.action, base).pathname;
-    const st = await page.request.get(base + action);
-    return `start_url ${m.start_url}, display ${m.display}, ${m.icons.length} icons, Open with: ${accepts.join(" ")}; share action ${action} → ${st.status()}`;
+    return `display ${m.display}, ${m.icons.length} icons, no share target or Open with`;
   });
 
   await t("offline: visited and unvisited pages after going offline", async (page, ctx) => {

@@ -169,7 +169,7 @@
 "@faq.changeQ": "Vad kan jag ändra?",
 "@faq.changeA": "Inställningar: {n}, bland annat {list}. Varje inställning har ett rimligt standardvärde, och Återställ sätter tillbaka alla.",
 "@faq.phoneQ": "Fungerar det på en telefon?",
-"@faq.phoneA": "Ja, i alla aktuella webbläsare på Android, iPhone, iPad och dator. Du kan också installera AllKit som en app från webbläsarens meny.",
+"@faq.phoneA": "Ja, i alla aktuella webbläsare på Android, iPhone, iPad och dator.",
 "@guide.privacy.recordings": "{name} körs i din webbläsare. Dina inspelningar laddas aldrig upp: arbetet sker på den här enheten, och verktyget fungerar även offline när sidan har laddats.",
 "@faq.upQ.recordings": "Laddas dina inspelningar upp någonstans?",
 "@faq.upA.recordings": "Nej. {name} fungerar bara på den här enheten, så dina inspelningar förblir privata. Du kan till och med stänga av internet när sidan är öppen.",

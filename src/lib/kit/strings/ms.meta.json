@@ -169,7 +169,7 @@
 "@faq.changeQ": "Apa yang boleh saya ubah?",
 "@faq.changeA": "{n} tetapan, termasuk {list}. Setiap tetapan mempunyai lalai yang munasabah, dan Tetap semula mengembalikan semuanya.",
 "@faq.phoneQ": "Adakah ia berfungsi pada telefon?",
-"@faq.phoneA": "Ya, dalam mana-mana pelayar semasa pada Android, iPhone, iPad dan desktop. Anda juga boleh memasang AllKit sebagai aplikasi daripada menu pelayar.",
+"@faq.phoneA": "Ya, dalam mana-mana pelayar semasa pada Android, iPhone, iPad dan desktop.",
 "@guide.privacy.recordings": "{name} berjalan dalam pelayar anda. Rakaman anda tidak pernah dimuat naik: kerja dilakukan pada peranti ini, dan ia terus berfungsi di luar talian selepas halaman dimuatkan.",
 "@faq.upQ.recordings": "Adakah rakaman anda dimuat naik ke mana-mana?",
 "@faq.upA.recordings": "Tidak. {name} hanya bekerja pada peranti ini, jadi rakaman anda kekal peribadi. Anda juga boleh mematikan internet selepas halaman dibuka.",

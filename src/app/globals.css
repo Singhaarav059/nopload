@@ -789,7 +789,7 @@ select.field {
   }
 }
 
-/* ── A plain black card (the home board, the install banner), white text on
+/* ── A plain black card (the home board), white text on
    it in both themes. The old wash behind the hero stays switched off. */
 .aurora, .board-card.aurora {
   color: #fff;
@@ -835,11 +835,6 @@ body { overflow-x: clip; }
 .board-tool:hover { background: var(--surface-2); }
 .board-tool:active { scale: 0.96; }
 
-/* The install banner wears the signature colour. */
-.install-banner.aurora { border: 0; }
-.install-banner.aurora .text-ink-2 { color: rgb(255 255 255 / 0.72); }
-.install-banner.aurora .btn-primary { background: #fff; color: #000; box-shadow: none; }
-.install-banner.aurora .icon-btn { color: #fff; }
 
 /* The editor's handles on a touch screen: the dot stays small, the finger's target doesn't. */
 @media (pointer: coarse) {

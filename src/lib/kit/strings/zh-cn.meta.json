@@ -169,7 +169,7 @@
 "@faq.changeQ": "我可以更改什么？",
 "@faq.changeA": "{n} 项设置，包括{list}。每项设置都有合理的默认值，按“重置”可全部恢复。",
 "@faq.phoneQ": "手机上能用吗？",
-"@faq.phoneA": "可以，适用于 Android、iPhone、iPad 和桌面上的任何现代浏览器。你还可以从浏览器菜单将 AllKit 安装为应用。",
+"@faq.phoneA": "可以，适用于 Android、iPhone、iPad 和桌面上的任何现代浏览器。",
 "@guide.privacy.recordings": "{name}在你的浏览器中运行。你的录音永远不会被上传：处理在此设备上完成，页面加载后即使离线也能继续使用。",
 "@faq.upQ.recordings": "你的录音会被上传到任何地方吗？",
 "@faq.upA.recordings": "不会。{name}只在此设备上运行，因此你的录音保持私密。页面打开后，你甚至可以断开网络。",

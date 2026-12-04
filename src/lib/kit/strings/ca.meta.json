@@ -169,7 +169,7 @@
 "@faq.changeQ": "Què puc canviar?",
 "@faq.changeA": "{n} opcions, com ara {list}. Cada opció té un valor per defecte raonable, i Restableix les torna totes als valors inicials.",
 "@faq.phoneQ": "Funciona en un telèfon?",
-"@faq.phoneA": "Sí, en qualsevol navegador actual a Android, iPhone, iPad i ordinador. També pots instal·lar AllKit com a aplicació des del menú del navegador.",
+"@faq.phoneA": "Sí, en qualsevol navegador actual a Android, iPhone, iPad i ordinador.",
 "@guide.privacy.recordings": "{name} funciona al navegador. Les teves gravacions no es pugen mai: la feina es fa en aquest dispositiu, i continua funcionant sense connexió un cop carregada la pàgina.",
 "@faq.upQ.recordings": "Es pugen les teves gravacions a algun lloc?",
 "@faq.upA.recordings": "No. {name} només funciona en aquest dispositiu, així que les teves gravacions es mantenen privades. Fins i tot pots desconnectar internet un cop oberta la pàgina.",

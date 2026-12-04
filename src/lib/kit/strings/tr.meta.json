@@ -169,7 +169,7 @@
 "@faq.changeQ": "Neleri değiştirebilirim?",
 "@faq.changeA": "{list} dahil {n} ayar. Her ayarın makul bir varsayılanı vardır ve Sıfırla hepsini geri alır.",
 "@faq.phoneQ": "Telefonda çalışır mı?",
-"@faq.phoneA": "Evet, Android, iPhone, iPad ve masaüstünde güncel her tarayıcıda. AllKit’i tarayıcı menüsünden uygulama olarak da yükleyebilirsiniz.",
+"@faq.phoneA": "Evet, Android, iPhone, iPad ve masaüstünde güncel her tarayıcıda.",
 "@guide.privacy.recordings": "{name} tarayıcınızda çalışır. Kayıtlarınız asla yüklenmez: iş bu cihazda yapılır ve sayfa yüklendikten sonra çevrimdışı da çalışmaya devam eder.",
 "@faq.upQ.recordings": "Kayıtlarınız herhangi bir yere yükleniyor mu?",
 "@faq.upA.recordings": "Hayır. {name} yalnızca bu cihazda çalışır, bu yüzden kayıtlarınız gizli kalır. Sayfa açıldıktan sonra interneti bile kapatabilirsiniz.",

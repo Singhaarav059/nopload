@@ -64,21 +64,21 @@ const noForeign = (foreign) => {
 
 await suite(async ({ name, browser, test }) => {
   if (name === "chromium") {
-    await test("the manifest declares share_target and file_handlers", async () => {
+    await test("Chrome reads the manifest without errors and finds nothing to install", async () => {
       const { ctx } = await context(browser);
       const page = await ctx.newPage();
       try {
         await page.goto(base + "/en");
         const cdp = await ctx.newCDPSession(page);
-        // What DevTools' Application panel shows: the manifest Chrome fetched, and its parse errors.
+        // What DevTools' Application panel shows: the manifest Chrome fetched, its parse errors, and why it can't be installed.
         const { errors, data } = await cdp.send("Page.getAppManifest", {});
         if (errors.length) throw new Error(errors.map((e) => e.message).join("; "));
         const manifest = JSON.parse(data);
-        const st = manifest.share_target;
-        if (st?.action !== "/share" || st.method !== "POST" || st.enctype !== "multipart/form-data") throw new Error(`share_target: ${JSON.stringify(st)}`);
-        const fh = manifest.file_handlers;
-        if (!fh?.[0]?.action.endsWith("/open") || !fh[0].accept["application/pdf"]) throw new Error(`file_handlers: ${JSON.stringify(fh)}`);
-        return "share_target POST /share, file_handlers → /en/open, no manifest errors";
+        if (manifest.share_target || manifest.file_handlers || manifest.display !== "browser") throw new Error(`manifest: ${data.slice(0, 200)}`);
+        const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");
+        const ids = installabilityErrors.map((e) => e.errorId);
+        if (!ids.length) throw new Error("Chrome would offer to install the site");
+        return `not installable: ${ids.join(", ")}`;
       } finally {
         await ctx.close();
       }

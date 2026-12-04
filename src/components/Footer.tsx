@@ -1,11 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { Download } from "lucide-react";
+import { useSyncExternalStore } from "react";
 import { Logo } from "./Logo";
 import { useI18n } from "./I18n";
-import { InstallGuide } from "./InstallGuide";
 import { CoffeeCup, CoffeeLink } from "./Coffee";
 import { BRAND, OPERATOR } from "@/lib/brand";
 import { REPO_URL, STATIC } from "@/lib/mode";
@@ -14,29 +12,10 @@ import { FAMILY_COLOUR } from "@/lib/palette";
 
 const noop = () => () => {};
 
-type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
-
 export function Footer() {
   const { t, href } = useI18n();
-  const [install, setInstall] = useState<InstallEvent | null>(null);
-  const [hint, setHint] = useState(false);
   const year = useSyncExternalStore(noop, () => new Date().getFullYear(), () => null);
 
-  useEffect(() => {
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      setInstall(e as InstallEvent);
-    };
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
-  }, []);
-
-  const doInstall = async () => {
-    if (install) {
-      await install.prompt();
-      setInstall(null);
-    } else setHint(true);
-  };
 
   // The contact page works in both builds once the operator's contact is an
   // email address (the static one opens the visitor's email app); otherwise
@@ -69,10 +48,6 @@ export function Footer() {
       <div className="mx-auto grid max-w-[1240px] grid-cols-2 gap-x-6 gap-y-10 px-4 pb-10 pt-14 sm:px-8 md:grid-cols-[1.6fr_repeat(4,1fr)]">
         <div className="col-span-2 md:col-span-1">
           <p className="max-w-[280px] text-pretty text-[15px] leading-snug text-ink-2">{t("foot.tagline")}</p>
-          <button onClick={doInstall} className="btn btn-quiet btn-sm mt-5">
-            <Download size={15} strokeWidth={1.75} /> {t("foot.install")}
-          </button>
-          {hint && <div className="rise mt-3 max-w-[320px]"><InstallGuide /></div>}
           <p className="mt-4">
             <CoffeeLink where="footer" className="group inline-flex items-center gap-2 rounded-md text-[14px] text-ink-2 transition-colors hover:text-ink">
               <CoffeeCup size={22} />

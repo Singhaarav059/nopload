@@ -681,16 +681,6 @@ html[data-viewer] body { overflow: hidden; }
 .recent-x:hover { background: var(--surface-2); color: var(--ink); }
 @media (hover: none) { .recent-x { opacity: 0.7; } }
 
-/* Install: the header's pill, the home banner and the sheet (InstallGuide.tsx). */
-/* Quiet on purpose (Aarav 12-03): a text button like the other header icons, not a call to action. */
-.install-pill {
-  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 999px;
-  font-size: 13px; font-weight: 500; color: var(--muted); background: transparent;
-  transition: background-color 160ms, color 160ms; position: relative;
-}
-.install-pill:hover { background: var(--surface-2); color: var(--ink); }
-@media (max-width: 420px) { .install-pill { padding: 0 11px; } .install-pill span { display: none; } }
-html[data-app] .install-pill { display: none; }
 /* The header's support link (Coffee.tsx): quiet like the icons beside it, the
    words dropped on narrow phones (kept for screen readers), the cup always. */
 .coffee-pill {
@@ -704,37 +694,6 @@ html[data-app] .install-pill { display: none; }
   .coffee-pill .coffee-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @media (pointer: coarse) { .coffee-pill { height: 42px; min-width: 42px; } }
-.install-banner:not(.aurora) {
-  background: linear-gradient(135deg, color-mix(in oklab, var(--accent) 12%, var(--surface)), var(--surface));
-  border: 1px solid color-mix(in oklab, var(--accent) 22%, var(--line));
-}
-.install-banner {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 16px 20px; margin: 0 0 12px; padding: 16px 18px; border-radius: 24px;
-  animation: vw-drop 500ms 900ms var(--ease-spring) both;
-}
-.install-wrap { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 16px; }
-.install-sheet {
-  position: relative; width: min(420px, 100%); max-height: calc(100dvh - 32px); overflow: auto; padding: 24px;
-  border-radius: 28px; background: var(--surface); box-shadow: 0 30px 80px rgb(0 0 0 / 0.25);
-  animation: install-in 420ms var(--ease-spring) both;
-}
-@keyframes install-in { from { opacity: 0; translate: 0 24px; scale: 0.97; } }
-@media (max-width: 640px) {
-  .install-wrap { place-items: end center; padding: 0; }
-  .install-sheet { width: 100%; border-radius: 28px 28px 0 0; padding-bottom: calc(24px + env(safe-area-inset-bottom)); animation-name: install-up; }
-  @keyframes install-up { from { translate: 0 100%; } }
-}
-.install-why { display: flex; align-items: center; gap: 10px; font-size: 14.5px; animation: vw-drop 400ms var(--ease-spring) both; animation-delay: calc(120ms + var(--i, 0) * 70ms); }
-.install-why svg { color: var(--accent); flex-shrink: 0; }
-.install-art { display: grid; place-items: center; height: 120px; margin: -4px 0 14px; border-radius: 20px; background: radial-gradient(circle at 50% 120%, color-mix(in oklab, var(--accent) 22%, transparent), transparent 70%); }
-.install-art-sm { height: 64px; width: 64px; margin: 0; border-radius: 18px; }
-.install-phone { position: relative; display: grid; grid-template-columns: repeat(2, 14px); gap: 6px; padding: 18px 10px; width: 56px; height: 96px; border-radius: 14px; background: var(--surface); border: 2px solid var(--ink); animation: install-float 4s ease-in-out infinite; }
-.install-art-sm .install-phone { scale: 0.55; }
-.install-phone > span { width: 14px; height: 14px; border-radius: 4px; background: color-mix(in oklab, var(--accent) 30%, var(--surface-2)); }
-.install-phone > span:first-child { background: var(--accent); animation: install-pop 4s ease-in-out infinite; }
-@keyframes install-float { 50% { translate: 0 -5px; rotate: -3deg; } }
-@keyframes install-pop { 0%, 30% { scale: 0; } 40% { scale: 1.25; } 50%, 100% { scale: 1; } }
-@media (prefers-reduced-motion: reduce) { .install-pill::after, .install-phone, .install-phone > span, .install-sheet, .install-why, .install-banner { animation: none; } }
 
 /* Viewer highlights: over the text in multiply, a bar to make and remove them. */
 .vw-hl { position: absolute; z-index: 2; border-radius: 2px; mix-blend-mode: multiply; cursor: pointer; background: var(--hl); opacity: 0.55; }
@@ -767,7 +726,6 @@ html[data-app] .install-pill { display: none; }
 /* Touch screens: every control at least 42px, comfortably tappable. */
 @media (pointer: coarse) {
   .icon-btn { min-width: 42px; min-height: 42px; }
-  .install-pill { height: 42px; }
   .vw-btn, .vw-count, .vw-zoom { min-height: 44px; }
   .vw-btn { min-width: 44px; }
 }

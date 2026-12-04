@@ -24,7 +24,6 @@ import { EGRESS_SCRIPT } from "@/lib/egress";
 import { Welcome } from "@/components/Welcome";
 import { PageTransition } from "@/components/PageTransition";
 import { CommandBar } from "@/components/CommandBar";
-import { InstallSheet } from "@/components/InstallGuide";
 import { format, getDictionary } from "@/lib/i18n/dictionary";
 import { TOOLS } from "@/lib/tools";
 import { KIT } from "@/lib/kit";
@@ -118,7 +117,6 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
           <Streamed><AppShell /></Streamed>
           <Welcome />
           <Streamed><CommandBar /></Streamed>
-          <InstallSheet />
         </I18nProvider>
       </body>
     </html>

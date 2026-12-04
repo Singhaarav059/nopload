@@ -169,7 +169,7 @@
 "@faq.changeQ": "Wat kan ik aanpassen?",
 "@faq.changeA": "{n} instellingen, waaronder {list}. Elke instelling heeft een verstandige standaardwaarde, en Herstellen zet ze allemaal terug.",
 "@faq.phoneQ": "Werkt het op een telefoon?",
-"@faq.phoneA": "Ja, in elke actuele browser op Android, iPhone, iPad en desktop. Je kunt AllKit ook als app installeren via het browsermenu.",
+"@faq.phoneA": "Ja, in elke actuele browser op Android, iPhone, iPad en desktop.",
 "@guide.privacy.recordings": "{name} werkt in je browser. Je opnames worden nooit geüpload: het werk gebeurt op dit apparaat, en het blijft offline werken zodra de pagina is geladen.",
 "@faq.upQ.recordings": "Worden je opnames ergens naartoe geüpload?",
 "@faq.upA.recordings": "Nee. {name} werkt alleen op dit apparaat, dus je opnames blijven privé. Je kunt zelfs het internet uitzetten zodra de pagina open is.",

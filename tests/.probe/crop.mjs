@@ -1,0 +1,15 @@
+import pw from "playwright-core"; const { chromium } = pw;
+import { helpers } from "../e2e/tools/lib.mjs";
+const b = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+await p.goto(`${process.env.BASE}/en/crop-pdf`); await p.waitForTimeout(2000);
+const h = helpers(p, (f) => `tests/fixtures/${f}`);
+await p.locator("input[type=file]").first().setInputFiles(["tests/fixtures/report.pdf", "tests/fixtures/report-v2.pdf"]);
+await h.waitStage();
+const box = await h.stage().boundingBox(); console.log("stage", box);
+const top = box.y + box.height * 0.1; await p.evaluate((d) => scrollBy(0, d), top - 100);
+const b2 = await h.stage().boundingBox(); console.log("after", b2.y, "start y", b2.y + b2.height * 0.1);
+console.log(await p.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e?.outerHTML.slice(0, 140) + " | in stage: " + !!e?.closest("[data-stage]"); }, [b2.x + b2.width * 0.1, b2.y + b2.height * 0.1]));
+console.log(await p.evaluate(() => [...document.querySelectorAll("main aside.card button.btn-primary, main button.btn-primary")].map(b => [b.textContent.trim().slice(0, 30), b.disabled, b.closest("aside")?.className.slice(0, 40)])));
+console.log("aside.card count", await p.locator("main aside.card").count());
+await b.close();

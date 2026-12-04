@@ -169,7 +169,7 @@
 "@faq.changeQ": "我可以更改什麼？",
 "@faq.changeA": "{n} 項設定，包括{list}。每項設定都有合理的預設值，按「重設」可全部恢復。",
 "@faq.phoneQ": "手機上能用嗎？",
-"@faq.phoneA": "可以，適用於 Android、iPhone、iPad 和桌面上的任何現代瀏覽器。你還可以從瀏覽器選單將 AllKit 安裝為應用。",
+"@faq.phoneA": "可以，適用於 Android、iPhone、iPad 和桌面上的任何現代瀏覽器。",
 "@guide.privacy.recordings": "{name}在你的瀏覽器中執行。你的錄音永遠不會被上傳：處理在此裝置上完成，頁面載入後即使離線也能繼續使用。",
 "@faq.upQ.recordings": "你的錄音會被上傳到任何地方嗎？",
 "@faq.upA.recordings": "不會。{name}只在此裝置上執行，因此你的錄音保持私密。頁面開啟後，你甚至可以斷開網路。",

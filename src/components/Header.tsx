@@ -16,7 +16,6 @@ import { goToLanguage } from "@/lib/session";
 import { useDialog } from "@/lib/useDialog";
 import { ThemeMenu, ThemeSwitch } from "./ThemeMenu";
 import { openCommandBar } from "./CommandBar";
-import { InstallButton } from "./InstallGuide";
 import { CoffeeCup, CoffeeLink } from "./Coffee";
 import { goHome } from "@/lib/home";
 
@@ -239,9 +238,6 @@ export function Header() {
             <select id="m-lang" className="field mt-1.5" value={locale} onChange={(e) => switchLocale(e.target.value as Locale)}>
               {LOCALES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
             </select>
-            <div className="mt-8 border-t border-line pt-4">
-              <InstallButton className="btn btn-quiet btn-sm" />
-            </div>
           </div>
         </div>
       )}

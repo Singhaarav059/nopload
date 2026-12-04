@@ -1,0 +1,16 @@
+import pw from "playwright-core"; const { chromium } = pw;
+const [slug, out, ...files] = process.argv.slice(2);
+const b = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+const p = await b.newPage({ viewport: { width: +(process.env.W || 1280), height: 900 } });
+const errs = []; p.on("pageerror", (e) => errs.push("pageerror " + e.message)); p.on("console", (m) => m.type() === "error" && errs.push("console " + m.text()));
+await p.goto(`${process.env.BASE || "http://localhost:3202"}/en/${slug}`); await p.waitForTimeout(2500);
+await p.locator(`input[type=file]:not([webkitdirectory])`).first().setInputFiles(files); await p.waitForTimeout(2500);
+await p.locator("aside button.btn-primary:visible, main button.btn-primary:visible").first().click();
+await p.waitForTimeout(800); await p.waitForFunction(() => !/Working on it/.test(document.querySelector("main").innerText), null, { timeout: 120000 }).catch(() => {});
+await p.waitForTimeout(1500);
+const tp = p.locator("[data-table-preview]"); if (await tp.count()) await tp.scrollIntoViewIfNeeded();
+console.log("page overflow:", await p.evaluate(() => document.documentElement.scrollWidth > innerWidth));
+await p.screenshot({ path: out });
+console.log(await p.evaluate(() => document.querySelector("main").innerText.slice(0, 900)));
+console.log(errs.slice(0, 5).join("\n"));
+await b.close();

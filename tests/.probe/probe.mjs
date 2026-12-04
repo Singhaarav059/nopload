@@ -1,0 +1,17 @@
+import pw from "playwright-core"; const { chromium } = pw;
+const [slug, ...files] = process.argv.slice(2);
+const b = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
+const errs = []; p.on("pageerror", (e) => errs.push("pageerror " + e.message)); p.on("console", (m) => m.type() === "error" && errs.push("console " + m.text()));
+await p.goto(`http://localhost:3202/en/${slug}`); await p.waitForTimeout(2500);
+const root = `[data-kit-tool="${slug}"]`;
+await p.locator(`${root} input[type=file]:not([webkitdirectory]):not([data-from-file])`).first().setInputFiles(files);
+await p.waitForTimeout(1500);
+const btns = await p.locator(`${root} button`).evaluateAll((bs) => bs.map((b) => `${b.className.split(" ").slice(0,3).join(".")}|${b.textContent.trim().slice(0,30)}|${b.disabled}|parent:${b.parentElement.tagName}.${b.parentElement.className.slice(0,30)}`));
+console.log(btns.join("\n"));
+const run = p.locator(`${root} > div > button.btn-primary`); console.log("harness run btn:", await run.count());
+const prim = p.locator(`${root} button.btn-primary`); if (await prim.count()) await prim.first().click();
+await p.waitForTimeout(8000);
+console.log(await p.locator(`${root} section[aria-live]`).evaluate((s) => ({ busy: s.getAttribute("aria-busy"), n: s.children.length, text: s.innerText.slice(0, 300) })).catch((e) => "no section " + e.message));
+console.log(errs.slice(0, 5).join("\n"));
+await b.close();

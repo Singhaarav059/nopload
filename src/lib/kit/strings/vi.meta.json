@@ -169,7 +169,7 @@
 "@faq.changeQ": "Tôi có thể thay đổi những gì?",
 "@faq.changeA": "{n} cài đặt, bao gồm {list}. Mỗi cài đặt có giá trị mặc định hợp lý, và Đặt lại sẽ khôi phục tất cả.",
 "@faq.phoneQ": "Có dùng được trên điện thoại không?",
-"@faq.phoneA": "Có, trên mọi trình duyệt hiện đại trên Android, iPhone, iPad và máy tính. Bạn cũng có thể cài AllKit như một ứng dụng từ menu trình duyệt.",
+"@faq.phoneA": "Có, trên mọi trình duyệt hiện đại trên Android, iPhone, iPad và máy tính.",
 "@guide.privacy.recordings": "{name} chạy trong trình duyệt của bạn. Bản ghi của bạn không bao giờ bị tải lên: mọi việc diễn ra trên thiết bị này, và vẫn hoạt động ngoại tuyến sau khi trang đã tải xong.",
 "@faq.upQ.recordings": "Bản ghi của bạn có bị tải lên đâu không?",
 "@faq.upA.recordings": "Không. {name} chỉ chạy trên thiết bị này, nên bản ghi của bạn luôn riêng tư. Bạn thậm chí có thể ngắt Internet sau khi trang đã mở.",

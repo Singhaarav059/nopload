@@ -1,0 +1,14 @@
+import pw from "playwright-core"; const { chromium } = pw;
+const b = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+const p = await b.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+await p.goto(`${process.env.BASE}/en/compress-pdf`); await p.waitForTimeout(2500);
+await p.locator(`input[type=file]:not([webkitdirectory]):not([data-from-file])`).first().setInputFiles(process.argv[3]);
+await p.waitForTimeout(1500);
+await p.locator("aside button.btn-primary:visible, main button.btn-primary:visible").first().click();
+await p.locator("[data-compare-quality]").waitFor({ timeout: 60000 });
+await p.locator("[data-compare-quality]").click();
+await p.waitForFunction(() => document.querySelectorAll("[data-compare-open] canvas").length === 2 && [...document.querySelectorAll("[data-compare-open] canvas")].every(c => c.width > 300), null, { timeout: 30000 });
+const sec = p.locator("[data-compare-open]"); await sec.scrollIntoViewIfNeeded(); await p.waitForTimeout(500);
+console.log(JSON.stringify(await p.evaluate(() => ({ overflow: document.documentElement.scrollWidth > innerWidth, boxes: [...document.querySelectorAll("[data-compare-open] .overflow-auto")].map(d => [d.clientWidth, d.clientHeight, d.scrollWidth]) }))));
+await sec.screenshot({ path: process.argv[2], scale: "css" });
+await b.close();
