@@ -34,7 +34,8 @@ for (const engine of engines()) {
       const ctx = await browser.newContext({ ...devices[DEVICE[engine]], colorScheme: "dark" });
       const page = await ctx.newPage();
       const errors = [];
-      page.on("pageerror", (e) => errors.push(e.message));
+      // WebKit reports a fetch cut short by the next navigation (a route prefetch) as an "access control" error; not a page bug.
+      page.on("pageerror", (e) => { if (!/due to access control checks/.test(e.message)) errors.push(e.message); });
       try {
         const v = await fn(page);
         must(!errors.length, `page error: ${errors[0]}`);
