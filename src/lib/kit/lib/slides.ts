@@ -279,6 +279,18 @@ export function runsOf(html: string): Run[] {
 // they made a file PowerPoint refused to open.
 const xmlSafe = (t: string) => t.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
 
+// PowerPoint shows PNG, JPEG, GIF and SVG; a WebP, AVIF or BMP picture (pasted or dropped
+// in) is redrawn as PNG, or it came out as a broken picture.
+async function pptxPicture(src: string): Promise<string> {
+  if (!/^data:image\/(webp|avif|bmp|x-ms-bmp)/i.test(src) || typeof createImageBitmap === "undefined") return src;
+  try {
+    const bm = await createImageBitmap(await (await fetch(src)).blob());
+    const c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height;
+    c.getContext("2d")!.drawImage(bm, 0, 0);
+    return c.toDataURL("image/png");
+  } catch { return src; }
+}
+
 export async function toPptx(deck: Deck, title: string): Promise<Blob> {
   const PptxGenJS = (await import("pptxgenjs")).default;
   const pres = new PptxGenJS();
@@ -293,7 +305,7 @@ export async function toPptx(deck: Deck, title: string): Promise<Blob> {
     ps.background = { color: hex(s.bg ?? t.bg) };
     for (const e of s.els) {
       const pos = { x: IN(e.x), y: IN(e.y), w: IN(e.w), h: IN(e.h), ...(e.rot ? { rotate: e.rot } : {}) };
-      if (e.kind === "image") { if (e.src) ps.addImage({ data: e.src.replace(/^data:/, ""), ...pos }); continue; }
+      if (e.kind === "image") { if (e.src) ps.addImage({ data: (await pptxPicture(e.src)).replace(/^data:/, ""), ...pos }); continue; }
       const geo = e.shape ? { shape: GEO[e.shape] as never, ...(e.shape === "round" ? { rectRadius: 0.16 } : {}) } : {};
       const fill = e.fill && e.shape !== "line" ? { fill: { color: hex(e.fill) } } : {};
       const line = e.line || e.shape === "line" ? { line: { color: hex(e.line ?? t.fg), width: (e.lineW ?? 2) * 0.75 } } : {};

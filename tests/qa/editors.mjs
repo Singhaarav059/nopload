@@ -366,6 +366,25 @@ line B</pre>
     return "slides: Tab leaves after the last shape; sheet: Escape, Tab leaves";
   });
 
+  await t("slides editor: a WebP picture goes into the pptx as a picture PowerPoint shows", async (page) => {
+    await page.goto(`${base}/en/slides-editor`, { waitUntil: "networkidle" });
+    const webp = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 40; c.height = 30; const g = c.getContext("2d"); g.fillStyle = "#c00"; g.fillRect(0, 0, 40, 30); return c.toDataURL("image/webp"); });
+    await page.evaluate((src) => localStorage.setItem("allkit:slides", JSON.stringify({ name: "Pic", deck: { w: 960, h: 540, theme: "clean", slides: [{ id: "a", els: [{ id: "i", kind: "image", x: 100, y: 100, w: 400, h: 300, src }] }] } })), webp);
+    await page.reload({ waitUntil: "networkidle" });
+    await page.getByRole("application", { name: /^Slide \d+ of \d+$/ }).waitFor();
+    await page.getByRole("combobox", { name: "Save as" }).selectOption("pptx");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    const dl = page.locator("section[aria-live]").last().getByRole("button", { name: /download/i }).first();
+    await dl.waitFor({ timeout: 90000 });
+    const [d] = await Promise.all([page.waitForEvent("download"), dl.click()]);
+    const z = await JSZip.loadAsync(readFileSync(await d.path()));
+    const media = Object.keys(z.files).filter((f) => /^ppt\/media\//.test(f));
+    const heads = await Promise.all(media.map(async (f) => (await z.file(f).async("nodebuffer")).subarray(0, 12)));
+    const webps = heads.filter((h) => h.subarray(8, 12).toString("latin1") === "WEBP").length;
+    must(media.length === 1 && !webps, `media ${media.join(", ")}; ${webps} still WebP (${webp.slice(5, 15)} in)`);
+    return `${webp.startsWith("data:image/webp") ? "WebP" : "this browser made PNG; "} in, ${media[0]} out`;
+  });
+
   await browser.close();
 }
 server?.kill?.();
