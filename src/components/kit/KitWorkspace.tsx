@@ -564,7 +564,7 @@ export function Result({ out, tool }: { out: Out; tool: KitTool }) {
         <div className="max-h-[520px] overflow-auto" tabIndex={0} role="region" aria-label="Result table">
           <table className="w-full text-start text-[13.5px]">
             <thead className="sticky top-0 bg-surface-2"><tr>{head.map((h, i) => <th key={i} className="whitespace-nowrap px-3 py-2 text-start font-semibold">{h}</th>)}</tr></thead>
-            <tbody>{rows.slice(0, 2000).map((r, i) => <tr key={i} className="border-t border-line">{r.map((c, j) => <td key={j} className="px-3 py-1.5 align-top font-mono text-[13px] break-all">{String(c)}</td>)}</tr>)}</tbody>
+            <tbody>{rows.slice(0, 2000).map((r, i) => <tr key={i} className="border-t border-line">{r.map((c, j) => <td key={j} className="max-w-[44ch] px-3 py-1.5 align-top font-mono text-[13px] [overflow-wrap:break-word]">{String(c)}</td>)}</tr>)}</tbody>
           </table>
         </div>
       </div>
