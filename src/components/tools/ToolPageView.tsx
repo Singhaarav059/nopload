@@ -1,5 +1,5 @@
-// A tool's own page: a head card on its family's colour with its name, one
-// line, what leaves the device and its mark (playing the tool's job); the working drop area; then
+// A tool's own page: its hand-drawn icon (drawn as the page opens) beside its
+// name, one line and what leaves the device; the working drop area; then
 // its steps, what it does and why the file stays put, its questions, its
 // sub-pages and the rest of its group as cards. The site's sidebar (from
 // 1100 px) lists every family.
@@ -18,7 +18,8 @@ import { LANDINGS } from "@/lib/landings";
 import { landingText } from "@/components/LandingPage";
 import { pageUrl, toolJsonLd } from "@/lib/seo";
 import { Still } from "@/components/Still";
-import { ToolObject } from "@/components/three/ToolObject";
+import { Glyph } from "@/components/Glyph";
+import { Underline } from "@/components/Doodles";
 import { CATEGORY_COLOUR } from "@/lib/palette";
 
 export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Locale }) {
@@ -39,6 +40,7 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
       <div className="tp-main">
 
       <header data-app-toolhead className="tp-head">
+        <span data-web-only className="tp-head-still"><Glyph of={{ id: tool.id, category: tool.category }} size={0} live className="tp-glyph" /></span>
         <div className="tp-head-copy">
           <nav data-web-only aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
             <Link href={`/${lang}`}>{t["nav.allTools"]}</Link>
@@ -49,6 +51,7 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
             <ViewTransition name={`tool-${tool.id}`} share="morph" default="none">
               <span>{k(`tool.${tool.id}.name`)}</span>
             </ViewTransition>
+            <Underline className="tp-underline" />
           </h1>
           <p data-web-only className="tp-lede">{k(descKey(tool))}</p>
           <div data-web-only className="tp-badges">
@@ -69,7 +72,6 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
             <PrivacyChip />
           </div>
         </div>
-        <span data-web-only className="tp-head-still" aria-hidden><ToolObject tool={tool.id} duration={2.8} className="tp-head-mark" fallback={<Still id={tool.id} big />} /></span>
       </header>
 
       <div className="tp-work">

@@ -13,20 +13,6 @@
   padding-inline: var(--gutter);
 }
 
-/* ---------- the tool's mark at work (tool page heads and while a tool runs) ---------- */
-
-.tool-object { position: relative; isolation: isolate; }
-.tool-object-canvas {
-  position: absolute; inset: 0; width: 100%; height: 100%;
-  display: block; opacity: 0; transition: opacity 0.5s var(--ease-out);
-}
-.tool-object-fallback {
-  position: absolute; inset: 0; display: grid; place-items: center;
-  color: var(--tint-ink); transition: opacity 0.4s var(--ease-out);
-}
-.tool-object[data-ready] .tool-object-canvas { opacity: 1; }
-.tool-object[data-ready] .tool-object-fallback { opacity: 0; }
-.ws-object { width: min(100%, 440px); aspect-ratio: 4 / 3; margin-inline: auto; }
 .ws-object-kit { width: min(100%, 320px); }
 
 /* ---------- Header: the All tools menu ---------- */
@@ -57,34 +43,26 @@
 .tp-wide { max-width: calc(1180px + 2 * var(--gutter)); }
 .tp-main { min-width: 0; padding-top: 20px; }
 
-/* The head card: the family's colour, the tool's 3D object beside its name. */
-.tp-head {
-  position: relative; display: block;
-  padding: clamp(20px, 3.4vw, 40px); border-radius: 28px;
-  background: radial-gradient(70% 90% at 100% 50%, var(--glow), transparent 70%), var(--plate, var(--surface));
-  border: 1px solid color-mix(in oklab, var(--fam, var(--line)) 25%, var(--line));
-}
-.tp-head:has(> .tp-head-still) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 28px; }
+/* The head: the tool's hand-drawn icon beside its name, the name underlined in
+   pen; short, so the drop zone is on the first screen. */
+.tp-head { position: relative; display: block; padding: clamp(6px, 1.4vw, 14px) 0 clamp(14px, 2vw, 22px); }
+.tp-head:has(> .tp-head-still) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px clamp(16px, 2.4vw, 26px); }
 .tp-head-copy { min-width: 0; }
-.tp-head-still { display: grid; place-items: center; width: clamp(180px, 24vw, 300px); }
-.tp-head-still .still { width: 100%; height: auto; max-height: 230px; object-fit: contain; }
-/* the mark plays its tool's job once when the page opens, then rests (its still is the fallback) */
-.tp-head-mark { width: 100%; aspect-ratio: 536 / 439; max-height: 240px; }
-.tp-head-mark .tool-object-fallback .still { width: 100%; height: 100%; max-height: none; }
-@media (prefers-reduced-motion: no-preference) {
-  .tp-head-still > .still, .tp-head-mark { animation: still-float 6s var(--ease-in-out) infinite alternate; }
-}
-@keyframes still-float { from { translate: 0 -4px; rotate: -1deg; } to { translate: 0 6px; rotate: 1deg; } }
-/* files in: the head folds to its name and badges, so the work sits high (as on iLovePDF) */
-.tp-main:has(.tp-work [data-view]:not([data-view="select"])) .tp-head { padding-block: clamp(14px, 2vw, 20px); }
-.tp-main:has(.tp-work [data-view]:not([data-view="select"])) :is(.tp-lede, .tp-head-still) { display: none; }
-:root[data-app] .tp-head { padding: 0; border: 0; background: none; border-radius: 0; }
+.tp-head-still { display: grid; width: clamp(64px, 7vw, 84px); height: clamp(64px, 7vw, 84px); align-self: start; margin-top: 4px; rotate: -3deg; }
+.tp-glyph { width: 100%; height: 100%; }
+.tp-title .doo-under { margin-top: 0.06em; }
+/* files in: the head folds to a line (icon, name, badges), so the work sits high (as on iLovePDF) */
+.tp-main:has(.tp-work [data-view]:not([data-view="select"])) .tp-head { padding-block: 0 12px; }
+.tp-main:has(.tp-work [data-view]:not([data-view="select"])) .tp-head-still { width: 44px; height: 44px; margin-top: 0; align-self: center; }
+.tp-main:has(.tp-work [data-view]:not([data-view="select"])) :is(.tp-lede, .tp-crumbs, .tp-title .doo-under) { display: none; }
+.tp-main:has(.tp-work [data-view]:not([data-view="select"])) .tp-title { margin-top: 0; font-size: clamp(1.5rem, 2.6vw, 2rem); }
+:root[data-app] .tp-head { padding: 0; }
 :root[data-app] .tp-head-still { display: none; }
 .tp-crumbs { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; font-weight: 550; color: var(--ink-2); }
 .tp-crumbs a { color: inherit; text-decoration: none; }
 .tp-crumbs a:hover { color: var(--ink); }
 .tp-title {
-  margin: 10px 0 0; font-family: var(--display-family); font-size: clamp(2.1rem, 4.4vw, 3.4rem);
+  margin: 6px 0 0; font-family: var(--display-family); font-size: clamp(2.1rem, 4.4vw, 3.4rem);
   font-weight: 800; line-height: 1; letter-spacing: -0.045em; text-wrap: balance;
 }
 .tp-lede { margin: 10px 0 0; font-size: 17px; line-height: 1.5; color: var(--ink-2); max-width: 40rem; text-wrap: pretty; }
@@ -150,11 +128,7 @@
 .tp .family-head { display: grid; gap: 4px; }
 .tp .family-title { margin: 0; font-family: var(--display-family); font-size: clamp(1.35rem, 2.4vw, 1.6rem); font-weight: 700; letter-spacing: -0.03em; }
 .tp .family-blurb { margin: 0; color: var(--muted); }
-.tp-family-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 28px; }
-.tp-family-link { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
-.tp-family-name { display: block; font-size: 14.5px; font-weight: 600; color: var(--ink); }
-.tp-family-desc { display: block; margin-top: 2px; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
-.tp-family-link:hover .tp-family-name { text-decoration: underline; text-underline-offset: 3px; }
+
 .tp .home-link { margin-top: 4px; }
 
 /* ---------- Pages about the site: a document beside its index ---------- */
@@ -214,10 +188,6 @@
 .doc-tool-desc { margin: 2px 0 0; color: var(--muted); font-size: 14.5px; }
 .doc-tool-body { margin: 10px 0 0; max-width: 64ch; color: var(--ink-2); line-height: 1.65; text-wrap: pretty; }
 
-/* ---------- Kit family page head ---------- */
-
-.kit-family-head { display: block; }
-
 /* ---------- entrance: the first screen settles once ---------- */
 
 @media (prefers-reduced-motion: no-preference) {
@@ -231,17 +201,10 @@
   .desk-picks { animation-delay: 220ms; }
 }
 @keyframes desk-in { from { opacity: 0; translate: 0 14px; } }
-
-/* ---------- Tablet and phone ---------- */
-
-@media (max-width: 1020px) {
-
-}
 @media (max-width: 760px) {
   .tp .tp-about { grid-template-columns: minmax(0, 1fr); }
   .tp-main { padding-top: 16px; }
-  .tp-head { grid-template-columns: minmax(0, 1fr) 92px; align-items: start; border-radius: 22px; }
-  .tp-head-still { width: 92px; }
+  .tp-head-still { width: 56px; height: 56px; }
   .doc-feats, .doc-guide-list { grid-template-columns: minmax(0, 1fr); }
 }
 .doc-body > .tp-faqs:first-child { border-top: 0; margin-top: -18px; }

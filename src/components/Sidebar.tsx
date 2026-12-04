@@ -1,8 +1,8 @@
 "use client";
 
 // The site's left rail on wide screens (from 1100 px): the logo, search,
-// the main places, every family with its colour and count, and the quiet
-// links at the bottom. Narrower screens keep the top bar and its menu. Gone
+// the main places, every family with its hand-drawn icon and count, a note
+// that it all runs on this device, and the quiet links at the bottom. Narrower screens keep the top bar and its menu. Gone
 // in the installed app, which has its own navigation (AppShell).
 
 import Link from "next/link";
@@ -14,6 +14,8 @@ import { openCommandBar } from "./CommandBar";
 import { goHome } from "@/lib/home";
 import { TOOLS } from "@/lib/tools";
 import { BRAND } from "@/lib/brand";
+import { Glyph } from "./Glyph";
+import { Padlock } from "./Doodles";
 
 export type SideFamily = { id: string; slug: string; name: string; n: number; colour: string };
 
@@ -50,14 +52,14 @@ export function Sidebar({ families, contact }: { families: SideFamily[]; contact
           ))}
         </ul>
         <p className="side-label">{t("nav.allTools")}</p>
-        <ul>
+        <ul className="side-fams">
           {families.map((f) => {
             const to = f.id === "pdf" ? `${home}#family-pdf` : `/en/${f.slug}`;
             const on = f.id === "pdf" ? pdfPage : path === `/en/${f.slug}`;
             return (
               <li key={f.id}>
                 <Link href={to} className="side-link" aria-current={on ? "page" : undefined} style={{ "--fam": f.colour } as React.CSSProperties}>
-                  <span className="side-dot" aria-hidden />
+                  <Glyph of={{ family: f.id }} size={0} />
                   <span className="flex-1 truncate" lang="en">{f.id === "pdf" ? "PDF" : f.name}</span>
                   <span className="side-n">{f.n}</span>
                 </Link>
@@ -66,6 +68,11 @@ export function Sidebar({ families, contact }: { families: SideFamily[]; contact
           })}
         </ul>
       </nav>
+      <Link href={href("/security")} className="side-note" data-gl-host>
+        <Padlock />
+        <span className="hand">{t("home.noteYours")}</span>
+        <p>{t("home.privateBadge")} · {t("home.promiseCheck")}</p>
+      </Link>
       <ul className="side-foot">
         <li><Link href={href("/security")} className="side-link"><ShieldCheck size={16} strokeWidth={1.9} aria-hidden /> {t("foot.security")}</Link></li>
         {contact && (

@@ -58,7 +58,7 @@
   border-radius: 0;
   padding-inline: 16px 10px;
 }
-:root[data-app] header[data-site-header] .header-scroll { display: none; }
+
 :root[data-app][data-form="phone"] header[data-site-header] > div { height: 46px; }
 /* Bars that stick under the header stick under the app's shorter one. */
 :root[data-app] [data-sticky-bar] { top: calc(52px + env(safe-area-inset-top)); }
@@ -343,7 +343,7 @@
 :root[data-os="android"][data-app] .btn { min-height: 48px; }
 
 /* The app opens already there: the website's entrance animations don't run. */
-:root[data-app] :is(.words > span, .stagger > *, .fade-up, .page-in, .unfold, .hero-copy > *, .desk-drop, .desk-picks, .tp-main > header > *, .tp-work) { animation: none; }
+:root[data-app] :is(.words > span, .stagger > *, .page-in, .unfold, .hero-copy > *, .desk-drop, .desk-picks, .tp-main > header > *, .tp-work) { animation: none; }
 
 /* ---------- Moving between pages ---------- */
 ::view-transition { pointer-events: none; }
@@ -364,8 +364,6 @@
 @keyframes app-page-out { to { opacity: 0; scale: 0.985; } }
 @keyframes app-page-in { from { opacity: 0; translate: 0 10px; } }
 @keyframes app-page-push { from { opacity: 0; translate: 28px 0; } }
-@keyframes app-rise { from { translate: 0 100%; } }
-@keyframes app-slide-in { from { translate: -100% 0; opacity: 0; } }
 [dir="rtl"] .app-side { animation-name: app-slide-in-rtl; }
 @keyframes app-slide-in-rtl { from { translate: 100% 0; opacity: 0; } }
 @keyframes app-fade { from { opacity: 0; } }
@@ -691,7 +689,6 @@ html[data-viewer] body { overflow: hidden; }
   transition: background-color 160ms, color 160ms; position: relative;
 }
 .install-pill:hover { background: var(--surface-2); color: var(--ink); }
-@keyframes install-shine { 0%, 70% { translate: -120% 0; } 100% { translate: 120% 0; } }
 @media (max-width: 420px) { .install-pill { padding: 0 11px; } .install-pill span { display: none; } }
 html[data-app] .install-pill { display: none; }
 .install-banner:not(.aurora) {

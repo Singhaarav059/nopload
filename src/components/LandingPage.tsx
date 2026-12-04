@@ -9,6 +9,9 @@ import type { Locale } from "@/lib/i18n/locales";
 import { BRAND } from "@/lib/brand";
 import { LANDINGS, type Landing } from "@/lib/landings";
 import { toolById } from "@/lib/tools";
+import { CATEGORY_COLOUR } from "@/lib/palette";
+import { Glyph } from "./Glyph";
+import { Underline } from "./Doodles";
 import { pageUrl, toolJsonLd } from "@/lib/seo";
 
 // One of the intent texts (intent.{part}), with its placeholders filled.
@@ -25,16 +28,17 @@ export function LandingPage({ intent, t, lang }: { intent: Landing; t: Dict; lan
   const content = { name, description: x("meta"), howTo: format(t["tp.howTo"], { name }), steps, faq };
   const others = LANDINGS.filter((i) => i.slug !== intent.slug);
   return (
-    <div className="tp tp-solo">
+    <div className="tp tp-solo" style={{ "--fam": CATEGORY_COLOUR[tool.category] } as React.CSSProperties}>
       <div className="tp-main">
         <header data-app-toolhead className="tp-head">
+          <span data-web-only className="tp-head-still"><Glyph of={{ id: tool.id, category: tool.category }} size={0} live className="tp-glyph" /></span>
           <div className="tp-head-copy">
             <nav data-web-only aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
               <Link href={`/${lang}`}>{t["nav.allTools"]}</Link>
               <span aria-hidden>/</span>
               <Link href={pageUrl(lang, `/${tool.slug}`)}>{t[`tool.${tool.id}.name` as DictKey]}</Link>
             </nav>
-            <h1 className="tp-title">{name}</h1>
+            <h1 className="tp-title">{name}<Underline className="tp-underline" /></h1>
             <p data-web-only className="tp-lede">{x("desc")}</p>
             <div data-web-only className="tp-badges">
               <p className="tp-badge"><ShieldCheck size={15} strokeWidth={2} aria-hidden /> {t["home.privateBadge"]}</p>

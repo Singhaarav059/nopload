@@ -8,7 +8,7 @@ import type { FamilyId, KitTool, Opt, Out, OutFile, Vals } from "@/lib/kit/types
 import { bytes, runKitTool, shownOpts, typedRange } from "@/lib/kit/types";
 export { typedRange };
 import { rememberRecent } from "./KitSearch";
-import { ToolObject } from "@/components/three/ToolObject";
+import { Glyph } from "@/components/Glyph";
 import { ResultGallery } from "@/components/ResultGallery";
 import { accepts, clearHandoff, peekHandoff } from "./handoff";
 import { Tray, trayId, type FileState } from "./Tray";
@@ -250,7 +250,7 @@ function Generic({ tool }: { tool: KitTool }) {
         {fileInput && <Tray tool={tool} files={files} setFiles={setFiles} status={status} onRetry={tool.input === "files" ? retry : undefined} />}
         {fileInput && tool.box && files[0] && (!tool.box.when || tool.box.when.is.includes(o[tool.box.when.key])) && <CropBox key={trayId(files[0])} file={files[0]} spec={tool.box} o={o} setO={setO} many={files.length > 1} />}
         {fileInput && tool.wave && files[0] && <WaveSelect key={trayId(files[0])} file={files[0]} spec={tool.wave} o={o} setO={setO} opts={tool.opts ?? []} many={files.length > 1} />}
-        {busy && progress > 0 && progress < 1 && <Working family={tool.family} />}
+        {busy && progress > 0 && progress < 1 && <Working name={tool.name} slug={tool.slug} family={tool.family} />}
         {busy && progress > 0 && progress < 1 && (
           <div className="grid gap-1.5" data-kit-progress>
             <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-brand transition-[width]" style={{ width: `${progress * 100}%` }} /></div>
@@ -728,15 +728,15 @@ function FilesOut({ files, zip, note, tool }: { files: OutFile[]; zip?: string; 
 
 export { save, CopyBtn, DlBtn };
 
-// A long job's own object at work: only while a job that reports progress is
-// still running after 400 ms, so quick and live runs never flash it.
-function Working({ family }: { family: FamilyId }) {
+// A long job's icon at work: only while a job that reports progress is still
+// running after 400 ms, so quick and live runs never flash it.
+function Working({ name, slug, family }: { name: string; slug: string; family: FamilyId }) {
   const [show, setShow] = useState(false);
   useEffect(() => {
     const id = setTimeout(() => setShow(true), 400);
     return () => clearTimeout(id);
   }, []);
-  return show ? <ToolObject tool={`kit-${family}`} mode="play" duration={2.4} className="ws-object ws-object-kit" /> : null;
+  return show ? <Glyph of={{ name, slug, family }} size={84} live className="gl-work ws-object-kit" /> : null;
 }
 
 // A password typed into a tool: hidden by default, shown on request, kept out

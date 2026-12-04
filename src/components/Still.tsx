@@ -1,8 +1,10 @@
-import { stillSrc } from "@/lib/palette";
+import { Glyph } from "./Glyph";
+import { TOOLS } from "@/lib/tools";
 
-// A tool's mark, as a picture: decoration beside its name, so it is a
-// background, not an image (no alt text to read, and the page's own pictures
-// stay the only images in it).
-export function Still({ id, big = false, className = "" }: { id: string; big?: boolean; className?: string }) {
-  return <span aria-hidden className={`still ${className}`} style={{ backgroundImage: `url(${stillSrc(id, big)})` }} />;
+// A tool's or family's mark beside its name: its hand-drawn icon (Glyph.tsx).
+// `id` is a main tool's id, or "kit-" + a family. Decoration only.
+export function Still({ id, className = "" }: { id: string; big?: boolean; className?: string }) {
+  if (id.startsWith("kit-")) return <Glyph of={{ family: id.slice(4) }} size={0} className={`still ${className}`} />;
+  const tool = TOOLS.find((x) => x.id === id);
+  return <Glyph of={{ id, category: tool?.category }} size={0} className={`still ${className}`} />;
 }

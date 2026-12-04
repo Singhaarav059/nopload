@@ -5,6 +5,9 @@ import { ArrowDown, Download, FolderOpen, Link2, Loader2, Play, Plus, Save, Tras
 import Link from "next/link";
 import { useI18n } from "./I18n";
 import { ToolIcon } from "./ToolIcon";
+import { Underline } from "./Doodles";
+import { Glyph } from "./Glyph";
+import { BRAND as BRAND_COLOUR } from "@/lib/palette";
 import { Options } from "./workspace/Options";
 import { Dropzone, useFileIntake } from "./workspace/Dropzone";
 import { Results } from "./workspace/Results";
@@ -260,11 +263,14 @@ export function Workflows() {
     <div className="tp tp-solo tp-wide pb-16">
       <div className="tp-main">
       <header className="tp-head">
-        <nav data-web-only aria-label={t("nav.breadcrumb")} className="tp-crumbs">
-          <Link href={href("/")}>{t("nav.allTools")}</Link>
-        </nav>
-        <h1 className="tp-title">{t("wf.title")}</h1>
-        <p className="tp-lede">{t("wf.subtitle")}</p>
+        <span data-web-only className="tp-head-still"><Glyph of={{ icon: { s: "pages", m: "gear" }, colour: BRAND_COLOUR, seed: "workflows" }} size={0} live className="tp-glyph" /></span>
+        <div className="tp-head-copy">
+          <nav data-web-only aria-label={t("nav.breadcrumb")} className="tp-crumbs">
+            <Link href={href("/")}>{t("nav.allTools")}</Link>
+          </nav>
+          <h1 className="tp-title">{t("wf.title")}<Underline className="tp-underline" /></h1>
+          <p className="tp-lede">{t("wf.subtitle")}</p>
+        </div>
       </header>
 
       <div className="mt-7 grid gap-5 lg:grid-cols-[1fr_320px]">

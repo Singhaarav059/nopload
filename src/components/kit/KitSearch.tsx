@@ -7,6 +7,7 @@ import { FAMILY_TINT, type Family, type FamilyId } from "@/lib/kit/types";
 import type { KitMeta } from "@/lib/kit";
 import { kitMatcher } from "@/lib/kit/search";
 import { FamilyChip } from "./FamilyChip";
+import { Glyph } from "@/components/Glyph";
 import { DropAnything } from "./DropAnything";
 
 const FAV_KEY = "kit-favorites";
@@ -89,7 +90,7 @@ export function KitSearch({ tools, families, compact }: { tools: KitMeta[]; fami
                 <span className="pill tabular">{list.length}</span>
               </header>
             )}
-            <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <ul className="cards">
               {(needle || compact || fam !== "all" ? list : list.slice(0, 12)).map((t) => <Row key={t.slug} t={t} fav={favs.includes(t.slug)} onFav={toggleFav} />)}
             </ul>
             {!needle && !compact && fam === "all" && list.length > 12 && (
@@ -106,7 +107,7 @@ function Shelf({ title, list, favs, onFav }: { title: string; list: KitMeta[]; f
   return (
     <section>
       <h3 className="eyebrow mb-3">{title}</h3>
-      <ul className="grid gap-2 sm:grid-cols-2">{list.map((t) => <Row key={t.slug} t={t} fav={favs.includes(t.slug)} onFav={onFav} />)}</ul>
+      <ul className="cards cards-2">{list.map((t) => <Row key={t.slug} t={t} fav={favs.includes(t.slug)} onFav={onFav} />)}</ul>
     </section>
   );
 }
@@ -114,11 +115,11 @@ function Shelf({ title, list, favs, onFav }: { title: string; list: KitMeta[]; f
 function Row({ t, fav, onFav }: { t: KitMeta; fav: boolean; onFav: (s: string) => void }) {
   return (
     <li data-cat={FAMILY_TINT[t.family]} className="group relative">
-      <Link href={`/en/${t.slug}`} data-kit={t.slug} className="flex h-full items-start gap-3 rounded-[18px] border border-line bg-surface p-3.5 pe-10 transition-[border-color,box-shadow,translate] duration-500 ease-(--ease-out) hover:-translate-y-0.5 hover:border-(--tint-ink)/30 hover:shadow-lift">
-        <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-(--tint-ink)" />
-        <span className="min-w-0">
-          <span className="block text-[14.5px] font-semibold tracking-[-0.01em]">{t.name}</span>
-          <span className="mt-0.5 block text-pretty text-[13px] leading-snug text-muted">{t.desc}</span>
+      <Link href={`/en/${t.slug}`} data-kit={t.slug} className="tcard tcard-pin">
+        <Glyph of={{ name: t.name, family: t.family, slug: t.slug }} size={0} className="card-still" />
+        <span className="card-copy">
+          <span className="card-name">{t.name}</span>
+          <span className="card-desc">{t.desc}</span>
         </span>
       </Link>
       <button type="button" aria-pressed={fav} aria-label={fav ? `Unpin ${t.name}` : `Pin ${t.name}`} onClick={() => onFav(t.slug)} className="icon-btn absolute end-1.5 top-1.5 h-8 w-8 text-muted opacity-60 hover:opacity-100 aria-pressed:text-amber-500 aria-pressed:opacity-100">

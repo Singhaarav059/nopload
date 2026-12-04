@@ -244,7 +244,7 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/vendor/") && url.pathname.includes("/models/")) return;
 
   // The 3D object stills (public/objects) carry a version in their query (src/lib/palette.ts).
-  const assets = isBuildFile(url.pathname) || url.pathname.startsWith("/vendor/") || url.pathname.startsWith("/objects/") || url.pathname.endsWith(".svg");
+  const assets = isBuildFile(url.pathname) || url.pathname.startsWith("/vendor/") || url.pathname.endsWith(".svg");
   if (assets) {
     event.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {

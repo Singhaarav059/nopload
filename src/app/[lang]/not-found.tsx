@@ -2,15 +2,26 @@
 
 import Link from "next/link";
 import { useI18n } from "@/components/I18n";
+import { Glyph } from "@/components/Glyph";
+import { Arrow, Burst, Underline } from "@/components/Doodles";
+import { BRAND } from "@/lib/palette";
 
+// A missing page: a lost page drawn by hand, a pen arrow to the way home.
 export default function NotFound() {
   const { t, href } = useI18n();
   return (
-    <div className="mx-auto max-w-[520px] px-4 py-24 text-center">
-      <p className="rise text-[8rem] font-semibold leading-none tracking-[-0.06em] text-accent tabular">404</p>
-      <h1 className="display mt-2 text-[3rem] sm:text-[4.5rem]">{t("nf.title")}</h1>
-      <p className="mt-4 text-muted">{t("nf.body")}</p>
-      <Link href={href("/")} className="btn btn-primary mt-8">{t("nf.home")}</Link>
+    <div className="nf">
+      <div className="nf-art">
+        <Glyph of={{ icon: { s: "page", m: "search" }, colour: BRAND, seed: "404" }} size={0} live className="nf-glyph" />
+        <Burst className="nf-burst" />
+      </div>
+      <p className="hand nf-code">404</p>
+      <h1 className="nf-title">{t("nf.title")}<Underline /></h1>
+      <p className="nf-body">{t("nf.body")}</p>
+      <div className="nf-go">
+        <Arrow className="nf-arrow" />
+        <Link href={href("/")} className="btn btn-primary btn-lg">{t("nf.home")}</Link>
+      </div>
     </div>
   );
 }

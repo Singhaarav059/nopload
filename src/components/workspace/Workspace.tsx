@@ -11,7 +11,6 @@ import { FileBoard, type Item } from "./FileBoard";
 import { Options } from "./Options";
 import { StepTrail } from "./StepTrail";
 import { Processing } from "./Processing";
-import { prepareObject } from "../three/ToolObject";
 import { LoadingOrb } from "../LoadingOrb";
 import { ToolFacts } from "./ToolFacts";
 import { useSplitHints } from "./splitHints";
@@ -225,8 +224,6 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       tool.mode === "scan" ? load.Scanner() : null,
       tool.id === "htmlToPdf" ? load.PasteHtml() : null,
       STAMPS.includes(tool.id) ? load.StampPreview().then((m) => m.prepareStampPreview()) : null,
-      // The 3D object shown while it works: decoration, but offline it should look the same.
-      prepareObject(),
     ]);
     const code = () => Promise.all([engine(), views()]);
     const timer = setTimeout(() => void import("@/lib/offline").then((m) => m.warm(tool.id, code)).catch(() => {}), 1500);

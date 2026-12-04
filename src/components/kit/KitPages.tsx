@@ -9,8 +9,8 @@ import type { Dict } from "@/lib/i18n/dictionary";
 import type { Locale } from "@/lib/i18n/locales";
 import { kitGuide } from "@/lib/kit/guide";
 import { toolJsonLd } from "@/lib/seo";
-import { Still } from "@/components/Still";
-import { ToolObject } from "@/components/three/ToolObject";
+import { Glyph } from "@/components/Glyph";
+import { Underline } from "@/components/Doodles";
 import { FAMILY_COLOUR } from "@/lib/palette";
 
 export function FamilyIcon({ id, size = 40 }: { id: FamilyId; size?: number }) {
@@ -29,19 +29,19 @@ export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: L
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toolJsonLd({ lang, slug: tool.slug, home: t["nav.allTools"], content: { name: tool.name, description: tool.desc, howTo: guide.howTo, steps: guide.steps, faq: guide.faq } }) }} />
       <div className="tp-main">
         <header className="tp-head">
+          <span className="tp-head-still"><Glyph of={{ name: tool.name, family: tool.family, slug: tool.slug }} size={0} live className="tp-glyph" /></span>
           <div className="tp-head-copy">
           <nav aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
             <Link href={`/${lang}`}>{t["nav.allTools"]}</Link>
             <span aria-hidden>/</span>
             <Link href={kitHref(fam.slug)}>{fam.name}</Link>
           </nav>
-          <h1 className="tp-title">{tool.name}</h1>
+          <h1 className="tp-title">{tool.name}<Underline className="tp-underline" /></h1>
           <p className="tp-lede">{tool.desc}</p>
           <div className="tp-badges">
             <p className="tp-badge"><ShieldCheck size={15} strokeWidth={2} aria-hidden /> {t["home.privateBadge"]}</p>
           </div>
           </div>
-          <span className="tp-head-still" aria-hidden><ToolObject tool={`kit-${tool.family}`} duration={2.4} className="tp-head-mark" fallback={<Still id={`kit-${tool.family}`} big />} /></span>
         </header>
 
         <div className="tp-work">
@@ -86,7 +86,7 @@ export function KitToolPage({ tool, t, lang }: { tool: KitTool; t: Dict; lang: L
                 {related.map((r) => (
                   <li key={r.slug}>
                     <Link href={kitHref(r.slug)} className="tcard">
-                      <span className="card-still card-still-fam" aria-hidden><Still id={`kit-${r.family}`} /></span>
+                      <Glyph of={{ name: r.name, family: r.family, slug: r.slug }} size={0} className="card-still" />
                       <span className="card-copy">
                         <span className="card-name">{r.name}</span>
                         <span className="card-desc">{r.desc}</span>
@@ -110,12 +110,12 @@ export function FamilyPage({ fam, t, lang }: { fam: Family; t: Dict; lang: Local
     <div data-cat={FAMILY_TINT[fam.id]} className="tp tp-solo" style={{ "--fam": FAMILY_COLOUR[fam.id] } as React.CSSProperties}>
       <div className="tp-main">
         <header className="tp-head">
+          <span className="tp-head-still"><Glyph of={{ family: fam.id }} size={0} live className="tp-glyph" /></span>
           <div className="tp-head-copy">
           <nav aria-label={t["nav.breadcrumb"]} className="tp-crumbs"><Link href={`/${lang}`}>{t["nav.allTools"]}</Link></nav>
-          <h1 className="tp-title">{fam.name} tools</h1>
+          <h1 className="tp-title">{fam.name} tools<Underline className="tp-underline" /></h1>
           <p className="tp-lede">{fam.blurb} {tools.length} tools, all running in your browser.</p>
           </div>
-          <span className="tp-head-still" aria-hidden><ToolObject tool={`kit-${fam.id}`} duration={2.4} className="tp-head-mark" fallback={<Still id={`kit-${fam.id}`} big />} /></span>
         </header>
         <div className="tp-work">
           <KitSearch tools={tools.map(kitMeta)} families={[fam]} compact />

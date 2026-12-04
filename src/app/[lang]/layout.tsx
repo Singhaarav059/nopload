@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
+import { GlyphText } from "@/components/Glyph";
 import { notFound } from "next/navigation";
 import localFont from "next/font/local";
 import "../globals.css";
 import "../app.css";
 import "../tools.css";
 import "../studio.css";
+import "../sketch.css";
 import { I18nProvider } from "@/components/I18n";
 import { clientDict } from "@/lib/i18n/meta";
 import { Header } from "@/components/Header";
@@ -91,6 +93,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
         <script dangerouslySetInnerHTML={{ __html: EGRESS_SCRIPT }} />
       </head>
       <body className="flex min-h-dvh flex-col">
+        <GlyphText />
         {/* Soft light drifting behind the page (globals.css .ambient). */}
         <div aria-hidden className="ambient"><i /><i /></div>
         <I18nProvider locale={lang} dict={clientDict(dict)}>
