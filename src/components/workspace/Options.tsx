@@ -2,7 +2,7 @@
 
 import { colorKey } from "@/lib/colors";
 import { useId, useRef, useState, type ReactNode } from "react";
-import { Eye, EyeOff, FileType, ImagePlus, Sparkles, X } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, FileType, ImagePlus, Sparkles, X } from "lucide-react";
 import { passwordStrength, suggestPassword } from "@/lib/pdf/password";
 import { useI18n } from "../I18n";
 import { optionVisible, type OptionDef } from "@/lib/tools";
@@ -138,17 +138,21 @@ export function Options({
                 onChange={(e) => onChange(d.key, e.target.value)}
               />
             )}
-            {((d.type === "text" && !d.lines) || (d.type === "password" && !d.strength)) && (
+            {d.type === "text" && !d.lines && (
               <input
                 id={id}
-                type={d.type}
+                type="text"
                 className="field"
                 value={String(value ?? "")}
-                placeholder={d.type === "text" ? d.placeholder : undefined}
+                placeholder={d.placeholder}
                 aria-describedby={notes?.[d.key] ? `${id}-note` : undefined}
-                autoComplete={d.type === "password" ? "new-password" : "off"}
+                autoComplete="off"
                 onChange={(e) => onChange(d.key, e.target.value)}
               />
+            )}
+            {d.type === "password" && !d.strength && (
+              <SecretInput id={id} value={String(value ?? "")} describedBy={notes?.[d.key] ? `${id}-note` : undefined}
+                onChange={(v) => onChange(d.key, v)} />
             )}
             {d.type === "number" && (
               <NumberField id={id} value={Number(value)} min={d.min} max={d.max} step={d.step ?? 1}
@@ -272,39 +276,53 @@ function FileOption({ accept, label, icon, value, onChange }: { accept: string; 
   );
 }
 
+// Any password field: typed hidden, with an eye to show what was typed.
+function SecretInput({ id, value, onChange, describedBy, shown: forced }: { id: string; value: string; onChange: (v: string) => void; describedBy?: string; shown?: boolean }) {
+  const { t } = useI18n();
+  const [own, setShown] = useState(false);
+  const shown = own || !!forced;
+  return (
+    <div className="relative">
+      <input
+        id={id}
+        type={shown ? "text" : "password"}
+        className="field pe-11"
+        value={value}
+        autoComplete="new-password"
+        spellCheck={false}
+        aria-describedby={describedBy}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <button
+        type="button"
+        // The crossed-out eye already says it's shown: no filled "pressed" disc.
+        className="icon-btn absolute end-1 top-1/2 -translate-y-1/2 aria-pressed:bg-transparent aria-pressed:text-ink"
+        aria-label={shown ? t("pw.hide") : t("pw.show")}
+        aria-pressed={shown}
+        data-show-password
+        onClick={() => setShown(!shown)}
+      >
+        {shown ? <EyeOff size={16} /> : <Eye size={16} />}
+      </button>
+    </div>
+  );
+}
+
 // A new password: shown or hidden, rated as it's typed, or suggested (and
-// then shown, so it can be copied).
+// then shown, with a button to copy it).
 function PasswordOption({ id, value, onChange }: { id: string; value: string; onChange: (v: string, suggested: boolean) => void }) {
   const { t } = useI18n();
-  const [shown, setShown] = useState(false);
   const [suggested, setSuggested] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const level = passwordStrength(value);
   return (
     <div>
-      <div className="relative">
-        <input
-          id={id}
-          type={shown ? "text" : "password"}
-          className="field pe-11"
-          value={value}
-          autoComplete="new-password"
-          spellCheck={false}
-          aria-describedby={`${id}-strength`}
-          onChange={(e) => {
-            setSuggested(null);
-            onChange(e.target.value, false);
-          }}
-        />
-        <button
-          type="button"
-          className="icon-btn absolute end-1 top-1/2 -translate-y-1/2"
-          aria-label={shown ? t("pw.hide") : t("pw.show")}
-          aria-pressed={shown}
-          onClick={() => setShown((s) => !s)}
-        >
-          {shown ? <EyeOff size={16} /> : <Eye size={16} />}
-        </button>
-      </div>
+      <SecretInput id={id} value={value} describedBy={`${id}-strength`} shown={suggested !== null && suggested === value}
+        onChange={(v) => {
+          setSuggested(null);
+          setCopied(false);
+          onChange(v, false);
+        }} />
       <div id={`${id}-strength`} className="mt-2 flex h-4 items-center gap-2" aria-live="polite">
         <span className="flex w-24 shrink-0 gap-1" aria-hidden="true">
           {[1, 2, 3, 4].map((n) => (
@@ -313,18 +331,30 @@ function PasswordOption({ id, value, onChange }: { id: string; value: string; on
         </span>
         {value && <span className="text-[12px] text-muted">{t("pw.strength", { level: t(`pw.level.${level}`) })}</span>}
       </div>
-      <button
-        type="button"
-        className="btn btn-quiet btn-sm mt-2"
-        onClick={() => {
-          const pw = suggestPassword();
-          setSuggested(pw);
-          setShown(true);
-          onChange(pw, true);
-        }}
-      >
-        <Sparkles size={14} /> {t("pw.suggest")}
-      </button>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="btn btn-quiet btn-sm"
+          onClick={() => {
+            const pw = suggestPassword();
+            setSuggested(pw);
+            setCopied(false);
+            onChange(pw, true);
+          }}
+        >
+          <Sparkles size={14} /> {t("pw.suggest")}
+        </button>
+        {suggested && suggested === value && (
+          <button
+            type="button"
+            className="btn btn-quiet btn-sm"
+            data-copy-password={copied ? "done" : ""}
+            onClick={() => navigator.clipboard?.writeText(value).then(() => setCopied(true), () => {})}
+          >
+            {copied ? <Check size={14} /> : <Copy size={14} />} {t(copied ? "res.copied" : "res.copy")}
+          </button>
+        )}
+      </div>
       {suggested && suggested === value && <p className="mt-2 text-[13px] text-muted">{t("pw.suggested")}</p>}
     </div>
   );
