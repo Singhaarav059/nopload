@@ -147,7 +147,9 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
   const commit = (next: Deck) => { setDeckRaw(next); hist.push(next); persist(next, name); setOut(null); };
   const withSlide = (f: (s: Slide) => Slide, d: Deck = deck) => commit({ ...d, slides: d.slides.map((s, i) => (i === cur ? f(s) : s)) });
   const updEls = (f: (e: El) => El, ids = sel, d: Deck = deck) => withSlide((s) => ({ ...s, els: s.els.map((e) => (ids.includes(e.id) ? f(e) : e)) }), d);
-  const undo = (by: -1 | 1) => { finishEdit(); const d = hist.step(by); if (d) { setDeckRaw(d); persist(d, name); setSel([]); setCur((c) => Math.min(c, d.slides.length - 1)); } };
+  // Notes typed since the last step become a step of their own first (undo threw them away).
+  const keepNotes = () => { if (hist.stack[hist.i] !== deck) hist.push(deck); };
+  const undo = (by: -1 | 1) => { keepNotes(); finishEdit(); const d = hist.step(by); if (d) { setDeckRaw(d); persist(d, name); setSel([]); setCur((c) => Math.min(c, d.slides.length - 1)); } };
   const start = (d: Deck, nm: string) => { setDeckRaw(d); hist.reset(d); setName(nm); setCur(0); setSel([]); setEditing(null); persist(d, nm); setOut(null); setErr(""); };
 
   // The text being typed, read from the page (it's only put into the deck when typing ends).
@@ -408,7 +410,13 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
     if ((e.key === "Enter" || e.key === "F2") && one?.kind === "box") { e.preventDefault(); beginEdit(one.id); return; }
     if (e.key === "PageDown") { e.preventDefault(); goSlide(cur + 1); return; }
     if (e.key === "PageUp") { e.preventDefault(); goSlide(cur - 1); return; }
-    if (e.key === "Tab" && slide.els.length) { e.preventDefault(); const i = slide.els.findIndex((x) => x.id === sel[0]); setSel([slide.els[(i + (e.shiftKey ? -1 : 1) + slide.els.length) % slide.els.length].id]); return; }
+    // Tab steps through the slide's shapes; past the last one (or before the first, with Shift)
+    // it goes on to the rest of the page, as Tab should (it went round and round).
+    if (e.key === "Tab" && slide.els.length) {
+      const i = slide.els.findIndex((x) => x.id === sel[0]), j = i < 0 ? (e.shiftKey ? slide.els.length - 1 : 0) : i + (e.shiftKey ? -1 : 1);
+      if (j < 0 || j >= slide.els.length) { setSel([]); return; }
+      e.preventDefault(); setSel([slide.els[j].id]); return;
+    }
     const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     if (arrows[e.key]) {
       e.preventDefault();
@@ -663,7 +671,7 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
           </div>
           <textarea aria-label="Speaker notes" placeholder="Speaker notes" rows={2} className="field min-h-[56px] resize-y text-[14px]" value={slide.notes ?? ""}
             onChange={(e) => { const v = e.target.value; setDeckRaw((d) => { const n = { ...d, slides: d.slides.map((s, i) => (i === cur ? { ...s, notes: v } : s)) }; persist(n, name); return n; }); }}
-            onBlur={() => { if (hist.stack[hist.i] !== deck) { hist.push(deck); } }} />
+            onBlur={keepNotes} />
         </div>
       </div>
 

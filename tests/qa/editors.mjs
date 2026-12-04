@@ -307,6 +307,58 @@ line B</pre>
     return `5000, SUMPRODUCT 41,679,167,500, in ${ms} ms`;
   });
 
+  await t("slides editor: notes are kept on reopening, survive Undo of what came before, and odd characters don't break the file", async (page) => {
+    await page.goto(`${base}/en/slides-editor`, { waitUntil: "networkidle" });
+    await page.getByRole("application", { name: /^Slide \d+ of \d+$/ }).waitFor();
+    const count = () => page.getByRole("button", { name: /^Slide \d+$/ }).count();
+    const n0 = await count();
+    await page.getByRole("combobox", { name: "New slide" }).selectOption("content");
+    const notes = page.getByRole("textbox", { name: "Speaker notes" });
+    await notes.click();
+    await page.keyboard.type("Pause here");
+    await page.getByRole("button", { name: "Undo" }).click();
+    const afterUndo = { slides: await count(), notes: await notes.inputValue() };
+    must(afterUndo.slides === n0 + 1 && afterUndo.notes === "", `Undo with notes typed: ${afterUndo.slides} slides (was ${n0 + 1}), notes "${afterUndo.notes}"`);
+    await page.getByRole("button", { name: "Redo" }).click();
+    must(await notes.inputValue() === "Pause here", `Redo didn't bring the notes back: "${await notes.inputValue()}"`);
+    await notes.fill("Bell\u0007 and \u0001 marks\nsecond line");
+    await page.getByRole("textbox", { name: "Presentation name" }).fill("Notes");
+    await page.getByRole("combobox", { name: "Save as" }).selectOption("pptx");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    const dl = page.locator("section[aria-live]").last().getByRole("button", { name: /download/i }).first();
+    await dl.waitFor({ timeout: 90000 });
+    const [d] = await Promise.all([page.waitForEvent("download"), dl.click()]);
+    const buf = readFileSync(await d.path());
+    const z = await JSZip.loadAsync(buf);
+    const xml = (await Promise.all(Object.keys(z.files).filter((f) => /^ppt\/(slides|notesSlides)\/.*\.xml$/.test(f)).map((f) => z.file(f).async("string")))).join("");
+    must(!/[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(xml), "a control character went into the pptx (PowerPoint refuses such a file)");
+    await page.locator("input[aria-label='Open a presentation']").setInputFiles({ name: "Reopened.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: buf });
+    await page.waitForFunction(() => document.querySelector("input[aria-label='Presentation name']")?.value === "Reopened", null, { timeout: 15000 });
+    await page.getByRole("button", { name: `Slide ${n0 + 1}`, exact: true }).click();
+    const back = await notes.inputValue();
+    must(/Bell and  marks/.test(back) && /second line/.test(back), `notes after reopening: ${JSON.stringify(back)}`);
+    return JSON.stringify(back);
+  });
+
+  await t("slides editor and spreadsheet: Tab doesn't trap the keyboard", async (page) => {
+    await page.goto(`${base}/en/slides-editor`, { waitUntil: "networkidle" });
+    const st = page.getByRole("application", { name: /^Slide \d+ of \d+$/ });
+    await st.waitFor();
+    await st.focus();
+    let left = false;
+    for (let k = 0; k < 12 && !left; k++) { await page.keyboard.press("Tab"); left = !(await st.evaluate((e) => e.contains(document.activeElement))); }
+    must(left, "Tab went round the slide's shapes and never left");
+    const { click } = await sheetPage(page);
+    await click(1, 1);
+    const g = page.getByRole("application", { name: /Spreadsheet/ });
+    await page.keyboard.press("Tab");
+    must(await g.evaluate((e) => e.contains(document.activeElement)), "Tab alone left the grid (it moves to the next cell)");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Tab");
+    must(!(await g.evaluate((e) => e.contains(document.activeElement))), "Escape, then Tab, stayed in the grid");
+    return "slides: Tab leaves after the last shape; sheet: Escape, Tab leaves";
+  });
+
   await browser.close();
 }
 server?.kill?.();

@@ -224,9 +224,15 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   };
   const extendFrom = () => ({ c: sel.c2, r: sel.r2 });
 
+  // Tab moves to the next cell, as in Excel; Escape, then Tab, leaves the grid (Tab alone never
+  // could: there are 16,384 columns to the right).
+  const leaving = useRef(false);
   const onGridKey = (e: React.KeyboardEvent) => {
     if (edit) return;
     const mod = e.metaKey || e.ctrlKey, k = e.key;
+    const leave = leaving.current;
+    if (k !== "Shift") leaving.current = false;
+    if (k === "Tab" && leave) return;
     const arrows: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
     if (arrows[k]) {
       e.preventDefault();
@@ -256,7 +262,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
     if (k === "PageDown" || k === "PageUp") { e.preventDefault(); const n = Math.max(1, Math.floor(view.h / H) - 1); go(sel.c, sel.r + (k === "PageDown" ? n : -n)); return; }
     if (k === "Delete" || k === "Backspace") { e.preventDefault(); clear(); return; }
     if (k === "F2") { e.preventDefault(); begin(raw(sel.c, sel.r), false); return; }
-    if (k === "Escape") { setSel({ c: sel.c, r: sel.r, c2: sel.c, r2: sel.r }); return; }
+    if (k === "Escape") { setSel({ c: sel.c, r: sel.r, c2: sel.c, r2: sel.r }); leaving.current = true; return; }
     // Letters fall through to the input; its change starts the typing.
   };
 
@@ -683,6 +689,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
           onChange={(e) => setEdit({ c: edit?.c ?? sel.c, r: edit?.r ?? sel.r, text: e.target.value, typed: false })}
           onKeyDown={onEditKey} />
       </div>
+      <span id="sheet-keys" className="sr-only">Arrow keys and Tab move between cells; type to fill one. To leave the grid, press Escape, then Tab.</span>
       <div ref={grid} role="application" aria-roledescription="spreadsheet" aria-label={`Spreadsheet, ${sheet.name}`} className="sx-grid relative overflow-auto rounded-[12px] border border-line bg-white outline-none"
         onKeyDown={onGridKey} onMouseDown={(e) => { if (!(e.target as HTMLElement).closest("input")) e.preventDefault(); }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
         onDoubleClick={(e) => { const p = cellAt(e); if (p.x >= 0 && p.y >= 0) { setEditSi(si); setEdit({ c: p.c, r: p.r, text: raw(p.c, p.r), typed: false }); focusKeys(); } }}
@@ -713,7 +720,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
             {!edit && b.r2 < nRows && b.c2 < nCols && <span data-fill="1" className="sx-handle" title="Drag to fill" style={{ left: selBox.left + selBox.width - 4, top: selBox.top + selBox.height - 4 }} />}
             {(() => {
               const on = !!edit && editSi === si, c = on ? edit!.c : sel.c, r = on ? edit!.r : Math.min(sel.r, nRows - 1), t = on ? edit!.text : "";
-              return <input ref={input} aria-label={on ? `Edit ${addr(c, r)}` : `${addr(c, r)} ${shown(c, r).text}`.trim()} className={`sx-input ${on ? "" : "idle"}`} value={t} spellCheck={false} autoComplete="off" autoCapitalize="off"
+              return <input ref={input} aria-label={on ? `Edit ${addr(c, r)}` : `${addr(c, r)} ${shown(c, r).text}`.trim()} className={`sx-input ${on ? "" : "idle"}`} aria-describedby="sheet-keys" value={t} spellCheck={false} autoComplete="off" autoCapitalize="off"
                 style={{ left: xs[c], top: ys[r], minWidth: colW(c), height: rowH(r), width: on ? Math.max(colW(c), t.length * 8 + 16) : colW(c) }}
                 onChange={(e) => { if (edit) setEdit({ ...edit, text: e.target.value }); else { setEditSi(si); setEdit({ c: sel.c, r: sel.r, text: e.target.value, typed: true }); } }}
                 onKeyDown={onEditKey} onBlur={(e) => { if (edit && (!e.relatedTarget || !(e.relatedTarget as HTMLElement).closest?.("[aria-label='Formula bar'],.sx-sugg"))) finish(); }} />;
