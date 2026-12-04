@@ -301,3 +301,47 @@
   .tp .tp-about > div, .tp .tp-private { padding: 16px; border-radius: 18px; }
   .tp .tp-body { font-size: 14.5px; line-height: 1.55; }
 }
+
+/* Image Editor (components/kit/custom/ImageEditor.tsx): the frame and handles of the
+   selected layer, boxes round text found in the picture, the crop area, the typing box. */
+.ie-found, .ie-sel, .ie-crop, .ie-type, .ie-h { position: absolute; }
+.ie-found { border: 1.5px dashed var(--accent); border-radius: 3px; background: color-mix(in oklab, var(--accent) 10%, transparent); pointer-events: none; }
+.ie-sel { outline: 1.5px solid var(--accent); outline-offset: 1px; pointer-events: none; transform-origin: center; }
+.ie-h { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 4px; background: #fff; border: 1.5px solid var(--accent); pointer-events: auto; touch-action: none; }
+.ie-h::before { content: ""; position: absolute; inset: -8px; }
+.ie-sel .ie-h { position: absolute; }
+.ie-nw { left: 0; top: 0; cursor: nwse-resize; } .ie-n { left: 50%; top: 0; cursor: ns-resize; } .ie-ne { left: 100%; top: 0; cursor: nesw-resize; }
+.ie-e { left: 100%; top: 50%; cursor: ew-resize; } .ie-se { left: 100%; top: 100%; cursor: nwse-resize; } .ie-s { left: 50%; top: 100%; cursor: ns-resize; }
+.ie-sw { left: 0; top: 100%; cursor: nesw-resize; } .ie-w { left: 0; top: 50%; cursor: ew-resize; }
+.ie-rot { left: 50%; top: -28px; border-radius: 50%; cursor: grab; }
+.ie-crop { outline: 1.5px dashed #fff; box-shadow: 0 0 0 9999px rgb(0 0 0 / .5); pointer-events: none; }
+.ie-dim { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.ie-type { margin: 0; padding: 0; border: 0; outline: 1.5px dashed var(--accent); outline-offset: 2px; resize: none; overflow: hidden; transform-origin: center; z-index: 1; }
+button.ie-swatch { position: static; width: 26px; height: 26px; margin: 0; border-radius: 8px; border: 1px solid var(--line); cursor: pointer; }
+button.ie-swatch.ie-on { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.ie-none { background: linear-gradient(to top right, transparent 46%, #e11d48 46% 54%, transparent 54%), var(--surface); }
+
+/* Document Editor (components/kit/custom/DocEditor.tsx): a white page on a grey desk, laid
+   out like Word's defaults whatever the site's theme; dashed lines where pages would end. */
+.doc-desk { background: color-mix(in oklab, var(--line) 55%, var(--bg)); max-height: 78vh; }
+.doc-page { box-sizing: border-box; background: #fff repeating-linear-gradient(to bottom, transparent 0 calc(var(--page-h) - 1px), #c9ccd1 calc(var(--page-h) - 1px) var(--page-h)); color: #111;
+  font: 11pt/1.15 Calibri, Carlito, Arial, sans-serif; box-shadow: 0 1px 3px rgb(0 0 0 / .25), 0 8px 24px rgb(0 0 0 / .12); outline: none; overflow-wrap: break-word; caret-color: #111; color-scheme: light; }
+.doc-page[data-reflow] { background: #fff; border-radius: 10px; }
+.doc-page p, .doc-page > div { margin: 0 0 8pt; } /* Enter after a heading makes a <div> in Chrome: a paragraph all the same */
+.doc-page h1 { font-size: 16pt; font-weight: 700; margin: 12pt 0 6pt; color: #1f3864; }
+.doc-page h1.title { font-size: 26pt; font-weight: 400; color: #111; margin: 0 0 10pt; letter-spacing: -0.01em; }
+.doc-page h2 { font-size: 13pt; font-weight: 700; margin: 10pt 0 4pt; color: #2f5496; }
+.doc-page h3 { font-size: 12pt; font-weight: 700; margin: 8pt 0 4pt; color: #1f3864; }
+.doc-page blockquote { margin: 0 0 8pt; padding-left: 12pt; border-left: 3px solid #c9ccd1; color: #444; font-style: italic; }
+.doc-page pre { margin: 0 0 8pt; padding: 6pt 8pt; background: #f4f5f7; font: 10pt/1.4 "Courier New", Cousine, monospace; white-space: pre-wrap; }
+.doc-page ul, .doc-page ol { margin: 0 0 8pt; padding-left: 24pt; }
+.doc-page ul { list-style: disc; } .doc-page ol { list-style: decimal; } .doc-page ul ul { list-style: circle; } .doc-page ol ol { list-style: lower-alpha; } .doc-page ol ol ol { list-style: lower-roman; }
+.doc-page li { margin: 0 0 2pt; }
+.doc-page table { border-collapse: collapse; width: 100%; margin: 0 0 8pt; }
+.doc-page td, .doc-page th { border: 1px solid #9aa0a6; padding: 3pt 6pt; vertical-align: top; min-width: 2em; }
+.doc-page th { background: #f1f3f4; font-weight: 700; text-align: left; }
+.doc-page img { max-width: 100%; height: auto; }
+.doc-page a { color: #0563c1; text-decoration: underline; }
+.doc-page hr { border: 0; border-top: 1px solid #9aa0a6; margin: 8pt 0; }
+.doc-page hr.page-break { border-top: 1.5px dashed #2f5496; margin: 12pt 0; position: relative; overflow: visible; }
+.doc-page hr.page-break::after { content: "Page break"; position: absolute; left: 50%; top: -0.75em; transform: translateX(-50%); background: #fff; color: #2f5496; font: 600 9px/1.5 system-ui, sans-serif; padding: 0 6px; }

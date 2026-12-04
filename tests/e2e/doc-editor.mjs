@@ -1,0 +1,121 @@
+// The Document Editor (components/kit/custom/DocEditor.tsx, lib/kit/lib/docs.ts):
+// typed text with a title, bold, a bulleted list and a table saves as a Word file that
+// keeps all of them, and as a one-page PDF; the draft survives a reload; bullets and
+// numbering switch on and off in place, and undo and redo step through every change;
+// on a phone the page reflows to the screen instead of scrolling sideways.
+//
+//   node tests/e2e/doc-editor.mjs chromium
+import JSZip from "jszip";
+import { PDFDocument } from "pdf-lib";
+import { open, suite } from "./kit.mjs";
+
+async function write(page) {
+  await open(page, "/en/document-editor");
+  const doc = page.getByRole("textbox", { name: "Document text" });
+  await doc.waitFor();
+  await doc.click();
+  await page.keyboard.press("ControlOrMeta+a"); await page.keyboard.press("Delete");
+  await page.keyboard.type("Quarterly report");
+  await page.getByRole("combobox", { name: "Style" }).selectOption("title");
+  await page.keyboard.press("End"); await page.keyboard.press("Enter");
+  await page.getByRole("combobox", { name: "Style" }).selectOption("p");
+  await page.keyboard.type("Sales grew by ");
+  await page.keyboard.press("ControlOrMeta+b"); await page.keyboard.type("24 percent"); await page.keyboard.press("ControlOrMeta+b");
+  await page.keyboard.type(" this quarter.");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Bullets" }).click();
+  await page.keyboard.type("North region"); await page.keyboard.press("Enter");
+  await page.keyboard.type("South region"); await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Table" }).click();
+  await page.getByRole("button", { name: "3 × 3" }).click();
+  await page.keyboard.type("Region"); await page.keyboard.press("Tab"); await page.keyboard.type("Q3"); await page.keyboard.press("Tab"); await page.keyboard.type("Q4");
+  return doc;
+}
+
+async function save(page, fmt) {
+  await page.getByRole("combobox", { name: "Save as" }).selectOption(fmt);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const dl = page.locator("section[aria-live]").last().getByRole("button", { name: /download/i }).first();
+  await dl.waitFor({ timeout: 90000 });
+  const [d] = await Promise.all([page.waitForEvent("download"), dl.click()]);
+  const chunks = [];
+  for await (const c of await d.createReadStream()) chunks.push(c);
+  return Buffer.concat(chunks);
+}
+
+await suite(async ({ browser, test }) => {
+  await test("a written document saves as Word with its title, bold, list and table, and as PDF", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+    const page = await ctx.newPage();
+    try {
+      const doc = await write(page);
+      const html = await doc.innerHTML();
+      if (!/<li>North region<\/li>/.test(html) || !/<table/.test(html) || !/<(b|strong)>24 percent/.test(html)) throw new Error(`page ${html.slice(0, 300)}`);
+      const xml = await (await JSZip.loadAsync(await save(page, "docx"))).file("word/document.xml").async("string");
+      const paras = xml.match(/<w:p[ >][\s\S]*?<\/w:p>/g) ?? [];
+      const text = (p) => (p.match(/<w:t[^>]*>([^<]*)/g) ?? []).map((t) => t.replace(/<[^>]+>/, "")).join("");
+      const title = paras.find((p) => text(p) === "Quarterly report");
+      if (!title || !/w:pStyle w:val="Title"/.test(title)) throw new Error(`no Title paragraph: ${html.slice(0, 160)} :: ${paras.slice(0, 2).join("").slice(0, 400)}`);
+      if (!/<w:b\/>[\s\S]*?24 percent/.test(paras.find((p) => text(p).includes("24 percent")) ?? "")) throw new Error("bold lost");
+      const listed = paras.filter((p) => /<w:numPr>/.test(p)).map(text);
+      if (listed.join("|") !== "North region|South region") throw new Error(`list ${listed}`);
+      if ((xml.match(/<w:tbl>/g) ?? []).length !== 1 || !/Region[\s\S]*Q3[\s\S]*Q4/.test(xml)) throw new Error("table lost");
+      const pdf = await PDFDocument.load(await save(page, "pdf"));
+      if (pdf.getPageCount() !== 1) throw new Error(`${pdf.getPageCount()} PDF pages`);
+      // The draft stays in this browser.
+      await page.reload();
+      // The draft is put back after the page mounts.
+      await page.waitForFunction(() => document.querySelector("[aria-label='Document text']")?.textContent?.includes("South region"), null, { timeout: 10000 }).catch(async () => { throw new Error(`draft lost on reload: ${(await page.locator("[aria-label='Document text']").innerHTML()).slice(0, 100)} | ${await page.evaluate(() => (localStorage.getItem("allkit:doc") ?? "none").slice(0, 300))}`); });
+      return `docx: title, bold, ${listed.length} list items, 1 table; PDF 1 page; draft kept`;
+    } finally { await ctx.close(); }
+  });
+
+  await test("bullets and numbering switch in place; undo and redo step through each change", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    try {
+      await open(page, "/en/document-editor");
+      const doc = page.getByRole("textbox", { name: "Document text" });
+      await doc.waitFor();
+      await doc.click();
+      const html = async () => (await doc.innerHTML()).replace(/ style="[^"]*"/g, "");
+      const expect = async (want, step) => { const h = await html(); if (h !== want) throw new Error(`${step}: ${h}`); };
+      await page.keyboard.type("First"); await page.keyboard.press("Enter"); await page.keyboard.type("Second");
+      await page.getByRole("button", { name: "Bullets" }).click();
+      await page.keyboard.type("X");
+      await expect("<p>First</p><ul><li>SecondX</li></ul>", "bullets keep the cursor at the end");
+      await page.keyboard.press("Enter"); await page.keyboard.type("Third");
+      await page.getByRole("button", { name: "Numbering" }).click();
+      await expect("<p>First</p><ol><li>SecondX</li><li>Third</li></ol>", "numbering switches the whole list");
+      await page.getByRole("button", { name: "Numbering" }).click();
+      await expect("<p>First</p><ol><li>SecondX</li></ol><p>Third</p>", "numbering off for one item");
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect("<p>First</p><ol><li>SecondX</li><li>Third</li></ol>", "undo");
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect("<p>First</p><ul><li>SecondX</li><li>Third</li></ul>", "undo twice");
+      await page.keyboard.press("ControlOrMeta+Shift+z");
+      await expect("<p>First</p><ol><li>SecondX</li><li>Third</li></ol>", "redo");
+      for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Undo" }).click();
+      await expect("<p>First</p><ul><li>SecondX</li></ul>", "typing before Enter is its own step");
+      return "lists in place; undo, redo and the toolbar's Undo step one change at a time";
+    } finally { await page.close(); }
+  });
+
+  await test("on a phone the page reflows to the screen", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    try {
+      await open(page, "/en/document-editor");
+      const doc = page.getByRole("textbox", { name: "Document text" });
+      await doc.waitFor();
+      const r = await page.evaluate(() => {
+        const d = document.querySelector("[aria-label='Document text']").getBoundingClientRect();
+        return { sw: document.documentElement.scrollWidth, vw: innerWidth, w: d.width };
+      });
+      if (r.sw > r.vw) throw new Error(`scrolls sideways: ${r.sw} > ${r.vw}`);
+      if (r.w < 300) throw new Error(`page only ${r.w} px wide`);
+      const fs = await doc.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+      if (fs < 13) throw new Error(`text ${fs}px, too small to read`);
+      return `page ${Math.round(r.w)} px wide, text ${fs}px, no sideways scroll`;
+    } finally { await ctx.close(); }
+  });
+});

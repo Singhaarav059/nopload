@@ -60,6 +60,8 @@ export function CommandBar() {
         e.preventDefault();
         setOpen((o) => !o);
       }
+      // Escape closes it even before focus has reached it (a key pressed as it opens).
+      if (e.key === "Escape" && !e.defaultPrevented) { setOpen(false); setQ(""); }
     };
     const onOpen = () => setOpen(true);
     document.addEventListener("keydown", onKey);
