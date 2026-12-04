@@ -3,7 +3,10 @@
 // sizes and pixels for the others). Also each page at phone width.
 //
 //   BASE_URL=… node tests/e2e/codes.mjs
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import sharp from "sharp";
 import jsQR from "jsqr";
 import { open, suite } from "./kit.mjs";
@@ -88,13 +91,31 @@ await suite(async ({ browser, test }) => {
     return `${vb[1] - 4} modules + quiet zone, PNG ${meta.width} px`;
   });
 
-  await test("phone width: the QR page has no sideways scroll", async () => {
+  await test("Invoice: a UPI QR code with the balance due reads back from the saved PDF", async () => {
+    await open(page, "/en/invoice-generator");
+    await page.locator("#opt-items").fill("Logo design | 1 | 1000");
+    await page.locator("#opt-tax").fill("0");
+    await page.locator("#opt-paidAmt").fill("250");
+    await page.locator("#opt-payqr").selectOption("upi");
+    await page.locator("#opt-upi").fill("studio@okbank");
+    await page.getByText("balance due ₹750.00").waitFor({ timeout: 20000 });
+    const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }), page.getByRole("button", { name: "Download PDF" }).click()]);
+    const dir = mkdtempSync(join(tmpdir(), "e2e-codes-"));
+    const r = spawnSync("pdftoppm", ["-r", "200", "-f", "1", "-l", "1", "-png", await dl.path(), join(dir, "p")]);
+    if (r.status !== 0) return "pdftoppm not found; saved, not read";
+    const { data, info } = await sharp(join(dir, "p-1.png")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const read = jsQR(new Uint8ClampedArray(data), info.width, info.height)?.data ?? "";
+    if (!read.includes("pa=studio%40okbank") || !read.includes("am=750.00")) throw new Error(`read ${read}`);
+    return read.slice(0, 60);
+  });
+
+  await test("phone width: code and invoice pages have no sideways scroll", async () => {
     const phone = await browser.newContext({ locale: "en-US", viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true }).catch(() => browser.newContext({ locale: "en-US", viewport: { width: 375, height: 812 } }));
     const p = await phone.newPage();
     const out = [];
-    for (const path of ["/en/qr-generator", "/en/barcode-generator", "/en/data-matrix-generator"]) {
+    for (const path of ["/en/qr-generator", "/en/barcode-generator", "/en/data-matrix-generator", "/en/invoice-generator"]) {
       await open(p, path);
-      await p.locator("img[alt=Result]").first().waitFor({ timeout: 15000 });
+      await p.locator("img[alt=Result], iframe, canvas").first().waitFor({ timeout: 20000 });
       const [sw, vw] = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
       if (sw > vw) throw new Error(`${path}: ${sw} > ${vw}`);
       out.push(path.split("/").pop());

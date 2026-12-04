@@ -16,6 +16,38 @@ const amountWords = (total: number, cur: string) => {
   const w = (x: number) => words(x, cur === "INR").replace(/\b\w/g, (c) => c.toUpperCase());
   return `Amount in words: ${cur === "INR" ? "Rupees" : cur} ${w(whole)}${frac ? ` and ${w(frac)} ${cur === "INR" ? "Paise" : cur === "GBP" ? "Pence" : "Cents"}` : ""} Only`;
 };
+// A date typed as yyyy-mm-dd, printed the way the paper's reader expects.
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const dateAs = (iso: unknown, f: unknown) => {
+  const m = String(iso ?? "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return String(iso ?? "");
+  const [, y, mo, d] = m;
+  switch (String(f || "dmy-short")) {
+    case "dd/mm/yyyy": return `${d}/${mo}/${y}`;
+    case "mm/dd/yyyy": return `${mo}/${d}/${y}`;
+    case "dd.mm.yyyy": return `${d}.${mo}.${y}`;
+    case "dd-mm-yyyy": return `${d}-${mo}-${y}`;
+    case "yyyy-mm-dd": return `${y}-${mo}-${d}`;
+    case "mdy-short": return `${MONTHS[+mo - 1]} ${+d}, ${y}`;
+    default: return `${+d} ${MONTHS[+mo - 1]} ${y}`;
+  }
+};
+// The money part of a paper: discounts (a percentage and/or an amount), tax
+// added to the prices or already in them, shipping, rounding to whole units,
+// and what's been paid so far.
+export function totals(sub: number, o: Record<string, unknown>) {
+  const pct = (sub * num(o.disc)) / 100, flat = Math.max(0, num(o.discAmt));
+  const disc = Math.min(sub, pct + flat);
+  const rate = num(o.tax) / 100, after = sub - disc;
+  const taxable = o.incl ? after / (1 + rate) : after;
+  const tax = o.incl ? after - taxable : taxable * rate;
+  const ship = num(o.ship);
+  const exact = taxable + tax + ship;
+  const whole = o.round && String(o.cur) !== "JPY" ? Math.round(exact) : exact;
+  const paid = Math.max(0, num(o.paidAmt));
+  return { sub, pct, flat, disc, taxable, tax, ship, roundOff: whole - exact, total: whole, paid, due: whole - paid };
+}
+
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const later = (days: number) => { const d = new Date(Date.now() + days * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
@@ -91,24 +123,40 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
   y -= 18;
   for (const l of await wrap(String(o.from_addr || ""), 250, 9.5)) { await text(l, M, y, 9.5, reg, muted); y -= 13; }
   let ry = H - 84;
-  const meta: [string, string][] = [[k.numLabel, String(o.num)], ["Date", String(o.date)]];
-  if (k.due && o.due) meta.push([k.due, String(o.due)]);
+  const meta: [string, string][] = [[k.numLabel, String(o.num)], ["Date", dateAs(o.date, o.datefmt)]];
+  if (k.due && o.due) meta.push([k.due, dateAs(o.due, o.datefmt)]);
   if (o.ref) meta.push(["Reference", String(o.ref)]);
   for (const [a, v] of meta) { await text(a, W - M - 120, ry, 9.5, reg, muted); await text(v, W - M, ry, 9.5, bold, ink, "r"); ry -= 14; }
   y = Math.min(y, ry) - 24;
   await text(k.partyLabel.toUpperCase(), M, y, 8.5, bold, muted);
+  // A different delivery address sits beside the billing one.
+  const shipTo = String(o.ship_addr ?? "").trim();
+  let sy = y;
+  if (shipTo) {
+    const sx = W / 2 + 20;
+    await text("SHIP TO", sx, sy, 8.5, bold, muted);
+    sy -= 15;
+    for (const [i, l] of (await wrap(shipTo, W - M - sx, 9.5)).entries()) { await text(l, sx, sy, i ? 9.5 : 11.5, i ? reg : bold, i ? muted : ink); sy -= i ? 13 : 14; }
+  }
   y -= 15;
   await text(String(o.to_name || ""), M, y, 11.5, bold);
   y -= 14;
-  for (const l of await wrap(String(o.to_addr || ""), 280, 9.5)) { await text(l, M, y, 9.5, reg, muted); y -= 13; }
-  y -= 18;
+  for (const l of await wrap(String(o.to_addr || ""), shipTo ? W / 2 - M - 10 : 280, 9.5)) { await text(l, M, y, 9.5, reg, muted); y -= 13; }
+  y = Math.min(y, sy) - 18;
+  // Room for `h` more points on this page, or a new page.
+  const need = (h: number) => { if (y - h < 56) { page = doc.addPage(A4); y = H - 64; } };
 
-  // Items: "description | qty | price" per line.
-  const items = String(o.items).split(/\r?\n/).map((l) => l.split("|").map((x) => x.trim())).filter((x) => x[0]).map(([d, q, p]) => ({ d, q: num(q, 1), p: num(p, 0) }));
+  // Items: "description | qty | price" per line, and an optional fourth part
+  // (an HSN/SAC or item code) that gets its own column.
+  const items = String(o.items).split(/\r?\n/).map((l) => l.split("|").map((x) => x.trim())).filter((x) => x[0]).map(([d, q, p, c]) => ({ d, q: num(q, 1), p: num(p, 0), c: c ?? "" }));
   const cols = k.prices ? [M, W - M - 230, W - M - 120, W - M] : [M, W - M];
+  const codes = items.some((it) => it.c);
+  const codeX = (k.prices ? cols[1] : W - M - 60) - 70;
+  const descW = codes ? codeX - M - 12 : k.prices ? cols[1] - cols[0] - 20 : W - 2 * M - 60;
   const header = async () => {
     page.drawRectangle({ x: M - 6, y: y - 6, width: W - 2 * M + 12, height: 22, color: rgb(0.96, 0.96, 0.94) });
     await text("Description", cols[0], y + 1, 9, bold, muted);
+    if (codes) await text(String(o.codeName || "HSN/SAC"), codeX, y + 1, 9, bold, muted);
     if (k.prices) { await text(k.hours ? "Hours" : "Qty", cols[1] + 40, y + 1, 9, bold, muted, "r"); await text(k.hours ? "Rate" : "Price", cols[2] + 40, y + 1, 9, bold, muted, "r"); await text("Amount", cols[3], y + 1, 9, bold, muted, "r"); }
     else await text("Qty", cols[1], y + 1, 9, bold, muted, "r");
     y -= 26;
@@ -118,67 +166,111 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
   for (const it of items) {
     const amount = it.q * it.p;
     sub += amount;
-    const desc = await wrap(it.d, k.prices ? cols[1] - cols[0] - 20 : W - 2 * M - 60, 10);
+    const desc = await wrap(it.d, descW, 10);
     if (y - desc.length * 13 < 140) { page = doc.addPage(A4); y = H - 64; await header(); }
     for (const [i, l] of desc.entries()) await text(l, cols[0], y - i * 13, 10);
+    if (it.c) await text(it.c, codeX, y, 9.5, reg, muted);
     if (k.prices) { await text(fmt(it.q, 2), cols[1] + 40, y, 10, reg, ink, "r"); await text(moneyOf(it.p, o.cur), cols[2] + 40, y, 10, reg, ink, "r"); await text(moneyOf(amount, o.cur), cols[3], y, 10, bold, ink, "r"); }
     else await text(fmt(it.q, 2), cols[1], y, 10, reg, ink, "r");
     y -= desc.length * 13 + 6;
     page.drawLine({ start: { x: M - 6, y: y + 2 }, end: { x: W - M + 6, y: y + 2 }, thickness: 0.6, color: line });
     y -= 8;
   }
-  let total = sub;
+  let t = totals(sub, o);
   if (k.prices) {
-    const disc = (sub * num(o.disc)) / 100;
-    const taxable = sub - disc;
-    const tax = (taxable * num(o.tax)) / 100;
-    const ship = num(o.ship);
-    total = taxable + tax + ship;
-    const rows: [string, string, boolean?][] = [["Subtotal", moneyOf(sub, o.cur)]];
-    if (disc) rows.push([`Discount (${num(o.disc)}%)`, `-${moneyOf(disc, o.cur)}`]);
-    if (tax) {
-      if (o.gst) { rows.push([`CGST (${num(o.tax) / 2}%)`, moneyOf(tax / 2, o.cur)]); rows.push([`SGST (${num(o.tax) / 2}%)`, moneyOf(tax / 2, o.cur)]); }
-      else rows.push([`${o.taxName || "Tax"} (${num(o.tax)}%)`, moneyOf(tax, o.cur)]);
+    const rate = num(o.tax);
+    const rows: [string, string, boolean?][] = [[o.incl ? "Subtotal (tax included)" : "Subtotal", moneyOf(sub, o.cur)]];
+    if (t.disc) rows.push([`Discount${t.pct ? ` (${num(o.disc)}%${t.flat ? " and " + moneyOf(t.flat, o.cur) : ""})` : ""}`, `-${moneyOf(t.disc, o.cur)}`]);
+    if (o.incl && t.tax) rows.push(["Taxable value", moneyOf(t.taxable, o.cur)]);
+    if (t.tax) {
+      const inc = o.incl ? ", included" : "";
+      if (o.gst) { rows.push([`CGST (${rate / 2}%${inc})`, moneyOf(t.tax / 2, o.cur)]); rows.push([`SGST (${rate / 2}%${inc})`, moneyOf(t.tax / 2, o.cur)]); }
+      else rows.push([`${o.taxName || "Tax"} (${rate}%${inc})`, moneyOf(t.tax, o.cur)]);
     }
-    if (ship) rows.push(["Shipping", moneyOf(ship, o.cur)]);
-    rows.push([k.paid ? "Paid" : k.title === "CREDIT NOTE" ? "Credit" : "Total", moneyOf(total, o.cur), true]);
-    if (y < 170) { page = doc.addPage(A4); y = H - 64; }
+    if (t.ship) rows.push(["Shipping", moneyOf(t.ship, o.cur)]);
+    if (Math.abs(t.roundOff) >= 0.005) rows.push(["Round off", `${t.roundOff < 0 ? "-" : "+"}${moneyOf(Math.abs(t.roundOff), o.cur)}`]);
+    const label = k.paid ? "Paid" : k.title === "CREDIT NOTE" ? "Credit" : "Total";
+    if (t.paid && !k.paid) {
+      rows.push([label, moneyOf(t.total, o.cur)]);
+      rows.push(["Paid so far", `-${moneyOf(t.paid, o.cur)}`]);
+      rows.push([t.due < 0 ? "Overpaid" : "Balance due", moneyOf(Math.abs(t.due), o.cur), true]);
+    } else rows.push([label, moneyOf(t.total, o.cur), true]);
+    need(rows.length * 18 + 40);
     y -= 6;
     for (const [a, v, big] of rows) {
-      if (big) { page.drawRectangle({ x: W - M - 220, y: y - 8, width: 226, height: 26, color: accent }); await text(a, W - M - 210, y, 11, bold, rgb(1, 1, 1)); await text(v, W - M, y, 12, bold, rgb(1, 1, 1), "r"); y -= 26; }
+      // The highlighted row's bar starts below the row above it.
+      if (big) { y -= 6; page.drawRectangle({ x: W - M - 220, y: y - 8, width: 226, height: 26, color: accent }); await text(a, W - M - 210, y, 11, bold, rgb(1, 1, 1)); await text(v, W - M, y, 12, bold, rgb(1, 1, 1), "r"); y -= 26; }
       else { await text(a, W - M - 210, y, 10, reg, muted); await text(v, W - M, y, 10, reg, ink, "r"); y -= 16; }
     }
-    if (o.words) { y -= 6; for (const l of await wrap(amountWords(total, String(o.cur)), W - 2 * M, 9)) { await text(l, M, y, 9, reg, muted); y -= 12; } }
-  }
+    if (o.words) { y -= 6; for (const l of await wrap(amountWords(t.total, String(o.cur)), W - 2 * M, 9)) { need(12); await text(l, M, y, 9, reg, muted); y -= 12; } }
+  } else t = { ...t, total: sub };
   y -= 18;
-  if (o.notes) { await text("NOTES", M, y, 8.5, bold, muted); y -= 14; for (const l of await wrap(String(o.notes), W - 2 * M, 9.5)) { await text(l, M, y, 9.5, reg, ink); y -= 13; } }
-  if (o.pay) { y -= 8; await text("PAYMENT DETAILS", M, y, 8.5, bold, muted); y -= 14; for (const l of await wrap(String(o.pay), W - 2 * M, 9.5)) { await text(l, M, y, 9.5); y -= 13; } }
+  if (o.notes) { need(30); await text("NOTES", M, y, 8.5, bold, muted); y -= 14; for (const l of await wrap(String(o.notes), W - 2 * M, 9.5)) { need(13); await text(l, M, y, 9.5, reg, ink); y -= 13; } }
+  // A QR code to pay with: UPI (with the amount due, in rupees) or a payment link.
+  const qrText = !k.prices || k.paid ? "" : o.payqr === "upi" && String(o.upi ?? "").includes("@")
+    ? `upi://pay?${new URLSearchParams({ pa: String(o.upi).trim(), pn: String(o.from_name || ""), ...(String(o.cur) === "INR" && t.due > 0 ? { am: t.due.toFixed(2) } : {}), cu: "INR", tn: `${k.title} ${o.num}`.slice(0, 50) }).toString()}`
+    : o.payqr === "link" && /^https?:\/\/\S+$/i.test(String(o.paylink ?? "").trim()) ? String(o.paylink).trim() : "";
+  if (o.pay || qrText) {
+    const Q = 86;
+    need(qrText ? Q + 40 : 40);
+    y -= 8;
+    await text("PAYMENT DETAILS", M, y, 8.5, bold, muted);
+    const top = y;
+    y -= 14;
+    for (const l of await wrap(String(o.pay || ""), W - 2 * M - (qrText ? Q + 24 : 0), 9.5)) { await text(l, M, y, 9.5); y -= 13; }
+    if (qrText) {
+      const { qrMatrix } = await import("./lib/qr");
+      const m = qrMatrix(qrText, "M"), cell = Q / m.length, x0 = W - M - Q, y0 = top + 4;
+      m.forEach((row, r) => row.forEach((on, c) => { if (on) page.drawRectangle({ x: x0 + c * cell, y: y0 - (r + 1) * cell, width: cell + 0.02, height: cell + 0.02, color: ink }); }));
+      await text(o.payqr === "upi" ? "Scan to pay with any UPI app" : "Scan to pay", W - M - Q / 2, y0 - Q - 12, 8, reg, muted, "c");
+      y = Math.min(y, y0 - Q - 22);
+    }
+  }
   // The toggle defaults to on for kinds that usually carry a signature; turning it off removes it.
-  if (o.sign) { const sy = Math.max(70, y - 40); page.drawLine({ start: { x: W - M - 180, y: sy }, end: { x: W - M, y: sy }, thickness: 0.8, color: muted }); await text("Authorised signature", W - M, sy - 13, 9, reg, muted, "r"); }
-  await text(String(o.footer || ""), W / 2, 28, 8.5, reg, muted, "c");
+  // A picture of the signature goes above the line.
+  if (o.sign) {
+    const sig = String(o.signImg ?? "").match(/^data:image\/(png|jpeg);base64,(.+)$/);
+    need(sig ? 100 : 60);
+    const sy = Math.max(70, y - (sig ? 70 : 40));
+    if (sig) {
+      const data = Uint8Array.from(atob(sig[2]), (c) => c.charCodeAt(0));
+      const img = sig[1] === "png" ? await doc.embedPng(data) : await doc.embedJpg(data);
+      const k1 = Math.min(170 / img.width, 54 / img.height);
+      page.drawImage(img, { x: W - M - 90 - (img.width * k1) / 2, y: sy + 3, width: img.width * k1, height: img.height * k1 });
+    }
+    page.drawLine({ start: { x: W - M - 180, y: sy }, end: { x: W - M, y: sy }, thickness: 0.8, color: muted });
+    await text("Authorised signature", W - M, sy - 13, 9, reg, muted, "r");
+  }
+  // The footer on every page.
+  const pages = doc.getPages();
+  for (const p of pages) { page = p; await text(String(o.footer || ""), W / 2, 28, 8.5, reg, muted, "c"); }
   const bytes = await doc.save();
-  return { blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), total };
+  return { blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), total: t.total, due: t.paid && !k.paid ? t.due : null };
 }
 
 const docTool = (slugName: string, name: string, desc: string, kind: string, featured = false): KitTool => {
   const k = KINDS[kind];
   // Headings over the settings, in the order they appear on the paper.
-  const G: Record<string, string> = { from_name: "From", from_addr: "From", to_name: k.partyLabel, to_addr: k.partyLabel, num: "Details", date: "Details", due: "Details", items: "Items", notes: "Notes and payment", pay: "Notes and payment", logo: "Look", accent: "Look", size: "Look", sign: "Look", footer: "Look" };
-  const grouped = (list: Opt[]) => { let last = "Details"; return list.map((x) => { const g = G[x.key] ?? (["cur", "tax", "gst", "taxName", "disc", "ship"].includes(x.key) ? "Money" : last); last = g; return { ...x, group: g } as Opt; }); };
+  const G: Record<string, string> = { from_name: "From", from_addr: "From", to_name: k.partyLabel, to_addr: k.partyLabel, ship_addr: k.partyLabel, num: "Details", date: "Details", due: "Details", datefmt: "Details", items: "Items", codeName: "Items", notes: "Notes and payment", pay: "Notes and payment", payqr: "Notes and payment", upi: "Notes and payment", paylink: "Notes and payment", logo: "Look", accent: "Look", size: "Look", sign: "Look", signImg: "Look", footer: "Look" };
+  const grouped = (list: Opt[]) => { let last = "Details"; return list.map((x) => { const g = G[x.key] ?? (["cur", "tax", "gst", "taxName", "incl", "disc", "discAmt", "ship", "round", "paidAmt"].includes(x.key) ? "Money" : last); last = g; return { ...x, group: g } as Opt; }); };
+  const shipKinds = ["invoice", "proforma", "quote", "bill", "po", "hours"];
   return b({
     slug: slugName, name, desc, featured, live: true,
     opts: grouped([
       tx("from_name", "Your business", "Studio Nine"), ta("from_addr", "Your address, tax ID, contact", "12 MG Road, Bengaluru 560001\nGSTIN 29ABCDE1234F1Z5 · hello@studionine.in", 2),
       tx("to_name", k.partyLabel, "Acme Traders Pvt Ltd"), ta("to_addr", `${k.partyLabel} address`, "44 Park Street, Kolkata 700016", 2),
+      ...(shipKinds.includes(kind) ? [{ ...ta("ship_addr", "Ship to, if not the same (name, then address)", "", 2), placeholder: "Acme Warehouse\nPlot 7, Dankuni 712311" } as Opt] : []),
       tx("num", k.numLabel, `${k.prefix}${String(42).padStart(4, "0")}`), { key: "date", label: "Date", type: "date", default: today() },
       ...(k.due ? [{ key: "due", label: k.due, type: "date", default: later(15) } as Opt] : []),
+      sel("datefmt", "Dates printed as", [["dmy-short", "4 Dec 2026"], ["mdy-short", "Dec 4, 2026"], ["dd/mm/yyyy", "04/12/2026"], ["mm/dd/yyyy", "12/04/2026"], ["dd.mm.yyyy", "04.12.2026"], ["dd-mm-yyyy", "04-12-2026"], ["yyyy-mm-dd", "2026-12-04"]]),
       ...(k.extra ?? []),
-      { key: "items", label: k.prices ? `Items: description | ${k.hours ? "hours | rate" : "qty | price"} (one per line)` : "Items: description | qty (one per line)", type: "textarea", default: k.items, rows: 5 },
-      ...(k.prices ? [curOpt, nm("tax", "Tax rate", kind === "receipt" ? 5 : 18, 0, 100, 0.5, "%"), tog("gst", "Split tax into CGST + SGST", kind !== "receipt"), tx("taxName", "Tax name", "GST"), nm("disc", "Discount", 0, 0, 100, 0.5, "%"), nm("ship", "Shipping", 0, 0), tog("words", "Amount in words", true)] : []),
-      ta("notes", "Notes", k.note, 2), ...(k.prices && !k.paid ? [ta("pay", "Payment details", "Bank: HDFC Bank · A/C 50100123456789 · IFSC HDFC0001234 · UPI studionine@hdfcbank", 2)] : []),
-      pic("logo", "Logo (PNG or JPEG)"), col("accent", "Accent colour", "#6b4eff"), sel("size", "Paper", [["a4", "A4"], ["letter", "US Letter"], ["legal", "US Legal"]]), tog("sign", "Signature line", !!k.signature), tx("footer", "Footer", "Made privately with Nopload"),
+      { key: "items", label: k.prices ? `Items: description | ${k.hours ? "hours | rate" : "qty | price"} (one per line)` : "Items: description | qty (one per line)", type: "textarea", default: k.items, rows: 5, help: "Add a fourth part, like | 998314, for an HSN/SAC or item code: it gets its own column." } as Opt,
+      tx("codeName", "Code column heading", "HSN/SAC"),
+      ...(k.prices ? [curOpt, nm("tax", "Tax rate", kind === "receipt" ? 5 : 18, 0, 100, 0.5, "%"), tog("gst", "Split tax into CGST + SGST", kind !== "receipt"), tx("taxName", "Tax name", "GST"), tog("incl", "Prices already include tax"), nm("disc", "Discount", 0, 0, 100, 0.5, "%"), nm("discAmt", "Discount, as an amount", 0, 0), nm("ship", "Shipping", 0, 0), tog("round", "Round the total to a whole number"), ...(!k.paid && kind !== "credit" ? [nm("paidAmt", "Paid so far (shows the balance due)", 0, 0)] : []), tog("words", "Amount in words", true)] : []),
+      ta("notes", "Notes", k.note, 2), ...(k.prices && !k.paid ? [ta("pay", "Payment details", "Bank: HDFC Bank · A/C 50100123456789 · IFSC HDFC0001234 · UPI studionine@hdfcbank", 2), sel("payqr", "Payment QR code", [["none", "None"], ["upi", "UPI (India), with the amount due"], ["link", "A payment link"]]), { ...tx("upi", "UPI ID", "studionine@hdfcbank"), when: { key: "payqr", is: ["upi"] } } as Opt, { ...tx("paylink", "Payment link (https://…)", "", "https://pay.example.com/inv-0042"), when: { key: "payqr", is: ["link"] } } as Opt] : []),
+      pic("logo", "Logo (PNG or JPEG)"), col("accent", "Accent colour", "#6b4eff"), sel("size", "Paper", [["a4", "A4"], ["letter", "US Letter"], ["legal", "US Legal"]]), tog("sign", "Signature line", !!k.signature), { ...pic("signImg", "Signature picture (PNG or JPEG)"), when: { key: "sign", is: [true] } } as Opt, tx("footer", "Footer", "Made privately with Nopload"),
     ]),
-    run: async ({ o }) => { const r = await documentPdf(k, o); return { pdf: r.blob, name: `${String(o.num || kind).replace(/[^\w.-]+/g, "_")}.pdf`, note: k.prices ? `Total ${moneyOf(r.total, o.cur)}` : undefined }; },
+    run: async ({ o }) => { const r = await documentPdf(k, o); return { pdf: r.blob, name: `${String(o.num || kind).replace(/[^\w.-]+/g, "_")}.pdf`, note: k.prices ? `Total ${moneyOf(r.total, o.cur)}${r.due !== null ? `, ${r.due < 0 ? "overpaid" : "balance due"} ${moneyOf(Math.abs(r.due), o.cur)}` : ""}` : undefined }; },
   });
 };
 
