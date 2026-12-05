@@ -1,8 +1,9 @@
-import { type KitTool, type Opt, type Vals, fmt, sel, tog, nm, rg, tx, ta, col, bytes, num, own, batchSome } from "./types";
+import { type KitTool, type Opt, type Out, type Vals, fmt, sel, tog, nm, rg, tx, ta, col, bytes, num, own, batchSome } from "./types";
 import { canvas, ctx, decode, resample, encode, encodeUnder, rename, roundRect, wrap, extOf, type Cv, type Fmt, prepareImageCode } from "./lib/img";
 import { encFrom, imgFmt } from "./fmtopts";
 import { CARD_FONTS, cardFont, hasBold } from "./lib/fonts";
 import { qrSvg } from "./lib/qr";
+import { feedPreviewHtml } from "./lib/feedcut";
 import { FANCY } from "./text";
 import { km } from "./msg";
 
@@ -83,6 +84,8 @@ function xLength(s: string) {
   return n;
 }
 const graphemes = (s: string) => { try { return [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s)].length; } catch { return [...s].length; } };
+// The counter's table, under mock feed cards that show where "…more" cuts the post.
+const withFeed = (text: string, table: Out): Out => (text.trim() ? { parts: [{ html: feedPreviewHtml(text, xLength) }, table] } : table);
 const LIMITS = (): [string, number, string, (s: string) => number][] => [
   [km("X post"), 280, km("X counts links as 23 and emoji as 2"), xLength], [km("X Premium post"), 25000, "", xLength], ["Threads", 500, "", graphemes], ["Bluesky", 300, km("graphemes"), graphemes], ["Mastodon", 500, "", graphemes],
   [km("Instagram caption"), 2200, km("first 125 show before “more”"), graphemes], [km("Instagram bio"), 150, "", graphemes], [km("LinkedIn post"), 3000, km("first ~210 show before “see more”"), graphemes], [km("LinkedIn headline"), 220, "", graphemes],
@@ -187,7 +190,7 @@ export const SOCIAL_TOOLS: KitTool[] = [
   resizer("linkedin-image-resizer", "LinkedIn Banner and Post Resizer", "LinkedIn"),
   resizer("twitter-image-resizer", "X (Twitter) Header and Post Resizer", "X (Twitter)"),
   resizer("facebook-cover-resizer", "Facebook Cover and Post Resizer", "Facebook"),
-  so({ slug: "social-character-counter", name: "Social Media Character Counter", desc: "Live limits for X, Threads, Instagram, LinkedIn, YouTube, TikTok and SMS", featured: true, sample: "Just moved every PDF tool I use to one that never uploads my files 🔒 https://allkit.site #privacy", opts: [nm("own", "Your own limit (0 = none)", 0, 0, 10000000)], run: ({ text, o }) => ({ table: { head: [km("Where"), km("Used"), km("Limit"), km("Left"), km("Note")], rows: [...(num(o.own) > 0 ? [[km("Your limit"), Math.floor(num(o.own)), "", graphemes] as const] : []), ...LIMITS()].map(([n, lim, note, count]) => { const u = count(text); return [n, u, fmt(lim, 0), u > lim ? `${fmt(lim - u, 0)} ✗` : fmt(lim - u, 0), note]; }) } }) }),
+  so({ slug: "social-character-counter", name: "Social Media Character Counter", desc: "Live limits for X, Threads, Instagram, LinkedIn, YouTube, TikTok and SMS", featured: true, sample: "Just moved every PDF tool I use to one that never uploads my files 🔒 https://allkit.site #privacy", opts: [nm("own", "Your own limit (0 = none)", 0, 0, 10000000)], run: ({ text, o }) => withFeed(text, { table: { head: [km("Where"), km("Used"), km("Limit"), km("Left"), km("Note")], rows: [...(num(o.own) > 0 ? [[km("Your limit"), Math.floor(num(o.own)), "", graphemes] as const] : []), ...LIMITS()].map(([n, lim, note, count]) => { const u = count(text); return [n, u, fmt(lim, 0), u > lim ? `${fmt(lim - u, 0)} ✗` : fmt(lim - u, 0), note]; }) } }) }),
   so({ slug: "thread-splitter", name: "Thread Splitter", desc: "Split long text into a numbered thread for X, Threads, Bluesky or Mastodon", featured: true, sample: "Privacy online starts with a simple question: where do my files go? Most PDF sites upload every document to their servers, process it there and promise to delete it later. That promise is hard to check. A tool that runs in your browser never sends the file anywhere, so there is nothing to delete and nothing to leak. You can even switch off your internet connection and it keeps working. That is the difference between a privacy policy and privacy by design.", opts: [own(sel("limit", "Platform", [["280", "X (280)"], ["500", "Threads / Mastodon (500)"], ["300", "Bluesky (300)"]]), { kind: "number", min: 1, max: 1000000, default: "1000" }), tog("num", "Number the posts", true), sel("style", "Numbering", [["slash", "1/5 at the end"], ["dot", "1. at the start"], ["emoji", "🧵1"]])], run: ({ text, o }) => { const posts = splitThread(text, +o.limit, !!o.num, String(o.style)); return { parts: [{ stats: [[km("Posts"), posts.length], [km("Longest"), `${Math.max(...posts.map(xLength))} / ${o.limit}`]] }, posts.join("\n\n———\n\n")] }; } }),
   so({ slug: "instagram-line-break", name: "Instagram Line Break Generator", desc: "Keep blank lines and spacing in Instagram captions and bios, with hashtags tucked below", sample: "First line\n\nA new paragraph that Instagram normally squashes.\n\n#tags #go #here", opts: [sel("fill", "Blank lines become", [["⠀", "Invisible braille blank (recommended)"], ["ㅤ", "Hangul filler"], [".", "A dot"], ["·", "A middle dot"]]), tog("tags", "Move hashtags to the end, below a gap"), { ...nm("gap", "Gap lines before hashtags", 4, 1, 10), when: { key: "tags", is: [true] } }, tog("indent", "Keep spaces at the start of lines")], run: ({ text, o }) => {
     let body = text.replace(/\r/g, ""), tags: string[] = [];

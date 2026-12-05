@@ -12,9 +12,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import jsQR from "jsqr";
-import { loadLib } from "./lib/load.mjs";
+import { loadLib, root, nodeCanvas } from "./lib/load.mjs";
 
-import { root } from "./lib/load.mjs";
+nodeCanvas();
 
 // The bundled fonts (for ₹ and other scripts) are fetched from /vendor; read them from public/.
 const realFetch = globalThis.fetch;
@@ -124,6 +124,93 @@ await test("long notes run onto a second page; the footer is on every page", asy
   pages.forEach((p, i) => { if (!p.includes("Thank you - Studio Nine")) throw new Error(`no footer on page ${i + 1}`); });
   if (!pages.at(-1).includes("Term 70")) throw new Error("the last term is missing");
   return `${pages.length} pages`;
+});
+
+// E-invoices: Peppol UBL and Factur-X / ZUGFeRD, with the amounts agreeing, a PDF/A-3 that veraPDF accepts,
+// and the XML readable back out of the PDF with an ordinary tool (pdfdetach).
+const { partyOf } = await loadLib("kit/lib/einvoice");
+const run = (cmd, args) => spawnSync(cmd, args, { encoding: "utf8" });
+const work = mkdtempSync(join(tmpdir(), "einv-"));
+const fileOf = (out, ext) => out.files.find((f) => f.name.endsWith(ext));
+async function makeE(o) {
+  const t = tool("invoice-generator");
+  const out = await t.run({ o: { ...defaults(t), ...o }, text: "", files: [] });
+  if (out.error) throw new Error(out.error);
+  return out;
+}
+const amount = (xml, tag) => Number(xml.match(new RegExp(`<${tag}[^>]*>([\\d.-]+)</${tag}>`))?.[1]);
+const cents = (n) => Math.round(n * 100) / 100;
+
+await test("e-invoice: the address blocks give the tax number, the email and the street", () => {
+  const p = partyOf("Studio Nine", "12 MG Road, Bengaluru 560001\nGSTIN 29ABCDE1234F1Z5 · hello@studionine.in", "IN");
+  eq([p.tax, p.email, p.addr], ["29ABCDE1234F1Z5", "hello@studionine.in", "12 MG Road, Bengaluru 560001"]);
+  eq(partyOf("Müller GmbH", "Hauptstr. 5, 10115 Berlin\nVAT ID: DE 123 456 789\nEmail: ap@mueller.de", "DE").tax, "DE123456789");
+});
+await test("e-invoice: UBL for the default invoice is well formed and adds up (66,600 + 18% = 78,588)", async () => {
+  const out = await makeE({ einv: "ubl", to_addr: "44 Park Street, Kolkata 700016\nbuyer@acme.in" });
+  eq(out.files.map((f) => f.name), ["INV-0042.pdf", "INV-0042-ubl.xml"]);
+  const xml = await fileOf(out, ".xml").blob.text();
+  writeFileSync(join(work, "a.xml"), xml);
+  const lint = run("xmllint", ["--noout", join(work, "a.xml")]);
+  eq(lint.status, 0, lint.stderr);
+  eq([amount(xml, "cbc:LineExtensionAmount"), amount(xml, "cbc:TaxExclusiveAmount"), amount(xml, "cbc:TaxInclusiveAmount"), amount(xml, "cbc:PayableAmount")], [66600, 66600, 78588, 78588]);
+  eq(xml.includes("<cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0</cbc:CustomizationID>"), true, "Peppol BIS 3.0");
+  eq(xml.includes('<cbc:EndpointID schemeID="EM">hello@studionine.in</cbc:EndpointID>') && xml.includes("buyer@acme.in"), true, "endpoints");
+  eq(xml.includes("<cbc:CompanyID>29ABCDE1234F1Z5</cbc:CompanyID>"), true, "seller tax number");
+  eq(/add:/.test(out.note), false, "nothing missing: " + out.note);
+});
+await test("e-invoice: it says what the buyer's system will want that's missing", async () => {
+  const out = await makeE({ einv: "ubl" });
+  eq(/customer's email/.test(out.note), true, out.note);
+});
+await test("e-invoice: discount, tax included, shipping, round off and a part payment still add up, on the UBL and the Factur-X XML", async () => {
+  const o = { einv: "both", incl: true, disc: 10, discAmt: 33.33, ship: 49.5, round: true, paidAmt: 100, tax: 12, items: "Widget | 3 | 99.99\nGadget | 2.5 | 120.40 | 8471\nService | 1 | 1000", to_addr: "x\nb@c.de" };
+  const out = await makeE(o);
+  const ubl = await fileOf(out, ".xml").blob.text();
+  writeFileSync(join(work, "b.pdf"), Buffer.from(await fileOf(out, ".pdf").blob.arrayBuffer()));
+  writeFileSync(join(work, "b.xml"), ubl);
+  eq(run("xmllint", ["--noout", join(work, "b.xml")]).status, 0, "ubl well formed");
+  const lines = [...ubl.matchAll(/<cac:InvoiceLine>[\s\S]*?<cbc:LineExtensionAmount[^>]*>([\d.-]+)</g)].map((m) => Number(m[1]));
+  eq(lines.length, 3, "lines");
+  const ext = amount(ubl, "cbc:LineExtensionAmount");
+  eq(ext, cents(lines.reduce((x, y) => x + y, 0)), "BR-CO-10: lines add to the line total");
+  const allowance = amount(ubl, "cbc:AllowanceTotalAmount"), charge = amount(ubl, "cbc:ChargeTotalAmount"), excl = amount(ubl, "cbc:TaxExclusiveAmount");
+  eq(excl, cents(ext - allowance + charge), "BR-CO-13");
+  const tax = Number(ubl.match(/<cac:TaxTotal><cbc:TaxAmount[^>]*>([\d.-]+)</)[1]);
+  eq(amount(ubl, "cbc:TaxInclusiveAmount"), cents(excl + tax), "BR-CO-15");
+  eq(amount(ubl, "cbc:PayableAmount"), cents(amount(ubl, "cbc:TaxInclusiveAmount") + amount(ubl, "cbc:PayableRoundingAmount") - amount(ubl, "cbc:PrepaidAmount")), "BR-CO-16");
+  eq(Number.isInteger(cents(amount(ubl, "cbc:TaxInclusiveAmount") + amount(ubl, "cbc:PayableRoundingAmount"))), true, "rounded to a whole amount");
+  eq(/amount to pay/.test(out.note), false, "XML and PDF agree: " + out.note);
+  const list = run("pdfdetach", ["-list", join(work, "b.pdf")]);
+  eq(/factur-x\.xml/.test(list.stdout), true, list.stdout);
+  run("pdfdetach", ["-save", "1", "-o", join(work, "b-cii.xml"), join(work, "b.pdf")]);
+  const cii = readFileSync(join(work, "b-cii.xml"), "utf8");
+  eq(run("xmllint", ["--noout", join(work, "b-cii.xml")]).status, 0, "cii well formed");
+  const head = cii.slice(cii.indexOf("<ram:SpecifiedTradeSettlementHeaderMonetarySummation>"));
+  const c = (tag) => Number(head.match(new RegExp(`<ram:${tag}[^>]*>([\\d.-]+)</ram:${tag}>`))[1]);
+  eq([c("LineTotalAmount"), c("TaxBasisTotalAmount"), c("GrandTotalAmount"), c("DuePayableAmount")], [ext, excl, amount(ubl, "cbc:TaxInclusiveAmount"), amount(ubl, "cbc:PayableAmount")], "same figures as the UBL");
+});
+await test("Factur-X: the PDF is PDF/A-3b by veraPDF, the XML rides inside as factur-x.xml, and the page still reads", async () => {
+  const out = await makeE({ einv: "facturx", to_addr: "44 Park Street, Kolkata 700016\nbuyer@acme.in", iban: "DE89 3704 0044 0532 0130 00" });
+  eq(out.files.map((f) => f.name), ["INV-0042.pdf"]);
+  const bytes = Buffer.from(await out.files[0].blob.arrayBuffer());
+  writeFileSync(join(work, "fx.pdf"), bytes);
+  const list = run("pdfdetach", ["-list", join(work, "fx.pdf")]);
+  eq(/1 embedded files[\s\S]*factur-x\.xml/.test(list.stdout), true, list.stdout);
+  run("pdfdetach", ["-save", "1", "-o", join(work, "fx.xml"), join(work, "fx.pdf")]);
+  const xml = readFileSync(join(work, "fx.xml"), "utf8");
+  eq(run("xmllint", ["--noout", join(work, "fx.xml")]).status, 0, "xml well formed");
+  eq(xml.includes("<ram:ID>urn:cen.eu:en16931:2017</ram:ID>") && xml.includes("<ram:IBANID>DE89370400440532013000</ram:IBANID>") && xml.includes("<ram:DuePayableAmount>78588.00</ram:DuePayableAmount>"), true, "profile, IBAN, amount");
+  const pdf = await getDocument({ data: new Uint8Array(bytes), verbosity: 0 }).promise;
+  const txt = (await (await pdf.getPage(1)).getTextContent()).items.map((i) => i.str).join(" ");
+  eq(/INVOICE/.test(txt) && /78,588/.test(txt), true, "the page still reads");
+  const raw = bytes.toString("latin1");
+  eq(raw.includes("<fx:ConformanceLevel>EN 16931</fx:ConformanceLevel>") && raw.includes("<fx:DocumentFileName>factur-x.xml</fx:DocumentFileName>") && raw.includes("<pdfaid:part>3</pdfaid:part>"), true, "XMP");
+  const vera = process.env.VERAPDF || run("which", ["verapdf"]).stdout.trim();
+  if (!vera) return "veraPDF not installed: skipped";
+  const r = run(vera, ["--flavour", "3b", "--format", "text", "--verbose", join(work, "fx.pdf")]);
+  if (!/^PASS /m.test(r.stdout)) throw new Error("veraPDF: " + r.stdout.split("\n").slice(0, 12).join(" | "));
+  return "veraPDF PASS";
 });
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");

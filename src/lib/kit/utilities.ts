@@ -1,6 +1,6 @@
 import { type KitTool, type Opt, type Out, type Vals, pairOf, fmt, sel, tog, nm, tx, col, num, own } from "./types";
 import { km } from "./msg";
-import { qrSvg, type Ecc } from "./lib/qr";
+import { qrSvg, qrArtSvg, type Ecc } from "./lib/qr";
 import { barcodeSvg } from "./lib/barcode";
 import { dmSvg, DM_SIZES } from "./lib/datamatrix";
 import { chart } from "./lib/chart";
@@ -136,6 +136,78 @@ const qr = (text: string, o: Record<string, unknown>): Out => {
   const logo = typeof o.logo === "string" && o.logo.startsWith("data:image/") ? o.logo : "";
   const ecc = (o.ecc === "auto" || !o.ecc ? (logo ? "H" : "M") : o.ecc) as Ecc;
   return { svg: qrSvg(text, { ecc, fg: String(o.fg), bg: o.clear ? "none" : String(o.bg), round: !!o.round, eyes: (o.eyes as "square") || "square", logo, logoSize: num(o.logoSize, 20) / 100, scale: Number(o.scale) || 10, margin: Number.isFinite(Number(o.margin)) && o.margin !== "" ? Math.max(0, Number(o.margin)) : 4 }), name: "qr-code.svg" };
+};
+
+// The QR Code Generator's extras: art QR (a photo showing through the code) and a scan test.
+const qrExtraOpts: Opt[] = [
+  { key: "art", label: "Photo to show through the code (art QR)", type: "image", default: "", maxBytes: 8 * 1024 * 1024 },
+  { ...tog("scanTest", "Test that it scans before I download", true) },
+];
+// The photo as a brightness lookup over the code (square, centred crop), transparent parts counting as white.
+async function photoLum(dataUrl: string) {
+  const bmp = await createImageBitmap(await (await fetch(dataUrl)).blob());
+  const R = 300, side = Math.min(bmp.width, bmp.height), cv = new OffscreenCanvas(R, R), g = cv.getContext("2d")!;
+  g.fillStyle = "#fff"; g.fillRect(0, 0, R, R);
+  g.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, R, R);
+  bmp.close();
+  const d = g.getImageData(0, 0, R, R).data;
+  return (u: number, v: number) => { const i = (Math.min(R - 1, Math.floor(v * R)) * R + Math.min(R - 1, Math.floor(u * R))) * 4; return 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; };
+}
+// Draws the code at a width the way a phone camera might see it, and asks jsQR to read it.
+async function scansAt(svg: string, text: string, width: number, blurPx: number) {
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const cv = new OffscreenCanvas(width, width), g = cv.getContext("2d", { willReadFrequently: true })!;
+    g.fillStyle = "#fff"; g.fillRect(0, 0, width, width);
+    g.drawImage(img, 0, 0, width, width);
+    const im = g.getImageData(0, 0, width, width);
+    if (blurPx > 0) boxBlur(im, blurPx);
+    const jsQR = (await import("jsqr")).default;
+    const hit = jsQR(im.data, width, width, { inversionAttempts: "dontInvert" });
+    return hit ? (hit.data === text ? "reads" : "wrong") : "none";
+  } finally { URL.revokeObjectURL(url); }
+}
+function boxBlur(im: ImageData, r: number) {
+  const { data, width: w, height: h } = im, tmp = new Uint8ClampedArray(data.length);
+  const pass = (src: Uint8ClampedArray, dst: Uint8ClampedArray, horizontal: boolean) => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const s = [0, 0, 0]; let c = 0;
+      for (let k = -r; k <= r; k++) { const xx = horizontal ? x + k : x, yy = horizontal ? y : y + k; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const i = (yy * w + xx) * 4; s[0] += src[i]; s[1] += src[i + 1]; s[2] += src[i + 2]; c++; }
+      const o = (y * w + x) * 4; dst[o] = s[0] / c; dst[o + 1] = s[1] / c; dst[o + 2] = s[2] / c; dst[o + 3] = 255;
+    }
+  };
+  pass(data, tmp, true); pass(tmp, data, false);
+}
+async function scanReport(svg: string, text: string): Promise<Out> {
+  if (typeof Image === "undefined" || typeof OffscreenCanvas === "undefined") return { stats: [[km("Scan test"), km("This browser can't run it")]] };
+  const say = { reads: km("Reads"), wrong: km("Reads the wrong text"), none: km("Doesn't read") };
+  const tests: [string, number, number][] = [[km("Small (about 3 cm on paper, 120 px)"), 120, 0], [km("Medium (240 px)"), 240, 0], [km("Large (600 px)"), 600, 0], [km("Blurred, like a shaky or far-away camera"), 240, 1]];
+  const rows: [string, string][] = [];
+  let bad = 0;
+  for (const [label, w, blurPx] of tests) {
+    let r: "reads" | "wrong" | "none";
+    try { r = await scansAt(svg, text, w, blurPx); } catch { r = "none"; }
+    if (r !== "reads") bad++;
+    rows.push([label, say[r]]);
+  }
+  return { stats: rows, note: bad ? km("{n} of 4 checks failed. Make the colours more different (dark on light), use higher error correction, shorten the text, or print it bigger.", { n: bad }) : km("Passed all four checks. Still scan a printed copy with your phone before you print a lot.") };
+}
+const qrChecked = async (text: string, o: Record<string, unknown>): Promise<Out> => {
+  const art = typeof o.art === "string" && o.art.startsWith("data:image/") ? o.art : "";
+  let out: Out;
+  if (art && text) {
+    // Art QR: halftone modules from the photo, high error correction, no logo.
+    try {
+      const lum = await photoLum(art);
+      const ecc = (o.ecc === "auto" || !o.ecc ? "H" : o.ecc) as Ecc;
+      out = { svg: qrArtSvg(text, { ecc, fg: String(o.fg), bg: o.clear ? "none" : String(o.bg), lum, scale: Number(o.scale) || 10, margin: Number.isFinite(Number(o.margin)) && o.margin !== "" ? Math.max(0, Number(o.margin)) : 4 }), name: "qr-art.svg" };
+    } catch (e) { return { error: (e as Error).message || km("That picture couldn't be read.") }; }
+  } else out = qr(text, o);
+  if (!o.scanTest || typeof out !== "object" || !("svg" in out)) return out;
+  return { parts: [out, await scanReport(out.svg, text)] };
 };
 const barOpts: Opt[] = [col("fg", "Bar colour", "#000000"), col("bg", "Background", "#ffffff"), tog("clear", "Transparent background")];
 const bar = (kind: string, v: string, o: Record<string, unknown>, name: string): Out => {
@@ -391,7 +463,7 @@ export const UTILITY_TOOLS: KitTool[] = [
   u({ slug: "timer", name: "Timer", desc: "A simple timer with an alarm sound", custom: "timer" }),
   u({ slug: "pomodoro-timer", name: "Pomodoro Timer", desc: "Focus and break cycles with gentle chimes", custom: "pomodoro" }),
   u({ slug: "duration-calculator", name: "Duration Calculator", desc: "Time between two date-times, to the second", opts: [{ key: "a", label: "Start", type: "datetime", default: "2026-12-03T09:00" }, { key: "b", label: "End", type: "datetime", default: "2026-12-04T17:30" }], run: ({ o }) => { const s = (+new Date(String(o.b)) - +new Date(String(o.a))) / 1000; const a = Math.abs(s); return { stats: [[km("Duration"), `${Math.floor(a / 86400)}d ${Math.floor((a % 86400) / 3600)}h ${Math.floor((a % 3600) / 60)}m ${Math.round(a % 60)}s`], [km("Hours"), fmt(s / 3600, 3)], [km("Minutes"), fmt(s / 60, 1)], [km("Seconds"), fmt(s)]] }; } }),
-  u({ slug: "qr-generator", name: "QR Code Generator", desc: "Links, text, Wi-Fi, contacts and more, with your colours and logo, PNG or SVG", featured: true, input: "text", sample: "https://allkit.site", opts: qrOpts, run: ({ text, o }) => qr(text.trim(), o) }),
+  u({ slug: "qr-generator", name: "QR Code Generator", desc: "Links, text, Wi-Fi, contacts and more, with your colours and logo, PNG or SVG", featured: true, input: "text", sample: "https://allkit.site", opts: [...qrOpts, ...qrExtraOpts], run: ({ text, o }) => qrChecked(text.trim(), o) }),
   u({ slug: "wifi-qr", name: "Wi-Fi QR Code", desc: "Guests scan to join your Wi-Fi without typing the password", opts: [tx("ssid", "Network name", "MyHomeWiFi"), tx("pass", "Password", ""), sel("sec", "Security", [["WPA", "WPA/WPA2/WPA3"], ["WEP", "WEP"], ["nopass", "None"]]), tog("hidden", "Hidden network"), ...qrOpts], run: ({ o }) => qr(`WIFI:T:${o.sec};S:${vEsc(o.ssid)};${o.sec !== "nopass" ? `P:${vEsc(o.pass)};` : ""}${o.hidden ? "H:true;" : ""};`, o) }),
   u({ slug: "vcard-qr", name: "Contact (vCard) QR Code", desc: "A QR code that adds you to someone's contacts", opts: [tx("fn", "First name", "Ada"), tx("ln", "Last name", "Lovelace"), tx("tel", "Phone", "+91 98765 43210"), tx("email", "Email", "ada@example.com"), tx("org", "Company", ""), tx("title", "Job title", ""), tx("url", "Website", ""), ...qrOpts], run: ({ o }) => qr(["BEGIN:VCARD", "VERSION:3.0", `N:${vEsc(o.ln)};${vEsc(o.fn)};;;`, `FN:${vEsc(`${o.fn} ${o.ln}`.trim())}`, o.org && `ORG:${vEsc(o.org)}`, o.title && `TITLE:${vEsc(o.title)}`, o.tel && `TEL;TYPE=CELL:${o.tel}`, o.email && `EMAIL:${o.email}`, o.url && `URL:${o.url}`, "END:VCARD"].filter(Boolean).join("\n"), o) }),
   u({ slug: "upi-qr", name: "UPI Payment QR Code", desc: "A QR code people scan to pay you with any UPI app", opts: [tx("pa", "UPI ID", "name@bank"), tx("pn", "Payee name", "Your Name"), nm("am", "Amount (0 = payer chooses)", 0, 0), tx("tn", "Note", ""), ...qrOpts], run: ({ o }) => { const p = new URLSearchParams({ pa: String(o.pa), pn: String(o.pn), cu: "INR" }); if (num(o.am) > 0) p.set("am", num(o.am).toFixed(2)); if (o.tn) p.set("tn", String(o.tn)); return qr(`upi://pay?${p.toString()}`, o); } }),

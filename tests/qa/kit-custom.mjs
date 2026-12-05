@@ -604,7 +604,7 @@ for (const engine of engines()) {
     const go = s.getByRole("button", { name: /^(Run|Process|Encrypt)/ });
     if (await go.count()) await go.first().click();
     const enc = await dl(page, () => s.getByRole("button", { name: /Download/ }).first().click(), dir);
-    must(enc.endsWith(".allkit"), `saved as ${enc}`);
+    must(/\.(allkit|html)$/.test(enc), `saved as ${enc}`);
     await page.goto(base + "/en/decrypt-file");
     await hydrated(page, "decrypt-file");
     s = scope(page, "decrypt-file");
