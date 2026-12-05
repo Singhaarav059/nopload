@@ -499,7 +499,7 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
 @media (max-width: 767px) {
   .ed-head { gap: 6px; }
   .ed-head .ed-name { flex: 1 1 0; min-width: 3rem; }
-  .ed-head > select { width: 6.5rem !important; flex: 0 1 auto; min-width: 0; }
-  .ed-head > .btn { padding-inline: 10px; }
+  .ed-head > select { width: 5.6rem !important; flex: 0 1 auto; min-width: 0; }
+  .ed-head > .btn { padding-inline: 8px; }
   .ed-head > .ed-grow { display: none !important; }
 }
