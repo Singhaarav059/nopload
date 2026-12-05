@@ -534,7 +534,7 @@
 "CSV Column Extractor": "Extrahera CSV-kolumner",
 "Keep only the columns you name, in your order": "Behåll bara de kolumner du anger, i din ordning",
 "Merge CSV Files": "Slå ihop CSV-filer",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "Stapla flera CSV-filer till en, med kolumner matchade efter namn eller position, och källan för varje rad",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "Lägg flera CSV-filer i en, eller foga ihop dem på en nyckelkolumn (VLOOKUP), med ungefärlig matchning och en rapport över det som inte matchade",
 "Split CSV File": "Dela CSV-fil",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "Dela en stor CSV efter rader, i ett visst antal filer eller efter värdet i en kolumn; rubriken följer med i varje",
 "Statistics Calculator": "Statistikkalkylator",

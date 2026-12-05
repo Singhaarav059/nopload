@@ -534,7 +534,7 @@
 "CSV Column Extractor": "Extractor de columnes de CSV",
 "Keep only the columns you name, in your order": "Conserva només les columnes que indiquis, en el teu ordre",
 "Merge CSV Files": "Uneix fitxers CSV",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "Apila diversos fitxers CSV en un, fent coincidir les columnes per nom o posició, amb l’origen de cada fila",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "Apila diversos fitxers CSV en un, o uneix-los per una columna clau (BUSCARV), amb coincidència aproximada i un informe del que no ha coincidit",
 "Split CSV File": "Divideix un fitxer CSV",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "Talla un CSV gran per files, en un nombre determinat de fitxers, o pel valor d’una columna; la capçalera va a cadascun",
 "Statistics Calculator": "Calculadora estadística",

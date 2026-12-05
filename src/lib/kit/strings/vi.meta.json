@@ -534,7 +534,7 @@
 "CSV Column Extractor": "Trích cột CSV",
 "Keep only the columns you name, in your order": "Chỉ giữ các cột bạn nêu tên, theo thứ tự của bạn",
 "Merge CSV Files": "Gộp tệp CSV",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "Xếp chồng nhiều tệp CSV thành một, khớp cột theo tên hoặc vị trí, kèm nguồn của từng hàng",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "Xếp chồng nhiều tệp CSV thành một, hoặc nối chúng theo cột khóa (VLOOKUP), với đối sánh gần đúng và báo cáo những gì không khớp",
 "Split CSV File": "Chia tệp CSV",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "Cắt CSV lớn theo số hàng, thành số tệp nhất định, hoặc theo giá trị trong một cột; tiêu đề có ở mỗi tệp",
 "Statistics Calculator": "Máy tính thống kê",

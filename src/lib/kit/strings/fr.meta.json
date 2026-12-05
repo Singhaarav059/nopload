@@ -534,7 +534,7 @@
 "CSV Column Extractor": "Extraire des colonnes CSV",
 "Keep only the columns you name, in your order": "Ne gardez que les colonnes que vous nommez, dans votre ordre",
 "Merge CSV Files": "Fusionner des fichiers CSV",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "Empilez plusieurs fichiers CSV en un seul, en associant les colonnes par nom ou par position, avec la source de chaque ligne",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "Empilez plusieurs fichiers CSV en un seul, ou joignez-les sur une colonne clé (RECHERCHEV), avec correspondance approximative et un rapport de ce qui n'a pas correspondu",
 "Split CSV File": "Diviser un fichier CSV",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "Découpez un gros CSV par lignes, en un nombre donné de fichiers ou selon la valeur d’une colonne ; l’en-tête va sur chacun",
 "Statistics Calculator": "Calculatrice statistique",

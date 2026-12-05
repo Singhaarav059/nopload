@@ -534,7 +534,7 @@
 "CSV Column Extractor": "CSV 列提取",
 "Keep only the columns you name, in your order": "只保留你指定的列，并按你的顺序排列",
 "Merge CSV Files": "合并 CSV 文件",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "将多个 CSV 文件叠成一个，按名称或位置匹配列，并标注每行的来源",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "把多个 CSV 文件叠成一个，或按关键列合并（VLOOKUP），支持模糊匹配，并报告未匹配的内容",
 "Split CSV File": "拆分 CSV 文件",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "按行数、文件数或某列的值拆分大型 CSV；每个文件都带表头",
 "Statistics Calculator": "统计计算器",

@@ -534,7 +534,7 @@
 "CSV Column Extractor": "CSV కాలమ్ ఎక్స్‌ట్రాక్టర్",
 "Keep only the columns you name, in your order": "మీరు పేర్కొన్న కాలమ్‌లను మాత్రమే, మీ క్రమంలో ఉంచండి",
 "Merge CSV Files": "CSV ఫైల్‌లు కలపండి",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "అనేక CSV ఫైల్‌లను ఒకటిగా పేర్చండి, కాలమ్‌లను పేరు లేదా స్థానం ద్వారా సరిపోల్చి, ప్రతి వరుస ఎక్కడి నుండి వచ్చిందో చూపుతూ",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "అనేక CSV ఫైళ్లను ఒకటిగా పేర్చండి, లేదా కీ కాలమ్‌పై కలపండి (VLOOKUP), సుమారు సరిపోలిక మరియు సరిపోనివాటి నివేదికతో",
 "Split CSV File": "CSV ఫైల్ విడదీయండి",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "పెద్ద CSV ను వరుసల వారీగా, నిర్ణీత సంఖ్యలో ఫైల్‌లుగా, లేదా ఒక కాలమ్‌లోని విలువ ద్వారా కత్తిరించండి; ప్రతిదానిపై హెడర్ ఉంటుంది",
 "Statistics Calculator": "గణాంకాల కాలిక్యులేటర్",

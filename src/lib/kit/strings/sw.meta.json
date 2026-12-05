@@ -534,7 +534,7 @@
 "CSV Column Extractor": "Kitoa safu wima za CSV",
 "Keep only the columns you name, in your order": "Baki na safu wima unazozitaja tu, kwa mpangilio wako",
 "Merge CSV Files": "Unganisha faili za CSV",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "Weka faili kadhaa za CSV kuwa moja, ukilinganisha safu wima kwa jina au nafasi, pamoja na chanzo cha kila safu mlalo",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "Weka faili kadhaa za CSV pamoja kuwa moja, au ziunganishe kwenye safu wima ya ufunguo (VLOOKUP), kwa ulinganifu wa makadirio na ripoti ya kisicholingana",
 "Split CSV File": "Gawanya faili ya CSV",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "Kata CSV kubwa kwa safu mlalo, kuwa idadi fulani ya faili, au kwa thamani ya safu wima; kichwa kinawekwa kwenye kila faili",
 "Statistics Calculator": "Kikokotoo cha takwimu",

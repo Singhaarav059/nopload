@@ -534,7 +534,7 @@
 "CSV Column Extractor": "ดึงคอลัมน์ CSV",
 "Keep only the columns you name, in your order": "เก็บเฉพาะคอลัมน์ที่คุณระบุ ตามลำดับของคุณ",
 "Merge CSV Files": "รวมไฟล์ CSV",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "ต่อ CSV หลายไฟล์เป็นไฟล์เดียว จับคู่คอลัมน์ตามชื่อหรือตำแหน่ง พร้อมระบุแหล่งที่มาของแต่ละแถว",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "ซ้อนไฟล์ CSV หลายไฟล์เป็นไฟล์เดียว หรือรวมตามคอลัมน์คีย์ (VLOOKUP) พร้อมการจับคู่แบบคลุมเครือและรายงานสิ่งที่จับคู่ไม่ได้",
 "Split CSV File": "แยกไฟล์ CSV",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "ตัด CSV ขนาดใหญ่ตามจำนวนแถว เป็นจำนวนไฟล์ที่กำหนด หรือตามค่าในคอลัมน์ โดยทุกไฟล์มีหัวตาราง",
 "Statistics Calculator": "เครื่องคิดเลขสถิติ",

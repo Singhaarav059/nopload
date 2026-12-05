@@ -534,7 +534,7 @@
 "CSV Column Extractor": "مستخرج أعمدة CSV",
 "Keep only the columns you name, in your order": "أبقِ الأعمدة التي تسمّيها فقط، بترتيبك",
 "Merge CSV Files": "دمج ملفات CSV",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "كدّس عدة ملفات CSV في ملف واحد، مع مطابقة الأعمدة بالاسم أو الموضع، ومصدر كل صف",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "ادمج عدة ملفات CSV في ملف واحد، أو اربطها بعمود مفتاحي (VLOOKUP)، مع مطابقة تقريبية وتقرير بما لم يتطابق",
 "Split CSV File": "تقسيم ملف CSV",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "قسّم ملف CSV كبيرًا حسب عدد الصفوف، أو إلى عدد محدد من الملفات، أو حسب القيمة في عمود؛ ويُضاف العنوان إلى كل ملف",
 "Statistics Calculator": "حاسبة الإحصاء",

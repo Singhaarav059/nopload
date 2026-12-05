@@ -534,7 +534,7 @@
 "CSV Column Extractor": "CSV 列の抽出",
 "Keep only the columns you name, in your order": "指定した列だけを指定した順に残す",
 "Merge CSV Files": "CSV ファイルの結合",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "複数の CSV ファイルを 1 つに積み重ね、列名または位置で列を合わせ、各行の元ファイルも記録",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "複数の CSV ファイルを 1 つに積み重ねるか、キー列で結合（VLOOKUP）します。あいまい一致と、一致しなかった内容のレポート付き",
 "Split CSV File": "CSV ファイルの分割",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "大きな CSV を行数、指定したファイル数、または列の値で分割。各ファイルにヘッダー付き",
 "Statistics Calculator": "統計計算機",

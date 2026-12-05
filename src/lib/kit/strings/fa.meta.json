@@ -534,7 +534,7 @@
 "CSV Column Extractor": "استخراج ستون‌های CSV",
 "Keep only the columns you name, in your order": "فقط ستون‌هایی را که نام می‌برید نگه دارید، به ترتیب شما",
 "Merge CSV Files": "ادغام فایل‌های CSV",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "چند فایل CSV را روی هم در یکی بچینید، با تطبیق ستون‌ها بر اساس نام یا جایگاه، با منبع هر ردیف",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "چند فایل CSV را روی هم در یک فایل بگذارید، یا بر پایه ستون کلید به هم بپیوندید (VLOOKUP)، با تطبیق تقریبی و گزارشی از آنچه تطبیق نیافت",
 "Split CSV File": "تقسیم فایل CSV",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "CSV بزرگ را بر اساس ردیف‌ها، به تعداد مشخصی فایل، یا بر اساس مقدار یک ستون ببرید؛ سرستون روی هرکدام می‌آید",
 "Statistics Calculator": "ماشین‌حساب آمار",

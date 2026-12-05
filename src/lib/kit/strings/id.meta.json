@@ -534,7 +534,7 @@
 "CSV Column Extractor": "Pengekstrak Kolom CSV",
 "Keep only the columns you name, in your order": "Simpan hanya kolom yang Anda sebut, dalam urutan Anda",
 "Merge CSV Files": "Gabungkan File CSV",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "Tumpuk beberapa file CSV menjadi satu, mencocokkan kolom berdasarkan nama atau posisi, dengan sumber setiap baris",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "Gabungkan beberapa file CSV menjadi satu, atau satukan berdasarkan kolom kunci (VLOOKUP), dengan pencocokan fuzzy dan laporan tentang yang tidak cocok",
 "Split CSV File": "Pisahkan File CSV",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "Potong CSV besar berdasarkan baris, menjadi sejumlah file, atau berdasarkan nilai di suatu kolom; header ada di setiap file",
 "Statistics Calculator": "Kalkulator Statistik",

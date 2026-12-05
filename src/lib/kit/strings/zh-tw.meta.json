@@ -534,7 +534,7 @@
 "CSV Column Extractor": "CSV 欄擷取",
 "Keep only the columns you name, in your order": "只保留你指定的欄，並按你的順序排列",
 "Merge CSV Files": "合併 CSV 檔案",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "將多個 CSV 檔案疊成一個，按名稱或位置匹配欄，並標註每列的來源",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "把多個 CSV 檔案疊成一個，或依關鍵欄合併（VLOOKUP），支援模糊比對，並回報未比對到的內容",
 "Split CSV File": "拆分 CSV 檔案",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "按列數、檔案數或某欄的值拆分大型 CSV；每個檔案都帶標題列",
 "Statistics Calculator": "統計計算器",

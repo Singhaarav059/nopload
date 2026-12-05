@@ -534,7 +534,7 @@
 "CSV Column Extractor": "CSV Sütun Çıkarıcı",
 "Keep only the columns you name, in your order": "Yalnızca adını verdiğiniz sütunları sizin sıranızla tutun",
 "Merge CSV Files": "CSV Dosyalarını Birleştir",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "Birkaç CSV dosyasını, sütunları ada veya konuma göre eşleyerek ve her satırın kaynağıyla birlikte tek dosyada toplayın",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "Birkaç CSV dosyasını tek dosyada üst üste ekleyin ya da bir anahtar sütunda birleştirin (DÜŞEYARA), bulanık eşleştirme ve eşleşmeyenlerin raporuyla",
 "Split CSV File": "CSV Dosyasını Böl",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "Büyük bir CSV’yi satıra göre, belirli sayıda dosyaya veya bir sütundaki değere göre kesin; başlık her dosyaya eklenir",
 "Statistics Calculator": "İstatistik Hesaplayıcı",

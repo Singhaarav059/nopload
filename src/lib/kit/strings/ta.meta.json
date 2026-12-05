@@ -534,7 +534,7 @@
 "CSV Column Extractor": "CSV நெடுவரிசைப் பிரித்தெடுப்பி",
 "Keep only the columns you name, in your order": "நீங்கள் பெயரிடும் நெடுவரிசைகளை மட்டும், உங்கள் வரிசையில் வைக்கவும்",
 "Merge CSV Files": "CSV கோப்புகளை இணை",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "பல CSV கோப்புகளை ஒன்றாக அடுக்கவும், பெயர் அல்லது நிலையின்படி நெடுவரிசைகளைப் பொருத்தி, ஒவ்வொரு வரிசையின் மூலத்துடன்",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "பல CSV கோப்புகளை ஒன்றாக அடுக்குங்கள், அல்லது ஒரு முக்கிய நெடுவரிசையில் இணையுங்கள் (VLOOKUP), தோராயப் பொருத்தம் மற்றும் பொருந்தாததன் அறிக்கையுடன்",
 "Split CSV File": "CSV கோப்பைப் பிரி",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "ஒரு பெரிய CSV-ஐ வரிசைகளின்படி, குறிப்பிட்ட எண்ணிக்கைக் கோப்புகளாக, அல்லது ஒரு நெடுவரிசையின் மதிப்பின்படி வெட்டவும்; ஒவ்வொன்றிலும் தலைப்பு வரும்",
 "Statistics Calculator": "புள்ளியியல் கணிப்பான்",

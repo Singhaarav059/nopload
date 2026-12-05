@@ -534,7 +534,7 @@
 "CSV Column Extractor": "Извличане на CSV колони",
 "Keep only the columns you name, in your order": "Запазете само колоните, които посочите, във вашия ред",
 "Merge CSV Files": "Сливане на CSV файлове",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "Наредете няколко CSV файла в един, като колоните се съпоставят по име или позиция, с източника на всеки ред",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "Наредете няколко CSV файла в един или ги свържете по ключова колона (VLOOKUP), с неточно съвпадение и отчет за онова, което не е съвпаднало",
 "Split CSV File": "Разделяне на CSV файл",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "Нарежете голям CSV по редове, на зададен брой файлове или по стойността в колона; заглавката отива във всеки",
 "Statistics Calculator": "Статистически калкулатор",

@@ -534,7 +534,7 @@
 "CSV Column Extractor": "CSV 열 추출기",
 "Keep only the columns you name, in your order": "지정한 열만 원하는 순서로 남기기",
 "Merge CSV Files": "CSV 파일 합치기",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "여러 CSV 파일을 하나로 쌓기, 열은 이름이나 위치로 맞추고 각 행의 출처 표시",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "여러 CSV 파일을 하나로 쌓거나 키 열로 결합(VLOOKUP)합니다. 유사 일치와 일치하지 않은 항목 보고서 포함",
 "Split CSV File": "CSV 파일 나누기",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "큰 CSV를 행 수, 파일 개수 또는 열의 값으로 나누기, 헤더는 모든 파일에",
 "Statistics Calculator": "통계 계산기",

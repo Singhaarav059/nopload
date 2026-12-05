@@ -534,7 +534,7 @@
 "CSV Column Extractor": "Pengekstrak Lajur CSV",
 "Keep only the columns you name, in your order": "Kekalkan hanya lajur yang anda namakan, mengikut susunan anda",
 "Merge CSV Files": "Gabung Fail CSV",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "Tindankan beberapa fail CSV menjadi satu, memadankan lajur mengikut nama atau kedudukan, dengan sumber setiap baris",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "Longgokkan beberapa fail CSV menjadi satu, atau gabungkan pada lajur kunci (VLOOKUP), dengan padanan kabur dan laporan tentang yang tidak sepadan",
 "Split CSV File": "Pisah Fail CSV",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "Potong CSV besar mengikut baris, kepada bilangan fail tertentu, atau mengikut nilai dalam lajur; pengepala diletakkan pada setiap fail",
 "Statistics Calculator": "Kalkulator Statistik",

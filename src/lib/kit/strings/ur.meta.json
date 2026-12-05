@@ -534,7 +534,7 @@
 "CSV Column Extractor": "CSV کالم نکالیں",
 "Keep only the columns you name, in your order": "صرف وہ کالمز رکھیں جن کا آپ نام دیں، آپ کی ترتیب میں",
 "Merge CSV Files": "CSV فائلیں ملائیں",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "کئی CSV فائلیں ایک میں جمع کریں، کالمز نام یا مقام سے ملا کر، ہر قطار کے ماخذ کے ساتھ",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "کئی CSV فائلوں کو ایک میں جوڑیں، یا کلیدی کالم پر ملائیں (VLOOKUP)، تخمینی مماثلت اور جو نہ ملا اس کی رپورٹ کے ساتھ",
 "Split CSV File": "CSV فائل تقسیم کریں",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "بڑی CSV کو قطاروں، مقررہ تعداد کی فائلوں، یا کالم کی قدر کے لحاظ سے کاٹیں؛ ہر ایک پر ہیڈر آتا ہے",
 "Statistics Calculator": "شماریات کیلکولیٹر",

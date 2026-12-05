@@ -534,7 +534,7 @@
 "CSV Column Extractor": "Εξαγωγή στηλών CSV",
 "Keep only the columns you name, in your order": "Κρατήστε μόνο τις στήλες που ονομάζετε, με τη δική σας σειρά",
 "Merge CSV Files": "Συγχώνευση αρχείων CSV",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "Στοιβάξτε πολλά αρχεία CSV σε ένα, ταιριάζοντας στήλες κατά όνομα ή θέση, με την προέλευση κάθε γραμμής",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "Στοιβάξτε πολλά αρχεία CSV σε ένα ή συνδυάστε τα σε μια στήλη κλειδί (VLOOKUP), με ασαφή αντιστοίχιση και αναφορά για ό,τι δεν ταίριαξε",
 "Split CSV File": "Διαχωρισμός αρχείου CSV",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "Κόψτε ένα μεγάλο CSV ανά γραμμές, σε συγκεκριμένο αριθμό αρχείων ή κατά την τιμή μιας στήλης· η κεφαλίδα μπαίνει σε καθένα",
 "Statistics Calculator": "Υπολογιστής στατιστικών",

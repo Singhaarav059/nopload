@@ -534,7 +534,7 @@
 "CSV Column Extractor": "Извлечение столбцов CSV",
 "Keep only the columns you name, in your order": "Оставьте только названные столбцы в вашем порядке",
 "Merge CSV Files": "Объединить файлы CSV",
-"Stack several CSV files into one, matching columns by name or position, with the source of each row": "Сложите несколько файлов CSV в один, сопоставляя столбцы по имени или позиции, с указанием источника каждой строки",
+"Stack several CSV files into one, or join them on a key column (VLOOKUP), with fuzzy matching and a report of what didn't match": "Объедините несколько CSV-файлов в один или соедините их по ключевому столбцу (ВПР), с нечётким сопоставлением и отчётом о несовпавшем",
 "Split CSV File": "Разделить файл CSV",
 "Cut a large CSV by rows, into a set number of files, or by the value in a column; the header goes on each": "Разрежьте большой CSV по строкам, на заданное число файлов или по значению в столбце; заголовок попадает в каждый",
 "Statistics Calculator": "Статистический калькулятор",
