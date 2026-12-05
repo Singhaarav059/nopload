@@ -1413,7 +1413,7 @@
 "Extract Audio from Video": "Извличане на аудио от видео",
 "Save the soundtrack of an MP4, MOV or WebM as MP3, WAV, M4A, FLAC and more, whole or one part": "Запазете звука от MP4, MOV или WebM като MP3, WAV, M4A, FLAC и др., целия или една част",
 "Remove Silence": "Премахване на тишина",
-"Trim silent starts, ends and long pauses from recordings": "Отрежете тишината в началото, края и дългите паузи от записи",
+"Voice clean-up on your device: cut silences, hum and noise, even out the loudness": "Почистване на гласа на вашето устройство: маха паузи, бръмчене и шум, изравнява силата на звука",
 "Audio Info and Loudness": "Аудио информация и сила на звука",
 "Duration, sample rate, channels, loudness in LUFS, true peak, loudness range, clipping and a waveform": "Продължителност, честота на дискретизация, канали, сила на звука в LUFS, истински пик, диапазон на силата, изрязване и форма на вълната",
 "Waveform Image Generator": "Генератор на изображение на звукова вълна",

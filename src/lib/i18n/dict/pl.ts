@@ -2799,6 +2799,20 @@ const d: { [K in DictKey]?: string } = {
   "cmp.figNone": "Żadne kwoty, daty ani liczby nie zmieniły się między dwoma plikami.",
   "cmp.figContext": "Co",
   "cmp.figPage": "Strona",
+  "opt.freeMargin": "Trzymaj numery z dala od treści",
+  "opt.recipients": "Jedna kopia dla każdego imienia (po jednym wierszu, scalone)",
+  "choice.font.document": "Czcionka i rozmiar samego dokumentu",
+  "opt.redactPseudo": "Zastąp symbolami (Osoba A, E-mail 1…) i zapisz klucz prywatny",
+  "cert.fingerprint": "Dodaj kod QR z odciskiem pliku",
+  "cert.fingerprintHint": "Zeskanuj go, aby odczytać SHA-256 pliku sprzed podpisania (łącznie z narysowanymi znakami) i porównaj z kopią niepodpisaną.",
+  "ed.mergeChoose": "Wypełnij z pliku CSV (korespondencja seryjna)",
+  "ed.mergeClear": "Usuń CSV",
+  "ed.mergeHint": "Jeden wiersz na kopię. Kolumna o nazwie pola wypełnia to pole.",
+  "ed.mergeEmpty": "Ten plik nie ma wierszy pod pierwszym wierszem.",
+  "ed.mergeReady": "Zostanie utworzone: {n|one:# kopia|few:# kopie|many:# kopii|other:# kopii}, dopasowano {m} z {k} pól. Uruchom zapisze je w jednym ZIP-ie.",
+  "ed.mergeNoMatch": "Żadna kolumna nie nazywa się jak pole, więc kopie byłyby puste.",
+  "ed.mergeNameFrom": "Nazwij każdy plik według",
+  "ed.mergeNameNumber": "Numer wiersza",
 };
 
 export default d;

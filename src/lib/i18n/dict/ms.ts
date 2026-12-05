@@ -2799,6 +2799,20 @@ const d: { [K in DictKey]?: string } = {
   "cmp.figNone": "Tiada jumlah, tarikh atau bilangan yang berubah antara kedua-dua fail.",
   "cmp.figContext": "Apa",
   "cmp.figPage": "Halaman",
+  "opt.freeMargin": "Jauhkan nombor daripada kandungan",
+  "opt.recipients": "Satu salinan untuk setiap nama (satu baris setiap satu, digabungkan)",
+  "choice.font.document": "Fon dan saiz dokumen itu sendiri",
+  "opt.redactPseudo": "Gantikan dengan pemegang tempat (Orang A, E-mel 1…) dan simpan kunci peribadi",
+  "cert.fingerprint": "Tambah QR dengan cap jari fail",
+  "cert.fingerprintHint": "Imbas untuk membaca SHA-256 fail sebelum ditandatangani (termasuk tanda yang dilukis) dan bandingkan dengan salinan tanpa tandatangan.",
+  "ed.mergeChoose": "Isi daripada CSV (cantuman mel)",
+  "ed.mergeClear": "Alih keluar CSV",
+  "ed.mergeHint": "Satu baris setiap salinan. Lajur yang dinamakan seperti medan akan mengisinya.",
+  "ed.mergeEmpty": "Fail itu tiada baris di bawah baris pertamanya.",
+  "ed.mergeReady": "{n|other:# salinan} akan dibuat, {m} daripada {k} medan sepadan. Jalankan menyimpannya dalam satu ZIP.",
+  "ed.mergeNoMatch": "Tiada lajur yang dinamakan seperti medan, jadi salinan akan kosong.",
+  "ed.mergeNameFrom": "Namakan setiap fail daripada",
+  "ed.mergeNameNumber": "Nombor baris",
 };
 
 export default d;

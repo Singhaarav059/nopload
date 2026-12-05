@@ -1413,7 +1413,7 @@
 "Extract Audio from Video": "從影片中擷取音訊",
 "Save the soundtrack of an MP4, MOV or WebM as MP3, WAV, M4A, FLAC and more, whole or one part": "將 MP4、MOV 或 WebM 的音軌儲存為 MP3、WAV、M4A、FLAC 等，整段或某一部分",
 "Remove Silence": "刪除靜音",
-"Trim silent starts, ends and long pauses from recordings": "剪掉錄音開頭、結尾的靜音和過長的停頓",
+"Voice clean-up on your device: cut silences, hum and noise, even out the loudness": "在你的裝置上清理人聲:移除靜音、嗡聲和雜訊,並平衡音量",
 "Audio Info and Loudness": "音訊資訊和響度",
 "Duration, sample rate, channels, loudness in LUFS, true peak, loudness range, clipping and a waveform": "時長、取樣率、聲道、LUFS 響度、真峰值、響度範圍、削波和波形",
 "Waveform Image Generator": "波形圖生成器",

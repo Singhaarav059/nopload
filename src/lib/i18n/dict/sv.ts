@@ -2799,6 +2799,20 @@ const d: { [K in DictKey]?: string } = {
   "cmp.figNone": "Inga belopp, datum eller antal ändrades mellan de två filerna.",
   "cmp.figContext": "Vad",
   "cmp.figPage": "Sida",
+  "opt.freeMargin": "Håll siffrorna borta från innehållet",
+  "opt.recipients": "En kopia per namn (en rad var, sammanslagna)",
+  "choice.font.document": "Dokumentets eget teckensnitt och storlek",
+  "opt.redactPseudo": "Ersätt med platshållare (Person A, E-post 1…) och spara en privat nyckel",
+  "cert.fingerprint": "Lägg till en QR-kod med filens fingeravtryck",
+  "cert.fingerprintHint": "Skanna den för att läsa filens SHA-256 före signeringen (ritade markeringar inräknade) och jämför med den osignerade kopian.",
+  "ed.mergeChoose": "Fyll från en CSV (utskick med fältkoppling)",
+  "ed.mergeClear": "Ta bort CSV",
+  "ed.mergeHint": "En rad per kopia. En kolumn med samma namn som ett fält fyller i det.",
+  "ed.mergeEmpty": "Filen har inga rader under första raden.",
+  "ed.mergeReady": "{n|one:# kopia|other:# kopior} skapas, {m} av {k} fält matchade. Kör sparar dem i en ZIP.",
+  "ed.mergeNoMatch": "Ingen kolumn heter som ett fält, så kopiorna skulle bli tomma.",
+  "ed.mergeNameFrom": "Namnge varje fil efter",
+  "ed.mergeNameNumber": "Radnummer",
 };
 
 export default d;

@@ -2799,6 +2799,20 @@ const d: { [K in DictKey]?: string } = {
   "cmp.figNone": "Tidak ada jumlah, tanggal, atau hitungan yang berubah di antara kedua file.",
   "cmp.figContext": "Apa",
   "cmp.figPage": "Halaman",
+  "opt.freeMargin": "Jauhkan angka dari konten",
+  "opt.recipients": "Satu salinan untuk setiap nama (satu baris per nama, digabung)",
+  "choice.font.document": "Font dan ukuran dokumen itu sendiri",
+  "opt.redactPseudo": "Ganti dengan placeholder (Orang A, Email 1…) dan simpan kunci pribadi",
+  "cert.fingerprint": "Tambahkan QR berisi sidik jari berkas",
+  "cert.fingerprintHint": "Pindai untuk membaca SHA-256 berkas sebelum ditandatangani (termasuk tanda yang digambar) dan bandingkan dengan salinan yang belum ditandatangani.",
+  "ed.mergeChoose": "Isi dari CSV (mail merge)",
+  "ed.mergeClear": "Hapus CSV",
+  "ed.mergeHint": "Satu baris per salinan. Kolom yang bernama seperti bidang akan mengisinya.",
+  "ed.mergeEmpty": "Berkas itu tidak punya baris di bawah baris pertama.",
+  "ed.mergeReady": "{n|other:# salinan} akan dibuat, {m} dari {k} bidang cocok. Jalankan menyimpannya dalam satu ZIP.",
+  "ed.mergeNoMatch": "Tidak ada kolom yang bernama seperti bidang, jadi salinan akan kosong.",
+  "ed.mergeNameFrom": "Beri nama tiap berkas dari",
+  "ed.mergeNameNumber": "Nomor baris",
 };
 
 export default d;
