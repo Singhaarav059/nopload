@@ -121,6 +121,10 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const fromFile = !!conv?.files?.includes(fromVal);
   const fileInput = tool.input === "file" || tool.input === "files" || fromFile;
   const trayTool = useMemo(() => (conv ? { ...tool, accept: conv.accept?.[fromVal] ?? tool.accept, input: fromFile ? "file" as const : tool.input } : tool), [tool, conv, fromVal, fromFile]);
+  // On a pair page (From set to one format), files only "Any" takes switch From to Any.
+  const fromOpt = conv?.from ? tool.opts?.find((x) => x.key === conv.from) : undefined;
+  const anyOpt = fromOpt?.type === "select" ? fromOpt.choices.map((c) => (typeof c === "string" ? [c, c] : c)).find(([k]) => k === "any") : undefined;
+  const widen = conv?.from && anyOpt && fromVal !== "any" && conv.accept?.any ? { accept: conv.accept.any, label: anyOpt[1], then: () => setO((p) => ({ ...p, [conv.from!]: "any" })) } : undefined;
   // A file dropped on "Drop anything" arrives already loaded.
   const [text, setText] = useState(() => (tool.input === "text" && peekHandoff()?.text) || tool.sample || "");
   const [text2, setText2] = useState(tool.sample2 ?? "");
@@ -286,7 +290,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
             <Area label={tool.input2Label ?? kui(s, "ws.changed")} value={text2} onChange={setText2} onClear={() => setText2("")} sample={tool.sample2} />
           </div>
         )}
-        {fileInput && <Tray tool={trayTool} files={files} setFiles={setFiles} status={status} onRetry={tool.input === "files" ? retry : undefined} />}
+        {fileInput && <Tray tool={trayTool} files={files} setFiles={setFiles} status={status} onRetry={tool.input === "files" ? retry : undefined} widen={widen} />}
         {fileInput && tool.box && files[0] && (!tool.box.when || tool.box.when.is.includes(o[tool.box.when.key])) && <CropBox key={trayId(files[0])} file={files[0]} spec={tool.box} o={o} setO={setO} many={files.length > 1} />}
         {fileInput && tool.wave && files[0] && <WaveSelect key={trayId(files[0])} file={files[0]} spec={tool.wave} o={o} setO={setO} opts={tool.opts ?? []} many={files.length > 1} />}
         {busy && progress > 0 && progress < 1 && <Working name={tool.name} slug={tool.slug} family={tool.family} file={files[0]} />}

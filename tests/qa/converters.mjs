@@ -4,8 +4,11 @@
 //   node tests/qa/converters.mjs [--browsers chromium,webkit]
 import { engines, ensureServer, launch, base, recorder, must } from "./lib/common.mjs";
 import { moduleForNode } from "./lib/bundle.mjs";
+import { join } from "node:path";
+import { FX, makeFixtures } from "./fixtures.mjs";
 
 const R = recorder("converters");
+await makeFixtures();
 const server = await ensureServer();
 const data = await moduleForNode("src/lib/kit/data.ts", "qa-data");
 const dev = await moduleForNode("src/lib/kit/developer.ts", "qa-dev");
@@ -70,6 +73,23 @@ for (const engine of engines()) {
       await page.waitForFunction(() => /^\s*\[\s*\{/.test(document.querySelectorAll("main textarea")[1]?.value ?? ""), null, { timeout: 15000 })
         .catch(async () => { throw new Error(`no JSON result after Swap: ${(await page.locator("main").innerText()).slice(0, 200)}`); });
       return `input now ${JSON.stringify(input.split("\n")[0])}`;
+    } finally { await page.close(); }
+  });
+  await R.test(engine, "Pair page: a file only \"Any\" takes switches From to Any, not left out", async () => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(`${base}/en/mov-to-mp4`, { waitUntil: "networkidle" });
+      const from = page.locator("[data-kit-convert] select").first();
+      must((await from.inputValue()) === "mov", `mov-to-mp4 From is ${await from.inputValue()}`);
+      await page.waitForTimeout(500);
+      await page.locator("[data-kit-tool] input[type=file]:not([webkitdirectory]):not([data-from-file])").first().setInputFiles(join(FX, "tone.wav"));
+      await page.waitForFunction(() => document.querySelector("[data-kit-convert] select")?.value === "any", null, { timeout: 5000 })
+        .catch(() => { throw new Error("From stayed MOV"); });
+      const go = page.locator("button.kw-go").first();
+      must(!(await go.isDisabled()), "the WAV wasn't added: Process stays disabled");
+      const note = await page.locator("[data-kit-tool]").innerText();
+      must(!/left out/.test(note) && /From set to/.test(note), `note: ${note.match(/.*(left out|From set).*/)?.[0]}`);
+      return "tone.wav on mov-to-mp4: From → Any, file added";
     } finally { await page.close(); }
   });
   await browser.close();
