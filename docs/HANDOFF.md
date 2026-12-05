@@ -16,6 +16,9 @@ Repo: `combined` in this checkout (`/Users/aarav/Claude/Projects/nopload-combine
 
 ## Left to do, in order
 1. **Translate the remaining kit phrases:** 1,358 phrases × 17 locales (ar bg bn el fa hi ja ko mr sv sw ta te th tr uk ur), plus the en-only list from `node scripts/kit-i18n.mjs todo`. Method: `kit-i18n todo` → translate the JSON (sonnet) → `kit-i18n merge` → `kit-i18n check`.
+   - **Already running (started 12-05 afternoon):** 3 sonnet agents in worktrees, committing one locale at a time as `Kit run-time wording: <locale>`.
+   - Find their branches with `git log --all --oneline --grep='Kit run-time wording: ' | head -20`.
+   - Merge whatever locales landed, then do only the remaining ones.
 2. **Finish the unfinished editor branches** (each branch is `worktree-agent-<id>`; the worktrees are in `../pdf-tools/.claude/worktrees/agent-<id>`):
    - `ae9502c7c14d1499d`, Image Editor full rebuild (+2.9k lines). **18 tsc errors** in ImageEditor.tsx and image-editor/Editor.tsx. Fix these first.
    - `a123132986ede3fcf`, Edit PDF: in-place edits and one-screen layout. tsc clean, but unfinished.
