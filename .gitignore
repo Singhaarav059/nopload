@@ -64,3 +64,6 @@ scripts/audit/.inventory.json
 
 # scratch probes
 tests/qa/.tmp/
+
+# layout audit results (tests/audit/layout-audit.mjs)
+tests/audit/out/
