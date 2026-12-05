@@ -81,6 +81,7 @@ await suite(async ({ browser, test }) => {
     await open(page, "/en/compare-pdf");
     await pick(page, [original, inserted]);
     await page.getByText(fill("cmp.changes", { n: 1 })).waitFor({ timeout: 15000 });
+    await page.getByRole("tab", { name: t["cmp.text"] }).click();
     const heading = fill("cmp.pageAdded", { n: 1 });
     await page.getByRole("heading", { name: new RegExp(`^${heading}`) }).waitFor({ timeout: 5000 });
     if ((await page.locator("main article").count()) !== 1) throw new Error(`${await page.locator("main article").count()} pages listed`);
