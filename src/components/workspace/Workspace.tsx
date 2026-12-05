@@ -14,6 +14,7 @@ import { StepTrail } from "./StepTrail";
 import { Processing } from "./Processing";
 import { LoadingOrb } from "../LoadingOrb";
 import { ToolFacts } from "./ToolFacts";
+import { PdfConvertBar, PDF_CONVERTERS } from "./PdfConvertBar";
 import { useSplitHints } from "./splitHints";
 import { SplitPreview } from "./SplitPreview";
 import type { PageItem } from "./PageBoard";
@@ -545,6 +546,8 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   }
 
   const errorBox = error && <ErrorBox problem={error} toolId={tool.id} />;
+  // PDF converters: From and To, to switch to another pair with the same files.
+  const convertBar = PDF_CONVERTERS.has(tool.id) && <PdfConvertBar tool={tool} files={files} />;
   // Doing part of it first: the pages that fit, or a lighter resolution.
   const fit = heavy && drawn ? pagesThatFit(tool.id, bytes, options) : Infinity;
   const partFirst = heavy && tool.options.some((o) => o.key === "pageRange") && !String(options.pageRange ?? "").trim() && fit < drawn ? fit : 0;
@@ -614,6 +617,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       <div>
         {warn}
         {errorBox}
+        {convertBar}
         <form className="mx-auto flex max-w-[760px] flex-col gap-3 rounded-2xl border border-line bg-surface p-3 sm:flex-row"
           onSubmit={(e) => { e.preventDefault(); if (url.trim()) setStage("work"); }}>
           <label className="sr-only" htmlFor="url">{t("ws.urlLabel")}</label>
@@ -636,6 +640,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       <div>
         {warn}
         {errorBox}
+        {convertBar}
         {tool.mode === "scan" && (
           <div className="mx-auto mb-6 flex max-w-[760px] justify-center">
             <Scanner onCapture={(f) => addFiles([f])} />
@@ -802,6 +807,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       {warn}
       {heavyNote}
       {errorBox}
+      {convertBar}
       {consent}
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0">
