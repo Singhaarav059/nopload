@@ -855,18 +855,15 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
             <ImagePicker key={items[0].id} file={files[0]} level={String(options.level)} plan={(options.imagePlan ?? {}) as Record<string, ImageChoice>} setPlan={(p) => setOptions((o) => ({ ...o, imagePlan: p }))} />
           )}
         </div>
-        <aside className="card h-max p-5 min-[860px]:sticky min-[860px]:top-[88px] min-[860px]:max-h-[calc(100svh-104px)] min-[860px]:overflow-y-auto">
+        <aside className="card h-max p-5 min-[860px]:sticky min-[860px]:top-[88px] min-[860px]:max-h-[calc(100svh-176px)] min-[860px]:overflow-y-auto">
           <p className="mb-5 text-[14px] font-medium">{t("ws.options")}</p>
           {savedLine}
           <Options restore defs={tool.options} values={options} notes={notes} onChange={setOpt} />
           {tool.ai && <AiNotice task={tool.id} />}
-          <button className="btn btn-primary btn-lg mt-6 hidden w-full min-[860px]:inline-flex" onClick={start}>
-            {t(`tool.${tool.id}.action`)} <ArrowRight size={18} className="rtl:rotate-180" />
-          </button>
         </aside>
       </div>
-      {/* Phones: the action stays in reach at the bottom. */}
-      <div data-sticky-action className="sticky bottom-0 z-30 -mx-4 mt-6 border-t border-line bg-[color-mix(in_oklab,var(--bg)_92%,transparent)] px-4 py-3 backdrop-blur min-[860px]:hidden">
+      {/* The action stays in reach at the bottom of the window (a short window pushes the options panel's end below the fold). */}
+      <div data-sticky-action className="sticky bottom-0 z-30 -mx-4 mt-6 border-t border-line bg-[color-mix(in_oklab,var(--bg)_92%,transparent)] px-4 py-3 backdrop-blur min-[860px]:mx-0 min-[860px]:ms-auto min-[860px]:w-[340px] min-[860px]:rounded-t-2xl min-[860px]:border-x min-[860px]:px-5">
         <button className="btn btn-primary btn-lg w-full" onClick={start}>
           {t(`tool.${tool.id}.action`)} <ArrowRight size={18} className="rtl:rotate-180" />
         </button>
