@@ -1,4 +1,4 @@
-import { type KitTool, type Out, type Opt, xmlProblem, pairOf, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, lines, own } from "./types";
+import { type KitTool, type Out, type Opt, xmlProblem, pairOf, fmt, sel, tog, nm, rg, wide, tx, ta, col, pic, bytes, lines, own } from "./types";
 import { type RGB, parseColor, formats, hex, wcag, apca, simulate, CVD_TYPES, fixContrast, scale, SCALE_STEPS, mix, rotate, rgbToOklch, oklchToRgb, onColor, rgbToHsl } from "./lib/color";
 import { km } from "./msg";
 
@@ -183,11 +183,58 @@ function colorConvert(text: string, to: string): Out {
   return { table: { head: [km("Input"), label], rows: list.map((l) => { const c = parseColor(l); return [l, c ? pick(c, label) : "—"]; }) } };
 }
 
+// Drop a screenshot: read its text boxes on this device, check each line's colours, mark the failures on the picture.
+async function screenshotAudit(url: string, largeFrom: number, showPass: boolean, progress: (p: number) => void, signal?: AbortSignal): Promise<Out> {
+  const [{ engine, readPage }, { grayOf }, { audit }] = await Promise.all([import("@/lib/pdf/ocr"), import("@/lib/pdf/ocrprep"), import("./lib/contrastaudit")]);
+  const bmp = await createImageBitmap(await (await fetch(url)).blob());
+  const W = bmp.width, H = bmp.height, px = W * H, k = px < 4e6 ? 2 : Math.min(1, Math.sqrt(25e6 / px));
+  const ocr = new OffscreenCanvas(Math.max(1, Math.round(W * k)), Math.max(1, Math.round(H * k))), og = ocr.getContext("2d")!;
+  og.fillStyle = "#fff"; og.fillRect(0, 0, ocr.width, ocr.height); og.drawImage(bmp, 0, 0, ocr.width, ocr.height);
+  progress(0.1);
+  const eng = await engine.create("eng", 1, signal);
+  let found: { text: string; box: { x: number; y: number; w: number; h: number } }[] = [];
+  try {
+    const { words } = await readPage(eng.recognise, grayOf(og.getImageData(0, 0, ocr.width, ocr.height)));
+    const byLine = new Map<number, typeof words>();
+    for (const w of words) byLine.set(w.line, [...(byLine.get(w.line) ?? []), w]);
+    found = [...byLine.values()].map((ws) => {
+      const pts = ws.flatMap((w) => w.corners), x0 = Math.min(...pts.map((p) => p[0])), x1 = Math.max(...pts.map((p) => p[0])), y0 = Math.min(...pts.map((p) => p[1])), y1 = Math.max(...pts.map((p) => p[1]));
+      return { text: ws.map((w) => w.text).join(" "), box: { x: x0 / k, y: y0 / k, w: (x1 - x0) / k, h: (y1 - y0) / k } };
+    }).filter((l) => /[\p{L}\p{N}]/u.test(l.text));
+  } finally { await eng.stop(); }
+  progress(0.8);
+  const c = new OffscreenCanvas(W, H), g = c.getContext("2d")!;
+  g.drawImage(bmp, 0, 0);
+  const res = audit(g.getImageData(0, 0, W, H), found, largeFrom);
+  const bad = res.filter((r) => !r.pass), lw = Math.max(2, Math.round(Math.min(W, H) / 300));
+  g.font = `600 ${Math.max(11, Math.round(lw * 5))}px system-ui, sans-serif`; g.textBaseline = "bottom";
+  for (const r of res) {
+    if (r.pass && !showPass) continue;
+    const col = r.pass ? "#1a9a4a" : "#e5222b", b = r.box;
+    g.lineWidth = lw; g.strokeStyle = col; g.strokeRect(b.x - lw, b.y - lw, b.w + lw * 2, b.h + lw * 2);
+    const label = `${fmt(r.ratio, 1)}:1`, tw = g.measureText(label).width + 8, ty = b.y - lw > 18 ? b.y - lw : b.y + b.h + lw + 18;
+    g.fillStyle = col; g.fillRect(b.x - lw, ty - 18, tw, 18); g.fillStyle = "#fff"; g.fillText(label, b.x - lw + 4, ty - 2);
+  }
+  const image = await c.convertToBlob({ type: "image/png" });
+  progress(1);
+  if (!res.length) return { error: km("No text found in this picture. Try a larger or sharper screenshot.") };
+  return { parts: [
+    { stats: [[km("Lines checked"), fmt(res.length)], [km("Low contrast"), fmt(bad.length)], [km("Passing"), fmt(res.length - bad.length)], [km("Lowest ratio"), `${fmt(Math.min(...res.map((r) => r.ratio)), 2)}:1`]], note: km("Text and background colours are measured from the pixels, so gradients, photos and anti-aliasing can shift a ratio a little. Red boxes need 4.5:1 for normal text, 3:1 for large text.") },
+    { image, name: "contrast-audit.png" },
+    ...(bad.length ? [{ table: { head: [km("Text"), km("Text colour"), km("Background"), km("Ratio"), km("Needs"), km("Passing colour")], rows: bad.sort((a, b) => a.ratio - b.ratio).map((r) => [r.text.slice(0, 80), r.fg, r.bg, `${fmt(r.ratio, 2)}:1`, `${r.need}:1`, r.fix || "—"]) } }] : []),
+  ] };
+}
+
 export const DESIGN_TOOLS: KitTool[] = [
   d({ slug: "color-converter", name: "Color Converter", desc: "HEX, RGB, HSL, HWB, OKLCH, Lab, CMYK and more, from any CSS colour; one colour or a list", featured: true, input: "text", sample: "#7c5cff", keywords: "hex to rgb rgb to hex hsl oklch cmyk colour color code convert", opts: [sel("to", "Convert to", COLOR_TO, "all")], run: ({ text, o }) => colorConvert(text, String(o.to ?? "all")) }),
   d({ slug: "color-picker", name: "Color Picker", desc: "Pick a colour and get every format", opts: [col("c", "Colour", "#16a34a"), rg("a", "Alpha", 1, 0, 1, 0.01)], run: ({ o }) => colorOut({ ...C(o.c), a: +o.a }) }),
   d({ slug: "image-color-picker", name: "Image Color Picker", desc: "Click any pixel of an image to get its colour", custom: "color" }),
-  d({ slug: "contrast-checker", name: "Contrast Checker", desc: "WCAG 2.2 and APCA contrast, with a fix that passes", featured: true, opts: [tx("fg", "Text", "#8a8aa3"), tx("bg", "Background", "#ffffff"), own(sel("target", "Fix to reach", [["4.5", "AA normal text (4.5:1)"], ["3", "AA large text (3:1)"], ["7", "AAA normal text (7:1)"]]), { kind: "number", min: 1, max: 21, step: "any", default: "5" })], run: ({ o }) => {
+  d({ slug: "contrast-checker", name: "Contrast Checker", desc: "WCAG 2.2 and APCA contrast, with a fix that passes", featured: true, opts: [tx("fg", "Text", "#8a8aa3"), tx("bg", "Background", "#ffffff"), own(sel("target", "Fix to reach", [["4.5", "AA normal text (4.5:1)"], ["3", "AA large text (3:1)"], ["7", "AAA normal text (7:1)"]]), { kind: "number", min: 1, max: 21, step: "any", default: "5" }),
+    { ...pic("shot", "Or drop a screenshot to check all its text", 12 * 1024 * 1024), group: "Screenshot audit" },
+    { ...nm("large", "Count a line as large text from", 36, 12, 200, 1, "px tall"), group: "Screenshot audit" },
+    { ...tog("showPass", "Also mark lines that pass", false), group: "Screenshot audit" },
+  ], run: async ({ o, progress, signal }) => {
+    if (String(o.shot ?? "")) return screenshotAudit(String(o.shot), +o.large || 36, !!o.showPass, progress, signal);
     const fg = parseColor(String(o.fg)), bg = parseColor(String(o.bg));
     if (!fg || !bg) return { error: km("Enter two colours.") };
     const r = wcag(fg, bg), lc = apca(fg, bg), ok = (x: boolean) => (x ? km("Pass ✓") : km("Fail ✗"));
