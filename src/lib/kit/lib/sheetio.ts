@@ -68,6 +68,7 @@ export async function readBook(file: File): Promise<Book> {
         if (f?.underline) s.u = 1;
         if (f?.strike) s.s = 1;
         if (f?.size && f.size !== 11) s.size = f.size;
+        if (f?.name && f.name !== "Calibri") s.font = f.name;
         const fc = hexOf(f?.color as { argb?: string });
         if (fc && fc !== "#000000") s.color = fc;
         const fill = cell.fill as { type?: string; pattern?: string; fgColor?: { argb?: string } } | undefined;
@@ -140,7 +141,7 @@ export async function writeBook(book: Book, opts: { shown?: boolean } = {}): Pro
       }
       if (!opts.shown) { const nf = numFmtOf(s, lit?.fmt); if (nf) x.numFmt = nf; }
       if (!s) continue;
-      if (s.b || s.i || s.u || s.s || s.color || s.size) x.font = { name: "Calibri", size: s.size ?? 11, bold: !!s.b, italic: !!s.i, underline: !!s.u, strike: !!s.s, ...(s.color ? { color: { argb: argb(s.color) } } : {}) };
+      if (s.b || s.i || s.u || s.s || s.color || s.size || s.font) x.font = { name: s.font ?? "Calibri", size: s.size ?? 11, bold: !!s.b, italic: !!s.i, underline: !!s.u, strike: !!s.s, ...(s.color ? { color: { argb: argb(s.color) } } : {}) };
       if (s.fill) x.fill = { type: "pattern", pattern: "solid", fgColor: { argb: argb(s.fill) } };
       if (s.align || s.wrap) x.alignment = { ...(s.align ? { horizontal: s.align } : {}), ...(s.wrap ? { wrapText: true, vertical: "top" } : {}) };
       if (s.border) { const t = { style: "thin" as const, color: { argb: "FF7F7F7F" } }; x.border = { top: t, left: t, bottom: t, right: t }; }

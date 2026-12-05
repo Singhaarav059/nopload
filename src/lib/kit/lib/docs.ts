@@ -4,7 +4,9 @@
 // reading each word's computed style, so whatever markup made a word bold or red,
 // the .docx says the same.
 
-export type Paper = { size: "a4" | "letter" | "legal" | "a5"; land: boolean; margin: number /* mm */ };
+// head and foot: a line of text at the top and bottom of every page; num: page numbers in the
+// footer (centred, at the right, or "Page 2 of 5").
+export type Paper = { size: "a4" | "letter" | "legal" | "a5"; land: boolean; margin: number /* mm */; head?: string; foot?: string; num?: "" | "c" | "r" | "of" };
 // Width and height in millimetres.
 export const PAPERS: Record<Paper["size"], [number, number, string]> = { a4: [210, 297, "A4"], letter: [215.9, 279.4, "Letter"], legal: [215.9, 355.6, "Legal"], a5: [148, 210, "A5"] };
 export const mmPx = (mm: number) => (mm * 96) / 25.4;
@@ -18,7 +20,7 @@ export const SIZES = [8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48
 
 const BLOCKS = new Set(["P", "H1", "H2", "H3", "H4", "H5", "H6", "UL", "OL", "LI", "TABLE", "THEAD", "TBODY", "TFOOT", "TR", "TD", "TH", "BLOCKQUOTE", "PRE", "HR", "DIV", "FIGURE", "FIGCAPTION", "CAPTION", "COLGROUP", "COL"]);
 const INLINE = new Set(["B", "STRONG", "I", "EM", "U", "S", "STRIKE", "DEL", "INS", "SUB", "SUP", "SPAN", "FONT", "A", "BR", "IMG", "CODE", "MARK", "SMALL", "BIG"]);
-const STYLES = new Set(["font-weight", "font-style", "text-decoration", "text-decoration-line", "color", "background-color", "font-size", "font-family", "text-align", "line-height", "margin-left", "padding-left", "text-indent", "vertical-align", "width", "border", "border-collapse", "list-style-type", "page-break-before", "break-before", "direction", "unicode-bidi"]);
+const STYLES = new Set(["font-weight", "font-style", "text-decoration", "text-decoration-line", "color", "background-color", "font-size", "font-family", "text-align", "line-height", "margin-left", "padding-left", "text-indent", "vertical-align", "width", "border", "border-collapse", "list-style-type", "page-break-before", "break-before", "direction", "unicode-bidi", "float", "display", "margin-right", "margin-top", "margin-bottom"]);
 
 // Only plain document markup survives: no scripts, handlers, frames, forms or remote pictures.
 export function clean(html: string): string {
@@ -131,9 +133,10 @@ async function wordPicture(img: HTMLImageElement): Promise<{ data: Uint8Array; t
 
 // ---------- Word ----------
 
-export async function toDocx(page: HTMLElement, paper: Paper, title: string): Promise<Blob> {
+// `pageOf`: "Page {n} of {total}" in the page's language, for page numbers written that way.
+export async function toDocx(page: HTMLElement, paper: Paper, title: string, pageOf = "Page {n} of {total}"): Promise<Blob> {
   const d = await import("docx");
-  const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, Table, TableRow, TableCell, WidthType, ImageRun, ExternalHyperlink, LevelFormat, BorderStyle, ShadingType, PageOrientation } = d;
+  const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, Table, TableRow, TableCell, WidthType, ImageRun, ExternalHyperlink, LevelFormat, BorderStyle, ShadingType, PageOrientation, Header, Footer, PageNumber, HorizontalPositionRelativeFrom, VerticalPositionRelativeFrom, HorizontalPositionAlign, TextWrappingType, TextWrappingSide } = d;
   const pageCs = getComputedStyle(page);
   let lists = 0;
   // start and end as the paragraph runs: right to left, start is the right.
@@ -147,7 +150,15 @@ export async function toDocx(page: HTMLElement, paper: Paper, title: string): Pr
       if (r.img) {
         const w = r.img.width || r.img.naturalWidth || 200, h = r.img.height || r.img.naturalHeight || 150;
         const pic = await wordPicture(r.img);
-        kids.push(new ImageRun({ type: pic.type, data: pic.data, transformation: { width: Math.round(w), height: Math.round(h) } } as ConstructorParameters<typeof ImageRun>[0]));
+        // A picture with words flowing round it (float left or right on the page) floats in Word too.
+        const side = getComputedStyle(r.img).float;
+        const floating = side === "left" || side === "right" ? {
+          horizontalPosition: { relative: HorizontalPositionRelativeFrom.COLUMN, align: side === "left" ? HorizontalPositionAlign.LEFT : HorizontalPositionAlign.RIGHT },
+          verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: 0 },
+          wrap: { type: TextWrappingType.SQUARE, side: side === "left" ? TextWrappingSide.RIGHT : TextWrappingSide.LEFT },
+          margins: { left: 114300, right: 114300, top: 0, bottom: 57150 },
+        } : undefined;
+        kids.push(new ImageRun({ type: pic.type, data: pic.data, transformation: { width: Math.round(w), height: Math.round(h) }, ...(floating ? { floating } : {}) } as ConstructorParameters<typeof ImageRun>[0]));
         continue;
       }
       const run = new TextRun({
@@ -239,7 +250,18 @@ export async function toDocx(page: HTMLElement, paper: Paper, title: string): Pr
     title, creator: "AllKit",
     styles: { default: { document: { run: { font: firstFont(pageCs.fontFamily) || "Calibri", size: Math.round(parseFloat(pageCs.fontSize) * 0.75 * 2) } } } },
     numbering: { config: [{ reference: "num", levels }] },
-    sections: [{ properties: { page: { size: { width: Math.round((w / 25.4) * 1440), height: Math.round((h / 25.4) * 1440), orientation: paper.land ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT }, margin: { top: m, right: m, bottom: m, left: m } } }, children: children.length ? children : [new Paragraph("")] }],
+    sections: [{
+      properties: { page: { size: { width: Math.round((w / 25.4) * 1440), height: Math.round((h / 25.4) * 1440), orientation: paper.land ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT }, margin: { top: m, right: m, bottom: m, left: m, header: Math.round(m / 2), footer: Math.round(m / 2) } } },
+      ...(paper.head?.trim() ? { headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: paper.head.trim(), color: "666666", size: 18 })] })] }) } } : {}),
+      ...(paper.foot?.trim() || paper.num ? { footers: { default: new Footer({ children: [new Paragraph({
+        alignment: paper.num === "r" ? AlignmentType.RIGHT : AlignmentType.CENTER,
+        children: [
+          ...(paper.foot?.trim() ? [new TextRun({ text: paper.foot.trim() + (paper.num ? "  ·  " : ""), color: "666666", size: 18 })] : []),
+          ...(paper.num === "of" ? [new TextRun({ children: pageOf.split(/(\{n\}|\{total\})/).filter(Boolean).map((x) => (x === "{n}" ? PageNumber.CURRENT : x === "{total}" ? PageNumber.TOTAL_PAGES : x)), color: "666666", size: 18 })] : paper.num ? [new TextRun({ children: [PageNumber.CURRENT], color: "666666", size: 18 })] : []),
+        ],
+      })] }) } } : {}),
+      children: children.length ? children : [new Paragraph("")],
+    }],
   });
   return Packer.toBlob(doc);
 }
@@ -267,4 +289,30 @@ export function toText(page: HTMLElement): string {
 export function counts(text: string) {
   const words = (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
   return { words, chars: text.replace(/\s/g, "").length, charsAll: text.length };
+}
+
+// The header and footer lines of a Word file (its first section's default ones) and whether
+// the footer numbers the pages, for the page setup (the page itself comes from mammoth,
+// which leaves them out).
+export async function docxHeadFoot(data: Uint8Array): Promise<Pick<Paper, "head" | "foot" | "num">> {
+  const JSZip = (await import("jszip")).default;
+  const zip = await JSZip.loadAsync(data);
+  const doc = (await zip.file("word/document.xml")?.async("string")) ?? "", rels = (await zip.file("word/_rels/document.xml.rels")?.async("string")) ?? "";
+  const part = async (kind: "header" | "footer") => {
+    const refs = [...doc.matchAll(new RegExp(`<w:${kind}Reference\\b[^>]*>`, "g"))].map((m) => m[0]);
+    const ref = refs.find((r) => /w:type="default"/.test(r)) ?? refs[0];
+    const id = ref?.match(/r:id="([^"]+)"/)?.[1];
+    const rel = id ? [...rels.matchAll(/<Relationship\b[^>]*>/g)].map((m) => m[0]).find((r) => r.includes(`Id="${id}"`)) : undefined;
+    const target = rel?.match(/Target="([^"]+)"/)?.[1];
+    return target ? (await zip.file(`word/${target.replace(/^\/?word\//, "")}`)?.async("string")) ?? "" : "";
+  };
+  const unxml = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+  // The words, without the page number fields' own (a number frozen when it was saved).
+  const words = (xml: string) => unxml([...xml.replace(/<w:fldSimple\b[\s\S]*?<\/w:fldSimple>/g, "").replace(/<w:fldChar[^>]*w:fldCharType="begin"[\s\S]*?<w:fldChar[^>]*w:fldCharType="end"[^>]*\/>/g, "").matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join("")).replace(/\s+/g, " ").trim();
+  const h = await part("header"), f = await part("footer");
+  const paged = /\bPAGE\b/.test(f), total = /\bNUMPAGES\b/.test(f), right = /<w:jc w:val="(right|end)"/.test(f);
+  let foot = words(f);
+  // "Page  of " left once the numbers are taken out says nothing on its own.
+  if (paged && foot.split(" ").length <= 3 && foot.length <= 16) foot = "";
+  return { head: words(h) || undefined, foot: foot || undefined, num: paged ? (total ? "of" : right ? "r" : "c") : undefined };
 }
