@@ -12,7 +12,7 @@
 // check skips a language not started yet (English shown) and fails when a started one misses a phrase, gives two tools one name, keeps a phrase nothing uses any
 // more, or changes a placeholder ({name}, {n}, a plural block) or a code-like token.
 import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, posix, relative } from "node:path";
 import { moduleForNode } from "../tests/qa/lib/bundle.mjs";
 import { root, RESULTS } from "../tests/qa/lib/common.mjs";
 
@@ -37,10 +37,14 @@ export function scan() {
   const custom = {}, msg = {};
   const dir = join(root, "src/components/kit/custom");
   const ws = readFileSync(join(root, "src/components/kit/KitWorkspace.tsx"), "utf8");
+  // A screen's own files, followed through relative imports (./Parts, ./doc/Panels, ../ed/Pop).
   const files = (name, seen = new Set()) => {
     if (seen.has(name) || !existsSync(join(dir, `${name}.tsx`))) return seen;
     seen.add(name);
-    for (const m of readFileSync(join(dir, `${name}.tsx`), "utf8").matchAll(/from "\.\/(\w+)"/g)) files(m[1], seen);
+    for (const m of readFileSync(join(dir, `${name}.tsx`), "utf8").matchAll(/from "(\.\.?\/[\w./]+)"/g)) {
+      const to = posix.normalize(posix.join(posix.dirname(name), m[1]));
+      if (!to.startsWith("..")) files(to, seen);
+    }
     return seen;
   };
   for (const [, name, file] of ws.matchAll(/^\s*(\w+): lazy\(\(\) => import\("\.\/custom\/(\w+)"\)/gm)) {
