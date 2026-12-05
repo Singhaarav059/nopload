@@ -1,5 +1,5 @@
 import { cropRect } from "./lib/cropbox";
-import { type KitTool, type Opt, type Out, type OutFile, type Vals, type Failure, type Ctx, why, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, own, ratioOf, batchify, batchSome } from "./types";
+import { type KitTool, type Opt, type Out, type OutFile, type Vals, type Failure, type Ctx, why, fmt, pairOf, sel, tog, nm, rg, wide, tx, ta, col, bytes, own, ratioOf, batchify, batchSome } from "./types";
 import { IMAGE_FORMATS, IMAGE_FORMAT_IDS, type ImageFormatId } from "../formats";
 import { fmtOpt, fmtCheck, encControls, encFrom, imgFmt } from "./fmtopts";
 import { resizeWith, METHODS, type Method } from "./lib/resample";
@@ -117,17 +117,33 @@ function inscribed(w: number, h: number, r: number): [number, number] {
   return [(w * cs - h * sn) / c2, (h * cs - w * sn) / c2];
 }
 
-// One file type to another. "Convert to" starts on the page's pair and offers every
-// other format too, so someone on HEIC to JPG can take PNG or WebP without leaving.
-const toOpt = (first: ImageFormatId): Opt => ({ ...sel("to", "Convert to", [[first, IMAGE_FORMATS[first].label], ...IMAGE_FORMAT_IDS.filter((f) => f !== first).map((f) => [f, IMAGE_FORMATS[f].label] as [string, string])]), check: fmtCheck } as Opt);
-const conv = (slug: string, from: string, to: Fmt, accept: string, extra = ""): KitTool => {
-  const t = im({
-    slug, name: `${from} to ${to === "jpeg" ? "JPG" : to.toUpperCase()}`, desc: `Convert ${from} images to ${to === "jpeg" ? "JPG" : to.toUpperCase()} (or any other format) in your browser, in bulk${extra}`, accept, noFmt: true, keywords: `${from} ${to} convert`,
-    opts: [toOpt(to as ImageFormatId), ...encControls("to"), ...convOpts("when")], fn: (img, o) => convDraw(img, o, String(o.to || to)),
-  });
-  t.run = ({ files, o, progress, signal, onFile }) => each(files, o, (img) => convDraw(img, o, String(o.to || to)), progress, (o.to || to) as Fmt, "", `${slug}.zip`, 0, { signal, onFile });
-  return t;
-};
+// Convert Images: "From" narrows the file picker to one kind (the converter reads
+// any picture whatever it says); each pair's page ("HEIC to JPG") is the same tool set to that pair.
+const FROM: [string, string, string][] = [
+  ["any", "Any image", ACCEPT], ["jpeg", "JPG", ".jpg,.jpeg,.jfif,image/jpeg"], ["png", "PNG", ".png,image/png"], ["webp", "WebP", ".webp,image/webp"],
+  ["heic", "HEIC", ".heic,.heif,image/heic,image/heif"], ["avif", "AVIF", ".avif,image/avif"], ["tiff", "TIFF", ".tif,.tiff,image/tiff"], ["bmp", "BMP", ".bmp,image/bmp"],
+  ["gif", "GIF", ".gif,image/gif"], ["svg", "SVG", ".svg,image/svg+xml"], ["ico", "ICO", ".ico,image/x-icon,image/vnd.microsoft.icon"], ["jxl", "JPEG XL", ".jxl,image/jxl"],
+];
+const fromOpt = sel("from", "From", FROM.map(([k, l]) => [k, l] as [string, string]), "any");
+const IMAGE_PAIRS: [string, string, string, string][] = [
+  ["jpg-to-png", "JPG", "png", ""],
+  ["png-to-jpg", "PNG", "jpeg", "; transparency becomes white"],
+  ["webp-to-png", "WebP", "png", ""],
+  ["webp-to-jpg", "WebP", "jpeg", ""],
+  ["png-to-webp", "PNG", "webp", ""],
+  ["jpg-to-webp", "JPG", "webp", ""],
+  ["heic-to-jpg", "HEIC", "jpeg", "; iPhone photos open anywhere"],
+  ["heic-to-png", "HEIC", "png", ""],
+  ["avif-to-jpg", "AVIF", "jpeg", ""],
+  ["avif-to-png", "AVIF", "png", ""],
+  ["tiff-to-jpg", "TIFF", "jpeg", ""],
+  ["tiff-to-png", "TIFF", "png", ""],
+  ["bmp-to-png", "BMP", "png", ""],
+  ["gif-to-png", "GIF", "png", " (first frame)"],
+  ["png-to-ico", "PNG", "ico", " with 16, 32, 48 and 64 px sizes"],
+  ["svg-to-jpg", "SVG", "jpeg", ""],
+  ["jpg-to-bmp", "JPG", "bmp", ""],
+];
 
 // Pixel helpers (work on ImageData in place).
 const clamp255 = (x: number) => (x < 0 ? 0 : x > 255 ? 255 : x);
@@ -620,24 +636,7 @@ const passportFn = (img: Src, o: Vals): Cv => {
 
 export const IMAGE_TOOLS: KitTool[] = [
   // ---- Convert
-  im({ slug: "image-converter", name: "Image Converter", desc: "Convert between JPG, PNG, WebP, AVIF, JPEG XL, GIF, BMP, TIFF, ICO, HEIC and SVG, in bulk, with a size cap", featured: true, noFmt: true, opts: [{ ...sel("to", "Convert to", IMAGE_FORMAT_IDS.map((f) => [f, IMAGE_FORMATS[f].label] as [string, string])), check: fmtCheck } as Opt, ...encControls("to"), ...convOpts("when")], fn: (img, o) => convDraw(img, o, String(o.to)) }),
-  conv("jpg-to-png", "JPG", "png", ".jpg,.jpeg,.jfif,image/jpeg"),
-  conv("png-to-jpg", "PNG", "jpeg", ".png,image/png", "; transparency becomes white"),
-  conv("webp-to-png", "WebP", "png", ".webp,image/webp"),
-  conv("webp-to-jpg", "WebP", "jpeg", ".webp,image/webp"),
-  conv("png-to-webp", "PNG", "webp", ".png,image/png"),
-  conv("jpg-to-webp", "JPG", "webp", ".jpg,.jpeg,image/jpeg"),
-  conv("heic-to-jpg", "HEIC", "jpeg", ".heic,.heif,image/heic,image/heif", "; iPhone photos open anywhere"),
-  conv("heic-to-png", "HEIC", "png", ".heic,.heif,image/heic,image/heif"),
-  conv("avif-to-jpg", "AVIF", "jpeg", ".avif,image/avif"),
-  conv("avif-to-png", "AVIF", "png", ".avif,image/avif"),
-  conv("tiff-to-jpg", "TIFF", "jpeg", ".tif,.tiff,image/tiff"),
-  conv("tiff-to-png", "TIFF", "png", ".tif,.tiff,image/tiff"),
-  conv("bmp-to-png", "BMP", "png", ".bmp,image/bmp"),
-  conv("gif-to-png", "GIF", "png", ".gif,image/gif", " (first frame)"),
-  conv("png-to-ico", "PNG", "ico", ".png,image/png,image/*", " with 16, 32, 48 and 64 px sizes"),
-  conv("svg-to-jpg", "SVG", "jpeg", ".svg,image/svg+xml"),
-  conv("jpg-to-bmp", "JPG", "bmp", ".jpg,.jpeg,image/jpeg,image/*"),
+  im({ slug: "image-converter", name: "Convert Images", desc: "Any picture to JPG, PNG, WebP, AVIF, JPEG XL, GIF, BMP, TIFF or ICO, from HEIC, SVG and the rest too, in bulk, with a size cap", featured: true, noFmt: true, opts: [fromOpt, { ...sel("to", "Convert to", IMAGE_FORMAT_IDS.map((f) => [f, IMAGE_FORMATS[f].label] as [string, string]), "png"), check: fmtCheck } as Opt, ...encControls("to"), ...convOpts("when")], fn: (img, o) => convDraw(img, o, String(o.to)) }),
   // ---- Resize, compress, crop
   im({ slug: "image-resizer", name: "Image Resizer", desc: "Resize by percent, width, height, exact size, a common size or print size in cm or inches; several sizes at once for srcset and @2x; Lanczos or pixel-art resampling", featured: true, keywords: "srcset retina 2x print cm inches dpi lanczos pixel art", opts: sizeOpts, fn: (img, o) => resizeTo(img, o) }),
   im({ slug: "image-compressor", name: "Image Compressor", desc: "Smaller JPG, WebP and PNG files; MozJPEG for the best JPGs", featured: true, noFmt: true, opts: [sel("fmt", "Save as", [["jpeg", "JPG (MozJPEG)"], ["webp", "WebP"], ["avif", "AVIF (smallest)"], ["jxl", "JPEG XL"], ["same", "Same as original"], ["png", "PNG (fewer colours, oxipng)"]]), ...encControls("fmt").map((x) => (x.key === "q" ? { ...x, default: 0.75 } as Opt : x.key === "e_colors" ? { ...x, default: "256" } as Opt : x)), nm("maxw", "Shrink if wider than (0 = keep)", 0, 0, 20000, 1, "px"), { ...tog("keepSmaller", "Keep the original when it's already smaller", true), help: "A well-compressed file can come out bigger; then the original is kept as it was." }], fn: (img, o) => (+o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img)) }),
@@ -2261,3 +2260,11 @@ cmp0.run = async (c) => {
 export const prepare = prepareImageCode;
 // One-file tools that make files take many: each is done on its own with the same settings.
 batchSome(IMAGE_TOOLS, ["split-scanned-photos", "split-image", "gif-to-frames"]);
+
+// Convert Images' pair pages, made last so they carry everything the converter has.
+conv0.convert = { from: "from", to: "to", accept: Object.fromEntries(FROM.map(([k, , acc]) => [k, acc])) };
+const fmtName = (f: string) => (f === "jpeg" ? "JPG" : f.toUpperCase());
+for (const [slug, from, to, extra] of IMAGE_PAIRS) {
+  const key = FROM.find(([, l]) => l === from)![0];
+  IMAGE_TOOLS.push(pairOf(conv0, slug, `${from} to ${fmtName(to)}`, `Convert ${from} images to ${fmtName(to)} (or any other format) in your browser, in bulk${extra}`, { from: key, to }, `${from} ${to} convert`));
+}

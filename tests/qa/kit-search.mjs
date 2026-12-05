@@ -41,6 +41,14 @@ test("word counter", pick("word-counter"));
 test("free online qr code generator", pick("qr-generator"));
 // A query of only filler words still searches.
 test("to", KIT.filter((t) => `${t.name} ${t.desc}`.toLowerCase().includes("to")).slice(0, 3).map((t) => t.slug));
+// Lists and the site's search show one converter per family, not its pair pages:
+// a pair's name still finds the converter.
+const listed = (q) => KIT.filter((t) => !t.under).filter(kitMatcher(q)).map((t) => t.slug);
+for (const [q, slug] of [["jpeg to png", "image-converter"], ["json to csv", "data-converter"], ["mov to mp4", "media-converter"], ["hex to rgb", "color-converter"], ["text to binary", "text-code-converter"], ["markdown to html", "text-format-converter"], ["celsius to fahrenheit", "unit-converter"]]) {
+  const got = listed(q);
+  if (!got.includes(slug)) { failed++; console.log(`FAIL listed "${q}": no ${slug} (${got.slice(0, 5).join(", ") || "nothing"})`); }
+  else console.log(`ok   listed "${q}" → ${slug}`);
+}
 // Each query must find something.
 for (const q of ["shrink image", "mp3 cut", "jpeg to png"]) if (!find(q).length) { failed++; console.log(`FAIL "${q}" finds nothing`); }
 // "cut" must not pull in clipboard tools; "resize" must not pull in grayscale.

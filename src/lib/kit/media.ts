@@ -1,4 +1,4 @@
-import { type KitTool, type Opt, type Out, type Vals, type Failure, batchify, why, fmt, sel, tog, nm, rg, wide, tx, ta, bytes, own, ratioOf } from "./types";
+import { type KitTool, type Opt, type Out, type Vals, type Failure, batchify, pairOf, why, fmt, sel, tog, nm, rg, wide, tx, ta, bytes, own, ratioOf } from "./types";
 import { AUDIO_FORMATS, type AudioFormatId } from "../formats";
 import { VIDEO_TOOLS, upgradeVideo } from "./video";
 import { LOUDNESS_PRESETS } from "./lib/loudness";
@@ -469,3 +469,47 @@ for (const t of MEDIA_TOOLS) if (WAVES[t.slug]) t.wave = WAVES[t.slug];
 const BATCH = new Set(["audio-trimmer", "change-audio-volume", "audio-speed-changer", "reverse-audio", "remove-silence", "ringtone-maker", "audio-tempo-changer", "audio-pitch-changer", "audio-fade", "stereo-to-mono", "extract-audio-from-video", "video-to-mp3", "waveform-generator", "audio-spectrogram",
   "video-to-gif", "video-thumbnail", "video-trimmer", "mute-video", "rotate-video", "video-speed-changer", "add-text-to-video", "video-crop", "video-contact-sheet", "reverse-video", "loop-video", "stabilize-video", "video-splitter"]);
 MEDIA_TOOLS.forEach((t, i) => { if (BATCH.has(t.slug)) MEDIA_TOOLS[i] = batchify(t, `${t.slug}.zip`); });
+
+// ── Convert Audio & Video: any sound or video file to a video format, a GIF or a sound
+// format, from one place. The video and sound converters do the work, each with all its
+// settings (shown for the formats they apply to); their pages are this tool set to a pair.
+const vconv = MEDIA_TOOLS.find((t) => t.slug === "video-converter")!, aconv = MEDIA_TOOLS.find((t) => t.slug === "audio-converter")!;
+const V_TO = ["mp4", "mov", "mkv", "webm", "avi"], A_TO: string[] = AUDIO_IDS.map((f) => (f === "webm" ? "awebm" : f));
+const aId = (v: string) => (v === "awebm" ? "webm" : v);
+const vTo = (vconv.opts ?? []).find((x) => x.key === "fmt") as Extract<Opt, { type: "select" }>;
+const aTo = (aconv.opts ?? []).find((x) => x.key === "afmt") as Extract<Opt, { type: "select" }>;
+const MFROM: [string, string, string][] = [
+  ["any", "Any audio or video", `${VIDEO},${AUDIO}`], ["mp4", "MP4", ".mp4,.m4v,video/mp4"], ["mov", "MOV", ".mov,video/quicktime"], ["mkv", "MKV", ".mkv,video/x-matroska"], ["webm", "WebM", ".webm,video/webm,audio/webm"],
+  ["mp3", "MP3", ".mp3,audio/mpeg"], ["wav", "WAV", ".wav,audio/wav,audio/x-wav"], ["m4a", "M4A / AAC", ".m4a,.aac,audio/mp4,audio/aac"], ["ogg", "OGG", ".ogg,.oga,audio/ogg"], ["opus", "Opus", ".opus,audio/opus"], ["flac", "FLAC", ".flac,audio/flac"], ["aiff", "AIFF", ".aif,.aiff,audio/aiff"],
+];
+// A setting tied to the video format, or to the sound format, now follows "Convert to".
+const follow = (x: Opt, mine: string[], key: string, map = (v: string) => v): Opt =>
+  !x.when ? ({ ...x, when: { key: "to", is: mine } } as Opt) : x.when.key === key ? ({ ...x, when: { key: "to", is: x.when.is.map((v) => map(String(v))) } } as Opt) : x;
+const mediaConv: KitTool = {
+  slug: "media-converter", family: "media", name: "Convert Audio & Video", featured: true, input: "files", perFile: true, live: false, accept: `${VIDEO},${AUDIO}`,
+  desc: "Any video or sound file to MP4, MOV, MKV, WebM, GIF, MP3, WAV, M4A, OGG, Opus, FLAC or AIFF, in bulk, with every setting for the format you pick",
+  keywords: "mov to mp4 mkv to mp4 webm to mp4 mp4 to mp3 wav to mp3 m4a to mp3 flac video audio converter",
+  opts: [
+    sel("from", "From", MFROM.map(([k, l]) => [k, l] as [string, string]), "any"),
+    { ...sel("to", "Convert to", [...vTo.choices.filter((c) => (Array.isArray(c) ? c[0] : c) !== "audio"), ...AUDIO_IDS.map((f) => [f === "webm" ? "awebm" : f, AUDIO_FORMATS[f].label] as [string, string])], "mp4"),
+      check: async (v: string) => (A_TO.includes(v) ? (aTo.check ? aTo.check(aId(v)) : true) : vTo.check ? vTo.check(v) : true) } as Opt,
+    ...(vconv.opts ?? []).filter((x) => x.key !== "fmt" && x.when?.key !== "afmt" && !(aconv.opts ?? []).some((a) => a.key === x.key) && !(x.when?.key === "fmt" && x.when.is.length === 1 && x.when.is[0] === "audio")).map((x) => follow(x, [...V_TO, "gif"], "fmt")),
+    ...(aconv.opts ?? []).filter((x) => x.key !== "afmt").map((x) => follow(x, A_TO, "afmt", (v) => (v === "webm" ? "awebm" : v))),
+  ],
+  run: async (c) => {
+    const to = String(c.o.to);
+    if (A_TO.includes(to)) return aconv.run!({ ...c, o: { ...Object.fromEntries((aconv.opts ?? []).map((x) => [x.key, x.default])), ...c.o, afmt: aId(to) } });
+    return vconv.run!({ ...c, o: { ...Object.fromEntries((vconv.opts ?? []).map((x) => [x.key, x.default])), ...c.o, fmt: to } });
+  },
+  convert: { from: "from", to: "to", accept: Object.fromEntries(MFROM.map(([k, , a]) => [k, a])) },
+};
+MEDIA_TOOLS.splice(MEDIA_TOOLS.indexOf(aconv), 1);
+MEDIA_TOOLS.splice(MEDIA_TOOLS.indexOf(vconv), 1, mediaConv);
+// The old converters' pages, and the pairs people look for.
+const mpair = (slug: string, name: string, desc: string, set: Vals, keywords?: string) => pairOf(mediaConv, slug, name, desc, set, keywords);
+MEDIA_TOOLS.push(
+  mpair("video-converter", vconv.name, vconv.desc, { from: "any", to: "mp4" }, vconv.keywords),
+  mpair("audio-converter", aconv.name, aconv.desc, { from: "any", to: "mp3" }, aconv.keywords),
+  ...([["mov", "mp4"], ["mkv", "mp4"], ["webm", "mp4"], ["mp4", "webm"], ["wav", "mp3"], ["m4a", "mp3"], ["flac", "mp3"], ["mp3", "wav"]] as const).map(([f, t]) =>
+    mpair(`${f}-to-${t}`, `${f.toUpperCase()} to ${t.toUpperCase()}`.replace("WEBM", "WebM"), `Convert ${f.toUpperCase()} files to ${t.toUpperCase()} (or any other format) in your browser, in bulk`.replace("WEBM", "WebM"), { from: f, to: t })),
+);

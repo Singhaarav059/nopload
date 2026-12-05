@@ -1,4 +1,4 @@
-import { type KitTool, type Out, jsonProblem, lines, fmt, sel, tog, nm, tx, ta, col, own } from "./types";
+import { type KitTool, type Out, type Opt, type Vals, jsonProblem, lines, fmt, sel, tog, nm, tx, ta, col, own, pairOf } from "./types";
 import { diffHtml, caseOf, slug } from "./text";
 import { parseYaml, stringifyYaml } from "./lib/yaml";
 import { parseCsv } from "./lib/csv";
@@ -862,3 +862,72 @@ export const DEV_TOOLS: KitTool[] = [
     return { stats: [["Decimal", v.toString(10)], ["Hex", v.toString(16).toUpperCase()], ["Binary", v.toString(2)], ["Octal", v.toString(8)], ["Base 36", v.toString(36)], ...extra] };
   } }),
 ];
+
+// Data formats are converted on the Data family's Convert Data (lib/kit/data.ts), which
+// these do the work for; their pages are its pairs now.
+const DATA_FORMATS = ["yaml-json", "json-to-yaml", "xml-to-json", "json-to-xml", "csv-to-sql", "json-to-sql"];
+export const DATA_FORMAT_TOOLS: Record<string, KitTool> = Object.fromEntries(DATA_FORMATS.map((s) => [s, DEV_TOOLS.find((t) => t.slug === s)!]));
+for (const s of DATA_FORMATS) DEV_TOOLS.splice(DEV_TOOLS.findIndex((t) => t.slug === s), 1);
+
+// ── Convert Text & Codes: text to binary, hex, octal, decimal, code points or Unicode
+// escapes and back, or one of those straight to another (read as text on the way). Each
+// one's own tool does its part; their pages are this tool set to the pair.
+const CODE_TOOLS = ["binary-converter", "ascii-converter", "octal-converter", "unicode-converter", "code-point-converter", "hex-encoder", "hex-decoder"];
+const codeTool: Record<string, KitTool> = Object.fromEntries(CODE_TOOLS.map((s) => [s, DEV_TOOLS.find((t) => t.slug === s)!]));
+const codeAt = DEV_TOOLS.findIndex((t) => t.slug === "hex-encoder");
+for (const s of CODE_TOOLS) DEV_TOOLS.splice(DEV_TOOLS.findIndex((t) => t.slug === s), 1);
+const CODES: [string, string][] = [["text", "Text"], ["binary", "Binary"], ["hex", "Hex"], ["octal", "Octal"], ["dec", "Decimal codes"], ["cp", "Code points (U+)"], ["esc", "Unicode escapes"]];
+const step = async (slug: string, text: string, o: Vals): Promise<string> => {
+  const t = codeTool[slug];
+  const r = await t.run!({ text, text2: "", files: [], progress: () => {}, o: { ...Object.fromEntries((t.opts ?? []).map((x) => [x.key, x.default])), ...o } });
+  if (typeof r === "string") return r;
+  if (typeof r === "object" && "error" in r) throw new Error(r.error);
+  if (typeof r === "object" && "text" in r) return r.text;
+  throw new Error("That couldn't be read.");
+};
+const codeConv: KitTool = d({
+  slug: "text-code-converter", name: "Convert Text & Codes", desc: "Text to binary, hex, octal, decimal codes, U+ code points or Unicode escapes, and back, or one straight to another", featured: true,
+  keywords: "text to binary binary to text hex to text text to hex ascii octal unicode code point escape converter", sample: "Hi ✓",
+  opts: [
+    sel("from", "From", CODES, "text"), sel("to", "Convert to", CODES, "binary"),
+    { ...sel("bsep", "Between bytes", [[" ", "Space"], ["", "Nothing"], ["\n", "New line"], [", ", "Comma"]]), when: { key: "to", is: ["binary"] } } as Opt,
+    { ...sel("unit", "Group as", [["8", "Bytes of UTF-8 (8 bits)"], ["16", "UTF-16 code units (16 bits)"], ["cp", "Code points (as many bits as needed)"]]), when: { key: "to", is: ["binary"] } } as Opt,
+    { ...tog("prefix", "Prefix each with 0b"), when: { key: "to", is: ["binary"] } } as Opt,
+    { ...own(sel("hsep", "Separator", [[" ", "Space"], ["", "None"], [":", "Colon"], ["\\x", "\\x prefix"]]), { kind: "text", placeholder: "Any separator, like - or ,", default: "-" }), when: { key: "to", is: ["hex"] } } as Opt,
+    { ...tog("upper", "Uppercase"), when: { key: "to", is: ["hex"] } } as Opt,
+    { ...sel("efmt", "Format", [["js", "JavaScript \\u{…}"], ["json", "JSON \\uXXXX"], ["css", "CSS \\XXXX"], ["html", "HTML &#x…;"], ["py", "Python \\U…"]]), when: { key: "to", is: ["esc"] } } as Opt,
+    { ...sel("enc", "Read the bytes as", [["utf-8", "UTF-8"], ["utf-16le", "UTF-16 LE"], ["utf-16be", "UTF-16 BE"], ["windows-1252", "Windows-1252 / Latin-1"]]), when: { key: "from", is: ["hex"] } } as Opt,
+  ],
+  run: async ({ text, o }) => {
+    if (!text) return "";
+    try {
+      const from = String(o.from), to = String(o.to);
+      const plain = from === "text" ? text
+        : from === "binary" ? await step("binary-converter", text, { dir: "dec" })
+        : from === "hex" ? await step("hex-decoder", text, { enc: o.enc, file: false })
+        : from === "octal" ? await step("octal-converter", text, { dir: "dec" })
+        : from === "dec" ? await step("ascii-converter", text, { dir: "dec" })
+        : from === "cp" ? await step("code-point-converter", text, { dir: "dec" })
+        : await step("unicode-converter", text, { fmt: "dec" });
+      return to === "text" ? plain
+        : to === "binary" ? step("binary-converter", plain, { dir: "enc", sep: o.bsep, unit: o.unit, prefix: o.prefix })
+        : to === "hex" ? step("hex-encoder", plain, { sep: o.hsep, upper: o.upper })
+        : to === "octal" ? step("octal-converter", plain, { dir: "enc" })
+        : to === "dec" ? step("ascii-converter", plain, { dir: "enc" })
+        : to === "cp" ? step("code-point-converter", plain, { dir: "enc" })
+        : step("unicode-converter", plain, { fmt: o.efmt });
+    } catch (e) { return { error: (e as Error).message }; }
+  },
+});
+codeConv.convert = { from: "from", to: "to" };
+DEV_TOOLS.splice(codeAt, 0, codeConv);
+const codePair = (slug: string, set: Vals, sample?: string) => { const t = codeTool[slug]; return { ...pairOf(codeConv, slug, t.name, t.desc, set, t.keywords), ...(sample ?? t.sample ? { sample: sample ?? t.sample } : {}) }; };
+DEV_TOOLS.push(
+  codePair("binary-converter", { from: "text", to: "binary" }),
+  codePair("ascii-converter", { from: "text", to: "dec" }),
+  codePair("octal-converter", { from: "text", to: "octal" }),
+  codePair("unicode-converter", { from: "text", to: "esc" }),
+  codePair("code-point-converter", { from: "text", to: "cp" }),
+  codePair("hex-encoder", { from: "text", to: "hex" }),
+  codePair("hex-decoder", { from: "hex", to: "text" }),
+);

@@ -124,6 +124,14 @@ export type KitTool = {
   // A box drawn over the first picture, tied to these settings (percent of the picture).
   box?: BoxSpec;
   featured?: boolean;
+  // The family's one converter: a From → To bar leads the page, on these option keys
+  // (`from` may be left out where the input says what it is). `accept`: what the file
+  // picker takes for a "From" value; `files`: "From" values that take a file instead of
+  // typed text (the tool's input is text otherwise).
+  convert?: { from?: string; to: string; accept?: Record<string, string>; files?: string[] };
+  // A page for one pair ("JPG to PNG") that opens its family's converter set to the pair.
+  // It keeps its address for search; lists show the converter, not each pair.
+  under?: string;
   // A PDF tool elsewhere on the site that does this better: the page points there.
   pdfTool?: string;
   // Words on the workspace: the main button, the text fields, the empty result.
@@ -132,6 +140,12 @@ export type KitTool = {
   input2Label?: string;
   emptyHint?: string;
 };
+
+// A pair's page: the converter `base` under another address and name, set to the pair.
+export const pairOf = (base: KitTool, slug: string, name: string, desc: string, set: Vals, keywords?: string): KitTool => ({
+  ...base, slug, name, desc, keywords: keywords ?? `${name.toLowerCase()} convert`, featured: false, under: base.slug,
+  opts: (base.opts ?? []).map((x) => (x.key in set ? ({ ...x, default: set[x.key] } as Opt) : x)),
+});
 
 export type Family = { id: FamilyId; name: string; blurb: string; slug: string };
 

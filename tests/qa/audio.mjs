@@ -31,7 +31,8 @@ ff("-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-f", "lavfi", "-i", "sine
 const ebur = (p) => {
   const r = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", p, "-af", "ebur128=peak=true", "-f", "null", "-"], { encoding: "utf8" });
   const t = r.stderr.slice(r.stderr.lastIndexOf("Summary:"));
-  return { I: +t.match(/I:\s+(-?[\d.]+|-inf) LUFS/)[1], LRA: +t.match(/LRA:\s+(-?[\d.]+) LU/)[1], TP: +(t.match(/Peak:\s+(-?[\d.]+|-inf) dBFS/)?.[1] ?? NaN) };
+  // A result that isn't sound (a report, a picture) has no loudness: NaN, not a crash.
+  return { I: +(t.match(/I:\s+(-?[\d.]+|-inf) LUFS/)?.[1] ?? NaN), LRA: +(t.match(/LRA:\s+(-?[\d.]+) LU/)?.[1] ?? NaN), TP: +(t.match(/Peak:\s+(-?[\d.]+|-inf) dBFS/)?.[1] ?? NaN) };
 };
 const probe = (buf, name) => {
   const p = join(FX, `out-${Date.now()}-${name.replace(/[^\w.-]/g, "_")}`);
@@ -55,7 +56,7 @@ const CASES = [
   ["volume target out of reach says so", "change-audio-volume", ["spiky.wav"], { mode: "lufs", preset: "-5", tp: -6, afmt: "wav" }, (r, p) => { must(p[0].loud.TP <= -5.6, `true peak ${p[0].loud.TP}`); must(/can't be reached|→ -5(\.\d)? LUFS/.test(r.note ?? ""), r.note); }],
   ["volume peak mode kept", "change-audio-volume", ["quiet.wav"], { mode: "normalize", target: -3, afmt: "wav" }, (r) => must(/→ -3(\.0)? dBFS/.test(r.note ?? ""), r.note)],
   ["volume batch of 3", "change-audio-volume", ["quiet.wav", "tone.mp3", "bursts.wav"], { mode: "lufs", preset: "apple", afmt: "flac" }, (r, p) => { must(r.files.length === 3, `files ${r.files.length}`); p.forEach((x, i) => near(x.loud.I, -16, 0.7, `integrated ${r.files[i].name}`)); }],
-  ["converter tidy: trim ends + fades + −16", "audio-converter", ["padded.wav"], { afmt: "wav", trimEnds: true, fin: 0.5, fout: 0.5, norm: "apple" }, (r, p) => { near(p[0].dur, 3.1, 0.15, "length after cutting silent ends"); near(p[0].loud.I, -16, 0.6, "integrated"); }],
+  ["converter tidy: trim ends + fades + −16", "audio-converter", ["padded.wav"], { to: "wav", trimEnds: true, fin: 0.5, fout: 0.5, norm: "apple" }, (r, p) => { near(p[0].dur, 3.1, 0.15, "length after cutting silent ends"); near(p[0].loud.I, -16, 0.6, "integrated"); }],
   ["tags on trimmer mp3", "audio-trimmer", ["tone.mp3"], { from: "1", to: "3", afmt: "mp3", t_title: "Café ☕", t_artist: "AllKit QA" }, (r, p) => { must(p[0].tags.title === "Café ☕" && p[0].tags.artist === "AllKit QA", JSON.stringify(p[0].tags)); near(p[0].dur, 2, 0.1, "length"); }],
   ["tags on ringtone m4a", "ringtone-maker", ["tone.mp3"], { len: 4, afmt: "m4a", t_title: "Ring" }, (r, p) => { must(p[0].tags.title === "Ring", JSON.stringify(p[0].tags)); must(r.files?.[0]?.name.endsWith(".m4r") ?? false, r.files?.[0]?.name); }],
   ["fade batch keeps names apart", "audio-fade", ["tone.mp3", "tone.mp3"], { afmt: "wav" }, (r) => { must(r.files.length === 2, `files ${r.files.length}`); must(r.files[0].name !== r.files[1].name, r.files.map((f) => f.name).join(", ")); }],
@@ -81,7 +82,8 @@ for (const engine of engines()) {
     await R.test(engine, name, async () => {
       const r = await page.evaluate(([s, spec]) => window.QA.blobs(s, spec), [slug, { files, o }]);
       if (process.env.QA_DEBUG) console.log(name, r.error ?? r.note, r.stats ?? "");
-      const p = (r.files ?? []).map((f) => probe(Buffer.from(f.b64, "base64"), f.name));
+      // Only the sound files: some results lead with a waveform picture.
+      const p = (r.files ?? []).filter((f) => !/^image\//.test(f.type)).map((f) => probe(Buffer.from(f.b64, "base64"), f.name));
       check(r, p);
       return r.error ? `says: ${r.error.slice(0, 90)}` : r.stats ? `${stat(r, "Integrated loudness")} (ffmpeg ${ref.I}) · LRA ${stat(r, "Loudness range (LRA)")}` : `${r.files.length} file(s) · ${p.map((x) => `${x.codec} ${x.dur}s ${x.loud.I} LUFS TP ${x.loud.TP}`).join(" | ")}`;
     });

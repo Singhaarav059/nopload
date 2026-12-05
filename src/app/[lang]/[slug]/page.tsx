@@ -18,7 +18,7 @@ import { localSlug, movedTo } from "@/lib/i18n/slugs";
 import { INTENTS, type Intent } from "@/lib/intents";
 import { LANDINGS } from "@/lib/landings";
 import { LandingPage, landingText } from "@/components/LandingPage";
-import { KIT, FAMILIES, kitOf } from "@/lib/kit";
+import { KIT, KIT_LISTED, FAMILIES, kitOf } from "@/lib/kit";
 import { KitToolPage, FamilyPage, kitLang } from "@/components/kit/KitPages";
 import { kitStrings, kui, localizeFamily, localizeMeta } from "@/lib/kit/i18n";
 import { ToolPageView } from "@/components/tools/ToolPageView";
@@ -56,7 +56,7 @@ function infoDescription(slug: Info, t: Dict) {
   if (slug === "privacy" || slug === "terms" || slug === "cookies") return LEGAL[slug].intro;
   if (slug === "about") return format(t["about.b1"], { brand: BRAND.name });
   if (slug === "licenses") return format(t["lic.subtitle"], { brand: BRAND.name });
-  if (slug === "faq") return format(t["home.allSubtitle"], { n: TOOLS.length + KIT.length });
+  if (slug === "faq") return format(t["home.allSubtitle"], { n: TOOLS.length + KIT_LISTED.length });
   const key = { features: "feat.subtitle", security: "sec.subtitle", guide: "guide.subtitle" }[slug] as DictKey;
   return t[key];
 }

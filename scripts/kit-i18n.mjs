@@ -5,6 +5,7 @@
 //                                              what is left to translate, numbered (saved for merge)
 //   node scripts/kit-i18n.mjs merge <locale> <part> <file>
 //                                              adds "N<TAB>translation" lines to the language's file
+//   node scripts/kit-i18n.mjs prune            drops phrases nothing uses any more, from every language
 //
 // check skips a language not started yet (English shown) and fails when a started one misses a phrase, gives two tools one name, keeps a phrase nothing uses any
 // more, or changes a placeholder ({name}, {n}, a plural block) or a code-like token.
@@ -124,5 +125,20 @@ if (cmd === "merge") {
   process.exit(problems.length ? 1 : 0);
 }
 
-console.error("usage: kit-i18n.mjs [check | todo <locale> <part> [from] [count] | merge <locale> <part> <file>]");
+if (cmd === "prune") {
+  for (const part of PARTS) {
+    const want = catalogue(part);
+    for (const lang of LOCALES) {
+      const have = load(lang, part);
+      const gone = Object.keys(have).filter((k) => !k.startsWith("#") && !want.has(k));
+      if (!gone.length) continue;
+      for (const k of gone) delete have[k];
+      writeFileSync(file(lang, part), `{\n${Object.entries(have).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(",\n")}\n}\n`);
+      console.log(`${lang} ${part}: -${gone.length}`);
+    }
+  }
+  process.exit(0);
+}
+
+console.error("usage: kit-i18n.mjs [check | todo <locale> <part> [from] [count] | merge <locale> <part> <file> | prune]");
 process.exit(2);

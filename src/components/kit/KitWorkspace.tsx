@@ -3,7 +3,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 const noop = () => () => {};
-import { Check, ClipboardPaste, Copy, Download, Loader2, Play, RotateCcw, Share2, X } from "lucide-react";
+import { ArrowLeftRight, Check, ClipboardPaste, Copy, Download, Loader2, Play, RotateCcw, Share2, X } from "lucide-react";
 import type { FamilyId, KitTool, Opt, Out, OutFile, Vals } from "@/lib/kit/types";
 import { bytes, runKitTool, shownOpts, typedRange } from "@/lib/kit/types";
 export { typedRange };
@@ -104,7 +104,12 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const { locale } = useI18n();
   const kui = (_: KitStrings | undefined, k: KitUiKey, v?: Record<string, string | number>) => kuiIn(s, k, v, locale);
   const [o, setO] = useState<Vals>(() => defaults(tool.opts));
-  const fileInput = tool.input === "file" || tool.input === "files";
+  // A converter: "From" can pick a file format (Excel) where the input is otherwise typed.
+  const conv = tool.convert;
+  const fromVal = conv?.from ? String(o[conv.from]) : "";
+  const fromFile = !!conv?.files?.includes(fromVal);
+  const fileInput = tool.input === "file" || tool.input === "files" || fromFile;
+  const trayTool = useMemo(() => (conv ? { ...tool, accept: conv.accept?.[fromVal] ?? tool.accept, input: fromFile ? "file" as const : tool.input } : tool), [tool, conv, fromVal, fromFile]);
   // A file dropped on "Drop anything" arrives already loaded.
   const [text, setText] = useState(() => (tool.input === "text" && peekHandoff()?.text) || tool.sample || "");
   const [text2, setText2] = useState(tool.sample2 ?? "");
@@ -222,7 +227,9 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     run();
   }, [auto, fileInput, run]);
 
-  const visible = shownOpts(tool.opts ?? [], o);
+  const shown = shownOpts(tool.opts ?? [], o);
+  const visible = conv ? shown.filter((x) => x.key !== conv.from && x.key !== conv.to) : shown;
+  const barOpts = conv ? shown.filter((x) => x.key === conv.from || x.key === conv.to) : [];
   const wide = tool.input === "two";
   const changed = (tool.opts ?? []).some((x) => o[x.key] !== x.default);
   const needsButton = !auto || (fileInput && tool.live === false) || firstMode;
@@ -250,7 +257,8 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     <KitWordsProvider value={{ s, lang: locale }}>
     <div data-kit-tool={tool.slug} className={`kw ${panel ? "kw-split" : ""}`}>
       <div className="kw-main">
-        {tool.input === "text" && (
+        {barOpts.length > 0 && <ConvertBar opts={barOpts} o={o} setO={setO} slug={tool.slug} from={conv!.from} to={conv!.to} />}
+        {tool.input === "text" && !fromFile && (
           <Area label={tool.inputLabel ?? kui(s, "ws.input")} value={text} onChange={setText} onClear={() => setText("")} sample={tool.sample} />
         )}
         {wide && (
@@ -259,7 +267,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
             <Area label={tool.input2Label ?? kui(s, "ws.changed")} value={text2} onChange={setText2} onClear={() => setText2("")} sample={tool.sample2} />
           </div>
         )}
-        {fileInput && <Tray tool={tool} files={files} setFiles={setFiles} status={status} onRetry={tool.input === "files" ? retry : undefined} />}
+        {fileInput && <Tray tool={trayTool} files={files} setFiles={setFiles} status={status} onRetry={tool.input === "files" ? retry : undefined} />}
         {fileInput && tool.box && files[0] && (!tool.box.when || tool.box.when.is.includes(o[tool.box.when.key])) && <CropBox key={trayId(files[0])} file={files[0]} spec={tool.box} o={o} setO={setO} many={files.length > 1} />}
         {fileInput && tool.wave && files[0] && <WaveSelect key={trayId(files[0])} file={files[0]} spec={tool.wave} o={o} setO={setO} opts={tool.opts ?? []} many={files.length > 1} />}
         {busy && progress > 0 && progress < 1 && <Working name={tool.name} slug={tool.slug} family={tool.family} file={files[0]} />}
@@ -334,10 +342,30 @@ function PasteBtn({ onPaste }: { onPaste: (v: string) => void }) {
 
 
 
+// A converter's From → To, first on the page: the two selects, with a swap between them
+// when each side's value is a choice on the other.
+function ConvertBar({ opts, o, setO, slug, from, to }: { opts: Opt[]; o: Vals; setO: React.Dispatch<React.SetStateAction<Vals>>; slug: string; from?: string; to: string }) {
+  const w = useKitWords();
+  const f = opts.find((x) => x.key === from), t = opts.find((x) => x.key === to);
+  const has = (x: Opt | undefined, v: unknown) => x?.type === "select" && x.choices.some((c) => (Array.isArray(c) ? c[0] : c) === v);
+  const canSwap = !!f && !!t && has(f, o[to]) && has(t, o[from!]);
+  return (
+    <div className="kw-conv" data-kit-convert>
+      {f && <Options opts={[f]} o={o} setO={setO} slug={slug} layout="bar" />}
+      {f && (
+        <button type="button" className="kw-swap" onClick={() => setO((p) => ({ ...p, [from!]: p[to], [to]: p[from!] }))} disabled={!canSwap} aria-label={w("ws.swap")} title={w("ws.swap")}>
+          <ArrowLeftRight size={16} aria-hidden />
+        </button>
+      )}
+      {t && <Options opts={[t]} o={o} setO={setO} slug={slug} layout="bar" />}
+    </div>
+  );
+}
+
 // The value that stands for "Custom…" in a select (no tool uses it as a choice).
 const OWN = "__custom__";
 
-export function Options({ opts, o, setO, slug = "", layout = "grid" }: { opts: Opt[]; o: Vals; setO: React.Dispatch<React.SetStateAction<Vals>>; slug?: string; layout?: "grid" | "stack" }) {
+export function Options({ opts, o, setO, slug = "", layout = "grid" }: { opts: Opt[]; o: Vals; setO: React.Dispatch<React.SetStateAction<Vals>>; slug?: string; layout?: "grid" | "stack" | "bar" }) {
   const w = useKitWords();
   const set = (k: string, v: string | number | boolean) => setO((p) => ({ ...p, [k]: v }));
   // Selects whose Custom… was picked: the field stays while a value is typed or
@@ -358,7 +386,7 @@ export function Options({ opts, o, setO, slug = "", layout = "grid" }: { opts: O
     return () => { live = false; };
   }, [opts]);
   return (
-    <div className={layout === "stack" ? "kw-opts" : "card grid gap-x-5 gap-y-3 p-4 sm:grid-cols-2 lg:grid-cols-3"}>
+    <div className={layout === "stack" ? "kw-opts" : layout === "bar" ? "kw-conv-side" : "card grid gap-x-5 gap-y-3 p-4 sm:grid-cols-2 lg:grid-cols-3"}>
       {opts.map((x, i) => {
         const head = layout === "stack" && x.group && x.group !== opts[i - 1]?.group ? <p key={`g-${x.group}`} className="kw-group">{x.group}</p> : null;
         const help = x.help ? <span className="kw-help">{x.help}</span> : null;

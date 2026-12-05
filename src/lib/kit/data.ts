@@ -1,8 +1,8 @@
-import { type KitTool, type Out, fmt, sel, tog, nm, tx, own, jsonProblem, batchSome } from "./types";
+import { type KitTool, type Out, type Ctx, type Vals, type Opt, fmt, sel, tog, nm, tx, own, jsonProblem, batchSome, pairOf } from "./types";
 import { table, toCsv, parseCsv, columnType, isNum, toNum, stats, numbersIn, type Table } from "./lib/csv";
 import { chart, histogram } from "./lib/chart";
 import { quality, type Fixes } from "./lib/quality";
-import { flatten } from "./developer";
+import { flatten, DATA_FORMAT_TOOLS } from "./developer";
 
 const CSV = `id,name,city,age,salary,joined
 1,Ada Lovelace,London,36,82000,2021-03-14
@@ -379,4 +379,145 @@ export const DATA_TOOLS: KitTool[] = [
   } }),
 ];
 // One-file tools that make files take many: each is done on its own with the same settings.
-batchSome(DATA_TOOLS, ["csv-split-file", "excel-to-csv"]);
+batchSome(DATA_TOOLS, ["csv-split-file"]);
+
+// ── Convert Data: CSV, TSV, JSON, YAML, XML and Excel to each other, and to SQL ──
+// Each pair's own converter does the work; a pair without one goes through JSON
+// (tables to JSON objects, then on). Each old pair's page is this tool set to the pair.
+const PAIR_TOOLS = ["csv-to-json", "json-to-csv", "tsv-to-csv", "csv-to-tsv", "csv-delimiter-converter", "excel-to-csv", "csv-to-excel"];
+const own0: Record<string, KitTool> = Object.fromEntries(PAIR_TOOLS.map((s) => [s, DATA_TOOLS.find((t) => t.slug === s)!]));
+for (const s of PAIR_TOOLS) DATA_TOOLS.splice(DATA_TOOLS.findIndex((t) => t.slug === s), 1);
+const via: Record<string, KitTool> = { ...own0, ...DATA_FORMAT_TOOLS };
+const TABLES = ["csv", "tsv", "xlsx"];
+const XLSX = ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const YAML_SAMPLE = "name: AllKit\nlocal: true\ntools:\n  - name: merge\n    pages: 12\n  - name: split\n";
+const XML_SAMPLE = `<catalog><book id="b1"><title>Dune</title><year>1965</year></book><book id="b2"><title>Emma</title><year>1815</year></book></catalog>`;
+const TSV_SAMPLE = "name\tcity\nAda\tLondon\nLin\tOslo, Norway";
+// What typed data is, when "From" is left on Detect.
+export function sniff(text: string): string {
+  const t = text.trim(), first = t.split(/\r?\n/, 1)[0] ?? "";
+  if (/^[[{]/.test(t)) return "json";
+  if (t.startsWith("<")) return "xml";
+  if (first.includes("\t") && !first.includes(",")) return "tsv";
+  if (/^(---|- |[\w"'-][^,\t]*:(\s|$))/.test(first) && !first.includes(",")) return "yaml";
+  return "csv";
+}
+// One sub-converter's run with its own defaults under what's asked.
+const call = async (slug: string, c: Ctx, text: string, o: Vals): Promise<Out> => {
+  const t = via[slug];
+  return t.run!({ ...c, text, o: { ...Object.fromEntries((t.opts ?? []).map((x) => [x.key, x.default])), ...o } });
+};
+// The text a sub-converter gave (or the first file it made), to pass on.
+const textOf = async (r: Out): Promise<string> => {
+  if (typeof r === "string") return r;
+  if ("error" in r) throw new Error(r.error);
+  if ("text" in r) return r.text;
+  if ("parts" in r) { for (const p of [...r.parts].reverse()) { try { return await textOf(p); } catch { /* the next part */ } } }
+  if ("files" in r && r.files[0]) return r.files[0].blob.text();
+  throw new Error("Nothing came out to convert.");
+};
+// XML read as JSON is wrapped in its root (and often one more level): a table wants the list inside.
+const listIn = (v: unknown): unknown => {
+  let cur = v;
+  for (let i = 0; i < 4 && cur && typeof cur === "object" && !Array.isArray(cur) && Object.keys(cur).length === 1; i++) cur = Object.values(cur)[0];
+  return Array.isArray(cur) ? cur : v;
+};
+const DFROM: [string, string][] = [["auto", "Detect"], ["csv", "CSV"], ["tsv", "TSV"], ["json", "JSON"], ["yaml", "YAML"], ["xml", "XML"], ["xlsx", "Excel (.xlsx)"]];
+const DTO: [string, string][] = [["json", "JSON"], ["csv", "CSV"], ["tsv", "TSV"], ["xlsx", "Excel (.xlsx)"], ["yaml", "YAML"], ["xml", "XML"], ["sql", "SQL"]];
+const on = (key: string, is: string[]) => ({ when: { key, is } });
+const convData: KitTool = c({
+  slug: "data-converter", name: "Convert Data", desc: "CSV, TSV, JSON, YAML, XML and Excel to each other, or to SQL: paste or open, pick what it should become", featured: true,
+  keywords: "convert csv json excel xml yaml tsv sql format converter",
+  opts: [
+    sel("from", "From", DFROM, "auto"), sel("to", "Convert to", DTO, "json"),
+    { ...delimOpt, ...on("from", ["auto", "csv"]) } as Opt,
+    { ...hdr, ...on("to", ["json", "yaml", "xml"]) } as Opt,
+    { ...tx("sheet", "Sheet (blank = the first)", ""), ...on("from", ["xlsx"]) } as Opt,
+    { ...tx("attr", "Attribute prefix", "@"), ...on("from", ["xml"]) } as Opt,
+    { ...tx("textKey", "Key for mixed text", "#text"), ...on("from", ["xml"]) } as Opt,
+    { ...tog("arrays", "Always use arrays for repeated-name elements"), ...on("from", ["xml"]) } as Opt,
+    { ...tog("types", "Detect numbers and booleans", true), ...on("to", ["json", "yaml", "xml"]) } as Opt,
+    { ...sel("shape", "Shape", [["objects", "Array of objects"], ["arrays", "Array of arrays"], ["columns", "Object of columns"]]), ...on("to", ["json"]) } as Opt,
+    { ...tog("min", "Minify"), ...on("to", ["json"]) } as Opt,
+    { ...tog("sort", "Sort keys A to Z"), ...on("to", ["json", "yaml"]) } as Opt,
+    { ...tog("start", "Start with ---"), ...on("to", ["yaml"]) } as Opt,
+    { ...sel("odelim", "Separate with", [[",", "Commas"], [";", "Semicolons (European Excel)"], ["|", "Pipe"]]), ...on("to", ["csv"]) } as Opt,
+    { ...tog("all", "Quote every cell"), ...on("to", ["csv"]) } as Opt,
+    { ...tog("trim", "Trim spaces in cells"), ...on("to", ["csv", "tsv"]) } as Opt,
+    { ...tog("flat", "Turn line breaks inside cells into spaces", true), ...on("to", ["tsv"]) } as Opt,
+    { ...tog("bom", "Excel-friendly (UTF-8 BOM)"), ...on("to", ["csv"]) } as Opt,
+    { ...tx("sep", "Nested field separator", "."), ...on("to", ["csv", "tsv", "xlsx"]) } as Opt,
+    { ...sel("arr", "Lists inside a record", [["flat", "One column per item (tags.0, tags.1)"], ["join", "Joined in one cell"], ["json", "As JSON in one cell"]]), ...on("to", ["csv", "tsv", "xlsx"]) } as Opt,
+    { ...tx("joiner", "Join lists with", "; "), ...on("arr", ["join"]) } as Opt,
+    { ...tx("cols", "Columns (blank = all, in this order)", ""), ...on("to", ["csv", "tsv", "xlsx"]) } as Opt,
+    { ...tog("headRow", "Header row", true), ...on("to", ["csv"]) } as Opt,
+    { ...tx("sheetName", "Sheet name", "Sheet1"), ...on("to", ["xlsx"]) } as Opt,
+    { ...tog("bold", "Bold header and freeze it", true), ...on("to", ["xlsx"]) } as Opt,
+    { ...tx("root", "Root element", "root"), ...on("to", ["xml"]) } as Opt,
+    { ...tx("table", "Table", "people"), ...on("to", ["sql"]) } as Opt,
+    { ...tog("create", "Add CREATE TABLE", true), ...on("to", ["sql"]) } as Opt,
+    { ...tog("batch", "One multi-row INSERT", true), ...on("to", ["sql"]) } as Opt,
+  ],
+  run: async (c0) => {
+    const { o } = c0, to = String(o.to);
+    let from = String(o.from), text = c0.text, delim = String(o.delim ?? "");
+    if (from === "xlsx") {
+      if (!c0.files.length) return { error: "Add an Excel file (.xlsx)." };
+      let r = await call("excel-to-csv", c0, "", { sheet: String(o.sheet ?? "").trim() || "1", delim: ",", skipEmpty: true });
+      if (typeof r === "object" && "error" in r && !String(o.sheet ?? "").trim()) r = await call("excel-to-csv", c0, "", { sheet: "", delim: ",", skipEmpty: true });
+      text = await textOf(r); from = "csv"; delim = ",";
+    } else if (!text.trim()) return { error: "Paste or type some data." };
+    if (from === "auto") from = sniff(text);
+    const d = from === "tsv" ? "\t" : delim;
+    // A table, as rows.
+    if (TABLES.includes(from)) {
+      let rows = parseCsv(text, d || undefined);
+      if (o.trim) rows = rows.map((x) => x.map((v) => v.trim()));
+      const csv = toCsv(rows, ",");
+      if (to === "csv" && o.headRow === false) rows = rows.slice(1);
+      if (to === "csv") return { text: (o.bom ? "\ufeff" : "") + (o.all ? rows.map((x) => x.map((v) => `"${v.replace(/"/g, '""')}"`).join(String(o.odelim))).join("\n") : toCsv(rows, String(o.odelim))), name: "data.csv" };
+      if (to === "tsv") return call("csv-to-tsv", c0, csv, { delim: ",", trim: o.trim, flat: o.flat });
+      if (to === "xlsx") return call("csv-to-excel", c0, csv, { delim: ",", sheet: o.sheetName, bold: o.bold });
+      if (to === "sql") return call("csv-to-sql", c0, csv, { table: o.table, create: o.create, batch: o.batch });
+      const js = await call("csv-to-json", c0, csv, { delim: ",", header: o.header, types: o.types, shape: to === "json" ? o.shape : "objects" });
+      if (to === "json") { if (!o.min && !o.sort) return js; text = await textOf(js); from = "json"; }
+      else { text = await textOf(js); from = "json"; }
+    }
+    // A tree, as JSON.
+    if (from === "yaml") { text = await textOf(await call("yaml-json", c0, text, {})); from = "json"; }
+    if (from === "xml") { text = await textOf(await call("xml-to-json", c0, text, { attr: o.attr, textKey: o.textKey, arrays: o.arrays, nums: o.types !== false })); from = "json"; }
+    if (to === "json") {
+      let v: unknown; try { v = JSON.parse(text); } catch (e) { return { error: jsonProblem(e, text) ?? String(e) }; }
+      const sorted = (x: unknown): unknown => Array.isArray(x) ? x.map(sorted) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, sorted((x as Record<string, unknown>)[k])])) : x;
+      return { text: JSON.stringify(o.sort ? sorted(v) : v, null, o.min ? undefined : 2), lang: "json", name: "data.json" };
+    }
+    if (to === "yaml") return call("json-to-yaml", c0, text, { sort: o.sort, start: o.start });
+    if (to === "xml") return call("json-to-xml", c0, text, { root: o.root });
+    const flat = (() => { try { return JSON.stringify(listIn(JSON.parse(text))); } catch { return text; } })();
+    if (to === "sql") return call("json-to-sql", c0, flat, { table: o.table, batch: o.batch });
+    const tab = { sep: o.sep, arr: o.arr, joiner: o.joiner, cols: o.cols, header: true };
+    if (to === "csv") { const r = await call("json-to-csv", c0, flat, { ...tab, header: o.headRow !== false, delim: o.odelim, bom: o.bom }); return o.all ? { text: (o.bom ? "\ufeff" : "") + parseCsv((await textOf(r)).replace(/^\ufeff/, ""), String(o.odelim)).map((x) => x.map((v) => `"${v.replace(/"/g, '""')}"`).join(String(o.odelim))).join("\n"), name: "data.csv" } : r; }
+    const csv = await textOf(await call("json-to-csv", c0, flat, { ...tab, delim: "," }));
+    if (to === "tsv") return call("csv-to-tsv", c0, csv, { delim: ",", trim: o.trim, flat: o.flat });
+    return call("csv-to-excel", c0, csv, { delim: ",", sheet: o.sheetName, bold: o.bold });
+  },
+});
+convData.convert = { from: "from", to: "to", accept: { xlsx: XLSX }, files: ["xlsx"] };
+DATA_TOOLS.splice(DATA_TOOLS.findIndex((t) => t.slug === "csv-studio") + 2, 0, convData);
+// The old pairs' pages, by their old names, each with a sample of its own kind.
+const pair = (t: KitTool, set: Vals, sample?: string) => ({ ...pairOf(convData, t.slug, t.name, t.desc, set, t.keywords), ...(sample ? { sample } : {}) });
+DATA_TOOLS.push(
+  pair(own0["csv-to-json"], { from: "csv", to: "json" }),
+  pair(own0["json-to-csv"], { from: "json", to: "csv" }, JSON_SAMPLE),
+  pair(own0["tsv-to-csv"], { from: "tsv", to: "csv" }, TSV_SAMPLE),
+  pair(own0["csv-to-tsv"], { from: "csv", to: "tsv" }),
+  pair(own0["csv-delimiter-converter"], { from: "csv", to: "csv", odelim: ";" }),
+  pair(own0["excel-to-csv"], { from: "xlsx", to: "csv" }),
+  pair(own0["csv-to-excel"], { from: "csv", to: "xlsx" }),
+  pair(via["yaml-json"], { from: "yaml", to: "json" }, YAML_SAMPLE),
+  pair(via["json-to-yaml"], { from: "json", to: "yaml" }, JSON_SAMPLE),
+  pair(via["xml-to-json"], { from: "xml", to: "json" }, XML_SAMPLE),
+  pair(via["json-to-xml"], { from: "json", to: "xml" }, JSON_SAMPLE),
+  pair(via["csv-to-sql"], { from: "csv", to: "sql" }),
+  pair(via["json-to-sql"], { from: "json", to: "sql", table: "items" }, via["json-to-sql"].sample),
+);

@@ -19,11 +19,18 @@ export const KIT: KitTool[] = [
   ...FILE_TOOLS, ...UTILITY_TOOLS, ...BUSINESS_TOOLS, ...SOCIAL_TOOLS, ...SECURITY_TOOLS, ...MEDIA_TOOLS,
 ];
 
+// The tools lists show: a pair's page ("JPG to PNG") is reached through its converter.
+export const KIT_LISTED = KIT.filter((t) => !t.under);
+// A converter's pair pages, for its "Popular conversions" links.
+export const pairsOf = (slug: string) => KIT.filter((t) => t.under === slug);
+// A converter is found by the names of its pairs too.
+for (const t of KIT_LISTED) { const p = pairsOf(t.slug); if (p.length) t.keywords = [t.keywords, ...p.map((x) => x.name.toLowerCase())].filter(Boolean).join(" "); }
+
 const bySlug = new Map(KIT.map((t) => [t.slug, t]));
 export const kitBySlug = (slug: string) => bySlug.get(slug);
 export const familyBySlug = (slug: string) => FAMILIES.find((f) => f.slug === slug);
 export const familyOf = (id: FamilyId) => FAMILIES.find((f) => f.id === id)!;
-export const kitOf = (id: FamilyId) => KIT.filter((t) => t.family === id);
+export const kitOf = (id: FamilyId) => KIT_LISTED.filter((t) => t.family === id);
 
 // What the client needs to list and search tools, without their code.
 export type KitMeta = Pick<KitTool, "slug" | "family" | "name" | "desc" | "featured"> & { keywords?: string };

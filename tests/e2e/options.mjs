@@ -80,6 +80,8 @@ await suite(async ({ browser, test }) => {
     await radius.blur();
     if ((await radius.inputValue()) !== "300") throw new Error(`radius ${await radius.inputValue()}`);
     await open(page, "/en/image-converter");
+    // Convert Images starts on PNG, which has no quality: pick JPG in its From → To bar.
+    await page.locator("[data-kit-convert] select").nth(1).selectOption("jpeg");
     const q = page.getByRole("spinbutton", { name: "Quality value" });
     await q.fill("5");
     await q.blur();

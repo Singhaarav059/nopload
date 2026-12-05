@@ -1,4 +1,4 @@
-import { type KitTool, type Opt, type Out, fmt, sel, tog, nm, tx, col, num, own } from "./types";
+import { type KitTool, type Opt, type Out, type Vals, pairOf, fmt, sel, tog, nm, tx, col, num, own } from "./types";
 import { qrSvg, type Ecc } from "./lib/qr";
 import { barcodeSvg } from "./lib/barcode";
 import { dmSvg, DM_SIZES } from "./lib/datamatrix";
@@ -22,15 +22,6 @@ const POWER: Units = { w: ["Watt", 1], kw: ["Kilowatt", 1000], hp: ["Horsepower 
 const FUEL: Units = { kml: ["km per litre", 1], mpg: ["Miles per gallon (US)", 0.425144], mpgu: ["Miles per gallon (UK)", 0.354006] };
 const ANGLE: Units = { deg: ["Degree", Math.PI / 180], rad: ["Radian", 1], grad: ["Gradian", Math.PI / 200], turn: ["Turn", 2 * Math.PI], arcmin: ["Arcminute", Math.PI / 10800] };
 
-const convert = (slugName: string, name: string, units: Units, from: string, to: string, value = 1, desc?: string): KitTool => u({
-  slug: slugName, name, desc: desc ?? `Convert between ${Object.values(units).slice(0, 4).map((x) => x[0].toLowerCase()).join(", ")} and more`,
-  opts: [nm("v", "Value", value), sel("from", "From", Object.entries(units).map(([k, [l]]) => [k, l]), from), sel("to", "To", Object.entries(units).map(([k, [l]]) => [k, l]), to)],
-  run: ({ o }) => {
-    const base = num(o.v) * units[String(o.from)][1];
-    const main = base / units[String(o.to)][1];
-    return { parts: [{ stats: [[`${fmt(num(o.v), 8)} ${o.from} =`, `${fmt(main, 8)} ${o.to}`]] }, { table: { head: ["Unit", "Value"], rows: Object.entries(units).map(([k, [l, f]]) => [`${l} (${k})`, fmt(base / f, 10)]) } }] };
-  },
-});
 
 const TEMP = { c: "Celsius", f: "Fahrenheit", k: "Kelvin", r: "Rankine" };
 const toK = (v: number, f: string) => (f === "c" ? v + 273.15 : f === "f" ? (v - 32) * (5 / 9) + 273.15 : f === "r" ? v * (5 / 9) : v);
@@ -153,21 +144,29 @@ const bar = (kind: string, v: string, o: Record<string, unknown>, name: string):
 };
 const vEsc = (s: unknown) => String(s ?? "").replace(/([\\;,:"])/g, "\\$1");
 
+// The Unit Converter: a measure, then any of its units to any other, and the value in every unit.
+const MEASURES: [string, string, Units | null, string, string][] = [
+  ["length", "Length", LENGTH, "cm", "in"], ["weight", "Weight", WEIGHT, "kg", "lb"], ["temp", "Temperature", null, "c", "f"], ["speed", "Speed", SPEED, "km/h", "mph"],
+  ["area", "Area", AREA, "m2", "ft2"], ["volume", "Volume", VOLUME, "l", "gal"], ["data", "Digital storage", DATA, "GB", "GiB"], ["time", "Time", TIME, "h", "min"],
+  ["pressure", "Pressure", PRESSURE, "psi", "bar"], ["energy", "Energy", ENERGY, "kcal", "kj"], ["power", "Power", POWER, "hp", "kw"], ["fuel", "Fuel economy", FUEL, "mpg", "kml"], ["angle", "Angle", ANGLE, "deg", "rad"],
+];
+const unitList = (units: Units | null): [string, string][] => (units ? Object.entries(units).map(([k, [l]]) => [k, l]) : Object.entries(TEMP));
+const UNIT_OPTS: Opt[] = [
+  sel("kind", "Measure", MEASURES.map(([k, l]) => [k, l] as [string, string]), "length"), nm("v", "Value", 1),
+  ...MEASURES.flatMap(([k, , units, f, t]) => [{ ...sel(`f_${k}`, "From", unitList(units), f), when: { key: "kind", is: [k] } } as Opt, { ...sel(`t_${k}`, "To", unitList(units), t), when: { key: "kind", is: [k] } } as Opt]),
+];
+function unitRun(o: Vals): Out {
+  const k = String(o.kind), m = MEASURES.find((x) => x[0] === k) ?? MEASURES[0], from = String(o[`f_${m[0]}`] ?? m[3]), to = String(o[`t_${m[0]}`] ?? m[4]), v = num(o.v);
+  if (!m[2]) {
+    const kel = toK(v, from), sym = (t: string) => `°${t === "k" ? "" : t.toUpperCase()}`.replace("°K", " K");
+    return { parts: [{ stats: [[`${fmt(v, 8)}${sym(from)} =`, `${fmt(fromK(kel, to), 6)}${sym(to)}`]] }, { stats: Object.entries(TEMP).map(([t, l]) => [l, `${fmt(fromK(kel, t), 4)}°${t === "k" ? "" : t.toUpperCase()}`]) }] };
+  }
+  const units = m[2], base = v * units[from][1];
+  return { parts: [{ stats: [[`${fmt(v, 8)} ${from} =`, `${fmt(base / units[to][1], 8)} ${to}`]] }, { table: { head: ["Unit", "Value"], rows: Object.entries(units).map(([key, [l, f]]) => [`${l} (${key})`, fmt(base / f, 10)]) } }] };
+}
+
 export const UTILITY_TOOLS: KitTool[] = [
-  u({ slug: "unit-converter", name: "Unit Converter", desc: "Length, mass, temperature, data, speed, area, volume and more", featured: true, opts: [sel("kind", "Measure", [["length", "Length"], ["weight", "Weight"], ["speed", "Speed"], ["area", "Area"], ["volume", "Volume"], ["data", "Digital storage"], ["time", "Time"], ["pressure", "Pressure"], ["energy", "Energy"], ["power", "Power"], ["angle", "Angle"]]), nm("v", "Value", 1)], run: ({ o }) => { const units = { length: LENGTH, weight: WEIGHT, speed: SPEED, area: AREA, volume: VOLUME, data: DATA, time: TIME, pressure: PRESSURE, energy: ENERGY, power: POWER, angle: ANGLE }[String(o.kind) as "length"]; return { table: { head: ["From 1 unit of…", ...Object.keys(units).slice(0, 0), "Value in each unit"], rows: Object.entries(units).map(([k, [l, f]]) => [`${fmt(num(o.v), 8)} ${l} (${k})`, Object.entries(units).filter(([k2]) => k2 !== k).slice(0, 4).map(([k2, [, f2]]) => `${fmt((num(o.v) * f) / f2, 6)} ${k2}`).join(" · ")]) } }; } }),
-  convert("length-converter", "Length Converter", LENGTH, "cm", "in", 100),
-  convert("weight-converter", "Weight Converter", WEIGHT, "kg", "lb", 70),
-  u({ slug: "temperature-converter", name: "Temperature Converter", desc: "Celsius, Fahrenheit, Kelvin and Rankine", opts: [nm("v", "Value", 37), sel("from", "From", Object.entries(TEMP), "c")], run: ({ o }) => { const k = toK(num(o.v), String(o.from)); return { stats: Object.entries(TEMP).map(([t, l]) => [l, `${fmt(fromK(k, t), 4)}°${t === "k" ? "" : t.toUpperCase()}`]) }; } }),
-  convert("speed-converter", "Speed Converter", SPEED, "km/h", "mph", 100),
-  convert("area-converter", "Area Converter", AREA, "m2", "ft2", 100),
-  convert("volume-converter", "Volume Converter", VOLUME, "l", "gal", 1),
-  convert("bytes-converter", "Data Size Converter", DATA, "GB", "GiB", 1, "Bytes, KB, MB, GB, TB and their 1024-based cousins"),
-  convert("time-converter", "Time Unit Converter", TIME, "h", "min", 1),
-  convert("pressure-converter", "Pressure Converter", PRESSURE, "psi", "bar", 32),
-  convert("energy-converter", "Energy Converter", ENERGY, "kcal", "kj", 500),
-  convert("power-converter", "Power Converter", POWER, "hp", "kw", 100),
-  convert("fuel-economy-converter", "Fuel Economy Converter", FUEL, "mpg", "kml", 30),
-  convert("angle-converter", "Angle Converter", ANGLE, "deg", "rad", 90),
+  u({ slug: "unit-converter", name: "Unit Converter", desc: "Length, weight, temperature, speed, area, volume, data, time, pressure, energy, power, fuel economy and angles: any unit to any other", featured: true, keywords: "convert units cm to inches kg to lbs celsius to fahrenheit km to miles", opts: UNIT_OPTS, run: ({ o }) => unitRun(o) }),
   u({ slug: "percentage-calculator", name: "Percentage Calculator", desc: "X% of Y, X is what % of Y, and percentage increase", opts: [nm("a", "Value A", 20), nm("b", "Value B", 150)], run: ({ o }) => { const a = num(o.a), b = num(o.b); return { stats: [[`${a}% of ${b}`, fmt((a / 100) * b, 6)], [`${a} is what % of ${b}`, pct((a / b) * 100)], [`${b} is what % of ${a}`, pct((b / a) * 100)], [`${b} plus ${a}%`, fmt(b * (1 + a / 100), 4)], [`${b} minus ${a}%`, fmt(b * (1 - a / 100), 4)], [`Change from ${a} to ${b}`, pct(((b - a) / Math.abs(a)) * 100)]] }; } }),
   u({ slug: "percentage-change", name: "Percentage Change", desc: "Increase or decrease between two values", opts: [nm("a", "From", 80), nm("b", "To", 100)], run: ({ o }) => { const a = num(o.a), b = num(o.b); const c = ((b - a) / Math.abs(a)) * 100; return { stats: [["Change", pct(c, 4, c >= 0 ? "+" : "")], ["Difference", fmt(b - a, 6)], ["Percentage difference", pct((Math.abs(a - b) / ((a + b) / 2)) * 100)], ["Ratio", Number.isFinite(b / a) ? `${fmt(b / a, 6)}×` : "Undefined (÷ 0)"]] }; } }),
   u({ slug: "ratio-calculator", name: "Ratio Calculator", desc: "Simplify a ratio and scale it to a new value", opts: [nm("a", "A", 1920), nm("b", "B", 1080), nm("c", "New A (to scale)", 1280)], run: ({ o }) => { const a = num(o.a), b = num(o.b), g = gcd(Math.round(a), Math.round(b)) || 1; return { stats: [["Simplified", `${Math.round(a) / g} : ${Math.round(b) / g}`], ["As decimal", fmt(a / b, 6)], [`B when A = ${o.c}`, fmt((num(o.c) * b) / a, 4)], ["A as % of total", `${fmt((a / (a + b)) * 100, 2)}%`]] }; } }),
@@ -472,3 +471,23 @@ export function hslHex(h: number, s: number, l: number) {
 }
 export { qr, qrOpts };
 export type { Out };
+
+// Each measure's own page ("Length Converter"): the Unit Converter set to it.
+const uc = UTILITY_TOOLS.find((x) => x.slug === "unit-converter")!;
+const unitPage = (slug: string, name: string, units: Units, kind: string, f: string, t: string, v: number, desc?: string) =>
+  pairOf(uc, slug, name, desc ?? `Convert between ${Object.values(units).slice(0, 4).map((x) => x[0].toLowerCase()).join(", ")} and more`, { kind, [`f_${kind}`]: f, [`t_${kind}`]: t, v }, `${name.toLowerCase()} units convert`);
+UTILITY_TOOLS.push(
+  unitPage("length-converter", "Length Converter", LENGTH, "length", "cm", "in", 100),
+  unitPage("weight-converter", "Weight Converter", WEIGHT, "weight", "kg", "lb", 70),
+  unitPage("speed-converter", "Speed Converter", SPEED, "speed", "km/h", "mph", 100),
+  unitPage("area-converter", "Area Converter", AREA, "area", "m2", "ft2", 100),
+  unitPage("volume-converter", "Volume Converter", VOLUME, "volume", "l", "gal", 1),
+  unitPage("bytes-converter", "Data Size Converter", DATA, "data", "GB", "GiB", 1, "Bytes, KB, MB, GB, TB and their 1024-based cousins"),
+  unitPage("time-converter", "Time Unit Converter", TIME, "time", "h", "min", 1),
+  unitPage("pressure-converter", "Pressure Converter", PRESSURE, "pressure", "psi", "bar", 32),
+  unitPage("energy-converter", "Energy Converter", ENERGY, "energy", "kcal", "kj", 500),
+  unitPage("power-converter", "Power Converter", POWER, "power", "hp", "kw", 100),
+  unitPage("fuel-economy-converter", "Fuel Economy Converter", FUEL, "fuel", "mpg", "kml", 30),
+  unitPage("angle-converter", "Angle Converter", ANGLE, "angle", "deg", "rad", 90),
+  pairOf(uc, "temperature-converter", "Temperature Converter", "Celsius, Fahrenheit, Kelvin and Rankine", { kind: "temp", f_temp: "c", t_temp: "f", v: 37 }, "temperature converter units convert"),
+);

@@ -3,7 +3,7 @@ import { BRAND, SITE_URL } from "@/lib/brand";
 import en, { type DictKey } from "@/lib/i18n/dict/en";
 import { OG_SIZE } from "@/lib/seo";
 import { TOOLS, descKey } from "@/lib/tools";
-import { KIT } from "@/lib/kit";
+import { KIT_LISTED as KIT } from "@/lib/kit";
 import { format } from "@/lib/i18n/dictionary";
 import { BRAND_ORANGE, MARK_BOX, MARK_D, MARK_INK, MARK_OFFSET, MARK_PRINT, WORD_A, WORD_BOX, WORD_DOT, WORD_INK, WORD_OFFSET, WORD_PRINT, WORD_RATIO, WORD_REST } from "@/lib/brand-art";
 

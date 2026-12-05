@@ -1,4 +1,4 @@
-import { type KitTool, type Out, type Opt, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, lines, own } from "./types";
+import { type KitTool, type Out, type Opt, pairOf, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, lines, own } from "./types";
 import { type RGB, parseColor, formats, hex, wcag, apca, simulate, CVD_TYPES, fixContrast, scale, SCALE_STEPS, mix, rotate, rgbToOklch, oklchToRgb, onColor, rgbToHsl } from "./lib/color";
 
 const d = (x: Omit<KitTool, "family" | "input"> & Partial<Pick<KitTool, "input">>): KitTool => ({ family: "design", input: "none", ...x });
@@ -168,8 +168,22 @@ const BEZ: [string, string][] = [["0.25,0.1,0.25,1", "ease"], ["0.42,0,1,1", "ea
 
 const glassOpts: Opt[] = [rg("blur", "Blur", 14, 0, 40, 1, "px"), rg("alpha", "Transparency", 0.25, 0, 1, 0.01), col("color", "Tint", "#ffffff"), rg("radius", "Radius", 24, 0, 60, 1, "px"), rg("border", "Border opacity", 0.35, 0, 1, 0.01), tog("shadow", "Shadow", true)];
 
+// The Color Converter: one colour in every format, or a list (one per line) in the format asked for.
+const COLOR_TO: [string, string][] = [["all", "Every format"], ["hex", "HEX"], ["rgb", "RGB"], ["hsl", "HSL"], ["hwb", "HWB"], ["oklch", "OKLCH"], ["lab", "Lab"], ["lch", "LCH"], ["cmyk", "CMYK"]];
+const legacy = (c: RGB) => [`rgb(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)})`, `rgba(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)}, ${+c.a.toFixed(2)})`];
+function colorConvert(text: string, to: string): Out {
+  const list = lines(text).map((l) => l.trim()).filter(Boolean);
+  if (list.length <= 1 && to === "all") { const c = parseColor(text); return c ? colorOut(c) : { error: "That isn't a colour I can read. Try #7c5cff, rgb(124 92 255), hsl(250 100% 68%), oklch(…) or a name like teal." }; }
+  const pick = (c: RGB, label: string) => formats(c).find(([k]) => k === label)?.[1] ?? "—";
+  if (to === "hex") return { table: { head: ["Input", "HEX", "HEX (no alpha)"], rows: list.map((l) => { const c = parseColor(l); return [l, c ? hex(c) : "—", c ? hex(c, false) : "—"]; }) } };
+  if (to === "rgb") return { table: { head: ["Input", "RGB", "RGBA", "CSS"], rows: list.map((l) => { const c = parseColor(l); return c ? [l, ...legacy(c), pick(c, "RGB")] : [l, "—", "—", "—"]; }) } };
+  if (to === "all") return { table: { head: ["Input", "HEX", "RGB", "HSL", "OKLCH"], rows: list.map((l) => { const c = parseColor(l); return c ? [l, hex(c), pick(c, "RGB"), pick(c, "HSL"), pick(c, "OKLCH")] : [l, "—", "—", "—", "—"]; }) } };
+  const label = COLOR_TO.find(([k]) => k === to)![1];
+  return { table: { head: ["Input", label], rows: list.map((l) => { const c = parseColor(l); return [l, c ? pick(c, label) : "—"]; }) } };
+}
+
 export const DESIGN_TOOLS: KitTool[] = [
-  d({ slug: "color-converter", name: "Color Converter", desc: "HEX, RGB, HSL, HWB, OKLCH, Lab, CMYK and more, from any CSS colour", featured: true, input: "text", sample: "#7c5cff", run: ({ text }) => { const c = parseColor(text); return c ? colorOut(c) : { error: "That isn't a colour I can read. Try #7c5cff, rgb(124 92 255), hsl(250 100% 68%), oklch(…) or a name like teal." }; } }),
+  d({ slug: "color-converter", name: "Color Converter", desc: "HEX, RGB, HSL, HWB, OKLCH, Lab, CMYK and more, from any CSS colour; one colour or a list", featured: true, input: "text", sample: "#7c5cff", keywords: "hex to rgb rgb to hex hsl oklch cmyk colour color code convert", opts: [sel("to", "Convert to", COLOR_TO, "all")], run: ({ text, o }) => colorConvert(text, String(o.to ?? "all")) }),
   d({ slug: "color-picker", name: "Color Picker", desc: "Pick a colour and get every format", opts: [col("c", "Colour", "#16a34a"), rg("a", "Alpha", 1, 0, 1, 0.01)], run: ({ o }) => colorOut({ ...C(o.c), a: +o.a }) }),
   d({ slug: "image-color-picker", name: "Image Color Picker", desc: "Click any pixel of an image to get its colour", custom: "color" }),
   d({ slug: "contrast-checker", name: "Contrast Checker", desc: "WCAG 2.2 and APCA contrast, with a fix that passes", featured: true, opts: [tx("fg", "Text", "#8a8aa3"), tx("bg", "Background", "#ffffff"), own(sel("target", "Fix to reach", [["4.5", "AA normal text (4.5:1)"], ["3", "AA large text (3:1)"], ["7", "AAA normal text (7:1)"]]), { kind: "number", min: 1, max: 21, step: "any", default: "5" })], run: ({ o }) => {
@@ -477,6 +491,12 @@ export const DESIGN_TOOLS: KitTool[] = [
     const list = Array.from({ length: n }, (_, i) => hex(oklchToRgb(Math.min(0.97, Math.max(0.15, L + (rnd() - 0.5) * 0.18)), Cc * (0.7 + rnd() * 0.6), h0 + i * step), false));
     return { parts: [{ swatches: list }, { text: cssVars("color", list) }] };
   } }),
-  d({ slug: "hex-to-rgb", name: "HEX to RGB", desc: "HEX colour codes to RGB and RGBA, many at once", input: "text", sample: "#ff6b6b\n#4dabf7\n#51cf66cc", run: ({ text }) => ({ table: { head: ["HEX", "RGB", "RGBA", "HSL"], rows: lines(text).map((l) => l.trim()).filter(Boolean).map((l) => { const c = parseColor(l); if (!c) return [l, "—", "—", "—"]; const h = rgbToHsl(c); return [hex(c), `rgb(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)})`, `rgba(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)}, ${+c.a.toFixed(2)})`, `hsl(${Math.round(h.h)}, ${Math.round(h.s * 100)}%, ${Math.round(h.l * 100)}%)`]; }) } }) }),
-  d({ slug: "rgb-to-hex", name: "RGB to HEX", desc: "RGB, HSL or any CSS colour to HEX codes, many at once", input: "text", sample: "rgb(255, 107, 107)\nrgba(77, 171, 247, .5)\nhsl(130 55% 56%)", run: ({ text }) => ({ table: { head: ["Input", "HEX", "HEX (no alpha)"], rows: lines(text).map((l) => l.trim()).filter(Boolean).map((l) => { const c = parseColor(l); return [l, c ? hex(c) : "—", c ? hex(c, false) : "—"]; }) } }) }),
 ];
+
+// Each code's own page: the Color Converter set to it, with a list to try.
+const cc = DESIGN_TOOLS.find((x) => x.slug === "color-converter")!;
+cc.convert = { to: "to" };
+DESIGN_TOOLS.push(
+  { ...pairOf(cc, "hex-to-rgb", "HEX to RGB", "HEX colour codes to RGB and RGBA, many at once", { to: "rgb" }, "hex to rgb convert"), sample: "#ff6b6b\n#4dabf7\n#51cf66cc" },
+  { ...pairOf(cc, "rgb-to-hex", "RGB to HEX", "RGB, HSL or any CSS colour to HEX codes, many at once", { to: "hex" }, "rgb to hex convert"), sample: "rgb(255, 107, 107)\nrgba(77, 171, 247, .5)\nhsl(130 55% 56%)" },
+);

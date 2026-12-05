@@ -27,7 +27,7 @@ import { CommandBar } from "@/components/CommandBar";
 import { format, getDictionary } from "@/lib/i18n/dictionary";
 import { snippet } from "@/lib/seo";
 import { TOOLS } from "@/lib/tools";
-import { KIT } from "@/lib/kit";
+import { KIT_LISTED as KIT } from "@/lib/kit";
 import { hasLocale, isRtl, LOCALE_CODES } from "@/lib/i18n/locales";
 import { BRAND, OPERATOR, SITE_URL } from "@/lib/brand";
 import { THEME_SCRIPT } from "@/lib/theme";

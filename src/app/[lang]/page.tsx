@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, Check, ShieldCheck } from "lucide-react";
 import { ToolIndex } from "@/components/tools/ToolIndex";
-import { KIT, FAMILIES, kitMeta, kitBySlug } from "@/lib/kit";
+import { KIT_LISTED as KIT, FAMILIES, kitMeta, kitBySlug } from "@/lib/kit";
 import { kitStrings, localizeFamily, localizeMeta, uiStrings } from "@/lib/kit/i18n";
 import { kitLang } from "@/components/kit/KitPages";
 import { SUGGEST, suggestionsFor, type Kind } from "@/components/kit/handoff";

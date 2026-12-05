@@ -260,8 +260,13 @@ async function blobs(slug: string, spec: Spec) {
   return { ms, note: o.note ?? parts.find((x) => typeof x.note === "string")?.note, stats, table, text, texts, failed: o.failed ?? parts.find((x) => x.failed)?.failed, files: await Promise.all(list.map(async (f) => ({ name: f.name, type: f.blob.type, size: f.blob.size, b64: await b64(f.blob) }))) };
 }
 
+// A converter whose From starts on a file format (Excel) takes a file there, as its page does.
+const startsOnFile = (t: (typeof KIT)[number]) => {
+  const from = t.convert?.from, start = from ? t.opts?.find((o) => o.key === from)?.default : undefined;
+  return typeof start === "string" && !!t.convert?.files?.includes(start) ? start : null;
+};
 const meta = KIT.map((t) => ({
-  slug: t.slug, family: t.family, input: t.input, accept: t.accept, custom: t.custom, live: t.live,
+  slug: t.slug, family: t.family, input: startsOnFile(t) ? "file" : t.input, accept: startsOnFile(t) ? t.convert?.accept?.[startsOnFile(t)!] ?? t.accept : t.accept, custom: t.custom, live: t.live,
   sample: t.sample, sample2: t.sample2,
   opts: (t.opts ?? []).map((o) => ({ ...o, choices: "choices" in o ? o.choices.map((c) => (Array.isArray(c) ? c[0] : c)) : undefined })),
 }));

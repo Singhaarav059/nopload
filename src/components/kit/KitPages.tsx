@@ -5,7 +5,7 @@ import { FamilyChip } from "./FamilyChip";
 import { KitWorkspace } from "./KitWorkspace";
 import { KitSearch } from "./KitSearch";
 import { FAMILY_TINT, type FamilyId, type KitTool, type Family } from "@/lib/kit/types";
-import { FAMILIES, KIT, familyOf, kitMeta, kitOf } from "@/lib/kit";
+import { FAMILIES, KIT_LISTED, familyOf, kitBySlug, kitMeta, kitOf, pairsOf } from "@/lib/kit";
 import type { Dict } from "@/lib/i18n/dictionary";
 import type { Locale } from "@/lib/i18n/locales";
 import { kitGuide } from "@/lib/kit/guide";
@@ -34,9 +34,13 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
   const s = { ...opts, ...meta };
   const tool = localizeTool(en, s);
   const fam = localizeFamily(familyOf(tool.family), meta);
-  const related = kitOf(tool.family).filter((x) => x.slug !== tool.slug).slice(0, 12).map((x) => localizeMeta(kitMeta(x), meta));
+  // A pair's page ("JPG to PNG") stands where its converter does.
+  const home = en.under ?? en.slug;
+  const related = kitOf(tool.family).filter((x) => x.slug !== home).slice(0, 12).map((x) => localizeMeta(kitMeta(x), meta));
   const siblings = kitOf(tool.family);
-  const near = around(siblings, siblings.findIndex((x) => x.slug === tool.slug)).map((x) => localizeMeta(kitMeta(x), meta));
+  const near = around(siblings, siblings.findIndex((x) => x.slug === home)).map((x) => localizeMeta(kitMeta(x), meta));
+  const parent = en.under ? kitBySlug(en.under) : undefined;
+  const pairs = pairsOf(home).filter((x) => x.slug !== en.slug).map((x) => localizeMeta(kitMeta(x), meta));
   const guide = kitGuide(tool, meta, lang);
   const ui = (k: Parameters<typeof kui>[1], v?: Record<string, string | number>) => kui(meta, k, v, lang);
   return (
@@ -68,6 +72,16 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
         <div className="tp-work">
           <KitWorkspace slug={tool.slug} family={tool.family} strings={toolStrings(en, meta, opts)} />
         </div>
+
+        {pairs.length > 0 && (
+          <nav className="tp-pairs" aria-label={ui("page.pairs")}>
+            <h2 className="tp-pairs-title">{ui("page.pairs")}</h2>
+            <ul>
+              {parent && <li><Link href={kitHref(parent.slug, lang)} className="tp-pair tp-pair-all">{localizeMeta(kitMeta(parent), meta).name}</Link></li>}
+              {pairs.map((x) => <li key={x.slug}><Link href={kitHref(x.slug, lang)} className="tp-pair">{x.name}</Link></li>)}
+            </ul>
+          </nav>
+        )}
 
         <div className="tp-more">
           <section className="tp-steps" aria-labelledby="tp-steps">
@@ -150,5 +164,5 @@ export async function FamilyPage({ fam: en, t, lang }: { fam: Family; t: Dict; l
 
 // The home page's "everything else" section: every family, searchable.
 export function KitHome() {
-  return <KitSearch tools={KIT.map(kitMeta)} families={FAMILIES} lang="en" ui={{}} />;
+  return <KitSearch tools={KIT_LISTED.map(kitMeta)} families={FAMILIES} lang="en" ui={{}} />;
 }

@@ -1,5 +1,5 @@
 import { diffChars, diffLines, diffWordsWithSpace } from "diff";
-import { type KitTool, type Out, lines, fmt, num, sel, tog, nm, tx, ta, own } from "./types";
+import { type KitTool, type Out, type Opt, type Vals, lines, fmt, num, sel, tog, nm, tx, ta, own, pairOf } from "./types";
 import { markdownToHtml, markdownToc, htmlToMarkdown, formatMarkdown, MD_CSS } from "./lib/markdown";
 
 // User-perceived characters, so 👍🏽, flags and accents stay whole when reversed.
@@ -709,3 +709,58 @@ function mdTheme(k: string) {
   if (k === "plain") return "body{font:16px/1.6 system-ui,sans-serif;margin:16px;color:#111}img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px}";
   return MD_CSS;
 }
+
+// ── Convert Text Formats: Markdown, HTML and plain text to each other. Each pair's own
+// tool does the work; "Markdown to HTML" and "HTML to Markdown" are this tool set to the pair.
+const TF_PAIRS = ["markdown-to-html", "html-to-markdown"];
+const tfOwn: Record<string, KitTool> = Object.fromEntries(TF_PAIRS.map((x) => [x, TEXT_TOOLS.find((y) => y.slug === x)!]));
+const strip0 = TEXT_TOOLS.find((y) => y.slug === "strip-html-tags")!;
+const tfAt = TEXT_TOOLS.findIndex((y) => y.slug === "markdown-to-html");
+for (const x of TF_PAIRS) TEXT_TOOLS.splice(TEXT_TOOLS.findIndex((y) => y.slug === x), 1);
+const tfRun = async (tool: KitTool, text: string, o: Vals) => {
+  const r = await tool.run!({ text, text2: "", files: [], progress: () => {}, o: { ...Object.fromEntries((tool.opts ?? []).map((x) => [x.key, x.default])), ...o } });
+  return typeof r === "string" ? r : r && typeof r === "object" && "text" in r ? r.text : "";
+};
+// What typed text is, when "From" is left on Detect.
+const sniffText = (s: string) => (/<(p|div|h[1-6]|ul|ol|li|a|b|strong|em|i|span|br|table|img|html|body)\b[^>]*>/i.test(s) ? "html" : /^(#{1,6} |[-*+] |\d+\. |> |```)|\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*/m.test(s) ? "md" : "text");
+const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const TF: [string, string][] = [["md", "Markdown"], ["html", "HTML"], ["text", "Plain text"]];
+const tfOn = (key: string, is: string[]) => ({ when: { key, is } });
+const textConv: KitTool = t({
+  slug: "text-format-converter", name: "Convert Text Formats", desc: "Markdown, HTML and plain text to each other: clean code, a full styled page, or readable text", featured: true,
+  keywords: "markdown to html html to markdown html to text markdown to text text to html convert", sample: MD_SAMPLE,
+  opts: [
+    sel("from", "From", [["auto", "Detect"], ...TF], "auto"), sel("to", "Convert to", TF, "html"),
+    { ...tog("full", "Full HTML page"), ...tfOn("to", ["html"]) } as Opt,
+    { ...tx("title", "Page title", "Document"), when: { key: "full", is: [true] } } as Opt,
+    { ...sel("theme", "Page style", [["doc", "Document"], ["github", "GitHub-like"], ["plain", "Plain"], ["none", "No styles"]]), when: { key: "full", is: [true] } } as Opt,
+    { ...tog("toc", "Add a table of contents"), ...tfOn("to", ["html"]) } as Opt,
+    { ...tog("strip", "Drop scripts, styles and comments first", true), ...tfOn("to", ["md"]) } as Opt,
+    { ...tog("tidy", "Tidy the result (blank lines, bullets)", true), ...tfOn("to", ["md"]) } as Opt,
+    ...(strip0.opts ?? []).map((x) => ({ ...x, ...tfOn("to", ["text"]) }) as Opt),
+  ],
+  run: async ({ text, o }) => {
+    const to = String(o.to), from = o.from === "auto" ? sniffText(text) : String(o.from);
+    if (to === "html") {
+      if (from === "md") return { text: await tfRun(tfOwn["markdown-to-html"], text, o), lang: "html", name: "document.html" };
+      if (from === "html") return { text, lang: "html", name: "document.html" };
+      // Plain text: paragraphs at blank lines, line breaks kept, nothing read as markup.
+      const body = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${escHtml(p).replace(/\n/g, "<br>\n")}</p>`).join("\n");
+      return { text: o.full ? `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escHtml(String(o.title))}</title>${o.theme === "none" ? "" : `<style>${mdTheme(String(o.theme))}</style>`}</head><body>\n${body}\n</body></html>` : body, lang: "html", name: "document.html" };
+    }
+    if (to === "md") {
+      if (from === "md") return { text: formatMarkdown(text), lang: "markdown", name: "document.md" };
+      if (from === "html") return { text: await tfRun(tfOwn["html-to-markdown"], text, o), lang: "markdown", name: "document.md" };
+      return { text: text.replace(/^([#>*+-]|\d+\.)(\s)/gm, "\\$1$2").replace(/([*_`[\]])/g, "\\$1"), lang: "markdown", name: "document.md" };
+    }
+    if (from === "text") return { text, name: "document.txt" };
+    const html = from === "md" ? await tfRun(tfOwn["markdown-to-html"], text, { full: false, toc: false }) : text;
+    return { text: await tfRun(strip0, html, o), name: "document.txt" };
+  },
+});
+textConv.convert = { from: "from", to: "to" };
+TEXT_TOOLS.splice(tfAt, 0, textConv);
+TEXT_TOOLS.push(
+  { ...pairOf(textConv, "markdown-to-html", tfOwn["markdown-to-html"].name, tfOwn["markdown-to-html"].desc, { from: "md", to: "html" }, tfOwn["markdown-to-html"].keywords), sample: MD_SAMPLE },
+  { ...pairOf(textConv, "html-to-markdown", tfOwn["html-to-markdown"].name, tfOwn["html-to-markdown"].desc, { from: "html", to: "md" }, tfOwn["html-to-markdown"].keywords), sample: tfOwn["html-to-markdown"].sample },
+);

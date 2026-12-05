@@ -95,6 +95,8 @@
    once where the app will show it, so the first frame is the app's. */
 .app-tabbar[data-tabbar="pre"] { display: none; }
 :root[data-tabs] .app-tabbar[data-tabbar="pre"] { display: grid; }
+/* What is scrolled or focused into view stops above the tab bar, not under it. */
+:root[data-tabs] { scroll-padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 8px); }
 .app-tab {
   display: flex;
   flex-direction: column;
