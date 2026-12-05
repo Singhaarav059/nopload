@@ -1,5 +1,7 @@
-// The Image Editor's document: a picture with layers on top (text, shapes, arrows,
-// pen, blur, erase, numbered steps, pictures), drawn in the picture's own pixels.
+// The Screenshot & Image Editor's document: a picture with layers on top (text, shapes,
+// arrows, pen, blur, erase, numbered steps, pictures, colour changes), drawn in the
+// picture's own pixels. A part of the picture lifted out is a picture layer whose old
+// place (`hole`) is filled from around it, so it can move, grow, turn or go back.
 // Text already in the picture is read on this device (readLines) and can be retyped:
 // its old place is filled from the pixels around it, and the new words are drawn
 // in the same size, weight and colour.
@@ -21,15 +23,21 @@ export type LineL = Common & { kind: "arrow" | "line"; color: string; sw: number
 // Points as fractions of the box, so resizing the box resizes the stroke.
 export type PenL = Common & { kind: "pen"; pts: [number, number][]; color: string; sw: number; marker: boolean };
 export type BlurL = Common & { kind: "blur"; mode: "pixel" | "blur" | "solid"; amt: number; color: string };
-export type EraseL = Common & { kind: "erase"; fill: string };
+export type EraseL = Common & { kind: "erase"; fill: string; pts?: Pts };
 export type StepL = Common & { kind: "step"; n: number; color: string };
-export type ImageL = Common & { kind: "image"; src: Cv };
-export type Layer = TextL | ShapeL | LineL | PenL | BlurL | EraseL | StepL | ImageL;
+// A freehand outline: points as fractions of the box (absent: the whole box).
+export type Pts = [number, number][];
+// `hole`: where a part of the picture was lifted from, filled from around it ("auto") or with one colour.
+export type Hole = Box & { fill: string; pts?: Pts };
+export type ImageL = Common & { kind: "image"; src: Cv; hole?: Hole };
+// Pixels near `from` (within `tol`, 0–100) turn to `to`, inside the box (and outline).
+export type RecolorL = Common & { kind: "recolor"; from: string; to: string; tol: number; pts?: Pts };
+export type Layer = TextL | ShapeL | LineL | PenL | BlurL | EraseL | StepL | ImageL | RecolorL;
 export type Kind = Layer["kind"];
 
 export const isLine = (l: Layer): l is LineL => l.kind === "arrow" || l.kind === "line";
-// Blur, erase and steps stay upright.
-export const turns = (l: Layer) => !(l.kind === "blur" || l.kind === "erase" || l.kind === "step" || isLine(l));
+// Blur, erase, colour changes and steps stay upright.
+export const turns = (l: Layer) => !(l.kind === "blur" || l.kind === "erase" || l.kind === "recolor" || l.kind === "step" || isLine(l));
 export const newId = () => Math.random().toString(36).slice(2, 10);
 
 // ---------- text ----------
@@ -134,9 +142,86 @@ export function fillFrom(src: Cv, b: Box): Cv {
   return out;
 }
 
-function cover(g: G, base: Cv, b: Box & { fill: string }) {
+// The outline `pts` (fractions of `b`) as a path in the picture's pixels.
+export function outline(g: G, b: Box, pts: Pts) {
+  g.beginPath();
+  pts.forEach(([px, py], i) => (i ? g.lineTo(b.x + px * b.w, b.y + py * b.h) : g.moveTo(b.x + px * b.w, b.y + py * b.h)));
+  g.closePath();
+}
+
+function cover(g: G, base: Cv, b: Box & { fill: string; pts?: Pts }) {
+  g.save();
+  if (b.pts && b.pts.length > 2) { outline(g, b, b.pts); g.clip(); }
   if (b.fill === "auto") { const p = fillFrom(base, b); g.drawImage(p, Math.max(0, Math.floor(b.x)), Math.max(0, Math.floor(b.y))); }
   else { g.fillStyle = b.fill; g.fillRect(b.x, b.y, b.w, b.h); }
+  g.restore();
+}
+
+// ---------- parts of the picture ----------
+
+// The box round a freehand outline, and the outline as fractions of it.
+export function boxOfPts(abs: Pts): { box: Box; pts: Pts } {
+  const xs = abs.map((p) => p[0]), ys = abs.map((p) => p[1]), x = Math.min(...xs), y = Math.min(...ys);
+  const w = Math.max(1, Math.max(...xs) - x), h = Math.max(1, Math.max(...ys) - y);
+  return { box: { x, y, w, h }, pts: abs.map(([px, py]) => [(px - x) / w, (py - y) / h]) };
+}
+
+// The pixels of `src` inside the box (and outline), transparent outside the outline.
+export function cutOut(src: Cv, b: Box, pts?: Pts): Cv {
+  const x = Math.round(b.x), y = Math.round(b.y), w = Math.max(1, Math.round(b.w)), h = Math.max(1, Math.round(b.h));
+  const c = canvas(w, h), g = ctx(c);
+  if (pts && pts.length > 2) { outline(g, { x: 0, y: 0, w, h }, pts); g.clip(); }
+  g.drawImage(src, -x, -y);
+  return c;
+}
+
+// A picture made to fill the box: cropped to its shape from the middle, then cut to the outline.
+export function fitInto(src: Cv, b: Box, pts?: Pts): Cv {
+  const w = Math.max(1, Math.round(b.w)), h = Math.max(1, Math.round(b.h)), c = canvas(w, h), g = ctx(c);
+  if (pts && pts.length > 2) { outline(g, { x: 0, y: 0, w, h }, pts); g.clip(); }
+  const k = Math.max(w / src.width, h / src.height), sw = src.width * k, sh = src.height * k;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(src, (w - sw) / 2, (h - sh) / 2, sw, sh);
+  return c;
+}
+
+const hex = (r: number, g: number, b: number) => `#${[r, g, b].map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("")}`;
+const rgbOf = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) || 0);
+
+// Colours close to `from` move by the difference to `to`: a flat button turns exactly, and
+// the soft edge of its letters turns in part, so the words stay sharp. Near the limit of
+// the tolerance the change fades out.
+function recolorBox(g: G, l: RecolorL, k: number) {
+  const x = Math.max(0, Math.floor(l.x * k)), y = Math.max(0, Math.floor(l.y * k));
+  const w = Math.min(g.canvas.width - x, Math.ceil(l.w * k)), h = Math.min(g.canvas.height - y, Math.ceil(l.h * k));
+  if (w < 1 || h < 1) return;
+  const img = g.getImageData(x, y, w, h), d = img.data;
+  let mask: Uint8ClampedArray | null = null;
+  if (l.pts && l.pts.length > 2) {
+    const m = canvas(w, h), mg = ctx(m);
+    mg.fillStyle = "#000"; outline(mg, { x: l.x * k - x, y: l.y * k - y, w: l.w * k, h: l.h * k }, l.pts); mg.fill();
+    mask = mg.getImageData(0, 0, w, h).data;
+  }
+  const [fr, fg, fb] = rgbOf(l.from), [tr, tg, tb] = rgbOf(l.to), dr = tr - fr, dg = tg - fg, db = tb - fb;
+  const T = 2 + l.tol * 2.2, soft = T * 0.5, op = l.op / 100;
+  for (let i = 0; i < d.length; i += 4) {
+    const dist = Math.hypot(d[i] - fr, d[i + 1] - fg, d[i + 2] - fb);
+    if (dist > T) continue;
+    let wgt = dist <= soft ? 1 : 1 - (dist - soft) / (T - soft);
+    if (mask) wgt *= mask[i + 3] / 255;
+    wgt *= op;
+    d[i] += dr * wgt; d[i + 1] += dg * wgt; d[i + 2] += db * wgt;
+  }
+  g.putImageData(img, x, y);
+}
+
+// The colour at (x, y) of a drawn picture: the middle of the 3 × 3 pixels there.
+export function colourAt(c: HTMLCanvasElement, x: number, y: number): string {
+  const g = c.getContext("2d");
+  if (!g) return "#000000";
+  const px = Math.max(0, Math.min(c.width - 3, Math.round(x) - 1)), py = Math.max(0, Math.min(c.height - 3, Math.round(y) - 1));
+  const d = g.getImageData(px, py, 3, 3).data, mid = (ch: number) => [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => d[i * 4 + ch]).sort((a, b) => a - b)[4];
+  return hex(mid(0), mid(1), mid(2));
 }
 
 // ---------- drawing ----------
@@ -189,10 +274,12 @@ function boxBlur3(d: Uint8ClampedArray, w: number, h: number, r: number) {
 function drawLayer(g: G, l: Layer, base: Cv, k: number, editing?: string) {
   if (l.hidden) return;
   if (l.kind === "blur") { g.globalAlpha = l.op / 100; blurBox(g, l, k); g.globalAlpha = 1; return; }
+  if (l.kind === "recolor") { recolorBox(g, l, k); return; }
   g.save();
   g.globalAlpha = l.op / 100;
   if (l.kind === "erase") { g.globalAlpha = 1; cover(g, base, { ...l, fill: l.fill }); g.restore(); return; }
   if (l.kind === "text" && l.cover) { g.save(); g.globalAlpha = 1; cover(g, base, l.cover); g.restore(); }
+  if (l.kind === "image" && l.hole) { g.save(); g.globalAlpha = 1; cover(g, base, l.hole); g.restore(); }
   const shadow = (on: boolean, s: number) => { if (on) { g.shadowColor = "rgb(0 0 0 / .35)"; g.shadowBlur = s; g.shadowOffsetY = s / 3; } };
   if (isLine(l)) {
     const x2 = l.x + l.w, y2 = l.y + l.h, s = Math.max(10, l.sw * 3.4), len = Math.hypot(l.w, l.h) || 1;
@@ -261,7 +348,8 @@ export function local(l: Layer, px: number, py: number): [number, number] {
 export function hit(layers: Layer[], px: number, py: number, tol: number): Layer | null {
   for (let i = layers.length - 1; i >= 0; i--) {
     const l = layers[i];
-    if (l.hidden) continue;
+    // A colour change covers what it changes, often the whole picture: it is picked from the list.
+    if (l.hidden || l.kind === "recolor") continue;
     if (isLine(l)) {
       const len2 = l.w * l.w + l.h * l.h || 1, t = Math.max(0, Math.min(1, ((px - l.x) * l.w + (py - l.y) * l.h) / len2));
       if (Math.hypot(px - (l.x + t * l.w), py - (l.y + t * l.h)) <= l.sw / 2 + tol) return l;
@@ -276,7 +364,6 @@ export function hit(layers: Layer[], px: number, py: number, tol: number): Layer
 // ---------- reading the words already in the picture ----------
 
 export type Found = Box & { id: string; text: string; base: number; size: number; ink: string; paper: string; bold: boolean };
-const hex = (r: number, g: number, b: number) => `#${[r, g, b].map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("")}`;
 
 export async function readLines(src: Cv, lang: string, signal?: AbortSignal): Promise<Found[]> {
   const [{ engine, readPage }, { grayOf }] = await Promise.all([import("@/lib/pdf/ocr"), import("@/lib/pdf/ocrprep")]);

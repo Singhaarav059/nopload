@@ -1,47 +1,99 @@
 "use client";
 
-// The Image Editor: a picture with layers that stay editable until it's saved, like a
-// document. Text already in the picture (screenshots above all) is read on this device
-// and can be clicked and retyped in place; new text gets a Word-style toolbar. Shapes,
+// The Screenshot & Image Editor: a picture with layers that stay editable until it's saved,
+// like a document. Text already in the picture (screenshots above all) is read on this
+// device and can be clicked and retyped in place; new text gets a Word-style toolbar. Any
+// part of the picture can be selected (a box or freehand) and moved, copied, deleted
+// (filled from around it) or replaced; a colour can be picked and replaced. Shapes,
 // arrows, pen and highlighter, blur, erase, numbered steps and pictures sit on top.
+// Pinch or Ctrl + scroll zooms; two fingers, Space or the hand tool move around.
 
 import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import {
-  AlignCenter, AlignLeft, AlignRight, ArrowUpRight, Bold, BringToFront, ChevronDown, ChevronUp, Circle, ClipboardCopy, Copy, Crop, Download, Droplets, Eraser, Eye, EyeOff,
-  FileUp, FlipHorizontal2, FlipVertical2, Hash, Highlighter, ImagePlus, Italic, Lock, Maximize, Minus, MousePointer2, Pencil, Redo2, RotateCcw, RotateCw, ScanText, SendToBack,
-  Square, Strikethrough, Trash2, Type, Underline, Undo2, Unlock, ZoomIn, ZoomOut,
+  AlignCenter, AlignLeft, AlignRight, ArrowUpRight, Bold, BringToFront, ChevronDown, ChevronUp, Circle, ClipboardCopy, Copy, CopyPlus, Crop, Download, Droplets, Eraser, Eye, EyeOff,
+  FileUp, FlipHorizontal2, FlipVertical2, Hand, Hash, Highlighter, ImagePlus, Italic, Lasso, Lock, Maximize, Minus, MousePointer2, Move, Pencil, Pipette, Redo2, Replace, RotateCcw, RotateCw, ScanText, SendToBack,
+  Square, SquareDashed, Strikethrough, Trash2, Type, Underline, Undo2, Unlock, ZoomIn, ZoomOut,
 } from "lucide-react";
 import type { KitTool, Out } from "@/lib/kit/types";
 import { Result } from "../KitWorkspace";
 import { clearHandoff, peekHandoff } from "../handoff";
 import { canvas, ctx, decode, draw, encode, extOf, rename, resample, type Cv, type Fmt } from "@/lib/kit/lib/img";
 import { CARD_FONTS, cardFont } from "@/lib/kit/lib/fonts";
-import { firstBase, fit, fontOf, hit, isLine, lines as textLines, local, newId, readLines, render, turns, type Align, type Box, type Found, type Layer, type TextL } from "@/lib/kit/lib/layers";
+import {
+  boxOfPts, colourAt, cutOut, firstBase, fit, fitInto, fontOf, hit, isLine, lines as textLines, local, newId, readLines, render, turns,
+  type Align, type Box, type Found, type Hole, type ImageL, type Layer, type Pts, type TextL,
+} from "@/lib/kit/lib/layers";
 
 type Adj = { b: number; c: number; s: number };
 type Doc = { base: Cv; layers: Layer[]; adj: Adj };
-type Tool = "select" | "text" | "rect" | "ellipse" | "arrow" | "line" | "pen" | "marker" | "blur" | "erase" | "step" | "crop";
+type Tool = "select" | "area" | "lasso" | "pick" | "hand" | "text" | "rect" | "ellipse" | "arrow" | "line" | "pen" | "marker" | "blur" | "erase" | "step" | "crop";
+// A part of the picture chosen with the box or freehand tool; `pts` as fractions of the box.
+type Area = { box: Box; pts?: Pts };
 type Drag =
-  | { kind: "move"; id: string; x: number; y: number; from: Doc; moved: boolean }
+  // `undo`: the picture before a part of it was lifted out to be moved (the drag started there).
+  | { kind: "move"; id: string; x: number; y: number; from: Doc; moved: boolean; undo?: Doc }
   | { kind: "size"; id: string; h: string; from: Doc; o: Layer }
   | { kind: "turn"; id: string; from: Doc }
   | { kind: "end"; id: string; end: 1 | 2; from: Doc }
   | { kind: "make"; id: string; x: number; y: number; from: Doc }
   | { kind: "pen"; id: string; pts: [number, number][]; from: Doc }
-  | { kind: "crop"; x: number; y: number };
+  | { kind: "crop"; x: number; y: number }
+  | { kind: "area"; x: number; y: number; pts: Pts | null }
+  | { kind: "lift"; x: number; y: number; from: Doc; copy: boolean }
+  | { kind: "pan"; x: number; y: number; left: number; top: number };
 
 const TOOLS: [Tool, React.ReactNode, string, string][] = [
-  ["select", <MousePointer2 key="v" size={16} />, "Select and move", "V"], ["text", <Type key="t" size={16} />, "Text", "T"], ["rect", <Square key="r" size={16} />, "Rectangle", "R"],
+  ["select", <MousePointer2 key="v" size={16} />, "Select and move", "V"], ["area", <SquareDashed key="m" size={16} />, "Select part of the picture", "M"],
+  ["lasso", <Lasso key="q" size={16} />, "Select freehand", "Q"], ["pick", <Pipette key="i" size={16} />, "Pick and replace a colour", "I"], ["hand", <Hand key="sp" size={16} />, "Move around", "Space"],
+  ["text", <Type key="t" size={16} />, "Text", "T"], ["rect", <Square key="r" size={16} />, "Rectangle", "R"],
   ["ellipse", <Circle key="o" size={16} />, "Ellipse", "O"], ["arrow", <ArrowUpRight key="a" size={16} />, "Arrow", "A"], ["line", <Minus key="l" size={16} />, "Line", "L"],
   ["pen", <Pencil key="p" size={16} />, "Pen", "P"], ["marker", <Highlighter key="h" size={16} />, "Highlighter", "H"], ["blur", <Droplets key="b" size={16} />, "Blur or hide", "B"],
   ["erase", <Eraser key="e" size={16} />, "Erase (fill from around)", "E"], ["step", <Hash key="n" size={16} />, "Numbered step", "N"], ["crop", <Crop key="c" size={16} />, "Crop", "C"],
 ];
-const NAMES: Record<Layer["kind"], string> = { text: "Text", rect: "Rectangle", ellipse: "Ellipse", arrow: "Arrow", line: "Line", pen: "Drawing", blur: "Blur", erase: "Erased area", step: "Step", image: "Picture" };
+const NAMES: Record<Layer["kind"], string> = { text: "Text", rect: "Rectangle", ellipse: "Ellipse", arrow: "Arrow", line: "Line", pen: "Drawing", blur: "Blur", erase: "Erased area", step: "Step", image: "Picture", recolor: "Colour change" };
+const nameOf = (l: Layer) => (l.kind === "text" ? (l.text.trim() || (l.cover ? "Erased text" : "Text")) : l.kind === "step" ? `Step ${l.n}` : l.kind === "image" && l.hole ? "Part of the picture" : NAMES[l.kind]);
 const SWATCHES = ["#e11d48", "#f97316", "#facc15", "#16a34a", "#2563eb", "#7c3aed", "#111111", "#ffffff"];
 // Tesseract's language codes; data is fetched on first use.
 const LANGS: [string, string][] = [["eng", "English"], ["hin", "Hindi"], ["spa", "Spanish"], ["fra", "French"], ["deu", "German"], ["por", "Portuguese"], ["ita", "Italian"], ["nld", "Dutch"], ["rus", "Russian"], ["ara", "Arabic"], ["ben", "Bengali"], ["tam", "Tamil"], ["tel", "Telugu"], ["mar", "Marathi"], ["chi_sim", "Chinese (simplified)"], ["jpn", "Japanese"], ["kor", "Korean"], ["tur", "Turkish"], ["pol", "Polish"], ["ind", "Indonesian"], ["vie", "Vietnamese"]];
 const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 const FAMILY0 = '"Kit Arimo", sans-serif';
+// Fonts beyond the ones served with the site: the site's own (by their CSS variables) and
+// common ones a computer or phone has. A missing one falls back to the next in its list.
+const MORE_FONTS: [string, string, string][] = [
+  ["site", "AllKit sans (Geist)", "var:--font-geist-sans"], ["site-mono", "AllKit mono (Geist Mono)", "var:--font-geist-mono"],
+  ["sys-arial", "Arial", "Arial, Helvetica, sans-serif"], ["sys-helvetica", "Helvetica", '"Helvetica Neue", Helvetica, Arial, sans-serif'],
+  ["sys-segoe", "Segoe UI (Windows)", '"Segoe UI", system-ui, sans-serif'], ["sys-sf", "San Francisco (Apple)", '-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif'],
+  ["sys-roboto", "Roboto (Android)", 'Roboto, "Helvetica Neue", Arial, sans-serif'], ["sys-verdana", "Verdana", "Verdana, Geneva, sans-serif"],
+  ["sys-tahoma", "Tahoma", "Tahoma, Verdana, sans-serif"], ["sys-trebuchet", "Trebuchet MS", '"Trebuchet MS", sans-serif'],
+  ["sys-georgia", "Georgia", "Georgia, serif"], ["sys-times", "Times New Roman", '"Times New Roman", Times, serif'],
+  ["sys-courier", "Courier New", '"Courier New", Courier, monospace'], ["sys-consolas", "Consolas or Menlo", "Consolas, Menlo, Monaco, monospace"],
+  ["sys-comic", "Comic Sans MS", '"Comic Sans MS", "Comic Neue", cursive'],
+];
+// The CSS family for a font key, loaded for `text` so the canvas draws with it.
+async function familyOf(key: string, text: string, bold: boolean): Promise<string> {
+  const more = MORE_FONTS.find((f) => f[0] === key);
+  if (!more) return cardFont(key, text, bold ? 700 : 400);
+  let family = more[2];
+  if (family.startsWith("var:")) family = `${getComputedStyle(document.body).getPropertyValue(family.slice(4)).trim() || "system-ui"}, system-ui, sans-serif`;
+  await document.fonts?.load(`${bold ? 700 : 400} 16px ${family}`, text || "Aa").catch(() => []);
+  return family;
+}
+// Whether (u, v), as fractions of the box, is inside the outline.
+function inside(pts: Pts, u: number, v: number) {
+  let on = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > v) !== (yj > v) && u < ((xj - xi) * (v - yi)) / (yj - yi) + xi) on = !on;
+  }
+  return on;
+}
+const inArea = (a: Area, x: number, y: number) => {
+  const { x: bx, y: by, w, h } = a.box;
+  if (x < bx || y < by || x > bx + w || y > by + h) return false;
+  return !a.pts || inside(a.pts, (x - bx) / w, (y - by) / h);
+};
+// What the clipboard holds when a layer or part of the picture was copied here.
+const CLIP_MARK = "AllKit editor layer";
 
 // The longest side the preview is drawn at; saving always uses the full picture.
 const PREVIEW = 2400;
@@ -64,17 +116,21 @@ function adjusted(base: Cv, a: Adj): Cv {
 
 type Map2 = (x: number, y: number) => [number, number];
 const boxOf = (m: Map2, b: Box): Box => { const [ax, ay] = m(b.x, b.y), [bx, by] = m(b.x + b.w, b.y + b.h); return { x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay) }; };
+// A freehand outline in box `b`, carried into the box `nb` it maps to.
+const ptsOf = (m: Map2, b: Box, nb: Box, pts?: Pts): Pts | undefined => pts?.map(([px, py]) => { const [ax, ay] = m(b.x + px * b.w, b.y + py * b.h); return [(ax - nb.x) / (nb.w || 1), (ay - nb.y) / (nb.h || 1)]; });
+const holeOf = (m: Map2, h: Hole): Hole => { const nb = boxOf(m, h); return { ...h, ...nb, pts: ptsOf(m, h, nb, h.pts) }; };
 function carry(layers: Layer[], m: Map2, turn: number, mirror: "h" | "v" | null): Layer[] {
   return layers.map((l) => {
     if (isLine(l)) { const [ax, ay] = m(l.x, l.y), [bx, by] = m(l.x + l.w, l.y + l.h); return { ...l, x: ax, y: ay, w: bx - ax, h: by - ay }; }
     const cover = l.kind === "text" && l.cover ? { ...l.cover, ...boxOf(m, l.cover) } : undefined;
-    if (!turns(l)) return { ...l, ...boxOf(m, l) };
+    if (!turns(l)) { const nb = boxOf(m, l); return (l.kind === "erase" || l.kind === "recolor") && l.pts ? { ...l, ...nb, pts: ptsOf(m, l, nb, l.pts) } : { ...l, ...nb }; }
     const [cx, cy] = m(l.x + l.w / 2, l.y + l.h / 2);
     const rot = mirror ? -l.rot : l.rot + turn;
     const next = { ...l, x: cx - l.w / 2, y: cy - l.h / 2, rot: ((rot % 360) + 360) % 360 } as Layer;
     if (next.kind === "pen" && mirror) next.pts = next.pts.map(([px, py]) => (mirror === "h" ? [1 - px, py] : [px, 1 - py]));
     if (next.kind === "image" && mirror) { const c = canvas(next.src.width, next.src.height), g = ctx(c); g.translate(mirror === "h" ? c.width : 0, mirror === "v" ? c.height : 0); g.scale(mirror === "h" ? -1 : 1, mirror === "v" ? -1 : 1); g.drawImage(next.src, 0, 0); next.src = c; }
     if (next.kind === "text" && cover) next.cover = cover;
+    if (next.kind === "image" && next.hole) next.hole = holeOf(m, next.hole);
     return next;
   });
 }
@@ -129,11 +185,20 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
   const [ink, setInk] = useState("#e11d48");
   const [width, setWidth] = useState(0);
   const [blurMode, setBlurMode] = useState<"pixel" | "blur" | "solid">("pixel");
-  const [save, setSave] = useState<{ fmt: Fmt; q: number; k: number }>({ fmt: "same", q: 92, k: 1 });
+  const [save, setSave] = useState<{ fmt: Fmt | "pdf"; q: number; k: number }>({ fmt: "same", q: 92, k: 1 });
+  const [area, setArea] = useState<Area | null>(null);
+  const [pick, setPick] = useState({ from: "", to: "#2563eb", tol: 30, all: false });
   const [out, setOut] = useState<Out | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [note, setNote] = useState("");
   const view = useRef<HTMLCanvasElement>(null), stage = useRef<HTMLDivElement>(null), typing = useRef<HTMLTextAreaElement>(null);
   const drag = useRef<Drag | null>(null);
   const clip = useRef<Layer | null>(null);
+  // Zoom and pan: the scrolling frame, the pointers down (two make a pinch), the picture point to
+  // keep under the fingers or the mouse when the zoom changes, and Space held over the picture.
+  const pane = useRef<HTMLDivElement>(null);
+  const pointers = useRef(new Map<number, [number, number]>());
+  const pinch = useRef<{ d0: number; z0: number; pt: [number, number] } | null>(null);
+  const anchor = useRef<{ px: number; py: number; cx: number; cy: number } | null>(null);
+  const space = useRef(false), overStage = useRef(false);
 
   const W = doc?.base.width ?? 1, H = doc?.base.height ?? 1;
   const unit = Math.max(1, Math.round(Math.max(W, H) / 400));
@@ -162,7 +227,7 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
 
   // A text's font: loaded, then the text is measured again with it.
   const setFont = async (id: string, key: string, bold: boolean, text: string) => {
-    const family = await cardFont(key, text, bold ? 700 : 400);
+    const family = await familyOf(key, text, bold);
     const d = docRef.current;
     if (d) show({ ...d, layers: d.layers.map((l) => (l.id === id && l.kind === "text" ? fit({ ...l, font: key, family }) : l)) });
   };
@@ -181,7 +246,7 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
       bmp.close?.();
       past.current = []; future.current = []; setHist({ undo: 0, redo: 0 });
       show({ base: c, layers: [], adj: { b: 0, c: 0, s: 0 } });
-      setFile(f); setSel(null); setEditing(null); setFound(null); setCropBox(null); setTool("select"); setZoom("fit");
+      setFile(f); setSel(null); setEditing(null); setFound(null); setCropBox(null); setArea(null); setTool("select"); setZoom("fit");
       void cardFont("arimo", "Aa", 400);
     } catch (e) { setErr((e as Error).message || "Couldn't open that image."); }
   }, []);
@@ -201,18 +266,41 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
     commit({ ...d, layers: [...d.layers, l] }); setSel(l.id); setTool("select");
   };
 
-  // Pasting: a picture opens (or, once one is open, goes on top); a copied layer comes back.
+  // A part of the picture as a picture layer, cut to its outline. `hole`: its old place is
+  // filled from around it (moved, not copied).
+  const pieceOf = (a: Area, hole: boolean): ImageL => {
+    const b = { x: Math.round(a.box.x), y: Math.round(a.box.y), w: Math.max(1, Math.round(a.box.w)), h: Math.max(1, Math.round(a.box.h)) };
+    return { kind: "image", id: newId(), src: cutOut(base ?? docRef.current!.base, b, a.pts), ...b, rot: 0, op: 100, hole: hole ? { ...b, fill: "auto", pts: a.pts } : undefined };
+  };
+
+  // Pasting: a picture opens (or, once one is open, goes on top); a copied layer or part comes back.
+  // Copying a layer or part puts a mark on the clipboard, so a picture copied earlier elsewhere
+  // doesn't come back instead of it.
   useEffect(() => {
+    const mine = (e: ClipboardEvent) => !(e.target as HTMLElement | null)?.closest("input, textarea, [contenteditable]") && !!docRef.current;
     const onPaste = (e: ClipboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t?.closest("input, textarea, [contenteditable]")) return;
+      if ((e.target as HTMLElement | null)?.closest("input, textarea, [contenteditable]")) return;
+      const c = clip.current, d = docRef.current, marked = e.clipboardData?.getData("text/plain") === CLIP_MARK;
       const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith("image/"));
-      if (f) { e.preventDefault(); if (docRef.current) void addPicture(f); else void open(f); return; }
-      const c = clip.current, d = docRef.current;
-      if (c && d) { e.preventDefault(); const n = { ...c, id: newId(), x: c.x + 20 * unit, y: c.y + 20 * unit } as Layer; commit({ ...d, layers: [...d.layers, n] }); setSel(n.id); }
+      if (f && !(marked && c)) { e.preventDefault(); if (d) void addPicture(f); else void open(f); return; }
+      // Other words copied since: they're not for the picture.
+      if (c && d && (marked || !e.clipboardData?.getData("text/plain"))) { e.preventDefault(); const n ={ ...c, id: newId(), x: c.x + 20 * unit, y: c.y + 20 * unit, ...(c.kind === "image" ? { hole: undefined } : {}) } as Layer; clip.current = n; commit({ ...d, layers: [...d.layers, n] }); setSel(n.id); setTool("select"); setArea(null); }
     };
+    const onCopy = (cut: boolean) => (e: ClipboardEvent) => {
+      if (!mine(e) || window.getSelection()?.toString()) return;
+      const l = docRef.current!.layers.find((x) => x.id === sel);
+      const c = area ? pieceOf(area, false) : l ?? null;
+      if (!c) return;
+      e.preventDefault();
+      e.clipboardData?.setData("text/plain", CLIP_MARK);
+      clip.current = c;
+      if (cut) { if (area) eraseArea(); else if (l && !l.locked) remove(l.id); }
+    };
+    const copy = onCopy(false), cut = onCopy(true);
     document.addEventListener("paste", onPaste);
-    return () => document.removeEventListener("paste", onPaste);
+    document.addEventListener("copy", copy);
+    document.addEventListener("cut", cut);
+    return () => { document.removeEventListener("paste", onPaste); document.removeEventListener("copy", copy); document.removeEventListener("cut", cut); };
   });
 
   // ---------- painting ----------
@@ -242,6 +330,36 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
     return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H];
   };
   const tol = 6 / Math.max(z, 0.01);
+
+  // ---------- zoom and pan ----------
+  // A new zoom keeps the picture point (px, py) under the screen point (cx, cy).
+  const zoomAt = (nz: number, cx: number, cy: number, pt?: [number, number]) => {
+    if (!view.current) return;
+    const [px, py] = pt ?? at({ clientX: cx, clientY: cy });
+    anchor.current = { px, py, cx, cy };
+    setZoom(Math.min(8, Math.max(0.05, nz)));
+  };
+  const zoomBy = (f: number) => { const r = pane.current?.getBoundingClientRect(); if (r) zoomAt((zoom === "fit" ? z : zoom) * f, r.left + r.width / 2, r.top + r.height / 2); };
+  useLayoutEffect(() => {
+    const a = anchor.current, v = view.current, p = pane.current;
+    anchor.current = null;
+    if (!a || !v || !p) return;
+    const r = v.getBoundingClientRect(), k = r.width / W;
+    p.scrollLeft += r.left + a.px * k - a.cx;
+    p.scrollTop += r.top + a.py * k - a.cy;
+  }, [zoom, W]);
+  // Ctrl or ⌘ + scroll zooms (a trackpad pinch arrives this way too).
+  useEffect(() => {
+    const p = pane.current;
+    if (!p) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || !docRef.current) return;
+      e.preventDefault();
+      zoomAt((zoom === "fit" ? z : zoom) * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.006), e.clientX, e.clientY);
+    };
+    p.addEventListener("wheel", onWheel, { passive: false });
+    return () => p.removeEventListener("wheel", onWheel);
+  });
 
   const startEdit = (id: string) => { setSel(id); setEditing(id); };
   // The typing box takes the keys as soon as it shows, with its words selected: before it is
@@ -281,11 +399,43 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
 
   const down = (e: React.PointerEvent<HTMLDivElement>) => {
     const d = docRef.current;
-    if (!d || e.button > 0) return;
+    if (!d || e.button > 1) return;
     const target = e.target as HTMLElement;
     if (target.closest("textarea")) return;
+    pointers.current.set(e.pointerId, [e.clientX, e.clientY]);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    // A second finger: what the first began is undone, and the two pinch and move the view.
+    if (pointers.current.size >= 2) {
+      const g = drag.current;
+      if (g && "from" in g) show(("undo" in g && g.undo) || g.from);
+      drag.current = null;
+      if (pointers.current.size === 2) {
+        const [[ax, ay], [bx, by]] = [...pointers.current.values()], cx = (ax + bx) / 2, cy = (ay + by) / 2;
+        pinch.current = { d0: Math.max(10, Math.hypot(bx - ax, by - ay)), z0: zoom === "fit" ? z : zoom, pt: at({ clientX: cx, clientY: cy }) };
+      }
+      return;
+    }
     if (editing) stopEdit();
     const [x, y] = at(e);
+    if (tool === "hand" || space.current || e.button === 1) {
+      const p = pane.current;
+      if (p) drag.current = { kind: "pan", x: e.clientX, y: e.clientY, left: p.scrollLeft, top: p.scrollTop };
+      return;
+    }
+    if (tool === "pick") {
+      const v = view.current!, c = colourAt(v, (x * v.width) / W, (y * v.height) / H);
+      if (layer?.kind === "recolor") patch(layer.id, { from: c }, `${layer.id}:from`);
+      else setPick((p) => ({ ...p, from: c }));
+      return;
+    }
+    if (tool === "area" || tool === "lasso") {
+      // Inside the chosen part: dragging moves it out (Alt: a copy of it). Elsewhere: a new part.
+      if (area && inArea(area, x, y)) { drag.current = { kind: "lift", x, y, from: d, copy: e.altKey }; return; }
+      const cx = Math.max(0, Math.min(W, x)), cy = Math.max(0, Math.min(H, y));
+      drag.current = { kind: "area", x: cx, y: cy, pts: tool === "lasso" ? [[cx, cy]] : null };
+      setArea(null); setSel(null);
+      return;
+    }
     const handle = target.dataset.h;
     if (handle && sel) {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -335,11 +485,35 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
   };
 
   const move = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, [e.clientX, e.clientY]);
+    const pz = pinch.current;
+    if (pz) {
+      const ps = [...pointers.current.values()];
+      if (ps.length < 2) return;
+      const [[ax, ay], [bx, by]] = ps;
+      zoomAt((pz.z0 * Math.hypot(bx - ax, by - ay)) / pz.d0, (ax + bx) / 2, (ay + by) / 2, pz.pt);
+      return;
+    }
     const g = drag.current, d = docRef.current;
     if (!g || !d) return;
+    if (g.kind === "pan") { const p = pane.current; if (p) { p.scrollLeft = g.left - (e.clientX - g.x); p.scrollTop = g.top - (e.clientY - g.y); } return; }
     const [x, y] = at(e);
     const put = (id: string, f: (l: Layer) => Layer) => show({ ...d, layers: d.layers.map((l) => (l.id === id ? f(l) : l)) });
-    if (g.kind === "crop") {
+    if (g.kind === "area") {
+      const cx = Math.max(0, Math.min(W, x)), cy = Math.max(0, Math.min(H, y));
+      if (g.pts) {
+        const last = g.pts[g.pts.length - 1];
+        if (Math.hypot(cx - last[0], cy - last[1]) < tol / 3) return;
+        g.pts.push([cx, cy]);
+        if (g.pts.length > 2) setArea(boxOfPts(g.pts));
+      } else setArea({ box: { x: Math.min(g.x, cx), y: Math.min(g.y, cy), w: Math.abs(cx - g.x), h: Math.abs(cy - g.y) } });
+    } else if (g.kind === "lift") {
+      if (!area || Math.hypot(x - g.x, y - g.y) < tol) return;
+      const l = pieceOf(area, !g.copy), withL = { ...g.from, layers: [...g.from.layers, l] };
+      drag.current = { kind: "move", id: l.id, x: g.x, y: g.y, from: withL, moved: true, undo: g.from };
+      setArea(null); setSel(l.id);
+      show({ ...withL, layers: withL.layers.map((q) => (q.id === l.id ? { ...l, x: l.x + x - g.x, y: l.y + y - g.y } : q)) });
+    } else if (g.kind === "crop") {
       const x0 = Math.max(0, Math.min(g.x, x)), y0 = Math.max(0, Math.min(g.y, y));
       setCropBox({ x: x0, y: y0, w: Math.min(W, Math.max(g.x, x)) - x0, h: Math.min(H, Math.max(g.y, y)) - y0 });
     } else if (g.kind === "move") {
@@ -393,11 +567,15 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
     }
   };
 
-  const up = () => {
+  const up = (e: React.PointerEvent<HTMLDivElement>) => {
+    pointers.current.delete(e.pointerId);
+    if (pinch.current) { if (pointers.current.size < 2) pinch.current = null; return; }
     const g = drag.current, d = docRef.current;
     drag.current = null;
-    if (!g || !d || g.kind === "crop") return;
+    if (!g || !d || g.kind === "crop" || g.kind === "pan" || g.kind === "lift") return;
+    if (g.kind === "area") { setArea((a) => (a && a.box.w >= 3 && a.box.h >= 3 ? a : null)); return; }
     if (g.kind === "move" && !g.moved) return;
+    if (g.kind === "move" && g.undo) { record(g.undo); lastKey.current = null; setTool("select"); return; }
     const l = d.layers.find((x) => x.id === ("id" in g ? g.id : ""));
     // Too small to be meant: a click with a shape tool makes a standard-sized one.
     if (g.kind === "make" && l && Math.hypot(l.w, l.h) < 4 / Math.max(z, 0.01)) {
@@ -419,12 +597,18 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
       if (mod && k === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
       if (mod && k === "y") { e.preventDefault(); redo(); return; }
       const l = docRef.current.layers.find((x) => x.id === sel);
-      if (l && mod && k === "d") { e.preventDefault(); duplicate(l); return; }
-      if (l && mod && k === "c") { clip.current = l; return; }
+      if (mod && k === "d" && (l || area)) { e.preventDefault(); if (l) duplicate(l); else liftArea(true); return; }
+      // Kept here too, for browsers that send no copy event when nothing on the page is selected.
+      if (mod && k === "c" && (l || area)) { clip.current = area ? pieceOf(area, false) : l!; return; }
+      // Space held over the picture: drag to move around, whatever the tool.
+      if (k === " " && overStage.current) { e.preventDefault(); space.current = true; return; }
       if (mod || e.altKey) return;
-      if (l && (k === "delete" || k === "backspace")) { e.preventDefault(); remove(l.id); return; }
+      if (k === "delete" || k === "backspace") {
+        if (l && !l.locked) { e.preventDefault(); remove(l.id); } else if (!l && area) { e.preventDefault(); eraseArea(); }
+        return;
+      }
       if (l && k === "enter" && l.kind === "text") { e.preventDefault(); startEdit(l.id); return; }
-      if (k === "escape") { setSel(null); setCropBox(null); setTool("select"); return; }
+      if (k === "escape") { setSel(null); setCropBox(null); setArea(null); setTool("select"); return; }
       if (l && k.startsWith("arrow") && !l.locked) {
         e.preventDefault();
         const s = (e.shiftKey ? 10 : 1) * unit, dx = k === "arrowleft" ? -s : k === "arrowright" ? s : 0, dy = k === "arrowup" ? -s : k === "arrowdown" ? s : 0;
@@ -432,14 +616,65 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
         return;
       }
       const tl = TOOLS.find((x) => x[3].toLowerCase() === k);
-      if (tl) { setTool(tl[0]); if (tl[0] !== "crop") setCropBox(null); }
+      if (tl) chooseTool(tl[0]);
     };
+    const onKeyUp = (e: KeyboardEvent) => { if (e.key === " ") space.current = false; };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKeyUp);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onKeyUp); };
   });
 
+  const chooseTool = (id: Tool) => {
+    setTool(id);
+    if (id !== "crop") setCropBox(null);
+    if (id === "crop" || id === "area" || id === "lasso" || (id === "pick" && layer?.kind !== "recolor")) setSel(null);
+    if (!["area", "lasso", "pick", "hand"].includes(id)) setArea(null);
+  };
+
   const remove = (id: string) => { setLayers((ls) => ls.filter((l) => l.id !== id)); setSel(null); };
-  const duplicate = (l: Layer) => { const n = { ...l, id: newId(), x: l.x + 16 * unit, y: l.y + 16 * unit } as Layer; setLayers((ls) => [...ls, n]); setSel(n.id); };
+  // A new layer, selected. `keepTool`: the tool stays (the colour picker can go on picking for it).
+  const add = (l: Layer, keepTool = false) => { const d = docRef.current; if (!d) return; commit({ ...d, layers: [...d.layers, l] }); setSel(l.id); if (!keepTool) setTool("select"); };
+
+  // ---------- a part of the picture ----------
+  // Moved out (to drag, resize or turn) or copied, as a picture layer.
+  const liftArea = (copy: boolean) => {
+    if (!area) return;
+    const l = pieceOf(area, !copy);
+    if (copy) { l.x += 16 * unit; l.y += 16 * unit; }
+    add(l); setArea(null);
+  };
+  // Gone: its place filled from what's around it.
+  const eraseArea = () => {
+    if (!area) return;
+    add({ kind: "erase", id: newId(), ...area.box, rot: 0, op: 100, fill: "auto", pts: area.pts }); setArea(null);
+  };
+  // Another picture in its place, filling it.
+  const replaceArea = async (f?: File | null) => {
+    const a = area;
+    if (!a || !f) return;
+    try {
+      const bmp = await decode(f), src = draw(bmp);
+      bmp.close?.();
+      const b = { x: Math.round(a.box.x), y: Math.round(a.box.y), w: Math.max(1, Math.round(a.box.w)), h: Math.max(1, Math.round(a.box.h)) };
+      add({ kind: "image", id: newId(), src: fitInto(src, b, a.pts), ...b, rot: 0, op: 100, hole: { ...b, fill: "auto", pts: a.pts } }); setArea(null);
+    } catch (e) { setErr((e as Error).message || "Couldn't open that picture."); }
+  };
+  const blurArea = () => { if (area) { add({ kind: "blur", id: newId(), ...area.box, rot: 0, op: 100, mode: blurMode, amt: Math.max(8, unit * 10), color: "#111111" }); setArea(null); } };
+  const applyRecolor = () => {
+    if (!pick.from) return;
+    const part = area && !pick.all ? area : null;
+    add({ kind: "recolor", id: newId(), ...(part ? part.box : { x: 0, y: 0, w: W, h: H }), rot: 0, op: 100, from: pick.from, to: pick.to, tol: pick.tol, pts: part?.pts }, true);
+  };
+  // A picture layer's picture swapped for another, in the same box (and outline).
+  const replacePic = async (l: ImageL, f?: File | null) => {
+    if (!f) return;
+    try {
+      const bmp = await decode(f), src = draw(bmp);
+      bmp.close?.();
+      patch(l.id, { src: fitInto(src, { x: 0, y: 0, w: l.src.width, h: l.src.height }, l.hole?.pts) } as Partial<Layer>);
+    } catch (e) { setErr((e as Error).message || "Couldn't open that picture."); }
+  };
+  const duplicate = (l: Layer) => { const n = { ...l, id: newId(), x: l.x + 16 * unit, y: l.y + 16 * unit, ...(l.kind === "image" ? { hole: undefined } : {}) } as Layer; setLayers((ls) => [...ls, n]); setSel(n.id); };
   const reorder = (id: string, to: "up" | "down" | "top" | "bottom") => setLayers((ls) => {
     const i = ls.findIndex((l) => l.id === id), l = ls[i], rest = ls.filter((x) => x.id !== id);
     const j = to === "top" ? rest.length : to === "bottom" ? 0 : Math.max(0, Math.min(rest.length, i + (to === "up" ? 1 : -1)));
@@ -447,8 +682,9 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
   });
 
   // A reading still going would land its lines where the text was before: it stops.
-  const whole = (f: (d: Doc) => Doc) => { const d = docRef.current; if (d) { ocrStop.current?.abort(); commit(f(d)); setFound(null); setCropBox(null); } };
-  const applyCrop = () => { const b = cropBox; if (!b || b.w < 2 || b.h < 2) return; whole((d) => { const c = canvas(Math.round(b.w), Math.round(b.h)); ctx(c).drawImage(d.base, -Math.round(b.x), -Math.round(b.y)); return shiftDoc(d, c, -Math.round(b.x), -Math.round(b.y)); }); setTool("select"); };
+  const whole = (f: (d: Doc) => Doc) => { const d = docRef.current; if (d) { ocrStop.current?.abort(); commit(f(d)); setFound(null); setCropBox(null); setArea(null); } };
+  const cropTo = (b: Box) => whole((d) => { const c = canvas(Math.max(1, Math.round(b.w)), Math.max(1, Math.round(b.h))); ctx(c).drawImage(d.base, -Math.round(b.x), -Math.round(b.y)); return shiftDoc(d, c, -Math.round(b.x), -Math.round(b.y)); });
+  const applyCrop = () => { const b = cropBox; if (!b || b.w < 2 || b.h < 2) return; cropTo(b); setTool("select"); };
 
   async function readText() {
     const d = docRef.current;
@@ -488,6 +724,15 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
         return;
       }
       const c = await draw();
+      if (save.fmt === "pdf") {
+        // One page the size of the picture (at 96 pixels to the inch), the picture kept sharp as PNG.
+        const { PDFDocument } = await import("pdf-lib");
+        const pdf = await PDFDocument.create(), png = await pdf.embedPng(new Uint8Array(await (await c.convertToBlob({ type: "image/png" })).arrayBuffer()));
+        pdf.addPage([c.width * 0.75, c.height * 0.75]).drawImage(png, { x: 0, y: 0, width: c.width * 0.75, height: c.height * 0.75 });
+        pdf.setTitle(file.name.replace(/\.[^.]+$/, ""));
+        setOut({ pdf: new Blob([(await pdf.save()) as BlobPart], { type: "application/pdf" }), name: rename(file.name, "pdf", "-edited"), note: `${c.width} × ${c.height} px` });
+        return;
+      }
       const f: Fmt = save.fmt === "same" ? (/jpe?g/i.test(file.type) ? "jpeg" : /webp/.test(file.type) ? "webp" : "png") : save.fmt;
       const blob = await encode(c, f, save.q / 100);
       setOut({ image: blob, name: rename(file.name, extOf(f), "-edited"), note: `${c.width} × ${c.height} px` });
@@ -500,7 +745,7 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
       <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void open(e.dataTransfer.files[0]); }} className="dropzone grid cursor-pointer place-items-center gap-3 rounded-[24px] border-2 border-dashed border-line bg-surface p-10 text-center">
         <FileUp size={28} className="text-muted" />
         <span className="btn btn-primary">Choose a picture</span>
-        <span className="text-[14px] text-muted">A screenshot, photo or any picture. Drop it here or paste it (Ctrl+V or ⌘V). It never leaves your device.</span>
+        <span className="text-[14px] text-muted">A screenshot, photo or any picture. Drop it here or paste it (Ctrl+V or ⌘V), then change anything in it. It never leaves your device.</span>
         <input type="file" accept="image/*,.heic,.heif,.tif,.tiff" className="sr-only" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ""; }} />
       </label>
       {err && <Result out={{ error: err }} tool={kit} />}
@@ -511,44 +756,56 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
   const ed = editing ? doc.layers.find((l) => l.id === editing) : null;
   const tx = ed?.kind === "text" ? ed : null;
   const cssW = zoom === "fit" ? undefined : W * zoom;
+  const cursor = tool === "select" ? "" : tool === "hand" ? "cursor-grab" : tool === "text" ? "cursor-text" : "cursor-crosshair";
   const toolBtn = ([id, icon, label, key]: (typeof TOOLS)[number]) => (
-    <button key={id} type="button" aria-pressed={tool === id} title={`${label} (${key})`} aria-label={label} onClick={() => { setTool(id); if (id !== "crop") setCropBox(null); if (id === "crop") setSel(null); }}
+    <button key={id} type="button" aria-pressed={tool === id} title={`${label} (${key})`} aria-label={label} onClick={() => chooseTool(id)}
       className={`icon-btn h-9 w-9 shrink-0 ${tool === id ? "bg-brand text-brand-ink" : ""}`}>{icon}</button>
   );
+  const sep = <span className="mx-1 h-6 w-px shrink-0 bg-line" />;
+  const act = "btn h-9 justify-start gap-2 px-2.5 text-[13px]";
 
   return (
-    <div className="ie grid gap-3">
-      <div className="ie-bar flex items-center gap-1.5 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible" role="toolbar" aria-label="Tools">
+    <div className="ie flex flex-col gap-3">
+      {/* On a phone the picture comes first and the tools stay at the bottom of the screen while it's in view. */}
+      <div className="ie-bar flex items-center gap-1.5 overflow-x-auto pb-1 max-lg:sticky max-lg:bottom-0 max-lg:z-20 max-lg:order-2 max-lg:-mx-1 max-lg:border-t max-lg:border-line max-lg:bg-surface max-lg:px-1 max-lg:pt-1.5 lg:flex-wrap lg:overflow-visible" role="toolbar" aria-label="Tools">
         {TOOLS.map(toolBtn)}
-        <span className="mx-1 h-6 w-px shrink-0 bg-line" />
+        {sep}
         <button type="button" className="btn h-9 shrink-0 gap-2 px-3" onClick={readText} disabled={ocr.busy} title="Find the text already in the picture, to change it"><ScanText size={16} />{ocr.busy ? "Reading…" : "Edit text in picture"}</button>
-        <label className="icon-btn h-9 w-9 shrink-0 cursor-pointer" title="Add a picture on top" aria-label="Add a picture on top"><ImagePlus size={16} /><input type="file" accept="image/*" className="sr-only" onChange={(e) => { void addPicture(e.target.files?.[0]); e.target.value = ""; }} /></label>
-        <span className="mx-1 h-6 w-px shrink-0 bg-line" />
+        <label className="icon-btn h-9 w-9 shrink-0 cursor-pointer" title="Add a picture on top (or paste one)" aria-label="Add a picture on top"><ImagePlus size={16} /><input type="file" accept="image/*" className="sr-only" onChange={(e) => { void addPicture(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        {sep}
         <button type="button" className="icon-btn h-9 w-9 shrink-0" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!hist.undo} onClick={undo}><Undo2 size={16} /></button>
-        <button type="button" className="icon-btn h-9 w-9 shrink-0" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!hist.redo} onClick={redo}><Redo2 size={16} /></button>
-        <span className="mx-1 h-6 w-px shrink-0 bg-line" />
-        <button type="button" className="icon-btn h-9 w-9 shrink-0" aria-label="Zoom out" onClick={() => setZoom(Math.max(0.1, (zoom === "fit" ? z : zoom) / 1.25))}><ZoomOut size={16} /></button>
+        <button type="button" className="icon-btn h-9 w-9 shrink-0" aria-label="Redo" title="Redo (Ctrl+Shift+Z or Ctrl+Y)" disabled={!hist.redo} onClick={redo}><Redo2 size={16} /></button>
+        {sep}
+        <button type="button" className="icon-btn h-9 w-9 shrink-0" aria-label="Zoom out" title="Zoom out (Ctrl + scroll, or pinch)" onClick={() => zoomBy(1 / 1.25)}><ZoomOut size={16} /></button>
         <button type="button" className="pill h-9 shrink-0 px-2 tabular" onClick={() => setZoom(zoom === "fit" ? 1 : "fit")} title="Fit or actual size">{zoom === "fit" ? "Fit" : `${Math.round(zoom * 100)}%`}</button>
-        <button type="button" className="icon-btn h-9 w-9 shrink-0" aria-label="Zoom in" onClick={() => setZoom(Math.min(8, (zoom === "fit" ? z : zoom) * 1.25))}><ZoomIn size={16} /></button>
+        <button type="button" className="icon-btn h-9 w-9 shrink-0" aria-label="Zoom in" title="Zoom in (Ctrl + scroll, or pinch)" onClick={() => zoomBy(1.25)}><ZoomIn size={16} /></button>
         <span className="ms-auto shrink-0 ps-2 text-[13px] text-muted tabular">{W} × {H}</span>
       </div>
       {(ocr.msg || found?.length) ? (
-        <p className="flex flex-wrap items-center gap-2 text-[14px] text-muted" aria-live="polite">
+        <p className="flex flex-wrap items-center gap-2 text-[14px] text-muted max-lg:order-3" aria-live="polite">
           {ocr.msg}
           {ocr.busy && <button type="button" className="pill h-7 px-2" onClick={() => ocrStop.current?.abort()}>Stop</button>}
           {!!found?.length && !ocr.busy && <button type="button" className="pill h-7 px-2" onClick={() => { setFound(null); setOcr((o) => ({ ...o, msg: "" })); }}>Hide boxes</button>}
         </p>
       ) : null}
-      <div className="grid min-w-0 gap-3 lg:grid-cols-[1fr_300px]">
-        <div className="card ie-canvas grid min-w-0 place-items-center self-start lg:sticky lg:top-4 overflow-auto bg-[repeating-conic-gradient(#0000000d_0_25%,transparent_0_50%)] bg-[length:20px_20px] p-2" style={{ maxHeight: "75vh" }}>
+      <div className="min-w-0 max-lg:contents lg:grid lg:grid-cols-[1fr_300px] lg:gap-3">
+        <div ref={pane} className="card ie-canvas grid min-w-0 place-items-center self-start overflow-auto bg-[repeating-conic-gradient(#0000000d_0_25%,transparent_0_50%)] bg-[length:20px_20px] p-2 max-lg:order-1 max-lg:max-h-[70vh] lg:sticky lg:top-4 lg:max-h-[75vh]">
           <div ref={stage} className="relative touch-none select-none" style={{ width: cssW }}
             onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+            onPointerEnter={() => { overStage.current = true; }} onPointerLeave={() => { overStage.current = false; }}
             onMouseDown={(e) => { if (!(e.target as HTMLElement).closest("textarea")) e.preventDefault(); }}
             onDoubleClick={(e) => { const d = docRef.current; if (!d) return; const [x, y] = at(e); const l = hit(d.layers, x, y, tol); if (l?.kind === "text" && !l.locked) startEdit(l.id); }}>
-            <canvas ref={view} className={`block ${zoom === "fit" ? "max-h-[70vh] max-w-full" : "w-full"} ${tool === "select" ? "" : tool === "text" ? "cursor-text" : "cursor-crosshair"}`} aria-label="Picture being edited" />
+            <canvas ref={view} className={`block ${zoom === "fit" ? "max-w-full lg:max-h-[70vh]" : "w-full"} ${cursor}`} aria-label="Picture being edited" />
             {found?.map((f) => (
               <span key={f.id} className="ie-found" title={`Change “${f.text}”`} style={{ left: f.x * z, top: f.y * z, width: f.w * z, height: f.h * z }} />
             ))}
+            {area && (
+              <svg className="ie-area" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
+                {[0, 1].map((i) => area.pts
+                  ? <polygon key={i} points={area.pts.map(([u, v]) => `${area.box.x + u * area.box.w},${area.box.y + v * area.box.h}`).join(" ")} />
+                  : <rect key={i} x={area.box.x} y={area.box.y} width={area.box.w} height={area.box.h} />)}
+              </svg>
+            )}
             {layer && !editing && !layer.hidden && <Selection l={layer} z={z} />}
             {cropBox && <span className="ie-dim"><span className="ie-crop" style={{ left: cropBox.x * z, top: cropBox.y * z, width: cropBox.w * z, height: cropBox.h * z }} /></span>}
             {tx && (
@@ -564,7 +821,7 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
             )}
           </div>
         </div>
-        <div className="card grid min-w-0 content-start gap-3 p-4">
+        <div className="card grid min-w-0 content-start gap-3 p-4 max-lg:order-4">
           {tool === "crop" ? (
             <>
               <p className="text-[14px] text-muted">Drag over the picture to choose what to keep.{cropBox && cropBox.w > 1 ? ` ${Math.round(cropBox.w)} × ${Math.round(cropBox.h)} px.` : ""}</p>
@@ -574,8 +831,46 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
               </div>
             </>
           ) : layer ? (
-            <LayerPanel key={layer.id} l={layer} t={t} unit={unit} patch={patch} setFont={setFont} startEdit={startEdit} remove={remove} duplicate={duplicate} reorder={reorder}
-              restore={(l) => { remove(l.id); setOcr((o) => ({ ...o, msg: "The original text is back." })); }} />
+            <LayerPanel key={layer.id} l={layer} t={t} unit={unit} patch={patch} setFont={setFont} startEdit={startEdit} remove={remove} duplicate={duplicate} reorder={reorder} replacePic={replacePic}
+              restore={(l) => { remove(l.id); setOcr((o) => ({ ...o, msg: l.kind === "text" ? "The original text is back." : "That part of the picture is back where it was." })); }} />
+          ) : tool === "area" || tool === "lasso" ? (
+            <>
+              <div className="text-[13px] font-semibold">Part of the picture</div>
+              {area ? (
+                <>
+                  <p className="text-[13px] text-muted"><span className="tabular">{Math.round(area.box.w)} × {Math.round(area.box.h)} px.</span> Drag inside it to move it; hold Alt to move a copy.</p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button type="button" className={act} onClick={() => liftArea(false)} title="Lift it out to move, resize or turn it"><Move size={15} />Move or resize</button>
+                    <button type="button" className={act} onClick={() => liftArea(true)} title="Ctrl+D"><CopyPlus size={15} />Duplicate</button>
+                    <button type="button" className={act} onClick={eraseArea} title="Delete: filled from what's around it"><Eraser size={15} />Delete</button>
+                    <label className={`${act} cursor-pointer`} title="Put another picture in its place"><Replace size={15} />Replace<input type="file" accept="image/*,.heic,.heif" className="sr-only" onChange={(e) => { void replaceArea(e.target.files?.[0]); e.target.value = ""; }} /></label>
+                    <button type="button" className={act} onClick={() => chooseTool("pick")}><Pipette size={15} />Recolour</button>
+                    <button type="button" className={act} onClick={blurArea}><Droplets size={15} />Blur or hide</button>
+                    <button type="button" className={act} onClick={() => { cropTo(area.box); setTool("select"); }}><Crop size={15} />Crop to it</button>
+                    <button type="button" className={act} onClick={() => setArea(null)}>Clear</button>
+                  </div>
+                  <p className="text-[12px] text-muted">Ctrl+C copies it, Ctrl+X cuts it, Ctrl+V pastes it, Delete removes it.</p>
+                </>
+              ) : <p className="text-[13px] text-muted">{HINT[tool]}</p>}
+            </>
+          ) : tool === "pick" ? (
+            <>
+              <div className="text-[13px] font-semibold">Replace a colour</div>
+              <p className="text-[13px] text-muted">{pick.from ? "Choose the new colour and how close a match counts, then replace it." : HINT.pick}</p>
+              {pick.from && (
+                <>
+                  <label className="flex items-center justify-between gap-2 text-[13px] font-medium text-muted">Colour picked
+                    <input type="color" aria-label="Colour picked" value={pick.from} onChange={(e) => setPick({ ...pick, from: e.target.value })} className="h-8 w-12 cursor-pointer rounded-[8px] border border-line" />
+                  </label>
+                  <Colours value={pick.to} set={(v) => setPick({ ...pick, to: v })} label="New colour" />
+                  <Num label="Tolerance" value={pick.tol} min={0} max={100} set={(v) => setPick({ ...pick, tol: v })} />
+                  {area && <Choice label="Where" value={pick.all ? "all" : "area"} set={(v) => setPick({ ...pick, all: v === "all" })} options={[["area", "In the selected part"], ["all", "Everywhere in the picture"]]} />}
+                  <button type="button" className="btn btn-primary" onClick={applyRecolor}><Pipette size={16} />{area && !pick.all ? "Replace in the selected part" : "Replace everywhere"}</button>
+                  <button type="button" className="btn" onClick={() => setInk(pick.from)}>Use it for new layers</button>
+                </>
+              )}
+              {!area && <p className="text-[12px] text-muted">To change a colour in one place only, first select that part (M or Q).</p>}
+            </>
           ) : (
             <>
               <div className="text-[13px] font-semibold">New layers</div>
@@ -594,7 +889,7 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
                 <button type="button" className="icon-btn h-9 w-9" aria-label="Rotate right" title="Rotate right" onClick={() => whole((d) => rotateDoc(d, 1))}><RotateCw size={16} /></button>
                 <button type="button" className="icon-btn h-9 w-9" aria-label="Flip horizontally" title="Flip horizontally" onClick={() => whole((d) => flipDoc(d, true))}><FlipHorizontal2 size={16} /></button>
                 <button type="button" className="icon-btn h-9 w-9" aria-label="Flip vertically" title="Flip vertically" onClick={() => whole((d) => flipDoc(d, false))}><FlipVertical2 size={16} /></button>
-                <button type="button" className="icon-btn h-9 w-9" aria-label="Crop" title="Crop" onClick={() => { setTool("crop"); setSel(null); }}><Crop size={16} /></button>
+                <button type="button" className="icon-btn h-9 w-9" aria-label="Crop" title="Crop" onClick={() => chooseTool("crop")}><Crop size={16} /></button>
               </div>
               <ResizeBox W={W} H={H} apply={(w, h) => whole((d) => scaleDoc(d, w, h))} />
               <PadBox unit={unit} apply={(p, colour) => whole((d) => { const c = canvas(d.base.width + 2 * p, d.base.height + 2 * p), g = ctx(c); g.fillStyle = colour; g.fillRect(0, 0, c.width, c.height); g.drawImage(d.base, p, p); return shiftDoc(d, c, p, p); })} />
@@ -608,11 +903,17 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
               <hr className="border-line" />
               <div className="text-[13px] font-semibold">Layers</div>
               <ol className="grid gap-1" aria-label="Layers, top first">
-                {[...doc.layers].reverse().map((l) => (
-                  <li key={l.id} className={`flex items-center gap-1 rounded-[10px] px-2 py-1 text-[13px] ${l.id === sel ? "bg-brand/15" : ""}`}>
-                    <button type="button" className="min-w-0 flex-1 truncate text-start" onClick={() => { setSel(l.id); setTool("select"); }}>{l.kind === "text" ? (l.text.trim() || (l.cover ? "Erased text" : "Text")) : l.kind === "step" ? `Step ${l.n}` : NAMES[l.kind]}</button>
+                {[...doc.layers].reverse().map((l, i, all) => (
+                  <li key={l.id} className={`flex flex-wrap items-center gap-0.5 rounded-[10px] px-2 py-1 text-[13px] ${l.id === sel ? "bg-brand/15" : ""}`}>
+                    <button type="button" className="min-w-0 flex-1 truncate text-start" onClick={() => { setSel(l.id); setTool("select"); setArea(null); }}>{nameOf(l)}</button>
+                    <button type="button" className="icon-btn h-7 w-7" aria-label={`Bring forward: ${nameOf(l)}`} title="Bring forward" disabled={i === 0} onClick={() => reorder(l.id, "up")}><ChevronUp size={13} /></button>
+                    <button type="button" className="icon-btn h-7 w-7" aria-label={`Send backward: ${nameOf(l)}`} title="Send backward" disabled={i === all.length - 1} onClick={() => reorder(l.id, "down")}><ChevronDown size={13} /></button>
                     <button type="button" className="icon-btn h-7 w-7" aria-label={l.hidden ? "Show" : "Hide"} onClick={() => patch(l.id, { hidden: !l.hidden })}>{l.hidden ? <EyeOff size={13} /> : <Eye size={13} />}</button>
                     <button type="button" className="icon-btn h-7 w-7" aria-label={l.locked ? "Unlock" : "Lock"} onClick={() => patch(l.id, { locked: !l.locked })}>{l.locked ? <Lock size={13} /> : <Unlock size={13} />}</button>
+                    <button type="button" className="icon-btn h-7 w-7" aria-label={`Delete: ${nameOf(l)}`} title="Delete" onClick={() => remove(l.id)}><Trash2 size={13} /></button>
+                    {l.id === sel && l.kind !== "erase" && (
+                      <input type="range" className="w-full" aria-label={`Opacity: ${nameOf(l)}`} title={`Opacity ${l.op}%`} min={0} max={100} value={l.op} onChange={(e) => patch(l.id, { op: +e.target.value }, `${l.id}:op`)} />
+                    )}
                   </li>
                 ))}
               </ol>
@@ -620,16 +921,16 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
           )}
         </div>
       </div>
-      <div className="card flex flex-wrap items-end gap-3 p-4">
-        <Choice label="Save as" value={save.fmt} set={(v) => setSave({ ...save, fmt: v as Fmt })} options={[["same", "Same as original"], ["png", "PNG"], ["jpeg", "JPG"], ["webp", "WebP"], ["avif", "AVIF"]]} />
-        {save.fmt !== "png" && !(save.fmt === "same" && !/jpe?g|webp/i.test(file?.type ?? "")) && <div className="w-44"><Num label="Quality" value={save.q} min={10} max={100} set={(v) => setSave({ ...save, q: v })} /></div>}
+      <div className="card flex flex-wrap items-end gap-3 p-4 max-lg:order-5">
+        <Choice label="Save as" value={save.fmt} set={(v) => setSave({ ...save, fmt: v as Fmt | "pdf" })} options={[["same", "Same as original"], ["png", "PNG"], ["jpeg", "JPG"], ["webp", "WebP"], ["avif", "AVIF"], ["pdf", "PDF"]]} />
+        {save.fmt !== "png" && save.fmt !== "pdf" && !(save.fmt === "same" && !/jpe?g|webp/i.test(file?.type ?? "")) && <div className="w-44"><Num label="Quality" value={save.q} min={10} max={100} set={(v) => setSave({ ...save, q: v })} /></div>}
         <Choice label="Size" value={String(save.k)} set={(v) => setSave({ ...save, k: +v })} options={[["0.5", "Half"], ["1", "Same"], ["2", "Double"]]} />
         <button type="button" className="btn btn-primary" onClick={() => saveIt()} disabled={busy}><Download size={16} />{busy ? "Saving…" : "Save picture"}</button>
-        <button type="button" className="btn" onClick={() => saveIt(true)} disabled={busy}><ClipboardCopy size={16} />Copy</button>
+        <button type="button" className="btn" onClick={() => saveIt(true)} disabled={busy} title="Copy the picture, to paste it anywhere"><ClipboardCopy size={16} />Copy</button>
         <label className="btn cursor-pointer"><Maximize size={16} />Open another<input type="file" accept="image/*,.heic,.heif,.tif,.tiff" className="sr-only" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ""; }} /></label>
         {note && <span className="text-[14px] text-muted" aria-live="polite">{note}</span>}
       </div>
-      <section aria-live="polite" aria-busy={busy} className="min-w-0">
+      <section aria-live="polite" aria-busy={busy} className="min-w-0 max-lg:order-6">
         {err && <Result out={{ error: err }} tool={kit} />}
         {out && <Result out={out} tool={kit} />}
       </section>
@@ -638,7 +939,11 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
 }
 
 const HINT: Record<Tool, string> = {
-  select: "Click a layer to select it, drag to move it, double-click text to type. Shortcuts: V T R O A L P H B E N C, Delete, Ctrl+D, arrows.",
+  select: "Click a layer to select it, drag to move it, double-click text to type. Shortcuts: V M Q I T R O A L P H B E N C, Delete, Ctrl+C, Ctrl+V, Ctrl+D, arrows.",
+  area: "Drag over any part of the picture: a button, a word, a photo. Then move, copy, delete, recolour or replace it.",
+  lasso: "Draw round any part of the picture. Then move, copy, delete, recolour or replace it.",
+  pick: "Click a colour in the picture, like a button or a background.",
+  hand: "Drag to move around. Pinch, or Ctrl + scroll, to zoom. Hold Space to do this with any tool.",
   text: "Click where the text should go and type. Click existing text to change it.",
   rect: "Drag to draw a rectangle. Shift keeps it square.", ellipse: "Drag to draw an ellipse. Shift keeps it round.",
   arrow: "Drag from the tail to the point. Shift snaps to 45°.", line: "Drag to draw a line. Shift snaps to 45°.",
@@ -669,18 +974,25 @@ function Selection({ l, z }: { l: Layer; z: number }) {
 type PanelProps = {
   l: Layer; t: TextL | null; unit: number; patch: (id: string, p: Partial<Layer>, key?: string) => void; setFont: (id: string, key: string, bold: boolean, text: string) => Promise<void>;
   startEdit: (id: string) => void; remove: (id: string) => void; duplicate: (l: Layer) => void; reorder: (id: string, to: "up" | "down" | "top" | "bottom") => void; restore: (l: Layer) => void;
+  replacePic: (l: ImageL, f?: File | null) => Promise<void>;
 };
-function LayerPanel({ l, t, unit, patch, setFont, startEdit, remove, duplicate, reorder, restore }: PanelProps) {
+function LayerPanel({ l, t, unit, patch, setFont, startEdit, remove, duplicate, reorder, restore, replacePic }: PanelProps) {
   const set = (p: Partial<Layer>, key?: string) => patch(l.id, p, key);
   const toggle = (on: boolean, icon: React.ReactNode, label: string, p: Partial<Layer>) => <button key={label} type="button" className={`icon-btn h-9 w-9 ${on ? "bg-brand text-brand-ink" : ""}`} aria-pressed={on} aria-label={label} title={label} onClick={() => set(p)}>{icon}</button>;
   return (
     <>
-      <div className="flex items-center justify-between gap-2"><span className="text-[13px] font-semibold">{l.kind === "text" && l.cover ? "Text from the picture" : NAMES[l.kind]}</span>{l.locked && <span className="text-[12px] text-muted">Locked</span>}</div>
+      <div className="flex items-center justify-between gap-2"><span className="text-[13px] font-semibold">{l.kind === "text" && l.cover ? "Text from the picture" : l.kind === "image" && l.hole ? "Part of the picture" : NAMES[l.kind]}</span>{l.locked && <span className="text-[12px] text-muted">Locked</span>}</div>
       {t && (
         <>
           <label className="grid gap-1 text-[13px] font-medium text-muted">Words<textarea className="field min-h-16" value={t.text} onChange={(e) => set({ text: e.target.value }, `${t.id}:text`)} /></label>
           <button type="button" className="btn" onClick={() => startEdit(t.id)}><Type size={16} />Type on the picture</button>
-          <label className="grid gap-1 text-[13px] font-medium text-muted">Font<select className="field" value={t.font} onChange={(e) => void setFont(t.id, e.target.value, t.bold, t.text)}>{CARD_FONTS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
+          <label className="grid gap-1 text-[13px] font-medium text-muted">Font
+            <select className="field" value={t.font} onChange={(e) => void setFont(t.id, e.target.value, t.bold, t.text)}>
+              <optgroup label="Same on every device">{CARD_FONTS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</optgroup>
+              <optgroup label="This site's fonts">{MORE_FONTS.filter((f) => f[0].startsWith("site")).map(([v, n]) => <option key={v} value={v}>{n}</option>)}</optgroup>
+              <optgroup label="On this device, if it has them">{MORE_FONTS.filter((f) => f[0].startsWith("sys")).map(([v, n]) => <option key={v} value={v}>{n}</option>)}</optgroup>
+            </select>
+          </label>
           <Num label="Size" value={Math.round(t.size)} min={4} max={Math.max(200, unit * 100)} set={(v) => set({ size: v }, `${t.id}:size`)} />
           <div className="flex flex-wrap gap-1.5">
             {toggle(t.bold, <Bold size={16} />, "Bold", { bold: !t.bold })}{toggle(t.italic, <Italic size={16} />, "Italic", { italic: !t.italic })}
@@ -736,6 +1048,29 @@ function LayerPanel({ l, t, unit, patch, setFont, startEdit, remove, duplicate, 
           <Choice label="Hide with" value={l.mode} set={(v) => set({ mode: v as "pixel" | "blur" | "solid" })} options={[["pixel", "Pixels"], ["blur", "Blur"], ["solid", "Solid box"]]} />
           {l.mode === "solid" ? <Colours value={l.color} set={(v) => set({ color: v }, `${l.id}:color`)} label="Colour" /> : <Num label="Strength" value={Math.round(l.amt)} min={2} max={Math.max(60, unit * 30)} set={(v) => set({ amt: v }, `${l.id}:amt`)} />}
           {l.mode === "blur" && <p className="text-[13px] text-muted">For names and numbers, Pixels or Solid box can&apos;t be undone by anyone; a light blur sometimes can.</p>}
+        </>
+      )}
+      {l.kind === "image" && (
+        <>
+          <label className="btn cursor-pointer"><Replace size={16} />Replace with another picture<input type="file" accept="image/*,.heic,.heif" className="sr-only" onChange={(e) => { void replacePic(l, e.target.files?.[0]); e.target.value = ""; }} /></label>
+          {l.hole && (
+            <>
+              <Choice label="Where it was" value={l.hole.fill === "auto" ? "auto" : "colour"} set={(v) => set({ hole: { ...l.hole!, fill: v === "auto" ? "auto" : "#ffffff" } })} options={[["auto", "Filled from around"], ["colour", "One colour"]]} />
+              {l.hole.fill !== "auto" && <Colours value={l.hole.fill} set={(v) => set({ hole: { ...l.hole!, fill: v } }, `${l.id}:hole`)} label="Fill colour" />}
+              <button type="button" className="btn" onClick={() => set({ hole: undefined })} title="The original stays where it was, so this becomes a copy">Keep the original too</button>
+              <button type="button" className="btn" onClick={() => restore(l)}>Put it back</button>
+            </>
+          )}
+        </>
+      )}
+      {l.kind === "recolor" && (
+        <>
+          <p className="text-[13px] text-muted">Changes one colour to another. With the colour picker (I), click the picture to choose another colour to change.</p>
+          <label className="flex items-center justify-between gap-2 text-[13px] font-medium text-muted">Colour to change
+            <input type="color" aria-label="Colour to change" value={l.from} onChange={(e) => set({ from: e.target.value }, `${l.id}:from`)} className="h-8 w-12 cursor-pointer rounded-[8px] border border-line" />
+          </label>
+          <Colours value={l.to} set={(v) => set({ to: v }, `${l.id}:to`)} label="New colour" />
+          <Num label="Tolerance" value={l.tol} min={0} max={100} set={(v) => set({ tol: v }, `${l.id}:tol`)} />
         </>
       )}
       {l.kind === "erase" && <><Choice label="Fill with" value={l.fill === "auto" ? "auto" : "colour"} set={(v) => set({ fill: v === "auto" ? "auto" : "#ffffff" })} options={[["auto", "What's around it"], ["colour", "One colour"]]} />{l.fill !== "auto" && <Colours value={l.fill} set={(v) => set({ fill: v }, `${l.id}:fill`)} label="Colour" />}</>}
