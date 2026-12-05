@@ -413,6 +413,7 @@ await suite(async ({ browser, test }) => {
     const plain = Buffer.alloc(2.5 * 1024 * 1024).map((_, i) => (i * 29) & 0xff);
     await open(page, "/en/encrypt-file");
     await page.locator("#opt-pass").fill("correct horse");
+    await page.locator("#opt-as").selectOption("allkit");
     await page.locator("input[type=file]").first().setInputFiles({ name: "data.bin", mimeType: "application/octet-stream", buffer: plain });
     await page.locator("[data-kit-run]").click();
     const [enc] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.getByRole("button", { name: "Download data.bin.allkit" }).click()]);
