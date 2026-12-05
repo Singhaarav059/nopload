@@ -12,8 +12,9 @@
 // and a caret is drawn over them, so what you see while typing is what is saved.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
-  ClipboardCopy, Download, FileUp, Layers, Maximize, Minus, Plus, Redo2, ScanText, SlidersHorizontal, Undo2, X, Crop as CropIcon, Wand2, LayoutTemplate,
+  ClipboardCopy, Download, FileUp, Layers, Maximize, Minus, Plus, Redo2, ScanText, SlidersHorizontal, Undo2, X,
 } from "lucide-react";
 import type { KitTool } from "@/lib/kit/types";
 import { canvas, ctx, decode, draw, resample, type Cv } from "@/lib/kit/lib/img";
@@ -28,10 +29,12 @@ import { combine, inArea, maskOfArea, wand, type Area } from "@/lib/kit/lib/area
 import { matchLine, readLines, textFromMatch, type Found } from "@/lib/kit/lib/textmatch";
 import { familyOf } from "@/lib/kit/lib/editfonts";
 import { useKitT } from "../../words";
+import { clearHandoff, peekHandoff } from "../../handoff";
 import { Caret, CropFrame, FoundFrame, Selection } from "./Overlays";
 import { HINT, ICONS, TOOLS, nodeOf, toolKey, type Tool } from "./tools";
 import { Side, type Ed, type Settings, type Tab } from "./Panels";
-import { ExportDialog } from "./ExportDialog";
+import { ExportDialog, copyPicture } from "./ExportDialog";
+import { subjectMask, type BgModel } from "./bg";
 
 // The longest side the picture is drawn at on screen; saving always uses the full picture.
 const PREVIEW = 2400;
@@ -53,7 +56,7 @@ type Drag =
 type Typing = { id: string; found?: boolean } | null;
 type Step = { doc: Doc; label: string };
 
-export default function Editor({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: File; first: Cv; onClose: () => void; onOpen: (f: File) => void }) {
+function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: File; first: Cv; onClose: () => void; onOpen: (f: File) => void }) {
   const t = useKitT();
   const [doc, setDoc] = useState<Doc>(() => newDoc(first));
   const docRef = useRef<Doc>(doc);
@@ -71,7 +74,8 @@ export default function Editor({ kit, file, first, onClose, onOpen }: { kit: Kit
   const [virt, setVirt] = useState<Record<string, TextL>>({});
   const virtRef = useRef<Record<string, TextL>>({});
   const matchJobs = useRef(new Map<string, Promise<void>>());
-  const pendingFound = useRef<{ id: string; text?: string; patch?: Partial<TextL> } | null>(null);
+  // Changes to found lines made before their look was matched; applied when it is (one per line).
+  const pendingFound = useRef(new Map<string, { text?: string; patch?: Partial<TextL> }>());
   const [ocr, setOcr] = useState<{ busy: boolean; msg: string; lang: string }>({ busy: false, msg: "", lang: "eng" });
   const ocrStop = useRef<AbortController | null>(null);
   const [area, setArea] = useState<Area | null>(null);
@@ -90,6 +94,8 @@ export default function Editor({ kit, file, first, onClose, onOpen }: { kit: Kit
   const [exporting, setExporting] = useState(false);
   const [note, setNote] = useState("");
   const [err, setErr] = useState("");
+  const [bg, setBg] = useState<{ busy: boolean; msg: string }>({ busy: false, msg: "" });
+  const bgStop = useRef<AbortController | null>(null);
   const [set, setSettings] = useState<Settings>({
     ink: "#e11d48", width: 0, brush: 0, marker: 0, heal: 0, eraser: 0, clone: 0, blurMode: "pixel", shape: "star", sides: 5, fill: "", wandTol: 32, contiguous: true,
     sticker: { key: "star" }, penBrush: "pen", label: "",
@@ -241,8 +247,8 @@ export default function Editor({ kit, file, first, onClose, onOpen }: { kit: Kit
   const materialize = (fid: string, p?: Partial<TextL>, text?: string): TextL | null => {
     const v = virtRef.current[fid];
     if (!v) {
-      const was = pendingFound.current?.id === fid ? pendingFound.current : null;
-      pendingFound.current = { id: fid, text: text ?? was?.text, patch: { ...was?.patch, ...p } };
+      const was = pendingFound.current.get(fid);
+      pendingFound.current.set(fid, { text: text ?? was?.text, patch: { ...was?.patch, ...p } });
       return null;
     }
     const d = docRef.current;
@@ -258,8 +264,8 @@ export default function Editor({ kit, file, first, onClose, onOpen }: { kit: Kit
   const materializeRef = useRef(materialize);
   useEffect(() => { materializeRef.current = materialize; });
   const materializeLater = (fid: string) => {
-    const p = pendingFound.current;
-    if (p && p.id === fid) { pendingFound.current = null; materializeRef.current(fid, p.patch, p.text); }
+    const p = pendingFound.current.get(fid);
+    if (p) { pendingFound.current.delete(fid); materializeRef.current(fid, p.patch, p.text); }
   };
   const ensureMatch = (f: Found) => {
     if (matchJobs.current.has(f.id)) return;
@@ -360,13 +366,13 @@ export default function Editor({ kit, file, first, onClose, onOpen }: { kit: Kit
     ocrStop.current?.abort();
     commit(f(docRef.current), undefined, label);
     setFound(null); setSelFound(null); setCropBox(null); setArea(null); setTyping(null);
-    matchJobs.current.clear(); virtRef.current = {}; setVirt({});
+    matchJobs.current.clear(); pendingFound.current.clear(); virtRef.current = {}; setVirt({});
   };
 
   const chooseTool = (id: Tool) => {
     if (typing) stopEdit();
     setTool(id);
-    setStroke(null);
+    setStroke(null); setNote(""); setErr("");
     if (id === "crop") { setCropBox({ x: 0, y: 0, w: W, h: H }); setSel(null); setSelFound(null); } else setCropBox(null);
     if (["area", "lasso", "wand"].includes(id) || (id === "pick" && layer?.kind !== "recolor")) { setSel(null); setSelFound(null); }
     if (!["area", "lasso", "wand", "pick", "hand"].includes(id)) setArea(null);
@@ -727,6 +733,30 @@ export default function Editor({ kit, file, first, onClose, onOpen }: { kit: Kit
     setCropBox({ x: (W - w) / 2, y: (H - h) / 2, w, h });
   };
 
+  // ---------- the background ----------
+  const removeBg = async (model: BgModel) => {
+    bgStop.current?.abort();
+    const ac = new AbortController();
+    bgStop.current = ac;
+    const base = docRef.current.base;
+    const pc = (p: { done: number; total: number }) => Math.round((100 * p.done) / Math.max(1, p.total));
+    setBg({ busy: true, msg: t("Finding the subject…") });
+    try {
+      const mask = await subjectMask(base, model, (p) => setBg({ busy: true, msg: p.phase === "download" ? t("Downloading the model… {n}%", { n: pc(p) }) : t("Finding the subject… {n}%", { n: pc(p) }) }), ac.signal);
+      if (ac.signal.aborted || docRef.current.base !== base) { setBg({ busy: false, msg: "" }); return; }
+      commit({ ...docRef.current, cut: { mask, mode: "clear", color: "#ffffff", blur: 16 } }, undefined, t("Remove background"));
+      setBg({ busy: false, msg: t("Background removed. Choose what goes behind the subject.") });
+    } catch (e) {
+      setBg({ busy: false, msg: ac.signal.aborted ? t("Stopped.") : t("Couldn't remove the background: {error}", { error: (e as Error).message }) });
+    }
+  };
+  const copyNow = async () => {
+    setErr(""); setNote(t("Copying…"));
+    const r = await copyPicture(docRef.current);
+    setNote(r ? "" : t("Copied. Paste it anywhere."));
+    if (r) setErr(t("Couldn't copy: {error}. Save it instead.", { error: r }));
+  };
+
   // ---------- the editor's state and actions, for the panels ----------
   const typed = typing && !typing.found ? doc.layers.find((l) => l.id === typing.id) : null;
   const typedText = typed?.kind === "text" ? typed : null;
@@ -739,13 +769,16 @@ export default function Editor({ kit, file, first, onClose, onOpen }: { kit: Kit
     replacePic, addPicture, whole, applyCrop, goTo, undo, redo,
     restore: (l) => { remove(l.id); setNote(l.kind === "text" ? t("The original text is back.") : t("That part of the picture is back where it was.")); },
     areaMask: () => (area ? maskOfArea(area) : null),
+    bg, removeBg: (m) => { void removeBg(m); }, stopBg: () => bgStop.current?.abort(),
+    selectSubject: () => { const c = docRef.current.cut; if (c) { setSel(null); setSelFound(null); setTool("area"); setArea({ box: { x: 0, y: 0, w: W, h: H }, mask: c.mask }); setTab("edit"); } },
   };
 
   const cursor = tool === "hand" ? "grab" : tool === "select" ? "default" : tool === "text" ? "text" : "crosshair";
-  const hint = typing ? t("Type to change the words. Esc or a click elsewhere finishes.") : note || err || ocr.msg || t(HINT[tool]);
+  const hint = typing ? t("Type to change the words. Esc or a click elsewhere finishes.") : err || note || ocr.msg || bg.msg || t(HINT[tool]);
   const panelOpen = !pane.phone || sheet;
 
-  return (
+  // Over the whole page (the page's own boxes would otherwise hold it in), as one screen.
+  return createPortal(
     <div className="ied" data-ied data-sheet={sheet ? "open" : "closed"} role="application" aria-label={t("Image editor")}>
       <header className="ied-top">
         <button type="button" className="ied-ib" onClick={onClose} aria-label={t("Close the editor")} title={t("Close the editor")}><X size={18} /></button>
@@ -753,21 +786,21 @@ export default function Editor({ kit, file, first, onClose, onOpen }: { kit: Kit
           <span className="truncate font-semibold">{file.name}</span>
           <span className="ied-dim tabular">{W} × {H}</span>
         </div>
-        <span className="ied-sep max-md:hidden" />
+        <span className="ied-sep ied-desk" />
         <button type="button" className="ied-ib" aria-label={t("Undo")} title={t("Undo (Ctrl+Z)")} disabled={!hist.undo.length} onClick={undo}><Undo2 size={17} /></button>
         <button type="button" className="ied-ib" aria-label={t("Redo")} title={t("Redo (Ctrl+Shift+Z or Ctrl+Y)")} disabled={!hist.redo.length} onClick={redo}><Redo2 size={17} /></button>
-        <span className="ied-sep max-md:hidden" />
-        <button type="button" className="ied-pill max-md:hidden" onClick={readText} disabled={ocr.busy} title={t("Find the text already in the picture, to change it")}><ScanText size={16} />{ocr.busy ? t("Reading…") : t("Edit text in picture")}</button>
-        <button type="button" className="ied-ib md:hidden" onClick={readText} disabled={ocr.busy} aria-label={t("Edit text in picture")} title={t("Edit text in picture")}><ScanText size={17} /></button>
-        <div className="ied-zoom max-md:hidden">
+        <span className="ied-sep ied-desk" />
+        <button type="button" className="ied-pill ied-desk" onClick={readText} disabled={ocr.busy} title={t("Find the text already in the picture, to change it")}><ScanText size={16} />{ocr.busy ? t("Reading…") : t("Edit text in picture")}</button>
+        <button type="button" className="ied-ib ied-phone" onClick={readText} disabled={ocr.busy} aria-label={t("Edit text in picture")} title={t("Edit text in picture")}><ScanText size={17} /></button>
+        <div className="ied-zoom ied-desk">
           <button type="button" className="ied-ib" aria-label={t("Zoom out")} title={t("Zoom out (Ctrl + scroll, or pinch)")} onClick={() => zoomBy(0.8)}><Minus size={16} /></button>
           <button type="button" className="ied-zv tabular" onClick={() => (zoom === "fit" ? zoomBy(1 / s) : setZoom("fit"))} title={t("Fit or actual size")}>{Math.round(s * 100)}%</button>
           <button type="button" className="ied-ib" aria-label={t("Zoom in")} title={t("Zoom in (Ctrl + scroll, or pinch)")} onClick={() => zoomBy(1.25)}><Plus size={16} /></button>
           <button type="button" className="ied-ib" aria-label={t("Fit to screen")} title={t("Fit to screen (Ctrl+0)")} onClick={() => setZoom("fit")}><Maximize size={15} /></button>
         </div>
         <span className="flex-1" />
-        <label className="ied-ib cursor-pointer max-md:hidden" title={t("Open another picture")} aria-label={t("Open another picture")}><FileUp size={17} /><input type="file" accept="image/*,.heic,.heif,.tif,.tiff" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) onOpen(f); e.target.value = ""; }} /></label>
-        <button type="button" className="ied-pill max-md:hidden" onClick={() => setExporting(true)} title={t("Copy the picture, to paste it anywhere")} data-copy><ClipboardCopy size={16} />{t("Copy")}</button>
+        <label className="ied-ib cursor-pointer ied-desk" title={t("Open another picture")} aria-label={t("Open another picture")}><FileUp size={17} /><input type="file" accept="image/*,.heic,.heif,.tif,.tiff" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) onOpen(f); e.target.value = ""; }} /></label>
+        <button type="button" className="ied-pill ied-desk" onClick={() => { void copyNow(); }} title={t("Copy the picture, to paste it anywhere")} data-copy><ClipboardCopy size={16} />{t("Copy")}</button>
         <button type="button" className="ied-pill ied-primary" onClick={() => setExporting(true)}><Download size={16} /><span>{t("Export")}</span></button>
       </header>
 
@@ -836,13 +869,12 @@ export default function Editor({ kit, file, first, onClose, onOpen }: { kit: Kit
         {area && <span className="tabular">{Math.round(area.box.w)} × {Math.round(area.box.h)} px</span>}
         {layer && <span className="tabular">{Math.round(layer.x)}, {Math.round(layer.y)} · {Math.round(Math.abs(layer.w))} × {Math.round(Math.abs(layer.h))}</span>}
         <span className="tabular">{doc.layers.length} {t("layers")}</span>
-        <button type="button" className="ied-link" onClick={() => { setTab("layers"); }}><Layers size={13} /></button>
-        <span className="hidden"><CropIcon size={1} /><Wand2 size={1} /><LayoutTemplate size={1} /></span>
+        <button type="button" className="ied-link" aria-label={t("Layers")} title={t("Layers")} onClick={() => { setTab("layers"); if (pane.phone) setSheet(true); }}><Layers size={13} /></button>
       </footer>
 
       {exporting && <ExportDialog ed={ed} close={() => setExporting(false)} />}
     </div>
-  );
+  , document.body);
 }
 
 // A picked area's mask, tinted over the picture (the magic wand's and the subject's).
@@ -864,6 +896,55 @@ function MaskTint({ area, s }: { area: Area; s: number }) {
 
 function PhoneStatus({ text }: { text: string }) {
   return <p className="ied-phone-hint" aria-live="polite">{text}</p>;
+}
+
+// The tool's page: a place to drop, paste or choose a picture; the editor opens over the page
+// with it. A picture handed over from another page ("Drop anything") opens at once.
+export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
+  const t = useKitT();
+  const [open, setOpen] = useState<{ file: File; first: Cv; n: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const load = useCallback(async (f?: File | null) => {
+    if (!f) return;
+    setErr(""); setBusy(true);
+    try {
+      const bmp = await decode(f), c = draw(bmp);
+      bmp.close?.();
+      setOpen((o) => ({ file: f, first: c, n: (o?.n ?? 0) + 1 }));
+      void familyOf("arimo", "Aa", 400);
+    } catch (e) { setErr((e as Error).message || t("Couldn't open that picture.")); } finally { setBusy(false); }
+  }, [t]);
+  const loadRef = useRef(load);
+  useEffect(() => { loadRef.current = load; });
+  useEffect(() => {
+    const f = peekHandoff()?.files.find((x) => /^image\//.test(x.type) || /\.(heic|heif|tiff?|avif)$/i.test(x.name));
+    clearHandoff();
+    if (f) void Promise.resolve().then(() => loadRef.current(f));
+  }, []);
+  // Pasting a picture on the page opens it (inside the editor, a paste adds it as a layer).
+  useEffect(() => {
+    if (open) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith("image/"));
+      if (f) { e.preventDefault(); void loadRef.current(f); }
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [open]);
+
+  return (
+    <div className="grid gap-4">
+      <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void load(e.dataTransfer.files[0]); }} className="dropzone ied-drop grid cursor-pointer place-items-center gap-3 rounded-[24px] border-2 border-dashed border-line bg-surface p-10 text-center">
+        <FileUp size={28} className="text-muted" aria-hidden />
+        <span className="btn btn-primary">{busy ? t("Opening…") : t("Choose a picture")}</span>
+        <span className="max-w-[46ch] text-[14px] text-muted">{t("A screenshot, photo or any picture. Drop it here or paste it (Ctrl+V or ⌘V), then change anything in it. It never leaves your device.")}</span>
+        <input type="file" accept="image/*,.heic,.heif,.tif,.tiff" className="sr-only" onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ""; }} />
+      </label>
+      {err && <p role="alert" className="text-[14px] text-[var(--danger)]">{err}</p>}
+      {open && <Workspace key={open.n} kit={kit} file={open.file} first={open.first} onClose={() => setOpen(null)} onOpen={(f) => { void load(f); }} />}
+    </div>
+  );
 }
 
 export type { Settings };

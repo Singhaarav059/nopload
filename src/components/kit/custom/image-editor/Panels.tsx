@@ -3,12 +3,12 @@
 // The image editor's docked panels: Edit (what the chosen tool or layer needs), Adjust (light,
 // colour, looks), Canvas (turn, flip, size, frame) and Layers. The workspace owns all the
 // state; the panels only read `ed` and call what it offers.
-import type { Dispatch, SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import {
-  Copy, CopyPlus, Crop, Eye, EyeOff, FlipHorizontal2, FlipVertical2, ImagePlus, Lock, RotateCcw, RotateCw, ScanText, Trash2, Unlock, X, ChevronUp, ChevronDown, Eraser, Droplets, Replace,
+  Copy, CopyPlus, Crop, Eye, EyeOff, FlipHorizontal2, FlipVertical2, GripVertical, ImagePlus, Lock, RotateCcw, RotateCw, ScanText, Trash2, Unlock, X, Eraser, Droplets, Replace, Scissors, SquareDashedMousePointer, Undo2,
 } from "lucide-react";
 import type { KitTool } from "@/lib/kit/types";
-import type { Cv } from "@/lib/kit/lib/img";
+import { decode, draw, type Cv } from "@/lib/kit/lib/img";
 import type { Box, Layer, TextL } from "@/lib/kit/lib/layers";
 import type { Doc } from "@/lib/kit/lib/editdoc";
 import { canvasSize, flipDoc, rotateDoc, scaleDoc, straightenDoc } from "@/lib/kit/lib/editdoc";
@@ -16,9 +16,10 @@ import { NO_ADJ, PRESETS, isPlain, type Adj } from "@/lib/kit/lib/filters";
 import { BACKDROPS, SIZES, frameDoc, sizeDoc, type FrameKind } from "@/lib/kit/lib/frames";
 import type { Area } from "@/lib/kit/lib/areas";
 import type { Found } from "@/lib/kit/lib/textmatch";
-import type { KitT } from "../../words";
-import { Act, Choice, Colours, FileAct, Group, Num, Segs, Toggle } from "./Fields";
-import { LayerProps } from "./LayerProps";
+import { useKitT, type KitT } from "../../words";
+import { Act, ApplyNum, Choice, Colours, FileAct, Group, Num, Segs, Toggle } from "./Fields";
+import { BLENDS, LayerProps } from "./LayerProps";
+import { BG_SIZE, bgCached, type BgModel } from "./bg";
 import { EMOJI, ICONS, LANGS, nameOf, type Tool } from "./tools";
 
 export type Tab = "edit" | "adjust" | "canvas" | "layers";
@@ -50,6 +51,7 @@ export type Ed = {
   replacePic: (l: Extract<Layer, { kind: "image" }>, f: File, feather: boolean) => Promise<void>; addPicture: (f?: File | null) => Promise<void>;
   whole: (f: (d: Doc) => Doc, label: string) => void; applyCrop: () => void; goTo: (i: number) => void; undo: () => void; redo: () => void;
   restore: (l: Layer) => void; areaMask: () => Cv | null;
+  bg: { busy: boolean; msg: string }; removeBg: (m: BgModel) => void; stopBg: () => void; selectSubject: () => void;
 };
 
 const RATIOS: [number, string][] = [[0, "Free"], [1, "1 : 1"], [4 / 3, "4 : 3"], [3 / 2, "3 : 2"], [16 / 9, "16 : 9"], [3 / 4, "3 : 4"], [9 / 16, "9 : 16"]];
@@ -205,6 +207,7 @@ function EditPanel({ ed }: { ed: Ed }) {
         {ed.ocr.busy && <Act label={t("Stop")} onClick={ed.stopOcr} />}
         {!!ed.found?.length && !ed.ocr.busy && <Act label={t("Hide boxes")} onClick={ed.hideFound} />}
       </Group>
+      <BackgroundGroup ed={ed} />
       <Group title={t("New layers")}>
         <FileAct icon={<ImagePlus size={15} />} label={t("Add a picture")} accept="image/*,.heic,.heif" pick={(f) => { void ed.addPicture(f); }} />
       </Group>
@@ -277,9 +280,11 @@ function CanvasPanel({ ed }: { ed: Ed }) {
           <button type="button" className="ied-seg" aria-label={t("Mirror across")} title={t("Mirror across")} onClick={() => ed.whole((d) => flipDoc(d, true), t("Mirror"))}><FlipHorizontal2 size={16} /></button>
           <button type="button" className="ied-seg" aria-label={t("Mirror up and down")} title={t("Mirror up and down")} onClick={() => ed.whole((d) => flipDoc(d, false), t("Mirror"))}><FlipVertical2 size={16} /></button>
         </div>
-        <Num label={t("Straighten")} value={0} min={-45} max={45} step={0.5} unit="°" set={(v) => { if (v) ed.whole((d) => straightenDoc(d, v), t("Straighten")); }} />
+        <ApplyNum label={t("Straighten")} neutral={0} min={-45} max={45} step={0.5} unit="°" apply={(v) => ed.whole((d) => straightenDoc(d, v), t("Straighten"))} />
       </Group>
-      <SizeGroup ed={ed} />
+      <SizeGroup key={`s${ed.W}x${ed.H}`} ed={ed} />
+      <CanvasGroup key={`c${ed.W}x${ed.H}`} ed={ed} />
+      <BackgroundGroup ed={ed} />
       <Group title={t("Social sizes")}>
         <Choice label={t("Fit the picture to")} value="" set={(v) => { const s = SIZES.find((x) => x[0] === v); if (s) ed.whole((d) => sizeDoc(d, s[2], s[3], "fit", "#ffffff"), t(s[1])); }} options={[["", t("Choose a size…")], ...SIZES.map(([k, n]): [string, string] => [k, t(n)])]} />
       </Group>
@@ -288,15 +293,91 @@ function CanvasPanel({ ed }: { ed: Ed }) {
   );
 }
 
-// Resize the picture or grow the canvas around it (each box acts when a value other than the neutral one is entered).
+// Width and height that apply together (Enter or the button), never on each key.
+function PxPair({ w, h, setW, setH, go }: { w: string; h: string; setW: (v: string) => void; setH: (v: string) => void; go: () => void }) {
+  const t = useKitT();
+  const key = (e: React.KeyboardEvent) => { if (e.key === "Enter") { e.preventDefault(); go(); } };
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <label className="grid gap-1 text-[12.5px] font-medium text-muted">{t("Width")}<input type="number" min={1} className="field ied-mini h-8 px-2 text-[13.5px] tabular" value={w} onChange={(e) => setW(e.target.value)} onKeyDown={key} /></label>
+      <label className="grid gap-1 text-[12.5px] font-medium text-muted">{t("Height")}<input type="number" min={1} className="field ied-mini h-8 px-2 text-[13.5px] tabular" value={h} onChange={(e) => setH(e.target.value)} onKeyDown={key} /></label>
+    </div>
+  );
+}
+const px = (v: string) => (Number.isFinite(+v) && +v >= 1 ? Math.min(20000, Math.round(+v)) : 0);
+
+// Resize the picture (and everything on it).
 function SizeGroup({ ed }: { ed: Ed }) {
   const { t, W, H } = ed;
+  const [w, setW] = useState(String(W)), [h, setH] = useState(String(H)), [keep, setKeep] = useState(true);
+  const go = (nw = px(w), nh = px(h)) => { if (nw && nh && (nw !== W || nh !== H)) ed.whole((d) => scaleDoc(d, nw, nh), t("Resize")); };
+  const ready = !!px(w) && !!px(h) && (px(w) !== W || px(h) !== H);
   return (
-    <Group title={t("Size")}>
-      <p className="tabular text-[12.5px] text-muted">{W} × {H} px</p>
-      <Num label={t("Scale")} value={100} min={5} max={400} unit="%" set={(v) => { if (v !== 100) ed.whole((d) => scaleDoc(d, Math.max(1, Math.round(W * v / 100)), Math.max(1, Math.round(H * v / 100))), t("Resize")); }} />
-      <Num label={t("Canvas wider by")} value={0} min={0} max={Math.max(2000, W)} unit="px" set={(v) => { if (v) ed.whole((d) => canvasSize(d, W + v, H, 0.5, 0.5, "#ffffff"), t("Canvas size")); }} />
-      <Num label={t("Canvas taller by")} value={0} min={0} max={Math.max(2000, H)} unit="px" set={(v) => { if (v) ed.whole((d) => canvasSize(d, W, H + v, 0.5, 0.5, "#ffffff"), t("Canvas size")); }} />
+    <Group title={t("Picture size")} aside={<span className="tabular text-[12px] font-normal text-muted">{W} × {H} px</span>}>
+      <PxPair w={w} h={h} go={() => go()}
+        setW={(v) => { setW(v); if (keep && px(v)) setH(String(Math.max(1, Math.round((px(v) * H) / W)))); }}
+        setH={(v) => { setH(v); if (keep && px(v)) setW(String(Math.max(1, Math.round((px(v) * W) / H)))); }} />
+      <Toggle label={t("Keep the shape")} on={keep} set={setKeep} />
+      {ready && <button type="button" className="ied-act ied-primary" onClick={() => go()}>{t("Resize to {w} × {h}", { w: px(w), h: px(h) })}</button>}
+      <ApplyNum label={t("Scale")} neutral={100} min={5} max={400} unit="%" apply={(v) => go(Math.max(1, Math.round((W * v) / 100)), Math.max(1, Math.round((H * v) / 100)))} />
+    </Group>
+  );
+}
+
+// Grow (or trim) the canvas round the picture, the picture placed by the anchor.
+function CanvasGroup({ ed }: { ed: Ed }) {
+  const { t, W, H } = ed;
+  const [w, setW] = useState(String(W)), [h, setH] = useState(String(H)), [at, setAt] = useState(4), [fill, setFill] = useState("#ffffff");
+  const nw = px(w), nh = px(h), changed = !!nw && !!nh && (nw !== W || nh !== H);
+  const go = () => { if (changed) ed.whole((d) => canvasSize(d, nw, nh, (at % 3) / 2, Math.floor(at / 3) / 2, fill), t("Canvas size")); };
+  const names = [t("Top left"), t("Top"), t("Top right"), t("Left"), t("Middle"), t("Right"), t("Bottom left"), t("Bottom"), t("Bottom right")];
+  return (
+    <Group title={t("Canvas size")}>
+      <PxPair w={w} h={h} setW={setW} setH={setH} go={go} />
+      <div className="flex flex-wrap gap-1">
+        {([[0.1, "+10%"], [0.25, "+25%"]] as const).map(([k, n]) => <button key={n} type="button" className="ied-seg ied-seg-text" onClick={() => { setW(String(Math.round(W * (1 + k)))); setH(String(Math.round(H * (1 + k)))); }}>{n}</button>)}
+        <button type="button" className="ied-seg ied-seg-text" onClick={() => { const s = Math.max(W, H); setW(String(s)); setH(String(s)); }}>{t("Square")}</button>
+      </div>
+      <div className="flex items-start gap-3">
+        <div className="grid gap-1 text-[12.5px] font-medium text-muted">{t("Picture sits")}
+          <div className="ied-anchor" role="radiogroup" aria-label={t("Picture sits")}>
+            {names.map((n, i) => <button key={i} type="button" role="radio" aria-checked={at === i} aria-label={n} title={n} className={at === i ? "ied-on" : ""} onClick={() => setAt(i)} />)}
+          </div>
+        </div>
+        <div className="min-w-0 flex-1"><Colours value={fill} set={setFill} label={t("New space")} none /></div>
+      </div>
+      <button type="button" className="ied-act ied-primary" disabled={!changed} onClick={go}>{t("Apply canvas size")}</button>
+    </Group>
+  );
+}
+
+// The subject cut out on this device; behind it: nothing, a colour, the photo blurred or another picture.
+function BackgroundGroup({ ed }: { ed: Ed }) {
+  const { t, doc } = ed;
+  const cut = doc.cut;
+  const [model, setModel] = useState<BgModel>("birefnet");
+  const [cached, setCached] = useState<boolean | null>(null);
+  useEffect(() => { let live = true; void bgCached(model).then((c) => { if (live) setCached(c); }); return () => { live = false; }; }, [model, ed.bg.busy]);
+  const setCut = (p: Partial<NonNullable<Doc["cut"]>>, key?: string, label = t("Background")) => { if (cut) ed.commit({ ...doc, cut: { ...cut, ...p } }, key, label); };
+  if (!cut) {
+    return (
+      <Group title={t("Background")}>
+        <Choice label={t("Subject")} value={model} set={(v) => setModel(v as BgModel)} options={[["birefnet", t("Anything: people, products, animals")], ["modnet", t("People only, faster")]]} />
+        <p className="ied-help">{cached ? t("The model is on this device, so this works offline.") : t("The model ({size}) downloads once, only when you press the button, and stays on this device. The picture never leaves it.", { size: BG_SIZE[model] })}</p>
+        {ed.bg.busy
+          ? <><p className="ied-help" role="status">{ed.bg.msg}</p><Act label={t("Stop")} onClick={ed.stopBg} /></>
+          : <Act primary icon={<Scissors size={15} />} label={cached ? t("Remove background") : t("Download ({size}) and remove", { size: BG_SIZE[model] })} onClick={() => ed.removeBg(model)} />}
+      </Group>
+    );
+  }
+  return (
+    <Group title={t("Background")}>
+      <Segs label={t("Behind the subject")} value={cut.mode} set={(v) => setCut({ mode: v })} wide options={[["clear", t("None"), t("See-through")], ["color", t("Colour"), t("A colour")], ["blur", t("Blur"), t("The photo, blurred")], ["image", t("Picture"), t("Another picture")]]} />
+      {cut.mode === "color" && <Colours value={cut.color} set={(v) => setCut({ color: v }, "cut:color")} label={t("Colour")} />}
+      {cut.mode === "blur" && <Num label={t("Blur")} value={cut.blur} min={2} max={80} unit="px" set={(v) => setCut({ blur: v }, "cut:blur")} />}
+      {cut.mode === "image" && <FileAct icon={<ImagePlus size={15} />} label={cut.img ? t("Choose another picture") : t("Choose a picture")} accept="image/*,.heic,.heif" pick={(f) => { void decode(f).then((b) => { const img = draw(b); b.close?.(); setCut({ img }, undefined, t("Background picture")); }).catch((e) => ed.setErr((e as Error).message)); }} />}
+      <Act icon={<SquareDashedMousePointer size={15} />} label={t("Select the subject")} onClick={ed.selectSubject} title={t("To move, copy or recolour it")} />
+      <Act icon={<Undo2 size={15} />} label={t("Put the background back")} onClick={() => ed.commit({ ...doc, cut: undefined }, undefined, t("Background back"))} />
     </Group>
   );
 }
@@ -323,22 +404,63 @@ function FrameGroup({ ed }: { ed: Ed }) {
 
 // ---------- Layers ----------
 
+// Top first, as they are stacked. Drag the grip (or press its arrow keys) to change the order.
 function LayersPanel({ ed }: { ed: Ed }) {
   const { t, doc, layer } = ed;
-  const list = [...doc.layers].reverse();
-  if (!list.length) return <p className="text-[13px] text-muted">{t("Nothing added yet. Pick a tool and draw on the picture.")}</p>;
+  const list = [...doc.layers].reverse(), n = list.length;
+  const ul = useRef<HTMLUListElement>(null);
+  const [drag, setDrag] = useState<{ id: string; from: number; slot: number } | null>(null);
+  const [naming, setNaming] = useState<string | null>(null);
+  // How many of the other rows lie above the pointer: the place the dragged one goes.
+  const slotAt = (id: string, y: number) => {
+    const rows = [...(ul.current?.querySelectorAll<HTMLElement>("li[data-id]") ?? [])].filter((r) => r.dataset.id !== id);
+    return rows.filter((r) => { const b = r.getBoundingClientRect(); return b.top + b.height / 2 < y; }).length;
+  };
+  const end = () => {
+    if (drag && drag.slot !== drag.from) ed.moveTo(drag.id, n - 1 - drag.slot);
+    setDrag(null);
+  };
+  // Where it would land: a line over the row it goes before (or under the last).
+  const moving = drag && drag.slot !== drag.from;
+  const rest = drag ? list.filter((l) => l.id !== drag.id) : [];
+  const before = moving ? rest[drag.slot]?.id ?? null : null, after = moving && drag.slot >= rest.length ? rest[rest.length - 1]?.id ?? null : null;
   return (
-    <ul className="grid gap-1" aria-label={t("Layers")}>
-      {list.map((l) => (
-        <li key={l.id} className={`ied-row flex items-center gap-1 ${layer?.id === l.id ? "ied-on" : ""}`}>
-          <button type="button" className="ied-name min-w-0 flex-1 truncate text-start text-[13px]" aria-pressed={layer?.id === l.id} onClick={() => ed.select(l.id)}>{nameOf(l, t)}</button>
-          <button type="button" className="ied-ib" aria-label={t("Move up")} title={t("Bring forward")} onClick={() => ed.reorder(l.id, "up")}><ChevronUp size={14} /></button>
-          <button type="button" className="ied-ib" aria-label={t("Move down")} title={t("Send backward")} onClick={() => ed.reorder(l.id, "down")}><ChevronDown size={14} /></button>
-          <button type="button" className="ied-ib" aria-label={l.hidden ? t("Show") : t("Hide")} aria-pressed={!!l.hidden} onClick={() => ed.patch(l.id, { hidden: !l.hidden })}>{l.hidden ? <EyeOff size={14} /> : <Eye size={14} />}</button>
-          <button type="button" className="ied-ib" aria-label={l.locked ? t("Unlock") : t("Lock")} aria-pressed={!!l.locked} onClick={() => ed.patch(l.id, { locked: !l.locked })}>{l.locked ? <Lock size={14} /> : <Unlock size={14} />}</button>
-          <button type="button" className="ied-ib" aria-label={t("Delete")} onClick={() => ed.remove(l.id)}><Trash2 size={14} /></button>
+    <div className="grid gap-2">
+      {!n && <p className="ied-help">{t("Nothing added yet. Pick a tool and draw on the picture.")}</p>}
+      <ul ref={ul} className="ied-layers" aria-label={t("Layers")}>
+        {list.map((l, i) => {
+          const on = layer?.id === l.id, mix = l.kind !== "erase" && l.kind !== "recolor" && l.kind !== "clone";
+          return (
+            <li key={l.id} data-id={l.id} className={`ied-row ${on ? "ied-on" : ""} ${drag?.id === l.id ? "ied-dragging" : ""} ${before === l.id ? "ied-drop-before" : ""} ${after === l.id ? "ied-drop-after" : ""} ${l.hidden ? "ied-off" : ""}`}>
+              <div className="ied-row-main">
+                <button type="button" className="ied-grip" aria-label={t("Move {name} up or down", { name: nameOf(l, t) })} title={t("Drag to change the order")}
+                  onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setDrag({ id: l.id, from: i, slot: i }); }}
+                  onPointerMove={(e) => { if (drag?.id === l.id) { const slot = slotAt(l.id, e.clientY); if (slot !== drag.slot) setDrag({ ...drag, slot }); } }}
+                  onPointerUp={end} onPointerCancel={() => setDrag(null)}
+                  onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); ed.reorder(l.id, e.key === "ArrowUp" ? "up" : "down"); } }}><GripVertical size={14} /></button>
+                {naming === l.id
+                  ? <input autoFocus className="field ied-mini h-7 min-w-0 flex-1 px-1.5 text-[13px]" defaultValue={nameOf(l, t)} aria-label={t("Layer name")}
+                      onBlur={(e) => { const v = e.target.value.trim(); if (v !== nameOf(l, t)) ed.patch(l.id, { name: v || undefined }); setNaming(null); }}
+                      onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setNaming(null); }} />
+                  : <button type="button" className="ied-name" aria-pressed={on} onClick={() => ed.select(l.id)} onDoubleClick={() => setNaming(l.id)} title={t("Double-click to rename")}>{nameOf(l, t)}</button>}
+                <button type="button" className="ied-ib ied-ib-sm" aria-label={l.hidden ? t("Show") : t("Hide")} title={l.hidden ? t("Show") : t("Hide")} aria-pressed={!!l.hidden} onClick={() => ed.patch(l.id, { hidden: !l.hidden })}>{l.hidden ? <EyeOff size={14} /> : <Eye size={14} />}</button>
+                <button type="button" className="ied-ib ied-ib-sm" aria-label={l.locked ? t("Unlock") : t("Lock")} title={l.locked ? t("Unlock") : t("Lock")} aria-pressed={!!l.locked} onClick={() => ed.patch(l.id, { locked: !l.locked })}>{l.locked ? <Lock size={14} /> : <Unlock size={14} />}</button>
+                <button type="button" className="ied-ib ied-ib-sm" aria-label={t("Delete")} title={t("Delete")} onClick={() => ed.remove(l.id)}><Trash2 size={14} /></button>
+              </div>
+              {on && mix && (
+                <div className="ied-row-more">
+                  <Num label={t("Opacity")} value={l.op} min={0} max={100} unit="%" set={(v) => ed.patch(l.id, { op: Math.min(100, v) }, `${l.id}:op`)} />
+                  {l.kind !== "blur" && <Choice label={t("Blend")} value={l.blend ?? "source-over"} set={(v) => ed.patch(l.id, { blend: v as typeof l.blend })} options={BLENDS.map(([v, nm]) => [v, t(nm)])} />}
+                </div>
+              )}
+            </li>
+          );
+        })}
+        <li className="ied-row ied-base">
+          <div className="ied-row-main"><span className="ied-grip" aria-hidden><Lock size={12} /></span><span className="ied-name">{doc.cut ? t("Picture (background removed)") : t("Picture")}</span><span className="tabular pe-2 text-[12px] text-muted">{ed.W} × {ed.H}</span></div>
         </li>
-      ))}
-    </ul>
+      </ul>
+      {n > 1 && <p className="ied-help">{t("Drag a layer by its grip to change the order. Double-click a name to rename it.")}</p>}
+    </div>
   );
 }

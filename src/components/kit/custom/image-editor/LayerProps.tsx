@@ -189,6 +189,7 @@ export function LayerProps({ l, api }: { l: Layer; api: PropsApi }) {
       )}
       {l.kind === "clone" && <Num label={t("Width")} value={Math.round(l.sw)} min={1} max={Math.max(200, api.unit * 60)} set={(v) => set({ sw: v }, `${l.id}:sw`)} />}
       <Group title={t("Layer")}>
+        <Place l={l} set={set} />
         {l.kind !== "erase" && l.kind !== "recolor" && l.kind !== "clone" && <Num label={t("Opacity")} value={l.op} min={0} max={100} unit="%" set={(v) => set({ op: v }, `${l.id}:op`)} />}
         {l.kind !== "erase" && l.kind !== "recolor" && l.kind !== "blur" && l.kind !== "clone" && <Choice label={t("Blend")} value={l.blend ?? "source-over"} set={(v) => set({ blend: v as Blend })} options={BLENDS.map(([v, n]) => [v, t(n)])} />}
         {turns(l) && <Num label={t("Turn")} value={Math.round(l.rot)} min={0} max={359} unit="°" set={(v) => set({ rot: v }, `${l.id}:rot`)} />}
@@ -203,6 +204,25 @@ export function LayerProps({ l, api }: { l: Layer; api: PropsApi }) {
           </div>
         )}
       </Group>
+    </div>
+  );
+}
+
+// Where the layer is and how big, in the picture's pixels (a text's size is its font size, above).
+function Place({ l, set }: { l: Layer; set: PropsApi["patch"] }) {
+  const t = useKitT();
+  const sized = l.kind !== "text" && !isLine(l);
+  const f = (label: string, v: number, p: (n: number) => Partial<Layer>, k: string, min = -99999) => (
+    <label key={k} className="ied-xy"><span>{label}</span>
+      <input type="number" className="field ied-mini h-7 px-1.5 text-[13px] tabular" value={Math.round(v)} min={min}
+        onChange={(e) => { const n = +e.target.value; if (e.target.value.trim() !== "" && Number.isFinite(n) && n >= min) set(p(n), `${l.id}:${k}`); }} />
+    </label>
+  );
+  return (
+    <div className={`grid gap-1.5 ${sized ? "grid-cols-4" : "grid-cols-2"}`}>
+      {f("X", l.x, (n) => ({ x: n }), "x")}{f("Y", l.y, (n) => ({ y: n }), "y")}
+      {sized && f(t("W"), l.w, (n) => (l.kind === "step" ? { w: n, h: n } : { w: n }), "w", 1)}
+      {sized && f(t("H"), l.h, (n) => (l.kind === "step" ? { w: n, h: n } : { h: n }), "h", 1)}
     </div>
   );
 }
