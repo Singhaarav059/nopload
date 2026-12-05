@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { thumbUrl } from "@/lib/pdf/thumbs";
 
 // A lazily rendered page image. Renders only once it scrolls near the viewport.
@@ -52,4 +52,13 @@ export function PdfThumb({
       )}
     </div>
   );
+}
+
+// The width a page shown large may take: `max`, or the screen less a gutter on
+// each side, so a phone sees the whole page width instead of a desktop-sized
+// page to pan around (Aarav 12-05). Renders stay sharp: thumbUrl draws at the device's pixel ratio.
+const onResize = (fn: () => void) => { window.addEventListener("resize", fn); return () => window.removeEventListener("resize", fn); };
+export function useFitWidth(max: number, gutter = 12) {
+  const vw = useSyncExternalStore(onResize, () => window.innerWidth, () => max + gutter * 2);
+  return Math.max(120, Math.min(max, vw - gutter * 2));
 }

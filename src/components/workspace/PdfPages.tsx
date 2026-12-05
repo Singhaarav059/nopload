@@ -2,10 +2,10 @@
 
 // Every page of a result PDF, before saving it: small pages in a grid (drawn
 // as they scroll into view), and any one of them large, with previous/next.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { PdfThumb } from "../PdfThumb";
+import { PdfThumb, useFitWidth } from "../PdfThumb";
 import { useI18n } from "../I18n";
 import { pageCount } from "@/lib/pdf/thumbs";
 
@@ -14,6 +14,8 @@ export function PdfPages({ file }: { file: Blob }) {
   const [n, setN] = useState(0);
   const [open, setOpen] = useState(false);
   const [big, setBig] = useState<number | null>(null);
+  const fit = useFitWidth(860);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => {
     let live = true;
     pageCount(file).then((c) => live && setN(c)).catch(() => {});
@@ -48,15 +50,29 @@ export function PdfPages({ file }: { file: Blob }) {
         </ol>
       )}
       {big !== null && createPortal(
-        <div role="dialog" aria-modal="true" aria-label={t("res.page", { n: big + 1 })} className="fixed inset-0 z-[100] grid grid-rows-[auto_1fr] bg-black/90 text-white" onClick={(e) => e.target === e.currentTarget && setBig(null)}>
+        <div role="dialog" aria-modal="true" aria-label={t("res.page", { n: big + 1 })} className="fixed inset-0 z-[100] grid grid-rows-[auto_1fr] bg-black text-white" onClick={(e) => e.target === e.currentTarget && setBig(null)}>
+          {/* On a phone the arrows sit up here, off the page's text; swiping works too. */}
           <div className="flex items-center justify-between gap-2 px-3 py-2 text-[13px]">
-            <span className="tabular">{big + 1} / {n}</span>
+            <div className="flex items-center gap-1">
+              <button type="button" className="grid h-11 w-11 place-items-center rounded-lg hover:bg-white/10 disabled:opacity-30 sm:hidden" aria-label={t("gal.prev")} disabled={big === 0} onClick={() => setBig(big - 1)}><ChevronLeft size={20} className="rtl:rotate-180" /></button>
+              <span className="tabular">{big + 1} / {n}</span>
+              <button type="button" className="grid h-11 w-11 place-items-center rounded-lg hover:bg-white/10 disabled:opacity-30 sm:hidden" aria-label={t("gal.next")} disabled={big === n - 1} onClick={() => setBig(big + 1)}><ChevronRight size={20} className="rtl:rotate-180" /></button>
+            </div>
             <button type="button" className="grid h-11 w-11 place-items-center rounded-lg hover:bg-white/10" aria-label={t("gal.close")} onClick={() => setBig(null)} autoFocus><X size={20} /></button>
           </div>
-          <div className="relative grid min-h-0 place-items-center overflow-auto p-2">
-            <div className="w-[min(860px,92vw)] bg-white"><PdfThumb file={file} page={big} width={860} className="w-full" /></div>
-            <button type="button" className="absolute start-2 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-black/50 disabled:opacity-30" aria-label={t("gal.prev")} disabled={big === 0} onClick={() => setBig(big - 1)}><ChevronLeft className="rtl:rotate-180" /></button>
-            <button type="button" className="absolute end-2 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-black/50 disabled:opacity-30" aria-label={t("gal.next")} disabled={big === n - 1} onClick={() => setBig(big + 1)}><ChevronRight className="rtl:rotate-180" /></button>
+          <div className="relative grid min-h-0 place-items-start justify-center overflow-auto p-3 sm:place-items-center" data-page-view
+            onTouchStart={(e) => { const p = e.touches[0]; swipe.current = e.touches.length === 1 ? { x: p.clientX, y: p.clientY } : null; }}
+            onTouchEnd={(e) => {
+              const s0 = swipe.current, p = e.changedTouches[0]; swipe.current = null;
+              if (!s0 || !p) return;
+              const dx = p.clientX - s0.x, dy = p.clientY - s0.y;
+              if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+              const rtl = document.dir === "rtl", next = (dx < 0) !== rtl;
+              setBig((b) => (b === null ? b : next ? Math.min(n - 1, b + 1) : Math.max(0, b - 1)));
+            }}>
+            <div className="bg-white" style={{ width: fit }}><PdfThumb key={big} file={file} page={big} width={fit} /></div>
+            <button type="button" className="absolute start-2 top-1/2 hidden h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-black/50 disabled:opacity-30 sm:grid" aria-label={t("gal.prev")} disabled={big === 0} onClick={() => setBig(big - 1)}><ChevronLeft className="rtl:rotate-180" /></button>
+            <button type="button" className="absolute end-2 top-1/2 hidden h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-black/50 disabled:opacity-30 sm:grid" aria-label={t("gal.next")} disabled={big === n - 1} onClick={() => setBig(big + 1)}><ChevronRight className="rtl:rotate-180" /></button>
           </div>
         </div>,
         document.body,

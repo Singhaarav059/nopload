@@ -86,6 +86,21 @@
 .tp-egress dd { margin: 0; color: var(--ink-2); text-wrap: pretty; }
 .tp-work { margin-top: 28px; }
 
+/* Phones: the tool first (Aarav 12-05). The name on one line, one short trust chip
+   (it already proves "runs on your device", so that plain badge goes; a badge that
+   explains what's sent stays), and once files are in, no neighbours row. */
+@media (max-width: 639px) {
+  .tp-main { padding-top: 8px; }
+  .tp-head, .tp-head:has(> .tp-head-still) { display: block; padding: 0 0 10px; }
+  .tp-head-still { display: none; }
+  .tp-title { font-size: clamp(1.75rem, 8vw, 2.1rem); }
+  .tp-lede { font-size: 15px; margin-top: 6px; }
+  .tp-badges { margin-top: 10px; gap: 6px; }
+  .tp-badges:has([data-privacy-chip]) > p.tp-badge { display: none; }
+  .tp-main:has(.tp-work [data-view]:not([data-view="select"])) :is(.tp-strip, .tp-badges) { display: none; }
+  .tp-work, .tp-strip + .tp-work { margin-top: 12px; }
+}
+
 /* The tool's neighbours under its title (components/tools/ToolStrip.tsx), only
    where the sidebar isn't: one swipe to the next tool. */
 .tp-strip { display: none; }

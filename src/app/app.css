@@ -341,7 +341,9 @@
   clip-path: circle(var(--ripple) at var(--rx) var(--ry));
   animation: app-ripple 520ms var(--ease-out) forwards;
 }
-:root[data-os="android"] :is(.icon-btn, .app-tab, .app-row) { position: relative; overflow: hidden; }
+/* overflow clips the ripple; a button already placed (the password eye inside its field) keeps its place. */
+:root[data-os="android"] :is(.icon-btn, .app-tab, .app-row) { overflow: hidden; }
+:root[data-os="android"] :is(.icon-btn, .app-tab, .app-row):not(.absolute, .fixed, .sticky) { position: relative; }
 :root[data-os="android"][data-app] .btn { min-height: 48px; }
 
 /* The app opens already there: the website's entrance animations don't run. */

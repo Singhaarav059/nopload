@@ -38,11 +38,14 @@ const subscribeTips = (fn: () => void) => {
 
 // One line of help for the step on show, never more.
 // `edit`: Edit PDF, which starts on Edit content.
-// Phones get no tip for adding files: it's about dropping and pasting.
+// Phones get no tip for adding files (it's about dropping and pasting), nor the
+// plain "check the options, press the button" one: the steps and the button say
+// it, and a small screen is for the tool (Aarav 12-05).
 function tipFor(view: string, mode: ToolMode, edit: boolean, phone: boolean) {
   if (view === "select") return phone ? null : "coach.select";
-  if (view === "done") return "coach.done";
+  if (view === "done") return phone ? null : "coach.done";
   if (view !== "work") return null;
+  if (phone && mode !== "pages" && mode !== "editor" && !edit) return null;
   return mode === "pages" ? "coach.workPages" : edit ? "coach.workEdit" : mode === "editor" ? "coach.workEditor" : "coach.work";
 }
 

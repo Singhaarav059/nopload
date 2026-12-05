@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, FileArchive, FileText, Film, Grid2x2, List, Music, Pencil, Share2, Trash2, Undo2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useI18n } from "./I18n";
-import { PdfThumb } from "./PdfThumb";
+import { PdfThumb, useFitWidth } from "./PdfThumb";
 import { NameTemplate, useNaming } from "./NameTemplate";
 import { DEFAULT_NAMING, makeName, unique, type Naming } from "@/lib/naming";
 
@@ -351,6 +351,7 @@ function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, 
   const url = useUrl(it.blob);
   const before = useUrl(it.original);
   const [zoom, setZoom] = useState(0); // 0 = fit
+  const pdfFit = useFitWidth(900);
   const [dim, setDim] = useState<[number, number] | null>(null);
   const [split, setSplit] = useState(50);
   // How a result with its original is shown: a slider over one picture, the two side by side, or the result alone.
@@ -427,7 +428,7 @@ function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, 
             <img src={url} alt={it.name} className={zoom ? "" : "max-h-[78dvh] max-w-full object-contain"} style={imgStyle} onLoad={(e) => setDim([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])} onDoubleClick={() => setZoom((z) => (z ? 0 : 1))} />
           )
         )}
-        {kind === "pdf" && <div className="w-[min(900px,92vw)] bg-white"><PdfThumb file={it.blob} page={0} width={900} className="w-full" /></div>}
+        {kind === "pdf" && <div className="bg-white" style={{ width: pdfFit }}><PdfThumb file={it.blob} page={0} width={pdfFit} /></div>}
         {kind === "video" && url && <video src={url} controls className="max-h-[78dvh] max-w-full" />}
         {kind === "audio" && url && <audio src={url} controls className="w-[min(560px,90vw)]" />}
         {kind === "text" && <pre className="max-h-[78dvh] w-[min(900px,92vw)] overflow-auto whitespace-pre-wrap rounded-lg bg-white/5 p-4 text-[13px]">{text ?? ""}</pre>}
