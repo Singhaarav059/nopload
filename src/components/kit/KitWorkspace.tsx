@@ -700,10 +700,21 @@ function ShareBtn({ blob, name }: { blob: Blob; name: string }) {
 const csvOf = (head: string[], rows: (string | number)[][]) =>
   [head, ...rows].map((r) => r.map((c) => { const s = String(c); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(",")).join("\n");
 
-export function Result({ out, tool }: { out: Out; tool: KitTool }) {
+// A cell holding one long unbroken run (a hash, URL, base64) may break
+// anywhere, so it doesn't stretch the table; prose still breaks between words.
+const longRun = (s: string) => /\S{24,}/.test(s);
+
+/** `n`: this table's number when a result has several, so each scrolling
+ * region gets its own name ("Result table 2"). */
+export function Result({ out, tool, n }: { out: Out; tool: KitTool; n?: number }) {
   const w = useKitWords();
   if (typeof out === "string") return <TextOut text={out} name={`${tool.slug}.txt`} />;
-  if ("parts" in out) return <div className="grid gap-4">{out.parts.map((p, i) => <Result key={i} out={p} tool={tool} />)}</div>;
+  if ("parts" in out) {
+    const isTable = (p: Out) => typeof p === "object" && "table" in p;
+    const several = out.parts.filter(isTable).length > 1;
+    let k = 0;
+    return <div className="grid min-w-0 gap-4">{out.parts.map((p, i) => <Result key={i} out={p} tool={tool} n={several && isTable(p) ? ++k : undefined} />)}</div>;
+  }
   if ("error" in out) return <p role="alert" className="card border-danger/40 p-4 text-[14px] text-danger">{out.error}</p>;
   if ("text" in out) return <TextOut text={out.text} name={out.name ?? `${tool.slug}.txt`} />;
   if ("stats" in out) {
@@ -724,7 +735,7 @@ export function Result({ out, tool }: { out: Out; tool: KitTool }) {
   if ("table" in out) {
     const { head, rows } = out.table;
     return (
-      <div className="card overflow-hidden">
+      <div className="card min-w-0 max-w-full overflow-hidden">
         <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2 text-[13px] text-muted">
           <span className="tabular">{rows.length.toLocaleString()} rows{rows.length > 2000 && ", the first 2,000 shown; Copy and CSV have them all"}</span>
           <span className="flex gap-2">
@@ -732,10 +743,10 @@ export function Result({ out, tool }: { out: Out; tool: KitTool }) {
             <DlBtn blob={new Blob([csvOf(head, rows)], { type: "text/csv" })} name={`${tool.slug}.csv`} label="CSV" />
           </span>
         </div>
-        <div className="max-h-[520px] overflow-auto" tabIndex={0} role="region" aria-label={w("ws.resultTable")}>
+        <div className="max-h-[520px] max-w-full overflow-auto" tabIndex={0} role="region" aria-label={n ? `${w("ws.resultTable")} ${n}` : w("ws.resultTable")}>
           <table className="w-full text-start text-[13.5px]">
             <thead className="sticky top-0 bg-surface-2"><tr>{head.map((h, i) => <th key={i} className="whitespace-nowrap px-3 py-2 text-start font-semibold">{h}</th>)}</tr></thead>
-            <tbody>{rows.slice(0, 2000).map((r, i) => <tr key={i} className="border-t border-line">{r.map((c, j) => <td key={j} className="max-w-[44ch] px-3 py-1.5 align-top font-mono text-[13px] [overflow-wrap:break-word]">{String(c)}</td>)}</tr>)}</tbody>
+            <tbody>{rows.slice(0, 2000).map((r, i) => <tr key={i} className="border-t border-line">{r.map((c, j) => { const s = String(c); return <td key={j} className={`max-w-[44ch] px-3 py-1.5 align-top font-mono text-[13px] ${longRun(s) ? "min-w-[16ch] [overflow-wrap:anywhere]" : "[overflow-wrap:break-word]"}`}>{s}</td>; })}</tr>)}</tbody>
           </table>
         </div>
       </div>

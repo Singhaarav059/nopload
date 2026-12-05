@@ -1305,8 +1305,10 @@ export function Editor({
     : "crosshair";
 
   const placeLabel = t("ed.placeCentre");
-  const runButton = <button className="btn btn-primary btn-lg w-full" disabled={!canRun} onClick={run}>{actionLabel}</button>;
-  const cancelButton = onCancel && <button className="btn btn-quiet btn-lg" onClick={onCancel}>{t("ws.cancel")}</button>;
+  // Side by side in the phone bar: Cancel keeps its whole label, the action
+  // takes the rest and ends in an ellipsis if a language's label is too long.
+  const runButton = <button className="btn btn-primary btn-lg w-full min-w-0" disabled={!canRun} onClick={run} title={actionLabel}><span className="truncate">{actionLabel}</span></button>;
+  const cancelButton = onCancel && <button className="btn btn-quiet btn-lg shrink-0" onClick={onCancel}>{t("ws.cancel")}</button>;
 
   return (
     <div>
