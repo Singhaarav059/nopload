@@ -32,7 +32,9 @@ export function CompareView({ a, b, onError }: { a: File; b: File; onError: (e: 
   const [rows, setRows] = useState<PageDiff[] | null>(null);
   const [row, setRow] = useState(0);
   const [overlay, setOverlay] = useState<{ key: string; url: string } | null>(null);
-  const [exporting, setExporting] = useState<"report" | "pdf" | null>(null);
+  const [exporting, setExporting] = useState<"report" | "pdf" | "pages" | null>(null);
+  // "Only the changed pages": each original page beside its revised one.
+  const [pagesSide, setPagesSide] = useState(false);
   const [exportFailed, setExportFailed] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
   const [holderWidth, setHolderWidth] = useState(800);
@@ -79,14 +81,17 @@ export function CompareView({ a, b, onError }: { a: File; b: File; onError: (e: 
   const changed = rows?.filter((d) => d.status !== "same") ?? [];
   // Scans and drawings have no text, so every page would read as unchanged.
   const noText = !!rows && rows.every((d) => d.changes.every((c) => !c.value.trim()));
-  // The differences as a file: the revised PDF with highlights, or an HTML report.
-  const exportAs = async (kind: "report" | "pdf") => {
+  // The differences as a file: the revised PDF with highlights, a PDF of only
+  // the changed pages, or an HTML report.
+  const exportAs = async (kind: "report" | "pdf" | "pages") => {
     if (!rows || exporting) return;
     setExporting(kind);
     setExportFailed(false);
     try {
-      const { annotatedCopy, changeReport } = await import("@/lib/pdf/compare-export");
-      const out = kind === "pdf" ? await annotatedCopy(b, rows, t) : changeReport(a, b, rows, t);
+      const { annotatedCopy, changedPages, changeReport } = await import("@/lib/pdf/compare-export");
+      const out = kind === "pdf" ? await annotatedCopy(b, rows, t)
+        : kind === "pages" ? await changedPages(a, b, rows, t, pagesSide)
+        : changeReport(a, b, rows, t);
       save(out.blob, out.name);
     } catch {
       setExportFailed(true);
@@ -118,6 +123,19 @@ export function CompareView({ a, b, onError }: { a: File; b: File; onError: (e: 
             {t(kind === "pdf" ? "cmp.exportPdf" : "cmp.exportReport")}
           </button>
         ))}
+        {rows && !noText && changed.length > 0 && (
+          // Kept together, so on a phone the toggle wraps with its button.
+          <span className="inline-flex items-center gap-2">
+            <button className="btn btn-quiet btn-sm" disabled={!!exporting} onClick={() => void exportAs("pages")}>
+              {exporting === "pages" ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+              {t("cmp.exportPages")}
+            </button>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] text-ink-2">
+              <input type="checkbox" className="accent-[var(--brand)]" checked={pagesSide} onChange={(e) => setPagesSide(e.target.checked)} />
+              {t("cmp.side")}
+            </label>
+          </span>
+        )}
         <span className="ms-auto flex items-center gap-3 text-[13px]">
           <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm bg-[#dc2626]" />{t("cmp.removed")}</span>
           <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm bg-[#2563eb]" />{t("cmp.added")}</span>

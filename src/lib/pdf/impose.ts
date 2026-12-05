@@ -32,9 +32,11 @@ export function paperSize(paper: string): [number, number] | undefined {
 const save = async (doc: PDFDocument) => pdfBlob(await doc.save({ useObjectStreams: true, addDefaultPage: false }));
 
 // A page as it is shown: its visible box embedded, and the size and turn it is seen at.
-type Shown = { form: PDFEmbeddedPage; w: number; h: number; rot: number };
-async function shownPages(src: PDFDocument, out: PDFDocument): Promise<Shown[]> {
-  const pages = src.getPages();
+// `only`: these pages (0-based), in this order, rather than every page.
+export type Shown = { form: PDFEmbeddedPage; w: number; h: number; rot: number };
+export async function shownPages(src: PDFDocument, out: PDFDocument, only?: number[]): Promise<Shown[]> {
+  const all = src.getPages();
+  const pages = only ? only.map((i) => all[i]) : all;
   const boxes = pages.map((p) => {
     const b = viewBox(p);
     return { left: b.x, bottom: b.y, right: b.x + b.width, top: b.y + b.height };
@@ -47,7 +49,7 @@ async function shownPages(src: PDFDocument, out: PDFDocument): Promise<Shown[]> 
 }
 
 // Draws a page into the box (x, y, w, h) on a sheet, as large as fits, centred.
-function place(sheet: PDFPage, p: Shown, x: number, y: number, w: number, h: number, frame = false) {
+export function place(sheet: PDFPage, p: Shown, x: number, y: number, w: number, h: number, frame = false) {
   const s = Math.min(w / p.w, h / p.h);
   const dw = p.w * s, dh = p.h * s;
   const x0 = x + (w - dw) / 2, y0 = y + (h - dh) / 2;

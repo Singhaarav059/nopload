@@ -4,11 +4,17 @@
 //   and on each page the original doesn't have.
 // - changeReport: one HTML file listing every changed page, words added and
 //   removed marked, that opens anywhere without loading anything.
-// Both read the rows textDiff returned (src/lib/pdf/compare.ts).
+// - changedPages: a PDF of only the pages that differ (as iLovePDF's Compare
+//   gives), their changes painted on in the on-screen colours: blue behind
+//   added words, red behind removed ones. Either the revised pages alone,
+//   with a red mark where words were taken out, or each original page beside
+//   its revised one.
+// All read the rows textDiff returned (src/lib/pdf/compare.ts).
 
-import { PDFArray, PDFDocument, PDFHexString, PDFName, PDFString, type PDFPage } from "pdf-lib";
+import { BlendMode, PDFArray, PDFDocument, PDFHexString, PDFName, PDFString, rgb, type PDFPage, type RGB } from "pdf-lib";
+import type { PageViewport, PDFDocumentProxy } from "pdfjs-dist";
 import type { Change } from "diff";
-import { baseName, closePdf, openPdf, type Output } from "./common";
+import { baseName, closePdf, openPdf, pdfBlob, type Output } from "./common";
 import { charBox, lineChars, pageText, type PageText } from "./text";
 import type { PageDiff } from "./compare";
 
@@ -76,21 +82,22 @@ function boxes(pt: PageText, from: number, to: number): Box[] {
 }
 
 // Where character `at` of a page's text starts (the end of the text when past it).
-function pointAt(pt: PageText, at: number): { x: number; y: number } {
+// `h`: that character's height.
+function pointAt(pt: PageText, at: number): { x: number; y: number; h: number } {
   let start = 0;
-  let last: { x: number; y: number } | null = null;
+  let last: { x: number; y: number; h: number } | null = null;
   for (const line of pt.lines) {
     const { from } = lineChars(line.runs);
     for (let i = 0; i < from.length; i++) {
       const f = from[i];
       if (!f) continue;
       const box = charBox(line.runs[f[0]], f[1], f[1] + 1);
-      if (start + i >= at) return { x: box.x, y: box.y };
-      last = { x: box.x + box.w, y: box.y };
+      if (start + i >= at) return { x: box.x, y: box.y, h: box.h };
+      last = { x: box.x + box.w, y: box.y, h: box.h };
     }
     start += line.text.length + 1;
   }
-  return last ?? { x: 12, y: 12 };
+  return last ?? { x: 12, y: 12, h: 12 };
 }
 
 const YELLOW = [1, 0.84, 0.1];
@@ -163,6 +170,162 @@ export async function annotatedCopy(b: File, rows: PageDiff[], t: Say): Promise<
   }
   const out = await doc.save();
   return { name: `${baseName(b.name)}-changes.pdf`, blob: new Blob([out as BlobPart], { type: "application/pdf" }) };
+}
+
+// ── Only the changed pages
+
+// The on-screen colours (CompareView): behind added and removed words, and the legend's.
+const hex = (h: string) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+const ADDED = { back: hex("#dbeafe"), line: hex("#2563eb") };
+const REMOVED = { back: hex("#fee2e2"), line: hex("#dc2626") };
+type Ink = typeof ADDED;
+
+// The character ranges one side of a page's diff changed, counted as `marks`
+// counts them: on the original, the words removed; on the revised page, those added.
+export function spans(changes: Change[], side: "a" | "b"): [number, number][] {
+  const out: [number, number][] = [];
+  let at = 0;
+  for (const c of changes) {
+    if (side === "a" ? c.added : c.removed) continue;
+    if ((side === "a" ? c.removed : c.added) && c.value.trim()) {
+      const lead = c.value.length - c.value.trimStart().length;
+      const trail = c.value.length - c.value.trimEnd().length;
+      out.push([at + lead, at + c.value.length - trail]);
+    }
+    at += c.value.length;
+  }
+  return out;
+}
+
+// Where a point of the page as pdf.js shows it (top left origin, scale 1) lands on the output page.
+type ToOut = (x: number, y: number) => number[];
+
+// A box of the shown page as a rectangle on the output page (any quarter turn
+// of the page keeps it axis-aligned).
+function rectOf(b: Box, to: ToOut) {
+  const [p, q] = [to(b.x, b.y), to(b.x + b.w, b.y + b.h)];
+  return { x: Math.min(p[0], q[0]), y: Math.min(p[1], q[1]), width: Math.abs(q[0] - p[0]), height: Math.abs(q[1] - p[1]) };
+}
+
+// Colour behind each box, multiplied in so the text shows through as on
+// screen, with a line in the stronger colour along its foot.
+function paint(page: PDFPage, list: Box[], to: ToOut, ink: Ink) {
+  for (const b of list) {
+    page.drawRectangle({ ...rectOf(b, to), color: ink.back, blendMode: BlendMode.Multiply });
+    const foot = Math.max(0.6, b.h * 0.07);
+    page.drawRectangle({ ...rectOf({ x: b.x, y: b.y + b.h - foot, w: b.w, h: foot }, to), color: ink.line });
+  }
+}
+
+// A page only one file has: a frame round it in that side's colour.
+function frame(page: PDFPage, vp: PageViewport, to: ToOut, ink: Ink) {
+  const r = rectOf({ x: 0, y: 0, w: vp.width, h: vp.height }, to);
+  page.drawRectangle({ x: r.x + 1.5, y: r.y + 1.5, width: r.width - 3, height: r.height - 3, borderColor: ink.line, borderWidth: 3 });
+}
+
+// A changed page's words: removed ones on the original, added ones on the
+// revised page. `caret`: on a revised page shown alone, a red bar where words
+// were taken out (or replaced), since the original isn't beside it.
+function markChanges(page: PDFPage, pt: PageText, changes: Change[], side: "a" | "b", to: ToOut, caret: boolean) {
+  for (const [from, end] of spans(changes, side)) paint(page, boxes(pt, from, end), to, side === "a" ? REMOVED : ADDED);
+  if (!caret) return;
+  for (const m of marks(changes)) {
+    if (m.kind === "added") continue;
+    const p = pointAt(pt, m.from);
+    page.drawRectangle({ ...rectOf({ x: p.x - 0.75, y: p.y, w: 1.5, h: p.h }, to), color: REMOVED.line });
+  }
+}
+
+// A line of text in the page's language, in a font that has its letters (nothing if none does).
+async function label(doc: PDFDocument, page: PDFPage, text: string, x: number, y: number, size: number, color: RGB) {
+  const { layoutText } = await import("./fonts");
+  const laid = await layoutText(doc, text, size).catch(() => null);
+  for (const r of laid?.runs ?? []) page.drawText(r.text, { x: x + r.x, y, size, font: r.font, color });
+}
+
+// The page as pdf.js shows it, and its text as textDiff read it.
+async function shown(view: PDFDocumentProxy, index: number) {
+  const page = await view.getPage(index + 1);
+  const vp = page.getViewport({ scale: 1 });
+  const pt = await pageText(page);
+  page.cleanup();
+  return { vp, pt };
+}
+
+// The pages that differ, in the order of the comparison. Alone, a page is the
+// revised one (or the original's, for a page the revision dropped) at its own
+// size, text and all. Side by side, each row is one wide page: the original
+// on the left, the revised page on the right, a caption over each.
+export async function changedPages(a: File, b: File, rows: PageDiff[], t: Say, sideBySide = false): Promise<Output> {
+  const { openForEdit } = await import("./open");
+  const { place, shownPages } = await import("./impose");
+  const [ba, bb] = [new Uint8Array(await a.arrayBuffer()), new Uint8Array(await b.arrayBuffer())];
+  const [oa, ob] = [await openForEdit(ba, a.name), await openForEdit(bb, b.name)];
+  // A page pdf.js and pdf-lib don't both have is left out.
+  const has = (i: number | null, side: "a" | "b"): i is number => i !== null && i < (side === "a" ? oa : ob).doc.getPageCount();
+  const changed = rows.filter((d) => d.status !== "same" && (has(d.a, "a") || has(d.b, "b")));
+  // pdf.js reads the files as textDiff did, so the text matches the rows character for character.
+  const va = await openPdf(ba);
+  const out = await PDFDocument.create();
+  try {
+    const vb = await openPdf(bb);
+    try {
+      if (!sideBySide) {
+        const fromA = changed.flatMap((d) => (!has(d.b, "b") && has(d.a, "a") ? [d.a] : []));
+        const fromB = changed.flatMap((d) => (has(d.b, "b") ? [d.b] : []));
+        const [ca, cb] = [await out.copyPages(oa.doc, fromA), await out.copyPages(ob.doc, fromB)];
+        for (const d of changed) {
+          const revised = has(d.b, "b");
+          const index = revised ? d.b! : d.a!;
+          const page = out.addPage(revised ? cb[fromB.indexOf(index)] : ca[fromA.indexOf(index)]);
+          const { vp, pt } = await shown(revised ? vb : va, index);
+          // The copy keeps the page's own coordinates, which the viewport maps to.
+          const to: ToOut = (x, y) => vp.convertToPdfPoint(x, y) as number[];
+          if (d.status === "changed" && revised) markChanges(page, pt, d.changes, "b", to, true);
+          else frame(page, vp, to, revised ? ADDED : REMOVED);
+        }
+      } else {
+        const needA = changed.flatMap((d) => (has(d.a, "a") ? [d.a] : []));
+        const needB = changed.flatMap((d) => (has(d.b, "b") ? [d.b] : []));
+        const [sa, sb] = [await shownPages(oa.doc, out, needA), await shownPages(ob.doc, out, needB)];
+        const M = 24, GAP = 24, HEAD = 20, SIZE = 9, GREY = rgb(0.42, 0.42, 0.4);
+        for (const d of changed) {
+          const pa = has(d.a, "a") ? sa[needA.indexOf(d.a)] : undefined;
+          const pb = has(d.b, "b") ? sb[needB.indexOf(d.b)] : undefined;
+          // A missing side keeps the other's size, as an empty outline.
+          const [wa, ha] = [(pa ?? pb)!.w, (pa ?? pb)!.h];
+          const [wb, hb] = [(pb ?? pa)!.w, (pb ?? pa)!.h];
+          const [w0, h0] = [2 * M + GAP + wa + wb, 2 * M + HEAD + Math.max(ha, hb)];
+          // PDF viewers take pages up to 14,400 pt a side.
+          const k = Math.min(1, 14400 / w0, 14400 / h0);
+          const sheet = out.addPage([w0 * k, h0 * k]);
+          const top = (h0 - M - HEAD) * k;
+          const cells = [
+            { side: "a" as const, form: pa, index: d.a, view: va, x: M * k, w: wa * k, h: ha * k, name: t("cmp.original"), ink: REMOVED },
+            { side: "b" as const, form: pb, index: d.b, view: vb, x: (M + wa + GAP) * k, w: wb * k, h: hb * k, name: t("cmp.revised"), ink: ADDED },
+          ];
+          for (const c of cells) {
+            const caption = `${c.name} · ${c.form ? t("ws.page", { n: c.index! + 1 }) : t("cmp.noPage")}`;
+            await label(out, sheet, caption, c.x, top + 7 * k, SIZE * k, GREY);
+            if (!c.form) {
+              sheet.drawRectangle({ x: c.x, y: top - c.h, width: c.w, height: c.h, borderColor: rgb(0.8, 0.8, 0.78), borderWidth: 1, borderDashArray: [4, 4] });
+              continue;
+            }
+            place(sheet, c.form, c.x, top - c.h, c.w, c.h);
+            const { vp, pt } = await shown(c.view, c.index!);
+            const to: ToOut = (x, y) => [c.x + x * (c.w / vp.width), top - y * (c.h / vp.height)];
+            if (d.status === "changed") markChanges(sheet, pt, d.changes, c.side, to, false);
+            else frame(sheet, vp, to, c.ink);
+          }
+        }
+      }
+    } finally {
+      await closePdf(vb);
+    }
+  } finally {
+    await closePdf(va);
+  }
+  return { name: `${baseName(b.name)}-changed-pages.pdf`, blob: pdfBlob(await out.save({ useObjectStreams: true })) };
 }
 
 // The heading CompareView gives a row.

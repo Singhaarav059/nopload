@@ -15,6 +15,7 @@ import { gzipSync } from "node:zlib";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { padWoff } from "./pad-woff.mjs";
+import { paddleSources, tessdataSources, writeOcrSizes } from "./ocr-sizes.mjs";
 
 const require = createRequire(import.meta.url);
 const root = join(process.cwd(), "public", "vendor");
@@ -77,14 +78,7 @@ for (const family of ["dancing-script", "great-vibes", "caveat"])
   }
 // High-accuracy OCR (src/lib/pdf/paddle.ts): ONNX Runtime Web's CPU build and
 // PaddleOCR's PP-OCRv5 mobile models. Fetched only when that mode is used.
-files.push(
-  [require.resolve("onnxruntime-web/ort-wasm-simd-threaded.wasm"), "paddle/ort-wasm-simd-threaded.wasm"],
-  [require.resolve("onnxruntime-web/ort-wasm-simd-threaded.mjs"), "paddle/ort-wasm-simd-threaded.mjs"],
-  [join(pkgDir("pdfmarkdown-ppocrv5-models"), "detection", "PP-OCRv5_mobile_det_infer.ort"), "paddle/det.ort"],
-  [join(pkgDir("pdfmarkdown-ppocrv5-models"), "recognition", "PP-OCRv5_mobile_rec_infer.onnx"), "paddle/rec.onnx"],
-  [join(pkgDir("pdfmarkdown-ppocrv5-models"), "recognition", "ppocrv5_dict.txt"), "paddle/dict.txt"],
-  [join(pkgDir("pdfmarkdown-ppocrv5-models"), "LICENSE"), "paddle/LICENSE"],
-);
+files.push(...paddleSources());
 // HEIC/HEIF photos where the browser can't decode them (src/lib/pdf/images.ts).
 // libheif and the libde265 HEVC decoder it compiles in are LGPL-3.0, so they
 // stay separate files, loaded only for a HEIC and replaceable with any build
@@ -102,18 +96,10 @@ files.push([join(process.cwd(), "scripts", "oxipng-worker.js"), "oxipng/worker.j
 for (const f of ["tesseract-core-lstm.wasm.js", "tesseract-core-simd-lstm.wasm.js", "tesseract-core-relaxedsimd-lstm.wasm.js"]) {
   files.push([join(pkgDir("tesseract.js-core"), f), `tesseract/${f}`]);
 }
-// OCR languages: the gzipped "best_int" LSTM models, the same files the
-// tesseract.js CDN serves by default, one file each (0.3-6 MB), fetched only
-// for the languages a user picks. Every @tesseract.js-data/* dependency is
-// picked up, so adding a language is one npm install plus OCR_LANGS. Some of
-// those packages hold only a legacy-engine model, which the LSTM-only core
-// can't run: they must not be installed.
-const scope = join(dirname(pkgDir("@tesseract.js-data/eng")));
-for (const lang of readdirSync(scope)) {
-  const model = join(scope, lang, "4.0.0_best_int", `${lang}.traineddata.gz`);
-  if (!existsSync(model)) throw new Error(`vendor: @tesseract.js-data/${lang} has no LSTM model; uninstall it`);
-  files.push([model, `tessdata/${lang}.traineddata.gz`]);
-}
+// OCR languages: one gzipped model each, fetched only for the languages a
+// user picks (scripts/ocr-sizes.mjs says which and checks them).
+files.push(...tessdataSources());
+const scope = dirname(pkgDir("@tesseract.js-data/eng"));
 for (const [from, to] of files) {
   mkdirSync(dirname(join(out, to)), { recursive: true });
   copyFileSync(from, join(out, to));
@@ -483,3 +469,5 @@ export const LICENSES = "/vendor/licenses/${licVersion}/";
 `,
 );
 console.log(`vendor: public/vendor/${version}/, public/vendor/licenses/${licVersion}/`);
+// The OCR models' download sizes, for the language picker (src/lib/ocr-sizes.ts, committed).
+writeOcrSizes();
