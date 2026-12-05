@@ -2863,6 +2863,14 @@ const d: { [K in DictKey]?: string } = {
   "ws.printedTurned": "{n|one:# page remise à l'endroit.|other:# pages remises à l'endroit.}",
   "ws.printedUnread": "{n|one:# page n'a pas de numéro et reste après la page précédente.|other:# pages n'ont pas de numéro et restent après la page précédente.}",
   "ws.printedChip": "Numéro imprimé {n}",
+  "opt.cleanMarks": "Retirer les trous de perforation, agrafes et traces de doigts",
+  "ws.scanHold": "Page trouvée. Ne bougez pas : elle est prise automatiquement.",
+  "ws.scanAutoOn": "Capture auto",
+  "ws.scanAutoHint": "Prend la page tout seul dès qu'elle est stable et que ses coins sont détectés.",
+  "ws.scanBook": "Livre",
+  "ws.scanBookHint": "Coupe une double page au pli en deux pages.",
+  "ws.scanOn": "activé",
+  "ws.scanOff": "désactivé",
 };
 
 export default d;

@@ -2863,6 +2863,14 @@ const d: { [K in DictKey]?: string } = {
   "ws.printedTurned": "{n|one:# strona obrócona do pionu.|few:# strony obrócone do pionu.|many:# stron obróconych do pionu.|other:# strony obróconej do pionu.}",
   "ws.printedUnread": "{n|one:# strona nie ma numeru i zostaje po poprzedniej stronie.|few:# strony nie mają numeru i zostają po poprzedniej stronie.|many:# stron nie ma numeru i zostaje po poprzedniej stronie.|other:# strony nie ma numeru i zostaje po poprzedniej stronie.}",
   "ws.printedChip": "Wydrukowany numer {n}",
+  "opt.cleanMarks": "Usuń dziurki po dziurkaczu, zszywki i ślady palców",
+  "ws.scanHold": "Znaleziono stronę. Trzymaj nieruchomo: zostanie zrobione automatycznie.",
+  "ws.scanAutoOn": "Automatyczne zdjęcie",
+  "ws.scanAutoHint": "Robi zdjęcie strony sam, gdy jest nieruchoma i wykryto jej rogi.",
+  "ws.scanBook": "Książka",
+  "ws.scanBookHint": "Dzieli rozkładówkę na dwie strony wzdłuż zgięcia.",
+  "ws.scanOn": "wł.",
+  "ws.scanOff": "wył.",
 };
 
 export default d;

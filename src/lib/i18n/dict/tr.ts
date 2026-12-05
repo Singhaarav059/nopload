@@ -2863,6 +2863,14 @@ const d: { [K in DictKey]?: string } = {
   "ws.printedTurned": "{n|one:# sayfa dikey çevrildi.|other:# sayfa dikey çevrildi.}",
   "ws.printedUnread": "{n|one:# sayfanın numarası yok ve önceki sayfanın arkasında kalıyor.|other:# sayfanın numarası yok ve önceki sayfanın arkasında kalıyor.}",
   "ws.printedChip": "Basılı numara {n}",
+  "opt.cleanMarks": "Delgeç deliklerini, tel zımbaları ve parmak izlerini kaldır",
+  "ws.scanHold": "Sayfa bulundu. Sabit tutun: otomatik çekilir.",
+  "ws.scanAutoOn": "Otomatik çekim",
+  "ws.scanAutoHint": "Sayfa sabit durup köşeleri bulunduğunda kendisi çeker.",
+  "ws.scanBook": "Kitap",
+  "ws.scanBookHint": "Çift sayfayı kıvrım yerinden iki sayfaya böler.",
+  "ws.scanOn": "açık",
+  "ws.scanOff": "kapalı",
 };
 
 export default d;

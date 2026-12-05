@@ -2863,6 +2863,14 @@ const d: { [K in DictKey]?: string } = {
   "ws.printedTurned": "{n|one:Ukurasa # umenyooshwa.|other:Kurasa # zimenyooshwa.}",
   "ws.printedUnread": "{n|one:Ukurasa # hauna nambari na unabaki baada ya ukurasa uliotangulia.|other:Kurasa # hazina nambari na zinabaki baada ya ukurasa uliotangulia.}",
   "ws.printedChip": "Nambari iliyochapishwa {n}",
+  "opt.cleanMarks": "Ondoa matundu ya kitoboa, pini za stapla na alama za vidole",
+  "ws.scanHold": "Ukurasa umepatikana. Shikilia tuli: unanaswa wenyewe.",
+  "ws.scanAutoOn": "Kunasa kiotomatiki",
+  "ws.scanAutoHint": "Hunasa ukurasa wenyewe unapokaa tuli na pembe zake zikipatikana.",
+  "ws.scanBook": "Kitabu",
+  "ws.scanBookHint": "Hukata kurasa mbili zilizo wazi kwenye mkunjo kuwa kurasa mbili.",
+  "ws.scanOn": "imewashwa",
+  "ws.scanOff": "imezimwa",
 };
 
 export default d;

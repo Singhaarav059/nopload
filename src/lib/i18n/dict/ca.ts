@@ -2863,6 +2863,14 @@ const d: { [K in DictKey]?: string } = {
   "ws.printedTurned": "{n|one:# pàgina posada dreta.|other:# pàgines posades dretes.}",
   "ws.printedUnread": "{n|one:# pàgina no té número i es queda darrere de la pàgina anterior.|other:# pàgines no tenen número i es queden darrere de la pàgina anterior.}",
   "ws.printedChip": "Número imprès {n}",
+  "opt.cleanMarks": "Elimina els forats del perforador, les grapes i les empremtes dels dits",
+  "ws.scanHold": "Pàgina trobada. Mantén-la quieta: es captura sola.",
+  "ws.scanAutoOn": "Captura automàtica",
+  "ws.scanAutoHint": "Captura la pàgina sola quan es manté quieta i se'n troben les cantonades.",
+  "ws.scanBook": "Llibre",
+  "ws.scanBookHint": "Talla una doble pàgina pel plec en dues pàgines.",
+  "ws.scanOn": "activat",
+  "ws.scanOff": "desactivat",
 };
 
 export default d;

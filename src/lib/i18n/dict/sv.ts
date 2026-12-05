@@ -2863,6 +2863,14 @@ const d: { [K in DictKey]?: string } = {
   "ws.printedTurned": "{n|one:# sida vriden rätt.|other:# sidor vridna rätt.}",
   "ws.printedUnread": "{n|one:# sida har inget nummer och blir kvar efter sidan före.|other:# sidor har inget nummer och blir kvar efter sidan före.}",
   "ws.printedChip": "Tryckt nummer {n}",
+  "opt.cleanMarks": "Ta bort hålslag, häftklamrar och fingeravtryck",
+  "ws.scanHold": "Sidan hittades. Håll still: den tas automatiskt.",
+  "ws.scanAutoOn": "Automatisk fångst",
+  "ws.scanAutoHint": "Tar sidan själv när den ligger stilla och hörnen hittats.",
+  "ws.scanBook": "Bok",
+  "ws.scanBookHint": "Delar ett uppslag vid falsen i två sidor.",
+  "ws.scanOn": "på",
+  "ws.scanOff": "av",
 };
 
 export default d;

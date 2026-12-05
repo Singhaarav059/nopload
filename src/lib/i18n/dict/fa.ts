@@ -2863,6 +2863,14 @@ const d: { [K in DictKey]?: string } = {
   "ws.printedTurned": "{n|one:# صفحه صاف شد.|other:# صفحه صاف شدند.}",
   "ws.printedUnread": "{n|one:# صفحه شماره ندارد و بعد از صفحه قبلی می‌ماند.|other:# صفحه شماره ندارند و بعد از صفحه قبلی می‌مانند.}",
   "ws.printedChip": "شماره چاپی {n}",
+  "opt.cleanMarks": "حذف سوراخ پانچ، منگنه و اثر انگشت",
+  "ws.scanHold": "صفحه پیدا شد. ثابت نگه دارید: خودکار گرفته می‌شود.",
+  "ws.scanAutoOn": "ثبت خودکار",
+  "ws.scanAutoHint": "وقتی صفحه ثابت بماند و گوشه‌هایش پیدا شود، خودش آن را ثبت می‌کند.",
+  "ws.scanBook": "کتاب",
+  "ws.scanBookHint": "دو صفحهٔ روبه‌رو را از محل تا به دو صفحه تقسیم می‌کند.",
+  "ws.scanOn": "روشن",
+  "ws.scanOff": "خاموش",
 };
 
 export default d;

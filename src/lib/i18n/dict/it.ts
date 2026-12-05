@@ -2863,6 +2863,14 @@ const d: { [K in DictKey]?: string } = {
   "ws.printedTurned": "{n|one:# pagina raddrizzata.|other:# pagine raddrizzate.}",
   "ws.printedUnread": "{n|one:# pagina non ha numero e resta dopo la pagina precedente.|other:# pagine non hanno numero e restano dopo la pagina precedente.}",
   "ws.printedChip": "Numero stampato {n}",
+  "opt.cleanMarks": "Rimuovi fori della perforatrice, graffette e ditate",
+  "ws.scanHold": "Pagina trovata. Tieni fermo: viene acquisita da sola.",
+  "ws.scanAutoOn": "Acquisizione automatica",
+  "ws.scanAutoHint": "Acquisisce la pagina da sola quando è ferma e i suoi angoli sono rilevati.",
+  "ws.scanBook": "Libro",
+  "ws.scanBookHint": "Divide una doppia pagina lungo la piega in due pagine.",
+  "ws.scanOn": "attivo",
+  "ws.scanOff": "disattivato",
 };
 
 export default d;

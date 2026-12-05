@@ -2863,6 +2863,14 @@ const d: { [K in DictKey]?: string } = {
   "ws.printedTurned": "{n|other:# หน้าถูกหมุนให้ตั้งตรงแล้ว}",
   "ws.printedUnread": "{n|other:# หน้าไม่มีเลขและอยู่หลังหน้าก่อนหน้าต่อไป}",
   "ws.printedChip": "เลขที่พิมพ์ {n}",
+  "opt.cleanMarks": "ลบรูเจาะ ลวดเย็บกระดาษ และรอยนิ้วมือ",
+  "ws.scanHold": "พบหน้ากระดาษแล้ว ถือนิ่งไว้ ระบบจะถ่ายให้เอง",
+  "ws.scanAutoOn": "ถ่ายอัตโนมัติ",
+  "ws.scanAutoHint": "ถ่ายหน้ากระดาษเองเมื่อนิ่งและพบมุมครบ",
+  "ws.scanBook": "หนังสือ",
+  "ws.scanBookHint": "ตัดหน้าคู่ตรงรอยพับออกเป็นสองหน้า",
+  "ws.scanOn": "เปิด",
+  "ws.scanOff": "ปิด",
 };
 
 export default d;

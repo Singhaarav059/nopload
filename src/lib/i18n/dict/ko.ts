@@ -2863,6 +2863,14 @@ const d: { [K in DictKey]?: string } = {
   "ws.printedTurned": "{n|other:#페이지를 바로 세웠습니다.}",
   "ws.printedUnread": "{n|other:#페이지는 번호가 없어 앞 페이지 뒤에 그대로 둡니다.}",
   "ws.printedChip": "인쇄된 번호 {n}",
+  "opt.cleanMarks": "펀치 구멍, 스테이플, 손가락 자국 제거",
+  "ws.scanHold": "페이지를 찾았습니다. 가만히 들고 계세요. 자동으로 촬영됩니다.",
+  "ws.scanAutoOn": "자동 촬영",
+  "ws.scanAutoHint": "모서리를 찾고 움직임이 멈추면 알아서 페이지를 촬영합니다.",
+  "ws.scanBook": "책",
+  "ws.scanBookHint": "펼침면을 접힌 부분에서 두 페이지로 나눕니다.",
+  "ws.scanOn": "켜짐",
+  "ws.scanOff": "꺼짐",
 };
 
 export default d;

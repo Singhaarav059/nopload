@@ -2863,6 +2863,14 @@ const d: { [K in DictKey]?: string } = {
   "ws.printedTurned": "{n|other:# trang đã được xoay thẳng.}",
   "ws.printedUnread": "{n|other:# trang không có số và vẫn nằm sau trang trước đó.}",
   "ws.printedChip": "Số in {n}",
+  "opt.cleanMarks": "Xóa lỗ bấm kim, ghim bấm và dấu vân tay",
+  "ws.scanHold": "Đã tìm thấy trang. Giữ yên: trang sẽ tự được chụp.",
+  "ws.scanAutoOn": "Tự động chụp",
+  "ws.scanAutoHint": "Tự chụp trang khi trang đứng yên và đã tìm thấy bốn góc.",
+  "ws.scanBook": "Sách",
+  "ws.scanBookHint": "Cắt trang đôi theo nếp gấp thành hai trang.",
+  "ws.scanOn": "bật",
+  "ws.scanOff": "tắt",
 };
 
 export default d;

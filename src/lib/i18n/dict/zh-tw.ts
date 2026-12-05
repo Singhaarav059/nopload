@@ -2863,6 +2863,14 @@ const d: { [K in DictKey]?: string } = {
   "ws.printedTurned": "{n|other:# 頁已轉正。}",
   "ws.printedUnread": "{n|other:# 頁沒有頁碼，保留在前一頁之後。}",
   "ws.printedChip": "印刷頁碼 {n}",
+  "opt.cleanMarks": "移除打孔洞、釘書針與指印",
+  "ws.scanHold": "已找到頁面。請保持不動，將自動拍攝。",
+  "ws.scanAutoOn": "自動拍攝",
+  "ws.scanAutoHint": "頁面穩定且角點辨識後，自動拍下該頁。",
+  "ws.scanBook": "書本",
+  "ws.scanBookHint": "將雙頁跨頁沿摺線裁成兩頁。",
+  "ws.scanOn": "開",
+  "ws.scanOff": "關",
 };
 
 export default d;

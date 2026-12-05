@@ -2863,6 +2863,14 @@ const d: { [K in DictKey]?: string } = {
   "ws.printedTurned": "{n|one:# pagina rechtgezet.|other:# pagina's rechtgezet.}",
   "ws.printedUnread": "{n|one:# pagina heeft geen nummer en blijft achter de vorige pagina staan.|other:# pagina's hebben geen nummer en blijven achter de vorige pagina staan.}",
   "ws.printedChip": "Gedrukt nummer {n}",
+  "opt.cleanMarks": "Perforatiegaten, nietjes en vingerafdrukken verwijderen",
+  "ws.scanHold": "Pagina gevonden. Houd stil: hij wordt automatisch genomen.",
+  "ws.scanAutoOn": "Automatisch vastleggen",
+  "ws.scanAutoHint": "Legt de pagina zelf vast zodra hij stilligt en de hoeken zijn gevonden.",
+  "ws.scanBook": "Boek",
+  "ws.scanBookHint": "Knipt een dubbele pagina bij de vouw in twee pagina's.",
+  "ws.scanOn": "aan",
+  "ws.scanOff": "uit",
 };
 
 export default d;

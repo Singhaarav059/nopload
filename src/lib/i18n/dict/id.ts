@@ -2863,6 +2863,14 @@ const d: { [K in DictKey]?: string } = {
   "ws.printedTurned": "{n|other:# halaman diputar tegak.}",
   "ws.printedUnread": "{n|other:# halaman tidak bernomor dan tetap berada setelah halaman sebelumnya.}",
   "ws.printedChip": "Nomor cetak {n}",
+  "opt.cleanMarks": "Hapus lubang perforator, staples, dan bekas jempol",
+  "ws.scanHold": "Halaman ditemukan. Tahan diam: diambil otomatis.",
+  "ws.scanAutoOn": "Tangkap otomatis",
+  "ws.scanAutoHint": "Mengambil halaman sendiri begitu diam dan sudutnya terdeteksi.",
+  "ws.scanBook": "Buku",
+  "ws.scanBookHint": "Memotong dua halaman bersebelahan di lipatannya menjadi dua halaman.",
+  "ws.scanOn": "aktif",
+  "ws.scanOff": "nonaktif",
 };
 
 export default d;

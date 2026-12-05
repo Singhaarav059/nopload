@@ -2863,6 +2863,14 @@ const d: { [K in DictKey]?: string } = {
   "ws.printedTurned": "{n|other:# 页已转正。}",
   "ws.printedUnread": "{n|other:# 页没有页码，保留在前一页之后。}",
   "ws.printedChip": "印刷页码 {n}",
+  "opt.cleanMarks": "去除打孔洞、订书钉和指印",
+  "ws.scanHold": "已找到页面。请保持不动，将自动拍摄。",
+  "ws.scanAutoOn": "自动拍摄",
+  "ws.scanAutoHint": "页面稳定且角点识别后，自动拍下该页。",
+  "ws.scanBook": "书本",
+  "ws.scanBookHint": "将双页跨页沿折痕裁成两页。",
+  "ws.scanOn": "开",
+  "ws.scanOff": "关",
 };
 
 export default d;
