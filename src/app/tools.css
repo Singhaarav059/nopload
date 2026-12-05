@@ -496,3 +496,10 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
 .doc-imgh { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; border-radius: 4px; background: var(--brand); border: 2px solid #fff; cursor: nwse-resize; pointer-events: auto; touch-action: none; }
 .doc-imgh:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 @media (max-width: 767px) { .doc-imgh { width: 22px; height: 22px; right: -11px; bottom: -11px; } }
+@media (max-width: 767px) {
+  .ed-head { gap: 6px; }
+  .ed-head .ed-name { flex: 1 1 0; min-width: 3rem; }
+  .ed-head > select { width: 6.5rem !important; flex: 0 1 auto; min-width: 0; }
+  .ed-head > .btn { padding-inline: 10px; }
+  .ed-head > .ed-grow { display: none !important; }
+}
