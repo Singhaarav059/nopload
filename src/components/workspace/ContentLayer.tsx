@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { RotateCw } from "lucide-react";
 import type { ContentObject, EditorItem, FracRect, Paragraph } from "@/lib/pdf/edit";
 import type { ScanLine } from "@/lib/pdf/scanedit";
@@ -91,7 +91,7 @@ const pct = (v: number) => `${v * 100}%`;
 const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 
 export function ContentLayer({
-  content, items, sel, editing, stage, ptToPx, pageHeight, onPick, onSelect, onEdit, update, snapshot,
+  content, items, sel, editing, stage, ptToPx, pageHeight, onPick, onSelect, onEdit, update, snapshot, cropping, cropFrame, onCropFrame,
 }: {
   content: PageContent;
   items: EditorItem[]; // this page's paraEdit and objEdit items
@@ -105,6 +105,10 @@ export function ContentLayer({
   onEdit: (id: string | null) => void;
   update: (id: string, p: Partial<EditorItem>, record: boolean) => void;
   snapshot: () => void;
+  // A picture being cropped: its id, and the part kept (fractions of its box).
+  cropping?: string | null;
+  cropFrame?: FracRect;
+  onCropFrame?: (r: FracRect) => void;
 }) {
   const { t } = useI18n();
   const drag = useRef<null | { id: string; mode: "move" | "rotate" | string; x0: number; y0: number; orig: FracRect; angle0: number; rot0: number; ratio: boolean; slop: number; sx: number; sy: number; moved: boolean }>(null);
@@ -290,6 +294,9 @@ export function ContentLayer({
               }} />
           );
         }
+        if (cropping === it.id && cropFrame && onCropFrame) {
+          return <CropFrame key={it.id} style={style} frame={cropFrame} onChange={onCropFrame} />;
+        }
         // Text resizes across (its width is where it wraps, or a scan line's room); everything else on every side.
         const handles = text ? (["e", "w"] as const) : HANDLES;
         return (
@@ -367,6 +374,66 @@ function fitLines(src: NonNullable<EditorItem["source"]>, it: EditorItem, fs: nu
     out.shift = Math.round((src.asc * ptToPx * scale - baseline) * 10) / 10;
   }
   return out;
+}
+
+// A picture's crop frame, over the picture: outside it dimmed, handles on its
+// sides and corners, and the frame itself dragged to move it.
+function CropFrame({ style, frame, onChange }: { style: React.CSSProperties; frame: FracRect; onChange: (r: FracRect) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<{ mode: string; x0: number; y0: number; from: FracRect } | null>(null);
+  const at = (e: React.PointerEvent) => {
+    const r = box.current!.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+  };
+  const start = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const mode = (e.currentTarget as HTMLElement).dataset.mode ?? "move";
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const p = at(e);
+    setDrag({ mode, x0: p.x, y0: p.y, from: frame });
+  };
+  const move = (e: React.PointerEvent) => {
+    if (!drag) return;
+    e.stopPropagation();
+    const p = at(e);
+    const dx = p.x - drag.x0, dy = p.y - drag.y0, o = drag.from;
+    if (drag.mode === "move") {
+      onChange({ ...o, x: Math.min(1 - o.w, Math.max(0, o.x + dx)), y: Math.min(1 - o.h, Math.max(0, o.y + dy)) });
+      return;
+    }
+    const r = resize(o, drag.mode, dx, dy);
+    // Inside the picture.
+    const x = Math.max(0, r.x), y = Math.max(0, r.y);
+    onChange({ x, y, w: Math.max(0.02, Math.min(1 - x, r.w - (x - r.x))), h: Math.max(0.02, Math.min(1 - y, r.h - (y - r.y))) });
+  };
+  const end = (e: React.PointerEvent) => {
+    if (!drag) return;
+    e.stopPropagation();
+    setDrag(null);
+  };
+  const pct = (v: number) => `${v * 100}%`;
+  return (
+    <div ref={box} data-crop-frame className="absolute z-10" style={{ ...style, touchAction: "none" }} onPointerDown={(e) => e.stopPropagation()}>
+      {/* What's cut: dimmed. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-black/55"
+        style={{ clipPath: `polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${pct(frame.x)} ${pct(frame.y)}, ${pct(frame.x)} ${pct(frame.y + frame.h)}, ${pct(frame.x + frame.w)} ${pct(frame.y + frame.h)}, ${pct(frame.x + frame.w)} ${pct(frame.y)}, ${pct(frame.x)} ${pct(frame.y)})` }} />
+      <div className="absolute cursor-move outline outline-2 outline-white [box-shadow:0_0_0_3px_var(--accent)]"
+        style={{ left: pct(frame.x), top: pct(frame.y), width: pct(frame.w), height: pct(frame.h) }}
+        data-mode="move" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
+        {HANDLES.map((h) => (
+          <span key={h} aria-hidden data-handle data-mode={h} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
+            className="absolute h-3.5 w-3.5 rounded-[3px] border-2 border-white bg-accent shadow"
+            style={{
+              left: h.includes("w") ? -7 : h.includes("e") ? "calc(100% - 7px)" : "calc(50% - 7px)",
+              top: h.includes("n") ? -7 : h.includes("s") ? "calc(100% - 7px)" : "calc(50% - 7px)",
+              cursor: `${h}-resize`, touchAction: "none",
+            }} />
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function resize(o: FracRect, handle: string, dx: number, dy: number): FracRect {

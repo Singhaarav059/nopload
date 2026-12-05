@@ -471,3 +471,8 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
   .pe-phonebar [data-has-selection] { box-shadow: inset 0 0 0 2px var(--accent); }
 }
 @media (prefers-reduced-motion: reduce) { .pe-side { transition: none !important; } }
+/* Select area: marching ants only, so what's inside keeps its own colours. */
+.pe-area { border-radius: 2px; background-color: transparent !important; background-image:
+  linear-gradient(90deg, var(--brand) 50%, transparent 0), linear-gradient(90deg, var(--brand) 50%, transparent 0),
+  linear-gradient(0deg, var(--brand) 50%, transparent 0), linear-gradient(0deg, var(--brand) 50%, transparent 0) !important;
+  animation: lasso-ants 600ms linear infinite !important; }

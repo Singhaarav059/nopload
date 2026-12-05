@@ -7,7 +7,7 @@ import {
   ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Shrink, MoveHorizontal, Signature as SignatureIcon, CalendarDays, Search, ScanEye, Crop as CropIcon,
   TextCursorInput, SquareCheck, Copy, Bold, Stamp, UserRound, Crosshair, CircleDot, SquareChevronDown, List, PenLine,
   LetterText, BringToFront, SendToBack, Loader2, ArrowUpRight, ShieldCheck, Underline as UnderlineIcon, Strikethrough, StickyNote, Link2, Check, X, Brush,
-  SlidersHorizontal,
+  SlidersHorizontal, SquareDashedMousePointer,
 } from "lucide-react";
 import { useI18n } from "../I18n";
 import { SignaturePad, type SignatureImage } from "./SignaturePad";
@@ -16,7 +16,8 @@ import type { Suggestion } from "@/lib/pdf/formsdetect";
 import { CertificateSign, prepareCertificate, type CertChoice } from "./CertificateSign";
 import { thumbUrl, pageSizes, docFor } from "@/lib/pdf/thumbs";
 import type { EditorItem, FieldInfo, FracRect } from "@/lib/pdf/edit";
-import { ContentLayer, itemFor, isFor, type ContentTarget, type PageContent } from "./ContentLayer";
+import { ContentLayer, boxOf, itemFor, isFor, targetsOf, type ContentTarget, type PageContent } from "./ContentLayer";
+import { AreaSelect } from "./AreaSelect";
 import { ContentPanel } from "./ContentPanel";
 import { useProblem } from "./ErrorBox";
 import { contentChanged } from "@/lib/pdf/contentchange";
@@ -34,7 +35,7 @@ import type { ToolId } from "@/lib/tools";
 import { setEditorSource, type EditorSnapshot } from "@/lib/session";
 import { STAMP_MAX_LINES, STAMP_SHAPES, stampLayout, stampLines, stampSize, type StampShape } from "@/lib/pdf/stamplayout";
 
-type EdTool = "select" | "editText" | "text" | "image" | "rect" | "ellipse" | "line" | "path" | "highlight" | "whiteout" | "redact" | "crop" | FieldKind | "place"
+type EdTool = "select" | "editText" | "area" | "text" | "image" | "rect" | "ellipse" | "line" | "path" | "highlight" | "whiteout" | "redact" | "crop" | FieldKind | "place"
   | "erase" | "arrow" | "underline" | "strike" | "note" | "link" | "stamp" | "check" | "cross";
 // Placed with a click at a fixed size (points): a note's icon, a mark, a stamp.
 // The size a line of text takes at `size`, shrunk to fit `maxWidth`, as the PDF draws it.
@@ -335,7 +336,7 @@ export function Editor({
   }, [file, page, width]);
 
   useEffect(() => {
-    if (tool !== "editText" || content?.page === page) return;
+    if ((tool !== "editText" && tool !== "area") || content?.page === page) return;
     let live = true;
     // Once more after a moment if it fails: a part of the engine still
     // downloading, or a moment's shortage of memory, often passes.
@@ -772,6 +773,9 @@ export function Editor({
     if (!lasso) return;
     const { page: pg, box } = lasso;
     setLasso(null);
+    applyArea(what, pg, box);
+  };
+  const applyArea = (what: "highlight" | "whiteout" | "erase", pg: number, box: FracRect) => {
     if (what === "erase") {
       const pw = size?.w ?? 612, ph = size?.h ?? 792;
       const wide = box.w * pw >= box.h * ph;
@@ -1177,6 +1181,59 @@ export function Editor({
     return { n, pages: pages.size };
   };
 
+  // ── Select area: what's wholly inside a box on this page (paragraphs and objects).
+  const inArea = (box: FracRect) => (pageContent ? targetsOf(pageContent).filter((x) => {
+    if ("scan" in x) return false;
+    // Where it is now: moved already, or as the page has it.
+    const it = items.value.find((i) => i.page === page && isFor(i, x));
+    if (it?.removed) return false;
+    const b = it ?? boxOf(x), tol = 0.002;
+    return b.x >= box.x - tol && b.y >= box.y - tol && b.x + b.w <= box.x + box.w + tol && b.y + b.h <= box.y + box.h + tol;
+  }) : []);
+  // Each of them as an editor item: the one already changing it, or a new one.
+  const areaItems = (box: FracRect) => inArea(box).map((x) => items.value.find((i) => i.page === page && isFor(i, x)) ?? itemFor(page, x));
+  const areaMove = useRef<Map<string, { x: number; y: number }> | null>(null);
+
+  // ── A picture's crop: the frame (fractions of its box) while it's chosen.
+  const [cropping, setCropping] = useState<{ id: string; frame: FracRect } | null>(null);
+  if (cropping && cropping.id !== sel) setCropping(null);
+  const crop = (go: "start" | "apply" | "cancel") => {
+    if (!selected) return;
+    if (go === "start") return setCropping({ id: selected.id, frame: { x: 0, y: 0, w: 1, h: 1 } });
+    const f = cropping?.frame;
+    setCropping(null);
+    if (go !== "apply" || !f || (f.x < 1e-3 && f.y < 1e-3 && f.w > 0.999 && f.h > 0.999)) return;
+    // The new cut, of what's shown now (an earlier crop's part): of the source picture, and on the page.
+    const c = selected.crop ?? { x: 0, y: 0, w: 1, h: 1 };
+    patch(selected.id, {
+      crop: { x: c.x + f.x * c.w, y: c.y + f.y * c.h, w: f.w * c.w, h: f.h * c.h },
+      x: selected.x + f.x * selected.w, y: selected.y + f.y * selected.h, w: f.w * selected.w, h: f.h * selected.h,
+    });
+  };
+  const areaDelete = (box: FracRect) => {
+    const list = areaItems(box);
+    const ids = new Set(list.map((i) => i.id));
+    items.set((l) => [...l.map((i) => (ids.has(i.id) ? { ...i, removed: true } : i)), ...list.filter((i) => !l.includes(i)).map((i) => ({ ...i, removed: true }))]);
+    setSel(null);
+  };
+  const areaMoveStart = (box: FracRect) => {
+    const list = areaItems(box).filter((i) => !i.removed);
+    if (!list.length) return false;
+    areaMove.current = new Map(list.map((i) => [i.id, { x: i.x, y: i.y }]));
+    // One step to undo: the items picked up, as they were.
+    items.set((l) => [...l, ...list.filter((i) => !l.includes(i))]);
+    setSel(null);
+    return true;
+  };
+  const areaMoveBy = (dx: number, dy: number) => {
+    const from = areaMove.current;
+    if (!from) return;
+    items.set((l) => l.map((i) => {
+      const o = from.get(i.id);
+      return o ? { ...i, x: o.x + dx, y: o.y + dy } : i;
+    }), false);
+  };
+
   // ── Edit content: picking a paragraph or object starts a change to it
   // (one that changes nothing until something is changed).
   const pickContent = (x: ContentTarget, edit: boolean) => {
@@ -1255,6 +1312,7 @@ export function Editor({
     const base = [{ id: "select" as EdTool, icon: <MousePointer2 size={18} />, label: t("ed.select") }];
     if (toolId === "edit") return [...base,
       { id: "editText", icon: <LetterText size={18} />, label: t("ed.editContent") },
+      { id: "area", icon: <SquareDashedMousePointer size={18} />, label: t("ed.area") },
       { id: "text", icon: <Type size={18} />, label: t("ed.text"), group: true },
       { id: "image", icon: <ImagePlus size={18} />, label: t("ed.image") },
       { id: "stamp", icon: <Stamp size={18} />, label: t("ed.stampText") },
@@ -1333,6 +1391,7 @@ export function Editor({
                   aria-pressed={tool === x.id} title={x.label}
                   onClick={(e) => {
                     setTool(x.id);
+                    if (x.id === "area") { setSel(null); setEditing(null); }
                     showInRow(e.currentTarget);
                     if (x.id === "image") imageInput.current?.click();
                   }}>
@@ -1465,7 +1524,14 @@ export function Editor({
             {tool === "editText" && pageContent && (
               <ContentLayer content={pageContent} items={contentItems} sel={sel} editing={editing} stage={stage} ptToPx={ptToPx} pageHeight={height}
                 onPick={pickContent} onSelect={setSel} onEdit={setEditing}
+                cropping={cropping?.id} cropFrame={cropping?.frame} onCropFrame={(frame) => setCropping((c) => (c ? { ...c, frame } : c))}
                 update={(id, p, record) => patch(id, p, record)} snapshot={() => items.set((l) => [...l])} />
+            )}
+
+            {tool === "area" && (
+              <AreaSelect page={page} img={img} count={(b) => inArea(b).length}
+                onAction={(what, b) => (what === "delete" ? areaDelete(b) : applyArea(what, page, b))}
+                onMoveStart={areaMoveStart} onMove={areaMoveBy} onMoveEnd={() => { areaMove.current = null; }} />
             )}
 
             {/* Items */}
@@ -1775,12 +1841,13 @@ export function Editor({
             scan={scanRead?.page === page ? scanRead.state : "idle"} ocrLang={scanLang} onOcrLang={setScanLang} onReadScan={() => void readScan()} onReplaceAll={replaceAll}
             onPick={(x, edit) => { setTool("editText"); pickContent(x, edit); }}
             update={(p, record = true) => selected && patch(selected.id, p, record)}
+            cropping={Boolean(cropping && selected && cropping.id === selected.id)} onCrop={crop}
             restore={() => {
               if (!selected?.source) return;
               const s = selected.source;
               patch(selected.id, {
                 x: s.x, y: s.y, w: s.w ?? selected.w, h: s.h ?? selected.h, text: s.was, fontSize: s.size ?? selected.fontSize, color: s.color, fill: s.fill,
-                stroke: s.stroke, align: s.align, family: selected.kind === "scanEdit" ? (s.font as EditorItem["family"]) : undefined, rotate: undefined, flipX: undefined, flipY: undefined, removed: undefined, order: undefined, image: undefined,
+                stroke: s.stroke, align: s.align, family: selected.kind === "scanEdit" ? (s.font as EditorItem["family"]) : undefined, rotate: undefined, flipX: undefined, flipY: undefined, removed: undefined, order: undefined, image: undefined, crop: undefined,
               });
             }} />
         )}
@@ -1789,6 +1856,9 @@ export function Editor({
           <p className="rounded-xl bg-surface-2 p-3 text-[13px] text-ink-2">
             {t(tool === "erase" || selected?.kind === "erase" ? "ed.eraseHint" : "ed.whiteoutHint")}
           </p>
+        )}
+        {toolId === "edit" && tool === "area" && (
+          <p data-area-hint className="rounded-xl bg-surface-2 p-3 text-[13px] text-ink-2">{t("ed.areaHint")}</p>
         )}
         {toolId === "edit" && tool === "path" && (
           <p data-scribble-hint className="rounded-xl bg-surface-2 p-3 text-[13px] text-ink-2">{t("ed.scribbleHint")} {t("ed.loopHint")}</p>
@@ -1868,7 +1938,7 @@ export function Editor({
           );
         })()}
 
-        {(toolId === "edit" || toolId === "sign" || toolId === "forms") && selected?.kind !== "image" && !(selected && (isContent(selected) || isFieldKind(selected.kind) || ["note", "link", "stamp", "erase", "whiteout"].includes(selected.kind))) && !["editText", "stamp", "note", "link", "erase", "whiteout"].includes(tool) && (
+        {(toolId === "edit" || toolId === "sign" || toolId === "forms") && selected?.kind !== "image" && !(selected && (isContent(selected) || isFieldKind(selected.kind) || ["note", "link", "stamp", "erase", "whiteout"].includes(selected.kind))) && !["editText", "area", "stamp", "note", "link", "erase", "whiteout"].includes(tool) && (
           <div className="space-y-3">
             <div className="flex flex-wrap gap-1.5">
               {COLORS.map((c) => (

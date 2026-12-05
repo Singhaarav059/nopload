@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, BringToFront, FlipHorizontal2, FlipVertical2, ImageUp, Loader2,
-  RefreshCw, Replace, RotateCcw, RotateCcwSquare, RotateCwSquare, SendToBack, Trash2, Undo2,
+  RefreshCw, Replace, RotateCcw, RotateCcwSquare, RotateCwSquare, SendToBack, Trash2, Undo2, Crop, Check, X,
 } from "lucide-react";
 import type { Align, EditorItem } from "@/lib/pdf/edit";
 import { colorKey } from "@/lib/colors";
@@ -36,7 +36,7 @@ const wrapAngle = (d: number) => ((((d % 360) + 540) % 360) - 180);
 // or object can have changed, and a list of everything on the page (for
 // things hidden under others, or too small to click).
 export function ContentPanel({
-  content, failed, onRetry, item, items, status, pageAspect, scan, ocrLang, onOcrLang, onReadScan, onReplaceAll, onPick, update, restore,
+  content, failed, onRetry, item, items, status, pageAspect, scan, ocrLang, onOcrLang, onReadScan, onReplaceAll, onPick, update, restore, cropping, onCrop,
 }: {
   content: PageContent | "busy" | null;
   // The page couldn't be read: why, and whether a part of the app didn't
@@ -58,6 +58,9 @@ export function ContentPanel({
   onPick: (t: ContentTarget, edit: boolean) => void;
   update: (p: Partial<EditorItem>, record?: boolean) => void;
   restore: () => void;
+  // A picture's crop: start it, and whether it's under way (then apply or leave it).
+  cropping?: boolean;
+  onCrop?: (go: "start" | "apply" | "cancel") => void;
 }) {
   const { t } = useI18n();
   const picture = useRef<HTMLInputElement>(null);
@@ -189,7 +192,23 @@ export function ContentPanel({
           </p>
           {src.kind === "image" && (
             <>
-              <button className="btn btn-quiet btn-sm" onClick={() => picture.current?.click()}><ImageUp size={15} /> {t("ed.replaceImage")}</button>
+              <div className="flex flex-wrap gap-2">
+                <button className="btn btn-quiet btn-sm" onClick={() => picture.current?.click()}><ImageUp size={15} /> {t("ed.replaceImage")}</button>
+                {/* Along the page's own axes only: a turned or flipped picture is cropped before it's turned. */}
+                {onCrop && !cropping && (
+                  <button className="btn btn-quiet btn-sm" data-crop-start disabled={Boolean(item.rotate || item.flipX || item.flipY || Math.abs(src.angle ?? 0) > 0.5 || item.removed)}
+                    onClick={() => onCrop("start")}><Crop size={15} /> {t("ed.crop")}</button>
+                )}
+              </div>
+              {cropping && onCrop && (
+                <div className="space-y-2 rounded-xl bg-surface-2 p-3" data-cropping>
+                  <p className="text-[13px] text-ink-2">{t("ed.cropImageHint")}</p>
+                  <div className="flex gap-2">
+                    <button className="btn btn-primary btn-sm" onClick={() => onCrop("apply")}><Check size={15} /> {t("ed.cropApply")}</button>
+                    <button className="btn btn-quiet btn-sm" onClick={() => onCrop("cancel")}><X size={15} /> {t("ws.cancel")}</button>
+                  </div>
+                </div>
+              )}
               <input ref={picture} type="file" accept="image/*" hidden aria-label={t("ed.replaceImage")} onChange={async (e) => {
                 const f = e.target.files?.[0];
                 e.target.value = "";
@@ -204,7 +223,8 @@ export function ContentPanel({
                 const boxRatio = (h * pageAspect) / w; // the box's height ÷ width on the page
                 if (ratio > boxRatio) { const nw = (h * pageAspect) / ratio; x += (w - nw) / 2; w = nw; }
                 else { const nh = (w * ratio) / pageAspect; y += (h - nh) / 2; h = nh; }
-                update({ image: url, x, y, w, h });
+                // A crop was of the old picture.
+                update({ image: url, x, y, w, h, crop: undefined });
               }} />
             </>
           )}
