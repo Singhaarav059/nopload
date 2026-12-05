@@ -6,7 +6,7 @@
 // cells. Opens and saves Excel (.xlsx) and CSV, saves PDF and charts; the workbook is
 // kept in this browser.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowDownAZ, ArrowUpZA, Bold, ChartColumn, Columns3, Download, FilePlus2, FileUp, Grid2x2, Italic, Minus, PaintBucket, Palette, Plus,
   Redo2, Rows3, Search, Snowflake, Strikethrough, TableCellsMerge, Trash2, Underline, Undo2, WrapText,
@@ -101,7 +101,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   const [chartKind, setChartKind] = useState("bar");
   const [rename, setRename] = useState<number | null>(null);
   const [save, setSave] = useState("xlsx");
-  const [kept, setKept] = useState(false);
+  const [kept, setKept] = useState<"" | "yes" | "full">("");
   const [out, setOut] = useState<Out | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const [hist] = useState(() => new History());
   const grid = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), bar = useRef<HTMLInputElement>(null);
@@ -109,6 +109,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   const drag = useRef<null | { kind: "sel" | "fill" | "col" | "row" | "point"; start: number; size: number; i: number; ref?: { from: number; c: number; r: number } }>(null);
   const clip = useRef<{ text: string; c: number; r: number; cells: (Cell | undefined)[][] } | null>(null);
   const [fillTo, setFillTo] = useState<Sel | null>(null);
+  const fillRef = useRef<typeof fillTo>(null);
   const opening = useRef(0);
   // The sheet whose cell is being typed in (a formula can point at cells on other sheets).
   const [editSi, setEditSi] = useState(0);
@@ -125,14 +126,16 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   // ---------- changing the workbook ----------
   const persist = (bk: Book, nm: string) => {
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ book: bk, name: nm })); setKept(true); } catch { setKept(false); } }, 500);
+    timer.current = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ book: bk, name: nm })); setKept("yes"); } catch { setKept("full"); } }, 500);
   };
   // Every change is one undo step and goes into this browser.
   const commit = (next: Book) => { setBookRaw(next); hist.push(next); persist(next, name); setOut(null); };
-  const withSheet = (f: (cells: Record<string, Cell>, sh: Sheet) => Partial<Sheet> | void) => {
+  const withSheet = (f: (cells: Record<string, Cell>, sh: Sheet) => Partial<Sheet> | void): Book => {
     const sh = book.sheets[si], cells = { ...sh.cells };
     const extra = f(cells, sh) ?? {};
-    commit({ sheets: book.sheets.map((s, i) => (i === si ? { ...sh, cells, ...extra } : s)) });
+    const next = { sheets: book.sheets.map((s, i) => (i === si ? { ...sh, cells, ...extra } : s)) };
+    commit(next);
+    return next;
   };
   const start = (bk: Book, nm: string) => { setBookRaw(bk); hist.reset(bk); setSi(0); setName(nm); setSel({ c: 0, r: 0, c2: 0, r2: 0 }); setEdit(null); setOut(null); setErr(""); persist(bk, nm); };
   const undo = (by: -1 | 1) => { const bk = hist.step(by); if (bk) { setBookRaw(bk); persist(bk, name); if (si >= bk.sheets.length) setSi(bk.sheets.length - 1); } };
@@ -175,17 +178,31 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   // Keys go to one input that's always there, sitting on the chosen cell: typed letters
   // land in it directly (no keystroke lost before it's ready; IME and phone keyboards work).
   const focusKeys = () => input.current?.focus({ preventScroll: true });
-  const begin = (text: string, typed: boolean) => { setEditSi(si); setEdit({ c: sel.c, r: sel.r, text, typed }); focusKeys(); requestAnimationFrame(() => { const i = input.current; if (i) i.setSelectionRange(i.value.length, i.value.length); }); };
-  const finish = (move?: [number, number]) => {
+  // The caret goes after what was put in before the next key lands (a frame later, keys typed
+  // quickly went in before the address: =B22* for =B2*2).
+  const caretTo = useRef<{ at: number; focus: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const to = caretTo.current;
+    if (!to) return;
+    caretTo.current = null;
+    const i = to.focus ? input.current ?? bar.current : input.current;
+    if (to.focus) i?.focus();
+    i?.setSelectionRange(to.at, to.at);
+  }, [edit]);
+  const begin = (text: string, typed: boolean) => { setEditSi(si); setEdit({ c: sel.c, r: sel.r, text, typed }); focusKeys(); caretTo.current = { at: text.length, focus: false }; };
+  // The workbook with the edit in it, for a caller that needs it before the next render (Save).
+  const finish = (move?: [number, number]): Book => {
+    let next = book;
     if (edit) {
       let t = edit.text;
       // Unclosed brackets are closed, as Excel offers to.
       if (t.startsWith("=")) { const open = (t.match(/\(/g) ?? []).length - (t.match(/\)/g) ?? []).length; if (open > 0) t += ")".repeat(open); t = t.replace(/^=\s*/, "="); }
-      if (t !== raw(edit.c, edit.r)) setCell(edit.c, edit.r, t);
+      if (t !== raw(edit.c, edit.r)) next = setCell(edit.c, edit.r, t);
       setEdit(null);
     }
     if (move) go(sel.c + move[0], sel.r + move[1]);
     focusKeys();
+    return next;
   };
   const go = (c: number, r: number, extend = false) => {
     c = Math.max(0, Math.min(16383, c)); r = Math.max(0, r);
@@ -208,9 +225,15 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   };
   const extendFrom = () => ({ c: sel.c2, r: sel.r2 });
 
+  // Tab moves to the next cell, as in Excel; Escape, then Tab, leaves the grid (Tab alone never
+  // could: there are 16,384 columns to the right).
+  const leaving = useRef(false);
   const onGridKey = (e: React.KeyboardEvent) => {
     if (edit) return;
     const mod = e.metaKey || e.ctrlKey, k = e.key;
+    const leave = leaving.current;
+    if (k !== "Shift") leaving.current = false;
+    if (k === "Tab" && leave) return;
     const arrows: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
     if (arrows[k]) {
       e.preventDefault();
@@ -240,7 +263,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
     if (k === "PageDown" || k === "PageUp") { e.preventDefault(); const n = Math.max(1, Math.floor(view.h / H) - 1); go(sel.c, sel.r + (k === "PageDown" ? n : -n)); return; }
     if (k === "Delete" || k === "Backspace") { e.preventDefault(); clear(); return; }
     if (k === "F2") { e.preventDefault(); begin(raw(sel.c, sel.r), false); return; }
-    if (k === "Escape") { setSel({ c: sel.c, r: sel.r, c2: sel.c, r2: sel.r }); return; }
+    if (k === "Escape") { setSel({ c: sel.c, r: sel.r, c2: sel.c, r2: sel.r }); leaving.current = true; return; }
     // Letters fall through to the input; its change starts the typing.
   };
 
@@ -250,8 +273,9 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
     if (!edit) return;
     const t = edit.text.slice(0, from) + ref + edit.text.slice(to);
     setEdit({ ...edit, text: t, typed: false });
-    requestAnimationFrame(() => { const i = input.current ?? bar.current; i?.focus(); i?.setSelectionRange(from + ref.length, from + ref.length); });
+    caretTo.current = { at: from + ref.length, focus: true };
   };
+
   const onEditKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!edit) return;
     const i = e.currentTarget;
@@ -319,8 +343,10 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
     else if (d.kind === "fill") {
       // Down or across, whichever the pointer has gone further.
       const down = Math.max(0, p.r - b.r2) - Math.max(0, b.r1 - p.r), across = Math.max(0, p.c - b.c2) - Math.max(0, b.c1 - p.c);
-      if (Math.abs(down) >= Math.abs(across)) setFillTo(down > 0 ? { c: b.c1, r: b.r1, c2: b.c2, r2: p.r } : down < 0 ? { c: b.c1, r: p.r, c2: b.c2, r2: b.r2 } : null);
-      else setFillTo(across > 0 ? { c: b.c1, r: b.r1, c2: p.c, r2: b.r2 } : { c: p.c, r: b.r1, c2: b.c2, r2: b.r2 });
+      const to = Math.abs(down) >= Math.abs(across)
+        ? (down > 0 ? { c: b.c1, r: b.r1, c2: b.c2, r2: p.r } : down < 0 ? { c: b.c1, r: p.r, c2: b.c2, r2: b.r2 } : null)
+        : (across > 0 ? { c: b.c1, r: b.r1, c2: p.c, r2: b.r2 } : { c: p.c, r: b.r1, c2: b.c2, r2: b.r2 });
+      fillRef.current = to; setFillTo(to);
     } else if (d.kind === "point" && d.ref && edit) {
       const a = sheetPrefix() + addr(d.ref.c, d.ref.r), z = addr(p.c, p.r), now = a + (p.c !== d.ref.c || p.r !== d.ref.r ? `:${z}` : "");
       const cur = edit.text.slice(d.ref.from).match(/^[^,)+\-*/^&<>=;]*/)?.[0] ?? "";
@@ -332,7 +358,8 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
     drag.current = null;
     if (!d) return;
     if (d.kind === "col" || d.kind === "row") { hist.push(book); persist(book, name); }
-    if (d.kind === "fill" && fillTo) { fill(box(fillTo), null); setFillTo(null); }
+    // From the ref: a button let go right after the last move comes before that move's render.
+    if (d.kind === "fill") { const to = fillRef.current; fillRef.current = null; setFillTo(null); if (to) fill(box(to), null); }
   };
   const sheetPrefix = () => (edit && si !== editSi ? q(book.sheets[si].name) + "!" : "");
   const q = (s: string) => (/^[A-Za-z_][\w.]*$/.test(s) ? s : `'${s.replace(/'/g, "''")}'`);
@@ -511,22 +538,23 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
     catch (e) { if (ticket === opening.current) setErr((e as Error).message || "Couldn't open that file."); }
   }
   async function saveAs() {
-    if (edit) finish();
+    // What is being typed (in the cell or the formula bar) goes in first: saved as it shows.
+    const bk = edit ? finish() : book;
     setBusy(true); setErr(""); setOut(null);
     try {
       const io = await import("@/lib/kit/lib/sheetio"), file = name.trim() || "Workbook";
-      if (save === "xlsx") setOut({ files: [{ name: `${file}.xlsx`, blob: await io.writeBook(book), detail: `${book.sheets.length} sheet${book.sheets.length === 1 ? "" : "s"}` }] });
+      if (save === "xlsx") setOut({ files: [{ name: `${file}.xlsx`, blob: await io.writeBook(bk), detail: `${bk.sheets.length} sheet${bk.sheets.length === 1 ? "" : "s"}` }] });
       else if (save === "pdf") {
         const { officePdf } = await import("@/lib/office/topdf");
-        const x = await io.writeBook(book, { shown: true });
+        const x = await io.writeBook(bk, { shown: true });
         const pdf = await officePdf(new Uint8Array(await x.arrayBuffer()), "xlsx", { orientation: "auto" }, file);
         setOut({ pdf: new Blob([pdf as BlobPart], { type: "application/pdf" }), name: `${file}.pdf` });
       } else if (save === "csv" || save === "tsv") {
         const { toCsv } = await import("@/lib/kit/lib/csv");
-        setOut({ text: toCsv(io.shownRows(book, si), save === "tsv" ? "\t" : ","), name: `${file}${book.sheets.length > 1 ? ` - ${sheet.name}` : ""}.${save}` });
+        setOut({ text: toCsv(io.csvSafe(io.shownRows(bk, si)), save === "tsv" ? "\t" : ","), name: `${file}${bk.sheets.length > 1 ? ` - ${sheet.name}` : ""}.${save}` });
       } else {
         const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-        const rows = io.shownRows(book, si);
+        const rows = io.shownRows(bk, si);
         setOut({ html: `<!doctype html><html><head><meta charset="utf-8"><title>${esc(file)}</title><style>body{font:14px system-ui,sans-serif;margin:24px}table{border-collapse:collapse}td{border:1px solid #ccc;padding:4px 8px}</style></head><body><table>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table></body></html>`, name: `${file}.html` });
       }
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
@@ -607,7 +635,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
       <style>{fontFaces(fontBase())}</style>
       <div className="flex flex-wrap items-center gap-2">
         <input aria-label="Workbook name" className="field h-9 w-56 font-semibold" value={name} onChange={(e) => { setName(e.target.value); persist(book, e.target.value); }} />
-        <span className="text-[12px] text-muted" aria-live="polite">{kept ? "Kept in this browser" : ""}</span>
+        <span className="text-[12px] text-muted" aria-live="polite">{kept === "yes" ? "Kept in this browser" : kept === "full" ? "Too big to keep in this browser: save it as a file" : ""}</span>
         <span className="flex-1" />
         <button type="button" className="btn h-9" onClick={() => setPanel(panel === "new" ? "" : "new")}><FilePlus2 size={15} />New</button>
         <label className="btn h-9 cursor-pointer"><FileUp size={15} />Open<input type="file" className="sr-only" accept=".xlsx,.xlsm,.csv,.tsv,.txt" aria-label="Open a workbook" onChange={(e) => { void openFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
@@ -665,6 +693,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
           onChange={(e) => setEdit({ c: edit?.c ?? sel.c, r: edit?.r ?? sel.r, text: e.target.value, typed: false })}
           onKeyDown={onEditKey} />
       </div>
+      <span id="sheet-keys" className="sr-only">Arrow keys and Tab move between cells; type to fill one. To leave the grid, press Escape, then Tab.</span>
       <div ref={grid} role="application" aria-roledescription="spreadsheet" aria-label={`Spreadsheet, ${sheet.name}`} className="sx-grid relative overflow-auto rounded-[12px] border border-line bg-white outline-none"
         onKeyDown={onGridKey} onMouseDown={(e) => { if (!(e.target as HTMLElement).closest("input")) e.preventDefault(); }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
         onDoubleClick={(e) => { const p = cellAt(e); if (p.x >= 0 && p.y >= 0) { setEditSi(si); setEdit({ c: p.c, r: p.r, text: raw(p.c, p.r), typed: false }); focusKeys(); } }}
@@ -695,7 +724,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
             {!edit && b.r2 < nRows && b.c2 < nCols && <span data-fill="1" className="sx-handle" title="Drag to fill" style={{ left: selBox.left + selBox.width - 4, top: selBox.top + selBox.height - 4 }} />}
             {(() => {
               const on = !!edit && editSi === si, c = on ? edit!.c : sel.c, r = on ? edit!.r : Math.min(sel.r, nRows - 1), t = on ? edit!.text : "";
-              return <input ref={input} aria-label={on ? `Edit ${addr(c, r)}` : `${addr(c, r)} ${shown(c, r).text}`.trim()} className={`sx-input ${on ? "" : "idle"}`} value={t} spellCheck={false} autoComplete="off" autoCapitalize="off"
+              return <input ref={input} aria-label={on ? `Edit ${addr(c, r)}` : `${addr(c, r)} ${shown(c, r).text}`.trim()} className={`sx-input ${on ? "" : "idle"}`} aria-describedby="sheet-keys" value={t} spellCheck={false} autoComplete="off" autoCapitalize="off"
                 style={{ left: xs[c], top: ys[r], minWidth: colW(c), height: rowH(r), width: on ? Math.max(colW(c), t.length * 8 + 16) : colW(c) }}
                 onChange={(e) => { if (edit) setEdit({ ...edit, text: e.target.value }); else { setEditSi(si); setEdit({ c: sel.c, r: sel.r, text: e.target.value, typed: true }); } }}
                 onKeyDown={onEditKey} onBlur={(e) => { if (edit && (!e.relatedTarget || !(e.relatedTarget as HTMLElement).closest?.("[aria-label='Formula bar'],.sx-sugg"))) finish(); }} />;

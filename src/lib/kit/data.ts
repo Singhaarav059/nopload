@@ -345,9 +345,12 @@ export const DATA_TOOLS: KitTool[] = [
     const out: { name: string; blob: Blob }[] = [], names: string[] = [];
     let first: Table | null = null;
     const want = String(o.sheet ?? "").trim();
-    wb.eachSheet((ws, id) => {
+    // A number is the sheet's place, as the tabs show it. ExcelJS's sheet id is internal (in a
+    // workbook whose sheets were moved or re-added, id 1 can be a later sheet), and eachSheet
+    // goes in id order; worksheets is in the tabs' order.
+    wb.worksheets.forEach((ws, i) => {
       names.push(ws.name);
-      if (want && ws.name.toLowerCase() !== want.toLowerCase() && String(id) !== want) return;
+      if (want && ws.name.toLowerCase() !== want.toLowerCase() && String(i + 1) !== want) return;
       const rows: string[][] = [];
       ws.eachRow({ includeEmpty: false }, (row) => { rows.push(Array.from((row.values as unknown[]).slice(1), cellText)); /* Array.from: values is sparse where cells are empty */ });
       if (!rows.length && o.skipEmpty) return;
@@ -424,7 +427,12 @@ export function sniff(text: string): string {
   if (/^[[{]/.test(t)) return "json";
   if (t.startsWith("<")) return "xml";
   if (first.includes("\t") && !first.includes(",")) return "tsv";
-  if (/^(---|- |[\w"'-][^,\t]*:(\s|$))/.test(first) && !first.includes(",")) return "yaml";
+  // YAML: skipping # comments, a "key:" line (its value may hold commas: "title: Hello, world"
+  // when the next line is YAML too), a "- " item or "---". A comment or a comma in a value
+  // made it CSV.
+  const lines = t.split(/\r?\n/).filter((l) => l.trim() && !/^\s*#/.test(l)), [a = "", b] = lines;
+  const yamlish = (l: string) => /^(---|\s*- |\s*[\w"'-][^,\t:]*:(\s|$))/.test(l);
+  if (yamlish(a) && (!a.includes(",") || b === undefined || yamlish(b))) return "yaml";
   return "csv";
 }
 // One sub-converter's run with its own defaults under what's asked.

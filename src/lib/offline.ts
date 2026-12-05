@@ -10,6 +10,7 @@ import { pdfjs } from "./pdf/common";
 import { prepareQpdf } from "./pdf/qpdf";
 import { toolById, type ToolId } from "./tools";
 import { VENDOR } from "./vendor";
+import { WARM_FRAME } from "./warmframe";
 
 const ENGINES: Partial<Record<ToolId, string[]>> = {
   compress: ["mozjpeg_enc.wasm", "mozjpeg_dec.wasm", "qpdf.wasm"],
@@ -76,6 +77,7 @@ function inFrame(path: string) {
   return new Promise<void>((resolve) => {
     const frame = document.createElement("iframe");
     frame.src = path;
+    frame.name = WARM_FRAME;
     frame.hidden = true;
     frame.tabIndex = -1;
     frame.setAttribute("aria-hidden", "true");

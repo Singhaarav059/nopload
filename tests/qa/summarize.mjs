@@ -21,6 +21,9 @@ line();
 const suites = [
   ["Site-wide (static build)", "site.json", "tests/qa/site.mjs"],
   ["Site-wide (server build)", "site-server.json", "tests/qa/site.mjs with BASE_URL"],
+  ["Phones: tab bar, sheets, tiles", "phone.json", "tests/qa/phone.mjs"],
+  ["Image, Document, Slides and Spreadsheet Editors", "editors.json", "tests/qa/editors.mjs"],
+  ["Family converters", "converters.json", "tests/qa/converters.mjs"],
   ["Custom kit screens, Drop anything, favourites, search", "kit-custom.json", "tests/qa/kit-custom.mjs"],
   ["Main tools: options, odd inputs, chaining", ["pdf-deep-chromium.json", "pdf-deep-webkit.json", "pdf-deep.json"], "tests/qa/pdf-deep.mjs"],
   ["Repository suites (node)", "existing-node.json", "tests/qa/existing.mjs"],

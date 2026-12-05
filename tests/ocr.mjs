@@ -129,7 +129,8 @@ const reading = (confidence) => async () => ({
     { text: "invoice-4471-total", confidence, bbox: { x0: 210, y0: 90, x1: 380, y1: 120 } },
   ] }] }] }],
 });
-for (const [name, confidence, note] of [["a poor reading is flagged", 5, "ocrDoubtful"], ["a clear reading isn't", 90, undefined]]) {
+// A clear one isn't flagged: it says what was read instead (1 of 1 page, 2 words), for the result.
+for (const [name, confidence, note] of [["a poor reading is flagged", 5, "ocrDoubtful"], ["a clear reading isn't, and says what was read", 90, "ocrRead:1:1:2"]]) {
   await test(`output note: ${name}`, async () => {
     engine.create = async () => ({ recognise: reading(confidence), stop: async () => {} });
     const [out] = await ocr(new File([await scanPdf(upright)], "scan.pdf"), { ocrLang: "eng", dpi: "96" });

@@ -14,9 +14,11 @@ import type { KitTool, Out } from "@/lib/kit/types";
 import { Result } from "../KitWorkspace";
 import { clearHandoff, peekHandoff } from "../handoff";
 import { fontBase, fontFaces } from "@/lib/office/faces";
+import { clean } from "@/lib/kit/lib/docs";
 import {
   blankHtml, FONTS, fontStack, hasMark, LAYOUTS, newSlide, setMark, shapePath, SHAPES, stripStyle, TEMPLATES, themeOf, THEMES, tidy, toggleList, uid,
   type Deck, type El, type Layout, type Shape, type Slide, type Theme,
+  safeDeck, safeEl,
 } from "@/lib/kit/lib/slides";
 
 const KEY = "allkit:slides";
@@ -30,7 +32,8 @@ type Drag =
 
 const blankDeck = (): Deck => TEMPLATES[0][2]();
 function load(): { deck: Deck; name: string } | null {
-  try { const v = JSON.parse(localStorage.getItem(KEY) ?? "null"); return v?.deck?.slides?.length ? v : null; } catch { return null; }
+  // Checked as a file would be: what this browser kept is shown as markup.
+  try { const v = JSON.parse(localStorage.getItem(KEY) ?? "null"), deck = safeDeck(v?.deck, clean); return deck ? { deck, name: typeof v.name === "string" ? v.name : "Presentation" } : null; } catch { return null; }
 }
 class History {
   stack: Deck[] = []; i = -1;
@@ -144,7 +147,9 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
   const commit = (next: Deck) => { setDeckRaw(next); hist.push(next); persist(next, name); setOut(null); };
   const withSlide = (f: (s: Slide) => Slide, d: Deck = deck) => commit({ ...d, slides: d.slides.map((s, i) => (i === cur ? f(s) : s)) });
   const updEls = (f: (e: El) => El, ids = sel, d: Deck = deck) => withSlide((s) => ({ ...s, els: s.els.map((e) => (ids.includes(e.id) ? f(e) : e)) }), d);
-  const undo = (by: -1 | 1) => { finishEdit(); const d = hist.step(by); if (d) { setDeckRaw(d); persist(d, name); setSel([]); setCur((c) => Math.min(c, d.slides.length - 1)); } };
+  // Notes typed since the last step become a step of their own first (undo threw them away).
+  const keepNotes = () => { if (hist.stack[hist.i] !== deck) hist.push(deck); };
+  const undo = (by: -1 | 1) => { keepNotes(); finishEdit(); const d = hist.step(by); if (d) { setDeckRaw(d); persist(d, name); setSel([]); setCur((c) => Math.min(c, d.slides.length - 1)); } };
   const start = (d: Deck, nm: string) => { setDeckRaw(d); hist.reset(d); setName(nm); setCur(0); setSel([]); setEditing(null); persist(d, nm); setOut(null); setErr(""); };
 
   // The text being typed, read from the page (it's only put into the deck when typing ends).
@@ -405,7 +410,13 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
     if ((e.key === "Enter" || e.key === "F2") && one?.kind === "box") { e.preventDefault(); beginEdit(one.id); return; }
     if (e.key === "PageDown") { e.preventDefault(); goSlide(cur + 1); return; }
     if (e.key === "PageUp") { e.preventDefault(); goSlide(cur - 1); return; }
-    if (e.key === "Tab" && slide.els.length) { e.preventDefault(); const i = slide.els.findIndex((x) => x.id === sel[0]); setSel([slide.els[(i + (e.shiftKey ? -1 : 1) + slide.els.length) % slide.els.length].id]); return; }
+    // Tab steps through the slide's shapes; past the last one (or before the first, with Shift)
+    // it goes on to the rest of the page, as Tab should (it went round and round).
+    if (e.key === "Tab" && slide.els.length) {
+      const i = slide.els.findIndex((x) => x.id === sel[0]), j = i < 0 ? (e.shiftKey ? slide.els.length - 1 : 0) : i + (e.shiftKey ? -1 : 1);
+      if (j < 0 || j >= slide.els.length) { setSel([]); return; }
+      e.preventDefault(); setSel([slide.els[j].id]); return;
+    }
     const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     if (arrows[e.key]) {
       e.preventDefault();
@@ -429,7 +440,8 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
     e.preventDefault();
     if (text.startsWith("allkit-slides:")) {
       try {
-        const els = (JSON.parse(text.slice(14)) as El[]).map((x) => ({ ...x, id: uid(), x: x.x + 16, y: x.y + 16 }));
+        // Any page can put this on the clipboard: each element is checked before it's shown.
+        const els = (JSON.parse(text.slice(14)) as unknown[]).map((x) => safeEl(x, clean)).filter((x): x is El => !!x).map((x) => ({ ...x, id: uid(), x: x.x + 16, y: x.y + 16 }));
         withSlide((s) => ({ ...s, els: [...s.els, ...els] })); setSel(els.map((x) => x.id));
       } catch { /* not ours after all */ }
       return;
@@ -456,7 +468,8 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
     const ticket = ++opening.current;
     try {
       const { fromPptx } = await import("@/lib/kit/lib/slides");
-      const d = await fromPptx(new Uint8Array(await f.arrayBuffer()));
+      const d = safeDeck(await fromPptx(new Uint8Array(await f.arrayBuffer())), clean);
+      if (!d) throw new Error("No slides found in that presentation.");
       if (ticket === opening.current) start(d, f.name.replace(/\.[^.]+$/, ""));
     }
     catch (e) { if (ticket === opening.current) setErr((e as Error).message || "Couldn't open that presentation."); }
@@ -505,7 +518,18 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
   });
 
   // ---------- presenting ----------
-  const presentAt = (i: number) => { finishEdit(); setBlack(false); setPresent(i); };
+  // Full screen is asked for in the click itself: Safari refuses it a moment later (from the
+  // effect, after the show is drawn), and older Safari knows only the webkit names.
+  type FsDoc = Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void };
+  type FsEl = HTMLElement & { webkitRequestFullscreen?: () => void };
+  const fsNow = () => document.fullscreenElement ?? (document as FsDoc).webkitFullscreenElement ?? null;
+  const backTo = useRef<HTMLElement | null>(null);
+  const presentAt = (i: number) => {
+    finishEdit(); setBlack(false); setPresent(i);
+    backTo.current = document.activeElement as HTMLElement | null;
+    const root = document.documentElement as FsEl;
+    try { if (root.requestFullscreen) root.requestFullscreen().catch(() => {}); else root.webkitRequestFullscreen?.(); } catch { /* not allowed: the show fills the window */ }
+  };
   useEffect(() => {
     if (present === null) return;
     const el = show.current;
@@ -513,11 +537,17 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
     const fit = () => setScreen({ w: innerWidth, h: innerHeight });
     fit();
     addEventListener("resize", fit);
-    let wasFull = false;
-    const onFs = () => { if (document.fullscreenElement) wasFull = true; else if (wasFull) setPresent(null); };
+    let wasFull = !!fsNow();
+    const onFs = () => { if (fsNow()) wasFull = true; else if (wasFull) setPresent(null); };
     document.addEventListener("fullscreenchange", onFs);
-    el?.requestFullscreen?.().catch(() => {});
-    return () => { removeEventListener("resize", fit); document.removeEventListener("fullscreenchange", onFs); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); };
+    document.addEventListener("webkitfullscreenchange", onFs);
+    const back = backTo.current, slideEl = stage.current;
+    return () => {
+      removeEventListener("resize", fit); document.removeEventListener("fullscreenchange", onFs); document.removeEventListener("webkitfullscreenchange", onFs);
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); else if ((document as FsDoc).webkitFullscreenElement) (document as FsDoc).webkitExitFullscreen?.();
+      // Back to where the show was started from (the Present button, or the slide).
+      if (back?.isConnected) back.focus({ preventScroll: true }); else slideEl?.focus({ preventScroll: true });
+    };
   }, [present === null]); // eslint-disable-line react-hooks/exhaustive-deps
   const step = (by: number) => setPresent((p) => (p === null ? p : Math.max(0, Math.min(deck.slides.length - 1, p + by))));
   const onShowKey = (e: React.KeyboardEvent) => {
@@ -658,7 +688,7 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
           </div>
           <textarea aria-label="Speaker notes" placeholder="Speaker notes" rows={2} className="field min-h-[56px] resize-y text-[14px]" value={slide.notes ?? ""}
             onChange={(e) => { const v = e.target.value; setDeckRaw((d) => { const n = { ...d, slides: d.slides.map((s, i) => (i === cur ? { ...s, notes: v } : s)) }; persist(n, name); return n; }); }}
-            onBlur={() => { if (hist.stack[hist.i] !== deck) { hist.push(deck); } }} />
+            onBlur={keepNotes} />
         </div>
       </div>
 

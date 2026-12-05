@@ -5,7 +5,7 @@
 // and can be clicked and retyped in place; new text gets a Word-style toolbar. Shapes,
 // arrows, pen and highlighter, blur, erase, numbered steps and pictures sit on top.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowUpRight, Bold, BringToFront, ChevronDown, ChevronUp, Circle, ClipboardCopy, Copy, Crop, Download, Droplets, Eraser, Eye, EyeOff,
   FileUp, FlipHorizontal2, FlipVertical2, Hash, Highlighter, ImagePlus, Italic, Lock, Maximize, Minus, MousePointer2, Pencil, Redo2, RotateCcw, RotateCw, ScanText, SendToBack,
@@ -96,7 +96,9 @@ function scaleDoc(d: Doc, w: number, h: number): Doc {
   const fx = w / d.base.width, fy = h / d.base.height, f = Math.sqrt(fx * fy);
   const layers = carry(d.layers, (x, y) => [x * fx, y * fy], 0, null).map((l) => {
     const s = { ...l } as Layer;
-    if (!isLine(s)) { const cx = s.x + s.w / 2, cy = s.y + s.h / 2; s.w *= fx; s.h *= fy; s.x = cx - s.w / 2; s.y = cy - s.h / 2; }
+    // carry() already scaled the boxes of layers that don't turn (blur, erase, step); scaling
+    // them twice shrank a blur off what it hid. Turning layers kept their size there.
+    if (!isLine(s) && turns(s)) { const cx = s.x + s.w / 2, cy = s.y + s.h / 2; s.w *= fx; s.h *= fy; s.x = cx - s.w / 2; s.y = cy - s.h / 2; }
     if (s.kind === "text") { s.size *= f; s.ow *= f; s.ls *= f; return fit(s); }
     if (s.kind === "rect" || s.kind === "ellipse") { s.sw *= f; s.radius *= f; }
     if (s.kind === "arrow" || s.kind === "line" || s.kind === "pen") s.sw *= f;
@@ -242,8 +244,9 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
   const tol = 6 / Math.max(z, 0.01);
 
   const startEdit = (id: string) => { setSel(id); setEditing(id); };
-  // The typing box takes the keys as soon as it shows, with its words selected.
-  useEffect(() => { if (editing) { typing.current?.focus(); typing.current?.select(); } }, [editing]);
+  // The typing box takes the keys as soon as it shows, with its words selected: before it is
+  // painted, so a key pressed the moment it appears isn't lost.
+  useLayoutEffect(() => { if (editing) { typing.current?.focus(); typing.current?.select(); } }, [editing]);
   const stopEdit = () => {
     const id = editing, d = docRef.current;
     setEditing(null);
@@ -267,7 +270,11 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
     const natural = textLines(t).widths[0] ?? 0, want = f.w - 2 * Math.max(1, f.size * 0.08), n = [...f.text].length;
     if (n > 1 && natural > 0) t.ls = Math.max(-f.size * 0.08, Math.min(f.size * 0.15, (want - natural) / (n - 1)));
     t = fit(t);
-    commit({ ...d, layers: [...d.layers, t] });
+    // Added to the picture as it is after the font came: a change made meanwhile stays, and a
+    // turned, cropped or new picture no longer has this line where it was.
+    const now = docRef.current;
+    if (!now || now.base !== d.base) return;
+    commit({ ...now, layers: [...now.layers, t] });
     setFound((list) => list?.filter((x) => x.id !== f.id) ?? null);
     startEdit(t.id);
   };
@@ -439,7 +446,8 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
     return [...rest.slice(0, j), l, ...rest.slice(j)];
   });
 
-  const whole = (f: (d: Doc) => Doc) => { const d = docRef.current; if (d) { commit(f(d)); setFound(null); setCropBox(null); } };
+  // A reading still going would land its lines where the text was before: it stops.
+  const whole = (f: (d: Doc) => Doc) => { const d = docRef.current; if (d) { ocrStop.current?.abort(); commit(f(d)); setFound(null); setCropBox(null); } };
   const applyCrop = () => { const b = cropBox; if (!b || b.w < 2 || b.h < 2) return; whole((d) => { const c = canvas(Math.round(b.w), Math.round(b.h)); ctx(c).drawImage(d.base, -Math.round(b.x), -Math.round(b.y)); return shiftDoc(d, c, -Math.round(b.x), -Math.round(b.y)); }); setTool("select"); };
 
   async function readText() {
@@ -451,6 +459,8 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
     setOcr((o) => ({ ...o, busy: true, msg: "Reading the text in the picture… The first time also fetches the reader." }));
     try {
       const list = await readLines(base, ocr.lang, ac.signal);
+      // Not for this picture any more (turned, cropped, another opened) or a newer reading started.
+      if (ac.signal.aborted || ocrStop.current !== ac || docRef.current?.base !== d.base) { setOcr((o) => ({ ...o, busy: false, msg: "" })); return; }
       setFound(list);
       setTool("select");
       setOcr((o) => ({ ...o, busy: false, msg: list.length ? `Found ${list.length} line${list.length === 1 ? "" : "s"} of text. Click any of them to change it.` : "No text found. Try another language, or a sharper picture." }));
@@ -463,16 +473,21 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
     const d = docRef.current;
     if (!d || !base || !file) return;
     setBusy(true); setErr(""); setNote("");
-    try {
+    const draw = async () => {
       await new Promise((r) => setTimeout(r, 20));
-      let c = render(base, d.layers, 1);
-      if (save.k !== 1) c = resample(c, Math.max(1, Math.round(c.width * save.k)), Math.max(1, Math.round(c.height * save.k)));
+      const c = render(base, d.layers, 1);
+      return save.k !== 1 ? resample(c, Math.max(1, Math.round(c.width * save.k)), Math.max(1, Math.round(c.height * save.k))) : c;
+    };
+    try {
       if (copy) {
-        const blob = await c.convertToBlob({ type: "image/png" });
-        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+        // The clipboard gets the picture to come within the click itself: Safari refuses a
+        // write that starts after an await.
+        const png = draw().then((c) => c.convertToBlob({ type: "image/png" }));
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
         setNote("Copied. Paste it anywhere.");
         return;
       }
+      const c = await draw();
       const f: Fmt = save.fmt === "same" ? (/jpe?g/i.test(file.type) ? "jpeg" : /webp/.test(file.type) ? "webp" : "png") : save.fmt;
       const blob = await encode(c, f, save.q / 100);
       setOut({ image: blob, name: rename(file.name, extOf(f), "-edited"), note: `${c.width} × ${c.height} px` });

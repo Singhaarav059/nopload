@@ -36,6 +36,50 @@ export const uid = () => `e${Date.now().toString(36)}${(seq++).toString(36)}`;
 // Text with nothing to read (an empty paragraph, list item or line break).
 export const blankHtml = (html?: string) => !html || !html.replace(/<[^>]*>/g, "").replace(/&nbsp;|\s/g, "");
 
+// ---------- what comes in from outside ----------
+// A deck from a file, the clipboard (any page can put "allkit-slides:…" there) or this browser's
+// storage is checked before it is shown: numbers are numbers, names come from their lists,
+// colours are hex, pictures are data, and text keeps only document markup (lib/kit/lib/docs.ts).
+const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+const n = (v: unknown, d = 0) => (typeof v === "number" && Number.isFinite(v) ? v : d);
+const pick = <T extends string>(v: unknown, ok: readonly T[]): T | undefined => (ok.includes(v as T) ? (v as T) : undefined);
+export function safeEl(x: unknown, clean: (html: string) => string): El | null {
+  if (!x || typeof x !== "object") return null;
+  const o = x as Record<string, unknown>;
+  const kind = pick(o.kind, ["box", "image"] as const);
+  if (!kind) return null;
+  const e: El = { id: typeof o.id === "string" ? o.id.slice(0, 40) : uid(), kind, x: n(o.x), y: n(o.y), w: Math.max(1, n(o.w, 100)), h: Math.max(1, n(o.h, 40)) };
+  if (o.rot !== undefined) e.rot = n(o.rot);
+  const shape = pick(o.shape, ["rect", "round", "ellipse", "triangle", "arrow", "star", "line"] as const); if (shape) e.shape = shape;
+  for (const k of ["fill", "line", "color"] as const) if (typeof o[k] === "string" && HEX.test(o[k] as string)) e[k] = o[k] as string;
+  if (o.lineW !== undefined) e.lineW = n(o.lineW, 1);
+  if (o.size !== undefined) e.size = Math.min(400, Math.max(1, n(o.size, 20)));
+  if (typeof o.font === "string" && FONTS.includes(o.font)) e.font = o.font;
+  const align = pick(o.align, ["left", "center", "right"] as const); if (align) e.align = align;
+  const valign = pick(o.valign, ["top", "middle", "bottom"] as const); if (valign) e.valign = valign;
+  const ph = pick(o.ph, ["title", "body"] as const); if (ph) e.ph = ph;
+  if (o.list === 1) e.list = 1;
+  if (typeof o.html === "string") e.html = clean(o.html);
+  if (kind === "image") { if (typeof o.src !== "string" || !/^data:image\/(png|jpe?g|gif|webp|bmp|svg\+xml);/i.test(o.src)) return null; e.src = o.src; }
+  return e;
+}
+export function safeDeck(x: unknown, clean: (html: string) => string): Deck | null {
+  if (!x || typeof x !== "object") return null;
+  const o = x as Record<string, unknown>;
+  if (!Array.isArray(o.slides)) return null;
+  const slides: Slide[] = o.slides.filter((s) => s && typeof s === "object").map((s) => {
+    const sl = s as Record<string, unknown>;
+    return {
+      id: typeof sl.id === "string" ? sl.id.slice(0, 40) : uid(),
+      ...(typeof sl.bg === "string" && HEX.test(sl.bg) ? { bg: sl.bg } : {}),
+      ...(typeof sl.notes === "string" ? { notes: sl.notes } : {}),
+      els: (Array.isArray(sl.els) ? sl.els : []).map((e) => safeEl(e, clean)).filter((e): e is El => !!e),
+    };
+  });
+  if (!slides.length) return null;
+  return { w: Math.max(100, n(o.w, 960)), h: Math.max(100, n(o.h, 540)), theme: themeOf(String(o.theme)).id, slides };
+}
+
 // ---------- layouts ----------
 export const LAYOUTS = [["title", "Title"], ["content", "Title and text"], ["two", "Two columns"], ["section", "Section"], ["blank", "Blank"]] as const;
 export type Layout = (typeof LAYOUTS)[number][0];
@@ -189,7 +233,7 @@ export function runsOf(html: string): Run[] {
     const runs: Run[] = [];
     let soft = false;
     const walk = (n: Node, st: Record<string, unknown>) => {
-      if (n.nodeType === 3) { const text = (n.textContent ?? "").replace(/ /g, " "); if (text) { runs.push({ text, options: { ...st, ...(soft ? { softBreakBefore: true } : {}) } }); soft = false; } return; }
+      if (n.nodeType === 3) { const text = xmlSafe(n.textContent ?? "").replace(/ /g, " "); if (text) { runs.push({ text, options: { ...st, ...(soft ? { softBreakBefore: true } : {}) } }); soft = false; } return; }
       if (n.nodeType !== 1) return;
       const el = n as HTMLElement, tag = el.tagName;
       if (tag === "BR") { soft = true; return; }
@@ -231,12 +275,28 @@ export function runsOf(html: string): Run[] {
   return out;
 }
 
+// Characters XML can't hold (control characters pasted from elsewhere, half an emoji): left in,
+// they made a file PowerPoint refused to open.
+const xmlSafe = (t: string) => t.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
+
+// PowerPoint shows PNG, JPEG, GIF and SVG; a WebP, AVIF or BMP picture (pasted or dropped
+// in) is redrawn as PNG, or it came out as a broken picture.
+async function pptxPicture(src: string): Promise<string> {
+  if (!/^data:image\/(webp|avif|bmp|x-ms-bmp)/i.test(src) || typeof createImageBitmap === "undefined") return src;
+  try {
+    const bm = await createImageBitmap(await (await fetch(src)).blob());
+    const c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height;
+    c.getContext("2d")!.drawImage(bm, 0, 0);
+    return c.toDataURL("image/png");
+  } catch { return src; }
+}
+
 export async function toPptx(deck: Deck, title: string): Promise<Blob> {
   const PptxGenJS = (await import("pptxgenjs")).default;
   const pres = new PptxGenJS();
   pres.defineLayout({ name: "ALLKIT", width: deck.w / 96, height: deck.h / 96 });
   pres.layout = "ALLKIT";
-  pres.title = title;
+  pres.title = xmlSafe(title);
   pres.company = "";
   const t = themeOf(deck.theme), IN = (v: number) => +(v / 96).toFixed(3);
   const GEO: Record<Shape, string> = { rect: "rect", round: "roundRect", ellipse: "ellipse", triangle: "triangle", arrow: "rightArrow", star: "star5", line: "line" };
@@ -245,7 +305,7 @@ export async function toPptx(deck: Deck, title: string): Promise<Blob> {
     ps.background = { color: hex(s.bg ?? t.bg) };
     for (const e of s.els) {
       const pos = { x: IN(e.x), y: IN(e.y), w: IN(e.w), h: IN(e.h), ...(e.rot ? { rotate: e.rot } : {}) };
-      if (e.kind === "image") { if (e.src) ps.addImage({ data: e.src.replace(/^data:/, ""), ...pos }); continue; }
+      if (e.kind === "image") { if (e.src) ps.addImage({ data: (await pptxPicture(e.src)).replace(/^data:/, ""), ...pos }); continue; }
       const geo = e.shape ? { shape: GEO[e.shape] as never, ...(e.shape === "round" ? { rectRadius: 0.16 } : {}) } : {};
       const fill = e.fill && e.shape !== "line" ? { fill: { color: hex(e.fill) } } : {};
       const line = e.line || e.shape === "line" ? { line: { color: hex(e.line ?? t.fg), width: (e.lineW ?? 2) * 0.75 } } : {};
@@ -255,7 +315,7 @@ export async function toPptx(deck: Deck, title: string): Promise<Blob> {
       };
       const table = e.html?.includes("<table") ? new DOMParser().parseFromString(e.html, "text/html").querySelector("table") : null;
       if (table) {
-        const rows = Array.from(table.rows).map((tr, ri) => Array.from(tr.cells).map((td) => ({ text: (td.textContent ?? "").trim(), options: ri === 0 ? { bold: true } : {} })));
+        const rows = Array.from(table.rows).map((tr, ri) => Array.from(tr.cells).map((td) => ({ text: xmlSafe(td.textContent ?? "").trim(), options: ri === 0 ? { bold: true } : {} })));
         ps.addTable(rows, { x: pos.x, y: pos.y, w: pos.w, fontFace: text.fontFace, fontSize: text.fontSize, color: text.color, border: { type: "solid", pt: 0.75, color: text.color }, valign: "top" });
         continue;
       }
@@ -263,7 +323,7 @@ export async function toPptx(deck: Deck, title: string): Promise<Blob> {
       if (runs.length) ps.addText(runs as never, { ...pos, ...geo, ...fill, ...line, ...text });
       else if (e.shape) ps.addShape(GEO[e.shape] as never, { ...pos, ...fill, ...line, ...(e.shape === "round" ? { rectRadius: 0.16 } : {}) });
     }
-    if (s.notes?.trim()) ps.addNotes(s.notes);
+    if (s.notes?.trim()) ps.addNotes(xmlSafe(s.notes));
   }
   return (await pres.write({ outputType: "blob" })) as Blob;
 }
@@ -326,7 +386,35 @@ export async function fromPptx(data: Uint8Array): Promise<Deck> {
     deck.slides.push(s);
   }
   if (!deck.slides.length) throw new Error("No slides found in this presentation.");
+  // Speaker notes, slide by slide in the order drawn (they were dropped, so a deck saved here
+  // and opened again lost them).
+  const notes = await pptxNotes(data).catch(() => [] as string[]);
+  if (notes.length === deck.slides.length) notes.forEach((t, i) => { if (t.trim()) deck.slides[i].notes = t; });
   return deck;
+}
+
+async function pptxNotes(data: Uint8Array): Promise<string[]> {
+  const JSZip = (await import("jszip")).default;
+  const zip = await JSZip.loadAsync(data);
+  const read = (p: string) => zip.file(p)?.async("string") ?? Promise.resolve("");
+  const dir = (p: string) => p.split("/").slice(0, -1);
+  const resolve = (base: string, target: string) => { if (target.startsWith("/")) return target.slice(1); const parts = dir(base); for (const seg of target.split("/")) { if (seg === "..") parts.pop(); else if (seg !== ".") parts.push(seg); } return parts.join("/"); };
+  const rels = (p: string) => read(p.replace(/([^/]+)$/, "_rels/$1.rels"));
+  const target = (xml: string, test: (tag: string) => boolean) => { for (const m of xml.matchAll(/<Relationship [^>]*>/g)) if (test(m[0])) return /Target="([^"]+)"/.exec(m[0])?.[1]; };
+  const unxml = (t: string) => t.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => { const c = parseInt(n, x ? 16 : 10); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : ""; }).replace(/&amp;/g, "&");
+  const pres = await read("ppt/presentation.xml"), presRels = await rels("ppt/presentation.xml");
+  const out: string[] = [];
+  for (const m of pres.matchAll(/<p:sldId [^>]*r:id="([^"]+)"/g)) {
+    const t = target(presRels, (tag) => new RegExp(`Id="${m[1]}"`).test(tag));
+    if (!t) continue;
+    const path = resolve("ppt/presentation.xml", t);
+    const nt = target(await rels(path), (tag) => /\/notesSlide"/.test(tag));
+    const xml = nt ? await read(resolve(path, nt)) : "";
+    // The notes are the body placeholder's paragraphs (the others hold the slide picture and its number).
+    const body = [...xml.matchAll(/<p:sp(?: [^>]*)?>[\s\S]*?<\/p:sp>/g)].map((x) => x[0]).find((sp) => /<p:ph [^>]*type="body"/.test(sp)) ?? "";
+    out.push([...body.matchAll(/<a:p(?: [^>]*)?>([\s\S]*?)<\/a:p>|<a:p\/>/g)].map((pm) => unxml([...(pm[1] ?? "").matchAll(/<a:t(?: [^>]*)?>([^<]*)<\/a:t>|<a:br\b/g)].map((r) => r[1] ?? "\n").join(""))).join("\n").trim());
+  }
+  return out;
 }
 
 // ---------- box text helpers ----------

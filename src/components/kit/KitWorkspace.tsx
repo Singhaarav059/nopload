@@ -108,25 +108,39 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   // The settings this tool was last used with on this device (src/lib/settings.ts): put back once
   // the page is up, then every change kept. Reset (all defaults again) forgets them.
   const loaded = useRef(false);
+  // A pair page (json-to-csv, mov-to-mp4) always opens at its own pair: its From and To aren't kept.
+  const keptOpts = useMemo(() => (tool.under && tool.convert ? (tool.opts ?? []).filter((x) => x.key !== tool.convert!.from && x.key !== tool.convert!.to) : tool.opts ?? []), [tool]);
   const loadSaved = useEffectEvent(() => {
     loaded.current = true;
-    const v = savedSettings(`kit:${tool.slug}`, tool.opts ?? []);
+    const v = savedSettings(`kit:${tool.slug}`, keptOpts);
     if (Object.keys(v).length) setO((cur) => ({ ...cur, ...(v as Vals) }));
   });
   useEffect(() => { const id = setTimeout(loadSaved, 0); return () => clearTimeout(id); }, [tool.slug]);
-  useEffect(() => { if (loaded.current) saveSettings(`kit:${tool.slug}`, tool.opts ?? [], o); }, [tool, o]);
+  useEffect(() => { if (loaded.current) saveSettings(`kit:${tool.slug}`, keptOpts, o); }, [tool, keptOpts, o]);
   // A converter: "From" can pick a file format (Excel) where the input is otherwise typed.
   const conv = tool.convert;
   const fromVal = conv?.from ? String(o[conv.from]) : "";
   const fromFile = !!conv?.files?.includes(fromVal);
   const fileInput = tool.input === "file" || tool.input === "files" || fromFile;
   const trayTool = useMemo(() => (conv ? { ...tool, accept: conv.accept?.[fromVal] ?? tool.accept, input: fromFile ? "file" as const : tool.input } : tool), [tool, conv, fromVal, fromFile]);
+  // On a pair page (From set to one format), files only "Any" takes switch From to Any.
+  const fromOpt = conv?.from ? tool.opts?.find((x) => x.key === conv.from) : undefined;
+  const anyOpt = fromOpt?.type === "select" ? fromOpt.choices.map((c) => (typeof c === "string" ? [c, c] : c)).find(([k]) => k === "any") : undefined;
+  const widen = conv?.from && anyOpt && fromVal !== "any" && conv.accept?.any ? { accept: conv.accept.any, label: anyOpt[1], then: () => setO((p) => ({ ...p, [conv.from!]: "any" })) } : undefined;
   // A file dropped on "Drop anything" arrives already loaded.
   const [text, setText] = useState(() => (tool.input === "text" && peekHandoff()?.text) || tool.sample || "");
   const [text2, setText2] = useState(tool.sample2 ?? "");
   const [files, setFiles] = useState<File[]>(() => { const ok = fileInput ? (peekHandoff()?.files ?? []).filter((f) => accepts(tool.accept, f)) : []; return tool.input === "files" ? ok : ok.slice(0, 1); });
   useEffect(() => clearHandoff(), []);
   const [out, setOut] = useState<Out | null>(null);
+  // Swapping From and To turns the result into the input, as translators do: the old input
+  // read the other way round gave a wrong answer (JSON taken for CSV) or an error.
+  const swapped = () => {
+    if (fileInput) return;
+    const textOf = (x: Out): string | null => typeof x === "string" ? x : "text" in x ? x.text : "html" in x ? x.html : "parts" in x ? x.parts.map(textOf).find((v) => v !== null) ?? null : null;
+    const r = out && !busy ? textOf(out) : null;
+    if (r !== null) setText(r);
+  };
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const job = useRef(0);
@@ -268,7 +282,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     <KitWordsProvider value={{ s, lang: locale }}>
     <div data-kit-tool={tool.slug} className={`kw ${panel ? "kw-split" : ""}`}>
       <div className="kw-main">
-        {barOpts.length > 0 && <ConvertBar opts={barOpts} o={o} setO={setO} slug={tool.slug} from={conv!.from} to={conv!.to} />}
+        {barOpts.length > 0 && <ConvertBar opts={barOpts} o={o} setO={setO} slug={tool.slug} from={conv!.from} to={conv!.to} onSwap={swapped} />}
         {tool.input === "text" && !fromFile && (
           <Area label={tool.inputLabel ?? kui(s, "ws.input")} value={text} onChange={setText} onClear={() => setText("")} sample={tool.sample} />
         )}
@@ -278,7 +292,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
             <Area label={tool.input2Label ?? kui(s, "ws.changed")} value={text2} onChange={setText2} onClear={() => setText2("")} sample={tool.sample2} />
           </div>
         )}
-        {fileInput && <Tray tool={trayTool} files={files} setFiles={setFiles} status={status} onRetry={tool.input === "files" ? retry : undefined} />}
+        {fileInput && <Tray tool={trayTool} files={files} setFiles={setFiles} status={status} onRetry={tool.input === "files" ? retry : undefined} widen={widen} />}
         {fileInput && tool.box && files[0] && (!tool.box.when || tool.box.when.is.includes(o[tool.box.when.key])) && <CropBox key={trayId(files[0])} file={files[0]} spec={tool.box} o={o} setO={setO} many={files.length > 1} />}
         {fileInput && tool.wave && files[0] && <WaveSelect key={trayId(files[0])} file={files[0]} spec={tool.wave} o={o} setO={setO} opts={tool.opts ?? []} many={files.length > 1} />}
         {busy && progress > 0 && progress < 1 && <Working name={tool.name} slug={tool.slug} family={tool.family} file={files[0]} />}
@@ -355,7 +369,7 @@ function PasteBtn({ onPaste }: { onPaste: (v: string) => void }) {
 
 // A converter's From → To, first on the page: the two selects, with a swap between them
 // when each side's value is a choice on the other.
-function ConvertBar({ opts, o, setO, slug, from, to }: { opts: Opt[]; o: Vals; setO: React.Dispatch<React.SetStateAction<Vals>>; slug: string; from?: string; to: string }) {
+function ConvertBar({ opts, o, setO, slug, from, to, onSwap }: { opts: Opt[]; o: Vals; setO: React.Dispatch<React.SetStateAction<Vals>>; slug: string; from?: string; to: string; onSwap?: () => void }) {
   const w = useKitWords();
   const f = opts.find((x) => x.key === from), t = opts.find((x) => x.key === to);
   const has = (x: Opt | undefined, v: unknown) => x?.type === "select" && x.choices.some((c) => (Array.isArray(c) ? c[0] : c) === v);
@@ -364,7 +378,7 @@ function ConvertBar({ opts, o, setO, slug, from, to }: { opts: Opt[]; o: Vals; s
     <div className="kw-conv" data-kit-convert>
       {f && <Options opts={[f]} o={o} setO={setO} slug={slug} layout="bar" />}
       {f && (
-        <button type="button" className="kw-swap" onClick={() => setO((p) => ({ ...p, [from!]: p[to], [to]: p[from!] }))} disabled={!canSwap} aria-label={w("ws.swap")} title={w("ws.swap")}>
+        <button type="button" className="kw-swap" onClick={() => { onSwap?.(); setO((p) => ({ ...p, [from!]: p[to], [to]: p[from!] })); }} disabled={!canSwap} aria-label={w("ws.swap")} title={w("ws.swap")}>
           <ArrowLeftRight size={16} aria-hidden />
         </button>
       )}

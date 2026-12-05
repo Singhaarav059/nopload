@@ -31,7 +31,8 @@ await suite(async ({ browser, test }) => {
     const swap = bar.getByRole("button", { name: "Swap" });
     if (!(await swap.isDisabled())) throw new Error("swap enabled with From = auto");
     await input(page).fill("name,age\nAda,36\nAlan,41");
-    const json = await until(page, async () => { const t = await result(page).inputValue().catch(() => ""); return t.includes("Ada") && t; }, "JSON result");
+    // The typed rows' own result (the sample's has Ada too, and can still be showing).
+    const json = await until(page, async () => { const t = await result(page).inputValue().catch(() => ""); try { return JSON.parse(t).length === 2 && t; } catch { return false; } }, "JSON result");
     const rows = JSON.parse(json);
     if (rows.length !== 2 || rows[1].name !== "Alan") throw new Error(`json ${json.slice(0, 80)}`);
     await from.selectOption("csv");
@@ -89,7 +90,8 @@ await suite(async ({ browser, test }) => {
     await sides(bar)[0].selectOption("text");
     await sides(bar)[1].selectOption("binary");
     await input(page).fill("Hi");
-    const bin = await until(page, async () => { const t = (await result(page).inputValue().catch(() => "")).trim(); return /^[01 ]{8,}$/.test(t) && t; }, "binary");
+    // "Hi"'s own bits (the sample, "Hi ✓", can still be showing its longer ones).
+    const bin = await until(page, async () => { const t = (await result(page).inputValue().catch(() => "")).trim(); return t === "01001000 01101001" && t; }, "binary");
     if (bin !== "01001000 01101001") throw new Error(`binary ${bin}`);
     await bar.getByRole("button", { name: "Swap" }).click();
     await input(page).fill(bin);

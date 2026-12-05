@@ -51,9 +51,12 @@ for (const lang of LANGS) {
   for (const slug of tools) {
     const page = html(lang, slug).replace(/<script\b[\s\S]*?<\/script>/g, "").replace(/<noscript\b[\s\S]*?<\/noscript>/g, "");
     await tab.setContent(page, { waitUntil: "domcontentloaded" });
-    // Without the sidebar listing every tool (the redesign's navigation, the same
-    // on each page): it isn't the page's own words, for the count or the overlap.
-    visible[`${lang}/${slug}`] = await tab.evaluate(() => { document.querySelectorAll("aside.tp-side").forEach((a) => a.remove()); return document.body.innerText; });
+    // Without the navigation listing every tool and family (the side rail, the same
+    // on each page) and what's hidden from everyone (the icons' word sprite, drawn
+    // never): neither is the page's own words, for the count or the overlap.
+    // The questions are closed until tapped (their answers are still on the page, as search
+    // engines read accordions): opened here, or innerText leaves the answers out.
+    visible[`${lang}/${slug}`] = await tab.evaluate(() => { document.querySelectorAll("aside.tp-side, aside[data-sidebar], [aria-hidden=true]").forEach((a) => a.remove()); document.querySelectorAll("details").forEach((d) => { d.open = true; }); return document.body.innerText; });
   }
 }
 await browser.close();

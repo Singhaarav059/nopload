@@ -68,9 +68,10 @@ for (const engine of engines()) {
         if (t.input === "file" || t.input === "files") {
           // Playwright's WebKit on Linux decodes through GStreamer, whose Vorbis decoder never
           // answers: a WebM with Vorbis sound never finishes there (Safari has no Vorbis decoder,
-          // so the sound is dropped instead). The MP4 alone in WebKit; WebM is covered in Chromium.
+          // so the sound is dropped instead). WebKit gets the MOV instead; WebM is covered in Chromium.
           const all = defaultFiles(t);
-          const files = engine === "webkit" && all.length > 1 ? all.filter((f) => !/\.webm$/.test(f)) : all;
+          // The MOV takes its place, so a tool that needs two videos (Video Joiner) still gets two.
+          const files = engine === "webkit" && all.length > 1 ? all.map((f) => (/\.webm$/.test(f) ? "clip.mov" : f)) : all;
           if (!files.length) return { ok: "skip", detail: "needs a file another tool makes (covered in kit-custom chain)" };
           // The tray's own picker: not its folder picker, nor a field that opens a value from a file.
           await page.locator(`[data-kit-tool="${t.slug}"] input[type=file]:not([webkitdirectory]):not([data-from-file])`).first().setInputFiles(files.map((f) => join(FX, f)));

@@ -115,7 +115,9 @@ function Row({ file, status, onRemove, onRetry, sortable }: { file: File; status
   );
 }
 
-export function Tray({ tool, files, setFiles, status = {}, onRetry }: { tool: KitTool; files: File[]; setFiles: (f: File[]) => void; status?: Record<string, FileState>; onRetry?: (f: File) => void }) {
+// widen: a converter set to one format (a pair page such as mov-to-mp4) whose "Any" takes the files instead;
+// then() sets From to Any, so a WAV dropped there is converted rather than left out.
+export function Tray({ tool, files, setFiles, status = {}, onRetry, widen }: { tool: KitTool; files: File[]; setFiles: (f: File[]) => void; status?: Record<string, FileState>; onRetry?: (f: File) => void; widen?: { accept: string; label: string; then: () => void } }) {
   const [over, setOver] = useState(false);
   const [note, setNote] = useState("");
   const [sort, setSort] = useState<Sort | "">("");
@@ -132,9 +134,14 @@ export function Tray({ tool, files, setFiles, status = {}, onRetry }: { tool: Ki
         try { all.push(...(await unzip(f))); zips++; } catch { all.push(f); }
       } else all.push(f);
     }
-    const ok = all.filter((f) => accepts(tool.accept, f)), left = all.length - ok.length;
+    let ok = all.filter((f) => accepts(tool.accept, f)), left = all.length - ok.length;
     const parts = [];
     if (zips) parts.push(`Opened ${zips} ZIP${zips > 1 ? "s" : ""}.`);
+    if (left && widen && all.every((f) => accepts(widen.accept, f))) {
+      widen.then();
+      parts.push(`From set to ${widen.label}, to take ${left > 1 ? "these files" : "this file"}.`);
+      ok = all; left = 0;
+    }
     if (left) parts.push(`${left} file${left > 1 ? "s" : ""} left out: this tool doesn't take ${left > 1 ? "them" : "it"}.`);
     setNote(parts.join(" "));
     if (!ok.length) return;

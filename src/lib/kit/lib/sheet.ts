@@ -179,12 +179,15 @@ export class Engine {
   memo = new Map<string, Val>();
   busy = new Set<string>();
   trees = new Map<string, Node | FErr>();
+  depth = 0;
+  warming = false;
+  spilled = false;
   constructor(book: Book) { this.book = book; }
   reset() { this.memo.clear(); }
   sheetIndex(name?: string, from = 0) { if (name === undefined) return from; const i = this.book.sheets.findIndex((s) => s.name.toLowerCase() === name.toLowerCase()); return i; }
   tree(src: string): Node | FErr {
     let t = this.trees.get(src);
-    if (!t) { try { t = parse(src); } catch (e) { t = isErr(e) ? e : E.value; } this.trees.set(src, t); }
+    if (!t) { try { t = parse(src); } catch (e) { if (e instanceof RangeError) throw e; t = isErr(e) ? e : E.value; } this.trees.set(src, t); }
     return t;
   }
   // The value of one cell.
@@ -198,13 +201,37 @@ export class Engine {
     if (!cell.v.startsWith("=") || cell.v.length < 2 || cell.s?.fmt === "text") { const v = cell.s?.fmt === "text" ? cell.v : literal(cell.v).val; this.memo.set(key, v); return v; }
     if (this.busy.has(key)) return E.circ;
     this.busy.add(key);
-    let v: Val;
-    const t = this.tree(cell.v.slice(1));
-    try { v = isErr(t) ? t : this.scalar(this.ev(t, si, { c, r }), { c, r }); } catch (e) { v = isErr(e) ? e : E.value; }
-    this.busy.delete(key);
+    this.depth++;
+    let v: Val = null;
+    let deep = false;
+    try { const t = this.tree(cell.v.slice(1)); v = isErr(t) ? t : this.scalar(this.ev(t, si, { c, r }), { c, r }); }
+    catch (e) { if (e instanceof RangeError) deep = true; else v = isErr(e) ? e : E.value; }
+    finally { this.depth--; this.busy.delete(key); }
+    // A chain longer than the stack (a running total 2,000 rows down) isn't an error in the
+    // sheet: nothing on the way is kept, and the outermost call works the sheet out from the
+    // top, one step at a time, then asks again.
+    if (deep) {
+      if (this.depth > 0) throw new RangeError("deep");
+      if (this.warming) { this.spilled = true; return E.value; }
+      this.warm(si);
+      return this.memo.get(key) ?? E.value;
+    }
     if (typeof v === "number" && !isFinite(v)) v = E.num;
     this.memo.set(key, v);
     return v;
+  }
+  // Every formula of a sheet, one at a time: each finds what it needs already worked out.
+  warm(si: number) {
+    const sh = this.book.sheets[si];
+    if (!sh) return;
+    this.warming = true;
+    try {
+      const at = Object.keys(sh.cells).filter((a) => sh.cells[a].v.startsWith("=")).map((a) => parseAddr(a)!).filter(Boolean).sort((p, q) => p.r - q.r || p.c - q.c);
+      // Top down; if that still runs too deep (a chain that points down the sheet), bottom up,
+      // then top down again. A pass stops at its first too-deep cell, each try being costly.
+      const pass = (list: { c: number; r: number }[]) => { this.spilled = false; for (const p of list) { this.value(si, p.c, p.r); if (this.spilled) return false; } return true; };
+      if (!pass(at)) { pass([...at].reverse()); pass(at); }
+    } finally { this.warming = false; }
   }
   grid(si: number, c1: number, r1: number, c2: number, r2: number): Grid {
     const sh = this.book.sheets[si];
@@ -213,12 +240,17 @@ export class Engine {
     if (r2 - r1 > 5000 || c2 - c1 > 500) { const u = used(sh); r2 = Math.min(r2, Math.max(r1, u.r)); c2 = Math.min(c2, Math.max(c1, u.c)); }
     const out: Grid = [];
     for (let r = r1; r <= r2; r++) { const row: Val[] = []; for (let c = c1; c <= c2; c++) row.push(this.value(si, c, r)); out.push(row); }
-    return out;
+    // Where it starts, for a range used as one value (scalar).
+    return Object.assign(out, { from: { c: c1, r: r1 } });
   }
-  // A range used where one value is wanted: the cell in the same row or column, as Excel does.
+  // A range used where one value is wanted: the cell in the same row or column, as Excel does
+  // (=A1:A3*2 in row 2 is A2*2); elsewhere, or for a worked-out array, #VALUE!.
   scalar(a: Arg, at: { c: number; r: number }): Val {
     if (!Array.isArray(a)) return a;
     if (a.length === 1 && a[0].length === 1) return a[0][0];
+    const from = (a as Grid & { from?: { c: number; r: number } }).from;
+    if (from && a[0]?.length === 1) { const i = at.r - from.r; if (i >= 0 && i < a.length) return a[i][0]; }
+    if (from && a.length === 1) { const i = at.c - from.c; if (i >= 0 && i < a[0].length) return a[0][i]; }
     return E.value;
   }
   ev(n: Node, si: number, at: { c: number; r: number }): Arg {
@@ -373,7 +405,8 @@ const FNS: Record<string, Fn> = {
   LARGE: (a) => { const n = nums([a[0]]).sort((x, y) => y - x), k = N(a[1]); if (k < 1 || k > n.length) throw E.num; return n[k - 1]; },
   SMALL: (a) => { const n = nums([a[0]]).sort((x, y) => x - y), k = N(a[1]); if (k < 1 || k > n.length) throw E.num; return n[k - 1]; },
   RANK: (a) => { const x = N(a[0]), n = nums([a[1]]), asc = a[2] !== undefined && N(a[2]) !== 0; if (!n.includes(x)) throw E.na; return 1 + n.filter((v) => (asc ? v < x : v > x)).length; },
-  SUMPRODUCT: (a) => { const g = a.map(G); const len = g[0].flat().length; if (g.some((x) => x.flat().length !== len)) throw E.value; let s = 0; for (let i = 0; i < len; i++) s += g.reduce((p, x) => { const v = x.flat()[i]; return p * (typeof v === "number" ? v : 0); }, 1); return s; },
+  // Each range flattened once (flattening inside the loop made 5,000 rows take over a second).
+  SUMPRODUCT: (a) => { const g = a.map(G).map((x) => x.flat()); const len = g[0].length; if (g.some((x) => x.length !== len)) throw E.value; let s = 0; for (let i = 0; i < len; i++) s += g.reduce((p, x) => { const v = x[i]; return p * (typeof v === "number" ? v : 0); }, 1); return s; },
   SUMSQ: (a) => nums(a).reduce((x, y) => x + y * y, 0),
   ROUND: (a) => round(N(a[0]), a[1] === undefined ? 0 : N(a[1])),
   ROUNDUP: (a) => { const f = Math.pow(10, a[1] === undefined ? 0 : N(a[1])), x = N(a[0]); return (Math.sign(x) * Math.ceil(Math.abs(x) * f - 1e-9)) / f; },
@@ -397,8 +430,8 @@ const FNS: Record<string, Fn> = {
   FACT: (a) => { const n = Math.trunc(N(a[0])); if (n < 0) throw E.num; let f = 1; for (let i = 2; i <= n; i++) f *= i; return f; },
   // logic (IF & co. get thunks so the branch not taken isn't worked out)
   IF: (a, ctx) => { const t = a as unknown as (() => Arg)[]; const c = B(t[0]()); return c ? (t[1] ? ctx.e.scalar(t[1](), ctx.at) ?? 0 : true) : t[2] ? ctx.e.scalar(t[2](), ctx.at) ?? 0 : false; },
-  IFERROR: (a, ctx) => { const t = a as unknown as (() => Arg)[]; let v: Val; try { v = ctx.e.scalar(t[0](), ctx.at); } catch (e) { v = isErr(e) ? e : E.value; } return isErr(v) ? ctx.e.scalar(t[1](), ctx.at) : v; },
-  IFNA: (a, ctx) => { const t = a as unknown as (() => Arg)[]; let v: Val; try { v = ctx.e.scalar(t[0](), ctx.at); } catch (e) { v = isErr(e) ? e : E.value; } return isErr(v) && v.code === "#N/A" ? ctx.e.scalar(t[1](), ctx.at) : v; },
+  IFERROR: (a, ctx) => { const t = a as unknown as (() => Arg)[]; let v: Val; try { v = ctx.e.scalar(t[0](), ctx.at); } catch (e) { if (e instanceof RangeError) throw e; v = isErr(e) ? e : E.value; } return isErr(v) ? ctx.e.scalar(t[1](), ctx.at) : v; },
+  IFNA: (a, ctx) => { const t = a as unknown as (() => Arg)[]; let v: Val; try { v = ctx.e.scalar(t[0](), ctx.at); } catch (e) { if (e instanceof RangeError) throw e; v = isErr(e) ? e : E.value; } return isErr(v) && v.code === "#N/A" ? ctx.e.scalar(t[1](), ctx.at) : v; },
   IFS: (a, ctx) => { const t = a as unknown as (() => Arg)[]; for (let i = 0; i + 1 < t.length; i += 2) if (B(t[i]())) return ctx.e.scalar(t[i + 1](), ctx.at); throw E.na; },
   SWITCH: (a, ctx) => { const t = a as unknown as (() => Arg)[]; const x = one(t[0]()); let i = 1; for (; i + 1 < t.length; i += 2) if (cmp(x, one(t[i]())) === 0) return ctx.e.scalar(t[i + 1](), ctx.at); if (i < t.length) return ctx.e.scalar(t[i](), ctx.at); throw E.na; },
   CHOOSE: (a) => { const t = a as unknown as (() => Arg)[]; const i = Math.trunc(N(t[0]())); if (i < 1 || i >= t.length) throw E.value; return t[i](); },

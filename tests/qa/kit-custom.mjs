@@ -686,7 +686,7 @@ for (const engine of engines()) {
     await page.goto(base + "/en");
     const box = page.locator("input.dir-search-field");
     await page.waitForFunction(() => Object.keys(document.querySelector("input.dir-search-field") ?? {}).some((k) => k.startsWith("__react")));
-    const links = () => page.locator("#tools a.dir-link, .dir a.dir-link").evaluateAll((a) => a.filter((x) => x.offsetParent).map((x) => x.getAttribute("href")));
+    const links = () => page.locator(".dir a.tcard, #tools a.tcard, .dir a.dir-link").evaluateAll((a) => a.filter((x) => x.offsetParent).map((x) => x.getAttribute("href")));
     await box.fill("json");
     await page.waitForTimeout(300);
     const json = await links();

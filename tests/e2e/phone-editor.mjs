@@ -117,7 +117,8 @@ await suite(async ({ name, browser, test }) => {
 
   await test("two fingers stretch the page, then it's drawn once at the new size", async () => {
     // The page's top a little under the toolbar, its middle on screen.
-    await page.evaluate(() => scrollBy(0, document.querySelector("[data-stage]").getBoundingClientRect().top - 150));
+    // At once (the site scrolls smoothly): the box is read right after.
+    await page.evaluate(() => scrollBy({ top: document.querySelector("[data-stage]").getBoundingClientRect().top - 150, behavior: "instant" }));
     const [x, y, w] = await box("[data-stage]");
     const cx = x + w / 2, cy = y + 200;
     const width0 = w;

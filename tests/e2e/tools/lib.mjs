@@ -42,7 +42,8 @@ export const helpers = (page, fx) => ({
     const top = box.y + box.height * Math.min(y0, y1), bottom = box.y + box.height * Math.max(y0, y1);
     const vh = page.viewportSize().height, below = 200;
     if (top < below || bottom > vh - 40) {
-      await page.evaluate((d) => scrollBy(0, d), top - below);
+      // At once: the site scrolls smoothly, and a box read mid-scroll put the drag off the page.
+      await page.evaluate((d) => new Promise((ok) => { scrollBy({ top: d, behavior: "instant" }); requestAnimationFrame(() => requestAnimationFrame(ok)); }), top - below);
       box = await this.stage().boundingBox();
     }
     await page.mouse.move(box.x + box.width * x0, box.y + box.height * y0);
