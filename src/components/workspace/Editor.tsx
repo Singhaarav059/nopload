@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useI18n } from "../I18n";
 import { SignaturePad, type SignatureImage } from "./SignaturePad";
-import { DetectPanel, FIELD_LABELS, FieldInput, FieldPreview, FieldSettings, SuggestionBox, fieldShape, fieldSize, newField } from "./FormFields";
+import { DetectPanel, FIELD_LABELS, FieldInput, MergePanel, FieldPreview, FieldSettings, SuggestionBox, fieldShape, fieldSize, newField } from "./FormFields";
 import type { Suggestion } from "@/lib/pdf/formsdetect";
 import { CertificateSign, prepareCertificate, type CertChoice } from "./CertificateSign";
 import { thumbUrl, pageSizes, docFor } from "@/lib/pdf/thumbs";
@@ -33,6 +33,7 @@ import { moveLayer } from "@/lib/pdf/layers";
 import { parseRanges, type Output, type Progress } from "@/lib/pdf/common";
 import { forFile, PdfError } from "@/lib/pdf/errors";
 import { isFieldKind, type FieldKind } from "@/lib/pdf/formsmeta";
+import type { MergeTable } from "@/lib/pdf/forms";
 import type { ToolId } from "@/lib/tools";
 import { setEditorSource, type EditorSnapshot } from "@/lib/session";
 import { STAMP_MAX_LINES, STAMP_SHAPES, stampLayout, stampLines, stampSize, type StampShape } from "@/lib/pdf/stamplayout";
@@ -231,6 +232,9 @@ export function Editor({
   const [stamp, setStamp] = useState<{ image?: SignatureImage; text?: string } | null>(null);
   const [pendingImage, setPendingImage] = useState<SignatureImage | null>(null);
   const [cert, setCert] = useState<CertChoice | null>(null);
+  // Mail merge: the CSV loaded for the forms tool, and the column that names each copy.
+  const [merge, setMerge] = useState<MergeTable | null>(null);
+  const [mergeName, setMergeName] = useState("");
   const [fields, setFields] = useState<FieldInfo[]>([]);
   const [values, setValues] = useState<Record<string, string | boolean | string[]>>({});
   // Fields just filled from the autofill profile, highlighted until edited (P3-07).
@@ -1255,7 +1259,9 @@ export function Editor({
     onRun(async (progress) => {
       const edit = await import("@/lib/pdf/edit");
       if (toolId === "redact") {
-        const { redact, redactSearches } = await import("@/lib/pdf/security");
+        const { redact, redactSearches, makePseudonymizer, pseudonymKey } = await import("@/lib/pdf/security");
+        // Placeholders instead of plain boxes: one mapper for every file, so the same text gets the same one.
+        const pseudo = options.redactPseudo ? makePseudonymizer() : undefined;
         // A searched text whose every hit is still marked must be gone from the whole file; redact() checks.
         const kept = new Map<string, { text: string; pattern?: RegExp; of: number; n: number }>();
         for (const m of marks.value) {
@@ -1271,13 +1277,14 @@ export function Editor({
         const total = 1 + others.length;
         // Searched scans are redacted from their OCR'd copy, as images, and read again.
         const text = readable && readable !== "busy" && readable.lang === ocrLang ? readable : null;
-        const out = await redact(text?.file ?? file, marks.value.map((m) => ({ page: m.page, rect: m.rect, quad: m.quad })), { redactDpi, ...look, terms, scanned: text?.scanned, ocrLang },
+        const out = await redact(text?.file ?? file, marks.value.map((m) => ({ page: m.page, rect: m.rect, quad: m.quad, ...(pseudo && m.term ? { label: pseudo.label(m.term, m.preset) } : {}) })), { redactDpi, ...look, terms, scanned: text?.scanned, ocrLang },
           (d, n) => progress(d / Math.max(1, n), total));
         // The other files get the searches only: boxes drawn by hand fit this file's pages.
         const searches = [...new Map(marks.value.filter((m) => m.pattern && m.search).map((m) => [m.search, { pattern: m.pattern!, preset: m.preset }])).values()];
         for (const [i, f] of others.entries()) {
-          out.push(...(await forFile(f, () => redactSearches(f, searches, { redactDpi, ...look, ocrLang }, (d, n) => progress(1 + i + d / Math.max(1, n), total)))));
+          out.push(...(await forFile(f, () => redactSearches(f, searches, { redactDpi, ...look, ocrLang, pseudo }, (d, n) => progress(1 + i + d / Math.max(1, n), total)))));
         }
+        if (pseudo?.rows().length) out.push(pseudonymKey(pseudo.rows(), file.name));
         return out;
       }
       if (toolId === "crop") {
@@ -1291,6 +1298,12 @@ export function Editor({
         }
         return out;
       }
+      if (toolId === "forms" && merge) {
+        const { mailMerge } = await import("@/lib/pdf/forms");
+        const flat = Boolean(options.flatten);
+        const base = file.name.replace(/\.pdf$/i, "");
+        return [await mailMerge(merge, fields, { base, nameColumn: mergeName, fill: async (row) => (await edit.fillForm(file, { ...values, ...row }, items.value, flat))[0].blob }, (d, n) => progress(d / Math.max(1, n), 1))];
+      }
       if (toolId === "forms") return edit.fillForm(file, values, items.value, Boolean(options.flatten));
       if (toolId === "sign" && cert) {
         // Drawn items first, then the certificate signature over the result.
@@ -1299,7 +1312,7 @@ export function Editor({
         // A visible signature goes under the last drawn signature, else at the bottom right of the last page.
         const mark = [...items.value].reverse().find((i) => i.kind === "image");
         const visible = cert.visible ? { page: mark?.page ?? Number.MAX_SAFE_INTEGER, under: mark && { x: mark.x, y: mark.y, w: mark.w, h: mark.h } } : undefined;
-        return [await sign.signFile(drawn, file.name, cert.signer, { reason: cert.reason, location: cert.location, visible })];
+        return [await sign.signFile(drawn, file.name, cert.signer, { reason: cert.reason, location: cert.location, visible, fingerprint: cert.fingerprint !== false })];
       }
       return edit.editPdf(file, items.value, toolId === "sign" ? "signed" : "edited");
     });
@@ -1812,6 +1825,10 @@ export function Editor({
         {toolId === "forms" && (
           <DetectPanel state={detected} left={suggestions.length} onDetect={() => void detectFields()}
             onAcceptAll={() => void acceptSuggestions(suggestions)} onRejectAll={() => setSuggestions([])} />
+        )}
+
+        {toolId === "forms" && fields.length > 0 && (
+          <MergePanel table={merge} fields={fields} nameColumn={mergeName} onTable={setMerge} onName={setMergeName} />
         )}
 
         {toolId === "forms" && fields.length > 0 && (

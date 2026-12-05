@@ -699,6 +699,8 @@ const ALL: Tool[] = [
       // How the boxes look; what is under them goes either way (src/lib/pdf/security.ts decorate).
       { key: "redactFill", type: "color", default: "#000000" },
       { key: "redactLabel", type: "text", default: "" },
+      // Found text becomes Person A, Email 1, XXXX1234 (the same text, the same placeholder) with a private key file (src/lib/pdf/security.ts makePseudonymizer).
+      { key: "redactPseudo", type: "toggle", default: false },
       // Scanned pages are read with OCR before searching (src/lib/pdf/security.ts searchable).
       { key: "ocrLang", type: "multi", choices: OCR_LANGS, max: MAX_OCR_LANGS, default: "eng" },
     ],
