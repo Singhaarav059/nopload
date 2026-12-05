@@ -58,7 +58,7 @@ type Pending = { resolve: (v: Uint8ClampedArray) => void; reject: (e: unknown) =
 let worker: Worker | null = null;
 const jobs = new Map<number, Pending>();
 let jobId = 0;
-function inWorker(px: Uint8ClampedArray, w: number, h: number, mask: Uint8Array, method: InpaintMethod): Promise<Uint8ClampedArray> {
+export function inWorker(px: Uint8ClampedArray, w: number, h: number, mask: Uint8Array, method: InpaintMethod): Promise<Uint8ClampedArray> {
   if (typeof window === "undefined" || typeof Worker === "undefined") return Promise.resolve(inpaint(px, w, h, mask, method));
   if (!worker) {
     const wk = new Worker(new URL("./inpaint-worker.ts", import.meta.url), { type: "module" });

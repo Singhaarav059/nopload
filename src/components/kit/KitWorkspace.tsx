@@ -67,6 +67,7 @@ const CUSTOM: Record<string, React.LazyExoticComponent<React.ComponentType<{ too
   worldclock: lazy(() => import("./custom/Timers").then((m) => ({ default: m.WorldClock }))),
   camera: lazy(() => import("./custom/WebcamPhoto")),
   redact: lazy(() => import("./custom/ImageRedact")),
+  cutout: lazy(() => import("./custom/CutoutRefine")),
   folder: lazy(() => import("./custom/FolderInspector")),
   slides: lazy(() => import("./custom/PdfSlideshow")),
   http: lazy(() => import("./custom/HttpClient")),
