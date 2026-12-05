@@ -11,14 +11,14 @@
 // baseline, right where the old ones were. Typing happens in place: the canvas draws the words
 // and a caret is drawn over them, so what you see while typing is what is saved.
 
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ClipboardCopy, Download, FileUp, Layers, Maximize, Minus, Plus, Redo2, ScanText, SlidersHorizontal, Undo2, X, Crop as CropIcon, Wand2, LayoutTemplate,
 } from "lucide-react";
 import type { KitTool } from "@/lib/kit/types";
 import { canvas, ctx, decode, draw, resample, type Cv } from "@/lib/kit/lib/img";
 import {
-  boxOfPts, colourAt, cutOut, firstBase, fit, fitInto, hit, isLine, local, newId, render, turns,
+  boxOfPts, colourAt, cutOut, firstBase, fit, fitInto, hit, isLine, local, newId, render,
   type Box, type IconNode, type ImageL, type Layer, type Pts, type TextL, type ShapeL,
 } from "@/lib/kit/lib/layers";
 import { onFill } from "@/lib/kit/lib/fills";
@@ -254,10 +254,13 @@ export default function Editor({ kit, file, first, onClose, onOpen }: { kit: Kit
     setTyping((ty) => (ty?.found && ty.id === fid ? { id: nt.id } : ty));
     return nt;
   };
-  const materializeLater = useEffectEvent((fid: string) => {
+  // Called from a promise, so it goes through a ref that always holds the latest `materialize`.
+  const materializeRef = useRef(materialize);
+  useEffect(() => { materializeRef.current = materialize; });
+  const materializeLater = (fid: string) => {
     const p = pendingFound.current;
-    if (p && p.id === fid) { pendingFound.current = null; materialize(fid, p.patch, p.text); }
-  });
+    if (p && p.id === fid) { pendingFound.current = null; materializeRef.current(fid, p.patch, p.text); }
+  };
   const ensureMatch = (f: Found) => {
     if (matchJobs.current.has(f.id)) return;
     const base = docRef.current.base;
