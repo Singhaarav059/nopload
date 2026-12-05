@@ -7,15 +7,15 @@
 // Widths (space, bar, space, bar) of the left-hand odd-parity ("L") digits.
 // The right-hand digits use the same widths starting with a bar; the
 // even-parity ("G") digits are the L widths reversed.
-const L = ["3211", "2221", "2122", "1411", "1132", "1231", "1114", "1312", "1213", "3112"].map((s) => [...s].map(Number));
-const G = L.map((p) => [...p].reverse());
+export const L = ["3211", "2221", "2122", "1411", "1132", "1231", "1114", "1312", "1213", "3112"].map((s) => [...s].map(Number));
+export const G = L.map((p) => [...p].reverse());
 // The parity of EAN-13's six left digits gives its first digit.
 const FIRST = ["LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "LGGGLL", "LGLGLG", "LGLGGL", "LGGLGL"];
 
 export type Barcode = { value: string; format: "ean_13" | "upc_a" | "ean_8" };
 
 // The closest digit to four runs, and how far off it is (in modules).
-function digit(runs: number[], set: number[][][]): { d: number; set: number; err: number } {
+export function digit(runs: number[], set: number[][][]): { d: number; set: number; err: number } {
   const total = runs[0] + runs[1] + runs[2] + runs[3];
   let best = { d: -1, set: 0, err: Infinity };
   set.forEach((patterns, s) => patterns.forEach((p, d) => {
@@ -88,7 +88,7 @@ function tryAt(runs: number[], quiet: number, half: 6 | 4): Barcode | null {
 // a module 2.6 pixels wide isn't read as 2 or 3. The threshold follows the
 // local light, so shading across a photo doesn't merge bars. `startDark`
 // tells whether the first run is a bar.
-function runsOf(row: Float32Array): { runs: number[]; startDark: boolean } {
+export function runsOf(row: Float32Array): { runs: number[]; startDark: boolean } {
   const w = row.length;
   let lo = 255, hi = 0;
   for (const v of row) { if (v < lo) lo = v; if (v > hi) hi = v; }
@@ -115,7 +115,7 @@ function runsOf(row: Float32Array): { runs: number[]; startDark: boolean } {
   return { runs, startDark };
 }
 
-function scanRuns(runs: number[], startDark: boolean): Barcode | null {
+export function scanRuns(runs: number[], startDark: boolean): Barcode | null {
   // Every dark run is a possible start guard.
   for (let i = startDark ? 0 : 1; i < runs.length; i += 2) {
     const quiet = i === 0 ? Infinity : runs[i - 1];

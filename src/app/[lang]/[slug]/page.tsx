@@ -74,7 +74,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/[slug]">):
     // A family's blurb alone is too short for a search snippet; the count and the promise fill it out.
     const description = k ? kitSnippet(kui(meta, "page.desc", { desc: k.desc }, here), k.desc) : kui(meta, "page.famDesc", { blurb: f!.blurb, n: kitOf(f!.id).length }, here);
     // The server build has the kit in every language; the static one only under /en.
-    if (!STATIC) return { title, description, ...pageMetadata({ lang, path: `/${en}`, title, description }) };
+    if (!STATIC) return { ...searchText(title, description), ...pageMetadata({ lang, path: `/${en}`, title, description }) };
     const images = [{ url: "/og/home.png", ...OG_SIZE }];
     return { ...searchText(title, description), alternates: { canonical: `/en/${en}` }, openGraph: { title, description, url: `/en/${en}`, images }, twitter: { card: "summary_large_image", title, description, images } };
   }
