@@ -244,7 +244,7 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
         {tabs.length > 1 && <div className="mb-3 flex gap-1 rounded-full bg-surface-2 p-1" role="tablist">
           {tabs.map((k) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setHasInk(false); }}
-              className={`flex-1 rounded-full py-1.5 text-[14px] font-medium ${tab === k ? "bg-surface shadow-sm" : "text-muted"}`}>
+              className={`seg-tab flex-1 rounded-full py-1.5 text-[14px] font-medium ${tab === k ? "bg-surface shadow-sm" : "text-muted"}`}>
               {t(`ed.${k}Tab`)}
             </button>
           ))}
@@ -324,23 +324,23 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
             <span className="tabular text-ink">{pen}</span>
           </label>
         )}
-        <div className="mt-4 flex items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           {tab !== "upload" && INKS.map((c) => (
             <button key={c} aria-label={t(colorKey(c))} aria-pressed={ink === c} onClick={() => setInk(c)}
-              className="h-7 w-7 rounded-full ring-offset-2 ring-offset-[var(--surface)] aria-pressed:ring-2 aria-pressed:ring-[var(--ink)]" style={{ background: c }} />
+              className="swatch h-7 w-7 rounded-full ring-offset-2 ring-offset-[var(--surface)] aria-pressed:ring-2 aria-pressed:ring-[var(--ink)]" style={{ background: c }} />
           ))}
           {tab !== "upload" && (
             <input type="color" aria-label={t("opt.color")} value={ink} onChange={(e) => setInk(e.target.value)}
               className="h-7 w-9 cursor-pointer rounded-md border border-line bg-transparent" />
           )}
           {tab === "draw" && (
-            <button className="btn btn-quiet btn-sm ms-2" onClick={() => {
+            <button className="btn btn-quiet btn-sm ms-2 whitespace-nowrap" onClick={() => {
               const c = canvas.current!;
               c.getContext("2d")!.clearRect(0, 0, c.width, c.height);
               setHasInk(false);
             }}>{t("ed.clear")}</button>
           )}
-          <button className="btn btn-primary ms-auto" onClick={() => void finish()}
+          <button className="btn btn-primary ms-auto whitespace-nowrap" onClick={() => void finish()}
             disabled={(tab === "draw" && !hasInk) || (tab === "type" && !name.trim()) || (tab === "upload" && !upload)}>
             {t(kind === "stamp" ? "ed.useStamp" : "ed.useSignature")}
           </button>

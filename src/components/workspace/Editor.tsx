@@ -1321,7 +1321,7 @@ export function Editor({
             {tools.map((x) => (
               <span key={x.id} className="flex items-stretch">
                 {x.group && <span aria-hidden className="mx-1 my-1.5 w-px shrink-0 bg-line" />}
-                <button className="flex w-[60px] shrink-0 flex-col items-center gap-0.5 rounded-lg px-1 py-1 text-[11px] leading-[1.15] text-ink-2 hover:bg-surface-2 aria-pressed:bg-accent aria-pressed:text-white"
+                <button className="flex w-[60px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 pointer-coarse:min-h-11 text-[11px] leading-[1.15] text-ink-2 hover:bg-surface-2 aria-pressed:bg-accent aria-pressed:text-white"
                   aria-pressed={tool === x.id} title={x.label}
                   onClick={(e) => {
                     setTool(x.id);
@@ -1861,7 +1861,7 @@ export function Editor({
               {COLORS.map((c) => (
                 <button key={c} aria-label={t(colorKey(c))} aria-pressed={(selected?.color ?? style.color) === c}
                   onClick={() => { setStyle((s) => ({ ...s, color: c })); if (selected) patch(selected.id, { color: c }); }}
-                  className="h-7 w-7 rounded-full border border-line ring-offset-2 ring-offset-[var(--surface)] aria-pressed:ring-2 aria-pressed:ring-[var(--ink)]" style={{ background: c }} />
+                  className="swatch h-7 w-7 rounded-full border border-line ring-offset-2 ring-offset-[var(--surface)] aria-pressed:ring-2 aria-pressed:ring-[var(--ink)]" style={{ background: c }} />
               ))}
               {/* Any other colour. */}
               <input type="color" aria-label={t("opt.color")} value={selected?.color ?? style.color}

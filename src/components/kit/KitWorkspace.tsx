@@ -892,7 +892,7 @@ function SecretField({ id, value, set }: { id: string; value: string; set: (v: s
   return (
     <span className="relative block">
       <input id={id} type={show ? "text" : "password"} className="field pe-16" value={value} onChange={(e) => set(e.target.value)} autoComplete="new-password" spellCheck={false} autoCapitalize="off" />
-      <button type="button" className="absolute end-1.5 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-[12px] font-medium text-muted hover:text-ink" aria-pressed={show} onClick={() => setShow((s) => !s)}>{show ? "Hide" : "Show"}</button>
+      <button type="button" className="absolute inset-y-0 end-0 inline-flex items-center rounded-e-[12px] px-3 text-[12px] font-medium text-muted hover:text-ink" aria-pressed={show} onClick={() => setShow((s) => !s)}>{show ? "Hide" : "Show"}</button>
     </span>
   );
 }

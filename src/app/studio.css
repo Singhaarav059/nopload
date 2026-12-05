@@ -414,3 +414,36 @@
 .nf-go { display: flex; align-items: flex-end; gap: 6px; margin-top: 26px; }
 .nf-arrow { width: 58px; height: 38px; color: var(--muted); translate: 0 -14px; }
 [dir="rtl"] .nf-arrow { scale: -1 1; }
+
+/* ---------- Touch targets ----------
+   At every width a link or control is at least 24px tall, or spaced so a 24px
+   circle round it touches nothing else (WCAG 2.5.8). On a touch screen, at
+   least 44px (WCAG 2.5.5). Lines of text keep their look: the box grows and an
+   equal negative margin gives the space back, so nothing moves. Pills, fields
+   and buttons grow for real. This block is last and unlayered on purpose, so
+   it beats the components' own sizes and Tailwind's h-* utilities. */
+.foot-fams { row-gap: 0; }
+.foot-fams a { min-height: 24px; }
+
+@media (pointer: coarse) {
+  .tp-crumbs a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: -12px -10px; padding-inline: 10px; }
+  .home-link { min-height: 44px; margin-top: 7px; margin-bottom: -11px; }
+  .tp .home-link { margin-top: -7px; }
+  .foot-fams a { min-height: 44px; margin-inline: -7px; padding-inline: 7px; }
+
+  :is(.icon-btn, .coffee-pill, .kw-swap, input[type="color"]) { min-width: 44px; min-height: 44px; }
+  :is(.btn-sm, .field, button.pill, a.pill, .desk-more, .dir-search-field, .dir-pills a, .tp-pair,
+    [data-privacy-chip], .tp-badge-more > summary, .tp-side-link, input[type="range"]) { min-height: 44px; }
+  label:has(> input[type="checkbox"], > input[type="radio"]) { min-height: 44px; }
+}
+
+/* Second pass (QA re-run 12-05): the crumbs' taller boxes need room above the
+   title; colour dots, segmented tabs, every button, fold-out headers and
+   one-line links (tool names on family pages, licence links) reach 44px too. */
+@media (pointer: coarse) {
+  .tp-crumbs { padding-bottom: 12px; }
+  :is(.swatch) { min-width: 44px; min-height: 44px; }
+  :is(.btn, .seg-tab, details > summary) { min-height: 44px; }
+  .doc-tool-name a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -12px; }
+  .tap-line { display: inline-flex; align-items: center; min-height: 44px; }
+}

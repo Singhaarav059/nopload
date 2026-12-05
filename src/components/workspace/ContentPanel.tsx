@@ -68,7 +68,7 @@ export function ContentPanel({
       {COLORS.map((c) => (
         <button key={c} aria-label={`${label}: ${t(colorKey(c))}`} aria-pressed={value?.toLowerCase() === c}
           onClick={() => set(c)}
-          className="h-7 w-7 rounded-full border border-line ring-offset-2 ring-offset-[var(--surface)] aria-pressed:ring-2 aria-pressed:ring-[var(--ink)]" style={{ background: c }} />
+          className="swatch h-7 w-7 rounded-full border border-line ring-offset-2 ring-offset-[var(--surface)] aria-pressed:ring-2 aria-pressed:ring-[var(--ink)]" style={{ background: c }} />
       ))}
       <input type="color" aria-label={label} value={/^#[0-9a-f]{6}$/i.test(value ?? "") ? value! : "#000000"}
         onChange={(e) => set(e.target.value)} className="h-7 w-9 cursor-pointer rounded border border-line bg-transparent p-0" />

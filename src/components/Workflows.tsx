@@ -309,7 +309,7 @@ export function Workflows() {
             <p className="mb-2.5 text-[12.5px] text-muted">{t("wf.addStep")}</p>
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">
               {CHAINABLE.map((tool) => (
-                <button key={tool.id} className="group flex min-w-0 items-center gap-2 rounded-lg border border-line bg-surface py-1 ps-1 pe-2.5 text-start text-[13.5px] transition-colors hover:border-ink"
+                <button key={tool.id} className="group flex min-w-0 items-center gap-2 rounded-lg border border-line bg-surface py-1 ps-1 pe-2.5 pointer-coarse:min-h-11 text-start text-[13.5px] transition-colors hover:border-ink"
                   disabled={tool.id === "merge" && steps.length > 0} onClick={() => addStep(tool.id)}>
                   <ToolIcon tool={tool} size={24} /> <span className="min-w-0 flex-1 truncate">{t(`tool.${tool.id}.name`)}</span> <Plus size={14} className="shrink-0 text-muted group-hover:text-ink" />
                 </button>
