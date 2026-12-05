@@ -18,6 +18,8 @@ import { thumbUrl, pageSizes, docFor } from "@/lib/pdf/thumbs";
 import type { EditorItem, FieldInfo, FracRect } from "@/lib/pdf/edit";
 import { ContentLayer, boxOf, itemFor, isFor, targetsOf, type ContentTarget, type PageContent } from "./ContentLayer";
 import { AreaSelect } from "./AreaSelect";
+import { NothingMoved } from "./NothingMoved";
+import type { Spot } from "@/lib/pdf/unmoved";
 import { ContentPanel } from "./ContentPanel";
 import { useProblem } from "./ErrorBox";
 import { contentChanged } from "@/lib/pdf/contentchange";
@@ -249,6 +251,8 @@ export function Editor({
   // The page drawn from the file with the content changes made (Edit content),
   // for the changes it was made with; or why they can't be made.
   const [preview, setPreview] = useState<{ key: string; page: number; width: number; url: string; blob: Blob } | null>(null);
+  // Edit PDF's proof: spots outside the edits where the page differs, outlined while asked for.
+  const [movedSpots, setMovedSpots] = useState<Spot[] | null>(null);
   const [previewState, setPreviewState] = useState<{ key: string; busy: boolean; error: string | null; note: string | null }>({ key: "[]", busy: false, error: null, note: null });
   const [query, setQuery] = useState("");
   // Redact: whole pages to black out, typed as ranges ("1-3, 5").
@@ -1528,6 +1532,10 @@ export function Editor({
                 update={(id, p, record) => patch(id, p, record)} snapshot={() => items.set((l) => [...l])} />
             )}
 
+            {movedSpots && movedSpots.map((m, k) => (
+              <span key={k} aria-hidden data-moved-spot className="pointer-events-none absolute z-[6] rounded-sm outline-dashed outline-2 outline-[var(--danger)] bg-[color-mix(in_oklab,var(--danger)_12%,transparent)]"
+                style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%`, width: `${m.w * 100}%`, height: `${m.h * 100}%` }} />
+            ))}
             {tool === "area" && (
               <AreaSelect page={page} img={img} count={(b) => inArea(b).length}
                 onAction={(what, b) => (what === "delete" ? areaDelete(b) : applyArea(what, page, b))}
@@ -2044,7 +2052,15 @@ export function Editor({
         )}
 
         </div>
-        <div className="pe-side-act flex flex-col gap-2">{runButton}{cancelButton}</div>
+        {/* Pinned above the action, in sight whatever the panel is scrolled to. */}
+        <div className="pe-side-act flex flex-col gap-2">
+          {/* Nothing moved: the edited page against the original, outside the edits. */}
+          {toolId === "edit" && original && preview && preview.page === page && preview.width === width && preview.key === previewKey && img === preview.url &&
+            changes.some((i) => i.page === page && (i.kind === "erase" || contentChanged(i))) && (
+            <NothingMoved before={original} after={preview.url} items={changes.filter((i) => i.page === page)} size={{ w: width, h: height }} onSpots={setMovedSpots} />
+          )}
+          <div className="pe-act-btns flex flex-col gap-2">{runButton}{cancelButton}</div>
+        </div>
       </aside>
 
       {pad && (

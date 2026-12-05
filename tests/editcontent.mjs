@@ -239,6 +239,27 @@ await test("crops a picture: the pixels cut go from the file, the rest stays put
   return `${before.pixels.join("x")} → ${after.pixels.join("x")}`;
 });
 
+await test("nothing-moved proof: a change inside the edits passes, one outside is a spot where it is", async () => {
+  const W = 200, H = 260;
+  const page = () => new Uint8ClampedArray(W * H * 4).fill(255);
+  const paint = (px, x0, y0, x1, y1) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) px.fill(0, (y * W + x) * 4, (y * W + x) * 4 + 3); };
+  const a = page(), b = page();
+  paint(a, 20, 20, 80, 40); // a word, retyped longer: inside the edit
+  paint(b, 20, 20, 95, 40);
+  const areas = [{ x: 20 / W, y: 20 / H, w: 80 / W, h: 22 / H }];
+  let r = edit.spotsOutside(a, b, W, H, areas);
+  eq(r.spots.length, 0, "spots inside the edit");
+  ok(r.checked > W * H * 0.9 && r.checked < W * H, `checked ${r.checked}`);
+  // A line elsewhere shifted by two pixels.
+  paint(a, 30, 200, 150, 206);
+  paint(b, 32, 202, 152, 208);
+  r = edit.spotsOutside(a, b, W, H, areas);
+  eq(r.spots.length, 1, "one spot");
+  const s = r.spots[0];
+  ok(s.x * W <= 32 && (s.x + s.w) * W >= 150 && s.y * H <= 202 && (s.y + s.h) * H >= 206, JSON.stringify(s));
+  return `${Math.round((r.checked / (W * H)) * 100)}% checked; spot at ${Math.round(s.x * W)},${Math.round(s.y * H)}`;
+});
+
 await test("a paragraph's new text wraps to its width in its own font", async () => {
   const { paragraphs } = await list(base);
   const body = paragraphs[1];

@@ -462,7 +462,8 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
 @media (max-width: 767px) {
   .pe { gap: 6px; }
   .pe-body { flex-direction: column; }
-  .pe-side-act { display: none; }
+  .pe-act-btns { display: none !important; }
+  .pe-side-act:not(:has([data-nothing-moved])) { display: none; }
   /* In the shell, not fixed: an ancestor of the tool page may be transformed. It rises from
      just above the bar with Cancel and the action, which stay in reach. */
   .pe-side { position: absolute; z-index: 40; inset-inline: 0; bottom: 60px; width: auto; max-height: 55%; border-radius: 20px;

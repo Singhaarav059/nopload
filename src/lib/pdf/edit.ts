@@ -686,6 +686,7 @@ export type EditorItem = {
 };
 
 export { linkTarget } from "./links";
+export { spotsOutside } from "./unmoved";
 
 function dataUrlBytes(url: string) {
   const b64 = url.split(",")[1];
