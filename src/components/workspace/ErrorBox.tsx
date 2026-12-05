@@ -38,6 +38,7 @@ const MESSAGES: Record<ErrorCode, [key: string, fix?: Fix]> = {
   bad_counts: ["err.badCounts"],
   no_blank: ["err.noBlank"],
   no_match: ["err.noMatch", "ocr"],
+  no_boundary: ["err.noBoundary", "ocr"],
   bad_date: ["err.badDate"],
   bad_lang: ["err.badLang"],
   bad_outline: ["err.badOutline"],

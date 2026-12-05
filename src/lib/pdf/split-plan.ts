@@ -104,3 +104,157 @@ export function rangesGroups(o: { splitMode?: unknown; ranges?: unknown; every?:
   }
   return o.mergeRanges ? (groups.length ? [groups.flat()] : []) : groups;
 }
+
+// Pages as runs, for callers that build a page list ("1-3, 5").
+export { runs as pageRuns };
+
+// ── Smart boundaries: where the document changes.
+// Each page is reduced to its text lines (top to bottom). The plan looks for
+// the first signal that splits the file: "Page 1 of N" starting again, an
+// invoice (or order, receipt) number that changes, separator or blank sheets,
+// or a letterhead that changes.
+export type PageSig = { lines: string[] };
+export type SmartSignal = "pageof" | "number" | "separator" | "letterhead";
+export type SmartPlan = { signal: SmartSignal; groups: number[][]; names: (string | undefined)[]; separators: number[] };
+
+const flat = (s: string) => s.replace(/\s+/g, " ").trim();
+
+// "Page 2 of 5", "2 / 5" or "Seite 2 von 5" on one of the last or first lines.
+export function pageOf(lines: string[]): { n: number; of: number } | null {
+  const edge = [...lines.slice(-4), ...lines.slice(0, 3)];
+  for (const raw of edge) {
+    const l = flat(raw);
+    const m = /\b(?:page|pg|p|seite|página|pagina|pág|sayfa)\.?\s*(\d{1,4})\s*(?:of|\/|von|de|sur|di)\s*(\d{1,4})\b/i.exec(l) || /^[-–—\s]*(\d{1,4})\s*(?:of|\/|von)\s*(\d{1,4})[-–—\s]*$/i.exec(l);
+    if (m && +m[1] >= 1 && +m[2] >= +m[1]) return { n: +m[1], of: +m[2] };
+  }
+  return null;
+}
+
+const KEYWORD = /\b(invoice|inv|tax invoice|receipt|bill|credit note|purchase order|order|po|statement|quotation|quote|voucher|challan|rechnung|factura|facture)\b\s*(?:no|nr|num|number|id|#)?\s*[.:#-]?\s*([A-Z0-9][A-Z0-9\-\/.]{2,24})/gi;
+
+// The document number a page prints ("Invoice no. INV-1042"): its label and number.
+export function docNumber(lines: string[]): { label: string; num: string } | null {
+  const text = flat(lines.join(" "));
+  for (const m of text.matchAll(KEYWORD)) {
+    const num = m[2].replace(/[.\-\/]+$/, "").toUpperCase();
+    if (!/\d/.test(num) || /^\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}$/.test(num) || /^(19|20)\d\d$/.test(num)) continue;
+    const label = m[1].toLowerCase() === "inv" ? "Invoice" : m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
+    return { label, num };
+  }
+  return null;
+}
+
+const SEPARATOR = /^(?:separator(?: sheet| page)?|divider|batch(?: separator| sheet)?|scan separator|next document|end of document|new document|[-=*_#.\s]{3,})$/i;
+// A blank sheet, or one that only says "separator" or draws a line.
+export const isSeparator = (s: PageSig, anyText: boolean) => {
+  const lines = s.lines.map(flat).filter(Boolean);
+  if (!lines.length) return anyText;
+  return lines.length <= 3 && lines.every((l) => SEPARATOR.test(l));
+};
+
+const head = (s: PageSig) => flat(s.lines.find((l) => /\p{L}{3}/u.test(l)) ?? "").slice(0, 80);
+const headKey = (s: PageSig) => head(s).toLowerCase().replace(/\d+/g, "#");
+
+const toGroups = (starts: number[], total: number) => {
+  const bounds = [...new Set([0, ...starts])].sort((a, b) => a - b);
+  return bounds.map((b, i) => Array.from({ length: (bounds[i + 1] ?? total) - b }, (_, k) => b + k));
+};
+
+// The parts of a document, or null when nothing in the text says where it
+// changes. `keepSeparators`: a separator sheet stays at the end of its part.
+export function smartSplit(sigs: PageSig[], o: { keepSeparators?: boolean } = {}): SmartPlan | null {
+  const total = sigs.length;
+  if (total < 2) return null;
+  const anyText = sigs.some((s) => s.lines.some((l) => l.trim()));
+  if (!anyText) return null;
+  const finish = (signal: SmartSignal, starts: number[], names: (string | undefined)[], separators: number[] = []): SmartPlan | null => {
+    const sep = new Set(separators);
+    const keep: number[][] = [], keepNames: (string | undefined)[] = [];
+    toGroups(starts, total).forEach((g, i) => {
+      const pages = g.filter((p) => !sep.has(p));
+      if (!pages.length) return;
+      // With the separators kept, they close the part they follow.
+      keep.push(o.keepSeparators ? g : pages);
+      keepNames.push(names[i]);
+    });
+    return keep.length > 1 ? { signal, groups: keep, names: keepNames, separators } : null;
+  };
+
+  // 1. "Page 1 of N" starts again.
+  const of = sigs.map((s) => pageOf(s.lines));
+  const restarts = of.map((p, i) => (p?.n === 1 && i > 0 ? i : -1)).filter((i) => i > 0);
+  if (restarts.length) {
+    const starts = [0, ...restarts];
+    const plan = finish("pageof", starts, starts.map((p) => head(sigs[p]) || undefined));
+    if (plan) return plan;
+  }
+
+  // 2. The document number changes.
+  const nums = sigs.map((s) => docNumber(s.lines));
+  if (new Set(nums.filter(Boolean).map((n) => n!.num)).size > 1) {
+    const starts: number[] = [], names: (string | undefined)[] = [];
+    let cur: string | null = null;
+    nums.forEach((n, i) => {
+      if (!n || n.num === cur) return;
+      // The first numbered page belongs to the first part, even with cover pages before it.
+      if (cur !== null) starts.push(i);
+      names.push(`${n.label} ${n.num}`);
+      cur = n.num;
+    });
+    const plan = finish("number", starts, names);
+    if (plan) return plan;
+  }
+
+  // 3. Separator or blank sheets.
+  const sep = sigs.map((s) => isSeparator(s, anyText));
+  if (sep.some(Boolean)) {
+    const starts: number[] = [], separators: number[] = [];
+    sep.forEach((is, i) => {
+      if (is) separators.push(i);
+      else if (i > 0 && sep[i - 1]) starts.push(i);
+    });
+    const named = toGroups(starts, total).map((g) => { const first = g.find((p) => !sep[p]); return first === undefined ? undefined : head(sigs[first]) || undefined; });
+    const plan = finish("separator", starts, named, separators);
+    if (plan) return plan;
+  }
+
+  // 4. The letterhead changes: a top line that comes back on at least two
+  // pages, then another one that does too.
+  const keys = sigs.map(headKey);
+  const seen = new Map<string, number>();
+  for (const k of keys) if (k) seen.set(k, (seen.get(k) ?? 0) + 1);
+  const starts: number[] = [];
+  let cur = "";
+  keys.forEach((k, i) => {
+    if (!k || (seen.get(k) ?? 0) < 2) return;
+    if (cur && k !== cur) starts.push(i);
+    cur = k;
+  });
+  if (starts.length) return finish("letterhead", starts, [0, ...starts].map((p) => head(sigs[p]) || undefined));
+  return null;
+}
+
+// What each page says, top to bottom, read from the text layer (cached per
+// file). Pages without text give no lines.
+const sigCache = new WeakMap<Blob, Promise<PageSig[]>>();
+export function readSignatures(file: File, progress?: (done: number, total: number) => void): Promise<PageSig[]> {
+  let p = sigCache.get(file);
+  if (!p) {
+    p = (async () => {
+      const { docFor } = await import("./thumbs");
+      const { pageText } = await import("./text");
+      const doc = await docFor(file);
+      const out: PageSig[] = [];
+      for (let i = 1; i <= doc.numPages; i++) {
+        const page = await doc.getPage(i);
+        out.push({ lines: (await pageText(page, { upright: true })).lines.map((l) => l.text) });
+        page.cleanup();
+        progress?.(i, doc.numPages);
+      }
+      return out;
+    })();
+    sigCache.set(file, p);
+    p.catch(() => sigCache.delete(file));
+  }
+  return p;
+}

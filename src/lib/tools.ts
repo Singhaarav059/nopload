@@ -154,16 +154,19 @@ const ALL: Tool[] = [
       { key: "bookmarks", type: "toggle", default: true }, { key: "mergeDuplex", type: "toggle", default: false },
       { key: "mergeSeparator", type: "toggle", default: false },
       { key: "mergePages", type: "text", lines: 4, default: "", placeholder: "1-3\n\n5-9" },
+      // mergeContents: a linked contents page first, from the file names or from their bookmarks too.
+      { key: "mergeContents", type: "toggle", default: false },
+      { key: "mergeContentsFrom", type: "select", choices: ["names", "bookmarks"], default: "names", when: { key: "mergeContents", is: [true] } },
     ],
   },
   {
     id: "split", slug: "split-pdf", category: "organize", icon: "Split", mode: "files",
     runtime: "browser", accept: PDF, multiple: true,
     options: [
-      { key: "splitMode", type: "select", choices: ["ranges", "every", "size", "bookmarks", "parts", "counts", "oddeven", "blank", "text"], default: "ranges" },
+      { key: "splitMode", type: "select", choices: ["ranges", "every", "size", "bookmarks", "parts", "counts", "oddeven", "blank", "text", "smart"], default: "ranges" },
       { key: "splitParts", type: "number", min: 2, max: 10000, default: 2, when: { key: "splitMode", is: ["parts"] } },
       { key: "splitCounts", type: "text", default: "2, 3", placeholder: "3, 5, 2", when: { key: "splitMode", is: ["counts"] } },
-      { key: "dropBlank", type: "toggle", default: true, when: { key: "splitMode", is: ["blank"] } },
+      { key: "dropBlank", type: "toggle", default: true, when: { key: "splitMode", is: ["blank", "smart"] } },
       { key: "splitText", type: "text", default: "Invoice", placeholder: "Invoice no.", when: { key: "splitMode", is: ["text"] } },
       { key: "splitTextNames", type: "toggle", default: true, when: { key: "splitMode", is: ["text"] } },
       { key: "ranges", type: "text", default: "1-2, 3-4", placeholder: "1-3, 4, 5-8", when: { key: "splitMode", is: ["ranges"] } },
