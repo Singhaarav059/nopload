@@ -54,7 +54,9 @@ for (const lang of LANGS) {
     // Without the navigation listing every tool and family (the side rail, the same
     // on each page) and what's hidden from everyone (the icons' word sprite, drawn
     // never): neither is the page's own words, for the count or the overlap.
-    visible[`${lang}/${slug}`] = await tab.evaluate(() => { document.querySelectorAll("aside.tp-side, aside[data-sidebar], [aria-hidden=true]").forEach((a) => a.remove()); return document.body.innerText; });
+    // The questions are closed until tapped (their answers are still on the page, as search
+    // engines read accordions): opened here, or innerText leaves the answers out.
+    visible[`${lang}/${slug}`] = await tab.evaluate(() => { document.querySelectorAll("aside.tp-side, aside[data-sidebar], [aria-hidden=true]").forEach((a) => a.remove()); document.querySelectorAll("details").forEach((d) => { d.open = true; }); return document.body.innerText; });
   }
 }
 await browser.close();
