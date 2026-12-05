@@ -7,7 +7,7 @@
 import { type KitTool, type Opt, type Out, type OutFile, type Vals, type Failure, why, sel, tog, nm, rg, tx, ta, own, bytes } from "./types";
 import { km } from "./msg";
 import { VIDEO_FORMATS, type VideoFormatId } from "../formats";
-import { bitrateFor, convert, convertToSize, encodableCodec, inspect, CODECS_FOR, lib, probeVideo, VCODECS, videoWritable, formatOf, type VCodec, type VOpts, type QualityLevel } from "./lib/vconv";
+import { bitrateFor, convert, convertToSize, encodableCodec, inspect, keyframeBefore, CODECS_FOR, lib, probeVideo, VCODECS, videoWritable, formatOf, type VCodec, type VOpts, type QualityLevel } from "./lib/vconv";
 import { decodeAudio, fmtTime, parseTime, recorderMime, reencode } from "./lib/audio";
 
 const VIDEO = "video/*,.mp4,.webm,.mov,.m4v,.mkv";
@@ -583,8 +583,11 @@ export function upgradeVideo(tools: KitTool[]) {
       if (!(b > a)) return { error: km("The end must come after the start.") };
       if (noWebCodecs()) return old({ ...c, o: { ...c.o, fmt: c.o.fmt === "webm" ? "webm" : "mp4" } });
       const f = c.files[0], fmt = (c.o.fmt === "same" ? sameFormat(f) : String(c.o.fmt)) as VideoFormatId;
-      const r = await convert(f, { format: fmt, start: a, end: b, mode: c.o.vmode === "exact" ? "exact" : "copy", ...(c.o.vmode === "exact" ? { bitrate: +c.o.q || undefined } : {}) }, c.progress, c.signal);
-      return { video: r.blob, name: `${base(f.name)}-clip.${extFor(fmt)}`, note: [fmtTime(b - a), bytes(r.blob.size), c.o.vmode === "exact" ? "" : km("copied without re-encoding; the cut lands on the nearest keyframe")].filter(Boolean).join(" · ") };
+      const exact = c.o.vmode === "exact", kf = exact ? null : await keyframeBefore(f, a);
+      const r = await convert(f, { format: fmt, start: a, end: b, mode: exact ? "exact" : "copy", ...(exact ? { bitrate: +c.o.q || undefined } : {}) }, c.progress, c.signal);
+      // Be straight about where a lossless cut begins: it can only start on a keyframe.
+      const snap = kf !== null && a - kf >= 0.05 ? km("copied without re-encoding; it starts at {t}, the keyframe {d} s before your start (pick Re-encode everything for the exact frame)", { t: fmtTime(kf), d: (a - kf).toFixed(1) }) : exact ? "" : km("copied without re-encoding; your start is on a keyframe, so the cut is exact");
+      return { video: r.blob, name: `${base(f.name)}-clip.${extFor(fmt)}`, note: [fmtTime(b - a), bytes(r.blob.size), snap].filter(Boolean).join(" · ") };
     };
   }
   const comp = find("video-compressor");
@@ -593,14 +596,14 @@ export function upgradeVideo(tools: KitTool[]) {
     comp.desc = "Smaller videos, faster than real time: quality or an exact target size, resolution, codec (H.264, H.265, VP9, AV1), frame rate";
     comp.input = "files"; comp.perFile = true;
     comp.opts = [...(comp.opts ?? []).map((x) => (x.key === "fmt" ? vfmt("fmt", "mp4") : x.key === "q" ? ({ ...x, label: "Bitrate", when: { key: "by", is: ["bitrate"] } } as Opt) : x)),
-      sel("by", "Make it smaller by", [["quality", "Quality"], ["size", "Target size"], ["bitrate", "Bitrate"]], "quality"), { ...vquality("fmt", "medium"), when: { key: "by", is: ["quality"] } } as Opt, { ...nm("vmb", "Target size", 10, 0.1, 100000, 0.1, "MB"), when: { key: "by", is: ["size"] } } as Opt, vcodec("fmt"), vfps("fmt"), ...vaudio("fmt")];
+      sel("by", "Make it smaller by", [["quality", "Quality"], ["size", "Target size"], ["bitrate", "Bitrate"]], "quality"), { ...vquality("fmt", "medium"), when: { key: "by", is: ["quality"] } } as Opt, { ...sel("vpre", "Fit for", [["custom", "My own size"], ["16", "WhatsApp (16 MB)"], ["10", "Discord (10 MB)"], ["25", "Email (25 MB)"]], "custom"), when: { key: "by", is: ["size"] } } as Opt, { ...nm("vmb", "Target size", 10, 0.1, 100000, 0.1, "MB"), when: { key: "vpre", is: ["custom"] } } as Opt, vcodec("fmt"), vfps("fmt"), ...vaudio("fmt")];
     comp.run = async (c) => {
       if (noWebCodecs()) return old(c);
       return batch(c.files, c, async (f, p) => {
         const info = await probeVideo(f), w = +c.o.w;
-        const e = engineOpts({ ...c.o, vmb: c.o.by === "size" ? c.o.vmb : 0, vmode: "exact" }, info.duration, "fmt");
+        const mb = c.o.by === "size" ? (+c.o.vpre > 0 ? +c.o.vpre : +c.o.vmb) : 0, e = engineOpts({ ...c.o, vmb: mb, vmode: "exact" }, info.duration, "fmt");
         const vo: VOpts = { ...e, format: e.format!, ...(c.o.by === "bitrate" ? { bitrate: +c.o.q } : {}), ...(w && w < info.width ? { width: w } : {}), mode: "exact" };
-        const r = c.o.by === "size" ? await convertToSize(f, vo, +c.o.vmb * 1e6, p, c.signal) : await convert(f, vo, p, c.signal);
+        const r = c.o.by === "size" ? await convertToSize(f, vo, mb * 1e6, p, c.signal) : await convert(f, vo, p, c.signal);
         return [{ name: `${base(f.name)}-small.${extFor(e.format!)}`, blob: r.blob, original: f, detail: r.note || undefined }];
       }, "compressed-videos.zip");
     };

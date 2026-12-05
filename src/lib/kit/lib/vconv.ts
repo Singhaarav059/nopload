@@ -191,3 +191,16 @@ export async function inspect(file: Blob) {
     };
   } finally { input.dispose(); }
 }
+
+// Where a copy-mode cut really starts: the keyframe at or before `at`, in seconds (the
+// picture can't start between keyframes without re-encoding). null if it can't be read.
+export async function keyframeBefore(file: Blob, at: number): Promise<number | null> {
+  const m = await lib();
+  const input = new m.Input({ source: new m.BlobSource(file), formats: m.ALL_FORMATS });
+  try {
+    const v = await input.getPrimaryVideoTrack();
+    if (!v) return null;
+    const p = await new m.EncodedPacketSink(v).getKeyPacket(at);
+    return p ? p.timestamp : null;
+  } catch { return null; } finally { input.dispose(); }
+}

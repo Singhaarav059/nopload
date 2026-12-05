@@ -243,11 +243,20 @@ export const MEDIA_TOOLS: KitTool[] = [
     if (o.norm) { const p1 = peak(out); if (p1 > 1e-6) gain(out, () => 0.891 / p1); }
     return audioOut(out, base(files[0].name), o);
   } }),
-  me({ slug: "remove-silence", name: "Remove Silence", desc: "Trim silent starts, ends and long pauses from recordings", keywords: "podcast trim pauses", accept: AUDIO, opts: [rg("th", "Silence below", -45, -80, -10, 1, "dB"), rg("min", "Shorten pauses longer than", 0.6, 0.1, 5, 0.1, "s"), rg("keep", "Leave this much pause", 0.25, 0, 2, 0.05, "s"), tog("edgesOnly", "Only trim start and end")], run: async ({ files, o }) => {
-    const b = await decodeAudio(files[0]), kept = keptParts(b, { th: +o.th, min: +o.min, keep: +o.keep, edgesOnly: !!o.edgesOnly });
+  me({ slug: "remove-silence", name: "Remove Silence", desc: "Voice clean-up on your device: cut silences, hum and noise, even out the loudness", keywords: "podcast trim pauses noise gate hum voice clean up normalise", accept: AUDIO, opts: [rg("th", "Silence below", -45, -80, -10, 1, "dB"), rg("min", "Shorten pauses longer than", 0.6, 0.1, 5, 0.1, "s"), rg("keep", "Leave this much pause", 0.25, 0, 2, 0.05, "s"), tog("edgesOnly", "Only trim start and end"),
+    { ...sel("noise", "Background noise", [["off", "Leave it"], ["light", "Turn down a little"], ["medium", "Turn down"], ["strong", "Turn down a lot"]], "off"), group: "Voice clean-up", help: "Learns the hiss of this recording from its quietest parts and turns it down between words." } as Opt,
+    { ...sel("hum", "Mains hum", [["off", "Leave it"], ["50", "Remove 50 Hz (Europe, India)"], ["60", "Remove 60 Hz (Americas)"]], "off"), group: "Voice clean-up" } as Opt,
+    { ...sel("norm", "Loudness", [["none", "Leave it"], ["peak", "Peak to −1 dB"], ["voice", "Even voice level (−16 LUFS)"]], "none"), group: "Voice clean-up" } as Opt], run: async ({ files, o }) => {
+    const b = await decodeAudio(files[0]), chs = Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c)), did: string[] = [];
+    const { removeHum, gate, normalisePeak, GATE_LEVELS } = await import("./lib/voice");
+    if (o.hum === "50" || o.hum === "60") { removeHum(chs, b.sampleRate, +o.hum as 50); did.push(km("{n} Hz hum removed", { n: String(o.hum) })); }
+    if (o.noise !== "off" && GATE_LEVELS[o.noise as keyof typeof GATE_LEVELS]) { gate(chs, b.sampleRate, GATE_LEVELS[o.noise as keyof typeof GATE_LEVELS]); did.push(km("noise turned down {n} dB", { n: String(GATE_LEVELS[o.noise as keyof typeof GATE_LEVELS]) })); }
+    const kept = keptParts(b, { th: +o.th, min: +o.min, keep: +o.keep, edgesOnly: !!o.edgesOnly });
     if (!kept.length) return { error: km("The whole file is below the silence level.") };
     const out = joinParts(b, kept);
-    return audioOut(out, `${base(files[0].name)}-tight`, o, km("{a} → {b} ({n}% shorter)", { a: fmtTime(b.duration), b: fmtTime(out.duration), n: fmt((1 - out.duration / b.duration) * 100, 0) }));
+    if (o.norm === "peak") { const o2 = Array.from({ length: out.numberOfChannels }, (_, c) => out.getChannelData(c)); if (normalisePeak(o2, -1)) did.push(km("peak at −1 dB")); }
+    else if (o.norm === "voice") { const { toLoudness } = await import("./lib/loudness"); const r = await toLoudness(out, -16, -1); if (Number.isFinite(r.before.integrated)) did.push(km("{a} → {b} LUFS", { a: fmt(r.before.integrated, 1), b: fmt(r.after.integrated, 1) })); }
+    return audioOut(out, `${base(files[0].name)}-tight`, o, [km("{a} → {b} ({n}% shorter)", { a: fmtTime(b.duration), b: fmtTime(out.duration), n: fmt((1 - out.duration / b.duration) * 100, 0) }), ...did].join(" · "));
   } }),
   me({ slug: "audio-info", name: "Audio Info and Loudness", desc: "Duration, sample rate, channels, loudness in LUFS, true peak, loudness range, clipping and a waveform", keywords: "lufs meter loudness meter true peak lra", accept: AUDIO, run: async ({ files }) => {
     const b = await decodeAudio(files[0]), p = peak(b), r = rms(b), own = await fileRate(files[0]);
