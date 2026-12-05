@@ -5,7 +5,7 @@ import { loadPdf } from "./organize";
 import { prepareQpdf, runQpdf } from "./qpdf";
 import { PdfError } from "./errors";
 import { decodeJpeg, decodeJpegCmyk, encodeJpeg, jpegFrame, prepareJpeg } from "./jpeg";
-import { asGray, cmykToRgb, luma, expandPalette, invert, palette, predictPng, resample, unpack, unpredictPng, type Pixels } from "./pixels";
+import { asGray, cmykToRgb, luma, expandPalette, invert, palette, predictPng, resample, toRGBA, unpack, unpredictPng, type Pixels } from "./pixels";
 import { placements } from "./placements";
 import { decodeByPdfjs } from "./pdfjsimage";
 
@@ -26,8 +26,12 @@ const LEVELS = {
 // is the scale under which an image is downsampled (default 0.8).
 // strip: data a reader never needs to show the pages: the document's details
 // (title, author, XMP) and files attached to it.
+// Per-image choice (the picker): leave the picture as it is, or use the
+// "recommended" (medium) or "extreme" (strong) level for it alone.
+export type ImageChoice = "keep" | "medium" | "strong";
+const CHOICES = { medium: LEVELS.recommended, strong: LEVELS.extreme } as const;
 export type Strip = { meta?: boolean; files?: boolean };
-export type Settings = { dpi: number; quality: number; maxSide: number; keepCmyk: boolean; gray?: boolean; resampleBelow?: number; strip?: Strip };
+export type Settings = { dpi: number; quality: number; maxSide: number; keepCmyk: boolean; gray?: boolean; resampleBelow?: number; strip?: Strip; perImage?: Record<string, ImageChoice> };
 
 // Decoded images kept between passes over the same file, up to `limit` bytes.
 export type PixelCache = { map: Map<string, Pixels | null>; bytes: number; limit: number };
@@ -230,9 +234,9 @@ export function levelSettings(o: { level: string; dpi?: number; quality?: number
   return { dpi, quality, maxSide: Math.round(dpi * 11.5), keepCmyk: quality >= 80 };
 }
 
-export async function compress(file: File, o: { level: string; dpi?: number; quality?: number; gray?: boolean; strip?: Strip }, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
+export async function compress(file: File, o: { level: string; dpi?: number; quality?: number; gray?: boolean; strip?: Strip; perImage?: Record<string, ImageChoice> }, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
   const original = await bytesOf(file);
-  const out = await shrink(file, { ...levelSettings(o), gray: !!o.gray, strip: o.strip }, progress, undefined, signal);
+  const out = await shrink(file, { ...levelSettings(o), gray: !!o.gray, strip: o.strip, perImage: o.perImage }, progress, undefined, signal);
   const stem = baseName(file.name);
   if (out.length >= original.length) {
     // Nothing to gain from the pixels; the parts asked to go still go.
@@ -243,18 +247,10 @@ export async function compress(file: File, o: { level: string; dpi?: number; qua
   return [{ name: `${stem}-compressed.pdf`, blob: pdfBlob(out), note: `saved:${original.length}:${out.length}` }];
 }
 
-// One compress pass with the given settings: the new file's bytes, which
-// may be larger than the original.
-export async function shrink(file: File, settings: Settings, progress?: Progress, cache?: PixelCache, signal?: AbortSignal): Promise<Uint8Array> {
-  const doc = await loadPdf(file, file.name);
-  const { dpi, quality, maxSide, keepCmyk, gray: toGray = false, resampleBelow = 0.8 } = settings;
-  const ctx = doc.context;
-
-  dropUnreachable(doc);
-  await dedupe(doc);
-  const placed = placements(doc);
-
-  // Soft masks are alpha channels; JPEG artefacts there show as fringes, so leave them.
+// The pictures Compress can re-encode: not alpha masks (JPEG artefacts there
+// show as fringes), stencil masks, or colour-key masked images (a key matches
+// exact colours, which re-encoding would break).
+function compressibleImages(ctx: PDFContext) {
   const masks = new Set<string>();
   for (const [, obj] of ctx.enumerateIndirectObjects()) {
     if (obj instanceof PDFRawStream) {
@@ -262,53 +258,90 @@ export async function shrink(file: File, settings: Settings, progress?: Progress
       if (m instanceof PDFRef) masks.add(m.toString());
     }
   }
-  const images = ctx.enumerateIndirectObjects().filter(
+  return ctx.enumerateIndirectObjects().filter(
     ([ref, obj]) =>
       obj instanceof PDFRawStream &&
       obj.dict.get(PDFName.of("Subtype")) === PDFName.of("Image") &&
       !masks.has(ref.toString()) &&
       !obj.dict.get(PDFName.of("ImageMask")) &&
-      // A colour-key mask matches exact colours, which re-encoding would break.
       !(obj.dict.lookup(PDFName.of("Mask")) instanceof PDFArray),
   ) as [PDFRef, PDFRawStream][];
+}
 
+// The picker's list: every picture with its size, a thumbnail and what each
+// choice would make of it, using the same encoder a real run does.
+export type ImageInfo = {
+  key: string; w: number; h: number; bytes: number;
+  // Drawn size on the page in points (0 when never drawn) and pixels per inch there.
+  drawnW: number; drawnH: number; ppi: number;
+  // Predicted bytes per choice ("keep" is the current size).
+  est: { keep: number; medium: number; strong: number };
+  thumb: { width: number; height: number; data: Uint8ClampedArray };
+};
+export const MIN_IMAGE_PIXELS = 64 * 64;
+
+export async function inspectImages(file: File, progress?: Progress, signal?: AbortSignal): Promise<{ images: ImageInfo[]; fileBytes: number }> {
+  const doc = await loadPdf(file, file.name);
+  const ctx = doc.context;
+  dropUnreachable(doc);
+  await dedupe(doc);
+  const placed = placements(doc);
+  const list = compressibleImages(ctx);
+  const out: ImageInfo[] = [];
   let done = 0;
-  for (const [ref, stream] of images) {
-    // Each image takes a moment on the main thread: let the page answer (Cancel) in between.
+  for (const [ref, stream] of list) {
     await yieldToPage();
     signal?.throwIfAborted();
-    progress?.(++done, images.length);
+    progress?.(++done, list.length);
     const d = stream.dict;
     const w = num(d, "Width");
     const h = num(d, "Height");
-    if (!w || !h || w * h < 64 * 64) continue;
-    // JPEG 2000 is decoded by pdf.js and may come back as JPEG, which is often
-    // half the size; its colours are then plain RGB or grey.
+    if (!w || !h || w * h < MIN_IMAGE_PIXELS) continue;
     const jpx = filterNames(d).includes("/JPXDecode");
-    // Alpha inside the JPEG 2000 data would be lost: leave those.
     if (jpx && num(d, "SMaskInData")) continue;
     const colour = colourOf(ctx, d.get(PDFName.of("ColorSpace"))) ?? (jpx ? { n: 3, space: PDFName.of("DeviceRGB") } : null);
-    if (!colour) continue; // Lab, Separation, DeviceN, CalRGB: leave untouched
-
-    const key = ref.toString();
+    if (!colour) continue;
     let px: Pixels | null;
-    if (cache?.map.has(key)) px = cache.map.get(key)!;
-    else {
-      try {
-        px = jpx ? (await decodeByPdfjs(ctx, stream, w, h, true))?.px ?? null : await readImage(stream, w, h, colour);
-      } catch {
-        px = null;
-      }
-      if (cache && (px?.data.length ?? 0) + cache.bytes <= cache.limit) {
-        cache.map.set(key, px);
-        cache.bytes += px?.data.length ?? 0;
-      }
+    try {
+      px = jpx ? (await decodeByPdfjs(ctx, stream, w, h, true))?.px ?? null : await readImage(stream, w, h, colour);
+    } catch {
+      px = null;
     }
     if (!px) continue;
+    const pixels = px;
+    const place = placed.get(ref.toString());
+    const bytes = stream.contents.length;
+    const size = async (s: Settings) => Math.min(bytes, (await recode(ctx, stream, colour, jpx, pixels, place, s))?.best.bytes.length ?? bytes);
+    const medium = await size({ ...LEVELS.recommended });
+    const strong = await size({ ...LEVELS.extreme });
+    // A thumbnail at most 72 px on a side.
+    let tp = px.ch === 4 ? cmykToRgb(px) : px;
+    const k = Math.min(1, 72 / Math.max(tp.w, tp.h));
+    if (k < 1) tp = resample(tp, Math.max(1, Math.round(tp.w * k)), Math.max(1, Math.round(tp.h * k)));
+    const rgba = toRGBA(tp as Pixels & { ch: 1 | 3 });
+    out.push({
+      key: ref.toString(), w, h, bytes,
+      drawnW: place?.w ?? 0, drawnH: place?.h ?? 0,
+      ppi: place && place.w > 0 && place.h > 0 ? Math.round(Math.min((w * 72) / place.w, (h * 72) / place.h)) : 0,
+      est: { keep: bytes, medium, strong },
+      thumb: { width: rgba.width, height: rgba.height, data: rgba.data },
+    });
+  }
+  return { images: out.sort((a, b) => b.bytes - a.bytes), fileBytes: (await bytesOf(file)).length };
+}
+
+// One image re-encoded under `s`: its new pixels and the smallest encoding,
+// or null when nothing beats the bytes it already has. `place` is the size
+// it is drawn at on the page, in points.
+export type Recoded = { out: Pixels; best: { bytes: Uint8Array; set: (nd: PDFDict) => void } };
+export async function recode(ctx: PDFContext, stream: PDFRawStream, colour: Colour, jpx: boolean, px: Pixels, place: { w: number; h: number } | undefined, settings: Settings): Promise<Recoded | null> {
+  const { dpi, quality, maxSide, keepCmyk, gray: toGray = false, resampleBelow = 0.8 } = settings;
+  const d = stream.dict;
+  const w = num(d, "Width") ?? 1;
+  const h = num(d, "Height") ?? 1;
     if (px.ch === 4 && !keepCmyk) px = cmykToRgb(px);
 
     // Target size from the resolution it's drawn at; images never drawn on a page fall back to a pixel cap.
-    const place = placed.get(ref.toString());
     const s = place && place.w > 0 && place.h > 0
       ? Math.min(1, Math.max((place.w / 72) * dpi / w, (place.h / 72) * dpi / h))
       : Math.min(1, maxSide / Math.max(w, h));
@@ -351,7 +384,60 @@ export async function shrink(file: File, settings: Settings, progress?: Progress
     }
 
     const best = candidates[0];
-    if (!best || best.bytes.length >= stream.contents.length) continue;
+  if (!best || best.bytes.length >= stream.contents.length) return null;
+  return { out, best };
+}
+
+// One compress pass with the given settings: the new file's bytes, which
+// may be larger than the original.
+export async function shrink(file: File, settings: Settings, progress?: Progress, cache?: PixelCache, signal?: AbortSignal): Promise<Uint8Array> {
+  const doc = await loadPdf(file, file.name);
+  const ctx = doc.context;
+
+  dropUnreachable(doc);
+  await dedupe(doc);
+  const placed = placements(doc);
+
+  const images = compressibleImages(ctx);
+
+  let done = 0;
+  for (const [ref, stream] of images) {
+    // Each image takes a moment on the main thread: let the page answer (Cancel) in between.
+    await yieldToPage();
+    signal?.throwIfAborted();
+    progress?.(++done, images.length);
+    const d = stream.dict;
+    const w = num(d, "Width");
+    const h = num(d, "Height");
+    if (!w || !h || w * h < MIN_IMAGE_PIXELS) continue;
+    // JPEG 2000 is decoded by pdf.js and may come back as JPEG, which is often
+    // half the size; its colours are then plain RGB or grey.
+    const jpx = filterNames(d).includes("/JPXDecode");
+    // Alpha inside the JPEG 2000 data would be lost: leave those.
+    if (jpx && num(d, "SMaskInData")) continue;
+    const colour = colourOf(ctx, d.get(PDFName.of("ColorSpace"))) ?? (jpx ? { n: 3, space: PDFName.of("DeviceRGB") } : null);
+    if (!colour) continue; // Lab, Separation, DeviceN, CalRGB: leave untouched
+
+    const key = ref.toString();
+    let px: Pixels | null;
+    if (cache?.map.has(key)) px = cache.map.get(key)!;
+    else {
+      try {
+        px = jpx ? (await decodeByPdfjs(ctx, stream, w, h, true))?.px ?? null : await readImage(stream, w, h, colour);
+      } catch {
+        px = null;
+      }
+      if (cache && (px?.data.length ?? 0) + cache.bytes <= cache.limit) {
+        cache.map.set(key, px);
+        cache.bytes += px?.data.length ?? 0;
+      }
+    }
+    if (!px) continue;
+    const choice = settings.perImage?.[key];
+    if (choice === "keep") continue;
+    const r = await recode(ctx, stream, colour, jpx, px, placed.get(key), choice ? { ...settings, ...CHOICES[choice] } : settings);
+    if (!r) continue;
+    const { out, best } = r;
     const nd = d.clone(ctx);
     nd.delete(PDFName.of("DecodeParms"));
     nd.delete(PDFName.of("Decode"));

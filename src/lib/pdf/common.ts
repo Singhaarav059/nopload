@@ -29,7 +29,7 @@ export type RedactReport = {
 };
 // PDF/A: the checks run on the result (src/lib/pdf/pdfacheck.ts) and what failed, by ISO 19005 clause.
 export type PdfaCheckReport = { kind: "pdfa"; level: string; checked: number; issues: { rule: string; clause: string; detail?: string }[] };
-export type Report = RedactReport | PdfaCheckReport;
+export type Report = RedactReport | PdfaCheckReport | import("./wordfidelity").WordReport;
 export type Progress = (done: number, total: number) => void;
 
 let pdfjsPromise: Promise<typeof import("pdfjs-dist")> | null = null;

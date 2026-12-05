@@ -122,7 +122,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
         return each(files, progress, (f, p) => compressToSize(f, { targetBytes: kb * 1024, gray: b(o.allowGray), raster: b(o.allowRaster), strip }, p, signal), signal);
       }
       const { compress } = await import("./optimize");
-      return each(files, progress, (f, p) => compress(f, { level: s(o.level), dpi: n(o.imageDpi), quality: n(o.imageQuality), gray: b(o.compressGray), strip }, p, signal), signal);
+      return each(files, progress, (f, p) => compress(f, { level: s(o.level), dpi: n(o.imageDpi), quality: n(o.imageQuality), gray: b(o.compressGray), strip, perImage: files.length === 1 ? (o.imagePlan as Record<string, "keep" | "medium" | "strong"> | undefined) : undefined }, p, signal), signal);
     }
     case "examKit": {
       const { examKit, examSpec } = await import("./examkit");
@@ -178,7 +178,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
       const { pdfToWord } = await import("./convert");
       return each(files, progress, async (f, p) => {
         await needPages(f, f.name);
-        return withOcr(f, o, p, (g, q) => pdfToWord(g, { wordMode: s(o.wordMode), quality: s(o.pictureQuality) }, q), signal);
+        return withOcr(f, o, p, (g, q) => pdfToWord(g, { wordMode: s(o.wordMode), quality: s(o.pictureQuality), rerender: b(o.wordRerender) }, q), signal);
       }, signal);
     }
     case "pdfToPpt": {

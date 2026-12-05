@@ -416,7 +416,7 @@ const ALL: Tool[] = [
   {
     id: "pdfToWord", slug: "pdf-to-word", category: "convertFrom", icon: "FileText", mode: "files",
     runtime: "browser", accept: PDF, multiple: true,
-    options: [{ key: "wordMode", type: "select", choices: ["editable", "exact"], default: "editable" }, { key: "pictureQuality", type: "select", choices: ["standard", "high"], default: "standard" }, ...AUTO_OCR],
+    options: [{ key: "wordMode", type: "select", choices: ["editable", "exact"], default: "editable" }, { key: "pictureQuality", type: "select", choices: ["standard", "high"], default: "standard" }, { key: "wordRerender", type: "toggle", default: false, when: { key: "wordMode", is: ["editable"] } }, ...AUTO_OCR],
   },
   {
     id: "pdfToPpt", slug: "pdf-to-powerpoint", category: "convertFrom", icon: "MonitorPlay", mode: "files",
