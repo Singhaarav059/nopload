@@ -843,24 +843,24 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       {errorBox}
       {convertBar}
       {consent}
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="grid gap-6 min-[860px]:grid-cols-[1fr_340px]">
         <div className="min-w-0">
           {board}
           {STAMPS.includes(tool.id) && files[0] && <StampPreview key={items[0].id} tool={tool.id as Stamp} file={files[0]} options={options} />}
           {tool.id === "split" && files.length === 1 && <SplitPreview key={items[0].id} file={files[0]} options={options} />}
         </div>
-        <aside className="card h-max p-5 lg:sticky lg:top-[88px]">
+        <aside className="card h-max p-5 min-[860px]:sticky min-[860px]:top-[88px] min-[860px]:max-h-[calc(100svh-104px)] min-[860px]:overflow-y-auto">
           <p className="mb-5 text-[14px] font-medium">{t("ws.options")}</p>
           {savedLine}
           <Options restore defs={tool.options} values={options} notes={notes} onChange={setOpt} />
           {tool.ai && <AiNotice task={tool.id} />}
-          <button className="btn btn-primary btn-lg mt-6 hidden w-full lg:inline-flex" onClick={start}>
+          <button className="btn btn-primary btn-lg mt-6 hidden w-full min-[860px]:inline-flex" onClick={start}>
             {t(`tool.${tool.id}.action`)} <ArrowRight size={18} className="rtl:rotate-180" />
           </button>
         </aside>
       </div>
       {/* Phones: the action stays in reach at the bottom. */}
-      <div data-sticky-action className="sticky bottom-0 z-30 -mx-4 mt-6 border-t border-line bg-[color-mix(in_oklab,var(--bg)_92%,transparent)] px-4 py-3 backdrop-blur lg:hidden">
+      <div data-sticky-action className="sticky bottom-0 z-30 -mx-4 mt-6 border-t border-line bg-[color-mix(in_oklab,var(--bg)_92%,transparent)] px-4 py-3 backdrop-blur min-[860px]:hidden">
         <button className="btn btn-primary btn-lg w-full" onClick={start}>
           {t(`tool.${tool.id}.action`)} <ArrowRight size={18} className="rtl:rotate-180" />
         </button>

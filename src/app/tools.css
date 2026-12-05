@@ -259,11 +259,11 @@
 
 .kw { display: grid; gap: 16px; align-items: start; }
 .kw-main { display: grid; gap: 16px; min-width: 0; }
-@media (min-width: 1024px) {
+@media (min-width: 860px) {
   .kw-split { grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; }
   .kw-panel { position: sticky; top: 76px; max-height: calc(100svh - 92px); overflow-y: auto; scrollbar-width: thin; }
 }
-@media (max-width: 1023px) {
+@media (max-width: 859px) {
   /* On a phone the settings come before the result, the button last among them. */
   .kw-split .kw-main { display: contents; }
   .kw-split .kw-out { order: 3; }
@@ -311,7 +311,7 @@
 
 /* Phones: the Run button stays in reach while the settings scroll, and every
    control in a tool is at least 44 px to tap. */
-@media (max-width: 1023px) {
+@media (max-width: 859px) {
   .kw-panel .kw-go { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 5; box-shadow: var(--shadow); }
 }
 @media (pointer: coarse) {
