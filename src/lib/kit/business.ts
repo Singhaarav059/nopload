@@ -1,4 +1,4 @@
-import { type KitTool, type Opt, fmt, sel, tog, nm, tx, ta, col, pic, num, own } from "./types";
+import { type KitTool, type Opt, type Out, type OutFile, fmt, sel, tog, nm, tx, ta, col, pic, num, own } from "./types";
 import { words } from "./utilities";
 import { km } from "./msg";
 
@@ -69,6 +69,8 @@ const KINDS: Record<string, Kind> = {
 // Characters the standard PDF fonts can draw (WinAnsi); others become close
 // stand-ins, used only when no bundled font has a glyph.
 const winAnsi = (s: string) => s.replace(/₹/g, "Rs.").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[–—]/g, "-").replace(/[^\x20-\x7e\xa0-\xff€£¥•…\n]/g, "?");
+
+const parseItems = (o: Record<string, unknown>) => String(o.items).split(/\r?\n/).map((l) => l.split("|").map((x) => x.trim())).filter((x) => x[0]).map(([d, q, p, c]) => ({ d, q: num(q, 1), p: num(p, 0), c: c ?? "" }));
 
 async function documentPdf(k: Kind, o: Record<string, unknown>) {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
@@ -149,7 +151,7 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
 
   // Items: "description | qty | price" per line, and an optional fourth part
   // (an HSN/SAC or item code) that gets its own column.
-  const items = String(o.items).split(/\r?\n/).map((l) => l.split("|").map((x) => x.trim())).filter((x) => x[0]).map(([d, q, p, c]) => ({ d, q: num(q, 1), p: num(p, 0), c: c ?? "" }));
+  const items = parseItems(o);
   const cols = k.prices ? [M, W - M - 230, W - M - 120, W - M] : [M, W - M];
   const codes = items.some((it) => it.c);
   const codeX = (k.prices ? cols[1] : W - M - 60) - 70;
@@ -249,11 +251,59 @@ async function documentPdf(k: Kind, o: Record<string, unknown>) {
   return { blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), total: t.total, due: t.paid && !k.paid ? t.due : null };
 }
 
+// E-invoice XML next to (or inside) the invoice PDF, for buyers whose systems read invoices by machine.
+const EIN = { group: "E-invoice" } as const;
+const whenE = { key: "einv", is: ["facturx", "ubl", "both"] };
+const EINV_OPTS: Opt[] = [
+  { ...sel("einv", "E-invoice", [["none", "PDF only"], ["facturx", "Factur-X / ZUGFeRD: PDF/A-3 with the XML inside"], ["ubl", "Peppol UBL XML, next to the PDF"], ["both", "Both"]], "none"), ...EIN, help: "A machine-readable copy of this invoice, for European public buyers and Peppol networks. Needs an email and a tax number for you and the customer, written in the address blocks." },
+  { ...tx("ecountry", "Your country (2 letters)", "IN"), ...EIN, when: whenE },
+  { ...tx("bcountry", "Customer's country (2 letters)", "IN"), ...EIN, when: whenE },
+  { ...tx("bref", "Customer's reference or PO number", ""), ...EIN, when: whenE, help: "Public buyers usually require one. Left empty, the invoice number is used." },
+  { ...tx("iban", "Your IBAN or bank account (to pay into)", ""), ...EIN, when: whenE },
+];
+async function eInvoiceOut(k: Kind, o: Record<string, unknown>, r: { blob: Blob; total: number; due: number | null }): Promise<Out> {
+  const { einvTotals, einvProblems, einvFatal, partyOf, ublInvoice, facturxXml, embedFacturX } = await import("./lib/einvoice");
+  const cur = String(o.cur ?? "").trim().toUpperCase();
+  const items = parseItems(o), t = totals(items.reduce((s, it) => s + it.q * it.p, 0), o);
+  const e = {
+    num: String(o.num ?? "").trim(), date: String(o.date ?? ""), due: o.due ? String(o.due) : undefined, cur,
+    buyerRef: String(o.bref ?? "").trim() || undefined, note: String(o.notes ?? "").trim() || undefined,
+    seller: partyOf(String(o.from_name ?? ""), String(o.from_addr ?? ""), String(o.ecountry ?? "").trim().toUpperCase()),
+    buyer: partyOf(String(o.to_name ?? ""), String(o.to_addr ?? ""), String(o.bcountry ?? "").trim().toUpperCase()),
+    unit: k.hours ? "HUR" : "C62", lines: items.map((it) => ({ name: it.d, code: it.c || undefined, qty: it.q, price: it.p })),
+    gross: !!o.incl, rate: num(o.tax), discount: t.disc, shipping: t.ship, round: !!o.round && cur !== "JPY", prepaid: t.paid,
+    iban: String(o.iban ?? "").replace(/\s+/g, "") || undefined, pay: String(o.pay ?? "").trim() || undefined,
+  };
+  const fatal = einvFatal(e);
+  if (fatal) return { error: fatal };
+  const name = String(o.num || "invoice").replace(/[^\w.-]+/g, "_"), kind = String(o.einv);
+  const files: OutFile[] = [];
+  const notes: string[] = [];
+  if (kind === "facturx" || kind === "both") {
+    const { pdfToPdfa } = await import("../pdf/convert");
+    const [a] = await pdfToPdfa(new File([r.blob], `${name}.pdf`, { type: "application/pdf" }), { pdfaDpi: "150", keepText: true, pdfaLevel: "3b" });
+    const bytes = await embedFacturX(new Uint8Array(await a.blob.arrayBuffer()), facturxXml(e));
+    files.push({ name: `${name}.pdf`, blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), detail: km("Factur-X / ZUGFeRD, EN 16931 profile") });
+    const bad = (a.report as { issues?: unknown[] } | undefined)?.issues?.length;
+    if (bad) notes.push(km("The PDF/A check found {n} issues.", { n: bad }));
+  }
+  if (kind === "ubl" || kind === "both") {
+    if (kind === "ubl") files.push({ name: `${name}.pdf`, blob: r.blob });
+    files.push({ name: `${name}-ubl.xml`, blob: new Blob([ublInvoice(e)], { type: "application/xml" }), detail: km("Peppol BIS Billing 3.0 (UBL 2.1)") });
+  }
+  const tt = einvTotals(e);
+  const pdfPays = r.due ?? r.total;
+  if (Math.abs(tt.payable - pdfPays) > 0.011) notes.push(km("The XML's amount to pay ({xml}) differs from the PDF's ({pdf}) by rounding of the lines.", { xml: moneyOf(tt.payable, cur), pdf: moneyOf(pdfPays, cur) }));
+  const missing = einvProblems(e);
+  if (missing.length) notes.push(km("Before sending it to a buyer's system, add: {what}.", { what: missing.join("; ") }));
+  return { files, note: [km("Total {total}", { total: moneyOf(tt.payable, cur) }), ...notes].join(" · ") };
+}
+
 const docTool = (slugName: string, name: string, desc: string, kind: string, featured = false): KitTool => {
   const k = KINDS[kind];
   // Headings over the settings, in the order they appear on the paper.
   const G: Record<string, string> = { from_name: "From", from_addr: "From", to_name: k.partyLabel, to_addr: k.partyLabel, ship_addr: k.partyLabel, num: "Details", date: "Details", due: "Details", datefmt: "Details", items: "Items", codeName: "Items", notes: "Notes and payment", pay: "Notes and payment", payqr: "Notes and payment", upi: "Notes and payment", paylink: "Notes and payment", logo: "Look", accent: "Look", size: "Look", sign: "Look", signImg: "Look", footer: "Look" };
-  const grouped = (list: Opt[]) => { let last = "Details"; return list.map((x) => { const g = G[x.key] ?? (["cur", "tax", "gst", "taxName", "incl", "disc", "discAmt", "ship", "round", "paidAmt"].includes(x.key) ? "Money" : last); last = g; return { ...x, group: g } as Opt; }); };
+  const grouped = (list: Opt[]) => { let last = "Details"; return list.map((x) => { const g = x.group ?? G[x.key] ?? (["cur", "tax", "gst", "taxName", "incl", "disc", "discAmt", "ship", "round", "paidAmt"].includes(x.key) ? "Money" : last); last = g; return { ...x, group: g } as Opt; }); };
   const shipKinds = ["invoice", "proforma", "quote", "bill", "po", "hours"];
   return b({
     slug: slugName, name, desc, featured, live: true,
@@ -268,10 +318,11 @@ const docTool = (slugName: string, name: string, desc: string, kind: string, fea
       { key: "items", label: k.prices ? `Items: description | ${k.hours ? "hours | rate" : "qty | price"} (one per line)` : "Items: description | qty (one per line)", type: "textarea", default: k.items, rows: 5, help: "Add a fourth part, like | 998314, for an HSN/SAC or item code: it gets its own column." } as Opt,
       tx("codeName", "Code column heading", "HSN/SAC"),
       ...(k.prices ? [curOpt, nm("tax", "Tax rate", kind === "receipt" ? 5 : 18, 0, 100, 0.5, "%"), tog("gst", "Split tax into CGST + SGST", kind !== "receipt"), tx("taxName", "Tax name", "GST"), tog("incl", "Prices already include tax"), nm("disc", "Discount", 0, 0, 100, 0.5, "%"), nm("discAmt", "Discount, as an amount", 0, 0), nm("ship", "Shipping", 0, 0), tog("round", "Round the total to a whole number"), ...(!k.paid && kind !== "credit" ? [nm("paidAmt", "Paid so far (shows the balance due)", 0, 0)] : []), tog("words", "Amount in words", true)] : []),
+      ...(kind === "invoice" || kind === "hours" ? EINV_OPTS : []),
       ta("notes", "Notes", k.note, 2), ...(k.prices && !k.paid ? [ta("pay", "Payment details", "Bank: HDFC Bank · A/C 50100123456789 · IFSC HDFC0001234 · UPI studionine@hdfcbank", 2), sel("payqr", "Payment QR code", [["none", "None"], ["upi", "UPI (India), with the amount due"], ["link", "A payment link"]]), { ...tx("upi", "UPI ID", "studionine@hdfcbank"), when: { key: "payqr", is: ["upi"] } } as Opt, { ...tx("paylink", "Payment link (https://…)", "", "https://pay.example.com/inv-0042"), when: { key: "payqr", is: ["link"] } } as Opt] : []),
       pic("logo", "Logo (PNG or JPEG)"), col("accent", "Accent colour", "#6b4eff"), sel("size", "Paper", [["a4", "A4"], ["letter", "US Letter"], ["legal", "US Legal"]]), tog("sign", "Signature line", !!k.signature), { ...pic("signImg", "Signature picture (PNG or JPEG)"), when: { key: "sign", is: [true] } } as Opt, tx("footer", "Footer", "Made privately with AllKit"),
     ]),
-    run: async ({ o }) => { const r = await documentPdf(k, o); return { pdf: r.blob, name: `${String(o.num || kind).replace(/[^\w.-]+/g, "_")}.pdf`, note: k.prices ? (r.due === null ? km("Total {total}", { total: moneyOf(r.total, o.cur) }) : r.due < 0 ? km("Total {total}, overpaid {due}", { total: moneyOf(r.total, o.cur), due: moneyOf(Math.abs(r.due), o.cur) }) : km("Total {total}, balance due {due}", { total: moneyOf(r.total, o.cur), due: moneyOf(Math.abs(r.due), o.cur) })) : undefined }; },
+    run: async ({ o }) => { const r = await documentPdf(k, o); if ((kind === "invoice" || kind === "hours") && o.einv && o.einv !== "none") return eInvoiceOut(k, o, r); return { pdf: r.blob, name: `${String(o.num || kind).replace(/[^\w.-]+/g, "_")}.pdf`, note: k.prices ? (r.due === null ? km("Total {total}", { total: moneyOf(r.total, o.cur) }) : r.due < 0 ? km("Total {total}, overpaid {due}", { total: moneyOf(r.total, o.cur), due: moneyOf(Math.abs(r.due), o.cur) }) : km("Total {total}, balance due {due}", { total: moneyOf(r.total, o.cur), due: moneyOf(Math.abs(r.due), o.cur) })) : undefined }; },
   });
 };
 
