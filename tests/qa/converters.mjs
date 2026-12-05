@@ -67,7 +67,7 @@ for (const engine of engines()) {
       await page.waitForTimeout(800);
       const input = await box.inputValue();
       must(/^id,name/.test(input), `after Swap the input isn't the CSV: ${input.slice(0, 60)}`);
-      await page.waitForFunction(() => /\[\s*\{/.test(document.querySelector("main")?.innerText ?? ""), null, { timeout: 15000 })
+      await page.waitForFunction(() => /^\s*\[\s*\{/.test(document.querySelectorAll("main textarea")[1]?.value ?? ""), null, { timeout: 15000 })
         .catch(async () => { throw new Error(`no JSON result after Swap: ${(await page.locator("main").innerText()).slice(0, 200)}`); });
       return `input now ${JSON.stringify(input.split("\n")[0])}`;
     } finally { await page.close(); }
