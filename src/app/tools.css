@@ -90,8 +90,8 @@
   .tp-main .tp-title { margin-top: 0; font-size: clamp(1.5rem, 2.6vw, 2rem); }
   .tp-badges { margin-top: 8px; }
   .tp-main .tp-work, .tp-main .tp-strip + .tp-work { margin-top: 14px; }
-  .tp-main .tp-strip { display: none; }
 }
+@media (max-height: 900px) and (min-width: 640px) { .tp-main .tp-strip { display: none; } }
 
 /* Phones: the tool first (Aarav 12-05). The name on one line, one short trust chip
    (it already proves "runs on your device", so that plain badge goes; a badge that
@@ -104,7 +104,7 @@
   .tp-lede { font-size: 15px; margin-top: 6px; }
   .tp-badges { margin-top: 10px; gap: 6px; }
   .tp-badges:has([data-privacy-chip]) > p.tp-badge { display: none; }
-  .tp-main .tp-strip { display: none; }
+  .tp-main:has(.tp-work [data-view]:not([data-view="select"])) .tp-strip { display: none; }
   .tp-main .tp-work, .tp-main .tp-strip + .tp-work { margin-top: 12px; }
 }
 

@@ -56,7 +56,7 @@ async function texts(bytes) {
   return out;
 }
 
-const action = (page) => page.locator("main aside.card button.btn-primary").first();
+const action = (page) => page.locator("main [data-sticky-action] button.btn-primary").first();
 // Runs the tool on `file` (after `set` changes options) and returns the downloaded bytes and the result text.
 async function run(page, file, set) {
   await page.locator("input[type=file]").first().setInputFiles(file);

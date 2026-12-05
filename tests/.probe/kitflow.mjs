@@ -1,0 +1,11 @@
+import pw from "playwright-core";
+const [slug,w,h,file]=[process.argv[2],+process.argv[3],+process.argv[4],process.argv[5]];
+const b=await pw.chromium.launch({executablePath:process.env.CHROME_PATH});
+const p=await b.newPage({viewport:{width:w,height:h}});
+await p.goto("http://localhost:3202/en/"+slug);await p.waitForTimeout(1500);
+const snap=async(l)=>console.log(l,JSON.stringify(await p.evaluate(()=>{const f=s=>{const e=document.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect();return [Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)]};return {vh:innerHeight,sy:Math.round(scrollY),drop:f(".dropzone,[data-dropzone]"),panel:f("aside.kw-panel"),go:f("button.kw-go"),out:f("section.kw-out"),dl:f("[data-gallery-zip]"),bar:f("[data-gallery-bar]"),gal:f("[data-result-gallery]")}})));
+await snap("empty");
+await p.setInputFiles("input[type=file]:not([webkitdirectory])","/Users/aarav/Claude/Projects/nopload-combined/tests/fixtures/images/"+file);
+await p.waitForTimeout(1500);await snap("file ");
+await p.locator("button.kw-go").first().click().catch(()=>{});await p.waitForTimeout(3500);await snap("ran  ");
+await b.close();

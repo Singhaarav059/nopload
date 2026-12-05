@@ -105,7 +105,7 @@ async function pdfToJpg(page) {
   const pdf = Buffer.from(threePagePdf());
   await page.goto(`${base}/en/pdf-to-jpg`, { waitUntil: "load" });
   await page.locator('input[type="file"]').first().setInputFiles({ name: "three.pdf", mimeType: "application/pdf", buffer: pdf });
-  const run = page.locator("main aside.card button.btn-primary").first();
+  const run = page.locator("main [data-sticky-action] button.btn-primary").first();
   await run.waitFor({ timeout: 30000 });
   await run.click();
   await page.waitForSelector("[data-result-gallery]", { timeout: 60000 });
@@ -237,7 +237,7 @@ async function compare(page) {
   // A PDF result: all its pages.
   await page.goto(`${base}/en/rotate-pdf`, { waitUntil: "load" });
   await page.locator('input[type="file"]').first().setInputFiles({ name: "three.pdf", mimeType: "application/pdf", buffer: Buffer.from(threePagePdf()) });
-  const run = page.locator("main aside.card button.btn-primary").first();
+  const run = page.locator("main [data-sticky-action] button.btn-primary").first();
   await run.waitFor({ timeout: 30000 });
   await run.click();
   await page.waitForSelector("[data-pdf-pages='3']", { timeout: 60000 });
