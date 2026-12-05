@@ -56,18 +56,26 @@ await suite(async ({ name, browser, test }) => {
 
   await test("a finger across the page scrolls it and picks nothing", async () => {
     const [x, y, w, h] = await box("[data-stage]");
-    const before = await page.evaluate(() => scrollY);
+    // The page scrolls in its own box (the editor fills the screen), or the window does.
+    const scrolled = () => page.evaluate(() => scrollY + (document.querySelector("[data-stage]")?.closest(".pe-page")?.scrollTop ?? 0));
+    const before = await scrolled();
     await swipe([x + w / 2, y + h * 0.7], [x + w / 2, y + h * 0.2]);
     await page.waitForTimeout(400);
-    const after = await page.evaluate(() => scrollY);
+    const after = await scrolled();
     const picked = await page.locator("[data-stage] [data-content-item]").count();
     if (picked) throw new Error(`${picked} picked while scrolling`);
+    // A page that fits its box whole (the editor fills the screen) has nowhere to scroll.
+    const fits = await page.evaluate(() => { const b = document.querySelector(".pe-page"); return Boolean(b && b.scrollHeight <= b.clientHeight + 1); });
+    if (fits) {
+      if (after !== before) throw new Error(`the page moved: ${before} → ${after}`);
+      return "the page fits its box: it stayed, nothing picked";
+    }
     if (after <= before) throw new Error(`no scroll: ${before} → ${after}`);
     return `scrolled ${Math.round(after - before)} px, nothing picked`;
   });
 
   await test("a tap picks; only what's picked moves, and only past a few pixels", async () => {
-    await page.evaluate(() => scrollTo(0, 0));
+    await page.evaluate(() => document.querySelector(".pe-page")?.scrollTo(0, 0));
     const target = page.locator('[data-stage] [data-content="text"]').first();
     await target.scrollIntoViewIfNeeded();
     const [x, y, w, h] = await box('[data-stage] [data-content="text"]');
@@ -118,7 +126,11 @@ await suite(async ({ name, browser, test }) => {
   await test("two fingers stretch the page, then it's drawn once at the new size", async () => {
     // The page's top a little under the toolbar, its middle on screen.
     // At once (the site scrolls smoothly): the box is read right after.
-    await page.evaluate(() => scrollBy({ top: document.querySelector("[data-stage]").getBoundingClientRect().top - 150, behavior: "instant" }));
+    await page.evaluate(() => {
+      const st = document.querySelector("[data-stage]"), box = st.closest(".pe-page");
+      if (box) box.scrollBy({ top: st.getBoundingClientRect().top - box.getBoundingClientRect().top - 8, behavior: "instant" });
+      else scrollBy({ top: st.getBoundingClientRect().top - 150, behavior: "instant" });
+    });
     const [x, y, w] = await box("[data-stage]");
     const cx = x + w / 2, cy = y + 200;
     const width0 = w;
