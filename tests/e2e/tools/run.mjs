@@ -90,6 +90,8 @@ for (const lang of langs) {
       const rec = { lang, slug, variant, ok: false, detail: "" };
       foreign = [];
       const page = await (spec.serverAI ? noWorker : ctx).newPage();
+      // Each variant starts from the defaults: the remembered settings of the last one (allkit:settings:*) must not leak in.
+      await page.addInitScript(() => { try { for (const k of Object.keys(localStorage)) if (k.startsWith("allkit:settings")) localStorage.removeItem(k); } catch { /* storage blocked */ } });
       const downloads = [];
       const errors = [];
       page.on("download", (d) => downloads.push(d));

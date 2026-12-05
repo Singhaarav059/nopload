@@ -1,0 +1,12 @@
+import pw from "playwright-core";
+const b=await pw.chromium.launch({executablePath:process.env.CHROME_PATH});
+const p=await b.newPage({viewport:{width:1280,height:900}});
+await p.goto("http://localhost:3202/en/jpg-to-pdf");await p.waitForTimeout(1200);
+const fs=await import("fs");await p.setInputFiles("input[type=file]:not([webkitdirectory])",["/Users/aarav/Claude/Projects/nopload-combined/tests/fixtures/images/motion.jpg","/Users/aarav/Claude/Projects/nopload-combined/tests/fixtures/images/bengali-scan.png"].filter(f=>fs.existsSync(f)));
+await p.waitForTimeout(1500);
+console.log(await p.evaluate(()=>[...document.querySelectorAll("aside select, aside input[type=checkbox]")].map(e=>(e.id||e.name)+"="+(e.type==="checkbox"?e.checked:e.value)).join(" | ")));
+await p.locator("aside select").nth(1).selectOption("2");
+console.log("after:",await p.evaluate(()=>[...document.querySelectorAll("aside select, aside input[type=checkbox]")].map(e=>e.type==="checkbox"?e.checked:e.value).join("|")));
+await p.locator("[data-sticky-action] button.btn-primary").click();await p.waitForTimeout(6000);
+console.log(await p.evaluate(()=>document.querySelector("main")?.innerText.replace(/\n+/g," ").slice(0,400)));
+await b.close();
