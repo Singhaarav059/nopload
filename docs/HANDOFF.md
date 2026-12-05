@@ -17,7 +17,15 @@ Repo: `combined` in this checkout (`/Users/aarav/Claude/Projects/nopload-combine
 ## Left to do, in order
 1. ~~Translate the remaining kit phrases~~: done 12-05. All 31 locales are at 5268/5268 (`kit-i18n check` is clean). After each `kit-i18n scan`, translate only the new phrases (sonnet, `todo <loc> opts 0 N`; `from` is 0-based).
 2. **Finish the unfinished editor branches** (each branch is `worktree-agent-<id>`; the worktrees are in `../pdf-tools/.claude/worktrees/agent-<id>`):
-   - `ae9502c7c14d1499d`, Image Editor full rebuild (+2.9k lines). **18 tsc errors** in ImageEditor.tsx and image-editor/Editor.tsx. Fix these first.
+   - `ae9502c7c14d1499d`, Image Editor full rebuild. Now type-check and lint clean (24407862), but NOT merged, never run in a browser, and **not wired in**.
+     - Gaps:
+       - KitWorkspace still mounts the old `ImageEditor.tsx`; switch it to `image-editor/Editor`.
+       - There are no `.ied-*` styles in tools.css (grid, tools, side panel, dialog).
+       - `Panels.tsx` and `ExportDialog.tsx` were written fresh and are plain.
+       - Background removal has no UI (`doc.cut` is unused).
+       - Straighten, Scale and Canvas apply on every keystroke.
+       - There is no drag-to-reorder for layers (`ed.moveTo` is unused).
+     - Finish with Opus: design-heavy work. Verify at 1000x650, 1440x1200 and 360x700, then merge.
    - `a123132986ede3fcf`, Edit PDF: in-place edits and one-screen layout. tsc clean, but unfinished.
    - `a516312e249dadb0d`, other editors: rich options and one screen. tsc clean, but unfinished.
    - Acceptance criteria (see memory feedback-edit-in-place-one-screen):
