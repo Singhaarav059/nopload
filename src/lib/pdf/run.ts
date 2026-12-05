@@ -166,9 +166,10 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
       }, progress).then((r) => r.length > 1 ? r : r.map((x) => ({ ...x, name: `scan-${new Date().toISOString().slice(0, 10)}.pdf` })));
     }
     case "pdfToJpg": {
-      const { pdfToImages, extractImages } = await import("./convert");
+      const { pdfToImages, extractImages, extractFigures } = await import("./convert");
       return each(files, progress, async (f, p) => {
         await needPages(f, f.name);
+        if (s(o.jpgMode) === "figures") return extractFigures(f, { figDpi: s(o.figDpi) || "300", figMin: n(o.figMin) || 50, figVector: o.figVector !== false, format: s(o.format) || "png", pageRange: s(o.pageRange), quality: n(o.imageQuality) || undefined }, p, signal);
         return s(o.jpgMode) === "images" ? extractImages(f, signal, o.imageMin === undefined ? 64 : n(o.imageMin))
           : pdfToImages(f, { dpi: s(o.dpi), customDpi: s(o.customDpi), format: s(o.format), pageRange: s(o.pageRange), transparent: b(o.transparent), quality: n(o.imageQuality) || undefined, pxWidth: n(o.pxWidth), gray: b(o.grayPages) }, p, signal);
       }, signal);

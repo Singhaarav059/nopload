@@ -12,7 +12,7 @@ import { decodeByPdfjs } from "./pdfjsimage";
 import { cmykToRgb, resample, type Pixels } from "./pixels";
 import { pageText, blocks, bodySizeOf, spans, dropChars, lineChars, type Line, type Run, type Span } from "./text";
 import { allLines, flow, grid, type Layout, type Table } from "./tables";
-import { documentLayout, figuresOf, type Figure, type PageLayout } from "./layout";
+import { documentLayout, figureBoxes, figuresOf, type Figure, type PageLayout } from "./layout";
 import { addInvisibleText } from "./textlayer";
 import { srgbProfile } from "./icc";
 import { loadPdf } from "./organize";
@@ -259,6 +259,66 @@ export async function pdfToImages(file: File, o: ImageOptions, progress?: Progre
     }
     if (!out.length) throw first;
     if (skipped.length) out[0].skipped = skipped;
+    return out;
+  } finally {
+    await closePdf(doc);
+  }
+}
+
+// Figures mode: each chart, diagram and photo on the chosen pages, cropped out of the
+// page drawn at `figDpi` and named from its caption ("report-p3-figure-2-revenue-by-quarter.png").
+// A page that can't be drawn that sharp is drawn at the most that fits, and says so.
+type FigureOptions = { figDpi: string; figMin: number; figVector: boolean; format: string; pageRange?: string; quality?: number };
+export async function extractFigures(file: File, o: FigureOptions, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
+  const doc = await openPdf(await file.arrayBuffer());
+  try {
+    const pages = [...pageSet(o.pageRange, doc.numPages)].sort((a, b) => a - b);
+    if (!pages.length) throw new PdfError("bad_ranges", file.name);
+    const layouts = await documentLayout(doc, (i) => progress?.(i / 2, doc.numPages));
+    const dpi = Math.min(MAX_IMAGE_DPI, Math.max(72, Number(o.figDpi) || 300));
+    const quality = o.quality && o.quality > 0 ? Math.min(100, o.quality) / 100 : 0.92;
+    const kit = KIT_FORMATS.has(o.format);
+    const type = kit ? `image/${o.format}` : IMAGE_TYPES[o.format as keyof typeof IMAGE_TYPES] ?? IMAGE_TYPES.png;
+    const enc = kit ? await import("@/lib/kit/lib/img") : null;
+    const out: Output[] = [];
+    const used = new Set<string>();
+    for (const [k, i] of pages.entries()) {
+      signal?.throwIfAborted();
+      const layout = layouts[i];
+      const found = figureBoxes(layout, { vector: o.figVector, min: Math.max(8, o.figMin) });
+      if (!found.length) continue;
+      const page = await doc.getPage(i + 1);
+      const want = dpi / 72;
+      const scale = fitScale(page, want, layout.rotation);
+      const canvas = await renderPage(page, scale, "#ffffff", { signal, rotation: layout.rotation });
+      page.cleanup();
+      try {
+        for (const [n, f] of found.entries()) {
+          const x = Math.floor(f.x0 * scale), y = Math.floor(f.y0 * scale);
+          const w = Math.max(1, Math.min(canvas.width - x, Math.ceil((f.x1 - f.x0) * scale))), h = Math.max(1, Math.min(canvas.height - y, Math.ceil((f.y1 - f.y0) * scale)));
+          const crop = document.createElement("canvas");
+          crop.width = w;
+          crop.height = h;
+          crop.getContext("2d")!.drawImage(canvas, x, y, w, h, 0, 0, w, h);
+          let blob: Blob;
+          if (enc) {
+            const off = new OffscreenCanvas(w, h);
+            off.getContext("2d")!.drawImage(crop, 0, 0);
+            blob = await enc.encode(off, o.format as "avif", quality);
+          } else blob = await canvasToBlob(crop, type, quality);
+          crop.width = crop.height = 0;
+          const words = f.caption.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 60).replace(/-$/, "");
+          let stem = `${baseName(file.name)}-p${i + 1}-${words || `figure-${n + 1}`}`;
+          for (let c = 2; used.has(stem); c++) stem = `${stem.replace(/-\d+$/, "")}-${c}`;
+          used.add(stem);
+          out.push({ name: `${stem}.${EXT[blob.type] ?? EXT[type]}`, blob, note: scale < want ? `lowerDpi:${Math.floor(scale * 72)}` : undefined });
+        }
+      } finally {
+        canvas.width = canvas.height = 0;
+      }
+      progress?.(0.5 + (k + 1) / pages.length / 2, 1);
+    }
+    if (!out.length) throw new PdfError("no_images", file.name);
     return out;
   } finally {
     await closePdf(doc);

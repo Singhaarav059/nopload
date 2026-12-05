@@ -16,6 +16,8 @@ export type Column = { x0: number; x1: number; items: Item[] };
 // One band of the page: a single column, or several read left to right.
 export type Section = { y0: number; y1: number; columns: Column[] };
 export type PageLayout = Layout & {
+  // Boxes of the paths drawn on the page, for finding charts and diagrams (see figureBoxes).
+  drawn: Rect[];
   figures: Figure[];
   // Pictures covering most of the page (a scan, a letterhead): they go behind
   // the text, and the text drawn on them stays text.
@@ -302,7 +304,7 @@ function finish(base: Base, { figures, backgrounds }: ReturnType<typeof figuresO
   };
 }
 
-type Base = Layout & { images: Rect[]; ocrLayer: boolean };
+type Base = Layout & { images: Rect[]; drawn: Rect[]; ocrLayer: boolean };
 
 async function basePage(page: PDFPageProxy): Promise<Base> {
   // A sideways table or a page turned with Rotate is read the way its text runs;
@@ -315,9 +317,9 @@ async function basePage(page: PDFPageProxy): Promise<Base> {
     // A line or two of invisible text is enough: a stamp or a note added
     // after OCR is visible, and may outweigh a short scanned page.
     const glyphs = edges.glyphs;
-    return { ...base, rotation, images: edges.images ?? [], ocrLayer: !!glyphs && glyphs.hidden > 0 && glyphs.hidden >= Math.min(20, glyphs.all / 2) };
+    return { ...base, rotation, images: edges.images ?? [], drawn: edges.drawn ?? [], ocrLayer: !!glyphs && glyphs.hidden > 0 && glyphs.hidden >= Math.min(20, glyphs.all / 2) };
   } catch {
-    return { width: text.width, height: text.height, rotation, tables: [], lines: text.lines, rest: text.items, images: [], ocrLayer: false };
+    return { width: text.width, height: text.height, rotation, tables: [], lines: text.lines, rest: text.items, images: [], drawn: [], ocrLayer: false };
   }
 }
 
@@ -338,4 +340,74 @@ export async function documentLayout(doc: PDFDocumentProxy, onPage?: (i: number)
   }
   const furniture = new Set([...counts].filter(([k, n]) => k && n >= 2 && n >= bases.length * 0.5).map(([k]) => k));
   return bases.map((b) => finish(b, figuresOf(b.images, b.width, b.height), furniture, body));
+}
+
+// ── Figures to save as pictures (PDF → JPG's figures mode)
+// Each chart, diagram and photo on a page as one box: stored pictures, merged, and (with
+// `vector`) clusters of drawn paths (bars, axes, boxes, arrows) that aren't a table's
+// rules, with the labels beside them; named from the caption near it ("Figure 3: ...").
+export type FigureBox = Rect & { caption: string };
+const CAPTION = /^(?:fig(?:ure|\.)?|chart|graph|diagram|photo|plate|image|illustration|exhibit|map|abb(?:ildung|\.)?|figura|figur|рис(?:унок|\.)?|图|圖|図)\s*\.?\s*[\dIVX]+[a-z]?(?![\p{L}\d])/iu;
+export const captionOf = (text: string) => (CAPTION.test(text.trim()) ? text.trim() : "");
+
+export function figureBoxes(layout: PageLayout, o: { vector: boolean; min: number }): FigureBox[] {
+  const { width, height } = layout;
+  const touch = (a: Rect, b: Rect, gap: number) => a.x0 <= b.x1 + gap && a.x1 >= b.x0 - gap && a.y0 <= b.y1 + gap && a.y1 >= b.y0 - gap;
+  const union = (a: Rect, b: Rect): Rect => ({ x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) });
+  // Boxes that touch (within `gap`) become one, until none do; `n` counts the parts.
+  const join = (list: (Rect & { n?: number })[], gap: number) => {
+    const out = list.map((r) => ({ ...r, n: r.n ?? 1 }));
+    for (let again = true; again; ) {
+      again = false;
+      for (let i = 0; i < out.length; i++) {
+        for (let j = out.length - 1; j > i; j--) {
+          if (!touch(out[i], out[j], gap)) continue;
+          Object.assign(out[i], union(out[i], out[j]), { n: out[i].n + out[j].n });
+          out.splice(j, 1);
+          again = true;
+        }
+      }
+    }
+    return out;
+  };
+  const inTable = (r: Rect) => layout.tables.some((t) => (r.x0 + r.x1) / 2 >= t.x - 2 && (r.x0 + r.x1) / 2 <= t.x + t.w + 2 && (r.y0 + r.y1) / 2 >= t.y - 2 && (r.y0 + r.y1) / 2 <= t.y + t.h + 2);
+  const thin = (r: Rect) => Math.min(r.x1 - r.x0, r.y1 - r.y0) < 1.5;
+  let boxes: Rect[] = layout.figures.map((f) => ({ ...f }));
+  if (o.vector) {
+    // Rules across the page and a table's lines aren't a drawing.
+    const parts = layout.drawn.filter((r) => !inTable(r) && !(thin(r) && Math.max(r.x1 - r.x0, r.y1 - r.y0) > width * 0.75));
+    for (const c of join(parts, 8)) {
+      const w = c.x1 - c.x0, h = c.y1 - c.y0;
+      const members = parts.filter((r) => r.x0 >= c.x0 - 0.5 && r.x1 <= c.x1 + 0.5 && r.y0 >= c.y0 - 0.5 && r.y1 <= c.y1 + 0.5);
+      // A stack of rules or underlines (all thin, all one way) isn't a figure; a chart has shapes or lines both ways.
+      const across = (r: Rect) => r.x1 - r.x0 >= r.y1 - r.y0;
+      const flat = members.every((r) => thin(r) && across(r)) || members.every((r) => thin(r) && !across(r));
+      if (c.n >= 5 && w >= o.min && h >= o.min && w * h <= width * height * 0.7 && !flat) boxes.push({ x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1 });
+    }
+  }
+  boxes = join(boxes, 3);
+  // Axis labels, legends and values sit just outside the drawing: take the short lines touching it.
+  const labels = layout.lines.filter((l) => l.w < width * 0.5 && !captionOf(l.text));
+  boxes = join(boxes.map((b) => {
+    let box: Rect = b;
+    for (const l of labels) {
+      const r = { x0: l.x, y0: l.y, x1: l.x + l.w, y1: l.y + l.size * 1.2 };
+      if (touch(r, b, 6)) box = union(box, r);
+    }
+    return box;
+  }), 3);
+  const pad = 4;
+  const captions = layout.lines.filter((l) => captionOf(l.text));
+  return boxes
+    .filter((b) => b.x1 - b.x0 >= o.min && b.y1 - b.y0 >= o.min)
+    .sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0)
+    .map((b) => {
+      const overlap = (l: Line) => Math.min(b.x1, l.x + l.w) - Math.max(b.x0, l.x) > Math.min(b.x1 - b.x0, l.w) * 0.3;
+      const below = captions.filter((l) => overlap(l) && l.y >= b.y1 - 4 && l.y <= b.y1 + 48).sort((p, q) => p.y - q.y)[0];
+      const above = captions.filter((l) => overlap(l) && l.y + l.size <= b.y0 + 4 && l.y + l.size >= b.y0 - 48).sort((p, q) => q.y - p.y)[0];
+      return {
+        x0: Math.max(0, b.x0 - pad), y0: Math.max(0, b.y0 - pad), x1: Math.min(width, b.x1 + pad), y1: Math.min(height, b.y1 + pad),
+        caption: (below ?? above)?.text.trim() ?? "",
+      };
+    });
 }
