@@ -89,7 +89,7 @@ export function StepTrail({ view, mode, cat, edit = false }: { view: "select" | 
       </ol>
 
       {tip && tips && (
-        <p key={tip} role="note" className={`${noPhoneTip}rise flex max-w-full items-center gap-2 rounded-xl bg-surface-2 py-1 pe-1 ps-3 text-start text-[13px] leading-snug text-ink-2 lg:max-w-[460px]`}>
+        <p key={tip} role="note" className={`${noPhoneTip}rise flex max-w-full items-center gap-2 rounded-xl bg-surface-2 py-1 pe-1 ps-3 text-start text-[13px] leading-snug text-ink-2 lg:min-h-11 lg:max-w-[460px]`}>
           <Lightbulb size={15} aria-hidden className="shrink-0 text-muted" />
           <span className="sr-only">{t("coach.label")}: </span>
           <span className="min-w-0 text-pretty">{t(tip)}</span>
