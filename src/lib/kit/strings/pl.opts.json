@@ -21,7 +21,7 @@
 "All (true colour)": "Wszystkie (pełny kolor)",
 "Dither (smooth gradients with fewer colours)": "Dithering (gładkie gradienty przy mniejszej liczbie kolorów)",
 "Squeeze (oxipng)": "Dociśnij (oxipng)",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "Zmniejsza PNG bez zmiany żadnego piksela. 0 to wyłączone (najszybciej), 6 najmniejszy i najwolniej.",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "Zmniejsza PNG bez zmiany żadnego piksela. Poziom 2 daje prawie całą oszczędność; 5 i 6 trwają kilka razy dłużej, a dają mniej niż 1% więcej.",
 "Compress (Deflate, lossless)": "Kompresja (Deflate, bezstratnie)",
 "Target size (0 = off)": "Rozmiar docelowy (0 = wył.)",
 "Lowers the quality, then the size, until each file fits.": "Obniża jakość, potem rozmiar, aż każdy plik się zmieści.",

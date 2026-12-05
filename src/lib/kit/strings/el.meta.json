@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "Προσθέστε διαφάνειες, κείμενο, σχήματα, εικόνες και πίνακες· σύρετε για μετακίνηση και τραβήξτε τις λαβές για αλλαγή μεγέθους. Η παρουσίαση μένει σε αυτό το πρόγραμμα περιήγησης.",
 "@guide.custom.slideseditor.3": "Πατήστε Παρουσίαση για προβολή σε πλήρη οθόνη ή αποθηκεύστε ως PowerPoint, PDF ή ιστοσελίδα.",
 "@guide.custom.imageeditor.1": "Ανοίξτε ή επικολλήστε ένα στιγμιότυπο οθόνης ή μια εικόνα.",
-"@guide.custom.imageeditor.2": "Κάντε κλικ σε οποιοδήποτε κείμενο για να το ξαναγράψετε ή προσθέστε κείμενο, βέλη, σχήματα, επισημάνσεις, θόλωση και αριθμημένα βήματα.",
-"@guide.custom.imageeditor.3": "Αποθηκεύστε ως PNG, JPG, WebP ή AVIF.",
+"@guide.custom.imageeditor.2": "Κάντε κλικ σε οποιοδήποτε κείμενο για να το ξαναγράψετε. Επιλέξτε οποιοδήποτε τμήμα για να το μετακινήσετε, να το αντιγράψετε, να το διαγράψετε, να του αλλάξετε χρώμα ή να το αντικαταστήσετε, ή προσθέστε κείμενο, εικόνες, βέλη, σχήματα, επισημάνσεις και θόλωμα.",
+"@guide.custom.imageeditor.3": "Αποθηκεύστε ως PNG, JPG, WebP, AVIF ή PDF ή κάντε αντιγραφή.",
 "@guide.custom.recorder.1": "Επιλέξτε το μικρόφωνο, την κάμερα ή την ποιότητα που θέλετε και πατήστε Έναρξη εγγραφής.",
 "@guide.custom.recorder.2": "Επιτρέψτε την πρόσβαση όταν το ζητήσει ο browser. Κάντε παύση, συνέχεια ή διακοπή όποτε θέλετε.",
 "@guide.custom.recorder.3": "Αναπαράγετε την εγγραφή στη σελίδα και κατεβάστε τη. Αποθηκεύεται μόνο εκεί που την αποθηκεύετε εσείς.",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "Περικοπή στο μέγεθος διαβατηρίου ή βίζας μιας χώρας στα 300 ή 600 DPI, διάταξη αντιγράφων σε φύλλο 4×6, 5×7, A4 ή Letter με γραμμές κοπής, και αρχείο κάτω από το όριο μεγέθους των online φορμών",
 "Redact Image": "Απόκρυψη σε εικόνα",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "Μαυρίστε, κάντε pixelate ή θολώστε πρόσωπα, ονόματα και αριθμούς σε φωτογραφία ή στιγμιότυπο οθόνης",
-"Image Editor": "Επεξεργαστής εικόνων",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "Επεξεργαστείτε ένα στιγμιότυπο οθόνης ή μια εικόνα σαν έγγραφο: αλλάξτε το κείμενο που ήδη έχει, προσθέστε κείμενο, βέλη, σχήματα, επισημάνσεις, θόλωμα και αριθμημένα βήματα",
+"Screenshot & Image Editor": "Επεξεργαστής στιγμιοτύπων και εικόνων",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "Επεξεργαστείτε ένα στιγμιότυπο οθόνης σαν έγγραφο Word: ξαναγράψτε το κείμενο που ήδη περιέχει, μετακινήστε, αντιγράψτε, διαγράψτε ή αντικαταστήστε οποιοδήποτε τμήμα, αλλάξτε το χρώμα σε κουμπιά και φόντα και προσθέστε κείμενο, εικόνες, βέλη, σχήματα, επισημάνσεις και θόλωμα",
+"Screenshot Editor": "Επεξεργαστής στιγμιοτύπων οθόνης",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "Ανεβάστε ένα στιγμιότυπο οθόνης και αλλάξτε οτιδήποτε σε αυτό όπως σε έγγραφο Word: ξαναγράψτε το κείμενό του, μετακινήστε, αντιγράψτε, διαγράψτε ή αντικαταστήστε οποιοδήποτε τμήμα, αλλάξτε το χρώμα σε κουμπιά και φόντα, προσθέστε εικόνες, βέλη και θόλωμα",
 "Photo Editor": "Επεξεργασία φωτογραφιών",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "Περικοπή, ίσιωμα, ρυθμίσεις, φίλτρα, σχέδιο και κείμενο σε μια φωτογραφία, όλα σε ένα μέρος",
 "Adjust Brightness, Contrast and Colour": "Φωτεινότητα, αντίθεση και χρώμα",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC σε MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Μετατροπή αρχείων FLAC σε MP3 (ή σε οποιαδήποτε άλλη μορφή) στον browser σας, μαζικά",
 "MP3 to WAV": "MP3 σε WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Μετατροπή αρχείων MP3 σε WAV (ή σε οποιαδήποτε άλλη μορφή) στον browser σας, μαζικά",
-"Tidy headings, bullets and spacing": "Τακτοποίηση τίτλων, κουκκίδων και αποστάσεων",
-"Find identical files by content (SHA-256), whatever their names": "Βρείτε πανομοιότυπα αρχεία κατά περιεχόμενο (SHA-256), όποιο κι αν είναι το όνομά τους"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Μετατροπή αρχείων MP3 σε WAV (ή σε οποιαδήποτε άλλη μορφή) στον browser σας, μαζικά"
 }

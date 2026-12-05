@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "Tambah slaid, teks, bentuk, gambar dan jadual; seret untuk mengalih dan tarik pemegang untuk mengubah saiz. Pembentangan anda disimpan dalam pelayar ini.",
 "@guide.custom.slideseditor.3": "Tekan Bentang untuk menunjukkannya skrin penuh, atau simpan sebagai PowerPoint, PDF atau halaman web.",
 "@guide.custom.imageeditor.1": "Buka atau tampal tangkapan skrin atau gambar.",
-"@guide.custom.imageeditor.2": "Klik mana-mana teks di dalamnya untuk menaip semula, atau tambah teks, anak panah, bentuk, serlahan, kabur dan langkah bernombor.",
-"@guide.custom.imageeditor.3": "Simpan sebagai PNG, JPG, WebP atau AVIF.",
+"@guide.custom.imageeditor.2": "Klik mana-mana teks di dalamnya untuk menaip semula. Pilih mana-mana bahagian untuk mengalih, menyalin, memadam, menukar warna atau menggantikannya, atau tambah teks, gambar, anak panah, bentuk, serlahan dan kabur.",
+"@guide.custom.imageeditor.3": "Simpan sebagai PNG, JPG, WebP, AVIF atau PDF, atau salin.",
 "@guide.custom.recorder.1": "Pilih mikrofon, kamera atau kualiti yang anda mahu, kemudian tekan Mula merakam.",
 "@guide.custom.recorder.2": "Benarkan akses apabila pelayar anda meminta. Jeda, sambung atau henti bila-bila masa.",
 "@guide.custom.recorder.3": "Mainkan semula rakaman pada halaman dan muat turun. Ia disimpan hanya di tempat anda menyimpannya.",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "Pangkas kepada saiz pasport atau visa sesebuah negara pada 300 atau 600 DPI, susun salinan pada helaian 4×6, 5×7, A4 atau Letter dengan garis potong, dan kekalkan fail di bawah had saiz untuk borang dalam talian",
 "Redact Image": "Sunting Imej",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "Hitamkan, pikselkan atau kaburkan wajah, nama dan nombor dalam foto atau tangkapan skrin",
-"Image Editor": "Editor Imej",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "Sunting tangkapan skrin atau gambar seperti dokumen: tukar teks yang sedia ada, tambah teks, anak panah, bentuk, sorotan, kabur dan langkah bernombor",
+"Screenshot & Image Editor": "Editor Tangkapan Skrin & Imej",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "Sunting tangkapan skrin seperti dokumen Word: taip semula teks yang sedia ada, alih, salin, padam atau ganti mana-mana bahagian, tukar warna butang dan latar belakang, serta tambah teks, gambar, anak panah, bentuk, serlahan dan kabur",
+"Screenshot Editor": "Editor Tangkapan Skrin",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "Muat naik tangkapan skrin dan ubah apa sahaja di dalamnya seperti dokumen Word: taip semula teksnya, alih, salin, padam atau ganti mana-mana bahagian, tukar warna butang dan latar belakang, tambah gambar, anak panah dan kabur",
 "Photo Editor": "Editor Foto",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "Pangkas, luruskan, laraskan, tapis, lukis dan tambah teks pada foto, semuanya di satu tempat",
 "Adjust Brightness, Contrast and Colour": "Laraskan Kecerahan, Kontras dan Warna",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC ke MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Tukar fail FLAC kepada MP3 (atau format lain) dalam pelayar anda, secara pukal",
 "MP3 to WAV": "MP3 ke WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Tukar fail MP3 kepada WAV (atau format lain) dalam pelayar anda, secara pukal",
-"Tidy headings, bullets and spacing": "Kemaskan tajuk, bulet dan jarak",
-"Find identical files by content (SHA-256), whatever their names": "Cari fail yang serupa mengikut kandungan (SHA-256), apa pun namanya"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Tukar fail MP3 kepada WAV (atau format lain) dalam pelayar anda, secara pukal"
 }

@@ -21,7 +21,7 @@
 "All (true colour)": "सभी (ट्रू कलर)",
 "Dither (smooth gradients with fewer colours)": "डिदर (कम रंगों में चिकने ग्रेडिएंट)",
 "Squeeze (oxipng)": "और दबाएँ (oxipng)",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "एक भी पिक्सेल बदले बिना PNG छोटा करता है। 0 बंद है (सबसे तेज़), 6 सबसे छोटा और सबसे धीमा।",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "एक भी पिक्सेल बदले बिना PNG छोटा करता है। लेवल 2 से लगभग पूरी बचत मिल जाती है; 5 और 6 कई गुना ज़्यादा समय लेते हैं और 1% से भी कम अतिरिक्त बचत देते हैं।",
 "Compress (Deflate, lossless)": "कंप्रेस करें (Deflate, लॉसलेस)",
 "Target size (0 = off)": "लक्षित साइज़ (0 = बंद)",
 "Lowers the quality, then the size, until each file fits.": "हर फ़ाइल के फ़िट होने तक पहले क्वालिटी, फिर साइज़ घटाता है।",

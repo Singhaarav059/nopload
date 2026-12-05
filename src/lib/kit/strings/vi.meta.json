@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "Thêm trang chiếu, văn bản, hình, ảnh và bảng; kéo để di chuyển và kéo các tay cầm để đổi kích thước. Bản trình bày được giữ trong trình duyệt này.",
 "@guide.custom.slideseditor.3": "Nhấn Trình chiếu để hiện toàn màn hình, hoặc lưu dưới dạng PowerPoint, PDF hay trang web.",
 "@guide.custom.imageeditor.1": "Mở hoặc dán ảnh chụp màn hình hay hình ảnh.",
-"@guide.custom.imageeditor.2": "Nhấp vào bất kỳ chữ nào trong ảnh để gõ lại, hoặc thêm chữ, mũi tên, hình, tô sáng, làm mờ và các bước đánh số.",
-"@guide.custom.imageeditor.3": "Lưu dưới dạng PNG, JPG, WebP hoặc AVIF.",
+"@guide.custom.imageeditor.2": "Nhấp vào bất kỳ chữ nào trong ảnh để gõ lại. Chọn bất kỳ phần nào để di chuyển, sao chép, xóa, đổi màu hoặc thay thế, hoặc thêm chữ, hình ảnh, mũi tên, hình khối, tô sáng và làm mờ.",
+"@guide.custom.imageeditor.3": "Lưu dưới dạng PNG, JPG, WebP, AVIF hoặc PDF, hoặc sao chép.",
 "@guide.custom.recorder.1": "Chọn micrô, camera hoặc chất lượng bạn muốn, rồi nhấn Bắt đầu ghi.",
 "@guide.custom.recorder.2": "Cho phép truy cập khi trình duyệt hỏi. Tạm dừng, tiếp tục hoặc dừng bất cứ lúc nào.",
 "@guide.custom.recorder.3": "Phát lại bản ghi trên trang và tải xuống. Bản ghi chỉ được lưu ở nơi bạn lưu nó.",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "Cắt theo cỡ ảnh hộ chiếu hoặc thị thực của từng nước ở 300 hoặc 600 DPI, xếp nhiều bản trên tờ 4×6, 5×7, A4 hoặc Letter có đường cắt, và giữ tệp dưới giới hạn dung lượng cho biểu mẫu trực tuyến",
 "Redact Image": "Che thông tin trong ảnh",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "Bôi đen, làm vỡ điểm ảnh hoặc làm mờ khuôn mặt, tên và con số trong ảnh hoặc ảnh chụp màn hình",
-"Image Editor": "Trình chỉnh sửa hình ảnh",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "Chỉnh sửa ảnh chụp màn hình hoặc hình ảnh như một tài liệu: đổi chữ có sẵn trong ảnh, thêm chữ, mũi tên, hình dạng, đánh dấu, làm mờ và các bước đánh số",
+"Screenshot & Image Editor": "Trình sửa ảnh chụp màn hình và hình ảnh",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "Chỉnh sửa ảnh chụp màn hình như tài liệu Word: gõ lại chữ có sẵn, di chuyển, sao chép, xóa hoặc thay thế bất kỳ phần nào, đổi màu nút và nền, và thêm chữ, hình ảnh, mũi tên, hình khối, tô sáng và làm mờ",
+"Screenshot Editor": "Trình chỉnh sửa ảnh chụp màn hình",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "Tải lên ảnh chụp màn hình và thay đổi bất cứ thứ gì như trong tài liệu Word: gõ lại chữ, di chuyển, sao chép, xóa hoặc thay thế bất kỳ phần nào, đổi màu nút và nền, thêm hình ảnh, mũi tên và làm mờ",
 "Photo Editor": "Trình chỉnh sửa ảnh",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "Cắt, làm thẳng, điều chỉnh, áp bộ lọc, vẽ và thêm chữ vào ảnh, tất cả ở một nơi",
 "Adjust Brightness, Contrast and Colour": "Chỉnh độ sáng, độ tương phản và màu sắc",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC sang MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Chuyển tệp FLAC sang MP3 (hoặc định dạng khác) ngay trong trình duyệt, hàng loạt",
 "MP3 to WAV": "MP3 sang WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Chuyển tệp MP3 sang WAV (hoặc định dạng khác) ngay trong trình duyệt, hàng loạt",
-"Tidy headings, bullets and spacing": "Chỉnh gọn tiêu đề, dấu đầu dòng và khoảng cách",
-"Find identical files by content (SHA-256), whatever their names": "Tìm tệp giống hệt nhau theo nội dung (SHA-256), dù tên khác nhau"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Chuyển tệp MP3 sang WAV (hoặc định dạng khác) ngay trong trình duyệt, hàng loạt"
 }

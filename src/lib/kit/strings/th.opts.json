@@ -21,7 +21,7 @@
 "All (true colour)": "ทั้งหมด (สีจริง)",
 "Dither (smooth gradients with fewer colours)": "Dither (ไล่ระดับสีนุ่มนวลด้วยสีที่น้อยลง)",
 "Squeeze (oxipng)": "บีบให้เล็ก (oxipng)",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "ทำให้ PNG เล็กลงโดยไม่เปลี่ยนพิกเซลใดเลย 0 คือปิด (เร็วที่สุด) 6 เล็กที่สุดและช้าที่สุด",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "ทำให้ PNG เล็กลงโดยไม่เปลี่ยนพิกเซลใดเลย ระดับ 2 ได้ผลการลดขนาดเกือบทั้งหมดแล้ว ส่วน 5 และ 6 ใช้เวลานานขึ้นหลายเท่าแต่เล็กลงอีกไม่ถึง 1%",
 "Compress (Deflate, lossless)": "บีบอัด (Deflate ไม่เสียคุณภาพ)",
 "Target size (0 = off)": "ขนาดเป้าหมาย (0 = ปิด)",
 "Lowers the quality, then the size, until each file fits.": "ลดคุณภาพ แล้วลดขนาด จนกว่าแต่ละไฟล์จะพอดี",

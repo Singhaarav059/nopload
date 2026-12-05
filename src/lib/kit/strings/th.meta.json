@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "เพิ่มสไลด์ ข้อความ รูปร่าง รูปภาพ และตาราง ลากเพื่อย้าย และลากที่จับเพื่อปรับขนาด งานนำเสนอจะเก็บไว้ในเบราว์เซอร์นี้",
 "@guide.custom.slideseditor.3": "กดนำเสนอเพื่อแสดงเต็มหน้าจอ หรือบันทึกเป็น PowerPoint, PDF หรือหน้าเว็บ",
 "@guide.custom.imageeditor.1": "เปิดหรือวางภาพหน้าจอหรือรูปภาพ",
-"@guide.custom.imageeditor.2": "คลิกข้อความใดก็ได้ในภาพเพื่อพิมพ์ใหม่ หรือเพิ่มข้อความ ลูกศร รูปร่าง ไฮไลต์ ภาพเบลอ และขั้นตอนแบบมีหมายเลข",
-"@guide.custom.imageeditor.3": "บันทึกเป็น PNG, JPG, WebP หรือ AVIF",
+"@guide.custom.imageeditor.2": "คลิกข้อความใดก็ได้ในภาพเพื่อพิมพ์ใหม่ เลือกส่วนใดก็ได้เพื่อย้าย คัดลอก ลบ เปลี่ยนสี หรือแทนที่ หรือเพิ่มข้อความ รูปภาพ ลูกศร รูปทรง ไฮไลต์ และการเบลอ",
+"@guide.custom.imageeditor.3": "บันทึกเป็น PNG, JPG, WebP, AVIF หรือ PDF หรือคัดลอกไว้",
 "@guide.custom.recorder.1": "เลือกไมโครโฟน กล้อง หรือคุณภาพที่ต้องการ แล้วกด เริ่มบันทึก",
 "@guide.custom.recorder.2": "อนุญาตการเข้าถึงเมื่อเบราว์เซอร์ถาม หยุดชั่วคราว ทำต่อ หรือหยุดได้ทุกเมื่อ",
 "@guide.custom.recorder.3": "เล่นไฟล์ที่บันทึกบนหน้าและดาวน์โหลด ไฟล์จะถูกบันทึกไว้เฉพาะที่ที่คุณบันทึกเท่านั้น",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "ครอปตามขนาดพาสปอร์ตหรือวีซ่าของแต่ละประเทศที่ 300 หรือ 600 DPI จัดหลายรูปบนแผ่น 4×6, 5×7, A4 หรือ Letter พร้อมเส้นตัด และคุมขนาดไฟล์ให้ไม่เกินขีดจำกัดของฟอร์มออนไลน์",
 "Redact Image": "ปิดบังข้อมูลในรูป",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "ทาดำ ทำพิกเซล หรือเบลอใบหน้า ชื่อ และตัวเลขในรูปถ่ายหรือภาพหน้าจอ",
-"Image Editor": "โปรแกรมแก้ไขรูปภาพ",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "แก้ไขภาพหน้าจอหรือรูปภาพเหมือนเอกสาร: เปลี่ยนข้อความที่มีอยู่ในภาพ เพิ่มข้อความ ลูกศร รูปทรง ไฮไลต์ การเบลอ และขั้นตอนแบบมีหมายเลข",
+"Screenshot & Image Editor": "โปรแกรมแก้ไขภาพหน้าจอและรูปภาพ",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "แก้ไขภาพหน้าจอได้เหมือนเอกสาร Word: พิมพ์ข้อความที่มีอยู่ใหม่ ย้าย คัดลอก ลบ หรือแทนที่ส่วนใดก็ได้ เปลี่ยนสีปุ่มและพื้นหลัง และเพิ่มข้อความ รูปภาพ ลูกศร รูปทรง ไฮไลต์ และการเบลอ",
+"Screenshot Editor": "โปรแกรมแก้ไขภาพหน้าจอ",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "อัปโหลดภาพหน้าจอแล้วเปลี่ยนอะไรก็ได้เหมือนในเอกสาร Word: พิมพ์ข้อความใหม่ ย้าย คัดลอก ลบ หรือแทนที่ส่วนใดก็ได้ เปลี่ยนสีปุ่มและพื้นหลัง เพิ่มรูปภาพ ลูกศร และการเบลอ",
 "Photo Editor": "แก้ไขรูปถ่าย",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "ครอป ปรับให้ตรง ปรับแต่ง ใส่ฟิลเตอร์ วาด และเพิ่มข้อความบนรูป ทั้งหมดในที่เดียว",
 "Adjust Brightness, Contrast and Colour": "ปรับความสว่าง คอนทราสต์ และสี",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC เป็น MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "แปลงไฟล์ FLAC เป็น MP3 (หรือรูปแบบอื่น) ในเบราว์เซอร์ ทีละหลายไฟล์",
 "MP3 to WAV": "MP3 เป็น WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "แปลงไฟล์ MP3 เป็น WAV (หรือรูปแบบอื่น) ในเบราว์เซอร์ ทีละหลายไฟล์",
-"Tidy headings, bullets and spacing": "จัดหัวข้อ สัญลักษณ์หัวข้อย่อย และระยะห่างให้เรียบร้อย",
-"Find identical files by content (SHA-256), whatever their names": "หาไฟล์ที่เหมือนกันตามเนื้อหา (SHA-256) ไม่ว่าจะชื่ออะไร"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "แปลงไฟล์ MP3 เป็น WAV (หรือรูปแบบอื่น) ในเบราว์เซอร์ ทีละหลายไฟล์"
 }

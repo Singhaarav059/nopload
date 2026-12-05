@@ -21,7 +21,7 @@
 "All (true colour)": "Alla (fullfärg)",
 "Dither (smooth gradients with fewer colours)": "Dithering (mjuka övertoningar med färre färger)",
 "Squeeze (oxipng)": "Pressa ihop (oxipng)",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "Gör PNG-filen mindre utan att ändra en pixel. 0 är av (snabbast), 6 minst och långsammast.",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "Gör PNG-filen mindre utan att ändra en pixel. Nivå 2 ger nästan hela besparingen; 5 och 6 tar flera gånger längre tid för under 1 % mer.",
 "Compress (Deflate, lossless)": "Komprimera (Deflate, förlustfritt)",
 "Target size (0 = off)": "Målstorlek (0 = av)",
 "Lowers the quality, then the size, until each file fits.": "Sänker kvaliteten, sedan storleken, tills varje fil får plats.",

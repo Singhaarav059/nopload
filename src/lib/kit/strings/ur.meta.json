@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "سلائیڈز، متن، اشکال، تصاویر اور جدول شامل کریں؛ ہٹانے کے لیے گھسیٹیں اور سائز بدلنے کے لیے ہینڈل کھینچیں۔ آپ کی پریزنٹیشن اسی براؤزر میں رہتی ہے۔",
 "@guide.custom.slideseditor.3": "پوری اسکرین پر دکھانے کے لیے پیش کریں دبائیں، یا اسے PowerPoint، PDF یا ویب صفحے کے طور پر محفوظ کریں۔",
 "@guide.custom.imageeditor.1": "اسکرین شاٹ یا تصویر کھولیں یا پیسٹ کریں۔",
-"@guide.custom.imageeditor.2": "اس میں کسی بھی متن پر کلک کر کے اسے دوبارہ لکھیں، یا متن، تیر، اشکال، نمایاں نشان، دھندلاہٹ اور نمبر والے مراحل شامل کریں۔",
-"@guide.custom.imageeditor.3": "اسے PNG، JPG، WebP یا AVIF کے طور پر محفوظ کریں۔",
+"@guide.custom.imageeditor.2": "اس میں کسی بھی متن پر کلک کر کے اسے دوبارہ ٹائپ کریں۔ کوئی بھی حصہ منتخب کر کے اسے منتقل کریں، کاپی کریں، حذف کریں، اس کا رنگ بدلیں یا اس کی جگہ کچھ اور لگائیں، یا متن، تصویریں، تیر، شکلیں، ہائی لائٹ اور دھندلاہٹ شامل کریں۔",
+"@guide.custom.imageeditor.3": "اسے PNG، JPG، WebP، AVIF یا PDF کے طور پر محفوظ کریں، یا کاپی کریں۔",
 "@guide.custom.recorder.1": "اپنا مطلوبہ مائیکروفون، کیمرا یا کوالٹی منتخب کریں، پھر ریکارڈنگ شروع کریں دبائیں۔",
 "@guide.custom.recorder.2": "جب براؤزر پوچھے تو اجازت دیں۔ جب چاہیں روکیں، دوبارہ شروع کریں یا بند کریں۔",
 "@guide.custom.recorder.3": "ریکارڈنگ صفحے پر ہی سنیں اور ڈاؤن لوڈ کریں۔ یہ صرف وہیں محفوظ ہوتی ہے جہاں آپ اسے محفوظ کریں۔",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "کسی ملک کے پاسپورٹ یا ویزا سائز میں 300 یا 600 DPI پر کراپ کریں، 4×6، 5×7، A4 یا Letter شیٹ پر کٹنگ لائنوں کے ساتھ کاپیاں ترتیب دیں، اور آن لائن فارمز کے لیے فائل کو سائز کی حد میں رکھیں",
 "Redact Image": "تصویر میں چیزیں چھپائیں",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "فوٹو یا اسکرین شاٹ میں چہرے، نام اور نمبر سیاہ، پکسلیٹ یا دھندلے کریں",
-"Image Editor": "امیج ایڈیٹر",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "اسکرین شاٹ یا تصویر کو دستاویز کی طرح ایڈٹ کریں: اس میں موجود متن بدلیں، متن، تیر، اشکال، ہائی لائٹ، دھندلاہٹ اور نمبر والے مراحل شامل کریں",
+"Screenshot & Image Editor": "اسکرین شاٹ اور امیج ایڈیٹر",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "اسکرین شاٹ کو Word دستاویز کی طرح ایڈٹ کریں: اس میں پہلے سے موجود متن دوبارہ ٹائپ کریں، کسی بھی حصے کو منتقل، کاپی، حذف یا تبدیل کریں، بٹنوں اور پس منظر کا رنگ بدلیں، اور متن، تصویریں، تیر، شکلیں، ہائی لائٹ اور دھندلاہٹ شامل کریں",
+"Screenshot Editor": "اسکرین شاٹ ایڈیٹر",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "اسکرین شاٹ اپ لوڈ کریں اور Word دستاویز کی طرح اس میں کچھ بھی بدلیں: اس کا متن دوبارہ ٹائپ کریں، کسی بھی حصے کو منتقل، کاپی، حذف یا تبدیل کریں، بٹنوں اور پس منظر کا رنگ بدلیں، تصویریں، تیر اور دھندلاہٹ شامل کریں",
 "Photo Editor": "فوٹو ایڈیٹر",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "فوٹو کو کراپ کریں، سیدھا کریں، ایڈجسٹ کریں، فلٹر لگائیں، ڈرا کریں اور ٹیکسٹ شامل کریں، سب ایک جگہ",
 "Adjust Brightness, Contrast and Colour": "چمک، کنٹراسٹ اور رنگ ایڈجسٹ کریں",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC سے MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "FLAC فائلوں کو اپنے براؤزر میں MP3 (یا کسی اور فارمیٹ) میں بدلیں، ایک ساتھ کئی",
 "MP3 to WAV": "MP3 سے WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 فائلوں کو اپنے براؤزر میں WAV (یا کسی اور فارمیٹ) میں بدلیں، ایک ساتھ کئی",
-"Tidy headings, bullets and spacing": "سرخیاں، بلٹس اور فاصلے درست کریں",
-"Find identical files by content (SHA-256), whatever their names": "مواد (SHA-256) کے لحاظ سے یکساں فائلیں تلاش کریں، ان کے نام جو بھی ہوں"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 فائلوں کو اپنے براؤزر میں WAV (یا کسی اور فارمیٹ) میں بدلیں، ایک ساتھ کئی"
 }

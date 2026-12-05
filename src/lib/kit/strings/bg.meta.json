@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "Добавяйте слайдове, текст, фигури, изображения и таблици; плъзгайте за преместване и дърпайте дръжките за промяна на размера. Презентацията се пази в този браузър.",
 "@guide.custom.slideseditor.3": "Натиснете „Представяне“, за да я покажете на цял екран, или я запазете като PowerPoint, PDF или уеб страница.",
 "@guide.custom.imageeditor.1": "Отворете или поставете екранна снимка или изображение.",
-"@guide.custom.imageeditor.2": "Щракнете върху текст, за да го пренапишете, или добавете текст, стрелки, фигури, маркирания, размазване и номерирани стъпки.",
-"@guide.custom.imageeditor.3": "Запазете като PNG, JPG, WebP или AVIF.",
+"@guide.custom.imageeditor.2": "Щракнете върху произволен текст, за да го напишете наново. Изберете произволна част, за да я преместите, копирате, изтриете, оцветите отново или замените, или добавете текст, изображения, стрелки, фигури, маркирания и размазване.",
+"@guide.custom.imageeditor.3": "Запазете като PNG, JPG, WebP, AVIF или PDF или копирайте.",
 "@guide.custom.recorder.1": "Изберете микрофона, камерата или качеството, след това натиснете „Започване на запис“.",
 "@guide.custom.recorder.2": "Разрешете достъпа, когато браузърът попита. Паузирайте, продължете или спрете, когато пожелаете.",
 "@guide.custom.recorder.3": "Възпроизведете записа на страницата и го изтеглете. Той се запазва само там, където го запазите вие.",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "Изрежете до размера за паспорт или виза на дадена страна при 300 или 600 DPI, подредете копия на лист 4×6, 5×7, A4 или Letter с линии за рязане и задръжте файла под ограничението за онлайн формуляри",
 "Redact Image": "Заличаване в изображение",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "Затъмнете, пикселизирайте или размажете лица, имена и номера в снимка или екранна снимка",
-"Image Editor": "Редактор на изображения",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "Редактирайте екранна снимка или картина като документ: променете текста в нея, добавете текст, стрелки, фигури, маркиране, замъгляване и номерирани стъпки",
+"Screenshot & Image Editor": "Редактор на екранни снимки и изображения",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "Редактирайте екранна снимка като документ на Word: напишете наново текста в нея, премествайте, копирайте, изтривайте или заменяйте всяка част, сменяйте цвета на бутони и фонове и добавяйте текст, изображения, стрелки, фигури, маркирания и размазване",
+"Screenshot Editor": "Редактор на екранни снимки",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "Качете екранна снимка и променете всичко в нея като в документ на Word: напишете наново текста ѝ, премествайте, копирайте, изтривайте или заменяйте всяка част, сменяйте цвета на бутони и фонове, добавяйте изображения, стрелки и размазване",
 "Photo Editor": "Фоторедактор",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "Изрязвайте, изправяйте, коригирайте, прилагайте филтри, рисувайте и добавяйте текст към снимка, всичко на едно място",
 "Adjust Brightness, Contrast and Colour": "Яркост, контраст и цвят",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC в MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Конвертирайте FLAC файлове в MP3 (или друг формат) в браузъра си, на партиди",
 "MP3 to WAV": "MP3 в WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Конвертирайте MP3 файлове в WAV (или друг формат) в браузъра си, на партиди",
-"Tidy headings, bullets and spacing": "Подредете заглавията, водещите символи и разстоянията",
-"Find identical files by content (SHA-256), whatever their names": "Намерете еднакви файлове по съдържание (SHA-256), каквито и да са имената им"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Конвертирайте MP3 файлове в WAV (или друг формат) в браузъра си, на партиди"
 }

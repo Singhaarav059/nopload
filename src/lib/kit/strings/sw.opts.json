@@ -21,7 +21,7 @@
 "All (true colour)": "Zote (rangi halisi)",
 "Dither (smooth gradients with fewer colours)": "Dither (gradienti laini kwa rangi chache)",
 "Squeeze (oxipng)": "Bana (oxipng)",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "Hufanya PNG kuwa ndogo bila kubadilisha pikseli. 0 imezimwa (haraka zaidi), 6 ni ndogo zaidi na polepole zaidi.",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "Hufanya PNG kuwa ndogo bila kubadilisha pikseli hata moja. Kiwango cha 2 hupata karibu akiba yote; 5 na 6 huchukua muda mara kadhaa zaidi kwa chini ya 1% zaidi.",
 "Compress (Deflate, lossless)": "Bana (Deflate, bila kupoteza)",
 "Target size (0 = off)": "Ukubwa lengwa (0 = umezimwa)",
 "Lowers the quality, then the size, until each file fits.": "Hupunguza ubora, kisha ukubwa, hadi kila faili itoshee.",

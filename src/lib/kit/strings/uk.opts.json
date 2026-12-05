@@ -21,7 +21,7 @@
 "All (true colour)": "Усі (повнокольоровий)",
 "Dither (smooth gradients with fewer colours)": "Дизеринг (плавні градієнти з меншою кількістю кольорів)",
 "Squeeze (oxipng)": "Дотиснути (oxipng)",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "Зменшує PNG, не змінюючи жодного пікселя. 0 — вимкнено (найшвидше), 6 — найменше й найповільніше.",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "Зменшує PNG, не змінюючи жодного пікселя. Рівень 2 дає майже всю економію; 5 і 6 працюють у кілька разів довше заради виграшу менш ніж в 1 %.",
 "Compress (Deflate, lossless)": "Стиснення (Deflate, без втрат)",
 "Target size (0 = off)": "Цільовий розмір (0 = вимкнено)",
 "Lowers the quality, then the size, until each file fits.": "Знижує якість, а потім розмір, доки кожен файл не вміститься.",

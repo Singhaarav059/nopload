@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "Tambahkan slide, teks, bentuk, gambar, dan tabel; seret untuk memindahkan dan tarik pegangan untuk mengubah ukuran. Presentasi Anda disimpan di browser ini.",
 "@guide.custom.slideseditor.3": "Tekan Presentasikan untuk menampilkannya layar penuh, atau simpan sebagai PowerPoint, PDF, atau halaman web.",
 "@guide.custom.imageeditor.1": "Buka atau tempel tangkapan layar atau gambar.",
-"@guide.custom.imageeditor.2": "Klik teks apa pun di dalamnya untuk mengetik ulang, atau tambahkan teks, panah, bentuk, sorotan, buram, dan langkah bernomor.",
-"@guide.custom.imageeditor.3": "Simpan sebagai PNG, JPG, WebP, atau AVIF.",
+"@guide.custom.imageeditor.2": "Klik teks mana pun di dalamnya untuk mengetik ulang. Pilih bagian mana pun untuk memindahkan, menyalin, menghapus, mengubah warna, atau menggantinya, atau tambahkan teks, gambar, panah, bentuk, sorotan, dan blur.",
+"@guide.custom.imageeditor.3": "Simpan sebagai PNG, JPG, WebP, AVIF, atau PDF, atau salin.",
 "@guide.custom.recorder.1": "Pilih mikrofon, kamera, atau kualitas yang Anda inginkan, lalu tekan Mulai merekam.",
 "@guide.custom.recorder.2": "Izinkan akses saat browser Anda meminta. Jeda, lanjutkan, atau hentikan kapan saja.",
 "@guide.custom.recorder.3": "Putar ulang rekaman di halaman dan unduh. Rekaman hanya disimpan di tempat Anda menyimpannya.",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "Potong ke ukuran paspor atau visa suatu negara pada 300 atau 600 DPI, atur salinan di lembar 4×6, 5×7, A4, atau Letter dengan garis potong, dan jaga file di bawah batas ukuran untuk formulir online",
 "Redact Image": "Sensor Gambar",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "Hitamkan, pikselkan, atau buramkan wajah, nama, dan nomor di foto atau tangkapan layar",
-"Image Editor": "Editor Gambar",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "Edit tangkapan layar atau gambar seperti dokumen: ubah teks yang sudah ada, tambahkan teks, panah, bentuk, sorotan, buram, dan langkah bernomor",
+"Screenshot & Image Editor": "Editor Tangkapan Layar & Gambar",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "Edit tangkapan layar seperti dokumen Word: ketik ulang teks yang sudah ada, pindahkan, salin, hapus, atau ganti bagian mana pun, ubah warna tombol dan latar belakang, serta tambahkan teks, gambar, panah, bentuk, sorotan, dan blur",
+"Screenshot Editor": "Editor Tangkapan Layar",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "Unggah tangkapan layar dan ubah apa saja di dalamnya seperti dokumen Word: ketik ulang teksnya, pindahkan, salin, hapus, atau ganti bagian mana pun, ubah warna tombol dan latar belakang, tambahkan gambar, panah, dan blur",
 "Photo Editor": "Editor Foto",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "Potong, luruskan, sesuaikan, beri filter, gambar, dan tambahkan teks pada foto, semuanya di satu tempat",
 "Adjust Brightness, Contrast and Colour": "Sesuaikan Kecerahan, Kontras, dan Warna",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC ke MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Konversi file FLAC ke MP3 (atau format lain) di browser Anda, sekaligus banyak",
 "MP3 to WAV": "MP3 ke WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Konversi file MP3 ke WAV (atau format lain) di browser Anda, sekaligus banyak",
-"Tidy headings, bullets and spacing": "Rapikan judul, butir, dan spasi",
-"Find identical files by content (SHA-256), whatever their names": "Temukan file identik berdasarkan isi (SHA-256), apa pun namanya"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Konversi file MP3 ke WAV (atau format lain) di browser Anda, sekaligus banyak"
 }

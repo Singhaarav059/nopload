@@ -21,7 +21,7 @@
 "All (true colour)": "Tümü (gerçek renk)",
 "Dither (smooth gradients with fewer colours)": "Titreme (daha az renkle yumuşak gradyanlar)",
 "Squeeze (oxipng)": "Sık (oxipng)",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "PNG’yi tek bir pikseli değiştirmeden küçültür. 0 kapalıdır (en hızlı), 6 en küçük ve en yavaştır.",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "PNG’yi tek bir pikseli değiştirmeden küçültür. Kazancın neredeyse tamamını seviye 2 sağlar; 5 ve 6, %1’den az ek kazanç için birkaç kat daha uzun sürer.",
 "Compress (Deflate, lossless)": "Sıkıştır (Deflate, kayıpsız)",
 "Target size (0 = off)": "Hedef boyut (0 = kapalı)",
 "Lowers the quality, then the size, until each file fits.": "Her dosya sığana kadar önce kaliteyi, sonra boyutu düşürür.",

@@ -21,7 +21,7 @@
 "All (true colour)": "전체(트루 컬러)",
 "Dither (smooth gradients with fewer colours)": "디더링(적은 색으로 부드러운 그라디언트)",
 "Squeeze (oxipng)": "추가 압축(oxipng)",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "픽셀 하나 바꾸지 않고 PNG를 더 작게 만듭니다. 0은 끔(가장 빠름), 6은 가장 작고 느립니다.",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "픽셀 하나 바꾸지 않고 PNG를 더 작게 만듭니다. 레벨 2에서 절감 효과를 거의 다 얻을 수 있고, 5와 6은 몇 배 더 오래 걸리면서 1% 미만만 더 줄어듭니다.",
 "Compress (Deflate, lossless)": "압축(Deflate, 무손실)",
 "Target size (0 = off)": "목표 용량(0 = 끔)",
 "Lowers the quality, then the size, until each file fits.": "각 파일이 들어갈 때까지 품질을 낮추고, 그다음 크기를 줄입니다.",

@@ -21,7 +21,7 @@
 "All (true colour)": "Tots (color real)",
 "Dither (smooth gradients with fewer colours)": "Tramat (degradats suaus amb menys colors)",
 "Squeeze (oxipng)": "Compacta (oxipng)",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "Fa el PNG més petit sense canviar cap píxel. 0 és desactivat (el més ràpid), 6 el més petit i lent.",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "Fa el PNG més petit sense canviar cap píxel. El nivell 2 aconsegueix gairebé tot l'estalvi; el 5 i el 6 triguen diverses vegades més per menys d'un 1 % addicional.",
 "Compress (Deflate, lossless)": "Comprimeix (Deflate, sense pèrdues)",
 "Target size (0 = off)": "Mida objectiu (0 = desactivat)",
 "Lowers the quality, then the size, until each file fits.": "Baixa la qualitat i després la mida fins que cada fitxer hi cap.",

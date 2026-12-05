@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "Lägg till bilder, text, former, foton och tabeller; dra för att flytta och dra i handtagen för att ändra storlek. Din presentation sparas i den här webbläsaren.",
 "@guide.custom.slideseditor.3": "Tryck på Presentera för att visa den i helskärm, eller spara som PowerPoint, PDF eller webbsida.",
 "@guide.custom.imageeditor.1": "Öppna eller klistra in en skärmbild eller bild.",
-"@guide.custom.imageeditor.2": "Klicka på text i den för att skriva om den, eller lägg till text, pilar, former, markeringar, oskärpa och numrerade steg.",
-"@guide.custom.imageeditor.3": "Spara som PNG, JPG, WebP eller AVIF.",
+"@guide.custom.imageeditor.2": "Klicka på valfri text för att skriva om den. Markera valfri del för att flytta, kopiera, ta bort, färga om eller ersätta den, eller lägg till text, bilder, pilar, former, markeringar och oskärpa.",
+"@guide.custom.imageeditor.3": "Spara som PNG, JPG, WebP, AVIF eller PDF, eller kopiera den.",
 "@guide.custom.recorder.1": "Välj mikrofon, kamera eller kvalitet och tryck sedan på Starta inspelning.",
 "@guide.custom.recorder.2": "Tillåt åtkomst när webbläsaren frågar. Pausa, fortsätt eller stoppa när du vill.",
 "@guide.custom.recorder.3": "Spela upp inspelningen på sidan och ladda ned den. Den sparas bara där du sparar den.",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "Beskär till ett lands pass- eller visumstorlek i 300 eller 600 DPI, placera kopior på ett ark i 4×6, 5×7, A4 eller Letter med skärlinjer, och håll filen under en storleksgräns för onlineformulär",
 "Redact Image": "Maskera bild",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "Svärta över, pixla eller sudda ansikten, namn och nummer i ett foto eller en skärmbild",
-"Image Editor": "Bildredigerare",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "Redigera en skärmbild eller bild som ett dokument: ändra texten som redan finns, lägg till text, pilar, former, markeringar, oskärpa och numrerade steg",
+"Screenshot & Image Editor": "Skärmbilds- och bildredigerare",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "Redigera en skärmbild som ett Word-dokument: skriv om texten som redan finns, flytta, kopiera, ta bort eller ersätt valfri del, färga om knappar och bakgrunder och lägg till text, bilder, pilar, former, markeringar och oskärpa",
+"Screenshot Editor": "Skärmbildsredigerare",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "Ladda upp en skärmbild och ändra vad som helst i den som i ett Word-dokument: skriv om texten, flytta, kopiera, ta bort eller ersätt valfri del, färga om knappar och bakgrunder, lägg till bilder, pilar och oskärpa",
 "Photo Editor": "Fotoredigerare",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "Beskär, räta upp, justera, filtrera, rita och lägg till text på ett foto, allt på ett ställe",
 "Adjust Brightness, Contrast and Colour": "Justera ljusstyrka, kontrast och färg",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC till MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Konvertera FLAC-filer till MP3 (eller annat format) i webbläsaren, många åt gången",
 "MP3 to WAV": "MP3 till WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Konvertera MP3-filer till WAV (eller annat format) i webbläsaren, många åt gången",
-"Tidy headings, bullets and spacing": "Städa rubriker, punkter och avstånd",
-"Find identical files by content (SHA-256), whatever their names": "Hitta identiska filer efter innehåll (SHA-256), oavsett namn"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Konvertera MP3-filer till WAV (eller annat format) i webbläsaren, många åt gången"
 }

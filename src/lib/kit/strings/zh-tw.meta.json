@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "新增投影片、文字、圖案、圖片和表格；拖曳以移動，拉動控點以調整大小。簡報會保存在此瀏覽器中。",
 "@guide.custom.slideseditor.3": "按「放映」全螢幕展示，或儲存為 PowerPoint、PDF 或網頁。",
 "@guide.custom.imageeditor.1": "開啟或貼上螢幕截圖或圖片。",
-"@guide.custom.imageeditor.2": "點選其中任何文字即可重新輸入，或新增文字、箭頭、圖案、醒目提示、模糊和編號步驟。",
-"@guide.custom.imageeditor.3": "儲存為 PNG、JPG、WebP 或 AVIF。",
+"@guide.custom.imageeditor.2": "點一下其中任何文字即可重新輸入。選取任何部分可移動、複製、刪除、改色或取代，也可加入文字、圖片、箭頭、形狀、螢光標示和模糊。",
+"@guide.custom.imageeditor.3": "儲存為 PNG、JPG、WebP、AVIF 或 PDF，或直接複製。",
 "@guide.custom.recorder.1": "選擇所需的麥克風、相機或品質，然後按「開始錄制」。",
 "@guide.custom.recorder.2": "瀏覽器詢問時請允許訪問。可隨時暫停、繼續或停止。",
 "@guide.custom.recorder.3": "在頁面上回放錄音並下載。它只儲存在你選擇儲存的位置。",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "按各國護照或簽證尺寸以 300 或 600 DPI 裁切，在 4×6、5×7、A4 或 Letter 相紙上排版多張並帶裁切線，還能讓檔案小於線上表格的大小限制",
 "Redact Image": "圖片打碼",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "在照片或截圖中塗黑、打馬賽克或模糊人臉、姓名和號碼",
-"Image Editor": "圖片編輯器",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "像編輯文件一樣編輯截圖或圖片：修改圖中既有的文字，新增文字、箭頭、形狀、醒目標示、模糊和編號步驟",
+"Screenshot & Image Editor": "螢幕截圖與圖片編輯器",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "像編輯 Word 文件一樣編輯螢幕截圖：重新輸入其中既有的文字，移動、複製、刪除或取代任何部分，替按鈕和背景換色，並加入文字、圖片、箭頭、形狀、螢光標示和模糊",
+"Screenshot Editor": "螢幕截圖編輯器",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "上傳螢幕截圖，像在 Word 文件裡一樣隨意修改：重新輸入文字，移動、複製、刪除或取代任何部分，替按鈕和背景換色，加入圖片、箭頭和模糊",
 "Photo Editor": "照片編輯器",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "裁切、校正、調整、濾鏡、繪畫和添加文字，一站完成",
 "Adjust Brightness, Contrast and Colour": "調整亮度、對比度和顏色",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC 轉 MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "在瀏覽器中將 FLAC 檔案批次轉換為 MP3（或其他任何格式）",
 "MP3 to WAV": "MP3 轉 WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "在瀏覽器中將 MP3 檔案批次轉換為 WAV（或其他任何格式）",
-"Tidy headings, bullets and spacing": "整理標題、清單符號和間距",
-"Find identical files by content (SHA-256), whatever their names": "按內容（SHA-256）尋找完全相同的檔案，無論檔名如何"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "在瀏覽器中將 MP3 檔案批次轉換為 WAV（或其他任何格式）"
 }

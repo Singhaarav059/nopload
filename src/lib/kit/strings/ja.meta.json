@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "スライド、テキスト、図形、画像、表を追加し、ドラッグで移動、ハンドルを引いてサイズを変更します。プレゼンテーションはこのブラウザーに保存されます。",
 "@guide.custom.slideseditor.3": "「発表」を押すと全画面で表示できます。PowerPoint、PDF、ウェブページとして保存することもできます。",
 "@guide.custom.imageeditor.1": "スクリーンショットや画像を開くか貼り付けます。",
-"@guide.custom.imageeditor.2": "画像内の文字をクリックして打ち直すか、テキスト、矢印、図形、ハイライト、ぼかし、番号付きの手順を追加します。",
-"@guide.custom.imageeditor.3": "PNG、JPG、WebP、AVIF として保存します。",
+"@guide.custom.imageeditor.2": "画像内の文字をクリックすると打ち直せます。任意の部分を選択して移動、コピー、削除、色の変更、差し替えができ、テキスト、画像、矢印、図形、ハイライト、ぼかしも追加できます。",
+"@guide.custom.imageeditor.3": "PNG、JPG、WebP、AVIF、PDF として保存するか、コピーします。",
 "@guide.custom.recorder.1": "使うマイク、カメラ、画質を選び、「録画開始」を押します。",
 "@guide.custom.recorder.2": "ブラウザに求められたらアクセスを許可します。一時停止、再開、停止はいつでもできます。",
 "@guide.custom.recorder.3": "ページ上で録画を再生してダウンロードします。保存されるのは、あなたが保存した場所だけです。",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "各国のパスポートやビザのサイズに 300 または 600 DPI で切り抜き、4×6、5×7、A4、レターの用紙にカットライン付きで並べ、オンライン申請用にファイルサイズを上限以下に",
 "Redact Image": "画像の墨消し",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "写真やスクリーンショットの顔、名前、番号を黒塗り、モザイク、ぼかしで隠す",
-"Image Editor": "画像エディター",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "スクリーンショットや画像を文書のように編集：画像内の文字を書き換え、テキスト、矢印、図形、ハイライト、ぼかし、番号付きステップを追加",
+"Screenshot & Image Editor": "スクリーンショット・画像エディター",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "スクリーンショットを Word 文書のように編集：元の文字を打ち直し、任意の部分を移動・コピー・削除・差し替え、ボタンや背景の色を変更し、テキスト、画像、矢印、図形、ハイライト、ぼかしを追加",
+"Screenshot Editor": "スクリーンショットエディター",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "スクリーンショットをアップロードして、Word 文書のように何でも変更：文字の打ち直し、任意の部分の移動・コピー・削除・差し替え、ボタンや背景の色の変更、画像・矢印・ぼかしの追加",
 "Photo Editor": "写真エディター",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "切り抜き、傾き補正、調整、フィルター、描画、文字入れをひとつの場所で",
 "Adjust Brightness, Contrast and Colour": "明るさ・コントラスト・色の調整",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC を MP3 に",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "FLAC ファイルを MP3（または他の形式）にブラウザで一括変換",
 "MP3 to WAV": "MP3 を WAV に",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 ファイルを WAV（または他の形式）にブラウザで一括変換",
-"Tidy headings, bullets and spacing": "見出し、箇条書き、間隔を整える",
-"Find identical files by content (SHA-256), whatever their names": "名前に関係なく、内容（SHA-256）が同じファイルを見つける"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 ファイルを WAV（または他の形式）にブラウザで一括変換"
 }

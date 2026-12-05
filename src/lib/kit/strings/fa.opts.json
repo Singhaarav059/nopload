@@ -21,7 +21,7 @@
 "All (true colour)": "همه (رنگ کامل)",
 "Dither (smooth gradients with fewer colours)": "دیترینگ (گرادیان‌های نرم با رنگ‌های کمتر)",
 "Squeeze (oxipng)": "فشرده‌تر کردن (oxipng)",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "PNG را بدون تغییر حتی یک پیکسل کوچک‌تر می‌کند. 0 خاموش است (سریع‌ترین)، 6 کوچک‌ترین و کندترین.",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "PNG را بدون تغییر حتی یک پیکسل کوچک‌تر می‌کند. سطح 2 تقریباً همهٔ صرفه‌جویی را به دست می‌آورد؛ 5 و 6 چند برابر بیشتر طول می‌کشند و کمتر از 1% بیشتر کم می‌کنند.",
 "Compress (Deflate, lossless)": "فشرده‌سازی (Deflate، بی‌اتلاف)",
 "Target size (0 = off)": "حجم هدف (0 = خاموش)",
 "Lowers the quality, then the size, until each file fits.": "کیفیت و سپس اندازه را کم می‌کند تا هر فایل جا شود.",

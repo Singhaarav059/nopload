@@ -21,7 +21,7 @@
 "All (true colour)": "Tất cả (màu thật)",
 "Dither (smooth gradients with fewer colours)": "Hòa sắc (gradient mượt với ít màu hơn)",
 "Squeeze (oxipng)": "Ép nhỏ (oxipng)",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "Làm PNG nhỏ hơn mà không đổi điểm ảnh nào. 0 là tắt (nhanh nhất), 6 là nhỏ nhất và chậm nhất.",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "Làm PNG nhỏ hơn mà không đổi điểm ảnh nào. Mức 2 đã đạt gần như toàn bộ mức tiết kiệm; 5 và 6 lâu hơn vài lần mà chỉ nhỏ thêm chưa tới 1%.",
 "Compress (Deflate, lossless)": "Nén (Deflate, không mất dữ liệu)",
 "Target size (0 = off)": "Dung lượng mục tiêu (0 = tắt)",
 "Lowers the quality, then the size, until each file fits.": "Giảm chất lượng, rồi giảm kích thước, cho đến khi từng tệp vừa.",

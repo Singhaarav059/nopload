@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "Afegeix diapositives, text, formes, imatges i taules; arrossega per moure i estira les nanses per canviar la mida. La presentació es guarda en aquest navegador.",
 "@guide.custom.slideseditor.3": "Prem Presenta per mostrar-la a pantalla completa, o desa-la com a PowerPoint, PDF o pàgina web.",
 "@guide.custom.imageeditor.1": "Obre o enganxa una captura de pantalla o una imatge.",
-"@guide.custom.imageeditor.2": "Fes clic a qualsevol text per reescriure'l, o afegeix text, fletxes, formes, ressaltats, desenfocament i passos numerats.",
-"@guide.custom.imageeditor.3": "Desa-la com a PNG, JPG, WebP o AVIF.",
+"@guide.custom.imageeditor.2": "Fes clic en qualsevol text per tornar-lo a escriure. Selecciona qualsevol part per moure-la, copiar-la, esborrar-la, canviar-ne el color o substituir-la, o afegeix text, imatges, fletxes, formes, ressaltats i desenfocament.",
+"@guide.custom.imageeditor.3": "Desa-la com a PNG, JPG, WebP, AVIF o PDF, o copia-la.",
 "@guide.custom.recorder.1": "Tria el micròfon, la càmera o la qualitat que vulguis i prem Comença a enregistrar.",
 "@guide.custom.recorder.2": "Permet l’accés quan el navegador t’ho demani. Posa en pausa, reprèn o atura quan vulguis.",
 "@guide.custom.recorder.3": "Reprodueix l’enregistrament a la pàgina i baixa’l. Només es desa on tu el desis.",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "Retalla a la mida de passaport o visat d’un país a 300 o 600 DPI, distribueix còpies en un full de 4×6, 5×7, A4 o Carta amb línies de tall, i mantén el fitxer per sota d’un límit de mida per als formularis en línia",
 "Redact Image": "Censura una imatge",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "Tapa amb negre, pixela o difumina cares, noms i números en una foto o captura de pantalla",
-"Image Editor": "Editor d'imatges",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "Edita una captura o imatge com un document: canvia el text que ja hi ha, afegeix text, fletxes, formes, ressaltats, desenfocament i passos numerats",
+"Screenshot & Image Editor": "Editor de captures i imatges",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "Edita una captura de pantalla com un document de Word: torna a escriure el text que ja hi ha, mou, copia, esborra o substitueix qualsevol part, canvia el color de botons i fons, i afegeix text, imatges, fletxes, formes, ressaltats i desenfocament",
+"Screenshot Editor": "Editor de captures de pantalla",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "Puja una captura de pantalla i canvia-hi el que vulguis com en un document de Word: torna a escriure'n el text, mou, copia, esborra o substitueix qualsevol part, canvia el color de botons i fons, afegeix imatges, fletxes i desenfocament",
 "Photo Editor": "Editor de fotos",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "Retalla, redreça, ajusta, aplica filtres, dibuixa i afegeix text a una foto, tot en un sol lloc",
 "Adjust Brightness, Contrast and Colour": "Ajusta la brillantor, el contrast i el color",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC a MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Converteix fitxers FLAC a MP3 (o a qualsevol altre format) al navegador, en lot",
 "MP3 to WAV": "MP3 a WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Converteix fitxers MP3 a WAV (o a qualsevol altre format) al navegador, en lot",
-"Tidy headings, bullets and spacing": "Endreça títols, pics i espaiat",
-"Find identical files by content (SHA-256), whatever their names": "Troba fitxers idèntics pel contingut (SHA-256), tinguin el nom que tinguin"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Converteix fitxers MP3 a WAV (o a qualsevol altre format) al navegador, en lot"
 }

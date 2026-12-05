@@ -21,7 +21,7 @@
 "All (true colour)": "Alle (true color)",
 "Dither (smooth gradients with fewer colours)": "Dithering (vloeiende verlopen met minder kleuren)",
 "Squeeze (oxipng)": "Persen (oxipng)",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "Maakt de PNG kleiner zonder een pixel te veranderen. 0 is uit (snelst), 6 het kleinst en langzaamst.",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "Maakt de PNG kleiner zonder een pixel te veranderen. Niveau 2 haalt bijna alle winst; 5 en 6 duren een paar keer zo lang voor minder dan 1% extra.",
 "Compress (Deflate, lossless)": "Comprimeren (Deflate, verliesvrij)",
 "Target size (0 = off)": "Doelgrootte (0 = uit)",
 "Lowers the quality, then the size, until each file fits.": "Verlaagt de kwaliteit en daarna de afmetingen tot elk bestand past.",

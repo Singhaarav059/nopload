@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "슬라이드, 텍스트, 도형, 그림, 표를 추가하고 끌어서 옮기고 핸들을 당겨 크기를 바꾸세요. 프레젠테이션은 이 브라우저에 보관됩니다.",
 "@guide.custom.slideseditor.3": "발표를 눌러 전체 화면으로 보여 주거나 PowerPoint, PDF 또는 웹 페이지로 저장하세요.",
 "@guide.custom.imageeditor.1": "스크린샷이나 그림을 열거나 붙여 넣으세요.",
-"@guide.custom.imageeditor.2": "그 안의 텍스트를 클릭해 다시 입력하거나 텍스트, 화살표, 도형, 강조, 흐림, 번호 매긴 단계를 추가하세요.",
-"@guide.custom.imageeditor.3": "PNG, JPG, WebP 또는 AVIF로 저장하세요.",
+"@guide.custom.imageeditor.2": "그림 속 텍스트를 클릭하면 다시 입력할 수 있습니다. 원하는 부분을 선택해 옮기거나 복사, 삭제, 색 변경, 교체하고, 텍스트, 그림, 화살표, 도형, 형광펜, 흐림 효과를 추가하세요.",
+"@guide.custom.imageeditor.3": "PNG, JPG, WebP, AVIF, PDF로 저장하거나 복사하세요.",
 "@guide.custom.recorder.1": "원하는 마이크, 카메라 또는 화질을 고른 다음 ‘녹화 시작’을 누르세요.",
 "@guide.custom.recorder.2": "브라우저가 물으면 접근을 허용하세요. 언제든 일시 정지, 재개, 중지할 수 있습니다.",
 "@guide.custom.recorder.3": "페이지에서 녹음·녹화본을 재생하고 다운로드하세요. 직접 저장한 곳에만 저장됩니다.",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "국가별 여권·비자 규격에 맞춰 300 또는 600 DPI로 자르고, 4×6, 5×7, A4, Letter 용지에 재단선과 함께 여러 장 배치하며, 온라인 양식의 용량 제한 이하로 유지",
 "Redact Image": "이미지 가리기",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "사진이나 스크린샷 속 얼굴, 이름, 번호를 검게 칠하거나 모자이크 또는 흐리게 처리",
-"Image Editor": "이미지 편집기",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "스크린샷이나 사진을 문서처럼 편집: 이미지 속 글자를 바꾸고 텍스트, 화살표, 도형, 강조, 흐림, 번호 단계를 추가",
+"Screenshot & Image Editor": "스크린샷 및 이미지 편집기",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "스크린샷을 Word 문서처럼 편집: 기존 텍스트를 다시 입력하고, 원하는 부분을 옮기거나 복사, 삭제, 교체하고, 버튼과 배경 색을 바꾸고, 텍스트, 그림, 화살표, 도형, 형광펜, 흐림 효과를 추가",
+"Screenshot Editor": "스크린샷 편집기",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "스크린샷을 올리고 Word 문서처럼 무엇이든 바꾸세요: 텍스트 다시 입력, 원하는 부분 이동·복사·삭제·교체, 버튼과 배경 색 변경, 그림·화살표·흐림 효과 추가",
 "Photo Editor": "사진 편집기",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "사진 자르기, 수평 맞추기, 보정, 필터, 그리기, 텍스트 추가를 한곳에서",
 "Adjust Brightness, Contrast and Colour": "밝기, 대비, 색상 조정",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC을 MP3로",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "FLAC 파일을 MP3(또는 다른 형식)로 브라우저에서 일괄 변환",
 "MP3 to WAV": "MP3를 WAV로",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 파일을 WAV(또는 다른 형식)로 브라우저에서 일괄 변환",
-"Tidy headings, bullets and spacing": "제목, 글머리 기호, 간격 정리",
-"Find identical files by content (SHA-256), whatever their names": "이름과 관계없이 내용(SHA-256)이 같은 파일 찾기"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 파일을 WAV(또는 다른 형식)로 브라우저에서 일괄 변환"
 }

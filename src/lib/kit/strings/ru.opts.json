@@ -21,7 +21,7 @@
 "All (true colour)": "Все (полноцветный)",
 "Dither (smooth gradients with fewer colours)": "Дизеринг (плавные градиенты при меньшем числе цветов)",
 "Squeeze (oxipng)": "Дожать (oxipng)",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "Уменьшает PNG, не меняя ни пикселя. 0 — выкл. (быстрее всего), 6 — самый маленький и медленный.",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "Уменьшает PNG, не меняя ни пикселя. Уровень 2 даёт почти всю экономию; 5 и 6 работают в несколько раз дольше ради выигрыша менее чем в 1 %.",
 "Compress (Deflate, lossless)": "Сжатие (Deflate, без потерь)",
 "Target size (0 = off)": "Целевой размер (0 = выкл.)",
 "Lowers the quality, then the size, until each file fits.": "Снижает качество, затем размер, пока каждый файл не уложится.",

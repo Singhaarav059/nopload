@@ -21,7 +21,7 @@
 "All (true colour)": "全部（真彩色）",
 "Dither (smooth gradients with fewer colours)": "遞色（用較少的顏色實現平滑漸層）",
 "Squeeze (oxipng)": "深度壓縮（oxipng）",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "在不改變任何像素的前提下讓 PNG 更小。0 為關閉（最快），6 最小也最慢。",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "在不改變任何像素的前提下讓 PNG 更小。等級 2 就能取得幾乎全部的縮減效果；5 和 6 要多花好幾倍時間，卻只多省不到 1%。",
 "Compress (Deflate, lossless)": "壓縮（Deflate，無損）",
 "Target size (0 = off)": "目標大小（0 = 關閉）",
 "Lowers the quality, then the size, until each file fits.": "先降低品質，再縮小尺寸，直到每個檔案都符合要求。",

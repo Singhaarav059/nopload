@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "स्लाइड, मजकूर, आकार, चित्रे आणि टेबल जोडा; हलवण्यासाठी ओढा आणि आकार बदलण्यासाठी हँडल ओढा. तुमचे प्रेझेंटेशन याच ब्राउझरमध्ये राहते.",
 "@guide.custom.slideseditor.3": "पूर्ण स्क्रीनवर दाखवण्यासाठी प्रेझेंट दाबा, किंवा ते PowerPoint, PDF किंवा वेब पेजच्या रूपात सेव्ह करा.",
 "@guide.custom.imageeditor.1": "स्क्रीनशॉट किंवा चित्र उघडा किंवा पेस्ट करा.",
-"@guide.custom.imageeditor.2": "त्यातील कोणत्याही मजकुरावर क्लिक करून तो पुन्हा लिहा, किंवा मजकूर, बाण, आकार, हायलाइट, धूसरपणा आणि क्रमांकित पायऱ्या जोडा.",
-"@guide.custom.imageeditor.3": "ते PNG, JPG, WebP किंवा AVIF म्हणून सेव्ह करा.",
+"@guide.custom.imageeditor.2": "यातील कोणत्याही मजकुरावर क्लिक करून तो पुन्हा टाइप करा. कोणताही भाग निवडून तो हलवा, कॉपी करा, हटवा, त्याचा रंग बदला किंवा त्याऐवजी दुसरे काही ठेवा, किंवा मजकूर, चित्रे, बाण, आकार, हायलाइट आणि ब्लर जोडा.",
+"@guide.custom.imageeditor.3": "PNG, JPG, WebP, AVIF किंवा PDF म्हणून सेव्ह करा, किंवा कॉपी करा.",
 "@guide.custom.recorder.1": "हवा असलेला मायक्रोफोन, कॅमेरा किंवा गुणवत्ता निवडा, मग रेकॉर्डिंग सुरू करा दाबा.",
 "@guide.custom.recorder.2": "ब्राउझर विचारेल तेव्हा परवानगी द्या. हवे तेव्हा थांबवा, पुन्हा सुरू करा किंवा बंद करा.",
 "@guide.custom.recorder.3": "रेकॉर्डिंग पानावरच ऐका आणि डाउनलोड करा. तुम्ही जिथे सेव्ह कराल तिथेच ते सेव्ह होते.",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "एखाद्या देशाच्या पासपोर्ट किंवा व्हिसा आकारात 300 किंवा 600 DPI वर क्रॉप करा, 4×6, 5×7, A4 किंवा Letter शीटवर कापण्याच्या रेषांसह प्रती मांडा, आणि ऑनलाइन फॉर्मसाठी फाइल आकारमर्यादेच्या आत ठेवा",
 "Redact Image": "इमेज रिडॅक्ट करा",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "फोटो किंवा स्क्रीनशॉटमधील चेहरे, नावे आणि क्रमांक काळे करा, पिक्सेलेट करा किंवा धूसर करा",
-"Image Editor": "इमेज एडिटर",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "स्क्रीनशॉट किंवा चित्र दस्तऐवजासारखे संपादित करा: त्यातील मजकूर बदला, मजकूर, बाण, आकार, हायलाइट, अस्पष्टता आणि क्रमांकित पायऱ्या जोडा",
+"Screenshot & Image Editor": "स्क्रीनशॉट आणि इमेज एडिटर",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "स्क्रीनशॉट Word दस्तऐवजासारखा एडिट करा: त्यातील मजकूर पुन्हा टाइप करा, कोणताही भाग हलवा, कॉपी करा, हटवा किंवा बदला, बटणे आणि पार्श्वभूमीचा रंग बदला, आणि मजकूर, चित्रे, बाण, आकार, हायलाइट आणि ब्लर जोडा",
+"Screenshot Editor": "स्क्रीनशॉट एडिटर",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "स्क्रीनशॉट अपलोड करा आणि Word दस्तऐवजासारखे त्यात काहीही बदला: त्याचा मजकूर पुन्हा टाइप करा, कोणताही भाग हलवा, कॉपी करा, हटवा किंवा बदला, बटणे आणि पार्श्वभूमीचा रंग बदला, चित्रे, बाण आणि ब्लर जोडा",
 "Photo Editor": "फोटो एडिटर",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "फोटो क्रॉप करा, सरळ करा, ॲडजस्ट करा, फिल्टर लावा, रेखाटा आणि मजकूर जोडा, सगळे एकाच ठिकाणी",
 "Adjust Brightness, Contrast and Colour": "ब्राइटनेस, कॉन्ट्रास्ट आणि रंग ॲडजस्ट करा",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC मधून MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "FLAC फाइल्स तुमच्या ब्राउझरमध्ये MP3 (किंवा इतर स्वरूपात) रूपांतरित करा, एकाच वेळी अनेक",
 "MP3 to WAV": "MP3 मधून WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 फाइल्स तुमच्या ब्राउझरमध्ये WAV (किंवा इतर स्वरूपात) रूपांतरित करा, एकाच वेळी अनेक",
-"Tidy headings, bullets and spacing": "मथळे, बुलेट आणि अंतर नीटनेटके करा",
-"Find identical files by content (SHA-256), whatever their names": "नावे काहीही असोत, मजकुरानुसार (SHA-256) एकसारख्या फाइल्स शोधा"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 फाइल्स तुमच्या ब्राउझरमध्ये WAV (किंवा इतर स्वरूपात) रूपांतरित करा, एकाच वेळी अनेक"
 }

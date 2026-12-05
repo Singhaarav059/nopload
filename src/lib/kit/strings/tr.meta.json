@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "Slayt, metin, şekil, resim ve tablo ekleyin; taşımak için sürükleyin, boyutlandırmak için tutamaçları çekin. Sununuz bu tarayıcıda saklanır.",
 "@guide.custom.slideseditor.3": "Tam ekran göstermek için Sun'a basın veya PowerPoint, PDF ya da web sayfası olarak kaydedin.",
 "@guide.custom.imageeditor.1": "Bir ekran görüntüsü veya resim açın ya da yapıştırın.",
-"@guide.custom.imageeditor.2": "Yeniden yazmak için içindeki herhangi bir metne tıklayın veya metin, ok, şekil, vurgu, bulanıklık ve numaralı adımlar ekleyin.",
-"@guide.custom.imageeditor.3": "PNG, JPG, WebP veya AVIF olarak kaydedin.",
+"@guide.custom.imageeditor.2": "İçindeki herhangi bir metne tıklayarak yeniden yazın. Herhangi bir bölümü seçip taşıyın, kopyalayın, silin, rengini değiştirin veya yerine başka bir şey koyun; ya da metin, resim, ok, şekil, vurgu ve bulanıklık ekleyin.",
+"@guide.custom.imageeditor.3": "PNG, JPG, WebP, AVIF veya PDF olarak kaydedin ya da kopyalayın.",
 "@guide.custom.recorder.1": "İstediğiniz mikrofonu, kamerayı veya kaliteyi seçin, sonra Kaydı başlat düğmesine basın.",
 "@guide.custom.recorder.2": "Tarayıcınız sorduğunda erişime izin verin. İstediğiniz zaman duraklatın, sürdürün veya durdurun.",
 "@guide.custom.recorder.3": "Kaydı sayfada dinleyin ve indirin. Yalnızca sizin kaydettiğiniz yere kaydedilir.",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "Bir ülkenin pasaport veya vize boyutuna 300 veya 600 DPI’da kırpın, kopyaları kesim çizgileriyle 4×6, 5×7, A4 veya Letter sayfaya yerleştirin ve dosyayı çevrimiçi formlar için boyut sınırının altında tutun",
 "Redact Image": "Görseli Karart",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "Bir fotoğraf veya ekran görüntüsündeki yüzleri, adları ve numaraları karartın, pikselleştirin veya bulanıklaştırın",
-"Image Editor": "Görsel Düzenleyici",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "Ekran görüntüsünü veya resmi belge gibi düzenleyin: içindeki metni değiştirin, metin, ok, şekil, vurgu, bulanıklık ve numaralı adımlar ekleyin",
+"Screenshot & Image Editor": "Ekran Görüntüsü ve Görsel Düzenleyici",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "Bir ekran görüntüsünü Word belgesi gibi düzenleyin: içindeki metni yeniden yazın, herhangi bir bölümü taşıyın, kopyalayın, silin veya değiştirin, düğmelerin ve arka planların rengini değiştirin; metin, resim, ok, şekil, vurgu ve bulanıklık ekleyin",
+"Screenshot Editor": "Ekran Görüntüsü Düzenleyici",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "Bir ekran görüntüsü yükleyin ve Word belgesindeki gibi içindeki her şeyi değiştirin: metnini yeniden yazın, herhangi bir bölümü taşıyın, kopyalayın, silin veya değiştirin, düğmelerin ve arka planların rengini değiştirin, resim, ok ve bulanıklık ekleyin",
 "Photo Editor": "Fotoğraf Düzenleyici",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "Bir fotoğrafı kırpın, düzeltin, ayarlayın, filtreleyin, üzerine çizin ve metin ekleyin; hepsi tek yerde",
 "Adjust Brightness, Contrast and Colour": "Parlaklık, Kontrast ve Renk Ayarla",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC’tan MP3’e",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "FLAC dosyalarını tarayıcınızda MP3 biçimine (veya başka bir biçime) toplu olarak dönüştürün",
 "MP3 to WAV": "MP3’ten WAV’a",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 dosyalarını tarayıcınızda WAV biçimine (veya başka bir biçime) toplu olarak dönüştürün",
-"Tidy headings, bullets and spacing": "Başlıkları, madde işaretlerini ve boşlukları düzenleyin",
-"Find identical files by content (SHA-256), whatever their names": "Adları ne olursa olsun içeriğe göre (SHA-256) aynı dosyaları bulun"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 dosyalarını tarayıcınızda WAV biçimine (veya başka bir biçime) toplu olarak dönüştürün"
 }

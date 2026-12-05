@@ -21,7 +21,7 @@
 "All (true colour)": "Всички (пълен цвят)",
 "Dither (smooth gradients with fewer colours)": "Дитеринг (плавни градиенти с по-малко цветове)",
 "Squeeze (oxipng)": "Свиване (oxipng)",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "Прави PNG по-малък, без да променя нито един пиксел. 0 е изключено (най-бързо), 6 е най-малкото и най-бавното.",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "Прави PNG по-малък, без да променя нито един пиксел. Ниво 2 постига почти цялото намаление; 5 и 6 отнемат няколко пъти повече време за под 1% допълнително.",
 "Compress (Deflate, lossless)": "Компресиране (Deflate, без загуби)",
 "Target size (0 = off)": "Целеви размер (0 = изключено)",
 "Lowers the quality, then the size, until each file fits.": "Намалява качеството, после размера, докато всеки файл се побере.",

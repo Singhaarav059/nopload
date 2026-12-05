@@ -21,7 +21,7 @@
 "All (true colour)": "అన్నీ (ట్రూ కలర్)",
 "Dither (smooth gradients with fewer colours)": "డిథర్ (తక్కువ రంగులతో మృదువైన గ్రేడియంట్‌లు)",
 "Squeeze (oxipng)": "కుదించండి (oxipng)",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "ఒక్క పిక్సెల్ మార్చకుండా PNG ను చిన్నదిగా చేస్తుంది. 0 ఆఫ్ (అతి వేగం), 6 అతి చిన్నది, అతి నెమ్మది.",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "ఒక్క పిక్సెల్ మార్చకుండా PNG ను చిన్నదిగా చేస్తుంది. స్థాయి 2 తోనే దాదాపు మొత్తం ఆదా వస్తుంది; 5, 6 చాలా రెట్లు ఎక్కువ సమయం తీసుకుని 1% కంటే తక్కువ అదనంగా తగ్గిస్తాయి.",
 "Compress (Deflate, lossless)": "కంప్రెస్ (Deflate, నష్టరహితం)",
 "Target size (0 = off)": "లక్ష్య సైజు (0 = ఆఫ్)",
 "Lowers the quality, then the size, until each file fits.": "ప్రతి ఫైల్ సరిపోయే వరకు ముందు నాణ్యతను, తర్వాత సైజును తగ్గిస్తుంది.",

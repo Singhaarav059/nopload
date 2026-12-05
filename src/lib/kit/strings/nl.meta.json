@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "Voeg dia's, tekst, vormen, afbeeldingen en tabellen toe; sleep om te verplaatsen en trek aan de grepen om het formaat te wijzigen. Je presentatie blijft in deze browser bewaard.",
 "@guide.custom.slideseditor.3": "Druk op Presenteren om hem schermvullend te tonen, of sla hem op als PowerPoint, pdf of webpagina.",
 "@guide.custom.imageeditor.1": "Open of plak een schermafbeelding of afbeelding.",
-"@guide.custom.imageeditor.2": "Klik op tekst om die opnieuw te typen, of voeg tekst, pijlen, vormen, markeringen, vervaging en genummerde stappen toe.",
-"@guide.custom.imageeditor.3": "Sla hem op als PNG, JPG, WebP of AVIF.",
+"@guide.custom.imageeditor.2": "Klik op een tekst om die opnieuw te typen. Selecteer een willekeurig deel om het te verplaatsen, kopiëren, verwijderen, een andere kleur te geven of te vervangen, of voeg tekst, afbeeldingen, pijlen, vormen, markeringen en vervaging toe.",
+"@guide.custom.imageeditor.3": "Sla op als PNG, JPG, WebP, AVIF of PDF, of kopieer het.",
 "@guide.custom.recorder.1": "Kies de microfoon, camera of kwaliteit die je wilt en druk op Opname starten.",
 "@guide.custom.recorder.2": "Geef toegang als je browser erom vraagt. Pauzeer, hervat of stop wanneer je wilt.",
 "@guide.custom.recorder.3": "Speel de opname af op de pagina en download hem. Hij wordt alleen opgeslagen waar jij hem opslaat.",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "Snijd bij op het paspoort- of visumformaat van een land op 300 of 600 DPI, zet kopieën op een vel van 4×6, 5×7, A4 of Letter met snijlijnen, en houd het bestand onder een maximale grootte voor online formulieren",
 "Redact Image": "Afbeelding zwartlakken",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "Maak gezichten, namen en nummers in een foto of screenshot zwart, gepixeld of wazig",
-"Image Editor": "Afbeeldingseditor",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "Bewerk een screenshot of afbeelding als een document: wijzig de tekst die er al in staat, voeg tekst, pijlen, vormen, markeringen, vervaging en genummerde stappen toe",
+"Screenshot & Image Editor": "Screenshot- en afbeeldingseditor",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "Bewerk een screenshot als een Word-document: typ de tekst die erin staat opnieuw, verplaats, kopieer, verwijder of vervang elk deel, geef knoppen en achtergronden een andere kleur en voeg tekst, afbeeldingen, pijlen, vormen, markeringen en vervaging toe",
+"Screenshot Editor": "Screenshot-editor",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "Upload een screenshot en verander alles erin zoals in een Word-document: typ de tekst opnieuw, verplaats, kopieer, verwijder of vervang elk deel, geef knoppen en achtergronden een andere kleur, voeg afbeeldingen, pijlen en vervaging toe",
 "Photo Editor": "Foto-editor",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "Bijsnijden, rechtzetten, aanpassen, filteren, tekenen en tekst toevoegen aan een foto, alles op één plek",
 "Adjust Brightness, Contrast and Colour": "Helderheid, contrast en kleur aanpassen",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC naar MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Converteer FLAC-bestanden naar MP3 (of een ander formaat) in je browser, in bulk",
 "MP3 to WAV": "MP3 naar WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Converteer MP3-bestanden naar WAV (of een ander formaat) in je browser, in bulk",
-"Tidy headings, bullets and spacing": "Koppen, opsommingstekens en spatiëring netjes maken",
-"Find identical files by content (SHA-256), whatever their names": "Vind identieke bestanden op inhoud (SHA-256), hoe ze ook heten"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Converteer MP3-bestanden naar WAV (of een ander formaat) in je browser, in bulk"
 }

@@ -21,7 +21,7 @@
 "All (true colour)": "الكل (ألوان حقيقية)",
 "Dither (smooth gradients with fewer colours)": "التمويه اللوني (تدرجات ناعمة بألوان أقل)",
 "Squeeze (oxipng)": "الضغط الإضافي (oxipng)",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "يجعل PNG أصغر دون تغيير أي بكسل. 0 يعني إيقافه (الأسرع)، و6 الأصغر والأبطأ.",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "يجعل PNG أصغر دون تغيير أي بكسل. المستوى 2 يحقق التوفير كله تقريبًا؛ أما 5 و6 فيستغرقان وقتًا أطول بعدة مرات مقابل أقل من 1% إضافية.",
 "Compress (Deflate, lossless)": "ضغط (Deflate، دون فقدان)",
 "Target size (0 = off)": "الحجم المستهدف (0 = إيقاف)",
 "Lowers the quality, then the size, until each file fits.": "يخفّض الجودة ثم المقاس حتى يناسب كل ملف.",

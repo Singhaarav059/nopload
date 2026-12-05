@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "اسلاید، متن، شکل، تصویر و جدول بیفزایید؛ برای جابه‌جایی بکشید و برای تغییر اندازه دستگیره‌ها را بکشید. ارائهٔ شما در همین مرورگر نگه داشته می‌شود.",
 "@guide.custom.slideseditor.3": "برای نمایش تمام‌صفحه «ارائه» را بزنید، یا آن را به‌صورت PowerPoint، PDF یا صفحهٔ وب ذخیره کنید.",
 "@guide.custom.imageeditor.1": "یک نماگرفت یا تصویر را باز کنید یا بچسبانید.",
-"@guide.custom.imageeditor.2": "روی هر متنی در آن کلیک کنید تا دوباره بنویسیدش، یا متن، پیکان، شکل، برجسته‌سازی، تاری و گام‌های شماره‌دار بیفزایید.",
-"@guide.custom.imageeditor.3": "آن را به‌صورت PNG، JPG، WebP یا AVIF ذخیره کنید.",
+"@guide.custom.imageeditor.2": "روی هر متنی در آن کلیک کنید تا دوباره تایپش کنید. هر بخشی را انتخاب کنید تا جابه‌جا، کپی یا حذفش کنید، رنگش را عوض کنید یا چیز دیگری جایش بگذارید؛ یا متن، تصویر، فلش، شکل، هایلایت و محوسازی اضافه کنید.",
+"@guide.custom.imageeditor.3": "به‌صورت PNG، JPG، WebP، AVIF یا PDF ذخیره کنید یا کپی‌اش کنید.",
 "@guide.custom.recorder.1": "میکروفون، دوربین یا کیفیت دلخواه را انتخاب کنید، سپس روی «شروع ضبط» بزنید.",
 "@guide.custom.recorder.2": "وقتی مرورگرتان پرسید، اجازهٔ دسترسی بدهید. هر وقت خواستید مکث کنید، ادامه دهید یا متوقف کنید.",
 "@guide.custom.recorder.3": "ضبط را در صفحه پخش کنید و دانلودش کنید. فقط جایی ذخیره می‌شود که خودتان ذخیره‌اش کنید.",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "برش به اندازهٔ پاسپورت یا ویزای یک کشور در 300 یا 600 DPI، چیدن نسخه‌ها روی برگهٔ 4×6، 5×7، A4 یا Letter با خط برش، و نگه داشتن فایل زیر سقف حجم فرم‌های آنلاین",
 "Redact Image": "پوشاندن بخش‌هایی از تصویر",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "چهره‌ها، نام‌ها و شماره‌ها را در عکس یا اسکرین‌شات سیاه، پیکسلی یا تار کنید",
-"Image Editor": "ویرایشگر تصویر",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "اسکرین‌شات یا تصویر را مثل یک سند ویرایش کنید: متن موجود در آن را تغییر دهید و متن، پیکان، شکل، هایلایت، تاری و مراحل شماره‌دار اضافه کنید",
+"Screenshot & Image Editor": "ویرایشگر نماگرفت و تصویر",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "نماگرفت را مثل یک سند Word ویرایش کنید: متن موجود در آن را دوباره تایپ کنید، هر بخشی را جابه‌جا، کپی، حذف یا جایگزین کنید، رنگ دکمه‌ها و پس‌زمینه‌ها را عوض کنید و متن، تصویر، فلش، شکل، هایلایت و محوسازی اضافه کنید",
+"Screenshot Editor": "ویرایشگر نماگرفت",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "یک نماگرفت بارگذاری کنید و مثل یک سند Word هر چیزی را در آن تغییر دهید: متنش را دوباره تایپ کنید، هر بخشی را جابه‌جا، کپی، حذف یا جایگزین کنید، رنگ دکمه‌ها و پس‌زمینه‌ها را عوض کنید، تصویر، فلش و محوسازی اضافه کنید",
 "Photo Editor": "ویرایشگر عکس",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "برش، صاف کردن، تنظیم، فیلتر، طراحی و افزودن متن به عکس، همه در یک جا",
 "Adjust Brightness, Contrast and Colour": "تنظیم روشنایی، کنتراست و رنگ",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC به MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "فایل‌های FLAC را در مرورگر خود به MP3 (یا هر قالب دیگری) تبدیل کنید، دسته‌ای",
 "MP3 to WAV": "MP3 به WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "فایل‌های MP3 را در مرورگر خود به WAV (یا هر قالب دیگری) تبدیل کنید، دسته‌ای",
-"Tidy headings, bullets and spacing": "سرتیترها، بولت‌ها و فاصله‌گذاری را مرتب کنید",
-"Find identical files by content (SHA-256), whatever their names": "فایل‌های یکسان را بر اساس محتوا (SHA-256) پیدا کنید، نامشان هر چه باشد"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "فایل‌های MP3 را در مرورگر خود به WAV (یا هر قالب دیگری) تبدیل کنید، دسته‌ای"
 }

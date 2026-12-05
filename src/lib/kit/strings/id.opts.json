@@ -21,7 +21,7 @@
 "All (true colour)": "Semua (true colour)",
 "Dither (smooth gradients with fewer colours)": "Dither (gradien halus dengan lebih sedikit warna)",
 "Squeeze (oxipng)": "Peras (oxipng)",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "Membuat PNG lebih kecil tanpa mengubah satu piksel pun. 0 berarti mati (tercepat), 6 terkecil dan terlambat.",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "Membuat PNG lebih kecil tanpa mengubah satu piksel pun. Level 2 sudah memberi hampir semua penghematan; 5 dan 6 butuh waktu beberapa kali lebih lama untuk tambahan kurang dari 1%.",
 "Compress (Deflate, lossless)": "Kompres (Deflate, lossless)",
 "Target size (0 = off)": "Ukuran target (0 = mati)",
 "Lowers the quality, then the size, until each file fits.": "Menurunkan kualitas, lalu ukuran, sampai setiap file muat.",

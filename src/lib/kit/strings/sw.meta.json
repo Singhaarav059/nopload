@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "Ongeza slaidi, maandishi, maumbo, picha na majedwali; buruta ili kusogeza na vuta vishikio ili kubadilisha ukubwa. Wasilisho lako linahifadhiwa katika kivinjari hiki.",
 "@guide.custom.slideseditor.3": "Bonyeza Wasilisha ili kulionyesha skrini nzima, au lihifadhi kama PowerPoint, PDF au ukurasa wa wavuti.",
 "@guide.custom.imageeditor.1": "Fungua au bandika picha ya skrini au picha.",
-"@guide.custom.imageeditor.2": "Bofya maandishi yoyote ndani yake ili kuyaandika upya, au ongeza maandishi, mishale, maumbo, vimulikaji, ukungu na hatua zenye nambari.",
-"@guide.custom.imageeditor.3": "Ihifadhi kama PNG, JPG, WebP au AVIF.",
+"@guide.custom.imageeditor.2": "Bofya maandishi yoyote ndani yake ili uyaandike upya. Chagua sehemu yoyote ili uisogeze, uinakili, uifute, ubadilishe rangi yake au uweke kitu kingine mahali pake, au ongeza maandishi, picha, mishale, maumbo, uangaziaji na ukungu.",
+"@guide.custom.imageeditor.3": "Ihifadhi kama PNG, JPG, WebP, AVIF au PDF, au uinakili.",
 "@guide.custom.recorder.1": "Chagua maikrofoni, kamera au ubora unaotaka, kisha bonyeza Anza kurekodi.",
 "@guide.custom.recorder.2": "Ruhusu ufikiaji kivinjari chako kinapouliza. Sitisha, endelea au simamisha wakati wowote.",
 "@guide.custom.recorder.3": "Cheza rekodi kwenye ukurasa na uipakue. Huhifadhiwa tu pale unapoihifadhi.",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "Kata kwa ukubwa wa pasipoti au viza wa nchi kwa DPI 300 au 600, panga nakala kwenye karatasi ya 4×6, 5×7, A4 au Letter yenye mistari ya kukatia, na weka faili chini ya kikomo cha ukubwa kwa fomu za mtandaoni",
 "Redact Image": "Ficha taarifa kwenye picha",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "Funika kwa weusi, fanya vipande-vipande au tia ukungu nyuso, majina na namba kwenye picha au picha ya skrini",
-"Image Editor": "Kihariri cha Picha",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "Hariri picha ya skrini au picha kama hati: badilisha maandishi yaliyomo, ongeza maandishi, mishale, maumbo, uangaziaji, ukungu na hatua zenye namba",
+"Screenshot & Image Editor": "Kihariri cha Picha za Skrini na Picha",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "Hariri picha ya skrini kama hati ya Word: andika upya maandishi yaliyomo, sogeza, nakili, futa au badilisha sehemu yoyote, badilisha rangi za vitufe na mandharinyuma, na ongeza maandishi, picha, mishale, maumbo, uangaziaji na ukungu",
+"Screenshot Editor": "Kihariri cha Picha za Skrini",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "Pakia picha ya skrini na ubadilishe chochote ndani yake kama hati ya Word: andika upya maandishi yake, sogeza, nakili, futa au badilisha sehemu yoyote, badilisha rangi za vitufe na mandharinyuma, ongeza picha, mishale na ukungu",
 "Photo Editor": "Kihariri picha",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "Kata, nyoosha, rekebisha, tia kichujio, chora na ongeza maandishi kwenye picha, vyote mahali pamoja",
 "Adjust Brightness, Contrast and Colour": "Rekebisha mwangaza, utofautishaji na rangi",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC hadi MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Badilisha faili za FLAC kuwa MP3 (au muundo mwingine wowote) kwenye kivinjari chako, kwa wingi",
 "MP3 to WAV": "MP3 hadi WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Badilisha faili za MP3 kuwa WAV (au muundo mwingine wowote) kwenye kivinjari chako, kwa wingi",
-"Tidy headings, bullets and spacing": "Panga vichwa, vitone na nafasi",
-"Find identical files by content (SHA-256), whatever their names": "Pata faili zinazofanana kwa maudhui (SHA-256), majina yao yoyote yawe"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Badilisha faili za MP3 kuwa WAV (au muundo mwingine wowote) kwenye kivinjari chako, kwa wingi"
 }

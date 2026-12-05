@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "Añade diapositivas, texto, formas, imágenes y tablas; arrastra para mover y tira de los tiradores para cambiar el tamaño. Tu presentación se guarda en este navegador.",
 "@guide.custom.slideseditor.3": "Pulsa Presentar para mostrarla a pantalla completa, o guárdala como PowerPoint, PDF o página web.",
 "@guide.custom.imageeditor.1": "Abre o pega una captura de pantalla o una imagen.",
-"@guide.custom.imageeditor.2": "Haz clic en cualquier texto para reescribirlo, o añade texto, flechas, formas, resaltados, desenfoque y pasos numerados.",
-"@guide.custom.imageeditor.3": "Guárdala como PNG, JPG, WebP o AVIF.",
+"@guide.custom.imageeditor.2": "Haz clic en cualquier texto para reescribirlo. Selecciona cualquier parte para moverla, copiarla, borrarla, cambiarle el color o reemplazarla, o añade texto, imágenes, flechas, formas, resaltados y desenfoque.",
+"@guide.custom.imageeditor.3": "Guárdala como PNG, JPG, WebP, AVIF o PDF, o cópiala.",
 "@guide.custom.recorder.1": "Elige el micrófono, la cámara o la calidad que quieras y pulsa Iniciar grabación.",
 "@guide.custom.recorder.2": "Permite el acceso cuando el navegador lo pida. Pausa, reanuda o detén cuando quieras.",
 "@guide.custom.recorder.3": "Reproduce la grabación en la página y descárgala. Solo se guarda donde tú la guardes.",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "Recorta al tamaño de pasaporte o visado de un país a 300 o 600 PPP, coloca copias en una hoja de 10×15, 13×18, A4 o Carta con líneas de corte, y mantén el archivo bajo un límite de tamaño para formularios en línea",
 "Redact Image": "Censurar imagen",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "Tapa en negro, pixela o desenfoca caras, nombres y números en una foto o captura de pantalla",
-"Image Editor": "Editor de imágenes",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "Edita una captura o imagen como un documento: cambia el texto que ya tiene, añade texto, flechas, formas, resaltados, desenfoque y pasos numerados",
+"Screenshot & Image Editor": "Editor de capturas e imágenes",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "Edita una captura de pantalla como un documento de Word: reescribe el texto que ya tiene, mueve, copia, borra o reemplaza cualquier parte, cambia el color de botones y fondos, y añade texto, imágenes, flechas, formas, resaltados y desenfoque",
+"Screenshot Editor": "Editor de capturas de pantalla",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "Sube una captura de pantalla y cambia lo que quieras como en un documento de Word: reescribe su texto, mueve, copia, borra o reemplaza cualquier parte, cambia el color de botones y fondos, añade imágenes, flechas y desenfoque",
 "Photo Editor": "Editor de fotos",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "Recorta, endereza, ajusta, aplica filtros, dibuja y añade texto a una foto, todo en un mismo sitio",
 "Adjust Brightness, Contrast and Colour": "Ajustar brillo, contraste y color",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC a MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Convierte archivos FLAC a MP3 (o a cualquier otro formato) en tu navegador, por lotes",
 "MP3 to WAV": "MP3 a WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Convierte archivos MP3 a WAV (o a cualquier otro formato) en tu navegador, por lotes",
-"Tidy headings, bullets and spacing": "Ordena títulos, viñetas y espaciado",
-"Find identical files by content (SHA-256), whatever their names": "Encuentra archivos idénticos por su contenido (SHA-256), sea cual sea su nombre"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Convierte archivos MP3 a WAV (o a cualquier otro formato) en tu navegador, por lotes"
 }

@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "أضف شرائح ونصوصًا وأشكالًا وصورًا وجداول؛ اسحب للتحريك واسحب المقابض لتغيير الحجم. يبقى العرض في هذا المتصفح.",
 "@guide.custom.slideseditor.3": "اضغط «عرض» لعرضه بملء الشاشة، أو احفظه بصيغة PowerPoint أو PDF أو صفحة ويب.",
 "@guide.custom.imageeditor.1": "افتح لقطة شاشة أو صورة أو الصقها.",
-"@guide.custom.imageeditor.2": "انقر على أي نص فيها لإعادة كتابته، أو أضف نصًا وأسهمًا وأشكالًا وتظليلًا وتمويهًا وخطوات مرقّمة.",
-"@guide.custom.imageeditor.3": "احفظها بصيغة PNG أو JPG أو WebP أو AVIF.",
+"@guide.custom.imageeditor.2": "انقر على أي نص فيها لإعادة كتابته. حدّد أي جزء لنقله أو نسخه أو حذفه أو تغيير لونه أو استبداله، أو أضف نصًا وصورًا وأسهمًا وأشكالًا وتظليلًا وتمويهًا.",
+"@guide.custom.imageeditor.3": "احفظها بصيغة PNG أو JPG أو WebP أو AVIF أو PDF، أو انسخها.",
 "@guide.custom.recorder.1": "اختر الميكروفون أو الكاميرا أو الجودة التي تريدها، ثم اضغط «بدء التسجيل».",
 "@guide.custom.recorder.2": "اسمح بالوصول عندما يطلب متصفحك ذلك. أوقف مؤقتًا أو استأنف أو أوقف متى شئت.",
 "@guide.custom.recorder.3": "شغّل التسجيل على الصفحة ونزّله. لا يُحفظ إلا حيث تحفظه أنت.",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "قصّ إلى مقاس جواز السفر أو التأشيرة لأي بلد بدقة 300 أو 600 DPI، ورتّب النسخ على ورقة 4×6 أو 5×7 أو A4 أو Letter مع خطوط القص، وأبقِ الملف دون حد الحجم للنماذج الإلكترونية",
 "Redact Image": "تنقيح الصورة",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "سوّد الوجوه والأسماء والأرقام أو حوّلها إلى بكسلات أو ضبّبها في صورة أو لقطة شاشة",
-"Image Editor": "محرر الصور ولقطات الشاشة",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "عدّل لقطة شاشة أو صورة كأنها مستند: غيّر النص الموجود فيها، وأضف نصًا وأسهمًا وأشكالًا وتظليلًا وتمويهًا وخطوات مرقّمة",
+"Screenshot & Image Editor": "محرر لقطات الشاشة والصور",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "حرّر لقطة شاشة كما تحرر مستند Word: أعد كتابة النص الموجود فيها، وانقل أي جزء أو انسخه أو احذفه أو استبدله، وغيّر ألوان الأزرار والخلفيات، وأضف نصًا وصورًا وأسهمًا وأشكالًا وتظليلًا وتمويهًا",
+"Screenshot Editor": "محرر لقطات الشاشة",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "ارفع لقطة شاشة وغيّر فيها أي شيء كما في مستند Word: أعد كتابة نصها، وانقل أي جزء أو انسخه أو احذفه أو استبدله، وغيّر ألوان الأزرار والخلفيات، وأضف صورًا وأسهمًا وتمويهًا",
 "Photo Editor": "محرر الصور",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "قصّ واستقم واضبط وطبّق المرشحات وارسم وأضف نصًا إلى صورة، كل ذلك في مكان واحد",
 "Adjust Brightness, Contrast and Colour": "ضبط السطوع والتباين والألوان",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC إلى MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "حوّل ملفات FLAC إلى MP3 (أو أي تنسيق آخر) في متصفحك، دفعة واحدة",
 "MP3 to WAV": "MP3 إلى WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "حوّل ملفات MP3 إلى WAV (أو أي تنسيق آخر) في متصفحك، دفعة واحدة",
-"Tidy headings, bullets and spacing": "رتّب العناوين والنقاط والتباعد",
-"Find identical files by content (SHA-256), whatever their names": "اعثر على الملفات المتطابقة حسب المحتوى (SHA-256)، أيًا كانت أسماؤها"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "حوّل ملفات MP3 إلى WAV (أو أي تنسيق آخر) في متصفحك، دفعة واحدة"
 }

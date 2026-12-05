@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "添加幻灯片、文字、形状、图片和表格；拖动以移动，拉动控制点以调整大小。演示文稿保存在此浏览器中。",
 "@guide.custom.slideseditor.3": "按“放映”全屏展示，或保存为 PowerPoint、PDF 或网页。",
 "@guide.custom.imageeditor.1": "打开或粘贴截图或图片。",
-"@guide.custom.imageeditor.2": "点击其中任意文字即可重新输入，或添加文字、箭头、形状、高亮、模糊和编号步骤。",
-"@guide.custom.imageeditor.3": "保存为 PNG、JPG、WebP 或 AVIF。",
+"@guide.custom.imageeditor.2": "点击其中任意文字即可重新输入。选中任意部分可移动、复制、删除、改色或替换，也可添加文字、图片、箭头、形状、高亮和模糊。",
+"@guide.custom.imageeditor.3": "保存为 PNG、JPG、WebP、AVIF 或 PDF，或直接复制。",
 "@guide.custom.recorder.1": "选择所需的麦克风、摄像头或质量，然后按“开始录制”。",
 "@guide.custom.recorder.2": "浏览器询问时请允许访问。可随时暂停、继续或停止。",
 "@guide.custom.recorder.3": "在页面上回放录音并下载。它只保存在你选择保存的位置。",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "按各国护照或签证尺寸以 300 或 600 DPI 裁剪，在 4×6、5×7、A4 或 Letter 相纸上排版多张并带裁切线，还能让文件小于在线表格的大小限制",
 "Redact Image": "图片打码",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "在照片或截图中涂黑、打马赛克或模糊人脸、姓名和号码",
-"Image Editor": "图片编辑器",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "像编辑文档一样编辑截图或图片：修改图中已有的文字，添加文字、箭头、形状、高亮、模糊和编号步骤",
+"Screenshot & Image Editor": "截图和图片编辑器",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "像编辑 Word 文档一样编辑截图：重新输入其中已有的文字，移动、复制、删除或替换任意部分，给按钮和背景换色，并添加文字、图片、箭头、形状、高亮和模糊",
+"Screenshot Editor": "截图编辑器",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "上传截图，像在 Word 文档里一样随意修改：重新输入文字，移动、复制、删除或替换任意部分，给按钮和背景换色，添加图片、箭头和模糊",
 "Photo Editor": "照片编辑器",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "裁剪、校正、调整、滤镜、绘画和添加文字，一站完成",
 "Adjust Brightness, Contrast and Colour": "调整亮度、对比度和颜色",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC 转 MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "在浏览器中将 FLAC 文件批量转换为 MP3（或其他任何格式）",
 "MP3 to WAV": "MP3 转 WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "在浏览器中将 MP3 文件批量转换为 WAV（或其他任何格式）",
-"Tidy headings, bullets and spacing": "整理标题、列表符号和间距",
-"Find identical files by content (SHA-256), whatever their names": "按内容（SHA-256）查找完全相同的文件，无论文件名如何"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "在浏览器中将 MP3 文件批量转换为 WAV（或其他任何格式）"
 }

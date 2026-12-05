@@ -21,7 +21,7 @@
 "All (true colour)": "すべて（フルカラー）",
 "Dither (smooth gradients with fewer colours)": "ディザリング（少ない色数で滑らかなグラデーション）",
 "Squeeze (oxipng)": "圧縮（oxipng）",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "ピクセルを変えずに PNG を小さくします。0 はオフ（最速）、6 が最小で最も遅い。",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "ピクセルを一切変えずに PNG を小さくします。レベル 2 で削減効果のほとんどが得られ、5 と 6 は数倍の時間をかけても 1% 未満しか小さくなりません。",
 "Compress (Deflate, lossless)": "圧縮（Deflate、ロスレス）",
 "Target size (0 = off)": "目標サイズ（0 = オフ）",
 "Lowers the quality, then the size, until each file fits.": "各ファイルが収まるまで画質、次にサイズを下げます。",

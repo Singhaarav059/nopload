@@ -133,8 +133,8 @@
 "@guide.custom.slideseditor.2": "స్లయిడ్‌లు, వచనం, ఆకారాలు, చిత్రాలు, పట్టికలు జోడించండి; కదపడానికి లాగండి, పరిమాణం మార్చడానికి హ్యాండిల్‌లను లాగండి. మీ ప్రెజెంటేషన్ ఈ బ్రౌజర్‌లోనే ఉంటుంది.",
 "@guide.custom.slideseditor.3": "పూర్తి స్క్రీన్‌లో చూపడానికి ప్రెజెంట్ నొక్కండి, లేదా PowerPoint, PDF లేదా వెబ్ పేజీగా సేవ్ చేయండి.",
 "@guide.custom.imageeditor.1": "స్క్రీన్‌షాట్ లేదా చిత్రాన్ని తెరవండి లేదా అతికించండి.",
-"@guide.custom.imageeditor.2": "అందులోని ఏ వచనంపైనైనా క్లిక్ చేసి మళ్లీ రాయండి, లేదా వచనం, బాణాలు, ఆకారాలు, హైలైట్‌లు, బ్లర్, సంఖ్యల దశలు జోడించండి.",
-"@guide.custom.imageeditor.3": "దాన్ని PNG, JPG, WebP లేదా AVIF గా సేవ్ చేయండి.",
+"@guide.custom.imageeditor.2": "ఇందులోని ఏ వచనంపైనైనా క్లిక్ చేసి మళ్లీ టైప్ చేయండి. ఏ భాగాన్నైనా ఎంచుకుని తరలించవచ్చు, కాపీ చేయవచ్చు, తొలగించవచ్చు, రంగు మార్చవచ్చు లేదా వేరే దానితో మార్చవచ్చు; లేదా వచనం, చిత్రాలు, బాణాలు, ఆకారాలు, హైలైట్‌లు, బ్లర్ జోడించండి.",
+"@guide.custom.imageeditor.3": "PNG, JPG, WebP, AVIF లేదా PDF గా సేవ్ చేయండి, లేదా కాపీ చేయండి.",
 "@guide.custom.recorder.1": "మీకు కావలసిన మైక్రోఫోన్, కెమెరా లేదా నాణ్యతను ఎంచుకుని, “రికార్డింగ్ ప్రారంభించండి” నొక్కండి.",
 "@guide.custom.recorder.2": "మీ బ్రౌజర్ అడిగినప్పుడు అనుమతి ఇవ్వండి. ఎప్పుడైనా పాజ్ చేయవచ్చు, కొనసాగించవచ్చు లేదా ఆపవచ్చు.",
 "@guide.custom.recorder.3": "రికార్డింగ్‌ను పేజీలోనే ప్లే చేసి, డౌన్‌లోడ్ చేయండి. మీరు సేవ్ చేసిన చోట మాత్రమే అది సేవ్ అవుతుంది.",
@@ -255,8 +255,10 @@
 "Crop to a country's passport or visa size at 300 or 600 DPI, lay out copies on a 4×6, 5×7, A4 or Letter sheet with cut lines, and keep the file under a size limit for online forms": "ఒక దేశం యొక్క పాస్‌పోర్ట్ లేదా వీసా సైజుకు 300 లేదా 600 DPI వద్ద క్రాప్ చేయండి, కట్ లైన్‌లతో 4×6, 5×7, A4 లేదా Letter షీట్‌పై కాపీలు అమర్చండి, ఆన్‌లైన్ ఫారమ్‌ల కోసం ఫైల్‌ను సైజు పరిమితిలో ఉంచండి",
 "Redact Image": "ఇమేజ్ రిడాక్ట్ చేయండి",
 "Black out, pixelate or blur faces, names and numbers in a photo or screenshot": "ఫోటో లేదా స్క్రీన్‌షాట్‌లోని ముఖాలు, పేర్లు, నంబర్లను నల్లగా కప్పండి, పిక్సెలేట్ చేయండి లేదా మసకగా చేయండి",
-"Image Editor": "ఇమేజ్ ఎడిటర్",
-"Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps": "స్క్రీన్‌షాట్ లేదా చిత్రాన్ని డాక్యుమెంట్‌లా ఎడిట్ చేయండి: అందులో ఉన్న వచనాన్ని మార్చండి, వచనం, బాణాలు, ఆకారాలు, హైలైట్‌లు, బ్లర్, సంఖ్యల దశలు జోడించండి",
+"Screenshot & Image Editor": "స్క్రీన్‌షాట్ & ఇమేజ్ ఎడిటర్",
+"Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur": "స్క్రీన్‌షాట్‌ను Word డాక్యుమెంట్ లాగా ఎడిట్ చేయండి: అందులో ఉన్న వచనాన్ని మళ్లీ టైప్ చేయండి, ఏ భాగాన్నైనా తరలించండి, కాపీ చేయండి, తొలగించండి లేదా మార్చండి, బటన్లు, నేపథ్యాల రంగు మార్చండి, వచనం, చిత్రాలు, బాణాలు, ఆకారాలు, హైలైట్‌లు, బ్లర్ జోడించండి",
+"Screenshot Editor": "స్క్రీన్‌షాట్ ఎడిటర్",
+"Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur": "స్క్రీన్‌షాట్‌ను అప్‌లోడ్ చేసి Word డాక్యుమెంట్ లాగా అందులో ఏదైనా మార్చండి: దాని వచనాన్ని మళ్లీ టైప్ చేయండి, ఏ భాగాన్నైనా తరలించండి, కాపీ చేయండి, తొలగించండి లేదా మార్చండి, బటన్లు, నేపథ్యాల రంగు మార్చండి, చిత్రాలు, బాణాలు, బ్లర్ జోడించండి",
 "Photo Editor": "ఫోటో ఎడిటర్",
 "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place": "ఒక ఫోటోను క్రాప్ చేయండి, నిటారుగా చేయండి, సర్దుబాటు చేయండి, ఫిల్టర్ వేయండి, గీయండి, టెక్స్ట్ జోడించండి, అన్నీ ఒకే చోట",
 "Adjust Brightness, Contrast and Colour": "బ్రైట్‌నెస్, కాంట్రాస్ట్, రంగు సర్దుబాటు",
@@ -1509,7 +1511,5 @@
 "FLAC to MP3": "FLAC నుండి MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "FLAC ఫైల్‌లను మీ బ్రౌజర్‌లో MP3గా (లేదా మరే ఫార్మాట్‌గానైనా) ఒకేసారి చాలా మార్చండి",
 "MP3 to WAV": "MP3 నుండి WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 ఫైల్‌లను మీ బ్రౌజర్‌లో WAVగా (లేదా మరే ఫార్మాట్‌గానైనా) ఒకేసారి చాలా మార్చండి",
-"Tidy headings, bullets and spacing": "హెడింగ్‌లు, బుల్లెట్‌లు, స్పేసింగ్‌ను చక్కబెట్టండి",
-"Find identical files by content (SHA-256), whatever their names": "పేర్లు ఏవైనా, కంటెంట్ (SHA-256) ఆధారంగా ఒకేలాంటి ఫైల్‌లను కనుగొనండి"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 ఫైల్‌లను మీ బ్రౌజర్‌లో WAVగా (లేదా మరే ఫార్మాట్‌గానైనా) ఒకేసారి చాలా మార్చండి"
 }

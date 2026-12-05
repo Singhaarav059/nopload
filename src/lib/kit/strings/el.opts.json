@@ -21,7 +21,7 @@
 "All (true colour)": "Όλα (πραγματικό χρώμα)",
 "Dither (smooth gradients with fewer colours)": "Dithering (ομαλές διαβαθμίσεις με λιγότερα χρώματα)",
 "Squeeze (oxipng)": "Συμπίεση (oxipng)",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "Κάνει το PNG μικρότερο χωρίς να αλλάξει ούτε ένα pixel. 0 είναι ανενεργό (ταχύτερο), 6 το μικρότερο και πιο αργό.",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "Κάνει το PNG μικρότερο χωρίς να αλλάξει ούτε ένα pixel. Το επίπεδο 2 πετυχαίνει σχεδόν όλη την εξοικονόμηση· τα 5 και 6 χρειάζονται πολλαπλάσιο χρόνο για λιγότερο από 1% επιπλέον.",
 "Compress (Deflate, lossless)": "Συμπίεση (Deflate, χωρίς απώλειες)",
 "Target size (0 = off)": "Μέγεθος-στόχος (0 = ανενεργό)",
 "Lowers the quality, then the size, until each file fits.": "Μειώνει την ποιότητα και μετά τις διαστάσεις, μέχρι να χωρέσει κάθε αρχείο.",

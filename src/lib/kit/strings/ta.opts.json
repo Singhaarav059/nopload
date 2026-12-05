@@ -21,7 +21,7 @@
 "All (true colour)": "அனைத்தும் (முழு நிறம்)",
 "Dither (smooth gradients with fewer colours)": "டித்தர் (குறைவான நிறங்களுடன் மென்மையான கிரேடியன்ட்கள்)",
 "Squeeze (oxipng)": "சுருக்கு (oxipng)",
-"Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest.": "ஒரு பிக்சலையும் மாற்றாமல் PNG-ஐச் சிறியதாக்கும். 0 அணைப்பு (மிக வேகம்), 6 மிகச் சிறியதும் மிக மெதுவானதும்.",
+"Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.": "ஒரு பிக்சலையும் மாற்றாமல் PNG-ஐச் சிறியதாக்கும். நிலை 2-லேயே கிட்டத்தட்ட முழுச் சேமிப்பும் கிடைக்கும்; 5, 6 பல மடங்கு அதிக நேரம் எடுத்தும் 1%-க்கும் குறைவாகவே கூடுதலாகக் குறைக்கும்.",
 "Compress (Deflate, lossless)": "கம்ப்ரஸ் (Deflate, இழப்பின்றி)",
 "Target size (0 = off)": "இலக்கு அளவு (0 = அணைப்பு)",
 "Lowers the quality, then the size, until each file fits.": "ஒவ்வொரு கோப்பும் பொருந்தும் வரை தரத்தையும், பின் அளவையும் குறைக்கும்.",
