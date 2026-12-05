@@ -2424,6 +2424,7 @@ const en = {
   "err.badSheets": "Those sheets aren't in the workbook. Use sheet numbers or names, like 1, 3 or Budget.",
   "err.noBookmarks": "This PDF has no bookmarks to split by. Split it by ranges or by page count instead.",
   "err.emptyDocument": "This document has nothing to convert.",
+  "err.noHtml": "This zip has no web page in it. Zip an HTML file (like index.html) with its images and styles, or add the HTML file itself.",
   "err.missingImage": "Choose an image for the watermark.",
   "err.missingFont": "Choose a font file for the text, or pick another font.",
   "err.badFont": "This font file can't be read. Use a TrueType (.ttf), OpenType (.otf) or WOFF file.",

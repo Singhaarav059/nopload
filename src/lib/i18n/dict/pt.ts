@@ -1225,6 +1225,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "Esses intervalos não correspondem a nenhuma página. Use um formato como 1-3, 5.",
   "err.badSheets": "Essas planilhas não estão na pasta de trabalho. Use números ou nomes de planilha, como 1, 3 ou Budget.",
   "err.emptyDocument": "Este documento não tem nada para converter.",
+  "err.noHtml": "Este zip não tem nenhuma página web. Compacte um arquivo HTML (como index.html) com as imagens e os estilos dele, ou adicione o próprio arquivo HTML.",
   "err.missingImage": "Escolha uma imagem para a marca d’água.",
   "err.missingFont": "Escolha um ficheiro de tipo de letra para o texto, ou outro tipo de letra.",
   "err.badFont": "Não é possível ler este ficheiro de tipo de letra. Use um ficheiro TrueType (.ttf), OpenType (.otf) ou WOFF.",

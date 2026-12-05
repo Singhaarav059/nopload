@@ -1225,6 +1225,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "Die paginabereiken komen met geen enkele pagina overeen. Gebruik een notatie als 1-3, 5.",
   "err.badSheets": "Die werkbladen staan niet in de werkmap. Gebruik bladnummers of -namen, zoals 1, 3 of Budget.",
   "err.emptyDocument": "Dit document bevat niets om te converteren.",
+  "err.noHtml": "Deze zip bevat geen webpagina. Zip een HTML-bestand (zoals index.html) met de afbeeldingen en stijlen ervan, of voeg het HTML-bestand zelf toe.",
   "err.missingImage": "Kies een afbeelding voor het watermerk.",
   "err.missingFont": "Kies een lettertypebestand voor de tekst, of een ander lettertype.",
   "err.badFont": "Dit lettertypebestand is niet te lezen. Gebruik een TrueType- (.ttf), OpenType- (.otf) of WOFF-bestand.",

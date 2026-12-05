@@ -1225,6 +1225,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "Rentang halaman itu tidak cocok dengan halaman mana pun. Gunakan format seperti 1-3, 5.",
   "err.badSheets": "Lembar itu tidak ada di buku kerja. Gunakan nomor atau nama lembar, seperti 1, 3 atau Budget.",
   "err.emptyDocument": "Dokumen ini tidak memiliki apa pun untuk dikonversi.",
+  "err.noHtml": "Zip ini tidak berisi halaman web. Zip file HTML (seperti index.html) beserta gambar dan gayanya, atau tambahkan file HTML itu sendiri.",
   "err.missingImage": "Pilih gambar untuk watermark.",
   "err.missingFont": "Pilih file font untuk teks, atau pilih font lain.",
   "err.badFont": "File font ini tidak bisa dibaca. Gunakan file TrueType (.ttf), OpenType (.otf), atau WOFF.",

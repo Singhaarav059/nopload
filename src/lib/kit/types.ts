@@ -275,6 +275,26 @@ export function jsonProblem(e: unknown, src?: string): string | null {
   return `This isn't valid JSON${where}${ch ? `: “${ch}” isn't allowed there` : ""}. Check for a missing comma, a trailing comma, or quotes around a key.`;
 }
 
+// The same for XML (and SVG): DOMParser's <parsererror> holds the browser's own
+// page ("This page contains the following errors: … Below is a rendering…"),
+// so only the line, column and reason are kept from it, and text that isn't
+// markup at all is told so.
+export function xmlProblem(doc: Document, src: string, what = "XML"): string | null {
+  const err = doc.querySelector("parsererror");
+  if (!err) return null;
+  const t = src.trim();
+  if (!t) return `Paste some ${what} first.`;
+  const raw = err.textContent ?? "";
+  // Chrome and Safari: "error on line 3 at column 7: Opening and ending tag mismatch…";
+  // Firefox: "XML Parsing Error: mismatched tag…\nLine Number 3, Column 7:".
+  const wk = raw.match(/line (\d+) at column (\d+):\s*([^\n]*)/i);
+  const ff = raw.match(/Line Number (\d+), Column (\d+)/i);
+  const line = wk?.[1] ?? ff?.[1], col = wk?.[2] ?? ff?.[2];
+  const why = (wk?.[3] ?? raw.match(/XML Parsing Error:\s*([^\n]*)/i)?.[1] ?? "").trim().replace(/[.\s]+$/, "");
+  if (!t.startsWith("<")) return /^[[{]/.test(t) ? `This looks like JSON, not ${what}. ${what} starts with a tag, like <root>.` : `This isn't ${what}: ${what} starts with a tag, like <root>.`;
+  return `This isn't well-formed ${what}${line ? ` at line ${line}, column ${col}` : ""}${why ? `: ${why}` : ""}. Check for a tag that isn't closed, or a stray < or &.`;
+}
+
 // Runs a tool the way the page does: options normalized, empty input and
 // unreadable JSON answered in words instead of an engine error.
 // A one-file tool made into a batch: each file runs on its own with the same settings,

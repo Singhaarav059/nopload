@@ -1305,7 +1305,7 @@ export function Editor({
 
   const placeLabel = t("ed.placeCentre");
   const runButton = <button className="btn btn-primary btn-lg w-full" disabled={!canRun} onClick={run}>{actionLabel}</button>;
-  const cancelButton = onCancel && <button className="btn btn-quiet btn-lg" onClick={onCancel}>{t("ws.cancel")}</button>;
+  const cancelButton = onCancel && <button className="btn btn-quiet btn-lg shrink-0" onClick={onCancel}>{t("ws.cancel")}</button>;
 
   return (
     <div>

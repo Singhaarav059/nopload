@@ -617,6 +617,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "這些頁碼範圍不對應任何頁面。請使用 1-3, 5 這樣的格式。",
   "err.badSheets": "活頁簿中沒有這些工作表。請使用工作表編號或名稱，例如 1, 3 或 Budget。",
   "err.emptyDocument": "此文件沒有可轉換的內容。",
+  "err.noHtml": "此 zip 中沒有網頁。請將 HTML 檔案（如 index.html）連同其圖片和樣式一起壓縮，或直接加入該 HTML 檔案。",
   "err.missingImage": "請選擇要作為浮水印的圖片。",
   "err.missingFont": "請為文字選擇一個字型檔，或改選其他字型。",
   "err.badFont": "無法讀取這個字型檔。請使用 TrueType（.ttf）、OpenType（.otf）或 WOFF 檔案。",

@@ -1,4 +1,4 @@
-import { type KitTool, type Out, type Opt, pairOf, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, lines, own } from "./types";
+import { type KitTool, type Out, type Opt, xmlProblem, pairOf, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, lines, own } from "./types";
 import { type RGB, parseColor, formats, hex, wcag, apca, simulate, CVD_TYPES, fixContrast, scale, SCALE_STEPS, mix, rotate, rgbToOklch, oklchToRgb, onColor, rgbToHsl } from "./lib/color";
 
 const d = (x: Omit<KitTool, "family" | "input"> & Partial<Pick<KitTool, "input">>): KitTool => ({ family: "design", input: "none", ...x });
@@ -459,7 +459,8 @@ export const DESIGN_TOOLS: KitTool[] = [
   } }),
   d({ slug: "svg-inspector", name: "SVG Inspector", desc: "Size, viewBox, elements, colours and fonts used in an SVG", input: "text", sample: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80" viewBox="0 0 120 80"><rect width="120" height="80" rx="12" fill="#1e293b"/><circle cx="40" cy="40" r="20" fill="#f43f5e"/><text x="70" y="46" font-family="Arial" fill="#ffffff">Hi</text></svg>', run: ({ text }) => {
     const doc = new DOMParser().parseFromString(text, "image/svg+xml");
-    if (doc.querySelector("parsererror")) return { error: "That SVG doesn't parse: " + (doc.querySelector("parsererror")?.textContent ?? "").slice(0, 160) };
+    const bad = xmlProblem(doc, text, "SVG");
+    if (bad) return { error: bad };
     const root = doc.documentElement, all = [...root.querySelectorAll("*")];
     const counts: Record<string, number> = {}; all.forEach((e) => { counts[e.tagName] = (counts[e.tagName] ?? 0) + 1; });
     const colors = new Set<string>(), fonts = new Set<string>();

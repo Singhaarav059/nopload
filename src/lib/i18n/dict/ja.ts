@@ -617,6 +617,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "指定したページ範囲に該当するページがありません。1-3, 5 のような形式で入力してください。",
   "err.badSheets": "指定したシートはブックにありません。1, 3 や Budget のように、シートの番号か名前で指定してください。",
   "err.emptyDocument": "この文書には変換できる内容がありません。",
+  "err.noHtml": "この zip にはウェブページが含まれていません。HTML ファイル（index.html など）を画像やスタイルと一緒に zip にするか、HTML ファイルそのものを追加してください。",
   "err.missingImage": "透かしに使う画像を選んでください。",
   "err.missingFont": "文字に使うフォントファイルを選ぶか、別のフォントを選んでください。",
   "err.badFont": "このフォントファイルは読み込めません。TrueType（.ttf）、OpenType（.otf）、WOFF のファイルを使ってください。",

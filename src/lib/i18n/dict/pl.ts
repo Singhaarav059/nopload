@@ -1225,6 +1225,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "Te zakresy nie pasują do żadnej strony. Użyj formatu takiego jak 1-3, 5.",
   "err.badSheets": "Tych arkuszy nie ma w skoroszycie. Użyj numerów lub nazw arkuszy, np. 1, 3 lub Budget.",
   "err.emptyDocument": "Ten dokument nie zawiera nic do przekonwertowania.",
+  "err.noHtml": "Ten plik zip nie zawiera strony internetowej. Spakuj plik HTML (np. index.html) razem z jego obrazami i stylami albo dodaj sam plik HTML.",
   "err.missingImage": "Wybierz obraz znaku wodnego.",
   "err.missingFont": "Wybierz plik czcionki dla tekstu albo inną czcionkę.",
   "err.badFont": "Nie można odczytać tego pliku czcionki. Użyj pliku TrueType (.ttf), OpenType (.otf) lub WOFF.",

@@ -1225,6 +1225,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "Các khoảng trang này không khớp với trang nào. Hãy dùng định dạng như 1-3, 5.",
   "err.badSheets": "Sổ làm việc không có các trang tính này. Hãy dùng số hoặc tên trang tính, như 1, 3 hoặc Budget.",
   "err.emptyDocument": "Tài liệu này không có gì để chuyển đổi.",
+  "err.noHtml": "Tệp zip này không có trang web nào. Hãy nén một tệp HTML (như index.html) cùng hình ảnh và kiểu dáng của nó, hoặc thêm chính tệp HTML đó.",
   "err.missingImage": "Hãy chọn hình ảnh cho hình mờ.",
   "err.missingFont": "Chọn tệp phông chữ cho văn bản, hoặc chọn phông chữ khác.",
   "err.badFont": "Không đọc được tệp phông chữ này. Hãy dùng tệp TrueType (.ttf), OpenType (.otf) hoặc WOFF.",
