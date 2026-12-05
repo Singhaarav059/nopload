@@ -6,8 +6,9 @@
 // "exact" puts each page in as a picture.
 
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { baseName, bytesOf, canvasToBlob, closePdf, fitScale, openPdf, renderPage, type Output, type Progress } from "./common";
-import { blocks, bodySizeOf, dropChars, spans, type Block, type Line, type Span } from "./text";
+import { baseName, bytesOf, canvasToBlob, closePdf, fitScale, openPdf, pdfjs, renderPage, type Output, type Progress } from "./common";
+import { blocks, bodySizeOf, dropChars, fontFamily, spans, type Block, type Line, type Span } from "./text";
+import { docxFacts, fidelity, inkGrid, inkLikeness, isSystemFamily, overlap, sfntInfo, wordsOf, type WordReport } from "./wordfidelity";
 import { allLines, type Table } from "./tables";
 import { documentLayout, type Column, type Figure, type PageLayout } from "./layout";
 
@@ -21,15 +22,30 @@ const LIST = /^([•◦▪●○■\-–*]|\d{1,3}[.)]|[a-z][.)])\s+(.*)$/i;
 
 // `quality` "high": pictures and page images at twice the resolution (288 dpi
 // instead of 144), within the device's canvas limit.
-export async function pdfToWord(file: File, o: { wordMode: string; quality?: string }, progress?: Progress): Promise<Output[]> {
+// "editable" also carries the PDF's own TrueType fonts in the DOCX where the
+// licence allows (pdfFonts), and reports what survived (wordfidelity.ts);
+// `rerender` adds a check by laying the DOCX out again with the Office engine.
+export async function pdfToWord(file: File, o: { wordMode: string; quality?: string; rerender?: boolean }, progress?: Progress): Promise<Output[]> {
   const docx = await import("docx");
   const pdf = await openPdf(await file.arrayBuffer());
   const k = o.quality === "high" ? 2 : 1;
-  const sections = o.wordMode === "exact" ? await exact(docx, pdf, progress, k) : await editable(docx, pdf, progress, k);
-  await closePdf(pdf);
+  const isExact = o.wordMode === "exact";
+  let sections: import("docx").ISectionOptions[];
+  let stats = { tables: 0, pictures: 0 };
+  let fonts: PdfFonts | null = null;
+  let pdfWords: string[] = [];
+  if (isExact) sections = await exact(docx, pdf, progress, k);
+  else {
+    ({ sections, stats } = await editable(docx, pdf, progress, k));
+    fonts = await pdfFonts(pdf).catch(() => null);
+    pdfWords = await wordsOfPdf(pdf).catch(() => []);
+  }
+  const pages = pdf.numPages;
   const { Document, Packer, LevelFormat, AlignmentType } = docx;
   const blob = await Packer.toBlob(new Document({
     creator: "AllKit",
+    // Faces of the PDF's own fonts: Word shows the document in them on a PC that has never seen them.
+    fonts: fonts?.faces.length ? (fonts.faces as unknown as undefined) : undefined,
     numbering: {
       config: [{
         reference: "ordered",
@@ -38,7 +54,122 @@ export async function pdfToWord(file: File, o: { wordMode: string; quality?: str
     },
     sections,
   }));
-  return [{ name: `${baseName(file.name)}.docx`, blob }];
+  const name = `${baseName(file.name)}.docx`;
+  let report: WordReport | undefined;
+  if (!isExact) {
+    report = await checkDocx(blob, { pdfWords, stats, fonts, pages }).catch(() => undefined);
+    if (report && o.rerender) {
+      report.rerender = await rerender(blob, name, pdf).catch(() => "unavailable" as const);
+      if (typeof report.rerender === "object") report.score = Math.round(report.score * 0.4 + report.rerender.score * 0.6);
+    }
+  }
+  await closePdf(pdf);
+  return [{ name, blob, ...(report ? { report } : {}) }];
+}
+
+// The words of the PDF's text layer, for the check against the DOCX.
+async function wordsOfPdf(pdf: PDFDocumentProxy) {
+  const out: string[] = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    for (const it of content.items) if ("str" in it) out.push(...wordsOf(it.str));
+    page.cleanup();
+  }
+  return out;
+}
+
+type PdfFonts = { faces: { name: string; data: Uint8Array; bold?: Uint8Array; italic?: Uint8Array; boldItalic?: Uint8Array }[]; embedded: string[]; system: string[]; other: string[] };
+type FontObj = { name?: string; data?: Uint8Array; bold?: boolean; black?: boolean; italic?: boolean; missingFile?: boolean; vertical?: boolean; fallbackName?: string };
+
+const styleOf = (f: FontObj) => {
+  const n = (f.name ?? "").toLowerCase();
+  return { bold: Boolean(f.bold || f.black) || /bold|black|heavy|semibold/.test(n), italic: Boolean(f.italic) || /italic|oblique/.test(n) };
+};
+
+// The fonts the pages draw with: each family's TrueType faces to carry in the
+// DOCX (not the ones Word has everywhere, not restricted ones, not CFF
+// outlines, which Word does not embed), and the families left over, by name.
+async function pdfFonts(pdf: PDFDocumentProxy): Promise<PdfFonts> {
+  const { OPS } = await pdfjs();
+  const byFamily = new Map<string, FontObj[]>();
+  const seen = new Set<string>();
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const list = await page.getOperatorList();
+    const ids = new Set<string>();
+    list.fnArray.forEach((fn, n) => fn === OPS.setFont && ids.add((list.argsArray[n] as unknown[])[0] as string));
+    await Promise.all([...ids].filter((id) => !page.commonObjs.has(id)).map((id) => new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, 3000);
+      page.commonObjs.get(id, () => { clearTimeout(timer); resolve(); });
+    })));
+    for (const id of ids) {
+      if (seen.has(id) || !page.commonObjs.has(id)) continue;
+      seen.add(id);
+      const font = page.commonObjs.get(id) as FontObj;
+      const family = font.vertical ? undefined : fontFamily(font);
+      if (!family) continue;
+      byFamily.set(family, [...(byFamily.get(family) ?? []), font]);
+    }
+    page.cleanup();
+  }
+  const out: PdfFonts = { faces: [], embedded: [], system: [], other: [] };
+  for (const [family, list] of byFamily) {
+    if (isSystemFamily(family)) { out.system.push(family); continue; }
+    const usable = list.filter((f) => {
+      if (!f.data?.length || f.missingFile) return false;
+      const s = sfntInfo(f.data);
+      return s.truetype && s.allowed;
+    });
+    if (!usable.length) { out.other.push(family); continue; }
+    const face = (bold: boolean, italic: boolean) => usable.find((f) => styleOf(f).bold === bold && styleOf(f).italic === italic)?.data;
+    const regular = face(false, false) ?? usable[0].data!;
+    out.faces.push({ name: family, data: regular, bold: face(true, false), italic: face(false, true), boldItalic: face(true, true) });
+    out.embedded.push(family);
+  }
+  return out;
+}
+
+// Reads the finished DOCX back and sets it beside what the PDF held.
+async function checkDocx(blob: Blob, o: { pdfWords: string[]; stats: { tables: number; pictures: number }; fonts: PdfFonts | null; pages: number }): Promise<WordReport> {
+  const JSZip = (await import("jszip")).default;
+  const zip = await JSZip.loadAsync(await blob.arrayBuffer());
+  const parts = await Promise.all(Object.keys(zip.files).filter((n) => /^word\/(document|header\d*|footer\d*)\.xml$/.test(n)).map((n) => zip.files[n].async("string")));
+  const facts = docxFacts(parts);
+  const text = overlap(o.pdfWords, wordsOf(facts.text));
+  const fonts = o.fonts ?? { embedded: [], system: [], other: [] };
+  const total = fonts.embedded.length + fonts.system.length + fonts.other.length;
+  const pictures: [number, number] = [facts.pictures, o.stats.pictures];
+  const tables: [number, number] = [facts.tables, o.stats.tables];
+  return {
+    kind: "word", pages: o.pages, text: Math.round(text * 100), pictures, tables,
+    fonts: { embedded: fonts.embedded, system: fonts.system, other: fonts.other },
+    score: fidelity({ text, pictures, tables, fontsKept: fonts.embedded.length + fonts.system.length, fontsTotal: total }),
+  };
+}
+
+// Lays the DOCX out again with the Office engine and compares each page with
+// the PDF's: where the ink sits, page by page (a page the DOCX lacks counts as nothing).
+async function rerender(blob: Blob, name: string, pdf: PDFDocumentProxy): Promise<NonNullable<WordReport["rerender"]>> {
+  const { officeAvailable, officeToPdf } = await import("../office/libreoffice");
+  if (!officeAvailable()) return "unavailable";
+  const out = await officeToPdf(new File([blob], name, { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }));
+  const again = await openPdf(await bytesOf(out.blob));
+  try {
+    const grid = async (doc: PDFDocumentProxy, n: number) => {
+      const page = await doc.getPage(n);
+      const canvas = await renderPage(page, 160 / page.getViewport({ scale: 1 }).width);
+      const px = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+      page.cleanup();
+      return inkGrid(px.data, canvas.width, canvas.height);
+    };
+    const n = Math.max(pdf.numPages, again.numPages);
+    let sum = 0;
+    for (let i = 1; i <= Math.min(pdf.numPages, again.numPages); i++) sum += inkLikeness(await grid(pdf, i), await grid(again, i));
+    return { score: Math.round((sum / n) * 100), pages: [again.numPages, pdf.numPages] };
+  } finally {
+    await closePdf(again);
+  }
 }
 
 async function exact(docx: Docx, pdf: PDFDocumentProxy, progress?: Progress, k = 1) {
@@ -59,7 +190,7 @@ async function exact(docx: Docx, pdf: PDFDocumentProxy, progress?: Progress, k =
   return sections;
 }
 
-async function editable(docx: Docx, pdf: PDFDocumentProxy, progress?: Progress, k = 1) {
+async function editable(docx: Docx, pdf: PDFDocumentProxy, progress?: Progress, k = 1): Promise<{ sections: import("docx").ISectionOptions[]; stats: { tables: number; pictures: number } }> {
   const {
     Paragraph, TextRun, ExternalHyperlink, HeadingLevel, ImageRun, AlignmentType, ColumnBreak, SectionType,
     Header, Footer, PageNumber, Table: DocTable, TableRow, TableCell, WidthType, BorderStyle, TableLayoutType, VerticalAlign,
@@ -378,7 +509,14 @@ async function editable(docx: Docx, pdf: PDFDocumentProxy, progress?: Progress, 
     });
     progress?.(pageCount + i + 1, pageCount * 2);
   }
-  return sections;
+  // What the pages held, for the check against the DOCX.
+  const stats = { tables: 0, pictures: 0 };
+  for (const l of layouts) {
+    if (!l.sections.length || l.ocrLayer) { stats.pictures++; continue; }
+    stats.pictures += l.figures.length + l.backgrounds.length;
+    for (const s of l.sections) for (const c of s.columns) stats.tables += c.items.filter((it) => it.kind === "table").length;
+  }
+  return { sections, stats };
 
   // Nothing drawn but white: no picture needed.
   function blank(ctx: CanvasRenderingContext2D, w: number, h: number) {

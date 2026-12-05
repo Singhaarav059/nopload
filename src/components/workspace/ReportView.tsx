@@ -3,6 +3,7 @@
 import { ClipboardCheck, TriangleAlert } from "lucide-react";
 import { useI18n } from "../I18n";
 import type { Output, PdfaCheckReport, RedactReport } from "@/lib/pdf/common";
+import { WordFidelity } from "./WordFidelity";
 
 // What a tool checked about its results (src/lib/pdf/common.ts Report): a
 // redaction's verification, or the PDF/A check. A batch's redaction reports
@@ -10,11 +11,13 @@ import type { Output, PdfaCheckReport, RedactReport } from "@/lib/pdf/common";
 export function ReportView({ outputs }: { outputs: Output[] }) {
   const redact = outputs.flatMap((o) => (o.report?.kind === "redact" ? [o.report] : []));
   const pdfa = outputs.flatMap((o) => (o.report?.kind === "pdfa" ? [{ name: o.name, report: o.report }] : []));
-  if (!redact.length && !pdfa.length) return null;
+  const word = outputs.flatMap((o) => (o.report?.kind === "word" ? [o.report] : []));
+  if (!redact.length && !pdfa.length && !word.length) return null;
   return (
     <>
       {redact.length > 0 && <Redaction reports={redact} />}
       {pdfa.length > 0 && <Pdfa list={pdfa} />}
+      {word.length > 0 && <WordFidelity reports={word} />}
     </>
   );
 }
