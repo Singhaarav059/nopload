@@ -430,6 +430,11 @@ export async function prepare(id: ToolId): Promise<unknown> {
       return (await import("@/lib/ai/summarize")).prepare();
     case "translate":
       return import("../ai/translate");
+    // LibreOffice's own files only once they're kept on this device (the user agreed to the download).
+    case "wordToPdf":
+    case "pptToPdf":
+    case "excelToPdf":
+      return (await import("@/lib/office/libreoffice")).prepareOffice();
     case "pageNumbers":
     case "watermark":
     case "headerFooter":

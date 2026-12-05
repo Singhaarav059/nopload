@@ -84,9 +84,11 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     // Every other cache goes, the AI models earlier versions downloaded ("nopload-models") too,
-    // but not the image AI's models ("nopload-ai-models"): they're keyed by their own hash, and
-    // the page drops the ones a build no longer has (src/lib/kit/lib/ai-engine.ts).
-    await Promise.all((await caches.keys()).filter((k) => k !== CACHE && k !== PAGES && k !== "nopload-ai-models").map((k) => caches.delete(k)));
+    // but not the image AI's models ("nopload-ai-models") or LibreOffice ("nopload-office"):
+    // they're keyed by their own hash or version, and the page drops the ones a build no
+    // longer has (src/lib/kit/lib/ai-engine.ts, src/lib/office/libreoffice.ts).
+    const own = new Set([CACHE, PAGES, "nopload-ai-models", "nopload-office"]);
+    await Promise.all((await caches.keys()).filter((k) => !own.has(k)).map((k) => caches.delete(k)));
     await self.registration.navigationPreload?.enable().catch(() => {});
     // After a deploy: drop build files this build doesn't have, and fetch
     // the pages kept from before again, since they point at those files.
@@ -244,6 +246,8 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/vendor/") && url.pathname.includes("/tessdata/")) return;
   // The image AI's models (up to 181 MB) are kept by the page in a cache of their own, once.
   if (url.pathname.startsWith("/vendor/") && url.pathname.includes("/models/")) return;
+  // So are LibreOffice's parts (79 MB), as they arrive (src/lib/office/libreoffice.ts).
+  if (url.pathname.startsWith("/vendor/") && /\/libreoffice\/[^/]+\.gz\.\d+$/.test(url.pathname)) return;
 
   // The 3D object stills (public/objects) carry a version in their query (src/lib/palette.ts).
   const assets = isBuildFile(url.pathname) || url.pathname.startsWith("/vendor/") || url.pathname.endsWith(".svg");

@@ -8,6 +8,14 @@
 // browser joins and unzips (scripts/vendor.mjs). LibreOffice runs threads, so
 // the page must be cross-origin isolated (COOP/COEP headers; the service
 // worker adds them on hosts that can't), and it needs about 1 GB of memory.
+//
+// The parts are kept in Cache Storage ("nopload-office", which sw.js leaves
+// be and doesn't copy), keyed by LibreOffice's version rather than the
+// build's /vendor path: a deploy that doesn't change LibreOffice doesn't
+// fetch 79 MB again, and the next visit starts at once, offline too. Each
+// part is kept as it arrives, so a download that was cut off goes on from
+// the part it stopped in. While it downloads, the page hears how far it has
+// got, how fast and how long is left (watchOfficeDownload).
 
 import { abortable, baseName, type Output, type Progress } from "@/lib/pdf/common";
 import { VENDOR } from "@/lib/vendor";
@@ -15,8 +23,98 @@ import { exportPdf, type Convert } from "./export";
 
 type Converter = InstanceType<typeof import("@matbee/libreoffice-converter/browser").WorkerBrowserConverter>;
 type Manifest = { version: string; files: Record<"soffice.wasm" | "soffice.data", { parts: string[]; size: number }> };
+type Part = Manifest["files"]["soffice.wasm"];
 
 const base = () => new URL(`${VENDOR}libreoffice/`, location.origin).href;
+
+const CACHE = "nopload-office";
+const openCache = async () => (typeof caches !== "undefined" ? caches.open(CACHE).catch(() => null) : null);
+// A part's place in the cache. Its file's size goes in the key too, so a
+// rebuilt file of the same version is never joined to parts of the old one.
+const keyOf = (version: string, file: Part, part: string) => `${location.origin}/__office/${version}/${file.size}/${part}`;
+// The last manifest seen, for a visit that can't fetch it (offline after a deploy).
+const MANIFEST_KEY = () => `${location.origin}/__office/manifest.json`;
+
+async function manifestOf(signal?: AbortSignal): Promise<Manifest> {
+  const cache = await openCache();
+  try {
+    const res = await fetch(base() + "manifest.json", { signal });
+    if (!res.ok) throw new Error(`Couldn't download LibreOffice's manifest (${res.status})`);
+    const manifest = (await res.json()) as Manifest;
+    await cache?.put(MANIFEST_KEY(), Response.json(manifest)).catch(() => {});
+    return manifest;
+  } catch (e) {
+    const kept = signal?.aborted ? undefined : await cache?.match(MANIFEST_KEY()).catch(() => undefined);
+    if (kept) return (await kept.json()) as Manifest;
+    throw e;
+  }
+}
+
+const keysOf = (manifest: Manifest) =>
+  Object.values(manifest.files).flatMap((file) => file.parts.map((part) => keyOf(manifest.version, file, part)));
+
+// Whether every part of LibreOffice is kept on this device already.
+export async function officeKept(): Promise<boolean> {
+  const cache = await openCache();
+  if (!cache) return false;
+  try {
+    const kept = await cache.match(MANIFEST_KEY());
+    if (!kept) return false;
+    const manifest = (await kept.json()) as Manifest;
+    return (await Promise.all(keysOf(manifest).map((k) => cache.match(k)))).every(Boolean);
+  } catch {
+    return false;
+  }
+}
+
+// What the download is doing, for the page to show: bytes so far of the
+// total, bytes a second over the last few seconds and seconds left (both 0
+// until there's been time to tell); or "ready" when the files are kept on
+// this device and there's nothing to download. Null before a load starts,
+// and after one where the files couldn't be kept.
+export type OfficeDownload = { state: "download"; got: number; total: number; speed: number; left: number } | { state: "ready" };
+let download: OfficeDownload | null = null;
+const watchers = new Set<(d: OfficeDownload | null) => void>();
+const tell = (d: OfficeDownload | null) => {
+  download = d;
+  for (const w of watchers) w(d);
+};
+
+// Hears the download's state now and each time it changes; returns the way to stop.
+export function watchOfficeDownload(watcher: (d: OfficeDownload | null) => void) {
+  watchers.add(watcher);
+  watcher(download);
+  return () => void watchers.delete(watcher);
+}
+
+// The download's speed over the last SPEED_MS, from the bytes the network
+// brought (parts already kept don't count), told at most every TELL_MS (the
+// line sits in a live region, read out as it changes).
+const SPEED_MS = 5_000;
+const TELL_MS = 1_000;
+function meter(total: number) {
+  const samples: [number, number][] = [];
+  let got = 0, fetched = 0, told = 0;
+  const update = (final = false) => {
+    const now = performance.now();
+    if (!final && now - told < TELL_MS) return;
+    told = now;
+    while (samples.length > 2 && now - samples[0][0] > SPEED_MS) samples.shift();
+    const [t0, b0] = samples[0] ?? [now, fetched];
+    const speed = now - t0 >= 500 ? ((fetched - b0) * 1000) / (now - t0) : 0;
+    tell({ state: "download", got, total, speed, left: speed > 0 ? (total - got) / speed : 0 });
+  };
+  return {
+    add(n: number, network: boolean) {
+      got += n;
+      if (network) {
+        fetched += n;
+        samples.push([performance.now(), fetched]);
+      }
+      update(got >= total);
+    },
+  };
+}
 
 export class OfficeError extends Error {
   constructor(public code: "office_isolation" | "office_memory" | "office_stalled", message: string) {
@@ -24,12 +122,23 @@ export class OfficeError extends Error {
   }
 }
 
-// Downloads one file's parts in order, reporting bytes, and returns an unzipped blob URL.
+// Downloads one file's parts in order, reporting bytes, and returns an
+// unzipped blob URL, and whether every part is now kept on this device.
+// A part already kept comes from the cache (`network` false); one fetched is
+// kept as soon as it has arrived whole. Parts that don't join into a file
+// that unzips (one kept half-written, say) are dropped from the cache, so
+// the next try fetches them again.
 // A download that brings nothing for officeLimits.idleMs has stalled (a
 // connection gone quiet, a worker that never answers): it's given up, as a
 // stalled start is, so the job is tried again or printed instead of waiting forever.
-async function fetchParts(file: Manifest["files"]["soffice.wasm"], type: string, onBytes: (n: number) => void, signal?: AbortSignal): Promise<string> {
+async function fetchParts(
+  { file, type, version, cache }: { file: Part; type: string; version: string; cache: Cache | null },
+  onBytes: (n: number, network: boolean) => void,
+  signal?: AbortSignal,
+): Promise<{ url: string; kept: boolean }> {
   const parts: Blob[] = [];
+  const keys = file.parts.map((part) => keyOf(version, file, part));
+  let kept = !!cache;
   const quiet = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const alive = () => {
@@ -44,8 +153,15 @@ async function fetchParts(file: Manifest["files"]["soffice.wasm"], type: string,
   const given = new Promise<never>((_, reject) => quiet.signal.addEventListener("abort", () => reject(quiet.signal.reason), { once: true }));
   given.catch(() => {});
   try {
-    for (const part of file.parts) {
+    for (const [i, part] of file.parts.entries()) {
       alive();
+      const hit = await Promise.race([cache?.match(keys[i]).catch(() => undefined), given]);
+      const blob = hit && (await Promise.race([hit.blob(), given]).catch(() => null));
+      if (blob?.size) {
+        parts.push(blob);
+        onBytes(blob.size, false);
+        continue;
+      }
       const res = await Promise.race([fetch(base() + part, { signal: quiet.signal }), given]);
       if (!res.ok || !res.body) throw new Error(`Couldn't download ${part} (${res.status})`);
       const reader = res.body.getReader();
@@ -58,9 +174,11 @@ async function fetchParts(file: Manifest["files"]["soffice.wasm"], type: string,
         if (done) break;
         alive();
         chunks.push(value);
-        onBytes(value.length);
+        onBytes(value.length, true);
       }
-      parts.push(new Blob(chunks as BlobPart[]));
+      const whole = new Blob(chunks as BlobPart[]);
+      parts.push(whole);
+      if (cache) kept = (await cache.put(keys[i], new Response(whole)).then(() => true, () => false)) && kept;
     }
   } catch (e) {
     throw quiet.signal.aborted && !signal?.aborted ? quiet.signal.reason : e;
@@ -68,8 +186,15 @@ async function fetchParts(file: Manifest["files"]["soffice.wasm"], type: string,
     clearTimeout(timer);
     signal?.removeEventListener("abort", cancel);
   }
-  const unzipped = new Blob(parts).stream().pipeThrough(new DecompressionStream("gzip"));
-  return URL.createObjectURL(new Blob([await new Response(unzipped).arrayBuffer()], { type }));
+  try {
+    const joined = new Blob(parts);
+    if (joined.size !== file.size) throw new Error(`LibreOffice's download came out ${joined.size} bytes, not ${file.size}`);
+    const unzipped = joined.stream().pipeThrough(new DecompressionStream("gzip"));
+    return { url: URL.createObjectURL(new Blob([await new Response(unzipped).arrayBuffer()], { type })), kept };
+  } catch (e) {
+    await Promise.all(keys.map((k) => cache?.delete(k).catch(() => false)));
+    throw e;
+  }
 }
 
 // LibreOffice can die without a word: in WebKit its worker aborts and the
@@ -120,20 +245,37 @@ function load(progress?: Progress, signal?: AbortSignal): Promise<Office> {
     if (loading && last) progress(...last);
   }
   loading ??= (async () => {
-    const manifest = (await (await fetch(base() + "manifest.json", { signal })).json()) as Manifest;
+    const manifest = await manifestOf(signal);
+    const cache = await openCache();
+    const keys = keysOf(manifest);
+    // Kept from before: no download to show, it starts from this device.
+    const ready = !!cache && (await Promise.all(keys.map((k) => cache.match(k).catch(() => undefined)))).every(Boolean);
     const total = manifest.files["soffice.wasm"].size + manifest.files["soffice.data"].size;
+    const shown = ready ? null : meter(total);
+    tell(ready ? { state: "ready" } : null);
     let got = 0;
     // Downloading is most of the wait: count it as 90% of the bar, starting LibreOffice the rest.
-    const onBytes = (n: number) => report((got += n) * 0.9, total);
-    const wasm = await fetchParts(manifest.files["soffice.wasm"], "application/wasm", onBytes, signal);
-    const data = await fetchParts(manifest.files["soffice.data"], "application/octet-stream", onBytes, signal).catch((e) => {
-      URL.revokeObjectURL(wasm);
+    const onBytes = (n: number, network: boolean) => {
+      report((got += n) * 0.9, total);
+      shown?.add(n, network);
+    };
+    const from = (name: keyof Manifest["files"], type: string) => ({ file: manifest.files[name], type, version: manifest.version, cache });
+    const wasm = await fetchParts(from("soffice.wasm", "application/wasm"), onBytes, signal);
+    const data = await fetchParts(from("soffice.data", "application/octet-stream"), onBytes, signal).catch((e) => {
+      URL.revokeObjectURL(wasm.url);
       throw e;
     });
+    // All kept now: the next visit starts at once, offline too. Parts of
+    // other versions of LibreOffice go.
+    if (wasm.kept && data.kept && cache) {
+      tell({ state: "ready" });
+      const current = new Set([...keys, MANIFEST_KEY()]);
+      for (const req of await cache.keys().catch(() => [] as readonly Request[])) if (!current.has(req.url)) await cache.delete(req).catch(() => {});
+    } else if (!ready) tell(null);
     const { WorkerBrowserConverter } = await import("@matbee/libreoffice-converter/browser");
     if (signal?.aborted) {
-      URL.revokeObjectURL(wasm);
-      URL.revokeObjectURL(data);
+      URL.revokeObjectURL(wasm.url);
+      URL.revokeObjectURL(data.url);
       throw signal.reason;
     }
     let die: (e: Error) => void = () => {};
@@ -143,8 +285,8 @@ function load(progress?: Progress, signal?: AbortSignal): Promise<Office> {
       sofficeJs: base() + "soffice.js",
       sofficeWorkerJs: base() + "soffice.worker.js",
       browserWorkerJs: base() + "browser.worker.js",
-      sofficeWasm: wasm,
-      sofficeData: data,
+      sofficeWasm: wasm.url,
+      sofficeData: data.url,
       onError: die,
     });
     try {
@@ -155,14 +297,18 @@ function load(progress?: Progress, signal?: AbortSignal): Promise<Office> {
       throw e;
     } finally {
       // The worker has its copies now.
-      URL.revokeObjectURL(wasm);
-      URL.revokeObjectURL(data);
+      URL.revokeObjectURL(wasm.url);
+      URL.revokeObjectURL(data.url);
     }
     report(total, total);
     return { converter, died };
   })();
-  // A failed load shouldn't stick: the next try starts over.
-  loading.catch(() => { loading = null; last = null; });
+  // A failed load shouldn't stick: the next try starts over (from the parts kept so far).
+  loading.catch(() => {
+    loading = null;
+    last = null;
+    if (download?.state === "download") tell(null);
+  });
   const mine = loading;
   if (progress) void mine.then(() => listeners.delete(progress), () => listeners.delete(progress));
   return mine;
@@ -170,10 +316,23 @@ function load(progress?: Progress, signal?: AbortSignal): Promise<Office> {
 
 // Starts downloading and starting LibreOffice ahead of the job, while the
 // user is still picking options, so Convert begins on a warm engine. The
-// files come from the service worker's cache after the first time.
+// files come from this device's cache after the first time.
 export function warmOffice() {
   if (!officeAvailable() || loading) return;
   void load().catch(() => {});
+}
+
+// For src/lib/offline.ts: once LibreOffice's files are kept on this device,
+// what it starts with besides them (the converter's code, LibreOffice's glue
+// and workers, all small) is fetched too, so the service worker keeps it and
+// LibreOffice starts offline as well. Nothing for someone who never agreed
+// to the download.
+export async function prepareOffice() {
+  if (!(await officeKept())) return;
+  await Promise.all([
+    import("@matbee/libreoffice-converter/browser"),
+    ...["manifest.json", "soffice.js", "soffice.worker.js", "browser.worker.js"].map((f) => fetch(base() + f).then((r) => r.arrayBuffer())),
+  ]).catch(() => {});
 }
 
 // Whether this page can run LibreOffice at all.

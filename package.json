@@ -41,6 +41,7 @@
     "test:narrate": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/narrate.mjs",
     "test:pageboard": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tests/pageboard.mjs",
     "test:split": "node tests/split.mjs",
+    "test:split-resources": "node tests/split-resources.mjs",
     "test:protect": "node tests/protect.mjs",
     "test:pades": "node tests/pades.mjs",
     "test:layout": "node tests/layout.mjs",
