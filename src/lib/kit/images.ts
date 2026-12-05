@@ -2409,6 +2409,8 @@ cmp0.run = async (c) => {
 export const prepare = prepareImageCode;
 // One-file tools that make files take many: each is done on its own with the same settings.
 batchSome(IMAGE_TOOLS, ["split-scanned-photos", "split-image", "gif-to-frames"]);
+// The cut-out screen with a refine brush (components/kit/custom/CutoutRefine.tsx); the options above are its settings.
+IMAGE_TOOLS.find((t) => t.slug === "ai-background-remover")!.custom = "cutout";
 
 // Convert Images' pair pages, made last so they carry everything the converter has.
 conv0.convert = { from: "from", to: "to", accept: Object.fromEntries(FROM.map(([k, , acc]) => [k, acc])) };

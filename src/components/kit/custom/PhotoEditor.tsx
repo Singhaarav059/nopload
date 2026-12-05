@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Crop, Download, FileUp, FlipHorizontal2, FlipVertical2, Pencil, RotateCcw, RotateCw, Type, Undo2 } from "lucide-react";
+import { Crop, Download, Eraser, FileUp, FlipHorizontal2, FlipVertical2, Pencil, RotateCcw, RotateCw, Type, Undo2 } from "lucide-react";
 import type { KitTool, Out } from "@/lib/kit/types";
 import { Result } from "../KitWorkspace";
 import { clearHandoff, peekHandoff } from "../handoff";
 import { canvas, convolve, ctx, decode, draw, encode, extOf, pixels, put, rename, resample, type Cv, type Fmt } from "@/lib/kit/lib/img";
 import { adjust, boxBlur, FILTERS } from "@/lib/kit/images";
+import { dilate, maskWindow, stampBrush } from "@/lib/kit/lib/ai-engine";
+import { inWorker } from "@/lib/kit/lib/fills";
 import { N_, useKitT } from "../words";
 
 type Adj = { exp: number; b: number; c: number; s: number; vib: number; temp: number; tint: number; h: number; blur: number; sharp: number; vig: number; filter: string; amt: number };
@@ -86,7 +88,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
   const [hist, setHist] = useState<{ base: Cv; strokes: Stroke[]; adj: Adj; texts: Txt[] }[]>([]);
   const [adj, setAdj] = useState<Adj>(ZERO);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
-  const [mode, setMode] = useState<"adjust" | "crop" | "draw" | "text">("adjust");
+  const [mode, setMode] = useState<"adjust" | "crop" | "draw" | "text" | "erase">("adjust");
   const [texts, setTexts] = useState<Txt[]>([]);
   const [style, setStyle] = useState(() => ({ text: t("Your text"), size: 64, color: "#ffffff", font: "sans-serif", bold: true, outline: true }));
   // Straighten: degrees, shown in the preview until applied.
@@ -100,6 +102,9 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
   const view = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const live = useRef<Stroke | null>(null);
+  // Object eraser: what is painted over (a byte a pixel of the photo, 255 = remove) and the strokes drawn on the overlay.
+  const [eraser, setEraser] = useState(40), [filling, setFilling] = useState(""), [markedOn, setMarkedOn] = useState<Cv | null>(null);
+  const mask = useRef<{ base: Cv; m: Uint8Array } | null>(null), marks = useRef<{ r: number; pts: [number, number][] }[]>([]), mark = useRef<HTMLCanvasElement>(null), paint = useRef<{ r: number; pts: [number, number][] } | null>(null);
 
   const scale = base ? Math.min(1, 1400 / Math.max(base.width, base.height)) : 1;
   // A scaled copy for fast previews; adjustments re-run on this, not the full image.
@@ -116,6 +121,21 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
   const snapshot = () => base && setHist((h) => [...h.slice(-19), { base, strokes, adj, texts }]);
   const undo = () => { const last = hist[hist.length - 1]; if (!last) return; setBase(last.base); setStrokes(last.strokes); setAdj(last.adj); setTexts(last.texts); setHist(hist.slice(0, -1)); setBox(null); };
 
+  // The red marks over the preview, redrawn whenever the preview is (it resizes the canvas).
+  const drawMarks = () => {
+    const m = mark.current, v = view.current;
+    if (!m || !v || !base) return;
+    if (m.width !== v.width || m.height !== v.height) { m.width = v.width; m.height = v.height; }
+    const g = m.getContext("2d")!; g.clearRect(0, 0, m.width, m.height);
+    if (mode !== "erase") return;
+    const k = m.width / base.width;
+    g.lineCap = g.lineJoin = "round"; g.strokeStyle = "rgb(239 68 68 / .55)"; g.fillStyle = "rgb(239 68 68 / .55)";
+    for (const s of mask.current?.base === base ? marks.current : []) {
+      g.lineWidth = s.r * 2 * k; g.beginPath(); s.pts.forEach(([x, y], i) => (i ? g.lineTo(x * k, y * k) : g.moveTo(x * k, y * k)));
+      if (s.pts.length === 1) { g.beginPath(); g.arc(s.pts[0][0] * k, s.pts[0][1] * k, s.r * k, 0, Math.PI * 2); g.fill(); } else g.stroke();
+    }
+  };
+  const clearMarks = () => { marks.current = []; mask.current = null; paint.current = null; setMarkedOn(null); drawMarks(); };
   // Paint the preview.
   useEffect(() => {
     if (!small || !view.current) return;
@@ -123,12 +143,14 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
       const c = render(tilt ? straighten(small, tilt) : small, adj, strokes, scale, texts), v = view.current!;
       v.width = c.width; v.height = c.height;
       const g = v.getContext("2d")!; g.drawImage(c, 0, 0);
+      drawMarks();
       if (mode === "crop" && box) {
         g.fillStyle = "rgb(0 0 0 / .5)"; g.beginPath(); g.rect(0, 0, v.width, v.height); g.rect(box.x * scale, box.y * scale, box.w * scale, box.h * scale); g.fill("evenodd");
         g.strokeStyle = "#fff"; g.lineWidth = 2; g.setLineDash([6, 4]); g.strokeRect(box.x * scale, box.y * scale, box.w * scale, box.h * scale);
       }
     }, 16);
     return () => clearTimeout(h);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [small, adj, strokes, texts, tilt, mode, box, scale]);
 
   const at = (e: React.PointerEvent<HTMLCanvasElement>): [number, number] => { const r = e.currentTarget.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * base!.width, ((e.clientY - r.top) / r.height) * base!.height]; };
@@ -136,7 +158,14 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
     if (!base || mode === "adjust") return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const [x, y] = at(e);
-    if (mode === "crop") { drag.current = { x, y }; setBox({ x, y, w: 0, h: 0 }); }
+    if (mode === "erase") {
+      if (mask.current?.base !== base) { mask.current = { base, m: new Uint8Array(base.width * base.height) }; marks.current = []; }
+      const rect = e.currentTarget.getBoundingClientRect(), r = (eraser / 2) * (base.width / rect.width);
+      paint.current = { r, pts: [[x, y]] }; marks.current.push(paint.current);
+      stampBrush(new Uint8Array(0), mask.current.m, base.width, base.height, { mode: "erase", r, pts: [[x, y]] });
+      setMarkedOn(base); drawMarks();
+    }
+    else if (mode === "crop") { drag.current = { x, y }; setBox({ x, y, w: 0, h: 0 }); }
     else if (mode === "text") { if (style.text.trim()) { snapshot(); setTexts((all) => [...all, { ...style, x, y }]); } }
     else { live.current = { ...pen, pts: [[x, y]] }; snapshot(); setStrokes((s) => [...s, live.current!]); }
   };
@@ -148,12 +177,17 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
       if (ratio) { const sw = Math.sign(w) || 1, sh = Math.sign(h) || 1; if (Math.abs(w) / ratio > Math.abs(h)) h = (Math.abs(w) / ratio) * sh; else w = Math.abs(h) * ratio * sw; }
       const bx = Math.max(0, Math.min(o.x, o.x + w)), by = Math.max(0, Math.min(o.y, o.y + h));
       setBox({ x: bx, y: by, w: Math.min(base.width - bx, Math.abs(w)), h: Math.min(base.height - by, Math.abs(h)) });
+    } else if (mode === "erase" && paint.current && mask.current) {
+      const p = paint.current; p.pts.push([x, y]);
+      stampBrush(new Uint8Array(0), mask.current.m, base.width, base.height, { mode: "erase", r: p.r, pts: p.pts }, 1, p.pts.length - 1);
+      drawMarks();
     } else if (mode === "draw" && live.current) {
       live.current.pts.push([x, y]); setStrokes((s) => [...s.slice(0, -1), { ...live.current! }]);
     }
   };
-  const up = () => { drag.current = null; live.current = null; };
+  const up = () => { drag.current = null; live.current = null; paint.current = null; };
 
+  const marked = markedOn === base;
   const geo = (f: (src: Cv) => Cv) => { if (!base) return; snapshot(); setBase(f(base)); setStrokes([]); setTexts([]); setTilt(0); setBox(null); };
   // A pending straighten, drawing and text are baked in before geometry changes, as the preview shows them.
   const bake = (s: Cv) => { const u = tilt ? straighten(s, tilt) : s; return strokes.length || texts.length ? render(u, ZERO, strokes, 1, texts) : u; };
@@ -163,6 +197,37 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
   // A ratio starts the crop box at the largest centred area of that shape.
   const pickRatio = (r: number) => { setRatio(r); if (r && base) { const w = Math.min(base.width, base.height * r), h = w / r; setBox({ x: (base.width - w) / 2, y: (base.height - h) / 2, w, h }); } };
   const applyCrop = () => { if (!box || box.w < 2 || box.h < 2) return; geo((s) => { const b = bake(s), c = canvas(box.w, box.h); ctx(c).drawImage(b, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h); return c; }); setMode("adjust"); };
+
+  // Fills the painted places from what is around them (inpaint.ts, in a worker), working on a window round them.
+  async function remove() {
+    if (!base || mask.current?.base !== base) return;
+    const W = base.width, H = base.height, m = mask.current.m, tight = maskWindow(m, W, H, 0);
+    if (!tight) return;
+    setFilling(t("Filling…")); setErr("");
+    try {
+      await new Promise((r) => setTimeout(r, 20));
+      const win = maskWindow(m, W, H, Math.max(48, Math.max(tight.w, tight.h)))!;
+      const sub = new Uint8Array(win.w * win.h);
+      for (let y = 0; y < win.h; y++) sub.set(m.subarray((win.y + y) * W + win.x, (win.y + y) * W + win.x + win.w), y * win.w);
+      const hole = dilate(sub, win.w, win.h, 3);
+      const src = ctx(base).getImageData(win.x, win.y, win.w, win.h);
+      const k = Math.min(1, Math.sqrt(1.2e6 / (win.w * win.h))), sw = Math.max(1, Math.round(win.w * k)), sh = Math.max(1, Math.round(win.h * k));
+      let px = new Uint8ClampedArray(src.data), sm = new Uint8Array(hole);
+      if (k < 1) {
+        const c = canvas(win.w, win.h); put(c, src); px = new Uint8ClampedArray(pixels(resample(c, sw, sh)).data);
+        sm = new Uint8Array(sw * sh);
+        for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) sm[y * sw + x] = hole[Math.min(win.h - 1, Math.floor(y / k)) * win.w + Math.min(win.w - 1, Math.floor(x / k))];
+      }
+      const done = await inWorker(px, sw, sh, sm, "auto");
+      let fill = done;
+      if (k < 1) { const c = canvas(sw, sh); put(c, new ImageData(new Uint8ClampedArray(done), sw, sh)); fill = pixels(resample(c, win.w, win.h)).data; }
+      const d = src.data;
+      for (let j = 0; j < hole.length; j++) if (hole[j]) { d[j * 4] = fill[j * 4]; d[j * 4 + 1] = fill[j * 4 + 1]; d[j * 4 + 2] = fill[j * 4 + 2]; }
+      const nc = draw(base);
+      ctx(nc).putImageData(src, win.x, win.y);
+      snapshot(); setBase(nc); setOut(null); clearMarks();
+    } catch (e) { setErr((e as Error).message || t("Couldn't fill that place.")); } finally { setFilling(""); }
+  }
 
   async function save() {
     if (!base || !file) return;
@@ -188,22 +253,25 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
     </div>
   );
 
-  const tab = (m: typeof mode, icon: React.ReactNode, label: string) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setBox(null); }} className={`pill h-9 gap-2 px-3 ${mode === m ? "bg-brand text-brand-ink" : ""}`}>{icon}{label}</button>;
+  const tab = (m: typeof mode, icon: React.ReactNode, label: string) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setBox(null); if (m === "erase" && (tilt || strokes.length || texts.length)) geo(bake); }} className={`pill h-11 gap-2 px-3 sm:h-9 ${mode === m ? "bg-brand text-brand-ink" : ""}`}>{icon}{label}</button>;
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap gap-2" role="tablist">{tab("adjust", null, t("Adjust"))}{tab("crop", <Crop size={15} />, t("Crop"))}{tab("draw", <Pencil size={15} />, t("Draw"))}{tab("text", <Type size={15} />, t("Text"))}</div>
+        <div className="flex flex-wrap gap-2" role="tablist">{tab("adjust", null, t("Adjust"))}{tab("crop", <Crop size={15} />, t("Crop"))}{tab("draw", <Pencil size={15} />, t("Draw"))}{tab("text", <Type size={15} />, t("Text"))}{tab("erase", <Eraser size={15} />, t("Erase"))}</div>
         <span className="mx-1 h-6 w-px bg-line" />
-        <button type="button" className="icon-btn h-9 w-9" aria-label={t("Rotate left")} onClick={() => rot(-90)}><RotateCcw size={16} /></button>
-        <button type="button" className="icon-btn h-9 w-9" aria-label={t("Rotate right")} onClick={() => rot(90)}><RotateCw size={16} /></button>
-        <button type="button" className="icon-btn h-9 w-9" aria-label={t("Flip horizontally")} onClick={() => flip(true)}><FlipHorizontal2 size={16} /></button>
-        <button type="button" className="icon-btn h-9 w-9" aria-label={t("Flip vertically")} onClick={() => flip(false)}><FlipVertical2 size={16} /></button>
-        <button type="button" className="icon-btn h-9 w-9" aria-label={t("Undo")} disabled={!hist.length} onClick={undo}><Undo2 size={16} /></button>
+        <button type="button" className="icon-btn h-11 w-11 sm:h-9 sm:w-9" aria-label={t("Rotate left")} onClick={() => rot(-90)}><RotateCcw size={16} /></button>
+        <button type="button" className="icon-btn h-11 w-11 sm:h-9 sm:w-9" aria-label={t("Rotate right")} onClick={() => rot(90)}><RotateCw size={16} /></button>
+        <button type="button" className="icon-btn h-11 w-11 sm:h-9 sm:w-9" aria-label={t("Flip horizontally")} onClick={() => flip(true)}><FlipHorizontal2 size={16} /></button>
+        <button type="button" className="icon-btn h-11 w-11 sm:h-9 sm:w-9" aria-label={t("Flip vertically")} onClick={() => flip(false)}><FlipVertical2 size={16} /></button>
+        <button type="button" className="icon-btn h-11 w-11 sm:h-9 sm:w-9" aria-label={t("Undo")} disabled={!hist.length} onClick={undo}><Undo2 size={16} /></button>
         <span className="ms-auto text-[13px] text-muted tabular">{base.width} × {base.height}</span>
       </div>
       <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
         <div className="card grid place-items-center overflow-hidden bg-[repeating-conic-gradient(#0000000d_0_25%,transparent_0_50%)] bg-[length:20px_20px] p-2">
-          <canvas ref={view} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className={`max-h-[70vh] max-w-full touch-none ${mode === "adjust" ? "" : mode === "text" ? "cursor-text" : "cursor-crosshair"}`} aria-label={t("Photo preview")} />
+          <div className="relative grid max-w-full">
+            <canvas ref={view} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className={`block max-h-[min(70vh,calc(100dvh-300px))] min-h-[160px] max-w-full touch-none ${mode === "adjust" ? "" : mode === "text" ? "cursor-text" : "cursor-crosshair"}`} aria-label={t("Photo preview")} />
+            <canvas ref={mark} aria-hidden className="pointer-events-none absolute inset-0 size-full" />
+          </div>
         </div>
         <div className="card grid content-start gap-3 p-4">
           {mode === "adjust" && (
@@ -239,6 +307,14 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
               <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" className="accent-[var(--accent)]" checked={style.outline} onChange={(e) => setStyle({ ...style, outline: e.target.checked })} />{t("Outline, so it reads on any photo")}</label>
               <p className="text-[14px] text-muted">{t("Click the photo where the text should go. Undo removes the last one.")}</p>
               <button type="button" className="btn" disabled={!texts.length} onClick={() => { snapshot(); setTexts([]); }}>{t("Remove all text")}</button>
+            </>
+          )}
+          {mode === "erase" && (
+            <>
+              <Slider label={t("Brush size")} value={eraser} min={4} max={200} set={setEraser} />
+              <p className="text-[14px] text-muted">{t("Paint over what to remove, then press Remove. It is filled in from what is around it.")}</p>
+              <button type="button" className="btn btn-primary min-h-11" disabled={!marked || !!filling} onClick={() => void remove()}><Eraser size={16} />{filling || t("Remove")}</button>
+              <button type="button" className="btn min-h-11" disabled={!marked || !!filling} onClick={clearMarks}>{t("Clear marks")}</button>
             </>
           )}
           {mode === "draw" && (
