@@ -79,14 +79,14 @@ export function Header() {
             </button>
           </span>
         )}
-        <Link href={href("/")} className="hdr-narrow me-4 rounded-md sm:me-7" aria-label={`${BRAND.name}: ${t("nav.home")}`} onClick={(e) => { close(); goHome(e, href("/")); }}>
+        <Link href={href("/")} className="hdr-narrow me-4 inline-flex min-h-11 items-center rounded-md sm:me-7" aria-label={`${BRAND.name}: ${t("nav.home")}`} onClick={(e) => { close(); goHome(e, href("/")); }}>
           <Logo />
         </Link>
 
         <nav data-web-only className="hdr-narrow hidden items-center gap-1 md:flex">
           <div ref={toolsRef} className="relative">
             <button
-              className="inline-flex h-9 items-center gap-1 rounded-lg px-3 text-[14px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink aria-expanded:bg-surface-2 aria-expanded:text-ink"
+              className="inline-flex h-9 items-center gap-1 rounded-lg px-3 pointer-coarse:h-11 text-[14px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink aria-expanded:bg-surface-2 aria-expanded:text-ink"
               aria-expanded={menu === "tools"}
               onClick={() => setMenu(menu === "tools" ? null : "tools")}
             >
@@ -121,10 +121,10 @@ export function Header() {
               </div>
             )}
           </div>
-          <Link href={href("/workflows")} aria-current={pathname.endsWith("/workflows") ? "page" : undefined} className="inline-flex h-9 items-center rounded-lg px-3 text-[14px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink aria-[current]:bg-surface-2 aria-[current]:text-ink">
+          <Link href={href("/workflows")} aria-current={pathname.endsWith("/workflows") ? "page" : undefined} className="inline-flex h-9 items-center rounded-lg px-3 text-[14px] pointer-coarse:h-11 font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink aria-[current]:bg-surface-2 aria-[current]:text-ink">
             {t("nav.workflows")}
           </Link>
-          <Link href={href("/guide")} aria-current={pathname.endsWith("/guide") ? "page" : undefined} className="inline-flex h-9 items-center rounded-lg px-3 text-[14px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink aria-[current]:bg-surface-2 aria-[current]:text-ink">
+          <Link href={href("/guide")} aria-current={pathname.endsWith("/guide") ? "page" : undefined} className="inline-flex h-9 items-center rounded-lg px-3 text-[14px] pointer-coarse:h-11 font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink aria-[current]:bg-surface-2 aria-[current]:text-ink">
             {t("foot.guide")}
           </Link>
         </nav>

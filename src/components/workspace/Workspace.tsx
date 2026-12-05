@@ -685,7 +685,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         </div>
         {sample && (
           <p className="mt-4 text-center">
-            <button type="button" data-try-sample className="text-[14px] text-ink-2 underline decoration-line-strong underline-offset-4 hover:text-ink"
+            <button type="button" data-try-sample className="text-[14px] text-ink-2 underline pointer-coarse:-my-3 pointer-coarse:min-h-11 pointer-coarse:px-2 decoration-line-strong underline-offset-4 hover:text-ink"
               onClick={async () => {
                 const r = await fetch(sample.url).catch(() => null);
                 if (!r?.ok) return;

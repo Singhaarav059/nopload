@@ -84,7 +84,7 @@ export function Options({
                         data-choice={c}
                         tabIndex={on || (i === 0 && !d.choices.includes(String(value))) ? 0 : -1}
                         onClick={() => onChange(d.key, c)}
-                        className={`rounded-lg border px-3 py-2.5 text-start text-[14px] transition-colors ${on ? "border-brand bg-[color-mix(in_oklab,var(--brand)_8%,var(--surface))]" : "border-line hover:border-line-strong"}`}
+                        className={`min-h-11 rounded-lg border px-3 py-2.5 text-start text-[14px] transition-colors ${on ? "border-brand bg-[color-mix(in_oklab,var(--brand)_8%,var(--surface))]" : "border-line hover:border-line-strong"}`}
                       >
                         <span className={on ? "font-medium text-ink" : "text-ink-2"}>{title}</span>
                         {/* On the tinted card, muted grey falls short of 4.5:1. */}

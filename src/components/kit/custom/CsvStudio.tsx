@@ -149,7 +149,7 @@ export default function CsvStudio() {
               {data.head.map((h, c) => (
                 <th key={c} className={`group border-b border-line p-0 text-left ${focus === c ? "bg-surface-2" : ""}`}>
                   <div className="flex items-center gap-1 px-2 py-1.5">
-                    <input value={h} onChange={(e) => renameCol(c, e.target.value)} onFocus={() => setFocus(c)} aria-label={`Column ${c + 1} name`} className="min-w-[80px] flex-1 bg-transparent font-semibold outline-none" />
+                    <input value={h} onChange={(e) => renameCol(c, e.target.value)} onFocus={() => setFocus(c)} aria-label={`Column ${c + 1} name`} className="min-w-[80px] flex-1 bg-transparent font-semibold outline-none pointer-coarse:min-h-11" />
                     <span className="text-[11px] font-normal text-muted">{types[c]}</span>
                     <button type="button" className="icon-btn h-6 w-6" aria-label={`Sort by ${h}`} onClick={() => setSort(sort?.col === c ? (sort.dir === 1 ? { col: c, dir: -1 } : null) : { col: c, dir: 1 })}>{sort?.col === c ? (sort.dir === 1 ? <ArrowUp size={13} /> : <ArrowDown size={13} />) : <ArrowUp size={13} className="opacity-30" />}</button>
                     <button type="button" className="icon-btn h-6 w-6 opacity-0 group-hover:opacity-100 focus:opacity-100" aria-label={`Delete column ${h}`} onClick={() => dropCol(c)}><X size={13} /></button>
@@ -201,7 +201,7 @@ export default function CsvStudio() {
           <div className="card grid content-start gap-2 p-4">
             <div className="text-[13px] font-medium text-muted">Most common values</div>
             {profile.top.slice(0, shown).map(([v, n]) => (
-              <button key={v} type="button" onClick={() => setColQ({ col: focus, v })} className="grid grid-cols-[1fr_auto] items-center gap-3 text-left text-[14px]" title="Filter to this value">
+              <button key={v} type="button" onClick={() => setColQ({ col: focus, v })} className="grid grid-cols-[1fr_auto] items-center gap-3 text-left text-[14px] pointer-coarse:min-h-11" title="Filter to this value">
                 <span className="relative overflow-hidden rounded-md px-2 py-1"><span className="absolute inset-y-0 start-0 bg-surface-2" style={{ width: `${(n / profile.max) * 100}%` }} /><span className="relative block truncate">{v}</span></span>
                 <span className="tabular text-muted">{n}</span>
               </button>

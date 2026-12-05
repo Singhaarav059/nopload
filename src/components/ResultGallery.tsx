@@ -278,8 +278,9 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
         <ul className="max-h-[480px] divide-y divide-line overflow-auto rounded-xl border border-line">
           {list.map((it) => (
             <li key={it.id} data-gallery-item={it.name} className="flex items-center gap-2 px-2 py-1.5">
-              <input type="checkbox" data-gallery-check className="h-4 w-4 shrink-0" checked={sel.has(it.id)} onClick={(e) => { e.preventDefault(); toggle(it.id, e.shiftKey); }} onChange={() => {}} aria-label={t("gal.select", { name: it.name })} />
-              <button type="button" className="h-10 w-10 shrink-0" onClick={() => setOpen(it.id)} aria-label={t("gal.open", { name: it.name })}><Thumb item={it} /></button>
+              {/* The label is the finger's target: the box itself is 16px. */}
+              <label className="-mx-1 grid h-10 w-7 shrink-0 cursor-pointer place-items-center pointer-coarse:h-11"><input type="checkbox" data-gallery-check className="h-4 w-4" checked={sel.has(it.id)} onClick={(e) => { e.preventDefault(); toggle(it.id, e.shiftKey); }} onChange={() => {}} aria-label={t("gal.select", { name: it.name })} /></label>
+              <button type="button" className="h-10 w-10 shrink-0 pointer-coarse:h-11 pointer-coarse:w-11" onClick={() => setOpen(it.id)} aria-label={t("gal.open", { name: it.name })}><Thumb item={it} /></button>
               <ItemRow item={it} renaming={renaming === it.id} onRename={(v) => rename(it.id, v)} onStartRename={() => setRenaming(it.id)} onRemove={() => remove([it.id])} locale={locale} t={t} />
             </li>
           ))}
