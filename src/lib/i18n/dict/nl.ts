@@ -2,6 +2,7 @@ import type { DictKey } from "./en";
 
 const d: { [K in DictKey]?: string } = {
   "nav.allTools": "Alle tools",
+  "nav.families": "Toolfamilies",
   "nav.workflows": "Workflows",
   "nav.language": "Taal",
   "nav.menu": "Menu",

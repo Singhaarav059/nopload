@@ -3,6 +3,7 @@
 const en = {
   // Navigation
   "nav.allTools": "All tools",
+  "nav.families": "Tool families",
   "nav.workflows": "Workflows",
   "nav.language": "Language",
   "nav.menu": "Menu",

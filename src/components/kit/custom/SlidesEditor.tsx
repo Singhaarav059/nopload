@@ -641,7 +641,10 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
       </div>
 
       <div className="grid min-w-0 gap-3 lg:grid-cols-[156px_minmax(0,1fr)]">
-        <div className="order-2 flex min-w-0 gap-2 overflow-x-auto pb-1 lg:order-1 lg:max-h-[640px] lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden" aria-label="Slides" role="list">
+        <div className="order-2 flex min-w-0 gap-2 overflow-x-auto pb-1 lg:order-1 lg:max-h-[640px] lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden">
+          {/* The list holds only the slides; its box is "contents" so they stay
+              items of the scrolling row, and the slide buttons sit beside it. */}
+          <div role="list" aria-label="Slides" className="contents">
           {deck.slides.map((s, i) => (
             <div key={s.id} role="listitem" className="flex shrink-0 items-start gap-1.5">
               <span className="tabular w-4 pt-1 text-right text-[11px] text-muted">{i + 1}</span>
@@ -654,6 +657,7 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
               </button>
             </div>
           ))}
+          </div>
           <div className="flex shrink-0 items-center gap-1 lg:pl-5">
             <button type="button" className="icon-btn h-8 w-8" aria-label="Add slide" title="Add slide" onClick={() => addSlide(deck.slides.length ? "content" : "title")}><Plus size={15} /></button>
             <button type="button" className="icon-btn h-8 w-8" aria-label="Duplicate slide" title="Duplicate slide" onClick={dupSlide}><Copy size={14} /></button>
