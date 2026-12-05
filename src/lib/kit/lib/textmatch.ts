@@ -169,11 +169,19 @@ export async function matchLine(src: Cv, f: Found): Promise<Match> {
   const bgd = bgg.getImageData(0, 0, w, h).data;
   // How much of each pixel is ink: 0 the background, 1 the ink's colour.
   const ink0 = [1, 3, 5].map((i) => parseInt(f.ink.slice(i, i + 2), 16));
-  const k = new Float32Array(w * h);
+  const k = new Float32Array(w * h), dist = new Float32Array(w * h), strong: number[] = [];
   for (let i = 0; i < w * h; i++) {
-    const br = bgd[i * 4], bgg2 = bgd[i * 4 + 1], bb = bgd[i * 4 + 2];
-    const full = Math.hypot(ink0[0] - br, ink0[1] - bgg2, ink0[2] - bb) || 1;
-    k[i] = Math.min(1, Math.hypot(d[i * 4] - br, d[i * 4 + 1] - bgg2, d[i * 4 + 2] - bb) / full);
+    dist[i] = Math.hypot(d[i * 4] - bgd[i * 4], d[i * 4 + 1] - bgd[i * 4 + 1], d[i * 4 + 2] - bgd[i * 4 + 2]);
+    if (dist[i] > 24) strong.push(dist[i]);
+  }
+  // Full ink is how far the letters' solid middles are from the background: the reader's ink
+  // colour is an average that takes in the soft edges, and measuring against it alone makes
+  // every edge pixel count as solid, so thin grey letters look bold.
+  strong.sort((a, b) => a - b);
+  const solid = strong.length > 8 ? strong[Math.floor(strong.length * 0.9)] : 0;
+  for (let i = 0; i < w * h; i++) {
+    const full = Math.max(solid, Math.hypot(ink0[0] - bgd[i * 4], ink0[1] - bgd[i * 4 + 1], ink0[2] - bgd[i * 4 + 2])) || 1;
+    k[i] = Math.min(1, dist[i] / full);
   }
   // The letters' own extent, inside the reader's box.
   const e = extents(k, w, h, 0.42, inner.x, inner.y, inner.x + inner.w - 1, inner.y + inner.h - 1) ?? { l: inner.x, r: inner.x + inner.w - 1, top: inner.y, bot: inner.y + inner.h - 1 };
@@ -223,13 +231,15 @@ export async function matchLine(src: Cv, f: Found): Promise<Match> {
     for (let i = 0; i < w * h; i++) { const a = alpha[i], b = k[i] > 0.12 ? k[i] : 0; inter += Math.min(a, b); uni += Math.max(a, b); }
     // Spacing far from the font's own is a sign it's the wrong font.
     const penalty = Math.min(0.15, Math.abs(ls) / size);
-    return { cand, weight, italic, size, ls, ox, oy, alpha, score: uni ? inter / uni - penalty : 0 };
+    // Overlap favours thick strokes a little (a thin stroke half a pixel off loses more), so the
+    // stroke-thickness reading of the line (`f.bold`) has a say too.
+    const against = f.bold !== weight >= 600 ? 0.05 : 0;
+    return { cand, weight, italic, size, ls, ox, oy, alpha, score: uni ? inter / uni - penalty - against : 0 };
   };
   let best: NonNullable<ReturnType<typeof tryOne>> | null = null;
   for (const cand of cands) for (const weight of [400, 700]) {
     const one = tryOne(cand, weight, false);
-    if (one && (!best || one.score > best.score)) best = one;
-  }
+    if (one && (!best || one.score > best.score)) best = one;  }
   if (best) {
     // Slanted and in-between weights, for the best family only.
     for (const weight of [300, 500, 600, 800]) {
