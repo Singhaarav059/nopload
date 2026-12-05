@@ -436,3 +436,14 @@
     [data-privacy-chip], .tp-badge-more > summary, .tp-side-link, input[type="range"]) { min-height: 44px; }
   label:has(> input[type="checkbox"], > input[type="radio"]) { min-height: 44px; }
 }
+
+/* Second pass (QA re-run 12-05): the crumbs' taller boxes need room above the
+   title; colour dots, segmented tabs, every button, fold-out headers and
+   one-line links (tool names on family pages, licence links) reach 44px too. */
+@media (pointer: coarse) {
+  .tp-crumbs { padding-bottom: 12px; }
+  :is(.swatch) { min-width: 44px; min-height: 44px; }
+  :is(.btn, .seg-tab, details > summary) { min-height: 44px; }
+  .doc-tool-name a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -12px; }
+  .tap-line { display: inline-flex; align-items: center; min-height: 44px; }
+}

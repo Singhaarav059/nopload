@@ -347,7 +347,7 @@ function Licenses({ wrap, t }: { wrap: (title: string, body: React.ReactNode, su
             <li key={c.name} className="py-5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                 <h3 className="text-[16px] font-medium tracking-[-0.01em]">{c.name}</h3>
-                <a href={`${LICENSES_URL}${c.file}`} className={`text-[14px] text-ink-2 ${link}`}>{t["lic.text"]}</a>
+                <a href={`${LICENSES_URL}${c.file}`} className={`tap-line text-[14px] text-ink-2 ${link}`}>{t["lic.text"]}</a>
               </div>
               {c.includes.map((i) => (
                 <p key={i.name} className="mt-1 text-[15px] text-ink-2">
