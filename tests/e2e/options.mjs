@@ -32,6 +32,7 @@ await suite(async ({ browser, test }) => {
   await test("PDF tools: a value typed past the slider's end is kept", async () => {
     await open(page, "/en/add-page-numbers");
     await pick(page, ["report.pdf"]);
+    await page.getByLabel("Font", { exact: true }).selectOption("helvetica");
     const box = page.getByRole("spinbutton", { name: "Text size", exact: true });
     await box.fill("120");
     await box.blur();
