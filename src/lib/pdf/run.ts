@@ -140,7 +140,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "ocr": {
       const { ocr } = await import("./optimize");
-      return each(files, progress, (f, p) => ocr(f, { ocrLang: s(o.ocrLang), dpi: s(o.dpi), ocrEngine: s(o.ocrEngine), force: b(o.ocrForce) }, p, signal), signal);
+      return each(files, progress, (f, p) => ocr(f, { ocrLang: s(o.ocrLang), dpi: s(o.dpi), ocrEngine: s(o.ocrEngine), force: b(o.ocrForce), proof: o.ocrProof !== false }, p, signal), signal);
     }
     case "cleanScans": {
       const { cleanScans } = await import("./cleanscan");

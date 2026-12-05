@@ -330,6 +330,8 @@ const ALL: Tool[] = [
       { key: "dpi", type: "select", choices: ["150", "200", "300"], default: "200", custom: DPI },
       // Pages with text are read too; words already there aren't added twice (src/lib/pdf/ocr.ts).
       { key: "ocrForce", type: "toggle", default: false },
+      // After reading: the words it was unsure of are underlined on the page to fix before saving (src/components/workspace/OcrProof.tsx).
+      { key: "ocrProof", type: "toggle", default: true },
     ],
   },
   {

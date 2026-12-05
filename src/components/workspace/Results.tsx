@@ -14,6 +14,7 @@ import { handOff } from "@/lib/handoff";
 import { humanSize, type Output } from "@/lib/pdf/common";
 import { markdownToText } from "@/lib/ai/extractive";
 import { TablePreview } from "./TablePreview";
+import { OcrProof } from "./OcrProof";
 import { CoffeeNudge } from "../Coffee";
 import { CompareQuality } from "./CompareQuality";
 import { blocksOf } from "@/lib/ai/format";
@@ -79,6 +80,8 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
 
   // The download button's arrow drops into the tray on each click.
   const [drops, setDrops] = useState(0);
+  // A proofread reading, saved again with its corrections.
+  const [fixed, setFixed] = useState<Blob | null>(null);
   const saveZip = async () => {
     setZipping(true);
     setZipTooLarge(false);
@@ -111,7 +114,8 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
   useEffect(() => {
     if (autoSaved.current === outputs) return; // effects can run twice; download once
     autoSaved.current = outputs;
-    if (outputs.length === 1 && !outputs[0].note?.startsWith("notSmaller") && !summary) save(outputs[0].blob, outputs[0].name);
+    // A reading with doubtful words waits for the proofread: the file saved is the corrected one.
+    if (outputs.length === 1 && !outputs[0].note?.startsWith("notSmaller") && !summary && !outputs[0].proof) save(outputs[0].blob, outputs[0].name);
   }, [outputs, summary]);
 
   const next = useMemo(
@@ -333,12 +337,15 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
         </p>
       )}
 
-      {pdfs.length === 1 && outputs.length === 1 && (
+      {first?.proof && outputs.length === 1 && (
+        <OcrProof proof={first.proof} file={first.blob} onFixed={(blob) => { setFixed(blob); save(blob, first.name); setDrops((n) => n + 1); }} />
+      )}
+      {pdfs.length === 1 && outputs.length === 1 && !first?.proof && (
         <div data-sheet className="mt-6 flex justify-center">
           <PdfThumb file={pdfs[0].blob} page={0} width={150} className="rounded-sm shadow-lift" />
         </div>
       )}
-      {pdfs.length === 1 && outputs.length === 1 && <PdfPages file={pdfs[0].blob} />}
+      {pdfs.length === 1 && outputs.length === 1 && !first?.proof && <PdfPages file={pdfs[0].blob} />}
       {first?.table && <TablePreview table={first.table} />}
 
       {summary && outputs.map((o, i) => <Summary key={i} output={o} named={outputs.length > 1} />)}
@@ -346,7 +353,7 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
 
       <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
         {summary && outputs.length === 1 ? null : outputs.length === 1 ? (
-          <button className="btn btn-primary btn-lg" onClick={() => { save(first.blob, first.name); setDrops((n) => n + 1); }}>
+          <button className="btn btn-primary btn-lg" onClick={() => { save(fixed ?? first.blob, first.name); setDrops((n) => n + 1); }}>
             <Download key={drops} size={20} className={drops ? "dl-drop" : ""} /> {t("res.download")}
           </button>
         ) : (
