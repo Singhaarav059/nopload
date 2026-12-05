@@ -4,7 +4,7 @@
 // sort and inserted or deleted rows and columns the way Excel moves them.
 
 export type Fmt = "general" | "number" | "thousands" | "int" | "currency" | "percent" | "date" | "time" | "text";
-export type Style = { b?: 1; i?: 1; u?: 1; s?: 1; color?: string; fill?: string; align?: "left" | "center" | "right"; fmt?: Fmt; dp?: number; cur?: string; size?: number; wrap?: 1; border?: 1 };
+export type Style = { b?: 1; i?: 1; u?: 1; s?: 1; color?: string; fill?: string; align?: "left" | "center" | "right"; fmt?: Fmt; dp?: number; cur?: string; size?: number; font?: string; wrap?: 1; border?: 1 };
 export type Cell = { v: string; s?: Style };
 export type Sheet = { name: string; cells: Record<string, Cell>; widths: Record<number, number>; heights: Record<number, number>; freeze?: 1; merges?: string[] };
 export type Book = { sheets: Sheet[] };
