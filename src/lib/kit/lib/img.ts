@@ -6,6 +6,7 @@ import { loadImage } from "../../pdf/images";
 
 import type { EncOpts } from "./encoders";
 import { km } from "../msg";
+import { ssimAny } from "./similar";
 
 export type Fmt = "png" | "jpeg" | "webp" | "avif" | "jxl" | "tiff" | "gif" | "bmp" | "ico" | "same";
 export type Cv = OffscreenCanvas;
@@ -151,6 +152,54 @@ export async function encodeUnder(c: Cv, fmt: Fmt, maxBytes: number, x: EncOpts 
     return { blob: best, quality: bq, scale };
   }
   return { blob: await encode(cur, fmt, 0.05, true, y), quality: 0.05, scale };
+}
+
+// Flattened on white, as JPEG would hold it, so a transparent picture and its JPG are compared fairly.
+const flatPixels = (c: Cv) => {
+  const f = canvas(c.width, c.height), g = ctx(f);
+  g.fillStyle = "#fff"; g.fillRect(0, 0, f.width, f.height); g.drawImage(c, 0, 0);
+  return g.getImageData(0, 0, f.width, f.height);
+};
+
+// How much `blob` looks like the picture `ref` (0 to 1): the browser reads the blob back and the two are compared.
+export async function looksLike(ref: ImageData, blob: Blob): Promise<number> {
+  let bmp: ImageBitmap;
+  try { bmp = await createImageBitmap(blob); } catch { throw new Error(km("This browser can't read {type} back, so it can't measure how it looks.", { type: blob.type.replace("image/", "").toUpperCase() || "that format" })); }
+  const back = flatPixels(draw(bmp, ref.width, ref.height));
+  bmp.close();
+  return ssimAny(ref.data, back.data, ref.width, ref.height);
+}
+
+export type Floor = { blob: Blob; quality: number; ssim: number; met: boolean };
+// The smallest file that still looks like the picture: the lowest quality whose SSIM stays at or above `target`,
+// found by halving (each step measured against the original). When even the top setting misses the target,
+// that is what comes back, with met: false.
+export async function encodeLooksSame(c: Cv, fmt: Fmt, target: number, x: EncOpts = {}): Promise<Floor> {
+  const ref = flatPixels(c), y = { ...x, lossless: false, keepMeta: false };
+  let lo = 0.05, hi = 0.99, best: Floor | null = null;
+  for (let i = 0; i < 7; i++) {
+    const q = (lo + hi) / 2, blob = await encode(c, fmt, q, true, y), s = await looksLike(ref, blob);
+    if (s >= target) { best = { blob, quality: q, ssim: s, met: true }; hi = q; } else lo = q;
+  }
+  if (best) return best;
+  const blob = await encode(c, fmt, 0.99, true, y);
+  return { blob, quality: 0.99, ssim: await looksLike(ref, blob), met: false };
+}
+
+export type Entry = { fmt: Fmt; blob?: Blob; quality?: number; ssim?: number; met?: boolean; skip?: string };
+// A format shoot-out: each format at the lowest quality that reaches `target`; the smallest file that does wins.
+// A format that can't be written, or read back to measure, sits out with the reason. When none reaches the
+// target, the most similar file wins.
+export async function shootOut(c: Cv, formats: Fmt[], target: number, x: EncOpts = {}, progress?: (p: number) => void): Promise<{ win: Entry | null; entries: Entry[] }> {
+  const entries: Entry[] = [];
+  for (const [i, fmt] of formats.entries()) {
+    try { const r = await encodeLooksSame(c, fmt, target, fmt === "avif" ? { ...x, speed: Math.max(x.speed ?? 8, 8) } : x); entries.push({ fmt, ...r }); }
+    catch (e) { entries.push({ fmt, skip: e instanceof Error ? e.message : String(e) }); }
+    progress?.((i + 1) / formats.length);
+  }
+  const met = entries.filter((e) => e.blob && e.met), all = entries.filter((e) => e.blob);
+  const win = met.length ? met.reduce((a, b) => (b.blob!.size < a.blob!.size ? b : a)) : all.reduce<Entry | null>((a, b) => (!a || (b.ssim ?? 0) > (a.ssim ?? 0) ? b : a), null);
+  return { win, entries };
 }
 
 export const pixels = (c: Cv) => ctx(c).getImageData(0, 0, c.width, c.height);
