@@ -59,31 +59,167 @@ function blobSink() {
     blob(type?: string) { if (pending.length) parts.push(new Blob(pending as BlobPart[])); return new Blob(parts, type ? { type } : undefined); },
   };
 }
-export async function encryptFile(file: Blob, pass: string, progress?: (p: number) => void) {
+// The key, salt and nonce prefix of one sealing (a self-opening page seals the
+// file's name with the same key, under a segment number no file reaches).
+async function sealer(pass: string) {
   if (!pass) throw new Error(km("Enter a password."));
   const salt = crypto.getRandomValues(new Uint8Array(16)), prefix = crypto.getRandomValues(new Uint8Array(8));
-  const key = await keyFrom(pass, salt);
   const head = new Uint8Array(36);
   head.set(MAGIC2); head.set(salt, 8); head.set(prefix, 24); new DataView(head.buffer).setUint32(32, SEG);
-  const out = blobSink();
-  out.push(head);
+  return { key: await keyFrom(pass, salt), prefix, head };
+}
+// Each sealed segment of `file`, in order.
+async function sealSegments(file: Blob, s: { key: CryptoKey; prefix: Uint8Array }, each: (sealed: Uint8Array) => void, progress?: (p: number) => void) {
   const count = Math.max(1, Math.ceil(file.size / SEG));
-  if (count > 0xffffffff) throw new Error(km("This file is too large to encrypt."));
+  if (count >= 0xffffffff) throw new Error(km("This file is too large to encrypt."));
   for (let n = 0; n < count; n++) {
     const plain = new Uint8Array(await file.slice(n * SEG, (n + 1) * SEG).arrayBuffer());
-    out.push(new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: segIv(prefix, n) as BufferSource, additionalData: segAad(n, n === count - 1) as BufferSource }, key, plain as BufferSource)));
+    each(new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: segIv(s.prefix, n) as BufferSource, additionalData: segAad(n, n === count - 1) as BufferSource }, s.key, plain as BufferSource)));
     progress?.((n + 1) / count);
   }
+}
+export async function encryptFile(file: Blob, pass: string, progress?: (p: number) => void) {
+  const s = await sealer(pass);
+  const out = blobSink();
+  out.push(s.head);
+  await sealSegments(file, s, (b) => out.push(b), progress);
   return out.blob("application/octet-stream");
+}
+
+// A self-opening page: one .html file holding the sealed file (the NOPLOAD2
+// layout, one line of Base64 per segment) and the few lines of WebCrypto that
+// open it, so the recipient needs only a browser and the password. The file's
+// name, type and size are sealed too (segment number 0xffffffff, with its own
+// associated data), so nothing about the file shows before the password unless
+// the sender chooses to show the name. Nothing on the page loads from anywhere.
+const META_N = 0xffffffff, META_AAD = "allkit-meta";
+// The page reads its Base64 as one string, and browsers cap strings near 512 million characters.
+export const SELF_OPEN_MAX = 300 * 1024 * 1024;
+const esc = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+export async function selfOpeningPage(file: Blob, name: string, pass: string, o: { hint?: string; showName?: boolean } = {}, progress?: (p: number) => void) {
+  if (file.size > SELF_OPEN_MAX) throw new Error(km("A self-opening page holds up to 300 MB. Make an .allkit file for bigger files."));
+  const s = await sealer(pass);
+  const meta = utf8(JSON.stringify({ n: name, t: file.type || "", s: file.size }));
+  const sealedMeta = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: segIv(s.prefix, META_N) as BufferSource, additionalData: utf8(META_AAD) as BufferSource }, s.key, meta as BufferSource));
+  const lines: BlobPart[] = [b64(s.head), "\n", b64(sealedMeta)];
+  await sealSegments(file, s, (b) => lines.push("\n", b64(b)), progress);
+  const hint = String(o.hint ?? "").trim();
+  // The page's words, in the sender's language.
+  const t = {
+    title: km("Locked file"),
+    lead: o.showName ? km("{name} is locked with a password.", { name }) : km("This file is locked with a password."),
+    pass: km("Password"),
+    open: km("Open"),
+    hint: km("Hint: {hint}", { hint }),
+    working: km("Opening… this takes a few seconds."),
+    wrong: km("That password doesn't open it. Check it and try again."),
+    changed: km("The file was changed or cut short after it was locked, so it can't be opened."),
+    old: km("This browser can't open it. Open the file in an up-to-date Chrome, Edge, Firefox or Safari."),
+    save: km("Save {name}", { name: "{name}" }),
+    done: km("Opened. If the download didn't start, use the button."),
+    noscript: km("Save this file to your device, then open it in a browser: email previews don't run the code that opens it."),
+    foot: km("Locked with AES-256-GCM in the sender's browser. Nothing on this page goes online: it opens on your device."),
+  };
+  const head = `<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<meta name="generator" content="AllKit self-opening file 1">
+<title>${esc(o.showName ? `${name} · ${t.title}` : t.title)}</title>
+<style>
+:root{color-scheme:light dark;--bg:#faf9f6;--card:#fff;--ink:#1c1c1a;--mut:#6b6a64;--line:#dedcd4;--acc:#1c1c1a;--on:#fff;--bad:#b42318}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#1f1f1d;--ink:#f1f0ea;--mut:#a3a29a;--line:#3a3935;--acc:#f1f0ea;--on:#161615;--bad:#ff8a7a}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{width:100%;max-width:420px;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:28px 24px}
+svg{display:block;margin-bottom:12px}h1{font-size:20px;margin:0 0 4px}p{margin:0 0 16px;color:var(--mut)}
+label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}.row{display:flex;gap:8px}
+input{flex:1;min-width:0;font:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:transparent;color:inherit}
+input:focus{outline:2px solid var(--acc);outline-offset:1px}
+button,a.btn{font:inherit;font-weight:600;padding:10px 16px;border-radius:10px;border:0;background:var(--acc);color:var(--on);cursor:pointer;text-decoration:none;display:inline-block}
+button:disabled{opacity:.6;cursor:wait}#hint{font-size:14px;margin:8px 0 0}#msg{min-height:24px;margin:12px 0 0;font-size:14px}#msg.bad{color:var(--bad)}
+#out{margin-top:16px}#out img{display:block;max-width:100%;border-radius:10px;border:1px solid var(--line);margin-top:12px}#out pre{white-space:pre-wrap;max-height:240px;overflow:auto;font-size:13px;border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:12px}
+small{display:block;margin-top:20px;color:var(--mut);font-size:12px}
+</style></head><body><main>
+<svg width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 20.5c-.4-5.8 2.6-10.2 8.6-10.4 6.3-.2 9.1 4.3 8.6 10.2"/><path d="M9.6 21.2c8.2-1.1 16.6-1 24.9.2.9 4.6.8 9.4-.3 14-8.1 1.3-16.2 1.2-24.3-.1-1-4.7-1.1-9.4-.3-14.1z"/><path d="M22 27v3.4"/></svg>
+<h1>${esc(t.title)}</h1><p>${esc(t.lead)}</p>
+<noscript><p><strong>${esc(t.noscript)}</strong></p></noscript>
+<form id="f"><label for="p">${esc(t.pass)}</label><div class="row"><input id="p" type="password" autocomplete="off" autofocus required><button id="go" type="submit">${esc(t.open)}</button></div>
+${hint ? `<p id="hint">${esc(t.hint)}</p>` : ""}</form>
+<div id="msg" role="status" aria-live="polite"></div><div id="out"></div>
+<small>${esc(t.foot)}</small></main>
+<script type="application/x-allkit" id="allkit-data">
+`;
+  const tail = `
+</script>
+<script>
+(function(){
+var T=${JSON.stringify(t).replace(/</g, "\\u003c")};
+var $=function(i){return document.getElementById(i)};
+function unb64(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+function iv(p,n){var v=new Uint8Array(12);v.set(p);new DataView(v.buffer).setUint32(8,n);return v}
+function aad(n,last){var a=new Uint8Array(5);new DataView(a.buffer).setUint32(0,n);a[4]=last?1:0;return a}
+async function unlock(pass,onp){
+  var d=$("allkit-data").textContent.trim().split(/\\s+/);
+  var head=unb64(d[0]),salt=head.subarray(8,24),prefix=head.subarray(24,32),enc=new TextEncoder();
+  var base=await crypto.subtle.importKey("raw",enc.encode(pass),"PBKDF2",false,["deriveKey"]);
+  var key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:salt,iterations:600000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["decrypt"]);
+  var meta;
+  try{meta=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:iv(prefix,${META_N}),additionalData:enc.encode("${META_AAD}")},key,unb64(d[1]))))}catch(e){throw new Error("wrong")}
+  var parts=[],count=d.length-2;
+  for(var n=0;n<count;n++){
+    try{parts.push(new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:iv(prefix,n),additionalData:aad(n,n===count-1)},key,unb64(d[n+2]))))}catch(e){throw new Error("changed")}
+    if(onp)onp((n+1)/count);
+  }
+  return {name:meta.n,type:meta.t,blob:new Blob(parts,{type:meta.t||"application/octet-stream"})};
+}
+window.allkitUnlock=unlock;
+var f=$("f");if(!f)return;
+if(!window.crypto||!crypto.subtle){$("msg").textContent=T.old;$("msg").className="bad";$("go").disabled=true;return}
+f.addEventListener("submit",function(e){
+  e.preventDefault();var go=$("go"),msg=$("msg"),out=$("out");
+  go.disabled=true;msg.className="";msg.textContent=T.working;out.textContent="";
+  unlock($("p").value,function(p){msg.textContent=T.working+" "+Math.round(p*100)+"%"}).then(function(r){
+    var url=URL.createObjectURL(r.blob),a=document.createElement("a");
+    a.href=url;a.download=r.name;a.className="btn";a.textContent=T.save.replace("{name}",r.name);
+    out.appendChild(a);msg.textContent=T.done;f.style.display="none";
+    if(/^image\\//.test(r.type)&&!/svg/.test(r.type)){var im=new Image();im.src=url;im.alt=r.name;out.appendChild(im)}
+    else if(/^text\\/plain/.test(r.type)&&r.blob.size<200000){r.blob.text().then(function(s){var pre=document.createElement("pre");pre.textContent=s;out.appendChild(pre)})}
+    a.click();
+  },function(err){
+    msg.className="bad";msg.textContent=err&&err.message==="changed"?T.changed:T.wrong;go.disabled=false;$("p").select();
+  });
+});
+})();
+</script>
+</body></html>
+`;
+  return new Blob([head, ...lines, tail], { type: "text/html;charset=utf-8" });
+}
+
+// A self-opening page, opened in AllKit instead: the sealed name and the file.
+export async function openSelfOpening(file: Blob, pass: string, progress?: (p: number) => void): Promise<{ name: string; blob: Blob }> {
+  const m = (await file.text()).match(/<script type="application\/x-allkit" id="allkit-data">([\s\S]*?)<\/script>/);
+  if (!m) throw new Error(km("This page wasn't made by AllKit's encrypt tool."));
+  const d = m[1].trim().split(/\s+/);
+  const unb64 = (x: string) => Uint8Array.from(atob(x), (c) => c.charCodeAt(0));
+  const head = unb64(d[0]);
+  if (d.length < 3 || head.length !== 36 || String.fromCharCode(...head.subarray(0, 8)) !== "NOPLOAD2") throw new Error(km("This file is damaged."));
+  const key = await keyFrom(pass, head.subarray(8, 24)), prefix = head.subarray(24, 32);
+  let meta: { n?: string; t?: string };
+  try { meta = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: segIv(prefix, META_N) as BufferSource, additionalData: utf8(META_AAD) as BufferSource }, key, unb64(d[1]) as BufferSource))); }
+  catch { throw new Error(km("Wrong password, or the file was changed.")); }
+  const blob = await openSegments(new Blob([head as BlobPart, ...d.slice(2).map((x) => unb64(x) as BlobPart)]), key, progress);
+  return { name: String(meta.n || "file"), blob: meta.t ? new Blob([blob], { type: meta.t }) : blob };
 }
 export async function decryptFile(file: Blob, pass: string, progress?: (p: number) => void) {
   const magic = new TextDecoder().decode(await file.slice(0, 8).arrayBuffer());
   if (magic === "NOPLOAD1") return new Blob([(await decrypt(new Uint8Array(await file.arrayBuffer()), pass)) as BlobPart]);
   if (magic !== "NOPLOAD2") throw new Error(km("This wasn't encrypted with AllKit's encrypt tool."));
   const head = new Uint8Array(await file.slice(0, 36).arrayBuffer());
-  const salt = head.subarray(8, 24), prefix = head.subarray(24, 32), size = new DataView(head.buffer).getUint32(32);
+  return openSegments(file, await keyFrom(pass, head.subarray(8, 24)), progress);
+}
+async function openSegments(file: Blob, key: CryptoKey, progress?: (p: number) => void) {
+  const head = new Uint8Array(await file.slice(0, 36).arrayBuffer());
+  const prefix = head.subarray(24, 32), size = new DataView(head.buffer).getUint32(32);
   if (!size || size > 64 * 1024 * 1024) throw new Error(km("This file is damaged."));
-  const key = await keyFrom(pass, salt);
   const body = file.size - 36, step = size + 16, count = Math.max(1, Math.ceil(body / step));
   const out = blobSink();
   for (let n = 0; n < count; n++) {
@@ -294,8 +430,28 @@ export const SECURITY_TOOLS: KitTool[] = [
     if (e && !rows.some((r) => r[3])) return { parts: [{ table: { head: [km("File"), km("Algorithm"), km("Hash"), km("Match")], rows } }, km("✗ No hash matches the expected one.")] };
     return { table: { head: [km("File"), km("Algorithm"), km("Hash"), km("Match")], rows } };
   } }),
-  s({ slug: "encrypt-file", name: "Encrypt File", desc: "Lock any file with a password (AES-256-GCM), in your browser", input: "files", live: false, opts: [pw("pass")], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: `${f.name}.allkit`, blob: await encryptFile(f, String(o.pass), (p) => progress((i + p) / files.length)) }); progress(++i / files.length); } return { files: out, zip: "encrypted.zip", note: km("Keep the password safe: without it the file can't be opened.") }; } }),
-  s({ slug: "decrypt-file", name: "Decrypt File", desc: "Open an .allkit file with its password", input: "files", accept: ".allkit,.nopload", live: false, opts: [pw("pass")], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: f.name.replace(/\.(allkit|nopload)$/, ""), blob: await decryptFile(f, String(o.pass), (p) => progress((i + p) / files.length)) }); i++; } return { files: out, zip: "decrypted.zip" }; } }),
+  s({ slug: "encrypt-file", name: "Encrypt File", desc: "Lock any file with a password (AES-256-GCM), in your browser, as an .allkit file or a page that opens in any browser", keywords: "self-opening html password protect file send securely self-decrypting", input: "files", live: false,
+    opts: [
+      pw("pass"),
+      { ...sel("as", "Make", [["page", "A self-opening page (.html): opens in any browser"], ["allkit", "An .allkit file: opens with AllKit"]]), help: "The page needs no app: the recipient opens it in a browser and types the password." },
+      { ...tx("hint", "Password hint on the page (optional)", "", "Our usual one plus the year"), when: { key: "as", is: ["page"] } },
+      { ...tog("showName", "Show the file's name before it's opened"), when: { key: "as", is: ["page"] } },
+    ],
+    run: async ({ files, o, progress }) => {
+      const page = o.as !== "allkit", out = [];
+      let i = 0;
+      for (const f of files) {
+        const p = (x: number) => progress((i + x) / files.length);
+        out.push(page
+          ? { name: `${f.name.replace(/\.[^.]+$/, "") || f.name} (locked).html`, blob: await selfOpeningPage(f, f.name, String(o.pass), { hint: String(o.hint ?? ""), showName: !!o.showName }, p) }
+          : { name: `${f.name}.allkit`, blob: await encryptFile(f, String(o.pass), p) });
+        progress(++i / files.length);
+      }
+      return { files: out, zip: "encrypted.zip", note: page
+        ? km("Send the .html file: it opens in any browser with the password. Email previews block it, so the recipient saves it first. Keep the password safe: without it the file can't be opened.")
+        : km("Keep the password safe: without it the file can't be opened.") };
+    } }),
+  s({ slug: "decrypt-file", name: "Decrypt File", desc: "Open an .allkit file, or a self-opening page, with its password", input: "files", accept: ".allkit,.nopload,.html,.htm", live: false, opts: [pw("pass")], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { const p = (x: number) => progress((i + x) / files.length); out.push(/\.html?$/i.test(f.name) ? await openSelfOpening(f, String(o.pass), p) : { name: f.name.replace(/\.(allkit|nopload)$/, ""), blob: await decryptFile(f, String(o.pass), p) }); i++; } return { files: out, zip: "decrypted.zip" }; } }),
   s({ slug: "encrypt-text", name: "Encrypt Text", desc: "Turn a message into password-protected text (AES-256-GCM) you can paste anywhere", input: "text", live: false, actionLabel: "Encrypt", sample: "Meet at the café at 6.", opts: [pw("pass"), pw("pass2", "Password again"), sel("as", "Output", [["b64", "Base64 (one line)"], ["url", "URL-safe (for links)"], ["block", "Block with header (for email)"]])], run: async ({ text, o }) => {
     if (!String(o.pass)) return { error: km("Choose a password.") };
     if (String(o.pass2) && o.pass2 !== o.pass) return { error: km("The two passwords don't match.") };
