@@ -132,6 +132,8 @@ export type ObjectChange = Target & {
   stroke?: RGBA;
   strokeWidth?: number;
   image?: NewImage;
+  // A picture cut down to this box (user space, before `transform`).
+  crop?: Box;
   order?: "front" | "back";
 };
 
@@ -767,28 +769,91 @@ async function repaint(x: Mem, page: number, o: number, areas: Erase[]) {
       }
     }
     if (!changed) return;
-    // Back as JPEG when it was one (and has no transparency to keep), else as pixels.
-    const filters = Array.from({ length: m.FPDFImageObj_GetImageFilterCount(o) as number }, (_, i) => readAscii(x, (buf, len) => m.FPDFImageObj_GetImageFilter(o, i, buf, len) as number));
-    if (filters.includes("DCTDecode") && format !== 4) {
-      const { encodeJpeg } = await import("./jpeg");
-      const ch = px === 1 ? 1 : 3;
-      const data = new Uint8Array(w * h * ch);
-      for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
-        const i = y * stride + xx * px, j = (y * w + xx) * ch;
-        if (ch === 1) data[j] = src[i];
-        else [data[j], data[j + 1], data[j + 2]] = [src[i + 2], src[i + 1], src[i]];
-      }
-      const jpeg = await encodeJpeg({ w, h, ch, data }, 88);
-      if (setImage(x, page, o, { jpeg, width: w, height: h })) return;
-    }
-    const bgra = new Uint8Array(w * h * 4);
+    await putPixels(x, page, o, src, { w, h, stride, px, format });
+  } finally {
+    m.FPDFBitmap_Destroy(bmp);
+  }
+}
+
+// Pixels read from a picture's bitmap (rows of `stride` bytes, `px` bytes a
+// pixel, PDFium's `format`) put back into it: as JPEG when it was one (and
+// has no transparency to keep), else as pixels.
+async function putPixels(x: Mem, page: number, o: number, src: Uint8Array, { w, h, stride, px, format }: { w: number; h: number; stride: number; px: number; format: number }) {
+  const { m } = x;
+  // Back as JPEG when it was one (and has no transparency to keep), else as pixels.
+  const filters = Array.from({ length: m.FPDFImageObj_GetImageFilterCount(o) as number }, (_, i) => readAscii(x, (buf, len) => m.FPDFImageObj_GetImageFilter(o, i, buf, len) as number));
+  if (filters.includes("DCTDecode") && format !== 4) {
+    const { encodeJpeg } = await import("./jpeg");
+    const ch = px === 1 ? 1 : 3;
+    const data = new Uint8Array(w * h * ch);
     for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
-      const i = y * stride + xx * px, j = (y * w + xx) * 4;
-      if (px === 1) bgra.fill(src[i], j, j + 3);
-      else [bgra[j], bgra[j + 1], bgra[j + 2]] = [src[i], src[i + 1], src[i + 2]];
-      bgra[j + 3] = format === 4 ? src[i + 3] : 255;
+      const i = y * stride + xx * px, j = (y * w + xx) * ch;
+      if (ch === 1) data[j] = src[i];
+      else [data[j], data[j + 1], data[j + 2]] = [src[i + 2], src[i + 1], src[i]];
     }
-    setImage(x, page, o, { bgra, width: w, height: h });
+    const jpeg = await encodeJpeg({ w, h, ch, data }, 88);
+    if (setImage(x, page, o, { jpeg, width: w, height: h })) return true;
+  }
+  const bgra = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
+    const i = y * stride + xx * px, j = (y * w + xx) * 4;
+    if (px === 1) bgra.fill(src[i], j, j + 3);
+    else [bgra[j], bgra[j + 1], bgra[j + 2]] = [src[i], src[i + 1], src[i + 2]];
+    bgra[j + 3] = format === 4 ? src[i + 3] : 255;
+  }
+  return setImage(x, page, o, { bgra, width: w, height: h });
+}
+
+// A picture cut down to the part of it inside `box` (user space): its
+// pixels outside are dropped from the file, not just hidden, and what's
+// left stays exactly where it was on the page.
+async function cropImage(x: Mem, page: number, o: number, box: Box): Promise<boolean> {
+  const { m } = x;
+  const [pw, ph] = values(x, 2, "i32", (p) => m.FPDFImageObj_GetImagePixelSize(o, p, p + 4)) ?? [0, 0];
+  if (!pw || !ph || (pw >>> 0) * (ph >>> 0) > ERASE_PIXELS) return false;
+  const mat = values(x, 6, "float", (p) => m.FPDFPageObj_GetMatrix(o, p));
+  if (!mat) return false;
+  const [a, b, c, d, e, f] = mat;
+  const det = a * d - b * c;
+  if (!det) return false;
+  // The box in the picture's unit square (u across, v up), clamped to it.
+  const unit = [[box.x0, box.y0], [box.x1, box.y0], [box.x0, box.y1], [box.x1, box.y1]].map(([ux, uy]) => {
+    const [dx, dy] = [ux - e, uy - f];
+    return [(d * dx - c * dy) / det, (-b * dx + a * dy) / det];
+  });
+  const clamp = (v: number) => Math.min(1, Math.max(0, v));
+  const u0 = clamp(Math.min(...unit.map((p) => p[0]))), u1 = clamp(Math.max(...unit.map((p) => p[0])));
+  const v0 = clamp(Math.min(...unit.map((p) => p[1]))), v1 = clamp(Math.max(...unit.map((p) => p[1])));
+  if (u1 - u0 < 1e-3 || v1 - v0 < 1e-3) return false;
+  if (u0 < 1e-4 && v0 < 1e-4 && u1 > 1 - 1e-4 && v1 > 1 - 1e-4) return true; // nothing to cut
+  const bmp = m.FPDFImageObj_GetBitmap(o) as number;
+  if (!bmp) return false;
+  try {
+    const w = m.FPDFBitmap_GetWidth(bmp) as number, h = m.FPDFBitmap_GetHeight(bmp) as number;
+    if (!w || !h) return false;
+    const format = m.FPDFBitmap_GetFormat(bmp) as number;
+    const stride = m.FPDFBitmap_GetStride(bmp) as number;
+    const px = format === 1 ? 1 : format === 2 ? 3 : 4;
+    const buf = m.FPDFBitmap_GetBuffer(bmp) as number;
+    const all = x.heap().subarray(buf, buf + stride * h);
+    // Whole pixels: row 0 is the top (v = 1).
+    // (Within a hundredth of a pixel counts as on the line: the matrix is in floats.)
+    const x0 = Math.floor(u0 * w + 0.01), x1 = Math.min(w, Math.max(x0 + 1, Math.ceil(u1 * w - 0.01)));
+    const y0 = Math.floor((1 - v1) * h + 0.01), y1 = Math.min(h, Math.max(y0 + 1, Math.ceil((1 - v0) * h - 0.01)));
+    const cw = x1 - x0, ch = y1 - y0, cs = cw * px;
+    const out = new Uint8Array(cs * ch);
+    for (let y = 0; y < ch; y++) out.set(all.subarray((y0 + y) * stride + x0 * px, (y0 + y) * stride + x1 * px), y * cs);
+    if (!(await putPixels(x, page, o, out, { w: cw, h: ch, stride: cs, px, format }))) return false;
+    // The unit square onto the part kept: [du 0 0 dv u v] then the old matrix.
+    const [su, sv] = [x0 / w, 1 - y1 / h], [du, dv] = [cw / w, ch / h];
+    const next = [du * a, du * b, dv * c, dv * d, su * a + sv * c + e, su * b + sv * d + f];
+    const mp = x.malloc(24);
+    try {
+      next.forEach((v, i) => m.pdfium.setValue(mp + 4 * i, v, "float"));
+      return Boolean(m.FPDFPageObj_SetMatrix(o, mp));
+    } finally {
+      x.free(mp);
+    }
   } finally {
     m.FPDFBitmap_Destroy(bmp);
   }
@@ -1002,6 +1067,10 @@ export async function editContent(
               results.push({ page: pageIndex, index: c.index, error: "image" });
               continue;
             }
+          }
+          if (c.crop && (o.kind !== "image" || !(await cropImage(x, page, o.handle, c.crop)))) {
+            results.push({ page: pageIndex, index: c.index, error: "image" });
+            continue;
           }
           if (c.fill) m.FPDFPageObj_SetFillColor(o.handle, ...c.fill);
           if (c.stroke) m.FPDFPageObj_SetStrokeColor(o.handle, ...c.stroke);

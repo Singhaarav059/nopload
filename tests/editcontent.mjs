@@ -219,6 +219,26 @@ await test("replaces a picture: a JPEG as it is, pixels with transparency", asyn
   return `JPEG ${size.join("x")}, pixels 2x2`;
 });
 
+await test("crops a picture: the pixels cut go from the file, the rest stays put, then moves", async () => {
+  const { objects: os } = await list(base);
+  const img = os.find((o) => o.kind === "image");
+  const before = (await raw(base)).find((o) => o.kind === "image");
+  // The right half and the top half kept (fractions of its box, top-left origin).
+  const crop = { x: 0.5, y: 0, w: 0.5, h: 0.5 };
+  const kept = { x: img.box.x + 0.5 * img.box.w, y: img.box.y, w: img.box.w / 2, h: img.box.h / 2 };
+  let after = (await raw(await save(base, [objItem(img, { ...kept, crop })]))).find((o) => o.kind === "image");
+  ok(after.pixels[0] <= Math.ceil(before.pixels[0] / 2) && after.pixels[1] <= Math.ceil(before.pixels[1] / 2), `pixels ${after.pixels} of ${before.pixels}`);
+  near(after.bounds.x0, 430, "left (the old middle)");
+  near(after.bounds.x1, 510, "right as it was");
+  near(after.bounds.y0, 440, "bottom (the old middle)");
+  near(after.bounds.y1, 500, "top as it was");
+  // Cropped and moved down 0.1 of the page in one go.
+  after = (await raw(await save(base, [objItem(img, { ...kept, y: kept.y + 0.1, crop })]))).find((o) => o.kind === "image");
+  near(after.bounds.x0, 430, "moved: left");
+  near(after.bounds.y1, 500 - 79.2, "moved: top");
+  return `${before.pixels.join("x")} → ${after.pixels.join("x")}`;
+});
+
 await test("a paragraph's new text wraps to its width in its own font", async () => {
   const { paragraphs } = await list(base);
   const body = paragraphs[1];

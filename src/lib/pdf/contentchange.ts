@@ -10,7 +10,7 @@ export function contentChanged(i: EditorItem) {
   if (i.removed) return true;
   const moved = !near(i.x, s.x) || !near(i.y, s.y) || !near(i.w, s.w ?? i.w) || !near(i.h, s.h ?? i.h);
   if (i.kind === "objEdit") {
-    return moved || Boolean(i.image || i.order || i.rotate || i.flipX || i.flipY) ||
+    return moved || Boolean(i.image || i.order || i.rotate || i.flipX || i.flipY || i.crop) ||
       (i.fill ?? null) !== (s.fill ?? null) || (i.color ?? null) !== (s.color ?? null) || (i.stroke ?? s.stroke) !== s.stroke;
   }
   if (i.kind === "scanEdit") {

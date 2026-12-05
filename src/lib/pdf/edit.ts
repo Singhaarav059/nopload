@@ -673,6 +673,9 @@ export type EditorItem = {
   flipY?: boolean;
   removed?: boolean;
   order?: "front" | "back";
+  // objEdit, a picture: the part of it kept, as fractions of its source box
+  // (top-left origin). The item's box is where that part now sits.
+  crop?: FracRect;
   align?: Align;
   // scanEdit: a line of a scan read with OCR, retyped. Its box on the scan is
   // emptied to `fill` (the paper's colour) and the text drawn in `color` (the
@@ -1449,6 +1452,13 @@ async function applyContent(file: File, items: EditorItem[]) {
           continue;
         }
         const c: import("./objects").ObjectChange = { ...target };
+        const k = it.crop;
+        if (k && (k.x > 1e-4 || k.y > 1e-4 || k.w < 1 - 1e-4 || k.h < 1 - 1e-4)) {
+          // Cut first; the part kept is what then moves to the item's box.
+          const kept = { x: from.x + k.x * from.w, y: from.y + k.y * from.h, w: k.w * from.w, h: k.h * from.h };
+          c.crop = userBox(geom, kept);
+          Object.assign(from, kept);
+        }
         if (!sameBox(from, box) || it.rotate || it.flipX || it.flipY) c.transform = boxTransform(geom, from, box, it.rotate ?? 0, it.flipX, it.flipY);
         if (it.fill && it.fill !== src.fill) c.fill = rgbaOf(it.fill);
         if (it.color && it.color !== src.color) c.stroke = rgbaOf(it.color);
