@@ -21,6 +21,7 @@ const MSG_FOR: Record<string, (t: KitTool) => boolean> = {
   video: (t) => t.family === "media",
   media: (t) => t.family === "media",
   utilities: (t) => t.family === "utilities",
+  images: (t) => t.family === "images",
 };
 
 export function pagePhrases(t: KitTool): string[] {
