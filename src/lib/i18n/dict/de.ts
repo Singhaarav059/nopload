@@ -1243,6 +1243,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "Diese Seitenbereiche passen zu keiner Seite. Verwende ein Format wie 1-3, 5.",
   "err.badSheets": "Diese Blätter gibt es in der Arbeitsmappe nicht. Verwende Blattnummern oder -namen, etwa 1, 3 oder Budget.",
   "err.emptyDocument": "Dieses Dokument enthält nichts zum Konvertieren.",
+  "err.noHtml": "Diese ZIP-Datei enthält keine Webseite. Packe eine HTML-Datei (etwa index.html) mit ihren Bildern und Stilen in die ZIP-Datei oder füge die HTML-Datei selbst hinzu.",
   "err.missingImage": "Wähle ein Bild für das Wasserzeichen.",
   "err.missingFont": "Wählen Sie eine Schriftdatei für den Text oder eine andere Schrift.",
   "err.badFont": "Diese Schriftdatei lässt sich nicht lesen. Verwenden Sie eine TrueType- (.ttf), OpenType- (.otf) oder WOFF-Datei.",

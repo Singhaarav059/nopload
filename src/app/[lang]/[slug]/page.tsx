@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ArrowRight, Plus } from "lucide-react";
@@ -354,11 +354,15 @@ function Licenses({ wrap, t }: { wrap: (title: string, body: React.ReactNode, su
               ))}
               {c.packages.length > 0 && (
                 <p className="mt-1 text-[13px] leading-relaxed text-muted">
+                  {/* Each package wraps as one piece: a link split over two lines
+                      covers the names beside it. */}
                   {c.packages.map((p, n) => (
-                    <span key={p.name}>
-                      {n > 0 && ", "}
-                      <bdi><a href={p.source} className={link}>{p.name}</a> {p.version} ({p.license})</bdi>
-                    </span>
+                    <Fragment key={p.name}>
+                      {n > 0 && " "}
+                      <span className="inline-block max-w-full break-words">
+                        <bdi><a href={p.source} className={link}>{p.name}</a> {p.version} ({p.license})</bdi>{n < c.packages.length - 1 && ","}
+                      </span>
+                    </Fragment>
                   ))}
                 </p>
               )}

@@ -1226,6 +1226,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "Aquests intervals no coincideixen amb cap pàgina. Fes servir un format com 1-3, 5.",
   "err.badSheets": "Aquests fulls no són al llibre. Fes servir números o noms de full, com 1, 3 o Budget.",
   "err.emptyDocument": "Aquest document no té res per convertir.",
+  "err.noHtml": "Aquest zip no conté cap pàgina web. Comprimeix un fitxer HTML (com index.html) amb les seves imatges i estils, o afegeix el fitxer HTML directament.",
   "err.missingImage": "Tria una imatge per a la marca d’aigua.",
   "err.missingFont": "Tria un fitxer de font per al text o una altra font.",
   "err.badFont": "No es pot llegir aquest fitxer de font. Fes servir un fitxer TrueType (.ttf), OpenType (.otf) o WOFF.",

@@ -1226,6 +1226,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "De sidintervallen matchar inga sidor. Använd ett format som 1-3, 5.",
   "err.badSheets": "De bladen finns inte i arbetsboken. Använd bladnummer eller bladnamn, som 1, 3 eller Budget.",
   "err.emptyDocument": "Dokumentet innehåller inget att konvertera.",
+  "err.noHtml": "Den här zip-filen innehåller ingen webbsida. Zippa en HTML-fil (som index.html) med dess bilder och stilar, eller lägg till själva HTML-filen.",
   "err.missingImage": "Välj en bild för vattenstämpeln.",
   "err.missingFont": "Välj en typsnittsfil för texten, eller ett annat typsnitt.",
   "err.badFont": "Typsnittsfilen går inte att läsa. Använd en TrueType- (.ttf), OpenType- (.otf) eller WOFF-fil.",

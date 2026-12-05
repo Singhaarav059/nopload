@@ -1226,6 +1226,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "Esos rangos no coinciden con ninguna página. Usa un formato como 1-3, 5.",
   "err.badSheets": "Esas hojas no están en el libro. Usa números o nombres de hoja, como 1, 3 o Budget.",
   "err.emptyDocument": "Este documento no tiene nada que convertir.",
+  "err.noHtml": "Este zip no contiene ninguna página web. Comprime un archivo HTML (como index.html) con sus imágenes y estilos, o añade el archivo HTML directamente.",
   "err.missingImage": "Elige una imagen para la marca de agua.",
   "err.missingFont": "Elige un archivo de fuente para el texto o escoge otra fuente.",
   "err.badFont": "No se puede leer este archivo de fuente. Usa un archivo TrueType (.ttf), OpenType (.otf) o WOFF.",

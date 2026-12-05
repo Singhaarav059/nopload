@@ -1243,6 +1243,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "Ces plages ne correspondent à aucune page. Utilisez un format comme 1-3, 5.",
   "err.badSheets": "Ces feuilles ne sont pas dans le classeur. Utilisez des numéros ou des noms de feuille, comme 1, 3 ou Budget.",
   "err.emptyDocument": "Ce document ne contient rien à convertir.",
+  "err.noHtml": "Ce zip ne contient aucune page web. Compressez un fichier HTML (comme index.html) avec ses images et ses styles, ou ajoutez directement le fichier HTML.",
   "err.missingImage": "Choisissez une image pour le filigrane.",
   "err.missingFont": "Choisissez un fichier de police pour le texte, ou une autre police.",
   "err.badFont": "Ce fichier de police est illisible. Utilisez un fichier TrueType (.ttf), OpenType (.otf) ou WOFF.",

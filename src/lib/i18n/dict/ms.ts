@@ -1226,6 +1226,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "Julat halaman itu tidak sepadan dengan mana-mana halaman. Gunakan format seperti 1-3, 5.",
   "err.badSheets": "Helaian itu tiada dalam buku kerja. Gunakan nombor atau nama helaian, seperti 1, 3 atau Budget.",
   "err.emptyDocument": "Dokumen ini tiada apa-apa untuk ditukar.",
+  "err.noHtml": "Zip ini tiada halaman web. Zip fail HTML (seperti index.html) bersama imej dan gayanya, atau tambah fail HTML itu sendiri.",
   "err.missingImage": "Pilih imej untuk tera air.",
   "err.missingFont": "Pilih fail fon untuk teks, atau pilih fon lain.",
   "err.badFont": "Fail fon ini tidak dapat dibaca. Gunakan fail TrueType (.ttf), OpenType (.otf) atau WOFF.",

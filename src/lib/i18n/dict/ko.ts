@@ -618,6 +618,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "입력한 범위에 해당하는 페이지가 없습니다. 1-3, 5와 같은 형식을 사용하세요.",
   "err.badSheets": "통합 문서에 없는 시트입니다. 1, 3 또는 Budget처럼 시트 번호나 이름을 사용하세요.",
   "err.emptyDocument": "이 문서에는 변환할 내용이 없습니다.",
+  "err.noHtml": "이 zip에는 웹 페이지가 없습니다. HTML 파일(예: index.html)을 이미지와 스타일과 함께 압축하거나 HTML 파일 자체를 추가하세요.",
   "err.missingImage": "워터마크로 사용할 이미지를 선택하세요.",
   "err.missingFont": "텍스트에 쓸 글꼴 파일을 선택하거나 다른 글꼴을 고르세요.",
   "err.badFont": "이 글꼴 파일을 읽을 수 없습니다. TrueType(.ttf), OpenType(.otf), WOFF 파일을 사용하세요.",

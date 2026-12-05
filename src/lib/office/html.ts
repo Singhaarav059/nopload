@@ -464,7 +464,8 @@ export async function siteFromZip(data: Uint8Array): Promise<string> {
   const depth = (n: string) => n.split("/").length;
   const pages = names.filter((n) => /\.html?$/i.test(n)).sort((a, b) => depth(a) - depth(b));
   const index = pages.find((n) => /(^|\/)index\.html?$/i.test(n) && depth(n) === depth(pages[0])) ?? pages[0];
-  if (!index) throw new Error("This zip has no HTML page in it.");
+  // A code the workspace shows in the user's language (src/lib/pdf/errors.ts).
+  if (!index) throw Object.assign(new Error("This zip has no HTML page in it."), { code: "no_html" });
   const lower = new Map(names.map((n) => [n.toLowerCase(), n]));
 
   const find = (from: string, ref: string) => {

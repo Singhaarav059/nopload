@@ -149,7 +149,8 @@ export default function CsvStudio() {
               {data.head.map((h, c) => (
                 <th key={c} className={`group border-b border-line p-0 text-left ${focus === c ? "bg-surface-2" : ""}`}>
                   <div className="flex items-center gap-1 px-2 py-1.5">
-                    <input value={h} onChange={(e) => renameCol(c, e.target.value)} onFocus={() => setFocus(c)} aria-label={`Column ${c + 1} name`} className="min-w-[80px] flex-1 bg-transparent font-semibold outline-none" />
+                    {/* size: as wide as the name, not the browser's 20 characters a column, so the table fits a phone where it can. */}
+                    <input value={h} size={Math.min(24, Math.max(4, h.length + 1))} onChange={(e) => renameCol(c, e.target.value)} onFocus={() => setFocus(c)} aria-label={`Column ${c + 1} name`} className="min-w-[56px] flex-1 bg-transparent font-semibold outline-none" />
                     <span className="text-[11px] font-normal text-muted">{types[c]}</span>
                     <button type="button" className="icon-btn h-6 w-6" aria-label={`Sort by ${h}`} onClick={() => setSort(sort?.col === c ? (sort.dir === 1 ? { col: c, dir: -1 } : null) : { col: c, dir: 1 })}>{sort?.col === c ? (sort.dir === 1 ? <ArrowUp size={13} /> : <ArrowDown size={13} />) : <ArrowUp size={13} className="opacity-30" />}</button>
                     <button type="button" className="icon-btn h-6 w-6 opacity-0 group-hover:opacity-100 focus:opacity-100" aria-label={`Delete column ${h}`} onClick={() => dropCol(c)}><X size={13} /></button>
@@ -167,7 +168,7 @@ export default function CsvStudio() {
                     onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === "F2")) { e.preventDefault(); setEdit({ r, c }); } }}>
                     {edit?.r === r && edit.c === c
                       ? <input autoFocus defaultValue={data.rows[r][c]} onBlur={(e) => { setCell(r, c, e.target.value); setEdit(null); }} onKeyDown={(e) => { const td = e.currentTarget.closest("td"); if (e.key === "Enter") { e.currentTarget.blur(); td?.focus(); } if (e.key === "Escape") { setEdit(null); td?.focus(); } }} className="field h-8 w-full px-2" />
-                      : <span className="block truncate" title={data.rows[r][c]}>{data.rows[r][c]}</span>}
+                      : <span className="block max-w-[320px] truncate" title={data.rows[r][c]}>{data.rows[r][c]}</span>}
                   </td>
                 ))}
               </tr>

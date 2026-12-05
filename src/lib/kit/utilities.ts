@@ -320,15 +320,20 @@ export const UTILITY_TOOLS: KitTool[] = [
   u({ slug: "number-to-words", name: "Number to Words", desc: "Spell out numbers in international or Indian (lakh, crore) style", opts: [nm("n", "Number", 1250075), sel("sys", "System", [["intl", "International (million)"], ["in", "Indian (lakh, crore)"]])], run: ({ o }) => { const n = num(o.n); const w = words(n, o.sys === "in"); const dec = String(n).split(".")[1]; return dec ? `${w} point ${[...dec].map((x) => ONES[+x]).join(" ")}` : w; } }),
   u({ slug: "amount-in-words", name: "Amount in Words", desc: "Rupees, dollars or euros in words for cheques and invoices", opts: [nm("n", "Amount", 45250.5), sel("cur", "Currency", [["inr", "Indian rupees"], ["usd", "US dollars"], ["eur", "Euros"], ["gbp", "Pounds"]])], run: ({ o }) => { const n = num(o.n); const total = Math.round(n * 100), whole = Math.floor(total / 100), cents = total % 100; const [a, b] = { inr: ["Rupees", "Paise"], usd: ["Dollars", "Cents"], eur: ["Euros", "Cents"], gbp: ["Pounds", "Pence"] }[String(o.cur) as "inr"]; const w = (x: number) => words(x, o.cur === "inr").replace(/\b\w/g, (c) => c.toUpperCase()); return `${a} ${w(whole)}${cents ? ` and ${w(cents)} ${b}` : ""} Only`; } }),
   u({ slug: "time-calculator", name: "Time Calculator", desc: "Add and subtract durations (2:45:30, 1h 20m, 90), then multiply if you like", input: "text", sample: "2:45:30 + 1h 20m 45s - 0:30", opts: [sel("bare", "A plain number like 90 means", [["m", "Minutes"], ["h", "Hours"], ["s", "Seconds"]]), sel("as", "Show the result as", [["hms", "h:mm:ss"], ["dhms", "Days, hours, minutes, seconds"], ["clock", "Clock time (wraps at 24 h)"]]), nm("x", "Then multiply by", 1, 0, 10000, 0.5)], run: ({ text, o }) => {
-    const src = text.replace(/\s+/g, "").toLowerCase(); if (!src) return { error: "Type a sum of times, like 2:45 + 1:20." };
-    const terms = src.match(/[-+]?[^-+]+/g) ?? []; let total = 0;
+    if (!text.trim()) return { error: "Type a sum of times, like 2:45 + 1:20." };
+    // Terms keep the user's own spelling for the message; spaces and case go only for reading them.
+    const terms = text.trim().replace(/[−–]/g, "-").match(/[-+]?[^-+]+/g) ?? []; let total = 0;
     for (const term of terms) {
-      const sign = term.startsWith("-") ? -1 : 1, b = term.replace(/^[-+]/, "");
+      const sign = term.startsWith("-") ? -1 : 1, b = term.replace(/^[-+]/, "").replace(/\s+/g, "").toLowerCase();
+      if (!b) continue;
       let sec: number;
       if (/^\d*\.?\d+(:\d*\.?\d+){1,2}$/.test(b)) { const g = b.split(":").map(Number); sec = g.length === 3 ? g[0] * 3600 + g[1] * 60 + g[2] : g[0] * 3600 + g[1] * 60; }
       else if (/^(\d*\.?\d+(d|h|hr|hrs|m|min|mins|s|sec|secs))+$/.test(b)) { sec = 0; for (const [, v, un] of b.matchAll(/(\d*\.?\d+)([a-z]+)/g)) sec += +v * (un[0] === "d" ? 86400 : un[0] === "h" ? 3600 : un[0] === "m" ? 60 : 1); }
       else if (/^\d*\.?\d+$/.test(b)) sec = +b * (o.bare === "h" ? 3600 : o.bare === "s" ? 1 : 60);
-      else return { error: `I couldn't read “${term}”. Use 1:30, 1:30:15, 1h 30m or a plain number.` };
+      else {
+        const shown = term.replace(/^[-+]/, "").trim(), short = shown.length > 24 ? `${shown.slice(0, 24)}…` : shown;
+        return { error: /\d/.test(text) ? `“${short}” isn't a time. Write each time like 1:30, 1:30:15, 1h 30m or 90, and join them with + or −.` : "That doesn't look like a time. Type times joined by + or −, like 2:45 + 1h 20m − 30." };
+      }
       total += sign * sec;
     }
     total = Math.round(total * num(o.x, 1));

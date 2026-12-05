@@ -42,6 +42,7 @@ const MESSAGES: Record<ErrorCode, [key: string, fix?: Fix]> = {
   bad_lang: ["err.badLang"],
   bad_outline: ["err.badOutline"],
   empty_document: ["err.emptyDocument"],
+  no_html: ["err.noHtml"],
   missing_image: ["err.missingImage"],
   missing_font: ["err.missingFont"],
   bad_font: ["err.badFont"],

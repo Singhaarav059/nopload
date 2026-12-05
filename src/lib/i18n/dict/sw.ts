@@ -1226,6 +1226,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "Masafa hayo ya kurasa hayalingani na ukurasa wowote. Tumia muundo kama 1-3, 5.",
   "err.badSheets": "Laha hizo hazimo kwenye kitabu cha kazi. Tumia nambari au majina ya laha, kama 1, 3 au Budget.",
   "err.emptyDocument": "Hati hii haina chochote cha kubadilisha.",
+  "err.noHtml": "Zip hii haina ukurasa wa wavuti. Bana faili la HTML (kama index.html) pamoja na picha na mitindo yake, au ongeza faili la HTML lenyewe.",
   "err.missingImage": "Chagua picha ya alama maji.",
   "err.missingFont": "Chagua faili ya fonti kwa maandishi, au chagua fonti nyingine.",
   "err.badFont": "Faili hii ya fonti haisomeki. Tumia faili ya TrueType (.ttf), OpenType (.otf) au WOFF.",

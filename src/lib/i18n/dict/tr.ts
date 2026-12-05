@@ -1226,6 +1226,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "Bu aralıklar hiçbir sayfayla eşleşmiyor. 1-3, 5 gibi bir biçim kullanın.",
   "err.badSheets": "Bu çalışma sayfaları çalışma kitabında yok. 1, 3 ya da Budget gibi sayfa numaraları veya adları kullanın.",
   "err.emptyDocument": "Bu belgede dönüştürülecek bir şey yok.",
+  "err.noHtml": "Bu zip dosyasında web sayfası yok. Bir HTML dosyasını (ör. index.html) görselleri ve stilleriyle birlikte zip'leyin ya da HTML dosyasının kendisini ekleyin.",
   "err.missingImage": "Filigran için bir görsel seçin.",
   "err.missingFont": "Metin için bir yazı tipi dosyası seçin ya da başka bir yazı tipi seçin.",
   "err.badFont": "Bu yazı tipi dosyası okunamıyor. TrueType (.ttf), OpenType (.otf) veya WOFF dosyası kullanın.",
