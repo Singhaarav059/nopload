@@ -2216,6 +2216,12 @@ const en = {
   "ed.acceptSuggestion": "Accept {label}",
   "ed.rejectSuggestion": "Reject {label}",
   // Compare
+  "cmp.figures": "Changed figures",
+  "cmp.figCount": "{n} changed figures",
+  "cmp.figCsv": "Download as CSV",
+  "cmp.figNone": "No amounts, dates or counts changed between the two files.",
+  "cmp.figContext": "What",
+  "cmp.figPage": "Page",
   "cmp.text": "Text changes",
   "cmp.visual": "Visual overlay",
   "cmp.side": "Side by side",
