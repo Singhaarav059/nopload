@@ -9,16 +9,17 @@ import { decode } from "@/lib/kit/lib/img";
 // Uses the browser's own BarcodeDetector (Chrome and Edge on Android, macOS and
 // ChromeOS; Samsung Internet; Opera), which reads every barcode format. Other
 // browsers (Firefox, Safari, Chrome on Windows and Linux) get jsQR, loaded on
-// first use, for QR codes, and our own reader for shop barcodes (EAN-13,
-// UPC-A, EAN-8). Nothing is sent anywhere.
+// first use, for QR codes, and our own reader for the common 1D barcodes
+// (EAN-13, EAN-8, UPC-A, UPC-E, Code 128, Code 93, Code 39, ITF), which also
+// gets a turn when BarcodeDetector finds nothing. Nothing is sent anywhere.
 type Det = { detect(src: CanvasImageSource | ImageBitmap): Promise<{ rawValue: string; format: string }[]> };
 type DetCtor = { new (o?: { formats: string[] }): Det; getSupportedFormats(): Promise<string[]> };
 const Ctor = () => (typeof window !== "undefined" ? (window as unknown as { BarcodeDetector?: DetCtor }).BarcodeDetector : undefined);
 
-// jsQR and the shop-barcode reader behind the same detect() shape. Frames are scaled to at most 1000 px
-// on the long side, which keeps a camera frame well under 100 ms.
-async function jsqrDetector(): Promise<Det> {
-  const [{ default: jsQR }, { decodeShopBarcode }] = await Promise.all([import("jsqr"), import("@/lib/kit/lib/ean")]);
+// jsQR (unless `qr` is false) and the 1D reader behind the same detect() shape. Frames are scaled to at
+// most 1000 px on the long side, which keeps a camera frame well under 100 ms.
+async function jsDetector(qr = true): Promise<Det> {
+  const [jsQR, { decodeBarcode1d }] = await Promise.all([qr ? import("jsqr").then((m) => m.default) : null, import("@/lib/kit/lib/barcode1d")]);
   const c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true })!;
   return {
     async detect(src) {
@@ -29,9 +30,9 @@ async function jsqrDetector(): Promise<Det> {
       c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
       x.drawImage(src, 0, 0, c.width, c.height);
       const px = x.getImageData(0, 0, c.width, c.height).data;
-      const r = jsQR(px, c.width, c.height, { inversionAttempts: "attemptBoth" });
+      const r = jsQR?.(px, c.width, c.height, { inversionAttempts: "attemptBoth" });
       if (r?.data) return [{ rawValue: r.data, format: "qr_code" }];
-      const b = decodeShopBarcode(px, c.width, c.height);
+      const b = decodeBarcode1d(px, c.width, c.height);
       return b ? [{ rawValue: b.value, format: b.format }] : [];
     },
   };
@@ -67,8 +68,10 @@ export default function QrScanner({ tool }: { tool: KitTool }) {
   const getDet = async () => {
     if (det.current) return det.current;
     const C = Ctor();
-    if (!C) return (det.current = await jsqrDetector()); let f: string[] = ["qr_code"]; try { f = await C.getSupportedFormats(); } catch { /* default */ }
-    return (det.current = new C({ formats: f }));
+    if (!C) return (det.current = await jsDetector()); let f: string[] = ["qr_code"]; try { f = await C.getSupportedFormats(); } catch { /* default */ }
+    // When the browser's detector finds nothing (some report few or no formats), our readers try the same frame.
+    const native = f.length ? new C({ formats: f }) : null, own = await jsDetector(!f.includes("qr_code"));
+    return (det.current = { async detect(src) { const r = native ? await native.detect(src).catch(() => []) : []; return r.length ? r : own.detect(src); } });
   };
   const add = (value: string, format: string) => setHits((h) => (h[0]?.value === value ? h : [{ value, format, at: Date.now() }, ...h.filter((x) => x.value !== value)].slice(0, 20)));
   const stop = () => { stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; if (video.current) video.current.srcObject = null; setOn(false); };
@@ -125,7 +128,7 @@ export default function QrScanner({ tool }: { tool: KitTool }) {
         {on && cams.length > 1 && <select className="field h-10 w-auto" aria-label="Camera" value={cam} onChange={(e) => { setCam(e.target.value); void startCam(e.target.value); }}>{cams.map((c, i) => <option key={c.deviceId} value={c.deviceId}>{c.label || `Camera ${i + 1}`}</option>)}</select>}
         <span className="text-[13px] text-muted">or drop or paste (Ctrl/⌘+V) a picture of a code</span>
       </div>
-      {!native && <p className="text-[13px] text-muted">This browser reads QR codes and shop barcodes (EAN-13, UPC-A, EAN-8). For other barcodes (Code 128, Data Matrix…), use Chrome or Edge on Android, Mac or Chromebook.</p>}
+      {!native && <p className="text-[13px] text-muted">This browser reads QR codes and the common barcodes (EAN, UPC, Code 128, Code 93, Code 39, ITF). For Data Matrix, Aztec or PDF417, use Chrome or Edge on Android, Mac or Chromebook.</p>}
       {on && (
         <div className="card relative overflow-hidden p-0">
           <video ref={video} playsInline muted className="aspect-[4/3] max-h-[60vh] w-full bg-black object-cover" />
