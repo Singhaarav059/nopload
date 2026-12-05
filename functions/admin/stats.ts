@@ -5,7 +5,7 @@
 
 const PAGE = (nonce: string) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><link rel="icon" href="data:,">
 <title>AllKit stats</title>
 <style nonce="${nonce}">
 :root{color-scheme:dark;--bg:#111113;--card:#1b1b1f;--line:#2c2c33;--ink:#f2f1ee;--muted:#9a99a3;--accent:#f26b3a}
