@@ -40,8 +40,8 @@ const bitsOpt: Opt[] = [
 ];
 const part = (b: AudioBuffer, from: unknown, to: unknown): AudioBuffer | string => {
   const a = String(from ?? "").trim() ? parseTime(String(from)) : 0, z = String(to ?? "").trim() ? parseTime(String(to)) : b.duration;
-  if (!Number.isFinite(a) || !Number.isFinite(z)) return "Write times like 1:05 or 65.";
-  if (!(a < z) || a >= b.duration) return `Pick a part inside the recording (it lasts ${fmtTime(b.duration)}).`;
+  if (!Number.isFinite(a) || !Number.isFinite(z)) return km("Write times like 1:05 or 65.");
+  if (!(a < z) || a >= b.duration) return km("Pick a part inside the recording (it lasts {len}).", { len: fmtTime(b.duration) });
   return a > 0 || z < b.duration ? slice(b, a, Math.min(z, b.duration)) : b;
 };
 const join2 = (x: AudioBuffer, y: AudioBuffer) => { const out = makeBuffer(x.numberOfChannels, x.length + y.length, x.sampleRate); for (let c = 0; c < x.numberOfChannels; c++) { out.getChannelData(c).set(x.getChannelData(c)); out.getChannelData(c).set(y.getChannelData(Math.min(c, y.numberOfChannels - 1)), x.length); } return out; };
@@ -76,7 +76,7 @@ const audioOut = async (buf: AudioBuffer, name: string, o: Vals = {}, note?: str
     if (ok !== true) return { error: ok };
     b = await encodeAudio(buf, f, { bitrate: +String(o.kbps ?? 192) || 192, bits: +String(o.bits2 ?? 16) as 16, tags: tagsOf(o) });
   }
-  return { audio: b, name: `${name}.${AUDIO_FORMATS[f].ext}`, note: note ?? `${fmtTime(buf.duration)} · ${buf.sampleRate / 1000} kHz · ${buf.numberOfChannels === 1 ? "mono" : "stereo"} · ${AUDIO_FORMATS[f].label} · ${bytes(b.size)}` };
+  return { audio: b, name: `${name}.${AUDIO_FORMATS[f].ext}`, note: note ?? `${fmtTime(buf.duration)} · ${buf.sampleRate / 1000} kHz · ${buf.numberOfChannels === 1 ? km("mono") : km("stereo")} · ${AUDIO_FORMATS[f].label} · ${bytes(b.size)}` };
 };
 // Song details for the formats that carry them (MP3, M4A, OGG, Opus, FLAC, WebM).
 const tagsOf = (o: Vals) => {
@@ -169,14 +169,14 @@ export const MEDIA_TOOLS: KitTool[] = [
   // ---- Audio edit
   me({ slug: "audio-trimmer", name: "Audio Trimmer", desc: "Cut the start and end of a song or recording, with fades", featured: true, keywords: "audio cutter ringtone", accept: AUDIO, opts: [tx("from", "Start (m:ss)", "0:00"), tx("to", "End (m:ss, empty = end)", ""), rg("fin", "Fade in", 0, 0, 10, 0.1, "s"), rg("fout", "Fade out", 0, 0, 10, 0.1, "s"), ...bitsOpt], run: async ({ files, o }) => {
     const src = await decodeAudio(files[0]), a = parseTime(String(o.from)), b = String(o.to).trim() ? parseTime(String(o.to)) : src.duration;
-    if (b <= a) return { error: "The end must come after the start." };
-    if (a >= src.duration) return { error: `The start is past the end of the recording (it lasts ${src.duration.toFixed(1)} s).` };
+    if (b <= a) return { error: km("The end must come after the start.") };
+    if (a >= src.duration) return { error: km("The start is past the end of the recording (it lasts {s} s).", { s: src.duration.toFixed(1) }) };
     const cut = slice(src, a, b), fi = +o.fin, fo = +o.fout;
     gain(cut, (t) => Math.min(fi ? t / fi : 1, fo ? (cut.duration - t) / fo : 1, 1));
     return { parts: [{ svg: waveformSvg(cut, 1200, 140, "#7c3aed", "#ffffff"), name: "waveform.svg" }, await audioOut(cut, `${base(files[0].name)}-trimmed`, o)] };
   } }),
   me({ slug: "audio-joiner", name: "Audio Joiner", desc: "Join songs or clips into one file, with optional crossfade", input: "files", accept: AUDIO, live: false, opts: [rg("xf", "Crossfade", 0, 0, 10, 0.1, "s"), rg("gap", "Silence between", 0, 0, 10, 0.1, "s"), ...bitsOpt], run: async ({ files, o, progress }) => {
-    if (files.length < 2) return { error: "Add two or more audio files." };
+    if (files.length < 2) return { error: km("Add two or more audio files.") };
     const bufs: AudioBuffer[] = []; for (let i = 0; i < files.length; i++) { bufs.push(await decodeAudio(files[i])); progress((i + 1) / files.length / 2); }
     const rate = bufs[0].sampleRate, ch = Math.max(...bufs.map((b) => b.numberOfChannels)), gap = +o.gap;
     // A crossfade can't be longer than half the shortest clip, or clips would vanish into each other.
@@ -197,18 +197,18 @@ export const MEDIA_TOOLS: KitTool[] = [
     if (o.mode === "lufs") {
       const { toLoudness } = await import("./lib/loudness");
       const want = LOUDNESS_PRESETS.find((x) => x[0] === o.preset)?.[2] ?? +o.preset;
-      if (!Number.isFinite(want)) return { error: "Write the target like −16." };
+      if (!Number.isFinite(want)) return { error: km("Write the target like −16.") };
       const { before, after, limited } = await toLoudness(b, want, +o.tp);
-      if (!Number.isFinite(before.integrated)) return { error: "This recording is silent (below −70 LUFS), so there's no loudness to set." };
-      const missed = Math.abs(after.integrated - want) > 0.5 ? ` · ${fmt(want, 1)} LUFS can't be reached with peaks under ${fmt(+o.tp, 1)} dBTP without distorting: raise the ceiling or pick a quieter target` : "";
-      return audioOut(b, `${base(files[0].name)}-${fmt(want, 1)}LUFS`, o, `Loudness ${fmt(before.integrated, 1)} → ${fmt(after.integrated, 1)} LUFS · true peak ${fmt(db(before.truePeak), 1)} → ${fmt(db(after.truePeak), 1)} dBTP${limited ? ` · limiter worked on ${fmt(limited * 100, 1)}% of the sound` : ""}${missed}`);
+      if (!Number.isFinite(before.integrated)) return { error: km("This recording is silent (below −70 LUFS), so there's no loudness to set.") };
+      const missed = Math.abs(after.integrated - want) > 0.5 ? km("{want} LUFS can't be reached with peaks under {tp} dBTP without distorting: raise the ceiling or pick a quieter target", { want: fmt(want, 1), tp: fmt(+o.tp, 1) }) : "";
+      return audioOut(b, `${base(files[0].name)}-${fmt(want, 1)}LUFS`, o, [km("Loudness {a} → {b} LUFS", { a: fmt(before.integrated, 1), b: fmt(after.integrated, 1) }), km("true peak {a} → {b} dBTP", { a: fmt(db(before.truePeak), 1), b: fmt(db(after.truePeak), 1) }), limited ? km("limiter worked on {n}% of the sound", { n: fmt(limited * 100, 1) }) : "", missed].filter(Boolean).join(" · "));
     }
     let k = o.mode === "normalize" ? 10 ** (+o.target / 20) / Math.max(1e-6, p0) : 10 ** (+o.db / 20);
     if (o.limit && p0 * k > 0.999) k = 0.999 / p0;
     gain(b, () => k);
-    return audioOut(b, `${base(files[0].name)}-volume`, o, `Peak ${fmt(db(p0), 1)} → ${fmt(db(p0 * k), 1)} dBFS (×${fmt(k, 2)})`);
+    return audioOut(b, `${base(files[0].name)}-volume`, o, km("Peak {a} → {b} dBFS (×{k})", { a: fmt(db(p0), 1), b: fmt(db(p0 * k), 1), k: fmt(k, 2) }));
   } }),
-  me({ slug: "audio-speed-changer", name: "Audio Speed Changer", desc: "Speed up or slow down audio, tape-style (the pitch moves with it), all of it or one part", accept: AUDIO, opts: [rg("s", "Speed", 1.25, 0.25, 4, 0.05, "×"), tx("from", "Only from (m:ss, optional)", ""), tx("to", "Only to (m:ss, optional)", ""), ...bitsOpt], run: async ({ files, o }) => { const b = part(await decodeAudio(files[0]), o.from, o.to); if (typeof b === "string") return { error: b }; const out = await render(b, { playbackRate: +o.s }); return audioOut(out, `${base(files[0].name)}-${o.s}x`, o, `${fmtTime(b.duration)} → ${fmtTime(out.duration)} · pitch ${+o.s >= 1 ? "up" : "down"} ${fmt(Math.abs(12 * Math.log2(+o.s)), 1)} semitones. For the same pitch, use Change Tempo.`); } }),
+  me({ slug: "audio-speed-changer", name: "Audio Speed Changer", desc: "Speed up or slow down audio, tape-style (the pitch moves with it), all of it or one part", accept: AUDIO, opts: [rg("s", "Speed", 1.25, 0.25, 4, 0.05, "×"), tx("from", "Only from (m:ss, optional)", ""), tx("to", "Only to (m:ss, optional)", ""), ...bitsOpt], run: async ({ files, o }) => { const b = part(await decodeAudio(files[0]), o.from, o.to); if (typeof b === "string") return { error: b }; const out = await render(b, { playbackRate: +o.s }); return audioOut(out, `${base(files[0].name)}-${o.s}x`, o, `${fmtTime(b.duration)} → ${fmtTime(out.duration)} · ${+o.s >= 1 ? km("pitch up {n} semitones. For the same pitch, use Change Tempo.", { n: fmt(Math.abs(12 * Math.log2(+o.s)), 1) }) : km("pitch down {n} semitones. For the same pitch, use Change Tempo.", { n: fmt(Math.abs(12 * Math.log2(+o.s)), 1) })}`); } }),
   me({ slug: "reverse-audio", name: "Reverse Audio", desc: "Play a sound or song backwards, all of it or one part, or make a there-and-back loop", accept: AUDIO, opts: [sel("mode", "Make", [["rev", "Backwards"], ["pal", "Forwards, then backwards"], ["revpal", "Backwards, then forwards"]]), tx("from", "Only from (m:ss, optional)", ""), tx("to", "Only to (m:ss, optional)", ""), ...bitsOpt], run: async ({ files, o }) => {
     const p0 = part(await decodeAudio(files[0]), o.from, o.to); if (typeof p0 === "string") return { error: p0 };
     const fwd = slice(p0, 0, p0.duration), back = slice(p0, 0, p0.duration);
@@ -216,7 +216,7 @@ export const MEDIA_TOOLS: KitTool[] = [
     return audioOut(o.mode === "pal" ? join2(fwd, back) : o.mode === "revpal" ? join2(back, fwd) : back, `${base(files[0].name)}-reversed`, o);
   } }),
   me({ slug: "audio-converter", name: "Audio Converter", desc: "Any audio or video to MP3, WAV, M4A (AAC), OGG, Opus, FLAC, AIFF or WebM, in bulk, with bitrate, sample rate, channels and song details", featured: true, keywords: "mp3 converter wav to mp3 m4a to mp3 flac", input: "files", perFile: true, accept: AUDIO, opts: [own(sel("rate", "Sample rate", [["keep", "Keep"], ["48000", "48 kHz"], ["44100", "44.1 kHz"], ["22050", "22.05 kHz"], ["16000", "16 kHz (speech)"], ["8000", "8 kHz (phone)"]]), { kind: "number", min: 3000, max: 768000, unit: "Hz", default: "32000" }), sel("ch", "Channels", [["keep", "Keep"], ["1", "Mono"], ["2", "Stereo"]]), ...bitsOpt], run: async ({ files, o, progress, signal, onFile }) => {
-    if (!files.length) return { error: "Add a sound or video file." };
+    if (!files.length) return { error: km("Add a sound or video file.") };
     // One file that won't open doesn't stop the rest: it's named in the note.
     const done: { name: string; blob: Blob; original: Blob }[] = [], failed: Failure[] = [];
     let stopped = 0;
@@ -230,14 +230,14 @@ export const MEDIA_TOOLS: KitTool[] = [
         if (files.length === 1) return out;
         if (typeof out === "object" && "error" in out) return out;
         if (typeof out === "object" && "audio" in out) { done.push({ name: out.name, blob: out.audio, original: files[i] }); onFile?.(files[i], { state: "done", outputs: 1 }); }
-      } catch (e) { if (files.length === 1) throw e; failed.push({ name: files[i].name, error: why(e, "couldn't be read as sound") }); onFile?.(files[i], { state: "failed", error: failed[failed.length - 1].error }); }
+      } catch (e) { if (files.length === 1) throw e; failed.push({ name: files[i].name, error: why(e, km("couldn't be read as sound")) }); onFile?.(files[i], { state: "failed", error: failed[failed.length - 1].error }); }
       progress((i + 1) / files.length);
     }
-    if (!done.length) return { error: stopped ? "Stopped before any file was done." : `None of the ${files.length} files could be read as sound.`, failed };
-    return { files: done, zip: "converted-audio.zip", failed, note: `${done.length} converted${failed.length ? ` · skipped ${failed.length} that couldn't be read: ${failed.slice(0, 5).map((x) => x.name).join(", ")}` : ""}${stopped ? ` · Stopped: ${stopped} not done` : ""}` };
+    if (!done.length) return { error: stopped ? km("Stopped before any file was done.") : km("None of the {n} files could be read as sound.", { n: files.length }), failed };
+    return { files: done, zip: "converted-audio.zip", failed, note: [km("{n} converted", { n: done.length }), failed.length ? km("skipped {n} that couldn't be read: {names}", { n: failed.length, names: failed.slice(0, 5).map((x) => x.name).join(", ") }) : "", stopped ? km("Stopped: {n} not done", { n: stopped }) : ""].filter(Boolean).join(" · ") };
   } }),
   me({ slug: "extract-audio-from-video", name: "Extract Audio from Video", desc: "Save the soundtrack of an MP4, MOV or WebM as MP3, WAV, M4A, FLAC and more, whole or one part", featured: true, keywords: "video to audio mp4 to mp3 mp4 to wav", accept: VIDEO, opts: [sel("ch", "Channels", [["keep", "Keep"], ["1", "Mono"]]), tx("from", "Only from (m:ss, optional)", ""), tx("to", "Only to (m:ss, optional)", ""), tog("norm", "Normalise the loudness (peak −1 dB)"), ...bitsOpt], run: async ({ files, o }) => {
-    let b: AudioBuffer; try { b = await decodeAudio(files[0]); } catch { return { error: "This video has no sound track I can read (or it's silent)." }; }
+    let b: AudioBuffer; try { b = await decodeAudio(files[0]); } catch { return { error: km("This video has no sound track I can read (or it's silent).") }; }
     const p0 = part(b, o.from, o.to); if (typeof p0 === "string") return { error: p0 };
     const out = o.ch === "1" ? await render(p0, { channels: 1 }) : p0;
     if (o.norm) { const p1 = peak(out); if (p1 > 1e-6) gain(out, () => 0.891 / p1); }
@@ -245,30 +245,31 @@ export const MEDIA_TOOLS: KitTool[] = [
   } }),
   me({ slug: "remove-silence", name: "Remove Silence", desc: "Trim silent starts, ends and long pauses from recordings", keywords: "podcast trim pauses", accept: AUDIO, opts: [rg("th", "Silence below", -45, -80, -10, 1, "dB"), rg("min", "Shorten pauses longer than", 0.6, 0.1, 5, 0.1, "s"), rg("keep", "Leave this much pause", 0.25, 0, 2, 0.05, "s"), tog("edgesOnly", "Only trim start and end")], run: async ({ files, o }) => {
     const b = await decodeAudio(files[0]), kept = keptParts(b, { th: +o.th, min: +o.min, keep: +o.keep, edgesOnly: !!o.edgesOnly });
-    if (!kept.length) return { error: "The whole file is below the silence level." };
+    if (!kept.length) return { error: km("The whole file is below the silence level.") };
     const out = joinParts(b, kept);
-    return audioOut(out, `${base(files[0].name)}-tight`, o, `${fmtTime(b.duration)} → ${fmtTime(out.duration)} (${fmt((1 - out.duration / b.duration) * 100, 0)}% shorter)`);
+    return audioOut(out, `${base(files[0].name)}-tight`, o, km("{a} → {b} ({n}% shorter)", { a: fmtTime(b.duration), b: fmtTime(out.duration), n: fmt((1 - out.duration / b.duration) * 100, 0) }));
   } }),
   me({ slug: "audio-info", name: "Audio Info and Loudness", desc: "Duration, sample rate, channels, loudness in LUFS, true peak, loudness range, clipping and a waveform", keywords: "lufs meter loudness meter true peak lra", accept: AUDIO, run: async ({ files }) => {
     const b = await decodeAudio(files[0]), p = peak(b), r = rms(b), own = await fileRate(files[0]);
     const { measure } = await import("./lib/loudness"), L = await measure(b);
-    const lu = (x: number) => (Number.isFinite(x) ? `${fmt(x, 1)} LUFS` : "Silent");
-    return { parts: [{ stats: [["Duration", fmtTime(b.duration)], ["Sample rate", own ? `${fmt(own, 0)} Hz` : `${fmt(b.sampleRate, 0)} Hz (as decoded)`], ["Channels", b.numberOfChannels === 1 ? "Mono" : b.numberOfChannels === 2 ? "Stereo" : b.numberOfChannels], ["File size", bytes(files[0].size)], ["Average bitrate", `${fmt((files[0].size * 8) / b.duration / 1000, 0)} kbps`],
-      ["Integrated loudness", lu(L.integrated)], ["Loudness range (LRA)", `${fmt(L.range, 1)} LU`], ["Short-term max", lu(L.shortMax)], ["Momentary max", lu(L.momentaryMax)], ["True peak", `${fmt(db(L.truePeak), 1)} dBTP${L.truePeak > 10 ** (-1 / 20) ? " (over −1: streaming services may turn it down or it may distort)" : ""}`],
-      ["Sample peak", `${fmt(db(p), 1)} dBFS${p >= 0.999 ? " (clipping)" : ""}`], ["Clipped samples", L.clipped ? fmt(L.clipped, 0) : "None"], ["RMS level", `${fmt(db(r), 1)} dBFS`], ["Crest factor", `${fmt(db(p) - db(r), 1)} dB`], ["Peak to loudness (PLR)", Number.isFinite(L.integrated) ? `${fmt(db(L.truePeak) - L.integrated, 1)} LU` : "—"],
-      ["Spotify / YouTube (−14)", Number.isFinite(L.integrated) ? (L.integrated > -14 ? `Turned down ${fmt(L.integrated + 14, 1)} dB` : `${fmt(-14 - L.integrated, 1)} dB quieter than their target`) : "—"]] }, { svg: waveformSvg(b, 1200, 180), name: "waveform.svg" }] };
+    const lu = (x: number) => (Number.isFinite(x) ? `${fmt(x, 1)} LUFS` : km("Silent"));
+    const tp = fmt(db(L.truePeak), 1), sp = fmt(db(p), 1);
+    return { parts: [{ stats: [[km("Duration"), fmtTime(b.duration)], [km("Sample rate"), own ? `${fmt(own, 0)} Hz` : km("{n} Hz (as decoded)", { n: fmt(b.sampleRate, 0) })], [km("Channels"), b.numberOfChannels === 1 ? km("Mono") : b.numberOfChannels === 2 ? km("Stereo") : b.numberOfChannels], [km("File size"), bytes(files[0].size)], [km("Average bitrate"), `${fmt((files[0].size * 8) / b.duration / 1000, 0)} kbps`],
+      [km("Integrated loudness"), lu(L.integrated)], [km("Loudness range (LRA)"), `${fmt(L.range, 1)} LU`], [km("Short-term max"), lu(L.shortMax)], [km("Momentary max"), lu(L.momentaryMax)], [km("True peak"), L.truePeak > 10 ** (-1 / 20) ? km("{n} dBTP (over −1: streaming services may turn it down or it may distort)", { n: tp }) : `${tp} dBTP`],
+      [km("Sample peak"), p >= 0.999 ? km("{n} dBFS (clipping)", { n: sp }) : `${sp} dBFS`], [km("Clipped samples"), L.clipped ? fmt(L.clipped, 0) : km("None")], [km("RMS level"), `${fmt(db(r), 1)} dBFS`], [km("Crest factor"), `${fmt(db(p) - db(r), 1)} dB`], [km("Peak to loudness (PLR)"), Number.isFinite(L.integrated) ? `${fmt(db(L.truePeak) - L.integrated, 1)} LU` : "—"],
+      [km("Spotify / YouTube (−14)"), Number.isFinite(L.integrated) ? (L.integrated > -14 ? km("Turned down {n} dB", { n: fmt(L.integrated + 14, 1) }) : km("{n} dB quieter than their target", { n: fmt(-14 - L.integrated, 1) })) : "—"]] }, { svg: waveformSvg(b, 1200, 180), name: "waveform.svg" }] };
   } }),
   me({ slug: "waveform-generator", name: "Waveform Image Generator", desc: "A clean waveform image of any audio, for podcasts and posts", accept: AUDIO, opts: [sel("style", "Style", [["bars", "Rounded bars"], ["wave", "Solid wave"]]), nm("bars", "Bars", 90, 10, 400), nm("w", "Width", 1200, 200, 4000, 1, "px"), nm("h", "Height", 300, 40, 2000, 1, "px"), { key: "c", label: "Colour", type: "color", default: "#7c3aed" }, { key: "bg", label: "Background", type: "color", default: "#ffffff" }, tog("trans", "Transparent background")], run: async ({ files, o }) => { const b = await decodeAudio(files[0]); return { svg: waveformSvg(b, +o.w, +o.h, String(o.c), o.trans ? "none" : String(o.bg), o.style === "bars" ? +o.bars : 0), name: `${base(files[0].name)}-waveform.svg` }; } }),
   me({ slug: "ringtone-maker", name: "Ringtone Maker", desc: "Cut a ringtone or alert sound with fades and even loudness, ready for any phone", accept: AUDIO, opts: [tx("from", "Start (m:ss)", "0:00"), wide(rg("len", "Length", 30, 1, 40, 1, "s"), 1, 120), rg("fin", "Fade in", 1, 0, 10, 0.5, "s"), rg("fout", "Fade out", 2, 0, 10, 0.5, "s"), tog("norm", "Make it loud and even (normalise to −1 dB)", true), sel("ch", "Channels", [["keep", "Keep"], ["1", "Mono (smaller file)"]]), ...bitsOpt], run: async ({ files, o }) => {
     const src = await decodeAudio(files[0]), a = parseTime(String(o.from));
-    if (!Number.isFinite(a)) return { error: "Write the start like 0:30." };
-    if (!(a < src.duration)) return { error: `The start is past the end of the recording (it lasts ${fmtTime(src.duration)}).` };
+    if (!Number.isFinite(a)) return { error: km("Write the start like 0:30.") };
+    if (!(a < src.duration)) return { error: km("The start is past the end of the recording (it lasts {len}).", { len: fmtTime(src.duration) }) };
     let cut = slice(src, a, a + +o.len); if (o.ch === "1") cut = await render(cut, { channels: 1 });
     const fi = Math.min(+o.fin, cut.duration / 2), fo = Math.min(+o.fout, cut.duration / 2);
     gain(cut, (t) => Math.min(1, fi ? t / fi : 1, fo ? (cut.duration - t) / fo : 1));
     if (o.norm) { const p1 = peak(cut); if (p1 > 1e-6) gain(cut, () => 0.891 / p1); }
     // An iPhone ringtone is an AAC file named .m4r.
-    const r = await audioOut(cut, `${base(files[0].name)}-ringtone`, o, `${fmtTime(cut.duration)}. ${o.afmt === "m4a" ? "iPhone: drag the .m4r onto your iPhone in Finder (or iTunes), then Settings → Sounds → Ringtone." : "For iPhone, save as AAC (M4A): it's named .m4r, ready to add in Finder."} Android: Settings → Sound → Ringtone → add.`);
+    const r = await audioOut(cut, `${base(files[0].name)}-ringtone`, o, o.afmt === "m4a" ? km("{len}. iPhone: drag the .m4r onto your iPhone in Finder (or iTunes), then Settings → Sounds → Ringtone. Android: Settings → Sound → Ringtone → add.", { len: fmtTime(cut.duration) }) : km("{len}. For iPhone, save as AAC (M4A): it's named .m4r, ready to add in Finder. Android: Settings → Sound → Ringtone → add.", { len: fmtTime(cut.duration) }));
     return typeof r === "object" && "audio" in r && o.afmt === "m4a" ? { ...r, name: r.name.replace(/\.m4a$/, ".m4r") } : r;
   } }),
   // ---- Generate
@@ -279,16 +280,16 @@ export const MEDIA_TOOLS: KitTool[] = [
     return audioOut(edges(synth(+o.dur, 44100, 2, () => { const w = Math.random() * 2 - 1; if (k === "white") return w * g * 0.6; if (k === "brown") { last = (last + 0.02 * w) / 1.02; return last * 3.5 * g; } b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898; const p = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362; b6 = w * 0.115926; return p * 0.11 * g; }), 0.5), `${k}-noise`, o);
   } }),
   me({ slug: "frequency-sweep", name: "Frequency Sweep Generator", desc: "A tone that glides between two frequencies, for testing speakers and hearing", input: "none", opts: [nm("a", "From", 20, 1, 22000, 1, "Hz"), nm("b", "To", 20000, 1, 22000, 1, "Hz"), rg("dur", "Length", 10, 1, 120, 1, "s"), sel("curve", "Sweep", [["log", "Logarithmic"], ["lin", "Linear"]]), rg("vol", "Volume", 0.4, 0, 1, 0.01)], run: ({ o }) => { const a = +o.a, bb = +o.b, T = +o.dur, log = o.curve === "log" && bb !== a; /* equal ends: a steady tone (the log formula divides by ln 1 = 0) */ return audioOut(edges(synth(T, 48000, 1, (t) => { const ph = log ? (a * T / Math.log(bb / a)) * ((bb / a) ** (t / T) - 1) : a * t + ((bb - a) * t * t) / (2 * T); return Math.sin(2 * Math.PI * ph) * +o.vol; })), `sweep-${a}-${bb}`, o); } }),
-  me({ slug: "binaural-beats", name: "Binaural Beats Generator", desc: "Two slightly different tones, one per ear (use headphones)", input: "none", opts: [nm("carrier", "Base tone", 200, 40, 1000, 1, "Hz"), sel("beat", "Beat", [["2", "2 Hz (delta)"], ["6", "6 Hz (theta)"], ["10", "10 Hz (alpha)"], ["18", "18 Hz (beta)"], ["40", "40 Hz (gamma)"]], "10"), rg("dur", "Length", 60, 5, 1800, 5, "s"), rg("vol", "Volume", 0.3, 0, 1, 0.01)], run: ({ o }) => { const c0 = +o.carrier, bt = +o.beat; return audioOut(edges(synth(+o.dur, 44100, 2, (t, ch) => Math.sin(2 * Math.PI * (ch ? c0 + bt : c0) * t) * +o.vol), 2), `binaural-${c0}-${bt}hz`, o, "Claims about binaural beats' effects are mixed; enjoy it as sound."); } }),
+  me({ slug: "binaural-beats", name: "Binaural Beats Generator", desc: "Two slightly different tones, one per ear (use headphones)", input: "none", opts: [nm("carrier", "Base tone", 200, 40, 1000, 1, "Hz"), sel("beat", "Beat", [["2", "2 Hz (delta)"], ["6", "6 Hz (theta)"], ["10", "10 Hz (alpha)"], ["18", "18 Hz (beta)"], ["40", "40 Hz (gamma)"]], "10"), rg("dur", "Length", 60, 5, 1800, 5, "s"), rg("vol", "Volume", 0.3, 0, 1, 0.01)], run: ({ o }) => { const c0 = +o.carrier, bt = +o.beat; return audioOut(edges(synth(+o.dur, 44100, 2, (t, ch) => Math.sin(2 * Math.PI * (ch ? c0 + bt : c0) * t) * +o.vol), 2), `binaural-${c0}-${bt}hz`, o, km("Claims about binaural beats' effects are mixed; enjoy it as sound.")); } }),
   me({ slug: "dtmf-generator", name: "DTMF Tone Generator", desc: "Telephone keypad tones for any number", input: "none", opts: [tx("num", "Digits", "1800 123 4567"), rg("tone", "Tone length", 0.15, 0.05, 1, 0.01, "s"), rg("gap", "Gap", 0.08, 0.02, 1, 0.01, "s")], run: ({ o }) => {
     const keys = [...String(o.num).toUpperCase()].filter((k) => DTMF[k] || k === ","), T = +o.tone, G = +o.gap, total = keys.reduce((a, k) => a + (k === "," ? 0.5 : T + G), 0);
-    if (!keys.length) return { error: "Enter digits 0–9, *, #, A–D (comma = pause)." };
+    if (!keys.length) return { error: km("Enter digits 0–9, *, #, A–D (comma = pause).") };
     const b = makeBuffer(1, total * 8000, 8000), d = b.getChannelData(0); let at = 0;
     for (const k of keys) { if (k === ",") { at += 0.5; continue; } const [lo, hi] = DTMF[k], s = Math.round(at * 8000); for (let i = 0; i < T * 8000; i++) { const t = i / 8000; d[s + i] = (Math.sin(2 * Math.PI * lo * t) + Math.sin(2 * Math.PI * hi * t)) * 0.35 * Math.min(1, t / 0.005, (T - t) / 0.005); } at += T + G; }
     return audioOut(b, "dtmf", o);
   } }),
   me({ slug: "text-to-speech", name: "Text to Speech", desc: "Read text aloud in any language your device speaks, translated into the voice's language first: pick the voice, speed, pitch and volume, follow along word by word", keywords: "tts read aloud voice speak narrator translate", custom: "tts", featured: true, input: "text", live: false, sample: "Hello! Everything on this page runs on your device. Your text is never uploaded.", opts: [wide(rg("rate", "Speed", 1, 0.5, 2, 0.05, "×"), 0.1, 10), rg("pitch", "Pitch", 1, 0, 2, 0.05), tx("lang", "Language (e.g. en-IN, hi-IN; empty = auto)", "")], run: async ({ text, o }) => {
-    if (!("speechSynthesis" in globalThis)) return { error: "This browser has no speech voices." };
+    if (!("speechSynthesis" in globalThis)) return { error: km("This browser has no speech voices.") };
     speechSynthesis.cancel();
     // The voice speaks its own language: text written in another one is translated first, on this device.
     let say = text, note = "";
@@ -297,8 +298,8 @@ export const MEDIA_TOOLS: KitTool[] = [
       const { detectLanguage, translateText } = await import("@/lib/ai/translate-text");
       const from = await detectLanguage(text, true);
       if (from && from.toLowerCase().split("-")[0] !== want0.toLowerCase().split("-")[0]) {
-        try { say = (await translateText(text, from, want0, { server: false })).text; note = `Translated from ${from} to ${want0} on this device`; }
-        catch { return { error: `This browser can't translate ${from} into ${want0} on the device (Chrome 138 or later on a computer can). Open Text to Speech for more choices, or leave Language empty to read the text as written.` }; }
+        try { say = (await translateText(text, from, want0, { server: false })).text; note = km("Translated from {from} to {to} on this device", { from, to: want0 }); }
+        catch { return { error: km("This browser can't translate {from} into {to} on the device (Chrome 138 or later on a computer can). Open Text to Speech for more choices, or leave Language empty to read the text as written.", { from, to: want0 }) }; }
       }
     }
     const u = new SpeechSynthesisUtterance(say); u.rate = +o.rate; u.pitch = +o.pitch;
@@ -310,13 +311,13 @@ export const MEDIA_TOOLS: KitTool[] = [
     if (want) u.lang = want; // also lets the browser pick a voice for it when none is listed
     if (v) u.voice = v;
     speechSynthesis.speak(u);
-    return { parts: [{ stats: [["Voice", v?.name ?? "Default"], ["Voices on this device", voices.length], ...(note ? [["Translation", note] as [string, string]] : []), ["Saving", "Browsers can't save speech to a file; use Voice Recorder or Read PDF Aloud."]] }, ...(note ? [say] : [])] };
+    return { parts: [{ stats: [[km("Voice"), v?.name ?? km("Default")], [km("Voices on this device"), voices.length], ...(note ? [[km("Translation"), note] as [string, string]] : []), [km("Saving"), km("Browsers can't save speech to a file; use Voice Recorder or Read PDF Aloud.")]] }, ...(note ? [say] : [])] };
   } }),
   // ---- Video
   me({ slug: "video-to-gif", name: "Video to GIF", desc: "Turn a clip into a GIF: pick the part, size and frame rate", featured: true, accept: VIDEO, live: false, opts: [tx("from", "Start (m:ss)", "0:00"), rg("len", "Length", 3, 0.5, 20, 0.5, "s"), nm("w", "Width", 480, 64, 1280, 1, "px"), own(sel("fps", "Frame rate", [["10", "10 fps"], ["15", "15 fps"], ["20", "20 fps"], ["8", "8 fps (smaller)"]]), { kind: "number", min: 1, max: 60, unit: "fps", default: "12" }), tog("dither", "Dither", true), rg("speed", "Speed", 1, 0.25, 4, 0.25, "×")], run: async ({ files, o, progress }) => {
     const { v: v0, url } = await videoEl(files[0]); const dur = v0.duration; URL.revokeObjectURL(url);
     const a = parseTime(String(o.from)), fps = +o.fps;
-    if (a >= dur) return { error: `The video is only ${fmtTime(dur)} long.` };
+    if (a >= dur) return { error: km("The video is only {len} long.", { len: fmtTime(dur) }) };
     // Browsers play GIF delays under 20 ms at 100 ms, so at high speed keep every k-th frame instead.
     const d0 = 1000 / fps / +o.speed, k = Math.max(1, Math.ceil(20 / d0 - 1e-9)), d = d0 * k;
     // Stop at the end of the video rather than repeating its last frame.
@@ -326,26 +327,26 @@ export const MEDIA_TOOLS: KitTool[] = [
     // GIF delays are whole centiseconds: round the running total, so 15 fps doesn't drift to 70 ms a frame.
     const blob = encodeGif(out.map((x, i) => ({ data: x.data, w, h, delay: (Math.round(((i + 1) * d) / 10) - Math.round((i * d) / 10)) * 10 })), { dither: !!o.dither });
     progress(1);
-    return { image: blob, name: `${base(files[0].name)}.gif`, note: `${n} frames · ${w}×${h} · ${bytes(blob.size)}` };
+    return { image: blob, name: `${base(files[0].name)}.gif`, note: [km("{n|one:# frame|other:# frames}", { n }), `${w}×${h}`, bytes(blob.size)].join(" · ") };
   } }),
   me({ slug: "video-frame-extractor", name: "Video to Images", desc: "Save frames from a video as JPG, PNG, WebP, AVIF and more: scrub and grab, every N seconds or frames, keyframes, scene changes or chosen times, then pick which to keep", keywords: "video screenshots frames extract stills", accept: VIDEO, custom: "vframes" }),
   me({ slug: "video-thumbnail", name: "Video Thumbnail Grabber", desc: "A full-size still from any moment of a video, as JPG, PNG or WebP", accept: VIDEO, opts: [tx("at", "Time (m:ss, or 50% for the middle)", "0:01"), own(sel("w", "Width", [["0", "Full size"], ["1920", "1920 px"], ["1280", "1280 px (YouTube thumbnail)"], ["640", "640 px"]]), { kind: "number", min: 16, max: 7680, unit: "px", default: "1080" }), sel("fmt", "Format", [["jpeg", "JPG"], ["png", "PNG (lossless)"], ["webp", "WebP"]]), { ...rg("q", "Quality", 92, 40, 100, 1, "%"), when: { key: "fmt", is: ["jpeg", "webp"] } }], run: async ({ files, o, progress }) => {
     const { v, url } = await videoEl(files[0]); const vw = v.videoWidth, dur = v.duration; URL.revokeObjectURL(url);
     const at = /%$/.test(String(o.at).trim()) ? (parseFloat(String(o.at)) / 100) * dur : parseTime(String(o.at));
-    if (!Number.isFinite(at) || at < 0) return { error: "Write the time like 1:05, 65 or 50%." };
-    if (Number.isFinite(dur) && at > dur) return { error: `The video is only ${fmtTime(dur)} long.` };
+    if (!Number.isFinite(at) || at < 0) return { error: km("Write the time like 1:05, 65 or 50%.") };
+    if (Number.isFinite(dur) && at > dur) return { error: km("The video is only {len} long.", { len: fmtTime(dur) }) };
     const w = +o.w && +o.w < vw ? +o.w : vw;
     const { out, w: ow, h } = await frames(files[0], [Math.min(at, Math.max(0, dur - 0.05))], w, progress); const c = new OffscreenCanvas(ow, h); c.getContext("2d")!.putImageData(out[0], 0, 0);
     const ext = o.fmt === "jpeg" ? "jpg" : String(o.fmt);
-    return { image: await c.convertToBlob({ type: `image/${o.fmt}`, quality: +o.q / 100 }), name: `${base(files[0].name)}-${fmtTime(at).replace(/:/g, "-")}.${ext}`, note: `${ow} × ${h} at ${fmtTime(at)}` };
+    return { image: await c.convertToBlob({ type: `image/${o.fmt}`, quality: +o.q / 100 }), name: `${base(files[0].name)}-${fmtTime(at).replace(/:/g, "-")}.${ext}`, note: km("{w} × {h} at {time}", { w: ow, h, time: fmtTime(at) }) };
   } }),
   me({ slug: "video-info", name: "Video Info", desc: "Duration, resolution, aspect ratio, frame size and bitrate of a video", accept: VIDEO, run: async ({ files }) => {
     const { v, url } = await videoEl(files[0]); URL.revokeObjectURL(url);
     const g = (a: number, b: number): number => (b ? g(b, a % b) : a), k = g(v.videoWidth, v.videoHeight) || 1;
     const hasAudio = (v as HTMLVideoElement & { mozHasAudio?: boolean; audioTracks?: { length: number } }).audioTracks?.length;
-    return { stats: [["Duration", fmtTime(v.duration)], ["Resolution", `${v.videoWidth} × ${v.videoHeight}`], ["Aspect", `${v.videoWidth / k}:${v.videoHeight / k}`], ["Quality class", v.videoHeight >= 2160 ? "4K" : v.videoHeight >= 1440 ? "1440p" : v.videoHeight >= 1080 ? "1080p" : v.videoHeight >= 720 ? "720p" : `${v.videoHeight}p`], ["File size", bytes(files[0].size)], ["Average bitrate", `${fmt((files[0].size * 8) / v.duration / 1e6, 2)} Mbps`], ["Audio", hasAudio === undefined ? "—" : hasAudio ? "Yes" : "No"], ["Type", files[0].type || "—"]] };
+    return { stats: [[km("Duration"), fmtTime(v.duration)], [km("Resolution"), `${v.videoWidth} × ${v.videoHeight}`], [km("Aspect"), `${v.videoWidth / k}:${v.videoHeight / k}`], [km("Quality class"), v.videoHeight >= 2160 ? "4K" : v.videoHeight >= 1440 ? "1440p" : v.videoHeight >= 1080 ? "1080p" : v.videoHeight >= 720 ? "720p" : `${v.videoHeight}p`], [km("File size"), bytes(files[0].size)], [km("Average bitrate"), `${fmt((files[0].size * 8) / v.duration / 1e6, 2)} Mbps`], [km("Audio"), hasAudio === undefined ? "—" : hasAudio ? km("Yes") : km("No")], [km("Type"), files[0].type || "—"]] };
   } }),
-  me({ slug: "video-trimmer", name: "Video Trimmer", desc: "Cut a clip from a video (records in real time; keep the tab open)", featured: true, keywords: "video cutter clip", accept: VIDEO, live: false, opts: [tx("from", "Start (m:ss)", "0:00"), tx("to", "End (m:ss)", "0:10"), own(sel("q", "Quality", [["4000000", "High"], ["2500000", "Medium"], ["1000000", "Small"]], "2500000"), { kind: "number", min: 50000, max: 100000000, unit: "bps", default: "6000000" }), sel("fmt", "Format", [["webm", "WebM"], ["mp4", "MP4 (where supported)"]])], run: async ({ files, o, progress }) => { if (!(parseTime(String(o.to)) > parseTime(String(o.from)))) return { error: "The end must come after the start." }; const b = await reencode(files[0], { start: parseTime(String(o.from)), end: parseTime(String(o.to)), bitrate: +o.q, format: o.fmt as "mp4" }, progress); return { video: b, name: `${base(files[0].name)}-clip.${b.type.includes("mp4") ? "mp4" : "webm"}`, note: bytes(b.size) }; } }),
+  me({ slug: "video-trimmer", name: "Video Trimmer", desc: "Cut a clip from a video (records in real time; keep the tab open)", featured: true, keywords: "video cutter clip", accept: VIDEO, live: false, opts: [tx("from", "Start (m:ss)", "0:00"), tx("to", "End (m:ss)", "0:10"), own(sel("q", "Quality", [["4000000", "High"], ["2500000", "Medium"], ["1000000", "Small"]], "2500000"), { kind: "number", min: 50000, max: 100000000, unit: "bps", default: "6000000" }), sel("fmt", "Format", [["webm", "WebM"], ["mp4", "MP4 (where supported)"]])], run: async ({ files, o, progress }) => { if (!(parseTime(String(o.to)) > parseTime(String(o.from)))) return { error: km("The end must come after the start.") }; const b = await reencode(files[0], { start: parseTime(String(o.from)), end: parseTime(String(o.to)), bitrate: +o.q, format: o.fmt as "mp4" }, progress); return { video: b, name: `${base(files[0].name)}-clip.${b.type.includes("mp4") ? "mp4" : "webm"}`, note: bytes(b.size) }; } }),
   me({ slug: "video-compressor", name: "Video Compressor", desc: "Smaller videos: lower resolution and bitrate (real-time; keep the tab open)", accept: VIDEO, live: false, opts: [own(sel("w", "Width", [["0", "Keep"], ["1920", "1080p"], ["1280", "720p"], ["854", "480p"], ["640", "360p"]], "1280"), { kind: "number", min: 16, max: 7680, unit: "px", default: "1080" }), own(sel("q", "Bitrate", [["2500000", "2.5 Mbps"], ["1500000", "1.5 Mbps"], ["800000", "0.8 Mbps"], ["400000", "0.4 Mbps"]], "1500000"), { kind: "number", min: 50000, max: 100000000, unit: "bps", default: "3000000" }), sel("fmt", "Format", [["webm", "WebM"], ["mp4", "MP4 (where supported)"]])], run: async ({ files, o, progress }) => { const b = await reencode(files[0], { width: +o.w || undefined, bitrate: +o.q, format: o.fmt as "mp4" }, progress); return { video: b, name: `${base(files[0].name)}-small.${b.type.includes("mp4") ? "mp4" : "webm"}`, note: `${bytes(files[0].size)} → ${bytes(b.size)}` }; } }),
   me({ slug: "mute-video", name: "Mute Video", desc: "Remove the sound from a video", accept: VIDEO, live: false, opts: vidOut, run: async ({ files, o, progress }) => { const b = await reencode(files[0], { mute: true, bitrate: +o.q || 4_000_000, format: o.fmt as "mp4" }, progress); return { video: b, name: `${base(files[0].name)}-muted.${extOf(b)}`, note: bytes(b.size) }; } }),
   me({ slug: "rotate-video", name: "Rotate Video", desc: "Turn sideways phone videos the right way up", accept: VIDEO, live: false, opts: [sel("r", "Rotate", [["90", "90° right"], ["270", "90° left"], ["180", "180°"]]), ...vidOut], run: async ({ files, o, progress }) => { const b = await reencode(files[0], { rotate: +o.r as 90, bitrate: +o.q || 4_000_000, format: o.fmt as "mp4" }, progress); return { video: b, name: `${base(files[0].name)}-rotated.${extOf(b)}` }; } }),
@@ -360,15 +361,15 @@ export const MEDIA_TOOLS: KitTool[] = [
     return { video: b, name: `${base(files[0].name)}-text.${extOf(b)}` };
   } }),
   me({ slug: "video-recorder-check", name: "Can This Browser Record Video?", desc: "Which video and audio formats your browser can record and play", input: "none", run: () => {
-    const rec = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm;codecs=av1,opus", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].map((m) => [m, typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m) ? "Yes" : "No"]);
-    const v = document.createElement("video"), play = ["video/mp4; codecs=avc1.42E01E", "video/mp4; codecs=hvc1", "video/webm; codecs=vp9", "video/webm; codecs=av01.0.05M.08", "video/quicktime"].map((m) => [m, v.canPlayType(m) || "no"]);
-    return { parts: [{ stats: [["Best recording format", recorderMime("mp4") || "None"]] }, { table: { head: ["Record", "Supported"], rows: rec } }, { table: { head: ["Play", "Supported"], rows: play } }] };
+    const rec = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm;codecs=av1,opus", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].map((m) => [m, typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m) ? km("Yes") : km("No")]);
+    const v = document.createElement("video"), play = ["video/mp4; codecs=avc1.42E01E", "video/mp4; codecs=hvc1", "video/webm; codecs=vp9", "video/webm; codecs=av01.0.05M.08", "video/quicktime"].map((m) => [m, v.canPlayType(m) || km("no")]);
+    return { parts: [{ stats: [[km("Best recording format"), recorderMime("mp4") || km("None")]] }, { table: { head: [km("Record"), km("Supported")], rows: rec } }, { table: { head: [km("Play"), km("Supported")], rows: play } }] };
   } }),
   // ---- More audio
   me({ slug: "audio-tempo-changer", name: "Change Tempo (Keep Pitch)", desc: "Speed up or slow down music or speech without the chipmunk effect", featured: true, keywords: "time stretch slow down practice speed pitch", accept: AUDIO, live: false, opts: [rg("t", "Tempo", 100, 50, 200, 1, "%"), ...bitsOpt], run: async ({ files, o, progress }) => {
     const src = await decodeAudio(files[0]); progress(0.2); await new Promise((r) => setTimeout(r, 0));
     const t = +o.t / 100, out = t === 1 ? src : stretch(src, t);
-    return audioOut(out, `${base(files[0].name)}-${o.t}pct`, o, `${fmtTime(src.duration)} → ${fmtTime(out.duration)}, pitch unchanged`);
+    return audioOut(out, `${base(files[0].name)}-${o.t}pct`, o, km("{a} → {b}, pitch unchanged", { a: fmtTime(src.duration), b: fmtTime(out.duration) }));
   } }),
   me({ slug: "audio-pitch-changer", name: "Change Pitch (Keep Speed)", desc: "Raise or lower the key of a song or voice by semitones", keywords: "pitch shifter transpose key change", accept: AUDIO, live: false, opts: [rg("st", "Semitones", 2, -12, 12, 1), rg("cents", "Fine tune", 0, -100, 100, 1, "cents"), ...bitsOpt], run: async ({ files, o, progress }) => {
     const src = await decodeAudio(files[0]), p = 2 ** ((+o.st + +o.cents / 100) / 12);
@@ -376,7 +377,11 @@ export const MEDIA_TOOLS: KitTool[] = [
     progress(0.2); await new Promise((r) => setTimeout(r, 0));
     const long = stretch(src, 1 / p); progress(0.7);
     const out = await render(long, { playbackRate: p, length: src.length });
-    return audioOut(out, `${base(files[0].name)}-${+o.st > 0 ? "+" : ""}${o.st}st`, o, `Shifted ${+o.st > 0 ? "up" : "down"} ${Math.abs(+o.st)} semitone${Math.abs(+o.st) === 1 ? "" : "s"}${+o.cents ? ` ${o.cents} cents` : ""}, same length`);
+    const n = Math.abs(+o.st), c = String(o.cents);
+    const said = +o.st > 0
+      ? (+o.cents ? km("Shifted up {n|one:# semitone|other:# semitones} {c} cents, same length", { n, c }) : km("Shifted up {n|one:# semitone|other:# semitones}, same length", { n }))
+      : (+o.cents ? km("Shifted down {n|one:# semitone|other:# semitones} {c} cents, same length", { n, c }) : km("Shifted down {n|one:# semitone|other:# semitones}, same length", { n }));
+    return audioOut(out, `${base(files[0].name)}-${+o.st > 0 ? "+" : ""}${o.st}st`, o, said);
   } }),
   me({ slug: "audio-fade", name: "Fade In and Fade Out", desc: "Smooth fade-in and fade-out on any audio, with curve shapes", keywords: "fade in fade out audio", accept: AUDIO, opts: [rg("fin", "Fade in", 2, 0, 30, 0.1, "s"), rg("fout", "Fade out", 3, 0, 30, 0.1, "s"), sel("curve", "Curve", [["lin", "Linear"], ["exp", "Exponential (natural)"], ["s", "S-curve"], ["log", "Logarithmic (fast start)"]], "exp"), ...bitsOpt], run: async ({ files, o }) => {
     const b = await decodeAudio(files[0]), fi = +o.fin, fo = +o.fout;
@@ -389,7 +394,7 @@ export const MEDIA_TOOLS: KitTool[] = [
     const mk = (chs: Float32Array[]) => { const b = makeBuffer(chs.length, n, rate); chs.forEach((c, i) => b.copyToChannel(c as Float32Array<ArrayBuffer>, i)); return b; };
     const map = (f: (l: number, r: number) => number) => { const y = new Float32Array(n); for (let i = 0; i < n; i++) y[i] = f(L[i], R[i]); return y; };
     const out = o.op === "mono" ? mk([map((l, r) => (l + r) / 2)]) : o.op === "left" ? mk([L.slice()]) : o.op === "right" ? mk([R.slice()]) : o.op === "swap" ? mk([R.slice(), L.slice()]) : o.op === "dual" ? mk([map((l, r) => (l + r) / 2), map((l, r) => (l + r) / 2)]) : o.op === "phase" ? mk([L.slice(), map((_, r) => -r)]) : mk([map((l, r) => l - r), map((l, r) => r - l)]);
-    return audioOut(out, `${base(files[0].name)}-${o.op}`, o, src.numberOfChannels === 1 && o.op !== "dual" && o.op !== "mono" ? "The file was already mono, so both sides are the same." : undefined);
+    return audioOut(out, `${base(files[0].name)}-${o.op}`, o, src.numberOfChannels === 1 && o.op !== "dual" && o.op !== "mono" ? km("The file was already mono, so both sides are the same.") : undefined);
   } }),
   me({ slug: "audio-spectrogram", name: "Audio Spectrogram", desc: "See the frequencies in a sound over time, as a picture", keywords: "spectrum frequency analyzer fft", accept: AUDIO, opts: [sel("scale", "Frequency scale", [["log", "Logarithmic (music, speech)"], ["lin", "Linear"]]), sel("size", "Detail", [["1024", "Fast"], ["2048", "Balanced"], ["4096", "Fine frequency"]], "2048"), rg("range", "Dynamic range", 90, 40, 120, 5, "dB"), nm("w", "Width", 1600, 400, 4000, 100, "px"), nm("h", "Height", 600, 200, 1600, 50, "px")], run: async ({ files, o, progress }) => {
     const src = await decodeAudio(files[0]), N = +o.size, W = +o.w, H = +o.h, rate = src.sampleRate, nyq = rate / 2, chs = Array.from({ length: src.numberOfChannels }, (_, c) => src.getChannelData(c));
@@ -410,7 +415,7 @@ export const MEDIA_TOOLS: KitTool[] = [
     for (const f of ticks) { if (f > nyq) continue; const t = o.scale === "log" ? Math.log(Math.max(f, fmin) / fmin) / Math.log(nyq / fmin) : f / nyq, y = (1 - t) * (H - 1); g.fillText(f >= 1000 ? `${f / 1000}k` : String(f), ax - 6, Math.min(H - 6, Math.max(6, y))); }
     g.textAlign = "center"; g.textBaseline = "top";
     for (let i = 0; i <= 8; i++) g.fillText(fmtTime((src.duration * i) / 8), ax + (W * i) / 8 - (i === 8 ? 16 : i === 0 ? -14 : 0), H + 8);
-    return { image: await c.convertToBlob({ type: "image/png" }), name: `${base(files[0].name)}-spectrogram.png`, note: `${fmtTime(src.duration)} · ${rate / 1000} kHz · up to ${Math.round(nyq / 1000)} kHz shown` };
+    return { image: await c.convertToBlob({ type: "image/png" }), name: `${base(files[0].name)}-spectrogram.png`, note: [fmtTime(src.duration), `${rate / 1000} kHz`, km("up to {n} kHz shown", { n: Math.round(nyq / 1000) })].join(" · ") };
   } }),
   // ---- More video
   me({ slug: "video-crop", name: "Crop Video", desc: "Crop a video to 9:16 for Reels and Shorts, 1:1, 4:5 or a custom area", featured: true, keywords: "crop video vertical reels shorts tiktok square", accept: VIDEO, live: false, opts: [own(sel("ar", "Shape", [["9:16", "9:16 vertical (Reels, Shorts, TikTok)"], ["1:1", "1:1 square"], ["4:5", "4:5 portrait (Instagram)"], ["16:9", "16:9 landscape"], ["custom", "Custom area (percent)"]]), { kind: "text", placeholder: "W:H, like 3:2", default: "3:2" }), { ...sel("pos", "Keep", [["center", "Centre"], ["start", "Left / top"], ["end", "Right / bottom"]]), when: { key: "ar", is: ["9:16", "1:1", "4:5", "16:9"] } }, { ...rg("x", "Left", 0, 0, 95, 1, "%"), when: { key: "ar", is: ["custom"] } }, { ...rg("y", "Top", 0, 0, 95, 1, "%"), when: { key: "ar", is: ["custom"] } }, { ...rg("cw", "Width", 100, 5, 100, 1, "%"), when: { key: "ar", is: ["custom"] } }, { ...rg("ch", "Height", 100, 5, 100, 1, "%"), when: { key: "ar", is: ["custom"] } }, sel("fmt", "Format", [["webm", "WebM"], ["mp4", "MP4 (where supported)"]])], run: async ({ files, o, progress }) => {
@@ -425,7 +430,7 @@ export const MEDIA_TOOLS: KitTool[] = [
   me({ slug: "video-converter", name: "Video Converter", desc: "Convert MOV, MKV, MP4 or WebM to WebM or MP4 in the browser (real-time)", keywords: "mov to mp4 mkv to mp4 webm convert", accept: VIDEO, live: false, opts: [sel("fmt", "Convert to", [["mp4", "MP4 (where supported)"], ["webm", "WebM"]]), own(sel("w", "Resolution", [["0", "Keep"], ["1920", "1080p"], ["1280", "720p"], ["854", "480p"]]), { kind: "number", min: 16, max: 7680, unit: "px", default: "1080" }), own(sel("q", "Quality", [["8000000", "High (8 Mbps)"], ["4000000", "Good (4 Mbps)"], ["2000000", "Small (2 Mbps)"]], "4000000"), { kind: "number", min: 50000, max: 100000000, unit: "bps", default: "12000000" })], run: async ({ files, o, progress }) => {
     const b = await reencode(files[0], { width: +o.w || undefined, bitrate: +o.q, format: o.fmt as "mp4" }, progress);
     const ext = b.type.includes("mp4") ? "mp4" : "webm";
-    return { video: b, name: `${base(files[0].name)}.${ext}`, note: `${bytes(files[0].size)} → ${bytes(b.size)}${o.fmt === "mp4" && ext !== "mp4" ? " · this browser can only record WebM" : ""}` };
+    return { video: b, name: `${base(files[0].name)}.${ext}`, note: `${bytes(files[0].size)} → ${bytes(b.size)}${o.fmt === "mp4" && ext !== "mp4" ? ` · ${km("this browser can only record WebM")}` : ""}` };
   } }),
   me({ slug: "video-contact-sheet", name: "Video Thumbnails Sheet", desc: "A grid of evenly spaced stills from a video, with timestamps", keywords: "contact sheet storyboard video thumbnails preview", accept: VIDEO, opts: [nm("cols", "Columns", 4, 1, 10), nm("rows", "Rows", 4, 1, 12), nm("w", "Thumbnail width", 320, 80, 960, 10, "px"), tog("time", "Show timestamps", true), tog("head", "Title and details on top", true)], run: async ({ files, o, progress }) => {
     const { v, url } = await videoEl(files[0]); const dur = v.duration, vw = v.videoWidth, vh = v.videoHeight; URL.revokeObjectURL(url);
@@ -435,7 +440,7 @@ export const MEDIA_TOOLS: KitTool[] = [
     g.fillStyle = "#111827"; g.fillRect(0, 0, c.width, c.height);
     if (o.head) { g.fillStyle = "#f9fafb"; g.font = "600 18px system-ui, sans-serif"; g.fillText(files[0].name.slice(0, 80), gap + 4, 26); g.fillStyle = "#9ca3af"; g.font = "13px system-ui, sans-serif"; g.fillText(`${fmtTime(dur)} · ${vw}×${vh} · ${bytes(files[0].size)}`, gap + 4, 46); }
     out.forEach((d, i) => { const x = gap + (i % +o.cols) * (w + gap), y = top + Math.floor(i / +o.cols) * (h + gap), t = new OffscreenCanvas(w, h); t.getContext("2d")!.putImageData(d, 0, 0); g.drawImage(t, x, y); if (o.time) { const s = fmtTime(times[i]); g.font = "600 12px system-ui, sans-serif"; const tw = g.measureText(s).width; g.fillStyle = "rgb(0 0 0 / .65)"; g.fillRect(x + w - tw - 12, y + h - 22, tw + 8, 18); g.fillStyle = "#fff"; g.fillText(s, x + w - tw - 8, y + h - 9); } });
-    return { image: await c.convertToBlob({ type: "image/jpeg", quality: 0.9 }), name: `${base(files[0].name)}-sheet.jpg`, note: `${n} frames` };
+    return { image: await c.convertToBlob({ type: "image/jpeg", quality: 0.9 }), name: `${base(files[0].name)}-sheet.jpg`, note: km("{n|one:# frame|other:# frames}", { n }) };
   } }),
 ];
 
