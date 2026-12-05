@@ -21,9 +21,9 @@ import { AiNotice } from "./AiNotice";
 import { ErrorBox, useProblem, type Problem } from "./ErrorBox";
 import { peekHandoff, restoreHandoff } from "@/lib/handoff";
 import { forgetSession, hasUnsavedEdits, resumeSession, setSessionSource, type EditorSnapshot } from "@/lib/session";
-import { fileExt, humanSize, type Output, type Progress } from "@/lib/pdf/common";
+import { fileExt, humanSize, pageSet, type Output, type Progress } from "@/lib/pdf/common";
 import type { FileState, Track } from "@/lib/pdf/run";
-import { overBudget } from "@/lib/budget";
+import { dpiOf, estimateJob, memoryBudget, pagesThatFit, RASTER_TOOLS } from "@/lib/budget";
 import { fileError, PdfError } from "@/lib/pdf/errors";
 import { markUnrestricted, PERMISSIONS, protectProblem } from "@/lib/pdf/password";
 import { pageCount } from "@/lib/pdf/thumbs";
@@ -167,8 +167,23 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   // Office files converted in this browser: always in the static build; in the server build when chosen.
   const office = tool.options.some((o) => o.key === "fidelity") && options.officeWhere !== "server";
   const notes = useSplitHints(tool, files.length === 1 ? files[0] : undefined, options, setOptions);
-  // More than this device comfortably holds at once: a warning, never a refusal.
-  const heavy = useMemo(() => (tool.runtime === "browser" ? overBudget(files) : null), [files, tool.runtime]);
+  // More than this device comfortably holds at once (src/lib/budget.ts): a warning, never a refusal.
+  // Tools that draw every page as a picture count the pages first; that's where phones run out.
+  const bytes = useMemo(() => files.reduce((n, f) => n + f.size, 0), [files]);
+  const [counted, setCounted] = useState<{ files: File[]; pages: number[] } | null>(null);
+  const raster = tool.runtime === "browser" && RASTER_TOOLS.includes(tool.id);
+  useEffect(() => {
+    if (!raster || !files.length) return;
+    let live = true;
+    Promise.all(files.map((f) => pageCount(f).catch(() => 0))).then((ns) => { if (live) setCounted({ files, pages: ns }); });
+    return () => { live = false; };
+  }, [raster, files]);
+  // Only the pages it will draw: a page range counts in each file.
+  const range = String(options.pageRange ?? "");
+  const drawn = raster && counted?.files === files ? counted.pages.reduce((sum, n) => sum + (n ? pageSet(range, n).size : 0), 0) : 0;
+  const budget = useMemo(() => memoryBudget(), []);
+  const need = tool.runtime === "browser" ? estimateJob(tool.id, bytes, drawn, options) : 0;
+  const heavy = need > budget ? need : null;
   // Each file's state in a batch, while it runs.
   const [fileStates, setFileStates] = useState<FileState[]>([]);
 
@@ -530,10 +545,19 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   }
 
   const errorBox = error && <ErrorBox problem={error} toolId={tool.id} />;
+  // Doing part of it first: the pages that fit, or a lighter resolution.
+  const fit = heavy && drawn ? pagesThatFit(tool.id, bytes, options) : Infinity;
+  const partFirst = heavy && tool.options.some((o) => o.key === "pageRange") && !String(options.pageRange ?? "").trim() && fit < drawn ? fit : 0;
+  const lighter = heavy && drawn && !partFirst && dpiOf(options) > 150 && tool.options.some((o) => o.key === "dpi") ? 150 : 0;
   const heavyNote = heavy && (
-    <p role="note" className="mx-auto mb-5 flex max-w-[760px] items-start gap-2 rounded-xl border border-line bg-surface p-4 text-[14px] text-ink-2">
-      <AlertTriangle size={16} className="mt-0.5 shrink-0" /> {t("ws.bigBatch", { size: humanSize(heavy) })}
-    </p>
+    <div role="note" data-heavy-job={Math.round(heavy / 2 ** 20)} className="mx-auto mb-5 flex max-w-[760px] items-start gap-2 rounded-xl border border-line bg-surface p-4 text-[14px] text-ink-2">
+      <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+      <div className="flex flex-col items-start gap-2">
+        <p>{drawn && need > bytes ? t("ws.heavyJob", { size: humanSize(heavy), budget: humanSize(budget), pages: drawn }) : t("ws.bigBatch", { size: humanSize(heavy) })}</p>
+        {partFirst > 0 && <button type="button" className="btn btn-quiet btn-sm" data-part-first onClick={() => setOpt("pageRange", `1-${partFirst}`)}>{t("ws.partFirst", { n: partFirst })}</button>}
+        {lighter > 0 && <button type="button" className="btn btn-quiet btn-sm" data-lighter onClick={() => setOpt("dpi", "150")}>{t("ws.lighterDpi", { dpi: lighter })}</button>}
+      </div>
+    </div>
   );
 
   const printable = ask?.files.every((f) => LIGHT_OFFICE.includes(fileExt(f.name)));

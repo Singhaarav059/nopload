@@ -29,7 +29,7 @@ const textOf = async (blob) => {
   return out.join(" | ");
 };
 
-const { memoryBudget, overBudget } = await loadLib("budget");
+const { memoryBudget, overBudget, estimateJob, pagesThatFit } = await loadLib("budget");
 const { LIMITS, toolById } = await loadLib("tools");
 
 await test("the budget follows the device's memory and only flags what is over it", () => {
@@ -40,6 +40,19 @@ await test("the budget follows the device's memory and only flags what is over i
   // Two 300 MB PDFs (the acceptance case) on a desktop are no problem at all.
   eq(overBudget([{ size: 300 * MB }, { size: 300 * MB }], { deviceMemory: 8 }), null, "600 MB on 8 GB");
   eq(overBudget([{ size: 300 * MB }, { size: 300 * MB }], { mobile: true }), 600 * MB, "600 MB on a phone");
+});
+
+await test("a job's weight counts the pages it draws as pictures", () => {
+  // Merging adds nothing to the files themselves.
+  eq(estimateJob("merge", 100 * MB, 500, {}), 100 * MB, "merge: just the files");
+  // 2,000 pages to JPG at 150 dpi: about 0.5 MB a page kept, far past a phone's 512 MB.
+  const jpg = estimateJob("pdfToJpg", 50 * MB, 2000, { jpgMode: "pages", format: "jpg", dpi: "150" });
+  ok(jpg > 1000 * MB && jpg < 1200 * MB, `2000 JPG pages ≈ ${Math.round(jpg / MB)} MB`);
+  ok(estimateJob("pdfToJpg", 50 * MB, 2000, { jpgMode: "pages", format: "png", dpi: "150" }) > jpg * 10, "PNG keeps far more than JPG");
+  eq(estimateJob("pdfToJpg", 50 * MB, 2000, { jpgMode: "images" }), 50 * MB, "pulling out pictures draws no pages");
+  const n = pagesThatFit("pdfToJpg", 50 * MB, { jpgMode: "pages", format: "jpg", dpi: "150" }, { mobile: true });
+  ok(n > 500 && n < 1000, `pages that fit on a phone: ${n}`);
+  ok(estimateJob("ocr", 10 * MB, 300, { dpi: "300" }) > estimateJob("ocr", 10 * MB, 300, { dpi: "150" }) * 3.5, "OCR at 300 dpi weighs 4× 150 dpi");
 });
 
 await test("crop, redact and OCR take several files; the server keeps its caps", () => {

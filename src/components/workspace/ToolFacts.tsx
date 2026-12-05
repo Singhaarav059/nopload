@@ -1,14 +1,21 @@
 "use client";
 
-import { Cloud, FileCheck2, ServerCog, ShieldCheck, WifiOff, Wallet } from "lucide-react";
+import { useSyncExternalStore } from "react";
+import { Cloud, Cpu, FileCheck2, ServerCog, ShieldCheck, WifiOff, Wallet } from "lucide-react";
 import { useI18n } from "../I18n";
 import type { Tool } from "@/lib/tools";
+import { memoryBudget } from "@/lib/budget";
+import { humanSize } from "@/lib/pdf/common";
+
+const still = () => () => {};
 
 // Beside the drop area on wide screens: what this tool takes, where it
 // runs, and its three steps, so the space next to it says something.
 export function ToolFacts({ tool }: { tool: Tool }) {
   const { t } = useI18n();
   const where = tool.ai ? { Icon: Cloud, text: t("home.aiBadge") } : tool.runtime === "browser" ? { Icon: ShieldCheck, text: t("home.privateBadge") } : { Icon: ServerCog, text: t("home.serverBadge") };
+  // What this device comfortably holds at once (src/lib/budget.ts): known only in the browser.
+  const budget = useSyncExternalStore(still, memoryBudget, () => 0);
   const types = tool.accept.filter((e) => e !== "jpeg").map((e) => e.toUpperCase());
   return (
     <aside aria-label={t("ws.steps")} className="tool-facts hidden lg:flex">
@@ -23,6 +30,12 @@ export function ToolFacts({ tool }: { tool: Tool }) {
           {types.length > 8 && <span className="tool-facts-chip">+{types.length - 8}</span>}
         </span>
       </div>
+      {tool.runtime === "browser" && budget > 0 && (
+        <p className="tool-facts-row text-[13px] text-muted" data-device-limit>
+          <span className="tool-facts-icon"><Cpu size={16} /></span>
+          {t("ws.deviceLimit", { budget: humanSize(budget) })}
+        </p>
+      )}
       <ol className="mt-1 space-y-2.5 border-t border-line pt-4">
         {(["guide.step1", "guide.step2", "guide.step3"] as const).map((k, i) => (
           <li key={k} className="flex items-center gap-3 text-[14px] text-ink-2">
