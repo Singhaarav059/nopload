@@ -23,7 +23,7 @@
 "Passwords, keys, hashing and encryption, all local.": "Kata sandi, kunci, hashing, dan enkripsi, semuanya lokal.",
 "Media": "Media",
 "Audio and video: trim, convert, record and generate.": "Audio dan video: potong, konversi, rekam, dan buat.",
-"@page.title": "{name}: gratis, privat, tanpa unggah",
+"@page.title": "{name}: gratis, tanpa unggah",
 "@page.desc": "{desc}. Berjalan di browser Anda; tidak ada yang diunggah.",
 "@page.famTitle": "Alat {family}: gratis, di browser Anda",
 "@page.famDesc": "{blurb} {n} alat gratis yang berjalan di browser Anda; tidak ada yang diunggah.",

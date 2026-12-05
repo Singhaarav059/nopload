@@ -28,7 +28,7 @@ export const hasWords = (s: string) => !ZONE.test(s) && /(^|[^\p{L}])\p{Lu}?\p{L
 
 // The page and guide wording, in English; translations sit under "@<key>" in each meta file.
 export const KIT_UI = {
-  "page.title": "{name}: free, private, no upload",
+  "page.title": "{name}: free, no upload",
   "page.desc": "{desc}. Runs in your browser; nothing is uploaded.",
   "page.famTitle": "{family} tools: free, in your browser",
   "page.famDesc": "{blurb} {n} free tools that run in your browser; nothing is uploaded.",

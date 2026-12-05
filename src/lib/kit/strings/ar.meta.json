@@ -23,7 +23,7 @@
 "Passwords, keys, hashing and encryption, all local.": "كلمات المرور والمفاتيح والبصمات والتشفير، وكلها محليًا.",
 "Media": "الوسائط",
 "Audio and video: trim, convert, record and generate.": "الصوت والفيديو: قصّ وتحويل وتسجيل وتوليد.",
-"@page.title": "{name}: مجاني وخاص وبلا رفع",
+"@page.title": "{name}: مجاني وبلا رفع",
 "@page.desc": "{desc}. يعمل في متصفحك؛ ولا يُرفع أي شيء.",
 "@page.famTitle": "أدوات {family}: مجانية وفي متصفحك",
 "@page.famDesc": "{blurb} أدوات مجانية ({n}) تعمل في متصفحك؛ ولا يُرفع أي شيء.",
