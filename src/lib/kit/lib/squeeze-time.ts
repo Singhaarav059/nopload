@@ -2,6 +2,7 @@
 // runs: from the pixel count and the level, scaled by how fast this device has
 // been on earlier squeezes. oxipng is one WebAssembly call with no progress of
 // its own, so the same estimate also drives the progress bar while it works.
+import { km } from "../msg";
 
 // Seconds per megapixel of a full-colour PNG at each level, measured on a laptop:
 // a 1920 × 1080 picture takes about 5 s at level 2 and about 30 s at level 6, for
@@ -9,15 +10,16 @@
 const PER_MP = [0, 1.2, 2.4, 3.4, 6, 9.5, 14.5];
 const PALETTE = 0.35;
 
-export const SQUEEZE_LEVELS = [
-  "0: off (fastest, biggest file)",
-  "1: fast",
-  "2: balanced (the default)",
-  "3: a little smaller, slower",
-  "4: slow, small gain",
-  "5: slower, tiny gain",
-  "6: smallest, much slower",
-];
+// Each level in words, in the page language (src/lib/kit/msg.ts).
+export const squeezeLevel = (lv: number) => [
+  km("Level 0: off (fastest, biggest file)"),
+  km("Level 1: fast"),
+  km("Level 2: balanced (the default)"),
+  km("Level 3: a little smaller, slower"),
+  km("Level 4: slow, small gain"),
+  km("Level 5: slower, tiny gain"),
+  km("Level 6: smallest, much slower"),
+][lv];
 
 // This device's speed against the laptop above (2 = takes twice as long), from earlier runs.
 const KEY = "kit:squeeze-speed";
@@ -52,4 +54,4 @@ export function squeezeProgress(elapsed: number, expected: number): number {
   return t < 0.9 ? t : 0.9 + 0.09 * (1 - Math.exp(-(t - 0.9) / 0.5));
 }
 
-export const roughTime = (s: number) => (s < 1 ? "under a second" : s < 60 ? `about ${Math.max(1, Math.round(s))} s` : s < 3600 ? `about ${Math.round(s / 60)} min` : `about ${(s / 3600).toFixed(1)} h`);
+export const roughTime = (s: number) => (s < 1 ? km("under a second") : s < 60 ? km("about {n} s", { n: Math.max(1, Math.round(s)) }) : s < 3600 ? km("about {n} min", { n: Math.round(s / 60) }) : km("about {n} h", { n: (s / 3600).toFixed(1) }));

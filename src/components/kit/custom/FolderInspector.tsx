@@ -5,12 +5,14 @@ import { FolderOpen, Loader2 } from "lucide-react";
 import type { KitTool, Out } from "@/lib/kit/types";
 import { bytes, fmt } from "@/lib/kit/types";
 import { Result } from "../KitWorkspace";
+import { useKitT, type KitT } from "../words";
 
 type Entry = { path: string; size: number; modified: number };
 
 // Pick or drop a whole folder: what's in it, what takes the space, and what
 // looks duplicated. Only names, sizes and dates are read, not the contents.
 export default function FolderInspector({ tool }: { tool: KitTool }) {
+  const t = useKitT();
   const [out, setOut] = useState<Out | null>(null);
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
@@ -19,8 +21,8 @@ export default function FolderInspector({ tool }: { tool: KitTool }) {
     setBusy(true); setOut(null);
     try {
       const { root, entries, dirs, base } = await load();
-      setOut(entries.length || dirs.size ? report(root, entries, dirs, base) : { error: "That folder is empty." });
-    } catch (e) { setOut({ error: (e as Error).message || "Couldn't read that folder." }); }
+      setOut(entries.length || dirs.size ? report(t, root, entries, dirs, base) : { error: t("That folder is empty.") });
+    } catch (e) { setOut({ error: (e as Error).message || t("Couldn't read that folder.") }); }
     setBusy(false);
   }
   const fromInput = (list: FileList | null) => {
@@ -50,7 +52,7 @@ export default function FolderInspector({ tool }: { tool: KitTool }) {
       };
       for (const r of roots) await walk(r, r.name);
       // Several dropped items have no common folder: each one is a first-level entry (base 0).
-      return { root: roots.length === 1 ? roots[0].name : `${roots.length} items`, entries, dirs, base: roots.length === 1 && roots[0].isDirectory ? 1 : 0 };
+      return { root: roots.length === 1 ? roots[0].name : t("{n|one:# item|other:# items}", { n: roots.length }), entries, dirs, base: roots.length === 1 && roots[0].isDirectory ? 1 : 0 };
     });
   };
 
@@ -63,8 +65,8 @@ export default function FolderInspector({ tool }: { tool: KitTool }) {
         className={`grid place-items-center gap-3 rounded-[24px] border-2 border-dashed p-8 text-center ${over ? "border-brand bg-surface-2" : "border-line bg-surface"}`}
       >
         <FolderOpen size={28} className="text-muted" aria-hidden />
-        <label className="btn btn-primary cursor-pointer"><FolderOpen size={16} />Choose a folder<input type="file" multiple className="sr-only" {...{ webkitdirectory: "", directory: "" }} onChange={(e) => { fromInput(e.target.files); e.target.value = ""; }} /></label>
-        <span className="text-[14px] text-muted">or drop one here. Only names, sizes and dates are read; nothing is uploaded.</span>
+        <label className="btn btn-primary cursor-pointer"><FolderOpen size={16} />{t("Choose a folder")}<input type="file" multiple className="sr-only" {...{ webkitdirectory: "", directory: "" }} onChange={(e) => { fromInput(e.target.files); e.target.value = ""; }} /></label>
+        <span className="text-[14px] text-muted">{t("or drop one here. Only names, sizes and dates are read; nothing is uploaded.")}</span>
       </div>
       <section aria-live="polite" aria-busy={busy} className="min-w-0">
         {busy && <div className="grid place-items-center p-6"><Loader2 className="animate-spin text-muted" /></div>}
@@ -75,18 +77,19 @@ export default function FolderInspector({ tool }: { tool: KitTool }) {
 }
 
 // base: how many leading path parts are the inspected folder itself (1 for one folder, 0 for several dropped items).
-function report(root: string, entries: Entry[], dirs: Set<string>, base = 1): Out {
+function report(t: KitT, root: string, entries: Entry[], dirs: Set<string>, base = 1): Out {
   const total = entries.reduce((a, e) => a + e.size, 0);
   const pct = (n: number) => (total ? `${fmt((n / total) * 100, 1)}%` : "—");
-  const date = (t: number) => (t ? new Date(t).toISOString().slice(0, 16).replace("T", " ") : "—");
-  const ext = (p: string) => { const n = p.split("/").pop()!; const i = n.lastIndexOf("."); return i > 0 ? n.slice(i + 1).toLowerCase() : "(none)"; };
+  const date = (ms: number) => (ms ? new Date(ms).toISOString().slice(0, 16).replace("T", " ") : "—");
+  const ext = (p: string) => { const n = p.split("/").pop()!; const i = n.lastIndexOf("."); return i > 0 ? n.slice(i + 1).toLowerCase() : none; };
 
+  const none = t("(none)"), topFiles = t("(top level files)");
   const types = new Map<string, { n: number; size: number }>();
-  for (const e of entries) { const t = ext(e.path), v = types.get(t) ?? { n: 0, size: 0 }; v.n++; v.size += e.size; types.set(t, v); }
+  for (const e of entries) { const x = ext(e.path), v = types.get(x) ?? { n: 0, size: 0 }; v.n++; v.size += e.size; types.set(x, v); }
 
   // Space by first-level subfolder (files at the top level count as their own row).
   const tops = new Map<string, { n: number; size: number }>();
-  for (const e of entries) { const parts = e.path.split("/"), key = parts.length > base + 1 ? `${parts[base]}/` : "(top level files)", v = tops.get(key) ?? { n: 0, size: 0 }; v.n++; v.size += e.size; tops.set(key, v); }
+  for (const e of entries) { const parts = e.path.split("/"), key = parts.length > base + 1 ? `${parts[base]}/` : topFiles, v = tops.get(key) ?? { n: 0, size: 0 }; v.n++; v.size += e.size; tops.set(key, v); }
 
   const groups = new Map<string, Entry[]>();
   for (const e of entries) { if (!e.size) continue; const k = `${e.path.split("/").pop()!.toLowerCase()}|${e.size}`; groups.set(k, [...(groups.get(k) ?? []), e]); }
@@ -100,12 +103,12 @@ function report(root: string, entries: Entry[], dirs: Set<string>, base = 1): Ou
 
   const csv = ["path,bytes,modified", ...entries.map((e) => `"${e.path.replace(/"/g, '""')}",${e.size},${date(e.modified)}`)].join("\n");
   const parts: Out[] = [
-    { stats: [["Folder", root], ["Files", fmt(entries.length, 0)], ["Folders", fmt(Math.max(0, dirs.size - base), 0)], ["Total size", bytes(total)], ["Average file", bytes(entries.length ? total / entries.length : 0)], ["Largest file", sorted[0] ? `${sorted[0].path.split("/").pop()} (${bytes(sorted[0].size)})` : "—"], ["Deepest nesting", `${depth} levels`], ["Empty files", entries.filter((e) => !e.size).length], ["Hidden files", hidden], ["Oldest change", date(dated[0]?.modified ?? 0)], ["Newest change", date(dated.at(-1)?.modified ?? 0)], ["Possible duplicates", dupes.length ? `${dupes.length} sets, ${bytes(wasted)} extra` : "None"]] },
-    { table: { head: ["Type", "Files", "Size", "Share"], rows: [...types].sort((a, b) => b[1].size - a[1].size).map(([t, v]) => [t, v.n, bytes(v.size), pct(v.size)]) }, csv: true },
-    { table: { head: ["Subfolder", "Files", "Size", "Share"], rows: [...tops].sort((a, b) => b[1].size - a[1].size).map(([t, v]) => [t, v.n, bytes(v.size), pct(v.size)]) }, csv: true },
-    { table: { head: ["Largest files", "Size", "Modified"], rows: sorted.slice(0, 200).map((e) => [e.path, bytes(e.size), date(e.modified)]) }, csv: true },
+    { stats: [[t("Folder"), root], [t("Files"), fmt(entries.length, 0)], [t("Folders"), fmt(Math.max(0, dirs.size - base), 0)], [t("Total size"), bytes(total)], [t("Average file"), bytes(entries.length ? total / entries.length : 0)], [t("Largest file"), sorted[0] ? `${sorted[0].path.split("/").pop()} (${bytes(sorted[0].size)})` : "—"], [t("Deepest nesting"), t("{n|one:# level|other:# levels}", { n: depth })], [t("Empty files"), entries.filter((e) => !e.size).length], [t("Hidden files"), hidden], [t("Oldest change"), date(dated[0]?.modified ?? 0)], [t("Newest change"), date(dated.at(-1)?.modified ?? 0)], [t("Possible duplicates"), dupes.length ? t("{n|one:# set|other:# sets}, {size} extra", { n: dupes.length, size: bytes(wasted) }) : t("None")]] },
+    { table: { head: [t("Type"), t("Files"), t("Size"), t("Share")], rows: [...types].sort((a, b) => b[1].size - a[1].size).map(([x, v]) => [x, v.n, bytes(v.size), pct(v.size)]) }, csv: true },
+    { table: { head: [t("Subfolder"), t("Files"), t("Size"), t("Share")], rows: [...tops].sort((a, b) => b[1].size - a[1].size).map(([x, v]) => [x, v.n, bytes(v.size), pct(v.size)]) }, csv: true },
+    { table: { head: [t("Largest files"), t("Size"), t("Modified")], rows: sorted.slice(0, 200).map((e) => [e.path, bytes(e.size), date(e.modified)]) }, csv: true },
   ];
-  if (dupes.length) parts.push({ table: { head: ["Same name and size", "Copies", "Each", "Where"], rows: dupes.map((g) => [g[0].path.split("/").pop()!, g.length, bytes(g[0].size), g.map((e) => e.path.split("/").slice(0, -1).join("/") || "/").join(" · ")]) } });
-  parts.push({ files: [{ name: `${root.replace(/[^\w.-]+/g, "-")}-files.csv`, blob: new Blob([csv], { type: "text/csv" }) }], note: "Every file with its size and date, as CSV" });
+  if (dupes.length) parts.push({ table: { head: [t("Same name and size"), t("Copies"), t("Each"), t("Where")], rows: dupes.map((g) => [g[0].path.split("/").pop()!, g.length, bytes(g[0].size), g.map((e) => e.path.split("/").slice(0, -1).join("/") || "/").join(" · ")]) } });
+  parts.push({ files: [{ name: `${root.replace(/[^\w.-]+/g, "-")}-files.csv`, blob: new Blob([csv], { type: "text/csv" }) }], note: t("Every file with its size and date, as CSV") });
   return { parts };
 }

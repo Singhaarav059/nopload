@@ -17,6 +17,7 @@ import { WaveSelect } from "./WaveSelect";
 import { CropBox } from "./CropBox";
 import { HistoryButtons, Presets, ShortcutHelp, ShortcutList, useHistory, useShortcuts } from "./OptTools";
 import { kui as kuiIn, localizeTool, type KitStrings, type KitUiKey } from "@/lib/kit/i18n";
+import { setKitWords } from "@/lib/kit/msg";
 import { useI18n } from "@/components/I18n";
 import { CoffeeNudge } from "@/components/Coffee";
 import { KitWordsProvider, useKitWords } from "./words";
@@ -75,13 +76,15 @@ const defaults = (opts: Opt[] = []) => Object.fromEntries(opts.map((o) => [o.key
 
 // `strings`: this tool's words in the page's language (toolStrings in lib/kit/i18n.ts); only what is shown changes.
 export function KitWorkspace({ slug, family, strings }: { slug: string; family: FamilyId; strings?: KitStrings }) {
+  const { locale } = useI18n();
   const [tool, setTool] = useState<KitTool | null>(null);
   useEffect(() => {
     rememberRecent(slug);
     let live = true;
-    LOADERS[family]().then((all) => { const t = all.find((x) => x.slug === slug); if (live) setTool(t ? localizeTool(t, strings) : null); });
+    // The run-time wording (src/lib/kit/msg.ts) in this page's language, set before the tool shows.
+    LOADERS[family]().then((all) => { const t = all.find((x) => x.slug === slug); if (!live) return; setKitWords(strings, locale); setTool(t ? localizeTool(t, strings) : null); });
     return () => { live = false; };
-  }, [slug, family, strings]);
+  }, [slug, family, strings, locale]);
   useEffect(() => {
     const code = () => Promise.all([LOADERS[family](), PREPARE[family]?.()]);
     const timer = setTimeout(() => void import("@/lib/offline").then((m) => m.warmKit(slug, code)).catch(() => {}), 1500);
@@ -92,9 +95,11 @@ export function KitWorkspace({ slug, family, strings }: { slug: string; family: 
     const C = CUSTOM[tool.custom];
     return (
       <div data-kit-tool={tool.slug} className="mx-auto max-w-[1080px]">
-        <Suspense fallback={<div className="grid min-h-[320px] place-items-center"><Loader2 className="animate-spin text-muted" /></div>}>
-          <C tool={tool} />
-        </Suspense>
+        <KitWordsProvider value={{ s: strings, lang: locale }}>
+          <Suspense fallback={<div className="grid min-h-[320px] place-items-center"><Loader2 className="animate-spin text-muted" /></div>}>
+            <C tool={tool} />
+          </Suspense>
+        </KitWordsProvider>
       </div>
     );
   }

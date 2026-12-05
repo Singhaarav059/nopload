@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pause, Play, Plus, RotateCcw, Flag, X, Volume2, Copy, Download, Bell } from "lucide-react";
+import { useKitT, useKitLang } from "../words";
 
 // Timers use setInterval, not requestAnimationFrame, so they keep counting in a
 // background tab; the display is computed from performance.now(), never from ticks.
@@ -45,10 +46,11 @@ function notify(title: string, body: string) {
   if (canNotify() && Notification.permission === "granted" && document.hidden) { try { new Notification(title, { body }); } catch { /* some mobiles only allow it from a service worker */ } }
 }
 function NotifyToggle() {
+  const t = useKitT();
   const [p, setP] = useState(() => (canNotify() ? Notification.permission : "denied"));
   if (!canNotify()) return null;
-  return p === "granted" ? <span className="flex h-10 items-center gap-2 text-[14px] text-muted"><Bell size={15} />Notifications on</span>
-    : <button type="button" className="btn" disabled={p === "denied"} title={p === "denied" ? "Blocked in your browser's site settings" : undefined} onClick={() => void Notification.requestPermission().then(setP)}><Bell size={16} />{p === "denied" ? "Notifications blocked" : "Notify me in other tabs"}</button>;
+  return p === "granted" ? <span className="flex h-10 items-center gap-2 text-[14px] text-muted"><Bell size={15} />{t("Notifications on")}</span>
+    : <button type="button" className="btn" disabled={p === "denied"} title={p === "denied" ? t("Blocked in your browser's site settings") : undefined} onClick={() => void Notification.requestPermission().then(setP)}><Bell size={16} />{p === "denied" ? t("Notifications blocked") : t("Notify me in other tabs")}</button>;
 }
 
 function Face({ text, sub, ratio }: { text: string; sub?: string; ratio?: number }) {
@@ -80,11 +82,12 @@ function useKeys(map: Record<string, () => void>) {
 }
 
 export function Stopwatch() {
+  const t = useKitT();
   const [base, setBase] = useState(0); // ms banked before the current run
   const [since, setSince] = useState<number | null>(null);
   const [laps, setLaps] = useState<number[]>([]);
-  const t = useNow(since !== null);
-  const now = since === null ? base : base + Math.max(0, t - since);
+  const tick = useNow(since !== null);
+  const now = since === null ? base : base + Math.max(0, tick - since);
   const toggle = useCallback(() => {
     if (since === null) setSince(tnow());
     else { setBase((b) => b + tnow() - since); setSince(null); }
@@ -92,28 +95,28 @@ export function Stopwatch() {
   const lap = () => since !== null && setLaps((l) => [base + tnow() - since, ...l]);
   const reset = () => { setBase(0); setSince(null); setLaps([]); };
   useKeys({ Space: toggle, l: lap, r: reset });
-  const splits = laps.map((t, i) => t - (laps[i + 1] ?? 0)), best = Math.min(...splits), worst = Math.max(...splits);
+  const splits = laps.map((x, i) => x - (laps[i + 1] ?? 0)), best = Math.min(...splits), worst = Math.max(...splits);
   const [copied, setCopied] = useState(false);
-  const csv = () => ["Lap,Split,Total", ...[...laps].reverse().map((t, i, a) => `${i + 1},${clock(t - (a[i - 1] ?? 0))},${clock(t)}`)].join("\n");
+  const csv = () => [[t("Lap"), t("Split"), t("Total")].join(","), ...[...laps].reverse().map((x, i, a) => `${i + 1},${clock(x - (a[i - 1] ?? 0))},${clock(x)}`)].join("\n");
   const save = () => { const u = URL.createObjectURL(new Blob([csv()], { type: "text/csv" })); const a = document.createElement("a"); a.href = u; a.download = "laps.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); };
   return (
     <div className="grid gap-4">
-      <Face text={clock(now)} sub="Space start/stop · L lap · R reset" />
+      <Face text={clock(now)} sub={t("Space start/stop · L lap · R reset")} />
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-primary" onClick={toggle}>{since === null ? <Play size={16} /> : <Pause size={16} />}{since === null ? (now ? "Resume" : "Start") : "Pause"}</button>
-        <button type="button" className="btn" onClick={lap} disabled={since === null}><Flag size={16} />Lap</button>
-        <button type="button" className="btn" onClick={reset} disabled={!now}><RotateCcw size={16} />Reset</button>
+        <button type="button" className="btn btn-primary" onClick={toggle}>{since === null ? <Play size={16} /> : <Pause size={16} />}{since === null ? (now ? t("Resume") : t("Start")) : t("Pause")}</button>
+        <button type="button" className="btn" onClick={lap} disabled={since === null}><Flag size={16} />{t("Lap")}</button>
+        <button type="button" className="btn" onClick={reset} disabled={!now}><RotateCcw size={16} />{t("Reset")}</button>
         {laps.length > 0 && <>
-          <button type="button" className="btn" onClick={() => { void navigator.clipboard?.writeText(csv().replace(/,/g, "\t")); setCopied(true); setTimeout(() => setCopied(false), 1500); }}><Copy size={16} />{copied ? "Copied" : "Copy laps"}</button>
-          <button type="button" className="btn" onClick={save}><Download size={16} />Laps as CSV</button>
+          <button type="button" className="btn" onClick={() => { void navigator.clipboard?.writeText(csv().replace(/,/g, "\t")); setCopied(true); setTimeout(() => setCopied(false), 1500); }}><Copy size={16} />{copied ? t("Copied") : t("Copy laps")}</button>
+          <button type="button" className="btn" onClick={save}><Download size={16} />{t("Laps as CSV")}</button>
         </>}
       </div>
-      {laps.length > 1 && <p className="text-[14px] text-muted">Fastest lap {clock(best)} · slowest {clock(worst)} · average {clock(splits.reduce((a, x) => a + x, 0) / splits.length)}</p>}
+      {laps.length > 1 && <p className="text-[14px] text-muted">{t("Fastest lap {best} · slowest {worst} · average {avg}", { best: clock(best), worst: clock(worst), avg: clock(splits.reduce((a, x) => a + x, 0) / splits.length) })}</p>}
       {laps.length > 0 && (
         <section aria-live="polite" className="card overflow-x-auto p-0">
-          <table className="w-full text-[15px]"><thead><tr className="text-left text-muted"><th className="p-3">Lap</th><th className="p-3">Split</th><th className="p-3">Total</th></tr></thead>
-            <tbody className="tabular">{laps.map((t, i) => (
-              <tr key={laps.length - i} className="border-t border-line"><td className="p-3">{laps.length - i}</td><td className={`p-3 ${laps.length > 1 && splits[i] === best ? "text-[#15803d]" : laps.length > 1 && splits[i] === worst ? "text-[#b91c1c]" : ""}`}>{clock(splits[i])}</td><td className="p-3">{clock(t)}</td></tr>
+          <table className="w-full text-[15px]"><thead><tr className="text-left text-muted"><th className="p-3">{t("Lap")}</th><th className="p-3">{t("Split")}</th><th className="p-3">{t("Total")}</th></tr></thead>
+            <tbody className="tabular">{laps.map((x, i) => (
+              <tr key={laps.length - i} className="border-t border-line"><td className="p-3">{laps.length - i}</td><td className={`p-3 ${laps.length > 1 && splits[i] === best ? "text-[#15803d]" : laps.length > 1 && splits[i] === worst ? "text-[#b91c1c]" : ""}`}>{clock(splits[i])}</td><td className="p-3">{clock(x)}</td></tr>
             ))}</tbody></table>
         </section>
       )}
@@ -144,26 +147,31 @@ const readEvent = () => { try { const e = JSON.parse(localStorage.getItem(EKEY) 
 
 // Counting down to a moment on the calendar: a launch, an exam, a trip.
 function UntilDate() {
+  const t = useKitT(), lang = useKitLang(), loc = lang === "en" ? undefined : lang;
   const [ev, setEv] = useState(readEvent);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const h = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(h); }, []);
   const save = (e: { at: string; name: string }) => { setEv(e); try { localStorage.setItem(EKEY, JSON.stringify(e)); } catch { /* private mode */ } };
   const target = new Date(ev.at).getTime(), ms = target - now, past = ms < 0, a = Math.abs(ms);
-  const parts: [number, string][] = [[Math.floor(a / 864e5), "days"], [Math.floor((a % 864e5) / 3600000), "hours"], [Math.floor((a % 3600000) / 60000), "minutes"], [Math.floor((a % 60000) / 1000), "seconds"]];
+  const parts: [number, string][] = [[Math.floor(a / 864e5), t("days")], [Math.floor((a % 864e5) / 3600000), t("hours")], [Math.floor((a % 3600000) / 60000), t("minutes")], [Math.floor((a % 60000) / 1000), t("seconds")]];
   const fired = useRef(false);
-  useEffect(() => { if (past && !fired.current && ms > -2000) { fired.current = true; beep(4); notify(ev.name || "Countdown", "It's time."); } if (!past) fired.current = false; }, [past, ms, ev.name]);
-  useEffect(() => { setTitle(Number.isFinite(target) ? `${past ? "Since" : ""} ${parts[0][0]}d ${pad(parts[1][0])}:${pad(parts[2][0])}:${pad(parts[3][0])} · ${ev.name || "Countdown"}` : "Countdown"); });
+  useEffect(() => { if (past && !fired.current && ms > -2000) { fired.current = true; beep(4); notify(ev.name || t("Countdown"), t("It's time.")); } if (!past) fired.current = false; }, [past, ms, ev.name, t]);
+  useEffect(() => {
+    if (!Number.isFinite(target)) { setTitle(t("Countdown")); return; }
+    const vars = { d: parts[0][0], hms: `${pad(parts[1][0])}:${pad(parts[2][0])}:${pad(parts[3][0])}`, name: ev.name || t("Countdown") };
+    setTitle(past ? t("Since {d}d {hms} · {name}", vars) : t("{d}d {hms} · {name}", vars));
+  });
   return (
     <div className="grid gap-4">
       <div className="card grid place-items-center gap-3 p-8 text-center">
-        <div className="text-[15px] font-medium text-muted">{Number.isFinite(target) ? `${past ? "Since" : "Until"} ${ev.name || new Date(target).toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" })}` : "Pick a date"}</div>
-        <div className="flex flex-wrap justify-center gap-x-6 gap-y-2">{parts.map(([v, l]) => (
-          <div key={l} className="grid min-w-[72px]"><span className="tabular text-[clamp(40px,9vw,88px)] font-semibold leading-none tracking-tight">{Number.isFinite(target) ? (l === "days" ? v : pad(v)) : "–"}</span><span className="text-[13px] text-muted">{l}</span></div>
+        <div className="text-[15px] font-medium text-muted">{Number.isFinite(target) ? (past ? t("Since {when}", { when: ev.name || new Date(target).toLocaleString(loc, { dateStyle: "full", timeStyle: "short" }) }) : t("Until {when}", { when: ev.name || new Date(target).toLocaleString(loc, { dateStyle: "full", timeStyle: "short" }) })) : t("Pick a date")}</div>
+        <div className="flex flex-wrap justify-center gap-x-6 gap-y-2">{parts.map(([v, l], i) => (
+          <div key={l} className="grid min-w-[72px]"><span className="tabular text-[clamp(40px,9vw,88px)] font-semibold leading-none tracking-tight">{Number.isFinite(target) ? (i === 0 ? v : pad(v)) : "–"}</span><span className="text-[13px] text-muted">{l}</span></div>
         ))}</div>
       </div>
       <div className="card flex flex-wrap items-end gap-3 p-4">
-        <label className="grid gap-1 text-[13px] font-medium text-muted">Date and time<input type="datetime-local" className="field" value={ev.at} onChange={(e) => save({ ...ev, at: e.target.value })} /></label>
-        <label className="grid min-w-[200px] flex-1 gap-1 text-[13px] font-medium text-muted">Name (optional)<input className="field" value={ev.name} placeholder="Exam day, launch, holiday…" onChange={(e) => save({ ...ev, name: e.target.value })} /></label>
+        <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Date and time")}<input type="datetime-local" className="field" value={ev.at} onChange={(e) => save({ ...ev, at: e.target.value })} /></label>
+        <label className="grid min-w-[200px] flex-1 gap-1 text-[13px] font-medium text-muted">{t("Name (optional)")}<input className="field" value={ev.name} placeholder={t("Exam day, launch, holiday…")} onChange={(e) => save({ ...ev, name: e.target.value })} /></label>
         <NotifyToggle />
       </div>
     </div>
@@ -171,35 +179,37 @@ function UntilDate() {
 }
 
 export function Countdown({ tool }: { tool?: { slug: string } }) {
+  const t = useKitT();
   const [mode, setMode] = useState<"timer" | "date">(tool?.slug === "countdown-timer" ? "date" : "timer");
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap gap-2" role="tablist">{([["timer", "Timer"], ["date", "Until a date"]] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={mode === k} type="button" className={`pill h-9 px-4 ${mode === k ? "bg-brand text-brand-ink" : ""}`} onClick={() => setMode(k)}>{l}</button>)}</div>
+      <div className="flex flex-wrap gap-2" role="tablist">{([["timer", t("Timer")], ["date", t("Until a date")]] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={mode === k} type="button" className={`pill h-9 px-4 ${mode === k ? "bg-brand text-brand-ink" : ""}`} onClick={() => setMode(k)}>{l}</button>)}</div>
       {mode === "timer" ? <KitchenTimer /> : <UntilDate />}
     </div>
   );
 }
 
 function KitchenTimer() {
+  const t = useKitT();
   const [h, setH] = useState(0), [m, setM] = useState(5), [s, setS] = useState(0);
   const [repeat, setRepeat] = useState(false), [label, setLabel] = useState("");
   const total = (h * 3600 + m * 60 + s) * 1000;
   const [left, setLeft] = useState<number | null>(null); // ms left while paused
   const [end, setEnd] = useState<number | null>(null); // performance.now() deadline while running
   const [done, setDone] = useState(false);
-  const t = useNow(end !== null, 100);
+  const tick = useNow(end !== null, 100);
   const from = left && left > 0 ? left : total;
-  const remaining = end !== null ? Math.min(from, end - t) : left ?? total;
+  const remaining = end !== null ? Math.min(from, end - tick) : left ?? total;
   useEffect(() => {
     if (end === null) return;
     const h0 = setInterval(() => {
       if (tnow() < end) return;
-      beep(4); notify(label || "Timer", "Time's up.");
+      beep(4); notify(label || t("Timer"), t("Time's up."));
       if (repeat && total) { setEnd(tnow() + total); setLeft(null); } else { setEnd(null); setLeft(0); setDone(true); }
     }, 100);
     return () => clearInterval(h0);
-  }, [end, repeat, total, label]);
-  useEffect(() => { setTitle(done ? "⏰ Time's up" : end !== null ? `${clock(remaining, false)} · Timer` : "Timer"); });
+  }, [end, repeat, total, label, t]);
+  useEffect(() => { setTitle(done ? `⏰ ${t("Time's up")}` : end !== null ? t("{time} · Timer", { time: clock(remaining, false) }) : t("Timer")); });
   const start = () => { if (!total && left === null) return; setDone(false); audio(); setEnd(tnow() + from); };
   const pause = () => { if (end === null) return; setLeft(end - tnow()); setEnd(null); };
   const reset = () => { setEnd(null); setLeft(null); setDone(false); };
@@ -207,23 +217,23 @@ function KitchenTimer() {
   useKeys({ Space: () => (end === null ? start() : pause()), r: reset });
   return (
     <div className="grid gap-4">
-      <Face text={clock(Math.max(0, remaining), false)} sub={done ? `${label ? `${label}: ` : ""}Time's up` : end ? `${label ? `${label} · ` : ""}Running · Space to pause` : "Set a time, then Start"} ratio={total ? 1 - Math.max(0, remaining) / total : 0} />
+      <Face text={clock(Math.max(0, remaining), false)} sub={done ? (label ? t("{label}: Time's up", { label }) : t("Time's up")) : end ? (label ? t("{label} · Running · Space to pause", { label }) : t("Running · Space to pause")) : t("Set a time, then Start")} ratio={total ? 1 - Math.max(0, remaining) / total : 0} />
       <div className="card flex flex-wrap items-end gap-3 p-4">
-        <NumIn label="Hours" value={h} set={(n) => { reset(); setH(n); }} max={9999} />
-        <NumIn label="Minutes" value={m} set={(n) => { reset(); setM(n); }} max={9999} />
-        <NumIn label="Seconds" value={s} set={(n) => { reset(); setS(n); }} max={99999} />
-        <div className="flex flex-wrap gap-2">{[1, 3, 5, 10, 15, 25, 30, 60].map((x) => <button key={x} type="button" className="pill h-9 px-3" onClick={() => preset(x)}>{x < 60 ? `${x} min` : "1 hour"}</button>)}</div>
+        <NumIn label={t("Hours")} value={h} set={(n) => { reset(); setH(n); }} max={9999} />
+        <NumIn label={t("Minutes")} value={m} set={(n) => { reset(); setM(n); }} max={9999} />
+        <NumIn label={t("Seconds")} value={s} set={(n) => { reset(); setS(n); }} max={99999} />
+        <div className="flex flex-wrap gap-2">{[1, 3, 5, 10, 15, 25, 30, 60].map((x) => <button key={x} type="button" className="pill h-9 px-3" onClick={() => preset(x)}>{x < 60 ? t("{n} min", { n: x }) : t("1 hour")}</button>)}</div>
       </div>
       <div className="card flex flex-wrap items-end gap-3 p-4">
-        <label className="grid min-w-[200px] flex-1 gap-1 text-[13px] font-medium text-muted">Label (optional)<input className="field" value={label} placeholder="Tea, pasta, break…" onChange={(e) => setLabel(e.target.value)} /></label>
-        <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} />Start again when it ends</label>
+        <label className="grid min-w-[200px] flex-1 gap-1 text-[13px] font-medium text-muted">{t("Label (optional)")}<input className="field" value={label} placeholder={t("Tea, pasta, break…")} onChange={(e) => setLabel(e.target.value)} /></label>
+        <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} />{t("Start again when it ends")}</label>
         <NotifyToggle />
       </div>
       <div className="flex flex-wrap gap-2">
-        {end === null ? <button type="button" className="btn btn-primary" onClick={start} disabled={!total}><Play size={16} />{left !== null && left > 0 ? "Resume" : "Start"}</button>
-          : <button type="button" className="btn btn-primary" onClick={pause}><Pause size={16} />Pause</button>}
-        <button type="button" className="btn" onClick={reset}><RotateCcw size={16} />Reset</button>
-        <button type="button" className="btn" onClick={() => beep(2)}><Volume2 size={16} />Test sound</button>
+        {end === null ? <button type="button" className="btn btn-primary" onClick={start} disabled={!total}><Play size={16} />{left !== null && left > 0 ? t("Resume") : t("Start")}</button>
+          : <button type="button" className="btn btn-primary" onClick={pause}><Pause size={16} />{t("Pause")}</button>}
+        <button type="button" className="btn" onClick={reset}><RotateCcw size={16} />{t("Reset")}</button>
+        <button type="button" className="btn" onClick={() => beep(2)}><Volume2 size={16} />{t("Test sound")}</button>
       </div>
     </div>
   );
@@ -231,6 +241,7 @@ function KitchenTimer() {
 
 type Phase = "focus" | "short" | "long";
 export function Pomodoro() {
+  const t = useKitT();
   const [len, setLen] = useState({ focus: 25, short: 5, long: 15, every: 4 });
   const [phase, setPhase] = useState<Phase>("focus");
   const [count, setCount] = useState(0); // finished focus sessions
@@ -238,8 +249,8 @@ export function Pomodoro() {
   const [left, setLeft] = useState<number | null>(null);
   const [auto, setAuto] = useState(true), [sound, setSound] = useState(true);
   const total = len[phase] * 60000;
-  const t = useNow(end !== null, 250);
-  const remaining = end !== null ? Math.min(left ?? total, end - t) : left ?? total;
+  const tick = useNow(end !== null, 250);
+  const remaining = end !== null ? Math.min(left ?? total, end - tick) : left ?? total;
   const next = useCallback((from: Phase, c: number) => (from === "focus" ? ((c + 1) % len.every === 0 ? "long" : "short") : "focus") as Phase, [len.every]);
   useEffect(() => {
     if (end === null) return;
@@ -247,34 +258,34 @@ export function Pomodoro() {
       if (tnow() < end) return;
       if (sound) beep(phase === "focus" ? 3 : 2, phase === "focus" ? 660 : 990);
       const c = phase === "focus" ? count + 1 : count, n = next(phase, count);
-      notify(phase === "focus" ? "Focus done" : "Break over", n === "focus" ? "Back to focus." : n === "long" ? "Time for a long break." : "Time for a short break.");
+      notify(phase === "focus" ? t("Focus done") : t("Break over"), n === "focus" ? t("Back to focus.") : n === "long" ? t("Time for a long break.") : t("Time for a short break."));
       setCount(c); setPhase(n); setLeft(null);
       setEnd(auto ? tnow() + len[n] * 60000 : null);
     }, 250);
     return () => clearInterval(h);
-  }, [end, phase, count, auto, len, next, sound]);
-  useEffect(() => { setTitle(end !== null ? `${clock(remaining, false)} · ${phase === "focus" ? "Focus" : "Break"}` : "Pomodoro"); });
+  }, [end, phase, count, auto, len, next, sound, t]);
+  useEffect(() => { setTitle(end !== null ? (phase === "focus" ? t("{time} · Focus", { time: clock(remaining, false) }) : t("{time} · Break", { time: clock(remaining, false) })) : t("Pomodoro")); });
   const go = (p: Phase) => { setPhase(p); setEnd(null); setLeft(null); };
   const start = () => { audio(); setEnd(tnow() + (left ?? total)); };
   const pause = () => { if (end !== null) { setLeft(end - tnow()); setEnd(null); } };
   useKeys({ Space: () => (end === null ? start() : pause()) });
-  const names: Record<Phase, string> = { focus: "Focus", short: "Short break", long: "Long break" };
+  const names: Record<Phase, string> = { focus: t("Focus"), short: t("Short break"), long: t("Long break") };
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap gap-2" role="tablist">{(Object.keys(names) as Phase[]).map((p) => <button key={p} role="tab" aria-selected={phase === p} type="button" className={`pill h-9 px-4 ${phase === p ? "bg-brand text-brand-ink" : ""}`} onClick={() => go(p)}>{names[p]}</button>)}</div>
-      <Face text={clock(Math.max(0, remaining), false)} sub={`${names[phase]} · ${count} focus session${count === 1 ? "" : "s"} done today`} ratio={1 - Math.max(0, remaining) / total} />
+      <Face text={clock(Math.max(0, remaining), false)} sub={t("{phase} · {n|one:# focus session|other:# focus sessions} done today", { phase: names[phase], n: count })} ratio={1 - Math.max(0, remaining) / total} />
       <div className="flex flex-wrap gap-2">
-        {end === null ? <button type="button" className="btn btn-primary" onClick={start}><Play size={16} />{left !== null ? "Resume" : "Start"}</button> : <button type="button" className="btn btn-primary" onClick={pause}><Pause size={16} />Pause</button>}
-        <button type="button" className="btn" onClick={() => go(phase)}><RotateCcw size={16} />Reset</button>
-        <button type="button" className="btn" onClick={() => { const n = next(phase, count); if (phase === "focus") setCount(count + 1); go(n); }}>Skip</button>
+        {end === null ? <button type="button" className="btn btn-primary" onClick={start}><Play size={16} />{left !== null ? t("Resume") : t("Start")}</button> : <button type="button" className="btn btn-primary" onClick={pause}><Pause size={16} />{t("Pause")}</button>}
+        <button type="button" className="btn" onClick={() => go(phase)}><RotateCcw size={16} />{t("Reset")}</button>
+        <button type="button" className="btn" onClick={() => { const n = next(phase, count); if (phase === "focus") setCount(count + 1); go(n); }}>{t("Skip")}</button>
       </div>
       <div className="card flex flex-wrap items-end gap-3 p-4">
-        <NumIn label="Focus (min)" value={len.focus} set={(n) => setLen({ ...len, focus: Math.max(1, n) })} max={1440} />
-        <NumIn label="Short break" value={len.short} set={(n) => setLen({ ...len, short: Math.max(1, n) })} max={720} />
-        <NumIn label="Long break" value={len.long} set={(n) => setLen({ ...len, long: Math.max(1, n) })} max={720} />
-        <NumIn label="Long break every" value={len.every} set={(n) => setLen({ ...len, every: Math.max(2, n) })} max={100} />
-        <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />Start the next one automatically</label>
-        <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} />Chime</label>
+        <NumIn label={t("Focus (min)")} value={len.focus} set={(n) => setLen({ ...len, focus: Math.max(1, n) })} max={1440} />
+        <NumIn label={t("Short break")} value={len.short} set={(n) => setLen({ ...len, short: Math.max(1, n) })} max={720} />
+        <NumIn label={t("Long break")} value={len.long} set={(n) => setLen({ ...len, long: Math.max(1, n) })} max={720} />
+        <NumIn label={t("Long break every")} value={len.every} set={(n) => setLen({ ...len, every: Math.max(2, n) })} max={100} />
+        <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />{t("Start the next one automatically")}</label>
+        <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} />{t("Chime")}</label>
         <NotifyToggle />
       </div>
     </div>
@@ -282,6 +293,7 @@ export function Pomodoro() {
 }
 
 export function Metronome() {
+  const t = useKitT();
   const [bpm, setBpm] = useState(100), [beats, setBeats] = useState(4), [sub, setSub] = useState(1), [accent, setAccent] = useState(true);
   const [on, setOn] = useState(false), [beat, setBeat] = useState(-1);
   const st = useRef({ next: 0, n: 0, bpm, beats, sub, accent });
@@ -307,10 +319,11 @@ export function Metronome() {
   }, [on]);
   const taps = useRef<number[]>([]);
   const tap = () => {
-    const t = tnow(); taps.current = [...taps.current.filter((x) => t - x < 3000), t].slice(-6);
+    const at = tnow(); taps.current = [...taps.current.filter((x) => at - x < 3000), at].slice(-6);
     if (taps.current.length > 1) { const d = (taps.current[taps.current.length - 1] - taps.current[0]) / (taps.current.length - 1); setBpm(Math.round(Math.min(600, Math.max(10, 60000 / d)))); }
   };
   useKeys({ Space: () => setOn((x) => !x), t: tap });
+  // Tempo markings are Italian in every language.
   const name = bpm < 60 ? "Largo" : bpm < 76 ? "Adagio" : bpm < 108 ? "Andante / Moderato" : bpm < 120 ? "Allegretto" : bpm < 168 ? "Allegro" : bpm < 200 ? "Presto" : "Prestissimo";
   return (
     <div className="grid gap-4">
@@ -318,20 +331,20 @@ export function Metronome() {
         <div className="tabular text-[clamp(56px,12vw,104px)] font-semibold leading-none">{bpm}<span className="ms-2 text-[20px] font-medium text-muted">BPM</span></div>
         <div className="text-muted">{name}</div>
         <div className="flex gap-3" aria-hidden>{Array.from({ length: beats }, (_, i) => <span key={i} className={`h-5 w-5 rounded-full transition-colors duration-75 ${beat === i ? (i === 0 && accent ? "bg-brand scale-125" : "bg-ink") : "bg-surface-2"}`} />)}</div>
-        <input type="range" min={20} max={300} value={bpm} onChange={(e) => setBpm(+e.target.value)} className="w-full max-w-[520px]" aria-label="Tempo" />
+        <input type="range" min={20} max={300} value={bpm} onChange={(e) => setBpm(+e.target.value)} className="w-full max-w-[520px]" aria-label={t("Tempo")} />
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-primary" onClick={() => setOn(!on)}>{on ? <Pause size={16} /> : <Play size={16} />}{on ? "Stop" : "Start"}</button>
+        <button type="button" className="btn btn-primary" onClick={() => setOn(!on)}>{on ? <Pause size={16} /> : <Play size={16} />}{on ? t("Stop") : t("Start")}</button>
         <button type="button" className="btn" onClick={() => setBpm((b) => Math.max(1, b - 1))}>−1</button>
         <button type="button" className="btn" onClick={() => setBpm((b) => Math.min(600, b + 1))}>+1</button>
-        <button type="button" className="btn" onClick={tap}>Tap tempo (T)</button>
+        <button type="button" className="btn" onClick={tap}>{t("Tap tempo (T)")}</button>
       </div>
       <div className="card flex flex-wrap items-end gap-4 p-4">
         {/* The slider covers 20–300; any tempo from 1 to 600 can be typed, and any number of beats to a bar. */}
-        <NumIn label="Tempo (BPM)" value={bpm} set={(n) => setBpm(Math.max(1, n))} max={600} />
-        <NumIn label="Beats per bar" value={beats} set={(n) => setBeats(Math.max(1, n))} max={32} />
-        <label className="grid gap-1 text-[13px] font-medium text-muted">Subdivision<select className="field w-40" value={sub} onChange={(e) => setSub(+e.target.value)}><option value={1}>Quarter notes</option><option value={2}>Eighths</option><option value={3}>Triplets</option><option value={4}>Sixteenths</option></select></label>
-        <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={accent} onChange={(e) => setAccent(e.target.checked)} />Accent the first beat</label>
+        <NumIn label={t("Tempo (BPM)")} value={bpm} set={(n) => setBpm(Math.max(1, n))} max={600} />
+        <NumIn label={t("Beats per bar")} value={beats} set={(n) => setBeats(Math.max(1, n))} max={32} />
+        <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Subdivision")}<select className="field w-40" value={sub} onChange={(e) => setSub(+e.target.value)}><option value={1}>{t("Quarter notes")}</option><option value={2}>{t("Eighths")}</option><option value={3}>{t("Triplets")}</option><option value={4}>{t("Sixteenths")}</option></select></label>
+        <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={accent} onChange={(e) => setAccent(e.target.checked)} />{t("Accent the first beat")}</label>
       </div>
     </div>
   );
@@ -346,6 +359,7 @@ const readZones = () => { try { const z = JSON.parse(localStorage.getItem(ZKEY) 
 const offsetMin = (tz: string, at: Date) => { const whole = new Date(Math.floor(at.getTime() / 60000) * 60000); const p = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(whole); const g = (t: string) => +(p.find((x) => x.type === t)?.value ?? 0); return Math.round((Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute")) - whole.getTime()) / 60000); };
 
 export function WorldClock() {
+  const t = useKitT(), lang = useKitLang(), loc = lang === "en" ? undefined : lang;
   const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [zones, setZones] = useState<string[]>(readZones);
   const [add, setAdd] = useState("");
@@ -361,28 +375,28 @@ export function WorldClock() {
     return (
       <li key={tz} className="card flex flex-wrap items-center gap-x-4 gap-y-1 p-4">
         <span className="text-[22px]" aria-hidden>{hr >= 7 && hr < 19 ? "☀️" : "🌙"}</span>
-        <div className="min-w-[160px] flex-1"><div className="font-semibold">{tz.split("/").pop()!.replace(/_/g, " ")}{mine && <span className="ms-2 text-[13px] text-muted">you</span>}</div><div className="text-[13px] text-muted">{tz} · UTC{off >= 0 ? "+" : "−"}{pad(Math.abs(off) / 60)}:{pad(Math.abs(off) % 60)}{!mine && ` · ${diff === 0 ? "same time" : `${diff > 0 ? "+" : ""}${diff}h`}`}</div></div>
-        <div className="text-right"><div className="tabular text-[28px] font-semibold leading-none">{new Intl.DateTimeFormat(undefined, { timeZone: tz, hour: "2-digit", minute: "2-digit", second: shift ? undefined : "2-digit", hour12: h12 }).format(at)}</div><div className="text-[13px] text-muted">{new Intl.DateTimeFormat(undefined, { timeZone: tz, weekday: "short", day: "numeric", month: "short" }).format(at)}</div></div>
-        {!mine && <button type="button" className="icon-btn h-8 w-8" aria-label={`Remove ${tz}`} onClick={() => save(zones.filter((z) => z !== tz))}><X size={14} /></button>}
+        <div className="min-w-[160px] flex-1"><div className="font-semibold">{tz.split("/").pop()!.replace(/_/g, " ")}{mine && <span className="ms-2 text-[13px] text-muted">{t("you")}</span>}</div><div className="text-[13px] text-muted">{tz} · UTC{off >= 0 ? "+" : "−"}{pad(Math.abs(off) / 60)}:{pad(Math.abs(off) % 60)}{!mine && ` · ${diff === 0 ? t("same time") : `${diff > 0 ? "+" : ""}${diff}h`}`}</div></div>
+        <div className="text-right"><div className="tabular text-[28px] font-semibold leading-none">{new Intl.DateTimeFormat(loc, { timeZone: tz, hour: "2-digit", minute: "2-digit", second: shift ? undefined : "2-digit", hour12: h12 }).format(at)}</div><div className="text-[13px] text-muted">{new Intl.DateTimeFormat(loc, { timeZone: tz, weekday: "short", day: "numeric", month: "short" }).format(at)}</div></div>
+        {!mine && <button type="button" className="icon-btn h-8 w-8" aria-label={t("Remove {zone}", { zone: tz })} onClick={() => save(zones.filter((z) => z !== tz))}><X size={14} /></button>}
       </li>
     );
   };
   return (
     <div className="grid gap-4">
       <div className="card grid gap-2 p-4">
-        <label className="flex items-center justify-between text-[13px] font-medium text-muted"><span>Plan a meeting: move time {shift ? `${shift > 0 ? "+" : ""}${shift}h from now` : "(now)"}</span>{shift !== 0 && <button type="button" className="pill h-7 px-3" onClick={() => setShift(0)}>Back to now</button>}</label>
+        <label className="flex items-center justify-between text-[13px] font-medium text-muted"><span>{shift ? t("Plan a meeting: move time {h}h from now", { h: `${shift > 0 ? "+" : ""}${shift}` }) : t("Plan a meeting: move time (now)")}</span>{shift !== 0 && <button type="button" className="pill h-7 px-3" onClick={() => setShift(0)}>{t("Back to now")}</button>}</label>
         <span className="flex items-center gap-3">
-          <input type="range" min={-24} max={48} step={0.5} value={Math.min(48, Math.max(-24, shift))} onChange={(e) => setShift(+e.target.value)} aria-label="Hours from now" className="flex-1" />
+          <input type="range" min={-24} max={48} step={0.5} value={Math.min(48, Math.max(-24, shift))} onChange={(e) => setShift(+e.target.value)} aria-label={t("Hours from now")} className="flex-1" />
           {/* Past the slider: any number of hours, a year either way. */}
-          <NumIn label="" name="Hours from now, typed" value={shift} set={setShift} min={-8760} max={8760} step={0.25} className="field tabular h-9 w-24" />
+          <NumIn label="" name={t("Hours from now, typed")} value={shift} set={setShift} min={-8760} max={8760} step={0.25} className="field tabular h-9 w-24" />
         </span>
       </div>
-      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Clock style">{([[undefined, "Browser default"], [false, "24-hour"], [true, "12-hour"]] as const).map(([v, l]) => <button key={l} type="button" role="radio" aria-checked={h12 === v} className={`pill h-9 px-4 ${h12 === v ? "bg-brand text-brand-ink" : ""}`} onClick={() => setH12(v)}>{l}</button>)}</div>
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("Clock style")}>{([[undefined, t("Browser default")], [false, t("24-hour")], [true, t("12-hour")]] as const).map(([v, l]) => <button key={String(v)} type="button" role="radio" aria-checked={h12 === v} className={`pill h-9 px-4 ${h12 === v ? "bg-brand text-brand-ink" : ""}`} onClick={() => setH12(v)}>{l}</button>)}</div>
       <ul className="grid gap-2">{row(here, true)}{zones.filter((z) => z !== here).map((z) => row(z))}</ul>
       <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); const z = all.find((x) => x.toLowerCase() === add.trim().toLowerCase()) ?? all.find((x) => x.toLowerCase().includes(add.trim().toLowerCase().replace(/ /g, "_"))); if (z && !zones.includes(z)) save([...zones, z]); setAdd(""); }}>
-        <input list="kit-zones" value={add} onChange={(e) => setAdd(e.target.value)} placeholder="Add a city or time zone, e.g. Paris" className="field min-w-[240px] flex-1" />
+        <input list="kit-zones" value={add} onChange={(e) => setAdd(e.target.value)} placeholder={t("Add a city or time zone, e.g. Paris")} className="field min-w-[240px] flex-1" />
         <datalist id="kit-zones">{all.map((z) => <option key={z} value={z} />)}</datalist>
-        <button type="submit" className="btn btn-primary"><Plus size={16} />Add</button>
+        <button type="submit" className="btn btn-primary"><Plus size={16} />{t("Add")}</button>
       </form>
     </div>
   );

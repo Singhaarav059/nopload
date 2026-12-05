@@ -13,6 +13,7 @@ import {
 import type { KitTool, Out } from "@/lib/kit/types";
 import { Result } from "../KitWorkspace";
 import { clearHandoff, peekHandoff } from "../handoff";
+import { N_, useKitT, type KitT } from "../words";
 import { fontBase, fontFaces } from "@/lib/office/faces";
 import { clean } from "@/lib/kit/lib/docs";
 import {
@@ -24,6 +25,12 @@ import {
 const KEY = "allkit:slides";
 const SIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 44, 48, 54, 60, 72, 96];
 const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
+// The names lib/kit/lib/slides.ts gives layouts, shapes, themes and templates, as shown here (by id).
+const LAYOUT_NAMES: Record<string, string> = { title: N_("Title"), content: N_("Title and text"), two: N_("Two columns"), section: N_("Section"), blank: N_("Blank") };
+const SHAPE_NAMES: Record<string, string> = { rect: N_("Rectangle"), round: N_("Rounded rectangle"), ellipse: N_("Oval"), triangle: N_("Triangle"), arrow: N_("Arrow"), star: N_("Star"), line: N_("Line") };
+const THEME_NAMES: Record<string, string> = { clean: N_("Clean"), midnight: N_("Midnight"), paper: N_("Paper"), forest: N_("Forest"), sun: N_("Sunshine"), mono: N_("Typewriter") };
+const TEMPLATE_NAMES: Record<string, string> = { blank: N_("Blank"), pitch: N_("Pitch"), lesson: N_("Lesson") };
+const named = (t: KitT, names: Record<string, string>, id: string, en: string) => (names[id] ? t(names[id]) : en);
 type Handle = (typeof HANDLES)[number] | "rot";
 type Drag =
   | { kind: "move"; x0: number; y0: number; from: Deck; moved: boolean; last?: Deck; id: string; wasSel: boolean }
@@ -51,16 +58,18 @@ function Tb({ on, label, hint, run, children }: { on: boolean; label: string; hi
 
 type TableOp = "row+" | "col+" | "row-" | "col-";
 function TableTools({ run }: { run: (op: TableOp) => void }) {
+  const t = useKitT();
   return (["row+", "col+", "row-", "col-"] as const).map((op) => (
     <button key={op} type="button" className="btn h-8 shrink-0 px-2 text-[12px]" onMouseDown={(e) => e.preventDefault()} onClick={() => run(op)}>
-      {op === "row+" ? "+ Row" : op === "col+" ? "+ Column" : op === "row-" ? "− Row" : "− Column"}
+      {op === "row+" ? t("+ Row") : op === "col+" ? t("+ Column") : op === "row-" ? t("− Row") : t("− Column")}
     </button>
   ));
 }
 
 // One shape, text box or picture. In the editor (`live`) empty placeholders show a prompt,
 // and the box being typed in is editable.
-function ElView({ e, t, live, editing, edRef }: { e: El; t: Theme; live?: boolean; editing?: boolean; edRef?: React.Ref<HTMLDivElement> }) {
+function ElView({ e, th, live, editing, edRef }: { e: El; th: Theme; live?: boolean; editing?: boolean; edRef?: React.Ref<HTMLDivElement> }) {
+  const t = useKitT();
   const pos: React.CSSProperties = { left: e.x, top: e.y, width: e.w, height: e.h, transform: e.rot ? `rotate(${e.rot}deg)` : undefined };
   // eslint-disable-next-line @next/next/no-img-element
   if (e.kind === "image") return <img className="sl-el" data-id={e.id} src={e.src} alt="" draggable={false} style={pos} />;
@@ -70,16 +79,16 @@ function ElView({ e, t, live, editing, edRef }: { e: El; t: Theme; live?: boolea
     <div className="sl-el" data-id={e.id} style={pos}>
       {geo && (
         <svg className="sl-geo" width={e.w} height={e.h} viewBox={`0 0 ${e.w} ${e.h}`} preserveAspectRatio="none" aria-hidden="true">
-          <path d={shapePath(e.shape!, e.w, e.h)} fill={e.shape === "line" ? "none" : e.fill ?? "none"} stroke={e.line ?? (e.shape === "line" ? t.fg : "none")} strokeWidth={e.lineW ?? 2} vectorEffect="non-scaling-stroke" />
+          <path d={shapePath(e.shape!, e.w, e.h)} fill={e.shape === "line" ? "none" : e.fill ?? "none"} stroke={e.line ?? (e.shape === "line" ? th.fg : "none")} strokeWidth={e.lineW ?? 2} vectorEffect="non-scaling-stroke" />
         </svg>
       )}
       {(!blank || (live && (e.ph || editing))) && (
         <div className="sl-tb" style={{
           justifyContent: e.valign === "middle" ? "center" : e.valign === "bottom" ? "flex-end" : "flex-start",
-          fontFamily: fontStack(e.font ?? (e.ph === "title" ? t.head : t.body)), fontSize: `${e.size ?? 18}pt`, color: e.color ?? (e.ph === "title" ? t.title : t.fg), textAlign: e.align ?? "left",
+          fontFamily: fontStack(e.font ?? (e.ph === "title" ? th.head : th.body)), fontSize: `${e.size ?? 18}pt`, color: e.color ?? (e.ph === "title" ? th.title : th.fg), textAlign: e.align ?? "left",
         }}>
           <div className="sl-tx" ref={editing ? edRef : undefined} contentEditable={editing || undefined} suppressContentEditableWarning spellCheck={editing || undefined}
-            data-blank={live && blank && !editing ? "" : undefined} data-prompt={e.ph === "title" ? "Click to add a title" : "Click to add text"}
+            data-blank={live && blank && !editing ? "" : undefined} data-prompt={e.ph === "title" ? t("Click to add a title") : t("Click to add text")}
             dangerouslySetInnerHTML={{ __html: e.html ?? "" }} />
         </div>
       )}
@@ -88,10 +97,10 @@ function ElView({ e, t, live, editing, edRef }: { e: El; t: Theme; live?: boolea
 }
 
 function SlideView({ deck, slide, live, editing, edRef }: { deck: Deck; slide: Slide; live?: boolean; editing?: string | null; edRef?: React.Ref<HTMLDivElement> }) {
-  const t = themeOf(deck.theme);
+  const th = themeOf(deck.theme);
   return (
-    <div className="sl-slide" style={{ width: deck.w, height: deck.h, background: slide.bg ?? t.bg }}>
-      {slide.els.map((e) => <ElView key={e.id} e={e} t={t} live={live} editing={editing === e.id} edRef={edRef} />)}
+    <div className="sl-slide" style={{ width: deck.w, height: deck.h, background: slide.bg ?? th.bg }}>
+      {slide.els.map((e) => <ElView key={e.id} e={e} th={th} live={live} editing={editing === e.id} edRef={edRef} />)}
     </div>
   );
 }
@@ -111,11 +120,12 @@ async function pictureOf(f: File): Promise<{ src: string; w: number; h: number }
 }
 
 export default function SlidesEditor({ tool }: { tool: KitTool }) {
+  const t = useKitT();
   const [deck, setDeckRaw] = useState<Deck>(blankDeck);
   const [cur, setCur] = useState(0);
   const [sel, setSel] = useState<string[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
-  const [name, setName] = useState("Presentation");
+  const [name, setName] = useState(() => t("Presentation"));
   const [panel, setPanel] = useState<"" | "new">("");
   const [save, setSave] = useState("pptx");
   const [kept, setKept] = useState<"" | "yes" | "full">("");
@@ -132,7 +142,7 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
   const pic = useRef<HTMLInputElement>(null);
   const opening = useRef(0);
 
-  const t = themeOf(deck.theme);
+  const th = themeOf(deck.theme);
   const slide = deck.slides[Math.min(cur, deck.slides.length - 1)];
   const k = wrapW / deck.w;
   const chosen = slide.els.filter((e) => sel.includes(e.id));
@@ -188,9 +198,9 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
     if (edit) beginEdit(id); else setSel([id]);
   };
   const addText = () => add({ kind: "box", x: deck.w / 2 - 200, y: deck.h / 2 - 30, w: 400, h: 60, html: "", size: 24 }, true);
-  const addShape = (s: Shape) => add(s === "line" ? { kind: "box", shape: s, x: deck.w / 2 - 160, y: deck.h / 2 - 10, w: 320, h: 20, line: t.fg, lineW: 3 } : { kind: "box", shape: s, x: deck.w / 2 - 120, y: deck.h / 2 - 80, w: 240, h: 160, fill: t.accent, color: t.bg, align: "center", valign: "middle", size: 20 });
+  const addShape = (s: Shape) => add(s === "line" ? { kind: "box", shape: s, x: deck.w / 2 - 160, y: deck.h / 2 - 10, w: 320, h: 20, line: th.fg, lineW: 3 } : { kind: "box", shape: s, x: deck.w / 2 - 120, y: deck.h / 2 - 80, w: 240, h: 160, fill: th.accent, color: th.bg, align: "center", valign: "middle", size: 20 });
   const addTable = (rows = 3, cols = 3) => {
-    const cell = (r: number, c: number) => (r === 0 ? `Heading ${c + 1}` : "");
+    const cell = (r: number, c: number) => (r === 0 ? t("Heading {n}", { n: c + 1 }) : "");
     const html = `<table><tbody>${Array.from({ length: rows }, (_, r) => `<tr>${Array.from({ length: cols }, (_, c) => `<td>${cell(r, c) || "<br>"}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
     add({ kind: "box", x: deck.w / 2 - 320, y: deck.h / 2 - 80, w: 640, h: 160, html, size: 16 });
   };
@@ -204,7 +214,7 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
         const off = ids.length * 24;
         d = { ...d, slides: d.slides.map((sl, i) => (i === cur ? { ...sl, els: [...sl.els, { id, kind: "image" as const, src: p.src, x: Math.round((deck.w - w) / 2) + off, y: Math.round((deck.h - h) / 2) + off, w, h }] } : sl)) };
         ids.push(id);
-      } catch { setErr(`Couldn't read the picture ${f.name}.`); }
+      } catch { setErr(t("Couldn't read the picture {name}.", { name: f.name })); }
     }
     if (ids.length) { commit(d); setSel(ids); }
   };
@@ -463,23 +473,27 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
     if (!f) return;
     setErr(""); setOut(null);
     if (f.type.startsWith("image/")) { await addPictures([f]); return; }
-    if (!/\.pptx$/i.test(f.name)) { setErr("Open a PowerPoint file (.pptx). For .ppt or .odp, save it as .pptx first."); return; }
+    if (!/\.pptx$/i.test(f.name)) { setErr(t("Open a PowerPoint file (.pptx). For .ppt or .odp, save it as .pptx first.")); return; }
     // Only the file opened last is shown, however long each takes to read.
     const ticket = ++opening.current;
     try {
       const { fromPptx } = await import("@/lib/kit/lib/slides");
       const d = safeDeck(await fromPptx(new Uint8Array(await f.arrayBuffer())), clean);
-      if (!d) throw new Error("No slides found in that presentation.");
+      if (!d) throw new Error(t("No slides found in that presentation."));
       if (ticket === opening.current) start(d, f.name.replace(/\.[^.]+$/, ""));
     }
-    catch (e) { if (ticket === opening.current) setErr((e as Error).message || "Couldn't open that presentation."); }
+    catch (e) {
+      // The reader's own message (lib/kit/lib/slides.ts) in the page's language.
+      const m = (e as Error).message;
+      if (ticket === opening.current) setErr(m === "No slides found in this presentation." ? t("No slides found in this presentation.") : m || t("Couldn't open that presentation."));
+    }
   }
   async function saveAs() {
     const d = finishEdit();
     setBusy(true); setErr(""); setOut(null);
     try {
-      const io = await import("@/lib/kit/lib/slides"), file = name.trim() || "Presentation";
-      if (save === "pptx") setOut({ files: [{ name: `${file}.pptx`, blob: await io.toPptx(d, file), detail: `${d.slides.length} slide${d.slides.length === 1 ? "" : "s"}` }] });
+      const io = await import("@/lib/kit/lib/slides"), file = name.trim() || t("Presentation");
+      if (save === "pptx") setOut({ files: [{ name: `${file}.pptx`, blob: await io.toPptx(d, file), detail: t("{n|one:# slide|other:# slides}", { n: d.slides.length }) }] });
       else if (save === "pdf") {
         const { inFrame, paint } = await import("@/lib/office/topdf");
         const pdf = await inFrame(io.deckHtml(d, { title: file }), d.w, async (doc) => paint([...doc.querySelectorAll<HTMLElement>(".slide")].map((root) => {
@@ -497,7 +511,7 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
     clearHandoff();
     const saved = load();
     void Promise.resolve().then(() => {
-      if (saved) { setDeckRaw(saved.deck); hist.reset(saved.deck); setName(saved.name || "Presentation"); } else hist.reset(deck);
+      if (saved) { setDeckRaw(saved.deck); hist.reset(saved.deck); setName(saved.name || t("Presentation")); } else hist.reset(deck);
       if (f) void openFile(f);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -562,7 +576,7 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
 
   // ---------- what's drawn ----------
   const thumbs = useMemo(() => deck.slides.map((s) => <SlideView key={s.id} deck={deck} slide={s} />), [deck]);
-  const fontNow = one?.font ?? (one?.ph === "title" ? t.head : t.body);
+  const fontNow = one?.font ?? (one?.ph === "title" ? th.head : th.body);
   const sizeNow = one?.size ?? 18;
   const sep = (key: string) => <span key={key} className="mx-1 h-5 w-px shrink-0 bg-[var(--line)]" aria-hidden="true" />;
   const marksOn = (m: "b" | "i" | "u") => !editing && boxes.length > 0 && boxes.every((e) => hasMark(e.html ?? "", m));
@@ -572,69 +586,69 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
     <div className="grid min-w-0 gap-3">
       <style>{fontFaces(fontBase())}</style>
       <div className="flex flex-wrap items-center gap-2">
-        <input aria-label="Presentation name" className="field h-9 w-56 font-semibold" value={name} onChange={(e) => { setName(e.target.value); persist(deck, e.target.value); }} />
-        <span className="text-[12px] text-muted" aria-live="polite">{kept === "yes" ? "Kept in this browser" : kept === "full" ? "Too big to keep here: save it to your device" : ""}</span>
+        <input aria-label={t("Presentation name")} className="field h-9 w-56 font-semibold" value={name} onChange={(e) => { setName(e.target.value); persist(deck, e.target.value); }} />
+        <span className="text-[12px] text-muted" aria-live="polite">{kept === "yes" ? t("Kept in this browser") : kept === "full" ? t("Too big to keep here: save it to your device") : ""}</span>
         <span className="flex-1" />
-        <button type="button" className="btn h-9" onClick={() => setPanel(panel === "new" ? "" : "new")}><FilePlus2 size={15} />New</button>
-        <label className="btn h-9 cursor-pointer"><FileUp size={15} />Open<input type="file" className="sr-only" accept=".pptx,image/*" aria-label="Open a presentation" onChange={(e) => { void openFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
-        <button type="button" className="btn btn-primary h-9" onClick={() => presentAt(cur)} title="Present from this slide (F5: from the start)"><Play size={15} />Present</button>
+        <button type="button" className="btn h-9" onClick={() => setPanel(panel === "new" ? "" : "new")}><FilePlus2 size={15} />{t("New")}</button>
+        <label className="btn h-9 cursor-pointer"><FileUp size={15} />{t("Open")}<input type="file" className="sr-only" accept=".pptx,image/*" aria-label={t("Open a presentation")} onChange={(e) => { void openFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        <button type="button" className="btn btn-primary h-9" onClick={() => presentAt(cur)} title={t("Present from this slide (F5: from the start)")}><Play size={15} />{t("Present")}</button>
       </div>
       {panel === "new" && (
         <div className="card flex flex-wrap items-center gap-2 p-3">
-          <span className="text-[13px] text-muted">Start from</span>
-          {TEMPLATES.map(([key, n, make]) => <button key={key} type="button" className="btn h-9" onClick={() => { start(make(), key === "blank" ? "Presentation" : n); setPanel(""); }}>{n}</button>)}
+          <span className="text-[13px] text-muted">{t("Start from")}</span>
+          {TEMPLATES.map(([key, n, make]) => <button key={key} type="button" className="btn h-9" onClick={() => { start(make(), key === "blank" ? t("Presentation") : named(t, TEMPLATE_NAMES, key, n)); setPanel(""); }}>{named(t, TEMPLATE_NAMES, key, n)}</button>)}
         </div>
       )}
-      <div className="flex items-center gap-1 overflow-x-auto rounded-[12px] border border-line bg-[var(--panel)] p-1.5" role="toolbar" aria-label="Slide tools">
-        <Tb on={false} label="Undo" run={() => undo(-1)} hint="Ctrl+Z"><Undo2 size={15} /></Tb><Tb on={false} label="Redo" run={() => undo(1)} hint="Ctrl+Y"><Redo2 size={15} /></Tb>{sep("s0")}
-        <select aria-label="New slide" title="New slide (Ctrl+M)" className="field h-8 w-32 shrink-0 px-2 py-0 text-[13px]" value="" onChange={(e) => { if (e.target.value) addSlide(e.target.value as Layout); }}>
-          <option value="">+ New slide</option>{LAYOUTS.map(([key, l]) => <option key={key} value={key}>{l}</option>)}
+      <div className="flex items-center gap-1 overflow-x-auto rounded-[12px] border border-line bg-[var(--panel)] p-1.5" role="toolbar" aria-label={t("Slide tools")}>
+        <Tb on={false} label={t("Undo")} run={() => undo(-1)} hint="Ctrl+Z"><Undo2 size={15} /></Tb><Tb on={false} label={t("Redo")} run={() => undo(1)} hint="Ctrl+Y"><Redo2 size={15} /></Tb>{sep("s0")}
+        <select aria-label={t("New slide")} title={t("New slide (Ctrl+M)")} className="field h-8 w-32 shrink-0 px-2 py-0 text-[13px]" value="" onChange={(e) => { if (e.target.value) addSlide(e.target.value as Layout); }}>
+          <option value="">{t("+ New slide")}</option>{LAYOUTS.map(([key, l]) => <option key={key} value={key}>{named(t, LAYOUT_NAMES, key, l)}</option>)}
         </select>
-        <Tb on={false} label="Text box" run={addText}><Type size={15} /></Tb>
-        <select aria-label="Shape" title="Shape" className="field h-8 w-28 shrink-0 px-2 py-0 text-[13px]" value="" onChange={(e) => { if (e.target.value) addShape(e.target.value as Shape); }}>
-          <option value="">Shape</option>{SHAPES.map(([key, l]) => <option key={key} value={key}>{l}</option>)}
+        <Tb on={false} label={t("Text box")} run={addText}><Type size={15} /></Tb>
+        <select aria-label={t("Shape")} title={t("Shape")} className="field h-8 w-28 shrink-0 px-2 py-0 text-[13px]" value="" onChange={(e) => { if (e.target.value) addShape(e.target.value as Shape); }}>
+          <option value="">{t("Shape")}</option>{SHAPES.map(([key, l]) => <option key={key} value={key}>{named(t, SHAPE_NAMES, key, l)}</option>)}
         </select>
-        <Tb on={false} label="Picture" run={() => pic.current?.click()}><ImagePlus size={15} /></Tb>
-        <input ref={pic} type="file" accept="image/*" multiple className="sr-only" aria-label="Add pictures" tabIndex={-1} onChange={(e) => { void addPictures(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
-        <Tb on={false} label="Table" run={() => addTable()}><Table size={15} /></Tb>{sep("s1")}
-        <select aria-label="Font" title="Font" className="field h-8 w-32 shrink-0 px-2 py-0 text-[13px]" value={fontNow} disabled={!boxes.length} onChange={(e) => boxStyle({ font: e.target.value }, "font-family")}>{FONTS.map((f) => <option key={f} value={f}>{f}</option>)}</select>
-        <select aria-label="Text size" title="Text size" className="field h-8 w-16 shrink-0 px-2 py-0 text-[13px]" value={sizeNow} disabled={!boxes.length} onChange={(e) => boxStyle({ size: +e.target.value }, "font-size")}>{[...new Set([...SIZES, sizeNow])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{s}</option>)}</select>
-        <Tb on={marksOn("b")} label="Bold" run={() => mark("b")} hint="Ctrl+B"><Bold size={15} /></Tb><Tb on={marksOn("i")} label="Italic" run={() => mark("i")} hint="Ctrl+I"><Italic size={15} /></Tb><Tb on={marksOn("u")} label="Underline" run={() => mark("u")} hint="Ctrl+U"><Underline size={15} /></Tb>
-        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title="Text colour" onMouseDown={(e) => { if (editing) e.preventDefault(); }}>
-          <span className="text-[13px] font-bold" style={{ borderBottom: `3px solid ${one?.color ?? t.fg}` }}>A</span>
-          <input type="color" aria-label="Text colour" className="sr-only" value={one?.color ?? (one?.ph === "title" ? t.title : t.fg)} onChange={(e) => color(e.target.value)} />
+        <Tb on={false} label={t("Picture")} run={() => pic.current?.click()}><ImagePlus size={15} /></Tb>
+        <input ref={pic} type="file" accept="image/*" multiple className="sr-only" aria-label={t("Add pictures")} tabIndex={-1} onChange={(e) => { void addPictures(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
+        <Tb on={false} label={t("Table")} run={() => addTable()}><Table size={15} /></Tb>{sep("s1")}
+        <select aria-label={t("Font")} title={t("Font")} className="field h-8 w-32 shrink-0 px-2 py-0 text-[13px]" value={fontNow} disabled={!boxes.length} onChange={(e) => boxStyle({ font: e.target.value }, "font-family")}>{FONTS.map((f) => <option key={f} value={f}>{f}</option>)}</select>
+        <select aria-label={t("Text size")} title={t("Text size")} className="field h-8 w-16 shrink-0 px-2 py-0 text-[13px]" value={sizeNow} disabled={!boxes.length} onChange={(e) => boxStyle({ size: +e.target.value }, "font-size")}>{[...new Set([...SIZES, sizeNow])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{s}</option>)}</select>
+        <Tb on={marksOn("b")} label={t("Bold")} run={() => mark("b")} hint="Ctrl+B"><Bold size={15} /></Tb><Tb on={marksOn("i")} label={t("Italic")} run={() => mark("i")} hint="Ctrl+I"><Italic size={15} /></Tb><Tb on={marksOn("u")} label={t("Underline")} run={() => mark("u")} hint="Ctrl+U"><Underline size={15} /></Tb>
+        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title={t("Text colour")} onMouseDown={(e) => { if (editing) e.preventDefault(); }}>
+          <span className="text-[13px] font-bold" style={{ borderBottom: `3px solid ${one?.color ?? th.fg}` }}>A</span>
+          <input type="color" aria-label={t("Text colour")} className="sr-only" value={one?.color ?? (one?.ph === "title" ? th.title : th.fg)} onChange={(e) => color(e.target.value)} />
         </label>
-        <Tb on={one?.align === "left" || (!!one && !one.align)} label="Align left" run={() => boxStyle({ align: "left" }, "text-align")}><AlignLeft size={15} /></Tb>
-        <Tb on={one?.align === "center"} label="Centre" run={() => boxStyle({ align: "center" }, "text-align")}><AlignCenter size={15} /></Tb>
-        <Tb on={one?.align === "right"} label="Align right" run={() => boxStyle({ align: "right" }, "text-align")}><AlignRight size={15} /></Tb>
-        <select aria-label="Text position" title="Text position in the box" className="field h-8 w-24 shrink-0 px-2 py-0 text-[13px]" value={one?.valign ?? "top"} disabled={!boxes.length} onChange={(e) => boxStyle({ valign: e.target.value as El["valign"] })}><option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option></select>
-        <Tb on={!!one?.html?.includes("<li")} label="Bullets" run={bullets}><List size={15} /></Tb>
+        <Tb on={one?.align === "left" || (!!one && !one.align)} label={t("Align left")} run={() => boxStyle({ align: "left" }, "text-align")}><AlignLeft size={15} /></Tb>
+        <Tb on={one?.align === "center"} label={t("Centre")} run={() => boxStyle({ align: "center" }, "text-align")}><AlignCenter size={15} /></Tb>
+        <Tb on={one?.align === "right"} label={t("Align right")} run={() => boxStyle({ align: "right" }, "text-align")}><AlignRight size={15} /></Tb>
+        <select aria-label={t("Text position")} title={t("Text position in the box")} className="field h-8 w-24 shrink-0 px-2 py-0 text-[13px]" value={one?.valign ?? "top"} disabled={!boxes.length} onChange={(e) => boxStyle({ valign: e.target.value as El["valign"] })}><option value="top">{t("Top")}</option><option value="middle">{t("Middle")}</option><option value="bottom">{t("Bottom")}</option></select>
+        <Tb on={!!one?.html?.includes("<li")} label={t("Bullets")} run={bullets}><List size={15} /></Tb>
         {editing && inTbl && <TableTools run={tableOp} />}
         {sep("s2")}
-        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title="Fill colour">
+        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title={t("Fill colour")}>
           <span className="h-4 w-4 rounded-[4px] border border-line" style={{ background: one?.fill ?? "transparent" }} />
-          <input type="color" aria-label="Fill colour" className="sr-only" value={one?.fill ?? t.accent} onChange={(e) => { finishEdit(); updEls((x) => (x.kind === "box" ? { ...x, fill: e.target.value, shape: x.shape ?? "rect" } : x)); }} />
+          <input type="color" aria-label={t("Fill colour")} className="sr-only" value={one?.fill ?? th.accent} onChange={(e) => { finishEdit(); updEls((x) => (x.kind === "box" ? { ...x, fill: e.target.value, shape: x.shape ?? "rect" } : x)); }} />
         </label>
-        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title="Outline colour">
+        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title={t("Outline colour")}>
           <span className="h-4 w-4 rounded-[4px]" style={{ border: `3px solid ${one?.line ?? "var(--line)"}` }} />
-          <input type="color" aria-label="Outline colour" className="sr-only" value={one?.line ?? t.fg} onChange={(e) => { finishEdit(); updEls((x) => (x.kind === "box" ? { ...x, line: e.target.value, shape: x.shape ?? "rect" } : x)); }} />
+          <input type="color" aria-label={t("Outline colour")} className="sr-only" value={one?.line ?? th.fg} onChange={(e) => { finishEdit(); updEls((x) => (x.kind === "box" ? { ...x, line: e.target.value, shape: x.shape ?? "rect" } : x)); }} />
         </label>
-        <select aria-label="Fill and outline" title="Fill and outline" className="field h-8 w-28 shrink-0 px-2 py-0 text-[13px]" value="" disabled={!boxes.length} onChange={(e) => {
+        <select aria-label={t("Fill and outline")} title={t("Fill and outline")} className="field h-8 w-28 shrink-0 px-2 py-0 text-[13px]" value="" disabled={!boxes.length} onChange={(e) => {
           const v = e.target.value; finishEdit();
           updEls((x) => (v === "nofill" ? { ...x, fill: undefined } : v === "noline" ? { ...x, line: undefined } : v === "thin" ? { ...x, lineW: 1 } : v === "thick" ? { ...x, lineW: 4 } : { ...x, lineW: 2 }));
-        }}><option value="">Fill & line</option><option value="nofill">No fill</option><option value="noline">No outline</option><option value="thin">Thin line</option><option value="mid">Medium line</option><option value="thick">Thick line</option></select>
+        }}><option value="">{t("Fill & line")}</option><option value="nofill">{t("No fill")}</option><option value="noline">{t("No outline")}</option><option value="thin">{t("Thin line")}</option><option value="mid">{t("Medium line")}</option><option value="thick">{t("Thick line")}</option></select>
         {sep("s3")}
-        <select aria-label="Arrange" title="Arrange" className="field h-8 w-28 shrink-0 px-2 py-0 text-[13px]" value="" disabled={!sel.length} onChange={(e) => { const v = e.target.value; if (["front", "forward", "backward", "back"].includes(v)) order(v); else if (v) alignTo(v); }}>
-          <option value="">Arrange</option><option value="front">Bring to front</option><option value="forward">Bring forward</option><option value="backward">Send backward</option><option value="back">Send to back</option>
-          <option value="left">Align left</option><option value="center">Align centre</option><option value="right">Align right</option><option value="top">Align top</option><option value="middle">Align middle</option><option value="bottom">Align bottom</option>
+        <select aria-label={t("Arrange")} title={t("Arrange")} className="field h-8 w-28 shrink-0 px-2 py-0 text-[13px]" value="" disabled={!sel.length} onChange={(e) => { const v = e.target.value; if (["front", "forward", "backward", "back"].includes(v)) order(v); else if (v) alignTo(v); }}>
+          <option value="">{t("Arrange")}</option><option value="front">{t("Bring to front")}</option><option value="forward">{t("Bring forward")}</option><option value="backward">{t("Send backward")}</option><option value="back">{t("Send to back")}</option>
+          <option value="left">{t("Align left")}</option><option value="center">{t("Align centre")}</option><option value="right">{t("Align right")}</option><option value="top">{t("Align top")}</option><option value="middle">{t("Align middle")}</option><option value="bottom">{t("Align bottom")}</option>
         </select>
-        <Tb on={false} label="Duplicate" run={duplicate} hint="Ctrl+D"><Copy size={15} /></Tb><Tb on={false} label="Delete" run={remove} hint="Delete"><Trash2 size={15} /></Tb>{sep("s4")}
-        <select aria-label="Theme" title="Theme" className="field h-8 w-28 shrink-0 px-2 py-0 text-[13px]" value={deck.theme} onChange={(e) => { const d = finishEdit(); commit({ ...d, theme: e.target.value }); }}>{THEMES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title="Slide background">
-          <span className="h-4 w-4 rounded-full border border-line" style={{ background: slide.bg ?? t.bg }} />
-          <input type="color" aria-label="Slide background" className="sr-only" value={slide.bg ?? t.bg} onChange={(e) => { const d = finishEdit(); withSlide((s) => ({ ...s, bg: e.target.value }), d); }} />
+        <Tb on={false} label={t("Duplicate")} run={duplicate} hint="Ctrl+D"><Copy size={15} /></Tb><Tb on={false} label={t("Delete")} run={remove} hint="Delete"><Trash2 size={15} /></Tb>{sep("s4")}
+        <select aria-label={t("Theme")} title={t("Theme")} className="field h-8 w-28 shrink-0 px-2 py-0 text-[13px]" value={deck.theme} onChange={(e) => { const d = finishEdit(); commit({ ...d, theme: e.target.value }); }}>{THEMES.map((x) => <option key={x.id} value={x.id}>{named(t, THEME_NAMES, x.id, x.name)}</option>)}</select>
+        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title={t("Slide background")}>
+          <span className="h-4 w-4 rounded-full border border-line" style={{ background: slide.bg ?? th.bg }} />
+          <input type="color" aria-label={t("Slide background")} className="sr-only" value={slide.bg ?? th.bg} onChange={(e) => { const d = finishEdit(); withSlide((s) => ({ ...s, bg: e.target.value }), d); }} />
         </label>
-        <select aria-label="Slide size" title="Slide size" className="field h-8 w-20 shrink-0 px-2 py-0 text-[13px]" value={deck.h / deck.w < 0.6 ? "16:9" : "4:3"} onChange={(e) => {
+        <select aria-label={t("Slide size")} title={t("Slide size")} className="field h-8 w-20 shrink-0 px-2 py-0 text-[13px]" value={deck.h / deck.w < 0.6 ? "16:9" : "4:3"} onChange={(e) => {
           const d = finishEdit(), h = e.target.value === "16:9" ? 540 : 720, r = h / d.h;
           commit({ ...d, h, slides: d.slides.map((s) => ({ ...s, els: s.els.map((x) => ({ ...x, y: Math.round(x.y * r), h: x.kind === "image" ? x.h : Math.round(x.h * r) })) })) });
         }}><option value="16:9">16:9</option><option value="4:3">4:3</option></select>
@@ -644,11 +658,11 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
         <div className="order-2 flex min-w-0 gap-2 overflow-x-auto pb-1 lg:order-1 lg:max-h-[640px] lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden">
           {/* The list holds only the slides; its box is "contents" so they stay
               items of the scrolling row, and the slide buttons sit beside it. */}
-          <div role="list" aria-label="Slides" className="contents">
+          <div role="list" aria-label={t("Slides")} className="contents">
           {deck.slides.map((s, i) => (
             <div key={s.id} role="listitem" className="flex shrink-0 items-start gap-1.5">
               <span className="tabular w-4 pt-1 text-right text-[11px] text-muted">{i + 1}</span>
-              <button type="button" aria-label={`Slide ${i + 1}`} aria-current={i === cur ? "true" : undefined} draggable
+              <button type="button" aria-label={t("Slide {n}", { n: i + 1 })} aria-current={i === cur ? "true" : undefined} draggable
                 onDragStart={(e) => e.dataTransfer.setData("text/x-slide", String(i))} onDragOver={(e) => { if (e.dataTransfer.types.includes("text/x-slide")) e.preventDefault(); }}
                 onDrop={(e) => { const from = Number(e.dataTransfer.getData("text/x-slide")); if (!Number.isNaN(from)) { e.preventDefault(); moveSlide(from, i); } }}
                 onClick={() => goSlide(i)}
@@ -659,17 +673,17 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
           ))}
           </div>
           <div className="flex shrink-0 items-center gap-1 lg:pl-5">
-            <button type="button" className="icon-btn h-8 w-8" aria-label="Add slide" title="Add slide" onClick={() => addSlide(deck.slides.length ? "content" : "title")}><Plus size={15} /></button>
-            <button type="button" className="icon-btn h-8 w-8" aria-label="Duplicate slide" title="Duplicate slide" onClick={dupSlide}><Copy size={14} /></button>
-            <button type="button" className="icon-btn h-8 w-8" aria-label="Move slide up" title="Move slide up" disabled={cur === 0} onClick={() => moveSlide(cur, cur - 1)}><ChevronUp size={15} /></button>
-            <button type="button" className="icon-btn h-8 w-8" aria-label="Move slide down" title="Move slide down" disabled={cur >= deck.slides.length - 1} onClick={() => moveSlide(cur, cur + 1)}><ChevronDown size={15} /></button>
-            <button type="button" className="icon-btn h-8 w-8" aria-label="Delete slide" title="Delete slide" onClick={delSlide}><Trash2 size={14} /></button>
+            <button type="button" className="icon-btn h-8 w-8" aria-label={t("Add slide")} title={t("Add slide")} onClick={() => addSlide(deck.slides.length ? "content" : "title")}><Plus size={15} /></button>
+            <button type="button" className="icon-btn h-8 w-8" aria-label={t("Duplicate slide")} title={t("Duplicate slide")} onClick={dupSlide}><Copy size={14} /></button>
+            <button type="button" className="icon-btn h-8 w-8" aria-label={t("Move slide up")} title={t("Move slide up")} disabled={cur === 0} onClick={() => moveSlide(cur, cur - 1)}><ChevronUp size={15} /></button>
+            <button type="button" className="icon-btn h-8 w-8" aria-label={t("Move slide down")} title={t("Move slide down")} disabled={cur >= deck.slides.length - 1} onClick={() => moveSlide(cur, cur + 1)}><ChevronDown size={15} /></button>
+            <button type="button" className="icon-btn h-8 w-8" aria-label={t("Delete slide")} title={t("Delete slide")} onClick={delSlide}><Trash2 size={14} /></button>
           </div>
         </div>
 
         <div className="order-1 grid min-w-0 gap-2 lg:order-2">
           <div ref={wrap} className="min-w-0">
-            <div ref={stage} tabIndex={0} role="application" aria-label={`Slide ${cur + 1} of ${deck.slides.length}`} aria-roledescription="slide editor"
+            <div ref={stage} tabIndex={0} role="application" aria-label={t("Slide {n} of {total}", { n: cur + 1, total: deck.slides.length })} aria-roledescription={t("slide editor")}
               className="sl-stage relative overflow-hidden rounded-[8px] shadow-[0_0_0_1px_var(--line)] outline-none" style={{ width: deck.w * k, height: deck.h * k }}
               onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onKeyDown={onKey}
               onCopy={(e) => onCopy(e, false)} onCut={(e) => onCopy(e, true)} onPaste={onPaste} onDragOver={(e) => e.preventDefault()} onDrop={onDrop}
@@ -681,7 +695,7 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
                 <div key={e.id} className="sl-sel" style={{ left: e.x * k, top: e.y * k, width: e.w * k, height: e.h * k, transform: e.rot ? `rotate(${e.rot}deg)` : undefined }}>
                   {one && !editing && <>
                     {HANDLES.map((h) => <span key={h} data-handle={h} className={`sl-h sl-h-${h}`} />)}
-                    <span data-handle="rot" className="sl-h sl-h-rot" title="Turn (Shift: 15° steps)" />
+                    <span data-handle="rot" className="sl-h sl-h-rot" title={t("Turn (Shift: 15° steps)")} />
                   </>}
                 </div>
               ))}
@@ -690,15 +704,15 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
               {guides.box && <div className="sl-marquee" style={{ left: guides.box.x * k, top: guides.box.y * k, width: guides.box.w * k, height: guides.box.h * k }} />}
             </div>
           </div>
-          <textarea aria-label="Speaker notes" placeholder="Speaker notes" rows={2} className="field min-h-[56px] resize-y text-[14px]" value={slide.notes ?? ""}
+          <textarea aria-label={t("Speaker notes")} placeholder={t("Speaker notes")} rows={2} className="field min-h-[56px] resize-y text-[14px]" value={slide.notes ?? ""}
             onChange={(e) => { const v = e.target.value; setDeckRaw((d) => { const n = { ...d, slides: d.slides.map((s, i) => (i === cur ? { ...s, notes: v } : s)) }; persist(n, name); return n; }); }}
             onBlur={keepNotes} />
         </div>
       </div>
 
       <div className="card flex flex-wrap items-end gap-3 p-4">
-        <label className="grid gap-1 text-[13px] font-medium text-muted">Save as<select className="field h-10 w-56" value={save} onChange={(e) => setSave(e.target.value)}><option value="pptx">PowerPoint (.pptx)</option><option value="pdf">PDF</option><option value="html">Web page that presents</option></select></label>
-        <button type="button" className="btn btn-primary h-10" onClick={saveAs} disabled={busy}><Download size={16} />{busy ? "Saving…" : "Save"}</button>
+        <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Save as")}<select className="field h-10 w-56" value={save} onChange={(e) => setSave(e.target.value)}><option value="pptx">PowerPoint (.pptx)</option><option value="pdf">PDF</option><option value="html">{t("Web page that presents")}</option></select></label>
+        <button type="button" className="btn btn-primary h-10" onClick={saveAs} disabled={busy}><Download size={16} />{busy ? t("Saving…") : t("Save")}</button>
       </div>
       <section aria-live="polite" aria-busy={busy} className="min-w-0">
         {err && <Result out={{ error: err }} tool={tool} />}
@@ -706,7 +720,7 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
       </section>
 
       {present !== null && (
-        <div ref={show} tabIndex={-1} role="dialog" aria-label={`Presenting slide ${present + 1} of ${deck.slides.length}`} className="sl-show fixed inset-0 z-[200] bg-black outline-none" onKeyDown={onShowKey}
+        <div ref={show} tabIndex={-1} role="dialog" aria-label={t("Presenting slide {n} of {total}", { n: present + 1, total: deck.slides.length })} className="sl-show fixed inset-0 z-[200] bg-black outline-none" onKeyDown={onShowKey}
           onClick={(e) => { setBlack(false); step(e.clientX < innerWidth / 3 ? -1 : 1); }}
           onTouchStart={(e) => { swipe.current = e.touches[0].clientX; }} onTouchEnd={(e) => { if (swipe.current === null) return; const dx = e.changedTouches[0].clientX - swipe.current; swipe.current = null; if (Math.abs(dx) > 40) { e.preventDefault(); step(dx < 0 ? 1 : -1); } }}>
           {!black && (
@@ -715,7 +729,7 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
             </div>
           )}
           <span className="tabular absolute bottom-2 right-14 text-[12px] text-white/50">{present + 1} / {deck.slides.length}</span>
-          <button type="button" aria-label="Stop presenting" className="absolute right-2 top-2 grid h-10 w-10 place-items-center rounded-full text-white/60 hover:text-white" onClick={(e) => { e.stopPropagation(); setPresent(null); }}><X size={20} /></button>
+          <button type="button" aria-label={t("Stop presenting")} className="absolute right-2 top-2 grid h-10 w-10 place-items-center rounded-full text-white/60 hover:text-white" onClick={(e) => { e.stopPropagation(); setPresent(null); }}><X size={20} /></button>
         </div>
       )}
     </div>

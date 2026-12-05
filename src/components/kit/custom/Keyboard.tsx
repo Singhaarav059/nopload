@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
+import { N_, useKitT } from "../words";
 
 // ANSI layout by event.code, so it reads the physical key whatever the language.
 type K = [code: string, label: string, w?: number];
@@ -23,9 +24,10 @@ const SIDE: K[][] = [
 const ALL = [...ROWS, ...SIDE].flat().filter((k) => k[0]).length;
 
 type Press = { key: string; code: string; keyCode: number; location: number; mods: string; repeat: boolean; t: number };
-const LOC = ["Standard", "Left", "Right", "Numpad"];
+const LOC = [N_("Standard"), N_("Left"), N_("Right"), N_("Numpad")];
 
 export default function Keyboard() {
+  const t = useKitT();
   const [down, setDown] = useState<Set<string>>(new Set());
   const [seen, setSeen] = useState<Set<string>>(new Set());
   const [log, setLog] = useState<Press[]>([]);
@@ -64,10 +66,10 @@ export default function Keyboard() {
               <div className="text-[clamp(40px,9vw,72px)] font-semibold leading-none">{last.key.length === 1 ? last.key : last.key}</div>
               <div className="text-[14px] text-muted">{last.mods ? `${last.mods} + ` : ""}{last.code}</div>
             </>
-          ) : <div className="text-[18px] text-muted">Press any key</div>}
+          ) : <div className="text-[18px] text-muted">{t("Press any key")}</div>}
         </div>
         <dl className="card grid grid-cols-2 gap-x-6 gap-y-2 p-4 text-[14px] md:min-w-[280px]">
-          {[["event.key", last?.key], ["event.code", last?.code], ["keyCode (legacy)", last?.keyCode], ["Location", last ? LOC[last.location] : undefined], ["Modifiers", last?.mods || (last ? "None" : undefined)], ["Repeat", last ? (last.repeat ? "Yes" : "No") : undefined], ["Keys tested", `${[...seen].filter((c) => [...ROWS, ...SIDE].flat().some((k) => k[0] === c)).length} / ${ALL}`]].map(([k, v]) => (
+          {[["event.key", last?.key], ["event.code", last?.code], ["keyCode (legacy)", last?.keyCode], [t("Location"), last ? t(LOC[last.location]) : undefined], [t("Modifiers"), last?.mods || (last ? t("None") : undefined)], [t("Repeat"), last ? (last.repeat ? t("Yes") : t("No")) : undefined], [t("Keys tested"), `${[...seen].filter((c) => [...ROWS, ...SIDE].flat().some((k) => k[0] === c)).length} / ${ALL}`]].map(([k, v]) => (
             <div key={k as string} className="contents"><dt className="text-muted">{k}</dt><dd className="tabular font-medium">{v ?? "—"}</dd></div>
           ))}
         </dl>
@@ -79,12 +81,12 @@ export default function Keyboard() {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="btn" onClick={() => { setSeen(new Set()); setLog([]); setDown(new Set()); }}><RotateCcw size={16} />Reset</button>
-        <span className="text-[14px] text-muted">Keys turn grey once they work. Some keys (Fn, Print Screen, media keys) never reach web pages.</span>
+        <button type="button" className="btn" onClick={() => { setSeen(new Set()); setLog([]); setDown(new Set()); }}><RotateCcw size={16} />{t("Reset")}</button>
+        <span className="text-[14px] text-muted">{t("Keys turn grey once they work. Some keys (Fn, Print Screen, media keys) never reach web pages.")}</span>
       </div>
       {log.length > 0 && (
         <div className="card overflow-x-auto p-0">
-          <table className="w-full text-[14px]"><thead><tr className="text-left text-muted"><th className="p-2 ps-4">key</th><th className="p-2">code</th><th className="p-2">keyCode</th><th className="p-2">Modifiers</th><th className="p-2 pe-4">Gap</th></tr></thead>
+          <table className="w-full text-[14px]"><thead><tr className="text-left text-muted"><th className="p-2 ps-4">key</th><th className="p-2">code</th><th className="p-2">keyCode</th><th className="p-2">{t("Modifiers")}</th><th className="p-2 pe-4">{t("Gap")}</th></tr></thead>
             <tbody className="tabular">{log.map((p, i) => <tr key={p.t + p.code} className="border-t border-line"><td className="p-2 ps-4 font-medium">{p.key}</td><td className="p-2">{p.code}</td><td className="p-2">{p.keyCode}</td><td className="p-2">{p.mods || "—"}</td><td className="p-2 pe-4 text-muted">{log[i + 1] ? `${Math.round(p.t - log[i + 1].t)} ms` : ""}</td></tr>)}</tbody></table>
         </div>
       )}

@@ -16,8 +16,10 @@ import { studioVoice, studioVoicesFor, voiceName, type StudioVoice } from "@/lib
 import type { DeviceEngine, Engine, StudioEngine } from "@/lib/ai/speak";
 import { detectLanguage, deviceAvailability, hasDeviceTranslator, NeedsServer, NoTranslator, translateText } from "@/lib/ai/translate-text";
 import { save } from "../KitWorkspace";
+import { N_, useKitT } from "../words";
 
-const SAMPLE = "Hello! This is AllKit's text to speech. Pick a language and a voice, set the speed and pitch, then press Play. Pick a voice in another language and the text is translated into it first. Everything runs on your device, and your text is never uploaded unless you choose the studio voice or server translation.";
+// The sample is shown, and read, in the page language.
+const SAMPLE = N_("Hello! This is AllKit's text to speech. Pick a language and a voice, set the speed and pitch, then press Play. Pick a voice in another language and the text is translated into it first. Everything runs on your device, and your text is never uploaded unless you choose the studio voice or server translation.");
 const STORE = "nopload:tts";
 
 // translate: put the text into the voice's language; server: the visitor agreed to server translation
@@ -25,7 +27,7 @@ const STORE = "nopload:tts";
 // studio: the named studio voice ("" = the standard one); gender: only female or male voices ("" = any).
 type Prefs = { lang: string; voice: string; rate: number; pitch: number; volume: number; engine: "device" | "studio"; gap: number; translate: boolean; server: boolean; src: string; studio: string; gender: Gender };
 const DEFAULTS: Prefs = { lang: "", voice: "", rate: 1, pitch: 1, volume: 1, engine: "device", gap: 0, translate: true, server: false, src: "", studio: "", gender: "" };
-const GENDER: Record<Gender, string> = { "": "Any", f: "Female", m: "Male" };
+const GENDER: Record<Gender, string> = { "": N_("Any"), f: N_("Female"), m: N_("Male") };
 // What a named studio voice says when previewed.
 const HELLO: Record<string, (n: string) => string> = { en: (n) => `Hi, I'm ${n}. This is how I sound.`, es: (n) => `Hola, soy ${n}. Así suena mi voz.` };
 const regionName = (lang: string, region: string, page: string) => { try { return new Intl.DisplayNames([page], { type: "language" }).of(`${lang}-${region}`) ?? region; } catch { return region; } };
@@ -66,7 +68,8 @@ function sentencesOf(text: string, lang: string): { text: string; at: number }[]
 
 export default function TextToSpeech({ tool }: { tool: KitTool }) {
   void tool;
-  const [text, setText] = useState(SAMPLE);
+  const t = useKitT();
+  const [text, setText] = useState(() => t(SAMPLE));
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULTS);
   const [studioLangs, setStudioLangs] = useState<string[]>([]);
@@ -203,7 +206,7 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
     if (!list.length) return;
     const id = ++run.current;
     const e = await makeEngine();
-    if (!e) { setError("This browser has no speech voices. Try Chrome, Edge or Safari."); return; }
+    if (!e) { setError(t("This browser has no speech voices. Try Chrome, Edge or Safari.")); return; }
     engine.current = e;
     setState("playing");
     for (let i = Math.max(0, Math.min(from, list.length - 1)); i < list.length; i++) {
@@ -215,7 +218,7 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
         await e.say({ passage: 0, text: s.text, at: s.at, style: "body", before: 0, after: 0 }, prefs.rate, (a, b) => id === run.current && setWord([a, b]));
       } catch (err) {
         if (id !== run.current) return;
-        setError(useStudio ? ((err as Error)?.message === "429" ? (studioPick ? "Today's allowance for the named studio voices is used up; pick Standard or a device voice." : "Today's studio-voice allowance is used up; try again tomorrow, or use a device voice.") : "The studio voice isn't answering right now; switch to a device voice.") : String((err as Error)?.message || err));
+        setError(useStudio ? ((err as Error)?.message === "429" ? (studioPick ? t("Today's allowance for the named studio voices is used up; pick Standard or a device voice.") : t("Today's studio-voice allowance is used up; try again tomorrow, or use a device voice.")) : t("The studio voice isn't answering right now; switch to a device voice.")) : String((err as Error)?.message || err));
         break;
       }
       if (prefs.gap > 0 && id === run.current) await new Promise((ok) => setTimeout(ok, prefs.gap * 1000));
@@ -248,7 +251,7 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
     stop(); setError("");
     try {
       const r = await fetch("/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task: "speak", text: HELLO[x.lang](voiceName(x)), language: x.lang, voice: x.id }) });
-      if (!r.ok || !(r.headers.get("Content-Type") ?? "").startsWith("audio/")) throw new Error(r.status === 429 ? "Today's allowance for the named studio voices is used up." : "The studio voice isn't answering right now.");
+      if (!r.ok || !(r.headers.get("Content-Type") ?? "").startsWith("audio/")) throw new Error(r.status === 429 ? t("Today's allowance for the named studio voices is used up.") : t("The studio voice isn't answering right now."));
       const url = URL.createObjectURL(await r.blob());
       hello.current?.pause();
       const a = (hello.current = new Audio(url));
@@ -271,8 +274,8 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
       const parts: AudioBuffer[] = [];
       for (let i = 0; i < chunks.length; i++) {
         const r = await fetch("/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task: "speak", text: chunks[i], language: lang, ...(studioPick ? { voice: studioPick.id } : {}) }) });
-        if (r.status === 429) throw new Error(studioPick ? "Today's allowance for the named studio voices is used up; pick Standard or a device voice." : "Today's studio-voice allowance is used up; try again tomorrow, or use a device voice.");
-        if (!r.ok || !(r.headers.get("Content-Type") ?? "").startsWith("audio/")) throw new Error("The studio voice isn't answering right now.");
+        if (r.status === 429) throw new Error(studioPick ? t("Today's allowance for the named studio voices is used up; pick Standard or a device voice.") : t("Today's studio-voice allowance is used up; try again tomorrow, or use a device voice."));
+        if (!r.ok || !(r.headers.get("Content-Type") ?? "").startsWith("audio/")) throw new Error(t("The studio voice isn't answering right now."));
         parts.push(await decodeAudio(await r.blob()));
         setSaving((i + 1) / chunks.length);
       }
@@ -292,14 +295,14 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
 
   async function openFile(f: File | undefined) {
     if (!f) return;
-    if (f.size > 2_000_000) { setError("That file is over 2 MB of text; paste part of it instead."); return; }
+    if (f.size > 2_000_000) { setError(t("That file is over 2 MB of text; paste part of it instead.")); return; }
     setText(await f.text());
   }
-  const edit = (t: string) => { if (state !== "idle") stop(); setText(t); };
+  const edit = (v: string) => { if (state !== "idle") stop(); setText(v); };
 
   const cur = sentences[at];
   const reading = (
-    <div className="field min-h-[220px] overflow-auto whitespace-pre-wrap text-[15px] leading-relaxed" lang={lang} aria-label="Text being read">
+    <div className="field min-h-[220px] overflow-auto whitespace-pre-wrap text-[15px] leading-relaxed" lang={lang} aria-label={t("Text being read")}>
       {said.slice(0, cur?.at ?? 0)}
       <mark className="rounded bg-surface-2 text-ink">
         {cur && word && word[0] >= cur.at && word[1] <= cur.at + cur.text.length ? (
@@ -316,24 +319,26 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
       <div className="kw-main">
         <div className="card kw-area">
           <span className="kw-area-head">
-            <label className="kw-area-label" htmlFor="tts-text">Text</label>
+            <label className="kw-area-label" htmlFor="tts-text">{t("Text")}</label>
             <span className="flex flex-wrap items-center gap-1.5">
-              <span className="kw-count tabular">{[...text].length.toLocaleString()} chars · {totalWords.toLocaleString()} words · about {minutes < 1 ? `${Math.max(1, Math.round(minutes * 60))} s` : `${Math.round(minutes)} min`}</span>
-              <label className="btn btn-quiet btn-sm cursor-pointer"><FileUp size={14} /> Open .txt<input type="file" accept=".txt,.md,.srt,.vtt,text/plain" className="sr-only" onChange={(e) => { void openFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
-              {text ? <button type="button" className="btn btn-quiet btn-sm" onClick={() => { stop(); setText(""); }}><X size={14} /> Clear</button> : <button type="button" className="btn btn-quiet btn-sm" onClick={() => setText(SAMPLE)}>Sample</button>}
+              <span className="kw-count tabular">{minutes < 1
+                ? t("{c} chars · {w} words · about {n} s", { c: [...text].length.toLocaleString(), w: totalWords.toLocaleString(), n: Math.max(1, Math.round(minutes * 60)) })
+                : t("{c} chars · {w} words · about {n} min", { c: [...text].length.toLocaleString(), w: totalWords.toLocaleString(), n: Math.round(minutes) })}</span>
+              <label className="btn btn-quiet btn-sm cursor-pointer"><FileUp size={14} /> {t("Open .txt")}<input type="file" accept=".txt,.md,.srt,.vtt,text/plain" className="sr-only" onChange={(e) => { void openFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
+              {text ? <button type="button" className="btn btn-quiet btn-sm" onClick={() => { stop(); setText(""); }}><X size={14} /> {t("Clear")}</button> : <button type="button" className="btn btn-quiet btn-sm" onClick={() => setText(t(SAMPLE))}>{t("Sample")}</button>}
             </span>
           </span>
           {state === "idle" || needs ? (
-            <textarea id="tts-text" className={`field resize-y text-[15px] leading-relaxed ${needs ? "min-h-[140px]" : "min-h-[220px]"}`} rows={needs ? 6 : 9} value={text} onChange={(e) => edit(e.target.value)} placeholder="Type or paste the text to read aloud, in any language" lang={src ?? undefined} />
+            <textarea id="tts-text" className={`field resize-y text-[15px] leading-relaxed ${needs ? "min-h-[140px]" : "min-h-[220px]"}`} rows={needs ? 6 : 9} value={text} onChange={(e) => edit(e.target.value)} placeholder={t("Type or paste the text to read aloud, in any language")} lang={src ?? undefined} />
           ) : reading}
-          <span className="kw-help">{src ? `Written in ${srcName}${prefs.src ? "" : " (detected)"}.` : text.trim() ? "Couldn't tell which language this is; choose it under “Text is in”." : ""}</span>
+          <span className="kw-help">{src ? (prefs.src ? t("Written in {lang}.", { lang: srcName }) : t("Written in {lang} (detected).", { lang: srcName })) : text.trim() ? t("Couldn't tell which language this is; choose it under “Text is in”.") : ""}</span>
         </div>
 
         {needs && (
           <div className="card kw-area" data-tts-translation>
             <span className="kw-area-head">
-              <label className="kw-area-label" htmlFor="tts-spoken"><Languages size={14} className="me-1 inline" aria-hidden />Spoken in {toName}</label>
-              <span className="kw-count">{ready ? (spoken.engine === "device" ? `Translated from ${srcName} on this device` : `Translated from ${srcName} by AllKit's server`) : tState === "working" ? `Translating from ${srcName}…${tProgress > 0 && tProgress < 1 ? ` ${Math.round(tProgress * 100)}%` : ""}` : ""}</span>
+              <label className="kw-area-label" htmlFor="tts-spoken"><Languages size={14} className="me-1 inline" aria-hidden />{t("Spoken in {lang}", { lang: toName })}</label>
+              <span className="kw-count">{ready ? (spoken.engine === "device" ? t("Translated from {lang} on this device", { lang: srcName }) : t("Translated from {lang} by AllKit's server", { lang: srcName })) : tState === "working" ? (tProgress > 0 && tProgress < 1 ? t("Translating from {lang}… {pct}%", { lang: srcName, pct: Math.round(tProgress * 100) }) : t("Translating from {lang}…", { lang: srcName })) : ""}</span>
             </span>
             {ready && state !== "idle" ? reading : ready ? (
               <textarea id="tts-spoken" className="field min-h-[140px] resize-y text-[15px] leading-relaxed" rows={6} lang={targetTag} value={spoken.text} onChange={(e) => setSpoken({ ...spoken, text: e.target.value })} aria-describedby="tts-spoken-help" />
@@ -341,94 +346,98 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
               <div className="field grid min-h-[140px] place-items-center p-4 text-center text-[14px] text-muted" aria-live="polite">
                 {tState === "download" ? (
                   <span className="grid justify-items-center gap-2">
-                    <span>{srcName} to {toName} needs a one-time language download. It stays on this device, and translating then works offline.</span>
-                    <button type="button" className="btn btn-sm" onClick={() => void translate(true)}><Download size={14} /> Download and translate</button>
+                    <span>{t("{from} to {to} needs a one-time language download. It stays on this device, and translating then works offline.", { from: srcName, to: toName })}</span>
+                    <button type="button" className="btn btn-sm" onClick={() => void translate(true)}><Download size={14} /> {t("Download and translate")}</button>
                   </span>
                 ) : tState === "server" ? (
                   <span className="grid justify-items-center gap-2">
-                    <span>This browser can&apos;t translate {srcName} to {toName} on the device{onDevice ? "" : " (Chrome 138 or later on a computer can)"}. AllKit&apos;s server can: your text is sent there to be translated.</span>
+                    <span>{onDevice
+                      ? t("This browser can't translate {from} to {to} on the device. AllKit's server can: your text is sent there to be translated.", { from: srcName, to: toName })
+                      : t("This browser can't translate {from} to {to} on the device (Chrome 138 or later on a computer can). AllKit's server can: your text is sent there to be translated.", { from: srcName, to: toName })}</span>
                     <span className="flex flex-wrap justify-center gap-2">
-                      <button type="button" className="btn btn-sm" onClick={() => { set({ server: true }); void translate(true, true); }}>Translate on AllKit&apos;s server</button>
-                      <button type="button" className="btn btn-quiet btn-sm" onClick={() => set({ translate: false })}>Read the text as written</button>
+                      <button type="button" className="btn btn-sm" onClick={() => { set({ server: true }); void translate(true, true); }}>{t("Translate on AllKit's server")}</button>
+                      <button type="button" className="btn btn-quiet btn-sm" onClick={() => set({ translate: false })}>{t("Read the text as written")}</button>
                     </span>
                   </span>
                 ) : tState === "none" ? (
-                  <span>Neither this browser nor this copy of the site can translate {srcName} to {toName}. Chrome 138 or later on a computer translates on the device; or turn translation off to hear the text as written.</span>
+                  <span>{t("Neither this browser nor this copy of the site can translate {from} to {to}. Chrome 138 or later on a computer translates on the device; or turn translation off to hear the text as written.", { from: srcName, to: toName })}</span>
                 ) : tState === "failed" ? (
-                  <span className="grid justify-items-center gap-2"><span>The translation didn&apos;t work.</span><button type="button" className="btn btn-sm" onClick={() => void translate(true)}>Try again</button></span>
+                  <span className="grid justify-items-center gap-2"><span>{t("The translation didn't work.")}</span><button type="button" className="btn btn-sm" onClick={() => void translate(true)}>{t("Try again")}</button></span>
                 ) : (
-                  <span className="flex items-center gap-2"><Loader2 size={15} className="animate-spin" /> Translating into {toName}…</span>
+                  <span className="flex items-center gap-2"><Loader2 size={15} className="animate-spin" /> {t("Translating into {lang}…", { lang: toName })}</span>
                 )}
               </div>
             )}
             <span id="tts-spoken-help" className="kw-help">
-              {ready ? `This is what the ${toName} voice reads. Edit it if you like; changing the text above translates it again.` : `The ${toName} voice reads this translation, not the ${srcName} text.`}
-              {ready && spoken.engine === "server" && <> <button type="button" className="underline" onClick={() => { set({ server: false }); setSpoken(null); }}>Stop using the server</button></>}
+              {ready ? t("This is what the {lang} voice reads. Edit it if you like; changing the text above translates it again.", { lang: toName }) : t("The {to} voice reads this translation, not the {from} text.", { to: toName, from: srcName })}
+              {ready && spoken.engine === "server" && <> <button type="button" className="underline" onClick={() => { set({ server: false }); setSpoken(null); }}>{t("Stop using the server")}</button></>}
             </span>
           </div>
         )}
         {!prefs.translate && src && text.trim() && baseOf(src) !== baseOf(target) && (
-          <p className="text-[13px] text-muted">Translation is off, so the {toName} voice reads the {srcName} text as written.</p>
+          <p className="text-[13px] text-muted">{t("Translation is off, so the {to} voice reads the {from} text as written.", { to: toName, from: srcName })}</p>
         )}
 
-        <div className="card flex flex-wrap items-center gap-2 p-3" role="group" aria-label="Playback">
+        <div className="card flex flex-wrap items-center gap-2 p-3" role="group" aria-label={t("Playback")}>
           {state === "playing" ? (
-            <button type="button" className="btn btn-primary" onClick={pause}><Pause size={16} /> Pause</button>
+            <button type="button" className="btn btn-primary" onClick={pause}><Pause size={16} /> {t("Pause")}</button>
           ) : state === "paused" ? (
-            <button type="button" className="btn btn-primary" onClick={resume}><Play size={16} /> Resume</button>
+            <button type="button" className="btn btn-primary" onClick={resume}><Play size={16} /> {t("Resume")}</button>
           ) : (
-            <button type="button" className="btn btn-primary" onClick={() => void play(0)} disabled={!text.trim() || (!useStudio && noSynth) || tState === "working"}><Play size={16} /> Play</button>
+            <button type="button" className="btn btn-primary" onClick={() => void play(0)} disabled={!text.trim() || (!useStudio && noSynth) || tState === "working"}><Play size={16} /> {t("Play")}</button>
           )}
-          <button type="button" className="btn btn-quiet" onClick={() => stop()} disabled={state === "idle"}><Square size={15} /> Stop</button>
-          <button type="button" className="icon-btn" aria-label="Previous sentence" onClick={() => jump(-1)} disabled={!sentences.length}><SkipBack size={16} /></button>
-          <button type="button" className="icon-btn" aria-label="Next sentence" onClick={() => jump(1)} disabled={!sentences.length}><SkipForward size={16} /></button>
-          <span className="ms-auto text-[13px] text-muted tabular">Sentence {sentences.length ? at + 1 : 0} of {sentences.length}</span>
+          <button type="button" className="btn btn-quiet" onClick={() => stop()} disabled={state === "idle"}><Square size={15} /> {t("Stop")}</button>
+          <button type="button" className="icon-btn" aria-label={t("Previous sentence")} onClick={() => jump(-1)} disabled={!sentences.length}><SkipBack size={16} /></button>
+          <button type="button" className="icon-btn" aria-label={t("Next sentence")} onClick={() => jump(1)} disabled={!sentences.length}><SkipForward size={16} /></button>
+          <span className="ms-auto text-[13px] text-muted tabular">{t("Sentence {i} of {n}", { i: sentences.length ? at + 1 : 0, n: sentences.length })}</span>
           {studioOk && (
             <button type="button" className="btn btn-quiet" onClick={download} disabled={saving !== null || !said.trim()}>
               {saving !== null ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
-              {saving !== null ? `Making audio ${Math.round(saving * 100)}%` : "Download WAV"}
+              {saving !== null ? t("Making audio {pct}%", { pct: Math.round(saving * 100) }) : t("Download WAV")}
             </button>
           )}
         </div>
         {error && <p role="alert" className="card border-danger/40 p-3 text-[14px] text-danger">{error}</p>}
-        {!studioOk && <p className="text-[13px] text-muted">Device voices play here but browsers don&apos;t let a page record them. To save the speech as a file, use a language the studio voice speaks{studioLangs.length ? ` (${studioLangs.map((l) => langName(l, page)).join(", ")})` : ""}, or record it with Voice Recorder.</p>}
+        {!studioOk && <p className="text-[13px] text-muted">{studioLangs.length
+          ? t("Device voices play here but browsers don't let a page record them. To save the speech as a file, use a language the studio voice speaks ({langs}), or record it with Voice Recorder.", { langs: studioLangs.map((l) => langName(l, page)).join(", ") })
+          : t("Device voices play here but browsers don't let a page record them. To save the speech as a file, use a language the studio voice speaks, or record it with Voice Recorder.")}</p>}
       </div>
 
-      <aside className="kw-panel" aria-label="Voice settings">
+      <aside className="kw-panel" aria-label={t("Voice settings")}>
         <div className="kw-panel-head">
-          <h2 className="kw-panel-title">Voice</h2>
-          <button type="button" className="kw-reset" onClick={() => set({ ...DEFAULTS })}><RotateCcw size={13} /> Reset</button>
+          <h2 className="kw-panel-title">{t("Voice")}</h2>
+          <button type="button" className="kw-reset" onClick={() => set({ ...DEFAULTS })}><RotateCcw size={13} /> {t("Reset")}</button>
         </div>
         <div className="kw-opts">
           <label className="grid gap-1.5 text-[13px] font-medium text-muted">
-            Voice language
+            {t("Voice language")}
             <select className="field" value={prefs.lang} onChange={(e) => { stop(); set({ lang: e.target.value, voice: "" }); }}>
-              <option value="">Same as the text{detected ? ` (${langName(detected, page)})` : ""}</option>
-              {langs.map((l) => <option key={l.code} value={l.code}>{l.name}{l.n ? ` · ${l.n} voice${l.n === 1 ? "" : "s"}` : " · studio voice"}{voiceLangs.includes(l.code) ? ` · ${studioVoicesFor(l.code).length} studio voices` : ""}</option>)}
+              <option value="">{detected ? t("Same as the text ({lang})", { lang: langName(detected, page) }) : t("Same as the text")}</option>
+              {langs.map((l) => <option key={l.code} value={l.code}>{l.name} · {l.n ? t("{n|one:# voice|other:# voices}", { n: l.n }) : t("studio voice")}{voiceLangs.includes(l.code) ? ` · ${t("{n|one:# studio voice|other:# studio voices}", { n: studioVoicesFor(l.code).length })}` : ""}</option>)}
             </select>
           </label>
           {studioOk && (
             <fieldset className="grid gap-1.5 text-[13px] font-medium text-muted">
-              <legend className="mb-1.5">Engine</legend>
+              <legend className="mb-1.5">{t("Engine")}</legend>
               <div className="grid grid-cols-2 gap-2">
                 {(["device", "studio"] as const).map((k) => (
                   <label key={k} className={`pill h-9 cursor-pointer justify-center ${prefs.engine === k ? "border-ink text-ink" : ""}`}>
                     <input type="radio" name="tts-engine" className="sr-only" checked={prefs.engine === k} onChange={() => { stop(); set({ engine: k }); }} />
-                    {k === "device" ? "Device voice" : "Studio voice"}
+                    {k === "device" ? t("Device voice") : t("Studio voice")}
                   </label>
                 ))}
               </div>
-              <span className="kw-help">{useStudio ? "Made on our server from the text being read; can be downloaded." : "Stays on your device; nothing is sent."}</span>
+              <span className="kw-help">{useStudio ? t("Made on our server from the text being read; can be downloaded.") : t("Stays on your device; nothing is sent.")}</span>
             </fieldset>
           )}
           {(useStudio ? named.length > 0 : inLang.some((x) => genderOf(x))) && (
             <fieldset className="grid gap-1.5 text-[13px] font-medium text-muted" data-tts-gender>
-              <legend className="mb-1.5">Voices</legend>
+              <legend className="mb-1.5">{t("Voices")}</legend>
               <div className="grid grid-cols-3 gap-2">
                 {(["", "f", "m"] as const).map((k) => (
                   <label key={k || "any"} className={`pill h-9 cursor-pointer justify-center ${prefs.gender === k ? "border-ink text-ink" : ""}`}>
                     <input type="radio" name="tts-gender" className="sr-only" checked={prefs.gender === k} onChange={() => { stop(); set({ gender: k, voice: "", studio: "" }); }} />
-                    {GENDER[k]}
+                    {t(GENDER[k])}
                   </label>
                 ))}
               </div>
@@ -436,63 +445,64 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
           )}
           {useStudio && named.length > 0 && (
             <div className="grid gap-1.5 text-[13px] font-medium text-muted">
-              <label htmlFor="tts-studio-voice">Studio voice</label>
+              <label htmlFor="tts-studio-voice">{t("Studio voice")}</label>
               <span className="flex gap-2">
                 <select id="tts-studio-voice" className="field min-w-0 flex-1" value={studioPick?.id ?? ""} onChange={(e) => { stop(); set({ studio: e.target.value }); }}>
-                  {!prefs.gender && <option value="">Standard</option>}
+                  {!prefs.gender && <option value="">{t("Standard")}</option>}
                   {namedGroups.map((g) => (
                     <optgroup key={g.region} label={g.name}>
-                      {g.voices.map((x) => <option key={x.id} value={x.id}>{voiceName(x)} · {x.gender === "f" ? "female" : "male"} · {x.style.toLowerCase()}</option>)}
+                      {g.voices.map((x) => <option key={x.id} value={x.id}>{voiceName(x)} · {x.gender === "f" ? t("female") : t("male")} · {x.style.toLowerCase()}</option>)}
                     </optgroup>
                   ))}
                 </select>
-                <button type="button" className="icon-btn shrink-0" aria-label="Hear this voice" onClick={() => void previewStudio(studioPick)} disabled={!studioPick}><Volume2 size={16} /></button>
+                <button type="button" className="icon-btn shrink-0" aria-label={t("Hear this voice")} onClick={() => void previewStudio(studioPick)} disabled={!studioPick}><Volume2 size={16} /></button>
               </span>
-              <span className="kw-help">{`${named.filter((x) => x.gender === "f").length} female and ${named.filter((x) => x.gender === "m").length} male ${langName(lang, page)} voices, in ${new Set(named.map((x) => x.region)).size} accents. Made on our server; the text being read is sent there.`}</span>
+              <span className="kw-help">{t("{f} female and {m} male {lang} voices, in {n|one:# accent|other:# accents}. Made on our server; the text being read is sent there.", { f: named.filter((x) => x.gender === "f").length, m: named.filter((x) => x.gender === "m").length, lang: langName(lang, page), n: new Set(named.map((x) => x.region)).size })}</span>
             </div>
           )}
           {!useStudio && (
             <div className="grid gap-1.5 text-[13px] font-medium text-muted">
-              <label htmlFor="tts-voice">Voice</label>
+              <label htmlFor="tts-voice">{t("Voice")}</label>
               <span className="flex gap-2">
                 <select id="tts-voice" className="field min-w-0 flex-1" value={voice ? voiceId(voice) : ""} disabled={!all.length} onChange={(e) => { stop(); set({ voice: e.target.value }); }}>
-                  {!all.length && <option value="">{noSynth ? "No voices in this browser" : inLang.length && prefs.gender ? `No ${GENDER[prefs.gender].toLowerCase()} ${langName(lang, page)} voice on this device` : voices.length ? `No ${langName(lang, page)} voice on this device` : "Loading voices…"}</option>}
+                  {!all.length && <option value="">{noSynth ? t("No voices in this browser") : inLang.length && prefs.gender ? (prefs.gender === "f" ? t("No female {lang} voice on this device", { lang: langName(lang, page) }) : t("No male {lang} voice on this device", { lang: langName(lang, page) })) : voices.length ? t("No {lang} voice on this device", { lang: langName(lang, page) }) : t("Loading voices…")}</option>}
                   {groups.map((g) => (
                     <optgroup key={g.tag} label={g.name}>
-                      {g.voices.map((v) => <option key={voiceId(v)} value={voiceId(v)}>{label(v)}{genderOf(v) === "f" ? " · female" : genderOf(v) === "m" ? " · male" : ""}{isNatural(v) ? " · natural" : ""}{v.localService ? "" : " · online"}</option>)}
+                      {g.voices.map((v) => <option key={voiceId(v)} value={voiceId(v)}>{label(v)}{genderOf(v) === "f" ? ` · ${t("female")}` : genderOf(v) === "m" ? ` · ${t("male")}` : ""}{isNatural(v) ? ` · ${t("natural")}` : ""}{v.localService ? "" : ` · ${t("online")}`}</option>)}
                     </optgroup>
                   ))}
                 </select>
-                <button type="button" className="icon-btn shrink-0" aria-label="Hear this voice" onClick={() => preview(voice)} disabled={!voice}><Volume2 size={16} /></button>
+                <button type="button" className="icon-btn shrink-0" aria-label={t("Hear this voice")} onClick={() => preview(voice)} disabled={!voice}><Volume2 size={16} /></button>
               </span>
-              <span className="kw-help">{all.length ? `${all.length} ${langName(lang, page)} voice${all.length === 1 ? "" : "s"} on this device. Voices marked online are streamed by your browser's maker.` : "Your system can add voices: on Windows, Settings › Time & language › Speech; on a Mac, System Settings › Accessibility › Spoken Content; on Android, Text-to-speech settings."}</span>
+              <span className="kw-help">{all.length ? t("{n|one:# voice|other:# voices} in {lang} on this device. Voices marked online are streamed by your browser's maker.", { n: all.length, lang: langName(lang, page) }) : t("Your system can add voices: on Windows, Settings › Time & language › Speech; on a Mac, System Settings › Accessibility › Spoken Content; on Android, Text-to-speech settings.")}</span>
             </div>
           )}
           <fieldset className="grid gap-1.5 text-[13px] font-medium text-muted">
-            <legend className="mb-1.5">Translation</legend>
-            <label className="flex items-start gap-2 text-[14px] text-ink"><input type="checkbox" className="mt-1" checked={prefs.translate} onChange={(e) => { stop(); set({ translate: e.target.checked }); }} />Translate the text into the voice&apos;s language</label>
+            <legend className="mb-1.5">{t("Translation")}</legend>
+            <label className="flex items-start gap-2 text-[14px] text-ink"><input type="checkbox" className="mt-1" checked={prefs.translate} onChange={(e) => { stop(); set({ translate: e.target.checked }); }} />{t("Translate the text into the voice's language")}</label>
             <label className="grid gap-1.5">
-              Text is in
+              {t("Text is in")}
               <select className="field" value={prefs.src} onChange={(e) => { stop(); set({ src: e.target.value }); }}>
-                <option value="">Detect automatically{found ? ` (${langName(found, page)})` : ""}</option>
+                <option value="">{found ? t("Detect automatically ({lang})", { lang: langName(found, page) }) : t("Detect automatically")}</option>
                 {langs.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
               </select>
             </label>
-            <span className="kw-help">{onDevice ? "Translated on this device by your browser's built-in translator; nothing is sent." : prefs.server ? "This browser can't translate on the device, so AllKit's server translates (your text is sent there)." : "This browser has no built-in translator (Chrome 138 or later on a computer has one). You'll be asked before any text is sent to translate."}</span>
+            <span className="kw-help">{onDevice ? t("Translated on this device by your browser's built-in translator; nothing is sent.") : prefs.server ? t("This browser can't translate on the device, so AllKit's server translates (your text is sent there).") : t("This browser has no built-in translator (Chrome 138 or later on a computer has one). You'll be asked before any text is sent to translate.")}</span>
           </fieldset>
-          <Slider label="Speed" value={prefs.rate} min={0.5} max={2.5} step={0.05} unit="×" onChange={(rate) => set({ rate })} />
-          {!useStudio && <Slider label="Pitch" value={prefs.pitch} min={0} max={2} step={0.05} onChange={(pitch) => set({ pitch })} />}
-          {!useStudio && <Slider label="Volume" value={prefs.volume} min={0} max={1} step={0.05} unit="" onChange={(volume) => set({ volume })} />}
-          <Slider label="Pause between sentences" value={prefs.gap} min={0} max={3} step={0.1} unit="s" onChange={(gap) => set({ gap })} />
+          <Slider name="speed" label={t("Speed")} value={prefs.rate} min={0.5} max={2.5} step={0.05} unit="×" onChange={(rate) => set({ rate })} />
+          {!useStudio && <Slider name="pitch" label={t("Pitch")} value={prefs.pitch} min={0} max={2} step={0.05} onChange={(pitch) => set({ pitch })} />}
+          {!useStudio && <Slider name="volume" label={t("Volume")} value={prefs.volume} min={0} max={1} step={0.05} unit="" onChange={(volume) => set({ volume })} />}
+          <Slider name="pause-between-sentences" label={t("Pause between sentences")} value={prefs.gap} min={0} max={3} step={0.1} unit="s" onChange={(gap) => set({ gap })} />
         </div>
-        <span className="kw-help">Changes apply from the next sentence. Your choices are remembered on this device.</span>
+        <span className="kw-help">{t("Changes apply from the next sentence. Your choices are remembered on this device.")}</span>
       </aside>
     </div>
   );
 }
 
-function Slider({ label, value, min, max, step, unit = "", onChange }: { label: string; value: number; min: number; max: number; step: number; unit?: string; onChange: (v: number) => void }) {
-  const id = `tts-${label.replace(/\W+/g, "-").toLowerCase()}`;
+// `name` makes the field's id (the label may be in any script).
+function Slider({ name, label, value, min, max, step, unit = "", onChange }: { name: string; label: string; value: number; min: number; max: number; step: number; unit?: string; onChange: (v: number) => void }) {
+  const id = `tts-${name}`;
   return (
     <div className="grid gap-1 text-[13px] font-medium text-muted">
       <span className="flex items-center justify-between"><label htmlFor={id}>{label}</label><span className="tabular text-ink">{value.toFixed(step < 0.1 ? 2 : 1)}{unit}</span></span>

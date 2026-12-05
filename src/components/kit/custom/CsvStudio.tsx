@@ -5,6 +5,10 @@ import { ArrowDown, ArrowUp, Download, FileUp, Plus, Search, Trash2, Undo2, X } 
 import { columnType, isNum, stats, table as parseTable, toCsv, toNum, type Table } from "@/lib/kit/lib/csv";
 import { fmt } from "@/lib/kit/types";
 import { clearHandoff, peekHandoff } from "../handoff";
+import { N_, useKitT } from "../words";
+
+// columnType's answers (lib/kit/lib/csv), in words to translate.
+const TYPE_NAME: Record<string, string> = { empty: N_("empty"), integer: N_("integer"), number: N_("number"), boolean: N_("boolean"), date: N_("date"), text: N_("text") };
 
 const SAMPLE = `city,country,population,area_km2,founded
 Mumbai,India,12478447,603,1507
@@ -30,6 +34,8 @@ type Sort = { col: number; dir: 1 | -1 } | null;
 const PAGE = 200;
 
 export default function CsvStudio() {
+  const t = useKitT();
+  const typeName = (x: string) => (TYPE_NAME[x] ? t(TYPE_NAME[x]) : x);
   // A CSV or JSON dropped on "Drop anything" opens instead of the sample.
   const [first] = useState(() => { const h = peekHandoff(); return h?.text ? { text: h.text, name: h.files[0]?.name ?? "data" } : { text: SAMPLE, name: "data" }; });
   useEffect(() => clearHandoff(), []);
@@ -37,7 +43,7 @@ export default function CsvStudio() {
   // Every change to the table can be stepped back (up to 50).
   const [past, setPast] = useState<Table[]>([]);
   const setData = (next: Table) => { setPast((p) => [...p.slice(-49), data]); setDataRaw(next); };
-  const undo = () => { if (!past.length) return; setDataRaw(past[past.length - 1]); setPast(past.slice(0, -1)); setMsg("Undone."); };
+  const undo = () => { if (!past.length) return; setDataRaw(past[past.length - 1]); setPast(past.slice(0, -1)); setMsg(t("Undone.")); };
   const [name, setName] = useState(first.name.replace(/\.\w+$/, ""));
   const [header, setHeader] = useState(true);
   const [raw, setRaw] = useState<string | null>(first.text);
@@ -96,13 +102,13 @@ export default function CsvStudio() {
   const shown = topN.col === focus ? topN.n : 8;
   const mutate = (rows: string[][], head = data.head, note = "") => { setData({ head, rows }); setMsg(note); };
   const actions: [string, () => void][] = [
-    ["Remove duplicate rows", () => { const seen = new Set<string>(), rows = data.rows.filter((r) => { const k = JSON.stringify(r); return seen.has(k) ? false : (seen.add(k), true); }); mutate(rows, data.head, `Removed ${data.rows.length - rows.length} duplicate rows.`); }],
-    ["Trim spaces", () => { let n = 0; mutate(data.rows.map((r) => r.map((c) => { const t = c.replace(/\s+/g, " ").trim(); if (t !== c) n++; return t; })), data.head, `Cleaned ${n} cells.`); }],
-    ["Remove empty rows", () => { const rows = data.rows.filter((r) => r.some((c) => c.trim())); mutate(rows, data.head, `Removed ${data.rows.length - rows.length} empty rows.`); }],
-    ["Keep only filtered rows", () => { mutate(view.map((i) => data.rows[i]), data.head, `Kept ${view.length} of ${data.rows.length} rows.`); setQ(""); setColQ({ col: -1, v: "" }); }],
-    ["Transpose", () => { const all = [data.head, ...data.rows]; const t = data.head.map((_, c) => all.map((r) => r[c] ?? "")); mutate(t.slice(1), t[0], "Rows and columns swapped."); }],
+    [t("Remove duplicate rows"), () => { const seen = new Set<string>(), rows = data.rows.filter((r) => { const k = JSON.stringify(r); return seen.has(k) ? false : (seen.add(k), true); }); mutate(rows, data.head, t("{n|one:Removed # duplicate row.|other:Removed # duplicate rows.}", { n: data.rows.length - rows.length })); }],
+    [t("Trim spaces"), () => { let n = 0; mutate(data.rows.map((r) => r.map((c) => { const x = c.replace(/\s+/g, " ").trim(); if (x !== c) n++; return x; })), data.head, t("{n|one:Cleaned # cell.|other:Cleaned # cells.}", { n })); }],
+    [t("Remove empty rows"), () => { const rows = data.rows.filter((r) => r.some((c) => c.trim())); mutate(rows, data.head, t("{n|one:Removed # empty row.|other:Removed # empty rows.}", { n: data.rows.length - rows.length })); }],
+    [t("Keep only filtered rows"), () => { mutate(view.map((i) => data.rows[i]), data.head, t("Kept {n} of {total} rows.", { n: view.length, total: data.rows.length })); setQ(""); setColQ({ col: -1, v: "" }); }],
+    [t("Transpose"), () => { const all = [data.head, ...data.rows]; const tr = data.head.map((_, c) => all.map((r) => r[c] ?? "")); mutate(tr.slice(1), tr[0], t("Rows and columns swapped.")); }],
   ];
-  const dropCol = (c: number) => { mutate(data.rows.map((r) => r.filter((_, i) => i !== c)), data.head.filter((_, i) => i !== c), `Removed column “${data.head[c]}”.`); setSort(null); setFocus(0); };
+  const dropCol = (c: number) => { mutate(data.rows.map((r) => r.filter((_, i) => i !== c)), data.head.filter((_, i) => i !== c), t("Removed column “{name}”.", { name: data.head[c] })); setSort(null); setFocus(0); };
   const addRow = () => { mutate([...data.rows, data.head.map(() => "")]); setShow((s) => Math.max(s, data.rows.length + 1)); };
   const delRow = (i: number) => mutate(data.rows.filter((_, j) => j !== i));
   const setCell = (r: number, c: number, v: string) => { const rows = data.rows.slice(); rows[r] = rows[r].slice(); rows[r][c] = v; setData({ ...data, rows }); };
@@ -122,23 +128,23 @@ export default function CsvStudio() {
   return (
     <div className="grid gap-4" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void onFiles(e.dataTransfer.files[0]); }}>
       <div className="card flex flex-wrap items-center gap-2 p-3">
-        <label className="btn btn-primary cursor-pointer"><FileUp size={16} />Open CSV, TSV or JSON<input type="file" className="sr-only" accept=".csv,.tsv,.txt,.json,text/csv,application/json" onChange={(e) => { void onFiles(e.target.files?.[0]); e.target.value = ""; }} /></label>
-        <button type="button" className="btn" onClick={() => setPaste(paste === null ? "" : null)}>Paste data</button>
-        <label className="flex h-10 items-center gap-2 px-2 text-[15px]"><input type="checkbox" checked={header} onChange={(e) => { setHeader(e.target.checked); if (raw) setData(load(raw, e.target.checked)); }} />First row is the header</label>
-        <span className="ms-auto text-[14px] text-muted tabular">{data.rows.length.toLocaleString()} {data.rows.length === 1 ? "row" : "rows"} × {data.head.length} {data.head.length === 1 ? "column" : "columns"}{view.length !== data.rows.length && ` · ${view.length.toLocaleString()} shown`}</span>
+        <label className="btn btn-primary cursor-pointer"><FileUp size={16} />{t("Open CSV, TSV or JSON")}<input type="file" className="sr-only" accept=".csv,.tsv,.txt,.json,text/csv,application/json" onChange={(e) => { void onFiles(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        <button type="button" className="btn" onClick={() => setPaste(paste === null ? "" : null)}>{t("Paste data")}</button>
+        <label className="flex h-10 items-center gap-2 px-2 text-[15px]"><input type="checkbox" checked={header} onChange={(e) => { setHeader(e.target.checked); if (raw) setData(load(raw, e.target.checked)); }} />{t("First row is the header")}</label>
+        <span className="ms-auto text-[14px] text-muted tabular">{t("{n|one:# row|other:# rows}", { n: data.rows.length })} × {t("{n|one:# column|other:# columns}", { n: data.head.length })}{view.length !== data.rows.length && ` · ${t("{n} shown", { n: view.length.toLocaleString() })}`}</span>
       </div>
 
       {paste !== null && (
         <div className="card grid gap-2 p-3">
-          <textarea autoFocus value={paste} onChange={(e) => setPaste(e.target.value)} rows={6} placeholder="Paste CSV, TSV (from a spreadsheet) or a JSON array" className="field font-mono text-[13px]" aria-label="Data to load" />
-          <div className="flex gap-2"><button type="button" className="btn btn-primary" disabled={!paste.trim()} onClick={() => { open(paste, "pasted"); setPaste(null); }}>Load</button><button type="button" className="btn" onClick={() => setPaste(null)}>Cancel</button></div>
+          <textarea autoFocus value={paste} onChange={(e) => setPaste(e.target.value)} rows={6} placeholder={t("Paste CSV, TSV (from a spreadsheet) or a JSON array")} className="field font-mono text-[13px]" aria-label={t("Data to load")} />
+          <div className="flex gap-2"><button type="button" className="btn btn-primary" disabled={!paste.trim()} onClick={() => { open(paste, "pasted"); setPaste(null); }}>{t("Load")}</button><button type="button" className="btn" onClick={() => setPaste(null)}>{t("Cancel")}</button></div>
         </div>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <label className="relative min-w-[220px] flex-1"><Search size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted" /><input value={q} onChange={(e) => { setQ(e.target.value); setShow(PAGE); }} placeholder="Search all cells" className="field ps-9" /></label>
-        <select className="field w-44" value={colQ.col} onChange={(e) => setColQ({ ...colQ, col: +e.target.value })} aria-label="Filter column"><option value={-1}>Filter a column…</option>{data.head.map((h, i) => <option key={i} value={i}>{h}</option>)}</select>
-        {colQ.col >= 0 && <input value={colQ.v} onChange={(e) => setColQ({ ...colQ, v: e.target.value })} placeholder={numCol(colQ.col) ? "e.g. > 1000000" : "contains…"} className="field w-44" />}
+        <label className="relative min-w-[220px] flex-1"><Search size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted" /><input value={q} onChange={(e) => { setQ(e.target.value); setShow(PAGE); }} placeholder={t("Search all cells")} className="field ps-9" /></label>
+        <select className="field w-44" value={colQ.col} onChange={(e) => setColQ({ ...colQ, col: +e.target.value })} aria-label={t("Filter column")}><option value={-1}>{t("Filter a column…")}</option>{data.head.map((h, i) => <option key={i} value={i}>{h}</option>)}</select>
+        {colQ.col >= 0 && <input value={colQ.v} onChange={(e) => setColQ({ ...colQ, v: e.target.value })} placeholder={numCol(colQ.col) ? t("e.g. > 1000000") : t("contains…")} className="field w-44" />}
       </div>
 
       <div className="card overflow-auto p-0" style={{ maxHeight: 560 }}>
@@ -150,10 +156,10 @@ export default function CsvStudio() {
                 <th key={c} className={`group border-b border-line p-0 text-left ${focus === c ? "bg-surface-2" : ""}`}>
                   <div className="flex items-center gap-1 px-2 py-1.5">
                     {/* size: as wide as the name, not the browser's 20 characters a column, so the table fits a phone where it can. */}
-                    <input value={h} size={Math.min(24, Math.max(4, h.length + 1))} onChange={(e) => renameCol(c, e.target.value)} onFocus={() => setFocus(c)} aria-label={`Column ${c + 1} name`} className="min-w-[56px] flex-1 bg-transparent font-semibold outline-none" />
-                    <span className="text-[11px] font-normal text-muted">{types[c]}</span>
-                    <button type="button" className="icon-btn h-6 w-6" aria-label={`Sort by ${h}`} onClick={() => setSort(sort?.col === c ? (sort.dir === 1 ? { col: c, dir: -1 } : null) : { col: c, dir: 1 })}>{sort?.col === c ? (sort.dir === 1 ? <ArrowUp size={13} /> : <ArrowDown size={13} />) : <ArrowUp size={13} className="opacity-30" />}</button>
-                    <button type="button" className="icon-btn h-6 w-6 opacity-0 group-hover:opacity-100 focus:opacity-100" aria-label={`Delete column ${h}`} onClick={() => dropCol(c)}><X size={13} /></button>
+                    <input value={h} size={Math.min(24, Math.max(4, h.length + 1))} onChange={(e) => renameCol(c, e.target.value)} onFocus={() => setFocus(c)} aria-label={t("Column {n} name", { n: c + 1 })} className="min-w-[56px] flex-1 bg-transparent font-semibold outline-none" />
+                    <span className="text-[11px] font-normal text-muted">{typeName(types[c])}</span>
+                    <button type="button" className="icon-btn h-6 w-6" aria-label={t("Sort by {name}", { name: h })} onClick={() => setSort(sort?.col === c ? (sort.dir === 1 ? { col: c, dir: -1 } : null) : { col: c, dir: 1 })}>{sort?.col === c ? (sort.dir === 1 ? <ArrowUp size={13} /> : <ArrowDown size={13} />) : <ArrowUp size={13} className="opacity-30" />}</button>
+                    <button type="button" className="icon-btn h-6 w-6 opacity-0 group-hover:opacity-100 focus:opacity-100" aria-label={t("Delete column {name}", { name: h })} onClick={() => dropCol(c)}><X size={13} /></button>
                   </div>
                 </th>
               ))}
@@ -162,7 +168,7 @@ export default function CsvStudio() {
           <tbody className="tabular">
             {view.slice(0, show).map((r) => (
               <tr key={r} className="group border-b border-line/70 hover:bg-surface-2/60">
-                <td className="p-2 text-center text-[12px] text-muted"><span className="group-hover:hidden group-focus-within:hidden">{r + 1}</span>{/* In the tab order, shown on hover or focus, so keyboard users can delete rows too. */}<button type="button" className="sr-only text-[#b91c1c] group-hover:not-sr-only focus:not-sr-only" aria-label={`Delete row ${r + 1}`} onClick={() => delRow(r)}><Trash2 size={13} /></button></td>
+                <td className="p-2 text-center text-[12px] text-muted"><span className="group-hover:hidden group-focus-within:hidden">{r + 1}</span>{/* In the tab order, shown on hover or focus, so keyboard users can delete rows too. */}<button type="button" className="sr-only text-[#b91c1c] group-hover:not-sr-only focus:not-sr-only" aria-label={t("Delete row {n}", { n: r + 1 })} onClick={() => delRow(r)}><Trash2 size={13} /></button></td>
                 {data.head.map((_, c) => (
                   <td key={c} tabIndex={0} className={`max-w-[320px] px-2 py-1.5 ${numCol(c) ? "text-right" : ""}`} onDoubleClick={() => setEdit({ r, c })}
                     onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === "F2")) { e.preventDefault(); setEdit({ r, c }); } }}>
@@ -175,41 +181,41 @@ export default function CsvStudio() {
             ))}
           </tbody>
         </table>
-        {view.length > show && <div className="p-3 text-center"><button type="button" className="btn" onClick={() => setShow(show + PAGE * 5)}>Show more ({(view.length - show).toLocaleString()} left)</button></div>}
-        {!view.length && <div className="p-6 text-center text-muted">No rows match.</div>}
+        {view.length > show && <div className="p-3 text-center"><button type="button" className="btn" onClick={() => setShow(show + PAGE * 5)}>{t("Show more ({n} left)", { n: (view.length - show).toLocaleString() })}</button></div>}
+        {!view.length && <div className="p-6 text-center text-muted">{t("No rows match.")}</div>}
       </div>
       <div className="flex flex-wrap items-center gap-2 text-[14px]">
-        <button type="button" className="btn" onClick={addRow}><Plus size={16} />Add row</button>
-        <button type="button" className="btn" onClick={undo} disabled={!past.length} title="Ctrl+Z / ⌘Z"><Undo2 size={16} />Undo{past.length ? ` (${past.length})` : ""}</button>
+        <button type="button" className="btn" onClick={addRow}><Plus size={16} />{t("Add row")}</button>
+        <button type="button" className="btn" onClick={undo} disabled={!past.length} title="Ctrl+Z / ⌘Z"><Undo2 size={16} />{t("Undo")}{past.length ? ` (${past.length})` : ""}</button>
         {actions.map(([label, f]) => <button key={label} type="button" className="pill h-9 px-3" onClick={f}>{label}</button>)}
-        <span className="text-muted">Double-click a cell, or select it and press Enter, to edit it.</span>
+        <span className="text-muted">{t("Double-click a cell, or select it and press Enter, to edit it.")}</span>
       </div>
       {msg && <p role="status" className="text-[14px] text-muted">{msg}</p>}
 
       {data.head.length > 0 && (
         <section className="grid gap-4 md:grid-cols-2">
           <div className="card grid content-start gap-3 p-4">
-            <label className="flex items-center gap-2 text-[13px] font-medium text-muted">Column profile
+            <label className="flex items-center gap-2 text-[13px] font-medium text-muted">{t("Column profile")}
               <select className="field h-8 w-auto py-0" value={focus} onChange={(e) => setFocus(+e.target.value)}>{data.head.map((h, i) => <option key={i} value={i}>{h}</option>)}</select>
             </label>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[14px] tabular">
-              {([["Type", types[focus]], ["Filled", profile.filled.toLocaleString()], ["Empty", profile.empty.toLocaleString()], ["Unique values", profile.unique.toLocaleString()],
-                ...(profile.st ? [["Sum", fmt(profile.st.sum)], ["Mean", fmt(profile.st.mean)], ["Median", fmt(profile.st.median)], ["Min", fmt(profile.st.min)], ["Max", fmt(profile.st.max)], ["Std. deviation", fmt(profile.st.sd)]] : [])] as [string, string][]).map(([k, v]) => (
+              {([[t("Type"), typeName(types[focus])], [t("Filled"), profile.filled.toLocaleString()], [t("Empty"), profile.empty.toLocaleString()], [t("Unique values"), profile.unique.toLocaleString()],
+                ...(profile.st ? [[t("Sum"), fmt(profile.st.sum)], [t("Mean"), fmt(profile.st.mean)], [t("Median"), fmt(profile.st.median)], [t("Min"), fmt(profile.st.min)], [t("Max"), fmt(profile.st.max)], [t("Std. deviation"), fmt(profile.st.sd)]] : [])] as [string, string][]).map(([k, v]) => (
                 <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="font-medium">{v}</dd></div>
               ))}
             </dl>
           </div>
           <div className="card grid content-start gap-2 p-4">
-            <div className="text-[13px] font-medium text-muted">Most common values</div>
+            <div className="text-[13px] font-medium text-muted">{t("Most common values")}</div>
             {profile.top.slice(0, shown).map(([v, n]) => (
-              <button key={v} type="button" onClick={() => setColQ({ col: focus, v })} className="grid grid-cols-[1fr_auto] items-center gap-3 text-left text-[14px]" title="Filter to this value">
+              <button key={v} type="button" onClick={() => setColQ({ col: focus, v })} className="grid grid-cols-[1fr_auto] items-center gap-3 text-left text-[14px]" title={t("Filter to this value")}>
                 <span className="relative overflow-hidden rounded-md px-2 py-1"><span className="absolute inset-y-0 start-0 bg-surface-2" style={{ width: `${(n / profile.max) * 100}%` }} /><span className="relative block truncate">{v}</span></span>
                 <span className="tabular text-muted">{n}</span>
               </button>
             ))}
             {profile.top.length > shown && (
               <button type="button" className="btn btn-ghost justify-self-start text-[13px]" onClick={() => setTopN({ col: focus, n: shown + 50 })}>
-                Show {Math.min(50, profile.top.length - shown).toLocaleString()} more of {(profile.top.length - shown).toLocaleString()}
+                {t("Show {n} more of {total}", { n: Math.min(50, profile.top.length - shown).toLocaleString(), total: (profile.top.length - shown).toLocaleString() })}
               </button>
             )}
           </div>
@@ -217,7 +223,7 @@ export default function CsvStudio() {
       )}
 
       <div className="card flex flex-wrap items-center gap-2 p-3">
-        <span className="me-2 text-[14px] font-medium">Export{view.length !== data.rows.length ? " (filtered rows)" : ""}</span>
+        <span className="me-2 text-[14px] font-medium">{view.length !== data.rows.length ? t("Export (filtered rows)") : t("Export")}</span>
         {(["csv", "tsv", "json", "md", "sql"] as const).map((k) => <button key={k} type="button" className="btn" onClick={() => exportAs(k, true)}><Download size={16} />{k === "md" ? "Markdown" : k.toUpperCase()}</button>)}
       </div>
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { SecondsField } from "./SecondsField";
 import { ChevronLeft, ChevronRight, FileUp, Maximize, Play, X } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
@@ -9,6 +9,7 @@ import { Result } from "../KitWorkspace";
 import { clearHandoff, peekHandoff } from "../handoff";
 import { closePdf, openPdf, renderPage } from "@/lib/pdf/common";
 import { fmtTime } from "@/lib/kit/lib/audio";
+import { useKitT } from "../words";
 
 const THUMB = 200; // thumbnail width, CSS pixels
 const THUMBS_MAX = 2000;
@@ -16,6 +17,7 @@ const THUMBS_MAX = 2000;
 // Show a PDF full screen, one page at a time, like a slide deck: arrow keys,
 // click or tap to move on, an optional auto-advance and a running clock.
 export default function PdfSlideshow({ tool }: { tool: KitTool }) {
+  const t = useKitT();
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [name, setName] = useState("");
   const [thumbs, setThumbs] = useState<string[]>([]);
@@ -38,15 +40,16 @@ export default function PdfSlideshow({ tool }: { tool: KitTool }) {
     try {
       const d = await openPdf(await f.arrayBuffer());
       // Nothing to present: rendering "page 1" of it would fail with no message.
-      if (!d.numPages) { void closePdf(d); setErr("This PDF has no pages."); return; }
+      if (!d.numPages) { void closePdf(d); setErr(t("This PDF has no pages.")); return; }
       setDoc(d);
       setName(f.name); setPage(1); setThumbs([]); cache.current.clear();
-    } catch (e) { setErr((e as Error).name === "PasswordException" ? "This PDF needs a password. Unlock it first with Unlock PDF." : "Couldn't open that PDF."); }
+    } catch (e) { setErr((e as Error).name === "PasswordException" ? t("This PDF needs a password. Unlock it first with Unlock PDF.") : t("Couldn't open that PDF.")); }
   }
+  const openHanded = useEffectEvent((f: File) => void open(f));
   useEffect(() => {
     const f = peekHandoff()?.files.find((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
     clearHandoff();
-    if (f) void Promise.resolve(f).then(open);
+    if (f) void Promise.resolve(f).then(openHanded);
   }, []);
   useEffect(() => () => { if (doc) void closePdf(doc); }, [doc]);
 
@@ -144,28 +147,28 @@ export default function PdfSlideshow({ tool }: { tool: KitTool }) {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="btn btn-primary cursor-pointer"><FileUp size={16} />{doc ? "Open another PDF" : "Choose a PDF"}<input type="file" accept="application/pdf,.pdf" className="sr-only" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        <label className="btn btn-primary cursor-pointer"><FileUp size={16} />{doc ? t("Open another PDF") : t("Choose a PDF")}<input type="file" accept="application/pdf,.pdf" className="sr-only" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ""; }} /></label>
         {doc && (
           <>
-            <button type="button" className="btn" onClick={() => present(1)}><Play size={16} />Present from the start</button>
-            <SecondsField label="Advance every" value={auto} set={setAuto} presets={[3, 5, 10, 15, 30, 60]} max={3600} zero="When I click" />
-            <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} />Loop</label>
+            <button type="button" className="btn" onClick={() => present(1)}><Play size={16} />{t("Present from the start")}</button>
+            <SecondsField label={t("Advance every")} value={auto} set={setAuto} presets={[3, 5, 10, 15, 30, 60]} max={3600} zero={t("When I click")} />
+            <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} />{t("Loop")}</label>
           </>
         )}
       </div>
       {!doc && (
         <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void open(e.dataTransfer.files[0]); }} className="card grid min-h-[240px] place-items-center p-6 text-center text-muted">
-          Drop a PDF here to present it full screen. Arrow keys or a click move between pages; B blanks the screen, Esc ends.
+          {t("Drop a PDF here to present it full screen. Arrow keys or a click move between pages; B blanks the screen, Esc ends.")}
         </div>
       )}
       {err && <Result out={{ error: err }} tool={tool} />}
       {doc && (
-        <section aria-label={`Pages of ${name}`} className="grid gap-2">
-          <p className="text-[14px] text-muted">{name} · {total} {total === 1 ? "page" : "pages"}. Pick a page to start there.</p>
+        <section aria-label={t("Pages of {name}", { name })} className="grid gap-2">
+          <p className="text-[14px] text-muted">{name} · {t("{n|one:# page|other:# pages}. Pick a page to start there.", { n: total })}</p>
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
             {Array.from({ length: total }, (_, i) => (
               <li key={i}>
-                <button type="button" onClick={() => present(i + 1)} className="card grid w-full gap-1 p-2 text-[13px] text-muted hover:bg-surface-2" aria-label={`Present from page ${i + 1}`}>
+                <button type="button" onClick={() => present(i + 1)} className="card grid w-full gap-1 p-2 text-[13px] text-muted hover:bg-surface-2" aria-label={t("Present from page {n}", { n: i + 1 })}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {thumbs[i] ? <img src={thumbs[i]} alt="" className="w-full rounded-[8px] border border-line bg-white" /> : <span className="grid aspect-[3/4] place-items-center rounded-[8px] bg-surface-2">{i < THUMBS_MAX ? "…" : ""}</span>}
                   <span className="tabular">{i + 1}</span>
@@ -175,19 +178,19 @@ export default function PdfSlideshow({ tool }: { tool: KitTool }) {
           </ul>
         </section>
       )}
-      <div ref={stage} tabIndex={-1} role={presenting ? "dialog" : undefined} aria-modal={presenting || undefined} aria-label={presenting ? `Slideshow: ${name}` : undefined} className={presenting ? "fixed inset-0 z-[100] grid place-items-center bg-black" : "hidden"} onClick={(e) => { if ((e.target as HTMLElement).closest("[data-controls]")) return; setBlank(""); go(e.clientX < window.innerWidth / 4 ? -1 : 1); }}>
+      <div ref={stage} tabIndex={-1} role={presenting ? "dialog" : undefined} aria-modal={presenting || undefined} aria-label={presenting ? t("Slideshow: {name}", { name }) : undefined} className={presenting ? "fixed inset-0 z-[100] grid place-items-center bg-black" : "hidden"} onClick={(e) => { if ((e.target as HTMLElement).closest("[data-controls]")) return; setBlank(""); go(e.clientX < window.innerWidth / 4 ? -1 : 1); }}>
         {presenting && (
           <>
-            <canvas ref={screen} className="max-h-full max-w-full" aria-label={`Page ${page} of ${total}`} style={{ width: "auto", height: "auto", maxWidth: "100vw", maxHeight: "100vh" }} />
+            <canvas ref={screen} className="max-h-full max-w-full" aria-label={t("Page {n} of {total}", { n: page, total })} style={{ width: "auto", height: "auto", maxWidth: "100vw", maxHeight: "100vh" }} />
             {blank && <div className={`absolute inset-0 ${blank === "black" ? "bg-black" : "bg-white"}`} aria-hidden />}
             <div data-controls className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 p-3 opacity-0 transition-opacity hover:opacity-100 focus-within:opacity-100">
               <div className="flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-[14px] text-white">
-                <button type="button" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" aria-label="Previous page" onClick={() => go(-1)}><ChevronLeft size={18} /></button>
+                <button type="button" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" aria-label={t("Previous page")} onClick={() => go(-1)}><ChevronLeft size={18} /></button>
                 <span className="tabular min-w-[64px] text-center">{page} / {total}</span>
-                <button type="button" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" aria-label="Next page" onClick={() => go(1)}><ChevronRight size={18} /></button>
+                <button type="button" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" aria-label={t("Next page")} onClick={() => go(1)}><ChevronRight size={18} /></button>
                 <span className="tabular px-2 text-white/70">{fmtTime(Math.max(0, now - started) / 1000)}</span>
-                {!full && <button type="button" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" aria-label="Full screen" onClick={() => void stage.current?.requestFullscreen().catch(() => {})}><Maximize size={16} /></button>}
-                <button type="button" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" aria-label="End the slideshow" onClick={exit}><X size={18} /></button>
+                {!full && <button type="button" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" aria-label={t("Full screen")} onClick={() => void stage.current?.requestFullscreen().catch(() => {})}><Maximize size={16} /></button>}
+                <button type="button" className="grid h-8 w-8 place-items-center rounded-full hover:bg-white/15" aria-label={t("End the slideshow")} onClick={exit}><X size={18} /></button>
               </div>
             </div>
           </>

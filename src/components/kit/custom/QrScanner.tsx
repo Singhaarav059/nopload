@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Camera, Copy, ExternalLink, FileUp, Square } from "lucide-react";
 import type { KitTool } from "@/lib/kit/types";
 import { Result } from "../KitWorkspace";
+import { useKitT, type KitT } from "../words";
 import { decode } from "@/lib/kit/lib/img";
 
 // Uses the browser's own BarcodeDetector (Chrome and Edge on Android, macOS and
@@ -41,20 +42,21 @@ async function jsDetector(qr = true): Promise<Det> {
 type Hit = { value: string; format: string; at: number };
 const FORMAT: Record<string, string> = { qr_code: "QR code", ean_13: "EAN-13", ean_8: "EAN-8", upc_a: "UPC-A", upc_e: "UPC-E", code_128: "Code 128", code_39: "Code 39", code_93: "Code 93", itf: "ITF", codabar: "Codabar", data_matrix: "Data Matrix", aztec: "Aztec", pdf417: "PDF417" };
 
-function describe(v: string): { kind: string; rows: [string, string][]; href?: string } {
-  if (/^https?:\/\//i.test(v)) return { kind: "Web link", rows: [["Address", v]], href: v };
-  if (/^WIFI:/i.test(v)) { const g = (k: string) => v.match(new RegExp(`[;:]${k}:((?:\\\\.|[^;])*)`, "i"))?.[1]?.replace(/\\(.)/g, "$1") ?? ""; return { kind: "Wi-Fi network", rows: [["Network", g("S")], ["Password", g("P")], ["Security", g("T") || "None"], ["Hidden", /H:true/i.test(v) ? "Yes" : "No"]] }; }
-  if (/^mailto:/i.test(v)) return { kind: "Email", rows: [["To", decodeURIComponent(v.slice(7).split("?")[0])]], href: v };
-  if (/^tel:/i.test(v)) return { kind: "Phone number", rows: [["Number", v.slice(4)]], href: v };
-  if (/^(smsto|sms):/i.test(v)) { const [, n, ...m] = v.split(":"); return { kind: "Text message", rows: [["To", n], ["Message", m.join(":")]] }; }
-  if (/^BEGIN:VCARD/i.test(v)) { const g = (k: string) => v.match(new RegExp(`^${k}[^:]*:(.*)$`, "im"))?.[1]?.trim() ?? ""; return { kind: "Contact card", rows: ([["Name", g("FN") || g("N").replace(/;/g, " ").trim()], ["Phone", g("TEL")], ["Email", g("EMAIL")], ["Organisation", g("ORG")], ["Website", g("URL")]] as [string, string][]).filter((r) => r[1]) }; }
-  if (/^BEGIN:VEVENT|BEGIN:VCALENDAR/i.test(v)) { const g = (k: string) => v.match(new RegExp(`^${k}[^:]*:(.*)$`, "im"))?.[1]?.trim() ?? ""; return { kind: "Calendar event", rows: ([["Title", g("SUMMARY")], ["Starts", g("DTSTART")], ["Ends", g("DTEND")], ["Where", g("LOCATION")]] as [string, string][]).filter((r) => r[1]) }; }
-  if (/^geo:/i.test(v)) { const [lat, lon] = v.slice(4).split(/[,?]/); return { kind: "Location", rows: [["Latitude", lat], ["Longitude", lon]] }; }
-  if (/^upi:\/\//i.test(v)) { const p = new URLSearchParams(v.split("?")[1] ?? ""); return { kind: "UPI payment request", rows: ([["Pay to", p.get("pn") ?? ""], ["UPI ID", p.get("pa") ?? ""], ["Amount", p.get("am") ? `${p.get("am")} ${p.get("cu") ?? "INR"}` : "Not set"], ["Note", p.get("tn") ?? ""]] as [string, string][]).filter((r) => r[1]) }; }
-  return { kind: /^\d+$/.test(v) ? "Number" : "Text", rows: [] };
+function describe(v: string, t: KitT): { kind: string; rows: [string, string][]; href?: string } {
+  if (/^https?:\/\//i.test(v)) return { kind: t("Web link"), rows: [[t("Address"), v]], href: v };
+  if (/^WIFI:/i.test(v)) { const g = (k: string) => v.match(new RegExp(`[;:]${k}:((?:\\\\.|[^;])*)`, "i"))?.[1]?.replace(/\\(.)/g, "$1") ?? ""; return { kind: t("Wi-Fi network"), rows: [[t("Network"), g("S")], [t("Password"), g("P")], [t("Security"), g("T") || t("None")], [t("Hidden"), /H:true/i.test(v) ? t("Yes") : t("No")]] }; }
+  if (/^mailto:/i.test(v)) return { kind: t("Email"), rows: [[t("To"), decodeURIComponent(v.slice(7).split("?")[0])]], href: v };
+  if (/^tel:/i.test(v)) return { kind: t("Phone number"), rows: [[t("Number"), v.slice(4)]], href: v };
+  if (/^(smsto|sms):/i.test(v)) { const [, n, ...m] = v.split(":"); return { kind: t("Text message"), rows: [[t("To"), n], [t("Message"), m.join(":")]] }; }
+  if (/^BEGIN:VCARD/i.test(v)) { const g = (k: string) => v.match(new RegExp(`^${k}[^:]*:(.*)$`, "im"))?.[1]?.trim() ?? ""; return { kind: t("Contact card"), rows: ([[t("Name"), g("FN") || g("N").replace(/;/g, " ").trim()], [t("Phone"), g("TEL")], [t("Email"), g("EMAIL")], [t("Organisation"), g("ORG")], [t("Website"), g("URL")]] as [string, string][]).filter((r) => r[1]) }; }
+  if (/^BEGIN:VEVENT|BEGIN:VCALENDAR/i.test(v)) { const g = (k: string) => v.match(new RegExp(`^${k}[^:]*:(.*)$`, "im"))?.[1]?.trim() ?? ""; return { kind: t("Calendar event"), rows: ([[t("Title"), g("SUMMARY")], [t("Starts"), g("DTSTART")], [t("Ends"), g("DTEND")], [t("Where"), g("LOCATION")]] as [string, string][]).filter((r) => r[1]) }; }
+  if (/^geo:/i.test(v)) { const [lat, lon] = v.slice(4).split(/[,?]/); return { kind: t("Location"), rows: [[t("Latitude"), lat], [t("Longitude"), lon]] }; }
+  if (/^upi:\/\//i.test(v)) { const p = new URLSearchParams(v.split("?")[1] ?? ""); return { kind: t("UPI payment request"), rows: ([[t("Pay to"), p.get("pn") ?? ""], [t("UPI ID"), p.get("pa") ?? ""], [t("Amount"), p.get("am") ? `${p.get("am")} ${p.get("cu") ?? "INR"}` : t("Not set")], [t("Note"), p.get("tn") ?? ""]] as [string, string][]).filter((r) => r[1]) }; }
+  return { kind: /^\d+$/.test(v) ? t("Number") : t("Text"), rows: [] };
 }
 
 export default function QrScanner({ tool }: { tool: KitTool }) {
+  const t = useKitT();
   // Read after hydration, so the server's HTML (which can't know) still matches.
   const native = useSyncExternalStore(() => () => {}, () => !!Ctor(), () => true);
   const [on, setOn] = useState(false);
@@ -74,8 +76,8 @@ export default function QrScanner({ tool }: { tool: KitTool }) {
     return (det.current = { async detect(src) { const r = native ? await native.detect(src).catch(() => []) : []; return r.length ? r : own.detect(src); } });
   };
   const add = (value: string, format: string) => setHits((h) => (h[0]?.value === value ? h : [{ value, format, at: Date.now() }, ...h.filter((x) => x.value !== value)].slice(0, 20)));
-  const stop = () => { stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; if (video.current) video.current.srcObject = null; setOn(false); };
-  useEffect(() => () => stream.current?.getTracks().forEach((t) => t.stop()), []);
+  const stop = () => { stream.current?.getTracks().forEach((k) => k.stop()); stream.current = null; if (video.current) video.current.srcObject = null; setOn(false); };
+  useEffect(() => () => stream.current?.getTracks().forEach((k) => k.stop()), []);
 
   useEffect(() => {
     if (!on) return;
@@ -91,7 +93,7 @@ export default function QrScanner({ tool }: { tool: KitTool }) {
   async function startCam(deviceId = cam) {
     setErr("");
     try {
-      stream.current?.getTracks().forEach((t) => t.stop());
+      stream.current?.getTracks().forEach((k) => k.stop());
       const s = await navigator.mediaDevices.getUserMedia({ video: deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 1280 } } : { facingMode: { ideal: "environment" }, width: { ideal: 1280 } }, audio: false });
       stream.current = s; setOn(true);
       // Device names are only readable once the camera is allowed.
@@ -99,7 +101,7 @@ export default function QrScanner({ tool }: { tool: KitTool }) {
       requestAnimationFrame(() => { if (video.current) { video.current.srcObject = s; void video.current.play().catch(() => {}); } });
     } catch (e) {
       const n = (e as DOMException)?.name;
-      setErr(n === "NotAllowedError" ? "Camera permission was denied. Allow it in the address bar, or scan an image instead." : n === "NotFoundError" ? "No camera found. You can scan an image instead." : (e as Error).message);
+      setErr(n === "NotAllowedError" ? t("Camera permission was denied. Allow it in the address bar, or scan an image instead.") : n === "NotFoundError" ? t("No camera found. You can scan an image instead.") : (e as Error).message);
     }
   }
   async function fromFile(f?: File | null) {
@@ -107,9 +109,9 @@ export default function QrScanner({ tool }: { tool: KitTool }) {
     setErr("");
     try {
       const bmp = await decode(f), r = await (await getDet()).detect(bmp); bmp.close?.();
-      if (!r.length) setErr("No code found in that image. Try a sharper or closer photo.");
+      if (!r.length) setErr(t("No code found in that image. Try a sharper or closer photo."));
       r.forEach((x) => add(x.rawValue, x.format));
-    } catch (e) { setErr((e as Error).message || "Couldn't read that image."); }
+    } catch (e) { setErr((e as Error).message || t("Couldn't read that image.")); }
   }
 
   useEffect(() => {
@@ -117,18 +119,18 @@ export default function QrScanner({ tool }: { tool: KitTool }) {
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
   });
-  const last = hits[0], info = last ? describe(last.value) : null;
+  const last = hits[0], info = last ? describe(last.value, t) : null;
   return (
     <div className={`grid gap-4 rounded-[18px] ${drag ? "outline-2 outline-offset-4 outline-dashed outline-brand" : ""}`}
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDrag(true); } }} onDragLeave={() => setDrag(false)}
       onDrop={(e) => { e.preventDefault(); setDrag(false); void fromFile([...e.dataTransfer.files].find((x) => x.type.startsWith("image/") || /\.(heic|heif)$/i.test(x.name))); }}>
       <div className="flex flex-wrap items-center gap-2">
-        {!on ? <button type="button" className="btn btn-primary" onClick={() => void startCam()}><Camera size={16} />Scan with camera</button> : <button type="button" className="btn btn-primary" onClick={stop}><Square size={16} />Stop camera</button>}
-        <label className="btn cursor-pointer"><FileUp size={16} />Scan an image<input type="file" accept="image/*,.heic,.heif" className="sr-only" onChange={(e) => { void fromFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
-        {on && cams.length > 1 && <select className="field h-10 w-auto" aria-label="Camera" value={cam} onChange={(e) => { setCam(e.target.value); void startCam(e.target.value); }}>{cams.map((c, i) => <option key={c.deviceId} value={c.deviceId}>{c.label || `Camera ${i + 1}`}</option>)}</select>}
-        <span className="text-[13px] text-muted">or drop or paste (Ctrl/⌘+V) a picture of a code</span>
+        {!on ? <button type="button" className="btn btn-primary" onClick={() => void startCam()}><Camera size={16} />{t("Scan with camera")}</button> : <button type="button" className="btn btn-primary" onClick={stop}><Square size={16} />{t("Stop camera")}</button>}
+        <label className="btn cursor-pointer"><FileUp size={16} />{t("Scan an image")}<input type="file" accept="image/*,.heic,.heif" className="sr-only" onChange={(e) => { void fromFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        {on && cams.length > 1 && <select className="field h-10 w-auto" aria-label={t("Camera")} value={cam} onChange={(e) => { setCam(e.target.value); void startCam(e.target.value); }}>{cams.map((c, i) => <option key={c.deviceId} value={c.deviceId}>{c.label || t("Camera {n}", { n: i + 1 })}</option>)}</select>}
+        <span className="text-[13px] text-muted">{t("or drop or paste (Ctrl/⌘+V) a picture of a code")}</span>
       </div>
-      {!native && <p className="text-[13px] text-muted">This browser reads QR codes and the common barcodes (EAN, UPC, Code 128, Code 93, Code 39, ITF). For Data Matrix, Aztec or PDF417, use Chrome or Edge on Android, Mac or Chromebook.</p>}
+      {!native && <p className="text-[13px] text-muted">{t("This browser reads QR codes and the common barcodes (EAN, UPC, Code 128, Code 93, Code 39, ITF). For Data Matrix, Aztec or PDF417, use Chrome or Edge on Android, Mac or Chromebook.")}</p>}
       {on && (
         <div className="card relative overflow-hidden p-0">
           <video ref={video} playsInline muted className="aspect-[4/3] max-h-[60vh] w-full bg-black object-cover" />
@@ -139,19 +141,19 @@ export default function QrScanner({ tool }: { tool: KitTool }) {
         {err && <Result tool={tool} out={{ error: err }} />}
         {last && info && (
           <div className="card grid gap-3 p-4">
-            <div className="text-[13px] font-medium text-muted">{info.kind} · {FORMAT[last.format] ?? last.format}</div>
+            <div className="text-[13px] font-medium text-muted">{info.kind} · {last.format === "qr_code" ? t("QR code") : FORMAT[last.format] ?? last.format}</div>
             <div className="break-all font-mono text-[15px]">{last.value}</div>
             {info.rows.length > 0 && <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[14px]">{info.rows.map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="break-all font-medium">{v}</dd></div>)}</dl>}
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn" onClick={() => { void navigator.clipboard?.writeText(last.value); setCopied(true); setTimeout(() => setCopied(false), 1200); }}><Copy size={16} />{copied ? "Copied" : "Copy"}</button>
-              {info.href && /^https?:/i.test(info.href) && <a className="btn" href={info.href} target="_blank" rel="noopener noreferrer nofollow"><ExternalLink size={16} />Open link</a>}
-              {info.href && !/^https?:/i.test(info.href) && <a className="btn" href={info.href}><ExternalLink size={16} />Open</a>}
+              <button type="button" className="btn" onClick={() => { void navigator.clipboard?.writeText(last.value); setCopied(true); setTimeout(() => setCopied(false), 1200); }}><Copy size={16} />{copied ? t("Copied") : t("Copy")}</button>
+              {info.href && /^https?:/i.test(info.href) && <a className="btn" href={info.href} target="_blank" rel="noopener noreferrer nofollow"><ExternalLink size={16} />{t("Open link")}</a>}
+              {info.href && !/^https?:/i.test(info.href) && <a className="btn" href={info.href}><ExternalLink size={16} />{t("Open")}</a>}
             </div>
-            {info.href && /^https?:/i.test(info.href) && <p className="text-[13px] text-muted">Check the address before opening: QR codes can point anywhere.</p>}
+            {info.href && /^https?:/i.test(info.href) && <p className="text-[13px] text-muted">{t("Check the address before opening: QR codes can point anywhere.")}</p>}
           </div>
         )}
         {hits.length > 1 && (
-          <div className="card p-4"><div className="mb-2 flex items-center justify-between gap-2 text-[13px] font-medium text-muted"><span>Earlier scans</span><span className="flex gap-2"><button type="button" className="pill h-7 px-3" onClick={() => { void navigator.clipboard?.writeText(hits.map((h) => h.value).join("\n")); setCopiedAll(true); setTimeout(() => setCopiedAll(false), 1200); }}>{copiedAll ? "Copied" : "Copy all"}</button><button type="button" className="pill h-7 px-3" onClick={() => setHits([])}>Clear</button></span></div><ul className="grid gap-1 text-[14px]">{hits.slice(1).map((h) => <li key={h.at} className="truncate font-mono">{h.value}</li>)}</ul></div>
+          <div className="card p-4"><div className="mb-2 flex items-center justify-between gap-2 text-[13px] font-medium text-muted"><span>{t("Earlier scans")}</span><span className="flex gap-2"><button type="button" className="pill h-7 px-3" onClick={() => { void navigator.clipboard?.writeText(hits.map((h) => h.value).join("\n")); setCopiedAll(true); setTimeout(() => setCopiedAll(false), 1200); }}>{copiedAll ? t("Copied") : t("Copy all")}</button><button type="button" className="pill h-7 px-3" onClick={() => setHits([])}>{t("Clear")}</button></span></div><ul className="grid gap-1 text-[14px]">{hits.slice(1).map((h) => <li key={h.at} className="truncate font-mono">{h.value}</li>)}</ul></div>
         )}
       </section>
     </div>

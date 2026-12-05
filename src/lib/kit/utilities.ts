@@ -1,4 +1,5 @@
 import { type KitTool, type Opt, type Out, type Vals, pairOf, fmt, sel, tog, nm, tx, col, num, own } from "./types";
+import { km } from "./msg";
 import { qrSvg, type Ecc } from "./lib/qr";
 import { barcodeSvg } from "./lib/barcode";
 import { dmSvg, DM_SIZES } from "./lib/datamatrix";
@@ -320,7 +321,7 @@ export const UTILITY_TOOLS: KitTool[] = [
   u({ slug: "number-to-words", name: "Number to Words", desc: "Spell out numbers in international or Indian (lakh, crore) style", opts: [nm("n", "Number", 1250075), sel("sys", "System", [["intl", "International (million)"], ["in", "Indian (lakh, crore)"]])], run: ({ o }) => { const n = num(o.n); const w = words(n, o.sys === "in"); const dec = String(n).split(".")[1]; return dec ? `${w} point ${[...dec].map((x) => ONES[+x]).join(" ")}` : w; } }),
   u({ slug: "amount-in-words", name: "Amount in Words", desc: "Rupees, dollars or euros in words for cheques and invoices", opts: [nm("n", "Amount", 45250.5), sel("cur", "Currency", [["inr", "Indian rupees"], ["usd", "US dollars"], ["eur", "Euros"], ["gbp", "Pounds"]])], run: ({ o }) => { const n = num(o.n); const total = Math.round(n * 100), whole = Math.floor(total / 100), cents = total % 100; const [a, b] = { inr: ["Rupees", "Paise"], usd: ["Dollars", "Cents"], eur: ["Euros", "Cents"], gbp: ["Pounds", "Pence"] }[String(o.cur) as "inr"]; const w = (x: number) => words(x, o.cur === "inr").replace(/\b\w/g, (c) => c.toUpperCase()); return `${a} ${w(whole)}${cents ? ` and ${w(cents)} ${b}` : ""} Only`; } }),
   u({ slug: "time-calculator", name: "Time Calculator", desc: "Add and subtract durations (2:45:30, 1h 20m, 90), then multiply if you like", input: "text", sample: "2:45:30 + 1h 20m 45s - 0:30", opts: [sel("bare", "A plain number like 90 means", [["m", "Minutes"], ["h", "Hours"], ["s", "Seconds"]]), sel("as", "Show the result as", [["hms", "h:mm:ss"], ["dhms", "Days, hours, minutes, seconds"], ["clock", "Clock time (wraps at 24 h)"]]), nm("x", "Then multiply by", 1, 0, 10000, 0.5)], run: ({ text, o }) => {
-    if (!text.trim()) return { error: "Type a sum of times, like 2:45 + 1:20." };
+    if (!text.trim()) return { error: km("Type a sum of times, like 2:45 + 1:20.") };
     // Terms keep the user's own spelling for the message; spaces and case go only for reading them.
     const terms = text.trim().replace(/[−–]/g, "-").match(/[-+]?[^-+]+/g) ?? []; let total = 0;
     for (const term of terms) {
@@ -332,7 +333,7 @@ export const UTILITY_TOOLS: KitTool[] = [
       else if (/^\d*\.?\d+$/.test(b)) sec = +b * (o.bare === "h" ? 3600 : o.bare === "s" ? 1 : 60);
       else {
         const shown = term.replace(/^[-+]/, "").trim(), short = shown.length > 24 ? `${shown.slice(0, 24)}…` : shown;
-        return { error: /\d/.test(text) ? `“${short}” isn't a time. Write each time like 1:30, 1:30:15, 1h 30m or 90, and join them with + or −.` : "That doesn't look like a time. Type times joined by + or −, like 2:45 + 1h 20m − 30." };
+        return { error: /\d/.test(text) ? km("“{term}” isn't a time. Write each time like 1:30, 1:30:15, 1h 30m or 90, and join them with + or −.", { term: short }) : km("That doesn't look like a time. Type times joined by + or −, like 2:45 + 1h 20m − 30.") };
       }
       total += sign * sec;
     }
@@ -340,8 +341,8 @@ export const UTILITY_TOOLS: KitTool[] = [
     const a = Math.abs(total), sg = total < 0 ? "−" : "", hms = (v: number) => `${Math.floor(v / 3600)}:${String(Math.floor((v % 3600) / 60)).padStart(2, "0")}:${String(v % 60).padStart(2, "0")}`;
     const dhms = [[Math.floor(a / 86400), "d"], [Math.floor((a % 86400) / 3600), "h"], [Math.floor((a % 3600) / 60), "m"], [a % 60, "s"]].filter(([v]) => v).map(([v, un]) => `${v}${un}`).join(" ") || "0s";
     const wrap = ((total % 86400) + 86400) % 86400, dayShift = Math.floor(total / 86400);
-    const result = o.as === "dhms" ? `${sg}${dhms}` : o.as === "clock" ? `${hms(wrap).padStart(8, "0")}${dayShift ? ` (${dayShift > 0 ? "+" : "−"}${Math.abs(dayShift)} day${Math.abs(dayShift) > 1 ? "s" : ""})` : ""}` : `${sg}${hms(a)}`;
-    return { stats: [["Result", result], ["In hours", fmt(total / 3600, 4)], ["In minutes", fmt(total / 60, 2)], ["In seconds", fmt(total)]] };
+    const result = o.as === "dhms" ? `${sg}${dhms}` : o.as === "clock" ? `${hms(wrap).padStart(8, "0")}${dayShift ? ` (${dayShift > 0 ? km("{n|one:+# day|other:+# days}", { n: dayShift }) : km("{n|one:−# day|other:−# days}", { n: -dayShift })})` : ""}` : `${sg}${hms(a)}`;
+    return { stats: [[km("Result"), result], [km("In hours"), fmt(total / 3600, 4)], [km("In minutes"), fmt(total / 60, 2)], [km("In seconds"), fmt(total)]] };
   } }),
   u({ slug: "date-difference", name: "Date Difference", desc: "Days, weeks, months and years between two dates", opts: [dt("a", "From", "2026-01-01"), dt("b", "To"), tog("incl", "Include the end day")], run: ({ o }) => { const a = parseDate(o.a), b = parseDate(o.b); const d0 = days(a, b) + (o.incl ? 1 : 0); const [lo, hi] = b < a ? [b, a] : [a, b]; let mo = (hi.getFullYear() - lo.getFullYear()) * 12 + hi.getMonth() - lo.getMonth(); if (hi.getDate() < lo.getDate()) mo--; const sign = b < a ? "−" : ""; return { stats: [["Days", fmt(d0)], ["Weeks", `${sign}${Math.floor(Math.abs(d0) / 7)} weeks ${Math.abs(d0) % 7} days`], ["Months", `${sign}${Math.floor(mo / 12) ? `${Math.floor(mo / 12)} y ` : ""}${mo % 12} m`], ["Hours", fmt(d0 * 24)], ["Weekdays", fmt(workdays(a, b) - (!o.incl && b.getDay() % 6 ? 1 : 0))] /* the To day counts only when included */] }; } }),
   u({ slug: "age-calculator", name: "Age Calculator", desc: "Exact age in years, months and days, and the next birthday", opts: [dt("dob", "Date of birth", "2000-06-15"), dt("on", "Age on")], run: ({ o }) => { const a = parseDate(o.dob), b = parseDate(o.on); let y = b.getFullYear() - a.getFullYear(), mo = b.getMonth() - a.getMonth(), d0 = b.getDate() - a.getDate(); if (d0 < 0) { mo--; d0 += new Date(b.getFullYear(), b.getMonth(), 0).getDate(); } if (mo < 0) { y--; mo += 12; } const next = new Date(b.getFullYear(), a.getMonth(), a.getDate()); if (next < b) next.setFullYear(b.getFullYear() + 1); return { stats: [["Age", `${y} years, ${mo} months, ${d0} days`], ["Total days", fmt(days(a, b))], ["Total weeks", fmt(Math.floor(days(a, b) / 7))], ["Next birthday", `${days(b, next)} days (${next.toDateString()})`], ["Born on a", a.toLocaleDateString("en", { weekday: "long" })]] }; } }),

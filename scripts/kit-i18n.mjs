@@ -6,11 +6,13 @@
 //   node scripts/kit-i18n.mjs merge <locale> <part> <file>
 //                                              adds "N<TAB>translation" lines to the language's file
 //   node scripts/kit-i18n.mjs prune            drops phrases nothing uses any more, from every language
+//   node scripts/kit-i18n.mjs scan             collects the tool screens' t("…")/N_("…") and the run-time km("…")
+//                                              phrases into src/lib/kit/phrases.json (check fails while it's stale)
 //
 // check skips a language not started yet (English shown) and fails when a started one misses a phrase, gives two tools one name, keeps a phrase nothing uses any
 // more, or changes a placeholder ({name}, {n}, a plural block) or a code-like token.
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
+import { join, relative } from "node:path";
 import { moduleForNode } from "../tests/qa/lib/bundle.mjs";
 import { root, RESULTS } from "../tests/qa/lib/common.mjs";
 
@@ -22,6 +24,43 @@ const { kitEntries, familyEntries, KIT_UI } = await moduleForNode("src/lib/kit/i
 const { LOCALE_CODES } = await moduleForNode("src/lib/i18n/locales.ts", "locales");
 const LOCALES = LOCALE_CODES.filter((l) => l !== "en");
 
+// The English written out in a tool screen (t("…"), N_("…")) or in run-time wording (km("…")),
+// by the screen's name (tool.custom, with the screen files it imports) and by the lib module.
+const PHRASES = join(root, "src/lib/kit/phrases.json");
+const CALL = /(?<![\w.$])(?:t|N_|km)\(\s*("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`$\\]*`)/g;
+const literal = (q) => (q[0] === "`" ? q.slice(1, -1) : q[0] === "'" ? JSON.parse(`"${q.slice(1, -1).replace(/\\'/g, "'").replace(/"/g, '\\"')}"`) : JSON.parse(q));
+// Comment lines are skipped (they quote examples).
+const code = (src) => src.replace(/^\s*\/\/.*$/gm, "");
+const said = (src) => [...code(src).matchAll(CALL)].map((m) => literal(m[1])).filter(hasWordsish);
+const hasWordsish = (s) => /\p{L}{2,}/u.test(s);
+export function scan() {
+  const custom = {}, msg = {};
+  const dir = join(root, "src/components/kit/custom");
+  const ws = readFileSync(join(root, "src/components/kit/KitWorkspace.tsx"), "utf8");
+  const files = (name, seen = new Set()) => {
+    if (seen.has(name) || !existsSync(join(dir, `${name}.tsx`))) return seen;
+    seen.add(name);
+    for (const m of readFileSync(join(dir, `${name}.tsx`), "utf8").matchAll(/from "\.\/(\w+)"/g)) files(m[1], seen);
+    return seen;
+  };
+  for (const [, name, file] of ws.matchAll(/^\s*(\w+): lazy\(\(\) => import\("\.\/custom\/(\w+)"\)/gm)) {
+    const list = [...files(file)].flatMap((f) => said(readFileSync(join(dir, `${f}.tsx`), "utf8")));
+    if (list.length) custom[name] = [...new Set(list)];
+  }
+  const lib = join(root, "src/lib/kit");
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : /\.tsx?$/.test(e.name) ? [join(d, e.name)] : []));
+  for (const f of walk(lib).sort()) {
+    const src = code(readFileSync(f, "utf8"));
+    if (!/\bkm\(/.test(src)) continue;
+    const list = [...src.matchAll(CALL)].filter((m) => m[0].startsWith("km")).map((m) => literal(m[1])).filter(hasWordsish);
+    if (list.length) msg[relative(lib, f).replace(/\.tsx?$/, "")] = [...new Set(list)];
+  }
+  const sortKeys = (o) => Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]]));
+  return { custom: sortKeys(custom), msg: sortKeys(msg) };
+}
+const phrasesFile = () => JSON.parse(readFileSync(PHRASES, "utf8"));
+const writePhrases = (p) => writeFileSync(PHRASES, JSON.stringify(p, null, 1) + "\n");
+
 // Each part's phrases in a fixed order: English → the first id that uses it.
 export function catalogue(part) {
   const m = new Map();
@@ -31,6 +70,11 @@ export function catalogue(part) {
     for (const [k, en] of Object.entries(KIT_UI)) m.set(`@${k}`, `@${k}`);
   }
   for (const t of KIT) for (const [id, en] of kitEntries(t, part)) put(id, en);
+  if (part === "opts") {
+    const p = phrasesFile();
+    for (const [name, list] of Object.entries(p.custom)) for (const en of list) put(`ui.${name}`, en);
+    for (const [mod, list] of Object.entries(p.msg)) for (const en of list) put(`msg.${mod}`, en);
+  }
   return m;
 }
 // The English a key stands for ("@x" is page wording).
@@ -51,8 +95,16 @@ const pluralOk = (s, lang) => {
 
 const [cmd = "check", ...args] = process.argv.slice(2);
 
+if (cmd === "scan") {
+  const p = scan();
+  writePhrases(p);
+  console.log(`phrases: ${Object.entries(p.custom).map(([k, v]) => `${k} ${v.length}`).join(", ")}; run-time: ${Object.entries(p.msg).map(([k, v]) => `${k} ${v.length}`).join(", ")}`);
+  process.exit(0);
+}
+
 if (cmd === "check") {
   let bad = 0;
+  if (JSON.stringify(scan()) !== JSON.stringify(phrasesFile())) { console.log("src/lib/kit/phrases.json is stale: run node scripts/kit-i18n.mjs scan"); bad++; }
   const cats = Object.fromEntries(PARTS.map((p) => [p, catalogue(p)]));
   for (const p of PARTS) console.log(`${p}: ${cats[p].size} phrases`);
   const waiting = [];

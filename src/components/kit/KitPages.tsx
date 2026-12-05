@@ -9,6 +9,7 @@ import { FAMILIES, KIT_LISTED, familyOf, kitBySlug, kitMeta, kitOf, pairsOf } fr
 import type { Dict } from "@/lib/i18n/dictionary";
 import type { Locale } from "@/lib/i18n/locales";
 import { kitGuide } from "@/lib/kit/guide";
+import { pagePhrases } from "@/lib/kit/phrases";
 import { kitStrings, kui, localizeFamily, localizeMeta, localizeTool, toolStrings, uiStrings } from "@/lib/kit/i18n";
 import { STATIC } from "@/lib/mode";
 import { toolJsonLd } from "@/lib/seo";
@@ -70,7 +71,7 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
         />
 
         <div className="tp-work">
-          <KitWorkspace slug={tool.slug} family={tool.family} strings={toolStrings(en, meta, opts)} />
+          <KitWorkspace slug={tool.slug} family={tool.family} strings={toolStrings(en, meta, opts, pagePhrases(en))} />
         </div>
 
         {pairs.length > 0 && (

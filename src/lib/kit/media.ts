@@ -1,4 +1,5 @@
 import { type KitTool, type Opt, type Out, type Vals, type Failure, batchify, pairOf, why, fmt, sel, tog, nm, rg, wide, tx, ta, bytes, own, ratioOf } from "./types";
+import { km } from "./msg";
 import { AUDIO_FORMATS, type AudioFormatId } from "../formats";
 import { VIDEO_TOOLS, upgradeVideo, convertWritable, videoPlan } from "./video";
 import { LOUDNESS_PRESETS } from "./lib/loudness";
@@ -493,10 +494,10 @@ const toNote = async (o: Vals): Promise<string> => {
   if (!A_TO.includes(to)) return videoPlan(o, to);
   const f = aId(to) as AudioFormatId, ok = await toCheck(to);
   if (ok !== true) return ok;
-  const bits = (v: unknown) => (String(v) === "32" ? "32-bit float" : `${String(v ?? 16)}-bit`);
+  const bits = (v: unknown) => (String(v) === "32" ? km("32-bit float") : `${String(v ?? 16)}-bit`);
   const detail = AUDIO_FORMATS[f].lossy ? `${String(o.kbps ?? 192)} kbps` : bits(f === "wav" ? o.bits : o.bits2);
-  const rate = o.rate && o.rate !== "keep" ? `, ${+String(o.rate) / 1000} kHz` : "", ch = o.ch === "1" ? ", mono" : o.ch === "2" ? ", stereo" : "";
-  return `Comes out as ${AUDIO_FORMATS[f].label} (.${AUDIO_FORMATS[f].ext}), ${detail}${rate}${ch}: the sound only.`;
+  const rate = o.rate && o.rate !== "keep" ? `, ${+String(o.rate) / 1000} kHz` : "", ch = o.ch === "1" ? `, ${km("mono")}` : o.ch === "2" ? `, ${km("stereo")}` : "";
+  return km("Comes out as {format} (.{ext}), {detail}: the sound only.", { format: AUDIO_FORMATS[f].label, ext: AUDIO_FORMATS[f].ext, detail: `${detail}${rate}${ch}` });
 };
 const mediaConv: KitTool = {
   slug: "media-converter", family: "media", name: "Convert Audio & Video", featured: true, input: "files", perFile: true, live: false, accept: `${VIDEO},${AUDIO}`,

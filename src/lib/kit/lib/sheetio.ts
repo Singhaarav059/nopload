@@ -5,6 +5,7 @@
 
 import { addr, display, Engine, isErr, literal, parseAddr, toSerial, type Book, type Cell, type Fmt, type Sheet, type Style, type Val } from "./sheet";
 import { parseCsv } from "./csv";
+import { km } from "../msg";
 
 const argb = (hex?: string) => (hex ? `FF${hex.replace("#", "").toUpperCase()}` : undefined);
 const hexOf = (c?: { argb?: string; theme?: number }) => (c?.argb && /^[0-9A-F]{8}$/i.test(c.argb) ? `#${c.argb.slice(2).toLowerCase()}` : undefined);
@@ -49,7 +50,7 @@ export async function readBook(file: File): Promise<Book> {
     rows.forEach((r, ri) => r.forEach((v, ci) => { if (v !== "") cells[addr(ci, ri)] = { v: /^=/.test(v) ? `'${v}` : v }; }));
     return { sheets: [{ name: file.name.replace(/\.[^.]+$/, "").slice(0, 31) || "Sheet1", cells, widths: {}, heights: {} }] };
   }
-  if (ext !== "xlsx" && ext !== "xlsm") throw new Error("Open an Excel workbook (.xlsx) or a CSV file. For .xls or .ods, save it as .xlsx first.");
+  if (ext !== "xlsx" && ext !== "xlsm") throw new Error(km("Open an Excel workbook (.xlsx) or a CSV file. For .xls or .ods, save it as .xlsx first."));
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(await file.arrayBuffer());
@@ -105,7 +106,7 @@ export async function readBook(file: File): Promise<Book> {
     const merges = ((ws.model as { merges?: string[] }).merges ?? []).filter((m) => /^[A-Z]+\d+:[A-Z]+\d+$/.test(m));
     sheets.push({ name: ws.name, cells, widths, heights, ...(view?.state === "frozen" && view.ySplit === 1 ? { freeze: 1 as const } : {}), ...(merges.length ? { merges } : {}) });
   });
-  if (!sheets.length) throw new Error("This workbook has no sheets to show.");
+  if (!sheets.length) throw new Error(km("This workbook has no sheets to show."));
   return { sheets };
 }
 

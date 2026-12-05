@@ -14,6 +14,7 @@ import {
 import type { KitTool, Out } from "@/lib/kit/types";
 import { Result } from "../KitWorkspace";
 import { clearHandoff, peekHandoff } from "../handoff";
+import { N_, useKitT } from "../words";
 import { fontBase, fontFaces } from "@/lib/office/faces";
 import {
   addr, adjust, colName, display, Engine, FUNCTIONS, isErr, literal, parseAddr, renameIn, shift, used,
@@ -22,7 +23,7 @@ import {
 
 const KEY = "allkit:sheet";
 const W = 96, H = 24, RH = 44, CH = 24; // default column width, row height; row-header width, column-header height
-const FMTS: [Fmt, string][] = [["general", "General"], ["number", "Number"], ["thousands", "1,000 separator"], ["currency", "Currency"], ["percent", "Percent"], ["date", "Date"], ["time", "Time"], ["text", "Text"]];
+const FMTS: [Fmt, string][] = [["general", N_("General")], ["number", N_("Number")], ["thousands", N_("1,000 separator")], ["currency", N_("Currency")], ["percent", N_("Percent")], ["date", N_("Date")], ["time", N_("Time")], ["text", N_("Text")]];
 const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36];
 type Sel = { c: number; r: number; c2: number; r2: number };
 type Edit = { c: number; r: number; text: string; typed: boolean };
@@ -31,8 +32,8 @@ const box = (s: Sel): Box => ({ c1: Math.min(s.c, s.c2), r1: Math.min(s.r, s.r2)
 const blank = (name: string): Sheet => ({ name, cells: {}, widths: {}, heights: {} });
 
 const TEMPLATES: [string, string, () => Book][] = [
-  ["blank", "Blank", () => ({ sheets: [blank("Sheet1")] })],
-  ["budget", "Monthly budget", () => {
+  ["blank", N_("Blank"), () => ({ sheets: [blank("Sheet1")] })],
+  ["budget", N_("Monthly budget"), () => {
     const cells: Record<string, Cell> = {};
     const put = (a: string, v: string, s?: Style) => { cells[a] = s ? { v, s } : { v }; };
     const head: Style = { b: 1, fill: "#dbeafe" };
@@ -46,7 +47,7 @@ const TEMPLATES: [string, string, () => Book][] = [
     put("A17", "Left over", { b: 1 }); put("B17", "=B6-B15", { b: 1, fmt: "currency", fill: "#dcfce7" });
     return { sheets: [{ name: "Budget", cells, widths: { 0: 140, 1: 110 }, heights: {} }] };
   }],
-  ["invoice", "Invoice", () => {
+  ["invoice", N_("Invoice"), () => {
     const cells: Record<string, Cell> = {};
     const put = (a: string, v: string, s?: Style) => { cells[a] = s ? { v, s } : { v }; };
     put("A1", "INVOICE", { b: 1, size: 20 }); put("D1", "No. 001", { align: "right" });
@@ -90,9 +91,10 @@ function Tb({ on, label, hint, run, children }: { on: boolean; label: string; hi
 }
 
 export default function SheetEditor({ tool }: { tool: KitTool }) {
+  const t = useKitT();
   const [book, setBookRaw] = useState<Book>(() => ({ sheets: [blank("Sheet1")] }));
   const [si, setSi] = useState(0);
-  const [name, setName] = useState("Workbook");
+  const [name, setName] = useState(() => t("Workbook"));
   const [sel, setSel] = useState<Sel>({ c: 0, r: 0, c2: 0, r2: 0 });
   const [edit, setEdit] = useState<Edit | null>(null);
   const [view, setView] = useState({ top: 0, left: 0, w: 800, h: 480 });
@@ -535,15 +537,15 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
     // Only the file opened last is shown, however long each takes to read.
     const ticket = ++opening.current;
     try { const { readBook } = await import("@/lib/kit/lib/sheetio"); const bk = await readBook(f); if (ticket === opening.current) start(bk, f.name.replace(/\.[^.]+$/, "")); }
-    catch (e) { if (ticket === opening.current) setErr((e as Error).message || "Couldn't open that file."); }
+    catch (e) { if (ticket === opening.current) setErr((e as Error).message || t("Couldn't open that file.")); }
   }
   async function saveAs() {
     // What is being typed (in the cell or the formula bar) goes in first: saved as it shows.
     const bk = edit ? finish() : book;
     setBusy(true); setErr(""); setOut(null);
     try {
-      const io = await import("@/lib/kit/lib/sheetio"), file = name.trim() || "Workbook";
-      if (save === "xlsx") setOut({ files: [{ name: `${file}.xlsx`, blob: await io.writeBook(bk), detail: `${bk.sheets.length} sheet${bk.sheets.length === 1 ? "" : "s"}` }] });
+      const io = await import("@/lib/kit/lib/sheetio"), file = name.trim() || t("Workbook");
+      if (save === "xlsx") setOut({ files: [{ name: `${file}.xlsx`, blob: await io.writeBook(bk), detail: t("{n|one:# sheet|other:# sheets}", { n: bk.sheets.length }) }] });
       else if (save === "pdf") {
         const { officePdf } = await import("@/lib/office/topdf");
         const x = await io.writeBook(bk, { shown: true });
@@ -566,7 +568,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
     const d = load();
     void Promise.resolve().then(() => {
       if (f) void openFile(f);
-      else if (d) { setBookRaw(d.book); hist.reset(d.book); setName(d.name || "Workbook"); }
+      else if (d) { setBookRaw(d.book); hist.reset(d.book); setName(d.name || t("Workbook")); }
       else hist.reset(book);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -575,16 +577,16 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   // A chart of the chosen cells: first column (or row) the labels, the rest the series.
   const makeChart = async () => {
     const r2 = Math.min(b.r2, u.r), c2 = Math.min(b.c2, u.c);
-    if (r2 <= b.r1 && c2 <= b.c1) { setErr("Choose the cells to chart first: labels in the first column, numbers beside them."); return; }
+    if (r2 <= b.r1 && c2 <= b.c1) { setErr(t("Choose the cells to chart first: labels in the first column, numbers beside them.")); return; }
     const { chart } = await import("@/lib/kit/lib/chart");
     const head = Array.from({ length: c2 - b.c1 + 1 }, (_, k) => shown(b.c1 + k, b.r1));
     const titled = head.slice(1).some((h) => typeof h.v === "string");
     const first = titled ? b.r1 + 1 : b.r1;
-    const labels: string[] = [], series = Array.from({ length: c2 - b.c1 }, (_, k) => ({ name: titled ? head[k + 1].text : `Series ${k + 1}`, values: [] as number[] }));
+    const labels: string[] = [], series = Array.from({ length: c2 - b.c1 }, (_, k) => ({ name: titled ? head[k + 1].text : t("Series {n}", { n: k + 1 }), values: [] as number[] }));
     for (let r = first; r <= r2; r++) { labels.push(shown(b.c1, r).text); series.forEach((s, k) => { const v = engine.value(si, b.c1 + k + 1, r); s.values.push(typeof v === "number" ? v : 0); }); }
-    if (!series.length) { setErr("Charts need a column of labels and at least one column of numbers."); return; }
+    if (!series.length) { setErr(t("Charts need a column of labels and at least one column of numbers.")); return; }
     setErr("");
-    setOut({ svg: chart(chartKind, labels, series, titled ? head[0].text : ""), name: `${name || "Chart"}.svg` });
+    setOut({ svg: chart(chartKind, labels, series, titled ? head[0].text : ""), name: `${name || t("Chart")}.svg` });
   };
 
   // ---------- what's drawn ----------
@@ -634,74 +636,74 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
     <div className="grid min-w-0 gap-3">
       <style>{fontFaces(fontBase())}</style>
       <div className="flex flex-wrap items-center gap-2">
-        <input aria-label="Workbook name" className="field h-9 w-56 font-semibold" value={name} onChange={(e) => { setName(e.target.value); persist(book, e.target.value); }} />
-        <span className="text-[12px] text-muted" aria-live="polite">{kept === "yes" ? "Kept in this browser" : kept === "full" ? "Too big to keep in this browser: save it as a file" : ""}</span>
+        <input aria-label={t("Workbook name")} className="field h-9 w-56 font-semibold" value={name} onChange={(e) => { setName(e.target.value); persist(book, e.target.value); }} />
+        <span className="text-[12px] text-muted" aria-live="polite">{kept === "yes" ? t("Kept in this browser") : kept === "full" ? t("Too big to keep in this browser: save it as a file") : ""}</span>
         <span className="flex-1" />
-        <button type="button" className="btn h-9" onClick={() => setPanel(panel === "new" ? "" : "new")}><FilePlus2 size={15} />New</button>
-        <label className="btn h-9 cursor-pointer"><FileUp size={15} />Open<input type="file" className="sr-only" accept=".xlsx,.xlsm,.csv,.tsv,.txt" aria-label="Open a workbook" onChange={(e) => { void openFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        <button type="button" className="btn h-9" onClick={() => setPanel(panel === "new" ? "" : "new")}><FilePlus2 size={15} />{t("New")}</button>
+        <label className="btn h-9 cursor-pointer"><FileUp size={15} />{t("Open")}<input type="file" className="sr-only" accept=".xlsx,.xlsm,.csv,.tsv,.txt" aria-label={t("Open a workbook")} onChange={(e) => { void openFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
       </div>
       {panel === "new" && (
         <div className="card flex flex-wrap items-center gap-2 p-3">
-          <span className="text-[13px] text-muted">Start from</span>
-          {TEMPLATES.map(([k, n, make]) => <button key={k} type="button" className="btn h-9" onClick={() => { start(make(), k === "blank" ? "Workbook" : n); setPanel(""); }}>{n}</button>)}
+          <span className="text-[13px] text-muted">{t("Start from")}</span>
+          {TEMPLATES.map(([k, n, make]) => <button key={k} type="button" className="btn h-9" onClick={() => { start(make(), k === "blank" ? t("Workbook") : t(n)); setPanel(""); }}>{t(n)}</button>)}
         </div>
       )}
-      <div className="flex items-center gap-1 overflow-x-auto rounded-[12px] border border-line bg-[var(--panel)] p-1.5" role="toolbar" aria-label="Formatting">
-        <Tb on={false} label="Undo" run={() => undo(-1)} hint="Ctrl+Z"><Undo2 size={15} /></Tb><Tb on={false} label="Redo" run={() => undo(1)} hint="Ctrl+Y"><Redo2 size={15} /></Tb>{sep("s0")}
-        <select aria-label="Number format" title="Number format" className="field h-8 w-32 shrink-0 px-2 py-0 text-[13px]" value={fmtNow} onChange={(e) => styleSel((s) => ({ ...s, fmt: e.target.value === "general" ? undefined : (e.target.value as Fmt), ...(e.target.value === "currency" && !s.cur ? { cur: "$" } : {}) }))}>{FMTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        {fmtNow === "currency" && <select aria-label="Currency" className="field h-8 w-16 shrink-0 px-2 py-0 text-[13px]" value={active.cur ?? "$"} onChange={(e) => styleSel((s) => ({ ...s, cur: e.target.value }))}>{["$", "€", "£", "₹", "¥"].map((c) => <option key={c} value={c}>{c}</option>)}</select>}
-        <Tb on={false} label="Fewer decimal places" run={() => styleSel((s) => ({ ...s, dp: Math.max(0, (s.dp ?? (s.fmt === "percent" || s.fmt === "int" ? 0 : 2)) - 1), fmt: s.fmt ?? "number" }))}><Minus size={14} /></Tb>
-        <Tb on={false} label="More decimal places" run={() => styleSel((s) => ({ ...s, dp: Math.min(10, (s.dp ?? (s.fmt === "percent" || s.fmt === "int" || !s.fmt ? 0 : 2)) + 1), fmt: s.fmt ?? "number" }))}><Plus size={14} /></Tb>{sep("s1")}
-        <Tb on={!!active.b} label="Bold" run={() => toggle("b")} hint="Ctrl+B"><Bold size={15} /></Tb><Tb on={!!active.i} label="Italic" run={() => toggle("i")} hint="Ctrl+I"><Italic size={15} /></Tb><Tb on={!!active.u} label="Underline" run={() => toggle("u")} hint="Ctrl+U"><Underline size={15} /></Tb><Tb on={!!active.s} label="Strikethrough" run={() => toggle("s")}><Strikethrough size={15} /></Tb>
-        <select aria-label="Font size" title="Font size" className="field h-8 w-16 shrink-0 px-2 py-0 text-[13px]" value={active.size ?? 11} onChange={(e) => styleSel((s) => ({ ...s, size: +e.target.value === 11 ? undefined : +e.target.value }))}>{SIZES.map((n) => <option key={n} value={n}>{n}</option>)}</select>
-        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title="Text colour"><Palette size={15} /><input type="color" aria-label="Text colour" className="absolute inset-0 cursor-pointer opacity-0" value={active.color ?? "#111111"} onChange={(e) => styleSel((s) => ({ ...s, color: e.target.value }))} /></label>
-        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title="Fill colour"><PaintBucket size={15} /><input type="color" aria-label="Fill colour" className="absolute inset-0 cursor-pointer opacity-0" value={active.fill ?? "#fff2cc"} onChange={(e) => styleSel((s) => ({ ...s, fill: e.target.value }))} /></label>
-        <Tb on={false} label="No fill" run={() => styleSel((s) => ({ ...s, fill: undefined }))}><span className="text-[11px] font-semibold">No fill</span></Tb>{sep("s2")}
-        <Tb on={active.align === "left"} label="Align left" run={() => styleSel((s) => ({ ...s, align: s.align === "left" ? undefined : "left" }))}><AlignLeft size={15} /></Tb>
-        <Tb on={active.align === "center"} label="Centre" run={() => styleSel((s) => ({ ...s, align: s.align === "center" ? undefined : "center" }))}><AlignCenter size={15} /></Tb>
-        <Tb on={active.align === "right"} label="Align right" run={() => styleSel((s) => ({ ...s, align: s.align === "right" ? undefined : "right" }))}><AlignRight size={15} /></Tb>
-        <Tb on={!!active.wrap} label="Wrap text" run={() => toggle("wrap")}><WrapText size={15} /></Tb><Tb on={!!active.border} label="Borders" run={() => toggle("border")}><Grid2x2 size={15} /></Tb><Tb on={!!inMerge} label={inMerge ? "Unmerge cells" : "Merge and centre"} run={mergeSel}><TableCellsMerge size={15} /></Tb>{sep("s3")}
-        <select aria-label="Sum" title="Sum, average, count…" className="field h-8 w-24 shrink-0 px-2 py-0 text-[13px]" value="" onChange={(e) => { if (e.target.value) autoSum(e.target.value); }}><option value="">Σ Sum…</option>{["SUM", "AVERAGE", "COUNT", "MIN", "MAX"].map((f) => <option key={f} value={f}>{f[0] + f.slice(1).toLowerCase()}</option>)}</select>
-        <Tb on={false} label="Sort A to Z" run={() => sort(false)}><ArrowDownAZ size={15} /></Tb><Tb on={false} label="Sort Z to A" run={() => sort(true)}><ArrowUpZA size={15} /></Tb>{sep("s4")}
-        <Tb on={false} label="Insert row" run={() => insDel("r", 1)}><Rows3 size={15} /></Tb><Tb on={false} label="Insert column" run={() => insDel("c", 1)}><Columns3 size={15} /></Tb>
-        <Tb on={false} label="Delete row" run={() => insDel("r", -1)}><span className="flex items-center"><Minus size={10} strokeWidth={3} /><Rows3 size={14} /></span></Tb><Tb on={false} label="Delete column" run={() => insDel("c", -1)}><span className="flex items-center"><Minus size={10} strokeWidth={3} /><Columns3 size={14} /></span></Tb>
-        <Tb on={!!sheet.freeze} label="Freeze top row" run={() => commit({ sheets: book.sheets.map((s, i) => (i === si ? { ...s, freeze: s.freeze ? undefined : 1 } : s)) })}><Snowflake size={15} /></Tb>{sep("s5")}
-        <Tb on={panel === "chart"} label="Chart" run={() => setPanel(panel === "chart" ? "" : "chart")}><ChartColumn size={15} /></Tb>
-        <Tb on={panel === "find"} label="Find and replace" run={() => setPanel(panel === "find" ? "" : "find")} hint="Ctrl+F"><Search size={15} /></Tb>
+      <div className="flex items-center gap-1 overflow-x-auto rounded-[12px] border border-line bg-[var(--panel)] p-1.5" role="toolbar" aria-label={t("Formatting")}>
+        <Tb on={false} label={t("Undo")} run={() => undo(-1)} hint="Ctrl+Z"><Undo2 size={15} /></Tb><Tb on={false} label={t("Redo")} run={() => undo(1)} hint="Ctrl+Y"><Redo2 size={15} /></Tb>{sep("s0")}
+        <select aria-label={t("Number format")} title={t("Number format")} className="field h-8 w-32 shrink-0 px-2 py-0 text-[13px]" value={fmtNow} onChange={(e) => styleSel((s) => ({ ...s, fmt: e.target.value === "general" ? undefined : (e.target.value as Fmt), ...(e.target.value === "currency" && !s.cur ? { cur: "$" } : {}) }))}>{FMTS.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}</select>
+        {fmtNow === "currency" && <select aria-label={t("Currency")} className="field h-8 w-16 shrink-0 px-2 py-0 text-[13px]" value={active.cur ?? "$"} onChange={(e) => styleSel((s) => ({ ...s, cur: e.target.value }))}>{["$", "€", "£", "₹", "¥"].map((c) => <option key={c} value={c}>{c}</option>)}</select>}
+        <Tb on={false} label={t("Fewer decimal places")} run={() => styleSel((s) => ({ ...s, dp: Math.max(0, (s.dp ?? (s.fmt === "percent" || s.fmt === "int" ? 0 : 2)) - 1), fmt: s.fmt ?? "number" }))}><Minus size={14} /></Tb>
+        <Tb on={false} label={t("More decimal places")} run={() => styleSel((s) => ({ ...s, dp: Math.min(10, (s.dp ?? (s.fmt === "percent" || s.fmt === "int" || !s.fmt ? 0 : 2)) + 1), fmt: s.fmt ?? "number" }))}><Plus size={14} /></Tb>{sep("s1")}
+        <Tb on={!!active.b} label={t("Bold")} run={() => toggle("b")} hint="Ctrl+B"><Bold size={15} /></Tb><Tb on={!!active.i} label={t("Italic")} run={() => toggle("i")} hint="Ctrl+I"><Italic size={15} /></Tb><Tb on={!!active.u} label={t("Underline")} run={() => toggle("u")} hint="Ctrl+U"><Underline size={15} /></Tb><Tb on={!!active.s} label={t("Strikethrough")} run={() => toggle("s")}><Strikethrough size={15} /></Tb>
+        <select aria-label={t("Font size")} title={t("Font size")} className="field h-8 w-16 shrink-0 px-2 py-0 text-[13px]" value={active.size ?? 11} onChange={(e) => styleSel((s) => ({ ...s, size: +e.target.value === 11 ? undefined : +e.target.value }))}>{SIZES.map((n) => <option key={n} value={n}>{n}</option>)}</select>
+        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title={t("Text colour")}><Palette size={15} /><input type="color" aria-label={t("Text colour")} className="absolute inset-0 cursor-pointer opacity-0" value={active.color ?? "#111111"} onChange={(e) => styleSel((s) => ({ ...s, color: e.target.value }))} /></label>
+        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title={t("Fill colour")}><PaintBucket size={15} /><input type="color" aria-label={t("Fill colour")} className="absolute inset-0 cursor-pointer opacity-0" value={active.fill ?? "#fff2cc"} onChange={(e) => styleSel((s) => ({ ...s, fill: e.target.value }))} /></label>
+        <Tb on={false} label={t("No fill")} run={() => styleSel((s) => ({ ...s, fill: undefined }))}><span className="text-[11px] font-semibold">{t("No fill")}</span></Tb>{sep("s2")}
+        <Tb on={active.align === "left"} label={t("Align left")} run={() => styleSel((s) => ({ ...s, align: s.align === "left" ? undefined : "left" }))}><AlignLeft size={15} /></Tb>
+        <Tb on={active.align === "center"} label={t("Centre")} run={() => styleSel((s) => ({ ...s, align: s.align === "center" ? undefined : "center" }))}><AlignCenter size={15} /></Tb>
+        <Tb on={active.align === "right"} label={t("Align right")} run={() => styleSel((s) => ({ ...s, align: s.align === "right" ? undefined : "right" }))}><AlignRight size={15} /></Tb>
+        <Tb on={!!active.wrap} label={t("Wrap text")} run={() => toggle("wrap")}><WrapText size={15} /></Tb><Tb on={!!active.border} label={t("Borders")} run={() => toggle("border")}><Grid2x2 size={15} /></Tb><Tb on={!!inMerge} label={inMerge ? t("Unmerge cells") : t("Merge and centre")} run={mergeSel}><TableCellsMerge size={15} /></Tb>{sep("s3")}
+        <select aria-label={t("Sum")} title={t("Sum, average, count…")} className="field h-8 w-24 shrink-0 px-2 py-0 text-[13px]" value="" onChange={(e) => { if (e.target.value) autoSum(e.target.value); }}><option value="">{t("Σ Sum…")}</option>{([["SUM", N_("Sum")], ["AVERAGE", N_("Average")], ["COUNT", N_("Count")], ["MIN", N_("Min")], ["MAX", N_("Max")]] as const).map(([f, l]) => <option key={f} value={f}>{t(l)}</option>)}</select>
+        <Tb on={false} label={t("Sort A to Z")} run={() => sort(false)}><ArrowDownAZ size={15} /></Tb><Tb on={false} label={t("Sort Z to A")} run={() => sort(true)}><ArrowUpZA size={15} /></Tb>{sep("s4")}
+        <Tb on={false} label={t("Insert row")} run={() => insDel("r", 1)}><Rows3 size={15} /></Tb><Tb on={false} label={t("Insert column")} run={() => insDel("c", 1)}><Columns3 size={15} /></Tb>
+        <Tb on={false} label={t("Delete row")} run={() => insDel("r", -1)}><span className="flex items-center"><Minus size={10} strokeWidth={3} /><Rows3 size={14} /></span></Tb><Tb on={false} label={t("Delete column")} run={() => insDel("c", -1)}><span className="flex items-center"><Minus size={10} strokeWidth={3} /><Columns3 size={14} /></span></Tb>
+        <Tb on={!!sheet.freeze} label={t("Freeze top row")} run={() => commit({ sheets: book.sheets.map((s, i) => (i === si ? { ...s, freeze: s.freeze ? undefined : 1 } : s)) })}><Snowflake size={15} /></Tb>{sep("s5")}
+        <Tb on={panel === "chart"} label={t("Chart")} run={() => setPanel(panel === "chart" ? "" : "chart")}><ChartColumn size={15} /></Tb>
+        <Tb on={panel === "find"} label={t("Find and replace")} run={() => setPanel(panel === "find" ? "" : "find")} hint="Ctrl+F"><Search size={15} /></Tb>
       </div>
       {panel === "find" && (
         <div className="card flex flex-wrap items-center gap-2 p-3">
-          <input className="field h-9 w-44" aria-label="Find" placeholder="Find" value={find.q} onChange={(e) => setFind({ ...find, q: e.target.value, n: -1 })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); findNext(); } }} autoFocus />
-          <input className="field h-9 w-44" aria-label="Replace with" placeholder="Replace with" value={find.r} onChange={(e) => setFind({ ...find, r: e.target.value })} />
-          <button type="button" className="btn h-9" onClick={findNext}><Search size={15} />Next</button>
-          <button type="button" className="btn h-9" onClick={replaceAll}>Replace all</button>
-          <span className="text-[13px] text-muted" aria-live="polite">{find.n >= 0 ? `${find.n} found` : ""}</span>
+          <input className="field h-9 w-44" aria-label={t("Find")} placeholder={t("Find")} value={find.q} onChange={(e) => setFind({ ...find, q: e.target.value, n: -1 })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); findNext(); } }} autoFocus />
+          <input className="field h-9 w-44" aria-label={t("Replace with")} placeholder={t("Replace with")} value={find.r} onChange={(e) => setFind({ ...find, r: e.target.value })} />
+          <button type="button" className="btn h-9" onClick={findNext}><Search size={15} />{t("Next")}</button>
+          <button type="button" className="btn h-9" onClick={replaceAll}>{t("Replace all")}</button>
+          <span className="text-[13px] text-muted" aria-live="polite">{find.n >= 0 ? t("{n} found", { n: find.n }) : ""}</span>
         </div>
       )}
       {panel === "chart" && (
         <div className="card flex flex-wrap items-center gap-2 p-3">
-          <span className="text-[13px] text-muted">Chart the chosen cells as</span>
-          <select aria-label="Chart type" className="field h-9 w-32" value={chartKind} onChange={(e) => setChartKind(e.target.value)}>{[["bar", "Bars"], ["line", "Lines"], ["area", "Area"], ["scatter", "Scatter"], ["pie", "Pie"], ["donut", "Donut"]].map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-          <button type="button" className="btn h-9" onClick={() => void makeChart()}><ChartColumn size={15} />Make chart</button>
+          <span className="text-[13px] text-muted">{t("Chart the chosen cells as")}</span>
+          <select aria-label={t("Chart type")} className="field h-9 w-32" value={chartKind} onChange={(e) => setChartKind(e.target.value)}>{[["bar", N_("Bars")], ["line", N_("Lines")], ["area", N_("Area")], ["scatter", N_("Scatter")], ["pie", N_("Pie")], ["donut", N_("Donut")]].map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}</select>
+          <button type="button" className="btn h-9" onClick={() => void makeChart()}><ChartColumn size={15} />{t("Make chart")}</button>
         </div>
       )}
       <div className="flex items-center gap-2">
-        <span className="tabular w-16 shrink-0 rounded-[8px] border border-line px-2 py-1.5 text-center text-[13px] font-semibold" aria-label="Cell">{b.c1 !== b.c2 || b.r1 !== b.r2 ? `${addr(b.c1, b.r1)}:${addr(b.c2, Math.min(b.r2, 1048575))}` : addr(sel.c, sel.r)}</span>
+        <span className="tabular w-16 shrink-0 rounded-[8px] border border-line px-2 py-1.5 text-center text-[13px] font-semibold" aria-label={t("Cell")}>{b.c1 !== b.c2 || b.r1 !== b.r2 ? `${addr(b.c1, b.r1)}:${addr(b.c2, Math.min(b.r2, 1048575))}` : addr(sel.c, sel.r)}</span>
         <span className="text-[13px] font-semibold italic text-muted">fx</span>
-        <input ref={bar} aria-label="Formula bar" className="field h-9 min-w-0 flex-1 font-mono text-[13px]" value={editText}
+        <input ref={bar} aria-label={t("Formula bar")} data-formula-bar className="field h-9 min-w-0 flex-1 font-mono text-[13px]" value={editText}
           onFocus={() => { if (!edit) { setEditSi(si); setEdit({ c: sel.c, r: sel.r, text: cur, typed: false }); } }}
           onChange={(e) => setEdit({ c: edit?.c ?? sel.c, r: edit?.r ?? sel.r, text: e.target.value, typed: false })}
           onKeyDown={onEditKey} />
       </div>
-      <span id="sheet-keys" className="sr-only">Arrow keys and Tab move between cells; type to fill one. To leave the grid, press Escape, then Tab.</span>
-      <div ref={grid} role="application" aria-roledescription="spreadsheet" aria-label={`Spreadsheet, ${sheet.name}`} className="sx-grid relative overflow-auto rounded-[12px] border border-line bg-white outline-none"
+      <span id="sheet-keys" className="sr-only">{t("Arrow keys and Tab move between cells; type to fill one. To leave the grid, press Escape, then Tab.")}</span>
+      <div ref={grid} role="application" aria-roledescription={t("spreadsheet")} aria-label={t("Spreadsheet, {name}", { name: sheet.name })} className="sx-grid relative overflow-auto rounded-[12px] border border-line bg-white outline-none"
         onKeyDown={onGridKey} onMouseDown={(e) => { if (!(e.target as HTMLElement).closest("input")) e.preventDefault(); }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
         onDoubleClick={(e) => { const p = cellAt(e); if (p.x >= 0 && p.y >= 0) { setEditSi(si); setEdit({ c: p.c, r: p.r, text: raw(p.c, p.r), typed: false }); focusKeys(); } }}
         onCopy={(e) => onCopy(e)} onCut={(e) => onCopy(e, true)} onPaste={onPaste}>
         <div style={{ width: RH + xs[nCols], height: CH + ys[nRows], position: "relative" }}>
           {/* column letters */}
           <div className="sx-head-row" style={{ width: RH + xs[nCols] }}>
-            <div className="sx-corner" title="Choose everything" />
+            <div className="sx-corner" title={t("Choose everything")} />
             {Array.from({ length: c9 - c0 + 1 }, (_, k) => c0 + k).map((c) => (
               <div key={c} className={`sx-colhead ${c >= b.c1 && c <= b.c2 ? "on" : ""}`} style={{ left: RH + xs[c], width: colW(c) }}>{colName(c)}<span data-resize="col" data-i={c} className="sx-rz-c" /></div>
             ))}
@@ -721,16 +723,16 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
             <div className="sx-sel" style={selBox} />
             <div className="sx-active" style={{ left: xs[sel.c], top: ys[Math.min(sel.r, nRows)], width: colW(sel.c), height: rowH(sel.r) }} />
             {fb && <div className="sx-fillto" style={{ left: xs[fb.c1], top: ys[fb.r1], width: xs[fb.c2 + 1] - xs[fb.c1], height: ys[fb.r2 + 1] - ys[fb.r1] }} />}
-            {!edit && b.r2 < nRows && b.c2 < nCols && <span data-fill="1" className="sx-handle" title="Drag to fill" style={{ left: selBox.left + selBox.width - 4, top: selBox.top + selBox.height - 4 }} />}
+            {!edit && b.r2 < nRows && b.c2 < nCols && <span data-fill="1" className="sx-handle" title={t("Drag to fill")} style={{ left: selBox.left + selBox.width - 4, top: selBox.top + selBox.height - 4 }} />}
             {(() => {
-              const on = !!edit && editSi === si, c = on ? edit!.c : sel.c, r = on ? edit!.r : Math.min(sel.r, nRows - 1), t = on ? edit!.text : "";
-              return <input ref={input} aria-label={on ? `Edit ${addr(c, r)}` : `${addr(c, r)} ${shown(c, r).text}`.trim()} className={`sx-input ${on ? "" : "idle"}`} aria-describedby="sheet-keys" value={t} spellCheck={false} autoComplete="off" autoCapitalize="off"
-                style={{ left: xs[c], top: ys[r], minWidth: colW(c), height: rowH(r), width: on ? Math.max(colW(c), t.length * 8 + 16) : colW(c) }}
+              const on = !!edit && editSi === si, c = on ? edit!.c : sel.c, r = on ? edit!.r : Math.min(sel.r, nRows - 1), typed = on ? edit!.text : "";
+              return <input ref={input} aria-label={on ? t("Edit {cell}", { cell: addr(c, r) }) : `${addr(c, r)} ${shown(c, r).text}`.trim()} className={`sx-input ${on ? "" : "idle"}`} aria-describedby="sheet-keys" value={typed} spellCheck={false} autoComplete="off" autoCapitalize="off"
+                style={{ left: xs[c], top: ys[r], minWidth: colW(c), height: rowH(r), width: on ? Math.max(colW(c), typed.length * 8 + 16) : colW(c) }}
                 onChange={(e) => { if (edit) setEdit({ ...edit, text: e.target.value }); else { setEditSi(si); setEdit({ c: sel.c, r: sel.r, text: e.target.value, typed: true }); } }}
-                onKeyDown={onEditKey} onBlur={(e) => { if (edit && (!e.relatedTarget || !(e.relatedTarget as HTMLElement).closest?.("[aria-label='Formula bar'],.sx-sugg"))) finish(); }} />;
+                onKeyDown={onEditKey} onBlur={(e) => { if (edit && (!e.relatedTarget || !(e.relatedTarget as HTMLElement).closest?.("[data-formula-bar],.sx-sugg"))) finish(); }} />;
             })()}
             {edit && sugg.length > 0 && editSi === si && (
-              <div className="sx-sugg" role="listbox" aria-label="Functions" style={{ left: xs[edit.c], top: ys[edit.r] + rowH(edit.r) + 2 }}>
+              <div className="sx-sugg" role="listbox" aria-label={t("Functions")} style={{ left: xs[edit.c], top: ys[edit.r] + rowH(edit.r) + 2 }}>
                 {sugg.map((f, i) => <button key={f} type="button" role="option" aria-selected={i === 0} tabIndex={-1} onMouseDown={(e) => { e.preventDefault(); pick(f); }}>{f}</button>)}
               </div>
             )}
@@ -739,21 +741,21 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
       </div>
       <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
         {/* Only the sheet tabs in the tablist; add, delete and the totals sit beside it. */}
-        <div className="flex shrink-0 items-center gap-1" role="tablist" aria-label="Sheets">
+        <div className="flex shrink-0 items-center gap-1" role="tablist" aria-label={t("Sheets")}>
         {book.sheets.map((s, i) => rename === i ? (
-          <input key={i} autoFocus aria-label="Sheet name" defaultValue={s.name} className="field h-8 w-32 text-[13px]" onBlur={(e) => renameSheet(i, e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") renameSheet(i, e.currentTarget.value); if (e.key === "Escape") setRename(null); }} />
+          <input key={i} autoFocus aria-label={t("Sheet name")} defaultValue={s.name} className="field h-8 w-32 text-[13px]" onBlur={(e) => renameSheet(i, e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") renameSheet(i, e.currentTarget.value); if (e.key === "Escape") setRename(null); }} />
         ) : (
-          <button key={i} type="button" role="tab" aria-selected={i === si} className={`pill h-8 shrink-0 px-3 text-[13px] ${i === si ? "font-semibold" : "text-muted"}`} onClick={() => { if (edit && edit.text.startsWith("=")) { setSi(i); return; } setEdit(null); setSi(i); setSel({ c: 0, r: 0, c2: 0, r2: 0 }); }} onDoubleClick={() => setRename(i)} title="Double-click to rename">{s.name}</button>
+          <button key={i} type="button" role="tab" aria-selected={i === si} className={`pill h-8 shrink-0 px-3 text-[13px] ${i === si ? "font-semibold" : "text-muted"}`} onClick={() => { if (edit && edit.text.startsWith("=")) { setSi(i); return; } setEdit(null); setSi(i); setSel({ c: 0, r: 0, c2: 0, r2: 0 }); }} onDoubleClick={() => setRename(i)} title={t("Double-click to rename")}>{s.name}</button>
         ))}
         </div>
-        <button type="button" className="icon-btn h-8 w-8 shrink-0" aria-label="Add sheet" title="Add sheet" onClick={addSheet}><Plus size={15} /></button>
-        {book.sheets.length > 1 && <button type="button" className="icon-btn h-8 w-8 shrink-0" aria-label={`Delete sheet ${sheet.name}`} title="Delete this sheet" onClick={() => delSheet(si)}><Trash2 size={14} /></button>}
+        <button type="button" className="icon-btn h-8 w-8 shrink-0" aria-label={t("Add sheet")} title={t("Add sheet")} onClick={addSheet}><Plus size={15} /></button>
+        {book.sheets.length > 1 && <button type="button" className="icon-btn h-8 w-8 shrink-0" aria-label={t("Delete sheet {name}", { name: sheet.name })} title={t("Delete this sheet")} onClick={() => delSheet(si)}><Trash2 size={14} /></button>}
         <span className="flex-1" />
-        <span className="tabular shrink-0 text-[13px] text-muted" aria-live="polite">{agg ? `${agg.avg !== null ? `Average ${display(agg.avg)} · Sum ${display(agg.sum)} · ` : ""}Count ${agg.n}` : ""}</span>
+        <span className="tabular shrink-0 text-[13px] text-muted" aria-live="polite">{agg ? (agg.avg !== null ? t("Average {avg} · Sum {sum} · Count {n}", { avg: display(agg.avg), sum: display(agg.sum), n: agg.n }) : t("Count {n}", { n: agg.n })) : ""}</span>
       </div>
       <div className="card flex flex-wrap items-end gap-3 p-4">
-        <label className="grid gap-1 text-[13px] font-medium text-muted">Save as<select className="field h-10 w-48" value={save} onChange={(e) => setSave(e.target.value)}><option value="xlsx">Excel (.xlsx)</option><option value="pdf">PDF</option><option value="csv">CSV (this sheet)</option><option value="tsv">TSV (this sheet)</option><option value="html">Web page (this sheet)</option></select></label>
-        <button type="button" className="btn btn-primary h-10" onClick={saveAs} disabled={busy}><Download size={16} />{busy ? "Saving…" : "Save"}</button>
+        <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Save as")}<select className="field h-10 w-48" value={save} onChange={(e) => setSave(e.target.value)}><option value="xlsx">Excel (.xlsx)</option><option value="pdf">PDF</option><option value="csv">{t("CSV (this sheet)")}</option><option value="tsv">{t("TSV (this sheet)")}</option><option value="html">{t("Web page (this sheet)")}</option></select></label>
+        <button type="button" className="btn btn-primary h-10" onClick={saveAs} disabled={busy}><Download size={16} />{busy ? t("Saving…") : t("Save")}</button>
       </div>
       <section aria-live="polite" aria-busy={busy} className="min-w-0">
         {err && <Result out={{ error: err }} tool={tool} />}

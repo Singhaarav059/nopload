@@ -2,6 +2,7 @@
 // design, files, utilities, business, social, security and media. Each tool
 // is one small declaration; components/kit/KitWorkspace.tsx runs any of them.
 // Everything here runs in the browser tab. Nothing is uploaded.
+import { km } from "./msg";
 
 export type FamilyId =
   | "images" | "pdf" | "data" | "developer" | "text" | "design"
@@ -267,12 +268,18 @@ export function normalizeOpts(tool: Pick<KitTool, "opts" | "slug">, o: Vals): Va
 export function jsonProblem(e: unknown, src?: string): string | null {
   if (!(e instanceof SyntaxError) || !/JSON/.test(e.message)) return null;
   const m = e.message;
-  if (/end of JSON input/.test(m)) return src?.trim() ? "This JSON stops too early: a bracket, brace or quote isn't closed." : "Paste some JSON first.";
+  if (/end of JSON input/.test(m)) return src?.trim() ? km("This JSON stops too early: a bracket, brace or quote isn't closed.") : km("Paste some JSON first.");
   const pos = Number(m.match(/position (\d+)/)?.[1] ?? NaN);
-  let where = "";
-  if (src !== undefined && Number.isFinite(pos)) { const line = src.slice(0, pos).split("\n").length; const col = pos - src.lastIndexOf("\n", pos - 1); where = ` at line ${line}, column ${col}`; }
   const ch = src !== undefined && Number.isFinite(pos) ? src[pos] : m.match(/Unexpected token '(.)'/)?.[1];
-  return `This isn't valid JSON${where}${ch ? `: “${ch}” isn't allowed there` : ""}. Check for a missing comma, a trailing comma, or quotes around a key.`;
+  if (src !== undefined && Number.isFinite(pos)) {
+    const line = src.slice(0, pos).split("\n").length, col = pos - src.lastIndexOf("\n", pos - 1);
+    return ch
+      ? km("This isn't valid JSON at line {line}, column {col}: “{ch}” isn't allowed there. Check for a missing comma, a trailing comma, or quotes around a key.", { line, col, ch })
+      : km("This isn't valid JSON at line {line}, column {col}. Check for a missing comma, a trailing comma, or quotes around a key.", { line, col });
+  }
+  return ch
+    ? km("This isn't valid JSON: “{ch}” isn't allowed there. Check for a missing comma, a trailing comma, or quotes around a key.", { ch })
+    : km("This isn't valid JSON. Check for a missing comma, a trailing comma, or quotes around a key.");
 }
 
 // The same for XML (and SVG): DOMParser's <parsererror> holds the browser's own
@@ -283,7 +290,7 @@ export function xmlProblem(doc: Document, src: string, what = "XML"): string | n
   const err = doc.querySelector("parsererror");
   if (!err) return null;
   const t = src.trim();
-  if (!t) return `Paste some ${what} first.`;
+  if (!t) return km("Paste some {what} first.", { what });
   const raw = err.textContent ?? "";
   // Chrome and Safari: "error on line 3 at column 7: Opening and ending tag mismatch…";
   // Firefox: "XML Parsing Error: mismatched tag…\nLine Number 3, Column 7:".
@@ -291,8 +298,11 @@ export function xmlProblem(doc: Document, src: string, what = "XML"): string | n
   const ff = raw.match(/Line Number (\d+), Column (\d+)/i);
   const line = wk?.[1] ?? ff?.[1], col = wk?.[2] ?? ff?.[2];
   const why = (wk?.[3] ?? raw.match(/XML Parsing Error:\s*([^\n]*)/i)?.[1] ?? "").trim().replace(/[.\s]+$/, "");
-  if (!t.startsWith("<")) return /^[[{]/.test(t) ? `This looks like JSON, not ${what}. ${what} starts with a tag, like <root>.` : `This isn't ${what}: ${what} starts with a tag, like <root>.`;
-  return `This isn't well-formed ${what}${line ? ` at line ${line}, column ${col}` : ""}${why ? `: ${why}` : ""}. Check for a tag that isn't closed, or a stray < or &.`;
+  if (!t.startsWith("<")) return /^[[{]/.test(t) ? km("This looks like JSON, not {what}. {what} starts with a tag, like <root>.", { what }) : km("This isn't {what}: {what} starts with a tag, like <root>.", { what });
+  // The browser's reason (`why`) is in the browser's language already.
+  const fix = km("Check for a tag that isn't closed, or a stray < or &.");
+  if (line) return why ? km("This isn't well-formed {what} at line {line}, column {col}: {why}. {fix}", { what, line, col: col ?? "", why, fix }) : km("This isn't well-formed {what} at line {line}, column {col}. {fix}", { what, line, col: col ?? "", fix });
+  return why ? km("This isn't well-formed {what}: {why}. {fix}", { what, why, fix }) : km("This isn't well-formed {what}. {fix}", { what, fix });
 }
 
 // Runs a tool the way the page does: options normalized, empty input and
@@ -315,23 +325,23 @@ export function batchify(tool: KitTool, zip = `${tool.slug}.zip`): KitTool {
         c.onFile?.(f, { state: "working" });
         let r: Out;
         try { r = await one({ ...c, files: [f], progress: (p) => c.progress((i + p) / c.files.length) }); }
-        catch (e) { r = { error: why(e, "couldn't be done") }; }
+        catch (e) { r = { error: why(e, km("couldn't be done")) }; }
         const got = filesOf(r, f);
         if ("error" in got) { failed.push({ name: f.name, error: got.error }); c.onFile?.(f, { state: "failed", error: got.error }); }
         else { out.push(...got.files); c.onFile?.(f, { state: "done", outputs: got.files.length }); }
         c.progress((i + 1) / c.files.length);
       }
-      if (!out.length) return { error: stopped ? "Stopped before any file was done." : failed[0]?.error ?? "Nothing came out.", failed };
+      if (!out.length) return { error: stopped ? km("Stopped before any file was done.") : failed[0]?.error ?? km("Nothing came out."), failed };
       // Two inputs with the same name would give two outputs with the same name: number the repeats.
       const seen = new Map<string, number>();
       for (const f of out) { const n = seen.get(f.name) ?? 0; seen.set(f.name, n + 1); if (n) f.name = f.name.replace(/(\.[^.]+)?$/, (x) => ` (${n + 1})${x}`); }
-      return { files: out, zip, failed, note: `${out.length} done${failed.length ? ` · ${failed.length} failed` : ""}${stopped ? ` · Stopped: ${stopped} not done` : ""}` };
+      return { files: out, zip, failed, note: [km("{n} done", { n: out.length }), failed.length ? km("{n} failed", { n: failed.length }) : "", stopped ? km("Stopped: {n} not done", { n: stopped }) : ""].filter(Boolean).join(" · ") };
     },
   };
 }
 // The files in one run's result (an error, or text and stats, can't go in a batch).
 function filesOf(r: Out, from: File): { files: OutFile[] } | { error: string } {
-  if (typeof r === "string") return { error: "This tool gives text, not files." };
+  if (typeof r === "string") return { error: km("This tool gives text, not files.") };
   if ("error" in r) return { error: r.error };
   if ("files" in r) return { files: r.files.map((f) => ({ ...f, original: f.original ?? from, detail: f.detail ?? r.note })) };
   for (const k of ["image", "audio", "video", "pdf"] as const) if (k in r) { const x = r as { name: string; note?: string } & Record<typeof k, Blob>; return { files: [{ name: x.name, blob: x[k], original: from, detail: x.note }] }; }
@@ -347,9 +357,9 @@ function filesOf(r: Out, from: File): { files: OutFile[] } | { error: string } {
     const all = (media.length ? media : r.parts).map((p) => filesOf(p, from)).filter((x): x is { files: OutFile[] } => "files" in x);
     // A page shown and its source to copy are one file: keep the first of each name.
     const files = all.flatMap((x) => x.files).filter((f, i, a) => a.findIndex((g) => g.name === f.name) === i);
-    return files.length ? { files } : { error: "Nothing to save from this file." };
+    return files.length ? { files } : { error: km("Nothing to save from this file.") };
   }
-  return { error: "This tool gives a result to read, not a file." };
+  return { error: km("This tool gives a result to read, not a file.") };
 }
 
 // Batch these tools of a family in place (see batchify).
@@ -359,14 +369,14 @@ export function batchSome(tools: KitTool[], slugs: string[]) {
 }
 
 export async function runKitTool(tool: KitTool, c: Ctx): Promise<Out> {
-  if (!tool.run) return { error: "This tool has its own screen." };
+  if (!tool.run) return { error: km("This tool has its own screen.") };
   const ctx = { ...c, o: normalizeOpts(tool, c.o) };
-  if ((tool.input === "file" || tool.input === "files") && !c.files.length) return { error: "Add a file first." };
+  if ((tool.input === "file" || tool.input === "files") && !c.files.length) return { error: km("Add a file first.") };
   try {
     return await tool.run(ctx);
   } catch (e) {
     const empty = tool.input === "file" || tool.input === "files" ? !c.files.length : tool.input !== "none" && !c.text.trim() && !(tool.input === "two" && c.text2.trim());
-    if (empty) return { error: tool.input === "file" || tool.input === "files" ? "Add a file first." : "Paste or type something first." };
+    if (empty) return { error: tool.input === "file" || tool.input === "files" ? km("Add a file first.") : km("Paste or type something first.") };
     const j = jsonProblem(e, c.text);
     if (j) return { error: j };
     throw e;

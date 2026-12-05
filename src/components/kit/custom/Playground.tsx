@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Play, RotateCcw, Trash2 } from "lucide-react";
 import type { KitTool } from "@/lib/kit/types";
+import { useKitT } from "../words";
 
 // Code runs in an iframe with sandbox="allow-scripts" and no allow-same-origin, so it
 // gets an opaque origin: no access to this page, its storage, or cookies. The frame
@@ -35,6 +36,7 @@ const doc = (c: Record<Tab, string>) =>
 type Line = { t: string; a: string[] };
 
 export default function Playground({ tool }: { tool: KitTool }) {
+  const t = useKitT();
   const key = `nopload:kit:play:${tool.slug}`;
   const start = START[tool.slug] ?? START["html-playground"];
   const [code, setCode] = useState<Record<Tab, string>>(() => { try { const s = JSON.parse(localStorage.getItem(key) ?? "null"); if (s?.html !== undefined) return s; } catch { /* none */ } return start; });
@@ -69,10 +71,10 @@ export default function Playground({ tool }: { tool: KitTool }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="card flex min-w-0 flex-col p-3">
           <div className="mb-2 flex flex-wrap items-center gap-2" role="tablist">
-            {tabs.map((t) => <button key={t} role="tab" aria-selected={tab === t} type="button" onClick={() => setTab(t)} className={`pill h-8 px-3 ${tab === t ? "bg-brand text-brand-ink" : ""}`}>{names[t]}{code[t].trim() ? "" : " ·"}</button>)}
+            {tabs.map((x) => <button key={x} role="tab" aria-selected={tab === x} type="button" onClick={() => setTab(x)} className={`pill h-8 px-3 ${tab === x ? "bg-brand text-brand-ink" : ""}`}>{names[x]}{code[x].trim() ? "" : " ·"}</button>)}
           </div>
           <textarea
-            aria-label={`${names[tab]} code`}
+            aria-label={t("{x} code", { x: names[tab] })}
             value={code[tab]}
             onChange={(e) => setCode({ ...code, [tab]: e.target.value })}
             onKeyDown={(e) => {
@@ -84,19 +86,19 @@ export default function Playground({ tool }: { tool: KitTool }) {
           />
         </div>
         <div className="card flex min-w-0 flex-col overflow-hidden p-0">
-          <iframe ref={frame} title="Preview" sandbox="allow-scripts allow-modals" srcDoc={src} className="min-h-[420px] w-full flex-1 bg-white" />
+          <iframe ref={frame} title={t("Preview")} sandbox="allow-scripts allow-modals" srcDoc={src} className="min-h-[420px] w-full flex-1 bg-white" />
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn btn-primary" onClick={run}><Play size={16} />Run <span className="text-[12px] font-normal">Ctrl/⌘ Enter</span></button>
-        <label className="flex h-10 items-center gap-2 px-2 text-[15px]"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />Update as I type</label>
-        <button type="button" className="btn" onClick={download}><Download size={16} />Save as .html</button>
-        <button type="button" className="btn" onClick={() => { setCode(start); setLines([]); setSrc(doc(start)); }}><RotateCcw size={16} />Start over</button>
+        <button type="button" className="btn btn-primary" onClick={run}><Play size={16} />{t("Run")} <span className="text-[12px] font-normal">Ctrl/⌘ Enter</span></button>
+        <label className="flex h-10 items-center gap-2 px-2 text-[15px]"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />{t("Update as I type")}</label>
+        <button type="button" className="btn" onClick={download}><Download size={16} />{t("Save as .html")}</button>
+        <button type="button" className="btn" onClick={() => { setCode(start); setLines([]); setSrc(doc(start)); }}><RotateCcw size={16} />{t("Start over")}</button>
       </div>
       <section aria-live="polite" className="card p-0">
-        <div className="flex items-center justify-between border-b border-line px-4 py-2 text-[13px] font-medium text-muted">Console<button type="button" className="icon-btn h-7 w-7" aria-label="Clear console" onClick={() => setLines([])}><Trash2 size={14} /></button></div>
+        <div className="flex items-center justify-between border-b border-line px-4 py-2 text-[13px] font-medium text-muted">{t("Console")}<button type="button" className="icon-btn h-7 w-7" aria-label={t("Clear console")} onClick={() => setLines([])}><Trash2 size={14} /></button></div>
         <div className="max-h-[320px] overflow-auto p-2 font-mono text-[13px]">
-          {lines.length === 0 ? <div className="p-2 text-muted">Nothing logged yet.</div> : lines.map((l, i) => (
+          {lines.length === 0 ? <div className="p-2 text-muted">{t("Nothing logged yet.")}</div> : lines.map((l, i) => (
             <div key={i} className={`border-b border-line/60 px-2 py-1 whitespace-pre-wrap ${color[l.t] ?? ""}`}>
               {l.t === "table" ? <ConsoleTable json={l.a[0]} /> : l.a.join(" ")}
             </div>

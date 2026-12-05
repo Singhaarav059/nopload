@@ -15,18 +15,19 @@ import { Result } from "../KitWorkspace";
 import { clearHandoff, peekHandoff } from "../handoff";
 import { fontBase, fontFaces } from "@/lib/office/faces";
 import { clean, counts, FONTS, mmPx, pageSize, PAPERS, SIZES, tidy, toDocx, toText, type Paper } from "@/lib/kit/lib/docs";
+import { N_, useKitT } from "../words";
 
 const KEY = "allkit:doc";
-const STYLES: [string, string][] = [["p", "Normal text"], ["title", "Title"], ["h1", "Heading 1"], ["h2", "Heading 2"], ["h3", "Heading 3"], ["blockquote", "Quote"], ["pre", "Code"]];
-const SPACING: [string, string][] = [["1", "Single"], ["1.15", "1.15"], ["1.5", "1.5"], ["2", "Double"]];
+const STYLES: [string, string][] = [["p", N_("Normal text")], ["title", N_("Title")], ["h1", N_("Heading 1")], ["h2", N_("Heading 2")], ["h3", N_("Heading 3")], ["blockquote", N_("Quote")], ["pre", N_("Code")]];
+const SPACING: [string, string][] = [["1", N_("Single")], ["1.15", "1.15"], ["1.5", "1.5"], ["2", N_("Double")]];
 // Templates carry today's date, written the way this browser writes dates.
 const dated = (html: string) => { const d = new Date(); return html.replace(/\{date\}/g, d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })).replace(/\{month\}/g, d.toLocaleDateString(undefined, { month: "long", year: "numeric" })); };
 const TEMPLATES: [string, string, string][] = [
-  ["blank", "Blank", "<p><br></p>"],
-  ["letter", "Letter", "<p>Your name<br>Street address<br>City, postcode</p><p><br></p><p>{date}</p><p><br></p><p>Dear …,</p><p>Write your letter here.</p><p><br></p><p>Yours sincerely,</p><p><br></p><p>Your name</p>"],
-  ["report", "Report", "<h1 class=\"title\">Report title</h1><p>Prepared by … · {month}</p><h1>Summary</h1><p>The main findings in a few lines.</p><h1>Background</h1><p>…</p><h2>Details</h2><ul><li>First point</li><li>Second point</li></ul><table style=\"border-collapse:collapse;width:100%\"><tbody><tr><th>Item</th><th>Value</th></tr><tr><td>…</td><td>…</td></tr></tbody></table><h1>Next steps</h1><ol><li>…</li></ol>"],
-  ["resume", "Résumé", "<h1 class=\"title\">Your Name</h1><p>email@example.com · +00 0000 000000 · City</p><h2>Experience</h2><p><b>Job title</b>, Company — 2023 to now</p><ul><li>What you achieved, with numbers</li></ul><h2>Education</h2><p><b>Degree</b>, University — 2022</p><h2>Skills</h2><p>…</p>"],
-  ["notes", "Meeting notes", "<h1>Meeting: …</h1><p><b>Date:</b> {date} · <b>Present:</b> …</p><h2>Agenda</h2><ol><li>…</li></ol><h2>Decisions</h2><ul><li>…</li></ul><h2>Actions</h2><table style=\"border-collapse:collapse;width:100%\"><tbody><tr><th>Who</th><th>What</th><th>By when</th></tr><tr><td>…</td><td>…</td><td>…</td></tr></tbody></table>"],
+  ["blank", N_("Blank"), "<p><br></p>"],
+  ["letter", N_("Letter"), "<p>Your name<br>Street address<br>City, postcode</p><p><br></p><p>{date}</p><p><br></p><p>Dear …,</p><p>Write your letter here.</p><p><br></p><p>Yours sincerely,</p><p><br></p><p>Your name</p>"],
+  ["report", N_("Report"), "<h1 class=\"title\">Report title</h1><p>Prepared by … · {month}</p><h1>Summary</h1><p>The main findings in a few lines.</p><h1>Background</h1><p>…</p><h2>Details</h2><ul><li>First point</li><li>Second point</li></ul><table style=\"border-collapse:collapse;width:100%\"><tbody><tr><th>Item</th><th>Value</th></tr><tr><td>…</td><td>…</td></tr></tbody></table><h1>Next steps</h1><ol><li>…</li></ol>"],
+  ["resume", N_("Résumé"), "<h1 class=\"title\">Your Name</h1><p>email@example.com · +00 0000 000000 · City</p><h2>Experience</h2><p><b>Job title</b>, Company — 2023 to now</p><ul><li>What you achieved, with numbers</li></ul><h2>Education</h2><p><b>Degree</b>, University — 2022</p><h2>Skills</h2><p>…</p>"],
+  ["notes", N_("Meeting notes"), "<h1>Meeting: …</h1><p><b>Date:</b> {date} · <b>Present:</b> …</p><h2>Agenda</h2><ol><li>…</li></ol><h2>Decisions</h2><ul><li>…</li></ul><h2>Actions</h2><table style=\"border-collapse:collapse;width:100%\"><tbody><tr><th>Who</th><th>What</th><th>By when</th></tr><tr><td>…</td><td>…</td><td>…</td></tr></tbody></table>"],
 ];
 
 const defaultPaper = (): Paper => ({ size: typeof navigator !== "undefined" && /^en-(US|CA)|es-(MX|US)|fil|^en-PH/i.test(navigator.language) ? "letter" : "a4", land: false, margin: 25.4 });
@@ -142,9 +143,10 @@ function toggleList(root: HTMLElement, blocks: HTMLElement[], kind: "ul" | "ol")
 }
 
 export default function DocEditor({ tool }: { tool: KitTool }) {
+  const t = useKitT();
   const page = useRef<HTMLDivElement>(null), scroller = useRef<HTMLDivElement>(null);
   const [paper, setPaper] = useState<Paper>(defaultPaper);
-  const [name, setName] = useState("Document");
+  const [name, setName] = useState(() => t("Document"));
   const [zoom, setZoom] = useState<number | "fit">("fit"), [fitZ, setFitZ] = useState(1);
   const [stats, setStats] = useState({ words: 0, chars: 0, pages: 1 });
   const [state, setState] = useState({ bold: false, italic: false, under: false, strike: false, sup: false, sub: false, block: "p", font: "Calibri", size: 11, align: "left", ul: false, ol: false, table: false });
@@ -236,7 +238,7 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
     const d = load();
     void Promise.resolve().then(() => {
       if (f) void openFile(f);
-      else if (d) { setName(d.name || "Document"); if (d.paper) setPaper(d.paper); setHtml(d.html); }
+      else if (d) { setName(d.name || t("Document")); if (d.paper) setPaper(d.paper); setHtml(d.html); }
       else setHtml("<p><br></p>");
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -425,19 +427,19 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
           if (ticket === opening.current) setPaper({ size, land, margin: Math.round(((+m[3] / 72) * 25.4) * 10) / 10 });
         }
       } else if (ext === "html" || ext === "htm") {
-        const t = await f.text();
-        const body = t.match(/<body[^>]*>([\s\S]*)<\/body>/i);
-        html = body ? body[1] : t;
+        const src = await f.text();
+        const body = src.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+        html = body ? body[1] : src;
       } else if (ext === "md" || ext === "markdown") {
         const { markdownToHtml } = await import("@/lib/kit/lib/markdown");
         html = markdownToHtml(await f.text());
       } else if (ext === "txt" || f.type.startsWith("text/")) {
         html = (await f.text()).split(/\r?\n\r?\n/).map((p) => `<p>${p.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\r?\n/g, "<br>") || "<br>"}</p>`).join("");
-      } else throw new Error("Open a Word (.docx), HTML, Markdown or text file. For .doc, .odt or .rtf, save it as .docx first.");
+      } else throw new Error(t("Open a Word (.docx), HTML, Markdown or text file. For .doc, .odt or .rtf, save it as .docx first."));
       if (ticket !== opening.current) return;
       setName(base);
       setHtml(html);
-    } catch (e) { if (ticket === opening.current) setErr((e as Error).message || "Couldn't open that file."); }
+    } catch (e) { if (ticket === opening.current) setErr((e as Error).message || t("Couldn't open that file.")); }
   }
 
   async function saveAs() {
@@ -446,10 +448,10 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
     if (timer.current) persist();
     setBusy(true); setErr(""); setOut(null);
     try {
-      const file = name.trim() || "Document";
+      const file = name.trim() || t("Document");
       if (save === "docx" || save === "pdf") {
         const docx = await toDocx(p, paper, file);
-        if (save === "docx") setOut({ files: [{ name: `${file}.docx`, blob: docx, detail: `${stats.words.toLocaleString()} words` }] });
+        if (save === "docx") setOut({ files: [{ name: `${file}.docx`, blob: docx, detail: t("{n|one:# word|other:# words}", { n: stats.words.toLocaleString() }) }] });
         else {
           const { officePdf } = await import("@/lib/office/topdf");
           const pdf = await officePdf(new Uint8Array(await docx.arrayBuffer()), "docx", {}, file);
@@ -503,7 +505,7 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
   const sel = (label: string, value: string, opts: [string, string][], set: (v: string) => void, w = "w-32") => (
     <select aria-label={label} title={label} className={`field h-8 shrink-0 px-2 py-0 text-[13px] ${w}`} value={value} onMouseDown={() => restore()} onChange={(e) => set(e.target.value)}>
       {!opts.some(([v]) => v === value) && <option value={value}>{value}</option>}
-      {opts.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
+      {opts.map(([v, n]) => <option key={v} value={v}>{t(n)}</option>)}
     </select>
   );
 
@@ -511,86 +513,86 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
     <div className="doc grid gap-3">
       <style>{fontFaces(fontBase())}</style>
       <div className="flex flex-wrap items-center gap-2">
-        <input aria-label="Document name" className="field h-9 w-56 font-semibold" value={name} onChange={(e) => { setName(e.target.value); keep(); }} />
-        <span className="text-[13px] text-muted" aria-live="polite">{kept ? "Kept in this browser" : kept === false ? "Too big to keep in this browser: save it as a file" : ""}</span>
-        <span id="doc-keys" className="sr-only">Tab indents. To leave the page, press Escape, then Tab.</span>
+        <input aria-label={t("Document name")} className="field h-9 w-56 font-semibold" value={name} onChange={(e) => { setName(e.target.value); keep(); }} />
+        <span className="text-[13px] text-muted" aria-live="polite">{kept ? t("Kept in this browser") : kept === false ? t("Too big to keep in this browser: save it as a file") : ""}</span>
+        <span id="doc-keys" className="sr-only">{t("Tab indents. To leave the page, press Escape, then Tab.")}</span>
         <span className="ms-auto flex flex-wrap gap-2">
-          <button type="button" className="btn h-9" onClick={() => setPanel(panel === "new" ? "" : "new")}><FilePlus2 size={16} />New</button>
-          <label className="btn h-9 cursor-pointer"><FileUp size={16} />Open<input type="file" className="sr-only" accept=".docx,.html,.htm,.md,.markdown,.txt,text/plain" onChange={(e) => { void openFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
+          <button type="button" className="btn h-9" onClick={() => setPanel(panel === "new" ? "" : "new")}><FilePlus2 size={16} />{t("New")}</button>
+          <label className="btn h-9 cursor-pointer"><FileUp size={16} />{t("Open")}<input type="file" className="sr-only" accept=".docx,.html,.htm,.md,.markdown,.txt,text/plain" onChange={(e) => { void openFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
         </span>
       </div>
       {panel === "new" && (
-        <div className="card flex flex-wrap gap-2 p-3" role="group" aria-label="Start from">
-          {TEMPLATES.map(([k, n, html]) => <button key={k} type="button" className="btn h-9" onClick={() => { setName(k === "blank" ? "Document" : n); setHtml(dated(html)); setPanel(""); page.current?.focus(); }}>{n}</button>)}
-          <span className="self-center text-[13px] text-muted">Starting again replaces what&apos;s on the page.</span>
+        <div className="card flex flex-wrap gap-2 p-3" role="group" aria-label={t("Start from")}>
+          {TEMPLATES.map(([k, n, html]) => <button key={k} type="button" className="btn h-9" onClick={() => { setName(k === "blank" ? t("Document") : t(n)); setHtml(dated(html)); setPanel(""); page.current?.focus(); }}>{t(n)}</button>)}
+          <span className="self-center text-[13px] text-muted">{t("Starting again replaces what's on the page.")}</span>
         </div>
       )}
-      <div className="doc-bar card flex items-center gap-1 overflow-x-auto p-1.5 lg:flex-wrap" role="toolbar" aria-label="Formatting">
-        {btn(false, <Undo2 size={15} />, "Undo", () => history(-1), "Ctrl+Z")}{btn(false, <Redo2 size={15} />, "Redo", () => history(1), "Ctrl+Y")}{sep("s0")}
-        {sel("Style", state.block, STYLES, style)}
-        {sel("Font", state.font, FONTS, (v) => exec("fontName", v), "w-36")}
-        {sel("Size", String(state.size), SIZES.map((s) => [String(s), String(s)]), (v) => fontSize(+v), "w-16")}{sep("s1")}
+      <div className="doc-bar card flex items-center gap-1 overflow-x-auto p-1.5 lg:flex-wrap" role="toolbar" aria-label={t("Formatting")}>
+        {btn(false, <Undo2 size={15} />, t("Undo"), () => history(-1), "Ctrl+Z")}{btn(false, <Redo2 size={15} />, t("Redo"), () => history(1), "Ctrl+Y")}{sep("s0")}
+        {sel(t("Style"), state.block, STYLES, style)}
+        {sel(t("Font"), state.font, FONTS, (v) => exec("fontName", v), "w-36")}
+        {sel(t("Size"), String(state.size), SIZES.map((s) => [String(s), String(s)]), (v) => fontSize(+v), "w-16")}{sep("s1")}
         {/* Marks as tags (<b>, <i>…), as Ctrl+B writes them, so Markdown and other editors read them. */}
-        {btn(state.bold, <Bold size={15} />, "Bold", () => exec("bold", undefined, false), "Ctrl+B")}{btn(state.italic, <Italic size={15} />, "Italic", () => exec("italic", undefined, false), "Ctrl+I")}
-        {btn(state.under, <Underline size={15} />, "Underline", () => exec("underline", undefined, false), "Ctrl+U")}{btn(state.strike, <Strikethrough size={15} />, "Strikethrough", () => exec("strikeThrough", undefined, false))}
-        {btn(state.sup, <Superscript size={15} />, "Superscript", () => exec("superscript", undefined, false))}{btn(state.sub, <Subscript size={15} />, "Subscript", () => exec("subscript", undefined, false))}
-        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title="Text colour" onMouseDown={() => restore()}><Palette size={15} /><input type="color" aria-label="Text colour" className="absolute inset-0 cursor-pointer opacity-0" onChange={(e) => exec("foreColor", e.target.value)} /></label>
-        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title="Highlight" onMouseDown={() => restore()}><Highlighter size={15} /><input type="color" aria-label="Highlight colour" defaultValue="#fff59d" className="absolute inset-0 cursor-pointer opacity-0" onChange={(e) => exec("hiliteColor", e.target.value)} /></label>
-        {btn(false, <Eraser size={15} />, "Clear formatting", () => { exec("removeFormat"); exec("unlink"); })}{sep("s2")}
-        {btn(state.align === "left", <AlignLeft size={15} />, "Align left", () => exec("justifyLeft"))}{btn(state.align === "center", <AlignCenter size={15} />, "Centre", () => exec("justifyCenter"))}
-        {btn(state.align === "right", <AlignRight size={15} />, "Align right", () => exec("justifyRight"))}{btn(state.align === "justify", <AlignJustify size={15} />, "Justify", () => exec("justifyFull"))}
-        {sel("Line spacing", "", [["", "Spacing"], ...SPACING], (v) => v && spacing(v), "w-24")}{sep("s3")}
-        {btn(state.ul, <List size={15} />, "Bullets", () => list("ul"))}{btn(state.ol, <ListOrdered size={15} />, "Numbering", () => list("ol"))}
-        {btn(false, <IndentDecrease size={15} />, "Decrease indent", () => exec("outdent"))}{btn(false, <IndentIncrease size={15} />, "Increase indent", () => exec("indent"))}{sep("s4")}
-        {btn(panel === "link", <Link2 size={15} />, "Link", () => { setLink(""); setPanel(panel === "link" ? "" : "link"); }, "Ctrl+K")}
-        <label className="icon-btn h-8 w-8 shrink-0 cursor-pointer" title="Picture" onMouseDown={() => restore()}><ImagePlus size={15} /><input type="file" accept="image/*" aria-label="Insert a picture" className="sr-only" onChange={(e) => { void picture(e.target.files?.[0]); e.target.value = ""; }} /></label>
-        {btn(panel === "table", <Table2 size={15} />, "Table", () => setPanel(panel === "table" ? "" : "table"))}
-        {btn(false, <Minus size={15} />, "Horizontal line", () => exec("insertHorizontalRule"))}
-        {btn(false, <Scissors size={15} />, "Page break", () => insertHtml('<hr class="page-break"><p><br></p>'))}{sep("s5")}
-        {btn(panel === "find", <Search size={15} />, "Find and replace", () => setPanel(panel === "find" ? "" : "find"), "Ctrl+F")}
-        <button type="button" className="pill h-8 shrink-0 px-2 text-[13px]" onClick={() => setPanel(panel === "page" ? "" : "page")} aria-pressed={panel === "page"} aria-label={`Page setup: ${PAPERS[paper.size][2]}${paper.land ? ", landscape" : ""}`} title="Paper, orientation and margins">{PAPERS[paper.size][2]}{paper.land ? " ⟷" : ""}</button>
-        {btn(false, <ZoomOut size={15} />, "Zoom out", () => setZoom(Math.max(0.3, z - 0.1)))}
-        <button type="button" className="pill h-8 shrink-0 px-2 text-[13px] tabular" onClick={() => setZoom(zoom === "fit" ? (reflow ? fitZ : 1) : "fit")} title={reflow ? "Show the whole page" : "Fit to width or 100%"}>{reflow ? "Page" : zoom === "fit" ? "Fit" : `${Math.round(z * 100)}%`}</button>
-        {btn(false, <ZoomIn size={15} />, "Zoom in", () => setZoom(Math.min(3, z + 0.1)))}
+        {btn(state.bold, <Bold size={15} />, t("Bold"), () => exec("bold", undefined, false), "Ctrl+B")}{btn(state.italic, <Italic size={15} />, t("Italic"), () => exec("italic", undefined, false), "Ctrl+I")}
+        {btn(state.under, <Underline size={15} />, t("Underline"), () => exec("underline", undefined, false), "Ctrl+U")}{btn(state.strike, <Strikethrough size={15} />, t("Strikethrough"), () => exec("strikeThrough", undefined, false))}
+        {btn(state.sup, <Superscript size={15} />, t("Superscript"), () => exec("superscript", undefined, false))}{btn(state.sub, <Subscript size={15} />, t("Subscript"), () => exec("subscript", undefined, false))}
+        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title={t("Text colour")} onMouseDown={() => restore()}><Palette size={15} /><input type="color" aria-label={t("Text colour")} className="absolute inset-0 cursor-pointer opacity-0" onChange={(e) => exec("foreColor", e.target.value)} /></label>
+        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title={t("Highlight")} onMouseDown={() => restore()}><Highlighter size={15} /><input type="color" aria-label={t("Highlight colour")} defaultValue="#fff59d" className="absolute inset-0 cursor-pointer opacity-0" onChange={(e) => exec("hiliteColor", e.target.value)} /></label>
+        {btn(false, <Eraser size={15} />, t("Clear formatting"), () => { exec("removeFormat"); exec("unlink"); })}{sep("s2")}
+        {btn(state.align === "left", <AlignLeft size={15} />, t("Align left"), () => exec("justifyLeft"))}{btn(state.align === "center", <AlignCenter size={15} />, t("Centre"), () => exec("justifyCenter"))}
+        {btn(state.align === "right", <AlignRight size={15} />, t("Align right"), () => exec("justifyRight"))}{btn(state.align === "justify", <AlignJustify size={15} />, t("Justify"), () => exec("justifyFull"))}
+        {sel(t("Line spacing"), "", [["", N_("Spacing")], ...SPACING], (v) => v && spacing(v), "w-24")}{sep("s3")}
+        {btn(state.ul, <List size={15} />, t("Bullets"), () => list("ul"))}{btn(state.ol, <ListOrdered size={15} />, t("Numbering"), () => list("ol"))}
+        {btn(false, <IndentDecrease size={15} />, t("Decrease indent"), () => exec("outdent"))}{btn(false, <IndentIncrease size={15} />, t("Increase indent"), () => exec("indent"))}{sep("s4")}
+        {btn(panel === "link", <Link2 size={15} />, t("Link"), () => { setLink(""); setPanel(panel === "link" ? "" : "link"); }, "Ctrl+K")}
+        <label className="icon-btn h-8 w-8 shrink-0 cursor-pointer" title={t("Picture")} onMouseDown={() => restore()}><ImagePlus size={15} /><input type="file" accept="image/*" aria-label={t("Insert a picture")} className="sr-only" onChange={(e) => { void picture(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        {btn(panel === "table", <Table2 size={15} />, t("Table"), () => setPanel(panel === "table" ? "" : "table"))}
+        {btn(false, <Minus size={15} />, t("Horizontal line"), () => exec("insertHorizontalRule"))}
+        {btn(false, <Scissors size={15} />, t("Page break"), () => insertHtml('<hr class="page-break"><p><br></p>'))}{sep("s5")}
+        {btn(panel === "find", <Search size={15} />, t("Find and replace"), () => setPanel(panel === "find" ? "" : "find"), "Ctrl+F")}
+        <button type="button" className="pill h-8 shrink-0 px-2 text-[13px]" onClick={() => setPanel(panel === "page" ? "" : "page")} aria-pressed={panel === "page"} aria-label={paper.land ? t("Page setup: {paper}, landscape", { paper: PAPERS[paper.size][2] }) : t("Page setup: {paper}", { paper: PAPERS[paper.size][2] })} title={t("Paper, orientation and margins")}>{PAPERS[paper.size][2]}{paper.land ? " ⟷" : ""}</button>
+        {btn(false, <ZoomOut size={15} />, t("Zoom out"), () => setZoom(Math.max(0.3, z - 0.1)))}
+        <button type="button" className="pill h-8 shrink-0 px-2 text-[13px] tabular" onClick={() => setZoom(zoom === "fit" ? (reflow ? fitZ : 1) : "fit")} title={reflow ? t("Show the whole page") : t("Fit to width or 100%")}>{reflow ? t("Page") : zoom === "fit" ? t("Fit") : `${Math.round(z * 100)}%`}</button>
+        {btn(false, <ZoomIn size={15} />, t("Zoom in"), () => setZoom(Math.min(3, z + 0.1)))}
       </div>
       {panel === "link" && (
         <form className="card flex flex-wrap items-center gap-2 p-3" onSubmit={(e) => { e.preventDefault(); const u = link.trim(); if (u) exec("createLink", /^(https?:|mailto:|tel:|#)/i.test(u) ? u : `https://${u}`); setPanel(""); }}>
-          <input className="field h-9 min-w-0 flex-1" aria-label="Web address" placeholder="example.com or name@example.com" value={link} onChange={(e) => setLink(e.target.value)} autoFocus />
-          <button className="btn btn-primary h-9" type="submit">Add link</button>
-          <button className="btn h-9" type="button" onClick={() => { exec("unlink"); setPanel(""); }}>Remove link</button>
+          <input className="field h-9 min-w-0 flex-1" aria-label={t("Web address")} placeholder={t("example.com or name@example.com")} value={link} onChange={(e) => setLink(e.target.value)} autoFocus />
+          <button className="btn btn-primary h-9" type="submit">{t("Add link")}</button>
+          <button className="btn h-9" type="button" onClick={() => { exec("unlink"); setPanel(""); }}>{t("Remove link")}</button>
         </form>
       )}
       {panel === "table" && (
         <div className="card flex flex-wrap items-center gap-3 p-3">
-          <span className="text-[13px] text-muted">New table</span>
+          <span className="text-[13px] text-muted">{t("New table")}</span>
           {[[2, 2], [3, 3], [4, 3], [5, 4], [8, 5]].map(([r, c]) => <button key={`${r}x${c}`} type="button" className="btn h-8" onMouseDown={(e) => e.preventDefault()} onClick={() => table(r, c)}>{c} × {r}</button>)}
           {state.table && <>
             <span className="h-6 w-px bg-line" />
-            {([["rowAbove", "Row above"], ["rowBelow", "Row below"], ["colLeft", "Column left"], ["colRight", "Column right"], ["delRow", "Delete row"], ["delCol", "Delete column"], ["delTable", "Delete table"]] as const).map(([op, l]) => <button key={op} type="button" className="btn h-8" onMouseDown={(e) => e.preventDefault()} onClick={() => tableOp(op)}>{l}</button>)}
+            {([["rowAbove", N_("Row above")], ["rowBelow", N_("Row below")], ["colLeft", N_("Column left")], ["colRight", N_("Column right")], ["delRow", N_("Delete row")], ["delCol", N_("Delete column")], ["delTable", N_("Delete table")]] as const).map(([op, l]) => <button key={op} type="button" className="btn h-8" onMouseDown={(e) => e.preventDefault()} onClick={() => tableOp(op)}>{t(l)}</button>)}
           </>}
         </div>
       )}
       {panel === "find" && (
         <div className="card flex flex-wrap items-center gap-2 p-3">
-          <input className="field h-9 w-44" aria-label="Find" placeholder="Find" value={find.q} onChange={(e) => setFind({ ...find, q: e.target.value, n: matches(e.target.value, find.match).length })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); findNext(); } }} autoFocus />
-          <input className="field h-9 w-44" aria-label="Replace with" placeholder="Replace with" value={find.r} onChange={(e) => setFind({ ...find, r: e.target.value })} />
-          <label className="flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={find.match} onChange={(e) => setFind({ ...find, match: e.target.checked, n: matches(find.q, e.target.checked).length })} />Match case</label>
-          <button type="button" className="btn h-9" onClick={findNext}><Search size={15} />Next</button>
-          <button type="button" className="btn h-9" onClick={replaceOne}><Replace size={15} />Replace</button>
-          <button type="button" className="btn h-9" onClick={replaceAll}>Replace all</button>
-          <span className="text-[13px] text-muted" aria-live="polite">{find.q ? `${find.n} found` : ""}</span>
+          <input className="field h-9 w-44" aria-label={t("Find")} placeholder={t("Find")} value={find.q} onChange={(e) => setFind({ ...find, q: e.target.value, n: matches(e.target.value, find.match).length })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); findNext(); } }} autoFocus />
+          <input className="field h-9 w-44" aria-label={t("Replace with")} placeholder={t("Replace with")} value={find.r} onChange={(e) => setFind({ ...find, r: e.target.value })} />
+          <label className="flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={find.match} onChange={(e) => setFind({ ...find, match: e.target.checked, n: matches(find.q, e.target.checked).length })} />{t("Match case")}</label>
+          <button type="button" className="btn h-9" onClick={findNext}><Search size={15} />{t("Next")}</button>
+          <button type="button" className="btn h-9" onClick={replaceOne}><Replace size={15} />{t("Replace")}</button>
+          <button type="button" className="btn h-9" onClick={replaceAll}>{t("Replace all")}</button>
+          <span className="text-[13px] text-muted" aria-live="polite">{find.q ? t("{n} found", { n: find.n }) : ""}</span>
         </div>
       )}
       {panel === "page" && (
         <div className="card flex flex-wrap items-end gap-3 p-3">
-          <label className="grid gap-1 text-[13px] font-medium text-muted">Paper<select className="field h-9" value={paper.size} onChange={(e) => { setPaper({ ...paper, size: e.target.value as Paper["size"] }); keep(); }}>{(Object.keys(PAPERS) as Paper["size"][]).map((k) => <option key={k} value={k}>{PAPERS[k][2]} ({PAPERS[k][0]} × {PAPERS[k][1]} mm)</option>)}</select></label>
-          <label className="grid gap-1 text-[13px] font-medium text-muted">Orientation<select className="field h-9" value={paper.land ? "l" : "p"} onChange={(e) => { setPaper({ ...paper, land: e.target.value === "l" }); keep(); }}><option value="p">Portrait</option><option value="l">Landscape</option></select></label>
-          <label className="grid gap-1 text-[13px] font-medium text-muted">Margins<select className="field h-9" value={String(paper.margin)} onChange={(e) => { setPaper({ ...paper, margin: +e.target.value }); keep(); }}>{[[12.7, "Narrow (1.27 cm)"], [19.05, "Moderate (1.9 cm)"], [25.4, "Normal (2.54 cm)"], [38.1, "Wide (3.81 cm)"]].map(([v, l]) => <option key={v} value={String(v)}>{l}</option>)}{![12.7, 19.05, 25.4, 38.1].includes(paper.margin) && <option value={String(paper.margin)}>{paper.margin} mm</option>}</select></label>
+          <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Paper")}<select className="field h-9" value={paper.size} onChange={(e) => { setPaper({ ...paper, size: e.target.value as Paper["size"] }); keep(); }}>{(Object.keys(PAPERS) as Paper["size"][]).map((k) => <option key={k} value={k}>{PAPERS[k][2]} ({PAPERS[k][0]} × {PAPERS[k][1]} mm)</option>)}</select></label>
+          <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Orientation")}<select className="field h-9" value={paper.land ? "l" : "p"} onChange={(e) => { setPaper({ ...paper, land: e.target.value === "l" }); keep(); }}><option value="p">{t("Portrait")}</option><option value="l">{t("Landscape")}</option></select></label>
+          <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Margins")}<select className="field h-9" value={String(paper.margin)} onChange={(e) => { setPaper({ ...paper, margin: +e.target.value }); keep(); }}>{([[12.7, N_("Narrow (1.27 cm)")], [19.05, N_("Moderate (1.9 cm)")], [25.4, N_("Normal (2.54 cm)")], [38.1, N_("Wide (3.81 cm)")]] as const).map(([v, l]) => <option key={v} value={String(v)}>{t(l)}</option>)}{![12.7, 19.05, 25.4, 38.1].includes(paper.margin) && <option value={String(paper.margin)}>{paper.margin} mm</option>}</select></label>
         </div>
       )}
       <div ref={scroller} className="doc-desk overflow-auto rounded-[16px] p-3" onClick={(e) => { const t = e.target as HTMLElement; setImg(t.tagName === "IMG" && page.current?.contains(t) ? (t as HTMLImageElement) : null); }}>
         <div className="mx-auto" style={{ width: reflow ? "100%" : mmPx(pw) * z }}>
-          <div ref={page} className="doc-page" data-reflow={reflow || undefined} contentEditable suppressContentEditableWarning spellCheck aria-label="Document text" role="textbox" aria-multiline="true" aria-describedby="doc-keys"
+          <div ref={page} className="doc-page" data-reflow={reflow || undefined} contentEditable suppressContentEditableWarning spellCheck aria-label={t("Document text")} role="textbox" aria-multiline="true" aria-describedby="doc-keys"
             style={reflow ? { width: "100%", minHeight: "60vh", padding: 16 } : { width: mmPx(pw), minHeight: mmPx(ph), padding: mmPx(paper.margin), zoom: z, ["--page-h" as string]: `${mmPx(ph)}px` }}
             onInput={(e) => {
               if (page.current) wrapLoose(page.current);
@@ -602,20 +604,20 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
         </div>
       </div>
       {img && (
-        <div className="card flex flex-wrap items-center gap-2 p-3" role="group" aria-label="Picture">
-          <span className="text-[13px] text-muted">Picture width</span>
+        <div className="card flex flex-wrap items-center gap-2 p-3" role="group" aria-label={t("Picture")}>
+          <span className="text-[13px] text-muted">{t("Picture width")}</span>
           {[25, 50, 75, 100].map((p) => <button key={p} type="button" className="btn h-8" onClick={() => { img.removeAttribute("height"); img.width = Math.round((mmPx(pw - 2 * paper.margin) * p) / 100); done(); }}>{p}%</button>)}
           <span className="h-6 w-px bg-line" />
-          {(["left", "center", "right"] as const).map((a) => <button key={a} type="button" className="btn h-8" onClick={() => { img.style.display = "block"; img.style.marginLeft = a === "left" ? "0" : "auto"; img.style.marginRight = a === "right" ? "0" : "auto"; done(); }}>{a === "center" ? "Centre" : a === "left" ? "Left" : "Right"}</button>)}
-          <button type="button" className="btn h-8" onClick={() => { img.remove(); setImg(null); done(); }}>Delete picture</button>
+          {(["left", "center", "right"] as const).map((a) => <button key={a} type="button" className="btn h-8" onClick={() => { img.style.display = "block"; img.style.marginLeft = a === "left" ? "0" : "auto"; img.style.marginRight = a === "right" ? "0" : "auto"; done(); }}>{a === "center" ? t("Centre") : a === "left" ? t("Left") : t("Right")}</button>)}
+          <button type="button" className="btn h-8" onClick={() => { img.remove(); setImg(null); done(); }}>{t("Delete picture")}</button>
         </div>
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted tabular" aria-live="polite">
-        <span>{stats.words.toLocaleString()} words</span><span>{stats.chars.toLocaleString()} characters</span><span>About {stats.pages} page{stats.pages === 1 ? "" : "s"}</span>
+        <span>{t("{n|one:# word|other:# words}", { n: stats.words.toLocaleString() })}</span><span>{t("{n|one:# character|other:# characters}", { n: stats.chars.toLocaleString() })}</span><span>{t("{n|one:About # page|other:About # pages}", { n: stats.pages })}</span>
       </div>
       <div className="card flex flex-wrap items-end gap-3 p-4">
-        <label className="grid gap-1 text-[13px] font-medium text-muted">Save as<select className="field h-10 w-48" value={save} onChange={(e) => setSave(e.target.value)}><option value="docx">Word (.docx)</option><option value="pdf">PDF</option><option value="html">Web page (.html)</option><option value="md">Markdown (.md)</option><option value="txt">Plain text (.txt)</option></select></label>
-        <button type="button" className="btn btn-primary h-10" onClick={saveAs} disabled={busy}><Download size={16} />{busy ? "Saving…" : "Save"}</button>
+        <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Save as")}<select className="field h-10 w-48" value={save} onChange={(e) => setSave(e.target.value)}><option value="docx">Word (.docx)</option><option value="pdf">PDF</option><option value="html">{t("Web page (.html)")}</option><option value="md">Markdown (.md)</option><option value="txt">{t("Plain text (.txt)")}</option></select></label>
+        <button type="button" className="btn btn-primary h-10" onClick={saveAs} disabled={busy}><Download size={16} />{busy ? t("Saving…") : t("Save")}</button>
       </div>
       <section aria-live="polite" aria-busy={busy} className="min-w-0">
         {err && <Result out={{ error: err }} tool={tool} />}

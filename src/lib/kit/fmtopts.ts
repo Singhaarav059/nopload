@@ -1,7 +1,8 @@
 // The image format picker every image tool shares, built from the format
 // table (src/lib/formats.ts), with each format's own controls beside it.
 import { type Opt, type OptNote, type Vals, sel, tog, nm, rg, own } from "./types";
-import { SQUEEZE_LEVELS, roughTime, squeezeSeconds } from "./lib/squeeze-time";
+import { squeezeLevel, roughTime, squeezeSeconds } from "./lib/squeeze-time";
+import { km } from "./msg";
 import { IMAGE_FORMATS, IMAGE_FORMAT_IDS, imageWritable, type ImageControl, type ImageFormatId } from "../formats";
 import type { EncOpts } from "./lib/encoders";
 import type { Fmt } from "./lib/img";
@@ -19,11 +20,12 @@ export const fmtCheck = check;
 // (or on a 1080p one before any is added), before the run.
 const levelNote: OptNote = (o, { files, pixels }) => {
   const lv = Math.max(0, Math.min(6, Math.round(+o.e_level || 0)));
-  if (!lv) return `Level ${SQUEEZE_LEVELS[0]}`;
+  if (!lv) return squeezeLevel(0);
   const palette = +String(o.e_colors ?? 0) > 0, px = pixels || 1920 * 1080;
-  const what = pixels ? (files > 1 ? `for these ${files} pictures` : "for this picture") : "for a 1080p picture";
-  const slow = lv >= 4 ? `; level 2 takes ${roughTime(squeezeSeconds(px, 2, palette))} and saves nearly as much` : "";
-  return `Level ${SQUEEZE_LEVELS[lv]} · ${roughTime(squeezeSeconds(px, lv, palette))} ${what}${slow}.`;
+  const time = roughTime(squeezeSeconds(px, lv, palette));
+  const when = pixels ? (files > 1 ? km("{time} for these {n} pictures", { time, n: files }) : km("{time} for this picture", { time })) : km("{time} for a 1080p picture", { time });
+  const slow = lv >= 4 ? km("Level 2 takes {time} and saves nearly as much.", { time: roughTime(squeezeSeconds(px, 2, palette)) }) : "";
+  return `${squeezeLevel(lv)} · ${when}.${slow ? ` ${slow}` : ""}`;
 };
 
 export function encControls(key = "fmt", fixed?: Fmt): Opt[] {

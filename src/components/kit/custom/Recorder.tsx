@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Circle, Mic, Monitor, Pause, Play, Square, Video } from "lucide-react";
 import type { KitTool, Out } from "@/lib/kit/types";
 import { Result } from "../KitWorkspace";
+import { useKitT } from "../words";
 import { recorderMime, fmtTime } from "@/lib/kit/lib/audio";
 
 type Kind = "voice" | "screen" | "webcam";
@@ -16,6 +17,7 @@ function audioMime() {
 }
 
 export default function Recorder({ tool }: { tool: KitTool }) {
+  const t = useKitT();
   const kind = kindOf(tool.slug);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [mic, setMic] = useState(""), [cam, setCam] = useState("");
@@ -34,7 +36,7 @@ export default function Recorder({ tool }: { tool: KitTool }) {
 
   const listDevices = async () => { try { setDevices(await navigator.mediaDevices.enumerateDevices()); } catch { /* not allowed yet */ } };
   useEffect(() => { navigator.mediaDevices?.enumerateDevices().then(setDevices, () => {}); }, []);
-  useEffect(() => () => { [stream.current, ...extras.current].forEach((x) => x?.getTracks().forEach((t) => t.stop())); void ac.current?.close(); }, []);
+  useEffect(() => () => { [stream.current, ...extras.current].forEach((x) => x?.getTracks().forEach((k) => k.stop())); void ac.current?.close(); }, []);
 
   useEffect(() => {
     if (state !== "live") return;
@@ -44,12 +46,12 @@ export default function Recorder({ tool }: { tool: KitTool }) {
 
   async function start() {
     setErr(""); setOut(null);
-    if (!navigator.mediaDevices) { setErr("Recording needs a secure (https) page and a modern browser."); return; }
+    if (!navigator.mediaDevices) { setErr(t("Recording needs a secure (https) page and a modern browser.")); return; }
     try {
       const h = Number(quality) in BITRATE ? Number(quality) : 720;
       let s: MediaStream;
       if (kind === "screen") {
-        if (!navigator.mediaDevices.getDisplayMedia) throw new Error("This browser can't record the screen. Desktop Chrome, Edge, Firefox and Safari can.");
+        if (!navigator.mediaDevices.getDisplayMedia) throw new Error(t("This browser can't record the screen. Desktop Chrome, Edge, Firefox and Safari can."));
         s = await navigator.mediaDevices.getDisplayMedia({ video: { height: { ideal: h }, frameRate: { ideal: 30 } }, audio: sysAudio });
         // Tracked at once, so a refused microphone below still ends the screen share.
         extras.current = [s];
@@ -95,12 +97,12 @@ export default function Recorder({ tool }: { tool: KitTool }) {
       clock.current = { start: performance.now(), banked: 0 }; setElapsed(0); setState("live");
     } catch (e) {
       const n = (e as DOMException)?.name;
-      setErr(n === "NotAllowedError" ? "Permission was denied. Allow access in the address bar and try again." : n === "NotFoundError" || n === "NotSupportedError" || n === "OverconstrainedError" ? `No ${kind === "screen" ? "screen capture is available in this browser" : kind === "webcam" ? "camera was found" : "microphone was found"}.` : n === "NotReadableError" ? "Another app is using the device. Close it and try again." : (e as Error).message);
+      setErr(n === "NotAllowedError" ? t("Permission was denied. Allow access in the address bar and try again.") : n === "NotFoundError" || n === "NotSupportedError" || n === "OverconstrainedError" ? (kind === "screen" ? t("No screen capture is available in this browser.") : kind === "webcam" ? t("No camera was found.") : t("No microphone was found.")) : n === "NotReadableError" ? t("Another app is using the device. Close it and try again.") : (e as Error).message);
       cleanup();
     }
   }
   function cleanup() {
-    [stream.current, ...extras.current].forEach((x) => x?.getTracks().forEach((t) => t.stop()));
+    [stream.current, ...extras.current].forEach((x) => x?.getTracks().forEach((k) => k.stop()));
     extras.current = [];
     stream.current = null; if (preview.current) preview.current.srcObject = null;
     void ac.current?.close(); ac.current = null; setLevel(0); setState("idle");
@@ -124,25 +126,25 @@ export default function Recorder({ tool }: { tool: KitTool }) {
         <Icon size={28} className={state === "live" ? "text-[#dc2626]" : "text-muted"} aria-hidden />
         <div className="tabular text-[48px] font-semibold leading-none">{fmtTime(elapsed / 1000)}</div>
         <div className="h-2 w-full max-w-[360px] overflow-hidden rounded-full bg-surface-2" aria-hidden><div className="h-full bg-brand transition-[width] duration-75" style={{ width: `${Math.min(1, level * 1.4) * 100}%` }} /></div>
-        <div className="text-[14px] text-muted">{counting ? `Starting in ${counting}…` : state === "live" ? `Recording${limit ? ` · stops at ${limit} min` : ""}` : state === "paused" ? "Paused" : "Ready. Recordings stay on this device."}</div>
+        <div className="text-[14px] text-muted">{counting ? t("Starting in {n}…", { n: counting }) : state === "live" ? (limit ? t("Recording · stops at {n} min", { n: limit }) : t("Recording")) : state === "paused" ? t("Paused") : t("Ready. Recordings stay on this device.")}</div>
       </div>
       {!busy && (
         <div className="card flex flex-wrap items-end gap-4 p-4">
-          {(kind === "voice" || withMic) && mics.length > 0 && <label className="grid gap-1 text-[13px] font-medium text-muted">Microphone<select className="field min-w-[200px]" value={mic} onChange={(e) => setMic(e.target.value)}><option value="">Default</option>{mics.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Microphone ${i + 1}`}</option>)}</select></label>}
-          {kind === "webcam" && cams.length > 0 && <label className="grid gap-1 text-[13px] font-medium text-muted">Camera<select className="field min-w-[200px]" value={cam} onChange={(e) => setCam(e.target.value)}><option value="">Default</option>{cams.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Camera ${i + 1}`}</option>)}</select></label>}
-          {kind !== "voice" && <label className="grid gap-1 text-[13px] font-medium text-muted">Quality<select className="field w-32" value={quality} onChange={(e) => setQuality(e.target.value)}>{Object.keys(BITRATE).map((q) => <option key={q} value={q}>{q === "2160" ? "4K (2160p)" : `${q}p`}</option>)}</select></label>}
-          {kind !== "voice" && <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={withMic} onChange={(e) => setWithMic(e.target.checked)} />Record my microphone</label>}
-          {kind === "screen" && <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={sysAudio} onChange={(e) => setSysAudio(e.target.checked)} />Tab or system audio</label>}
-          {(kind === "voice" || withMic) && <label className="flex h-10 items-center gap-2 text-[15px]" title="Echo cancellation, noise suppression and automatic level. Turn off for music."><input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} />Clean up the sound (noise, echo, level)</label>}
-          <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={countIn} onChange={(e) => setCountIn(e.target.checked)} />3-second count-in</label>
-          <label className="grid gap-1 text-[13px] font-medium text-muted">Stop after<select className="field w-36" value={limit} onChange={(e) => setLimit(+e.target.value)}>{[0, 1, 5, 10, 15, 30, 60, 120].map((m) => <option key={m} value={m}>{m ? `${m} min` : "No limit"}</option>)}</select></label>
+          {(kind === "voice" || withMic) && mics.length > 0 && <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Microphone")}<select className="field min-w-[200px]" value={mic} onChange={(e) => setMic(e.target.value)}><option value="">{t("Default")}</option>{mics.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || t("Microphone {n}", { n: i + 1 })}</option>)}</select></label>}
+          {kind === "webcam" && cams.length > 0 && <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Camera")}<select className="field min-w-[200px]" value={cam} onChange={(e) => setCam(e.target.value)}><option value="">{t("Default")}</option>{cams.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || t("Camera {n}", { n: i + 1 })}</option>)}</select></label>}
+          {kind !== "voice" && <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Quality")}<select className="field w-32" value={quality} onChange={(e) => setQuality(e.target.value)}>{Object.keys(BITRATE).map((q) => <option key={q} value={q}>{q === "2160" ? "4K (2160p)" : `${q}p`}</option>)}</select></label>}
+          {kind !== "voice" && <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={withMic} onChange={(e) => setWithMic(e.target.checked)} />{t("Record my microphone")}</label>}
+          {kind === "screen" && <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={sysAudio} onChange={(e) => setSysAudio(e.target.checked)} />{t("Tab or system audio")}</label>}
+          {(kind === "voice" || withMic) && <label className="flex h-10 items-center gap-2 text-[15px]" title={t("Echo cancellation, noise suppression and automatic level. Turn off for music.")}><input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} />{t("Clean up the sound (noise, echo, level)")}</label>}
+          <label className="flex h-10 items-center gap-2 text-[15px]"><input type="checkbox" checked={countIn} onChange={(e) => setCountIn(e.target.checked)} />{t("3-second count-in")}</label>
+          <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Stop after")}<select className="field w-36" value={limit} onChange={(e) => setLimit(+e.target.value)}>{[0, 1, 5, 10, 15, 30, 60, 120].map((m) => <option key={m} value={m}>{m ? t("{n} min", { n: m }) : t("No limit")}</option>)}</select></label>
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        {!busy ? <button type="button" className="btn btn-primary" onClick={start}><Circle size={16} className="fill-current" />Start recording</button> : (
+        {!busy ? <button type="button" className="btn btn-primary" onClick={start}><Circle size={16} className="fill-current" />{t("Start recording")}</button> : (
           <>
-            <button type="button" className="btn btn-primary" onClick={stop}><Square size={16} />Stop</button>
-            <button type="button" className="btn" onClick={pause}>{state === "paused" ? <Play size={16} /> : <Pause size={16} />}{state === "paused" ? "Resume" : "Pause"}</button>
+            <button type="button" className="btn btn-primary" onClick={stop}><Square size={16} />{t("Stop")}</button>
+            <button type="button" className="btn" onClick={pause}>{state === "paused" ? <Play size={16} /> : <Pause size={16} />}{state === "paused" ? t("Resume") : t("Pause")}</button>
           </>
         )}
       </div>

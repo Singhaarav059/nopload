@@ -7,17 +7,23 @@ import { Result } from "../KitWorkspace";
 import { clearHandoff, peekHandoff } from "../handoff";
 import { canvas, convolve, ctx, decode, draw, encode, extOf, pixels, put, rename, resample, type Cv, type Fmt } from "@/lib/kit/lib/img";
 import { adjust, boxBlur, FILTERS } from "@/lib/kit/images";
+import { N_, useKitT } from "../words";
 
 type Adj = { exp: number; b: number; c: number; s: number; vib: number; temp: number; tint: number; h: number; blur: number; sharp: number; vig: number; filter: string; amt: number };
 const ZERO: Adj = { exp: 0, b: 0, c: 0, s: 0, vib: 0, temp: 0, tint: 0, h: 0, blur: 0, sharp: 0, vig: 0, filter: "none", amt: 100 };
 // [key, label, slider min, slider max, typed max (past the slider's end)]
-const SLIDERS: [keyof Adj, string, number, number, number?][] = [["exp", "Exposure", -100, 100], ["b", "Brightness", -100, 100], ["c", "Contrast", -100, 100], ["s", "Saturation", -100, 100], ["vib", "Vibrance", -100, 100], ["temp", "Warmth", -100, 100], ["tint", "Tint", -100, 100], ["h", "Hue", -180, 180], ["blur", "Blur", 0, 40, 200], ["sharp", "Sharpen", 0, 100], ["vig", "Vignette", 0, 100]];
+const SLIDERS: [keyof Adj, string, number, number, number?][] = [["exp", N_("Exposure"), -100, 100], ["b", N_("Brightness"), -100, 100], ["c", N_("Contrast"), -100, 100], ["s", N_("Saturation"), -100, 100], ["vib", N_("Vibrance"), -100, 100], ["temp", N_("Warmth"), -100, 100], ["tint", N_("Tint"), -100, 100], ["h", N_("Hue"), -180, 180], ["blur", N_("Blur"), 0, 40, 200], ["sharp", N_("Sharpen"), 0, 100], ["vig", N_("Vignette"), 0, 100]];
 type Stroke = { color: string; size: number; pts: [number, number][] };
-const RATIOS: [string, number][] = [["Free", 0], ["1:1", 1], ["4:5", 4 / 5], ["2:3", 2 / 3], ["3:2", 3 / 2], ["3:4", 3 / 4], ["4:3", 4 / 3], ["16:9", 16 / 9], ["9:16", 9 / 16], ["21:9", 21 / 9]];
+const RATIOS: [string, number][] = [[N_("Free"), 0], ["1:1", 1], ["4:5", 4 / 5], ["2:3", 2 / 3], ["3:2", 3 / 2], ["3:4", 3 / 4], ["4:3", 4 / 3], ["16:9", 16 / 9], ["9:16", 9 / 16], ["21:9", 21 / 9]];
 type Box = { x: number; y: number; w: number; h: number };
 // Text placed on the photo, centred on (x, y) in full-size pixels.
 type Txt = { text: string; x: number; y: number; size: number; color: string; font: string; bold: boolean; outline: boolean };
-const FONTS: [string, string][] = [["sans-serif", "Sans"], ["serif", "Serif"], ["monospace", "Monospace"], ["cursive", "Handwriting"], ["Impact, 'Arial Black', sans-serif", "Poster"]];
+const FONTS: [string, string][] = [["sans-serif", N_("Sans")], ["serif", N_("Serif")], ["monospace", N_("Monospace")], ["cursive", N_("Handwriting")], ["Impact, 'Arial Black', sans-serif", N_("Poster")]];
+// The filters (FILTERS in lib/kit/images) by name; one not listed shows its key.
+const FILTER_NAMES: Record<string, string> = {
+  grayscale: N_("Grayscale"), sepia: N_("Sepia"), invert: N_("Invert"), vintage: N_("Vintage"), warm: N_("Warm"), cool: N_("Cool"), vivid: N_("Vivid"), dramatic: N_("Dramatic"),
+  fade: N_("Fade"), noir: N_("Noir"), "golden-hour": N_("Golden hour"), cyberpunk: N_("Cyberpunk"), polaroid: N_("Polaroid"), kodachrome: N_("Kodachrome"),
+};
 
 // The photo turned by `deg` and enlarged just enough that no blank corner shows; same size out.
 function straighten(s: Cv, deg: number): Cv {
@@ -74,6 +80,7 @@ function render(src: Cv, a: Adj, strokes: Stroke[], scale: number, texts: Txt[] 
 }
 
 export default function PhotoEditor({ tool }: { tool: KitTool }) {
+  const t = useKitT();
   const [file, setFile] = useState<File | null>(null);
   const [base, setBase] = useState<Cv | null>(null);
   const [hist, setHist] = useState<{ base: Cv; strokes: Stroke[]; adj: Adj; texts: Txt[] }[]>([]);
@@ -81,7 +88,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [mode, setMode] = useState<"adjust" | "crop" | "draw" | "text">("adjust");
   const [texts, setTexts] = useState<Txt[]>([]);
-  const [style, setStyle] = useState({ text: "Your text", size: 64, color: "#ffffff", font: "sans-serif", bold: true, outline: true });
+  const [style, setStyle] = useState(() => ({ text: t("Your text"), size: 64, color: "#ffffff", font: "sans-serif", bold: true, outline: true }));
   // Straighten: degrees, shown in the preview until applied.
   const [tilt, setTilt] = useState(0);
   const [ratio, setRatio] = useState(0);
@@ -102,7 +109,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
     if (!f) return;
     setErr(""); setOut(null);
     try { const bmp = await decode(f); setBase(draw(bmp)); bmp.close?.(); setFile(f); setHist([]); setAdj(ZERO); setStrokes([]); setTexts([]); setTilt(0); setBox(null); setMode("adjust"); }
-    catch (e) { setErr((e as Error).message || "Couldn't open that image."); }
+    catch (e) { setErr((e as Error).message || t("Couldn't open that image.")); }
   }
   // A file dropped on "Drop anything" opens straight away.
   useEffect(() => { const f = peekHandoff()?.files.find((x) => /^image\//.test(x.type) || /\.(heic|heif|tiff?|avif)$/i.test(x.name)); clearHandoff(); if (f) decode(f).then((bmp) => { setBase(draw(bmp)); bmp.close?.(); setFile(f); }, () => {}); }, []);
@@ -130,7 +137,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
     e.currentTarget.setPointerCapture(e.pointerId);
     const [x, y] = at(e);
     if (mode === "crop") { drag.current = { x, y }; setBox({ x, y, w: 0, h: 0 }); }
-    else if (mode === "text") { if (style.text.trim()) { snapshot(); setTexts((t) => [...t, { ...style, x, y }]); } }
+    else if (mode === "text") { if (style.text.trim()) { snapshot(); setTexts((all) => [...all, { ...style, x, y }]); } }
     else { live.current = { ...pen, pts: [[x, y]] }; snapshot(); setStrokes((s) => [...s, live.current!]); }
   };
   const move = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -149,7 +156,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
 
   const geo = (f: (src: Cv) => Cv) => { if (!base) return; snapshot(); setBase(f(base)); setStrokes([]); setTexts([]); setTilt(0); setBox(null); };
   // A pending straighten, drawing and text are baked in before geometry changes, as the preview shows them.
-  const bake = (s: Cv) => { const t = tilt ? straighten(s, tilt) : s; return strokes.length || texts.length ? render(t, ZERO, strokes, 1, texts) : t; };
+  const bake = (s: Cv) => { const u = tilt ? straighten(s, tilt) : s; return strokes.length || texts.length ? render(u, ZERO, strokes, 1, texts) : u; };
   const rot = (deg: 90 | -90) => geo((s0) => { const s = bake(s0), c = canvas(s.height, s.width), g = ctx(c); g.translate(c.width / 2, c.height / 2); g.rotate((deg * Math.PI) / 180); g.drawImage(s, -s.width / 2, -s.height / 2); return c; });
   const flip = (hz: boolean) => geo((s0) => { const s = bake(s0), c = canvas(s.width, s.height), g = ctx(c); g.translate(hz ? c.width : 0, hz ? 0 : c.height); g.scale(hz ? -1 : 1, hz ? 1 : -1); g.drawImage(s, 0, 0); return c; });
   const applyTilt = () => { if (tilt) geo(bake); };
@@ -173,8 +180,8 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
     <div className="grid gap-4">
       <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void open(e.dataTransfer.files[0]); }} className="dropzone grid cursor-pointer place-items-center gap-3 rounded-[24px] border-2 border-dashed border-line bg-surface p-10 text-center">
         <FileUp size={28} className="text-muted" />
-        <span className="btn btn-primary">Choose a photo</span>
-        <span className="text-[14px] text-muted">JPG, PNG, WebP, HEIC, AVIF, TIFF… or drop one here. It never leaves your device.</span>
+        <span className="btn btn-primary">{t("Choose a photo")}</span>
+        <span className="text-[14px] text-muted">{t("JPG, PNG, WebP, HEIC, AVIF, TIFF… or drop one here. It never leaves your device.")}</span>
         <input type="file" accept="image/*,.heic,.heif,.tif,.tiff" className="sr-only" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ""; }} />
       </label>
       {err && <Result out={{ error: err }} tool={tool} />}
@@ -185,71 +192,71 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap gap-2" role="tablist">{tab("adjust", null, "Adjust")}{tab("crop", <Crop size={15} />, "Crop")}{tab("draw", <Pencil size={15} />, "Draw")}{tab("text", <Type size={15} />, "Text")}</div>
+        <div className="flex flex-wrap gap-2" role="tablist">{tab("adjust", null, t("Adjust"))}{tab("crop", <Crop size={15} />, t("Crop"))}{tab("draw", <Pencil size={15} />, t("Draw"))}{tab("text", <Type size={15} />, t("Text"))}</div>
         <span className="mx-1 h-6 w-px bg-line" />
-        <button type="button" className="icon-btn h-9 w-9" aria-label="Rotate left" onClick={() => rot(-90)}><RotateCcw size={16} /></button>
-        <button type="button" className="icon-btn h-9 w-9" aria-label="Rotate right" onClick={() => rot(90)}><RotateCw size={16} /></button>
-        <button type="button" className="icon-btn h-9 w-9" aria-label="Flip horizontally" onClick={() => flip(true)}><FlipHorizontal2 size={16} /></button>
-        <button type="button" className="icon-btn h-9 w-9" aria-label="Flip vertically" onClick={() => flip(false)}><FlipVertical2 size={16} /></button>
-        <button type="button" className="icon-btn h-9 w-9" aria-label="Undo" disabled={!hist.length} onClick={undo}><Undo2 size={16} /></button>
+        <button type="button" className="icon-btn h-9 w-9" aria-label={t("Rotate left")} onClick={() => rot(-90)}><RotateCcw size={16} /></button>
+        <button type="button" className="icon-btn h-9 w-9" aria-label={t("Rotate right")} onClick={() => rot(90)}><RotateCw size={16} /></button>
+        <button type="button" className="icon-btn h-9 w-9" aria-label={t("Flip horizontally")} onClick={() => flip(true)}><FlipHorizontal2 size={16} /></button>
+        <button type="button" className="icon-btn h-9 w-9" aria-label={t("Flip vertically")} onClick={() => flip(false)}><FlipVertical2 size={16} /></button>
+        <button type="button" className="icon-btn h-9 w-9" aria-label={t("Undo")} disabled={!hist.length} onClick={undo}><Undo2 size={16} /></button>
         <span className="ms-auto text-[13px] text-muted tabular">{base.width} × {base.height}</span>
       </div>
       <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
         <div className="card grid place-items-center overflow-hidden bg-[repeating-conic-gradient(#0000000d_0_25%,transparent_0_50%)] bg-[length:20px_20px] p-2">
-          <canvas ref={view} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className={`max-h-[70vh] max-w-full touch-none ${mode === "adjust" ? "" : mode === "text" ? "cursor-text" : "cursor-crosshair"}`} aria-label="Photo preview" />
+          <canvas ref={view} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className={`max-h-[70vh] max-w-full touch-none ${mode === "adjust" ? "" : mode === "text" ? "cursor-text" : "cursor-crosshair"}`} aria-label={t("Photo preview")} />
         </div>
         <div className="card grid content-start gap-3 p-4">
           {mode === "adjust" && (
             <>
-              <label className="grid gap-1 text-[13px] font-medium text-muted">Filter<select className="field" value={adj.filter} onChange={(e) => setAdj({ ...adj, filter: e.target.value })}><option value="none">None</option>{Object.keys(FILTERS).map((f) => <option key={f} value={f}>{f[0].toUpperCase() + f.slice(1).replace("-", " ")}</option>)}</select></label>
-              {adj.filter !== "none" && <Slider label="Filter strength" value={adj.amt} min={0} max={100} set={(v) => setAdj({ ...adj, amt: v })} />}
-              {SLIDERS.map(([k, label, min, max, typedMax]) => <Slider key={k} label={label} value={adj[k] as number} min={min} max={max} typedMax={typedMax} set={(v) => setAdj({ ...adj, [k]: v })} />)}
-              <button type="button" className="btn" onClick={() => setAdj(ZERO)}>Reset adjustments</button>
+              <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Filter")}<select className="field" value={adj.filter} onChange={(e) => setAdj({ ...adj, filter: e.target.value })}><option value="none">{t("None")}</option>{Object.keys(FILTERS).map((f) => <option key={f} value={f}>{FILTER_NAMES[f] ? t(FILTER_NAMES[f]) : f[0].toUpperCase() + f.slice(1).replace("-", " ")}</option>)}</select></label>
+              {adj.filter !== "none" && <Slider label={t("Filter strength")} value={adj.amt} min={0} max={100} set={(v) => setAdj({ ...adj, amt: v })} />}
+              {SLIDERS.map(([k, label, min, max, typedMax]) => <Slider key={k} label={t(label)} value={adj[k] as number} min={min} max={max} typedMax={typedMax} set={(v) => setAdj({ ...adj, [k]: v })} />)}
+              <button type="button" className="btn" onClick={() => setAdj(ZERO)}>{t("Reset adjustments")}</button>
             </>
           )}
           {mode === "crop" && (
             <>
-              <div className="text-[13px] font-medium text-muted">Aspect ratio</div>
-              <div className="flex flex-wrap gap-2">{RATIOS.map(([l, r]) => <button key={l} type="button" className={`pill h-8 px-3 ${ratio === r ? "bg-brand text-brand-ink" : ""}`} onClick={() => pickRatio(r)}>{l}</button>)}</div>
-              <label className="flex items-center gap-2 text-[13px] font-medium text-muted">Your own (width:height)
+              <div className="text-[13px] font-medium text-muted">{t("Aspect ratio")}</div>
+              <div className="flex flex-wrap gap-2">{RATIOS.map(([l, r]) => <button key={l} type="button" className={`pill h-8 px-3 ${ratio === r ? "bg-brand text-brand-ink" : ""}`} onClick={() => pickRatio(r)}>{r ? l : t(l)}</button>)}</div>
+              <label className="flex items-center gap-2 text-[13px] font-medium text-muted">{t("Your own (width:height)")}
                 <input className="field h-8 w-28" placeholder="5:7" value={ownRatio} onChange={(e) => { setOwnRatio(e.target.value); const [a, b] = e.target.value.split(/\s*[:x×/]\s*/i).map(Number); if (a > 0 && b > 0 && Number.isFinite(a / b)) pickRatio(a / b); }} />
               </label>
-              <p className="text-[14px] text-muted">Drag on the photo to choose the area.{box && box.w > 1 ? ` ${Math.round(box.w)} × ${Math.round(box.h)} px.` : ""}</p>
-              <button type="button" className="btn btn-primary" disabled={!box || box.w < 2} onClick={applyCrop}><Crop size={16} />Apply crop</button>
+              <p className="text-[14px] text-muted">{t("Drag on the photo to choose the area.")}{box && box.w > 1 ? ` ${Math.round(box.w)} × ${Math.round(box.h)} px.` : ""}</p>
+              <button type="button" className="btn btn-primary" disabled={!box || box.w < 2} onClick={applyCrop}><Crop size={16} />{t("Apply crop")}</button>
               <hr className="border-line" />
-              <Slider label="Straighten (degrees)" value={tilt} min={-45} max={45} set={setTilt} />
-              <p className="text-[14px] text-muted">Turns the photo and enlarges it just enough that no blank corners show.</p>
-              <button type="button" className="btn" disabled={!tilt} onClick={applyTilt}>Apply straighten</button>
+              <Slider label={t("Straighten (degrees)")} value={tilt} min={-45} max={45} set={setTilt} />
+              <p className="text-[14px] text-muted">{t("Turns the photo and enlarges it just enough that no blank corners show.")}</p>
+              <button type="button" className="btn" disabled={!tilt} onClick={applyTilt}>{t("Apply straighten")}</button>
             </>
           )}
           {mode === "text" && (
             <>
-              <label className="grid gap-1 text-[13px] font-medium text-muted">Text<textarea aria-label="Text" className="field min-h-20" value={style.text} onChange={(e) => setStyle({ ...style, text: e.target.value })} /></label>
-              <label className="grid gap-1 text-[13px] font-medium text-muted">Font<select className="field" value={style.font} onChange={(e) => setStyle({ ...style, font: e.target.value })}>{FONTS.map(([v, l]) => <option key={l} value={v}>{l}</option>)}</select></label>
-              <Slider label="Size" value={style.size} min={8} max={300} typedMax={2000} set={(v) => setStyle({ ...style, size: v })} />
-              <label className="grid gap-1 text-[13px] font-medium text-muted">Colour<input type="color" value={style.color} onChange={(e) => setStyle({ ...style, color: e.target.value })} className="h-10 w-full cursor-pointer rounded-[12px] border border-line" /></label>
-              <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" className="accent-[var(--accent)]" checked={style.bold} onChange={(e) => setStyle({ ...style, bold: e.target.checked })} />Bold</label>
-              <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" className="accent-[var(--accent)]" checked={style.outline} onChange={(e) => setStyle({ ...style, outline: e.target.checked })} />Outline, so it reads on any photo</label>
-              <p className="text-[14px] text-muted">Click the photo where the text should go. Undo removes the last one.</p>
-              <button type="button" className="btn" disabled={!texts.length} onClick={() => { snapshot(); setTexts([]); }}>Remove all text</button>
+              <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Text")}<textarea aria-label={t("Text")} className="field min-h-20" value={style.text} onChange={(e) => setStyle({ ...style, text: e.target.value })} /></label>
+              <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Font")}<select className="field" value={style.font} onChange={(e) => setStyle({ ...style, font: e.target.value })}>{FONTS.map(([v, l]) => <option key={l} value={v}>{t(l)}</option>)}</select></label>
+              <Slider label={t("Size")} value={style.size} min={8} max={300} typedMax={2000} set={(v) => setStyle({ ...style, size: v })} />
+              <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Colour")}<input type="color" value={style.color} onChange={(e) => setStyle({ ...style, color: e.target.value })} className="h-10 w-full cursor-pointer rounded-[12px] border border-line" /></label>
+              <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" className="accent-[var(--accent)]" checked={style.bold} onChange={(e) => setStyle({ ...style, bold: e.target.checked })} />{t("Bold")}</label>
+              <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" className="accent-[var(--accent)]" checked={style.outline} onChange={(e) => setStyle({ ...style, outline: e.target.checked })} />{t("Outline, so it reads on any photo")}</label>
+              <p className="text-[14px] text-muted">{t("Click the photo where the text should go. Undo removes the last one.")}</p>
+              <button type="button" className="btn" disabled={!texts.length} onClick={() => { snapshot(); setTexts([]); }}>{t("Remove all text")}</button>
             </>
           )}
           {mode === "draw" && (
             <>
-              <label className="grid gap-1 text-[13px] font-medium text-muted">Colour<input type="color" value={pen.color} onChange={(e) => setPen({ ...pen, color: e.target.value })} className="h-10 w-full cursor-pointer rounded-[12px] border border-line" /></label>
-              <Slider label="Brush size" value={pen.size} min={1} max={120} typedMax={500} set={(v) => setPen({ ...pen, size: v })} />
-              <p className="text-[14px] text-muted">Draw on the photo. Undo removes the last stroke.</p>
-              <button type="button" className="btn" disabled={!strokes.length} onClick={() => { snapshot(); setStrokes([]); }}>Clear drawing</button>
+              <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Colour")}<input type="color" value={pen.color} onChange={(e) => setPen({ ...pen, color: e.target.value })} className="h-10 w-full cursor-pointer rounded-[12px] border border-line" /></label>
+              <Slider label={t("Brush size")} value={pen.size} min={1} max={120} typedMax={500} set={(v) => setPen({ ...pen, size: v })} />
+              <p className="text-[14px] text-muted">{t("Draw on the photo. Undo removes the last stroke.")}</p>
+              <button type="button" className="btn" disabled={!strokes.length} onClick={() => { snapshot(); setStrokes([]); }}>{t("Clear drawing")}</button>
             </>
           )}
         </div>
       </div>
       <div className="card flex flex-wrap items-end gap-3 p-4">
-        <label className="grid gap-1 text-[13px] font-medium text-muted">Save as<select className="field w-36" value={fmt} onChange={(e) => setFmt(e.target.value as Fmt)}><option value="same">Same as original</option><option value="jpeg">JPG</option><option value="png">PNG</option><option value="webp">WebP</option><option value="avif">AVIF</option></select></label>
-        {fmt !== "png" && <div className="w-48"><Slider label="Quality" value={q} min={10} max={100} set={setQ} /></div>}
-        <label className="grid gap-1 text-[13px] font-medium text-muted">Size<select className="field w-40" value={maxSide} onChange={(e) => setMaxSide(+e.target.value)}><option value={0}>Full size</option>{[4096, 2048, 1920, 1280, 1080, 800].map((n) => <option key={n} value={n}>Longest side {n} px</option>)}</select></label>
-        <button type="button" className="btn btn-primary" onClick={save} disabled={busy}><Download size={16} />{busy ? "Saving…" : "Save photo"}</button>
-        <label className="btn cursor-pointer">Open another<input type="file" accept="image/*,.heic,.heif,.tif,.tiff" className="sr-only" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Save as")}<select className="field w-36" value={fmt} onChange={(e) => setFmt(e.target.value as Fmt)}><option value="same">{t("Same as original")}</option><option value="jpeg">JPG</option><option value="png">PNG</option><option value="webp">WebP</option><option value="avif">AVIF</option></select></label>
+        {fmt !== "png" && <div className="w-48"><Slider label={t("Quality")} value={q} min={10} max={100} set={setQ} /></div>}
+        <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Size")}<select className="field w-40" value={maxSide} onChange={(e) => setMaxSide(+e.target.value)}><option value={0}>{t("Full size")}</option>{[4096, 2048, 1920, 1280, 1080, 800].map((n) => <option key={n} value={n}>{t("Longest side {n} px", { n })}</option>)}</select></label>
+        <button type="button" className="btn btn-primary" onClick={save} disabled={busy}><Download size={16} />{busy ? t("Saving…") : t("Save photo")}</button>
+        <label className="btn cursor-pointer">{t("Open another")}<input type="file" accept="image/*,.heic,.heif,.tif,.tiff" className="sr-only" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ""; }} /></label>
       </div>
       <section aria-live="polite" aria-busy={busy} className="min-w-0">
         {err && <Result out={{ error: err }} tool={tool} />}
@@ -261,6 +268,7 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
 
 // A slider with the value typed beside it, from min to typedMax (max when not given).
 function Slider({ label, value, min, max, typedMax = max, set }: { label: string; value: number; min: number; max: number; typedMax?: number; set: (v: number) => void }) {
+  const t = useKitT();
   const [draft, setDraft] = useState<string | null>(null);
   const ok = (n: number) => Number.isFinite(n) && n >= min && n <= typedMax;
   return (
@@ -268,10 +276,10 @@ function Slider({ label, value, min, max, typedMax = max, set }: { label: string
       <span className="flex items-center justify-between gap-2">
         <span>{label}</span>
         <span className="flex items-center gap-1">
-          <input type="number" aria-label={`${label} value`} className="field h-7 w-[4.5rem] px-2 py-0 text-end tabular" min={min} max={typedMax} value={draft ?? String(value)}
-            onChange={(e) => { const t = e.target.value; setDraft(t); if (t.trim() !== "" && ok(+t)) set(Math.round(+t)); }}
+          <input type="number" aria-label={t("{x} value", { x: label })} className="field h-7 w-[4.5rem] px-2 py-0 text-end tabular" min={min} max={typedMax} value={draft ?? String(value)}
+            onChange={(e) => { const v = e.target.value; setDraft(v); if (v.trim() !== "" && ok(+v)) set(Math.round(+v)); }}
             onBlur={() => { if (draft !== null) { const n = Math.round(+draft); set(draft.trim() !== "" && Number.isFinite(n) ? Math.min(typedMax, Math.max(min, n)) : value); setDraft(null); } }} />
-          <button type="button" className="icon-btn h-7 w-7" onClick={() => set(min < 0 ? 0 : min)} aria-label={`Reset ${label}`} title="Reset"><RotateCcw size={13} /></button>
+          <button type="button" className="icon-btn h-7 w-7" onClick={() => set(min < 0 ? 0 : min)} aria-label={t("Reset {x}", { x: label })} title={t("Reset")}><RotateCcw size={13} /></button>
         </span>
       </span>
       <input type="range" aria-label={label} min={min} max={max} value={Math.min(max, value)} onChange={(e) => set(+e.target.value)} />

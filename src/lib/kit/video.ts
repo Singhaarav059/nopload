@@ -5,6 +5,7 @@
 // back to the old way in a browser without WebCodecs.
 
 import { type KitTool, type Opt, type Out, type OutFile, type Vals, type Failure, why, sel, tog, nm, rg, tx, ta, own, bytes } from "./types";
+import { km } from "./msg";
 import { VIDEO_FORMATS, type VideoFormatId } from "../formats";
 import { bitrateFor, convert, convertToSize, encodableCodec, inspect, CODECS_FOR, lib, probeVideo, VCODECS, videoWritable, formatOf, type VCodec, type VOpts, type QualityLevel } from "./lib/vconv";
 import { decodeAudio, fmtTime, parseTime, recorderMime, reencode } from "./lib/audio";
@@ -63,10 +64,12 @@ const noWebCodecs = () => typeof VideoEncoder === "undefined";
 const RECORD_BPS: Record<string, number> = { "very-high": 8_000_000, high: 5_000_000, medium: 2_500_000, low: 1_200_000, "very-low": 600_000 };
 export function recordable(f: string): true | string {
   const label = VIDEO_FORMATS[f as VideoFormatId]?.label ?? f.toUpperCase();
-  if (f !== "mp4" && f !== "webm") return `This browser can't encode video (no WebCodecs), so it can only record MP4 or WebM, in real time. Chrome, Edge, Safari 17+ and Firefox 130+ write ${label} too.`;
+  if (f !== "mp4" && f !== "webm") return km("This browser can't encode video (no WebCodecs), so it can only record MP4 or WebM, in real time. Chrome, Edge, Safari 17+ and Firefox 130+ write {format} too.", { format: label });
   if (recorderMime(f, true)) return true;
   const other = f === "mp4" ? "webm" : "mp4";
-  return `This browser has no WebCodecs, and its recorder can't make ${label}${recorderMime(other, true) ? `; it can make ${VIDEO_FORMATS[other].label}` : ""}.`;
+  return recorderMime(other, true)
+    ? km("This browser has no WebCodecs, and its recorder can't make {format}; it can make {other}.", { format: label, other: VIDEO_FORMATS[other].label })
+    : km("This browser has no WebCodecs, and its recorder can't make {format}.", { format: label });
 }
 // Whether the converter can write `f` here (a video format, GIF or sound only), and if not, why.
 export const convertWritable = async (f: string): Promise<true | string> =>
@@ -75,16 +78,18 @@ export const convertWritable = async (f: string): Promise<true | string> =>
 // What the converter will make of these settings, in words, before it runs: the format,
 // the codec the picture gets, the size and the sound (or why it can't).
 export async function videoPlan(o: Vals, to: string): Promise<string> {
-  if (to === "gif") return `Comes out as an animated GIF (.gif): ${o.glen} s from ${o.gfrom}, ${o.gw} px wide, ${o.gfps} fps, no sound.`;
+  if (to === "gif") return km("Comes out as an animated GIF (.gif): {len} s from {from}, {w} px wide, {fps} fps, no sound.", { len: String(o.glen), from: String(o.gfrom), w: String(o.gw), fps: String(o.gfps) });
   const ok = await convertWritable(to);
   if (ok !== true) return ok;
-  const f = to as VideoFormatId, L = VIDEO_FORMATS[f].label, size = +o.vh > 0 ? `${o.vh}p` : "original size", sound = o.vaud === "drop" ? "no sound" : "sound kept (if any)";
-  if (noWebCodecs()) return `Comes out as ${L} (.${extFor(f)}), ${size}, ${sound}, recorded in real time: this browser has no WebCodecs, so it takes as long as the video plays, and the codec, frame rate, sound bitrate and Speed settings don't apply.`;
+  const f = to as VideoFormatId, L = VIDEO_FORMATS[f].label, size = +o.vh > 0 ? `${o.vh}p` : km("original size"), sound = o.vaud === "drop" ? km("no sound") : km("sound kept (if any)");
+  if (noWebCodecs()) return km("Comes out as {format} (.{ext}), {size}, {sound}, recorded in real time: this browser has no WebCodecs, so it takes as long as the video plays, and the codec, frame rate, sound bitrate and Speed settings don't apply.", { format: L, ext: extFor(f), size, sound });
   const want = String(o.vcodec ?? "auto") as VCodec | "auto", codec = await encodableCodec(f, want);
   if (!codec) return String(await videoWritable(f, want));
   const exact = o.vmode === "exact" || +o.vmb > 0 || +o.vh > 0 || +o.vfps > 0;
-  const video = exact ? `video encoded as ${VCODECS[codec].label}` : `video copied as it is where it already fits ${L}, otherwise encoded as ${VCODECS[codec].label}`;
-  return `Comes out as ${L} (.${extFor(f)}): ${video}, ${size}, ${sound}${+o.vmb > 0 ? `, about ${o.vmb} MB` : ""}.`;
+  const video = exact ? km("video encoded as {codec}", { codec: VCODECS[codec].label }) : km("video copied as it is where it already fits {format}, otherwise encoded as {codec}", { format: L, codec: VCODECS[codec].label });
+  return +o.vmb > 0
+    ? km("Comes out as {format} (.{ext}): {video}, {size}, {sound}, about {mb} MB.", { format: L, ext: extFor(f), video, size, sound, mb: String(o.vmb) })
+    : km("Comes out as {format} (.{ext}): {video}, {size}, {sound}.", { format: L, ext: extFor(f), video, size, sound });
 }
 
 // Per-file batch runner: one bad file doesn't stop the rest; Stop keeps what's done.

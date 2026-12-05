@@ -269,8 +269,9 @@ export function localizeFamily<F extends Pick<Family, "id" | "name" | "blurb">>(
   return { ...f, name: kt(s, kitId.family(f.id, "name"), f.name), blurb: kt(s, kitId.family(f.id, "blurb"), f.blurb) };
 }
 
-// Just the strings one tool's page needs on the client: its own phrases and the workspace's wording.
-export function toolStrings(t: KitTool, meta: KitStrings, opts: KitStrings): KitStrings {
+// Just the strings one tool's page needs on the client: its own phrases, the workspace's wording,
+// and `extra` English phrases from the opts strings (its screen's words and run-time wording, pagePhrases in ./phrases).
+export function toolStrings(t: KitTool, meta: KitStrings, opts: KitStrings, extra: string[] = []): KitStrings {
   const out: KitStrings = {};
   const take = (s: KitStrings, id: string, en: string) => {
     if (s[`#${id}`]) out[`#${id}`] = s[`#${id}`];
@@ -278,6 +279,7 @@ export function toolStrings(t: KitTool, meta: KitStrings, opts: KitStrings): Kit
   };
   for (const [id, en] of kitEntries(t, "meta")) take(meta, id, en);
   for (const [id, en] of kitEntries(t, "opts")) take(opts, id, en);
+  for (const en of extra) if (opts[en]) out[en] = opts[en];
   return { ...out, ...uiStrings(meta, "ws.") };
 }
 // The "@" wording whose keys start with these prefixes (for a client component).
