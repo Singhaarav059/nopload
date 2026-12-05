@@ -2,11 +2,27 @@
 
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useI18n } from "../I18n";
-import { defaultRanges, rangesPreview } from "@/lib/pdf/split-plan";
+import { defaultRanges, rangesPreview, readSignatures, smartSplit, type SmartPlan } from "@/lib/pdf/split-plan";
 import { pageCount } from "@/lib/pdf/thumbs";
 import { defaultOptions, type Tool } from "@/lib/tools";
 
 type Values = Record<string, unknown>;
+
+// "Where the document changes": the parts the text points to, or null when
+// nothing in it does; undefined while the pages are being read (or when the
+// mode is another one). Read once per file.
+export function useSmartPlan(file: File | undefined, on: boolean, keepSeparators = false): SmartPlan | null | undefined {
+  const [read, setRead] = useState<{ file: File; plan: SmartPlan | null } | null>(null);
+  useEffect(() => {
+    if (!on || !file) return;
+    let live = true;
+    readSignatures(file).then((sigs) => live && setRead({ file, plan: smartSplit(sigs, { keepSeparators }) })).catch(() => live && setRead({ file, plan: null }));
+    return () => {
+      live = false;
+    };
+  }, [on, file, keepSeparators]);
+  return on && file && read?.file === file ? read.plan : undefined;
+}
 
 // Split PDF: once the file's page count is known, ranges the user hasn't
 // typed are fitted to it ("1-2, 3" for three pages), and a line under the
@@ -16,6 +32,7 @@ export function useSplitHints(tool: Tool, file: File | undefined, values: Values
   const { t } = useI18n();
   const split = tool.id === "split";
   const [pages, setPages] = useState<{ file: File; n: number } | null>(null);
+  const smart = useSmartPlan(file, split && values.splitMode === "smart", values.dropBlank === false);
   // The ranges filled in for the user: the tool's default, then ones fitted to a file.
   const fitted = useRef(split ? String(defaultOptions(tool).ranges ?? "") : "");
 
@@ -35,6 +52,11 @@ export function useSplitHints(tool: Tool, file: File | undefined, values: Values
     };
   }, [split, file, setValues]);
 
+  if (split && values.splitMode === "smart" && file) {
+    const text = smart === undefined ? t("split.smart.reading")
+      : smart ? t("split.smart.found", { n: smart.groups.length, why: t(`split.smart.why.${smart.signal}`) }) : t("split.smart.none");
+    return { splitMode: text };
+  }
   if (!split || !pages || pages.file !== file) return undefined;
   const list = rangesPreview(values, pages.n);
   if (!list) return undefined;

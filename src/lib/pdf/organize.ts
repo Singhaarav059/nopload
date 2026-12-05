@@ -1,12 +1,14 @@
 import {
-  PDFDocument, PDFPage, PDFPageLeaf, PDFDict, PDFStream, PDFRawStream, PDFRef, PDFNull, degrees, PDFName, PDFArray, PDFHexString, PDFNumber, PDFString,
+  PDFDocument, PDFPage, PDFPageLeaf, rgb, PDFDict, PDFStream, PDFRawStream, PDFRef, PDFNull, degrees, PDFName, PDFArray, PDFHexString, PDFNumber, PDFString,
   decodePDFRawStream, type PDFContext, type PDFObject,
 } from "pdf-lib";
 import { baseName, bytesOf, parseRanges, pdfBlob, type Output, type Progress } from "./common";
 import { PdfError } from "./errors";
 import { openForEdit, shownRotation } from "./open";
 import { prepareQpdf, runQpdf } from "./qpdf";
-import { rangeLabel } from "./split-plan";
+import { rangeLabel, readSignatures, smartSplit } from "./split-plan";
+import type { Family } from "./fonts";
+import type { FaceSample } from "./stamplayout";
 
 // Opens a file as readers do (see open.ts). Throws a PdfError: encrypted
 // only when it needs an open password, damaged, not_pdf or no_pages.
@@ -357,7 +359,8 @@ function streamNames(s: PDFStream): Set<string> | undefined {
 // ranges: one page list per file, in order ("1-3, 5"; empty or missing = every page);
 // separator: a blank page between files, the size of the page before it.
 // `turns`: degrees each file is turned clockwise (on top of how its pages already show).
-export async function merge(files: File[], opts: { bookmarks?: boolean; duplex?: boolean; ranges?: string[]; separator?: boolean; turns?: number[] }, progress?: Progress): Promise<Output[]> {
+// `contents`: a linked contents page first, from the file names or the files' bookmarks too.
+export async function merge(files: File[], opts: { bookmarks?: boolean; duplex?: boolean; ranges?: string[]; separator?: boolean; turns?: number[]; contents?: "names" | "bookmarks"; contentsTitle?: string }, progress?: Progress): Promise<Output[]> {
   const out = await PDFDocument.create();
   const sources: Source[] = [];
   let decrypted = false;
@@ -385,8 +388,100 @@ export async function merge(files: File[], opts: { bookmarks?: boolean; duplex?:
     sources.push({ doc: src, take, title: baseName(files[i].name), first: start, pageAt: (p) => at.get(p) });
     progress?.(i + 1, files.length);
   }
+  if (opts.contents) await addContents(out, sources, files[0], opts.contents, opts.contentsTitle || "Contents");
   carryOver(out, sources, !!opts.bookmarks);
   return noted([{ name: `${baseName(files[0].name)}-merged.pdf`, blob: await save(out) }], decrypted);
+}
+
+// ── A contents page for Merge: one line per file (or per bookmark of each
+// file) with its page number, each a link. Set in the first file's own body
+// face where it has text (its nearest bundled family), black on white.
+export type ContentsEntry = { title: string; page: number; depth: number };
+
+// Lines on each page of the contents: the first has a title above them.
+export function contentsRows(count: number, height: number, size: number): { pages: number; perPage: number; first: number } {
+  const margin = 56, row = size * 1.9;
+  const perPage = Math.max(1, Math.floor((height - margin * 2) / row));
+  const first = Math.max(1, perPage - 3);
+  return { pages: count <= first ? 1 : 1 + Math.ceil((count - first) / perPage), perPage, first };
+}
+
+// The body face of a file's first pages (fonts weighted by the characters set in them), or null with no text.
+async function bodyFaceOf(file: File) {
+  try {
+    const [{ docFor }, { pageText }, { bodyFace }] = await Promise.all([import("./thumbs"), import("./text"), import("./stamplayout")]);
+    const doc = await docFor(file);
+    const samples: FaceSample[] = [];
+    for (let i = 1; i <= Math.min(3, doc.numPages); i++) {
+      const page = await doc.getPage(i);
+      for (const r of (await pageText(page)).items) if (r.font) samples.push({ font: r.font, size: r.size, chars: r.text.length });
+      page.cleanup();
+    }
+    return bodyFace(samples);
+  } catch {
+    return null;
+  }
+}
+
+async function addContents(out: PDFDocument, sources: Source[], first: File, from: "names" | "bookmarks", title: string) {
+  const { layoutText } = await import("./fonts");
+  const face = await bodyFaceOf(first);
+  const size = face?.size ? Math.min(14, Math.max(9, face.size)) : 11;
+  const family = (face?.family === "helvetica" ? "arimo" : face?.family ?? "arimo") as Family;
+  // Entries first, in the pages they have now: the contents pages go in front after this.
+  const entries: ContentsEntry[] = [];
+  for (const s of sources) {
+    entries.push({ title: s.title, page: s.first, depth: 0 });
+    if (from === "bookmarks") for (const b of outlineOf(s)) if (b.page !== undefined && b.title.trim()) entries.push({ title: b.title.trim(), page: b.page, depth: 1 });
+  }
+  const { width: W, height: H } = out.getPage(0).getSize();
+  const rows = contentsRows(entries.length, H, size);
+  const c = rows.pages;
+  for (let k = 0; k < c; k++) out.insertPage(k, [W, H]);
+  // What the sources carry now sits c pages later.
+  for (const s of sources) {
+    const at = s.pageAt;
+    s.first += c;
+    s.pageAt = (p) => { const v = at(p); return v === undefined ? v : v + c; };
+  }
+  const margin = 56, row = size * 1.9, ink = rgb(0.1, 0.1, 0.1), grey = rgb(0.45, 0.45, 0.45);
+  const draw = async (page: PDFPage, text: string, x: number, y: number, sz: number, bold: boolean, maxWidth: number, color = ink) => {
+    let t = text;
+    let laid = await layoutText(out, t, sz, bold, family);
+    while (laid && laid.width > maxWidth && t.length > 1) {
+      t = `${t.slice(0, Math.max(1, t.length - Math.ceil((laid.width - maxWidth) / (sz * 0.5)) - 1)).trimEnd()}…`;
+      laid = await layoutText(out, t, sz, bold, family);
+    }
+    if (!laid) return 0;
+    for (const r of laid.runs) page.drawText(r.text, { x: x + r.x, y, size: sz, font: r.font, color });
+    return laid.width;
+  };
+  let at = 0;
+  for (let k = 0; k < c; k++) {
+    const page = out.getPage(k);
+    let y = H - margin;
+    if (k === 0) {
+      await draw(page, title, margin, y - size * 1.4, size * 1.6, true, W - margin * 2);
+      y -= size * 1.6 * 2.2;
+    }
+    const room = k === 0 ? rows.first : rows.perPage;
+    for (const e of entries.slice(at, at + room)) {
+      y -= row;
+      const x = margin + e.depth * 18;
+      const num = String(e.page + c + 1);
+      const numLaid = await layoutText(out, num, size, false, family);
+      const numW = numLaid?.width ?? 0;
+      const w = await draw(page, e.title, x, y, size, e.depth === 0, W - margin - x - numW - 24);
+      if (numLaid) for (const r of numLaid.runs) page.drawText(r.text, { x: W - margin - numW + r.x, y, size, font: r.font, color: ink });
+      // Dots between the title and its number.
+      const dots = Math.floor((W - margin - numW - 10 - (x + w + 8)) / (size * 0.5));
+      if (dots > 2) { const f = await layoutText(out, ".".repeat(dots), size, false, family); if (f) for (const r of f.runs) page.drawText(r.text, { x: x + w + 8 + r.x, y, size, font: r.font, color: grey }); }
+      const target = out.getPage(e.page + c);
+      const annot = out.context.obj({ Type: "Annot", Subtype: "Link", Rect: [x, y - size * 0.4, W - margin, y + size * 1.1], Border: [0, 0, 0], Dest: [target.ref, "Fit"] });
+      page.node.addAnnot(out.context.register(annot));
+    }
+    at += room;
+  }
 }
 
 // ── What a document carries beyond its pages: form fields, attached files
@@ -739,6 +834,12 @@ export async function split(file: File, opts: SplitOptions, progress?: Progress)
     const bounds = starts[0].page > 0 ? [{ page: 0, title: undefined }, ...starts] : starts;
     groups = bounds.map((b, i) => Array.from({ length: (bounds[i + 1]?.page ?? total) - b.page }, (_, k) => b.page + k));
     if (opts.textNames) names = fileNames(bounds.map((b) => b.title)).map((n) => (n && opts.prefix ? `${stem}-${n}` : n));
+  } else if (opts.splitMode === "smart") {
+    // Where the document changes: page numbers starting again, a new invoice number, separator sheets or a new letterhead.
+    const plan = smartSplit(await readSignatures(file, progress), { keepSeparators: opts.dropBlank === false });
+    if (!plan) throw new PdfError("no_boundary", file.name);
+    groups = plan.groups;
+    names = fileNames(plan.names).map((n) => (n && opts.prefix ? `${stem}-${n}` : n));
   } else if (opts.splitMode === "bookmarks") {
     const starts = bookmarkStarts(src, Math.max(1, Math.floor(opts.bookmarkLevel ?? 1)));
     if (!starts.length) throw new PdfError("no_bookmarks", file.name);

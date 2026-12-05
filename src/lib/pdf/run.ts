@@ -94,7 +94,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
   switch (id) {
     case "merge": {
       const { merge } = await import("./organize");
-      return merge(files, { bookmarks: b(o.bookmarks), duplex: b(o.mergeDuplex), separator: b(o.mergeSeparator), ranges: s(o.mergePages).split(/\r?\n/), turns: s(o.mergeTurns).split(",").map(Number) }, progress);
+      return merge(files, { bookmarks: b(o.bookmarks), duplex: b(o.mergeDuplex), separator: b(o.mergeSeparator), ranges: s(o.mergePages).split(/\r?\n/), turns: s(o.mergeTurns).split(",").map(Number), contents: b(o.mergeContents) ? (s(o.mergeContentsFrom) === "bookmarks" ? "bookmarks" : "names") : undefined, contentsTitle: labels?.say?.("merge.contentsTitle") }, progress);
     }
     case "split": {
       const { split } = await import("./organize");

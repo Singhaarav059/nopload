@@ -7,11 +7,12 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDownUp, ArrowUpDown, Check, Copy, FilePlus2, RectangleHorizontal, RectangleVertical, RotateCcw, RotateCw, Shuffle, Trash2, Undo2 } from "lucide-react";
+import { ArrowDownUp, ArrowUpDown, Check, Copy, FilePlus2, ListOrdered, RectangleHorizontal, RectangleVertical, RotateCcw, RotateCw, Shuffle, Trash2, Undo2 } from "lucide-react";
 import { PdfThumb } from "../PdfThumb";
 import { useI18n } from "../I18n";
 import { parseRanges } from "@/lib/pdf/common";
 import { byOrientation, interleave, rangeKeys, reverse, sortByOriginal } from "@/lib/pageplan";
+import { numberRuns, orderPlan, printedNumbers } from "@/lib/pdf/pageorder";
 import type { ToolId } from "@/lib/tools";
 
 export type PageItem = { key: string; file: number; page: number; rotate: number; blank?: boolean };
@@ -19,9 +20,11 @@ export type PageItem = { key: string; file: number; page: number; rotate: number
 const FILE_TINTS = ["#cf4a24", "#3d6b8f", "#5a8a5c", "#b08a2e", "#7a5c8f", "#3f8a86", "#8f5a4a"];
 
 function PageCard({
-  item, files, index, mode, turn, selected, onToggle, onRotate, onDelete, onDuplicate, onBlank, multiFile,
+  item, files, index, mode, turn, selected, onToggle, onRotate, onDelete, onDuplicate, onBlank, multiFile, printed,
 }: {
   item: PageItem; files: File[]; index: number; mode: ToolId; turn: number; selected: boolean; multiFile: boolean;
+  // The page number this page prints, once "Put in printed order" has read it; `dup`: another page prints it too.
+  printed?: { n: number | null; dup: boolean };
   onToggle: (shift: boolean) => void; onRotate: (d: number) => void; onDelete: () => void; onDuplicate: () => void; onBlank: () => void;
 }) {
   const { t } = useI18n();
@@ -70,7 +73,7 @@ function PageCard({
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 10 : undefined }}
-      className={`group relative flex flex-col items-center rounded-xl p-2 ${sortable ? "cursor-grab touch-none active:cursor-grabbing" : ""} ${swipes ? "touch-pan-y" : ""}`}
+      className={`group relative flex flex-col items-center rounded-xl p-2 ${sortable ? "cursor-grab touch-manipulation active:cursor-grabbing" : ""} ${swipes ? "touch-pan-y" : ""}`}
       {...drag}
       onPointerDown={swipes ? onSwipeDown : undefined}
       onPointerMove={swipes ? onSwipeMove : undefined}
@@ -104,6 +107,9 @@ function PageCard({
       <p className="tabular mt-1.5 flex items-center gap-1.5 text-[12px] text-muted">
         {multiFile && <span className="h-2 w-2 rounded-full" style={{ background: tint }} />}
         {index + 1}
+        {printed?.n != null && (
+          <span title={t("ws.printedChip", { n: printed.n })} className={`rounded-full border px-1.5 text-[11px] leading-[16px] ${printed.dup ? "border-danger text-danger" : "border-line"}`}>{printed.n}</span>
+        )}
       </p>
       {(mode === "rotate" || mode === "organize") && (
         // On a phone the five buttons are wider than a card, so they sit under
@@ -138,6 +144,10 @@ export function PageBoard({
 }) {
   const { t } = useI18n();
   const [range, setRange] = useState("");
+  // "Put in printed order": the numbers read, and what it found, in words.
+  const [printed, setPrinted] = useState<Map<string, { n: number | null; dup: boolean }>>(new Map());
+  const [printedNote, setPrintedNote] = useState<string[]>([]);
+  const [reading, setReading] = useState(false);
   // The page last clicked without Shift: a Shift-click selects from there.
   const anchor = useRef<string | undefined>(undefined);
   const sensors = useSensors(
@@ -184,11 +194,51 @@ export function PageBoard({
     const sizes = await Promise.all(files.map((f) => pageSizes(f).catch(() => [])));
     turnBy(90, new Set(byOrientation(pages, sizes, want)));
   };
+  const putInOrder = async () => {
+    if (reading) return;
+    setReading(true);
+    setPrintedNote([]);
+    const snapshot = pages;
+    try {
+      const { readPrinted } = await import("@/lib/pdf/printed");
+      const real = snapshot.map((p, i) => (p.blank ? -1 : i)).filter((i) => i >= 0);
+      const read = await readPrinted(files, real.map((i) => ({ file: snapshot[i].file, page: snapshot[i].page })), (n, total) => setPrintedNote([t("ws.printedReading", { n, total })]));
+      const readings = snapshot.map(() => ({ lines: [] as { text: string; top: number; bottom: number }[], turn: 0 }));
+      real.forEach((i, k) => { readings[i] = { lines: read[k].lines, turn: read[k].turn ?? 0 }; });
+      const { numbers } = printedNumbers(readings);
+      if (numbers.every((v) => v === null)) {
+        setPrintedNote([t("ws.printedNone")]);
+        return;
+      }
+      const plan = orderPlan(numbers);
+      const turns = new Map(snapshot.map((p, i) => [p.key, readings[i].turn] as const).filter(([, d]) => d));
+      const order = plan.order.map((i) => snapshot[i].key);
+      const dupes = new Set(plan.duplicates.flatMap((d) => d.pages));
+      setPages((cur) => {
+        const byKey = new Map(cur.map((p) => [p.key, p]));
+        const placed = new Set(order);
+        return [...order.filter((k) => byKey.has(k)).map((k) => byKey.get(k)!), ...cur.filter((p) => !placed.has(p.key))]
+          .map((p) => (turns.has(p.key) ? { ...p, rotate: (p.rotate + turns.get(p.key)!) % 360 } : p));
+      });
+      setPrinted(new Map(snapshot.map((p, i) => [p.key, { n: numbers[i], dup: dupes.has(i) }] as const)));
+      setPrintedNote([
+        plan.changed ? t("ws.printedDone") : t("ws.printedInOrder"),
+        ...(plan.missing.length ? [t("ws.printedMissing", { list: numberRuns(plan.missing) })] : []),
+        ...(plan.duplicates.length ? [t("ws.printedDupes", { list: numberRuns(plan.duplicates.map((d) => d.n)) })] : []),
+        ...(turns.size ? [t("ws.printedTurned", { n: turns.size })] : []),
+        ...(plan.unread.length ? [t("ws.printedUnread", { n: plan.unread.length })] : []),
+      ]);
+    } catch {
+      setPrintedNote([t("ws.printedNone")]);
+    } finally {
+      setReading(false);
+    }
+  };
   const hint = mode === "remove" ? `${t("ws.pickPagesRemove")} ${t("ws.swipeRemove")}` : mode === "rotate" ? `${t("ws.pickPagesRotate")} ${t("ws.swipeRotate")}` : mode === "organize" ? t("ws.dragToReorder") : t("ws.pickPages");
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-3 flex items-center gap-2 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:[&>*]:shrink-0 max-sm:[&_.btn]:min-h-11 max-sm:[&_.btn]:whitespace-nowrap sm:flex-wrap">
         {toolbar}
         {selectable && (
           <>
@@ -246,18 +296,22 @@ export function PageBoard({
             <button className="btn btn-quiet btn-sm" onClick={() => setPages(sortByOriginal)}>
               <ArrowUpDown size={16} /> {t("ws.sortPages")}
             </button>
+            <button className="btn btn-quiet btn-sm" data-printed-order disabled={reading} aria-busy={reading} onClick={() => void putInOrder()}>
+              <ListOrdered size={16} /> {t("ws.printedOrder")}
+            </button>
           </>
         )}
         {(mode === "rotate" || mode === "organize") && original && (
-          <button className="btn btn-quiet btn-sm" onClick={() => setPages(original)}>
+          <button className="btn btn-quiet btn-sm" onClick={() => { setPages(original); setPrinted(new Map()); setPrintedNote([]); }}>
             <Undo2 size={16} /> {t("ws.resetPages")}
           </button>
         )}
       </div>
-      <p className="mb-3 text-[14px] text-muted">{hint}{selectable && ` ${t("ws.shiftRange")}`}</p>
+      <p className="mb-2 text-[14px] text-muted">{hint}{selectable && ` ${t("ws.shiftRange")}`}</p>
+      {printedNote.length > 0 && <p role="status" data-printed-note className="mb-2 text-[13px]">{printedNote.join(" ")}</p>}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={ids} strategy={rectSortingStrategy}>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(152px,1fr))] gap-1">
+          <ul data-page-board className="grid max-h-[calc(100svh-300px)] min-h-[240px] grid-cols-[repeat(auto-fill,minmax(152px,1fr))] content-start gap-1 overflow-y-auto overscroll-contain pe-1 min-[860px]:max-h-[calc(100svh-210px)] max-sm:grid-cols-[repeat(auto-fill,minmax(136px,1fr))]">
             {pages.map((p, i) => (
               <PageCard
                 key={p.key}
@@ -267,6 +321,7 @@ export function PageBoard({
                 mode={mode}
                 turn={turn}
                 multiFile={files.length > 1}
+                printed={printed.get(p.key)}
                 selected={selected.has(p.key)}
                 onToggle={(shift) => toggle(p.key, shift)}
                 onRotate={(d) => update(p.key, (x) => ({ ...x, rotate: (x.rotate + d + 360) % 360 }))}

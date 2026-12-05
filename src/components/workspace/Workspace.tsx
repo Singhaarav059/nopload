@@ -17,7 +17,7 @@ import { LoadingOrb } from "../LoadingOrb";
 import { ToolFacts } from "./ToolFacts";
 import { PdfConvertBar, PDF_CONVERTERS } from "./PdfConvertBar";
 import { useSplitHints } from "./splitHints";
-import { SplitPreview } from "./SplitPreview";
+import { MergeRepeats, SplitPreview } from "./SplitPreview";
 import type { PageItem } from "./PageBoard";
 import { AiNotice } from "./AiNotice";
 import { ErrorBox, useProblem, type Problem } from "./ErrorBox";
@@ -848,6 +848,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
           {board}
           {STAMPS.includes(tool.id) && files[0] && <StampPreview key={items[0].id} tool={tool.id as Stamp} file={files[0]} options={options} />}
           {tool.id === "split" && files.length === 1 && <SplitPreview key={items[0].id} file={files[0]} options={options} />}
+          {tool.id === "merge" && files.length > 1 && <MergeRepeats files={files} options={options} setOptions={setOptions} />}
         </div>
         <aside className="card h-max p-5 min-[860px]:sticky min-[860px]:top-[88px] min-[860px]:max-h-[calc(100svh-104px)] min-[860px]:overflow-y-auto">
           <p className="mb-5 text-[14px] font-medium">{t("ws.options")}</p>
