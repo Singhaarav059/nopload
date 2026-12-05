@@ -126,7 +126,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   const savedLine = (fromSaved || changedOpts) && (
     <p data-saved-settings className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
       {fromSaved && <span>{t("ws.savedSettings")}</span>}
-      {changedOpts && <button type="button" className="inline-flex items-center gap-1 font-medium text-ink-2 underline decoration-line-strong underline-offset-2 hover:text-ink" onClick={resetOpts}><RotateCcw size={13} aria-hidden />{t("ws.resetDefaults")}</button>}
+      {changedOpts && <button type="button" className="inline-flex items-center gap-1 font-medium text-ink-2 underline decoration-line-strong underline-offset-2 hover:text-ink [@media(pointer:coarse)]:min-h-11" onClick={resetOpts}><RotateCcw size={13} aria-hidden />{t("ws.resetDefaults")}</button>}
     </p>
   );
   const [stage, setStage] = useState<Stage>(() => (handed().length ? "work" : "select"));
