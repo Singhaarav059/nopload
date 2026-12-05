@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "Divide una doppia pagina lungo la piega in due pagine.",
   "ws.scanOn": "attivo",
   "ws.scanOff": "disattivato",
+  "ws.scanCurve": "Appiattisci la curvatura",
+  "ws.scanCurveHint": "Raddrizza le righe di testo che si curvano verso la piega. Disattiva per vedere la pagina come è stata fotografata. Richiede Libro.",
+  "ws.sheetPreview": "Anteprima del foglio",
+  "ws.sheetBooklet": "Libretto",
+  "ws.sheet2up": "2 per foglio",
+  "ws.sheet4up": "4 per foglio",
+  "ws.sheetClose": "Chiudi",
+  "ws.sheetRight": "Rilegato a destra",
+  "ws.sheetNote": "Ecco come si dispongono queste pagine se le stampi così ({n} fogli). Il file salvato mantiene una pagina per foglio.",
+  "ws.sheetN": "Foglio {n}",
+  "ws.sheetFront": "fronte",
+  "ws.sheetBack": "retro",
+  "ws.sheetMore": "e altri {n} fogli",
 };
 
 export default d;

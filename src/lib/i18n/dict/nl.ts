@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "Knipt een dubbele pagina bij de vouw in twee pagina's.",
   "ws.scanOn": "aan",
   "ws.scanOff": "uit",
+  "ws.scanCurve": "Kromming rechttrekken",
+  "ws.scanCurveHint": "Trekt tekstregels recht die naar de vouw toe buigen. Zet uit om de pagina te zien zoals gefotografeerd. Vereist Boek.",
+  "ws.sheetPreview": "Velvoorbeeld",
+  "ws.sheetBooklet": "Boekje",
+  "ws.sheet2up": "2 per vel",
+  "ws.sheet4up": "4 per vel",
+  "ws.sheetClose": "Sluiten",
+  "ws.sheetRight": "Rechts gebonden",
+  "ws.sheetNote": "Zo liggen deze pagina's als je zo afdrukt ({n} vellen). Het opgeslagen bestand houdt één pagina per vel.",
+  "ws.sheetN": "Vel {n}",
+  "ws.sheetFront": "voorkant",
+  "ws.sheetBack": "achterkant",
+  "ws.sheetMore": "en nog {n} vellen",
 };
 
 export default d;

@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "Çift sayfayı kıvrım yerinden iki sayfaya böler.",
   "ws.scanOn": "açık",
   "ws.scanOff": "kapalı",
+  "ws.scanCurve": "Eğriliği düzelt",
+  "ws.scanCurveHint": "Kıvrıma doğru bükülen metin satırlarını düzleştirir. Sayfayı çekildiği gibi görmek için kapatın. Kitap modu gerekir.",
+  "ws.sheetPreview": "Sayfa önizlemesi",
+  "ws.sheetBooklet": "Kitapçık",
+  "ws.sheet2up": "Sayfa başına 2",
+  "ws.sheet4up": "Sayfa başına 4",
+  "ws.sheetClose": "Kapat",
+  "ws.sheetRight": "Sağdan ciltli",
+  "ws.sheetNote": "Bu şekilde yazdırırsanız sayfalar böyle yerleşir ({n} yaprak). Kaydedilen dosya yaprak başına bir sayfa tutar.",
+  "ws.sheetN": "Yaprak {n}",
+  "ws.sheetFront": "ön",
+  "ws.sheetBack": "arka",
+  "ws.sheetMore": "ve {n} yaprak daha",
 };
 
 export default d;

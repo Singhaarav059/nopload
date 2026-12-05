@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "Разрезает разворот по сгибу на две страницы.",
   "ws.scanOn": "вкл.",
   "ws.scanOff": "выкл.",
+  "ws.scanCurve": "Выровнять изгиб",
+  "ws.scanCurveHint": "Выпрямляет строки текста, изогнутые у сгиба. Отключите, чтобы увидеть страницу как на снимке. Нужен режим «Книга».",
+  "ws.sheetPreview": "Просмотр листа",
+  "ws.sheetBooklet": "Брошюра",
+  "ws.sheet2up": "2 на лист",
+  "ws.sheet4up": "4 на лист",
+  "ws.sheetClose": "Закрыть",
+  "ws.sheetRight": "Переплёт справа",
+  "ws.sheetNote": "Так лягут страницы при такой печати ({n} л.). В сохранённом файле остаётся по одной странице на лист.",
+  "ws.sheetN": "Лист {n}",
+  "ws.sheetFront": "лицо",
+  "ws.sheetBack": "оборот",
+  "ws.sheetMore": "и ещё {n} л.",
 };
 
 export default d;

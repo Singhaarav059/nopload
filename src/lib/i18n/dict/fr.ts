@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "Coupe une double page au pli en deux pages.",
   "ws.scanOn": "activé",
   "ws.scanOff": "désactivé",
+  "ws.scanCurve": "Aplanir la courbure",
+  "ws.scanCurveHint": "Redresse les lignes de texte qui s'incurvent vers le pli. Désactivez pour voir la page telle qu'elle a été photographiée. Nécessite Livre.",
+  "ws.sheetPreview": "Aperçu de la feuille",
+  "ws.sheetBooklet": "Livret",
+  "ws.sheet2up": "2 par feuille",
+  "ws.sheet4up": "4 par feuille",
+  "ws.sheetClose": "Fermer",
+  "ws.sheetRight": "Reliure à droite",
+  "ws.sheetNote": "Voici comment ces pages se placent si vous imprimez ainsi ({n} feuilles). Le fichier enregistré garde une page par feuille.",
+  "ws.sheetN": "Feuille {n}",
+  "ws.sheetFront": "recto",
+  "ws.sheetBack": "verso",
+  "ws.sheetMore": "et {n} feuilles de plus",
 };
 
 export default d;

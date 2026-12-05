@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "Teilt eine Doppelseite an der Falz in zwei Seiten.",
   "ws.scanOn": "an",
   "ws.scanOff": "aus",
+  "ws.scanCurve": "Krümmung glätten",
+  "ws.scanCurveHint": "Richtet Textzeilen gerade, die sich zum Falz hin wölben. Ausschalten, um die Seite so zu sehen, wie sie fotografiert wurde. Benötigt Buch.",
+  "ws.sheetPreview": "Blattvorschau",
+  "ws.sheetBooklet": "Broschüre",
+  "ws.sheet2up": "2 pro Blatt",
+  "ws.sheet4up": "4 pro Blatt",
+  "ws.sheetClose": "Schließen",
+  "ws.sheetRight": "Bindung rechts",
+  "ws.sheetNote": "So liegen diese Seiten, wenn Sie so drucken ({n} Blätter). Die gespeicherte Datei behält eine Seite pro Blatt.",
+  "ws.sheetN": "Blatt {n}",
+  "ws.sheetFront": "Vorderseite",
+  "ws.sheetBack": "Rückseite",
+  "ws.sheetMore": "und {n} weitere Blätter",
 };
 
 export default d;

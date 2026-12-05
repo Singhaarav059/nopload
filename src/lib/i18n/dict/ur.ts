@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "دو صفحوں کے پھیلاؤ کو تہہ پر سے کاٹ کر دو صفحات بناتا ہے۔",
   "ws.scanOn": "آن",
   "ws.scanOff": "آف",
+  "ws.scanCurve": "خمیدگی سیدھی کریں",
+  "ws.scanCurveHint": "تہہ کی طرف مڑی ہوئی متن کی سطروں کو سیدھا کرتا ہے۔ صفحہ کو کھینچی گئی حالت میں دیکھنے کے لیے اسے بند کریں۔ کتاب موڈ درکار ہے۔",
+  "ws.sheetPreview": "شیٹ کا پیش منظر",
+  "ws.sheetBooklet": "کتابچہ",
+  "ws.sheet2up": "فی شیٹ 2",
+  "ws.sheet4up": "فی شیٹ 4",
+  "ws.sheetClose": "بند کریں",
+  "ws.sheetRight": "دائیں طرف جلد",
+  "ws.sheetNote": "اس طرح پرنٹ کریں تو صفحات اس طرح بیٹھیں گے ({n} شیٹس)۔ محفوظ فائل میں فی شیٹ ایک ہی صفحہ رہتا ہے۔",
+  "ws.sheetN": "شیٹ {n}",
+  "ws.sheetFront": "سامنے",
+  "ws.sheetBack": "پیچھے",
+  "ws.sheetMore": "اور {n} شیٹس",
 };
 
 export default d;

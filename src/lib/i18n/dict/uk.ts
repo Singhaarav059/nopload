@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "Розрізає розворот по згину на дві сторінки.",
   "ws.scanOn": "увімк.",
   "ws.scanOff": "вимк.",
+  "ws.scanCurve": "Вирівняти вигин",
+  "ws.scanCurveHint": "Випрямляє рядки тексту, що згинаються до згину. Вимкніть, щоб побачити сторінку як на знімку. Потрібен режим «Книга».",
+  "ws.sheetPreview": "Перегляд аркуша",
+  "ws.sheetBooklet": "Брошура",
+  "ws.sheet2up": "2 на аркуш",
+  "ws.sheet4up": "4 на аркуш",
+  "ws.sheetClose": "Закрити",
+  "ws.sheetRight": "Палітурка справа",
+  "ws.sheetNote": "Так розташуються сторінки за такого друку ({n} арк.). Збережений файл зберігає по одній сторінці на аркуш.",
+  "ws.sheetN": "Аркуш {n}",
+  "ws.sheetFront": "лицьовий бік",
+  "ws.sheetBack": "зворотний бік",
+  "ws.sheetMore": "і ще {n} арк.",
 };
 
 export default d;

@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "見開きページを折り目で2ページに分けます。",
   "ws.scanOn": "オン",
   "ws.scanOff": "オフ",
+  "ws.scanCurve": "湾曲を補正",
+  "ws.scanCurveHint": "折り目に向かって曲がった文字の行をまっすぐにします。オフにすると撮影したままのページを確認できます。ブックモードが必要です。",
+  "ws.sheetPreview": "シートのプレビュー",
+  "ws.sheetBooklet": "小冊子",
+  "ws.sheet2up": "1枚に2ページ",
+  "ws.sheet4up": "1枚に4ページ",
+  "ws.sheetClose": "閉じる",
+  "ws.sheetRight": "右綴じ",
+  "ws.sheetNote": "この方法で印刷した場合のページの並びです（{n}枚）。保存されるファイルは1枚につき1ページのままです。",
+  "ws.sheetN": "シート {n}",
+  "ws.sheetFront": "表",
+  "ws.sheetBack": "裏",
+  "ws.sheetMore": "ほかに {n} 枚",
 };
 
 export default d;

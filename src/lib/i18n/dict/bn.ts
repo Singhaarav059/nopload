@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "দুই পৃষ্ঠার স্প্রেডকে ভাঁজ বরাবর কেটে দুটি পৃষ্ঠা করে।",
   "ws.scanOn": "চালু",
   "ws.scanOff": "বন্ধ",
+  "ws.scanCurve": "বক্রতা সোজা করুন",
+  "ws.scanCurveHint": "ভাঁজের দিকে বেঁকে যাওয়া লেখার লাইন সোজা করে। ছবিতে যেমন তোলা, তেমন দেখতে এটি বন্ধ করুন। বই মোড প্রয়োজন।",
+  "ws.sheetPreview": "শিটের প্রিভিউ",
+  "ws.sheetBooklet": "বুকলেট",
+  "ws.sheet2up": "প্রতি শিটে ২টি",
+  "ws.sheet4up": "প্রতি শিটে ৪টি",
+  "ws.sheetClose": "বন্ধ করুন",
+  "ws.sheetRight": "ডানদিকে বাঁধাই",
+  "ws.sheetNote": "এভাবে প্রিন্ট করলে পৃষ্ঠাগুলো এইভাবে বসবে ({n}টি শিট)। সংরক্ষিত ফাইলে প্রতি শিটে একটি পৃষ্ঠাই থাকে।",
+  "ws.sheetN": "শিট {n}",
+  "ws.sheetFront": "সামনে",
+  "ws.sheetBack": "পেছনে",
+  "ws.sheetMore": "আরও {n}টি শিট",
 };
 
 export default d;

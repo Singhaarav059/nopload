@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "دو صفحهٔ روبه‌رو را از محل تا به دو صفحه تقسیم می‌کند.",
   "ws.scanOn": "روشن",
   "ws.scanOff": "خاموش",
+  "ws.scanCurve": "صاف کردن انحنا",
+  "ws.scanCurveHint": "خطوط متنی را که به سمت خط تا خم شده‌اند صاف می‌کند. برای دیدن صفحه به شکل عکس‌برداری‌شده خاموشش کنید. به حالت کتاب نیاز دارد.",
+  "ws.sheetPreview": "پیش‌نمایش برگ",
+  "ws.sheetBooklet": "جزوه",
+  "ws.sheet2up": "۲ در هر برگ",
+  "ws.sheet4up": "۴ در هر برگ",
+  "ws.sheetClose": "بستن",
+  "ws.sheetRight": "صحافی از سمت راست",
+  "ws.sheetNote": "اگر به این شکل چاپ کنید، صفحه‌ها این‌طور قرار می‌گیرند ({n} برگ). فایل ذخیره‌شده در هر برگ یک صفحه نگه می‌دارد.",
+  "ws.sheetN": "برگ {n}",
+  "ws.sheetFront": "روی برگ",
+  "ws.sheetBack": "پشت برگ",
+  "ws.sheetMore": "و {n} برگ دیگر",
 };
 
 export default d;

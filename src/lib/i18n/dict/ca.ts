@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "Talla una doble pàgina pel plec en dues pàgines.",
   "ws.scanOn": "activat",
   "ws.scanOff": "desactivat",
+  "ws.scanCurve": "Aplana la corba",
+  "ws.scanCurveHint": "Endreça les línies de text que es corben cap al plec. Desactiva-ho per veure la pàgina tal com es va fotografiar. Cal el mode Llibre.",
+  "ws.sheetPreview": "Previsualització del full",
+  "ws.sheetBooklet": "Quadernet",
+  "ws.sheet2up": "2 per full",
+  "ws.sheet4up": "4 per full",
+  "ws.sheetClose": "Tanca",
+  "ws.sheetRight": "Enquadernat a la dreta",
+  "ws.sheetNote": "Així queden aquestes pàgines si les imprimeixes d'aquesta manera ({n} fulls). El fitxer desat conserva una pàgina per full.",
+  "ws.sheetN": "Full {n}",
+  "ws.sheetFront": "davant",
+  "ws.sheetBack": "darrere",
+  "ws.sheetMore": "i {n} fulls més",
 };
 
 export default d;

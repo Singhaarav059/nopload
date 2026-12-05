@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "Delar ett uppslag vid falsen i två sidor.",
   "ws.scanOn": "på",
   "ws.scanOff": "av",
+  "ws.scanCurve": "Platta ut kurvan",
+  "ws.scanCurveHint": "Räta ut textrader som kröker sig mot vecket. Stäng av för att se sidan som den fotograferades. Kräver Bok.",
+  "ws.sheetPreview": "Arkförhandsvisning",
+  "ws.sheetBooklet": "Häfte",
+  "ws.sheet2up": "2 per ark",
+  "ws.sheet4up": "4 per ark",
+  "ws.sheetClose": "Stäng",
+  "ws.sheetRight": "Bundet till höger",
+  "ws.sheetNote": "Så hamnar sidorna om du skriver ut så här ({n} ark). Den sparade filen behåller en sida per ark.",
+  "ws.sheetN": "Ark {n}",
+  "ws.sheetFront": "framsida",
+  "ws.sheetBack": "baksida",
+  "ws.sheetMore": "och {n} ark till",
 };
 
 export default d;

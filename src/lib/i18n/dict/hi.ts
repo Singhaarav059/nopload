@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "दो पन्नों के स्प्रेड को मोड़ पर से काटकर दो पेज बनाता है।",
   "ws.scanOn": "चालू",
   "ws.scanOff": "बंद",
+  "ws.scanCurve": "झुकाव सीधा करें",
+  "ws.scanCurveHint": "मोड़ की ओर मुड़ती टेक्स्ट लाइनों को सीधा करता है। पेज को खींची गई तस्वीर जैसा देखने के लिए इसे बंद करें। बुक मोड ज़रूरी है।",
+  "ws.sheetPreview": "शीट का पूर्वावलोकन",
+  "ws.sheetBooklet": "बुकलेट",
+  "ws.sheet2up": "प्रति शीट 2",
+  "ws.sheet4up": "प्रति शीट 4",
+  "ws.sheetClose": "बंद करें",
+  "ws.sheetRight": "दाईं ओर बाइंडिंग",
+  "ws.sheetNote": "इस तरह प्रिंट करने पर पेज ऐसे बैठेंगे ({n} शीट)। सहेजी गई फ़ाइल में प्रति शीट एक पेज रहता है।",
+  "ws.sheetN": "शीट {n}",
+  "ws.sheetFront": "आगे",
+  "ws.sheetBack": "पीछे",
+  "ws.sheetMore": "और {n} शीट",
 };
 
 export default d;

@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "Cắt trang đôi theo nếp gấp thành hai trang.",
   "ws.scanOn": "bật",
   "ws.scanOff": "tắt",
+  "ws.scanCurve": "Làm phẳng đường cong",
+  "ws.scanCurveHint": "Làm thẳng các dòng chữ bị cong về phía nếp gấp. Tắt để xem trang như lúc chụp. Cần chế độ Sách.",
+  "ws.sheetPreview": "Xem trước tờ",
+  "ws.sheetBooklet": "Tập sách nhỏ",
+  "ws.sheet2up": "2 trang mỗi tờ",
+  "ws.sheet4up": "4 trang mỗi tờ",
+  "ws.sheetClose": "Đóng",
+  "ws.sheetRight": "Đóng gáy bên phải",
+  "ws.sheetNote": "Đây là cách các trang xếp nếu bạn in kiểu này ({n} tờ). Tệp đã lưu vẫn giữ một trang mỗi tờ.",
+  "ws.sheetN": "Tờ {n}",
+  "ws.sheetFront": "mặt trước",
+  "ws.sheetBack": "mặt sau",
+  "ws.sheetMore": "và {n} tờ nữa",
 };
 
 export default d;
