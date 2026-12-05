@@ -677,7 +677,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         {convertBar}
         {tool.mode === "scan" && (
           <div className="mx-auto mb-6 flex max-w-[760px] justify-center">
-            <Scanner onCapture={(f) => addFiles([f])} />
+            <Scanner onCapture={(f) => addFiles(f)} />
           </div>
         )}
         {/* The reader's library comes first: what was read lately, one tap away. */}
@@ -833,7 +833,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     ) : (
       <FileBoard items={items} onChange={(n) => { setItems(n); if (!n.length) reset(); }} sortable={["merge", "jpgToPdf", "scan", "mix"].includes(tool.id)} turnable={tool.id === "merge"}>
         {tool.multiple && <Dropzone tool={tool} onFiles={addFiles} compact />}
-        {tool.mode === "scan" && <Scanner onCapture={(f) => addFiles([f])} />}
+        {tool.mode === "scan" && <Scanner onCapture={(f) => addFiles(f)} />}
       </FileBoard>
     );
 

@@ -147,7 +147,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
       // A step saved before an option existed gets its default (on).
       const on = (v: unknown) => v !== false;
       return each(files, progress, (f, p) => cleanScans(f, {
-        straighten: on(o.cleanStraighten), whiten: on(o.cleanWhiten), upright: on(o.cleanUpright), borders: on(o.cleanBorders),
+        straighten: on(o.cleanStraighten), whiten: on(o.cleanWhiten), upright: on(o.cleanUpright), borders: on(o.cleanBorders), marks: on(o.cleanMarks),
         color: s(o.cleanColor) || "keep", dpi: s(o.dpi) || "200", ocr: on(o.cleanOcr), ocrLang: s(o.ocrLang) || "eng",
       }, p, signal), signal);
     }

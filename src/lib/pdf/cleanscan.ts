@@ -30,6 +30,8 @@ export type CleanOptions = {
   whiten: boolean;
   upright: boolean;
   borders: boolean;
+  // Punch holes, staples and thumb shadows at the page's edges.
+  marks?: boolean;
   // keep | gray | bw
   color: string;
   dpi: string;
@@ -200,6 +202,190 @@ export function trimRect(m: Gray): Rect {
   return { x0, y0, x1, y1 };
 }
 
+// ── Punch holes, staples and thumbs
+
+export type Marks = { holes: Gray | null; staples: number; thumbs: Gray | null; holeCount: number; thumbBlocks: number };
+
+type Blob = { x0: number; y0: number; x1: number; y1: number; area: number; px: number[] };
+
+// Connected dark pixels (4-neighbour).
+function blobs(g: Gray, dark: number): Blob[] {
+  const { w, h } = g;
+  const seen = new Uint8Array(w * h);
+  const out: Blob[] = [];
+  for (let s0 = 0; s0 < w * h; s0++) {
+    if (seen[s0] || g.data[s0] >= dark) continue;
+    const b: Blob = { x0: w, y0: h, x1: 0, y1: 0, area: 0, px: [] };
+    const stack = [s0];
+    seen[s0] = 1;
+    while (stack.length) {
+      const i = stack.pop()!;
+      const x = i % w, y = (i / w) | 0;
+      b.px.push(i);
+      b.area++;
+      if (x < b.x0) b.x0 = x;
+      if (y < b.y0) b.y0 = y;
+      if (x > b.x1) b.x1 = x;
+      if (y > b.y1) b.y1 = y;
+      for (const n of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1])
+        if (n >= 0 && !seen[n] && g.data[n] < dark) { seen[n] = 1; stack.push(n); }
+    }
+    b.x1++;
+    b.y1++;
+    out.push(b);
+  }
+  return out;
+}
+
+// Marks along the paper's edges, on the page as measured (borders already
+// painted paper-coloured): `holes` is a mask (255) of punch holes and staples,
+// to be filled in; `thumbs` is a block mask of shadow patches (finger, thumb)
+// where the paper is simply dimmer, to be lifted back to paper brightness with
+// the writing under it kept. Each null when nothing is found.
+export function edgeMarks(g: Gray, paper: number): Marks {
+  const { w, h } = g;
+  const side = Math.min(w, h);
+  const zx = w * 0.1, zy = h * 0.1;
+  const inZone = (b: Blob) => b.x1 <= zx || b.x0 >= w - zx || b.y1 <= zy || b.y0 >= h - zy;
+  const list = blobs(g, paper * 0.55).filter((b) => b.area >= 6 && inZone(b));
+  const mask = new Uint8Array(w * h);
+  let holeCount = 0, staples = 0;
+  for (const b of list) {
+    const bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+    const long = Math.max(bw, bh), short = Math.min(bw, bh);
+    const fill = b.area / (bw * bh);
+    const hole = short >= side * 0.014 && long <= side * 0.075 && long / short <= 1.35 && fill >= 0.62 && fill <= 0.93;
+    let staple = false;
+    if (!hole && long >= side * 0.018 && long <= side * 0.07 && short <= side * 0.012 && long / short >= 3) {
+      // Alone: letters stand in rows, a staple has clear paper around it.
+      const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+      staple = !list.some((o) => o !== b && Math.hypot((o.x0 + o.x1) / 2 - cx, (o.y0 + o.y1) / 2 - cy) < long * 2.5);
+    }
+    if (!hole && !staple) continue;
+    if (hole) holeCount++; else staples++;
+    for (const i of b.px) mask[i] = 255;
+  }
+  let holes: Gray | null = null;
+  if (holeCount + staples) {
+    // A little wider than the mark: its soft edge and the metal's shine.
+    let m = mask;
+    for (let pass = 0; pass < 3; pass++) {
+      const grown = m.slice();
+      for (let i = 0; i < w * h; i++) {
+        if (m[i]) continue;
+        const x = i % w;
+        if ((x > 0 && m[i - 1]) || (x < w - 1 && m[i + 1]) || (i >= w && m[i - w]) || (i < w * (h - 1) && m[i + w])) grown[i] = 255;
+      }
+      m = grown;
+    }
+    holes = { w, h, data: m };
+  }
+
+  // Thumbs: blocks with no paper-bright pixel at all (text would leave some),
+  // not as dark as ink or the scanner bed, in a patch joined to the image's edge.
+  const { bw: gw, bh: gh, max } = paperGrid(g);
+  const dim = new Uint8Array(gw * gh);
+  for (let k = 0; k < gw * gh; k++) if (max[k] < paper * 0.88 && max[k] > paper * 0.4) dim[k] = 1;
+  const seen = new Uint8Array(gw * gh);
+  const thumbs = new Uint8Array(gw * gh);
+  let thumbBlocks = 0;
+  for (let k0 = 0; k0 < gw * gh; k0++) {
+    if (!dim[k0] || seen[k0]) continue;
+    const patch: number[] = [];
+    const stack = [k0];
+    seen[k0] = 1;
+    let touches = false;
+    while (stack.length) {
+      const k = stack.pop()!;
+      patch.push(k);
+      const x = k % gw, y = (k / gw) | 0;
+      if (x === 0 || y === 0 || x === gw - 1 || y === gh - 1) touches = true;
+      for (const n of [x > 0 ? k - 1 : -1, x < gw - 1 ? k + 1 : -1, y > 0 ? k - gw : -1, y < gh - 1 ? k + gw : -1])
+        if (n >= 0 && dim[n] && !seen[n]) { seen[n] = 1; stack.push(n); }
+    }
+    // Big enough to be a thumb, not so big it is the page's lighting; smooth (a
+    // photo has dark and bright blocks side by side), with paper right outside it.
+    if (!touches || patch.length < 5 || patch.length > gw * gh * 0.12) continue;
+    let mean = 0, outside = 0, outsideN = 0;
+    const inPatch = new Set(patch);
+    for (const k of patch) {
+      mean += max[k];
+      const x = k % gw, y = (k / gw) | 0;
+      for (const n of [x > 0 ? k - 1 : -1, x < gw - 1 ? k + 1 : -1, y > 0 ? k - gw : -1, y < gh - 1 ? k + gw : -1])
+        if (n >= 0 && !inPatch.has(n)) { outside += max[n]; outsideN++; }
+    }
+    mean /= patch.length;
+    if (!outsideN || outside / outsideN < paper * 0.93 || mean > paper * 0.84) continue;
+    let spread = 0;
+    for (const k of patch) spread += Math.abs(max[k] - mean);
+    if (spread / patch.length > paper * 0.1) continue;
+    for (const k of patch) thumbs[k] = 1;
+    thumbBlocks += patch.length;
+  }
+  return { holes, staples, holeCount, thumbBlocks, thumbs: thumbBlocks ? { w: gw, h: gh, data: thumbs } : null };
+}
+
+// Fills the pixels `masked` marks from the paper around them, ring by ring in
+// from the edge of the mark, each taking the average of the neighbours already known.
+export function inpaint(p: Gray, masked: Uint8Array): void {
+  const { w, h } = p;
+  const known = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) known[i] = masked[i] ? 0 : 1;
+  const neighbours = (i: number) => {
+    const x = i % w;
+    const up = i >= w, down = i < w * (h - 1);
+    return [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, up ? i - w : -1, down ? i + w : -1,
+      x > 0 && up ? i - w - 1 : -1, x < w - 1 && up ? i - w + 1 : -1, x > 0 && down ? i + w - 1 : -1, x < w - 1 && down ? i + w + 1 : -1];
+  };
+  let front: number[] = [];
+  for (let i = 0; i < w * h; i++) if (masked[i] && neighbours(i).some((n) => n >= 0 && known[n])) front.push(i);
+  const queued = new Uint8Array(w * h);
+  for (const i of front) queued[i] = 1;
+  while (front.length) {
+    const values = front.map((i) => {
+      let s = 0, n = 0;
+      for (const k of neighbours(i)) if (k >= 0 && known[k]) { s += p.data[k]; n++; }
+      return s / n;
+    });
+    front.forEach((i, j) => { p.data[i] = Math.round(values[j]); known[i] = 1; });
+    const next: number[] = [];
+    for (const i of front)
+      for (const k of neighbours(i)) if (k >= 0 && !known[k] && masked[k] && !queued[k]) { queued[k] = 1; next.push(k); }
+    front = next;
+  }
+}
+
+// Lifts shadow patches (`thumbs`: a block grid, `block` pixels a block in the
+// page `p`, `blockMax` the brightest pixel of each block) to the paper's
+// brightness, keeping the writing: each pixel is multiplied by how much dimmer
+// the paper is around it. The lift fades out over a block into the paper.
+export function liftShadows(p: Gray, thumbs: Gray, block: number, blockMax: Float32Array, paper: number): void {
+  const { w: gw, h: gh } = thumbs;
+  const soft = new Float32Array(gw * gh).fill(1);
+  const gainOf = (k: number) => Math.min(3, paper / Math.max(1, blockMax[k]));
+  for (let y = 0; y < gh; y++)
+    for (let x = 0; x < gw; x++) {
+      const k = y * gw + x;
+      if (thumbs.data[k]) { soft[k] = Math.max(soft[k], gainOf(k)); continue; }
+      let near = 0;
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const xx = x + dx, yy = y + dy;
+        if (xx >= 0 && xx < gw && yy >= 0 && yy < gh && thumbs.data[yy * gw + xx]) near = Math.max(near, gainOf(yy * gw + xx));
+      }
+      if (near > 1) soft[k] = 1 + (near - 1) * 0.5;
+    }
+  for (let y = 0; y < p.h; y++) {
+    const fy = Math.min(gh - 1, Math.max(0, y / block - 0.5));
+    const y0 = Math.floor(fy), y1 = Math.min(gh - 1, y0 + 1), ty = fy - y0;
+    for (let x = 0; x < p.w; x++) {
+      const fx = Math.min(gw - 1, Math.max(0, x / block - 0.5));
+      const x0 = Math.floor(fx), x1 = Math.min(gw - 1, x0 + 1), tx = fx - x0;
+      const g = (soft[y0 * gw + x0] * (1 - tx) + soft[y0 * gw + x1] * tx) * (1 - ty) + (soft[y1 * gw + x0] * (1 - tx) + soft[y1 * gw + x1] * tx) * ty;
+      if (g > 1.005) p.data[y * p.w + x] = Math.min(255, Math.round(p.data[y * p.w + x] * g));
+    }
+  }
+}
+
 // ── Orientation
 
 // Latin, Cyrillic and Greek lines carry more ink above their letters' middle
@@ -341,13 +527,13 @@ export function whiten(planes: Gray[]): Gray[] {
 
 // ── One page
 
-export type Cleaned = { planes: Gray[]; turns: number; skew: number; trimmed: boolean };
+export type Cleaned = { planes: Gray[]; turns: number; skew: number; trimmed: boolean; marks: number };
 
 // Cleans one drawn page. `colour`: keep three channels, else grey only.
 // `turns`: the clockwise quarter turns it was given; `skew`: the angle it was straightened by.
 export async function cleanImage(
   rgba: { width: number; height: number; data: Uint8ClampedArray | Uint8Array },
-  o: Pick<CleanOptions, "straighten" | "whiten" | "upright" | "borders">,
+  o: Pick<CleanOptions, "straighten" | "whiten" | "upright" | "borders"> & { marks?: boolean },
   colour: boolean,
   signal?: AbortSignal,
 ): Promise<Cleaned> {
@@ -373,6 +559,31 @@ export async function cleanImage(
     small = { ...small, data: small.data.map((v, i) => (border!.data[i] ? paperGrey : v)) };
   }
   await step();
+
+  // Punch holes and staples filled in, thumb shadows lifted, before anything
+  // turns: they sit at the page's edges.
+  let marks = 0;
+  if (o.marks) {
+    const paperSmall = percentile(small, 0.9);
+    const found = edgeMarks(small, paperSmall);
+    if (found.holes) {
+      const masked = new Uint8Array(W * H);
+      for (let i = 0; i < masked.length; i++) if (found.holes.data[at(i, found.holes)]) masked[i] = 255;
+      for (const p of planes) inpaint(p, masked);
+      for (let i = 0; i < small.data.length; i++) if (found.holes.data[i]) small.data[i] = paperSmall;
+      marks += found.holeCount + found.staples;
+    }
+    if (found.thumbs) {
+      const scale = W / small.w;
+      for (const p of planes) {
+        const view = shrink(p, ANALYSIS_SIDE);
+        const own = paperGrid(view);
+        liftShadows(p, found.thumbs, own.B * scale, own.max, percentile(view, 0.9));
+      }
+      marks += 1;
+    }
+    await step();
+  }
 
   // Upright: on its side when the ink lines up in columns; which way round
   // is settled once it is straight. Then straightened, measured on the turned page.
@@ -417,7 +628,7 @@ export async function cleanImage(
     await step();
     planes = whiten(planes);
   }
-  return { planes, turns, skew, trimmed };
+  return { planes, turns, skew, trimmed, marks };
 }
 
 // ── Back into the PDF

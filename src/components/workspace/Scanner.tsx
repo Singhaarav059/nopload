@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, CameraOff, Check, Circle, Maximize, RotateCcw, RotateCw, ScanSearch } from "lucide-react";
+import { BookOpen, Camera, CameraOff, Check, Circle, Maximize, RotateCcw, RotateCw, ScanSearch, Timer } from "lucide-react";
 import { useI18n } from "../I18n";
+import { SteadyWatch, findSpine, splitSpread } from "@/lib/pdf/autoshot";
 import { detectQuad, pageSize, rotate, textTurn, warp, type Pt, type Quad, type Raster } from "@/lib/pdf/quad";
 
 // The flattened page's long side: 4000 px (about 340 dpi on A4), 3000 on a
@@ -15,6 +16,11 @@ const WARP_SIDE = typeof navigator !== "undefined" && ((navigator as { deviceMem
 // flattened page; Keep warps the page flat at its true shape, turns it so the
 // text is upright, and hands it on as a JPEG. Then the camera is back for the
 // next page. The looks (Document, B/W, …) are applied when the PDF is built.
+//
+// Hands-free: with Auto on, a page that holds still with its four corners found
+// for about a second is taken and kept by itself (the next one waits until the
+// page is turned over). With Book on, a spread of two pages is cut at its
+// fold into two pages, left then right.
 
 // After the first page the workspace swaps its empty view for the file list,
 // which remounts this component: the camera stays on across that swap.
@@ -68,7 +74,21 @@ function flatten(img: Raster, q: Quad, turn: number, maxSide: number) {
   return rotate(warp(img, q, s.width, s.height), turn);
 }
 
-export function Scanner({ onCapture }: { onCapture: (f: File) => void }) {
+// The flattened page as one or two pictures (a spread, with Book on) as JPEG files.
+function pagesOf(img: Raster, q: Quad, turn: number, book: boolean): Raster[] {
+  const flat = flatten(img, q, turn, WARP_SIDE);
+  return book ? splitSpread(flat) : [flat];
+}
+const jpegOf = (r: Raster) =>
+  new Promise<File | null>((done) => {
+    toCanvas(r).toBlob((b) => {
+      if (!b) return done(null);
+      taken++;
+      done(new File([b], `scan-${taken}.jpg`, { type: "image/jpeg" }));
+    }, "image/jpeg", 0.92);
+  });
+
+export function Scanner({ onCapture }: { onCapture: (f: File[]) => void }) {
   const { t } = useI18n();
   const video = useRef<HTMLVideoElement>(null);
   const [stream, setStream] = useState<MediaStream | null>(() => (isLive(shared) ? shared : null));
@@ -79,6 +99,14 @@ export function Scanner({ onCapture }: { onCapture: (f: File) => void }) {
   const [corners, setCorners] = useState<Quad | null>(null);
   const [turn, setTurn] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [auto, setAuto] = useState(true);
+  const [book, setBook] = useState(false);
+  const [steady, setSteady] = useState(0);
+  const autoRef = useRef(auto);
+  const bookRef = useRef(book);
+  const watch = useRef(new SteadyWatch());
+  const shoot = useRef<(q: Quad) => void>(() => {});
+  useEffect(() => { autoRef.current = auto; bookRef.current = book; }, [auto, book]);
 
   useEffect(() => {
     clearTimeout(stopTimer);
@@ -111,12 +139,16 @@ export function Scanner({ onCapture }: { onCapture: (f: File) => void }) {
         const ctx = small.getContext("2d", { willReadFrequently: true })!;
         ctx.drawImage(v, 0, 0, small.width, small.height);
         const q = detectQuad(ctx.getImageData(0, 0, small.width, small.height));
-        setFound(q ? { q: scaled(q, 1 / k), w: v.videoWidth, h: v.videoHeight } : null);
+        const live = q ? scaled(q, 1 / k) : null;
+        setFound(live ? { q: live, w: v.videoWidth, h: v.videoHeight } : null);
+        const r = watch.current.read(autoRef.current ? live : null, v.videoWidth, v.videoHeight);
+        setSteady(r.progress);
+        if (r.fire && live) shoot.current(live);
       }
       if (!stopped) timer = setTimeout(tick, 220);
     };
     timer = setTimeout(tick, 120);
-    return () => { stopped = true; clearTimeout(timer); };
+    return () => { stopped = true; clearTimeout(timer); setSteady(0); };
   }, [stream, shot]);
 
   const start = async () => {
@@ -140,9 +172,38 @@ export function Scanner({ onCapture }: { onCapture: (f: File) => void }) {
     setFound(null);
   };
 
+  // Auto: the held page is taken, flattened, upright, and kept without a stop.
+  const shootNow = (live: Quad) => {
+    const v = video.current;
+    if (!v || !v.videoWidth || busy) return;
+    const c = document.createElement("canvas");
+    c.width = v.videoWidth;
+    c.height = v.videoHeight;
+    const ctx = c.getContext("2d", { willReadFrequently: true })!;
+    ctx.drawImage(v, 0, 0);
+    const img = ctx.getImageData(0, 0, c.width, c.height);
+    setFlash(true);
+    setTimeout(() => setFlash(false), 140);
+    setBusy(true);
+    setTimeout(async () => {
+      try {
+        const q = detectQuad(img) ?? live;
+        const preview = shrink(img, PREVIEW_SIDE);
+        const k = preview.width / img.width;
+        const turn = textTurn(flatten(preview, scaled(q, k), 0, PREVIEW_SIDE));
+        const files = (await Promise.all(pagesOf(img, q, turn, bookRef.current).map(jpegOf))).filter((f): f is File => !!f);
+        if (files.length) onCapture(files);
+      } finally {
+        setBusy(false);
+      }
+    }, 30);
+  };
+  useEffect(() => { shoot.current = shootNow; });
+
   const capture = () => {
     const v = video.current;
     if (!v || !v.videoWidth) return;
+    watch.current.took(found?.q ?? null);
     const c = document.createElement("canvas");
     c.width = v.videoWidth;
     c.height = v.videoHeight;
@@ -168,16 +229,13 @@ export function Scanner({ onCapture }: { onCapture: (f: File) => void }) {
     if (!shot || !corners) return;
     setBusy(true);
     // Let the busy state paint before the warp blocks the thread.
-    setTimeout(() => {
-      const page = toCanvas(flatten(shot.img, corners, turn, WARP_SIDE));
-      page.toBlob((b) => {
-        setBusy(false);
-        if (!b) return;
-        taken++;
-        setShot(null);
-        setCorners(null);
-        onCapture(new File([b], `scan-${taken}.jpg`, { type: "image/jpeg" }));
-      }, "image/jpeg", 0.92);
+    setTimeout(async () => {
+      const files = (await Promise.all(pagesOf(shot.img, corners, turn, book).map(jpegOf))).filter((f): f is File => !!f);
+      setBusy(false);
+      if (!files.length) return;
+      setShot(null);
+      setCorners(null);
+      onCapture(files);
     }, 30);
   };
 
@@ -192,7 +250,7 @@ export function Scanner({ onCapture }: { onCapture: (f: File) => void }) {
 
   if (shot && corners) {
     return (
-      <Adjust shot={shot} corners={corners} setCorners={setCorners} turn={turn} setTurn={setTurn} busy={busy}
+      <Adjust shot={shot} corners={corners} setCorners={setCorners} turn={turn} setTurn={setTurn} busy={busy} book={book} setBook={setBook}
         onKeep={keep} onRetake={() => { setShot(null); setCorners(null); }} />
     );
   }
@@ -200,7 +258,7 @@ export function Scanner({ onCapture }: { onCapture: (f: File) => void }) {
   return (
     <div className="w-full basis-full">
       <div className="relative mx-auto w-full max-w-[640px] overflow-hidden rounded-xl bg-black">
-        <video ref={video} autoPlay playsInline muted className="block max-h-[60vh] w-full object-contain" />
+        <video ref={video} autoPlay playsInline muted className="block max-h-[56vh] w-full object-contain" />
         {found && (
           <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${found.w} ${found.h}`} preserveAspectRatio="xMidYMid meet" aria-hidden>
             <polygon points={found.q.map((p) => `${p.x},${p.y}`).join(" ")} fill="rgb(59 130 246 / 0.18)" stroke="rgb(96 165 250)" strokeWidth={3} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
@@ -208,8 +266,13 @@ export function Scanner({ onCapture }: { onCapture: (f: File) => void }) {
         )}
         <div className={`pointer-events-none absolute inset-0 bg-white transition-opacity duration-150 ${flash ? "opacity-70" : "opacity-0"}`} />
         <p role="status" className="absolute inset-x-0 top-3 mx-auto w-fit max-w-[90%] rounded-full bg-black/60 px-3 py-1 text-center text-[13px] text-white">
-          {found ? t("ws.scanFound") : t("ws.scanLooking")}
+          {!found ? t("ws.scanLooking") : auto ? t("ws.scanHold") : t("ws.scanFound")}
         </p>
+        {auto && found && (
+          <div className="pointer-events-none absolute inset-x-0 top-11 mx-auto h-1 w-24 overflow-hidden rounded-full bg-white/30" aria-hidden>
+            <div className="h-full rounded-full bg-white" style={{ width: `${steady * 100}%` }} />
+          </div>
+        )}
         <div className="absolute inset-x-0 bottom-4 flex items-center justify-center">
           {taken > 0 && (
             <span className="absolute start-4 rounded-full bg-black/60 px-3 py-1 text-[13px] text-white">{t("ws.scanCount", { n: taken })}</span>
@@ -222,12 +285,21 @@ export function Scanner({ onCapture }: { onCapture: (f: File) => void }) {
           </button>
         </div>
       </div>
+      <div className="mx-auto mt-2 flex w-full max-w-[640px] flex-wrap items-center justify-center gap-2">
+        <button type="button" className="btn btn-quiet btn-sm min-h-11" aria-pressed={auto} title={t("ws.scanAutoHint")} onClick={() => setAuto(!auto)}>
+          <Timer size={16} /> {t("ws.scanAutoOn")}: {t(auto ? "ws.scanOn" : "ws.scanOff")}
+        </button>
+        <button type="button" className="btn btn-quiet btn-sm min-h-11" aria-pressed={book} title={t("ws.scanBookHint")} onClick={() => setBook(!book)}>
+          <BookOpen size={16} /> {t("ws.scanBook")}: {t(book ? "ws.scanOn" : "ws.scanOff")}
+        </button>
+      </div>
     </div>
   );
 }
 
-function Adjust({ shot, corners, setCorners, turn, setTurn, busy, onKeep, onRetake }: {
+function Adjust({ shot, corners, setCorners, turn, setTurn, busy, book, setBook, onKeep, onRetake }: {
   shot: Shot; corners: Quad; setCorners: (q: Quad) => void; turn: number; setTurn: (n: number) => void; busy: boolean;
+  book: boolean; setBook: (b: boolean) => void;
   onKeep: () => void; onRetake: () => void;
 }) {
   const { t } = useI18n();
@@ -245,10 +317,22 @@ function Adjust({ shot, corners, setCorners, turn, setTurn, busy, onKeep, onReta
       const flat = flatten(shot.preview, scaled(corners, k), turn, 360);
       c.width = flat.width;
       c.height = flat.height;
-      c.getContext("2d")!.putImageData(new ImageData(flat.data as Uint8ClampedArray<ArrayBuffer>, flat.width, flat.height), 0, 0);
+      const ctx = c.getContext("2d")!;
+      ctx.putImageData(new ImageData(flat.data as Uint8ClampedArray<ArrayBuffer>, flat.width, flat.height), 0, 0);
+      // Book: the fold the spread will be cut at.
+      const spine = book ? findSpine(flat) : null;
+      if (spine !== null) {
+        ctx.strokeStyle = "rgb(59 130 246)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(spine, 0);
+        ctx.lineTo(spine, flat.height);
+        ctx.stroke();
+      }
     }, 60);
     return () => clearTimeout(id);
-  }, [shot, corners, turn, W]);
+  }, [shot, corners, turn, W, book]);
 
   const at = (e: React.PointerEvent): Pt => {
     const r = box.current!.getBoundingClientRect();
@@ -270,8 +354,8 @@ function Adjust({ shot, corners, setCorners, turn, setTurn, busy, onKeep, onReta
 
   return (
     <div className="w-full basis-full">
-      <p className="mb-3 text-center text-[14px] text-muted">{shot.auto ? t("ws.scanAdjust") : t("ws.scanNoEdges")}</p>
-      <div className="flex flex-col items-center gap-4 md:flex-row md:items-start md:justify-center">
+      <p className="mb-2 text-center text-[14px] text-muted sm:mb-3">{shot.auto ? t("ws.scanAdjust") : t("ws.scanNoEdges")}</p>
+      <div className="flex flex-col items-center gap-2 sm:gap-4 md:flex-row md:items-start md:justify-center">
         <div ref={box} className="relative touch-none select-none"
           style={{ aspectRatio: `${W} / ${H}`, width: `min(100%, calc(60vh * ${W / H}))` }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- a local blob: URL */}
@@ -302,18 +386,19 @@ function Adjust({ shot, corners, setCorners, turn, setTurn, busy, onKeep, onReta
             </button>
           ))}
         </div>
-        <figure className="flex flex-col items-center gap-2">
+        <figure className="flex flex-row items-center gap-2 sm:flex-col">
           {/* A fixed box, so redrawing the preview never shifts the photo. */}
-          <div className="grid h-[220px] w-[220px] place-items-center">
+          <div className="grid h-[110px] w-[110px] place-items-center sm:h-[220px] sm:w-[220px]">
             <canvas ref={preview} width={1} height={1} role="img" aria-label={t("ws.scanPreview")} className="max-h-full max-w-full rounded border border-black/10 bg-white shadow-sm" />
           </div>
-          <div className="flex gap-1">
+          <div className="flex flex-col gap-1 sm:flex-row">
+            <button type="button" className="btn btn-quiet btn-sm min-h-11 min-w-11" aria-pressed={book} aria-label={t("ws.scanBook")} title={t("ws.scanBookHint")} onClick={() => setBook(!book)}><BookOpen size={16} /></button>
             <button type="button" className="btn btn-quiet btn-sm" aria-label={t("ws.rotateLeft")} onClick={() => setTurn((turn + 270) % 360)}><RotateCcw size={16} /></button>
             <button type="button" className="btn btn-quiet btn-sm" aria-label={t("ws.rotateRight")} onClick={() => setTurn((turn + 90) % 360)}><RotateCw size={16} /></button>
           </div>
         </figure>
       </div>
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-2 sm:mt-4">
         <button type="button" className="btn btn-quiet btn-sm" onClick={onRetake}>{t("ws.retake")}</button>
         <button type="button" className="btn btn-quiet btn-sm" onClick={() => setCorners(whole(W, H))}><Maximize size={16} /> {t("ws.scanWhole")}</button>
         {shot.auto && (

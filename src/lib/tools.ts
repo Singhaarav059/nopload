@@ -345,6 +345,7 @@ const ALL: Tool[] = [
       { key: "cleanStraighten", type: "toggle", default: true },
       { key: "cleanUpright", type: "toggle", default: true },
       { key: "cleanBorders", type: "toggle", default: true },
+      { key: "cleanMarks", type: "toggle", default: true },
       { key: "cleanWhiten", type: "toggle", default: true },
       { key: "cleanColor", type: "select", choices: ["keep", "gray", "bw"], default: "keep" },
       { key: "dpi", type: "select", choices: ["150", "200", "300"], default: "200" },
