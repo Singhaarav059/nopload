@@ -443,3 +443,56 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
 @keyframes sl-fade { from { opacity: 0; } to { opacity: 1; } }
 .sl-fade { animation: sl-fade 0.35s ease; }
 @media (prefers-reduced-motion: reduce) { .sl-fade { animation: none; } }
+
+/* Full editors (components/kit/custom/ed): Doc, Sheet, Slides, Photo, Redact, Video frames and
+   CSV fill one screen. The box is as tall as the window under the header (--ed-h, set by
+   ed/fit.ts) and a little wider than the tool column; head, toolbar and footer keep their
+   size, the work area takes the rest, and only panels scroll inside. Panels float over the
+   work area (ed-pop), so opening one never moves what's under it. */
+.ed { position: relative; display: flex; flex-direction: column; gap: 8px; width: var(--ed-w, 100%); margin-left: var(--ed-ml, 0); margin-right: 0; height: var(--ed-h, calc(100dvh - 76px)); min-height: 380px; }
+.ed-head { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ed-head > * { flex: none; }
+.ed-head .ed-name { flex: 0 1 15rem; min-width: 6rem; }
+.ed-kept { flex: 0 1 auto !important; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--muted); }
+.ed-grow { flex: 1 1 0 !important; min-width: 0; }
+.ed-bar { flex: none; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 5px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.ed-bar > * { flex: none; }
+@media (min-width: 768px) { .ed-bar[data-wrap] { flex-wrap: wrap; overflow: visible; } }
+.ed-sep { width: 1px; height: 22px; margin-inline: 2px; background: var(--line); flex: none; }
+.ed-main { position: relative; flex: 1 1 0; min-height: 0; min-width: 0; display: flex; gap: 8px; }
+.ed-work { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; }
+.ed-scroll { overflow: auto; overscroll-behavior: contain; }
+.ed-foot { flex: none; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 28px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.ed-foot > * { flex: none; }
+.ed-side { flex: none; width: 288px; display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow-y: auto; overscroll-behavior: contain; }
+.ed-side-head { display: none; }
+.ed-pop { position: absolute; top: 8px; right: 8px; z-index: 30; width: min(360px, calc(100% - 16px)); max-height: calc(100% - 16px); display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-lift); overflow: hidden; }
+.ed-pop-left { right: auto; left: 8px; }
+.ed-pop-wide { width: min(560px, calc(100% - 16px)); }
+.ed-pop-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 14px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600; }
+.ed-pop-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 14px 14px; display: grid; gap: 10px; align-content: start; }
+.ed-out { z-index: 31; }
+.ed .sx-grid { height: 100%; }
+.ed .doc-desk { max-height: none; height: 100%; }
+.ed-stage { display: grid; place-items: center; overflow: hidden; border-radius: 16px; background: repeating-conic-gradient(#0000000d 0 25%, transparent 0 50%) 0 0 / 20px 20px, color-mix(in oklab, var(--line) 40%, var(--bg)); }
+.ed-stage > canvas { max-width: 100%; max-height: 100%; }
+.ed-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+@media (max-width: 767px) {
+  .ed { gap: 6px; }
+  .ed-bar { order: 10; border-radius: 18px; padding: 6px; }
+  .ed-bar .icon-btn, .ed-bar .pill { min-width: 40px; min-height: 40px; }
+  .ed-main { flex-direction: column; }
+  .ed-side { position: fixed; z-index: 60; inset-inline: 0; bottom: 0; width: auto; max-height: 58dvh; border-radius: 22px 22px 0 0; padding: 0 16px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -12px 40px -12px rgb(0 0 0 / .45); transform: translateY(105%); visibility: hidden; transition: transform 300ms var(--ease-out, ease), visibility 0s 300ms; }
+  .ed-side[data-open] { transform: none; visibility: visible; transition: transform 300ms var(--ease-out, ease); }
+  .ed-side-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin-inline: -16px; padding: 10px 10px 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .ed-pop, .ed-pop-wide { position: fixed; z-index: 61; inset-inline: 0; top: auto; bottom: 0; width: auto; max-height: 62dvh; border-radius: 22px 22px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+  .ed-hide-phone { display: none !important; }
+}
+@media (min-width: 768px) { .ed-only-phone { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .ed-side { transition: none !important; } }
+/* Document editor inside the full-editor shell: header/footer text in the page margins, the chosen picture's frame and resize handle. */
+.doc-hf { position: absolute; pointer-events: none; color: #777; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; line-height: 1.2; }
+.doc-imgsel { position: absolute; z-index: 5; pointer-events: none; outline: 2px solid var(--brand); outline-offset: 1px; }
+.doc-imgh { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; border-radius: 4px; background: var(--brand); border: 2px solid #fff; cursor: nwse-resize; pointer-events: auto; touch-action: none; }
+.doc-imgh:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (max-width: 767px) { .doc-imgh { width: 22px; height: 22px; right: -11px; bottom: -11px; } }

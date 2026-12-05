@@ -3,19 +3,23 @@
 // The Document Editor: write and format like Word, on this device. Opens Word (.docx),
 // HTML, Markdown and text; saves Word, PDF (laid out page by page from the Word file,
 // office/topdf.ts), HTML, Markdown and text. The draft is kept in this browser.
+// It fills one screen (ed/fit.ts): toolbar on top (at the bottom on a phone), the page in
+// the middle, panels floating over it, so nothing moves while you write.
 
 import { inWarmFrame } from "@/lib/warmframe";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Download, Eraser, FilePlus2, FileUp, Highlighter, ImagePlus, IndentDecrease, IndentIncrease, Italic, Link2,
-  List, ListOrdered, Minus, Palette, Redo2, Replace, Scissors, Search, Strikethrough, Subscript, Superscript, Table2, Underline, Undo2, ZoomIn, ZoomOut,
+  List, ListOrdered, Minus, Palette, PanelTop, Redo2, Replace, Scissors, Search, Strikethrough, Subscript, Superscript, Table2, Underline, Undo2, ZoomIn, ZoomOut,
 } from "lucide-react";
 import type { KitTool, Out } from "@/lib/kit/types";
-import { Result } from "../KitWorkspace";
 import { clearHandoff, peekHandoff } from "../handoff";
 import { fontBase, fontFaces } from "@/lib/office/faces";
 import { clean, counts, FONTS, mmPx, pageSize, PAPERS, SIZES, tidy, toDocx, toText, type Paper } from "@/lib/kit/lib/docs";
 import { N_, useKitT } from "../words";
+import { blockOf, cellsInSelection, History, mergeCells, splitCell, toggleList, wrapLoose } from "./doc/dom";
+import { useEdFit } from "./ed/fit";
+import { Pop, Saved } from "./ed/Pop";
 
 const KEY = "allkit:doc";
 const STYLES: [string, string][] = [["p", N_("Normal text")], ["title", N_("Title")], ["h1", N_("Heading 1")], ["h2", N_("Heading 2")], ["h3", N_("Heading 3")], ["blockquote", N_("Quote")], ["pre", N_("Code")]];
@@ -25,135 +29,39 @@ const dated = (html: string) => { const d = new Date(); return html.replace(/\{d
 const TEMPLATES: [string, string, string][] = [
   ["blank", N_("Blank"), "<p><br></p>"],
   ["letter", N_("Letter"), "<p>Your name<br>Street address<br>City, postcode</p><p><br></p><p>{date}</p><p><br></p><p>Dear …,</p><p>Write your letter here.</p><p><br></p><p>Yours sincerely,</p><p><br></p><p>Your name</p>"],
+  ["cover", N_("Cover letter"), "<p><b>Your Name</b><br>email@example.com · +00 0000 000000</p><p>{date}</p><p>Hiring manager<br>Company name</p><p>Dear hiring manager,</p><p>I'm writing to apply for the role of … at …. In my current job as … I ….</p><p>What I'd bring to your team:</p><ul><li>A result you're proud of, with a number</li><li>A skill the job asks for, and where you used it</li></ul><p>I'd welcome the chance to talk about how I can help. Thank you for your time.</p><p>Yours sincerely,<br>Your Name</p>"],
   ["report", N_("Report"), "<h1 class=\"title\">Report title</h1><p>Prepared by … · {month}</p><h1>Summary</h1><p>The main findings in a few lines.</p><h1>Background</h1><p>…</p><h2>Details</h2><ul><li>First point</li><li>Second point</li></ul><table style=\"border-collapse:collapse;width:100%\"><tbody><tr><th>Item</th><th>Value</th></tr><tr><td>…</td><td>…</td></tr></tbody></table><h1>Next steps</h1><ol><li>…</li></ol>"],
+  ["essay", N_("Essay"), "<h1 class=\"title\">Essay title</h1><p>Your name · Course · {date}</p><h2>Introduction</h2><p>State the question and your answer to it in a few sentences.</p><h2>First argument</h2><p>…</p><h2>Second argument</h2><p>…</p><h2>Conclusion</h2><p>…</p><h2>References</h2><ol><li>Author, <i>Title</i>, year.</li></ol>"],
   ["resume", N_("Résumé"), "<h1 class=\"title\">Your Name</h1><p>email@example.com · +00 0000 000000 · City</p><h2>Experience</h2><p><b>Job title</b>, Company — 2023 to now</p><ul><li>What you achieved, with numbers</li></ul><h2>Education</h2><p><b>Degree</b>, University — 2022</p><h2>Skills</h2><p>…</p>"],
   ["notes", N_("Meeting notes"), "<h1>Meeting: …</h1><p><b>Date:</b> {date} · <b>Present:</b> …</p><h2>Agenda</h2><ol><li>…</li></ol><h2>Decisions</h2><ul><li>…</li></ul><h2>Actions</h2><table style=\"border-collapse:collapse;width:100%\"><tbody><tr><th>Who</th><th>What</th><th>By when</th></tr><tr><td>…</td><td>…</td><td>…</td></tr></tbody></table>"],
 ];
+const MARGINS = [[12.7, N_("Narrow (1.27 cm)")], [19.05, N_("Moderate (1.9 cm)")], [25.4, N_("Normal (2.54 cm)")], [38.1, N_("Wide (3.81 cm)")]] as const;
 
 const defaultPaper = (): Paper => ({ size: typeof navigator !== "undefined" && /^en-(US|CA)|es-(MX|US)|fil|^en-PH/i.test(navigator.language) ? "letter" : "a4", land: false, margin: 25.4 });
 
 function load(): { html: string; name: string; paper: Paper } | null {
   try { const v = JSON.parse(localStorage.getItem(KEY) ?? "null"); return v && typeof v.html === "string" ? v : null; } catch { return null; }
 }
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
-// The block (paragraph, heading, list item, cell) holding a node.
-const blockOf = (n: Node | null, root: HTMLElement): HTMLElement | null => {
-  for (let el = n instanceof Element ? n : n?.parentElement ?? null; el && el !== root; el = el.parentElement) if (/^(P|H[1-6]|LI|BLOCKQUOTE|PRE|TD|TH|DIV)$/.test(el.tagName)) return el as HTMLElement;
-  return null;
-};
-
-// Text typed straight onto the page (after select-all + delete, say) goes into a
-// paragraph, so styles, lists and Word export always have a block to work on. The
-// moved nodes keep their identity, so the caret is put back exactly where it was.
-const BLOCK = /^(P|H[1-6]|UL|OL|LI|TABLE|BLOCKQUOTE|PRE|DIV|HR|FIGURE)$/;
-function wrapLoose(root: HTMLElement) {
-  const loose = (n: Node) => (n.nodeType === 3 && n.textContent !== "") || (n instanceof Element && !BLOCK.test(n.tagName) && n.tagName !== "BR");
-  if (![...root.childNodes].some(loose)) return;
-  const sel = document.getSelection(), at = sel?.rangeCount ? [sel.anchorNode, sel.anchorOffset] as const : null;
-  let p: HTMLParagraphElement | null = null;
-  for (const n of [...root.childNodes]) {
-    if (loose(n) || (p && n.nodeName === "BR")) { if (!p) { p = document.createElement("p"); root.insertBefore(p, n); } p.appendChild(n); }
-    else p = null;
-  }
-  if (at?.[0] && root.contains(at[0]) && at[0] !== root) sel!.collapse(at[0], at[1]);
-}
-
-// Where the selection is, as child-index paths from the page, so it survives the page
-// being rebuilt from a snapshot (undo, redo).
-type Snap = { html: string; sel: [number[], number, number[], number] | null };
-const pathOf = (root: Node, n: Node): number[] | null => { const out: number[] = []; for (let x: Node | null = n; x && x !== root; x = x.parentNode) { if (!x.parentNode) return null; out.unshift([...x.parentNode.childNodes].indexOf(x as ChildNode)); } return out; };
-const nodeAt = (root: Node, path: number[]): Node | null => { let x: Node | null = root; for (const i of path) x = x?.childNodes[i] ?? null; return x; };
-function snapOf(root: HTMLElement): Snap {
-  const s = document.getSelection(), r = s?.rangeCount ? s.getRangeAt(0) : null;
-  const a = r && root.contains(r.startContainer) ? pathOf(root, r.startContainer) : null, b = r && root.contains(r.endContainer) ? pathOf(root, r.endContainer) : null;
-  return { html: root.innerHTML, sel: r && a && b ? [a, r.startOffset, b, r.endOffset] : null };
-}
-function applySnap(root: HTMLElement, snap: Snap) {
-  root.innerHTML = snap.html;
-  const s = document.getSelection(), r = document.createRange();
-  const a = snap.sel && nodeAt(root, snap.sel[0]), b = snap.sel && nodeAt(root, snap.sel[2]);
-  try { if (a && b) { r.setStart(a, snap.sel![1]); r.setEnd(b, snap.sel![3]); } else { r.selectNodeContents(root); r.collapse(false); } } catch { r.selectNodeContents(root); r.collapse(false); }
-  s?.removeAllRanges(); s?.addRange(r);
-}
-
-// Snapshots of the page after each change; typing within two seconds is one step.
-class History {
-  stack: Snap[] = []; i = -1; typing = false; at = 0;
-  reset(root: HTMLElement) { this.stack = [snapOf(root)]; this.i = 0; this.typing = false; }
-  record(root: HTMLElement, typing: boolean) {
-    const snap = snapOf(root), now = Date.now();
-    if (this.i >= 0 && this.stack[this.i].html === snap.html) { this.stack[this.i].sel = snap.sel; return; }
-    this.stack.length = this.i + 1;
-    if (typing && this.typing && now - this.at < 2000 && this.i > 0) this.stack[this.i] = snap;
-    else { this.stack.push(snap); if (this.stack.length > 200) this.stack.shift(); this.i = this.stack.length - 1; }
-    this.typing = typing; this.at = now;
-  }
-  step(root: HTMLElement, by: -1 | 1): boolean {
-    const j = this.i + by;
-    if (j < 0 || j >= this.stack.length) return false;
-    this.i = j; this.typing = false;
-    applySnap(root, this.stack[j]);
-    return true;
-  }
-}
-
-// Bullets and numbering, done on the page itself: the browsers' own list command nests
-// the list inside the paragraph (Chromium also throws the cursor to the line's start,
-// WebKit adds stray spans). Blocks become items of one list, joined to a list of the
-// same kind just before or after; pressing it again on items of that kind turns them
-// back into paragraphs. The cursor stays on the same letter.
-function toggleList(root: HTMLElement, blocks: HTMLElement[], kind: "ul" | "ol") {
-  const s = document.getSelection(), r = s?.rangeCount ? s.getRangeAt(0) : null;
-  let a: [Node, number] | null = r ? [r.startContainer, r.startOffset] : null, b: [Node, number] | null = r ? [r.endContainer, r.endOffset] : null;
-  const moved = new Map<Node, Node>();
-  const into = (from: HTMLElement, to: HTMLElement) => { while (from.firstChild) to.appendChild(from.firstChild); if (!to.firstChild) to.appendChild(document.createElement("br")); moved.set(from, to); };
-  const own = blocks.filter((x) => !/^(TD|TH)$/.test(x.tagName));
-  if (!own.length) return;
-  if (own.every((x) => x.tagName === "LI" && x.parentElement?.tagName.toLowerCase() === kind)) {
-    for (const li of own) {
-      const list = li.parentElement!, items = [...list.children], after = items.slice(items.indexOf(li) + 1);
-      const p = document.createElement("p");
-      into(li, p);
-      list.after(p);
-      if (after.length) { const rest = document.createElement(list.tagName); rest.append(...after); p.after(rest); }
-      li.remove();
-      if (!list.children.length) list.remove();
-    }
-  } else {
-    let list: Element | null = null;
-    for (const x of own) {
-      if (x.tagName === "LI") {
-        const l = x.parentElement!;
-        if (l.tagName.toLowerCase() !== kind) { const n = document.createElement(kind); n.append(...l.childNodes); l.replaceWith(n); list = n; } else list = l;
-        continue;
-      }
-      const li = document.createElement("li");
-      if (x.style.textAlign) li.style.textAlign = x.style.textAlign;
-      into(x, li);
-      const prev = x.previousElementSibling;
-      if (prev && prev.tagName.toLowerCase() === kind) { prev.appendChild(li); x.remove(); list = prev; }
-      else { const n = document.createElement(kind); n.appendChild(li); x.replaceWith(n); list = n; }
-    }
-    const next = list?.nextElementSibling;
-    if (list && next && next.tagName.toLowerCase() === kind) { list.append(...next.childNodes); next.remove(); }
-  }
-  const fix = (pt: [Node, number] | null): [Node, number] | null => (pt && moved.has(pt[0]) ? [moved.get(pt[0])!, pt[1]] : pt);
-  a = fix(a); b = fix(b);
-  if (s && a && b && root.contains(a[0]) && root.contains(b[0])) { try { s.setBaseAndExtent(a[0], a[1], b[0], b[1]); } catch { /* the cursor stays where the browser put it */ } }
-}
+type PopKind = "" | "find" | "link" | "table" | "page" | "new";
 
 export default function DocEditor({ tool }: { tool: KitTool }) {
   const t = useKitT();
+  const root = useRef<HTMLDivElement>(null);
+  const phone = useEdFit(root);
   const page = useRef<HTMLDivElement>(null), scroller = useRef<HTMLDivElement>(null);
   const [paper, setPaper] = useState<Paper>(defaultPaper);
   const [name, setName] = useState(() => t("Document"));
   const [zoom, setZoom] = useState<number | "fit">("fit"), [fitZ, setFitZ] = useState(1);
   const [stats, setStats] = useState({ words: 0, chars: 0, pages: 1 });
-  const [state, setState] = useState({ bold: false, italic: false, under: false, strike: false, sup: false, sub: false, block: "p", font: "Calibri", size: 11, align: "left", ul: false, ol: false, table: false });
-  const [panel, setPanel] = useState<"" | "find" | "link" | "table" | "page" | "new">("");
+  const [selWords, setSelWords] = useState(0);
+  const [state, setState] = useState({ bold: false, italic: false, under: false, strike: false, sup: false, sub: false, block: "p", font: "Calibri", size: 11, align: "left", ul: false, ol: false, table: false, merged: false });
+  const [pop, setPop] = useState<PopKind>("");
   const [find, setFind] = useState({ q: "", r: "", match: false, n: 0 });
   const [link, setLink] = useState("");
   const [img, setImg] = useState<HTMLImageElement | null>(null);
+  const [imgBox, setImgBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   // true: the draft is in this browser; false: it didn't fit (pictures fill the browser's storage).
   const [kept, setKept] = useState<boolean | null>(null);
   const [save, setSave] = useState("docx");
@@ -215,20 +123,20 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
     hist.record(p, typing);
   };
   // A change made: one undo step, and the draft kept.
-  const done = () => { record(); keep(); };
+  const done = () => { record(); keep(); placeImg(); };
   const history = (step: -1 | 1) => {
     const p = page.current;
     if (!p) return;
     if (typed.current) record(true);
     p.focus();
-    if (hist.step(p, step)) { keep(); measure(); }
+    if (hist.step(p, step)) { setImg(null); keep(); measure(); }
   };
   const setHtml = (html: string) => {
     const p = page.current;
     if (!p) return;
     p.innerHTML = clean(html) || "<p><br></p>";
     hist.reset(p);
-    setOut(null); setErr(""); keep(); measure();
+    setImg(null); setOut(null); setErr(""); keep(); measure();
   };
 
   // The last draft, or a dropped file.
@@ -268,12 +176,15 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
       const cs = getComputedStyle(el), b = blockOf(el, p);
       const q = (c: string) => { try { return document.queryCommandState(c); } catch { return false; } };
       const tag = b?.tagName.toLowerCase() ?? "p";
+      const td = el.closest("td,th") as HTMLTableCellElement | null;
       setState({
         bold: q("bold"), italic: q("italic"), under: q("underline"), strike: q("strikeThrough"), sup: q("superscript"), sub: q("subscript"),
         block: b?.classList.contains("title") ? "title" : ["h1", "h2", "h3", "blockquote", "pre"].includes(tag) ? tag : "p",
         font: cs.fontFamily.split(",")[0].replace(/["']/g, "").trim(), size: Math.round(parseFloat(cs.fontSize) * 0.75 * 2) / 2,
-        align: getComputedStyle(b ?? el).textAlign.replace("start", "left").replace("end", "right"), ul: el.closest("li")?.parentElement?.tagName === "UL", ol: el.closest("li")?.parentElement?.tagName === "OL", table: !!el.closest("td,th"),
+        align: getComputedStyle(b ?? el).textAlign.replace("start", "left").replace("end", "right"), ul: el.closest("li")?.parentElement?.tagName === "UL", ol: el.closest("li")?.parentElement?.tagName === "OL", table: !!td,
+        merged: !!td && (td.colSpan > 1 || td.rowSpan > 1),
       });
+      setSelWords(sel.isCollapsed ? 0 : counts(sel.toString()).words);
     };
     document.addEventListener("selectionchange", on);
     return () => document.removeEventListener("selectionchange", on);
@@ -298,6 +209,30 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
     return () => p.removeEventListener("beforeinput", on);
   }, []);
 
+  // ---------- the chosen picture: its frame and resize handle, drawn over the page ----------
+  const placeImg = useCallback(() => {
+    const s = scroller.current;
+    setImgBox((old) => {
+      const im = imgRef.current;
+      if (!s || !im || !im.isConnected) return old ? null : old;
+      const r = im.getBoundingClientRect(), sr = s.getBoundingClientRect();
+      const box = { x: Math.round(r.left - sr.left + s.scrollLeft), y: Math.round(r.top - sr.top + s.scrollTop), w: Math.round(r.width), h: Math.round(r.height) };
+      return old && old.x === box.x && old.y === box.y && old.w === box.w && old.h === box.h ? old : box;
+    });
+  }, []);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  useEffect(() => {
+    imgRef.current = img;
+    placeImg();
+    const p = page.current;
+    if (!img || !p) return;
+    const ro = new ResizeObserver(() => placeImg());
+    ro.observe(p);
+    return () => ro.disconnect();
+  }, [img, z, placeImg]);
+  const sizing = useRef<{ x: number; w: number } | null>(null);
+  const contentW = () => Math.round(mmPx(pw - 2 * paper.margin));
+
   // ---------- commands ----------
   // The live selection wins when it's still on the page: selectionchange fires a task
   // later, so a quick keystroke-then-command would otherwise act on the range before it.
@@ -305,7 +240,7 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
     const p = page.current, s = document.getSelection();
     if (!p) return;
     const live = s?.rangeCount && p.contains(s.getRangeAt(0).startContainer) ? s.getRangeAt(0).cloneRange() : null, r = live ?? savedRange.current;
-    p.focus();
+    p.focus({ preventScroll: true });
     if (r && p.contains(r.startContainer)) { s?.removeAllRanges(); s?.addRange(r); }
     // Typing not yet in the history goes in first, so undoing this command lands on it.
     if (typed.current) record(true);
@@ -335,32 +270,36 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
   const list = (kind: "ul" | "ol") => { restore(); toggleList(page.current!, blocksInSelection(), kind); done(); };
   const insertHtml = (html: string) => { restore(); document.execCommand("insertHTML", false, html); done(); };
   const cell = () => { const s = document.getSelection(); return (s?.anchorNode instanceof Element ? s.anchorNode : s?.anchorNode?.parentElement)?.closest("td,th") as HTMLTableCellElement | null; };
-  const tableOp = (op: "rowAbove" | "rowBelow" | "colLeft" | "colRight" | "delRow" | "delCol" | "delTable") => {
+  const tableOp = (op: "rowAbove" | "rowBelow" | "colLeft" | "colRight" | "delRow" | "delCol" | "delTable" | "merge" | "split") => {
+    restore();
     const c = cell();
     if (!c) return;
+    if (op === "merge") { if (!mergeCells(cellsInSelection(page.current!))) setErr(t("Choose two or more cells next to each other, in a rectangle, to merge them.")); else setErr(""); done(); return; }
+    if (op === "split") { splitCell(c); done(); return; }
     const tr = c.parentElement as HTMLTableRowElement, table = c.closest("table")!, i = c.cellIndex;
     const blank = (tag = "td") => { const n = document.createElement(tag); n.innerHTML = "<br>"; return n; };
-    if (op === "rowAbove" || op === "rowBelow") { const n = document.createElement("tr"); [...tr.cells].forEach(() => n.appendChild(blank())); tr.parentElement!.insertBefore(n, op === "rowAbove" ? tr : tr.nextSibling); }
+    if (op === "rowAbove" || op === "rowBelow") { const n = document.createElement("tr"); [...tr.cells].forEach((x) => { for (let k = 0; k < (x.colSpan || 1); k++) n.appendChild(blank()); }); tr.parentElement!.insertBefore(n, op === "rowAbove" ? tr : tr.nextSibling); }
     else if (op === "colLeft" || op === "colRight") for (const row of table.rows) { const ref = row.cells[i]; const n = blank(ref?.tagName.toLowerCase()); row.insertBefore(n, op === "colLeft" ? ref ?? null : ref?.nextSibling ?? null); }
     else if (op === "delRow") { tr.remove(); if (!table.rows.length) table.remove(); }
     else if (op === "delCol") { for (const row of table.rows) row.cells[i]?.remove(); if (!table.rows[0]?.cells.length) table.remove(); }
     else table.remove();
     done();
   };
+  const shade = (color: string) => { restore(); const cs = cellsInSelection(page.current!); cs.forEach((td) => { td.style.backgroundColor = color; }); if (cs.length) done(); };
   const table = (rows: number, cols: number) => {
     const cells = (tag: string) => Array.from({ length: cols }, () => `<${tag}><br></${tag}>`).join("");
     insertHtml(`<table data-new="1"><tbody><tr>${cells("th")}</tr>${Array.from({ length: rows - 1 }, () => `<tr>${cells("td")}</tr>`).join("")}</tbody></table><p><br></p>`);
     // The cursor goes into the first cell, ready to type.
-    const t = page.current?.querySelector("table[data-new]");
-    if (t) {
-      t.removeAttribute("data-new");
-      const first = t.querySelector("th,td")!, r = document.createRange();
+    const tb = page.current?.querySelector("table[data-new]");
+    if (tb) {
+      tb.removeAttribute("data-new");
+      const first = tb.querySelector("th,td")!, r = document.createRange();
       r.selectNodeContents(first); r.collapse(true);
       const s = document.getSelection(); s?.removeAllRanges(); s?.addRange(r);
     }
     tidy(page.current!);
     done();
-    setPanel("");
+    setPop("");
   };
   const picture = async (f?: File | null) => {
     if (!f) return;
@@ -369,9 +308,22 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
     const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
     c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
     const url = c.toDataURL(/png|gif|svg/i.test(f.type) ? "image/png" : "image/jpeg", 0.88);
-    const w = Math.min(c.width, Math.round(mmPx(pw - 2 * paper.margin)));
+    const w = Math.min(c.width, contentW());
     insertHtml(`<img src="${url}" width="${w}" alt="">`);
   };
+  // How words flow round the chosen picture.
+  const wrapImg = (how: "inline" | "left" | "right" | "center") => {
+    if (!img) return;
+    const s = img.style;
+    s.float = how === "left" || how === "right" ? how : "";
+    s.display = how === "center" ? "block" : "";
+    s.marginLeft = how === "center" ? "auto" : how === "right" ? "12px" : "";
+    s.marginRight = how === "center" ? "auto" : how === "left" ? "12px" : "";
+    s.marginBottom = how === "left" || how === "right" ? "6px" : "";
+    if (!img.getAttribute("style")?.trim()) img.removeAttribute("style");
+    done();
+  };
+  const imgWrap = img ? (img.style.float === "left" ? "left" : img.style.float === "right" ? "right" : img.style.display === "block" ? "center" : "inline") : "inline";
 
   // ---------- find and replace ----------
   const matches = (q: string, caseSens: boolean) => {
@@ -379,8 +331,8 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
     if (!p || !q) return [];
     const out: Range[] = [], walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), needle = caseSens ? q : q.toLowerCase();
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      const t = caseSens ? n.textContent! : n.textContent!.toLowerCase();
-      for (let i = t.indexOf(needle); i >= 0; i = t.indexOf(needle, i + needle.length)) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + needle.length); out.push(r); }
+      const tx = caseSens ? n.textContent! : n.textContent!.toLowerCase();
+      for (let i = tx.indexOf(needle); i >= 0; i = tx.indexOf(needle, i + needle.length)) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + needle.length); out.push(r); }
     }
     return out;
   };
@@ -394,8 +346,8 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
     next.startContainer.parentElement?.scrollIntoView({ block: "center" });
   };
   const replaceOne = () => {
-    const sel = document.getSelection(), t = sel?.toString() ?? "";
-    if (t && (find.match ? t === find.q : t.toLowerCase() === find.q.toLowerCase())) { document.execCommand("insertText", false, find.r); done(); }
+    const sel = document.getSelection(), tx = sel?.toString() ?? "";
+    if (tx && (find.match ? tx === find.q : tx.toLowerCase() === find.q.toLowerCase())) { document.execCommand("insertText", false, find.r); done(); }
     findNext();
   };
   const replaceAll = () => {
@@ -418,13 +370,16 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
       let html = "";
       if (ext === "docx") {
         const { docxHtml } = await import("@/lib/office/html");
-        const full = await docxHtml(new Uint8Array(await f.arrayBuffer()));
+        const { docxHeadFoot } = await import("@/lib/kit/lib/docs");
+        const data = new Uint8Array(await f.arrayBuffer());
+        const full = await docxHtml(data);
+        const hf = await docxHeadFoot(data).catch(() => ({}));
         html = full.slice(full.indexOf("<body>") + 6, full.lastIndexOf("</body>"));
         const m = full.match(/@page \{ size: ([\d.]+)pt ([\d.]+)pt; margin: ([\d.]+)pt/);
-        if (m) {
+        if (m && ticket === opening.current) {
           const wmm = (+m[1] / 72) * 25.4, hmm = (+m[2] / 72) * 25.4, land = wmm > hmm, [a, b] = land ? [hmm, wmm] : [wmm, hmm];
           const size = (Object.keys(PAPERS) as Paper["size"][]).find((k) => Math.abs(PAPERS[k][0] - a) < 3 && Math.abs(PAPERS[k][1] - b) < 3) ?? "a4";
-          if (ticket === opening.current) setPaper({ size, land, margin: Math.round(((+m[3] / 72) * 25.4) * 10) / 10 });
+          setPaper({ size, land, margin: Math.round(((+m[3] / 72) * 25.4) * 10) / 10, ...hf });
         }
       } else if (ext === "html" || ext === "htm") {
         const src = await f.text();
@@ -446,11 +401,11 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
     const p = page.current;
     if (!p) return;
     if (timer.current) persist();
-    setBusy(true); setErr(""); setOut(null);
+    setBusy(true); setErr(""); setOut(null); setPop("");
     try {
       const file = name.trim() || t("Document");
       if (save === "docx" || save === "pdf") {
-        const docx = await toDocx(p, paper, file);
+        const docx = await toDocx(p, paper, file, t("Page {n} of {total}"));
         if (save === "docx") setOut({ files: [{ name: `${file}.docx`, blob: docx, detail: t("{n|one:# word|other:# words}", { n: stats.words.toLocaleString() }) }] });
         else {
           const { officePdf } = await import("@/lib/office/topdf");
@@ -458,7 +413,8 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
           setOut({ pdf: new Blob([pdf as BlobPart], { type: "application/pdf" }), name: `${file}.pdf` });
         }
       } else if (save === "html") {
-        const html = `<!doctype html><html><head><meta charset="utf-8"><title>${file.replace(/</g, "&lt;")}</title><style>body{font:11pt/1.15 Calibri,Carlito,Arial,sans-serif;max-width:${Math.round(mmPx(pw - 2 * paper.margin))}px;margin:40px auto;padding:0 16px;color:#111}table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px 6px}img{max-width:100%}hr.page-break{break-after:page;border:0}</style></head><body>${p.innerHTML}</body></html>`;
+        const hf = (s: string | undefined, tag: string) => (s?.trim() ? `<${tag} style="color:#666;font-size:9pt;text-align:center;margin:0 0 16px">${esc(s.trim())}</${tag}>` : "");
+        const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(file)}</title><style>body{font:11pt/1.15 Calibri,Carlito,Arial,sans-serif;max-width:${contentW()}px;margin:40px auto;padding:0 16px;color:#111}table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px 6px}img{max-width:100%}hr.page-break{break-after:page;border:0}</style></head><body>${hf(paper.head, "header")}${p.innerHTML}${hf(paper.foot, "footer")}</body></html>`;
         setOut({ html, name: `${file}.html` });
       } else if (save === "md") {
         const { htmlToMarkdown } = await import("@/lib/kit/lib/markdown");
@@ -475,17 +431,18 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
     if (e.key === "Tab" && out) return;
     if (mod && !e.altKey && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y")) { e.preventDefault(); history(e.key.toLowerCase() === "y" || e.shiftKey ? 1 : -1); return; }
     if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); void saveAs(); return; }
-    if (mod && e.key.toLowerCase() === "f") { e.preventDefault(); setPanel("find"); return; }
-    if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); setPanel("link"); return; }
+    if (mod && e.key.toLowerCase() === "f") { e.preventDefault(); setPop("find"); return; }
+    if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); setLink(""); setPop("link"); return; }
     // Done here so every browser gives the same <b>/<i>/<u>, not only those that map the keys.
     const mark = { b: "bold", i: "italic", u: "underline" }[e.key.toLowerCase()];
     if (mod && !e.shiftKey && !e.altKey && mark) { e.preventDefault(); exec(mark, undefined, false); return; }
+    if ((e.key === "Delete" || e.key === "Backspace") && img && page.current?.contains(img)) { e.preventDefault(); img.remove(); setImg(null); done(); return; }
     if (e.key === "Tab") {
       const c = cell();
       if (c) { e.preventDefault(); const cells = [...c.closest("table")!.querySelectorAll("td,th")], i = cells.indexOf(c) + (e.shiftKey ? -1 : 1), n = cells[i]; if (n) { const r = document.createRange(); r.selectNodeContents(n); r.collapse(false); const s = document.getSelection(); s?.removeAllRanges(); s?.addRange(r); } else if (!e.shiftKey) { tableOp("rowBelow"); } return; }
       e.preventDefault();
       if (state.ul || state.ol) document.execCommand(e.shiftKey ? "outdent" : "indent");
-      else document.execCommand("insertText", false, " ");
+      else document.execCommand("insertText", false, " ");
     }
   };
   // Pasted HTML is cleaned the same way as opened files; pasted pictures go in as pictures.
@@ -501,33 +458,32 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
     <button key={label} type="button" aria-pressed={on} aria-label={label} title={key ? `${label} (${key})` : label} onMouseDown={(e) => e.preventDefault()} onClick={run}
       className={`icon-btn h-8 w-8 shrink-0 ${on ? "bg-brand text-brand-ink" : ""}`}>{icon}</button>
   );
-  const sep = (k: string) => <span key={k} className="mx-0.5 h-6 w-px shrink-0 bg-line" />;
+  const sep = (k: string) => <span key={k} className="ed-sep" aria-hidden="true" />;
   const sel = (label: string, value: string, opts: [string, string][], set: (v: string) => void, w = "w-32") => (
     <select aria-label={label} title={label} className={`field h-8 shrink-0 px-2 py-0 text-[13px] ${w}`} value={value} onMouseDown={() => restore()} onChange={(e) => set(e.target.value)}>
       {!opts.some(([v]) => v === value) && <option value={value}>{value}</option>}
       {opts.map(([v, n]) => <option key={v} value={v}>{t(n)}</option>)}
     </select>
   );
+  const toggle = (k: PopKind) => setPop((p) => (p === k ? "" : k));
+  const setP = (patch: Partial<Paper>) => { setPaper((p) => ({ ...p, ...patch })); keep(); };
+  const paperName = PAPERS[paper.size][2];
+  const numText = paper.num === "of" ? t("Page {n} of {total}", { n: stats.pages, total: stats.pages }) : paper.num ? String(stats.pages) : "";
 
   return (
-    <div className="doc grid gap-3">
+    <div ref={root} className="ed doc" data-phone={phone || undefined}>
       <style>{fontFaces(fontBase())}</style>
-      <div className="flex flex-wrap items-center gap-2">
-        <input aria-label={t("Document name")} className="field h-9 w-56 font-semibold" value={name} onChange={(e) => { setName(e.target.value); keep(); }} />
-        <span className="text-[13px] text-muted" aria-live="polite">{kept ? t("Kept in this browser") : kept === false ? t("Too big to keep in this browser: save it as a file") : ""}</span>
+      <div className="ed-head">
+        <input aria-label={t("Document name")} className="field ed-name h-9 font-semibold" value={name} onChange={(e) => { setName(e.target.value); keep(); }} />
+        <span className="ed-kept ed-hide-phone" aria-live="polite">{kept ? t("Kept in this browser") : kept === false ? t("Too big to keep in this browser: save it as a file") : ""}</span>
         <span id="doc-keys" className="sr-only">{t("Tab indents. To leave the page, press Escape, then Tab.")}</span>
-        <span className="ms-auto flex flex-wrap gap-2">
-          <button type="button" className="btn h-9" onClick={() => setPanel(panel === "new" ? "" : "new")}><FilePlus2 size={16} />{t("New")}</button>
-          <label className="btn h-9 cursor-pointer"><FileUp size={16} />{t("Open")}<input type="file" className="sr-only" accept=".docx,.html,.htm,.md,.markdown,.txt,text/plain" onChange={(e) => { void openFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
-        </span>
+        <span className="ed-grow" />
+        <button type="button" className="btn h-9 px-3" aria-label={t("New")} aria-pressed={pop === "new"} onClick={() => toggle("new")}><FilePlus2 size={16} /><span className="ed-hide-phone">{t("New")}</span></button>
+        <label className="btn h-9 cursor-pointer px-3" title={t("Open")}><FileUp size={16} /><span className="ed-hide-phone">{t("Open")}</span><input type="file" className="sr-only" aria-label={t("Open")} accept=".docx,.html,.htm,.md,.markdown,.txt,text/plain" onChange={(e) => { void openFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        <select aria-label={t("Save as")} title={t("Save as")} className="field h-9 w-28 px-2 py-0 text-[13px] md:w-40" value={save} onChange={(e) => setSave(e.target.value)}><option value="docx">Word (.docx)</option><option value="pdf">PDF</option><option value="html">{t("Web page (.html)")}</option><option value="md">Markdown (.md)</option><option value="txt">{t("Plain text (.txt)")}</option></select>
+        <button type="button" className="btn btn-primary h-9 px-3" aria-label={t("Save")} onClick={saveAs} disabled={busy}><Download size={16} /><span className="ed-hide-phone">{busy ? t("Saving…") : t("Save")}</span></button>
       </div>
-      {panel === "new" && (
-        <div className="card flex flex-wrap gap-2 p-3" role="group" aria-label={t("Start from")}>
-          {TEMPLATES.map(([k, n, html]) => <button key={k} type="button" className="btn h-9" onClick={() => { setName(k === "blank" ? t("Document") : t(n)); setHtml(dated(html)); setPanel(""); page.current?.focus(); }}>{t(n)}</button>)}
-          <span className="self-center text-[13px] text-muted">{t("Starting again replaces what's on the page.")}</span>
-        </div>
-      )}
-      <div className="doc-bar card flex items-center gap-1 overflow-x-auto p-1.5 lg:flex-wrap" role="toolbar" aria-label={t("Formatting")}>
+      <div className="ed-bar" data-wrap role="toolbar" aria-label={t("Formatting")}>
         {btn(false, <Undo2 size={15} />, t("Undo"), () => history(-1), "Ctrl+Z")}{btn(false, <Redo2 size={15} />, t("Redo"), () => history(1), "Ctrl+Y")}{sep("s0")}
         {sel(t("Style"), state.block, STYLES, style)}
         {sel(t("Font"), state.font, FONTS, (v) => exec("fontName", v), "w-36")}
@@ -544,85 +500,131 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
         {sel(t("Line spacing"), "", [["", N_("Spacing")], ...SPACING], (v) => v && spacing(v), "w-24")}{sep("s3")}
         {btn(state.ul, <List size={15} />, t("Bullets"), () => list("ul"))}{btn(state.ol, <ListOrdered size={15} />, t("Numbering"), () => list("ol"))}
         {btn(false, <IndentDecrease size={15} />, t("Decrease indent"), () => exec("outdent"))}{btn(false, <IndentIncrease size={15} />, t("Increase indent"), () => exec("indent"))}{sep("s4")}
-        {btn(panel === "link", <Link2 size={15} />, t("Link"), () => { setLink(""); setPanel(panel === "link" ? "" : "link"); }, "Ctrl+K")}
+        {btn(pop === "link", <Link2 size={15} />, t("Link"), () => { setLink(""); toggle("link"); }, "Ctrl+K")}
         <label className="icon-btn h-8 w-8 shrink-0 cursor-pointer" title={t("Picture")} onMouseDown={() => restore()}><ImagePlus size={15} /><input type="file" accept="image/*" aria-label={t("Insert a picture")} className="sr-only" onChange={(e) => { void picture(e.target.files?.[0]); e.target.value = ""; }} /></label>
-        {btn(panel === "table", <Table2 size={15} />, t("Table"), () => setPanel(panel === "table" ? "" : "table"))}
+        {btn(pop === "table", <Table2 size={15} />, t("Table"), () => toggle("table"))}
         {btn(false, <Minus size={15} />, t("Horizontal line"), () => exec("insertHorizontalRule"))}
         {btn(false, <Scissors size={15} />, t("Page break"), () => insertHtml('<hr class="page-break"><p><br></p>'))}{sep("s5")}
-        {btn(panel === "find", <Search size={15} />, t("Find and replace"), () => setPanel(panel === "find" ? "" : "find"), "Ctrl+F")}
-        <button type="button" className="pill h-8 shrink-0 px-2 text-[13px]" onClick={() => setPanel(panel === "page" ? "" : "page")} aria-pressed={panel === "page"} aria-label={paper.land ? t("Page setup: {paper}, landscape", { paper: PAPERS[paper.size][2] }) : t("Page setup: {paper}", { paper: PAPERS[paper.size][2] })} title={t("Paper, orientation and margins")}>{PAPERS[paper.size][2]}{paper.land ? " ⟷" : ""}</button>
-        {btn(false, <ZoomOut size={15} />, t("Zoom out"), () => setZoom(Math.max(0.3, z - 0.1)))}
-        <button type="button" className="pill h-8 shrink-0 px-2 text-[13px] tabular" onClick={() => setZoom(zoom === "fit" ? (reflow ? fitZ : 1) : "fit")} title={reflow ? t("Show the whole page") : t("Fit to width or 100%")}>{reflow ? t("Page") : zoom === "fit" ? t("Fit") : `${Math.round(z * 100)}%`}</button>
-        {btn(false, <ZoomIn size={15} />, t("Zoom in"), () => setZoom(Math.min(3, z + 0.1)))}
+        {btn(pop === "find", <Search size={15} />, t("Find and replace"), () => toggle("find"), "Ctrl+F")}
+        <button type="button" className="pill h-8 shrink-0 gap-1 px-2 text-[13px]" onClick={() => toggle("page")} aria-pressed={pop === "page"} aria-label={paper.land ? t("Page setup: {paper}, landscape", { paper: paperName }) : t("Page setup: {paper}", { paper: paperName })} title={t("Paper, margins, header, footer and page numbers")}><PanelTop size={14} />{paperName}{paper.land ? " ⟷" : ""}</button>
       </div>
-      {panel === "link" && (
-        <form className="card flex flex-wrap items-center gap-2 p-3" onSubmit={(e) => { e.preventDefault(); const u = link.trim(); if (u) exec("createLink", /^(https?:|mailto:|tel:|#)/i.test(u) ? u : `https://${u}`); setPanel(""); }}>
-          <input className="field h-9 min-w-0 flex-1" aria-label={t("Web address")} placeholder={t("example.com or name@example.com")} value={link} onChange={(e) => setLink(e.target.value)} autoFocus />
-          <button className="btn btn-primary h-9" type="submit">{t("Add link")}</button>
-          <button className="btn h-9" type="button" onClick={() => { exec("unlink"); setPanel(""); }}>{t("Remove link")}</button>
-        </form>
-      )}
-      {panel === "table" && (
-        <div className="card flex flex-wrap items-center gap-3 p-3">
-          <span className="text-[13px] text-muted">{t("New table")}</span>
-          {[[2, 2], [3, 3], [4, 3], [5, 4], [8, 5]].map(([r, c]) => <button key={`${r}x${c}`} type="button" className="btn h-8" onMouseDown={(e) => e.preventDefault()} onClick={() => table(r, c)}>{c} × {r}</button>)}
-          {state.table && <>
-            <span className="h-6 w-px bg-line" />
-            {([["rowAbove", N_("Row above")], ["rowBelow", N_("Row below")], ["colLeft", N_("Column left")], ["colRight", N_("Column right")], ["delRow", N_("Delete row")], ["delCol", N_("Delete column")], ["delTable", N_("Delete table")]] as const).map(([op, l]) => <button key={op} type="button" className="btn h-8" onMouseDown={(e) => e.preventDefault()} onClick={() => tableOp(op)}>{t(l)}</button>)}
-          </>}
+      <div className="ed-main">
+        <div ref={scroller} className="ed-work ed-scroll doc-desk rounded-[16px] p-3" onScroll={() => { if (img) placeImg(); }}
+          onClick={(e) => { const el = e.target as HTMLElement; setImg(el.tagName === "IMG" && page.current?.contains(el) ? (el as HTMLImageElement) : null); }}>
+          <div className="relative mx-auto" style={{ width: reflow ? "100%" : mmPx(pw) * z }}>
+            <div ref={page} className="doc-page" data-reflow={reflow || undefined} contentEditable suppressContentEditableWarning spellCheck aria-label={t("Document text")} role="textbox" aria-multiline="true" aria-describedby="doc-keys"
+              style={reflow ? { width: "100%", minHeight: "100%", padding: 16 } : { width: mmPx(pw), minHeight: mmPx(ph), padding: mmPx(paper.margin), zoom: z, ["--page-h" as string]: `${mmPx(ph)}px` }}
+              onInput={(e) => {
+                if (page.current) wrapLoose(page.current);
+                const it = (e.nativeEvent as InputEvent).inputType ?? "";
+                if (/^(insertText|insertCompositionText|deleteContent|deleteWord|insertReplacementText)/.test(it)) { if (typed.current) clearTimeout(typed.current); typed.current = setTimeout(() => record(true), 400); }
+                else record();
+                keep();
+                if (img) placeImg();
+              }} onKeyDown={onKey} onPaste={onPaste} />
+            {/* The header in the first page's top margin, the footer and page number in the last one's bottom margin: in the saved file they're on every page. */}
+            {!reflow && paper.head?.trim() && <div className="doc-hf" aria-hidden="true" style={{ top: mmPx(paper.margin) * z * 0.38, insetInline: mmPx(paper.margin) * z, fontSize: 12 * z }}>{paper.head}</div>}
+            {!reflow && (paper.foot?.trim() || paper.num) && <div className="doc-hf" aria-hidden="true" style={{ bottom: mmPx(paper.margin) * z * 0.38, insetInline: mmPx(paper.margin) * z, fontSize: 12 * z, textAlign: paper.num === "r" ? "right" : "center" }}>{[paper.foot?.trim(), numText].filter(Boolean).join("  ·  ")}</div>}
+          </div>
+          {img && imgBox && (
+            <div className="doc-imgsel" style={{ left: imgBox.x, top: imgBox.y, width: imgBox.w, height: imgBox.h }}>
+              <span className="doc-imgh" role="slider" aria-label={t("Picture width")} aria-valuenow={img.width} aria-valuemin={24} aria-valuemax={contentW()} tabIndex={0} title={t("Drag to resize")}
+                onKeyDown={(e) => { const d = e.key === "ArrowRight" || e.key === "ArrowUp" ? 10 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -10 : 0; if (d) { e.preventDefault(); img.removeAttribute("height"); img.width = Math.max(24, Math.min(contentW(), img.width + d)); done(); } }}
+                onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); sizing.current = { x: e.clientX, w: img.width }; }}
+                onPointerMove={(e) => { const s = sizing.current; if (!s) return; img.removeAttribute("height"); img.width = Math.round(Math.max(24, Math.min(contentW(), s.w + (e.clientX - s.x) / z))); placeImg(); }}
+                onPointerUp={() => { if (sizing.current) { sizing.current = null; done(); } }} onPointerCancel={() => { sizing.current = null; }} onClick={(e) => e.stopPropagation()} />
+            </div>
+          )}
         </div>
-      )}
-      {panel === "find" && (
-        <div className="card flex flex-wrap items-center gap-2 p-3">
-          <input className="field h-9 w-44" aria-label={t("Find")} placeholder={t("Find")} value={find.q} onChange={(e) => setFind({ ...find, q: e.target.value, n: matches(e.target.value, find.match).length })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); findNext(); } }} autoFocus />
-          <input className="field h-9 w-44" aria-label={t("Replace with")} placeholder={t("Replace with")} value={find.r} onChange={(e) => setFind({ ...find, r: e.target.value })} />
-          <label className="flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={find.match} onChange={(e) => setFind({ ...find, match: e.target.checked, n: matches(find.q, e.target.checked).length })} />{t("Match case")}</label>
-          <button type="button" className="btn h-9" onClick={findNext}><Search size={15} />{t("Next")}</button>
-          <button type="button" className="btn h-9" onClick={replaceOne}><Replace size={15} />{t("Replace")}</button>
-          <button type="button" className="btn h-9" onClick={replaceAll}>{t("Replace all")}</button>
-          <span className="text-[13px] text-muted" aria-live="polite">{find.q ? t("{n} found", { n: find.n }) : ""}</span>
-        </div>
-      )}
-      {panel === "page" && (
-        <div className="card flex flex-wrap items-end gap-3 p-3">
-          <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Paper")}<select className="field h-9" value={paper.size} onChange={(e) => { setPaper({ ...paper, size: e.target.value as Paper["size"] }); keep(); }}>{(Object.keys(PAPERS) as Paper["size"][]).map((k) => <option key={k} value={k}>{PAPERS[k][2]} ({PAPERS[k][0]} × {PAPERS[k][1]} mm)</option>)}</select></label>
-          <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Orientation")}<select className="field h-9" value={paper.land ? "l" : "p"} onChange={(e) => { setPaper({ ...paper, land: e.target.value === "l" }); keep(); }}><option value="p">{t("Portrait")}</option><option value="l">{t("Landscape")}</option></select></label>
-          <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Margins")}<select className="field h-9" value={String(paper.margin)} onChange={(e) => { setPaper({ ...paper, margin: +e.target.value }); keep(); }}>{([[12.7, N_("Narrow (1.27 cm)")], [19.05, N_("Moderate (1.9 cm)")], [25.4, N_("Normal (2.54 cm)")], [38.1, N_("Wide (3.81 cm)")]] as const).map(([v, l]) => <option key={v} value={String(v)}>{t(l)}</option>)}{![12.7, 19.05, 25.4, 38.1].includes(paper.margin) && <option value={String(paper.margin)}>{paper.margin} mm</option>}</select></label>
-        </div>
-      )}
-      <div ref={scroller} className="doc-desk overflow-auto rounded-[16px] p-3" onClick={(e) => { const t = e.target as HTMLElement; setImg(t.tagName === "IMG" && page.current?.contains(t) ? (t as HTMLImageElement) : null); }}>
-        <div className="mx-auto" style={{ width: reflow ? "100%" : mmPx(pw) * z }}>
-          <div ref={page} className="doc-page" data-reflow={reflow || undefined} contentEditable suppressContentEditableWarning spellCheck aria-label={t("Document text")} role="textbox" aria-multiline="true" aria-describedby="doc-keys"
-            style={reflow ? { width: "100%", minHeight: "60vh", padding: 16 } : { width: mmPx(pw), minHeight: mmPx(ph), padding: mmPx(paper.margin), zoom: z, ["--page-h" as string]: `${mmPx(ph)}px` }}
-            onInput={(e) => {
-              if (page.current) wrapLoose(page.current);
-              const t = (e.nativeEvent as InputEvent).inputType ?? "";
-              if (/^(insertText|insertCompositionText|deleteContent|deleteWord|insertReplacementText)/.test(t)) { if (typed.current) clearTimeout(typed.current); typed.current = setTimeout(() => record(true), 400); }
-              else record();
-              keep();
-            }} onKeyDown={onKey} onPaste={onPaste} />
-        </div>
+        {pop === "new" && (
+          <Pop title={t("Start from")} onClose={() => setPop("")}>
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label={t("Start from")}>
+              {TEMPLATES.map(([k, n, html]) => <button key={k} type="button" className="btn h-9 justify-start" onClick={() => { setName(k === "blank" ? t("Document") : t(n)); setHtml(dated(html)); setPop(""); page.current?.focus(); }}>{t(n)}</button>)}
+            </div>
+            <p className="text-[13px] text-muted">{t("Starting again replaces what's on the page.")}</p>
+          </Pop>
+        )}
+        {pop === "link" && (
+          <Pop title={t("Link")} onClose={() => setPop("")}>
+            <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); const u = link.trim(); if (u) exec("createLink", /^(https?:|mailto:|tel:|#)/i.test(u) ? u : `https://${u}`); setPop(""); }}>
+              <input className="field h-9 min-w-0" aria-label={t("Web address")} placeholder={t("example.com or name@example.com")} value={link} onChange={(e) => setLink(e.target.value)} autoFocus />
+              <div className="flex gap-2">
+                <button className="btn btn-primary h-9" type="submit">{t("Add link")}</button>
+                <button className="btn h-9" type="button" onClick={() => { exec("unlink"); setPop(""); }}>{t("Remove link")}</button>
+              </div>
+            </form>
+          </Pop>
+        )}
+        {pop === "table" && (
+          <Pop title={t("Table")} onClose={() => setPop("")}>
+            <span className="text-[13px] text-muted">{t("New table")}</span>
+            <div className="flex flex-wrap gap-2">
+              {[[2, 2], [3, 3], [4, 3], [5, 4], [8, 5]].map(([r, c]) => <button key={`${r}x${c}`} type="button" className="btn h-8" onMouseDown={(e) => e.preventDefault()} onClick={() => table(r, c)}>{c} × {r}</button>)}
+            </div>
+            <span className="text-[13px] text-muted">{state.table ? t("This table") : t("Put the cursor in a table to change it.")}</span>
+            <div className="grid grid-cols-2 gap-2">
+              {([["rowAbove", N_("Row above")], ["rowBelow", N_("Row below")], ["colLeft", N_("Column left")], ["colRight", N_("Column right")], ["merge", N_("Merge cells")], ["split", N_("Split cell")], ["delRow", N_("Delete row")], ["delCol", N_("Delete column")], ["delTable", N_("Delete table")]] as const).map(([op, l]) => (
+                <button key={op} type="button" className="btn h-8 justify-start" disabled={!state.table || (op === "split" && !state.merged)} onMouseDown={(e) => e.preventDefault()} onClick={() => tableOp(op)}>{t(l)}</button>
+              ))}
+              <label className={`btn h-8 cursor-pointer justify-start ${state.table ? "" : "pointer-events-none opacity-50"}`} onMouseDown={() => restore()}><span className="h-3.5 w-3.5 rounded-sm border border-line bg-[#fde68a]" />{t("Cell shading")}<input type="color" aria-label={t("Cell shading")} defaultValue="#fde68a" className="sr-only" onChange={(e) => shade(e.target.value)} /></label>
+            </div>
+          </Pop>
+        )}
+        {pop === "find" && (
+          <Pop title={t("Find and replace")} onClose={() => setPop("")}>
+            <input className="field h-9" aria-label={t("Find")} placeholder={t("Find")} value={find.q} onChange={(e) => setFind({ ...find, q: e.target.value, n: matches(e.target.value, find.match).length })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); findNext(); } }} autoFocus />
+            <input className="field h-9" aria-label={t("Replace with")} placeholder={t("Replace with")} value={find.r} onChange={(e) => setFind({ ...find, r: e.target.value })} />
+            <label className="flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={find.match} onChange={(e) => setFind({ ...find, match: e.target.checked, n: matches(find.q, e.target.checked).length })} />{t("Match case")}</label>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className="btn h-9" onClick={findNext}><Search size={15} />{t("Next")}</button>
+              <button type="button" className="btn h-9" onClick={replaceOne}><Replace size={15} />{t("Replace")}</button>
+              <button type="button" className="btn h-9" onClick={replaceAll}>{t("Replace all")}</button>
+              <span className="text-[13px] text-muted" aria-live="polite">{find.q ? t("{n} found", { n: find.n }) : ""}</span>
+            </div>
+          </Pop>
+        )}
+        {pop === "page" && (
+          <Pop title={t("Page setup")} onClose={() => setPop("")}>
+            <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Paper")}<select className="field h-9" value={paper.size} onChange={(e) => setP({ size: e.target.value as Paper["size"] })}>{(Object.keys(PAPERS) as Paper["size"][]).map((k) => <option key={k} value={k}>{PAPERS[k][2]} ({PAPERS[k][0]} × {PAPERS[k][1]} mm)</option>)}</select></label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Orientation")}<select className="field h-9" value={paper.land ? "l" : "p"} onChange={(e) => setP({ land: e.target.value === "l" })}><option value="p">{t("Portrait")}</option><option value="l">{t("Landscape")}</option></select></label>
+              <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Margins")}<select className="field h-9" value={String(paper.margin)} onChange={(e) => setP({ margin: +e.target.value })}>{MARGINS.map(([v, l]) => <option key={v} value={String(v)}>{t(l)}</option>)}{!MARGINS.some(([v]) => v === paper.margin) && <option value={String(paper.margin)}>{paper.margin} mm</option>}</select></label>
+            </div>
+            <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Header")}<input className="field h-9" aria-label={t("Header")} placeholder={t("Text at the top of every page")} value={paper.head ?? ""} onChange={(e) => setP({ head: e.target.value })} /></label>
+            <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Footer")}<input className="field h-9" aria-label={t("Footer")} placeholder={t("Text at the bottom of every page")} value={paper.foot ?? ""} onChange={(e) => setP({ foot: e.target.value })} /></label>
+            <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Page numbers")}<select className="field h-9" value={paper.num ?? ""} onChange={(e) => setP({ num: e.target.value as Paper["num"] })}><option value="">{t("None")}</option><option value="c">{t("Bottom, centred")}</option><option value="r">{t("Bottom, right")}</option><option value="of">{t("“Page 1 of 3”")}</option></select></label>
+            <p className="text-[12px] text-muted">{t("Header, footer and page numbers go on every page of the saved Word and PDF files.")}</p>
+          </Pop>
+        )}
+        {img && imgBox && !pop && (
+          <Pop title={t("Picture")} onClose={() => setImg(null)}>
+            <span className="text-[13px] text-muted">{t("Picture width")}</span>
+            <div className="flex flex-wrap gap-2">
+              {[25, 50, 75, 100].map((p) => <button key={p} type="button" className="btn h-8" onClick={() => { img.removeAttribute("height"); img.width = Math.round((contentW() * p) / 100); done(); }}>{p}%</button>)}
+            </div>
+            <span className="text-[13px] text-muted">{t("Text wrapping")}</span>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("Text wrapping")}>
+              {([["inline", N_("In line with text")], ["left", N_("Left, text around")], ["right", N_("Right, text around")], ["center", N_("Centred on its own line")]] as const).map(([k, l]) => (
+                <button key={k} type="button" role="radio" aria-checked={imgWrap === k} className={`btn h-8 justify-start text-[13px] ${imgWrap === k ? "bg-brand text-brand-ink" : ""}`} onClick={() => wrapImg(k)}>{t(l)}</button>
+              ))}
+            </div>
+            <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Description (for screen readers)")}<input className="field h-9" defaultValue={img.alt} key={img.src.slice(-24)} onChange={(e) => { img.alt = e.target.value; keep(); }} /></label>
+            <button type="button" className="btn h-8" onClick={() => { img.remove(); setImg(null); done(); }}>{t("Delete picture")}</button>
+          </Pop>
+        )}
+        <Saved out={out} err={err} busy={busy} tool={tool} onClose={() => { setOut(null); setErr(""); }} />
       </div>
-      {img && (
-        <div className="card flex flex-wrap items-center gap-2 p-3" role="group" aria-label={t("Picture")}>
-          <span className="text-[13px] text-muted">{t("Picture width")}</span>
-          {[25, 50, 75, 100].map((p) => <button key={p} type="button" className="btn h-8" onClick={() => { img.removeAttribute("height"); img.width = Math.round((mmPx(pw - 2 * paper.margin) * p) / 100); done(); }}>{p}%</button>)}
-          <span className="h-6 w-px bg-line" />
-          {(["left", "center", "right"] as const).map((a) => <button key={a} type="button" className="btn h-8" onClick={() => { img.style.display = "block"; img.style.marginLeft = a === "left" ? "0" : "auto"; img.style.marginRight = a === "right" ? "0" : "auto"; done(); }}>{a === "center" ? t("Centre") : a === "left" ? t("Left") : t("Right")}</button>)}
-          <button type="button" className="btn h-8" onClick={() => { img.remove(); setImg(null); done(); }}>{t("Delete picture")}</button>
-        </div>
-      )}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted tabular" aria-live="polite">
-        <span>{t("{n|one:# word|other:# words}", { n: stats.words.toLocaleString() })}</span><span>{t("{n|one:# character|other:# characters}", { n: stats.chars.toLocaleString() })}</span><span>{t("{n|one:About # page|other:About # pages}", { n: stats.pages })}</span>
+      <div className="ed-foot tabular" aria-live="polite">
+        <span>{t("{n|one:# word|other:# words}", { n: stats.words.toLocaleString() })}</span>
+        <span className="ed-hide-phone">{t("{n|one:# character|other:# characters}", { n: stats.chars.toLocaleString() })}</span>
+        <span>{t("{n|one:About # page|other:About # pages}", { n: stats.pages })}</span>
+        <span className="min-w-0 flex-1 truncate">{selWords ? t("{n} selected", { n: selWords.toLocaleString() }) : ""}</span>
+        <span className="flex items-center gap-1">
+          {btn(false, <ZoomOut size={15} />, t("Zoom out"), () => setZoom(Math.max(0.3, z - 0.1)))}
+          <button type="button" className="pill h-7 w-16 shrink-0 justify-center px-2 text-[12px] tabular" onClick={() => setZoom(zoom === "fit" ? (reflow ? fitZ : 1) : "fit")} title={reflow ? t("Show the whole page") : t("Fit to width or 100%")}>{reflow ? t("Page") : zoom === "fit" ? t("Fit") : `${Math.round(z * 100)}%`}</button>
+          {btn(false, <ZoomIn size={15} />, t("Zoom in"), () => setZoom(Math.min(3, z + 0.1)))}
+        </span>
       </div>
-      <div className="card flex flex-wrap items-end gap-3 p-4">
-        <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Save as")}<select className="field h-10 w-48" value={save} onChange={(e) => setSave(e.target.value)}><option value="docx">Word (.docx)</option><option value="pdf">PDF</option><option value="html">{t("Web page (.html)")}</option><option value="md">Markdown (.md)</option><option value="txt">{t("Plain text (.txt)")}</option></select></label>
-        <button type="button" className="btn btn-primary h-10" onClick={saveAs} disabled={busy}><Download size={16} />{busy ? t("Saving…") : t("Save")}</button>
-      </div>
-      <section aria-live="polite" aria-busy={busy} className="min-w-0">
-        {err && <Result out={{ error: err }} tool={tool} />}
-        {out && <Result out={out} tool={tool} />}
-      </section>
     </div>
   );
 }
