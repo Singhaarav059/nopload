@@ -538,6 +538,7 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
   .ed-head > select { width: auto !important; max-width: 9.5rem; flex: 0 1 auto; min-width: 0; }
   .ed-head > .btn { padding-inline: 8px; }
   .ed-head > .ed-grow { display: none !important; }
+}
 /* Screenshot & Image Editor (components/kit/custom/image-editor). One screen over the page:
    a top bar, the tools down the left, the picture on a dotted desk in the middle (it fits or
    zooms and scrolls inside its own box) and the settings docked on the right. Nothing here
