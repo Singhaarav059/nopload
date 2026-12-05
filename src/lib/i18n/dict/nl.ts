@@ -2799,6 +2799,20 @@ const d: { [K in DictKey]?: string } = {
   "cmp.figNone": "Er zijn geen bedragen, datums of aantallen veranderd tussen de twee bestanden.",
   "cmp.figContext": "Wat",
   "cmp.figPage": "Pagina",
+  "opt.freeMargin": "Houd nummers uit de buurt van de inhoud",
+  "opt.recipients": "Eén kopie per naam (elk een regel, samengevoegd)",
+  "choice.font.document": "Het eigen lettertype en de grootte van het document",
+  "opt.redactPseudo": "Vervang door plaatsaanduidingen (Persoon A, E-mail 1…) en bewaar een privésleutel",
+  "cert.fingerprint": "Voeg een QR met de vingerafdruk van het bestand toe",
+  "cert.fingerprintHint": "Scan hem om de SHA-256 van het bestand vóór het ondertekenen te lezen (getekende markeringen inbegrepen) en vergelijk die met de niet-ondertekende kopie.",
+  "ed.mergeChoose": "Vullen vanuit een CSV (mail merge)",
+  "ed.mergeClear": "CSV verwijderen",
+  "ed.mergeHint": "Eén rij per kopie. Een kolom met de naam van een veld vult het in.",
+  "ed.mergeEmpty": "Dat bestand heeft geen rijen onder de eerste regel.",
+  "ed.mergeReady": "Er {n|one:wordt # kopie|other:worden # kopieën} gemaakt, {m} van {k} velden gekoppeld. Uitvoeren bewaart ze in één ZIP.",
+  "ed.mergeNoMatch": "Geen kolom heet zoals een veld, dus de kopieën blijven leeg.",
+  "ed.mergeNameFrom": "Geef elk bestand een naam uit",
+  "ed.mergeNameNumber": "Rijnummer",
 };
 
 export default d;

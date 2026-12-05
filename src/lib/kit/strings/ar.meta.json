@@ -1413,7 +1413,7 @@
 "Extract Audio from Video": "استخراج الصوت من الفيديو",
 "Save the soundtrack of an MP4, MOV or WebM as MP3, WAV, M4A, FLAC and more, whole or one part": "احفظ الصوت المصاحب لملف MP4 أو MOV أو WebM بصيغة MP3 أو WAV أو M4A أو FLAC وغيرها، كاملًا أو جزءًا منه",
 "Remove Silence": "إزالة الصمت",
-"Trim silent starts, ends and long pauses from recordings": "قصّ الصمت في البداية والنهاية والتوقفات الطويلة من التسجيلات",
+"Voice clean-up on your device: cut silences, hum and noise, even out the loudness": "تنقية الصوت على جهازك: تزيل الصمت والطنين والضوضاء وتوازن مستوى الصوت",
 "Audio Info and Loudness": "معلومات الصوت والجهارة",
 "Duration, sample rate, channels, loudness in LUFS, true peak, loudness range, clipping and a waveform": "المدة ومعدل العينة والقنوات والجهارة بوحدة LUFS والذروة الحقيقية ونطاق الجهارة والقص وشكل موجي",
 "Waveform Image Generator": "مولّد صور الشكل الموجي",

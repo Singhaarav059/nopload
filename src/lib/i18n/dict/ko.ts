@@ -2799,6 +2799,20 @@ const d: { [K in DictKey]?: string } = {
   "cmp.figNone": "두 파일 사이에 바뀐 금액, 날짜, 개수가 없습니다.",
   "cmp.figContext": "항목",
   "cmp.figPage": "페이지",
+  "opt.freeMargin": "숫자를 내용에서 떨어뜨리기",
+  "opt.recipients": "이름마다 사본 1부(한 줄에 하나, 병합)",
+  "choice.font.document": "문서 자체의 글꼴과 크기",
+  "opt.redactPseudo": "자리표시자(사람 A, 이메일 1…)로 바꾸고 개인 키 저장",
+  "cert.fingerprint": "파일 지문이 담긴 QR 추가",
+  "cert.fingerprintHint": "스캔하면 서명 전 파일(그려 넣은 표시 포함)의 SHA-256을 읽을 수 있습니다. 서명하지 않은 사본과 비교하세요.",
+  "ed.mergeChoose": "CSV로 채우기(메일 병합)",
+  "ed.mergeClear": "CSV 제거",
+  "ed.mergeHint": "사본 하나당 한 행입니다. 필드와 이름이 같은 열이 그 필드를 채웁니다.",
+  "ed.mergeEmpty": "그 파일에는 첫 줄 아래에 행이 없습니다.",
+  "ed.mergeReady": "{n|other:#부}를 만듭니다. 필드 {k}개 중 {m}개가 일치했습니다. 실행하면 하나의 ZIP으로 저장합니다.",
+  "ed.mergeNoMatch": "필드와 이름이 같은 열이 없어 사본이 비게 됩니다.",
+  "ed.mergeNameFrom": "각 파일 이름의 기준",
+  "ed.mergeNameNumber": "행 번호",
 };
 
 export default d;

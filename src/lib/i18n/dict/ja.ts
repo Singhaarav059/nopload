@@ -2799,6 +2799,20 @@ const d: { [K in DictKey]?: string } = {
   "cmp.figNone": "2つのファイル間で、金額・日付・件数に変更はありません。",
   "cmp.figContext": "内容",
   "cmp.figPage": "ページ",
+  "opt.freeMargin": "数字を内容から離す",
+  "opt.recipients": "名前ごとに1部ずつ(1行に1件、差し込み)",
+  "choice.font.document": "文書自体のフォントとサイズ",
+  "opt.redactPseudo": "プレースホルダー(Aさん、メール1…)に置き換え、秘密鍵を保存",
+  "cert.fingerprint": "ファイルのフィンガープリントを示すQRを追加",
+  "cert.fingerprintHint": "スキャンすると、署名前のファイル(描いたマークを含む)のSHA-256を読み取れます。署名前のコピーと照合してください。",
+  "ed.mergeChoose": "CSVから入力(差し込み印刷)",
+  "ed.mergeClear": "CSVを削除",
+  "ed.mergeHint": "1行が1部分です。フィールドと同じ名前の列がそのフィールドに入ります。",
+  "ed.mergeEmpty": "そのファイルには1行目の下に行がありません。",
+  "ed.mergeReady": "{n|other:#部}を作成します。{k}個中{m}個のフィールドが一致しました。実行すると1つのZIPに保存します。",
+  "ed.mergeNoMatch": "フィールドと同じ名前の列がないため、コピーは空白になります。",
+  "ed.mergeNameFrom": "各ファイルの名前の元",
+  "ed.mergeNameNumber": "行番号",
 };
 
 export default d;

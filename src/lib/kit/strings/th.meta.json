@@ -1413,7 +1413,7 @@
 "Extract Audio from Video": "แยกเสียงจากวิดีโอ",
 "Save the soundtrack of an MP4, MOV or WebM as MP3, WAV, M4A, FLAC and more, whole or one part": "บันทึกเสียงของ MP4, MOV หรือ WebM เป็น MP3, WAV, M4A, FLAC และอื่นๆ ทั้งหมดหรือเฉพาะบางช่วง",
 "Remove Silence": "ลบช่วงเงียบ",
-"Trim silent starts, ends and long pauses from recordings": "ตัดช่วงเงียบตอนต้น ตอนท้าย และช่วงหยุดยาวออกจากไฟล์บันทึกเสียง",
+"Voice clean-up on your device: cut silences, hum and noise, even out the loudness": "ทำความสะอาดเสียงพูดบนอุปกรณ์ของคุณ: ตัดความเงียบ เสียงฮัม และเสียงรบกวน ปรับระดับเสียงให้สม่ำเสมอ",
 "Audio Info and Loudness": "ข้อมูลเสียงและความดัง",
 "Duration, sample rate, channels, loudness in LUFS, true peak, loudness range, clipping and a waveform": "ความยาว อัตราสุ่มตัวอย่าง ช่องเสียง ความดังเป็น LUFS, true peak ช่วงความดัง การขาดของสัญญาณ และรูปคลื่น",
 "Waveform Image Generator": "สร้างภาพรูปคลื่น",

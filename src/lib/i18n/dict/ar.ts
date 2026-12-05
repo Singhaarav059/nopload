@@ -2799,6 +2799,20 @@ const d: { [K in DictKey]?: string } = {
   "cmp.figNone": "لم يتغير أي مبلغ أو تاريخ أو عدد بين الملفين.",
   "cmp.figContext": "ماذا",
   "cmp.figPage": "الصفحة",
+  "opt.freeMargin": "أبقِ الأرقام بعيدة عن المحتوى",
+  "opt.recipients": "نسخة واحدة لكل اسم (سطر لكل اسم، مدمجة)",
+  "choice.font.document": "خط المستند وحجمه الأصليان",
+  "opt.redactPseudo": "استبدل بعناصر نائبة (شخص أ، بريد 1…) واحفظ مفتاحًا خاصًا",
+  "cert.fingerprint": "أضف رمز QR ببصمة الملف",
+  "cert.fingerprintHint": "امسحه لقراءة SHA-256 للملف كما كان قبل التوقيع (بما فيه العلامات المرسومة) وقارنه بالنسخة غير الموقّعة.",
+  "ed.mergeChoose": "املأ من ملف CSV (دمج المراسلات)",
+  "ed.mergeClear": "إزالة ملف CSV",
+  "ed.mergeHint": "صف واحد لكل نسخة. العمود الذي يحمل اسم حقل يملؤه.",
+  "ed.mergeEmpty": "لا يحتوي هذا الملف على صفوف تحت سطره الأول.",
+  "ed.mergeReady": "سيتم إنشاء {n|one:نسخة واحدة|two:نسختين|few:# نسخ|many:# نسخة|other:# نسخة}، وتمت مطابقة {m} من {k} حقلًا. يحفظها التشغيل في ملف ZIP واحد.",
+  "ed.mergeNoMatch": "لا يوجد عمود يحمل اسم حقل، لذا ستكون النسخ فارغة.",
+  "ed.mergeNameFrom": "سمِّ كل ملف من",
+  "ed.mergeNameNumber": "رقم الصف",
 };
 
 export default d;

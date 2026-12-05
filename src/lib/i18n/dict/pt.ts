@@ -2799,6 +2799,20 @@ const d: { [K in DictKey]?: string } = {
   "cmp.figNone": "Nenhum valor, data ou contagem mudou entre os dois arquivos.",
   "cmp.figContext": "O quê",
   "cmp.figPage": "Página",
+  "opt.freeMargin": "Manter os números afastados do conteúdo",
+  "opt.recipients": "Uma cópia para cada nome (uma linha cada, mescladas)",
+  "choice.font.document": "A fonte e o tamanho do próprio documento",
+  "opt.redactPseudo": "Substituir por marcadores (Pessoa A, E-mail 1…) e guardar uma chave privada",
+  "cert.fingerprint": "Adicionar um QR com a impressão digital do arquivo",
+  "cert.fingerprintHint": "Digitalize-o para ler o SHA-256 do arquivo antes da assinatura (marcas desenhadas incluídas) e compare com a cópia não assinada.",
+  "ed.mergeChoose": "Preencher a partir de um CSV (mala direta)",
+  "ed.mergeClear": "Remover o CSV",
+  "ed.mergeHint": "Uma linha por cópia. Uma coluna com o nome de um campo o preenche.",
+  "ed.mergeEmpty": "Esse arquivo não tem linhas abaixo da primeira.",
+  "ed.mergeReady": "{n|one:# cópia será criada|other:# cópias serão criadas}, {m} de {k} campos correspondidos. Executar salva tudo em um único ZIP.",
+  "ed.mergeNoMatch": "Nenhuma coluna tem o nome de um campo, então as cópias ficariam em branco.",
+  "ed.mergeNameFrom": "Nomear cada arquivo a partir de",
+  "ed.mergeNameNumber": "Número da linha",
 };
 
 export default d;

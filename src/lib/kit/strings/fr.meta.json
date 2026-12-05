@@ -1413,7 +1413,7 @@
 "Extract Audio from Video": "Extraire l’audio d’une vidéo",
 "Save the soundtrack of an MP4, MOV or WebM as MP3, WAV, M4A, FLAC and more, whole or one part": "Enregistrez la bande son d’un MP4, MOV ou WebM en MP3, WAV, M4A, FLAC et plus, en entier ou une partie",
 "Remove Silence": "Supprimer les silences",
-"Trim silent starts, ends and long pauses from recordings": "Coupez les silences au début, à la fin et les longues pauses des enregistrements",
+"Voice clean-up on your device: cut silences, hum and noise, even out the loudness": "Nettoyage de la voix sur votre appareil : supprime silences, bourdonnement et bruit, égalise le volume",
 "Audio Info and Loudness": "Infos et sonie audio",
 "Duration, sample rate, channels, loudness in LUFS, true peak, loudness range, clipping and a waveform": "Durée, fréquence d’échantillonnage, canaux, sonie en LUFS, true peak, plage de sonie, écrêtage et forme d’onde",
 "Waveform Image Generator": "Générateur d’image de forme d’onde",

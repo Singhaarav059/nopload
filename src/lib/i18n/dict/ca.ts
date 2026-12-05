@@ -2799,6 +2799,20 @@ const d: { [K in DictKey]?: string } = {
   "cmp.figNone": "No ha canviat cap import, data ni recompte entre els dos fitxers.",
   "cmp.figContext": "Què",
   "cmp.figPage": "Pàgina",
+  "opt.freeMargin": "Mantén els números lluny del contingut",
+  "opt.recipients": "Una còpia per a cada nom (una línia cadascun, combinades)",
+  "choice.font.document": "El tipus de lletra i la mida del document",
+  "opt.redactPseudo": "Substitueix per marcadors (Persona A, Correu 1…) i desa una clau privada",
+  "cert.fingerprint": "Afegeix un QR amb l'empremta del fitxer",
+  "cert.fingerprintHint": "Escaneja'l per llegir el SHA-256 del fitxer abans de signar (marques dibuixades incloses) i compara'l amb la còpia sense signar.",
+  "ed.mergeChoose": "Omple des d'un CSV (combinació de correspondència)",
+  "ed.mergeClear": "Treu el CSV",
+  "ed.mergeHint": "Una fila per còpia. Una columna amb el nom d'un camp l'omple.",
+  "ed.mergeEmpty": "Aquest fitxer no té files sota la primera línia.",
+  "ed.mergeReady": "Es crearan {n|one:# còpia|other:# còpies}, {m} de {k} camps coincideixen. Executar les desa en un sol ZIP.",
+  "ed.mergeNoMatch": "Cap columna es diu com un camp, així que les còpies quedarien en blanc.",
+  "ed.mergeNameFrom": "Anomena cada fitxer segons",
+  "ed.mergeNameNumber": "Número de fila",
 };
 
 export default d;

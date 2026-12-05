@@ -1413,7 +1413,7 @@
 "Extract Audio from Video": "動画から音声を抽出",
 "Save the soundtrack of an MP4, MOV or WebM as MP3, WAV, M4A, FLAC and more, whole or one part": "MP4、MOV、WebM の音声を MP3、WAV、M4A、FLAC などで、全体または一部を保存",
 "Remove Silence": "無音の削除",
-"Trim silent starts, ends and long pauses from recordings": "録音の無音の始まり、終わり、長い間をカット",
+"Voice clean-up on your device: cut silences, hum and noise, even out the loudness": "お使いの端末で音声をクリーンアップ:無音・ハム・ノイズを除き、音量をそろえる",
 "Audio Info and Loudness": "音声情報とラウドネス",
 "Duration, sample rate, channels, loudness in LUFS, true peak, loudness range, clipping and a waveform": "長さ、サンプルレート、チャンネル、LUFS のラウドネス、トゥルーピーク、ラウドネスレンジ、クリッピング、波形",
 "Waveform Image Generator": "波形画像生成",

@@ -2799,6 +2799,20 @@ const d: { [K in DictKey]?: string } = {
   "cmp.figNone": "Không có số tiền, ngày hay số lượng nào thay đổi giữa hai tệp.",
   "cmp.figContext": "Gì",
   "cmp.figPage": "Trang",
+  "opt.freeMargin": "Giữ các con số tránh xa nội dung",
+  "opt.recipients": "Một bản cho mỗi tên (mỗi tên một dòng, gộp lại)",
+  "choice.font.document": "Phông chữ và cỡ chữ của chính tài liệu",
+  "opt.redactPseudo": "Thay bằng ký hiệu giữ chỗ (Người A, Email 1…) và lưu khóa riêng",
+  "cert.fingerprint": "Thêm mã QR chứa dấu vân tay của tệp",
+  "cert.fingerprintHint": "Quét để đọc SHA-256 của tệp trước khi ký (gồm cả các nét đã vẽ) và so với bản chưa ký.",
+  "ed.mergeChoose": "Điền từ CSV (trộn thư)",
+  "ed.mergeClear": "Xóa CSV",
+  "ed.mergeHint": "Mỗi bản một dòng. Cột đặt tên giống một trường sẽ điền trường đó.",
+  "ed.mergeEmpty": "Tệp đó không có dòng nào dưới dòng đầu tiên.",
+  "ed.mergeReady": "Sẽ tạo {n|other:# bản}, khớp {m} trên {k} trường. Chạy sẽ lưu tất cả vào một tệp ZIP.",
+  "ed.mergeNoMatch": "Không cột nào có tên giống một trường nên các bản sẽ trống.",
+  "ed.mergeNameFrom": "Đặt tên mỗi tệp theo",
+  "ed.mergeNameNumber": "Số dòng",
 };
 
 export default d;

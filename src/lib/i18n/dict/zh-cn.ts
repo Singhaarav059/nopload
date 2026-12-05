@@ -2799,6 +2799,20 @@ const d: { [K in DictKey]?: string } = {
   "cmp.figNone": "两个文件之间没有金额、日期或数量发生变化。",
   "cmp.figContext": "内容",
   "cmp.figPage": "页码",
+  "opt.freeMargin": "让数字远离内容",
+  "opt.recipients": "每个名字一份副本(每行一个,合并生成)",
+  "choice.font.document": "文档自身的字体和字号",
+  "opt.redactPseudo": "用占位符(甲、邮箱 1…)替换,并保存私钥",
+  "cert.fingerprint": "添加带文件指纹的二维码",
+  "cert.fingerprintHint": "扫描后可读取签名前文件(含手绘标记)的 SHA-256,并与未签名的副本比对。",
+  "ed.mergeChoose": "从 CSV 填充(邮件合并)",
+  "ed.mergeClear": "移除 CSV",
+  "ed.mergeHint": "每份副本一行。与字段同名的列会填入该字段。",
+  "ed.mergeEmpty": "该文件第一行下面没有数据行。",
+  "ed.mergeReady": "将生成 {n|other:# 份副本},{k} 个字段中匹配了 {m} 个。运行后会一并保存为一个 ZIP。",
+  "ed.mergeNoMatch": "没有任何列与字段同名,副本会是空白。",
+  "ed.mergeNameFrom": "每个文件的名称取自",
+  "ed.mergeNameNumber": "行号",
 };
 
 export default d;

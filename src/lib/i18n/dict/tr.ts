@@ -2799,6 +2799,20 @@ const d: { [K in DictKey]?: string } = {
   "cmp.figNone": "İki dosya arasında hiçbir tutar, tarih veya sayı değişmedi.",
   "cmp.figContext": "Ne",
   "cmp.figPage": "Sayfa",
+  "opt.freeMargin": "Numaraları içerikten uzak tut",
+  "opt.recipients": "Her ad için bir kopya (her biri bir satır, birleştirilmiş)",
+  "choice.font.document": "Belgenin kendi yazı tipi ve boyutu",
+  "opt.redactPseudo": "Yer tutucularla değiştir (Kişi A, E-posta 1…) ve özel bir anahtar kaydet",
+  "cert.fingerprint": "Dosyanın parmak iziyle bir QR ekle",
+  "cert.fingerprintHint": "İmzadan önceki dosyanın (çizilen işaretler dahil) SHA-256 değerini okumak için tarayın ve imzasız kopyayla karşılaştırın.",
+  "ed.mergeChoose": "CSV'den doldur (toplu posta)",
+  "ed.mergeClear": "CSV'yi kaldır",
+  "ed.mergeHint": "Kopya başına bir satır. Bir alanla aynı adlı sütun onu doldurur.",
+  "ed.mergeEmpty": "Bu dosyada ilk satırın altında satır yok.",
+  "ed.mergeReady": "{n|one:# kopya|other:# kopya} oluşturulacak, {k} alanın {m} tanesi eşleşti. Çalıştır hepsini tek bir ZIP'e kaydeder.",
+  "ed.mergeNoMatch": "Hiçbir sütun bir alanla aynı adı taşımıyor, kopyalar boş kalırdı.",
+  "ed.mergeNameFrom": "Her dosyayı şuna göre adlandır",
+  "ed.mergeNameNumber": "Satır numarası",
 };
 
 export default d;

@@ -1413,7 +1413,7 @@
 "Extract Audio from Video": "동영상에서 오디오 추출",
 "Save the soundtrack of an MP4, MOV or WebM as MP3, WAV, M4A, FLAC and more, whole or one part": "MP4, MOV, WebM의 사운드트랙을 MP3, WAV, M4A, FLAC 등으로 저장, 전체 또는 일부",
 "Remove Silence": "무음 제거",
-"Trim silent starts, ends and long pauses from recordings": "녹음의 앞뒤 무음과 긴 공백 잘라내기",
+"Voice clean-up on your device: cut silences, hum and noise, even out the loudness": "기기에서 음성 정리: 무음, 험, 잡음을 없애고 음량을 고르게 맞춥니다",
 "Audio Info and Loudness": "오디오 정보와 음량",
 "Duration, sample rate, channels, loudness in LUFS, true peak, loudness range, clipping and a waveform": "길이, 샘플레이트, 채널, LUFS 음량, 트루 피크, 음량 범위, 클리핑, 파형",
 "Waveform Image Generator": "파형 이미지 생성기",

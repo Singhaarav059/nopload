@@ -2799,6 +2799,20 @@ const d: { [K in DictKey]?: string } = {
   "cmp.figNone": "Hakuna kiasi, tarehe wala idadi iliyobadilika kati ya faili hizo mbili.",
   "cmp.figContext": "Nini",
   "cmp.figPage": "Ukurasa",
+  "opt.freeMargin": "Weka namba mbali na maudhui",
+  "opt.recipients": "Nakala moja kwa kila jina (mstari mmoja kila moja, zimeunganishwa)",
+  "choice.font.document": "Fonti na ukubwa wa hati yenyewe",
+  "opt.redactPseudo": "Badilisha kwa vibadala (Mtu A, Barua pepe 1…) na uhifadhi ufunguo wa faragha",
+  "cert.fingerprint": "Ongeza QR yenye alama ya kidole ya faili",
+  "cert.fingerprintHint": "Iskani ili kusoma SHA-256 ya faili kabla ya kusaini (pamoja na alama zilizochorwa) na ulinganishe na nakala isiyosainiwa.",
+  "ed.mergeChoose": "Jaza kutoka CSV (kuunganisha barua)",
+  "ed.mergeClear": "Ondoa CSV",
+  "ed.mergeHint": "Safu moja kwa kila nakala. Safu wima iliyopewa jina kama sehemu huijaza.",
+  "ed.mergeEmpty": "Faili hiyo haina safu chini ya mstari wake wa kwanza.",
+  "ed.mergeReady": "{n|one:Nakala #|other:Nakala #} zitatengenezwa, sehemu {m} kati ya {k} zimelingana. Endesha huzihifadhi katika ZIP moja.",
+  "ed.mergeNoMatch": "Hakuna safu wima iliyopewa jina kama sehemu, kwa hiyo nakala zingekuwa tupu.",
+  "ed.mergeNameFrom": "Taja kila faili kutoka",
+  "ed.mergeNameNumber": "Nambari ya safu",
 };
 
 export default d;

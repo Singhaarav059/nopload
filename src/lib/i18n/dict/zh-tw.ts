@@ -2799,6 +2799,20 @@ const d: { [K in DictKey]?: string } = {
   "cmp.figNone": "兩個檔案之間沒有金額、日期或數量發生變化。",
   "cmp.figContext": "內容",
   "cmp.figPage": "頁碼",
+  "opt.freeMargin": "讓數字遠離內容",
+  "opt.recipients": "每個名字一份副本(每行一個,合併產生)",
+  "choice.font.document": "文件本身的字型和字級",
+  "opt.redactPseudo": "以預留位置(甲、電子郵件 1…)取代,並儲存私密金鑰",
+  "cert.fingerprint": "加入含檔案指紋的 QR 碼",
+  "cert.fingerprintHint": "掃描後可讀取簽署前檔案(含手繪標記)的 SHA-256,並與未簽署的副本比對。",
+  "ed.mergeChoose": "從 CSV 填入(合併列印)",
+  "ed.mergeClear": "移除 CSV",
+  "ed.mergeHint": "每份副本一列。與欄位同名的欄會填入該欄位。",
+  "ed.mergeEmpty": "該檔案第一行下方沒有資料列。",
+  "ed.mergeReady": "將產生 {n|other:# 份副本},{k} 個欄位中符合 {m} 個。執行後會一併儲存為一個 ZIP。",
+  "ed.mergeNoMatch": "沒有任何欄與欄位同名,副本會是空白。",
+  "ed.mergeNameFrom": "每個檔案的名稱取自",
+  "ed.mergeNameNumber": "列號",
 };
 
 export default d;
