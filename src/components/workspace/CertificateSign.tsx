@@ -10,7 +10,7 @@ import type { CertInfo, Signer } from "@/lib/pdf/sign";
 export const prepareCertificate = () => Promise.all([import("@/lib/pdf/p12"), import("@/lib/pdf/sign")]);
 
 // `visible`: a box with the signer, date and reason on the page, linked to the signature.
-export type CertChoice = { signer: Signer; info: CertInfo; reason: string; location: string; visible: boolean };
+export type CertChoice = { signer: Signer; info: CertInfo; reason: string; location: string; visible: boolean; fingerprint?: boolean };
 
 const ERRORS = ["not_p12", "wrong_password", "no_key", "no_certificate", "unsupported_key"];
 
@@ -77,6 +77,12 @@ export function CertificateSign({ value, onChange }: { value: CertChoice | null;
             <input type="checkbox" className="mt-1 size-4 accent-[var(--accent)]" checked={value.visible} onChange={(e) => onChange({ ...value, visible: e.target.checked })} />
             <span>{t("cert.visible")}<span className="block text-[13px] text-muted">{t("cert.visibleHint")}</span></span>
           </label>
+          {value.visible && (
+            <label className="flex items-start gap-2 text-[14px]">
+              <input type="checkbox" className="mt-1 size-4 accent-[var(--accent)]" checked={value.fingerprint !== false} onChange={(e) => onChange({ ...value, fingerprint: e.target.checked })} />
+              <span>{t("cert.fingerprint")}<span className="block text-[13px] text-muted">{t("cert.fingerprintHint")}</span></span>
+            </label>
+          )}
         </>
       ) : (
         <>

@@ -4,11 +4,13 @@
 // how it looks on the page while it's edited, its settings in the side panel,
 // and the inputs that fill in fields a PDF already has.
 
-import { Check, ChevronDown, PenLine, WandSparkles, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { Check, ChevronDown, PenLine, Table2, WandSparkles, X } from "lucide-react";
 import { useI18n } from "../I18n";
 import type { EditorItem, FieldInfo } from "@/lib/pdf/edit";
 import type { Suggestion } from "@/lib/pdf/formsdetect";
 import { DATE_FORMATS, formatDate, hasOptions, parseDate, type DateFormat, type FieldKind } from "@/lib/pdf/formsmeta";
+import type { MergeTable } from "@/lib/pdf/forms";
 
 type T = ReturnType<typeof useI18n>["t"];
 type Value = string | boolean | string[];
@@ -207,6 +209,56 @@ export function SuggestionBox({ s, onAccept, onReject }: { s: Suggestion; onAcce
         <button className="grid h-4 w-4 place-items-center rounded hover:bg-[#fde68a]" aria-label={t("ed.acceptSuggestion", { label })} title={t("ed.acceptSuggestion", { label })} onClick={onAccept}><Check size={12} /></button>
         <button className="grid h-4 w-4 place-items-center rounded hover:bg-[#fde68a]" aria-label={t("ed.rejectSuggestion", { label })} title={t("ed.rejectSuggestion", { label })} onClick={onReject}><X size={12} /></button>
       </span>
+    </div>
+  );
+}
+
+// ── Mail merge
+
+// A CSV with one row per person: Run then makes a filled copy of the form for
+// each row (a column named like a field fills it), all in one ZIP.
+export function MergePanel({ table, fields, nameColumn, onTable, onName }: {
+  table: MergeTable | null; fields: FieldInfo[]; nameColumn: string;
+  onTable: (t: MergeTable | null) => void; onName: (column: string) => void;
+}) {
+  const { t } = useI18n();
+  const pick = useRef<HTMLInputElement>(null);
+  const [bad, setBad] = useState(false);
+  const [matched, setMatched] = useState(0);
+  // The merge code loads only when a CSV is chosen.
+  const load = async (file: File | undefined) => {
+    if (!file) return;
+    const { mergeTable, matchColumns } = await import("@/lib/pdf/forms");
+    const parsed = mergeTable(await file.text());
+    setMatched(Object.keys(matchColumns(parsed.headers, fields.map((f) => f.name))).length);
+    setBad(!parsed.rows.length);
+    onTable(parsed.rows.length ? parsed : null);
+    onName("");
+  };
+  return (
+    <div className="space-y-2" data-merge>
+      <input ref={pick} type="file" hidden accept=".csv,.tsv,.txt,text/csv" aria-label={t("ed.mergeChoose")}
+        onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ""; }} />
+      <div className="flex items-center gap-2">
+        <button className="btn btn-quiet min-h-11 flex-1 justify-start" onClick={() => pick.current?.click()}>
+          <Table2 size={18} /> <span className="min-w-0 truncate">{t("ed.mergeChoose")}</span>
+        </button>
+        {table && <button className="icon-btn h-11 w-11 shrink-0 border border-line" aria-label={t("ed.mergeClear")} title={t("ed.mergeClear")} onClick={() => onTable(null)}><X size={16} /></button>}
+      </div>
+      {bad && <p role="alert" className="text-[13px] text-danger">{t("ed.mergeEmpty")}</p>}
+      {table ? (
+        <>
+          <p className="text-[13px] text-ink-2" aria-live="polite">{t("ed.mergeReady", { n: table.rows.length, m: matched, k: fields.length })}</p>
+          {matched === 0 && <p className="text-[13px] text-danger">{t("ed.mergeNoMatch")}</p>}
+          <label className="block">
+            <span className="mb-1 block text-[13px] text-muted">{t("ed.mergeNameFrom")}</span>
+            <select className="field h-9" aria-label={t("ed.mergeNameFrom")} value={nameColumn} onChange={(e) => onName(e.target.value)}>
+              <option value="">{t("ed.mergeNameNumber")}</option>
+              {table.headers.map((h) => <option key={h} value={h}>{h}</option>)}
+            </select>
+          </label>
+        </>
+      ) : <p className="text-[13px] text-muted">{t("ed.mergeHint")}</p>}
     </div>
   );
 }

@@ -21,6 +21,7 @@ import * as pkijs from "pkijs";
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString, StandardFonts, type PDFContext, type PDFObject } from "pdf-lib";
 import { PdfError, toPdfError } from "./errors";
 import { baseName, bytesOf, pdfBlob, type Output } from "./common";
+import { qrMatrix } from "../kit/lib/qr";
 
 // A private key that never leaves WebCrypto (imported as non-extractable)
 // and its certificates as DER, the signer's own first.
@@ -29,7 +30,31 @@ export type Signer = { key: CryptoKey; chain: Uint8Array[] };
 // reason, on page `page` (0-based; the last page when it's past the end). Under
 // `under` (visual fractions of the page, top-left origin: a drawn signature)
 // when there is room, else at the bottom right.
-export type SignInfo = { reason?: string; location?: string; date?: Date; visible?: { page: number; under?: { x: number; y: number; w: number; h: number } } };
+// `fingerprint`: the visible box also carries a QR with the SHA-256 of the file
+// as it was before this signature (see fingerprintText), to compare with any hash tool.
+export type SignInfo = { reason?: string; location?: string; date?: Date; fingerprint?: boolean; visible?: { page: number; under?: { x: number; y: number; w: number; h: number } } };
+
+// What the fingerprint QR holds, as plain text any scanner shows.
+export const fingerprintText = (sha256: string) => `SHA-256 ${sha256.toLowerCase()}`;
+
+// The QR as page-drawing operators, its lower left corner at (x, y), `side`
+// points wide with a one-module white quiet zone. One rectangle per run of dark modules.
+export function fingerprintQr(sha256: string, x: number, y: number, side: number): string {
+  const m = qrMatrix(fingerprintText(sha256), "L");
+  const n = m.length, k = side / (n + 2);
+  const f = (v: number) => v.toFixed(2);
+  const ops = [`q 1 1 1 rg ${f(x)} ${f(y)} ${f(side)} ${f(side)} re f 0 0 0 rg`];
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (!m[r][c]) continue;
+      let e = c;
+      while (e + 1 < n && m[r][e + 1]) e++;
+      ops.push(`${f(x + (c + 1) * k)} ${f(y + side - (r + 2) * k)} ${f((e - c + 1) * k)} ${f(k)} re f`);
+      c = e;
+    }
+  }
+  return ops.join("\n") + "\nQ";
+}
 
 const OID = {
   data: "1.2.840.113549.1.7.1",
@@ -204,6 +229,8 @@ async function openAsIs(input: Uint8Array, name: string) {
 
 // Signs a PDF. Returns the original bytes with the signature appended.
 export async function signPdf(input: Uint8Array, signer: Signer, info: SignInfo = {}, name = "file.pdf"): Promise<Uint8Array> {
+  // The file as it came, before the stamp or the signature touch it.
+  const sourceHash = info.fingerprint && info.visible ? hex(await crypto.subtle.digest("SHA-256", input.slice())) : "";
   let doc = await openAsIs(input, name);
   let prev = lastXref(input);
   if (!prev) {
@@ -259,13 +286,16 @@ export async function signPdf(input: Uint8Array, signer: Signer, info: SignInfo 
     const lines: [string, boolean][] = [["Digitally signed by", false], [cert.name || "Unknown signer", true], [`Date: ${stamp}`, false]];
     if (info.reason) lines.push([`Reason: ${info.reason}`, false]);
     if (info.location) lines.push([`Location: ${info.location}`, false]);
+    if (sourceHash) lines.push([`SHA-256 ${sourceHash.slice(0, 16)}...`, false]);
     const helv = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
     const under = info.visible.under;
-    const bw = Math.min(vw - 24, Math.max(180, under ? under.w * vw : 0, 220));
+    // The QR sits at the right of the text, 64 points square.
+    const qr = sourceHash ? 64 : 0, gap = qr ? qr + 6 : 0;
+    const bw = Math.min(vw - 24, Math.max(180, under ? under.w * vw : 0, 220 + gap));
     let size = 9;
     const widest = () => Math.max(...lines.map(([t, b]) => (b ? bold : helv).widthOfTextAtSize(winAnsiText(t), size)));
-    while (size > 5 && widest() > bw - 14) size -= 0.5;
-    const bh = 10 + lines.length * size * 1.3;
+    while (size > 5 && widest() > bw - 14 - gap) size -= 0.5;
+    const bh = Math.max(10 + lines.length * size * 1.3, qr ? qr + 10 : 0);
     // Under the drawn signature when it fits below it, else bottom right, 36 pt in.
     let x = 1 - (36 + bw) / vw, y = 1 - (36 + bh) / vh;
     if (under) {
@@ -278,7 +308,8 @@ export async function signPdf(input: Uint8Array, signer: Signer, info: SignInfo 
     const matrix = { 0: "1 0 0 1 0 0", 90: "0 1 -1 0 0 0", 180: "-1 0 0 -1 0 0", 270: "0 -1 1 0 0 0" }[g.rotate];
     let ty = bh - 6 - size;
     const text = lines.map(([t, b], i) => { const op = `BT /${b ? "HeB" : "He"} ${size} Tf 7 ${ty.toFixed(2)} Td ${pdfLiteral(t)} Tj ET`; ty -= size * 1.3; return i === 0 ? `0.35 0.35 0.33 rg ${op} 0.1 0.1 0.1 rg` : op; }).join("\n");
-    const content = `q 0.97 0.98 1 rg 0 0 ${bw.toFixed(2)} ${bh.toFixed(2)} re f Q\nq 0.25 0.35 0.7 RG 0.8 w 0.4 0.4 ${(bw - 0.8).toFixed(2)} ${(bh - 0.8).toFixed(2)} re S Q\n${text}`;
+    const code = sourceHash ? `\n${fingerprintQr(sourceHash, bw - qr - 5, (bh - qr) / 2, qr)}` : "";
+    const content = `q 0.97 0.98 1 rg 0 0 ${bw.toFixed(2)} ${bh.toFixed(2)} re f Q\nq 0.25 0.35 0.7 RG 0.8 w 0.4 0.4 ${(bw - 0.8).toFixed(2)} ${(bh - 0.8).toFixed(2)} re S Q\n${text}${code}`;
     const fontRef = alloc(), boldRef = alloc();
     objects.set(fontRef, "<<\n/Type /Font\n/Subtype /Type1\n/BaseFont /Helvetica\n/Encoding /WinAnsiEncoding\n>>");
     objects.set(boldRef, "<<\n/Type /Font\n/Subtype /Type1\n/BaseFont /Helvetica-Bold\n/Encoding /WinAnsiEncoding\n>>");

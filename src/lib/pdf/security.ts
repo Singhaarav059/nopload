@@ -505,30 +505,36 @@ async function decorate(out: PDFDocument, byPage: Map<number, Area[]>, look: { f
     const { vw, vh, map } = visualFrame(page);
     userBoxes(page, rects).forEach((b, k) => {
       const poly = rects[k].poly;
+      // A box with its own replacement text is white, so the text reads as the original's.
+      const fill = rects[k].label ? { r: 1, g: 1, b: 1 } : c;
       // drawSvgPath flips y: the corners go in as (x, -y) in user space.
-      if (poly) page.drawSvgPath(`M ${poly.map(([fx, fy]) => map(fx * vw, (1 - fy) * vh)).map(([x, y]) => `${x} ${-y}`).join(" L ")} Z`, { x: 0, y: 0, color: rgb(c.r, c.g, c.b) });
-      else page.drawRectangle({ x: b.x0, y: b.y0, width: b.x1 - b.x0, height: b.y1 - b.y0, color: rgb(c.r, c.g, c.b) });
+      if (poly) page.drawSvgPath(`M ${poly.map(([fx, fy]) => map(fx * vw, (1 - fy) * vh)).map(([x, y]) => `${x} ${-y}`).join(" L ")} Z`, { x: 0, y: 0, color: rgb(fill.r, fill.g, fill.b) });
+      else page.drawRectangle({ x: b.x0, y: b.y0, width: b.x1 - b.x0, height: b.y1 - b.y0, color: rgb(fill.r, fill.g, fill.b) });
     });
-    if (!look.label) continue;
     for (const r of rects) {
+      const own = Boolean(r.label);
+      const text = r.label ?? look.label;
+      if (!text) continue;
+      const color = own ? "#111111" : ink, bold = !own, anchor = own ? ("left" as const) : ("center" as const);
       if (r.poly) {
         // Visual points, y up: along the top edge is the way the text reads.
         const [tl, tr, , bl] = r.poly.map(([fx, fy]) => [fx * vw, (1 - fy) * vh]);
         const w = Math.hypot(tr[0] - tl[0], tr[1] - tl[1]), h = Math.hypot(bl[0] - tl[0], bl[1] - tl[1]);
-        const size = Math.min(14, h * 0.7);
+        const size = Math.min(own ? 12 : 14, h * (own ? 0.78 : 0.7));
         if (size < 3 || w < 6) continue;
         const a = Math.atan2(tr[1] - tl[1], tr[0] - tl[0]);
         const [cx, cy] = [(tr[0] + bl[0]) / 2, (tr[1] + bl[1]) / 2];
-        await drawLabel(out, page, "helvetica", look.label, {
-          vx: cx + size * 0.35 * Math.sin(a), vy: cy - size * 0.35 * Math.cos(a), size, color: ink, anchor: "center", bold: true, maxWidth: w * 0.92, angle: (a * 180) / Math.PI,
+        const along = own ? -w / 2 + 1 : 0;
+        await drawLabel(out, page, "helvetica", text, {
+          vx: cx + along * Math.cos(a) + size * 0.35 * Math.sin(a), vy: cy + along * Math.sin(a) - size * 0.35 * Math.cos(a), size, color, anchor, bold, maxWidth: w * 0.92, angle: (a * 180) / Math.PI,
         });
         continue;
       }
       const w = r.w * vw, h = r.h * vh;
-      const size = Math.min(14, h * 0.7);
+      const size = Math.min(own ? 12 : 14, h * (own ? 0.78 : 0.7));
       if (size < 3 || w < 6) continue;
-      await drawLabel(out, page, "helvetica", look.label, {
-        vx: (r.x + r.w / 2) * vw, vy: vh * (1 - r.y - r.h / 2) - size * 0.35, size, color: ink, anchor: "center", bold: true, maxWidth: w * 0.92,
+      await drawLabel(out, page, "helvetica", text, {
+        vx: own ? r.x * vw + 1 : (r.x + r.w / 2) * vw, vy: vh * (1 - r.y - r.h / 2) - size * 0.35, size, color, anchor, bold, maxWidth: own ? w - 2 : w * 0.92,
       });
     }
   }
@@ -665,12 +671,17 @@ export async function redact(
   const title = terms.some((t) => baseName(file.name).includes(t.text)) ? "" : baseName(file.name);
   const look = { fill: /^#[0-9a-f]{6}$/i.test(o.redactFill ?? "") ? o.redactFill!.toLowerCase() : "#000000", label: (o.redactLabel ?? "").trim().slice(0, 200) };
   // A label that is one of the searched texts would leave that text in the file.
-  if (look.label && terms.some((t) => look.label.includes(t.text) || (t.pattern && new RegExp(t.pattern.source, t.pattern.flags.replace(/[gy]/g, "")).test(look.label)))) look.label = "";
+  const spells = (label: string) => terms.some((t) => label.includes(t.text) || (t.pattern && new RegExp(t.pattern.source, t.pattern.flags.replace(/[gy]/g, "")).test(label)));
+  if (look.label && spells(look.label)) look.label = "";
+  // A replacement text that spells a searched text would leave it in the file.
+  for (const rects of byPage.values()) for (const r of rects) if (r.label && spells(r.label)) delete r.label;
+  const own = [...byPage.values()].flat().map((r) => r.label).filter(Boolean) as string[];
+  const shown = [look.label, ...own].join("\n");
   const build = (raster: Set<number>) => assemble(bytes, pdfium?.bytes ?? null, byPage, boxes, raster, Number(o.redactDpi) / 72, title, look, progress);
   const scanned = (o.scanned ?? []).filter((i) => i < original.getPageCount());
   // What there is to remove: the characters under the boxes, counted before, and counted again in the result.
   const before = await textUnder(bytes, byPage);
-  const leaks = async (pdf: Uint8Array) => [...(await textUnder(pdf, byPage, look.label)).values()].some((n) => n > 0) || (terms.length > 0 && (await leftovers(pdf, terms)).length > 0);
+  const leaks = async (pdf: Uint8Array) => [...(await textUnder(pdf, byPage, shown)).values()].some((n) => n > 0) || (terms.length > 0 && (await leftovers(pdf, terms)).length > 0);
   let raster = new Set([...(pdfium ? pdfium.failed : byPage.keys()), ...scanned, ...turned]);
   let { bytes: out, kept } = await build(raster);
   if (await leaks(out)) {
@@ -706,11 +717,15 @@ export async function redact(
 
 // A box to black out, in fractions of the page as seen (top-left origin);
 // `quad` turns it with slanted text, as corners in fractions of `rect`.
-export type Mark = { page: number; rect: FracRect; quad?: Quad };
+// `label`: a replacement text (a placeholder, see makePseudonymizer) set on a
+// white box instead of the box's usual look.
+export type Mark = { page: number; rect: FracRect; quad?: Quad; label?: string };
 // A box on its page, a turned one with its corners in fractions of the page.
-type Area = FracRect & { poly?: Quad };
-const areaOf = (m: Mark): Area =>
-  m.quad?.length === 4 ? { ...m.rect, poly: m.quad.map(([qx, qy]) => [m.rect.x + qx * m.rect.w, m.rect.y + qy * m.rect.h]) } : m.rect;
+type Area = FracRect & { poly?: Quad; label?: string };
+const areaOf = (m: Mark): Area => {
+  const label = m.label?.trim() ? { label: m.label.trim().slice(0, 200) } : {};
+  return m.quad?.length === 4 ? { ...m.rect, ...label, poly: m.quad.map(([qx, qy]) => [m.rect.x + qx * m.rect.w, m.rect.y + qy * m.rect.h]) } : { ...m.rect, ...label };
+};
 // Whether a point, in fractions of the page, is in a box (inside the corners of a turned one).
 function within(a: Area, fx: number, fy: number) {
   if (fx < a.x || fx > a.x + a.w || fy < a.y || fy > a.y + a.h) return false;
@@ -825,14 +840,15 @@ async function removedParts(before: Uint8Array, after: Uint8Array) {
 // another file, every match there is blacked out, and like redact() the
 // matched texts must then be gone from the whole file.
 // Scanned pages are read with OCR first (`ocrLang`), like the editor does.
-export async function redactSearches(file: File, searches: (RegExp | Search)[], o: { redactDpi: string; ocrLang?: string } & RedactLook, progress?: Progress): Promise<Output[]> {
+// `pseudo`: hits get placeholders from this shared mapper instead of plain boxes.
+export async function redactSearches(file: File, searches: (RegExp | Search)[], o: { redactDpi: string; ocrLang?: string; pseudo?: Pseudonymizer } & RedactLook, progress?: Progress): Promise<Output[]> {
   const { file: readable, pages, scanned } = await searchable(file, o.ocrLang ?? "eng");
   const marks: Mark[] = [];
   const terms = new Map<string, Term>();
   for (const s of searches) {
     const search = s instanceof RegExp ? { pattern: s } : s;
     for (const h of searchMatches(pages, search)) {
-      marks.push({ page: h.page, rect: h.rect, quad: h.quad });
+      marks.push({ page: h.page, rect: h.rect, quad: h.quad, ...(o.pseudo ? { label: o.pseudo.label(h.text, search.preset) } : {}) });
       terms.set(`${search.pattern.source}\n${h.text}`, { text: h.text, pattern: search.pattern });
     }
   }
@@ -932,7 +948,7 @@ async function assemble(
     tick();
   }
   if (view) await closePdf(view);
-  if (look.fill !== "#000000" || look.label) await decorate(out, byPage, look);
+  if (look.fill !== "#000000" || look.label || [...byPage.values()].some((r) => r.some((a) => a.label))) await decorate(out, byPage, look);
   // Nothing from the original's metadata survives.
   out.setProducer("AllKit");
   out.setCreator("AllKit");
@@ -1005,3 +1021,77 @@ export async function leftovers(bytes: Uint8Array, terms: Term[]): Promise<strin
 
 // Loads the code protect, unlock and redact load as they run (src/lib/offline.ts).
 export const prepare = () => Promise.all([pdfjs(), prepareQpdf(), preparePdfium()]);
+
+// ── Pseudonymise: replace what was found with consistent placeholders.
+// The same text always gets the same placeholder, in every file of a run:
+// names become "Person A", "Person B", emails "Email 1", dates "Date 1", and
+// account, card and ID numbers keep their last four characters ("XXXXXXXX1234").
+// The key (placeholder, original) lets its owner reverse it; it is saved as a
+// separate private file and never goes into the redacted PDF.
+export type PseudoRow = { label: string; text: string; kind: string };
+export type Pseudonymizer = { label(text: string, preset?: PresetName): string; rows(): PseudoRow[] };
+
+const NOUNS: Partial<Record<PresetName, string>> = { emails: "Email", phones: "Phone", dates: "Date" };
+const MASKED: PresetName[] = ["numbers", "cards", "ibans", "aadhaar", "pan", "ssn"];
+
+// 0 → A, 25 → Z, 26 → AA.
+export function letters(i: number): string {
+  let s = "";
+  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+}
+
+// A number with all but its last four letters or digits masked ("4111 1111 1111 1234" → "XXXXXXXXXXXX1234").
+export function maskKeepLast4(text: string): string {
+  const chars = text.replace(/[^A-Za-z0-9]/g, "");
+  return chars.length <= 4 ? "X".repeat(chars.length) : "X".repeat(chars.length - 4) + chars.slice(-4);
+}
+
+// `key`: rows of an earlier key, so a later run keeps the same placeholders.
+export function makePseudonymizer(key: PseudoRow[] = []): Pseudonymizer {
+  const byText = new Map<string, string>();
+  const used = new Set<string>();
+  const rows: PseudoRow[] = [];
+  const count = new Map<string, number>();
+  const norm = (text: string, preset?: PresetName) =>
+    (preset && preset !== "dates" && preset !== "emails" ? text.replace(/[^A-Za-z0-9]/g, "") : text.replace(/\s+/g, " ").trim()).toLowerCase();
+  const kindOf = (preset?: PresetName) => (preset ? (NOUNS[preset] ?? "ID") : "Person");
+  const add = (label: string, text: string, kind: string, k: string) => {
+    byText.set(`${kind}\n${k}`, label);
+    used.add(label);
+    rows.push({ label, text, kind });
+  };
+  for (const r of key) {
+    add(r.label, r.text, r.kind, norm(r.text, r.kind === "Person" ? undefined : r.kind === "Email" ? "emails" : r.kind === "Phone" ? "phones" : r.kind === "Date" ? "dates" : "numbers"));
+    const m = /^(Email|Phone|Date|ID) (\d+)$/.exec(r.label);
+    if (m) count.set(r.kind, Math.max(count.get(r.kind) ?? 0, Number(m[2])));
+    else if (r.kind === "Person" && /^Person [A-Z]+$/.test(r.label)) count.set("Person", (count.get("Person") ?? 0) + 1);
+  }
+  return {
+    label(text, preset) {
+      const kind = kindOf(preset);
+      const k = norm(text, preset);
+      const known = byText.get(`${kind}\n${k}`);
+      if (known) return known;
+      const n = count.get(kind) ?? 0;
+      let label: string;
+      if (preset && MASKED.includes(preset)) {
+        label = maskKeepLast4(text);
+        // Two numbers ending alike stay apart, so the key can reverse either.
+        for (let v = 2; used.has(label); v++) label = `${maskKeepLast4(text)} (${v})`;
+      } else {
+        label = kind === "Person" ? `Person ${letters(n)}` : `${kind} ${n + 1}`;
+        count.set(kind, n + 1);
+      }
+      add(label, text.replace(/\s+/g, " ").trim(), kind, k);
+      return label;
+    },
+    rows: () => rows.slice(),
+  };
+}
+
+// The key as a small JSON file: each placeholder with the text it stands for.
+export function pseudonymKey(rows: PseudoRow[], name: string): Output {
+  const body = JSON.stringify({ about: "AllKit pseudonym key: keep it private, it reverses the placeholders.", mapping: rows }, null, 2);
+  return { name: `${baseName(name)}-pseudonym-key.json`, blob: new Blob([body], { type: "application/json" }) };
+}
