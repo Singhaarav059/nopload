@@ -2,8 +2,10 @@ import { cropRect } from "./lib/cropbox";
 import { type KitTool, type Opt, type Out, type OutFile, type Vals, type Failure, type Ctx, why, fmt, pairOf, aliasOf, sel, tog, nm, rg, wide, tx, ta, col, bytes, own, ratioOf, batchify, batchSome } from "./types";
 import { IMAGE_FORMATS, IMAGE_FORMAT_IDS, type ImageFormatId } from "../formats";
 import { fmtOpt, fmtCheck, encControls, encFrom, imgFmt } from "./fmtopts";
+import { ssim as ssimOf } from "./lib/similar";
+import { ruleFor, headOf, checkHead, fitHead, headInPhoto, type Head } from "./lib/headsize";
 import { resizeWith, METHODS, type Method } from "./lib/resample";
-import { type Fmt, type Cv, type G, canvas, ctx, decode, draw, resample, encode, encodeUnder, extOf, rename, mimeOf, ico, pixels, put, convolve, roundRect, wrap, hexRgb, prepareImageCode } from "./lib/img";
+import { type Fmt, type Cv, type G, type Entry, type Floor, canvas, ctx, decode, draw, resample, encode, encodeUnder, encodeLooksSame, shootOut, extOf, rename, mimeOf, ico, pixels, put, convolve, roundRect, wrap, hexRgb, prepareImageCode } from "./lib/img";
 import { readExif, setExifDpi, editImage, setTiffDpi, carryExif } from "./lib/exif";
 import { crc32 } from "./lib/hash";
 import { memoryBudget } from "../budget";
@@ -27,10 +29,58 @@ const outFmt = (o: Vals, f: File, fixed?: Fmt): Fmt => {
   return m;
 };
 
+// What "looks identical" and the format shoot-out found for one picture.
+type Mark = { race?: Entry[]; win?: Fmt; floor?: Floor; target: number };
+const LOOKS: Fmt[] = ["jpeg", "webp", "avif", "jxl"];
+const fmtLabel = (f: Fmt) => (f === "jpeg" ? "JPG" : f === "jxl" ? "JPEG XL" : f === "webp" ? "WebP" : f.toUpperCase());
+const hasAlpha = (c: Cv) => { const d = ctx(c).getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] < 255) return true; return false; };
+const s3 = (v: number) => v.toFixed(3);
+// The words for each picture (its line in a gallery), a table for a single one, and one line for the whole run.
+function markNotes(files: File[], out: { original: Blob; blob: Blob }[], marks: Map<File, Mark>): { note: string; table?: { head: string[]; rows: (string | number)[][] }; detail: Map<Blob, string> } {
+  const detail = new Map<Blob, string>(), target = [...marks.values()][0]?.target ?? 0.98;
+  let races = 0, notMet = 0, qMin = 1, qMax = 0, floors = 0;
+  const wins = new Map<Fmt, number>();
+  let table: { head: string[]; rows: (string | number)[][] } | undefined;
+  for (const x of out) {
+    const m = marks.get(x.original as File);
+    if (!m) continue;
+    if (m.race) {
+      races++; wins.set(m.win!, (wins.get(m.win!) ?? 0) + 1);
+      const ok = m.race.filter((e) => e.blob).sort((a, b) => a.blob!.size - b.blob!.size), best = m.race.find((e) => e.fmt === m.win);
+      if (best && !best.met) notMet++;
+      detail.set(x.original, `${ok.map((e) => `${fmtLabel(e.fmt)} ${bytes(e.blob!.size)}`).join(" · ")} → ${fmtLabel(m.win!)}`);
+      if (files.length === 1) {
+        const win = best?.blob?.size ?? 0;
+        table = {
+          head: [km("Format"), km("Size"), km("Quality"), "SSIM", km("Result")],
+          rows: [...ok.map((e) => [fmtLabel(e.fmt), bytes(e.blob!.size), Math.round((e.quality ?? 0) * 100), s3(e.ssim ?? 0), e.fmt === m.win ? km("Smallest: saved") : !e.met ? km("Misses the target") : km("{n}% bigger", { n: Math.round((e.blob!.size / win - 1) * 100) })]),
+            ...m.race.filter((e) => !e.blob).map((e) => [fmtLabel(e.fmt), "", "", "", e.skip ?? ""])],
+        };
+      }
+    } else if (m.floor) {
+      floors++; qMin = Math.min(qMin, m.floor.quality); qMax = Math.max(qMax, m.floor.quality);
+      if (!m.floor.met) notMet++;
+      detail.set(x.original, m.floor.met ? km("Quality {q}, SSIM {s}", { q: Math.round(m.floor.quality * 100), s: s3(m.floor.ssim) }) : km("Even the top quality only reaches SSIM {s}", { s: s3(m.floor.ssim) }));
+    }
+  }
+  const miss = notMet ? ` · ${km("{n|one:# picture|other:# pictures} could not reach SSIM {t}: saved at the closest setting", { n: notMet, t: s3(target) })}` : "";
+  if (races) {
+    const w = [...wins].sort((a, b) => b[1] - a[1]).map(([f, n]) => `${fmtLabel(f)}${files.length > 1 ? ` ×${n}` : ""}`).join(", ");
+    return { note: `${km("Format shoot-out at SSIM {t}: {w} smallest", { t: s3(target), w })}${miss}`, table, detail };
+  }
+  if (floors) {
+    const q = Math.round(qMin * 100) === Math.round(qMax * 100) ? `${Math.round(qMin * 100)}` : `${Math.round(qMin * 100)}–${Math.round(qMax * 100)}`;
+    const one = [...marks.values()][0]?.floor;
+    return { note: `${floors === 1 && one ? km("Looks-identical floor: quality {q}, SSIM {s} (target {t})", { q, s: s3(one.ssim), t: s3(target) }) : km("Looks-identical floor: quality {q} per picture (target SSIM {t})", { q, t: s3(target) })}${miss}`, detail };
+  }
+  return { note: "", detail };
+}
+
 async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => void, fixed?: Fmt, suffix = "", zip = "images.zip", dpi = 0, c: Pick<Ctx, "signal" | "onFile"> = {}): Promise<Out> {
   if (!files.length) return { error: km("Add an image.") };
-  const out: { name: string; blob: Blob; original: Blob }[] = [];
+  const out: { name: string; blob: Blob; original: Blob; detail?: string }[] = [];
   const failed: Failure[] = [];
+  const marks = new Map<File, Mark>();
   let before = 0;
   let stopped = 0;
   for (let i = 0; i < files.length; i++) {
@@ -46,9 +96,21 @@ async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => voi
       let mine = 0;
       const step = (p: number) => { mine = Math.max(mine, Math.min(1, Math.max(0, p))); progress((i + mine) / files.length); };
       const cv = await fn(img, o, f, i, { progress: step, signal: c.signal });
-      const ff = outFmt(o, f, fixed);
+      let ff = outFmt(o, f, fixed);
       const from = mine, x = { ...encFrom(o, f), onProgress: (p: number) => step(from + (0.98 - from) * p) }, kb = num(o.e_kb, 0);
-      let blob = kb > 0 && IMAGE_FORMATS[ff as ImageFormatId]?.controls.includes("target") ? (await encodeUnder(cv, ff, kb * 1024, x)).blob : await encode(cv, ff, num(o.q, 0.9), true, x);
+      let blob: Blob;
+      if (o.shoot) {
+        // Each format at the lowest quality that still looks like the picture; the smallest file wins.
+        const forms = (["avif", "webp", "jxl", "jpeg"] as Fmt[]).filter((k) => !(k === "jpeg" && hasAlpha(cv)));
+        const target = num(o.shootSsim, 0.98), r = await shootOut(cv, forms, target, x, (p) => step(from + (0.98 - from) * p));
+        if (!r.win?.blob) throw new Error(r.entries.find((e) => e.skip)?.skip ?? km("None of the formats could be measured in this browser."));
+        ff = r.win.fmt; blob = r.win.blob;
+        marks.set(f, { race: r.entries, win: r.win.fmt, target });
+      } else if (o.looks && LOOKS.includes(ff)) {
+        const target = num(o.looksSsim, 0.98), r = await encodeLooksSame(cv, ff, target, x);
+        blob = r.blob;
+        marks.set(f, { floor: r, target });
+      } else blob = kb > 0 && IMAGE_FORMATS[ff as ImageFormatId]?.controls.includes("target") ? (await encodeUnder(cv, ff, kb * 1024, x)).blob : await encode(cv, ff, num(o.q, 0.9), true, x);
       // The photo's details (camera, date, place) carried over when asked; JPEG, PNG and WebP hold them.
       if (o.keepExif && (ff === "jpeg" || ff === "png" || ff === "webp")) blob = new Blob([carryExif(new Uint8Array(await f.arrayBuffer()), new Uint8Array(await blob.arrayBuffer())) as BlobPart], { type: blob.type });
       // Print tools: say the density, or the sheet prints at the viewer's default (often 72 or 96 DPI).
@@ -72,7 +134,14 @@ async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => voi
   const after = out.reduce((a, x) => a + x.blob.size, 0);
   const note = `${bytes(before)} → ${bytes(after)}` + (failed.length ? ` · ${km("Skipped {n} that couldn't be opened: {names}", { n: failed.length, names: `${failed.slice(0, 5).map((x) => x.name).join(", ")}${failed.length > 5 ? "…" : ""}` })}` : "") + (stopped ? ` · ${km("Stopped: {n} not done", { n: stopped })}` : "");
   // Several files in: a gallery even when one came out, so the ones that failed can be retried.
-  return files.length === 1 ? { image: out[0].blob, name: out[0].name, note } : { files: out, zip, note, failed };
+  if (!marks.size) return files.length === 1 ? { image: out[0].blob, name: out[0].name, note } : { files: out, zip, note, failed };
+  const said = markNotes(files, out, marks);
+  if (files.length === 1) {
+    const r: Out = { image: out[0].blob, name: out[0].name, note: `${note}${said.note ? ` · ${said.note}` : ""}` };
+    return said.table ? { parts: [r, { table: said.table }] } : r;
+  }
+  for (const x of out) x.detail = said.detail.get(x.original);
+  return { files: out, zip, note: `${note}${said.note ? ` · ${said.note}` : ""}`, failed };
 }
 const num = (v: unknown, d: number) => (Number.isFinite(+String(v)) && String(v) !== "" ? +String(v) : d);
 
@@ -430,22 +499,6 @@ function readDpi(b: Uint8Array): number | null {
   return null;
 }
 const b64 = async (b: Blob) => { const u = new Uint8Array(await b.arrayBuffer()); let t = ""; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(t); };
-// Structural similarity on brightness, over 8×8 windows (Wang et al. 2004), from 0 to 1.
-function ssimOf(A: Uint8ClampedArray, B: Uint8ClampedArray, W: number, H: number) {
-  const C1 = (0.01 * 255) ** 2, C2 = (0.03 * 255) ** 2, L = (d: Uint8ClampedArray, i: number) => 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
-  let total = 0, n = 0;
-  // Windows every 4 px as ffmpeg's filter does, spaced out on big pictures to stay quick.
-  const step = Math.max(4, Math.floor(Math.sqrt((W * H) / 160000)) * 4);
-  for (let y = 0; y + 8 <= H; y += step) for (let x = 0; x + 8 <= W; x += step) {
-    let ma = 0, mb = 0, va = 0, vb = 0, cv = 0;
-    for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const k = ((y + j) * W + x + i) * 4; ma += L(A, k); mb += L(B, k); }
-    ma /= 64; mb /= 64;
-    for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const k = ((y + j) * W + x + i) * 4, da = L(A, k) - ma, db = L(B, k) - mb; va += da * da; vb += db * db; cv += da * db; }
-    va /= 63; vb /= 63; cv /= 63;
-    total += ((2 * ma * mb + C1) * (2 * cv + C2)) / ((ma * ma + mb * mb + C1) * (va + vb + C2)); n++;
-  }
-  return n ? total / n : 1;
-}
 // The name inside an embedded colour profile (JPEG APP2 ICC_PROFILE or PNG iCCP; PNG's is compressed, so only "yes").
 function iccName(b: Uint8Array): string | null {
   const find = (s: string, from = 0) => { const t = new TextEncoder().encode(s); outer: for (let i = from; i < Math.min(b.length, 1 << 20) - t.length; i++) { for (let j = 0; j < t.length; j++) if (b[i + j] !== t[j]) continue outer; return i; } return -1; };
@@ -627,9 +680,65 @@ async function grabFrames(file: File): Promise<{ frames: ImageBitmap[]; delays: 
 }
 
 // A passport photo at the size and DPI asked, alone or repeated on a print sheet.
-const passportFn = (img: Src, o: Vals): Cv => {
+// What the head-size check found for one photo.
+type HeadReport = { src: Src; zoom: number; up: number; head: Head | null; before: number | null; after: number | null; fixed: boolean; ok: boolean; why: string };
+// The person's mask from the on-device model (MODNet), as the head's top and chin. The model downloads once.
+async function headReport(img: Src, o: Vals, rule: ReturnType<typeof ruleFor>, box: ReturnType<typeof passportBox>, progress: (p: number) => void, signal?: AbortSignal): Promise<HeadReport> {
+  const zoom0 = +o.zoom || 1, up0 = +o.up || 0, none = { src: img, zoom: zoom0, up: up0, before: null, after: null, fixed: false };
+  const [mw, mh] = matteSize("modnet", img.width, img.height);
+  const m = await aiMatte("modnet", pixels(resample(img, mw, mh)).data, mw, mh, (x) => progress(x.phase === "download" ? (0.5 * x.done) / x.total : 0.5 + 0.4 * (x.done / x.total)), signal);
+  const head = headOf(m, mw, mh);
+  if (!head) return { ...none, head: null, ok: false, why: km("No head was found in this picture, so its size could not be checked.") };
+  const at = headInPhoto(head, box.pw, box.ph, img.width, img.height, zoom0, up0 / 100), c0 = checkHead(rule, at.top, at.chin);
+  let zoom = zoom0, up = up0, shown = at, fixed = false, src: Src = img;
+  if (o.headFit && !c0.ok) {
+    const f = fitHead(rule, head, box.pw, box.ph, img.width, img.height);
+    zoom = f.zoom; up = f.up * 100; shown = headInPhoto(head, box.pw, box.ph, img.width, img.height, zoom, f.up); fixed = true;
+  }
+  // The background: everything but the person painted in the chosen colour.
+  if (o.headBg) {
+    const mc = canvas(mw, mh), md = new ImageData(mw, mh);
+    for (let j = 0; j < m.length; j++) { md.data[j * 4] = md.data[j * 4 + 1] = md.data[j * 4 + 2] = 255; md.data[j * 4 + 3] = m[j]; }
+    put(mc, md);
+    const W = img.width, H = img.height, cut = draw(img), px = pixels(cut), a = pixels(draw(mc, W, H)).data;
+    for (let j = 0; j < W * H; j++) px.data[j * 4 + 3] = (px.data[j * 4 + 3] * a[j * 4 + 3]) / 255;
+    const under = canvas(W, H), g = ctx(under);
+    g.fillStyle = String(o.bg); g.fillRect(0, 0, W, H); g.drawImage(put(cut, px), 0, 0);
+    src = under;
+  }
+  const c1 = checkHead(rule, shown.top, shown.chin);
+  const why = c1.ok ? "" : !c1.inside ? km("The head is cut off by the photo's edge. Use less zoom or move the photo.") : c1.high ? km("The head is too big for this size. Zoom out.") : km("The head is too small for this size. Zoom in.");
+  return { src, zoom, up, head, before: c0.share, after: c1.share, fixed, ok: c1.ok, why };
+}
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+// A clear pass or fail for each photo, with the rule it was held to.
+function withHeadReport(r: Out, files: File[], seen: Map<File, HeadReport>, rule: ReturnType<typeof ruleFor>): Out {
+  if (typeof r !== "object" || "error" in r) return r;
+  const range = `${pct(rule.min)}–${pct(rule.max)}`, line = (h: HeadReport) => (h.head ? `${h.ok ? km("Pass") : km("Fail")}: ${km("head {n} of the photo, rule {range}", { n: pct(h.after ?? 0), range })}${h.fixed ? ` · ${km("fitted from {n}", { n: pct(h.before ?? 0) })}` : ""}` : km("Fail: no head found"));
+  if (files.length === 1 && "image" in r) {
+    const h = seen.get(files[0]);
+    if (!h) return r;
+    return { parts: [{ ...r, note: `${r.note ?? ""} · ${line(h)}` }, { stats: [
+      [km("Head size check"), h.ok ? km("Pass") : km("Fail")],
+      [km("Head, chin to crown"), h.head ? `${pct(h.after ?? 0)} ${km("of the photo's height")}${h.fixed ? ` (${km("was {n} before fitting", { n: pct(h.before ?? 0) })})` : ""}` : "—"],
+      [km("Allowed"), `${range} · ${rule.who}`],
+      ...(h.why ? [[km("What to do"), h.why] as [string, string]] : []),
+      ...(h.head ? [[km("How it was measured"), h.head.method === "neck" ? km("Crown from the person's outline; chin from where the neck narrows. An estimate: check it against the photo.") : km("Crown from the person's outline; chin estimated from the head's width (no neck showed). An estimate: check it against the photo.")] as [string, string]] : []),
+    ] }] };
+  }
+  if (!("files" in r)) return r;
+  let pass = 0;
+  for (const x of r.files) { const h = x.original instanceof File ? seen.get(x.original) : undefined; if (h) { x.detail = line(h); if (h.ok) pass++; } }
+  return { ...r, note: `${r.note ?? ""} · ${km("Head size: {pass} of {n} pass ({range}, {who})", { pass, n: r.files.length, range, who: rule.who })}` };
+}
+// The photo's size in mm and in pixels at the chosen DPI.
+const passportBox = (o: Vals) => {
     const t = String(o.size), inch = /in|"/i.test(t), [mw, mh] = t.replace(/in(ch(es)?)?|"|mm/gi, "").split(/[x×*]/i).map((v) => Math.min(500, Math.max(5, (+v || 35) * (inch ? 25.4 : 1))));
     const dpi = Math.min(1200, Math.max(100, num(o.dpi, 300))), pw = Math.round((mw / 25.4) * dpi), ph = Math.round((mh / 25.4) * dpi);
+    return { mw, mh, dpi, pw, ph };
+};
+const passportFn = (img: Src, o: Vals): Cv => {
+    const { mw, mh, dpi, pw, ph } = passportBox(o);
     const photo = canvas(pw, ph), g = ctx(photo); g.fillStyle = String(o.bg); g.fillRect(0, 0, pw, ph);
     const s = Math.max(pw / img.width, ph / img.height) * +o.zoom, w = img.width * s, h = img.height * s;
     g.drawImage(resample(img, w, h), (pw - w) / 2, (ph - h) / 2 - (+o.up / 100) * ph);
@@ -644,12 +753,23 @@ const passportFn = (img: Src, o: Vals): Cv => {
     return sheet;
 };
 
+// Convert Images' shoot-out and Image Compressor's floor both hold a picture to an SSIM target (lib/similar.ts).
+const SSIM_CHOICES: [string, string][] = [["0.99", "Near-perfect (SSIM 0.99)"], ["0.98", "Looks identical (SSIM 0.98)"], ["0.95", "Slight softening (SSIM 0.95)"]];
+const shootOpts: Opt[] = [
+  { ...tog("shoot", "Format shoot-out: save the smallest of AVIF, WebP, JPEG XL and JPG", false), help: "Each picture is saved in every one of them at the same look, the sizes are shown side by side, and the smallest is kept. Takes the place of “Convert to”. A format this browser can't read back to measure sits out." },
+  { ...sel("shootSsim", "Same look means", SSIM_CHOICES, "0.98"), when: { key: "shoot", is: [true] }, help: "Each format is turned down until its difference from the original (SSIM, on brightness) is just under this." },
+];
+const looksOpts: Opt[] = [
+  { ...tog("looks", "Looks-identical floor: the smallest file that still looks the same", false), help: "Finds, for each picture, the lowest quality whose difference from the original stays below what the eye sees. Takes the place of the quality setting. JPG, WebP, AVIF and JPEG XL only; PNG is lossless already." },
+  { ...sel("looksSsim", "Looks the same means", SSIM_CHOICES, "0.98"), when: { key: "looks", is: [true] }, help: "SSIM compares structure on brightness; 1 is identical. 0.98 is hard to tell apart side by side." },
+];
+
 export const IMAGE_TOOLS: KitTool[] = [
   // ---- Convert
-  im({ slug: "image-converter", name: "Convert Images", desc: "Any picture to JPG, PNG, WebP, AVIF, JPEG XL, GIF, BMP, TIFF or ICO, from HEIC, SVG and the rest too, in bulk, with a size cap", featured: true, noFmt: true, opts: [fromOpt, { ...sel("to", "Convert to", IMAGE_FORMAT_IDS.map((f) => [f, IMAGE_FORMATS[f].label] as [string, string]), "png"), check: fmtCheck } as Opt, ...encControls("to"), ...convOpts("when"), keepExifOpt], fn: (img, o) => convDraw(img, o, String(o.to)) }),
+  im({ slug: "image-converter", name: "Convert Images", desc: "Any picture to JPG, PNG, WebP, AVIF, JPEG XL, GIF, BMP, TIFF or ICO, from HEIC, SVG and the rest too, in bulk, with a size cap", featured: true, noFmt: true, opts: [fromOpt, { ...sel("to", "Convert to", IMAGE_FORMAT_IDS.map((f) => [f, IMAGE_FORMATS[f].label] as [string, string]), "png"), check: fmtCheck } as Opt, ...shootOpts, ...encControls("to"), ...convOpts("when"), keepExifOpt], fn: (img, o) => convDraw(img, o, String(o.to)) }),
   // ---- Resize, compress, crop
   im({ slug: "image-resizer", name: "Image Resizer", desc: "Resize by percent, width, height, exact size, a common size or print size in cm or inches; several sizes at once for srcset and @2x; Lanczos or pixel-art resampling", featured: true, keywords: "srcset retina 2x print cm inches dpi lanczos pixel art", opts: [...sizeOpts, keepExifOpt], fn: (img, o) => resizeTo(img, o) }),
-  im({ slug: "image-compressor", name: "Image Compressor", desc: "Smaller JPG, WebP and PNG files; MozJPEG for the best JPGs", featured: true, noFmt: true, opts: [sel("fmt", "Save as", [["jpeg", "JPG (MozJPEG)"], ["webp", "WebP"], ["avif", "AVIF (smallest)"], ["jxl", "JPEG XL"], ["same", "Same as original"], ["png", "PNG (fewer colours, oxipng)"]]), ...encControls("fmt").map((x) => (x.key === "q" ? { ...x, default: 0.75 } as Opt : x.key === "e_colors" ? { ...x, default: "256" } as Opt : x)), nm("maxw", "Shrink if wider than (0 = keep)", 0, 0, 20000, 1, "px"), { ...tog("keepSmaller", "Keep the original when it's already smaller", true), help: "A well-compressed file can come out bigger; then the original is kept as it was." }, keepExifOpt], fn: (img, o) => (+o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img)) }),
+  im({ slug: "image-compressor", name: "Image Compressor", desc: "Smaller JPG, WebP and PNG files; MozJPEG for the best JPGs", featured: true, noFmt: true, opts: [sel("fmt", "Save as", [["jpeg", "JPG (MozJPEG)"], ["webp", "WebP"], ["avif", "AVIF (smallest)"], ["jxl", "JPEG XL"], ["same", "Same as original"], ["png", "PNG (fewer colours, oxipng)"]]), ...encControls("fmt").map((x) => (x.key === "q" ? { ...x, default: 0.75 } as Opt : x.key === "e_colors" ? { ...x, default: "256" } as Opt : x)), ...looksOpts, nm("maxw", "Shrink if wider than (0 = keep)", 0, 0, 20000, 1, "px"), { ...tog("keepSmaller", "Keep the original when it's already smaller", true), help: "A well-compressed file can come out bigger; then the original is kept as it was." }, keepExifOpt], fn: (img, o) => (+o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img)) }),
   raw({ slug: "compress-image-to-kb", name: "Compress Image to a Size (KB)", desc: "Hit an exact file size or a range (20–50 KB for exam forms): JPG, WebP, AVIF, JPEG XL or PNG, exact pixel size if a form asks, and a tick for each file that lands in range", featured: true, input: "files", accept: ACCEPT, pdfTool: "exam-photo-resizer", keywords: "20kb 50kb 100kb target size exam form range", opts: [
     nm("kb", "Target size (at most)", 50, 2, 20000, 1, "KB"),
     { ...nm("minkb", "At least (0 = no minimum)", 0, 0, 20000, 1, "KB"), help: "Exam and job forms often want a range, like 20 to 50 KB." },
@@ -819,6 +939,9 @@ export const IMAGE_TOOLS: KitTool[] = [
     sel("sheet", "Output", [["single", "One photo"], ["4x6", "4×6 in print sheet"], ["5x7", "5×7 in print sheet"], ["a4", "A4 sheet"], ["letter", "US Letter sheet"]]),
     { ...nm("copies", "Copies on the sheet (0 = as many as fit)", 0, 0, 100, 1), when: { key: "sheet", is: ["4x6", "5x7", "a4", "letter"] } },
     rg("zoom", "Zoom", 1, 1, 2, 0.01), rg("up", "Move up", 0, -30, 30, 1, "%"), col("bg", "Background (if transparent)", "#ffffff"),
+    { ...tog("headCheck", "Check the head size against this size's rule", false), help: "Finds the head with an AI model on your device (26 MB, downloads once, then works offline) and says Pass or Fail against the published head size for the chosen photo size. Nothing is uploaded." },
+    { ...tog("headFit", "Fit the head automatically (zoom and move)", true), when: { key: "headCheck", is: [true] }, help: "Only when the head is outside the rule: zooms and moves the photo to put it in the middle of the allowed range." },
+    { ...tog("headBg", "Replace the background with the colour above", false), when: { key: "headCheck", is: [true] }, help: "Everything but the person is painted in that colour, for forms that want a plain white background." },
     { ...tog("border", "Thin cut line", true), when: { key: "sheet", is: ["4x6", "5x7", "a4", "letter"] } },
     { ...own(sel("dpi", "Print quality", [["300", "300 DPI (photo labs, most forms)"], ["600", "600 DPI"], ["350", "350 DPI"]]), { kind: "number", min: 100, max: 1200, unit: "DPI", default: "400" }), group: "File" } as Opt,
     { ...sel("fmt", "Save as", [["jpeg", "JPG"], ["png", "PNG"]]), group: "File" },
@@ -2080,7 +2203,17 @@ rot0.run = async (c) => {
 
 // Passport photos carry the DPI they were laid out at, so they print at the true size.
 const pp0 = IMAGE_TOOLS.find((t) => t.slug === "passport-photo-maker")!;
-pp0.run = ({ files, o, progress, signal, onFile }) => each(files, o, (img) => passportFn(img, o), progress, undefined, "", "passport-photos.zip", Math.round(Math.min(1200, Math.max(100, num(o.dpi, 300)))), { signal, onFile });
+pp0.run = async ({ files, o, progress, signal, onFile }) => {
+  const dpi = Math.round(Math.min(1200, Math.max(100, num(o.dpi, 300))));
+  if (!o.headCheck) return each(files, o, (img) => passportFn(img, o), progress, undefined, "", "passport-photos.zip", dpi, { signal, onFile });
+  const rule = ruleFor(String(o.size)), box = passportBox(o), seen = new Map<File, HeadReport>();
+  const r = await each(files, o, async (img, _o, f, _i, c) => {
+    const rep = await headReport(img, o, rule, box, c.progress, c.signal);
+    seen.set(f, rep);
+    return passportFn(rep.src, { ...o, zoom: rep.zoom, up: rep.up });
+  }, progress, undefined, "", "passport-photos.zip", dpi, { signal, onFile });
+  return withHeadReport(r, files, seen, rule);
+};
 
 // ---- Animations (GIF, animated WebP, APNG in; GIF, MP4 or WebM out)
 // Every tool reads the frames with their timing, changes them, and writes them back
