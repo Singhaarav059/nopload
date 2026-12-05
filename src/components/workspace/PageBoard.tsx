@@ -7,8 +7,9 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDownUp, ArrowUpDown, Check, Copy, FilePlus2, ListOrdered, RectangleHorizontal, RectangleVertical, RotateCcw, RotateCw, Shuffle, Trash2, Undo2 } from "lucide-react";
+import { ArrowDownUp, ArrowUpDown, Check, Copy, FilePlus2, Layers, ListOrdered, RectangleHorizontal, RectangleVertical, RotateCcw, RotateCw, Shuffle, Trash2, Undo2 } from "lucide-react";
 import { PdfThumb } from "../PdfThumb";
+import { SheetPreview } from "./SheetPreview";
 import { useI18n } from "../I18n";
 import { parseRanges } from "@/lib/pdf/common";
 import { byOrientation, interleave, rangeKeys, reverse, sortByOriginal } from "@/lib/pageplan";
@@ -148,6 +149,7 @@ export function PageBoard({
   const [printed, setPrinted] = useState<Map<string, { n: number | null; dup: boolean }>>(new Map());
   const [printedNote, setPrintedNote] = useState<string[]>([]);
   const [reading, setReading] = useState(false);
+  const [sheetsOpen, setSheetsOpen] = useState(false);
   // The page last clicked without Shift: a Shift-click selects from there.
   const anchor = useRef<string | undefined>(undefined);
   const sensors = useSensors(
@@ -237,7 +239,7 @@ export function PageBoard({
   const hint = mode === "remove" ? `${t("ws.pickPagesRemove")} ${t("ws.swipeRemove")}` : mode === "rotate" ? `${t("ws.pickPagesRotate")} ${t("ws.swipeRotate")}` : mode === "organize" ? t("ws.dragToReorder") : t("ws.pickPages");
 
   return (
-    <div>
+    <div className="relative">
       <div className="mb-3 flex items-center gap-2 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:[&>*]:shrink-0 max-sm:[&_.btn]:min-h-11 max-sm:[&_.btn]:whitespace-nowrap sm:flex-wrap">
         {toolbar}
         {selectable && (
@@ -299,6 +301,9 @@ export function PageBoard({
             <button className="btn btn-quiet btn-sm" data-printed-order disabled={reading} aria-busy={reading} onClick={() => void putInOrder()}>
               <ListOrdered size={16} /> {t("ws.printedOrder")}
             </button>
+            <button className="btn btn-quiet btn-sm" data-sheet-toggle aria-pressed={sheetsOpen} onClick={() => setSheetsOpen((v) => !v)}>
+              <Layers size={16} /> {t("ws.sheetPreview")}
+            </button>
           </>
         )}
         {(mode === "rotate" || mode === "organize") && original && (
@@ -309,6 +314,7 @@ export function PageBoard({
       </div>
       <p className="mb-2 text-[14px] text-muted">{hint}{selectable && ` ${t("ws.shiftRange")}`}</p>
       {printedNote.length > 0 && <p role="status" data-printed-note className="mb-2 text-[13px]">{printedNote.join(" ")}</p>}
+      {mode === "organize" && sheetsOpen && <SheetPreview count={pages.length} onClose={() => setSheetsOpen(false)} />}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={ids} strategy={rectSortingStrategy}>
           <ul data-page-board className="grid max-h-[calc(100svh-300px)] min-h-[240px] grid-cols-[repeat(auto-fill,minmax(152px,1fr))] content-start gap-1 overflow-y-auto overscroll-contain pe-1 min-[860px]:max-h-[calc(100svh-210px)] max-sm:grid-cols-[repeat(auto-fill,minmax(136px,1fr))]">

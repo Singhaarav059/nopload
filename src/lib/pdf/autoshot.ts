@@ -128,3 +128,145 @@ export function splitSpread(r: Raster): Raster[] {
   if (s === null || s < r.width * 0.2 || s > r.width * 0.8) return [r];
   return [cropRaster(r, 0, s), cropRaster(r, s, r.width)];
 }
+
+// ── Flatten the curve
+//
+// Near the fold the paper bends away from the camera, so the printed lines
+// sag towards the gutter. Per column strip, the text's row profile (how much
+// ink on each row) is matched against the profile of the flat part of the
+// page, which gives how far that strip's lines sit above or below where they
+// belong. Columns are then moved up or down by that amount.
+
+const inkOf = (r: Raster): { v: Float32Array; any: boolean } => {
+  const { width: w, height: h } = r;
+  const g = new Float32Array(w * h);
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < w * h; i++) { const l = luma(r, i * 4); g[i] = l; hist[l]++; }
+  // The paper is the bright end; ink is what is clearly darker than it.
+  let acc = 0, bg = 255;
+  for (let l = 0; l < 256; l++) { acc += hist[l]; if (acc >= w * h * 0.8) { bg = l; break; } }
+  let n = 0;
+  for (let i = 0; i < w * h; i++) { const d = Math.max(0, bg - g[i] - 25); g[i] = d; if (d > 0) n++; }
+  return { v: g, any: n > w * h * 0.002 };
+};
+
+/**
+ * How far to move each column of one page up or down (pixels; value s means the
+ * column's pixel at y + s goes to y), or null when the page has no text to judge
+ * by or no visible curve. `gutter` is the side the fold is on.
+ */
+export function curveShifts(r: Raster, gutter: "left" | "right"): Float32Array | null {
+  const { width: w, height: h } = r;
+  if (w < 60 || h < 60) return null;
+  const { v, any } = inkOf(r);
+  if (!any) return null;
+  const strip = Math.max(6, Math.round(w * 0.02));
+  const smoothH = Math.max(1, Math.round(h * 0.003));
+  const profile = (x0: number, x1: number) => {
+    const p = new Float32Array(h);
+    for (let y = 0; y < h; y++) { let s = 0; for (let x = x0; x < x1; x++) s += v[y * w + x]; p[y] = s; }
+    const q = new Float32Array(h);
+    let mean = 0;
+    for (let y = 0; y < h; y++) {
+      let s = 0, n = 0;
+      for (let k = -smoothH; k <= smoothH; k++) { const yy = y + k; if (yy >= 0 && yy < h) { s += p[yy]; n++; } }
+      q[y] = s / n; mean += q[y];
+    }
+    mean /= h;
+    for (let y = 0; y < h; y++) q[y] -= mean;
+    return q;
+  };
+  // A distance from the gutter, as a share of the page, to a column.
+  const colAt = (frac: number) => Math.round(gutter === "right" ? w - frac * w : frac * w);
+  const span = (f0: number, f1: number): [number, number] => {
+    const a = colAt(f0), b = colAt(f1);
+    return [Math.min(a, b), Math.max(a, b)];
+  };
+  // The flat part: 35% to 75% of the page away from the fold.
+  const [r0, r1] = span(0.35, 0.75);
+  const ref = profile(r0, r1);
+  let refPow = 0;
+  for (let y = 0; y < h; y++) refPow += ref[y] * ref[y];
+  if (refPow < 1) return null;
+  const maxD = Math.round(h * 0.08), stepMax = Math.max(1, Math.round(h * 0.004));
+  // Walk from the flat part towards the fold, one strip at a time.
+  const region = 0.35;
+  const count = Math.ceil((region * w) / strip);
+  let prev = 0;
+  const found: [number, number][] = [];
+  for (let k = 0; k < count; k++) {
+    const [x0, x1] = span(Math.max(0, region - (k + 1) * (strip / w)), region - k * (strip / w));
+    if (x1 - x0 < 2) continue;
+    const p = profile(x0, x1);
+    let best = prev, bestScore = -Infinity;
+    for (let d = Math.max(-maxD, prev - stepMax); d <= Math.min(maxD, prev + stepMax); d++) {
+      let s = 0;
+      for (let y = Math.max(0, -d); y < Math.min(h, h - d); y++) s += p[y + d] * ref[y];
+      if (s > bestScore) { bestScore = s; best = d; }
+    }
+    // A strip without lines (a margin, a picture) keeps the shift before it.
+    let pp = 0;
+    for (let y = 0; y < h; y++) pp += p[y] * p[y];
+    if (pp > 0 && bestScore / Math.sqrt(pp * refPow) > 0.25) prev = best;
+    found.push([(x0 + x1) / 2, prev]);
+  }
+  if (!found.length || Math.max(...found.map((f) => Math.abs(f[1]))) < Math.max(2, h * 0.006)) return null;
+  // Between strip centres the shift is interpolated; the flat part is 0.
+  found.sort((a, b) => a[0] - b[0]);
+  const edge = colAt(region);
+  const raw = new Float32Array(w);
+  for (let x = 0; x < w; x++) {
+    if (gutter === "right" ? x <= edge : x >= edge) continue;
+    let j = 0;
+    while (j < found.length - 1 && found[j + 1][0] < x) j++;
+    const [c0, v0] = found[j], [c1, v1] = found[Math.min(j + 1, found.length - 1)];
+    raw[x] = x <= c0 ? v0 : x >= c1 ? v1 : v0 + ((v1 - v0) * (x - c0)) / (c1 - c0);
+  }
+  // A box blur evens out the steps.
+  const blur = Math.max(1, Math.round(strip / 2));
+  const shifts = new Float32Array(w);
+  for (let x = 0; x < w; x++) {
+    let s = 0, n = 0;
+    for (let k = -blur; k <= blur; k++) { const xx = x + k; if (xx >= 0 && xx < w) { s += raw[xx]; n++; } }
+    shifts[x] = s / n;
+  }
+  return shifts;
+}
+
+/** One page with its curved lines straightened; the page itself when there is nothing to straighten. */
+export function flattenCurve(r: Raster, gutter: "left" | "right"): Raster {
+  const shifts = curveShifts(r, gutter);
+  if (!shifts) return r;
+  const { width: w, height: h } = r;
+  const out = new Uint8ClampedArray(w * h * 4);
+  for (let x = 0; x < w; x++) {
+    const s = shifts[x];
+    for (let y = 0; y < h; y++) {
+      const sy = y + s;
+      const y0 = Math.floor(sy), f = sy - y0;
+      const a = Math.min(h - 1, Math.max(0, y0)), b = Math.min(h - 1, Math.max(0, y0 + 1));
+      const o = (y * w + x) * 4, ia = (a * w + x) * 4, ib = (b * w + x) * 4;
+      for (let c = 0; c < 4; c++) out[o + c] = r.data[ia + c] * (1 - f) + r.data[ib + c] * f;
+    }
+  }
+  return { data: out, width: w, height: h };
+}
+
+/** A spread as its two pages with the curve near the fold straightened (a single page is left alone). */
+export function splitFlat(r: Raster): Raster[] {
+  const pages = splitSpread(r);
+  return pages.length === 2 ? [flattenCurve(pages[0], "right"), flattenCurve(pages[1], "left")] : pages;
+}
+
+/** Pages side by side as one picture (for the preview). */
+export function joinPages(pages: Raster[]): Raster {
+  if (pages.length === 1) return pages[0];
+  const h = pages[0].height, w = pages.reduce((a, p) => a + p.width, 0);
+  const data = new Uint8ClampedArray(w * h * 4);
+  let x0 = 0;
+  for (const p of pages) {
+    for (let y = 0; y < h; y++) data.set(p.data.subarray(y * p.width * 4, (y + 1) * p.width * 4), (y * w + x0) * 4);
+    x0 += p.width;
+  }
+  return { data, width: w, height: h };
+}

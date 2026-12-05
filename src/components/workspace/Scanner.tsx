@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, Camera, CameraOff, Check, Circle, Maximize, RotateCcw, RotateCw, ScanSearch, Timer } from "lucide-react";
+import { BookOpen, Camera, CameraOff, Check, Circle, Maximize, RotateCcw, RotateCw, ScanSearch, Spline, Timer } from "lucide-react";
 import { useI18n } from "../I18n";
-import { SteadyWatch, findSpine, splitSpread } from "@/lib/pdf/autoshot";
+import { SteadyWatch, findSpine, joinPages, splitFlat, splitSpread } from "@/lib/pdf/autoshot";
 import { detectQuad, pageSize, rotate, textTurn, warp, type Pt, type Quad, type Raster } from "@/lib/pdf/quad";
 
 // The flattened page's long side: 4000 px (about 340 dpi on A4), 3000 on a
@@ -75,9 +75,9 @@ function flatten(img: Raster, q: Quad, turn: number, maxSide: number) {
 }
 
 // The flattened page as one or two pictures (a spread, with Book on) as JPEG files.
-function pagesOf(img: Raster, q: Quad, turn: number, book: boolean): Raster[] {
+function pagesOf(img: Raster, q: Quad, turn: number, book: boolean, curve: boolean): Raster[] {
   const flat = flatten(img, q, turn, WARP_SIDE);
-  return book ? splitSpread(flat) : [flat];
+  return book ? (curve ? splitFlat(flat) : splitSpread(flat)) : [flat];
 }
 const jpegOf = (r: Raster) =>
   new Promise<File | null>((done) => {
@@ -101,12 +101,15 @@ export function Scanner({ onCapture }: { onCapture: (f: File[]) => void }) {
   const [busy, setBusy] = useState(false);
   const [auto, setAuto] = useState(true);
   const [book, setBook] = useState(false);
+  // "Flatten the curve": on by default, used only while Book is on.
+  const [curve, setCurve] = useState(true);
   const [steady, setSteady] = useState(0);
   const autoRef = useRef(auto);
   const bookRef = useRef(book);
+  const curveRef = useRef(curve);
   const watch = useRef(new SteadyWatch());
   const shoot = useRef<(q: Quad) => void>(() => {});
-  useEffect(() => { autoRef.current = auto; bookRef.current = book; }, [auto, book]);
+  useEffect(() => { autoRef.current = auto; bookRef.current = book; curveRef.current = curve; }, [auto, book, curve]);
 
   useEffect(() => {
     clearTimeout(stopTimer);
@@ -191,7 +194,7 @@ export function Scanner({ onCapture }: { onCapture: (f: File[]) => void }) {
         const preview = shrink(img, PREVIEW_SIDE);
         const k = preview.width / img.width;
         const turn = textTurn(flatten(preview, scaled(q, k), 0, PREVIEW_SIDE));
-        const files = (await Promise.all(pagesOf(img, q, turn, bookRef.current).map(jpegOf))).filter((f): f is File => !!f);
+        const files = (await Promise.all(pagesOf(img, q, turn, bookRef.current, curveRef.current).map(jpegOf))).filter((f): f is File => !!f);
         if (files.length) onCapture(files);
       } finally {
         setBusy(false);
@@ -230,7 +233,7 @@ export function Scanner({ onCapture }: { onCapture: (f: File[]) => void }) {
     setBusy(true);
     // Let the busy state paint before the warp blocks the thread.
     setTimeout(async () => {
-      const files = (await Promise.all(pagesOf(shot.img, corners, turn, book).map(jpegOf))).filter((f): f is File => !!f);
+      const files = (await Promise.all(pagesOf(shot.img, corners, turn, book, curve).map(jpegOf))).filter((f): f is File => !!f);
       setBusy(false);
       if (!files.length) return;
       setShot(null);
@@ -250,7 +253,7 @@ export function Scanner({ onCapture }: { onCapture: (f: File[]) => void }) {
 
   if (shot && corners) {
     return (
-      <Adjust shot={shot} corners={corners} setCorners={setCorners} turn={turn} setTurn={setTurn} busy={busy} book={book} setBook={setBook}
+      <Adjust shot={shot} corners={corners} setCorners={setCorners} turn={turn} setTurn={setTurn} busy={busy} book={book} setBook={setBook} curve={curve} setCurve={setCurve}
         onKeep={keep} onRetake={() => { setShot(null); setCorners(null); }} />
     );
   }
@@ -292,14 +295,17 @@ export function Scanner({ onCapture }: { onCapture: (f: File[]) => void }) {
         <button type="button" className="btn btn-quiet btn-sm min-h-11" aria-pressed={book} title={t("ws.scanBookHint")} onClick={() => setBook(!book)}>
           <BookOpen size={16} /> {t("ws.scanBook")}: {t(book ? "ws.scanOn" : "ws.scanOff")}
         </button>
+        <button type="button" className="btn btn-quiet btn-sm min-h-11" disabled={!book} aria-pressed={book && curve} title={t("ws.scanCurveHint")} onClick={() => setCurve(!curve)}>
+          <Spline size={16} /> {t("ws.scanCurve")}: {t(book && curve ? "ws.scanOn" : "ws.scanOff")}
+        </button>
       </div>
     </div>
   );
 }
 
-function Adjust({ shot, corners, setCorners, turn, setTurn, busy, book, setBook, onKeep, onRetake }: {
+function Adjust({ shot, corners, setCorners, turn, setTurn, busy, book, setBook, curve, setCurve, onKeep, onRetake }: {
   shot: Shot; corners: Quad; setCorners: (q: Quad) => void; turn: number; setTurn: (n: number) => void; busy: boolean;
-  book: boolean; setBook: (b: boolean) => void;
+  book: boolean; setBook: (b: boolean) => void; curve: boolean; setCurve: (b: boolean) => void;
   onKeep: () => void; onRetake: () => void;
 }) {
   const { t } = useI18n();
@@ -314,7 +320,9 @@ function Adjust({ shot, corners, setCorners, turn, setTurn, busy, book, setBook,
       const c = preview.current;
       if (!c) return;
       const k = shot.preview.width / W;
-      const flat = flatten(shot.preview, scaled(corners, k), turn, 360);
+      const raw = flatten(shot.preview, scaled(corners, k), turn, 360);
+      // Book with the curve flattened: the straightened pages, side by side (the toggle is the before/after).
+      const flat = book && curve ? joinPages(splitFlat(raw)) : raw;
       c.width = flat.width;
       c.height = flat.height;
       const ctx = c.getContext("2d")!;
@@ -332,7 +340,7 @@ function Adjust({ shot, corners, setCorners, turn, setTurn, busy, book, setBook,
       }
     }, 60);
     return () => clearTimeout(id);
-  }, [shot, corners, turn, W, book]);
+  }, [shot, corners, turn, W, book, curve]);
 
   const at = (e: React.PointerEvent): Pt => {
     const r = box.current!.getBoundingClientRect();
@@ -393,6 +401,8 @@ function Adjust({ shot, corners, setCorners, turn, setTurn, busy, book, setBook,
           </div>
           <div className="flex flex-col gap-1 sm:flex-row">
             <button type="button" className="btn btn-quiet btn-sm min-h-11 min-w-11" aria-pressed={book} aria-label={t("ws.scanBook")} title={t("ws.scanBookHint")} onClick={() => setBook(!book)}><BookOpen size={16} /></button>
+            {/* Always there (disabled without Book), so turning Book on moves nothing. */}
+            <button type="button" className="btn btn-quiet btn-sm min-h-11 min-w-11" disabled={!book} aria-pressed={book && curve} aria-label={`${t("ws.scanCurve")}: ${t(book && curve ? "ws.scanOn" : "ws.scanOff")}`} title={t("ws.scanCurveHint")} onClick={() => setCurve(!curve)}><Spline size={16} /></button>
             <button type="button" className="btn btn-quiet btn-sm" aria-label={t("ws.rotateLeft")} onClick={() => setTurn((turn + 270) % 360)}><RotateCcw size={16} /></button>
             <button type="button" className="btn btn-quiet btn-sm" aria-label={t("ws.rotateRight")} onClick={() => setTurn((turn + 90) % 360)}><RotateCw size={16} /></button>
           </div>
