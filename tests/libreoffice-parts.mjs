@@ -110,4 +110,78 @@ await test("isolated: the parts are fetched and joined in order", async () => {
   eq(last?.[0] === last?.[1] && last[1] > 0, true, "progress reaches the end");
 });
 
+// Cache Storage, which Node lacks, in memory: the parts are kept there as
+// they arrive, and a later page (a fresh copy of the module) starts from it.
+const store = new Map();
+globalThis.caches = {
+  open: async () => ({
+    match: async (k) => (store.has(String(k)) ? new Response(store.get(String(k))) : undefined),
+    put: async (k, res) => void store.set(String(k), new Uint8Array(await res.arrayBuffer())),
+    delete: async (k) => store.delete(String(k)),
+    keys: async () => [...store.keys()].map((url) => ({ url })),
+  }),
+};
+let page = 0;
+const fresh = () => import(`${pathToFileURL(join(out, "libreoffice.js")).href}?page=${++page}`);
+const allParts = [...manifest.files["soffice.wasm"].parts, ...manifest.files["soffice.data"].parts];
+const partsFetched = () => fetched.filter((n) => n !== "manifest.json");
+
+await test("first use: the download is told in bytes, then every part is kept and it's ready offline", async () => {
+  fetched.length = 0;
+  const m = await fresh();
+  const states = [];
+  m.watchOfficeDownload((d) => states.push(d));
+  await m.officeToPdf(docx);
+  eq(partsFetched().join(" "), allParts.join(" "), "parts fetched");
+  const total = manifest.files["soffice.wasm"].size + manifest.files["soffice.data"].size;
+  const told = states.filter((d) => d?.state === "download");
+  eq(told.length > 0 && told.every((d) => d.total === total && d.got <= total), true, "download told against the total");
+  eq(told.at(-1).got, total, "download told to the end");
+  eq(states.at(-1)?.state, "ready", "ready at the end");
+  eq(await m.officeKept(), true, "kept");
+});
+
+await test("next visit: no part is fetched, and it says ready without a download", async () => {
+  fetched.length = 0;
+  const m = await fresh();
+  const states = [];
+  m.watchOfficeDownload((d) => states.push(d));
+  await m.officeToPdf(docx);
+  eq(partsFetched().length, 0, "parts fetched");
+  eq(states.some((d) => d?.state === "download"), false, "no download shown");
+  eq(states.at(-1)?.state, "ready", "ready");
+  eq(Buffer.compare(globalThis.__lo.data, data), 0, "soffice.data from the cache as shipped");
+});
+
+await test("offline: LibreOffice starts from what this device kept", async () => {
+  const online = globalThis.fetch;
+  globalThis.fetch = async () => {
+    throw new TypeError("Failed to fetch");
+  };
+  try {
+    const m = await fresh();
+    const pdf = await m.officeToPdf(docx);
+    eq((await pdf.blob.text()).startsWith("%PDF-"), true, "converted");
+  } finally {
+    globalThis.fetch = online;
+  }
+});
+
+await test("a download cut off goes on from the part it stopped in", async () => {
+  store.clear();
+  fetched.length = 0;
+  const m = await fresh();
+  const online = globalThis.fetch;
+  const cut = manifest.files["soffice.data"].parts[1];
+  globalThis.fetch = async (url) => (String(url).endsWith(cut) ? new Response("gone", { status: 503 }) : online(url));
+  const e = await m.officeToPdf(docx).then(() => null, (err) => err);
+  globalThis.fetch = online;
+  eq(e instanceof Error, true, "first try fails");
+  eq(await m.officeKept(), false, "not all kept");
+  fetched.length = 0;
+  await m.officeToPdf(docx);
+  eq(partsFetched().join(" "), allParts.slice(allParts.indexOf(cut)).join(" "), "parts fetched the second time");
+  eq(await m.officeKept(), true, "kept");
+});
+
 process.exit(failed ? 1 : 0);

@@ -1,11 +1,11 @@
 import {
   PDFDocument, PDFPage, PDFPageLeaf, PDFDict, PDFStream, PDFRawStream, PDFRef, PDFNull, degrees, PDFName, PDFArray, PDFHexString, PDFNumber, PDFString,
-  decodePDFRawStream, type PDFObject,
+  decodePDFRawStream, type PDFContext, type PDFObject,
 } from "pdf-lib";
 import { baseName, bytesOf, parseRanges, pdfBlob, type Output, type Progress } from "./common";
 import { PdfError } from "./errors";
 import { openForEdit, shownRotation } from "./open";
-import { prepareQpdf } from "./qpdf";
+import { prepareQpdf, runQpdf } from "./qpdf";
 import { rangeLabel } from "./split-plan";
 
 // Opens a file as readers do (see open.ts). Throws a PdfError: encrypted
@@ -124,11 +124,14 @@ export function pageCopier(src: PDFDocument, dest: PDFDocument, keep: Iterable<n
   };
 
   // Direct objects are copied each time they're reached; indirect ones once.
+  // A form, tiling pattern or Type 3 font brings only the resources it uses
+  // (drawnResources), as a page does.
   const copy = (obj: PDFObject): PDFObject => {
     if (obj instanceof PDFRef) return copyRef(obj);
     if (obj instanceof PDFStream) {
       const out = obj.clone(ctx);
-      for (const [k, v] of obj.dict.entries()) out.dict.set(k, copy(v));
+      const used = drawnResources(src, obj);
+      for (const [k, v] of obj.dict.entries()) out.dict.set(k, copy(used && k === N("Resources") ? used : v));
       return out;
     }
     if (obj instanceof PDFDict) {
@@ -137,8 +140,9 @@ export function pageCopier(src: PDFDocument, dest: PDFDocument, keep: Iterable<n
       // and no place in the form is known by its kids.
       const kids = src.context.lookup(obj.get(N("Kids")));
       const field = kids instanceof PDFArray && (isField(obj) || kids.asArray().some((k) => isField(src.context.lookup(k))));
+      const used = drawnResources(src, obj);
       for (const [k, v] of obj.entries()) {
-        out.set(k, field && k === N("Kids") ? ctx.obj(kids.asArray().filter((kid) => fieldKept(kid)).map(copy)) : copy(v));
+        out.set(k, field && k === N("Kids") ? ctx.obj(kids.asArray().filter((kid) => fieldKept(kid)).map(copy)) : copy(used && k === N("Resources") ? used : v));
       }
       return out;
     }
@@ -200,85 +204,140 @@ export function pageCopier(src: PDFDocument, dest: PDFDocument, keep: Iterable<n
 // dictionary that names every page's images and fonts; copied as it is, a
 // one-page part would carry them all. A page uses a resource only by naming
 // it in its content, so the names its content mentions (anywhere: an
-// over-count only keeps a little more) are the ones kept. Nothing is cut when
-// the content can't be decoded, or when something it draws has no resources
-// of its own and so borrows the page's: a form, a Type 3 font's glyphs or a
-// tiling pattern (ISO 32000-1, 8.10.1, 9.6.5, 8.7.3.3). A soft mask's group
-// or an annotation's appearance without resources of its own draws with the
-// page's too (7.8.3): what it names is kept as well.
+// over-count only keeps a little more) are the ones kept, with those of what
+// it draws that borrows the page's resources (usedNames). An annotation's
+// appearance without resources of its own draws with the page's too (7.8.3):
+// what it names is kept as well. Nothing is cut when some content can't be
+// decoded.
 const NAMED = ["XObject", "Font", "ExtGState", "Pattern", "Shading", "ColorSpace", "Properties"];
 function ownResources(src: PDFDocument, leaf: PDFPageLeaf, page: PDFPageLeaf): PDFDict | undefined {
   const ctx = src.context;
   const resources = ctx.lookup(leaf.get(N("Resources")));
   if (!(resources instanceof PDFDict)) return undefined;
-  if (!namesOf.has(page)) namesOf.set(page, contentNames(src, page) ?? null);
-  const named = namesOf.get(page);
-  if (!named) return undefined;
-  const used = new Set(named);
-  // Forms that borrow the page's resources without being named in its content.
-  const borrowers: PDFObject[] = [];
-  for (const [key, value] of resources.lookupMaybe(N("ExtGState"), PDFDict)?.entries() ?? []) {
+  if (!usedOf.has(page)) {
+    const contents = ctx.lookup(page.get(N("Contents")));
+    const streams: (PDFObject | undefined)[] = contents instanceof PDFArray ? contents.asArray().map((c) => ctx.lookup(c)) : contents ? [contents] : [];
+    for (const a of page.lookupMaybe(N("Annots"), PDFArray)?.asArray() ?? []) {
+      const annot = ctx.lookup(a);
+      const ap = annot instanceof PDFDict ? annot.lookupMaybe(N("AP"), PDFDict) : undefined;
+      for (const look of ["N", "R", "D"]) {
+        const x = ap && ctx.lookup(ap.get(N(look)));
+        // One appearance, or one per state (a checkbox's on and off).
+        for (const v of x instanceof PDFDict ? x.values() : x ? [x] : []) {
+          const form = ctx.lookup(v);
+          if (form instanceof PDFStream && !form.dict.has(N("Resources"))) streams.push(form);
+        }
+      }
+    }
+    usedOf.set(page, usedNames(ctx, resources, streams) ?? null);
+  }
+  const used = usedOf.get(page);
+  return used ? keepOnly(ctx, resources, used) : undefined;
+}
+
+// Split by size copies each page twice: once to weigh it, once into its part.
+const usedOf = new WeakMap<PDFPageLeaf, Set<string> | null>();
+
+// The resources of a form, tiling pattern or Type 3 font that has its own,
+// cut to those its content (a Type 3 font's: its glyphs) uses, as a page's
+// are. A form's resources are often one dictionary shared by every form in
+// the file, naming every image; copied as they are, each part would carry
+// them all. Undefined to copy them as they are: the object has none, or some
+// of its content can't be decoded. Worked out once per object.
+function drawnResources(src: PDFDocument, obj: PDFStream | PDFDict): PDFDict | undefined {
+  const dict = obj instanceof PDFStream ? obj.dict : obj;
+  if (!dict.has(N("Resources"))) return undefined;
+  const known = resourcesOf.get(obj);
+  if (known !== undefined) return known ?? undefined;
+  const ctx = src.context;
+  const resources = ctx.lookup(dict.get(N("Resources")));
+  let streams: (PDFObject | undefined)[] | undefined;
+  if (obj instanceof PDFStream) {
+    if (dict.get(N("Subtype")) === N("Form") || isTiling(ctx, obj)) streams = [obj];
+  } else if (dict.get(N("Subtype")) === N("Type3")) {
+    const procs = ctx.lookup(dict.get(N("CharProcs")));
+    streams = procs instanceof PDFDict ? procs.values().map((p) => ctx.lookup(p)) : undefined;
+  }
+  const used = resources instanceof PDFDict && streams ? usedNames(ctx, resources, streams) : undefined;
+  const out = used && resources instanceof PDFDict ? keepOnly(ctx, resources, used) : undefined;
+  resourcesOf.set(obj, out ?? null);
+  return out;
+}
+const resourcesOf = new WeakMap<PDFObject, PDFDict | null>();
+
+const isTiling = (ctx: PDFContext, s: PDFStream) => {
+  const type = ctx.lookup(s.dict.get(N("PatternType")));
+  return type instanceof PDFNumber && type.asNumber() === 1;
+};
+
+// The names `streams` use from `resources`: those they mention, and those
+// mentioned by what they draw that has no resources of its own and so
+// borrows these: a form, a Type 3 font's glyphs, a tiling pattern or a soft
+// mask's group (ISO 32000-1, 8.10.1, 9.6.5, 8.7.3.3, 11.6.5.2), however
+// deep. Undefined when one of them can't be decoded.
+function usedNames(ctx: PDFContext, resources: PDFDict, streams: (PDFObject | undefined)[]): Set<string> | undefined {
+  const lent = borrowers(ctx, resources);
+  const used = new Set<string>();
+  const read = new Set<PDFObject>();
+  const queue = [...streams];
+  while (queue.length) {
+    const s = queue.pop();
+    if (s && read.has(s)) continue;
+    const names = s instanceof PDFStream ? streamNames(s) : undefined;
+    if (!s || !names) return undefined;
+    read.add(s);
+    for (const n of names) {
+      if (used.has(n)) continue;
+      used.add(n);
+      queue.push(...(lent.get(n) ?? []));
+    }
+  }
+  return used;
+}
+
+// What the entries of `resources` draw with these same resources, by name.
+function borrowers(ctx: PDFContext, resources: PDFDict) {
+  const lent = new Map<string, (PDFObject | undefined)[]>();
+  const lend = (key: PDFName, x: PDFObject | undefined) => lent.set(key.decodeText(), [...(lent.get(key.decodeText()) ?? []), x]);
+  const entries = (category: string) => {
+    const sub = ctx.lookup(resources.get(N(category)));
+    return sub instanceof PDFDict ? sub.entries() : [];
+  };
+  const borrows = (x: PDFObject | undefined): x is PDFStream => x instanceof PDFStream && !x.dict.has(N("Resources"));
+  for (const [key, value] of entries("XObject")) {
+    const x = ctx.lookup(value);
+    if (borrows(x) && x.dict.get(N("Subtype")) === N("Form")) lend(key, x);
+  }
+  for (const [key, value] of entries("Pattern")) {
+    const x = ctx.lookup(value);
+    if (borrows(x) && isTiling(ctx, x)) lend(key, x);
+  }
+  for (const [key, value] of entries("Font")) {
+    const font = ctx.lookup(value);
+    if (!(font instanceof PDFDict) || font.get(N("Subtype")) !== N("Type3") || font.has(N("Resources"))) continue;
+    const procs = ctx.lookup(font.get(N("CharProcs")));
+    for (const p of procs instanceof PDFDict ? procs.values() : []) lend(key, ctx.lookup(p));
+  }
+  for (const [key, value] of entries("ExtGState")) {
     const gs = ctx.lookup(value);
     const mask = gs instanceof PDFDict ? ctx.lookup(gs.get(N("SMask"))) : undefined;
-    if (used.has(key.decodeText()) && mask instanceof PDFDict) borrowers.push(mask.get(N("G")) ?? PDFNull);
+    const group = mask instanceof PDFDict ? ctx.lookup(mask.get(N("G"))) : undefined;
+    if (borrows(group)) lend(key, group);
   }
-  for (const a of page.lookupMaybe(N("Annots"), PDFArray)?.asArray() ?? []) {
-    const annot = ctx.lookup(a);
-    const ap = annot instanceof PDFDict ? annot.lookupMaybe(N("AP"), PDFDict) : undefined;
-    for (const look of ["N", "R", "D"]) {
-      const x = ap && ctx.lookup(ap.get(N(look)));
-      // One appearance, or one per state (a checkbox's on and off).
-      if (x instanceof PDFDict) borrowers.push(...x.values());
-      else if (x) borrowers.push(x);
-    }
-  }
-  for (const b of borrowers) {
-    const form = ctx.lookup(b);
-    if (!(form instanceof PDFStream) || form.dict.has(N("Resources"))) continue;
-    const names = streamNames(form);
-    if (!names) return undefined;
-    for (const n of names) used.add(n);
-  }
-  const borrows = (category: string, own: (dict: PDFDict) => boolean) => {
-    for (const [key, value] of resources.lookupMaybe(N(category), PDFDict)?.entries() ?? []) {
-      const x = ctx.lookup(value);
-      const dict = x instanceof PDFStream ? x.dict : x instanceof PDFDict ? x : undefined;
-      if (dict && used.has(key.decodeText()) && own(dict) && !dict.has(N("Resources"))) return true;
-    }
-    return false;
-  };
-  if (
-    borrows("XObject", (d) => d.get(N("Subtype")) === N("Form")) ||
-    borrows("Font", (d) => d.get(N("Subtype")) === N("Type3")) ||
-    borrows("Pattern", (d) => d.lookupMaybe(N("PatternType"), PDFNumber)?.asNumber() === 1)
-  ) return undefined;
+  return lent;
+}
+
+// `resources` naming only the resources in `used`; other entries (/ProcSet) stay.
+function keepOnly(ctx: PDFContext, resources: PDFDict, used: Set<string>) {
   const out = resources.clone(ctx);
   for (const category of NAMED) {
-    const sub = resources.lookupMaybe(N(category), PDFDict);
-    if (!sub) continue;
+    const sub = ctx.lookup(resources.get(N(category)));
+    if (!(sub instanceof PDFDict)) continue;
     const kept = ctx.obj({}) as PDFDict;
     for (const [key, value] of sub.entries()) if (used.has(key.decodeText())) kept.set(key, value);
     out.set(N(category), kept);
   }
   return out;
-}
-
-// Split by size copies each page twice: once to weigh it, once into its part.
-const namesOf = new WeakMap<PDFPageLeaf, Set<string> | null>();
-
-// Every name (/Im1, /F2 …) in a page's content streams, decoded; undefined
-// when a stream can't be decoded.
-function contentNames(src: PDFDocument, leaf: PDFPageLeaf): Set<string> | undefined {
-  const ctx = src.context;
-  const contents = ctx.lookup(leaf.get(N("Contents")));
-  const streams = contents instanceof PDFArray ? contents.asArray().map((c) => ctx.lookup(c)) : contents ? [contents] : [];
-  const names = new Set<string>();
-  for (const s of streams) {
-    const found = s instanceof PDFStream ? streamNames(s) : undefined;
-    if (!found) return undefined;
-    for (const n of found) names.add(n);
-  }
-  return names;
 }
 
 // Every name in one content stream; undefined when it can't be decoded.
@@ -629,7 +688,7 @@ export async function split(file: File, opts: SplitOptions, progress?: Progress)
     const parts = await sizeParts(src, limit, progress);
     const outputs: Output[] = [];
     for (const part of parts) {
-      let blob = part.blob;
+      let blob = await sweep(part.blob);
       if (blob.size > limit && opts.allowCompression) blob = await squeeze(blob, limit, file.name);
       outputs.push(named(part.pages, blob));
     }
@@ -692,14 +751,28 @@ export async function split(file: File, opts: SplitOptions, progress?: Progress)
   }
 
   if (opts.splitMode === "ranges" && opts.mergeRanges) {
-    return note([{ name: `${stem}-pages.pdf`, blob: await save(await subset(src, groups.flat())) }]);
+    return note([{ name: `${stem}-pages.pdf`, blob: await sweep(await save(await subset(src, groups.flat()))) }]);
   }
   const outputs: Output[] = [];
   for (let g = 0; g < groups.length; g++) {
-    outputs.push(named(groups[g], await save(await subset(src, groups[g])), names[g]));
+    outputs.push(named(groups[g], await sweep(await save(await subset(src, groups[g]))), names[g]));
     progress?.(g + 1, groups.length);
   }
   return note(outputs);
+}
+
+// A part through qpdf as well, with the options Sanitize uses: it writes
+// only the objects the part's pages reach, and drops resources their content
+// doesn't name. The copy (pageCopier) has already left out what other pages
+// use, so this mostly repacks; the smaller file is kept, and pdf-lib's when
+// qpdf can't read it.
+async function sweep(blob: Blob): Promise<Blob> {
+  try {
+    const { output } = await runQpdf(new Uint8Array(await blob.arrayBuffer()), (i, o) => ["--object-streams=generate", "--remove-unreferenced-resources=yes", i, o]);
+    return output.length < blob.size ? pdfBlob(output) : blob;
+  } catch {
+    return blob;
+  }
 }
 
 // Split by size in one pass. Each page is copied once into a trial part and

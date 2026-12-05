@@ -31,6 +31,7 @@ import { pageCount } from "@/lib/pdf/thumbs";
 import { reducedMotion } from "@/lib/paper";
 import { defaultOptions, LIGHT_OFFICE, LIMITS, toolById, type ToolId } from "@/lib/tools";
 import { measure, type RunEgress } from "@/lib/egress";
+import type { OfficeDownload } from "@/lib/office/libreoffice";
 
 type Stage = "select" | "work" | "busy" | "done";
 type Caps = { chrome: boolean; libreoffice: boolean };
@@ -142,6 +143,10 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   // and one brought back over a reload.
   const [ask, setAsk] = useState<Job | null>(null);
   const [resumed, setResumed] = useState<Job | null>(null);
+  // LibreOffice's download while a job waits on it (or "ready" when it's kept on
+  // this device), heard from src/lib/office/libreoffice.ts, and how to stop hearing it.
+  const [download, setDownload] = useState<OfficeDownload | null>(null);
+  const unwatch = useRef<(() => void) | null>(null);
   const run = useRef(0);
   // The running job's controller: Cancel, a reset or leaving the page aborts it,
   // which stops its engines and frees what they hold (src/lib/pdf/run.ts).
@@ -151,7 +156,10 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     abort.current?.abort();
     abort.current = null;
   };
-  useEffect(() => () => abort.current?.abort(), []);
+  useEffect(() => () => {
+    abort.current?.abort();
+    unwatch.current?.();
+  }, []);
   // A job's machine is what to watch: on a phone the tool's header can push
   // it below the fold, so it comes up into view when the job starts.
   const busyView = useRef<HTMLDivElement>(null);
@@ -441,10 +449,20 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         return convertOffice({ ...job, reloaded: true });
       }
     }
-    void execute(async (progress, signal, track) => {
+    unwatch.current?.();
+    unwatch.current = null;
+    setDownload(null);
+    const watching = route === "libreoffice" ? (await import("@/lib/office/libreoffice")).watchOfficeDownload(setDownload) : null;
+    unwatch.current = watching;
+    await execute(async (progress, signal, track) => {
       const { runTool } = await import("@/lib/pdf/run");
       return runTool(tool.id, job.files, { ...job.options, fidelity: route === "print" ? "standard" : job.options.fidelity }, progress, undefined, signal, track);
     });
+    // Done with this job: a later warm-up's download needn't re-render the page.
+    if (watching && unwatch.current === watching) {
+      watching();
+      unwatch.current = null;
+    }
   };
 
   // Once the user has agreed to LibreOffice's download before, it starts
@@ -563,11 +581,23 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     </div>
   );
 
+  // LibreOffice's download under the bar: how much of it, how fast and how long is
+  // left; nothing to wait for when its files are already kept on this device.
+  const timeLeft = (s: number) => {
+    const [n, unit] = s < 60 ? [Math.max(5, Math.ceil(s / 5) * 5), "second"] : [Math.ceil(s / 60), "minute"];
+    return new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" }).format(n);
+  };
+  const officeLine = !office || !download ? undefined
+    : download.state === "ready" ? t("ws.officeReadyOffline")
+    : [t("ws.officeDownloadProgress", { got: humanSize(download.got), total: humanSize(download.total) }),
+      download.speed > 0 && download.got < download.total ? t("ws.officeDownloadRate", { speed: humanSize(download.speed), time: timeLeft(download.left) }) : ""].filter(Boolean).join(" · ");
+
   const printable = ask?.files.every((f) => LIGHT_OFFICE.includes(fileExt(f.name)));
   const consent = ask && (
     <section aria-labelledby="office-consent" className="rise mx-auto mb-5 max-w-[760px] rounded-xl border border-line bg-surface p-5">
       <p id="office-consent" className="text-[16px] font-medium">{t("ws.officeConsentTitle")}</p>
       <p className="mt-1 text-[15px] text-ink-2">{t("ws.officeConsentBody")}</p>
+      <p className="mt-1 text-[15px] text-ink-2">{t("ws.officeConsentKept")}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <button className="btn btn-primary" autoFocus onClick={() => { setAsk(null); void convertOffice({ ...ask, agreed: true }); }}>
           <Download size={18} /> {t("ws.officeConsentYes")}
@@ -592,7 +622,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   if (view === "busy") {
     return (
       <div ref={busyView} className="mx-auto flex max-w-[520px] scroll-mt-24 flex-col items-center py-8 text-center" aria-live="polite">
-        <Processing tool={tool.id} value={progress.value} label={progress.label} files={files} />
+        <Processing tool={tool.id} value={progress.value} label={officeLine ?? progress.label} files={files} />
         {fileStates.length > 1 && fileStates.some((st) => st !== "wait") && (
           <ul aria-label={t("ws.fileQueue")} className="mt-6 max-h-[40vh] w-full overflow-y-auto rounded-xl border border-line bg-surface text-start text-[14px]">
             {files.map((f, i) => (
