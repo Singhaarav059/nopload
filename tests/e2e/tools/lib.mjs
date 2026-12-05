@@ -20,7 +20,7 @@ export const helpers = (page, fx) => ({
   page,
   fx,
   pick: (files, nth = 0) => page.locator("input[type=file]").nth(nth).setInputFiles(files.map(fx)),
-  action: () => page.locator("main [data-sticky-action] button.btn-primary").first(),
+  action: () => page.locator("main :is(aside.card, [data-sticky-action]) button.btn-primary").first(),
   toggle: async (key) => { await unfold(page); return page.locator(`main label[for$="-${key}"]`).first().click(); },
   radio: async (key, i) => { await unfold(page); return page.locator(`main label[id$="-${key}-label"] + [role=radiogroup] [role=radio]`).nth(i).click(); },
   // A select, or the same choices as cards (where their labels are short enough, as in Japanese).

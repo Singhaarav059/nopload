@@ -8,6 +8,9 @@ const spec = {
   variants: {
     text: {
       run: async ({ page }) => {
+        // "Changed figures" is the first view now; the text diff is the second tab.
+        await page.waitForSelector("main [role=tab]", { timeout: 30000 });
+        await page.locator("main [role=tab]").nth(1).click();
         await page.waitForSelector("main article ins, main article del", { timeout: 30000 });
         return page.evaluate(() => ({
           kind: "compare",
@@ -27,7 +30,7 @@ const spec = {
     visual: {
       run: async ({ page }) => {
         await page.waitForSelector("main [role=tab]", { timeout: 30000 });
-        await page.locator("main [role=tab]").nth(1).click();
+        await page.locator("main [role=tab]").nth(2).click();
         await page.waitForFunction(() => [...document.querySelectorAll("main img")].some((i) => i.naturalWidth > 300), null, { timeout: 30000 });
         return { kind: "compare" };
       },

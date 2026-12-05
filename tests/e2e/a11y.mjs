@@ -46,7 +46,7 @@ await suite(async ({ name, browser, test }) => {
       await audit(page);
     });
     await test(`${scheme}: compress, result`, async () => {
-      await page.locator("main [data-sticky-action] button.btn-primary").first().click();
+      await page.locator("main :is(aside.card, [data-sticky-action]) button.btn-primary").first().click();
       await page.waitForSelector("main h2[data-result]", { timeout: 60000 });
       await audit(page);
     });
@@ -86,7 +86,7 @@ await suite(async ({ name, browser, test }) => {
     // Tab to the action button and press Enter.
     for (let k = 0; k < 60; k++) {
       await page.keyboard.press(TAB);
-      if (await page.evaluate(() => document.activeElement?.matches("main [data-sticky-action] button.btn-primary"))) break;
+      if (await page.evaluate(() => document.activeElement?.matches("main :is(aside.card, [data-sticky-action]) button.btn-primary"))) break;
     }
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => document.activeElement?.matches("h2[data-result]"), null, { timeout: 60000 })

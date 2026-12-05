@@ -213,7 +213,7 @@ await suite(async ({ browser, test }) => {
     await open(page, "/en/jpg-to-pdf");
     await pick(page, ["images/orient-1.jpg"]);
     await page.getByRole("radio", { name: "Fill the page (edges cut off)" }).check();
-    const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.locator("main [data-sticky-action] button.btn-primary").first().click()]);
+    const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.locator("main :is(aside.card, [data-sticky-action]) button.btn-primary").first().click()]);
     const doc = await PDFDocument.load(readFileSync(await dl.path()));
     const c = doc.getPage(0).node.Contents();
     const streams = c instanceof PDFArray ? c.asArray().map((r) => doc.context.lookup(r)) : [c];

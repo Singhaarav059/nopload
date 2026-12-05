@@ -128,7 +128,7 @@ for (const lang of langs) {
             if (!downloads.length) {
               const [d] = await Promise.all([
                 page.waitForEvent("download", { timeout: 30000 }),
-                (res.kind === "multi" ? h.icon("file-archive") : page.locator("main button.btn-primary").first()).click(),
+                (res.kind === "multi" ? h.icon("file-archive") : page.locator("main button.btn-primary.btn-lg").first()).click(),
               ]);
               if (!downloads.includes(d)) downloads.push(d);
             }
