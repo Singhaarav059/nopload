@@ -61,11 +61,12 @@ for (const engine of engines()) {
     try {
       await page.goto(`${base}/en/json-to-csv`, { waitUntil: "networkidle" });
       const box = page.locator("main textarea").first();
-      await page.waitForFunction(() => /\bid\b.*,/.test(document.querySelector("main")?.innerText ?? ""), null, { timeout: 15000 });
+      // The CSV result (a table and its text) is there.
+      await page.waitForFunction(() => document.querySelectorAll("main textarea").length > 1 && /^id,name/.test(document.querySelectorAll("main textarea")[1].value), null, { timeout: 15000 });
       await page.locator(".kw-swap").click();
       await page.waitForTimeout(800);
       const input = await box.inputValue();
-      must(/^[^\n{[]*,/.test(input), `after Swap the input isn't the CSV: ${input.slice(0, 60)}`);
+      must(/^id,name/.test(input), `after Swap the input isn't the CSV: ${input.slice(0, 60)}`);
       await page.waitForFunction(() => /\[\s*\{/.test(document.querySelector("main")?.innerText ?? ""), null, { timeout: 15000 })
         .catch(async () => { throw new Error(`no JSON result after Swap: ${(await page.locator("main").innerText()).slice(0, 200)}`); });
       return `input now ${JSON.stringify(input.split("\n")[0])}`;
