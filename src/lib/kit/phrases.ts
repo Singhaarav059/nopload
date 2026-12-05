@@ -20,6 +20,7 @@ const MSG_FOR: Record<string, (t: KitTool) => boolean> = {
   "lib/sheetio": (t) => t.custom === "sheet",
   video: (t) => t.family === "media",
   media: (t) => t.family === "media",
+  data: (t) => t.family === "data",
   utilities: (t) => t.family === "utilities",
   images: (t) => t.family === "images",
 };
