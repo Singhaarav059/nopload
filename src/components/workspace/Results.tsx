@@ -176,10 +176,10 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
   return (
     <div ref={box} className="mx-auto max-w-[760px] text-center" role="status">
       {/* Done: one tick, drawn in. */}
-      <span data-badge className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-ink text-bg">
+      <span data-badge className={`mx-auto grid place-items-center rounded-full bg-ink text-bg ${first?.proof ? "h-9 w-9" : "h-14 w-14"}`}>
         <Check size={24} strokeWidth={2.5} className="ink-check" />
       </span>
-      <h2 ref={heading} tabIndex={-1} data-result className="mt-5 font-(family-name:--display-family) text-[1.9rem] font-bold tracking-[-0.04em] outline-none">
+      <h2 ref={heading} tabIndex={-1} data-result className={`font-(family-name:--display-family) font-bold tracking-[-0.04em] outline-none ${first?.proof ? "mt-2 text-[1.4rem]" : "mt-5 text-[1.9rem]"}`}>
         {summary ? t(outputs.length > 1 ? "res.summaryTitlePlural" : "res.summaryTitle") : outputs.length > 1 ? t("res.doneTitlePlural") : t("res.doneTitle")}
       </h2>
       {saved && (

@@ -133,7 +133,7 @@ export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; o
 
   const here = pages[at];
   return (
-    <section className="mx-auto mt-6 w-full max-w-[860px] text-start" data-ocr-proof={flagged.length} data-ocr-left={left}>
+    <section className="mx-auto mt-3 w-full max-w-[860px] text-start" data-ocr-proof={flagged.length} data-ocr-left={left}>
       <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
         <h3 className="text-[16px] font-medium">{t("ocrp.title")}</h3>
         <span className="tabular text-[14px] text-muted">{left ? t("ocrp.count", { n: left }) : t("ocrp.allChecked")}</span>
@@ -150,7 +150,7 @@ export function OcrProof({ proof, file, onFixed }: { proof: Proof; file: Blob; o
       </div>
 
       <div className="grid gap-3 sm:grid-cols-[1fr_260px]">
-        <div className="relative max-h-[42vh] min-h-[160px] overflow-auto rounded-xl border border-line bg-surface-2 sm:max-h-[46vh]">
+        <div className="relative max-h-[38vh] min-h-[160px] overflow-auto rounded-xl border border-line bg-surface-2">
           <div className="relative mx-auto bg-white" style={{ width: zoom ? "190%" : "100%", maxWidth: zoom ? "none" : "min(100%, 520px)" }}>
             <div ref={holder} aria-hidden />
             {!view && <div className="absolute inset-0 grid place-items-center text-muted"><Loader2 className="animate-spin" size={18} /></div>}
