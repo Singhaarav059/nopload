@@ -2,8 +2,10 @@
 // - annotatedCopy: the revised file with a highlight over every changed
 //   passage (its note says what it replaced), a note where text was removed
 //   and on each page the original doesn't have.
-// - changeReport: one HTML file listing every changed page, words added and
-//   removed marked, that opens anywhere without loading anything.
+// - changeReport: one HTML file listing the changed figures, then every
+//   changed page, words added and removed marked, that opens anywhere
+//   without loading anything.
+// - figuresCsv: the changed figures table, for a spreadsheet.
 // - changedPages: a PDF of only the pages that differ (as iLovePDF's Compare
 //   gives), their changes painted on in the on-screen colours: blue behind
 //   added words, red behind removed ones. Either the revised pages alone,
@@ -16,7 +18,7 @@ import type { PageViewport, PDFDocumentProxy } from "pdfjs-dist";
 import type { Change } from "diff";
 import { baseName, closePdf, openPdf, pdfBlob, type Output } from "./common";
 import { charBox, lineChars, pageText, type PageText } from "./text";
-import type { PageDiff } from "./compare";
+import type { FigureChange, PageDiff } from "./compare";
 
 /** The page's language: a string by key, as useI18n's t(). */
 export type Say = (key: string, vars?: Record<string, string | number>) => string;
@@ -338,8 +340,32 @@ export function rowTitle(d: PageDiff, t: Say) {
 
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+// Where a changed figure is: its page in the revised file, or in the original when it was taken out.
+export const figurePage = (f: FigureChange) => (f.b ?? f.a ?? 0) + 1;
+
+// The figures table as CSV (UTF-8 with a byte-order mark, so Excel reads ₹ and €):
+// what it is, before, after, the page in each file.
+export function figuresCsv(b: File, rows: PageDiff[], t: Say): Output {
+  const cell = (v: string | number | null) => {
+    const s = v === null ? "" : String(v);
+    // A leading =, +, - or @ would run as a formula in a spreadsheet.
+    const safe = /^[=+\-@]/.test(s) && !/^[-+]?[\d.,\s]+%?$/.test(s) ? `'${s}` : s;
+    return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  };
+  const lines = [[t("cmp.figContext"), t("cmp.original"), t("cmp.revised"), `${t("cmp.figPage")} (${t("cmp.original")})`, `${t("cmp.figPage")} (${t("cmp.revised")})`]];
+  for (const f of rows.flatMap((r) => r.figures)) lines.push([f.context, f.before ?? "", f.after ?? "", f.a === null ? "" : String(f.a + 1), f.b === null ? "" : String(f.b + 1)]);
+  const csv = "﻿" + lines.map((l) => l.map(cell).join(",")).join("\r\n") + "\r\n";
+  return { name: `${baseName(b.name)}-changed-figures.csv`, blob: new Blob([csv], { type: "text/csv" }) };
+}
+
 export function changeReport(a: File, b: File, rows: PageDiff[], t: Say, when = new Date()): Output {
   const changed = rows.filter((d) => d.status !== "same");
+  // The changed figures first, as on screen.
+  const figures = rows.flatMap((r) => r.figures);
+  const figureTable = figures.length ? `<h2>${escape(t("cmp.figures"))}</h2>
+<table data-figures><thead><tr><th>${escape(t("cmp.figContext"))}</th><th>${escape(t("cmp.original"))}</th><th>${escape(t("cmp.revised"))}</th><th>${escape(t("cmp.figPage"))}</th></tr></thead><tbody>
+${figures.map((f) => `<tr><td>${escape(f.context)}</td><td class="del">${escape(f.before ?? "—")}</td><td class="add">${escape(f.after ?? "—")}</td><td>${figurePage(f)}</td></tr>`).join("\n")}
+</tbody></table>` : "";
   const date = when.toISOString().slice(0, 10);
   const sections = changed.map((d) => {
     const body = d.changes.map((c) => {
@@ -360,10 +386,12 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0 0 24
 section{border:1px solid #e4e4df;border-radius:10px;padding:16px 18px;margin:0 0 14px}
 p{white-space:pre-wrap;margin:0}ins{background:#dbeafe;color:#1e40af;text-decoration:none}del{background:#fee2e2;color:#991b1b}
 .n{font-weight:400;margin-inline-start:8px}.add{color:#2563eb}.del{color:#dc2626}
+table{border-collapse:collapse;width:100%;margin:0 0 24px;font-variant-numeric:tabular-nums}th,td{text-align:start;padding:6px 10px;border-bottom:1px solid #e4e4df}th{color:#6b6b66;font-weight:500}
 </style></head><body>
 <h1>${escape(title)}</h1>
 <p class="meta">${escape(t("cmp.reportMeta", { date, n: changed.length }))}</p>
 <dl><dt>${escape(t("cmp.original"))}</dt><dd>${escape(a.name)}</dd><dt>${escape(t("cmp.revised"))}</dt><dd>${escape(b.name)}</dd></dl>
+${figureTable}
 ${sections.join("\n") || `<p>${escape(t("cmp.noChanges"))}</p>`}
 </body></html>
 `;
