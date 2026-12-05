@@ -271,17 +271,26 @@ export const SECURITY_TOOLS: KitTool[] = [
     return { parts: [{ stats: [["Redactions", n]] }, t] };
   } }),
   s({ slug: "jwt-inspect", name: "Token Inspector", desc: "Check a JWT's claims, expiry and signature before trusting it", input: "text", sample: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMiLCJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3MDAwMDAwMDAsImV4cCI6MTcwMDAwMzYwMH0.sig", opts: jwtOpts(), run: ({ text, o }) => jwtDecode(text, String(o.secret ?? ""), !!o.b64) }),
-  s({ slug: "file-hash", name: "File Hash Checker", desc: "MD5, SHA-1, SHA-256, SHA-512 and CRC32 of any file; compare with an expected hash", input: "files", opts: [tx("expect", "Expected hash (optional)", "")], run: async ({ files, o, progress }) => {
+  s({ slug: "file-hash", name: "File Hash Checker", desc: "MD5, SHA-1, SHA-256, SHA-384, SHA-512 and CRC32 of any file; compare with an expected hash", input: "files", opts: [tx("expect", "Expected hash (optional)", ""), sel("algo", "Algorithms", [["all", "All of them"], ["MD5", "MD5"], ["SHA-1", "SHA-1"], ["SHA-256", "SHA-256"], ["SHA-384", "SHA-384"], ["SHA-512", "SHA-512"], ["CRC32", "CRC32"]]), sel("enc", "Write hashes as", [["hex", "hex (lower case)"], ["HEX", "HEX (upper case)"], ["b64", "Base64"], ["sri", "Subresource Integrity (sha384-…)"]])], run: async ({ files, o, progress }) => {
     const rows: (string | number)[][] = [];
     let i = 0;
+    const fromHex = (h: string) => new Uint8Array((h.match(/../g) ?? []).map((x) => parseInt(x, 16)));
+    const show = (algo: string, h: string) => (o.enc === "HEX" ? h.toUpperCase() : o.enc === "b64" ? b64(fromHex(h)) : o.enc === "sri" ? (algo.startsWith("SHA-") && algo !== "SHA-1" ? `${algo.replace("-", "").toLowerCase()}-${b64(fromHex(h))}` : h) : h);
+    // The expected hash matches in whichever way it was written: hex in any case, Base64 or an SRI string.
+    const e0 = String(o.expect).trim(), e = e0.replace(/^sha(256|384|512)-/i, "");
+    const same = (h: string) => !!e && (h === e.toLowerCase() || (e.length % 4 === 0 && /^[A-Za-z0-9+/]+=*$/.test(e) && b64(fromHex(h)) === e));
     for (const f of files) {
       const b0 = new Uint8Array(await f.arrayBuffer());
-      const sha = async (a: "SHA-1" | "SHA-256" | "SHA-512") => hex(new Uint8Array(await crypto.subtle.digest(a, b0 as BufferSource)));
-      const hs = { MD5: md5(b0), "SHA-1": await sha("SHA-1"), "SHA-256": await sha("SHA-256"), "SHA-512": await sha("SHA-512"), CRC32: crc32(b0) };
-      const e = String(o.expect).trim().toLowerCase();
-      for (const [k, v] of Object.entries(hs)) rows.push([f.name, k, v, e ? (v === e ? "✓ match" : "") : ""]);
+      const sha = async (a: "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512") => hex(new Uint8Array(await crypto.subtle.digest(a, b0 as BufferSource)));
+      const want = (k: string) => o.algo === "all" || o.algo === k || (!o.algo && k !== "SHA-384");
+      const hs: [string, string][] = [];
+      if (want("MD5")) hs.push(["MD5", md5(b0)]);
+      for (const a of ["SHA-1", "SHA-256", "SHA-384", "SHA-512"] as const) if (want(a)) hs.push([a, await sha(a)]);
+      if (want("CRC32")) hs.push(["CRC32", crc32(b0)]);
+      for (const [k, v] of hs) rows.push([f.name, k, show(k, v), e ? (same(v) ? "✓ match" : "") : ""]);
       progress(++i / files.length);
     }
+    if (e && !rows.some((r) => r[3])) return { parts: [{ table: { head: ["File", "Algorithm", "Hash", "Match"], rows } }, "✗ No hash matches the expected one."] };
     return { table: { head: ["File", "Algorithm", "Hash", "Match"], rows } };
   } }),
   s({ slug: "encrypt-file", name: "Encrypt File", desc: "Lock any file with a password (AES-256-GCM), in your browser", input: "files", live: false, opts: [pw("pass")], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: `${f.name}.allkit`, blob: await encryptFile(f, String(o.pass), (p) => progress((i + p) / files.length)) }); progress(++i / files.length); } return { files: out, zip: "encrypted.zip", note: "Keep the password safe: without it the file can't be opened." }; } }),

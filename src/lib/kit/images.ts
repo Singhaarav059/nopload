@@ -4,7 +4,7 @@ import { IMAGE_FORMATS, IMAGE_FORMAT_IDS, type ImageFormatId } from "../formats"
 import { fmtOpt, fmtCheck, encControls, encFrom, imgFmt } from "./fmtopts";
 import { resizeWith, METHODS, type Method } from "./lib/resample";
 import { type Fmt, type Cv, type G, canvas, ctx, decode, draw, resample, encode, encodeUnder, extOf, rename, mimeOf, ico, pixels, put, convolve, roundRect, wrap, hexRgb, prepareImageCode } from "./lib/img";
-import { readExif, setExifDpi, editImage, setTiffDpi } from "./lib/exif";
+import { readExif, setExifDpi, editImage, setTiffDpi, carryExif } from "./lib/exif";
 import { crc32 } from "./lib/hash";
 import { memoryBudget } from "../budget";
 import { simulatePixels, CVD_TYPES } from "./lib/color";
@@ -45,6 +45,8 @@ async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => voi
       const ff = outFmt(o, f, fixed);
       const x = encFrom(o, f), kb = num(o.e_kb, 0);
       let blob = kb > 0 && IMAGE_FORMATS[ff as ImageFormatId]?.controls.includes("target") ? (await encodeUnder(cv, ff, kb * 1024, x)).blob : await encode(cv, ff, num(o.q, 0.9), true, x);
+      // The photo's details (camera, date, place) carried over when asked; JPEG, PNG and WebP hold them.
+      if (o.keepExif && (ff === "jpeg" || ff === "png" || ff === "webp")) blob = new Blob([carryExif(new Uint8Array(await f.arrayBuffer()), new Uint8Array(await blob.arrayBuffer())) as BlobPart], { type: blob.type });
       // Print tools: say the density, or the sheet prints at the viewer's default (often 72 or 96 DPI).
       if (dpi && (ff === "jpeg" || ff === "png")) blob = new Blob([writeDpi(new Uint8Array(await blob.arrayBuffer()), dpi) as BlobPart], { type: blob.type });
       before += f.size;
@@ -97,6 +99,8 @@ const withControls = (own0: Opt[], add: Opt[]) => [...own0, ...add.filter((a) =>
 
 // What every converter offers besides quality: a size cap and, for formats
 // without transparency, the colour that fills see-through areas.
+// Off by default: a shared picture shouldn't say where it was taken unless its owner wants that.
+export const keepExifOpt: Opt = { ...tog("keepExif", "Keep the photo's details (camera, date, place)"), group: "Details", help: "JPG, PNG and WebP keep them; the place too, so leave this off for pictures you share." };
 const convOpts = (flat: boolean | "when"): Opt[] => [
   { ...own(sel("max", "Largest side", [["0", "Keep the original size"], ["4096", "4096 px"], ["2048", "2048 px"], ["1920", "1920 px"], ["1280", "1280 px"], ["800", "800 px"]]), { kind: "number", min: 16, max: 20000, unit: "px", default: "1600" }), group: "Size", help: "Only ever shrinks; smaller pictures stay as they are." },
   ...(flat ? [{ ...col("bg", "Fill transparent areas with", "#ffffff"), group: "Transparency", ...(flat === "when" ? { when: { key: "to", is: ["jpeg", "bmp"] } } : {}), help: "JPG and BMP can't be see-through." } as Opt] : []),
@@ -636,10 +640,10 @@ const passportFn = (img: Src, o: Vals): Cv => {
 
 export const IMAGE_TOOLS: KitTool[] = [
   // ---- Convert
-  im({ slug: "image-converter", name: "Convert Images", desc: "Any picture to JPG, PNG, WebP, AVIF, JPEG XL, GIF, BMP, TIFF or ICO, from HEIC, SVG and the rest too, in bulk, with a size cap", featured: true, noFmt: true, opts: [fromOpt, { ...sel("to", "Convert to", IMAGE_FORMAT_IDS.map((f) => [f, IMAGE_FORMATS[f].label] as [string, string]), "png"), check: fmtCheck } as Opt, ...encControls("to"), ...convOpts("when")], fn: (img, o) => convDraw(img, o, String(o.to)) }),
+  im({ slug: "image-converter", name: "Convert Images", desc: "Any picture to JPG, PNG, WebP, AVIF, JPEG XL, GIF, BMP, TIFF or ICO, from HEIC, SVG and the rest too, in bulk, with a size cap", featured: true, noFmt: true, opts: [fromOpt, { ...sel("to", "Convert to", IMAGE_FORMAT_IDS.map((f) => [f, IMAGE_FORMATS[f].label] as [string, string]), "png"), check: fmtCheck } as Opt, ...encControls("to"), ...convOpts("when"), keepExifOpt], fn: (img, o) => convDraw(img, o, String(o.to)) }),
   // ---- Resize, compress, crop
-  im({ slug: "image-resizer", name: "Image Resizer", desc: "Resize by percent, width, height, exact size, a common size or print size in cm or inches; several sizes at once for srcset and @2x; Lanczos or pixel-art resampling", featured: true, keywords: "srcset retina 2x print cm inches dpi lanczos pixel art", opts: sizeOpts, fn: (img, o) => resizeTo(img, o) }),
-  im({ slug: "image-compressor", name: "Image Compressor", desc: "Smaller JPG, WebP and PNG files; MozJPEG for the best JPGs", featured: true, noFmt: true, opts: [sel("fmt", "Save as", [["jpeg", "JPG (MozJPEG)"], ["webp", "WebP"], ["avif", "AVIF (smallest)"], ["jxl", "JPEG XL"], ["same", "Same as original"], ["png", "PNG (fewer colours, oxipng)"]]), ...encControls("fmt").map((x) => (x.key === "q" ? { ...x, default: 0.75 } as Opt : x.key === "e_colors" ? { ...x, default: "256" } as Opt : x)), nm("maxw", "Shrink if wider than (0 = keep)", 0, 0, 20000, 1, "px"), { ...tog("keepSmaller", "Keep the original when it's already smaller", true), help: "A well-compressed file can come out bigger; then the original is kept as it was." }], fn: (img, o) => (+o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img)) }),
+  im({ slug: "image-resizer", name: "Image Resizer", desc: "Resize by percent, width, height, exact size, a common size or print size in cm or inches; several sizes at once for srcset and @2x; Lanczos or pixel-art resampling", featured: true, keywords: "srcset retina 2x print cm inches dpi lanczos pixel art", opts: [...sizeOpts, keepExifOpt], fn: (img, o) => resizeTo(img, o) }),
+  im({ slug: "image-compressor", name: "Image Compressor", desc: "Smaller JPG, WebP and PNG files; MozJPEG for the best JPGs", featured: true, noFmt: true, opts: [sel("fmt", "Save as", [["jpeg", "JPG (MozJPEG)"], ["webp", "WebP"], ["avif", "AVIF (smallest)"], ["jxl", "JPEG XL"], ["same", "Same as original"], ["png", "PNG (fewer colours, oxipng)"]]), ...encControls("fmt").map((x) => (x.key === "q" ? { ...x, default: 0.75 } as Opt : x.key === "e_colors" ? { ...x, default: "256" } as Opt : x)), nm("maxw", "Shrink if wider than (0 = keep)", 0, 0, 20000, 1, "px"), { ...tog("keepSmaller", "Keep the original when it's already smaller", true), help: "A well-compressed file can come out bigger; then the original is kept as it was." }, keepExifOpt], fn: (img, o) => (+o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img)) }),
   raw({ slug: "compress-image-to-kb", name: "Compress Image to a Size (KB)", desc: "Hit an exact file size or a range (20–50 KB for exam forms): JPG, WebP, AVIF, JPEG XL or PNG, exact pixel size if a form asks, and a tick for each file that lands in range", featured: true, input: "files", accept: ACCEPT, pdfTool: "exam-photo-resizer", keywords: "20kb 50kb 100kb target size exam form range", opts: [
     nm("kb", "Target size (at most)", 50, 2, 20000, 1, "KB"),
     { ...nm("minkb", "At least (0 = no minimum)", 0, 0, 20000, 1, "KB"), help: "Exam and job forms often want a range, like 20 to 50 KB." },

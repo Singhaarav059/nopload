@@ -78,3 +78,32 @@ export function pickVoice<V extends VoiceLike>(groups: Group<V>[], saved?: strin
   const all = groups.flatMap((g) => g.voices);
   return (saved && all.find((v) => voiceId(v) === saved)) || all[0];
 }
+
+// Whether a device voice sounds female or male. Browsers don't say, so it's
+// read from the name: "Female"/"Male" where the maker writes it (Google,
+// Android), else the voice's first name as Microsoft, Apple, Google and
+// Samsung ship it. Unknown names are left out of a Female or Male filter.
+const FEMALE = new Set(("aria jenny michelle ana emma ava sonia libby maisie natasha clara neerja leah molly emily yan rosa elvira dalia denise vivienne eloise katja amala " +
+  "seraphina elsa isabella nanami aoi mayu shiori sunhi xiaoxiao xiaoyi xiaohan xiaomo xiaorui hsiaochen hsiaoyu hiumaan hiugaai svetlana dariya polina swara " +
+  "samantha karen moira tessa fiona veena victoria allison susan zoe nicky kate serena amelie amélie audrey aurelie aurélie anna helena petra alice federica paulina " +
+  "monica mónica marisol luciana joana kyoko yuna tingting ting-ting meijia mei-jia sinji sin-ji milena lekha ioana laura sara ellen zuzana carmit mariska melina " +
+  "lana alva klara nora damayanti kanya yelda amira tunde tünde flo grandma sandy shelley catherine hazel heera hedda heather zira linda julie hortense helena " +
+  "elena irina paulina sabina hanna hannah ida iveta jana kalpana lucia lucía maria mária marta nadia nanna paula raquel sonja tatiana valeria xiaobei zhiyu " +
+  "salma sapna shruti swara vani pallavi gul uzma dilara emel nilufar dhwani").split(" "));
+const MALE = new Set(("guy davis andrew brian christopher eric roger steffan ryan thomas prabhat william liam connor mitchell alvaro álvaro jorge henri remy rémy conrad " +
+  "killian diego keita injoon yunxi yunyang yunjian yunhao dmitry madhur alex daniel fred oliver arthur gordon lee rishi aaron tom evan nathan jacques markus " +
+  "yannick luca juan carlos felipe eddy grandpa reed rocko otoya hattori maged tarik xander yuri ralph albert junior david mark george james richard paul " +
+  "stefan sebastian pablo raul raúl ivan iván pavel jan filip hemant ravi kunal aarav arjun bashkar valluvar mohan prakash ahmet emre hamed farid naoki ichiro " +
+  "kangkang hyunsu bongjin namminh giorgio cosimo diego benigno lorenzo mikael magnus christoph florian klaus").split(" "));
+export type Gender = "f" | "m" | "";
+export function genderOf(v: VoiceLike): Gender {
+  const n = v.name.toLowerCase();
+  if (/\bfemale\b|\bwoman\b|\bfrau\b|\bfemme\b/.test(n)) return "f";
+  if (/\bmale\b|\bman\b|\bmann\b|\bhomme\b/.test(n)) return "m";
+  if (/^google us english$/.test(n)) return "f"; // Chrome's US voice, which doesn't say
+  for (const w of shortName(v).toLowerCase().split(/[^\p{L}-]+/u)) {
+    if (FEMALE.has(w)) return "f";
+    if (MALE.has(w)) return "m";
+  }
+  return "";
+}

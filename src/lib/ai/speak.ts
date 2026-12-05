@@ -200,7 +200,8 @@ export class StudioEngine implements Engine {
   private audio: HTMLAudioElement;
   private made = new Map<string, Promise<Blob>>();
   private cur: { done: () => void; url: string } | null = null;
-  constructor(private lang: string) {
+  // voice: one of the named studio voices (src/lib/ai/studio-voices.ts), or "" for the standard one.
+  constructor(private lang: string, private voice = "") {
     this.audio = new Audio();
     this.audio.preload = "auto";
   }
@@ -208,7 +209,7 @@ export class StudioEngine implements Engine {
   private make(text: string): Promise<Blob> {
     let p = this.made.get(text);
     if (!p) {
-      p = fetch("/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task: "speak", text, language: this.lang }) })
+      p = fetch("/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task: "speak", text, language: this.lang, ...(this.voice ? { voice: this.voice } : {}) }) })
         .then(async (r) => {
           if (!r.ok || !(r.headers.get("Content-Type") ?? "").startsWith("audio/")) throw new StudioDown(`${r.status}`);
           return r.blob();

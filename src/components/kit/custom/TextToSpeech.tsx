@@ -11,7 +11,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, FileUp, Languages, Loader2, Pause, Play, RotateCcw, SkipBack, SkipForward, Square, Volume2, X } from "lucide-react";
 import type { KitTool } from "@/lib/kit/types";
-import { isNatural, quality, shortName, voiceId } from "@/lib/ai/voices";
+import { genderOf, isNatural, quality, shortName, voiceId, type Gender } from "@/lib/ai/voices";
+import { studioVoice, studioVoicesFor, voiceName, type StudioVoice } from "@/lib/ai/studio-voices";
 import type { DeviceEngine, Engine, StudioEngine } from "@/lib/ai/speak";
 import { detectLanguage, deviceAvailability, hasDeviceTranslator, NeedsServer, NoTranslator, translateText } from "@/lib/ai/translate-text";
 import { save } from "../KitWorkspace";
@@ -20,9 +21,14 @@ const SAMPLE = "Hello! This is AllKit's text to speech. Pick a language and a vo
 const STORE = "nopload:tts";
 
 // translate: put the text into the voice's language; server: the visitor agreed to server translation
-// where the browser can't translate; src: the text's language when the visitor sets it ("" = detect).
-type Prefs = { lang: string; voice: string; rate: number; pitch: number; volume: number; engine: "device" | "studio"; gap: number; translate: boolean; server: boolean; src: string };
-const DEFAULTS: Prefs = { lang: "", voice: "", rate: 1, pitch: 1, volume: 1, engine: "device", gap: 0, translate: true, server: false, src: "" };
+// where the browser can't translate; src: the text's language when the visitor sets it ("" = detect);
+// studio: the named studio voice ("" = the standard one); gender: only female or male voices ("" = any).
+type Prefs = { lang: string; voice: string; rate: number; pitch: number; volume: number; engine: "device" | "studio"; gap: number; translate: boolean; server: boolean; src: string; studio: string; gender: Gender };
+const DEFAULTS: Prefs = { lang: "", voice: "", rate: 1, pitch: 1, volume: 1, engine: "device", gap: 0, translate: true, server: false, src: "", studio: "", gender: "" };
+const GENDER: Record<Gender, string> = { "": "Any", f: "Female", m: "Male" };
+// What a named studio voice says when previewed.
+const HELLO: Record<string, (n: string) => string> = { en: (n) => `Hi, I'm ${n}. This is how I sound.`, es: (n) => `Hola, soy ${n}. Así suena mi voz.` };
+const regionName = (lang: string, region: string, page: string) => { try { return new Intl.DisplayNames([page], { type: "language" }).of(`${lang}-${region}`) ?? region; } catch { return region; } };
 type Spoken = { key: string; text: string; engine: "device" | "server" };
 type TState = "" | "working" | "download" | "server" | "none" | "failed";
 
@@ -64,6 +70,7 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULTS);
   const [studioLangs, setStudioLangs] = useState<string[]>([]);
+  const [voiceLangs, setVoiceLangs] = useState<string[]>([]); // languages the named studio voices speak
   const [state, setState] = useState<"idle" | "playing" | "paused">("idle");
   const [at, setAt] = useState(0); // the sentence being read
   const [word, setWord] = useState<[number, number] | null>(null);
@@ -86,7 +93,7 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
     queueMicrotask(() => { setPrefs((p) => ({ ...p, ...load() })); if ("speechSynthesis" in window) read(); });
     if (!("speechSynthesis" in window)) return;
     speechSynthesis.addEventListener?.("voiceschanged", read);
-    import("@/lib/ai/cloud").then((c) => c.studioLanguages()).then(setStudioLangs).catch(() => {});
+    import("@/lib/ai/cloud").then((c) => { void c.studioLanguages().then(setStudioLangs); void c.studioVoiceLanguages().then(setVoiceLangs); }).catch(() => {});
     return () => { speechSynthesis.removeEventListener?.("voiceschanged", read); run.current++; speechSynthesis.cancel(); };
   }, []);
   const set = (p: Partial<Prefs>) => setPrefs((old) => { const n = { ...old, ...p }; keep(n); return n; });
@@ -113,15 +120,27 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
   const studioOk = studioLangs.includes(lang);
   const useStudio = prefs.engine === "studio" && studioOk;
 
-  // This language's voices by accent, the most natural first.
+  // This language's voices by accent, the most natural first; only female or male ones when asked.
+  const inLang = useMemo(() => voices.filter((x) => baseOf(x.lang) === lang), [voices, lang]);
   const groups = useMemo(() => {
     const by = new Map<string, SpeechSynthesisVoice[]>();
-    for (const v of voices.filter((x) => baseOf(x.lang) === lang)) by.set(tagOf(v.lang), [...(by.get(tagOf(v.lang)) ?? []), v]);
+    for (const v of inLang.filter((x) => !prefs.gender || genderOf(x) === prefs.gender)) by.set(tagOf(v.lang), [...(by.get(tagOf(v.lang)) ?? []), v]);
     return [...by].map(([tag, vs]) => ({ tag, name: langName(tag, page), voices: vs.sort((a, b) => quality(b) - quality(a) || a.name.localeCompare(b.name)) }))
       .sort((a, b) => Math.max(...b.voices.map(quality)) - Math.max(...a.voices.map(quality)) || a.name.localeCompare(b.name));
-  }, [voices, lang, page]);
+  }, [inLang, prefs.gender, page]);
   const all = groups.flatMap((g) => g.voices);
   const voice = all.find((v) => voiceId(v) === prefs.voice) ?? all[0];
+  // The named studio voices in this language (English and Spanish), by accent, female or male as asked.
+  const named = useMemo(() => (voiceLangs.includes(lang) ? studioVoicesFor(lang) : []), [voiceLangs, lang]);
+  const namedShown = named.filter((x) => !prefs.gender || x.gender === prefs.gender);
+  const namedGroups = useMemo(() => {
+    const by = new Map<string, StudioVoice[]>();
+    for (const x of namedShown) by.set(x.region, [...(by.get(x.region) ?? []), x]);
+    return [...by].map(([region, vs]) => ({ region, name: regionName(lang, region, page), voices: vs }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [named, prefs.gender, lang, page]);
+  const picked = studioVoice(prefs.studio);
+  const studioPick = picked && namedShown.includes(picked) ? picked : prefs.gender && namedShown.length ? namedShown[0] : undefined;
 
   // What the voice says: the text, or its translation into the voice's language.
   const target = useStudio ? lang : voice?.lang ?? lang;
@@ -165,7 +184,7 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
 
   async function makeEngine(): Promise<Engine | null> {
     const mod = await import("@/lib/ai/speak");
-    if (useStudio) return new mod.StudioEngine(lang) as StudioEngine;
+    if (useStudio) return new mod.StudioEngine(lang, studioPick?.id ?? "") as StudioEngine;
     if (noSynth) return null;
     const e = new mod.DeviceEngine(speechSynthesis, voice, voice?.lang ?? lang) as DeviceEngine;
     e.pitch = prefs.pitch;
@@ -195,7 +214,7 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
         await e.say({ passage: 0, text: s.text, at: s.at, style: "body", before: 0, after: 0 }, prefs.rate, (a, b) => id === run.current && setWord([a, b]));
       } catch (err) {
         if (id !== run.current) return;
-        setError(useStudio ? "The studio voice isn't answering right now; switch to a device voice." : String((err as Error)?.message || err));
+        setError(useStudio ? ((err as Error)?.message === "429" ? (studioPick ? "Today's allowance for the named studio voices is used up; pick Standard or a device voice." : "Today's studio-voice allowance is used up; try again tomorrow, or use a device voice.") : "The studio voice isn't answering right now; switch to a device voice.") : String((err as Error)?.message || err));
         break;
       }
       if (prefs.gap > 0 && id === run.current) await new Promise((ok) => setTimeout(ok, prefs.gap * 1000));
@@ -221,6 +240,22 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
     speechSynthesis.speak(u);
   }
 
+  // A named studio voice introducing itself (made once on the server, then kept in its cache).
+  const hello = useRef<HTMLAudioElement | null>(null);
+  async function previewStudio(x: StudioVoice | undefined) {
+    if (!x) return;
+    stop(); setError("");
+    try {
+      const r = await fetch("/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task: "speak", text: HELLO[x.lang](voiceName(x)), language: x.lang, voice: x.id }) });
+      if (!r.ok || !(r.headers.get("Content-Type") ?? "").startsWith("audio/")) throw new Error(r.status === 429 ? "Today's allowance for the named studio voices is used up." : "The studio voice isn't answering right now.");
+      const url = URL.createObjectURL(await r.blob());
+      hello.current?.pause();
+      const a = (hello.current = new Audio(url));
+      a.onended = () => URL.revokeObjectURL(url);
+      await a.play();
+    } catch (e) { setError((e as Error).message); }
+  }
+
   // The studio voice, sentence group by group, joined into one WAV.
   async function download() {
     setError("");
@@ -234,8 +269,8 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
       const { decodeAudio, makeBuffer, wav } = await import("@/lib/kit/lib/audio");
       const parts: AudioBuffer[] = [];
       for (let i = 0; i < chunks.length; i++) {
-        const r = await fetch("/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task: "speak", text: chunks[i], language: lang }) });
-        if (r.status === 429) throw new Error("Today's studio-voice allowance is used up; try again tomorrow, or use a device voice.");
+        const r = await fetch("/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task: "speak", text: chunks[i], language: lang, ...(studioPick ? { voice: studioPick.id } : {}) }) });
+        if (r.status === 429) throw new Error(studioPick ? "Today's allowance for the named studio voices is used up; pick Standard or a device voice." : "Today's studio-voice allowance is used up; try again tomorrow, or use a device voice.");
         if (!r.ok || !(r.headers.get("Content-Type") ?? "").startsWith("audio/")) throw new Error("The studio voice isn't answering right now.");
         parts.push(await decodeAudio(await r.blob()));
         setSaving((i + 1) / chunks.length);
@@ -368,7 +403,7 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
             Voice language
             <select className="field" value={prefs.lang} onChange={(e) => { stop(); set({ lang: e.target.value, voice: "" }); }}>
               <option value="">Same as the text{detected ? ` (${langName(detected, page)})` : ""}</option>
-              {langs.map((l) => <option key={l.code} value={l.code}>{l.name}{l.n ? ` · ${l.n} voice${l.n === 1 ? "" : "s"}` : " · studio voice"}</option>)}
+              {langs.map((l) => <option key={l.code} value={l.code}>{l.name}{l.n ? ` · ${l.n} voice${l.n === 1 ? "" : "s"}` : " · studio voice"}{voiceLangs.includes(l.code) ? ` · ${studioVoicesFor(l.code).length} studio voices` : ""}</option>)}
             </select>
           </label>
           {studioOk && (
@@ -385,15 +420,45 @@ export default function TextToSpeech({ tool }: { tool: KitTool }) {
               <span className="kw-help">{useStudio ? "Made on our server from the text being read; can be downloaded." : "Stays on your device; nothing is sent."}</span>
             </fieldset>
           )}
+          {(useStudio ? named.length > 0 : inLang.some((x) => genderOf(x))) && (
+            <fieldset className="grid gap-1.5 text-[13px] font-medium text-muted" data-tts-gender>
+              <legend className="mb-1.5">Voices</legend>
+              <div className="grid grid-cols-3 gap-2">
+                {(["", "f", "m"] as const).map((k) => (
+                  <label key={k || "any"} className={`pill h-9 cursor-pointer justify-center ${prefs.gender === k ? "border-ink text-ink" : ""}`}>
+                    <input type="radio" name="tts-gender" className="sr-only" checked={prefs.gender === k} onChange={() => { stop(); set({ gender: k, voice: "", studio: "" }); }} />
+                    {GENDER[k]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {useStudio && named.length > 0 && (
+            <div className="grid gap-1.5 text-[13px] font-medium text-muted">
+              <label htmlFor="tts-studio-voice">Studio voice</label>
+              <span className="flex gap-2">
+                <select id="tts-studio-voice" className="field min-w-0 flex-1" value={studioPick?.id ?? ""} onChange={(e) => { stop(); set({ studio: e.target.value }); }}>
+                  {!prefs.gender && <option value="">Standard</option>}
+                  {namedGroups.map((g) => (
+                    <optgroup key={g.region} label={g.name}>
+                      {g.voices.map((x) => <option key={x.id} value={x.id}>{voiceName(x)} · {x.gender === "f" ? "female" : "male"} · {x.style.toLowerCase()}</option>)}
+                    </optgroup>
+                  ))}
+                </select>
+                <button type="button" className="icon-btn shrink-0" aria-label="Hear this voice" onClick={() => void previewStudio(studioPick)} disabled={!studioPick}><Volume2 size={16} /></button>
+              </span>
+              <span className="kw-help">{`${named.filter((x) => x.gender === "f").length} female and ${named.filter((x) => x.gender === "m").length} male ${langName(lang, page)} voices, in ${new Set(named.map((x) => x.region)).size} accents. Made on our server; the text being read is sent there.`}</span>
+            </div>
+          )}
           {!useStudio && (
             <div className="grid gap-1.5 text-[13px] font-medium text-muted">
               <label htmlFor="tts-voice">Voice</label>
               <span className="flex gap-2">
                 <select id="tts-voice" className="field min-w-0 flex-1" value={voice ? voiceId(voice) : ""} disabled={!all.length} onChange={(e) => { stop(); set({ voice: e.target.value }); }}>
-                  {!all.length && <option value="">{noSynth ? "No voices in this browser" : voices.length ? `No ${langName(lang, page)} voice on this device` : "Loading voices…"}</option>}
+                  {!all.length && <option value="">{noSynth ? "No voices in this browser" : inLang.length && prefs.gender ? `No ${GENDER[prefs.gender].toLowerCase()} ${langName(lang, page)} voice on this device` : voices.length ? `No ${langName(lang, page)} voice on this device` : "Loading voices…"}</option>}
                   {groups.map((g) => (
                     <optgroup key={g.tag} label={g.name}>
-                      {g.voices.map((v) => <option key={voiceId(v)} value={voiceId(v)}>{label(v)}{isNatural(v) ? " · natural" : ""}{v.localService ? "" : " · online"}</option>)}
+                      {g.voices.map((v) => <option key={voiceId(v)} value={voiceId(v)}>{label(v)}{genderOf(v) === "f" ? " · female" : genderOf(v) === "m" ? " · male" : ""}{isNatural(v) ? " · natural" : ""}{v.localService ? "" : " · online"}</option>)}
                     </optgroup>
                   ))}
                 </select>

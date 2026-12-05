@@ -35,7 +35,7 @@ const ENDPOINT = "/api/ai";
 
 // Whether this copy of the site has the endpoint with a provider set up
 // (static hosts without it, offline, the extension: no).
-type Status = Partial<Record<Provider, boolean>> & { speak?: string[] };
+type Status = Partial<Record<Provider, boolean>> & { speak?: string[]; voices?: string[] };
 let status: Promise<Status | null> | null = null;
 const statusOf = () => {
   if (!AI_CLOUD) return Promise.resolve(null);
@@ -50,6 +50,10 @@ export function cloudAvailable(): Promise<boolean> {
 // The document languages the studio voice (Read aloud) speaks here; none when it's off.
 export function studioLanguages(): Promise<string[]> {
   return statusOf().then((s) => (Array.isArray(s?.speak) ? s.speak : []));
+}
+// The languages the named studio voices speak (src/lib/ai/studio-voices.ts), when the site has them.
+export function studioVoiceLanguages(): Promise<string[]> {
+  return statusOf().then((s) => (Array.isArray(s?.voices) ? s.voices : []));
 }
 
 const providerOf = (r: Response): Provider => {

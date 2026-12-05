@@ -13,7 +13,7 @@ export async function aiStandIn(ctx) {
   const state = { mode: { status: 200, provider: "groq" }, posts: [] };
   await ctx.route("**/api/ai", async (route) => {
     const req = route.request();
-    if (req.method() === "GET") return route.fulfill({ json: { groq: true, cerebras: false, anthropic: true, gemini: true, openrouter: false, cloudflare: true, speak: ["en", "es", "fr", "zh"] } });
+    if (req.method() === "GET") return route.fulfill({ json: { groq: true, cerebras: false, anthropic: true, gemini: true, openrouter: false, cloudflare: true, speak: ["en", "es", "fr", "zh"], voices: ["en", "es"] } });
     const body = req.postDataJSON();
     state.posts.push({ body, bytes: req.postDataBuffer()?.length ?? 0, origin: (await req.allHeaders()).origin });
     const { mode } = state;

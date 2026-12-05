@@ -113,11 +113,20 @@ export function formatCss(css: string, indent = "  ") {
     .split("\n").reduce<{ d: number; out: string[] }>((a, l) => { const t = l.trim(); if (!t) { if (a.out.at(-1) !== "") a.out.push(""); return a; } if (t.startsWith("}")) a.d = Math.max(0, a.d - 1); a.out.push(indent.repeat(a.d) + (t.endsWith("{") ? t /* a selector: a:hover stays as written */ : t.replace(/:\s*/, ": ").replace(/: \/\//, "://"))); if (t.endsWith("{")) a.d++; return a; }, { d: 0, out: [] })
     .out.join("\n").replace(/\u0000/g, "\n").trim() + "\n";
 }
-export const minifyCss = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/\s*([{}:;,>~])\s*/g, "$1") /* not "+": calc(1px + 2px) needs its spaces */.replace(/;}/g, "}").trim();
+// keep: /*! licence */ comments stay (as other minifiers keep them); short: #ffffff → #fff and 0px → 0.
+export const minifyCss = (s: string, { keep = false, short = false } = {}) => {
+  const kept: string[] = [], stash = (m: string) => `\u0000${kept.push(m) - 1}\u0000`;
+  // Strings and url(…) are kept as written, so their spaces and #s survive.
+  let out = s.replace(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\burl\([^)]*\)|\/\*[\s\S]*?\*\//g, (m) => (m.startsWith("/*") ? (keep && m.startsWith("/*!") ? stash(m) : "") : stash(m)));
+  out = minifyCss0(out);
+  if (short) out = out.replace(/#([\da-f])\1([\da-f])\2([\da-f])\3\b/gi, "#$1$2$3").replace(/(^|[\s:(,])(-?)0(?:\.0+)?(?:px|em|rem|pt|cm|mm|in|pc|ex|ch|vw|vh|vmin|vmax)(?=[\s;,)}!]|$)/g, "$1$20").replace(/(^|[\s:(,])(-?)0+\.(\d)/g, "$1$2.$3");
+  return out.replace(/\u0000(\d+)\u0000/g, (_, i) => kept[+i]);
+};
+const minifyCss0 = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/\s*([{}:;,>~])\s*/g, "$1") /* not "+": calc(1px + 2px) needs its spaces */.replace(/;}/g, "}").trim();
 // Strings and template literals are kept as written, so "//" or "/*" inside them survive.
-export const minifyJs = (s: string) => {
+export const minifyJs = (s: string, licence = false) => {
   const keep: string[] = [];
-  const out = s.replace(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|\/\*[\s\S]*?\*\/|(?<![:\\])\/\/[^\n]*/g, (m) => /^['"`]/.test(m) ? `\u0000${keep.push(m) - 1}\u0000` : "");
+  const out = s.replace(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|\/\*[\s\S]*?\*\/|(?<![:\\])\/\/[^\n]*/g, (m) => /^['"`]/.test(m) || (licence && m.startsWith("/*!")) ? `\u0000${keep.push(m) - 1}\u0000` : "");
   return out.replace(/\n\s*/g, "\n").replace(/[ \t]{2,}/g, " ").trim().replace(/\u0000(\d+)\u0000/g, (_, i) => keep[+i]);
 };
 
@@ -140,7 +149,7 @@ export function unflatten(o: Record<string, unknown>, sep = ".") {
   }
   return root;
 }
-const sortKeys = (v: unknown): unknown => Array.isArray(v) ? v.map(sortKeys) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys((v as Record<string, unknown>)[k])])) : v;
+export const sortKeys = (v: unknown): unknown => Array.isArray(v) ? v.map(sortKeys) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys((v as Record<string, unknown>)[k])])) : v;
 export function toTypeScript(v: unknown, name = "Root") {
   const out: string[] = [];
   const pascal = (s: string) => caseOf(s, "pascal") || "Item";
@@ -809,8 +818,8 @@ export const DEV_TOOLS: KitTool[] = [
     return { parts: [{ stats: [["Before", `${fmt(utf8(text).length)} bytes`], ["After", `${fmt(utf8(out).length)} bytes`], ["Saved", `${fmt(100 - (utf8(out).length / Math.max(1, utf8(text).length)) * 100, 0)}%`]] }, { text: out, lang: "html", name: "index.min.html" }] };
   } }),
   d({ slug: "css-formatter", name: "CSS Formatter", desc: "Expand and indent CSS", sample: ".btn{color:#fff;background:#6b4eff;padding:8px 16px}.btn:hover{opacity:.9}@media (max-width:600px){.btn{width:100%}}", opts: [sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["tab", "Tab"]]), tog("sort", "Sort properties A to Z inside each rule")], run: ({ text, o }) => { let out = formatCss(text, o.ind === "tab" ? "\t" : " ".repeat(+o.ind || 2)); if (o.sort) out = out.replace(/\{\n([^{}]*?)\n(\s*)\}/g, (_, body: string, pad: string) => `{\n${body.split("\n").sort((a, b) => a.trim().localeCompare(b.trim())).join("\n")}\n${pad}}`); return { text: out, lang: "css", name: "styles.css" }; } }),
-  d({ slug: "css-minifier", name: "CSS Minifier", desc: "Compress CSS: comments, spaces and last semicolons go", sample: ".btn {\n  color: #fff; /* white */\n  padding: 8px 16px;\n}\n", run: ({ text }) => { const m = minifyCss(text); return { parts: [{ stats: [["Before", `${text.length} B`], ["After", `${m.length} B`], ["Saved", `${text.length ? Math.round((1 - m.length / text.length) * 100) : 0}%`]] }, m] }; } }),
-  d({ slug: "js-minifier", name: "JavaScript Minifier", desc: "Strip comments and spare whitespace from JavaScript (safe, light)", sample: "// add two numbers\nfunction add(a, b) {\n  /* simple */\n  return a + b;\n}\n", run: ({ text }) => minifyJs(text) }),
+  d({ slug: "css-minifier", name: "CSS Minifier", desc: "Compress CSS: comments, spaces and last semicolons go", sample: "/*! Theme v1 | MIT */\n.btn {\n  color: #ffffff; /* white */\n  margin: 0px auto;\n  padding: 8px 16px;\n}\n", opts: [tog("keep", "Keep /*! licence */ comments", true), tog("short", "Shorten colours and zeros (#ffffff → #fff, 0px → 0)", true)], run: ({ text, o }) => { const m = minifyCss(text, { keep: !!o.keep, short: !!o.short }); return { parts: [{ stats: [["Before", `${text.length} B`], ["After", `${m.length} B`], ["Saved", `${text.length ? Math.round((1 - m.length / text.length) * 100) : 0}%`]] }, { text: m, name: "style.min.css" }] }; } }),
+  d({ slug: "js-minifier", name: "JavaScript Minifier", desc: "Strip comments and spare whitespace from JavaScript (safe, light)", sample: "/*! adder v1 | MIT */\n// add two numbers\nfunction add(a, b) {\n  /* simple */\n  return a + b;\n}\n", opts: [tog("keep", "Keep /*! licence */ comments", true)], run: ({ text, o }) => { const m = minifyJs(text, !!o.keep); return { parts: [{ stats: [["Before", `${text.length} B`], ["After", `${m.length} B`], ["Saved", `${text.length ? Math.round((1 - m.length / text.length) * 100) : 0}%`]] }, { text: m, name: "script.min.js" }] }; } }),
   d({ slug: "json-formatter-dev", name: "JSON Beautifier", desc: "Indent JSON with spaces or tabs, sort its keys, and see exactly where invalid JSON breaks", featured: true, sample: JSON_SAMPLE, opts: [own(sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["t", "Tab"]]), { kind: "number", min: 0, max: 10, default: "3" }), tog("sort", "Sort keys A to Z"), tog("lenient", "Accept comments, trailing commas and single quotes (JSON5-ish)")], run: ({ text, o }) => {
     let src = text;
     if (o.lenient) src = src.replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m, str) => str ?? "").replace(/,(\s*[}\]])/g, "$1").replace(/'((?:[^'\\]|\\.)*)'/g, (_, x) => JSON.stringify(x.replace(/\\'/g, "'"))).replace(/([{,]\s*)([A-Za-z_$][\w$]*)\s*:/g, '$1"$2":');
@@ -844,7 +853,7 @@ export const DEV_TOOLS: KitTool[] = [
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w + pad * 2}" height="${h + pad * 2}"><rect width="100%" height="100%" fill="${o.bg}"/><g transform="translate(${pad} ${pad})"><rect width="${w}" height="${h}" rx="12" fill="${dark ? "#1e1e2e" : "#ffffff"}"/><circle cx="20" cy="20" r="6" fill="#ff5f57"/><circle cx="40" cy="20" r="6" fill="#febc2e"/><circle cx="60" cy="20" r="6" fill="#28c840"/><text x="${w / 2}" y="24" font-family="system-ui,sans-serif" font-size="12" text-anchor="middle" fill="${dark ? "#9399b2" : "#57606a"}">${esc(String(o.title))}</text><text font-family="ui-monospace,Menlo,Consolas,monospace" font-size="${fs}" fill="${dark ? "#cdd6f4" : "#24292f"}" xml:space="preserve">${L.map((l, i) => `<tspan x="24" y="${42 + fs + i * lh}">${colorize(l) || " "}</tspan>`).join("")}</text></g></svg>`;
     return { svg, name: "code.svg" };
   } }),
-  d({ slug: "line-ending-converter", name: "Line Ending Converter", desc: "Convert between LF, CRLF and CR line endings", sample: "one\ntwo\nthree", opts: [sel("to", "Convert to", [["lf", "LF (Unix, macOS)"], ["crlf", "CRLF (Windows)"], ["cr", "CR (classic Mac)"]])], run: ({ text, o }) => { const s = text.replace(/\r\n?|\n/g, "\n"); const out = o.to === "crlf" ? s.replace(/\n/g, "\r\n") : o.to === "cr" ? s.replace(/\n/g, "\r") : s; return { text: out, name: "converted.txt" }; } }),
+  d({ slug: "line-ending-converter", name: "Line Ending Converter", desc: "Convert between LF, CRLF and CR line endings", sample: "one\ntwo\nthree", opts: [sel("to", "Convert to", [["lf", "LF (Unix, macOS)"], ["crlf", "CRLF (Windows)"], ["cr", "CR (classic Mac)"]]), sel("end", "Last line", [["keep", "As it is"], ["add", "Ends with a line break"], ["drop", "No line break at the end"]]), tog("trim", "Remove spaces at line ends")], run: ({ text, o }) => { let s = text.replace(/\r\n?|\n/g, "\n"); if (o.trim) s = s.replace(/[ \t]+$/gm, ""); if (o.end === "add" && s && !s.endsWith("\n")) s += "\n"; if (o.end === "drop") s = s.replace(/\n+$/, ""); const out = o.to === "crlf" ? s.replace(/\n/g, "\r\n") : o.to === "cr" ? s.replace(/\n/g, "\r") : s; return { text: out, name: "converted.txt" }; } }),
   d({ slug: "string-escape", name: "String Escaper", desc: "Escape text for JavaScript, JSON, SQL, CSV, regex or shell", sample: `It's "quoted"\nwith a tab\there`, opts: [sel("for", "Escape for", [["js", "JavaScript"], ["sql", "SQL"], ["csv", "CSV"], ["shell", "Shell (single quotes)"], ["xml", "XML"]])], run: ({ text, o }) => ({ js: JSON.stringify(text).slice(1, -1).replace(/'/g, "\\'"), sql: `'${text.replace(/'/g, "''")}'`, csv: `"${text.replace(/"/g, '""')}"`, shell: `'${text.replace(/'/g, "'\\''")}'`, xml: text.replace(/[&<>"']/g, (c) => ENTITIES[c].replace("&#39;", "&apos;")) })[o.for as "js"] }),
   d({ slug: "number-formatter-dev", name: "Number Base Converter (Dev)", desc: "Any integer in binary, octal, decimal, hex and base 36", sample: "255", opts: [own(sel("from", "Input base", [["10", "Decimal"], ["16", "Hex"], ["2", "Binary"], ["8", "Octal"], ["36", "Base 36"]]), { kind: "number", min: 2, max: 36, default: "3" })], run: ({ text, o }) => {
     const from = Math.round(Number(o.from)), t = text.trim();

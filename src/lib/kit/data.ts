@@ -2,7 +2,7 @@ import { type KitTool, type Out, type Ctx, type Vals, type Opt, fmt, sel, tog, n
 import { table, toCsv, parseCsv, columnType, isNum, toNum, stats, numbersIn, type Table } from "./lib/csv";
 import { chart, histogram } from "./lib/chart";
 import { quality, type Fixes } from "./lib/quality";
-import { flatten, DATA_FORMAT_TOOLS } from "./developer";
+import { flatten, sortKeys, DATA_FORMAT_TOOLS } from "./developer";
 
 const CSV = `id,name,city,age,salary,joined
 1,Ada Lovelace,London,36,82000,2021-03-14
@@ -119,6 +119,31 @@ function tree(v: unknown, key?: string): string {
 }
 const TREE_CSS = `<style>body{font:13.5px/1.6 ui-monospace,monospace;margin:0;padding:12px;color:#1d1d1b}details{margin-left:14px}summary{cursor:pointer;margin-left:-14px}.leaf{margin-left:14px}.k{color:#8250df}.s{color:#1a7f37}.n{color:#0550ae}.b{color:#cf222e}.m{color:#888}@media (prefers-color-scheme:dark){body{background:#1b1b1a;color:#eee}.k{color:#d2a8ff}.s{color:#7ee787}.n{color:#79c0ff}.b{color:#ff7b72}}</style>`;
 
+// Keys written twice in the same object (JSON.parse quietly keeps the last), with their lines. `text` is valid JSON.
+export function duplicateKeys(text: string): { key: string; line: number; path: string }[] {
+  const out: { key: string; line: number; path: string }[] = [];
+  const stack: { obj: boolean; keys: Set<string>; wantKey: boolean; name: string }[] = [];
+  let line = 1, last = "";
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "\n") line++;
+    else if (ch === '"') {
+      let j = i + 1; while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1;
+      const raw = text.slice(i, j + 1), top = stack[stack.length - 1];
+      if (top?.obj && top.wantKey) {
+        let k = raw; try { k = JSON.parse(raw); } catch { /* as written */ }
+        if (top.keys.has(k)) out.push({ key: k, line, path: [...stack.map((x) => x.name).filter(Boolean), k].join(".").replace(/\.\[\]/g, "[]") });
+        top.keys.add(k); top.wantKey = false; last = k;
+      }
+      i = j;
+    } else if (ch === "{" || ch === "[") { const top = stack[stack.length - 1]; stack.push({ obj: ch === "{", keys: new Set(), wantKey: ch === "{", name: top?.obj ? last : top ? "[]" : "" }); }
+    else if (ch === "}" || ch === "]") stack.pop();
+    else if (ch === ",") { const top = stack[stack.length - 1]; if (top?.obj) top.wantKey = true; }
+  }
+  return out;
+}
+const escapeAscii = (s: string) => s.replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+
 function jsonError(text: string, e: Error): Out {
   const msg = jsonProblem(e, text) ?? e.message, lc = msg.match(/line (\d+), column (\d+)/);
   if (!lc) return { error: msg };
@@ -138,8 +163,8 @@ export const DATA_TOOLS: KitTool[] = [
     if (o.view === "csv") { const rows = ([] as unknown[]).concat(v).map((x) => flatten(x)); const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))]; return tableOut({ head: cols, rows: rows.map((r) => cols.map((k) => cell(r[k]))) }); }
     return { text: JSON.stringify(v, null, o.ind === "t" ? "\t" : +o.ind), name: "data.json" };
   } }),
-  c({ slug: "json-formatter", name: "JSON Formatter", desc: "Pretty-print JSON with clear errors when it's broken", sample: JSON_SAMPLE, featured: true, opts: [own(sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["t", "Tab"]]), { kind: "number", min: 0, max: 10, default: "3" })], run: ({ text, o }) => { try { return { text: JSON.stringify(json(text), null, o.ind === "t" ? "\t" : +o.ind), name: "data.json" }; } catch (e) { return jsonError(text, e as Error); } } }),
-  c({ slug: "json-validator", name: "JSON Validator", desc: "Check JSON and point to the exact line and column of an error", sample: `{"name": "Ada", "age": 36,}`, run: ({ text }) => { try { const v = json(text); return { stats: [["Valid", "Yes ✓"], ["Type", Array.isArray(v) ? `array (${v.length})` : typeof v], ["Keys (top level)", v && typeof v === "object" ? Object.keys(v).length : 0], ["Size", `${new TextEncoder().encode(text).length} B`]] }; } catch (e) { return jsonError(text, e as Error); } } }),
+  c({ slug: "json-formatter", name: "JSON Formatter", desc: "Pretty-print JSON with clear errors when it's broken", sample: JSON_SAMPLE, featured: true, opts: [own(sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["t", "Tab"]]), { kind: "number", min: 0, max: 10, default: "3" }), tog("sort", "Sort keys A to Z"), tog("ascii", "Escape non-English characters (é → \\u00e9)")], run: ({ text, o }) => { try { const v = json(text), t = JSON.stringify(o.sort ? sortKeys(v) : v, null, o.ind === "t" ? "\t" : +o.ind); return { text: o.ascii ? escapeAscii(t) : t, name: "data.json" }; } catch (e) { return jsonError(text, e as Error); } } }),
+  c({ slug: "json-validator", name: "JSON Validator", desc: "Check JSON and point to the exact line and column of an error", sample: `{"name": "Ada", "age": 36,}`, opts: [tog("dups", "Flag keys written twice", true)], run: ({ text, o }) => { try { const v = json(text); const dups = o.dups ? duplicateKeys(text) : []; if (dups.length) return { parts: [{ stats: [["Valid", "Yes, but with repeated keys"], ["Repeated keys", dups.length]] }, { table: { head: ["Key", "Line", "Path"], rows: dups.slice(0, 500).map((d) => [d.key, d.line, d.path]) } }, "Only the last value of a repeated key is kept when the JSON is read."] }; return { stats: [["Valid", "Yes ✓"], ["Type", Array.isArray(v) ? `array (${v.length})` : typeof v], ["Keys (top level)", v && typeof v === "object" ? Object.keys(v).length : 0], ["Size", `${new TextEncoder().encode(text).length} B`]] }; } catch (e) { return jsonError(text, e as Error); } } }),
   c({ slug: "json-viewer", name: "JSON Viewer", desc: "Browse JSON as a collapsible tree", sample: JSON_SAMPLE, run: ({ text }) => { try { return { html: TREE_CSS + tree(json(text)) }; } catch (e) { return jsonError(text, e as Error); } } }),
   c({ slug: "json-schema", name: "JSON Schema Generator", desc: "Infer a JSON Schema from sample data: draft, required fields, formats and examples", sample: JSON_SAMPLE, opts: [sel("draft", "Draft", [["2020-12", "2020-12 (latest)"], ["07", "Draft 7 (widest support)"], ["04", "Draft 4"]]), sel("req", "Required fields", [["seen", "Fields present in every sample"], ["none", "None"]]), tog("formats", "Detect formats (email, date, URI, UUID)", true), tog("examples", "Add an example value to each field"), tog("strict", "No extra fields allowed (additionalProperties: false)"), tx("title", "Title", "")], run: ({ text, o }) => {
     const ex = (v: unknown) => (v === null || typeof v !== "object" ? v : undefined);
@@ -344,7 +369,7 @@ export const DATA_TOOLS: KitTool[] = [
     const buf = await wb.xlsx.writeBuffer();
     return { files: [{ name: "data.xlsx", blob: new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }) }] };
   } }),
-  c({ slug: "statistics-calculator", name: "Statistics Calculator", desc: "Mean, median, mode, quartiles, variance and more for any list of numbers", sample: "12, 15, 15, 18, 21, 24, 24, 24, 30, 42", run: ({ text }) => { const s = stats(numbersIn(text)); if (!s) return { error: "Enter some numbers." }; return { parts: [{ stats: [["Count", s.n], ["Sum", fmt(s.sum, 6)], ["Mean", fmt(s.mean, 6)], ["Median", fmt(s.median, 6)], ["Mode", s.mode.length ? s.mode.map((x) => fmt(x, 6)).join(", ") : "None"], ["Min", fmt(s.min, 6)], ["Max", fmt(s.max, 6)], ["Range", fmt(s.range, 6)], ["Q1", fmt(s.q1, 6)], ["Q3", fmt(s.q3, 6)], ["IQR", fmt(s.q3 - s.q1, 6)], ["Std dev (sample)", fmt(s.sd, 6)], ["Std dev (population)", fmt(s.psd, 6)], ["Variance (sample)", fmt(s.variance, 6)], ["Geometric mean", s.sorted.every((x) => x > 0) ? fmt(Math.exp(s.sorted.reduce((a, x) => a + Math.log(x), 0) / s.n), 6) : "—"], ["Coefficient of variation", s.mean ? `${fmt((s.sd / s.mean) * 100, 2)}%` : "—"]] }, { svg: histogram(s.sorted, Math.min(12, Math.max(4, Math.round(Math.sqrt(s.n))))) }] }; } }),
+  c({ slug: "statistics-calculator", name: "Statistics Calculator", desc: "Mean, median, mode, quartiles, variance and more for any list of numbers", sample: "12, 15, 15, 18, 21, 24, 24, 24, 30, 42, 95", opts: [nm("dp", "Decimal places", 6, 0, 12), { ...tx("pct", "Percentiles", "90, 95", "e.g. 10, 90, 99"), help: "Any numbers from 0 to 100, separated by commas." }, tog("outliers", "List outliers (beyond 1.5 × IQR from the quartiles)", true)], run: ({ text, o }) => { const s = stats(numbersIn(text)); if (!s) return { error: "Enter some numbers." }; const dp = Math.min(12, Math.max(0, Math.round(+o.dp || 0))); const pcts = String(o.pct ?? "").split(/[,\s]+/).map(Number).filter((p) => p >= 0 && p <= 100 && String(p) !== "").slice(0, 20); const iqr = s.q3 - s.q1, lo = s.q1 - 1.5 * iqr, hi = s.q3 + 1.5 * iqr, outl = s.sorted.filter((x) => x < lo || x > hi); return { parts: [{ stats: [["Count", s.n], ["Sum", fmt(s.sum, dp)], ["Mean", fmt(s.mean, dp)], ["Median", fmt(s.median, dp)], ["Mode", s.mode.length ? s.mode.map((x) => fmt(x, dp)).join(", ") : "None"], ["Min", fmt(s.min, dp)], ["Max", fmt(s.max, dp)], ["Range", fmt(s.range, dp)], ["Q1", fmt(s.q1, dp)], ["Q3", fmt(s.q3, dp)], ["IQR", fmt(s.q3 - s.q1, dp)], ["Std dev (sample)", fmt(s.sd, dp)], ["Std dev (population)", fmt(s.psd, dp)], ["Variance (sample)", fmt(s.variance, dp)], ["Geometric mean", s.sorted.every((x) => x > 0) ? fmt(Math.exp(s.sorted.reduce((a, x) => a + Math.log(x), 0) / s.n), dp) : "—"], ["Coefficient of variation", s.mean ? `${fmt((s.sd / s.mean) * 100, 2)}%` : "—"], ...pcts.map((p) => [`Percentile ${p}`, fmt(s.q(p / 100), dp)] as [string, string]), ...(o.outliers ? [["Outliers", outl.length ? `${outl.length}: ${outl.slice(0, 30).map((x) => fmt(x, dp)).join(", ")}${outl.length > 30 ? "…" : ""}` : "None"] as [string, string]] : [])] }, { svg: histogram(s.sorted, Math.min(12, Math.max(4, Math.round(Math.sqrt(s.n))))) }] }; } }),
   c({ slug: "standard-deviation", name: "Standard Deviation Calculator", desc: "Sample and population standard deviation, step by step", sample: "4, 8, 15, 16, 23, 42", run: ({ text }) => { const s = stats(numbersIn(text)); if (!s) return { error: "Enter some numbers." }; return { parts: [{ stats: [["Sample SD (s)", fmt(s.sd, 6)], ["Population SD (σ)", fmt(s.psd, 6)], ["Mean", fmt(s.mean, 6)], ["Sample variance", fmt(s.variance, 6)], ["Population variance", fmt(s.pvariance, 6)], ["Count", s.n]] }, { table: { head: ["x", "x − mean", "(x − mean)²"], rows: s.sorted.map((x) => [x, fmt(x - s.mean, 4), fmt((x - s.mean) ** 2, 4)]) } }] }; } }),
   c({ slug: "percentile-calculator", name: "Percentile Calculator", desc: "Any percentile of a data set, and a value's percentile rank", sample: "55 61 64 68 70 72 75 78 81 85 88 90 94", opts: [nm("p", "Percentile", 90, 0, 100), nm("v", "Percentile rank of value", 80)], run: ({ text, o }) => { const s = stats(numbersIn(text)); if (!s) return { error: "Enter some numbers." }; const rank = (s.sorted.filter((x) => x < +o.v).length + 0.5 * s.sorted.filter((x) => x === +o.v).length) / s.n * 100; return { parts: [{ stats: [[`P${o.p}`, fmt(s.q(+o.p / 100), 4)], [`Rank of ${o.v}`, `${fmt(rank, 1)}th`], ["P25", fmt(s.q1, 4)], ["P50 (median)", fmt(s.median, 4)], ["P75", fmt(s.q3, 4)]] }, { table: { head: ["Percentile", "Value"], rows: [1, 5, 10, 25, 50, 75, 90, 95, 99].map((p) => [`P${p}`, fmt(s.q(p / 100), 4)]) } }] }; } }),
   c({ slug: "correlation-calculator", name: "Correlation and Regression", desc: "Pearson and Spearman correlation, R² and the best-fit line for any two columns, with a scatter chart", sample: "x,y\n1,2.1\n2,3.9\n3,6.2\n4,7.8\n5,10.1", opts: [delimOpt, tx("x", "X column (name or number)", "1"), tx("y", "Y column (name or number)", "2"), tog("header", "First row is a header", true), nm("dp", "Decimals", 4, 0, 12)], run: ({ text, o }) => {

@@ -25,15 +25,16 @@
 // The prompts live here, one per task, so the endpoint can't be used as a
 // general-purpose chatbot, and every input is capped in size.
 //
-//   GET  /api/ai → { groq, cerebras, anthropic, gemini, openrouter, cloudflare, speak }: which are set up
-//        (speak: the languages the studio voice has, when it's on).
+//   GET  /api/ai → { groq, cerebras, anthropic, gemini, openrouter, cloudflare, speak, voices }: which are set up
+//        (speak: the languages the studio voice has, when it's on; voices: those the named voices speak).
 //   POST /api/ai { task: "chat", sources, question, history? }      → text, streamed
 //   POST /api/ai { task: "summarize", text, points, language }      → text, streamed
 //   POST /api/ai { task: "translate", texts, language }             → { texts }
 //   POST /api/ai { task: "narrate", text, language, first? }        → text, streamed:
 //        one section of a document explained aloud, as a presenter would (Read aloud's Explain)
-//   POST /api/ai { task: "speak", text, language }                  → audio (WAV or MP3):
-//        Read aloud's studio voice, Workers AI's MeloTTS (see speak() below)
+//   POST /api/ai { task: "speak", text, language, voice? }          → audio (WAV or MP3):
+//        Read aloud's studio voice, Workers AI's MeloTTS, or with `voice` one
+//        of the named voices (Deepgram Aura-2, src/lib/ai/studio-voices.ts)
 // Any of them may add provider: "cloudflare" to use only Workers AI (the
 // visitor chose it; their text then goes nowhere else).
 // The X-AI-Provider response header names who answered; X-AI-Cache: hit
@@ -72,6 +73,11 @@
 //                       a day (UTC); 2,000,000 is about 600,000 tokens.
 //   AI_QUOTA also keeps the chat fair-use counts exact (table ai_chat).
 //   AI_SPEAK            optional: "off" turns the studio voice off.
+//   AI_VOICES           optional: "off" turns the named studio voices off.
+//   AI_VOICES_DAILY_CHARS optional: the characters all visitors together may
+//                       have spoken by the named voices in a day (default
+//                       60,000). They are billed per character
+//                       ($0.03 per 1,000), so 60,000 is at most $1.80 a day.
 //   AI_SPEAK_DAILY_CHARS optional: the characters all visitors together may
 //                       have spoken by the studio voice in a day (default
 //                       300,000, about 5 hours of audio: well inside Workers
@@ -80,6 +86,7 @@
 //                       optional overrides; AI_CACHE "off" keeps no replies.
 
 import Anthropic from "@anthropic-ai/sdk";
+import { STUDIO_VOICE_MODEL, studioVoice } from "../../src/lib/ai/studio-voices.ts";
 
 type WorkersAi = { run(model: string, input: object): Promise<unknown> };
 // The part of a Workers KV namespace binding the limiter uses.
@@ -122,6 +129,8 @@ export type Env = {
   OPENROUTER_BASE_URL?: string;
   AI_SPEAK?: string;
   AI_SPEAK_DAILY_CHARS?: string;
+  AI_VOICES?: string;
+  AI_VOICES_DAILY_CHARS?: string;
 };
 type Context = { request: Request; env: Env };
 
@@ -835,8 +844,10 @@ async function check(env: Env) {
 const SPEAK_MODEL = "@cf/myshell-ai/melotts";
 // The document languages it speaks, and its name for each.
 const SPEAK_LANGS: Record<string, string> = { en: "en", es: "es", fr: "fr", zh: "zh" };
-const SPEAK = { visitor: 40_000, site: 300_000 };
+const SPEAK = { visitor: 40_000, site: 300_000, voices: 60_000 };
 export const speakLanguages = (env: Env) => (env.AI && env.AI_SPEAK !== "off" ? Object.keys(SPEAK_LANGS) : []);
+// The languages the named voices speak (Aura-2: English and Spanish), when they're on.
+export const voiceLanguages = (env: Env) => (speakLanguages(env).length && env.AI_VOICES !== "off" ? (Object.keys(STUDIO_VOICE_MODEL) as (keyof typeof STUDIO_VOICE_MODEL)[]) : []);
 
 const SPEAK_SCHEMA = "CREATE TABLE IF NOT EXISTS ai_speak (ip TEXT PRIMARY KEY, day INTEGER NOT NULL, chars INTEGER NOT NULL)";
 // ?1 who ("*" for everyone), ?2 today, ?3 characters, ?4 the cap.
@@ -847,17 +858,22 @@ const RESERVE_SPEAK = `INSERT INTO ai_speak (ip, day, chars) VALUES (?1, ?2, ?3)
 const speakSchemas = new WeakMap<D1, Promise<unknown>>();
 const speaking = new Map<string, { day: number; chars: number }>();
 
-async function allowSpeak(env: Env, ip: string, chars: number): Promise<boolean> {
+// `paid`: a named voice, which also counts against its own site-wide pool ("*voices").
+async function allowSpeak(env: Env, ip: string, chars: number, paid = false): Promise<boolean> {
   const day = Math.floor(Date.now() / DAY);
   const site = Math.max(0, Number(env.AI_SPEAK_DAILY_CHARS) || SPEAK.site);
+  const voices = Math.max(0, Number(env.AI_VOICES_DAILY_CHARS) || SPEAK.voices);
   if (env.AI_QUOTA) {
     const db = env.AI_QUOTA;
     let made = speakSchemas.get(db);
     if (!made) speakSchemas.set(db, (made = db.prepare(SPEAK_SCHEMA).run().catch((e) => (speakSchemas.delete(db), Promise.reject(e)))));
     await made;
+    const undo = (who: string) => db.prepare("UPDATE ai_speak SET chars = max(0, chars - ?2) WHERE ip = ?1").bind(who, chars).run();
     if (!(await db.prepare(RESERVE_SPEAK).bind(ip, day, chars, SPEAK.visitor).first())) return false;
-    if (await db.prepare(RESERVE_SPEAK).bind("*", day, chars, site).first()) return true;
-    await db.prepare("UPDATE ai_speak SET chars = max(0, chars - ?2) WHERE ip = ?1").bind(ip, chars).run();
+    if (!(await db.prepare(RESERVE_SPEAK).bind("*", day, chars, site).first())) { await undo(ip); return false; }
+    if (!paid || (await db.prepare(RESERVE_SPEAK).bind("*voices", day, chars, voices).first())) return true;
+    await undo(ip);
+    await undo("*");
     return false;
   }
   if (speaking.size > 10_000) for (const [k, v] of speaking) if (v.day !== day) speaking.delete(k);
@@ -868,9 +884,11 @@ async function allowSpeak(env: Env, ip: string, chars: number): Promise<boolean>
   };
   const mine = add(ip, SPEAK.visitor);
   const all = add("*", site);
-  if (!mine || !all) return false;
+  const named = paid ? add("*voices", voices) : () => {};
+  if (!mine || !all || !named) return false;
   mine();
   all();
+  named();
   return true;
 }
 
@@ -894,11 +912,16 @@ async function speak(env: Env, ip: string, body: Record<string, unknown>): Promi
   if (!speakLanguages(env).length) return json({ error: "the studio voice is off" }, 503);
   if (!text) return json({ error: "text is required" }, 400);
   if (!lang) return json({ error: "no studio voice for this language" }, 400);
+  // A named voice: only in its own language, and only while they're on.
+  const named = body.voice === undefined || body.voice === "" ? undefined : studioVoice(body.voice);
+  if (body.voice !== undefined && body.voice !== "" && (!named || named.lang !== lang)) return json({ error: "no such voice for this language" }, 400);
+  if (named && !voiceLanguages(env).includes(named.lang)) return json({ error: "the named voices are off" }, 503);
+  const model = named ? STUDIO_VOICE_MODEL[named.lang] : SPEAK_MODEL;
   const headers = { ...SAFE, "X-AI-Provider": "cloudflare" };
   // MeloTTS on Workers AI answers WAV, though its schema says MP3: the type
   // is read from the audio itself, which Safari insists on.
   const typeOf = (a: Uint8Array) => (String.fromCharCode(...a.subarray(0, 4)) === "RIFF" ? "audio/wav" : "audio/mpeg");
-  const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${SPEAK_MODEL}\n${lang}\n${text}`)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${model}\n${named ? named.id : lang}\n${text}`)))].map((b) => b.toString(16).padStart(2, "0")).join("");
   const cacheKey = new Request(`https://speak.cache/${digest}`);
   const cache = edgeCache();
   const hit = await cache?.match(cacheKey).catch(() => undefined);
@@ -908,15 +931,15 @@ async function speak(env: Env, ip: string, body: Record<string, unknown>): Promi
   }
   let ok: boolean;
   try {
-    ok = await allowSpeak(env, ip, text.length);
+    ok = await allowSpeak(env, ip, text.length, !!named);
   } catch (e) {
     console.warn("AI_QUOTA failed, refusing:", e instanceof Error ? e.message : e);
     return json({ error: "AI usage limits are unavailable" }, 503, { "Retry-After": "60" });
   }
-  if (!ok) return json({ error: "today's studio voice is used up", limit: "day" }, 429);
+  if (!ok) return json({ error: named ? "today's named voices are used up" : "today's studio voice is used up", limit: named ? "voices" : "day" }, 429);
   let audio: Uint8Array<ArrayBuffer>;
   try {
-    audio = await audioBytes(await env.AI!.run(SPEAK_MODEL, { prompt: text, lang }));
+    audio = await audioBytes(await env.AI!.run(model, named ? { text, speaker: named.id, encoding: "mp3" } : { prompt: text, lang }));
   } catch (e) {
     console.warn("speech failed:", e instanceof Error ? e.message : e);
     return json({ error: "the studio voice didn't answer" }, 503, { "Retry-After": "60" });
@@ -929,7 +952,7 @@ async function speak(env: Env, ip: string, body: Record<string, unknown>): Promi
 export async function onRequestGet({ request, env }: Context) {
   if (request && new URL(request.url).searchParams.has("check")) return json(await check(env));
   const set = new Set(providers(env));
-  return json({ ...Object.fromEntries(ORDER.map((name) => [name, set.has(name)])), speak: speakLanguages(env) });
+  return json({ ...Object.fromEntries(ORDER.map((name) => [name, set.has(name)])), speak: speakLanguages(env), voices: voiceLanguages(env) });
 }
 
 export async function onRequestPost({ request, env }: Context) {

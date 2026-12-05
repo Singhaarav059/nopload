@@ -368,7 +368,7 @@ function writeDirs(d: Dirs): Uint8Array {
   return out;
 }
 
-export type ExifEdits = { artist?: string; copyright?: string; desc?: string; date?: string; gps?: { lat: number; lng: number } | "remove"; orientation?: number; dpi?: number };
+export type ExifEdits = { from?: Uint8Array; artist?: string; copyright?: string; desc?: string; date?: string; gps?: { lat: number; lng: number } | "remove"; orientation?: number; dpi?: number };
 // "2024-05-06 07:08" and the like, as EXIF's "2024:05:06 07:08:00"; null if it isn't a date.
 export function exifDate(v: string): string | null {
   const m = v.trim().match(/^(\d{4})[-:/.](\d{1,2})[-:/.](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
@@ -404,10 +404,47 @@ function applyEdits(d: Dirs, e: ExifEdits) {
   }
 }
 
+// The raw EXIF block (a little TIFF) inside a JPEG, PNG, WebP or TIFF file, or null.
+export function exifBlockOf(b: Uint8Array): Uint8Array | null {
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (b.length < 12) return null;
+  if (dv.getUint16(0) === 0xffd8) {
+    for (let o = 2; o + 4 <= b.length;) {
+      const marker = dv.getUint16(o), len = dv.getUint16(o + 2);
+      if (marker === 0xffda || (marker & 0xff00) !== 0xff00) break;
+      if (marker === 0xffe1 && o + 10 <= b.length && dv.getUint32(o + 4) === 0x45786966) return b.slice(o + 10, Math.min(b.length, o + 2 + len));
+      o += 2 + len;
+    }
+    return null;
+  }
+  if (dv.getUint32(0) === 0x89504e47) {
+    for (let o = 8; o + 12 <= b.length;) { const len = dv.getUint32(o); if (dv.getUint32(o + 4) === 0x65584966) return b.slice(o + 8, o + 8 + len); o += 12 + len; }
+    return null;
+  }
+  if (dv.getUint32(0) === 0x52494646 && dv.getUint32(8) === 0x57454250) {
+    for (let o = 12; o + 8 <= b.length;) { const id = dv.getUint32(o), len = dv.getUint32(o + 4, true); if (id === 0x45584946) { const s = o + 8 + (o + 12 <= b.length && dv.getUint32(o + 8) === 0x45786966 ? 6 : 0); return b.slice(s, o + 8 + len); } o += 8 + len + (len & 1); }
+    return null;
+  }
+  if (dv.getUint32(0) === 0x49492a00 || dv.getUint32(0) === 0x4d4d002a) return b;
+  return null;
+}
+// Tags that describe the old picture's pixels (size, strips, colour profile), not the photo.
+const PIXEL_TAGS = new Set([0x0100, 0x0101, 0x0102, 0x0103, 0x0106, 0x0111, 0x0115, 0x0116, 0x0117, 0x011c, 0x0140, 0x0142, 0x0143, 0x0144, 0x0145, 0x0152, 0x0153, 0x8773, 0xa002, 0xa003]);
+// A photo's details (camera, date, place…) carried from the picture it was made from into `out`,
+// standing upright (the pixels already are) and without the old preview thumbnail. `out` as it was if the source had none.
+export function carryExif(src: Uint8Array, out: Uint8Array): Uint8Array {
+  const block = exifBlockOf(src);
+  if (!block) return out;
+  const r = editImage(out.slice().buffer, { from: block, orientation: 1 });
+  return typeof r === "string" ? out : r;
+}
+
 // The file with the edits written in, or an error message.
 export function editImage(buf: ArrayBuffer, e: ExifEdits): Uint8Array | string {
   const src = new Uint8Array(buf), dv = new DataView(buf);
-  const empty = (): Dirs => ({ le: false, ifd0: [], exif: [], gps: [], ifd1: [], thumb: null });
+  const empty0 = (): Dirs => ({ le: false, ifd0: [], exif: [], gps: [], ifd1: [], thumb: null });
+  // Starting from another picture's details: theirs, less what described its pixels.
+  const empty = (): Dirs => { if (!e.from) return empty0(); try { const d = readDirs(e.from); return { ...d, ifd0: d.ifd0.filter((x) => !PIXEL_TAGS.has(x.tag)), exif: d.exif.filter((x) => !PIXEL_TAGS.has(x.tag)), ifd1: [], thumb: null }; } catch { return empty0(); } };
   const join = (list: Uint8Array[]) => { const r = new Uint8Array(list.reduce((a, x) => a + x.length, 0)); let p = 0; for (const x of list) { r.set(x, p); p += x.length; } return r; };
   if (dv.getUint16(0) === 0xffd8) {
     let o = 2, at = -1, end = -1, after = 2;
@@ -418,7 +455,7 @@ export function editImage(buf: ArrayBuffer, e: ExifEdits): Uint8Array | string {
       if (marker === 0xffe1 && dv.getUint32(o + 4) === 0x45786966 && at < 0) { at = o; end = o + 2 + len; }
       o += 2 + len;
     }
-    const d = at >= 0 ? readDirs(src.subarray(at + 10, end)) : empty();
+    const d = at >= 0 && !e.from ? readDirs(src.subarray(at + 10, end)) : empty();
     applyEdits(d, e);
     let tiff = writeDirs(d);
     // An APP1 segment holds at most 64 KB: without room, the preview thumbnail goes.
@@ -431,7 +468,7 @@ export function editImage(buf: ArrayBuffer, e: ExifEdits): Uint8Array | string {
     const out: Uint8Array[] = [src.subarray(0, 8)];
     let o = 8, old: Uint8Array | null = null, ihdrEnd = 8;
     while (o + 12 <= src.length) { const len = dv.getUint32(o), type = String.fromCharCode(...src.subarray(o + 4, o + 8)); if (type === "eXIf") old = src.subarray(o + 8, o + 8 + len); if (type === "IHDR") ihdrEnd = o + 12 + len; o += 12 + len; }
-    const d = old ? readDirs(old) : empty(); applyEdits(d, e);
+    const d = old && !e.from ? readDirs(old) : empty(); applyEdits(d, e);
     const tiff = writeDirs(d), ch = new Uint8Array(12 + tiff.length), cdv = new DataView(ch.buffer);
     cdv.setUint32(0, tiff.length); ch.set([0x65, 0x58, 0x49, 0x66], 4); ch.set(tiff, 8); cdv.setUint32(8 + tiff.length, crcPng(ch.subarray(4, 8 + tiff.length)));
     // The new eXIf goes right after IHDR, any old one is left out.
@@ -456,7 +493,7 @@ export function editImage(buf: ArrayBuffer, e: ExifEdits): Uint8Array | string {
       vp8x = { type: "VP8X", b: x }; chunks.unshift(vp8x);
     }
     const old = chunks.find((c) => c.type === "EXIF"), oldT = old ? old.b.subarray(8 + (new DataView(old.b.buffer).getUint32(8) === 0x45786966 ? 6 : 0)) : null;
-    const d = oldT ? readDirs(oldT) : empty(); applyEdits(d, e);
+    const d = oldT && !e.from ? readDirs(oldT) : empty(); applyEdits(d, e);
     const tiff = writeDirs(d), ch = new Uint8Array(8 + tiff.length + (tiff.length & 1)); ch.set([0x45, 0x58, 0x49, 0x46]); new DataView(ch.buffer).setUint32(4, tiff.length, true); ch.set(tiff, 8);
     vp8x.b[8] |= 0x08;
     // EXIF comes after the picture data (and XMP before it, if any).

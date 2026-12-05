@@ -197,7 +197,21 @@ export const PDF_EXTRA_TOOLS: KitTool[] = [
     const out = await PDFDocument.create(); (await out.copyPages(src, idx)).forEach((pg) => out.addPage(pg));
     return save(out, `${base(files[0].name)}-${o.k}.pdf`, `${idx.length} pages`);
   } }),
-  p({ slug: "reverse-pdf", name: "Reverse PDF Pages", desc: "Flip the page order: last page first", pdfTool: "organize-pdf", run: async ({ files }) => { const { PDFDocument } = await lib(), src = await load(files[0]), out = await PDFDocument.create(); (await out.copyPages(src, src.getPageIndices().reverse())).forEach((pg) => out.addPage(pg)); return save(out, `${base(files[0].name)}-reversed.pdf`); } }),
+  p({ slug: "reverse-pdf", name: "Reverse PDF Pages", desc: "Flip the page order: last page first, for the whole file or only some pages", pdfTool: "organize-pdf", opts: [{ ...tx("pages", "Only these pages (empty = all)", "", "e.g. 3-8"), help: "Reverses just this run of pages; the rest stay where they are." }], run: async ({ files, o }) => {
+    const { PDFDocument } = await lib(), src = await load(files[0]), out = await PDFDocument.create(), n = src.getPageCount();
+    let order = src.getPageIndices().reverse();
+    const r = String(o.pages ?? "").trim();
+    if (r) {
+      const m = r.match(/^(\d+)\s*[-–]\s*(\d+|end)?$/i);
+      if (!m) return { error: "Type one run of pages, like 3-8." };
+      const a = Math.max(1, +m[1]), b = Math.min(n, m[2] && !/end/i.test(m[2]) ? +m[2] : n);
+      if (a >= b) return { error: `Choose at least two pages between 1 and ${n}.` };
+      order = src.getPageIndices();
+      order.splice(a - 1, b - a + 1, ...order.slice(a - 1, b).reverse());
+    }
+    (await out.copyPages(src, order)).forEach((pg) => out.addPage(pg));
+    return save(out, `${base(files[0].name)}-reversed.pdf`);
+  } }),
   p({ slug: "duplicate-pdf-pages", name: "Duplicate PDF Pages", desc: "Repeat each page, chosen pages, or the whole document", opts: [nm("n", "Copies", 2, 2, 50), sel("mode", "Repeat", [["each", "Each page in place (1,1,2,2…)"], ["whole", "The whole document (1,2,1,2…)"]]), tx("pages", "Only these pages (empty = all)", "")], run: async ({ files, o }) => {
     const { PDFDocument } = await lib(), src = await load(files[0]), total = src.getPageCount(), only = pageSet(String(o.pages), total), n = +o.n;
     const order: number[] = o.mode === "each" ? src.getPageIndices().flatMap((i) => (only.has(i) ? Array(n).fill(i) : [i])) : Array.from({ length: n }, () => src.getPageIndices().filter((i) => only.has(i))).flat();

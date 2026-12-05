@@ -119,8 +119,8 @@ const small = { task: "summarize", text: "The lease ends in May.", points: 1, la
 const claude = { ANTHROPIC_API_KEY: "test", ANTHROPIC_BASE_URL: base, ...quick };
 
 await test("GET says which providers are set up", async () => {
-  const none = { groq: false, cerebras: false, anthropic: false, gemini: false, openrouter: false, cloudflare: false, speak: [] };
-  eq(await (await onRequestGet({ env: { ...claude, AI: workersAi("") } })).json(), { ...none, anthropic: true, cloudflare: true, speak: ["en", "es", "fr", "zh"] }, "Claude and Workers AI (and its studio voice)");
+  const none = { groq: false, cerebras: false, anthropic: false, gemini: false, openrouter: false, cloudflare: false, speak: [], voices: [] };
+  eq(await (await onRequestGet({ env: { ...claude, AI: workersAi("") } })).json(), { ...none, anthropic: true, cloudflare: true, speak: ["en", "es", "fr", "zh"], voices: ["en", "es"] }, "Claude and Workers AI (and its studio voice)");
   eq((await (await onRequestGet({ env: { AI: workersAi(""), AI_SPEAK: "off" } })).json()).speak, [], "the studio voice turned off");
   eq(await (await onRequestGet({ env: {} })).json(), none, "none");
   eq(await (await onRequestGet({ env: { ...groq, GEMINI_API_KEY: "g", OPENROUTER_API_KEY: "o" } })).json(), { ...none, groq: true, gemini: true }, "Gemini on with its keys; OpenRouter, which may train and isn't named, stays off");
@@ -656,6 +656,60 @@ await test("speak: 40,000 characters a day per visitor, and the site's daily cap
   let last = 0;
   for (let i = 0; i < 58; i++) last = (await post(one, solo, { "cf-connecting-ip": "10.8.1.1" })).status;
   eq(last, 429, "one visitor stops after 40,000");
+});
+
+// Workers AI's Aura-2: an MP3 stream, as the binding returns it.
+const aura = () => ({
+  calls: [],
+  async run(model, input) {
+    this.calls.push({ model, input });
+    return new Response(`ID3 ${model} ${input.speaker} ${input.text}`).body;
+  },
+});
+
+await test("speak: a named voice is Aura-2 with that speaker, in its language", async () => {
+  const ai = aura();
+  const res = await post({ task: "speak", text: "Hello there.", language: "en-GB", voice: "draco" }, { AI: ai });
+  eq([res.status, res.headers.get("content-type")], [200, "audio/mpeg"], "status and type");
+  eq(ai.calls[0], { model: "@cf/deepgram/aura-2-en", input: { text: "Hello there.", speaker: "draco", encoding: "mp3" } }, "model and input");
+  const es = aura();
+  await post({ task: "speak", text: "Hola.", language: "es", voice: "javier" }, { AI: es });
+  eq(es.calls[0].model, "@cf/deepgram/aura-2-es", "Spanish model");
+  // No voice, or an empty one: MeloTTS as before.
+  const plain = melo();
+  await post({ task: "speak", text: "Hi", language: "en", voice: "" }, { AI: plain });
+  eq(plain.calls[0].model, "@cf/myshell-ai/melotts", "empty voice is MeloTTS");
+});
+
+await test("speak: a named voice is refused in another language, unknown, or when the voices are off", async () => {
+  eq((await post({ task: "speak", text: "Hola", language: "es", voice: "luna" }, { AI: aura() })).status, 400, "English voice for Spanish");
+  eq((await post({ task: "speak", text: "Bonjour", language: "fr", voice: "luna" }, { AI: aura() })).status, 400, "French");
+  eq((await post({ task: "speak", text: "Hi", language: "en", voice: "nobody" }, { AI: aura() })).status, 400, "unknown");
+  eq((await post({ task: "speak", text: "Hi", language: "en", voice: "luna" }, { AI: aura(), AI_VOICES: "off" })).status, 503, "off");
+});
+
+await test("speak: the named voices have their own daily pool, and say so when it's used up", async () => {
+  const quota = d1();
+  const env = { AI: aura(), AI_QUOTA: quota, AI_VOICES_DAILY_CHARS: "1000" };
+  const one = { task: "speak", text: "z".repeat(600), language: "en", voice: "orion" };
+  eq((await post(one, env, { "cf-connecting-ip": "10.9.0.1" })).status, 200, "first fits");
+  const res = await post({ ...one, text: "w".repeat(600) }, env, { "cf-connecting-ip": "10.9.0.2" });
+  eq([res.status, (await res.json()).limit], [429, "voices"], "second is over the voices' pool");
+  // Nothing was counted for the refused one, and the standard voice still works.
+  eq(quota.db.prepare("SELECT chars FROM ai_speak WHERE ip = '10.9.0.2'").get()?.chars ?? 0, 0, "visitor not charged");
+  eq(quota.db.prepare("SELECT chars FROM ai_speak WHERE ip = '*'").get().chars, 600, "site not charged");
+  eq((await post({ task: "speak", text: "w".repeat(600), language: "en" }, { ...env, AI: melo() }, { "cf-connecting-ip": "10.9.0.2" })).status, 200, "MeloTTS still speaks");
+  // Without AI_QUOTA, the same in memory.
+  const mem = { AI: aura(), AI_VOICES_DAILY_CHARS: "700" };
+  eq((await post({ ...one, text: "q".repeat(600) }, mem, { "cf-connecting-ip": "10.9.1.1" })).status, 200, "memory: first");
+  eq((await post({ ...one, text: "r".repeat(600) }, mem, { "cf-connecting-ip": "10.9.1.2" })).status, 429, "memory: second");
+});
+
+await test("status lists the languages the named voices speak", async () => {
+  const res = await onRequestGet({ request: new Request("https://x.test/api/ai"), env: { AI: melo() } });
+  eq((await res.json()).voices, ["en", "es"], "voices");
+  const off = await onRequestGet({ request: new Request("https://x.test/api/ai"), env: { AI: melo(), AI_VOICES: "off" } });
+  eq((await off.json()).voices, [], "off");
 });
 
 await test("narrate: one section explained aloud, as a presenter, in its language", async () => {

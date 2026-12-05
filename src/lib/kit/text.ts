@@ -44,12 +44,17 @@ const tokens = (s: string) => s
 const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
 const SMALL = new Set("a an and as at but by for in nor of on or per the to vs via with".split(" "));
 const ALWAYS_SMALL = new Set("a an and as at but by for in nor of on or per the to vs via with up off out so yet from into onto over upon".split(" "));
-export type CaseOpts = { acronyms?: boolean; ascii?: boolean; title?: "smart" | "all" | "first" };
+export type CaseOpts = { acronyms?: boolean; ascii?: boolean; title?: "smart" | "all" | "first"; loc?: string };
 // The case of each line of `s`. acronyms: ID, URL and HTTP stay capitals in
 // camel, Pascal and Title case; ascii: accents dropped (café → cafe).
 export const caseOf = (s: string, kind: string, co: CaseOpts = {}) => (co.ascii ? s.normalize("NFKD").replace(/[̀-ͯ]/g, "") : s).split(/\n/).map((line) => {
   const t = tokens(line);
   const keep = (w: string, f: (w: string) => string) => (co.acronyms && w.length > 1 && w === w.toUpperCase() && /\p{L}/u.test(w) ? w : f(w));
+  // Language rules (Turkish dotted İ, Greek capitals without accents); none: the same everywhere.
+  const lo = (x: string) => (co.loc ? x.toLocaleLowerCase(co.loc) : x.toLowerCase()), up = (x: string) => (co.loc ? x.toLocaleUpperCase(co.loc) : x.toUpperCase());
+  // A line typed in capitals throughout has no acronyms to keep: every word would look like one.
+  const letters = line.match(/\p{L}/gu) ?? [], shouty = letters.length > 3 && letters.filter((c) => c !== c.toLowerCase()).length / letters.length > 0.6;
+  const lower = (x: string) => (co.acronyms && !shouty ? x.replace(/[\p{L}\p{N}]+/gu, (w) => keep(w, lo)) : lo(x));
   switch (kind) {
     case "camel": return t.map((w, i) => (i ? keep(w, cap) : w.toLowerCase())).join("");
     case "pascal": return t.map((w) => keep(w, cap)).join("");
@@ -59,8 +64,8 @@ export const caseOf = (s: string, kind: string, co: CaseOpts = {}) => (co.ascii 
     case "dot": return t.map((w) => w.toLowerCase()).join(".");
     case "path": return t.map((w) => w.toLowerCase()).join("/");
     case "train": return t.map((w) => keep(w, cap)).join("-");
-    case "lower": return line.toLowerCase();
-    case "upper": return line.toUpperCase();
+    case "lower": return lower(line);
+    case "upper": return up(line);
     case "title": {
       const ws = [...line.matchAll(/[\p{L}\p{N}][\p{L}\p{N}'’]*/gu)];
       const lastAt = ws.length ? ws[ws.length - 1].index : -1;
@@ -72,7 +77,7 @@ export const caseOf = (s: string, kind: string, co: CaseOpts = {}) => (co.ascii 
         return cap(w);
       });
     }
-    case "sentence": return line.toLowerCase().replace(/(^\s*|[.!?]\s+)(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/\bi\b/g, "I");
+    case "sentence": return lower(line).replace(/(^\s*|[.!?]\s+)(\p{L})/gu, (_, a, b) => a + up(b)).replace(/\bi\b/g, "I");
     case "alternating": return [...line].map((c, i) => (i % 2 ? c.toUpperCase() : c.toLowerCase())).join("");
     case "inverse": return [...line].map((c) => (c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase())).join("");
     default: return line;
@@ -186,9 +191,11 @@ const caseOpts = (kind: string): KitTool["opts"] => [
   ...(kind === "title" ? [sel("title", "Style", [["smart", "Smart: small words (a, of, the) stay lower"], ["all", "Every word capitalised"], ["first", "Only the first word"]])] : []),
   ...(["camel", "pascal", "train", "title"].includes(kind) ? [tog("acronyms", "Keep acronyms in capitals (ID, URL, NASA)", true)] : []),
   ...(CODE_CASES.has(kind) ? [tog("ascii", "Remove accents (café → cafe)", true)] : []),
+  ...(kind === "lower" || kind === "sentence" ? [{ ...tog("acronyms", "Keep acronyms in capitals (ID, URL, NASA)", kind === "sentence"), help: "A line typed all in capitals is lowered anyway." }] : []),
+  ...(["lower", "upper", "sentence"].includes(kind) ? [sel("loc", "Language rules", [["", "Standard"], ["tr", "Turkish, Azerbaijani (i ↔ İ, ı ↔ I)"], ["el", "Greek (capitals drop accents)"], ["lt", "Lithuanian"]])] : []),
 ];
 const caseTool = (slugName: string, name: string, kind: string, example: string) =>
-  t({ slug: slugName, name, desc: `Convert text to ${example}, line by line`, opts: caseOpts(kind), run: ({ text, o }) => caseOf(text, kind, { acronyms: !!o.acronyms, ascii: !!o.ascii, title: (o.title as CaseOpts["title"]) ?? "smart" }), sample: "hello world from AllKit\nuser account ID" });
+  t({ slug: slugName, name, desc: `Convert text to ${example}, line by line`, opts: caseOpts(kind), run: ({ text, o }) => caseOf(text, kind, { acronyms: !!o.acronyms, ascii: !!o.ascii, title: (o.title as CaseOpts["title"]) ?? "smart", loc: o.loc ? String(o.loc) : undefined }), sample: "hello world from AllKit\nuser account ID" });
 
 const fancyTool = (slugName: string, name: string, key: string, desc: string) =>
   t({ slug: slugName, name, desc, sample: "AllKit makes files feel light",
