@@ -425,6 +425,10 @@ const ALL: Tool[] = [
       // Statement: the transactions as one list, dates as dates, and a summary proving opening + in − out = closing.
       { key: "excelMode", type: "select", choices: ["layout", "tables", "statement"], default: "layout" },
       { key: "sheetPer", type: "select", choices: ["page", "document"], default: "page", when: { key: "excelMode", is: ["layout"] } },
+      // Several statements: one workbook, every transaction by date, each closing balance checked against the next opening one.
+      { key: "oneBook", type: "toggle", default: true, when: { key: "excelMode", is: ["statement"] } },
+      // "swiggy, zomato = Food", one rule per line: the first one whose words are in the narration names the category.
+      { key: "payeeRules", type: "text", lines: 3, default: "", placeholder: "swiggy, zomato = Food\nrent = Housing", when: { key: "excelMode", is: ["statement"] } },
       { key: "excelFormat", type: "select", choices: ["xlsx", "csv"], default: "xlsx" },
       // Rows that say they're totals must add up; a statement's balance must follow from its money in and out.
       { key: "totalsCheck", type: "toggle", default: true },

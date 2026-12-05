@@ -7,8 +7,8 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { load, check, eq, openPdf } from "./lib/load.mjs";
 
-const { cellNumber, checkTable, joinTables, readDates, readStatement, statedBalance } = await load("sheets");
-const { pdfToExcel } = await load("convert");
+const { cellNumber, checkTable, joinTables, readDates, readStatement, statedBalance, parseRules, categoryOf } = await load("sheets");
+const { pdfToExcel, readStatementFile, statementsToExcel } = await load("convert");
 const ExcelJS = (await import("exceljs")).default;
 // pdf.js sets its worker up in Node on the first document it opens.
 await openPdf(await (await PDFDocument.create()).save().then((b) => b.slice()));
@@ -183,6 +183,60 @@ await test("statement mode: Summary with formulas, Transactions with real dates,
   const [none] = await pdfToExcel(new File([await plain.save()], "plain.pdf"), { sheetPer: "page", excelMode: "statement", excelFormat: "xlsx", totalsCheck: true });
   eq(none.note, "stmt:none", "none found");
   return `${good.note} | ${bad.note}`;
+});
+
+// Two months of one account as separate PDFs: March closes at 1,500.00, April opens there
+// (or, if `gap`, at 1,400.00: a statement is missing between them).
+async function month(name, rows) {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const cols = [50, 120, 300, 380, 460, 545];
+  const p = doc.addPage([595, 842]);
+  p.drawText("Example Bank - Account statement", { x: 50, y: 790, size: 14, font });
+  const all = [["Date", "Description", "Debit", "Credit", "Balance"], ...rows];
+  all.forEach((r, i) => r.forEach((c, k) => c && p.drawText(c, { x: cols[k] + 4, y: 725 - i * 22, size: 10, font })));
+  for (let i = 0; i <= all.length; i++) p.drawLine({ start: { x: cols[0], y: 740 - i * 22 }, end: { x: cols[5], y: 740 - i * 22 }, thickness: 0.8, color: rgb(0, 0, 0) });
+  for (const x of cols) p.drawLine({ start: { x, y: 740 }, end: { x, y: 740 - all.length * 22 }, thickness: 0.8, color: rgb(0, 0, 0) });
+  return new File([await doc.save()], name, { type: "application/pdf" });
+}
+const march = () => month("march.pdf", [["01/03/2026", "Salary", "", "2,000.00", "3,000.00"], ["05/03/2026", "Swiggy order", "300.00", "", "2,700.00"], ["20/03/2026", "House rent", "1,200.00", "", "1,500.00"]]);
+const april = (open) => month("april.pdf", [["02/04/2026", "Zomato", "100.00", "", `${open - 100}.00`.replace(/(\d)(\d{3})\./, "$1,$2.")], ["10/04/2026", "Interest", "", "20.00", `${open - 80}.00`.replace(/(\d)(\d{3})\./, "$1,$2.")]]);
+
+await test("payee rules: first match wins, lines without a category are ignored", async () => {
+  const rules = parseRules("swiggy, Zomato = Food\nrent: Housing\nnonsense\n= nothing");
+  eq(rules.length, 2, "two rules");
+  eq(categoryOf("UPI/Swiggy order", rules), "Food", "food");
+  eq(categoryOf("House RENT march", rules), "Housing", "housing");
+  eq(categoryOf("Interest", rules), "", "none");
+});
+
+await test("several statements: one sheet by date, balances chained, categories and totals", async () => {
+  const read = [];
+  for (const f of [await april(1500), await march()]) {
+    const r = await readStatementFile(f);
+    ok(r.st, `${f.name} read`);
+    read.push(r);
+  }
+  const [out] = await statementsToExcel(read, { payeeRules: "swiggy, zomato = Food\nrent = Housing" });
+  eq(out.note, "stmts:2:0:0:0", "chained");
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await out.blob.arrayBuffer());
+  eq(wb.worksheets.map((w) => w.name).join(), "Summary,Transactions,Categories", "sheets");
+  const tx = wb.getWorksheet("Transactions");
+  const dates = tx.getSheetValues().slice(2).map((r) => r[1].toISOString().slice(0, 10));
+  eq(dates.join(), "2026-03-01,2026-03-05,2026-03-20,2026-04-02,2026-04-10", "sorted by date across files");
+  eq(tx.getCell("F3").value, "Food", "Swiggy categorised");
+  eq(tx.getCell("F5").value, "Food", "Zomato categorised");
+  eq(tx.getCell("G2").value, "march", "source named");
+  const sum = wb.getWorksheet("Summary");
+  eq(sum.getCell("A2").value, "march", "March first, though April came first");
+  ok(/^Every statement adds up/.test(sum.getCell("B5").value), sum.getCell("B5").value);
+  // A statement missing between them.
+  const [gap] = await statementsToExcel([await readStatementFile(await march()), await readStatementFile(await april(1400))], {});
+  eq(gap.note, "stmts:2:1:0:0", "a gap is found");
+  // The same statement twice: its lines are kept once.
+  const [twice] = await statementsToExcel([await readStatementFile(await march()), { ...(await readStatementFile(await march())), stem: "march-copy" }], {});
+  ok(/:3$/.test(twice.note), twice.note);
 });
 
 console.log(results.failed ? `\n${results.failed} failed` : "\nall passed");

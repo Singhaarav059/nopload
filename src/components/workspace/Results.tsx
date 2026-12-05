@@ -254,6 +254,18 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
           </p>
         );
       })()}
+      {first?.note?.startsWith("stmts:") && (() => {
+        // Several statements in one workbook: whether they add up and chain.
+        const [n, gaps, off, dup] = first.note!.split(":").slice(1).map(Number);
+        return (
+          <>
+            <p className={`mt-2 text-[15px] ${gaps || off ? "font-medium text-danger" : "text-ink-2"}`} data-statements={gaps || off ? "bad" : "ok"}>
+              {t(gaps || off ? "res.stmtsBad" : "res.stmtsOk", { n, off, gaps })}
+            </p>
+            {dup > 0 && <p className="mt-1 text-[15px] text-muted">{t("res.stmtsDup", { n: dup })}</p>}
+          </>
+        );
+      })()}
       {first?.note?.startsWith("ocrRead:") && (() => {
         // Several files: added up.
         const read = outputs.map((o) => o.note?.startsWith("ocrRead:") ? o.note.split(":").slice(1).map(Number) : [0, 0, 0]);

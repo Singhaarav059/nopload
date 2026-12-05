@@ -274,3 +274,81 @@ export function readStatement(rows: string[][], context: string[] = []): Stateme
     },
   };
 }
+
+// ── Many statements in one go
+// Payee rules, typed one per line: "swiggy, zomato = Food" or "rent: Housing".
+export type Rule = { words: string[]; category: string };
+export function parseRules(text: string): Rule[] {
+  const rules: Rule[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^(.+?)\s*(?:=>|->|=|:|>)\s*(.+)$/.exec(line.trim());
+    if (!m) continue;
+    const words = m[1].split(/[,;|]/).map((w) => w.trim().toLowerCase()).filter(Boolean);
+    if (words.length && m[2].trim()) rules.push({ words, category: m[2].trim() });
+  }
+  return rules;
+}
+// The first rule with a word found in the narration wins; none matching is left blank.
+export function categoryOf(text: string, rules: Rule[]): string {
+  const low = text.toLowerCase();
+  return rules.find((r) => r.words.some((w) => low.includes(w)))?.category ?? "";
+}
+
+export type Tx = { date: Date | null; text: string; moneyIn: number; moneyOut: number; balance: number | null; source: string };
+// A statement's transactions in the one shape every statement shares, oldest first.
+export function transactionsOf(st: Statement, source: string): Tx[] {
+  const { cols } = st;
+  const skip = new Set([cols.debit, cols.credit, cols.amount, cols.balance, ...cols.dates].filter((k) => k >= 0));
+  const list = st.tx.map((i): Tx => {
+    const r = st.rows[i];
+    const c = (k: number) => (k >= 0 ? cellNumber(r[k] ?? "") : null);
+    const amt = c(cols.amount);
+    return {
+      date: st.dates[i][0] ?? null,
+      text: r.filter((_, k) => !skip.has(k)).map((x) => x.trim()).filter(Boolean).join(" "),
+      moneyIn: amt !== null ? Math.max(amt, 0) : Math.max(c(cols.credit) ?? 0, 0),
+      moneyOut: amt !== null ? Math.max(-amt, 0) : Math.abs(c(cols.debit) ?? 0),
+      balance: c(cols.balance),
+      source,
+    };
+  });
+  return st.newestFirst ? list.reverse() : list;
+}
+
+export type Link = { from: string; to: string; closing: number; opening: number; ok: boolean; overlap: boolean };
+export type Stated = { source: string; summary: Statement["summary"] };
+// The statements in date order, and for each neighbouring pair whether the first one's
+// closing balance is the second one's opening balance (a gap means a statement is missing).
+export function chainStatements<T extends Stated>(items: T[]): { order: T[]; links: Link[] } {
+  const at = (s: T) => s.summary.from?.getTime() ?? Infinity;
+  const order = [...items].sort((a, b) => at(a) - at(b) || (a.summary.to?.getTime() ?? Infinity) - (b.summary.to?.getTime() ?? Infinity));
+  const links = order.slice(1).map((next, k): Link => {
+    const prev = order[k];
+    return {
+      from: prev.source, to: next.source, closing: prev.summary.closing, opening: next.summary.opening,
+      ok: near(prev.summary.closing, next.summary.opening),
+      overlap: !!(prev.summary.to && next.summary.from && next.summary.from <= prev.summary.to),
+    };
+  });
+  return { order, links };
+}
+
+// All transactions by date (the order within a day is kept). A line two statements both
+// carry, because their periods overlap, is kept once.
+export function mergeTransactions(perStatement: Tx[][]): { rows: Tx[]; duplicates: number } {
+  const seen = new Map<string, string>();
+  let duplicates = 0;
+  const all: { tx: Tx; n: number }[] = [];
+  perStatement.flat().forEach((tx, n) => {
+    const key = [tx.date?.getTime() ?? "", tx.text, tx.moneyIn, tx.moneyOut, tx.balance ?? ""].join("|");
+    const owner = seen.get(key);
+    if (owner !== undefined && owner !== tx.source) {
+      duplicates++;
+      return;
+    }
+    seen.set(key, tx.source);
+    all.push({ tx, n });
+  });
+  all.sort((a, b) => (a.tx.date?.getTime() ?? Infinity) - (b.tx.date?.getTime() ?? Infinity) || a.n - b.n);
+  return { rows: all.map((x) => x.tx), duplicates };
+}
