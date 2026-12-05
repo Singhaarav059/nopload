@@ -236,7 +236,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
         position: s(o.position), numberFormat: s(o.numberFormat), startAt: n(o.startAt), pageRange: s(o.pageRange),
         skipFirst: n(o.skipFirstPages), skipLast: n(o.skipLastPages), fontSize: n(o.fontSize), color: s(o.color), facing: b(o.facing),
         template: s(o.template), numberStyle: s(o.numberStyle), margin: s(o.margin), font: s(o.font), fontFile: o.fontFile as File | undefined,
-        batesPrefix: s(o.batesPrefix), batesDigits: n(o.batesDigits),
+        batesPrefix: s(o.batesPrefix), batesDigits: n(o.batesDigits), freeMargin: b(o.freeMargin),
         labels,
       };
       const shown = (key: string) => {
@@ -277,6 +277,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
         fontSize: n(o.fontSize), color: s(o.color), imageScale: n(o.imageScale), position: s(o.position),
         mosaic: b(o.mosaic), opacity: n(o.opacity), rotation: n(o.rotation), layer: s(o.layer), pageRange: s(o.pageRange),
         font: s(o.font), fontFile: o.fontFile as File | undefined, markBox: b(o.markBox), tileSpacing: n(o.tileSpacing), inset: o.markInset === undefined ? undefined : n(o.markInset),
+        recipients: s(o.recipients),
       }), signal);
     }
     case "metadata": {
