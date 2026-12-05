@@ -5,11 +5,12 @@
 import { degrees } from "pdf-lib";
 import { openForEdit, shownRotation } from "./open";
 import type { PageViewport, PDFDocumentProxy } from "pdfjs-dist";
-import { abortable, baseName, bytesOf, closePdf, fitScale, openPdf, pdfBlob, pdfjs, renderPage, type Output, type Progress, type Skipped } from "./common";
+import { abortable, baseName, bytesOf, closePdf, fitScale, openPdf, pdfBlob, pdfjs, renderPage, type Output, type Progress, type Proof, type Skipped } from "./common";
 import { toPdfError } from "./errors";
 import { VENDOR } from "../vendor";
 import { TESSDATA_CACHE } from "../ocr-packs";
 import { addInvisibleText, type Word } from "./textlayer";
+import { PROOF_BELOW } from "./ocr-proof";
 import { PADDLE_LANGS, paddlePage } from "./paddle";
 import { OCR_LANGS } from "../tools";
 import { ocrLangs } from "../ocr-langs";
@@ -112,6 +113,8 @@ export async function readPage(recognise: Recognise, image: Gray) {
 
   // `line`: which of the lines Tesseract read the word is on, in reading order.
   const words: { text: string; corners: [number, number][]; line: number }[] = [];
+  // Every word read, with its confidence and whether it made the text layer (proofreading).
+  const every: { text: string; corners: [number, number][]; conf: number; on: boolean }[] = [];
   let lineNo = 0;
   for (const block of page.blocks ?? [])
     for (const para of block.paragraphs)
@@ -121,12 +124,15 @@ export async function readPage(recognise: Recognise, image: Gray) {
         const base = (x: number, fallback: number) =>
           b && b.has_baseline !== false && b.x1 !== b.x0 ? b.y0 + ((b.y1 - b.y0) * (x - b.x0)) / (b.x1 - b.x0) : fallback;
         for (const w of line.words) {
-          if (!w.text.trim() || w.confidence < floor) continue;
+          if (!w.text.trim()) continue;
           const { x0, y0, x1, y1 } = w.bbox;
-          words.push({ text: w.text, corners: [unmap(x0, base(x0, y1)), unmap(x1, base(x1, y1)), unmap(x0, y0)], line: lineNo });
+          const corners: [number, number][] = [unmap(x0, base(x0, y1)), unmap(x1, base(x1, y1)), unmap(x0, y0)];
+          every.push({ text: w.text, corners, conf: w.confidence, on: w.confidence >= floor });
+          if (w.confidence < floor) continue;
+          words.push({ text: w.text, corners, line: lineNo });
         }
       }
-  return { words, turns, skew, confidence: best!.score, doubtful: doubtful && words.length > 0 };
+  return { words, every, turns, skew, confidence: best!.score, doubtful: doubtful && words.length > 0 };
 }
 
 export function toWord(text: string, corners: [number, number][], viewport: PageViewport): Word {
@@ -136,13 +142,16 @@ export function toWord(text: string, corners: [number, number][], viewport: Page
 
 // `force`: read every page, also ones that have text already (a scan with a
 // typed header, or a broken text layer); words already there aren't added twice.
-type OcrOptions = { ocrLang: string; dpi: string; ocrEngine?: string; force?: boolean };
+type OcrOptions = { ocrLang: string; dpi: string; ocrEngine?: string; force?: boolean; proof?: boolean };
 
 export async function ocr(file: File, o: OcrOptions, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
   const r = await textLayer(await bytesOf(file), file.name, o, false, progress, signal);
   // Read well: how much, so the result can say what it found ("ocrRead:pages:of:words").
   const note = r.note ?? ("read" in r && r.read ? `ocrRead:${r.read.pages}:${r.pages}:${r.read.words}` : undefined);
-  return [{ name: `${baseName(file.name)}-ocr.pdf`, blob: pdfBlob(r.bytes), note, skipped: r.skipped }];
+  // Proofreading: the words and how sure each was; the file itself is kept to write the corrected text onto.
+  const flagged = "proof" in r && r.proof ? r.proof.reduce((n, p) => n + p.words.filter((w) => w.conf < PROOF_BELOW).length, 0) : 0;
+  const proof: Proof | undefined = "proof" in r && r.proof && flagged ? { original: file, pages: r.proof, flagged } : undefined;
+  return [{ name: `${baseName(file.name)}-ocr.pdf`, blob: pdfBlob(r.bytes), note, skipped: r.skipped, proof }];
 }
 
 // For PDF to Word, Excel, PowerPoint and Markdown: scanned pages get the OCR
@@ -303,6 +312,7 @@ async function readScans(src: PDFDocumentProxy, bytes: Uint8Array, name: string,
   let recognised = 0;
   let doubtfulPages = 0;
   let wordsRead = 0;
+  const proofPages: Proof["pages"] = [];
   const skipped: Skipped[] = [];
   let done = src.numPages - todo.length;
   progress?.(done, src.numPages);
@@ -350,6 +360,10 @@ async function readScans(src: PDFDocumentProxy, bytes: Uint8Array, name: string,
         addInvisibleText(doc, pages[i - 1], words.map((w) => toWord(w.text, w.corners, viewport)).filter((w) => !alreadyThere(w, text)));
         // Scanned sideways or upside down: turn the page so it displays (and reads) upright.
         if (turns && confidence >= 60) pages[i - 1].setRotation(degrees((shownRotation(pages[i - 1]) + turns * 90) % 360));
+        if (o.proof) {
+          const all = read.every.map((w) => ({ ...toWord(w.text, w.corners, viewport), conf: w.conf, on: w.on })).filter((w) => !alreadyThere(w, text));
+          proofPages.push({ page: i, turns: turns && confidence >= 60 ? turns : 0, words: all.map(({ text, x, y, width, height, angle, conf, on }) => ({ text, x, y, width, height, angle, conf, on })) });
+        }
         progress?.(++done, src.numPages);
       }
     }));
@@ -358,5 +372,5 @@ async function readScans(src: PDFDocumentProxy, bytes: Uint8Array, name: string,
   }
   signal?.throwIfAborted();
   const note = recognised === 0 ? "ocrNone" : doubtfulPages ? "ocrDoubtful" : undefined;
-  return { bytes: await doc.save({ useObjectStreams: true, addDefaultPage: false }), pages: todo.length, note, skipped: skipped.length ? skipped : undefined, read: { pages: recognised, words: wordsRead } };
+  return { bytes: await doc.save({ useObjectStreams: true, addDefaultPage: false }), pages: todo.length, note, skipped: skipped.length ? skipped : undefined, read: { pages: recognised, words: wordsRead }, proof: o.proof ? proofPages.sort((a, b) => a.page - b.page) : undefined };
 }

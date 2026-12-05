@@ -330,6 +330,8 @@ const ALL: Tool[] = [
       { key: "dpi", type: "select", choices: ["150", "200", "300"], default: "200", custom: DPI },
       // Pages with text are read too; words already there aren't added twice (src/lib/pdf/ocr.ts).
       { key: "ocrForce", type: "toggle", default: false },
+      // After reading: the words it was unsure of are underlined on the page to fix before saving (src/components/workspace/OcrProof.tsx).
+      { key: "ocrProof", type: "toggle", default: true },
     ],
   },
   {
@@ -393,14 +395,18 @@ const ALL: Tool[] = [
     id: "pdfToJpg", slug: "pdf-to-jpg", category: "convertFrom", icon: "Images", mode: "files",
     runtime: "browser", accept: PDF, multiple: true,
     options: [
-      { key: "jpgMode", type: "select", choices: ["pages", "images"], default: "pages" },
-      { key: "format", type: "select", choices: ["jpg", "png", "webp", "avif", "tiff", "bmp", "gif"], default: "jpg", when: { key: "jpgMode", is: ["pages"] } },
+      { key: "jpgMode", type: "select", choices: ["pages", "images", "figures"], default: "pages" },
+      { key: "format", type: "select", choices: ["jpg", "png", "webp", "avif", "tiff", "bmp", "gif"], default: "jpg", when: { key: "jpgMode", is: ["pages", "figures"] } },
+      // Figures: each chart, diagram and photo cropped out at this sharpness, named from its caption (convert.ts extractFigures).
+      { key: "figDpi", type: "select", choices: ["150", "300", "600"], default: "300", when: { key: "jpgMode", is: ["figures"] } },
+      { key: "figVector", type: "toggle", default: true, when: { key: "jpgMode", is: ["figures"] } },
+      { key: "figMin", type: "number", min: 10, max: 400, step: 5, default: 50, when: { key: "jpgMode", is: ["figures"] } },
       { key: "dpi", type: "select", choices: ["72", "150", "300", "custom", "width"], default: "150", when: { key: "jpgMode", is: ["pages"] } },
       // Past what the device can draw, the page is drawn at the most that fits and says so (src/lib/pdf/convert.ts).
       { key: "customDpi", type: "number", min: 10, max: 2400, step: 1, default: 200, when: { key: "dpi", is: ["custom"] } },
       { key: "pxWidth", type: "number", min: 16, max: 20000, step: 1, default: 1600, when: { key: "dpi", is: ["width"] } },
       { key: "imageQuality", type: "range", min: 10, max: 100, default: 92, unit: "%", when: { key: "format", is: ["jpg", "webp", "avif"] } },
-      { key: "pageRange", type: "text", default: "", placeholder: "all", when: { key: "jpgMode", is: ["pages"] } },
+      { key: "pageRange", type: "text", default: "", placeholder: "all", when: { key: "jpgMode", is: ["pages", "figures"] } },
       { key: "transparent", type: "toggle", default: false, when: { key: "format", is: ["png", "webp", "avif", "tiff", "gif"] } },
       { key: "grayPages", type: "toggle", default: false, when: { key: "jpgMode", is: ["pages"] } },
       // Pixels a side (by area); 0 keeps every picture (src/lib/pdf/convert.ts extractImages).
@@ -425,6 +431,10 @@ const ALL: Tool[] = [
       // Statement: the transactions as one list, dates as dates, and a summary proving opening + in − out = closing.
       { key: "excelMode", type: "select", choices: ["layout", "tables", "statement"], default: "layout" },
       { key: "sheetPer", type: "select", choices: ["page", "document"], default: "page", when: { key: "excelMode", is: ["layout"] } },
+      // Several statements: one workbook, every transaction by date, each closing balance checked against the next opening one.
+      { key: "oneBook", type: "toggle", default: true, when: { key: "excelMode", is: ["statement"] } },
+      // "swiggy, zomato = Food", one rule per line: the first one whose words are in the narration names the category.
+      { key: "payeeRules", type: "text", lines: 3, default: "", placeholder: "swiggy, zomato = Food\nrent = Housing", when: { key: "excelMode", is: ["statement"] } },
       { key: "excelFormat", type: "select", choices: ["xlsx", "csv"], default: "xlsx" },
       // Rows that say they're totals must add up; a statement's balance must follow from its money in and out.
       { key: "totalsCheck", type: "toggle", default: true },

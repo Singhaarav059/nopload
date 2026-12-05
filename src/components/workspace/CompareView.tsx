@@ -28,11 +28,12 @@ const sideOf = (e: unknown, a: File, b: File) => ((e as { side?: string }).side 
 // ever reads as "no changes" after a failure.
 export function CompareView({ a, b, onError }: { a: File; b: File; onError: (e: unknown, file: File) => void }) {
   const { t, href } = useI18n();
-  const [view, setView] = useState<"text" | "visual" | "side">("text");
+  // The changed figures first: what moved in money, dates and counts is what most comparisons are for.
+  const [view, setView] = useState<"figures" | "text" | "visual" | "side">("figures");
   const [rows, setRows] = useState<PageDiff[] | null>(null);
   const [row, setRow] = useState(0);
   const [overlay, setOverlay] = useState<{ key: string; url: string } | null>(null);
-  const [exporting, setExporting] = useState<"report" | "pdf" | "pages" | null>(null);
+  const [exporting, setExporting] = useState<"report" | "pdf" | "pages" | "csv" | null>(null);
   // "Only the changed pages": each original page beside its revised one.
   const [pagesSide, setPagesSide] = useState(false);
   const [exportFailed, setExportFailed] = useState(false);
@@ -81,16 +82,19 @@ export function CompareView({ a, b, onError }: { a: File; b: File; onError: (e: 
   const changed = rows?.filter((d) => d.status !== "same") ?? [];
   // Scans and drawings have no text, so every page would read as unchanged.
   const noText = !!rows && rows.every((d) => d.changes.every((c) => !c.value.trim()));
+  // Every changed figure, with the row it's on.
+  const figures = rows?.flatMap((d, at) => d.figures.map((f) => ({ f, at }))) ?? [];
   // The differences as a file: the revised PDF with highlights, a PDF of only
   // the changed pages, or an HTML report.
-  const exportAs = async (kind: "report" | "pdf" | "pages") => {
+  const exportAs = async (kind: "report" | "pdf" | "pages" | "csv") => {
     if (!rows || exporting) return;
     setExporting(kind);
     setExportFailed(false);
     try {
-      const { annotatedCopy, changedPages, changeReport } = await import("@/lib/pdf/compare-export");
+      const { annotatedCopy, changedPages, changeReport, figuresCsv } = await import("@/lib/pdf/compare-export");
       const out = kind === "pdf" ? await annotatedCopy(b, rows, t)
         : kind === "pages" ? await changedPages(a, b, rows, t, pagesSide)
+        : kind === "csv" ? figuresCsv(b, rows, t)
         : changeReport(a, b, rows, t);
       save(out.blob, out.name);
     } catch {
@@ -109,7 +113,7 @@ export function CompareView({ a, b, onError }: { a: File; b: File; onError: (e: 
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="flex gap-0.5 rounded-[10px] bg-surface-2 p-0.5" role="tablist">
-          {(["text", "visual", "side"] as const).map((k) => (
+          {(["figures", "text", "visual", "side"] as const).map((k) => (
             <button key={k} role="tab" aria-selected={view === k} onClick={() => setView(k)}
               className={`rounded-lg px-3.5 py-1.5 text-[14px] font-medium transition-colors ${view === k ? "bg-surface text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]" : "text-muted hover:text-ink"}`}>
               {t(`cmp.${k}`)}
@@ -176,7 +180,51 @@ export function CompareView({ a, b, onError }: { a: File; b: File; onError: (e: 
         )
       )}
 
-      {view !== "text" && (
+      {view === "figures" && (
+        !rows ? <div className="h-40 animate-pulse rounded-xl bg-surface-2" /> :
+        noText ? (
+          <div className="card p-8 text-center text-muted">
+            <p>{t("cmp.noText")}</p>
+            <Link href={href("/ocr-pdf")} className="mt-3 inline-flex items-center gap-1 font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
+              {t("tool.ocr.name")} <ArrowRight size={15} className="rtl:rotate-180" />
+            </Link>
+          </div>
+        ) :
+        figures.length === 0 ? <p className="card p-8 text-center text-muted" data-figures="0">{t("cmp.figNone")}</p> : (
+          <div className="card overflow-hidden" data-figures={figures.length}>
+            <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
+              <span className="tabular text-[14px] font-medium">{t("cmp.figCount", { n: figures.length })}</span>
+              <button className="btn btn-quiet btn-sm ms-auto" disabled={!!exporting} onClick={() => void exportAs("csv")}>
+                {exporting === "csv" ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+                {t("cmp.figCsv")}
+              </button>
+            </div>
+            {/* Each change opens its page side by side. */}
+            <ul className="max-h-[60vh] divide-y divide-line overflow-y-auto">
+              {figures.map(({ f, at }, i) => (
+                <li key={i}>
+                  <button className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 text-start hover:bg-surface-2"
+                    onClick={() => { setRow(at); setView("side"); }}>
+                    <span className="tabular flex min-w-0 flex-wrap items-baseline gap-x-2 text-[15px]">
+                      {f.before !== null
+                        ? <del className="rounded bg-[#fee2e2] px-1 text-[#991b1b]">{f.before}</del>
+                        : <span className="text-[13px] text-muted">{t("cmp.added")}</span>}
+                      <ArrowRight size={14} className="shrink-0 self-center text-muted rtl:rotate-180" aria-hidden />
+                      {f.after !== null
+                        ? <ins className="rounded bg-[#dbeafe] px-1 text-[#1e40af] no-underline">{f.after}</ins>
+                        : <span className="text-[13px] text-muted">{t("cmp.removed")}</span>}
+                    </span>
+                    {f.context && <span className="min-w-0 flex-1 truncate text-[13px] text-muted">{f.context}</span>}
+                    <span className="tabular ms-auto shrink-0 text-[13px] text-muted">{t("ws.page", { n: (f.b ?? f.a ?? 0) + 1 })}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      )}
+
+      {(view === "visual" || view === "side") && (
         <div ref={holder}>
           <div className="mb-3 flex items-center justify-center gap-2">
             <button className="icon-btn" disabled={row === 0} onClick={() => setRow((p) => p - 1)} aria-label={t("ed.prevPage")}><ChevronLeft size={18} /></button>

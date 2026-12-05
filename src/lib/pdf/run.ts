@@ -140,7 +140,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "ocr": {
       const { ocr } = await import("./optimize");
-      return each(files, progress, (f, p) => ocr(f, { ocrLang: s(o.ocrLang), dpi: s(o.dpi), ocrEngine: s(o.ocrEngine), force: b(o.ocrForce) }, p, signal), signal);
+      return each(files, progress, (f, p) => ocr(f, { ocrLang: s(o.ocrLang), dpi: s(o.dpi), ocrEngine: s(o.ocrEngine), force: b(o.ocrForce), proof: o.ocrProof !== false }, p, signal), signal);
     }
     case "cleanScans": {
       const { cleanScans } = await import("./cleanscan");
@@ -166,9 +166,10 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
       }, progress).then((r) => r.length > 1 ? r : r.map((x) => ({ ...x, name: `scan-${new Date().toISOString().slice(0, 10)}.pdf` })));
     }
     case "pdfToJpg": {
-      const { pdfToImages, extractImages } = await import("./convert");
+      const { pdfToImages, extractImages, extractFigures } = await import("./convert");
       return each(files, progress, async (f, p) => {
         await needPages(f, f.name);
+        if (s(o.jpgMode) === "figures") return extractFigures(f, { figDpi: s(o.figDpi) || "300", figMin: n(o.figMin) || 50, figVector: o.figVector !== false, format: s(o.format) || "png", pageRange: s(o.pageRange), quality: n(o.imageQuality) || undefined }, p, signal);
         return s(o.jpgMode) === "images" ? extractImages(f, signal, o.imageMin === undefined ? 64 : n(o.imageMin))
           : pdfToImages(f, { dpi: s(o.dpi), customDpi: s(o.customDpi), format: s(o.format), pageRange: s(o.pageRange), transparent: b(o.transparent), quality: n(o.imageQuality) || undefined, pxWidth: n(o.pxWidth), gray: b(o.grayPages) }, p, signal);
       }, signal);
@@ -188,10 +189,29 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
       }, signal);
     }
     case "pdfToExcel": {
-      const { pdfToExcel } = await import("./convert");
+      const { pdfToExcel, readStatementFile, statementsToExcel } = await import("./convert");
+      const opts = { sheetPer: s(o.sheetPer), excelMode: s(o.excelMode), excelFormat: s(o.excelFormat), totalsCheck: o.totalsCheck !== false, payeeRules: s(o.payeeRules) };
+      // Several statements, one workbook: every transaction by date, the balances chained.
+      if (opts.excelMode === "statement" && files.length > 1 && o.oneBook !== false) {
+        const read = new Map<File, Awaited<ReturnType<typeof readStatementFile>>>();
+        const done = await each(files, progress, async (f, p) => {
+          await needPages(f, f.name);
+          await withOcr(f, o, p, async (g, q) => {
+            const got = await readStatementFile(g, q);
+            if (got.st) read.set(f, { ...got, stem: f.name.replace(/\.[^.]+$/, "") });
+            return [];
+          }, signal);
+          return [{ name: f.name, blob: new Blob() }];
+        }, signal);
+        const found = files.flatMap((f) => (read.get(f)?.st ? [read.get(f)!] : []));
+        if (!found.length) throw new PdfError("no_match", files[0].name);
+        const [book] = await statementsToExcel(found as { stem: string; st: NonNullable<(typeof found)[number]["st"]> }[], opts);
+        const skipped = [...(done[0]?.skipped ?? []), ...files.filter((f) => !read.get(f)?.st && !done[0]?.skipped?.some((k) => k.file === f.name)).map((f) => ({ file: f.name, code: "no_match" }))];
+        return [skipped.length ? { ...book, skipped } : book];
+      }
       return each(files, progress, async (f, p) => {
         await needPages(f, f.name);
-        return withOcr(f, o, p, (g, q) => pdfToExcel(g, { sheetPer: s(o.sheetPer), excelMode: s(o.excelMode), excelFormat: s(o.excelFormat), totalsCheck: o.totalsCheck !== false }, q), signal);
+        return withOcr(f, o, p, (g, q) => pdfToExcel(g, opts, q), signal);
       }, signal);
     }
     case "pdfToPdfa": {

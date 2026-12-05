@@ -11,7 +11,7 @@ export type Edge = { x0: number; y0: number; x1: number; y1: number };
 // `images` are the boxes images are painted in, and `glyphs` counts the
 // characters drawn, `hidden` those drawn invisibly (an OCR text layer); the
 // operator list is walked once for all of them.
-export type Edges = { h: Edge[]; v: Edge[]; images?: Rect[]; glyphs?: { all: number; hidden: number } };
+export type Edges = { h: Edge[]; v: Edge[]; images?: Rect[]; drawn?: Rect[]; glyphs?: { all: number; hidden: number } };
 export type TableCell = {
   row: number; col: number; rowSpan: number; colSpan: number;
   x: number; y: number; w: number; h: number;
@@ -55,6 +55,8 @@ export async function pageEdges(page: PDFPageProxy, rotation?: number): Promise<
   const h: Edge[] = [];
   const v: Edge[] = [];
   const images: Rect[] = [];
+  // The box of each path drawn (a bar, an axis, a shape): charts and diagrams are made of them.
+  const drawn: Rect[] = [];
   const area = viewport.width * viewport.height;
   let ctm: M = [1, 0, 0, 1, 0, 0];
   const stack: M[] = [];
@@ -111,6 +113,12 @@ export async function pageEdges(page: PDFPageProxy, rotation?: number): Promise<
       // A rectangle filling most of the page is a background, not a rule.
       const box = a[2] as ArrayLike<number> | undefined;
       if (box && Math.abs((box[2] - box[0]) * (box[3] - box[1]) * ctm[0] * ctm[3]) > area * 0.8) continue;
+      if (box) {
+        const pts = [[box[0], box[1]], [box[2], box[1]], [box[0], box[3]], [box[2], box[3]]]
+          .map(([x, y]) => viewport.convertToViewportPoint(x * ctm[0] + y * ctm[2] + ctm[4], x * ctm[1] + y * ctm[3] + ctm[5]));
+        const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+        drawn.push({ x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) });
+      }
       let sx = 0, sy = 0, cx = 0, cy = 0;
       for (let k = 0; k < data.length; ) {
         const op = data[k];
@@ -123,7 +131,7 @@ export async function pageEdges(page: PDFPageProxy, rotation?: number): Promise<
       }
     }
   }
-  return { h, v, images, glyphs };
+  return { h, v, images, drawn, glyphs };
 }
 
 // ── Snapping and joining

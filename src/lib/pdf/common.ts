@@ -7,7 +7,14 @@ import { PdfError } from "./errors";
 // `skipped`: files, or pages of a file, that failed and were left out while the rest came through.
 export type Skipped = { file: string; page?: number; code: string };
 // `report`: what a tool checked about its result (redaction, PDF/A), shown with it.
-export type Output = { name: string; blob: Blob; note?: string; print?: boolean; unrestricted?: boolean; skipped?: Skipped[]; report?: Report; table?: TablePreview };
+export type Output = { name: string; blob: Blob; note?: string; print?: boolean; unrestricted?: boolean; skipped?: Skipped[]; report?: Report; table?: TablePreview; proof?: Proof };
+// OCR's words, for proofreading before saving: each with how sure the reading was (0-100) and
+// whether it's in the text layer (`on`; words read too doubtfully are left out until someone confirms them).
+// x, y, width, height, angle place the word in PDF user space (the baseline start and the line it runs along).
+export type ProofWord = { text: string; conf: number; on: boolean; x: number; y: number; width: number; height: number; angle: number };
+// `original`: the file as it was read, to write the corrected text layer onto; `turns`: the
+// clockwise quarter turns the page was given to display upright.
+export type Proof = { original: Blob; pages: { page: number; turns: number; words: ProofWord[] }[]; flagged: number };
 // A spreadsheet result's first rows, shown before it's downloaded; `marks`: cells
 // the totals check passed or failed (0-based, in `rows`).
 export type TablePreview = { sheet: string; rows: string[][]; total: number; marks: { r: number; c: number; ok: boolean }[] };

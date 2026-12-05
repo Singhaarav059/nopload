@@ -12,7 +12,7 @@ import { decodeByPdfjs } from "./pdfjsimage";
 import { cmykToRgb, resample, type Pixels } from "./pixels";
 import { pageText, blocks, bodySizeOf, spans, dropChars, lineChars, type Line, type Run, type Span } from "./text";
 import { allLines, flow, grid, type Layout, type Table } from "./tables";
-import { documentLayout, figuresOf, type Figure, type PageLayout } from "./layout";
+import { documentLayout, figureBoxes, figuresOf, type Figure, type PageLayout } from "./layout";
 import { addInvisibleText } from "./textlayer";
 import { srgbProfile } from "./icc";
 import { loadPdf } from "./organize";
@@ -265,6 +265,66 @@ export async function pdfToImages(file: File, o: ImageOptions, progress?: Progre
   }
 }
 
+// Figures mode: each chart, diagram and photo on the chosen pages, cropped out of the
+// page drawn at `figDpi` and named from its caption ("report-p3-figure-2-revenue-by-quarter.png").
+// A page that can't be drawn that sharp is drawn at the most that fits, and says so.
+type FigureOptions = { figDpi: string; figMin: number; figVector: boolean; format: string; pageRange?: string; quality?: number };
+export async function extractFigures(file: File, o: FigureOptions, progress?: Progress, signal?: AbortSignal): Promise<Output[]> {
+  const doc = await openPdf(await file.arrayBuffer());
+  try {
+    const pages = [...pageSet(o.pageRange, doc.numPages)].sort((a, b) => a - b);
+    if (!pages.length) throw new PdfError("bad_ranges", file.name);
+    const layouts = await documentLayout(doc, (i) => progress?.(i / 2, doc.numPages));
+    const dpi = Math.min(MAX_IMAGE_DPI, Math.max(72, Number(o.figDpi) || 300));
+    const quality = o.quality && o.quality > 0 ? Math.min(100, o.quality) / 100 : 0.92;
+    const kit = KIT_FORMATS.has(o.format);
+    const type = kit ? `image/${o.format}` : IMAGE_TYPES[o.format as keyof typeof IMAGE_TYPES] ?? IMAGE_TYPES.png;
+    const enc = kit ? await import("@/lib/kit/lib/img") : null;
+    const out: Output[] = [];
+    const used = new Set<string>();
+    for (const [k, i] of pages.entries()) {
+      signal?.throwIfAborted();
+      const layout = layouts[i];
+      const found = figureBoxes(layout, { vector: o.figVector, min: Math.max(8, o.figMin) });
+      if (!found.length) continue;
+      const page = await doc.getPage(i + 1);
+      const want = dpi / 72;
+      const scale = fitScale(page, want, layout.rotation);
+      const canvas = await renderPage(page, scale, "#ffffff", { signal, rotation: layout.rotation });
+      page.cleanup();
+      try {
+        for (const [n, f] of found.entries()) {
+          const x = Math.floor(f.x0 * scale), y = Math.floor(f.y0 * scale);
+          const w = Math.max(1, Math.min(canvas.width - x, Math.ceil((f.x1 - f.x0) * scale))), h = Math.max(1, Math.min(canvas.height - y, Math.ceil((f.y1 - f.y0) * scale)));
+          const crop = document.createElement("canvas");
+          crop.width = w;
+          crop.height = h;
+          crop.getContext("2d")!.drawImage(canvas, x, y, w, h, 0, 0, w, h);
+          let blob: Blob;
+          if (enc) {
+            const off = new OffscreenCanvas(w, h);
+            off.getContext("2d")!.drawImage(crop, 0, 0);
+            blob = await enc.encode(off, o.format as "avif", quality);
+          } else blob = await canvasToBlob(crop, type, quality);
+          crop.width = crop.height = 0;
+          const words = f.caption.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 60).replace(/-$/, "");
+          let stem = `${baseName(file.name)}-p${i + 1}-${words || `figure-${n + 1}`}`;
+          for (let c = 2; used.has(stem); c++) stem = `${stem.replace(/-\d+$/, "")}-${c}`;
+          used.add(stem);
+          out.push({ name: `${stem}.${EXT[blob.type] ?? EXT[type]}`, blob, note: scale < want ? `lowerDpi:${Math.floor(scale * 72)}` : undefined });
+        }
+      } finally {
+        canvas.width = canvas.height = 0;
+      }
+      progress?.(0.5 + (k + 1) / pages.length / 2, 1);
+    }
+    if (!out.length) throw new PdfError("no_images", file.name);
+    return out;
+  } finally {
+    await closePdf(doc);
+  }
+}
+
 // Pulls out the pictures stored in the file, each once: JPEGs byte for byte,
 // the rest as PNG with their soft mask as alpha. Palettes, ICC profiles, PNG
 // predictors, 16-bit and CMYK samples are read as Compress reads them.
@@ -390,10 +450,28 @@ export function sheetName(stem: string) {
   return !name ? "Sheet1" : name.toLowerCase() === "history" ? `${name} 1` : name;
 }
 
-type ExcelOptions = { sheetPer: string; excelMode?: string; excelFormat?: string; totalsCheck?: boolean };
+// A statement in a document's tables: the tables joined across pages, and the one list
+// of transactions (several tables with one header are one list) with the tables it came from.
+type SheetsMod = typeof import("./sheets");
+const cellRows = (t: Table) => grid(t).map((r) => r.map((c) => c?.text.replace(/\s*\n\s*/g, " ") ?? ""));
+function findStatement(layouts: Layout[], joinTables: SheetsMod["joinTables"], readStatement: SheetsMod["readStatement"]) {
+  const perPage = layouts.flatMap((l, page) => l.tables.map((t, k) => ({ page, rows: cellRows(t), first: k === 0, last: k === l.tables.length - 1 })));
+  const tables = joinTables(perPage);
+  const context = layouts.flatMap((l) => l.lines.map((x) => x.text));
+  // The tables that read as transactions (a date, money in and out or an amount, a balance).
+  const found = tables.map((t) => readStatement(t.rows, context));
+  const firstAt = found.findIndex((s) => s);
+  const key = (r: string[]) => r.map((c) => c.trim().toLowerCase()).join("|");
+  const parts = firstAt < 0 ? [] : tables.map((t, i) => (found[i] && key(t.rows[0]) === key(tables[firstAt].rows[0]) ? i : -1)).filter((i) => i >= 0);
+  const st = parts.length ? readStatement([tables[parts[0]].rows[0], ...parts.flatMap((i) => tables[i].rows.slice(1))], context) : null;
+  return { tables, st, parts };
+}
+
+type ExcelOptions = { sheetPer: string; excelMode?: string; excelFormat?: string; totalsCheck?: boolean; payeeRules?: string };
 
 export async function pdfToExcel(file: File, o: ExcelOptions, progress?: Progress): Promise<Output[]> {
   const [ExcelJS, { joinTables, checkTable, readStatement, cellNumber }] = await Promise.all([import("exceljs").then((m) => m.default), import("./sheets")]);
+  const { parseRules, categoryOf } = await import("./sheets");
   const doc = await openPdf(await file.arrayBuffer());
   const layouts = await documentLayout(doc, (i) => progress?.(i, doc.numPages));
   await closePdf(doc);
@@ -455,15 +533,13 @@ export async function pdfToExcel(file: File, o: ExcelOptions, progress?: Progres
   const notes: string[] = [];
   if (o.excelMode === "statement") {
     // A statement: its transactions on one sheet, a summary that proves them, other tables as data.
-    const perPage = layouts.flatMap((l, page) => l.tables.map((t, k) => ({ page, rows: textRows(t), first: k === 0, last: k === l.tables.length - 1 })));
-    const tables = joinTables(perPage);
-    const context = layouts.flatMap((l) => l.lines.map((x) => x.text));
-    // The tables that read as transactions (a date, money in and out or an amount, a balance); several with one header are one list.
-    const found = tables.map((t) => readStatement(t.rows, context));
-    const firstAt = found.findIndex((s) => s);
-    const key = (r: string[]) => r.map((c) => c.trim().toLowerCase()).join("|");
-    const parts = firstAt < 0 ? [] : tables.map((t, i) => (found[i] && key(t.rows[0]) === key(tables[firstAt].rows[0]) ? i : -1)).filter((i) => i >= 0);
-    const st = parts.length ? readStatement([tables[parts[0]].rows[0], ...parts.flatMap((i) => tables[i].rows.slice(1))], context) : null;
+    const { tables, st, parts } = findStatement(layouts, joinTables, readStatement);
+    const rules = parseRules(o.payeeRules ?? "");
+    // Payee rules: one more column, the category of each transaction.
+    if (st && rules.length) {
+      st.rows[0].push("Category");
+      st.rows.slice(1).forEach((r) => r.push(categoryOf(r.join(" "), rules)));
+    }
     if (st) {
       const sum = wb.addWorksheet("Summary");
       const ws = wb.addWorksheet("Transactions");
@@ -598,6 +674,87 @@ export async function pdfToExcel(file: File, o: ExcelOptions, progress?: Progres
     note,
     table,
   }];
+}
+
+// Several statements into one workbook: every transaction on one sheet by date, a Summary that
+// proves each statement and the chain between them (closing balance = next opening balance),
+// and, with payee rules typed, a category for each transaction and its totals.
+export async function readStatementFile(file: File, progress?: Progress) {
+  const { joinTables, readStatement } = await import("./sheets");
+  const doc = await openPdf(await file.arrayBuffer());
+  const layouts = await documentLayout(doc, (i) => progress?.(i, doc.numPages));
+  await closePdf(doc);
+  return { stem: baseName(file.name), st: findStatement(layouts, joinTables, readStatement).st };
+}
+
+export async function statementsToExcel(read: { stem: string; st: import("./sheets").Statement }[], o: { excelFormat?: string; payeeRules?: string }): Promise<Output[]> {
+  const [ExcelJS, S] = await Promise.all([import("exceljs").then((m) => m.default), import("./sheets")]);
+  const rules = S.parseRules(o.payeeRules ?? "");
+  const items = read.map((r) => ({ source: r.stem, summary: r.st.summary, st: r.st }));
+  const { order, links } = S.chainStatements(items);
+  const { rows, duplicates } = S.mergeTransactions(order.map((x) => S.transactionsOf(x.st, x.source)));
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "AllKit";
+  const fmt = "#,##0.00", bold = { bold: true };
+  const colour = (ok: boolean) => ({ bold: true, color: { argb: ok ? "FF12763F" : "FFC0262D" } });
+  const sum = wb.addWorksheet("Summary");
+  sum.addRow(["Statement", "From", "To", "Transactions", "Opening", "Money in", "Money out", "Closing", "Adds up", "Opening = previous closing"]).font = bold;
+  order.forEach((x, i) => {
+    const m = x.summary, link = i ? links[i - 1] : null;
+    const row = sum.addRow([x.source, m.from, m.to, m.count, m.opening, m.moneyIn, m.moneyOut, m.closing, m.ok ? "Yes" : "No", link ? (link.ok ? "Yes" : `No: previous closes at ${link.closing.toFixed(2)}`) : ""]);
+    [2, 3].forEach((c) => (row.getCell(c).numFmt = "dd mmm yyyy"));
+    [5, 6, 7, 8].forEach((c) => (row.getCell(c).numFmt = fmt));
+    row.getCell(9).font = colour(m.ok);
+    if (link) row.getCell(10).font = colour(link.ok);
+  });
+  const bad = links.filter((l) => !l.ok).length, off = order.filter((x) => !x.summary.ok).length;
+  sum.addRow([]);
+  const res = sum.addRow([
+    "Result",
+    !bad && !off ? "Every statement adds up and each one opens where the one before it closed: nothing is missing."
+      : [off ? `${off} statement${off > 1 ? "s don't" : " doesn't"} add up.` : "", bad ? `${bad} balance${bad > 1 ? "s don't" : " doesn't"} carry over: a statement may be missing between them.` : ""].filter(Boolean).join(" "),
+  ]);
+  res.font = colour(!bad && !off);
+  if (duplicates) sum.addRow(["Repeated lines left out", duplicates]);
+  [30, 13, 13, 13, 14, 14, 14, 14, 10, 34].forEach((w, k) => (sum.getColumn(k + 1).width = w));
+  const ws = wb.addWorksheet("Transactions");
+  const head = ["Date", "Description", "Money in", "Money out", "Balance", ...(rules.length ? ["Category"] : []), "Statement"];
+  ws.addRow(head).font = bold;
+  for (const t of rows) {
+    const row = ws.addRow([t.date, t.text, t.moneyIn || null, t.moneyOut || null, t.balance, ...(rules.length ? [S.categoryOf(t.text, rules)] : []), t.source]);
+    row.getCell(1).numFmt = "dd mmm yyyy";
+    [3, 4, 5].forEach((c) => (row.getCell(c).numFmt = fmt));
+  }
+  ws.views = [{ state: "frozen", ySplit: 1 }];
+  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: head.length } };
+  [13, 44, 14, 14, 14, ...(rules.length ? [18] : []), 28].forEach((w, k) => (ws.getColumn(k + 1).width = w));
+  // Per category, with formulas so a fixed category on the Transactions sheet changes the totals.
+  if (rules.length) {
+    const cat = wb.addWorksheet("Categories");
+    cat.addRow(["Category", "Money in", "Money out"]).font = bold;
+    const names = [...new Set([...rules.map((r) => r.category), ""])];
+    const last = rows.length + 1;
+    names.forEach((name) => {
+      const at = cat.rowCount + 1;
+      const key = name ? `A${at}` : `""`;
+      const row = cat.addRow([name || "(none)", { formula: `SUMIF(Transactions!F2:F${last},${key},Transactions!C2:C${last})`, result: 0 }, { formula: `SUMIF(Transactions!F2:F${last},${key},Transactions!D2:D${last})`, result: 0 }]);
+      row.getCell(2).numFmt = fmt;
+      row.getCell(3).numFmt = fmt;
+      const mine = rows.filter((t) => S.categoryOf(t.text, rules) === name);
+      row.getCell(2).value = { formula: (row.getCell(2).value as { formula: string }).formula, result: Math.round(mine.reduce((n, t) => n + t.moneyIn, 0) * 100) / 100 };
+      row.getCell(3).value = { formula: (row.getCell(3).value as { formula: string }).formula, result: Math.round(mine.reduce((n, t) => n + t.moneyOut, 0) * 100) / 100 };
+    });
+    [24, 16, 16].forEach((w, k) => (cat.getColumn(k + 1).width = w));
+  }
+  const note = `stmts:${order.length}:${bad}:${off}:${duplicates}`;
+  const stem = `statements-${order.length}`;
+  const table = tablePreview(wb, []);
+  if (o.excelFormat === "csv") {
+    const buf = await wb.csv.writeBuffer({ sheetName: "Transactions", formatterOptions: { writeBOM: true } });
+    return [{ name: `${stem}.csv`, blob: new Blob([buf], { type: "text/csv" }), note, table }];
+  }
+  const buf = await wb.xlsx.writeBuffer();
+  return [{ name: `${stem}.xlsx`, blob: new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), note, table }];
 }
 
 // The rows to show before download: a statement's Transactions, else the first
