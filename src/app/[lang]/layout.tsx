@@ -17,6 +17,7 @@ import { FAMILIES } from "@/lib/kit/types";
 import { FAMILY_COLOUR } from "@/lib/palette";
 import { REPO_URL, STATIC } from "@/lib/mode";
 import { ServiceWorker } from "@/components/ServiceWorker";
+import { Stats } from "@/components/Stats";
 import { ExtensionHandoff } from "@/components/ExtensionHandoff";
 import { PointerLight } from "@/components/PointerLight";
 import { AppShell } from "@/components/AppShell";
@@ -114,6 +115,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
             </div>
           </div>
           <ServiceWorker />
+          {STATIC && <Stats />}
           <PointerLight />
           <Streamed><AppShell /></Streamed>
           <Welcome />

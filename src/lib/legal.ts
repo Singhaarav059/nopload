@@ -8,7 +8,7 @@ import { STATIC } from "./mode";
 // The static build has no server or cookies, so its text says so.
 const on = <T,>(when: boolean, items: T[]) => (when ? items : []);
 
-export const LEGAL_UPDATED = "2026-10-26";
+export const LEGAL_UPDATED = "2026-12-05";
 
 // link: a line ending in a link, as [lead-in, text, href]; no href, no link.
 type Section = { id?: string; h: string; p: string[]; list?: string[]; link?: [string, string, string] };
@@ -80,15 +80,23 @@ export const LEGAL: Record<"privacy" | "terms" | "cookies", LegalDoc> = {
             : "Our server logs requests (IP address, time, page requested) for security and rate limiting. Logs are kept for a short period and then deleted.",
         ],
       },
+      ...(STATIC ? [{
+        h: "Visit counts",
+        p: [
+          "To know how many people use the site and which tools help them, each page sends one small message to this site itself (allkit.site, a function of ours on Cloudflare), never to anyone else. It says which page you opened and in which language, the website you came from (its name only, such as google.com) and, when a tool finishes a job, which tool. It never contains your files, their names, the text you type or anything a tool produces.",
+          "We set no cookie and store nothing in your browser for this. We don't store your IP address. To count unique visitors, the function mixes your IP address and browser name with a random value that it makes each day and deletes the next day, and keeps only the result; it can't be turned back into your address or matched with another day. Your country (from Cloudflare) and the kind of device (phone, tablet or computer) are added to totals. What we keep is only those totals per day: page views, visits, visitors, pages, tool runs, countries, devices, referring websites and languages.",
+          "If your browser sends Global Privacy Control or Do Not Track, the page sends nothing at all. The privacy chip on each tool counts what leaves of your work, so it doesn't count this message.",
+        ],
+      }] : []),
       {
         h: "What we don't do",
-        p: ["We don't sell data, show ads, or use third-party trackers or analytics."],
+        p: ["We don't sell data, show ads, or use third-party trackers or analytics. The visit counts above are our own and stay with us."],
       },
       {
         h: "Your rights",
         p: STATIC
           ? [
-              "We hold no personal data about you, apart from the in-memory counts of AI use per IP address described above. What this site keeps in your browser (workflows, signatures, the PDFs you read and where you stopped, your language, the AI answers you got) is removed when you clear your browser data.",
+              "We hold no personal data about you, apart from the in-memory counts of AI use per IP address described above; the visit totals name no one. What this site keeps in your browser (workflows, signatures, the PDFs you read and where you stopped, your language, the AI answers you got) is removed when you clear your browser data.",
             ]
           : [
               "What this site keeps in your browser (workflows, signatures, the PDFs you read and where you stopped, your language) is removed when you clear your browser data. To have a message you sent through the contact form deleted, contact us.",
@@ -156,7 +164,7 @@ export const LEGAL: Record<"privacy" | "terms" | "cookies", LegalDoc> = {
       },
       {
         h: "No tracking",
-        p: ["There are no advertising, analytics or social media cookies, so there's no consent banner."],
+        p: ["There are no advertising, analytics or social media cookies, so there's no consent banner. Our own visit counter (see the privacy policy) uses no cookie and stores nothing in your browser."],
       },
     ],
   },

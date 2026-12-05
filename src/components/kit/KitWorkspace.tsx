@@ -1,6 +1,7 @@
 "use client";
 
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { trackRun } from "@/lib/stats";
 import { savedSettings, saveSettings } from "@/lib/settings";
 
 const noop = () => () => {};
@@ -208,6 +209,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
         onFile: (f, st) => { if (id === job.current) setLive((m) => ({ ...m, [trayId(f)]: st })); },
       });
       // One file in, several out: each comes from that file (for the {name} naming token).
+      if (id === job.current && !(r && typeof r === "object" && "error" in r)) trackRun(tool.slug);
       if (id === job.current) setOut(use.length === 1 && r && typeof r === "object" && "files" in r ? { ...r, files: r.files.map((f) => ({ from: use[0].name, ...f })) } : r);
     } catch (e) {
       if (id === job.current) setOut({ error: (e as Error)?.message || String(e) });

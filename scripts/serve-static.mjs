@@ -80,6 +80,12 @@ const server = createServer((req, res) => {
   } catch {
     return res.writeHead(400).end();
   }
+  // The visit counter (functions/api/stats.ts) is a Pages Function, not a
+  // file: answer its beacon as it does, with nothing stored here.
+  if (path === "/api/stats" && req.method === "POST") {
+    req.resume();
+    return res.writeHead(204, { "Cache-Control": "no-store" }).end();
+  }
   const moved = redirectFor(path);
   if (moved && moved.status !== 200) return res.writeHead(moved.status, { ...headersFor(path), Location: moved.to }).end();
   const target = join(root, moved ? moved.to : path);

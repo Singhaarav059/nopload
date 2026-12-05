@@ -218,7 +218,11 @@ async function receiveShare(req) {
 // goes to the one tab open, or, with several, to all of them marked
 // `shared`: counted rather than missed. Reading a copy of the body leaves
 // the request itself as it was.
+// The visit counter's beacon (/api/stats, src/lib/stats.ts) is left out: a
+// few dozen bytes to this site with no file or text in it, described on the
+// privacy page. The chip measures what leaves of the visitor's work.
 function report(event, req, url) {
+  if (url.origin === location.origin && url.pathname === "/api/stats") return;
   const offsite = url.origin !== location.origin && /^(?:https?|wss?):$/.test(url.protocol);
   const body = req.method !== "GET" && req.method !== "HEAD";
   if (!offsite && !body) return;

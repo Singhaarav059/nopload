@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { trackRun } from "@/lib/stats";
 import dynamic from "next/dynamic";
 import { AlertTriangle, ArrowRight, ChevronDown, Download, Loader2, RotateCcw, X } from "lucide-react";
 import { savedSettings, saveSettings, forgetSettings } from "@/lib/settings";
@@ -400,6 +401,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         if (ticket !== run.current) return;
       }
       setOutputs(out);
+      trackRun(tool.slug);
       setRunEgress(measured());
       setStage("done");
     } catch (e) {
