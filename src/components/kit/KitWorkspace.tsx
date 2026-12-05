@@ -127,6 +127,14 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const [files, setFiles] = useState<File[]>(() => { const ok = fileInput ? (peekHandoff()?.files ?? []).filter((f) => accepts(tool.accept, f)) : []; return tool.input === "files" ? ok : ok.slice(0, 1); });
   useEffect(() => clearHandoff(), []);
   const [out, setOut] = useState<Out | null>(null);
+  // Swapping From and To turns the result into the input, as translators do: the old input
+  // read the other way round gave a wrong answer (JSON taken for CSV) or an error.
+  const swapped = () => {
+    if (fileInput) return;
+    const textOf = (x: Out): string | null => typeof x === "string" ? x : "text" in x ? x.text : "html" in x ? x.html : "parts" in x ? x.parts.map(textOf).find((v) => v !== null) ?? null : null;
+    const r = out && !busy ? textOf(out) : null;
+    if (r !== null) setText(r);
+  };
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const job = useRef(0);
@@ -268,7 +276,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     <KitWordsProvider value={{ s, lang: locale }}>
     <div data-kit-tool={tool.slug} className={`kw ${panel ? "kw-split" : ""}`}>
       <div className="kw-main">
-        {barOpts.length > 0 && <ConvertBar opts={barOpts} o={o} setO={setO} slug={tool.slug} from={conv!.from} to={conv!.to} />}
+        {barOpts.length > 0 && <ConvertBar opts={barOpts} o={o} setO={setO} slug={tool.slug} from={conv!.from} to={conv!.to} onSwap={swapped} />}
         {tool.input === "text" && !fromFile && (
           <Area label={tool.inputLabel ?? kui(s, "ws.input")} value={text} onChange={setText} onClear={() => setText("")} sample={tool.sample} />
         )}
@@ -355,7 +363,7 @@ function PasteBtn({ onPaste }: { onPaste: (v: string) => void }) {
 
 // A converter's From → To, first on the page: the two selects, with a swap between them
 // when each side's value is a choice on the other.
-function ConvertBar({ opts, o, setO, slug, from, to }: { opts: Opt[]; o: Vals; setO: React.Dispatch<React.SetStateAction<Vals>>; slug: string; from?: string; to: string }) {
+function ConvertBar({ opts, o, setO, slug, from, to, onSwap }: { opts: Opt[]; o: Vals; setO: React.Dispatch<React.SetStateAction<Vals>>; slug: string; from?: string; to: string; onSwap?: () => void }) {
   const w = useKitWords();
   const f = opts.find((x) => x.key === from), t = opts.find((x) => x.key === to);
   const has = (x: Opt | undefined, v: unknown) => x?.type === "select" && x.choices.some((c) => (Array.isArray(c) ? c[0] : c) === v);
@@ -364,7 +372,7 @@ function ConvertBar({ opts, o, setO, slug, from, to }: { opts: Opt[]; o: Vals; s
     <div className="kw-conv" data-kit-convert>
       {f && <Options opts={[f]} o={o} setO={setO} slug={slug} layout="bar" />}
       {f && (
-        <button type="button" className="kw-swap" onClick={() => setO((p) => ({ ...p, [from!]: p[to], [to]: p[from!] }))} disabled={!canSwap} aria-label={w("ws.swap")} title={w("ws.swap")}>
+        <button type="button" className="kw-swap" onClick={() => { onSwap?.(); setO((p) => ({ ...p, [from!]: p[to], [to]: p[from!] })); }} disabled={!canSwap} aria-label={w("ws.swap")} title={w("ws.swap")}>
           <ArrowLeftRight size={16} aria-hidden />
         </button>
       )}

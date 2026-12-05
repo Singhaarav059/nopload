@@ -158,8 +158,8 @@ const UNIT_OPTS: Opt[] = [
 function unitRun(o: Vals): Out {
   const k = String(o.kind), m = MEASURES.find((x) => x[0] === k) ?? MEASURES[0], from = String(o[`f_${m[0]}`] ?? m[3]), to = String(o[`t_${m[0]}`] ?? m[4]), v = num(o.v);
   if (!m[2]) {
-    const kel = toK(v, from), sym = (t: string) => `°${t === "k" ? "" : t.toUpperCase()}`.replace("°K", " K");
-    return { parts: [{ stats: [[`${fmt(v, 8)}${sym(from)} =`, `${fmt(fromK(kel, to), 6)}${sym(to)}`]] }, { stats: Object.entries(TEMP).map(([t, l]) => [l, `${fmt(fromK(kel, t), 4)}°${t === "k" ? "" : t.toUpperCase()}`]) }] };
+    const kel = toK(v, from), sym = (t: string) => (t === "k" ? " K" : `°${t.toUpperCase()}`); // kelvins have no degree sign
+    return { parts: [{ stats: [[`${fmt(v, 8)}${sym(from)} =`, `${fmt(fromK(kel, to), 6)}${sym(to)}`]] }, { stats: Object.entries(TEMP).map(([t, l]) => [l, `${fmt(fromK(kel, t), 4)}${sym(t)}`]) }] };
   }
   const units = m[2], base = v * units[from][1];
   return { parts: [{ stats: [[`${fmt(v, 8)} ${from} =`, `${fmt(base / units[to][1], 8)} ${to}`]] }, { table: { head: ["Unit", "Value"], rows: Object.entries(units).map(([key, [l, f]]) => [`${l} (${key})`, fmt(base / f, 10)]) } }] };

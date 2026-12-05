@@ -729,7 +729,13 @@ const tfRun = async (tool: KitTool, text: string, o: Vals) => {
   return typeof r === "string" ? r : r && typeof r === "object" && "text" in r ? r.text : "";
 };
 // What typed text is, when "From" is left on Detect.
-const sniffText = (s: string) => (/<(p|div|h[1-6]|ul|ol|li|a|b|strong|em|i|span|br|table|img|html|body)\b[^>]*>/i.test(s) ? "html" : /^(#{1,6} |[-*+] |\d+\. |> |```)|\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*/m.test(s) ? "md" : "text");
+// Block tags make it HTML; Markdown with the odd inline tag (a <br>, a <span>) stays Markdown.
+const sniffText = (s: string) => {
+  const md = /^(#{1,6} |[-*+] |\d+\. |> |```)|\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*/m.test(s);
+  if (/<(p|div|h[1-6]|ul|ol|li|table|html|body|section|article|blockquote|pre)\b[^>]*>/i.test(s)) return "html";
+  if (/<(a|b|strong|em|i|span|br|img)\b[^>]*>/i.test(s)) return md ? "md" : "html";
+  return md ? "md" : "text";
+};
 const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const TF: [string, string][] = [["md", "Markdown"], ["html", "HTML"], ["text", "Plain text"]];
 const tfOn = (key: string, is: string[]) => ({ when: { key, is } });
@@ -750,7 +756,8 @@ const textConv: KitTool = t({
     const to = String(o.to), from = o.from === "auto" ? sniffText(text) : String(o.from);
     if (to === "html") {
       if (from === "md") return { text: await tfRun(tfOwn["markdown-to-html"], text, o), lang: "html", name: "document.html" };
-      if (from === "html") return { text, lang: "html", name: "document.html" };
+      // HTML already: as it is, or in a full page when that's asked and it isn't one.
+      if (from === "html") return { text: o.full && !/<html[\s>]/i.test(text) ? `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escHtml(String(o.title))}</title>${o.theme === "none" ? "" : `<style>${mdTheme(String(o.theme))}</style>`}</head><body>\n${text}\n</body></html>` : text, lang: "html", name: "document.html" };
       // Plain text: paragraphs at blank lines, line breaks kept, nothing read as markup.
       const body = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${escHtml(p).replace(/\n/g, "<br>\n")}</p>`).join("\n");
       return { text: o.full ? `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escHtml(String(o.title))}</title>${o.theme === "none" ? "" : `<style>${mdTheme(String(o.theme))}</style>`}</head><body>\n${body}\n</body></html>` : body, lang: "html", name: "document.html" };
@@ -758,7 +765,8 @@ const textConv: KitTool = t({
     if (to === "md") {
       if (from === "md") return { text: formatMarkdown(text), lang: "markdown", name: "document.md" };
       if (from === "html") return { text: await tfRun(tfOwn["html-to-markdown"], text, o), lang: "markdown", name: "document.md" };
-      return { text: text.replace(/^([#>*+-]|\d+\.)(\s)/gm, "\\$1$2").replace(/([*_`[\]])/g, "\\$1"), lang: "markdown", name: "document.md" };
+      // Each character Markdown would read as markup escaped once (* came out as \\*), < and & too.
+      return { text: text.replace(/[\\`*_[\]<>&]/g, "\\$&").replace(/^(#{1,6}|[+-])(?=\s)/gm, "\\$&").replace(/^(\d+)([.)])(?=\s)/gm, "$1\\$2"), lang: "markdown", name: "document.md" };
     }
     if (from === "text") return { text, name: "document.txt" };
     const html = from === "md" ? await tfRun(tfOwn["markdown-to-html"], text, { full: false, toc: false }) : text;
