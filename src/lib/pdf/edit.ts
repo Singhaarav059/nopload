@@ -664,6 +664,8 @@ export type EditorItem = {
     index: number; was: string; x: number; y: number; font?: string; angle?: number;
     sig?: string; w?: number; h?: number; kind?: ContentKind; parts?: Target[];
     size?: number; color?: string; fill?: string | null; stroke?: number; align?: Align; pixels?: [number, number]; lines?: number;
+    // paraEdit: where each part's text is in `was` and its line; the line spacing, first baseline and line widths (Paragraph).
+    spans?: [number, number][]; rows?: number[]; gap?: number; asc?: number; widths?: number[];
   };
   // objEdit and paraEdit: degrees counter-clockwise, flips, deletion, order.
   rotate?: number;
@@ -1057,6 +1059,9 @@ export type Paragraph = {
   font: string; size: number; // visual points
   color: string; bold: boolean; italic: boolean;
   align: Align; lines: number;
+  // Where each part's text is in `text` ([start, end)) and its line (objects.ts editInPlace).
+  spans: [number, number][]; rows: number[];
+  gap: number; asc?: number; widths: number[];
   // More than one font, size or colour: editing sets it all like the first part.
   mixed: boolean;
   // Text that isn't drawn (an OCR layer over a scan).
@@ -1167,7 +1172,7 @@ export async function listContent(file: File, page: number): Promise<{ objects: 
       size: o.text!.size * Math.hypot(a, b),
     };
   });
-  return { objects: list, paragraphs: paragraphsOf(placed) };
+  return { objects: list, paragraphs: paragraphsOf(placed, f.vh) };
 }
 
 const START = /^\s*([•◦▪●○■\-–*]|\d{1,3}[.)]|[a-z][.)])\s/;
@@ -1175,7 +1180,7 @@ const START = /^\s*([•◦▪●○■\-–*]|\d{1,3}[.)]|[a-z][.)])\s/;
 // Lines, then paragraphs: lines of one size, font and colour, a steady line
 // spacing apart and overlapping across, each starting under the last unless
 // it's indented (a new paragraph's first line) or starts a list item.
-function paragraphsOf(placed: Placed[]): Paragraph[] {
+function paragraphsOf(placed: Placed[], vh: number): Paragraph[] {
   const byAngle = new Map<number, Placed[]>();
   for (const p of placed) {
     const k = Math.round(p.angle);
@@ -1235,8 +1240,56 @@ function paragraphsOf(placed: Placed[]): Paragraph[] {
     }
     for (const q of paras) {
       const parts = q.lines.flatMap((l) => l.parts);
-      // Lines joined with a space, a word broken by a hyphen at a line end joined again.
-      const text = q.lines.map(textOf).reduce((s, t, i) => (!i ? t : /\p{L}-$/u.test(s) && /^\p{Ll}/u.test(t) ? s.slice(0, -1) + t : `${s.replace(/\s+$/, "")} ${t.replace(/^\s+/, "")}`), "");
+      // Lines joined with a space, a word broken by a hyphen at a line end
+      // joined again; where each part's text ends up in it, and on which line.
+      // A line that ends with room for the next line's first word was broken
+      // by hand (an address, a list without bullets): "\n" there, kept when
+      // the text is edited. Elsewhere the lines wrap, and a space joins them.
+      const span = q.right - q.left;
+      const hard = q.lines.map((l, i) => {
+        const next = q.lines[i + 1];
+        if (!next) return false;
+        const t = textOf(next).trim();
+        const word = t.match(/^\S+/)?.[0] ?? "";
+        const perChar = (next.right - next.left) / Math.max(1, t.length);
+        return /\S$/.test(textOf(l).trim()) && !/-$/.test(textOf(l).trim()) && span - (l.right - l.left) > (word.length + 1) * perChar * 1.1 + 1;
+      });
+      const spans: [number, number][] = [];
+      const rows: number[] = [];
+      let text = "";
+      q.lines.forEach((l, li) => {
+        const line = textOf(l);
+        // Each part's place in its line, as textOf joins them.
+        const local: [number, number][] = [];
+        let pos = 0;
+        l.parts.forEach((p, i) => {
+          const t = p.o.text!.text;
+          const at = i ? line.indexOf(t, pos) : 0;
+          local.push([at, at + t.length]);
+          pos = at + t.length;
+        });
+        // The text so far loses its trailing spaces (or a line end's hyphen),
+        // and the line its leading spaces: spans end and start inside what's kept.
+        let offset = 0, floor = 0;
+        if (li) {
+          const hyphen = /\p{L}-$/u.test(text) && /^\p{Ll}/u.test(line);
+          text = hyphen ? text.slice(0, -1) : text.replace(/\s+$/, "");
+          for (const sp of spans) sp[1] = Math.min(sp[1], text.length);
+          const lead = hyphen ? 0 : line.length - line.replace(/^\s+/, "").length;
+          floor = text.length + (hyphen ? 0 : 1);
+          offset = floor - lead;
+          text = hyphen ? text + line : `${text}${hard[li - 1] ? "\n" : " "}${line.slice(lead)}`;
+        } else text = line;
+        for (const [s0, e0] of local) {
+          spans.push([Math.max(floor, s0 + offset), Math.max(floor, e0 + offset)]);
+          rows.push(li);
+        }
+      });
+      // A part's span holds no more than its own text, as it now reads in the joined text.
+      for (const sp of spans) {
+        sp[0] = Math.min(Math.max(0, sp[0]), text.length);
+        sp[1] = Math.min(Math.max(sp[0], sp[1]), text.length);
+      }
       const boxes = parts.map((p) => p.box);
       const x0 = Math.min(...boxes.map((b) => b.x)), y0 = Math.min(...boxes.map((b) => b.y));
       const x1 = Math.max(...boxes.map((b) => b.x + b.w)), y1 = Math.max(...boxes.map((b) => b.y + b.h));
@@ -1251,7 +1304,9 @@ function paragraphsOf(placed: Placed[]): Paragraph[] {
         font: first.o.text!.font, size: first.size, color: hexOf(first.o.fill) ?? "#000000",
         bold: first.o.text!.bold, italic: first.o.text!.italic,
         align: q.lines.length < 2 ? "left" : sameLeft && sameRight && q.lines.length > 2 ? "justify" : sameLeft ? "left" : sameRight ? "right" : sameMid ? "center" : "left",
-        lines: q.lines.length,
+        lines: q.lines.length, spans, rows,
+        // For the text box typed in: the line spacing, the first baseline below the box's top, each line's width (visual points).
+        gap: q.gap, asc: Math.abs(first.angle) < 0.5 ? (1 - y0) * vh - q.lines[0].base : undefined, widths: q.lines.map((l) => l.right - l.left),
         mixed: new Set(parts.map((p) => `${p.o.text!.font}|${p.size.toFixed(1)}|${p.o.fill?.join(",")}`)).size > 1,
         invisible: parts.every((p) => p.o.text!.mode === 3),
       });
@@ -1414,7 +1469,8 @@ async function applyContent(file: File, items: EditorItem[]) {
         continue;
       }
       const scale = it.fontSize && src.size ? it.fontSize / src.size : 1;
-      const rewrap = !near(it.w, src.w ?? it.w) || (it.align && it.align !== src.align) || !near(scale, 1) || text.includes("\n");
+      // A "\n" typed starts a new line (one listed with the text marks a line broken by hand).
+      const rewrap = !near(it.w, src.w ?? it.w) || (it.align && it.align !== src.align) || !near(scale, 1) || text.split("\n").length !== src.was.split("\n").length;
       if (text === src.was && !rewrap) {
         // Moved or recoloured only: each part keeps its exact text and font.
         for (const p of parts) objects.push({ page, ...p, ...(move ? { transform: [1, 0, 0, 1, move[0], move[1]] } : {}), ...(fill ? { fill } : {}) });
@@ -1428,7 +1484,7 @@ async function applyContent(file: File, items: EditorItem[]) {
       const f = frameOf(geom);
       const upright = Math.abs(Math.sin(((src.angle ?? 0) * Math.PI) / 180)) < 0.5;
       const width = !near(it.w, src.w ?? it.w) || !near(it.h, src.h ?? it.h) ? (upright ? it.w * f.vw : it.h * f.vh) : undefined;
-      paragraphs.push({ page, parts, text, move, scale, width, fill, align: it.align });
+      paragraphs.push({ page, parts, text, move, scale, width, fill, align: it.align, ...(src.spans && src.rows ? { was: src.was, spans: src.spans, rows: src.rows } : {}) });
     }
     return { objects, texts, paragraphs, erase };
   };

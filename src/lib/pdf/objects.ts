@@ -154,6 +154,13 @@ export type ParagraphChange = {
   width?: number;
   fill?: RGBA;
   align?: Align;
+  // The text as listed, where each part's text sits in it ([start, end)) and
+  // which line each part is on: with these, a change of text alone is made
+  // where it was typed and the rest of the paragraph left as it is
+  // (editInPlace); without, the whole paragraph is set again.
+  was?: string;
+  spans?: [number, number][];
+  rows?: number[];
 };
 export type Align = "left" | "center" | "right" | "justify";
 
@@ -266,26 +273,24 @@ const CJK = /[⺀-鿿가-힯豈-﫿＀-￯]/;
 // next to a CJK character.
 export const joinWords = (words: string[]) => words.reduce((s, w, i) => (i && !CJK.test(w[0]) && !CJK.test(words[i - 1].slice(-1)) ? `${s} ${w}` : s + w), "");
 
-// Sets the change's text as new objects in the paragraph's place.
-async function typeset(
-  x: Mem, doc: number, page: number, parts: Live[], c: ParagraphChange, frame: Frame,
-  fonts: { font: number; name: string; covers: (t: string) => boolean }, fallback: Fallback, loadFont: (run: FallbackRun) => Promise<number>,
-): Promise<{ made: number[]; fallback?: string[] } | null> {
+// What sets new lines of text for a paragraph: in `first`'s font (bundled
+// fonts for characters it lacks: a character always gets the same font, so
+// a map is enough), its size, colour, stroke and render mode, along `dir`.
+// `measure` gives a string's advance in user space; `put` draws one at a
+// baseline point; `made` collects the new objects.
+type Setter = { measure: (s: string) => number; put: (s: string, at: [number, number]) => boolean; made: number[]; used?: string[] };
+async function setterFor(
+  x: Mem, doc: number, first: Live, size: number, scale: number, dir: [number, number], fill: RGBA, text: string,
+  covers: (t: string) => boolean, fallback: Fallback, loadFont: (run: FallbackRun) => Promise<number>,
+): Promise<Setter | null> {
   const { m } = x;
-  const first = parts[0];
-  const size = first.size * (c.scale ?? 1);
-  const scale = frame.scale;
-  const width = c.width ?? frame.width;
-  const gap = frame.gap * (c.scale ?? 1);
-  const align = c.align ?? frame.align;
-  const text = c.text.replace(/\r/g, "");
-  // Which font draws each character: the paragraph's own, else bundled runs
-  // (a character always gets the same font, so a map is enough).
-  const plain = text.replace(/\n/g, " ");
   const charFont = new Map<string, number>();
   let used: string[] | undefined;
-  if (!fonts.covers(plain)) {
-    const runs = await fallback(plain, fontInfo(x, fonts.font));
+  const plain = text.replace(/\n/g, " ");
+  if (!covers(plain)) {
+    // Only the characters the font lacks: the rest stay in it.
+    const missing = [...new Set(Array.from(plain))].filter((ch) => !/\s/.test(ch) && !covers(ch));
+    const runs = await fallback(missing.length ? missing.join("") : plain, fontInfo(x, first.font));
     if (!runs) return null;
     for (const r of runs) {
       const f = await loadFont(r);
@@ -300,7 +305,7 @@ async function typeset(
   const measure = (s: string) => {
     let total = 0;
     for (const ch of Array.from(s)) {
-      const f = charFont.get(ch) ?? fonts.font;
+      const f = charFont.get(ch) ?? first.font;
       const k = `${f}:${ch}`;
       let v = cache.get(k);
       if (v === undefined) cache.set(k, (v = advance(f, ch)));
@@ -308,9 +313,7 @@ async function typeset(
     }
     return total;
   };
-  const lines = wrap(text, width, measure);
   const matrix = first.matrix.slice(0, 4);
-  const fill = c.fill ?? first.fill;
   const made: number[] = [];
   const put = (s: string, at: [number, number]) => {
     // Runs of one font, each its own object.
@@ -333,41 +336,193 @@ async function typeset(
       if (first.mode >= 0) m.FPDFTextObj_SetTextRenderMode(obj, first.mode);
       made.push(obj);
       const wv = measure(run);
-      pos = [pos[0] + frame.dir[0] * wv, pos[1] + frame.dir[1] * wv];
+      pos = [pos[0] + dir[0] * wv, pos[1] + dir[1] * wv];
       run = "";
       return true;
     };
     for (const ch of Array.from(s)) {
-      const f = charFont.get(ch) ?? fonts.font;
+      const f = charFont.get(ch) ?? first.font;
       if (f !== runFont && run) if (!emit()) return false;
       runFont = f;
       run += ch;
     }
     return emit();
   };
+  return { measure, put, made, used };
+}
+
+// One wrapped line set at `base` (its baseline at the paragraph's left
+// edge), `width` wide, aligned; a justified line's words share the spare
+// width, except a paragraph's last line.
+function setLine(st: Setter, words: string[], base: [number, number], dir: [number, number], width: number, align: Align): boolean {
+  const at = (offset: number): [number, number] => [base[0] + dir[0] * offset, base[1] + dir[1] * offset];
+  const last = (words as string[] & { last?: boolean }).last;
+  if (align === "justify" && !last && words.length > 1) {
+    const total = words.reduce((n, w) => n + st.measure(w), 0);
+    const space = (width - total) / (words.length - 1);
+    let offset = 0;
+    for (const w of words) {
+      if (!st.put(w, at(offset))) return false;
+      offset += st.measure(w) + space;
+    }
+    return true;
+  }
+  const s = joinWords(words);
+  const lw = st.measure(s);
+  return st.put(s, at(align === "center" ? (width - lw) / 2 : align === "right" ? width - lw : 0));
+}
+
+// Sets the change's text as new objects in the paragraph's place.
+async function typeset(
+  x: Mem, doc: number, page: number, parts: Live[], c: ParagraphChange, frame: Frame,
+  fonts: { font: number; name: string; covers: (t: string) => boolean }, fallback: Fallback, loadFont: (run: FallbackRun) => Promise<number>,
+): Promise<{ made: number[]; fallback?: string[] } | null> {
+  const { m } = x;
+  const first = parts[0];
+  const width = c.width ?? frame.width;
+  const gap = frame.gap * (c.scale ?? 1);
+  const align = c.align ?? frame.align;
+  const text = c.text.replace(/\r/g, "");
+  const st = await setterFor(x, doc, first, first.size * (c.scale ?? 1), frame.scale, frame.dir, c.fill ?? first.fill, text, fonts.covers, fallback, loadFont);
+  if (!st) return null;
+  const lines = wrap(text, width, st.measure);
   const [ox, oy] = c.move ? [frame.origin[0] + c.move[0], frame.origin[1] + c.move[1]] : frame.origin;
   for (const [li, words] of lines.entries()) {
     if (!words.length) continue;
     const base: [number, number] = [ox - frame.up[0] * gap * li, oy - frame.up[1] * gap * li];
-    const at = (offset: number): [number, number] => [base[0] + frame.dir[0] * offset, base[1] + frame.dir[1] * offset];
-    const last = (words as string[] & { last?: boolean }).last;
-    if (align === "justify" && !last && words.length > 1) {
-      // Words placed one by one, the spare width shared between the gaps.
-      const total = words.reduce((n, w) => n + measure(w), 0);
-      const space = (width - total) / (words.length - 1);
-      let offset = 0;
-      for (const w of words) {
-        if (!put(w, at(offset))) return made.splice(0).forEach((h) => m.FPDFPageObj_Destroy(h)), null;
-        offset += measure(w) + space;
-      }
-      continue;
-    }
-    const s = joinWords(words);
-    const lw = measure(s);
-    const offset = align === "center" ? (width - lw) / 2 : align === "right" ? width - lw : 0;
-    if (!put(s, at(offset))) return made.splice(0).forEach((h) => m.FPDFPageObj_Destroy(h)), null;
+    if (!setLine(st, words, base, frame.dir, width, align)) return st.made.splice(0).forEach((h) => m.FPDFPageObj_Destroy(h)), null;
   }
-  return { made, fallback: used };
+  return { made: st.made, fallback: st.used };
+}
+
+// New text for a paragraph, changed where the user typed and the rest of it
+// left exactly as it was. The new text is compared with the old: the lines
+// before the change keep their objects untouched. A change inside one text
+// object is set in that object (its font, spacing and matrix kept), the
+// objects after it on the line moving along by the difference in width, as
+// long as the line still fits the paragraph and the next line's first word
+// still doesn't fit after it (the paragraph wraps the same way). Otherwise
+// the text from the changed line on is wrapped again at the paragraph's
+// width, in that line's font, until the rest matches the old lines from a
+// line boundary: those old lines stay as they were, moved up or down by
+// whole lines if the wrapped text took fewer or more. Null when the change
+// can't be placed this way (the caller sets the whole paragraph again).
+async function editInPlace(
+  x: Mem, doc: number, page: number, ps: Live[], c: ParagraphChange, frame: Frame,
+  covers: (font: number, t: string) => boolean, fallback: Fallback, loadFont: (run: FallbackRun) => Promise<number>, drop: (handle: number) => void,
+): Promise<{ handles: number[]; made: number[]; fallback?: string[] } | null> {
+  const { m } = x;
+  const was = c.was ?? "", now = c.text.replace(/\r/g, "");
+  const spans = c.spans, rowOf = c.rows;
+  if (!spans || !rowOf || spans.length !== ps.length || rowOf.length !== ps.length || !now.trim()) return null;
+  // Lines broken by hand are listed with "\n" between them: as many as before, or the whole paragraph is set again.
+  if ((now.match(/\n/g)?.length ?? 0) !== (was.match(/\n/g)?.length ?? 0)) return null;
+  const nRows = Math.max(...rowOf) + 1;
+  const rowParts: number[][] = Array.from({ length: nRows }, () => []);
+  rowOf.forEach((r, k) => rowParts[r]?.push(k));
+  if (rowParts.some((r) => !r.length)) return null;
+  const rowStart = rowParts.map((r) => Math.min(...r.map((k) => spans[k][0])));
+  const rowEnd = rowParts.map((r) => Math.max(...r.map((k) => spans[k][1])));
+  let a = 0;
+  while (a < was.length && a < now.length && was[a] === now[a]) a++;
+  let s = 0;
+  while (s < was.length - a && s < now.length - a && was[was.length - 1 - s] === now[now.length - 1 - s]) s++;
+  const b = was.length - s, ins = now.slice(a, now.length - s);
+  if (a === b && !ins) return null;
+
+  const { dir, up } = frame;
+  const bounds = (h: number) => {
+    const v = values(x, 4, "float", (p) => m.FPDFPageObj_GetBounds(h, p, p + 4, p + 8, p + 12)) ?? [0, 0, 0, 0];
+    const along = [[v[0], v[1]], [v[2], v[1]], [v[0], v[3]], [v[2], v[3]]].map((q) => dot(q, dir));
+    return { min: Math.min(...along), max: Math.max(...along) };
+  };
+  const shift = (handles: number[], d: number) => {
+    if (Math.abs(d) > 1e-6) for (const h of handles) m.FPDFPageObj_Transform(h, 1, 0, 0, 1, dir[0] * d, dir[1] * d);
+  };
+  const left = Math.min(...ps.map((p) => bounds(p.handle).min));
+  const right = left + frame.width;
+  // Where the lines' pens start (a letter's side bearing aside).
+  const pen = Math.min(...rowParts.map((r) => dot([ps[r[0]].matrix[4], ps[r[0]].matrix[5]], dir)));
+  const tol = 1;
+  const align = frame.align;
+  const found = rowEnd.findIndex((e) => e >= a);
+  const r1 = found < 0 ? nRows - 1 : found;
+  const widthIn = (o: Live, t: string) =>
+    Array.from(t).reduce((n, ch) => n + (values(x, 1, "float", (p) => m.FPDFFont_GetGlyphWidth(o.font, ch.codePointAt(0)!, o.size, p))?.[0] ?? o.size * 0.5), 0) * frame.scale;
+
+  // 1. Inside one object: set there.
+  const k = rowParts[r1].find((j) => spans[j][0] <= a && b <= spans[j][1]);
+  if (k !== undefined) {
+    const o = ps[k];
+    const core = was.slice(spans[k][0], spans[k][1]);
+    const at = o.text.indexOf(core);
+    const lead = at >= 0 ? o.text.slice(0, at) : "", trail = at >= 0 ? o.text.slice(at + core.length) : "";
+    const next = lead + core.slice(0, a - spans[k][0]) + ins + core.slice(b - spans[k][0]) + trail;
+    if (at >= 0 && /^[\s-]*$/.test(lead + trail) && next.trim() && canSetText(next) && covers(o.font, next)) {
+      const row = rowParts[r1].map((j) => ps[j].handle);
+      const after = rowParts[r1].slice(rowParts[r1].indexOf(k) + 1).map((j) => ps[j].handle);
+      // The difference in advance, which the rest of the line moves by.
+      const delta = widthIn(o, next) - widthIn(o, o.text);
+      if (withWide(x, next, (p) => m.FPDFText_SetText(o.handle, p))) {
+        // Right-aligned and centred lines keep their edge or middle.
+        const back = align === "right" ? -delta : align === "center" ? -delta / 2 : 0;
+        shift(after, delta);
+        shift(row, back);
+        const ext = row.map(bounds);
+        const lo = Math.min(...ext.map((e) => e.min)), hi = Math.max(...ext.map((e) => e.max));
+        const fits = nRows === 1 || (lo >= left - tol && hi <= right + tol);
+        let pulls = false;
+        // (A line broken by hand doesn't take words from the next.)
+        if (fits && r1 < nRows - 1 && align !== "justify" && was[rowStart[r1 + 1] - 1] !== "\n") {
+          const word = was.slice(rowStart[r1 + 1], rowEnd[r1 + 1]).match(/^\S+/)?.[0];
+          if (word && !/-$/.test(o.text)) pulls = hi + widthIn(ps[rowParts[r1 + 1][0]], ` ${word}`) <= right + tol;
+        }
+        if (fits && !pulls) return { handles: ps.map((p) => p.handle), made: [] };
+        // Back as it was: wrapped again below.
+        shift(row, -back);
+        shift(after, -delta);
+        withWide(x, o.text, (p) => m.FPDFText_SetText(o.handle, p));
+      }
+    }
+  }
+
+  // 2. From the changed line on: wrapped again until the rest is as it was.
+  const rest = now.slice(Math.min(a, rowStart[r1])).trim();
+  const first = ps[rowParts[r1][0]];
+  const st = await setterFor(x, doc, first, first.size, frame.scale, dir, c.fill ?? first.fill, rest, (t) => covers(first.font, t), fallback, loadFont);
+  if (!st) return null;
+  const lines = wrap(rest, right - pen, st.measure).filter((l) => l.length);
+  if (!lines.length) return null;
+  const norm = (t: string) => t.replace(/\s+/g, " ").trim();
+  const tails = new Map<string, number>();
+  for (let q = nRows - 1; q > r1; q--) tails.set(norm(was.slice(rowStart[q])), q);
+  let stop = { j: lines.length - 1, q: nRows };
+  for (let j = 0; j < lines.length - 1; j++) {
+    const q = tails.get(norm(lines.slice(j + 1).map(joinWords).join(" ")));
+    if (q !== undefined) {
+      stop = { j, q };
+      break;
+    }
+  }
+  const base0 = dot([first.matrix[4], first.matrix[5]], up);
+  for (let j = 0; j <= stop.j; j++) {
+    const bv = base0 - frame.gap * j;
+    // A line followed by kept lines isn't the paragraph's last.
+    const words = Object.assign([...lines[j]], { last: stop.q < nRows && j === stop.j ? false : (lines[j] as string[] & { last?: boolean }).last });
+    if (!setLine(st, words, [dir[0] * pen + up[0] * bv, dir[1] * pen + up[1] * bv], dir, right - pen, align)) {
+      st.made.splice(0).forEach((h) => m.FPDFPageObj_Destroy(h));
+      return null;
+    }
+  }
+  const removed = rowParts.slice(r1, stop.q).flat();
+  const at = Math.min(...removed.map((j) => indexOf(x, page, ps[j].handle)).filter((i) => i >= 0));
+  for (const j of removed) drop(ps[j].handle);
+  st.made.forEach((obj, n) => m.FPDFPage_InsertObjectAtIndex(page, obj, Math.max(0, at) + n));
+  // The lines after, kept, moved by the lines gained or lost.
+  const moved = (r1 + stop.j + 1 - stop.q) * frame.gap;
+  if (moved) for (const j of rowParts.slice(stop.q).flat()) m.FPDFPageObj_Transform(ps[j].handle, 1, 0, 0, 1, -up[0] * moved, -up[1] * moved);
+  const kept = ps.filter((_, j) => !removed.includes(j)).map((p) => p.handle);
+  return { handles: [...kept, ...st.made], made: st.made, fallback: st.used };
 }
 
 // The part of the page that is seen, in user space.
@@ -724,6 +879,20 @@ export async function editContent(
           }
           const frame = frameOf(ps);
           const font = { font: ps[0].font, name: fontInfo(x, ps[0].font).name, covers: (t: string) => fontCovers(x, doc, page, ps[0].font, t) };
+          // A change of text alone: made where it was typed.
+          const unstyled = !c.width && (c.scale ?? 1) === 1 && (!c.align || c.align === frame.align);
+          const local = unstyled && c.text.trim() && c.was !== undefined
+            ? await editInPlace(x, doc, page, ps, c, frame, (f, t) => fontCovers(x, doc, page, f, t), fallback, loadFont, drop)
+            : null;
+          if (local) {
+            const [dx, dy] = c.move ?? [0, 0];
+            for (const h of local.handles) {
+              if (dx || dy) m.FPDFPageObj_Transform(h, 1, 0, 0, 1, dx, dy);
+              if (c.fill && !local.made.includes(h)) m.FPDFPageObj_SetFillColor(h, ...c.fill);
+            }
+            results.push({ page: pageIndex, index: c.parts[0].index, font: font.name, fallback: local.fallback });
+            continue;
+          }
           const set = c.text.trim() ? await typeset(x, doc, page, ps, c, frame, font, fallback, loadFont) : { made: [] as number[] };
           if (!set) {
             results.push({ page: pageIndex, index: c.parts[0].index, font: font.name, error: "glyphs" });
