@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { autoDownload, setAutoDownload } from "@/lib/settings";
 import { ArrowRight, Check, Copy, Download, FileArchive, RefreshCw, ShieldCheck, Server } from "lucide-react";
 import { useI18n } from "../I18n";
 import { ToolIcon } from "../ToolIcon";
@@ -78,6 +79,32 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
 
   // The download button's arrow drops into the tray on each click.
   const [drops, setDrops] = useState(0);
+  const saveZip = async () => {
+    setZipping(true);
+    setZipTooLarge(false);
+    try {
+      save(await zipAll(outputs), `${tool.slug}-${outputs.length}-files.zip`);
+      setDrops((n) => n + 1);
+    } catch (e) {
+      const { ZipTooLargeError } = await prepareResults();
+      if (!(e instanceof ZipTooLargeError)) throw e;
+      setZipTooLarge(true);
+    } finally {
+      setZipping(false);
+    }
+  };
+  // "Download automatically" (src/lib/settings.ts): several results save themselves as one zip,
+  // once, as soon as they're shown. (A single file always starts downloading; see below.)
+  const [auto, setAuto] = useState(() => autoDownload());
+  const [autoDone, setAutoDone] = useState(false);
+  const autoRan = useRef(false);
+  const autoSave = useEffectEvent(() => {
+    if (!autoDownload() || autoRan.current || outputs.length < 2) return;
+    autoRan.current = true;
+    void saveZip();
+    setAutoDone(true);
+  });
+  useEffect(() => { const id = setTimeout(autoSave, 0); return () => clearTimeout(id); }, []);
 
   // Single file: start the download right away, like users expect.
   const autoSaved = useRef<Output[] | null>(null);
@@ -270,25 +297,21 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
             <Download key={drops} size={20} className={drops ? "dl-drop" : ""} /> {t("res.download")}
           </button>
         ) : (
-          <button className="btn btn-primary btn-lg" disabled={zipping} onClick={async () => {
-            setZipping(true);
-            setZipTooLarge(false);
-            try {
-              save(await zipAll(outputs), `${tool.slug}-${outputs.length}-files.zip`);
-              setDrops((n) => n + 1);
-            } catch (e) {
-              const { ZipTooLargeError } = await prepareResults();
-              if (!(e instanceof ZipTooLargeError)) throw e;
-              setZipTooLarge(true);
-            } finally {
-              setZipping(false);
-            }
-          }}>
+          <button className="btn btn-primary btn-lg" disabled={zipping} onClick={saveZip}>
             <FileArchive key={drops} size={20} className={drops ? "dl-drop" : ""} /> {t("res.downloadAll")}
           </button>
         )}
         <button className="btn btn-quiet btn-lg" onClick={onReset}><RefreshCw size={18} /> {t("res.startOver")}</button>
       </div>
+      {outputs.length > 1 && (
+        <div className="mt-3 flex flex-col items-center gap-1 text-[13px] text-muted">
+          {autoDone && <p data-auto-downloaded>{t("res.autoDone")}</p>}
+          <label className="inline-flex cursor-pointer items-center gap-2">
+            <input type="checkbox" className="h-4 w-4 accent-[var(--brand)]" checked={auto} data-auto-download onChange={(e) => { setAuto(e.target.checked); setAutoDownload(e.target.checked); }} />
+            {t("res.autoDownload")}
+          </label>
+        </div>
+      )}
       {zipTooLarge && <p role="alert" className="mx-auto mt-3 max-w-[520px] text-[14px] text-danger">{t("res.zipTooLarge")}</p>}
       {/* Under the buttons, so opening it doesn't push Download away. */}
       {tool.id === "compress" && pdfs.length === 1 && outputs.length === 1 && originals?.length === 1 && <CompareQuality before={originals[0]} after={pdfs[0].blob} />}

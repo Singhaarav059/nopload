@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { AlertTriangle, ArrowRight, ChevronDown, Download, Loader2, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, ChevronDown, Download, Loader2, RotateCcw, X } from "lucide-react";
+import { savedSettings, saveSettings, forgetSettings } from "@/lib/settings";
 import { RecentFiles } from "../RecentFiles";
 import { useI18n } from "../I18n";
 import type { Stamp } from "./StampPreview";
@@ -96,6 +97,33 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   const handed = () => (peekHandoff() ?? []).filter((f) => tool.accept.includes(fileExt(f.name)));
   const [items, setItems] = useState<Item[]>(() => handed().map((file) => ({ id: uid(), file })));
   const [options, setOptions] = useState<Record<string, unknown>>(() => ({ ...defaultOptions(tool), ...preset }));
+  // The settings this tool was last used with on this device (src/lib/settings.ts), once the
+  // page is up (storage isn't there while the server renders). A landing page's preset wins.
+  const [fromSaved, setFromSaved] = useState(false);
+  const remember = useRef(false);
+  const loadSaved = useEffectEvent(() => {
+    if (preset) return;
+    const s = savedSettings(tool.id, tool.options);
+    if (!Object.keys(s).length) return;
+    setOptions((o) => ({ ...o, ...s }));
+    setFromSaved(true);
+  });
+  useEffect(() => { const id = setTimeout(loadSaved, 0); return () => clearTimeout(id); }, [toolId]);
+  // Only what the person sets is remembered, not what a hint or a file filled in.
+  useEffect(() => {
+    if (!remember.current) return;
+    remember.current = false;
+    saveSettings(tool.id, tool.options, options);
+  }, [tool, options]);
+  const setOpt = (k: string, v: unknown) => { remember.current = true; setOptions((o) => ({ ...o, [k]: v })); };
+  const resetOpts = () => { forgetSettings(tool.id); setFromSaved(false); setOptions({ ...defaultOptions(tool), ...preset }); };
+  const changedOpts = tool.options.some((d) => "default" in d && d.key in options && String(options[d.key]) !== String(d.default));
+  const savedLine = (fromSaved || changedOpts) && (
+    <p data-saved-settings className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
+      {fromSaved && <span>{t("ws.savedSettings")}</span>}
+      {changedOpts && <button type="button" className="inline-flex items-center gap-1 font-medium text-ink-2 underline decoration-line-strong underline-offset-2 hover:text-ink" onClick={resetOpts}><RotateCcw size={13} aria-hidden />{t("ws.resetDefaults")}</button>}
+    </p>
+  );
   const [stage, setStage] = useState<Stage>(() => (handed().length ? "work" : "select"));
   const openedWithFiles = useRef(items.length > 0);
   const [progress, setProgress] = useState<{ value: number; label?: string }>({ value: 0 });
@@ -575,6 +603,11 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   }
 
   if (view === "select") {
+    // Our own small sample file, to see what the tool does before using a real one.
+    // Not for tools whose input must be special (a locked or signed PDF).
+    const sample = ["unlock", "verify"].includes(tool.id) || tool.mode === "scan" ? null
+      : tool.accept.includes("pdf") ? { url: "/samples/sample.pdf", name: "sample.pdf", type: "application/pdf" }
+      : tool.accept.includes("png") ? { url: "/samples/sample.png", name: "sample.png", type: "image/png" } : null;
     return (
       <div>
         {warn}
@@ -591,6 +624,21 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
           <Dropzone tool={tool} onFiles={addFiles} over={over} />
           <ToolFacts tool={tool} />
         </div>
+        {sample && (
+          <p className="mt-4 text-center">
+            <button type="button" data-try-sample className="text-[14px] text-ink-2 underline decoration-line-strong underline-offset-4 hover:text-ink"
+              onClick={async () => {
+                const r = await fetch(sample.url).catch(() => null);
+                if (!r?.ok) return;
+                const blob = await r.blob();
+                // A tool that needs two files (merge, compare) gets the sample twice.
+                const n = Math.max(1, tool.minFiles ?? 1);
+                void addFiles(Array.from({ length: n }, (_, i) => new File([blob], n > 1 ? sample.name.replace(".", `-${i + 1}.`) : sample.name, { type: sample.type })));
+              }}>
+              {t("ws.trySample")}
+            </button>
+          </p>
+        )}
         {tool.id === "htmlToPdf" && <PasteHtml onFile={(f) => void addFiles([f])} />}
       </div>
     );
@@ -640,7 +688,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         {errorBox}
         {/* No file board: the chat names its file in a slim bar of its own. */}
         <ChatView key={items[0].id} file={files[0]} options={options} defs={tool.options}
-          onOption={(k, v) => setOptions((o) => ({ ...o, [k]: v }))} onError={(e) => void drop(items[0].id, files[0], e)}
+          onOption={setOpt} onError={(e) => void drop(items[0].id, files[0], e)}
           onClose={() => { setItems([]); reset(); }} />
       </div>
     );
@@ -666,7 +714,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         {dropHint}
         {errorBox}
         {tool.options.length > 0 && tool.options.length <= 2 && (
-          <div className="mb-4 max-w-[420px]"><Options restore defs={tool.options} values={options} onChange={(k, v) => setOptions((o) => ({ ...o, [k]: v }))} /></div>
+          <div className="mb-4 max-w-[420px]"><Options restore defs={tool.options} values={options} onChange={setOpt} /></div>
         )}
         {/* Several settings (Redact's resolution, box look, OCR language): folded, so the page
             comes first instead of a screen further down. */}
@@ -675,7 +723,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-[15px] font-semibold [&::-webkit-details-marker]:hidden">
               {t("ws.options")} <ChevronDown size={18} aria-hidden className="text-muted transition-transform group-open:rotate-180" />
             </summary>
-            <div className="mt-3"><Options restore defs={tool.options} values={options} onChange={(k, v) => setOptions((o) => ({ ...o, [k]: v }))} /></div>
+            <div className="mt-3">{savedLine}<Options restore defs={tool.options} values={options} onChange={setOpt} /></div>
           </details>
         )}
         {/* Crop and redact take a batch: the first file is on the canvas, the rest get the same box or searches. */}
@@ -739,7 +787,8 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         </div>
         <aside className="card h-max p-5 lg:sticky lg:top-[88px]">
           <p className="mb-5 text-[14px] font-medium">{t("ws.options")}</p>
-          <Options restore defs={tool.options} values={options} notes={notes} onChange={(k, v) => setOptions((o) => ({ ...o, [k]: v }))} />
+          {savedLine}
+          <Options restore defs={tool.options} values={options} notes={notes} onChange={setOpt} />
           {tool.ai && <AiNotice task={tool.id} />}
           <button className="btn btn-primary btn-lg mt-6 hidden w-full lg:inline-flex" onClick={start}>
             {t(`tool.${tool.id}.action`)} <ArrowRight size={18} className="rtl:rotate-180" />

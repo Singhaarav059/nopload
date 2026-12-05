@@ -44,6 +44,9 @@ for (const name of engines) {
   // Opens the tool with report.pdf (3 pages) and waits for every thumbnail.
   const ready = async () => {
     await page.goto(base + "/en/rotate-pdf", { waitUntil: "load" });
+    // Each case starts from the defaults: the tool remembers the last angle (src/lib/settings.ts).
+    await page.evaluate(() => localStorage.removeItem("allkit:settings:rotate"));
+    await page.reload({ waitUntil: "load" });
     // Hydrated, including the file input: a file set before React listens is lost.
     await page.waitForFunction(() => {
       const live = (el) => !!el && Object.keys(el).some((k) => k.startsWith("__reactProps"));

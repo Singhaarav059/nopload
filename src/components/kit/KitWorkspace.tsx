@@ -1,6 +1,7 @@
 "use client";
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { savedSettings, saveSettings } from "@/lib/settings";
 
 const noop = () => () => {};
 import { ArrowLeftRight, Check, ClipboardPaste, Copy, Download, Loader2, Play, RotateCcw, Share2, X } from "lucide-react";
@@ -104,6 +105,16 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const { locale } = useI18n();
   const kui = (_: KitStrings | undefined, k: KitUiKey, v?: Record<string, string | number>) => kuiIn(s, k, v, locale);
   const [o, setO] = useState<Vals>(() => defaults(tool.opts));
+  // The settings this tool was last used with on this device (src/lib/settings.ts): put back once
+  // the page is up, then every change kept. Reset (all defaults again) forgets them.
+  const loaded = useRef(false);
+  const loadSaved = useEffectEvent(() => {
+    loaded.current = true;
+    const v = savedSettings(`kit:${tool.slug}`, tool.opts ?? []);
+    if (Object.keys(v).length) setO((cur) => ({ ...cur, ...(v as Vals) }));
+  });
+  useEffect(() => { const id = setTimeout(loadSaved, 0); return () => clearTimeout(id); }, [tool.slug]);
+  useEffect(() => { if (loaded.current) saveSettings(`kit:${tool.slug}`, tool.opts ?? [], o); }, [tool, o]);
   // A converter: "From" can pick a file format (Excel) where the input is otherwise typed.
   const conv = tool.convert;
   const fromVal = conv?.from ? String(o[conv.from]) : "";
