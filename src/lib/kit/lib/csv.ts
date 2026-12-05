@@ -79,3 +79,98 @@ export function stats(nums: number[]) {
 
 // Numbers pasted in any shape: lines, commas, spaces, tabs.
 export const numbersIn = (s: string) => (s.replace(/(?<=\d),(?=\d{3}(?!\d))/g, "").match(/-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/gi) ?? []).map(Number).filter(Number.isFinite);
+
+// ---- Join and lookup (Merge CSV Files) ----
+
+const SUFFIX = new Set(["ltd", "limited", "inc", "incorporated", "llc", "llp", "corp", "corporation", "co", "company", "plc", "pvt", "private", "gmbh", "sa", "ag", "bv", "the"]);
+// A key as people would call it the same: case, accents, punctuation and spaces ignored.
+export const plainKey = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+// Fuzzy: also without company endings ("Infosys Ltd" = "Infosys Limited").
+export const fuzzyKey = (s: string) => plainKey(s).split(" ").filter((w) => !SUFFIX.has(w)).join(" ");
+function editDistance(a: string, b: string) {
+  if (a === b) return 0;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+export const similarity = (a: string, b: string) => { const m = Math.max(a.length, b.length); return m ? 1 - editDistance(a, b) / m : 1; };
+
+export type JoinOptions = { key: number; keyOther: number; kind: "left" | "inner" | "full"; fuzzy: boolean; all: boolean; threshold?: number };
+export type Joined = { head: string[]; rows: string[][]; unmatched: string[][]; unused: string[][]; fuzzyPairs: { a: string; b: string; score: number }[] };
+
+// Rows of `main` get the columns of `other` whose key matches. Exact (ignoring case and spacing) first; with `fuzzy`, the closest
+// key above the threshold if there is no exact one. `all`: every matching row (rows repeat); otherwise the first, as VLOOKUP does.
+export function joinTables(main: Table, other: Table, op: JoinOptions): Joined {
+  const th = op.threshold ?? 0.84;
+  const otherCols = other.head.map((_, i) => i).filter((i) => i !== op.keyOther);
+  const taken = new Set(main.head);
+  const addHead = otherCols.map((i) => { const base = other.head[i] || `Column ${i + 1}`; let h = base, n = 2; while (taken.has(h)) h = `${base} (${n++})`; taken.add(h); return h; });
+  const head = [...main.head, ...addHead];
+  const exact = new Map<string, number[]>(), loose = new Map<string, number[]>();
+  const push = (m: Map<string, number[]>, k: string, i: number) => { const l = m.get(k); if (l) l.push(i); else m.set(k, [i]); };
+  other.rows.forEach((r, i) => {
+    const k = plainKey(r[op.keyOther] ?? ""); if (!k) return;
+    push(exact, k, i); push(loose, fuzzyKey(r[op.keyOther] ?? "") || k, i);
+  });
+  const looseKeys = [...loose.keys()];
+  const used = new Set<number>(), rows: string[][] = [], unmatched: string[][] = [], fuzzyPairs: Joined["fuzzyPairs"] = [];
+  const blank = otherCols.map(() => "");
+  for (const r of main.rows) {
+    const raw = r[op.key] ?? "", k = plainKey(raw);
+    let hit = k ? exact.get(k) : undefined;
+    if (!hit && op.fuzzy && k) {
+      const f = fuzzyKey(raw) || k;
+      hit = loose.get(f);
+      if (!hit) {
+        let best = "", bs = 0;
+        for (const lk of looseKeys) { const s = similarity(f, lk); if (s > bs) { bs = s; best = lk; } }
+        if (best && bs >= th) { hit = loose.get(best); }
+      }
+      if (hit) { const b = other.rows[hit[0]][op.keyOther] ?? ""; fuzzyPairs.push({ a: raw, b, score: Math.round(similarity(f, fuzzyKey(b) || plainKey(b)) * 100) / 100 }); }
+    }
+    if (!hit) { unmatched.push(r); if (op.kind !== "inner") rows.push([...r, ...blank]); continue; }
+    for (const i of op.all ? hit : hit.slice(0, 1)) { used.add(i); rows.push([...r, ...otherCols.map((c) => other.rows[i][c] ?? "")]); }
+  }
+  const unused = other.rows.filter((_, i) => !used.has(i));
+  if (op.kind === "full") for (const r of unused) { const row = main.head.map(() => ""); row[op.key] = r[op.keyOther] ?? ""; rows.push([...row, ...otherCols.map((c) => r[c] ?? "")]); }
+  return { head, rows, unmatched, unused, fuzzyPairs };
+}
+
+// ---- Pivot table (CSV Studio) ----
+
+export type Agg = "sum" | "count" | "avg" | "min" | "max";
+export type Pivot = { head: string[]; rows: (string | number)[][]; cols: string[]; rowKeys: string[][]; grid: number[][]; rowTotals: number[]; colTotals: number[]; total: number };
+
+// Group rows by one or two row fields (and optionally a column field) and add up a value field.
+// Text in a number column is skipped. A group with no numbers is NaN (blank), except count.
+export function pivotTable(t: Table, rowFields: number[], colField: number, valField: number, agg: Agg): Pivot {
+  const blank = (v: string | undefined) => (v ?? "").trim() || "(blank)";
+  const coll = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+  const cks = colField >= 0 ? [...new Set(t.rows.map((r) => blank(r[colField])))].sort(coll.compare) : [""];
+  const cIndex = new Map(cks.map((c, i) => [c, i]));
+  type Cell = { n: number; sum: number; min: number; max: number };
+  const fresh = (): Cell => ({ n: 0, sum: 0, min: Infinity, max: -Infinity });
+  const add = (c: Cell, v: number) => { c.n++; c.sum += v; c.min = Math.min(c.min, v); c.max = Math.max(c.max, v); };
+  const groups = new Map<string, { key: string[]; cells: Cell[]; all: Cell }>();
+  const colAll = cks.map(fresh), grand = fresh();
+  for (const r of t.rows) {
+    const key = rowFields.map((f) => blank(r[f])), id = JSON.stringify(key);
+    let g = groups.get(id);
+    if (!g) { g = { key, cells: cks.map(fresh), all: fresh() }; groups.set(id, g); }
+    const raw = valField >= 0 ? (r[valField] ?? "") : "";
+    if (agg !== "count" && !isNum(raw)) continue;
+    const v = agg === "count" ? 0 : toNum(raw), ci = colField >= 0 ? cIndex.get(blank(r[colField]))! : 0;
+    for (const c of [g.cells[ci], g.all, colAll[ci], grand]) add(c, v);
+  }
+  const out = (c: Cell) => (agg === "count" ? c.n : !c.n ? NaN : agg === "sum" ? c.sum : agg === "avg" ? c.sum / c.n : agg === "min" ? c.min : c.max);
+  const list = [...groups.values()].sort((a, b) => { for (let i = 0; i < a.key.length; i++) { const d = coll.compare(a.key[i], b.key[i]); if (d) return d; } return 0; });
+  const grid = list.map((g) => g.cells.map(out)), rowTotals = list.map((g) => out(g.all));
+  const fieldNames = rowFields.map((f) => t.head[f] || `Column ${f + 1}`);
+  const head = [...fieldNames, ...(colField >= 0 ? [...cks, "Total"] : [agg])];
+  const rows = list.map((g, i) => [...g.key, ...grid[i], ...(colField >= 0 ? [rowTotals[i]] : [])]);
+  return { head, rows, cols: cks, rowKeys: list.map((g) => g.key), grid, rowTotals, colTotals: colAll.map(out), total: out(grand) };
+}

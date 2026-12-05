@@ -2,6 +2,7 @@ import { type KitTool, type Out, type Opt, type Vals, jsonProblem, xmlProblem, l
 import { diffHtml, caseOf, slug } from "./text";
 import { parseYaml, stringifyYaml } from "./lib/yaml";
 import { parseCsv } from "./lib/csv";
+import { parseRegex, explainRegex, railroadSvg } from "./lib/regexplain";
 import { md5, crc32, digest, hmac, b64url, fromB64url, utf8, b64, hex } from "./lib/hash";
 import { km } from "./msg";
 
@@ -511,7 +512,7 @@ export async function jwtDecode(token: string, keyText: string, b64 = false): Pr
 const indentOf = (v: unknown) => (/^\d+$/.test(String(v)) ? " ".repeat(Math.min(16, Number(v))) : String(v));
 
 export const DEV_TOOLS: KitTool[] = [
-  d({ slug: "regex-tester", name: "Regex Tester", desc: "Test a regular expression with live matches and groups", featured: true, sample: "Contact: ada@example.com, lin@test.org\nOrder #4521 shipped 2026-12-03", opts: [tx("re", "Pattern", "[\\w.+-]+@[\\w-]+\\.\\w+"), tx("flags", "Flags", "g"), tx("rep", "Replace with (optional)", "")], run: ({ text, o }) => {
+  d({ slug: "regex-tester", name: "Regex Tester", desc: "Test a regular expression with live matches and groups", featured: true, sample: "Contact: ada@example.com, lin@test.org\nOrder #4521 shipped 2026-12-03", opts: [tx("re", "Pattern", "[\\w.+-]+@[\\w-]+\\.\\w+"), tx("flags", "Flags", "g"), tx("rep", "Replace with (optional)", ""), tog("explain", "Explain the pattern in words, with a diagram", true)], run: ({ text, o }) => {
     let re: RegExp;
     try { re = new RegExp(String(o.re), String(o.flags).includes("g") ? String(o.flags) : `${o.flags}g`); } catch (e) { return { error: (e as Error).message }; }
     // Up to 100,000 matches counted and listed (the table shows 2,000; Copy and CSV have them all); 5,000 highlighted.
@@ -523,6 +524,12 @@ export const DEV_TOOLS: KitTool[] = [
     html += esc(text.slice(last));
     const parts: Out[] = [{ stats: [[km("Matches"), ms.length], [km("Groups"), ms[0] ? ms[0].length - 1 : 0]] }, { html: `<style>body{font:14px/1.7 ui-monospace,monospace;white-space:pre-wrap;padding:12px;margin:0}mark{background:#ffe27a;border-radius:3px}@media (prefers-color-scheme:dark){body{background:#1b1b1a;color:#eee}mark{background:#806a10;color:#fff}}</style>${html}` }, { table: { head: ["#", km("Match"), km("Index"), ...Array.from({ length: Math.max(0, (ms[0]?.length ?? 1) - 1) }, (_, i) => km("Group {n}", { n: i + 1 }))], rows: ms.map((m, i) => [i + 1, m[0], m.index ?? 0, ...m.slice(1).map((g) => g ?? "")]) } }];
     if (o.rep) parts.push({ text: text.replace(re, String(o.rep)) });
+    if (o.explain) {
+      try {
+        const ast = parseRegex(String(o.re)), fl = String(o.flags);
+        parts.push({ text: explainRegex(ast, fl).join("\n"), name: "regex-explained.txt" }, { svg: railroadSvg(ast, fl), name: "regex-diagram.svg" });
+      } catch { /* a pattern the reader doesn't know: the matches above still stand */ }
+    }
     return { parts };
   } }),
   ref("regex-library", "Regex Library", "Ready-made patterns for emails, URLs, dates and more", ["Pattern", "Regex"], REGEXES),

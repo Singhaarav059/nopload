@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Download, FileUp, Plus, Search, Trash2, Undo2, X } from "lucide-react";
-import { columnType, isNum, stats, table as parseTable, toCsv, toNum, type Table } from "@/lib/kit/lib/csv";
+import { columnType, isNum, pivotTable, stats, table as parseTable, toCsv, toNum, type Agg, type Table } from "@/lib/kit/lib/csv";
 import { fmt } from "@/lib/kit/types";
 import { clearHandoff, peekHandoff } from "../handoff";
 import { N_, useKitT } from "../words";
@@ -55,6 +55,7 @@ export default function CsvStudio() {
   const [edit, setEdit] = useState<{ r: number; c: number } | null>(null);
   const [msg, setMsg] = useState("");
   const [paste, setPaste] = useState<string | null>(null);
+  const [pivotOpen, setPivotOpen] = useState(false);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName)) { e.preventDefault(); undo(); } };
@@ -188,9 +189,11 @@ export default function CsvStudio() {
         <button type="button" className="btn" onClick={addRow}><Plus size={16} />{t("Add row")}</button>
         <button type="button" className="btn" onClick={undo} disabled={!past.length} title="Ctrl+Z / ⌘Z"><Undo2 size={16} />{t("Undo")}{past.length ? ` (${past.length})` : ""}</button>
         {actions.map(([label, f]) => <button key={label} type="button" className="pill h-9 px-3" onClick={f}>{label}</button>)}
+        <button type="button" className="pill h-9 px-3" aria-pressed={pivotOpen} onClick={() => setPivotOpen(!pivotOpen)}>{t("Pivot table")}</button>
         <span className="text-muted">{t("Double-click a cell, or select it and press Enter, to edit it.")}</span>
       </div>
       {msg && <p role="status" className="text-[14px] text-muted">{msg}</p>}
+      {pivotOpen && data.head.length > 0 && <PivotPanel data={data} name={name} onUse={(p) => { setData(p); setSort(null); setFocus(0); setShow(PAGE); setMsg(t("The pivot is now the table. Undo brings your data back.")); setPivotOpen(false); }} />}
 
       {data.head.length > 0 && (
         <section className="grid gap-4 md:grid-cols-2">
@@ -227,5 +230,102 @@ export default function CsvStudio() {
         {(["csv", "tsv", "json", "md", "sql"] as const).map((k) => <button key={k} type="button" className="btn" onClick={() => exportAs(k, true)}><Download size={16} />{k === "md" ? "Markdown" : k.toUpperCase()}</button>)}
       </div>
     </div>
+  );
+}
+
+// ---- Pivot table: fields dragged (or picked) into rows, columns and values ----
+
+const AGG_NAME: Record<Agg, string> = { sum: N_("Sum"), count: N_("Count"), avg: N_("Average"), min: N_("Min"), max: N_("Max") };
+type Zone = "rows" | "cols" | "vals";
+
+function PivotPanel({ data, name, onUse }: { data: Table; name: string; onUse: (t: Table) => void }) {
+  const t = useKitT();
+  const [rows, setRows] = useState<number[]>([]);
+  const [cols, setCols] = useState(-1);
+  const [val, setVal] = useState(-1);
+  const [agg, setAgg] = useState<Agg>("sum");
+  const [drag, setDrag] = useState<number | null>(null);
+  const h = (c: number) => data.head[c] || t("Column {n}", { n: c + 1 });
+  const types = useMemo(() => data.head.map((_, i) => columnType(data.rows.slice(0, 2000).map((r) => r[i] ?? ""))), [data]);
+  // The table can change under the panel (a column deleted); fields past the end are ignored.
+  const width = data.head.length;
+  const rowsOk = useMemo(() => rows.filter((c) => c < width), [rows, width]), colsOk = cols < width ? cols : -1, valOk = val < width ? val : -1;
+  const result = useMemo(() => (rowsOk.length && (agg === "count" || valOk >= 0) ? pivotTable(data, rowsOk, colsOk, valOk, agg) : null), [data, rowsOk, colsOk, valOk, agg]);
+
+  const drop = (z: Zone, c: number | null) => {
+    if (c == null) return;
+    if (z === "rows") setRows((r) => (r.includes(c) ? r : [...r, c].slice(-2)));
+    else if (z === "cols") setCols(c);
+    else { setVal(c); if (agg !== "count" && types[c] !== "integer" && types[c] !== "number") setAgg("count"); }
+    setDrag(null);
+  };
+  const zoneBox = (z: Zone, label: string, chips: number[], clear: (c: number) => void) => (
+    <div className={`min-h-[72px] rounded-lg border border-dashed p-2 ${drag != null ? "border-ink/60" : "border-line"}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); drop(z, drag); }}>
+      <div className="mb-1 text-[12px] font-medium text-muted">{label}</div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {chips.map((c) => <span key={c} className="pill inline-flex h-8 items-center gap-1 ps-3 pe-1 text-[13px]">{h(c)}<button type="button" className="icon-btn h-6 w-6" aria-label={t("Remove {name}", { name: h(c) })} onClick={() => clear(c)}><X size={12} /></button></span>)}
+        <select className="field h-8 w-auto py-0 text-[13px] pointer-coarse:h-11" value="" aria-label={t("Add to {zone}", { zone: label })} onChange={(e) => { if (e.target.value) drop(z, +e.target.value); }}>
+          <option value="">{t("Add field…")}</option>{data.head.map((_, i) => <option key={i} value={i}>{h(i)}</option>)}
+        </select>
+      </div>
+    </div>
+  );
+  const f = (n: number) => (Number.isNaN(n) ? "" : agg === "count" ? n.toLocaleString() : fmt(n));
+  const cell = (x: string | number) => (typeof x === "number" ? (Number.isNaN(x) ? "" : x) : x);
+  const bars = result ? result.rowTotals.slice(0, 30) : [], bmax = Math.max(1e-9, ...bars.map((b) => Math.abs(b) || 0));
+  const download = () => {
+    if (!result) return;
+    const total = [t("Total"), ...Array(Math.max(0, rowsOk.length - 1)).fill(""), ...(colsOk >= 0 ? [...result.colTotals, result.total] : [result.total])];
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + toCsv([result.head, ...result.rows.map((r) => r.map(cell)), total])], { type: "text/csv;charset=utf-8" })); a.download = `${name}-pivot.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  return (
+    <section className="card grid gap-3 p-4" aria-label={t("Pivot table")}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[14px] font-medium">{t("Pivot table")}</span>
+        <span className="text-[13px] text-muted">{t("Drag a field into Rows, Columns or Values, or use the pickers.")}</span>
+      </div>
+      <div className="flex flex-wrap gap-1.5" aria-label={t("Fields")}>
+        {data.head.map((_, c) => <span key={c} draggable onDragStart={() => setDrag(c)} onDragEnd={() => setDrag(null)} className="pill h-8 cursor-grab px-3 text-[13px]">{h(c)}</span>)}
+      </div>
+      <div className="grid gap-2 md:grid-cols-3">
+        {zoneBox("rows", t("Rows (up to 2)"), rowsOk, (c) => setRows(rows.filter((x) => x !== c)))}
+        {zoneBox("cols", t("Columns"), colsOk >= 0 ? [colsOk] : [], () => setCols(-1))}
+        <div className="grid gap-2">
+          {zoneBox("vals", t("Values"), valOk >= 0 ? [valOk] : [], () => setVal(-1))}
+          <label className="flex items-center gap-2 text-[13px] text-muted">{t("Combine with")}
+            <select className="field h-8 w-auto py-0 text-[13px] pointer-coarse:h-11" value={agg} onChange={(e) => setAgg(e.target.value as Agg)}>{(Object.keys(AGG_NAME) as Agg[]).map((k) => <option key={k} value={k}>{t(AGG_NAME[k])}</option>)}</select>
+          </label>
+        </div>
+      </div>
+      {!result && <p className="text-[14px] text-muted">{agg === "count" || valOk >= 0 ? t("Add a field to Rows to see the table.") : t("Pick a number field for Values, or choose Count.")}</p>}
+      {result && (
+        <>
+          <div className="overflow-auto rounded-lg border border-line" style={{ maxHeight: 360 }}>
+            <table className="w-full border-collapse text-[14px] tabular">
+              <thead className="sticky top-0 bg-surface"><tr>{result.head.map((x, i) => <th key={i} className={`border-b border-line p-2 text-left font-semibold ${i >= rowsOk.length ? "text-right" : ""}`}>{colsOk < 0 && i === rowsOk.length ? t(AGG_NAME[agg]) : x}</th>)}</tr></thead>
+              <tbody>
+                {result.rows.slice(0, 500).map((r, ri) => <tr key={ri} className="border-b border-line/70">{r.map((x, i) => <td key={i} className={`p-2 ${i >= rowsOk.length ? "text-right" : ""}`}>{typeof x === "number" ? f(x) : x}</td>)}</tr>)}
+              </tbody>
+              <tfoot><tr className="font-semibold"><td className="p-2" colSpan={rowsOk.length}>{t("Total")}</td>{colsOk >= 0 && result.colTotals.map((x, i) => <td key={i} className="p-2 text-right">{f(x)}</td>)}<td className="p-2 text-right">{f(result.total)}</td></tr></tfoot>
+            </table>
+          </div>
+          {result.rows.length > 500 && <p className="text-[13px] text-muted">{t("Showing the first 500 groups; the download has all {n}.", { n: result.rows.length.toLocaleString() })}</p>}
+          <div className="grid gap-1" aria-label={t("Chart")}>
+            {bars.map((b, i) => (
+              <div key={i} className="grid grid-cols-[minmax(80px,160px)_1fr_auto] items-center gap-2 text-[13px]">
+                <span className="truncate" title={result.rowKeys[i].join(" · ")}>{result.rowKeys[i].join(" · ")}</span>
+                <span className="h-4 rounded-sm bg-surface-2"><span className="block h-full rounded-sm bg-ink/70" style={{ width: `${((Math.abs(b) || 0) / bmax) * 100}%` }} /></span>
+                <span className="tabular text-muted">{f(b)}</span>
+              </div>
+            ))}
+            {result.rowTotals.length > bars.length && <span className="text-[13px] text-muted">{t("The chart shows the first {n} groups.", { n: bars.length })}</span>}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn" onClick={download}><Download size={16} />{t("Download pivot as CSV")}</button>
+            <button type="button" className="btn" onClick={() => onUse({ head: result.head, rows: result.rows.map((r) => r.map((x) => String(cell(x)))) })}>{t("Open the pivot as the table")}</button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
