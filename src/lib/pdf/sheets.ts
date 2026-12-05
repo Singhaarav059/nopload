@@ -183,6 +183,7 @@ export type Statement = {
   dates: (Date | null)[][]; // per row, per date column (index into cols.dates)
   cols: StatementCols;
   newestFirst: boolean;
+  tx: number[]; // the rows that are transactions (not totals), as indices into rows
   summary: {
     from: Date | null; to: Date | null; count: number;
     opening: number; moneyIn: number; moneyOut: number; closing: number; computed: number; ok: boolean;
@@ -265,7 +266,7 @@ export function readStatement(rows: string[][], context: string[] = []): Stateme
   const statedOpening = statedBalance(all, "opening"), statedClosing = statedBalance(all, "closing");
   const ok = near(computed, closing) && (statedOpening === null || near(statedOpening, opening)) && (statedClosing === null || near(statedClosing, closing));
   return {
-    rows: out, dates, newestFirst,
+    rows: out, dates, newestFirst, tx: out.flatMap((r, i) => (i && !isTotal(r) ? [i] : [])),
     cols: { date: dateCols[0], dates: dateCols, balance, debit, credit, amount },
     summary: {
       from: when.length ? new Date(Math.min(...when)) : null, to: when.length ? new Date(Math.max(...when)) : null, count,

@@ -12,7 +12,136 @@ export type PageDiff = PagePair & {
   changes: Change[];
   added: number;
   removed: number;
+  // The numbers, amounts and dates that changed on this row (figureChanges).
+  figures: FigureChange[];
 };
+
+// ── Changed figures: every number, amount, percentage and date that differs
+// between the two versions, paired up ("₹12,000 → ₹15,000"). Words are
+// compared as a list, so text that only re-wrapped (new line breaks, other
+// spacing) changes nothing, and a figure written with the same digits another
+// way ("12000" for "12,000") isn't a change.
+
+export type FigureKind = "money" | "date" | "percent" | "number";
+export type FigureChange = { kind: FigureKind; before: string | null; after: string | null; context: string; a: number | null; b: number | null };
+export type Figure = { text: string; kind: FigureKind };
+
+const MONTH = String.raw`(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)`;
+const NUM = String.raw`[-−+]?\d{1,3}(?:[,  ']\d{3})+(?:\.\d+)?|[-−+]?\d+(?:[.,]\d+)?`;
+const CUR = String.raw`(?:[$€£¥₹₩₽¢]|Rs\.?|INR|USD|EUR|GBP|AUD|CAD|JPY|CHF|AED|SGD)`;
+const SCALE = String.raw`(?:\s?(?:k|m|bn|mn|cr|crores?|lakhs?|lacs?|million|billion|thousand)(?![\p{L}\p{N}]))?`;
+const DATE = [
+  String.raw`\d{4}-\d{1,2}-\d{1,2}`,
+  String.raw`\d{1,2}[/.-]\d{1,2}[/.-](?:\d{4}|\d{2})`,
+  String.raw`\d{1,2}(?:st|nd|rd|th)?\s${MONTH}\.?,?\s\d{4}`,
+  String.raw`${MONTH}\.?\s\d{1,2}(?:st|nd|rd|th)?,?\s\d{4}`,
+  String.raw`${MONTH}\.?\s\d{4}`,
+].join("|");
+const FIGURE = new RegExp(
+  String.raw`(?<![\p{L}\p{N}])(?:(?<date>${DATE})|(?<money>${CUR}\s?(?:${NUM})${SCALE}(?:\/-)?|(?:${NUM})\s?${CUR}(?:\/-)?)|(?<percent>(?:${NUM})\s?%)|(?<number>${NUM}))(?![\p{L}\p{N}])`,
+  "giu",
+);
+
+// The figures in a stretch of text, in order.
+export function figuresIn(text: string): Figure[] {
+  const out: Figure[] = [];
+  for (const m of text.matchAll(FIGURE)) {
+    const g = m.groups ?? {};
+    const kind: FigureKind = g.date ? "date" : g.money ? "money" : g.percent ? "percent" : "number";
+    out.push({ text: m[0].replace(/\s+/g, " ").trim(), kind });
+  }
+  return out;
+}
+
+// Two ways of writing the same figure are one figure: spacing, thousands separators, the minus sign.
+const figureKey = (f: Figure) => `${f.kind}:${f.text.toLowerCase().replace(/[\s,  ']/g, "").replace(/−/g, "-")}`;
+// Words compare without the punctuation around them.
+const tokenKey = (t: string) => t.toLowerCase().replace(/^[("'“‘[«]+|[)"'”’\],.;:!?»]+$/g, "");
+
+// Figures in `side` that `other` doesn't have (each as many times as it has it).
+function without(side: Figure[], other: Figure[]) {
+  const left = new Map<string, number>();
+  for (const f of other) left.set(figureKey(f), (left.get(figureKey(f)) ?? 0) + 1);
+  return side.filter((f) => {
+    const k = figureKey(f), n = left.get(k) ?? 0;
+    if (n) left.set(k, n - 1);
+    return !n;
+  });
+}
+
+// The changed figures between one page's text and its counterpart's. Each
+// stretch of changed words is read with a few unchanged words on each side,
+// so "12 March 2026" → "15 March 2026" reads as two dates, not as 12 → 15.
+export function figureChanges(textA: string, textB: string): Omit<FigureChange, "a" | "b">[] {
+  const ta = textA.split(/\s+/).filter(Boolean);
+  const tb = textB.split(/\s+/).filter(Boolean);
+  const parts = diffArrays(ta.map(tokenKey), tb.map(tokenKey));
+  const out: Omit<FigureChange, "a" | "b">[] = [];
+  const PAD = 4;
+  let ia = 0, ib = 0;
+  // Unchanged words just before this stretch: the window never reaches into the last one.
+  let same = 0;
+  for (let p = 0; p < parts.length; p++) {
+    if (!parts[p].added && !parts[p].removed) {
+      same = parts[p].count ?? parts[p].value.length;
+      ia += same;
+      ib += same;
+      continue;
+    }
+    // One stretch of change: the removed and added words up to the next unchanged run.
+    let removed = 0, added = 0;
+    for (; p < parts.length && (parts[p].added || parts[p].removed); p++) {
+      const n = parts[p].count ?? parts[p].value.length;
+      if (parts[p].removed) removed += n;
+      else added += n;
+    }
+    // ...nor into the next one.
+    const next = Math.min(PAD, p < parts.length ? parts[p].count ?? parts[p].value.length : 0);
+    p--;
+    const before = ta.slice(ia - Math.min(PAD, same), ia);
+    same = 0;
+    const fa = figuresIn([...before, ...ta.slice(ia, ia + removed + next)].join(" "));
+    const fb = figuresIn([...before, ...tb.slice(ib, ib + added + next)].join(" "));
+    const ra = without(fa, fb);
+    const rb = without(fb, fa);
+    // What the figure is: the words just before the change ("Total due"), figures left out.
+    const lead = ta.slice(Math.max(0, ia - 6), ia).filter((w) => !figuresIn(w).length);
+    const context = (lead.length ? lead : tb.slice(ib + added, ib + added + 6).filter((w) => !figuresIn(w).length)).join(" ").replace(/[\s:–—-]+$/, "");
+    ia += removed;
+    ib += added;
+    // Paired in order, each with one of its own kind where there is one.
+    const used = new Set<number>();
+    for (const f of ra) {
+      let j = rb.findIndex((g, k) => !used.has(k) && g.kind === f.kind);
+      if (j < 0) j = rb.findIndex((_, k) => !used.has(k));
+      if (j >= 0) used.add(j);
+      out.push({ kind: f.kind, before: f.text, after: j >= 0 ? rb[j].text : null, context });
+    }
+    rb.forEach((g, k) => !used.has(k) && out.push({ kind: g.kind, before: null, after: g.text, context }));
+  }
+  return out;
+}
+
+// Every row's changed figures. A figure that left one page and turned up on
+// another (a paragraph moved) isn't a change.
+export function changedFigures(pairs: PagePair[], ta: string[], tb: string[]): FigureChange[][] {
+  const rows = pairs.map((pair) =>
+    figureChanges(pair.a === null ? "" : ta[pair.a], pair.b === null ? "" : tb[pair.b]).map((f): FigureChange => ({ ...f, a: pair.a, b: pair.b })));
+  const gone = new Map<string, FigureChange[]>();
+  for (const row of rows) for (const f of row) if (f.before !== null && f.after === null) {
+    const k = figureKey({ text: f.before, kind: f.kind });
+    gone.set(k, [...(gone.get(k) ?? []), f]);
+  }
+  const moved = new Set<FigureChange>();
+  for (const row of rows) for (const f of row) if (f.after !== null && f.before === null) {
+    const twin = gone.get(figureKey({ text: f.after, kind: f.kind }))?.find((g) => !moved.has(g) && (g.a !== f.a || g.b !== f.b));
+    if (twin) {
+      moved.add(twin);
+      moved.add(f);
+    }
+  }
+  return rows.map((row) => row.filter((f) => !moved.has(f)));
+}
 
 const wordSet = (text: string) => new Set(text.toLowerCase().split(/\s+/).filter(Boolean));
 
@@ -98,12 +227,14 @@ export async function textDiff(a: File, b: File): Promise<PageDiff[]> {
     const [pa, pb] = await Promise.all([onSide(a, "a", () => documentText(da)), onSide(b, "b", () => documentText(db))]);
     const ta = pa.map(plainText);
     const tb = pb.map(plainText);
-    return alignPages(ta, tb).map((pair) => {
+    const pairs = alignPages(ta, tb);
+    const figures = changedFigures(pairs, ta, tb);
+    return pairs.map((pair, i) => {
       const changes = diffWordsWithSpace(pair.a === null ? "" : ta[pair.a], pair.b === null ? "" : tb[pair.b]);
       const added = words(changes, "added");
       const removed = words(changes, "removed");
       const status = pair.a === null ? "added" : pair.b === null ? "removed" : added || removed ? "changed" : "same";
-      return { ...pair, status, changes, added, removed };
+      return { ...pair, status, changes, added, removed, figures: figures[i] };
     });
   } finally {
     await Promise.all([closePdf(da), closePdf(db)]);
