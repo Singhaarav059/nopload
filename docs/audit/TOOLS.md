@@ -661,3 +661,62 @@ Shared fixes that every kit tool gets: settings panel beside the work (sticky on
 | video-converter | 3 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
 | video-contact-sheet | 5 | done | all 41 audited; reverse part/loop, ringtone fades+normalise, speed/extract by part, thumbnail at % with size/WebP, video speed presets+format; recorder count-in, time limit, clean-up toggle; joiner crossfade clamp |
 
+## main PDF tools (53)
+
+The core tools (src/lib/tools.ts), translated into 32 languages. Checked with tests/qa/pdf-deep.mjs (every option, bad inputs, chaining) and in the page.
+
+| Tool | Options | Status | Notes |
+|---|---|---|---|
+| merge-pdf | 2 | checking | mode files |
+| split-pdf | 15 | checking | mode files |
+| extract-pages | 1 | checking | mode pages |
+| remove-pages | 0 | checking | mode pages |
+| organize-pdf | 0 | checking | mode pages |
+| n-up-pdf | 7 | checking | mode files |
+| pdf-booklet | 5 | checking | mode files |
+| remove-blank-pages | 4 | checking | mode files |
+| alternate-mix-pdf | 1 | checking | mode files |
+| scan-to-pdf | 9 | checking | mode scan |
+| compress-pdf | 13 | checking | mode files |
+| exam-photo-resizer | 14 | checking | mode files |
+| optimize-pdf-for-web | 0 | checking | mode files |
+| accessible-pdf | 2 | checking | mode files |
+| grayscale-pdf | 0 | checking | mode files |
+| repair-pdf | 0 | checking | mode files |
+| ocr-pdf | 5 | checking | mode files |
+| clean-up-scans | 9 | checking | mode files |
+| jpg-to-pdf | 12 | checking | mode files |
+| word-to-pdf | 0 | checking | mode files, server build |
+| powerpoint-to-pdf | 0 | checking | mode files, server build |
+| excel-to-pdf | 1 | checking | mode files, server build |
+| html-to-pdf | 5 | checking | mode url, server build |
+| pdf-to-jpg | 15 | checking | mode files |
+| pdf-to-word | 3 | checking | mode files |
+| pdf-to-powerpoint | 3 | checking | mode files |
+| pdf-to-excel | 6 | checking | mode files |
+| pdf-to-pdfa | 5 | checking | mode files |
+| pdf-to-markdown | 2 | checking | mode files |
+| summarize-pdf | 2 | checking | mode files |
+| chat-with-pdf | 0 | checking | mode chat |
+| read-pdf-aloud | 0 | checking | mode listen |
+| translate-pdf | 2 | checking | mode files |
+| pdf-viewer | 0 | checking | mode view |
+| rotate-pdf | 1 | checking | mode pages |
+| add-page-numbers | 25 | checking | mode files |
+| add-watermark | 27 | checking | mode files |
+| crop-pdf | 1 | checking | mode editor |
+| edit-pdf | 0 | checking | mode editor |
+| pdf-forms | 1 | checking | mode editor |
+| add-header-footer | 13 | checking | mode files |
+| resize-pdf | 7 | checking | mode files |
+| edit-pdf-metadata | 9 | checking | mode files |
+| pdf-bookmarks | 3 | checking | mode files |
+| flatten-pdf | 1 | checking | mode files |
+| pdf-attachments | 1 | checking | mode files |
+| sanitize-pdf | 5 | checking | mode files |
+| unlock-pdf | 1 | checking | mode files |
+| protect-pdf | 15 | checking | mode files |
+| sign-pdf | 0 | checking | mode editor |
+| verify-pdf-signature | 0 | checking | mode check |
+| redact-pdf | 4 | checking | mode editor |
+| compare-pdf | 0 | checking | mode compare |
