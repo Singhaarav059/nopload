@@ -13,7 +13,11 @@ const spec = {
     // the confirm field's eye shows it there too.
     suggested: {
       set: async (h) => {
-        await h.page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+        // Chromium lets a test read the clipboard back; WebKit has no such permission, so there
+        // the Copy button's own "done" is what's checked.
+        // (Asking WebKit for it fails, and the failed ask breaks the context's next page.)
+        const canRead = h.page.context().browser()?.browserType().name() === "chromium";
+        if (canRead) await h.page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
         await h.icon("sparkles").click();
         const field = h.page.locator('main input[id$="-password"]').first();
         const again = h.page.locator('main input[id$="-confirmPassword"]').first();
@@ -26,8 +30,10 @@ const spec = {
         must((await again.getAttribute("type")) === "text", "the confirm field's eye didn't show it");
         await h.page.locator("main [data-copy-password]").click();
         await h.page.locator('main [data-copy-password="done"]').waitFor({ timeout: 5000 });
-        const copied = await h.page.evaluate(() => navigator.clipboard.readText());
-        must(copied === pw, `copied "${copied}", expected the suggestion`);
+        if (canRead) {
+          const copied = await h.page.evaluate(() => navigator.clipboard.readText());
+          must(copied === pw, `copied "${copied}", expected the suggestion`);
+        }
       },
       check: (r) => must(r.type === "pdf" && r.encrypted === true, "not encrypted"),
     },
