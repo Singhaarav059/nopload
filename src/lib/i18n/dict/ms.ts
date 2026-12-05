@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "Memotong hamparan dua halaman pada lipatannya menjadi dua halaman.",
   "ws.scanOn": "hidup",
   "ws.scanOff": "mati",
+  "ws.scanCurve": "Ratakan lengkungan",
+  "ws.scanCurveHint": "Meluruskan baris teks yang melengkung ke arah lipatan. Matikan untuk melihat halaman seperti ketika difoto. Memerlukan mod Buku.",
+  "ws.sheetPreview": "Pratonton helaian",
+  "ws.sheetBooklet": "Buku kecil",
+  "ws.sheet2up": "2 sehelai",
+  "ws.sheet4up": "4 sehelai",
+  "ws.sheetClose": "Tutup",
+  "ws.sheetRight": "Dijilid di sebelah kanan",
+  "ws.sheetNote": "Beginilah halaman ini tersusun jika dicetak begini ({n} helaian). Fail yang disimpan kekal satu halaman setiap helaian.",
+  "ws.sheetN": "Helaian {n}",
+  "ws.sheetFront": "depan",
+  "ws.sheetBack": "belakang",
+  "ws.sheetMore": "dan {n} helaian lagi",
 };
 
 export default d;

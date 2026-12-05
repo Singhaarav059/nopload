@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "يقص الصفحتين المتقابلتين عند الطية إلى صفحتين.",
   "ws.scanOn": "تشغيل",
   "ws.scanOff": "إيقاف",
+  "ws.scanCurve": "تسوية انحناء الصفحة",
+  "ws.scanCurveHint": "يعدّل أسطر النص المنحنية قرب الطي. أوقفه لرؤية الصفحة كما صُوّرت. يتطلب وضع الكتاب.",
+  "ws.sheetPreview": "معاينة الورقة",
+  "ws.sheetBooklet": "كتيّب",
+  "ws.sheet2up": "2 في الورقة",
+  "ws.sheet4up": "4 في الورقة",
+  "ws.sheetClose": "إغلاق",
+  "ws.sheetRight": "التجليد من اليمين",
+  "ws.sheetNote": "هكذا تظهر هذه الصفحات إذا طبعتها بهذه الطريقة ({n} أوراق). يحتفظ الملف المحفوظ بصفحة واحدة في كل ورقة.",
+  "ws.sheetN": "الورقة {n}",
+  "ws.sheetFront": "الوجه",
+  "ws.sheetBack": "الظهر",
+  "ws.sheetMore": "و{n} أوراق أخرى",
 };
 
 export default d;

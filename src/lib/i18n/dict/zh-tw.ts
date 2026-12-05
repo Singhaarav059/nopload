@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "將雙頁跨頁沿摺線裁成兩頁。",
   "ws.scanOn": "開",
   "ws.scanOff": "關",
+  "ws.scanCurve": "拉平彎曲",
+  "ws.scanCurveHint": "拉直向摺痕彎曲的文字行。關閉即可查看拍攝時的原樣。需要書本模式。",
+  "ws.sheetPreview": "整張預覽",
+  "ws.sheetBooklet": "小冊子",
+  "ws.sheet2up": "每張 2 頁",
+  "ws.sheet4up": "每張 4 頁",
+  "ws.sheetClose": "關閉",
+  "ws.sheetRight": "右側裝訂",
+  "ws.sheetNote": "依此方式列印時頁面的排列（共 {n} 張）。儲存的檔案仍是每張一頁。",
+  "ws.sheetN": "第 {n} 張",
+  "ws.sheetFront": "正面",
+  "ws.sheetBack": "背面",
+  "ws.sheetMore": "另有 {n} 張",
 };
 
 export default d;

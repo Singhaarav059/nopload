@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "Dzieli rozkładówkę na dwie strony wzdłuż zgięcia.",
   "ws.scanOn": "wł.",
   "ws.scanOff": "wył.",
+  "ws.scanCurve": "Wyprostuj krzywiznę",
+  "ws.scanCurveHint": "Prostuje linie tekstu wyginające się ku zgięciu. Wyłącz, aby zobaczyć stronę tak, jak została sfotografowana. Wymaga trybu Książka.",
+  "ws.sheetPreview": "Podgląd arkusza",
+  "ws.sheetBooklet": "Broszura",
+  "ws.sheet2up": "2 na arkusz",
+  "ws.sheet4up": "4 na arkusz",
+  "ws.sheetClose": "Zamknij",
+  "ws.sheetRight": "Oprawa z prawej",
+  "ws.sheetNote": "Tak układają się te strony przy takim wydruku ({n} arkuszy). Zapisany plik zachowuje jedną stronę na arkusz.",
+  "ws.sheetN": "Arkusz {n}",
+  "ws.sheetFront": "awers",
+  "ws.sheetBack": "rewers",
+  "ws.sheetMore": "i jeszcze {n} arkuszy",
 };
 
 export default d;

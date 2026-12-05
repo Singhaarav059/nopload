@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "将双页跨页沿折痕裁成两页。",
   "ws.scanOn": "开",
   "ws.scanOff": "关",
+  "ws.scanCurve": "拉平弯曲",
+  "ws.scanCurveHint": "拉直向折痕弯曲的文字行。关闭可查看拍摄时的原样。需要书本模式。",
+  "ws.sheetPreview": "整张预览",
+  "ws.sheetBooklet": "小册子",
+  "ws.sheet2up": "每张 2 页",
+  "ws.sheet4up": "每张 4 页",
+  "ws.sheetClose": "关闭",
+  "ws.sheetRight": "右侧装订",
+  "ws.sheetNote": "按此方式打印时页面的排列（共 {n} 张）。保存的文件仍是每张一页。",
+  "ws.sheetN": "第 {n} 张",
+  "ws.sheetFront": "正面",
+  "ws.sheetBack": "背面",
+  "ws.sheetMore": "另有 {n} 张",
 };
 
 export default d;

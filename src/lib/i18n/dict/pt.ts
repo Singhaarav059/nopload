@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "Corta uma página dupla na dobra em duas páginas.",
   "ws.scanOn": "ativado",
   "ws.scanOff": "desativado",
+  "ws.scanCurve": "Aplanar a curvatura",
+  "ws.scanCurveHint": "Endireita as linhas de texto que se curvam em direção à dobra. Desative para ver a página como foi fotografada. Requer Livro.",
+  "ws.sheetPreview": "Pré-visualização da folha",
+  "ws.sheetBooklet": "Livreto",
+  "ws.sheet2up": "2 por folha",
+  "ws.sheet4up": "4 por folha",
+  "ws.sheetClose": "Fechar",
+  "ws.sheetRight": "Encadernado à direita",
+  "ws.sheetNote": "É assim que estas páginas ficam se imprimir desta forma ({n} folhas). O ficheiro guardado mantém uma página por folha.",
+  "ws.sheetN": "Folha {n}",
+  "ws.sheetFront": "frente",
+  "ws.sheetBack": "verso",
+  "ws.sheetMore": "e mais {n} folhas",
 };
 
 export default d;

@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "Hukata kurasa mbili zilizo wazi kwenye mkunjo kuwa kurasa mbili.",
   "ws.scanOn": "imewashwa",
   "ws.scanOff": "imezimwa",
+  "ws.scanCurve": "Nyoosha mkunjo",
+  "ws.scanCurveHint": "Hunyoosha mistari ya maandishi inayopinda kuelekea kwenye mkunjo. Izima ili kuona ukurasa kama ulivyopigwa picha. Inahitaji Kitabu.",
+  "ws.sheetPreview": "Hakiki karatasi",
+  "ws.sheetBooklet": "Kijitabu",
+  "ws.sheet2up": "2 kwa karatasi",
+  "ws.sheet4up": "4 kwa karatasi",
+  "ws.sheetClose": "Funga",
+  "ws.sheetRight": "Imefungwa kulia",
+  "ws.sheetNote": "Hivi ndivyo kurasa hizi zinavyokaa ukichapisha hivi (karatasi {n}). Faili iliyohifadhiwa hubaki na ukurasa mmoja kwa karatasi.",
+  "ws.sheetN": "Karatasi {n}",
+  "ws.sheetFront": "mbele",
+  "ws.sheetBack": "nyuma",
+  "ws.sheetMore": "na karatasi {n} zaidi",
 };
 
 export default d;

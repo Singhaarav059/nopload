@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "펼침면을 접힌 부분에서 두 페이지로 나눕니다.",
   "ws.scanOn": "켜짐",
   "ws.scanOff": "꺼짐",
+  "ws.scanCurve": "곡면 펴기",
+  "ws.scanCurveHint": "접힌 부분 쪽으로 휜 글줄을 곧게 펴 줍니다. 촬영한 그대로 보려면 끄세요. 책 모드가 필요합니다.",
+  "ws.sheetPreview": "시트 미리보기",
+  "ws.sheetBooklet": "소책자",
+  "ws.sheet2up": "시트당 2쪽",
+  "ws.sheet4up": "시트당 4쪽",
+  "ws.sheetClose": "닫기",
+  "ws.sheetRight": "오른쪽 제본",
+  "ws.sheetNote": "이렇게 인쇄하면 페이지가 이렇게 배치됩니다({n}장). 저장되는 파일은 시트당 한 페이지를 유지합니다.",
+  "ws.sheetN": "시트 {n}",
+  "ws.sheetFront": "앞면",
+  "ws.sheetBack": "뒷면",
+  "ws.sheetMore": "외 {n}장",
 };
 
 export default d;

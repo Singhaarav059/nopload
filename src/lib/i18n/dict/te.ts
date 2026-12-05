@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "రెండు పేజీల స్ప్రెడ్‌ను మడత దగ్గర కోసి రెండు పేజీలుగా చేస్తుంది.",
   "ws.scanOn": "ఆన్",
   "ws.scanOff": "ఆఫ్",
+  "ws.scanCurve": "వంపును సరిచేయి",
+  "ws.scanCurveHint": "మడత వైపు వంగిన టెక్స్ట్ లైన్లను సరిచేస్తుంది. పేజీని తీసినట్లే చూడటానికి దీన్ని ఆఫ్ చేయండి. బుక్ మోడ్ అవసరం.",
+  "ws.sheetPreview": "షీట్ ప్రివ్యూ",
+  "ws.sheetBooklet": "బుక్‌లెట్",
+  "ws.sheet2up": "షీట్‌కు 2",
+  "ws.sheet4up": "షీట్‌కు 4",
+  "ws.sheetClose": "మూసివేయి",
+  "ws.sheetRight": "కుడివైపు బైండింగ్",
+  "ws.sheetNote": "ఇలా ప్రింట్ చేస్తే పేజీలు ఇలా ఉంటాయి ({n} షీట్లు). సేవ్ చేసిన ఫైల్‌లో షీట్‌కు ఒక పేజీ మాత్రమే ఉంటుంది.",
+  "ws.sheetN": "షీట్ {n}",
+  "ws.sheetFront": "ముందు",
+  "ws.sheetBack": "వెనుక",
+  "ws.sheetMore": "ఇంకా {n} షీట్లు",
 };
 
 export default d;

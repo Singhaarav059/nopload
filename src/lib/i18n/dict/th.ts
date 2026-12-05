@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "ตัดหน้าคู่ตรงรอยพับออกเป็นสองหน้า",
   "ws.scanOn": "เปิด",
   "ws.scanOff": "ปิด",
+  "ws.scanCurve": "ปรับความโค้งให้ตรง",
+  "ws.scanCurveHint": "ทำให้บรรทัดข้อความที่โค้งเข้าหาสันพับตรงขึ้น ปิดเพื่อดูหน้าตามที่ถ่ายมา ต้องใช้โหมดหนังสือ",
+  "ws.sheetPreview": "ตัวอย่างแผ่น",
+  "ws.sheetBooklet": "เล่มเล็ก",
+  "ws.sheet2up": "2 หน้าต่อแผ่น",
+  "ws.sheet4up": "4 หน้าต่อแผ่น",
+  "ws.sheetClose": "ปิด",
+  "ws.sheetRight": "เข้าเล่มด้านขวา",
+  "ws.sheetNote": "หน้าจะเรียงแบบนี้หากพิมพ์แบบนี้ ({n} แผ่น) ไฟล์ที่บันทึกยังคงมีหนึ่งหน้าต่อแผ่น",
+  "ws.sheetN": "แผ่นที่ {n}",
+  "ws.sheetFront": "ด้านหน้า",
+  "ws.sheetBack": "ด้านหลัง",
+  "ws.sheetMore": "และอีก {n} แผ่น",
 };
 
 export default d;

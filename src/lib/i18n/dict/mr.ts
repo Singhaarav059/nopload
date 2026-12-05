@@ -2871,6 +2871,19 @@ const d: { [K in DictKey]?: string } = {
   "ws.scanBookHint": "दोन पानांचा स्प्रेड घडीवर कापून दोन पाने बनवते.",
   "ws.scanOn": "चालू",
   "ws.scanOff": "बंद",
+  "ws.scanCurve": "वक्रता सरळ करा",
+  "ws.scanCurveHint": "घडीकडे वाकलेल्या मजकुराच्या ओळी सरळ करते. पान काढल्याप्रमाणे पाहण्यासाठी हे बंद करा. पुस्तक मोड आवश्यक.",
+  "ws.sheetPreview": "शीट पूर्वावलोकन",
+  "ws.sheetBooklet": "पुस्तिका",
+  "ws.sheet2up": "प्रति शीट 2",
+  "ws.sheet4up": "प्रति शीट 4",
+  "ws.sheetClose": "बंद करा",
+  "ws.sheetRight": "उजवीकडे बांधणी",
+  "ws.sheetNote": "अशा प्रकारे प्रिंट केल्यास पाने अशी बसतील ({n} शीट). जतन केलेल्या फाइलमध्ये प्रति शीट एकच पान राहते.",
+  "ws.sheetN": "शीट {n}",
+  "ws.sheetFront": "पुढे",
+  "ws.sheetBack": "मागे",
+  "ws.sheetMore": "आणि आणखी {n} शीट",
 };
 
 export default d;
