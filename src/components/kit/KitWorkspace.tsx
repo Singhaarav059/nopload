@@ -843,11 +843,11 @@ function MediaOut({ kind, blob, name, note }: { kind: "image" | "audio" | "video
     <div className="card grid gap-3 p-4">
       {kind === "image" && (
         // eslint-disable-next-line @next/next/no-img-element
-        <div className="checker grid min-h-[200px] place-items-center overflow-hidden rounded-2xl p-3">{url && <img src={url} alt="Result" className="max-h-[560px] max-w-full rounded-lg object-contain" />}</div>
+        <div className="checker grid min-h-[200px] place-items-center overflow-hidden rounded-2xl p-3">{url && <img src={url} alt="Result" className="max-h-[min(560px,48svh)] max-w-full rounded-lg object-contain" />}</div>
       )}
       {kind === "audio" && url && <audio controls src={url} className="w-full" />}
       {kind === "video" && url && <video controls src={url} className="max-h-[520px] w-full rounded-xl bg-black" />}
-      <div className="flex flex-wrap items-center gap-3">
+      <div data-gallery-bar className="sticky bottom-2 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-3 shadow-[0_-6px_16px_rgb(0_0_0/0.12)] [:root[data-tabs]_&]:bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+8px)]">
         <DlBtn blob={blob} name={name} />
         <ShareBtn blob={blob} name={name} />
         <span className="text-[13px] text-muted tabular">{name} · {bytes(blob.size)}{note ? ` · ${note}` : ""}</span>
@@ -860,7 +860,7 @@ function PdfOut({ blob, name, note }: { blob: Blob; name: string; note?: string 
   const url = useUrl(blob);
   return (
     <div className="card grid gap-3 p-4">
-      <div className="flex flex-wrap items-center gap-3">
+      <div data-gallery-bar className="sticky bottom-2 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-3 shadow-[0_-6px_16px_rgb(0_0_0/0.12)] [:root[data-tabs]_&]:bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+8px)]">
         <DlBtn blob={blob} name={name} label="Download PDF" />
         <ShareBtn blob={blob} name={name} />
         <span className="text-[13px] text-muted tabular">{name} · {bytes(blob.size)}{note ? ` · ${note}` : ""}</span>
