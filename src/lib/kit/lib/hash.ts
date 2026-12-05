@@ -1,4 +1,5 @@
 // Digests: SHA via Web Crypto, MD5 and CRC32 here (Web Crypto has neither).
+import { km } from "../msg";
 
 export async function digest(algo: "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512", data: BufferSource) {
   return hex(new Uint8Array(await crypto.subtle.digest(algo, data)));
@@ -64,8 +65,8 @@ export const b64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace
 export const fromB64url = (s: string) => {
   const t = s.replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
   const bad = t.match(/[^A-Za-z0-9+/]/);
-  if (bad) throw new Error(`That isn't Base64: “${bad[0]}” can't appear in it (only A–Z, a–z, 0–9, + / or - _).`);
-  if (t.length % 4 === 1) throw new Error("That Base64 is cut short: one character too many or too few at the end.");
+  if (bad) throw new Error(km("That isn't Base64: “{ch}” can't appear in it (only A–Z, a–z, 0–9, + / or - _).", { ch: bad[0] }));
+  if (t.length % 4 === 1) throw new Error(km("That Base64 is cut short: one character too many or too few at the end."));
   return Uint8Array.from(atob(t + "===".slice((t.length + 3) % 4)), (c) => c.charCodeAt(0));
 };
 export const utf8 = (s: string) => new TextEncoder().encode(s);

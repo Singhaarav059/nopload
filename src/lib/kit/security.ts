@@ -3,6 +3,7 @@ import { md5, crc32, hex, b64, utf8, hmac } from "./lib/hash";
 import { base32, unbase32, jwtDecode, jwtOpts } from "./developer";
 import { readExif, stripJpeg, stripPng, stripWebp, scrubImage, editImage, exifDate, EXIF_PARTS, type ExifPart, type ExifEdits } from "./lib/exif";
 import { qrSvg } from "./lib/qr";
+import { km } from "./msg";
 
 const s = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool, "input" | "live">>): KitTool =>
   ({ family: "security", input: "none", live: true, ...x });
@@ -11,8 +12,8 @@ const rand = (n: number) => { const lim = Math.floor(0x100000000 / n) * n; const
 const SETS = { lower: "abcdefghijklmnopqrstuvwxyz", upper: "ABCDEFGHIJKLMNOPQRSTUVWXYZ", digits: "0123456789", symbols: "!@#$%^&*()-_=+[]{};:,.<>?/~" };
 const AMBIG = /[Il1O0o|`'"]/g;
 const luhn = (s0: string) => { let sum = 0; [...s0.replace(/\D/g, "")].reverse().forEach((c, i) => { let x = +c; if (i % 2) { x *= 2; if (x > 9) x -= 9; } sum += x; }); return sum % 10 === 0; };
-const entropyNote = (bits: number) => bits < 40 ? "Weak" : bits < 60 ? "Fair" : bits < 80 ? "Strong" : bits < 128 ? "Very strong" : "Overkill (great)";
-const crackTime = (bits: number) => { const sec = 2 ** bits / 1e10; return sec < 1 ? "instantly" : sec < 60 ? `${Math.round(sec)} seconds` : sec < 3600 ? `${Math.round(sec / 60)} minutes` : sec < 86400 ? `${Math.round(sec / 3600)} hours` : sec < 86400 * 365 ? `${Math.round(sec / 86400)} days` : sec < 86400 * 365 * 1e6 ? `${fmt(sec / (86400 * 365), 0)} years` : "longer than the universe has existed"; };
+const entropyNote = (bits: number) => bits < 40 ? km("Weak") : bits < 60 ? km("Fair") : bits < 80 ? km("Strong") : bits < 128 ? km("Very strong") : km("Overkill (great)");
+const crackTime = (bits: number) => { const sec = 2 ** bits / 1e10; return sec < 1 ? km("instantly") : sec < 60 ? km("{n|one:# second|other:# seconds}", { n: Math.round(sec) }) : sec < 3600 ? km("{n|one:# minute|other:# minutes}", { n: Math.round(sec / 60) }) : sec < 86400 ? km("{n|one:# hour|other:# hours}", { n: Math.round(sec / 3600) }) : sec < 86400 * 365 ? km("{n|one:# day|other:# days}", { n: Math.round(sec / 86400) }) : sec < 86400 * 365 * 1e6 ? km("{n|one:# year|other:# years}", { n: fmt(sec / (86400 * 365), 0) }) : km("longer than the universe has existed"); };
 
 // A compact list of common, easy-to-type English words for passphrases.
 const WORDS = "able acid aged also area army away baby back ball band bank base bath bear beat bell belt best bird blow blue boat body bold bone book boom born boss both bowl bulk burn bush busy cafe cake calm came camp card care cart case cash cast cell chat chef chip city clay clip club coal coat code coin cold cook cool copy cord corn cost cozy crew crop cube cure curl cute dark dart dash data dawn deal deck deep deer desk dial dice diet dime dish dock dome door dose dove down draw drop drum duck dune dust duty each earn east easy echo edge epic even exit face fact fade fair fall fame farm fast fawn feet fern film fine fire firm fish five flag flat flip flow foam fold folk font food foot fork form fort four free frog fuel fund gain game gate gear gift glad glow glue goal goat gold golf good gown grab gray grid grin grow gulf hair half hall hand harp hawk head heat herb hero hike hill hint hive hold hole home honk hook hope horn host hour huge hunt idea inch iron isle item jade jazz jeep jest join joke jump june jury keen keep kelp kept kick kind king kite kiwi knee knot lace lady lake lamp land lane last lava lawn lead leaf lean left lens life lift lime line link lion list loaf lock loft logo long loop lord loud love luck lung made mail main make mall many maps mark mask mast math maze meal meet melt menu mild milk mill mind mint mist mode mood moon moss most moth move much mule muse nail name navy neat neck nest news next nice nine node noon nose note nova oak oath oboe odor okay once open oval oven pace pack page pail palm park part path peak pear pine pink pipe plan play plot plum poem poet pole pond pony pool port pose pour pray prop pull pump pure push quiz race rack raft rain ramp rank rare read real reef rest rice rich ride ring ripe rise road rock role roof room root rope rose ruby rule rush safe saga sage sail salt same sand save scan seal seat seed self send shed ship shoe shop show side sign silk sing sink site size skip slow snow soap sock sofa soft soil song soup spin spot star stay stem step stew stop suit sung sure swan swim tail tale tall tank tape task team tent test text tide tile time tiny toad tofu tone tool tour town tram tree trip true tube tuna tune twin type unit urge used vase vast verb vest view vine visa void volt vote wade wage wait wake walk wall wand warm wave wavy wax weed week well west whip wide wild wind wing wire wise wish wolf wood wool word work worm yard yarn year yell yoga zero zest zinc zone zoom".split(" ");
@@ -27,7 +28,7 @@ async function keyFrom(pass: string, salt: Uint8Array) {
   return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt as BufferSource, iterations: 600000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
 export async function encrypt(data: Uint8Array, pass: string) {
-  if (!pass) throw new Error("Enter a password.");
+  if (!pass) throw new Error(km("Enter a password."));
   const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await keyFrom(pass, salt), data as BufferSource));
   const out = new Uint8Array(8 + 16 + 12 + ct.length);
@@ -35,9 +36,9 @@ export async function encrypt(data: Uint8Array, pass: string) {
   return out;
 }
 export async function decrypt(data: Uint8Array, pass: string) {
-  if (String.fromCharCode(...data.subarray(0, 8)) !== "NOPLOAD1") throw new Error("This wasn't encrypted with AllKit's encrypt tool.");
+  if (String.fromCharCode(...data.subarray(0, 8)) !== "NOPLOAD1") throw new Error(km("This wasn't encrypted with AllKit's encrypt tool."));
   try { return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: data.subarray(24, 36) as BufferSource }, await keyFrom(pass, data.subarray(8, 24)), data.subarray(36) as BufferSource)); }
-  catch { throw new Error("Wrong password, or the file was changed."); }
+  catch { throw new Error(km("Wrong password, or the file was changed.")); }
 }
 
 // Files: "NOPLOAD2" | salt (16) | nonce prefix (8) | segment size (4, big-endian) |
@@ -59,7 +60,7 @@ function blobSink() {
   };
 }
 export async function encryptFile(file: Blob, pass: string, progress?: (p: number) => void) {
-  if (!pass) throw new Error("Enter a password.");
+  if (!pass) throw new Error(km("Enter a password."));
   const salt = crypto.getRandomValues(new Uint8Array(16)), prefix = crypto.getRandomValues(new Uint8Array(8));
   const key = await keyFrom(pass, salt);
   const head = new Uint8Array(36);
@@ -67,7 +68,7 @@ export async function encryptFile(file: Blob, pass: string, progress?: (p: numbe
   const out = blobSink();
   out.push(head);
   const count = Math.max(1, Math.ceil(file.size / SEG));
-  if (count > 0xffffffff) throw new Error("This file is too large to encrypt.");
+  if (count > 0xffffffff) throw new Error(km("This file is too large to encrypt."));
   for (let n = 0; n < count; n++) {
     const plain = new Uint8Array(await file.slice(n * SEG, (n + 1) * SEG).arrayBuffer());
     out.push(new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: segIv(prefix, n) as BufferSource, additionalData: segAad(n, n === count - 1) as BufferSource }, key, plain as BufferSource)));
@@ -78,10 +79,10 @@ export async function encryptFile(file: Blob, pass: string, progress?: (p: numbe
 export async function decryptFile(file: Blob, pass: string, progress?: (p: number) => void) {
   const magic = new TextDecoder().decode(await file.slice(0, 8).arrayBuffer());
   if (magic === "NOPLOAD1") return new Blob([(await decrypt(new Uint8Array(await file.arrayBuffer()), pass)) as BlobPart]);
-  if (magic !== "NOPLOAD2") throw new Error("This wasn't encrypted with AllKit's encrypt tool.");
+  if (magic !== "NOPLOAD2") throw new Error(km("This wasn't encrypted with AllKit's encrypt tool."));
   const head = new Uint8Array(await file.slice(0, 36).arrayBuffer());
   const salt = head.subarray(8, 24), prefix = head.subarray(24, 32), size = new DataView(head.buffer).getUint32(32);
-  if (!size || size > 64 * 1024 * 1024) throw new Error("This file is damaged.");
+  if (!size || size > 64 * 1024 * 1024) throw new Error(km("This file is damaged."));
   const key = await keyFrom(pass, salt);
   const body = file.size - 36, step = size + 16, count = Math.max(1, Math.ceil(body / step));
   const out = blobSink();
@@ -90,7 +91,7 @@ export async function decryptFile(file: Blob, pass: string, progress?: (p: numbe
     try {
       out.push(new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: segIv(prefix, n) as BufferSource, additionalData: segAad(n, n === count - 1) as BufferSource }, key, sealed as BufferSource)));
     } catch {
-      throw new Error(n === 0 ? "Wrong password, or the file was changed." : "The file was changed or cut short after it was encrypted.");
+      throw new Error(n === 0 ? km("Wrong password, or the file was changed.") : km("The file was changed or cut short after it was encrypted."));
     }
     progress?.((n + 1) / count);
   }
@@ -130,7 +131,7 @@ async function sshKey(kind: string, comment: string) {
   if (kind === "ed25519") {
     let kp: CryptoKeyPair;
     try { kp = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as CryptoKeyPair; }
-    catch { throw new Error("This browser can't make Ed25519 keys yet. Try RSA, or a current Chrome, Edge, Firefox or Safari."); }
+    catch { throw new Error(km("This browser can't make Ed25519 keys yet. Try RSA, or a current Chrome, Edge, Firefox or Safari.")); }
     const pub = new Uint8Array(await crypto.subtle.exportKey("raw", kp.publicKey));
     const pk8 = new Uint8Array(await crypto.subtle.exportKey("pkcs8", kp.privateKey));
     const seed = pk8.subarray(pk8.length - 32);
@@ -153,48 +154,48 @@ export const SECURITY_TOOLS: KitTool[] = [
   s({ slug: "password-generator", name: "Password Generator", desc: "Strong random passwords with an entropy estimate", featured: true, live: false, opts: [nm("len", "Length", 20, 4, 256), tog("lower", "Lowercase", true), tog("upper", "Uppercase", true), tog("digits", "Digits", true), tog("symbols", "Symbols", true), tog("ambig", "Avoid look-alikes (l, 1, O, 0)", true), nm("n", "How many", 5, 1, 100)], run: ({ o }) => {
     let pool = Object.entries(SETS).filter(([k]) => o[k]).map(([, v]) => v).join("");
     if (o.ambig) pool = pool.replace(AMBIG, "");
-    if (!pool) return { error: "Pick at least one character set." };
+    if (!pool) return { error: km("Pick at least one character set.") };
     const len = Math.floor(+o.len);
     // A cleared field arrives as NaN: an empty password never has every set, and the loop below would never end.
-    if (!(len >= 1)) return { error: "Choose a length, from 4 to 256." };
+    if (!(len >= 1)) return { error: km("Choose a length, from 4 to 256.") };
     const one = () => { for (;;) { const p = Array.from({ length: len }, () => pool[rand(pool.length)]).join(""); if (Object.entries(SETS).filter(([k]) => o[k]).every(([, set]) => [...p].some((c) => set.includes(c))) || len < 4) return p; } };
     const bits = len * Math.log2(pool.length);
-    return { parts: [{ stats: [["Entropy", `${fmt(bits, 0)} bits`], ["Strength", entropyNote(bits)], ["Time to guess at 10¹⁰/s", crackTime(bits)]] }, Array.from({ length: +o.n }, one).join("\n")] };
+    return { parts: [{ stats: [[km("Entropy"), km("{n|one:# bit|other:# bits}", { n: fmt(bits, 0) })], [km("Strength"), entropyNote(bits)], [km("Time to guess at 10¹⁰/s"), crackTime(bits)]] }, Array.from({ length: +o.n }, one).join("\n")] };
   } }),
   s({ slug: "passphrase-generator", name: "Passphrase Generator", desc: "Memorable multi-word passphrases", live: false, opts: [nm("words", "Words", 6, 3, 20), tx("sep", "Separator", "-"), tog("cap", "Capitalize words"), tog("num", "Add a number"), nm("n", "How many", 5, 1, 50)], run: ({ o }) => {
     const one = () => { let w = Array.from({ length: +o.words }, () => WORDS[rand(WORDS.length)]); if (o.cap) w = w.map((x) => x[0].toUpperCase() + x.slice(1)); if (o.num) w[rand(w.length)] += rand(10); return w.join(String(o.sep)); };
     const bits = +o.words * Math.log2(WORDS.length) + (o.num ? Math.log2(10 * +o.words) : 0);
-    return { parts: [{ stats: [["Entropy", `${fmt(bits, 0)} bits`], ["Strength", entropyNote(bits)], ["Word list", `${WORDS.length} words`]] }, Array.from({ length: +o.n }, one).join("\n")] };
+    return { parts: [{ stats: [[km("Entropy"), km("{n|one:# bit|other:# bits}", { n: fmt(bits, 0) })], [km("Strength"), entropyNote(bits)], [km("Word list"), km("{n|one:# word|other:# words}", { n: WORDS.length })]] }, Array.from({ length: +o.n }, one).join("\n")] };
   } }),
   s({ slug: "password-strength-checker", name: "Password Strength Checker", desc: "How strong a password is, checked on this device only", input: "text", sample: "Summer2026!", run: ({ text }) => {
     const p = text;
     let pool = 0; if (/[a-z]/.test(p)) pool += 26; if (/[A-Z]/.test(p)) pool += 26; if (/\d/.test(p)) pool += 10; if (/[^\w]/.test(p)) pool += 33;
     let bits = [...p].length * Math.log2(Math.max(pool, 1));
     const issues: string[] = [];
-    if (p.length < 12) issues.push("Shorter than 12 characters");
-    if (/(.)\1{2,}/.test(p)) { issues.push("Repeated characters"); bits -= 10; }
-    if (/(0123|1234|2345|3456|4567|5678|6789|abcd|qwer|asdf|zxcv)/i.test(p)) { issues.push("Keyboard or number sequence"); bits -= 15; }
-    if (/(password|passw0rd|letmein|welcome|admin|qwerty|iloveyou|monkey|dragon)/i.test(p)) { issues.push("Contains a very common password"); bits = Math.min(bits, 20); }
-    if (/(19|20)\d{2}/.test(p)) { issues.push("Contains a year"); bits -= 8; }
-    if (/^[A-Z][a-z]+\d+[^\w]?$/.test(p)) { issues.push("Word + number + symbol pattern (guessed early)"); bits -= 12; }
+    if (p.length < 12) issues.push(km("Shorter than 12 characters"));
+    if (/(.)\1{2,}/.test(p)) { issues.push(km("Repeated characters")); bits -= 10; }
+    if (/(0123|1234|2345|3456|4567|5678|6789|abcd|qwer|asdf|zxcv)/i.test(p)) { issues.push(km("Keyboard or number sequence")); bits -= 15; }
+    if (/(password|passw0rd|letmein|welcome|admin|qwerty|iloveyou|monkey|dragon)/i.test(p)) { issues.push(km("Contains a very common password")); bits = Math.min(bits, 20); }
+    if (/(19|20)\d{2}/.test(p)) { issues.push(km("Contains a year")); bits -= 8; }
+    if (/^[A-Z][a-z]+\d+[^\w]?$/.test(p)) { issues.push(km("Word + number + symbol pattern (guessed early)")); bits -= 12; }
     bits = Math.max(0, bits);
-    return { parts: [{ stats: [["Strength", entropyNote(bits)], ["Estimated entropy", `${fmt(bits, 0)} bits`], ["Time to guess at 10¹⁰/s", crackTime(bits)], ["Length", [...p].length]] }, issues.length ? `Weak spots:\n• ${issues.join("\n• ")}` : "No common weak spots found."] };
+    return { parts: [{ stats: [[km("Strength"), entropyNote(bits)], [km("Estimated entropy"), km("{n|one:# bit|other:# bits}", { n: fmt(bits, 0) })], [km("Time to guess at 10¹⁰/s"), crackTime(bits)], [km("Length"), [...p].length]] }, issues.length ? km("Weak spots:\n{list}", { list: `• ${issues.join("\n• ")}` }) : km("No common weak spots found.")] };
   } }),
-  s({ slug: "random-string", name: "Random String Generator", desc: "Random strings from any character set", live: false, opts: [nm("len", "Length", 32, 1, 4096), sel("set", "Characters", [["alnum", "Letters and digits"], ["alpha", "Letters"], ["lower", "Lowercase + digits"], ["hex", "Hex"], ["digits", "Digits"], ["custom", "Custom"]]), tx("custom", "Custom characters", "ABCDEF123"), nm("n", "How many", 5, 1, 1000)], run: ({ o }) => { const set = { alnum: SETS.lower + SETS.upper + SETS.digits, alpha: SETS.lower + SETS.upper, lower: SETS.lower + SETS.digits, hex: "0123456789abcdef", digits: SETS.digits, custom: String(o.custom) }[String(o.set) as "alnum"]; if (!set) return { error: "Add some characters." }; return Array.from({ length: +o.n }, () => Array.from({ length: +o.len }, () => set[rand(set.length)]).join("")).join("\n"); } }),
+  s({ slug: "random-string", name: "Random String Generator", desc: "Random strings from any character set", live: false, opts: [nm("len", "Length", 32, 1, 4096), sel("set", "Characters", [["alnum", "Letters and digits"], ["alpha", "Letters"], ["lower", "Lowercase + digits"], ["hex", "Hex"], ["digits", "Digits"], ["custom", "Custom"]]), tx("custom", "Custom characters", "ABCDEF123"), nm("n", "How many", 5, 1, 1000)], run: ({ o }) => { const set = { alnum: SETS.lower + SETS.upper + SETS.digits, alpha: SETS.lower + SETS.upper, lower: SETS.lower + SETS.digits, hex: "0123456789abcdef", digits: SETS.digits, custom: String(o.custom) }[String(o.set) as "alnum"]; if (!set) return { error: km("Add some characters.") }; return Array.from({ length: +o.n }, () => Array.from({ length: +o.len }, () => set[rand(set.length)]).join("")).join("\n"); } }),
   s({ slug: "secret-generator", name: "Secret Key Generator", desc: "256-bit keys as hex, Base64 or Base64URL (for JWT, sessions, APIs)", live: false, opts: [sel("bits", "Size", [["128", "128-bit"], ["256", "256-bit"], ["384", "384-bit"], ["512", "512-bit"]], "256"), sel("as", "Encoding", [["hex", "Hex"], ["b64", "Base64"], ["b64url", "Base64URL"]]), nm("n", "How many", 3, 1, 100)], run: ({ o }) => Array.from({ length: +o.n }, () => { const k = crypto.getRandomValues(new Uint8Array(+o.bits / 8)); return o.as === "hex" ? hex(k) : o.as === "b64" ? b64(k) : b64(k).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }).join("\n") }),
   s({ slug: "random-hex", name: "Random Hex Generator", desc: "Random hex strings of any length", live: false, opts: [nm("bytes", "Bytes", 16, 1, 1024), tog("upper", "Uppercase"), nm("n", "How many", 5, 1, 1000)], run: ({ o }) => Array.from({ length: +o.n }, () => { const h0 = hex(crypto.getRandomValues(new Uint8Array(+o.bytes))); return o.upper ? h0.toUpperCase() : h0; }).join("\n") }),
   s({ slug: "random-base64", name: "Random Base64 Generator", desc: "Random bytes as Base64, standard or URL-safe", live: false, opts: [nm("bytes", "Bytes", 32, 1, 4096), nm("n", "How many", 5, 1, 1000), tog("url", "URL-safe (- and _ instead of + and /)"), tog("nopad", "No = padding")], run: ({ o }) => Array.from({ length: +o.n }, () => { let v = b64(crypto.getRandomValues(new Uint8Array(+o.bytes))); if (o.url) v = v.replace(/\+/g, "-").replace(/\//g, "_"); if (o.nopad) v = v.replace(/=+$/, ""); return v; }).join("\n") }),
   s({ slug: "pin-generator", name: "PIN Generator", desc: "Random PINs that avoid easy patterns", live: false, opts: [nm("len", "Digits", 4, 3, 12), tog("avoid", "Avoid 1234, 0000 and similar", true), nm("n", "How many", 10, 1, 1000)], run: ({ o }) => {
     // A cleared, zero or negative length gives an empty PIN, which is "easy" (it's in 0123…), so the loop would never end.
-    if (!(Math.floor(+o.len) >= 1)) return { error: "Choose how many digits, from 3 to 12." };
+    if (!(Math.floor(+o.len) >= 1)) return { error: km("Choose how many digits, from 3 to 12.") };
     return Array.from({ length: +o.n }, () => { for (;;) { const p = Array.from({ length: Math.floor(+o.len) }, () => rand(10)).join(""); if (!o.avoid || !(/^(\d)\1+$/.test(p) || "01234567890123".includes(p) || "98765432109876".includes(p) || /^(19|20)\d\d$/.test(p))) return p; } }).join("\n");
   } }),
   s({ slug: "exif-viewer", name: "EXIF Viewer", desc: "See exactly what your photos reveal: camera, time, GPS", input: "file", accept: "image/jpeg,image/png,image/webp,.heic", run: async ({ files }) => {
     const x = readExif(await files[0].arrayBuffer());
     const rows = Object.entries(x).map(([k, v]) => [k, Array.isArray(v) ? v.map((y) => (typeof y === "number" ? +y.toFixed(4) : y)).join(", ") : String(v)]);
-    if (!rows.length) return { stats: [["EXIF", "None found"], ["File", files[0].name]], note: "This image carries no EXIF block." };
+    if (!rows.length) return { stats: [["EXIF", km("None found")], [km("File"), files[0].name]], note: km("This image carries no EXIF block.") };
     const risky = ["GPSPosition", "BodySerialNumber", "CameraOwnerName", "LensSerialNumber", "DateTimeOriginal"].filter((k) => k in x);
-    return { parts: [{ stats: [["Fields", rows.length], ["Location", (x.GPSPosition as string) ?? "Not included"], ["Camera", [x.Make, x.Model].filter(Boolean).join(" ") || "—"], ["Taken", (x.DateTimeOriginal as string) ?? "—"]], note: risky.length ? `Privacy-sensitive: ${risky.join(", ")}. The EXIF Remover takes them out.` : undefined }, { table: { head: ["Field", "Value"], rows } }] };
+    return { parts: [{ stats: [[km("Fields"), rows.length], [km("Location"), (x.GPSPosition as string) ?? km("Not included")], [km("Camera"), [x.Make, x.Model].filter(Boolean).join(" ") || "—"], [km("Taken"), (x.DateTimeOriginal as string) ?? "—"]], note: risky.length ? km("Privacy-sensitive: {fields}. The EXIF Remover takes them out.", { fields: risky.join(", ") }) : undefined }, { table: { head: [km("Field"), km("Value")], rows } }] };
   } }),
   s({ slug: "exif-remover", name: "EXIF Remover", desc: "Remove location, camera and other hidden details from photos, all of them or the ones you choose, without recompressing", input: "files", accept: "image/jpeg,image/png,image/webp", opts: [
     sel("what", "Remove", [["all", "Everything (location, camera, dates, names, comments)"], ["gps", "Only the location"], ["pick", "Let me choose"]]),
@@ -202,7 +203,7 @@ export const SECURITY_TOOLS: KitTool[] = [
     { ...tog("icc", "Keep the colour profile", true), when: { key: "what", is: ["all"] }, help: "Without it, wide-colour photos (an iPhone's Display P3) look duller. It says nothing about you." },
   ], run: async ({ files, o }) => {
     const parts = new Set<ExifPart>(o.what === "gps" ? ["gps"] : o.what === "pick" ? EXIF_PARTS.map(([k]) => k).filter((k) => o[`x_${k}`]) : []);
-    if (o.what === "pick" && !parts.size) return { error: "Choose at least one kind of detail to remove." };
+    if (o.what === "pick" && !parts.size) return { error: km("Choose at least one kind of detail to remove.") };
     const out = await Promise.all(files.map(async (f) => {
       const buf = await f.arrayBuffer();
       const head = new Uint8Array(buf.slice(0, 4));
@@ -224,10 +225,10 @@ export const SECURITY_TOOLS: KitTool[] = [
       // What went: the fields the viewer could read before and can't now.
       let gone: string[] = [];
       try { const before = readExif(buf), after = bytes ? readExif(bytes.buffer as ArrayBuffer) : {}; gone = Object.keys(before).filter((k) => !(k in after) && !/^GPS(?!Position)/.test(k)); } catch { /* unreadable: say nothing */ }
-      return { name: f.name, blob, detail: gone.length ? `Removed ${gone.slice(0, 6).join(", ")}${gone.length > 6 ? ` and ${gone.length - 6} more` : ""}` : "No EXIF fields left to remove" };
+      return { name: f.name, blob, detail: gone.length ? (gone.length > 6 ? km("Removed {fields} and {n} more", { fields: gone.slice(0, 6).join(", "), n: gone.length - 6 }) : km("Removed {fields}", { fields: gone.join(", ") })) : km("No EXIF fields left to remove") };
     }));
-    const what = o.what === "gps" ? "the location" : o.what === "pick" ? EXIF_PARTS.filter(([k]) => parts.has(k)).map(([, l]) => l.toLowerCase()).join(", ") : "all metadata";
-    return { files: out.map((x) => ({ ...x, name: x.name.replace(/(\.\w+)$/, "-clean$1") })), zip: "clean-photos.zip", note: `Removed ${what}. JPEG, PNG and WebP keep their exact pixels; only metadata is removed.` };
+    const what = o.what === "gps" ? km("the location") : o.what === "pick" ? EXIF_PARTS.filter(([k]) => parts.has(k)).map(([, l]) => l.toLowerCase()).join(", ") : km("all metadata");
+    return { files: out.map((x) => ({ ...x, name: x.name.replace(/(\.\w+)$/, "-clean$1") })), zip: "clean-photos.zip", note: km("Removed {what}. JPEG, PNG and WebP keep their exact pixels; only metadata is removed.", { what }) };
   } }),
   s({ slug: "exif-editor", name: "EXIF Editor", desc: "Write the author, copyright, caption, date taken or location into photos, without recompressing", keywords: "metadata edit photo date gps location artist copyright", input: "files", accept: "image/jpeg,image/png,image/webp", opts: [
     tx("artist", "Author", ""), tx("copyright", "Copyright", ""), tx("desc", "Caption", ""),
@@ -237,17 +238,17 @@ export const SECURITY_TOOLS: KitTool[] = [
     { ...tx("lng", "Longitude", ""), when: { key: "gps", is: ["set"] }, help: "Decimal degrees, west negative, like 77.2090." },
   ], run: async ({ files, o }) => {
     const e: ExifEdits = {}, did: string[] = [];
-    for (const k of ["artist", "copyright", "desc"] as const) { const v = String(o[k] ?? "").trim(); if (v) { e[k] = v; did.push({ artist: "author", copyright: "copyright", desc: "caption" }[k]); } }
+    for (const k of ["artist", "copyright", "desc"] as const) { const v = String(o[k] ?? "").trim(); if (v) { e[k] = v; did.push({ artist: km("author"), copyright: km("copyright"), desc: km("caption") }[k]); } }
     const dt = String(o.date ?? "").trim();
-    if (dt) { const v = exifDate(dt); if (!v) return { error: `"${dt}" isn't a date. Write it like 2024-05-06 or 2024-05-06 14:30.` }; e.date = v; did.push("date taken"); }
-    if (o.gps === "remove") { e.gps = "remove"; did.push("location removed"); }
+    if (dt) { const v = exifDate(dt); if (!v) return { error: km("\"{date}\" isn't a date. Write it like 2024-05-06 or 2024-05-06 14:30.", { date: dt }) }; e.date = v; did.push(km("date taken")); }
+    if (o.gps === "remove") { e.gps = "remove"; did.push(km("location removed")); }
     else if (o.gps === "set") {
       const lat = Number(String(o.lat).trim()), lng = Number(String(o.lng).trim());
-      if (!String(o.lat).trim() || !Number.isFinite(lat) || Math.abs(lat) > 90) return { error: "Latitude is a number from -90 to 90, like 28.6139." };
-      if (!String(o.lng).trim() || !Number.isFinite(lng) || Math.abs(lng) > 180) return { error: "Longitude is a number from -180 to 180, like 77.2090." };
-      e.gps = { lat, lng }; did.push(`location ${lat}, ${lng}`);
+      if (!String(o.lat).trim() || !Number.isFinite(lat) || Math.abs(lat) > 90) return { error: km("Latitude is a number from -90 to 90, like 28.6139.") };
+      if (!String(o.lng).trim() || !Number.isFinite(lng) || Math.abs(lng) > 180) return { error: km("Longitude is a number from -180 to 180, like 77.2090.") };
+      e.gps = { lat, lng }; did.push(km("location {lat}, {lng}", { lat, lng }));
     }
-    if (!did.length) return { error: "Fill in at least one detail to write." };
+    if (!did.length) return { error: km("Fill in at least one detail to write.") };
     const out = [];
     for (const f of files) {
       const r = editImage(await f.arrayBuffer(), e);
@@ -255,7 +256,7 @@ export const SECURITY_TOOLS: KitTool[] = [
       const h = r[0];
       out.push({ name: f.name.replace(/(\.\w+)?$/, (x) => `-edited${x}`), blob: new Blob([r as BlobPart], { type: h === 0xff ? "image/jpeg" : h === 0x89 ? "image/png" : "image/webp" }) });
     }
-    return { files: out, zip: "edited-photos.zip", note: `Wrote ${did.join(", ")}. The pictures themselves are untouched; other details stay as they were.` };
+    return { files: out, zip: "edited-photos.zip", note: km("Wrote {list}. The pictures themselves are untouched; other details stay as they were.", { list: did.join(", ") }) };
   } }),
   s({ slug: "text-redactor", name: "Text Redactor", desc: "Black out emails, phone numbers, cards, IDs and names you list", input: "text", sample: "Hi, I'm Ada Lovelace (ada@example.com, +44 20 7946 0958).\nCard 4111 1111 1111 1111, PAN ABCDE1234F, Aadhaar 2345 6789 0123.\nServer 192.168.1.20", opts: [tog("email", "Emails", true), tog("phone", "Phone numbers", true), tog("card", "Card numbers", true), tog("ids", "PAN, Aadhaar, SSN", true), tog("ip", "IP addresses", true), tx("names", "Names or words (comma separated)", "Ada Lovelace"), sel("style", "Replace with", [["block", "█████"], ["label", "[REDACTED]"], ["type", "[EMAIL], [PHONE]…"]])], run: ({ text, o }) => {
     let t = text, n = 0;
@@ -268,7 +269,7 @@ export const SECURITY_TOOLS: KitTool[] = [
     if (o.ip) rep(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "IP");
     // A bare run of digits is a phone number only at 10–12 digits; 8-digit dates and amounts stay.
     if (o.phone) rep(/(?<![\d.])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{1,4}\)[\s.-]?)?\d{2,5}[\s.-]?\d{3,4}[\s.-]?\d{3,4}\b/g, "PHONE", (m) => /^\d+$/.test(m) && (m.length < 10 || m.length > 12));
-    return { parts: [{ stats: [["Redactions", n]] }, t] };
+    return { parts: [{ stats: [[km("Redactions"), n]] }, t] };
   } }),
   s({ slug: "jwt-inspect", name: "Token Inspector", desc: "Check a JWT's claims, expiry and signature before trusting it", input: "text", sample: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMiLCJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3MDAwMDAwMDAsImV4cCI6MTcwMDAwMzYwMH0.sig", opts: jwtOpts(), run: ({ text, o }) => jwtDecode(text, String(o.secret ?? ""), !!o.b64) }),
   s({ slug: "file-hash", name: "File Hash Checker", desc: "MD5, SHA-1, SHA-256, SHA-384, SHA-512 and CRC32 of any file; compare with an expected hash", input: "files", opts: [tx("expect", "Expected hash (optional)", ""), sel("algo", "Algorithms", [["all", "All of them"], ["MD5", "MD5"], ["SHA-1", "SHA-1"], ["SHA-256", "SHA-256"], ["SHA-384", "SHA-384"], ["SHA-512", "SHA-512"], ["CRC32", "CRC32"]]), sel("enc", "Write hashes as", [["hex", "hex (lower case)"], ["HEX", "HEX (upper case)"], ["b64", "Base64"], ["sri", "Subresource Integrity (sha384-…)"]])], run: async ({ files, o, progress }) => {
@@ -287,27 +288,27 @@ export const SECURITY_TOOLS: KitTool[] = [
       if (want("MD5")) hs.push(["MD5", md5(b0)]);
       for (const a of ["SHA-1", "SHA-256", "SHA-384", "SHA-512"] as const) if (want(a)) hs.push([a, await sha(a)]);
       if (want("CRC32")) hs.push(["CRC32", crc32(b0)]);
-      for (const [k, v] of hs) rows.push([f.name, k, show(k, v), e ? (same(v) ? "✓ match" : "") : ""]);
+      for (const [k, v] of hs) rows.push([f.name, k, show(k, v), e ? (same(v) ? km("✓ match") : "") : ""]);
       progress(++i / files.length);
     }
-    if (e && !rows.some((r) => r[3])) return { parts: [{ table: { head: ["File", "Algorithm", "Hash", "Match"], rows } }, "✗ No hash matches the expected one."] };
-    return { table: { head: ["File", "Algorithm", "Hash", "Match"], rows } };
+    if (e && !rows.some((r) => r[3])) return { parts: [{ table: { head: [km("File"), km("Algorithm"), km("Hash"), km("Match")], rows } }, km("✗ No hash matches the expected one.")] };
+    return { table: { head: [km("File"), km("Algorithm"), km("Hash"), km("Match")], rows } };
   } }),
-  s({ slug: "encrypt-file", name: "Encrypt File", desc: "Lock any file with a password (AES-256-GCM), in your browser", input: "files", live: false, opts: [pw("pass")], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: `${f.name}.allkit`, blob: await encryptFile(f, String(o.pass), (p) => progress((i + p) / files.length)) }); progress(++i / files.length); } return { files: out, zip: "encrypted.zip", note: "Keep the password safe: without it the file can't be opened." }; } }),
+  s({ slug: "encrypt-file", name: "Encrypt File", desc: "Lock any file with a password (AES-256-GCM), in your browser", input: "files", live: false, opts: [pw("pass")], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: `${f.name}.allkit`, blob: await encryptFile(f, String(o.pass), (p) => progress((i + p) / files.length)) }); progress(++i / files.length); } return { files: out, zip: "encrypted.zip", note: km("Keep the password safe: without it the file can't be opened.") }; } }),
   s({ slug: "decrypt-file", name: "Decrypt File", desc: "Open an .allkit file with its password", input: "files", accept: ".allkit,.nopload", live: false, opts: [pw("pass")], run: async ({ files, o, progress }) => { const out = []; let i = 0; for (const f of files) { out.push({ name: f.name.replace(/\.(allkit|nopload)$/, ""), blob: await decryptFile(f, String(o.pass), (p) => progress((i + p) / files.length)) }); i++; } return { files: out, zip: "decrypted.zip" }; } }),
   s({ slug: "encrypt-text", name: "Encrypt Text", desc: "Turn a message into password-protected text (AES-256-GCM) you can paste anywhere", input: "text", live: false, actionLabel: "Encrypt", sample: "Meet at the café at 6.", opts: [pw("pass"), pw("pass2", "Password again"), sel("as", "Output", [["b64", "Base64 (one line)"], ["url", "URL-safe (for links)"], ["block", "Block with header (for email)"]])], run: async ({ text, o }) => {
-    if (!String(o.pass)) return { error: "Choose a password." };
-    if (String(o.pass2) && o.pass2 !== o.pass) return { error: "The two passwords don't match." };
-    if (!text) return { error: "Type the message to encrypt." };
+    if (!String(o.pass)) return { error: km("Choose a password.") };
+    if (String(o.pass2) && o.pass2 !== o.pass) return { error: km("The two passwords don't match.") };
+    if (!text) return { error: km("Type the message to encrypt.") };
     const raw = b64(await encrypt(utf8(text), String(o.pass)));
     const out = o.as === "url" ? raw.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") : o.as === "block" ? `-----BEGIN ALLKIT MESSAGE-----\n${raw.replace(/(.{64})/g, "$1\n").trim()}\n-----END ALLKIT MESSAGE-----` : raw;
-    return { parts: [{ text: out, name: "message.txt" }, { stats: [["Cipher", "AES-256-GCM, key from PBKDF2-SHA-256"], ["Password strength", String(o.pass).length >= 14 ? "Long ✓" : `Short (${String(o.pass).length} characters): 14 or more is safer`]] }] };
+    return { parts: [{ text: out, name: "message.txt" }, { stats: [[km("Cipher"), km("AES-256-GCM, key from PBKDF2-SHA-256")], [km("Password strength"), String(o.pass).length >= 14 ? km("Long ✓") : km("Short ({n|one:# character|other:# characters}): 14 or more is safer", { n: String(o.pass).length })]] }] };
   } }),
   s({ slug: "decrypt-text", name: "Decrypt Text", desc: "Read text made with Encrypt Text, using its password (Base64, URL-safe or block form)", input: "text", live: false, actionLabel: "Decrypt", sample: "", opts: [pw("pass")], run: async ({ text, o }) => {
     const body = text.replace(/-----(BEGIN|END) (ALLKIT|NOPLOAD) MESSAGE-----/g, "").replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
-    if (!body) return { error: "Paste the encrypted text first." };
-    if (!String(o.pass)) return { error: "Enter the password." };
-    let bytes0: Uint8Array; try { bytes0 = Uint8Array.from(atob(body + "===".slice((body.length + 3) % 4)), (c) => c.charCodeAt(0)); } catch { return { error: "That isn't text made by Encrypt Text: it should be Base64 letters and digits." }; }
+    if (!body) return { error: km("Paste the encrypted text first.") };
+    if (!String(o.pass)) return { error: km("Enter the password.") };
+    let bytes0: Uint8Array; try { bytes0 = Uint8Array.from(atob(body + "===".slice((body.length + 3) % 4)), (c) => c.charCodeAt(0)); } catch { return { error: km("That isn't text made by Encrypt Text: it should be Base64 letters and digits.") }; }
     return new TextDecoder().decode(await decrypt(bytes0, String(o.pass)));
   } }),
   s({ slug: "totp-generator", name: "TOTP Code Generator", desc: "Two-factor codes from a secret, plus a setup QR code", opts: [tx("secret", "Secret (Base32)", "JBSWY3DPEHPK3PXP"), tx("label", "Account", "you@example.com"), tx("issuer", "Issuer", "AllKit"), own(sel("digits", "Digits", ["6", "8"]), { kind: "number", min: 4, max: 10, default: "7" }), own(sel("period", "Period", [["30", "30 seconds"], ["60", "60 seconds"]]), { kind: "number", min: 5, max: 3600, unit: "s", default: "45" }), sel("algo", "Algorithm", [["SHA-1", "SHA-1 (most apps)"], ["SHA-256", "SHA-256"], ["SHA-512", "SHA-512"]])], run: async ({ o }) => {
@@ -315,7 +316,7 @@ export const SECURITY_TOOLS: KitTool[] = [
     const now = Date.now();
     const left = step - Math.floor(now / 1000) % step;
     const uri = `otpauth://totp/${encodeURIComponent(`${o.issuer}:${o.label}`)}?secret=${String(o.secret).replace(/\s/g, "").toUpperCase()}&issuer=${encodeURIComponent(String(o.issuer))}&digits=${dg}&period=${step}&algorithm=${a.replace("-", "")}`;
-    return { parts: [{ stats: [["Current code", await totp(String(o.secret), step, dg, a, now)], ["Valid for", `${left} s`], ["Next code", await totp(String(o.secret), step, dg, a, now + step * 1000)], ["Previous code", await totp(String(o.secret), step, dg, a, now - step * 1000)]], note: "Change any field to refresh. Codes use this device's clock." }, { svg: qrSvg(uri, { scale: 6 }), name: "totp-setup.svg" }, uri] };
+    return { parts: [{ stats: [[km("Current code"), await totp(String(o.secret), step, dg, a, now)], [km("Valid for"), `${left} s`], [km("Next code"), await totp(String(o.secret), step, dg, a, now + step * 1000)], [km("Previous code"), await totp(String(o.secret), step, dg, a, now - step * 1000)]], note: km("Change any field to refresh. Codes use this device's clock.") }, { svg: qrSvg(uri, { scale: 6 }), name: "totp-setup.svg" }, uri] };
   } }),
   s({ slug: "totp-secret-generator", name: "2FA Secret Generator", desc: "A fresh random Base32 secret for TOTP apps, with the setup link and QR code", live: false, actionLabel: "Make a secret", opts: [sel("bits", "Size", [["160", "160-bit (standard)"], ["256", "256-bit"]]), tx("label", "Account", "you@example.com"), tx("issuer", "Issuer", "My App"), tog("group", "Show in groups of 4 (easier to type)", true)], run: ({ o }) => {
     const sec = base32(crypto.getRandomValues(new Uint8Array(+o.bits / 8))).replace(/=+$/, "");
@@ -326,11 +327,11 @@ export const SECURITY_TOOLS: KitTool[] = [
     const k = String(o.kind);
     const alg = k.startsWith("p") ? { name: "ECDSA", namedCurve: k === "p256" ? "P-256" : "P-384" } : k === "ed25519" ? { name: "Ed25519" } : { name: "RSASSA-PKCS1-v1_5", modulusLength: +k.slice(3), publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" };
     let kp: CryptoKeyPair;
-    try { kp = (await crypto.subtle.generateKey(alg as EcKeyGenParams, true, ["sign", "verify"])) as CryptoKeyPair; } catch { return { error: "This browser can't generate that key type." }; }
+    try { kp = (await crypto.subtle.generateKey(alg as EcKeyGenParams, true, ["sign", "verify"])) as CryptoKeyPair; } catch { return { error: km("This browser can't generate that key type.") }; }
     const priv = pem("PRIVATE KEY", await crypto.subtle.exportKey("pkcs8", kp.privateKey)), pub = pem("PUBLIC KEY", await crypto.subtle.exportKey("spki", kp.publicKey));
     return { parts: [{ text: pub, name: "public.pem" }, { text: priv, name: "private.pem" }] };
   } }),
-  s({ slug: "ssh-key-generator", name: "SSH Key Generator", desc: "Ed25519 or RSA keys in OpenSSH format, ready for ~/.ssh", live: false, opts: [sel("kind", "Type", [["ed25519", "Ed25519 (recommended)"], ["3072", "RSA 3072"], ["4096", "RSA 4096"]]), tx("comment", "Comment", "you@laptop")], run: async ({ o }) => { const k = await sshKey(String(o.kind), String(o.comment)); const fp = await fingerprint(k.pub); const base = o.kind === "ed25519" ? "id_ed25519" : "id_rsa"; return { parts: [{ stats: [["Fingerprint", fp]] }, { text: k.pub, name: `${base}.pub` }, { text: k.priv, name: base }] }; } }),
+  s({ slug: "ssh-key-generator", name: "SSH Key Generator", desc: "Ed25519 or RSA keys in OpenSSH format, ready for ~/.ssh", live: false, opts: [sel("kind", "Type", [["ed25519", "Ed25519 (recommended)"], ["3072", "RSA 3072"], ["4096", "RSA 4096"]]), tx("comment", "Comment", "you@laptop")], run: async ({ o }) => { const k = await sshKey(String(o.kind), String(o.comment)); const fp = await fingerprint(k.pub); const base = o.kind === "ed25519" ? "id_ed25519" : "id_rsa"; return { parts: [{ stats: [[km("Fingerprint"), fp]] }, { text: k.pub, name: `${base}.pub` }, { text: k.priv, name: base }] }; } }),
   s({ slug: "rsa-key-generator", name: "RSA Key Generator", desc: "RSA public and private keys (PKCS#8 / SPKI PEM)", live: false, opts: [sel("bits", "Size", [["2048", "2048"], ["3072", "3072"], ["4096", "4096"]]), sel("use", "Use", [["sign", "Signing (RSASSA)"], ["enc", "Encryption (RSA-OAEP)"]])], run: async ({ o }) => { const kp = (await crypto.subtle.generateKey(o.use === "enc" ? { name: "RSA-OAEP", modulusLength: +o.bits, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" } : { name: "RSASSA-PKCS1-v1_5", modulusLength: +o.bits, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, o.use === "enc" ? ["encrypt", "decrypt"] : ["sign", "verify"])) as CryptoKeyPair; return { parts: [{ text: pem("PUBLIC KEY", await crypto.subtle.exportKey("spki", kp.publicKey)), name: "public.pem" }, { text: pem("PRIVATE KEY", await crypto.subtle.exportKey("pkcs8", kp.privateKey)), name: "private.pem" }] }; } }),
   s({ slug: "hmac-signature-verifier", name: "Webhook Signature Verifier", desc: "Check an HMAC webhook signature, SHA-256 or another hash (Stripe, GitHub, Razorpay style)", input: "text", sample: '{"event":"payment.captured","amount":5000}', opts: [tx("secret", "Signing secret", "whsec_test"), tx("sig", "Signature header value", ""), sel("enc", "Signature encoding", [["hex", "Hex"], ["b64", "Base64"]]), sel("alg", "Hash", [["SHA-256", "SHA-256"], ["SHA-1", "SHA-1 (older webhooks)"], ["SHA-384", "SHA-384"], ["SHA-512", "SHA-512"]])], run: async ({ text, o }) => {
     const alg = (["SHA-1", "SHA-384", "SHA-512"].includes(String(o.alg)) ? String(o.alg) : "SHA-256") as "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512";
@@ -340,7 +341,7 @@ export const SECURITY_TOOLS: KitTool[] = [
     const got = t && v1.length ? v1 : raw ? [raw.replace(/^(sha(1|256|384|512)|v1)=/i, "")] : [];
     // Hex is case-insensitive (some senders upper-case it); Base64 is not.
     const ok = got.some((g) => (o.enc === "hex" ? g.toLowerCase() : g) === expect);
-    return { stats: [["Expected signature", expect], ["Match", got.length ? (ok ? "Yes ✓" : "No ✗") : "Paste a signature to compare"]] };
+    return { stats: [[km("Expected signature"), expect], [km("Match"), got.length ? (ok ? km("Yes ✓") : km("No ✗")) : km("Paste a signature to compare")]] };
   } }),
-  s({ slug: "luhn-checker", name: "Card Number Validator (Luhn)", desc: "Check a card or IMEI number's checksum and network, on this device", input: "text", sample: "4111 1111 1111 1111", run: ({ text }) => { const d0 = text.replace(/\D/g, ""); let sum = 0; [...d0].reverse().forEach((c, i) => { let x = +c; if (i % 2) { x *= 2; if (x > 9) x -= 9; } sum += x; }); const net = /^4/.test(d0) ? "Visa" : /^(5[1-5]|2[2-7])/.test(d0) ? "Mastercard" : /^3[47]/.test(d0) ? "American Express" : /^(60|65|81|82|508)/.test(d0) ? "RuPay / Discover" : /^35/.test(d0) ? "JCB" : /^3(0[0-5]|[68])/.test(d0) ? "Diners" : "Unknown"; return { stats: [["Checksum", d0.length > 1 && sum % 10 === 0 ? "Valid ✓" : "Invalid ✗"], ["Network", net], ["Digits", d0.length]], note: "Only the checksum is checked; nothing is sent anywhere." }; } }),
+  s({ slug: "luhn-checker", name: "Card Number Validator (Luhn)", desc: "Check a card or IMEI number's checksum and network, on this device", input: "text", sample: "4111 1111 1111 1111", run: ({ text }) => { const d0 = text.replace(/\D/g, ""); let sum = 0; [...d0].reverse().forEach((c, i) => { let x = +c; if (i % 2) { x *= 2; if (x > 9) x -= 9; } sum += x; }); const net = /^4/.test(d0) ? "Visa" : /^(5[1-5]|2[2-7])/.test(d0) ? "Mastercard" : /^3[47]/.test(d0) ? "American Express" : /^(60|65|81|82|508)/.test(d0) ? "RuPay / Discover" : /^35/.test(d0) ? "JCB" : /^3(0[0-5]|[68])/.test(d0) ? "Diners" : km("Unknown"); return { stats: [[km("Checksum"), d0.length > 1 && sum % 10 === 0 ? km("Valid ✓") : km("Invalid ✗")], [km("Network"), net], [km("Digits"), d0.length]], note: km("Only the checksum is checked; nothing is sent anywhere.") }; } }),
 ];

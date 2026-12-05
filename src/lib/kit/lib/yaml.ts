@@ -1,6 +1,7 @@
 // YAML for config files: block maps and lists, flow [ ] and { }, quoted and
 // plain scalars, | and > blocks, comments and --- documents. Not anchors,
 // tags or complex keys. stringify writes YAML 1.2 that round-trips.
+import { km } from "../msg";
 
 type Y = unknown;
 
@@ -107,7 +108,7 @@ function parseDoc(src: string): Y {
     const o: Record<string, Y> = {};
     while (i < L.length && L[i].ind === ind && !item(L[i].text)) {
       const m = L[i].text.match(/^("(?:[^"\\]|\\.)*"|'[^']*'|[^:]+?)\s*:(?:\s+(.*))?$/);
-      if (!m) throw new Error(`Line ${L[i].n + 1}: expected "key: value"`);
+      if (!m) throw new Error(km("Line {n}: expected \"key: value\"", { n: L[i].n + 1 }));
       const key = String(scalar(m[1]));
       i++;
       o[key] = value((m[2] ?? "").trim(), ind);

@@ -8,6 +8,7 @@
 // another format.
 
 import { AUDIO_FORMATS, type AudioFormatId } from "../../formats";
+import { km } from "../msg";
 
 export type AudioTags = { title?: string; artist?: string; album?: string; year?: string; track?: number; genre?: string; comment?: string; cover?: Blob };
 export type AudioEncOpts = {
@@ -53,10 +54,10 @@ export const rateFor = (fmt: AudioFormatId, want: number) => {
 // Whether this browser can write `fmt`, and if not, why.
 export async function audioWritable(fmt: AudioFormatId): Promise<true | string> {
   if (fmt === "aiff" || fmt === "wav") return true;
-  if (typeof WebAssembly === "undefined" && (fmt === "mp3" || fmt === "flac" || fmt === "m4a")) return `This browser can't run the ${AUDIO_FORMATS[fmt].label} encoder (no WebAssembly).`;
+  if (typeof WebAssembly === "undefined" && (fmt === "mp3" || fmt === "flac" || fmt === "m4a")) return km("This browser can't run the {format} encoder (no WebAssembly).", { format: AUDIO_FORMATS[fmt].label });
   if (fmt === "mp3" || fmt === "flac" || fmt === "m4a") return true;
   const m = await lib();
-  return (await m.canEncodeAudio("opus", { sampleRate: 48000, numberOfChannels: 2 })) ? true : `This browser has no Opus encoder, so it can't write ${AUDIO_FORMATS[fmt].label}. Chrome, Edge and Firefox can.`;
+  return (await m.canEncodeAudio("opus", { sampleRate: 48000, numberOfChannels: 2 })) ? true : km("This browser has no Opus encoder, so it can't write {format}. Chrome, Edge and Firefox can.", { format: AUDIO_FORMATS[fmt].label });
 }
 
 export async function encodeAudio(buf: AudioBuffer, fmt: AudioFormatId, o: AudioEncOpts = {}, progress?: (f: number) => void): Promise<Blob> {
@@ -77,7 +78,7 @@ export async function encodeAudio(buf: AudioBuffer, fmt: AudioFormatId, o: Audio
   if (o.tags && fmt !== "wav") output.setMetadataTags(await tagsFor(o.tags));
   // An encoder that stops answering ends in a message, not a page that works forever.
   const stalled = <T>(p: Promise<T>) => new Promise<T>((resolve, reject) => {
-    const t = setTimeout(() => { void output.cancel().catch(() => {}); reject(new Error(`The ${AUDIO_FORMATS[fmt].label} encoder stopped responding on this recording. Try another format, such as MP3.`)); }, STALL_MS);
+    const t = setTimeout(() => { void output.cancel().catch(() => {}); reject(new Error(km("The {format} encoder stopped responding on this recording. Try another format, such as MP3.", { format: AUDIO_FORMATS[fmt].label }))); }, STALL_MS);
     p.then(resolve, reject).finally(() => clearTimeout(t));
   });
   await output.start();

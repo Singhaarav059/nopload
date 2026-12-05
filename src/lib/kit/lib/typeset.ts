@@ -2,6 +2,7 @@
 // (Arimo, Tinos, Cousine, plus Noto for other scripts), so any language works.
 import type { PDFDocument, PDFPage } from "pdf-lib";
 import { layoutText, type Family } from "../../pdf/fonts";
+import { km } from "../msg";
 
 // A piece of inline Markdown: bold, italic, code, struck through, or a link.
 export type Span = { text: string; b?: boolean; i?: boolean; code?: boolean; s?: boolean; href?: string };
@@ -211,7 +212,7 @@ export function paperOf(v: unknown): [number, number] {
   const name = String(v ?? "").trim().toLowerCase();
   if (PAPER[name]) return PAPER[name];
   const m = /^(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)\s*(mm)?$/.exec(name);
-  if (!m) throw new Error(`"${String(v)}" isn't a paper size: type width x height in mm, like 210x99.`);
+  if (!m) throw new Error(km("\"{size}\" isn't a paper size: type width x height in mm, like 210x99.", { size: String(v) }));
   const pt = (mm: string) => (Math.min(2000, Math.max(50, Number(mm))) / 25.4) * 72;
   return [pt(m[1]), pt(m[2])];
 }

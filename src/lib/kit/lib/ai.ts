@@ -2,6 +2,7 @@
 // which keeps the page responsive and which Stop terminates, memory and all;
 // in Node (tests) in-process.
 import { upscale4 as upscaleHere, matte as matteHere, type AiProgress } from "./ai-engine";
+import { km } from "../msg";
 
 export { AI_SIZES, matteSize, tilesFor, isCached, MissingModel, type AiProgress } from "./ai-engine";
 
@@ -26,9 +27,9 @@ function inWorker<T extends Uint8Array | Uint8ClampedArray>(msg: Record<string, 
       if (data.progress) { job?.progress?.(data.progress); return; }
       r.jobs.delete(data.id);
       if (data.out) job?.resolve(data.out);
-      else job?.reject(new Error(data.error ?? "The AI model failed."));
+      else job?.reject(new Error(data.error ?? km("The AI model failed.")));
     };
-    r.worker.onerror = (e) => stopWorker(r, new Error(e.message ? `The AI worker failed: ${e.message}` : "The AI worker couldn't start. Reload the page and try again."));
+    r.worker.onerror = (e) => stopWorker(r, new Error(e.message ? km("The AI worker failed: {why}", { why: e.message }) : km("The AI worker couldn't start. Reload the page and try again.")));
     remote = r;
   }
   const r = remote;

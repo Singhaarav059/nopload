@@ -12,6 +12,7 @@
 
 import type { InferenceSession, Tensor } from "onnxruntime-web";
 import { VENDOR } from "../../vendor";
+import { km } from "../msg";
 
 export type AiModel = "esrgan" | "birefnet" | "modnet";
 export type AiProgress = { phase: "download" | "run"; done: number; total: number };
@@ -45,7 +46,7 @@ const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16)
 async function file(name: string, onBytes: (n: number) => void): Promise<Uint8Array> {
   const m = await manifest();
   const f = m.files[name];
-  if (!f) throw new MissingModel(`This copy of the site was built without the AI model (${name}).`);
+  if (!f) throw new MissingModel(km("This copy of the site was built without the AI model ({name}).", { name }));
   const cache = await aiFiles.cache();
   const key = `${location.origin}/__ai-models/${f.sha256}`;
   const hit = await cache?.match(key).catch(() => undefined);
@@ -57,7 +58,7 @@ async function file(name: string, onBytes: (n: number) => void): Promise<Uint8Ar
   let at = 0;
   for (const part of f.parts) {
     const res = await aiFiles.part(part);
-    if (!res.ok || !res.body) throw new Error(`Couldn't download the AI model (${res.status || "offline"}). Check the connection and try again; once downloaded it works offline.`);
+    if (!res.ok || !res.body) throw new Error(res.status ? km("Couldn't download the AI model ({status}). Check the connection and try again; once downloaded it works offline.", { status: res.status }) : km("Couldn't download the AI model (offline). Check the connection and try again; once downloaded it works offline."));
     const reader = res.body.getReader();
     for (;;) {
       const { done, value } = await reader.read();
@@ -68,7 +69,7 @@ async function file(name: string, onBytes: (n: number) => void): Promise<Uint8Ar
     }
   }
   if (at !== f.size || (typeof crypto !== "undefined" && crypto.subtle && hex(await crypto.subtle.digest("SHA-256", out)) !== f.sha256))
-    throw new Error("The AI model didn't download completely. Try again.");
+    throw new Error(km("The AI model didn't download completely. Try again."));
   if (cache) {
     await cache.put(key, new Response(out)).catch(() => {});
     // Models this build no longer has go.
