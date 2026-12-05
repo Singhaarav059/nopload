@@ -1321,7 +1321,7 @@ export function Editor({
             {tools.map((x) => (
               <span key={x.id} className="flex items-stretch">
                 {x.group && <span aria-hidden className="mx-1 my-1.5 w-px shrink-0 bg-line" />}
-                <button className="flex w-[60px] shrink-0 flex-col items-center gap-0.5 rounded-lg px-1 py-1 text-[11px] leading-[1.15] text-ink-2 hover:bg-surface-2 aria-pressed:bg-accent aria-pressed:text-white"
+                <button className="flex w-[60px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 pointer-coarse:min-h-11 text-[11px] leading-[1.15] text-ink-2 hover:bg-surface-2 aria-pressed:bg-accent aria-pressed:text-white"
                   aria-pressed={tool === x.id} title={x.label}
                   onClick={(e) => {
                     setTool(x.id);

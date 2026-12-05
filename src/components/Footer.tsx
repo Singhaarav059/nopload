@@ -49,7 +49,7 @@ export function Footer() {
         <div className="col-span-2 md:col-span-1">
           <p className="max-w-[280px] text-pretty text-[15px] leading-snug text-ink-2">{t("foot.tagline")}</p>
           <p className="mt-4">
-            <CoffeeLink where="footer" className="group inline-flex items-center gap-2 rounded-md text-[14px] text-ink-2 transition-colors hover:text-ink">
+            <CoffeeLink where="footer" className="group inline-flex items-center gap-2 rounded-md text-[14px] pointer-coarse:min-h-11 text-ink-2 transition-colors hover:text-ink">
               <CoffeeCup size={22} />
               {t("support.coffee")}
             </CoffeeLink>
@@ -58,13 +58,13 @@ export function Footer() {
         {cols.map((c) => (
           <div key={c.title}>
             <p className="mb-3 text-[13px] font-semibold text-ink">{c.title}</p>
-            <ul className="space-y-2">
+            <ul className="space-y-1.5 pointer-coarse:space-y-0">
               {c.links.map(([label, path]) => (
                 <li key={path}>
                   {/^(https?|mailto):/.test(path) ? (
-                    <a href={path} className="text-[14px] text-ink-2 transition-colors hover:text-ink">{label}</a>
+                    <a href={path} className="inline-flex min-h-6 items-center text-[14px] text-ink-2 transition-colors hover:text-ink pointer-coarse:min-h-11 pointer-coarse:min-w-11">{label}</a>
                   ) : (
-                    <Link href={href(path)} className="text-[14px] text-ink-2 transition-colors hover:text-ink">{label}</Link>
+                    <Link href={href(path)} className="inline-flex min-h-6 items-center text-[14px] text-ink-2 transition-colors hover:text-ink pointer-coarse:min-h-11 pointer-coarse:min-w-11">{label}</Link>
                   )}
                 </li>
               ))}

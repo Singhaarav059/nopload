@@ -64,7 +64,7 @@ export function CoffeeNudge() {
   return (
     <p data-coffee-nudge className="mx-auto mt-6 flex w-fit max-w-full flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-[13px] text-muted">
       <span>{t("support.enjoying", { brand: BRAND.name })}</span>
-      <CoffeeLink where="result" className="group inline-flex items-center gap-1 rounded-md font-medium text-ink-2 underline decoration-line underline-offset-4 transition-colors hover:text-ink hover:decoration-current">
+      <CoffeeLink where="result" className="group inline-flex items-center gap-1 rounded-md font-medium pointer-coarse:min-h-11 text-ink-2 underline decoration-line underline-offset-4 transition-colors hover:text-ink hover:decoration-current">
         <CoffeeCup size={18} />
         {t("support.coffee")}
       </CoffeeLink>

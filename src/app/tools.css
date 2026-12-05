@@ -301,7 +301,6 @@
 .tp-pair { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 550; color: var(--ink); text-decoration: none; }
 .tp-pair:hover { background: var(--surface-2); }
 .tp-pair-all { border-color: var(--fam, var(--brand)); }
-@media (pointer: coarse) { .tp-pair { min-height: 40px; } }
 .kw-go { width: 100%; justify-content: center; height: 44px; font-size: 15px; }
 .kw-panel .kw-go:only-child { margin: 0; }
 .kw-area { display: grid; gap: 8px; padding: 12px; }
