@@ -48,7 +48,8 @@ function mul(x: number, y: number) {
   return z & 0xff;
 }
 
-export function qrMatrix(text: string, ecc: Ecc = "M"): boolean[][] {
+// `fn` marks the function modules (finders, timing, alignment, format, version): the ones a scanner needs untouched.
+export function qrBuild(text: string, ecc: Ecc = "M"): { m: boolean[][]; fn: boolean[][] } {
   const bytes = Array.from(new TextEncoder().encode(text));
   let ver = 1;
   for (; ver <= 40; ver++) {
@@ -144,8 +145,9 @@ export function qrMatrix(text: string, ecc: Ecc = "M"): boolean[][] {
   for (let k = 0; k < 8; k++) { apply(k); format(k); const p = penalty(); if (p < bestP) { bestP = p; best = k; } apply(k); }
   apply(best);
   format(best);
-  return m;
+  return { m, fn };
 }
+export const qrMatrix = (text: string, ecc: Ecc = "M"): boolean[][] => qrBuild(text, ecc).m;
 
 // `eyes`: the three finder squares drawn square, rounded or round (data dots
 // stay as `round` says). `logo`: a picture (data URL) over the middle, `logoSize`
@@ -185,4 +187,48 @@ export function qrSvg(text: string, o: QrStyle = {}) {
   }
   const back = bg === "none" ? "" : `<rect width="100%" height="100%" fill="${bg}"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" width="${n * s}" height="${n * s}" shape-rendering="${shaped ? "geometricPrecision" : "crispEdges"}">${back}<path d="${path}" fill="${fg}"/>${eyes}${logo}</svg>`;
+}
+
+// Art QR, halftone style: every module is a 4 by 4 block of cells. The middle four cells
+// carries the module's value, so a scanner sampling module centres reads the code;
+// the twelve cells around them, and every cell of modules that don't need to be read
+// exactly, are the photo's dithered tones. Finders, timing, alignment and format
+// modules stay solid. `lum(u, v)` is the photo's brightness (0 dark to 255 light)
+// at a point of the code, u and v from 0 to 1.
+export type ArtStyle = { ecc?: Ecc; fg?: string; bg?: string; margin?: number; scale?: number; lum: (u: number, v: number) => number; contrast?: number };
+export function qrArtCells(text: string, o: Pick<ArtStyle, "ecc" | "lum" | "contrast">) {
+  const { m, fn } = qrBuild(text, o.ecc ?? "H");
+  const n = m.length, G = n * 4;
+  // Sample the photo on the cell grid, then stretch its tones to the full range.
+  const v = new Float32Array(G * G);
+  for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) v[y * G + x] = o.lum((x + 0.5) / G, (y + 0.5) / G);
+  const sorted = Float32Array.from(v).sort();
+  const lo = sorted[Math.floor(G * G * 0.03)], hi = sorted[Math.floor(G * G * 0.97)], span = hi - lo, k = o.contrast ?? 1;
+  // A photo with one tone (all white, all black) is left as it is.
+  if (span >= 24) for (let i = 0; i < v.length; i++) v[i] =Math.min(255, Math.max(0, ((v[i] - lo) / span - 0.5) * k * 255 + 127.5));
+  const cells = Array.from({ length: G }, () => new Uint8Array(G));
+  for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) {
+    const mx = Math.floor(x / 4), my = Math.floor(y / 4), fixed = fn[my][mx] || ((x % 4 === 1 || x % 4 === 2) && (y % 4 === 1 || y % 4 === 2));
+    if (fixed) { cells[y][x] = m[my][mx] ? 1 : 0; continue; }
+    const old = v[y * G + x], dark = old < 128 ? 1 : 0, err = old - (dark ? 0 : 255);
+    cells[y][x] = dark;
+    // Floyd-Steinberg, kept to cells that may take the photo.
+    const put = (xx: number, yy: number, f: number) => { if (xx >= 0 && xx < G && yy < G) v[yy * G + xx] += err * f; };
+    put(x + 1, y, 7 / 16); put(x - 1, y + 1, 3 / 16); put(x, y + 1, 5 / 16); put(x + 1, y + 1, 1 / 16);
+  }
+  return { cells, modules: n, fn };
+}
+export function qrArtSvg(text: string, o: ArtStyle) {
+  const { cells, modules } = qrArtCells(text, o);
+  const G = modules * 4, mg = o.margin ?? 4, s = o.scale ?? 10, fg = o.fg ?? "#000", bg = o.bg ?? "#fff";
+  const w = modules + mg * 2, c = 1 / 4, off = mg;
+  let path = "";
+  for (let y = 0; y < G; y++) for (let x = 0; x < G;) {
+    if (!cells[y][x]) { x++; continue; }
+    let e = x; while (e < G && cells[y][e]) e++;
+    path += `M${+(off + x * c).toFixed(3)} ${+(off + y * c).toFixed(3)}h${+((e - x) * c).toFixed(3)}v${+c.toFixed(3)}h${-+((e - x) * c).toFixed(3)}z`;
+    x = e;
+  }
+  const back = bg === "none" ? "" : `<rect width="100%" height="100%" fill="${bg}"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${w}" width="${w * s}" height="${w * s}" shape-rendering="crispEdges">${back}<path d="${path}" fill="${fg}"/></svg>`;
 }
