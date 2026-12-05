@@ -88,7 +88,7 @@ export default function Playground({ tool }: { tool: KitTool }) {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn btn-primary" onClick={run}><Play size={16} />Run <span className="text-[12px] opacity-75">Ctrl/⌘ Enter</span></button>
+        <button type="button" className="btn btn-primary" onClick={run}><Play size={16} />Run <span className="text-[12px] font-normal">Ctrl/⌘ Enter</span></button>
         <label className="flex h-10 items-center gap-2 px-2 text-[15px]"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />Update as I type</label>
         <button type="button" className="btn" onClick={download}><Download size={16} />Save as .html</button>
         <button type="button" className="btn" onClick={() => { setCode(start); setLines([]); setSrc(doc(start)); }}><RotateCcw size={16} />Start over</button>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ArrowRight, Plus } from "lucide-react";
@@ -336,6 +336,8 @@ function InfoPage({ slug, t, lang }: { slug: Info; t: Dict; lang: Locale }) {
 function Licenses({ wrap, t }: { wrap: (title: string, body: React.ReactNode, subtitle?: string) => React.ReactNode; t: Dict }) {
   const { components, libraries, librariesFile } = readLicenses();
   const link = "underline decoration-line-strong underline-offset-2 transition-colors hover:text-ink";
+  // A package name stays on one line: broken at its "/", it reads as two names.
+  const nameLink = `${link} whitespace-nowrap`;
   return wrap(t["lic.title"], (
     <div className="doc-sections">
       <section>
@@ -354,11 +356,15 @@ function Licenses({ wrap, t }: { wrap: (title: string, body: React.ReactNode, su
               ))}
               {c.packages.length > 0 && (
                 <p className="mt-1 text-[13px] leading-relaxed text-muted">
+                  {/* Each package wraps as one piece: a link split over two lines
+                      covers the names beside it. */}
                   {c.packages.map((p, n) => (
-                    <span key={p.name}>
-                      {n > 0 && ", "}
-                      <bdi><a href={p.source} className={link}>{p.name}</a> {p.version} ({p.license})</bdi>
-                    </span>
+                    <Fragment key={p.name}>
+                      {n > 0 && " "}
+                      <span className="inline-block max-w-full break-words">
+                        <bdi><a href={p.source} className={nameLink}>{p.name}</a> {p.version} ({p.license})</bdi>{n < c.packages.length - 1 && ","}
+                      </span>
+                    </Fragment>
                   ))}
                 </p>
               )}
@@ -376,7 +382,7 @@ function Licenses({ wrap, t }: { wrap: (title: string, body: React.ReactNode, su
         <ul className="mt-5 gap-x-8 text-[13px] leading-relaxed text-muted sm:columns-2 lg:columns-3">
           {libraries.map((l) => (
             <li key={`${l.name}@${l.version}`} className="break-inside-avoid">
-              <bdi><a href={l.source} className={link}>{l.name}</a> {l.version} ({l.license})</bdi>
+              <bdi><a href={l.source} className={nameLink}>{l.name}</a> {l.version} ({l.license})</bdi>
             </li>
           ))}
         </ul>

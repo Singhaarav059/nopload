@@ -1,4 +1,4 @@
-import { type KitTool, type Out, type Opt, type Vals, jsonProblem, lines, fmt, sel, tog, nm, tx, ta, col, own, pairOf } from "./types";
+import { type KitTool, type Out, type Opt, type Vals, jsonProblem, xmlProblem, lines, fmt, sel, tog, nm, tx, ta, col, own, pairOf } from "./types";
 import { diffHtml, caseOf, slug } from "./text";
 import { parseYaml, stringifyYaml } from "./lib/yaml";
 import { parseCsv } from "./lib/csv";
@@ -73,8 +73,8 @@ export function formatSql(sql: string, upper = true, indent = "  ") {
 }
 export function formatXml(xml: string, indent = "  ") {
   const doc = new DOMParser().parseFromString(xml, "application/xml");
-  const err = doc.querySelector("parsererror");
-  if (err) throw new Error(err.textContent?.split("\n")[0] ?? "Invalid XML");
+  const err = xmlProblem(doc, xml);
+  if (err) throw new Error(err);
   const walk = (n: Node, depth: number): string => {
     const pad = indent.repeat(depth);
     if (n.nodeType === 3) { const t = n.textContent?.trim(); return t ? pad + t.replace(/&/g, "&amp;").replace(/</g, "&lt;") : ""; }
@@ -654,11 +654,11 @@ export const DEV_TOOLS: KitTool[] = [
   d({ slug: "yaml-json", name: "YAML to JSON", desc: "Convert YAML into JSON, indented or minified", sample: "name: AllKit\nlocal: true\ntools:\n  - name: merge\n    pages: 12\n  - name: split\n", opts: [sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["tab", "Tab"]]), tog("min", "Minify"), tog("sort", "Sort keys A to Z")], run: ({ text, o }) => { try { const v = parseYaml(text); const w = o.sort ? sortKeys(v) : v; return { text: o.min ? JSON.stringify(w) : JSON.stringify(w, null, o.ind === "tab" ? "\t" : +o.ind || 2), lang: "json", name: "data.json" }; } catch (e) { return { error: `Not valid YAML: ${(e as Error).message}` }; } } }),
   d({ slug: "json-to-yaml", name: "JSON to YAML", desc: "Convert JSON into clean YAML", sample: JSON_SAMPLE, opts: [tog("sort", "Sort keys A to Z"), tog("start", "Start with ---")], run: ({ text, o }) => { try { const v = json(text); return { text: (o.start ? "---\n" : "") + stringifyYaml((o.sort ? sortKeys(v) : v) as never) + "\n", name: "data.yaml" }; } catch (e) { return { error: (e as Error).message }; } } }),
   d({ slug: "xml-formatter", name: "XML Formatter", desc: "Pretty-print XML with clean indentation", sample: `<?xml version="1.0"?><catalog><book id="b1"><title>Pride &amp; Prejudice</title><year>1813</year></book><book id="b2"><title>Dune</title></book></catalog>`, opts: [own(sel("ind", "Indent", [["  ", "2 spaces"], ["    ", "4 spaces"], ["\t", "Tab"]]), { kind: "number", min: 0, max: 16, default: "3" })], run: ({ text, o }) => ({ text: formatXml(text, indentOf(o.ind)), name: "document.xml" }) }),
-  d({ slug: "xml-validator", name: "XML Validator", desc: "Check that XML is well-formed and see where it breaks", sample: "<root><item>one</item><item>two</root>", run: ({ text }) => { const doc = new DOMParser().parseFromString(text, "application/xml"); const err = doc.querySelector("parsererror"); return err ? { error: err.textContent ?? "Invalid XML" } : { stats: [["Well-formed", "Yes ✓"], ["Root element", doc.documentElement.tagName], ["Elements", doc.getElementsByTagName("*").length]] }; } }),
+  d({ slug: "xml-validator", name: "XML Validator", desc: "Check that XML is well-formed and see where it breaks", sample: "<root><item>one</item><item>two</root>", run: ({ text }) => { const doc = new DOMParser().parseFromString(text, "application/xml"); const err = xmlProblem(doc, text); return err ? { error: err } : { stats: [["Well-formed", "Yes ✓"], ["Root element", doc.documentElement.tagName], ["Elements", doc.getElementsByTagName("*").length]] }; } }),
   d({ slug: "xml-to-json", name: "XML to JSON", desc: "Convert XML into JSON, attributes and text where you want them", sample: `<catalog><book id="b1"><title>Dune</title><year>1965</year></book><book id="b2"><title>Emma</title></book></catalog>`, opts: [tx("attr", "Attribute prefix", "@"), tx("textKey", "Key for mixed text", "#text"), tog("nums", "Turn numbers and true/false into JSON values", true), tog("arrays", "Always use arrays for repeated-name elements"), sel("ind", "Indent", [["2", "2 spaces"], ["4", "4 spaces"], ["tab", "Tab"]])], run: ({ text, o }) => {
     const doc = new DOMParser().parseFromString(text, "application/xml");
-    const err = doc.querySelector("parsererror");
-    if (err) return { error: `Not well-formed XML: ${err.textContent?.split("\n")[0] ?? ""}` };
+    const err = xmlProblem(doc, text);
+    if (err) return { error: err };
     const val = (t: string) => (o.nums && /^-?\d+(\.\d+)?$/.test(t) ? +t : o.nums && /^(true|false)$/.test(t) ? t === "true" : t);
     const conv = (el: Element): unknown => {
       const out: Record<string, unknown> = {};

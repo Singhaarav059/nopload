@@ -2,6 +2,7 @@ import type { DictKey } from "./en";
 
 const d: { [K in DictKey]?: string } = {
   "nav.allTools": "Tất cả công cụ",
+  "nav.families": "Nhóm công cụ",
   "nav.workflows": "Quy trình",
   "nav.language": "Ngôn ngữ",
   "nav.menu": "Menu",
@@ -1225,6 +1226,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "Các khoảng trang này không khớp với trang nào. Hãy dùng định dạng như 1-3, 5.",
   "err.badSheets": "Sổ làm việc không có các trang tính này. Hãy dùng số hoặc tên trang tính, như 1, 3 hoặc Budget.",
   "err.emptyDocument": "Tài liệu này không có gì để chuyển đổi.",
+  "err.noHtml": "Tệp zip này không có trang web nào. Hãy nén một tệp HTML (như index.html) cùng hình ảnh và kiểu dáng của nó, hoặc thêm chính tệp HTML đó.",
   "err.missingImage": "Hãy chọn hình ảnh cho hình mờ.",
   "err.missingFont": "Chọn tệp phông chữ cho văn bản, hoặc chọn phông chữ khác.",
   "err.badFont": "Không đọc được tệp phông chữ này. Hãy dùng tệp TrueType (.ttf), OpenType (.otf) hoặc WOFF.",
@@ -2676,6 +2678,10 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.a6": "Trang Summary cộng tiền vào và ra bằng công thức bạn xem được, rồi so số dư đầu + tiền vào − tiền ra với số dư cuối và với số dư đầu, cuối in trên sao kê. Mỗi số dư được đối chiếu với số dư trước; số nào không khớp được đánh dấu đỏ kèm con số đúng.",
   "res.redactUnder": "Có {n} ký tự văn bản dưới các ô. Kết quả đã được đọc lại: không còn ký tự nào.",
   "res.redactUnderNone": "Không có văn bản dưới các ô; phần hiển thị ở đó đã bị tô kín trong kết quả.",
+  "res.redactPictureOne": "Trang {page} giờ là hình ảnh nên không chọn được văn bản. Hãy chạy OCR để có thể tìm kiếm.",
+  "res.redactPictureMany": "Các trang {list} giờ là hình ảnh nên không chọn được văn bản. Hãy chạy OCR để có thể tìm kiếm.",
+  "res.redactPictureKeptOne": "Trang {page} giờ là hình ảnh; văn bản vẫn tìm kiếm được.",
+  "res.redactPictureKeptMany": "Các trang {list} giờ là hình ảnh; văn bản vẫn tìm kiếm được.",
   "tool.redact.q6": "Làm sao biết văn bản dưới các ô thật sự đã mất?",
   "tool.redact.a6": "Trước khi lưu, các ký tự dưới mỗi ô được đếm, rồi tệp hoàn chỉnh được đọc lại theo cùng cách. Nếu còn dù chỉ một ký tự, trang đó được dựng lại thành ảnh và đọc lại; nếu vẫn còn chữ thì không lưu gì cả. Kết quả cho biết đã xóa bao nhiêu ký tự và không còn ký tự nào.",
   "res.runZero": "Trình duyệt của bạn đếm trong lúc chạy: tải lên 0 byte, không liên hệ trang nào khác.",

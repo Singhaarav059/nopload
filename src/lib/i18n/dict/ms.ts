@@ -2,6 +2,7 @@ import type { DictKey } from "./en";
 
 const d: { [K in DictKey]?: string } = {
   "nav.allTools": "Semua alat",
+  "nav.families": "Kumpulan alat",
   "nav.workflows": "Aliran kerja",
   "nav.language": "Bahasa",
   "nav.menu": "Menu",
@@ -1225,6 +1226,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "Julat halaman itu tidak sepadan dengan mana-mana halaman. Gunakan format seperti 1-3, 5.",
   "err.badSheets": "Helaian itu tiada dalam buku kerja. Gunakan nombor atau nama helaian, seperti 1, 3 atau Budget.",
   "err.emptyDocument": "Dokumen ini tiada apa-apa untuk ditukar.",
+  "err.noHtml": "Zip ini tiada halaman web. Zip fail HTML (seperti index.html) bersama imej dan gayanya, atau tambah fail HTML itu sendiri.",
   "err.missingImage": "Pilih imej untuk tera air.",
   "err.missingFont": "Pilih fail fon untuk teks, atau pilih fon lain.",
   "err.badFont": "Fail fon ini tidak dapat dibaca. Gunakan fail TrueType (.ttf), OpenType (.otf) atau WOFF.",
@@ -2676,6 +2678,10 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.a6": "Helaian Summary menjumlahkan masuk dan keluar dengan formula yang boleh anda semak, dan membandingkan baki awal + masuk − keluar dengan baki akhir serta baki awal dan akhir yang dicetak pada penyata. Setiap baki disemak dengan baki sebelumnya; yang tidak sepadan ditanda merah dengan angka yang dijangka.",
   "res.redactUnder": "Terdapat {n} aksara teks di bawah kotak. Hasil dibaca semula: tiada yang tinggal.",
   "res.redactUnderNone": "Tiada teks di bawah kotak; apa yang kelihatan di situ ditutup dalam hasil.",
+  "res.redactPictureOne": "Halaman {page} kini menjadi gambar, jadi teksnya tidak boleh dipilih. Jalankan OCR supaya ia boleh dicari.",
+  "res.redactPictureMany": "Halaman {list} kini menjadi gambar, jadi teksnya tidak boleh dipilih. Jalankan OCR supaya ia boleh dicari.",
+  "res.redactPictureKeptOne": "Halaman {page} kini menjadi gambar; teksnya masih boleh dicari.",
+  "res.redactPictureKeptMany": "Halaman {list} kini menjadi gambar; teksnya masih boleh dicari.",
   "tool.redact.q6": "Bagaimana saya tahu teks di bawah kotak benar-benar hilang?",
   "tool.redact.a6": "Sebelum disimpan, aksara di bawah setiap kotak dikira, dan fail siap dibaca semula dengan cara yang sama. Jika tinggal walaupun satu, halaman itu dibina semula sebagai imej dan dibaca lagi; jika teks masih ada, tiada apa yang disimpan. Hasil memberitahu berapa aksara dibuang dan tiada yang tinggal.",
   "res.runZero": "Dikira oleh pelayar anda semasa berjalan: 0 bait dimuat naik, tiada laman lain dihubungi.",

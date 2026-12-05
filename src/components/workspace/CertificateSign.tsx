@@ -24,6 +24,7 @@ export function CertificateSign({ value, onChange }: { value: CertChoice | null;
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [shown, setShown] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const date = (d: Date) => d.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
 
@@ -49,11 +50,13 @@ export function CertificateSign({ value, onChange }: { value: CertChoice | null;
   const now = new Date();
   return (
     // Closed by default, so the side panel stays short enough to stay in view.
-    <details className="group border-t border-line pt-4">
+    // The body is rendered only while open: a closed <details> still lays its
+    // hidden controls out on top of the panel below (content-visibility).
+    <details className="group border-t border-line pt-4" onToggle={(e) => setShown(e.currentTarget.open)}>
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-[15px] font-semibold [&::-webkit-details-marker]:hidden">
         {t("cert.title")} <ChevronDown size={18} aria-hidden className="text-muted transition-transform group-open:rotate-180" />
       </summary>
-      <div className="mt-3 space-y-3">
+      {shown && <div className="mt-3 space-y-3">
       {value ? (
         <>
           <div className="rounded-xl bg-surface-2 p-3 text-[14px]">
@@ -97,7 +100,7 @@ export function CertificateSign({ value, onChange }: { value: CertChoice | null;
       )}
       <p className="text-[13px] text-muted">{t("cert.private")}</p>
       <p className="text-[13px] text-muted">{t("cert.noTimestamp")}</p>
-      </div>
+      </div>}
     </details>
   );
 }

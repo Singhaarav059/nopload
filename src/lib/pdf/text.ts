@@ -24,12 +24,16 @@ export type PageText = { width: number; height: number; lines: Line[]; items: Ru
 // viewport at scale 1). With `upright`, a page whose text mostly runs another
 // way (a table printed sideways, a page turned with Rotate) is read turned so
 // that it runs left to right, the way a reader would hold it.
-export async function pageText(page: PDFPageProxy, o: { upright?: boolean } = {}): Promise<PageText> {
+// With `exact`, text that runs a few degrees off level (a line drawn at 5°, a
+// skewed scan's text layer) keeps its own angle instead of counting as level,
+// so a long line stays one line and boxes around it follow its slope
+// (redaction; everything else reads it as level, as it always has).
+export async function pageText(page: PDFPageProxy, o: { upright?: boolean; exact?: boolean } = {}): Promise<PageText> {
   try {
     const glyphs = await placedGlyphs(page);
     const rotation = o.upright ? uprightRotation(page, glyphs) : page.rotate;
     const view = page.getViewport({ scale: 1, rotation });
-    const items = glyphRuns(glyphs, view);
+    const items = glyphRuns(glyphs, view, o.exact ? EXACT_SNAP : SNAP);
     if (items.length) return { width: view.width, height: view.height, rotation, lines: groupLines(items), items };
   } catch {
     // Fall back to pdf.js text items below.
@@ -221,12 +225,14 @@ async function placedGlyphs(page: PDFPageProxy): Promise<Placed[]> {
 // u along the baseline, v across it (down). Text that runs left to right on
 // the page keeps u = x and v = y, so it's measured exactly as before.
 
-// Direction of travel in degrees clockwise (y down). Within 10° of an axis
-// counts as that axis, so slightly skewed scans read as before.
-function angleOf(dx: number, dy: number) {
+// Direction of travel in degrees clockwise (y down). Within `snap` degrees of
+// an axis counts as that axis: 10° by default, so slightly skewed scans read
+// as before; a fifth of a degree (rounding in the file) when read `exact`.
+const SNAP = 10, EXACT_SNAP = 0.2;
+function angleOf(dx: number, dy: number, snap = SNAP) {
   const a = ((((Math.atan2(dy, dx) * 180) / Math.PI) % 360) + 360) % 360;
   const axis = Math.round(a / 90) * 90;
-  return Math.abs(a - axis) <= 10 ? axis % 360 : a;
+  return Math.abs(a - axis) <= snap ? axis % 360 : a;
 }
 const sameWay = (a: number, b: number) => Math.abs(((((a - b) % 360) + 540) % 360) - 180) < 3;
 // cos and sin without the 1e-16 noise at right angles.
@@ -236,7 +242,7 @@ const trig = (angle: number): [number, number] => {
 };
 
 // A glyph on the page as seen: the start and end of its advance, and its direction.
-function place(g: NonNullable<Placed>, view: View): [number, number, number, number, number] {
+function place(g: NonNullable<Placed>, view: View, snap = SNAP): [number, number, number, number, number] {
   const [vx, vy] = view.convertToViewportPoint(g.px, g.py);
   const [vex, vey] = view.convertToViewportPoint(g.ex, g.ey);
   let dx = vex - vx;
@@ -247,7 +253,7 @@ function place(g: NonNullable<Placed>, view: View): [number, number, number, num
     dx = ax - vx;
     dy = ay - vy;
   }
-  return [vx, vy, vex, vey, angleOf(dx, dy)];
+  return [vx, vy, vex, vey, angleOf(dx, dy, snap)];
 }
 
 // The viewport rotation that turns most of the page's text to run left to right.
@@ -264,7 +270,7 @@ function uprightRotation(page: PDFPageProxy, glyphs: Placed[]) {
   return (page.rotate + 360 - best) % 360;
 }
 
-function glyphRuns(glyphs: Placed[], view: View): Run[] {
+function glyphRuns(glyphs: Placed[], view: View, snap: number): Run[] {
   const runs: Run[] = [];
   type Cur = {
     text: string; x: number; endX: number; baseY: number; size: number; xs: number[]; angle: number; c: number; s: number;
@@ -308,7 +314,7 @@ function glyphRuns(glyphs: Placed[], view: View): Run[] {
       }
       continue;
     }
-    const [vx, vy, vex, vey, angle] = place(g, view);
+    const [vx, vy, vex, vey, angle] = place(g, view, snap);
     const size = g.size;
     // Glyphs going the same way are measured in the current run's frame.
     const prev = cur as Cur | null;
@@ -354,7 +360,10 @@ export function groupLines(items: Run[]): Line[] {
     const key = Math.round(r.turn.angle) % 360;
     ways.set(key, [...(ways.get(key) ?? []), r]);
   }
-  for (const [angle, runs] of ways) {
+  for (const [key, runs] of ways) {
+    // The runs' own angle, not the whole degree they're grouped by, so a long
+    // line at 5.3° is measured along 5.3°.
+    const angle = (key + runs.reduce((sum, r) => sum + ((((r.turn!.angle - key) % 360) + 540) % 360) - 180, 0) / runs.length + 360) % 360;
     const [c, s] = trig(angle);
     const level = runs.map((r): Run => {
       const t = r.turn!;
@@ -522,11 +531,11 @@ export function bodySizeOf(pages: { lines: Line[] }[]) {
   return best;
 }
 
-export async function documentText(doc: PDFDocumentProxy, onPage?: (i: number) => void) {
+export async function documentText(doc: PDFDocumentProxy, onPage?: (i: number) => void, o: { exact?: boolean } = {}) {
   const pages: PageText[] = [];
   for (let i = 1; i <= doc.numPages; i++) {
     const page = await doc.getPage(i);
-    pages.push(await pageText(page));
+    pages.push(await pageText(page, o));
     page.cleanup();
     onPage?.(i);
   }

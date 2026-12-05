@@ -2,6 +2,7 @@ import type { DictKey } from "./en";
 
 const d: { [K in DictKey]?: string } = {
   "nav.allTools": "Alle Werkzeuge",
+  "nav.families": "Werkzeugfamilien",
   "nav.workflows": "Workflows",
   "nav.language": "Sprache",
   "nav.menu": "Menü",
@@ -1242,6 +1243,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "Diese Seitenbereiche passen zu keiner Seite. Verwende ein Format wie 1-3, 5.",
   "err.badSheets": "Diese Blätter gibt es in der Arbeitsmappe nicht. Verwende Blattnummern oder -namen, etwa 1, 3 oder Budget.",
   "err.emptyDocument": "Dieses Dokument enthält nichts zum Konvertieren.",
+  "err.noHtml": "Diese ZIP-Datei enthält keine Webseite. Packe eine HTML-Datei (etwa index.html) mit ihren Bildern und Stilen in die ZIP-Datei oder füge die HTML-Datei selbst hinzu.",
   "err.missingImage": "Wähle ein Bild für das Wasserzeichen.",
   "err.missingFont": "Wählen Sie eine Schriftdatei für den Text oder eine andere Schrift.",
   "err.badFont": "Diese Schriftdatei lässt sich nicht lesen. Verwenden Sie eine TrueType- (.ttf), OpenType- (.otf) oder WOFF-Datei.",
@@ -2676,6 +2678,10 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.a6": "Das Blatt Summary summiert Eingänge und Ausgänge mit Formeln, die du prüfen kannst, und vergleicht Anfangssaldo + Eingänge − Ausgänge mit dem Endsaldo und mit den auf dem Auszug gedruckten Anfangs- und Endsalden. Jeder Saldo wird gegen den vorherigen geprüft; einer, der nicht passt, wird rot mit dem erwarteten Betrag markiert.",
   "res.redactUnder": "{n|one:# Zeichen|other:# Zeichen} Text lagen unter den Kästen. Das Ergebnis wurde erneut gelesen: keines ist übrig.",
   "res.redactUnderNone": "Unter den Kästen lag kein Text; was dort zu sehen war, ist im Ergebnis übermalt.",
+  "res.redactPictureOne": "Seite {page} ist jetzt ein Bild, daher lässt sich ihr Text nicht markieren. Mit OCR wird sie wieder durchsuchbar.",
+  "res.redactPictureMany": "Die Seiten {list} sind jetzt Bilder, daher lässt sich ihr Text nicht markieren. Mit OCR werden sie wieder durchsuchbar.",
+  "res.redactPictureKeptOne": "Seite {page} ist jetzt ein Bild; ihr Text bleibt durchsuchbar.",
+  "res.redactPictureKeptMany": "Die Seiten {list} sind jetzt Bilder; ihr Text bleibt durchsuchbar.",
   "tool.redact.q6": "Woher weiß ich, dass der Text unter meinen Kästen wirklich weg ist?",
   "tool.redact.a6": "Vor dem Speichern werden die Zeichen unter jedem Kasten gezählt und die fertige Datei wird genauso erneut gelesen. Bleibt auch nur eines übrig, wird die Seite als Bild neu aufgebaut und erneut gelesen; bleibt dann noch Text, wird nichts gespeichert. Das Ergebnis nennt, wie viele Zeichen entfernt wurden und dass keines übrig ist.",
   "res.runZero": "Von deinem Browser gezählt, während es lief: 0 Byte hochgeladen, keine andere Website kontaktiert.",

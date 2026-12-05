@@ -36,8 +36,10 @@ export function pdfium() {
   return loading;
 }
 
-// Boxes in PDF user space (points, bottom-left origin).
-export type Box = { x0: number; y0: number; x1: number; y1: number };
+// Boxes in PDF user space (points, bottom-left origin). `quad`, for a box
+// turned with text that runs at an angle: its corners, top-left, top-right,
+// bottom-left, bottom-right as the text reads; x0…y1 then surround it.
+export type Box = { x0: number; y0: number; x1: number; y1: number; quad?: [number, number][] };
 
 // Redacts each page's boxes in place and draws black boxes over them (or,
 // with `draw` false, leaves the areas empty: White-out, scan edits).
@@ -73,7 +75,7 @@ export async function redactInPlace(bytes: Uint8Array, boxes: Map<number, Box[]>
       // FS_QUADPOINTSF: top-left, top-right, bottom-left, bottom-right as float pairs.
       const quads = malloc(32 * list.length);
       list.forEach((b, i) => {
-        [b.x0, b.y1, b.x1, b.y1, b.x0, b.y0, b.x1, b.y0].forEach((v, k) => m.pdfium.setValue(quads + i * 32 + k * 4, v, "float"));
+        (b.quad ? b.quad.flat() : [b.x0, b.y1, b.x1, b.y1, b.x0, b.y0, b.x1, b.y0]).forEach((v, k) => m.pdfium.setValue(quads + i * 32 + k * 4, v, "float"));
       });
       try {
         // Arguments: page, quads, count, also inside form XObjects, draw black boxes.

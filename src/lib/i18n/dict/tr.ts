@@ -2,6 +2,7 @@ import type { DictKey } from "./en";
 
 const d: { [K in DictKey]?: string } = {
   "nav.allTools": "Tüm araçlar",
+  "nav.families": "Araç aileleri",
   "nav.workflows": "İş akışları",
   "nav.language": "Dil",
   "nav.menu": "Menü",
@@ -1225,6 +1226,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "Bu aralıklar hiçbir sayfayla eşleşmiyor. 1-3, 5 gibi bir biçim kullanın.",
   "err.badSheets": "Bu çalışma sayfaları çalışma kitabında yok. 1, 3 ya da Budget gibi sayfa numaraları veya adları kullanın.",
   "err.emptyDocument": "Bu belgede dönüştürülecek bir şey yok.",
+  "err.noHtml": "Bu zip dosyasında web sayfası yok. Bir HTML dosyasını (ör. index.html) görselleri ve stilleriyle birlikte zip'leyin ya da HTML dosyasının kendisini ekleyin.",
   "err.missingImage": "Filigran için bir görsel seçin.",
   "err.missingFont": "Metin için bir yazı tipi dosyası seçin ya da başka bir yazı tipi seçin.",
   "err.badFont": "Bu yazı tipi dosyası okunamıyor. TrueType (.ttf), OpenType (.otf) veya WOFF dosyası kullanın.",
@@ -2676,6 +2678,10 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.a6": "Summary sayfası girişleri ve çıkışları inceleyebileceğiniz formüllerle toplar; açılış + giriş − çıkışı kapanış bakiyesiyle ve ekstrede basılı açılış ve kapanış bakiyeleriyle karşılaştırır. Her bakiye bir öncekiyle kontrol edilir; tutmayan, beklenen tutarla kırmızı işaretlenir.",
   "res.redactUnder": "Kutuların altında {n} karakter metin vardı. Sonuç yeniden okundu: hiçbiri kalmadı.",
   "res.redactUnderNone": "Kutuların altında metin yoktu; orada görünen sonuçta üstü boyandı.",
+  "res.redactPictureOne": "{page}. sayfa artık bir resim, bu yüzden metni seçilemez. Aranabilir hâle getirmek için OCR çalıştırın.",
+  "res.redactPictureMany": "{list}. sayfalar artık resim, bu yüzden metinleri seçilemez. Aranabilir hâle getirmek için OCR çalıştırın.",
+  "res.redactPictureKeptOne": "{page}. sayfa artık bir resim; metni yine de aranabilir.",
+  "res.redactPictureKeptMany": "{list}. sayfalar artık resim; metinleri yine de aranabilir.",
   "tool.redact.q6": "Kutularımın altındaki metnin gerçekten gittiğini nasıl bilirim?",
   "tool.redact.a6": "Kaydetmeden önce her kutunun altındaki karakterler sayılır ve bitmiş dosya aynı şekilde yeniden okunur. Tek bir karakter bile kalırsa o sayfa resim olarak yeniden oluşturulup tekrar okunur; metin hâlâ kalıyorsa hiçbir şey kaydedilmez. Sonuç, kaç karakterin kaldırıldığını ve hiçbirinin kalmadığını söyler.",
   "res.runZero": "Çalışırken tarayıcınız saydı: 0 bayt yüklendi, başka siteye bağlanılmadı.",

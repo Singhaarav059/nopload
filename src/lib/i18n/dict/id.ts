@@ -2,6 +2,7 @@ import type { DictKey } from "./en";
 
 const d: { [K in DictKey]?: string } = {
   "nav.allTools": "Semua alat",
+  "nav.families": "Kelompok alat",
   "nav.workflows": "Alur kerja",
   "nav.language": "Bahasa",
   "nav.menu": "Menu",
@@ -1225,6 +1226,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "Rentang halaman itu tidak cocok dengan halaman mana pun. Gunakan format seperti 1-3, 5.",
   "err.badSheets": "Lembar itu tidak ada di buku kerja. Gunakan nomor atau nama lembar, seperti 1, 3 atau Budget.",
   "err.emptyDocument": "Dokumen ini tidak memiliki apa pun untuk dikonversi.",
+  "err.noHtml": "Zip ini tidak berisi halaman web. Zip file HTML (seperti index.html) beserta gambar dan gayanya, atau tambahkan file HTML itu sendiri.",
   "err.missingImage": "Pilih gambar untuk watermark.",
   "err.missingFont": "Pilih file font untuk teks, atau pilih font lain.",
   "err.badFont": "File font ini tidak bisa dibaca. Gunakan file TrueType (.ttf), OpenType (.otf), atau WOFF.",
@@ -2676,6 +2678,10 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.a6": "Sheet Summary menjumlahkan masuk dan keluar dengan rumus yang bisa Anda periksa, lalu membandingkan saldo awal + masuk − keluar dengan saldo akhir serta saldo awal dan akhir yang tercetak. Setiap saldo dicek terhadap saldo sebelumnya; yang tidak cocok ditandai merah dengan angka yang seharusnya.",
   "res.redactUnder": "Ada {n} karakter teks di bawah kotak. Hasilnya dibaca ulang: tidak ada yang tersisa.",
   "res.redactUnderNone": "Tidak ada teks di bawah kotak; yang terlihat di sana tertutup di hasil.",
+  "res.redactPictureOne": "Halaman {page} kini berupa gambar, jadi teksnya tidak bisa dipilih. Jalankan OCR agar bisa dicari.",
+  "res.redactPictureMany": "Halaman {list} kini berupa gambar, jadi teksnya tidak bisa dipilih. Jalankan OCR agar bisa dicari.",
+  "res.redactPictureKeptOne": "Halaman {page} kini berupa gambar; teksnya tetap bisa dicari.",
+  "res.redactPictureKeptMany": "Halaman {list} kini berupa gambar; teksnya tetap bisa dicari.",
   "tool.redact.q6": "Bagaimana saya tahu teks di bawah kotak benar-benar hilang?",
   "tool.redact.a6": "Sebelum disimpan, karakter di bawah setiap kotak dihitung, lalu file jadi dibaca ulang dengan cara yang sama. Jika masih ada satu saja, halaman itu dibuat ulang sebagai gambar dan dibaca lagi; jika teks masih ada, tidak ada yang disimpan. Hasil menyebutkan berapa karakter yang dihapus dan bahwa tidak ada yang tersisa.",
   "res.runZero": "Dihitung browser Anda selama berjalan: 0 byte diunggah, tidak ada situs lain yang dihubungi.",

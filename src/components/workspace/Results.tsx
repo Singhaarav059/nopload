@@ -149,6 +149,22 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
   // on each report; a batch's are added up.
   const a11yNotes = outputs.flatMap((o) => (o.note?.startsWith("a11y:") ? [o.note.split(":").slice(1).map(Number)] : []));
   const a11y = a11yNotes.length ? [0, 1, 2].map((k) => a11yNotes.reduce((n, x) => n + (x[k] || 0), 0)) : null;
+  // Redact PDF: pages drawn as pictures (src/lib/pdf/security.ts), counted
+  // from 1: "redactRaster:<pages left with no text>:<pages whose text stays>".
+  // A page with no text left can go on to OCR PDF.
+  const pictures = outputs.flatMap((o) => {
+    if (!o.note?.startsWith("redactRaster:")) return [];
+    const [bare = [], kept = []] = o.note.slice(13).split(":").map((s) => s.split(",").filter(Boolean).map(Number));
+    return bare.length || kept.length ? [{ o, bare, kept }] : [];
+  });
+  const pageList = (ns: number[]) => {
+    try {
+      return new Intl.ListFormat(locale, { type: "conjunction" }).format(ns.map(String));
+    } catch {
+      return ns.join(", ");
+    }
+  };
+  const ocrTool = TOOLS.find((x) => x.id === "ocr");
   const sanitized = outputs.some((o) => o.note?.startsWith("sanitized:"))
     ? [...new Set(outputs.flatMap((o) => (o.note?.startsWith("sanitized:") ? o.note.slice(10).split(",").filter(Boolean) : [])))]
     : null;
@@ -250,6 +266,31 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
       {first?.note === "ocrSkipped" && <p className="mt-2 text-[15px] text-muted">{t("res.ocrSkipped")}</p>}
       {outputs.some((o) => o.note === "officeTruncated") && <p className="mt-2 text-[15px] text-muted">{t("res.officeTruncated", { n: "5,000" })}</p>}
       {lowerDpi.length > 0 && <p className="mt-2 text-[15px] text-muted">{t("res.lowerDpi", { dpi: Math.min(...lowerDpi) })}</p>}
+      {pictures.map(({ o, bare, kept }) => (
+        <div key={o.name} data-redact-pictures={`${bare.join(",")}:${kept.join(",")}`}>
+          {bare.length > 0 && (
+            <p className="mt-2 text-[15px] text-muted">
+              {outputs.length > 1 && `${o.name}: `}
+              {bare.length > 1 ? t("res.redactPictureMany", { list: pageList(bare) }) : t("res.redactPictureOne", { page: bare[0] })}
+              {ocrTool && (
+                <>
+                  {" "}
+                  <Link href={href(`/${ocrTool.slug}`)} data-redact-ocr className="whitespace-nowrap font-medium text-ink underline underline-offset-2"
+                    onClick={() => handOff([new File([o.blob], o.name, { type: "application/pdf" })])}>
+                    {t("tool.ocr.name")}<ArrowRight size={14} aria-hidden className="ms-0.5 inline rtl:rotate-180" />
+                  </Link>
+                </>
+              )}
+            </p>
+          )}
+          {kept.length > 0 && (
+            <p className="mt-2 text-[15px] text-muted">
+              {outputs.length > 1 && `${o.name}: `}
+              {kept.length > 1 ? t("res.redactPictureKeptMany", { list: pageList(kept) }) : t("res.redactPictureKeptOne", { page: kept[0] })}
+            </p>
+          )}
+        </div>
+      ))}
       {skipped.length > 0 && (
         <p className="mt-2 text-[15px] text-muted">
           {t("res.skipped", { list: skipped.map((x) => (x.page ? t("res.skippedPage", { file: x.file, n: x.page }) : x.file)).join("; ") })}

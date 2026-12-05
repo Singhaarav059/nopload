@@ -664,7 +664,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
         <select aria-label="Sum" title="Sum, average, count…" className="field h-8 w-24 shrink-0 px-2 py-0 text-[13px]" value="" onChange={(e) => { if (e.target.value) autoSum(e.target.value); }}><option value="">Σ Sum…</option>{["SUM", "AVERAGE", "COUNT", "MIN", "MAX"].map((f) => <option key={f} value={f}>{f[0] + f.slice(1).toLowerCase()}</option>)}</select>
         <Tb on={false} label="Sort A to Z" run={() => sort(false)}><ArrowDownAZ size={15} /></Tb><Tb on={false} label="Sort Z to A" run={() => sort(true)}><ArrowUpZA size={15} /></Tb>{sep("s4")}
         <Tb on={false} label="Insert row" run={() => insDel("r", 1)}><Rows3 size={15} /></Tb><Tb on={false} label="Insert column" run={() => insDel("c", 1)}><Columns3 size={15} /></Tb>
-        <Tb on={false} label="Delete row" run={() => insDel("r", -1)}><span className="text-[11px] font-semibold">−Row</span></Tb><Tb on={false} label="Delete column" run={() => insDel("c", -1)}><span className="text-[11px] font-semibold">−Col</span></Tb>
+        <Tb on={false} label="Delete row" run={() => insDel("r", -1)}><span className="flex items-center"><Minus size={10} strokeWidth={3} /><Rows3 size={14} /></span></Tb><Tb on={false} label="Delete column" run={() => insDel("c", -1)}><span className="flex items-center"><Minus size={10} strokeWidth={3} /><Columns3 size={14} /></span></Tb>
         <Tb on={!!sheet.freeze} label="Freeze top row" run={() => commit({ sheets: book.sheets.map((s, i) => (i === si ? { ...s, freeze: s.freeze ? undefined : 1 } : s)) })}><Snowflake size={15} /></Tb>{sep("s5")}
         <Tb on={panel === "chart"} label="Chart" run={() => setPanel(panel === "chart" ? "" : "chart")}><ChartColumn size={15} /></Tb>
         <Tb on={panel === "find"} label="Find and replace" run={() => setPanel(panel === "find" ? "" : "find")} hint="Ctrl+F"><Search size={15} /></Tb>
@@ -737,12 +737,15 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
           </div>
         </div>
       </div>
-      <div className="flex min-w-0 items-center gap-1 overflow-x-auto" role="tablist" aria-label="Sheets">
+      <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+        {/* Only the sheet tabs in the tablist; add, delete and the totals sit beside it. */}
+        <div className="flex shrink-0 items-center gap-1" role="tablist" aria-label="Sheets">
         {book.sheets.map((s, i) => rename === i ? (
           <input key={i} autoFocus aria-label="Sheet name" defaultValue={s.name} className="field h-8 w-32 text-[13px]" onBlur={(e) => renameSheet(i, e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") renameSheet(i, e.currentTarget.value); if (e.key === "Escape") setRename(null); }} />
         ) : (
           <button key={i} type="button" role="tab" aria-selected={i === si} className={`pill h-8 shrink-0 px-3 text-[13px] ${i === si ? "font-semibold" : "text-muted"}`} onClick={() => { if (edit && edit.text.startsWith("=")) { setSi(i); return; } setEdit(null); setSi(i); setSel({ c: 0, r: 0, c2: 0, r2: 0 }); }} onDoubleClick={() => setRename(i)} title="Double-click to rename">{s.name}</button>
         ))}
+        </div>
         <button type="button" className="icon-btn h-8 w-8 shrink-0" aria-label="Add sheet" title="Add sheet" onClick={addSheet}><Plus size={15} /></button>
         {book.sheets.length > 1 && <button type="button" className="icon-btn h-8 w-8 shrink-0" aria-label={`Delete sheet ${sheet.name}`} title="Delete this sheet" onClick={() => delSheet(si)}><Trash2 size={14} /></button>}
         <span className="flex-1" />

@@ -3,6 +3,7 @@
 const en = {
   // Navigation
   "nav.allTools": "All tools",
+  "nav.families": "Tool families",
   "nav.workflows": "Workflows",
   "nav.language": "Language",
   "nav.menu": "Menu",
@@ -2424,6 +2425,7 @@ const en = {
   "err.badSheets": "Those sheets aren't in the workbook. Use sheet numbers or names, like 1, 3 or Budget.",
   "err.noBookmarks": "This PDF has no bookmarks to split by. Split it by ranges or by page count instead.",
   "err.emptyDocument": "This document has nothing to convert.",
+  "err.noHtml": "This zip has no web page in it. Zip an HTML file (like index.html) with its images and styles, or add the HTML file itself.",
   "err.missingImage": "Choose an image for the watermark.",
   "err.missingFont": "Choose a font file for the text, or pick another font.",
   "err.badFont": "This font file can't be read. Use a TrueType (.ttf), OpenType (.otf) or WOFF file.",
@@ -2763,6 +2765,10 @@ const en = {
   "tool.pdfToExcel.a6": "The Summary sheet adds up money in and out with formulas you can inspect, and checks opening + in − out against the closing balance, and against the opening and closing balances printed on the statement. Each running balance is checked against the one before it; any that doesn't follow is marked red with the expected figure.",
   "res.redactUnder": "{n|one:# character|other:# characters} of text sat under the boxes. The result was read again: none is left.",
   "res.redactUnderNone": "No text sat under the boxes; what showed there is painted over in the result.",
+  "res.redactPictureOne": "Page {page} is now a picture, so its text can't be selected. Run OCR to make it searchable.",
+  "res.redactPictureMany": "Pages {list} are now pictures, so their text can't be selected. Run OCR to make them searchable.",
+  "res.redactPictureKeptOne": "Page {page} is now a picture; its text stays searchable.",
+  "res.redactPictureKeptMany": "Pages {list} are now pictures; their text stays searchable.",
   "tool.redact.q6": "How do I know the text under my boxes is really gone?",
   "tool.redact.a6": "Before saving, the characters under every box are counted, and the finished file is read again the same way. If even one is left, that page is rebuilt as an image and read again; if text still remains, nothing is saved. The result tells you how many characters were removed and that none are left.",
   "res.runZero": "Counted by your browser while this ran: 0 bytes uploaded, no other site contacted.",

@@ -2,6 +2,7 @@ import type { DictKey } from "./en";
 
 const d: { [K in DictKey]?: string } = {
   "nav.allTools": "全部工具",
+  "nav.families": "工具类别",
   "nav.workflows": "工作流",
   "nav.language": "语言",
   "nav.menu": "菜单",
@@ -617,6 +618,7 @@ const d: { [K in DictKey]?: string } = {
   "err.badRanges": "这些页码范围不对应任何页面。请使用 1-3, 5 这样的格式。",
   "err.badSheets": "工作簿中没有这些工作表。请使用工作表编号或名称，例如 1, 3 或 Budget。",
   "err.emptyDocument": "此文档没有可转换的内容。",
+  "err.noHtml": "此 zip 中没有网页。请将 HTML 文件（如 index.html）连同其图片和样式一起压缩，或直接添加该 HTML 文件。",
   "err.missingImage": "请选择用作水印的图片。",
   "err.missingFont": "请为文字选择一个字体文件，或改选其他字体。",
   "err.badFont": "无法读取这个字体文件。请使用 TrueType（.ttf）、OpenType（.otf）或 WOFF 文件。",
@@ -2676,6 +2678,10 @@ const d: { [K in DictKey]?: string } = {
   "tool.pdfToExcel.a6": "Summary 工作表用可查看的公式汇总收入和支出，并把期初余额 + 收入 − 支出与期末余额以及对账单上印出的期初、期末余额比较。每个余额都与前一个核对，对不上的会标红并注明应有的数字。",
   "res.redactUnder": "方框下原有 {n} 个文字字符。已重新读取结果：一个也没有留下。",
   "res.redactUnderNone": "方框下没有文字；那里显示的内容在结果中已被涂盖。",
+  "res.redactPictureOne": "第 {page} 页现在是图片，因此无法选择其中的文字。运行 OCR 即可重新搜索。",
+  "res.redactPictureMany": "第 {list} 页现在是图片，因此无法选择其中的文字。运行 OCR 即可重新搜索。",
+  "res.redactPictureKeptOne": "第 {page} 页现在是图片；其中的文字仍可搜索。",
+  "res.redactPictureKeptMany": "第 {list} 页现在是图片；其中的文字仍可搜索。",
   "tool.redact.q6": "怎么知道方框下的文字真的没了？",
   "tool.redact.a6": "保存前会统计每个方框下的字符数，并用同样的方法重新读取完成的文件。只要还剩一个字符，该页就会改为图像重建并再次检查；如果仍有文字，就不保存任何文件。结果会告诉你删除了多少字符，并确认一个都没剩。",
   "res.runZero": "运行期间由你的浏览器统计：上传 0 字节，未连接其他网站。",

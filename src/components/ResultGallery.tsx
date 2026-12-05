@@ -108,7 +108,7 @@ function Thumb({ item, big = false }: { item: GalleryItem; big?: boolean }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
       ) : kind === "pdf" ? (
-        <PdfThumb file={item.blob} page={0} width={240} className="h-full w-full object-contain" />
+        <PdfThumb file={item.blob} page={0} width={240} fill />
       ) : kind === "video" && url ? (
         <video src={`${url}#t=0.1`} muted preload="metadata" className="h-full w-full object-contain" />
       ) : (
@@ -265,7 +265,7 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
       {view === "grid" ? (
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
           {list.map((it) => (
-            <li key={it.id} data-gallery-item={it.name} className={`group relative grid gap-1 rounded-xl border p-1.5 ${sel.has(it.id) ? "border-ink" : "border-line"}`}>
+            <li key={it.id} data-gallery-item={it.name} className={`group relative grid grid-cols-1 gap-1 rounded-xl border p-1.5 ${sel.has(it.id) ? "border-ink" : "border-line"}`}>
               <button type="button" className="aspect-square w-full" onClick={() => setOpen(it.id)} aria-label={t("gal.open", { name: it.name })}><Thumb item={it} /></button>
               <label className="absolute start-2.5 top-2.5 grid h-7 w-7 cursor-pointer place-items-center rounded-md bg-surface/90 shadow-sm">
                 <input type="checkbox" data-gallery-check className="h-4 w-4" checked={sel.has(it.id)} onClick={(e) => { e.preventDefault(); toggle(it.id, e.shiftKey); }} onChange={() => {}} aria-label={t("gal.select", { name: it.name })} />
