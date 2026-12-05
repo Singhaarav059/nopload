@@ -507,6 +507,8 @@ const ALL: Tool[] = [
     runtime: "browser", accept: PDF, multiple: true, chainable: true,
     options: [
       { key: "position", type: "position", grid: 6, default: "bottom-center" },
+      // A number that would sit on content moves to the least-inked margin place of its page.
+      { key: "freeMargin", type: "toggle", default: true },
       { key: "numberFormat", type: "select", choices: ["n", "pageN", "nOfTotal", "pageNOfTotal", "custom", "bates"], default: "n" },
       // {page} and {pages}; {filename} and {date} work too.
       { key: "template", type: "text", default: "{page} / {pages}", when: { key: "numberFormat", is: ["custom"] } },
@@ -522,9 +524,10 @@ const ALL: Tool[] = [
       // Bates numbers run on from file to file, as a set's do (on unless turned off); other numbers start again in each file.
       { key: "continueNumbers", type: "toggle", default: true, when: { key: "numberFormat", is: ["bates"] } },
       { key: "exhibitIndex", type: "toggle", default: false, when: { key: "continueNumbers", is: [true] } },
-      { key: "font", type: "select", choices: ["helvetica", "arimo", "tinos", "cousine", "noto", "custom"], default: "helvetica" },
+      // "document": the body font and size of the file's own text.
+      { key: "font", type: "select", choices: ["document", "helvetica", "arimo", "tinos", "cousine", "noto", "custom"], default: "document" },
       { key: "fontFile", type: "font", when: { key: "font", is: ["custom"] } },
-      { key: "fontSize", type: "range", min: 6, max: 36, typedMin: 1, typedMax: 400, default: 11, unit: "pt" },
+      { key: "fontSize", type: "range", min: 6, max: 36, typedMin: 1, typedMax: 400, default: 11, unit: "pt", when: { key: "font", is: ["helvetica", "arimo", "tinos", "cousine", "noto", "custom"] } },
       { key: "color", type: "color", default: "#1f2937" },
       { key: "margin", type: "select", choices: ["small", "normal", "large"], default: "normal", custom: MARGIN_MM },
       { key: "facing", type: "toggle", default: false },
@@ -537,6 +540,8 @@ const ALL: Tool[] = [
       { key: "markType", type: "select", choices: ["text", "image"], default: "text" },
       // {filename} and {date} are filled in per file.
       { key: "markText", type: "text", default: "CONFIDENTIAL", when: { key: "markType", is: ["text"] } },
+      // One copy per name, a line each; zipped. {name} in the text, else the name follows it.
+      { key: "recipients", type: "text", lines: 3, default: "", placeholder: "Priya\nSam", when: { key: "markType", is: ["text"] } },
       { key: "font", type: "select", choices: ["helvetica", "arimo", "tinos", "cousine", "noto", "custom"], default: "helvetica", when: { key: "markType", is: ["text"] } },
       { key: "fontFile", type: "font", when: { key: "font", is: ["custom"] } },
       { key: "markImage", type: "image", when: { key: "markType", is: ["image"] } },

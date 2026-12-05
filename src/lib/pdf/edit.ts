@@ -1,8 +1,8 @@
-import { stampLayout, type StampShape } from "./stamplayout";
+import { bodyFace, freeSpot, inkOf, stampLayout, type FaceSample, type StampShape } from "./stamplayout";
 import {
   PDFDocument, PDFPage, PDFFont, StandardFonts, rgb, degrees, BlendMode, PDFArray, PDFName,
   PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFTextField, PDFOptionList, PDFSignature, PDFString,
-  PDFHexString, PDFOperator, PDFOperatorNames as Ops, PDFRawStream, decodePDFRawStream,
+  PDFHexString, PDFDict, PDFOperator, PDFOperatorNames as Ops, PDFRawStream, decodePDFRawStream,
 } from "pdf-lib";
 import { baseName, hexToRgb, isWinAnsi, normaliseImage, pageSet, pdfBlob, textToPng, type Output } from "./common";
 import { loadPdf } from "./organize";
@@ -245,10 +245,10 @@ export function formatNumber(n: number, style: string) {
 }
 
 // {filename} and {date} in user text; {date} is the local date as YYYY-MM-DD.
-function fillVariables(text: string, file: File) {
+function fillVariables(text: string, file: File, name?: string) {
   const d = new Date();
   const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  return text.replaceAll("{filename}", baseName(file.name)).replaceAll("{date}", date);
+  return text.replaceAll("{filename}", baseName(file.name)).replaceAll("{date}", date).replaceAll("{name}", name ?? "{name}");
 }
 
 const MARGINS: Record<string, [number, number]> = { small: [9, 0.025], normal: [18, 0.045], large: [36, 0.08] };
@@ -284,14 +284,14 @@ export async function markLayer(
       markType: s(o.markType), markText: s(o.markText), markImage: o.markImage as File | undefined, fontSize: n(o.fontSize), color: s(o.color),
       imageScale: n(o.imageScale), position: s(o.position), mosaic: !!o.mosaic, opacity: 100, rotation: n(o.rotation), layer: "over",
       pageRange: s(o.pageRange), font: s(o.font), fontFile: o.fontFile as File | undefined, markBox: !!o.markBox, tileSpacing: n(o.tileSpacing) || 100,
-      inset: o.markInset === undefined ? undefined : n(o.markInset),
+      inset: o.markInset === undefined ? undefined : n(o.markInset), recipients: s(o.recipients),
     }, onto);
   } else if (tool === "pageNumbers") {
     await pageNumbers(file, {
       position: s(o.position), numberFormat: s(o.numberFormat), startAt: n(o.startAt) || 1, pageRange: s(o.pageRange),
       skipFirst: n(o.skipFirstPages), skipLast: n(o.skipLastPages), fontSize: n(o.fontSize), color: s(o.color), facing: !!o.facing,
       template: s(o.template), numberStyle: s(o.numberStyle) || "1", margin: s(o.margin), font: s(o.font), fontFile: o.fontFile as File | undefined,
-      batesPrefix: s(o.batesPrefix), batesDigits: n(o.batesDigits), labels,
+      batesPrefix: s(o.batesPrefix), batesDigits: n(o.batesDigits), freeMargin: !!o.freeMargin, labels,
     }, onto);
   } else {
     await headerFooter(file, {
@@ -321,6 +321,31 @@ export function numberText(n: number, o: { numberFormat: string; numberStyle?: s
   return `${o.batesPrefix ?? ""}${String(n).padStart(digits, "0")}`;
 }
 
+// The ink on page `index` (visual points), or null when it can't be read:
+// the number then goes where it was asked.
+async function inkOnPage(file: File, index: number, vw: number, vh: number) {
+  try {
+    const { objects } = await listContent(file, index);
+    return inkOf(objects.map((o) => o.box), vw, vh);
+  } catch {
+    return null;
+  }
+}
+
+// The body font and size of a document, read from up to five of the pages
+// that get numbers; null when they hold no text.
+async function documentFace(file: File, pages: number[]) {
+  try {
+    const picked = pages.length <= 5 ? pages : [0, 1, 2, 3, 4].map((k) => pages[Math.floor((k * (pages.length - 1)) / 4)]);
+    const samples: FaceSample[] = [];
+    for (const p of picked) for (const t of await listText(file, p)) samples.push({ font: t.font, size: t.size, chars: t.text.length });
+    const face = bodyFace(samples);
+    return face && { family: face.family as FontChoice, size: Math.min(36, Math.max(6, face.size)) };
+  } catch {
+    return null;
+  }
+}
+
 export async function pageNumbers(
   file: File,
   o: {
@@ -332,6 +357,8 @@ export async function pageNumbers(
     template?: string; numberStyle?: string; margin?: string; font?: string; fontFile?: File;
     // Bates: prefix and a zero-padded number.
     batesPrefix?: string; batesDigits?: number;
+    // Each number goes into the least-inked margin place of its page, never over content.
+    freeMargin?: boolean;
     // Files numbered as one set (run.ts): how many numbers the files before
     // this one used, and how many the whole set uses, which {pages} and
     // "of total" then count to.
@@ -342,10 +369,12 @@ export async function pageNumbers(
   onto?: Onto,
 ): Promise<Output[]> {
   const doc = onto?.doc ?? (await loadPdf(file, file.name));
-  const family = await fontOption(o.font, o.fontFile);
   const pages = doc.getPages();
   const total = pages.length;
   const numbered = numberedPages(total, o);
+  // "document": the body font and size of the file's own text (its nearest bundled family).
+  const own = o.font === "document" ? await documentFace(file, numbered) : null;
+  const family: FontChoice = own ? own.family : await fontOption(o.font === "document" ? "helvetica" : o.font, o.fontFile);
   const first = o.startAt + (o.offset ?? 0);
   const last = o.startAt + (o.setCount ?? numbered.length) - 1;
   const labels = o.labels ?? { page: "Page {n}", pageOf: "Page {n} of {total}", nOf: "{n} of {total}" };
@@ -369,12 +398,22 @@ export async function pageNumbers(
     const { vw, vh } = visualFrame(page);
     // On a very small page the margin and the text shrink so the label stays on it.
     const margin = marginOf(o.margin, vw, vh);
-    const size = Math.min(o.fontSize, (vh - 2 * margin) * 0.8);
+    const size = Math.min(own ? own.size : o.fontSize, (vh - 2 * margin) * 0.8);
     let h = horiz;
     // Facing pages: outer edge alternates.
     if (o.facing && h !== "center" && (n % 2 === 0)) h = h === "left" ? "right" : "left";
-    const vx = h === "left" ? margin : h === "right" ? vw - margin : vw / 2;
-    const vy = vert === "top" ? vh - margin - size * 0.75 : margin;
+    let v = vert, m = margin;
+    if (o.freeMargin) {
+      // Where the number would be, against what the page has inked.
+      const width = (await textLine(doc, family, text, size))?.width ?? text.length * size * 0.55;
+      const ink = await inkOnPage(file, i, vw, vh);
+      if (ink) {
+        const spot = freeSpot(ink, { vert: v === "top" ? "top" : "bottom", horiz: h as "left" | "center" | "right", margin }, Math.min(width, vw - 2 * margin), size, vw, vh);
+        v = spot.vert; h = spot.horiz; m = spot.margin;
+      }
+    }
+    const vx = h === "left" ? m : h === "right" ? vw - m : vw / 2;
+    const vy = v === "top" ? vh - m - size * 0.75 : m;
     await drawLabel(doc, page, family, text, {
       vx, vy, size, color: o.color, anchor: h === "left" ? "left" : h === "right" ? "right" : "center", maxWidth: vw - 2 * margin,
     });
@@ -506,9 +545,43 @@ export async function watermark(
     font?: string; fontFile?: File; markBox?: boolean; tileSpacing?: number;
     // Millimetres from the edge for a mark at an edge or corner (24 pt when not given).
     inset?: number;
+    // One copy per name (a line each; "{name}" in the text, else the name follows it),
+    // each carrying an id a checker reads back (copyIdOf, readCopyId).
+    recipients?: string;
   },
   onto?: Onto,
 ): Promise<Output[]> {
+  const names = recipientNames(o.recipients);
+  if (o.markType === "image" || !names.length) return watermarkOne(file, o, onto);
+  if (onto) return watermarkOne(file, o, onto, names[0]);
+  const out: Output[] = [];
+  for (const name of names) out.push(...(await watermarkOne(file, o, undefined, name)));
+  return out;
+}
+
+// The names in a recipients list: trimmed, empty lines and repeats left out.
+export function recipientNames(list: string | undefined) {
+  return [...new Set((list ?? "").split("\n").map((s) => s.trim()).filter(Boolean))].slice(0, 500);
+}
+
+// An id for one recipient's copy of a file, 8 hex digits of FNV-1a over both
+// names, so a checker can work it out again from the list.
+export function copyIdOf(name: string, file: string) {
+  let h = 0x811c9dc5;
+  for (const c of `${name}\u0000${file}`) { h ^= c.codePointAt(0)!; h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, "0");
+}
+
+// The recipient and id a watermarked copy carries, or null.
+export async function readCopyId(file: File): Promise<{ name: string; id: string } | null> {
+  const doc = await PDFDocument.load(new Uint8Array(await file.arrayBuffer()), { ignoreEncryption: true, updateMetadata: false });
+  const v = doc.context.lookup(doc.context.trailerInfo.Info, PDFDict)?.get(PDFName.of("AllKitCopy"));
+  const text = v instanceof PDFHexString || v instanceof PDFString ? v.decodeText() : "";
+  const cut = text.lastIndexOf("|");
+  return cut > 0 ? { name: text.slice(0, cut), id: text.slice(cut + 1) } : null;
+}
+
+async function watermarkOne(file: File, o: Parameters<typeof watermark>[1], onto?: Onto, recipient?: string): Promise<Output[]> {
   const doc = onto?.doc ?? (await loadPdf(file, file.name));
   const family = o.markType === "image" ? "helvetica" : await fontOption(o.font, o.fontFile);
   const pages = doc.getPages();
@@ -517,7 +590,8 @@ export async function watermark(
   const angle = Number(o.rotation) || 0;
   const a = (angle * Math.PI) / 180;
   const spacing = Math.min(4, Math.max(0.5, (o.tileSpacing ?? 100) / 100));
-  const markText = fillVariables(o.markText, file);
+  const forName = (text: string) => (recipient ? (text.includes("{name}") ? text : `${text} - {name}`) : text);
+  const markText = fillVariables(forName(o.markText), file, recipient);
 
   let image: Awaited<ReturnType<PDFDocument["embedPng"]>> | null = null;
   let line: LaidOut | null = null;
@@ -602,6 +676,14 @@ export async function watermark(
     if (o.layer === "under") sendLastStreamToBack(page, before);
   }
   if (onto) return [];
+  if (recipient) {
+    const id = copyIdOf(recipient, file.name);
+    const info = doc.context.lookup(doc.context.trailerInfo.Info, PDFDict) ?? doc.context.obj({});
+    info.set(PDFName.of("AllKitCopy"), PDFHexString.fromText(`${recipient}|${id}`));
+    if (!doc.context.trailerInfo.Info) doc.context.trailerInfo.Info = doc.context.register(info);
+    const slug = recipient.normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 40) || id;
+    return [{ name: `${baseName(file.name)}-${slug}-${id}-watermarked.pdf`, blob: await save(doc) }];
+  }
   return [{ name: `${baseName(file.name)}-watermarked.pdf`, blob: await save(doc) }];
 }
 
