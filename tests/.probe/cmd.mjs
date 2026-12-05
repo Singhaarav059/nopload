@@ -1,0 +1,10 @@
+import { chromium } from "playwright-core";
+const b = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+const c = await b.newContext({ viewport: { width: 1440, height: 900 } });
+const p = await c.newPage();
+await p.goto("http://localhost:3202/en/compress-pdf");
+await p.waitForTimeout(2000);
+console.log(await p.evaluate(() => [...document.querySelectorAll("button[data-command]")].map((e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { w: r.width, h: r.height, x: r.x, y: r.y, d: cs.display, v: cs.visibility, cls: e.className.slice(0, 40), hdr: getComputedStyle(e.closest("header")).display }; })));
+const el = await p.evaluate(() => { const r = document.querySelector("button[data-command]").getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return top?.outerHTML.slice(0, 200); });
+console.log("on top:", el);
+await b.close();

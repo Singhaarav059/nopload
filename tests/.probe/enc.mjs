@@ -1,0 +1,12 @@
+import pw from "playwright-core";
+const b=await pw.chromium.launch({executablePath:process.env.CHROME_PATH});
+const p=await b.newPage({viewport:{width:1000,height:650}});
+await p.goto("http://localhost:3202/en/encrypt-file");await p.waitForTimeout(1500);
+await p.locator("#opt-pass").fill("correct horse");
+await p.locator("input[type=file]").first().setInputFiles({name:"data.bin",mimeType:"application/octet-stream",buffer:Buffer.alloc(3000,7)});
+await p.waitForTimeout(500);
+console.log("run",await p.locator("[data-kit-run]").count(),(await p.locator("[data-kit-run]").allInnerTexts()));
+await p.locator("[data-kit-run]").click({timeout:5000}).catch(e=>console.log("click fail",e.message.slice(0,150)));
+await p.waitForTimeout(1500);
+console.log(await p.evaluate(()=>[...document.querySelectorAll("button,a")].map(b=>(b.getAttribute("aria-label")||b.innerText).trim()).filter(x=>/allkit|Download|Open/i.test(x))));
+await b.close();

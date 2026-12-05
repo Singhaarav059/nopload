@@ -1,0 +1,21 @@
+import { moduleForNode } from "../qa/lib/bundle.mjs";
+const { KIT } = await moduleForNode("src/lib/kit/index.ts", "kit-index-probe");
+const t = KIT.find((x) => x.slug === "data-converter");
+const dflt = Object.fromEntries(t.opts.map((x) => [x.key, x.default]));
+const run = async (text, o) => { const r = await t.run({ text, text2: "", files: [], o: { ...dflt, ...o }, progress() {} }); return r; };
+const show = async (lbl, r) => { r = await r; console.log("--", lbl, typeof r === "string" ? r : JSON.stringify(r).slice(0, 300)); };
+await show("csv→json", run("a,b\n1,x\n2,y", { to: "json" }));
+await show("csv→yaml", run("a,b\n1,x\n2,y", { to: "yaml" }));
+await show("csv→tsv", run("a,b\n1,x\n2,y", { to: "tsv" }));
+await show("csv→csv ;", run("a,b\n1,x\n2,y", { to: "csv", odelim: ";" }));
+await show("csv→sql", run("a,b\n1,x\n2,y", { to: "sql" }));
+await show("json→csv", run('[{"a":1,"t":["x","y"]},{"a":2}]', { to: "csv" }));
+await show("json→csv all", run('[{"a":1},{"a":2}]', { to: "csv", all: true }));
+await show("yaml→csv", run("- a: 1\n  b: x\n- a: 2\n  b: y\n", { to: "csv" }));
+await show("yaml→json", run("name: x\nn: 2\n", { to: "json", sort: true }));
+await show("json→xml", run('{"a":1}', { to: "xml" }));
+await show("tsv→csv", run("a\tb\n1\t2", { to: "csv" }));
+await show("json→json min", run('{ "b": 1, "a": 2 }', { to: "json", min: true, sort: true }));
+
+console.log("pairs", KIT.filter((k) => k.under === "data-converter").map((k) => k.slug).join(" "));
+console.log("listed data", KIT.filter((k) => k.family === "data" && !k.under).length, "dev", KIT.filter((k) => k.family === "developer").length);

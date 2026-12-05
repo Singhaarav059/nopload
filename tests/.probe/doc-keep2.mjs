@@ -1,0 +1,18 @@
+import { chromium } from "playwright-core";
+const b = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+const ctx = await b.newContext({ acceptDownloads: true });
+const page = await ctx.newPage();
+page.on("console", (m) => m.type() === "error" && console.log("console:", m.text().slice(0, 200)));
+await page.goto(process.env.BASE_URL + "/en/document-editor");
+const doc = page.getByRole("textbox", { name: "Document text" });
+await doc.waitFor(); await doc.click();
+await page.keyboard.type("Hello keep");
+const ls = () => page.evaluate(() => (localStorage.getItem("allkit:doc") ?? "none").slice(0, 60));
+await page.waitForTimeout(1000); console.log("typed:", await ls());
+await page.getByRole("combobox", { name: "Save as" }).selectOption("pdf");
+await page.getByRole("button", { name: "Save", exact: true }).click();
+await page.locator("section[aria-live]").last().getByRole("button", { name: /download/i }).first().waitFor({ timeout: 90000 });
+console.log("after pdf:", await ls());
+await page.reload(); await doc.waitFor(); await page.waitForTimeout(1500);
+console.log("reload:", (await doc.innerHTML()).slice(0, 80), "|", await ls());
+await b.close();

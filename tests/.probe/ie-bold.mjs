@@ -1,0 +1,17 @@
+import { chromium, webkit } from "playwright-core";
+const b = process.env.WK ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME_PATH });
+const page = await b.newPage({ viewport: { width: 1280, height: 1400 }, deviceScaleFactor: 1 });
+const out = [];
+page.on("console", (m) => m.text().startsWith("ie-bold") && out.push(m.text()));
+const rows = [];
+for (const f of ["Arial", "system-ui", "Georgia"]) for (const s of [14, 22, 36]) for (const w of [400, 700]) rows.push(`<div style="font:${w} ${s}px ${f};margin:6px 0">${w === 700 ? "B" : "R"}${s} ${f} quick brown fox jumps</div>`);
+await page.setContent(`<div id=s style="width:900px;padding:20px;background:${process.env.DARK ? "#1e293b" : "#fff"};color:${process.env.DARK ? "#f1f5f9" : "#222"}">${rows.join("")}</div>`);
+const shot = await page.locator("#s").screenshot();
+await page.goto("http://localhost:3000/en/image-editor");
+await page.locator("input[type=file]").first().setInputFiles({ name: "shot.png", mimeType: "image/png", buffer: shot });
+await page.getByRole("button", { name: "Edit text in picture" }).click();
+await page.locator(".ie-found").first().waitFor({ timeout: 90000 });
+await page.waitForTimeout(300);
+const texts = await page.locator(".ie-found").evaluateAll((els) => els.map((e) => e.title));
+out.forEach((o, i) => console.log(o, texts[i]));
+await b.close();

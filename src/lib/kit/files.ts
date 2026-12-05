@@ -1,4 +1,4 @@
-import { type KitTool, type Out, fmt, sel, tog, nm, tx, ta, bytes, own, num, batchSome } from "./types";
+import { type KitTool, type Out, fmt, sel, tog, nm, tx, ta, pw, bytes, own, num, batchSome } from "./types";
 import { md5, crc32, crc32Update, crc32Hex, hex } from "./lib/hash";
 import { chart } from "./lib/chart";
 import { km } from "./msg";
@@ -131,18 +131,35 @@ export const FILE_TOOLS: KitTool[] = [
     return { table: { head: [km("File"), km("Detected type"), km("Extension"), km("Size"), km("Modified"), km("Encoding"), "SHA-256"], rows } };
   } }),
   f({ slug: "file-type-detector", name: "File Type Detector", desc: "Identify unknown files and files with the wrong extension", run: async ({ files }) => ({ table: { head: [km("File"), km("Really is"), km("MIME type"), km("Suggested extension"), km("Name matches")], rows: await Promise.all(files.map(async (x) => { const t = sniff(new Uint8Array(await x.slice(0, 65536).arrayBuffer()), x.name); return [x.name, t.type, t.mime, `.${t.ext}`, extNote(x.name, t)]; })) } }) }),
-  f({ slug: "zip-creator", name: "Create ZIP", desc: "Zip files together, with compression level and size savings", featured: true, live: false, opts: [tx("name", "ZIP name", "archive"), sel("level", "Compression", [["6", "Normal"], ["9", "Maximum"], ["1", "Fast"], ["0", "Store only"]])], run: async ({ files, o, progress }) => {
-    const { zipBlob, ZipTooLargeError } = await import("../zipstream");
+  f({ slug: "zip-creator", name: "Create ZIP", desc: "Zip files together, with compression level, size savings and an optional AES-256 password", featured: true, live: false, keywords: "zip compress archive password protect encrypt aes 256 winzip 7-zip", opts: [
+    tx("name", "ZIP name", "archive"),
+    sel("level", "Compression", [["6", "Normal"], ["9", "Maximum"], ["1", "Fast"], ["0", "Store only"]]),
+    { ...sel("lock", "Password", [["none", "No password"], ["aes", "AES-256 (7-Zip, WinZip, WinRAR, Keka, The Unarchiver)"], ["zipcrypto", "ZipCrypto (weak; opens in Windows Explorer and macOS Archive Utility)"]]), group: "Protection", help: "File names inside a ZIP stay readable; only the contents are locked." },
+    { ...pw("pass"), when: { key: "lock", is: ["aes", "zipcrypto"] } },
+    { ...pw("pass2", "Password again"), when: { key: "lock", is: ["aes", "zipcrypto"] } },
+  ], run: async ({ files, o, progress }) => {
     // Files picked from a folder keep their place in it.
-    const level = +o.level as 0 | 1 | 6 | 9, before = files.reduce((a, x) => a + x.size, 0);
+    const level = +o.level as 0 | 1 | 6 | 9, before = files.reduce((a, x) => a + x.size, 0), lock = String(o.lock ?? "none");
+    const list = files.map((x) => ({ name: x.webkitRelativePath || x.name, blob: x, level, time: x.lastModified || undefined }));
     let zip: Blob;
     try {
-      zip = await zipBlob(files.map((x) => ({ name: x.webkitRelativePath || x.name, blob: x, level })), progress);
-    } catch (e) {
-      if (e instanceof ZipTooLargeError) return { error: km("A ZIP can hold up to 4 GB and 65,535 files. Make two archives, or more.") };
-      throw e;
-    }
-    return { files: [{ name: `${String(o.name).replace(/\.zip$/i, "") || "archive"}.zip`, blob: zip }], note: km("{n|one:# file|other:# files} · {before} → {after} ({pct}% smaller)", { n: files.length, before: bytes(before), after: bytes(zip.size), pct: fmt((1 - zip.size / Math.max(1, before)) * 100, 1) }) };
+      if (lock === "aes" || lock === "zipcrypto") {
+        const pass = String(o.pass ?? "");
+        if (!pass) return { error: km("Type a password, or choose No password.") };
+        if (pass !== String(o.pass2 ?? "")) return { error: km("The two passwords don't match.") };
+        const { zipEncrypted, ZipTooLargeError } = await import("./lib/zipaes");
+        try { zip = await zipEncrypted(list, pass, lock, progress); }
+        catch (e) { if (e instanceof ZipTooLargeError) return { error: km("A ZIP can hold up to 4 GB and 65,535 files. Make two archives, or more.") }; throw e; }
+      } else {
+        const { zipBlob, ZipTooLargeError } = await import("../zipstream");
+        try { zip = await zipBlob(list, progress); }
+        catch (e) { if (e instanceof ZipTooLargeError) return { error: km("A ZIP can hold up to 4 GB and 65,535 files. Make two archives, or more.") }; throw e; }
+      }
+    } catch (e) { throw e; }
+    const size = km("{n|one:# file|other:# files} · {before} → {after} ({pct}% smaller)", { n: files.length, before: bytes(before), after: bytes(zip.size), pct: fmt((1 - zip.size / Math.max(1, before)) * 100, 1) });
+    const how = lock === "aes" ? km("Locked with AES-256. Open it with 7-Zip, WinZip, WinRAR, Keka or The Unarchiver; Windows Explorer and macOS Archive Utility can't open AES ZIPs.") : lock === "zipcrypto" ? km("Locked with ZipCrypto, which opens almost anywhere but can be cracked: use AES-256 for anything sensitive.") : "";
+    const ascii = lock === "zipcrypto" && /[^\x20-\x7e]/.test(String(o.pass)) ? km("Some apps can't take letters beyond plain English in a ZipCrypto password.") : "";
+    return { files: [{ name: `${String(o.name).replace(/\.zip$/i, "") || "archive"}.zip`, blob: zip }], note: [size, how, ascii].filter(Boolean).join(" ") };
   } }),
   f({ slug: "zip-extractor", name: "Extract ZIP", desc: "Open a ZIP and save any or all of its files; nothing is uploaded", featured: true, input: "file", accept: ".zip,.docx,.xlsx,.pptx,.epub,.apk,.jar,.odt,application/zip", opts: [tx("only", "Only files matching (optional, e.g. *.jpg)", "")], run: async ({ files, o, progress }) => {
     const { zipEntries, zipEntryBlob, ZipReadError } = await import("./lib/zipread");

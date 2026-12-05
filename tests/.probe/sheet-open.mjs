@@ -1,0 +1,12 @@
+import { chromium } from "playwright-core";
+const b = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+const page = await (await b.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+page.on("pageerror", (e) => console.log("pageerror:", e.message));
+await page.goto(process.env.BASE_URL + "/en/spreadsheet-editor");
+await page.getByRole("application", { name: /Spreadsheet/ }).waitFor(); await page.waitForTimeout(800);
+await page.locator("input[aria-label='Open a workbook']").setInputFiles("tests/fixtures/budget.xlsx");
+await page.waitForTimeout(800);
+await page.evaluate(() => document.querySelector(".sx-grid").scrollIntoView({ block: "center" }));
+await page.screenshot({ path: process.env.S + "/sheet-budget.png", clip: { x: 256, y: 0, width: 1024, height: 900 } });
+console.log(await page.getByRole("tab").allTextContents());
+await b.close();

@@ -1,0 +1,15 @@
+import { chromium } from "playwright-core";
+const b = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+const page = await b.newPage({ viewport: { width: 1280, height: 900 } });
+await page.goto("http://localhost:3000/en/document-editor");
+const doc = page.getByRole("textbox", { name: "Document text" });
+await doc.waitFor(); await page.evaluate(() => localStorage.clear()); await page.reload(); await doc.waitFor();
+await doc.click();
+await page.keyboard.type("Quarterly report");
+await page.getByRole("combobox", { name: "Style" }).selectOption("title");
+console.log("focus after style:", await page.evaluate(() => document.activeElement?.getAttribute("aria-label")));
+await page.keyboard.type("!");
+await page.keyboard.press("Enter");
+await page.keyboard.type("Body text");
+console.log(await doc.innerHTML());
+await b.close();

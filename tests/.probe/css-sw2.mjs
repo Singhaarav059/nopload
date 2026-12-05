@@ -1,0 +1,15 @@
+import { chromium } from "playwright-core";
+const b = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+const c = await b.newContext({ viewport: { width: 375, height: 812 } });
+const p = await c.newPage();
+const fails = [];
+p.on("requestfailed", (r) => fails.push(r.url().slice(-40) + " " + r.failure()?.errorText));
+await p.goto("http://localhost:3202/en", { waitUntil: "load" });
+await p.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 20000 });
+await p.waitForTimeout(3000);
+const removed = await p.evaluate(async () => { let n = 0; for (const k of await caches.keys()) { const ca = await caches.open(k); for (const r of await ca.keys()) if (r.url.endsWith(".css")) { await ca.delete(r); n++; } } return n; });
+await p.reload({ waitUntil: "load" });
+await p.waitForTimeout(2500);
+const r = await p.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor, sheets: [...document.styleSheets].filter((s) => { try { return s.cssRules.length > 0; } catch { return false; } }).length }));
+console.log("removed", removed, JSON.stringify(r), "failed:", fails);
+await b.close();

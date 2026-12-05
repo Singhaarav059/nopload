@@ -1,0 +1,15 @@
+import { chromium } from "playwright-core";
+const b = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+const page = await b.newPage();
+page.on("console", (m) => m.type() === "error" && console.log("console:", m.text().slice(0, 200)));
+await page.goto((process.env.BASE_URL) + "/en/document-editor");
+const doc = page.getByRole("textbox", { name: "Document text" });
+await doc.waitFor(); await doc.click();
+await page.keyboard.type("Hello keep");
+await page.waitForTimeout(1200);
+console.log("ls:", await page.evaluate(() => (localStorage.getItem("allkit:doc") ?? "none").slice(0, 120)), page.url());
+await page.reload();
+await doc.waitFor();
+await page.waitForTimeout(500);
+console.log("after reload:", (await doc.innerHTML()).slice(0, 120), "| ls:", await page.evaluate(() => (localStorage.getItem("allkit:doc") ?? "none").slice(0, 80)));
+await b.close();

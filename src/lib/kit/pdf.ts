@@ -90,7 +90,12 @@ export const PDF_EXTRA_TOOLS: KitTool[] = [
     const html = `<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(base(files[0].name))}</title>\n<style>body{font:17px/1.6 ${o.font};max-width:46rem;margin:2rem auto;padding:0 1rem;color:#222}section{border-bottom:1px solid #ddd;padding-bottom:1rem;margin-bottom:2rem}h2{font-size:.8rem;color:#888;text-transform:none}</style>\n</head>\n<body>\n${pages.map((t, k) => { const body = t.split(/\n{2,}/).filter((x) => x.trim()).map((para) => `<p>${esc(para).replace(/\n/g, "<br>")}</p>`).join("\n"); return o.sections ? `<section id="page-${idx[k] + 1}">\n<h2>Page ${idx[k] + 1}</h2>\n${body}\n</section>` : body; }).join("\n")}\n</body>\n</html>`;
     return { parts: [{ html, name: `${base(files[0].name)}.html` }, { text: html, lang: "html", name: `${base(files[0].name)}.html` }] };
   } }),
-  p({ slug: "pdf-inspector", name: "PDF Inspector", desc: "Version, metadata, security, fonts, forms, attachments, JavaScript and more", featured: true, run: async ({ files }) => {
+  p({ slug: "pdf-inspector", name: "PDF Inspector", desc: "Version, metadata, security, fonts, forms, attachments, JavaScript and print preflight", featured: true, keywords: "preflight print bleed trim box dpi cmyk rgb fonts embedded transparency print shop", opts: [
+    { ...tog("preflight", "Print preflight (pass or fail for a print shop)", true), group: "Print preflight" },
+    { ...nm("dpi", "Smallest picture resolution", 300, 50, 1200, 10, "dpi"), when: { key: "preflight", is: [true] } },
+    { ...nm("bleed", "Bleed needed (0 = don't check)", 3, 0, 20, 0.5, "mm"), when: { key: "preflight", is: [true] } },
+    { ...tog("cmyk", "The shop needs CMYK pictures", false), when: { key: "preflight", is: [true] } },
+  ], run: async ({ files, o }) => {
     const buf = new Uint8Array(await files[0].arrayBuffer()), head = new TextDecoder("latin1").decode(buf.subarray(0, 1024)), tail = new TextDecoder("latin1").decode(buf.subarray(Math.max(0, buf.length - 4096)));
     const version = head.match(/%PDF-(\d\.\d)/)?.[1] ?? "?", encrypted = /\/Encrypt\b/.test(tail) || /\/Encrypt\b/.test(new TextDecoder("latin1").decode(buf.subarray(0, Math.min(buf.length, 200000))));
     const pdfjsDoc = await openPdf(buf).catch(() => null);
@@ -103,8 +108,23 @@ export const PDF_EXTRA_TOOLS: KitTool[] = [
       const marks = await pdfjsDoc.getMarkInfo().catch(() => null);
       rows.push([km("Tagged (accessible)"), marks?.Marked ? km("Yes") : km("No")], [km("Bookmarks"), outline?.length ? km("{n} top-level", { n: outline.length }) : km("None")], [km("Form fields"), forms ? Object.keys(forms).length : 0], [km("Attachments"), att ? Object.keys(att).length : 0], [km("Document JavaScript"), js && Object.keys(js).length ? km("⚠ Yes") : km("None")], [km("Restrictions"), perms?.size ? km("{n|one:# action restricted|other:# actions restricted}", { n: perms.size }) : km("None")]);
       rows.push([km("PDF/A claim"), /pdfaid:part/.test(String(meta?.metadata ? (meta.metadata as { getRaw?: () => string }).getRaw?.() ?? "" : "")) ? km("Yes") : km("No")]);
-      void closePdf(pdfjsDoc);
     }
+    // The print check reads the same file again for boxes, picture sizes, colours, fonts and transparency.
+    const printParts = async (): Promise<Out[]> => {
+      if (!o.preflight) return [];
+      const { inspectPrint, judge, overall } = await import("./lib/preflight");
+      let doc: PdfDoc | null = null;
+      try { doc = await load(files[0]); } catch { /* locked or damaged: report what pdf.js sees */ }
+      const { OPS } = await import("../pdf/common").then((m) => m.pdfjs());
+      const facts = await inspectPrint(buf, doc, pdfjsDoc, OPS as unknown as Record<string, number>);
+      const checks = judge(facts, { minDpi: +o.dpi || 300, bleedMm: +o.bleed || 0, needCmyk: !!o.cmyk }, km);
+      const v = overall(checks), mark = { pass: km("Pass"), warn: km("Pass with warnings"), fail: km("Fail") };
+      const dpiRows = [...facts.placed].sort((a, b) => Math.min(...a.dpi) - Math.min(...b.dpi)).slice(0, 40).map((x) => [x.page, `${x.px[0]} × ${x.px[1]} px`, `${fmt((x.pt[0] / 72) * 25.4, 0)} × ${fmt((x.pt[1] / 72) * 25.4, 0)} mm`, `${Math.round(Math.min(...x.dpi))} dpi`]);
+      return [
+        { stats: [[km("Print preflight"), mark[v]], ...checks.map((c) => [c.name, `${c.verdict === "pass" ? "✓" : c.verdict === "warn" ? "!" : "✗"} ${c.detail}`] as [string, string])], note: km("Checked on this device from the file itself. Ask your shop for its exact specification.") },
+        ...(dpiRows.length ? [{ table: { head: [km("Page"), km("Picture"), km("Printed at"), km("Resolution")], rows: dpiRows } }] : []),
+      ];
+    };
     if (!encrypted) {
       try {
         const doc = await load(files[0]), { all, N } = await objects(doc);
@@ -117,10 +137,14 @@ export const PDF_EXTRA_TOOLS: KitTool[] = [
           if (type === "/Sig" || String(d?.get?.(N("FT")) ?? "") === "/Sig") sigs++;
         }
         rows.push([km("Images"), images], [km("Signatures"), sigs], [km("Fonts"), fonts.size]);
-        return { parts: [{ stats: rows }, fonts.size ? { table: { head: [km("Font"), km("Type")], rows: [...fonts].map(([k, v]) => [k.replace(/^[A-Z]{6}\+/, ""), v]) } } : km("No fonts (image-only or scanned PDF).")] };
+        const print = await printParts().catch(() => [] as Out[]);
+        if (pdfjsDoc) void closePdf(pdfjsDoc);
+        return { parts: [...print, { stats: rows }, fonts.size ? { table: { head: [km("Font"), km("Type")], rows: [...fonts].map(([k, v]) => [k.replace(/^[A-Z]{6}\+/, ""), v]) } } : km("No fonts (image-only or scanned PDF).")] };
       } catch { /* fall through with what we have */ }
     }
-    return { stats: rows };
+    const print = await printParts().catch(() => [] as Out[]);
+    if (pdfjsDoc) void closePdf(pdfjsDoc);
+    return print.length ? { parts: [...print, { stats: rows }] } : { stats: rows };
   } }),
   p({ slug: "pdf-page-counter", name: "PDF Page Counter", desc: "Count pages in many PDFs at once, with a total", input: "files", run: async ({ files, progress }) => {
     const rows: (string | number)[][] = []; let total = 0;

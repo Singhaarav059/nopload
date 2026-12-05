@@ -2,6 +2,7 @@ import { diffChars, diffLines, diffWordsWithSpace } from "diff";
 import { type KitTool, type Out, type Opt, type Vals, lines, fmt, num, sel, tog, nm, tx, ta, own, pairOf } from "./types";
 import { markdownToHtml, markdownToc, htmlToMarkdown, formatMarkdown, MD_CSS } from "./lib/markdown";
 import { km } from "./msg";
+import { findHints, countHints, hintHtml } from "./lib/stylehints";
 
 // User-perceived characters, so 👍🏽, flags and accents stay whole when reversed.
 const graphemes = (s: string) => typeof Intl.Segmenter === "function" ? Array.from(new Intl.Segmenter().segment(s), (x) => x.segment) : [...s];
@@ -34,6 +35,16 @@ A **bold** idea with _a little_ ~~doubt~~ and \`inline code\`.
 const dur = (min: number) => { const sec = Math.round(min * 60); return sec < 60 ? `${sec} s` : sec < 3600 ? km("{n} min", { n: Math.round(sec / 60) }) : km("{h} h {m} min", { h: Math.floor(sec / 3600), m: Math.round((sec % 3600) / 60) }); };
 
 // Word splitting that respects letters in any script.
+// Hemingway-style marks: the text again with long sentences, passive voice, adverbs and weak words highlighted, and what each colour means.
+const styleParts = (text: string, o: Vals): Out[] => {
+  if (!o.hints || !text.trim()) return [];
+  const long = Math.max(6, +o.long || 14), spans = findHints(text, long, Math.round(long * 1.4)), c = countHints(spans);
+  return [
+    { stats: [[km("Hard sentences (yellow)"), fmt(c.hard)], [km("Very hard sentences (red)"), fmt(c.vhard)], [km("Passive voice (blue)"), fmt(c.passive)], [km("Adverbs (green)"), fmt(c.adverb)], [km("Weak words (purple)"), fmt(c.weak)]], note: km("Hints are for English. Long sentences are hard to follow: split them. Passive voice hides who acts. Adverbs and weak words can often go.") },
+    { html: hintHtml(text, spans) },
+  ];
+};
+
 const words = (s: string) => s.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? [];
 const sentences = (s: string) => s.split(/(?<=[.!?…])\s+(?=\S)/u).filter((x) => /[\p{L}\p{N}]/u.test(x));
 const paragraphs = (s: string) => s.split(/\n\s*\n/).filter((p) => p.trim());
@@ -243,7 +254,7 @@ export const TEXT_TOOLS: KitTool[] = [
     },
   }),
   t({ slug: "text-analyzer", name: "Text Analyzer", desc: "Words, sentences, paragraphs, reading time, readability and the top words", featured: true,
-    opts: [nm("top", "Top words to list", 15, 1, 200), nm("min", "Shortest word to list", 4, 1, 30), tog("stop", "Skip common words", true), nm("read", "Reading speed", 238, 50, 1000, 1, "wpm")],
+    opts: [{ ...tog("hints", "Show style hints in the text", true), group: "Style" }, { ...nm("long", "Long sentence from", 14, 6, 60, 1, "words"), when: { key: "hints", is: [true] } }, nm("top", "Top words to list", 15, 1, 200), nm("min", "Shortest word to list", 4, 1, 30), tog("stop", "Skip common words", true), nm("read", "Reading speed", 238, 50, 1000, 1, "wpm")],
     run: ({ text, o }) => {
       const w = words(text.toLowerCase());
       const freq = new Map<string, number>();
@@ -256,7 +267,7 @@ export const TEXT_TOOLS: KitTool[] = [
       const fk = w.length && sents.length ? 206.835 - 1.015 * (w.length / sents.length) - 84.6 * (syl / w.length) : 0;
       const grade = w.length && sents.length ? 0.39 * (w.length / sents.length) + 11.8 * (syl / w.length) - 15.59 : 0;
       const ease = fk >= 90 ? km("Very easy") : fk >= 70 ? km("Easy") : fk >= 60 ? km("Plain English") : fk >= 50 ? km("Fairly hard") : fk >= 30 ? km("Hard") : km("Very hard");
-      return { parts: [count(text, +o.read || 238), { stats: [[km("Average word length"), fmt(avg, 1)], [km("Unique words"), fmt(new Set(w).size)], [km("Lexical density"), `${fmt((new Set(w).size / Math.max(1, w.length)) * 100, 0)}%`], [km("Reading ease (Flesch)"), `${fmt(fk, 0)} · ${ease}`], [km("School grade (Flesch-Kincaid)"), fmt(Math.max(0, grade), 1)], [km("Longest word"), w.reduce((a, x) => (x.length > a.length ? x : a), "") || "—"]], note: km("Readability scores are made for English.") }, { table: { head: [km("Word"), km("Count"), km("Density")], rows: top } }] };
+      return { parts: [count(text, +o.read || 238), { stats: [[km("Average word length"), fmt(avg, 1)], [km("Unique words"), fmt(new Set(w).size)], [km("Lexical density"), `${fmt((new Set(w).size / Math.max(1, w.length)) * 100, 0)}%`], [km("Reading ease (Flesch)"), `${fmt(fk, 0)} · ${ease}`], [km("School grade (Flesch-Kincaid)"), fmt(Math.max(0, grade), 1)], [km("Longest word"), w.reduce((a, x) => (x.length > a.length ? x : a), "") || "—"]], note: km("Readability scores are made for English.") }, { table: { head: [km("Word"), km("Count"), km("Density")], rows: top } }, ...styleParts(text, o)] };
     } }),
   t({ slug: "word-counter", name: "Word Counter", desc: "Count words, characters, sentences and paragraphs as you type, with reading time, a word goal and keyword density", featured: true,
     opts: [

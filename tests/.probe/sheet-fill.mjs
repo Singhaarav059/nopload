@@ -1,0 +1,21 @@
+import { chromium } from "playwright-core";
+const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+const page = await (await b.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+await page.goto(process.env.BASE_URL + "/en/spreadsheet-editor");
+const g = page.getByRole("application", { name: /Spreadsheet/ }); await g.waitFor(); await page.waitForTimeout(500);
+await g.evaluate((e) => e.scrollIntoView({ block: "center" }));
+const q = await g.boundingBox();
+const pt = (c, r) => ({ x: q.x + 44 + c * 96 + 48, y: q.y + 24 + r * 24 + 12 });
+await page.mouse.click(pt(1,1).x, pt(1,1).y); await page.keyboard.type("5"); await page.keyboard.press("Enter");
+await page.mouse.click(pt(2,1).x, pt(2,1).y); await page.keyboard.type("=B2*2"); await page.keyboard.press("Enter");
+await page.mouse.click(pt(2,1).x, pt(2,1).y);
+const h = await page.locator(".sx-handle").boundingBox();
+const top = await page.evaluate((p) => { const e = document.elementFromPoint(p.x, p.y); return e.className + " / " + e.parentElement?.className; }, { x: h.x + h.width / 2, y: h.y + h.height / 2 });
+console.log("handle", h, "topmost:", top);
+await page.evaluate(() => { window.__ev = []; for (const t of ["pointerdown","pointermove","pointerup","mousedown"]) document.addEventListener(t, (e) => window.__ev.push(t + ":" + e.pointerType + ":" + e.target.className + ":" + e.buttons), true); });
+await page.mouse.move(h.x + 4, h.y + 4); await page.mouse.down();
+for (const y of [pt(2,2).y, pt(2,3).y]) { await page.mouse.move(h.x + 4, y, { steps: 5 }); console.log("fillto", await page.evaluate(() => !!document.querySelector(".sx-fillto"))); }
+await page.mouse.up();
+console.log((await page.evaluate(() => window.__ev)).slice(0,8));
+console.log(await page.evaluate(() => [...document.querySelectorAll(".sx-cell")].map((e) => e.textContent).join("|")));
+await b.close();

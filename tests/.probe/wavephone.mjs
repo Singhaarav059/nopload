@@ -1,0 +1,12 @@
+import { launch } from "../e2e/kit.mjs";
+import { execFileSync } from "node:child_process";
+import { readFileSync, mkdtempSync } from "node:fs"; import { join } from "node:path"; import { tmpdir } from "node:os";
+const d = mkdtempSync(join(tmpdir(), "w-")); execFileSync("ffmpeg", ["-v","error","-f","lavfi","-i","sine=frequency=440:duration=6","-c:a","libmp3lame",join(d,"t.mp3")]);
+const b = await launch("chromium"); const c = await b.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true }); const pg = await c.newPage();
+await pg.goto(`${process.env.BASE_URL}/en/audio-trimmer`, { waitUntil: "load" });
+await pg.waitForSelector('[data-kit-tool="audio-trimmer"]');
+await pg.locator("[data-tray] input[type=file]").first().setInputFiles({ name: "t.mp3", mimeType: "audio/mpeg", buffer: readFileSync(join(d,"t.mp3")) });
+await pg.waitForSelector("[data-wave] canvas");
+const wave = pg.locator("[data-wave] > div").first(); await wave.scrollIntoViewIfNeeded(); const bb = await wave.boundingBox();
+console.log(bb, await pg.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e?.outerHTML.slice(0, 160) + " | " + [...document.querySelectorAll("[role=dialog]")].map((d) => d.getAttribute("aria-label")).join(","); }, [bb.x + bb.width * 0.25, bb.y + bb.height / 2]));
+await b.close();
