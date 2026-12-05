@@ -80,7 +80,8 @@ export const why = (e: unknown, what: string) => {
   const m = String((e as Error)?.message ?? "").trim();
   if (!m || /^(undefined|null|\w*Error)$/.test(m)) return what;
   // Our own messages already say it in words; the browser's get the plain reason first.
-  if (/^[“"A-Z]/.test(m) && / /.test(m) && m.length <= 160 && !/\b(DOMException|undefined|null|NaN)\b/.test(m)) return m;
+  // Any script: a capital, or a letter from a script without case (Hindi, Chinese…), which may not use spaces either.
+  if (/^[“"„«「\p{Lu}\p{Lo}]/u.test(m) && /[ \p{Lo}]/u.test(m) && m.length <= 160 && !/\b(DOMException|undefined|null|NaN)\b/.test(m)) return m;
   return `${what} (${m.length > 100 ? `${m.slice(0, 100)}…` : m})`;
 };
 
