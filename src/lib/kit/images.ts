@@ -1,5 +1,5 @@
 import { cropRect } from "./lib/cropbox";
-import { type KitTool, type Opt, type Out, type OutFile, type Vals, type Failure, type Ctx, why, fmt, pairOf, sel, tog, nm, rg, wide, tx, ta, col, bytes, own, ratioOf, batchify, batchSome } from "./types";
+import { type KitTool, type Opt, type Out, type OutFile, type Vals, type Failure, type Ctx, why, fmt, pairOf, aliasOf, sel, tog, nm, rg, wide, tx, ta, col, bytes, own, ratioOf, batchify, batchSome } from "./types";
 import { IMAGE_FORMATS, IMAGE_FORMAT_IDS, type ImageFormatId } from "../formats";
 import { fmtOpt, fmtCheck, encControls, encFrom, imgFmt } from "./fmtopts";
 import { resizeWith, METHODS, type Method } from "./lib/resample";
@@ -821,7 +821,7 @@ export const IMAGE_TOOLS: KitTool[] = [
   ], fn: (img, o) => passportFn(img, o) }),
   // ---- Adjust and filter
   raw({ slug: "redact-image", name: "Redact Image", desc: "Black out, pixelate or blur faces, names and numbers in a photo or screenshot", featured: true, keywords: "censor hide blur face screenshot privacy blackout", input: "none", custom: "redact" }),
-  raw({ slug: "image-editor", name: "Image Editor", desc: "Edit a screenshot or picture like a document: change the text already in it, add text, arrows, shapes, highlights, blur and numbered steps", featured: true, keywords: "screenshot editor annotate markup edit text in image change text replace text arrow highlight blur", input: "none", custom: "imageeditor" }),
+  raw({ slug: "image-editor", name: "Screenshot & Image Editor", desc: "Edit a screenshot like a Word document: retype the text already in it, move, copy, delete or replace any part, recolour buttons and backgrounds, and add text, pictures, arrows, shapes, highlights and blur", featured: true, keywords: "screenshot editor edit screenshot online change text in screenshot image editor picture editor annotate markup edit text in image replace text move object remove object recolor change colour arrow highlight blur", input: "none", custom: "imageeditor" }),
   raw({ slug: "photo-editor", name: "Photo Editor", desc: "Crop, straighten, adjust, filter, draw and add text to a photo, all in one place", featured: true, input: "none", custom: "photo" }),
   im({ slug: "adjust-image", name: "Adjust Brightness, Contrast and Colour", desc: "Exposure, contrast, shadows, highlights, saturation, warmth, tint, hue, gamma, vignette and auto levels", keywords: "brightness contrast saturation", opts: [rg("exp", "Exposure", 0, -100, 100), rg("b", "Brightness", 0, -100, 100), rg("c", "Contrast", 0, -100, 100), rg("s", "Saturation", 0, -100, 100), rg("vib", "Vibrance", 0, -100, 100), rg("temp", "Warmth", 0, -100, 100), rg("tint", "Tint", 0, -100, 100), rg("h", "Hue", 0, -180, 180, 1, "°"), rg("gamma", "Gamma", 1, 0.2, 3, 0.01), rg("sh", "Shadows", 0, -100, 100), rg("hl", "Highlights", 0, -100, 100), rg("vig", "Vignette", 0, 0, 100), { ...tog("auto", "Auto levels first"), help: "Stretches the tones to the full range (the darkest and brightest 0.5% aside): fixes flat or hazy photos." }, { ...sel("autoby", "Stretch", [["each", "Each colour on its own (also fixes a colour cast)"], ["all", "All colours together (keeps the colours)"]]), when: { key: "auto", is: [true] } }], fn: (img, o) => withPixels(img, (d, w, h) => { if (o.auto) tones(d, w, h, { sh: 0, hl: 0, auto: true, vig: 0, together: o.autoby === "all" }); adjust(d, { exp: +o.exp, b: +o.b, c: +o.c, s: +o.s, vib: +o.vib, temp: +o.temp, tint: +o.tint, h: +o.h, gamma: +o.gamma }); tones(d, w, h, { sh: num(o.sh, 0), hl: num(o.hl, 0), auto: false, vig: num(o.vig, 0) }); }) }),
   pre(im({ slug: "levels-image", name: "Levels", desc: "Set the black point, white point and midtones of a photo, for all colours or one channel, by hand or automatically", keywords: "levels black point white point midtones gamma histogram", opts: [
@@ -2001,6 +2001,11 @@ export const IMAGE_TOOLS: KitTool[] = [
     return { parts: [{ image: files[4].blob, name: "icon-512.png" }, { files, zip: "favicon.zip" }, { text: html, lang: "html", name: "head.html" }] };
   } }),
 ];
+
+// The same editor at the address people search for.
+const ie0 = IMAGE_TOOLS.find((t) => t.slug === "image-editor")!;
+IMAGE_TOOLS.splice(IMAGE_TOOLS.indexOf(ie0) + 1, 0, aliasOf(ie0, "screenshot-editor", "Screenshot Editor", "Upload a screenshot and change anything in it like a Word document: retype its text, move, copy, delete or replace any part, recolour buttons and backgrounds, add pictures, arrows and blur",
+  "screenshot editor edit screenshot change text in screenshot fake screenshot edit edit screenshot text online remove from screenshot annotate screenshot markup"));
 
 // The logo watermark needs the first file as the logo, so it gets its own run.
 const logoTool = IMAGE_TOOLS.find((t) => t.slug === "logo-watermark")!;

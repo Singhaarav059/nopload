@@ -40,7 +40,7 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
   const siblings = kitOf(tool.family);
   const near = around(siblings, siblings.findIndex((x) => x.slug === home)).map((x) => localizeMeta(kitMeta(x), meta));
   const parent = en.under ? kitBySlug(en.under) : undefined;
-  const pairs = pairsOf(home).filter((x) => x.slug !== en.slug).map((x) => localizeMeta(kitMeta(x), meta));
+  const pairs = pairsOf(home).filter((x) => x.slug !== en.slug && !x.alias).map((x) => localizeMeta(kitMeta(x), meta));
   const guide = kitGuide(tool, meta, lang);
   const ui = (k: Parameters<typeof kui>[1], v?: Record<string, string | number>) => kui(meta, k, v, lang);
   return (

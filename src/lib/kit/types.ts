@@ -132,6 +132,9 @@ export type KitTool = {
   // A page for one pair ("JPG to PNG") that opens its family's converter set to the pair.
   // It keeps its address for search; lists show the converter, not each pair.
   under?: string;
+  // With `under`: the same tool under a name people search for ("Screenshot Editor"), not a
+  // pair of a converter: no "Popular conversions" links to or from it.
+  alias?: boolean;
   // A PDF tool elsewhere on the site that does this better: the page points there.
   pdfTool?: string;
   // Words on the workspace: the main button, the text fields, the empty result.
@@ -145,6 +148,12 @@ export type KitTool = {
 export const pairOf = (base: KitTool, slug: string, name: string, desc: string, set: Vals, keywords?: string): KitTool => ({
   ...base, slug, name, desc, keywords: keywords ?? `${name.toLowerCase()} convert`, featured: false, under: base.slug,
   opts: (base.opts ?? []).map((x) => (x.key in set ? ({ ...x, default: set[x.key] } as Opt) : x)),
+});
+
+// Another address and name for the same tool, kept out of the lists like a pair's page (its
+// name still finds the tool in search).
+export const aliasOf = (base: KitTool, slug: string, name: string, desc: string, keywords?: string): KitTool => ({
+  ...base, slug, name, desc, keywords: keywords ?? base.keywords, featured: false, under: base.slug, alias: true,
 });
 
 export type Family = { id: FamilyId; name: string; blurb: string; slug: string };

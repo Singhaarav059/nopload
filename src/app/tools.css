@@ -331,8 +331,9 @@
   .tp .tp-body { font-size: 14.5px; line-height: 1.55; }
 }
 
-/* Image Editor (components/kit/custom/ImageEditor.tsx): the frame and handles of the
-   selected layer, boxes round text found in the picture, the crop area, the typing box. */
+/* Screenshot & Image Editor (components/kit/custom/ImageEditor.tsx): the frame and handles of
+   the selected layer, boxes round text found in the picture, the crop area, the typing box,
+   and the outline of a part of the picture being chosen (marching dashes, still if motion is reduced). */
 .ie-found, .ie-sel, .ie-crop, .ie-type, .ie-h { position: absolute; }
 .ie-found { border: 1.5px dashed var(--accent); border-radius: 3px; background: color-mix(in oklab, var(--accent) 10%, transparent); pointer-events: none; }
 .ie-sel { outline: 1.5px solid var(--accent); outline-offset: 1px; pointer-events: none; transform-origin: center; }
@@ -349,6 +350,11 @@
 button.ie-swatch { position: static; width: 26px; height: 26px; margin: 0; border-radius: 8px; border: 1px solid var(--line); cursor: pointer; }
 button.ie-swatch.ie-on { outline: 2px solid var(--accent); outline-offset: 2px; }
 button.ie-none { background: linear-gradient(to top right, transparent 46%, #e11d48 46% 54%, transparent 54%), var(--surface); }
+.ie-area { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.ie-area > * { fill: color-mix(in oklab, var(--accent) 12%, transparent); stroke: #111; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.ie-area > * + * { fill: none; stroke: #fff; stroke-dasharray: 5 5; animation: ie-ants .6s linear infinite; }
+@keyframes ie-ants { to { stroke-dashoffset: -10; } }
+@media (prefers-reduced-motion: reduce) { .ie-area > * + * { animation: none; } }
 
 /* Document Editor (components/kit/custom/DocEditor.tsx): a white page on a grey desk, laid
    out like Word's defaults whatever the site's theme; dashed lines where pages would end. */
