@@ -258,7 +258,12 @@ export function ContentLayer({
           const lines = src.lines ?? 1;
           // The paragraph's own line spacing, when it has more than one line.
           // (The box runs from the first line's tops to the last line's descenders, about one size.)
-          const lineHeight = lines > 1 ? Math.max(fs * 1.05, ((src.h ?? it.h) * pageHeight - fs * 0.95) / (lines - 1)) : fs * 1.2;
+          const scale = (it.fontSize ?? src.size ?? 12) / (src.size ?? it.fontSize ?? 12);
+          const lineHeight = lines > 1 && src.gap ? src.gap * ptToPx * scale
+            : lines > 1 ? Math.max(fs * 1.05, ((src.h ?? it.h) * pageHeight - fs * 0.95) / (lines - 1)) : fs * 1.2;
+          // Set like the page: the stand-in font spaced so each line is as wide as the PDF's, and
+          // its first baseline where the PDF's is, so the text doesn't jump or rewrap when typing starts.
+          const fit = fitLines(src, it, fs, lineHeight, ptToPx);
           return (
             <textarea key={it.id} data-content-editing aria-label={t("ed.paragraphText")}
               ref={(el) => {
@@ -277,9 +282,11 @@ export function ContentLayer({
               onBlur={() => onEdit(null)}
               className="absolute z-10 resize-none overflow-hidden bg-[color-mix(in_oklab,var(--accent)_5%,transparent)] p-0 outline outline-2 outline-offset-2 outline-[var(--accent)]"
               style={{
-                left: pct(it.x), top: pct(it.y), width: pct(it.w), minHeight: pct(it.h),
+                left: pct(it.x), top: pct(it.y), width: `calc(${pct(it.w)} + 3px)`, minHeight: pct(it.h),
                 fontSize: fs, lineHeight: `${Math.min(lineHeight, fs * 2.2)}px`, color: it.color, fontWeight: it.bold ? 700 : 400,
                 fontFamily: cssFamily(src.font), textAlign: it.align === "justify" ? "justify" : it.align ?? "left",
+                letterSpacing: fit.spacing ? `${fit.spacing}px` : undefined, marginTop: fit.shift || undefined,
+                fontStyle: /italic|oblique/i.test(src.font ?? "") ? "italic" : undefined,
               }} />
           );
         }
@@ -298,7 +305,8 @@ export function ContentLayer({
               <span key={h} aria-hidden onPointerDown={(e) => start(e, it, h)} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
                 data-handle className="absolute h-3.5 w-3.5 rounded-full border-2 border-white bg-accent shadow"
                 style={{
-                  left: h.includes("w") ? -7 : h.includes("e") ? "calc(100% - 7px)" : "calc(50% - 7px)",
+                  // A paragraph's side handles sit just outside it, clear of its letters.
+                  left: h.includes("w") ? (text ? -15 : -7) : h.includes("e") ? `calc(100% - ${text ? 0 : 7}px)` : "calc(50% - 7px)",
                   top: h.includes("n") ? -7 : h.includes("s") ? "calc(100% - 7px)" : "calc(50% - 7px)",
                   cursor: `${h}-resize`, touchAction: "none",
                 }} />
@@ -315,6 +323,50 @@ export function ContentLayer({
       })}
     </>
   );
+}
+
+// The paragraph's lines as it was set: each part's text is at spans[k], on line rows[k].
+function linesOf(src: NonNullable<EditorItem["source"]>): string[] | null {
+  if (!src.spans || !src.rows || src.spans.length !== src.rows.length) return null;
+  const by = new Map<number, [number, number]>();
+  src.spans.forEach(([a, b], k) => {
+    const e = by.get(src.rows![k]) ?? [Infinity, -Infinity];
+    by.set(src.rows![k], [Math.min(e[0], a), Math.max(e[1], b)]);
+  });
+  return [...by.entries()].sort((p, q) => p[0] - q[0]).map(([, [a, b]]) => src.was.slice(a, b).replace(/\n/g, ""));
+}
+
+let measurer: CanvasRenderingContext2D | null = null;
+// The text box's letter spacing (px) that makes the stand-in font's lines as
+// wide as the PDF's, and how far down to move it so its first baseline is the
+// PDF's (from the CSS font's own ascent and descent, in a line box `lh` tall).
+function fitLines(src: NonNullable<EditorItem["source"]>, it: EditorItem, fs: number, lh: number, ptToPx: number): { spacing: number; shift: number } {
+  const out = { spacing: 0, shift: 0 };
+  if (typeof document === "undefined") return out;
+  measurer ??= document.createElement("canvas").getContext("2d");
+  const ctx = measurer;
+  if (!ctx) return out;
+  ctx.font = `${/italic|oblique/i.test(src.font ?? "") ? "italic " : ""}${it.bold ? 700 : 400} ${fs}px ${cssFamily(src.font)}`;
+  const scale = (it.fontSize ?? src.size ?? 12) / (src.size ?? it.fontSize ?? 12);
+  const lines = linesOf(src);
+  // Only while the text and its width are as they were: after that it wraps as typed.
+  if (lines && src.widths?.length === lines.length && Math.abs(it.w - (src.w ?? it.w)) < 1e-4 && Math.abs(scale - 1) < 1e-3) {
+    let extra = 0, chars = 0;
+    lines.forEach((l, i) => {
+      // A justified line's spaces are stretched in the PDF: its own width isn't the font's.
+      if (it.align === "justify" && i < lines.length - 1) return;
+      extra += src.widths![i] * ptToPx - ctx.measureText(l).width;
+      chars += [...l].length;
+    });
+    if (chars) out.spacing = Math.max(-0.12 * fs, Math.min(0.12 * fs, extra / chars));
+  }
+  if (src.asc !== undefined) {
+    const m = ctx.measureText("Hg");
+    const A = m.fontBoundingBoxAscent ?? fs * 0.9, D = m.fontBoundingBoxDescent ?? fs * 0.22;
+    const baseline = (Math.min(lh, fs * 2.2) - (A + D)) / 2 + A;
+    out.shift = Math.round((src.asc * ptToPx * scale - baseline) * 10) / 10;
+  }
+  return out;
 }
 
 function resize(o: FracRect, handle: string, dx: number, dy: number): FracRect {

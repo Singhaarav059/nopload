@@ -7,6 +7,7 @@ import {
   ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Shrink, MoveHorizontal, Signature as SignatureIcon, CalendarDays, Search, ScanEye, Crop as CropIcon,
   TextCursorInput, SquareCheck, Copy, Bold, Stamp, UserRound, Crosshair, CircleDot, SquareChevronDown, List, PenLine,
   LetterText, BringToFront, SendToBack, Loader2, ArrowUpRight, ShieldCheck, Underline as UnderlineIcon, Strikethrough, StickyNote, Link2, Check, X, Brush,
+  SlidersHorizontal,
 } from "lucide-react";
 import { useI18n } from "../I18n";
 import { SignaturePad, type SignatureImage } from "./SignaturePad";
@@ -262,6 +263,10 @@ export function Editor({
   const [readable, setReadable] = useState<{ lang: string; file: File; pages: PageText[]; scanned: number[] } | "busy" | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
+  const shell = useRef<HTMLDivElement>(null);
+  useOneScreen(shell);
+  // On a phone: the panel's sheet is up.
+  const [sheet, setSheet] = useState(false);
   const imageInput = useRef<HTMLInputElement>(null);
   const drag = useRef<null | { kind: "new" | "move" | "resize" | "crop-move" | "crop-resize"; id?: string; x0: number; y0: number; orig?: FracRect; handle?: string; slop?: number; sx?: number; sy?: number }>(null);
   // A finger down on the page that may be a tap (not a scroll), and where.
@@ -1310,12 +1315,15 @@ export function Editor({
   const runButton = <button className="btn btn-primary btn-lg w-full min-w-0" disabled={!canRun} onClick={run} title={actionLabel}><span className="truncate">{actionLabel}</span></button>;
   const cancelButton = onCancel && <button className="btn btn-quiet btn-lg shrink-0" onClick={onCancel}>{t("ws.cancel")}</button>;
 
+  // One screen: the toolbar, the page (scrolling in its own box) and the
+  // panel docked side by side, as tall as the window under the header; on a
+  // phone, the panel is a sheet from the bottom.
   return (
-    <div>
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="min-w-0">
+    <div ref={shell} className="pe" data-editor-shell>
+    <div className="pe-body">
+      <div className="pe-col">
         {/* Toolbar */}
-        <div className="sticky top-[72px] z-20 mb-3 flex flex-wrap items-center gap-1 rounded-xl border border-line bg-[color-mix(in_oklab,var(--surface)_92%,transparent)] p-1.5 shadow-card backdrop-blur-md">
+        <div className="pe-bar relative z-20 flex flex-wrap items-center gap-1 rounded-xl border border-line bg-surface p-1.5 shadow-card">
           {/* Each tool named under its icon, in one row that scrolls sideways when it doesn't fit. */}
           <ToolRow label={t("ed.tools")}>
             {tools.map((x) => (
@@ -1352,8 +1360,8 @@ export function Editor({
             <button className="icon-btn" aria-label={t("ed.zoomIn")} onClick={() => setZoom((z) => zoomStep(z, 1))}><ZoomIn size={18} /></button>
             {/* The whole page in the window, or back to the page's width. */}
             <button className="icon-btn" aria-label={t("ed.fitPage")} title={t("ed.fitPage")} onClick={() => {
-              const top = wrap.current?.getBoundingClientRect().top ?? 0;
-              const room = Math.max(200, window.innerHeight - Math.max(0, top) - 48);
+              // The page box's own height, less its padding.
+              const room = Math.max(200, (wrap.current?.clientHeight ?? innerHeight) - 36);
               setZoom(size ? Math.max(0.1, Math.min(1, +(room / ((fit * size.h) / size.w)).toFixed(2))) : 1);
             }}><Shrink size={17} /></button>
             <button className="icon-btn" aria-label={t("ed.fitWidth")} title={t("ed.fitWidth")} onClick={() => setZoom(1)}><MoveHorizontal size={17} /></button>
@@ -1361,7 +1369,7 @@ export function Editor({
         </div>
 
         {/* Page */}
-        <div ref={wrap} className="overflow-auto rounded-xl bg-surface-2 p-2 sm:p-4">
+        <div ref={wrap} className="pe-page rounded-xl bg-surface-2 p-2 sm:p-4">
           <div
             ref={stage}
             data-stage
@@ -1592,7 +1600,7 @@ export function Editor({
 
         {/* Page navigation */}
         {sizes.length > 1 && (
-          <div className="mt-3 flex items-center justify-center gap-2">
+          <div className="pe-nav flex items-center justify-center gap-2">
             <button className="icon-btn" aria-label={t("ed.prevPage")} disabled={page === 0} onClick={() => setPage((p) => p - 1)}><ChevronLeft size={18} /></button>
             <span className="tabular text-[14px] text-muted">{page + 1} / {sizes.length}</span>
             <button className="icon-btn" aria-label={t("ed.nextPage")} disabled={page >= sizes.length - 1} onClick={() => setPage((p) => p + 1)}><ChevronRight size={18} /></button>
@@ -1601,7 +1609,12 @@ export function Editor({
       </div>
 
       {/* Side panel */}
-      <aside className="card h-max space-y-5 p-5 lg:sticky lg:top-20">
+      <aside className="card pe-side" data-open={sheet || undefined} aria-label={t("ed.properties")}>
+        <div className="pe-sheet-head">
+          <span className="truncate text-[14px] font-semibold">{selected ? (isContent(selected) ? t("ed.editContent") : t(ITEM_LABELS[selected.kind])) : t("ed.properties")}</span>
+          <button type="button" className="icon-btn" aria-label={t("nav.close")} onClick={() => setSheet(false)}><X size={18} /></button>
+        </div>
+        <div className="pe-side-body space-y-5">
         {toolId === "sign" && (
           <div className="grid gap-2">
             <button className="btn btn-quiet justify-start" onClick={() => setPad("signature")}><SignatureIcon size={18} /> {t("ed.signature")}</button>
@@ -1960,16 +1973,21 @@ export function Editor({
           </div>
         )}
 
-        <div className="hidden flex-col gap-2 lg:flex">{runButton}{cancelButton}</div>
+        </div>
+        <div className="pe-side-act flex flex-col gap-2">{runButton}{cancelButton}</div>
       </aside>
 
       {pad && (
         <SignaturePad kind={pad} onClose={() => setPad(null)} onDone={(s) => { setPad(null); setStamp({ image: s }); setTool("place"); }} />
       )}
     </div>
-      {/* Below lg the panel sits under the page, so the action stays in reach at the bottom of the screen. */}
-      <div data-sticky-action className="sticky bottom-0 z-30 mt-4 rounded-t-xl border border-b-0 border-line bg-[color-mix(in_oklab,var(--surface)_92%,transparent)] p-3 shadow-card backdrop-blur-md lg:hidden">
-        <div className="flex gap-2">{cancelButton}{runButton}</div>
+      {/* On a phone: the panel's sheet, Cancel and the action, under the page. */}
+      <div data-sticky-action className="pe-phonebar">
+        <button type="button" className="btn btn-quiet btn-lg shrink-0 px-3" aria-expanded={sheet} aria-label={t("ed.properties")} title={t("ed.properties")}
+          data-has-selection={selected ? true : undefined} onClick={() => setSheet((v) => !v)}>
+          <SlidersHorizontal size={18} />
+        </button>
+        {cancelButton}{runButton}
       </div>
     </div>
   );
@@ -2100,6 +2118,33 @@ function scrollerOf(el: HTMLElement): Element {
     if ((y === "auto" || y === "scroll") && p.scrollHeight > p.clientHeight) return p;
   }
   return document.scrollingElement ?? document.documentElement;
+}
+
+// The editor as tall as the window under the site's header (and above a
+// phone's tab bar): --pe-h on the shell. Once, when it opens, the page
+// scrolls to put it right under the header, unless already scrolled past.
+function useOneScreen(ref: React.RefObject<HTMLDivElement | null>) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const header = () => document.querySelector("[data-site-header]")?.getBoundingClientRect().height ?? 0;
+    const fit = () => {
+      const tab = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tabbar-h")) || 0;
+      // innerHeight, not the visual viewport: a phone's keyboard coming up doesn't squash the editor.
+      el.style.setProperty("--pe-h", `${Math.max(380, Math.floor(innerHeight - header() - tab - 12))}px`);
+    };
+    fit();
+    const raf = requestAnimationFrame(() => {
+      fit();
+      const top = Math.round(el.getBoundingClientRect().top + scrollY - header() - 6);
+      if (top > scrollY + 2) scrollTo({ top, behavior: "instant" as ScrollBehavior });
+    });
+    addEventListener("resize", fit);
+    return () => {
+      cancelAnimationFrame(raf);
+      removeEventListener("resize", fit);
+    };
+  }, [ref]);
 }
 
 // A pinch's stretch taken off the page.

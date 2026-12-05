@@ -1925,6 +1925,7 @@ const en = {
   "ed.deleteText": "Delete text",
   "ed.restoreText": "Restore original",
   "ed.editContent": "Edit content",
+  "ed.properties": "Properties",
   "ed.editContentHint": "Click any text, picture or shape on the page to change it. Drag it to move it, use the handles to resize or turn it, and double-click text to type. The page shows exactly what will be saved.",
   "ed.noContent": "Nothing on this page can be changed. A scanned page is one picture: run OCR on it first to edit its text.",
   "ed.reading": "Reading the page…",
