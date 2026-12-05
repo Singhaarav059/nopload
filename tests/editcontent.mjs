@@ -9,6 +9,9 @@
 //   - recolouring, reordering and replacing a picture change only that;
 //   - a paragraph's new text is wrapped to its width in its own font, at its
 //     line spacing and alignment, and the old text is gone from the file;
+//   - a change of text is made where it was typed: the object it's in keeps
+//     its font and place, other fonts on the line keep theirs, and the lines
+//     before it (and after it, once the wrap settles) aren't touched;
 //   - characters the font lacks come from bundled fonts, and say so;
 //   - White-out empties what it covers (letters centred under it, picture
 //     pixels, shapes inside it); a retyped scan line empties its place in
@@ -17,6 +20,7 @@
 //   node tests/editcontent.mjs
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, PDFName, StandardFonts, degrees, rgb } from "pdf-lib";
 import { load, openPdf, check, eq, root, vendorDir } from "./lib/load.mjs";
 
@@ -108,7 +112,7 @@ const objItem = (o, p = {}) => ({
 });
 const paraItem = (q, p = {}) => ({
   id: `p${q.parts[0].index}`, page: 0, kind: "paraEdit", x: q.box.x, y: q.box.y, w: q.box.w, h: q.box.h, text: q.text, fontSize: q.size, color: q.color,
-  source: { index: q.parts[0].index, parts: q.parts, was: q.text, x: q.box.x, y: q.box.y, w: q.box.w, h: q.box.h, size: q.size, color: q.color, align: q.align, angle: q.angle, font: q.font },
+  source: { index: q.parts[0].index, parts: q.parts, was: q.text, x: q.box.x, y: q.box.y, w: q.box.w, h: q.box.h, size: q.size, color: q.color, align: q.align, angle: q.angle, font: q.font, spans: q.spans, rows: q.rows },
   ...p,
 });
 const save = async (bytes, items) => outBytes(await edit.editPdf(asFile(bytes), items, "edited"));
@@ -239,6 +243,91 @@ await test("a paragraph's new text wraps to its width in its own font", async ()
   const raws = (await raw(out)).filter((o) => o.kind === "text");
   ok(raws.every((o) => /Helvetica/.test(o.text.font)), `font changed: ${[...new Set(raws.map((o) => o.text.font))]}`);
   return `${lines.length} lines in ${width.toFixed(0)} pt`;
+});
+
+// Edited where it was typed: the other lines keep their objects, as they were.
+const textObjs = async (bytes) => (await raw(bytes)).filter((o) => o.kind === "text").map((o) => ({ text: o.text.text, font: o.text.font, x: +o.matrix[4].toFixed(2), y: +o.matrix[5].toFixed(2) }));
+const sameAs = (a, b, what) => ok(a.text === b.text && a.font === b.font && a.x === b.x && a.y === b.y, `${what}: ${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`);
+
+await test("a word changed in a line: only that line changes, in its own font and place", async () => {
+  const { paragraphs } = await list(base);
+  const body = paragraphs[1];
+  const before = await textObjs(base);
+  const out = await save(base, [paraItem(body, { text: body.text.replace("steady", "strong") })]);
+  const after = await textObjs(out);
+  eq(after.length, before.length, "objects");
+  for (const [i, o] of before.entries()) {
+    if (o.text === BODY[0]) sameAs(after[i], { ...o, text: BODY[0].replace("steady", "strong") }, "edited line");
+    else sameAs(after[i], o, "untouched");
+  }
+  return `"${after.find((o) => o.text.includes("strong")).text}" in ${after[0].font}`;
+});
+
+await test("a longer change wraps on from its line; lines before it are kept", async () => {
+  const { paragraphs } = await list(base);
+  const body = paragraphs[1];
+  const before = await textObjs(base);
+  const out = await save(base, [paraItem(body, { text: body.text.replace("leading the way", "carrying absolutely everything we did") })]);
+  const after = await textObjs(out);
+  sameAs(after.find((o) => o.y === 680), before.find((o) => o.y === 680), "first line");
+  const lines = after.filter((o) => o.y <= 665 && o.y > 560 && !o.text.startsWith("•")).sort((p, q) => q.y - p.y);
+  ok(lines.length === 4, `${lines.length} body lines after the first`);
+  for (const [i, o] of lines.entries()) {
+    near(o.x, 72, `left of "${o.text}"`, 0.05);
+    near(o.y, 665 - i * 15, `baseline of "${o.text}"`, 0.05);
+    ok(/Helvetica/.test(o.font), o.font);
+  }
+  // The list items below the paragraph are where they were.
+  for (const o of before.filter((q) => q.text.startsWith("•"))) sameAs(after.find((q) => q.text === o.text), o, "list item");
+  return lines.map((o) => o.text).join(" / ");
+});
+
+await test("in a line of several fonts, the other parts keep theirs and move along", async () => {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const page = doc.addPage([612, 792]);
+  const x2 = 72 + font.widthOfTextAtSize("Read the ", 11), x3 = x2 + bold.widthOfTextAtSize("full ", 11);
+  page.drawText("Read the", { x: 72, y: 500, size: 11, font });
+  page.drawText("full", { x: x2, y: 500, size: 11, font: bold });
+  page.drawText("report today.", { x: x3, y: 500, size: 11, font });
+  const bytes = await doc.save();
+  const para = (await list(bytes)).paragraphs[0];
+  eq(para.text, "Read the full report today.", "one paragraph");
+  const after = await textObjs(await save(bytes, [paraItem(para, { text: "Study the full report today." })]));
+  const shift = font.widthOfTextAtSize("Study", 11) - font.widthOfTextAtSize("Read", 11);
+  ok(after[0].text.trim() === "Study the" && /^Helvetica$/.test(after[0].font), JSON.stringify(after[0]));
+  ok(after[1].text.trim() === "full" && /Bold/.test(after[1].font), `bold part: ${JSON.stringify(after[1])}`);
+  near(after[1].x, x2 + shift, "bold part moved along", 0.05);
+  near(after[2].x, x3 + shift, "last part moved along", 0.05);
+  return `${after.map((o) => `${o.text.trim()} (${o.font})`).join(" ")}`;
+});
+
+await test("an embedded subset keeps its font when it has the glyphs; a stand-in only for those it lacks", async () => {
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  const tinos = await doc.embedFont(readFileSync(join(vendorDir, "pdfa-fonts", "tinos-latin-400-normal.woff")), { subset: true });
+  const page = doc.addPage([612, 792]);
+  ["Revenue fell in the north and the east", "and rose in the south"].forEach((l, i) => page.drawText(l, { x: 72, y: 700 - i * 20, size: 16, font: tinos }));
+  const bytes = await doc.save();
+  const para = (await list(bytes)).paragraphs[0];
+  const before = await textObjs(bytes);
+  // "fell" for "rose": every glyph is in the subset already.
+  let out = await save(bytes, [paraItem(para, { text: para.text.replace("rose", "fell") })]);
+  let after = await textObjs(out);
+  ok(after.every((o) => /Tinos/.test(o.font)), `fonts: ${after.map((o) => o.font)}`);
+  sameAs(after[0], before[0], "first line");
+  sameAs(after[1], { ...before[1], text: "and fell in the south" }, "edited line");
+  ok(!(await allText(out)).includes("rose"), "old word left");
+  // "jump" for "north": j, m and p aren't in the subset. Only they come from a stand-in.
+  const res = await edit.editPdf(asFile(bytes), [paraItem(para, { text: para.text.replace("north", "jump") })], "edited");
+  out = await outBytes(res);
+  after = await textObjs(out);
+  ok((await allText(out)).replace(/\s+/g, "").includes("inthejumpand"), "new word missing");
+  ok(String(res[0].note).startsWith("textFallback:"), `note: ${res[0].note}`);
+  ok(after.some((o) => o.y === 700 && /Tinos/.test(o.font) && o.text.startsWith("Revenue fell in the")), `the rest of the line stays in Tinos: ${JSON.stringify(after)}`);
+  sameAs(after.find((o) => o.y === 680), before[1], "second line");
+  return `kept Tinos; ${res[0].note}`;
 });
 
 await test("re-wraps to a new width, keeps centre and right alignment, justifies", async () => {

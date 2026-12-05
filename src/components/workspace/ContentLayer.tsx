@@ -44,7 +44,10 @@ export function itemFor(page: number, t: ContentTarget): EditorItem {
     const p = t.para;
     return {
       id: uid(), page, kind: "paraEdit", ...p.box, text: p.text, fontSize: p.size, color: p.color, bold: p.bold, align: p.align,
-      source: { index: p.parts[0].index, sig: p.parts[0].sig, parts: p.parts, was: p.text, ...p.box, size: p.size, color: p.color, align: p.align, angle: p.angle, font: p.font, lines: p.lines },
+      source: {
+        index: p.parts[0].index, sig: p.parts[0].sig, parts: p.parts, was: p.text, ...p.box, size: p.size, color: p.color, align: p.align, angle: p.angle, font: p.font, lines: p.lines,
+        spans: p.spans, rows: p.rows, gap: p.gap, asc: p.asc, widths: p.widths,
+      },
     };
   }
   const o = t.obj;
@@ -62,7 +65,11 @@ export const isFor = (i: EditorItem, t: ContentTarget) =>
 
 export function targetLabel(t: ContentTarget, tr: (k: string) => string) {
   if ("scan" in t) return t.scan.text.length > 60 ? `${t.scan.text.slice(0, 60)}…` : t.scan.text;
-  if ("para" in t) return t.para.text.length > 60 ? `${t.para.text.slice(0, 60)}…` : t.para.text;
+  // Lines broken by hand read as one line here.
+  if ("para" in t) {
+    const s = t.para.text.replace(/\s*\n\s*/g, " ");
+    return s.length > 60 ? `${s.slice(0, 60)}…` : s;
+  }
   const o = t.obj;
   const name = tr(o.kind === "image" ? "ed.objImage" : o.kind === "path" ? "ed.objShape" : o.kind === "shading" ? "ed.objGradient" : o.kind === "text" ? "ed.objText" : "ed.objGraphic");
   return o.pixels ? `${name} ${o.pixels[0]}×${o.pixels[1]}` : name;
