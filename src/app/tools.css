@@ -538,4 +538,175 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
   .ed-head > select { width: auto !important; max-width: 9.5rem; flex: 0 1 auto; min-width: 0; }
   .ed-head > .btn { padding-inline: 8px; }
   .ed-head > .ed-grow { display: none !important; }
+/* Screenshot & Image Editor (components/kit/custom/image-editor). One screen over the page:
+   a top bar, the tools down the left, the picture on a dotted desk in the middle (it fits or
+   zooms and scrolls inside its own box) and the settings docked on the right. Nothing here
+   changes size when something is chosen, so nothing moves. On a phone the picture comes
+   first, the tools run along the bottom and the settings open as a sheet. */
+.ied { position: fixed; inset: 0; z-index: 75; display: grid; grid-template-columns: auto minmax(0, 1fr) 308px; grid-template-rows: 52px minmax(0, 1fr) 30px;
+  grid-template-areas: "top top top" "tools pane side" "tools status side"; background: var(--bg); color: var(--ink); font-size: 14px; overscroll-behavior: contain; }
+.ied button:focus-visible, .ied label:focus-within:has(> input.sr-only) { outline: 2px solid var(--focus); outline-offset: 1px; }
+.ied button:disabled { opacity: .38; cursor: default; }
+
+.ied-top { grid-area: top; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.ied-title { display: flex; align-items: baseline; gap: 8px; max-width: 260px; padding: 0 6px; font-size: 13.5px; }
+.ied-dim { flex: none; font-size: 12px; color: var(--muted); }
+.ied-sep { flex: none; width: 1px; height: 22px; margin: 0 6px; background: var(--line); }
+.ied-ib { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: var(--ink-2); transition: background-color 120ms, color 120ms; }
+.ied-ib:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
+.ied-ib[aria-pressed="true"] { color: var(--ink); background: var(--surface-2); }
+.ied-ib-sm { width: 28px; height: 28px; border-radius: 8px; }
+.ied-pill { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); font-size: 13px; font-weight: 560; white-space: nowrap; transition: border-color 120ms, background-color 120ms; }
+.ied-pill:hover:not(:disabled) { border-color: var(--ink); }
+.ied-pill.ied-primary { background: var(--brand); color: var(--brand-ink); border-color: color-mix(in oklab, var(--ink) 80%, var(--brand)); }
+.ied-pill.ied-primary:hover { background: var(--brand-hover); }
+.ied-zoom { flex: none; display: flex; align-items: center; margin-inline-start: 6px; padding: 0 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+.ied-zoom .ied-ib { width: 30px; height: 30px; border-radius: 999px; }
+.ied-zv { min-width: 50px; height: 30px; font-size: 12.5px; font-weight: 560; border-radius: 8px; }
+.ied-zv:hover { background: var(--surface-2); }
+
+/* Tools: one column when the screen is tall enough, two side by side when it isn't. */
+.ied-tools { grid-area: tools; display: grid; grid-template-columns: 38px; grid-auto-rows: 38px; align-content: start; gap: 3px; padding: 8px 7px; background: var(--surface); border-right: 1px solid var(--line); overflow: hidden; }
+@media (max-height: 940px) { .ied-tools { grid-template-columns: 36px 36px; grid-auto-rows: 36px; gap: 2px 3px; padding: 8px 6px; } }
+.ied-tool { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 11px 9px 12px 8px / 9px 12px 8px 11px; color: var(--ink-2); transition: background-color 120ms, color 120ms; }
+.ied-tool:hover { background: var(--surface-2); color: var(--ink); }
+.ied-tool.ied-on { background: color-mix(in oklab, var(--brand) 20%, var(--surface)); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+
+/* The picture on its desk. */
+.ied-pane { grid-area: pane; position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
+  background-color: color-mix(in oklab, var(--line) 40%, var(--bg));
+  background-image: radial-gradient(color-mix(in oklab, var(--ink) 11%, transparent) 1px, transparent 1.3px); background-size: 18px 18px; }
+.ied-stage { position: absolute; box-shadow: 0 1px 2px rgb(20 20 20 / .14), 0 14px 34px -16px rgb(20 20 20 / .4);
+  background: repeating-conic-gradient(#e9e8e4 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+.ied-canvas { display: block; width: 100%; height: 100%; }
+.ied-hide { visibility: hidden; }
+.ied-found-sel { background: color-mix(in oklab, var(--accent) 8%, transparent); border-radius: 2px; }
+.ied-found-sel.ied-all { background: rgb(47 107 255 / .26); outline-color: transparent; }
+.ied-caret-box { position: absolute; transform-origin: center; pointer-events: none; outline: 1px dashed color-mix(in oklab, var(--accent) 70%, transparent); outline-offset: 2px; }
+.ied-textsel { position: absolute; background: rgb(47 107 255 / .28); }
+.ied-caret { position: absolute; width: 1.5px; margin-left: -0.75px; animation: ied-blink 1.06s steps(1) infinite; }
+@keyframes ied-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ied-caret { animation: none; } }
+/* The box taking the keys while typing: the canvas draws the words, so it shows nothing itself. */
+.ied-type { background: transparent; color: transparent; caret-color: transparent; outline: 0; font: 16px/1 sans-serif; opacity: 0; }
+.ied-type::selection { background: transparent; }
+.ie-area > .ied-maskbox { fill: none; }
+.ie-area > .ied-heal { fill: none; stroke: color-mix(in oklab, var(--accent) 45%, transparent); stroke-linecap: round; stroke-linejoin: round; vector-effect: none; animation: none; stroke-dasharray: none; }
+.ied-tint { position: absolute; pointer-events: none; }
+.ied-src { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border: 1.5px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px #111; pointer-events: none; }
+.ied-src::before, .ied-src::after { content: ""; position: absolute; background: #111; }
+.ied-src::before { left: 50%; top: 3px; bottom: 3px; width: 1px; } .ied-src::after { top: 50%; left: 3px; right: 3px; height: 1px; }
+.ied-crop { outline-width: 1.5px; }
+.ied-thirds { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to right, transparent calc(33.33% - .5px), rgb(255 255 255 / .55) 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), rgb(255 255 255 / .55) 0 calc(66.66% + .5px), transparent 0),
+    linear-gradient(to bottom, transparent calc(33.33% - .5px), rgb(255 255 255 / .55) 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), rgb(255 255 255 / .55) 0 calc(66.66% + .5px), transparent 0); }
+
+/* The docked settings. Only this column scrolls; its scrollbar's room is kept so nothing shifts. */
+.ied-side { grid-area: side; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; padding: 0 12px 16px 14px; background: var(--surface); border-left: 1px solid var(--line); }
+.ied-side[hidden] { display: none; }
+.ied-side [role="tablist"] { position: sticky; top: 0; z-index: 2; margin: 0 -12px 0 -14px; padding: 9px 10px 8px 12px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.ied-tab { height: 30px; padding: 0 10px 2px; border-radius: 8px; font-size: 13px; font-weight: 560; color: var(--muted); }
+.ied-tab:hover { color: var(--ink); background: var(--surface-2); }
+.ied-tab.ied-on { color: var(--ink); background: no-repeat center bottom 2px / calc(100% - 16px) 5px
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 5' preserveAspectRatio='none'%3E%3Cpath d='M1 3.2C8 1.4 14 4.2 21 2.6S35 1.6 42 3.1 53 2.2 59 2.4' fill='none' stroke='%23ff5a1f' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.ied-side [role="tabpanel"] { padding-top: 14px; }
+.ied-group-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; font-family: var(--hand); font-size: 20px; font-weight: 600; line-height: 1; color: var(--ink); }
+.ied-group + .ied-group, [role="tabpanel"] > .grid > .ied-group + * { border-top: 1px dashed var(--line-strong); padding-top: 14px; }
+.ied-help { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.ied-link { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 6px; font-family: inherit; font-size: 12px; font-weight: 560; color: var(--ink-2); text-decoration: underline; text-decoration-style: wavy; text-decoration-color: color-mix(in oklab, var(--brand) 70%, transparent); text-underline-offset: 3px; }
+.ied-link:hover { color: var(--ink); }
+.ied-act { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 0 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; font-weight: 500; text-align: start; color: var(--ink); transition: border-color 120ms, background-color 120ms; }
+.ied-act:hover:not(:disabled) { border-color: var(--line-strong); background: var(--surface-2); }
+.ied-act > svg { flex: none; color: var(--ink-2); }
+.ied-act.ied-primary { background: var(--brand); color: var(--brand-ink); border-color: color-mix(in oklab, var(--ink) 80%, var(--brand)); font-weight: 600; justify-content: center; }
+.ied-act.ied-primary:hover:not(:disabled) { background: var(--brand-hover); }
+.ied-act.ied-primary > svg { color: inherit; }
+.ied-seg { display: inline-grid; place-items: center; min-width: 32px; height: 32px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font-size: 15px; transition: border-color 120ms, background-color 120ms; }
+.ied-seg:hover { border-color: var(--line-strong); color: var(--ink); }
+.ied-seg.ied-on { border-color: var(--ink); background: color-mix(in oklab, var(--brand) 18%, var(--surface)); color: var(--ink); }
+.ied-seg-text { padding: 0 10px; font-size: 12.5px; font-weight: 560; }
+.ied-segs-wide { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border-radius: 10px; background: var(--surface-2); }
+.ied-segs-wide .ied-seg { border-color: transparent; background: transparent; height: 30px; }
+.ied-segs-wide .ied-seg.ied-on { background: var(--surface); border-color: var(--ink); }
+.ied-stickers .ied-seg { width: 100%; }
+.ied-num input[type="range"], .ied-dialog input[type="range"] { width: 100%; height: 20px; accent-color: var(--brand); }
+.ied-mini { border-radius: 8px; }
+.ied-mini-btn { flex: none; height: 24px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--line-strong); font-size: 12px; font-weight: 600; color: var(--ink); background: var(--surface); }
+.ied-mini-btn:not(:disabled):hover { border-color: var(--ink); }
+.ied-colour { width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; }
+.ied-colour::-webkit-color-swatch-wrapper { padding: 2px; }
+.ied-colour::-webkit-color-swatch { border: 0; border-radius: 6px; }
+.ied-colour::-moz-color-swatch { border: 0; border-radius: 6px; }
+.ied-check { cursor: pointer; }
+.ied-anchor { display: grid; grid-template-columns: repeat(3, 18px); gap: 3px; }
+.ied-anchor button { width: 18px; height: 18px; border-radius: 5px; border: 1px solid var(--line-strong); background: var(--surface); }
+.ied-anchor button.ied-on { background: var(--ink); border-color: var(--ink); }
+.ied-xy { display: grid; gap: 2px; font-size: 11px; font-weight: 600; color: var(--muted); }
+.ied-xy input { width: 100%; min-width: 0; }
+
+/* Layers: top first; drag the grip to change the order. */
+.ied-layers { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.ied-row { position: relative; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.ied-row.ied-on { border-color: color-mix(in oklab, var(--brand) 75%, var(--ink)); background: color-mix(in oklab, var(--brand) 7%, var(--surface)); }
+.ied-row-main { display: flex; align-items: center; gap: 1px; min-height: 36px; padding: 0 3px 0 1px; }
+.ied-grip { flex: none; display: grid; place-items: center; width: 24px; height: 30px; border-radius: 7px; color: var(--muted); cursor: grab; touch-action: none; }
+.ied-grip:active { cursor: grabbing; }
+.ied-name { flex: 1; min-width: 0; height: 30px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; font-size: 13px; line-height: 30px; }
+.ied-off .ied-name { opacity: .5; text-decoration: line-through; text-decoration-color: var(--line-strong); }
+.ied-dragging { opacity: .5; }
+.ied-drop-before::before, .ied-drop-after::after { content: ""; position: absolute; left: 6px; right: 6px; height: 2px; border-radius: 2px; background: var(--brand); }
+.ied-drop-before::before { top: -4px; } .ied-drop-after::after { bottom: -4px; }
+.ied-row-more { display: grid; gap: 10px; padding: 8px 10px 10px; border-top: 1px dashed var(--line); }
+.ied-base { background: transparent; border-style: dashed; color: var(--muted); }
+
+.ied-status { grid-area: status; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0 12px; font-size: 12px; color: var(--muted); white-space: nowrap; background: var(--surface); border-top: 1px solid var(--line); }
+
+/* Dialogs (Export). */
+.ied-modal { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; background: rgb(20 20 20 / .32); }
+.ied-dialog { display: flex; flex-direction: column; width: min(420px, 100%); max-height: min(92vh, 760px); overflow-y: auto; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-lift); outline: none; }
+.ied-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 10px 4px 18px; }
+.ied-dialog-head h2 { margin: 0; font-family: var(--hand); font-size: 26px; font-weight: 600; line-height: 1; }
+.ied-dialog-body { display: grid; gap: 14px; padding: 6px 18px 14px; }
+.ied-dialog-foot { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; padding: 12px 18px 16px; border-top: 1px dashed var(--line-strong); }
+.ied-dialog-foot .ied-act { justify-content: center; min-height: 40px; }
+.ied-dialog-out { padding: 0 18px 16px; }
+.ied-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+.ied-facts dt { font-size: 12px; color: var(--muted); }
+.ied-facts dd { margin: 0; font-size: 15px; font-weight: 650; }
+
+/* Phone: the picture first, the tools in a row along the bottom, the settings as a sheet. */
+.ied-phone-hint { position: absolute; left: 8px; right: 8px; top: 8px; margin: 0; padding: 5px 12px; border-radius: 14px; font-size: 12px; line-height: 1.35; text-align: center; color: var(--ink-2);
+  background: color-mix(in oklab, var(--surface) 90%, transparent); box-shadow: 0 1px 2px rgb(20 20 20 / .08); pointer-events: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 767px) {
+  .ied { grid-template-columns: minmax(0, 1fr); grid-template-rows: 50px minmax(0, 1fr) calc(54px + env(safe-area-inset-bottom)); grid-template-areas: "top" "pane" "tools"; }
+  .ied-top { gap: 2px; padding: 0 6px; }
+  .ied-title { flex: 1; max-width: none; flex-direction: column; gap: 0; line-height: 1.2; padding: 0 4px; }
+  .ied-pill { padding: 0 11px; }
+  .ied-tools { display: flex; align-items: center; gap: 3px; padding: 7px 8px calc(7px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+  .ied-tools::-webkit-scrollbar { display: none; }
+  .ied-tool { flex: none; width: 40px; height: 40px; }
+  .ied-sheet-btn { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: 6px 0 8px -6px rgb(20 20 20 / .2); }
+  .ied-status { display: none; }
+  .ied-side { position: fixed; left: 0; right: 0; bottom: calc(54px + env(safe-area-inset-bottom)); z-index: 3; max-height: min(58vh, 460px); padding: 0 12px 14px; border: 0; border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; box-shadow: 0 -12px 30px -14px rgb(20 20 20 / .35); }
+  .ied-side [role="tablist"] { margin: 0 -12px; padding: 14px 10px 8px; border-radius: 18px 18px 0 0; }
+  .ied-side [role="tablist"]::before { content: ""; position: absolute; left: 50%; top: 5px; width: 36px; height: 4px; margin-left: -18px; border-radius: 4px; background: var(--line-strong); }
+  .ied-modal { place-items: end stretch; padding: 0; }
+  .ied-dialog { width: 100%; max-height: 90vh; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+}
+@media (pointer: coarse) { .ied-ib-sm { width: 34px; height: 34px; } .ied-grip { width: 30px; height: 36px; } }
+.ied button.ie-swatch { width: 22px; height: 22px; border-radius: 7px; }
+.ied button.ie-swatch.ie-on { outline-width: 1.5px; outline-color: var(--ink); }
+.ied .ied-colour { width: 24px; height: 24px; border-radius: 7px; }
+.ied .ied-phone { display: none; }
+@media (max-width: 767px) { .ied .ied-desk { display: none; } .ied .ied-phone { display: inline-grid; } }
+.ied-group-title > * { font-family: var(--display-family); }
+.ied-dim { white-space: nowrap; }
+.ied-phone-hint { top: 13px; left: 13px; right: 13px; padding: 0 8px; box-shadow: 0 0 0 5px color-mix(in oklab, var(--surface) 90%, transparent), 0 1px 7px 4px rgb(20 20 20 / .08); }
+.ied-side .grid > *, .ied-dialog .grid > * { min-width: 0; }
+.ied-num .truncate { min-width: 0; }
+.ied-side .grid-cols-2 .ied-num input[type="number"] { width: 3.4rem; }
+/* Phone: the open sheet takes its own row under the picture, so the picture refits above it instead of hiding behind it. */
+@media (max-width: 767px) {
+  .ied { grid-template-rows: 50px minmax(0, 1fr) auto calc(54px + env(safe-area-inset-bottom)); grid-template-areas: "top" "pane" "side" "tools"; }
+  .ied-side { position: static; max-height: 52vh; }
 }
