@@ -4,9 +4,11 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { thumbUrl } from "@/lib/pdf/thumbs";
 
 // A lazily rendered page image. Renders only once it scrolls near the viewport.
+// `fill`: the box takes its parent's size and the page shrinks to fit inside it
+// (`width` is then only the render size), for cards narrower than `width`. Not rotated.
 export function PdfThumb({
-  file, page, width, rotate = 0, className = "", alt = "",
-}: { file: Blob; page: number; width: number; rotate?: number; className?: string; alt?: string }) {
+  file, page, width, rotate = 0, className = "", alt = "", fill = false,
+}: { file: Blob; page: number; width: number; rotate?: number; className?: string; alt?: string; fill?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [img, setImg] = useState<{ url: string; ratio: number } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -37,8 +39,11 @@ export function PdfThumb({
   const fit = sideways ? Math.min(1, boxH / width) : 1;
 
   return (
-    <div ref={ref} className={`relative grid place-items-center overflow-hidden ${className}`} style={{ width, height: boxH }}>
-      {img ? (
+    <div ref={ref} className={`relative grid place-items-center overflow-hidden ${fill ? "h-full w-full" : ""} ${className}`} style={fill ? undefined : { width, height: boxH }}>
+      {img && fill ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={img.url} alt={alt} draggable={false} className="absolute inset-0 m-auto max-h-full max-w-full bg-white shadow-[0_0_0_1px_var(--line)]" />
+      ) : img ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={img.url}
