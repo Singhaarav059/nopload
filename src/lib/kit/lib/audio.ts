@@ -84,17 +84,18 @@ export async function videoEl(file: Blob): Promise<{ v: HTMLVideoElement; url: s
 }
 export const seek = (v: HTMLVideoElement, t: number) => new Promise<void>((ok) => { const done = () => { v.removeEventListener("seeked", done); ok(); }; v.addEventListener("seeked", done); v.currentTime = Math.min(Math.max(0, t), Math.max(0, v.duration - 0.001)); });
 
-export function recorderMime(prefer: "mp4" | "webm" = "webm") {
+// The recorder's best type, preferring `prefer`; `strict`: only that container, or "" (no swapping MP4 for WebM behind the visitor's back).
+export function recorderMime(prefer: "mp4" | "webm" = "webm", strict = false) {
   const list = prefer === "mp4" ? ["video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"] : ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"];
-  return list.find((m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m)) ?? "";
+  return list.filter((m) => !strict || m.startsWith(`video/${prefer}`)).find((m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m)) ?? "";
 }
 
 // Play the clip into a canvas (drawing each frame through `paint`) and record it, with its audio.
-export async function reencode(file: Blob, o: { start?: number; end?: number; width?: number; height?: number; rotate?: 0 | 90 | 180 | 270; mute?: boolean; speed?: number; bitrate?: number; volume?: number; fps?: number; format?: "mp4" | "webm"; paint?: (g: CanvasRenderingContext2D, v: HTMLVideoElement, w: number, h: number) => void }, progress: (p: number) => void): Promise<Blob> {
+export async function reencode(file: Blob, o: { start?: number; end?: number; width?: number; height?: number; rotate?: 0 | 90 | 180 | 270; mute?: boolean; speed?: number; bitrate?: number; volume?: number; fps?: number; format?: "mp4" | "webm"; strict?: boolean; paint?: (g: CanvasRenderingContext2D, v: HTMLVideoElement, w: number, h: number) => void }, progress: (p: number) => void): Promise<Blob> {
   const { v, url } = await videoEl(file);
   try {
     const start = o.start ?? 0, end = Math.min(o.end ?? v.duration, v.duration), rot = o.rotate ?? 0;
-    const sw = v.videoWidth, sh = v.videoHeight, tw = o.width ?? sw, th = o.height ?? Math.round((tw * sh) / sw);
+    const sw = v.videoWidth, sh = v.videoHeight, tw = o.width ?? (o.height ? Math.round((o.height * sw) / sh) : sw), th = o.height ?? Math.round((tw * sh) / sw);
     const [cw, ch] = rot % 180 ? [th, tw] : [tw, th];
     const c = document.createElement("canvas"); c.width = cw - (cw % 2); c.height = ch - (ch % 2);
     const g = c.getContext("2d")!;
@@ -106,8 +107,8 @@ export async function reencode(file: Blob, o: { start?: number; end?: number; wi
         dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t)); v.muted = false;
       } catch { /* no audio track */ }
     }
-    const mime = recorderMime(o.format ?? "webm");
-    if (!mime) throw new Error("This browser can't record video (MediaRecorder).");
+    const mime = recorderMime(o.format ?? "webm", o.strict);
+    if (!mime) throw new Error(o.strict ? `This browser's recorder can't make ${o.format === "mp4" ? "MP4" : "WebM"}.` : "This browser can't record video (MediaRecorder).");
     const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: o.bitrate ?? 2_500_000 });
     const chunks: Blob[] = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     await seek(v, start);

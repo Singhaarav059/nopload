@@ -5,7 +5,7 @@ import { savedSettings, saveSettings } from "@/lib/settings";
 
 const noop = () => () => {};
 import { ArrowLeftRight, Check, ClipboardPaste, Copy, Download, Loader2, Play, RotateCcw, Share2, X } from "lucide-react";
-import type { FamilyId, KitTool, Opt, Out, OutFile, Vals } from "@/lib/kit/types";
+import type { FamilyId, KitTool, Opt, OptInfo, Out, OutFile, Vals } from "@/lib/kit/types";
 import { bytes, runKitTool, shownOpts, typedRange } from "@/lib/kit/types";
 export { typedRange };
 import { rememberRecent } from "./KitSearch";
@@ -132,6 +132,16 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const [text2, setText2] = useState(tool.sample2 ?? "");
   const [files, setFiles] = useState<File[]>(() => { const ok = fileInput ? (peekHandoff()?.files ?? []).filter((f) => accepts(tool.accept, f)) : []; return tool.input === "files" ? ok : ok.slice(0, 1); });
   useEffect(() => clearHandoff(), []);
+  // The pictures' size in pixels, for settings whose note estimates the time (PNG squeeze).
+  const wantsPixels = fileInput && (tool.opts ?? []).some((x) => x.note);
+  const [dims, setDims] = useState<{ files: File[]; pixels: number } | null>(null);
+  useEffect(() => {
+    if (!wantsPixels || !files.length) return;
+    let live = true;
+    void pixelsOf(files).then((pixels) => { if (live) setDims({ files, pixels }); });
+    return () => { live = false; };
+  }, [wantsPixels, files]);
+  const info = useMemo<OptInfo>(() => ({ files: files.length, pixels: dims && dims.files === files ? dims.pixels : 0 }), [files, dims]);
   const [out, setOut] = useState<Out | null>(null);
   // Swapping From and To turns the result into the input, as translators do: the old input
   // read the other way round gave a wrong answer (JSON taken for CSV) or an error.
@@ -282,7 +292,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     <KitWordsProvider value={{ s, lang: locale }}>
     <div data-kit-tool={tool.slug} className={`kw ${panel ? "kw-split" : ""}`}>
       <div className="kw-main">
-        {barOpts.length > 0 && <ConvertBar opts={barOpts} o={o} setO={setO} slug={tool.slug} from={conv!.from} to={conv!.to} onSwap={swapped} />}
+        {barOpts.length > 0 && <ConvertBar opts={barOpts} o={o} setO={setO} slug={tool.slug} from={conv!.from} to={conv!.to} onSwap={swapped} info={info} />}
         {tool.input === "text" && !fromFile && (
           <Area label={tool.inputLabel ?? kui(s, "ws.input")} value={text} onChange={setText} onClear={() => setText("")} sample={tool.sample} />
         )}
@@ -328,7 +338,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
           )}
           {keysOpen && <ShortcutList />}
           {visible.length > 0 && <Presets slug={tool.slug} o={o} apply={(v) => setO((cur) => ({ ...cur, ...v }))} />}
-          {visible.length > 0 && <Options opts={visible} o={o} setO={setO} slug={tool.slug} layout="stack" />}
+          {visible.length > 0 && <Options opts={visible} o={o} setO={setO} slug={tool.slug} layout="stack" info={info} />}
           {firstToggle}
           {button}
         </aside>
@@ -367,10 +377,48 @@ function PasteBtn({ onPaste }: { onPaste: (v: string) => void }) {
 
 
 
+// The pictures among `files`, in pixels all told: up to six are measured, one at a time
+// (a batch of big photos all open at once would take a lot of memory), and the rest
+// counted at their average. 0 when none can be opened here.
+async function pixelsOf(files: File[]): Promise<number> {
+  const pics = files.filter((f) => /^image\//.test(f.type) || /\.(png|jpe?g|webp|avif|gif|bmp|tiff?|heic|heif)$/i.test(f.name));
+  const seen: number[] = [];
+  for (const f of pics.slice(0, 6)) {
+    try { const b = await createImageBitmap(f); seen.push(b.width * b.height); b.close(); } catch { /* a format this browser can't open here */ }
+  }
+  return seen.length ? Math.round((seen.reduce((a, b) => a + b, 0) / seen.length) * pics.length) : 0;
+}
+
+// Each setting's note (see Opt.note) for these settings and files, worked out again only
+// when they change (not on every render, such as each tick of a progress bar).
+const NO_OPTS: Opt[] = [];
+const NO_INFO: OptInfo = { files: 0, pixels: 0 };
+function useNotes(opts: Opt[], o: Vals, info: OptInfo = NO_INFO): Record<string, string> {
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const keys = opts.filter((x) => x.note).map((x) => x.key);
+  const sig = keys.length ? JSON.stringify([keys, o, info.files, info.pixels]) : "";
+  const work = useEffectEvent(() => Promise.all(opts.filter((x) => x.note).map(async (x): Promise<[string, string | null]> => {
+    try { return [x.key, await x.note!(o, info)]; } catch { return [x.key, null]; }
+  })));
+  useEffect(() => {
+    if (!sig) return;
+    let live = true;
+    void work().then((rs) => {
+      if (!live) return;
+      const next = Object.fromEntries(rs.filter((r): r is [string, string] => !!r[1]));
+      setNotes((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
+    });
+    return () => { live = false; };
+  }, [sig]);
+  return notes;
+}
+
 // A converter's From → To, first on the page: the two selects, with a swap between them
-// when each side's value is a choice on the other.
-function ConvertBar({ opts, o, setO, slug, from, to, onSwap }: { opts: Opt[]; o: Vals; setO: React.Dispatch<React.SetStateAction<Vals>>; slug: string; from?: string; to: string; onSwap?: () => void }) {
+// when each side's value is a choice on the other. A note on either (what the chosen
+// format will make) runs under the whole bar.
+function ConvertBar({ opts, o, setO, slug, from, to, onSwap, info }: { opts: Opt[]; o: Vals; setO: React.Dispatch<React.SetStateAction<Vals>>; slug: string; from?: string; to: string; onSwap?: () => void; info?: OptInfo }) {
   const w = useKitWords();
+  const notes = useNotes(opts, o, info);
   const f = opts.find((x) => x.key === from), t = opts.find((x) => x.key === to);
   const has = (x: Opt | undefined, v: unknown) => x?.type === "select" && x.choices.some((c) => (Array.isArray(c) ? c[0] : c) === v);
   const canSwap = !!f && !!t && has(f, o[to]) && has(t, o[from!]);
@@ -383,6 +431,7 @@ function ConvertBar({ opts, o, setO, slug, from, to, onSwap }: { opts: Opt[]; o:
         </button>
       )}
       {t && <Options opts={[t]} o={o} setO={setO} slug={slug} layout="bar" />}
+      {opts.map((x) => (x.note && notes[x.key] ? <p key={x.key} className="kw-help kw-conv-note" aria-live="polite" data-kit-convert-note={x.key}>{notes[x.key]}</p> : null))}
     </div>
   );
 }
@@ -390,8 +439,10 @@ function ConvertBar({ opts, o, setO, slug, from, to, onSwap }: { opts: Opt[]; o:
 // The value that stands for "Custom…" in a select (no tool uses it as a choice).
 const OWN = "__custom__";
 
-export function Options({ opts, o, setO, slug = "", layout = "grid" }: { opts: Opt[]; o: Vals; setO: React.Dispatch<React.SetStateAction<Vals>>; slug?: string; layout?: "grid" | "stack" | "bar" }) {
+export function Options({ opts, o, setO, slug = "", layout = "grid", info }: { opts: Opt[]; o: Vals; setO: React.Dispatch<React.SetStateAction<Vals>>; slug?: string; layout?: "grid" | "stack" | "bar"; info?: OptInfo }) {
   const w = useKitWords();
+  // The converter bar shows its own notes under the whole bar.
+  const notes = useNotes(layout === "bar" ? NO_OPTS : opts, o, info);
   const set = (k: string, v: string | number | boolean) => setO((p) => ({ ...p, [k]: v }));
   // Selects whose Custom… was picked: the field stays while a value is typed or
   // cleared, even when it passes a choice ("1" on the way to "12", "" = Detect).
@@ -532,7 +583,8 @@ export function Options({ opts, o, setO, slug = "", layout = "grid" }: { opts: O
         const back = layout === "stack" && x.type !== "image" && o[x.key] !== undefined && o[x.key] !== x.default && !(x.type === "range" || x.type === "number" ? +String(o[x.key]) === +String(x.default) : false)
           ? <button type="button" className="kw-reset-one" onClick={() => set(x.key, x.default as string | number | boolean)} aria-label={w("ws.resetTo", { x: x.label, v: shown })} data-opt-reset={x.key}><RotateCcw size={11} /> Reset{shown && shown.length < 24 ? ` to ${shown}` : ""}</button>
           : null;
-        return head || help || back ? <div key={x.key} className="kw-opt">{head}{field}{back}{help}</div> : field;
+        const note = layout !== "bar" && x.note && notes[x.key] ? <span className="kw-help kw-note" aria-live="polite" data-opt-note={x.key}>{notes[x.key]}</span> : null;
+        return head || help || back || note ? <div key={x.key} className="kw-opt">{head}{field}{back}{note}{help}</div> : field;
       })}
     </div>
   );

@@ -290,6 +290,8 @@
 .kw-conv:not(:has(.kw-swap)) { grid-template-columns: minmax(0, 1fr); }
 .kw-conv-side { display: grid; min-width: 0; }
 .kw-conv-side select { font-weight: 600; }
+.kw-conv-note { grid-column: 1 / -1; margin: 0; }
+.kw-note { color: var(--ink); }
 .kw-swap { display: inline-grid; place-items: center; width: 40px; height: 40px; margin-bottom: 1px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); transition: rotate 0.3s var(--ease-spring, ease), background-color 0.15s; }
 .kw-swap:hover:not(:disabled) { background: var(--surface-2); rotate: 180deg; }
 .kw-swap:disabled { opacity: 0.35; }

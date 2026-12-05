@@ -63,13 +63,22 @@ export type VideoFrameLike = { canvas: OffscreenCanvas; width: number; height: n
 export const formatOf = (m: MB, f: VideoFormatId) =>
   f === "mp4" ? new m.Mp4OutputFormat({ fastStart: "in-memory" }) : f === "mov" ? new m.MovOutputFormat({ fastStart: "in-memory" }) : f === "webm" ? new m.WebMOutputFormat() : new m.MkvOutputFormat();
 
+// The codec `format` gets when the picture is encoded: `codec` if this browser can encode
+// it, else (auto) the first the format holds that it can, in the order the engine tries
+// them; null when there's none (or no WebCodecs).
+export async function encodableCodec(format: VideoFormatId, codec: VCodec | "auto" = "auto"): Promise<VCodec | null> {
+  if (typeof VideoEncoder === "undefined") return null;
+  const m = await lib();
+  const list = codec === "auto" ? CODECS_FOR[format] : [codec];
+  for (const c of list) if (CODECS_FOR[format].includes(c) && (await m.canEncodeVideo(c, { width: 1280, height: 720 }))) return c;
+  return null;
+}
+
 // Whether this browser can write `format` with `codec` (or any codec it holds), and if not, why.
 export async function videoWritable(format: VideoFormatId | "avi", codec: VCodec | "auto" = "auto"): Promise<true | string> {
   if (format === "avi") return "Browsers can't write AVI. MP4 or MKV play everywhere AVI did.";
   if (typeof VideoEncoder === "undefined") return "This browser can't encode video (no WebCodecs). Chrome, Edge, Safari 17+ and Firefox 130+ can.";
-  const m = await lib();
-  const list = codec === "auto" ? CODECS_FOR[format] : [codec];
-  for (const c of list) if (CODECS_FOR[format].includes(c) && (await m.canEncodeVideo(c, { width: 1280, height: 720 }))) return true;
+  if (await encodableCodec(format, codec)) return true;
   return codec === "auto" ? `This browser can't encode any video codec that ${VIDEO_FORMATS[format].label} holds.` : `This browser can't encode ${VCODECS[codec].label}${CODECS_FOR[format].includes(codec) ? "" : ` (and ${VIDEO_FORMATS[format].label} can't hold it)`}.`;
 }
 
