@@ -21,9 +21,10 @@ import { N_, useKitT, type KitT } from "../words";
 import { canvas, ctx, decode, draw, encode, extOf, rename, resample, type Cv, type Fmt } from "@/lib/kit/lib/img";
 import { CARD_FONTS, cardFont } from "@/lib/kit/lib/fonts";
 import {
-  boxOfPts, colourAt, cutOut, firstBase, fit, fitInto, fontOf, hit, isLine, lines as textLines, local, newId, readLines, render, turns,
-  type Align, type Box, type Found, type Hole, type ImageL, type Layer, type Pts, type TextL,
+  boxOfPts, colourAt, cutOut, firstBase, fit, fitInto, fontOf, hit, isLine, lines as textLines, local, newId, render, turns,
+  type Align, type Box, type Hole, type ImageL, type Layer, type Pts, type TextL,
 } from "@/lib/kit/lib/layers";
+import { readLines, type Found } from "@/lib/kit/lib/textmatch";
 
 type Adj = { b: number; c: number; s: number };
 type Doc = { base: Cv; layers: Layer[]; adj: Adj };
@@ -51,7 +52,7 @@ const TOOLS: [Tool, React.ReactNode, string, string][] = [
   ["pen", <Pencil key="p" size={16} />, N_("Pen"), "P"], ["marker", <Highlighter key="h" size={16} />, N_("Highlighter"), "H"], ["blur", <Droplets key="b" size={16} />, N_("Blur or hide"), "B"],
   ["erase", <Eraser key="e" size={16} />, N_("Erase (fill from around)"), "E"], ["step", <Hash key="n" size={16} />, N_("Numbered step"), "N"], ["crop", <Crop key="c" size={16} />, N_("Crop"), "C"],
 ];
-const NAMES: Record<Layer["kind"], string> = { text: N_("Text"), rect: N_("Rectangle"), ellipse: N_("Ellipse"), arrow: N_("Arrow"), line: N_("Line"), pen: N_("Drawing"), blur: N_("Blur"), erase: N_("Erased area"), step: N_("Step"), image: N_("Picture"), recolor: N_("Colour change") };
+const NAMES: Record<Layer["kind"], string> = { text: N_("Text"), rect: N_("Rectangle"), ellipse: N_("Ellipse"), arrow: N_("Arrow"), line: N_("Line"), pen: N_("Drawing"), blur: N_("Blur"), erase: N_("Erased area"), step: N_("Step"), image: N_("Picture"), recolor: N_("Colour change"), star: N_("Star"), polygon: N_("Polygon"), bubble: N_("Callout"), clone: N_("Clone"), icon: N_("Sticker") };
 // A layer's name in the list: its words for a text.
 const nameOf = (l: Layer, t: KitT) => (l.kind === "text" ? (l.text.trim() || (l.cover ? t("Erased text") : t("Text"))) : l.kind === "step" ? t("Step {n}", { n: l.n }) : l.kind === "image" && l.hole ? t("Part of the picture") : t(NAMES[l.kind]));
 const SWATCHES = ["#e11d48", "#f97316", "#facc15", "#16a34a", "#2563eb", "#7c3aed", "#111111", "#ffffff"];
@@ -314,7 +315,7 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
     if (!doc || !base || !v) return;
     const h = setTimeout(() => {
       const k = Math.min(1, PREVIEW / Math.max(W, H));
-      const c = render(base, doc.layers, k, editing ?? undefined);
+      const c = render(base, editing ? doc.layers.map((l) => (l.id === editing && l.kind === "text" ? { ...l, text: "" } : l)) : doc.layers, k);
       if (v.width !== c.width || v.height !== c.height) { v.width = c.width; v.height = c.height; }
       v.getContext("2d")!.drawImage(c, 0, 0);
     }, 0);
@@ -384,7 +385,7 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
     if (!d) return;
     const family = await cardFont("arimo", f.text, f.bold ? 700 : 400);
     let nt: TextL = {
-      kind: "text", id: newId(), text: f.text, font: "arimo", family, size: f.size, bold: f.bold, italic: false, under: false, strike: false, color: f.ink, bg: "",
+      kind: "text", id: newId(), text: f.text, font: "arimo", family, size: f.size, weight: f.bold ? 700 : 400, italic: false, under: false, strike: false, color: f.ink, bg: "",
       align: "left", lh: 1.2, ls: 0, outline: "", ow: 0, shadow: false, fit: "auto", rot: 0, op: 100, x: f.x + Math.max(1, f.size * 0.08), y: 0, w: f.w, h: 0,
       cover: { x: f.x, y: f.y, w: f.w, h: f.h, fill: "auto" },
     };
@@ -462,7 +463,7 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
       if (tool === "select") { setSel(null); return; }
       // A new text where clicked.
       const size = Math.max(14, Math.round(Math.max(W, H) / 28));
-      const nt = fit({ kind: "text", id: newId(), text: "", font: "arimo", family: FAMILY0, size, bold: true, italic: false, under: false, strike: false, color: ink, bg: "", align: "left", lh: 1.2, ls: 0, outline: "", ow: 0, shadow: false, fit: "auto", rot: 0, op: 100, x, y: y - size * 0.6, w: 0, h: 0 });
+      const nt = fit({ kind: "text", id: newId(), text: "", font: "arimo", family: FAMILY0, size, weight: 700, italic: false, under: false, strike: false, color: ink, bg: "", align: "left", lh: 1.2, ls: 0, outline: "", ow: 0, shadow: false, fit: "auto", rot: 0, op: 100, x, y: y - size * 0.6, w: 0, h: 0 });
       commit({ ...d, layers: [...d.layers, nt] }); setTool("select"); startEdit(nt.id);
       return;
     }
@@ -477,7 +478,7 @@ export default function ImageEditor({ tool: kit }: { tool: KitTool }) {
     }
     if (tool === "pen" || tool === "marker") {
       const marker = tool === "marker";
-      l = { ...common, kind: "pen", pts: [[0, 0]], color: marker && ink === "#e11d48" ? "#facc15" : ink, sw: marker ? stroke * 6 : stroke, marker };
+      l = { ...common, kind: "pen", pts: [[0, 0]], color: marker && ink === "#e11d48" ? "#facc15" : ink, sw: marker ? stroke * 6 : stroke, brush: marker ? "highlighter" : "pen" };
       drag.current = { kind: "pen", id, pts: [[x, y]], from: d };
     } else {
       if (tool === "rect" || tool === "ellipse") l = { ...common, kind: tool, stroke: ink, fill: "", sw: stroke, radius: tool === "rect" ? unit * 4 : 0, dash: false, shadow: false };
@@ -994,7 +995,7 @@ function LayerPanel({ l, txt, unit, patch, setFont, startEdit, remove, duplicate
           <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Words")}<textarea className="field min-h-16" value={txt.text} onChange={(e) => set({ text: e.target.value }, `${txt.id}:text`)} /></label>
           <button type="button" className="btn" onClick={() => startEdit(txt.id)}><Type size={16} />{t("Type on the picture")}</button>
           <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Font")}
-            <select className="field" value={txt.font} onChange={(e) => void setFont(txt.id, e.target.value, txt.bold, txt.text)}>
+            <select className="field" value={txt.font} onChange={(e) => void setFont(txt.id, e.target.value, txt.weight >= 600, txt.text)}>
               <optgroup label={t("Same on every device")}>{CARD_FONTS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</optgroup>
               <optgroup label={t("This site's fonts")}>{MORE_FONTS.filter((f) => f[0].startsWith("site")).map(([v, n]) => <option key={v} value={v}>{n}</option>)}</optgroup>
               <optgroup label={t("On this device, if it has them")}>{MORE_FONTS.filter((f) => f[0].startsWith("sys")).map(([v, n]) => <option key={v} value={v}>{v === "sys-consolas" ? t(n) : n}</option>)}</optgroup>
@@ -1002,7 +1003,7 @@ function LayerPanel({ l, txt, unit, patch, setFont, startEdit, remove, duplicate
           </label>
           <Num label={t("Size")} value={Math.round(txt.size)} min={4} max={Math.max(200, unit * 100)} set={(v) => set({ size: v }, `${txt.id}:size`)} />
           <div className="flex flex-wrap gap-1.5">
-            {toggle(txt.bold, <Bold size={16} />, t("Bold"), { bold: !txt.bold })}{toggle(txt.italic, <Italic size={16} />, t("Italic"), { italic: !txt.italic })}
+            {toggle(txt.weight >= 600, <Bold size={16} />, t("Bold"), { weight: txt.weight >= 600 ? 400 : 700 })}{toggle(txt.italic, <Italic size={16} />, t("Italic"), { italic: !txt.italic })}
             {toggle(txt.under, <Underline size={16} />, t("Underline"), { under: !txt.under })}{toggle(txt.strike, <Strikethrough size={16} />, t("Strikethrough"), { strike: !txt.strike })}
             <span className="mx-0.5 w-px bg-line" />
             {(["left", "center", "right"] as Align[]).map((a) => toggle(txt.align === a, a === "left" ? <AlignLeft size={16} /> : a === "center" ? <AlignCenter size={16} /> : <AlignRight size={16} />, (a === "left" ? t("Align left") : a === "center" ? t("Align centre") : t("Align right")), { align: a }))}
@@ -1047,7 +1048,7 @@ function LayerPanel({ l, txt, unit, patch, setFont, startEdit, remove, duplicate
         <>
           <Colours value={l.color} set={(v) => set({ color: v }, `${l.id}:color`)} label={t("Colour")} />
           <Num label={t("Width")} value={Math.round(l.sw)} min={1} max={Math.max(120, unit * 60)} set={(v) => set({ sw: v }, `${l.id}:sw`)} />
-          <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" className="accent-[var(--accent)]" checked={l.marker} onChange={(e) => set({ marker: e.target.checked })} />{t("Highlighter (see-through)")}</label>
+          <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" className="accent-[var(--accent)]" checked={l.brush === "highlighter"} onChange={(e) => set({ brush: e.target.checked ? "highlighter" : "pen" })} />{t("Highlighter (see-through)")}</label>
         </>
       )}
       {l.kind === "blur" && (
