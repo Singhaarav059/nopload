@@ -23,7 +23,7 @@
 "Passwords, keys, hashing and encryption, all local.": "Mật khẩu, khóa, băm và mã hóa, tất cả đều cục bộ.",
 "Media": "Đa phương tiện",
 "Audio and video: trim, convert, record and generate.": "Âm thanh và video: cắt, chuyển đổi, ghi và tạo.",
-"@page.title": "{name}: miễn phí, riêng tư, không tải lên",
+"@page.title": "{name}: miễn phí, không tải lên",
 "@page.desc": "{desc}. Chạy trong trình duyệt của bạn; không có gì được tải lên.",
 "@page.famTitle": "Công cụ {family}: miễn phí, trong trình duyệt",
 "@page.famDesc": "{blurb} {n} công cụ miễn phí chạy trong trình duyệt của bạn; không có gì được tải lên.",

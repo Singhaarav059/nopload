@@ -23,7 +23,7 @@
 "Passwords, keys, hashing and encryption, all local.": "رمزهای عبور، کلیدها، هش و رمزنگاری، همه به‌صورت محلی.",
 "Media": "رسانه",
 "Audio and video: trim, convert, record and generate.": "صدا و ویدیو: برش، تبدیل، ضبط و تولید.",
-"@page.title": "{name}: رایگان، خصوصی، بدون آپلود",
+"@page.title": "{name}: رایگان، بدون آپلود",
 "@page.desc": "{desc}. در مرورگر شما اجرا می‌شود؛ چیزی آپلود نمی‌شود.",
 "@page.famTitle": "ابزارهای {family}: رایگان، در مرورگر شما",
 "@page.famDesc": "{blurb} {n} ابزار رایگان که در مرورگر شما اجرا می‌شوند؛ چیزی آپلود نمی‌شود.",

@@ -23,7 +23,7 @@
 "Passwords, keys, hashing and encryption, all local.": "পাসওয়ার্ড, কি, হ্যাশিং ও এনক্রিপশন, সবই লোকাল।",
 "Media": "মিডিয়া",
 "Audio and video: trim, convert, record and generate.": "অডিও ও ভিডিও: ট্রিম, কনভার্ট, রেকর্ড ও তৈরি করুন।",
-"@page.title": "{name}: বিনামূল্যে, প্রাইভেট, আপলোড ছাড়াই",
+"@page.title": "{name}: বিনামূল্যে, আপলোড ছাড়াই",
 "@page.desc": "{desc}। আপনার ব্রাউজারে চলে; কিছুই আপলোড হয় না।",
 "@page.famTitle": "{family} টুল: বিনামূল্যে, আপনার ব্রাউজারে",
 "@page.famDesc": "{blurb} {n}টি বিনামূল্যের টুল আপনার ব্রাউজারে চলে; কিছুই আপলোড হয় না।",
