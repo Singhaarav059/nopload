@@ -108,13 +108,15 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   // The settings this tool was last used with on this device (src/lib/settings.ts): put back once
   // the page is up, then every change kept. Reset (all defaults again) forgets them.
   const loaded = useRef(false);
+  // A pair page (json-to-csv, mov-to-mp4) always opens at its own pair: its From and To aren't kept.
+  const keptOpts = useMemo(() => (tool.under && tool.convert ? (tool.opts ?? []).filter((x) => x.key !== tool.convert!.from && x.key !== tool.convert!.to) : tool.opts ?? []), [tool]);
   const loadSaved = useEffectEvent(() => {
     loaded.current = true;
-    const v = savedSettings(`kit:${tool.slug}`, tool.opts ?? []);
+    const v = savedSettings(`kit:${tool.slug}`, keptOpts);
     if (Object.keys(v).length) setO((cur) => ({ ...cur, ...(v as Vals) }));
   });
   useEffect(() => { const id = setTimeout(loadSaved, 0); return () => clearTimeout(id); }, [tool.slug]);
-  useEffect(() => { if (loaded.current) saveSettings(`kit:${tool.slug}`, tool.opts ?? [], o); }, [tool, o]);
+  useEffect(() => { if (loaded.current) saveSettings(`kit:${tool.slug}`, keptOpts, o); }, [tool, keptOpts, o]);
   // A converter: "From" can pick a file format (Excel) where the input is otherwise typed.
   const conv = tool.convert;
   const fromVal = conv?.from ? String(o[conv.from]) : "";

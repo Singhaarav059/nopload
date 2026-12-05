@@ -75,6 +75,23 @@ for (const engine of engines()) {
       return `input now ${JSON.stringify(input.split("\n")[0])}`;
     } finally { await page.close(); }
   });
+  await R.test(engine, "Pair page opens at its own pair after a Swap (remembered settings don't move it)", async () => {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    try {
+      await page.goto(`${base}/en/json-to-csv`, { waitUntil: "networkidle" });
+      const sides = () => page.locator("[data-kit-convert] select").evaluateAll((s) => s.map((x) => x.value).join("→"));
+      await page.waitForTimeout(500);
+      await page.locator(".kw-swap").click();
+      await page.waitForFunction(() => document.querySelector("[data-kit-convert] select")?.value === "csv");
+      await page.waitForTimeout(500);
+      await page.reload({ waitUntil: "networkidle" });
+      await page.waitForTimeout(800);
+      const now = await sides();
+      must(now === "json→csv", `json-to-csv opened as ${now} after a Swap and a reload`);
+      return `after Swap and reload: ${now}`;
+    } finally { await ctx.close(); }
+  });
   await R.test(engine, "Pair page: a file only \"Any\" takes switches From to Any, not left out", async () => {
     const page = await browser.newPage();
     try {
