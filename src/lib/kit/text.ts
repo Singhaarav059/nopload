@@ -1,6 +1,7 @@
 import { diffChars, diffLines, diffWordsWithSpace } from "diff";
 import { type KitTool, type Out, type Opt, type Vals, lines, fmt, num, sel, tog, nm, tx, ta, own, pairOf } from "./types";
 import { markdownToHtml, markdownToc, htmlToMarkdown, formatMarkdown, MD_CSS } from "./lib/markdown";
+import { km } from "./msg";
 
 // User-perceived characters, so 👍🏽, flags and accents stay whole when reversed.
 const graphemes = (s: string) => typeof Intl.Segmenter === "function" ? Array.from(new Intl.Segmenter().segment(s), (x) => x.segment) : [...s];
@@ -30,7 +31,7 @@ A **bold** idea with _a little_ ~~doubt~~ and \`inline code\`.
 `;
 
 // Minutes as "45 s", "3 min" or "1 h 5 min".
-const dur = (min: number) => { const sec = Math.round(min * 60); return sec < 60 ? `${sec} s` : sec < 3600 ? `${Math.round(sec / 60)} min` : `${Math.floor(sec / 3600)} h ${Math.round((sec % 3600) / 60)} min`; };
+const dur = (min: number) => { const sec = Math.round(min * 60); return sec < 60 ? `${sec} s` : sec < 3600 ? km("{n} min", { n: Math.round(sec / 60) }) : km("{h} h {m} min", { h: Math.floor(sec / 3600), m: Math.round((sec % 3600) / 60) }); };
 
 // Word splitting that respects letters in any script.
 const words = (s: string) => s.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? [];
@@ -146,21 +147,21 @@ const density = (s: string, top: number, skipStop: boolean): Out => {
   const all = words(s.toLowerCase());
   const f = new Map<string, number>();
   for (const w of all) if (!(skipStop && STOP.has(w)) && !/^\d+$/.test(w)) f.set(w, (f.get(w) ?? 0) + 1);
-  return { table: { head: ["Keyword", "Times", "Density"], rows: [...f].sort((a, b) => b[1] - a[1]).slice(0, top).map(([w, n]) => [w, n, `${fmt((n / Math.max(1, all.length)) * 100, 1)}%`]) } };
+  return { table: { head: [km("Keyword"), km("Times"), km("Density")], rows: [...f].sort((a, b) => b[1] - a[1]).slice(0, top).map(([w, n]) => [w, n, `${fmt((n / Math.max(1, all.length)) * 100, 1)}%`]) } };
 };
 
 const count = (s: string, readWpm = 238, speakWpm = 150): Out => {
   const w = words(s);
   return {
     stats: [
-      ["Words", fmt(w.length)],
-      ["Characters", fmt([...s].length)],
-      ["Without spaces", fmt([...s.replace(/\s/g, "")].length)],
-      ["Sentences", fmt(sentences(s).length)],
-      ["Paragraphs", fmt(paragraphs(s).length)],
-      ["Lines", fmt(s ? lines(s).length : 0)],
-      ["Reading time", dur(w.length / readWpm)],
-      ["Speaking time", dur(w.length / speakWpm)],
+      [km("Words"), fmt(w.length)],
+      [km("Characters"), fmt([...s].length)],
+      [km("Without spaces"), fmt([...s.replace(/\s/g, "")].length)],
+      [km("Sentences"), fmt(sentences(s).length)],
+      [km("Paragraphs"), fmt(paragraphs(s).length)],
+      [km("Lines"), fmt(s ? lines(s).length : 0)],
+      [km("Reading time"), dur(w.length / readWpm)],
+      [km("Speaking time"), dur(w.length / speakWpm)],
     ],
   };
 };
@@ -170,7 +171,7 @@ const listOut = (m: string[], o: Record<string, unknown>): Out => {
   let r = m;
   if (o.unique) r = [...new Set(r)];
   if (o.sort) r = [...r].sort((a, b) => a.localeCompare(b));
-  return r.length ? { text: r.join(String(o.sep ?? "\n")), name: "list.txt" } : { stats: [["Found", 0]], note: "Nothing found in this text." };
+  return r.length ? { text: r.join(String(o.sep ?? "\n")), name: "list.txt" } : { stats: [[km("Found"), 0]], note: km("Nothing found in this text.") };
 };
 // Hashtags or mentions, with counts when asked.
 const tagList = (m: string[], o: Record<string, unknown>, what: string): Out => {
@@ -178,7 +179,7 @@ const tagList = (m: string[], o: Record<string, unknown>, what: string): Out => 
   if (!o.hash) r = r.map((x) => x.slice(1));
   if (o.count) {
     const f = new Map<string, number>(); for (const x of r) f.set(x, (f.get(x) ?? 0) + 1);
-    return { table: { head: [what, "Times"], rows: [...f].sort((a, b) => b[1] - a[1]) } };
+    return { table: { head: [what, km("Times")], rows: [...f].sort((a, b) => b[1] - a[1]) } };
   }
   return listOut(r, o);
 };
@@ -205,7 +206,7 @@ const fancyTool = (slugName: string, name: string, key: string, desc: string) =>
       const only = String(o.only).split(",").map((w) => w.trim()).filter(Boolean);
       const apply = (g: (s: string) => string) => (only.length ? text.replace(new RegExp(`(${only.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "giu"), (m) => g(m)) : g(text));
       const main = { text: apply(f), name: "fancy.txt" };
-      return o.all ? { parts: [main, { table: { head: ["Style", "Text"], rows: Object.entries(FANCY).map(([k, g]) => [k.replace(/([A-Z])/g, " $1").toLowerCase(), apply(g)]) } }] } : main;
+      return o.all ? { parts: [main, { table: { head: [km("Style"), km("Text")], rows: Object.entries(FANCY).map(([k, g]) => [k.replace(/([A-Z])/g, " $1").toLowerCase(), apply(g)]) } }] } : main;
     } });
 
 export const TEXT_TOOLS: KitTool[] = [
@@ -254,8 +255,8 @@ export const TEXT_TOOLS: KitTool[] = [
       const syl = w.reduce((a, x) => a + syll(x), 0);
       const fk = w.length && sents.length ? 206.835 - 1.015 * (w.length / sents.length) - 84.6 * (syl / w.length) : 0;
       const grade = w.length && sents.length ? 0.39 * (w.length / sents.length) + 11.8 * (syl / w.length) - 15.59 : 0;
-      const ease = fk >= 90 ? "Very easy" : fk >= 70 ? "Easy" : fk >= 60 ? "Plain English" : fk >= 50 ? "Fairly hard" : fk >= 30 ? "Hard" : "Very hard";
-      return { parts: [count(text, +o.read || 238), { stats: [["Average word length", fmt(avg, 1)], ["Unique words", fmt(new Set(w).size)], ["Lexical density", `${fmt((new Set(w).size / Math.max(1, w.length)) * 100, 0)}%`], ["Reading ease (Flesch)", `${fmt(fk, 0)} · ${ease}`], ["School grade (Flesch-Kincaid)", fmt(Math.max(0, grade), 1)], ["Longest word", w.reduce((a, x) => (x.length > a.length ? x : a), "") || "—"]], note: "Readability scores are made for English." }, { table: { head: ["Word", "Count", "Density"], rows: top } }] };
+      const ease = fk >= 90 ? km("Very easy") : fk >= 70 ? km("Easy") : fk >= 60 ? km("Plain English") : fk >= 50 ? km("Fairly hard") : fk >= 30 ? km("Hard") : km("Very hard");
+      return { parts: [count(text, +o.read || 238), { stats: [[km("Average word length"), fmt(avg, 1)], [km("Unique words"), fmt(new Set(w).size)], [km("Lexical density"), `${fmt((new Set(w).size / Math.max(1, w.length)) * 100, 0)}%`], [km("Reading ease (Flesch)"), `${fmt(fk, 0)} · ${ease}`], [km("School grade (Flesch-Kincaid)"), fmt(Math.max(0, grade), 1)], [km("Longest word"), w.reduce((a, x) => (x.length > a.length ? x : a), "") || "—"]], note: km("Readability scores are made for English.") }, { table: { head: [km("Word"), km("Count"), km("Density")], rows: top } }] };
     } }),
   t({ slug: "word-counter", name: "Word Counter", desc: "Count words, characters, sentences and paragraphs as you type, with reading time, a word goal and keyword density", featured: true,
     opts: [
@@ -270,7 +271,7 @@ export const TEXT_TOOLS: KitTool[] = [
       const base = count(text, +o.read || 238, +o.speak || 150);
       const n = words(text).length;
       const parts: Out[] = [base];
-      if (+o.goal > 0) parts.push({ stats: [["Goal", fmt(+o.goal)], ["Progress", `${fmt(Math.min(100, (n / +o.goal) * 100), 0)}%`], [n >= +o.goal ? "Over the goal by" : "Still to write", fmt(Math.abs(+o.goal - n))]] });
+      if (+o.goal > 0) parts.push({ stats: [[km("Goal"), fmt(+o.goal)], [km("Progress"), `${fmt(Math.min(100, (n / +o.goal) * 100), 0)}%`], [n >= +o.goal ? km("Over the goal by") : km("Still to write"), fmt(Math.abs(+o.goal - n))]] });
       if (o.density) parts.push(density(text, +o.top || 10, !!o.stop));
       return parts.length === 1 ? base : { parts };
     } }),
@@ -278,33 +279,33 @@ export const TEXT_TOOLS: KitTool[] = [
     opts: [own(sel("limit", "Check against", [["0", "No limit"], ["280", "X (Twitter) post · 280"], ["160", "SMS · 160"], ["150", "Instagram bio · 150"], ["2200", "Instagram caption · 2,200"], ["3000", "LinkedIn post · 3,000"], ["60", "Search title · 60"], ["160|meta", "Meta description · 160"], ["100", "YouTube title · 100"], ["5000", "YouTube description · 5,000"]]), { kind: "number", min: 1, max: 10000000, default: "500" }), tog("spaces", "Count spaces toward the limit", true)],
     run: ({ text, o }) => {
       const all = [...text].length, noSp = [...text.replace(/\s/g, "")].length;
-      const stats: [string, string | number][] = [["Characters", fmt(all)], ["Without spaces", fmt(noSp)], ["Letters", fmt((text.match(/\p{L}/gu) ?? []).length)], ["Digits", fmt((text.match(/\p{N}/gu) ?? []).length)], ["Spaces", fmt((text.match(/ /g) ?? []).length)], ["Punctuation", fmt((text.match(/\p{P}/gu) ?? []).length)], ["Emoji", fmt((text.match(/\p{Extended_Pictographic}/gu) ?? []).length)], ["UTF-8 bytes", fmt(new TextEncoder().encode(text).length)]];
+      const stats: [string, string | number][] = [[km("Characters"), fmt(all)], [km("Without spaces"), fmt(noSp)], [km("Letters"), fmt((text.match(/\p{L}/gu) ?? []).length)], [km("Digits"), fmt((text.match(/\p{N}/gu) ?? []).length)], [km("Spaces"), fmt((text.match(/ /g) ?? []).length)], [km("Punctuation"), fmt((text.match(/\p{P}/gu) ?? []).length)], [km("Emoji"), fmt((text.match(/\p{Extended_Pictographic}/gu) ?? []).length)], [km("UTF-8 bytes"), fmt(new TextEncoder().encode(text).length)]];
       const lim = parseInt(String(o.limit));
       if (!lim) return { stats };
       const used = o.spaces ? all : noSp;
-      return { parts: [{ stats: [["Limit", fmt(lim)], [used > lim ? "Over by" : "Left", fmt(Math.abs(lim - used))], ["Used", `${fmt((used / lim) * 100, 0)}%`]], note: used > lim ? `Too long: cut ${fmt(used - lim)} character${used - lim === 1 ? "" : "s"}.` : "Fits." }, { stats }] };
+      return { parts: [{ stats: [[km("Limit"), fmt(lim)], [used > lim ? km("Over by") : km("Left"), fmt(Math.abs(lim - used))], [km("Used"), `${fmt((used / lim) * 100, 0)}%`]], note: used > lim ? km("{n|one:Too long: cut # character.|other:Too long: cut # characters.}", { n: fmt(used - lim) }) : km("Fits.") }, { stats }] };
     } }),
   t({ slug: "reading-time", name: "Reading Time", desc: "How long a text takes to read, skim or say aloud, at speeds you set", opts: [nm("read", "Reading speed", 238, 50, 1000, 1, "wpm"), nm("skim", "Skimming speed", 450, 100, 2000, 1, "wpm"), nm("speak", "Speaking speed", 150, 50, 400, 1, "wpm"), { ...nm("images", "Images in the article", 0, 0, 500), help: "Medium's rule: 12 s for the first image, 1 s less for each after, down to 3 s." }],
     run: ({ text, o }) => {
       const n = words(text).length;
       o = { ...o, read: num(o.read, 238) || 238, skim: num(o.skim, 450) || 450, speak: num(o.speak, 150) || 150 };
       let img = 0; for (let i = 0; i < num(o.images, 0); i++) img += Math.max(3, 12 - i);
-      const m = (wpm: number, extra = 0) => { const sec = Math.round((n / Math.max(1, wpm)) * 60 + extra); return sec < 60 ? `${sec} s` : `${Math.floor(sec / 3600) ? `${Math.floor(sec / 3600)} h ` : ""}${Math.floor((sec % 3600) / 60)} min ${sec % 60} s`; };
-      return { stats: [["Words", fmt(n)], [`Reading (${+o.read} wpm)`, m(+o.read, img)], [`Skimming (${+o.skim} wpm)`, m(+o.skim, img / 2)], [`Speaking (${+o.speak} wpm)`, m(+o.speak)]] };
+      const m = (wpm: number, extra = 0) => { const sec = Math.round((n / Math.max(1, wpm)) * 60 + extra), h = Math.floor(sec / 3600), min = Math.floor((sec % 3600) / 60); return sec < 60 ? `${sec} s` : h ? km("{h} h {m} min {s} s", { h, m: min, s: sec % 60 }) : km("{m} min {s} s", { m: min, s: sec % 60 }); };
+      return { stats: [[km("Words"), fmt(n)], [km("Reading ({n} wpm)", { n: +o.read }), m(+o.read, img)], [km("Skimming ({n} wpm)", { n: +o.skim }), m(+o.skim, img / 2)], [km("Speaking ({n} wpm)", { n: +o.speak }), m(+o.speak)]] };
     } }),
   t({ slug: "sentence-counter", name: "Sentence Counter", desc: "Count sentences, see each one's length and spot the long ones", opts: [nm("long", "Flag sentences longer than", 25, 5, 200, 1, "words"), tog("list", "List every sentence", true)],
     run: ({ text, o }) => {
       const x = sentences(text), wc = x.map((y) => words(y).length);
       o = { ...o, long: num(o.long, 25) };
       const long = wc.filter((n) => n > +o.long).length;
-      const stats: Out = { stats: [["Sentences", fmt(x.length)], ["Average words", fmt(x.length ? words(text).length / x.length : 0, 1)], ["Longest (words)", fmt(Math.max(0, ...wc))], ["Shortest (words)", fmt(x.length ? Math.min(...wc) : 0)], [`Over ${+o.long} words`, fmt(long)]] };
-      return o.list ? { parts: [stats, { table: { head: ["#", "Words", "Sentence"], rows: x.map((y, i) => [i + 1, wc[i] > +o.long ? `${wc[i]} · long` : wc[i], y.trim()]) } }] } : stats;
+      const stats: Out = { stats: [[km("Sentences"), fmt(x.length)], [km("Average words"), fmt(x.length ? words(text).length / x.length : 0, 1)], [km("Longest (words)"), fmt(Math.max(0, ...wc))], [km("Shortest (words)"), fmt(x.length ? Math.min(...wc) : 0)], [km("{n|one:Over # word|other:Over # words}", { n: +o.long }), fmt(long)]] };
+      return o.list ? { parts: [stats, { table: { head: ["#", km("Words"), km("Sentence")], rows: x.map((y, i) => [i + 1, wc[i] > +o.long ? km("{n} · long", { n: wc[i] }) : wc[i], y.trim()]) } }] } : stats;
     } }),
   t({ slug: "paragraph-counter", name: "Paragraph Counter", desc: "Count paragraphs and see the words and sentences in each", opts: [sel("split", "A paragraph ends at", [["blank", "A blank line"], ["line", "Every line break"]]), tog("list", "List every paragraph", true)],
     run: ({ text, o }) => {
       const p = o.split === "line" ? lines(text).filter((l) => l.trim()) : paragraphs(text);
-      const stats: Out = { stats: [["Paragraphs", fmt(p.length)], ["Average words", fmt(p.length ? words(text).length / p.length : 0, 1)], ["Longest (words)", fmt(Math.max(0, ...p.map((y) => words(y).length)))]] };
-      return o.list ? { parts: [stats, { table: { head: ["#", "Words", "Sentences", "Starts with"], rows: p.map((y, i) => [i + 1, words(y).length, sentences(y).length, y.trim().slice(0, 80) + (y.trim().length > 80 ? "…" : "")]) } }] } : stats;
+      const stats: Out = { stats: [[km("Paragraphs"), fmt(p.length)], [km("Average words"), fmt(p.length ? words(text).length / p.length : 0, 1)], [km("Longest (words)"), fmt(Math.max(0, ...p.map((y) => words(y).length)))]] };
+      return o.list ? { parts: [stats, { table: { head: ["#", km("Words"), km("Sentences"), km("Starts with")], rows: p.map((y, i) => [i + 1, words(y).length, sentences(y).length, y.trim().slice(0, 80) + (y.trim().length > 80 ? "…" : "")]) } }] } : stats;
     } }),
   t({ slug: "line-counter", name: "Line Counter", desc: "Count lines, empty lines and long lines", opts: [nm("long", "Flag lines longer than", 80, 1, 10000, 1, "chars"), tog("trailing", "Count a final empty line after the last line break"), tog("list", "List the long lines")],
     run: ({ text, o }) => {
@@ -312,8 +313,8 @@ export const TEXT_TOOLS: KitTool[] = [
       let l = text ? lines(text) : [];
       if (!o.trailing && l.length && l[l.length - 1] === "") l = l.slice(0, -1);
       const long = l.map((x, i) => [i + 1, [...x].length, x] as [number, number, string]).filter((r) => r[1] > +o.long);
-      const stats: Out = { stats: [["Lines", fmt(l.length)], ["Non-empty", fmt(l.filter((x) => x.trim()).length)], ["Empty", fmt(l.filter((x) => !x.trim()).length)], ["Longest (chars)", fmt(Math.max(0, ...l.map((x) => [...x].length)))], ["Average (chars)", fmt(l.length ? l.reduce((a, x) => a + [...x].length, 0) / l.length : 0, 1)], [`Over ${+o.long} chars`, fmt(long.length)]] };
-      return o.list && long.length ? { parts: [stats, { table: { head: ["Line", "Chars", "Text"], rows: long } }] } : stats;
+      const stats: Out = { stats: [[km("Lines"), fmt(l.length)], [km("Non-empty"), fmt(l.filter((x) => x.trim()).length)], [km("Empty"), fmt(l.filter((x) => !x.trim()).length)], [km("Longest (chars)"), fmt(Math.max(0, ...l.map((x) => [...x].length)))], [km("Average (chars)"), fmt(l.length ? l.reduce((a, x) => a + [...x].length, 0) / l.length : 0, 1)], [km("{n|one:Over # char|other:Over # chars}", { n: +o.long }), fmt(long.length)]] };
+      return o.list && long.length ? { parts: [stats, { table: { head: [km("Line"), km("Chars"), km("Text")], rows: long } }] } : stats;
     } }),
   t({ slug: "remove-duplicate-lines", name: "Remove Duplicate Lines", desc: "Remove repeated lines, keeping the first or last, ignoring case or spaces if you like", featured: true,
     opts: [sel("keep", "Keep", [["first", "The first of each"], ["last", "The last of each"], ["none", "Only lines that never repeat"]]), tog("ci", "Ignore upper and lower case"), tog("trim", "Ignore spaces at the line ends", true), tog("empty", "Remove empty lines too", true), tog("sort", "Sort the result"), tog("report", "Show what was removed")],
@@ -333,7 +334,7 @@ export const TEXT_TOOLS: KitTool[] = [
       if (o.sort) out = [...out].sort((a, b) => a.localeCompare(b));
       if (!o.report) return out.join("\n");
       const dupes = [...n].filter(([k, c]) => c > 1 && k).sort((a, b) => b[1] - a[1]);
-      return { parts: [{ stats: [["Lines before", fmt(l.length)], ["Lines after", fmt(out.length)], ["Removed", fmt(l.length - out.length)]] }, { text: out.join("\n"), name: "unique-lines.txt" }, { table: { head: ["Repeated line", "Times"], rows: dupes } }] };
+      return { parts: [{ stats: [[km("Lines before"), fmt(l.length)], [km("Lines after"), fmt(out.length)], [km("Removed"), fmt(l.length - out.length)]] }, { text: out.join("\n"), name: "unique-lines.txt" }, { table: { head: [km("Repeated line"), km("Times")], rows: dupes } }] };
     } }),
   t({ slug: "sort-lines", name: "Sort Lines", desc: "Sort lines A to Z, naturally, by number, length or a column, and drop duplicates", featured: true,
     opts: [sel("mode", "Order", [["alpha", "Alphabetical"], ["natural", "Natural (2 before 10)"], ["number", "By the number in each line"], ["length", "By length"], ["words", "By word count"], ["random", "Random"]]), tog("desc", "Descending (Z to A, largest first)"),
@@ -437,12 +438,12 @@ export const TEXT_TOOLS: KitTool[] = [
     } }),
   t({ slug: "whitespace-visualizer", name: "Whitespace Visualizer", desc: "See spaces, tabs, line ends and invisible characters, and count each kind", opts: [tog("nums", "Line numbers", true), tog("color", "Highlight them in colour", true)],
     run: ({ text, o }) => {
-      const kinds: [RegExp, string, string][] = [[/ /g, "·", "Space"], [/\t/g, "→", "Tab"], [/ /g, "⍽", "Non-breaking space"], [/[​-‍⁠﻿]/g, "⟨ZW⟩", "Zero-width"], [/[ -   　]/g, "⎵", "Other Unicode space"], [/­/g, "⟨SHY⟩", "Soft hyphen"], [/\r/g, "␍", "Carriage return"]];
+      const kinds: [RegExp, string, string][] = [[/ /g, "·", km("Space")], [/\t/g, "→", km("Tab")], [/ /g, "⍽", km("Non-breaking space")], [/[​-‍⁠﻿]/g, "⟨ZW⟩", km("Zero-width")], [/[ -   　]/g, "⎵", km("Other Unicode space")], [/­/g, "⟨SHY⟩", km("Soft hyphen")], [/\r/g, "␍", km("Carriage return")]];
       const counts: [string, number][] = kinds.map(([re, , name]) => [name, (text.match(re) ?? []).length]);
       const esc = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;");
       const mark = (x: string) => kinds.reduce((a, [re, sym]) => a.replace(new RegExp(re.source, "g"), o.color ? `<i>${sym}</i>` : sym), esc(x));
       const body = lines(text).map((l, i) => `${o.nums ? `<b>${String(i + 1).padStart(4)}</b> ` : ""}${mark(l)}${o.color ? "<i>↵</i>" : "↵"}`).join("\n");
-      return { parts: [{ stats: [...counts.filter(([, n]) => n), ["Lines", lines(text).length]] }, { html: `<style>body{font:14px/1.7 ui-monospace,monospace;white-space:pre-wrap;margin:0;padding:12px;color:#1d1d1b}i{font-style:normal;color:#c2410c;background:#fff1e6;border-radius:3px}b{font-weight:400;color:#999}@media (prefers-color-scheme:dark){body{color:#eee;background:#1b1b1a}i{background:#4a2512;color:#ffb27a}}</style>${body}` }] };
+      return { parts: [{ stats: [...counts.filter(([, n]) => n), [km("Lines"), lines(text).length]] }, { html: `<style>body{font:14px/1.7 ui-monospace,monospace;white-space:pre-wrap;margin:0;padding:12px;color:#1d1d1b}i{font-style:normal;color:#c2410c;background:#fff1e6;border-radius:3px}b{font-weight:400;color:#999}@media (prefers-color-scheme:dark){body{color:#eee;background:#1b1b1a}i{background:#4a2512;color:#ffb27a}}</style>${body}` }] };
     } }),
   t({ slug: "extract-urls", name: "Extract URLs", desc: "Pull every link out of text, as full URLs or just their domains", opts: [sel("as", "List", [["url", "Full URLs"], ["domain", "Domains only"]]), tog("unique", "Remove duplicates", true), tog("sort", "Sort"), tog("bare", "Also find links without http (www.example.com)"), sel("sep", "Put them", [["\n", "One per line"], [", ", "Comma-separated"], [" ", "Space-separated"]])],
     run: ({ text, o }) => {
@@ -458,9 +459,9 @@ export const TEXT_TOOLS: KitTool[] = [
       return listOut(m, o);
     } }),
   t({ slug: "extract-hashtags", name: "Extract Hashtags", desc: "Collect #hashtags from posts, with how often each is used", opts: [tog("unique", "Remove duplicates", true), tog("lower", "Treat #Tag and #tag as one", true), tog("count", "Show how often each appears"), tog("hash", "Keep the # sign", true), sel("sep", "Put them", [["\n", "One per line"], [" ", "Space-separated (ready to paste)"], [", ", "Comma-separated"]])],
-    run: ({ text, o }) => tagList(text.match(/#[\p{L}\p{N}_]+/gu) ?? [], o, "Hashtag") }),
+    run: ({ text, o }) => tagList(text.match(/#[\p{L}\p{N}_]+/gu) ?? [], o, km("Hashtag")) }),
   t({ slug: "extract-mentions", name: "Extract Mentions", desc: "Collect @mentions from posts, with how often each is used", opts: [tog("unique", "Remove duplicates", true), tog("lower", "Treat @Name and @name as one", true), tog("count", "Show how often each appears"), tog("hash", "Keep the @ sign", true), sel("sep", "Put them", [["\n", "One per line"], [" ", "Space-separated"], [", ", "Comma-separated"]])],
-    run: ({ text, o }) => tagList(text.match(/(?<![\w.])@[\w.]{1,30}\w/g) ?? [], o, "Mention") }),
+    run: ({ text, o }) => tagList(text.match(/(?<![\w.])@[\w.]{1,30}\w/g) ?? [], o, km("Mention")) }),
   t({ slug: "extract-numbers", name: "Extract Numbers", desc: "Every number in the text, with the total, average, smallest and largest", opts: [sel("dec", "Decimal mark", [[".", "Point (1,234.56)"], [",", "Comma (1.234,56)"]]), tog("neg", "Read a leading minus as negative", true), tog("ints", "Whole numbers only"), tog("unique", "Remove duplicates"), tog("sort", "Sort smallest first"), tog("stats", "Show total, average, min and max", true)],
     run: ({ text, o }) => {
       const re = o.dec === "," ? /(?:(?<![\w.,])-)?\d[\d.]*(,\d+)?/g : /(?:(?<![\w.])-)?\d[\d,]*(\.\d+)?/g; // the hyphens in 2026-11-02 aren't minus signs
@@ -472,7 +473,7 @@ export const TEXT_TOOLS: KitTool[] = [
       const list = { text: n.join("\n"), name: "numbers.txt" };
       if (!o.stats || !n.length) return list;
       const sum = n.reduce((a, x) => a + x, 0);
-      return { parts: [{ stats: [["Numbers", fmt(n.length)], ["Total", fmt(sum, 6)], ["Average", fmt(sum / n.length, 6)], ["Smallest", fmt(Math.min(...n), 6)], ["Largest", fmt(Math.max(...n), 6)]] }, list] };
+      return { parts: [{ stats: [[km("Numbers"), fmt(n.length)], [km("Total"), fmt(sum, 6)], [km("Average"), fmt(sum / n.length, 6)], [km("Smallest"), fmt(Math.min(...n), 6)], [km("Largest"), fmt(Math.max(...n), 6)]] }, list] };
     } }),
   t({ slug: "extract-phone-numbers", name: "Extract Phone Numbers", desc: "Find phone numbers in any common format, and tidy them into one", opts: [sel("as", "Write them", [["asis", "As found"], ["digits", "Digits only (+ kept)"], ["e164", "International (+ and digits), adding a country code"]]), { ...tx("cc", "Country code for numbers without one", "91"), when: { key: "as", is: ["e164"] } }, nm("min", "Fewest digits", 7, 3, 15), tog("unique", "Remove duplicates", true)],
     run: ({ text, o }) => {
@@ -550,8 +551,8 @@ export const TEXT_TOOLS: KitTool[] = [
           const rep = r.replace(/\\n/g, "\n").replace(/\\t/g, "\t");
           s = s.replace(re, (m, ...g) => { total++; return o.regex ? rep.replace(/\$(\d)/g, (_, k) => String(g[+k - 1] ?? "")).replace(/\$&/g, m) : shape(m, rep); });
         }
-      } catch (e) { return { error: `That pattern isn't valid: ${(e as Error).message}` }; }
-      return { parts: [{ stats: [["Replaced", fmt(total)]] }, { text: s, name: "replaced.txt" }] };
+      } catch (e) { return { error: km("That pattern isn't valid: {why}", { why: (e as Error).message }) }; }
+      return { parts: [{ stats: [[km("Replaced"), fmt(total)]] }, { text: s, name: "replaced.txt" }] };
     } }),
   t({ slug: "markdown-preview", name: "Markdown Preview", desc: "Render Markdown full-width, as it will look, and save it as HTML", sample: MD_SAMPLE, opts: [sel("theme", "Look", [["doc", "Document"], ["github", "GitHub-like"], ["plain", "Plain"]]), tog("toc", "Add a table of contents at the top")],
     run: ({ text, o }) => ({ html: `<style>${mdTheme(String(o.theme))}</style>${o.toc ? markdownToHtml(markdownToc(text, 3)) + "<hr>" : ""}${markdownToHtml(text)}`, name: "preview.html" }) }),
@@ -577,10 +578,10 @@ export const TEXT_TOOLS: KitTool[] = [
     } }),
   t({ slug: "markdown-link-extractor", name: "Markdown Link Extractor", desc: "List every link and image in a Markdown file, and check which are relative or broken in form", sample: MD_SAMPLE, opts: [sel("show", "Show", [["all", "Links and images"], ["links", "Links only"], ["images", "Images only"]]), tog("unique", "Remove duplicate URLs")],
     run: ({ text, o }) => {
-      let rows = [...text.matchAll(/(!?)\[([^\]]*)\]\(([^)\s]*)[^)]*\)|<(https?:\/\/[^>\s]+)>/g)].map((m) => [m[4] ? "Link" : m[1] ? "Image" : "Link", m[2] ?? "", m[3] ?? m[4] ?? "", !(m[3] ?? m[4]) ? "Empty" : /^(https?:|mailto:)/.test(m[3] ?? m[4]) ? "Absolute" : (m[3] ?? "").startsWith("#") ? "Anchor" : "Relative"]);
-      if (o.show !== "all") rows = rows.filter((r) => r[0] === (o.show === "images" ? "Image" : "Link"));
+      let rows = [...text.matchAll(/(!?)\[([^\]]*)\]\(([^)\s]*)[^)]*\)|<(https?:\/\/[^>\s]+)>/g)].map((m) => [m[4] ? "link" : m[1] ? "image" : "link", m[2] ?? "", m[3] ?? m[4] ?? "", !(m[3] ?? m[4]) ? km("Empty") : /^(https?:|mailto:)/.test(m[3] ?? m[4]) ? km("Absolute") : (m[3] ?? "").startsWith("#") ? km("Anchor") : km("Relative")]);
+      if (o.show !== "all") rows = rows.filter((r) => r[0] === (o.show === "images" ? "image" : "link"));
       if (o.unique) { const seen = new Set<string>(); rows = rows.filter((r) => !seen.has(r[2]) && !!seen.add(r[2])); }
-      return { table: { head: ["Type", "Text", "URL", "Kind"], rows } };
+      return { table: { head: [km("Type"), km("Text"), "URL", km("Kind")], rows: rows.map(([k, ...r]) => [k === "image" ? km("Image") : km("Link"), ...r]) } };
     } }),
   t({ slug: "markdown-formatter", name: "Markdown Formatter", desc: "Tidy headings, bullets, numbered lists, indents and spacing", sample: "#Title\n\n\n\n* one\n\t+ nested\n+ two   \n##Next\n3. first\n7. second", opts: [sel("bullet", "Bullet mark", [["-", "- (dash)"], ["*", "* (star)"], ["+", "+ (plus)"]]), sel("numbers", "Numbered lists", [["keep", "Keep the numbers"], ["renumber", "Number them 1, 2, 3"], ["ones", "All 1. (Markdown counts)"]]), sel("indent", "List indents", [["keep", "Keep as typed"], ["2", "2 spaces a level"], ["4", "4 spaces a level"]]), tog("headingGap", "Blank line around headings", true)],
     run: ({ text, o }) => ({ text: formatMarkdown(text, { bullet: o.bullet as "-", numbers: o.numbers as "keep", indent: o.indent as "keep", headingGap: !!o.headingGap }), lang: "markdown", name: "document.md" }) }),
@@ -590,7 +591,7 @@ export const TEXT_TOOLS: KitTool[] = [
       const twice = [...text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])([\\p{L}\\p{N}']+)\\s+\\1(?![\\p{L}\\p{N}])`, o.ci ? "giu" : "gu"))].map((m) => [m[0], (text.slice(0, m.index).match(/\n/g) ?? []).length + 1]);
       const f = new Map<string, number>();
       for (const w of words(o.ci ? text.toLowerCase() : text)) if (w.length >= +o.min && !(o.stop && STOP.has(w.toLowerCase()))) f.set(w, (f.get(w) ?? 0) + 1);
-      const out: Out[] = [{ stats: [["Doubled words", twice.length]] }, { table: { head: ["Doubled", "Line"], rows: twice as (string | number)[][] } }, { table: { head: ["Most used", "Times"], rows: [...f].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 50) } }];
+      const out: Out[] = [{ stats: [[km("Doubled words"), twice.length]] }, { table: { head: [km("Doubled"), km("Line")], rows: twice as (string | number)[][] } }, { table: { head: [km("Most used"), km("Times")], rows: [...f].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 50) } }];
       if (o.fix) out.splice(1, 0, { text: text.replace(new RegExp(`(?<![\\p{L}\\p{N}])([\\p{L}\\p{N}']+)(\\s+\\1)+(?![\\p{L}\\p{N}])`, o.ci ? "giu" : "gu"), "$1"), name: "fixed.txt" });
       return { parts: out };
     } }),
@@ -600,7 +601,7 @@ export const TEXT_TOOLS: KitTool[] = [
       const f = new Map<string, number>();
       for (let i = 0; i + k <= w.length; i++) { const ph = w.slice(i, i + k); if (o.stop && ph.every((x) => STOP.has(x))) continue; const p = ph.join(" "); f.set(p, (f.get(p) ?? 0) + 1); }
       const rows = [...f].filter(([, n]) => n >= +o.times).sort((a, b) => b[1] - a[1]).slice(0, +o.top);
-      return rows.length ? { table: { head: ["Phrase", "Times"], rows } } : { stats: [["Repeated phrases", 0]], note: `No ${k}-word phrase is used ${+o.times} times or more.` };
+      return rows.length ? { table: { head: [km("Phrase"), km("Times")], rows } } : { stats: [[km("Repeated phrases"), 0]], note: km("No {k}-word phrase is used {n} times or more.", { k, n: +o.times }) };
     } }),
   t({ slug: "reverse-text", name: "Reverse Text", desc: "Reverse characters, words or lines; emoji and accents stay whole", opts: [sel("by", "Reverse", [["chars", "All characters"], ["words", "Word order"], ["each", "Each word's letters"], ["lines", "Line order"]]), tog("perLine", "Each line on its own", true)],
     run: ({ text, o }) => {
@@ -629,7 +630,7 @@ export const TEXT_TOOLS: KitTool[] = [
       const total = Math.max(1, all.length); // counted once, not once per distinct word
       let rows = [...f].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
       if (+o.top > 0) rows = rows.slice(0, +o.top);
-      return { parts: [{ stats: [["Words", fmt(all.length)], ["Distinct words", fmt(f.size)]] }, { table: { head: ["Word", "Count", "Share"], rows: rows.map(([w, n]) => [w, n, `${fmt((n / total) * 100, 1)}%`]) }, csv: true }] };
+      return { parts: [{ stats: [[km("Words"), fmt(all.length)], [km("Distinct words"), fmt(f.size)]] }, { table: { head: [km("Word"), km("Count"), km("Share")], rows: rows.map(([w, n]) => [w, n, `${fmt((n / total) * 100, 1)}%`]) }, csv: true }] };
     } }),
   t({ slug: "text-repeater", name: "Text Repeater", desc: "Repeat text any number of times, numbered or joined as you like", sample: "Hello", opts: [nm("n", "Times", 5, 1, 100000), own(sel("sep", "Between copies", [["\\n", "New line"], [" ", "Space"], ["", "Nothing"], [", ", "Comma"], ["\\n\\n", "Blank line"]]), { kind: "text", placeholder: " | ", default: " | " }), tog("num", "Number each copy (1. Hello)")],
     run: ({ text, o }) => {
@@ -637,7 +638,7 @@ export const TEXT_TOOLS: KitTool[] = [
       // At most 20 million characters: past that a browser tab runs out of memory.
       const n = Math.min(want, Math.max(1, Math.floor(20_000_000 / Math.max(1, text.length + 2))));
       const out = Array.from({ length: n }, (_, i) => (o.num ? `${i + 1}. ${text}` : text)).join(String(o.sep).replace(/\\n/g, "\n"));
-      return n < want ? { parts: [{ stats: [["Copies", fmt(n)]], note: `Capped at ${fmt(n)} copies (20 million characters), so the page stays responsive.` }, { text: out, name: "repeated.txt" }] } : out;
+      return n < want ? { parts: [{ stats: [[km("Copies"), fmt(n)]], note: km("Capped at {n} copies (20 million characters), so the page stays responsive.", { n: fmt(n) }) }, { text: out, name: "repeated.txt" }] } : out;
     } }),
   fancyTool("fancy-text-generator", "Fancy Text Generator", "bold", "Copy-paste styled letters for bios and posts"),
   fancyTool("bold-text-generator", "Bold Text Generator", "bold", "𝐁𝐨𝐥𝐝 letters that work anywhere you can paste"),
@@ -650,7 +651,7 @@ export const TEXT_TOOLS: KitTool[] = [
   fancyTool("bubble-text", "Bubble Text", "bubble", "Ⓑⓤⓑⓑⓛⓔ letters"),
   fancyTool("monospace-text", "Monospace Text", "monospace", "𝚖𝚘𝚗𝚘𝚜𝚙𝚊𝚌𝚎 letters"),
   fancyTool("fullwidth-text", "Fullwidth Text", "fullwidth", "Ｗｉｄｅ ａｅｓｔｈｅｔｉｃ letters"),
-  t({ slug: "fancy-text-styles", name: "All Fancy Text Styles", desc: "Every Unicode style at once, ready to copy", sample: "AllKit", run: ({ text }) => ({ table: { head: ["Style", "Text"], rows: Object.entries(FANCY).map(([k, f]) => [k.replace(/([A-Z])/g, " $1").toLowerCase(), f(text)]) } }) }),
+  t({ slug: "fancy-text-styles", name: "All Fancy Text Styles", desc: "Every Unicode style at once, ready to copy", sample: "AllKit", run: ({ text }) => ({ table: { head: [km("Style"), km("Text")], rows: Object.entries(FANCY).map(([k, f]) => [k.replace(/([A-Z])/g, " $1").toLowerCase(), f(text)]) } }) }),
   t({ slug: "fancy-to-plain-text", name: "Fancy to Plain Text", desc: "Turn styled Unicode letters back into normal text", sample: "𝐍𝐨𝐩𝐥𝐨𝐚𝐝 ｗｏｒｋｓ ⓞⓕⓕⓛⓘⓝⓔ", opts: [tog("marks", "Also remove other combining marks (z̴a̴l̴g̴o̴)", true)], run: ({ text, o }) => { const p = plain(text); return o.marks ? p.normalize("NFD").replace(/[̀-ͯ҉]{2,}|[̴-̸]/g, "").normalize("NFC") : p; } }),
   t({ slug: "unique-words", name: "Unique Words", desc: "Every distinct word once, in order of first use, A to Z or by how often", opts: [sel("order", "Order", [["first", "First appearance"], ["alpha", "A to Z"], ["freq", "Most used first"]]), tog("ci", "Ignore upper and lower case", true), tog("count", "Show how many times each is used"), nm("min", "Shortest word", 1, 1, 30)],
     run: ({ text, o }) => {
@@ -659,7 +660,7 @@ export const TEXT_TOOLS: KitTool[] = [
       const r = [...f];
       if (o.order === "alpha") r.sort((a, b) => a[0].localeCompare(b[0]));
       if (o.order === "freq") r.sort((a, b) => b[1] - a[1]);
-      return o.count ? { table: { head: ["Word", "Times"], rows: r } } : { parts: [{ stats: [["Unique words", fmt(r.length)]] }, { text: r.map(([w]) => w).join("\n"), name: "unique-words.txt" }] };
+      return o.count ? { table: { head: [km("Word"), km("Times")], rows: r } } : { parts: [{ stats: [[km("Unique words"), fmt(r.length)]] }, { text: r.map(([w]) => w).join("\n"), name: "unique-words.txt" }] };
     } }),
   t({ slug: "nato-alphabet", name: "NATO Phonetic Alphabet", desc: "Spell text out as Alfa, Bravo, Charlie, or read a spelled-out message back", sample: "AllKit 42", opts: [sel("dir", "Direction", [["to", "Text → NATO words"], ["from", "NATO words → text"]]), { ...sel("case", "Write the words", [["title", "Alfa Bravo"], ["upper", "ALFA BRAVO"], ["lower", "alfa bravo"]]), when: { key: "dir", is: ["to"] } }, { ...sel("sep", "Between letters", [[" ", "Space"], ["\n", "New line each"], [" - ", "Dash"]]), when: { key: "dir", is: ["to"] } }],
     run: ({ text, o }) => {
@@ -703,10 +704,10 @@ export function diffHtml(a: string, b: string, by: string, o: { ci?: boolean; ws
   const body = o.side
     ? `<div class="side"><div>${parts.map((p) => (p.added ? "" : p.removed ? `<del>${esc(p.value)}</del>` : esc(p.value))).join("")}</div><div>${parts.map((p) => (p.removed ? "" : p.added ? `<ins>${esc(p.value)}</ins>` : esc(p.value))).join("")}</div></div>`
     : parts.map((p) => (p.added ? `<ins>${esc(p.value)}</ins>` : p.removed ? `<del>${esc(p.value)}</del>` : esc(p.value))).join("");
-  const unit = by === "lines" ? "lines" : by === "chars" ? "characters" : "words";
+  const [added, removed] = by === "lines" ? [km("Added lines"), km("Removed lines")] : by === "chars" ? [km("Added characters"), km("Removed characters")] : [km("Added words"), km("Removed words")];
   const same = parts.every((p) => !p.added && !p.removed);
   return { parts: [
-    { stats: [[`Added ${unit}`, add], [`Removed ${unit}`, del], ["Identical", same ? "Yes" : "No"]] },
+    { stats: [[added, add], [removed, del], [km("Identical"), same ? km("Yes") : km("No")]] },
     { html: `<style>body{font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap;padding:12px;margin:0;color:#1d1d1b}.side{display:grid;grid-template-columns:1fr 1fr;gap:16px}.side>div{min-width:0;overflow-wrap:anywhere}.side>div+div{border-left:1px solid #ddd;padding-left:16px}ins{background:#d8f5dc;color:#0d5a1d;text-decoration:none}del{background:#fbdada;color:#8a1616}@media (prefers-color-scheme:dark){body{color:#eee;background:#1b1b1a}ins{background:#1d4a27;color:#bff0c8}del{background:#4f1f1f;color:#ffc9c9}}</style>${body}`, name: "diff.html" },
   ] };
 }

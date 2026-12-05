@@ -21,6 +21,10 @@ const MSG_FOR: Record<string, (t: KitTool) => boolean> = {
   video: (t) => t.family === "media",
   media: (t) => t.family === "media",
   utilities: (t) => t.family === "utilities",
+  // Developer helpers also run the Token Inspector and TOTP codes (security) and Convert Data's YAML, XML and SQL pairs.
+  developer: (t) => t.family === "developer" || t.slug === "jwt-inspect" || t.slug === "totp-generator" || t.slug === "data-converter" || t.under === "data-converter",
+  // The text diff also runs the developer Diff Checker.
+  text: (t) => t.family === "text" || t.slug === "diff-checker",
 };
 
 export function pagePhrases(t: KitTool): string[] {
