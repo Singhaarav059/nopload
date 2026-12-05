@@ -149,7 +149,7 @@ export function LangPicker({
             : t("ocr.ready")}
         </span>
         {kept?.canKeep && left > 0 && keeping === null && (
-          <button type="button" className="font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink" onClick={() => void keep()}>
+          <button type="button" className="font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink [@media(pointer:coarse)]:min-h-11" onClick={() => void keep()}>
             {t("ocr.keep")}
           </button>
         )}

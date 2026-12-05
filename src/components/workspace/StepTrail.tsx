@@ -55,6 +55,8 @@ export function StepTrail({ view, mode, cat, edit = false }: { view: "select" | 
   const current = view === "busy" ? 1 : STEPS.indexOf(view);
   const phone = useSyncExternalStore(subscribeDevice, deviceForm, () => null) === "phone";
   const tip = tipFor(view, mode, edit, phone);
+  // A tip phones never get is hidden by CSS from the first paint, so it doesn't vanish (and pull the page up) once the device is known.
+  const noPhoneTip = tipFor(view, mode, edit, true) === null ? "max-sm:hidden " : "";
   return (
     <div data-cat={cat} className="mx-auto mb-5 flex max-w-[1040px] flex-col items-center gap-x-4 gap-y-2 lg:flex-row lg:justify-center">
       <ol aria-label={t("ws.steps")} className="flex items-center justify-center gap-2 sm:gap-3">
@@ -87,7 +89,7 @@ export function StepTrail({ view, mode, cat, edit = false }: { view: "select" | 
       </ol>
 
       {tip && tips && (
-        <p key={tip} role="note" className="rise flex max-w-full items-center gap-2 rounded-xl bg-surface-2 py-1 pe-1 ps-3 text-start text-[13px] leading-snug text-ink-2 lg:max-w-[460px]">
+        <p key={tip} role="note" className={`${noPhoneTip}rise flex max-w-full items-center gap-2 rounded-xl bg-surface-2 py-1 pe-1 ps-3 text-start text-[13px] leading-snug text-ink-2 lg:min-h-11 lg:max-w-[460px]`}>
           <Lightbulb size={15} aria-hidden className="shrink-0 text-muted" />
           <span className="sr-only">{t("coach.label")}: </span>
           <span className="min-w-0 text-pretty">{t(tip)}</span>
@@ -97,7 +99,7 @@ export function StepTrail({ view, mode, cat, edit = false }: { view: "select" | 
         </p>
       )}
       {tip && !tips && (
-        <button type="button" className="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] text-muted transition-colors hover:bg-surface-2 hover:text-ink" onClick={() => setTips(true)}>
+        <button type="button" className={`${noPhoneTip}inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] text-muted transition-colors hover:bg-surface-2 hover:text-ink`} onClick={() => setTips(true)}>
           <Lightbulb size={13} aria-hidden /> {t("coach.show")}
         </button>
       )}

@@ -160,7 +160,7 @@ export default function CsvStudio() {
                     <input value={h} size={Math.min(24, Math.max(4, h.length + 1))} onChange={(e) => renameCol(c, e.target.value)} onFocus={() => setFocus(c)} aria-label={t("Column {n} name", { n: c + 1 })} className="min-w-[56px] flex-1 bg-transparent font-semibold outline-none pointer-coarse:min-h-11" />
                     <span className="text-[11px] font-normal text-muted">{typeName(types[c])}</span>
                     <button type="button" className="icon-btn h-6 w-6" aria-label={t("Sort by {name}", { name: h })} onClick={() => setSort(sort?.col === c ? (sort.dir === 1 ? { col: c, dir: -1 } : null) : { col: c, dir: 1 })}>{sort?.col === c ? (sort.dir === 1 ? <ArrowUp size={13} /> : <ArrowDown size={13} />) : <ArrowUp size={13} className="opacity-30" />}</button>
-                    <button type="button" className="icon-btn h-6 w-6 opacity-0 group-hover:opacity-100 focus:opacity-100" aria-label={t("Delete column {name}", { name: h })} onClick={() => dropCol(c)}><X size={13} /></button>
+                    <button type="button" className="icon-btn h-6 w-6 opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(pointer:coarse)]:opacity-100" aria-label={t("Delete column {name}", { name: h })} onClick={() => dropCol(c)}><X size={13} /></button>
                   </div>
                 </th>
               ))}
@@ -169,7 +169,7 @@ export default function CsvStudio() {
           <tbody className="tabular">
             {view.slice(0, show).map((r) => (
               <tr key={r} className="group border-b border-line/70 hover:bg-surface-2/60">
-                <td className="p-2 text-center text-[12px] text-muted"><span className="group-hover:hidden group-focus-within:hidden">{r + 1}</span>{/* In the tab order, shown on hover or focus, so keyboard users can delete rows too. */}<button type="button" className="sr-only text-[#b91c1c] group-hover:not-sr-only focus:not-sr-only" aria-label={t("Delete row {n}", { n: r + 1 })} onClick={() => delRow(r)}><Trash2 size={13} /></button></td>
+                <td className="p-2 text-center text-[12px] text-muted"><span className="group-hover:hidden group-focus-within:hidden [@media(pointer:coarse)]:hidden">{r + 1}</span>{/* In the tab order, shown on hover or focus, so keyboard users can delete rows too. */}<button type="button" className="sr-only text-[#b91c1c] group-hover:not-sr-only focus:not-sr-only [@media(pointer:coarse)]:not-sr-only [@media(pointer:coarse)]:inline-grid [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:place-items-center" aria-label={t("Delete row {n}", { n: r + 1 })} onClick={() => delRow(r)}><Trash2 size={13} /></button></td>
                 {data.head.map((_, c) => (
                   <td key={c} tabIndex={0} className={`max-w-[320px] px-2 py-1.5 ${numCol(c) ? "text-right" : ""}`} onDoubleClick={() => setEdit({ r, c })}
                     onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === "F2")) { e.preventDefault(); setEdit({ r, c }); } }}>

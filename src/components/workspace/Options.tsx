@@ -172,16 +172,17 @@ export function Options({
               />
             )}
             {d.type === "color" && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 max-sm:gap-0">
                 {["#1f2937", "#d33f6a", "#2f6fed", "#12a37f", "#e2662b", "#7b4fe0"].map((c) => (
                   <button
                     key={c}
                     aria-label={t(colorKey(c))}
                     aria-pressed={value === c}
                     onClick={() => onChange(d.key, c)}
-                    className="h-8 w-8 rounded-full ring-offset-2 ring-offset-[var(--surface)] aria-pressed:ring-2 aria-pressed:ring-[var(--ink)]"
-                    style={{ background: c }}
-                  />
+                    className="group grid h-8 w-8 place-items-center rounded-full max-sm:h-11 max-sm:w-11"
+                  >
+                    <span className="h-8 w-8 rounded-full ring-offset-2 ring-offset-[var(--surface)] group-aria-pressed:ring-2 group-aria-pressed:ring-[var(--ink)]" style={{ background: c }} />
+                  </button>
                 ))}
                 <input id={id} type="color" value={String(value)} onChange={(e) => onChange(d.key, e.target.value)} className="h-8 w-10 cursor-pointer rounded-md border border-line bg-transparent" />
               </div>
