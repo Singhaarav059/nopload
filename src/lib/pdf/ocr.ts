@@ -7,7 +7,8 @@ import { openForEdit, shownRotation } from "./open";
 import type { PageViewport, PDFDocumentProxy } from "pdfjs-dist";
 import { abortable, baseName, bytesOf, closePdf, fitScale, openPdf, pdfBlob, pdfjs, renderPage, type Output, type Progress, type Skipped } from "./common";
 import { toPdfError } from "./errors";
-import { VENDOR, VENDOR_VERSION } from "../vendor";
+import { VENDOR } from "../vendor";
+import { TESSDATA_CACHE } from "../ocr-packs";
 import { addInvisibleText, type Word } from "./textlayer";
 import { PADDLE_LANGS, paddlePage } from "./paddle";
 import { OCR_LANGS } from "../tools";
@@ -47,8 +48,9 @@ export const engine = {
       corePath: `${vendor}tesseract/`,
       langPath: `${vendor}tessdata`,
       // tesseract.js caches language data in IndexedDB by this path; a new
-      // vendor version mustn't reuse data cached for an old one.
-      cachePath: `tessdata-${VENDOR_VERSION}`,
+      // vendor version mustn't reuse data cached for an old one (ocr-packs.ts
+      // reads and fills the same cache).
+      cachePath: TESSDATA_CACHE,
     }).then((w) => {
       started.push(w);
       if (signal?.aborted) void w.terminate();

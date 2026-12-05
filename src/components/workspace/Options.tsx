@@ -118,7 +118,8 @@ export function Options({
               )
             )}
             {d.type === "multi" && (
-              <LangPicker id={id} choices={d.choices} max={d.max} value={String(value ?? d.default)} fallback={d.default} restore={restore} onChange={(v) => onChange(d.key, v)} />
+              <LangPicker id={id} choices={d.choices} max={d.max} value={String(value ?? d.default)} fallback={d.default} restore={restore} onChange={(v) => onChange(d.key, v)}
+                accurate={visible.some((e) => e.key === "ocrEngine") && values.ocrEngine === "accurate"} />
             )}
             {d.type === "password" && d.strength && (
               <PasswordOption id={id} value={String(value ?? "")} onChange={(v, suggested) => {
