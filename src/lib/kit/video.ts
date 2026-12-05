@@ -6,8 +6,8 @@
 
 import { type KitTool, type Opt, type Out, type OutFile, type Vals, type Failure, why, sel, tog, nm, rg, tx, ta, own, bytes } from "./types";
 import { VIDEO_FORMATS, type VideoFormatId } from "../formats";
-import { bitrateFor, convert, convertToSize, inspect, CODECS_FOR, lib, probeVideo, VCODECS, videoWritable, formatOf, type VCodec, type VOpts, type QualityLevel } from "./lib/vconv";
-import { decodeAudio, fmtTime, parseTime } from "./lib/audio";
+import { bitrateFor, convert, convertToSize, encodableCodec, inspect, CODECS_FOR, lib, probeVideo, VCODECS, videoWritable, formatOf, type VCodec, type VOpts, type QualityLevel } from "./lib/vconv";
+import { decodeAudio, fmtTime, parseTime, recorderMime, reencode } from "./lib/audio";
 
 const VIDEO = "video/*,.mp4,.webm,.mov,.m4v,.mkv";
 const base = (n: string) => n.replace(/\.[^.]+$/, "");
@@ -56,6 +56,36 @@ function engineOpts(o: Vals, durationS: number, fmtKey = "vfmt"): Partial<VOpts>
 }
 const extFor = (f: VideoFormatId) => VIDEO_FORMATS[f].ext;
 const noWebCodecs = () => typeof VideoEncoder === "undefined";
+
+// Without WebCodecs the converter falls back on the browser's recorder (the video played
+// through once, in real time), which writes MP4 or WebM where it can. Only the format
+// picked comes out, never the other one in its place, so a format it can't make is off.
+const RECORD_BPS: Record<string, number> = { "very-high": 8_000_000, high: 5_000_000, medium: 2_500_000, low: 1_200_000, "very-low": 600_000 };
+export function recordable(f: string): true | string {
+  const label = VIDEO_FORMATS[f as VideoFormatId]?.label ?? f.toUpperCase();
+  if (f !== "mp4" && f !== "webm") return `This browser can't encode video (no WebCodecs), so it can only record MP4 or WebM, in real time. Chrome, Edge, Safari 17+ and Firefox 130+ write ${label} too.`;
+  if (recorderMime(f, true)) return true;
+  const other = f === "mp4" ? "webm" : "mp4";
+  return `This browser has no WebCodecs, and its recorder can't make ${label}${recorderMime(other, true) ? `; it can make ${VIDEO_FORMATS[other].label}` : ""}.`;
+}
+// Whether the converter can write `f` here (a video format, GIF or sound only), and if not, why.
+export const convertWritable = async (f: string): Promise<true | string> =>
+  f === "gif" || f === "audio" ? true : f !== "avi" && noWebCodecs() ? recordable(f) : videoWritable(f as VideoFormatId);
+
+// What the converter will make of these settings, in words, before it runs: the format,
+// the codec the picture gets, the size and the sound (or why it can't).
+export async function videoPlan(o: Vals, to: string): Promise<string> {
+  if (to === "gif") return `Comes out as an animated GIF (.gif): ${o.glen} s from ${o.gfrom}, ${o.gw} px wide, ${o.gfps} fps, no sound.`;
+  const ok = await convertWritable(to);
+  if (ok !== true) return ok;
+  const f = to as VideoFormatId, L = VIDEO_FORMATS[f].label, size = +o.vh > 0 ? `${o.vh}p` : "original size", sound = o.vaud === "drop" ? "no sound" : "sound kept (if any)";
+  if (noWebCodecs()) return `Comes out as ${L} (.${extFor(f)}), ${size}, ${sound}, recorded in real time: this browser has no WebCodecs, so it takes as long as the video plays, and the codec, frame rate, sound bitrate and Speed settings don't apply.`;
+  const want = String(o.vcodec ?? "auto") as VCodec | "auto", codec = await encodableCodec(f, want);
+  if (!codec) return String(await videoWritable(f, want));
+  const exact = o.vmode === "exact" || +o.vmb > 0 || +o.vh > 0 || +o.vfps > 0;
+  const video = exact ? `video encoded as ${VCODECS[codec].label}` : `video copied as it is where it already fits ${L}, otherwise encoded as ${VCODECS[codec].label}`;
+  return `Comes out as ${L} (.${extFor(f)}): ${video}, ${size}, ${sound}${+o.vmb > 0 ? `, about ${o.vmb} MB` : ""}.`;
+}
 
 // Per-file batch runner: one bad file doesn't stop the rest; Stop keeps what's done.
 async function batch(files: File[], c: { progress: (p: number) => void; signal?: AbortSignal; onFile?: (f: File, s: { state: "working" } | { state: "done"; outputs: number } | { state: "failed"; error: string }) => void }, one: (f: File, p: (x: number) => void) => Promise<OutFile[]>, zip: string): Promise<Out> {
@@ -498,7 +528,6 @@ export function upgradeVideo(tools: KitTool[]) {
   const find = (s: string) => tools.find((t) => t.slug === s);
   const conv = find("video-converter"), gif = find("video-to-gif"), audio = find("extract-audio-from-video");
   if (conv) {
-    const old = conv.run!;
     conv.desc = "Convert videos to MP4, MOV, MKV, WebM, GIF or sound only, in bulk: codec, quality or target size, resolution, frame rate, sound";
     conv.input = "files"; conv.perFile = true;
     conv.opts = [vfmt("fmt", "mp4", [["gif", "GIF (animation)"], ["audio", "Sound only"]], "Convert to"), vcodec("fmt"), vquality("fmt"), vtarget("fmt"), vres("fmt"), vfps("fmt"), ...vaudio("fmt"), { ...vmode, when: { key: "fmt", is: ["mp4", "mov", "mkv", "webm"] } } as Opt,
@@ -507,7 +536,16 @@ export function upgradeVideo(tools: KitTool[]) {
     conv.run = async (c) => {
       const f0 = String(c.o.fmt);
       if (f0 === "avi") return { error: String(await videoWritable("avi")) };
-      if (noWebCodecs() && ["mp4", "webm"].includes(f0)) return old({ ...c, o: { ...c.o, w: "0", q: "4000000" } });
+      if (noWebCodecs() && f0 !== "gif" && f0 !== "audio") {
+        const ok = recordable(f0);
+        if (ok !== true) return { error: ok };
+        return batch(c.files, c, async (f, p) => {
+          let bitrate = RECORD_BPS[String(c.o.vq)] ?? 4_000_000;
+          if (+c.o.vmb > 0) { try { bitrate = bitrateFor(+c.o.vmb * 1e6, (await probeVideo(f)).duration, c.o.vaud === "drop" ? 0 : 128_000); } catch { /* the quality's bitrate */ } }
+          const b = await reencode(f, { height: +c.o.vh || undefined, bitrate, mute: c.o.vaud === "drop", format: f0 as "mp4", strict: true }, p);
+          return [{ name: `${base(f.name)}.${f0}`, blob: b, original: f, detail: "recorded in real time (no WebCodecs here)" }];
+        }, "converted-videos.zip");
+      }
       return batch(c.files, c, async (f, p) => {
         if (f0 === "gif" && gif?.run) {
           const r = await gif.run({ ...c, files: [f], progress: p, o: { from: c.o.gfrom, len: c.o.glen, w: c.o.gw, fps: String(c.o.gfps), dither: true, speed: 1 } });

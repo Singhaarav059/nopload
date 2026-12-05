@@ -13,8 +13,13 @@ export const FAMILY_TINT: Record<FamilyId, string> = {
   files: "optimize", utilities: "organize", business: "optimize", social: "security", security: "security", media: "convertFrom",
 };
 
-// `help`: one line under the control; `group`: a heading over the options that share it.
-export type Opt = OptBase & ({ help?: string; group?: string });
+// `help`: one line under the control; `group`: a heading over the options that share it;
+// `note`: a line worked out from the current settings and the files in hand (what the
+// choice will make, how long it will take), shown under the control before the run.
+export type Opt = OptBase & ({ help?: string; group?: string; note?: OptNote });
+// What a note knows of the input: how many files, and their pixels in all (0 when unknown or not pictures).
+export type OptInfo = { files: number; pixels: number };
+export type OptNote = (o: Vals, info: OptInfo) => string | null | Promise<string | null>;
 type OptBase =
   // `secret`: typed like a password (hidden, with a Show button, never autofilled).
   | { key: string; label: string; type: "text"; default: string; placeholder?: string; secret?: boolean; when?: When }

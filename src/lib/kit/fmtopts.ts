@@ -1,6 +1,7 @@
 // The image format picker every image tool shares, built from the format
 // table (src/lib/formats.ts), with each format's own controls beside it.
-import { type Opt, type Vals, sel, tog, nm, rg, own } from "./types";
+import { type Opt, type OptNote, type Vals, sel, tog, nm, rg, own } from "./types";
+import { SQUEEZE_LEVELS, roughTime, squeezeSeconds } from "./lib/squeeze-time";
 import { IMAGE_FORMATS, IMAGE_FORMAT_IDS, imageWritable, type ImageControl, type ImageFormatId } from "../formats";
 import type { EncOpts } from "./lib/encoders";
 import type { Fmt } from "./lib/img";
@@ -14,6 +15,17 @@ const takes = (c: ImageControl) => IMAGE_FORMAT_IDS.filter((f) => IMAGE_FORMATS[
 // that takes it; with `fixed`, just that format's. Quality and EXIF also apply to "Same as original".
 export const fmtCheck = check;
 
+// The squeeze level in words, and how long it will take on the pictures in hand
+// (or on a 1080p one before any is added), before the run.
+const levelNote: OptNote = (o, { files, pixels }) => {
+  const lv = Math.max(0, Math.min(6, Math.round(+o.e_level || 0)));
+  if (!lv) return `Level ${SQUEEZE_LEVELS[0]}`;
+  const palette = +String(o.e_colors ?? 0) > 0, px = pixels || 1920 * 1080;
+  const what = pixels ? (files > 1 ? `for these ${files} pictures` : "for this picture") : "for a 1080p picture";
+  const slow = lv >= 4 ? `; level 2 takes ${roughTime(squeezeSeconds(px, 2, palette))} and saves nearly as much` : "";
+  return `Level ${SQUEEZE_LEVELS[lv]} · ${roughTime(squeezeSeconds(px, lv, palette))} ${what}${slow}.`;
+};
+
 export function encControls(key = "fmt", fixed?: Fmt): Opt[] {
   const on = (c: ImageControl, same = false) => (fixed ? (fixed !== "same" && IMAGE_FORMATS[fixed]?.controls.includes(c) ? {} : null) : { when: { key, is: [...takes(c), ...(same ? ["same"] : [])] } });
   const g = { group: "Format" };
@@ -26,7 +38,7 @@ export function encControls(key = "fmt", fixed?: Fmt): Opt[] {
     ["effort", { ...rg("e_effort", "Effort", 7, 1, 9, 1), help: "Higher is smaller and slower." }],
     ["colors", { ...own(sel("e_colors", "Colours", [["0", "All (true colour)"], ["256", "256"], ["128", "128"], ["64", "64"], ["32", "32"], ["16", "16"], ["8", "8"], ["2", "2"]], "0"), { kind: "number", min: 2, max: 256, default: "48" }), help: "Fewer colours make a much smaller file (a palette PNG). GIF always has 256 at most." }],
     ["dither", { ...tog("e_dither", "Dither (smooth gradients with fewer colours)", true) }],
-    ["level", { ...rg("e_level", "Squeeze (oxipng)", 2, 0, 6, 1), help: "Makes the PNG smaller without changing a pixel. 0 is off (fastest), 6 the smallest and slowest." }],
+    ["level", { ...rg("e_level", "Squeeze (oxipng)", 2, 0, 6, 1), help: "Makes the PNG smaller without changing a pixel. Level 2 gets nearly all of the saving; 5 and 6 take several times longer for under 1% more.", note: levelNote }],
     ["tiffZip", { ...tog("e_tiffz", "Compress (Deflate, lossless)", true) }],
     ["target", { ...nm("e_kb", "Target size (0 = off)", 0, 0, 1000000, 1, "KB"), help: "Lowers the quality, then the size, until each file fits." }],
     ["meta", { ...sel("e_meta", "Photo details (EXIF)", [["strip", "Remove (camera, date, location)"], ["keep", "Keep"]]), help: "Keeping them keeps the GPS location too, if the photo has one. The picture is always saved upright." }, true],

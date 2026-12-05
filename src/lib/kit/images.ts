@@ -41,9 +41,12 @@ async function each(files: File[], o: Vals, fn: Fn, progress: (p: number) => voi
     try {
       const img = await decode(f);
       opened = true;
-      const cv = await fn(img, o, f, i, { progress: (p) => progress((i + Math.min(1, Math.max(0, p))) / files.length), signal: c.signal });
+      // This file's share of the bar: the tool's own work, then the saving (a long PNG squeeze reports as it goes).
+      let mine = 0;
+      const step = (p: number) => { mine = Math.max(mine, Math.min(1, Math.max(0, p))); progress((i + mine) / files.length); };
+      const cv = await fn(img, o, f, i, { progress: step, signal: c.signal });
       const ff = outFmt(o, f, fixed);
-      const x = encFrom(o, f), kb = num(o.e_kb, 0);
+      const from = mine, x = { ...encFrom(o, f), onProgress: (p: number) => step(from + (0.98 - from) * p) }, kb = num(o.e_kb, 0);
       let blob = kb > 0 && IMAGE_FORMATS[ff as ImageFormatId]?.controls.includes("target") ? (await encodeUnder(cv, ff, kb * 1024, x)).blob : await encode(cv, ff, num(o.q, 0.9), true, x);
       // The photo's details (camera, date, place) carried over when asked; JPEG, PNG and WebP hold them.
       if (o.keepExif && (ff === "jpeg" || ff === "png" || ff === "webp")) blob = new Blob([carryExif(new Uint8Array(await f.arrayBuffer()), new Uint8Array(await blob.arrayBuffer())) as BlobPart], { type: blob.type });

@@ -9,6 +9,7 @@
 
 import { VENDOR } from "../../vendor";
 import { ctx, type Cv } from "./img";
+import { learnSqueeze, squeezeProgress, squeezeSeconds } from "./squeeze-time";
 
 // The extra choices a format can take. Anything left out uses the format's default.
 export type EncOpts = {
@@ -23,6 +24,7 @@ export type EncOpts = {
   tiffZip?: boolean; // TIFF: Deflate-compressed strips
   keepMeta?: boolean; // copy EXIF (camera, date, place) from `source`
   source?: Blob;
+  onProgress?: (p: number) => void; // PNG: how far the squeeze has got (an estimate; oxipng says nothing while it works)
 };
 
 const SIMD = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
@@ -82,7 +84,18 @@ export async function prepareEncoders() {
 type OxiJob = { res: (b: Uint8Array) => void; rej: (e: Error) => void };
 type OxiWorker = { w: Worker; jobs: Map<number, OxiJob>; next: number; idle?: ReturnType<typeof setTimeout> };
 let oxiWorker: OxiWorker | null = null;
-async function squeeze(bytes: Uint8Array, level: number): Promise<Uint8Array> {
+// `est`: the pixels and palette, to estimate the time it takes and draw progress against it.
+async function squeeze(bytes: Uint8Array, level: number, est?: { pixels: number; palette: boolean; onProgress?: (p: number) => void }): Promise<Uint8Array> {
+  if (!est) return squeezeRun(bytes, level);
+  const expected = squeezeSeconds(est.pixels, level, est.palette), t0 = performance.now();
+  const tick = est.onProgress && expected > 0.5 ? setInterval(() => est.onProgress!(squeezeProgress((performance.now() - t0) / 1000, expected)), 250) : undefined;
+  try {
+    const out = await squeezeRun(bytes, level);
+    learnSqueeze(est.pixels, level, est.palette, (performance.now() - t0) / 1000);
+    return out;
+  } finally { clearInterval(tick); }
+}
+async function squeezeRun(bytes: Uint8Array, level: number): Promise<Uint8Array> {
   if (typeof Worker === "undefined") return (await oxi())(bytes, level, false, true);
   if (!oxiWorker) {
     let w: Worker;
@@ -157,7 +170,7 @@ export async function encodePng(c: Cv, o: EncOpts = {}): Promise<Blob> {
   }
   const bytes = await (await png())(new Uint8Array(d.data.buffer), d.width, d.height, 8);
   const level = o.level ?? 2;
-  const out = level > 0 ? await squeeze(bytes, Math.min(6, level)) : bytes;
+  const out = level > 0 ? await squeeze(bytes, Math.min(6, level), { pixels: d.width * d.height, palette: !!o.colors && o.colors < 256 * 256, onProgress: o.onProgress }) : bytes;
   return blob(out, "image/png");
 }
 

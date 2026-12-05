@@ -1,6 +1,6 @@
 import { type KitTool, type Opt, type Out, type Vals, type Failure, batchify, pairOf, why, fmt, sel, tog, nm, rg, wide, tx, ta, bytes, own, ratioOf } from "./types";
 import { AUDIO_FORMATS, type AudioFormatId } from "../formats";
-import { VIDEO_TOOLS, upgradeVideo } from "./video";
+import { VIDEO_TOOLS, upgradeVideo, convertWritable, videoPlan } from "./video";
 import { LOUDNESS_PRESETS } from "./lib/loudness";
 import { keptParts, joinParts } from "./lib/pauses";
 import { decodeAudio, makeBuffer, wav, render, slice, peak, rms, db, gain, waveformSvg, fmtTime, parseTime, videoEl, seek, reencode, recorderMime } from "./lib/audio";
@@ -485,6 +485,19 @@ const MFROM: [string, string, string][] = [
 // A setting tied to the video format, or to the sound format, now follows "Convert to".
 const follow = (x: Opt, mine: string[], key: string, map = (v: string) => v): Opt =>
   !x.when ? ({ ...x, when: { key: "to", is: mine } } as Opt) : x.when.key === key ? ({ ...x, when: { key: "to", is: x.when.is.map((v) => map(String(v))) } } as Opt) : x;
+// What "Convert to" will make, in words, under the bar before the run: the format and its
+// settings as they stand (or why this browser can't write it).
+const toCheck = async (v: string) => (A_TO.includes(v) ? (aTo.check ? aTo.check(aId(v)) : true) : convertWritable(v));
+const toNote = async (o: Vals): Promise<string> => {
+  const to = String(o.to);
+  if (!A_TO.includes(to)) return videoPlan(o, to);
+  const f = aId(to) as AudioFormatId, ok = await toCheck(to);
+  if (ok !== true) return ok;
+  const bits = (v: unknown) => (String(v) === "32" ? "32-bit float" : `${String(v ?? 16)}-bit`);
+  const detail = AUDIO_FORMATS[f].lossy ? `${String(o.kbps ?? 192)} kbps` : bits(f === "wav" ? o.bits : o.bits2);
+  const rate = o.rate && o.rate !== "keep" ? `, ${+String(o.rate) / 1000} kHz` : "", ch = o.ch === "1" ? ", mono" : o.ch === "2" ? ", stereo" : "";
+  return `Comes out as ${AUDIO_FORMATS[f].label} (.${AUDIO_FORMATS[f].ext}), ${detail}${rate}${ch}: the sound only.`;
+};
 const mediaConv: KitTool = {
   slug: "media-converter", family: "media", name: "Convert Audio & Video", featured: true, input: "files", perFile: true, live: false, accept: `${VIDEO},${AUDIO}`,
   desc: "Any video or sound file to MP4, MOV, MKV, WebM, GIF, MP3, WAV, M4A, OGG, Opus, FLAC or AIFF, in bulk, with every setting for the format you pick",
@@ -492,7 +505,7 @@ const mediaConv: KitTool = {
   opts: [
     sel("from", "From", MFROM.map(([k, l]) => [k, l] as [string, string]), "any"),
     { ...sel("to", "Convert to", [...vTo.choices.filter((c) => (Array.isArray(c) ? c[0] : c) !== "audio"), ...AUDIO_IDS.map((f) => [f === "webm" ? "awebm" : f, AUDIO_FORMATS[f].label] as [string, string])], "mp4"),
-      check: async (v: string) => (A_TO.includes(v) ? (aTo.check ? aTo.check(aId(v)) : true) : vTo.check ? vTo.check(v) : true) } as Opt,
+      check: toCheck, note: toNote } as Opt,
     ...(vconv.opts ?? []).filter((x) => x.key !== "fmt" && x.when?.key !== "afmt" && !(aconv.opts ?? []).some((a) => a.key === x.key) && !(x.when?.key === "fmt" && x.when.is.length === 1 && x.when.is[0] === "audio")).map((x) => follow(x, [...V_TO, "gif"], "fmt")),
     ...(aconv.opts ?? []).filter((x) => x.key !== "afmt").map((x) => follow(x, A_TO, "afmt", (v) => (v === "webm" ? "awebm" : v))),
   ],
