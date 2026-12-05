@@ -294,7 +294,7 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
         </p>
       )}
 
-      <div className="grid gap-2 rounded-xl border border-line p-3">
+      <div data-gallery-bar className="sticky bottom-2 z-10 grid gap-2 rounded-xl border border-line bg-surface p-3 shadow-[0_-6px_16px_rgb(0_0_0/0.12)] [:root[data-tabs]_&]:bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+8px)]">
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="btn btn-primary btn-sm" data-gallery-zip onClick={zip} disabled={!chosen.length || tooBig || zipping !== null}>
             <FileArchive size={14} /> {zipping !== null ? t("gal.zipping", { pct: Math.round(zipping * 100) }) : t("gal.zipSelected", { n: chosen.length })}
