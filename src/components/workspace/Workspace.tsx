@@ -752,7 +752,9 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-[15px] font-semibold [&::-webkit-details-marker]:hidden">
               {t("ws.options")} <ChevronDown size={18} aria-hidden className="text-muted transition-transform group-open:rotate-180" />
             </summary>
-            <div className="mt-3">{savedLine}<Options restore defs={tool.options} values={options} onChange={setOpt} /></div>
+            {/* Not displayed while folded: a closed <details> still lays its content out at no
+                height, under the file list and the page that follow (phones: controls "covered"). */}
+            <div className="mt-3 hidden group-open:block">{savedLine}<Options restore defs={tool.options} values={options} onChange={setOpt} /></div>
           </details>
         )}
         {/* Crop and redact take a batch: the first file is on the canvas, the rest get the same box or searches. */}

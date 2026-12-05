@@ -53,8 +53,9 @@ const STAMPS = [["approved", "#12a37f"], ["paid", "#12a37f"], ["received", "#2f6
 type Size = { w: number; h: number };
 // Marks from a search keep the text matched, the search they came from (and
 // its pattern, to run it again on the result) and how many boxes that text
-// got in it, so the run can tell which texts are fully marked.
-type Mark = { id: string; page: number; rect: FracRect; term?: string; search?: string; pattern?: RegExp; preset?: PresetName; of?: number };
+// got in it, so the run can tell which texts are fully marked. `quad` turns
+// the box with slanted text: its corners in fractions of `rect` (security.ts).
+type Mark = { id: string; page: number; rect: FracRect; quad?: [number, number][]; term?: string; search?: string; pattern?: RegExp; preset?: PresetName; of?: number };
 
 const COLORS = ["#111827", "#d33f6a", "#2f6fed", "#12a37f", "#e2662b", "#7b4fe0", "#ffffff"];
 const uid = () => crypto.randomUUID();
@@ -1056,7 +1057,7 @@ export function Editor({
       const search = uid();
       const of = new Map<string, number>();
       for (const h of hits) of.set(h.text, (of.get(h.text) ?? 0) + 1);
-      added.push(...hits.map((h) => ({ id: uid(), page: h.page, rect: h.rect, term: h.text, search, pattern, preset, of: of.get(h.text) })));
+      added.push(...hits.map((h) => ({ id: uid(), page: h.page, rect: h.rect, quad: h.quad, term: h.text, search, pattern, preset, of: of.get(h.text) })));
       // A match that wraps to the next line has a box on each line but counts once.
       n += new Set(hits.map((h) => h.hit)).size;
     }
@@ -1204,7 +1205,7 @@ export function Editor({
         const total = 1 + others.length;
         // Searched scans are redacted from their OCR'd copy, as images, and read again.
         const text = readable && readable !== "busy" && readable.lang === ocrLang ? readable : null;
-        const out = await redact(text?.file ?? file, marks.value.map((m) => ({ page: m.page, rect: m.rect })), { redactDpi, ...look, terms, scanned: text?.scanned, ocrLang },
+        const out = await redact(text?.file ?? file, marks.value.map((m) => ({ page: m.page, rect: m.rect, quad: m.quad })), { redactDpi, ...look, terms, scanned: text?.scanned, ocrLang },
           (d, n) => progress(d / Math.max(1, n), total));
         // The other files get the searches only: boxes drawn by hand fit this file's pages.
         const searches = [...new Map(marks.value.filter((m) => m.pattern && m.search).map((m) => [m.search, { pattern: m.pattern!, preset: m.preset }])).values()];
@@ -1418,16 +1419,27 @@ export function Editor({
             )}
 
             {/* Redaction marks */}
-            {pageMarks.map((m) => (
-              <div key={m.id} className="group absolute grid place-items-center overflow-hidden bg-black/80 text-[10px] font-bold leading-none outline outline-2 outline-[var(--danger)]"
-                style={{ left: `${m.rect.x * 100}%`, top: `${m.rect.y * 100}%`, width: `${m.rect.w * 100}%`, height: `${m.rect.h * 100}%`, ...boxLook }}>
-                {String(options.redactLabel ?? "").trim() && <span aria-hidden className="truncate px-0.5">{String(options.redactLabel).trim()}</span>}
+            {pageMarks.map((m) => {
+              const place = { left: `${m.rect.x * 100}%`, top: `${m.rect.y * 100}%`, width: `${m.rect.w * 100}%`, height: `${m.rect.h * 100}%` };
+              // A box turned with slanted text: drawn along its corners, its label along the text.
+              const q = m.quad;
+              const turn = q && size ? Math.atan2((q[1][1] - q[0][1]) * m.rect.h * size.h, (q[1][0] - q[0][0]) * m.rect.w * size.w) : 0;
+              return (
+              <div key={m.id} className={`group absolute grid place-items-center text-[10px] font-bold leading-none ${q ? "" : "overflow-hidden bg-black/80 outline outline-2 outline-[var(--danger)]"}`}
+                style={q ? { ...place, color: boxLook.color } : { ...place, ...boxLook }}>
+                {q && (
+                  <svg aria-hidden className="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 1 1" preserveAspectRatio="none">
+                    <polygon points={q.map((p) => p.join(",")).join(" ")} fill={boxLook.backgroundColor} stroke="var(--danger)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                  </svg>
+                )}
+                {String(options.redactLabel ?? "").trim() && <span aria-hidden className="relative truncate px-0.5" style={turn ? { transform: `rotate(${turn}rad)` } : undefined}>{String(options.redactLabel).trim()}</span>}
                 <button className="absolute -right-2.5 -top-2.5 hidden h-5 w-5 place-items-center rounded-full bg-danger text-white group-hover:grid"
                   aria-label={t("ws.remove")} onPointerDown={(e) => e.stopPropagation()} onClick={() => marks.set((l) => l.filter((x) => x.id !== m.id))}>
                   <Trash2 size={11} />
                 </button>
               </div>
-            ))}
+              );
+            })}
 
             {/* Crop */}
             {toolId === "crop" && cropRect && cropRect.w > 0 && (

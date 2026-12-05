@@ -4,7 +4,7 @@ import {
 } from "pdf-lib";
 import { baseName, bytesOf, canvasToBlob, closePdf, hexToRgb, openPdf, pdfBlob, pdfjs, renderPage, type Output, type Progress, type RedactReport } from "./common";
 import { prepareQpdf, runQpdf, QpdfError } from "./qpdf";
-import { charBox, documentText, lineChars, pageText, type PageText } from "./text";
+import { charBox, documentText, lineChars, pageText, type PageText, type Run } from "./text";
 import { addInvisibleText } from "./textlayer";
 import { runsToWords } from "./convert";
 import { drawLabel, isolate, visualFrame, type FracRect } from "./edit";
@@ -371,8 +371,13 @@ const globally = (re: RegExp) => new RegExp(re.source, re.flags.includes("g") ? 
 // is found in the page's text, so it may span runs (a bold surname, a phrase
 // split across text objects) and lines; it gets one box per line it covers.
 // `hit` numbers the matches, `text` is what matched with whitespace as single spaces.
-export function findMatches(pages: PageText[], pattern: RegExp): { page: number; rect: FracRect; text: string; hit: number }[] {
-  const out: { page: number; rect: FracRect; text: string; hit: number }[] = [];
+// The box follows the text's own direction (its text matrix and the page's
+// /Rotate, as text.ts reads them). Text at a slant (a stamp at 30°, a line
+// drawn at 5°) gets `quad`: the box turned with it, as corners in fractions of
+// `rect`, which then surrounds it; a level box would cover the letters beside it.
+export type Hit = { page: number; rect: FracRect; text: string; hit: number; quad?: Quad };
+export function findMatches(pages: PageText[], pattern: RegExp): Hit[] {
+  const out: Hit[] = [];
   const re = globally(pattern);
   let hit = 0;
   pages.forEach((p, pi) => {
@@ -401,6 +406,12 @@ export function findMatches(pages: PageText[], pattern: RegExp): { page: number;
       }
       for (const [li, runs] of covered) {
         const line = p.lines[li];
+        const turned = slanted(line);
+        if (turned) {
+          const [lo, hi] = runs.get(0)!;
+          out.push({ page: pi, hit, text: matched.replace(/\s+/g, " "), ...turnedBox(turned, lo, hi + 1, p.width, p.height) });
+          continue;
+        }
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, size = 0;
         for (const [ri, [lo, hi]] of runs) {
           const run = line.runs[ri];
@@ -423,6 +434,39 @@ export function findMatches(pages: PageText[], pattern: RegExp): { page: number;
     }
   });
   return out;
+}
+
+// Corners of a turned box: top-left, top-right, bottom-right and bottom-left
+// as its text reads, as [x, y] fractions (of a rect, or of the page as seen).
+export type Quad = [number, number][];
+// A box for text that runs this many degrees or more off level or upright is
+// turned with it. Below that a level box hugs the letters as closely.
+const SLANT = 3;
+const offAxis = (angle: number) => Math.abs(angle - Math.round(angle / 90) * 90);
+// The one run of a line of text at a slant (text.ts turns each such line into one run).
+function slanted(line: PageText["lines"][number]) {
+  const run = line.runs.length === 1 ? line.runs[0] : null;
+  return run?.turn && offAxis(run.turn.angle) >= SLANT ? run : null;
+}
+// Characters [start, end) of a slanted run: the box turned with them, from
+// the top of the em to below the descenders, padded like a level box, and
+// the level rect around it, in fractions of the page.
+function turnedBox(run: PageText["items"][number], start: number, end: number, width: number, height: number): { rect: FracRect; quad: Quad } {
+  const { angle, x, y, at } = run.turn!;
+  const r = (angle * Math.PI) / 180;
+  const [c, s] = [Math.cos(r), Math.sin(r)];
+  const pad = run.size * 0.12;
+  const a = at[Math.min(start, at.length - 1)] - pad;
+  const b = at[Math.min(end, at.length - 1)] + pad;
+  const top = -run.size - pad, below = run.size * 0.2 + pad;
+  // u along the baseline, v across it (down), as text.ts measures turned runs.
+  const pts = [[a, top], [b, top], [b, below], [a, below]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]);
+  const x0 = Math.min(...pts.map((q) => q[0])), x1 = Math.max(...pts.map((q) => q[0]));
+  const y0 = Math.min(...pts.map((q) => q[1])), y1 = Math.max(...pts.map((q) => q[1]));
+  return {
+    rect: { x: x0 / width, y: y0 / height, w: (x1 - x0) / width, h: (y1 - y0) / height },
+    quad: pts.map(([px, py]) => [(px - x0) / Math.max(1e-9, x1 - x0), (py - y0) / Math.max(1e-9, y1 - y0)]),
+  };
 }
 
 const overlaps = (a: FracRect, b: FracRect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -450,19 +494,36 @@ const name = (s: string) => PDFName.of(s);
 
 // Boxes in another colour, and the label centred in each. PDFium has already
 // blacked them out and removed what was under them; this only paints over.
-async function decorate(out: PDFDocument, byPage: Map<number, FracRect[]>, look: { fill: string; label: string }) {
+// A turned box is painted along its corners, its label along the text.
+async function decorate(out: PDFDocument, byPage: Map<number, Area[]>, look: { fill: string; label: string }) {
   const c = hexToRgb(look.fill);
   // Light boxes get dark text, dark boxes light text.
   const ink = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.5 ? "#000000" : "#ffffff";
   for (const [i, rects] of byPage) {
     const page = out.getPage(i);
     isolate(page);
-    for (const b of userBoxes(page, rects)) {
-      page.drawRectangle({ x: b.x0, y: b.y0, width: b.x1 - b.x0, height: b.y1 - b.y0, color: rgb(c.r, c.g, c.b) });
-    }
+    const { vw, vh, map } = visualFrame(page);
+    userBoxes(page, rects).forEach((b, k) => {
+      const poly = rects[k].poly;
+      // drawSvgPath flips y: the corners go in as (x, -y) in user space.
+      if (poly) page.drawSvgPath(`M ${poly.map(([fx, fy]) => map(fx * vw, (1 - fy) * vh)).map(([x, y]) => `${x} ${-y}`).join(" L ")} Z`, { x: 0, y: 0, color: rgb(c.r, c.g, c.b) });
+      else page.drawRectangle({ x: b.x0, y: b.y0, width: b.x1 - b.x0, height: b.y1 - b.y0, color: rgb(c.r, c.g, c.b) });
+    });
     if (!look.label) continue;
-    const { vw, vh } = visualFrame(page);
     for (const r of rects) {
+      if (r.poly) {
+        // Visual points, y up: along the top edge is the way the text reads.
+        const [tl, tr, , bl] = r.poly.map(([fx, fy]) => [fx * vw, (1 - fy) * vh]);
+        const w = Math.hypot(tr[0] - tl[0], tr[1] - tl[1]), h = Math.hypot(bl[0] - tl[0], bl[1] - tl[1]);
+        const size = Math.min(14, h * 0.7);
+        if (size < 3 || w < 6) continue;
+        const a = Math.atan2(tr[1] - tl[1], tr[0] - tl[0]);
+        const [cx, cy] = [(tr[0] + bl[0]) / 2, (tr[1] + bl[1]) / 2];
+        await drawLabel(out, page, "helvetica", look.label, {
+          vx: cx + size * 0.35 * Math.sin(a), vy: cy - size * 0.35 * Math.cos(a), size, color: ink, anchor: "center", bold: true, maxWidth: w * 0.92, angle: (a * 180) / Math.PI,
+        });
+        continue;
+      }
       const w = r.w * vw, h = r.h * vh;
       const size = Math.min(14, h * 0.7);
       if (size < 3 || w < 6) continue;
@@ -576,19 +637,27 @@ export class RedactionLeakError extends Error {
 // `fill` and `label` only change how the boxes look (a colour, and text such
 // as "REDACTED" or an exemption code centred in each); what was under them is
 // removed the same way.
+// A box turned with slanted text (`quad`, from findMatches) can't be cleared
+// by PDFium, which takes everything under the level box around it, letters
+// beside the match included: its page is drawn as an image, with the turned
+// box filled exactly and the rest of the text kept as an invisible layer.
+// The result's note names the pages drawn as images ("redactRaster:<pages
+// left with little or no text>:<pages whose text stays>", counted from 1),
+// leaving out scans (pictures already) and pages blacked out whole.
 export type RedactLook = { redactFill?: string; redactLabel?: string };
 export async function redact(
-  file: File, marks: { page: number; rect: FracRect }[], o: { redactDpi: string; terms?: Term[]; scanned?: number[]; ocrLang?: string } & RedactLook, progress?: Progress,
+  file: File, marks: Mark[], o: { redactDpi: string; terms?: Term[]; scanned?: number[]; ocrLang?: string } & RedactLook, progress?: Progress,
 ): Promise<Output[]> {
   // The file as readers see it (what the editor showed), decrypted when it has only an owner password.
   const { bytes, doc: original } = await openForEdit(await bytesOf(file), file.name);
-  const byPage = new Map<number, FracRect[]>();
-  for (const m of marks) byPage.set(m.page, [...(byPage.get(m.page) ?? []), m.rect]);
+  const byPage = new Map<number, Area[]>();
+  for (const m of marks) byPage.set(m.page, [...(byPage.get(m.page) ?? []), areaOf(m)]);
   const boxes = new Map([...byPage].map(([i, rects]) => [i, userBoxes(original.getPage(i), rects)] as const));
+  const turned = [...byPage].filter(([, rects]) => rects.some((r) => r.poly)).map(([i]) => i);
 
   let pdfium: { bytes: Uint8Array; failed: number[] } | null = null;
   try {
-    pdfium = await redactInPlace(bytes, boxes);
+    pdfium = await redactInPlace(bytes, new Map([...boxes].filter(([i]) => !turned.includes(i))));
   } catch {
     // PDFium couldn't open or save the file: every marked page is rendered instead.
   }
@@ -602,9 +671,11 @@ export async function redact(
   // What there is to remove: the characters under the boxes, counted before, and counted again in the result.
   const before = await textUnder(bytes, byPage);
   const leaks = async (pdf: Uint8Array) => [...(await textUnder(pdf, byPage, look.label)).values()].some((n) => n > 0) || (terms.length > 0 && (await leftovers(pdf, terms)).length > 0);
-  let out = await build(new Set([...(pdfium ? pdfium.failed : byPage.keys()), ...scanned]));
+  let raster = new Set([...(pdfium ? pdfium.failed : byPage.keys()), ...scanned, ...turned]);
+  let { bytes: out, kept } = await build(raster);
   if (await leaks(out)) {
-    out = await build(new Set([...byPage.keys(), ...scanned]));
+    raster = new Set([...byPage.keys(), ...scanned]);
+    ({ bytes: out, kept } = await build(raster));
     if (await leaks(out)) throw new RedactionLeakError();
   }
   // Pictures of text are read again: OCR must not find a searched text either.
@@ -624,33 +695,96 @@ export async function redact(
     underBoxes: [...before.values()].reduce((a, b) => a + b, 0),
     ocrPages: scanned.length, ocrLeft, ...(await removedParts(bytes, out)),
   };
-  return [{ name: `${baseName(file.name)}-redacted.pdf`, blob: pdfBlob(out), report }];
+  const whole = (i: number) => (byPage.get(i) ?? []).some((r) => r.x <= 0 && r.y <= 0 && r.x + r.w >= 1 && r.y + r.h >= 1);
+  const drawn = [...raster].filter((i) => !scanned.includes(i) && !whole(i)).sort((a, b) => a - b);
+  // A page left with no text to select (none could be read, or all of it was
+  // under the boxes) needs OCR PDF to be searchable again.
+  const bare = drawn.filter((i) => !kept.get(i));
+  const note = drawn.length ? `redactRaster:${bare.map((i) => i + 1).join(",")}:${drawn.filter((i) => !bare.includes(i)).map((i) => i + 1).join(",")}` : undefined;
+  return [{ name: `${baseName(file.name)}-redacted.pdf`, blob: pdfBlob(out), report, ...(note ? { note } : {}) }];
+}
+
+// A box to black out, in fractions of the page as seen (top-left origin);
+// `quad` turns it with slanted text, as corners in fractions of `rect`.
+export type Mark = { page: number; rect: FracRect; quad?: Quad };
+// A box on its page, a turned one with its corners in fractions of the page.
+type Area = FracRect & { poly?: Quad };
+const areaOf = (m: Mark): Area =>
+  m.quad?.length === 4 ? { ...m.rect, poly: m.quad.map(([qx, qy]) => [m.rect.x + qx * m.rect.w, m.rect.y + qy * m.rect.h]) } : m.rect;
+// Whether a point, in fractions of the page, is in a box (inside the corners of a turned one).
+function within(a: Area, fx: number, fy: number) {
+  if (fx < a.x || fx > a.x + a.w || fy < a.y || fy > a.y + a.h) return false;
+  if (!a.poly) return true;
+  let inside = false;
+  for (let i = 0, j = a.poly.length - 1; i < a.poly.length; j = i++) {
+    const [xi, yi] = a.poly[i], [xj, yj] = a.poly[j];
+    if (yi > fy !== yj > fy && fx < ((xj - xi) * (fy - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+// The middle of each character of a run, in points on the page as seen. A
+// turned run's characters sit along its baseline, at its own angle.
+function charMiddles(r: Run): [number, number][] {
+  if (r.turn && r.turn.at.length === r.text.length + 1) {
+    const { angle, x, y, at } = r.turn;
+    const [c, s] = [Math.cos((angle * Math.PI) / 180), Math.sin((angle * Math.PI) / 180)];
+    const v = -r.size * 0.35;
+    const out: [number, number][] = [];
+    for (let k = 0; k < r.text.length; k++) {
+      const u = (at[k] + at[k + 1]) / 2;
+      out.push([x + u * c - v * s, y + u * s + v * c]);
+    }
+    return out;
+  }
+  const exact = r.xs && r.xs.length === r.text.length + 1;
+  const out: [number, number][] = [];
+  for (let k = 0; k < r.text.length; k++) {
+    const x0 = exact ? r.xs![k] : r.x + (r.w * k) / r.text.length;
+    const x1 = exact ? r.xs![k + 1] : r.x + (r.w * (k + 1)) / r.text.length;
+    out.push([(x0 + x1) / 2, r.y + r.h / 2]);
+  }
+  return out;
+}
+
+// A run as its words, so text beside a box stays searchable when its page is
+// drawn as an image. A turned run's words keep its direction.
+function wordsOf(r: Run): Run[] {
+  const t = r.turn;
+  if (t) {
+    if (t.at.length !== r.text.length + 1) return [r];
+    const [c, s] = [Math.cos((t.angle * Math.PI) / 180), Math.sin((t.angle * Math.PI) / 180)];
+    return [...r.text.matchAll(/\S+/g)].map((m) => {
+      const [i, j] = [m.index, m.index + m[0].length];
+      return { ...r, text: m[0], ...charBox(r, i, j), turn: { angle: t.angle, x: t.x + t.at[i] * c, y: t.y + t.at[i] * s, at: t.at.slice(i, j + 1).map((u) => u - t.at[i]) } };
+    });
+  }
+  if (!r.xs || r.xs.length !== r.text.length + 1) return [r];
+  return [...r.text.matchAll(/\S+/g)].map((m) => {
+    const x0 = r.xs![m.index], x1 = r.xs![m.index + m[0].length];
+    return { ...r, text: m[0], x: x0, w: x1 - x0, xs: undefined };
+  });
 }
 
 // Characters of text whose middle lies inside a box, by page: before a
 // redaction, what it has to remove; after, what is left, which must be none.
-// `label` is the boxes' own text (decorate), not counted.
-export async function textUnder(bytes: Uint8Array, byPage: Map<number, FracRect[]>, label = ""): Promise<Map<number, number>> {
+// `label` is the boxes' own text (decorate), not counted. Text is read at its
+// own angle, so a turned box counts the characters inside its corners.
+export async function textUnder(bytes: Uint8Array, byPage: Map<number, Area[]>, label = ""): Promise<Map<number, number>> {
   const doc = await openPdf(bytes.slice());
   const out = new Map<number, number>();
   try {
     for (const [i, rects] of byPage) {
       if (i >= doc.numPages) continue;
       const page = await doc.getPage(i + 1);
-      const { items, width, height } = await pageText(page);
+      const { items, width, height } = await pageText(page, { exact: true });
       let n = 0;
       for (const r of items) {
         const words = r.text.trim();
         if (!words || (label && label.includes(words))) continue;
-        const exact = r.xs && r.xs.length === r.text.length + 1;
-        const cy = (r.y + r.h / 2) / height;
-        for (let k = 0; k < r.text.length; k++) {
-          if (!r.text[k].trim()) continue;
-          const x0 = exact ? r.xs![k] : r.x + (r.w * k) / r.text.length;
-          const x1 = exact ? r.xs![k + 1] : r.x + (r.w * (k + 1)) / r.text.length;
-          const cx = (x0 + x1) / 2 / width;
-          if (rects.some((b) => cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h)) n++;
-        }
+        charMiddles(r).forEach(([x, y], k) => {
+          if (r.text[k].trim() && rects.some((b) => within(b, x / width, y / height))) n++;
+        });
       }
       out.set(i, n);
       page.cleanup();
@@ -693,12 +827,12 @@ async function removedParts(before: Uint8Array, after: Uint8Array) {
 // Scanned pages are read with OCR first (`ocrLang`), like the editor does.
 export async function redactSearches(file: File, searches: (RegExp | Search)[], o: { redactDpi: string; ocrLang?: string } & RedactLook, progress?: Progress): Promise<Output[]> {
   const { file: readable, pages, scanned } = await searchable(file, o.ocrLang ?? "eng");
-  const marks: { page: number; rect: FracRect }[] = [];
+  const marks: Mark[] = [];
   const terms = new Map<string, Term>();
   for (const s of searches) {
     const search = s instanceof RegExp ? { pattern: s } : s;
     for (const h of searchMatches(pages, search)) {
-      marks.push({ page: h.page, rect: h.rect });
+      marks.push({ page: h.page, rect: h.rect, quad: h.quad });
       terms.set(`${search.pattern.source}\n${h.text}`, { text: h.text, pattern: search.pattern });
     }
   }
@@ -716,7 +850,7 @@ export async function searchable(file: File, ocrLang: string, progress?: Progres
   const read = async (f: File) => {
     const doc = await openPdf(await bytesOf(f));
     try {
-      return await documentText(doc);
+      return await documentText(doc, undefined, { exact: true });
     } finally {
       await closePdf(doc);
     }
@@ -736,8 +870,9 @@ export async function searchable(file: File, ocrLang: string, progress?: Progres
 
 // Builds the output: pages from `redacted` (PDFium's file; the original when
 // there is none), and the pages in `raster` drawn as images from the original.
+// `kept`: characters of text each of those pages keeps as an invisible layer.
 async function assemble(
-  bytes: Uint8Array, redacted: Uint8Array | null, byPage: Map<number, FracRect[]>, boxes: Map<number, Box[]>,
+  bytes: Uint8Array, redacted: Uint8Array | null, byPage: Map<number, Area[]>, boxes: Map<number, Box[]>,
   raster: Set<number>, scale: number, title: string, look: { fill: string; label: string }, progress?: Progress,
 ) {
   const src = await PDFDocument.load(redacted ?? bytes, { updateMetadata: false });
@@ -762,6 +897,7 @@ async function assemble(
   }
 
   const view = raster.size ? await openPdf(bytes) : null;
+  const kept = new Map<number, number>();
   for (const i of [...raster].sort((a, b) => a - b)) {
     const rects = byPage.get(i) ?? [];
     const page = await view!.getPage(i + 1);
@@ -769,24 +905,28 @@ async function assemble(
     const canvas = await renderPage(page, scale);
     const ctx = canvas.getContext("2d")!;
     ctx.fillStyle = look.fill;
-    for (const b of rects) ctx.fillRect(b.x * canvas.width, b.y * canvas.height, b.w * canvas.width, b.h * canvas.height);
+    for (const b of rects) {
+      if (!b.poly) {
+        ctx.fillRect(b.x * canvas.width, b.y * canvas.height, b.w * canvas.width, b.h * canvas.height);
+        continue;
+      }
+      ctx.beginPath();
+      b.poly.forEach(([px, py], k) => (k ? ctx.lineTo(px * canvas.width, py * canvas.height) : ctx.moveTo(px * canvas.width, py * canvas.height)));
+      ctx.closePath();
+      ctx.fill();
+    }
     const jpg = await out.embedJpg(await bytesOf(await canvasToBlob(canvas, "image/jpeg", 0.9)));
     const p = out.getPage(i);
     for (const box of ["MediaBox", "CropBox"]) p.node.set(name(box), out.context.obj([0, 0, v.width, v.height]));
     p.drawImage(jpg, { x: 0, y: 0, width: v.width, height: v.height });
-    const text = await pageText(page);
-    // Word by word, so text beside a redaction stays searchable.
-    const words = text.items.flatMap((r) => {
-      if (!r.xs || r.xs.length !== r.text.length + 1) return [r];
-      const out: typeof text.items = [];
-      for (const m of r.text.matchAll(/\S+/g)) {
-        const x0 = r.xs[m.index], x1 = r.xs[m.index + m[0].length];
-        out.push({ ...r, text: m[0], x: x0, w: x1 - x0, xs: undefined });
-      }
-      return out;
-    });
-    const keep = words.filter((r) => !rects.some((b) => overlaps(b, { x: r.x / v.width, y: r.y / v.height, w: r.w / v.width, h: r.h / v.height })));
+    // Read at its own angle, word by word, so text beside a redaction stays searchable.
+    const words = (await pageText(page, { exact: true })).items.flatMap(wordsOf);
+    // A word goes when it touches a level box, or has a character inside a turned one.
+    const keep = words.filter((r) => !rects.some((b) => b.poly
+      ? charMiddles(r).some(([x, y]) => within(b, x / v.width, y / v.height))
+      : overlaps(b, { x: r.x / v.width, y: r.y / v.height, w: r.w / v.width, h: r.h / v.height })));
     addInvisibleText(out, p, runsToWords(keep, v.height));
+    kept.set(i, keep.reduce((n, r) => n + r.text.replace(/\s/g, "").length, 0));
     canvas.width = canvas.height = 0;
     page.cleanup();
     tick();
@@ -801,7 +941,7 @@ async function assemble(
   // qpdf rewrites the file from what it still refers to, so nothing left over
   // from editing survives, and drops resources no page uses (an image wholly
   // under a box that PDFium took off the page). Without it, nothing is saved.
-  return (await runQpdf(await out.save({ useObjectStreams: true }), (i, o) => ["--object-streams=generate", "--remove-unreferenced-resources=yes", i, o])).output;
+  return { bytes: (await runQpdf(await out.save({ useObjectStreams: true }), (i, o) => ["--object-streams=generate", "--remove-unreferenced-resources=yes", i, o])).output, kept };
 }
 
 // Texts from `terms` the same search still finds in the file: in any string
