@@ -5,6 +5,7 @@
 // rotating by metadata, changing the container.
 
 import { VIDEO_FORMATS, type VideoFormatId } from "../../formats";
+import { km } from "../msg";
 
 type MB = typeof import("mediabunny");
 let mb: Promise<MB> | null = null;
@@ -76,10 +77,10 @@ export async function encodableCodec(format: VideoFormatId, codec: VCodec | "aut
 
 // Whether this browser can write `format` with `codec` (or any codec it holds), and if not, why.
 export async function videoWritable(format: VideoFormatId | "avi", codec: VCodec | "auto" = "auto"): Promise<true | string> {
-  if (format === "avi") return "Browsers can't write AVI. MP4 or MKV play everywhere AVI did.";
-  if (typeof VideoEncoder === "undefined") return "This browser can't encode video (no WebCodecs). Chrome, Edge, Safari 17+ and Firefox 130+ can.";
+  if (format === "avi") return km("Browsers can't write AVI. MP4 or MKV play everywhere AVI did.");
+  if (typeof VideoEncoder === "undefined") return km("This browser can't encode video (no WebCodecs). Chrome, Edge, Safari 17+ and Firefox 130+ can.");
   if (await encodableCodec(format, codec)) return true;
-  return codec === "auto" ? `This browser can't encode any video codec that ${VIDEO_FORMATS[format].label} holds.` : `This browser can't encode ${VCODECS[codec].label}${CODECS_FOR[format].includes(codec) ? "" : ` (and ${VIDEO_FORMATS[format].label} can't hold it)`}.`;
+  return codec === "auto" ? km("This browser can't encode any video codec that {format} holds.", { format: VIDEO_FORMATS[format].label }) : CODECS_FOR[format].includes(codec) ? km("This browser can't encode {codec}.", { codec: VCODECS[codec].label }) : km("This browser can't encode {codec} (and {format} can't hold it).", { codec: VCODECS[codec].label, format: VIDEO_FORMATS[format].label });
 }
 
 export async function probeVideo(file: Blob) {
@@ -106,7 +107,7 @@ export async function convert(file: Blob, o: VOpts, progress: (p: number) => voi
   const input = new m.Input({ source: new m.BlobSource(file), formats: m.ALL_FORMATS });
   const output = new m.Output({ format: formatOf(m, o.format), target: new m.BufferTarget() });
   const codec = o.codec && o.codec !== "auto" ? o.codec : undefined;
-  if (codec && !CODECS_FOR[o.format].includes(codec)) throw new Error(`${VIDEO_FORMATS[o.format].label} can't hold ${VCODECS[codec].label}. Pick another format or codec.`);
+  if (codec && !CODECS_FOR[o.format].includes(codec)) throw new Error(km("{format} can't hold {codec}. Pick another format or codec.", { format: VIDEO_FORMATS[o.format].label, codec: VCODECS[codec].label }));
   const q = o.quality ? new m.Quality(o.quality) : undefined;
   const process = o.process;
   const conv = await m.Conversion.init({
@@ -137,7 +138,7 @@ export async function convert(file: Blob, o: VOpts, progress: (p: number) => voi
   if (!conv.isValid) {
     input.dispose();
     const why = conv.discardedTracks.map((d) => `${d.track.type}: ${d.reason.replace(/_/g, " ")}`).join("; ");
-    throw new Error(`This browser can't make that file (${why || "no track it can write"}). Try another format or codec.`);
+    throw new Error(why ? km("This browser can't make that file ({why}). Try another format or codec.", { why }) : km("This browser can't make that file (no track it can write). Try another format or codec."));
   }
   const dropped = conv.discardedTracks.filter((d) => d.reason !== "discarded_by_user").map((d) => d.track.type);
   conv.onProgress = (p) => progress(p);
@@ -146,11 +147,11 @@ export async function convert(file: Blob, o: VOpts, progress: (p: number) => voi
   try {
     await conv.execute();
   } catch (e) {
-    if (signal?.aborted) throw new Error("Stopped.");
+    if (signal?.aborted) throw new Error(km("Stopped."));
     throw e;
   } finally { signal?.removeEventListener("abort", stop); input.dispose(); }
   const buf = (output.target as InstanceType<MB["BufferTarget"]>).buffer!;
-  const note = dropped.length ? `the ${dropped.join(" and ")} couldn't be kept in ${VIDEO_FORMATS[o.format].label}` : "";
+  const note = dropped.length ? km("the {tracks} couldn't be kept in {format}", { tracks: dropped.map((t) => ({ video: km("video"), audio: km("audio"), subtitle: km("subtitle") } as Record<string, string>)[t] ?? t).join(km(" and ")), format: VIDEO_FORMATS[o.format].label }) : "";
   return { blob: new Blob([buf], { type: VIDEO_FORMATS[o.format].mime }), note };
 }
 
@@ -171,7 +172,7 @@ export async function convertToSize(file: Blob, o: VOpts, targetBytes: number, p
   }
   progress(1);
   const off = r.blob.size / targetBytes;
-  return { ...r, note: [r.note, off > 1.05 ? `${Math.round((off - 1) * 100)}% over the target: this clip can't get smaller at this resolution; try a lower one` : ""].filter(Boolean).join(" · ") };
+  return { ...r, note: [r.note, off > 1.05 ? km("{pct}% over the target: this clip can't get smaller at this resolution; try a lower one", { pct: Math.round((off - 1) * 100) }) : ""].filter(Boolean).join(" · ") };
 }
 
 // Everything a file says about itself, for Video Info.

@@ -1,5 +1,6 @@
 // Plain SVG charts: bar, line, area, scatter, pie and histogram. Colours come
 // from a fixed, colour-blind-safe palette so charts read the same everywhere.
+import { km } from "../msg";
 
 export const PALETTE = ["#6b4eff", "#ff7a59", "#18a999", "#f2b134", "#e0559a", "#3a86ff", "#8d6e63", "#5c6b73"];
 // Characters XML forbids (controls, lone surrogates) dropped, so the SVG always parses.
@@ -20,7 +21,7 @@ export function chart(kind: string, labels: string[], series: Series[], title = 
     if (v.length > rows) {
       const order = v.map((x, i) => i).sort((a, b) => v[b] - v[a]), keep = new Set(order.slice(0, rows - 1));
       const rest = v.reduce((a, x, i) => a + (keep.has(i) ? 0 : Math.max(0, x)), 0);
-      labels = [...labels.filter((_, i) => keep.has(i)), "Other"];
+      labels = [...labels.filter((_, i) => keep.has(i)), km("Other")];
       v = [...v.filter((_, i) => keep.has(i)), rest];
     }
     const total = v.reduce((a, x) => a + Math.max(0, x), 0) || 1;

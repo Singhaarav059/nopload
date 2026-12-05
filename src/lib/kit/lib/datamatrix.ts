@@ -2,6 +2,7 @@
 // ASCII encodation (digit pairs packed), Latin-1 as extended ASCII, other
 // text as UTF-8 behind ECI 26; Reed-Solomon over GF(256) (0x12D); the
 // standard's module placement ("Utah" shapes and the four corner cases).
+import { km } from "../msg";
 
 // size, data region side, regions per side, data codewords, error codewords, blocks
 const SIZES: [number, number, number, number, number, number][] = [
@@ -41,7 +42,7 @@ function ecc(data: number[], n: number) {
 const GS1_FIXED: Record<string, number> = { "00": 18, "01": 14, "02": 14, "03": 14, "04": 16, "11": 6, "12": 6, "13": 6, "14": 6, "15": 6, "16": 6, "17": 6, "18": 6, "19": 6, "20": 2, "31": 6, "32": 6, "33": 6, "34": 6, "35": 6, "36": 6, "41": 13 };
 export function gs1Fields(text: string) {
   const fields = [...text.matchAll(/\((\d{2,4})\)([^(]*)/g)].map((m) => [m[1], m[2]] as const);
-  if (!fields.length || fields.map(([a, v]) => `(${a})${v}`).join("") !== text) throw new Error("GS1: write each field as (AI)value, for example (01)09506000134352(10)AB-123.");
+  if (!fields.length || fields.map(([a, v]) => `(${a})${v}`).join("") !== text) throw new Error(km("GS1: write each field as (AI)value, for example (01)09506000134352(10)AB-123."));
   return fields;
 }
 
@@ -101,7 +102,7 @@ function place(nrow: number, ncol: number) {
 export function dmMatrix(text: string, size = 0, gs1 = false) {
   const data = dmCodewords(text, gs1);
   const spec = SIZES.find((s) => s[3] >= data.length && (!size || s[0] === size));
-  if (!spec) throw new Error(size && SIZES.some((s) => s[3] >= data.length) ? `That doesn't fit in ${size}×${size}; pick a bigger size.` : "Too much for a Data Matrix code (up to about 2,600 digits or 1,300 letters).");
+  if (!spec) throw new Error(size && SIZES.some((s) => s[3] >= data.length) ? km("That doesn't fit in {n}×{n}; pick a bigger size.", { n: size }) : km("Too much for a Data Matrix code (up to about 2,600 digits or 1,300 letters)."));
   const [n, region, per, dataCap, eccN, blocks] = spec;
   // Pad: 129 first, then the 253-state randomised pad.
   for (let pos = data.length + 1, first = true; data.length < dataCap; pos++, first = false) {

@@ -1,5 +1,6 @@
 import { type KitTool, type Out, type Opt, xmlProblem, pairOf, fmt, sel, tog, nm, rg, wide, tx, ta, col, bytes, lines, own } from "./types";
 import { type RGB, parseColor, formats, hex, wcag, apca, simulate, CVD_TYPES, fixContrast, scale, SCALE_STEPS, mix, rotate, rgbToOklch, oklchToRgb, onColor, rgbToHsl } from "./lib/color";
+import { km } from "./msg";
 
 const d = (x: Omit<KitTool, "family" | "input"> & Partial<Pick<KitTool, "input">>): KitTool => ({ family: "design", input: "none", ...x });
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -15,8 +16,8 @@ const seed = (s: number) => { seedState = Math.max(1, Math.floor(s) % 2147483647
 
 const colorOut = (c: RGB): Out => ({ parts: [
   { css: `color: ${hex(c)};`, preview: `width:220px;height:160px;border-radius:24px;background:${hex(c)};box-shadow:0 10px 30px rgb(0 0 0/.15)`, inner: "" },
-  { table: { head: ["Format", "Value"], rows: formats(c) } },
-  { stats: [["On white", `${fmt(wcag(c, { r: 255, g: 255, b: 255, a: 1 }), 2)}:1`], ["On black", `${fmt(wcag(c, { r: 0, g: 0, b: 0, a: 1 }), 2)}:1`], ["Best text on it", onColor(c) === "#000000" ? "Black" : "White"]] },
+  { table: { head: [km("Format"), km("Value")], rows: formats(c) } },
+  { stats: [[km("On white"), `${fmt(wcag(c, { r: 255, g: 255, b: 255, a: 1 }), 2)}:1`], [km("On black"), `${fmt(wcag(c, { r: 0, g: 0, b: 0, a: 1 }), 2)}:1`], [km("Best text on it"), onColor(c) === "#000000" ? km("Black") : km("White")]] },
 ] });
 
 const harmonies: Record<string, number[]> = { complementary: [0, 180], analogous: [-30, 0, 30], triadic: [0, 120, 240], tetradic: [0, 90, 180, 270], "split-complementary": [0, 150, 210], square: [0, 90, 180, 270] };
@@ -119,7 +120,7 @@ function optimizeSvg(src: string, precision: number, op: SvgOpts = {}) {
 function sfntInfo(buf: ArrayBuffer) {
   const dv = new DataView(buf);
   const sig = dv.getUint32(0);
-  if (sig === 0x774f4632) throw new Error("WOFF2 is compressed with Brotli; convert it to TTF or WOFF first, or use the preview only.");
+  if (sig === 0x774f4632) throw new Error(km("WOFF2 is compressed with Brotli; convert it to TTF or WOFF first, or use the preview only."));
   const isWoff = sig === 0x774f4646;
   const numTables = dv.getUint16(isWoff ? 12 : 4);
   const tables: Record<string, { off: number; len: number; comp: number }> = {};
@@ -129,7 +130,7 @@ function sfntInfo(buf: ArrayBuffer) {
     if (isWoff) tables[tag] = { off: dv.getUint32(o + 4), comp: dv.getUint32(o + 8), len: dv.getUint32(o + 12) };
     else tables[tag] = { off: dv.getUint32(o + 8), len: dv.getUint32(o + 12), comp: dv.getUint32(o + 12) };
   }
-  return { tables, isWoff, flavor: isWoff ? "WOFF" : sig === 0x4f54544f ? "OpenType (CFF)" : sig === 0x74727565 || sig === 0x00010000 ? "TrueType" : "Unknown" };
+  return { tables, isWoff, flavor: isWoff ? "WOFF" : sig === 0x4f54544f ? "OpenType (CFF)" : sig === 0x74727565 || sig === 0x00010000 ? "TrueType" : km("Unknown") };
 }
 
 async function tableBytes(buf: ArrayBuffer, t: { off: number; len: number; comp: number }, woff: boolean) {
@@ -141,7 +142,7 @@ async function tableBytes(buf: ArrayBuffer, t: { off: number; len: number; comp:
 
 async function fontInfo(buf: ArrayBuffer) {
   const { tables, isWoff, flavor } = sfntInfo(buf);
-  const out: [string, string | number][] = [["Format", flavor], ["Tables", Object.keys(tables).length]];
+  const out: [string, string | number][] = [[km("Format"), flavor], [km("Tables"), Object.keys(tables).length]];
   const names: Record<number, string> = {};
   if (tables.name) {
     const dv = await tableBytes(buf, tables.name, isWoff);
@@ -155,12 +156,12 @@ async function fontInfo(buf: ArrayBuffer) {
       if (s) names[id] = s;
     }
   }
-  const NAMES: Record<number, string> = { 1: "Family", 2: "Subfamily", 4: "Full name", 5: "Version", 6: "PostScript name", 0: "Copyright", 7: "Trademark", 8: "Manufacturer", 9: "Designer", 11: "Vendor URL", 12: "Designer URL", 13: "Licence", 14: "Licence URL", 16: "Typographic family", 17: "Typographic subfamily" };
+  const NAMES: Record<number, string> = { 1: km("Family"), 2: km("Subfamily"), 4: km("Full name"), 5: km("Version"), 6: km("PostScript name"), 0: km("Copyright"), 7: km("Trademark"), 8: km("Manufacturer"), 9: km("Designer"), 11: km("Vendor URL"), 12: km("Designer URL"), 13: km("Licence"), 14: km("Licence URL"), 16: km("Typographic family"), 17: km("Typographic subfamily") };
   for (const [id, label] of Object.entries(NAMES)) if (names[+id]) out.push([label, names[+id].slice(0, 300)]);
-  if (tables.maxp) out.push(["Glyphs", (await tableBytes(buf, tables.maxp, isWoff)).getUint16(4)]);
-  if (tables["OS/2"]) { const dv = await tableBytes(buf, tables["OS/2"], isWoff); out.push(["Weight class", dv.getUint16(4)], ["Width class", dv.getUint16(6)]); const fsType = dv.getUint16(8); out.push(["Embedding", fsType === 0 ? "Installable" : fsType & 2 ? "Restricted" : fsType & 4 ? "Preview and print" : fsType & 8 ? "Editable" : "Installable"]); }
-  if (tables.head) out.push(["Units per em", (await tableBytes(buf, tables.head, isWoff)).getUint16(18)]);
-  out.push(["Variable", tables.fvar ? "Yes" : "No"], ["Colour glyphs", tables.COLR || tables.CBDT || tables.sbix || tables["SVG "] ? "Yes" : "No"], ["Kerning", tables.kern || tables.GPOS ? "Yes" : "No"], ["OpenType layout", [tables.GSUB && "GSUB", tables.GPOS && "GPOS"].filter(Boolean).join(", ") || "None"]);
+  if (tables.maxp) out.push([km("Glyphs"), (await tableBytes(buf, tables.maxp, isWoff)).getUint16(4)]);
+  if (tables["OS/2"]) { const dv = await tableBytes(buf, tables["OS/2"], isWoff); out.push([km("Weight class"), dv.getUint16(4)], [km("Width class"), dv.getUint16(6)]); const fsType = dv.getUint16(8); out.push([km("Embedding"), fsType === 0 ? km("Installable") : fsType & 2 ? km("Restricted") : fsType & 4 ? km("Preview and print") : fsType & 8 ? km("Editable") : km("Installable")]); }
+  if (tables.head) out.push([km("Units per em"), (await tableBytes(buf, tables.head, isWoff)).getUint16(18)]);
+  out.push([km("Variable"), tables.fvar ? km("Yes") : km("No")], [km("Colour glyphs"), tables.COLR || tables.CBDT || tables.sbix || tables["SVG "] ? km("Yes") : km("No")], [km("Kerning"), tables.kern || tables.GPOS ? km("Yes") : km("No")], [km("OpenType layout"), [tables.GSUB && "GSUB", tables.GPOS && "GPOS"].filter(Boolean).join(", ") || km("None")]);
   return { out, family: names[16] || names[1] || "Font" };
 }
 
@@ -173,13 +174,13 @@ const COLOR_TO: [string, string][] = [["all", "Every format"], ["hex", "HEX"], [
 const legacy = (c: RGB) => [`rgb(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)})`, `rgba(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)}, ${+c.a.toFixed(2)})`];
 function colorConvert(text: string, to: string): Out {
   const list = lines(text).map((l) => l.trim()).filter(Boolean);
-  if (list.length <= 1 && to === "all") { const c = parseColor(text); return c ? colorOut(c) : { error: "That isn't a colour I can read. Try #7c5cff, rgb(124 92 255), hsl(250 100% 68%), oklch(…) or a name like teal." }; }
+  if (list.length <= 1 && to === "all") { const c = parseColor(text); return c ? colorOut(c) : { error: km("That isn't a colour I can read. Try #7c5cff, rgb(124 92 255), hsl(250 100% 68%), oklch(…) or a name like teal.") }; }
   const pick = (c: RGB, label: string) => formats(c).find(([k]) => k === label)?.[1] ?? "—";
-  if (to === "hex") return { table: { head: ["Input", "HEX", "HEX (no alpha)"], rows: list.map((l) => { const c = parseColor(l); return [l, c ? hex(c) : "—", c ? hex(c, false) : "—"]; }) } };
-  if (to === "rgb") return { table: { head: ["Input", "RGB", "RGBA", "CSS"], rows: list.map((l) => { const c = parseColor(l); return c ? [l, ...legacy(c), pick(c, "RGB")] : [l, "—", "—", "—"]; }) } };
-  if (to === "all") return { table: { head: ["Input", "HEX", "RGB", "HSL", "OKLCH"], rows: list.map((l) => { const c = parseColor(l); return c ? [l, hex(c), pick(c, "RGB"), pick(c, "HSL"), pick(c, "OKLCH")] : [l, "—", "—", "—", "—"]; }) } };
+  if (to === "hex") return { table: { head: [km("Input"), "HEX", km("HEX (no alpha)")], rows: list.map((l) => { const c = parseColor(l); return [l, c ? hex(c) : "—", c ? hex(c, false) : "—"]; }) } };
+  if (to === "rgb") return { table: { head: [km("Input"), "RGB", "RGBA", "CSS"], rows: list.map((l) => { const c = parseColor(l); return c ? [l, ...legacy(c), pick(c, "RGB")] : [l, "—", "—", "—"]; }) } };
+  if (to === "all") return { table: { head: [km("Input"), "HEX", "RGB", "HSL", "OKLCH"], rows: list.map((l) => { const c = parseColor(l); return c ? [l, hex(c), pick(c, "RGB"), pick(c, "HSL"), pick(c, "OKLCH")] : [l, "—", "—", "—", "—"]; }) } };
   const label = COLOR_TO.find(([k]) => k === to)![1];
-  return { table: { head: ["Input", label], rows: list.map((l) => { const c = parseColor(l); return [l, c ? pick(c, label) : "—"]; }) } };
+  return { table: { head: [km("Input"), label], rows: list.map((l) => { const c = parseColor(l); return [l, c ? pick(c, label) : "—"]; }) } };
 }
 
 export const DESIGN_TOOLS: KitTool[] = [
@@ -188,13 +189,13 @@ export const DESIGN_TOOLS: KitTool[] = [
   d({ slug: "image-color-picker", name: "Image Color Picker", desc: "Click any pixel of an image to get its colour", custom: "color" }),
   d({ slug: "contrast-checker", name: "Contrast Checker", desc: "WCAG 2.2 and APCA contrast, with a fix that passes", featured: true, opts: [tx("fg", "Text", "#8a8aa3"), tx("bg", "Background", "#ffffff"), own(sel("target", "Fix to reach", [["4.5", "AA normal text (4.5:1)"], ["3", "AA large text (3:1)"], ["7", "AAA normal text (7:1)"]]), { kind: "number", min: 1, max: 21, step: "any", default: "5" })], run: ({ o }) => {
     const fg = parseColor(String(o.fg)), bg = parseColor(String(o.bg));
-    if (!fg || !bg) return { error: "Enter two colours." };
-    const r = wcag(fg, bg), lc = apca(fg, bg), ok = (x: boolean) => (x ? "Pass ✓" : "Fail ✗");
+    if (!fg || !bg) return { error: km("Enter two colours.") };
+    const r = wcag(fg, bg), lc = apca(fg, bg), ok = (x: boolean) => (x ? km("Pass ✓") : km("Fail ✗"));
     const fix = r < +o.target ? fixContrast(fg, bg, +o.target) : null;
     const prev = (f: string) => `<div style="padding:26px 30px;border-radius:20px;background:${hex(bg)};color:${f};max-width:420px"><div style="font:700 28px/1.2 system-ui">Large heading text</div><p style="font:16px/1.5 system-ui;margin:8px 0 0">Body text at 16px. The quick brown fox jumps over the lazy dog.</p><p style="font:12px/1.5 system-ui;margin:6px 0 0;opacity:1">Small print at 12px.</p></div>`;
     return { parts: [
-      { stats: [["Ratio", `${fmt(r, 2)}:1`], ["AA normal", ok(r >= 4.5)], ["AA large", ok(r >= 3)], ["AAA normal", ok(r >= 7)], ["AAA large", ok(r >= 4.5)], ["UI parts (1.4.11)", ok(r >= 3)], ["APCA Lc", fmt(lc, 1)], ["APCA body text", Math.abs(lc) >= 75 ? "Good ✓" : Math.abs(lc) >= 60 ? "Fluent text only" : Math.abs(lc) >= 45 ? "Large text only" : "Too low ✗"]] },
-      { css: `color: ${hex(fg)};\nbackground: ${hex(bg)};${fix ? `\n\n/* Passing alternative (${fmt(wcag(fix, bg), 2)}:1) */\ncolor: ${hex(fix)};` : ""}`, preview: "display:grid;gap:14px", inner: prev(hex(fg)) + (fix ? `<div style="font:600 12px system-ui;text-align:center;color:var(--muted)">Closest passing colour: ${hex(fix)}</div>` + prev(hex(fix)) : "") },
+      { stats: [[km("Ratio"), `${fmt(r, 2)}:1`], [km("AA normal"), ok(r >= 4.5)], [km("AA large"), ok(r >= 3)], [km("AAA normal"), ok(r >= 7)], [km("AAA large"), ok(r >= 4.5)], [km("UI parts (1.4.11)"), ok(r >= 3)], ["APCA Lc", fmt(lc, 1)], [km("APCA body text"), Math.abs(lc) >= 75 ? km("Good ✓") : Math.abs(lc) >= 60 ? km("Fluent text only") : Math.abs(lc) >= 45 ? km("Large text only") : km("Too low ✗")]] },
+      { css: `color: ${hex(fg)};\nbackground: ${hex(bg)};${fix ? `\n\n/* Passing alternative (${fmt(wcag(fix, bg), 2)}:1) */\ncolor: ${hex(fix)};` : ""}`, preview: "display:grid;gap:14px", inner: prev(hex(fg)) + (fix ? `<div style="font:600 12px system-ui;text-align:center;color:var(--muted)">${km("Closest passing colour: {colour}", { colour: hex(fix) })}</div>` + prev(hex(fix)) : "") },
     ] };
   } }),
   d({ slug: "palette-generator", name: "Color Palette Generator", desc: "Harmonies from one colour: complementary, triadic, analogous and more", featured: true, opts: [col("c", "Base colour", "#2563eb"), sel("h", "Harmony", Object.keys(harmonies).map((k) => [k, k[0].toUpperCase() + k.slice(1)] as [string, string])), tog("shades", "Add light and dark of each")], run: ({ o }) => {
@@ -205,13 +206,13 @@ export const DESIGN_TOOLS: KitTool[] = [
   } }),
   d({ slug: "shades-generator", name: "Tints and Shades Generator", desc: "A 50–950 scale from one colour, like Tailwind's, with contrast for each step, in CSS, SCSS, Tailwind or JSON", opts: [col("c", "Colour", "#7c3aed"), tx("name", "Name", "brand"), sel("as", "Code", [["both", "CSS variables and Tailwind"], ["scss", "SCSS variables"], ["json", "JSON / design tokens"]])], run: ({ o }) => {
     const list = scale(C(o.c)).map((x) => hex(x, false)), nm0 = String(o.name).trim().replace(/\s+/g, "-") || "brand";
-    return { parts: [{ swatches: list }, { table: { head: ["Step", "Hex", "OKLCH", "On white"], rows: list.map((h0, i) => { const k = rgbToOklch(C(h0)); return [SCALE_STEPS[i], h0, `oklch(${(k.L * 100).toFixed(1)}% ${k.C.toFixed(3)} ${k.h.toFixed(1)})`, `${fmt(wcag(C(h0), C("#fff")), 2)}:1`]; }) } }, ...(o.as === "scss" ? [{ text: list.map((h0, i) => "$" + `${nm0}-${SCALE_STEPS[i]}: ${h0};`).join("\n"), name: `_${nm0}.scss` } as Out] : o.as === "json" ? [{ text: JSON.stringify({ [nm0]: Object.fromEntries(list.map((h0, i) => [SCALE_STEPS[i], { $value: h0, $type: "color" }])) }, null, 2), lang: "json", name: `${nm0}.tokens.json` } as Out] : [{ text: cssVars(nm0, list, SCALE_STEPS), name: `${nm0}.css` } as Out]), { text: `// tailwind.config.js → theme.extend.colors\n${nm0}: {\n${list.map((h0, i) => `  ${SCALE_STEPS[i]}: "${h0}",`).join("\n")}\n}`, name: "tailwind-colors.js" }] };
+    return { parts: [{ swatches: list }, { table: { head: [km("Step"), km("Hex"), "OKLCH", km("On white")], rows: list.map((h0, i) => { const k = rgbToOklch(C(h0)); return [SCALE_STEPS[i], h0, `oklch(${(k.L * 100).toFixed(1)}% ${k.C.toFixed(3)} ${k.h.toFixed(1)})`, `${fmt(wcag(C(h0), C("#fff")), 2)}:1`]; }) } }, ...(o.as === "scss" ? [{ text: list.map((h0, i) => "$" + `${nm0}-${SCALE_STEPS[i]}: ${h0};`).join("\n"), name: `_${nm0}.scss` } as Out] : o.as === "json" ? [{ text: JSON.stringify({ [nm0]: Object.fromEntries(list.map((h0, i) => [SCALE_STEPS[i], { $value: h0, $type: "color" }])) }, null, 2), lang: "json", name: `${nm0}.tokens.json` } as Out] : [{ text: cssVars(nm0, list, SCALE_STEPS), name: `${nm0}.css` } as Out]), { text: `// tailwind.config.js → theme.extend.colors\n${nm0}: {\n${list.map((h0, i) => `  ${SCALE_STEPS[i]}: "${h0}",`).join("\n")}\n}`, name: "tailwind-colors.js" }] };
   } }),
   d({ slug: "color-mixer", name: "Color Mixer", desc: "Blend two colours in steps, in OKLab, linear or plain sRGB", opts: [col("a", "First", "#ef4444"), col("b", "Second", "#3b82f6"), nm("steps", "Steps", 7, 2, 21), sel("space", "Blend in", [["oklab", "OKLab (even)"], ["linear", "Linear light"], ["srgb", "sRGB (like CSS default)"]])], run: ({ o }) => { const n = Math.max(2, +o.steps); const list = Array.from({ length: n }, (_, i) => hex(mix(C(o.a), C(o.b), i / (n - 1), o.space as "oklab"), false)); return { parts: [{ swatches: list }, { text: `/* Or let the browser mix: */\ncolor: color-mix(in ${o.space === "srgb" ? "srgb" : o.space === "linear" ? "srgb-linear" : "oklab"}, ${o.a} 50%, ${o.b});\n\n${cssVars("mix", list)}` }] }; } }),
   d({ slug: "color-blindness-simulator", name: "Color Blindness Simulator", desc: "See a palette as people with each kind of colour blindness do", input: "text", sample: "#e11d48\n#16a34a\n#2563eb\n#f59e0b\n#7c3aed", opts: [rg("sev", "Severity", 1, 0.1, 1, 0.05)], run: ({ text, o }) => {
     const list = lines(text).map((s) => s.trim()).filter(Boolean).map((s) => parseColor(s)).filter((c): c is RGB => !!c);
-    if (!list.length) return { error: "Enter colours, one per line." };
-    const rowsHtml = [["Normal vision", list], ...CVD_TYPES.map((t) => [t[0].toUpperCase() + t.slice(1), list.map((c) => simulate(c, t, +o.sev))] as const)].map(([label, cs]) => `<div style="display:grid;gap:6px"><div style="font:600 12px system-ui;color:#777">${label}</div>${row((cs as RGB[]).map((c) => tile(hex(c, false))).join(""), 6)}</div>`).join("");
+    if (!list.length) return { error: km("Enter colours, one per line.") };
+    const rowsHtml = [[km("Normal vision"), list], ...CVD_TYPES.map((t) => [t[0].toUpperCase() + t.slice(1), list.map((c) => simulate(c, t, +o.sev))] as const)].map(([label, cs]) => `<div style="display:grid;gap:6px"><div style="font:600 12px system-ui;color:#777">${label}</div>${row((cs as RGB[]).map((c) => tile(hex(c, false))).join(""), 6)}</div>`).join("");
     return { parts: [{ css: "/* Protanopia ≈1% of men, deuteranopia ≈1%, deuteranomaly ≈5%; tritanopia and achromatopsia are rare. */", preview: "display:grid;gap:16px", inner: rowsHtml }] };
   } }),
   d({ slug: "palette-from-image", name: "Palette from Image", desc: "The main colours of a photo as swatches, with their share, in CSS, SCSS, Tailwind or JSON", input: "file", accept: "image/*", opts: [nm("k", "Colours", 6, 2, 16), sel("sort", "Order", [["share", "Most used first"], ["hue", "By hue (rainbow)"], ["light", "Light to dark"]]), tog("skip", "Skip near-white and near-black (backgrounds)"), sel("as", "Code", [["css", "CSS variables"], ["scss", "SCSS variables"], ["tailwind", "Tailwind colours"], ["json", "JSON"], ["hex", "Plain HEX list"]]), tx("name", "Name", "image")], run: async ({ files, o }) => {
@@ -222,7 +223,7 @@ export const DESIGN_TOOLS: KitTool[] = [
     const g = cv.getContext("2d")!; g.drawImage(bmp, 0, 0, cv.width, cv.height);
     const px0 = g.getImageData(0, 0, cv.width, cv.height).data, pts: number[][] = [];
     for (let i = 0; i < px0.length; i += 4) { if (px0[i + 3] <= 128) continue; const l = 0.2126 * px0[i] + 0.7152 * px0[i + 1] + 0.0722 * px0[i + 2]; if (o.skip && (l > 242 || l < 14)) continue; pts.push([px0[i], px0[i + 1], px0[i + 2]]); }
-    if (!pts.length) return { error: o.skip ? "Only near-white or near-black pixels: turn off “Skip near-white and near-black”." : "The picture is fully transparent." };
+    if (!pts.length) return { error: o.skip ? km("Only near-white or near-black pixels: turn off “Skip near-white and near-black”.") : km("The picture is fully transparent.") };
     const k = Math.min(+o.k, pts.length);
     seed(7);
     let cent = Array.from({ length: k }, (_, i) => pts[Math.floor((i + 0.5) * pts.length / k)].slice());
@@ -243,13 +244,13 @@ export const DESIGN_TOOLS: KitTool[] = [
       : o.as === "tailwind" ? `// tailwind.config.js → theme.extend.colors\n${nm0}: {\n${list.map((h0, i) => `  ${(i + 1) * 100}: "${h0}",`).join("\n")}\n}`
       : o.as === "json" ? JSON.stringify(Object.fromEntries(list.map((h0, i) => [`${nm0}-${i + 1}`, h0])), null, 2)
       : o.as === "hex" ? list.join("\n") : cssVars(nm0, list);
-    return { parts: [{ swatches: list }, { table: { head: ["Colour", "Share", "RGB"], rows: order.map(({ n, c }, i) => [list[i], `${fmt((n / pts.length) * 100, 1)}%`, `rgb(${c.map(Math.round).join(" ")})`]) } }, { text: code, lang: o.as === "json" ? "json" : o.as === "hex" ? undefined : o.as === "tailwind" ? "javascript" : "css" }] };
+    return { parts: [{ swatches: list }, { table: { head: [km("Colour"), km("Share"), "RGB"], rows: order.map(({ n, c }, i) => [list[i], `${fmt((n / pts.length) * 100, 1)}%`, `rgb(${c.map(Math.round).join(" ")})`]) } }, { text: code, lang: o.as === "json" ? "json" : o.as === "hex" ? undefined : o.as === "tailwind" ? "javascript" : "css" }] };
   } }),
   d({ slug: "gradient-generator", name: "CSS Gradient Generator", desc: "Linear, radial and conic gradients with any number of stops", featured: true, opts: [sel("type", "Type", ["linear", "radial", "conic"]), { ...rg("angle", "Angle", 135, 0, 360, 1, "°"), when: { key: "type", is: ["linear", "conic"] } }, col("c1", "Colour 1", "#ff7eb3"), col("c2", "Colour 2", "#7afcff"), col("c3", "Colour 3", "#feffb7"), tog("use3", "Use colour 3", false), col("c4", "Colour 4", "#58e2c2"), tog("use4", "Use colour 4", false), ta("more", "More stops, one a line: a colour and an optional position (e.g. #ffd166 70%)", "", 3), { ...sel("shape", "Radial shape", [["circle", "Circle"], ["ellipse", "Ellipse"]]), when: { key: "type", is: ["radial"] } }, { ...sel("at", "Centre (radial and conic)", [["center", "Centre"], ["top", "Top"], ["bottom", "Bottom"], ["left", "Left"], ["right", "Right"], ["top left", "Top left"], ["top right", "Top right"], ["bottom left", "Bottom left"], ["bottom right", "Bottom right"]]), when: { key: "type", is: ["radial", "conic"] } }, sel("interp", "Interpolation", [["", "sRGB (classic)"], ["in oklab", "OKLab (no grey middle)"], ["in oklch", "OKLCH (vivid)"]])], run: ({ o }) => {
     // Extra stops: a colour (hex, a name or a colour function) and an optional position in % or px.
     const more = String(o.more ?? "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
       const m = l.match(/^(#[0-9a-f]{3,8}|[a-z]+|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([-\w\s.,%/+]*\))(?:\s+(-?\d+(?:\.\d+)?(?:%|px)))?(?:\s+(-?\d+(?:\.\d+)?(?:%|px)))?$/i);
-      if (!m) throw new Error(`"${l}" isn't a colour with an optional position, like #ffd166 70%`);
+      if (!m) throw new Error(km("\"{line}\" isn't a colour with an optional position, like #ffd166 70%", { line: l }));
       return [m[1], m[2], m[3]].filter(Boolean).join(" ");
     });
     const stops = [o.c1, o.c2, o.use3 && o.c3, o.use4 && o.c4, ...more].filter(Boolean).join(", ");
@@ -346,11 +347,11 @@ export const DESIGN_TOOLS: KitTool[] = [
   d({ slug: "clip-path-generator", name: "CSS Clip-Path Generator", desc: "Clip images into stars, hexagons, arrows and more", opts: [sel("shape", "Shape", Object.keys(CLIPS)), col("c", "Colour", "#0ea5e9"), tog("img", "Show on a gradient image", true)], run: ({ o }) => { const v = CLIPS[String(o.shape)]; return { css: `clip-path: ${v};`, preview: `width:260px;height:260px;clip-path:${v};${o.img ? BG : `background:${o.c}`}` }; } }),
   d({ slug: "clamp-generator", name: "CSS Clamp Generator", desc: "Fluid sizes with clamp() between two screen widths", opts: [nm("min", "Smallest size", 16, 1, 400, 1, "px"), nm("max", "Largest size", 24, 1, 400, 1, "px"), nm("vmin", "From screen width", 360, 200, 2000, 1, "px"), nm("vmax", "To screen width", 1280, 300, 3840, 1, "px"), nm("root", "Root font size", 16, 8, 32, 1, "px"), tog("rem", "Output in rem", true)], run: ({ o }) => {
     const [a, b, v1, v2, root] = [+o.min, +o.max, +o.vmin, +o.vmax, +o.root];
-    if (v2 <= v1) return { error: "“To screen width” must be larger." };
+    if (v2 <= v1) return { error: km("“To screen width” must be larger.") };
     const slope = (b - a) / (v2 - v1), icept = a - slope * v1;
     const u = (x: number) => (o.rem ? `${+(x / root).toFixed(4)}rem` : `${+x.toFixed(2)}px`);
     const value = `clamp(${u(Math.min(a, b))}, ${u(icept)} + ${+(slope * 100).toFixed(4)}vw, ${u(Math.max(a, b))})`;
-    return { parts: [{ css: `font-size: ${value};`, preview: `font:700 ${value}/1.2 system-ui;padding:20px;max-width:100%`, inner: "Resize the window" }, { table: { head: ["Screen width", "Size"], rows: [320, 375, 768, 1024, 1280, 1440, 1920].map((w) => [`${w}px`, `${fmt(Math.min(Math.max(a, b), Math.max(Math.min(a, b), icept + slope * w)), 2)}px`]) } }] };
+    return { parts: [{ css: `font-size: ${value};`, preview: `font:700 ${value}/1.2 system-ui;padding:20px;max-width:100%`, inner: km("Resize the window") }, { table: { head: [km("Screen width"), km("Size")], rows: [320, 375, 768, 1024, 1280, 1440, 1920].map((w) => [`${w}px`, `${fmt(Math.min(Math.max(a, b), Math.max(Math.min(a, b), icept + slope * w)), 2)}px`]) } }] };
   } }),
   d({ slug: "type-scale-generator", name: "Type Scale Generator", desc: "A modular type scale as CSS variables, previewed", featured: true, opts: [nm("base", "Base size", 16, 8, 32, 1, "px"), own(sel("ratio", "Scale", [["1.067", "Minor second 1.067"], ["1.125", "Major second 1.125"], ["1.2", "Minor third 1.2"], ["1.25", "Major third 1.25"], ["1.333", "Perfect fourth 1.333"], ["1.414", "Augmented fourth 1.414"], ["1.5", "Perfect fifth 1.5"], ["1.618", "Golden ratio 1.618"]], "1.25"), { kind: "number", min: 1.001, max: 10, step: "any", default: "1.3" }), nm("up", "Steps up", 6, 1, 10), nm("down", "Steps down", 2, 0, 5), sel("font", "Preview font", Object.keys(STACKS)), tx("text", "Sample", "The quick brown fox")], run: ({ o }) => {
     const r = +o.ratio, base = +o.base, names = ["xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl", "5xl", "6xl", "7xl", "8xl", "9xl"];
@@ -369,7 +370,7 @@ export const DESIGN_TOOLS: KitTool[] = [
   d({ slug: "line-height-calculator", name: "Line Height Calculator", desc: "Comfortable line height and line length for any font size", opts: [nm("size", "Font size", 16, 8, 120, 1, "px"), nm("width", "Column width", 680, 200, 2000, 1, "px"), sel("kind", "Text", [["body", "Body text"], ["heading", "Heading"], ["ui", "UI label"]])], run: ({ o }) => {
     const s = +o.size, cpl = +o.width / (s * 0.5);
     const lh = o.kind === "heading" ? Math.max(1.05, 1.5 - s / 120) : o.kind === "ui" ? 1.3 : Math.min(1.8, Math.max(1.35, 1.35 + (cpl - 45) / 300 + (16 - s) / 80));
-    return { parts: [{ stats: [["Line height", fmt(lh, 2)], ["In px", `${fmt(s * lh, 1)}px`], ["Characters per line", `≈${Math.round(cpl)}`], ["Line length", cpl < 45 ? "Short: fine for narrow columns" : cpl <= 80 ? "Comfortable (45–80)" : "Long: narrow the column or raise the size"]] }, { css: `font-size: ${s / 16}rem;\nline-height: ${+lh.toFixed(2)};\nmax-width: 65ch;`, preview: `max-width:${Math.min(+o.width, 560)}px;padding:22px;border-radius:18px;background:#fff;color:#222;font:${s}px/${lh.toFixed(2)} system-ui;text-align:left`, inner: "Typography is the craft of endowing human language with a durable visual form. Line height gives each line room to breathe, so the eye finds the start of the next line without effort." }] };
+    return { parts: [{ stats: [[km("Line height"), fmt(lh, 2)], [km("In px"), `${fmt(s * lh, 1)}px`], [km("Characters per line"), `≈${Math.round(cpl)}`], [km("Line length"), cpl < 45 ? km("Short: fine for narrow columns") : cpl <= 80 ? km("Comfortable (45–80)") : km("Long: narrow the column or raise the size")]] }, { css: `font-size: ${s / 16}rem;\nline-height: ${+lh.toFixed(2)};\nmax-width: 65ch;`, preview: `max-width:${Math.min(+o.width, 560)}px;padding:22px;border-radius:18px;background:#fff;color:#222;font:${s}px/${lh.toFixed(2)} system-ui;text-align:left`, inner: "Typography is the craft of endowing human language with a durable visual form. Line height gives each line room to breathe, so the eye finds the start of the next line without effort." }] };
   } }),
   d({ slug: "spacing-scale-generator", name: "Spacing Scale Generator", desc: "A consistent spacing scale as CSS variables and Tailwind config", opts: [nm("base", "Base unit", 4, 1, 16, 1, "px"), sel("kind", "Progression", [["linear", "Linear (4, 8, 12…)"], ["tshirt", "T-shirt (doubling-ish)"], ["fib", "Fibonacci"]]), nm("steps", "Steps", 12, 4, 24)], run: ({ o }) => {
     const b = +o.base, n = +o.steps;
@@ -417,15 +418,15 @@ export const DESIGN_TOOLS: KitTool[] = [
   } }),
   d({ slug: "aspect-ratio-calculator", name: "Aspect Ratio Calculator", desc: "Simplify a ratio, fill in a missing side, copy aspect-ratio CSS", opts: [nm("w", "Width", 1920, 1), nm("h", "Height", 1080, 1), nm("nw", "New width", 1280, 0), nm("nh", "…or new height", 0, 0)], run: ({ o }) => {
     const w = +o.w, h = +o.h, g = (a: number, b: number): number => (b ? g(b, a % b) : a), k = g(Math.round(w), Math.round(h)) || 1;
-    const known: Record<string, string> = { "16:9": "HD video, YouTube", "4:3": "Classic screens, iPad", "1:1": "Square posts", "9:16": "Stories, Reels, Shorts", "3:2": "35 mm photos", "4:5": "Instagram portrait", "21:9": "Ultrawide", "2:3": "Pinterest", "5:4": "Large format print" };
+    const known: Record<string, string> = { "16:9": km("HD video, YouTube"), "4:3": km("Classic screens, iPad"), "1:1": km("Square posts"), "9:16": km("Stories, Reels, Shorts"), "3:2": km("35 mm photos"), "4:5": km("Instagram portrait"), "21:9": km("Ultrawide"), "2:3": "Pinterest", "5:4": km("Large format print") };
     const ratio = `${Math.round(w) / k}:${Math.round(h) / k}`;
-    return { parts: [{ stats: [["Ratio", ratio], ["Decimal", fmt(w / h, 4)], ["Known as", known[ratio] ?? "—"], [+o.nh ? "Width at that height" : "Height at that width", +o.nh ? fmt((+o.nh * w) / h, 2) : fmt((+o.nw * h) / w, 2)]] }, { css: `aspect-ratio: ${Math.round(w) / k} / ${Math.round(h) / k};`, preview: `width:${w >= h ? 300 : Math.round((300 * w) / h)}px;aspect-ratio:${w}/${h};border-radius:16px;background:linear-gradient(135deg,#a5b4fc,#f0abfc);display:grid;place-items:center;font:700 20px system-ui;color:#312e81`, inner: ratio }] };
+    return { parts: [{ stats: [[km("Ratio"), ratio], [km("Decimal"), fmt(w / h, 4)], [km("Known as"), known[ratio] ?? "—"], [+o.nh ? km("Width at that height") : km("Height at that width"), +o.nh ? fmt((+o.nh * w) / h, 2) : fmt((+o.nw * h) / w, 2)]] }, { css: `aspect-ratio: ${Math.round(w) / k} / ${Math.round(h) / k};`, preview: `width:${w >= h ? 300 : Math.round((300 * w) / h)}px;aspect-ratio:${w}/${h};border-radius:16px;background:linear-gradient(135deg,#a5b4fc,#f0abfc);display:grid;place-items:center;font:700 20px system-ui;color:#312e81`, inner: ratio }] };
   } }),
   d({ slug: "svg-optimizer", name: "SVG Optimizer", desc: "Strip editor junk, shorten numbers and colours, drop fixed sizes; see the bytes saved", featured: true, input: "text", inputLabel: "SVG code", sample: SVG_SAMPLE, opts: [nm("prec", "Decimals", 2, 0, 6), tog("shortHex", "Shorten colours (#ffffff → #fff)", true), tog("noSize", "Remove width and height (keep viewBox) so it scales"), tog("keepTitle", "Keep <title> (read by screen readers)"), tog("keepIds", "Keep every id (if CSS or scripts use them)"), tog("pretty", "Indent the result (readable, slightly bigger)")], run: ({ text, o }) => {
-    if (!/<svg[\s>]/i.test(text)) return { error: "Paste SVG code (it starts with <svg …>)." };
+    if (!/<svg[\s>]/i.test(text)) return { error: km("Paste SVG code (it starts with <svg …>).") };
     const out = optimizeSvg(text, +o.prec, { shortHex: !!o.shortHex, noSize: !!o.noSize, keepTitle: !!o.keepTitle, keepIds: !!o.keepIds, pretty: !!o.pretty });
     const a = new Blob([text]).size, b = new Blob([out]).size;
-    return { parts: [{ stats: [["Before", bytes(a)], ["After", bytes(b)], ["Saved", a ? `${fmt((1 - b / a) * 100, 1)}%` : "—"]] }, { svg: out, name: "optimized.svg" }, { text: out, lang: "xml", name: "optimized.svg" }] };
+    return { parts: [{ stats: [[km("Before"), bytes(a)], [km("After"), bytes(b)], [km("Saved"), a ? `${fmt((1 - b / a) * 100, 1)}%` : "—"]] }, { svg: out, name: "optimized.svg" }, { text: out, lang: "xml", name: "optimized.svg" }] };
   } }),
   d({ slug: "svg-to-png", name: "SVG to PNG", desc: "Render SVG files to sharp PNGs at any size", input: "files", accept: ".svg,image/svg+xml", opts: [nm("scale", "Scale", 2, 0.25, 16, 0.25, "×"), nm("width", "Or exact width (0 = use scale)", 0, 0, 8000, 1, "px"), tog("bg", "White background")], run: async ({ files, o, progress }) => {
     const out = []; let i = 0;
@@ -433,9 +434,9 @@ export const DESIGN_TOOLS: KitTool[] = [
       const src = await f.text();
       const url = URL.createObjectURL(new Blob([src], { type: "image/svg+xml" }));
       try {
-        if (!/<svg[\s>]/i.test(src)) throw new Error(`“${f.name}” isn't an SVG file.`);
+        if (!/<svg[\s>]/i.test(src)) throw new Error(km("“{name}” isn't an SVG file.", { name: f.name }));
         const img = new Image(); img.src = url;
-        try { await img.decode(); } catch { throw new Error(`“${f.name}” couldn't be drawn: the SVG has an error in it. Try SVG Optimizer or open it in a browser to see where.`); }
+        try { await img.decode(); } catch { throw new Error(km("“{name}” couldn't be drawn: the SVG has an error in it. Try SVG Optimizer or open it in a browser to see where.", { name: f.name })); }
         const w0 = img.naturalWidth || 300, h0 = img.naturalHeight || 150;
         const s = +o.width ? +o.width / w0 : +o.scale;
         const cv = new OffscreenCanvas(Math.max(1, Math.round(w0 * s)), Math.max(1, Math.round(h0 * s)));
@@ -449,13 +450,13 @@ export const DESIGN_TOOLS: KitTool[] = [
     return out.length === 1 ? { image: out[0].blob, name: out[0].name } : { files: out, zip: "svg-png.zip" };
   } }),
   d({ slug: "svg-to-css", name: "SVG to CSS Data URI", desc: "Inline an SVG as a background-image, mask, <img> src or plain data URI, URL-encoded or Base64", input: "text", inputLabel: "SVG code", sample: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.5 2 7.5L12 17l-6.5 4 2-7.5L2 9h7z" fill="#f59e0b"/></svg>', opts: [sel("as", "Use as", [["bg", "CSS background-image"], ["mask", "CSS mask (takes the text colour)"], ["img", "HTML <img>"], ["uri", "Just the data URI"]]), sel("enc", "Encoding", [["url", "URL-encoded (smaller, readable)"], ["b64", "Base64"]]), tog("cur", "Turn fill and stroke colours into currentColor")], run: ({ text, o }) => {
-    if (!/<svg[\s>]/i.test(text)) return { error: "Paste SVG code (it starts with <svg …>)." };
+    if (!/<svg[\s>]/i.test(text)) return { error: km("Paste SVG code (it starts with <svg …>).") };
     const src0 = o.cur ? text.replace(/(fill|stroke)="(?!none|currentColor)[^"]*"/g, '$1="currentColor"') : text;
     const min = optimizeSvg(src0, 3), withNs = /xmlns=/.test(min) ? min : min.replace(/<svg\b/, '<svg xmlns="http://www.w3.org/2000/svg"');
     const enc = encodeURIComponent(withNs.replace(/"/g, "'")).replace(/%20/g, " ").replace(/%3D/g, "=").replace(/%3A/g, ":").replace(/%2F/g, "/").replace(/%27/g, "'");
     const uri = o.enc === "b64" ? `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(withNs)))}` : `data:image/svg+xml,${enc}`;
     const code = o.as === "bg" ? `background-image: url("${uri}");` : o.as === "mask" ? `-webkit-mask: url("${uri}") center / contain no-repeat;\nmask: url("${uri}") center / contain no-repeat;\nbackground-color: currentColor;` : o.as === "img" ? `<img src="${uri.replace(/"/g, "&quot;")}" alt="">` : uri;
-    return { parts: [{ stats: [["SVG", bytes(new Blob([text]).size)], ["Data URI", bytes(uri.length)]] }, { text: code, lang: o.as === "img" ? "html" : o.as === "uri" ? undefined : "css" }, { css: o.as === "mask" ? `-webkit-mask:url("${uri}") center/contain no-repeat;mask:url("${uri}") center/contain no-repeat;background:#4f46e5;width:96px;height:96px` : `background:url("${uri}") center/contain no-repeat;width:96px;height:96px`, preview: "padding:24px" }] };
+    return { parts: [{ stats: [["SVG", bytes(new Blob([text]).size)], [km("Data URI"), bytes(uri.length)]] }, { text: code, lang: o.as === "img" ? "html" : o.as === "uri" ? undefined : "css" }, { css: o.as === "mask" ? `-webkit-mask:url("${uri}") center/contain no-repeat;mask:url("${uri}") center/contain no-repeat;background:#4f46e5;width:96px;height:96px` : `background:url("${uri}") center/contain no-repeat;width:96px;height:96px`, preview: "padding:24px" }] };
   } }),
   d({ slug: "svg-inspector", name: "SVG Inspector", desc: "Size, viewBox, elements, colours and fonts used in an SVG", input: "text", sample: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80" viewBox="0 0 120 80"><rect width="120" height="80" rx="12" fill="#1e293b"/><circle cx="40" cy="40" r="20" fill="#f43f5e"/><text x="70" y="46" font-family="Arial" fill="#ffffff">Hi</text></svg>', run: ({ text }) => {
     const doc = new DOMParser().parseFromString(text, "image/svg+xml");
@@ -466,21 +467,21 @@ export const DESIGN_TOOLS: KitTool[] = [
     const colors = new Set<string>(), fonts = new Set<string>();
     [root, ...all].forEach((e) => { for (const at of ["fill", "stroke", "stop-color", "color"]) { const v = e.getAttribute(at); if (v && v !== "none" && !v.startsWith("url")) colors.add(v.toLowerCase()); } const st = e.getAttribute("style") ?? ""; st.replace(/(?:fill|stroke|stop-color):\s*([^;]+)/g, (_, c) => { colors.add(c.trim().toLowerCase()); return ""; }); const ff = e.getAttribute("font-family"); if (ff) fonts.add(ff); });
     const risky = all.filter((e) => /^(script|foreignObject)$/i.test(e.tagName) || [...e.attributes].some((a) => /^on/i.test(a.name) || /javascript:/i.test(a.value))).length;
-    return { parts: [{ stats: [["Size", bytes(new Blob([text]).size)], ["width × height", `${root.getAttribute("width") ?? "auto"} × ${root.getAttribute("height") ?? "auto"}`], ["viewBox", root.getAttribute("viewBox") ?? "none"], ["Elements", all.length], ["Colours", colors.size], ["Fonts", [...fonts].join(", ") || "none"], ["Scripts or event handlers", risky ? `${risky} found ⚠` : "None"]] }, { swatches: [...colors].filter((c) => parseColor(c)) }, { table: { head: ["Element", "Count"], rows: Object.entries(counts).sort((a, b) => b[1] - a[1]) } }] };
+    return { parts: [{ stats: [[km("Size"), bytes(new Blob([text]).size)], ["width × height", `${root.getAttribute("width") ?? "auto"} × ${root.getAttribute("height") ?? "auto"}`], ["viewBox", root.getAttribute("viewBox") ?? "none"], [km("Elements"), all.length], [km("Colours"), colors.size], [km("Fonts"), [...fonts].join(", ") || km("none")], [km("Scripts or event handlers"), risky ? km("{n} found ⚠", { n: risky }) : km("None")]] }, { swatches: [...colors].filter((c) => parseColor(c)) }, { table: { head: [km("Element"), km("Count")], rows: Object.entries(counts).sort((a, b) => b[1] - a[1]) } }] };
   } }),
   d({ slug: "font-inspector", name: "Font Inspector", desc: "Name, weight, glyph count, licence and a live preview of a TTF, OTF or WOFF", input: "file", accept: ".ttf,.otf,.woff,.woff2,font/*", opts: [tx("t", "Preview text", "Sphinx of black quartz, judge my vow"), rg("size", "Size", 40, 10, 120, 1, "px")], run: async ({ files, o }) => {
     const buf = await files[0].arrayBuffer();
     let info: [string, string | number][] = [], family = files[0].name;
-    try { const r = await fontInfo(buf); info = r.out; family = r.family; } catch (e) { info = [["Note", (e as Error).message]]; }
+    try { const r = await fontInfo(buf); info = r.out; family = r.family; } catch (e) { info = [[km("Note"), (e as Error).message]]; }
     const fam = `kitfont-${Math.abs([...files[0].name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7))}`;
     let ok = true;
     try { const ff = new FontFace(fam, buf); await ff.load(); document.fonts.add(ff); } catch { ok = false; }
     const t = esc(String(o.t));
-    return { parts: [{ stats: info }, ok ? { css: `@font-face {\n  font-family: "${family}";\n  src: url("${files[0].name}");\n  font-display: swap;\n}`, preview: "max-width:100%;padding:24px;border-radius:20px;background:#fff;color:#111;text-align:left;overflow:hidden", inner: `<div style="font-family:'${fam}';font-size:${o.size}px;line-height:1.2">${t}</div><div style="font-family:'${fam}';font-size:18px;margin-top:12px;word-break:break-all">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 !?&amp;@€₹</div>` } : { error: "The browser couldn't load this font for a preview." }] };
+    return { parts: [{ stats: info }, ok ? { css: `@font-face {\n  font-family: "${family}";\n  src: url("${files[0].name}");\n  font-display: swap;\n}`, preview: "max-width:100%;padding:24px;border-radius:20px;background:#fff;color:#111;text-align:left;overflow:hidden", inner: `<div style="font-family:'${fam}';font-size:${o.size}px;line-height:1.2">${t}</div><div style="font-family:'${fam}';font-size:18px;margin-top:12px;word-break:break-all">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 !?&amp;@€₹</div>` } : { error: km("The browser couldn't load this font for a preview.") }] };
   } }),
   d({ slug: "palette-exporter", name: "Palette Exporter", desc: "Turn a list of colours into CSS, SCSS, Tailwind, JSON or Swift", input: "text", sample: "primary #4f46e5\nsecondary #ec4899\naccent #f59e0b\nsurface #f8fafc\nink #0f172a", opts: [sel("as", "Format", [["css", "CSS variables"], ["scss", "SCSS"], ["tailwind", "Tailwind config"], ["json", "JSON / design tokens"], ["swift", "SwiftUI"], ["android", "Android XML"]])], run: ({ text, o }) => {
     const items = lines(text).map((l, i) => { const m = l.trim().match(/^(.*?)[\s:=,]*((?:#|rgb|hsl|oklch|lab|lch|hwb)[^\s]*|[a-z]+)$/i); if (!l.trim()) return null; const c = parseColor(m ? m[2] : l.trim()); if (!c) return null; const name = (m?.[1] || `color-${i + 1}`).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || `color-${i + 1}`; return { name, hex: hex(c) }; }).filter((x): x is { name: string; hex: string } => !!x);
-    if (!items.length) return { error: "Enter colours, one per line, optionally with a name before each." };
+    if (!items.length) return { error: km("Enter colours, one per line, optionally with a name before each.") };
     const camel = (s: string) => s.replace(/-(\w)/g, (_, c) => c.toUpperCase());
     const out = { css: `:root {\n${items.map((x) => `  --${x.name}: ${x.hex};`).join("\n")}\n}`, scss: items.map((x) => `$${x.name}: ${x.hex};`).join("\n"), tailwind: `// tailwind.config.js → theme.extend.colors\n{\n${items.map((x) => `  "${x.name}": "${x.hex}",`).join("\n")}\n}`, json: JSON.stringify(Object.fromEntries(items.map((x) => [x.name, { $type: "color", $value: x.hex }])), null, 2), swift: `import SwiftUI\n\nextension Color {\n${items.map((x) => { const c = parseColor(x.hex)!; return `  static let ${camel(x.name)} = Color(red: ${(c.r / 255).toFixed(3)}, green: ${(c.g / 255).toFixed(3)}, blue: ${(c.b / 255).toFixed(3)})`; }).join("\n")}\n}`, android: `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n${items.map((x) => `  <color name="${x.name.replace(/-/g, "_")}">${x.hex.toUpperCase()}</color>`).join("\n")}\n</resources>` }[String(o.as) as "css"];
     return { parts: [{ swatches: items.map((x) => x.hex) }, { text: out, name: { css: "colors.css", scss: "_colors.scss", tailwind: "colors.js", json: "tokens.json", swift: "Colors.swift", android: "colors.xml" }[String(o.as) as "css"] }] };

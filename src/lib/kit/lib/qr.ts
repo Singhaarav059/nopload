@@ -1,6 +1,7 @@
 // QR Code encoder (ISO/IEC 18004), byte mode, versions 1–40, all four error
 // correction levels, automatic mask choice. Follows the structure of Project
 // Nayuki's reference implementation (MIT), written fresh and trimmed.
+import { km } from "../msg";
 
 export type Ecc = "L" | "M" | "Q" | "H";
 const ECC_ORD: Record<Ecc, number> = { L: 0, M: 1, Q: 2, H: 3 };
@@ -54,7 +55,7 @@ export function qrMatrix(text: string, ecc: Ecc = "M"): boolean[][] {
     const cap = dataCodewords(ver, ecc) * 8;
     if (4 + (ver < 10 ? 8 : 16) + bytes.length * 8 <= cap) break;
   }
-  if (ver > 40) throw new Error("Too much data for a QR code (about 2,900 bytes at most).");
+  if (ver > 40) throw new Error(km("Too much data for a QR code (about 2,900 bytes at most)."));
   // Upgrade ECC when it still fits.
   for (const e of ["M", "Q", "H"] as Ecc[]) if (ECC_ORD[e] > ECC_ORD[ecc] && 4 + (ver < 10 ? 8 : 16) + bytes.length * 8 <= dataCodewords(ver, e) * 8) ecc = e;
   const bits: number[] = [];

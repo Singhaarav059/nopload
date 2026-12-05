@@ -1,5 +1,7 @@
 // EXIF from JPEG (APP1), PNG (eXIf) and WebP (EXIF chunk), and lossless
 // metadata stripping for JPEG and PNG. Reads IFD0, the Exif IFD and GPS.
+import { km } from "../msg";
+
 
 const TAGS: Record<number, string> = {
   0x010f: "Make", 0x0110: "Model", 0x0112: "Orientation", 0x011a: "XResolution", 0x011b: "YResolution", 0x0128: "ResolutionUnit", 0x0131: "Software", 0x0132: "DateTime", 0x013b: "Artist", 0x8298: "Copyright", 0x010e: "ImageDescription",
@@ -460,7 +462,7 @@ export function editImage(buf: ArrayBuffer, e: ExifEdits): Uint8Array | string {
     let tiff = writeDirs(d);
     // An APP1 segment holds at most 64 KB: without room, the preview thumbnail goes.
     if (tiff.length + 8 > 0xffff) { d.ifd1 = []; d.thumb = null; tiff = writeDirs(d); }
-    if (tiff.length + 8 > 0xffff) return "These details don't fit in a JPEG's EXIF block (64 KB).";
+    if (tiff.length + 8 > 0xffff) return km("These details don't fit in a JPEG's EXIF block (64 KB).");
     const seg = new Uint8Array(10 + tiff.length); seg.set([0xff, 0xe1, (tiff.length + 8) >> 8, (tiff.length + 8) & 255, 0x45, 0x78, 0x69, 0x66, 0, 0]); seg.set(tiff, 10);
     return at >= 0 ? join([src.subarray(0, at), seg, src.subarray(end)]) : join([src.subarray(0, after), seg, src.subarray(after)]);
   }
@@ -483,11 +485,11 @@ export function editImage(buf: ArrayBuffer, e: ExifEdits): Uint8Array | string {
     if (!vp8x) {
       // A simple WebP (one VP8 or VP8L chunk): add the VP8X header that makes room for EXIF, sized from the picture's own header.
       const img = chunks.find((c) => c.type === "VP8 " || c.type === "VP8L");
-      if (!img || img.b.length < 18) return "This WebP couldn't be read.";
+      if (!img || img.b.length < 18) return km("This WebP couldn't be read.");
       const b = img.b, q = new DataView(b.buffer, b.byteOffset);
       let w: number, h: number, alpha = false;
-      if (img.type === "VP8 ") { if (b[11] !== 0x9d || b[12] !== 0x01 || b[13] !== 0x2a) return "This WebP couldn't be read."; w = q.getUint16(14, true) & 0x3fff; h = q.getUint16(16, true) & 0x3fff; }
-      else { if (b[8] !== 0x2f) return "This WebP couldn't be read."; const v = q.getUint32(9, true); w = (v & 0x3fff) + 1; h = ((v >> 14) & 0x3fff) + 1; alpha = ((v >>> 28) & 1) === 1; }
+      if (img.type === "VP8 ") { if (b[11] !== 0x9d || b[12] !== 0x01 || b[13] !== 0x2a) return km("This WebP couldn't be read."); w = q.getUint16(14, true) & 0x3fff; h = q.getUint16(16, true) & 0x3fff; }
+      else { if (b[8] !== 0x2f) return km("This WebP couldn't be read."); const v = q.getUint32(9, true); w = (v & 0x3fff) + 1; h = ((v >> 14) & 0x3fff) + 1; alpha = ((v >>> 28) & 1) === 1; }
       const x = new Uint8Array(18); x.set([0x56, 0x50, 0x38, 0x58, 10, 0, 0, 0, alpha ? 0x10 : 0]);
       x[12] = (w - 1) & 255; x[13] = ((w - 1) >> 8) & 255; x[14] = ((w - 1) >> 16) & 255; x[15] = (h - 1) & 255; x[16] = ((h - 1) >> 8) & 255; x[17] = ((h - 1) >> 16) & 255;
       vp8x = { type: "VP8X", b: x }; chunks.unshift(vp8x);
@@ -501,20 +503,20 @@ export function editImage(buf: ArrayBuffer, e: ExifEdits): Uint8Array | string {
     const r = new Uint8Array(12 + body.length); r.set(src.subarray(0, 12)); r.set(body, 12); new DataView(r.buffer).setUint32(4, 4 + body.length, true);
     return r;
   }
-  return "Only JPEG, PNG and WebP can be edited here.";
+  return km("Only JPEG, PNG and WebP can be edited here.");
 }
 
 // A TIFF with its resolution set (dpi/1 per inch). The first directory is copied to the end of the
 // file with the three entries replaced or added, and the header pointed at it; the picture data and
 // every other entry stay where they are.
 export function setTiffDpi(src: Uint8Array, dpi: number): Uint8Array | string {
-  if (src.length < 8) return "This TIFF couldn't be read.";
+  if (src.length < 8) return km("This TIFF couldn't be read.");
   const dv = new DataView(src.buffer, src.byteOffset, src.byteLength), le = dv.getUint16(0) === 0x4949;
-  if (dv.getUint16(2, le) !== 42) return src.length > 8 && dv.getUint16(2, le) === 43 ? "BigTIFF files aren't supported." : "This TIFF couldn't be read.";
+  if (dv.getUint16(2, le) !== 42) return src.length > 8 && dv.getUint16(2, le) === 43 ? km("BigTIFF files aren't supported.") : km("This TIFF couldn't be read.");
   const off = dv.getUint32(4, le);
-  if (off + 2 > src.length) return "This TIFF couldn't be read.";
+  if (off + 2 > src.length) return km("This TIFF couldn't be read.");
   const n = dv.getUint16(off, le);
-  if (off + 2 + n * 12 + 4 > src.length) return "This TIFF couldn't be read.";
+  if (off + 2 + n * 12 + 4 > src.length) return km("This TIFF couldn't be read.");
   const entries: Uint8Array[] = [], next = dv.getUint32(off + 2 + n * 12, le);
   for (let i = 0; i < n; i++) { const e = src.subarray(off + 2 + i * 12, off + 14 + i * 12), tag = new DataView(e.buffer, e.byteOffset).getUint16(0, le); if (tag !== 0x011a && tag !== 0x011b && tag !== 0x0128) entries.push(e); }
   const base = src.length + (src.length & 1), count = entries.length + 3, ratAt = base + 2 + count * 12 + 4, total = ratAt + 8;

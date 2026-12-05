@@ -10,6 +10,7 @@
 import { VENDOR } from "../../vendor";
 import { ctx, type Cv } from "./img";
 import { learnSqueeze, squeezeProgress, squeezeSeconds } from "./squeeze-time";
+import { km } from "../msg";
 
 // The extra choices a format can take. Anything left out uses the format's default.
 export type EncOpts = {
@@ -106,7 +107,7 @@ async function squeezeRun(bytes: Uint8Array, level: number): Promise<Uint8Array>
       const j = st.jobs.get(data.id);
       st.jobs.delete(data.id);
       if (data.broken) drop();
-      if (data.out) j?.res(data.out); else j?.rej(new Error(`PNG squeeze (oxipng) failed: ${data.error}`));
+      if (data.out) j?.res(data.out); else j?.rej(new Error(km("PNG squeeze (oxipng) failed: {why}", { why: String(data.error) })));
       if (!st.jobs.size && oxiWorker === st) { clearTimeout(st.idle); st.idle = setTimeout(drop, 30_000); }
     };
     // The worker script or its WASM couldn't load: finish waiting jobs here.
@@ -135,7 +136,7 @@ export async function encodeWebp(c: Cv, quality: number, o: EncOpts = {}): Promi
     alpha_quality: 100, lossless: o.lossless ? 1 : 0, exact: 0, image_hint: 0, emulate_jpeg_size: 0, thread_level: 0, low_memory: 0, near_lossless: 100,
     use_delta_palette: 0, use_sharp_yuv: 0,
   });
-  if (!out) throw new Error("The WebP encoder failed on this picture.");
+  if (!out) throw new Error(km("The WebP encoder failed on this picture."));
   return blob(out, "image/webp");
 }
 
@@ -146,7 +147,7 @@ export async function encodeAvif(c: Cv, quality: number, o: EncOpts = {}): Promi
     speed: Math.max(0, Math.min(10, Math.round(o.speed ?? 6))), subsample: o.lossless ? 3 : 1, chromaDeltaQ: false, sharpness: 0, tune: 0,
     enableSharpYUV: false, bitDepth: 8, lossless: !!o.lossless,
   });
-  if (!out) throw new Error("The AVIF encoder failed on this picture.");
+  if (!out) throw new Error(km("The AVIF encoder failed on this picture."));
   return blob(out, "image/avif");
 }
 
@@ -156,7 +157,7 @@ export async function encodeJxl(c: Cv, quality: number, o: EncOpts = {}): Promis
     effort: Math.max(1, Math.min(9, Math.round(o.effort ?? 7))), quality: o.lossless ? 100 : Math.round(quality * 100), progressive: !!o.progressive,
     epf: -1, lossyPalette: false, decodingSpeedTier: 0, photonNoiseIso: 0, lossyModular: false, lossless: !!o.lossless,
   });
-  if (!out) throw new Error("The JPEG XL encoder failed on this picture.");
+  if (!out) throw new Error(km("The JPEG XL encoder failed on this picture."));
   return blob(out, "image/jxl");
 }
 

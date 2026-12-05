@@ -5,6 +5,7 @@
 import { loadImage } from "../../pdf/images";
 
 import type { EncOpts } from "./encoders";
+import { km } from "../msg";
 
 export type Fmt = "png" | "jpeg" | "webp" | "avif" | "jxl" | "tiff" | "gif" | "bmp" | "ico" | "same";
 export type Cv = OffscreenCanvas;
@@ -15,7 +16,7 @@ export type G = OffscreenCanvasRenderingContext2D;
 export const MAX_SIDE = 32767, MAX_AREA = 268_000_000;
 export const canvas = (w: number, h: number): Cv => {
   const W = Math.max(1, Math.round(w)), H = Math.max(1, Math.round(h));
-  if (!Number.isFinite(W * H) || W > MAX_SIDE || H > MAX_SIDE || W * H > MAX_AREA) throw new Error(`That would be ${Number.isFinite(W) ? W.toLocaleString("en") : "∞"} × ${Number.isFinite(H) ? H.toLocaleString("en") : "∞"} px (${Number.isFinite(W * H) ? Math.round((W * H) / 1e6).toLocaleString("en") : "∞"} megapixels): bigger than a browser can draw. Pick a smaller size.`);
+  if (!Number.isFinite(W * H) || W > MAX_SIDE || H > MAX_SIDE || W * H > MAX_AREA) throw new Error(km("That would be {w} × {h} px ({mp} megapixels): bigger than a browser can draw. Pick a smaller size.", { w: Number.isFinite(W) ? W.toLocaleString("en") : "∞", h: Number.isFinite(H) ? H.toLocaleString("en") : "∞", mp: Number.isFinite(W * H) ? Math.round((W * H) / 1e6).toLocaleString("en") : "∞" }));
   return new OffscreenCanvas(W, H);
 };
 export const ctx = (c: Cv) => c.getContext("2d", { willReadFrequently: true }) as G;
@@ -29,12 +30,12 @@ export const prepareImageCode = () => Promise.all([
 ]).catch(() => {});
 
 export async function decode(file: Blob): Promise<ImageBitmap> {
-  const name = file instanceof File && file.name ? `“${file.name}”` : "That file";
-  if (!file.size) throw new Error(`${name} is empty (0 bytes). Pick the picture again.`);
+  const name = file instanceof File && file.name ? `“${file.name}”` : km("That file");
+  if (!file.size) throw new Error(km("{name} is empty (0 bytes). Pick the picture again.", { name }));
   try { return await loadImage(file); }
   catch {
     try { return await createImageBitmap(file, { imageOrientation: "from-image" }); }
-    catch { throw new Error(`${name} couldn't be opened as a picture. It may be damaged, or a type this browser can't read (JPG, PNG, WebP, GIF, AVIF, BMP, SVG, HEIC and TIFF work).`); }
+    catch { throw new Error(km("{name} couldn't be opened as a picture. It may be damaged, or a type this browser can't read (JPG, PNG, WebP, GIF, AVIF, BMP, SVG, HEIC and TIFF work).", { name })); }
   }
 }
 
@@ -105,7 +106,7 @@ async function encodeOnly(c: Cv, fmt: Fmt, quality: number, mozjpeg: boolean, x:
         const d = g.getImageData(0, 0, flat.width, flat.height).data, rgb = new Uint8Array(flat.width * flat.height * 3);
         for (let i = 0, j = 0; i < d.length; i += 4, j += 3) { rgb[j] = d[i]; rgb[j + 1] = d[i + 1]; rgb[j + 2] = d[i + 2]; }
         return new Blob([(await encodeJpeg({ w: flat.width, h: flat.height, ch: 3, data: rgb }, Math.round(quality * 100), { progressive: x.progressive ?? true, sub: x.subsample === "444" ? 1 : x.subsample === "420" ? 2 : undefined })) as BlobPart], { type: "image/jpeg" });
-      } catch { if (x.progressive === false || x.subsample) throw new Error("The JPG encoder couldn't start, so these JPG settings can't be applied. Reload the page and try again."); }
+      } catch { if (x.progressive === false || x.subsample) throw new Error(km("The JPG encoder couldn't start, so these JPG settings can't be applied. Reload the page and try again.")); }
     }
     return flat.convertToBlob({ type: "image/jpeg", quality });
   }

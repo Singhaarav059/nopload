@@ -1,11 +1,12 @@
 // Audio and video helpers: decode with Web Audio, render offline, write WAV,
 // and re-encode video in real time through a canvas and MediaRecorder.
+import { km } from "../msg";
 
 export async function decodeAudio(file: Blob): Promise<AudioBuffer> {
   const Ctx = (globalThis.AudioContext ?? (globalThis as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext);
   const ac = new Ctx();
   try { return await ac.decodeAudioData(await file.arrayBuffer()); }
-  catch { throw new Error("This browser can't decode that file's audio. WAV, MP3, AAC/M4A, OGG, FLAC and WebM usually work."); }
+  catch { throw new Error(km("This browser can't decode that file's audio. WAV, MP3, AAC/M4A, OGG, FLAC and WebM usually work.")); }
   finally { void ac.close(); }
 }
 
@@ -77,7 +78,7 @@ export const parseTime = (t: string | number) => { const s = String(t).trim(); i
 export async function videoEl(file: Blob): Promise<{ v: HTMLVideoElement; url: string }> {
   const url = URL.createObjectURL(file), v = document.createElement("video");
   v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
-  await new Promise<void>((ok, bad) => { v.onloadedmetadata = () => ok(); v.onerror = () => bad(new Error("This browser can't play that video. MP4 (H.264) and WebM work everywhere.")); });
+  await new Promise<void>((ok, bad) => { v.onloadedmetadata = () => ok(); v.onerror = () => bad(new Error(km("This browser can't play that video. MP4 (H.264) and WebM work everywhere."))); });
   // Some files report Infinity until seeked to the end.
   if (!Number.isFinite(v.duration)) { v.currentTime = 1e9; await new Promise((r) => (v.onseeked = r)); v.currentTime = 0; await new Promise((r) => (v.onseeked = r)); }
   return { v, url };
@@ -108,7 +109,7 @@ export async function reencode(file: Blob, o: { start?: number; end?: number; wi
       } catch { /* no audio track */ }
     }
     const mime = recorderMime(o.format ?? "webm", o.strict);
-    if (!mime) throw new Error(o.strict ? `This browser's recorder can't make ${o.format === "mp4" ? "MP4" : "WebM"}.` : "This browser can't record video (MediaRecorder).");
+    if (!mime) throw new Error(o.strict ? km("This browser's recorder can't make {format}.", { format: o.format === "mp4" ? "MP4" : "WebM" }) : km("This browser can't record video (MediaRecorder)."));
     const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: o.bitrate ?? 2_500_000 });
     const chunks: Blob[] = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     await seek(v, start);
