@@ -582,7 +582,8 @@ export const TEXT_TOOLS: KitTool[] = [
       if (o.unique) { const seen = new Set<string>(); rows = rows.filter((r) => !seen.has(r[2]) && !!seen.add(r[2])); }
       return { table: { head: ["Type", "Text", "URL", "Kind"], rows } };
     } }),
-  t({ slug: "markdown-formatter", name: "Markdown Formatter", desc: "Tidy headings, bullets and spacing", sample: "#Title\n\n\n\n* one\n+ two   \n##Next", run: ({ text }) => ({ text: formatMarkdown(text), lang: "markdown", name: "document.md" }) }),
+  t({ slug: "markdown-formatter", name: "Markdown Formatter", desc: "Tidy headings, bullets, numbered lists, indents and spacing", sample: "#Title\n\n\n\n* one\n\t+ nested\n+ two   \n##Next\n3. first\n7. second", opts: [sel("bullet", "Bullet mark", [["-", "- (dash)"], ["*", "* (star)"], ["+", "+ (plus)"]]), sel("numbers", "Numbered lists", [["keep", "Keep the numbers"], ["renumber", "Number them 1, 2, 3"], ["ones", "All 1. (Markdown counts)"]]), sel("indent", "List indents", [["keep", "Keep as typed"], ["2", "2 spaces a level"], ["4", "4 spaces a level"]]), tog("headingGap", "Blank line around headings", true)],
+    run: ({ text, o }) => ({ text: formatMarkdown(text, { bullet: o.bullet as "-", numbers: o.numbers as "keep", indent: o.indent as "keep", headingGap: !!o.headingGap }), lang: "markdown", name: "document.md" }) }),
   t({ slug: "duplicate-word-finder", name: "Duplicate Word Finder", desc: "Spot words typed twice in a row (the the) and the words you lean on most", sample: "This is is a test of the the tool. The tool is a test.",
     opts: [tog("ci", "Ignore upper and lower case", true), nm("min", "Shortest word to count", 3, 1, 30), tog("stop", "Skip common words in the counts", true), tog("fix", "Give me the text with doubled words removed")],
     run: ({ text, o }) => {

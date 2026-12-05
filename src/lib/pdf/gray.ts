@@ -43,6 +43,8 @@ class Greyer {
   ctx: PDFContext;
   done = new Set<PDFObject>();
   left = 0;
+  // Pictures left in colour: only text and drawings turn grey.
+  keepImages = false;
   constructor(public doc: PDFDocument) {
     this.ctx = doc.context;
   }
@@ -406,6 +408,7 @@ class Greyer {
   // An inline image (BI … ID data EI) in RGB or CMYK, 8 bits, unfiltered or
   // Flate without a predictor, is written again in grey.
   inline(b: Uint8Array, start: number, end: number, dict: Record<string, string | number>, edits: [number, number, string][], named: (n: string) => Space | null) {
+    if (this.keepImages) return;
     const cs = dict.CS ?? dict.ColorSpace;
     const sp = typeof cs === "string" ? named(cs.replace(/^\//, "")) : null;
     if (!sp?.toGray || sp.n === 1) return;
@@ -474,9 +477,10 @@ class Greyer {
   }
 }
 
-export async function grayscale(file: File, progress?: Progress): Promise<Output[]> {
+export async function grayscale(file: File, progress?: Progress, o: { images?: boolean } = {}): Promise<Output[]> {
   const { doc } = await openForEdit(await bytesOf(file), file.name);
   const g = new Greyer(doc);
+  g.keepImages = o.images === false;
   const ctx = doc.context;
   const pages = doc.getPages();
   for (const page of pages) {
@@ -507,7 +511,8 @@ export async function grayscale(file: File, progress?: Progress): Promise<Output
   }
   // Output intents name a colour printer profile; a grey file has no use for it.
   doc.catalog.delete(N("OutputIntents"));
-  await g.convertImages(progress);
+  // Pictures stay in colour when asked: only text and drawings turn grey.
+  if (!g.keepImages) await g.convertImages(progress);
   let bytes = await doc.save({ useObjectStreams: true, addDefaultPage: false, updateFieldAppearances: false });
   // pdf-lib keeps the colour streams that were replaced; qpdf writes only what is still used.
   try {

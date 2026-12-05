@@ -169,13 +169,44 @@ export function htmlToMarkdown(html: string): string {
 }
 
 // Tidy Markdown: one blank line between blocks, "-" bullets, "#" headings with a space.
-export function formatMarkdown(md: string) {
+// Tidies Markdown: a space after heading marks, one bullet mark, no trailing
+// spaces, at most one blank line. Options: the bullet, how numbered lists are
+// numbered, a blank line around headings, and list indents as spaces.
+export type MdFormat = { bullet?: "-" | "*" | "+"; numbers?: "keep" | "renumber" | "ones"; headingGap?: boolean; indent?: "keep" | "2" | "4" };
+export function formatMarkdown(md: string, o: MdFormat = {}) {
+  const bullet = o.bullet ?? "-";
   let fence = false;
-  return md.replace(/\r\n?/g, "\n").split("\n").map((l) => {
-    if (/^(```|~~~)/.test(l)) fence = !fence;
-    if (fence) return l;
-    return l.replace(/^(#{1,6})([^#\s])/, "$1 $2").replace(/^(\s*)[*+]\s+/, "$1- ").replace(/\s+$/, "");
-  }).join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+  const counters: number[] = [];
+  const widths: number[] = [];
+  const out: string[] = [];
+  for (const raw of md.replace(/\r\n?/g, "\n").split("\n")) {
+    if (/^\s*(```|~~~)/.test(raw)) { fence = !fence; out.push(raw); continue; }
+    if (fence) { out.push(raw); continue; }
+    let l = raw.replace(/\s+$/, "");
+    // List indents: tabs and odd widths to steps of 2 or 4 spaces.
+    if (o.indent && o.indent !== "keep") {
+      const m = l.match(/^([ \t]*)(?=([-*+]|\d+[.)])\s)/);
+      if (m) {
+        // Each deeper indent seen is one level more, however wide it was typed.
+        const w = m[1].replace(/\t/g, "    ").length;
+        while (widths.length && widths[widths.length - 1] > w) widths.pop();
+        if (!widths.length || widths[widths.length - 1] < w) widths.push(w);
+        l = " ".repeat((widths.length - 1) * Number(o.indent)) + l.slice(m[1].length);
+      } else if (l.trim() && !/^\s/.test(l)) widths.length = 0;
+    }
+    l = l.replace(/^(#{1,6})([^#\s])/, "$1 $2").replace(/^(\s*)[-*+]\s+/, `$1${bullet} `);
+    const num = l.match(/^(\s*)(\d+)([.)])\s+/);
+    if (num) {
+      const depth = num[1].length;
+      counters.length = depth + 1;
+      counters[depth] = (counters[depth] ?? 0) + 1;
+      if (o.numbers === "renumber") l = l.replace(/^(\s*)\d+/, `$1${counters[depth]}`);
+      else if (o.numbers === "ones") l = l.replace(/^(\s*)\d+/, "$11");
+    } else if (l.trim() && !/^\s/.test(l)) counters.length = 0;
+    if (o.headingGap && /^#{1,6}\s/.test(l)) { if (out.length && out[out.length - 1] !== "") out.push(""); out.push(l, ""); continue; }
+    out.push(l);
+  }
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
 }
 
 export const MD_CSS = `body{font:15px/1.6 system-ui,sans-serif;color:#1d1d1b;max-width:760px;margin:0 auto;padding:16px}

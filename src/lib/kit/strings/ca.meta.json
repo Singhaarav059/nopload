@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "Extractor d’enllaços de Markdown",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "Llista tots els enllaços i imatges d’un fitxer Markdown, i comprova quins són relatius o tenen una forma incorrecta",
 "Markdown Formatter": "Formatador de Markdown",
-"Tidy headings, bullets and spacing": "Endreça títols, pics i espaiat",
+"Tidy headings, bullets, numbered lists, indents and spacing": "Endreça títols, pics, llistes numerades, sagnats i espais",
 "Duplicate Word Finder": "Cercador de paraules duplicades",
 "Spot words typed twice in a row (the the) and the words you lean on most": "Detecta paraules escrites dues vegades seguides (el el) i les paraules que més repeteixes",
 "Repeated Phrase Finder": "Cercador de frases repetides",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "Canvi de nom de fitxers en lot",
 "Rename many files with numbering, find and replace, case and dates": "Canvia el nom de molts fitxers amb numeració, cerca i substitució, majúscules i dates",
 "Duplicate File Finder": "Cercador de fitxers duplicats",
-"Find identical files by content (SHA-256), whatever their names": "Troba fitxers idèntics pel contingut (SHA-256), tinguin el nom que tinguin",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "Troba fitxers idèntics pel contingut (SHA-256) o pel mateix nom, de qualsevol carpeta",
 "Compare Two Files": "Compara dos fitxers",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "Són idèntics dos fitxers? Mides, sumes de verificació i cada interval de bytes que difereix",
 "Hex Viewer": "Visualitzador hexadecimal",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "FLAC a MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Converteix fitxers FLAC a MP3 (o a qualsevol altre format) al navegador, en lot",
 "MP3 to WAV": "MP3 a WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Converteix fitxers MP3 a WAV (o a qualsevol altre format) al navegador, en lot"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Converteix fitxers MP3 a WAV (o a qualsevol altre format) al navegador, en lot",
+"Tidy headings, bullets and spacing": "Endreça títols, pics i espaiat",
+"Find identical files by content (SHA-256), whatever their names": "Troba fitxers idèntics pel contingut (SHA-256), tinguin el nom que tinguin"
 }

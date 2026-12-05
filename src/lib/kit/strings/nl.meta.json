@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "Links uit Markdown halen",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "Toon elke link en afbeelding in een Markdown-bestand, en controleer welke relatief of verkeerd gevormd zijn",
 "Markdown Formatter": "Markdown-formatter",
-"Tidy headings, bullets and spacing": "Koppen, opsommingstekens en spatiëring netjes maken",
+"Tidy headings, bullets, numbered lists, indents and spacing": "Ruimt koppen, opsommingen, genummerde lijsten, inspringing en witruimte op",
 "Duplicate Word Finder": "Dubbele woorden vinden",
 "Spot words typed twice in a row (the the) and the words you lean on most": "Spot woorden die twee keer achter elkaar staan (de de) en de woorden die je het vaakst gebruikt",
 "Repeated Phrase Finder": "Herhaalde zinsdelen vinden",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "Bestanden in bulk hernoemen",
 "Rename many files with numbering, find and replace, case and dates": "Hernoem veel bestanden met nummering, zoeken en vervangen, hoofdletters en datums",
 "Duplicate File Finder": "Dubbele bestanden vinden",
-"Find identical files by content (SHA-256), whatever their names": "Vind identieke bestanden op inhoud (SHA-256), hoe ze ook heten",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "Vindt identieke bestanden op inhoud (SHA-256) of dezelfde naam, uit welke map ook",
 "Compare Two Files": "Twee bestanden vergelijken",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "Zijn twee bestanden identiek? Groottes, checksums en elk bytebereik dat verschilt",
 "Hex Viewer": "Hex-viewer",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "FLAC naar MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Converteer FLAC-bestanden naar MP3 (of een ander formaat) in je browser, in bulk",
 "MP3 to WAV": "MP3 naar WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Converteer MP3-bestanden naar WAV (of een ander formaat) in je browser, in bulk"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Converteer MP3-bestanden naar WAV (of een ander formaat) in je browser, in bulk",
+"Tidy headings, bullets and spacing": "Koppen, opsommingstekens en spatiëring netjes maken",
+"Find identical files by content (SHA-256), whatever their names": "Vind identieke bestanden op inhoud (SHA-256), hoe ze ook heten"
 }

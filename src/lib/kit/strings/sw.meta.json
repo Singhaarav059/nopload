@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "Kitoa viungo vya Markdown",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "Orodhesha kila kiungo na picha kwenye faili ya Markdown, na ukague vipi ni vya kurejelea au vilivyoharibika kimuundo",
 "Markdown Formatter": "Kipangaji cha Markdown",
-"Tidy headings, bullets and spacing": "Panga vichwa, vitone na nafasi",
+"Tidy headings, bullets, numbered lists, indents and spacing": "Hupanga vichwa, vitone, orodha zenye namba, ujongezaji na nafasi",
 "Duplicate Word Finder": "Kitafuta maneno yanayojirudia",
 "Spot words typed twice in a row (the the) and the words you lean on most": "Gundua maneno yaliyoandikwa mara mbili mfululizo (the the) na maneno unayoyategemea zaidi",
 "Repeated Phrase Finder": "Kitafuta virai vinavyojirudia",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "Kibadilisha majina ya faili kwa wingi",
 "Rename many files with numbering, find and replace, case and dates": "Badilisha majina ya faili nyingi kwa namba, tafuta na ubadilishe, herufi kubwa/ndogo na tarehe",
 "Duplicate File Finder": "Kitafuta faili zinazojirudia",
-"Find identical files by content (SHA-256), whatever their names": "Pata faili zinazofanana kwa maudhui (SHA-256), majina yao yoyote yawe",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "Hupata faili zinazofanana kwa maudhui (SHA-256) au jina lilelile, kutoka folda yoyote",
 "Compare Two Files": "Linganisha faili mbili",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "Je, faili mbili zinafanana? Saizi, checksum na kila masafa ya baiti zinazotofautiana",
 "Hex Viewer": "Kitazamaji cha hex",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "FLAC hadi MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Badilisha faili za FLAC kuwa MP3 (au muundo mwingine wowote) kwenye kivinjari chako, kwa wingi",
 "MP3 to WAV": "MP3 hadi WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Badilisha faili za MP3 kuwa WAV (au muundo mwingine wowote) kwenye kivinjari chako, kwa wingi"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Badilisha faili za MP3 kuwa WAV (au muundo mwingine wowote) kwenye kivinjari chako, kwa wingi",
+"Tidy headings, bullets and spacing": "Panga vichwa, vitone na nafasi",
+"Find identical files by content (SHA-256), whatever their names": "Pata faili zinazofanana kwa maudhui (SHA-256), majina yao yoyote yawe"
 }

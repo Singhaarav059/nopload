@@ -92,5 +92,22 @@ await check("EXIF carried into a JPEG, PNG and WebP: upright, no pixel size", as
   return out.join(", ");
 });
 
+await check("markdown formatter: bullet, numbering, indents and heading gaps", async () => {
+  const src = "#Title\ntext\n* one\n\t+ nested\n3. a\n7. b";
+  eq(textOf(await run("markdown-formatter", src, { headingGap: false })), "# Title\ntext\n- one\n\t- nested\n3. a\n7. b\n", "defaults keep numbers and indents");
+  eq(textOf(await run("markdown-formatter", src, { bullet: "*", numbers: "renumber", indent: "2" })), "# Title\n\ntext\n* one\n  * nested\n1. a\n2. b\n", "options");
+  eq(textOf(await run("markdown-formatter", "1. a\n2. b", { numbers: "ones" })), "1. a\n1. b\n", "all ones");
+});
+await check("duplicate finder matches by content, by name, or by name and size", async () => {
+  const f = (name, body) => new File([body], name);
+  const files = [f("a.txt", "same"), f("b.txt", "same"), f("A.TXT", "other!"), f("empty1", ""), f("empty2", "")];
+  const groups = async (o) => (await run("duplicate-file-finder", "", o, { files })).parts[0].stats.find((r) => r[0] === "Duplicate groups")[1];
+  eq(await groups({}), 1, "content (empty files skipped)");
+  eq(await groups({ empty: false }), 2, "content with empty files");
+  eq(await groups({ by: "name" }), 1, "names, any case");
+  eq(await groups({ by: "name", ci: false }), 0, "names, case matters");
+  eq(await groups({ by: "namesize" }), 0, "name and size");
+});
+
 console.log(failed ? `${failed} failed` : "all passed");
 process.exit(failed ? 1 : 0);

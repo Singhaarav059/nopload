@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "Markdown இணைப்புப் பிரித்தெடுப்பி",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "ஒரு Markdown கோப்பில் உள்ள ஒவ்வொரு இணைப்பையும் படத்தையும் பட்டியலிட்டு, எவை சார்புடையவை அல்லது வடிவத்தில் உடைந்தவை என்று சரிபார்க்கவும்",
 "Markdown Formatter": "Markdown ஃபார்மேட்டர்",
-"Tidy headings, bullets and spacing": "தலைப்புகள், புள்ளிகள், இடைவெளிகளை ஒழுங்குபடுத்தவும்",
+"Tidy headings, bullets, numbered lists, indents and spacing": "தலைப்புகள், புள்ளிகள், எண்ணிட்ட பட்டியல்கள், உள்தள்ளல், இடைவெளிகளைச் சீராக்கும்",
 "Duplicate Word Finder": "நகல் சொல் கண்டறிவி",
 "Spot words typed twice in a row (the the) and the words you lean on most": "தொடர்ந்து இருமுறை தட்டச்சு செய்த சொற்களையும் (the the) நீங்கள் அதிகம் சார்ந்திருக்கும் சொற்களையும் கண்டறியவும்",
 "Repeated Phrase Finder": "மீண்டும் வரும் சொற்றொடர் கண்டறிவி",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "மொத்தக் கோப்புப் பெயர் மாற்றி",
 "Rename many files with numbering, find and replace, case and dates": "எண்ணிடல், தேடி மாற்றல், எழுத்து வடிவம், தேதிகளுடன் பல கோப்புகளின் பெயர்களை மாற்றவும்",
 "Duplicate File Finder": "நகல் கோப்புக் கண்டறிவி",
-"Find identical files by content (SHA-256), whatever their names": "பெயர்கள் எதுவாக இருந்தாலும், உள்ளடக்கத்தின்படி (SHA-256) ஒரே மாதிரியான கோப்புகளைக் கண்டறியவும்",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "ஒரே மாதிரியான கோப்புகளை உள்ளடக்கம் (SHA-256) அல்லது அதே பெயர் மூலம் கண்டறியும், எந்தக் கோப்புறையிலிருந்தும்",
 "Compare Two Files": "இரண்டு கோப்புகளை ஒப்பிடு",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "இரண்டு கோப்புகள் ஒரே மாதிரியானவையா? அளவுகள், செக்சம்கள், வேறுபடும் ஒவ்வொரு பைட் வரம்பும்",
 "Hex Viewer": "Hex வியூவர்",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "FLAC-ஐ MP3 ஆக",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "FLAC கோப்புகளை உங்கள் உலாவியில் MP3 ஆக (அல்லது வேறு வடிவமாக) மொத்தமாக மாற்றவும்",
 "MP3 to WAV": "MP3-ஐ WAV ஆக",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 கோப்புகளை உங்கள் உலாவியில் WAV ஆக (அல்லது வேறு வடிவமாக) மொத்தமாக மாற்றவும்"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 கோப்புகளை உங்கள் உலாவியில் WAV ஆக (அல்லது வேறு வடிவமாக) மொத்தமாக மாற்றவும்",
+"Tidy headings, bullets and spacing": "தலைப்புகள், புள்ளிகள், இடைவெளிகளை ஒழுங்குபடுத்தவும்",
+"Find identical files by content (SHA-256), whatever their names": "பெயர்கள் எதுவாக இருந்தாலும், உள்ளடக்கத்தின்படி (SHA-256) ஒரே மாதிரியான கோப்புகளைக் கண்டறியவும்"
 }

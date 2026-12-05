@@ -302,7 +302,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "mix": {
       const { mix } = await import("./impose");
-      return mix(files, { reverse: b(o.mixReverse) });
+      return mix(files, { reverse: b(o.mixReverse), reverseFirst: b(o.mixReverseFirst), step: Number(o.mixStep) || 1, step2: Number(o.mixStep2) || 1 });
     }
     case "resize": {
       const { resize } = await import("./impose");
@@ -317,7 +317,7 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "grayscale": {
       const { grayscale } = await import("./gray");
-      return each(files, progress, (f, p) => grayscale(f, p), signal);
+      return each(files, progress, (f, p) => grayscale(f, p, { images: o.grayImages !== false }), signal);
     }
     case "headerFooter": {
       const { headerFooter } = await import("./edit");

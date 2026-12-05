@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "Markdown リンク抽出",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "Markdown ファイル内のすべてのリンクと画像を一覧にし、相対リンクや形式が壊れたリンクを確認",
 "Markdown Formatter": "Markdown フォーマッター",
-"Tidy headings, bullets and spacing": "見出し、箇条書き、間隔を整える",
+"Tidy headings, bullets, numbered lists, indents and spacing": "見出し、箇条書き、番号付きリスト、インデント、空白を整える",
 "Duplicate Word Finder": "重複単語の検出",
 "Spot words typed twice in a row (the the) and the words you lean on most": "連続して 2 回入力した単語（the the）や、多用している単語を見つける",
 "Repeated Phrase Finder": "繰り返しフレーズの検出",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "ファイル名の一括変更",
 "Rename many files with numbering, find and replace, case and dates": "連番、検索と置換、大文字小文字、日付で多数のファイル名を変更",
 "Duplicate File Finder": "重複ファイルの検出",
-"Find identical files by content (SHA-256), whatever their names": "名前に関係なく、内容（SHA-256）が同じファイルを見つける",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "内容（SHA-256）または同じ名前で同一ファイルを探す（どのフォルダーのものでも）",
 "Compare Two Files": "2 つのファイルを比較",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "2 つのファイルは同一？サイズ、チェックサム、異なるすべてのバイト範囲",
 "Hex Viewer": "16 進ビューアー",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "FLAC を MP3 に",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "FLAC ファイルを MP3（または他の形式）にブラウザで一括変換",
 "MP3 to WAV": "MP3 を WAV に",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 ファイルを WAV（または他の形式）にブラウザで一括変換"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 ファイルを WAV（または他の形式）にブラウザで一括変換",
+"Tidy headings, bullets and spacing": "見出し、箇条書き、間隔を整える",
+"Find identical files by content (SHA-256), whatever their names": "名前に関係なく、内容（SHA-256）が同じファイルを見つける"
 }

@@ -60,6 +60,16 @@ await test("crop, redact and OCR take several files; the server keeps its caps",
   eq(LIMITS.mb, 200, "server size cap");
 });
 
+const impose = await load("impose");
+await test("mix takes N pages from each file at a time, either file back to front", async () => {
+  const a = await pdf(["A1", "A2", "A3", "A4"]), b2 = await pdf(["B1", "B2"]);
+  const order = async (o) => (await textOf((await impose.mix([a, b2], o))[0].blob)).split(" | ").map((x) => x.trim()).join(",");
+  eq(await order({ reverse: false }), "A1,B1,A2,B2,A3,A4", "plain");
+  eq(await order({ reverse: true }), "A1,B2,A2,B1,A3,A4", "second reversed");
+  eq(await order({ reverse: false, step: 2 }), "A1,A2,B1,A3,A4,B2", "two from the first");
+  eq(await order({ reverse: false, reverseFirst: true, step2: 2 }), "A4,B1,B2,A3,A2,A1", "first reversed, two from the second");
+});
+
 const edit = await load("edit");
 await test("crop with one box on 5 files gives 5 outputs with identical CropBoxes", async () => {
   const box = { x: 0.1, y: 0.2, w: 0.5, h: 0.4 };

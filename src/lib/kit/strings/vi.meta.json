@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "Trích xuất liên kết Markdown",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "Liệt kê mọi liên kết và hình ảnh trong tệp Markdown, và kiểm tra liên kết nào là tương đối hoặc sai dạng",
 "Markdown Formatter": "Định dạng Markdown",
-"Tidy headings, bullets and spacing": "Chỉnh gọn tiêu đề, dấu đầu dòng và khoảng cách",
+"Tidy headings, bullets, numbered lists, indents and spacing": "Chỉnh tiêu đề, dấu đầu dòng, danh sách đánh số, thụt lề và khoảng cách",
 "Duplicate Word Finder": "Tìm từ lặp",
 "Spot words typed twice in a row (the the) and the words you lean on most": "Phát hiện từ gõ hai lần liền nhau (the the) và những từ bạn dùng nhiều nhất",
 "Repeated Phrase Finder": "Tìm cụm từ lặp lại",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "Đổi tên tệp hàng loạt",
 "Rename many files with numbering, find and replace, case and dates": "Đổi tên nhiều tệp với đánh số, tìm và thay thế, chữ hoa/thường và ngày tháng",
 "Duplicate File Finder": "Tìm tệp trùng lặp",
-"Find identical files by content (SHA-256), whatever their names": "Tìm tệp giống hệt nhau theo nội dung (SHA-256), dù tên khác nhau",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "Tìm các tệp giống nhau theo nội dung (SHA-256) hoặc cùng tên, dù từ thư mục nào",
 "Compare Two Files": "So sánh hai tệp",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "Hai tệp có giống hệt nhau không? Dung lượng, checksum và mọi dải byte khác nhau",
 "Hex Viewer": "Trình xem hex",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "FLAC sang MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Chuyển tệp FLAC sang MP3 (hoặc định dạng khác) ngay trong trình duyệt, hàng loạt",
 "MP3 to WAV": "MP3 sang WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Chuyển tệp MP3 sang WAV (hoặc định dạng khác) ngay trong trình duyệt, hàng loạt"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Chuyển tệp MP3 sang WAV (hoặc định dạng khác) ngay trong trình duyệt, hàng loạt",
+"Tidy headings, bullets and spacing": "Chỉnh gọn tiêu đề, dấu đầu dòng và khoảng cách",
+"Find identical files by content (SHA-256), whatever their names": "Tìm tệp giống hệt nhau theo nội dung (SHA-256), dù tên khác nhau"
 }

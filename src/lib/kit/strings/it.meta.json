@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "Estrai link da Markdown",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "Elenca ogni link e immagine in un file Markdown, e vedi quali sono relativi o mal formati",
 "Markdown Formatter": "Formattatore Markdown",
-"Tidy headings, bullets and spacing": "Sistema titoli, elenchi puntati e spaziature",
+"Tidy headings, bullets, numbered lists, indents and spacing": "Riordina titoli, elenchi puntati e numerati, rientri e spazi",
 "Duplicate Word Finder": "Trova parole ripetute",
 "Spot words typed twice in a row (the the) and the words you lean on most": "Individua le parole scritte due volte di fila (il il) e quelle che usi di più",
 "Repeated Phrase Finder": "Trova frasi ripetute",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "Rinomina file in blocco",
 "Rename many files with numbering, find and replace, case and dates": "Rinomina molti file con numerazione, trova e sostituisci, maiuscole e date",
 "Duplicate File Finder": "Trova file duplicati",
-"Find identical files by content (SHA-256), whatever their names": "Trova i file identici per contenuto (SHA-256), qualunque sia il nome",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "Trova file identici per contenuto (SHA-256) o per nome, da qualunque cartella vengano",
 "Compare Two Files": "Confronta due file",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "Due file sono identici? Dimensioni, checksum e ogni intervallo di byte diverso",
 "Hex Viewer": "Visualizzatore esadecimale",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "Da FLAC a MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Converti file FLAC in MP3 (o in qualsiasi altro formato) nel browser, in blocco",
 "MP3 to WAV": "Da MP3 a WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Converti file MP3 in WAV (o in qualsiasi altro formato) nel browser, in blocco"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Converti file MP3 in WAV (o in qualsiasi altro formato) nel browser, in blocco",
+"Tidy headings, bullets and spacing": "Sistema titoli, elenchi puntati e spaziature",
+"Find identical files by content (SHA-256), whatever their names": "Trova i file identici per contenuto (SHA-256), qualunque sia il nome"
 }

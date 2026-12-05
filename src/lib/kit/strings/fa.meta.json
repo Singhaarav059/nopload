@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "استخراج پیوندهای Markdown",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "همهٔ پیوندها و تصاویر یک فایل Markdown را فهرست کنید و ببینید کدام نسبی یا از نظر شکل خراب‌اند",
 "Markdown Formatter": "قالب‌بند Markdown",
-"Tidy headings, bullets and spacing": "سرتیترها، بولت‌ها و فاصله‌گذاری را مرتب کنید",
+"Tidy headings, bullets, numbered lists, indents and spacing": "سرتیترها، بولت‌ها، فهرست‌های شماره‌دار، تورفتگی‌ها و فاصله‌ها را مرتب می‌کند",
 "Duplicate Word Finder": "یافتن واژه‌های تکراری",
 "Spot words typed twice in a row (the the) and the words you lean on most": "واژه‌هایی را که دو بار پشت سر هم تایپ شده‌اند (the the) و واژه‌هایی را که بیش از همه به آن‌ها تکیه می‌کنید پیدا کنید",
 "Repeated Phrase Finder": "یافتن عبارت‌های تکراری",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "تغییر نام گروهی فایل‌ها",
 "Rename many files with numbering, find and replace, case and dates": "نام فایل‌های زیادی را با شماره‌گذاری، یافتن و جایگزینی، حالت حروف و تاریخ‌ها عوض کنید",
 "Duplicate File Finder": "یافتن فایل‌های تکراری",
-"Find identical files by content (SHA-256), whatever their names": "فایل‌های یکسان را بر اساس محتوا (SHA-256) پیدا کنید، نامشان هر چه باشد",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "فایل‌های یکسان را بر اساس محتوا (SHA-256) یا نام یکسان پیدا می‌کند، از هر پوشه‌ای",
 "Compare Two Files": "مقایسهٔ دو فایل",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "آیا دو فایل یکسان‌اند؟ اندازه‌ها، چک‌سام‌ها و هر بازه از بایت‌ها که فرق دارد",
 "Hex Viewer": "نمایشگر Hex",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "FLAC به MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "فایل‌های FLAC را در مرورگر خود به MP3 (یا هر قالب دیگری) تبدیل کنید، دسته‌ای",
 "MP3 to WAV": "MP3 به WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "فایل‌های MP3 را در مرورگر خود به WAV (یا هر قالب دیگری) تبدیل کنید، دسته‌ای"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "فایل‌های MP3 را در مرورگر خود به WAV (یا هر قالب دیگری) تبدیل کنید، دسته‌ای",
+"Tidy headings, bullets and spacing": "سرتیترها، بولت‌ها و فاصله‌گذاری را مرتب کنید",
+"Find identical files by content (SHA-256), whatever their names": "فایل‌های یکسان را بر اساس محتوا (SHA-256) پیدا کنید، نامشان هر چه باشد"
 }

@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "Markdown 链接提取",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "列出 Markdown 文件中的所有链接和图片，并检查哪些是相对链接或格式有误",
 "Markdown Formatter": "Markdown 格式化",
-"Tidy headings, bullets and spacing": "整理标题、列表符号和间距",
+"Tidy headings, bullets, numbered lists, indents and spacing": "整理标题、项目符号、编号列表、缩进和空行",
 "Duplicate Word Finder": "重复词查找",
 "Spot words typed twice in a row (the the) and the words you lean on most": "找出连续打了两次的词（the the）和你最常用的词",
 "Repeated Phrase Finder": "重复短语查找",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "批量重命名文件",
 "Rename many files with numbering, find and replace, case and dates": "用编号、查找替换、大小写和日期批量重命名文件",
 "Duplicate File Finder": "重复文件查找",
-"Find identical files by content (SHA-256), whatever their names": "按内容（SHA-256）查找完全相同的文件，无论文件名如何",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "按内容（SHA-256）或相同名称查找相同的文件，不论来自哪个文件夹",
 "Compare Two Files": "比较两个文件",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "两个文件是否完全相同？大小、校验和以及每个不同的字节范围",
 "Hex Viewer": "十六进制查看器",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "FLAC 转 MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "在浏览器中将 FLAC 文件批量转换为 MP3（或其他任何格式）",
 "MP3 to WAV": "MP3 转 WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "在浏览器中将 MP3 文件批量转换为 WAV（或其他任何格式）"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "在浏览器中将 MP3 文件批量转换为 WAV（或其他任何格式）",
+"Tidy headings, bullets and spacing": "整理标题、列表符号和间距",
+"Find identical files by content (SHA-256), whatever their names": "按内容（SHA-256）查找完全相同的文件，无论文件名如何"
 }

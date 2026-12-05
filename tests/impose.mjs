@@ -249,6 +249,22 @@ await test("greyscale: red text becomes the grey of its lightness", async () => 
   ok(/0\.299 g/.test(s), s.slice(0, 200));
 });
 
+await test("greyscale with pictures kept: text turns grey, the photo stays in colour", async () => {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const page = doc.addPage([300, 300]);
+  page.drawText("Red text", { x: 20, y: 260, size: 20, font, color: rgb(1, 0, 0) });
+  const w = 8, h = 8, px = Buffer.alloc(w * h * 3, 0);
+  for (let i = 0; i < w * h; i++) px[i * 3] = 255;
+  const img = doc.context.register(doc.context.flateStream(px, { Type: "XObject", Subtype: "Image", Width: w, Height: h, ColorSpace: "DeviceRGB", BitsPerComponent: 8 }));
+  page.node.Resources().set(PDFName.of("XObject"), doc.context.obj({ Im1: img }));
+  page.node.addContentStream(doc.context.register(doc.context.stream("q 100 0 0 100 20 20 cm /Im1 Do Q q 10 0 0 10 200 200 cm BI /W 1 /H 1 /BPC 8 /CS /RGB ID \xff\x00\x00 EI Q")));
+  const [out] = await grayscale(asFile(await doc.save()), undefined, { images: false });
+  const after = await colourUse(await bytesOf(out.blob));
+  ok(!after.ops.some((op) => ["rg", "RG", "k", "K"].includes(op)), `colour operators left: ${after.ops}`);
+  ok(after.spaces.some((s) => /RGB/.test(s)), `the photo lost its colour: ${after.spaces}`);
+});
+
 await test("header and footer: filled in on the chosen pages", async () => {
   const [out] = await runTool("headerFooter", [asFile(await labelled(3), "minutes.pdf")], { hfHeader: "{filename}", hfFooter: "{page} / {pages}", hfAlign: "right", pageRange: "", hfSkipFirst: 1, fontSize: 10, color: "#000000" });
   const texts = await pagesText(await bytesOf(out.blob));

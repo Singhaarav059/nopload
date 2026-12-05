@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "Markdown లింక్ ఎక్స్‌ట్రాక్టర్",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "Markdown ఫైల్‌లోని ప్రతి లింక్, ఇమేజ్‌ను జాబితా చేసి, ఏవి రిలేటివ్‌వో లేదా రూపంలో విరిగినవో తనిఖీ చేయండి",
 "Markdown Formatter": "Markdown ఫార్మాటర్",
-"Tidy headings, bullets and spacing": "హెడింగ్‌లు, బుల్లెట్‌లు, స్పేసింగ్‌ను చక్కబెట్టండి",
+"Tidy headings, bullets, numbered lists, indents and spacing": "శీర్షికలు, బులెట్లు, సంఖ్యల జాబితాలు, ఇండెంట్లు, ఖాళీలను సరిచేస్తుంది",
 "Duplicate Word Finder": "నకిలీ పదాల ఫైండర్",
 "Spot words typed twice in a row (the the) and the words you lean on most": "వరుసగా రెండుసార్లు టైప్ చేసిన పదాలు (the the), మీరు ఎక్కువగా ఆధారపడే పదాలను గుర్తించండి",
 "Repeated Phrase Finder": "పునరావృత పదబంధాల ఫైండర్",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "బ్యాచ్ ఫైల్ రీనేమర్",
 "Rename many files with numbering, find and replace, case and dates": "నంబరింగ్, కనుగొని మార్చడం, కేస్, తేదీలతో అనేక ఫైల్‌ల పేర్లు మార్చండి",
 "Duplicate File Finder": "నకిలీ ఫైల్ ఫైండర్",
-"Find identical files by content (SHA-256), whatever their names": "పేర్లు ఏవైనా, కంటెంట్ (SHA-256) ఆధారంగా ఒకేలాంటి ఫైల్‌లను కనుగొనండి",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "ఒకేలాంటి ఫైల్‌లను కంటెంట్ (SHA-256) లేదా అదే పేరుతో కనుగొంటుంది, ఏ ఫోల్డర్ నుండైనా",
 "Compare Two Files": "రెండు ఫైల్‌లు పోల్చండి",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "రెండు ఫైల్‌లు ఒకేలా ఉన్నాయా? సైజులు, చెక్‌సమ్‌లు, తేడా ఉన్న ప్రతి బైట్ పరిధి",
 "Hex Viewer": "Hex వ్యూయర్",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "FLAC నుండి MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "FLAC ఫైల్‌లను మీ బ్రౌజర్‌లో MP3గా (లేదా మరే ఫార్మాట్‌గానైనా) ఒకేసారి చాలా మార్చండి",
 "MP3 to WAV": "MP3 నుండి WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 ఫైల్‌లను మీ బ్రౌజర్‌లో WAVగా (లేదా మరే ఫార్మాట్‌గానైనా) ఒకేసారి చాలా మార్చండి"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 ఫైల్‌లను మీ బ్రౌజర్‌లో WAVగా (లేదా మరే ఫార్మాట్‌గానైనా) ఒకేసారి చాలా మార్చండి",
+"Tidy headings, bullets and spacing": "హెడింగ్‌లు, బుల్లెట్‌లు, స్పేసింగ్‌ను చక్కబెట్టండి",
+"Find identical files by content (SHA-256), whatever their names": "పేర్లు ఏవైనా, కంటెంట్ (SHA-256) ఆధారంగా ఒకేలాంటి ఫైల్‌లను కనుగొనండి"
 }

@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "ดึงลิงก์จาก Markdown",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "แสดงลิงก์และรูปภาพทั้งหมดในไฟล์ Markdown และตรวจว่าอันไหนเป็นลิงก์สัมพัทธ์หรือรูปแบบเสีย",
 "Markdown Formatter": "จัดรูปแบบ Markdown",
-"Tidy headings, bullets and spacing": "จัดหัวข้อ สัญลักษณ์หัวข้อย่อย และระยะห่างให้เรียบร้อย",
+"Tidy headings, bullets, numbered lists, indents and spacing": "จัดหัวข้อ สัญลักษณ์หัวข้อย่อย รายการลำดับเลข การเยื้อง และระยะห่างให้เรียบร้อย",
 "Duplicate Word Finder": "ค้นหาคำซ้ำ",
 "Spot words typed twice in a row (the the) and the words you lean on most": "หาคำที่พิมพ์ซ้ำติดกัน (the the) และคำที่คุณใช้บ่อยที่สุด",
 "Repeated Phrase Finder": "ค้นหาวลีซ้ำ",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "เปลี่ยนชื่อไฟล์หลายไฟล์",
 "Rename many files with numbering, find and replace, case and dates": "เปลี่ยนชื่อหลายไฟล์ด้วยการใส่เลข ค้นหาและแทนที่ ตัวพิมพ์ และวันที่",
 "Duplicate File Finder": "ค้นหาไฟล์ซ้ำ",
-"Find identical files by content (SHA-256), whatever their names": "หาไฟล์ที่เหมือนกันตามเนื้อหา (SHA-256) ไม่ว่าจะชื่ออะไร",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "ค้นหาไฟล์ที่เหมือนกันตามเนื้อหา (SHA-256) หรือชื่อเดียวกัน ไม่ว่ามาจากโฟลเดอร์ใด",
 "Compare Two Files": "เปรียบเทียบสองไฟล์",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "สองไฟล์เหมือนกันหรือไม่ ขนาด checksum และทุกช่วงไบต์ที่ต่างกัน",
 "Hex Viewer": "ดูแบบ Hex",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "FLAC เป็น MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "แปลงไฟล์ FLAC เป็น MP3 (หรือรูปแบบอื่น) ในเบราว์เซอร์ ทีละหลายไฟล์",
 "MP3 to WAV": "MP3 เป็น WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "แปลงไฟล์ MP3 เป็น WAV (หรือรูปแบบอื่น) ในเบราว์เซอร์ ทีละหลายไฟล์"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "แปลงไฟล์ MP3 เป็น WAV (หรือรูปแบบอื่น) ในเบราว์เซอร์ ทีละหลายไฟล์",
+"Tidy headings, bullets and spacing": "จัดหัวข้อ สัญลักษณ์หัวข้อย่อย และระยะห่างให้เรียบร้อย",
+"Find identical files by content (SHA-256), whatever their names": "หาไฟล์ที่เหมือนกันตามเนื้อหา (SHA-256) ไม่ว่าจะชื่ออะไร"
 }

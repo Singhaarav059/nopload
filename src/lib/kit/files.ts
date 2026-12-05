@@ -191,11 +191,16 @@ export const FILE_TOOLS: KitTool[] = [
     });
     return { parts: [{ table: { head: ["Before", "After"], rows: named.map((x) => [x.from, x.name]) } }, { files: named.map(({ name, blob }) => ({ name, blob })), zip: "renamed.zip" }] };
   } }),
-  f({ slug: "duplicate-file-finder", name: "Duplicate File Finder", desc: "Find identical files by content (SHA-256), whatever their names", run: async ({ files, progress }) => {
+  f({ slug: "duplicate-file-finder", name: "Duplicate File Finder", desc: "Find identical files by content (SHA-256), or the same name, whatever folder they came from", opts: [sel("by", "Same when", [["content", "The contents match (SHA-256)"], ["name", "The names match"], ["namesize", "The names and sizes match"]]), tog("ci", "Names: ignore upper and lower case", true), tog("empty", "Skip empty files", true)], run: async ({ files, o, progress }) => {
     const groups: Record<string, File[]> = {}; let i = 0;
-    for (const x of files) { const h = await sha256(new Uint8Array(await x.arrayBuffer())); (groups[h] ??= []).push(x); progress(++i / files.length); }
+    const nameOf = (x: File) => (o.ci ? x.name.toLowerCase() : x.name);
+    for (const x of files) {
+      if (o.empty && !x.size) { progress(++i / files.length); continue; }
+      const h = o.by === "name" ? nameOf(x) : o.by === "namesize" ? `${nameOf(x)}\u0000${x.size}` : await sha256(new Uint8Array(await x.arrayBuffer()));
+      (groups[h] ??= []).push(x); progress(++i / files.length);
+    }
     const dupes = Object.values(groups).filter((g) => g.length > 1), wasted = dupes.reduce((a, g) => a + g[0].size * (g.length - 1), 0);
-    return { parts: [{ stats: [["Files checked", files.length], ["Duplicate groups", dupes.length], ["Extra copies", dupes.reduce((a, g) => a + g.length - 1, 0)], ["Space wasted", bytes(wasted)]] }, dupes.length ? { table: { head: ["Group", "File", "Size"], rows: dupes.flatMap((g, k) => g.map((x) => [k + 1, x.name, bytes(x.size)])) } } : "No duplicates found."] };
+    return { parts: [{ stats: [["Files checked", files.length], ["Duplicate groups", dupes.length], ["Extra copies", dupes.reduce((a, g) => a + g.length - 1, 0)], ...(o.by === "content" ? [["Space wasted", bytes(wasted)] as [string, string]] : [])] }, dupes.length ? { table: { head: ["Group", "File", "Size"], rows: dupes.flatMap((g, k) => g.map((x) => [k + 1, x.webkitRelativePath || x.name, bytes(x.size)])) } } : "No duplicates found."] };
   } }),
   f({ slug: "compare-two-files", name: "Compare Two Files", desc: "Are two files identical? Sizes, checksums and every range of bytes that differs", opts: [nm("ranges", "Differing ranges to list", 50, 1, 100000)], run: async ({ files, o, progress }) => {
     if (files.length < 2) return { error: "Add two files." };

@@ -248,17 +248,22 @@ export async function removeBlank(file: File, o: { level: string; inkPercent?: n
 }
 
 // ── Alternate and mix: page 1 of each file, then page 2 of each, and so on;
-// a file that runs out is skipped. `reverse` takes the second file back to
-// front, as a stack of back sides comes out of a scanner.
-export async function mix(files: File[], o: { reverse: boolean }): Promise<Output[]> {
+// a file that runs out is skipped. `step` takes that many pages from each file
+// at a time (the second file's own step from `step2`). `reverse` takes the
+// second file back to front, as a stack of back sides comes out of a scanner;
+// `reverseFirst` the first.
+export async function mix(files: File[], o: { reverse: boolean; reverseFirst?: boolean; step?: number; step2?: number }): Promise<Output[]> {
   const counts: number[] = [];
   for (const f of files) counts.push((await loadPdf(f, f.name)).getPageCount());
+  const steps = files.map((_, fi) => Math.max(1, Math.floor((fi === 1 ? o.step2 : o.step) ?? 1)));
+  const back = (fi: number) => (fi === 0 ? !!o.reverseFirst : fi === 1 && o.reverse);
+  const next = files.map(() => 0);
   const plan: { file: number; page: number; rotate: number }[] = [];
-  for (let i = 0; i < Math.max(...counts); i++) {
+  while (next.some((n, fi) => n < counts[fi])) {
     for (let fi = 0; fi < files.length; fi++) {
-      if (i >= counts[fi]) continue;
-      const page = o.reverse && fi === 1 ? counts[fi] - 1 - i : i;
-      plan.push({ file: fi, page, rotate: 0 });
+      for (let k = 0; k < steps[fi] && next[fi] < counts[fi]; k++, next[fi]++) {
+        plan.push({ file: fi, page: back(fi) ? counts[fi] - 1 - next[fi] : next[fi], rotate: 0 });
+      }
     }
   }
   return [{ name: `${baseName(files[0].name)}-mixed.pdf`, blob: await buildFromPlan(files, plan) }];

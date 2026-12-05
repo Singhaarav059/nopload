@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "Extrator de links de Markdown",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "Liste cada link e imagem de um arquivo Markdown, e veja quais são relativos ou malformados",
 "Markdown Formatter": "Formatador de Markdown",
-"Tidy headings, bullets and spacing": "Arrume títulos, marcadores e espaçamento",
+"Tidy headings, bullets, numbered lists, indents and spacing": "Arruma títulos, marcadores, listas numeradas, recuos e espaçamento",
 "Duplicate Word Finder": "Localizador de palavras duplicadas",
 "Spot words typed twice in a row (the the) and the words you lean on most": "Encontre palavras digitadas duas vezes seguidas (o o) e as que você mais usa",
 "Repeated Phrase Finder": "Localizador de frases repetidas",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "Renomear arquivos em lote",
 "Rename many files with numbering, find and replace, case and dates": "Renomeie vários arquivos com numeração, localizar e substituir, maiúsculas e datas",
 "Duplicate File Finder": "Localizador de arquivos duplicados",
-"Find identical files by content (SHA-256), whatever their names": "Encontre arquivos idênticos pelo conteúdo (SHA-256), seja qual for o nome",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "Encontra arquivos idênticos pelo conteúdo (SHA-256) ou pelo mesmo nome, de qualquer pasta",
 "Compare Two Files": "Comparar dois arquivos",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "Dois arquivos são idênticos? Tamanhos, checksums e cada faixa de bytes diferente",
 "Hex Viewer": "Visualizador hexadecimal",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "FLAC para MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Converta arquivos FLAC em MP3 (ou qualquer outro formato) no navegador, em lote",
 "MP3 to WAV": "MP3 para WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Converta arquivos MP3 em WAV (ou qualquer outro formato) no navegador, em lote"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Converta arquivos MP3 em WAV (ou qualquer outro formato) no navegador, em lote",
+"Tidy headings, bullets and spacing": "Arrume títulos, marcadores e espaçamento",
+"Find identical files by content (SHA-256), whatever their names": "Encontre arquivos idênticos pelo conteúdo (SHA-256), seja qual for o nome"
 }

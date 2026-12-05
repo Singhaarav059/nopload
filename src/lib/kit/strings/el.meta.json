@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "Εξαγωγή συνδέσμων Markdown",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "Λίστα κάθε συνδέσμου και εικόνας σε αρχείο Markdown, και έλεγχος ποιοι είναι σχετικοί ή λάθος γραμμένοι",
 "Markdown Formatter": "Μορφοποίηση Markdown",
-"Tidy headings, bullets and spacing": "Τακτοποίηση τίτλων, κουκκίδων και αποστάσεων",
+"Tidy headings, bullets, numbered lists, indents and spacing": "Τακτοποιεί επικεφαλίδες, κουκκίδες, αριθμημένες λίστες, εσοχές και κενά",
 "Duplicate Word Finder": "Εύρεση διπλών λέξεων",
 "Spot words typed twice in a row (the the) and the words you lean on most": "Εντοπίστε λέξεις γραμμένες δύο φορές στη σειρά (το το) και τις λέξεις που χρησιμοποιείτε περισσότερο",
 "Repeated Phrase Finder": "Εύρεση επαναλαμβανόμενων φράσεων",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "Μαζική μετονομασία αρχείων",
 "Rename many files with numbering, find and replace, case and dates": "Μετονομάστε πολλά αρχεία με αρίθμηση, εύρεση και αντικατάσταση, πεζά-κεφαλαία και ημερομηνίες",
 "Duplicate File Finder": "Εύρεση διπλών αρχείων",
-"Find identical files by content (SHA-256), whatever their names": "Βρείτε πανομοιότυπα αρχεία κατά περιεχόμενο (SHA-256), όποιο κι αν είναι το όνομά τους",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "Βρίσκει ίδια αρχεία κατά περιεχόμενο (SHA-256) ή ίδιο όνομα, από όποιον φάκελο κι αν είναι",
 "Compare Two Files": "Σύγκριση δύο αρχείων",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "Είναι δύο αρχεία πανομοιότυπα; Μεγέθη, checksums και κάθε εύρος bytes που διαφέρει",
 "Hex Viewer": "Προβολή hex",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "FLAC σε MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Μετατροπή αρχείων FLAC σε MP3 (ή σε οποιαδήποτε άλλη μορφή) στον browser σας, μαζικά",
 "MP3 to WAV": "MP3 σε WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Μετατροπή αρχείων MP3 σε WAV (ή σε οποιαδήποτε άλλη μορφή) στον browser σας, μαζικά"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Μετατροπή αρχείων MP3 σε WAV (ή σε οποιαδήποτε άλλη μορφή) στον browser σας, μαζικά",
+"Tidy headings, bullets and spacing": "Τακτοποίηση τίτλων, κουκκίδων και αποστάσεων",
+"Find identical files by content (SHA-256), whatever their names": "Βρείτε πανομοιότυπα αρχεία κατά περιεχόμενο (SHA-256), όποιο κι αν είναι το όνομά τους"
 }

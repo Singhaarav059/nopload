@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "Markdown लिंक एक्सट्रैक्टर",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "Markdown फ़ाइल के हर लिंक और इमेज की सूची बनाएँ, और जाँचें कि कौन-से सापेक्ष हैं या गलत लिखे हैं",
 "Markdown Formatter": "Markdown फ़ॉर्मैटर",
-"Tidy headings, bullets and spacing": "हेडिंग, बुलेट और स्पेसिंग सुधारें",
+"Tidy headings, bullets, numbered lists, indents and spacing": "हेडिंग, बुलेट, क्रमांकित सूचियाँ, इंडेंट और रिक्त जगह ठीक करता है",
 "Duplicate Word Finder": "दोहराए शब्द फ़ाइंडर",
 "Spot words typed twice in a row (the the) and the words you lean on most": "लगातार दो बार टाइप हुए शब्द (the the) और जिन शब्दों पर आप सबसे ज़्यादा निर्भर रहते हैं, उन्हें पकड़ें",
 "Repeated Phrase Finder": "दोहराए वाक्यांश फ़ाइंडर",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "बैच फ़ाइल रीनेमर",
 "Rename many files with numbering, find and replace, case and dates": "कई फ़ाइलों के नाम बदलें, नंबरिंग, खोजें और बदलें, केस और तारीखों के साथ",
 "Duplicate File Finder": "डुप्लिकेट फ़ाइल फ़ाइंडर",
-"Find identical files by content (SHA-256), whatever their names": "सामग्री (SHA-256) से एक जैसी फ़ाइलें ढूँढें, नाम चाहे जो हों",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "एक जैसी फ़ाइलें सामग्री (SHA-256) या एक ही नाम से ढूँढता है, चाहे किसी भी फ़ोल्डर से हों",
 "Compare Two Files": "दो फ़ाइलों की तुलना करें",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "क्या दो फ़ाइलें एक जैसी हैं? साइज़, चेकसम और अलग बाइट का हर दायरा",
 "Hex Viewer": "Hex व्यूअर",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "FLAC से MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "FLAC फ़ाइलों को अपने ब्राउज़र में MP3 (या किसी और फ़ॉर्मैट) में बदलें, एक साथ कई",
 "MP3 to WAV": "MP3 से WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 फ़ाइलों को अपने ब्राउज़र में WAV (या किसी और फ़ॉर्मैट) में बदलें, एक साथ कई"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 फ़ाइलों को अपने ब्राउज़र में WAV (या किसी और फ़ॉर्मैट) में बदलें, एक साथ कई",
+"Tidy headings, bullets and spacing": "हेडिंग, बुलेट और स्पेसिंग सुधारें",
+"Find identical files by content (SHA-256), whatever their names": "सामग्री (SHA-256) से एक जैसी फ़ाइलें ढूँढें, नाम चाहे जो हों"
 }

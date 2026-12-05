@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "Markdown Bağlantı Çıkarıcı",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "Bir Markdown dosyasındaki her bağlantıyı ve görseli listeleyin ve hangilerinin göreli veya biçimce bozuk olduğunu kontrol edin",
 "Markdown Formatter": "Markdown Biçimlendirici",
-"Tidy headings, bullets and spacing": "Başlıkları, madde işaretlerini ve boşlukları düzenleyin",
+"Tidy headings, bullets, numbered lists, indents and spacing": "Başlıkları, madde işaretlerini, numaralı listeleri, girintileri ve boşlukları düzenler",
 "Duplicate Word Finder": "Yinelenen Kelime Bulucu",
 "Spot words typed twice in a row (the the) and the words you lean on most": "Art arda iki kez yazılmış kelimeleri (the the) ve en çok dayandığınız kelimeleri yakalayın",
 "Repeated Phrase Finder": "Tekrarlanan İfade Bulucu",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "Toplu Dosya Yeniden Adlandırıcı",
 "Rename many files with numbering, find and replace, case and dates": "Birçok dosyayı numaralandırma, bul ve değiştir, harf durumu ve tarihlerle yeniden adlandırın",
 "Duplicate File Finder": "Yinelenen Dosya Bulucu",
-"Find identical files by content (SHA-256), whatever their names": "Adları ne olursa olsun içeriğe göre (SHA-256) aynı dosyaları bulun",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "Aynı dosyaları içeriğe (SHA-256) ya da aynı ada göre bulur, hangi klasörden gelirse gelsin",
 "Compare Two Files": "İki Dosyayı Karşılaştır",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "İki dosya aynı mı? Boyutlar, sağlama toplamları ve farklı olan her bayt aralığı",
 "Hex Viewer": "Hex Görüntüleyici",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "FLAC’tan MP3’e",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "FLAC dosyalarını tarayıcınızda MP3 biçimine (veya başka bir biçime) toplu olarak dönüştürün",
 "MP3 to WAV": "MP3’ten WAV’a",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 dosyalarını tarayıcınızda WAV biçimine (veya başka bir biçime) toplu olarak dönüştürün"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 dosyalarını tarayıcınızda WAV biçimine (veya başka bir biçime) toplu olarak dönüştürün",
+"Tidy headings, bullets and spacing": "Başlıkları, madde işaretlerini ve boşlukları düzenleyin",
+"Find identical files by content (SHA-256), whatever their names": "Adları ne olursa olsun içeriğe göre (SHA-256) aynı dosyaları bulun"
 }

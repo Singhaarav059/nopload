@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "Извличане на връзки от Markdown",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "Изброете всяка връзка и изображение в Markdown файл и проверете кои са относителни или с повредена форма",
 "Markdown Formatter": "Markdown форматиране",
-"Tidy headings, bullets and spacing": "Подредете заглавията, водещите символи и разстоянията",
+"Tidy headings, bullets, numbered lists, indents and spacing": "Подрежда заглавия, водачи, номерирани списъци, отстъпи и разстояния",
 "Duplicate Word Finder": "Откриване на повторени думи",
 "Spot words typed twice in a row (the the) and the words you lean on most": "Открийте думи, написани два пъти подред (the the), и думите, на които разчитате най-много",
 "Repeated Phrase Finder": "Откриване на повтарящи се фрази",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "Масово преименуване на файлове",
 "Rename many files with numbering, find and replace, case and dates": "Преименувайте много файлове с номериране, търсене и замяна, регистър и дати",
 "Duplicate File Finder": "Откриване на дублирани файлове",
-"Find identical files by content (SHA-256), whatever their names": "Намерете еднакви файлове по съдържание (SHA-256), каквито и да са имената им",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "Намира еднакви файлове по съдържание (SHA-256) или по име, от която и да е папка",
 "Compare Two Files": "Сравняване на два файла",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "Еднакви ли са два файла? Размери, контролни суми и всеки различаващ се диапазон от байтове",
 "Hex Viewer": "Hex визуализатор",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "FLAC в MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Конвертирайте FLAC файлове в MP3 (или друг формат) в браузъра си, на партиди",
 "MP3 to WAV": "MP3 в WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Конвертирайте MP3 файлове в WAV (или друг формат) в браузъра си, на партиди"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Конвертирайте MP3 файлове в WAV (или друг формат) в браузъра си, на партиди",
+"Tidy headings, bullets and spacing": "Подредете заглавията, водещите символи и разстоянията",
+"Find identical files by content (SHA-256), whatever their names": "Намерете еднакви файлове по съдържание (SHA-256), каквито и да са имената им"
 }

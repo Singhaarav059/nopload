@@ -230,7 +230,13 @@ const ALL: Tool[] = [
     // Page 1 of each file, then page 2 of each…; the order of the files counts.
     id: "mix", slug: "alternate-mix-pdf", category: "organize", icon: "Shuffle", mode: "files",
     runtime: "browser", accept: PDF, multiple: true, minFiles: 2, isNew: true,
-    options: [{ key: "mixReverse", type: "toggle", default: false }],
+    // Pages from each file at a time (PDFsam's step), and either file back to front.
+    options: [
+      { key: "mixStep", type: "number", min: 1, max: 1000, default: 1 },
+      { key: "mixStep2", type: "number", min: 1, max: 1000, default: 1 },
+      { key: "mixReverse", type: "toggle", default: false },
+      { key: "mixReverseFirst", type: "toggle", default: false },
+    ],
   },
   {
     id: "scan", slug: "scan-to-pdf", category: "organize", icon: "ScanLine", mode: "scan",
@@ -306,7 +312,9 @@ const ALL: Tool[] = [
   {
     // Every colour turned grey (src/lib/pdf/gray.ts).
     id: "grayscale", slug: "grayscale-pdf", category: "optimize", icon: "Contrast", mode: "files",
-    runtime: "browser", accept: PDF, multiple: true, chainable: true, isNew: true, options: [],
+    runtime: "browser", accept: PDF, multiple: true, chainable: true, isNew: true,
+    // Off: only text and drawings turn grey (saves colour ink, keeps photos as they are).
+    options: [{ key: "grayImages", type: "toggle", default: true }],
   },
   {
     id: "repair", slug: "repair-pdf", category: "optimize", icon: "Wrench", mode: "files",

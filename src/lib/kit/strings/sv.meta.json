@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "Extrahera Markdown-länkar",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "Lista varje länk och bild i en Markdown-fil, och se vilka som är relativa eller felaktigt formade",
 "Markdown Formatter": "Markdown-formaterare",
-"Tidy headings, bullets and spacing": "Städa rubriker, punkter och avstånd",
+"Tidy headings, bullets, numbered lists, indents and spacing": "Snyggar till rubriker, punkter, numrerade listor, indrag och avstånd",
 "Duplicate Word Finder": "Hitta dubbla ord",
 "Spot words typed twice in a row (the the) and the words you lean on most": "Hitta ord som skrivits två gånger i rad (att att) och de ord du använder mest",
 "Repeated Phrase Finder": "Hitta upprepade fraser",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "Byt namn på många filer",
 "Rename many files with numbering, find and replace, case and dates": "Byt namn på många filer med numrering, sök och ersätt, skiftläge och datum",
 "Duplicate File Finder": "Hitta dubblettfiler",
-"Find identical files by content (SHA-256), whatever their names": "Hitta identiska filer efter innehåll (SHA-256), oavsett namn",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "Hittar identiska filer efter innehåll (SHA-256) eller samma namn, oavsett mapp",
 "Compare Two Files": "Jämför två filer",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "Är två filer identiska? Storlekar, kontrollsummor och varje byteintervall som skiljer sig",
 "Hex Viewer": "Hexvisare",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "FLAC till MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Konvertera FLAC-filer till MP3 (eller annat format) i webbläsaren, många åt gången",
 "MP3 to WAV": "MP3 till WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Konvertera MP3-filer till WAV (eller annat format) i webbläsaren, många åt gången"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Konvertera MP3-filer till WAV (eller annat format) i webbläsaren, många åt gången",
+"Tidy headings, bullets and spacing": "Städa rubriker, punkter och avstånd",
+"Find identical files by content (SHA-256), whatever their names": "Hitta identiska filer efter innehåll (SHA-256), oavsett namn"
 }

@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "مستخرج روابط Markdown",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "اسرد كل رابط وصورة في ملف Markdown، وتحقق أيها نسبي أو معطوب الصيغة",
 "Markdown Formatter": "منسّق Markdown",
-"Tidy headings, bullets and spacing": "رتّب العناوين والنقاط والتباعد",
+"Tidy headings, bullets, numbered lists, indents and spacing": "يرتّب العناوين والنقاط والقوائم المرقّمة والمسافات البادئة والتباعد",
 "Duplicate Word Finder": "كاشف الكلمات المكررة",
 "Spot words typed twice in a row (the the) and the words you lean on most": "اكتشف الكلمات المكتوبة مرتين متتاليتين (the the) والكلمات التي تعتمد عليها أكثر من غيرها",
 "Repeated Phrase Finder": "كاشف العبارات المتكررة",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "إعادة تسمية الملفات دفعة واحدة",
 "Rename many files with numbering, find and replace, case and dates": "أعد تسمية ملفات كثيرة بالترقيم والبحث والاستبدال وحالة الأحرف والتواريخ",
 "Duplicate File Finder": "كاشف الملفات المكررة",
-"Find identical files by content (SHA-256), whatever their names": "اعثر على الملفات المتطابقة حسب المحتوى (SHA-256)، أيًا كانت أسماؤها",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "يجد الملفات المتطابقة بالمحتوى (SHA-256) أو بالاسم نفسه، من أي مجلد كانت",
 "Compare Two Files": "مقارنة ملفين",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "هل الملفان متطابقان؟ الأحجام والمجاميع الاختبارية وكل نطاق بايتات مختلف",
 "Hex Viewer": "عارض Hex",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "FLAC إلى MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "حوّل ملفات FLAC إلى MP3 (أو أي تنسيق آخر) في متصفحك، دفعة واحدة",
 "MP3 to WAV": "MP3 إلى WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "حوّل ملفات MP3 إلى WAV (أو أي تنسيق آخر) في متصفحك، دفعة واحدة"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "حوّل ملفات MP3 إلى WAV (أو أي تنسيق آخر) في متصفحك، دفعة واحدة",
+"Tidy headings, bullets and spacing": "رتّب العناوين والنقاط والتباعد",
+"Find identical files by content (SHA-256), whatever their names": "اعثر على الملفات المتطابقة حسب المحتوى (SHA-256)، أيًا كانت أسماؤها"
 }

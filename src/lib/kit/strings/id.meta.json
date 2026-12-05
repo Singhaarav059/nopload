@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "Pengekstrak Tautan Markdown",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "Daftar setiap tautan dan gambar di file Markdown, dan periksa mana yang relatif atau salah bentuk",
 "Markdown Formatter": "Formatter Markdown",
-"Tidy headings, bullets and spacing": "Rapikan judul, butir, dan spasi",
+"Tidy headings, bullets, numbered lists, indents and spacing": "Merapikan judul, poin, daftar bernomor, indentasi, dan spasi",
 "Duplicate Word Finder": "Pencari Kata Ganda",
 "Spot words typed twice in a row (the the) and the words you lean on most": "Temukan kata yang diketik dua kali berturut-turut (the the) dan kata yang paling sering Anda pakai",
 "Repeated Phrase Finder": "Pencari Frasa Berulang",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "Penggantian Nama File Massal",
 "Rename many files with numbering, find and replace, case and dates": "Ganti nama banyak file dengan penomoran, cari dan ganti, huruf, dan tanggal",
 "Duplicate File Finder": "Pencari File Duplikat",
-"Find identical files by content (SHA-256), whatever their names": "Temukan file identik berdasarkan isi (SHA-256), apa pun namanya",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "Menemukan file yang sama berdasarkan isi (SHA-256) atau nama yang sama, dari folder mana pun",
 "Compare Two Files": "Bandingkan Dua File",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "Apakah dua file identik? Ukuran, checksum, dan setiap rentang byte yang berbeda",
 "Hex Viewer": "Penampil Hex",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "FLAC ke MP3",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "Konversi file FLAC ke MP3 (atau format lain) di browser Anda, sekaligus banyak",
 "MP3 to WAV": "MP3 ke WAV",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Konversi file MP3 ke WAV (atau format lain) di browser Anda, sekaligus banyak"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "Konversi file MP3 ke WAV (atau format lain) di browser Anda, sekaligus banyak",
+"Tidy headings, bullets and spacing": "Rapikan judul, butir, dan spasi",
+"Find identical files by content (SHA-256), whatever their names": "Temukan file identik berdasarkan isi (SHA-256), apa pun namanya"
 }

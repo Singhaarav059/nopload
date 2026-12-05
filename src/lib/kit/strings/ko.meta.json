@@ -871,7 +871,7 @@
 "Markdown Link Extractor": "Markdown 링크 추출기",
 "List every link and image in a Markdown file, and check which are relative or broken in form": "Markdown 파일의 모든 링크와 이미지를 나열하고 상대 경로이거나 형식이 깨진 것 확인",
 "Markdown Formatter": "Markdown 포매터",
-"Tidy headings, bullets and spacing": "제목, 글머리 기호, 간격 정리",
+"Tidy headings, bullets, numbered lists, indents and spacing": "제목, 글머리 기호, 번호 목록, 들여쓰기와 간격을 정리합니다",
 "Duplicate Word Finder": "중복 단어 찾기",
 "Spot words typed twice in a row (the the) and the words you lean on most": "연달아 두 번 입력한 단어(the the)와 가장 많이 쓰는 단어 찾기",
 "Repeated Phrase Finder": "반복 구절 찾기",
@@ -1037,7 +1037,7 @@
 "Batch File Renamer": "파일 일괄 이름 변경",
 "Rename many files with numbering, find and replace, case and dates": "번호 매기기, 찾아 바꾸기, 대소문자, 날짜로 여러 파일 이름 변경",
 "Duplicate File Finder": "중복 파일 찾기",
-"Find identical files by content (SHA-256), whatever their names": "이름과 관계없이 내용(SHA-256)이 같은 파일 찾기",
+"Find identical files by content (SHA-256), or the same name, whatever folder they came from": "내용(SHA-256)이나 같은 이름으로 동일한 파일을 찾습니다(어느 폴더에서 왔든)",
 "Compare Two Files": "두 파일 비교",
 "Are two files identical? Sizes, checksums and every range of bytes that differs": "두 파일이 같은가요? 크기, 체크섬, 서로 다른 모든 바이트 범위",
 "Hex Viewer": "Hex 뷰어",
@@ -1509,5 +1509,7 @@
 "FLAC to MP3": "FLAC을 MP3로",
 "Convert FLAC files to MP3 (or any other format) in your browser, in bulk": "FLAC 파일을 MP3(또는 다른 형식)로 브라우저에서 일괄 변환",
 "MP3 to WAV": "MP3를 WAV로",
-"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 파일을 WAV(또는 다른 형식)로 브라우저에서 일괄 변환"
+"Convert MP3 files to WAV (or any other format) in your browser, in bulk": "MP3 파일을 WAV(또는 다른 형식)로 브라우저에서 일괄 변환",
+"Tidy headings, bullets and spacing": "제목, 글머리 기호, 간격 정리",
+"Find identical files by content (SHA-256), whatever their names": "이름과 관계없이 내용(SHA-256)이 같은 파일 찾기"
 }
