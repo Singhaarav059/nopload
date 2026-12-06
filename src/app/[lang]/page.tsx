@@ -18,6 +18,7 @@ import { TOOLS, descKey, toolById, type ToolId } from "@/lib/tools";
 import { Still } from "@/components/Still";
 import { Underline } from "@/components/Doodles";
 import { EmberBlobs } from "@/components/ember/EmberBlobs";
+import { ComicStory } from "@/components/ember/ComicStory";
 import { CATEGORY_COLOUR, FAMILY_COLOUR } from "@/lib/palette";
 import { STATIC } from "@/lib/mode";
 import { BRAND } from "@/lib/brand";
@@ -93,6 +94,8 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           <span><b className="tabular">{LOCALE_CODES.length}</b> {t["home.statLangs"].toLowerCase()}</span>
         </p>
       </section>
+
+      <ComicStory p1={t["comic.p1"]} p2={t["comic.p2"]} p3={t["comic.p3"]} bubble={t["comic.bubble"]} />
 
       <nav data-web-only aria-labelledby="home-goals" className="home-goals">
         <div className="home-goals-head">
