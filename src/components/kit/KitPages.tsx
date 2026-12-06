@@ -76,7 +76,7 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
         <div className={WIDE.has(tool.custom ?? "") ? "tp-bento tp-wide tp-bare" : tool.input === "two" ? "tp-bento tp-wide" : "tp-bento"}>
           <div className="tp-field">
             <div className="tp-work kw-slot">
-              <KitWorkspace slug={tool.slug} family={tool.family} strings={toolStrings(en, meta, opts, pagePhrases(en))} wait={<div className="kw-shell"><p className="kw-shell-step">{guide.steps[0]}<br />{guide.steps[1]}</p></div>} />
+              <KitWorkspace slug={tool.slug} family={tool.family} strings={toolStrings(en, meta, opts, pagePhrases(en))} wait={tool.input === "none" || tool.custom ? <div className="kw-skel" aria-hidden><i /><i /><i /><b /></div> : <div className="kw-shell"><span className="kw-shell-ico" aria-hidden /><p className="kw-shell-step">{guide.steps[0]}</p></div>} />
             </div>
           </div>
           {!(WIDE.has(tool.custom ?? "") || tool.input === "two") && <aside className="tp-tiles" aria-label={t["tp.private"]}>

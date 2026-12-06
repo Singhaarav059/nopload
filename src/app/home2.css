@@ -1020,3 +1020,16 @@ button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: #1F2B
 /* Back from a tool's working or result view: always at the top-left of the bar */
 .steps-bar:has(.steps-back) { position: relative; }
 @media (min-width: 1024px) { .steps-back { position: absolute; inset-inline-start: 0; top: 50%; translate: 0 -50%; } }
+/* While a tool's code loads: a skeleton of the tool, not an empty box */
+.kw-skel { display: grid; gap: 12px; align-content: start; min-height: 420px; padding: 20px; }
+.kw-skel > i, .kw-skel > b { display: block; border-radius: 12px; background: var(--surface-2); }
+.kw-skel > i { height: 44px; }
+.kw-skel > i:nth-child(2) { width: 70%; }
+.kw-skel > i:nth-child(3) { width: 45%; }
+.kw-skel > b { height: 260px; border-radius: 16px; }
+:root[data-theme="dark"] .kw-skel > :is(i, b) { background: #10141C; }
+@media (prefers-reduced-motion: no-preference) { .kw-skel > :is(i, b) { animation: kwSkel 1.4s ease-in-out infinite alternate; } }
+@keyframes kwSkel { to { opacity: .55; } }
+.kw-shell { gap: 14px; align-content: center; }
+.kw-shell-ico { width: 56px; height: 56px; border-radius: 16px; background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231F2B4D' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2'/%3E%3C/svg%3E") center / 26px no-repeat; }
+:root[data-theme="dark"] .kw-shell-ico { background-color: #10141C; filter: invert(1) hue-rotate(180deg); }
