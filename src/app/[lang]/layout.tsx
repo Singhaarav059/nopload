@@ -39,7 +39,7 @@ import { DEVICE_SCRIPT } from "@/lib/device";
 // Committed in src/app/fonts, so builds never reach out to a font CDN.
 // Ember & Paper (12-06): Inter Tight for display and UI (kept on the old variable name so every rule follows).
 const sans = localFont({ src: "../fonts/InterTight-Variable.woff2", variable: "--font-geist-sans", weight: "100 900" });
-const mono = localFont({ src: "../fonts/GeistMono-Variable.woff2", variable: "--font-geist-mono", weight: "100 900" });
+const mono = localFont({ src: "../fonts/GeistMono-Variable.woff2", variable: "--font-geist-mono", weight: "100 900", preload: false });
 // One italic serif word per headline (Instrument Serif), fetched only where a heading uses it.
 const hand = localFont({ src: "../fonts/InstrumentSerif-Italic.woff2", variable: "--font-serif", weight: "400", style: "italic", preload: false });
 

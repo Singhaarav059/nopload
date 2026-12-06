@@ -40,7 +40,7 @@ export function FuzzyFooter({ word = "AllKit", again = "Drop them again" }: { wo
   const els = useRef<(HTMLDivElement | null)[]>([]);
   const raf = useRef(0);
   const vis = useRef(false);
-  const [count, setCount] = useState(6);
+  const [count] = useState(() => (typeof window !== "undefined" && innerWidth < 640 ? 3 : 6));
 
   const floor = () => { const r = root.current!.querySelector(".fz-word")!.getBoundingClientRect(), b = root.current!.getBoundingClientRect(); return r.bottom - b.top - r.height * 0.16; };
   const drop = () => {
@@ -70,7 +70,6 @@ export function FuzzyFooter({ word = "AllKit", again = "Drop them again" }: { wo
 
   useEffect(() => {
     const el = root.current!;
-    setCount(innerWidth < 640 ? 3 : 6);
     el.style.setProperty("--fz-u", `${unit(el.clientWidth)}px`);
     const io = new IntersectionObserver(([e]) => { vis.current = e.isIntersecting; if (e.isIntersecting) setOn(true); }, { rootMargin: "600px 0px" });
     io.observe(el);

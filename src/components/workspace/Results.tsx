@@ -20,8 +20,6 @@ import { CompareQuality } from "./CompareQuality";
 import { blocksOf } from "@/lib/ai/format";
 import { Blocks } from "./AnswerBlocks";
 import { TOOLS, type Tool, type ToolId } from "@/lib/tools";
-import { reducedMotion } from "@/lib/paper";
-import { gsap } from "gsap";
 import type { RunEgress } from "@/lib/egress";
 
 // What the results load on demand (the ZIP writer), for the offline warm-up
@@ -62,21 +60,8 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
 
-  // The result arrives: the tick pops, the finished sheet lifts out of the
-  // page and the rest rises in after it. Styles are cleared afterwards.
-  // Opacity only, never visibility: a hidden heading would drop its focus.
+  // The result arrives as a paper receipt printing out (bench.css .receipt: CSS only, instant with reduced motion).
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = box.current;
-    if (!el || reducedMotion()) return;
-    const ctx = gsap.context(() => {
-      const tl = gsap.timeline({ defaults: { ease: "power3.out", clearProps: "all" } });
-      tl.from("[data-badge]", { scale: 0, rotate: -40, duration: 0.6, ease: "back.out(2.2)" })
-        .from(el.querySelectorAll(":scope > :not([data-badge]):not([data-sheet])"), { y: 18, opacity: 0, duration: 0.6, stagger: 0.05 }, 0.12)
-        .from("[data-sheet]", { y: 46, rotationX: 55, opacity: 0, transformPerspective: 900, transformOrigin: "50% 100%", duration: 0.9, ease: "expo.out" }, 0.2);
-    }, el);
-    return () => ctx.revert();
-  }, []);
 
   // The download button's arrow drops into the tray on each click.
   const [drops, setDrops] = useState(0);

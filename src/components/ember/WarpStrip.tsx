@@ -23,13 +23,13 @@ export function WarpStrip({ cards, label, prev, next }: { cards: WarpCard[]; lab
     return () => { io.disconnect(); clearInterval(t); };
   }, [n]);
   const go = (d: number) => setAt((a) => (a + d + n) % n);
-  let sx = 0;
+  const sx = useRef(0);
   return (
     <section className="warp-sec" aria-label={label} data-web-only>
       <div ref={root} className="warp" data-accent={cards[at].mesh} tabIndex={0} aria-roledescription="carousel"
         onKeyDown={(e) => { if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); }}
         onPointerEnter={() => (hold.current.hover = true)} onPointerLeave={() => (hold.current.hover = false)}
-        onPointerDown={(e) => { sx = e.clientX; }} onPointerUp={(e) => { const d = e.clientX - sx; if (Math.abs(d) > 40) go(d < 0 ? 1 : -1); }}>
+        onPointerDown={(e) => { sx.current = e.clientX; }} onPointerUp={(e) => { const d = e.clientX - sx.current; if (Math.abs(d) > 40) go(d < 0 ? 1 : -1); }}>
         <span className="warp-glow warp-glow-t" aria-hidden /><span className="warp-glow warp-glow-b" aria-hidden />
         <ul className="warp-track">
           {cards.map((c, i) => {

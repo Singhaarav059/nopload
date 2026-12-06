@@ -1,5 +1,6 @@
 "use client";
 
+import { afterSettle } from "@/lib/later";
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { trackRun } from "@/lib/stats";
 import { savedSettings, saveSettings } from "@/lib/settings";
@@ -77,7 +78,7 @@ const CUSTOM: Record<string, React.LazyExoticComponent<React.ComponentType<{ too
 const defaults = (opts: Opt[] = []) => Object.fromEntries(opts.map((o) => [o.key, o.default])) as Vals;
 
 // `strings`: this tool's words in the page's language (toolStrings in lib/kit/i18n.ts); only what is shown changes.
-export function KitWorkspace({ slug, family, strings }: { slug: string; family: FamilyId; strings?: KitStrings }) {
+export function KitWorkspace({ slug, family, strings, wait }: { slug: string; family: FamilyId; strings?: KitStrings; wait?: React.ReactNode }) {
   const { locale } = useI18n();
   const [tool, setTool] = useState<KitTool | null>(null);
   useEffect(() => {
@@ -89,10 +90,9 @@ export function KitWorkspace({ slug, family, strings }: { slug: string; family: 
   }, [slug, family, strings, locale]);
   useEffect(() => {
     const code = () => Promise.all([LOADERS[family](), PREPARE[family]?.()]);
-    const timer = setTimeout(() => void import("@/lib/offline").then((m) => m.warmKit(slug, code)).catch(() => {}), 1500);
-    return () => clearTimeout(timer);
+    return afterSettle(() => void import("@/lib/offline").then((m) => m.warmKit(slug, code)).catch(() => {}));
   }, [slug, family]);
-  if (!tool) return <div className="mx-auto grid min-h-[320px] max-w-[1080px] place-items-center"><Loader2 className="animate-spin text-muted" /></div>;
+  if (!tool) return <div className="kw-wait mx-auto grid max-w-[1080px]" aria-busy="true">{wait ?? <Loader2 className="animate-spin text-muted" />}</div>;
   if (tool.custom) {
     const C = CUSTOM[tool.custom];
     return (

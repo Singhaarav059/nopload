@@ -641,3 +641,15 @@ svg.lucide { stroke-width: 1.5; }
 .gl:not(.gl-fam) .gl-knock { fill: var(--card-face, var(--bg-2)) !important; stroke: var(--card-face, var(--bg-2)) !important; }
 .gl:not(.gl-fam) .gl-dot, .gl:not(.gl-fam) .gl-txt { fill: currentColor; }
 .gl-tile { background: transparent !important; box-shadow: none !important; }
+
+/* ---------- speed (12-06): first paint is the final layout ---------- */
+/* the kit tool's place is held at about a screen tall, so the tool arriving never moves what is below it */
+.kw-slot { min-height: max(560px, 78svh); }
+.kw-wait { min-height: max(560px, 78svh); }
+/* no entrance fades on the first screen: the title and the tool paint at once (LCP = first paint) */
+.page-in, .hero-copy > *, .desk-drop, .desk-picks, .tp-main > header > *, .tp-work, .words > span, .stagger > * { animation: none !important; }
+/* the tool's place before its code arrives: the drop card with the first step, painted with the page */
+.kw-shell { display: grid; place-items: center; min-height: inherit; padding: 32px; border-radius: var(--r-card); background: var(--card-face); border: 1.5px dashed var(--line-strong); text-align: center; }
+.kw-shell-step { max-width: 34ch; margin: 0; font-size: clamp(19px, 2.2vw, 24px); line-height: 1.45; letter-spacing: -.012em; color: var(--text-2); text-wrap: balance; }
+.kw-shell-step { max-width: 40ch; }
+.kw-shell-step span + span { display: block; margin-top: .6em; color: var(--text-3); }

@@ -1,5 +1,6 @@
 "use client";
 
+import { afterSettle } from "@/lib/later";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { trackRun } from "@/lib/stats";
 import dynamic from "next/dynamic";
@@ -282,8 +283,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       STAMPS.includes(tool.id) ? load.StampPreview().then((m) => m.prepareStampPreview()) : null,
     ]);
     const code = () => Promise.all([engine(), views()]);
-    const timer = setTimeout(() => void import("@/lib/offline").then((m) => m.warm(tool.id, code)).catch(() => {}), 1500);
-    return () => clearTimeout(timer);
+    return afterSettle(() => void import("@/lib/offline").then((m) => m.warm(tool.id, code)).catch(() => {}));
   }, [tool.id, tool.mode]);
 
   // PDF/A: resolution and text layer only matter when some page has to become an image.

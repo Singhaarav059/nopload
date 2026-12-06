@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { gsap } from "gsap";
 import { useI18n } from "../I18n";
 import { WorkScene } from "../WorkScene";
 import { LoadingOrb } from "../LoadingOrb";
@@ -30,10 +29,17 @@ export function Processing({ tool, value, label, files }: { tool: ToolId; value:
       write();
       return;
     }
-    const tween = gsap.to(shown.current, { v: target, duration: 0.6, ease: "power2.out", onUpdate: write });
-    return () => {
-      tween.kill();
+    // ease to the new value over 600 ms (power2.out), one rAF loop, no animation library
+    const from = shown.current.v, start = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - start) / 600);
+      shown.current.v = from + (target - from) * (1 - (1 - k) * (1 - k));
+      write();
+      if (k < 1) raf = requestAnimationFrame(step);
     };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
   }, [value]);
 
   if (toolById(tool).ai)

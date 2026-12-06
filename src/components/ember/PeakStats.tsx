@@ -29,10 +29,10 @@ export function PeakStats({ cards }: { cards: Card[] }) {
   useEffect(() => {
     const el = root.current!;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    setN(cards.map(() => 0));
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       io.disconnect();
+      setN(cards.map(() => 0));
       el.setAttribute("data-in", "");
       const t0 = performance.now() + 1000;
       const step = (now: number) => {

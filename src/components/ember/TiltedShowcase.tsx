@@ -43,7 +43,7 @@ const TILES = [
 export function TiltedShowcase() {
   const box = useRef<HTMLDivElement>(null);
   const [m, setM] = useState<M | null>(null);
-  const [idx, setIdx] = useState<number[]>([]);
+  const [laps, setLaps] = useState<Record<number, number>>({});
   useEffect(() => {
     const el = box.current!;
     const ro = new ResizeObserver(([e]) => {
@@ -58,16 +58,15 @@ export function TiltedShowcase() {
     io.observe(el);
     return () => { ro.disconnect(); io.disconnect(); };
   }, []);
-  useEffect(() => { if (m) setIdx(Array.from({ length: m.columns }, (_, i) => i % TILES.length)); }, [m]);
   const speed = 6;
   const turn = (a: number) => (m ? `translateZ(${m.R.toFixed(1)}px) rotateY(${a}deg) translateZ(-${m.R.toFixed(1)}px)` : "none");
   return (
     <div ref={box} className="tg" aria-hidden>
       {m && <style>{`@keyframes tg-move{from{transform:${turn(-m.sweep)}}to{transform:${turn(m.sweep)}}}`}</style>}
       <div className="tg-layer" style={m ? { perspective: `${(m.R * 1.6).toFixed(0)}px`, opacity: 1 } : undefined}>
-        {m && idx.map((t, i) => (
+        {m && Array.from({ length: m.columns }, (_, i) => (i + (laps[i] ?? 0) * m.columns) % TILES.length).map((t, i) => (
           <div key={i} className="tg-col" style={{ width: m.q * (16 / 9), height: m.q, animationDuration: `${speed * m.columns}s`, animationDelay: `${-i * speed}s` }}
-            onAnimationIteration={() => setIdx((a) => a.map((v, k) => (k === i ? (v + m.columns) % TILES.length : v)))}>
+            onAnimationIteration={() => setLaps((a) => ({ ...a, [i]: (a[i] ?? 0) + 1 }))}>
             <svg viewBox="0 0 320 180" className="tg-tile">{TILES[t]}</svg>
           </div>
         ))}

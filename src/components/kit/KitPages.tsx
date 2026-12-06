@@ -70,8 +70,8 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
           all={{ href: kitHref(fam.slug, lang), label: ui("page.all", { n: siblings.length, family: famWord(fam.name, lang) }) }}
         />
 
-        <div className="tp-work">
-          <KitWorkspace slug={tool.slug} family={tool.family} strings={toolStrings(en, meta, opts, pagePhrases(en))} />
+        <div className="tp-work kw-slot">
+          <KitWorkspace slug={tool.slug} family={tool.family} strings={toolStrings(en, meta, opts, pagePhrases(en))} wait={<div className="kw-shell"><p className="kw-shell-step">{guide.steps[0]}<br />{guide.steps[1]}</p></div>} />
         </div>
 
         {pairs.length > 0 && (
