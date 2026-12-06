@@ -89,9 +89,9 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
               <label htmlFor="desk-file" className="btn btn-primary btn-lg cursor-pointer">{t["ws.selectOne"]}</label>
               <a href="#tools" className="h2-link">{t["nav.allTools"]} →</a>
             </p>
-            <div className="h2-hero-art" aria-hidden><Note>drop anything here,<br />it never leaves this tab</Note><MarkArrow /><Sticker k="star" size={54} rot={12} className="h2-stk-star" /></div>
+            <div className="h2-hero-art" aria-hidden><Note>drop anything here,<br />it never leaves this tab</Note><MarkArrow /></div>
           </div>
-          <div className="h2-tray"><Sticker k="pdf" size={78} rot={-10} className="h2-stk-pdf" /><Sticker k="badge" size={84} rot={8} className="h2-stk-badge" /><HeroDrop total={total} kit={kitPicks} /></div>
+          <div className="h2-tray"><Sticker k="pdf" size={78} rot={-10} className="h2-stk-pdf" /><HeroDrop total={total} kit={kitPicks} /></div>
           <nav aria-labelledby="home-goals" className="home-goals h2-goals">
             <h2 id="home-goals" className="h2-goals-title">{t["home.goalsTitle"]}</h2>
             <ol className="home-goals-list">

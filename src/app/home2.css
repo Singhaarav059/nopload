@@ -712,3 +712,34 @@ button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: #1F2B
 .icon-btn:hover:not(:disabled) { background: var(--surface-2); }
 :focus-visible { outline: 2px solid #F7941D !important; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .btn, .icon-btn, .tcard, .home-goal { transition: none; } }
+
+/* =========================== HOME UNSLOP (12-06) =========================== */
+/* 1. no tracked 'HOME' label in the header: the page is the home */
+.hdr-label { display: none !important; }
+/* 3. the band's arrows: one style, quiet, readable when disabled */
+.h2-arrows button { background: #161B25 !important; color: #F2F3F7 !important; }
+.h2-arrows button:hover:not(:disabled) { background: #1F2633 !important; }
+.h2-arrows button:disabled { opacity: .4; }
+/* 4. the tall proof card: its panel takes the height, centred */
+.h2-mod:first-of-type { display: flex !important; flex-direction: column; }
+.h2-mod:first-of-type .h2-mod-ui { flex: 1; }
+.h2-mod:first-of-type .ui { transform: none; width: min(100%, 360px); }
+.h2-mod-stk { right: 14px; top: -16px; }
+/* 5. one rhythm between sections */
+.h2-show, .h2-how, .h2-proof, .h2-fams, .h2-faq, .h2 .home-tools { margin-top: clamp(72px, 8vw, 104px) !important; }
+/* 6. directory: 'All N tools' is a quiet link, not a heavy bar */
+.fam-all, .fam-all-link { display: inline-flex !important; align-items: center; gap: 6px; width: auto !important; min-height: 40px; padding: 0 16px !important; border-radius: 999px !important; background: var(--surface-2) !important; color: var(--text-1) !important; border: 0 !important; box-shadow: none !important; font-weight: 600; font-size: 14px; justify-content: flex-start !important; }
+:root[data-theme="dark"] :is(.fam-all, .fam-all-link) { background: #10141C !important; }
+.fam-all:hover, .fam-all-link:hover { background: color-mix(in oklab, #F7941D 18%, var(--surface-2)) !important; }
+/* 7. counts in sentence case */
+.fam-count span { text-transform: none !important; letter-spacing: 0 !important; font-family: var(--font-geist-sans), sans-serif !important; font-size: 14px !important; color: var(--text-2) !important; margin-inline-start: 6px; }
+.fam-count b { font-family: var(--display-family) !important; font-weight: 400 !important; font-size: 2rem !important; }
+/* 8. family headings land below the sticky bar */
+.fam, .fam-group, [id^="family-"] { scroll-margin-top: 150px; }
+/* the directory bar: solid, no glass */
+.dir-bar { background: var(--bg) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: 0 1px 0 var(--line) !important; }
+.dir-pills a { background: var(--surface-2) !important; border: 0 !important; }
+.dir-pills a[aria-current] { background: #1F2B4D !important; color: #fff !important; }
+:root[data-theme="dark"] .dir-pills a { background: #10141C !important; }
+:root[data-theme="dark"] .dir-pills a[aria-current] { background: #F2F3F7 !important; color: #05070A !important; }
+.dir-dot { display: none !important; }
