@@ -18,7 +18,8 @@ body::after { opacity: var(--noise); mix-blend-mode: var(--grain-blend); }
 :focus-visible { outline: 2px solid var(--ember); outline-offset: 3px; border-radius: 6px; }
 
 /* type: serif display, mono labels */
-h1, h2, .tp-title, .sec-title, .fam-title, .nf-title, .bento-title { font-family: var(--display-family); font-weight: 400; letter-spacing: -0.02em; }
+/* only display headings are serif; small panel headings in tools stay in the UI face */
+.dh-title, .arc-title, .tb-title, .rl-title, .mf-text, .tp-title, .tp-h2, .sec-title, .fam-title, .nf-title, .legal h1, .legal h2, .prose-md h1, .prose-md h2 { font-family: var(--display-family); font-weight: 400; letter-spacing: -0.02em; }
 .label, .mono, .side-label, .hdr-label, .desk-label, .side-n, .tp-badge, .fam-count span { font-family: var(--mono); }
 .side-label, .hdr-label, .desk-label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
 .hand { font-family: var(--hand); }
