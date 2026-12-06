@@ -119,8 +119,16 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const keptOpts = useMemo(() => (tool.under && tool.convert ? (tool.opts ?? []).filter((x) => x.key !== tool.convert!.from && x.key !== tool.convert!.to) : tool.opts ?? []), [tool]);
   const loadSaved = useEffectEvent(() => {
     loaded.current = true;
-    const v = savedSettings(`kit:${tool.slug}`, keptOpts);
-    if (Object.keys(v).length) setO((cur) => ({ ...cur, ...(v as Vals) }));
+    const v = savedSettings(`kit:${tool.slug}`, keptOpts) as Vals;
+    // A converter opened for a pair (?from=pdf&to=svg, as other pages link to it) starts there.
+    if (tool.convert) {
+      const q = new URLSearchParams(location.search);
+      for (const k of [tool.convert.from, tool.convert.to]) {
+        const x = k && tool.opts?.find((y) => y.key === k), want = k && q.get(k);
+        if (x && want && x.type === "select" && x.choices.some((c) => (Array.isArray(c) ? c[0] : c) === want)) v[k] = want;
+      }
+    }
+    if (Object.keys(v).length) setO((cur) => ({ ...cur, ...v }));
   });
   useEffect(() => { const id = setTimeout(loadSaved, 0); return () => clearTimeout(id); }, [tool.slug]);
   useEffect(() => { if (loaded.current) saveSettings(`kit:${tool.slug}`, keptOpts, o); }, [tool, keptOpts, o]);
@@ -129,7 +137,10 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const fromVal = conv?.from ? String(o[conv.from]) : "";
   const fromFile = !!conv?.files?.includes(fromVal);
   const fileInput = tool.input === "file" || tool.input === "files" || fromFile;
-  const trayTool = useMemo(() => (conv ? { ...tool, accept: conv.accept?.[fromVal] ?? tool.accept, input: fromFile ? "file" as const : tool.input } : tool), [tool, conv, fromVal, fromFile]);
+  // The tray takes every file the converter reads (From then follows what was dropped, below);
+  // a converter of typed text takes the files of each of its file formats.
+  const convAccept = conv?.accept && (conv.accept.any ?? (fromFile ? [...new Set((conv.files ?? []).flatMap((k) => (conv.accept![k] ?? "").split(",")).filter(Boolean))].join(",") : undefined));
+  const trayTool = useMemo(() => (conv ? { ...tool, accept: convAccept || conv.accept?.[fromVal] || tool.accept, input: fromFile ? (conv.many ? "files" as const : "file" as const) : tool.input } : tool), [tool, conv, fromVal, fromFile, convAccept]);
   // On a pair page (From set to one format), files only "Any" takes switch From to Any.
   const fromOpt = conv?.from ? tool.opts?.find((x) => x.key === conv.from) : undefined;
   const anyOpt = fromOpt?.type === "select" ? fromOpt.choices.map((c) => (typeof c === "string" ? [c, c] : c)).find(([k]) => k === "any") : undefined;
@@ -139,6 +150,16 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const [text2, setText2] = useState(tool.sample2 ?? "");
   const [files, setFiles] = useState<File[]>(() => { const ok = fileInput ? (peekHandoff()?.files ?? []).filter((f) => accepts(tool.accept, f)) : []; return tool.input === "files" ? ok : ok.slice(0, 1); });
   useEffect(() => clearHandoff(), []);
+  // A converter's From follows the files in hand: their format when they share one, else Any.
+  useEffect(() => {
+    const acc = conv?.accept, key = conv?.from;
+    if (!acc || !key || !files.length) return;
+    const kinds = Object.keys(acc).filter((k) => k !== "any");
+    const found = new Set(files.map((f) => kinds.find((k) => accepts(acc[k], f)) ?? "any"));
+    const want = found.size === 1 ? [...found][0] : "any";
+    if (want === "any" && !acc.any) return;
+    setO((p) => (p[key] === want ? p : { ...p, [key]: want }));
+  }, [files, conv]);
   // The pictures' size in pixels, for settings whose note estimates the time (PNG squeeze).
   const wantsPixels = fileInput && (tool.opts ?? []).some((x) => x.note);
   const [dims, setDims] = useState<{ files: File[]; pixels: number } | null>(null);

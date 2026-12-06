@@ -10,12 +10,12 @@ import { VIDEO_FORMATS, type VideoFormatId } from "../formats";
 import { bitrateFor, convert, convertToSize, encodableCodec, inspect, keyframeBefore, CODECS_FOR, lib, probeVideo, VCODECS, videoWritable, formatOf, type VCodec, type VOpts, type QualityLevel } from "./lib/vconv";
 import { decodeAudio, fmtTime, parseTime, recorderMime, reencode } from "./lib/audio";
 
-const VIDEO = "video/*,.mp4,.webm,.mov,.m4v,.mkv";
+const VIDEO = "video/*,.mp4,.webm,.mov,.m4v,.mkv,.ts,.mts,.m2ts";
 const base = (n: string) => n.replace(/\.[^.]+$/, "");
 const vt = (x: Omit<KitTool, "family" | "input"> & Partial<Pick<KitTool, "input">>): KitTool => ({ family: "media", input: "file", live: false, ...x });
 
 // ── Shared settings ──────────────────────────────────────────────────────────
-const VFMT_CHOICES: [string, string][] = [["mp4", "MP4"], ["mov", "MOV"], ["mkv", "MKV"], ["webm", "WebM"], ["avi", "AVI"]];
+const VFMT_CHOICES: [string, string][] = [["mp4", "MP4"], ["mov", "MOV"], ["mkv", "MKV"], ["webm", "WebM"], ["ts", "TS"], ["avi", "AVI"]];
 export const vfmt = (key = "vfmt", def = "mp4", extra: [string, string][] = [], label = "Format"): Opt => ({
   ...sel(key, label, [...VFMT_CHOICES, ...extra], def),
   check: (v: string) => (v in VIDEO_FORMATS || v === "avi" ? videoWritable(v as VideoFormatId) : true),
@@ -24,18 +24,18 @@ const vcodec = (fmtKey = "vfmt"): Opt => ({
   ...sel("vcodec", "Video codec", [["auto", "Best for the format"], ...Object.entries(VCODECS).map(([k, v]) => [k, `${v.label} · ${v.note}`] as [string, string])], "auto"),
   check: async (v: string) => (v === "auto" ? true : (await videoWritable("mkv", v as VCodec)) === true ? true : km("This browser can't encode {codec}.", { codec: VCODECS[v as VCodec].label })),
   help: "Each format holds some codecs: MP4 and MOV hold H.264, H.265, VP9 and AV1; WebM holds VP9, AV1 and VP8; MKV holds all five.",
-  when: { key: fmtKey, is: ["mp4", "mov", "mkv", "webm"] },
+  when: { key: fmtKey, is: ["mp4", "mov", "mkv", "webm", "ts"] },
 } as Opt);
 const vquality = (fmtKey = "vfmt", def: QualityLevel = "high"): Opt => ({
   ...sel("vq", "Quality", [["very-high", "Very high"], ["high", "High"], ["medium", "Medium"], ["low", "Low (small)"], ["very-low", "Very low (smallest)"]], def),
   help: "Browsers set quality by bitrate, so this picks a bitrate for the size and frame rate (there's no CRF in a browser). For an exact size, use Target size.",
-  when: { key: fmtKey, is: ["mp4", "mov", "mkv", "webm"] },
+  when: { key: fmtKey, is: ["mp4", "mov", "mkv", "webm", "ts"] },
 } as Opt);
-const vtarget = (fmtKey = "vfmt"): Opt => ({ ...nm("vmb", "Target size (0 = off)", 0, 0, 100000, 0.1, "MB"), help: "Sets the bitrate so the file comes out at about this size.", when: { key: fmtKey, is: ["mp4", "mov", "mkv", "webm"] } } as Opt);
-const vres = (fmtKey = "vfmt"): Opt => ({ ...own(sel("vh", "Resolution", [["0", "Keep"], ["2160", "2160p (4K)"], ["1440", "1440p"], ["1080", "1080p"], ["720", "720p"], ["480", "480p"], ["360", "360p"]], "0"), { kind: "number", min: 16, max: 4320, unit: "px tall", default: "900" }), when: { key: fmtKey, is: ["mp4", "mov", "mkv", "webm"] } } as Opt);
-const vfps = (fmtKey = "vfmt"): Opt => ({ ...own(sel("vfps", "Frame rate", [["0", "Keep"], ["60", "60 fps"], ["30", "30 fps"], ["25", "25 fps"], ["24", "24 fps"], ["15", "15 fps"]], "0"), { kind: "number", min: 1, max: 240, unit: "fps", default: "50" }), when: { key: fmtKey, is: ["mp4", "mov", "mkv", "webm"] } } as Opt);
+const vtarget = (fmtKey = "vfmt"): Opt => ({ ...nm("vmb", "Target size (0 = off)", 0, 0, 100000, 0.1, "MB"), help: "Sets the bitrate so the file comes out at about this size.", when: { key: fmtKey, is: ["mp4", "mov", "mkv", "webm", "ts"] } } as Opt);
+const vres = (fmtKey = "vfmt"): Opt => ({ ...own(sel("vh", "Resolution", [["0", "Keep"], ["2160", "2160p (4K)"], ["1440", "1440p"], ["1080", "1080p"], ["720", "720p"], ["480", "480p"], ["360", "360p"]], "0"), { kind: "number", min: 16, max: 4320, unit: "px tall", default: "900" }), when: { key: fmtKey, is: ["mp4", "mov", "mkv", "webm", "ts"] } } as Opt);
+const vfps = (fmtKey = "vfmt"): Opt => ({ ...own(sel("vfps", "Frame rate", [["0", "Keep"], ["60", "60 fps"], ["30", "30 fps"], ["25", "25 fps"], ["24", "24 fps"], ["15", "15 fps"]], "0"), { kind: "number", min: 1, max: 240, unit: "fps", default: "50" }), when: { key: fmtKey, is: ["mp4", "mov", "mkv", "webm", "ts"] } } as Opt);
 const vaudio = (fmtKey = "vfmt"): Opt[] => [
-  { ...sel("vaud", "Sound", [["keep", "Keep"], ["drop", "Remove"]], "keep"), when: { key: fmtKey, is: ["mp4", "mov", "mkv", "webm"] } } as Opt,
+  { ...sel("vaud", "Sound", [["keep", "Keep"], ["drop", "Remove"]], "keep"), when: { key: fmtKey, is: ["mp4", "mov", "mkv", "webm", "ts"] } } as Opt,
   { ...own(sel("vab", "Sound bitrate", [["0", "Automatic"], ["64", "64 kbps"], ["96", "96 kbps"], ["128", "128 kbps"], ["192", "192 kbps"], ["256", "256 kbps"], ["320", "320 kbps"]], "0"), { kind: "number", min: 16, max: 512, unit: "kbps", default: "160" }), when: { key: "vaud", is: ["keep"] } } as Opt,
 ];
 const vmode: Opt = { ...sel("vmode", "Speed", [["copy", "Fast: copy the original wherever nothing changes"], ["exact", "Re-encode everything"]], "copy"), help: "Copying keeps the original quality and takes seconds; cuts then land on the nearest keyframe." } as Opt;
@@ -475,7 +475,7 @@ export const VIDEO_TOOLS: KitTool[] = [
 // The original's container, where the engine can write it.
 function sameFormat(f: File): VideoFormatId {
   const e = f.name.split(".").pop()?.toLowerCase() ?? "";
-  return e === "mov" ? "mov" : e === "mkv" ? "mkv" : e === "webm" ? "webm" : "mp4";
+  return e === "mov" ? "mov" : e === "mkv" ? "mkv" : e === "webm" ? "webm" : e === "ts" || e === "mts" || e === "m2ts" ? "ts" : "mp4";
 }
 
 // Sound cut or padded with silence to `seconds`.
@@ -540,7 +540,7 @@ export function upgradeVideo(tools: KitTool[]) {
   if (conv) {
     conv.desc = "Convert videos to MP4, MOV, MKV, WebM, GIF or sound only, in bulk: codec, quality or target size, resolution, frame rate, sound";
     conv.input = "files"; conv.perFile = true;
-    conv.opts = [vfmt("fmt", "mp4", [["gif", "GIF (animation)"], ["audio", "Sound only"]], "Convert to"), vcodec("fmt"), vquality("fmt"), vtarget("fmt"), vres("fmt"), vfps("fmt"), ...vaudio("fmt"), { ...vmode, when: { key: "fmt", is: ["mp4", "mov", "mkv", "webm"] } } as Opt,
+    conv.opts = [vfmt("fmt", "mp4", [["gif", "GIF (animation)"], ["audio", "Sound only"]], "Convert to"), vcodec("fmt"), vquality("fmt"), vtarget("fmt"), vres("fmt"), vfps("fmt"), ...vaudio("fmt"), { ...vmode, when: { key: "fmt", is: ["mp4", "mov", "mkv", "webm", "ts"] } } as Opt,
       { ...rg("gfps", "GIF frame rate", 12, 1, 30, 1, "fps"), when: { key: "fmt", is: ["gif"] } } as Opt, { ...nm("gw", "GIF width", 480, 64, 1280, 1, "px"), when: { key: "fmt", is: ["gif"] } } as Opt, { ...tx("gfrom", "GIF start (m:ss)", "0:00"), when: { key: "fmt", is: ["gif"] } } as Opt, { ...rg("glen", "GIF length", 10, 0.5, 60, 0.5, "s"), when: { key: "fmt", is: ["gif"] } } as Opt,
       ...(audio?.opts ?? []).filter((x) => ["afmt", "kbps", "bits", "bits2"].includes(x.key)).map((x) => ({ ...x, when: x.when ?? { key: "fmt", is: ["audio"] } }) as Opt)];
     conv.run = async (c) => {

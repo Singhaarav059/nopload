@@ -460,8 +460,12 @@ const TSV_SAMPLE = "name\tcity\nAda\tLondon\nLin\tOslo, Norway";
 // What typed data is, when "From" is left on Detect.
 export function sniff(text: string): string {
   const t = text.trim(), first = t.split(/\r?\n/, 1)[0] ?? "";
+  // One JSON value a line (JSON Lines), when the whole isn't JSON.
+  if (t.startsWith("{") && t.includes("\n")) { try { JSON.parse(t); } catch { try { t.split(/\r?\n/).filter((l) => l.trim()).forEach((l) => JSON.parse(l)); return "ndjson"; } catch { /* JSON with a mistake: said as JSON */ } } }
   if (/^[[{]/.test(t)) return "json";
+  if (/^<(!doctype html|html|table|body|div)\b/i.test(t) || (t.startsWith("<") && /<table[\s>]/i.test(t))) return "html";
   if (t.startsWith("<")) return "xml";
+  if (/^\|.*\|\s*\r?\n\|?\s*:?-{2,}/.test(t)) return "md";
   if (first.includes("\t") && !first.includes(",")) return "tsv";
   // YAML: skipping # comments, a "key:" line (its value may hold commas: "title: Hello, world"
   // when the next line is YAML too), a "- " item or "---". A comment or a comma in a value
@@ -491,16 +495,69 @@ const listIn = (v: unknown): unknown => {
   for (let i = 0; i < 4 && cur && typeof cur === "object" && !Array.isArray(cur) && Object.keys(cur).length === 1; i++) cur = Object.values(cur)[0];
   return Array.isArray(cur) ? cur : v;
 };
-const DFROM: [string, string][] = [["auto", "Detect"], ["csv", "CSV"], ["tsv", "TSV"], ["json", "JSON"], ["yaml", "YAML"], ["xml", "XML"], ["xlsx", "Excel (.xlsx)"]];
-const DTO: [string, string][] = [["json", "JSON"], ["csv", "CSV"], ["tsv", "TSV"], ["xlsx", "Excel (.xlsx)"], ["yaml", "YAML"], ["xml", "XML"], ["sql", "SQL"]];
+const DFROM: [string, string][] = [["auto", "Detect"], ["csv", "CSV"], ["tsv", "TSV"], ["json", "JSON"], ["ndjson", "JSON Lines (NDJSON)"], ["yaml", "YAML"], ["xml", "XML"], ["md", "Markdown table"], ["html", "HTML table"], ["xlsx", "Excel (.xlsx)"]];
+const DTO: [string, string][] = [["json", "JSON"], ["csv", "CSV"], ["tsv", "TSV"], ["xlsx", "Excel (.xlsx)"], ["yaml", "YAML"], ["xml", "XML"], ["sql", "SQL"], ["ndjson", "JSON Lines (NDJSON)"], ["toml", "TOML"], ["md", "Markdown table"], ["html", "HTML table"]];
+
+// ── The formats Convert Data reads and writes here, beside the pair converters.
+// A Markdown table's rows (the |---| line under the header is left out).
+function mdRows(text: string): string[][] {
+  const rows = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith("|") || (l.includes("|") && !/^\s*$/.test(l)));
+  const cells = (l: string) => l.replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+  return rows.filter((l) => !/^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/.test(l)).map(cells);
+}
+// The first <table>'s rows (header cells too), as text.
+function htmlRows(text: string): string[][] {
+  const doc = new DOMParser().parseFromString(text, "text/html"), t = doc.querySelector("table");
+  if (!t) throw new Error(km("There's no <table> in this HTML."));
+  return [...t.querySelectorAll("tr")].map((tr) => [...tr.querySelectorAll("th,td")].map((c) => (c.textContent ?? "").replace(/\s+/g, " ").trim()));
+}
+const mdCell = (v: string) => v.replace(/\|/g, "\\|").replace(/\r?\n/g, "<br>");
+const mdTable = (rows: string[][]) => {
+  const w = Math.max(1, ...rows.map((r) => r.length)), pad = (r: string[]) => [...r, ...Array(w - r.length).fill("")];
+  const [head = [], ...body] = rows;
+  return [pad(head), Array(w).fill("---"), ...body.map(pad)].map((r) => `| ${r.map(mdCell).join(" | ")} |`).join("\n");
+};
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const htmlTable = (rows: string[][]) => {
+  const [head = [], ...body] = rows;
+  return `<table>\n  <thead>\n    <tr>${head.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>\n  </thead>\n  <tbody>\n${body.map((r) => `    <tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("\n")}\n  </tbody>\n</table>`;
+};
+// TOML from JSON: a list at the top becomes [[items]] tables; null has no TOML form, so its key is left out.
+export function toToml(v0: unknown): string {
+  const v = Array.isArray(v0) ? { items: v0 } : v0 && typeof v0 === "object" ? v0 : { value: v0 };
+  const key = (k: string) => (/^[A-Za-z0-9_-]+$/.test(k) ? k : JSON.stringify(k));
+  const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+  const val = (x: unknown): string => {
+    if (typeof x === "string") return JSON.stringify(x);
+    if (typeof x === "number") return Number.isNaN(x) ? "nan" : !Number.isFinite(x) ? (x > 0 ? "inf" : "-inf") : String(x);
+    if (typeof x === "boolean") return String(x);
+    if (Array.isArray(x)) return `[${x.filter((y) => y !== null).map(val).join(", ")}]`;
+    if (isObj(x)) return `{ ${Object.entries(x).filter(([, y]) => y !== null && y !== undefined).map(([k, y]) => `${key(k)} = ${val(y)}`).join(", ")} }`;
+    return '""';
+  };
+  const out: string[] = [];
+  const table = (o: Record<string, unknown>, path: string[]) => {
+    const subs: [string, Record<string, unknown>][] = [], lists: [string, Record<string, unknown>[]][] = [];
+    for (const [k, x] of Object.entries(o)) {
+      if (x === null || x === undefined) continue;
+      if (isObj(x)) subs.push([k, x]);
+      else if (Array.isArray(x) && x.length && x.every(isObj)) lists.push([k, x as Record<string, unknown>[]]);
+      else out.push(`${key(k)} = ${val(x)}`);
+    }
+    for (const [k, x] of subs) { const p = [...path, key(k)]; out.push("", `[${p.join(".")}]`); table(x, p); }
+    for (const [k, xs] of lists) for (const x of xs) { const p = [...path, key(k)]; out.push("", `[[${p.join(".")}]]`); table(x, p); }
+  };
+  table(v as Record<string, unknown>, []);
+  return `${out.join("\n").replace(/^\n+/, "")}\n`;
+}
 const on = (key: string, is: string[]) => ({ when: { key, is } });
 const convData: KitTool = c({
-  slug: "data-converter", name: "Convert Data", desc: "CSV, TSV, JSON, YAML, XML and Excel to each other, or to SQL: paste or open, pick what it should become", featured: true,
-  keywords: "convert csv json excel xml yaml tsv sql format converter",
+  slug: "data-converter", name: "Convert Data", desc: "CSV, TSV, JSON, JSON Lines, YAML, XML, Markdown and HTML tables and Excel to each other, or to SQL and TOML: paste or open, pick what it should become", featured: true,
+  keywords: "convert csv json excel xml yaml tsv sql toml ndjson jsonl markdown table html table format converter",
   opts: [
     sel("from", "From", DFROM, "auto"), sel("to", "Convert to", DTO, "json"),
     { ...delimOpt, ...on("from", ["auto", "csv"]) } as Opt,
-    { ...hdr, ...on("to", ["json", "yaml", "xml"]) } as Opt,
+    { ...hdr, ...on("to", ["json", "yaml", "xml", "toml", "ndjson"]) } as Opt,
     { ...tx("sheet", "Sheet (blank = the first)", ""), ...on("from", ["xlsx"]) } as Opt,
     { ...tx("attr", "Attribute prefix", "@"), ...on("from", ["xml"]) } as Opt,
     { ...tx("textKey", "Key for mixed text", "#text"), ...on("from", ["xml"]) } as Opt,
@@ -515,10 +572,10 @@ const convData: KitTool = c({
     { ...tog("trim", "Trim spaces in cells"), ...on("to", ["csv", "tsv"]) } as Opt,
     { ...tog("flat", "Turn line breaks inside cells into spaces", true), ...on("to", ["tsv"]) } as Opt,
     { ...tog("bom", "Excel-friendly (UTF-8 BOM)"), ...on("to", ["csv"]) } as Opt,
-    { ...tx("sep", "Nested field separator", "."), ...on("to", ["csv", "tsv", "xlsx"]) } as Opt,
-    { ...sel("arr", "Lists inside a record", [["flat", "One column per item (tags.0, tags.1)"], ["join", "Joined in one cell"], ["json", "As JSON in one cell"]]), ...on("to", ["csv", "tsv", "xlsx"]) } as Opt,
+    { ...tx("sep", "Nested field separator", "."), ...on("to", ["csv", "tsv", "xlsx", "md", "html"]) } as Opt,
+    { ...sel("arr", "Lists inside a record", [["flat", "One column per item (tags.0, tags.1)"], ["join", "Joined in one cell"], ["json", "As JSON in one cell"]]), ...on("to", ["csv", "tsv", "xlsx", "md", "html"]) } as Opt,
     { ...tx("joiner", "Join lists with", "; "), ...on("arr", ["join"]) } as Opt,
-    { ...tx("cols", "Columns (blank = all, in this order)", ""), ...on("to", ["csv", "tsv", "xlsx"]) } as Opt,
+    { ...tx("cols", "Columns (blank = all, in this order)", ""), ...on("to", ["csv", "tsv", "xlsx", "md", "html"]) } as Opt,
     { ...tog("headRow", "Header row", true), ...on("to", ["csv"]) } as Opt,
     { ...tx("sheetName", "Sheet name", "Sheet1"), ...on("to", ["xlsx"]) } as Opt,
     { ...tog("bold", "Bold header and freeze it", true), ...on("to", ["xlsx"]) } as Opt,
@@ -537,6 +594,22 @@ const convData: KitTool = c({
       text = await textOf(r); from = "csv"; delim = ",";
     } else if (!text.trim()) return { error: km("Paste or type some data.") };
     if (from === "auto") from = sniff(text);
+    // Markdown and HTML tables are read as rows; JSON Lines as one JSON list.
+    if (from === "md" || from === "html") {
+      const rows = from === "md" ? mdRows(text) : htmlRows(text);
+      if (!rows.length) return { error: from === "md" ? km("No Markdown table found (rows look like | a | b |).") : km("There's no <table> in this HTML.") };
+      text = toCsv(rows, ","); from = "csv"; delim = ",";
+    }
+    if (from === "ndjson") {
+      const items: unknown[] = [];
+      for (const [i, l] of text.split(/\r?\n/).entries()) { if (!l.trim()) continue; try { items.push(JSON.parse(l)); } catch (e) { return { error: km("Line {n} isn't valid JSON: {why}", { n: i + 1, why: String((e as Error).message) }) }; } }
+      text = JSON.stringify(items); from = "json";
+    }
+    // Rows straight to a Markdown or HTML table.
+    if ((to === "md" || to === "html") && TABLES.includes(from)) {
+      const rows = parseCsv(text, (from === "tsv" ? "\t" : delim) || undefined);
+      return to === "md" ? { text: mdTable(rows), lang: "markdown", name: "table.md" } : { text: htmlTable(rows), lang: "html", name: "table.html" };
+    }
     const d = from === "tsv" ? "\t" : delim;
     // A table, as rows.
     if (TABLES.includes(from)) {
@@ -562,7 +635,17 @@ const convData: KitTool = c({
     }
     if (to === "yaml") return call("json-to-yaml", c0, text, { sort: o.sort, start: o.start });
     if (to === "xml") return call("json-to-xml", c0, text, { root: o.root });
+    if (to === "toml" || to === "ndjson") {
+      let v: unknown; try { v = JSON.parse(text); } catch (e) { return { error: jsonProblem(e, text) ?? String(e) }; }
+      if (to === "toml") return { text: toToml(v), lang: "toml", name: "data.toml" };
+      const list = listIn(v);
+      return { text: `${(Array.isArray(list) ? list : [list]).map((x) => JSON.stringify(x)).join("\n")}\n`, lang: "json", name: "data.jsonl" };
+    }
     const flat = (() => { try { return JSON.stringify(listIn(JSON.parse(text))); } catch { return text; } })();
+    if (to === "md" || to === "html") {
+      const rows = parseCsv((await textOf(await call("json-to-csv", c0, flat, { sep: o.sep, arr: o.arr, joiner: o.joiner, cols: o.cols, header: true, delim: "," }))).replace(/^﻿/, ""), ",");
+      return to === "md" ? { text: mdTable(rows), lang: "markdown", name: "table.md" } : { text: htmlTable(rows), lang: "html", name: "table.html" };
+    }
     if (to === "sql") return call("json-to-sql", c0, flat, { table: o.table, batch: o.batch });
     const tab = { sep: o.sep, arr: o.arr, joiner: o.joiner, cols: o.cols, header: true };
     if (to === "csv") { const r = await call("json-to-csv", c0, flat, { ...tab, header: o.headRow !== false, delim: o.odelim, bom: o.bom }); return o.all ? { text: (o.bom ? "\ufeff" : "") + parseCsv((await textOf(r)).replace(/^\ufeff/, ""), String(o.odelim)).map((x) => x.map((v) => `"${v.replace(/"/g, '""')}"`).join(String(o.odelim))).join("\n"), name: "data.csv" } : r; }
@@ -589,4 +672,10 @@ DATA_TOOLS.push(
   pair(via["json-to-xml"], { from: "json", to: "xml" }, JSON_SAMPLE),
   pair(via["csv-to-sql"], { from: "csv", to: "sql" }),
   pair(via["json-to-sql"], { from: "json", to: "sql", table: "items" }, via["json-to-sql"].sample),
+  // Pairs the newer formats made possible.
+  { ...pairOf(convData, "json-to-toml", "JSON to TOML", "Turn JSON into a TOML config file: tables, arrays of tables and inline values", { from: "json", to: "toml" }, "json to toml config convert"), sample: JSON_SAMPLE },
+  { ...pairOf(convData, "csv-to-markdown-table", "CSV to Markdown Table", "Turn CSV, TSV or spreadsheet rows into a Markdown table for READMEs, docs and chats", { from: "csv", to: "md" }, "csv to markdown table convert") },
+  { ...pairOf(convData, "csv-to-html-table", "CSV to HTML Table", "Turn CSV rows into a clean HTML <table> with a header row", { from: "csv", to: "html" }, "csv to html table convert") },
+  { ...pairOf(convData, "html-table-to-csv", "HTML Table to CSV", "Paste a web page or an HTML <table> and get its rows as CSV, JSON or Excel", { from: "html", to: "csv" }, "html table to csv scrape convert"), sample: "<table>\n  <tr><th>name</th><th>city</th></tr>\n  <tr><td>Ada</td><td>London</td></tr>\n  <tr><td>Lin</td><td>Oslo</td></tr>\n</table>" },
+  { ...pairOf(convData, "ndjson-to-json", "JSON Lines to JSON", "Turn JSON Lines (NDJSON, .jsonl: one JSON value a line) into one JSON list, CSV or Excel", { from: "ndjson", to: "json" }, "ndjson jsonl json lines to json convert"), sample: '{"name":"Ada","city":"London"}\n{"name":"Lin","city":"Oslo"}' },
 );

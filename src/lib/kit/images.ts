@@ -5,7 +5,7 @@ import { fmtOpt, fmtCheck, encControls, encFrom, imgFmt } from "./fmtopts";
 import { ssim as ssimOf } from "./lib/similar";
 import { ruleFor, headOf, checkHead, fitHead, headInPhoto, type Head } from "./lib/headsize";
 import { resizeWith, METHODS, type Method } from "./lib/resample";
-import { type Fmt, type Cv, type G, type Entry, type Floor, canvas, ctx, decode, draw, resample, encode, encodeUnder, encodeLooksSame, shootOut, extOf, rename, mimeOf, ico, pixels, put, convolve, roundRect, wrap, hexRgb, prepareImageCode } from "./lib/img";
+import { type Fmt, type Cv, type G, type Entry, type Floor, canvas, ctx, decode, draw, resample, encode, encodeUnder, encodeLooksSame, shootOut, extOf, rename, mimeOf, ico, pixels, pdfPicture, put, convolve, roundRect, wrap, hexRgb, prepareImageCode } from "./lib/img";
 import { readExif, setExifDpi, editImage, setTiffDpi, carryExif } from "./lib/exif";
 import { crc32 } from "./lib/hash";
 import { memoryBudget } from "../budget";
@@ -18,7 +18,10 @@ type Src = ImageBitmap | Cv;
 // c: this file's own progress (0–1) and the Stop signal, for tools that take a while on one picture.
 type Fn = (img: Src, o: Vals, file: File, i: number, c: { progress: (p: number) => void; signal?: AbortSignal }) => Cv | Promise<Cv>;
 
-const ACCEPT = "image/*,.heic,.heif,.tif,.tiff,.avif,.svg";
+const ACCEPT = "image/*,.heic,.heif,.tif,.tiff,.avif,.svg,.jxl,.qoi,.ppm,.pgm,.pbm,.pnm,.pam,.tga,.pcx,.xbm,.icns,.cur";
+// Convert Images also takes PDFs: each page becomes a picture.
+const PDF_IN = ".pdf,application/pdf";
+const CONV_ACCEPT = `${ACCEPT},${PDF_IN}`;
 // HEIC, TIFF and SVG can't be written back: "same" saves them as JPG or PNG.
 const outFmt = (o: Vals, f: File, fixed?: Fmt): Fmt => {
   const want = fixed ?? ((o.fmt as Fmt) || "same");
@@ -178,12 +181,27 @@ const withControls = (own0: Opt[], add: Opt[]) => [...own0, ...add.filter((a) =>
 export const keepExifOpt: Opt = { ...tog("keepExif", "Keep the photo's details (camera, date, place)"), group: "Details", help: "JPG, PNG and WebP keep them; the place too, so leave this off for pictures you share." };
 const convOpts = (flat: boolean | "when"): Opt[] => [
   { ...own(sel("max", "Largest side", [["0", "Keep the original size"], ["4096", "4096 px"], ["2048", "2048 px"], ["1920", "1920 px"], ["1280", "1280 px"], ["800", "800 px"]]), { kind: "number", min: 16, max: 20000, unit: "px", default: "1600" }), group: "Size", help: "Only ever shrinks; smaller pictures stay as they are." },
-  ...(flat ? [{ ...col("bg", "Fill transparent areas with", "#ffffff"), group: "Transparency", ...(flat === "when" ? { when: { key: "to", is: ["jpeg", "bmp"] } } : {}), help: "JPG and BMP can't be see-through." } as Opt] : []),
+  ...(flat ? [{ ...col("bg", "Fill transparent areas with", "#ffffff"), group: "Transparency", ...(flat === "when" ? { when: { key: "to", is: OPAQUE } } : {}), help: "JPG, BMP, PCX and the Netpbm and XBM formats can't be see-through." } as Opt] : []),
 ];
+// Convert Images to PDF: all the pictures in one PDF (or one each), on pages their own size or on paper.
+const pdfOutOpts: Opt[] = [
+  { ...tog("pdfOne", "All pictures in one PDF", true), group: "PDF", when: { key: "to", is: ["pdf"] }, help: "Off: one PDF for each picture." },
+  { ...sel("pdfPage", "Page size", [["fit", "Each page the picture's size"], ["a4", "A4"], ["letter", "Letter"], ["legal", "Legal"], ["a3", "A3"], ["a5", "A5"]]), group: "PDF", when: { key: "to", is: ["pdf"] }, help: "On paper, each picture is fitted inside the margins, turned the way it fits best." },
+  { ...nm("pdfMargin", "Margin on paper", 10, 0, 100, 1, "mm"), group: "PDF", when: { key: "to", is: ["pdf"] } },
+];
+// PDF and SVG in: how sharp their pages and drawings come out as pictures.
+const vectorInOpts: Opt[] = [
+  { ...own(sel("pdfDpi", "PDF pages at", [["72", "72 DPI (screen)"], ["150", "150 DPI"], ["300", "300 DPI (print)"], ["600", "600 DPI"]], "150"), { kind: "number", min: 10, max: 2400, unit: "DPI", default: "200" }), group: "PDF and SVG in", when: { key: "from", is: ["any", "pdf"] } },
+  { ...tx("pdfPages", "PDF pages (blank = all)", "", "1-3, 5"), group: "PDF and SVG in", when: { key: "from", is: ["any", "pdf"] } },
+  { ...rg("svgScale", "SVG drawn at", 1, 0.25, 16, 0.25, "×"), group: "PDF and SVG in", when: { key: "from", is: ["any", "svg"] }, help: "Drawings stay sharp at any size: 2× makes a picture twice as wide." },
+  { ...nm("svgW", "Or exact width (0 = use the scale)", 0, 0, 20000, 1, "px"), group: "PDF and SVG in", when: { key: "from", is: ["any", "svg"] } },
+];
+// The formats without transparency.
+const OPAQUE = IMAGE_FORMAT_IDS.filter((f) => !IMAGE_FORMATS[f].alpha);
 const convDraw = (img: Src, o: Vals, to: string) => {
   const max = num(o.max, 0), side = Math.max(img.width, img.height);
   const c = max && side > max ? resample(img, Math.max(1, Math.round((img.width * max) / side)), Math.max(1, Math.round((img.height * max) / side))) : draw(img);
-  if ((to === "jpeg" || to === "bmp") && o.bg) { const f = canvas(c.width, c.height), g = ctx(f); g.fillStyle = String(o.bg); g.fillRect(0, 0, f.width, f.height); g.drawImage(c, 0, 0); return f; }
+  if (OPAQUE.includes(to as ImageFormatId) && o.bg) { const f = canvas(c.width, c.height), g = ctx(f); g.fillStyle = String(o.bg); g.fillRect(0, 0, f.width, f.height); g.drawImage(c, 0, 0); return f; }
   return c;
 };
 
@@ -199,9 +217,11 @@ function inscribed(w: number, h: number, r: number): [number, number] {
 // Convert Images: "From" narrows the file picker to one kind (the converter reads
 // any picture whatever it says); each pair's page ("HEIC to JPG") is the same tool set to that pair.
 const FROM: [string, string, string][] = [
-  ["any", "Any image", ACCEPT], ["jpeg", "JPG", ".jpg,.jpeg,.jfif,image/jpeg"], ["png", "PNG", ".png,image/png"], ["webp", "WebP", ".webp,image/webp"],
+  ["any", "Any image or PDF", CONV_ACCEPT], ["jpeg", "JPG", ".jpg,.jpeg,.jfif,image/jpeg"], ["png", "PNG", ".png,image/png"], ["webp", "WebP", ".webp,image/webp"],
   ["heic", "HEIC", ".heic,.heif,image/heic,image/heif"], ["avif", "AVIF", ".avif,image/avif"], ["tiff", "TIFF", ".tif,.tiff,image/tiff"], ["bmp", "BMP", ".bmp,image/bmp"],
   ["gif", "GIF", ".gif,image/gif"], ["svg", "SVG", ".svg,image/svg+xml"], ["ico", "ICO", ".ico,image/x-icon,image/vnd.microsoft.icon"], ["jxl", "JPEG XL", ".jxl,image/jxl"],
+  ["pdf", "PDF", PDF_IN], ["qoi", "QOI", ".qoi"], ["pnm", "PPM / PGM / PBM / PAM", ".ppm,.pgm,.pbm,.pnm,.pam"], ["tga", "TGA", ".tga"], ["pcx", "PCX", ".pcx"],
+  ["icns", "ICNS", ".icns"], ["cur", "CUR", ".cur"], ["xbm", "XBM", ".xbm"],
 ];
 const fromOpt = sel("from", "From", FROM.map(([k, l]) => [k, l] as [string, string]), "any");
 const IMAGE_PAIRS: [string, string, string, string][] = [
@@ -222,6 +242,16 @@ const IMAGE_PAIRS: [string, string, string, string][] = [
   ["png-to-ico", "PNG", "ico", " with 16, 32, 48 and 64 px sizes"],
   ["svg-to-jpg", "SVG", "jpeg", ""],
   ["jpg-to-bmp", "JPG", "bmp", ""],
+  ["png-to-pdf", "PNG", "pdf", "; one PDF or one per picture"],
+  ["heic-to-pdf", "HEIC", "pdf", "; iPhone photos as one PDF"],
+  ["webp-to-pdf", "WebP", "pdf", ""],
+  ["pdf-to-png", "PDF", "png", "; every page, at the sharpness you pick"],
+  ["pdf-to-webp", "PDF", "webp", "; every page"],
+  ["png-to-svg", "PNG", "svg", ""],
+  ["jpg-to-svg", "JPG", "svg", ""],
+  ["png-to-icns", "PNG", "icns", " with every Mac icon size up to 1024 px"],
+  ["png-to-tga", "PNG", "tga", ""],
+  ["tga-to-png", "TGA", "png", ""],
 ];
 
 // Pixel helpers (work on ImageData in place).
@@ -766,7 +796,7 @@ const looksOpts: Opt[] = [
 
 export const IMAGE_TOOLS: KitTool[] = [
   // ---- Convert
-  im({ slug: "image-converter", name: "Convert Images", desc: "Any picture to JPG, PNG, WebP, AVIF, JPEG XL, GIF, BMP, TIFF or ICO, from HEIC, SVG and the rest too, in bulk, with a size cap", featured: true, noFmt: true, opts: [fromOpt, { ...sel("to", "Convert to", IMAGE_FORMAT_IDS.map((f) => [f, IMAGE_FORMATS[f].label] as [string, string]), "png"), check: fmtCheck } as Opt, ...shootOpts, ...encControls("to"), ...convOpts("when"), keepExifOpt], fn: (img, o) => convDraw(img, o, String(o.to)) }),
+  im({ slug: "image-converter", name: "Convert Images", desc: "Any picture or PDF to JPG, PNG, WebP, AVIF, JPEG XL, GIF, BMP, TIFF, ICO, PDF, SVG, ICNS, TGA, QOI, PPM and more, from HEIC, SVG and the rest too, in bulk, with a size cap", featured: true, noFmt: true, accept: CONV_ACCEPT, keywords: "image converter jpg png webp pdf heic svg icns tga qoi ppm convert picture format", opts: [fromOpt, { ...sel("to", "Convert to", IMAGE_FORMAT_IDS.map((f) => [f, IMAGE_FORMATS[f].label] as [string, string]), "png"), check: fmtCheck } as Opt, ...shootOpts, ...encControls("to"), ...pdfOutOpts, ...vectorInOpts, ...convOpts("when"), keepExifOpt], fn: (img, o) => convDraw(img, o, String(o.to)) }),
   // ---- Resize, compress, crop
   im({ slug: "image-resizer", name: "Image Resizer", desc: "Resize by percent, width, height, exact size, a common size or print size in cm or inches; several sizes at once for srcset and @2x; Lanczos or pixel-art resampling", featured: true, keywords: "srcset retina 2x print cm inches dpi lanczos pixel art", opts: [...sizeOpts, keepExifOpt], fn: (img, o) => resizeTo(img, o) }),
   im({ slug: "image-compressor", name: "Image Compressor", desc: "Smaller JPG, WebP and PNG files; MozJPEG for the best JPGs", featured: true, noFmt: true, opts: [sel("fmt", "Save as", [["jpeg", "JPG (MozJPEG)"], ["webp", "WebP"], ["avif", "AVIF (smallest)"], ["jxl", "JPEG XL"], ["same", "Same as original"], ["png", "PNG (fewer colours, oxipng)"]]), ...encControls("fmt").map((x) => (x.key === "q" ? { ...x, default: 0.75 } as Opt : x.key === "e_colors" ? { ...x, default: "256" } as Opt : x)), ...looksOpts, nm("maxw", "Shrink if wider than (0 = keep)", 0, 0, 20000, 1, "px"), { ...tog("keepSmaller", "Keep the original when it's already smaller", true), help: "A well-compressed file can come out bigger; then the original is kept as it was." }, keepExifOpt], fn: (img, o) => (+o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img)) }),
@@ -2146,7 +2176,102 @@ logoTool.run = async ({ files, o, progress, signal, onFile }) => {
 
 // The image converter takes its format from "Convert to".
 const conv0 = IMAGE_TOOLS.find((t) => t.slug === "image-converter")!;
-conv0.run = ({ files, o, progress, signal, onFile }) => each(files, o, (img) => convDraw(img, o, String(o.to)), progress, o.to as Fmt, "", "images.zip", 0, { signal, onFile });
+conv0.run = async ({ files, o, progress, signal, onFile }) => {
+  if (!files.length) return { error: km("Add an image.") };
+  // PDF pages and SVG drawings first become pictures (each told about as the file it came from).
+  const vec = files.some((f) => isPdf(f) || (isSvg(f) && (num(o.svgScale, 1) !== 1 || num(o.svgW, 0) > 0)));
+  const { list, parent, failed } = vec ? await vectorsIn(files, o, signal, onFile) : { list: files, parent: new Map<File, File>(), failed: [] as Failure[] };
+  if (!list.length) return { error: failed[0]?.error ?? km("Add an image."), failed };
+  const tell: Ctx["onFile"] = onFile && ((f, st) => onFile(parent.get(f) ?? f, st));
+  const r = String(o.to) === "pdf" ? await toPdf(list, o, progress, signal, tell) : await each(list, o, (img) => convDraw(img, o, String(o.to)), progress, o.to as Fmt, "", "images.zip", 0, { signal, onFile: tell });
+  if (!failed.length || typeof r !== "object" || !r) return r;
+  const shown = "files" in r || "error" in r ? r : null;
+  return shown ? { ...shown, failed: [...failed, ...(shown.failed ?? [])] } as Out : r;
+};
+const isPdf = (f: File) => /\.pdf$/i.test(f.name) || f.type === "application/pdf";
+const isSvg = (f: File) => /\.svg$/i.test(f.name) || f.type === "image/svg+xml";
+const baseOf = (n: string) => n.replace(/\.[^.]+$/, "");
+const pngFile = async (c: HTMLCanvasElement | OffscreenCanvas, name: string) => {
+  const blob = c instanceof OffscreenCanvas ? await c.convertToBlob({ type: "image/png" }) : await new Promise<Blob>((ok, no) => (c as HTMLCanvasElement).toBlob((b) => (b ? ok(b) : no(new Error(km("The page couldn't be drawn.")))), "image/png"));
+  return new File([blob], name, { type: "image/png" });
+};
+// Each PDF's pages (those asked for, at the DPI asked) and each SVG at the scale asked, as PNG files.
+async function vectorsIn(files: File[], o: Vals, signal: AbortSignal | undefined, onFile: Ctx["onFile"]): Promise<{ list: File[]; parent: Map<File, File>; failed: Failure[] }> {
+  const list: File[] = [], parent = new Map<File, File>(), failed: Failure[] = [];
+  for (const f of files) {
+    if (signal?.aborted) break;
+    try {
+      if (isPdf(f)) {
+        onFile?.(f, { state: "working" });
+        const { openPdf, closePdf, renderPage, pageSet } = await import("../pdf/common");
+        const doc = await openPdf(new Uint8Array(await f.arrayBuffer()));
+        try {
+          if (!doc.numPages) throw new Error(km("This PDF has no pages."));
+          const want = [...pageSet(String(o.pdfPages ?? ""), doc.numPages)].sort((a, b) => a - b), dpi = Math.max(10, Math.min(2400, num(o.pdfDpi, 150)));
+          if (!want.length) throw new Error(km("None of those pages are in this PDF (it has {n}).", { n: doc.numPages }));
+          for (const i of want) {
+            if (signal?.aborted) break;
+            const page = await doc.getPage(i + 1), cv = await renderPage(page, dpi / 72, "#ffffff", { signal });
+            const pf = await pngFile(cv, `${baseOf(f.name)}${doc.numPages > 1 ? `-page-${i + 1}` : ""}.png`);
+            cv.width = cv.height = 0;
+            list.push(pf); parent.set(pf, f);
+          }
+        } finally { void closePdf(doc); }
+      } else if (isSvg(f) && (num(o.svgScale, 1) !== 1 || num(o.svgW, 0) > 0)) {
+        const url = URL.createObjectURL(f);
+        try {
+          const img = new Image();
+          img.src = url;
+          try { await img.decode(); } catch { throw new Error(km("“{name}” couldn't be drawn: the SVG has an error in it. Try SVG Optimizer or open it in a browser to see where.", { name: f.name })); }
+          const w0 = img.naturalWidth || 300, h0 = img.naturalHeight || 150, s = num(o.svgW, 0) > 0 ? num(o.svgW, 0) / w0 : num(o.svgScale, 1);
+          const cv = canvas(w0 * s, h0 * s);
+          ctx(cv).drawImage(img, 0, 0, cv.width, cv.height);
+          const pf = await pngFile(cv, `${baseOf(f.name)}.png`);
+          list.push(pf); parent.set(pf, f);
+        } finally { URL.revokeObjectURL(url); }
+      } else list.push(f);
+    } catch (e) {
+      failed.push({ name: f.name, error: why(e, isPdf(f) ? km("couldn't be opened as a PDF") : km("couldn't be opened as a picture")) });
+      onFile?.(f, { state: "failed", error: failed[failed.length - 1].error });
+      if (files.length === 1) throw e;
+    }
+  }
+  return { list, parent, failed };
+}
+// Pictures to PDF: all in one (in the order given) or one each, on pages their size or on paper.
+async function toPdf(files: File[], o: Vals, progress: (p: number) => void, signal: AbortSignal | undefined, onFile: Ctx["onFile"]): Promise<Out> {
+  const { pdfOfPictures } = await import("./lib/rawimg");
+  const one = o.pdfOne !== false, page = String(o.pdfPage || "fit"), margin = num(o.pdfMargin, 10), q = num(o.q, 0.9);
+  const made: { name: string; blob: Blob; original: Blob }[] = [], failed: Failure[] = [], pics: { pic: Awaited<ReturnType<typeof pdfPicture>>; f: File }[] = [];
+  let before = 0;
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    if (signal?.aborted) break;
+    onFile?.(f, { state: "working" });
+    try {
+      const pic = await pdfPicture(convDraw(await decode(f), o, "pdf"), q);
+      before += f.size;
+      if (one) pics.push({ pic, f });
+      else made.push({ name: rename(f.name, "pdf"), blob: new Blob([(await pdfOfPictures([pic], page, margin, baseOf(f.name))) as BlobPart], { type: "application/pdf" }), original: f });
+      onFile?.(f, { state: "done", outputs: 1 });
+    } catch (e) {
+      if (files.length === 1) throw e;
+      failed.push({ name: f.name, error: why(e, km("couldn't be opened as a picture")) });
+      onFile?.(f, { state: "failed", error: failed[failed.length - 1].error });
+    }
+    progress((i + 1) / (files.length + 1));
+  }
+  if (one && pics.length) {
+    const name = pics.length === 1 ? rename(pics[0].f.name, "pdf") : "images.pdf";
+    const blob = new Blob([(await pdfOfPictures(pics.map((x) => x.pic), page, margin, baseOf(name))) as BlobPart], { type: "application/pdf" });
+    progress(1);
+    const note = `${km("{n|one:# page|other:# pages}", { n: pics.length })} · ${bytes(before)} → ${bytes(blob.size)}${failed.length ? ` · ${km("Skipped {n} that couldn't be opened: {names}", { n: failed.length, names: failed.slice(0, 5).map((x) => x.name).join(", ") })}` : ""}`;
+    return failed.length ? { files: [{ name, blob }], zip: "images.zip", note, failed } : { pdf: blob, name, note };
+  }
+  progress(1);
+  if (!made.length) return { error: failed[0]?.error ?? km("Add an image."), failed };
+  return made.length === 1 && files.length === 1 ? { pdf: made[0].blob, name: made[0].name } : { files: made, zip: "pdfs.zip", failed };
+}
 
 // The resizer: print sizes carry their DPI into the file; "several sizes" makes a set per
 // picture (widths for srcset, or 1×/2×/3×) plus the <img> code that uses them.
@@ -2417,5 +2542,11 @@ conv0.convert = { from: "from", to: "to", accept: Object.fromEntries(FROM.map(([
 const fmtName = (f: string) => (f === "jpeg" ? "JPG" : f.toUpperCase());
 for (const [slug, from, to, extra] of IMAGE_PAIRS) {
   const key = FROM.find(([, l]) => l === from)![0];
-  IMAGE_TOOLS.push(pairOf(conv0, slug, `${from} to ${fmtName(to)}`, `Convert ${from} images to ${fmtName(to)} (or any other format) in your browser, in bulk${extra}`, { from: key, to }, `${from} ${to} convert`));
+  IMAGE_TOOLS.push(pairOf(conv0, slug, `${from} to ${fmtName(to)}`, `Convert ${from} ${from === "PDF" ? "pages" : "images"} to ${fmtName(to)} (or any other format) in your browser, in bulk${extra}`, { from: key, to }, `${from} ${to} convert`));
 }
+// Pages people search for by other names: any pictures into one PDF, and SVG drawn sharp as PNG
+// (once a Design tool of its own; its address and name are kept).
+IMAGE_TOOLS.push(
+  pairOf(conv0, "images-to-pdf", "Images to PDF", "Put JPG, PNG, HEIC, WebP or any pictures into one PDF (or one each), on A4, Letter or pages their own size, in your browser", { from: "any", to: "pdf" }, "images to pdf photos to pdf pictures to pdf convert"),
+  pairOf(conv0, "svg-to-png", "SVG to PNG", "Render SVG files to sharp PNGs at any size", { from: "svg", to: "png", svgScale: 2 }, "svg to png render rasterize convert"),
+);
