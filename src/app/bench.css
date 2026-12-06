@@ -3,13 +3,6 @@
 :root[data-theme="light"] { --noise-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.2 -.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --noise-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.2 -.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); } }
 
-html::before {
-  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background:
-    radial-gradient(900px 600px at calc(12% + var(--lx, 0px)) calc(-8% + var(--ly, 0px)), rgb(245 182 158 / calc(0.18 * var(--lamp-a, 1))), transparent 62%),
-    radial-gradient(1200px 800px at 85% 10%, rgb(128 185 240 / calc(0.12 * var(--lamp-a, 1))), transparent 60%),
-    radial-gradient(1000px 700px at 50% 120%, var(--bg-0), transparent 70%);
-}
 body::after {
   content: ""; position: fixed; inset: 0; z-index: 200; pointer-events: none;
   background-image: var(--noise-img); background-size: 128px 128px; opacity: var(--noise, 0.05);
@@ -17,19 +10,19 @@ body::after {
 
 /* ---------- Surfaces: the lamp catches the top edge of everything raised; shadows fall bottom right ---------- */
 :root {
-  --card-face: linear-gradient(180deg, #0c3b58 0%, #0a3752 100%);
-  --card-edge: inset 0 1px 0 #ffffff1f, 0 1px 2px #0000004d, 0 18px 40px -12px #00000080;
+  --card-face: linear-gradient(180deg, #0f1820 0%, #0d141b 100%);
+  --card-edge: inset 0 1px 0 #ffffff0a, 0 24px 48px -24px #00000099;
   --peach-glow: 0 0 0 1px #f5b69e55, 0 8px 32px -6px #f5b69e66;
-  --blue-ring: 0 0 0 3px #80b9f055;
-  --r-paper: 6px; --r-input: 10px; --r-btn: 14px; --r-card: 20px; --r-hero: 28px;
+  --blue-ring: 0 0 0 3px #8fb8d655;
+  --r-paper: 6px; --r-input: 10px; --r-btn: 12px; --r-card: 16px; --r-hero: 24px;
 }
 :root[data-theme="light"] {
   --card-face: #ffffff;
-  --card-edge: inset 0 1px 0 #ffffff, 0 1px 2px #0830481a, 0 18px 36px -14px #08304840;
+  --card-edge: inset 0 1px 0 #ffffff, 0 1px 2px #0b1a240d, 0 16px 36px -18px #0b1a2433;
   --peach-glow: 0 0 0 1px #f5b69e88, 0 8px 28px -8px #f5b69e99;
-  --blue-ring: 0 0 0 3px #1f6fc533;
+  --blue-ring: 0 0 0 3px #2f658638;
 }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --card-face: #ffffff; --card-edge: inset 0 1px 0 #ffffff, 0 1px 2px #0830481a, 0 18px 36px -14px #08304840; --peach-glow: 0 0 0 1px #f5b69e88, 0 8px 28px -8px #f5b69e99; --blue-ring: 0 0 0 3px #1f6fc533; } }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --card-face: #ffffff; --card-edge: inset 0 1px 0 #ffffff, 0 1px 2px #0b1a240d, 0 16px 36px -18px #0b1a2433; --peach-glow: 0 0 0 1px #f5b69e88, 0 8px 28px -8px #f5b69e99; --blue-ring: 0 0 0 3px #2f658638; } }
 
 .card { background: var(--card-face); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--card-edge); }
 
@@ -69,10 +62,10 @@ textarea.field { height: auto; }
 .tcard:hover, a.card:hover { transform: translateY(-3px); }
 .tcard::after, .famp-panel::after, a.card::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; opacity: 0; transition: opacity 180ms var(--ease-out);
-  background: linear-gradient(135deg, #80b9f0aa 0%, transparent 42%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  background: linear-gradient(135deg, #8fb8d680 0%, transparent 42%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
 }
 .tcard:hover::after, .famp-panel:hover::after, a.card:hover::after, .tcard:focus-visible::after { opacity: 1; }
-:root[data-theme="light"] .tcard::after, :root[data-theme="light"] .famp-panel::after, :root[data-theme="light"] a.card::after { background: linear-gradient(135deg, #1f6fc588 0%, transparent 42%); }
+:root[data-theme="light"] .tcard::after, :root[data-theme="light"] .famp-panel::after, :root[data-theme="light"] a.card::after { background: linear-gradient(135deg, #2f658666 0%, transparent 42%); }
 
 /* Paper objects: pearl paper with sharp corners, lying on the bench with a long shadow and a perforated edge. */
 .paper { --text-1: var(--paper-ink); --text-2: #2f5068; --text-3: #5a7487; background: var(--paper); color: var(--paper-ink); border-radius: var(--r-paper); box-shadow: 0 2px 0 #00000026, 0 22px 36px -14px #000000a6; }
@@ -81,3 +74,48 @@ textarea.field { height: auto; }
 .perf::before { left: -20px; } .perf::after { right: -20px; }
 /* The page's own divider: a dashed rule with a hole at each end. */
 .rule { position: relative; height: 0; border-top: 1px dashed var(--line-strong); margin: 0; }
+
+/* Course correction (12-06): clean and professional. Geist only; no poster type, no outlines, no stickers. */
+.hero-title, .sec-title, .fam-title, .promise-title, .nf-title { text-transform: none; }
+.tp-title-fam { font-family: var(--font-geist-sans), sans-serif; font-weight: 600; text-transform: none; font-size: clamp(2.5rem, 5vw, 3.5rem); line-height: 1.05; letter-spacing: -0.035em; }
+.tp-title { font-size: clamp(2rem, 3.4vw, 2.5rem); letter-spacing: -0.03em; }
+.fam-count b { font-family: var(--font-geist-mono), ui-monospace, monospace; font-weight: 500; letter-spacing: -0.02em; }
+
+/* ===== Master restart (12-06): premium and calm. Exact system from allkit-master-restart.md ===== */
+:root, :root[data-theme] { --mint: var(--bg-3); --mint-ink: var(--text-1); --radius: 16px; }
+
+/* Icons: one family, 1.5px stroke, round caps, muted powder blue; the one you are on is peach. */
+svg.lucide { stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.side-link svg.lucide, .app-side-item svg.lucide, .tcard svg.lucide { color: var(--blue); }
+
+/* The per-tool drawings become thin blue line icons on a quiet tile: no fill, no tag, no offset print. */
+.gl-tile { background: var(--bg-3); border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
+.gl-fill, .gl-tag, .gl-from { display: none; }
+.gl-ink { stroke: var(--blue); stroke-width: 1.5; }
+.gl-dot, .gl-txt { fill: var(--blue); }
+.gl .gl-knock { fill: var(--bg-3); stroke: var(--bg-3); }
+:is(a, button, [data-gl-host]):is(:hover, :focus-visible) .gl-ink { stroke: var(--brand); }
+:root[data-theme="light"] .gl-ink { stroke: var(--teal); }
+
+/* Sidebar: the deepest surface, one hairline, items 38 tall, the active one marked by a thin peach bar. */
+:root:not([data-app]) .side, .side-nav { }
+@media (min-width: 1100px) { :root:not([data-app]) aside:has(> .side-nav), :root:not([data-app]) aside:has(.side-nav) { background: var(--bg-0); } }
+.side-link { height: 38px; font-size: 14px; font-weight: 500; color: var(--text-2); }
+.side-link:hover { background: var(--bg-3); color: var(--text-1); }
+.side-link[aria-current] { background: rgb(245 182 158 / 0.08); color: var(--text-1); font-weight: 500; }
+.side-link[aria-current]::before { background: var(--brand); width: 3px; top: 8px; bottom: 8px; }
+.side-link[aria-current] svg.lucide, .side-link[aria-current] .gl-ink { color: var(--brand); stroke: var(--brand); }
+.side-n { font-family: var(--font-geist-mono), ui-monospace, monospace; font-size: 12px; color: var(--text-3); }
+.side-note { background: var(--bg-3); color: var(--text-2); border: 1px solid var(--line); border-radius: 12px; }
+.side-note .hand { color: var(--text-1); }
+.side-foot { border-top: 1px dashed var(--line-strong); }
+
+/* The hero's one glow: a faint teal light behind the headline, nowhere else. */
+.comic-title-panel { position: relative; isolation: isolate; }
+.comic-title-panel::before { content: ""; position: absolute; inset: -18% -8% -18% -12%; z-index: -1; pointer-events: none; background: radial-gradient(58% 62% at 28% 44%, rgb(14 63 92 / 0.25), transparent 72%); }
+:root[data-theme="light"] .comic-title-panel::before { background: radial-gradient(58% 62% at 28% 44%, rgb(14 63 92 / 0.07), transparent 72%); }
+.comic-title { font-size: clamp(3rem, 7.2vw, 5.5rem); }
+
+/* Mono labels: .08em. */
+.side-label, .hdr-label, .desk-label, .fam-count span, .promise-side-title, .doc .tp-side-title { letter-spacing: 0.08em; }
+.comic-title-panel { overflow: visible; }

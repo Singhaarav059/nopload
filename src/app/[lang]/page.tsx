@@ -61,7 +61,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
 
   return (
     <div className="home">
-      <ComicHero title={t["home.allTitle"]} subtitle={format(t["home.allSubtitle"], { n: total })} cta={t["comic.cta"]} ctaHref="#families" p1={t["comic.p1"]} p2={t["comic.p2"]} p3={t["comic.p3"]} bubble={t["comic.bubble"]} scroll={t["comic.scroll"]} />
+      <ComicHero title={t["home.allTitle"]} subtitle={format(t["home.allSubtitle"], { n: total })} cta={t["comic.cta"]} ctaHref="#families" ghost={t["home.promiseCheck"]} ghostHref={`/${lang}/security#check`} p1={t["comic.p1"]} p2={t["comic.p2"]} p3={t["comic.p3"]} bubble={t["comic.bubble"]} scroll={t["comic.scroll"]} />
       <section data-app-hero className="home-hero hero">
         <div className="hero-copy">
           <p data-app-only className="mb-1"><Greeting /></p>

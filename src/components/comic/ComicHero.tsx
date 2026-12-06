@@ -2,14 +2,14 @@
 
 import { useEffect, useRef } from "react";
 import { ArrowDown } from "lucide-react";
-import { Check, Film, Halftone, Photo, Scissors, Sheet, Splash } from "./ink";
+import { Check, Film, Photo, Scissors, Sheet, Splash } from "./ink";
 
-type Props = { title: string; subtitle: string; cta: string; ctaHref: string; p1: string; p2: string; p3: string; bubble: string; scroll: string };
+type Props = { title: string; subtitle: string; cta: string; ctaHref: string; ghost: string; ghostHref: string; p1: string; p2: string; p3: string; bubble: string; scroll: string };
 
 // The home page's opening: a comic told by scrolling. A messy file arrives, the tool goes to work, a clean file
 // comes back and says nothing left the device. Scrolling moves the story (scrubbed, not timed); with reduced
 // motion, or before the script is in, the panels are a plain strip you can read in order.
-export function ComicHero({ title, subtitle, cta, ctaHref, p1, p2, p3, bubble, scroll }: Props) {
+export function ComicHero({ title, subtitle, cta, ctaHref, ghost, ghostHref, p1, p2, p3, bubble, scroll }: Props) {
   const root = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -28,7 +28,7 @@ export function ComicHero({ title, subtitle, cta, ctaHref, p1, p2, p3, bubble, s
           defaults: { ease: "none" },
           scrollTrigger: {
             trigger: el, start: "top 60px", end: "bottom bottom", scrub: 0.35,
-            onUpdate: (self) => el.setAttribute("data-step", String(Math.min(3, Math.floor(self.progress * 3.4)))),
+            onUpdate: (self) => { el.setAttribute("data-step", String(Math.min(3, Math.floor(self.progress * 3.4)))); el.style.setProperty("--p", self.progress.toFixed(3)); },
           },
         });
         for (let i = 1; i < panels.length; i++) {
@@ -47,7 +47,7 @@ export function ComicHero({ title, subtitle, cta, ctaHref, p1, p2, p3, bubble, s
         tl.to({}, { duration: 0.5 });
         el.setAttribute("data-live", "");
       }, el);
-      undo = () => { ctx.revert(); el.removeAttribute("data-live"); el.removeAttribute("data-step"); };
+      undo = () => { ctx.revert(); el.removeAttribute("data-live"); el.removeAttribute("data-step"); el.style.removeProperty("--p"); };
     })();
     return () => { dead = true; undo(); };
   }, []);
@@ -62,11 +62,9 @@ export function ComicHero({ title, subtitle, cta, ctaHref, p1, p2, p3, bubble, s
             <div className="comic-copy">
               <h1 id="comic-title" className="comic-title">{cut > 0 ? <>{title.slice(0, cut + 1)}<mark>{title.slice(cut + 1)}</mark></> : <mark>{title}</mark>}</h1>
               <p className="comic-lede">{subtitle}</p>
-              <a href={ctaHref} className="btn btn-primary btn-lg comic-cta">{cta}<ArrowDown size={18} aria-hidden /></a>
+              <div className="comic-acts"><a href={ctaHref} className="btn btn-primary btn-lg">{cta}<ArrowDown size={18} aria-hidden /></a><a href={ghostHref} className="btn btn-ghost btn-lg">{ghost}</a></div>
             </div>
             <svg className="comic-art" viewBox="0 0 480 360" role="img" aria-label="" aria-hidden>
-              <Halftone id="ht0" />
-              <rect width={480} height={360} fill="url(#ht0)" />
               <g transform="translate(-20 20) rotate(-8 240 180) scale(0.78)"><Sheet s={1} /></g>
               <g transform="translate(150 -10) rotate(7 240 180) scale(0.62)"><Photo big={false} /></g>
               <g transform="translate(40 120) scale(0.62)"><Film long={false} /></g>
@@ -74,16 +72,12 @@ export function ComicHero({ title, subtitle, cta, ctaHref, p1, p2, p3, bubble, s
           </li>
           <li className="comic-panel">
             <svg className="comic-art" viewBox="0 0 480 360" aria-hidden>
-              <Halftone id="ht1" />
-              <rect width={480} height={360} fill="url(#ht1)" />
               <Sheet messy r={-5} />
             </svg>
             <div className="comic-copy"><p className="comic-cap"><b>1</b>{p1}</p></div>
           </li>
           <li className="comic-panel">
             <svg className="comic-art" viewBox="0 0 480 360" aria-hidden>
-              <Halftone id="ht2" />
-              <rect width={480} height={360} fill="url(#ht2)" />
               <Splash />
               <g transform="translate(60 10) scale(0.82)"><Sheet messy s={0.92} /></g>
               <g data-tool><Scissors /></g>
@@ -92,8 +86,6 @@ export function ComicHero({ title, subtitle, cta, ctaHref, p1, p2, p3, bubble, s
           </li>
           <li className="comic-panel">
             <svg className="comic-art" viewBox="0 0 480 360" aria-hidden>
-              <Halftone id="ht3" />
-              <rect width={480} height={360} fill="url(#ht3)" />
               <Sheet s={0.92} />
               <g data-check><Check cx={352} cy={92} /></g>
             </svg>
@@ -104,7 +96,7 @@ export function ComicHero({ title, subtitle, cta, ctaHref, p1, p2, p3, bubble, s
           </li>
         </ol>
         <div className="comic-nav" aria-hidden>
-          <span className="comic-dots">{[0, 1, 2, 3].map((i) => <i key={i} data-i={i} />)}</span>
+          <span className="comic-line"><i /></span>
           <span className="comic-scroll">{scroll}</span>
         </div>
       </div>

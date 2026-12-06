@@ -149,7 +149,7 @@
   padding: 0; border: 0; background: none; box-shadow: none; border-radius: 0;
 }
 .tp .tp-about > div { padding: clamp(18px, 2.6vw, 28px); border-radius: 22px; border: 1px solid var(--line); background: var(--surface); }
-.tp .tp-private { padding: clamp(18px, 2.6vw, 28px); border-radius: 22px; background: var(--mint); color: var(--mint-ink); --ink-2: rgb(12 39 27 / 0.82); }
+.tp .tp-private { padding: clamp(18px, 2.6vw, 28px); border-radius: 16px; background: var(--bg-3); color: var(--text-1); border: 1px solid var(--line); --ink-2: var(--text-2); }
 .tp .tp-private .tp-body { margin-top: 8px; font-size: 14.5px; }
 
 .tp-faq-wrap { display: grid; gap: 14px; }
