@@ -2,13 +2,11 @@
 
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
-import { Logo } from "./Logo";
 import { useI18n } from "./I18n";
 import { CoffeeCup, CoffeeLink } from "./Coffee";
 import { BRAND, OPERATOR } from "@/lib/brand";
 import { REPO_URL, STATIC } from "@/lib/mode";
 import { FAMILIES } from "@/lib/kit/types";
-import { FAMILY_COLOUR } from "@/lib/palette";
 
 const noop = () => () => {};
 
@@ -31,50 +29,36 @@ export function Footer() {
     { title: t("foot.legal"), links: [[t("foot.privacy"), "/privacy"], [t("foot.terms"), "/terms"], [t("foot.cookies"), "/cookies"], [t("foot.licenses"), "/licenses"]] },
   ];
 
+  const link = ([label, path]: [string, string]) => /^(https?|mailto):/.test(path)
+    ? <a href={path} className="ft-a">{label}</a>
+    : <Link href={href(path)} className="ft-a">{label}</Link>;
+
+  // The footer is the last two rows of a board: filled tiles, every cell used (home v2). Upper row: what
+  // AllKit is with the legal line, the four link lists, the families. Lower row: the name set large on ink,
+  // and one tangerine tile that opens the tools.
   return (
-    <footer data-site-footer className="mt-28 border-t border-line">
-      <div className="foot-top mx-auto max-w-[1240px] px-4 pt-10 sm:px-8">
-        <p className="foot-brand">
-          <Link href={href("/")} className="inline-block rounded-md" aria-label={`${BRAND.name}: ${t("nav.home")}`}><Logo height={40} /></Link>
-          <span className="hand">{t("home.noteYours")}</span>
-          <span className="foot-stamp" aria-hidden>{t("home.privateBadge")}</span>
-        </p>
-        <nav aria-label={t("nav.families")} className="foot-fams" lang="en">
-          <Link href={`${href("/")}#family-pdf`} style={{ "--fam": FAMILY_COLOUR.pdf } as React.CSSProperties}>PDF</Link>
-          {FAMILIES.filter((f) => f.id !== "pdf").map((f) => (
-            <Link key={f.id} href={`/en/${f.slug}`} style={{ "--fam": FAMILY_COLOUR[f.id] } as React.CSSProperties}>{f.name}</Link>
-          ))}
-        </nav>
-      </div>
-      <div className="mx-auto grid max-w-[1240px] grid-cols-2 gap-x-6 gap-y-10 px-4 pb-10 pt-14 sm:px-8 md:grid-cols-[1.6fr_repeat(4,1fr)]">
-        <div className="col-span-2 md:col-span-1">
-          <p className="max-w-[280px] text-pretty text-[15px] leading-snug text-ink-2">{t("foot.tagline")}</p>
-          <p className="mt-4">
-            <CoffeeLink where="footer" className="group inline-flex items-center gap-2 rounded-md text-[14px] pointer-coarse:min-h-11 text-ink-2 transition-colors hover:text-ink">
-              <CoffeeCup size={22} />
-              {t("support.coffee")}
-            </CoffeeLink>
-          </p>
+    <footer data-site-footer className="ft">
+      <div className="ft-grid">
+        <div className="ft-tile ft-say">
+          <p className="ft-big">{t("foot.tagline")}</p>
+          <p><CoffeeLink where="footer" className="ft-coffee"><CoffeeCup size={20} />{t("support.coffee")}</CoffeeLink></p>
+          <p className="ft-small">{t("foot.rights", { year: year ?? "", brand: BRAND.name })}</p>
         </div>
         {cols.map((c) => (
-          <div key={c.title}>
-            <p className="mb-3 text-[13px] font-semibold text-ink">{c.title}</p>
-            <ul className="space-y-1.5 pointer-coarse:space-y-0">
-              {c.links.map(([label, path]) => (
-                <li key={path}>
-                  {/^(https?|mailto):/.test(path) ? (
-                    <a href={path} className="inline-flex min-h-6 items-center text-[14px] text-ink-2 transition-colors hover:text-ink pointer-coarse:min-h-11 pointer-coarse:min-w-11">{label}</a>
-                  ) : (
-                    <Link href={href(path)} className="inline-flex min-h-6 items-center text-[14px] text-ink-2 transition-colors hover:text-ink pointer-coarse:min-h-11 pointer-coarse:min-w-11">{label}</Link>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
+          <nav key={c.title} className="ft-tile ft-col" aria-label={c.title}>
+            <p className="ft-h">{c.title}</p>
+            <ul>{c.links.map((l) => <li key={l[1]}>{link(l)}</li>)}</ul>
+          </nav>
         ))}
-      </div>
-      <div className="mx-auto max-w-[1240px] border-t border-line px-4 py-5 sm:px-8">
-        <p className="text-[13px] text-muted">{t("foot.rights", { year: year ?? "", brand: BRAND.name })}</p>
+        <nav aria-label={t("nav.families")} className="ft-tile ft-fams" lang="en">
+          <p className="ft-h">{t("nav.families")}</p>
+          <ul>
+            <li><Link className="ft-a" href={`${href("/")}#family-pdf`}>PDF</Link></li>
+            {FAMILIES.filter((f) => f.id !== "pdf").map((f) => <li key={f.id}><Link className="ft-a" href={`/en/${f.slug}`}>{f.name}</Link></li>)}
+          </ul>
+        </nav>
+        <Link href={href("/")} className="ft-tile ft-word" aria-label={`${BRAND.name}: ${t("nav.home")}`}><span aria-hidden>{BRAND.name}</span></Link>
+        <a href={`${href("/")}#tools`} className="ft-tile ft-go"><span>{t("nav.allTools")}</span><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden><path d="M10 38L38 10M16 10h22v22" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg></a>
       </div>
     </footer>
   );
