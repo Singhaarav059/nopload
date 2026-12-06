@@ -6,10 +6,10 @@ const TILT = [-1.6, 1.1, -0.6, 1.8, -1.2, 0.7];
 
 // The directory at a glance: one sticky note per family pinned to the desk, its most used tools as links and
 // a link to all of them. Notes unfold from their crease as they scroll in (desk.css .fold).
-export function ToolBoard({ title, families, allWord }: { title: string; families: Fam[]; allWord: string }) {
+export function ToolBoard({ title, families, allWord, eyebrow, lede }: { title: string; families: Fam[]; allWord: string; eyebrow: string; lede: string }) {
   return (
-    <section className="tb" aria-labelledby="tb-title">
-      <h2 id="tb-title" className="tb-title">{title}</h2>
+    <section className="tb sec" aria-labelledby="tb-title">
+      <header className="sec-head"><p className="sec-no mono">{eyebrow}</p><h2 id="tb-title" className="tb-title">{title}</h2><p className="sec-lede">{lede}</p></header>
       <ul className="tb-grid">
         {families.map((f, i) => (
           <li key={f.id} className="note paper-fold" data-c={C[i % C.length]} style={{ "--tilt": `${TILT[i % TILT.length]}deg` } as React.CSSProperties}>

@@ -115,25 +115,25 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           </ol>
         </nav>
 
-        <PosterArc title={t["nav.families"]} toolsWord={t["home.statTools"].toLowerCase()} families={families.map((f) => ({ id: f.id, name: f.name, n: f.n, href: famHref(f) }))} />
+        <PosterArc eyebrow="01 — The shelf" lede={en ? `Twelve families, ${total} tools. Turn the shelf, or pick a name below.` : ""} prev="Previous family" next="Next family" title={t["nav.families"]} toolsWord={t["home.statTools"].toLowerCase()} families={families.map((f) => ({ id: f.id, name: f.name, n: f.n, href: famHref(f) }))} />
 
         <Manifesto
-          label={en ? "Our promise" : t["home.promiseLabel"]}
+          label={en ? "02 — Our promise" : t["home.promiseLabel"]}
           before={en ? "Open a file, fix it, and take it back. Everything happens on" : t["home.cloudBody"]}
           mark={en ? "your device" : t["home.privateBadge"]}
           after={en ? "with no upload, no account and no queue. Close the tab and nothing is left behind." : ""}
           cta={<Link href={`/${lang}/security#check`} className="btn btn-primary">{t["home.promiseCheck"]} <ArrowRight size={16} aria-hidden className="rtl:rotate-180" /></Link>}
         />
 
-        <HowSteps label={en ? "How it works" : t["home.workflowsTitle"]} steps={[
+        <HowSteps label={en ? "03 — How it works" : t["home.workflowsTitle"]} steps={[
           { word: "Drop,", rest: "a file in.", body: en ? "Drag it onto the page, paste it, or choose it. It opens right here, in this tab." : t["comic.p1"] },
           { word: "Work,", rest: "on your device.", body: en ? "Compress, merge, convert, edit or sign. The tool runs on your computer or phone; nothing is uploaded." : t["comic.p2"] },
           { word: "Done,", rest: "still yours.", body: en ? "Download the result, or hand it to the next tool. Close the tab and it is gone." : t["comic.p3"] },
         ]} />
 
-        <ToolBoard title={en ? "Pick a drawer" : t["nav.allTools"]} allWord={en ? "All" : t["nav.allTools"]} families={board} />
+        <ToolBoard eyebrow="04 — The board" lede={en ? "The tools people reach for most in every family, pinned where you can grab them." : ""} title={en ? "Pick a drawer" : t["nav.allTools"]} allWord={en ? "All" : t["nav.allTools"]} families={board} />
 
-        <ReceiptsLine title={en ? "Done on this desk" : t["home.popular"]} caption={en ? "Examples of finished jobs" : ""} items={[
+        <ReceiptsLine eyebrow="05 — The line" title={en ? "Done on this desk" : t["home.popular"]} caption={en ? "Examples of finished jobs" : ""} items={[
           { tool: "MERGE", href: pageUrl(lang, "/merge-pdf"), lines: [["report-1.pdf", "4 pp"], ["report-2.pdf", "6 pp"], ["annex.pdf", "2 pp"]], total: ["1 file", "12 pp"], note: "Three files, one PDF, bookmarks kept.", c: "butter" },
           { tool: "COMPRESS", href: pageUrl(lang, "/compress-pdf"), lines: [["scan.pdf", "18.4 MB"], ["quality", "balanced"]], total: ["now", "2.1 MB"], note: "Small enough for any upload form.", c: "sky" },
           { tool: "RESIZE", href: "/en/image-resizer", lines: [["photo.jpg", "4032×3024"], ["width", "1080 px"]], total: ["out", "1080×810"], note: "Sharp, and the EXIF stays if you want.", c: "rose" },

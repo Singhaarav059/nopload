@@ -317,3 +317,127 @@ html, body { overflow-x: clip; }
 /* editors: panel headings are small mono labels; a pressed tool is ink on paper in both themes */
 .ied-group-title { font-family: var(--mono) !important; font-size: 11px !important; font-weight: 500 !important; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
 button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: var(--text-1) !important; color: var(--bg) !important; }
+
+/* ===================================================================================================
+   LIT DESK (12-06 late): no grid on the page. Warm paper with a fibre texture, the bulb's light falling
+   across it from the top right. Each section lies on its own desk surface: a blotter (hero), a shelf
+   (families), a taped sheet (promise), a clipboard (how), a corkboard (tools), a string line (done).
+   =================================================================================================== */
+:root { --fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55 .04' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .22 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  --desk: #F1EADB; --blotter: #FBF7EE; --wood: linear-gradient(180deg, #C9A574, #B48C5C 60%, #9C7549); --cork: #C89F72; }
+:root[data-theme="dark"] { --desk: #15130E; --blotter: #1E1B15; --wood: linear-gradient(180deg, #5A4530, #46351F 60%, #3A2C1A); --cork: #4A3826; }
+body { background-color: var(--desk); background-image: var(--fibre); background-size: 240px 240px; background-position: 0 0; }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(90vmax 70vmax at 100% -10%, rgb(255 222 168 / .42), rgb(255 222 168 / .12) 40%, transparent 70%), radial-gradient(60vmax 50vmax at 0% 110%, rgb(29 27 23 / .06), transparent 70%); transition: opacity .4s var(--ease); }
+:root[data-theme="dark"] body::before { background: radial-gradient(70vmax 60vmax at 100% -10%, rgb(255 210 150 / .05), transparent 60%), radial-gradient(80vmax 60vmax at 50% 120%, rgb(0 0 0 / .5), transparent 70%); }
+
+/* section header: number, title, one line */
+.sec-head { display: grid; justify-items: center; gap: 10px; margin: 0 auto 30px; max-width: 46rem; text-align: center; }
+.sec-no { margin: 0; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); }
+.sec-head h2 { margin: 0; }
+.sec-lede { margin: 0; font-size: 16px; line-height: 1.55; color: var(--text-2); text-wrap: balance; }
+
+/* ---------- hero: a desk blotter with leather corners and a grid, the only grid on the site ---------- */
+.dh { margin: 18px 0 0; padding: 0 clamp(16px, 4vw, 48px) clamp(28px, 4vw, 44px); border-radius: 22px; background-color: var(--blotter);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 24px 24px; background-position: -1px -1px;
+  box-shadow: 0 1px 0 rgb(0 0 0 / .05), 0 30px 60px -40px rgb(29 27 23 / .55), inset 0 0 0 1px var(--line); }
+.dh::before, .dh::after { content: ""; position: absolute; z-index: 3; width: 64px; height: 64px; background: #3B2E22; pointer-events: none; }
+.dh::before { left: 0; bottom: 0; border-bottom-left-radius: 22px; clip-path: polygon(0 0, 0 100%, 100% 100%); }
+.dh::after { right: 0; bottom: 0; border-bottom-right-radius: 22px; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+:root[data-theme="dark"] .dh::before, :root[data-theme="dark"] .dh::after { background: #0E0C08; }
+.dh-ruler { margin: 0 calc(-1 * clamp(16px, 4vw, 48px)); border-radius: 22px 22px 0 0; background-color: color-mix(in oklab, var(--blotter) 70%, #D9B98C); }
+
+/* ---------- families: posters standing on a wooden shelf ---------- */
+.arc-sec { margin-top: clamp(80px, 11vw, 140px); }
+.arc-stage { height: 400px; touch-action: pan-y; }
+.arc-stage::after { content: ""; position: absolute; left: 4%; right: 4%; bottom: 26px; height: 16px; border-radius: 3px; background: var(--wood); box-shadow: 0 14px 18px -10px rgb(29 27 23 / .5); z-index: 0; }
+.arc-ring { animation: none !important; transition: --turn .8s var(--spring); }
+.arc-card { transition: transform .8s var(--spring), filter .4s var(--ease); top: calc(50% - 12px); }
+.arc-card:not([data-front]) { filter: saturate(.85) brightness(.97); }
+.arc-card[data-front] { z-index: 2; }
+.arc-btn { position: absolute; top: 50%; z-index: 5; width: 48px; height: 48px; margin-top: -36px; border-radius: 999px; background: var(--card-face); color: var(--text-1); border: 1px solid var(--line-strong); box-shadow: var(--card-edge); font-size: 18px; cursor: pointer; transition: transform .35s var(--spring); }
+.arc-btn:hover:not(:disabled) { transform: translateY(-2px); } .arc-btn:disabled { opacity: .35; cursor: default; }
+.arc-prev { left: max(12px, 6%); } .arc-next { right: max(12px, 6%); }
+.arc-index { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 900px; margin: 18px auto 0; padding: 0; list-style: none; }
+.arc-index button { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--card-face); color: var(--text-2); font-size: 13.5px; cursor: pointer; }
+.arc-index button .mono { font-size: 10px; color: var(--text-3); margin-inline-end: 4px; }
+.arc-index button[aria-current] { background: var(--text-1); color: var(--bg); border-color: var(--text-1); }
+.arc-index button[aria-current] .mono { color: inherit; opacity: .7; }
+@media (prefers-reduced-motion: reduce) { .arc-ring, .arc-card { transition: none !important; } }
+@media (max-width: 760px) { .arc-stage { height: 320px; } .arc-index { gap: 4px; } .arc-index button { min-height: 34px; font-size: 12.5px; padding: 0 10px; } }
+
+/* ---------- promise: a big sheet taped to the desk ---------- */
+.mf { position: relative; max-width: 1040px; padding: clamp(36px, 6vw, 72px) clamp(20px, 6vw, 80px); background: var(--card-face); border-radius: 3px; rotate: -.4deg;
+  box-shadow: 0 1px 0 rgb(0 0 0 / .05), 0 26px 40px -26px rgb(29 27 23 / .5); }
+.mf::before, .mf::after { content: ""; position: absolute; top: -12px; width: 110px; height: 26px; background: rgb(246 227 155 / .7); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+.mf::before { left: 8%; rotate: -4deg; } .mf::after { right: 8%; rotate: 3deg; }
+.mf .eyebrow { background: transparent; padding: 0; height: auto; color: var(--text-3); letter-spacing: .14em; }
+
+/* ---------- how it works: on a clipboard ---------- */
+.hw { position: relative; padding: 44px clamp(18px, 4vw, 40px) 28px; border-radius: 18px; background: #8C6F52; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .1), 0 30px 50px -34px rgb(29 27 23 / .7); }
+:root[data-theme="dark"] .hw { background: #3A2E22; }
+.hw::before { content: ""; position: absolute; left: 50%; top: -14px; width: 150px; height: 40px; translate: -50% 0; border-radius: 10px 10px 6px 6px; background: linear-gradient(180deg, #E9E6E0, #B9B4AB); box-shadow: inset 0 1px 0 #fff, 0 6px 10px -4px rgb(0 0 0 / .45); }
+.hw > * { position: relative; }
+.hw-top, .hw-tabs, .hw-eyebrow { padding: 0 6px; }
+.hw::after { content: ""; position: absolute; inset: 30px 14px 14px; border-radius: 6px; background: var(--card-face); box-shadow: 0 2px 0 rgb(0 0 0 / .08); z-index: 0; }
+.hw-eyebrow { padding-top: 18px; padding-inline: clamp(8px, 2vw, 22px); }
+.hw-top, .hw-tabs { padding-inline: clamp(8px, 2vw, 22px); }
+.hw-demo { margin-inline: clamp(8px, 2vw, 22px); background: var(--bg-3); box-shadow: inset 0 0 0 1px var(--line); }
+.hw-tabs { padding-bottom: 14px; }
+
+/* ---------- tool board: a corkboard in a wooden frame, notes pinned ---------- */
+.tb-grid { padding: clamp(22px, 3vw, 36px); border-radius: 10px; background-color: var(--cork);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='9'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .2 0 0 0 0 .1 0 0 0 .45 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E");
+  box-shadow: inset 0 0 0 10px #A9824F, inset 0 0 0 11px rgb(0 0 0 / .15), inset 0 10px 18px rgb(0 0 0 / .18), 0 30px 50px -36px rgb(29 27 23 / .7); }
+:root[data-theme="dark"] .tb-grid { box-shadow: inset 0 0 0 10px #3E2F1F, inset 0 0 0 11px rgb(0 0 0 / .3), inset 0 10px 18px rgb(0 0 0 / .4), 0 30px 50px -36px rgb(0 0 0 / .8); }
+.tb-grid .note::before { width: 14px; height: 14px; top: 8px; border-radius: 50%; rotate: 0deg; background: radial-gradient(circle at 35% 35%, #E8755A, #A9441F 70%); box-shadow: 0 3px 3px rgb(0 0 0 / .3); }
+.tb-grid .note { padding-top: 26px; }
+
+/* ---------- done: receipts on a string between two nails, on the wall ---------- */
+.rl-line { padding-top: 6px; }
+.rl-line::before { top: 18px; left: var(--gutter, 28px); right: var(--gutter, 28px); height: 1.5px; background: #8B6E4E; opacity: 1; }
+.rl-line::after { content: ""; position: absolute; top: 12px; left: calc(var(--gutter, 28px) - 6px); width: 12px; height: 12px; border-radius: 50%; background: #6F685D; box-shadow: calc(100vw - 2 * var(--gutter, 28px) - 40px) 0 0 #6F685D; }
+
+/* ---------- footer wordmark: the desk's front edge ---------- */
+.dw { margin-top: clamp(80px, 10vw, 120px); padding-top: 18px; border-top: 0; background: var(--wood); -webkit-background-clip: text; background-clip: text; color: transparent; }
+:root[data-theme="dark"] .dw { background: linear-gradient(180deg, #8A6A47, #5A4530); -webkit-background-clip: text; background-clip: text; }
+
+/* ---------- tool pages: the tool lies on the blotter too ---------- */
+.tp-work:not(:has(.kw-shell)) { position: relative; }
+.tp-head { border-bottom: 0; }
+.tp-head::after { content: ""; display: block; height: 22px; margin-top: 18px; border-bottom: 1px solid var(--line-strong);
+  background-image: linear-gradient(90deg, var(--line-strong) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 120px 9px, 24px 5px; background-position: 0 100%, 0 100%; background-repeat: repeat-x; }
+.hw > * { z-index: 1; }
+.hw::before { z-index: 2; }
+
+/* italic serif notes use their own (not preloaded) face */
+.rl-note, .dh em, .mf em { font-family: var(--font-serif-italic), var(--display-family); }
+
+/* ---------- header: its bottom edge is a ruler ---------- */
+header[data-site-header] { border-bottom: 0 !important; }
+header[data-site-header]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 7px; pointer-events: none; border-bottom: 1px solid var(--line-strong);
+  background-image: linear-gradient(90deg, var(--line-strong) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 96px 7px, 12px 4px; background-position: 0 100%, 0 100%; background-repeat: repeat-x; }
+
+/* ---------- sidebar: a card-index drawer ---------- */
+.side { background: color-mix(in oklab, var(--desk) 70%, #D9C7A6) !important; border-inline-end: 1px solid var(--line-strong) !important; box-shadow: inset -10px 0 16px -14px rgb(29 27 23 / .45); }
+:root[data-theme="dark"] .side { background: #110F0B !important; }
+.side-label { display: inline-block; margin-inline-start: 10px; padding: 4px 10px; border-radius: 3px; color: #3B2E22 !important; background: linear-gradient(180deg, #E7D3A1, #C9AE6E); box-shadow: inset 0 1px 0 rgb(255 255 255 / .6), 0 1px 2px rgb(0 0 0 / .25); }
+.side-link { border-radius: 8px 8px 8px 8px; }
+.side-link[aria-current] { background: var(--card-face) !important; color: var(--text-1) !important; box-shadow: 0 1px 0 rgb(0 0 0 / .06), 0 8px 14px -10px rgb(29 27 23 / .45); border-radius: 4px 10px 10px 4px; }
+.side-link[aria-current]::before { background: var(--ember) !important; width: 4px !important; top: 0 !important; bottom: 0 !important; left: 0 !important; border-radius: 4px 0 0 4px !important; }
+.side-note { position: relative; background: var(--butter) !important; color: #1D1B17 !important; border: 0 !important; border-radius: 3px !important; rotate: -1.5deg; box-shadow: 0 1px 0 rgb(0 0 0 / .08), 0 14px 20px -14px rgb(29 27 23 / .6); --text-1: #1D1B17; --text-2: #4D4840; }
+.side-note::before { content: ""; position: absolute; left: 50%; top: -6px; width: 12px; height: 12px; translate: -50% 0; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #E8755A, #A9441F 70%); box-shadow: 0 2px 3px rgb(0 0 0 / .3); }
+.side-note * { color: #1D1B17 !important; }
+.side-search { background: var(--card-face) !important; }
+
+/* ---------- footer: the desk drawer ---------- */
+[data-site-footer] { position: relative; border-top: 0 !important; background: color-mix(in oklab, var(--desk) 80%, #D9C7A6) !important; }
+:root[data-theme="dark"] [data-site-footer] { background: #110F0B !important; }
+[data-site-footer]::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 12px; background: var(--wood); box-shadow: 0 4px 8px -4px rgb(29 27 23 / .5); }
+[data-site-footer] > div:first-child { padding-top: 44px; }
+[data-site-footer] p.mb-3 { font-family: var(--mono); font-size: 11px !important; font-weight: 500 !important; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3) !important; }
+.foot-fams { gap: 4px !important; }
+.foot-fams a { padding: 6px 10px 5px; border-radius: 8px 8px 0 0; background: var(--card-face); border: 1px solid var(--line); border-bottom: 0; font-size: 12.5px; }
+.foot-fams a:hover { translate: 0 -2px; transition: translate .25s var(--spring); }
+.foot-brand { position: relative; }
+.foot-stamp { display: inline-block; margin-inline-start: 18px; padding: 5px 10px; border: 2px solid var(--ember); border-radius: 4px; color: var(--ember-ink); font: 600 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; rotate: -6deg; opacity: .85; }

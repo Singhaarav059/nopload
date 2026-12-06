@@ -7,7 +7,7 @@ export function Manifesto({ label, before, mark, after, cta }: { label: string; 
   const w = (x: string) => <span key={`w${i}`} className="mf-w" style={{ "--i": i++ } as React.CSSProperties}>{x} </span>;
   const total = words(before).length + words(mark).length + words(after).length;
   return (
-    <section className="mf" aria-labelledby="mf-label" style={{ "--n": total } as React.CSSProperties}>
+    <section className="mf sec" aria-labelledby="mf-label" style={{ "--n": total } as React.CSSProperties}>
       <p id="mf-label" className="eyebrow">{label}</p>
       <p className="mf-text">
         {words(before).map(w)}

@@ -42,7 +42,9 @@ import { DEVICE_SCRIPT } from "@/lib/device";
 const sans = localFont({ src: "../fonts/InterTight-Variable.woff2", variable: "--font-geist-sans", weight: "100 900" });
 const mono = localFont({ src: "../fonts/GeistMono-Variable.woff2", variable: "--font-geist-mono", weight: "100 900", preload: false });
 // The Desk (docs/design/desk.md): Instrument Serif for display, Caveat for handwritten captions on desk objects.
-const serif = localFont({ src: [{ path: "../fonts/InstrumentSerif-Regular.woff2", weight: "400", style: "normal" }, { path: "../fonts/InstrumentSerif-Italic.woff2", weight: "400", style: "italic" }], variable: "--font-serif", display: "swap" });
+const serif = localFont({ src: [{ path: "../fonts/InstrumentSerif-Regular.woff2", weight: "400", style: "normal" }], variable: "--font-serif", display: "swap", fallback: ["Georgia", "Times New Roman", "serif"], adjustFontFallback: "Times New Roman" });
+// the italic is only used by a few notes further down the page: not preloaded
+const serifItalic = localFont({ src: [{ path: "../fonts/InstrumentSerif-Italic.woff2", weight: "400", style: "italic" }], variable: "--font-serif-italic", display: "swap", preload: false });
 const hand = localFont({ src: "../fonts/Caveat-Variable.woff2", variable: "--font-hand", weight: "400 700", preload: false });
 
 export function generateStaticParams() {
@@ -93,7 +95,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   return (
     // Dark as built; THEME_SCRIPT sets the chosen theme before the first paint
     // (suppressHydrationWarning: so data-theme can differ from what React built).
-    <html lang={lang} dir={isRtl(lang) ? "rtl" : "ltr"} data-theme="light" className={`${sans.variable} ${mono.variable} ${serif.variable} ${hand.variable}`} suppressHydrationWarning>
+    <html lang={lang} dir={isRtl(lang) ? "rtl" : "ltr"} data-theme="light" className={`${sans.variable} ${mono.variable} ${serif.variable} ${serifItalic.variable} ${hand.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: DEVICE_SCRIPT }} />

@@ -27,7 +27,7 @@ export function HowSteps({ label, steps }: { label: string; steps: Step[] }) {
   const pick = (i: number) => { setAt(i); setRun((r) => r + 1); };
   const s = steps[at];
   return (
-    <section ref={root} className="hw" aria-labelledby="hw-title"
+    <section ref={root} className="hw sec" aria-labelledby="hw-title"
       onPointerEnter={() => (hold.current.hover = true)} onPointerLeave={() => (hold.current.hover = false)}
       onFocus={() => (hold.current.hover = true)} onBlur={() => (hold.current.hover = false)}>
       <p className="hw-eyebrow mono">{label}</p>

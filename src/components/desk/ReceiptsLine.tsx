@@ -2,10 +2,10 @@ type R = { tool: string; href: string; lines: [string, string][]; total: [string
 
 // Finished jobs as receipts pegged on a line (after Offhand's testimonials). These are examples of what each
 // tool does, labelled as such, not reviews. They sway on hover; the line scrolls sideways on narrow screens.
-export function ReceiptsLine({ title, caption, items }: { title: string; caption: string; items: R[] }) {
+export function ReceiptsLine({ title, caption, items, eyebrow }: { title: string; caption: string; items: R[]; eyebrow: string }) {
   return (
-    <section className="rl" aria-labelledby="rl-title">
-      <div className="rl-head"><h2 id="rl-title" className="rl-title">{title}</h2><p className="rl-cap mono">{caption}</p></div>
+    <section className="rl sec" aria-labelledby="rl-title">
+      <header className="sec-head"><p className="sec-no mono">{eyebrow}</p><h2 id="rl-title" className="rl-title">{title}</h2><p className="sec-lede">{caption}</p></header>
       <div className="rl-line">
         <ul className="rl-list">
           {items.map((r, i) => (

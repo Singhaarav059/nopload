@@ -37,6 +37,7 @@ export function Footer() {
         <p className="foot-brand">
           <Link href={href("/")} className="inline-block rounded-md" aria-label={`${BRAND.name}: ${t("nav.home")}`}><Logo height={40} /></Link>
           <span className="hand">{t("home.noteYours")}</span>
+          <span className="foot-stamp" aria-hidden>{t("home.privateBadge")}</span>
         </p>
         <nav aria-label={t("nav.families")} className="foot-fams" lang="en">
           <Link href={`${href("/")}#family-pdf`} style={{ "--fam": FAMILY_COLOUR.pdf } as React.CSSProperties}>PDF</Link>
