@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight } from "lucide-react";
+
 import { ToolIndex } from "@/components/tools/ToolIndex";
 import { KIT_LISTED as KIT, FAMILIES, kitMeta, kitBySlug } from "@/lib/kit";
 import { kitStrings, localizeFamily, localizeMeta, uiStrings } from "@/lib/kit/i18n";
@@ -15,14 +15,11 @@ import { Greeting } from "@/components/Greeting";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import { hasLocale } from "@/lib/i18n/locales";
 import { TOOLS, toolById, type ToolId } from "@/lib/tools";
-import { Still } from "@/components/Still";
 import { FAMILY_COLOUR } from "@/lib/palette";
-import { DeskHero } from "@/components/desk/DeskHero";
-import { PosterArc } from "@/components/desk/PosterArc";
-import { Manifesto } from "@/components/desk/Manifesto";
-import { HowSteps } from "@/components/desk/HowSteps";
-import { ToolBoard } from "@/components/desk/ToolBoard";
-import { ReceiptsLine } from "@/components/desk/ReceiptsLine";
+import { STATIC } from "@/lib/mode";
+import { FamilyIcon } from "@/components/ember/FamilyIcon";
+import { Showcase, PinnedHow, FaqIndex } from "@/components/home2/Sections";
+import { FragMerge, FragCompress, FragResize, FragWord, FragQr, FragJson, FragNetwork, FragOffline, FragAccount, FragLang, FragBatch } from "@/components/home2/Fragments";
 import { BRAND } from "@/lib/brand";
 import { pageMetadata, pageUrl } from "@/lib/seo";
 
@@ -62,19 +59,12 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
 
   const en = lang === "en";
   const famHref = (f: { id: string; slug: string }) => (f.id === "pdf" ? `/${lang}#family-pdf` : `/en/${f.slug}`);
-  const words = t["home.allTitle"].split(" ");
-  const half = Math.ceil(words.length / 2);
-  const line1 = en ? "Every file tool," : words.slice(0, half).join(" ");
-  const line2 = en ? "on one desk." : words.slice(half).join(" ");
-  const board = families.map((f) => ({
-    id: f.id, name: f.name, n: f.n, href: famHref(f),
-    tools: f.id === "pdf"
-      ? (["merge", "compress", "split", "pdfToWord"] as const).map((x) => ({ name: t[`tool.${x}.name`], href: pageUrl(lang, `/${toolById(x).slug}`) }))
-      : KIT.filter((k) => k.family === f.id).slice(0, 4).map((k) => ({ name: k.name, href: `/en/${k.slug}` })),
-  }));
+  const groups: [string, string[]][] = [["Documents", ["pdf", "text", "files"]], ["Pictures and media", ["images", "design", "media"]], ["Data and code", ["data", "developer", "security"]], ["Everyday", ["utilities", "business", "social"]]];
+  const fam = (id: string) => families.find((f) => f.id === id)!;
+  const faq = ([1, 2, 3, 4, 5, 6, 7, 8] as const).map((n) => ({ q: t[`faq.q${n}` as keyof typeof t], a: n === 1 && STATIC ? t["faq.a1Local"] : t[`faq.a${n}` as keyof typeof t] }));
 
   return (
-    <div className="home desk-home">
+    <div className="home h2">
       <div data-app-only className="hero-copy">
         <p className="mb-1"><Greeting /></p>
         <h1 data-app-title className="hero-title">{t["app.hello"]}</h1>
@@ -82,64 +72,77 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       </div>
 
       <div data-web-only>
-        <DeskHero
-          eyebrow={`${total} tools · ${t["home.privateBadge"]}`}
-          line1={line1}
-          line2={line2}
-          lede={format(t["home.allSubtitle"], { n: total })}
-          actions={<>
-            <label htmlFor="desk-file" className="btn btn-primary btn-lg cursor-pointer">{t["ws.selectOne"]}</label>
-            <a href="#tools" className="btn btn-ink btn-lg">{t["nav.allTools"]}</a>
-          </>}
-          tray={<HeroDrop total={total} kit={kitPicks} />}
-        />
-
-
-        <nav aria-labelledby="home-goals" className="home-goals">
-          <div className="home-goals-head">
-            <h2 id="home-goals" className="sec-title">{t["home.goalsTitle"]}</h2>
+        {/* 1. Hero: the headline upper left, one sentence, one action; the working tray takes the rest */}
+        <section className="h2-hero home-hero" aria-labelledby="h2-title">
+          <div className="h2-hero-copy">
+            <h1 id="h2-title" className="h2-title">{en ? <>Every file tool,<br />in your browser.</> : t["home.allTitle"]}</h1>
+            <p className="h2-lede">{format(t["home.allSubtitle"], { n: total })}</p>
+            <p className="h2-acts">
+              <label htmlFor="desk-file" className="btn btn-primary btn-lg cursor-pointer">{t["ws.selectOne"]}</label>
+              <a href="#tools" className="h2-link">{t["nav.allTools"]} →</a>
+            </p>
           </div>
-          <ol className="home-goals-list">
-            {GOALS.map(([goal, id]) => {
-              const tool = toolById(id);
-              return (
-                <li key={goal}>
-                  <Link href={pageUrl(lang, `/${tool.slug}`)} className="home-goal group" data-goal={goal}>
-                    <span className="home-goal-still" aria-hidden><Still id={tool.id} /></span>
-                    <span className="home-goal-label">{t[`goal.${goal}` as keyof typeof t]}</span>
-                    <ArrowRight size={15} aria-hidden className="home-goal-go rtl:rotate-180" />
-                  </Link>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
+          <div className="h2-tray"><HeroDrop total={total} kit={kitPicks} /></div>
+          <nav aria-labelledby="home-goals" className="home-goals h2-goals">
+            <h2 id="home-goals" className="h2-goals-title">{t["home.goalsTitle"]}</h2>
+            <ol className="home-goals-list">
+              {GOALS.map(([goal, id]) => {
+                const tool = toolById(id);
+                return <li key={goal}><Link href={pageUrl(lang, `/${tool.slug}`)} className="home-goal" data-goal={goal}><span className="home-goal-label">{t[`goal.${goal}` as keyof typeof t]}</span></Link></li>;
+              })}
+            </ol>
+          </nav>
+        </section>
 
-        <PosterArc eyebrow="01 — The shelf" lede={en ? `Twelve families, ${total} tools. Turn the shelf, or pick a name below.` : ""} prev="Previous family" next="Next family" title={t["nav.families"]} toolsWord={t["home.statTools"].toLowerCase()} families={families.map((f) => ({ id: f.id, name: f.name, n: f.n, href: famHref(f) }))} />
-
-        <Manifesto
-          label={en ? "02 — Our promise" : t["home.promiseLabel"]}
-          before={en ? "Open a file, fix it, and take it back. Everything happens on" : t["home.cloudBody"]}
-          mark={en ? "your device" : t["home.privateBadge"]}
-          after={en ? "with no upload, no account and no queue. Close the tab and nothing is left behind." : ""}
-          cta={<Link href={`/${lang}/security#check`} className="btn btn-primary">{t["home.promiseCheck"]} <ArrowRight size={16} aria-hidden className="rtl:rotate-180" /></Link>}
-        />
-
-        <HowSteps label={en ? "03 — How it works" : t["home.workflowsTitle"]} steps={[
-          { word: "Drop,", rest: "a file in.", body: en ? "Drag it onto the page, paste it, or choose it. It opens right here, in this tab." : t["comic.p1"] },
-          { word: "Work,", rest: "on your device.", body: en ? "Compress, merge, convert, edit or sign. The tool runs on your computer or phone; nothing is uploaded." : t["comic.p2"] },
-          { word: "Done,", rest: "still yours.", body: en ? "Download the result, or hand it to the next tool. Close the tab and it is gone." : t["comic.p3"] },
+        {/* 2. The tools at work, true size, on the dark field */}
+        <Showcase title={en ? "Tools at work" : t["home.popular"]} items={[
+          { name: t["tool.merge.name"], line: "Put PDFs in order, keep each file's bookmark and get one document.", href: pageUrl(lang, "/merge-pdf"), ui: <FragMerge /> },
+          { name: t["tool.compress.name"], line: "Choose how small, and see the new size before you save it.", href: pageUrl(lang, "/compress-pdf"), ui: <FragCompress /> },
+          { name: "Image Resizer", line: "Exact pixels, print sizes in centimetres, or several sizes at once.", href: "/en/image-resizer", ui: <FragResize /> },
+          { name: t["tool.pdfToWord.name"], line: "Text, headings and tables come out editable in Word.", href: pageUrl(lang, "/pdf-to-word"), ui: <FragWord /> },
+          { name: "QR Generator", line: "Links, Wi-Fi and contacts as a sharp SVG or PNG.", href: "/en/qr-generator", ui: <FragQr /> },
+          { name: "JSON Formatter", line: "Check, indent or minify, with the broken line pointed out.", href: "/en/json-formatter", ui: <FragJson /> },
         ]} />
 
-        <ToolBoard eyebrow="04 — The board" lede={en ? "The tools people reach for most in every family, pinned where you can grab them." : ""} title={en ? "Pick a drawer" : t["nav.allTools"]} allWord={en ? "All" : t["nav.allTools"]} families={board} />
+        {/* 3. How it works: one fragment, three states */}
+        <PinnedHow title={en ? "Three steps, one tab." : t["home.workflowsTitle"]} steps={[
+          { say: en ? "Drop your PDFs." : t["comic.p1"], line: "Drag them in, paste them or choose them. They open right here." },
+          { say: en ? "Then put them in order." : t["comic.p2"], line: "Drag to reorder, keep the pages you want, tick bookmarks." },
+          { say: en ? "Download one file." : t["comic.p3"], line: "It is made on your device and saved wherever you choose." },
+        ]} states={[<FragMerge key="e" state="empty" />, <FragMerge key="s" state="selected" />, <FragMerge key="d" state="done" />]} />
 
-        <ReceiptsLine eyebrow="05 — The line" title={en ? "Done on this desk" : t["home.popular"]} caption={en ? "Examples of finished jobs" : ""} items={[
-          { tool: "MERGE", href: pageUrl(lang, "/merge-pdf"), lines: [["report-1.pdf", "4 pp"], ["report-2.pdf", "6 pp"], ["annex.pdf", "2 pp"]], total: ["1 file", "12 pp"], note: "Three files, one PDF, bookmarks kept.", c: "butter" },
-          { tool: "COMPRESS", href: pageUrl(lang, "/compress-pdf"), lines: [["scan.pdf", "18.4 MB"], ["quality", "balanced"]], total: ["now", "2.1 MB"], note: "Small enough for any upload form.", c: "sky" },
-          { tool: "RESIZE", href: "/en/image-resizer", lines: [["photo.jpg", "4032×3024"], ["width", "1080 px"]], total: ["out", "1080×810"], note: "Sharp, and the EXIF stays if you want.", c: "rose" },
-          { tool: "PDF → WORD", href: pageUrl(lang, "/pdf-to-word"), lines: [["contract.pdf", "9 pp"], ["tables", "kept"]], total: ["out", "contract.docx"], note: "Editable text, tables as tables.", c: "peach" },
-          { tool: "QR", href: "/en/qr-generator", lines: [["wifi", "home-5g"], ["error fix", "M"]], total: ["out", "qr.svg"], note: "Scan to join, no app needed.", c: "butter" },
-        ]} />
+        {/* 4. Proof beside text */}
+        <section className="h2-proof" aria-labelledby="h2-proof-title">
+          <h2 id="h2-proof-title" className="h2-h2">{en ? "Why it feels different" : t["home.promiseLabel"]}</h2>
+          {[
+            { h: en ? "Nothing leaves your device." : t["home.privateBadge"], p: [en ? "Files are read into this tab's memory and changed there. Open the network panel while a tool runs: your file is never sent." : t["home.cloudBody"], en ? "The three AI tools say plainly when they need our server, and ask first." : ""], ui: <FragNetwork /> },
+            { h: "Works on a plane.", p: ["After one visit a tool keeps working offline, so a flight or a weak signal changes nothing.", "Your browser keeps what the tool needs; nothing else is stored."], ui: <FragOffline /> },
+            { h: "No account, no trial.", p: ["Every tool is free and opens straight away. There is nothing to sign up for.", "Saved workflows stay in your own browser."], ui: <FragAccount /> },
+            { h: "In 32 languages.", p: ["The interface follows your language, and right-to-left scripts are laid out properly.", "Tool names stay searchable in English too."], ui: <FragLang /> },
+            { h: "Whole folders at once.", p: ["Drop forty photos or a ZIP and the same settings run on each file in turn.", "Download them one by one or as one ZIP."], ui: <FragBatch /> },
+          ].map((m) => (
+            <article key={m.h} className="h2-mod">
+              <div className="h2-mod-ui" aria-hidden>{m.ui}</div>
+              <div className="h2-mod-text"><h3>{m.h}</h3>{m.p.filter(Boolean).map((x) => <p key={x}>{x}</p>)}</div>
+            </article>
+          ))}
+        </section>
+
+        {/* 5. Families: two-ended rows */}
+        <section className="h2-fams" aria-labelledby="h2-fams-title">
+          <h2 id="h2-fams-title" className="h2-h2">{t["nav.families"]}</h2>
+          {groups.map(([g, ids]) => (
+            <div key={g} className="h2-fam-group">
+              <p className="h2-fam-g">{g}</p>
+              <ul>
+                {ids.map((id) => { const f = fam(id); return <li key={id}><a href={famHref(f)}><FamilyIcon id={id} size={18} /><span className="h2-fam-name">{f.name}</span><span className="h2-fam-n">{f.n} {t["home.statTools"].toLowerCase()}</span></a></li>; })}
+              </ul>
+            </div>
+          ))}
+        </section>
+
+        {/* 6. Questions */}
+        <FaqIndex title={t["faq.title"]} items={faq} />
       </div>
 
       <div data-app-only><HomeBoard /></div>
@@ -147,8 +150,6 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       <div id="tools" data-home-tools className="home-tools">
         <ToolIndex kit={KIT.map((x) => localizeMeta(kitMeta(x), kitMetaStrings))} families={families} kitUi={uiStrings(kitMetaStrings, "page.", "index.")} kitAt={kitLang(lang)} />
       </div>
-
-      <p data-web-only className="dw" aria-hidden>AllKit</p>
     </div>
   );
 }
