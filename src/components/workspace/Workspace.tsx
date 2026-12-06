@@ -685,23 +685,25 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         {/* Wide screens: the drop area with the tool's facts beside it. */}
         <div className="select-grid">
           <Dropzone tool={tool} onFiles={addFiles} over={over} />
-          <ToolFacts tool={tool} />
+          <div className="select-side">
+            <ToolFacts tool={tool} />
+            {sample && (
+              <p className="select-sample">
+                <button type="button" data-try-sample className="text-[14px] text-ink-2 underline pointer-coarse:-my-3 pointer-coarse:min-h-11 pointer-coarse:px-2 decoration-line-strong underline-offset-4 hover:text-ink"
+                  onClick={async () => {
+                    const r = await fetch(sample.url).catch(() => null);
+                    if (!r?.ok) return;
+                    const blob = await r.blob();
+                    // A tool that needs two files (merge, compare) gets the sample twice.
+                    const n = Math.max(1, tool.minFiles ?? 1);
+                    void addFiles(Array.from({ length: n }, (_, i) => new File([blob], n > 1 ? sample.name.replace(".", `-${i + 1}.`) : sample.name, { type: sample.type })));
+                  }}>
+                  {t("ws.trySample")}
+                </button>
+              </p>
+            )}
+          </div>
         </div>
-        {sample && (
-          <p className="mt-4 text-center">
-            <button type="button" data-try-sample className="text-[14px] text-ink-2 underline pointer-coarse:-my-3 pointer-coarse:min-h-11 pointer-coarse:px-2 decoration-line-strong underline-offset-4 hover:text-ink"
-              onClick={async () => {
-                const r = await fetch(sample.url).catch(() => null);
-                if (!r?.ok) return;
-                const blob = await r.blob();
-                // A tool that needs two files (merge, compare) gets the sample twice.
-                const n = Math.max(1, tool.minFiles ?? 1);
-                void addFiles(Array.from({ length: n }, (_, i) => new File([blob], n > 1 ? sample.name.replace(".", `-${i + 1}.`) : sample.name, { type: sample.type })));
-              }}>
-              {t("ws.trySample")}
-            </button>
-          </p>
-        )}
         {tool.id === "htmlToPdf" && <PasteHtml onFile={(f) => void addFiles([f])} />}
       </div>
     );

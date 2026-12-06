@@ -845,3 +845,37 @@ button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: #1F2B
 .tp-family > .cards { grid-column: 1 / -1; }
 .tp-family > .home-link { grid-column: 2; grid-row: 1; margin: 0 !important; }
 .tp-family .family-title { margin: 0 !important; }
+
+/* =========================== TOOL PAGES, round 5 (12-06): say it once, align it =========================== */
+/* privacy is said in the header badge and the navy card; not in the side panel or the sidebar */
+.side-note { display: none !important; }
+.tool-facts > .tool-facts-row:first-child, .tool-facts ul { display: none !important; }
+/* the side column: a quick glance, the sample at its foot */
+.select-grid { max-width: none !important; }
+@media (min-width: 1024px) { .select-grid { grid-template-columns: minmax(0, 1fr) 300px !important; } }
+.select-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.select-side .tool-facts { flex: 1; display: flex !important; flex-direction: column; gap: 14px !important; }
+.tool-facts ol { display: grid !important; gap: 10px !important; margin: 4px 0 0 !important; padding: 14px 0 0 !important; border: 0 !important; box-shadow: 0 -1px 0 var(--line); }
+.tool-facts ol li > span:first-child { background: var(--surface-2) !important; color: var(--text-1) !important; }
+:root[data-theme="dark"] .tool-facts ol li > span:first-child { background: #10141C !important; }
+.select-sample { margin: 0; }
+.select-sample [data-try-sample] { display: flex !important; justify-content: center; width: 100%; min-height: 44px; margin: 0; border-radius: 14px; background: var(--bg); color: var(--text-1) !important; font-weight: 600; text-decoration: none !important; }
+:root[data-theme="dark"] .select-sample [data-try-sample] { background: #05070A; }
+.select-sample [data-try-sample]::before { content: "▶"; font-size: 10px; margin-inline-end: 8px; color: #F7941D; }
+@media (max-width: 1023px) { .select-sample [data-try-sample] { background: transparent; } }
+/* the step tabs start at the workspace's edge */
+.steps-bar { justify-content: flex-start !important; max-width: none !important; margin-inline: 0 !important; }
+
+/* header: the sticker and the title as one unit, less air above */
+.tp-head { display: grid !important; grid-template-columns: auto minmax(0, 1fr) !important; align-items: center; column-gap: 18px; padding-top: clamp(16px, 2.4vw, 28px) !important; }
+.tp-head > .tp-stk { position: relative !important; inset: auto !important; grid-row: 1 / span 2; width: 72px !important; height: 72px !important; }
+.tp-head > .tp-stk svg { width: 72px; height: 72px; }
+.tp-head .tp-head-copy { max-width: none !important; }
+@media (max-width: 760px) { .tp-head > .tp-stk { width: 48px !important; height: 48px !important; } .tp-head > .tp-stk svg { width: 48px; height: 48px; } .tp-head { column-gap: 12px; } }
+
+/* the navy card: title and facts together, no empty band */
+.tp-why { justify-content: flex-start !important; gap: 20px !important; }
+.tp-why::before { width: 120px; height: 120px; right: -24px; bottom: -24px; }
+.tp-row .tp-steps-list li p { padding-top: 10px; font-size: 14.5px !important; }
+.kw-main > .dropzone > div:first-of-type { justify-content: center; }
+.kw-main > .dropzone > div:first-of-type > :last-child:not(button):not(label) { flex-basis: 100%; text-align: center; }
