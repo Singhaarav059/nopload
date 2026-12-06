@@ -141,9 +141,9 @@ export default function HttpClient({ tool }: { tool: KitTool }) {
       <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); if (!busy) void send(); }}>
         <div className="flex flex-wrap gap-2">
           <label className="sr-only" htmlFor="http-method">{t("Method")}</label>
-          <select id="http-method" className="field w-28 font-mono" value={method} onChange={(e) => setMethod(e.target.value as Method)}>{METHODS.map((m) => <option key={m}>{m}</option>)}</select>
+          <select id="http-method" className="field w-28 flex-1 font-mono sm:flex-none" value={method} onChange={(e) => setMethod(e.target.value as Method)}>{METHODS.map((m) => <option key={m}>{m}</option>)}</select>
           <label className="sr-only" htmlFor="http-url">{t("Address")}</label>
-          <input id="http-url" className="field min-w-0 flex-1 font-mono" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://api.example.com/items" spellCheck={false} autoComplete="off" inputMode="url" />
+          <input id="http-url" className="field order-first min-w-0 basis-full font-mono sm:order-none sm:basis-0 sm:flex-1" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://api.example.com/items" spellCheck={false} autoComplete="off" inputMode="url" />
           {busy ? <button type="button" className="btn" onClick={() => abort.current?.abort()}><Square size={16} />{t("Stop")}</button> : <button type="submit" className="btn btn-primary"><Send size={16} />{t("Send")}</button>}
         </div>
         <div className="grid gap-3 lg:grid-cols-2">

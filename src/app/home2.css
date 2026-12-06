@@ -1005,8 +1005,8 @@ button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: #1F2B
 @media (max-width: 640px) { .hs { padding-right: 6px; } .hs-choose { display: inline-flex !important; height: 46px !important; padding: 0 14px !important; font-size: 14px; } .hs input::placeholder { font-size: 14px; } }
 /* Full editors: the whole content width, no navy frame, no side tiles */
 .tp-bento.tp-wide { grid-template-columns: minmax(0, 1fr) !important; }
-.tp-bento.tp-wide > .tp-field { padding: 0 !important; background: transparent !important; border-radius: 0 !important; }
-.tp-bento.tp-wide > .tp-field > .tp-work { background: transparent !important; box-shadow: none !important; border: 0 !important; padding: 0 !important; border-radius: 0 !important; }
+.tp-bento.tp-bare > .tp-field { padding: 0 !important; background: transparent !important; border-radius: 0 !important; }
+.tp-bento.tp-bare > .tp-field > .tp-work { background: transparent !important; box-shadow: none !important; border: 0 !important; padding: 0 !important; border-radius: 0 !important; }
 /* Tray: the file card on top, the popular tools under it, filling the navy tile */
 .hb-tray { display: flex !important; flex-direction: column; }
 .hb-tray .desk { display: flex !important; flex-direction: column !important; gap: 10px !important; flex: 1; grid-template-columns: none !important; }
@@ -1014,3 +1014,6 @@ button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: #1F2B
 .hb-tray .desk-picks { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .hb-tray .desk-opts { flex: 1; align-content: start; }
 @media (max-width: 640px) { .hb-tray .desk-opts { grid-template-columns: 1fr !important; } }
+/* 404: inside the page gutter, the code above the title, not on it */
+.nf2 { padding-inline: clamp(16px, 4vw, 56px); }
+.nf2-code { margin-bottom: 12px !important; }

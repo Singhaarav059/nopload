@@ -375,9 +375,9 @@ function Licenses({ wrap, t }: { wrap: (title: string, body: React.ReactNode, su
         <p className="max-w-[64ch] text-pretty text-[15px] leading-relaxed text-ink-2">
           {t["lic.librariesBody"]} <a href={`${LICENSES_URL}${librariesFile}`} className={link}>{t["lic.text"]}</a>
         </p>
-        <ul className="mt-5 gap-x-8 text-[13px] leading-relaxed text-muted sm:columns-2 lg:columns-3">
+        <ul className="mt-5 gap-x-8 text-[13px] leading-relaxed text-muted [overflow-wrap:anywhere] sm:columns-2">
           {libraries.map((l) => (
-            <li key={`${l.name}@${l.version}`} className="break-inside-avoid">
+            <li key={`${l.name}@${l.version}`} className="mb-1 break-inside-avoid">
               <bdi><a href={l.source} className={nameLink}>{l.name}</a> {l.version} ({l.license})</bdi>
             </li>
           ))}

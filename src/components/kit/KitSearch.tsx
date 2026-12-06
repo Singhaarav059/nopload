@@ -54,7 +54,7 @@ export function KitSearch({ tools, families, compact, lang, ui }: { tools: KitMe
   return (
     <div>
       {!compact && <div className="mb-4"><DropAnything tools={tools} /></div>}
-      <div className="sticky top-16 z-20 -mx-4 bg-[color-mix(in_oklab,var(--bg)_86%,transparent)] px-4 py-3 backdrop-blur-[14px] sm:-mx-6 sm:px-6">
+      <div className="sticky top-16 z-20 rounded-2xl bg-[color-mix(in_oklab,var(--bg)_86%,transparent)] py-3 backdrop-blur-[14px]">
         <label className="relative block">
           <span className="sr-only">{w("search.label")}</span>
           <Search size={18} strokeWidth={1.75} className="pointer-events-none absolute start-5 top-1/2 -translate-y-1/2 text-muted" />

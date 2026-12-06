@@ -73,13 +73,13 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
           items={near.map((r) => ({ key: r.slug, href: kitHref(r.slug, lang), name: r.name, glyph: { name: r.name, family: r.family, slug: r.slug } }))}
           all={{ href: kitHref(fam.slug, lang), label: ui("page.all", { n: siblings.length, family: famWord(fam.name, lang) }) }}
         />
-        <div className={WIDE.has(tool.custom ?? "") ? "tp-bento tp-wide" : "tp-bento"}>
+        <div className={WIDE.has(tool.custom ?? "") ? "tp-bento tp-wide tp-bare" : tool.input === "two" ? "tp-bento tp-wide" : "tp-bento"}>
           <div className="tp-field">
             <div className="tp-work kw-slot">
               <KitWorkspace slug={tool.slug} family={tool.family} strings={toolStrings(en, meta, opts, pagePhrases(en))} wait={<div className="kw-shell"><p className="kw-shell-step">{guide.steps[0]}<br />{guide.steps[1]}</p></div>} />
             </div>
           </div>
-          {!WIDE.has(tool.custom ?? "") && <aside className="tp-tiles" aria-label={t["tp.private"]}>
+          {!(WIDE.has(tool.custom ?? "") || tool.input === "two") && <aside className="tp-tiles" aria-label={t["tp.private"]}>
             <div className="tp-tile tp-tile-tan"><p className="tp-tile-big">{t["privacy.zero"]}</p><p>{t["home.privateBadge"]}</p></div>
             <div className="tp-tile tp-tile-steps"><p className="tp-tile-h">{guide.howTo}</p><ol>{guide.steps.map((x, i) => <li key={i}>{x}</li>)}</ol></div>
             <div className="tp-tile tp-tile-ink"><ul><li>{t["home.promise1"].split(".")[0]}</li><li>{t["home.promise2"]}</li></ul></div>

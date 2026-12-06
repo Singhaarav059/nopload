@@ -166,7 +166,7 @@ function UntilDate() {
       <div className="card grid place-items-center gap-3 p-8 text-center">
         <div className="text-[15px] font-medium text-muted">{Number.isFinite(target) ? (past ? t("Since {when}", { when: ev.name || new Date(target).toLocaleString(loc, { dateStyle: "full", timeStyle: "short" }) }) : t("Until {when}", { when: ev.name || new Date(target).toLocaleString(loc, { dateStyle: "full", timeStyle: "short" }) })) : t("Pick a date")}</div>
         <div className="flex flex-wrap justify-center gap-x-6 gap-y-2">{parts.map(([v, l], i) => (
-          <div key={l} className="grid min-w-[72px]"><span className="tabular text-[clamp(40px,9vw,88px)] font-semibold leading-none tracking-tight">{Number.isFinite(target) ? (i === 0 ? v : pad(v)) : "–"}</span><span className="text-[13px] text-muted">{l}</span></div>
+          <div key={l} className="grid min-w-[72px] gap-2"><span className="tabular text-[clamp(40px,9vw,88px)] font-semibold leading-[1.05] tracking-tight">{Number.isFinite(target) ? (i === 0 ? v : pad(v)) : "–"}</span><span className="text-[13px] text-muted">{l}</span></div>
         ))}</div>
       </div>
       <div className="card flex flex-wrap items-end gap-3 p-4">
