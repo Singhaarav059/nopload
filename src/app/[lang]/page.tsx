@@ -19,6 +19,7 @@ import { Still } from "@/components/Still";
 import { Underline } from "@/components/Doodles";
 import { EmberBlobs } from "@/components/ember/EmberBlobs";
 import { ComicStory } from "@/components/ember/ComicStory";
+import { FamilyBento } from "@/components/ember/FamilyBento";
 import { CATEGORY_COLOUR, FAMILY_COLOUR } from "@/lib/palette";
 import { STATIC } from "@/lib/mode";
 import { BRAND } from "@/lib/brand";
@@ -96,6 +97,8 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       </section>
 
       <ComicStory p1={t["comic.p1"]} p2={t["comic.p2"]} p3={t["comic.p3"]} bubble={t["comic.bubble"]} />
+
+      <FamilyBento title={t["nav.families"]} families={families.map((f) => ({ id: f.id, name: f.name, n: f.n, blurb: f.blurb, href: f.id === "pdf" ? `/${lang}#family-pdf` : `/en/${f.slug}` }))} />
 
       <nav data-web-only aria-labelledby="home-goals" className="home-goals">
         <div className="home-goals-head">
