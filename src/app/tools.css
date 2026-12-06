@@ -591,7 +591,7 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
 .ied-zv:hover { background: var(--surface-2); }
 
 /* Tools: one column when the screen is tall enough, two side by side when it isn't. */
-.ied-tools { grid-area: tools; display: flex; flex-direction: column; gap: 2px; width: 214px; padding: 6px 8px 10px; border-right: 1px solid var(--line); overflow-y: auto; scrollbar-width: thin;
+.ied-tools { grid-area: tools; display: flex; flex-direction: column; gap: 2px; width: 236px; padding: 6px 8px 10px; border-right: 1px solid var(--line); overflow-y: auto; scrollbar-width: thin;
   /* A soft shadow at the edge that has more tools past it, so nobody misses the ones below. */
   background:
     linear-gradient(var(--surface) 30%, transparent) top / 100% 28px no-repeat local,
@@ -599,7 +599,7 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
     radial-gradient(farthest-side at 50% 0, rgb(0 0 0 / .26), transparent) top / 100% 10px no-repeat scroll,
     radial-gradient(farthest-side at 50% 100%, rgb(0 0 0 / .26), transparent) bottom / 100% 10px no-repeat scroll,
     var(--surface); }
-.ied-group { display: grid; gap: 1px; padding-bottom: 6px; }
+.ied-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; padding-bottom: 6px; }
 .ied-group + .ied-group { padding-top: 6px; border-top: 1px solid var(--line); }
 .ied-group-h { margin: 0; padding: 4px 8px 3px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .ied-tool { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 0 8px; border-radius: 9px; color: var(--ink-2); font-size: 13.5px; text-align: start; transition: background-color 120ms, color 120ms; }
