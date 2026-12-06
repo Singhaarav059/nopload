@@ -19,6 +19,9 @@ import { ToolStrip, around } from "@/components/tools/ToolStrip";
 import { FAMILY_COLOUR } from "@/lib/palette";
 const FAM_STK = { pdf: "pdf", images: "photo", design: "star", files: "zip", data: "bolt", developer: "bolt", text: "smile", utilities: "coffee", business: "done", social: "heart", security: "badge", media: "plane" } as const;
 
+// Full editors (documents, sheets, slides, photos) take the whole width: no side tiles, no frame.
+const WIDE = new Set(["docs", "sheet", "slideseditor", "imageeditor", "photo", "csv", "vframes", "playground", "redact"]);
+
 export function FamilyIcon({ id, size = 40 }: { id: FamilyId; size?: number }) {
   return <span className="inline-flex transition-[rotate,scale] duration-500 ease-(--ease-spring) group-hover:-rotate-8 group-hover:scale-110"><FamilyChip id={id} size={size} /></span>;
 }
@@ -70,17 +73,17 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
           items={near.map((r) => ({ key: r.slug, href: kitHref(r.slug, lang), name: r.name, glyph: { name: r.name, family: r.family, slug: r.slug } }))}
           all={{ href: kitHref(fam.slug, lang), label: ui("page.all", { n: siblings.length, family: famWord(fam.name, lang) }) }}
         />
-        <div className="tp-bento">
+        <div className={WIDE.has(tool.custom ?? "") ? "tp-bento tp-wide" : "tp-bento"}>
           <div className="tp-field">
             <div className="tp-work kw-slot">
               <KitWorkspace slug={tool.slug} family={tool.family} strings={toolStrings(en, meta, opts, pagePhrases(en))} wait={<div className="kw-shell"><p className="kw-shell-step">{guide.steps[0]}<br />{guide.steps[1]}</p></div>} />
             </div>
           </div>
-          <aside className="tp-tiles" aria-label={t["tp.private"]}>
+          {!WIDE.has(tool.custom ?? "") && <aside className="tp-tiles" aria-label={t["tp.private"]}>
             <div className="tp-tile tp-tile-tan"><p className="tp-tile-big">{t["privacy.zero"]}</p><p>{t["home.privateBadge"]}</p></div>
             <div className="tp-tile tp-tile-steps"><p className="tp-tile-h">{guide.howTo}</p><ol>{guide.steps.map((x, i) => <li key={i}>{x}</li>)}</ol></div>
             <div className="tp-tile tp-tile-ink"><ul><li>{t["home.promise1"].split(".")[0]}</li><li>{t["home.promise2"]}</li></ul></div>
-          </aside>
+          </aside>}
         </div>
 
         {pairs.length > 0 && (

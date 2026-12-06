@@ -18,16 +18,8 @@ export function useEdFit(ref: RefObject<HTMLElement | null>): boolean {
       const tab = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tabbar-h")) || 0;
       // innerHeight, not the visual viewport: a phone's keyboard coming up doesn't squash the editor.
       el.style.setProperty("--ed-h", `${Math.max(380, Math.floor(innerHeight - header() - tab - 16))}px`);
-      // The width: the content column (main, beside the menu), less a gutter each side.
-      const parent = el.parentElement;
-      const col = (document.getElementById("main") ?? document.documentElement).getBoundingClientRect();
-      if (parent && !mq.matches) {
-        const right = Math.min(col.right, document.documentElement.clientWidth), avail = right - col.left - 48;
-        const w = Math.max(parent.clientWidth, Math.min(1400, Math.floor(avail)));
-        const left = col.left + (right - col.left - w) / 2 - parent.getBoundingClientRect().left;
-        el.style.setProperty("--ed-w", `${w}px`);
-        el.style.setProperty("--ed-ml", `${Math.round(left)}px`);
-      } else { el.style.removeProperty("--ed-w"); el.style.removeProperty("--ed-ml"); }
+      // The width is the page's own: the tool page gives full editors the whole content column.
+      el.style.removeProperty("--ed-w"); el.style.removeProperty("--ed-ml");
       setPhone(mq.matches);
     };
     fit();
