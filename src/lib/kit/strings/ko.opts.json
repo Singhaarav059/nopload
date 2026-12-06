@@ -5452,5 +5452,6 @@
 "Video": "동영상",
 "None (sound only)": "없음 (소리만)",
 "Sound codec": "소리 코덱",
-"Tag: {key}": "태그: {key}"
+"Tag: {key}": "태그: {key}",
+"Finding the text in the picture…": "그림 속 글자를 찾는 중…"
 }

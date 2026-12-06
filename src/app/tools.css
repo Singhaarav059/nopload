@@ -345,6 +345,8 @@
    the selected layer, boxes round text found in the picture, the crop area, the typing box,
    and the outline of a part of the picture being chosen (marching dashes, still if motion is reduced). */
 .ie-found, .ie-sel, .ie-crop, .ie-type, .ie-h { position: absolute; }
+.ie-hover { position: absolute; pointer-events: none; border: 1.5px solid var(--accent); border-radius: 3px; }
+.ie-found-hot { border-style: solid !important; background: color-mix(in oklab, var(--accent) 24%, transparent) !important; }
 .ie-found { border: 1.5px dashed var(--accent); border-radius: 3px; background: color-mix(in oklab, var(--accent) 10%, transparent); pointer-events: none; }
 .ie-sel { outline: 1.5px solid var(--accent); outline-offset: 1px; pointer-events: none; transform-origin: center; }
 .ie-h { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 4px; background: #fff; border: 1.5px solid var(--accent); pointer-events: auto; touch-action: none; }

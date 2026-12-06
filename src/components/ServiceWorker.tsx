@@ -33,7 +33,9 @@ export function ServiceWorker() {
     const updating = !!sw.controller;
     const onTakeOver = () => {
       if (!updating) return;
-      if (hasOpenWork()) setStale(true);
+      // Never reload under someone who is working: a tool page of any kind (a file, a picture being edited, text typed,
+      // a drawing) offers the reload instead. Only a page with nothing to lose, like the home page, reloads by itself.
+      if (hasOpenWork() || document.querySelector("[data-kit-tool], [data-tool-page], main canvas, main textarea, main [contenteditable], main input[type=file]")) setStale(true);
       else location.reload();
     };
     sw.addEventListener("controllerchange", onTakeOver);

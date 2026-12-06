@@ -5452,5 +5452,6 @@
 "Video": "వీడియో",
 "None (sound only)": "ఏదీ లేదు (ధ్వని మాత్రమే)",
 "Sound codec": "ధ్వని కోడెక్",
-"Tag: {key}": "ట్యాగ్: {key}"
+"Tag: {key}": "ట్యాగ్: {key}",
+"Finding the text in the picture…": "చిత్రంలోని వచనాన్ని వెతుకుతోంది…"
 }

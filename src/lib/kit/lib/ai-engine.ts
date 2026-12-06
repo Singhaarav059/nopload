@@ -58,6 +58,14 @@ async function file(name: string, onBytes: (n: number) => void): Promise<Uint8Ar
   const out = new Uint8Array(f.size);
   let at = 0;
   for (const part of f.parts) {
+    // A part already fetched (before a reload, a lost connection or a stopped download) is not fetched again.
+    const pk = `${key}/part/${part}`;
+    const got = await cache?.match(pk).catch(() => undefined);
+    if (got) {
+      const b = new Uint8Array(await got.arrayBuffer());
+      if (at + b.length <= f.size) { out.set(b, at); at += b.length; onBytes(at); continue; }
+    }
+    const from = at;
     const res = await aiFiles.part(part);
     if (!res.ok || !res.body) throw new Error(res.status ? km("Couldn't download the AI model ({status}). Check the connection and try again; once downloaded it works offline.", { status: res.status }) : km("Couldn't download the AI model (offline). Check the connection and try again; once downloaded it works offline."));
     const reader = res.body.getReader();
@@ -68,6 +76,7 @@ async function file(name: string, onBytes: (n: number) => void): Promise<Uint8Ar
       at += value.length;
       onBytes(at);
     }
+    if (cache) await cache.put(pk, new Response(out.slice(from, at))).catch(() => {});
   }
   if (at !== f.size || (typeof crypto !== "undefined" && crypto.subtle && hex(await crypto.subtle.digest("SHA-256", out)) !== f.sha256))
     throw new Error(km("The AI model didn't download completely. Try again."));
@@ -75,7 +84,10 @@ async function file(name: string, onBytes: (n: number) => void): Promise<Uint8Ar
     await cache.put(key, new Response(out)).catch(() => {});
     // Models this build no longer has go.
     const keep = new Set(Object.values(m.files).map((x) => x.sha256));
-    for (const req of await cache.keys().catch(() => [] as readonly Request[])) if (!keep.has(req.url.split("/").pop() ?? "")) await cache.delete(req).catch(() => {});
+    for (const req of await cache.keys().catch(() => [] as readonly Request[])) {
+      if (req.url.includes(`/${f.sha256}/part/`)) await cache.delete(req).catch(() => {});
+      else if (!req.url.includes("/part/") && !keep.has(req.url.split("/").pop() ?? "")) await cache.delete(req).catch(() => {});
+    }
   }
   return out;
 }
@@ -337,6 +349,9 @@ export function headBoxes(mask: Uint8Array, w: number, h: number): Rect[] {
     if (hx1 < 0) continue;
     const hh = tb - ta + 1, padX = Math.round((hx1 - hx0 + 1) * 0.12), padY = Math.round(hh * 0.12);
     const bx = Math.max(0, x0 + hx0 - padX), by = Math.max(0, y0 + ta - padY), bx1 = Math.min(w, x0 + hx1 + 1 + padX), by1 = Math.min(h, y0 + tb + 1 + padY);
+    // A head is about as wide as it is tall; a long thin strip is a line of text or a horizon, not a person.
+    const ratio = (bx1 - bx) / Math.max(1, by1 - by);
+    if (ratio > 1.8 || ratio < 0.4) continue;
     out.push({ x: bx, y: by, w: bx1 - bx, h: by1 - by });
   }
   return out;

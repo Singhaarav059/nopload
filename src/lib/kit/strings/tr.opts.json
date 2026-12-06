@@ -5452,5 +5452,6 @@
 "Video": "Video",
 "None (sound only)": "Yok (yalnızca ses)",
 "Sound codec": "Ses codec'i",
-"Tag: {key}": "Etiket: {key}"
+"Tag: {key}": "Etiket: {key}",
+"Finding the text in the picture…": "Resimdeki metin aranıyor…"
 }

@@ -5452,5 +5452,6 @@
 "Video": "Vidéo",
 "None (sound only)": "Aucune (son uniquement)",
 "Sound codec": "Codec audio",
-"Tag: {key}": "Tag : {key}"
+"Tag: {key}": "Tag : {key}",
+"Finding the text in the picture…": "Recherche du texte dans l'image…"
 }

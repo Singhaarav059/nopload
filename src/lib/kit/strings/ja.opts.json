@@ -5452,5 +5452,6 @@
 "Video": "動画",
 "None (sound only)": "なし (音声のみ)",
 "Sound codec": "音声コーデック",
-"Tag: {key}": "タグ: {key}"
+"Tag: {key}": "タグ: {key}",
+"Finding the text in the picture…": "画像内の文字を探しています…"
 }

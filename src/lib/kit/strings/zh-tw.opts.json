@@ -5452,5 +5452,6 @@
 "Video": "影片",
 "None (sound only)": "無（僅聲音）",
 "Sound codec": "音訊編解碼器",
-"Tag: {key}": "標籤：{key}"
+"Tag: {key}": "標籤：{key}",
+"Finding the text in the picture…": "正在尋找圖片中的文字…"
 }

@@ -41,7 +41,7 @@ const PREVIEW = 2400;
 const CLIP_MARK = "AllKit editor layer";
 
 type Drag =
-  | { kind: "move"; id: string; x: number; y: number; from: Doc; moved: boolean; undo?: Doc }
+  | { kind: "move"; id: string; x: number; y: number; from: Doc; moved: boolean; undo?: Doc; again?: boolean }
   | { kind: "size"; id: string; h: string; from: Doc; o: Layer }
   | { kind: "turn"; id: string; from: Doc }
   | { kind: "end"; id: string; end: 1 | 2; from: Doc }
@@ -220,7 +220,7 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
     p.addEventListener("wheel", onWheel, { passive: false });
     return () => p.removeEventListener("wheel", onWheel);
   });
-  const tol = 6 / Math.max(s, 0.01);
+  const tol = 10 / Math.max(s, 0.01);
 
   // ---------- typing in place ----------
   useLayoutEffect(() => {
@@ -284,23 +284,40 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
     if (type) { setDraft(f.text); setTyping({ id: f.id, found: true }); setCaret({ s: 0, e: f.text.length }); }
   };
 
-  async function readText() {
+  async function readText(auto = false) {
     ocrStop.current?.abort();
     const ac = new AbortController();
     ocrStop.current = ac;
     const base = docRef.current.base;
-    setOcr((o) => ({ ...o, busy: true, msg: t("Reading the text in the picture… The first time also fetches the reader.") }));
+    setOcr((o) => ({ ...o, busy: true, msg: auto ? t("Finding the text in the picture…") : t("Reading the text in the picture… The first time also fetches the reader.") }));
     try {
       const list = await readLines(base, ocr.lang, ac.signal);
       if (ac.signal.aborted || ocrStop.current !== ac || docRef.current.base !== base) { setOcr((o) => ({ ...o, busy: false, msg: "" })); return; }
-      setFound(list); setTool("select");
+      setFound(list); if (!auto) setTool("select");
       // Matched ahead, so the first key typed lands at once.
       for (const f of list.slice(0, 40)) ensureMatch(f);
-      setOcr((o) => ({ ...o, busy: false, msg: list.length ? t("Found {n|one:# line|other:# lines} of text. Click any of them to change it.", { n: list.length }) : t("No text found. Try another language, or a sharper picture.") }));
+      setOcr((o) => ({ ...o, busy: false, msg: list.length ? t("Found {n|one:# line|other:# lines} of text. Click any of them to change it.", { n: list.length }) : auto ? "" : t("No text found. Try another language, or a sharper picture.") }));
     } catch (e) {
-      setOcr((o) => ({ ...o, busy: false, msg: ac.signal.aborted ? t("Stopped.") : t("Couldn't read the text: {error}", { error: (e as Error).message }) }));
+      setOcr((o) => ({ ...o, busy: false, msg: ac.signal.aborted ? t("Stopped.") : auto ? "" : t("Couldn't read the text: {error}", { error: (e as Error).message }) }));
     }
   }
+
+  // The text in a picture is found by itself a moment after it opens, so it is outlined and one click away.
+  useEffect(() => {
+    const id = setTimeout(() => { void readText(true); }, 600);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc.base]);
+  // What a click would pick is outlined while the pointer is over it.
+  const [hov, setHov] = useState<{ k: "f" | "l"; id: string } | null>(null);
+  const hover = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (drag.current || (tool !== "select" && tool !== "text") || e.pointerType === "touch") { if (hov) setHov(null); return; }
+    const [x, y] = at(e);
+    const l = hit(docRef.current.layers, x, y, tol);
+    const f = l ? null : found?.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+    const n = l && !l.locked ? { k: "l" as const, id: l.id } : f ? { k: "f" as const, id: f.id } : null;
+    if (n?.id !== hov?.id || n?.k !== hov?.k) setHov(n);
+  };
 
   // ---------- adding things ----------
   const add = (l: Layer, label: string, keepTool = false) => { const d = docRef.current; commit({ ...d, layers: [...d.layers, l] }, undefined, label); setSel(l.id); setSelFound(null); if (!keepTool) setTool("select"); };
@@ -438,7 +455,7 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
       const l = hit(d.layers, x, y, tol);
       if (l && !l.locked) {
         if (tool === "text" && l.kind === "text") { startEdit(l.id); return; }
-        setSel(l.id); setSelFound(null); drag.current = { kind: "move", id: l.id, x, y, from: d, moved: false };
+        drag.current = { kind: "move", id: l.id, x, y, from: d, moved: false, again: sel === l.id && l.kind === "text" && !e.shiftKey }; setSel(l.id); setSelFound(null);
         return;
       }
       const f = found?.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
@@ -628,7 +645,8 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
       setSel(null);
       return;
     }
-    if (g.kind === "move" && !g.moved) return;
+    // A click on the text that is already chosen is the way into it: type at once.
+    if (g.kind === "move" && !g.moved) { if (g.again) startEdit(g.id); return; }
     if (g.kind === "move" && g.undo) { record(g.undo, t("Move part")); lastKey.current = null; return; }
     const l = d.layers.find((x) => x.id === ("id" in g ? g.id : ""));
     if (g.kind === "make" && l && Math.hypot(l.w, l.h) < 4 / Math.max(s, 0.01)) {
@@ -764,7 +782,7 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
     t, kit, file, doc, W, H, unit, lineW, tool, layer, area, found, foundSel, virt: foundSel ? virt[foundSel.id] ?? null : null, ocr, pick, set, cropBox, cropRatio, hist, cloneSrc, settingSrc, phone: pane.phone,
     setSettings, setOcr, setPick, setArea, setTool: chooseTool, setRatio, setSettingSrc, setNote, setErr,
     commit, patch, setFont, startEdit, remove, duplicate, reorder, moveTo, select: (id) => { setSel(id); setSelFound(null); setTool("select"); setArea(null); },
-    materialize: (p) => { if (foundSel) materialize(foundSel.id, p); }, readText, stopOcr: () => ocrStop.current?.abort(), hideFound: () => { setFound(null); setSelFound(null); setOcr((o) => ({ ...o, msg: "" })); },
+    materialize: (p) => { if (foundSel) materialize(foundSel.id, p); }, readText: () => readText(), stopOcr: () => ocrStop.current?.abort(), hideFound: () => { setFound(null); setSelFound(null); setOcr((o) => ({ ...o, msg: "" })); },
     liftArea, eraseArea, replaceArea, blurArea, applyRecolor, cropToArea: () => { if (area) { const b = area.box; import("@/lib/kit/lib/editdoc").then(({ cropDoc }) => whole((d) => cropDoc(d, b), t("Crop"))); } },
     replacePic, addPicture, whole, applyCrop, goTo, undo, redo,
     restore: (l) => { remove(l.id); setNote(l.kind === "text" ? t("The original text is back.") : t("That part of the picture is back where it was.")); },
@@ -773,7 +791,7 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
     selectSubject: () => { const c = docRef.current.cut; if (c) { setSel(null); setSelFound(null); setTool("area"); setArea({ box: { x: 0, y: 0, w: W, h: H }, mask: c.mask }); setTab("edit"); } },
   };
 
-  const cursor = tool === "hand" ? "grab" : tool === "select" ? "default" : tool === "text" ? "text" : "crosshair";
+  const cursor = tool === "hand" ? "grab" : tool === "select" ? (hov ? "pointer" : "default") : tool === "text" ? "text" : "crosshair";
   const hint = typing ? t("Type to change the words. Esc or a click elsewhere finishes.") : err || note || ocr.msg || bg.msg || t(HINT[tool]);
   const panelOpen = !pane.phone || sheet;
 
@@ -790,8 +808,8 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
         <button type="button" className="ied-ib" aria-label={t("Undo")} title={t("Undo (Ctrl+Z)")} disabled={!hist.undo.length} onClick={undo}><Undo2 size={17} /></button>
         <button type="button" className="ied-ib" aria-label={t("Redo")} title={t("Redo (Ctrl+Shift+Z or Ctrl+Y)")} disabled={!hist.redo.length} onClick={redo}><Redo2 size={17} /></button>
         <span className="ied-sep ied-desk" />
-        <button type="button" className="ied-pill ied-desk" onClick={readText} disabled={ocr.busy} title={t("Find the text already in the picture, to change it")}><ScanText size={16} />{ocr.busy ? t("Reading…") : t("Edit text in picture")}</button>
-        <button type="button" className="ied-ib ied-phone" onClick={readText} disabled={ocr.busy} aria-label={t("Edit text in picture")} title={t("Edit text in picture")}><ScanText size={17} /></button>
+        <button type="button" className="ied-pill ied-desk" onClick={() => void readText()} disabled={ocr.busy} title={t("Find the text already in the picture, to change it")}><ScanText size={16} />{ocr.busy ? t("Reading…") : t("Edit text in picture")}</button>
+        <button type="button" className="ied-ib ied-phone" onClick={() => void readText()} disabled={ocr.busy} aria-label={t("Edit text in picture")} title={t("Edit text in picture")}><ScanText size={17} /></button>
         <div className="ied-zoom ied-desk">
           <button type="button" className="ied-ib" aria-label={t("Zoom out")} title={t("Zoom out (Ctrl + scroll, or pinch)")} onClick={() => zoomBy(0.8)}><Minus size={16} /></button>
           <button type="button" className="ied-zv tabular" onClick={() => (zoom === "fit" ? zoomBy(1 / s) : setZoom("fit"))} title={t("Fit or actual size")}>{Math.round(s * 100)}%</button>
@@ -814,13 +832,13 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
       </nav>
 
       <div ref={paneRef} className="ied-pane" style={{ cursor }}
-        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-        onPointerEnter={() => { overPane.current = true; }} onPointerLeave={() => { overPane.current = false; }}
+        onPointerDown={down} onPointerMove={(e) => { move(e); hover(e); }} onPointerUp={up} onPointerCancel={up}
+        onPointerEnter={() => { overPane.current = true; }} onPointerLeave={() => { overPane.current = false; setHov(null); }}
         onMouseDown={(e) => { if (!(e.target as HTMLElement).closest("textarea, .ied-sheet-ui")) e.preventDefault(); }}
         onDoubleClick={(e) => { const [x, y] = at(e); const l = hit(docRef.current.layers, x, y, tol); if (l?.kind === "text" && !l.locked) startEdit(l.id); }}>
         <div className="ied-stage" style={{ left, top, width: W * s, height: H * s, visibility: s ? "visible" : "hidden" }}>
           <canvas ref={view} className="ied-canvas" style={{ imageRendering: s / k > 2 ? "pixelated" : undefined }} aria-label={t("Picture being edited")} />
-          {found?.map((f) => <span key={f.id} className={`ie-found ${f.id === selFound ? "ied-hide" : ""}`} title={t("Change “{text}”", { text: f.text })} style={{ left: f.x * s, top: f.y * s, width: f.w * s, height: f.h * s }} />)}
+          {found?.map((f) => <span key={f.id} className={`ie-found ${f.id === selFound ? "ied-hide" : ""} ${hov?.k === "f" && hov.id === f.id ? "ie-found-hot" : ""}`} title={t("Change “{text}”", { text: f.text })} style={{ left: f.x * s, top: f.y * s, width: f.w * s, height: f.h * s }} />)}
           {(area || areaDraft) && (
             <svg className="ie-area" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
               {[area, areaDraft].map((a, n) => a && (a.mask
@@ -837,6 +855,7 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
             </svg>
           )}
           {cloneSrc && tool === "clone" && <span className="ied-src" style={{ left: cloneSrc[0] * s, top: cloneSrc[1] * s }} aria-hidden />}
+          {hov?.k === "l" && hov.id !== sel && (() => { const l = doc.layers.find((x) => x.id === hov.id); return l ? <span className="ie-hover" style={{ left: l.x * s, top: l.y * s, width: Math.abs(l.w) * s, height: Math.abs(l.h) * s, transform: l.rot ? `rotate(${l.rot}deg)` : undefined }} /> : null; })()}
           {layer && !typing && !layer.hidden && <Selection l={layer} z={s} />}
           {foundSel && <FoundFrame b={foundSel} z={s} all={!!typing?.found && caret.s !== caret.e} />}
           {typedText && <Caret l={typedText} z={s} start={caret.s} end={caret.e} />}

@@ -5452,5 +5452,6 @@
 "Video": "Видео",
 "None (sound only)": "Нет (только звук)",
 "Sound codec": "Аудиокодек",
-"Tag: {key}": "Тег: {key}"
+"Tag: {key}": "Тег: {key}",
+"Finding the text in the picture…": "Поиск текста на картинке…"
 }

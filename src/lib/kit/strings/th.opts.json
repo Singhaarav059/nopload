@@ -5452,5 +5452,6 @@
 "Video": "วิดีโอ",
 "None (sound only)": "ไม่มี (เฉพาะเสียง)",
 "Sound codec": "โคเดกเสียง",
-"Tag: {key}": "แท็ก: {key}"
+"Tag: {key}": "แท็ก: {key}",
+"Finding the text in the picture…": "กำลังค้นหาข้อความในรูปภาพ…"
 }
