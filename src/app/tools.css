@@ -275,6 +275,8 @@
   .kw-split .kw-main { display: contents; }
   .kw-split .kw-out { order: 3; }
   .kw-split .kw-panel { order: 2; }
+  /* The drop box is as tall empty as with one file in it, so the settings below do not move when a file comes in. */
+  .kw-split [data-tray] { min-height: 284px; }
 }
 .kw-panel {
   display: grid; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface);
