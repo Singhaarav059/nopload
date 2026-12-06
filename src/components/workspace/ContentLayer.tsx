@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { RotateCw } from "lucide-react";
 import type { ContentObject, EditorItem, FracRect, Paragraph } from "@/lib/pdf/edit";
 import type { ScanLine } from "@/lib/pdf/scanedit";
+import { fontIn, type RunFont } from "@/lib/pdf/pagefonts";
 import { useI18n } from "../I18n";
 
 // Edit PDF's Edit content tool on the page: every paragraph and object the
@@ -91,7 +92,7 @@ const pct = (v: number) => `${v * 100}%`;
 const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 
 export function ContentLayer({
-  content, items, sel, editing, stage, ptToPx, pageHeight, onPick, onSelect, onEdit, update, snapshot, cropping, cropFrame, onCropFrame,
+  content, items, sel, editing, stage, ptToPx, pageHeight, onPick, onSelect, onEdit, update, snapshot, cropping, cropFrame, onCropFrame, fonts,
 }: {
   content: PageContent;
   items: EditorItem[]; // this page's paraEdit and objEdit items
@@ -109,8 +110,33 @@ export function ContentLayer({
   cropping?: string | null;
   cropFrame?: FracRect;
   onCropFrame?: (r: FracRect) => void;
+  // The page's embedded fonts (pagefonts.ts), for the text being typed.
+  fonts?: RunFont[] | null;
 }) {
   const { t } = useI18n();
+  // Where each text box's caret was, so coming back to it (after choosing a style at the side,
+  // say) finds the letters as they were chosen; and where a double click asked for it.
+  const carets = useRef(new Map<string, [number, number]>());
+  const clickAt = useRef<{ x: number; y: number } | null>(null);
+  // Focus and the caret are set once, when the box appears: a redraw never moves them again.
+  const startBox = (el: HTMLTextAreaElement | HTMLInputElement, id: string) => {
+    if (el.dataset.ready) return;
+    el.dataset.ready = "1";
+    el.focus({ preventScroll: true });
+    const n = el.value.length, had = carets.current.get(id);
+    let at: [number, number] = had ?? [n, n];
+    const c = clickAt.current;
+    clickAt.current = null;
+    if (c) {
+      const doc = document as Document & { caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null };
+      const p = doc.caretPositionFromPoint?.(c.x, c.y);
+      if (p && (p.offsetNode === el || el.contains(p.offsetNode))) at = [p.offset, p.offset];
+    }
+    el.setSelectionRange(Math.min(at[0], n), Math.min(at[1], n));
+  };
+  const keepCaret = (el: HTMLTextAreaElement | HTMLInputElement, id: string) => carets.current.set(id, [el.selectionStart ?? 0, el.selectionEnd ?? 0]);
+  // Leaving the box for the panel at the side (a style, a size, a colour) keeps it open.
+  const leave = (e: React.FocusEvent) => { if (!(e.relatedTarget as HTMLElement | null)?.closest("[data-content-panel]")) onEdit(null); };
   const drag = useRef<null | { id: string; mode: "move" | "rotate" | string; x0: number; y0: number; orig: FracRect; angle0: number; rot0: number; ratio: boolean; slop: number; sx: number; sy: number; moved: boolean }>(null);
 
   // The last press on a target was a finger's.
@@ -217,7 +243,7 @@ export function ContentLayer({
             }}
             // A tap (a mouse press picked it already; the keyboard has its own).
             onClick={() => touched.current && onPick(x, false)}
-            onDoubleClick={() => text && onPick(x, true)}
+            onDoubleClick={(e) => { if (!text) return; clickAt.current = { x: e.clientX, y: e.clientY }; onPick(x, true); }}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
@@ -250,12 +276,13 @@ export function ContentLayer({
           // Opaque, in the paper's colour: the old line stays under it until the page is redrawn.
           return (
             <input key={it.id} data-content-editing aria-label={t("ed.paragraphText")}
-              ref={(el) => { if (el && document.activeElement !== el) el.focus(); }}
+              ref={(el) => { if (el) startBox(el, it.id); }}
               value={it.text ?? ""}
               onPointerDown={(e) => e.stopPropagation()}
-              onChange={(e) => update(it.id, { text: e.target.value }, false)}
-              onKeyDown={(e) => { if (e.key === "Escape" || e.key === "Enter") e.currentTarget.blur(); }}
-              onBlur={() => onEdit(null)}
+              onChange={(e) => { keepCaret(e.target, it.id); update(it.id, { text: e.target.value }, false); }}
+              onSelect={(e) => keepCaret(e.currentTarget, it.id)}
+              onKeyDown={(e) => { if (e.key === "Escape" || e.key === "Enter") onEdit(null); }}
+              onBlur={leave}
               className="absolute z-10 p-0 outline outline-2 outline-offset-2 outline-[var(--accent)]"
               style={{
                 left: pct(it.x), top: pct(it.y), minWidth: pct(it.w), height: pct(it.h), width: `${Math.max(4, (it.text ?? "").length * 0.55)}em`,
@@ -273,30 +300,37 @@ export function ContentLayer({
             : lines > 1 ? Math.max(fs * 1.05, ((src.h ?? it.h) * pageHeight - fs * 0.95) / (lines - 1)) : fs * 1.2;
           // Set like the page: the stand-in font spaced so each line is as wide as the PDF's, and
           // its first baseline where the PDF's is, so the text doesn't jump or rewrap when typing starts.
-          const fit = fitLines(src, it, fs, lineHeight, ptToPx);
+          // The PDF's own embedded font when typed letters reach it (pagefonts.ts), the bundled
+          // stand-in after it for letters a subset lacks. A face that is bold already isn't made bolder.
+          const run = fontIn(fonts, { x: src.x, y: src.y, w: src.w ?? it.w, h: src.h ?? it.h });
+          const srcItalic = /italic|oblique/i.test(src.font ?? "");
+          const own = run && (!run.bold || it.bold) && (!run.italic || srcItalic) ? run : null;
+          const family = own ? `"${own.family}", ${cssFamily(src.font)}` : cssFamily(src.font);
+          const weight = own ? (it.bold && !own.bold ? 700 : 400) : it.bold ? 700 : 400;
+          const italic = own ? srcItalic && !own.italic : srcItalic;
+          const fit = fitLines(src, it, fs, lineHeight, ptToPx, `${italic ? "italic " : ""}${weight} ${fs}px ${family}`);
           return (
             <textarea key={it.id} data-content-editing aria-label={t("ed.paragraphText")}
+              data-font={own ? "embedded" : "stand-in"}
               ref={(el) => {
                 if (!el) return;
-                if (document.activeElement !== el) {
-                  el.focus();
-                  el.setSelectionRange(el.value.length, el.value.length);
-                }
+                startBox(el, it.id);
                 el.style.height = "auto";
                 el.style.height = `${el.scrollHeight}px`;
               }}
               value={it.text ?? ""}
               onPointerDown={(e) => e.stopPropagation()}
-              onChange={(e) => update(it.id, { text: e.target.value }, false)}
-              onKeyDown={(e) => { if (e.key === "Escape") e.currentTarget.blur(); }}
-              onBlur={() => onEdit(null)}
+              onChange={(e) => { keepCaret(e.target, it.id); update(it.id, { text: e.target.value }, false); }}
+              onSelect={(e) => keepCaret(e.currentTarget, it.id)}
+              onKeyDown={(e) => { if (e.key === "Escape") onEdit(null); }}
+              onBlur={leave}
               className="absolute z-10 resize-none overflow-hidden bg-[color-mix(in_oklab,var(--accent)_5%,transparent)] p-0 outline outline-2 outline-offset-2 outline-[var(--accent)]"
               style={{
                 left: pct(it.x), top: pct(it.y), width: `calc(${pct(it.w)} + 3px)`, minHeight: pct(it.h),
-                fontSize: fs, lineHeight: `${Math.min(lineHeight, fs * 2.2)}px`, color: it.color, fontWeight: it.bold ? 700 : 400,
-                fontFamily: cssFamily(src.font), textAlign: it.align === "justify" ? "justify" : it.align ?? "left",
+                fontSize: fs, lineHeight: `${Math.min(lineHeight, fs * 2.2)}px`, color: it.color, fontWeight: weight,
+                fontFamily: family, textAlign: it.align === "justify" ? "justify" : it.align ?? "left",
                 letterSpacing: fit.spacing ? `${fit.spacing}px` : undefined, marginTop: fit.shift || undefined,
-                fontStyle: /italic|oblique/i.test(src.font ?? "") ? "italic" : undefined,
+                fontStyle: italic ? "italic" : undefined,
               }} />
           );
         }
@@ -312,7 +346,7 @@ export function ContentLayer({
             style={{ ...style, touchAction: isSel ? "none" : undefined }}
             onFocus={() => onSelect(it.id)}
             onPointerDown={(e) => start(e, it, "move")} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
-            onDoubleClick={() => text && onEdit(it.id)}
+            onDoubleClick={(e) => { if (!text) return; clickAt.current = { x: e.clientX, y: e.clientY }; onEdit(it.id); }}
             onKeyDown={(e) => { if (e.key === "Enter" && text) { e.preventDefault(); onEdit(it.id); } }}>
             {isSel && handles.map((h) => (
               <span key={h} aria-hidden onPointerDown={(e) => start(e, it, h)} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
@@ -353,13 +387,13 @@ let measurer: CanvasRenderingContext2D | null = null;
 // The text box's letter spacing (px) that makes the stand-in font's lines as
 // wide as the PDF's, and how far down to move it so its first baseline is the
 // PDF's (from the CSS font's own ascent and descent, in a line box `lh` tall).
-function fitLines(src: NonNullable<EditorItem["source"]>, it: EditorItem, fs: number, lh: number, ptToPx: number): { spacing: number; shift: number } {
+function fitLines(src: NonNullable<EditorItem["source"]>, it: EditorItem, fs: number, lh: number, ptToPx: number, font: string): { spacing: number; shift: number } {
   const out = { spacing: 0, shift: 0 };
   if (typeof document === "undefined") return out;
   measurer ??= document.createElement("canvas").getContext("2d");
   const ctx = measurer;
   if (!ctx) return out;
-  ctx.font = `${/italic|oblique/i.test(src.font ?? "") ? "italic " : ""}${it.bold ? 700 : 400} ${fs}px ${cssFamily(src.font)}`;
+  ctx.font = font;
   const scale = (it.fontSize ?? src.size ?? 12) / (src.size ?? it.fontSize ?? 12);
   const lines = linesOf(src);
   // Only while the text and its width are as they were: after that it wraps as typed.

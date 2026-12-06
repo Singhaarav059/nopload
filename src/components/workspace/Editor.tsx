@@ -366,6 +366,17 @@ export function Editor({
     };
   }, [tool, page, file, content?.page, contentTry, toProblem]);
 
+  // The page's embedded fonts, so a paragraph being typed in shows in its own letters.
+  const [runFonts, setRunFonts] = useState<{ page: number; runs: import("@/lib/pdf/pagefonts").RunFont[] } | null>(null);
+  useEffect(() => {
+    if (tool !== "editText" || runFonts?.page === page) return;
+    let live = true;
+    import("@/lib/pdf/pagefonts").then(({ pageFonts }) => pageFonts(file, page))
+      .then((runs) => { if (live) setRunFonts({ page, runs }); })
+      .catch(() => { if (live) setRunFonts({ page, runs: [] }); });
+    return () => { live = false; };
+  }, [tool, page, file, runFonts?.page]);
+
   // The preview: the file saved with the content changes, this page drawn
   // from it, once changes stop for a moment. A paragraph being typed in is
   // left out (the text box shows it), so typing doesn't redraw the page.
@@ -1544,7 +1555,7 @@ export function Editor({
             {/* The page's own content, to click and change */}
             {tool === "editText" && pageContent && (
               <ContentLayer content={pageContent} items={contentItems} sel={sel} editing={editing} stage={stage} ptToPx={ptToPx} pageHeight={height}
-                onPick={pickContent} onSelect={setSel} onEdit={setEditing}
+                onPick={pickContent} onSelect={setSel} onEdit={setEditing} fonts={runFonts?.page === page ? runFonts.runs : null}
                 cropping={cropping?.id} cropFrame={cropping?.frame} onCropFrame={(frame) => setCropping((c) => (c ? { ...c, frame } : c))}
                 update={(id, p, record) => patch(id, p, record)} snapshot={() => items.set((l) => [...l])} />
             )}

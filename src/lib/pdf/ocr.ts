@@ -33,7 +33,8 @@ export type Recognise = (image: Gray) => Promise<TessPage>;
 // Tests replace this with workers that read language data from disk.
 // `signal` terminates the workers, those still starting as soon as they're up.
 export const engine = {
-  async create(lang: string, count: number, signal?: AbortSignal): Promise<{ recognise: Recognise; stop: () => Promise<void> }> {
+  // `params`: Tesseract settings for every worker (the page segmentation mode, for reading one line at a time).
+  async create(lang: string, count: number, signal?: AbortSignal, params?: Record<string, string>): Promise<{ recognise: Recognise; stop: () => Promise<void> }> {
     const { createWorker, createScheduler } = await import("tesseract.js");
     // Engine and language data are served from /vendor (scripts/vendor.mjs),
     // never from the tesseract.js CDN defaults. Absolute URLs: the worker
@@ -52,9 +53,10 @@ export const engine = {
       // vendor version mustn't reuse data cached for an old one (ocr-packs.ts
       // reads and fills the same cache).
       cachePath: TESSDATA_CACHE,
-    }).then((w) => {
+    }).then(async (w) => {
       started.push(w);
       if (signal?.aborted) void w.terminate();
+      else if (params) await w.setParameters(params);
       return w;
     }))), signal);
     signal?.removeEventListener("abort", stopStarted);
