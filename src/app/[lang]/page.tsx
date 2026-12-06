@@ -59,6 +59,13 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   families.sort((a, b) => (a.id === "pdf" ? -1 : b.id === "pdf" ? 1 : 0));
 
   const en = lang === "en";
+  // The directory below previews eight tools per family; only those go into the page (the full search
+  // list is /kit-index/<lang>.json, fetched on the first search). Same order as ToolIndex's preview.
+  const directoryPreview = FAMILIES.flatMap(({ id }) => {
+    const all = KIT.filter((k) => k.family === id);
+    const pick = id === "pdf" ? all : [...all.filter((k) => k.featured), ...all.filter((k) => !k.featured)];
+    return pick.slice(0, 8).map((x) => { const m = localizeMeta(kitMeta(x), kitMetaStrings); return { ...m, keywords: undefined }; });
+  });
   const famHref = (f: { id: string; slug: string }) => (f.id === "pdf" ? `/${lang}#family-pdf` : `/en/${f.slug}`);
   const groups: [string, string[]][] = [["Documents", ["pdf", "text", "files"]], ["Pictures and media", ["images", "design", "media"]], ["Data and code", ["data", "developer", "security"]], ["Everyday", ["utilities", "business", "social"]]];
   const fam = (id: string) => families.find((f) => f.id === id)!;
@@ -150,7 +157,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       <div data-app-only><HomeBoard /></div>
 
       <div id="tools" data-home-tools className="home-tools">
-        <ToolIndex kit={KIT.map((x) => localizeMeta(kitMeta(x), kitMetaStrings))} families={families} kitUi={uiStrings(kitMetaStrings, "page.", "index.")} kitAt={kitLang(lang)} />
+        <ToolIndex kit={directoryPreview} kitIndex={`/kit-index/${lang}.json`} families={families} kitUi={uiStrings(kitMetaStrings, "page.", "index.")} kitAt={kitLang(lang)} />
       </div>
     </div>
   );

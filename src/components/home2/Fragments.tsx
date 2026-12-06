@@ -72,7 +72,7 @@ export function FragQr() {
     <div data-ui className="ui ui-qr">
       <div className="ui-bar"><b>QR Generator</b><span className="ui-dim">Wi-Fi</span></div>
       <div className="ui-qr-body">
-        <svg viewBox="0 0 21 21" width="148" height="148" aria-hidden shapeRendering="crispEdges">{cells.map((on, i) => on ? <rect key={i} x={i % 21} y={Math.floor(i / 21)} width="1" height="1" fill="#1F2B4D" /> : null)}</svg>
+        <svg viewBox="0 0 21 21" width="148" height="148" aria-hidden shapeRendering="crispEdges"><path fill="#1F2B4D" d={cells.map((on, i) => (on ? `M${i % 21} ${Math.floor(i / 21)}h1v1h-1z` : "")).join("")} /></svg>
         <div className="ui-fields ui-fields-col"><label>Network<span className="ui-field">home-5g</span></label><label>Password<span className="ui-field">••••••••••</span></label><label>Error fix<span className="ui-field ui-select">M ▾</span></label></div>
       </div>
       <div className="ui-foot"><span className="ui-dim">SVG · PNG · print sheet</span><span className="ui-btn ui-btn-acc">Save</span></div>

@@ -30,10 +30,11 @@ const PHONE_PREVIEW = 6;
 // `kit` and `families` come already in the page's language (lib/kit/i18n.ts), with `kitUi` its
 // "@page." wording and `kitAt` the language their pages are in (kitLang: /en in the static build).
 type Fam = { id: string; slug: string; name: string; blurb: string; colour: string; n: number };
-type Props = { kit: KitMeta[]; families: Fam[]; kitUi?: KitStrings; kitAt?: Locale };
+// `kit` is only the tools the directory previews; `kitIndex` is the URL of the full list, fetched once on the first search.
+type Props = { kit: KitMeta[]; families: Fam[]; kitUi?: KitStrings; kitAt?: Locale; kitIndex?: string };
 const famStyle = (colour: string) => ({ "--fam": colour }) as React.CSSProperties;
 
-export function ToolIndex({ kit, families, kitUi, kitAt = "en" }: Props) {
+export function ToolIndex({ kit: preview, families, kitUi, kitAt = "en", kitIndex }: Props) {
   const { t, href, locale } = useI18n();
   const w = (k: KitUiKey, v?: Record<string, string | number>) => kui(kitUi, k, v, locale);
   // The kit's words are in this language once it has them; until then they're English.
@@ -75,6 +76,15 @@ export function ToolIndex({ kit, families, kitUi, kitAt = "en" }: Props) {
   }, [lit]);
 
   const needle = q.trim().toLowerCase();
+  // the full list arrives the first time someone searches; until then the preview is searched
+  const [full, setFull] = useState<KitMeta[] | null>(null);
+  useEffect(() => {
+    if (!needle || full || !kitIndex) return;
+    let live = true;
+    fetch(kitIndex).then((r) => (r.ok ? r.json() : null)).then((x) => { if (live && Array.isArray(x)) setFull(x); }).catch(() => {});
+    return () => { live = false; };
+  }, [needle, full, kitIndex]);
+  const kit = full ?? preview;
   const match = textMatcher(needle);
   const kitMatch = kitMatcher(needle);
   const shows = (id: string) => {
@@ -95,9 +105,9 @@ export function ToolIndex({ kit, families, kitUi, kitAt = "en" }: Props) {
     const hits = all.filter(kitMatch);
     // featured first, so the preview shows each family's best-known tools
     const list = needle ? hits : [...hits.filter((x) => x.featured), ...hits.filter((x) => !x.featured)].slice(0, PREVIEW);
-    return { f, total: all.length, n: hits.length, list };
+    return { f, total: full ? all.length : f.n, n: needle ? hits.length : f.n, list };
   });
-  const total = TOOLS.length + kit.length;
+  const total = families.reduce((a, f) => a + f.n, 0);
   const none = pdfN === 0 && others.every((o) => o.n === 0);
   const hitsOf = (id: string) => (id === "pdf" ? pdfN : others.find((o) => o.f.id === id)?.n ?? 0);
 

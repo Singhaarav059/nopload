@@ -35,8 +35,8 @@ export function Sticker({ k, size = 72, rot = -6, className = "", style }: { k: 
   return (
     <span className={`stk ${className}`} style={{ "--rot": `${rot}deg`, width: size, height: size, ...style } as CSSProperties} aria-hidden>
       <svg viewBox="0 0 88 88" width={size} height={size}>
-        <g className="stk-edge">{ART[k]}</g>
-        <g>{ART[k]}</g>
+        <defs><filter id={`stk-e-${k}`} x="-20%" y="-20%" width="140%" height="140%"><feMorphology operator="dilate" radius="5.5" in="SourceAlpha" result="d" /><feFlood floodColor="#fff" /><feComposite in2="d" operator="in" /><feMerge><feMergeNode /><feMergeNode in="SourceGraphic" /></feMerge></filter></defs>
+        <g filter={`url(#stk-e-${k})`}>{ART[k]}</g>
       </svg>
     </span>
   );
