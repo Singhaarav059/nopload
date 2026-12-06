@@ -382,3 +382,14 @@ svg.lucide { stroke-width: 1.5; }
   -webkit-mask: radial-gradient(9px 9px at 50% 100%, #0000 98%, #000) 50% 100% / 18px 100% repeat-x; mask: radial-gradient(9px 9px at 50% 100%, #0000 98%, #000) 50% 100% / 18px 100% repeat-x; }
 :root:not([data-theme="dark"]) .receipt::before { background: #FFFFFF; }
 .receipt::after { z-index: -2; }
+
+/* ---------- 404: the ember light, a sheet drifting off along a dashed trail ---------- */
+.nf.nf-ember { position: relative; isolation: isolate; overflow: hidden; display: grid; justify-items: center; align-content: center; gap: 0; min-height: min(78vh, 760px); margin: 12px 0; padding: 48px 20px; border-radius: var(--r-hero); text-align: center; color: var(--text-1); }
+.nf-drift { position: absolute; inset: 6% 4% auto auto; width: min(640px, 80%); z-index: -1; color: var(--text-1); }
+.nf-sheet { color: var(--text-1); }
+@media (prefers-reduced-motion: no-preference) { .nf-sheet { animation: nf-float 6s ease-in-out infinite alternate; } }
+@keyframes nf-float { to { transform: translate(-14px, 10px) rotate(-3deg); } }
+.nf-ember .nf-code { margin: 0 0 12px; font: 500 12px/1 var(--font-geist-mono), ui-monospace, monospace; letter-spacing: .14em; color: var(--text-2); }
+.nf-ember .nf-title { margin: 0; max-width: 16ch; font-family: var(--display-family); font-weight: 600; font-size: clamp(2.5rem, 6vw, 4.5rem); line-height: .98; letter-spacing: -0.04em; }
+.nf-ember .nf-body { margin: 16px 0 0; max-width: 34rem; color: var(--text-2); }
+.nf-ember .nf-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 28px; }
