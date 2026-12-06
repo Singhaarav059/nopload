@@ -190,7 +190,7 @@
 /* The info pages' index: a row of pills above the page, grouped. */
 .doc .tp-side { display: flex; flex-wrap: wrap; gap: 8px 20px; padding-top: 20px; }
 .doc .tp-side-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.doc .tp-side-title { margin: 0 4px 0 0; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.doc .tp-side-title { margin: 0 4px 0 0; font-size: 11px; font-weight: 700; letter-spacing: 0.08em;  color: var(--muted); }
 .doc .tp-side ul { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
 .doc .tp-side-link { display: inline-flex; align-items: center; height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; font-weight: 550; color: var(--ink-2); text-decoration: none; transition: border-color 150ms, color 150ms; }
 .doc .tp-side-link:hover { color: var(--ink); border-color: var(--line-strong); }
@@ -212,7 +212,6 @@
 
 .doc-feats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 32px; counter-reset: feat; }
 .doc-feat { counter-increment: feat; padding-top: 14px; border-top: 1px solid var(--ink); }
-.doc-feat::before { content: counter(feat, decimal-leading-zero); display: block; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 .doc-feat-title { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -0.01em; }
 .doc-feat-body { margin: 6px 0 0; color: var(--ink-2); line-height: 1.6; text-wrap: pretty; }
 

@@ -199,7 +199,7 @@ export default function VideoFrames({ tool }: { tool: KitTool }) {
                 <div className="absolute inset-y-3 inset-x-0 rounded bg-line" />
                 <div className="absolute inset-y-3 rounded bg-ink/60" style={{ left: `${(range[0] / info.duration) * 100}%`, right: `${100 - (range[1] / info.duration) * 100}%` }} />
                 <div className="absolute inset-y-1 w-0.5 bg-danger" style={{ left: `${(now / info.duration) * 100}%` }} />
-                {busy && <div className="absolute inset-y-3 rounded bg-emerald-500/70" style={{ left: `${(range[0] / info.duration) * 100}%`, width: `${pct * ((range[1] - range[0]) / info.duration) * 100}%` }} />}
+                {busy && <div className="absolute inset-y-3 rounded bg-sky-500/70" style={{ left: `${(range[0] / info.duration) * 100}%`, width: `${pct * ((range[1] - range[0]) / info.duration) * 100}%` }} />}
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <label className="grid gap-1">{t("From")} <input type="range" min={0} max={info.duration} step={1 / fps} value={range[0]} onChange={(e) => setRange(([, b]) => [Math.min(+e.target.value, b), b])} aria-label={t("Start")} /></label>

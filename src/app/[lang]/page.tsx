@@ -94,9 +94,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
 
       <nav data-web-only aria-labelledby="home-goals" className="home-goals">
         <div className="home-goals-head">
-          <p className="hand home-goals-note">{t["home.notePicked"]}</p>
           <h2 id="home-goals" className="sec-title">{t["home.goalsTitle"]}<Underline className="sec-underline" /></h2>
-          <p className="sec-blurb">{t["home.dropBody"]}</p>
         </div>
         <ol className="home-goals-list">
           {GOALS.map(([goal, id]) => {
@@ -125,7 +123,6 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           <div className="promise-head">
             <p className="promise-chip"><ShieldCheck size={14} strokeWidth={2.2} aria-hidden /> {t["home.promiseLabel"]}</p>
             <h2 id="home-promise" className="promise-title">{t["home.cloudTitle"]}</h2>
-            <p className="hand promise-note">{t["home.noteYours"]} ♥</p>
           </div>
           <span className="promise-still" aria-hidden><Still id="protect" big /></span>
           <div className="promise-rest">

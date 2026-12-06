@@ -32,7 +32,6 @@ const PHONE_PREVIEW = 6;
 type Fam = { id: string; slug: string; name: string; blurb: string; colour: string; n: number };
 type Props = { kit: KitMeta[]; families: Fam[]; kitUi?: KitStrings; kitAt?: Locale };
 const famStyle = (colour: string) => ({ "--fam": colour }) as React.CSSProperties;
-const num = (i: number) => String(i + 1).padStart(2, "0");
 
 export function ToolIndex({ kit, families, kitUi, kitAt = "en" }: Props) {
   const { t, href, locale } = useI18n();
@@ -182,11 +181,10 @@ export function ToolIndex({ kit, families, kitUi, kitAt = "en" }: Props) {
   );
 }
 
-function FamHead({ i, hand, id, title, blurb, n, tools }: { i: number; hand: string; id: string; title: string; blurb: string; n: number; tools: string }) {
+function FamHead({ id, title, blurb, n, tools }: { i: number; hand: string; id: string; title: string; blurb: string; n: number; tools: string }) {
   return (
     <header className="fam-head">
       <div className="min-w-0">
-        <p className="fam-kicker"><span className="fam-num">{num(i)}</span><span className="hand">{hand}</span></p>
         <h2 id={id} className="fam-title">{title}<Underline className="fam-underline" /></h2>
         <p className="fam-blurb">{blurb}</p>
       </div>

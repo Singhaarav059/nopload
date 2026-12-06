@@ -103,7 +103,7 @@ function Row({ file, status, onRemove, onRetry, sortable }: { file: File; status
           {bytes(file.size)}
           {status?.state === "waiting" && <> · Waiting</>}
           {status?.state === "working" && <><Loader2 size={12} className="animate-spin" /> Working</>}
-          {status?.state === "done" && <><Check size={12} className="text-emerald-600" /> Done</>}
+          {status?.state === "done" && <><Check size={12} className="text-sky-600" /> Done</>}
           {status?.state === "failed" && <><AlertTriangle size={12} className="text-danger" /> <span className="truncate text-danger" title={status.error}>{status.error}</span></>}
         </span>
       </div>

@@ -440,7 +440,7 @@ function Lightbox({ items, index, onIndex, onClose, selected, onSelect, locale, 
       <div className="flex flex-wrap items-center justify-center gap-2 px-3 py-2 text-[13px]">
         <span className="tabular text-white/70">{dim ? `${dim[0]} × ${dim[1]} px · ` : ""}{size(it.blob.size, locale)}{before && it.original ? ` (${t("gal.before").toLowerCase()} ${size(it.original.size, locale)})` : ""}</span>
         {kind === "image" && before && it.original && (
-          <span className={`rounded px-1.5 tabular ${it.blob.size <= it.original.size ? "bg-emerald-500/20 text-emerald-200" : "bg-amber-500/20 text-amber-200"}`} data-size-delta>
+          <span className={`rounded px-1.5 tabular ${it.blob.size <= it.original.size ? "bg-sky-500/20 text-sky-200" : "bg-amber-500/20 text-amber-200"}`} data-size-delta>
             {it.blob.size <= it.original.size ? t("gal.smaller", { pct: Math.floor((1 - it.blob.size / it.original.size) * 100) }) : t("gal.larger", { pct: Math.ceil((it.blob.size / it.original.size - 1) * 100) })}
           </span>
         )}

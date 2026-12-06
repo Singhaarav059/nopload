@@ -109,7 +109,6 @@ export function HeroDrop({ total = 0, kit = [] }: { total?: number; kit?: KitPic
         <ul className="desk-formats" aria-hidden lang="en">
           {FORMATS.map((f) => <li key={f}>{f}</li>)}
         </ul>
-        <p className="desk-safe"><span aria-hidden /> {t("home.privateBadge")}</p>
       </section>
 
       <section className="desk-picks" aria-label={has ? t("open.tools") : t("home.popular")}>
