@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Sticker, MarkUnderline, Note } from "@/components/home2/Stickers";
 import { IntentLink } from "@/components/IntentLink";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { FamilyChip } from "./FamilyChip";
@@ -14,9 +15,9 @@ import { kitStrings, kui, localizeFamily, localizeMeta, localizeTool, toolString
 import { STATIC } from "@/lib/mode";
 import { toolJsonLd } from "@/lib/seo";
 import { Glyph } from "@/components/Glyph";
-import { Underline } from "@/components/Doodles";
 import { ToolStrip, around } from "@/components/tools/ToolStrip";
 import { FAMILY_COLOUR } from "@/lib/palette";
+const FAM_STK = { pdf: "pdf", images: "photo", design: "star", files: "zip", data: "bolt", developer: "bolt", text: "smile", utilities: "coffee", business: "done", social: "heart", security: "badge", media: "plane" } as const;
 
 export function FamilyIcon({ id, size = 40 }: { id: FamilyId; size?: number }) {
   return <span className="inline-flex transition-[rotate,scale] duration-500 ease-(--ease-spring) group-hover:-rotate-8 group-hover:scale-110"><FamilyChip id={id} size={size} /></span>;
@@ -49,14 +50,14 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toolJsonLd({ lang, slug: tool.slug, home: t["nav.allTools"], content: { name: tool.name, description: tool.desc, howTo: guide.howTo, steps: guide.steps, faq: guide.faq } }) }} />
       <div className="tp-main">
         <header className="tp-head" data-fam={tool.family}>
-          <span className="tp-head-still">{/* eslint-disable-next-line @next/next/no-img-element -- a 2 KB static icon in a static export */}<img src={`/world/obj-${tool.family}.webp`} width={56} height={56} alt="" decoding="async" fetchPriority="high" /></span>
+          <Sticker k={FAM_STK[tool.family as keyof typeof FAM_STK] ?? "star"} size={84} rot={-8} className="tp-stk" />
           <div className="tp-head-copy">
           <nav aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
             <Link href={`/${lang}`}>{t["nav.allTools"]}</Link>
             <span aria-hidden>/</span>
             <Link href={kitHref(fam.slug, lang)}>{fam.name}</Link>
           </nav>
-          <h1 className="tp-title">{tool.name}<Underline className="tp-underline" /></h1>
+          <h1 className="tp-title">{tool.name}<MarkUnderline className="tp-mk" /></h1>
           <p className="tp-lede">{tool.desc}</p>
           <div className="tp-badges">
             <p className="tp-badge"><ShieldCheck size={15} strokeWidth={2} aria-hidden /> {t["home.privateBadge"]}</p>
@@ -70,6 +71,7 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
           all={{ href: kitHref(fam.slug, lang), label: ui("page.all", { n: siblings.length, family: famWord(fam.name, lang) }) }}
         />
 
+        <p className="tp-note" aria-hidden><Note>runs right here, nothing is uploaded</Note></p>
         <div className="tp-work kw-slot">
           <KitWorkspace slug={tool.slug} family={tool.family} strings={toolStrings(en, meta, opts, pagePhrases(en))} wait={<div className="kw-shell"><p className="kw-shell-step">{guide.steps[0]}<br />{guide.steps[1]}</p></div>} />
         </div>
@@ -148,10 +150,10 @@ export async function FamilyPage({ fam: en, t, lang }: { fam: Family; t: Dict; l
     <div data-cat={FAMILY_TINT[fam.id]} className="tp tp-solo" style={{ "--fam": FAMILY_COLOUR[fam.id] } as React.CSSProperties}>
       <div className="tp-main">
         <header className="tp-head" data-fam={fam.id}>
-          <span className="tp-head-still tp-head-big">{/* eslint-disable-next-line @next/next/no-img-element -- a 2 KB static icon in a static export */}<img src={`/world/obj-${fam.id}.webp`} width={88} height={88} alt="" decoding="async" fetchPriority="high" /></span>
+          <Sticker k={FAM_STK[fam.id as keyof typeof FAM_STK] ?? "star"} size={96} rot={-8} className="tp-stk" />
           <div className="tp-head-copy">
           <nav aria-label={t["nav.breadcrumb"]} className="tp-crumbs"><Link href={`/${lang}`}>{t["nav.allTools"]}</Link></nav>
-          <h1 className="tp-title tp-title-fam">{kui(meta, "page.famH1", { family: fam.name }, lang)}<Underline className="tp-underline" /></h1>
+          <h1 className="tp-title tp-title-fam">{kui(meta, "page.famH1", { family: fam.name }, lang)}<MarkUnderline className="tp-mk" /></h1>
           <p className="tp-lede">{kui(meta, "page.famLede", { blurb: fam.blurb, n: tools.length }, lang)}</p>
           </div>
         </header>

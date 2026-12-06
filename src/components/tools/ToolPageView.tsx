@@ -4,6 +4,7 @@
 // sub-pages and the rest of its group as cards. The site's sidebar (from
 // 1100 px) lists every family.
 
+import { Sticker, MarkUnderline, Note } from "@/components/home2/Stickers";
 import Link from "next/link";
 import { IntentLink } from "@/components/IntentLink";
 import { ViewTransition } from "react";
@@ -19,7 +20,6 @@ import { LANDINGS } from "@/lib/landings";
 import { landingText } from "@/components/LandingPage";
 import { pageUrl, toolJsonLd } from "@/lib/seo";
 import { Still } from "@/components/Still";
-import { Underline } from "@/components/Doodles";
 import { CATEGORY_COLOUR } from "@/lib/palette";
 import { ToolStrip, around } from "@/components/tools/ToolStrip";
 
@@ -44,7 +44,7 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
       <div className="tp-main">
 
       <header data-app-toolhead className="tp-head" data-fam="pdf">
-        <span data-web-only className="tp-head-still">{/* eslint-disable-next-line @next/next/no-img-element -- a 2 KB static icon in a static export */}<img src="/world/obj-pdf.webp" width={56} height={56} alt="" decoding="async" fetchPriority="high" /></span>
+        <Sticker k="pdf" size={84} rot={-8} className="tp-stk" />
         <div className="tp-head-copy">
           <nav data-web-only aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
             <Link href={`/${lang}`}>{t["nav.allTools"]}</Link>
@@ -55,7 +55,7 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
             <ViewTransition name={`tool-${tool.id}`} share="morph" default="none">
               <span>{k(`tool.${tool.id}.name`)}</span>
             </ViewTransition>
-            <Underline className="tp-underline" />
+            <MarkUnderline className="tp-mk" />
           </h1>
           <p data-web-only className="tp-lede">{k(descKey(tool))}</p>
           <div data-web-only className="tp-badges">
@@ -84,6 +84,7 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
         all={{ href: `/${lang}#family-${tool.category}`, label: k(`cat.${tool.category}`) }}
       />
 
+      <p data-web-only className="tp-note" aria-hidden><Note>runs right here, nothing is uploaded</Note></p>
       <div className="tp-work">
         <Workspace toolId={tool.id} />
       </div>

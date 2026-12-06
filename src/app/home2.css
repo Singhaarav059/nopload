@@ -450,3 +450,52 @@ header[data-site-header] nav a, header[data-site-header] nav button { font-famil
 .h2-title .mk-circle { left: -9%; top: -20%; width: 118%; height: 150%; }
 .h2-hero-art .mk-arrow { transform: scaleY(-1) rotate(-8deg); top: -62px; left: 200px; }
 .h2-tray .h2-stk-pdf { top: -16px; left: -30px; }
+
+/* =========================== TOOL PAGES (v2: tray, sticker, marker) =========================== */
+.tp-head { position: relative; padding: clamp(24px, 3vw, 40px) 0 14px !important; margin-bottom: 8px; border: 0 !important; }
+.tp-head::after, .tp-head::before { display: none !important; }
+.tp-head .tp-head-copy { max-width: min(760px, 100%); }
+.tp-title { position: relative; display: inline-block; font-family: var(--display-family) !important; font-weight: 400 !important; font-size: clamp(2.4rem, 4.6vw, 3.9rem) !important; line-height: 1 !important; letter-spacing: -0.025em !important; }
+.tp-title .tp-mk { left: 0; bottom: -12px; width: 100%; height: 16px; z-index: -1; }
+.tp-head .mk path { animation: none !important; stroke-dashoffset: 0; }
+.tp-lede { margin-top: 18px !important; font-size: 17px !important; line-height: 1.55; color: var(--text-1) !important; max-width: 56ch; }
+.tp-stk { position: absolute !important; right: 2%; top: 22px; animation: none !important; }
+@media (max-width: 760px) { .tp-stk { right: 0; top: 12px; width: 56px !important; height: 56px !important; } .tp-stk svg { width: 56px; height: 56px; } .tp-title { font-size: 2.1rem !important; max-width: 78%; } }
+.tp-badges .tp-badge { background: var(--surface-2) !important; border: 0 !important; }
+:root[data-theme="dark"] .tp-badges .tp-badge { background: #10141C !important; }
+
+/* the note and the tray */
+.tp-note { display: flex; justify-content: flex-end; margin: 0 8px -6px 0; position: relative; z-index: 2; }
+.tp-note .mk-note { font-size: 22px; }
+@media (max-width: 760px) { .tp-note { display: none; } }
+.tp-work { padding: 10px; border-radius: 20px; background: var(--surface-2); }
+:root[data-theme="dark"] .tp-work { background: #10141C; }
+.tp-work .dropzone, .tp-work [data-tray], .tp-work .kw-shell { background: var(--bg) !important; border: 1.5px dashed var(--line-strong) !important; border-radius: 14px !important; box-shadow: none !important; }
+.tp-work .card, .tp-work .kw-panel { box-shadow: none !important; }
+
+/* below the tool */
+.tp-more { gap: clamp(48px, 6vw, 72px) !important; margin-top: clamp(48px, 6vw, 72px) !important; }
+.tp-h2 { font-family: var(--display-family) !important; font-weight: 400 !important; font-size: clamp(1.8rem, 3vw, 2.4rem) !important; letter-spacing: -0.02em; }
+.tp-steps { padding: clamp(20px, 3vw, 32px); border-radius: 20px; background: var(--surface-2); }
+:root[data-theme="dark"] .tp-steps { background: #10141C; }
+.tp-steps-list { border: 0 !important; gap: 8px !important; }
+.tp-steps-list li { border: 0 !important; border-radius: 14px !important; background: var(--bg) !important; padding: 18px 18px 18px 54px !important; }
+.tp-steps-list li + li { border-inline-start: 0 !important; }
+.tp-steps-list li::before { font-family: var(--display-family) !important; font-size: 24px !important; color: #F7941D !important; letter-spacing: 0 !important; top: 14px !important; left: 18px !important; }
+.tp-steps-list li p { color: var(--text-1) !important; font-size: 15.5px !important; }
+.tp-about { gap: 16px !important; align-items: stretch !important; }
+.tp-about > div:first-child { padding: 8px 0 !important; }
+.tp-private { position: relative; background: var(--surface-2) !important; color: var(--text-1) !important; rotate: 0deg !important; border-radius: 20px !important; box-shadow: none !important; padding: 24px !important; --text-1: var(--ink); --text-2: var(--ink-2); --ink: inherit; }
+:root[data-theme="dark"] .tp-private { background: #10141C !important; }
+.tp-private .tp-body, .tp-private * { color: var(--text-1) !important; }
+.tp-private svg.lucide { color: #F7941D !important; }
+.tp-faq { border: 0 !important; border-radius: 14px !important; background: var(--surface-2) !important; margin-bottom: 8px !important; }
+:root[data-theme="dark"] .tp-faq { background: #10141C !important; }
+.tp-faq summary { font-size: 16.5px; }
+header[data-site-header] { overflow-x: clip; }
+:root, :root[data-theme="light"] { --card-face: #FFFFFF; }
+:root[data-theme="dark"] { --card-face: #05070A; --blotter: #05070A; --desk: #05070A; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --card-face: #05070A; } }
+.mk-note { color: #9A5200; }
+:root[data-theme="dark"] .mk-note { color: #F9A441; }
+.h2-show-note .mk-note { color: #F9A441; }
