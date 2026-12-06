@@ -14,13 +14,13 @@ import { OpenFab } from "@/components/OpenFab";
 import { Greeting } from "@/components/Greeting";
 import { getDictionary } from "@/lib/i18n/dictionary";
 import { hasLocale } from "@/lib/i18n/locales";
-import { TOOLS, toolById, type ToolId } from "@/lib/tools";
+import { TOOLS, descKey, toolById, type ToolId } from "@/lib/tools";
 import { FAMILY_COLOUR } from "@/lib/palette";
 import { STATIC } from "@/lib/mode";
 import { FamilyIcon } from "@/components/ember/FamilyIcon";
-import { Showcase, PinnedHow, FaqIndex } from "@/components/home2/Sections";
-import { Sticker, MarkCircle, MarkUnderline, MarkArrow, MarkScribble, Note } from "@/components/home2/Stickers";
-import { FragMerge, FragCompress, FragResize, FragWord, FragQr, FragJson, FragNetwork, FragOffline, FragAccount, FragLang, FragBatch } from "@/components/home2/Fragments";
+import { FaqIndex } from "@/components/home2/Sections";
+import { HeroSearch } from "@/components/home2/HeroSearch";
+import { Sticker, MarkCircle } from "@/components/home2/Stickers";
 import { BRAND } from "@/lib/brand";
 import { pageMetadata, pageUrl } from "@/lib/seo";
 
@@ -67,7 +67,6 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
     return pick.slice(0, 8).map((x) => { const m = localizeMeta(kitMeta(x), kitMetaStrings); return { ...m, keywords: undefined }; });
   });
   const famHref = (f: { id: string; slug: string }) => (f.id === "pdf" ? `/${lang}#family-pdf` : `/en/${f.slug}`);
-  const groups: [string, string[]][] = [["Documents", ["pdf", "text", "files"]], ["Pictures and media", ["images", "design", "media"]], ["Data and code", ["data", "developer", "security"]], ["Everyday", ["utilities", "business", "social"]]];
   const fam = (id: string) => families.find((f) => f.id === id)!;
   const faq = ([1, 2, 3, 4, 5, 6, 7, 8] as const).map((n) => ({ q: t[`faq.q${n}` as keyof typeof t], a: n === 1 && STATIC ? t["faq.a1Local"] : t[`faq.a${n}` as keyof typeof t] }));
 
@@ -80,20 +79,14 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       </div>
 
       <div data-web-only>
-        {/* 1. Hero: the headline upper left, one sentence, one action; the working tray takes the rest */}
-        <section className="h2-hero home-hero" aria-labelledby="h2-title">
-          <div className="h2-hero-copy">
-            <h1 id="h2-title" className="h2-title">{en ? <>Every file tool,<br /><span className="mk-wrap">in your browser.<MarkCircle /></span></> : t["home.allTitle"]}</h1>
-            <p className="h2-lede">{en ? `${total} tools for PDFs, images, data and more. Nothing is uploaded.` : format(t["home.allSubtitle"], { n: total })}</p>
-            <p className="h2-acts">
-              <label htmlFor="desk-file" className="btn btn-primary btn-lg cursor-pointer">{t["ws.selectOne"]}</label>
-              <a href="#tools" className="h2-link">{t["nav.allTools"]} →</a>
-            </p>
-            <div className="h2-hero-art" aria-hidden><Note>drop anything here,<br />it never leaves this tab</Note><MarkArrow /></div>
-          </div>
-          <div className="h2-tray"><Sticker k="pdf" size={78} rot={-10} className="h2-stk-pdf" /><HeroDrop total={total} kit={kitPicks} /></div>
-          <nav aria-labelledby="home-goals" className="home-goals h2-goals">
-            <h2 id="home-goals" className="h2-goals-title">{t["home.goalsTitle"]}</h2>
+        {/* 1. The command centre (concept A): one question, one big search, the plain goals, the main families */}
+        <section className="hc home-hero" aria-labelledby="hc-title">
+          <h1 id="hc-title" className="hc-title">{en ? <>What do you want to do<br /><span className="mk-wrap">with your file?<MarkCircle /></span></> : t["home.allTitle"]}</h1>
+          <p className="hc-lede">{en ? `${total} tools for PDFs, images, data and more. Nothing is uploaded.` : format(t["home.allSubtitle"], { n: total })}</p>
+          <HeroSearch label={t["home.searchPlaceholder"]} placeholder={en ? "Compress a PDF, resize a photo, convert to Word…" : `${t["home.searchPlaceholder"]} (${total})`} chooseLabel={t["ws.selectOne"]}
+            kitIndex={`/kit-index/${lang}.json`} pdf={TOOLS.map((x) => ({ name: t[`tool.${x.id}.name` as keyof typeof t], desc: t[descKey(x) as keyof typeof t], href: pageUrl(lang, `/${x.slug}`) }))} />
+          <nav aria-labelledby="home-goals" className="home-goals hc-goals">
+            <h2 id="home-goals" className="sr-only">{t["home.goalsTitle"]}</h2>
             <ol className="home-goals-list">
               {GOALS.map(([goal, id]) => {
                 const tool = toolById(id);
@@ -101,57 +94,23 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
               })}
             </ol>
           </nav>
+          <ul className="hc-fams">
+            {(["pdf", "images", "developer", "text", "data"] as const).map((id) => {
+              const f = fam(id);
+              return <li key={id}><a href={famHref(f)} className="hc-fam" data-fam={id}><Sticker k={({ pdf: "pdf", images: "photo", developer: "bolt", text: "smile", data: "zip" } as const)[id]} size={52} rot={-6} className="hc-fam-stk" /><span><b>{f.name}</b><small>{f.n} {t["home.statTools"].toLowerCase()}</small></span></a></li>;
+            })}
+            <li><a href="#tools" className="hc-fam hc-fam-all"><span className="hc-plus" aria-hidden>+</span><span><b>{t["nav.allTools"]}</b><small>{total} · {families.length} {t["nav.families"].toLowerCase()}</small></span></a></li>
+          </ul>
         </section>
 
-        {/* 2. The tools at work, true size, on the dark field */}
-        <Showcase title={en ? "Tools at work" : t["home.popular"]} items={[
-          { name: t["tool.merge.name"], line: "Put PDFs in order, keep each file's bookmark and get one document.", href: pageUrl(lang, "/merge-pdf"), ui: <FragMerge /> },
-          { name: t["tool.compress.name"], line: "Choose how small, and see the new size before you save it.", href: pageUrl(lang, "/compress-pdf"), ui: <FragCompress /> },
-          { name: "Image Resizer", line: "Exact pixels, print sizes in centimetres, or several sizes at once.", href: "/en/image-resizer", ui: <FragResize /> },
-          { name: t["tool.pdfToWord.name"], line: "Text, headings and tables come out editable in Word.", href: pageUrl(lang, "/pdf-to-word"), ui: <FragWord /> },
-          { name: "QR Generator", line: "Links, Wi-Fi and contacts as a sharp SVG or PNG.", href: "/en/qr-generator", ui: <FragQr /> },
-          { name: "JSON Formatter", line: "Check, indent or minify, with the broken line pointed out.", href: "/en/json-formatter", ui: <FragJson /> },
-        ]} />
-
-        {/* 3. How it works: one fragment, three states */}
-        <PinnedHow title={en ? "Three steps, one tab." : t["home.workflowsTitle"]} steps={[
-          { say: en ? "Drop your PDFs." : t["comic.p1"], line: "Drag them in, paste them or choose them. They open right here." },
-          { say: en ? "Then put them in order." : t["comic.p2"], line: "Drag to reorder, keep the pages you want, tick bookmarks." },
-          { say: en ? "Download one file." : t["comic.p3"], line: "It is made on your device and saved wherever you choose." },
-        ]} art={<><Sticker k="done" size={96} rot={-8} /><Note>that is the whole job</Note></>} states={[<FragMerge key="e" state="empty" />, <FragMerge key="s" state="selected" />, <FragMerge key="d" state="done" />]} />
-
-        {/* 4. Proof beside text */}
-        <section className="h2-proof" aria-labelledby="h2-proof-title">
-          <div className="h2-proof-head"><h2 id="h2-proof-title" className="h2-h2"><span className="mk-wrap">{en ? "Why it feels different" : t["home.promiseLabel"]}<MarkUnderline /></span></h2><Note>five promises, all checkable</Note></div>
-          {[
-            { k: "badge" as const, h: en ? "Nothing leaves your device." : t["home.privateBadge"], p: [en ? "Files are opened and changed inside this tab." : t["home.cloudBody"]], ui: <FragNetwork /> },
-            { k: "plane" as const, h: "Works on a plane.", p: ["After one visit, tools work offline."], ui: <FragOffline /> },
-            { k: "smile" as const, h: "No account, no trial.", p: ["Every tool is free and opens straight away."], ui: <FragAccount /> },
-            { k: "globe" as const, h: "In 32 languages.", p: ["The whole site follows your language."], ui: <FragLang /> },
-            { k: "zip" as const, h: "Whole folders at once.", p: ["Drop forty photos or a ZIP; each gets the same settings."], ui: <FragBatch /> },
-          ].map((m) => (
-            <article key={m.h} className="h2-mod"><Sticker k={m.k} size={64} rot={m.k === "plane" ? 10 : -8} className="h2-mod-stk" />
-              <div className="h2-mod-ui" aria-hidden>{m.ui}</div>
-              <div className="h2-mod-text"><h3>{m.h}</h3>{m.p.filter(Boolean).map((x) => <p key={x}>{x}</p>)}</div>
-            </article>
-          ))}
+        {/* 2. The bento (concept B): the tray in the navy tile, the facts as tiles */}
+        <section className="hb" aria-label={t["home.popular"]}>
+          <div className="hb-tile hb-tray"><Sticker k="pdf" size={70} rot={-10} className="hb-stk" /><HeroDrop total={total} kit={kitPicks} /></div>
+          <div className="hb-tile hb-tan"><p className="hb-big">{t["privacy.zero"]}</p><p>{en ? "Files are opened and changed inside this tab." : t["home.privateBadge"]}</p></div>
+          <nav className="hb-tile hb-fams" aria-label={t["nav.families"]}><p className="hb-h">{t["nav.families"]}</p><ul>{families.map((f) => <li key={f.id}><a href={famHref(f)}><FamilyIcon id={f.id} size={18} /><span>{f.name}</span><small>{f.n}</small></a></li>)}</ul></nav>
+          <div className="hb-tile hb-how"><p className="hb-h">{en ? "How it works" : t["home.workflowsTitle"]}</p><ol><li>{t["guide.step1"]}</li><li>{t["guide.step2"]}</li><li>{t["guide.step3"]}</li></ol></div>
+          <div className="hb-tile hb-sky"><p className="hb-big">32</p><p>{en ? "languages, and tools keep working offline after one visit." : t["home.promise2"]}</p></div>
         </section>
-
-        {/* 5. Families: two-ended rows */}
-        <section className="h2-fams" aria-labelledby="h2-fams-title">
-          <div className="h2-fams-head"><h2 id="h2-fams-title" className="h2-h2"><span className="mk-wrap">{t["nav.families"]}<MarkScribble /></span></h2><span className="h2-fams-stk"><Sticker k="photo" size={70} rot={-12} /><Sticker k="pdf" size={60} rot={9} /></span></div>
-          {groups.map(([g, ids]) => (
-            <div key={g} className="h2-fam-group">
-              <p className="h2-fam-g">{g}</p>
-              <ul>
-                {ids.map((id) => { const f = fam(id); return <li key={id}><a href={famHref(f)}><FamilyIcon id={id} size={18} /><span className="h2-fam-name">{f.name}</span><span className="h2-fam-n">{f.n} {t["home.statTools"].toLowerCase()}</span></a></li>; })}
-              </ul>
-            </div>
-          ))}
-        </section>
-
-        {/* 6. Questions */}
-        <FaqIndex title={t["faq.title"]} items={faq} />
       </div>
 
       <div data-app-only><HomeBoard /></div>
@@ -159,6 +118,8 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       <div id="tools" data-home-tools className="home-tools">
         <ToolIndex kit={directoryPreview} kitIndex={`/kit-index/${lang}.json`} families={families} kitUi={uiStrings(kitMetaStrings, "page.", "index.")} kitAt={kitLang(lang)} />
       </div>
+
+      <div data-web-only><FaqIndex title={t["faq.title"]} items={faq} /></div>
     </div>
   );
 }
