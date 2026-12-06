@@ -18,6 +18,7 @@ import { TOOLS, descKey, toolById, type ToolId } from "@/lib/tools";
 import { Still } from "@/components/Still";
 import { Underline } from "@/components/Doodles";
 import { EmberBlobs } from "@/components/ember/EmberBlobs";
+import { TiltedShowcase } from "@/components/ember/TiltedShowcase";
 import { ComicStory } from "@/components/ember/ComicStory";
 import { FamilyBento } from "@/components/ember/FamilyBento";
 import { CATEGORY_COLOUR, FAMILY_COLOUR } from "@/lib/palette";
@@ -85,6 +86,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             <Link href={`/${lang}/security#check`} className="btn btn-ink btn-lg">{t["home.promiseCheck"]}</Link>
           </div>
         </div>
+        <div data-web-only><TiltedShowcase /></div>
         <div data-web-only className="ember-card">
           <HeroDrop total={total} kit={kitPicks} />
         </div>
