@@ -21,6 +21,7 @@ import { TiltedShowcase } from "@/components/ember/TiltedShowcase";
 import { WarpStrip } from "@/components/ember/WarpStrip";
 import { PeakStats } from "@/components/ember/PeakStats";
 import { FuzzyFooter } from "@/components/ember/FuzzyFooter";
+import { GlassMark } from "@/components/ember/GlassMark";
 import { ComicStory } from "@/components/ember/ComicStory";
 import { FamilyBento } from "@/components/ember/FamilyBento";
 import { CATEGORY_COLOUR, FAMILY_COLOUR } from "@/lib/palette";
@@ -79,6 +80,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           <p data-app-only className="mb-1"><Greeting /></p>
           <h1 data-app-title data-app-only className="hero-title">{t["app.hello"]}</h1>
           <div data-app-only className="mt-4"><OpenFab /></div>
+          <div data-web-only><GlassMark /></div>
           <h1 data-web-only className="ember-title">{serifTail(t["home.allTitle"])}</h1>
           <p data-web-only className="hero-lede">{format(t["home.allSubtitle"], { n: total })}</p>
           <div data-web-only className="hero-acts">

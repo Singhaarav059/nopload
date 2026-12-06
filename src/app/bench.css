@@ -612,3 +612,32 @@ svg.lucide { stroke-width: 1.5; }
 @media (prefers-reduced-motion: reduce) { .fz * { animation: none !important; } .fz-again { display: none; } }
 .fz { --fz-u: clamp(64px, 7.5vw, 170px); }
 .fz-critter { margin-top: 0; }
+
+/* ---------- liquid glass mark (shepovalovdenis, 21st.dev), CSS version ---------- */
+.lg { position: relative; display: inline-grid; place-items: center; }
+.lg-tile { position: relative; display: grid; place-items: center; width: 100%; height: 100%; border-radius: 28%;
+  background: linear-gradient(135deg, rgba(255,255,255,.7), rgba(255,255,255,.25)); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.7), inset 0 6px 14px rgba(255,255,255,.55), inset 0 -10px 18px rgba(242,107,46,.25), 0 24px 40px -24px rgba(20,18,15,.35); }
+:root[data-theme="dark"] .lg-tile { background: linear-gradient(135deg, rgba(255,244,230,.16), rgba(255,244,230,.04)); box-shadow: inset 0 0 0 1px rgba(255,244,230,.22), inset 0 6px 14px rgba(255,244,230,.12), inset 0 -10px 18px rgba(242,107,46,.3), 0 24px 40px -24px rgba(0,0,0,.6); }
+.lg-tile svg { position: absolute; width: 62%; height: 62%; }
+.lg-mark { color: #14100C; } :root[data-theme="dark"] .lg-mark { color: #F5F0E8; }
+.lg-fold { fill: #F26B2E; }
+.lg-fr { mix-blend-mode: screen; opacity: .7; }
+.lg-fr-e { color: #F26B2E; translate: -1.2px 0; } .lg-fr-d { color: #7C93C9; translate: 1.2px 0; }
+:root:not([data-theme="dark"]) .lg-fr { mix-blend-mode: multiply; opacity: .35; }
+.lg-ring { position: absolute; inset: 0; border-radius: 28%; border: 1.5px solid rgba(242,107,46,.5); opacity: 0; pointer-events: none; }
+.lg[data-play] .lg-tile { animation: lg-drop .9s cubic-bezier(.34,1.36,.5,1) both; }
+.lg[data-play] .lg-ring { animation: lg-ring .9s .5s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes lg-drop { 0% { transform: scale(.2); border-radius: 50%; opacity: 0; } 30% { opacity: 1; } 70% { transform: scale(1.04); } 100% { transform: scale(1); } }
+@keyframes lg-ring { from { opacity: .5; transform: scale(.6); } to { opacity: 0; transform: scale(1.6); } }
+.ember .lg { margin: 0 auto 24px; }
+.nf-ember .lg { margin-bottom: 18px; }
+/* every per-tool icon follows the family icon rules: ink line 1.5, round, no fills or tags, the action mark is the one ember detail */
+.gl:not(.gl-fam) { color: var(--text-1); }
+.gl:not(.gl-fam) .gl-fill, .gl:not(.gl-fam) .gl-tag, .gl:not(.gl-fam) .gl-from { display: none !important; }
+.gl:not(.gl-fam) .gl-ink { stroke: currentColor !important; stroke-width: 1.5px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.gl:not(.gl-fam) .gl-mod .gl-ink { stroke: var(--ember-ink) !important; }
+.gl:not(.gl-fam) .gl-mod .gl-dot { fill: var(--ember-ink) !important; }
+.gl:not(.gl-fam) .gl-knock { fill: var(--card-face, var(--bg-2)) !important; stroke: var(--card-face, var(--bg-2)) !important; }
+.gl:not(.gl-fam) .gl-dot, .gl:not(.gl-fam) .gl-txt { fill: currentColor; }
+.gl-tile { background: transparent !important; box-shadow: none !important; }
