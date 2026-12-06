@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Sticker, MarkUnderline } from "@/components/home2/Stickers";
 import { Fragment, Suspense } from "react";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -22,8 +23,6 @@ import { KIT, KIT_LISTED, FAMILIES, kitOf } from "@/lib/kit";
 import { KitToolPage, FamilyPage, kitLang } from "@/components/kit/KitPages";
 import { kitStrings, kui, localizeFamily, localizeMeta } from "@/lib/kit/i18n";
 import { ToolPageView } from "@/components/tools/ToolPageView";
-import { Underline } from "@/components/Doodles";
-import { Still } from "@/components/Still";
 
 // Tools and intent pages at their slugs in each language; the old English
 // slugs are redirects (scripts/static-extras.mjs, src/proxy.server.ts).
@@ -150,7 +149,7 @@ function IntentPage({ intent, t, lang }: { intent: Intent; t: Dict; lang: Locale
           <nav aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
             <Link href={`/${lang}`}>{t["nav.allTools"]}</Link>
           </nav>
-          <h1 className="tp-title">{intent.title[lang]}<Underline className="tp-underline" /></h1>
+          <h1 className="tp-title">{intent.title[lang]}<MarkUnderline className="tp-mk" /></h1>
           <p className="tp-lede">{intentDescription(intent, t)}</p>
         </header>
         <ul className="doc-tools">
@@ -183,11 +182,8 @@ const INFO_GROUPS: { title: DictKey; links: [Info, DictKey][] }[] = [
   { title: "foot.legal", links: [["privacy", "foot.privacy"], ["terms", "foot.terms"], ["cookies", "foot.cookies"], ["licenses", "foot.licenses"]] },
 ];
 
-// Each page about the site gets the icon that fits it best.
-const INFO_STILL: Partial<Record<Info, string>> = {
-  about: "kit-utilities", features: "organize", security: "protect", privacy: "sanitize", faq: "chat",
-  guide: "view", terms: "sign", cookies: "kit-security", licenses: "kit-developer",
-};
+// Each page about the site gets a sticker (home2/Stickers.tsx).
+const INFO_STK = { about: "smile", features: "star", security: "badge", privacy: "badge", faq: "coffee", guide: "plane", terms: "done", cookies: "heart", licenses: "zip" } as const satisfies Partial<Record<Info, "smile" | "star" | "badge" | "coffee" | "plane" | "done" | "heart" | "zip">>;
 
 function InfoPage({ slug, t, lang }: { slug: Info; t: Dict; lang: Locale }) {
   const k = (s: string, vars?: Record<string, string | number>) => format(t[s as DictKey] ?? s, vars);
@@ -210,13 +206,13 @@ function InfoPage({ slug, t, lang }: { slug: Info; t: Dict; lang: Locale }) {
       </aside>
       <div className="tp-main doc-main">
         <header className="tp-head">
-          <span data-web-only className="tp-head-still" aria-hidden><Still id={INFO_STILL[slug] ?? "kit-files"} className="tp-glyph gl-live" /></span>
+          <Sticker k={INFO_STK[slug] ?? "star"} size={84} rot={-8} className="tp-stk" />
           <div className="tp-head-copy">
             <nav data-web-only aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
               <Link href={`/${lang}`}>{BRAND.name}</Link>
               {group && <><span aria-hidden>/</span><span>{t[group.title]}</span></>}
             </nav>
-            <h1 className="tp-title">{title}<Underline className="tp-underline" /></h1>
+            <h1 className="tp-title">{title}<MarkUnderline className="tp-mk" /></h1>
             {subtitle && <p className="tp-lede">{subtitle}</p>}
           </div>
         </header>
