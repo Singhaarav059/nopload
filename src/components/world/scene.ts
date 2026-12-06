@@ -559,7 +559,7 @@ export function renderBackdrop(canvas: HTMLCanvasElement, o: { mood: "day" | "ni
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55;
   const n = o.seedN ?? 0, k = (n % 12) / 11;
   const SK: Record<string, [string, string, string]> = {
-    day: [["#8fbde9", "#9ec5ea", "#a8c6e6"][n % 3], "#e3e5f6", "#f2f0e9"],
+    day: [["#0f4a6b", "#124e70", "#0d4565"][n % 3], ["#7fb2dc", "#86b6de", "#79aed9"][n % 3], "#f1d6c6"],
     night: ["#04141d", ["#0e3b56", "#103f5c", "#0d3a52"][n % 3], "#0a2b3f"],
     peach: ["#7fa6cc", "#f5b69e", "#f2f0e9"],
     dusk: ["#04141d", "#123f5a", "#2f5470"],

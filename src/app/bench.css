@@ -10,19 +10,19 @@ body::after {
 
 /* ---------- Surfaces: the lamp catches the top edge of everything raised; shadows fall bottom right ---------- */
 :root {
-  --card-face: #082433;
+  --card-face: #0b2f42;
   --card-edge: inset 0 1px 0 rgb(242 240 233 / 0.05), 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -16px rgb(0 0 0 / 0.6);
   --peach-glow: 0 0 0 1px #f5b69e55, 0 8px 32px -6px #f5b69e66;
   --blue-ring: 0 0 0 3px #8fb8d666;
   --r-paper: 6px; --r-input: 10px; --r-btn: 12px; --r-card: 16px; --r-hero: 24px;
 }
 :root[data-theme="light"] {
-  --card-face: #ffffff;
-  --card-edge: 0 1px 2px rgb(8 48 72 / 0.06), 0 12px 32px -12px rgb(8 48 72 / 0.14);
+  --card-face: #f2f0e9;
+  --card-edge: 0 1px 2px rgb(2 16 25 / 0.25), 0 18px 40px -18px rgb(2 16 25 / 0.6);
   --peach-glow: 0 0 0 1px #f5b69e88, 0 8px 28px -8px #f5b69e99;
   --blue-ring: 0 0 0 3px #2f658640;
 }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --card-face: #ffffff; --card-edge: 0 1px 2px rgb(8 48 72 / 0.06), 0 12px 32px -12px rgb(8 48 72 / 0.14); --peach-glow: 0 0 0 1px #f5b69e88, 0 8px 28px -8px #f5b69e99; --blue-ring: 0 0 0 3px #2f658640; } }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --card-face: #f2f0e9; --card-edge: 0 1px 2px rgb(2 16 25 / 0.25), 0 18px 40px -18px rgb(2 16 25 / 0.6); --peach-glow: 0 0 0 1px #f5b69e88, 0 8px 28px -8px #f5b69e99; --blue-ring: 0 0 0 3px #2f658640; } }
 
 .card { background: var(--card-face); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--card-edge); }
 
@@ -182,7 +182,7 @@ svg.lucide { color: inherit; }
 .dropzone, [data-tray] { background: var(--bg-2) !important; border: 1.5px dashed var(--line-strong) !important; }
 .dropzone:hover, [data-tray]:hover, .dropzone[data-over], [data-tray].border-ink { background: var(--bg-3) !important; }
 /* the sidebar is the page's deep-teal block, by day and by night */
-.side { --text-1: #f2f0e9; --text-2: #c8d4db; --text-3: #8fa6b4; --ink: #f2f0e9; --ink-2: #c8d4db; --muted: #8fa6b4; --line: rgb(242 240 233 / 0.1); --line-strong: rgb(242 240 233 / 0.18); --bg-3: rgb(242 240 233 / 0.07); --bg-2: rgb(242 240 233 / 0.05); --surface: rgb(242 240 233 / 0.05); --surface-2: rgb(242 240 233 / 0.08); background: #083048 !important; color: #f2f0e9; border-inline-end: 0 !important; }
+.side { --text-1: #f2f0e9; --text-2: #c8d4db; --text-3: #a7bbc6; --ink: #f2f0e9; --ink-2: #c8d4db; --muted: #a7bbc6; --line: rgb(242 240 233 / 0.1); --line-strong: rgb(242 240 233 / 0.18); --bg-3: rgb(242 240 233 / 0.07); --bg-2: rgb(242 240 233 / 0.05); --surface: rgb(242 240 233 / 0.05); --surface-2: rgb(242 240 233 / 0.08); background: #083048 !important; color: #f2f0e9; border-inline-end: 0 !important; }
 :root[data-theme="dark"] .side { background: #021019 !important; }
 .side .gl { color: #f2f0e9; }
 .side-link[aria-current] { background: rgb(242 240 233 / 0.08); color: #f2f0e9; }
@@ -254,3 +254,33 @@ svg.lucide { color: inherit; }
 /* the footer rests on the dusk */
 [data-site-footer] { background: linear-gradient(180deg, rgb(4 20 29 / .25), rgb(4 20 29 / .55)), url(/world/sky-dusk-l.webp) center / cover no-repeat; color: #f2f0e9; --text-1: #f2f0e9; --text-2: #c8d4db; --text-3: #9fb3bf; --ink: #f2f0e9; --ink-2: #c8d4db; --muted: #9fb3bf; --line: rgb(242 240 233 / .12); }
 @media (prefers-reduced-data: reduce) { .home::before { background: none; } [data-site-footer] { background: #04141d; } }
+
+/* ===== Teal and pearl (12-06): deep midnight teal is the surface in both modes; by day the cards are pearl ===== */
+body { background: radial-gradient(1200px 520px at 70% -10%, rgb(128 185 240 / 0.14), transparent 70%), var(--bg); }
+:root[data-theme="dark"] body { background: radial-gradient(1200px 520px at 70% -10%, rgb(14 74 107 / 0.35), transparent 70%), var(--bg); }
+/* the primary action is the one warm thing, in both modes */
+.btn-primary, :root[data-theme="dark"] .btn-primary { background: var(--peach); color: var(--deep); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 10px 24px -12px rgb(245 182 158 / 0.55); }
+.btn-primary:hover:not(:disabled), :root[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #f8c6b2; }
+.btn-primary:active:not(:disabled) { background: #e89c80; }
+/* pearl surfaces by day: ink text inside them */
+:root:not([data-theme="dark"]) :is(.card, .kw-panel, .kw-area, .dropzone, [data-tray], .bg-surface, .tcard:hover, .tp-steps-list li, .mega, [role="menu"], [role="dialog"], .home-goals-list, .famp-panel, .desk-drop, .desk-picks, .hero, .tp-about > div, .doc-feat, .faq details, .result, [data-result]) {
+  --text-1: #083048; --text-2: #2f4756; --text-3: #5a6e7b; --ink: #083048; --ink-2: #2f4756; --muted: #5a6e7b;
+  --line: #e1ddd2; --line-strong: #cfcabd; --bg-2: #ffffff; --bg-3: #e9e8f8; --bg-4: #e3e2f5; --surface: #ffffff; --surface-2: #e9e8f8;
+  --blue: #2f6586; --accent: #083048; --teal: #2f6586; --danger: #b03a2e; --success: #2f6586; --accent-ink: #a4492a; color: #083048;
+}
+:root:not([data-theme="dark"]) :is(.kw-panel, .kw-area, .dropzone, [data-tray], .card) { background-color: #f2f0e9; }
+:root:not([data-theme="dark"]) .field { background: #ffffff; color: #083048; border-color: #cfcabd; box-shadow: inset 0 1px 2px rgb(8 48 72 / 0.08); }
+:root:not([data-theme="dark"]) .tcard:not(:hover) { color: var(--text-1); }
+/* pearl chips and quiet buttons sit on teal as glass-free outlines */
+.btn-quiet, .btn-ink { background: rgb(242 240 233 / 0.06); color: var(--text-1); border-color: var(--line-strong); }
+:root:not([data-theme="dark"]) :is(.card, .kw-panel, .kw-area, [data-tray], .dropzone) :is(.btn-quiet, .btn-ink) { background: #ffffff; color: #083048; border-color: #cfcabd; }
+.pill, .tp-badge { background: transparent; }
+
+:root:not([data-theme="dark"]) :is(.bg-surface, .mega, [role="menu"], [role="dialog"], .home-goals-list, .famp-panel, .desk-drop, .desk-picks, .hero, .tp-steps-list li, .tp-about > div) { background-color: #f2f0e9; }
+:root:not([data-theme="dark"]) .field::placeholder { color: #5a6e7b; }
+.tp-strip-tool { background: rgb(242 240 233 / 0.07); color: var(--text-1); border: 1px solid var(--line); }
+.app-tabbar { background: rgb(6 38 56 / 0.9) !important; color: #f2f0e9; border-top: 1px solid rgb(242 240 233 / 0.1); }
+:root[data-theme="dark"] .app-tabbar { background: rgb(2 16 25 / 0.9) !important; }
+.home::before { background: linear-gradient(180deg, rgb(8 48 72 / 0.35), transparent 38%, var(--bg)), url(/world/sky-day-l.webp) center top / cover no-repeat !important; }
+:root[data-theme="dark"] .home::before { background: linear-gradient(180deg, rgb(4 20 29 / 0.3), transparent 38%, var(--bg)), url(/world/sky-night-l.webp) center top / cover no-repeat !important; }
+@media (max-width: 640px) { .home::before { background-image: linear-gradient(180deg, rgb(8 48 72 / 0.35), transparent 38%, var(--bg)), url(/world/sky-day-s.webp) !important; } }
