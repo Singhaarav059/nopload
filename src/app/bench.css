@@ -360,3 +360,25 @@ svg.lucide { stroke-width: 1.5; }
 :root[data-theme="light"] { --card-face: #FFFFFF; --card-edge: 0 1px 2px rgb(20 18 15 / .06), 0 24px 40px -24px rgb(20 18 15 / .25); }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --card-face: #FFFFFF; --card-edge: 0 1px 2px rgb(20 18 15 / .06), 0 24px 40px -24px rgb(20 18 15 / .25); } }
 @media (min-width: 901px) { .bento { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* ---------- the result: a paper receipt printing out, torn foot, ember glow behind (main PDF tools) ---------- */
+.receipt { position: relative; isolation: isolate; padding: 28px clamp(18px, 4vw, 40px) 40px; background: var(--paper); color: var(--paper-ink); border-radius: 16px 16px 0 0;
+  --ink: #14120F; --ink-2: #4A443B; --muted: #6E675C; --text-1: #14120F; --text-2: #4A443B; --text-3: #6E675C; --line: rgb(20 18 15 / .1); --line-strong: rgb(20 18 15 / .2); --bg: #F5F0E8; --surface: #FFFFFF; --surface-2: #FAF8F3; --bg-2: #FFFFFF; --bg-3: #FAF8F3; --bg-4: #ECE6D9; --dusk: #3F5CA8; --blue: #3F5CA8; --accent: #3F5CA8; --danger: #B3261E; --ember-ink: #B8420F;
+  box-shadow: 0 30px 60px -30px rgb(0 0 0 / .5);
+  -webkit-mask: radial-gradient(9px 9px at 50% 100%, #0000 98%, #000) 50% 100% / 18px 100% repeat-x; mask: radial-gradient(9px 9px at 50% 100%, #0000 98%, #000) 50% 100% / 18px 100% repeat-x; }
+:root:not([data-theme="dark"]) .receipt { background: #FFFFFF; box-shadow: none; filter: drop-shadow(0 18px 24px rgb(20 18 15 / .14)); }
+.receipt::after { content: ""; position: absolute; z-index: -1; inset: -40% -30% 20%; pointer-events: none; background: radial-gradient(60% 60% at 50% 100%, #F26B2E55, transparent); }
+.receipt [data-badge] { background: #14120F; color: #F5F0E8; }
+.receipt .ink-check path, .receipt .ink-check polyline { stroke-dasharray: 30; stroke-dashoffset: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .receipt { animation: receipt-print 700ms cubic-bezier(.22,1.15,.36,1) both; }
+  .receipt .ink-check :is(path, polyline) { animation: stamp-tick 420ms 420ms ease-out both; }
+}
+@keyframes receipt-print { from { clip-path: inset(0 0 100% 0); transform: translateY(-14px); } to { clip-path: inset(0 0 -40px 0); transform: none; } }
+@keyframes stamp-tick { from { stroke-dashoffset: 30; } to { stroke-dashoffset: 0; } }
+/* the paper is drawn by ::before so the torn mask doesn't clip the glow */
+.receipt { background: none !important; -webkit-mask: none; mask: none; box-shadow: none; filter: none !important; }
+.receipt::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 16px 16px 0 0; background: var(--paper); box-shadow: 0 30px 60px -30px rgb(0 0 0 / .5);
+  -webkit-mask: radial-gradient(9px 9px at 50% 100%, #0000 98%, #000) 50% 100% / 18px 100% repeat-x; mask: radial-gradient(9px 9px at 50% 100%, #0000 98%, #000) 50% 100% / 18px 100% repeat-x; }
+:root:not([data-theme="dark"]) .receipt::before { background: #FFFFFF; }
+.receipt::after { z-index: -2; }

@@ -174,7 +174,7 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
     : null;
 
   return (
-    <div ref={box} className="mx-auto max-w-[760px] text-center" role="status">
+    <div ref={box} className="receipt mx-auto max-w-[760px] text-center" role="status">
       {/* Done: one tick, drawn in. */}
       <span data-badge className={`mx-auto grid place-items-center rounded-full bg-ink text-bg ${first?.proof ? "h-9 w-9" : "h-14 w-14"}`}>
         <Check size={24} strokeWidth={2.5} className="ink-check" />
