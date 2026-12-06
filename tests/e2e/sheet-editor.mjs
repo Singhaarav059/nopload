@@ -7,7 +7,7 @@
 //   node tests/e2e/sheet-editor.mjs chromium
 import ExcelJS from "exceljs";
 import { PDFDocument } from "pdf-lib";
-import { fixture, open, suite } from "./kit.mjs";
+import { edTool, fixture, open, suite } from "./kit.mjs";
 
 async function load(page) {
   await open(page, "/en/spreadsheet-editor");
@@ -56,16 +56,16 @@ await suite(async ({ browser, test }) => {
       await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await page.mouse.down(); await page.mouse.move(h.x + h.width / 2, to.y, { steps: 5 }); await page.mouse.up();
       if (await raw(2, 3) !== "=B4*2") throw new Error(`fill gave ${await raw(2, 3)}`);
       // Sort by name: the heading stays on top, the formulas follow their rows.
-      await click(0, 2); await page.getByRole("button", { name: "Sort A to Z" }).click();
+      await click(0, 2); await (await edTool(page, "Sort A to Z")).click();
       const sorted = await shown();
       if (sorted !== "Name|Score|Ann|10|20|Bob|20|40|Cara|30|60") throw new Error(`sorted ${sorted}`);
       // A row inserted above row 2: formulas below point one row further down.
-      await click(0, 1); await page.getByRole("button", { name: "Insert row" }).click();
+      await click(0, 1); await (await edTool(page, "Insert row")).click();
       if (await raw(2, 2) !== "=B3*2") throw new Error(`after insert ${await raw(2, 2)}`);
       // AutoSum under the scores, as currency.
-      await click(1, 5); await page.getByRole("combobox", { name: "Sum" }).selectOption("SUM");
+      await click(1, 5); await (await edTool(page, "Sum", "combobox")).selectOption("SUM");
       if (await raw(1, 5) !== "=SUM(B3:B5)") throw new Error(`autosum ${await raw(1, 5)}`);
-      await page.getByRole("combobox", { name: "Number format" }).selectOption("currency");
+      await (await edTool(page, "Number format", "combobox")).selectOption("currency");
       if (!(await shown()).endsWith("|$60.00")) throw new Error(`currency ${await shown()}`);
       // Another sheet that refers to this one.
       await page.getByRole("button", { name: "Add sheet" }).click();
@@ -120,7 +120,7 @@ await suite(async ({ browser, test }) => {
       const p = await at(0, 0);
       await page.touchscreen.tap(p.x, p.y);
       await page.touchscreen.tap(p.x, p.y);
-      await page.locator("input.sx-input:not(.idle)").waitFor({ timeout: 5000 });
+      await page.locator(".sx-input:not(.idle)").waitFor({ timeout: 5000 });
       await page.keyboard.type("42"); await page.keyboard.press("Enter");
       if (await shown() !== "42") throw new Error(`typed ${await shown()}`);
       return `grid ${Math.round(w)} px wide, no sideways scroll, tap-tap-type works`;

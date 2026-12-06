@@ -20,6 +20,9 @@ import { N_, useKitT } from "../words";
 import { blockOf, cellsInSelection, History, mergeCells, splitCell, toggleList, wrapLoose } from "./doc/dom";
 import { useEdFit } from "./ed/fit";
 import { Pop, Saved } from "./ed/Pop";
+import { EdBar } from "./ed/Bar";
+import { Swatch } from "./ed/Swatch";
+import { useEdTips } from "./ed/tips";
 
 const KEY = "allkit:doc";
 const STYLES: [string, string][] = [["p", N_("Normal text")], ["title", N_("Title")], ["h1", N_("Heading 1")], ["h2", N_("Heading 2")], ["h3", N_("Heading 3")], ["blockquote", N_("Quote")], ["pre", N_("Code")]];
@@ -50,6 +53,7 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
   const t = useKitT();
   const root = useRef<HTMLDivElement>(null);
   const phone = useEdFit(root);
+  useEdTips(root);
   const page = useRef<HTMLDivElement>(null), scroller = useRef<HTMLDivElement>(null);
   const [paper, setPaper] = useState<Paper>(defaultPaper);
   const [name, setName] = useState(() => t("Document"));
@@ -58,6 +62,8 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
   const [selWords, setSelWords] = useState(0);
   const [state, setState] = useState({ bold: false, italic: false, under: false, strike: false, sup: false, sub: false, block: "p", font: "Calibri", size: 11, align: "left", ul: false, ol: false, table: false, merged: false });
   const [pop, setPop] = useState<PopKind>("");
+  // The colours last used, shown under their buttons.
+  const [textColour, setTextColour] = useState<string | undefined>(), [hiColour, setHiColour] = useState<string | undefined>("#fff59d");
   const [find, setFind] = useState({ q: "", r: "", match: false, n: 0 });
   const [link, setLink] = useState("");
   const [img, setImg] = useState<HTMLImageElement | null>(null);
@@ -456,7 +462,7 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
   // ---------- toolbar ----------
   const btn = (on: boolean, icon: React.ReactNode, label: string, run: () => void, key?: string) => (
     <button key={label} type="button" aria-pressed={on} aria-label={label} title={key ? `${label} (${key})` : label} onMouseDown={(e) => e.preventDefault()} onClick={run}
-      className={`icon-btn h-8 w-8 shrink-0 ${on ? "bg-brand text-brand-ink" : ""}`}>{icon}</button>
+      className="icon-btn h-8 w-8 shrink-0">{icon}</button>
   );
   const sep = (k: string) => <span key={k} className="ed-sep" aria-hidden="true" />;
   const sel = (label: string, value: string, opts: [string, string][], set: (v: string) => void, w = "w-32") => (
@@ -483,7 +489,7 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
         <select aria-label={t("Save as")} title={t("Save as")} className="field h-9 w-28 px-2 py-0 text-[13px] md:w-40" value={save} onChange={(e) => setSave(e.target.value)}><option value="docx">Word (.docx)</option><option value="pdf">PDF</option><option value="html">{t("Web page (.html)")}</option><option value="md">Markdown (.md)</option><option value="txt">{t("Plain text (.txt)")}</option></select>
         <button type="button" className="btn btn-primary h-9 px-3" aria-label={t("Save")} onClick={saveAs} disabled={busy}><Download size={16} /><span className="ed-hide-phone">{busy ? t("Saving…") : t("Save")}</span></button>
       </div>
-      <div className="ed-bar" data-wrap role="toolbar" aria-label={t("Formatting")}>
+      <EdBar label={t("Formatting")}>
         {btn(false, <Undo2 size={15} />, t("Undo"), () => history(-1), "Ctrl+Z")}{btn(false, <Redo2 size={15} />, t("Redo"), () => history(1), "Ctrl+Y")}{sep("s0")}
         {sel(t("Style"), state.block, STYLES, style)}
         {sel(t("Font"), state.font, FONTS, (v) => exec("fontName", v), "w-36")}
@@ -492,8 +498,8 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
         {btn(state.bold, <Bold size={15} />, t("Bold"), () => exec("bold", undefined, false), "Ctrl+B")}{btn(state.italic, <Italic size={15} />, t("Italic"), () => exec("italic", undefined, false), "Ctrl+I")}
         {btn(state.under, <Underline size={15} />, t("Underline"), () => exec("underline", undefined, false), "Ctrl+U")}{btn(state.strike, <Strikethrough size={15} />, t("Strikethrough"), () => exec("strikeThrough", undefined, false))}
         {btn(state.sup, <Superscript size={15} />, t("Superscript"), () => exec("superscript", undefined, false))}{btn(state.sub, <Subscript size={15} />, t("Subscript"), () => exec("subscript", undefined, false))}
-        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title={t("Text colour")} onMouseDown={() => restore()}><Palette size={15} /><input type="color" aria-label={t("Text colour")} className="absolute inset-0 cursor-pointer opacity-0" onChange={(e) => exec("foreColor", e.target.value)} /></label>
-        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title={t("Highlight")} onMouseDown={() => restore()}><Highlighter size={15} /><input type="color" aria-label={t("Highlight colour")} defaultValue="#fff59d" className="absolute inset-0 cursor-pointer opacity-0" onChange={(e) => exec("hiliteColor", e.target.value)} /></label>
+        <Swatch label={t("Text colour")} value={textColour} icon={<Palette size={15} />} onPick={(c) => { if (c) { setTextColour(c); exec("foreColor", c); } }} />
+        <Swatch label={t("Highlight colour")} value={hiColour} icon={<Highlighter size={15} />} onPick={(c) => { if (c) setHiColour(c); exec("hiliteColor", c ?? "transparent"); }} none={t("No highlight")} />
         {btn(false, <Eraser size={15} />, t("Clear formatting"), () => { exec("removeFormat"); exec("unlink"); })}{sep("s2")}
         {btn(state.align === "left", <AlignLeft size={15} />, t("Align left"), () => exec("justifyLeft"))}{btn(state.align === "center", <AlignCenter size={15} />, t("Centre"), () => exec("justifyCenter"))}
         {btn(state.align === "right", <AlignRight size={15} />, t("Align right"), () => exec("justifyRight"))}{btn(state.align === "justify", <AlignJustify size={15} />, t("Justify"), () => exec("justifyFull"))}
@@ -507,7 +513,7 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
         {btn(false, <Scissors size={15} />, t("Page break"), () => insertHtml('<hr class="page-break"><p><br></p>'))}{sep("s5")}
         {btn(pop === "find", <Search size={15} />, t("Find and replace"), () => toggle("find"), "Ctrl+F")}
         <button type="button" className="pill h-8 shrink-0 gap-1 px-2 text-[13px]" onClick={() => toggle("page")} aria-pressed={pop === "page"} aria-label={paper.land ? t("Page setup: {paper}, landscape", { paper: paperName }) : t("Page setup: {paper}", { paper: paperName })} title={t("Paper, margins, header, footer and page numbers")}><PanelTop size={14} />{paperName}{paper.land ? " ⟷" : ""}</button>
-      </div>
+      </EdBar>
       <div className="ed-main">
         <div ref={scroller} className="ed-work ed-scroll doc-desk rounded-[16px] p-3" onScroll={() => { if (img) placeImg(); }}
           onClick={(e) => { const el = e.target as HTMLElement; setImg(el.tagName === "IMG" && page.current?.contains(el) ? (el as HTMLImageElement) : null); }}>
@@ -536,66 +542,56 @@ export default function DocEditor({ tool }: { tool: KitTool }) {
             </div>
           )}
         </div>
-        {pop === "new" && (
-          <Pop title={t("Start from")} onClose={() => setPop("")}>
-            <div className="grid grid-cols-2 gap-2" role="group" aria-label={t("Start from")}>
-              {TEMPLATES.map(([k, n, html]) => <button key={k} type="button" className="btn h-9 justify-start" onClick={() => { setName(k === "blank" ? t("Document") : t(n)); setHtml(dated(html)); setPop(""); page.current?.focus(); }}>{t(n)}</button>)}
+        <Pop open={pop === "new"} title={t("Start from")} onClose={() => setPop("")}>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label={t("Start from")}>
+            {TEMPLATES.map(([k, n, html]) => <button key={k} type="button" className="btn h-9 justify-start" onClick={() => { setName(k === "blank" ? t("Document") : t(n)); setHtml(dated(html)); setPop(""); page.current?.focus(); }}>{t(n)}</button>)}
+          </div>
+          <p className="text-[13px] text-muted">{t("Starting again replaces what's on the page.")}</p>
+        </Pop>
+        <Pop open={pop === "link"} title={t("Link")} onClose={() => setPop("")}>
+          <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); const u = link.trim(); if (u) exec("createLink", /^(https?:|mailto:|tel:|#)/i.test(u) ? u : `https://${u}`); setPop(""); }}>
+            <input className="field h-9 min-w-0" aria-label={t("Web address")} placeholder={t("example.com or name@example.com")} value={link} onChange={(e) => setLink(e.target.value)} autoFocus />
+            <div className="flex gap-2">
+              <button className="btn btn-primary h-9" type="submit">{t("Add link")}</button>
+              <button className="btn h-9" type="button" onClick={() => { exec("unlink"); setPop(""); }}>{t("Remove link")}</button>
             </div>
-            <p className="text-[13px] text-muted">{t("Starting again replaces what's on the page.")}</p>
-          </Pop>
-        )}
-        {pop === "link" && (
-          <Pop title={t("Link")} onClose={() => setPop("")}>
-            <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); const u = link.trim(); if (u) exec("createLink", /^(https?:|mailto:|tel:|#)/i.test(u) ? u : `https://${u}`); setPop(""); }}>
-              <input className="field h-9 min-w-0" aria-label={t("Web address")} placeholder={t("example.com or name@example.com")} value={link} onChange={(e) => setLink(e.target.value)} autoFocus />
-              <div className="flex gap-2">
-                <button className="btn btn-primary h-9" type="submit">{t("Add link")}</button>
-                <button className="btn h-9" type="button" onClick={() => { exec("unlink"); setPop(""); }}>{t("Remove link")}</button>
-              </div>
-            </form>
-          </Pop>
-        )}
-        {pop === "table" && (
-          <Pop title={t("Table")} onClose={() => setPop("")}>
-            <span className="text-[13px] text-muted">{t("New table")}</span>
-            <div className="flex flex-wrap gap-2">
-              {[[2, 2], [3, 3], [4, 3], [5, 4], [8, 5]].map(([r, c]) => <button key={`${r}x${c}`} type="button" className="btn h-8" onMouseDown={(e) => e.preventDefault()} onClick={() => table(r, c)}>{c} × {r}</button>)}
-            </div>
-            <span className="text-[13px] text-muted">{state.table ? t("This table") : t("Put the cursor in a table to change it.")}</span>
-            <div className="grid grid-cols-2 gap-2">
-              {([["rowAbove", N_("Row above")], ["rowBelow", N_("Row below")], ["colLeft", N_("Column left")], ["colRight", N_("Column right")], ["merge", N_("Merge cells")], ["split", N_("Split cell")], ["delRow", N_("Delete row")], ["delCol", N_("Delete column")], ["delTable", N_("Delete table")]] as const).map(([op, l]) => (
-                <button key={op} type="button" className="btn h-8 justify-start" disabled={!state.table || (op === "split" && !state.merged)} onMouseDown={(e) => e.preventDefault()} onClick={() => tableOp(op)}>{t(l)}</button>
-              ))}
-              <label className={`btn h-8 cursor-pointer justify-start ${state.table ? "" : "pointer-events-none opacity-50"}`} onMouseDown={() => restore()}><span className="h-3.5 w-3.5 rounded-sm border border-line bg-[#fde68a]" />{t("Cell shading")}<input type="color" aria-label={t("Cell shading")} defaultValue="#fde68a" className="sr-only" onChange={(e) => shade(e.target.value)} /></label>
-            </div>
-          </Pop>
-        )}
-        {pop === "find" && (
-          <Pop title={t("Find and replace")} onClose={() => setPop("")}>
-            <input className="field h-9" aria-label={t("Find")} placeholder={t("Find")} value={find.q} onChange={(e) => setFind({ ...find, q: e.target.value, n: matches(e.target.value, find.match).length })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); findNext(); } }} autoFocus />
-            <input className="field h-9" aria-label={t("Replace with")} placeholder={t("Replace with")} value={find.r} onChange={(e) => setFind({ ...find, r: e.target.value })} />
-            <label className="flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={find.match} onChange={(e) => setFind({ ...find, match: e.target.checked, n: matches(find.q, e.target.checked).length })} />{t("Match case")}</label>
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className="btn h-9" onClick={findNext}><Search size={15} />{t("Next")}</button>
-              <button type="button" className="btn h-9" onClick={replaceOne}><Replace size={15} />{t("Replace")}</button>
-              <button type="button" className="btn h-9" onClick={replaceAll}>{t("Replace all")}</button>
-              <span className="text-[13px] text-muted" aria-live="polite">{find.q ? t("{n} found", { n: find.n }) : ""}</span>
-            </div>
-          </Pop>
-        )}
-        {pop === "page" && (
-          <Pop title={t("Page setup")} onClose={() => setPop("")}>
-            <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Paper")}<select className="field h-9" value={paper.size} onChange={(e) => setP({ size: e.target.value as Paper["size"] })}>{(Object.keys(PAPERS) as Paper["size"][]).map((k) => <option key={k} value={k}>{PAPERS[k][2]} ({PAPERS[k][0]} × {PAPERS[k][1]} mm)</option>)}</select></label>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Orientation")}<select className="field h-9" value={paper.land ? "l" : "p"} onChange={(e) => setP({ land: e.target.value === "l" })}><option value="p">{t("Portrait")}</option><option value="l">{t("Landscape")}</option></select></label>
-              <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Margins")}<select className="field h-9" value={String(paper.margin)} onChange={(e) => setP({ margin: +e.target.value })}>{MARGINS.map(([v, l]) => <option key={v} value={String(v)}>{t(l)}</option>)}{!MARGINS.some(([v]) => v === paper.margin) && <option value={String(paper.margin)}>{paper.margin} mm</option>}</select></label>
-            </div>
-            <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Header")}<input className="field h-9" aria-label={t("Header")} placeholder={t("Text at the top of every page")} value={paper.head ?? ""} onChange={(e) => setP({ head: e.target.value })} /></label>
-            <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Footer")}<input className="field h-9" aria-label={t("Footer")} placeholder={t("Text at the bottom of every page")} value={paper.foot ?? ""} onChange={(e) => setP({ foot: e.target.value })} /></label>
-            <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Page numbers")}<select className="field h-9" value={paper.num ?? ""} onChange={(e) => setP({ num: e.target.value as Paper["num"] })}><option value="">{t("None")}</option><option value="c">{t("Bottom, centred")}</option><option value="r">{t("Bottom, right")}</option><option value="of">{t("“Page 1 of 3”")}</option></select></label>
-            <p className="text-[12px] text-muted">{t("Header, footer and page numbers go on every page of the saved Word and PDF files.")}</p>
-          </Pop>
-        )}
+          </form>
+        </Pop>
+        <Pop open={pop === "table"} title={t("Table")} onClose={() => setPop("")}>
+          <span className="text-[13px] text-muted">{t("New table")}</span>
+          <div className="flex flex-wrap gap-2">
+            {[[2, 2], [3, 3], [4, 3], [5, 4], [8, 5]].map(([r, c]) => <button key={`${r}x${c}`} type="button" className="btn h-8" onMouseDown={(e) => e.preventDefault()} onClick={() => table(r, c)}>{c} × {r}</button>)}
+          </div>
+          <span className="text-[13px] text-muted">{state.table ? t("This table") : t("Put the cursor in a table to change it.")}</span>
+          <div className="grid grid-cols-2 gap-2">
+            {([["rowAbove", N_("Row above")], ["rowBelow", N_("Row below")], ["colLeft", N_("Column left")], ["colRight", N_("Column right")], ["merge", N_("Merge cells")], ["split", N_("Split cell")], ["delRow", N_("Delete row")], ["delCol", N_("Delete column")], ["delTable", N_("Delete table")]] as const).map(([op, l]) => (
+              <button key={op} type="button" className="btn h-8 justify-start" disabled={!state.table || (op === "split" && !state.merged)} onMouseDown={(e) => e.preventDefault()} onClick={() => tableOp(op)}>{t(l)}</button>
+            ))}
+            <label className={`btn h-8 cursor-pointer justify-start ${state.table ? "" : "pointer-events-none opacity-50"}`} onMouseDown={() => restore()}><span className="h-3.5 w-3.5 rounded-sm border border-line bg-[#fde68a]" />{t("Cell shading")}<input type="color" aria-label={t("Cell shading")} defaultValue="#fde68a" className="sr-only" onChange={(e) => shade(e.target.value)} /></label>
+          </div>
+        </Pop>
+        <Pop open={pop === "find"} title={t("Find and replace")} onClose={() => setPop("")}>
+          <input className="field h-9" aria-label={t("Find")} placeholder={t("Find")} value={find.q} onChange={(e) => setFind({ ...find, q: e.target.value, n: matches(e.target.value, find.match).length })} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); findNext(); } }} autoFocus />
+          <input className="field h-9" aria-label={t("Replace with")} placeholder={t("Replace with")} value={find.r} onChange={(e) => setFind({ ...find, r: e.target.value })} />
+          <label className="flex items-center gap-1.5 text-[13px]"><input type="checkbox" checked={find.match} onChange={(e) => setFind({ ...find, match: e.target.checked, n: matches(find.q, e.target.checked).length })} />{t("Match case")}</label>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn h-9" onClick={findNext}><Search size={15} />{t("Next")}</button>
+            <button type="button" className="btn h-9" onClick={replaceOne}><Replace size={15} />{t("Replace")}</button>
+            <button type="button" className="btn h-9" onClick={replaceAll}>{t("Replace all")}</button>
+            <span className="text-[13px] text-muted" aria-live="polite">{find.q ? t("{n} found", { n: find.n }) : ""}</span>
+          </div>
+        </Pop>
+        <Pop open={pop === "page"} title={t("Page setup")} onClose={() => setPop("")}>
+          <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Paper")}<select className="field h-9" value={paper.size} onChange={(e) => setP({ size: e.target.value as Paper["size"] })}>{(Object.keys(PAPERS) as Paper["size"][]).map((k) => <option key={k} value={k}>{PAPERS[k][2]} ({PAPERS[k][0]} × {PAPERS[k][1]} mm)</option>)}</select></label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Orientation")}<select className="field h-9" value={paper.land ? "l" : "p"} onChange={(e) => setP({ land: e.target.value === "l" })}><option value="p">{t("Portrait")}</option><option value="l">{t("Landscape")}</option></select></label>
+            <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Margins")}<select className="field h-9" value={String(paper.margin)} onChange={(e) => setP({ margin: +e.target.value })}>{MARGINS.map(([v, l]) => <option key={v} value={String(v)}>{t(l)}</option>)}{!MARGINS.some(([v]) => v === paper.margin) && <option value={String(paper.margin)}>{paper.margin} mm</option>}</select></label>
+          </div>
+          <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Header")}<input className="field h-9" aria-label={t("Header")} placeholder={t("Text at the top of every page")} value={paper.head ?? ""} onChange={(e) => setP({ head: e.target.value })} /></label>
+          <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Footer")}<input className="field h-9" aria-label={t("Footer")} placeholder={t("Text at the bottom of every page")} value={paper.foot ?? ""} onChange={(e) => setP({ foot: e.target.value })} /></label>
+          <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Page numbers")}<select className="field h-9" value={paper.num ?? ""} onChange={(e) => setP({ num: e.target.value as Paper["num"] })}><option value="">{t("None")}</option><option value="c">{t("Bottom, centred")}</option><option value="r">{t("Bottom, right")}</option><option value="of">{t("“Page 1 of 3”")}</option></select></label>
+          <p className="text-[12px] text-muted">{t("Header, footer and page numbers go on every page of the saved Word and PDF files.")}</p>
+        </Pop>
         {img && imgBox && !pop && (
           <Pop title={t("Picture")} onClose={() => setImg(null)}>
             <span className="text-[13px] text-muted">{t("Picture width")}</span>

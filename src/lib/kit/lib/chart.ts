@@ -11,7 +11,7 @@ const short = (n: number) => Math.abs(n) >= 1e9 ? `${+(n / 1e9).toFixed(1)}B` : 
 export type Series = { name: string; values: number[] };
 
 // `size`: the picture in px (240–8,000 wide, 200–8,000 high; 840 × 460 by default).
-export function chart(kind: string, labels: string[], series: Series[], title = "", size?: { w: number; h: number }) {
+export function chart(kind: string, labels: string[], series: Series[], title = "", size?: { w: number; h: number }, palette: string[] = PALETTE) {
   const W = Math.round(Math.min(8000, Math.max(240, size?.w || 840))), H = Math.round(Math.min(8000, Math.max(200, size?.h || 460))), L = 64, R = 24, T = title ? 56 : 28, B = 72;
   const head = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="system-ui,sans-serif"><rect width="100%" height="100%" fill="#fff"/>${title ? `<text x="${W / 2}" y="32" text-anchor="middle" font-size="18" font-weight="600" fill="#1d1d1b">${esc(title)}</text>` : ""}`;
   if (kind === "pie" || kind === "donut") {
@@ -33,10 +33,10 @@ export function chart(kind: string, labels: string[], series: Series[], title = 
       const p = (a: number, rr: number) => `${cx + rr * Math.cos(a)} ${cy + rr * Math.sin(a)}`;
       const d = v.length === 1 ? `M ${cx - r} ${cy} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0` : `M ${cx} ${cy} L ${p(a0, r)} A ${r} ${r} 0 ${large} 1 ${p(a1, r)} Z`;
       a0 = a1;
-      return `<path d="${d}" fill="${PALETTE[i % PALETTE.length]}" stroke="#fff" stroke-width="2"/>`;
+      return `<path d="${d}" fill="${palette[i % palette.length]}" stroke="#fff" stroke-width="2"/>`;
     }).join("");
     const hole = kind === "donut" ? `<circle cx="${cx}" cy="${cy}" r="${r * 0.55}" fill="#fff"/>` : "";
-    const legend = labels.slice(0, rows).map((l, i) => `<rect x="${lx}" y="${T + 10 + i * 26}" width="14" height="14" rx="3" fill="${PALETTE[i % PALETTE.length]}"/><text x="${lx + 22}" y="${T + 22 + i * 26}" font-size="14" fill="#333">${esc(l)} · ${((Math.max(0, v[i]) / total) * 100).toFixed(1)}%</text>`).join("");
+    const legend = labels.slice(0, rows).map((l, i) => `<rect x="${lx}" y="${T + 10 + i * 26}" width="14" height="14" rx="3" fill="${palette[i % palette.length]}"/><text x="${lx + 22}" y="${T + 22 + i * 26}" font-size="14" fill="#333">${esc(l)} · ${((Math.max(0, v[i]) / total) * 100).toFixed(1)}%</text>`).join("");
     return `${head}${slices}${hole}${legend}</svg>`;
   }
   const all = series.flatMap((s) => s.values).filter(Number.isFinite);
@@ -51,20 +51,20 @@ export function chart(kind: string, labels: string[], series: Series[], title = 
   let body = "";
   if (kind === "bar") {
     const bw = (pw / n) * 0.8 / series.length;
-    body = series.map((s, si) => s.values.map((v, i) => `<rect x="${L + i * (pw / n) + (pw / n) * 0.1 + si * bw}" y="${Math.min(y(v), y(0))}" width="${Math.max(1, bw - 2)}" height="${Math.abs(y(0) - y(v))}" rx="3" fill="${PALETTE[si % PALETTE.length]}"/>`).join("")).join("");
+    body = series.map((s, si) => s.values.map((v, i) => `<rect x="${L + i * (pw / n) + (pw / n) * 0.1 + si * bw}" y="${Math.min(y(v), y(0))}" width="${Math.max(1, bw - 2)}" height="${Math.abs(y(0) - y(v))}" rx="3" fill="${palette[si % palette.length]}"/>`).join("")).join("");
   } else if (kind === "scatter") {
-    body = series.map((s, si) => s.values.map((v, i) => `<circle cx="${L + (i + 0.5) * (pw / n)}" cy="${y(v)}" r="4.5" fill="${PALETTE[si % PALETTE.length]}" fill-opacity="0.75"/>`).join("")).join("");
+    body = series.map((s, si) => s.values.map((v, i) => `<circle cx="${L + (i + 0.5) * (pw / n)}" cy="${y(v)}" r="4.5" fill="${palette[si % palette.length]}" fill-opacity="0.75"/>`).join("")).join("");
   } else {
     body = series.map((s, si) => {
       const pts = s.values.map((v, i) => `${L + (i + 0.5) * (pw / n)},${y(v)}`);
-      const c = PALETTE[si % PALETTE.length];
+      const c = palette[si % palette.length];
       const area = kind === "area" ? `<polygon points="${L + 0.5 * (pw / n)},${y(0)} ${pts.join(" ")} ${L + (s.values.length - 0.5) * (pw / n)},${y(0)}" fill="${c}" fill-opacity="0.18"/>` : "";
       return `${area}<polyline points="${pts.join(" ")}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>${n <= 60 ? s.values.map((v, i) => `<circle cx="${L + (i + 0.5) * (pw / n)}" cy="${y(v)}" r="3" fill="${c}"/>`).join("") : ""}`;
     }).join("");
   }
   // Series names side by side, as many to a row as the width takes; extra rows grow the picture.
   const per = Math.max(1, Math.floor((W - L - R) / 150)), extra = series.length > 1 ? (Math.ceil(series.length / per) - 1) * 18 : 0;
-  const legend = series.length > 1 ? series.map((s, i) => { const lx = L + (i % per) * 150, ly = H - 22 + Math.floor(i / per) * 18; return `<rect x="${lx}" y="${ly}" width="12" height="12" rx="3" fill="${PALETTE[i % PALETTE.length]}"/><text x="${lx + 18}" y="${ly + 10}" font-size="13" fill="#333">${esc(s.name.slice(0, 18))}</text>`; }).join("") : "";
+  const legend = series.length > 1 ? series.map((s, i) => { const lx = L + (i % per) * 150, ly = H - 22 + Math.floor(i / per) * 18; return `<rect x="${lx}" y="${ly}" width="12" height="12" rx="3" fill="${palette[i % palette.length]}"/><text x="${lx + 18}" y="${ly + 10}" font-size="13" fill="#333">${esc(s.name.slice(0, 18))}</text>`; }).join("") : "";
   const top = extra ? head.replace(`viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"`, `viewBox="0 0 ${W} ${H + extra}" width="${W}" height="${H + extra}"`) : head;
   return `${top}${grid}<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="#bbb"/>${body}${xl}${legend}</svg>`;
 }
