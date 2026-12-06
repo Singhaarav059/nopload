@@ -85,12 +85,22 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
         )}
 
         <div className="tp-more">
+          <div className="tp-row">
           <section className="tp-steps" aria-labelledby="tp-steps">
             <h2 id="tp-steps" className="tp-h2">{guide.howTo}</h2>
             <ol className="tp-steps-list">
               {guide.steps.map((x, i) => <li key={i}><p>{x}</p></li>)}
             </ol>
           </section>
+          <aside className="tp-why" aria-label={t["tp.private"]}>
+            <p className="tp-why-title">{t["tp.private"]}</p>
+            <ul>
+              <li><b>{t["privacy.zero"]}</b><span>{t["home.privateBadge"]}</span></li>
+              <li><b>{t["home.promise2"]}</b></li>
+              <li><b>{t["home.promise1"].split(".")[0]}</b></li>
+            </ul>
+          </aside>
+        </div>
           <details className="tp-details">
             <summary className="tp-details-sum">{ui("page.about", { name: tool.name })}</summary>
           <section className="tp-about">

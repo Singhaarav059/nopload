@@ -88,12 +88,22 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
       </div>
 
       <div data-web-only className="tp-more">
+        <div className="tp-row">
         <section className="tp-steps" aria-labelledby="tp-steps">
           <h2 id="tp-steps" className="tp-h2">{c.howTo}</h2>
           <ol className="tp-steps-list">
             {steps.map((s, i) => <li key={i}><p>{s}</p></li>)}
           </ol>
         </section>
+          <aside className="tp-why" aria-label={t["tp.private"]}>
+            <p className="tp-why-title">{t["tp.private"]}</p>
+            <ul>
+              <li><b>{t["privacy.zero"]}</b><span>{t["home.privateBadge"]}</span></li>
+              <li><b>{t["home.promise2"]}</b></li>
+              <li><b>{t["home.promise1"].split(".")[0]}</b></li>
+            </ul>
+          </aside>
+        </div>
 
         <details className="tp-details">
           <summary className="tp-details-sum">{format(t["tp.about"], { name: c.name })}</summary>
