@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Download, Loader2, ZoomIn } from "lucide-react";
 import { useI18n } from "../I18n";
 import type { Proof, ProofWord } from "@/lib/pdf/common";
-import { PROOF_BELOW } from "@/lib/pdf/ocr-proof";
+import { PROOF_BELOW } from "@/lib/pdf/proof-below";
 
 type Page = { page: number; turns: number; words: ProofWord[] };
 type Pick = { p: number; w: number } | null;

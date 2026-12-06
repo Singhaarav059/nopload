@@ -6,7 +6,7 @@ import { pdfBlob, type Proof } from "./common";
 import { addInvisibleText } from "./textlayer";
 
 // Words read with less confidence than this are underlined for proofreading.
-export const PROOF_BELOW = 80;
+export { PROOF_BELOW } from "./proof-below";
 
 // The corrected words onto the file as it was read: the text layer and page turns exactly as the
 // reading wrote them, with the words as proofread (those turned off are left out).
