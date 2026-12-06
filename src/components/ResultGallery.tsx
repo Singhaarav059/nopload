@@ -305,7 +305,9 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
           <button type="button" className="btn btn-quiet btn-sm" onClick={() => remove(chosen.map((i) => i.id))} disabled={!chosen.length}><Trash2 size={14} /> {t("gal.removeSelected")}</button>
           {extra?.(chosen)}
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-muted">
+        <details className="group text-[13px] text-muted" open={useTemplate || undefined}>
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1 font-medium text-ink-2 [&::-webkit-details-marker]:hidden">{t("ws.options")}<span aria-hidden className="transition-transform group-open:rotate-180">▾</span></summary>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
           <label className="flex items-center gap-1.5">{t("gal.zipName")}<input className="field h-8 w-44 px-2" value={name} onChange={(e) => setName(e.target.value)} />.zip</label>
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={squeeze} onChange={(e) => setSqueeze(e.target.checked)} />{t("gal.squeeze")}</label>
           {hasFolders && <label className="flex items-center gap-1.5"><input type="checkbox" checked={folders} onChange={(e) => setFolders(e.target.checked)} />{t("gal.folders")}</label>}
@@ -315,7 +317,9 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
           <NameTemplate value={naming} onChange={(v) => setNaming({ ...v, on: true })} samples={[]} preview={list.map((i) => i.name)}
             labels={{ title: t("gal.nameTitle"), template: t("gal.nameTemplate"), tokens: t("gal.nameTokens"), prefix: t("gal.namePrefix"), suffix: t("gal.nameSuffix"), start: t("gal.nameStart"), reset: t("gal.nameReset") }} />
         )}
-        <p className={`text-[12.5px] ${tooBig ? "text-danger" : "text-muted"}`} role={tooBig ? "alert" : undefined}>{t(tooBig ? "gal.zipOver" : "gal.zipLimit")}</p>
+        <p className="mt-2 text-[12.5px] text-muted">{t("gal.zipLimit")}</p>
+        </details>
+        {tooBig && <p className="text-[12.5px] text-danger" role="alert">{t("gal.zipOver")}</p>}
       </div>
 
       {idx >= 0 && typeof document !== "undefined" && createPortal(<Lightbox items={list} index={idx} onIndex={(k) => setOpen(list[k].id)} onClose={() => setOpen(null)} selected={sel.has(list[idx].id)} onSelect={() => toggle(list[idx].id, false)} locale={locale} t={t} />, document.body)}
