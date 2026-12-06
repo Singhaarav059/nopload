@@ -1033,3 +1033,10 @@ button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: #1F2B
 .kw-shell { gap: 14px; align-content: center; }
 .kw-shell-ico { width: 56px; height: 56px; border-radius: 16px; background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231F2B4D' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2'/%3E%3C/svg%3E") center / 26px no-repeat; }
 :root[data-theme="dark"] .kw-shell-ico { background-color: #10141C; filter: invert(1) hue-rotate(180deg); }
+/* 404: a long title (Japanese, German) stays in its own column */
+.nf2-copy { min-width: 0; }
+.nf2-title { font-size: clamp(2.6rem, 5vw, 4.6rem) !important; overflow-wrap: anywhere; line-break: strict; }
+.nf2-title .mk-wrap { white-space: normal !important; display: inline; }
+.nf2-title:lang(ja), .nf2-title:lang(zh), .nf2-title:lang(ko), .nf2-title:lang(th) { font-size: clamp(1.9rem, 3vw, 2.7rem) !important; line-height: 1.2; }
+:is(:lang(ja), :lang(zh), :lang(ko), :lang(th)) .nf2-title .mk-wrap { white-space: nowrap !important; }
+@media (max-width: 760px) { .nf2-art .note, .nf2-art [class*="note"] { display: none; } }
