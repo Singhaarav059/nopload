@@ -161,7 +161,7 @@ export function HeroScene({ badge }: { badge: string }) {
           <span className="h-2.5 w-2.5 rounded-full bg-[#ff8a7a]" />
           <span className="h-2.5 w-2.5 rounded-full bg-[#ffcf66]" />
           <span className="h-2.5 w-2.5 rounded-full bg-[#6fd6a0]" />
-          <span data-cat="organize" className="pill ms-auto h-6 max-w-[70%] truncate px-2.5 text-[11px]">
+          <span data-cat="organize" className="pill ms-auto h-6 max-w-[70%] truncate px-2.5 text-[12px]">
             <ShieldCheck size={12} strokeWidth={2} className="shrink-0" />
             <span className="truncate">{badge}</span>
           </span>

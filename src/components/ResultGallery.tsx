@@ -112,7 +112,7 @@ function Thumb({ item, big = false }: { item: GalleryItem; big?: boolean }) {
       ) : kind === "video" && url ? (
         <video src={`${url}#t=0.1`} muted preload="metadata" className="h-full w-full object-contain" />
       ) : (
-        <span className="grid justify-items-center gap-1 text-muted">{icon}<span className="text-[11px] font-medium uppercase">{extOf(item.name).slice(1) || "file"}</span></span>
+        <span className="grid justify-items-center gap-1 text-muted">{icon}<span className="text-[12px] font-medium uppercase">{extOf(item.name).slice(1) || "file"}</span></span>
       )}
     </div>
   );
@@ -335,7 +335,7 @@ function ItemRow({ item, renaming, onRename, onStartRename, onRemove, compact = 
       ) : (
         <span className={`min-w-0 flex-1 ${compact ? "basis-full px-0.5" : ""}`} title={item.detail ? `${item.name} · ${item.detail}` : item.name}>
           <span className="block truncate font-mono">{item.name}</span>
-          {item.detail && <span className={`block text-muted ${compact ? "truncate text-[11px]" : "text-[12px]"}`} data-file-note>{item.detail}</span>}
+          {item.detail && <span className={`block text-muted ${compact ? "truncate text-[12px]" : "text-[12px]"}`} data-file-note>{item.detail}</span>}
         </span>
       )}
       {!compact && <span className="shrink-0 tabular text-muted">{size(item.blob.size, locale)}</span>}

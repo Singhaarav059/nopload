@@ -1,0 +1,102 @@
+/* The comic: the home page's scroll-told opening and the family panels. Black ink, flat paper, two spot colours,
+   one peach accent for the action. Scrubbing moves it only when motion is welcome; otherwise it is a plain strip. */
+
+.comic { position: relative; height: 340svh; margin-top: 8px; --hdr: 60px; }
+.comic-stage { position: sticky; top: calc(var(--hdr) + 8px); height: calc(100svh - var(--hdr) - 24px); }
+:root[data-tabs] .comic-stage { height: calc(100svh - var(--hdr) - var(--tabbar-h) - 28px); }
+.comic-panels { list-style: none; margin: 0; padding: 0; position: relative; height: 100%; }
+.comic-panel {
+  position: absolute; inset: 0 12px 12px 0; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; gap: clamp(16px, 3vw, 48px);
+  padding: clamp(18px, 3.4vw, 52px); overflow: hidden; background: var(--surface); color: var(--ink);
+  border: 4px solid var(--ink); border-radius: 10px; box-shadow: 10px 10px 0 var(--ink); will-change: transform;
+}
+.comic-panel:nth-child(n + 2) { visibility: hidden; display: block; padding: 0; }
+.comic[data-live] .comic-panel { visibility: visible; }
+.comic-art { width: 100%; height: 100%; max-height: 100%; min-height: 0; }
+.comic-panel:nth-child(n + 2) .comic-art { position: absolute; inset: 18px; width: calc(100% - 36px); height: calc(100% - 36px); }
+.comic-copy { min-width: 0; }
+.comic-panel:nth-child(n + 2) .comic-copy { display: contents; }
+
+.comic-title { margin: 0; font-family: var(--display-family); font-weight: var(--display-weight); font-size: clamp(3rem, 8.5vw, 7.5rem); line-height: 0.92; letter-spacing: -0.005em; text-transform: uppercase; text-wrap: balance; }
+.comic-title mark { background: linear-gradient(transparent 14%, var(--brand) 14% 90%, transparent 90%); color: var(--ink); padding: 0 0.1em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.comic-lede { margin: 18px 0 0; max-width: 34rem; font-size: clamp(15px, 1.6vw, 18px); line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
+.comic-cta { margin-top: 26px; gap: 10px; border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
+.comic-cta:hover { translate: -1px -1px; box-shadow: 6px 6px 0 var(--ink); }
+
+.comic-cap {
+  position: absolute; left: 20px; bottom: 20px; z-index: 2; max-width: min(540px, calc(100% - 40px)); margin: 0; display: flex; align-items: baseline; gap: 12px; padding: 10px 16px 10px 10px;
+  background: var(--bg); color: var(--ink); border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--ink);
+  font-family: var(--display-family); font-size: clamp(14px, 1.5vw, 18px); line-height: 1.15; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.comic-cap b { flex: none; padding: 0 9px; background: var(--ink); color: var(--bg); font-weight: var(--display-weight); }
+.comic-bubble {
+  position: absolute; right: clamp(14px, 4vw, 40px); top: clamp(14px, 5vw, 44px); z-index: 2; max-width: min(300px, 58%); margin: 0; padding: 14px 18px;
+  background: var(--bg); color: var(--ink); border: 3px solid var(--ink); border-radius: 22px; font-size: clamp(15px, 1.7vw, 19px); font-weight: 650; line-height: 1.3;
+}
+.comic-bubble::after { content: ""; position: absolute; left: 26px; bottom: -17px; width: 22px; height: 22px; background: var(--bg); border-right: 3px solid var(--ink); border-bottom: 3px solid var(--ink); rotate: 45deg; translate: 0 -3px; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+
+.comic-nav { position: absolute; right: 30px; bottom: 26px; z-index: 5; display: flex; align-items: center; gap: 14px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.comic-dots { display: inline-flex; gap: 6px; }
+.comic-dots i { width: 10px; height: 10px; border: 2px solid var(--ink); border-radius: 50%; background: transparent; }
+.comic[data-step="0"] .comic-dots i[data-i="0"], .comic[data-step="1"] .comic-dots i[data-i="1"], .comic[data-step="2"] .comic-dots i[data-i="2"], .comic[data-step="3"] .comic-dots i[data-i="3"] { background: var(--ink); }
+.comic-scroll { display: none; }
+.comic[data-step="0"] .comic-scroll { display: inline; }
+
+@media (max-width: 720px) {
+  .comic { --hdr: 56px; }
+  .comic-panel { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; border-width: 3px; box-shadow: 7px 7px 0 var(--ink); }
+  .comic-title-panel .comic-art { max-height: 30svh; }
+  .comic-title { font-size: clamp(2.8rem, 15vw, 4.6rem); }
+  .comic-lede { margin-top: 12px; }
+  .comic-cta { margin-top: 16px; }
+  .comic-cap { left: 12px; bottom: 12px; padding: 8px 12px 8px 8px; }
+  .comic-nav { right: 16px; bottom: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comic { height: auto; }
+  .comic-stage { position: static; height: auto; }
+  .comic-panels { display: grid; gap: 26px; height: auto; }
+  .comic-panel { position: relative; inset: auto; min-height: 340px; visibility: visible !important; }
+  .comic-panel:nth-child(n + 2) { min-height: 300px; }
+  .comic-nav { display: none; }
+}
+
+/* Family panels: the tool families as panels of a comic page. */
+.famp { margin-top: clamp(56px, 8vw, 104px); }
+.famp-grid { list-style: none; margin: 22px 0 0; padding: 0 8px 8px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 20px; }
+.famp-panel {
+  position: relative; display: grid; align-content: end; gap: 4px; min-height: 152px; padding: 16px; overflow: hidden; text-decoration: none; color: var(--ink);
+  background: var(--surface); border: 3px solid var(--ink); border-radius: 6px; box-shadow: 6px 6px 0 var(--ink); rotate: var(--tilt, 0deg);
+  transition: rotate 260ms var(--ease-out), translate 260ms var(--ease-out), box-shadow 260ms var(--ease-out);
+}
+.famp-panel:hover, .famp-panel:focus-visible { rotate: 0deg; translate: -2px -2px; box-shadow: 9px 9px 0 var(--ink); }
+.famp-spot { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 54px; height: 54px; border: 3px solid var(--ink); border-radius: 50%; background: color-mix(in oklab, var(--fam) 50%, var(--bg)); color: var(--ink); }
+.famp-name { font-weight: 600; font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.01em; }
+.famp-n { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { .famp-panel { transition: none; } }
+
+/* The strip at the head of a tool page: three small panels beside the title, a bubble under them. */
+.cstrip { display: grid; gap: 10px; justify-items: start; min-width: 0; }
+.cstrip-row { list-style: none; margin: 0; padding: 0 6px 6px 0; display: flex; gap: 10px; }
+.cstrip-p { position: relative; width: clamp(92px, 10vw, 120px); aspect-ratio: 4 / 3; border: 3px solid var(--ink); border-radius: 4px; background: var(--surface); box-shadow: 4px 4px 0 var(--ink); overflow: hidden; }
+.cstrip-p:nth-child(2) { rotate: 1.2deg; }
+.cstrip-p:nth-child(3) { rotate: -1deg; }
+.cstrip-p svg { display: block; width: 100%; height: 100%; }
+.cstrip-p b { position: absolute; left: 0; top: 0; padding: 0 6px; background: var(--ink); color: var(--bg); font-family: var(--display-family); font-weight: var(--display-weight); font-size: 12px; line-height: 17px; }
+.cstrip-bubble { position: relative; margin: 6px 0 0 8px; padding: 6px 12px; border: 2px solid var(--ink); border-radius: 14px; background: var(--bg); color: var(--ink); font-size: 12.5px; font-weight: 650; line-height: 1.3; }
+.cstrip-bubble::before { content: ""; position: absolute; right: 36px; top: -9px; width: 12px; height: 12px; background: var(--bg); border-left: 2px solid var(--ink); border-top: 2px solid var(--ink); rotate: 45deg; }
+@media (prefers-reduced-motion: no-preference) {
+  .cstrip-p { animation: cstrip-in 520ms var(--ease-out) both; animation-delay: calc(var(--i) * 130ms + 120ms); }
+  .cstrip-bubble { animation: cstrip-pop 420ms var(--ease-spring) 620ms both; }
+}
+@keyframes cstrip-in { from { opacity: 0; translate: 26px 0; rotate: 5deg; } }
+@keyframes cstrip-pop { from { opacity: 0; scale: 0.85; } }
+.tp-head:has(> .tp-head-still):has(> .cstrip) { grid-template-columns: auto minmax(0, 1fr) auto; }
+.tp-head:has(> .cstrip):not(:has(> .tp-head-still)) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 24px; }
+@media (max-width: 860px) {
+  .tp-head:has(> .cstrip) { grid-template-columns: auto minmax(0, 1fr); }
+  .tp-head:has(> .cstrip):not(:has(> .tp-head-still)) { grid-template-columns: minmax(0, 1fr); }
+  .tp-head > .cstrip { grid-column: 1 / -1; }
+  .cstrip-p { width: clamp(84px, 24vw, 108px); }
+}

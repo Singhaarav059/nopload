@@ -185,7 +185,7 @@ export function Header() {
             {/* Named by its visible words (an aria-label must contain them, WCAG 2.5.3), the key hint left out. */}
             <Search size={15} strokeWidth={1.75} aria-hidden />
             <span className="flex-1 text-start">{t("home.searchPlaceholder")}</span>
-            <kbd aria-hidden className="rounded border border-line px-1.5 font-mono text-[11px] leading-5">/</kbd>
+            <kbd aria-hidden className="rounded border border-line px-1.5 font-mono text-[12px] leading-5">/</kbd>
           </button>
           <button type="button" data-tabs-hide className="icon-btn lg:hidden" aria-label={t("cmd.label")} title={t("cmd.label")} onClick={openCommandBar}>
             <Search size={18} strokeWidth={1.75} />

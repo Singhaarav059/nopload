@@ -58,7 +58,7 @@ export const fieldShape = (kind: FieldKind): React.CSSProperties =>
 export function FieldPreview({ item, px }: { item: EditorItem; px: number }) {
   const { t } = useI18n();
   const options = (item.options ?? []).filter((o) => o.trim());
-  const label = <span className="absolute left-1 top-0 text-[10px] text-accent">{item.name}{item.required ? " *" : ""}</span>;
+  const label = <span className="absolute left-1 top-0 text-[12px] text-accent">{item.name}{item.required ? " *" : ""}</span>;
   if (item.kind === "radio") {
     return (
       <div className="flex h-full flex-col text-black">
@@ -72,12 +72,12 @@ export function FieldPreview({ item, px }: { item: EditorItem; px: number }) {
     );
   }
   if (item.kind === "dropdown") {
-    return <>{label}<span className="absolute inset-y-0 left-1 flex items-end pb-0.5 text-[11px] text-black/70">{options[0]}</span><ChevronDown size={14} className="absolute right-1 top-1/2 -translate-y-1/2 text-accent" /></>;
+    return <>{label}<span className="absolute inset-y-0 left-1 flex items-end pb-0.5 text-[12px] text-black/70">{options[0]}</span><ChevronDown size={14} className="absolute right-1 top-1/2 -translate-y-1/2 text-accent" /></>;
   }
   if (item.kind === "optionList") {
-    return <>{label}<div className="h-full overflow-hidden px-1 pt-3 text-[10px] leading-tight text-black/70">{options.map((o, i) => <div key={i} className="truncate">{o}</div>)}</div></>;
+    return <>{label}<div className="h-full overflow-hidden px-1 pt-3 text-[12px] leading-tight text-black/70">{options.map((o, i) => <div key={i} className="truncate">{o}</div>)}</div></>;
   }
-  if (item.kind === "dateField") return <>{label}<span className="absolute bottom-0.5 left-1 text-[10px] text-black/45">{item.dateFormat ?? "YYYY-MM-DD"}</span></>;
+  if (item.kind === "dateField") return <>{label}<span className="absolute bottom-0.5 left-1 text-[12px] text-black/45">{item.dateFormat ?? "YYYY-MM-DD"}</span></>;
   if (item.kind === "signatureField") {
     return <>{label}<span className="absolute inset-0 flex items-center justify-center gap-1 text-[12px] text-accent"><PenLine size={14} /> {t("ed.signHere")}</span></>;
   }
@@ -204,7 +204,7 @@ export function SuggestionBox({ s, onAccept, onReject }: { s: Suggestion; onAcce
   return (
     <div data-suggestion={s.kind} className="absolute rounded-sm border border-dashed border-[#d97706] bg-[#f59e0b]/15"
       style={{ left: `${s.x * 100}%`, top: `${s.y * 100}%`, width: `${s.w * 100}%`, height: `${s.h * 100}%` }} onPointerDown={stop}>
-      <span className="absolute bottom-full left-0 mb-0.5 flex items-center gap-0.5 whitespace-nowrap rounded bg-[#fffbeb] px-1 text-[10px] leading-4 text-[#92400e] shadow-sm">
+      <span className="absolute bottom-full left-0 mb-0.5 flex items-center gap-0.5 whitespace-nowrap rounded bg-[#fffbeb] px-1 text-[12px] leading-4 text-[#92400e] shadow-sm">
         {s.kind !== "checkbox" && <span className="max-w-[12rem] truncate pe-0.5">{label}</span>}
         <button className="grid h-4 w-4 place-items-center rounded hover:bg-[#fde68a]" aria-label={t("ed.acceptSuggestion", { label })} title={t("ed.acceptSuggestion", { label })} onClick={onAccept}><Check size={12} /></button>
         <button className="grid h-4 w-4 place-items-center rounded hover:bg-[#fde68a]" aria-label={t("ed.rejectSuggestion", { label })} title={t("ed.rejectSuggestion", { label })} onClick={onReject}><X size={12} /></button>

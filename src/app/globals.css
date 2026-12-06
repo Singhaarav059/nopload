@@ -6,34 +6,35 @@
    (src/lib/palette.ts). Geist for text and display, Caveat for the
    handwritten notes; all three fonts are committed in src/app/fonts. */
 :root {
-  --bg: #f1f4f8;
-  --surface: #fbfcfe;
-  --surface-2: #e7ecf3;
-  --ink: #0f1722;
-  --ink-2: #333f52;
-  --muted: #566377;
-  --line: #d9e0ea;
-  --line-strong: #bfc9d8;
-  --brand: #d9ad4f;
-  --brand-ink: #1b1507;
-  --brand-hover: #c99a3a;
+  --bg: #e9e8f8;
+  --surface: #ffffff;
+  --surface-2: #f5f4fc;
+  --ink: #062b40;
+  --ink-2: #2f5068;
+  --muted: #5a7487;
+  --line: rgb(8 48 72 / 0.15);
+  --line-strong: rgb(8 48 72 / 0.26);
+  --brand: #f5b69e;
+  --brand-ink: #062b40;
+  --brand-hover: #ffcdb8;
   --brand-fill: var(--brand);
-  --accent: #264682;
-  --coral: #a8803a;
-  --blush: #bfc9d8;
-  --danger: #b3382f;
-  --success: #2a62a8;
-  --focus: #2b6fd6;
-  --shadow: 0 1px 2px rgb(15 30 60 / 0.05), 0 12px 30px -18px rgb(15 30 60 / 0.16);
-  --shadow-lift: 0 2px 4px rgb(15 30 60 / 0.06), 0 30px 60px -28px rgb(15 30 60 / 0.26);
-  --plate-base: #fbfcfe;
+  --accent: #1f6fc5;
+  --coral: #b8502e;
+  --blush: rgb(8 48 72 / 0.26);
+  --powder: #1f6fc5;
+  --danger: #b03a2e;
+  --success: #1b7f57;
+  --focus: #1f6fc5;
+  --shadow: 0 1px 2px #0830481a, 0 18px 36px -14px #08304840;
+  --shadow-lift: 0 2px 4px #0830481f, 0 30px 56px -20px #08304859;
+  --plate-base: #ffffff;
   --plate-mix: 17%;
   --sun: #ffd45e;
   --sun-2: #ffbf3c;
   --sun-hi: #ffe9a6;
   --sun-ink: #1a1405;
-  --mint: #dbe6f4;
-  --mint-ink: #0e1a2e;
+  --mint: #f2f0e9;
+  --mint-ink: #062b40;
   --radius: 18px;
   --organize-tint: color-mix(in oklab, #cf533b 16%, var(--surface));
   --organize-ink: var(--ink);
@@ -49,73 +50,99 @@
   --security-ink: var(--ink);
   --tint: var(--edit-tint);
   --tint-ink: var(--edit-ink);
-  --display-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-  --display-weight: 800;
-  --display-track: -0.045em;
-  --display-leading: 1;
+  --display-family: var(--font-display), "Anton", var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --display-weight: 400;
+  --display-track: 0.012em;
+  --display-leading: 0.98;
   --hand: var(--font-hand), "Bradley Hand", "Segoe Print", cursive;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* The bench ladder (Lamplit Workbench, 12-06): five surfaces, three text steps, one lamp colour. */
+  --bg-0: #dcdbf0; --bg-1: #e9e8f8; --bg-2: #ffffff; --bg-3: #f5f4fc; --bg-4: #d9e6f7;
+  --text-1: #062b40; --text-2: #2f5068; --text-3: #5a7487;
+  --accent-hi: #ffcdb8; --accent-lo: #e89c80; --on-accent: #062b40; --accent-ink: #b8502e;
+  --blue: #1f6fc5; --blue-soft: #1f6fc533; --teal: #0e5a82;
+  --ok: #1b7f57; --warn: #8a5a00; --err: #b03a2e;
+  --paper: #f2f0e9; --paper-2: #e4e1d6; --paper-ink: #062b40;
+  --lamp-a: 0.55; --noise: 0.035;
 }
 
 /* Dark: the default (src/lib/theme.ts), or when the device asks and the
    system setting was chosen. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-  --bg: #0b0f17;
-  --surface: #111722;
-  --surface-2: #182030;
-  --ink: #e8ecf4;
-  --ink-2: #b3bccd;
-  --muted: #8793a8;
-  --line: #1e2837;
-  --line-strong: #2d3a50;
-  --brand: #e6c984;
-  --brand-ink: #1b1507;
-  --brand-hover: #efd699;
-  --accent: #9db8e8;
-  --coral: #d9bf84;
-  --blush: #2d3a50;
-  --danger: #f08a82;
-  --success: #8fb8ff;
-  --focus: #8fb8ff;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 36px -16px rgb(0 0 0 / 0.65);
-  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 30px 60px -24px rgb(0 0 0 / 0.7);
-  --plate-base: #141b28;
+  --bg: #062b40;
+  --surface: #0a3752;
+  --surface-2: #10476a;
+  --ink: #f2f0e9;
+  --ink-2: #c3d4e0;
+  --muted: #8da6b8;
+  --line: rgb(255 255 255 / 0.08);
+  --line-strong: rgb(255 255 255 / 0.15);
+  --brand: #f5b69e;
+  --brand-ink: #062b40;
+  --brand-hover: #ffcdb8;
+  --accent: #80b9f0;
+  --coral: #f5b69e;
+  --blush: #17587f;
+  --powder: #80b9f0;
+  --danger: #f28b82;
+  --success: #7fd6a8;
+  --focus: #80b9f0;
+  --shadow: 0 1px 2px #0000004d, 0 18px 40px -12px #00000080;
+  --shadow-lift: 0 2px 4px #00000055, 0 30px 60px -20px #000000a8;
+  --plate-base: #0a3752;
   --sun: #ffd45e;
   --sun-2: #ffbf3c;
   --sun-hi: #ffe9a6;
   --sun-ink: #1a1405;
   --plate-mix: 30%;
+  
+  --bg-0: #041c2a; --bg-1: #062b40; --bg-2: #0a3752; --bg-3: #10476a; --bg-4: #17587f;
+  --text-1: #f2f0e9; --text-2: #c3d4e0; --text-3: #8da6b8;
+  --accent-hi: #ffcdb8; --accent-lo: #e89c80; --on-accent: #062b40; --accent-ink: #f5b69e;
+  --blue: #80b9f0; --blue-soft: #80b9f033; --teal: #80b9f0;
+  --ok: #7fd6a8; --warn: #f2c46b; --err: #f28b82;
+  --paper: #f2f0e9; --paper-2: #e4e1d6; --paper-ink: #062b40;
+  --lamp-a: 1; --noise: 0.05;
+
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0b0f17;
-  --surface: #111722;
-  --surface-2: #182030;
-  --ink: #e8ecf4;
-  --ink-2: #b3bccd;
-  --muted: #8793a8;
-  --line: #1e2837;
-  --line-strong: #2d3a50;
-  --brand: #e6c984;
-  --brand-ink: #1b1507;
-  --brand-hover: #efd699;
-  --accent: #9db8e8;
-  --coral: #d9bf84;
-  --blush: #2d3a50;
-  --danger: #f08a82;
-  --success: #8fb8ff;
-  --focus: #8fb8ff;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 36px -16px rgb(0 0 0 / 0.65);
-  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 30px 60px -24px rgb(0 0 0 / 0.7);
-  --plate-base: #141b28;
+  --bg: #062b40;
+  --surface: #0a3752;
+  --surface-2: #10476a;
+  --ink: #f2f0e9;
+  --ink-2: #c3d4e0;
+  --muted: #8da6b8;
+  --line: rgb(255 255 255 / 0.08);
+  --line-strong: rgb(255 255 255 / 0.15);
+  --brand: #f5b69e;
+  --brand-ink: #062b40;
+  --brand-hover: #ffcdb8;
+  --accent: #80b9f0;
+  --coral: #f5b69e;
+  --blush: #17587f;
+  --powder: #80b9f0;
+  --danger: #f28b82;
+  --success: #7fd6a8;
+  --focus: #80b9f0;
+  --shadow: 0 1px 2px #0000004d, 0 18px 40px -12px #00000080;
+  --shadow-lift: 0 2px 4px #00000055, 0 30px 60px -20px #000000a8;
+  --plate-base: #0a3752;
   --sun: #ffd45e;
   --sun-2: #ffbf3c;
   --sun-hi: #ffe9a6;
   --sun-ink: #1a1405;
   --plate-mix: 30%;
+  --bg-0: #041c2a; --bg-1: #062b40; --bg-2: #0a3752; --bg-3: #10476a; --bg-4: #17587f;
+  --text-1: #f2f0e9; --text-2: #c3d4e0; --text-3: #8da6b8;
+  --accent-hi: #ffcdb8; --accent-lo: #e89c80; --on-accent: #062b40; --accent-ink: #f5b69e;
+  --blue: #80b9f0; --blue-soft: #80b9f033; --teal: #80b9f0;
+  --ok: #7fd6a8; --warn: #f2c46b; --err: #f28b82;
+  --paper: #f2f0e9; --paper-2: #e4e1d6; --paper-ink: #062b40;
+  --lamp-a: 1; --noise: 0.05;
 }
 :root { color-scheme: light dark; }
 :root[data-theme="light"] { color-scheme: light; }
@@ -133,6 +160,8 @@
 :root:is(:lang(ja), :lang(ko), :lang(zh-cn), :lang(zh-tw), :lang(ar), :lang(hi), :lang(mr), :lang(bn), :lang(ta), :lang(te), :lang(th), :lang(ur), :lang(fa)) {
   --display-track: -0.02em;
   --display-leading: 1.15;
+  --display-weight: 800;
+  --display-family: var(--font-geist-sans), -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 
 @theme inline {

@@ -1,0 +1,83 @@
+/* The bench: the lamp and the grain that lie over every page (Lamplit Workbench, 12-06). One light, top left. */
+:root { --noise-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.2 -.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+:root[data-theme="light"] { --noise-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.2 -.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --noise-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.2 -.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); } }
+
+html::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(900px 600px at calc(12% + var(--lx, 0px)) calc(-8% + var(--ly, 0px)), rgb(245 182 158 / calc(0.18 * var(--lamp-a, 1))), transparent 62%),
+    radial-gradient(1200px 800px at 85% 10%, rgb(128 185 240 / calc(0.12 * var(--lamp-a, 1))), transparent 60%),
+    radial-gradient(1000px 700px at 50% 120%, var(--bg-0), transparent 70%);
+}
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 200; pointer-events: none;
+  background-image: var(--noise-img); background-size: 128px 128px; opacity: var(--noise, 0.05);
+}
+
+/* ---------- Surfaces: the lamp catches the top edge of everything raised; shadows fall bottom right ---------- */
+:root {
+  --card-face: linear-gradient(180deg, #0c3b58 0%, #0a3752 100%);
+  --card-edge: inset 0 1px 0 #ffffff1f, 0 1px 2px #0000004d, 0 18px 40px -12px #00000080;
+  --peach-glow: 0 0 0 1px #f5b69e55, 0 8px 32px -6px #f5b69e66;
+  --blue-ring: 0 0 0 3px #80b9f055;
+  --r-paper: 6px; --r-input: 10px; --r-btn: 14px; --r-card: 20px; --r-hero: 28px;
+}
+:root[data-theme="light"] {
+  --card-face: #ffffff;
+  --card-edge: inset 0 1px 0 #ffffff, 0 1px 2px #0830481a, 0 18px 36px -14px #08304840;
+  --peach-glow: 0 0 0 1px #f5b69e88, 0 8px 28px -8px #f5b69e99;
+  --blue-ring: 0 0 0 3px #1f6fc533;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --card-face: #ffffff; --card-edge: inset 0 1px 0 #ffffff, 0 1px 2px #0830481a, 0 18px 36px -14px #08304840; --peach-glow: 0 0 0 1px #f5b69e88, 0 8px 28px -8px #f5b69e99; --blue-ring: 0 0 0 3px #1f6fc533; } }
+
+.card { background: var(--card-face); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--card-edge); }
+
+/* Focus is the one blue glow. */
+:focus-visible { outline: 3px solid color-mix(in oklab, var(--blue) 55%, transparent); outline-offset: 2px; }
+
+/* Buttons: 14px radius, 44 tall. Primary is the lamp's own colour with its warm glow; nothing else glows. */
+.btn { height: 44px; padding: 0 20px; border-radius: var(--r-btn); font-weight: 600; font-size: 15px; letter-spacing: 0; transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), border-color 160ms var(--ease-out), transform 160ms var(--ease-out); }
+.btn-sm { height: 40px; padding: 0 16px; font-size: 14px; }
+.btn-lg { height: 48px; padding: 0 24px; font-size: 15px; }
+.btn-primary { background: linear-gradient(180deg, #ffc9b3, #f5b69e); color: var(--on-accent); font-weight: 600; box-shadow: inset 0 1px 0 #ffffff99, var(--peach-glow); }
+.btn-primary:hover:not(:disabled) { background: var(--accent-hi); transform: translateY(-1px); }
+.btn-primary:active:not(:disabled) { background: var(--accent-lo); transform: scale(0.98); transition-duration: 90ms; }
+.btn-quiet { background: var(--bg-3); color: var(--text-1); border: 1px solid var(--line-strong); box-shadow: none; }
+.btn-quiet:hover:not(:disabled) { background: var(--bg-4); border-color: var(--line-strong); box-shadow: none; transform: translateY(-1px); }
+.btn-ghost { background: transparent; color: var(--blue); }
+.btn-ghost:hover:not(:disabled) { background: var(--blue-soft); color: var(--blue); }
+.btn-ink { background: var(--bg-3); color: var(--text-1); border: 1px solid var(--line-strong); }
+.btn-ink:hover:not(:disabled) { background: var(--bg-4); }
+.btn-paper { background: var(--paper); color: var(--paper-ink); border: 1px solid #00000026; }
+:root[data-theme="light"] .btn-quiet:hover:not(:disabled) { background: var(--bg-4); }
+
+/* Inputs: sunk into the bench. */
+.field { height: 44px; border-radius: var(--r-input); background: var(--bg-0); border: 1px solid var(--line-strong); box-shadow: inset 0 1px 2px #00000040; color: var(--text-1); transition: border-color 160ms var(--ease-out); }
+:root[data-theme="light"] .field { background: #ffffff; box-shadow: inset 0 1px 2px #0830481f; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .field { background: #ffffff; box-shadow: inset 0 1px 2px #0830481f; } }
+.field:hover { border-color: var(--text-3); }
+.field:focus { border-color: var(--blue); box-shadow: inset 0 1px 2px #00000040, var(--blue-ring); outline: none; }
+.field::placeholder { color: var(--text-3); }
+textarea.field { height: auto; }
+
+/* Chips: small, round, quiet; chosen ones carry the lamp colour. */
+.pill { height: 30px; padding: 0 12px; border-radius: 999px; background: var(--bg-3); color: var(--text-1); border: 1px solid var(--line); font-size: 13px; font-weight: 500; }
+
+/* Raised things that open: they lift and their top-left edge picks up the blue light. */
+.tcard, .famp-panel, a.card { position: relative; transition: transform 180ms var(--ease-out), background-color 180ms var(--ease-out); }
+.tcard:hover, a.card:hover { transform: translateY(-3px); }
+.tcard::after, .famp-panel::after, a.card::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; opacity: 0; transition: opacity 180ms var(--ease-out);
+  background: linear-gradient(135deg, #80b9f0aa 0%, transparent 42%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.tcard:hover::after, .famp-panel:hover::after, a.card:hover::after, .tcard:focus-visible::after { opacity: 1; }
+:root[data-theme="light"] .tcard::after, :root[data-theme="light"] .famp-panel::after, :root[data-theme="light"] a.card::after { background: linear-gradient(135deg, #1f6fc588 0%, transparent 42%); }
+
+/* Paper objects: pearl paper with sharp corners, lying on the bench with a long shadow and a perforated edge. */
+.paper { --text-1: var(--paper-ink); --text-2: #2f5068; --text-3: #5a7487; background: var(--paper); color: var(--paper-ink); border-radius: var(--r-paper); box-shadow: 0 2px 0 #00000026, 0 22px 36px -14px #000000a6; }
+.perf { height: 0; border-top: 2px dashed var(--paper-2); position: relative; margin: 14px 0; }
+.perf::before, .perf::after { content: ""; position: absolute; top: -7px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg-1); box-shadow: inset 0 1px 2px #00000040; }
+.perf::before { left: -20px; } .perf::after { right: -20px; }
+/* The page's own divider: a dashed rule with a hole at each end. */
+.rule { position: relative; height: 0; border-top: 1px dashed var(--line-strong); margin: 0; }

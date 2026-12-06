@@ -109,7 +109,7 @@ function PageCard({
         {multiFile && <span className="h-2 w-2 rounded-full" style={{ background: tint }} />}
         {index + 1}
         {printed?.n != null && (
-          <span title={t("ws.printedChip", { n: printed.n })} className={`rounded-full border px-1.5 text-[11px] leading-[16px] ${printed.dup ? "border-danger text-danger" : "border-line"}`}>{printed.n}</span>
+          <span title={t("ws.printedChip", { n: printed.n })} className={`rounded-full border px-1.5 text-[12px] leading-[16px] ${printed.dup ? "border-danger text-danger" : "border-line"}`}>{printed.n}</span>
         )}
       </p>
       {(mode === "rotate" || mode === "organize") && (

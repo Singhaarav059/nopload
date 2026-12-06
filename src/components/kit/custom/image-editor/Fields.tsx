@@ -19,7 +19,7 @@ export function Num({ label, value, min, max, step = 1, unit, set }: { label: st
           <input type="number" aria-label={t("{label} value", { label })} className="field ied-mini h-7 w-[4.25rem] px-2 py-0 text-end tabular" min={min} step={step} value={draft ?? String(step < 1 ? +shown.toFixed(2) : shown)}
             onChange={(e) => { const v = e.target.value; setDraft(v); if (v.trim() !== "" && Number.isFinite(+v) && +v >= min) set(+v); }}
             onBlur={() => { if (draft !== null) { const n = +draft; if (draft.trim() === "" || !Number.isFinite(n) || n < min) set(min); setDraft(null); } }} />
-          {unit && <span className="w-3 text-[11px]">{unit}</span>}
+          {unit && <span className="w-3 text-[12px]">{unit}</span>}
         </span>
       </span>
       <input type="range" aria-label={label} min={min} max={Math.max(max, value)} step={step} value={value} onChange={(e) => set(+e.target.value)} />
@@ -42,7 +42,7 @@ export function ApplyNum({ label, neutral, min, max, step = 1, unit, apply, appl
           <input type="number" aria-label={t("{label} value", { label })} className="field ied-mini h-7 w-[4.25rem] px-2 py-0 text-end tabular" min={min} max={max} step={step} value={draft ?? String(v)}
             onChange={(e) => { setDraft(e.target.value); if (Number.isFinite(+e.target.value) && e.target.value.trim() !== "") setV(+e.target.value); }}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); go(); } }} />
-          {unit && <span className="w-3 text-[11px]">{unit}</span>}
+          {unit && <span className="w-3 text-[12px]">{unit}</span>}
         </span>
       </span>
       <span className="flex items-center gap-2">

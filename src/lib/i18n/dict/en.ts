@@ -67,6 +67,12 @@ const en = {
   "home.promise3Server": "On-device tools never upload, and your browser blocks every other site",
   "home.promise4": "Open source under the MIT licence",
   "home.promiseCheck": "Check it yourself",
+  "comic.cta": "Pick a tool",
+  "comic.p1": "A messy file arrives.",
+  "comic.p2": "The tool goes to work, right in this tab.",
+  "comic.p3": "Clean file back.",
+  "comic.bubble": "Done. Never left your device.",
+  "comic.scroll": "Scroll",
 
   // Free tiers compared (src/lib/comparison.ts holds the sourced figures)
 

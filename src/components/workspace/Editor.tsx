@@ -1407,7 +1407,7 @@ export function Editor({
             {tools.map((x) => (
               <span key={x.id} className="flex items-stretch">
                 {x.group && <span aria-hidden className="mx-1 my-1.5 w-px shrink-0 bg-line" />}
-                <button className="flex w-[60px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 pointer-coarse:min-h-11 text-[11px] leading-[1.15] text-ink-2 hover:bg-surface-2 aria-pressed:bg-accent aria-pressed:text-white"
+                <button className="flex w-[60px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 pointer-coarse:min-h-11 text-[12px] leading-[1.15] text-ink-2 hover:bg-surface-2 aria-pressed:bg-accent aria-pressed:text-white"
                   aria-pressed={tool === x.id} title={x.label}
                   onClick={(e) => {
                     setTool(x.id);
@@ -1515,7 +1515,7 @@ export function Editor({
               const q = m.quad;
               const turn = q && size ? Math.atan2((q[1][1] - q[0][1]) * m.rect.h * size.h, (q[1][0] - q[0][0]) * m.rect.w * size.w) : 0;
               return (
-              <div key={m.id} className={`group absolute grid place-items-center text-[10px] font-bold leading-none ${q ? "" : "overflow-hidden bg-black/80 outline outline-2 outline-[var(--danger)]"}`}
+              <div key={m.id} className={`group absolute grid place-items-center text-[12px] font-bold leading-none ${q ? "" : "overflow-hidden bg-black/80 outline outline-2 outline-[var(--danger)]"}`}
                 style={q ? { ...place, color: boxLook.color } : { ...place, ...boxLook }}>
                 {q && (
                   <svg aria-hidden className="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 1 1" preserveAspectRatio="none">

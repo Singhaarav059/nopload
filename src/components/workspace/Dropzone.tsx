@@ -131,7 +131,7 @@ export function Dropzone({ tool, onFiles, compact = false, over = false }: { too
       <p className="mt-8 flex flex-wrap justify-center gap-1.5">
         <span className="sr-only">{t("ws.accepts", { types: tool.accept.filter((e) => e !== "jpeg").map((e) => e.toUpperCase()).join(" · ") })}</span>
         {tool.accept.filter((e) => e !== "jpeg").map((e) => (
-          <span key={e} aria-hidden className="rounded-md border border-line bg-surface px-2 py-0.5 font-mono text-[11px] uppercase text-muted">{e}</span>
+          <span key={e} aria-hidden className="rounded-md border border-line bg-surface px-2 py-0.5 font-mono text-[12px] uppercase text-muted">{e}</span>
         ))}
       </p>
     </div>

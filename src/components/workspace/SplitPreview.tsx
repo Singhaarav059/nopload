@@ -46,7 +46,7 @@ export function SplitPreview({ file, options }: { file: File; options: Record<st
           <li key={i} data-split-part={i + 1} className="rounded-2xl border-2 p-2.5 [animation:card-in_500ms_var(--ease-spring)_backwards]"
             style={{ borderColor: `oklch(0.7 0.14 ${hue})`, background: `oklch(0.7 0.14 ${hue} / 0.08)`, animationDelay: `${Math.min(i, 8) * 40}ms` }}>
             <p className="mb-2 flex items-center gap-1.5 text-[12px] font-medium tabular">
-              <span className="grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] text-black" style={{ background: `oklch(0.78 0.13 ${hue})` }}>{i + 1}</span>
+              <span className="grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px] text-black" style={{ background: `oklch(0.78 0.13 ${hue})` }}>{i + 1}</span>
               <span className="text-muted">{label}</span>
               {smart && plan?.names[i] && <span className="max-w-[160px] truncate">{plan.names[i]}</span>}
             </p>
@@ -153,7 +153,7 @@ export function MergeRepeats({ files, options, setOptions }: { files: File[]; op
           {current.repeats.slice(0, 60).map((r) => (
             <li key={`${r.page.file}:${r.page.page}`} className="flex w-[72px] flex-col items-center gap-1" title={t("merge.dupes.of", { file: r.of.file + 1, page: r.of.page + 1 })}>
               <PdfThumb file={files[r.page.file]} page={r.page.page} width={48} className={`rounded-[3px] ${applied ? "opacity-40" : ""}`} />
-              <span className="tabular text-[11px] text-muted">{r.page.file + 1}.{r.page.page + 1}</span>
+              <span className="tabular text-[12px] text-muted">{r.page.file + 1}.{r.page.page + 1}</span>
             </li>
           ))}
         </ul>

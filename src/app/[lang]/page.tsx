@@ -16,7 +16,9 @@ import { getDictionary } from "@/lib/i18n/dictionary";
 import { hasLocale, LOCALE_CODES } from "@/lib/i18n/locales";
 import { TOOLS, descKey, toolById, type ToolId } from "@/lib/tools";
 import { Still } from "@/components/Still";
-import { Arrow, Burst, Padlock, Ring, Star, Underline } from "@/components/Doodles";
+import { Padlock, Underline } from "@/components/Doodles";
+import { ComicHero } from "@/components/comic/ComicHero";
+import { FamilyPanels } from "@/components/comic/FamilyPanels";
 import { CATEGORY_COLOUR, FAMILY_COLOUR } from "@/lib/palette";
 import { STATIC } from "@/lib/mode";
 import { BRAND } from "@/lib/brand";
@@ -53,26 +55,17 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   if (!hasLocale(lang)) notFound();
   const [t, kitMetaStrings] = await Promise.all([getDictionary(lang), kitStrings(lang, "meta")]);
   const total = TOOLS.length + KIT.length;
-  // The title's last word gets the squiggle (all of it in scripts without spaces).
-  const title = t["home.allTitle"];
-  const cut = title.lastIndexOf(" ");
   const families = FAMILIES.map(({ id, slug, name, blurb }) => ({ ...localizeFamily({ id, slug, name, blurb }, kitMetaStrings), colour: FAMILY_COLOUR[id], n: KIT.filter((k) => k.family === id).length + (id === "pdf" ? TOOLS.length : 0) }));
   families.sort((a, b) => (a.id === "pdf" ? -1 : b.id === "pdf" ? 1 : 0));
   const guard = TOOLS.filter((x) => x.category === "security");
 
   return (
     <div className="home">
+      <ComicHero title={t["home.allTitle"]} subtitle={format(t["home.allSubtitle"], { n: total })} cta={t["comic.cta"]} ctaHref="#families" p1={t["comic.p1"]} p2={t["comic.p2"]} p3={t["comic.p3"]} bubble={t["comic.bubble"]} scroll={t["comic.scroll"]} />
       <section data-app-hero className="home-hero hero">
         <div className="hero-copy">
           <p data-app-only className="mb-1"><Greeting /></p>
-          <p data-web-only className="hero-kicker">
-            <span className="hand">{t["home.noteRuns"]}</span>
-            <Star className="hero-kick-star" />
-          </p>
-          <h1 data-app-title className="hero-title">
-            <span data-web-only>{cut > 0 ? <>{title.slice(0, cut + 1)}<span className="hero-ringed">{title.slice(cut + 1)}<Ring className="hero-ring" /></span></> : <span className="hero-ringed">{title}<Ring className="hero-ring" /></span>}</span>
-            <span data-app-only>{t["app.hello"]}</span>
-          </h1>
+          <h1 data-app-title data-app-only className="hero-title">{t["app.hello"]}</h1>
           <div data-app-only className="mt-4"><OpenFab /></div>
           <p data-web-only className="hero-lede">{format(t["home.allSubtitle"], { n: total })}</p>
           <div data-web-only className="hero-acts">
@@ -84,13 +77,13 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             <span>{LOCALE_CODES.length} {t["home.statLangs"].toLowerCase()}</span>
             <span>0 {t["home.statAccounts"].toLowerCase()}</span>
           </p>
-          <span data-web-only aria-hidden className="hand hero-note">{t["home.noteDrop"]}<Arrow className="hero-note-arrow" /></span>
         </div>
         <div data-web-only className="contents">
           <HeroDrop total={total} kit={kitPicks} />
         </div>
-        <Burst className="hero-burst" />
       </section>
+
+      <FamilyPanels lang={lang} title={t["comic.cta"]} families={families.map((f) => ({ id: f.id, name: f.name, n: f.n, colour: f.colour }))} />
 
       <nav data-web-only aria-labelledby="home-goals" className="home-goals">
         <div className="home-goals-head">

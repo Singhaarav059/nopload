@@ -426,7 +426,7 @@ function ToolsList() {
                 <li key={tool.id}>
                   <IntentLink href={href(`/${tool.slug}`)} className="app-launch group" onClick={() => haptic()}>
                     <ToolIcon tool={tool} size={52} />
-                    <span className="line-clamp-2 text-center text-[11.5px] leading-tight text-ink-2">{t(`tool.${tool.id}.name`)}</span>
+                    <span className="line-clamp-2 text-center text-[12px] leading-tight text-ink-2">{t(`tool.${tool.id}.name`)}</span>
                   </IntentLink>
                 </li>
               ))}

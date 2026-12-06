@@ -658,7 +658,7 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
           <div role="list" aria-label={t("Slides")} className="contents">
           {deck.slides.map((s, i) => (
             <div key={s.id} role="listitem" className="flex shrink-0 items-start gap-1.5">
-              <span className="tabular w-4 pt-1 text-right text-[11px] text-muted">{i + 1}</span>
+              <span className="tabular w-4 pt-1 text-right text-[12px] text-muted">{i + 1}</span>
               <button type="button" aria-label={t("Slide {n}", { n: i + 1 })} aria-current={i === cur ? "true" : undefined} draggable
                 onDragStart={(e) => e.dataTransfer.setData("text/x-slide", String(i))} onDragOver={(e) => { if (e.dataTransfer.types.includes("text/x-slide")) e.preventDefault(); }}
                 onDrop={(e) => { const from = Number(e.dataTransfer.getData("text/x-slide")); if (!Number.isNaN(from)) { e.preventDefault(); moveSlide(from, i); } }}

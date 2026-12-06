@@ -129,7 +129,7 @@
   border-top: 0.5px solid var(--line-strong);
 }
 [data-tabbar="ios"] .app-tab, :root:not([data-os="android"]) [data-tabbar="pre"] .app-tab { padding-top: 5px; justify-content: flex-start; }
-[data-tabbar="ios"] .app-tab-label, :root:not([data-os="android"]) [data-tabbar="pre"] .app-tab-label { font-size: 10px; font-weight: 560; letter-spacing: 0.01em; }
+[data-tabbar="ios"] .app-tab-label, :root:not([data-os="android"]) [data-tabbar="pre"] .app-tab-label { font-size: 12px; font-weight: 560; letter-spacing: 0.01em; }
 [data-tabbar="ios"] .app-tab[aria-current], :root:not([data-os="android"]) [data-tabbar="pre"] .app-tab[aria-current] { color: var(--brand); }
 
 /* Android: Material's navigation bar, a pill behind the chosen icon. */
@@ -172,7 +172,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 14px 10px 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 650;
   color: var(--muted);
   cursor: default;
@@ -433,7 +433,7 @@
 .cmd-field input:focus-visible { outline: none; }
 .cmd-kbd { border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font: 11px var(--font-mono), ui-monospace, monospace; color: var(--muted); }
 .cmd-list { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 6px 8px 10px; }
-.cmd-group { display: flex; align-items: center; gap: 6px; padding: 10px 10px 4px; font-size: 11.5px; font-weight: 650; color: var(--muted); }
+.cmd-group { display: flex; align-items: center; gap: 6px; padding: 10px 10px 4px; font-size: 12px; font-weight: 650; color: var(--muted); }
 .cmd-row {
   display: flex;
   align-items: center;
@@ -717,7 +717,7 @@ html[data-viewer] body { overflow: hidden; }
 .vw-dot { width: 10px; height: 10px; border-radius: 999px; background: var(--hl); flex-shrink: 0; margin-top: 5px; }
 .vw-mark-row { align-items: flex-start !important; }
 .vw-mark-row .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.vw-tabs button span { font-size: 11px; padding: 0 5px; border-radius: 999px; background: color-mix(in oklab, currentColor 14%, transparent); }
+.vw-tabs button span { font-size: 12px; padding: 0 5px; border-radius: 999px; background: color-mix(in oklab, currentColor 14%, transparent); }
 
 /* App mode, phones: the sticky action bar sits above the tab bar, not under it. */
 :root[data-tabs] [data-sticky-action] { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }

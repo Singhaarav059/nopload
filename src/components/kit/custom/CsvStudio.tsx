@@ -158,7 +158,7 @@ export default function CsvStudio() {
                   <div className="flex items-center gap-1 px-2 py-1.5">
                     {/* size: as wide as the name, not the browser's 20 characters a column, so the table fits a phone where it can. */}
                     <input value={h} size={Math.min(24, Math.max(4, h.length + 1))} onChange={(e) => renameCol(c, e.target.value)} onFocus={() => setFocus(c)} aria-label={t("Column {n} name", { n: c + 1 })} className="min-w-[56px] flex-1 bg-transparent font-semibold outline-none pointer-coarse:min-h-11" />
-                    <span className="text-[11px] font-normal text-muted">{typeName(types[c])}</span>
+                    <span className="text-[12px] font-normal text-muted">{typeName(types[c])}</span>
                     <button type="button" className="icon-btn h-6 w-6" aria-label={t("Sort by {name}", { name: h })} onClick={() => setSort(sort?.col === c ? (sort.dir === 1 ? { col: c, dir: -1 } : null) : { col: c, dir: 1 })}>{sort?.col === c ? (sort.dir === 1 ? <ArrowUp size={13} /> : <ArrowDown size={13} />) : <ArrowUp size={13} className="opacity-30" />}</button>
                     <button type="button" className="icon-btn h-6 w-6 opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(pointer:coarse)]:opacity-100" aria-label={t("Delete column {name}", { name: h })} onClick={() => dropCol(c)}><X size={13} /></button>
                   </div>

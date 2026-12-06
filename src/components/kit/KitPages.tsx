@@ -3,6 +3,7 @@ import { IntentLink } from "@/components/IntentLink";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { FamilyChip } from "./FamilyChip";
 import { KitWorkspace } from "./KitWorkspace";
+import { ComicStrip, stripFamily } from "@/components/comic/ComicStrip";
 import { KitSearch } from "./KitSearch";
 import { FAMILY_TINT, type FamilyId, type KitTool, type Family } from "@/lib/kit/types";
 import { FAMILIES, KIT_LISTED, familyOf, kitBySlug, kitMeta, kitOf, pairsOf } from "@/lib/kit";
@@ -62,6 +63,7 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
             <p className="tp-badge"><ShieldCheck size={15} strokeWidth={2} aria-hidden /> {t["home.privateBadge"]}</p>
           </div>
           </div>
+          <ComicStrip family={stripFamily(tool.family)} bubble={t["comic.bubble"]} />
         </header>
 
         <ToolStrip
@@ -151,7 +153,7 @@ export async function FamilyPage({ fam: en, t, lang }: { fam: Family; t: Dict; l
           <span className="tp-head-still"><Glyph of={{ family: fam.id }} size={0} live className="tp-glyph" /></span>
           <div className="tp-head-copy">
           <nav aria-label={t["nav.breadcrumb"]} className="tp-crumbs"><Link href={`/${lang}`}>{t["nav.allTools"]}</Link></nav>
-          <h1 className="tp-title">{kui(meta, "page.famH1", { family: fam.name }, lang)}<Underline className="tp-underline" /></h1>
+          <h1 className="tp-title tp-title-fam">{kui(meta, "page.famH1", { family: fam.name }, lang)}<Underline className="tp-underline" /></h1>
           <p className="tp-lede">{kui(meta, "page.famLede", { blurb: fam.blurb, n: tools.length }, lang)}</p>
           </div>
         </header>

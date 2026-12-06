@@ -9,6 +9,7 @@ import { IntentLink } from "@/components/IntentLink";
 import { ViewTransition } from "react";
 import { ArrowRight, Cloud, Server, ShieldCheck } from "lucide-react";
 import { Workspace } from "@/components/workspace/LazyWorkspace";
+import { ComicStrip } from "@/components/comic/ComicStrip";
 import { PrivacyChip } from "@/components/workspace/PrivacyChip";
 import { contentOf } from "@/components/ToolContent";
 import { format, type Dict, type DictKey } from "@/lib/i18n/dictionary";
@@ -77,6 +78,7 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
             <PrivacyChip />
           </div>
         </div>
+        <ComicStrip family="pdf" bubble={t["comic.bubble"]} />
       </header>
 
       <ToolStrip

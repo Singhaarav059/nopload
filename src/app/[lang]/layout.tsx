@@ -8,6 +8,8 @@ import "../app.css";
 import "../tools.css";
 import "../studio.css";
 import "../sketch.css";
+import "../comic.css";
+import "../bench.css";
 import { I18nProvider } from "@/components/I18n";
 import { clientDict } from "@/lib/i18n/meta";
 import { Header } from "@/components/Header";
@@ -38,6 +40,7 @@ import { DEVICE_SCRIPT } from "@/lib/device";
 const sans = localFont({ src: "../fonts/Geist-Variable.woff2", variable: "--font-geist-sans", weight: "100 900" });
 const mono = localFont({ src: "../fonts/GeistMono-Variable.woff2", variable: "--font-geist-mono", weight: "100 900" });
 // Handwriting, for the app's welcome (src/components/Welcome.tsx): fetched only there.
+const display = localFont({ src: "../fonts/Anton-Latin.woff2", variable: "--font-display", weight: "400", display: "swap" });
 const hand = localFont({ src: "../fonts/Caveat-Variable.woff2", variable: "--font-hand", weight: "400 700", preload: false });
 
 export function generateStaticParams() {
@@ -88,7 +91,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   return (
     // Dark as built; THEME_SCRIPT sets the chosen theme before the first paint
     // (suppressHydrationWarning: so data-theme can differ from what React built).
-    <html lang={lang} dir={isRtl(lang) ? "rtl" : "ltr"} data-theme="dark" className={`${sans.variable} ${mono.variable} ${hand.variable}`} suppressHydrationWarning>
+    <html lang={lang} dir={isRtl(lang) ? "rtl" : "ltr"} data-theme="dark" className={`${sans.variable} ${mono.variable} ${hand.variable} ${display.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: DEVICE_SCRIPT }} />

@@ -71,7 +71,7 @@ await suite(async ({ name, browser, test }) => {
         // The page's content isn't hidden under the navigation.
         const under = await page.evaluate(() => {
           const n = document.querySelector('[aria-label="App navigation"]').getBoundingClientRect();
-          const m = document.querySelector("main h1").getBoundingClientRect();
+          const m = [...document.querySelectorAll("main h1")].find((e) => e.getBoundingClientRect().width > 0).getBoundingClientRect();
           return n.width > n.height ? m.bottom > n.top && m.top < n.bottom : m.left < n.right && document.dir !== "rtl";
         });
         if (under) throw new Error("the title is under the navigation");
