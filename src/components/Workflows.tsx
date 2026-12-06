@@ -5,9 +5,7 @@ import { ArrowDown, Download, FolderOpen, Link2, Loader2, Play, Plus, Save, Tras
 import Link from "next/link";
 import { useI18n } from "./I18n";
 import { ToolIcon } from "./ToolIcon";
-import { Underline } from "./Doodles";
-import { Glyph } from "./Glyph";
-import { BRAND as BRAND_COLOUR } from "@/lib/palette";
+import { Sticker, MarkUnderline } from "./home2/Stickers";
 import { Options } from "./workspace/Options";
 import { Dropzone, useFileIntake } from "./workspace/Dropzone";
 import { Results } from "./workspace/Results";
@@ -263,18 +261,18 @@ export function Workflows() {
     <div className="tp tp-solo tp-wide pb-16">
       <div className="tp-main">
       <header className="tp-head">
-        <span data-web-only className="tp-head-still"><Glyph of={{ icon: { s: "pages", m: "gear" }, colour: BRAND_COLOUR, seed: "workflows" }} size={0} live className="tp-glyph" /></span>
+        <Sticker k="bolt" size={84} rot={-8} className="tp-stk" />
         <div className="tp-head-copy">
           <nav data-web-only aria-label={t("nav.breadcrumb")} className="tp-crumbs">
             <Link href={href("/")}>{t("nav.allTools")}</Link>
           </nav>
-          <h1 className="tp-title">{t("wf.title")}<Underline className="tp-underline" /></h1>
+          <h1 className="tp-title">{t("wf.title")}<MarkUnderline className="tp-mk" /></h1>
           <p className="tp-lede">{t("wf.subtitle")}</p>
         </div>
       </header>
 
-      <div className="mt-7 grid gap-5 lg:grid-cols-[1fr_320px]">
-        <section className="card min-w-0 p-5 sm:p-6">
+      <div className="wf-board mt-7 grid gap-5 lg:grid-cols-[1fr_320px]">
+        <section className="card wf-builder min-w-0 p-5 sm:p-6">
           <h2 className="mb-4 text-[15px] font-semibold">{t("wf.new")}</h2>
           <input className="field mb-5" placeholder={t("wf.name")} aria-label={t("wf.name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
 
@@ -348,7 +346,7 @@ export function Workflows() {
           )}
         </section>
 
-        <aside className="h-max min-w-0 rounded-[var(--radius)] bg-surface-2 p-5 lg:sticky lg:top-20">
+        <aside className="wf-saved h-max min-w-0 rounded-[var(--radius)] bg-surface-2 p-5 lg:sticky lg:top-20">
           <h2 className="mb-1 text-[15px] font-semibold">{t("wf.title")}</h2>
           <p className="mb-3 text-[13px] text-muted">{t("wf.savedHere")}</p>
           {saved.length === 0 ? <p className="text-[15px] text-muted">{t("wf.empty")}</p> : (

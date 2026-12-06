@@ -557,3 +557,29 @@ button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: #1F2B
 .doc-body :has(> .tp-steps-list), .doc-body > .tp-steps-list, .doc-body :has(> ol) { grid-column: 1 / -1; }
 .doc-body .tp-steps-list { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 @media (max-width: 700px) { .doc-body .tp-steps-list { grid-template-columns: 1fr !important; } }
+
+/* =========================== FAMILY PAGES =========================== */
+.tp-work .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.tp-work .cards > li > a, .tp-work .cards .tcard { display: flex; gap: 12px; height: 100%; padding: 14px 14px 16px; border-radius: 14px; background: var(--bg); border: 0 !important; box-shadow: none !important; color: var(--text-1); transition: transform .25s var(--spring), box-shadow .25s var(--ease); }
+.tp-work .cards > li > a:hover, .tp-work .cards .tcard:hover { transform: translateY(-3px); box-shadow: 0 12px 24px -16px rgb(5 7 10 / .35) !important; }
+:root[data-theme="dark"] .tp-work .cards > li > a, :root[data-theme="dark"] .tp-work .cards .tcard { background: #05070A; }
+.tp-work .sticky { background: var(--surface-2) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-radius: 14px; }
+:root[data-theme="dark"] .tp-work .sticky { background: #10141C !important; }
+.tp-work input[type="search"] { background: var(--bg) !important; border: 0 !important; border-radius: 999px !important; height: 50px; font-size: 16px; }
+@supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) {
+  .tp-work .cards > li { animation: unf-flip linear both; animation-timeline: view(); animation-range: entry 0% entry 40%; transform-origin: 50% 100%; }
+} }
+
+/* =========================== WORKFLOWS =========================== */
+.wf-board { gap: 12px !important; }
+.wf-builder { background: var(--surface-2) !important; border: 0 !important; border-radius: 20px !important; }
+:root[data-theme="dark"] .wf-builder { background: #10141C !important; }
+.wf-builder .field { background: var(--bg) !important; border: 0 !important; height: 48px; font-size: 16px; }
+.wf-builder button:not(.btn) { border-radius: 12px; }
+.wf-builder .grid button:not(.btn), .wf-builder [class*="grid-cols"] > button { background: var(--bg); border: 0 !important; }
+.wf-builder .dropzone, .wf-builder [data-tray] { background: var(--bg) !important; }
+.wf-saved { background: #1F2B4D !important; color: #fff !important; border-radius: 20px !important; --text-1: #fff; --text-2: #C5CAD6; --ink: #fff; --ink-2: #C5CAD6; --muted: #C5CAD6; }
+.wf-saved * { color: inherit; }
+.wf-saved .btn, .wf-saved button { background: rgb(255 255 255 / .1) !important; color: #fff !important; border: 0 !important; }
+:root[data-theme="dark"] .wf-saved { background: #F2F3F7 !important; color: #05070A !important; --text-1: #05070A; --text-2: #3D4763; --ink: #05070A; --ink-2: #3D4763; --muted: #3D4763; }
+:root[data-theme="dark"] .wf-saved .btn, :root[data-theme="dark"] .wf-saved button { background: rgb(5 7 10 / .08) !important; color: #05070A !important; }
