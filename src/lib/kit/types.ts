@@ -135,7 +135,8 @@ export type KitTool = {
   // (`from` may be left out where the input says what it is). `accept`: what the file
   // picker takes for a "From" value; `files`: "From" values that take a file instead of
   // typed text (the tool's input is text otherwise).
-  convert?: { from?: string; to: string; accept?: Record<string, string>; files?: string[] };
+  // `many`: those files may come several at a time (each converted on its own).
+  convert?: { from?: string; to: string; accept?: Record<string, string>; files?: string[]; many?: boolean };
   // A page for one pair ("JPG to PNG") that opens its family's converter set to the pair.
   // It keeps its address for search; lists show the converter, not each pair.
   under?: string;

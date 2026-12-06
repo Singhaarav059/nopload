@@ -34,6 +34,7 @@ export const CODECS_FOR: Record<VideoFormatId, VCodec[]> = {
   mov: ["avc", "hevc", "vp9", "av1"],
   mkv: ["avc", "hevc", "vp9", "av1", "vp8"],
   webm: ["vp9", "av1", "vp8"],
+  ts: ["avc", "hevc"],
 };
 
 export type VOpts = {
@@ -62,7 +63,7 @@ export type VOpts = {
 export type VideoFrameLike = { canvas: OffscreenCanvas; width: number; height: number };
 
 export const formatOf = (m: MB, f: VideoFormatId) =>
-  f === "mp4" ? new m.Mp4OutputFormat({ fastStart: "in-memory" }) : f === "mov" ? new m.MovOutputFormat({ fastStart: "in-memory" }) : f === "webm" ? new m.WebMOutputFormat() : new m.MkvOutputFormat();
+  f === "mp4" ? new m.Mp4OutputFormat({ fastStart: "in-memory" }) : f === "mov" ? new m.MovOutputFormat({ fastStart: "in-memory" }) : f === "webm" ? new m.WebMOutputFormat() : f === "ts" ? new m.MpegTsOutputFormat() : new m.MkvOutputFormat();
 
 // The codec `format` gets when the picture is encoded: `codec` if this browser can encode
 // it, else (auto) the first the format holds that it can, in the order the engine tries

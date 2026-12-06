@@ -23,7 +23,7 @@ async function fileRate(f: Blob): Promise<number | undefined> {
 }
 
 const AUDIO = "audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm,.mp4,.mov";
-const VIDEO = "video/*,.mp4,.webm,.mov,.m4v,.mkv";
+const VIDEO = "video/*,.mp4,.webm,.mov,.m4v,.mkv,.ts,.mts,.m2ts";
 const me = (x: Omit<KitTool, "family" | "input"> & Partial<Pick<KitTool, "input">>): KitTool => ({ family: "media", input: "file", ...x });
 const base = (n: string) => n.replace(/\.[^.]+$/, "");
 // Safari records MP4 only: name the file after what was really recorded.
@@ -36,7 +36,7 @@ const bitsOpt: Opt[] = [
   { ...sel("afmt", "Save as", AUDIO_IDS.map((f) => [f, AUDIO_FORMATS[f].label] as [string, string])), check: saveAs, group: "Format", help: "WAV, AIFF and FLAC keep every bit of the sound; the others are smaller." } as Opt,
   { ...own(sel("kbps", "Bitrate", [["320", "320 kbps (best)"], ["256", "256 kbps"], ["192", "192 kbps"], ["160", "160 kbps"], ["128", "128 kbps"], ["96", "96 kbps"], ["64", "64 kbps (speech)"], ["32", "32 kbps"]], "192"), { kind: "number", min: 6, max: 512, unit: "kbps", default: "112" }), when: { key: "afmt", is: LOSSY }, group: "Format" },
   { ...sel("bits", "Bit depth", [["16", "16-bit (CD)"], ["24", "24-bit"], ["32", "32-bit float"]]), when: { key: "afmt", is: ["wav"] }, group: "Format" },
-  { ...sel("bits2", "Bit depth", [["16", "16-bit (CD)"], ["24", "24-bit"]]), when: { key: "afmt", is: ["aiff", "flac"] }, group: "Format" },
+  { ...sel("bits2", "Bit depth", [["16", "16-bit (CD)"], ["24", "24-bit"]]), when: { key: "afmt", is: ["aiff", "flac", "caf", "au"] }, group: "Format" },
 ];
 const part = (b: AudioBuffer, from: unknown, to: unknown): AudioBuffer | string => {
   const a = String(from ?? "").trim() ? parseTime(String(from)) : 0, z = String(to ?? "").trim() ? parseTime(String(to)) : b.duration;
@@ -489,12 +489,12 @@ MEDIA_TOOLS.forEach((t, i) => { if (BATCH.has(t.slug)) MEDIA_TOOLS[i] = batchify
 // format, from one place. The video and sound converters do the work, each with all its
 // settings (shown for the formats they apply to); their pages are this tool set to a pair.
 const vconv = MEDIA_TOOLS.find((t) => t.slug === "video-converter")!, aconv = MEDIA_TOOLS.find((t) => t.slug === "audio-converter")!;
-const V_TO = ["mp4", "mov", "mkv", "webm", "avi"], A_TO: string[] = AUDIO_IDS.map((f) => (f === "webm" ? "awebm" : f));
+const V_TO = ["mp4", "mov", "mkv", "webm", "ts", "avi"], A_TO: string[] = AUDIO_IDS.map((f) => (f === "webm" ? "awebm" : f));
 const aId = (v: string) => (v === "awebm" ? "webm" : v);
 const vTo = (vconv.opts ?? []).find((x) => x.key === "fmt") as Extract<Opt, { type: "select" }>;
 const aTo = (aconv.opts ?? []).find((x) => x.key === "afmt") as Extract<Opt, { type: "select" }>;
 const MFROM: [string, string, string][] = [
-  ["any", "Any audio or video", `${VIDEO},${AUDIO}`], ["mp4", "MP4", ".mp4,.m4v,video/mp4"], ["mov", "MOV", ".mov,video/quicktime"], ["mkv", "MKV", ".mkv,video/x-matroska"], ["webm", "WebM", ".webm,video/webm,audio/webm"],
+  ["any", "Any audio or video", `${VIDEO},${AUDIO}`], ["mp4", "MP4", ".mp4,.m4v,video/mp4"], ["mov", "MOV", ".mov,video/quicktime"], ["mkv", "MKV", ".mkv,video/x-matroska"], ["ts", "TS", ".ts,.mts,.m2ts,video/mp2t"], ["webm", "WebM", ".webm,video/webm,audio/webm"],
   ["mp3", "MP3", ".mp3,audio/mpeg"], ["wav", "WAV", ".wav,audio/wav,audio/x-wav"], ["m4a", "M4A / AAC", ".m4a,.aac,audio/mp4,audio/aac"], ["ogg", "OGG", ".ogg,.oga,audio/ogg"], ["opus", "Opus", ".opus,audio/opus"], ["flac", "FLAC", ".flac,audio/flac"], ["aiff", "AIFF", ".aif,.aiff,audio/aiff"],
 ];
 // A setting tied to the video format, or to the sound format, now follows "Convert to".
@@ -515,11 +515,12 @@ const toNote = async (o: Vals): Promise<string> => {
 };
 const mediaConv: KitTool = {
   slug: "media-converter", family: "media", name: "Convert Audio & Video", featured: true, input: "files", perFile: true, live: false, accept: `${VIDEO},${AUDIO}`,
-  desc: "Any video or sound file to MP4, MOV, MKV, WebM, GIF, MP3, WAV, M4A, OGG, Opus, FLAC or AIFF, in bulk, with every setting for the format you pick",
-  keywords: "mov to mp4 mkv to mp4 webm to mp4 mp4 to mp3 wav to mp3 m4a to mp3 flac video audio converter",
+  desc: "Any video or sound file to MP4, MOV, MKV, WebM, GIF, MP3, WAV, M4A, AAC, OGG, Opus, FLAC, AIFF, CAF, AU or MKA, in bulk, with every setting for the format you pick",
+  keywords: "mov to mp4 mkv to mp4 webm to mp4 mp4 to mp3 wav to mp3 m4a to mp3 flac aac caf au mka video audio converter",
   opts: [
     sel("from", "From", MFROM.map(([k, l]) => [k, l] as [string, string]), "any"),
-    { ...sel("to", "Convert to", [...vTo.choices.filter((c) => (Array.isArray(c) ? c[0] : c) !== "audio"), ...AUDIO_IDS.map((f) => [f === "webm" ? "awebm" : f, AUDIO_FORMATS[f].label] as [string, string])], "mp4"),
+    // Only what a browser can really write: AVI (offered elsewhere to say why it's off) isn't listed.
+    { ...sel("to", "Convert to", [...vTo.choices.filter((c) => !["audio", "avi"].includes(Array.isArray(c) ? c[0] : c)), ...AUDIO_IDS.map((f) => [f === "webm" ? "awebm" : f, AUDIO_FORMATS[f].label] as [string, string])], "mp4"),
       check: toCheck, note: toNote } as Opt,
     ...(vconv.opts ?? []).filter((x) => x.key !== "fmt" && x.when?.key !== "afmt" && !(aconv.opts ?? []).some((a) => a.key === x.key) && !(x.when?.key === "fmt" && x.when.is.length === 1 && x.when.is[0] === "audio")).map((x) => follow(x, [...V_TO, "gif"], "fmt")),
     ...(aconv.opts ?? []).filter((x) => x.key !== "afmt").map((x) => follow(x, A_TO, "afmt", (v) => (v === "webm" ? "awebm" : v))),

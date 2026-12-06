@@ -475,27 +475,6 @@ export const DESIGN_TOOLS: KitTool[] = [
     const a = new Blob([text]).size, b = new Blob([out]).size;
     return { parts: [{ stats: [[km("Before"), bytes(a)], [km("After"), bytes(b)], [km("Saved"), a ? `${fmt((1 - b / a) * 100, 1)}%` : "—"]] }, { svg: out, name: "optimized.svg" }, { text: out, lang: "xml", name: "optimized.svg" }] };
   } }),
-  d({ slug: "svg-to-png", name: "SVG to PNG", desc: "Render SVG files to sharp PNGs at any size", input: "files", accept: ".svg,image/svg+xml", opts: [nm("scale", "Scale", 2, 0.25, 16, 0.25, "×"), nm("width", "Or exact width (0 = use scale)", 0, 0, 8000, 1, "px"), tog("bg", "White background")], run: async ({ files, o, progress }) => {
-    const out = []; let i = 0;
-    for (const f of files) {
-      const src = await f.text();
-      const url = URL.createObjectURL(new Blob([src], { type: "image/svg+xml" }));
-      try {
-        if (!/<svg[\s>]/i.test(src)) throw new Error(km("“{name}” isn't an SVG file.", { name: f.name }));
-        const img = new Image(); img.src = url;
-        try { await img.decode(); } catch { throw new Error(km("“{name}” couldn't be drawn: the SVG has an error in it. Try SVG Optimizer or open it in a browser to see where.", { name: f.name })); }
-        const w0 = img.naturalWidth || 300, h0 = img.naturalHeight || 150;
-        const s = +o.width ? +o.width / w0 : +o.scale;
-        const cv = new OffscreenCanvas(Math.max(1, Math.round(w0 * s)), Math.max(1, Math.round(h0 * s)));
-        const g = cv.getContext("2d")!;
-        if (o.bg) { g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); }
-        g.drawImage(img, 0, 0, cv.width, cv.height);
-        out.push({ name: f.name.replace(/\.svg$/i, "") + ".png", blob: await cv.convertToBlob({ type: "image/png" }) });
-      } finally { URL.revokeObjectURL(url); }
-      progress(++i / files.length);
-    }
-    return out.length === 1 ? { image: out[0].blob, name: out[0].name } : { files: out, zip: "svg-png.zip" };
-  } }),
   d({ slug: "svg-to-css", name: "SVG to CSS Data URI", desc: "Inline an SVG as a background-image, mask, <img> src or plain data URI, URL-encoded or Base64", input: "text", inputLabel: "SVG code", sample: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.5 2 7.5L12 17l-6.5 4 2-7.5L2 9h7z" fill="#f59e0b"/></svg>', opts: [sel("as", "Use as", [["bg", "CSS background-image"], ["mask", "CSS mask (takes the text colour)"], ["img", "HTML <img>"], ["uri", "Just the data URI"]]), sel("enc", "Encoding", [["url", "URL-encoded (smaller, readable)"], ["b64", "Base64"]]), tog("cur", "Turn fill and stroke colours into currentColor")], run: ({ text, o }) => {
     if (!/<svg[\s>]/i.test(text)) return { error: km("Paste SVG code (it starts with <svg …>).") };
     const src0 = o.cur ? text.replace(/(fill|stroke)="(?!none|currentColor)[^"]*"/g, '$1="currentColor"') : text;

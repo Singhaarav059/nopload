@@ -2,6 +2,7 @@ import { diffChars, diffLines, diffWordsWithSpace } from "diff";
 import { type KitTool, type Out, type Opt, type Vals, lines, fmt, num, sel, tog, nm, tx, ta, own, pairOf } from "./types";
 import { markdownToHtml, markdownToc, htmlToMarkdown, formatMarkdown, MD_CSS } from "./lib/markdown";
 import { km } from "./msg";
+import { PDF_EXTRA_TOOLS } from "./pdf";
 import { findHints, countHints, hintHtml } from "./lib/stylehints";
 
 // User-perceived characters, so 👍🏽, flags and accents stay whole when reversed.
@@ -786,9 +787,117 @@ const textConv: KitTool = t({
     return { text: await tfRun(strip0, html, o), name: "document.txt" };
   },
 });
-textConv.convert = { from: "from", to: "to" };
+// ── Documents through the same converter: PDF and Word (.docx) in; PDF, Word, Rich Text and
+// EPUB out. PDF to Text, PDF to HTML, Text to PDF and Markdown to PDF (once PDF extras of their
+// own) do that work, with their settings; their pages are this tool set to the pair.
+const DOC_PAIRS = ["pdf-to-text", "pdf-to-html", "text-to-pdf", "markdown-to-pdf"];
+const docOwn: Record<string, KitTool> = Object.fromEntries(DOC_PAIRS.map((x) => [x, PDF_EXTRA_TOOLS.find((y) => y.slug === x)!]));
+for (const x of DOC_PAIRS) PDF_EXTRA_TOOLS.splice(PDF_EXTRA_TOOLS.indexOf(docOwn[x]), 1);
+const DOC_IN: [string, string][] = [["pdf", "PDF"], ["docx", "Word (.docx)"]];
+const DOC_OUT: [string, string][] = [["pdf", "PDF"], ["docx", "Word (.docx)"], ["rtf", "Rich Text (.rtf)"], ["epub", "EPUB (e-book)"]];
+const optOf = (slug: string, key: string) => docOwn[slug].opts!.find((x) => x.key === key)!;
+const defaultsOf = (t: KitTool): Vals => Object.fromEntries((t.opts ?? []).map((x) => [x.key, x.default]));
+{
+  const [fromO, toO] = [textConv.opts![0], textConv.opts![1]] as Extract<Opt, { type: "select" }>[];
+  textConv.opts = [
+    { ...fromO, choices: [...fromO.choices, ...DOC_IN] } as Opt,
+    { ...toO, choices: [...toO.choices, ...DOC_OUT] } as Opt,
+    ...textConv.opts!.slice(2),
+    // PDF in: which pages, joined into paragraphs, headers and footers left out.
+    { ...optOf("pdf-to-text", "pages"), group: "PDF in", ...tfOn("from", ["pdf"]) } as Opt,
+    { ...optOf("pdf-to-text", "unwrap"), group: "PDF in", ...tfOn("from", ["pdf"]) } as Opt,
+    { ...optOf("pdf-to-text", "dehead"), group: "PDF in", ...tfOn("from", ["pdf"]) } as Opt,
+    { ...optOf("pdf-to-text", "marks"), default: "none", group: "PDF in", ...tfOn("from", ["pdf"]) } as Opt,
+    // PDF out: Markdown to PDF's page settings.
+    ...["paper", "font", "size", "margin", "num"].map((k) => ({ ...optOf("markdown-to-pdf", k), group: "PDF", ...tfOn("to", ["pdf"]) }) as Opt),
+    { ...tx("docTitle", "Title (blank = the first heading)", ""), ...tfOn("to", ["docx", "rtf", "epub"]) } as Opt,
+  ];
+  const run0 = textConv.run!;
+  textConv.desc = "Markdown, HTML, plain text, PDF and Word to each other, or to Rich Text and EPUB: clean code, a styled page, a typeset PDF or an e-book";
+  textConv.keywords = `${textConv.keywords} pdf to text pdf to html text to pdf markdown to pdf word to markdown markdown to word docx rtf epub`;
+  textConv.run = async (c) => {
+    const { o } = c, to = String(o.to);
+    let from = String(o.from), text = c.text;
+    if (from === "pdf" || from === "docx") {
+      const f = c.files[0];
+      if (!f) return { error: km("Add a file first.") };
+      if (from === to) return { error: km("That's already this format: pick another one to convert it to.") };
+      // Several files: each converted on its own, one result file each.
+      if (c.files.length > 1) return each(c);
+      if (from === "pdf") {
+        const r = await docOwn["pdf-to-text"].run!({ ...c, files: [f], o: { ...defaultsOf(docOwn["pdf-to-text"]), pages: o.pages, unwrap: o.unwrap, dehead: o.dehead, marks: o.marks ?? "none" } });
+        if (typeof r === "object" && "error" in r) return r;
+        // PDF to text is PDF to Text's own result (with its page and word counts).
+        if (to === "text") return r;
+        text = typeof r === "object" && "parts" in r ? r.parts.map((p) => (typeof p === "object" && "text" in p ? p.text : "")).join("") : typeof r === "string" ? r : "";
+        from = "text";
+      } else {
+        const mammoth = await import("mammoth");
+        text = (await mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() })).value;
+        from = "html";
+      }
+      if (!text.trim()) return { error: km("No text was found in this file. A scan has its words as pictures: OCR it first.") };
+    } else if (from === "auto") from = sniffText(text);
+    if (!text.trim()) return { error: km("Type, paste or open something to convert.") };
+    if (to === "pdf") {
+      const md = from === "html" ? await tfRun(tfOwn["html-to-markdown"], text, {}) : text, t = docOwn[from === "text" ? "text-to-pdf" : "markdown-to-pdf"];
+      return t.run!({ ...c, text: md, files: [], o: { ...defaultsOf(t), paper: o.paper, font: o.font, size: o.size, margin: o.margin, num: o.num } });
+    }
+    if (to === "docx" || to === "rtf" || to === "epub") {
+      const html = from === "html" ? text : from === "md" ? await tfRun(tfOwn["markdown-to-html"], text, { full: false, toc: false }) : text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${escHtml(p).replace(/\n/g, "<br>")}</p>`).join("\n");
+      const m = await import("./lib/docout"), title = String(o.docTitle ?? "").trim() || m.headingOf(html) || (c.files[0]?.name.replace(/\.[^.]+$/, "") ?? "") || "Document";
+      const name = `${title.replace(/[\\/:*?"<>|]+/g, "").trim().slice(0, 60) || "document"}.${to}`;
+      const blob = to === "docx" ? await m.docxOf(html, title) : to === "rtf" ? m.rtfOf(html, title) : await m.epubOf(html, title);
+      return { files: [{ name, blob }], note: km("{format} file ready", { format: DOC_OUT.find(([k]) => k === to)![1] }) };
+    }
+    return run0({ ...c, text, o: { ...o, from } });
+  };
+  // A batch of PDFs or Word files: each through the converter alone, saved as a file named after it.
+  const EXT: Record<string, string> = { text: "txt", md: "md", html: "html" };
+  const each = async (c: Parameters<NonNullable<KitTool["run"]>>[0]): Promise<Out> => {
+    const files: { name: string; blob: Blob; original: Blob }[] = [], failed: { name: string; error: string }[] = [], to = String(c.o.to);
+    for (const [i, f] of c.files.entries()) {
+      if (c.signal?.aborted) break;
+      c.onFile?.(f, { state: "working" });
+      try {
+        const r = await textConv.run!({ ...c, files: [f], progress: (p) => c.progress((i + p) / c.files.length) });
+        const name = `${f.name.replace(/\.[^.]+$/, "")}.${EXT[to] ?? to}`;
+        const blob = await (async function blobOf(x: Out): Promise<Blob> {
+          if (typeof x === "string") return new Blob([x], { type: "text/plain" });
+          if ("error" in x) throw new Error(x.error);
+          if ("text" in x) return new Blob([x.text], { type: to === "html" ? "text/html" : "text/plain" });
+          if ("pdf" in x) return x.pdf;
+          if ("files" in x && x.files[0]) return x.files[0].blob;
+          if ("parts" in x) { for (const p of [...x.parts].reverse()) { try { return await blobOf(p); } catch { /* the part before */ } } }
+          throw new Error(km("Nothing came out to convert."));
+        })(r);
+        files.push({ name, blob, original: f });
+        c.onFile?.(f, { state: "done", outputs: 1 });
+      } catch (e) {
+        failed.push({ name: f.name, error: (e as Error).message || String(e) });
+        c.onFile?.(f, { state: "failed", error: failed[failed.length - 1].error });
+      }
+      c.progress((i + 1) / c.files.length);
+    }
+    // Two inputs with the same name would give two outputs with the same name: number the repeats.
+    const seen = new Map<string, number>();
+    for (const x of files) { const n = seen.get(x.name) ?? 0; seen.set(x.name, n + 1); if (n) x.name = x.name.replace(/(\.[^.]+)?$/, (e) => ` (${n + 1})${e}`); }
+    const note = [km("{n} done", { n: files.length }), failed.length ? km("{n} failed", { n: failed.length }) : ""].filter(Boolean).join(" · ");
+    return files.length ? { files, zip: "converted.zip", failed, note } : { error: failed[0]?.error ?? km("Add a file first."), failed };
+  };
+}
+textConv.convert = { from: "from", to: "to", accept: { pdf: ".pdf,application/pdf", docx: ".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" }, files: ["pdf", "docx"], many: true };
 TEXT_TOOLS.splice(tfAt, 0, textConv);
 TEXT_TOOLS.push(
   { ...pairOf(textConv, "markdown-to-html", tfOwn["markdown-to-html"].name, tfOwn["markdown-to-html"].desc, { from: "md", to: "html" }, tfOwn["markdown-to-html"].keywords), sample: MD_SAMPLE },
   { ...pairOf(textConv, "html-to-markdown", tfOwn["html-to-markdown"].name, tfOwn["html-to-markdown"].desc, { from: "html", to: "md" }, tfOwn["html-to-markdown"].keywords), sample: tfOwn["html-to-markdown"].sample },
+  // The document pairs, by their old names (and with their own samples).
+  pairOf(textConv, "pdf-to-text", docOwn["pdf-to-text"].name, docOwn["pdf-to-text"].desc, { from: "pdf", to: "text", marks: "line" }, docOwn["pdf-to-text"].keywords),
+  pairOf(textConv, "pdf-to-html", docOwn["pdf-to-html"].name, docOwn["pdf-to-html"].desc, { from: "pdf", to: "html", full: true }, docOwn["pdf-to-html"].keywords),
+  { ...pairOf(textConv, "text-to-pdf", docOwn["text-to-pdf"].name, docOwn["text-to-pdf"].desc, { from: "text", to: "pdf" }, docOwn["text-to-pdf"].keywords), sample: docOwn["text-to-pdf"].sample },
+  { ...pairOf(textConv, "markdown-to-pdf", docOwn["markdown-to-pdf"].name, docOwn["markdown-to-pdf"].desc, { from: "md", to: "pdf" }, docOwn["markdown-to-pdf"].keywords), sample: docOwn["markdown-to-pdf"].sample },
+  // Pairs the newer formats made possible.
+  { ...pairOf(textConv, "markdown-to-word", "Markdown to Word", "Turn Markdown into a Word document (.docx) with real headings, lists, tables and links", { from: "md", to: "docx" }, "markdown to word md to docx convert"), sample: MD_SAMPLE },
+  pairOf(textConv, "word-to-markdown", "Word to Markdown", "Turn a Word document (.docx) into clean Markdown, HTML or plain text", { from: "docx", to: "md" }, "word to markdown docx to md convert"),
+  { ...pairOf(textConv, "markdown-to-epub", "Markdown to EPUB", "Turn Markdown into an EPUB e-book with a contents page from its headings", { from: "md", to: "epub" }, "markdown to epub ebook convert"), sample: MD_SAMPLE },
 );

@@ -8,7 +8,7 @@ import type { EncOpts } from "./encoders";
 import { km } from "../msg";
 import { ssimAny } from "./similar";
 
-export type Fmt = "png" | "jpeg" | "webp" | "avif" | "jxl" | "tiff" | "gif" | "bmp" | "ico" | "same";
+export type Fmt = "png" | "jpeg" | "webp" | "avif" | "jxl" | "tiff" | "gif" | "bmp" | "ico" | "pdf" | "svg" | "qoi" | "ppm" | "pgm" | "pbm" | "pam" | "tga" | "pcx" | "icns" | "cur" | "xbm" | "same";
 export type Cv = OffscreenCanvas;
 export type G = OffscreenCanvasRenderingContext2D;
 
@@ -33,11 +33,26 @@ export const prepareImageCode = () => Promise.all([
 export async function decode(file: Blob): Promise<ImageBitmap> {
   const name = file instanceof File && file.name ? `“${file.name}”` : km("That file");
   if (!file.size) throw new Error(km("{name} is empty (0 bytes). Pick the picture again.", { name }));
+  // The formats read here byte by byte (QOI, Netpbm, TGA, PCX, XBM, ICNS, CUR); the rest by the PDF tools' reader or the browser.
+  const raw = await readRaw(file).catch(() => null);
+  if (raw) return raw;
   try { return await loadImage(file); }
   catch {
     try { return await createImageBitmap(file, { imageOrientation: "from-image" }); }
     catch { throw new Error(km("{name} couldn't be opened as a picture. It may be damaged, or a type this browser can't read (JPG, PNG, WebP, GIF, AVIF, BMP, SVG, HEIC and TIFF work).", { name })); }
   }
+}
+
+// A picture in one of ./rawimg's formats, or null when the file is something else.
+async function readRaw(file: Blob): Promise<ImageBitmap | null> {
+  const name = file instanceof File ? file.name : "", head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const m = await import("./rawimg"), kind = m.rawKind(head, name);
+  if (!kind) return null;
+  const b = new Uint8Array(await file.arrayBuffer());
+  if (kind === "icns") return createImageBitmap(m.largestInIcns(b));
+  if (kind === "cur" || kind === "ico") { const png = m.largestInIco(b); return png ? createImageBitmap(png) : null; }
+  const px = kind === "qoi" ? m.decodeQoi(b) : kind === "pnm" ? m.decodePnm(b) : kind === "tga" ? m.decodeTga(b) : kind === "pcx" ? m.decodePcx(b) : m.decodeXbm(b);
+  return createImageBitmap(new ImageData(new Uint8ClampedArray(px.data), px.w, px.h));
 }
 
 export function draw(src: CanvasImageSource & { width: number; height: number }, w = src.width, h = src.height): Cv {
@@ -57,7 +72,9 @@ export function resample(src: CanvasImageSource & { width: number; height: numbe
 
 export const extOf = (f: Fmt, name = "") => (f === "same" ? (name.match(/\.(\w+)$/)?.[1]?.toLowerCase().replace("jpeg", "jpg") ?? "png") : f === "jpeg" ? "jpg" : f);
 export const rename = (name: string, ext: string, suffix = "") => `${name.replace(/\.[^.]+$/, "")}${suffix}.${ext}`;
-export const mimeOf = (name: string): Fmt => { const e = name.toLowerCase().match(/\.(\w+)$/)?.[1] ?? ""; return e === "jpg" || e === "jpeg" ? "jpeg" : e === "webp" ? "webp" : e === "avif" ? "avif" : e === "jxl" ? "jxl" : e === "tif" || e === "tiff" ? "tiff" : e === "gif" ? "gif" : e === "bmp" ? "bmp" : "png"; };
+export const mimeOf = (name: string): Fmt => { const e = name.toLowerCase().match(/\.(\w+)$/)?.[1] ?? ""; return e === "jpg" || e === "jpeg" ? "jpeg" : e === "webp" ? "webp" : e === "avif" ? "avif" : e === "jxl" ? "jxl" : e === "tif" || e === "tiff" ? "tiff" : e === "gif" ? "gif" : e === "bmp" ? "bmp" : RAW_EXT.includes(e as Fmt) ? (e as Fmt) : "png"; };
+// Formats whose files "Same as original" writes back as they came.
+const RAW_EXT: Fmt[] = ["qoi", "ppm", "pgm", "pbm", "pam", "tga", "pcx", "xbm"];
 
 function bmp(c: Cv): Blob {
   // 24-bit BMP has no alpha: put transparency on white (as for JPEG), not black.
@@ -82,18 +99,63 @@ export async function ico(src: CanvasImageSource & { width: number; height: numb
   return new Blob([head.buffer, ...pngs.map((p) => p as BlobPart)], { type: "image/x-icon" });
 }
 
+// The formats ./rawimg writes, and their media types.
+const RAW_MIME: Partial<Record<Fmt, string>> = {
+  pdf: "application/pdf", svg: "image/svg+xml", qoi: "image/qoi", ppm: "image/x-portable-pixmap", pgm: "image/x-portable-graymap", pbm: "image/x-portable-bitmap",
+  pam: "image/x-portable-arbitrarymap", tga: "image/x-tga", pcx: "image/x-pcx", icns: "image/icns", cur: "image/x-icon", xbm: "image/x-xbitmap",
+};
+async function encodeRaw(c: Cv, fmt: Fmt, quality: number, x: EncOpts): Promise<Blob> {
+  const m = await import("./rawimg"), type = RAW_MIME[fmt]!;
+  const px = () => ({ w: c.width, h: c.height, data: ctx(c).getImageData(0, 0, c.width, c.height).data });
+  const png = async (src: Cv = c) => new Uint8Array(await (await src.convertToBlob({ type: "image/png" })).arrayBuffer());
+  const out = (b: Uint8Array) => new Blob([b as BlobPart], { type });
+  if (fmt === "qoi") return out(m.encodeQoi(px()));
+  if (fmt === "ppm" || fmt === "pgm" || fmt === "pbm" || fmt === "pam") return out(m.encodePnm(px(), fmt));
+  if (fmt === "tga") return out(m.encodeTga(px()));
+  if (fmt === "pcx") return out(m.encodePcx(px()));
+  if (fmt === "xbm") return out(m.encodeXbm(px(), x.source instanceof File ? x.source.name : "image"));
+  if (fmt === "svg") return out(m.svgOf(c.width, c.height, await png()));
+  if (fmt === "pdf") return out(await m.pdfOfPictures([await pdfPicture(c, quality)]));
+  // ICNS: every standard size up to the picture's own (at least 16 px), each a PNG.
+  if (fmt === "icns") {
+    const side = Math.max(c.width, c.height), types = m.ICNS_TYPES.filter(([, s], i) => s <= side || i === 0);
+    return out(m.packIcns(await Promise.all(types.map(async ([t, s]) => [t, await png(square(c, s))] as [string, Uint8Array]))));
+  }
+  // CUR: an ICO marked as a cursor, its point at the top left.
+  const b = new Uint8Array(await (await encodeOnly(c, "ico", quality, true, x)).arrayBuffer()), v = new DataView(b.buffer);
+  v.setUint16(2, 2, true);
+  for (let i = 0; i < v.getUint16(4, true); i++) { v.setUint16(6 + i * 16 + 4, 0, true); v.setUint16(6 + i * 16 + 6, 0, true); }
+  return out(b);
+}
+// A square canvas `s` px a side with the picture centred in it (icons are square).
+function square(c: Cv, s: number): Cv {
+  const o = canvas(s, s), g = ctx(o), k = Math.min(s / c.width, s / c.height), w = Math.max(1, Math.round(c.width * k)), h = Math.max(1, Math.round(c.height * k));
+  g.imageSmoothingQuality = "high";
+  g.drawImage(k < 1 ? resample(c, w, h) : c, (s - w) / 2, (s - h) / 2, w, h);
+  return o;
+}
+// A picture ready for a PDF page: JPEG at `quality` when it's fully opaque (photos stay small), PNG otherwise.
+export async function pdfPicture(c: Cv, quality = 0.9): Promise<import("./rawimg").PdfPic> {
+  const d = ctx(c).getImageData(0, 0, c.width, c.height).data;
+  let opaque = true;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 255) { opaque = false; break; }
+  const blob = opaque ? await encodeOnly(c, "jpeg", quality, true, {}) : await c.convertToBlob({ type: "image/png" });
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), kind: opaque ? "jpg" : "png", w: c.width, h: c.height };
+}
+
 // Any picture format, in every browser: what the canvas can't write (AVIF,
 // JPEG XL, TIFF, lossless WebP, palette PNG) goes through ./encoders. `x`:
 // the format's own choices, and the original whose EXIF to keep.
 export async function encode(c: Cv, fmt: Fmt, quality = 0.9, mozjpeg = true, x: EncOpts = {}): Promise<Blob> {
   const b = await encodeOnly(c, fmt, quality, mozjpeg, x);
-  if (!x.keepMeta || !x.source) return b;
+  if (!x.keepMeta || !x.source || fmt in RAW_MIME) return b;
   const { withExif } = await import("./encoders");
   return (await withExif(b, x.source)).blob;
 }
 
 async function encodeOnly(c: Cv, fmt: Fmt, quality: number, mozjpeg: boolean, x: EncOpts): Promise<Blob> {
   if (fmt === "bmp") return bmp(c);
+  if (fmt in RAW_MIME) return encodeRaw(c, fmt, quality, x);
   // Every standard icon size up to the picture's own (256 is the largest an ICO holds).
   if (fmt === "ico") { const side = Math.max(c.width, c.height), sizes = [16, 24, 32, 48, 64, 128, 256].filter((s) => s <= side); return ico(c, sizes.length ? sizes : [16]); }
   if (fmt === "gif") { const { encodeGif } = await import("./gif"); return encodeGif([{ data: ctx(c).getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height, delay: 0 }], { dither: x.dither ?? true, colors: x.colors || 256 }); }
