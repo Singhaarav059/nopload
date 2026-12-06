@@ -5453,5 +5453,10 @@
 "None (sound only)": "Nenhum (só som)",
 "Sound codec": "Codec de som",
 "Tag: {key}": "Tag: {key}",
-"Finding the text in the picture…": "A procurar o texto na imagem…"
+"Finding the text in the picture…": "A procurar o texto na imagem…",
+"Drag it to move it. Click it again to type in it. Delete removes it; click an empty place to let go.": "Arraste para mover. Clique de novo para escrever nele. Delete o remove; clique num espaço vazio para soltar.",
+"Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "Clique na foto onde o texto deve ficar. Clique num texto para alterá-lo. Desfazer remove o último.",
+"Delete this text": "Excluir este texto",
+"Matches the original look. Change anything below to use your own style.": "Corresponde ao aspeto original. Altere qualquer opção abaixo para usar o seu próprio estilo.",
+"Back to the original look": "Voltar ao aspeto original"
 }

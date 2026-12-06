@@ -51,7 +51,7 @@ export type Ed = {
   replacePic: (l: Extract<Layer, { kind: "image" }>, f: File, feather: boolean) => Promise<void>; addPicture: (f?: File | null) => Promise<void>;
   whole: (f: (d: Doc) => Doc, label: string) => void; applyCrop: () => void; goTo: (i: number) => void; undo: () => void; redo: () => void;
   restore: (l: Layer) => void; areaMask: () => Cv | null;
-  bg: { busy: boolean; msg: string }; removeBg: (m: BgModel) => void; stopBg: () => void; selectSubject: () => void;
+  bg: { busy: boolean; msg: string; bar?: { pct: number; done: number; total: number; eta: number | null; download: boolean } }; removeBg: (m: BgModel) => void; stopBg: () => void; selectSubject: () => void;
 };
 
 const RATIOS: [number, string][] = [[0, "Free"], [1, "1 : 1"], [4 / 3, "4 : 3"], [3 / 2, "3 : 2"], [16 / 9, "16 : 9"], [3 / 4, "3 : 4"], [9 / 16, "9 : 16"]];
@@ -365,7 +365,19 @@ function BackgroundGroup({ ed }: { ed: Ed }) {
         <Choice label={t("Subject")} value={model} set={(v) => setModel(v as BgModel)} options={[["birefnet", t("Anything: people, products, animals")], ["modnet", t("People only, faster")]]} />
         <p className="ied-help">{cached ? t("The model is on this device, so this works offline.") : t("The model ({size}) downloads once, only when you press the button, and stays on this device. The picture never leaves it.", { size: BG_SIZE[model] })}</p>
         {ed.bg.busy
-          ? <><p className="ied-help" role="status">{ed.bg.msg}</p><Act label={t("Stop")} onClick={ed.stopBg} /></>
+          ? <>
+            <p className="ied-help" role="status">{ed.bg.msg}</p>
+            {ed.bg.bar && (
+              <div className="grid gap-1">
+                <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={ed.bg.bar.pct}><div className="h-full rounded-full bg-brand transition-[width] duration-300" style={{ width: `${ed.bg.bar.pct}%` }} /></div>
+                <div className="flex justify-between text-[12px] tabular-nums text-muted">
+                  <span>{ed.bg.bar.download ? `${(ed.bg.bar.done / 1e6).toFixed(0)} / ${(ed.bg.bar.total / 1e6).toFixed(0)} MB` : `${ed.bg.bar.pct}%`}</span>
+                  <span>{ed.bg.bar.eta !== null ? `≈ ${Math.floor(ed.bg.bar.eta / 60)}:${String(Math.round(ed.bg.bar.eta % 60)).padStart(2, "0")}` : ""}</span>
+                </div>
+              </div>
+            )}
+            <Act label={t("Stop")} onClick={ed.stopBg} />
+          </>
           : <Act primary icon={<Scissors size={15} />} label={cached ? t("Remove background") : t("Download ({size}) and remove", { size: BG_SIZE[model] })} onClick={() => ed.removeBg(model)} />}
       </Group>
     );

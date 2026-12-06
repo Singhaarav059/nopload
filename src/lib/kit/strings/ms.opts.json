@@ -5453,5 +5453,10 @@
 "None (sound only)": "Tiada (bunyi sahaja)",
 "Sound codec": "Codec bunyi",
 "Tag: {key}": "Tag: {key}",
-"Finding the text in the picture…": "Mencari teks dalam gambar…"
+"Finding the text in the picture…": "Mencari teks dalam gambar…",
+"Drag it to move it. Click it again to type in it. Delete removes it; click an empty place to let go.": "Seret untuk mengalihkannya. Klik lagi untuk menaip di dalamnya. Delete memadamkannya; klik tempat kosong untuk melepaskan.",
+"Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "Klik foto di tempat teks hendak diletakkan. Klik teks untuk mengubahnya. Buat asal membuang yang terakhir.",
+"Delete this text": "Padam teks ini",
+"Matches the original look. Change anything below to use your own style.": "Sepadan dengan rupa asal. Ubah apa-apa di bawah untuk menggunakan gaya anda sendiri.",
+"Back to the original look": "Kembali ke rupa asal"
 }

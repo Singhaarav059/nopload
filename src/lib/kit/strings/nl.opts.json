@@ -5453,5 +5453,10 @@
 "None (sound only)": "Geen (alleen geluid)",
 "Sound codec": "Geluidscodec",
 "Tag: {key}": "Tag: {key}",
-"Finding the text in the picture…": "Tekst in de afbeelding zoeken…"
+"Finding the text in the picture…": "Tekst in de afbeelding zoeken…",
+"Drag it to move it. Click it again to type in it. Delete removes it; click an empty place to let go.": "Sleep om te verplaatsen. Klik nogmaals om erin te typen. Delete verwijdert het; klik op een lege plek om los te laten.",
+"Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "Klik op de foto waar de tekst moet komen. Klik op een tekst om die te wijzigen. Ongedaan maken verwijdert de laatste.",
+"Delete this text": "Deze tekst verwijderen",
+"Matches the original look. Change anything below to use your own style.": "Komt overeen met het origineel. Wijzig hieronder iets om je eigen stijl te gebruiken.",
+"Back to the original look": "Terug naar het origineel"
 }

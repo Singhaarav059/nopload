@@ -5453,5 +5453,10 @@
 "None (sound only)": "لا شيء (صوت فقط)",
 "Sound codec": "ترميز الصوت",
 "Tag: {key}": "الوسم: {key}",
-"Finding the text in the picture…": "جارٍ البحث عن النص في الصورة…"
+"Finding the text in the picture…": "جارٍ البحث عن النص في الصورة…",
+"Drag it to move it. Click it again to type in it. Delete removes it; click an empty place to let go.": "اسحبه لتحريكه. انقر عليه مرة أخرى للكتابة فيه. يحذفه زر Delete؛ انقر على مكان فارغ لتركه.",
+"Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "انقر على الصورة حيث يجب أن يوضع النص. انقر على نص لتغييره. يزيل التراجع آخر نص.",
+"Delete this text": "احذف هذا النص",
+"Matches the original look. Change anything below to use your own style.": "يطابق المظهر الأصلي. غيّر أي شيء أدناه لاستخدام أسلوبك الخاص.",
+"Back to the original look": "العودة إلى المظهر الأصلي"
 }

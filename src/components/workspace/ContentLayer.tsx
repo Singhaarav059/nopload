@@ -121,9 +121,12 @@ export function ContentLayer({
     return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, r };
   };
 
+  const again = useRef<{ id: string; x: number; y: number } | null>(null);
   const start = (e: React.PointerEvent, it: EditorItem, mode: string) => {
     if (e.button !== 0 || editing === it.id) return;
     e.stopPropagation();
+    // A click on the text already chosen, without dragging it, is the way into it.
+    again.current = mode === "move" && sel === it.id && it.kind === "text" && e.pointerType !== "touch" && !e.shiftKey ? { id: it.id, x: e.clientX, y: e.clientY } : null;
     // A finger on something not yet selected selects it and no more: the
     // page scrolls on under it, and nothing moves by accident.
     if (e.pointerType === "touch" && mode === "move" && sel !== it.id) {
@@ -184,6 +187,9 @@ export function ContentLayer({
     if (!drag.current) return;
     e.stopPropagation();
     drag.current = null;
+    const a = again.current;
+    again.current = null;
+    if (a && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 4) onEdit(a.id);
   };
 
   const targets = targetsOf(content).filter((x) => !items.some((i) => isFor(i, x)));

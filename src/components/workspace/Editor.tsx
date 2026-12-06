@@ -883,10 +883,13 @@ export function Editor({
     }
   };
 
+  // A click on a text that is already chosen, without dragging it, is the way into it.
+  const again = useRef<{ id: string; x: number; y: number } | null>(null);
   const startItemDrag = (e: React.PointerEvent, it: EditorItem, kind: "move" | "resize") => {
     if (tool !== "select" && tool !== "place" && tool !== "editText") return;
     e.stopPropagation();
     if (editing === it.id && kind === "move") return;
+    again.current = kind === "move" && sel === it.id && it.kind === "text" && e.pointerType !== "touch" && !e.shiftKey ? { id: it.id, x: e.clientX, y: e.clientY } : null;
     // A finger on something not yet selected selects it, nothing more: the
     // page still scrolls under it, and nothing moves by accident.
     if (e.pointerType === "touch" && kind === "move" && sel !== it.id) {
@@ -1454,6 +1457,7 @@ export function Editor({
             style={{ width, height, cursor, touchAction: ["select", "editText", "place"].includes(tool) && !pending ? "pan-x pan-y" : "none" }}
             // With a tool that draws or places, what's already on the page lets the pointer through: the tool's own pointer stays, and it draws over them.
             data-drawing={!["select", "editText", "place"].includes(tool) || undefined}
+            data-tool={tool}
             onPointerDown={onDown}
             onPointerMove={onMove}
             onPointerUp={onUp}
@@ -1584,7 +1588,8 @@ export function Editor({
               const frame = isSel ? "outline outline-2 outline-offset-2 outline-[var(--accent)]" : "";
               // Items take focus, so the arrow keys and Delete work on them without a mouse.
               const common = {
-                onPointerDown: (e: React.PointerEvent) => startItemDrag(e, i, "move"), onPointerMove: onMove, onPointerUp: onUp,
+                onPointerDown: (e: React.PointerEvent) => startItemDrag(e, i, "move"), onPointerMove: onMove,
+                onPointerUp: (e: React.PointerEvent) => { onUp(e); const a = again.current; again.current = null; if (a && a.id === i.id && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 4) setEditing(i.id); },
                 onFocus: () => setSel(i.id),
                 ref: (el: HTMLDivElement | null) => {
                   if (el && focusItem.current === i.id) {

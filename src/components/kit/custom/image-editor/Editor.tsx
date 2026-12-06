@@ -94,7 +94,7 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
   const [exporting, setExporting] = useState(false);
   const [note, setNote] = useState("");
   const [err, setErr] = useState("");
-  const [bg, setBg] = useState<{ busy: boolean; msg: string }>({ busy: false, msg: "" });
+  const [bg, setBg] = useState<{ busy: boolean; msg: string; bar?: { pct: number; done: number; total: number; eta: number | null; download: boolean } }>({ busy: false, msg: "" });
   const bgStop = useRef<AbortController | null>(null);
   const [set, setSettings] = useState<Settings>({
     ink: "#e11d48", width: 0, brush: 0, marker: 0, heal: 0, eraser: 0, clone: 0, blurMode: "pixel", shape: "star", sides: 5, fill: "", wandTol: 32, contiguous: true,
@@ -759,8 +759,14 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
     const base = docRef.current.base;
     const pc = (p: { done: number; total: number }) => Math.round((100 * p.done) / Math.max(1, p.total));
     setBg({ busy: true, msg: t("Finding the subject…") });
+    const t0 = performance.now();
     try {
-      const mask = await subjectMask(base, model, (p) => setBg({ busy: true, msg: p.phase === "download" ? t("Downloading the model… {n}%", { n: pc(p) }) : t("Finding the subject… {n}%", { n: pc(p) }) }), ac.signal);
+      const mask = await subjectMask(base, model, (p) => {
+        const dl = p.phase === "download", secs = (performance.now() - t0) / 1000;
+        // Time left from the speed so far, once there is enough of it to go by.
+        const eta = dl && p.done > 0 && secs > 2 ? (secs * (p.total - p.done)) / p.done : null;
+        setBg({ busy: true, msg: dl ? t("Downloading the model… {n}%", { n: pc(p) }) : t("Finding the subject… {n}%", { n: pc(p) }), bar: { pct: pc(p), done: p.done, total: p.total, eta, download: dl } });
+      }, ac.signal);
       if (ac.signal.aborted || docRef.current.base !== base) { setBg({ busy: false, msg: "" }); return; }
       commit({ ...docRef.current, cut: { mask, mode: "clear", color: "#ffffff", blur: 16 } }, undefined, t("Remove background"));
       setBg({ busy: false, msg: t("Background removed. Choose what goes behind the subject.") });

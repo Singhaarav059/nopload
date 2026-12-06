@@ -96,7 +96,18 @@ export default function CutoutRefine({ tool }: { tool: KitTool }) {
     if (f) decode(f).then((b) => { setBmp(b); setFile(f); }, () => {});
   }, []);
 
-  const progress = (p: AiProgress) => setBusy(p.phase === "download" ? t("Downloading the model once: {pct}%", { pct: Math.round((100 * p.done) / Math.max(1, p.total)) }) : t("Finding the subject…"));
+  // The model's download shown as a bar: megabytes so far and a time left worked out from the speed.
+  const [bar, setBar] = useState<{ pct: number; done: number; total: number; eta: number | null } | null>(null);
+  const t0 = useRef(0);
+  const progress = (p: AiProgress) => {
+    if (p.phase !== "download") { setBar(null); }
+    else {
+      if (!t0.current || p.done === 0) t0.current = performance.now();
+      const secs = (performance.now() - t0.current) / 1000;
+      setBar({ pct: Math.round((100 * p.done) / Math.max(1, p.total)), done: p.done, total: p.total, eta: p.done > 0 && secs > 2 ? (secs * (p.total - p.done)) / p.done : null });
+    }
+    setBusy(p.phase === "download" ? t("Downloading the model once: {pct}%", { pct: Math.round((100 * p.done) / Math.max(1, p.total)) }) : t("Finding the subject…"));
+  };
   async function run() {
     if (!bmp) return;
     setErr(""); setOut(null); setBusy(t("Finding the subject…"));
@@ -231,7 +242,12 @@ export default function CutoutRefine({ tool }: { tool: KitTool }) {
           </select>
         )}
         <button type="button" className="btn btn-primary min-h-11 sm:min-h-0" disabled={!!busy} onClick={many.length ? all : run}><Wand2 size={16} />{many.length ? t("Remove background from {n} pictures", { n: many.length }) : cut ? t("Cut out again") : t("Remove background")}</button>
-        {busy && <><span className="text-[14px] text-muted" role="status">{busy}</span><button type="button" className="btn min-h-11 sm:min-h-0" onClick={() => abort.current?.abort()}>{t("Stop")}</button></>}
+        {busy && <><span className="text-[14px] text-muted" role="status">{busy}</span>{bar && (
+          <span className="grid w-full min-w-[220px] max-w-sm gap-1">
+            <span className="block h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={bar.pct}><span className="block h-full rounded-full bg-brand transition-[width] duration-300" style={{ width: `${bar.pct}%` }} /></span>
+            <span className="flex justify-between text-[12px] tabular-nums text-muted"><span>{(bar.done / 1e6).toFixed(0)} / {(bar.total / 1e6).toFixed(0)} MB</span><span>{bar.eta !== null ? `≈ ${Math.floor(bar.eta / 60)}:${String(Math.round(bar.eta % 60)).padStart(2, "0")}` : ""}</span></span>
+          </span>
+        )}<button type="button" className="btn min-h-11 sm:min-h-0" onClick={() => abort.current?.abort()}>{t("Stop")}</button></>}
         <span className="ms-auto text-[13px] text-muted tabular">{bmp.width} × {bmp.height}</span>
       </div>
       {many.length > 0 && <p className="text-[14px] text-muted">{t("{n} pictures: each is cut out with the settings below. Open one picture to refine the edges by hand.", { n: many.length })}</p>}

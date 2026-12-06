@@ -5453,5 +5453,10 @@
 "None (sound only)": "काहीही नाही (फक्त ध्वनी)",
 "Sound codec": "ध्वनी कोडेक",
 "Tag: {key}": "टॅग: {key}",
-"Finding the text in the picture…": "चित्रातील मजकूर शोधत आहे…"
+"Finding the text in the picture…": "चित्रातील मजकूर शोधत आहे…",
+"Drag it to move it. Click it again to type in it. Delete removes it; click an empty place to let go.": "हलवण्यासाठी ओढा. त्यात लिहिण्यासाठी पुन्हा क्लिक करा. Delete ने ते काढले जाते; सोडण्यासाठी रिकाम्या जागी क्लिक करा.",
+"Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "मजकूर जिथे ठेवायचा तिथे फोटोवर क्लिक करा. बदलण्यासाठी मजकुरावर क्लिक करा. पूर्ववत केल्याने शेवटचा मजकूर निघतो.",
+"Delete this text": "हा मजकूर हटवा",
+"Matches the original look. Change anything below to use your own style.": "मूळ रूपाशी जुळते. स्वतःची शैली वापरण्यासाठी खाली काहीही बदला.",
+"Back to the original look": "मूळ रूपावर परत जा"
 }

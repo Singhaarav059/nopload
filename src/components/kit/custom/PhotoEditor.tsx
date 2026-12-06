@@ -118,6 +118,32 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
   }
   // A file dropped on "Drop anything" opens straight away.
   useEffect(() => { const f = peekHandoff()?.files.find((x) => /^image\//.test(x.type) || /\.(heic|heif|tiff?|avif)$/i.test(x.name)); clearHandoff(); if (f) decode(f).then((bmp) => { setBase(draw(bmp)); bmp.close?.(); setFile(f); }, () => {}); }, []);
+  // Text already on the photo can be picked, moved and changed: a click picks it, a second click types in it.
+  const [selT, setSelT] = useState<number | null>(null), [hovT, setHovT] = useState<number | null>(null);
+  const tdrag = useRef<{ i: number; x: number; y: number; ox: number; oy: number; moved: boolean; again: boolean } | null>(null);
+  const snapped = useRef(false), txtRef = useRef<HTMLTextAreaElement>(null), gauge = useRef<CanvasRenderingContext2D | null>(null);
+  const sel = selT !== null && texts[selT] ? selT : null;
+  const cur = sel !== null ? texts[sel] : style;
+  const setCur = (p: Partial<Txt>) => {
+    if (sel === null) { setStyle((v) => ({ ...v, ...p })); return; }
+    if (!snapped.current) { snapshot(); snapped.current = true; }
+    setTexts((all) => all.map((x, i) => (i === sel ? { ...x, ...p } : x)));
+    if (!("text" in p)) setStyle((v) => ({ ...v, ...p }));
+  };
+  const pick = (i: number | null) => { snapped.current = false; setSelT(i); };
+  // Where a text sits on the photo, in the photo's pixels (centred on its point).
+  const boxOfText = (x: Txt) => {
+    const g = (gauge.current ??= document.createElement("canvas").getContext("2d"));
+    const lines = x.text.split("\n");
+    let w = x.size;
+    if (g) { g.font = `${x.bold ? 700 : 400} ${x.size}px ${x.font}`; w = Math.max(x.size * 0.6, ...lines.map((l) => g.measureText(l).width)); }
+    const h = lines.length * x.size * 1.2;
+    return { x: x.x - w / 2, y: x.y - h / 2, w, h };
+  };
+  const textAt = (px: number, py: number, tol: number) => {
+    for (let i = texts.length - 1; i >= 0; i--) { const b = boxOfText(texts[i]); if (px >= b.x - tol && px <= b.x + b.w + tol && py >= b.y - tol && py <= b.y + b.h + tol) return i; }
+    return null;
+  };
   const snapshot = () => base && setHist((h) => [...h.slice(-19), { base, strokes, adj, texts }]);
   const undo = () => { const last = hist[hist.length - 1]; if (!last) return; setBase(last.base); setStrokes(last.strokes); setAdj(last.adj); setTexts(last.texts); setHist(hist.slice(0, -1)); setBox(null); };
 
@@ -166,12 +192,26 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
       setMarkedOn(base); drawMarks();
     }
     else if (mode === "crop") { drag.current = { x, y }; setBox({ x, y, w: 0, h: 0 }); }
-    else if (mode === "text") { if (style.text.trim()) { snapshot(); setTexts((all) => [...all, { ...style, x, y }]); } }
+    else if (mode === "text") {
+      const rect = e.currentTarget.getBoundingClientRect(), hit = textAt(x, y, 10 * (base.width / rect.width));
+      if (hit !== null) { tdrag.current = { i: hit, x, y, ox: texts[hit].x, oy: texts[hit].y, moved: false, again: sel === hit }; pick(hit); }
+      else if (sel !== null) pick(null);
+      else if (style.text.trim()) { snapshot(); setTexts((all) => [...all, { ...style, x, y }]); snapped.current = true; setSelT(texts.length); }
+    }
     else { live.current = { ...pen, pts: [[x, y]] }; snapshot(); setStrokes((s) => [...s, live.current!]); }
   };
   const move = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!base) return;
     const [x, y] = at(e);
+    const td = tdrag.current;
+    if (td) {
+      const r = e.currentTarget.getBoundingClientRect();
+      if (!td.moved && Math.hypot(x - td.x, y - td.y) * (r.width / base.width) < 4) return;
+      if (!td.moved) { td.moved = true; snapshot(); snapped.current = true; }
+      setTexts((all) => all.map((q, i) => (i === td.i ? { ...q, x: Math.max(0, Math.min(base.width, td.ox + x - td.x)), y: Math.max(0, Math.min(base.height, td.oy + y - td.y)) } : q)));
+      return;
+    }
+    if (mode === "text") { const r = e.currentTarget.getBoundingClientRect(), h = textAt(x, y, 10 * (base.width / r.width)); if (h !== hovT) setHovT(h); }
     if (mode === "crop" && drag.current) {
       const o = drag.current; let w = x - o.x, h = y - o.y;
       if (ratio) { const sw = Math.sign(w) || 1, sh = Math.sign(h) || 1; if (Math.abs(w) / ratio > Math.abs(h)) h = (Math.abs(w) / ratio) * sh; else w = Math.abs(h) * ratio * sw; }
@@ -185,8 +225,22 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
       live.current.pts.push([x, y]); setStrokes((s) => [...s.slice(0, -1), { ...live.current! }]);
     }
   };
-  const up = () => { drag.current = null; live.current = null; paint.current = null; };
+  const up = () => {
+    const td = tdrag.current;
+    tdrag.current = null;
+    if (td && !td.moved && td.again) { txtRef.current?.focus(); txtRef.current?.select(); }
+    drag.current = null; live.current = null; paint.current = null; };
 
+  useEffect(() => {
+    if (mode !== "text") return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) return;
+      if (e.key === "Escape") pick(null);
+      else if ((e.key === "Delete" || e.key === "Backspace") && sel !== null) { e.preventDefault(); snapshot(); setTexts((all) => all.filter((_, i) => i !== sel)); pick(null); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
   const marked = markedOn === base;
   const geo = (f: (src: Cv) => Cv) => { if (!base) return; snapshot(); setBase(f(base)); setStrokes([]); setTexts([]); setTilt(0); setBox(null); };
   // A pending straighten, drawing and text are baked in before geometry changes, as the preview shows them.
@@ -269,7 +323,8 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
       <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
         <div className="card grid place-items-center overflow-hidden bg-[repeating-conic-gradient(#0000000d_0_25%,transparent_0_50%)] bg-[length:20px_20px] p-2">
           <div className="relative grid max-w-full">
-            <canvas ref={view} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className={`block max-h-[min(70vh,calc(100dvh-300px))] min-h-[160px] max-w-full touch-none ${mode === "adjust" ? "" : mode === "text" ? "cursor-text" : "cursor-crosshair"}`} aria-label={t("Photo preview")} />
+            <canvas ref={view} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className={`block max-h-[min(70vh,calc(100dvh-300px))] min-h-[160px] max-w-full touch-none ${mode === "adjust" ? "" : mode === "text" ? "cursor-text" : "cursor-crosshair"}`} aria-label={t("Photo preview")} style={mode === "text" && (hovT !== null || tdrag.current) ? { cursor: "pointer" } : undefined} />
+            {mode === "text" && base && [hovT, sel].map((i, k) => (i === null || (k === 0 && i === sel) || !texts[i]) ? null : (() => { const b = boxOfText(texts[i]); return <span key={k} aria-hidden className={`pointer-events-none absolute rounded-sm ${k ? "outline outline-2 outline-[var(--accent)]" : "outline-dashed outline-1 outline-[var(--accent)]"}`} style={{ left: `${(b.x / base.width) * 100}%`, top: `${(b.y / base.height) * 100}%`, width: `${(b.w / base.width) * 100}%`, height: `${(b.h / base.height) * 100}%` }} />; })())}
             <canvas ref={mark} aria-hidden className="pointer-events-none absolute inset-0 size-full" />
           </div>
         </div>
@@ -299,13 +354,14 @@ export default function PhotoEditor({ tool }: { tool: KitTool }) {
           )}
           {mode === "text" && (
             <>
-              <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Text")}<textarea aria-label={t("Text")} className="field min-h-20" value={style.text} onChange={(e) => setStyle({ ...style, text: e.target.value })} /></label>
-              <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Font")}<select className="field" value={style.font} onChange={(e) => setStyle({ ...style, font: e.target.value })}>{FONTS.map(([v, l]) => <option key={l} value={v}>{t(l)}</option>)}</select></label>
-              <Slider label={t("Size")} value={style.size} min={8} max={300} typedMax={2000} set={(v) => setStyle({ ...style, size: v })} />
-              <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Colour")}<input type="color" value={style.color} onChange={(e) => setStyle({ ...style, color: e.target.value })} className="h-10 w-full cursor-pointer rounded-[12px] border border-line" /></label>
-              <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" className="accent-[var(--accent)]" checked={style.bold} onChange={(e) => setStyle({ ...style, bold: e.target.checked })} />{t("Bold")}</label>
-              <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" className="accent-[var(--accent)]" checked={style.outline} onChange={(e) => setStyle({ ...style, outline: e.target.checked })} />{t("Outline, so it reads on any photo")}</label>
-              <p className="text-[14px] text-muted">{t("Click the photo where the text should go. Undo removes the last one.")}</p>
+              <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Text")}<textarea ref={txtRef} aria-label={t("Text")} className="field min-h-20" value={cur.text} onChange={(e) => setCur({ text: e.target.value })} /></label>
+              <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Font")}<select className="field" value={cur.font} onChange={(e) => setCur({ font: e.target.value })}>{FONTS.map(([v, l]) => <option key={l} value={v}>{t(l)}</option>)}</select></label>
+              <Slider label={t("Size")} value={cur.size} min={8} max={300} typedMax={2000} set={(v) => setCur({ size: v })} />
+              <label className="grid gap-1 text-[13px] font-medium text-muted">{t("Colour")}<input type="color" value={cur.color} onChange={(e) => setCur({ color: e.target.value })} className="h-10 w-full cursor-pointer rounded-[12px] border border-line" /></label>
+              <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" className="accent-[var(--accent)]" checked={cur.bold} onChange={(e) => setCur({ bold: e.target.checked })} />{t("Bold")}</label>
+              <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" className="accent-[var(--accent)]" checked={cur.outline} onChange={(e) => setCur({ outline: e.target.checked })} />{t("Outline, so it reads on any photo")}</label>
+              <p className="text-[14px] text-muted">{sel !== null ? t("Drag it to move it. Click it again to type in it. Delete removes it; click an empty place to let go.") : t("Click the photo where the text should go. Click a text to change it. Undo removes the last one.")}</p>
+              {sel !== null && <button type="button" className="btn" onClick={() => { snapshot(); setTexts((all) => all.filter((_, i) => i !== sel)); pick(null); }}>{t("Delete this text")}</button>}
               <button type="button" className="btn" disabled={!texts.length} onClick={() => { snapshot(); setTexts([]); }}>{t("Remove all text")}</button>
             </>
           )}

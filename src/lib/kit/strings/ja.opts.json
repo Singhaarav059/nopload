@@ -5453,5 +5453,10 @@
 "None (sound only)": "なし (音声のみ)",
 "Sound codec": "音声コーデック",
 "Tag: {key}": "タグ: {key}",
-"Finding the text in the picture…": "画像内の文字を探しています…"
+"Finding the text in the picture…": "画像内の文字を探しています…",
+"Drag it to move it. Click it again to type in it. Delete removes it; click an empty place to let go.": "ドラッグで移動します。もう一度クリックすると文字を入力できます。Delete で削除、何もない場所をクリックすると選択を解除します。",
+"Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "テキストを置きたい場所で写真をクリックします。テキストをクリックすると変更できます。元に戻すと最後のテキストを取り消します。",
+"Delete this text": "このテキストを削除",
+"Matches the original look. Change anything below to use your own style.": "元の見た目に合わせています。下のいずれかを変更すると、自分のスタイルになります。",
+"Back to the original look": "元の見た目に戻す"
 }

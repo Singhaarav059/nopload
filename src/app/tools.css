@@ -346,8 +346,9 @@
    and the outline of a part of the picture being chosen (marching dashes, still if motion is reduced). */
 .ie-found, .ie-sel, .ie-crop, .ie-type, .ie-h { position: absolute; }
 .ie-hover { position: absolute; pointer-events: none; border: 1.5px solid var(--accent); border-radius: 3px; }
-.ie-found-hot { border-style: solid !important; background: color-mix(in oklab, var(--accent) 24%, transparent) !important; }
-.ie-found { border: 1.5px dashed var(--accent); border-radius: 3px; background: color-mix(in oklab, var(--accent) 10%, transparent); pointer-events: none; }
+.ie-found-hot { border: 1.5px solid var(--accent) !important; background: color-mix(in oklab, var(--accent) 20%, transparent) !important; }
+/* Text found in a picture stays quiet until the pointer is over it: a faint dotted outline, then a solid one with a tint. */
+.ie-found { border: 1px dotted color-mix(in oklab, var(--accent) 55%, transparent); border-radius: 2px; background: transparent; pointer-events: none; transition: background-color .12s, border-color .12s; }
 .ie-sel { outline: 1.5px solid var(--accent); outline-offset: 1px; pointer-events: none; transform-origin: center; }
 .ie-h { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 4px; background: #fff; border: 1.5px solid var(--accent); pointer-events: auto; touch-action: none; }
 .ie-h::before { content: ""; position: absolute; inset: -8px; }
@@ -441,6 +442,7 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
 .sl-stage .sl-el, .sl-stage .sl-h { touch-action: none; }
 .sl-stage .sl-tx[data-blank]::before { content: attr(data-prompt); opacity: 0.45; }
 .sl-stage .sl-el:empty { outline: 1px dashed #9ca3af; }
+.sl-stage .sl-el:not(:has([contenteditable])):hover { outline: 1.5px dashed var(--accent); outline-offset: 1px; cursor: pointer; }
 .sl-stage .sl-tx[contenteditable] { cursor: text; user-select: text; -webkit-user-select: text; }
 .sl-sel { position: absolute; outline: 1.5px solid var(--accent); pointer-events: none; }
 .sl-h { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; background: #fff; border: 1.5px solid var(--accent); border-radius: 2px; pointer-events: auto; }
@@ -722,3 +724,7 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
   .ied { grid-template-rows: 50px minmax(0, 1fr) auto calc(54px + env(safe-area-inset-bottom)); grid-template-areas: "top" "pane" "side" "tools"; }
   .ied-side { position: static; max-height: 52vh; }
 }
+
+/* Edit PDF: what a click would pick is outlined under the pointer, and small marks are easy to hit (the box reaches 6px past what is drawn). */
+[data-item]:not([data-selected]):not(:focus):hover { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+[data-tool="select"] [data-item]::before, [data-tool="editText"] [data-item]::before { content: ""; position: absolute; inset: -6px; }

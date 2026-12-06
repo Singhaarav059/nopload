@@ -5453,5 +5453,10 @@
 "None (sound only)": "هیچ (فقط صدا)",
 "Sound codec": "کدک صدا",
 "Tag: {key}": "برچسب: {key}",
-"Finding the text in the picture…": "در حال یافتن متن در تصویر…"
+"Finding the text in the picture…": "در حال یافتن متن در تصویر…",
+"Drag it to move it. Click it again to type in it. Delete removes it; click an empty place to let go.": "برای جابه‌جایی بکشید. برای نوشتن در آن دوباره کلیک کنید. Delete آن را حذف می‌کند؛ برای رها کردن روی جای خالی کلیک کنید.",
+"Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "روی عکس جایی که متن باید قرار بگیرد کلیک کنید. برای تغییر متن روی آن کلیک کنید. بازگشت آخرین متن را برمی‌دارد.",
+"Delete this text": "حذف این متن",
+"Matches the original look. Change anything below to use your own style.": "با ظاهر اصلی یکی است. برای استفاده از سبک خودتان هر مورد زیر را تغییر دهید.",
+"Back to the original look": "بازگشت به ظاهر اصلی"
 }

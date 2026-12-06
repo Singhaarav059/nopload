@@ -5453,5 +5453,10 @@
 "None (sound only)": "ఏదీ లేదు (ధ్వని మాత్రమే)",
 "Sound codec": "ధ్వని కోడెక్",
 "Tag: {key}": "ట్యాగ్: {key}",
-"Finding the text in the picture…": "చిత్రంలోని వచనాన్ని వెతుకుతోంది…"
+"Finding the text in the picture…": "చిత్రంలోని వచనాన్ని వెతుకుతోంది…",
+"Drag it to move it. Click it again to type in it. Delete removes it; click an empty place to let go.": "కదిలించడానికి లాగండి. అందులో టైప్ చేయడానికి మళ్లీ క్లిక్ చేయండి. Delete దాన్ని తొలగిస్తుంది; వదిలేయడానికి ఖాళీ చోట క్లిక్ చేయండి.",
+"Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "టెక్స్ట్ ఉండాల్సిన చోట ఫోటోపై క్లిక్ చేయండి. మార్చడానికి టెక్స్ట్‌పై క్లిక్ చేయండి. చర్యరద్దు చివరిదాన్ని తొలగిస్తుంది.",
+"Delete this text": "ఈ టెక్స్ట్‌ను తొలగించు",
+"Matches the original look. Change anything below to use your own style.": "అసలు రూపంతో సరిపోతుంది. మీ స్వంత శైలి కోసం కింద ఏదైనా మార్చండి.",
+"Back to the original look": "అసలు రూపానికి తిరిగి వెళ్లు"
 }

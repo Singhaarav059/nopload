@@ -5453,5 +5453,10 @@
 "None (sound only)": "無（僅聲音）",
 "Sound codec": "音訊編解碼器",
 "Tag: {key}": "標籤：{key}",
-"Finding the text in the picture…": "正在尋找圖片中的文字…"
+"Finding the text in the picture…": "正在尋找圖片中的文字…",
+"Drag it to move it. Click it again to type in it. Delete removes it; click an empty place to let go.": "拖曳可移動。再次點擊可輸入文字。按 Delete 刪除；點擊空白處可取消選取。",
+"Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "在照片上點擊要放置文字的位置。點擊文字可修改。復原會移除最後一個。",
+"Delete this text": "刪除此文字",
+"Matches the original look. Change anything below to use your own style.": "與原圖外觀一致。變更下方任一設定即可使用自己的樣式。",
+"Back to the original look": "還原原圖外觀"
 }

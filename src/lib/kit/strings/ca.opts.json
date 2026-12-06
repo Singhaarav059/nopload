@@ -5453,5 +5453,10 @@
 "None (sound only)": "Cap (només so)",
 "Sound codec": "Còdec de so",
 "Tag: {key}": "Etiqueta: {key}",
-"Finding the text in the picture…": "S'està cercant el text a la imatge…"
+"Finding the text in the picture…": "S'està cercant el text a la imatge…",
+"Drag it to move it. Click it again to type in it. Delete removes it; click an empty place to let go.": "Arrossega'l per moure'l. Fes-hi clic un altre cop per escriure-hi. Suprimeix l'elimina; fes clic en un lloc buit per deixar-lo.",
+"Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "Fes clic a la foto on ha d'anar el text. Fes clic en un text per canviar-lo. Desfés elimina l'últim.",
+"Delete this text": "Elimina aquest text",
+"Matches the original look. Change anything below to use your own style.": "Coincideix amb l'aspecte original. Canvia qualsevol cosa de sota per fer servir el teu estil.",
+"Back to the original look": "Torna a l'aspecte original"
 }

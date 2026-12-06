@@ -52,6 +52,12 @@ function TextProps({ l, api }: { l: TextL; api: PropsApi }) {
     <>
       <label className="grid gap-1 text-[12.5px] font-medium text-muted">{t("Words")}<textarea className="field min-h-14 text-[14px]" value={l.text} onChange={(e) => set({ text: e.target.value }, `${l.id}:text`)} /></label>
       {api.startEdit && <button type="button" className="ied-act" onClick={api.startEdit}><Type size={15} />{t("Type on the picture")}</button>}
+      {l.look && (() => {
+        const o = l.look, same = o.font === l.font && o.size === l.size && o.weight === l.weight && o.italic === l.italic && o.color === l.color && o.ls === l.ls;
+        return same
+          ? <p className="ied-help">{t("Matches the original look. Change anything below to use your own style.")}</p>
+          : <button type="button" className="ied-act" onClick={() => set({ ...o })}>{t("Back to the original look")}</button>;
+      })()}
       <FontSelect value={l.font} set={api.setFont} />
       <div className="grid grid-cols-2 gap-2">
         <Num label={t("Size")} value={Math.round(l.size * 10) / 10} min={4} max={Math.max(200, api.unit * 100)} step={0.5} set={(v) => set({ size: v }, `${l.id}:size`)} />

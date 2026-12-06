@@ -5453,5 +5453,10 @@
 "None (sound only)": "Κανένα (μόνο ήχος)",
 "Sound codec": "Κωδικοποιητής ήχου",
 "Tag: {key}": "Ετικέτα: {key}",
-"Finding the text in the picture…": "Αναζήτηση κειμένου στην εικόνα…"
+"Finding the text in the picture…": "Αναζήτηση κειμένου στην εικόνα…",
+"Drag it to move it. Click it again to type in it. Delete removes it; click an empty place to let go.": "Σύρετέ το για να το μετακινήσετε. Κάντε ξανά κλικ για να πληκτρολογήσετε. Το Delete το αφαιρεί· κάντε κλικ σε κενό σημείο για να το αφήσετε.",
+"Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "Κάντε κλικ στη φωτογραφία όπου θέλετε το κείμενο. Κάντε κλικ σε ένα κείμενο για να το αλλάξετε. Η αναίρεση αφαιρεί το τελευταίο.",
+"Delete this text": "Διαγραφή αυτού του κειμένου",
+"Matches the original look. Change anything below to use your own style.": "Ταιριάζει με την αρχική εμφάνιση. Αλλάξτε οτιδήποτε παρακάτω για δικό σας στυλ.",
+"Back to the original look": "Επιστροφή στην αρχική εμφάνιση"
 }

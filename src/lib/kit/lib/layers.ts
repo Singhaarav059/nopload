@@ -24,6 +24,7 @@ export type TextL = Common & {
   kind: "text"; text: string; font: string; family: string; size: number; weight: number; italic: boolean; under: boolean; strike: boolean;
   color: string; bg: string; align: Align; lh: number; ls: number; outline: string; ow: number; shadow: boolean; sc?: string; sb?: number; sx?: number; sy?: number;
   fit: "auto" | "box"; curve?: number; skew?: number; cover?: Hole;
+  look?: { font: string; family: string; size: number; weight: number; italic: boolean; color: string; ls: number };
 };
 export type ShapeKind = "rect" | "ellipse" | "polygon" | "star" | "bubble";
 // `sides`: a polygon's sides or a star's points. `tail`: where a speech bubble's tail meets

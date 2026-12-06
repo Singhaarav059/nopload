@@ -5453,5 +5453,10 @@
 "None (sound only)": "Нет (только звук)",
 "Sound codec": "Аудиокодек",
 "Tag: {key}": "Тег: {key}",
-"Finding the text in the picture…": "Поиск текста на картинке…"
+"Finding the text in the picture…": "Поиск текста на картинке…",
+"Drag it to move it. Click it again to type in it. Delete removes it; click an empty place to let go.": "Перетащите, чтобы переместить. Щёлкните ещё раз, чтобы печатать в нём. Delete удаляет его; щёлкните по пустому месту, чтобы отпустить.",
+"Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "Щёлкните по фото там, где должен быть текст. Щёлкните по тексту, чтобы изменить его. Отмена удаляет последний.",
+"Delete this text": "Удалить этот текст",
+"Matches the original look. Change anything below to use your own style.": "Совпадает с оригиналом. Измените что-нибудь ниже, чтобы использовать свой стиль.",
+"Back to the original look": "Вернуть оригинальный вид"
 }

@@ -5453,5 +5453,10 @@
 "None (sound only)": "নেই (শুধু শব্দ)",
 "Sound codec": "শব্দ কোডেক",
 "Tag: {key}": "ট্যাগ: {key}",
-"Finding the text in the picture…": "ছবির লেখা খোঁজা হচ্ছে…"
+"Finding the text in the picture…": "ছবির লেখা খোঁজা হচ্ছে…",
+"Drag it to move it. Click it again to type in it. Delete removes it; click an empty place to let go.": "সরাতে টেনে আনুন। লিখতে আবার ক্লিক করুন। Delete দিলে মুছে যায়; ছেড়ে দিতে খালি জায়গায় ক্লিক করুন।",
+"Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "ছবির যেখানে লেখা বসাতে চান সেখানে ক্লিক করুন। বদলাতে কোনো লেখায় ক্লিক করুন। Undo শেষটি সরিয়ে দেয়।",
+"Delete this text": "এই লেখাটি মুছুন",
+"Matches the original look. Change anything below to use your own style.": "মূল চেহারার সঙ্গে মেলে। নিজের স্টাইল ব্যবহার করতে নিচের যেকোনো কিছু বদলান।",
+"Back to the original look": "মূল চেহারায় ফিরে যান"
 }

@@ -5453,5 +5453,10 @@
 "None (sound only)": "없음 (소리만)",
 "Sound codec": "소리 코덱",
 "Tag: {key}": "태그: {key}",
-"Finding the text in the picture…": "그림 속 글자를 찾는 중…"
+"Finding the text in the picture…": "그림 속 글자를 찾는 중…",
+"Drag it to move it. Click it again to type in it. Delete removes it; click an empty place to let go.": "드래그하면 이동합니다. 다시 클릭하면 입력할 수 있습니다. Delete는 삭제하고, 빈 곳을 클릭하면 선택이 해제됩니다.",
+"Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "텍스트를 넣을 위치의 사진을 클릭하세요. 텍스트를 클릭하면 수정할 수 있습니다. 실행 취소는 마지막 텍스트를 지웁니다.",
+"Delete this text": "이 텍스트 삭제",
+"Matches the original look. Change anything below to use your own style.": "원본 모양과 일치합니다. 아래 항목을 바꾸면 나만의 스타일을 쓸 수 있습니다.",
+"Back to the original look": "원본 모양으로 되돌리기"
 }

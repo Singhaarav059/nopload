@@ -25,7 +25,20 @@ export async function readLines(src: Cv, lang: string, signal?: AbortSignal): Pr
   const byLine = new Map<number, typeof read.words>();
   for (const w of read.words) byLine.set(w.line, [...(byLine.get(w.line) ?? []), w]);
   const out: Found[] = [];
-  for (const words of byLine.values()) {
+  // A line of text across a wide gap (a label and its figure, columns) is two pieces, each edited on its own.
+  const pieces: (typeof read.words)[] = [];
+  for (const line of byLine.values()) {
+    const ws = [...line].sort((a, c) => a.corners[0][0] - c.corners[0][0]);
+    if (!ws.length) continue;
+    const rise0 = Math.max(...ws.map((w) => (w.corners[0][1] + w.corners[1][1]) / 2 - w.corners[2][1]));
+    let cur = [ws[0]];
+    for (let i = 1; i < ws.length; i++) {
+      if (ws[i].corners[0][0] - ws[i - 1].corners[1][0] > rise0 * 1.2) { pieces.push(cur); cur = []; }
+      cur.push(ws[i]);
+    }
+    pieces.push(cur);
+  }
+  for (const words of pieces) {
     // Corners: baseline start, baseline end, top of the start, in the enlarged picture.
     const x0 = Math.min(...words.map((w) => w.corners[0][0])) / k, x1 = Math.max(...words.map((w) => w.corners[1][0])) / k;
     const top = Math.min(...words.map((w) => w.corners[2][1])) / k, base = Math.max(...words.map((w) => (w.corners[0][1] + w.corners[1][1]) / 2)) / k;
@@ -294,9 +307,11 @@ export async function matchLine(src: Cv, f: Found): Promise<Match> {
 export function textFromMatch(m: Match, text: string, firstBase: (t: TextL) => number, fit: (t: TextL) => TextL): TextL {
   let t: TextL = {
     kind: "text", id: newId(), text, font: m.font, family: m.family, size: m.size, weight: m.weight, italic: m.italic, under: false, strike: false,
-    color: m.color, bg: "", align: "left", lh: 1.2, ls: m.ls, outline: "", ow: 0, shadow: false, fit: "auto", rot: 0, op: 100, x: 0, y: 0, w: 0, h: 0,
+    color: m.color, bg: "", align: "left", lh: 1.2, ls: Math.max(-0.06 * m.size, Math.min(0.12 * m.size, m.ls)), outline: "", ow: 0, shadow: false, fit: "auto", rot: 0, op: 100, x: 0, y: 0, w: 0, h: 0,
     cover: { ...m.maskBox, fill: "auto", mask: m.mask },
   };
+  // What the picture's own text looked like, to come back to after trying another style.
+  t.look = { font: t.font, family: t.family, size: t.size, weight: t.weight, italic: t.italic, color: t.color, ls: t.ls };
   t = fit(t);
   // The origin is the box's left end of the first baseline; turned, the box turns about its middle.
   const b0 = firstBase(t);
