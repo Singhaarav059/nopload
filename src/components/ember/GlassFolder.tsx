@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { FamilyIcon } from "./FamilyIcon";
 
-type Props = { href: string; title: string; meta: string; art: string; sheets: string[]; label: string };
+type Props = { fam: string; href: string; title: string; meta: string; art: string; sheets: string[]; label: string };
 
 const BACK = "M0 56A22 22 0 0 1 22 34L146 34C170 34 172 0 198 0L318 0A22 22 0 0 1 340 22L340 250A22 22 0 0 1 318 272L22 272A22 22 0 0 1 0 250Z";
 const FRONT = "M0 22A22 22 0 0 1 22 0L118 0C144 0 146 32 172 32L318 32A22 22 0 0 1 340 54L340 176A22 22 0 0 1 318 198L22 198A22 22 0 0 1 0 176Z";
@@ -12,7 +13,7 @@ const jit = (s: string, k: number) => { let h = k * 977; for (const c of s) h = 
 // A frosted-glass folder (after kedhareswer's Glassmorphism Folder Cards, 21st.dev): marble back, file sheets in
 // the pocket, a blurred front pocket that tips open on hover and a pointer tilt. CSS does the motion
 // (bench.css .gf-*); this only feeds the pointer and marks the entrance.
-export function GlassFolder({ href, title, meta, art, sheets, label }: Props) {
+export function GlassFolder({ fam, href, title, meta, art, sheets, label }: Props) {
   const el = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     const node = el.current;
@@ -59,7 +60,7 @@ export function GlassFolder({ href, title, meta, art, sheets, label }: Props) {
               <defs><linearGradient id="gf-rim-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".95" /><stop offset=".35" stopColor="#fff" stopOpacity=".35" /><stop offset="1" stopColor="#fff" stopOpacity=".12" /></linearGradient></defs>
               <path d={FRONT} stroke="url(#gf-rim-g)" />
             </svg>
-            <span className="gf-label"><span className="gf-title">{title}</span><span className="gf-meta">{meta}</span></span>
+            <span className="gf-label"><FamilyIcon id={fam} size={30} className="gf-icon" /><span className="gf-title">{title}</span><span className="gf-meta">{meta}</span></span>
           </span>
           <span className="gf-key" aria-hidden>
             <svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>

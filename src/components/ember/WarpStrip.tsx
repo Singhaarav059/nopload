@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { FamilyIcon } from "./FamilyIcon";
 
-export type WarpCard = { href: string; name: string; num: string; unit: string; foot: string; mesh: "ember" | "dusk" | "apricot" | "ink" };
+export type WarpCard = { href: string; name: string; num: string; unit: string; foot: string; mesh: "satin" | "ember" | "apricot" | "ink"; fam: string };
 
 // Featured tools as a lens strip (after Louis Studios' Warp Carousel, 21st.dev), built in CSS 3D instead of
 // WebGL: flat centre, bent and chromatically split edges, a soft glow band above and below in the facing
@@ -36,6 +37,7 @@ export function WarpStrip({ cards, label, prev, next }: { cards: WarpCard[]; lab
             return (
               <li key={c.href} className="warp-card" data-d={d} data-mesh={c.mesh} aria-hidden={d !== 0 || undefined}>
                 <a href={c.href} tabIndex={d === 0 ? 0 : -1}>
+                  <span className="warp-band" style={{ backgroundImage: `url(/world/folder-${c.mesh}.webp)` }}><FamilyIcon id={c.fam} size={28} className="warp-icon" /></span>
                   <span className="warp-name">{c.name}</span>
                   <span className="warp-num tabular">{c.num}<small>{c.unit}</small></span>
                   <span className="warp-foot">{c.foot}</span>

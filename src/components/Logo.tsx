@@ -1,5 +1,4 @@
 import { BRAND } from "@/lib/brand";
-import { MARK_BOX, MARK_D, MARK_INK, MARK_OFFSET, MARK_PRINT, WORD_A, WORD_BOX, WORD_DOT, WORD_INK, WORD_OFFSET, WORD_PRINT, WORD_RATIO, WORD_REST } from "@/lib/brand-art";
 
 // The mark alone, at a size.
 export function LogoMark({ size = 28 }: { size?: number }) {
@@ -39,33 +38,26 @@ export function Mascot({ size = 96, peek = false, className = "" }: { size?: num
   );
 }
 
-// The orange print sits a little out of register behind the ink, like the
-// tool icons; inside a `group`, hovering snaps it into place.
-const print = (offset: number) => ({ transform: `translate(${offset}px, ${offset}px)` });
-const PRINT_CLASS = "transition-transform duration-300 ease-(--ease-spring) group-hover:[transform:translate(0,0)]";
-
-// The mark (src/lib/brand-art.ts): a paperclip wire bent into an "a". Ink is
-// the text colour, so it follows the theme.
+// The mark (Ember & Paper, 12-06): an ink tile holding two paper sheets, the front one with its corner folded
+// in ember. Drawn on the family icons' grid and rules (ember/FamilyIcon.tsx), so the logo and the icons are
+// one set. The tile is ink by day and paper by night (bench.css .bmark).
 export function BrandMark({ size = 22, className = "" }: { size?: number; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox={MARK_BOX} aria-hidden className={`shrink-0 overflow-visible ${className}`}>
-      <path d={MARK_D} fill="none" stroke="var(--brand)" strokeWidth={MARK_PRINT} strokeLinecap="round" strokeLinejoin="round" style={print(MARK_OFFSET)} className={PRINT_CLASS} />
-      <path d={MARK_D} fill="none" stroke="currentColor" strokeWidth={MARK_INK} strokeLinecap="round" strokeLinejoin="round" />
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden className={`bmark shrink-0 ${className}`}>
+      <rect width="32" height="32" rx="9" className="bmark-tile" />
+      <path d="M13 9.75h7.5l3.75 3.75v8.25" className="bmark-back" />
+      <path d="M10 12.5h8.25l4.25 4.25v6.75a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2z" className="bmark-sheet" />
+      <path d="M18.25 12.5v2.75a1.5 1.5 0 0 0 1.5 1.5h2.75z" className="bmark-fold" />
     </svg>
   );
 }
 
-// The wordmark: "allkit" in the same wire, its "a" the mark. `height` in px.
+// The wordmark: the mark and "AllKit" in Inter Tight. `height` in px is the mark's size.
 export function Logo({ height = 30 }: { height?: number }) {
   return (
-    <span className="group inline-flex items-center">
-      <svg width={Math.round(height * WORD_RATIO)} height={height} viewBox={WORD_BOX} role="img" aria-label={BRAND.name} className="overflow-visible">
-        <path d={WORD_A} fill="none" stroke="var(--brand)" strokeWidth={WORD_PRINT} strokeLinecap="round" strokeLinejoin="round" style={print(WORD_OFFSET)} className={PRINT_CLASS} />
-        {[WORD_A, ...WORD_REST].map((d) => (
-          <path key={d} d={d} fill="none" stroke="currentColor" strokeWidth={WORD_INK} strokeLinecap="round" strokeLinejoin="round" />
-        ))}
-        <circle {...WORD_DOT} fill="var(--brand)" />
-      </svg>
+    <span className="logo inline-flex items-center" role="img" aria-label={BRAND.name}>
+      <BrandMark size={Math.round(height * 0.95)} />
+      <span className="logo-word" aria-hidden style={{ fontSize: Math.round(height * 0.72) }}>AllKit</span>
     </span>
   );
 }

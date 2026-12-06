@@ -5,30 +5,22 @@ import { OG_SIZE } from "@/lib/seo";
 import { TOOLS, descKey } from "@/lib/tools";
 import { KIT_LISTED as KIT } from "@/lib/kit";
 import { format } from "@/lib/i18n/dictionary";
-import { BRAND_ORANGE, MARK_BOX, MARK_D, MARK_INK, MARK_OFFSET, MARK_PRINT, WORD_A, WORD_BOX, WORD_DOT, WORD_INK, WORD_OFFSET, WORD_PRINT, WORD_RATIO, WORD_REST } from "@/lib/brand-art";
+const CREAM = "#f5f0e8";
 
-const CREAM = "#f7f1e6";
-const line = { fill: "none", strokeLinecap: "round", strokeLinejoin: "round" } as const;
-
-// The logo as on the site (components/Logo.tsx), cream on black.
+// The mark as on the site (components/Logo.tsx): paper tile, ink sheet, ember fold, on the dark card.
 function Mark({ size }: { size: number }) {
   return (
-    <svg width={size} height={size} viewBox={MARK_BOX}>
-      <path d={MARK_D} {...line} stroke={BRAND_ORANGE} strokeWidth={MARK_PRINT} transform={`translate(${MARK_OFFSET} ${MARK_OFFSET})`} />
-      <path d={MARK_D} {...line} stroke={CREAM} strokeWidth={MARK_INK} />
+    <svg width={size} height={size} viewBox="0 0 32 32">
+      <rect width="32" height="32" rx="9" fill={CREAM} />
+      <path d="M13 9.75h7.5l3.75 3.75v8.25" fill="none" stroke="#14120F" strokeOpacity=".4" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M10 12.5h8.25l4.25 4.25v6.75a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2z" fill="#14120F" />
+      <path d="M18.25 12.5v2.75a1.5 1.5 0 0 0 1.5 1.5h2.75z" fill="#F26B2E" />
     </svg>
   );
 }
 
 function Word({ height }: { height: number }) {
-  return (
-    <svg width={Math.round(height * WORD_RATIO)} height={height} viewBox={WORD_BOX} role="img" aria-label={BRAND.name}>
-      <path d={WORD_A} {...line} stroke={BRAND_ORANGE} strokeWidth={WORD_PRINT} transform={`translate(${WORD_OFFSET} ${WORD_OFFSET})`} />
-      <path d={WORD_A} {...line} stroke={CREAM} strokeWidth={WORD_INK} />
-      {WORD_REST.map((d) => <path key={d} d={d} {...line} stroke={CREAM} strokeWidth={WORD_INK} />)}
-      <circle cx={WORD_DOT.cx} cy={WORD_DOT.cy} r={WORD_DOT.r} fill={BRAND_ORANGE} />
-    </svg>
-  );
+  return <div style={{ display: "flex", fontSize: height, fontWeight: 700, letterSpacing: "-0.045em", color: CREAM, lineHeight: 1 }}>{BRAND.name}</div>;
 }
 
 // Social cards (og:image, twitter:image), drawn at build time: one per tool
@@ -48,19 +40,19 @@ export async function GET(_req: Request, { params }: RouteContext<"/og/[image]">
 
   return new ImageResponse(
     (
-      <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", padding: 72, background: "#000000", color: "#f7f7f7" }}>
+      <div style={{ display: "flex", flexDirection: "column", width: "100%", height: "100%", padding: 72, background: "#121110", color: "#F5F0E8" }}>
         <div style={{ display: "flex", alignItems: "center" }}>
           <Word height={64} />
         </div>
         <div style={{ display: "flex", flex: 1, alignItems: "center", gap: 64 }}>
           <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
             <div style={{ fontSize: tool ? 96 : 76, lineHeight: 1.04, letterSpacing: "-0.045em" }}>{title}</div>
-            <div style={{ marginTop: 28, fontSize: tool ? 34 : 30, lineHeight: 1.4, color: "#c9c9c9" }}>{body}</div>
+            <div style={{ marginTop: 28, fontSize: tool ? 34 : 30, lineHeight: 1.4, color: "#C9C1B5" }}>{body}</div>
           </div>
           {/* The mark, large. */}
           <Mark size={260} />
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between", borderTop: "2px solid #232323", paddingTop: 28, fontSize: 28, color: "#8e8e8e" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", borderTop: "2px solid #2D2923", paddingTop: 28, fontSize: 28, color: "#9A9186" }}>
           <span>{note}</span>
           <span>{new URL(SITE_URL).host}</span>
         </div>

@@ -7,6 +7,7 @@ import { kitIcon, CORE, FAMILY_ICON } from "@/lib/sketch/pick";
 import type { Icon } from "@/lib/sketch/glyphs";
 import { TEXTS, textId } from "@/lib/sketch/texts";
 import { CATEGORY_COLOUR, FAMILY_COLOUR, BRAND } from "@/lib/palette";
+import { FamilyIcon } from "@/components/ember/FamilyIcon";
 
 type Props = { size?: number; className?: string; live?: boolean; tile?: boolean };
 
@@ -20,6 +21,10 @@ export function iconOf(x: { id: string; category?: string } | { name: string; fa
 }
 
 export function Glyph({ of, size = 44, className = "", live = false, tile = true }: Props & { of: Parameters<typeof iconOf>[0] }) {
+  // a family is drawn with AllKit's family icon set (ember/FamilyIcon.tsx), the same everywhere
+  if ("family" in of && !("name" in of) && !("id" in of) && !("icon" in of)) {
+    return <span aria-hidden className={`gl gl-fam ${className}`} style={size ? { width: size, height: size } : undefined}><FamilyIcon id={of.family} size={0} /></span>;
+  }
   const { icon, colour, seed } = iconOf(of);
   const art = compose(icon, seed);
   const tag = art.tag;

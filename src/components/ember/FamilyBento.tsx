@@ -12,7 +12,7 @@ export function FamilyBento({ families, title, toolsWord }: { families: Fam[]; t
       <ul className="gf-grid">
         {families.map((f, i) => (
           <li key={f.id}>
-            <GlassFolder href={f.href} title={f.name} meta={`${f.n} ${toolsWord}`} art={ARTS[i % ARTS.length]} sheets={f.sheets} label={`${f.name}, ${f.n} ${toolsWord}`} />
+            <GlassFolder fam={f.id} href={f.href} title={f.name} meta={`${f.n} ${toolsWord}`} art={ARTS[i % ARTS.length]} sheets={f.sheets} label={`${f.name}, ${f.n} ${toolsWord}`} />
           </li>
         ))}
       </ul>
