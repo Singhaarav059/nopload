@@ -49,6 +49,8 @@ export function WorldHome({ families, total, homeHref, toolsHref }: Props) {
   useEffect(() => {
     let undo = () => {};
     let dead = false;
+    const obj = new URLSearchParams(location.search).get("object");
+    if (obj) { setCapture(0); import("./scene").then(({ renderObject }) => { if (canvas.current) { canvas.current.style.opacity = "1"; renderObject(canvas.current, obj); document.body.dataset.done = "1"; } }); return; }
     const q = new URLSearchParams(location.search).get("poster");
     if (q !== null) { const v = Number(q) || 0; state.current.p = v; setCapture(v); setP(v); }
     // Phones, tablets, saved data, reduced motion and low-power devices get the still chapters, never WebGL.

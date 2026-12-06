@@ -191,3 +191,6 @@ h1 span, h2 span { display: inline; opacity: 1; }
 .wd-copy { position: fixed; top: 20vh; left: var(--m); margin: 0 !important; z-index: 6; pointer-events: none; }
 .wd[data-chapter="0"] [data-ch="0"] .wd-copy, .wd[data-chapter="1"] [data-ch="1"] .wd-copy, .wd[data-chapter="2"] [data-ch="2"] .wd-copy, .wd[data-chapter="3"] [data-ch="3"] .wd-copy, .wd[data-chapter="4"] [data-ch="4"] .wd-copy { pointer-events: auto; }
 @media (max-width: 760px) { .wd-copy { top: 12vh; right: var(--m); } }
+
+body:has(.wd-capture) { background: transparent; }
+.wd-capture .wd-canvas { opacity: 1; }

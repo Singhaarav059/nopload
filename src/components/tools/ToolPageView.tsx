@@ -9,7 +9,6 @@ import { IntentLink } from "@/components/IntentLink";
 import { ViewTransition } from "react";
 import { ArrowRight, Cloud, Server, ShieldCheck } from "lucide-react";
 import { Workspace } from "@/components/workspace/LazyWorkspace";
-import { ComicStrip } from "@/components/comic/ComicStrip";
 import { PrivacyChip } from "@/components/workspace/PrivacyChip";
 import { contentOf } from "@/components/ToolContent";
 import { format, type Dict, type DictKey } from "@/lib/i18n/dictionary";
@@ -20,7 +19,6 @@ import { LANDINGS } from "@/lib/landings";
 import { landingText } from "@/components/LandingPage";
 import { pageUrl, toolJsonLd } from "@/lib/seo";
 import { Still } from "@/components/Still";
-import { Glyph } from "@/components/Glyph";
 import { Underline } from "@/components/Doodles";
 import { CATEGORY_COLOUR } from "@/lib/palette";
 import { ToolStrip, around } from "@/components/tools/ToolStrip";
@@ -46,7 +44,7 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
       <div className="tp-main">
 
       <header data-app-toolhead className="tp-head">
-        <span data-web-only className="tp-head-still"><Glyph of={{ id: tool.id, category: tool.category }} size={0} live className="tp-glyph" /></span>
+        <span data-web-only className="tp-head-still">{/* eslint-disable-next-line @next/next/no-img-element -- a 2 KB static icon in a static export */}<img src="/world/obj-pdf.webp" width={56} height={56} alt="" decoding="async" fetchPriority="high" /></span>
         <div className="tp-head-copy">
           <nav data-web-only aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
             <Link href={`/${lang}`}>{t["nav.allTools"]}</Link>
@@ -78,7 +76,6 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
             <PrivacyChip />
           </div>
         </div>
-        <ComicStrip family="pdf" bubble={t["comic.bubble"]} />
       </header>
 
       <ToolStrip

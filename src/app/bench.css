@@ -5,24 +5,24 @@
 
 body::after {
   content: ""; position: fixed; inset: 0; z-index: 200; pointer-events: none;
-  background-image: var(--noise-img); background-size: 128px 128px; opacity: var(--noise, 0.05);
+  background-image: var(--noise-img); background-size: 128px 128px; opacity: var(--noise, 0.03);
 }
 
 /* ---------- Surfaces: the lamp catches the top edge of everything raised; shadows fall bottom right ---------- */
 :root {
-  --card-face: linear-gradient(180deg, #0f1820 0%, #0d141b 100%);
-  --card-edge: inset 0 1px 0 #ffffff0a, 0 24px 48px -24px #00000099;
+  --card-face: linear-gradient(180deg, #0d3a57 0%, #0b3550 100%);
+  --card-edge: inset 0 1px 0 #ffffff0f, 0 1px 2px #0000004d, 0 18px 40px -20px #0000008c;
   --peach-glow: 0 0 0 1px #f5b69e55, 0 8px 32px -6px #f5b69e66;
-  --blue-ring: 0 0 0 3px #8fb8d655;
+  --blue-ring: 0 0 0 3px #8fb8d666;
   --r-paper: 6px; --r-input: 10px; --r-btn: 12px; --r-card: 16px; --r-hero: 24px;
 }
 :root[data-theme="light"] {
   --card-face: #ffffff;
-  --card-edge: inset 0 1px 0 #ffffff, 0 1px 2px #0b1a240d, 0 16px 36px -18px #0b1a2433;
+  --card-edge: inset 0 1px 0 #ffffff, 0 1px 2px #0830480f, 0 12px 32px -16px #08304838;
   --peach-glow: 0 0 0 1px #f5b69e88, 0 8px 28px -8px #f5b69e99;
-  --blue-ring: 0 0 0 3px #2f658638;
+  --blue-ring: 0 0 0 3px #2f658640;
 }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --card-face: #ffffff; --card-edge: inset 0 1px 0 #ffffff, 0 1px 2px #0b1a240d, 0 16px 36px -18px #0b1a2433; --peach-glow: 0 0 0 1px #f5b69e88, 0 8px 28px -8px #f5b69e99; --blue-ring: 0 0 0 3px #2f658638; } }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --card-face: #ffffff; --card-edge: inset 0 1px 0 #ffffff, 0 1px 2px #0830480f, 0 12px 32px -16px #08304838; --peach-glow: 0 0 0 1px #f5b69e88, 0 8px 28px -8px #f5b69e99; --blue-ring: 0 0 0 3px #2f658640; } }
 
 .card { background: var(--card-face); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--card-edge); }
 
@@ -119,3 +119,34 @@ svg.lucide { stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 /* Mono labels: .08em. */
 .side-label, .hdr-label, .desk-label, .fam-count span, .promise-side-title, .doc .tp-side-title { letter-spacing: 0.08em; }
 .comic-title-panel { overflow: visible; }
+
+/* ===== Rollout (12-06): the home world's system across the site ===== */
+/* the pull cord in the header: hangs below the bar, springs back when tugged */
+.cord { position: relative; display: inline-grid; place-items: start center; width: 44px; height: 44px; overflow: visible; color: var(--text-3); }
+.cord svg { position: absolute; top: -10px; left: 12px; width: 20px; height: 64px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.cord svg circle:not(.cord-dot) { fill: var(--bg-2); }
+.cord .cord-dot { fill: var(--brand); stroke: none; }
+.cord:hover { color: var(--text-1); }
+.cord.pulled svg { animation: cord-tug 520ms cubic-bezier(.34,1.35,.64,1); }
+@keyframes cord-tug { 30% { transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .cord.pulled svg { animation: none; } }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+/* slim tool header: the family object, the name, one line, the privacy badge; the tool starts right under it */
+.tp-head { padding: 12px 0 16px; }
+.tp-head:has(> .tp-head-still) { grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; align-items: center; }
+.tp-head-still { width: 56px; height: 56px; margin: 0; rotate: 0deg; align-self: center; }
+.tp-head-still img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 12px rgb(8 48 72 / .18)); }
+.tp-head-big { width: 88px; height: 88px; }
+.tp-title { margin: 0; font-size: clamp(1.625rem, 2.6vw, 2.25rem); line-height: 1.1; letter-spacing: -0.03em; }
+.tp-title-fam { font-size: clamp(2rem, 4vw, 3rem); }
+.tp-lede { margin-top: 4px; font-size: 15px; line-height: 1.45; color: var(--text-2); max-width: 46rem; }
+.tp-badges { margin-top: 8px; }
+.tp-crumbs { display: none; }
+.tp-underline { display: none; }
+@media (max-width: 640px) {
+  .tp-head { padding: 8px 0 12px; }
+  .tp-head-still { width: 44px; height: 44px; }
+  .tp-lede { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; }
+  .tp-badges { display: none; }
+}

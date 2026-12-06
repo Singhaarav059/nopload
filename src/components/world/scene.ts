@@ -520,3 +520,29 @@ export function mountWorld(canvas: HTMLCanvasElement, families: FamilyItem[], ge
     renderer.dispose();
   };
 }
+
+// One family object alone on a transparent canvas, lit like the shelf: rendered once to make the tool pages' icons.
+export function renderObject(canvas: HTMLCanvasElement, id: string) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.6;
+  scene.add(new THREE.HemisphereLight(0xeaf2ff, 0xf2e6dc, 1.0));
+  const key = new THREE.DirectionalLight(0xfff3e6, 2.6); key.position.set(-3, 4, 5); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xbcd8f0, 1.3); rim.position.set(3, 1.5, -4); scene.add(rim);
+  const o = familyObject(id, materials());
+  o.rotation.y = -0.42; o.rotation.x = 0.08;
+  const box = new THREE.Box3().setFromObject(o), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+  o.position.sub(c);
+  scene.add(o);
+  const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
+  camera.position.set(0, 0.25, Math.max(sz.x, sz.y) * 2.55 + 0.4);
+  camera.lookAt(0, 0, 0);
+  renderer.render(scene, camera);
+}
