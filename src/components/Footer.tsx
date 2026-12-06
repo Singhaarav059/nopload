@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { useI18n } from "./I18n";
 import { CoffeeCup, CoffeeLink } from "./Coffee";
+import { Sticker } from "./home2/Stickers";
 import { BRAND, OPERATOR } from "@/lib/brand";
 import { REPO_URL, STATIC } from "@/lib/mode";
 import { FAMILIES } from "@/lib/kit/types";
@@ -57,7 +58,7 @@ export function Footer() {
             {FAMILIES.filter((f) => f.id !== "pdf").map((f) => <li key={f.id}><Link className="ft-a" href={`/en/${f.slug}`}>{f.name}</Link></li>)}
           </ul>
         </nav>
-        <Link href={href("/")} className="ft-tile ft-word" aria-label={`${BRAND.name}: ${t("nav.home")}`}><span aria-hidden>{BRAND.name}</span></Link>
+        <Link href={href("/")} className="ft-tile ft-word" aria-label={`${BRAND.name}: ${t("nav.home")}`}><span aria-hidden>{BRAND.name}</span><Sticker k="star" size={70} rot={14} className="ft-stk-1" /><Sticker k="smile" size={62} rot={-10} className="ft-stk-2" /><Sticker k="heart" size={54} rot={8} className="ft-stk-3" /></Link>
         <a href={`${href("/")}#tools`} className="ft-tile ft-go"><span>{t("nav.allTools")}</span><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden><path d="M10 38L38 10M16 10h22v22" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg></a>
       </div>
     </footer>

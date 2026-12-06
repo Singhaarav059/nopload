@@ -19,6 +19,7 @@ import { FAMILY_COLOUR } from "@/lib/palette";
 import { STATIC } from "@/lib/mode";
 import { FamilyIcon } from "@/components/ember/FamilyIcon";
 import { Showcase, PinnedHow, FaqIndex } from "@/components/home2/Sections";
+import { Sticker, MarkCircle, MarkUnderline, MarkArrow, MarkScribble, Note } from "@/components/home2/Stickers";
 import { FragMerge, FragCompress, FragResize, FragWord, FragQr, FragJson, FragNetwork, FragOffline, FragAccount, FragLang, FragBatch } from "@/components/home2/Fragments";
 import { BRAND } from "@/lib/brand";
 import { pageMetadata, pageUrl } from "@/lib/seo";
@@ -48,7 +49,7 @@ const GOALS: [string, ToolId][] = [
 // and the drop card with the popular tools beside it; what people come to do;
 // each family's section (ToolIndex, with its sticky search and family pills);
 // the promise; workflows. Every tool shows its hand-drawn icon, and pen
-// doodles mark the way (Doodles.tsx).
+// stickers and marker notes mark the way (home2/Stickers.tsx).
 export default async function Home({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
@@ -75,14 +76,15 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         {/* 1. Hero: the headline upper left, one sentence, one action; the working tray takes the rest */}
         <section className="h2-hero home-hero" aria-labelledby="h2-title">
           <div className="h2-hero-copy">
-            <h1 id="h2-title" className="h2-title">{en ? <>Every file tool,<br />in your browser.</> : t["home.allTitle"]}</h1>
+            <h1 id="h2-title" className="h2-title">{en ? <>Every file tool,<br /><span className="mk-wrap">in your browser.<MarkCircle /></span></> : t["home.allTitle"]}</h1>
             <p className="h2-lede">{format(t["home.allSubtitle"], { n: total })}</p>
             <p className="h2-acts">
               <label htmlFor="desk-file" className="btn btn-primary btn-lg cursor-pointer">{t["ws.selectOne"]}</label>
               <a href="#tools" className="h2-link">{t["nav.allTools"]} →</a>
             </p>
+            <div className="h2-hero-art" aria-hidden><Note>drop anything here,<br />it never leaves this tab</Note><MarkArrow /><Sticker k="star" size={54} rot={12} className="h2-stk-star" /></div>
           </div>
-          <div className="h2-tray"><HeroDrop total={total} kit={kitPicks} /></div>
+          <div className="h2-tray"><Sticker k="pdf" size={78} rot={-10} className="h2-stk-pdf" /><Sticker k="badge" size={84} rot={8} className="h2-stk-badge" /><HeroDrop total={total} kit={kitPicks} /></div>
           <nav aria-labelledby="home-goals" className="home-goals h2-goals">
             <h2 id="home-goals" className="h2-goals-title">{t["home.goalsTitle"]}</h2>
             <ol className="home-goals-list">
@@ -109,19 +111,19 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           { say: en ? "Drop your PDFs." : t["comic.p1"], line: "Drag them in, paste them or choose them. They open right here." },
           { say: en ? "Then put them in order." : t["comic.p2"], line: "Drag to reorder, keep the pages you want, tick bookmarks." },
           { say: en ? "Download one file." : t["comic.p3"], line: "It is made on your device and saved wherever you choose." },
-        ]} states={[<FragMerge key="e" state="empty" />, <FragMerge key="s" state="selected" />, <FragMerge key="d" state="done" />]} />
+        ]} art={<><Sticker k="done" size={96} rot={-8} /><Note>that is the whole job</Note></>} states={[<FragMerge key="e" state="empty" />, <FragMerge key="s" state="selected" />, <FragMerge key="d" state="done" />]} />
 
         {/* 4. Proof beside text */}
         <section className="h2-proof" aria-labelledby="h2-proof-title">
-          <h2 id="h2-proof-title" className="h2-h2">{en ? "Why it feels different" : t["home.promiseLabel"]}</h2>
+          <div className="h2-proof-head"><h2 id="h2-proof-title" className="h2-h2"><span className="mk-wrap">{en ? "Why it feels different" : t["home.promiseLabel"]}<MarkUnderline /></span></h2><Note>five promises, all checkable</Note></div>
           {[
-            { h: en ? "Nothing leaves your device." : t["home.privateBadge"], p: [en ? "Files are read into this tab's memory and changed there. Open the network panel while a tool runs: your file is never sent." : t["home.cloudBody"], en ? "The three AI tools say plainly when they need our server, and ask first." : ""], ui: <FragNetwork /> },
-            { h: "Works on a plane.", p: ["After one visit a tool keeps working offline, so a flight or a weak signal changes nothing.", "Your browser keeps what the tool needs; nothing else is stored."], ui: <FragOffline /> },
-            { h: "No account, no trial.", p: ["Every tool is free and opens straight away. There is nothing to sign up for.", "Saved workflows stay in your own browser."], ui: <FragAccount /> },
-            { h: "In 32 languages.", p: ["The interface follows your language, and right-to-left scripts are laid out properly.", "Tool names stay searchable in English too."], ui: <FragLang /> },
-            { h: "Whole folders at once.", p: ["Drop forty photos or a ZIP and the same settings run on each file in turn.", "Download them one by one or as one ZIP."], ui: <FragBatch /> },
+            { k: "badge" as const, h: en ? "Nothing leaves your device." : t["home.privateBadge"], p: [en ? "Files are read into this tab's memory and changed there. Open the network panel while a tool runs: your file is never sent." : t["home.cloudBody"], en ? "The three AI tools say plainly when they need our server, and ask first." : ""], ui: <FragNetwork /> },
+            { k: "plane" as const, h: "Works on a plane.", p: ["After one visit a tool keeps working offline, so a flight or a weak signal changes nothing.", "Your browser keeps what the tool needs; nothing else is stored."], ui: <FragOffline /> },
+            { k: "smile" as const, h: "No account, no trial.", p: ["Every tool is free and opens straight away. There is nothing to sign up for.", "Saved workflows stay in your own browser."], ui: <FragAccount /> },
+            { k: "globe" as const, h: "In 32 languages.", p: ["The interface follows your language, and right-to-left scripts are laid out properly.", "Tool names stay searchable in English too."], ui: <FragLang /> },
+            { k: "zip" as const, h: "Whole folders at once.", p: ["Drop forty photos or a ZIP and the same settings run on each file in turn.", "Download them one by one or as one ZIP."], ui: <FragBatch /> },
           ].map((m) => (
-            <article key={m.h} className="h2-mod">
+            <article key={m.h} className="h2-mod"><Sticker k={m.k} size={64} rot={m.k === "plane" ? 10 : -8} className="h2-mod-stk" />
               <div className="h2-mod-ui" aria-hidden>{m.ui}</div>
               <div className="h2-mod-text"><h3>{m.h}</h3>{m.p.filter(Boolean).map((x) => <p key={x}>{x}</p>)}</div>
             </article>
@@ -130,7 +132,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
 
         {/* 5. Families: two-ended rows */}
         <section className="h2-fams" aria-labelledby="h2-fams-title">
-          <h2 id="h2-fams-title" className="h2-h2">{t["nav.families"]}</h2>
+          <div className="h2-fams-head"><h2 id="h2-fams-title" className="h2-h2"><span className="mk-wrap">{t["nav.families"]}<MarkScribble /></span></h2><span className="h2-fams-stk"><Sticker k="photo" size={70} rot={-12} /><Sticker k="pdf" size={60} rot={9} /></span></div>
           {groups.map(([g, ids]) => (
             <div key={g} className="h2-fam-group">
               <p className="h2-fam-g">{g}</p>
