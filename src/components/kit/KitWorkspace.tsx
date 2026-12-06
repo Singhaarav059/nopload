@@ -469,10 +469,10 @@ export function Options({ opts, o, setO, slug = "", layout = "grid", info }: { o
     }
     return () => { live = false; };
   }, [opts]);
-  return (
-    <div className={layout === "stack" ? "kw-opts" : layout === "bar" ? "kw-conv-side" : "card grid gap-x-5 gap-y-3 p-4 sm:grid-cols-2 lg:grid-cols-3"}>
-      {opts.map((x, i) => {
-        const head = layout === "stack" && x.group && x.group !== opts[i - 1]?.group ? <p key={`g-${x.group}`} className="kw-group">{x.group}</p> : null;
+  // A long settings panel is folded into its groups, one open at a time, so it fits the screen instead of scrolling.
+  const accordion = layout === "stack" && new Set(opts.map((x) => x.group).filter(Boolean)).size >= 2;
+  const items = opts.map((x, i) => {
+        const head = layout === "stack" && !accordion && x.group && x.group !== opts[i - 1]?.group ? <p key={`g-${x.group}`} className="kw-group">{x.group}</p> : null;
         const help = x.help ? <span className="kw-help">{x.help}</span> : null;
         const field = (() => {
         const id = `opt-${x.key}`;
@@ -592,8 +592,21 @@ export function Options({ opts, o, setO, slug = "", layout = "grid", info }: { o
           ? <button type="button" className="kw-reset-one" onClick={() => set(x.key, x.default as string | number | boolean)} aria-label={w("ws.resetTo", { x: x.label, v: shown })} data-opt-reset={x.key}><RotateCcw size={11} /> Reset{shown && shown.length < 24 ? ` to ${shown}` : ""}</button>
           : null;
         const note = layout !== "bar" && x.note && notes[x.key] ? <span className="kw-help kw-note" aria-live="polite" data-opt-note={x.key}>{notes[x.key]}</span> : null;
-        return head || help || back || note ? <div key={x.key} className="kw-opt">{head}{field}{back}{note}{help}</div> : field;
-      })}
+        return { g: x.group, key: x.key, el: head || help || back || note ? <div key={x.key} className="kw-opt">{head}{field}{back}{note}{help}</div> : field };
+  });
+  const cls = layout === "stack" ? "kw-opts" : layout === "bar" ? "kw-conv-side" : "card grid gap-x-5 gap-y-3 p-4 sm:grid-cols-2 lg:grid-cols-3";
+  if (!accordion) return <div className={cls}>{items.map((x) => x.el)}</div>;
+  const groups: { g: string; els: React.ReactNode[] }[] = [];
+  for (const x of items) {
+    const last = groups[groups.length - 1];
+    if (last && last.g === (x.g ?? "")) last.els.push(x.el);
+    else groups.push({ g: x.g ?? "", els: [x.el] });
+  }
+  return (
+    <div className={cls}>
+      {groups.map((gr, gi) => gr.g
+        ? <details key={gr.g} name={`kw-${slug}`} open={gi === 0} className="kw-acc"><summary className="kw-group">{gr.g}</summary><div className="kw-opts">{gr.els}</div></details>
+        : <div key={`n${gi}`} className="kw-opts">{gr.els}</div>)}
     </div>
   );
 }

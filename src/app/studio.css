@@ -18,8 +18,8 @@
 
 /* ---------- buttons on light cards ---------- */
 
-.btn-ink { background: #141414; color: #fff; }
-.btn-ink:hover:not(:disabled) { background: #2b2b2b; }
+.btn-ink { background: #0f2a22; color: #e6f4ec; }
+.btn-ink:hover:not(:disabled) { background: #1a3d31; }
 .btn-paper { background: #fff; color: #141414; border: 1px solid rgb(20 20 20 / 0.12); }
 .btn-paper:hover:not(:disabled) { background: #f5f4f0; }
 .btn-brand { background: var(--brand); color: var(--brand-ink); }
@@ -94,8 +94,8 @@
 
 .hero {
   /* light cards on a lit card, in either theme */
-  --ink: #141414; --ink-2: #3d3d40; --muted: #6a6966; --line: #e9e6de; --line-strong: #d6d2c6;
-  --surface: #fff; --surface-2: #f6f4ee; --plate-base: #fff; --plate-mix: 22%;
+  --ink: #0f1f19; --ink-2: #33483e; --muted: #566b61; --line: #e1e8df; --line-strong: #cbd6cb;
+  --surface: #fff; --surface-2: #f1f5ef; --plate-base: #fff; --plate-mix: 22%;
   position: relative; isolation: isolate;
   display: grid; gap: 22px 36px;
   grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
@@ -104,7 +104,7 @@
   border-radius: 30px; color: var(--sun-ink);
   background:
     radial-gradient(90% 80% at 100% 100%, var(--sun-2) 0%, transparent 60%),
-    radial-gradient(70% 60% at 0% 0%, #ffe9a6 0%, transparent 65%),
+    radial-gradient(70% 60% at 0% 0%, var(--sun-hi) 0%, transparent 65%),
     var(--sun);
 }
 .hero-copy { grid-area: copy; min-width: 0; }
@@ -172,8 +172,8 @@
 .desk-opt-still { flex: none; display: grid; width: 40px; height: 40px; }
 .desk-opt-name { display: block; font-size: 14.5px; font-weight: 650; line-height: 1.25; }
 .desk-opt-desc { display: block; margin-top: 1px; font-size: 12.5px; line-height: 1.35; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.desk-more { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; padding: 10px; border-radius: 12px; font-size: 13.5px; font-weight: 650; color: #141414; text-decoration: none; background: #f6f4ee; }
-.desk-more:hover { background: #efece3; }
+.desk-more { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; padding: 10px; border-radius: 12px; font-size: 13.5px; font-weight: 650; color: #0f1f19; text-decoration: none; background: #eef3ec; }
+.desk-more:hover { background: #e3ebe0; }
 .desk-opt-go { flex: none; color: var(--muted); transition: translate 200ms var(--ease-out), color 150ms; }
 .desk-opt:hover .desk-opt-go { translate: 3px 0; color: var(--ink); }
 
@@ -302,7 +302,7 @@
 }
 .promise-head { grid-area: head; min-width: 0; }
 .promise-rest { grid-area: rest; min-width: 0; }
-.promise-chip { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 14px; padding: 4px 10px; border-radius: 8px; background: #141414; color: #fff; font-size: 12px; font-weight: 700; }
+.promise-chip { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 14px; padding: 4px 10px; border-radius: 8px; background: #0f2a22; color: #e6f4ec; font-size: 12px; font-weight: 700; }
 .promise-title { margin: 0; font-family: var(--display-family); font-weight: 800; font-size: clamp(2rem, 4vw, 3.1rem); letter-spacing: -0.045em; line-height: 1; text-wrap: balance; }
 .promise-note { margin: 10px 0 0; font-size: 25px; color: #1d6b48; rotate: -2deg; transform-origin: left; }
 .promise-body { margin: 14px 0 0; max-width: 34rem; line-height: 1.55; color: rgb(12 39 27 / 0.8); text-wrap: pretty; }

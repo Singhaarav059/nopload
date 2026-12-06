@@ -1,50 +1,51 @@
 @import "tailwindcss";
 
 /* Studio (12-04, after Aarav's reference: a Jellykit redesign): a dark app
-   shell by default, a sun-yellow hero card, one orange for action, mint for
+   shell by default (Midnight Emerald, after a palette post Aarav picked on 12-06), a deep-emerald hero card, mint for action on dark and deep emerald on light, champagne for the doodles, mint for
    the privacy band, and each family's own colour on its plates and dots
    (src/lib/palette.ts). Geist for text and display, Caveat for the
    handwritten notes; all three fonts are committed in src/app/fonts. */
 :root {
-  --bg: #f3f2ee;
-  --surface: #ffffff;
-  --surface-2: #f1efea;
-  --ink: #141414;
-  --ink-2: #3d3d40;
-  --muted: #6a6966;
-  --line: #e4e2dc;
-  --line-strong: #cfccc4;
-  --brand: #ff5a1f;
-  --brand-ink: #141414;
-  --brand-hover: #ff7440;
+  --bg: #f0f4ef;
+  --surface: #fafcf9;
+  --surface-2: #e8eee7;
+  --ink: #0f1f19;
+  --ink-2: #33483e;
+  --muted: #566b61;
+  --line: #d9e2d8;
+  --line-strong: #bfcdc0;
+  --brand: #1d7459;
+  --brand-ink: #f5fbf8;
+  --brand-hover: #176049;
   --brand-fill: var(--brand);
-  --accent: #ff5a1f;
-  --coral: #ff5a1f;
-  --blush: #cfccc4;
-  --danger: #cf3838;
-  --success: #1d8656;
-  --focus: #2f6bff;
-  --shadow: 0 1px 2px rgb(20 20 20 / 0.05), 0 10px 28px -16px rgb(20 20 20 / 0.18);
-  --shadow-lift: 0 2px 4px rgb(20 20 20 / 0.06), 0 28px 56px -26px rgb(20 20 20 / 0.28);
-  --plate-base: #ffffff;
+  --accent: #17644c;
+  --coral: #b48a3c;
+  --blush: #bfcdc0;
+  --danger: #b3382f;
+  --success: #1d7a52;
+  --focus: #2b6fd6;
+  --shadow: 0 1px 2px rgb(10 40 28 / 0.05), 0 12px 30px -18px rgb(10 40 28 / 0.16);
+  --shadow-lift: 0 2px 4px rgb(10 40 28 / 0.06), 0 30px 60px -28px rgb(10 40 28 / 0.26);
+  --plate-base: #fafcf9;
   --plate-mix: 17%;
   --sun: #ffd45e;
   --sun-2: #ffbf3c;
+  --sun-hi: #ffe9a6;
   --sun-ink: #1a1405;
-  --mint: #b4f0d2;
+  --mint: #cfe8da;
   --mint-ink: #0c271b;
   --radius: 18px;
-  --organize-tint: color-mix(in oklab, #e8492b 16%, var(--surface));
+  --organize-tint: color-mix(in oklab, #cf533b 16%, var(--surface));
   --organize-ink: var(--ink);
-  --optimize-tint: color-mix(in oklab, #159a63 16%, var(--surface));
+  --optimize-tint: color-mix(in oklab, #289065 16%, var(--surface));
   --optimize-ink: var(--ink);
-  --convertTo-tint: color-mix(in oklab, #2f63f0 16%, var(--surface));
+  --convertTo-tint: color-mix(in oklab, #3b63d1 16%, var(--surface));
   --convertTo-ink: var(--ink);
-  --convertFrom-tint: color-mix(in oklab, #e09a00 16%, var(--surface));
+  --convertFrom-tint: color-mix(in oklab, #d19b23 16%, var(--surface));
   --convertFrom-ink: var(--ink);
-  --edit-tint: color-mix(in oklab, #0d9aa8 16%, var(--surface));
+  --edit-tint: color-mix(in oklab, #23919c 16%, var(--surface));
   --edit-ink: var(--ink);
-  --security-tint: color-mix(in oklab, #7a6cf0 16%, var(--surface));
+  --security-tint: color-mix(in oklab, #7b70d7 16%, var(--surface));
   --security-ink: var(--ink);
   --tint: var(--edit-tint);
   --tint-ink: var(--edit-ink);
@@ -62,50 +63,58 @@
    system setting was chosen. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-  --bg: #0f0f10;
-  --surface: #19191b;
-  --surface-2: #222225;
-  --ink: #f4f3ef;
-  --ink-2: #c4c3be;
-  --muted: #8f8e89;
-  --line: #29292d;
-  --line-strong: #3b3b40;
-  --brand: #ff5a1f;
-  --brand-ink: #141414;
-  --brand-hover: #ff7440;
-  --accent: #ff7440;
-  --coral: #ff7440;
-  --blush: #3b3b40;
-  --danger: #f27272;
-  --success: #55c891;
-  --focus: #7aa2ff;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 36px -14px rgb(0 0 0 / 0.7);
-  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.35), 0 30px 60px -20px rgb(0 0 0 / 0.8);
-  --plate-base: #1f1f22;
+  --bg: #0a1310;
+  --surface: #0f1b17;
+  --surface-2: #15261f;
+  --ink: #e7f2ec;
+  --ink-2: #b4c7bd;
+  --muted: #87a196;
+  --line: #1d3029;
+  --line-strong: #2c463c;
+  --brand: #86dcb8;
+  --brand-ink: #06130e;
+  --brand-hover: #9fe7c8;
+  --accent: #8fe0bf;
+  --coral: #d9bf84;
+  --blush: #2c463c;
+  --danger: #f08a82;
+  --success: #86dcb8;
+  --focus: #8fb8ff;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 14px 36px -16px rgb(0 0 0 / 0.6);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 30px 60px -24px rgb(0 0 0 / 0.7);
+  --plate-base: #12211b;
+  --sun: #ffd45e;
+  --sun-2: #ffbf3c;
+  --sun-hi: #ffe9a6;
+  --sun-ink: #1a1405;
   --plate-mix: 30%;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0f0f10;
-  --surface: #19191b;
-  --surface-2: #222225;
-  --ink: #f4f3ef;
-  --ink-2: #c4c3be;
-  --muted: #8f8e89;
-  --line: #29292d;
-  --line-strong: #3b3b40;
-  --brand: #ff5a1f;
-  --brand-ink: #141414;
-  --brand-hover: #ff7440;
-  --accent: #ff7440;
-  --coral: #ff7440;
-  --blush: #3b3b40;
-  --danger: #f27272;
-  --success: #55c891;
-  --focus: #7aa2ff;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 36px -14px rgb(0 0 0 / 0.7);
-  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.35), 0 30px 60px -20px rgb(0 0 0 / 0.8);
-  --plate-base: #1f1f22;
+  --bg: #0a1310;
+  --surface: #0f1b17;
+  --surface-2: #15261f;
+  --ink: #e7f2ec;
+  --ink-2: #b4c7bd;
+  --muted: #87a196;
+  --line: #1d3029;
+  --line-strong: #2c463c;
+  --brand: #86dcb8;
+  --brand-ink: #06130e;
+  --brand-hover: #9fe7c8;
+  --accent: #8fe0bf;
+  --coral: #d9bf84;
+  --blush: #2c463c;
+  --danger: #f08a82;
+  --success: #86dcb8;
+  --focus: #8fb8ff;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 14px 36px -16px rgb(0 0 0 / 0.6);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 30px 60px -24px rgb(0 0 0 / 0.7);
+  --plate-base: #12211b;
+  --sun: #ffd45e;
+  --sun-2: #ffbf3c;
+  --sun-hi: #ffe9a6;
+  --sun-ink: #1a1405;
   --plate-mix: 30%;
 }
 :root { color-scheme: light dark; }

@@ -804,22 +804,22 @@ html[data-viewer] body { overflow: hidden; }
 :root[data-welcome] body { overflow: hidden; }
 .welcome {
   position: fixed; inset: 0; z-index: 100; overflow: hidden; display: flex; flex-direction: column;
-  padding: calc(env(safe-area-inset-top) + 14px) 24px 0; background: #000; color: #fff;
+  padding: calc(env(safe-area-inset-top) + 14px) 24px 0; background: #07100d; color: #e6f4ec;
   animation: app-fade 300ms var(--ease-out) both;
 }
 .welcome-lang { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: rgb(255 255 255 / 0.5); }
 .welcome-pen { position: absolute; top: calc(env(safe-area-inset-top) + 54px); inset-inline-end: 34px; color: rgb(255 255 255 / 0.35); rotate: -18deg; animation: welcome-draw 900ms var(--ease-out) 900ms both; }
 .welcome-title { display: flex; flex-direction: column; align-items: flex-start; gap: 0; margin-top: 9vh; font-size: clamp(2.4rem, 11vw, 4.4rem); font-weight: 750; letter-spacing: -0.035em; line-height: 1; }
 .welcome-tape {
-  position: relative; display: inline-block; padding: 0.06em 0.22em 0.1em; color: #fff7ea;
-  text-shadow: 0 2px 0 rgb(120 40 0 / 0.35);
+  position: relative; display: inline-block; padding: 0.06em 0.22em 0.1em; color: #06130e;
+  text-shadow: none;
   box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.6);
 }
 .welcome-tape::before, .welcome-tape::after { content: ""; position: absolute; width: 14px; height: 14px; border: 1.5px dashed rgb(255 255 255 / 0.4); }
 .welcome-tape::before { top: -8px; inset-inline-start: -8px; border-right: 0; border-bottom: 0; }
 .welcome-tape::after { bottom: -8px; inset-inline-end: -8px; border-left: 0; border-top: 0; }
-.welcome-tape-1 { background: linear-gradient(100deg, #ffb21e, #ff8a1e); rotate: -3deg; animation: welcome-slap 560ms var(--ease-spring) 150ms both; }
-.welcome-tape-2 { background: linear-gradient(100deg, #ff7a1a, #ff5a0a); rotate: 2.5deg; margin-top: 0.12em; margin-inline-start: 0.9em; animation: welcome-slap 560ms var(--ease-spring) 420ms both; --r: 2.5deg; }
+.welcome-tape-1 { background: linear-gradient(100deg, #d9c28a, #c4a766); rotate: -3deg; animation: welcome-slap 560ms var(--ease-spring) 150ms both; }
+.welcome-tape-2 { background: linear-gradient(100deg, #7fd8b2, #52b890); rotate: 2.5deg; margin-top: 0.12em; margin-inline-start: 0.9em; animation: welcome-slap 560ms var(--ease-spring) 420ms both; --r: 2.5deg; }
 .welcome-sub {
   max-width: 30ch; margin-top: 22px; margin-inline-start: 0.3em; font-family: var(--font-hand), "Segoe Print", "Bradley Hand", cursive;
   font-size: clamp(1.25rem, 5.4vw, 1.6rem); line-height: 1.25; color: rgb(255 255 255 / 0.62); rotate: -1.5deg;

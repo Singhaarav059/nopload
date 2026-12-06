@@ -5,27 +5,27 @@ import type { CategoryId } from "./tools";
 import type { FamilyId } from "./kit/types";
 
 export const CATEGORY_COLOUR: Record<CategoryId, string> = {
-  organize: "#e8492b",
-  optimize: "#159a63",
-  convertTo: "#2f63f0",
-  convertFrom: "#e09a00",
-  edit: "#0d9aa8",
-  security: "#5b5bd6",
+  organize: "#cf533b",
+  optimize: "#289065",
+  convertTo: "#3b63d1",
+  convertFrom: "#d19b23",
+  edit: "#23919c",
+  security: "#5e5ebe",
 };
 
 export const FAMILY_COLOUR: Record<FamilyId, string> = {
-  images: "#d9487c",
-  pdf: "#e8492b",
-  data: "#159a63",
-  developer: "#64748b",
-  text: "#2f63f0",
-  design: "#b23fb0",
-  files: "#8a6a3c",
-  utilities: "#e09a00",
-  business: "#0d9aa8",
-  social: "#f2663f",
-  security: "#5b5bd6",
-  media: "#6a4cf0",
+  images: "#c4537b",
+  pdf: "#cf533b",
+  data: "#289065",
+  developer: "#677485",
+  text: "#3b63d1",
+  design: "#a349a2",
+  files: "#846b47",
+  utilities: "#d19b23",
+  business: "#23919c",
+  social: "#db6e50",
+  security: "#5e5ebe",
+  media: "#6952d2",
 };
 
-export const BRAND = "#ff4f1a";
+export const BRAND = "#e8743b";

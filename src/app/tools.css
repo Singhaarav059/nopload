@@ -294,6 +294,18 @@
 .kw-opt { display: grid; gap: 4px; }
 .kw-group { margin: 6px 0 -4px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--ink); }
 .kw-opts > .kw-opt:first-child .kw-group { margin-top: 0; padding-top: 0; border-top: 0; }
+/* Folded groups: a row each, the open one shows its fields. */
+.kw-acc { border-top: 1px solid var(--line); padding-top: 2px; }
+.kw-acc:first-of-type { border-top: 0; }
+.kw-acc > summary.kw-group { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 10px 0; border: 0; cursor: pointer; list-style: none; min-height: 44px; }
+.kw-acc > summary::-webkit-details-marker { display: none; }
+.kw-acc > summary::after { content: ""; width: 7px; height: 7px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); rotate: 45deg; translate: 0 -2px; transition: rotate .15s var(--ease-out); }
+.kw-acc[open] > summary::after { rotate: -135deg; translate: 0 2px; }
+.kw-acc > .kw-opts { padding-bottom: 12px; }
+/* Nothing in a settings panel is wider than the panel, and the page never pans sideways. */
+.kw-panel { overflow-x: clip; }
+.kw-panel :is(input, select, textarea) { max-width: 100%; min-width: 0; }
+
 .kw-help { font-size: 12px; line-height: 1.45; color: var(--muted); }
 .kw-conv { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .kw-conv:not(:has(.kw-swap)) { grid-template-columns: minmax(0, 1fr); }
@@ -622,7 +634,7 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
 .ied-tab { height: 30px; padding: 0 10px 2px; border-radius: 8px; font-size: 13px; font-weight: 560; color: var(--muted); }
 .ied-tab:hover { color: var(--ink); background: var(--surface-2); }
 .ied-tab.ied-on { color: var(--ink); background: no-repeat center bottom 2px / calc(100% - 16px) 5px
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 5' preserveAspectRatio='none'%3E%3Cpath d='M1 3.2C8 1.4 14 4.2 21 2.6S35 1.6 42 3.1 53 2.2 59 2.4' fill='none' stroke='%23ff5a1f' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 5' preserveAspectRatio='none'%3E%3Cpath d='M1 3.2C8 1.4 14 4.2 21 2.6S35 1.6 42 3.1 53 2.2 59 2.4' fill='none' stroke='%23d4622a' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
 .ied-side [role="tabpanel"] { padding-top: 14px; }
 .ied-group-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; font-family: var(--hand); font-size: 20px; font-weight: 600; line-height: 1; color: var(--ink); }
 .ied-group + .ied-group, [role="tabpanel"] > .grid > .ied-group + * { border-top: 1px dashed var(--line-strong); padding-top: 14px; }
