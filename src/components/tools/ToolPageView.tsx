@@ -83,28 +83,20 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
         items={near.map((r) => ({ key: r.id, href: pageUrl(lang, `/${r.slug}`), name: k(`tool.${r.id}.name`), glyph: { id: r.id, category: r.category } }))}
         all={{ href: `/${lang}#family-${tool.category}`, label: k(`cat.${tool.category}`) }}
       />
-      <div className="tp-work">
-        <Workspace toolId={tool.id} />
+      <div className="tp-bento">
+        <div className="tp-field">
+          <div className="tp-work">
+            <Workspace toolId={tool.id} />
+          </div>
+        </div>
+        <aside data-web-only className="tp-tiles" aria-label={t["tp.private"]}>
+            <div className="tp-tile tp-tile-tan"><p className="tp-tile-big">{t["privacy.zero"]}</p><p>{t["home.privateBadge"]}</p></div>
+            <div className="tp-tile tp-tile-steps"><p className="tp-tile-h">{c.howTo}</p><ol>{steps.map((x, i) => <li key={i}>{x}</li>)}</ol></div>
+            <div className="tp-tile tp-tile-ink"><ul><li>{t["home.promise1"].split(".")[0]}</li><li>{t["home.promise2"]}</li></ul></div>
+          </aside>
       </div>
 
       <div data-web-only className="tp-more">
-        <div className="tp-row">
-        <section className="tp-steps" aria-labelledby="tp-steps">
-          <h2 id="tp-steps" className="tp-h2">{c.howTo}</h2>
-          <ol className="tp-steps-list">
-            {steps.map((s, i) => <li key={i}><p>{s}</p></li>)}
-          </ol>
-        </section>
-          <aside className="tp-why" aria-label={t["tp.private"]}>
-            <p className="tp-why-title">{t["tp.private"]}</p>
-            <ul>
-              <li><b>{t["privacy.zero"]}</b><span>{t["home.privateBadge"]}</span></li>
-              <li><b>{t["home.promise2"]}</b></li>
-              <li><b>{t["home.promise1"].split(".")[0]}</b></li>
-            </ul>
-          </aside>
-        </div>
-
         <details className="tp-details">
           <summary className="tp-details-sum">{format(t["tp.about"], { name: c.name })}</summary>
         <section className="tp-about">
