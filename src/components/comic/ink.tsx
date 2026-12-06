@@ -3,7 +3,7 @@
 // Drawn from scratch for AllKit.
 import type { ReactNode } from "react";
 
-export const PEACH = "#f5b69e";
+export const PEACH = "#F26B2E";
 const S = { stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round", fill: "none", vectorEffect: "non-scaling-stroke" } as const;
 const soft = { ...S, opacity: 0.55 } as const;
 const blue = { ...S, stroke: "var(--blue)" } as const;

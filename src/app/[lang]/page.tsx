@@ -16,8 +16,8 @@ import { getDictionary } from "@/lib/i18n/dictionary";
 import { hasLocale, LOCALE_CODES } from "@/lib/i18n/locales";
 import { TOOLS, descKey, toolById, type ToolId } from "@/lib/tools";
 import { Still } from "@/components/Still";
-import { Padlock, Underline } from "@/components/Doodles";
-import { WorldHome } from "@/components/world/WorldHome";
+import { Underline } from "@/components/Doodles";
+import { EmberBlobs } from "@/components/ember/EmberBlobs";
 import { CATEGORY_COLOUR, FAMILY_COLOUR } from "@/lib/palette";
 import { STATIC } from "@/lib/mode";
 import { BRAND } from "@/lib/brand";
@@ -49,6 +49,15 @@ const GOALS: [string, ToolId][] = [
 // each family's section (ToolIndex, with its sticky search and family pills);
 // the promise; workflows. Every tool shows its hand-drawn icon, and pen
 // doodles mark the way (Doodles.tsx).
+// The headline's last words in the one italic serif (Instrument Serif); CJK and other scripts without
+// spaces keep the whole line upright.
+function serifTail(title: string) {
+  const words = title.split(" ");
+  if (words.length < 4) return title;
+  const tail = words.slice(-2).join(" ");
+  return <>{words.slice(0, -2).join(" ")} <em className="serif">{tail}</em></>;
+}
+
 export default async function Home({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
@@ -60,26 +69,29 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
 
   return (
     <div className="home">
-      <WorldHome embedded families={families.map((f) => ({ id: f.id, name: f.name, n: f.n, tagline: "", href: f.id === "pdf" ? `/${lang}#family-pdf` : `/en/${f.slug}` }))} total={total} homeHref={`/${lang}`} toolsHref={`/${lang}#tools`} />
-      <section data-app-hero className="home-hero hero">
+      <section data-app-hero className="home-hero hero ember">
+        <EmberBlobs />
         <div className="hero-copy">
           <p data-app-only className="mb-1"><Greeting /></p>
           <h1 data-app-title data-app-only className="hero-title">{t["app.hello"]}</h1>
           <div data-app-only className="mt-4"><OpenFab /></div>
+          <p data-web-only className="ember-eyebrow"><span className="tabular">{total}</span> tools · {t["home.privateBadge"]}</p>
+          <h1 data-web-only className="ember-title">{serifTail(t["home.allTitle"])}</h1>
           <p data-web-only className="hero-lede">{format(t["home.allSubtitle"], { n: total })}</p>
           <div data-web-only className="hero-acts">
-            <label htmlFor="desk-file" className="btn btn-ink btn-lg cursor-pointer">{t["ws.selectOne"]}</label>
-            <Link href={`/${lang}/security#check`} className="btn btn-paper btn-lg">{t["home.promiseCheck"]}</Link>
+            <label htmlFor="desk-file" className="btn btn-primary btn-lg cursor-pointer">{t["ws.selectOne"]}</label>
+            <Link href={`/${lang}/security#check`} className="btn btn-ink btn-lg">{t["home.promiseCheck"]}</Link>
           </div>
-          <p data-web-only className="hero-facts">
-            <span><Padlock className="hero-fact-lock" /> {t["home.privateBadge"]}</span>
-            <span>{LOCALE_CODES.length} {t["home.statLangs"].toLowerCase()}</span>
-            <span>0 {t["home.statAccounts"].toLowerCase()}</span>
-          </p>
         </div>
-        <div data-web-only className="contents">
+        <div data-web-only className="ember-card">
           <HeroDrop total={total} kit={kitPicks} />
         </div>
+        <p data-web-only className="hero-facts ember-facts">
+          <span><b className="tabular">{total}</b> tools</span>
+          <span><b className="tabular">{families.length}</b> families</span>
+          <span><b className="tabular">0</b> uploads</span>
+          <span><b className="tabular">{LOCALE_CODES.length}</b> {t["home.statLangs"].toLowerCase()}</span>
+        </p>
       </section>
 
       <nav data-web-only aria-labelledby="home-goals" className="home-goals">

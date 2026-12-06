@@ -37,10 +37,11 @@ import { THEME_SCRIPT } from "@/lib/theme";
 import { DEVICE_SCRIPT } from "@/lib/device";
 
 // Committed in src/app/fonts, so builds never reach out to a font CDN.
-const sans = localFont({ src: "../fonts/Geist-Variable.woff2", variable: "--font-geist-sans", weight: "100 900" });
+// Ember & Paper (12-06): Inter Tight for display and UI (kept on the old variable name so every rule follows).
+const sans = localFont({ src: "../fonts/InterTight-Variable.woff2", variable: "--font-geist-sans", weight: "100 900" });
 const mono = localFont({ src: "../fonts/GeistMono-Variable.woff2", variable: "--font-geist-mono", weight: "100 900" });
-// Handwriting, for the app's welcome (src/components/Welcome.tsx): fetched only there.
-const hand = localFont({ src: "../fonts/Caveat-Variable.woff2", variable: "--font-hand", weight: "400 700", preload: false });
+// One italic serif word per headline (Instrument Serif), fetched only where a heading uses it.
+const hand = localFont({ src: "../fonts/InstrumentSerif-Italic.woff2", variable: "--font-serif", weight: "400", style: "italic", preload: false });
 
 export function generateStaticParams() {
   return LOCALE_CODES.map((lang) => ({ lang }));
