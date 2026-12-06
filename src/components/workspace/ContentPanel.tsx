@@ -84,7 +84,9 @@ export function ContentPanel({
   const scanPage = content && content !== "busy" && isScan(content);
 
   return (
-    <div className="space-y-4" aria-live="polite">
+    <div className="space-y-4" aria-live="polite" data-content-panel
+      // While a text box is being typed in, the buttons here keep the keys (and the chosen letters) in it.
+      onMouseDown={(e) => { if ((e.target as HTMLElement).closest("button") && document.activeElement?.matches("[data-content-editing]")) e.preventDefault(); }}>
       {!item && failed && (
         <div role="alert" className="space-y-3" data-content-failed>
           <p className="text-[14px] text-ink-2">{failed.download ? t("ws.staleBuild", { brand: BRAND.name }) : failed.text}</p>

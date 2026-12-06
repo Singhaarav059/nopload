@@ -8,9 +8,34 @@ import { canvas, ctx, type Cv } from "./img";
 import { CARD_FONTS, MORE_FONTS, familyOf, installed } from "./editfonts";
 import { fillFrom, hex, newId, type Box, type TextL } from "./layers";
 
-export type Found = Box & { id: string; text: string; base: number; size: number; ink: string; paper: string; bold: boolean; angle: number };
+// `parts`: the line's own letters' boxes [x0, y0, x1, y1] (textfind.ts), when known: the look is
+// matched, and the old letters covered, there only, never on a neighbouring line's.
+export type Found = Box & { id: string; text: string; base: number; size: number; ink: string; paper: string; bold: boolean; angle: number; parts?: [number, number, number, number][] };
 
+// Each line found first (textfind.ts: every line, light on dark as well as dark on light, the
+// same lines every time), then read on its own, cut out clean and enlarged, as one line of text.
+// A line the reader can't make out at first is read again as raw text; a picture where no line
+// is found (a photo of a page, turned text) is read the old way, as a whole page.
 export async function readLines(src: Cv, lang: string, signal?: AbortSignal): Promise<Found[]> {
+  const W = src.width, H = src.height, d = ctx(src).getImageData(0, 0, W, H).data;
+  const { readEachLine } = await import("./textfind");
+  const read = await readEachLine(d, W, H, lang, signal);
+  if (!read.length) return readWhole(src, lang, signal);
+  const out: Found[] = [];
+  read.forEach(({ line: l, text }) => {
+    // The box: the letters as found (descenders included, nothing of the next line), a little room round them.
+    const rise = Math.max(3, l.base - l.top), size = rise / 0.72, pad = Math.max(1, size * 0.08);
+    const b = { x: Math.max(0, l.x - pad), y: Math.max(0, Math.max(l.top - size * 0.12, l.y) - pad), w: 0, h: 0 };
+    b.w = Math.min(W, l.x + l.w + pad) - b.x;
+    b.h = Math.min(H, Math.max(l.base + 1, Math.min(l.y + l.h, l.base + size * 0.3)) + pad) - b.y;
+    const { ink, paper, bold } = look(d, W, H, b, size);
+    out.push({ ...b, id: newId(), text, base: l.base, size: Math.round(size * 2) / 2, ink, paper, bold, angle: 0, parts: l.parts });
+  });
+  return out.sort((a, c) => a.y - c.y || a.x - c.x);
+}
+
+// The whole picture read as a page (photos of documents, turned text): Tesseract finds the lines.
+async function readWhole(src: Cv, lang: string, signal?: AbortSignal): Promise<Found[]> {
   const [{ engine, readPage }, { grayOf }] = await Promise.all([import("@/lib/pdf/ocr"), import("@/lib/pdf/ocrprep")]);
   // Small screenshots read better enlarged (letters 20–30 px tall suit Tesseract); huge ones are capped.
   const px = src.width * src.height, k = px < 4e6 ? 2 : Math.min(1, Math.sqrt(25e6 / px));
@@ -196,6 +221,17 @@ export async function matchLine(src: Cv, f: Found): Promise<Match> {
     const full = Math.max(solid, Math.hypot(ink0[0] - bgd[i * 4], ink0[1] - bgd[i * 4 + 1], ink0[2] - bgd[i * 4 + 2])) || 1;
     k[i] = Math.min(1, dist[i] / full);
   }
+  // Only this line's letters count: a line just below or above reaching into the crop doesn't
+  // make the letters look taller, and isn't filled over when the line changes.
+  let own: Uint8Array | null = null;
+  if (f.parts?.length && !f.angle) {
+    const g = Math.max(1, Math.round(f.size * 0.06)), [ox, oy] = back(0, 0);
+    own = new Uint8Array(w * h);
+    for (const [a, b, c, e] of f.parts)
+      for (let y = Math.max(0, b - g - oy); y <= Math.min(h - 1, e + g - oy); y++)
+        for (let x = Math.max(0, a - g - ox); x <= Math.min(w - 1, c + g - ox); x++) own[y * w + x] = 1;
+    for (let i = 0; i < w * h; i++) if (!own[i]) k[i] = 0;
+  }
   // The letters' own extent, inside the reader's box.
   const e = extents(k, w, h, 0.42, inner.x, inner.y, inner.x + inner.w - 1, inner.y + inner.h - 1) ?? { l: inner.x, r: inner.x + inner.w - 1, top: inner.y, bot: inner.y + inner.h - 1 };
   const inkW = e.r - e.l + 1, inkH = e.bot - e.top + 1, n = [...text].length;
@@ -273,7 +309,7 @@ export async function matchLine(src: Cv, f: Found): Promise<Match> {
   for (let i = 0; i < w * h; i++) {
     const x = i % w, y = (i - x) / w;
     const inBox = x >= inner.x - 1 && x <= inner.x + inner.w && y >= inner.y - 1 && y <= inner.y + inner.h;
-    if (inBox && (k[i] > 0.1 || (best && best.alpha[i] > 0.05))) m[i] = 1;
+    if (inBox && (!own || own[i]) && (k[i] > 0.1 || (best && best.alpha[i] > 0.05))) m[i] = 1;
   }
   for (let g = 0; g < grow; g++) {
     const o = new Uint8Array(m);

@@ -49,7 +49,8 @@ await suite(async ({ name, browser, test }) => {
       const retype = async (i, words) => {
         const at = await boxes(page);
         const b = await page.locator(".ie-found").nth(i).boundingBox();
-        await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+        // Three clicks take the whole line (one places the caret, two take a word), as in a word processor.
+        await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { clickCount: 3 });
         const ta = page.locator("textarea.ie-type");
         await ta.waitFor({ state: "attached" });
         // Choosing a line moves nothing.

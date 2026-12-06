@@ -3,7 +3,7 @@
 // What the image editor draws over the picture (never into it): the selected layer's frame
 // and handles, the caret and selected letters while typing (the canvas draws the words
 // themselves, so nothing moves), and the crop frame.
-import { advance, isLine, lines, turns, type Box, type Layer, type TextL } from "@/lib/kit/lib/layers";
+import { advance, isLine, lines, local, turns, type Box, type Layer, type TextL } from "@/lib/kit/lib/layers";
 import { useKitT } from "../../words";
 
 const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
@@ -47,6 +47,38 @@ function placeOf(t: TextL, i: number): { line: number; col: number; all: string[
     at = end;
   }
   return { line: 0, col: 0, all };
+}
+
+// The offset in the words nearest a point of the picture (a click placing the caret, a drag
+// selecting letters), the way a word processor places it.
+export function indexAt(t: TextL, px: number, py: number): number {
+  const [x, y] = local(t, px, py);
+  const all = lines(t).lines, L = t.size * t.lh;
+  const n = Math.max(0, Math.min(all.length - 1, Math.floor((y - t.y) / L)));
+  const line = all[n] ?? "";
+  const lw = advance(t, line, line.length);
+  const x0 = t.align === "left" ? 0 : t.align === "center" ? (t.w - lw) / 2 : t.w - lw;
+  let col = 0, best = Infinity;
+  const chars = [...line];
+  for (let i = 0, at = 0; i <= chars.length; at += chars[i]?.length ?? 0, i++) {
+    const d = Math.abs(x0 + advance(t, line, at) - (x - t.x));
+    if (d < best) { best = d; col = at; }
+  }
+  // From (line, column) back to an offset in the words.
+  if (t.fit !== "box") return t.text.split("\n").slice(0, n).reduce((s, l) => s + l.length + 1, 0) + col;
+  let from = 0;
+  for (let k = 0; k < n; k++) { const s = t.text.indexOf(all[k], from); from = (s < 0 ? from : s) + all[k].length; }
+  const s = t.text.indexOf(line, from);
+  return Math.min(t.text.length, (s < 0 ? from : s) + col);
+}
+
+// The word round an offset (a double click).
+export function wordAt(text: string, i: number): [number, number] {
+  const isW = (c: string | undefined) => !!c && /[\p{L}\p{N}_'’.,$%@-]/u.test(c) && !/\s/.test(c);
+  let s = i, e = i;
+  while (s > 0 && isW(text[s - 1])) s--;
+  while (e < text.length && isW(text[e])) e++;
+  return s === e ? [Math.max(0, i - 1), Math.min(text.length, i + 1)] : [s, e];
 }
 
 export function Caret({ l, z, start, end }: { l: TextL; z: number; start: number; end: number }) {
