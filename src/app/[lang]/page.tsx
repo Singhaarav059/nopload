@@ -98,7 +98,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
 
       <ComicStory p1={t["comic.p1"]} p2={t["comic.p2"]} p3={t["comic.p3"]} bubble={t["comic.bubble"]} />
 
-      <FamilyBento title={t["nav.families"]} families={families.map((f) => ({ id: f.id, name: f.name, n: f.n, blurb: f.blurb, href: f.id === "pdf" ? `/${lang}#family-pdf` : `/en/${f.slug}` }))} />
+      <FamilyBento title={t["nav.families"]} toolsWord={t["home.statTools"].toLowerCase()} families={families.map((f) => ({ id: f.id, name: f.name, n: f.n, href: f.id === "pdf" ? `/${lang}#family-pdf` : `/en/${f.slug}`, sheets: f.id === "pdf" ? (["merge", "compress", "split"] as const).map((x) => t[`tool.${x}.name`]) : KIT.filter((k) => k.family === f.id).slice(0, 3).map((k) => k.name) }))} />
 
       <nav data-web-only aria-labelledby="home-goals" className="home-goals">
         <div className="home-goals-head">
