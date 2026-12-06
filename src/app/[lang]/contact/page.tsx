@@ -4,9 +4,7 @@ import { getDictionary } from "@/lib/i18n/dictionary";
 import { hasLocale } from "@/lib/i18n/locales";
 import { titleFrom } from "@/lib/i18n/meta";
 import { STATIC } from "@/lib/mode";
-import { Glyph } from "@/components/Glyph";
-import { Underline } from "@/components/Doodles";
-import { BRAND as BRAND_COLOUR } from "@/lib/palette";
+import { Sticker, MarkUnderline, Note } from "@/components/home2/Stickers";
 
 // Canonical address, translations and social card like every other page (and listed in the sitemap).
 export const generateMetadata = titleFrom("contact.title", { path: "/contact", description: STATIC ? "contact.staticBody" : "contact.body" });
@@ -21,13 +19,14 @@ export default async function Contact({ params }: { params: Promise<{ lang: stri
     <div className="doc doc-wide doc-narrow">
       <div className="tp-main">
         <header className="tp-head">
-          <span data-web-only className="tp-head-still"><Glyph of={{ icon: { s: "mail", m: "pencil" }, colour: BRAND_COLOUR, seed: "contact" }} size={0} live className="tp-glyph" /></span>
+          <Sticker k="heart" size={84} rot={-8} className="tp-stk" />
           <div className="tp-head-copy">
-            <h1 className="tp-title">{t["contact.title"]}<Underline className="tp-underline" /></h1>
+            <h1 className="tp-title">{t["contact.title"]}<MarkUnderline className="tp-mk" /></h1>
             <p className="tp-lede">{t[STATIC ? "contact.staticBody" : "contact.body"]}</p>
           </div>
         </header>
-        <div className="doc-body"><ContactForm /></div>
+        <p className="tp-note" aria-hidden><Note>a real person reads every message</Note></p>
+        <div className="doc-body tp-work contact-tray"><ContactForm /></div>
       </div>
     </div>
   );
