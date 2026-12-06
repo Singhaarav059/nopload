@@ -93,6 +93,8 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
               {guide.steps.map((x, i) => <li key={i}><p>{x}</p></li>)}
             </ol>
           </section>
+          <details className="tp-details">
+            <summary className="tp-details-sum">{ui("page.about", { name: tool.name })}</summary>
           <section className="tp-about">
             <div>
               <h2 className="tp-h2">{ui("page.about", { name: tool.name })}</h2>
@@ -114,6 +116,8 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
               ))}
             </div>
           </section>
+
+          </details>
 
         {related.length > 0 && (
             <section className="tp-family">

@@ -84,7 +84,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         <section className="h2-hero home-hero" aria-labelledby="h2-title">
           <div className="h2-hero-copy">
             <h1 id="h2-title" className="h2-title">{en ? <>Every file tool,<br /><span className="mk-wrap">in your browser.<MarkCircle /></span></> : t["home.allTitle"]}</h1>
-            <p className="h2-lede">{format(t["home.allSubtitle"], { n: total })}</p>
+            <p className="h2-lede">{en ? `${total} tools for PDFs, images, data and more. Nothing is uploaded.` : format(t["home.allSubtitle"], { n: total })}</p>
             <p className="h2-acts">
               <label htmlFor="desk-file" className="btn btn-primary btn-lg cursor-pointer">{t["ws.selectOne"]}</label>
               <a href="#tools" className="h2-link">{t["nav.allTools"]} →</a>
@@ -124,11 +124,11 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         <section className="h2-proof" aria-labelledby="h2-proof-title">
           <div className="h2-proof-head"><h2 id="h2-proof-title" className="h2-h2"><span className="mk-wrap">{en ? "Why it feels different" : t["home.promiseLabel"]}<MarkUnderline /></span></h2><Note>five promises, all checkable</Note></div>
           {[
-            { k: "badge" as const, h: en ? "Nothing leaves your device." : t["home.privateBadge"], p: [en ? "Files are read into this tab's memory and changed there. Open the network panel while a tool runs: your file is never sent." : t["home.cloudBody"], en ? "The three AI tools say plainly when they need our server, and ask first." : ""], ui: <FragNetwork /> },
-            { k: "plane" as const, h: "Works on a plane.", p: ["After one visit a tool keeps working offline, so a flight or a weak signal changes nothing.", "Your browser keeps what the tool needs; nothing else is stored."], ui: <FragOffline /> },
-            { k: "smile" as const, h: "No account, no trial.", p: ["Every tool is free and opens straight away. There is nothing to sign up for.", "Saved workflows stay in your own browser."], ui: <FragAccount /> },
-            { k: "globe" as const, h: "In 32 languages.", p: ["The interface follows your language, and right-to-left scripts are laid out properly.", "Tool names stay searchable in English too."], ui: <FragLang /> },
-            { k: "zip" as const, h: "Whole folders at once.", p: ["Drop forty photos or a ZIP and the same settings run on each file in turn.", "Download them one by one or as one ZIP."], ui: <FragBatch /> },
+            { k: "badge" as const, h: en ? "Nothing leaves your device." : t["home.privateBadge"], p: [en ? "Files are opened and changed inside this tab." : t["home.cloudBody"]], ui: <FragNetwork /> },
+            { k: "plane" as const, h: "Works on a plane.", p: ["After one visit, tools work offline."], ui: <FragOffline /> },
+            { k: "smile" as const, h: "No account, no trial.", p: ["Every tool is free and opens straight away."], ui: <FragAccount /> },
+            { k: "globe" as const, h: "In 32 languages.", p: ["The whole site follows your language."], ui: <FragLang /> },
+            { k: "zip" as const, h: "Whole folders at once.", p: ["Drop forty photos or a ZIP; each gets the same settings."], ui: <FragBatch /> },
           ].map((m) => (
             <article key={m.h} className="h2-mod"><Sticker k={m.k} size={64} rot={m.k === "plane" ? 10 : -8} className="h2-mod-stk" />
               <div className="h2-mod-ui" aria-hidden>{m.ui}</div>

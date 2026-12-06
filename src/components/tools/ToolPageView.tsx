@@ -97,6 +97,8 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
           </ol>
         </section>
 
+        <details className="tp-details">
+          <summary className="tp-details-sum">{format(t["tp.about"], { name: c.name })}</summary>
         <section className="tp-about">
           <div>
             <h2 className="tp-h2">{format(t["tp.about"], { name: c.name })}</h2>
@@ -121,6 +123,8 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
             </div>
           </section>
         )}
+
+        </details>
 
         {(intents.length > 0 || landings.length > 0) && (
           <nav aria-label={c.name} className="tp-subpages">
