@@ -284,3 +284,8 @@ body { background: radial-gradient(1200px 520px at 70% -10%, rgb(128 185 240 / 0
 .home::before { background: linear-gradient(180deg, rgb(8 48 72 / 0.35), transparent 38%, var(--bg)), url(/world/sky-day-l.webp) center top / cover no-repeat !important; }
 :root[data-theme="dark"] .home::before { background: linear-gradient(180deg, rgb(4 20 29 / 0.3), transparent 38%, var(--bg)), url(/world/sky-night-l.webp) center top / cover no-repeat !important; }
 @media (max-width: 640px) { .home::before { background-image: linear-gradient(180deg, rgb(8 48 72 / 0.35), transparent 38%, var(--bg)), url(/world/sky-day-s.webp) !important; } }
+
+.home:has(.wd-embed)::before { display: none; }
+/* the sidebar stays above the home world's fixed sky */
+:root:not([data-app]) .side { position: sticky; z-index: 30; }
+:root:not([data-app]) header[data-site-header] { z-index: 40; }

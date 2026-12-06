@@ -2,14 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { FamilyItem } from "./scene";
+import "@/app/world/world.css";
 
 type Fam = FamilyItem & { n: number; href: string; tagline: string };
-type Props = { families: Fam[]; total: number; homeHref: string; privacyHref?: string; toolsHref: string };
+type Props = { families: Fam[]; total: number; homeHref: string; privacyHref?: string; toolsHref: string; embedded?: boolean };
 
 // The home page as one file's journey. A fixed WebGL canvas behind semantic chapters; native scroll is the
 // conductor (exact progress from section anchors, smoothed inside the scene). The poster shows first; the scene
 // loads after it. Every 3D object has a real link mirrored in the page, in reading order.
-export function WorldHome({ families, total, homeHref, toolsHref }: Props) {
+export function WorldHome({ families, total, homeHref, toolsHref, embedded = false }: Props) {
+  const [past, setPast] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const state = useRef({ p: 0, night: 0 });
@@ -26,13 +28,15 @@ export function WorldHome({ families, total, homeHref, toolsHref }: Props) {
     let anchors: number[] = [];
     const measure = () => {
       const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
-      anchors = secs.map((s, i) => (i === 0 ? 0 : i === secs.length - 1 ? max : Math.min(max, s.offsetTop + s.offsetHeight / 2 - innerHeight / 2)));
+      const top0 = root.current!.getBoundingClientRect().top + scrollY;
+      anchors = secs.map((s, i) => { const t = s.getBoundingClientRect().top + scrollY; return i === 0 ? top0 : i === secs.length - 1 ? Math.min(max, t + s.offsetHeight / 2 - innerHeight / 2) : Math.min(max, t + s.offsetHeight / 2 - innerHeight / 2); });
       for (let i = 1; i < anchors.length; i++) anchors[i] = Math.max(anchors[i], anchors[i - 1] + 1);
     };
     const read = () => {
       const y = scrollY;
       let v = 0;
       for (let i = 0; i < anchors.length - 1; i++) if (y >= anchors[i]) v = i + Math.min(1, (y - anchors[i]) / (anchors[i + 1] - anchors[i]));
+      setPast(root.current!.getBoundingClientRect().bottom < innerHeight * 0.55);
       if (new URLSearchParams(location.search).has("poster")) return;
       state.current.p = v;
       setP(v);
@@ -89,7 +93,7 @@ export function WorldHome({ families, total, homeHref, toolsHref }: Props) {
   const size = (18.4 - 16.3 * (1 - Math.pow(1 - scan, 3))).toFixed(1);
 
   return (
-    <div ref={root} className={`wd ${dark ? "wd-dark" : ""} ${ready ? "wd-ready" : ""} ${lite ? "wd-lite" : ""} ${capture !== null ? "wd-capture" : ""}`} data-chapter={Math.min(4, Math.round(p))}>
+    <div ref={root} data-web-only={embedded || undefined} data-past={past || undefined} className={`wd ${embedded ? "wd-embed" : ""} ${dark ? "wd-dark" : ""} ${ready ? "wd-ready" : ""} ${lite ? "wd-lite" : ""} ${capture !== null ? "wd-capture" : ""}`} data-chapter={Math.min(4, Math.round(p))}>
       <div className="wd-posters" aria-hidden>
         {[0, 1, 2, 3, 4].map((i) => (
           <picture key={i} data-i={i}>
@@ -101,7 +105,7 @@ export function WorldHome({ families, total, homeHref, toolsHref }: Props) {
       <canvas ref={canvas} className="wd-canvas" aria-hidden />
       <div className="wd-grain" aria-hidden />
 
-      <header className="wd-nav">
+      {!embedded && <header className="wd-nav">
         <a href={homeHref} className="wd-brand" aria-label="AllKit home">
           <svg viewBox="0 0 24 24" aria-hidden><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2" /><rect x="13" y="3.5" width="7.5" height="7.5" rx="2" /><rect x="3.5" y="13" width="7.5" height="7.5" rx="2" /><rect x="13" y="13" width="7.5" height="7.5" rx="2" className="pe" /></svg>
           AllKit
@@ -114,9 +118,9 @@ export function WorldHome({ families, total, homeHref, toolsHref }: Props) {
         <button type="button" className="wd-cord" onClick={pull} aria-pressed={night} aria-label={night ? "Pull for day" : "Pull for night"}>
           <svg viewBox="0 0 24 96" aria-hidden><line x1="12" y1="0" x2="12" y2="70" /><circle cx="12" cy="78" r="6" /><circle cx="12" cy="78" r="2" className="pe" /></svg>
         </button>
-      </header>
+      </header>}
 
-      <main>
+      <div className="wd-main">
         <section data-ch="0" className="wd-ch">
           <div className="wd-copy">
             <h1>Every tool you need, inside your browser.</h1>
@@ -167,12 +171,12 @@ export function WorldHome({ families, total, homeHref, toolsHref }: Props) {
             <a className="wd-btn wd-primary" href={toolsHref}>Open a tool</a>
           </div>
         </section>
-      </main>
+      </div>
 
-      <footer className="wd-foot">
+      {!embedded && <footer className="wd-foot">
         <p><b>AllKit</b> · {total} tools that run in your browser.</p>
         <p className="wd-eyebrow">Runs on your device</p>
-      </footer>
+      </footer>}
     </div>
   );
 }

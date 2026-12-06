@@ -17,8 +17,7 @@ import { hasLocale, LOCALE_CODES } from "@/lib/i18n/locales";
 import { TOOLS, descKey, toolById, type ToolId } from "@/lib/tools";
 import { Still } from "@/components/Still";
 import { Padlock, Underline } from "@/components/Doodles";
-import { ComicHero } from "@/components/comic/ComicHero";
-import { FamilyPanels } from "@/components/comic/FamilyPanels";
+import { WorldHome } from "@/components/world/WorldHome";
 import { CATEGORY_COLOUR, FAMILY_COLOUR } from "@/lib/palette";
 import { STATIC } from "@/lib/mode";
 import { BRAND } from "@/lib/brand";
@@ -61,7 +60,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
 
   return (
     <div className="home">
-      <ComicHero title={t["home.allTitle"]} subtitle={format(t["home.allSubtitle"], { n: total })} cta={t["comic.cta"]} ctaHref="#families" ghost={t["home.promiseCheck"]} ghostHref={`/${lang}/security#check`} p1={t["comic.p1"]} p2={t["comic.p2"]} p3={t["comic.p3"]} bubble={t["comic.bubble"]} scroll={t["comic.scroll"]} />
+      <WorldHome embedded families={families.map((f) => ({ id: f.id, name: f.name, n: f.n, tagline: "", href: f.id === "pdf" ? `/${lang}#family-pdf` : `/en/${f.slug}` }))} total={total} homeHref={`/${lang}`} toolsHref={`/${lang}#tools`} />
       <section data-app-hero className="home-hero hero">
         <div className="hero-copy">
           <p data-app-only className="mb-1"><Greeting /></p>
@@ -82,8 +81,6 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           <HeroDrop total={total} kit={kitPicks} />
         </div>
       </section>
-
-      <FamilyPanels lang={lang} title={t["comic.cta"]} families={families.map((f) => ({ id: f.id, name: f.name, n: f.n, colour: f.colour }))} />
 
       <nav data-web-only aria-labelledby="home-goals" className="home-goals">
         <div className="home-goals-head">
