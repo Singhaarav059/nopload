@@ -49,6 +49,8 @@ export function WorldHome({ families, total, homeHref, toolsHref }: Props) {
   useEffect(() => {
     let undo = () => {};
     let dead = false;
+    const bgq = new URLSearchParams(location.search);
+    if (bgq.get("backdrop")) { setCapture(0); import("./scene").then(({ renderBackdrop }) => { if (canvas.current) { canvas.current.style.opacity = "1"; renderBackdrop(canvas.current, { mood: bgq.get("backdrop") as "day", object: bgq.get("obj") || undefined, seedN: Number(bgq.get("n") || 0), objX: bgq.get("x") ? Number(bgq.get("x")) : undefined }); document.body.dataset.done = "1"; } }); return; }
     const obj = new URLSearchParams(location.search).get("object");
     if (obj) { setCapture(0); import("./scene").then(({ renderObject }) => { if (canvas.current) { canvas.current.style.opacity = "1"; renderObject(canvas.current, obj); document.body.dataset.done = "1"; } }); return; }
     const q = new URLSearchParams(location.search).get("poster");

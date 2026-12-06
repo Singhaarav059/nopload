@@ -6,34 +6,34 @@
    (src/lib/palette.ts). Geist for text and display, Caveat for the
    handwritten notes; all three fonts are committed in src/app/fonts. */
 :root {
-  --bg: #e9e8f8;
+  --bg: #f2f0e9;
   --surface: #ffffff;
-  --surface-2: #f5f4fc;
+  --surface-2: #e9e8f8;
   --ink: #083048;
-  --ink-2: #34526a;
-  --muted: #4e6577;
-  --line: rgb(8 48 72 / 0.12);
-  --line-strong: rgb(8 48 72 / 0.2);
-  --brand: #f5b69e;
-  --brand-ink: #083048;
-  --brand-hover: #f8c6b2;
+  --ink-2: #2f4756;
+  --muted: #6b7f8c;
+  --line: #e4e1d8;
+  --line-strong: #d3cfc3;
+  --brand: #083048;
+  --brand-ink: #f2f0e9;
+  --brand-hover: #0e3f5c;
   --brand-fill: var(--brand);
-  --accent: #2f6586;
+  --accent: #083048;
   --coral: #b8502e;
-  --blush: rgb(8 48 72 / 0.2);
-  --powder: #8fb8d6;
+  --blush: #d3cfc3;
+  --powder: #80b9f0;
   --danger: #b03a2e;
-  --success: #2f6586;
-  --focus: #2f6586;
-  --shadow: 0 1px 2px rgb(8 48 72 / 0.06), 0 12px 32px -16px rgb(8 48 72 / 0.22);
-  --shadow-lift: 0 2px 4px rgb(8 48 72 / 0.07), 0 28px 56px -24px rgb(8 48 72 / 0.3);
+  --success: #083048;
+  --focus: rgb(245 182 158 / 0.6);
+  --shadow: 0 1px 2px rgb(8 48 72 / 0.06), 0 12px 32px -12px rgb(8 48 72 / 0.14);
+  --shadow-lift: 0 2px 4px rgb(8 48 72 / 0.07), 0 24px 48px -18px rgb(8 48 72 / 0.22);
   --plate-base: #ffffff;
   --plate-mix: 17%;
   --sun: #ffd45e;
   --sun-2: #ffbf3c;
   --sun-hi: #ffe9a6;
   --sun-ink: #1a1405;
-  --mint: #f5f4fc;
+  --mint: #e9e8f8;
   --mint-ink: #083048;
   --radius: 18px;
   --organize-tint: color-mix(in oklab, #cf533b 16%, var(--surface));
@@ -59,12 +59,12 @@
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   /* The bench ladder (Lamplit Workbench, 12-06): five surfaces, three text steps, one lamp colour. */
-  --bg-0: #e2e1f3; --bg-1: #e9e8f8; --bg-2: #ffffff; --bg-3: #f5f4fc; --bg-4: #ecebf8;
-  --text-1: #083048; --text-2: #34526a; --text-3: #4e6577;
-  --accent-hi: #ffcdb8; --accent-lo: #e89c80; --on-accent: #083048; --accent-ink: #a4492a;
-  --blue: #2f6586; --blue-soft: #2f658620; --teal: #2f6586;
+  --bg-0: #083048; --bg-1: #f2f0e9; --bg-2: #ffffff; --bg-3: #e9e8f8; --bg-4: #e9e8f8;
+  --text-1: #083048; --text-2: #2f4756; --text-3: #5f7380;
+  --accent-hi: #ffcdb8; --accent-lo: #e89c80; --on-accent: #f2f0e9; --accent-ink: #a4492a;
+  --blue: #083048; --blue-soft: rgb(8 48 72 / 0.08); --teal: #083048;
   --ok: #1b7f57; --warn: #8a5a00; --err: #b03a2e;
-  --paper: #ffffff; --paper-2: #e9e8f8; --paper-ink: #083048;
+  --paper: #ffffff; --paper-2: #e4e1d8; --paper-ink: #083048;
   --lamp-a: 0.35; --noise: 0.025;
 }
 
@@ -72,76 +72,76 @@
    system setting was chosen. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-  --bg: #072a40;
-  --surface: #0b3550;
-  --surface-2: #10405f;
+  --bg: #04141d;
+  --surface: #082433;
+  --surface-2: #0d3145;
   --ink: #f2f0e9;
-  --ink-2: #c2d2dd;
-  --muted: #93aabb;
-  --line: rgb(255 255 255 / 0.09);
-  --line-strong: rgb(255 255 255 / 0.16);
+  --ink-2: #b7c6cf;
+  --muted: #7e95a3;
+  --line: rgb(242 240 233 / 0.08);
+  --line-strong: rgb(242 240 233 / 0.15);
   --brand: #f5b69e;
   --brand-ink: #083048;
   --brand-hover: #f8c6b2;
-  --accent: #8fb8d6;
+  --accent: #80b9f0;
   --coral: #f5b69e;
-  --blush: #154a6c;
-  --powder: #8fb8d6;
+  --blush: #0d3145;
+  --powder: #80b9f0;
   --danger: #f5877d;
-  --success: #8fb8d6;
-  --focus: #8fb8d6;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 18px 40px -20px rgb(0 0 0 / 0.55);
-  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.32), 0 30px 60px -24px rgb(0 0 0 / 0.6);
-  --plate-base: #0b3550;
+  --success: #f5b69e;
+  --focus: rgb(245 182 158 / 0.6);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -16px rgb(0 0 0 / 0.6);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.42), 0 28px 56px -22px rgb(0 0 0 / 0.65);
+  --plate-base: #082433;
   --sun: #ffd45e;
   --sun-2: #ffbf3c;
   --sun-hi: #ffe9a6;
   --sun-ink: #1a1405;
   --plate-mix: 30%;
   
-  --bg-0: #05223a; --bg-1: #072a40; --bg-2: #0b3550; --bg-3: #10405f; --bg-4: #154a6c;
-  --text-1: #f2f0e9; --text-2: #c2d2dd; --text-3: #93aabb;
+  --bg-0: #021019; --bg-1: #04141d; --bg-2: #082433; --bg-3: #0d3145; --bg-4: #0d3145;
+  --text-1: #f2f0e9; --text-2: #b7c6cf; --text-3: #8aa0ad;
   --accent-hi: #ffcdb8; --accent-lo: #e89c80; --on-accent: #083048; --accent-ink: #f5b69e;
-  --blue: #8fb8d6; --blue-soft: #8fb8d633; --teal: #8fb8d6;
+  --blue: #80b9f0; --blue-soft: rgb(128 185 240 / 0.12); --teal: #80b9f0;
   --ok: #7fd6a8; --warn: #f2c46b; --err: #f28b82;
-  --paper: #f2f0e9; --paper-2: #e3e1da; --paper-ink: #083048;
+  --paper: #f2f0e9; --paper-2: #e4e1d8; --paper-ink: #083048;
   --lamp-a: 0.4; --noise: 0.03;
 
   }
 }
 :root[data-theme="dark"] {
-  --bg: #072a40;
-  --surface: #0b3550;
-  --surface-2: #10405f;
+  --bg: #04141d;
+  --surface: #082433;
+  --surface-2: #0d3145;
   --ink: #f2f0e9;
-  --ink-2: #c2d2dd;
-  --muted: #93aabb;
-  --line: rgb(255 255 255 / 0.09);
-  --line-strong: rgb(255 255 255 / 0.16);
+  --ink-2: #b7c6cf;
+  --muted: #7e95a3;
+  --line: rgb(242 240 233 / 0.08);
+  --line-strong: rgb(242 240 233 / 0.15);
   --brand: #f5b69e;
   --brand-ink: #083048;
   --brand-hover: #f8c6b2;
-  --accent: #8fb8d6;
+  --accent: #80b9f0;
   --coral: #f5b69e;
-  --blush: #154a6c;
-  --powder: #8fb8d6;
+  --blush: #0d3145;
+  --powder: #80b9f0;
   --danger: #f5877d;
-  --success: #8fb8d6;
-  --focus: #8fb8d6;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 18px 40px -20px rgb(0 0 0 / 0.55);
-  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.32), 0 30px 60px -24px rgb(0 0 0 / 0.6);
-  --plate-base: #0b3550;
+  --success: #f5b69e;
+  --focus: rgb(245 182 158 / 0.6);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -16px rgb(0 0 0 / 0.6);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.42), 0 28px 56px -22px rgb(0 0 0 / 0.65);
+  --plate-base: #082433;
   --sun: #ffd45e;
   --sun-2: #ffbf3c;
   --sun-hi: #ffe9a6;
   --sun-ink: #1a1405;
   --plate-mix: 30%;
-  --bg-0: #05223a; --bg-1: #072a40; --bg-2: #0b3550; --bg-3: #10405f; --bg-4: #154a6c;
-  --text-1: #f2f0e9; --text-2: #c2d2dd; --text-3: #93aabb;
+  --bg-0: #021019; --bg-1: #04141d; --bg-2: #082433; --bg-3: #0d3145; --bg-4: #0d3145;
+  --text-1: #f2f0e9; --text-2: #b7c6cf; --text-3: #8aa0ad;
   --accent-hi: #ffcdb8; --accent-lo: #e89c80; --on-accent: #083048; --accent-ink: #f5b69e;
-  --blue: #8fb8d6; --blue-soft: #8fb8d633; --teal: #8fb8d6;
+  --blue: #80b9f0; --blue-soft: rgb(128 185 240 / 0.12); --teal: #80b9f0;
   --ok: #7fd6a8; --warn: #f2c46b; --err: #f28b82;
-  --paper: #f2f0e9; --paper-2: #e3e1da; --paper-ink: #083048;
+  --paper: #f2f0e9; --paper-2: #e4e1d8; --paper-ink: #083048;
   --lamp-a: 0.4; --noise: 0.03;
 }
 :root { color-scheme: light dark; }

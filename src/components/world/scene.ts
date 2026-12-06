@@ -546,3 +546,73 @@ export function renderObject(canvas: HTMLCanvasElement, id: string) {
   camera.lookAt(0, 0, 0);
   renderer.render(scene, camera);
 }
+
+// A rendered backdrop from the same world: sky + soft cloud banks, and optionally one family object resting on a
+// cloud. Rendered once into small WebP files (tool header strips, page skies, the footer dusk, the peach wash).
+export function renderBackdrop(canvas: HTMLCanvasElement, o: { mood: "day" | "night" | "peach" | "dusk"; object?: string; seedN?: number; objX?: number }) {
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1); renderer.setSize(W, H, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0;
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55;
+  const n = o.seedN ?? 0, k = (n % 12) / 11;
+  const SK: Record<string, [string, string, string]> = {
+    day: [["#8fbde9", "#9ec5ea", "#a8c6e6"][n % 3], "#e3e5f6", "#f2f0e9"],
+    night: ["#04141d", ["#0e3b56", "#103f5c", "#0d3a52"][n % 3], "#0a2b3f"],
+    peach: ["#7fa6cc", "#f5b69e", "#f2f0e9"],
+    dusk: ["#04141d", "#123f5a", "#2f5470"],
+  };
+  const [top, mid, bot] = SK[o.mood];
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, uniforms: { top: { value: new THREE.Color(top) }, mid: { value: new THREE.Color(mid) }, bot: { value: new THREE.Color(bot) } },
+    vertexShader: "varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+    fragmentShader: "uniform vec3 top; uniform vec3 mid; uniform vec3 bot; varying vec3 vP; void main(){ float h = vP.y; vec3 c = h > 0.0 ? mix(mid, top, smoothstep(0.0, 0.5, h)) : mix(mid, bot, smoothstep(0.0, 0.3, -h)); gl_FragColor = vec4(c + exp(-abs(h) * 9.0) * 0.04, 1.0); }",
+  }));
+  scene.add(sky);
+  const night = o.mood === "night" || o.mood === "dusk";
+  // faint stars at night
+  if (night) {
+    const pts: number[] = []; let s = 11 + n;
+    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 260; i++) { const a = r() * Math.PI - Math.PI / 2, b = r() * Math.PI * 0.42 + 0.08; pts.push(Math.sin(a) * 200 * Math.cos(b), Math.sin(b) * 200, -Math.cos(a) * 200 * Math.cos(b)); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xdde6ee, size: 1.1, sizeAttenuation: false, transparent: true, opacity: 0.55, fog: false })));
+  }
+  scene.add(new THREE.HemisphereLight(night ? 0x9fb8cc : 0xeaf2ff, night ? 0x0b2233 : 0xf2e6dc, night ? 0.55 : 0.9));
+  const key = new THREE.DirectionalLight(night ? 0xf2f0e9 : o.mood === "peach" ? 0xffd2bc : 0xfff1e2, night ? 1.8 : 2.5);
+  key.position.set(-6 + k * 4, 5 - k * 2, 5); scene.add(key);
+  const rim = new THREE.DirectionalLight(night ? 0x80b9f0 : 0xbcd8f0, night ? 1.4 : 1.1); rim.position.set(5, 2, -5); scene.add(rim);
+  scene.fog = new THREE.Fog(new THREE.Color(mid), 14, 60);
+  const ctex = cloudTexture();
+  const tint = new THREE.Color(night ? (o.mood === "dusk" ? 0x3f5f78 : 0x2c4a60) : o.mood === "peach" ? 0xfbe0d2 : 0xffffff);
+  let s2 = 3 + n * 7;
+  const r2 = () => ((s2 = (s2 * 16807) % 2147483647) / 2147483647);
+  const aspect = W / H;
+  const span = 3.2 * aspect;
+  for (let i = 0; i < 22; i++) { // a cloud bank along the bottom and a few puffs higher up
+    const low = i < 15;
+    const m = new THREE.SpriteMaterial({ map: ctex, transparent: true, depthWrite: false, opacity: (low ? 0.85 : 0.55) * (night ? 0.7 : 1), color: tint });
+    const sp = new THREE.Sprite(m);
+    const sc = low ? 2.2 + r2() * 2.2 : 1.4 + r2() * 1.8;
+    sp.scale.set(sc * 1.7, sc, 1);
+    sp.position.set((r2() - 0.5) * span * 1.3, low ? -1.55 - r2() * 0.5 : 0.4 + r2() * 1.3, -2 - r2() * 9);
+    scene.add(sp);
+  }
+  const camera = new THREE.PerspectiveCamera(30, aspect, 0.1, 400);
+  camera.position.set(0, 0, 6.5); camera.lookAt(0, 0, 0);
+  if (o.object) {
+    const obj = familyObject(o.object, materials());
+    obj.scale.setScalar(aspect > 3 ? 2.35 : 1.75);
+    obj.position.set(o.objX ?? span * 0.36, -0.9, 0.6);
+    obj.rotation.set(0.05, -0.5 + k * 0.4, 0);
+    scene.add(obj);
+    const st = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.9), new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false, opacity: night ? 0.5 : 0.35 }));
+    st.rotation.x = -Math.PI / 2; st.position.set(obj.position.x, -0.92, 0.6); st.scale.setScalar(1.6); scene.add(st);
+    // a soft cloud in front of the base so the object rests in it
+    const m = new THREE.SpriteMaterial({ map: ctex, transparent: true, depthWrite: false, opacity: night ? 0.6 : 0.9, color: tint });
+    const sp = new THREE.Sprite(m); sp.scale.set(3.4, 1.3, 1); sp.position.set(obj.position.x + 0.1, -1.25, 1.1); scene.add(sp);
+  }
+  renderer.render(scene, camera);
+}

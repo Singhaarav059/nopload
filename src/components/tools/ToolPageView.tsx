@@ -43,7 +43,7 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toolJsonLd({ lang, slug: tool.slug, home: t["nav.allTools"], content: c }) }} />
       <div className="tp-main">
 
-      <header data-app-toolhead className="tp-head">
+      <header data-app-toolhead className="tp-head" data-fam="pdf">
         <span data-web-only className="tp-head-still">{/* eslint-disable-next-line @next/next/no-img-element -- a 2 KB static icon in a static export */}<img src="/world/obj-pdf.webp" width={56} height={56} alt="" decoding="async" fetchPriority="high" /></span>
         <div className="tp-head-copy">
           <nav data-web-only aria-label={t["nav.breadcrumb"]} className="tp-crumbs">

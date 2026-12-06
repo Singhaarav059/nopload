@@ -48,7 +48,7 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
     <div data-cat={FAMILY_TINT[tool.family]} className="tp tp-solo" style={{ "--fam": FAMILY_COLOUR[tool.family] } as React.CSSProperties}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toolJsonLd({ lang, slug: tool.slug, home: t["nav.allTools"], content: { name: tool.name, description: tool.desc, howTo: guide.howTo, steps: guide.steps, faq: guide.faq } }) }} />
       <div className="tp-main">
-        <header className="tp-head">
+        <header className="tp-head" data-fam={tool.family}>
           <span className="tp-head-still">{/* eslint-disable-next-line @next/next/no-img-element -- a 2 KB static icon in a static export */}<img src={`/world/obj-${tool.family}.webp`} width={56} height={56} alt="" decoding="async" fetchPriority="high" /></span>
           <div className="tp-head-copy">
           <nav aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
@@ -147,7 +147,7 @@ export async function FamilyPage({ fam: en, t, lang }: { fam: Family; t: Dict; l
   return (
     <div data-cat={FAMILY_TINT[fam.id]} className="tp tp-solo" style={{ "--fam": FAMILY_COLOUR[fam.id] } as React.CSSProperties}>
       <div className="tp-main">
-        <header className="tp-head">
+        <header className="tp-head" data-fam={fam.id}>
           <span className="tp-head-still tp-head-big">{/* eslint-disable-next-line @next/next/no-img-element -- a 2 KB static icon in a static export */}<img src={`/world/obj-${fam.id}.webp`} width={88} height={88} alt="" decoding="async" fetchPriority="high" /></span>
           <div className="tp-head-copy">
           <nav aria-label={t["nav.breadcrumb"]} className="tp-crumbs"><Link href={`/${lang}`}>{t["nav.allTools"]}</Link></nav>

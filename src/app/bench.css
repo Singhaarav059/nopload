@@ -10,19 +10,19 @@ body::after {
 
 /* ---------- Surfaces: the lamp catches the top edge of everything raised; shadows fall bottom right ---------- */
 :root {
-  --card-face: linear-gradient(180deg, #0d3a57 0%, #0b3550 100%);
-  --card-edge: inset 0 1px 0 #ffffff0f, 0 1px 2px #0000004d, 0 18px 40px -20px #0000008c;
+  --card-face: #082433;
+  --card-edge: inset 0 1px 0 rgb(242 240 233 / 0.05), 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -16px rgb(0 0 0 / 0.6);
   --peach-glow: 0 0 0 1px #f5b69e55, 0 8px 32px -6px #f5b69e66;
   --blue-ring: 0 0 0 3px #8fb8d666;
   --r-paper: 6px; --r-input: 10px; --r-btn: 12px; --r-card: 16px; --r-hero: 24px;
 }
 :root[data-theme="light"] {
   --card-face: #ffffff;
-  --card-edge: inset 0 1px 0 #ffffff, 0 1px 2px #0830480f, 0 12px 32px -16px #08304838;
+  --card-edge: 0 1px 2px rgb(8 48 72 / 0.06), 0 12px 32px -12px rgb(8 48 72 / 0.14);
   --peach-glow: 0 0 0 1px #f5b69e88, 0 8px 28px -8px #f5b69e99;
   --blue-ring: 0 0 0 3px #2f658640;
 }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --card-face: #ffffff; --card-edge: inset 0 1px 0 #ffffff, 0 1px 2px #0830480f, 0 12px 32px -16px #08304838; --peach-glow: 0 0 0 1px #f5b69e88, 0 8px 28px -8px #f5b69e99; --blue-ring: 0 0 0 3px #2f658640; } }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --card-face: #ffffff; --card-edge: 0 1px 2px rgb(8 48 72 / 0.06), 0 12px 32px -12px rgb(8 48 72 / 0.14); --peach-glow: 0 0 0 1px #f5b69e88, 0 8px 28px -8px #f5b69e99; --blue-ring: 0 0 0 3px #2f658640; } }
 
 .card { background: var(--card-face); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--card-edge); }
 
@@ -150,3 +150,107 @@ svg.lucide { stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .tp-lede { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; }
   .tp-badges { display: none; }
 }
+
+/* ===== Ink and paper (12-06): pearl page, white cards, deep-teal ink; peach only as small marks ===== */
+:root { --peach: #f5b69e; --pearl: #f2f0e9; --deep: #083048; }
+.card { border-color: var(--line); }
+:focus-visible { outline: 2px solid rgb(245 182 158 / 0.6); outline-offset: 2px; }
+.field:focus { border-color: var(--text-1); box-shadow: 0 0 0 3px rgb(245 182 158 / 0.45); }
+/* the primary button: solid ink by day, peach by night; never a pastel gradient */
+.btn-primary { background: var(--deep); color: var(--pearl); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 2px rgb(8 48 72 / 0.2), 0 8px 18px -10px rgb(8 48 72 / 0.5); }
+.btn-primary:hover:not(:disabled) { background: #0e3f5c; }
+.btn-primary:active:not(:disabled) { background: #062638; }
+:root[data-theme="dark"] .btn-primary { background: var(--peach); color: var(--deep); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 8px 20px -10px rgb(0 0 0 / 0.6); }
+:root[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #f8c6b2; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn-primary { background: var(--peach); color: var(--deep); } }
+.btn-quiet, .btn-ink { background: var(--bg-2); color: var(--text-1); border: 1px solid var(--line-strong); }
+.btn-quiet:hover:not(:disabled), .btn-ink:hover:not(:disabled) { background: var(--bg-3); }
+.btn-ghost { color: var(--text-1); }
+.btn-ghost:hover:not(:disabled) { background: var(--bg-3); color: var(--text-1); }
+/* icons: one colour per theme, no coloured chips */
+.gl-tile { background: transparent; box-shadow: none; }
+.gl-ink { stroke: currentColor; }
+.gl-dot, .gl-txt { fill: currentColor; }
+.gl { color: var(--text-1); }
+:is(a, button, [data-gl-host]):is(:hover, :focus-visible) .gl-ink { stroke: currentColor; }
+svg.lucide { color: inherit; }
+.side-link svg.lucide, .tcard svg.lucide { color: inherit; }
+/* chips and badges: neutral hairline */
+.pill { background: var(--bg-2); color: var(--text-1); border: 1px solid var(--line-strong); }
+.tp-badge { background: transparent; color: var(--text-1); border: 1px solid var(--line-strong); }
+/* the drop zone: a clean card with a dashed hairline; lavender when a file hovers */
+.dropzone, [data-tray] { background: var(--bg-2) !important; border: 1.5px dashed var(--line-strong) !important; }
+.dropzone:hover, [data-tray]:hover, .dropzone[data-over], [data-tray].border-ink { background: var(--bg-3) !important; }
+/* the sidebar is the page's deep-teal block, by day and by night */
+.side { --text-1: #f2f0e9; --text-2: #c8d4db; --text-3: #8fa6b4; --ink: #f2f0e9; --ink-2: #c8d4db; --muted: #8fa6b4; --line: rgb(242 240 233 / 0.1); --line-strong: rgb(242 240 233 / 0.18); --bg-3: rgb(242 240 233 / 0.07); --bg-2: rgb(242 240 233 / 0.05); --surface: rgb(242 240 233 / 0.05); --surface-2: rgb(242 240 233 / 0.08); background: #083048 !important; color: #f2f0e9; border-inline-end: 0 !important; }
+:root[data-theme="dark"] .side { background: #021019 !important; }
+.side .gl { color: #f2f0e9; }
+.side-link[aria-current] { background: rgb(242 240 233 / 0.08); color: #f2f0e9; }
+.side-link[aria-current]::before { background: var(--peach); }
+.side-link[aria-current] svg.lucide, .side-link[aria-current] .gl-ink { color: #f2f0e9; stroke: #f2f0e9; }
+.side-search { background: rgb(242 240 233 / 0.06); color: #c8d4db; border-color: rgb(242 240 233 / 0.14); }
+.side-note { background: rgb(242 240 233 / 0.06); border-color: rgb(242 240 233 / 0.12); color: #c8d4db; }
+.side .side-logo { color: #f2f0e9; }
+/* the tool header: a solid deep-teal band with pearl text */
+.tp-head { --text-1: #f2f0e9; --text-2: #c8d4db; --text-3: #9fb3bf; --ink: #f2f0e9; --ink-2: #c8d4db; --line-strong: rgb(242 240 233 / 0.22); background-color: #083048; color: #f2f0e9; border-radius: 16px; padding: 14px 20px !important; margin: 12px 0 20px; background-size: cover; background-position: right center; }
+:root[data-theme="dark"] .tp-head { background-color: #0d3145; }
+.tp-head .tp-title, .tp-head .tp-lede { color: inherit; }
+.tp-head .tp-lede { color: #c8d4db; }
+.tp-head .tp-badge { color: #f2f0e9; border-color: rgb(242 240 233 / 0.25); }
+.tp-head .tp-badge svg { color: var(--peach); }
+.tp-head-still img { filter: drop-shadow(0 6px 10px rgb(0 0 0 / .3)); }
+/* step numbers: neutral hairline circles with ink text */
+.tp .tp-steps li::before, [data-steps] li::before { background: transparent !important; color: var(--text-1) !important; border: 1px solid var(--line-strong) !important; border-radius: 50% !important; }
+
+/* ===== Rendered scenery (12-06): each family's tool header is a strip of the same world ===== */
+.tp-head { min-height: 220px; display: grid !important; align-content: center; background-color: #083048; background-size: cover; background-position: right center; background-repeat: no-repeat; padding: 24px 28px !important; }
+.tp-head .tp-head-still { display: none; }
+.tp-head:has(> .tp-head-still) { grid-template-columns: minmax(0, 1fr) !important; }
+.tp-head .tp-head-copy { max-width: min(560px, 58%); }
+.tp-head .tp-title { font-size: clamp(1.75rem, 3vw, 2.5rem); text-shadow: 0 1px 12px rgb(4 20 29 / .25); }
+@media (max-width: 640px) { .tp-head { min-height: 160px; padding: 18px !important; border-radius: 14px; } .tp-head .tp-head-copy { max-width: 60%; } .tp-head .tp-title { font-size: 1.5rem; } }
+@media (prefers-reduced-data: reduce) { .tp-head { background-image: none !important; } }
+.tp-head[data-fam="pdf"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-pdf-day-l.webp); }
+:root[data-theme="dark"] .tp-head[data-fam="pdf"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-pdf-night-l.webp); }
+@media (max-width: 640px) { .tp-head[data-fam="pdf"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-pdf-day-s.webp); } :root[data-theme="dark"] .tp-head[data-fam="pdf"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-pdf-night-s.webp); } }
+.tp-head[data-fam="images"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-images-day-l.webp); }
+:root[data-theme="dark"] .tp-head[data-fam="images"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-images-night-l.webp); }
+@media (max-width: 640px) { .tp-head[data-fam="images"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-images-day-s.webp); } :root[data-theme="dark"] .tp-head[data-fam="images"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-images-night-s.webp); } }
+.tp-head[data-fam="data"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-data-day-l.webp); }
+:root[data-theme="dark"] .tp-head[data-fam="data"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-data-night-l.webp); }
+@media (max-width: 640px) { .tp-head[data-fam="data"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-data-day-s.webp); } :root[data-theme="dark"] .tp-head[data-fam="data"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-data-night-s.webp); } }
+.tp-head[data-fam="developer"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-developer-day-l.webp); }
+:root[data-theme="dark"] .tp-head[data-fam="developer"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-developer-night-l.webp); }
+@media (max-width: 640px) { .tp-head[data-fam="developer"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-developer-day-s.webp); } :root[data-theme="dark"] .tp-head[data-fam="developer"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-developer-night-s.webp); } }
+.tp-head[data-fam="text"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-text-day-l.webp); }
+:root[data-theme="dark"] .tp-head[data-fam="text"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-text-night-l.webp); }
+@media (max-width: 640px) { .tp-head[data-fam="text"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-text-day-s.webp); } :root[data-theme="dark"] .tp-head[data-fam="text"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-text-night-s.webp); } }
+.tp-head[data-fam="design"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-design-day-l.webp); }
+:root[data-theme="dark"] .tp-head[data-fam="design"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-design-night-l.webp); }
+@media (max-width: 640px) { .tp-head[data-fam="design"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-design-day-s.webp); } :root[data-theme="dark"] .tp-head[data-fam="design"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-design-night-s.webp); } }
+.tp-head[data-fam="files"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-files-day-l.webp); }
+:root[data-theme="dark"] .tp-head[data-fam="files"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-files-night-l.webp); }
+@media (max-width: 640px) { .tp-head[data-fam="files"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-files-day-s.webp); } :root[data-theme="dark"] .tp-head[data-fam="files"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-files-night-s.webp); } }
+.tp-head[data-fam="utilities"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-utilities-day-l.webp); }
+:root[data-theme="dark"] .tp-head[data-fam="utilities"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-utilities-night-l.webp); }
+@media (max-width: 640px) { .tp-head[data-fam="utilities"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-utilities-day-s.webp); } :root[data-theme="dark"] .tp-head[data-fam="utilities"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-utilities-night-s.webp); } }
+.tp-head[data-fam="business"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-business-day-l.webp); }
+:root[data-theme="dark"] .tp-head[data-fam="business"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-business-night-l.webp); }
+@media (max-width: 640px) { .tp-head[data-fam="business"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-business-day-s.webp); } :root[data-theme="dark"] .tp-head[data-fam="business"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-business-night-s.webp); } }
+.tp-head[data-fam="social"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-social-day-l.webp); }
+:root[data-theme="dark"] .tp-head[data-fam="social"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-social-night-l.webp); }
+@media (max-width: 640px) { .tp-head[data-fam="social"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-social-day-s.webp); } :root[data-theme="dark"] .tp-head[data-fam="social"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-social-night-s.webp); } }
+.tp-head[data-fam="security"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-security-day-l.webp); }
+:root[data-theme="dark"] .tp-head[data-fam="security"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-security-night-l.webp); }
+@media (max-width: 640px) { .tp-head[data-fam="security"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-security-day-s.webp); } :root[data-theme="dark"] .tp-head[data-fam="security"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-security-night-s.webp); } }
+.tp-head[data-fam="media"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-media-day-l.webp); }
+:root[data-theme="dark"] .tp-head[data-fam="media"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-media-night-l.webp); }
+@media (max-width: 640px) { .tp-head[data-fam="media"] { background-image: linear-gradient(90deg, rgb(8 48 72 / .8) 0%, rgb(8 48 72 / .5) 42%, rgb(8 48 72 / 0) 72%), url(/world/strip-media-day-s.webp); } :root[data-theme="dark"] .tp-head[data-fam="media"] { background-image: linear-gradient(90deg, rgb(4 20 29 / .78) 0%, rgb(4 20 29 / .4) 45%, rgb(4 20 29 / 0) 72%), url(/world/strip-media-night-s.webp); } }
+/* home, the directory and family pages open under a soft sky that fades into the page */
+.home, .tp:has(.tp-title-fam) { position: relative; isolation: isolate; }
+.home::before { content: ""; position: absolute; left: calc(-1 * var(--gutter, 32px)); right: calc(-1 * var(--gutter, 32px)); top: -24px; height: 560px; z-index: -1; pointer-events: none; background: linear-gradient(180deg, transparent 55%, var(--bg)), url(/world/sky-day-l.webp) center top / cover no-repeat; opacity: .9; }
+:root[data-theme="dark"] .home::before { background: linear-gradient(180deg, transparent 55%, var(--bg)), url(/world/sky-night-l.webp) center top / cover no-repeat; }
+@media (max-width: 640px) { .home::before { background-image: linear-gradient(180deg, transparent 55%, var(--bg)), url(/world/sky-day-s.webp); } :root[data-theme="dark"] .home::before { background-image: linear-gradient(180deg, transparent 55%, var(--bg)), url(/world/sky-night-s.webp); } }
+/* the footer rests on the dusk */
+[data-site-footer] { background: linear-gradient(180deg, rgb(4 20 29 / .25), rgb(4 20 29 / .55)), url(/world/sky-dusk-l.webp) center / cover no-repeat; color: #f2f0e9; --text-1: #f2f0e9; --text-2: #c8d4db; --text-3: #9fb3bf; --ink: #f2f0e9; --ink-2: #c8d4db; --muted: #9fb3bf; --line: rgb(242 240 233 / .12); }
+@media (prefers-reduced-data: reduce) { .home::before { background: none; } [data-site-footer] { background: #04141d; } }
