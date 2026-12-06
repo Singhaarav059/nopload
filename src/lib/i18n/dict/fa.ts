@@ -1534,6 +1534,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.processingPage": "صفحهٔ {n} از {total}",
   "ws.uploading": "در حال آپلود {pct}%",
   "ws.cancel": "لغو",
+  "ws.back": "بازگشت",
   "ws.encrypted": "{name} رمزدار است. اول قفل آن را باز کنید.",
   "ws.passwordMismatch": "رمزها یکسان نیستند.",
   "ws.ownerSameAsOpen": "برای رمز مجوزها از رمز دیگری استفاده کنید. اگر با رمز باز کردن یکی باشد، هر کسی که فایل را باز کند می‌تواند مجوزهای آن را تغییر دهد.",

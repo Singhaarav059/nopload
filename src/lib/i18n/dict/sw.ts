@@ -981,6 +981,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.processingPage": "Ukurasa {n} kati ya {total}",
   "ws.uploading": "Inapakia {pct}%",
   "ws.cancel": "Ghairi",
+  "ws.back": "Rudi",
   "ws.encrypted": "{name} imelindwa kwa nenosiri. Ifungue kwanza.",
   "ws.passwordMismatch": "Manenosiri hayalingani.",
   "ws.ownerSameAsOpen": "Tumia nenosiri tofauti la ruhusa. Likiwa sawa na nenosiri la kufungua, yeyote anayefungua faili ataweza kubadilisha ruhusa zake.",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { Check, Lightbulb, X } from "lucide-react";
+import { ArrowLeft, Check, Lightbulb, X } from "lucide-react";
 import { useI18n } from "../I18n";
 import { deviceForm, subscribeDevice } from "@/lib/device";
 import type { ToolMode } from "@/lib/tools";
@@ -50,7 +50,7 @@ function tipFor(view: string, mode: ToolMode, edit: boolean, phone: boolean) {
   return mode === "pages" ? "coach.workPages" : edit ? "coach.workEdit" : mode === "editor" ? "coach.workEditor" : "coach.work";
 }
 
-export function StepTrail({ view, mode, cat, edit = false }: { view: "select" | "work" | "busy" | "done"; mode: ToolMode; cat: string; edit?: boolean }) {
+export function StepTrail({ view, mode, cat, edit = false, onBack }: { view: "select" | "work" | "busy" | "done"; mode: ToolMode; cat: string; edit?: boolean; onBack?: () => void }) {
   const { t } = useI18n();
   const tips = useSyncExternalStore(subscribeTips, readTips, () => true);
   const current = view === "busy" ? 1 : STEPS.indexOf(view);
@@ -60,6 +60,11 @@ export function StepTrail({ view, mode, cat, edit = false }: { view: "select" | 
   const noPhoneTip = tipFor(view, mode, edit, true) === null ? "max-sm:hidden " : "";
   return (
     <div data-cat={cat} className="steps-bar mx-auto mb-5 flex max-w-[1040px] flex-col items-center gap-x-4 gap-y-2 lg:flex-row lg:justify-center">
+      {onBack && (view === "work" || view === "done") && (
+        <button type="button" data-ws-back className="steps-back btn btn-quiet btn-sm self-start lg:me-auto" onClick={onBack}>
+          <ArrowLeft size={16} aria-hidden className="rtl:rotate-180" />{t("ws.back")}
+        </button>
+      )}
       <ol aria-label={t("ws.steps")} className="steps-tabs flex items-center justify-center gap-2 sm:gap-3">
         {LABELS.map((label, i) => {
           const state = i < current ? "done" : i === current ? "now" : "next";

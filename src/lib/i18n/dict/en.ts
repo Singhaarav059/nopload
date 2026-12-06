@@ -1901,6 +1901,7 @@ const en = {
   "ws.processingPage": "Page {n} of {total}",
   "ws.uploading": "Uploading {pct}%",
   "ws.cancel": "Cancel",
+  "ws.back": "Back",
   "ws.encrypted": "{name} is password-protected. Unlock it first.",
   "ws.passwordMismatch": "The passwords don't match.",
   "ws.ownerSameAsOpen": "Use a different permissions password. The same one as the open password would let anyone who opens the file change its permissions.",

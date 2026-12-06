@@ -981,6 +981,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.processingPage": "Pàgina {n} de {total}",
   "ws.uploading": "S’està pujant: {pct}%",
   "ws.cancel": "Cancel·la",
+  "ws.back": "Enrere",
   "ws.encrypted": "{name} està protegit amb contrasenya. Desbloqueja’l primer.",
   "ws.passwordMismatch": "Les contrasenyes no coincideixen.",
   "ws.ownerSameAsOpen": "Fes servir una contrasenya de permisos diferent. Si fos la mateixa que la d’obertura, qualsevol que obrís el fitxer en podria canviar els permisos.",

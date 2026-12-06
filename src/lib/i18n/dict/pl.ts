@@ -981,6 +981,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.processingPage": "Strona {n} z {total}",
   "ws.uploading": "Wysyłanie: {pct}%",
   "ws.cancel": "Anuluj",
+  "ws.back": "Wstecz",
   "ws.encrypted": "Plik {name} jest chroniony hasłem. Najpierw go odblokuj.",
   "ws.passwordMismatch": "Hasła nie są zgodne.",
   "ws.ownerSameAsOpen": "Użyj innego hasła uprawnień. Gdyby było takie samo jak hasło otwarcia, każdy, kto otworzy plik, mógłby zmienić jego uprawnienia.",

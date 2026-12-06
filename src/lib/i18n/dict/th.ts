@@ -379,6 +379,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.processingPage": "หน้า {n} จาก {total}",
   "ws.uploading": "กำลังอัปโหลด {pct}%",
   "ws.cancel": "ยกเลิก",
+  "ws.back": "ย้อนกลับ",
   "ws.encrypted": "{name} มีรหัสผ่านป้องกัน โปรดปลดล็อกก่อน",
   "ws.passwordMismatch": "รหัสผ่านไม่ตรงกัน",
   "ws.passwordEmpty": "ใส่รหัสผ่าน",

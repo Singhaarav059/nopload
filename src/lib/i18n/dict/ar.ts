@@ -379,6 +379,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.processingPage": "الصفحة {n} من {total}",
   "ws.uploading": "جارٍ الرفع {pct}%",
   "ws.cancel": "إلغاء",
+  "ws.back": "رجوع",
   "ws.encrypted": "الملف {name} محمي بكلمة مرور. افتح قفله أولًا.",
   "ws.passwordMismatch": "كلمتا المرور غير متطابقتين.",
   "ws.passwordEmpty": "أدخل كلمة مرور.",

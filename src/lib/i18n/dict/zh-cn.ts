@@ -379,6 +379,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.processingPage": "第 {n} 页，共 {total} 页",
   "ws.uploading": "正在上传 {pct}%",
   "ws.cancel": "取消",
+  "ws.back": "返回",
   "ws.encrypted": "{name} 受密码保护，请先解锁。",
   "ws.passwordMismatch": "两次输入的密码不一致。",
   "ws.passwordEmpty": "请输入密码。",

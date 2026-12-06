@@ -981,6 +981,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.processingPage": "Pagina {n} van {total}",
   "ws.uploading": "Uploaden {pct}%",
   "ws.cancel": "Annuleren",
+  "ws.back": "Terug",
   "ws.encrypted": "{name} is met een wachtwoord beveiligd. Ontgrendel het eerst.",
   "ws.passwordMismatch": "De wachtwoorden komen niet overeen.",
   "ws.ownerSameAsOpen": "Gebruik een ander wachtwoord voor rechten. Als het hetzelfde is als het openingswachtwoord, kan iedereen die het bestand opent de rechten wijzigen.",

@@ -379,6 +379,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.processingPage": "{total}페이지 중 {n}페이지",
   "ws.uploading": "업로드 중 {pct}%",
   "ws.cancel": "취소",
+  "ws.back": "뒤로",
   "ws.encrypted": "{name}은(는) 비밀번호로 보호되어 있습니다. 먼저 잠금을 해제하세요.",
   "ws.passwordMismatch": "비밀번호가 일치하지 않습니다.",
   "ws.passwordEmpty": "비밀번호를 입력하세요.",

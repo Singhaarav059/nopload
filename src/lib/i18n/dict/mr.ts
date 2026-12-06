@@ -1534,6 +1534,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.processingPage": "{total} पैकी पान {n}",
   "ws.uploading": "अपलोड होत आहे {pct}%",
   "ws.cancel": "रद्द करा",
+  "ws.back": "मागे",
   "ws.encrypted": "{name} पासवर्डने सुरक्षित आहे. आधी ती अनलॉक करा.",
   "ws.passwordMismatch": "पासवर्ड जुळत नाहीत.",
   "ws.ownerSameAsOpen": "परवानग्यांसाठी वेगळा पासवर्ड वापरा. उघडण्याचाच पासवर्ड वापरल्यास फाइल उघडणारा कोणीही तिच्या परवानग्या बदलू शकेल.",

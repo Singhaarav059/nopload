@@ -379,6 +379,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.processingPage": "{total} ページ中 {n} ページ目",
   "ws.uploading": "アップロード中 {pct}%",
   "ws.cancel": "キャンセル",
+  "ws.back": "戻る",
   "ws.encrypted": "{name} はパスワードで保護されています。先にロックを解除してください。",
   "ws.passwordMismatch": "パスワードが一致しません。",
   "ws.passwordEmpty": "パスワードを入力してください。",

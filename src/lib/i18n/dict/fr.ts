@@ -998,6 +998,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.processingPage": "Page {n} sur {total}",
   "ws.uploading": "Envoi : {pct} %",
   "ws.cancel": "Annuler",
+  "ws.back": "Retour",
   "ws.encrypted": "{name} est protégé par un mot de passe. Déverrouillez-le d’abord.",
   "ws.passwordMismatch": "Les mots de passe ne correspondent pas.",
   "ws.ownerSameAsOpen": "Utilisez un mot de passe des autorisations différent. Le même que celui d’ouverture permettrait à quiconque ouvre le fichier d’en modifier les autorisations.",

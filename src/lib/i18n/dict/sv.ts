@@ -981,6 +981,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.processingPage": "Sida {n} av {total}",
   "ws.uploading": "Laddar upp {pct} %",
   "ws.cancel": "Avbryt",
+  "ws.back": "Tillbaka",
   "ws.encrypted": "{name} är lösenordsskyddad. Lås upp den först.",
   "ws.passwordMismatch": "Lösenorden matchar inte.",
   "ws.ownerSameAsOpen": "Använd ett annat behörighetslösenord. Om det är samma som öppningslösenordet kan alla som öppnar filen ändra dess behörigheter.",

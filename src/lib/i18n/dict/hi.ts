@@ -379,6 +379,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.processingPage": "पेज {n} / {total}",
   "ws.uploading": "अपलोड हो रहा है {pct}%",
   "ws.cancel": "रद्द करें",
+  "ws.back": "वापस",
   "ws.encrypted": "{name} पासवर्ड से सुरक्षित है। पहले उसे अनलॉक करें।",
   "ws.passwordMismatch": "पासवर्ड मेल नहीं खाते।",
   "ws.passwordEmpty": "पासवर्ड डालें।",

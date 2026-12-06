@@ -981,6 +981,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.processingPage": "Sayfa {n} / {total}",
   "ws.uploading": "Yükleniyor %{pct}",
   "ws.cancel": "İptal",
+  "ws.back": "Geri",
   "ws.encrypted": "{name} parola korumalı. Önce kilidini açın.",
   "ws.passwordMismatch": "Parolalar eşleşmiyor.",
   "ws.ownerSameAsOpen": "Farklı bir izin parolası kullanın. Açma parolasıyla aynı olursa dosyayı açan herkes izinlerini değiştirebilir.",

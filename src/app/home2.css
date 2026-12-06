@@ -1017,3 +1017,6 @@ button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: #1F2B
 /* 404: inside the page gutter, the code above the title, not on it */
 .nf2 { padding-inline: clamp(16px, 4vw, 56px); }
 .nf2-code { margin-bottom: 12px !important; }
+/* Back from a tool's working or result view: always at the top-left of the bar */
+.steps-bar:has(.steps-back) { position: relative; }
+@media (min-width: 1024px) { .steps-back { position: absolute; inset-inline-start: 0; top: 50%; translate: 0 -50%; } }

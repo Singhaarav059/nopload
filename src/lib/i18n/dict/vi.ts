@@ -981,6 +981,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.processingPage": "Trang {n} / {total}",
   "ws.uploading": "Đang tải lên {pct}%",
   "ws.cancel": "Hủy",
+  "ws.back": "Quay lại",
   "ws.encrypted": "{name} được bảo vệ bằng mật khẩu. Hãy mở khóa trước.",
   "ws.passwordMismatch": "Mật khẩu không khớp.",
   "ws.ownerSameAsOpen": "Hãy dùng mật khẩu quyền hạn khác. Nếu trùng với mật khẩu mở, bất kỳ ai mở tệp cũng có thể thay đổi quyền hạn của nó.",

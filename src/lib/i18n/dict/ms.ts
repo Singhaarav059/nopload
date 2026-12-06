@@ -981,6 +981,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.processingPage": "Halaman {n} daripada {total}",
   "ws.uploading": "Memuat naik {pct}%",
   "ws.cancel": "Batal",
+  "ws.back": "Kembali",
   "ws.encrypted": "{name} dilindungi kata laluan. Buka kuncinya dahulu.",
   "ws.passwordMismatch": "Kata laluan tidak sepadan.",
   "ws.ownerSameAsOpen": "Gunakan kata laluan kebenaran yang berbeza. Jika sama dengan kata laluan pembuka, sesiapa yang membuka fail boleh menukar kebenarannya.",

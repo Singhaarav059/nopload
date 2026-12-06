@@ -1534,6 +1534,7 @@ const d: { [K in DictKey]?: string } = {
   "ws.processingPage": "صفحہ {n} از {total}",
   "ws.uploading": "اپ لوڈ ہو رہا ہے {pct}%",
   "ws.cancel": "منسوخ کریں",
+  "ws.back": "واپس",
   "ws.encrypted": "{name} پاس ورڈ سے محفوظ ہے۔ پہلے اسے اَن لاک کریں۔",
   "ws.passwordMismatch": "پاس ورڈ آپس میں نہیں ملتے۔",
   "ws.ownerSameAsOpen": "اجازتوں کے لیے کوئی دوسرا پاس ورڈ استعمال کریں۔ اگر یہ کھولنے والے پاس ورڈ جیسا ہو تو فائل کھولنے والا ہر شخص اس کی اجازتیں بدل سکے گا۔",
