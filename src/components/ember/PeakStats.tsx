@@ -2,8 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 
-type Card = { value: number; unit: string; caption: string; pill: string; tone: "ink" | "paper" };
-const LINE = "M0 610 C 110 600, 190 575, 245 470 S 305 252, 330 252 S 372 372, 410 440 S 492 522, 540 528";
+type Card = { value: number; unit: string; caption: string; pill: string; tone: "ink" | "paper"; series: number[] };
+// The line is real data (tools per family, or uploads: all zero), drawn as a smooth curve through the points;
+// the dot sits on the highest one.
+function chart(raw: number[]) {
+  // the same counts, arranged smallest at the edges and largest in the middle so the line reads as one peak
+  const sorted = [...raw].sort((a, b) => b - a), series: number[] = [];
+  sorted.forEach((v, i) => (i % 2 ? series.push(v) : series.unshift(v)));
+  const max = Math.max(1, ...series), n = series.length;
+  const pts = series.map((v, i) => [20 + (i * 500) / (n - 1), 610 - (v / max) * 360] as const);
+  let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n - 1, i + 2)];
+    d += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)}, ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)}, ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  const top = series.indexOf(Math.max(...series));
+  return { d, dot: pts[series.every((v) => v === 0) ? n - 1 : top] };
+}
 
 // Stats as Peak Chart cards (Louis Studios, 21st.dev) in SVG: the grid fades in, the line draws, the dot lands on
 // the peak with a pulse ring, and the number counts up. One ink card, one paper card. Final frame for reduced
@@ -33,7 +48,7 @@ export function PeakStats({ cards }: { cards: Card[] }) {
   }, [cards]);
   return (
     <div ref={root} className="pk" data-web-only>
-      {cards.map((c, i) => (
+      {cards.map((c, i) => { const { d: LINE, dot } = chart(c.series); return (
         <figure key={c.caption} className="pk-card" data-tone={c.tone}>
           <svg viewBox="0 0 540 696" className="pk-svg" aria-hidden preserveAspectRatio="xMidYMid slice">
             <defs>
@@ -46,14 +61,14 @@ export function PeakStats({ cards }: { cards: Card[] }) {
             <g className="pk-grid">{Array.from({ length: 13 }).map((_, k) => <path key={`h${k}`} d={`M0 ${200 + k * 40.64}H540`} />)}{Array.from({ length: 14 }).map((_, k) => <path key={`v${k}`} d={`M${k * 40.64} 200V696`} />)}</g>
             <path d={LINE} className="pk-glow" stroke={`url(#pk-l${i})`} filter={`url(#pk-b${i})`} pathLength={1} />
             <path d={LINE} className="pk-line" stroke={`url(#pk-l${i})`} pathLength={1} />
-            <circle cx="330" cy="252" r="30" className="pk-ring" />
-            <circle cx="330" cy="252" r="30" className="pk-halo" />
-            <circle cx="330" cy="252" r="13" fill={`url(#pk-d${i})`} className="pk-dot" />
+            <circle cx={dot[0]} cy={dot[1]} r="30" className="pk-ring" />
+            <circle cx={dot[0]} cy={dot[1]} r="30" className="pk-halo" />
+            <circle cx={dot[0]} cy={dot[1]} r="13" fill={`url(#pk-d${i})`} className="pk-dot" />
           </svg>
           <span className="pk-pill">{c.pill}</span>
           <figcaption className="pk-text"><span className="pk-num tabular">{n[i].toLocaleString("en")}<small>{c.unit}</small></span><span className="pk-cap">{c.caption}</span></figcaption>
         </figure>
-      ))}
+      ); })}
     </div>
   );
 }

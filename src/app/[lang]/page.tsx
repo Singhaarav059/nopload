@@ -20,6 +20,7 @@ import { Underline } from "@/components/Doodles";
 import { TiltedShowcase } from "@/components/ember/TiltedShowcase";
 import { WarpStrip } from "@/components/ember/WarpStrip";
 import { PeakStats } from "@/components/ember/PeakStats";
+import { FuzzyFooter } from "@/components/ember/FuzzyFooter";
 import { ComicStory } from "@/components/ember/ComicStory";
 import { FamilyBento } from "@/components/ember/FamilyBento";
 import { CATEGORY_COLOUR, FAMILY_COLOUR } from "@/lib/palette";
@@ -78,7 +79,6 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           <p data-app-only className="mb-1"><Greeting /></p>
           <h1 data-app-title data-app-only className="hero-title">{t["app.hello"]}</h1>
           <div data-app-only className="mt-4"><OpenFab /></div>
-          <p data-web-only className="ember-eyebrow"><span className="tabular">{total}</span> tools · {t["home.privateBadge"]}</p>
           <h1 data-web-only className="ember-title">{serifTail(t["home.allTitle"])}</h1>
           <p data-web-only className="hero-lede">{format(t["home.allSubtitle"], { n: total })}</p>
           <div data-web-only className="hero-acts">
@@ -90,12 +90,6 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         <div data-web-only className="ember-card">
           <HeroDrop total={total} kit={kitPicks} />
         </div>
-        <p data-web-only className="hero-facts ember-facts">
-          <span><b className="tabular">{total}</b> tools</span>
-          <span><b className="tabular">{families.length}</b> families</span>
-          <span><b className="tabular">0</b> uploads</span>
-          <span><b className="tabular">{LOCALE_CODES.length}</b> {t["home.statLangs"].toLowerCase()}</span>
-        </p>
       </section>
 
       <ComicStory p1={t["comic.p1"]} p2={t["comic.p2"]} p3={t["comic.p3"]} bubble={t["comic.bubble"]} />
@@ -112,8 +106,8 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       <FamilyBento title={t["nav.families"]} toolsWord={t["home.statTools"].toLowerCase()} families={families.map((f) => ({ id: f.id, name: f.name, n: f.n, href: f.id === "pdf" ? `/${lang}#family-pdf` : `/en/${f.slug}`, sheets: f.id === "pdf" ? (["merge", "compress", "split"] as const).map((x) => t[`tool.${x}.name`]) : KIT.filter((k) => k.family === f.id).slice(0, 3).map((k) => k.name) }))} />
 
       <PeakStats cards={[
-        { value: total, unit: t["home.statTools"].toLowerCase(), caption: format(t["home.allSubtitle"], { n: total }).split(":")[0], pill: "Counted at build", tone: "ink" },
-        { value: 0, unit: "uploads", caption: t["home.privateBadge"], pill: "Measured in your tab", tone: "paper" },
+        { value: total, unit: t["home.statTools"].toLowerCase(), caption: format(t["home.allSubtitle"], { n: total }).split(":")[0], pill: "Tools per family", tone: "ink", series: families.map((f) => f.n) },
+        { value: 0, unit: "uploads", caption: t["home.privateBadge"], pill: "Uploads per file", tone: "paper", series: families.map(() => 0) },
       ]} />
 
       <nav data-web-only aria-labelledby="home-goals" className="home-goals">
@@ -187,6 +181,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           {t["home.workflowsCta"]} <ArrowRight size={16} aria-hidden className="rtl:rotate-180" />
         </Link>
       </section>
+      <FuzzyFooter />
     </div>
   );
 }

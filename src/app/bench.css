@@ -577,3 +577,38 @@ svg.lucide { stroke-width: 1.5; }
 :root[data-theme="dark"] .bmark-tile { fill: #F5F0E8; }
 :root[data-theme="dark"] .bmark-sheet { fill: #14120F; }
 :root[data-theme="dark"] .bmark-back { stroke: rgb(20 18 15 / .4); }
+
+/* ---------- audit fixes (12-06) ---------- */
+/* folders: the entrance only hides them when motion is allowed and the script is in */
+@media (prefers-reduced-motion: reduce) { .gf-root:not([data-entered]) :is(.gf-back, .gf-back-rim, .gf-sheet, .gf-front, .gf-key, .gf-shadow) { translate: none; opacity: 1; scale: 1; } }
+/* tool pages: steps as a numbered hairline list (no card grid); about as plain text; privacy as a paper note */
+.tp-steps-list { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 !important; counter-reset: st; border-top: 1px solid var(--line); }
+.tp-steps-list li { position: relative; padding: 18px 20px 18px 52px !important; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; border-bottom: 1px solid var(--line) !important; counter-increment: st; }
+.tp-steps-list li + li { border-inline-start: 1px solid var(--line) !important; }
+.tp-steps-list li::before { content: counter(st, decimal-leading-zero) !important; position: absolute; left: 16px; top: 20px; width: auto !important; height: auto !important; border: 0 !important; background: none !important; font: 500 11.5px/1.4 var(--font-geist-mono), ui-monospace, monospace !important; letter-spacing: .08em; color: var(--ember-ink) !important; }
+.tp-steps-list li p { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--text-2); }
+@media (max-width: 700px) { .tp-steps-list li + li { border-inline-start: 0 !important; } }
+.tp-about > div:first-child { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+.tp-private { background: var(--paper) !important; color: #14120F; border: 0 !important; border-radius: 6px !important; box-shadow: 0 1px 0 rgb(20 18 15 / .08), 0 18px 30px -20px rgb(20 18 15 / .4) !important; rotate: -.6deg; --text-1: #14120F; --text-2: #4A443B; --ink: #14120F; --ink-2: #4A443B; }
+.tp-private .tp-body { color: #4A443B; }
+.tp-private svg { color: #B8420F; }
+/* footer family links: plain text, no coloured dots */
+.foot-fams a { color: var(--text-2); }
+.foot-fams a:hover { color: var(--text-1); }
+
+/* ---------- fuzzy critter footer (kedhareswer, 21st.dev) in SVG ---------- */
+.fz { position: relative; overflow: hidden; margin: clamp(56px, 8vw, 96px) calc(-1 * var(--gutter, 28px)) -32px; padding-top: 120px; user-select: none; touch-action: pan-y; }
+.fz-word { margin: 0; font-family: var(--display-family); font-weight: 600; font-size: 22vw; letter-spacing: -0.065em; line-height: .82; white-space: nowrap; text-align: center; color: var(--text-1); }
+.fz-critter { position: absolute; left: 0; top: 0; cursor: grab; touch-action: none; will-change: transform; }
+.fz-critter:active { cursor: grabbing; }
+.fz-body { transform-box: fill-box; transform-origin: 50% 100%; animation: fz-wind 5s ease-in-out infinite alternate; }
+.fz-critter:nth-child(odd) .fz-body { animation-duration: 6s; }
+.fz-eyes { transform-box: fill-box; transform-origin: center; animation: fz-blink 5.2s infinite; }
+.fz-shadow { fill: rgb(20 18 15 / .25); filter: blur(3px); }
+@keyframes fz-wind { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
+@keyframes fz-blink { 0%, 96%, 100% { transform: scaleY(1); } 98% { transform: scaleY(.1); } }
+.fz-again { position: absolute; top: 24px; right: 24px; height: 36px; padding: 0 14px; border-radius: 999px; background: var(--bg-3); color: var(--text-2); border: 1px solid var(--line); font-size: 13px; }
+.fz::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 60px; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .fz * { animation: none !important; } .fz-again { display: none; } }
+.fz { --fz-u: clamp(64px, 7.5vw, 170px); }
+.fz-critter { margin-top: 0; }

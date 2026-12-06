@@ -36,12 +36,12 @@ export function Footer() {
       <div className="foot-top mx-auto max-w-[1240px] px-4 pt-10 sm:px-8">
         <p className="foot-brand">
           <Link href={href("/")} className="inline-block rounded-md" aria-label={`${BRAND.name}: ${t("nav.home")}`}><Logo height={40} /></Link>
-          <span className="hand">{t("home.noteYours")} *</span>
+          <span className="hand">{t("home.noteYours")}</span>
         </p>
         <nav aria-label={t("nav.families")} className="foot-fams" lang="en">
-          <Link href={`${href("/")}#family-pdf`} style={{ "--fam": FAMILY_COLOUR.pdf } as React.CSSProperties}><span className="dir-dot" aria-hidden />PDF</Link>
+          <Link href={`${href("/")}#family-pdf`} style={{ "--fam": FAMILY_COLOUR.pdf } as React.CSSProperties}>PDF</Link>
           {FAMILIES.filter((f) => f.id !== "pdf").map((f) => (
-            <Link key={f.id} href={`/en/${f.slug}`} style={{ "--fam": FAMILY_COLOUR[f.id] } as React.CSSProperties}><span className="dir-dot" aria-hidden />{f.name}</Link>
+            <Link key={f.id} href={`/en/${f.slug}`} style={{ "--fam": FAMILY_COLOUR[f.id] } as React.CSSProperties}>{f.name}</Link>
           ))}
         </nav>
       </div>
