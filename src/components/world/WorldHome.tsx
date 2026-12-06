@@ -4,12 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import type { FamilyItem } from "./scene";
 
 type Fam = FamilyItem & { n: number; href: string; tagline: string };
-type Props = { families: Fam[]; total: number; homeHref: string; privacyHref: string; toolsHref: string };
+type Props = { families: Fam[]; total: number; homeHref: string; privacyHref?: string; toolsHref: string };
 
 // The home page as one file's journey. A fixed WebGL canvas behind semantic chapters; native scroll is the
 // conductor (exact progress from section anchors, smoothed inside the scene). The poster shows first; the scene
 // loads after it. Every 3D object has a real link mirrored in the page, in reading order.
-export function WorldHome({ families, total, homeHref, privacyHref, toolsHref }: Props) {
+export function WorldHome({ families, total, homeHref, toolsHref }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const state = useRef({ p: 0, night: 0 });
@@ -17,6 +17,8 @@ export function WorldHome({ families, total, homeHref, privacyHref, toolsHref }:
   const [labels, setLabels] = useState<{ id: string; x: number; y: number; on: boolean; visible: boolean }[]>([]);
   const [p, setP] = useState(0);
   const [night, setNight] = useState(false);
+  const [lite, setLite] = useState(false);
+  const [capture, setCapture] = useState<number | null>(null);
 
   // exact progress from the chapter anchors
   useEffect(() => {
@@ -31,6 +33,7 @@ export function WorldHome({ families, total, homeHref, privacyHref, toolsHref }:
       const y = scrollY;
       let v = 0;
       for (let i = 0; i < anchors.length - 1; i++) if (y >= anchors[i]) v = i + Math.min(1, (y - anchors[i]) / (anchors[i + 1] - anchors[i]));
+      if (new URLSearchParams(location.search).has("poster")) return;
       state.current.p = v;
       setP(v);
     };
@@ -46,6 +49,12 @@ export function WorldHome({ families, total, homeHref, privacyHref, toolsHref }:
   useEffect(() => {
     let undo = () => {};
     let dead = false;
+    const q = new URLSearchParams(location.search).get("poster");
+    if (q !== null) { const v = Number(q) || 0; state.current.p = v; setCapture(v); setP(v); }
+    // Phones, tablets, saved data, reduced motion and low-power devices get the still chapters, never WebGL.
+    const n = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
+    const weak = matchMedia("(pointer: coarse)").matches || innerWidth < 820 || !!n.connection?.saveData || matchMedia("(prefers-reduced-motion: reduce)").matches || (n.deviceMemory ?? 8) < 4 || (navigator.hardwareConcurrency ?? 8) < 4;
+    if (weak && q === null) { setLite(true); return; }
     const go = async () => {
       try {
         const { mountWorld } = await import("./scene");
@@ -71,15 +80,20 @@ export function WorldHome({ families, total, homeHref, privacyHref, toolsHref }:
     requestAnimationFrame(step);
   };
 
-  const ch1 = Math.max(0, Math.min(1, (p - 0.55) / 0.8));
-  const size = (18.4 - (18.4 - 2.1) * (1 - Math.pow(1 - ch1, 3))).toFixed(1);
-  const printed = Math.max(0, Math.min(1, (p - 2.7) / 0.6));
   const dark = p > 1.35 && p < 3.55 || night;
-  const word = (s: string) => s;
+  const scan = Math.max(0, Math.min(1, (p - 0.55) / 0.8));
+  const size = (18.4 - 16.3 * (1 - Math.pow(1 - scan, 3))).toFixed(1);
 
   return (
-    <div ref={root} className={`wd ${dark ? "wd-dark" : ""} ${ready ? "wd-ready" : ""}`} data-chapter={Math.round(p)}>
-      <div className="wd-poster" aria-hidden />
+    <div ref={root} className={`wd ${dark ? "wd-dark" : ""} ${ready ? "wd-ready" : ""} ${lite ? "wd-lite" : ""} ${capture !== null ? "wd-capture" : ""}`} data-chapter={Math.min(4, Math.round(p))}>
+      <div className="wd-posters" aria-hidden>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <picture key={i} data-i={i}>
+            <source media="(max-width: 760px)" srcSet={`/world/ch${i}-m.webp`} />
+            <img src={`/world/ch${i}-d.webp`} alt="" decoding="async" loading={i === 0 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "low"} />
+          </picture>
+        ))}
+      </div>
       <canvas ref={canvas} className="wd-canvas" aria-hidden />
       <div className="wd-grain" aria-hidden />
 
@@ -99,76 +113,54 @@ export function WorldHome({ families, total, homeHref, privacyHref, toolsHref }:
       </header>
 
       <main>
-        <section data-ch="0" className="wd-ch wd-hero">
+        <section data-ch="0" className="wd-ch">
           <div className="wd-copy">
-            <p className="wd-eyebrow">{total} tools · runs in your browser</p>
-            <h1>{word("Every tool you need.")} <span>All inside your browser.</span></h1>
-            <p className="wd-lede">PDFs, images, data, code and media. Drop a file and it’s done on your own device. Nothing to install, nothing uploaded.</p>
-            <div className="wd-acts">
-              <a className="wd-btn wd-primary" href="#families">Browse the tools<svg viewBox="0 0 16 16" aria-hidden><path d="M3 8h10M9 4l4 4-4 4" /></svg></a>
-              <a className="wd-btn wd-ghost" href="#privacy">How it stays private</a>
-            </div>
+            <h1>Every tool you need, inside your browser.</h1>
+            <p className="wd-lede">Drop a file. It’s done on your device, never uploaded.</p>
+            <form className="wd-find" action="/en" role="search" onSubmit={(e) => { e.preventDefault(); const q = new FormData(e.currentTarget).get("q"); location.href = `/en?q=${encodeURIComponent(String(q || ""))}#tools`; }}>
+              <label className="sr-only" htmlFor="wd-q">Search {total} tools</label>
+              <svg viewBox="0 0 16 16" aria-hidden><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg>
+              <input id="wd-q" name="q" type="search" placeholder={`Search ${total} tools`} autoComplete="off" enterKeyHint="search" />
+              <a className="wd-btn wd-primary" href="#families">Pick a tool</a>
+            </form>
           </div>
-          <ul className="wd-chips" aria-hidden>
-            <li className="c1"><b>2.1</b><span>MB</span><i>Compress PDF</i></li>
-            <li className="c2"><b>1200</b><span>×800</span><i>Resize image</i></li>
-            <li className="c3"><b>−89</b><span>%</span><i>Smaller, same pages</i></li>
-            <li className="c4"><b>0</b><span>bytes</span><i>Uploaded</i></li>
-          </ul>
         </section>
 
-        <section data-ch="1" id="journey" className="wd-ch wd-drop">
+        <section data-ch="1" id="journey" className="wd-ch">
           <div className="wd-copy">
-            <p className="wd-eyebrow">01 · Drop</p>
-            <h2>Drop a file. <span>Watch it get lighter.</span></h2>
-            <p className="wd-lede">A thin light reads every page, right here in this tab. Your device does the work.</p>
+            <h2>Drop a file. Watch it get lighter.</h2>
+            <p className="wd-lede">A thin light reads every page: 18.4 MB becomes <b className="wd-odo-in tabular">{size}</b> MB, right here.</p>
           </div>
-          <div className="wd-odo" aria-live="off"><b className="tabular">{size}</b><span>MB</span><i>Scanning on your device</i></div>
         </section>
 
-        <section data-ch="2" id="families" className="wd-ch wd-fams">
-          <div className="wd-copy wd-center">
-            <p className="wd-eyebrow">02 · Tools</p>
-            <h2>Twelve families. <span>Pick one off the shelf.</span></h2>
+        <section data-ch="2" id="families" className="wd-ch">
+          <div className="wd-copy">
+            <h2>Twelve families. Pick one off the shelf.</h2>
+            <p className="wd-lede">Every tool you need, sorted where you can find it.</p>
           </div>
           <div className="wd-labels" aria-hidden>
             {labels.map((l) => {
               const f = families.find((x) => x.id === l.id)!;
-              return <span key={l.id} className={`wd-label ${l.on ? "on" : ""}`} style={{ transform: `translate(${l.x}px, ${l.y}px)`, opacity: l.visible ? 1 : 0 }}>{f.name}<b>{f.n}</b></span>;
+              return <span key={l.id} className={`wd-label ${l.on ? "on" : ""}`} style={{ transform: `translate(${l.x}px, ${l.y}px)`, opacity: l.visible ? 1 : 0 }}>{f.name}</span>;
             })}
           </div>
           <ol className="wd-famlist">
-            {families.map((f) => <li key={f.id}><a href={f.href}><span>{f.name}</span><b className="tabular">{f.n}</b><i>{f.tagline}</i></a></li>)}
+            {families.map((f) => <li key={f.id}><a href={f.href}>{f.name} ({f.n})</a></li>)}
           </ol>
         </section>
 
-        <section data-ch="3" id="privacy" className="wd-ch wd-vault">
+        <section data-ch="3" id="privacy" className="wd-ch">
           <div className="wd-copy">
-            <p className="wd-eyebrow">03 · Privacy</p>
-            <h2>Never leaves <span>your device.</span></h2>
-            <ul className="wd-checks">
-              <li>No upload step for everyday tools</li>
-              <li>No tracking scripts on the pages</li>
-              <li>Where a tool needs a server, it says so first</li>
-            </ul>
-            <a className="wd-btn wd-ghost" href={privacyHref}>Read how it works</a>
-          </div>
-          <div className="wd-receipt" style={{ transform: `translateY(${(1 - printed) * -100}%)` }} aria-label="Receipt">
-            <p className="rh"><b>AllKit</b><span>Compress PDF · receipt</span></p>
-            <p><span>File</span><span>Q3-report.pdf</span></p>
-            <p><span>Before</span><span>18.4 MB</span></p>
-            <p><span>After</span><span>2.1 MB</span></p>
-            <p><span>Uploaded</span><span>0 bytes</span></p>
-            <p className="t"><span>Saved</span><b>89%</b></p>
-            <p className="note">Processed on your device</p>
+            <h2>Never leaves your device.</h2>
+            <p className="wd-lede">Files are opened and changed inside this tab. Nothing is uploaded.</p>
           </div>
         </section>
 
-        <section data-ch="4" className="wd-ch wd-finale">
-          <div className="wd-copy wd-center">
-            <p className="wd-eyebrow">04 · Done</p>
-            <h2>Your file, finished. <span>Still yours.</span></h2>
-            <div className="wd-acts wd-center-acts"><a className="wd-btn wd-primary" href={toolsHref}>Open a tool</a></div>
+        <section data-ch="4" className="wd-ch">
+          <div className="wd-copy">
+            <h2>Your file, finished. Still yours.</h2>
+            <p className="wd-lede">No account, no install, no upload. Just open a tool.</p>
+            <a className="wd-btn wd-primary" href={toolsHref}>Open a tool</a>
           </div>
         </section>
       </main>

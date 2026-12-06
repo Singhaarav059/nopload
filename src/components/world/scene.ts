@@ -18,15 +18,15 @@ type V3 = [number, number, number];
 type Chapter = { cam: V3; target: V3; fov: number; mCam: V3; mTarget: V3; mFov: number; sky: [string, string, string]; nightSky: [string, string, string]; cloud: string; key: number; keyColor: string; fogNear: number; fogFar: number };
 const CH: Chapter[] = [
   // 0 hero: dawn, powder blue into lavender white
-  { cam: [0, 0.25, 7.2], target: [0.9, 0.15, 0], fov: 34, mCam: [0, 0.4, 9.6], mTarget: [0, 0.75, 0], mFov: 44, sky: ["#8fbde9", "#dfe3f6", "#f2f0e9"], nightSky: ["#0b2236", "#1d3b57", "#2b4a66"], cloud: "#ffffff", key: 2.6, keyColor: "#fff3e6", fogNear: 12, fogFar: 60 },
+  { cam: [0, 0.25, 7.2], target: [0.9, 0.15, 0], fov: 34, mCam: [0, 0.2, 9.6], mTarget: [0, 0.2, 0], mFov: 46, sky: ["#8fbde9", "#dfe3f6", "#f2f0e9"], nightSky: ["#0b2236", "#1d3b57", "#2b4a66"], cloud: "#ffffff", key: 2.6, keyColor: "#fff3e6", fogNear: 12, fogFar: 60 },
   // 1 drop: the sky deepens, the camera comes in to the page
-  { cam: [0.9, 0.15, 5.7], target: [1.45, 0.05, 0], fov: 32, mCam: [0, 0.55, 7.4], mTarget: [0, 0.95, 0], mFov: 44, sky: ["#2b6890", "#9fbedb", "#e1e4f2"], nightSky: ["#071c2c", "#163650", "#23415c"], cloud: "#e3ebf5", key: 2.2, keyColor: "#ffe9dc", fogNear: 8, fogFar: 46 },
+  { cam: [0.9, 0.15, 5.7], target: [1.45, 0.05, 0], fov: 32, mCam: [0, 0.1, 7.6], mTarget: [0, 0.1, 0], mFov: 46, sky: ["#2b6890", "#9fbedb", "#e1e4f2"], nightSky: ["#071c2c", "#163650", "#23415c"], cloud: "#e3ebf5", key: 2.2, keyColor: "#ffe9dc", fogNear: 8, fogFar: 46 },
   // 2 families: teal dusk, the curved shelf
-  { cam: [0, 1.3, -30.4], target: [0, 0.7, -40], fov: 40, mCam: [0, 1.6, -30.5], mTarget: [0, 1.15, -40], mFov: 50, sky: ["#083048", "#3a6c8e", "#93acc6"], nightSky: ["#041826", "#0f2f47", "#1c3c57"], cloud: "#a9bed2", key: 2.0, keyColor: "#ffe2d2", fogNear: 10, fogFar: 44 },
+  { cam: [0, 1.75, -30.2], target: [0, 1.55, -40], fov: 40, mCam: [0, 2.2, -29.5], mTarget: [0, 2.4, -40], mFov: 52, sky: ["#083048", "#3a6c8e", "#93acc6"], nightSky: ["#041826", "#0f2f47", "#1c3c57"], cloud: "#a9bed2", key: 2.0, keyColor: "#ffe2d2", fogNear: 10, fogFar: 44 },
   // 3 privacy: night, pearl light on a vault dial
   { cam: [0, 0.1, -64.5], target: [0, 0, -74], fov: 34, mCam: [0, 0.2, -61], mTarget: [0, 0, -74], mFov: 46, sky: ["#031927", "#0b334d", "#123d57"], nightSky: ["#020f18", "#08263a", "#0e3147"], cloud: "#4c6a84", key: 2.4, keyColor: "#f2f0e9", fogNear: 9, fogFar: 40 },
   // 4 finale: warm sunset peach horizon
-  { cam: [0, 0.9, -100], target: [0, 0.35, -108], fov: 34, mCam: [0, 1.3, -97.5], mTarget: [0, 0.6, -108], mFov: 46, sky: ["#6f9cc6", "#f5b69e", "#f2f0e9"], nightSky: ["#122c45", "#9a6a63", "#c99a8a"], cloud: "#fbe0d2", key: 2.6, keyColor: "#ffd9c4", fogNear: 10, fogFar: 50 },
+  { cam: [0, 0.6, -100], target: [0, 0.2, -108], fov: 34, mCam: [0, 0.4, -97.5], mTarget: [0, 0.1, -108], mFov: 46, sky: ["#6f9cc6", "#f5b69e", "#f2f0e9"], nightSky: ["#122c45", "#9a6a63", "#c99a8a"], cloud: "#fbe0d2", key: 2.6, keyColor: "#ffd9c4", fogNear: 10, fogFar: 50 },
 ];
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -322,21 +322,21 @@ export function mountWorld(canvas: HTMLCanvasElement, families: FamilyItem[], ge
   const shelf = new THREE.Group();
   shelf.position.set(0, -0.2, -40);
   scene.add(shelf);
-  const R = 6.2, arc = mobile ? 1.9 : 1.55;
+  const R = 6.2, arc = mobile ? 1.9 : 1.32;
   const shelfGeo = new THREE.CylinderGeometry(R + 0.4, R + 0.4, 0.06, 96, 1, false, -arc / 2 - 0.12 + Math.PI, arc + 0.24);
   const shelfMesh = new THREE.Mesh(shelfGeo, new THREE.MeshPhysicalMaterial({ color: 0x1d4763, roughness: 0.6, clearcoat: 0.35 }));
   shelfMesh.position.z = R; shelfMesh.receiveShadow = true;
   shelf.add(shelfMesh);
+  if (mobile) { shelfMesh.visible = false; for (let r = 0; r < 3; r++) { const b = new THREE.Mesh(rbox(4.5, 0.06, 0.8, 0.03), shelfMesh.material); b.position.set(0, (2 - r) * 1.25 + 0.02, -r * 0.25); b.receiveShadow = true; shelf.add(b); } }
   disposables.push(shelfGeo, shelfMesh.material as THREE.Material);
   const objs: { id: string; g: THREE.Group; base: THREE.Vector3; hover: number }[] = [];
   families.forEach((f, i) => {
     const o = familyObject(f.id, m);
     const a = -arc / 2 + (i / Math.max(1, families.length - 1)) * arc;
-    const row = mobile ? i % 2 : 0;
     const x = Math.sin(a) * R, z = R - Math.cos(a) * R;
-    o.position.set(x * (mobile ? 0.55 : 1), 0.06 + row * 0.95, z - row * 0.3);
-    o.rotation.y = -a * 0.8;
-    o.scale.setScalar(mobile ? 0.95 : 1.1);
+    if (mobile) { const col = i % 4, row = Math.floor(i / 4); o.position.set((col - 1.5) * 1.05, 0.06 + (2 - row) * 1.25, -row * 0.25); o.rotation.y = 0; }
+    else { o.position.set(x, 0.06, z); o.rotation.y = -a * 0.8; }
+    o.scale.setScalar(mobile ? 0.82 : 1.15);
     o.userData.id = f.id;
     shelf.add(o);
     objs.push({ id: f.id, g: o, base: o.position.clone(), hover: 0 });
@@ -346,7 +346,7 @@ export function mountWorld(canvas: HTMLCanvasElement, families: FamilyItem[], ge
   // ---------- chapter 4: the vault dial ----------
   const vault = new THREE.Group();
   const VX = mobile ? 0 : 2.5, VS = mobile ? 0.9 : 0.74;
-  vault.position.set(VX, mobile ? -0.6 : 0.55, -74);
+  vault.position.set(VX, mobile ? -1.35 : 0.1, -74);
   scene.add(vault);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(2.25, 0.13, 32, 128), m.steel); vault.add(ring);
   const faceV = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.15, 0.22, 128), m.dark); faceV.rotation.x = Math.PI / 2; faceV.position.z = -0.12; vault.add(faceV);
@@ -445,8 +445,8 @@ export function mountWorld(canvas: HTMLCanvasElement, families: FamilyItem[], ge
     if (!reduce) clouds.children.forEach((c, k) => { c.position.x += (c.userData.drift ?? 0) * dt; if (k % 7 === 0) c.position.y += Math.sin(time * 0.3 + k) * 0.0008; });
 
     // the document's journey
-    const hx = mobile ? 0 : 1.75, hy = mobile ? 1.15 : 0.1;
-    let dpos = new THREE.Vector3(hx, hy + Math.sin(time * 0.8) * 0.06, 0), dscale = mobile ? 0.62 : 0.86, dvis = 1;
+    const hx = mobile ? 0 : 1.9, hy = mobile ? -1.05 : 0.0;
+    let dpos = new THREE.Vector3(hx, hy + Math.sin(time * 0.8) * 0.06, 0), dscale = mobile ? 0.58 : 0.95, dvis = 1;
     let drot = new THREE.Euler(-0.12 + Math.sin(time * 0.6) * 0.03, -0.38 + Math.sin(time * 0.4) * 0.05, 0.06);
     const fan = P < 1 ? 0 : P < 2 ? smooth(clamp((P - 1) / 0.6)) : 0;
     if (P >= 1 && P < 2) { // runs ahead of the camera toward the shelf and dissolves into the objects
@@ -456,10 +456,10 @@ export function mountWorld(canvas: HTMLCanvasElement, families: FamilyItem[], ge
       drot = new THREE.Euler(lerp(-0.1, 0, k), lerp(-0.3, 0, k), 0);
     } else if (P >= 2 && P < 3) { // reappears into the vault
       const k = smooth(clamp((P - 2.5) / 0.5));
-      dvis = k; dpos = new THREE.Vector3(VX, mobile ? -0.6 : 0.55, lerp(-60, -73.2, k)); dscale = 0.3 * VS; drot = new THREE.Euler(0, 0, 0);
+      dvis = k; dpos = new THREE.Vector3(VX, mobile ? -1.35 : 0.1, lerp(-60, -73.2, k)); dscale = 0.3 * VS; drot = new THREE.Euler(0, 0, 0);
     } else if (P >= 3) { // lands on the peach horizon
       const k = smooth(clamp((P - 3.3) / 0.7));
-      dpos = new THREE.Vector3(lerp(VX, 0, k), lerp(1.4, -0.95 + Math.sin(time * 0.8) * 0.03, k), lerp(-73.2, -107.5, k));
+      dpos = new THREE.Vector3(lerp(VX, mobile ? 0 : 2.1, k), lerp(1.4, (mobile ? -1.2 : -0.35) + Math.sin(time * 0.8) * 0.03, k), lerp(-73.2, -107.5, k));
       dscale = lerp(0.3, mobile ? 0.6 : 0.7, k); dvis = smooth(clamp((P - 3.25) / 0.2));
       drot = new THREE.Euler(lerp(0, -0.18, k), lerp(0, -0.25, k), lerp(0, 0.05, k));
     }
@@ -484,7 +484,7 @@ export function mountWorld(canvas: HTMLCanvasElement, families: FamilyItem[], ge
       const target = hovered === o.id ? 1 : 0;
       o.hover += (target - o.hover) * (1 - Math.exp(-10 * dt));
       const pop = clamp(appear * 1.6 - k * 0.05);
-      o.g.scale.setScalar((mobile ? 0.95 : 1.1) * ease(pop) * (1 + o.hover * 0.06));
+      o.g.scale.setScalar((mobile ? 0.82 : 1.15) * ease(pop) * (1 + o.hover * 0.06));
       o.g.position.set(o.base.x, o.base.y + o.hover * 0.12 + Math.sin(time * 0.9 + k) * 0.015, o.base.z);
       o.g.rotation.x = -o.hover * 0.12;
     });
@@ -500,7 +500,7 @@ export function mountWorld(canvas: HTMLCanvasElement, families: FamilyItem[], ge
 
     // labels for the shelf (positions in CSS pixels)
     const labels = objs.map((o) => {
-      proj.set(0, 0.9, 0); o.g.localToWorld(proj); proj.project(camera);
+      proj.set(0, -0.08, 0.3); o.g.localToWorld(proj); proj.project(camera);
       return { id: o.id, x: (proj.x * 0.5 + 0.5) * W, y: (-proj.y * 0.5 + 0.5) * H, on: hovered === o.id, visible: appear > 0.6 && P < 2.6 && proj.z < 1 };
     });
     hooks.onFrame?.({ p: P, labels });
