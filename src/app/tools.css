@@ -591,11 +591,24 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
 .ied-zv:hover { background: var(--surface-2); }
 
 /* Tools: one column when the screen is tall enough, two side by side when it isn't. */
-.ied-tools { grid-area: tools; display: grid; grid-template-columns: 38px; grid-auto-rows: 38px; align-content: start; gap: 3px; padding: 8px 7px; background: var(--surface); border-right: 1px solid var(--line); overflow: hidden; }
-@media (max-height: 940px) { .ied-tools { grid-template-columns: 36px 36px; grid-auto-rows: 36px; gap: 2px 3px; padding: 8px 6px; } }
-.ied-tool { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 11px 9px 12px 8px / 9px 12px 8px 11px; color: var(--ink-2); transition: background-color 120ms, color 120ms; }
+.ied-tools { grid-area: tools; display: flex; flex-direction: column; gap: 2px; width: 214px; padding: 6px 8px 10px; border-right: 1px solid var(--line); overflow-y: auto; scrollbar-width: thin;
+  /* A soft shadow at the edge that has more tools past it, so nobody misses the ones below. */
+  background:
+    linear-gradient(var(--surface) 30%, transparent) top / 100% 28px no-repeat local,
+    linear-gradient(transparent, var(--surface) 70%) bottom / 100% 28px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgb(0 0 0 / .26), transparent) top / 100% 10px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgb(0 0 0 / .26), transparent) bottom / 100% 10px no-repeat scroll,
+    var(--surface); }
+.ied-group { display: grid; gap: 1px; padding-bottom: 6px; }
+.ied-group + .ied-group { padding-top: 6px; border-top: 1px solid var(--line); }
+.ied-group-h { margin: 0; padding: 4px 8px 3px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.ied-tool { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 0 8px; border-radius: 9px; color: var(--ink-2); font-size: 13.5px; text-align: start; transition: background-color 120ms, color 120ms; }
+.ied-tool svg { flex: none; }
+.ied-tool-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ied-tool-key { flex: none; font: 500 11px/1 var(--font-mono, ui-monospace, monospace); color: var(--muted); }
+.ied-tool.ied-on .ied-tool-key { color: var(--ink-2); }
 .ied-tool:hover { background: var(--surface-2); color: var(--ink); }
-.ied-tool.ied-on { background: color-mix(in oklab, var(--brand) 20%, var(--surface)); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.ied-tool.ied-on { background: color-mix(in oklab, var(--brand) 22%, var(--surface)); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--brand) 70%, var(--ink)); }
 
 /* The picture on its desk. */
 .ied-pane { grid-area: pane; position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
@@ -703,16 +716,21 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
 .ied-phone-hint { position: absolute; left: 8px; right: 8px; top: 8px; margin: 0; padding: 5px 12px; border-radius: 14px; font-size: 12px; line-height: 1.35; text-align: center; color: var(--ink-2);
   background: color-mix(in oklab, var(--surface) 90%, transparent); box-shadow: 0 1px 2px rgb(20 20 20 / .08); pointer-events: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 767px) {
-  .ied { grid-template-columns: minmax(0, 1fr); grid-template-rows: 50px minmax(0, 1fr) calc(54px + env(safe-area-inset-bottom)); grid-template-areas: "top" "pane" "tools"; }
+  .ied { grid-template-columns: minmax(0, 1fr); grid-template-rows: 50px minmax(0, 1fr) calc(74px + env(safe-area-inset-bottom)); grid-template-areas: "top" "pane" "tools"; }
   .ied-top { gap: 2px; padding: 0 6px; }
   .ied-title { flex: 1; max-width: none; flex-direction: column; gap: 0; line-height: 1.2; padding: 0 4px; }
   .ied-pill { padding: 0 11px; }
-  .ied-tools { display: flex; align-items: center; gap: 3px; padding: 7px 8px calc(7px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+  .ied-tools { display: flex; flex-direction: row; align-items: stretch; gap: 3px; width: auto; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--line); background: var(--surface); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .ied-tools::-webkit-scrollbar { display: none; }
-  .ied-tool { flex: none; width: 40px; height: 40px; }
+  .ied-group { display: flex; flex: none; gap: 2px; padding: 0 6px 0 0; }
+  .ied-group + .ied-group { padding-top: 0; padding-left: 6px; border-top: 0; border-left: 1px solid var(--line); }
+  .ied-group-h, .ied-tool-key { display: none; }
+  .ied-tool { flex: none; flex-direction: column; justify-content: center; gap: 3px; width: 74px; min-height: 58px; padding: 4px 3px; font-size: 11px; line-height: 1.15; text-align: center; }
+  .ied-tool-name { flex: none; max-width: 100%; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .ied-sheet-btn { width: 52px; }
   .ied-sheet-btn { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: 6px 0 8px -6px rgb(20 20 20 / .2); }
   .ied-status { display: none; }
-  .ied-side { position: fixed; left: 0; right: 0; bottom: calc(54px + env(safe-area-inset-bottom)); z-index: 3; max-height: min(58vh, 460px); padding: 0 12px 14px; border: 0; border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; box-shadow: 0 -12px 30px -14px rgb(20 20 20 / .35); }
+  .ied-side { position: fixed; left: 0; right: 0; bottom: calc(74px + env(safe-area-inset-bottom)); z-index: 3; max-height: min(58vh, 460px); padding: 0 12px 14px; border: 0; border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; box-shadow: 0 -12px 30px -14px rgb(20 20 20 / .35); }
   .ied-side [role="tablist"] { margin: 0 -12px; padding: 14px 10px 8px; border-radius: 18px 18px 0 0; }
   .ied-side [role="tablist"]::before { content: ""; position: absolute; left: 50%; top: 5px; width: 36px; height: 4px; margin-left: -18px; border-radius: 4px; background: var(--line-strong); }
   .ied-modal { place-items: end stretch; padding: 0; }
@@ -732,7 +750,7 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
 .ied-side .grid-cols-2 .ied-num input[type="number"] { width: 3.4rem; }
 /* Phone: the open sheet takes its own row under the picture, so the picture refits above it instead of hiding behind it. */
 @media (max-width: 767px) {
-  .ied { grid-template-rows: 50px minmax(0, 1fr) auto calc(54px + env(safe-area-inset-bottom)); grid-template-areas: "top" "pane" "side" "tools"; }
+  .ied { grid-template-rows: 50px minmax(0, 1fr) auto calc(74px + env(safe-area-inset-bottom)); grid-template-areas: "top" "pane" "side" "tools"; }
   .ied-side { position: static; max-height: 52vh; }
 }
 

@@ -31,7 +31,7 @@ import { familyOf } from "@/lib/kit/lib/editfonts";
 import { useKitT } from "../../words";
 import { clearHandoff, peekHandoff } from "../../handoff";
 import { Caret, CropFrame, FoundFrame, Selection } from "./Overlays";
-import { HINT, ICONS, TOOLS, nodeOf, toolKey, type Tool } from "./tools";
+import { GROUPS, HINT, ICONS, TOOLS, nodeOf, shortName, toolKey, type Tool } from "./tools";
 import { Side, type Ed, type Settings, type Tab } from "./Panels";
 import { ExportDialog, copyPicture } from "./ExportDialog";
 import { subjectMask, type BgModel } from "./bg";
@@ -293,7 +293,9 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
     try {
       const list = await readLines(base, ocr.lang, ac.signal);
       if (ac.signal.aborted || ocrStop.current !== ac || docRef.current.base !== base) { setOcr((o) => ({ ...o, busy: false, msg: "" })); return; }
-      setFound(list); if (!auto) setTool("select");
+      // A line read again keeps its id, so a line being chosen or typed in stays chosen: a second reading never starts you over.
+      setFound((prev) => (prev ? list.map((n) => prev.find((o) => o.text === n.text && Math.abs(o.x - n.x) < 4 && Math.abs(o.y - n.y) < 4) ?? n) : list));
+      if (!auto) setTool("select");
       // Matched ahead, so the first key typed lands at once.
       for (const f of list.slice(0, 40)) ensureMatch(f);
       setOcr((o) => ({ ...o, busy: false, msg: list.length ? t("Found {n|one:# line|other:# lines} of text. Click any of them to change it.", { n: list.length }) : auto ? "" : t("No text found. Try another language, or a sharper picture.") }));
@@ -832,8 +834,20 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
         {pane.phone && (
           <button type="button" className={`ied-tool ied-sheet-btn ${sheet ? "ied-on" : ""}`} aria-pressed={sheet} aria-label={t("Settings and layers")} title={t("Settings and layers")} onClick={() => setSheet((v) => !v)}><SlidersHorizontal size={18} /></button>
         )}
-        {TOOLS.map(([id, Icon, label, key]) => (
-          <button key={id} type="button" aria-pressed={tool === id} title={`${t(label)} (${key})`} aria-label={t(label)} onClick={() => chooseTool(id)} className={`ied-tool ${tool === id ? "ied-on" : ""}`}><Icon size={18} /></button>
+        {GROUPS.map(([heading, ids]) => (
+          <div key={heading} className="ied-group" role="group" aria-label={t(heading)}>
+            <p className="ied-group-h">{t(heading)}</p>
+            {ids.map((id) => {
+              const [, Icon, label, key] = TOOLS.find((x) => x[0] === id)!;
+              return (
+                <button key={id} type="button" aria-pressed={tool === id} title={`${t(label)} (${key})`} aria-label={t(label)} onClick={() => chooseTool(id)} className={`ied-tool ${tool === id ? "ied-on" : ""}`}>
+                  <Icon size={18} />
+                  <span className="ied-tool-name">{shortName(t(label))}</span>
+                  <kbd className="ied-tool-key">{key}</kbd>
+                </button>
+              );
+            })}
+          </div>
         ))}
       </nav>
 

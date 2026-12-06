@@ -5458,5 +5458,9 @@
 "Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "คลิกที่รูปตรงตำแหน่งที่ต้องการวางข้อความ คลิกข้อความเพื่อแก้ไข เลิกทำจะลบข้อความล่าสุด",
 "Delete this text": "ลบข้อความนี้",
 "Matches the original look. Change anything below to use your own style.": "ตรงกับลักษณะเดิม แก้ไขอะไรก็ได้ด้านล่างเพื่อใช้สไตล์ของคุณเอง",
-"Back to the original look": "กลับไปใช้ลักษณะเดิม"
+"Back to the original look": "กลับไปใช้ลักษณะเดิม",
+"Move and select": "ย้ายและเลือก",
+"Pick a part": "เลือกบางส่วน",
+"Shapes and lines": "รูปร่างและเส้น",
+"Fix up": "แก้ไขภาพ"
 }

@@ -5458,5 +5458,9 @@
 "Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "テキストを置きたい場所で写真をクリックします。テキストをクリックすると変更できます。元に戻すと最後のテキストを取り消します。",
 "Delete this text": "このテキストを削除",
 "Matches the original look. Change anything below to use your own style.": "元の見た目に合わせています。下のいずれかを変更すると、自分のスタイルになります。",
-"Back to the original look": "元の見た目に戻す"
+"Back to the original look": "元の見た目に戻す",
+"Move and select": "移動と選択",
+"Pick a part": "一部を選択",
+"Shapes and lines": "図形と線",
+"Fix up": "修正"
 }

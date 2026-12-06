@@ -29,6 +29,17 @@ export const TOOLS: [Tool, LucideIcon, string, string][] = [
   ["clone", Stamp, N_("Clone stamp"), "S"], ["blur", Droplets, N_("Blur, pixelate or redact"), "B"],
   ["sticker", Sticker, N_("Stickers and emoji"), "K"], ["crop", Crop, N_("Crop"), "C"],
 ];
+// The rail's groups, each with a plain heading, so a first-time visitor can tell what a tool is for.
+export const GROUPS: [string, Tool[]][] = [
+  [N_("Move and select"), ["select", "hand"]],
+  [N_("Pick a part"), ["area", "lasso", "wand", "pick"]],
+  [N_("Words"), ["text", "callout"]],
+  [N_("Shapes and lines"), ["rect", "ellipse", "shape", "arrow", "line", "step"]],
+  [N_("Draw"), ["pen", "marker", "sticker"]],
+  [N_("Fix up"), ["eraser", "heal", "clone", "blur", "crop"]],
+];
+// A tool's name without its explanation in brackets ("Remove or heal (fill from around)" → "Remove or heal"); the whole is its tooltip.
+export const shortName = (label: string) => label.replace(/\s*[(（][^)）]*[)）]\s*$/, "");
 export const toolKey = (k: string) => TOOLS.find((x) => x[3].toLowerCase() === k)?.[0];
 
 export const HINT: Record<Tool, string> = {

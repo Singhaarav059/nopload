@@ -5458,5 +5458,9 @@
 "Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "ছবির যেখানে লেখা বসাতে চান সেখানে ক্লিক করুন। বদলাতে কোনো লেখায় ক্লিক করুন। Undo শেষটি সরিয়ে দেয়।",
 "Delete this text": "এই লেখাটি মুছুন",
 "Matches the original look. Change anything below to use your own style.": "মূল চেহারার সঙ্গে মেলে। নিজের স্টাইল ব্যবহার করতে নিচের যেকোনো কিছু বদলান।",
-"Back to the original look": "মূল চেহারায় ফিরে যান"
+"Back to the original look": "মূল চেহারায় ফিরে যান",
+"Move and select": "সরান ও নির্বাচন",
+"Pick a part": "অংশ বাছুন",
+"Shapes and lines": "আকার ও রেখা",
+"Fix up": "ঠিক করুন"
 }

@@ -5458,5 +5458,9 @@
 "Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "在照片上點擊要放置文字的位置。點擊文字可修改。復原會移除最後一個。",
 "Delete this text": "刪除此文字",
 "Matches the original look. Change anything below to use your own style.": "與原圖外觀一致。變更下方任一設定即可使用自己的樣式。",
-"Back to the original look": "還原原圖外觀"
+"Back to the original look": "還原原圖外觀",
+"Move and select": "移動與選取",
+"Pick a part": "選取局部",
+"Shapes and lines": "形狀和線條",
+"Fix up": "修飾"
 }

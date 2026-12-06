@@ -5458,5 +5458,9 @@
 "Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "텍스트를 넣을 위치의 사진을 클릭하세요. 텍스트를 클릭하면 수정할 수 있습니다. 실행 취소는 마지막 텍스트를 지웁니다.",
 "Delete this text": "이 텍스트 삭제",
 "Matches the original look. Change anything below to use your own style.": "원본 모양과 일치합니다. 아래 항목을 바꾸면 나만의 스타일을 쓸 수 있습니다.",
-"Back to the original look": "원본 모양으로 되돌리기"
+"Back to the original look": "원본 모양으로 되돌리기",
+"Move and select": "이동 및 선택",
+"Pick a part": "부분 선택",
+"Shapes and lines": "도형과 선",
+"Fix up": "보정"
 }

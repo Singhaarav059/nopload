@@ -107,7 +107,12 @@ export function ExportDialog({ ed, close }: { ed: Ed; close: () => void }) {
     try {
       const blob = est?.key === key ? est.blob : await encodeNow();
       const fname = rename(`${name.trim() || "picture"}.x`, EXT[fmt]);
-      setOut(fmt === "pdf" ? { pdf: blob, name: fname, note: `${W} × ${H} px` } : { image: blob, name: fname, note: `${W} × ${H} px · ${kb(blob.size)}` });
+      // The file is saved by this button itself: no second "Download" to find in a result below.
+      const url = URL.createObjectURL(blob), link = document.createElement("a");
+      link.href = url; link.download = fname; link.rel = "noopener";
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setNote(`${fname} · ${W} × ${H} px · ${kb(blob.size)}`);
     } catch (e) { setOut({ error: (e as Error).message }); } finally { setBusy(false); }
   };
 

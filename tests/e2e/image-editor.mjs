@@ -74,8 +74,11 @@ await suite(async ({ name, browser, test }) => {
       if (bar.bold !== "false" || hexDist(bar.colour, "#f1f5f9") > 40) throw new Error(`bar ${JSON.stringify(bar)}`);
       await page.getByRole("button", { name: "Export" }).first().click();
       await page.locator("[data-size]").filter({ hasText: /KB|MB/ }).waitFor({ timeout: 30000 });
+      // The button saves the file itself: no second download to find.
+      const saved = page.waitForEvent("download", { timeout: 20000 });
       await page.getByRole("button", { name: "Save picture" }).click();
-      await page.locator(".ied-dialog-out img").first().waitFor({ timeout: 20000 });
+      const file = await saved;
+      if (!/\.png$/i.test(file.suggestedFilename())) throw new Error(`saved ${file.suggestedFilename()}`);
       return `read ${titles.length} lines; title bold ${title.colour}, bar regular ${bar.colour}`;
     } finally { await page.close(); }
   });
@@ -150,7 +153,7 @@ await suite(async ({ name, browser, test }) => {
       await sc.press("Enter");
       if ((await size.textContent()) !== `${Math.round((W + 100) / 2)} × ${Math.round(H / 2)}`) throw new Error(`scale → ${await size.textContent()}`);
       // Everything is inside the screen; the page doesn't scroll.
-      const out = await page.evaluate(() => [...document.querySelectorAll(".ied-top button, .ied-top label, .ied-tools button, .ied-tab")].filter((e) => { const r = e.getBoundingClientRect(); return r.bottom > innerHeight + 1 || r.right > innerWidth + 1; }).map((e) => e.getAttribute("aria-label") ?? e.textContent));
+      const out = await page.evaluate(() => [...document.querySelectorAll(".ied-top button, .ied-top label, .ied-tools, .ied-tab")].filter((e) => { const r = e.getBoundingClientRect(); return r.bottom > innerHeight + 1 || r.right > innerWidth + 1; }).map((e) => e.getAttribute("aria-label") ?? e.textContent));
       if (out.length) throw new Error(`outside the screen: ${out.join(", ")}`);
       await page.getByRole("button", { name: "Export" }).first().click();
       await page.getByRole("button", { name: "JPG", exact: true }).click();

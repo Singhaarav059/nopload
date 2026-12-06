@@ -5458,5 +5458,9 @@
 "Click the photo where the text should go. Click a text to change it. Undo removes the last one.": "फ़ोटो पर जहाँ टेक्स्ट रखना हो वहाँ क्लिक करें। बदलने के लिए किसी टेक्स्ट पर क्लिक करें। पूर्ववत आख़िरी टेक्स्ट हटाता है।",
 "Delete this text": "यह टेक्स्ट हटाएँ",
 "Matches the original look. Change anything below to use your own style.": "मूल रूप से मेल खाता है। अपनी शैली के लिए नीचे कुछ भी बदलें।",
-"Back to the original look": "मूल रूप पर वापस जाएँ"
+"Back to the original look": "मूल रूप पर वापस जाएँ",
+"Move and select": "खिसकाएँ और चुनें",
+"Pick a part": "हिस्सा चुनें",
+"Shapes and lines": "आकार और रेखाएँ",
+"Fix up": "सुधारें"
 }
