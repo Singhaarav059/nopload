@@ -505,3 +505,46 @@ svg.lucide { stroke-width: 1.5; }
 .warp { height: clamp(440px, 46vw, 500px); }
 .warp-card { margin-top: -190px; }
 @media (max-width: 760px) { .warp { height: 400px; } .warp-card { margin-top: -172px; } }
+
+/* ---------- peak chart stats (Louis Studios, 21st.dev), ember version ---------- */
+.pk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: clamp(56px, 8vw, 96px) auto 0; max-width: 820px; }
+.pk-card { position: relative; isolation: isolate; aspect-ratio: 540 / 600; margin: 0; overflow: hidden; border-radius: 10.4%/9.3%; color: #F5F0E8;
+  --pk-line: #F26B2E; --pk-dot-c: #FFF4E6; --pk-dot-m: #FFB27A; --pk-field: #F26B2E; --pk-grid: rgb(255 244 230 / .12); background: #14120F; box-shadow: 0 0 0 1px rgb(255 244 230 / .06) inset, 0 40px 80px -40px rgb(242 107 46 / .45); }
+.pk-card[data-tone="paper"] { color: #14120F; --pk-line: #3F5CA8; --pk-dot-c: #FFFFFF; --pk-dot-m: #A9BBE6; --pk-field: #A9BBE6; --pk-grid: rgb(20 18 15 / .08); background: var(--bg-2); box-shadow: 0 0 0 1px var(--line) inset, 0 24px 40px -24px rgb(20 18 15 / .25); }
+:root[data-theme="dark"] .pk-card[data-tone="paper"] { color: #F5F0E8; --pk-line: #7C93C9; --pk-dot-c: #F5F0E8; --pk-dot-m: #C9D5F0; --pk-field: #7C93C9; --pk-grid: rgb(255 244 230 / .08); background: #1A1816; }
+.pk-svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+.pk-svg::after { content: ""; }
+.pk-grid path { stroke: var(--pk-grid); stroke-width: 1; fill: none; }
+.pk-line { fill: none; stroke-width: 7.1; stroke-linecap: round; }
+.pk-glow { fill: none; stroke-width: 12; opacity: .5; }
+.pk-halo { fill: var(--pk-line); opacity: .47; filter: blur(8px); }
+.pk-ring { fill: none; stroke: var(--pk-dot-m); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.pk-dot { transform-box: fill-box; transform-origin: center; }
+.pk-pill { position: absolute; top: 6%; left: 7%; padding: 6px 12px; border-radius: 999px; background: rgb(255 255 255 / .09); border: 1px solid rgb(255 255 255 / .13); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); font: 500 11.5px/1.2 var(--font-geist-mono), ui-monospace, monospace; letter-spacing: .03em; }
+.pk-card[data-tone="paper"] .pk-pill { background: rgb(20 18 15 / .05); border-color: rgb(20 18 15 / .1); }
+:root[data-theme="dark"] .pk-card[data-tone="paper"] .pk-pill { background: rgb(255 255 255 / .09); border-color: rgb(255 255 255 / .13); }
+.pk-text { position: absolute; left: 7%; right: 7%; bottom: 8%; display: grid; gap: 6px; }
+.pk-num { font-size: clamp(44px, 7vw, 76px); font-weight: 300; font-stretch: 110%; letter-spacing: -.04em; line-height: 1; }
+.pk-num small { margin-inline-start: 8px; font-size: 30%; font-weight: 400; letter-spacing: 0; opacity: .8; }
+.pk-cap { font-size: 14px; opacity: .72; }
+.pk[data-armed]:not([data-in]) :is(.pk-grid, .pk-line, .pk-glow, .pk-dot, .pk-halo) { opacity: 0; }
+.pk[data-in] .pk-grid { animation: pk-fade .9s cubic-bezier(.4,0,.2,1) both; }
+.pk[data-in] :is(.pk-line, .pk-glow) { stroke-dasharray: 1; animation: pk-draw 2.1s .25s cubic-bezier(.65,0,.35,1) both; }
+.pk[data-in] .pk-glow { animation-name: pk-draw-glow; }
+.pk[data-in] .pk-dot { animation: pk-pop .7s 2.2s cubic-bezier(.34,1.9,.5,1) both; }
+.pk[data-in] .pk-halo { animation: pk-fade .9s 2.2s both, pk-breathe 4.6s 3.3s ease-in-out infinite; }
+.pk[data-in] .pk-ring { animation: pk-ring 1.4s 2.4s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes pk-fade { from { opacity: 0; } }
+@keyframes pk-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes pk-draw-glow { from { stroke-dashoffset: 1; opacity: 0; } to { stroke-dashoffset: 0; opacity: .5; } }
+@keyframes pk-pop { from { transform: scale(0); } }
+@keyframes pk-ring { from { opacity: .8; transform: scale(.4); } to { opacity: 0; transform: scale(1.9); } }
+@keyframes pk-breathe { 50% { opacity: .75; } }
+@media (max-width: 640px) { .pk { grid-template-columns: 1fr; } .pk-card { aspect-ratio: 540 / 520; } }
+@media (prefers-reduced-motion: reduce) { .pk * { animation: none !important; } }
+/* no slop (12-06 Aarav): nothing pulses, no orbs, no glowing dots */
+.pk[data-in] .pk-halo { animation: pk-fade .9s 2.2s both; }
+.pk-halo { opacity: .28; }
+.pk-ring { display: none; }
+.ember-blobs { display: none !important; }
+.ember-eyebrow::before { display: none; }

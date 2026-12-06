@@ -17,9 +17,9 @@ import { hasLocale, LOCALE_CODES } from "@/lib/i18n/locales";
 import { TOOLS, descKey, toolById, type ToolId } from "@/lib/tools";
 import { Still } from "@/components/Still";
 import { Underline } from "@/components/Doodles";
-import { EmberBlobs } from "@/components/ember/EmberBlobs";
 import { TiltedShowcase } from "@/components/ember/TiltedShowcase";
 import { WarpStrip } from "@/components/ember/WarpStrip";
+import { PeakStats } from "@/components/ember/PeakStats";
 import { ComicStory } from "@/components/ember/ComicStory";
 import { FamilyBento } from "@/components/ember/FamilyBento";
 import { CATEGORY_COLOUR, FAMILY_COLOUR } from "@/lib/palette";
@@ -74,7 +74,6 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   return (
     <div className="home">
       <section data-app-hero className="home-hero hero ember">
-        <EmberBlobs />
         <div className="hero-copy">
           <p data-app-only className="mb-1"><Greeting /></p>
           <h1 data-app-title data-app-only className="hero-title">{t["app.hello"]}</h1>
@@ -111,6 +110,11 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       ]} />
 
       <FamilyBento title={t["nav.families"]} toolsWord={t["home.statTools"].toLowerCase()} families={families.map((f) => ({ id: f.id, name: f.name, n: f.n, href: f.id === "pdf" ? `/${lang}#family-pdf` : `/en/${f.slug}`, sheets: f.id === "pdf" ? (["merge", "compress", "split"] as const).map((x) => t[`tool.${x}.name`]) : KIT.filter((k) => k.family === f.id).slice(0, 3).map((k) => k.name) }))} />
+
+      <PeakStats cards={[
+        { value: total, unit: t["home.statTools"].toLowerCase(), caption: format(t["home.allSubtitle"], { n: total }).split(":")[0], pill: "Counted at build", tone: "ink" },
+        { value: 0, unit: "uploads", caption: t["home.privateBadge"], pill: "Measured in your tab", tone: "paper" },
+      ]} />
 
       <nav data-web-only aria-labelledby="home-goals" className="home-goals">
         <div className="home-goals-head">
