@@ -460,3 +460,48 @@ svg.lucide { stroke-width: 1.5; }
 .tg-tile { display: block; width: 100%; height: 100%; border-radius: 10px; background: #F5F0E8; color: #14120F; box-shadow: inset 0 0 0 1px rgb(20 18 15 / .08), 0 18px 30px -18px rgb(20 18 15 / .45); }
 .tg[data-paused] .tg-col { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .tg-col { animation-play-state: paused; } }
+
+/* ---------- warp strip (Louis Studios' Warp Carousel, 21st.dev) as CSS 3D ---------- */
+.warp-sec { margin: clamp(56px, 8vw, 96px) 0 0; }
+.warp { position: relative; isolation: isolate; overflow: hidden; height: clamp(380px, 40vw, 460px); border-radius: var(--r-hero); background: var(--bg-0); outline-offset: 4px; touch-action: pan-y; --acc: #F26B2E; }
+.warp[data-accent="dusk"] { --acc: #7C93C9; } .warp[data-accent="apricot"] { --acc: #FFB27A; } .warp[data-accent="ink"] { --acc: #F26B2E; }
+.warp-glow { position: absolute; left: 18%; right: 18%; height: 40px; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, var(--acc), color-mix(in oklab, var(--acc) 55%, transparent) 55%, transparent); filter: blur(14px); opacity: .85; transition: background .9s cubic-bezier(.2,.8,.2,1); }
+.warp-glow-t { top: -14px; } .warp-glow-b { bottom: -14px; }
+.warp-track { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; perspective: 900px; }
+.warp-card { position: absolute; left: 50%; top: 50%; width: 256px; height: 320px; margin: -170px 0 0 -128px; border-radius: 10px; overflow: hidden; transform-style: preserve-3d;
+  transition: transform .9s cubic-bezier(.2,.8,.2,1), opacity .9s cubic-bezier(.2,.8,.2,1), filter .9s cubic-bezier(.2,.8,.2,1), box-shadow .9s; box-shadow: 0 30px 50px -30px rgb(0 0 0 / .6); }
+.warp-card[data-d="0"] { transform: none; z-index: 3; }
+.warp-card[data-d="-1"] { transform: translateX(-250px) rotateY(28deg) translateZ(-60px) scale(.92); z-index: 2; }
+.warp-card[data-d="1"] { transform: translateX(250px) rotateY(-28deg) translateZ(-60px) scale(.92); z-index: 2; }
+.warp-card[data-d="-2"] { transform: translateX(-450px) rotateY(52deg) translateZ(-140px) scale(.84); filter: blur(.6px); z-index: 1; box-shadow: -2px 0 0 rgba(242,107,46,.5), 2px 0 0 rgba(124,147,201,.5), 0 30px 50px -30px rgb(0 0 0 / .6); }
+.warp-card[data-d="2"] { transform: translateX(450px) rotateY(-52deg) translateZ(-140px) scale(.84); filter: blur(.6px); z-index: 1; box-shadow: -2px 0 0 rgba(242,107,46,.5), 2px 0 0 rgba(124,147,201,.5), 0 30px 50px -30px rgb(0 0 0 / .6); }
+.warp-card:not([data-d="0"]):not([data-d="1"]):not([data-d="-1"]):not([data-d="2"]):not([data-d="-2"]) { opacity: 0; transform: scale(.7) translateZ(-200px); }
+.warp-card[data-mesh="ember"] { background: radial-gradient(70% 60% at 20% 15%, #FFB27A, transparent 60%), radial-gradient(80% 70% at 85% 80%, #7A2B0C, transparent 65%), radial-gradient(60% 60% at 70% 30%, #FF8A52, transparent 60%), linear-gradient(160deg, #F26B2E, #B8420F); }
+.warp-card[data-mesh="dusk"] { background: radial-gradient(70% 60% at 25% 20%, #7C93C9, transparent 60%), radial-gradient(80% 70% at 80% 85%, #0B1230, transparent 65%), radial-gradient(60% 60% at 75% 25%, #3F5CA8, transparent 60%), linear-gradient(160deg, #1F2E63, #0B1230); }
+.warp-card[data-mesh="apricot"] { background: radial-gradient(70% 60% at 25% 15%, #F5F0E8, transparent 60%), radial-gradient(80% 70% at 80% 85%, #FF8A52, transparent 65%), linear-gradient(160deg, #FFD1A8, #FFB27A); }
+.warp-card[data-mesh="ink"] { background: radial-gradient(60% 50% at 75% 85%, #F26B2E99, transparent 65%), radial-gradient(70% 60% at 20% 20%, #2D2923, transparent 60%), linear-gradient(160deg, #232019, #0B0A09); }
+.warp-card a { position: relative; display: grid; grid-template-rows: auto 1fr auto; height: 100%; padding: 22px 17px 20px; color: rgb(255 255 255 / .9); text-decoration: none; }
+.warp-card[data-mesh="apricot"] a { color: #14120F; }
+.warp-card a::after { content: ""; position: absolute; inset: 0; background-image: var(--noise-img); background-size: 128px; opacity: .06; mix-blend-mode: overlay; pointer-events: none; }
+.warp-name { font-size: 13px; font-weight: 500; letter-spacing: -.005em; }
+.warp-num { align-self: center; font-size: 64px; font-weight: 300; letter-spacing: -.04em; line-height: 1; }
+.warp-num small { margin-inline-start: 6px; font-size: 31%; font-weight: 400; letter-spacing: 0; opacity: .85; }
+.warp-foot { font: 500 11.5px/1.2 var(--font-geist-mono), ui-monospace, monospace; letter-spacing: .03em; opacity: .88; }
+.warp-ctl { position: absolute; left: 50%; bottom: 18px; translate: -50% 0; z-index: 5; display: flex; align-items: center; gap: 12px; }
+.warp-btn { width: 44px; height: 44px; border-radius: 999px; background: var(--bg-3); color: var(--text-1); border: 1px solid var(--line-strong); font-size: 16px; transition: transform .35s cubic-bezier(.34,1.36,.5,1); }
+.warp-btn:active { transform: scale(.93); }
+.warp-dots { display: flex; gap: 6px; } .warp-dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--line-strong); transition: width .35s cubic-bezier(.2,.8,.2,1), background .35s; } .warp-dots i[data-on] { width: 18px; background: var(--ember); }
+@media (max-width: 760px) {
+  .warp-card[data-d="-1"] { transform: translateX(-170px) rotateY(32deg) translateZ(-80px) scale(.84); }
+  .warp-card[data-d="1"] { transform: translateX(170px) rotateY(-32deg) translateZ(-80px) scale(.84); }
+  .warp-card[data-d="-2"], .warp-card[data-d="2"] { opacity: 0; }
+  .warp-card { width: 220px; height: 276px; margin: -158px 0 0 -110px; }
+}
+.warp[data-still] { height: auto; padding: 24px 16px; }
+.warp[data-still] .warp-track { position: static; display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; perspective: none; }
+.warp[data-still] .warp-card { position: relative; left: auto; top: auto; margin: 0; flex: none; transform: none !important; opacity: 1 !important; filter: none !important; scroll-snap-align: center; }
+.warp[data-still] .warp-card a { pointer-events: auto; } .warp[data-still] .warp-ctl, .warp[data-still] .warp-glow { display: none; }
+@media (prefers-reduced-motion: reduce) { .warp * { transition: none !important; } }
+.warp { height: clamp(440px, 46vw, 500px); }
+.warp-card { margin-top: -190px; }
+@media (max-width: 760px) { .warp { height: 400px; } .warp-card { margin-top: -172px; } }

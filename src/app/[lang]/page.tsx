@@ -19,6 +19,7 @@ import { Still } from "@/components/Still";
 import { Underline } from "@/components/Doodles";
 import { EmberBlobs } from "@/components/ember/EmberBlobs";
 import { TiltedShowcase } from "@/components/ember/TiltedShowcase";
+import { WarpStrip } from "@/components/ember/WarpStrip";
 import { ComicStory } from "@/components/ember/ComicStory";
 import { FamilyBento } from "@/components/ember/FamilyBento";
 import { CATEGORY_COLOUR, FAMILY_COLOUR } from "@/lib/palette";
@@ -99,6 +100,15 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       </section>
 
       <ComicStory p1={t["comic.p1"]} p2={t["comic.p2"]} p3={t["comic.p3"]} bubble={t["comic.bubble"]} />
+
+      <WarpStrip label={t["home.popular"]} prev="Previous" next="Next" cards={[
+        { href: pageUrl(lang, "/merge-pdf"), name: t["tool.merge.name"], num: "2→1", unit: "files", foot: t["home.privateBadge"], mesh: "ember" },
+        { href: pageUrl(lang, "/compress-pdf"), name: t["tool.compress.name"], num: "0", unit: "uploads", foot: t["home.privateBadge"], mesh: "ink" },
+        { href: "/en/remove-background", name: "Remove Background", num: "1", unit: "drop", foot: t["home.privateBadge"], mesh: "apricot" },
+        { href: pageUrl(lang, "/pdf-to-word"), name: t["tool.pdfToWord.name"], num: "PDF", unit: "→ DOCX", foot: t["home.privateBadge"], mesh: "dusk" },
+        { href: "/en/qr-generator", name: "QR Generator", num: "100", unit: "% offline", foot: t["home.privateBadge"], mesh: "ember" },
+        { href: "/en/image-resizer", name: "Image Resizer", num: "4K", unit: "→ any", foot: t["home.privateBadge"], mesh: "ink" },
+      ]} />
 
       <FamilyBento title={t["nav.families"]} toolsWord={t["home.statTools"].toLowerCase()} families={families.map((f) => ({ id: f.id, name: f.name, n: f.n, href: f.id === "pdf" ? `/${lang}#family-pdf` : `/en/${f.slug}`, sheets: f.id === "pdf" ? (["merge", "compress", "split"] as const).map((x) => t[`tool.${x}.name`]) : KIT.filter((k) => k.family === f.id).slice(0, 3).map((k) => k.name) }))} />
 
