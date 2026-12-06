@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Sticker, MarkUnderline, Note } from "@/components/home2/Stickers";
+import { Sticker, MarkUnderline } from "@/components/home2/Stickers";
 import { IntentLink } from "@/components/IntentLink";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { FamilyChip } from "./FamilyChip";
@@ -70,8 +70,6 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
           items={near.map((r) => ({ key: r.slug, href: kitHref(r.slug, lang), name: r.name, glyph: { name: r.name, family: r.family, slug: r.slug } }))}
           all={{ href: kitHref(fam.slug, lang), label: ui("page.all", { n: siblings.length, family: famWord(fam.name, lang) }) }}
         />
-
-        <p className="tp-note" aria-hidden><Note>runs right here, nothing is uploaded</Note></p>
         <div className="tp-work kw-slot">
           <KitWorkspace slug={tool.slug} family={tool.family} strings={toolStrings(en, meta, opts, pagePhrases(en))} wait={<div className="kw-shell"><p className="kw-shell-step">{guide.steps[0]}<br />{guide.steps[1]}</p></div>} />
         </div>

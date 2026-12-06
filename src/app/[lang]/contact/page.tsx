@@ -4,7 +4,7 @@ import { getDictionary } from "@/lib/i18n/dictionary";
 import { hasLocale } from "@/lib/i18n/locales";
 import { titleFrom } from "@/lib/i18n/meta";
 import { STATIC } from "@/lib/mode";
-import { Sticker, MarkUnderline, Note } from "@/components/home2/Stickers";
+import { Sticker, MarkUnderline } from "@/components/home2/Stickers";
 
 // Canonical address, translations and social card like every other page (and listed in the sitemap).
 export const generateMetadata = titleFrom("contact.title", { path: "/contact", description: STATIC ? "contact.staticBody" : "contact.body" });
@@ -25,7 +25,6 @@ export default async function Contact({ params }: { params: Promise<{ lang: stri
             <p className="tp-lede">{t[STATIC ? "contact.staticBody" : "contact.body"]}</p>
           </div>
         </header>
-        <p className="tp-note" aria-hidden><Note>a real person reads every message</Note></p>
         <div className="doc-body tp-work contact-tray"><ContactForm /></div>
       </div>
     </div>

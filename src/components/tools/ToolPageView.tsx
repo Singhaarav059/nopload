@@ -4,7 +4,7 @@
 // sub-pages and the rest of its group as cards. The site's sidebar (from
 // 1100 px) lists every family.
 
-import { Sticker, MarkUnderline, Note } from "@/components/home2/Stickers";
+import { Sticker, MarkUnderline } from "@/components/home2/Stickers";
 import Link from "next/link";
 import { IntentLink } from "@/components/IntentLink";
 import { ViewTransition } from "react";
@@ -83,8 +83,6 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
         items={near.map((r) => ({ key: r.id, href: pageUrl(lang, `/${r.slug}`), name: k(`tool.${r.id}.name`), glyph: { id: r.id, category: r.category } }))}
         all={{ href: `/${lang}#family-${tool.category}`, label: k(`cat.${tool.category}`) }}
       />
-
-      <p data-web-only className="tp-note" aria-hidden><Note>runs right here, nothing is uploaded</Note></p>
       <div className="tp-work">
         <Workspace toolId={tool.id} />
       </div>

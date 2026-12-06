@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { useI18n } from "./I18n";
 import { CoffeeCup, CoffeeLink } from "./Coffee";
-import { Sticker } from "./home2/Stickers";
 import { BRAND, OPERATOR } from "@/lib/brand";
 import { REPO_URL, STATIC } from "@/lib/mode";
 import { FAMILIES } from "@/lib/kit/types";
@@ -34,32 +33,29 @@ export function Footer() {
     ? <a href={path} className="ft-a">{label}</a>
     : <Link href={href(path)} className="ft-a">{label}</Link>;
 
-  // The footer is the last two rows of a board: filled tiles, every cell used (home v2). Upper row: what
-  // AllKit is with the legal line, the four link lists, the families. Lower row: the name set large on ink,
-  // and one tangerine tile that opens the tools.
+  // A compact footer at the very bottom: the name and one line with the coffee link, four short link
+  // lists, the families as one line of links, the copyright. Quiet on purpose; the tools stay the focus.
   return (
-    <footer data-site-footer className="ft">
-      <div className="ft-grid">
-        <div className="ft-tile ft-say">
-          <p className="ft-big">{t("foot.tagline")}</p>
-          <p><CoffeeLink where="footer" className="ft-coffee"><CoffeeCup size={20} />{t("support.coffee")}</CoffeeLink></p>
-          <p className="ft-small">{t("foot.rights", { year: year ?? "", brand: BRAND.name })}</p>
+    <footer data-site-footer className="ft2">
+      <div className="ft2-in">
+        <div className="ft2-brand">
+          <Link href={href("/")} className="ft2-name" aria-label={`${BRAND.name}: ${t("nav.home")}`}>{BRAND.name}</Link>
+          <p className="ft2-tag">{t("foot.tagline")}</p>
+          <CoffeeLink where="footer" className="ft2-coffee"><CoffeeCup size={18} />{t("support.coffee")}</CoffeeLink>
         </div>
         {cols.map((c) => (
-          <nav key={c.title} className="ft-tile ft-col" aria-label={c.title}>
-            <p className="ft-h">{c.title}</p>
+          <nav key={c.title} className="ft2-col" aria-label={c.title}>
+            <p className="ft2-h">{c.title}</p>
             <ul>{c.links.map((l) => <li key={l[1]}>{link(l)}</li>)}</ul>
           </nav>
         ))}
-        <nav aria-label={t("nav.families")} className="ft-tile ft-fams" lang="en">
-          <p className="ft-h">{t("nav.families")}</p>
-          <ul>
-            <li><Link className="ft-a" href={`${href("/")}#family-pdf`}>PDF</Link></li>
-            {FAMILIES.filter((f) => f.id !== "pdf").map((f) => <li key={f.id}><Link className="ft-a" href={`/en/${f.slug}`}>{f.name}</Link></li>)}
-          </ul>
+      </div>
+      <div className="ft2-in ft2-bottom">
+        <nav aria-label={t("nav.families")} className="ft2-fams" lang="en">
+          <Link className="ft-a" href={`${href("/")}#family-pdf`}>PDF</Link>
+          {FAMILIES.filter((f) => f.id !== "pdf").map((f) => <Link key={f.id} className="ft-a" href={`/en/${f.slug}`}>{f.name}</Link>)}
         </nav>
-        <Link href={href("/")} className="ft-tile ft-word" aria-label={`${BRAND.name}: ${t("nav.home")}`}><span aria-hidden>{BRAND.name}</span><Sticker k="star" size={70} rot={14} className="ft-stk-1" /><Sticker k="smile" size={62} rot={-10} className="ft-stk-2" /><Sticker k="heart" size={54} rot={8} className="ft-stk-3" /></Link>
-        <a href={`${href("/")}#tools`} className="ft-tile ft-go"><span>{t("nav.allTools")}</span><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden><path d="M10 38L38 10M16 10h22v22" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg></a>
+        <p className="ft2-small">{t("foot.rights", { year: year ?? "", brand: BRAND.name })}</p>
       </div>
     </footer>
   );
