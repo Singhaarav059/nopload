@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, Check, ShieldCheck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { ToolIndex } from "@/components/tools/ToolIndex";
 import { KIT_LISTED as KIT, FAMILIES, kitMeta, kitBySlug } from "@/lib/kit";
 import { kitStrings, localizeFamily, localizeMeta, uiStrings } from "@/lib/kit/i18n";
@@ -13,19 +13,16 @@ import { HomeBoard } from "@/components/HomeBoard";
 import { OpenFab } from "@/components/OpenFab";
 import { Greeting } from "@/components/Greeting";
 import { getDictionary } from "@/lib/i18n/dictionary";
-import { hasLocale, LOCALE_CODES } from "@/lib/i18n/locales";
-import { TOOLS, descKey, toolById, type ToolId } from "@/lib/tools";
+import { hasLocale } from "@/lib/i18n/locales";
+import { TOOLS, toolById, type ToolId } from "@/lib/tools";
 import { Still } from "@/components/Still";
-import { Underline } from "@/components/Doodles";
-import { TiltedShowcase } from "@/components/ember/TiltedShowcase";
-import { WarpStrip } from "@/components/ember/WarpStrip";
-import { PeakStats } from "@/components/ember/PeakStats";
-import { FuzzyFooter } from "@/components/ember/FuzzyFooter";
-import { GlassMark } from "@/components/ember/GlassMark";
-import { ComicStory } from "@/components/ember/ComicStory";
-import { FamilyBento } from "@/components/ember/FamilyBento";
-import { CATEGORY_COLOUR, FAMILY_COLOUR } from "@/lib/palette";
-import { STATIC } from "@/lib/mode";
+import { FAMILY_COLOUR } from "@/lib/palette";
+import { DeskHero } from "@/components/desk/DeskHero";
+import { PosterArc } from "@/components/desk/PosterArc";
+import { Manifesto } from "@/components/desk/Manifesto";
+import { HowSteps } from "@/components/desk/HowSteps";
+import { ToolBoard } from "@/components/desk/ToolBoard";
+import { ReceiptsLine } from "@/components/desk/ReceiptsLine";
 import { BRAND } from "@/lib/brand";
 import { pageMetadata, pageUrl } from "@/lib/seo";
 
@@ -55,15 +52,6 @@ const GOALS: [string, ToolId][] = [
 // each family's section (ToolIndex, with its sticky search and family pills);
 // the promise; workflows. Every tool shows its hand-drawn icon, and pen
 // doodles mark the way (Doodles.tsx).
-// The headline's last words in the one italic serif (Instrument Serif); CJK and other scripts without
-// spaces keep the whole line upright.
-function serifTail(title: string) {
-  const words = title.split(" ");
-  if (words.length < 4) return title;
-  const tail = words.slice(-2).join(" ");
-  return <>{words.slice(0, -2).join(" ")} <em className="serif">{tail}</em></>;
-}
-
 export default async function Home({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
@@ -71,119 +59,96 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   const total = TOOLS.length + KIT.length;
   const families = FAMILIES.map(({ id, slug, name, blurb }) => ({ ...localizeFamily({ id, slug, name, blurb }, kitMetaStrings), colour: FAMILY_COLOUR[id], n: KIT.filter((k) => k.family === id).length + (id === "pdf" ? TOOLS.length : 0) }));
   families.sort((a, b) => (a.id === "pdf" ? -1 : b.id === "pdf" ? 1 : 0));
-  const guard = TOOLS.filter((x) => x.category === "security");
+
+  const en = lang === "en";
+  const famHref = (f: { id: string; slug: string }) => (f.id === "pdf" ? `/${lang}#family-pdf` : `/en/${f.slug}`);
+  const words = t["home.allTitle"].split(" ");
+  const half = Math.ceil(words.length / 2);
+  const line1 = en ? "Every file tool," : words.slice(0, half).join(" ");
+  const line2 = en ? "on one desk." : words.slice(half).join(" ");
+  const board = families.map((f) => ({
+    id: f.id, name: f.name, n: f.n, href: famHref(f),
+    tools: f.id === "pdf"
+      ? (["merge", "compress", "split", "pdfToWord"] as const).map((x) => ({ name: t[`tool.${x}.name`], href: pageUrl(lang, `/${toolById(x).slug}`) }))
+      : KIT.filter((k) => k.family === f.id).slice(0, 4).map((k) => ({ name: k.name, href: `/en/${k.slug}` })),
+  }));
 
   return (
-    <div className="home">
-      <section data-app-hero className="home-hero hero ember">
-        <div className="hero-copy">
-          <p data-app-only className="mb-1"><Greeting /></p>
-          <h1 data-app-title data-app-only className="hero-title">{t["app.hello"]}</h1>
-          <div data-app-only className="mt-4"><OpenFab /></div>
-          <div data-web-only><GlassMark /></div>
-          <h1 data-web-only className="ember-title">{serifTail(t["home.allTitle"])}</h1>
-          <p data-web-only className="hero-lede">{format(t["home.allSubtitle"], { n: total })}</p>
-          <div data-web-only className="hero-acts">
+    <div className="home desk-home">
+      <div data-app-only className="hero-copy">
+        <p className="mb-1"><Greeting /></p>
+        <h1 data-app-title className="hero-title">{t["app.hello"]}</h1>
+        <div className="mt-4"><OpenFab /></div>
+      </div>
+
+      <div data-web-only>
+        <DeskHero
+          eyebrow={`${total} tools · ${t["home.privateBadge"]}`}
+          line1={line1}
+          line2={line2}
+          lede={format(t["home.allSubtitle"], { n: total })}
+          actions={<>
             <label htmlFor="desk-file" className="btn btn-primary btn-lg cursor-pointer">{t["ws.selectOne"]}</label>
-            <Link href={`/${lang}/security#check`} className="btn btn-ink btn-lg">{t["home.promiseCheck"]}</Link>
+            <a href="#tools" className="btn btn-ink btn-lg">{t["nav.allTools"]}</a>
+          </>}
+          tray={<HeroDrop total={total} kit={kitPicks} />}
+        />
+
+
+        <nav aria-labelledby="home-goals" className="home-goals">
+          <div className="home-goals-head">
+            <h2 id="home-goals" className="sec-title">{t["home.goalsTitle"]}</h2>
           </div>
-        </div>
-        <div data-web-only><TiltedShowcase /></div>
-        <div data-web-only className="ember-card">
-          <HeroDrop total={total} kit={kitPicks} />
-        </div>
-      </section>
+          <ol className="home-goals-list">
+            {GOALS.map(([goal, id]) => {
+              const tool = toolById(id);
+              return (
+                <li key={goal}>
+                  <Link href={pageUrl(lang, `/${tool.slug}`)} className="home-goal group" data-goal={goal}>
+                    <span className="home-goal-still" aria-hidden><Still id={tool.id} /></span>
+                    <span className="home-goal-label">{t[`goal.${goal}` as keyof typeof t]}</span>
+                    <ArrowRight size={15} aria-hidden className="home-goal-go rtl:rotate-180" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
 
-      <ComicStory p1={t["comic.p1"]} p2={t["comic.p2"]} p3={t["comic.p3"]} bubble={t["comic.bubble"]} />
+        <PosterArc title={t["nav.families"]} toolsWord={t["home.statTools"].toLowerCase()} families={families.map((f) => ({ id: f.id, name: f.name, n: f.n, href: famHref(f) }))} />
 
-      <WarpStrip label={t["home.popular"]} prev="Previous" next="Next" cards={[
-        { href: pageUrl(lang, "/merge-pdf"), name: t["tool.merge.name"], num: "2→1", unit: "files", foot: t["home.privateBadge"], mesh: "satin", fam: "pdf" },
-        { href: pageUrl(lang, "/compress-pdf"), name: t["tool.compress.name"], num: "0", unit: "uploads", foot: t["home.privateBadge"], mesh: "ember", fam: "pdf" },
-        { href: "/en/remove-background", name: "Remove Background", num: "1", unit: "drop", foot: t["home.privateBadge"], mesh: "apricot", fam: "images" },
-        { href: pageUrl(lang, "/pdf-to-word"), name: t["tool.pdfToWord.name"], num: "PDF", unit: "→ DOCX", foot: t["home.privateBadge"], mesh: "ink", fam: "pdf" },
-        { href: "/en/qr-generator", name: "QR Generator", num: "100", unit: "% offline", foot: t["home.privateBadge"], mesh: "satin", fam: "utilities" },
-        { href: "/en/image-resizer", name: "Image Resizer", num: "4K", unit: "→ any", foot: t["home.privateBadge"], mesh: "ember", fam: "images" },
-      ]} />
+        <Manifesto
+          label={en ? "Our promise" : t["home.promiseLabel"]}
+          before={en ? "Open a file, fix it, and take it back. Everything happens on" : t["home.cloudBody"]}
+          mark={en ? "your device" : t["home.privateBadge"]}
+          after={en ? "with no upload, no account and no queue. Close the tab and nothing is left behind." : ""}
+          cta={<Link href={`/${lang}/security#check`} className="btn btn-primary">{t["home.promiseCheck"]} <ArrowRight size={16} aria-hidden className="rtl:rotate-180" /></Link>}
+        />
 
-      <FamilyBento title={t["nav.families"]} toolsWord={t["home.statTools"].toLowerCase()} families={families.map((f) => ({ id: f.id, name: f.name, n: f.n, href: f.id === "pdf" ? `/${lang}#family-pdf` : `/en/${f.slug}`, sheets: f.id === "pdf" ? (["merge", "compress", "split"] as const).map((x) => t[`tool.${x}.name`]) : KIT.filter((k) => k.family === f.id).slice(0, 3).map((k) => k.name) }))} />
+        <HowSteps label={en ? "How it works" : t["home.workflowsTitle"]} steps={[
+          { word: "Drop,", rest: "a file in.", body: en ? "Drag it onto the page, paste it, or choose it. It opens right here, in this tab." : t["comic.p1"] },
+          { word: "Work,", rest: "on your device.", body: en ? "Compress, merge, convert, edit or sign. The tool runs on your computer or phone; nothing is uploaded." : t["comic.p2"] },
+          { word: "Done,", rest: "still yours.", body: en ? "Download the result, or hand it to the next tool. Close the tab and it is gone." : t["comic.p3"] },
+        ]} />
 
-      <PeakStats cards={[
-        { value: total, unit: t["home.statTools"].toLowerCase(), caption: format(t["home.allSubtitle"], { n: total }).split(":")[0], pill: "Tools per family", tone: "ink", series: families.map((f) => f.n) },
-        { value: 0, unit: "uploads", caption: t["home.privateBadge"], pill: "Uploads per file", tone: "paper", series: families.map(() => 0) },
-      ]} />
+        <ToolBoard title={en ? "Pick a drawer" : t["nav.allTools"]} allWord={en ? "All" : t["nav.allTools"]} families={board} />
 
-      <nav data-web-only aria-labelledby="home-goals" className="home-goals">
-        <div className="home-goals-head">
-          <h2 id="home-goals" className="sec-title">{t["home.goalsTitle"]}<Underline className="sec-underline" /></h2>
-        </div>
-        <ol className="home-goals-list">
-          {GOALS.map(([goal, id]) => {
-            const tool = toolById(id);
-            return (
-              <li key={goal} style={{ "--fam": CATEGORY_COLOUR[tool.category] } as React.CSSProperties}>
-                <Link href={pageUrl(lang, `/${tool.slug}`)} className="home-goal group" data-goal={goal}>
-                  <span className="home-goal-still" aria-hidden><Still id={tool.id} /></span>
-                  <span className="home-goal-label">{t[`goal.${goal}` as keyof typeof t]}</span>
-                  <ArrowRight size={15} aria-hidden className="home-goal-go rtl:rotate-180" />
-                </Link>
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
+        <ReceiptsLine title={en ? "Done on this desk" : t["home.popular"]} caption={en ? "Examples of finished jobs" : ""} items={[
+          { tool: "MERGE", href: pageUrl(lang, "/merge-pdf"), lines: [["report-1.pdf", "4 pp"], ["report-2.pdf", "6 pp"], ["annex.pdf", "2 pp"]], total: ["1 file", "12 pp"], note: "Three files, one PDF, bookmarks kept.", c: "butter" },
+          { tool: "COMPRESS", href: pageUrl(lang, "/compress-pdf"), lines: [["scan.pdf", "18.4 MB"], ["quality", "balanced"]], total: ["now", "2.1 MB"], note: "Small enough for any upload form.", c: "sky" },
+          { tool: "RESIZE", href: "/en/image-resizer", lines: [["photo.jpg", "4032×3024"], ["width", "1080 px"]], total: ["out", "1080×810"], note: "Sharp, and the EXIF stays if you want.", c: "rose" },
+          { tool: "PDF → WORD", href: pageUrl(lang, "/pdf-to-word"), lines: [["contract.pdf", "9 pp"], ["tables", "kept"]], total: ["out", "contract.docx"], note: "Editable text, tables as tables.", c: "peach" },
+          { tool: "QR", href: "/en/qr-generator", lines: [["wifi", "home-5g"], ["error fix", "M"]], total: ["out", "qr.svg"], note: "Scan to join, no app needed.", c: "butter" },
+        ]} />
+      </div>
 
       <div data-app-only><HomeBoard /></div>
 
-      <div data-home-tools className="home-tools">
+      <div id="tools" data-home-tools className="home-tools">
         <ToolIndex kit={KIT.map((x) => localizeMeta(kitMeta(x), kitMetaStrings))} families={families} kitUi={uiStrings(kitMetaStrings, "page.", "index.")} kitAt={kitLang(lang)} />
       </div>
 
-      <section data-web-only aria-labelledby="home-promise" className="promise">
-        <div data-promise className="promise-card">
-          <div className="promise-head">
-            <p className="promise-chip"><ShieldCheck size={14} strokeWidth={2.2} aria-hidden /> {t["home.promiseLabel"]}</p>
-            <h2 id="home-promise" className="promise-title">{t["home.cloudTitle"]}</h2>
-          </div>
-          <span className="promise-still" aria-hidden><Still id="protect" big /></span>
-          <div className="promise-rest">
-            <p className="promise-body">{t["home.cloudBody"]}</p>
-            <ul className="promise-list">
-              {(["home.promise1", "home.promise2", STATIC ? "home.promise3" : "home.promise3Server", "home.promise4"] as const).map((k) => (
-                <li key={k}><Check size={16} strokeWidth={2.5} aria-hidden /> <span>{t[k]}</span></li>
-              ))}
-            </ul>
-            <Link href={`/${lang}/security#check`} className="btn btn-ink">
-              {t["home.promiseCheck"]} <ArrowRight size={16} aria-hidden className="rtl:rotate-180" />
-            </Link>
-          </div>
-        </div>
-        <div className="promise-side" data-cat="security">
-          <p className="promise-side-title">{t["cat.security"]} · {guard.length}</p>
-          <ul>
-            {guard.map((x) => (
-              <li key={x.id} style={{ "--fam": CATEGORY_COLOUR.security } as React.CSSProperties}>
-                <Link href={pageUrl(lang, `/${x.slug}`)} className="row-link">
-                  <span className="row-still" aria-hidden><Still id={x.id} /></span>
-                  <span className="min-w-0 flex-1"><span className="row-name">{t[`tool.${x.id}.name` as keyof typeof t]}</span><span className="row-desc">{t[descKey(x) as keyof typeof t]}</span></span>
-                  <ArrowRight size={15} aria-hidden className="row-go rtl:rotate-180" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section data-web-only aria-labelledby="home-workflows" className="flows">
-        <span className="flows-still" aria-hidden><Still id="organize" big /></span>
-        <div className="min-w-0">
-          <h2 id="home-workflows" className="sec-title">{t["home.workflowsTitle"]}<Underline className="sec-underline" /></h2>
-          <p className="sec-blurb">{t["home.workflowsBody"]}</p>
-        </div>
-        <Link href={`/${lang}/workflows`} className="btn btn-brand btn-lg">
-          {t["home.workflowsCta"]} <ArrowRight size={16} aria-hidden className="rtl:rotate-180" />
-        </Link>
-      </section>
-      <FuzzyFooter />
+      <p data-web-only className="dw" aria-hidden>AllKit</p>
     </div>
   );
 }

@@ -47,7 +47,7 @@ export function useTheme() {
   return [theme, apply] as const;
 }
 
-// The header's pull cord: one tug flips light and dark, the new palette opening as a circle from the cord.
+// The header's bulb (The Desk): lit = the lamp is on (light theme), off = the desk at night. Click, Enter or\n// tug the cord; the new palette opens as a circle from the bulb.
 // The three-way choice (with "device setting") stays in the phone menu and settings (ThemeSwitch below).
 export function ThemeMenu() {
   const { t } = useI18n();
@@ -75,8 +75,16 @@ export function ThemeMenu() {
     }).catch(() => {});
   };
   return (
-    <button ref={ref} type="button" className="cord" aria-label={`${t("theme.label")}: ${t(dark ? "theme.dark" : "theme.light")}`} aria-pressed={dark} onClick={pull} onAnimationEnd={() => ref.current?.classList.remove("pulled")}>
-      <svg viewBox="0 0 20 64" aria-hidden><line x1="10" y1="-8" x2="10" y2="46" /><circle cx="10" cy="52" r="5.5" /><circle cx="10" cy="52" r="2" className="cord-dot" /></svg>
+    <button ref={ref} type="button" className="cord bulb" data-lit={!dark || undefined} aria-label={`${t("theme.label")}: ${t(dark ? "theme.dark" : "theme.light")}`} aria-pressed={!dark} onClick={pull} onAnimationEnd={() => ref.current?.classList.remove("pulled")}>
+      <span className="bulb-light" aria-hidden />
+      <svg viewBox="0 0 32 72" aria-hidden>
+        <line x1="16" y1="-12" x2="16" y2="22" className="bulb-cord" />
+        <path d="M12 22h8v6h-8z" className="bulb-cap" />
+        <path d="M12.5 25h7M12.5 27h7" className="bulb-thread" />
+        <path d="M16 28c-6.5 0-11 5-11 11 0 4.2 2.2 7 4.3 9.2 1.2 1.3 1.7 2.6 1.7 4.3V55h10v-2.5c0-1.7.5-3 1.7-4.3C24.8 46 27 43.2 27 39c0-6-4.5-11-11-11z" className="bulb-glass" />
+        <path d="M13 52.5v-4.5l1.6-6 1.4 4 1.4-4 1.6 6v4.5" className="bulb-filament" />
+        <path d="M12.5 58h7M13.5 61h5" className="bulb-base" />
+      </svg>
     </button>
   );
 }
