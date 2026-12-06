@@ -51,12 +51,12 @@ export function Presets({ slug, o, apply }: { slug: string; o: Vals; apply: (v: 
   const remove = () => { const next = list.filter((p) => p.name !== pick); setList(next); store(slug, next); setPick(""); };
   return (
     <div className="grid gap-2 text-[13px]" data-presets>
-      <div className="flex items-center gap-1.5">
-        <Bookmark size={14} className="shrink-0 text-muted" aria-hidden />
-        <select className="field h-9 min-w-0 flex-1 py-0" value={pick} aria-label={w("ws.presets")} onChange={(e) => { const p = list.find((x) => x.name === e.target.value); setPick(e.target.value); if (p) apply(p.o); }}>
+      <div className="flex items-center gap-1.5" data-empty={list.length ? undefined : ""}>
+        {list.length > 0 && <Bookmark size={14} className="shrink-0 text-muted" aria-hidden />}
+        {list.length > 0 && <select className="field h-9 min-w-0 flex-1 py-0" value={pick} aria-label={w("ws.presets")} onChange={(e) => { const p = list.find((x) => x.name === e.target.value); setPick(e.target.value); if (p) apply(p.o); }}>
           <option value="">{w(list.length ? "ws.presetsPick" : "ws.noPresets")}</option>
           {list.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
-        </select>
+        </select>}
         {pick && <button type="button" className="icon-btn h-9 w-9 shrink-0" aria-label={w("ws.deletePreset", { x: pick })} onClick={remove}><Trash2 size={14} /></button>}
         <button type="button" className="kw-reset shrink-0" onClick={() => setNaming((v) => !v)} aria-expanded={naming}>{w("ws.saveAs")}</button>
       </div>

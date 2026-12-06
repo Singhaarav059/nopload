@@ -42,7 +42,8 @@ const subscribeTips = (fn: () => void) => {
 // plain "check the options, press the button" one: the steps and the button say
 // it, and a small screen is for the tool (Aarav 12-05).
 function tipFor(view: string, mode: ToolMode, edit: boolean, phone: boolean) {
-  if (view === "select") return phone ? null : "coach.select";
+  // the drop zone already says files can be dropped; no tip on the first step
+  if (view === "select") return null;
   if (view === "done") return phone ? null : "coach.done";
   if (view !== "work") return null;
   if (phone && mode !== "pages" && mode !== "editor" && !edit) return null;
@@ -58,8 +59,8 @@ export function StepTrail({ view, mode, cat, edit = false }: { view: "select" | 
   // A tip phones never get is hidden by CSS from the first paint, so it doesn't vanish (and pull the page up) once the device is known.
   const noPhoneTip = tipFor(view, mode, edit, true) === null ? "max-sm:hidden " : "";
   return (
-    <div data-cat={cat} className="mx-auto mb-5 flex max-w-[1040px] flex-col items-center gap-x-4 gap-y-2 lg:flex-row lg:justify-center">
-      <ol aria-label={t("ws.steps")} className="flex items-center justify-center gap-2 sm:gap-3">
+    <div data-cat={cat} className="steps-bar mx-auto mb-5 flex max-w-[1040px] flex-col items-center gap-x-4 gap-y-2 lg:flex-row lg:justify-center">
+      <ol aria-label={t("ws.steps")} className="steps-tabs flex items-center justify-center gap-2 sm:gap-3">
         {LABELS.map((label, i) => {
           const state = i < current ? "done" : i === current ? "now" : "next";
           return (
@@ -77,7 +78,7 @@ export function StepTrail({ view, mode, cat, edit = false }: { view: "select" | 
                 <span
                   className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold tabular-nums transition-[background-color,color,box-shadow] duration-300 ${
                     state === "now" ? "bg-ink text-bg" : state === "done" ? "bg-surface-2 text-ink" : "text-muted shadow-[inset_0_0_0_1px_var(--line-strong)]"
-                  } ${state === "now" && view === "busy" ? "animate-pulse" : ""}`}
+                  }`}
                 >
                   {state === "done" ? <Check size={13} strokeWidth={3} aria-hidden /> : i + 1}
                 </span>
