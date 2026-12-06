@@ -405,34 +405,105 @@ button.ie-none { background: linear-gradient(to top right, transparent 46%, #e11
 .doc-page hr.page-break { border-top: 1.5px dashed #2f5496; margin: 12pt 0; position: relative; overflow: visible; }
 .doc-page hr.page-break::after { content: "Page break"; position: absolute; left: 50%; top: -0.75em; transform: translateX(-50%); background: #fff; color: #2f5496; font: 600 9px/1.5 system-ui, sans-serif; padding: 0 6px; }
 
-/* Spreadsheet Editor (components/kit/custom/SheetEditor.tsx). The grid is light like
-   paper in both themes, as in the Document Editor. */
-.sx-grid { height: min(62vh, 640px); font: 11pt/1.2 Calibri, Carlito, Arial, sans-serif; color: #111; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }
-.sx-grid:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+/* Spreadsheet Editor (components/kit/custom/SheetEditor.tsx). White cells with hairline
+   gridlines in the light theme, a dark sheet in the dark one (a cell's own fill keeps its
+   colour and dark text). The chosen range is navy, its fill handle tangerine; the frame
+   glides from cell to cell. */
+.sx-grid {
+  --sx-bg: #fff; --sx-ink: #1b2030; --sx-line: #e3e5ea; --sx-head: #f4f4f2; --sx-head-ink: #5f6679; --sx-head-line: #dcdee3;
+  --sx-sel: #1F2B4D; --sx-tint: rgb(31 43 77 / 0.08); --sx-on: #e6e9f1; --sx-on-ink: #1F2B4D; --sx-handle: #F7941D; --sx-err: #c0392b;
+  height: min(62vh, 640px); font: 11pt/1.2 Calibri, Carlito, Arial, sans-serif; color: var(--sx-ink); background: var(--sx-bg); touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; overscroll-behavior: contain; scrollbar-width: thin; contain: strict;
+}
+:root[data-theme="dark"] .sx-grid { --sx-bg: #10141C; --sx-ink: #E6E8EE; --sx-line: rgb(242 243 247 / 0.08); --sx-head: #0B0E14; --sx-head-ink: #A3A9BA; --sx-head-line: rgb(242 243 247 / 0.12); --sx-sel: #9DB0E8; --sx-tint: rgb(157 176 232 / 0.13); --sx-on: #1c2334; --sx-on-ink: #C9D4F4; --sx-err: #F28B82; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sx-grid { --sx-bg: #10141C; --sx-ink: #E6E8EE; --sx-line: rgb(242 243 247 / 0.08); --sx-head: #0B0E14; --sx-head-ink: #A3A9BA; --sx-head-line: rgb(242 243 247 / 0.12); --sx-sel: #9DB0E8; --sx-tint: rgb(157 176 232 / 0.13); --sx-on: #1c2334; --sx-on-ink: #C9D4F4; --sx-err: #F28B82; } }
+.sx-grid:focus-within { outline: none; }
+.sx-grid:focus-visible { box-shadow: 0 0 0 2px var(--focus); }
 .sx-head-row { position: sticky; top: 0; z-index: 4; height: 24px; }
-.sx-corner { position: sticky; left: 0; z-index: 5; display: block; width: 44px; height: 24px; background: #f1f3f5; border-right: 1px solid #d0d4d9; border-bottom: 1px solid #d0d4d9; }
-.sx-colhead, .sx-rowhead { position: absolute; display: flex; align-items: center; justify-content: center; background: #f1f3f5; color: #4b5563; font: 12px system-ui, sans-serif; box-sizing: border-box; }
-.sx-colhead { top: 0; height: 24px; border-right: 1px solid #d0d4d9; border-bottom: 1px solid #d0d4d9; }
+.sx-corner { position: sticky; left: 0; z-index: 5; display: block; width: 44px; height: 24px; background: var(--sx-head); border-right: 1px solid var(--sx-head-line); border-bottom: 1px solid var(--sx-head-line); cursor: cell; }
+.sx-corner::after { content: ""; position: absolute; right: 3px; bottom: 3px; border: 5px solid transparent; border-right-color: var(--sx-head-line); border-bottom-color: var(--sx-head-line); }
+.sx-colhead, .sx-rowhead { position: absolute; display: flex; align-items: center; justify-content: center; background: var(--sx-head); color: var(--sx-head-ink); font: 500 11.5px system-ui, sans-serif; box-sizing: border-box; transition: background-color 120ms, color 120ms; }
+.sx-colhead { top: 0; height: 24px; border-right: 1px solid var(--sx-head-line); border-bottom: 1px solid var(--sx-head-line); }
 .sx-rowcol { position: sticky; left: 0; z-index: 3; width: 44px; }
-.sx-rowhead { left: 0; width: 44px; border-right: 1px solid #d0d4d9; border-bottom: 1px solid #d0d4d9; }
-.sx-colhead.on, .sx-rowhead.on { background: #dfe7fb; color: #1f3d99; font-weight: 600; }
-.sx-rz-c { position: absolute; right: -3px; top: 0; width: 6px; height: 100%; cursor: col-resize; z-index: 1; }
-.sx-rz-r { position: absolute; bottom: -3px; left: 0; height: 6px; width: 100%; cursor: row-resize; z-index: 1; }
+.sx-rowhead { left: 0; width: 44px; border-right: 1px solid var(--sx-head-line); border-bottom: 1px solid var(--sx-head-line); }
+.sx-colhead.on, .sx-rowhead.on { background: var(--sx-on); color: var(--sx-on-ink); font-weight: 650; }
+.sx-colhead.on { box-shadow: inset 0 -2px 0 var(--sx-sel); }
+.sx-rowhead.on { box-shadow: inset -2px 0 0 var(--sx-sel); }
+.sx-colhead.all, .sx-rowhead.all { background: var(--sx-sel); color: var(--sx-bg); box-shadow: none; }
+.sx-colhead:hover:not(.on) , .sx-rowhead:hover:not(.on) { background: color-mix(in oklab, var(--sx-head) 88%, var(--sx-sel)); }
+.sx-rz-c { position: absolute; right: -4px; top: 0; width: 8px; height: 100%; cursor: col-resize; z-index: 1; }
+.sx-rz-r { position: absolute; bottom: -4px; left: 0; height: 8px; width: 100%; cursor: row-resize; z-index: 1; }
+.sx-rz-c::after, .sx-rz-r::after { content: ""; position: absolute; background: var(--sx-sel); opacity: 0; transition: opacity 120ms; }
+.sx-rz-c::after { left: 3px; top: 3px; bottom: 3px; width: 2px; border-radius: 1px; }
+.sx-rz-r::after { top: 3px; left: 3px; right: 3px; height: 2px; border-radius: 1px; }
+.sx-rz-c:hover::after, .sx-rz-r:hover::after { opacity: 1; }
 .sx-body { position: absolute; }
-.sx-vl { position: absolute; width: 1px; background: #e3e6ea; pointer-events: none; }
-.sx-hl { position: absolute; height: 1px; background: #e3e6ea; pointer-events: none; }
-.sx-cell { position: absolute; display: flex; align-items: flex-end; padding: 0 4px 2px; box-sizing: border-box; overflow: visible; pointer-events: none; }
-.sx-sel { position: absolute; background: rgba(59, 130, 246, 0.1); border: 1px solid #2563eb; pointer-events: none; box-sizing: border-box; }
-.sx-active { position: absolute; border: 2px solid #2563eb; pointer-events: none; box-sizing: border-box; }
-.sx-fillto { position: absolute; border: 1px dashed #2563eb; pointer-events: none; }
-.sx-freeze { position: absolute; left: 0; height: 2px; background: #9ca3af; pointer-events: none; }
-.sx-handle { position: absolute; width: 8px; height: 8px; background: #2563eb; border: 1px solid #fff; cursor: crosshair; z-index: 2; }
-@media (pointer: coarse) { .sx-handle { width: 14px; height: 14px; } }
-.sx-input { position: absolute; z-index: 6; box-sizing: border-box; padding: 0 4px; border: 2px solid #2563eb; background: #fff; color: #111; font: inherit; outline: none; user-select: text; -webkit-user-select: text; }
-.sx-input.idle { opacity: 0; pointer-events: none; border: 0; caret-color: transparent; }
-.sx-sugg { position: absolute; z-index: 7; display: grid; min-width: 140px; background: #fff; border: 1px solid #d0d4d9; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.15); overflow: hidden; }
-.sx-sugg button { text-align: left; padding: 4px 10px; font: 12px ui-monospace, monospace; color: #111; }
-.sx-sugg button[aria-selected="true"], .sx-sugg button:hover { background: #dfe7fb; }
+.sx-vl { position: absolute; width: 1px; background: var(--sx-line); pointer-events: none; }
+.sx-hl { position: absolute; height: 1px; background: var(--sx-line); pointer-events: none; }
+.sx-cell { position: absolute; display: flex; align-items: flex-end; padding: 0 4px 3px; box-sizing: border-box; overflow: visible; pointer-events: none; }
+.sx-cell[data-filled] { color: #1b2030; }
+.sx-cell[data-num] { font-variant-numeric: tabular-nums; }
+/* The chosen range and the active cell: placed by transform, so they glide. */
+.sx-range, .sx-active { position: absolute; left: 0; top: 0; pointer-events: none; box-sizing: border-box; will-change: transform; transition: transform 90ms var(--ease-out, ease-out), width 90ms var(--ease-out, ease-out), height 90ms var(--ease-out, ease-out); }
+.sx-range { background: var(--sx-tint); border: 1px solid var(--sx-sel); z-index: 2; }
+.sx-range[data-one] { background: transparent; border-color: transparent; }
+.sx-active { border: 2px solid var(--sx-sel); z-index: 3; border-radius: 1px; }
+.sx-grid[data-drag] :is(.sx-range, .sx-active) { transition-duration: 40ms; }
+.sx-handle { position: absolute; right: -5px; bottom: -5px; width: 9px; height: 9px; border-radius: 2px; background: var(--sx-handle); border: 1.5px solid var(--sx-bg); cursor: crosshair; pointer-events: auto; z-index: 4; transition: transform 120ms var(--ease-out, ease-out); }
+.sx-handle:hover { transform: scale(1.25); }
+@media (pointer: coarse) { .sx-handle { width: 16px; height: 16px; right: -9px; bottom: -9px; border-radius: 50%; } }
+.sx-fillto { position: absolute; border: 1.5px dashed var(--sx-sel); background: color-mix(in srgb, var(--sx-handle) 8%, transparent); pointer-events: none; z-index: 2; }
+/* What was copied: marching ants, as in Excel, until Escape or the next edit. */
+.sx-ants { position: absolute; pointer-events: none; z-index: 3; margin: -1px 0 0 -1px; padding: 1px; background-image:
+  linear-gradient(90deg, var(--sx-sel) 50%, transparent 0), linear-gradient(90deg, var(--sx-sel) 50%, transparent 0),
+  linear-gradient(0deg, var(--sx-sel) 50%, transparent 0), linear-gradient(0deg, var(--sx-sel) 50%, transparent 0);
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y; background-size: 8px 2px, 8px 2px, 2px 8px, 2px 8px; background-position: 0 0, 0 100%, 0 0, 100% 0; animation: sx-ants 500ms linear infinite; }
+@keyframes sx-ants { to { background-position: 8px 0, -8px 100%, 0 -8px, 100% 8px; } }
+/* Pasted or filled cells flash once. */
+.sx-flash { position: absolute; pointer-events: none; z-index: 1; background: color-mix(in srgb, var(--sx-handle) 28%, transparent); animation: sx-flash 600ms ease-out forwards; }
+@keyframes sx-flash { to { opacity: 0; } }
+/* Resizing: a guide across the sheet and the size beside the pointer. */
+.sx-guide { position: absolute; z-index: 7; background: var(--sx-sel); pointer-events: none; }
+.sx-badge { position: absolute; z-index: 8; padding: 2px 6px; border-radius: 4px; background: var(--sx-sel); color: var(--sx-bg); font: 600 11px/1.4 system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+.sx-frozen { position: sticky; top: 24px; z-index: 3; pointer-events: none; }
+.sx-frozen > .sx-frow { position: absolute; left: 0; top: 0; background: var(--sx-bg); box-shadow: 0 2px 0 var(--sx-head-line), 0 6px 10px -8px rgb(0 0 0 / 0.3); }
+.sx-frozen .sx-rowhead { position: sticky; left: 0; z-index: 1; }
+.sx-input { position: absolute; z-index: 6; box-sizing: border-box; padding: 0 2px 0 3px; resize: none; overflow: hidden; white-space: pre; line-height: 1.2; border: 2px solid var(--sx-sel); background: var(--sx-bg); color: var(--sx-ink); font: inherit; outline: none; user-select: text; -webkit-user-select: text; box-shadow: 0 4px 14px -6px rgb(0 0 0 / 0.35); border-radius: 1px; }
+.sx-input.idle { opacity: 0; pointer-events: none; border: 0; caret-color: transparent; box-shadow: none; }
+.sx-input:focus-visible, .sx-name:focus-visible, .sx-formula:focus-visible { outline: none; }
+.sx-sugg { position: absolute; z-index: 7; display: grid; min-width: 160px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-lift); overflow: hidden; animation: ed-in 120ms var(--ease-out, ease-out) both; }
+.sx-sugg button { text-align: left; padding: 4px 8px; border-radius: 4px; font: 12px ui-monospace, monospace; color: var(--ink); }
+.sx-sugg button[aria-selected="true"], .sx-sugg button:hover { background: var(--surface-2); }
+/* Charts sit on the sheet: drag to move, the corner to resize. */
+.sx-chart { position: absolute; z-index: 5; background: #fff; border: 1px solid var(--sx-head-line); border-radius: 6px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.06); cursor: move; touch-action: none; animation: ed-in 200ms var(--ease-out, ease-out) both; }
+.sx-chart-svg, .sx-chart-svg > svg { display: block; width: 100%; height: 100%; border-radius: 6px; pointer-events: none; overflow: hidden; }
+.sx-chart[data-on] { outline: 2px solid var(--sx-sel); outline-offset: 1px; box-shadow: 0 10px 30px -14px rgb(0 0 0 / 0.45); }
+.sx-chart-h { position: absolute; right: -7px; bottom: -7px; width: 12px; height: 12px; border-radius: 3px; background: var(--sx-handle); border: 2px solid #fff; cursor: nwse-resize; }
+.sx-chart-bar { position: absolute; right: 0; top: -40px; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-lift); cursor: default; animation: ed-in 140ms var(--ease-out, ease-out) both; }
+.sx-chart-bar select.field { height: 28px; width: auto; border-radius: 7px; font-size: 12.5px; }
+/* The formula bar: name box, cancel and enter, the formula. */
+.sx-fx { flex: none; display: flex; align-items: center; gap: 0; height: 34px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
+.sx-name { flex: none; width: 92px; height: 100%; padding: 0 10px; border: 0; border-right: 1px solid var(--line); background: transparent; color: var(--ink); font: 600 13px system-ui, sans-serif; font-variant-numeric: tabular-nums; outline: none; }
+.sx-name:focus { background: var(--surface-2); }
+.sx-fxb { flex: none; display: inline-grid; place-items: center; width: 30px; height: 100%; color: var(--muted); }
+.sx-fxb:not(:disabled):hover { color: var(--ink); background: var(--surface-2); }
+.sx-fxb:disabled { opacity: 0.35; }
+.sx-fxi { flex: none; padding: 0 8px 0 4px; color: var(--muted); font: italic 600 13px Georgia, serif; border-right: 1px solid var(--line); height: 100%; display: inline-flex; align-items: center; }
+.sx-formula { flex: 1 1 0; min-width: 0; height: 100%; padding: 0 10px; border: 0; background: transparent; color: var(--ink); font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; outline: none; }
+.sx-fx:focus-within { border-color: var(--line-strong); }
+/* Sheet tabs: attached to the bottom of the sheet, drag to reorder. */
+.sx-tabs { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.sx-tabs::-webkit-scrollbar { display: none; }
+.sx-tab { position: relative; flex: none; display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border-radius: 0 0 8px 8px; color: var(--muted); font-size: 13px; font-weight: 500; white-space: nowrap; transition: background-color 120ms, color 120ms, transform 160ms var(--ease-out, ease-out); touch-action: pan-x; }
+.sx-tab:hover { background: var(--surface-2); color: var(--ink); }
+.sx-tab[aria-selected="true"] { background: var(--surface); color: var(--ink); font-weight: 650; box-shadow: inset 0 -2px 0 var(--brand), 0 0 0 1px var(--line); }
+.sx-tab[data-dragging] { z-index: 2; transition: none; box-shadow: 0 8px 20px -8px rgb(0 0 0 / 0.4), 0 0 0 1px var(--line); background: var(--surface); cursor: grabbing; }
+.sx-tab-new { animation: ed-in 180ms var(--ease-out, ease-out) both; }
+.sx-tab-edit { height: 30px; width: 9rem; padding: 0 10px; border: 1px solid var(--brand); border-radius: 0 0 8px 8px; background: var(--surface); color: var(--ink); font: 600 13px system-ui, sans-serif; outline: none; }
+@media (prefers-reduced-motion: reduce) {
+  .sx-range, .sx-active, .sx-handle, .sx-tab, .sx-colhead, .sx-rowhead { transition: none !important; }
+  .sx-ants { animation: none; }
+  .sx-flash, .sx-chart, .sx-chart-bar, .sx-sugg, .sx-tab-new { animation-duration: 1ms; }
+}
 
 /* Slides editor (components/kit/custom/SlidesEditor.tsx). A slide is drawn at 960 px wide
    and scaled to fit; the selection frame and handles sit on top, unscaled. */
@@ -509,16 +580,84 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
    ed/fit.ts) and a little wider than the tool column; head, toolbar and footer keep their
    size, the work area takes the rest, and only panels scroll inside. Panels float over the
    work area (ed-pop), so opening one never moves what's under it. */
-.ed { position: relative; display: flex; flex-direction: column; gap: 8px; width: var(--ed-w, 100%); margin-left: var(--ed-ml, 0); margin-right: 0; height: var(--ed-h, calc(100dvh - 76px)); min-height: 380px; }
+.ed { position: relative; display: flex; flex-direction: column; gap: 8px; width: var(--ed-w, 100%); margin-left: var(--ed-ml, 0); margin-right: 0; height: var(--ed-h, calc(100dvh - 76px)); min-height: 380px; min-width: 0; }
 .ed-head { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ed-head > * { flex: none; }
 .ed-head .ed-name { flex: 0 1 15rem; min-width: 6rem; }
 .ed-kept { flex: 0 1 auto !important; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--muted); }
 .ed-grow { flex: 1 1 0 !important; min-width: 0; }
-.ed-bar { flex: none; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 5px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
-.ed-bar > * { flex: none; }
-@media (min-width: 768px) { .ed-bar[data-wrap] { flex-wrap: wrap; overflow: visible; } }
-.ed-sep { width: 1px; height: 22px; margin-inline: 2px; background: var(--line); flex: none; }
+/* The toolbar (ed/Bar.tsx): one row; what doesn't fit goes into the More popover. */
+/* The workspace box around a full editor fills its column, so the editor's width never follows
+   what's in it (a long toolbar, a wide page). */
+.kw-slot > :has(> .ed) { width: 100%; min-width: 0; }
+/* (inline-size containment: however long the row, it never widens the column around the editor.) */
+.ed-bar { flex: none; position: relative; display: flex; align-items: center; gap: 2px; min-width: 0; contain: inline-size; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.ed-bar-row { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 2px; overflow: hidden; }
+.ed-it { display: contents; }
+.ed-it[data-over] { visibility: hidden; }
+.ed-bar-row > .ed-it > *, .ed-more-pop > .ed-it > * { flex: none; }
+.ed-sep { width: 1px; height: 20px; margin-inline: 5px; background: var(--line-strong); flex: none; }
+/* Toolbar controls: quiet until hovered, square-ish like an office app's. */
+:is(.ed-bar, .ed-more-pop) .icon-btn { border-radius: 8px; }
+:is(.ed-bar, .ed-more-pop) .icon-btn[aria-pressed="true"] { background: rgb(31 43 77 / 0.1); color: var(--ink); box-shadow: inset 0 -2px 0 var(--brand); }
+:root[data-theme="dark"] :is(.ed-bar, .ed-more-pop) .icon-btn[aria-pressed="true"] { background: rgb(242 243 247 / 0.12); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.ed-bar, .ed-more-pop) .icon-btn[aria-pressed="true"] { background: rgb(242 243 247 / 0.12); } }
+:is(.ed-bar, .ed-more-pop) select.field { height: 32px; border-radius: 8px; border-color: transparent; background-color: transparent; font-weight: 500; }
+:is(.ed-bar, .ed-more-pop) select.field:not(:hover, :focus) { background-color: transparent !important; }
+:is(.ed-bar, .ed-more-pop) select.field:hover:not(:disabled) { background-color: var(--surface-2) !important; border-color: var(--line); }
+:is(.ed-bar, .ed-more-pop) select.field:focus { border-color: var(--brand); }
+:is(.ed-bar, .ed-more-pop) .pill { border-radius: 8px; }
+.ed-more { flex: none; }
+.ed-more[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
+.ed-more-pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; width: max-content; max-width: min(400px, calc(100vw - 32px)); padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-lift); transform-origin: top right; }
+.ed-more-div { flex-basis: 100%; height: 1px; margin: 4px 2px; background: var(--line); }
+@media (max-width: 767px) { .ed-bar-row { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; } .ed-bar-row::-webkit-scrollbar { display: none; } }
+/* Enter and exit: a short fade and lift, from where the thing opened. */
+@keyframes ed-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+@keyframes ed-out { to { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+@keyframes ed-up { from { opacity: 0.4; transform: translateY(24px); } }
+@keyframes ed-down { to { opacity: 0; transform: translateY(24px); } }
+.ed-anim { animation: ed-in 160ms var(--ease-out, ease-out) both; }
+.ed-anim[data-leaving] { animation: ed-out 110ms cubic-bezier(0.4, 0, 1, 1) both; pointer-events: none; }
+.ed-pop { transform-origin: top right; }
+.ed-pop-left { transform-origin: top left; }
+@media (max-width: 767px) {
+  .ed-pop.ed-anim { animation-name: ed-up; animation-duration: 240ms; }
+  .ed-pop.ed-anim[data-leaving] { animation-name: ed-down; animation-duration: 160ms; }
+}
+/* Tooltips (ed/tips.ts), in <body>. */
+.ed-tip { position: fixed; z-index: 200; display: flex; align-items: center; gap: 8px; max-width: 260px; padding: 5px 8px; border-radius: 6px; background: #1F2B4D; color: #fff; font: 500 12px/1.3 system-ui, sans-serif; pointer-events: none; opacity: 0; transform: translateY(-2px); transition: opacity 90ms, transform 90ms; box-shadow: 0 6px 18px -6px rgb(0 0 0 / 0.35); }
+.ed-tip[data-side="above"] { transform: translateY(2px); }
+.ed-tip[data-show] { opacity: 1; transform: none; transition: opacity 120ms var(--ease-out, ease-out), transform 120ms var(--ease-out, ease-out); }
+.ed-tip kbd { font: 500 11px/1 system-ui, sans-serif; color: rgb(255 255 255 / 0.66); letter-spacing: 0.02em; }
+:root[data-theme="dark"] .ed-tip { background: #F2F3F7; color: #10141C; }
+:root[data-theme="dark"] .ed-tip kbd { color: rgb(16 20 28 / 0.6); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ed-tip { background: #F2F3F7; color: #10141C; } :root:not([data-theme="light"]) .ed-tip kbd { color: rgb(16 20 28 / 0.6); } }
+/* Context menus (Menu in ed/Pop.tsx), in <body>. */
+.ed-menu { position: fixed; z-index: 190; min-width: 220px; max-width: 300px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-lift); transform-origin: top left; font: 13px/1.2 system-ui, sans-serif; }
+.ed-menu [role="menuitem"] { display: flex; width: 100%; align-items: center; gap: 10px; height: 30px; padding: 0 10px 0 8px; border-radius: 6px; text-align: left; color: var(--ink); outline: none; }
+.ed-menu [role="menuitem"]:is(:hover, :focus):not([aria-disabled]) { background: var(--surface-2); }
+.ed-menu [role="menuitem"][aria-disabled] { opacity: 0.45; cursor: default; }
+.ed-menu [role="menuitem"][data-danger] { color: #c0392b; }
+.ed-menu kbd { font: 12px system-ui, sans-serif; color: var(--muted); }
+.ed-menu-ic { display: inline-grid; place-items: center; width: 16px; color: var(--muted); }
+.ed-menu-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+@media (pointer: coarse) { .ed-menu [role="menuitem"] { height: 40px; } }
+/* Colour buttons (ed/Swatch.tsx). */
+.ed-swatch { display: inline-flex; }
+.ed-swatch-bar { display: block; width: 16px; height: 3px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.ed-swatch-pop { position: fixed; z-index: 190; width: 230px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-lift); transform-origin: top left; display: grid; gap: 8px; font-size: 13px; color: var(--ink); }
+.ed-swatch-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.ed-swatch-grid button { aspect-ratio: 1; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12); transition: transform 120ms var(--ease-out, ease-out); }
+.ed-swatch-grid button:hover { transform: scale(1.15); }
+.ed-swatch-grid button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.ed-swatch-none, .ed-swatch-more { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 6px; cursor: pointer; text-align: left; }
+.ed-swatch-none:hover, .ed-swatch-more:hover { background: var(--surface-2); }
+.ed-swatch-more input { width: 18px; height: 18px; padding: 0; border: 0; background: none; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) {
+  .ed-anim, .ed-anim[data-leaving], .ed-pop.ed-anim, .ed-pop.ed-anim[data-leaving] { animation-duration: 1ms !important; }
+  .ed-tip, .ed-tip[data-show], .ed-swatch-grid button { transition: none; }
+}
 .ed-main { position: relative; flex: 1 1 0; min-height: 0; min-width: 0; display: flex; gap: 8px; }
 .ed-work { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; }
 .ed-scroll { overflow: auto; overscroll-behavior: contain; }

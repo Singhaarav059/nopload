@@ -6,7 +6,10 @@
 export type Fmt = "general" | "number" | "thousands" | "int" | "currency" | "percent" | "date" | "time" | "text";
 export type Style = { b?: 1; i?: 1; u?: 1; s?: 1; color?: string; fill?: string; align?: "left" | "center" | "right"; fmt?: Fmt; dp?: number; cur?: string; size?: number; font?: string; wrap?: 1; border?: 1 };
 export type Cell = { v: string; s?: Style };
-export type Sheet = { name: string; cells: Record<string, Cell>; widths: Record<number, number>; heights: Record<number, number>; freeze?: 1; merges?: string[] };
+// A chart on a sheet: its kind, the cells it draws (labels in the first column, a series per
+// column after) and where it sits, in px from the top-left of the cells.
+export type SheetChart = { id: string; kind: string; range: string; x: number; y: number; w: number; h: number };
+export type Sheet = { name: string; cells: Record<string, Cell>; widths: Record<number, number>; heights: Record<number, number>; freeze?: 1; merges?: string[]; charts?: SheetChart[] };
 export type Book = { sheets: Sheet[] };
 
 export class FErr { code: string; constructor(code: string) { this.code = code; } toString() { return this.code; } }

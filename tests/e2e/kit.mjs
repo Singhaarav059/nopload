@@ -54,6 +54,18 @@ export async function open(page, path, { welcome, ...options } = {}) {
   }, null, { timeout: 20000 });
 }
 
+// A full editor's toolbar control by name, through the toolbar's More menu when it has
+// overflowed there (components/kit/custom/ed/Bar.tsx).
+export async function edTool(page, name, role = "button") {
+  const own = page.locator(".ed-bar-row").getByRole(role, { name, exact: true });
+  if (await own.count() && await own.first().isVisible()) return own.first();
+  // A More menu on its way out (it closes after each command) goes first.
+  await page.locator(".ed-more-pop[data-leaving]").waitFor({ state: "detached" });
+  const more = page.locator(".ed-more-pop");
+  if (!(await more.count())) await page.getByRole("button", { name: "More tools" }).click();
+  return more.getByRole(role, { name, exact: true }).first();
+}
+
 export const fixture = (f) => (f.startsWith("/") ? f : join(fixtures, f));
 export const pick = (page, files) => page.locator("input[type=file]").first().setInputFiles(files.map(fixture));
 
@@ -73,7 +85,7 @@ export async function suite(body) {
       try {
         results.push({ browser: name, label, ok: true, detail: (await fn()) ?? "" });
       } catch (e) {
-        results.push({ browser: name, label, ok: false, detail: e.message.split("\n")[0].slice(0, 200) });
+        results.push({ browser: name, label, ok: false, detail: process.env.FULL_ERR ? e.message.slice(0, 1500) : e.message.split("\n")[0].slice(0, 200) });
       }
       results.at(-1).ms = Date.now() - t0;
     };

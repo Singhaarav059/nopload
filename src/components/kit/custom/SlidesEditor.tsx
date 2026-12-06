@@ -16,6 +16,8 @@ import { N_, useKitT, type KitT } from "../words";
 import { fontBase, fontFaces } from "@/lib/office/faces";
 import { useEdFit } from "./ed/fit";
 import { Pop, Saved } from "./ed/Pop";
+import { EdBar } from "./ed/Bar";
+import { useEdTips } from "./ed/tips";
 import { clean } from "@/lib/kit/lib/docs";
 import {
   blankHtml, FONTS, fontStack, hasMark, LAYOUTS, newSlide, setMark, shapePath, SHAPES, stripStyle, TEMPLATES, themeOf, THEMES, tidy, toggleList, uid,
@@ -53,7 +55,7 @@ class History {
 function Tb({ on, label, hint, run, children }: { on: boolean; label: string; hint?: string; run: () => void; children: React.ReactNode }) {
   return (
     <button type="button" aria-pressed={on} aria-label={label} title={hint ? `${label} (${hint})` : label} onMouseDown={(e) => e.preventDefault()} onClick={run}
-      className={`icon-btn h-8 w-8 shrink-0 ${on ? "bg-[var(--accent-soft)] text-[var(--accent)]" : ""}`}>{children}</button>
+      className="icon-btn h-8 w-8 shrink-0">{children}</button>
   );
 }
 
@@ -138,6 +140,7 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
   const [screen, setScreen] = useState({ w: 1280, h: 720 });
   const [hist] = useState(() => new History());
   const root = useRef<HTMLDivElement>(null), phone = useEdFit(root);
+  useEdTips(root);
   const wrap = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), ed = useRef<HTMLDivElement>(null), show = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const drag = useRef<Drag | null>(null);
@@ -597,7 +600,8 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
         <select aria-label={t("Save as")} title={t("Save as")} className="field h-9 w-28 px-2 py-0 text-[13px] md:w-44" value={save} onChange={(e) => setSave(e.target.value)}><option value="pptx">PowerPoint (.pptx)</option><option value="pdf">PDF</option><option value="html">{t("Web page that presents")}</option></select>
         <button type="button" className="btn btn-primary h-9 px-3" aria-label={t("Save")} onClick={saveAs} disabled={busy}><Download size={16} /><span className="ed-hide-phone">{busy ? t("Saving…") : t("Save")}</span></button>
       </div>
-      <div className="ed-bar" data-wrap role="toolbar" aria-label={t("Slide tools")}>
+      <input ref={pic} type="file" accept="image/*" multiple className="sr-only" aria-label={t("Add pictures")} tabIndex={-1} onChange={(e) => { void addPictures(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
+      <EdBar label={t("Slide tools")}>
         <Tb on={false} label={t("Undo")} run={() => undo(-1)} hint="Ctrl+Z"><Undo2 size={15} /></Tb><Tb on={false} label={t("Redo")} run={() => undo(1)} hint="Ctrl+Y"><Redo2 size={15} /></Tb>{sep("s0")}
         <select aria-label={t("New slide")} title={t("New slide (Ctrl+M)")} className="field h-8 w-32 shrink-0 px-2 py-0 text-[13px]" value="" onChange={(e) => { if (e.target.value) addSlide(e.target.value as Layout); }}>
           <option value="">{t("+ New slide")}</option>{LAYOUTS.map(([key, l]) => <option key={key} value={key}>{named(t, LAYOUT_NAMES, key, l)}</option>)}
@@ -607,7 +611,6 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
           <option value="">{t("Shape")}</option>{SHAPES.map(([key, l]) => <option key={key} value={key}>{named(t, SHAPE_NAMES, key, l)}</option>)}
         </select>
         <Tb on={false} label={t("Picture")} run={() => pic.current?.click()}><ImagePlus size={15} /></Tb>
-        <input ref={pic} type="file" accept="image/*" multiple className="sr-only" aria-label={t("Add pictures")} tabIndex={-1} onChange={(e) => { void addPictures(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
         <Tb on={false} label={t("Table")} run={() => addTable()}><Table size={15} /></Tb>{sep("s1")}
         <select aria-label={t("Font")} title={t("Font")} className="field h-8 w-32 shrink-0 px-2 py-0 text-[13px]" value={fontNow} disabled={!boxes.length} onChange={(e) => boxStyle({ font: e.target.value }, "font-family")}>{FONTS.map((f) => <option key={f} value={f}>{f}</option>)}</select>
         <select aria-label={t("Text size")} title={t("Text size")} className="field h-8 w-16 shrink-0 px-2 py-0 text-[13px]" value={sizeNow} disabled={!boxes.length} onChange={(e) => boxStyle({ size: +e.target.value }, "font-size")}>{[...new Set([...SIZES, sizeNow])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{s}</option>)}</select>
@@ -649,7 +652,7 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
           const d = finishEdit(), h = e.target.value === "16:9" ? 540 : 720, r = h / d.h;
           commit({ ...d, h, slides: d.slides.map((s) => ({ ...s, els: s.els.map((x) => ({ ...x, y: Math.round(x.y * r), h: x.kind === "image" ? x.h : Math.round(x.h * r) })) })) });
         }}><option value="16:9">16:9</option><option value="4:3">4:3</option></select>
-      </div>
+      </EdBar>
 
       <div className="ed-main">
         <div className="ed-scroll order-2 flex min-w-0 flex-none gap-2 pb-1 max-md:overflow-y-hidden md:order-1 md:w-[156px] md:flex-col md:overflow-x-hidden">
@@ -705,13 +708,11 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
             onChange={(e) => { const v = e.target.value; setDeckRaw((d) => { const n = { ...d, slides: d.slides.map((s, i) => (i === cur ? { ...s, notes: v } : s)) }; persist(n, name); return n; }); }}
             onBlur={keepNotes} />
           {editing && inTbl && <div className="absolute left-2 top-2 z-20 flex items-center gap-1 rounded-[12px] border border-line bg-[var(--surface)] p-1 shadow-[var(--shadow-lift)]"><TableTools run={tableOp} /></div>}
-          {panel === "new" && (
-            <Pop title={t("Start from")} onClose={() => setPanel("")}>
-              <div className="grid gap-2">
-                {TEMPLATES.map(([key, n, make]) => <button key={key} type="button" className="btn h-9 justify-start" onClick={() => { start(make(), key === "blank" ? t("Presentation") : named(t, TEMPLATE_NAMES, key, n)); setPanel(""); }}>{named(t, TEMPLATE_NAMES, key, n)}</button>)}
-              </div>
-            </Pop>
-          )}
+          <Pop open={panel === "new"} title={t("Start from")} onClose={() => setPanel("")}>
+            <div className="grid gap-2">
+              {TEMPLATES.map(([key, n, make]) => <button key={key} type="button" className="btn h-9 justify-start" onClick={() => { start(make(), key === "blank" ? t("Presentation") : named(t, TEMPLATE_NAMES, key, n)); setPanel(""); }}>{named(t, TEMPLATE_NAMES, key, n)}</button>)}
+            </div>
+          </Pop>
           <Saved out={out} err={err} busy={busy} tool={tool} onClose={() => { setOut(null); setErr(""); }} />
         </div>
       </div>

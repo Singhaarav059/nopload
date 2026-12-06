@@ -112,8 +112,10 @@ export async function readBook(file: File): Promise<Book> {
 }
 
 // As .xlsx. With `shown`, every cell is written as the text it shows (for the PDF,
-// which is drawn from the workbook's text).
-export async function writeBook(book: Book, opts: { shown?: boolean } = {}): Promise<Blob> {
+// which is drawn from the workbook's text). `images` are pictures placed over a sheet (its
+// charts, drawn as PNG): at a column and row (fractions go part-way into the cell), in px.
+export type SheetImage = { si: number; png: string; col: number; row: number; w: number; h: number };
+export async function writeBook(book: Book, opts: { shown?: boolean; images?: SheetImage[] } = {}): Promise<Blob> {
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
   wb.creator = "AllKit";
@@ -145,6 +147,11 @@ export async function writeBook(book: Book, opts: { shown?: boolean } = {}): Pro
       if (s.fill) x.fill = { type: "pattern", pattern: "solid", fgColor: { argb: argb(s.fill) } };
       if (s.align || s.wrap) x.alignment = { ...(s.align ? { horizontal: s.align } : {}), ...(s.wrap ? { wrapText: true, vertical: "top" } : {}) };
       if (s.border) { const t = { style: "thin" as const, color: { argb: "FF7F7F7F" } }; x.border = { top: t, left: t, bottom: t, right: t }; }
+    }
+    for (const img of opts.images ?? []) {
+      if (img.si !== si) continue;
+      const id = wb.addImage({ base64: img.png, extension: "png" });
+      ws.addImage(id, { tl: { col: img.col, row: img.row } as import("exceljs").Anchor, ext: { width: img.w, height: img.h } });
     }
   });
   const buf = await wb.xlsx.writeBuffer();

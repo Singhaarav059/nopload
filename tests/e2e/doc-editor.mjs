@@ -7,7 +7,7 @@
 //   node tests/e2e/doc-editor.mjs chromium
 import JSZip from "jszip";
 import { PDFDocument } from "pdf-lib";
-import { open, suite } from "./kit.mjs";
+import { edTool, open, suite } from "./kit.mjs";
 
 async function write(page) {
   await open(page, "/en/document-editor");
@@ -23,10 +23,10 @@ async function write(page) {
   await page.keyboard.press("ControlOrMeta+b"); await page.keyboard.type("24 percent"); await page.keyboard.press("ControlOrMeta+b");
   await page.keyboard.type(" this quarter.");
   await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Bullets" }).click();
+  await (await edTool(page, "Bullets")).click();
   await page.keyboard.type("North region"); await page.keyboard.press("Enter");
   await page.keyboard.type("South region"); await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Table" }).click();
+  await (await edTool(page, "Table")).click();
   await page.getByRole("button", { name: "3 × 3" }).click();
   await page.keyboard.type("Region"); await page.keyboard.press("Tab"); await page.keyboard.type("Q3"); await page.keyboard.press("Tab"); await page.keyboard.type("Q4");
   return doc;
@@ -80,13 +80,13 @@ await suite(async ({ browser, test }) => {
       const html = async () => (await doc.innerHTML()).replace(/ style="[^"]*"/g, "");
       const expect = async (want, step) => { const h = await html(); if (h !== want) throw new Error(`${step}: ${h}`); };
       await page.keyboard.type("First"); await page.keyboard.press("Enter"); await page.keyboard.type("Second");
-      await page.getByRole("button", { name: "Bullets" }).click();
+      await (await edTool(page, "Bullets")).click();
       await page.keyboard.type("X");
       await expect("<p>First</p><ul><li>SecondX</li></ul>", "bullets keep the cursor at the end");
       await page.keyboard.press("Enter"); await page.keyboard.type("Third");
-      await page.getByRole("button", { name: "Numbering" }).click();
+      await (await edTool(page, "Numbering")).click();
       await expect("<p>First</p><ol><li>SecondX</li><li>Third</li></ol>", "numbering switches the whole list");
-      await page.getByRole("button", { name: "Numbering" }).click();
+      await (await edTool(page, "Numbering")).click();
       await expect("<p>First</p><ol><li>SecondX</li></ol><p>Third</p>", "numbering off for one item");
       await page.keyboard.press("ControlOrMeta+z");
       await expect("<p>First</p><ol><li>SecondX</li><li>Third</li></ol>", "undo");
