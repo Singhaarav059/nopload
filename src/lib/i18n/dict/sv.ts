@@ -2893,6 +2893,28 @@ const d: { [K in DictKey]?: string } = {
   "ws.sheetFront": "framsida",
   "ws.sheetBack": "baksida",
   "ws.sheetMore": "och {n} ark till",
+  // Tactile (12-07): the desk, its folders and piles
+  "home.deskTitle": "Vad fixar vi i dag?",
+  "home.folders": "Mappar",
+  "home.foldersCount": "{f} mappar · {n} verktyg",
+  "home.recentDevice": "Senaste på den här enheten",
+  "home.recentEmpty": "Inget här än. PDF:er du öppnar i läsaren samlas här, bara på den här enheten.",
+  "home.seeAll": "Visa alla {n}",
+  "home.toolsWord": "verktyg",
+  "home.closeFolder": "Stäng den här mappen",
+  "home.everyTool": "Varje verktyg, familj för familj",
+  "desk.filter": "Filtrera de här verktygen",
+  "desk.shown": "{n} av {total}",
+  "desk.none": "Inget på det här skrivbordet matchar.",
+  "desk.all": "Allt",
+  "desk.pile.convert": "Konvertera",
+  "desk.pile.shape": "Ändra storlek och förminska",
+  "desk.pile.edit": "Redigera och rensa",
+  "desk.pile.make": "Skapa och generera",
+  "desk.pile.check": "Kontrollera och läs",
+  "desk.pile.more": "Mer på det här skrivbordet",
+  "tp.nextWith": "Nästa, med den här filen",
+  "tp.steps": "Så går det till",
 };
 
 export default d;

@@ -2893,6 +2893,28 @@ const d: { [K in DictKey]?: string } = {
   "ws.sheetFront": "anverso",
   "ws.sheetBack": "reverso",
   "ws.sheetMore": "y {n} hojas más",
+  // Tactile (12-07): the desk, its folders and piles
+  "home.deskTitle": "¿Qué arreglamos hoy?",
+  "home.folders": "Carpetas",
+  "home.foldersCount": "{f} carpetas · {n} herramientas",
+  "home.recentDevice": "Recientes en este dispositivo",
+  "home.recentEmpty": "Aún no hay nada. Los PDF que abras en el lector se reúnen aquí, solo en este dispositivo.",
+  "home.seeAll": "Ver las {n}",
+  "home.toolsWord": "herramientas",
+  "home.closeFolder": "Cerrar esta carpeta",
+  "home.everyTool": "Todas las herramientas, familia por familia",
+  "desk.filter": "Filtrar estas herramientas",
+  "desk.shown": "{n} de {total}",
+  "desk.none": "Nada en este escritorio coincide.",
+  "desk.all": "Todo",
+  "desk.pile.convert": "Convertir",
+  "desk.pile.shape": "Cambiar tamaño y reducir",
+  "desk.pile.edit": "Editar y limpiar",
+  "desk.pile.make": "Crear y generar",
+  "desk.pile.check": "Revisar y leer",
+  "desk.pile.more": "Más en este escritorio",
+  "tp.nextWith": "A continuación, con este archivo",
+  "tp.steps": "Cómo funciona",
 };
 
 export default d;

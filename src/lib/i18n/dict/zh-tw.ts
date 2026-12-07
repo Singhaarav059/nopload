@@ -2893,6 +2893,28 @@ const d: { [K in DictKey]?: string } = {
   "ws.sheetFront": "正面",
   "ws.sheetBack": "背面",
   "ws.sheetMore": "另有 {n} 張",
+  // Tactile (12-07): the desk, its folders and piles
+  "home.deskTitle": "今天要修什麼？",
+  "home.folders": "資料夾",
+  "home.foldersCount": "{f} 個資料夾 · {n} 個工具",
+  "home.recentDevice": "此裝置上的最近項目",
+  "home.recentEmpty": "這裡還沒有內容。你在閱讀器中開啟的 PDF 會彙集到這裡，僅保存在此裝置上。",
+  "home.seeAll": "查看全部 {n} 個",
+  "home.toolsWord": "個工具",
+  "home.closeFolder": "關閉此資料夾",
+  "home.everyTool": "所有工具，依系列分類",
+  "desk.filter": "篩選這些工具",
+  "desk.shown": "共 {total} 個，顯示 {n} 個",
+  "desk.none": "這張桌面上沒有符合的內容。",
+  "desk.all": "全部",
+  "desk.pile.convert": "轉換",
+  "desk.pile.shape": "調整大小與壓縮",
+  "desk.pile.edit": "編輯與清理",
+  "desk.pile.make": "製作與產生",
+  "desk.pile.check": "檢查與閱讀",
+  "desk.pile.more": "此桌面上的更多工具",
+  "tp.nextWith": "接下來，用這個檔案",
+  "tp.steps": "流程如下",
 };
 
 export default d;

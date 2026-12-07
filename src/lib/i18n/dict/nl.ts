@@ -2893,6 +2893,28 @@ const d: { [K in DictKey]?: string } = {
   "ws.sheetFront": "voorkant",
   "ws.sheetBack": "achterkant",
   "ws.sheetMore": "en nog {n} vellen",
+  // Tactile (12-07): the desk, its folders and piles
+  "home.deskTitle": "Wat gaan we vandaag repareren?",
+  "home.folders": "Mappen",
+  "home.foldersCount": "{f} mappen · {n} tools",
+  "home.recentDevice": "Recent op dit apparaat",
+  "home.recentEmpty": "Nog niets hier. PDF's die je in de lezer opent, verzamelen zich hier, alleen op dit apparaat.",
+  "home.seeAll": "Bekijk alle {n}",
+  "home.toolsWord": "tools",
+  "home.closeFolder": "Sluit deze map",
+  "home.everyTool": "Elke tool, familie voor familie",
+  "desk.filter": "Filter deze tools",
+  "desk.shown": "{n} van {total}",
+  "desk.none": "Niets op dit bureau komt overeen.",
+  "desk.all": "Alles",
+  "desk.pile.convert": "Converteren",
+  "desk.pile.shape": "Formaat wijzigen en verkleinen",
+  "desk.pile.edit": "Bewerken en opschonen",
+  "desk.pile.make": "Maken en genereren",
+  "desk.pile.check": "Controleren en lezen",
+  "desk.pile.more": "Meer op dit bureau",
+  "tp.nextWith": "Hierna, met dit bestand",
+  "tp.steps": "Zo werkt het",
 };
 
 export default d;

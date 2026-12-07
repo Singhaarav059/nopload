@@ -2893,6 +2893,28 @@ const d: { [K in DictKey]?: string } = {
   "ws.sheetFront": "ముందు",
   "ws.sheetBack": "వెనుక",
   "ws.sheetMore": "ఇంకా {n} షీట్లు",
+  // Tactile (12-07): the desk, its folders and piles
+  "home.deskTitle": "ఈ రోజు ఏమి సరిచేద్దాం?",
+  "home.folders": "ఫోల్డర్లు",
+  "home.foldersCount": "{f} ఫోల్డర్లు · {n} టూల్స్",
+  "home.recentDevice": "ఈ పరికరంలో ఇటీవలివి",
+  "home.recentEmpty": "ఇక్కడ ఇంకా ఏమీ లేదు. రీడర్‌లో తెరిచిన PDFలు ఇక్కడ చేరతాయి, ఈ పరికరంలో మాత్రమే.",
+  "home.seeAll": "మొత్తం {n} చూడండి",
+  "home.toolsWord": "టూల్స్",
+  "home.closeFolder": "ఈ ఫోల్డర్‌ను మూసివేయి",
+  "home.everyTool": "ప్రతి టూల్, కుటుంబం వారీగా",
+  "desk.filter": "ఈ టూల్స్‌ను ఫిల్టర్ చేయండి",
+  "desk.shown": "{total}లో {n}",
+  "desk.none": "ఈ డెస్క్‌పై ఏదీ సరిపోలలేదు.",
+  "desk.all": "అన్నీ",
+  "desk.pile.convert": "మార్చు",
+  "desk.pile.shape": "పరిమాణం మార్చి తగ్గించు",
+  "desk.pile.edit": "సవరించి శుభ్రం చేయి",
+  "desk.pile.make": "సృష్టించి జనరేట్ చేయి",
+  "desk.pile.check": "తనిఖీ చేసి చదవండి",
+  "desk.pile.more": "ఈ డెస్క్‌పై మరిన్ని",
+  "tp.nextWith": "తర్వాత, ఈ ఫైల్‌తో",
+  "tp.steps": "ఇది ఎలా సాగుతుంది",
 };
 
 export default d;

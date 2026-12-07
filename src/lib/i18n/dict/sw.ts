@@ -2893,6 +2893,28 @@ const d: { [K in DictKey]?: string } = {
   "ws.sheetFront": "mbele",
   "ws.sheetBack": "nyuma",
   "ws.sheetMore": "na karatasi {n} zaidi",
+  // Tactile (12-07): the desk, its folders and piles
+  "home.deskTitle": "Leo tunarekebisha nini?",
+  "home.folders": "Folda",
+  "home.foldersCount": "Folda {f} · zana {n}",
+  "home.recentDevice": "Za hivi karibuni kwenye kifaa hiki",
+  "home.recentEmpty": "Bado hakuna kitu hapa. PDF unazofungua kwenye kisomaji hukusanyika hapa, kwenye kifaa hiki tu.",
+  "home.seeAll": "Tazama zote {n}",
+  "home.toolsWord": "zana",
+  "home.closeFolder": "Funga folda hii",
+  "home.everyTool": "Kila zana, familia kwa familia",
+  "desk.filter": "Chuja zana hizi",
+  "desk.shown": "{n} kati ya {total}",
+  "desk.none": "Hakuna kinacholingana kwenye dawati hili.",
+  "desk.all": "Vyote",
+  "desk.pile.convert": "Badilisha",
+  "desk.pile.shape": "Badilisha ukubwa na punguza",
+  "desk.pile.edit": "Hariri na safisha",
+  "desk.pile.make": "Tengeneza na zalisha",
+  "desk.pile.check": "Kagua na soma",
+  "desk.pile.more": "Zaidi kwenye dawati hili",
+  "tp.nextWith": "Kinachofuata, na faili hii",
+  "tp.steps": "Inavyokwenda",
 };
 
 export default d;

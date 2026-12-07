@@ -2893,6 +2893,28 @@ const d: { [K in DictKey]?: string } = {
   "ws.sheetFront": "mặt trước",
   "ws.sheetBack": "mặt sau",
   "ws.sheetMore": "và {n} tờ nữa",
+  // Tactile (12-07): the desk, its folders and piles
+  "home.deskTitle": "Hôm nay ta sửa gì?",
+  "home.folders": "Thư mục",
+  "home.foldersCount": "{f} thư mục · {n} công cụ",
+  "home.recentDevice": "Gần đây trên thiết bị này",
+  "home.recentEmpty": "Chưa có gì. Các tệp PDF bạn mở trong trình đọc sẽ tập hợp ở đây, chỉ trên thiết bị này.",
+  "home.seeAll": "Xem cả {n}",
+  "home.toolsWord": "công cụ",
+  "home.closeFolder": "Đóng thư mục này",
+  "home.everyTool": "Mọi công cụ, từng nhóm một",
+  "desk.filter": "Lọc các công cụ này",
+  "desk.shown": "{n} trên {total}",
+  "desk.none": "Không có gì trên bàn này khớp.",
+  "desk.all": "Tất cả",
+  "desk.pile.convert": "Chuyển đổi",
+  "desk.pile.shape": "Đổi kích thước và thu nhỏ",
+  "desk.pile.edit": "Chỉnh sửa và dọn dẹp",
+  "desk.pile.make": "Tạo và sinh",
+  "desk.pile.check": "Kiểm tra và đọc",
+  "desk.pile.more": "Thêm trên bàn này",
+  "tp.nextWith": "Tiếp theo, với tệp này",
+  "tp.steps": "Cách thực hiện",
 };
 
 export default d;

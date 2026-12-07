@@ -2893,6 +2893,28 @@ const d: { [K in DictKey]?: string } = {
   "ws.sheetFront": "depan",
   "ws.sheetBack": "belakang",
   "ws.sheetMore": "dan {n} helaian lagi",
+  // Tactile (12-07): the desk, its folders and piles
+  "home.deskTitle": "Apa yang kita baiki hari ini?",
+  "home.folders": "Folder",
+  "home.foldersCount": "{f} folder · {n} alat",
+  "home.recentDevice": "Terkini pada peranti ini",
+  "home.recentEmpty": "Belum ada apa-apa. PDF yang anda buka dalam pembaca terkumpul di sini, hanya pada peranti ini.",
+  "home.seeAll": "Lihat semua {n}",
+  "home.toolsWord": "alat",
+  "home.closeFolder": "Tutup folder ini",
+  "home.everyTool": "Setiap alat, keluarga demi keluarga",
+  "desk.filter": "Tapis alat ini",
+  "desk.shown": "{n} daripada {total}",
+  "desk.none": "Tiada yang sepadan di meja ini.",
+  "desk.all": "Semua",
+  "desk.pile.convert": "Tukar",
+  "desk.pile.shape": "Ubah saiz dan kecilkan",
+  "desk.pile.edit": "Edit dan bersihkan",
+  "desk.pile.make": "Cipta dan jana",
+  "desk.pile.check": "Semak dan baca",
+  "desk.pile.more": "Lagi di meja ini",
+  "tp.nextWith": "Seterusnya, dengan fail ini",
+  "tp.steps": "Beginilah caranya",
 };
 
 export default d;

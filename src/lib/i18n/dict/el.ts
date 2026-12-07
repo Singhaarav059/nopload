@@ -2893,6 +2893,28 @@ const d: { [K in DictKey]?: string } = {
   "ws.sheetFront": "εμπρός",
   "ws.sheetBack": "πίσω",
   "ws.sheetMore": "και άλλα {n} φύλλα",
+  // Tactile (12-07): the desk, its folders and piles
+  "home.deskTitle": "Τι θα φτιάξουμε σήμερα;",
+  "home.folders": "Φάκελοι",
+  "home.foldersCount": "{f} φάκελοι · {n} εργαλεία",
+  "home.recentDevice": "Πρόσφατα σε αυτή τη συσκευή",
+  "home.recentEmpty": "Δεν υπάρχει τίποτα ακόμη. Τα PDF που ανοίγετε στον αναγνώστη συγκεντρώνονται εδώ, μόνο σε αυτή τη συσκευή.",
+  "home.seeAll": "Δείτε και τα {n}",
+  "home.toolsWord": "εργαλεία",
+  "home.closeFolder": "Κλείσιμο αυτού του φακέλου",
+  "home.everyTool": "Κάθε εργαλείο, οικογένεια προς οικογένεια",
+  "desk.filter": "Φιλτράρισμα εργαλείων",
+  "desk.shown": "{n} από {total}",
+  "desk.none": "Τίποτα σε αυτό το γραφείο δεν ταιριάζει.",
+  "desk.all": "Όλα",
+  "desk.pile.convert": "Μετατροπή",
+  "desk.pile.shape": "Αλλαγή μεγέθους και συμπίεση",
+  "desk.pile.edit": "Επεξεργασία και καθαρισμός",
+  "desk.pile.make": "Δημιουργία και παραγωγή",
+  "desk.pile.check": "Έλεγχος και ανάγνωση",
+  "desk.pile.more": "Περισσότερα σε αυτό το γραφείο",
+  "tp.nextWith": "Στη συνέχεια, με αυτό το αρχείο",
+  "tp.steps": "Πώς γίνεται",
 };
 
 export default d;
