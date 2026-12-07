@@ -2976,6 +2976,28 @@ const en = {
   "ws.printedTurned": "{n|one:# page turned upright.|other:# pages turned upright.}",
   "ws.printedUnread": "{n|one:# page has no number and stays after the page before it.|other:# pages have no number and stay after the page before them.}",
   "ws.printedChip": "Printed number {n}",
+  // Tactile (12-07): the desk, its folders and piles
+  "home.deskTitle": "What are we fixing today?",
+  "home.folders": "Folders",
+  "home.foldersCount": "{f} folders · {n} tools",
+  "home.recentDevice": "Recent on this device",
+  "home.recentEmpty": "Nothing here yet. PDFs you open in the reader gather here, kept on this device only.",
+  "home.seeAll": "See all {n}",
+  "home.toolsWord": "tools",
+  "home.closeFolder": "Close this folder",
+  "home.everyTool": "Every tool, family by family",
+  "desk.filter": "Filter these tools",
+  "desk.shown": "{n} of {total}",
+  "desk.none": "Nothing on this desk matches.",
+  "desk.all": "Everything",
+  "desk.pile.convert": "Convert",
+  "desk.pile.shape": "Resize and shrink",
+  "desk.pile.edit": "Edit and clean",
+  "desk.pile.make": "Make and generate",
+  "desk.pile.check": "Check and read",
+  "desk.pile.more": "More on this desk",
+  "tp.nextWith": "Next, with this file",
+  "tp.steps": "How it goes",
 };
 
 export default en;

@@ -10,52 +10,46 @@ import { FAMILIES } from "@/lib/kit/types";
 
 const noop = () => () => {};
 
+// Tactile (12-07): the desk's front edge. Two short lines at the very bottom:
+// the name, the promise and the coffee link beside the site's places; then
+// the families and the copyright. Quiet on purpose; the tools stay the focus.
 export function Footer() {
   const { t, href } = useI18n();
   const year = useSyncExternalStore(noop, () => new Date().getFullYear(), () => null);
-
 
   // The contact page works in both builds once the operator's contact is an
   // email address (the static one opens the visitor's email app); otherwise
   // the static build links to the operator's page, or the repository's issues.
   const contact = !STATIC || OPERATOR.contactHref.startsWith("mailto:") ? "/contact" : OPERATOR.contactHref || (REPO_URL ? `${REPO_URL}/issues` : null);
-  const company: [string, string][] = [[t("foot.about"), "/about"], [t("foot.security"), "/security"]];
-  if (contact) company.push([t("foot.contact"), contact]);
-  if (REPO_URL) company.push([t("foot.source"), REPO_URL]);
-  const cols: { title: string; links: [string, string][] }[] = [
-    { title: t("foot.product"), links: [[t("nav.allTools"), "/"], [t("nav.workflows"), "/workflows"], [t("foot.features"), "/features"]] },
-    { title: t("foot.company"), links: company },
-    { title: t("foot.help"), links: [[t("foot.faq"), "/faq"], [t("foot.guide"), "/guide"]] },
-    { title: t("foot.legal"), links: [[t("foot.privacy"), "/privacy"], [t("foot.terms"), "/terms"], [t("foot.cookies"), "/cookies"], [t("foot.licenses"), "/licenses"]] },
+  const links: [string, string][] = [
+    [t("nav.workflows"), "/workflows"], [t("foot.guide"), "/guide"], [t("foot.faq"), "/faq"], [t("foot.features"), "/features"],
+    [t("foot.about"), "/about"], [t("foot.security"), "/security"],
+    ...(contact ? [[t("foot.contact"), contact] as [string, string]] : []),
+    [t("foot.privacy"), "/privacy"], [t("foot.terms"), "/terms"], [t("foot.cookies"), "/cookies"], [t("foot.licenses"), "/licenses"],
+    ...(REPO_URL ? [[t("foot.source"), REPO_URL] as [string, string]] : []),
   ];
-
   const link = ([label, path]: [string, string]) => /^(https?|mailto):/.test(path)
     ? <a href={path} className="ft-a">{label}</a>
     : <Link href={href(path)} className="ft-a">{label}</Link>;
 
-  // A compact footer at the very bottom: the name and one line with the coffee link, four short link
-  // lists, the families as one line of links, the copyright. Quiet on purpose; the tools stay the focus.
   return (
-    <footer data-site-footer className="ft2">
-      <div className="ft2-in">
-        <div className="ft2-brand">
-          <Link href={href("/")} className="ft2-name" aria-label={`${BRAND.name}: ${t("nav.home")}`}>{BRAND.name}</Link>
-          <p className="ft2-tag">{t("foot.tagline")}</p>
-          <CoffeeLink where="footer" className="ft2-coffee"><CoffeeCup size={18} />{t("support.coffee")}</CoffeeLink>
+    <footer data-site-footer className="tk-ft">
+      <div className="tk-ft-in">
+        <div className="tk-ft-brand">
+          <Link href={href("/")} className="tk-ft-name" aria-label={`${BRAND.name}: ${t("nav.home")}`}>{BRAND.name}</Link>
+          <span className="tk-ft-tag">{t("foot.tagline")}</span>
+          <CoffeeLink where="footer" className="tk-ft-coffee"><CoffeeCup size={16} />{t("support.coffee")}</CoffeeLink>
         </div>
-        {cols.map((c) => (
-          <nav key={c.title} className="ft2-col" aria-label={c.title}>
-            <p className="ft2-h">{c.title}</p>
-            <ul>{c.links.map((l) => <li key={l[1]}>{link(l)}</li>)}</ul>
-          </nav>
-        ))}
+        <nav aria-label={t("foot.company")} className="tk-ft-links">
+          <ul>{links.map((l) => <li key={l[1]}>{link(l)}</li>)}</ul>
+        </nav>
       </div>
-      <div className="ft2-in ft2-bottom">
-        <nav aria-label={t("nav.families")} className="ft2-fams" lang="en">
+      <div className="tk-ft-in tk-ft-low">
+        <nav aria-label={t("nav.families")} className="tk-ft-fams" lang="en">
           <Link className="ft-a" href={`${href("/")}#family-pdf`}>PDF</Link>
           {FAMILIES.filter((f) => f.id !== "pdf").map((f) => <Link key={f.id} className="ft-a" href={`/en/${f.slug}`}>{f.name}</Link>)}
         </nav>
-        <p className="ft2-small">{t("foot.rights", { year: year ?? "", brand: BRAND.name })}</p>
+        <p className="tk-ft-small">{t("foot.rights", { year: year ?? "", brand: BRAND.name })}</p>
       </div>
     </footer>
   );
