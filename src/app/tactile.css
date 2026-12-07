@@ -477,6 +477,8 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
   .tk-h1-tool { font-size: 26px; }
   .tk-sheet { min-height: 0; margin: 0 calc(-1 * var(--tk-gut) + 6px); padding: 10px; border-width: 1.5px; border-radius: 18px; }
   .tk-bare .tk-sheet { margin: 0; }
+  /* the tool first: its facts (said again in the steps and privacy cards below) stay off the phone's first screen */
+  .tk-tool .tool-facts { display: none !important; }
   .tk-grab { display: flex; align-items: center; justify-content: center; gap: 8px; position: relative; width: 100%; min-height: 40px; padding: 10px 0 6px; font-size: 13.5px; font-weight: 600; color: var(--tk-ink); }
   .tk-grab-bar { position: absolute; top: 4px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 4px; background: var(--line-strong); }
   .tk-grab-chev { width: 7px; height: 7px; border-left: 2px solid currentColor; border-top: 2px solid currentColor; rotate: 45deg; translate: 0 2px; transition: rotate .2s; }
