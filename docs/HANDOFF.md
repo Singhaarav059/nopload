@@ -93,7 +93,7 @@ npx tsc --noEmit -p . && npx eslint <files>
 **Decided (Aarav, 2026-12-07):** jpg-to-pdf and pdf-to-jpg stay separate tools; don't fold them into Convert Images.
 
 ## Open items, in order
-1. **Live Lighthouse** after the deploy (only the local build was measured): `npx lighthouse https://allkit.site/en/... --chrome-flags="--headless=new --host-resolver-rules='MAP allkit.site 104.21.48.198'"`.
+1. ~~Live Lighthouse~~ done 12-07 (mobile, live): home 93 (LCP 2.6 s, just over target), merge-pdf 94, spreadsheet-editor 93, image-converter 95, text-format-converter 96, json-formatter 96; CLS ≈ 0 everywhere. Home LCP needs 0.1 s.
 2. **`tests/e2e/ai-images.mjs` is out of date:** its 5 remover tests look for the old settings panel; the remover has its own screen (`CutoutRefine.tsx`) and works.
 3. **Text editing gaps:**
    - Text under 10 px at 1× still misreads now and then; Arial's I and l are the same shape, so "Illegal" can read "lllegal".
