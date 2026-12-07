@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AllKit · Canvas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600;700&display=block" rel="stylesheet">
+<style>
+:root{--ink:#1F2B4D;--ink2:#5A6378;--ink3:#8B92A3;--tan:#F7941D;--bg:#EDEDEA;--paper:#fff;--line:#DCDCD6}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{font-family:"Instrument Sans",system-ui,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+.canvas{position:fixed;inset:0;background-color:var(--bg);background-image:radial-gradient(#D3D3CD 1px,transparent 1.2px);background-size:26px 26px;overflow:hidden}
+#world{position:absolute;left:0;top:0;width:1440px;height:900px;transform-origin:0 0}
+/* chrome */
+.chrome{position:fixed;left:0;right:0;top:0;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;z-index:20;pointer-events:none}
+.chrome>*{pointer-events:auto}
+.pill{display:flex;align-items:center;gap:2px;background:rgba(255,255,255,.86);backdrop-filter:blur(8px);border:1px solid #E2E2DD;border-radius:12px;padding:4px;box-shadow:0 1px 2px rgba(31,43,77,.06)}
+.pill b{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;color:var(--ink2)}
+.pill b.on{background:#F1F1EE;color:var(--ink)}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;letter-spacing:-.01em;padding:0 10px 0 6px}
+.logo i{width:22px;height:22px;border-radius:6px;background:var(--ink);display:grid;place-items:center}
+.search{width:520px;height:42px;display:flex;align-items:center;gap:10px;padding:0 8px 0 14px;background:#fff;border:1px solid #DFDFD9;border-radius:14px;box-shadow:0 1px 2px rgba(31,43,77,.05),0 8px 24px -12px rgba(31,43,77,.18);font-size:14.5px;color:var(--ink3)}
+.search #q{flex:1}
+.kbd{font:500 11px "IBM Plex Mono",monospace;color:var(--ink2);border:1px solid #E1E1DB;border-radius:6px;padding:3px 6px;background:#FAFAF8}
+.right{display:flex;gap:10px;align-items:center}
+.chip{font:500 11.5px "IBM Plex Mono",monospace;color:var(--ink2);display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.86);border:1px solid #E2E2DD;border-radius:10px;padding:8px 10px}
+.chip .dot{width:7px;height:7px;border-radius:50%;background:var(--tan)}
+.foot{position:fixed;bottom:18px;z-index:20;font:500 11.5px "IBM Plex Mono",monospace;color:var(--ink3)}
+.foot.l{left:22px}.foot .ph{display:none}@media(max-width:600px){.foot .dk{display:none}.foot .ph{display:inline}}.foot.r{right:20px}
+.zoom{display:flex;align-items:center;gap:0}.zoom b{width:28px;height:28px}
+.zoom em{font-style:normal;font:500 11.5px "IBM Plex Mono",monospace;color:var(--ink2);padding:0 6px}
+/* clusters */
+.cl{position:absolute;padding:36px 14px 10px;border-radius:18px;transition:transform .35s cubic-bezier(.2,.8,.2,1);cursor:zoom-in}
+.cl:hover,.cl.hov{transform:translateY(-4px)}
+.cl.hov::before,.cl:hover::before{content:"";position:absolute;inset:-6px;border-radius:22px;border:1.5px dashed rgba(31,43,77,.22)}
+.note{position:absolute;left:-6px;top:-14px;padding:7px 12px 6px;font-family:Caveat,cursive;font-weight:700;font-size:24px;line-height:.9;color:var(--ink);box-shadow:0 1px 1px rgba(0,0,0,.05),0 6px 12px -6px rgba(31,43,77,.25);z-index:3}
+.note small{display:block;font:500 10.5px "IBM Plex Mono",monospace;color:rgba(31,43,77,.62);margin-top:3px}
+.objs{display:flex;align-items:flex-end;gap:14px}
+.o{display:flex;flex-direction:column;align-items:center;gap:8px}
+.o svg{display:block;filter:drop-shadow(0 1px 1px rgba(31,43,77,.08)) drop-shadow(0 8px 10px rgba(31,43,77,.12));transition:transform .3s}
+.o:hover svg{transform:translateY(-3px) rotate(0deg)!important}
+.o span{font-size:12px;font-weight:500;color:var(--ink);white-space:nowrap}
+.tip{position:absolute;right:-14px;bottom:-30px;background:var(--ink);color:#fff;font-size:12px;font-weight:500;padding:6px 10px;border-radius:8px;white-space:nowrap;display:none}
+.cl.hov .tip{display:block}
+.tip kbd{font:500 10px "IBM Plex Mono";opacity:.7;margin-left:6px}
+#cursor{position:fixed;z-index:50;width:22px;height:22px;pointer-events:none;left:0;top:0}
+/* tool view */
+#tool{position:fixed;inset:0;z-index:10;display:none}
+.s-tool #tool,.s-anim #tool{display:block}
+.s-tool #cv,.s-tool .foot{opacity:0}
+.crumb{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink2);padding:0 12px 0 4px}
+.crumb strong{color:var(--ink);font-weight:600}
+.lft{position:absolute;left:72px;top:150px;width:300px}
+.lft h1{font-size:46px;font-weight:600;letter-spacing:-.03em;line-height:1}
+.lft p{margin-top:14px;font-size:15px;line-height:1.5;color:var(--ink2)}
+.meta{margin-top:30px;display:grid;grid-template-columns:auto 1fr;gap:9px 18px;font:400 11.5px "IBM Plex Mono",monospace;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em}
+.meta b{font-weight:500;color:var(--ink);text-transform:none;letter-spacing:0}
+.tray{position:absolute;left:56px;top:612px}
+.tray p{position:absolute;left:0;right:0;top:118px;text-align:center;font-size:13px;color:var(--ink2)}
+.tray p u{color:var(--ink);text-decoration-color:var(--tan);text-underline-offset:3px;text-decoration-thickness:2px}
+.docs{position:absolute;left:470px;top:150px;display:flex;gap:56px;align-items:flex-end}
+.doc{position:relative;display:flex;flex-direction:column;align-items:center;gap:12px}
+.doc svg{filter:drop-shadow(0 1px 1px rgba(31,43,77,.08)) drop-shadow(0 14px 18px rgba(31,43,77,.14))}
+.doc .n{position:absolute;top:-12px;left:-12px;width:28px;height:28px;border-radius:50%;background:var(--tan);color:var(--ink);font-weight:700;font-size:13px;display:grid;place-items:center;box-shadow:0 2px 6px rgba(247,148,29,.35);z-index:2}
+.doc .fn{font-size:13px;font-weight:600}
+.doc .fs{font:400 11px "IBM Plex Mono",monospace;color:var(--ink3);margin-top:-8px}
+.doc.sel svg{outline:2px solid var(--ink);outline-offset:6px;border-radius:3px}
+.arrow{position:absolute;top:96px;font:500 18px "Instrument Sans";color:#B9BCC5}
+.pages{position:absolute;left:470px;top:512px;width:880px}
+.pages h3{font:500 11.5px "IBM Plex Mono",monospace;color:var(--ink3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:16px;display:flex;gap:10px;align-items:center}
+.pages h3 b{color:var(--ink);font-weight:500;text-transform:none;letter-spacing:0}
+.pages h3:after{content:"";flex:1;height:1px;background:#D7D7D1}
+.row{display:flex;gap:16px}
+.pg{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;font:400 10.5px "IBM Plex Mono",monospace;color:var(--ink3)}
+.pg svg{filter:drop-shadow(0 1px 1px rgba(31,43,77,.08)) drop-shadow(0 6px 8px rgba(31,43,77,.1))}
+.pg.drag{transform:translate(18px,-12px) rotate(4deg)}
+.pg.drag svg{filter:drop-shadow(0 22px 22px rgba(31,43,77,.25));outline:2px solid var(--tan);outline-offset:3px}
+.pg.gap{width:30px;border-left:2px solid var(--tan);height:108px;margin:0 -8px 0 4px}
+.stk{position:absolute;right:-30px;top:470px;transform:rotate(3deg)}
+.sticky{position:absolute;padding:12px 14px;width:170px;background:#FFE3B8;font:700 21px/1 Caveat,cursive;color:var(--ink);box-shadow:0 8px 14px -8px rgba(31,43,77,.3)}
+.bar{position:absolute;left:910px;transform:translateX(-50%);top:770px;display:flex;align-items:center;gap:4px;background:#fff;border:1px solid #E0E0DA;border-radius:14px;padding:5px;box-shadow:0 10px 30px -10px rgba(31,43,77,.25)}
+.bar b{display:flex;align-items:center;gap:6px;height:34px;padding:0 10px;border-radius:9px;font-size:13px;font-weight:500;color:var(--ink2)}
+.bar b:hover{background:#F3F3F0}
+.bar i{width:1px;height:20px;background:#E3E3DE;margin:0 4px}
+.bar .go{background:var(--tan);color:var(--ink);font-weight:600;padding:0 16px}
+.bar .go small{font:500 11px "IBM Plex Mono";opacity:.75}
+/* phone */
+@media (max-width:600px){
+  html,body{overflow:auto;height:auto}
+  .canvas{position:relative;inset:auto;min-height:100vh;padding:132px 16px 60px;background-size:22px 22px}
+  #world{position:static;width:auto;height:auto;display:grid;grid-template-columns:1fr 1fr;gap:22px 10px;transform:none!important}
+  .cl{position:relative;left:auto!important;top:auto!important;zoom:.5;padding:40px 8px 10px;justify-self:start}
+  .cl .objs{gap:10px}
+  .cl .o:nth-child(3){display:none}
+  .chrome{height:auto;flex-wrap:wrap;padding:12px 16px;gap:10px;background:linear-gradient(var(--bg) 80%,rgba(237,237,234,0))}
+  .chrome .mid{order:3;width:100%}
+  .search{width:100%;height:44px}
+  .right .chip:first-child{display:none}
+  .cl.hov .tip{display:none}
+  .foot.r{display:none}
+  .foot.l{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;background:var(--ink);color:#fff;padding:10px 14px;border-radius:12px;white-space:nowrap}
+  .phonehead{display:block!important}
+}
+.phonehead{display:none;font:700 26px/1.1 "Instrument Sans";letter-spacing:-.02em;margin:0 0 26px 2px}
+.phonehead small{display:block;font:400 13px/1.4 "Instrument Sans";color:var(--ink2);letter-spacing:0;margin-top:6px}
+</style></head>
+<body class="s-home">
+<header class="chrome">
+  <div class="pill"><span class="logo"><i><svg width="14" height="14" viewBox="0 0 14 14"><path d="M9.8 4.2v5.3a2.3 2.3 0 0 1-4.6 0V5.2a1.4 1.4 0 0 1 2.8 0v4" fill="none" stroke="#F7941D" stroke-width="1.6" stroke-linecap="round"/></svg></i>AllKit</span><span id="crumb" class="crumb" style="display:none">› <span>PDF</span> › <strong>Merge PDF</strong></span><b class="on"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 2.5l9 5-4 1-1.5 4z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></b><b><svg width="16" height="16" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="9" width="4.5" height="4.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></b></div>
+  <div class="mid"><div class="search"><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6" fill="none" stroke="#5A6378" stroke-width="1.5"/><path d="M10.5 10.5l3 3" stroke="#5A6378" stroke-width="1.5" stroke-linecap="round"/></svg><span id="q">Search 632 tools, or drop a file anywhere</span><span class="kbd">⌘K</span></div></div>
+  <div class="right"><span class="chip"><span class="dot"></span>Runs in this tab · nothing uploads</span><span class="pill zoom"><b>−</b><em id="zp">100%</em><b>+</b></span></div>
+</header>
+<main id="cv" class="canvas"><div class="phonehead">Your desk<small>632 tools in 12 piles. Tap a pile to zoom in.</small></div><div id="world"></div></main>
+<div class="foot l"><span class="dk">12 piles · 632 tools · scroll to pan, pinch to zoom</span><span class="ph">Drop a file to see what fits</span></div>
+<div class="foot r">Drop a PDF, photo or clip to see what fits</div>
+
+<section id="tool">
+  <div class="lft">
+    <h1>Merge PDF</h1>
+    <p>Lay the files out in the order you want and they become one PDF. It all happens in this tab, so the files never leave your computer.</p>
+    <div class="meta"><span>Files</span><b>4 PDFs</b><span>Pages</span><b>23</b><span>In</span><b>6.8 MB</b><span>Out</span><b>q3-board-pack.pdf</b><span>Bookmarks</span><b>Keep, one per file</b><span>Where</span><b>This device only</b></div>
+  </div>
+  <div class="tray"><svg width="300" height="150" viewBox="0 0 300 150">
+    <defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FBFBF9"/><stop offset="1" stop-color="#E9E9E4"/></linearGradient></defs>
+    <path d="M30 40 L270 40 L292 96 L8 96 Z" fill="#E4E4DF"/>
+    <rect x="58" y="22" width="150" height="58" rx="2" fill="#fff" transform="rotate(-4 133 51)" stroke="#E4E4DE"/>
+    <rect x="92" y="18" width="150" height="58" rx="2" fill="#fff" transform="rotate(3 167 47)" stroke="#E4E4DE"/>
+    <path d="M8 96 L292 96 L282 112 L18 112 Z" fill="url(#tg)" stroke="#D4D4CE"/>
+    <path d="M8 96 L30 40 M292 96 L270 40" stroke="#D4D4CE"/>
+    <path d="M136 44 v24 M126 58 l10 10 10-10" stroke="#F7941D" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg><p>Drop PDFs in the tray, or <u>pick files</u></p></div>
+  <div class="docs" id="docs"></div>
+  <div class="pages"><h3>Pages of 2 <b>board-minutes.pdf</b> </h3><div class="row" id="pages"></div></div>
+  <div class="sticky" style="left:1240px;top:370px;transform:rotate(4deg)">Drag pages anywhere. The order on the desk is the order in the file.</div>
+  <div class="bar"><b><svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Add</b><b>Sort A–Z</b><b>Reverse</b><b>Rotate</b><i></i><b class="go">Merge 23 pages <small>→ 6.6 MB</small></b></div>
+</section>
+<svg id="cursor" viewBox="0 0 22 22"><path d="M4 2l13 8-6 1.5L8 18z" fill="#1F2B4D" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>
+
+<script>
+const T='#F7941D',N='#1F2B4D';
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const L=(x,y,w,c='#C9CCD3',h=2.4)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1" fill="${c}"/>`;
+function lines(x,y,n,maxw,gap=6.5,c){let s='';for(let i=0;i<n;i++)s+=L(x,y+i*gap,maxw*(.55+rnd()*.45)|0,c);return s}
+const sv=(w,h,b,rot=0)=>`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="transform:rotate(${rot}deg)">${b}</svg>`;
+const paper=(x,y,w,h,f='#fff')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${f}" stroke="#E3E3DE" stroke-width="1"/>`;
+const tag=(x,y,t,c=T,tc=N)=>`<rect x="${x}" y="${y}" width="${t.length*5.6+8}" height="11" rx="2.5" fill="${c}"/><text x="${x+4}" y="${y+8.2}" font-family="IBM Plex Mono" font-weight="500" font-size="8" fill="${tc}">${t}</text>`;
+const scene=(id,x,y,w,h,p)=>`<defs><clipPath id="c${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p[0]}"/><stop offset="1" stop-color="${p[1]}"/></linearGradient></defs><g clip-path="url(#c${id})"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#g${id})"/><circle cx="${x+w*.68}" cy="${y+h*.42}" r="${h*.16}" fill="${p[2]}"/><path d="M${x} ${y+h*.78} Q${x+w*.3} ${y+h*.5} ${x+w*.55} ${y+h*.72} T${x+w} ${y+h*.62} V${y+h} H${x}Z" fill="${p[3]}"/><path d="M${x} ${y+h*.9} Q${x+w*.5} ${y+h*.7} ${x+w} ${y+h*.88} V${y+h} H${x}Z" fill="${p[4]}"/></g>`;
+let uid=0;
+const K={
+ stack:r=>sv(96,118,paper(10,10,80,104,'#F6F6F3')+paper(5,5,80,104,'#FAFAF8')+paper(0,0,80,104)+L(9,11,38,N,4)+lines(9,22,6,60)+`<rect x="9" y="66" width="62" height="22" rx="1" fill="#EEF1F6"/>`+tag(50,90,'PDF'),r),
+ sheet:r=>sv(84,108,paper(0,0,84,108)+L(9,11,44,N,4)+lines(9,22,11,64)+tag(55,93,'PDF'),r),
+ word:r=>sv(84,108,paper(0,0,84,108)+`<rect x="0" y="0" width="84" height="16" fill="#2B5BB8"/><text x="8" y="11.5" font-family="IBM Plex Mono" font-size="8" fill="#fff" font-weight="500">.DOCX</text>`+lines(9,26,10,64),r),
+ cut:r=>{const i=uid++;return sv(84,108,paper(0,0,84,108)+`<defs><pattern id="ck${i}" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#fff"/><rect width="4" height="4" fill="#E9E9E5"/><rect x="4" y="4" width="4" height="4" fill="#E9E9E5"/></pattern></defs><rect x="6" y="6" width="72" height="72" fill="url(#ck${i})"/><path d="M28 74 C24 54 30 36 42 30 C54 36 60 54 56 74Z" fill="${T}"/><ellipse cx="42" cy="30" rx="9" ry="6" fill="#E07F10"/><path d="M42 24 v-8" stroke="${N}" stroke-width="2"/>`+L(8,88,40,N,3)+L(8,96,26),r)},
+ photo:(r,p)=>{const i=uid++;return sv(86,100,paper(0,0,86,100)+scene(i,6,6,74,70,p)+L(8,84,36,'#D0D2D8'),r)},
+ film:r=>{let s=`<rect x="0" y="0" width="122" height="54" rx="3" fill="${N}"/>`;for(let i=0;i<12;i++)s+=`<rect x="${4+i*10}" y="4" width="5" height="4" rx="1" fill="#EDEDEA"/><rect x="${4+i*10}" y="46" width="5" height="4" rx="1" fill="#EDEDEA"/>`;['#F7B56A','#8FB3E6','#F28C7B','#F2D28A'].forEach((c,i)=>s+=`<rect x="${5+i*29}" y="12" width="25" height="30" rx="1.5" fill="${c}"/>`);return sv(122,54,s,r)},
+ tape:r=>sv(100,64,`<rect x="0" y="0" width="100" height="64" rx="5" fill="#F4E3CB" stroke="#E0CDB2"/><rect x="10" y="9" width="80" height="22" rx="2" fill="#fff"/><text x="15" y="23" font-family="Caveat" font-weight="700" font-size="13" fill="${N}">voice memo 03</text><rect x="22" y="36" width="56" height="18" rx="9" fill="${N}"/><circle cx="34" cy="45" r="6" fill="#F4E3CB"/><circle cx="66" cy="45" r="6" fill="#F4E3CB"/>`,r),
+ index:r=>sv(110,72,`<rect width="110" height="72" rx="2" fill="#fff" stroke="#E3E3DE"/><path d="M0 14H110" stroke="#F08A7E"/>${[24,34,44,54,64].map(y=>`<path d="M0 ${y}H110" stroke="#D9E4F3"/>`).join('')}<text x="8" y="11" font-family="Caveat" font-weight="700" font-size="11" fill="${N}">draft · 1,284 words</text><text x="8" y="31" font-family="Caveat" font-size="11" fill="#3A4766">the quick brown fox</text><text x="8" y="41" font-family="Caveat" font-size="11" fill="#3A4766">jumps over the lazy</text><rect x="38" y="44" width="34" height="9" fill="#FFD49A" opacity=".8"/><text x="8" y="51" font-family="Caveat" font-size="11" fill="#3A4766">dog, twice. Fix this.</text>`,r),
+ type:r=>sv(80,102,paper(0,0,80,102)+`<text x="8" y="18" font-family="IBM Plex Mono" font-size="7" fill="${N}">Hello World</text><text x="8" y="30" font-family="IBM Plex Mono" font-size="7" fill="#8B92A3">HELLO WORLD</text><text x="8" y="42" font-family="IBM Plex Mono" font-size="7" fill="#8B92A3">hello-world</text><text x="8" y="54" font-family="IBM Plex Mono" font-size="7" fill="#8B92A3">helloWorld</text>`+lines(8,66,4,60),r),
+ csv:r=>{let s=`<rect width="104" height="112" fill="#fff" stroke="#E3E3DE"/>`;for(let i=0;i<9;i++){s+=`<circle cx="5" cy="${8+i*12}" r="2" fill="#EDEDEA"/><circle cx="99" cy="${8+i*12}" r="2" fill="#EDEDEA"/>`;if(i%2)s+=`<rect x="11" y="${4+i*12}" width="82" height="10" fill="#EAF1FB"/>`}for(let i=0;i<9;i++)for(let j=0;j<3;j++)s+=`<text x="${14+j*27}" y="${12+i*12}" font-family="IBM Plex Mono" font-size="6.4" fill="${i?'#5A6378':N}" font-weight="${i?400:500}">${i?((rnd()*9000|0)+100):['date','sku','qty'][j]}</text>`;return sv(104,112,s,r)},
+ chart:r=>sv(96,84,paper(0,0,96,84)+L(8,9,40,N,3.5)+[30,46,22,52,38].map((h,i)=>`<rect x="${12+i*15}" y="${74-h}" width="10" height="${h}" rx="1" fill="${i==3?T:'#9DB5DA'}"/>`).join('')+`<path d="M8 74H88" stroke="#C9CCD3"/>`,r),
+ term:r=>sv(112,80,`<rect width="112" height="80" rx="6" fill="${N}"/><circle cx="9" cy="8" r="2.2" fill="#F28C7B"/><circle cx="16" cy="8" r="2.2" fill="#F2D28A"/><circle cx="23" cy="8" r="2.2" fill="#8FB3E6"/><text font-family="IBM Plex Mono" font-size="7" fill="#C9D3EA"><tspan x="8" y="26">{</tspan><tspan x="14" y="36"><tspan fill="#F7B56A">"tool"</tspan>: "json",</tspan><tspan x="14" y="46"><tspan fill="#F7B56A">"pretty"</tspan>: true,</tspan><tspan x="14" y="56"><tspan fill="#F7B56A">"indent"</tspan>: 2</tspan><tspan x="8" y="66">}</tspan></text>`,r),
+ b64:r=>sv(84,74,paper(0,0,84,74)+`<text font-family="IBM Plex Mono" font-size="6.6" fill="#5A6378"><tspan x="7" y="16">SGVsbG8sIEFs</tspan><tspan x="7" y="26">bEtpdCEgTm90</tspan><tspan x="7" y="36">aGluZyBsZWF2</tspan><tspan x="7" y="46">ZXMgdGhpcyB0</tspan></text>`+tag(7,56,'BASE64','#E7ECF5'),r),
+ sw:r=>sv(110,96,['#F7941D','#1F2B4D','#F28C7B','#8FB3E6','#F2D28A'].map((c,i)=>`<g transform="rotate(${-24+i*12} 30 90)"><rect x="22" y="6" width="26" height="84" rx="3" fill="#fff" stroke="#E3E3DE"/><rect x="25" y="9" width="20" height="52" rx="1.5" fill="${c}"/></g>`).join(''),r),
+ grad:r=>sv(84,84,`<defs><linearGradient id="gr1" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#F7941D"/><stop offset="1" stop-color="#F2D28A"/></linearGradient></defs><rect width="84" height="84" rx="4" fill="#fff" stroke="#E3E3DE"/><rect x="6" y="6" width="72" height="56" rx="2" fill="url(#gr1)"/>`+L(8,70,44,N,3),r),
+ env:r=>sv(112,76,`<rect width="112" height="76" rx="3" fill="#E7CFA6"/><path d="M0 0 L56 40 L112 0" fill="#DDBE8D"/><path d="M56 40 V76" stroke="#C9A26B" stroke-dasharray="3 2.5"/><rect x="50" y="36" width="12" height="12" rx="2" fill="${N}"/><text x="8" y="68" font-family="IBM Plex Mono" font-size="7" fill="#6B5330">photos.zip · 214 MB</text>`,r),
+ hash:r=>sv(84,80,paper(0,0,84,80)+`<text font-family="IBM Plex Mono" font-size="6.4" fill="#5A6378"><tspan x="7" y="16" fill="${N}" font-weight="500">SHA-256</tspan><tspan x="7" y="28">9f86d081884c</tspan><tspan x="7" y="37">7d659a2feaa0</tspan><tspan x="7" y="46">c55ad015a3bf</tspan></text><circle cx="66" cy="62" r="9" fill="none" stroke="${T}" stroke-width="2"/><path d="M62 62l3 3 5-6" stroke="${T}" stroke-width="2" fill="none"/>`,r),
+ qr:r=>{let s=`<rect width="80" height="96" rx="3" fill="#fff" stroke="#E3E3DE"/>`;for(let i=0;i<13;i++)for(let j=0;j<13;j++){const f=(i<3&&j<3)||(i<3&&j>9)||(i>9&&j<3);if(f||rnd()>.55)s+=`<rect x="${10+j*4.6}" y="${10+i*4.6}" width="4.6" height="4.6" fill="${N}"/>`}return sv(80,96,s+`<rect x="10" y="10" width="13.8" height="13.8" fill="none" stroke="#fff" stroke-width="2.6"/><rect x="51.4" y="10" width="13.8" height="13.8" fill="none" stroke="#fff" stroke-width="2.6"/><rect x="10" y="51.4" width="13.8" height="13.8" fill="none" stroke="#fff" stroke-width="2.6"/>`+`<text x="10" y="86" font-family="IBM Plex Mono" font-size="7" fill="#5A6378">allkit.site</text>`,r)},
+ calc:r=>sv(76,104,`<rect width="76" height="104" rx="8" fill="#F4E3CB" stroke="#E0CDB2"/><rect x="8" y="8" width="60" height="22" rx="3" fill="${N}"/><text x="62" y="23" text-anchor="end" font-family="IBM Plex Mono" font-size="10" fill="#F7B56A">12.7 in</text>`+[0,1,2].map(i=>[0,1,2].map(j=>`<rect x="${8+j*21}" y="${38+i*21}" width="17" height="17" rx="4" fill="${i==2&&j==2?T:'#fff'}"/>`).join('')).join(''),r),
+ inv:r=>sv(90,114,paper(0,0,90,114)+`<text x="9" y="18" font-family="Instrument Sans" font-weight="700" font-size="9" fill="${N}">INVOICE</text><text x="81" y="18" text-anchor="end" font-family="IBM Plex Mono" font-size="6.5" fill="#8B92A3">#0042</text>`+lines(9,28,3,50)+`<path d="M9 52H81" stroke="#E3E3DE"/>`+[0,1,2].map(i=>L(9,58+i*8,40)+L(66,58+i*8,15)).join('')+`<g transform="rotate(-14 56 96)"><rect x="36" y="86" width="42" height="17" rx="3" fill="none" stroke="${T}" stroke-width="2"/><text x="57" y="98.5" text-anchor="middle" font-family="IBM Plex Mono" font-weight="500" font-size="9" fill="${T}">PAID</text></g>`,r),
+ rec:r=>sv(64,110,`<path d="M0 0H64V104l-5.3 6-5.3-6-5.3 6-5.3-6-5.3 6-5.3-6-5.3 6-5.3-6-5.3 6-5.3-6-5.3 6L0 104Z" fill="#fff" stroke="#E3E3DE"/>`+`<text x="32" y="14" text-anchor="middle" font-family="IBM Plex Mono" font-size="6.5" fill="${N}" font-weight="500">RECEIPT</text>`+[0,1,2,3,4].map(i=>L(7,24+i*9,28)+L(44,24+i*9,13)).join('')+`<path d="M7 72H57" stroke="${N}" stroke-dasharray="2 2"/>`+L(7,78,22,N,3)+L(40,78,17,N,3),r),
+ post:(r,p)=>{const i=uid++;return sv(74,118,`<rect width="74" height="118" rx="11" fill="${N}"/><rect x="4" y="4" width="66" height="110" rx="8" fill="#fff"/><circle cx="13" cy="15" r="4" fill="#F7B56A"/>`+L(20,13,24,N,3)+scene(i,4,24,66,66,p)+L(8,96,40)+L(8,103,28),r)},
+ key:r=>sv(96,80,`<path d="M20 22 C40 6 70 10 80 30" fill="none" stroke="#8B92A3" stroke-width="1.4"/><g transform="rotate(-10 40 50)"><path d="M14 30 H70 L84 44 L70 58 H14Z" fill="#F7D9A8" stroke="#E2BE85"/><circle cx="70" cy="44" r="4" fill="#EDEDEA" stroke="#E2BE85"/><text x="20" y="48" font-family="Caveat" font-weight="700" font-size="13" fill="${N}">vault key</text></g>`,r),
+ lock:r=>sv(70,86,`<path d="M20 38 V26 a15 15 0 0 1 30 0 V38" fill="none" stroke="#8B92A3" stroke-width="6"/><rect x="8" y="36" width="54" height="46" rx="7" fill="${N}"/><circle cx="35" cy="54" r="5" fill="${T}"/><rect x="33" y="56" width="4" height="12" rx="2" fill="${T}"/>`,r),
+ pw:r=>sv(96,58,`<rect width="96" height="58" rx="6" fill="#fff" stroke="#E3E3DE"/><text x="8" y="22" font-family="IBM Plex Mono" font-weight="500" font-size="9" fill="${N}">v7#Qe!pL2x</text><rect x="8" y="32" width="80" height="5" rx="2.5" fill="#EDEDEA"/><rect x="8" y="32" width="66" height="5" rx="2.5" fill="${T}"/><text x="8" y="50" font-family="IBM Plex Mono" font-size="6.5" fill="#8B92A3">strong · 71 bits</text>`,r),
+};
+const P1=['#FBD9B0','#F7B56A','#FFF4E2','#2F3E66','#1F2B4D'],P2=['#CFE0F7','#9DB9E3','#FFFFFF','#5B79B0','#2B3F6E'],P3=['#F9D3C9','#F28C7B','#FFF0E0','#B8584A','#7A3A33'];
+const FAM=[
+ {id:'img',name:'Images',n:112,c:'#CFE0F7',x:70,y:96,o:[['photo','Resize image',-4,P2],['cut','Remove background',3],['photo','Convert images',-2,P1]]},
+ {id:'pdf',name:'PDF',n:96,c:'#FFD49A',x:430,y:84,o:[['stack','Merge PDF',-3],['sheet','Compress PDF',2],['word','PDF to Word',-1]]},
+ {id:'med',name:'Media',n:58,c:'#F9C8C0',x:790,y:110,o:[['film','Video to GIF',-3],['tape','Trim audio',4]]},
+ {id:'txt',name:'Text',n:64,c:'#FBE9A6',x:1130,y:92,o:[['index','Word counter',-3],['type','Case converter',3]]},
+ {id:'dat',name:'Data',n:47,c:'#D8E6F6',x:96,y:368,o:[['csv','CSV to JSON',-2],['chart','Chart maker',4]]},
+ {id:'dev',name:'Developer',n:71,c:'#E3E6EE',x:430,y:356,o:[['term','JSON formatter',-2],['b64','Base64',3]]},
+ {id:'des',name:'Design',n:42,c:'#FAD0E0',x:780,y:380,o:[['sw','Colour palette',0],['grad','Gradient maker',-4]]},
+ {id:'fil',name:'Files',n:33,c:'#F1E1C4',x:1120,y:364,o:[['env','Zip files',-3],['hash','File hash',3]]},
+ {id:'utl',name:'Utilities',n:44,c:'#DCEBFA',x:70,y:628,o:[['qr','QR code maker',-3],['calc','Unit converter',3]]},
+ {id:'biz',name:'Business',n:25,c:'#FFE0B8',x:420,y:612,o:[['inv','Invoice maker',-3],['rec','Receipt maker',4]]},
+ {id:'soc',name:'Social',n:19,c:'#F9D3CC',x:790,y:636,o:[['post','Post resizer',-4,P3],['post','Caption counter',3,P2]]},
+ {id:'sec',name:'Security',n:21,c:'#E0E4EC',x:1110,y:620,o:[['pw','Password maker',-3],['lock','Encrypt file',2],['key','Hash text',5]]},
+];
+const W=document.getElementById('world');
+W.innerHTML=FAM.map(f=>`<div class="cl${f.id=='pdf'?' hov':''}" id="cl-${f.id}" style="left:${f.x}px;top:${f.y}px"><div class="note" style="background:${f.c};transform:rotate(${f.id.length%2?-3:2}deg)">${f.name}<small>${f.n} tools</small></div>${f.id=='pdf'?'<div class="tip">Zoom in · 96 tools<kbd>↵</kbd></div>':''}<div class="objs">${f.o.map(([k,t,r,p])=>`<div class="o">${K[k](r,p)}<span>${t}</span></div>`).join('')}</div></div>`).join('');
+/* tool view */
+const docs=[['annual-report.pdf','9 pages · 2.4 MB',-2,'a'],['board-minutes.pdf','8 pages · 1.1 MB',1.5,'b'],['budget-2027.pdf','4 pages · 2.9 MB',-1,'c'],['signatures.pdf','2 pages · 0.4 MB',2,'d']];
+function front(v){let s=paper(0,0,136,176)+L(13,16,70,N,6);if(v=='a')s+=`<rect x="13" y="32" width="110" height="58" rx="2" fill="#FBE3C3"/><path d="M13 90 L45 62 L70 78 L96 50 L123 72 V90Z" fill="${T}" opacity=".85"/>`+lines(13,102,8,110,7.5);if(v=='b')s+=lines(13,34,16,110,7.5);if(v=='c')s+=[0,1,2,3,4,5].map(i=>`<rect x="13" y="${34+i*13}" width="110" height="11" fill="${i%2?'#fff':'#EEF2F8'}"/>`+L(17,38+i*13,40,'#8B92A3')+L(92,38+i*13,26,N)).join('')+lines(13,120,5,100,7.5);if(v=='d')s+=lines(13,34,7,110,7.5)+`<path d="M18 118 c10-14 16 10 26-4 s14-6 22 2 s10-10 20-2" fill="none" stroke="${N}" stroke-width="1.6"/><path d="M13 130H80" stroke="#C9CCD3"/>`+L(13,138,46);return s+tag(104,160,'PDF')}
+document.getElementById('docs').innerHTML=docs.map(([fn,fs,r,v],i)=>`<div class="doc${i==1?' sel':''}"><span class="n">${i+1}</span>${sv(150,190,paper(12,12,136,176,'#F3F3F0')+paper(6,6,136,176,'#F9F9F7')+front(v),r)}<div class="fn">${fn}</div><div class="fs">${fs}</div></div>`).join('');
+let pg='';for(let i=1;i<=8;i++){if(i==5)pg+='<div class="pg gap"></div>';seed=i*31;pg+=`<div class="pg${i==4?' drag':''}">${sv(76,98,paper(0,0,76,98)+L(8,9,34,N,3.5)+lines(8,19,i%3?10:5,60,6)+(i%3?'':`<rect x="8" y="52" width="60" height="30" fill="#E3EAF5"/>`))}<span>p. ${i}</span></div>`}
+document.getElementById('pages').innerHTML=pg;
+/* state + motion */
+const S=new URLSearchParams(location.search).get('s')||'home';
+document.body.className='s-'+S;
+const cur=document.getElementById('cursor'),cv=document.getElementById('cv'),tool=document.getElementById('tool'),zp=document.getElementById('zp'),crumb=document.getElementById('crumb'),q=document.getElementById('q');
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,cl=(a,b,t)=>Math.max(0,Math.min(1,(t-a)/(b-a))),lerp=(a,b,t)=>a+(b-a)*t;
+function setTool(on){crumb.style.display=on?'flex':'none';q.textContent=on?'Search PDF tools…':'Search 632 tools, or drop a file anywhere'}
+if(S=='tool'){setTool(true);cur.style.display='none'}
+if(S=='home'){cur.style.transform='translate(640px,232px)'}
+if(window.innerWidth<600)cur.style.display='none';
+window.DUR=5.2;
+window.seek=function(t){
+  const pdf=document.getElementById('cl-pdf');pdf.classList.toggle('hov',t>.9&&t<1.7);
+  // cursor path to the PDF pile
+  const m=ease(cl(.2,1.0,t));cur.style.transform=`translate(${lerp(980,600,m)}px,${lerp(640,236,m)}px) scale(${t>1.45&&t<1.6?.85:1})`;cur.style.opacity=t<2.4?1:0;
+  // zoom
+  const z=ease(cl(1.55,2.75,t)),s=lerp(1,4.2,z),cx=430+165,cy=84+110,px=lerp(cx,720,z),py=lerp(cy,470,z);
+  W.style.transform=`translate(${px-s*cx}px,${py-s*cy}px) scale(${s})`;
+  cv.style.opacity=1-cl(2.35,2.85,t);document.querySelectorAll('.foot').forEach(e=>e.style.opacity=1-cl(2.0,2.5,t));zp.textContent=Math.round(s*100)+'%';
+  FAM.forEach(f=>{if(f.id!='pdf')document.getElementById('cl-'+f.id).style.opacity=1-cl(1.6,2.3,t)});
+  // tool arrives
+  const a=cl(2.3,2.95,t);tool.style.opacity=a;tool.style.transform=`scale(${lerp(.82,1,ease(a))})`;tool.style.transformOrigin='560px 260px';
+  setTool(t>2.5);if(t>2.5)zp.textContent='100%';
+  document.querySelectorAll('.doc').forEach((d,i)=>{const k=ease(cl(2.45+i*.12,3.1+i*.12,t));d.style.opacity=k;d.style.transform=`translateY(${lerp(40,0,k)}px)`});
+  document.querySelectorAll('.pg').forEach((d,i)=>{const k=ease(cl(2.9+i*.06,3.4+i*.06,t));d.style.opacity=k});
+  const dr=document.querySelector('.pg.drag');const k=ease(cl(3.8,4.6,t));dr.style.transform=`translate(${lerp(0,18,k)}px,${lerp(0,-12,k)}px) rotate(${lerp(0,4,k)}deg)`;
+  document.querySelector('.pg.gap').style.opacity=k;
+  ['.bar','.sticky','.tray','.lft'].forEach((sel,i)=>{document.querySelector(sel).style.opacity=cl(2.9+i*.1,3.4+i*.1,t)});
+};
+if(S=='anim'){seek(0)}
+document.querySelectorAll('.cl').forEach(c=>c.addEventListener('click',()=>{if(c.id!='cl-pdf')return;document.body.className='s-anim';let t0=performance.now()-1500;(function f(){const t=(performance.now()-t0)/1000;seek(t);if(t<5.2)requestAnimationFrame(f)})()}));
+</script>
+</body></html>

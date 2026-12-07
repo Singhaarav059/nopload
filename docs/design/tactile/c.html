@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AllKit · Toy machines</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Figtree:wght@400;500;600&family=Space+Mono:wght@400;700&display=block" rel="stylesheet">
+<style>
+:root{--ink:#1F2B4D;--ink2:#56607A;--ink3:#8D93A4;--tan:#F7941D;--bg:#F4F4F2}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Figtree,system-ui,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(1200px 600px at 20% -10%,#fff 0,rgba(255,255,255,0) 70%),radial-gradient(900px 600px at 110% 110%,#ECEBE6 0,rgba(236,235,230,0) 70%)}
+.hand{font-family:Gaegu,cursive;font-weight:700}
+.top{position:relative;height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 40px}
+.logo{font:700 30px Gaegu;display:flex;align-items:center;gap:8px;position:relative}
+.logo svg{position:absolute;left:30px;bottom:-4px}
+.srch{position:relative;width:500px;height:48px;display:flex;align-items:center;gap:10px;padding:0 18px;font:400 21px Gaegu;color:var(--ink3)}
+.srch>svg.bx{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.srch span{position:relative;flex:1}
+.srch kbd{position:relative;font:400 11px "Space Mono";color:var(--ink2)}
+.tr{display:flex;gap:16px;align-items:center;font-size:13px;color:var(--ink2)}
+.tr .cf{font:700 18px Gaegu;color:var(--ink);border:2px solid var(--ink);border-radius:14px 10px 13px 9px;padding:3px 12px;background:#fff}
+.hl{background:linear-gradient(transparent 52%,var(--hc,#FFC97A) 52%,var(--hc,#FFC97A) 90%,transparent 90%);padding:0 6px;margin:0 -4px}
+.wrap{position:relative;padding:20px 72px 0}
+.intro{display:flex;align-items:flex-end;justify-content:space-between}
+h1{font:700 74px/0.95 Gaegu;letter-spacing:-.01em}
+.intro p{font-size:15.5px;line-height:1.5;color:var(--ink2);max-width:440px;margin-top:10px}
+.legend{font:400 19px Gaegu;color:var(--ink2);text-align:right;line-height:1.25}
+.legend b{color:var(--ink)}
+.shelves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:54px 56px;margin-top:40px}
+.sh{position:relative}
+.sh .tag{display:inline-flex;align-items:baseline;gap:8px;font:700 25px Gaegu}
+.sh .tag small{font:400 15px Gaegu;color:var(--ink2)}
+.ms{display:flex;justify-content:space-between;align-items:flex-end;padding:0 6px;margin-top:6px;height:116px}
+.m{display:flex;flex-direction:column;align-items:center;width:25%;position:relative;cursor:pointer}
+.m svg{display:block;overflow:visible;transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+.m:hover svg{transform:translateY(-6px) rotate(-3deg)}
+.plank{display:block;width:100%;height:22px;overflow:visible}
+.names{display:flex;justify-content:space-between;padding:0 6px}
+.names span{width:25%;text-align:center;font:700 17.5px/1.05 Gaegu;color:var(--ink)}
+.more{margin-top:50px;font:400 19px Gaegu;color:var(--ink2);display:flex;gap:16px;align-items:center}
+.more b{color:var(--ink)}
+.more i{flex:1;height:2px;background:repeating-linear-gradient(90deg,#C9CCD4 0 8px,transparent 8px 14px)}
+/* tool */
+.tool{display:none}.s-tool .home,.s-anim .home{display:none}.s-tool .tool,.s-anim .tool{display:block}
+.tl{position:absolute;left:72px;top:96px;width:360px}
+.tl .bk{font:400 19px Gaegu;color:var(--ink2)}
+.tl h2{font:700 60px/0.95 Gaegu;margin-top:10px}
+.tl p{font-size:15px;line-height:1.5;color:var(--ink2);margin-top:12px}
+.fchip{margin-top:20px;display:flex;gap:12px;align-items:center;background:#fff;border:2px solid var(--ink);border-radius:14px 11px 15px 10px;padding:10px 14px}
+.fchip b{font-weight:600;font-size:14px;display:block}.fchip span{font:400 11.5px "Space Mono";color:var(--ink3)}
+.opt{margin-top:24px}
+.opt h4{font:700 22px Gaegu}
+.seg{display:flex;gap:22px;margin-top:6px;font:700 21px Gaegu;color:var(--ink2);position:relative}
+.seg .on{color:var(--ink);position:relative}
+.seg .on svg{position:absolute;left:-12px;top:-6px;overflow:visible}
+.cbx{display:flex;gap:10px;align-items:center;margin-top:16px;font:400 19px Gaegu;color:var(--ink)}
+.btns{display:flex;gap:12px;margin-top:26px}
+.btn{font:700 21px Gaegu;border:2px solid var(--ink);border-radius:15px 11px 14px 12px;padding:6px 18px;background:#fff}
+.btn.p{background:var(--tan)}
+.pv{margin-top:26px;font-size:13px;line-height:1.5;color:var(--ink2);display:flex;gap:10px}
+.after{margin-top:26px;border-top:2px dashed #D5D6DB;padding-top:14px;font:400 19px Gaegu;color:var(--ink2)}.after #aft{display:flex;gap:18px;margin-top:6px}.after .a{display:flex;align-items:center;gap:6px;font:700 18px Gaegu;color:var(--ink)}.after .a svg{width:52px;height:52px}
+.stage{position:absolute;left:440px;top:78px;width:960px;height:800px}
+#press{position:absolute;left:0;top:0;overflow:visible}
+.ctr{position:absolute;left:330px;top:612px;display:flex;align-items:center;gap:18px}
+.odo{display:flex;gap:5px;padding:9px 10px;background:var(--ink);border-radius:12px 9px 13px 10px;box-shadow:0 3px 0 #0f1730}
+.odo span{width:40px;height:56px;border-radius:6px;background:#FDFBF6;overflow:hidden;position:relative;font:700 40px/56px "Space Mono";color:var(--ink);text-align:center}
+.odo span i{position:absolute;left:0;right:0;top:0;font-style:normal;display:flex;flex-direction:column}
+.odo span i b{height:56px;display:block}
+.odo .dt{width:14px;background:none;color:#fff}
+.odo .u{width:auto;background:none;color:#FFC97A;font-size:26px;padding:0 6px 0 4px}
+.ctr .lbl{font:700 22px/1.1 Gaegu}
+.ctr .lbl small{display:block;font:400 18px Gaegu;color:var(--ink2)}
+.prog{position:absolute;left:330px;top:716px;width:520px}
+.prog .lb{font:400 19px Gaegu;color:var(--ink2);display:flex;justify-content:space-between}
+.prog .lb b{color:var(--ink)}
+@media (max-width:600px){
+  .top{padding:0 16px;height:60px}.tr .tx{display:none}.srch{display:none}
+  .wrap{padding:6px 16px 40px}
+  .msrch{display:flex!important}
+  .intro{display:block}h1{font-size:46px}.legend{display:none}
+  .intro p{font-size:14.5px}
+  .shelves{grid-template-columns:1fr;gap:26px;margin-top:18px}
+  .ms{height:96px}.m svg{width:78px;height:78px}
+  .names span{font-size:16px}
+  .sh:nth-child(n+4){display:none}
+  .more{flex-wrap:wrap;font-size:17px}
+}
+.msrch{display:none;position:relative;height:48px;margin-top:16px;align-items:center;gap:10px;padding:0 16px;font:400 20px Gaegu;color:var(--ink3)}
+.msrch svg.bx{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.msrch span{position:relative}
+</style></head>
+<body class="s-home">
+<svg width="0" height="0" style="position:absolute"><defs>
+  <filter id="rough" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="2.6" xChannelSelector="R" yChannelSelector="G"/></filter>
+  <filter id="rough2" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="9"/><feDisplacementMap in="SourceGraphic" scale="4" xChannelSelector="R" yChannelSelector="G"/></filter>
+  <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" stroke="#1F2B4D" stroke-width="1" opacity=".28"/></pattern>
+  <pattern id="chk" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#fff"/><rect width="5" height="5" fill="#E6E6E1"/><rect x="5" y="5" width="5" height="5" fill="#E6E6E1"/></pattern>
+</defs></svg>
+<header class="top">
+  <div class="logo">AllKit<svg width="70" height="12" viewBox="0 0 70 12"><path d="M2 8c14-5 34-7 66-3" stroke="#F7941D" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg></div>
+  <div class="srch"><svg class="bx" viewBox="0 0 500 48" preserveAspectRatio="none"><path d="M6 4 C120 1 380 3 494 5 C497 18 496 32 493 44 C360 47 140 46 7 44 C3 30 4 16 6 4Z" fill="#fff" stroke="#1F2B4D" stroke-width="2" filter="url(#rough)"/></svg><svg width="20" height="20" viewBox="0 0 20 20" style="position:relative"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="#1F2B4D" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="#1F2B4D" stroke-width="2.2" stroke-linecap="round"/></svg><span>what needs doing? try “shrink a pdf”</span><kbd>⌘K</kbd></div>
+  <div class="tr"><span class="tx">632 machines · they all run on your computer</span><span class="cf">☕ buy me a coffee</span></div>
+</header>
+
+<main class="wrap home">
+  <div class="intro"><div><h1>Pick a <span class="hl">machine</span>.</h1><p>Every tool here is a little machine. Drop a file on one and watch it do the job. Nothing gets uploaded: the machines live in this tab.</p></div>
+  <div class="legend"><b>12 shelves, 632 machines</b><br>drop a file anywhere and the right ones light up</div></div>
+  <div class="msrch"><svg class="bx" viewBox="0 0 358 48" preserveAspectRatio="none"><path d="M5 4 C90 1 270 3 353 5 C356 18 355 32 352 44 C260 47 100 46 6 44 C3 30 3 16 5 4Z" fill="#fff" stroke="#1F2B4D" stroke-width="2" filter="url(#rough)"/></svg><span>what needs doing?</span></div>
+  <div class="shelves" id="shelves"></div>
+  <div class="more"><b>6 more shelves</b> Developer · Design · Files · Utilities · Business · Social <i></i> scroll ↓</div>
+</main>
+
+<main class="tool">
+  <div class="tl">
+    <div class="bk">← PDF shelf</div>
+    <h2><span class="hl">Compress</span> PDF</h2>
+    <p>The press squeezes every page: pictures get lighter, the text stays sharp. Watch the number drop.</p>
+    <div class="fchip"><svg width="34" height="42" viewBox="0 0 34 42"><g filter="url(#rough)"><rect x="2" y="2" width="30" height="38" rx="2" fill="#fff" stroke="#1F2B4D" stroke-width="2"/><path d="M8 10h14M8 16h18M8 21h12" stroke="#1F2B4D" stroke-width="1.6" stroke-linecap="round"/><rect x="8" y="26" width="18" height="8" fill="#FFC97A"/></g></svg><div><b>quarterly-report.pdf</b><span>23 pages · 41 pictures</span></div></div>
+    <div class="opt"><h4>How hard?</h4><div class="seg"><span>gentle</span><span class="on"><svg width="72" height="40" viewBox="0 0 72 40"><path d="M10 8 C30 0 66 4 66 20 C66 36 20 38 8 28 C0 20 8 8 24 6" fill="none" stroke="#F7941D" stroke-width="2.6" stroke-linecap="round"/></svg>firm</span><span>squash it</span></div>
+    <div class="cbx"><svg width="22" height="22" viewBox="0 0 22 22"><rect x="2" y="2" width="18" height="18" rx="3" fill="#fff" stroke="#1F2B4D" stroke-width="2" filter="url(#rough)"/><path d="M5 11l4 5 9-12" stroke="#F7941D" stroke-width="2.8" fill="none" stroke-linecap="round"/></svg>keep text sharp and selectable</div>
+    <div class="cbx"><svg width="22" height="22" viewBox="0 0 22 22"><rect x="2" y="2" width="18" height="18" rx="3" fill="#fff" stroke="#1F2B4D" stroke-width="2" filter="url(#rough)"/></svg>throw away hidden metadata</div></div>
+    <div class="btns"><span class="btn">pause</span><span class="btn">stop</span></div>
+    <div class="pv"><svg width="18" height="20" viewBox="0 0 18 20" style="flex:none"><path d="M4 9V6a5 5 0 0 1 10 0v3" fill="none" stroke="#1F2B4D" stroke-width="1.8"/><rect x="2" y="9" width="14" height="10" rx="2" fill="#FFC97A" stroke="#1F2B4D" stroke-width="1.8"/></svg>The press runs in this tab. Your file never leaves the computer, and closing the tab forgets it.</div>
+    <div class="after"><span>after this, try</span><div id="aft"></div></div>
+  </div>
+  <div class="stage">
+    <svg id="press" width="960" height="600" viewBox="0 0 960 600"></svg>
+    <div class="ctr"><div class="odo" id="odo"></div><div class="lbl">and dropping<small>was 18.4 MB</small></div></div>
+    <div class="prog"><div class="lb"><span>squeezing page <b id="pgn">9</b> of 23</span><span id="pct">39%</span></div><svg width="520" height="26" viewBox="0 0 520 26" style="overflow:visible"><g filter="url(#rough)"><rect x="2" y="4" width="516" height="18" rx="8" fill="#fff" stroke="#1F2B4D" stroke-width="2"/><rect id="pbar" x="5" y="7" width="200" height="12" rx="5" fill="#F7941D"/><rect id="pbar2" x="5" y="7" width="200" height="12" rx="5" fill="url(#hatch)"/></g></svg></div>
+  </div>
+</main>
+
+<script>
+const N='#1F2B4D',T='#F7941D',P='#FFE3BF',B='#CFE0F7',Y='#FBE9A6',G='#E4E4E0',K='#F9C8C0';
+const st=`stroke="${N}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"`;
+const mk=(b)=>`<svg width="100" height="100" viewBox="0 0 120 120"><g filter="url(#rough)">${b}</g></svg>`;
+const sheet=(x,y,w,h,r=0)=>`<g transform="rotate(${r} ${x+w/2} ${y+h/2})"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="#fff" ${st}/><path d="M${x+6} ${y+8}h${w*.5}M${x+6} ${y+15}h${w*.65}" ${st} stroke-width="1.6"/></g>`;
+const M={
+ stapler:mk(`${sheet(6,70,52,26,-6)}<rect x="12" y="88" width="98" height="16" rx="6" fill="${G}" ${st}/><path d="M16 66 L98 54 Q110 54 110 64 L110 74 L22 80 Q12 80 14 70Z" fill="${T}" ${st}/><path d="M28 70 L96 61" ${st} stroke-width="1.6" opacity=".6"/><circle cx="100" cy="72" r="6" fill="#fff" ${st}/><path d="M6 40 q6 6 0 12 M14 36 q8 10 0 20" ${st} stroke-width="1.8" fill="none"/>`),
+ press:mk(`<rect x="8" y="98" width="104" height="12" rx="3" fill="${G}" ${st}/><rect x="18" y="26" width="10" height="72" fill="${P}" ${st}/><rect x="92" y="26" width="10" height="72" fill="${P}" ${st}/><rect x="10" y="18" width="100" height="14" rx="4" fill="${T}" ${st}/><path d="M60 8 V58" ${st}/><path d="M54 38l12 4M54 46l12 4" ${st} stroke-width="1.6"/><path d="M38 8 H82" ${st} stroke-width="3"/><circle cx="38" cy="8" r="4" fill="${T}" ${st}/><circle cx="82" cy="8" r="4" fill="${T}" ${st}/><rect x="32" y="58" width="56" height="10" rx="2" fill="${N}" ${st}/><rect x="34" y="84" width="52" height="14" fill="#fff" ${st}/><path d="M40 89h30M40 93h20" ${st} stroke-width="1.4"/><path d="M26 80l-8-4M26 88h-9M94 80l8-4M94 88h9" ${st} stroke-width="1.6"/>`),
+ scissors:(film)=>mk(`${film?`<rect x="6" y="44" width="78" height="40" fill="${N}" ${st}/>${[0,1,2,3,4,5].map(i=>`<rect x="${10+i*12}" y="48" width="6" height="4" fill="#fff"/><rect x="${10+i*12}" y="76" width="6" height="4" fill="#fff"/>`).join('')}<rect x="12" y="56" width="20" height="16" fill="${K}"/><rect x="36" y="56" width="20" height="16" fill="${B}"/><rect x="60" y="56" width="20" height="16" fill="${Y}"/>`:`<rect x="10" y="40" width="64" height="74" rx="2" fill="#fff" ${st}/><path d="M18 50h30M18 58h40M18 66h26M18 90h36M18 98h28" ${st} stroke-width="1.6"/>`}<path d="M4 ${film?64:78} H86" ${st} stroke="${T}" stroke-dasharray="5 5"/><path d="M58 ${film?64:78} L96 34" ${st} stroke-width="3"/><path d="M58 ${film?64:78} L102 52" ${st} stroke-width="3"/><circle cx="102" cy="26" r="10" fill="${T}" ${st}/><circle cx="108" cy="54" r="10" fill="${T}" ${st}/><circle cx="102" cy="26" r="4" fill="#F4F4F2" ${st} stroke-width="1.6"/><circle cx="108" cy="54" r="4" fill="#F4F4F2" ${st} stroke-width="1.6"/>`),
+ conv:(c,a,b,bc)=>mk(`<path d="M32 8 L88 8 L76 30 L44 30Z" fill="#fff" ${st}/>${sheet(48,0,24,16,-12)}<rect x="22" y="30" width="76" height="60" rx="8" fill="${c}" ${st}/><circle cx="42" cy="52" r="10" fill="#fff" ${st}/><path d="M42 52 L48 46" ${st}/><circle cx="80" cy="46" r="4.5" fill="${T}" ${st}/><rect x="56" y="62" width="34" height="18" rx="3" fill="#fff" ${st} stroke-width="1.8"/><text x="73" y="76" text-anchor="middle" font-family="Gaegu" font-weight="700" font-size="15" fill="${N}">${a}</text><path d="M98 70 L114 92" ${st}/><g transform="rotate(14 104 98)"><rect x="92" y="88" width="24" height="28" rx="2" fill="#fff" ${st}/><rect x="92" y="88" width="24" height="8" rx="2" fill="${bc}" ${st} stroke-width="1.8"/></g><path d="M30 90 v18 M90 90 v18" ${st}/><path d="M24 108h14M82 108h14" ${st}/><text x="8" y="26" font-family="Gaegu" font-weight="700" font-size="14" fill="${N}">${b}</text>`),
+ vacuum:mk(`<rect x="4" y="82" width="46" height="30" fill="url(#chk)" ${st} stroke-width="1.8"/><path d="M20 108 C18 96 22 88 28 86 C34 88 38 96 36 108Z" fill="${T}" ${st} stroke-width="1.8"/><path d="M26 82 L40 70" ${st} stroke-width="4"/><path d="M14 76 L36 76 L40 70 L18 70Z" fill="${N}" ${st}/><path d="M40 70 C40 30 62 14 76 26 C86 34 84 54 82 66" fill="none" ${st} stroke-width="5"/><path d="M40 70 C40 30 62 14 76 26 C86 34 84 54 82 66" fill="none" stroke="${K}" stroke-width="2" stroke-dasharray="3 4"/><rect x="66" y="64" width="46" height="38" rx="14" fill="${T}" ${st}/><rect x="74" y="72" width="22" height="12" rx="4" fill="#fff" ${st} stroke-width="1.8"/><circle cx="74" cy="106" r="7" fill="#fff" ${st}/><circle cx="104" cy="106" r="7" fill="#fff" ${st}/><path d="M10 64l-3-5M18 60l1-6M28 62l4-5" ${st} stroke-width="1.6"/>`),
+ stretch:mk(`<rect x="28" y="34" width="62" height="48" fill="${B}" ${st}/><path d="M28 72 L46 54 L60 66 L72 56 L90 72 V82 H28Z" fill="#5B79B0" ${st} stroke-width="1.8"/><circle cx="76" cy="46" r="6" fill="${T}" ${st} stroke-width="1.8"/><path d="M8 18 L22 30 M8 18h10M8 18v10 M112 98 L96 86 M112 98h-10M112 98V88" ${st}/><rect x="10" y="98" width="70" height="10" rx="3" fill="${G}" ${st}/><circle cx="100" cy="30" r="10" fill="${P}" ${st}/><path d="M100 30 L112 18" ${st} stroke-width="3"/><circle cx="112" cy="18" r="4" fill="${T}" ${st}/>`),
+ wringer:mk(`<path d="M42 100 L46 30 M78 100 L74 30" ${st} stroke-width="3"/><rect x="30" y="100" width="62" height="10" rx="3" fill="${G}" ${st}/><circle cx="60" cy="46" r="13" fill="${T}" ${st}/><circle cx="60" cy="74" r="13" fill="${P}" ${st}/><path d="M60 46 L88 22" ${st} stroke-width="3"/><circle cx="88" cy="22" r="5" fill="${N}" ${st}/><rect x="4" y="52" width="40" height="16" fill="${B}" ${st}/><path d="M4 64 L16 56 L26 62 L34 56 L44 64" ${st} stroke-width="1.6" fill="none"/><rect x="76" y="58" width="40" height="5" fill="${B}" ${st} stroke-width="1.8"/><path d="M100 72l6 4M92 74l2 6" ${st} stroke-width="1.6"/>`),
+ projector:mk(`<circle cx="40" cy="34" r="20" fill="#fff" ${st}/><circle cx="40" cy="34" r="5" fill="${N}"/><path d="M40 16v8M40 44v8M22 34h8M50 34h8" ${st} stroke-width="1.6"/><circle cx="80" cy="38" r="15" fill="#fff" ${st}/><circle cx="80" cy="38" r="4" fill="${N}"/><rect x="18" y="56" width="74" height="40" rx="6" fill="${B}" ${st}/><rect x="92" y="66" width="14" height="20" rx="3" fill="${N}" ${st}/><path d="M106 70 L120 58 M106 82 L120 94" ${st} stroke="${T}" stroke-width="1.8"/><text x="30" y="82" font-family="Gaegu" font-weight="700" font-size="18" fill="${N}">GIF</text><path d="M28 96 l-6 14 M82 96 l6 14" ${st}/>`),
+ clicker:mk(`<circle cx="60" cy="70" r="38" fill="${Y}" ${st}/><rect x="52" y="18" width="16" height="16" rx="3" fill="${T}" ${st}/><rect x="56" y="10" width="8" height="10" fill="${T}" ${st}/><rect x="30" y="58" width="60" height="22" rx="4" fill="#fff" ${st}/><text x="60" y="75" text-anchor="middle" font-family="Space Mono" font-weight="700" font-size="16" fill="${N}">1284</text><circle cx="100" cy="92" r="9" fill="none" ${st}/><path d="M42 26l-6-6M78 26l6-6" ${st} stroke-width="1.6"/>`),
+ magnify:mk(`<rect x="8" y="16" width="72" height="92" rx="2" fill="#fff" ${st}/><path d="M18 30h44M18 40h52M18 50h36M18 60h48M18 80h40M18 90h30" ${st} stroke-width="1.6"/><rect x="34" y="66" width="30" height="9" fill="#FFC97A"/><circle cx="56" cy="66" r="22" fill="rgba(207,224,247,.45)" ${st} stroke-width="3"/><path d="M72 82 L104 112" ${st} stroke-width="7"/><path d="M72 82 L104 112" stroke="${T}" stroke-width="3" stroke-linecap="round"/>`),
+ comb:mk(`<path d="M4 34 q8-10 16 0 t16 0 M4 52 q8 10 16 0 t16 0 M4 70 q8-10 16 0 t16 0 M4 88 q8 10 16 0 t16 0" ${st} fill="none" stroke-width="2"/><rect x="44" y="12" width="20" height="96" rx="5" fill="${T}" ${st}/>${[0,1,2,3,4,5,6,7].map(i=>`<path d="M64 ${20+i*11} h10" ${st} stroke-width="2"/>`).join('')}<path d="M82 34h32M82 52h26M82 70h32M82 88h22" ${st}/>`),
+ sieve:mk(`${[0,1,2].map(i=>`<rect x="${26+i*24}" y="6" width="18" height="10" fill="${i==1?K:'#fff'}" ${st} stroke-width="1.8"/>`).join('')}<path d="M14 36 H96 C96 66 80 80 55 80 C30 80 14 66 14 36Z" fill="url(#hatch)" ${st}/><path d="M14 36 H96" ${st} stroke-width="3"/><path d="M96 38 L116 28" ${st} stroke-width="5"/><rect x="34" y="94" width="18" height="10" fill="#fff" ${st} stroke-width="1.8"/><rect x="56" y="94" width="18" height="10" fill="#fff" ${st} stroke-width="1.8"/><path d="M98 82 l8 8 m0 -8 l-8 8" ${st} stroke="${T}" stroke-width="2.6"/><path d="M42 84v6M64 84v6" ${st} stroke-width="1.6" stroke-dasharray="2 3"/>`),
+ chart:mk(`<rect x="14" y="58" width="76" height="46" rx="6" fill="${P}" ${st}/><circle cx="100" cy="80" r="8" fill="#fff" ${st}/><path d="M100 80 L114 70" ${st} stroke-width="3"/><rect x="26" y="34" width="12" height="24" fill="${B}" ${st} stroke-width="2"/><rect x="44" y="18" width="12" height="40" fill="${T}" ${st} stroke-width="2"/><rect x="62" y="40" width="12" height="18" fill="${B}" ${st} stroke-width="2"/><circle cx="34" cy="80" r="6" fill="#fff" ${st}/><circle cx="66" cy="80" r="6" fill="#fff" ${st}/><path d="M24 104v8M80 104v8" ${st}/>`),
+ dice:mk(`<circle cx="56" cy="54" r="38" fill="#fff" ${st}/><path d="M56 16v76M18 54h76M29 27l54 54M83 27l-54 54" ${st} stroke-width="1.4" opacity=".55"/><g transform="rotate(14 48 52)"><rect x="38" y="42" width="22" height="22" rx="4" fill="${T}" ${st}/><circle cx="44" cy="48" r="2" fill="${N}"/><circle cx="54" cy="58" r="2" fill="${N}"/></g><g transform="rotate(-20 70 40)"><rect x="62" y="30" width="16" height="16" rx="3" fill="${B}" ${st} stroke-width="2"/></g><path d="M94 54 h14 v18" ${st} stroke-width="3"/><circle cx="108" cy="74" r="4" fill="${N}"/><path d="M34 90 l-10 20 M78 90 l10 20 M20 110h76" ${st}/><rect x="4" y="96" width="34" height="12" fill="#fff" ${st} stroke-width="1.6"/><text x="7" y="105.5" font-family="Space Mono" font-size="8" fill="${N}">v7#Qe!</text>`),
+ safe:mk(`${sheet(40,0,30,22,8)}<rect x="16" y="24" width="88" height="80" rx="8" fill="#D6DCE8" ${st}/><rect x="40" y="22" width="34" height="6" rx="2" fill="${N}"/><circle cx="54" cy="64" r="20" fill="#fff" ${st}/><circle cx="54" cy="64" r="5" fill="${T}" ${st} stroke-width="1.8"/>${[0,1,2,3,4,5,6,7].map(i=>{const a=i*Math.PI/4;return `<path d="M${54+Math.cos(a)*14} ${64+Math.sin(a)*14} L${54+Math.cos(a)*18} ${64+Math.sin(a)*18}" ${st} stroke-width="1.6"/>`}).join('')}<rect x="84" y="50" width="8" height="28" rx="3" fill="${T}" ${st}/><path d="M26 104v8M94 104v8" ${st}/>`),
+ qr:mk(`<rect x="8" y="74" width="62" height="40" rx="2" fill="#fff" ${st}/>${[...Array(5)].map((_,i)=>[...Array(5)].map((_,j)=>((i*7+j*3)%4<2||(i<2&&j<2))?`<rect x="${14+j*7}" y="${78+i*6.5}" width="6" height="5.5" fill="${N}"/>`:'').join('')).join('')}<rect x="66" y="22" width="46" height="36" rx="6" fill="${B}" ${st}/><rect x="74" y="30" width="30" height="14" rx="2" fill="#fff" ${st} stroke-width="1.6"/><text x="77" y="41" font-family="Space Mono" font-size="8" fill="${N}">https:</text><path d="M70 58 L50 74" ${st} stroke-width="3"/><circle cx="104" cy="52" r="3" fill="${T}"/><path d="M80 22 v-10 h18" ${st}/>`),
+ stamp:mk(`<rect x="10" y="80" width="80" height="34" rx="2" fill="#fff" ${st}/><text x="18" y="102" font-family="Space Mono" font-size="9" fill="${T}" font-weight="700">9f86d08…</text><circle cx="62" cy="14" r="11" fill="${T}" ${st}/><rect x="56" y="24" width="12" height="20" fill="${P}" ${st}/><rect x="40" y="44" width="44" height="18" rx="4" fill="${N}" ${st}/><rect x="42" y="62" width="40" height="6" fill="${T}" ${st} stroke-width="1.8"/><path d="M92 50l10-4M92 60h12" ${st} stroke-width="1.6"/>`),
+};
+const SH=[
+ ['PDF',96,'#FFC97A',[['stapler','Merge PDF'],['press','Compress PDF'],['scissors','Split PDF'],['conv:'+B+':→W:PDF:#2B5BB8','PDF to Word']]],
+ ['Images',112,'#BFD6F5',[['vacuum','Remove background'],['stretch','Resize image'],['wringer','Compress image'],['conv:'+P+':JPG:PNG:'+T,'Convert images']]],
+ ['Media',58,'#F7B9AE',[['projector','Video to GIF'],['scissors:1','Trim video'],['conv:'+K+':♪:MP4:'+N,'Extract audio'],['wringer','Compress video']]],
+ ['Text',64,'#FBE29A',[['clicker','Word counter'],['conv:'+Y+':Aa:abc:'+T,'Case converter'],['magnify','Find & replace'],['comb','Tidy up text']]],
+ ['Data',47,'#BFE0F0',[['sieve','Clean a CSV'],['conv:'+B+':{ }:CSV:'+T,'CSV to JSON'],['chart','Chart maker'],['magnify','CSV viewer']]],
+ ['Security',21,'#D3D9E6',[['dice','Password maker'],['safe','Encrypt a file'],['stamp','Hash a file'],['comb','JSON formatter']]],
+];
+SH[5][3][3]=['qr','QR code maker'];
+const machine=k=>{const [n,...a]=k.split(':');return typeof M[n]=='function'?M[n](...(n=='scissors'?[a[0]]:a)):M[n]};
+const plank=`<svg class="plank" viewBox="0 0 400 22" preserveAspectRatio="none"><g filter="url(#rough2)"><rect x="2" y="2" width="396" height="10" rx="2" fill="#EADBC2" stroke="${N}" stroke-width="2.2"/><path d="M40 12 L40 20 L56 12 M360 12 L360 20 L344 12" stroke="${N}" stroke-width="2" fill="none" stroke-linejoin="round"/></g></svg>`;
+document.getElementById('shelves').innerHTML=SH.map(([n,c,h,ms])=>`<div class="sh"><div class="tag"><span class="hl" style="--hc:${h}">${n}</span><small>${c} machines →</small></div><div class="ms">${ms.map(m=>`<div class="m">${machine(m[0])}</div>`).join('')}</div>${plank}<div class="names">${ms.map(m=>`<span>${m[1]}</span>`).join('')}</div></div>`).join('');
+// big press for the tool page
+const big=`<g filter="url(#rough2)">
+ <path d="M60 520 C300 512 660 514 900 520" stroke="${N}" stroke-width="2.4" fill="none"/>
+ <!-- in tray -->
+ <rect x="40" y="440" width="170" height="16" rx="4" fill="#EADBC2" stroke="${N}" stroke-width="2.4"/><path d="M60 456v60M190 456v60" stroke="${N}" stroke-width="2.4"/>
+ <g id="inq"></g>
+ <!-- out tray -->
+ <rect x="700" y="470" width="190" height="14" rx="4" fill="#EADBC2" stroke="${N}" stroke-width="2.4"/><path d="M720 484v32M870 484v32" stroke="${N}" stroke-width="2.4"/>
+ <g id="outq"></g>
+ <!-- press body -->
+ <rect x="250" y="490" width="420" height="30" rx="6" fill="${G}" stroke="${N}" stroke-width="2.6"/>
+ <rect x="276" y="120" width="34" height="370" fill="${P}" stroke="${N}" stroke-width="2.6"/><rect x="610" y="120" width="34" height="370" fill="${P}" stroke="${N}" stroke-width="2.6"/>
+ <path d="M282 140v330M616 140v330" stroke="url(#hatch)" stroke-width="10"/>
+ <rect x="256" y="96" width="408" height="44" rx="10" fill="${T}" stroke="${N}" stroke-width="2.6"/>
+ <text x="460" y="126" text-anchor="middle" font-family="Gaegu" font-weight="700" font-size="24" fill="${N}">THE SQUEEZER  ·  no. 2</text>
+ <g id="screw"><rect x="446" y="40" width="28" height="200" fill="#fff" stroke="${N}" stroke-width="2.6"/>${[0,1,2,3,4,5,6,7,8,9].map(i=>`<path d="M446 ${52+i*18} L474 ${60+i*18}" stroke="${N}" stroke-width="2"/>`).join('')}</g>
+ <g id="handle"><path id="hbar" d="M380 40 H540" stroke="${N}" stroke-width="9" stroke-linecap="round"/><path id="hbar2" d="M380 40 H540" stroke="${T}" stroke-width="4" stroke-linecap="round"/><circle id="hk1" cx="380" cy="40" r="13" fill="${T}" stroke="${N}" stroke-width="2.6"/><circle id="hk2" cx="540" cy="40" r="13" fill="${T}" stroke="${N}" stroke-width="2.6"/><rect x="442" y="26" width="36" height="28" rx="6" fill="${N}"/></g>
+ <g id="plate"><rect x="320" y="236" width="280" height="34" rx="6" fill="${N}" stroke="${N}" stroke-width="2.6"/><path d="M336 252h250" stroke="#46557A" stroke-width="3"/></g>
+ <g id="sheetg"><g id="sheet"><rect x="340" y="410" width="240" height="80" rx="3" fill="#fff" stroke="${N}" stroke-width="2.6"/><path d="M360 428h120M360 444h170M360 458h90" stroke="${N}" stroke-width="2.2" stroke-linecap="round"/><rect x="500" y="420" width="60" height="44" fill="${B}" stroke="${N}" stroke-width="2"/><text x="360" y="482" font-family="Gaegu" font-weight="700" font-size="20" fill="${N}" id="sheetlbl">p. 9 · 1.3 MB</text></g></g>
+</g>
+<g id="bits"></g>
+<g id="puffs"></g>
+<text x="700" y="372" font-family="Gaegu" font-weight="700" font-size="20" fill="${N}" id="outlbl" transform="rotate(-4 720 372)">squeezed, about 0.3 MB a page ↓</text>
+<text x="64" y="296" font-family="Gaegu" font-weight="700" font-size="20" fill="${N}" transform="rotate(-3 80 296)">next up ↓</text>`;
+document.getElementById('press').innerHTML=big;document.getElementById('aft').innerHTML=[['stapler','Merge PDF'],['scissors','Split PDF'],['conv:'+B+':→W:PDF:#2B5BB8','PDF to Word']].map(m=>`<span class="a">${machine(m[0])}${m[1]}</span>`).join('');
+const inq=document.getElementById('inq'),outq=document.getElementById('outq');
+function stacks(done){let s='';const left=Math.max(0,14-done);for(let i=0;i<Math.min(left,9);i++)s+=`<rect x="${52+(i%2)*4}" y="${428-i*14}" width="150" height="12" rx="2" fill="#fff" stroke="${N}" stroke-width="2"/>`;inq.innerHTML=s;let o='';for(let i=0;i<Math.min(done+8,16);i++)o+=`<rect x="${712+(i%3)*3}" y="${462-i*5}" width="160" height="4" rx="1.5" fill="#fff" stroke="${N}" stroke-width="1.6"/>`;outq.innerHTML=o}
+// odometer
+const odo=document.getElementById('odo');
+odo.innerHTML=`<span><i id="d0"></i></span><span><i id="d1"></i></span><span class="dt">.</span><span><i id="d2"></i></span><span class="u">MB</span>`;
+['d0','d1','d2'].forEach(id=>document.getElementById(id).innerHTML=[0,1,2,3,4,5,6,7,8,9,0].map(d=>`<b>${d}</b>`).join(''));
+function setOdo(v){const tenths=v*10;const d2=tenths%10,d1=Math.floor(tenths/10)%10,d0=Math.floor(tenths/100)%10;
+  const snap=x=>{const f=x-Math.floor(x);return Math.floor(x)+Math.max(0,(f-.8)/.2)};const roll=(id,p)=>document.getElementById(id).style.transform=`translateY(${-p*56}px)`;roll('d2',snap(d2));roll('d1',d1+(d2>9?snap(d2)-9:0));roll('d0',d0);
+  document.getElementById('d0').parentNode.style.opacity=d0?1:.25}
+// motion
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,cl=(a,b,t)=>Math.max(0,Math.min(1,(t-a)/(b-a))),lerp=(a,b,t)=>a+(b-a)*t;
+let sd=5;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+const BITS=[...Array(26)].map(()=>({a:rnd()<.5?-1:1,vx:60+rnd()*150,vy:-60-rnd()*160,c:['KB','kb','01','px','·','10',''][rnd()*7|0],col:[T,N,'#5B79B0'][rnd()*3|0],r:(rnd()-.5)*90}));
+const CYC=2.3;
+window.DUR=5.6;
+window.seek=function(t){
+  const n=Math.floor(t/CYC),u=(t%CYC)/CYC; // one page per cycle
+  // phases: 0-.15 sheet slides in, .15-.5 press down, .5-.62 hold, .62-.85 up, .85-1 slide out
+  const down=ease(cl(.15,.5,u))*(1-ease(cl(.62,.85,u)));
+  const D=207;
+  document.getElementById('plate').setAttribute('transform',`translate(0 ${down*D})`);
+  document.getElementById('screw').setAttribute('transform',`translate(0 ${down*D})`);document.getElementById('handle').setAttribute('transform',`translate(0 ${down*D})`);
+  // handle turns: horizontal extent = cos(angle)
+  const ang=(n+down)*Math.PI*1.5+0.5,c=Math.cos(ang),w=80*c;
+  document.getElementById('hbar').setAttribute('d',`M${460-w} 40 H${460+w}`);document.getElementById('hbar2').setAttribute('d',`M${460-w} 40 H${460+w}`);
+  const k1=document.getElementById('hk1'),k2=document.getElementById('hk2');k1.setAttribute('cx',460-w);k2.setAttribute('cx',460+w);
+  const front=Math.sin(ang)>0;k1.setAttribute('r',front?13:10);k2.setAttribute('r',front?10:13);
+  // sheet: slides in from left, squashed, slides out right
+  const sin=ease(cl(0,.15,u)),sout=ease(cl(.85,1,u));
+  const hNow=Math.max(13,Math.min(80,490-(270+down*D)));const sh=u>.5?13:hNow;const sq=1-sh/80;
+  const sx=lerp(-260,0,sin)+lerp(0,330,sout);
+  document.getElementById('sheet').setAttribute('transform',`translate(${sx} 0) translate(460 490) scale(${1+sq*.1} ${sh/80}) translate(-460 -490)`);
+  document.getElementById('sheetlbl').style.opacity=sq>.3?0:1;
+  const pageNo=9+n;document.getElementById('sheetlbl').textContent=`p. ${pageNo} · ${(1.1+((pageNo*7)%5)/10).toFixed(1)} MB`;
+  // bits fly out at contact
+  const bt=cl(.36,.75,u);let bs='';
+  if(bt>0&&bt<1)BITS.forEach((b,i)=>{const x=460+b.a*(130+b.vx*bt*1.3),y=470+b.vy*bt+260*bt*bt,o=1-bt;bs+=`<text x="${x}" y="${y}" font-family="${b.c.length>1?'Space Mono':'Gaegu'}" font-weight="700" font-size="${b.c.length>1?13:22}" fill="${b.col}" opacity="${o}" transform="rotate(${b.r*bt} ${x} ${y})">${b.c||'✶'}</text>`});
+  document.getElementById('bits').innerHTML=bs;
+  // puffs
+  const pf=cl(.42,.7,u);document.getElementById('puffs').innerHTML=pf>0&&pf<1?[[-1],[1]].map(([a])=>`<g opacity="${1-pf}" filter="url(#rough)">${[0,1,2].map(j=>`<circle cx="${460+a*(150+pf*90+j*22)}" cy="${478-j*10-pf*20}" r="${10+j*4+pf*8}" fill="#fff" stroke="${N}" stroke-width="2"/>`).join('')}</g>`).join(''):'';
+  stacks(n+(u>.95?1:0));
+  // counter: from 9.0 down, smooth
+  const done=n+cl(.36,.62,u),v=18.4-(9+done)/23*14.3;
+  setOdo(v);
+  const pg=Math.min(23,9+done);document.getElementById('pgn').textContent=Math.floor(pg);
+  const p=pg/23;document.getElementById('pct').textContent=Math.round(p*100)+'%';
+  document.getElementById('pbar').setAttribute('width',5+505*p);document.getElementById('pbar2').setAttribute('width',5+505*p);
+};
+const S=new URLSearchParams(location.search).get('s')||'home';document.body.className='s-'+S;
+if(S=='tool')seek(1.08);if(S=='anim')seek(0);
+if(S=='tool'&&location.hash=='#live'){let t0=performance.now();(function f(){seek((performance.now()-t0)/1000);requestAnimationFrame(f)})()}
+</script>
+</body></html>

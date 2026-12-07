@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AllKit · Folders</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=block" rel="stylesheet">
+<style>
+:root{--ink:#1F2B4D;--ink2:#5D6579;--ink3:#9399A8;--tan:#F7941D;--line:#ECECE8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Geist,system-ui,sans-serif;color:var(--ink);background:#fff;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+.top{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 28px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:600;font-size:15.5px;letter-spacing:-.01em}
+.logo i{width:24px;height:24px;border-radius:7px;background:var(--ink);display:grid;place-items:center}
+.tr{display:flex;align-items:center;gap:18px;font-size:13px;color:var(--ink2)}
+.tr .cf{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--ink)}
+.wrap{width:1200px;margin:0 auto;padding-top:30px}
+.date{font:500 15px Geist;color:var(--ink3)}
+.date b{color:var(--ink);font-weight:600}
+h1{font:700 58px/1.02 "Bricolage Grotesque";letter-spacing:-.035em;margin-top:10px}
+h1 span{color:#B7BBC6}
+.sr{margin-top:24px;height:58px;display:flex;align-items:center;gap:14px;padding:0 12px 0 20px;border-radius:16px;background:#F6F6F4;font-size:16.5px;color:var(--ink3)}
+.sr .t{flex:1}
+.sr kbd{font:500 12px "Geist Mono";color:var(--ink2);background:#fff;border:1px solid #E6E6E1;border-radius:7px;padding:4px 7px}
+.acts{display:flex;gap:22px;margin-top:14px;font-size:13.5px;color:var(--ink2);padding-left:4px}
+.acts span{display:flex;gap:7px;align-items:center}
+.acts kbd{font:400 11px "Geist Mono";color:var(--ink3)}
+.lbl{font:500 13px Geist;color:var(--ink3);margin:30px 0 14px;display:flex;justify-content:space-between}
+.lbl a{color:var(--ink2);text-decoration:none}
+/* folders */
+.fds{position:relative;display:flex;flex-wrap:wrap;gap:18px 10px;align-items:flex-start}
+.fd{--c:#F7941D;--d:#E07F10;--tc:var(--ink);position:relative;width:90px;height:114px;flex:none;cursor:pointer;perspective:500px}
+.fd .bk{position:absolute;left:0;right:0;top:9px;bottom:0;background:var(--d);border-radius:3px 9px 9px 9px}
+.fd .bk:before{content:"";position:absolute;left:0;top:-8px;width:36px;height:12px;background:var(--d);border-radius:6px 8px 0 0}
+.fd .pp{position:absolute;left:7px;right:9px;top:14px;height:56px;background:#fff;border-radius:3px;transform:rotate(-3deg);box-shadow:0 1px 2px rgba(0,0,0,.08);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.fd .pp+.pp{left:11px;right:5px;top:18px;transform:rotate(2deg);background:#FBFBF9}
+.fd .fr{position:absolute;left:0;right:0;bottom:0;height:90px;border-radius:5px 5px 9px 9px;background:linear-gradient(180deg,var(--c),color-mix(in srgb,var(--c) 88%,#000));transform-origin:50% 100%;box-shadow:0 -1px 0 rgba(255,255,255,.35) inset,0 10px 18px -10px rgba(31,43,77,.45);padding:9px 9px;display:flex;flex-direction:column;justify-content:flex-end;color:var(--tc);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.fd .fr b{font:600 12px Geist;letter-spacing:-.01em}
+.fd .fr small{font:400 10px "Geist Mono";opacity:.72;margin-top:1px}
+.fd .fr svg{position:absolute;right:9px;top:10px;opacity:.85}
+.fd:hover,.fd.hv{transform:translateY(-6px)}
+.fd:hover .fr,.fd.hv .fr{transform:rotateX(-16deg)}
+.fd:hover .pp,.fd.hv .pp{transform:translateY(-8px) rotate(-4deg)}
+.fd.op .fr{transform:rotateX(-38deg)}
+.fd.op .pp{transform:translateY(-14px) rotate(-6deg)}.fd.op .pp+.pp{transform:translateY(-10px) rotate(5deg)}
+.fan{display:flex;gap:12px;align-items:flex-start;margin-left:10px}
+.cd{width:150px;height:160px;border:1.5px solid #F6C68A;background:#FFFCF7;border-radius:13px;padding:12px 12px 10px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(31,43,77,.04),0 12px 24px -16px rgba(31,43,77,.3);flex:none;transform-origin:20% 80%;position:relative}
+.cd h4{font:600 14px Geist;letter-spacing:-.01em}
+.cd p{font-size:11.5px;line-height:1.35;color:var(--ink2);margin-top:4px}
+.cd .art{flex:1;display:flex;align-items:flex-end}
+.cd .ft{font:400 10px "Geist Mono";color:var(--ink3);margin-top:8px;display:flex;justify-content:space-between}
+.more{width:40px;height:40px;border-radius:50%;border:1px solid #E6E6E1;display:grid;place-items:center;margin-top:52px;flex:none;font-size:16px;color:var(--ink)}
+.more+small{font:400 10.5px "Geist Mono";color:var(--ink3);position:absolute}
+.gb{display:flex;flex-wrap:nowrap;gap:8px;width:100%}
+/* recent */
+.rr{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.rc{border:1px solid var(--line);border-radius:14px;padding:14px 14px 12px;min-height:138px;display:flex;flex-direction:column;background:#fff;box-shadow:0 1px 2px rgba(31,43,77,.03)}
+.rc h5{font:600 13.5px Geist;display:flex;align-items:center;gap:7px}
+.rc h5 i{width:9px;height:9px;border-radius:3px}
+.rc .fnm{font:400 11.5px "Geist Mono";color:var(--ink2);margin-top:6px}
+.rc .bd{flex:1;display:flex;align-items:center;gap:10px;margin-top:8px}
+.rc .when{font:400 10.5px "Geist Mono";color:var(--ink3);display:flex;justify-content:space-between}
+.sz{font:500 12.5px "Geist Mono";color:var(--ink)}
+.sz s{color:var(--ink3)}
+.pop{display:flex;flex-wrap:wrap;gap:8px}
+.pop span{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:8px 13px 8px 9px;font-size:13px}
+.pop i{width:20px;height:20px;border-radius:6px}
+#cur{position:fixed;z-index:50;left:0;top:0;pointer-events:none}
+/* tool page */
+.tool{display:none}
+.s-tool .home{display:none}.s-tool .tool{display:block}
+.back{font-size:13.5px;color:var(--ink2);display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:6px 10px}
+.th{display:flex;align-items:flex-end;gap:22px;margin-top:22px}
+.th .fd{transform:rotate(-4deg);width:96px;height:118px}
+.th h2{font:700 46px/1 "Bricolage Grotesque";letter-spacing:-.03em}
+.th p{font-size:14px;color:var(--ink2);margin-top:8px}
+.tg{display:grid;grid-template-columns:1fr 300px;gap:24px;margin-top:28px}
+.big{border:2px solid #F6C68A;background:#FFFCF7;border-radius:20px;padding:24px 26px;box-shadow:0 30px 60px -40px rgba(31,43,77,.35)}
+.file{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid #F0E3D0;border-radius:12px;padding:10px 14px 10px 10px}
+.file .nm{flex:1}.file .nm b{font-weight:600;font-size:14px;display:block}.file .nm span{font:400 11.5px "Geist Mono";color:var(--ink3)}
+.file .x{font-size:12.5px;color:var(--ink2)}
+.q{font:600 14px Geist;margin:22px 0 10px}
+.ck{display:flex;align-items:flex-start;gap:12px;padding:9px 2px;font-size:14px}
+.ck .bx{width:18px;height:18px;border-radius:5px;border:1.5px solid #C9CCD4;flex:none;margin-top:1px;display:grid;place-items:center;background:#fff}
+.ck.on .bx{background:var(--ink);border-color:var(--ink)}
+.ck small{display:block;color:var(--ink3);font-size:12.5px;margin-top:2px}
+.ck .r{margin-left:auto;font:500 12.5px "Geist Mono";color:var(--ink2)}
+.ck.on .r{color:var(--ink)}
+.go{margin-top:20px;display:flex;align-items:center;gap:16px}
+.btn{background:var(--tan);color:var(--ink);font-weight:600;font-size:15px;border-radius:12px;padding:14px 20px;display:flex;gap:10px;align-items:center}
+.btn small{font:500 12px "Geist Mono";opacity:.75}
+.go .note{font-size:12.5px;color:var(--ink3)}
+.side h6{font:500 13px Geist;color:var(--ink3);margin-bottom:12px}
+.sc{border:1.5px solid #F6C68A;background:#FFFCF7;border-radius:13px;padding:12px 14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.sc b{font-weight:600;font-size:14px}.sc span{font-size:12px;color:var(--ink2);display:block;margin-top:2px}
+.prv{margin-top:18px;border-radius:14px;background:#F6F6F4;padding:14px 16px;font-size:12.5px;line-height:1.5;color:var(--ink2)}
+.prv b{color:var(--ink);display:block;margin-bottom:3px;font-size:13px}
+@media (max-width:600px){
+  .top{padding:0 16px}.tr .tx{display:none}
+  .wrap{width:auto;padding:14px 16px 40px}
+  h1{font-size:36px}
+  .sr{height:50px;font-size:15px;margin-top:18px}.sr .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .acts{display:none}
+  .lbl{margin:26px 0 12px}
+  .fds{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 10px;justify-items:center}
+  .gb{display:contents}
+  .fd{width:76px;height:96px}.fd .fr{height:76px}
+  .fan{grid-column:1/-1;grid-row:2;margin:4px -16px 6px;padding:4px 16px 10px;overflow-x:auto;width:calc(100% + 32px);justify-self:stretch}
+  .fan::-webkit-scrollbar{display:none}
+  .cd{width:138px;height:150px}
+  .more{margin-top:50px}
+  .rr{grid-template-columns:1fr 1fr}
+  .rr .rc:nth-child(n+3){display:none}
+  .pop span:nth-child(n+5){display:none}
+}
+</style></head>
+<body class="s-home">
+<div class="top">
+  <div class="logo"><i><svg width="14" height="14" viewBox="0 0 14 14"><path d="M9.8 4.2v5.3a2.3 2.3 0 0 1-4.6 0V5.2a1.4 1.4 0 0 1 2.8 0v4" fill="none" stroke="#F7941D" stroke-width="1.6" stroke-linecap="round"/></svg></i>AllKit</div>
+  <div class="tr"><span class="tx">632 tools · they run in this tab, files never upload</span><span class="cf"><svg width="15" height="15" viewBox="0 0 16 16"><path d="M3 6h8v4a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z M11 7h1.3a1.6 1.6 0 0 1 0 3.2H11" fill="none" stroke="#1F2B4D" stroke-width="1.4"/><path d="M6 2.5c-.6.8.6 1.2 0 2M8.5 2.5c-.6.8.6 1.2 0 2" stroke="#F7941D" stroke-width="1.3" stroke-linecap="round" fill="none"/></svg>Buy me a coffee</span></div>
+</div>
+
+<main class="wrap home">
+  <div class="date"><b>Sunday</b> December 7</div>
+  <h1>What are we fixing today?</h1>
+  <div class="sr"><svg width="18" height="18" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6" fill="none" stroke="#5D6579" stroke-width="1.5"/><path d="M10.5 10.5l3 3" stroke="#5D6579" stroke-width="1.5" stroke-linecap="round"/></svg><span class="t">Search 632 tools: “shrink a PDF”, “remove background”, “mp4 to gif”</span><kbd>⌘K</kbd></div>
+  <div class="acts"><span>Open a file <kbd>⌘O</kbd></span><span>Paste from clipboard <kbd>⌘V</kbd></span><span>All tools A–Z</span></div>
+  <div class="lbl"><span>Folders</span><a>12 folders · 632 tools</a></div>
+  <div class="fds" id="fds"></div>
+  <div id="below">
+  <div class="lbl"><span>Recent on this device</span><a>Clear</a></div>
+  <div class="rr" id="rr"></div>
+  <div class="lbl"><span>Popular this week</span><a>See all</a></div>
+  <div class="pop" id="pop"></div>
+  </div>
+</main>
+
+<main class="wrap tool">
+  <span class="back">‹ Folders</span>
+  <div class="th"><div class="fd op" id="tfd"></div><div><h2>Compress PDF</h2><p>Make a PDF small enough to email or upload. Text stays sharp and selectable.</p></div></div>
+  <div class="tg">
+    <div class="big">
+      <div class="file"><svg width="40" height="50" viewBox="0 0 40 50"><rect x=".5" y=".5" width="39" height="49" rx="3" fill="#fff" stroke="#E6E1D8"/><rect x="6" y="7" width="20" height="3" rx="1" fill="#1F2B4D"/><rect x="6" y="14" width="27" height="2" fill="#D3D6DD"/><rect x="6" y="19" width="22" height="2" fill="#D3D6DD"/><rect x="6" y="24" width="27" height="10" fill="#FBE3C3"/><rect x="6" y="38" width="18" height="2" fill="#D3D6DD"/></svg><div class="nm"><b>quarterly-report.pdf</b><span>23 pages · 18.4 MB · 41 images</span></div><span class="x">Change file</span></div>
+      <div class="q">How small should it get?</div>
+      <div class="ck"><span class="bx"></span><span>Light<small>Barely touches the images. Good for printing.</small></span><span class="r">~11.2 MB</span></div>
+      <div class="ck on"><span class="bx"><svg width="11" height="11" viewBox="0 0 12 12"><path d="M2.5 6.2l2.4 2.4 4.6-5" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></span><span>Balanced<small>Fits most email limits. Pictures still look right on screen.</small></span><span class="r">~4.1 MB</span></div>
+      <div class="ck"><span class="bx"></span><span>Smallest<small>For upload forms with a hard limit.</small></span><span class="r">~1.9 MB</span></div>
+      <div class="ck"><span class="bx"></span><span>Hit an exact size<small>Tell it the limit, it finds the best quality under it.</small></span><span class="r">— MB</span></div>
+      <div class="go"><span class="btn">Compress <small>18.4 MB → ~4.1 MB</small></span><span class="note">Takes about 6 seconds on this computer.</span></div>
+    </div>
+    <div class="side">
+      <h6>Next, with this file</h6>
+      <div class="sc"><div><b>Merge PDF</b><span>Add the cover letter</span></div>›</div>
+      <div class="sc"><div><b>Split PDF</b><span>Send pages 4–9 only</span></div>›</div>
+      <div class="sc"><div><b>PDF to JPG</b><span>One image per page</span></div>›</div>
+      <div class="prv"><b>Stays on your computer</b>The file is read by this browser tab. Nothing is uploaded, and closing the tab forgets it.</div>
+    </div>
+  </div>
+</main>
+<svg id="cur" width="22" height="22" viewBox="0 0 22 22" style="display:none"><path d="M4 2l13 8-6 1.5L8 18z" fill="#1F2B4D" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>
+<script>
+const N='#1F2B4D',T='#F7941D';
+const F=[
+ ['PDF',96,'#F7941D','#E07F10',N],['Images',112,'#5B8DEF','#4473D2','#fff'],['Media',58,'#EF6B57','#D35643','#fff'],['Text',64,'#F4C64E','#DDAE36',N],
+ ['Data',47,'#3BA3D0','#2B8AB5','#fff'],['Developer',71,'#1F2B4D','#141D36','#fff'],['Design',42,'#EC7FB0','#D86798','#fff'],['Files',33,'#D2AC74','#BA945C',N],
+ ['Utilities',44,'#9CC3EE','#80AADB',N],['Business',25,'#7B879E','#66728A','#fff'],['Social',19,'#F5A08E','#E28775',N],['Security',21,'#46557A','#364466','#fff']];
+const ic={PDF:'<path d="M3 1.5h6l3 3V14H3z" fill="none" stroke="currentColor" stroke-width="1.3"/>',Images:'<rect x="2" y="3" width="12" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3 12l3.5-4 3 3 2-2 2.5 3" fill="none" stroke="currentColor" stroke-width="1.3"/>',Media:'<rect x="2" y="3.5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M11 7l3-2v6l-3-2" fill="none" stroke="currentColor" stroke-width="1.3"/>',Text:'<path d="M3 4h10M8 4v9" stroke="currentColor" stroke-width="1.4"/>',Data:'<path d="M2 13V3M2 13h12M5 10V7M8 10V5M11 10V8" stroke="currentColor" stroke-width="1.4"/>',Developer:'<path d="M6 4L2 8l4 4M10 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4"/>',Design:'<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="6" cy="6.5" r="1" fill="currentColor"/><circle cx="10" cy="6.5" r="1" fill="currentColor"/>',Files:'<path d="M2 4.5h4l1.5 1.5H14v7H2z" fill="none" stroke="currentColor" stroke-width="1.3"/>',Utilities:'<rect x="3" y="2" width="10" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5.5 5h5M5.5 8.5h1M9.5 8.5h1M5.5 11h1M9.5 11h1" stroke="currentColor" stroke-width="1.4"/>',Business:'<rect x="2" y="5" width="12" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6 5V3.5h4V5" fill="none" stroke="currentColor" stroke-width="1.3"/>',Social:'<path d="M3 3h10v7H7l-3 3v-3H3z" fill="none" stroke="currentColor" stroke-width="1.3"/>',Security:'<rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.3"/>'};
+const fd=([n,c,col,d,tc],extra='')=>`<div class="fd ${extra}" data-n="${n}" style="--c:${col};--d:${d};--tc:${tc}"><div class="bk"></div><div class="pp"></div><div class="pp"></div><div class="fr"><svg width="15" height="15" viewBox="0 0 16 16" style="color:${tc}">${ic[n]}</svg><b>${n}</b><small>${c} tools</small></div></div>`;
+// little card illustrations
+const pg=(x,y,r,f='#fff')=>`<g transform="rotate(${r} ${x+16} ${y+20})"><rect x="${x}" y="${y}" width="32" height="40" rx="2" fill="${f}" stroke="#E3DACB"/><rect x="${x+5}" y="${y+6}" width="15" height="2.5" fill="${N}"/><rect x="${x+5}" y="${y+12}" width="22" height="1.8" fill="#D3D6DD"/><rect x="${x+5}" y="${y+16}" width="18" height="1.8" fill="#D3D6DD"/><rect x="${x+5}" y="${y+20}" width="22" height="1.8" fill="#D3D6DD"/></g>`;
+const A={
+ merge:`<svg width="120" height="58" viewBox="0 0 120 58">${pg(4,10,-8)}${pg(30,6,4)}<path d="M70 28h12m-4-4 4 4-4 4" stroke="${T}" stroke-width="2" fill="none" stroke-linecap="round"/>${pg(90,14,0,'#FAFAF8')}${pg(87,10,0)}</svg>`,
+ comp:`<svg width="120" height="58" viewBox="0 0 120 58">${pg(4,8,0)}<path d="M48 28h14m-4-4 4 4-4 4" stroke="${T}" stroke-width="2" fill="none" stroke-linecap="round"/><g transform="translate(76 18) scale(.6)">${pg(0,0,0)}</g><text x="4" y="57" font-family="Geist Mono" font-size="8" fill="#9399A8">18 MB → 4 MB</text></svg>`,
+ split:`<svg width="120" height="58" viewBox="0 0 120 58">${pg(4,8,0)}<path d="M44 6v48" stroke="${T}" stroke-width="2" stroke-dasharray="3 3"/>${pg(52,8,-6)}${pg(80,10,7)}</svg>`,
+ word:`<svg width="120" height="58" viewBox="0 0 120 58">${pg(4,8,0)}<path d="M48 28h14m-4-4 4 4-4 4" stroke="${T}" stroke-width="2" fill="none" stroke-linecap="round"/><g transform="translate(72 8)"><rect width="32" height="40" rx="2" fill="#fff" stroke="#E3DACB"/><rect width="32" height="10" rx="2" fill="#2B5BB8"/><text x="4" y="7.5" font-family="Geist Mono" font-size="6" fill="#fff">DOCX</text><rect x="5" y="16" width="22" height="1.8" fill="#D3D6DD"/><rect x="5" y="21" width="18" height="1.8" fill="#D3D6DD"/><rect x="5" y="26" width="22" height="1.8" fill="#D3D6DD"/></g></svg>`,
+ sign:`<svg width="120" height="58" viewBox="0 0 120 58">${pg(4,8,0)}<path d="M50 40c8-12 12 8 20-4s10-4 16 2 8-8 18-2" fill="none" stroke="${N}" stroke-width="1.8" stroke-linecap="round"/><path d="M50 48h56" stroke="#D3D6DD"/></svg>`};
+const C=[['Merge PDF','Put several PDFs together, in your order.','merge','A–Z first'],['Compress PDF','Shrink it to fit an email or upload limit.','comp','most used'],['Split PDF','Pull out pages or cut by range.','split',''],['PDF to Word','Editable .docx with the layout kept.','word',''],['Sign PDF','Draw, type or upload a signature.','sign','']];
+document.getElementById('fds').innerHTML=`<div class="gb" id="g1">${fd(F[0],'op')}<div class="fan" id="fan">${C.map(c=>`<div class="cd"><h4>${c[0]}</h4><p>${c[1]}</p><div class="art">${A[c[2]]}</div></div>`).join('')}<div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex:none"><div class="more">→</div><span style="font:400 10.5px Geist Mono;color:#9399A8;text-align:center">all 96<br>PDF tools</span></div></div></div>`+F.slice(1).map(f=>fd(f)).join('');
+document.getElementById('tfd').outerHTML=fd(F[0],'op').replace('class="fd op"','class="fd op" id="tfd"');
+const ck=`<div style="width:62px;height:62px;border-radius:8px;flex:none;background:repeating-conic-gradient(#EEEEEA 0 25%,#fff 0 50%) 0 0/12px 12px;display:grid;place-items:center"><svg width="40" height="50" viewBox="0 0 40 50"><path d="M10 48 C6 30 10 16 20 10 C30 16 34 30 30 48Z" fill="${T}"/><ellipse cx="20" cy="10" rx="7" ry="4.5" fill="#E07F10"/></svg></div>`;
+const R=[
+ ['Compress PDF','#F7941D','invoice-march.pdf',`<svg width="34" height="42" viewBox="0 0 34 42">${pg(1,1,0)}</svg><div class="sz"><s>2.4 MB</s><br>680 KB</div>`,'12 min ago','Saved 72%'],
+ ['Remove background','#5B8DEF','product-lamp.jpg',ck+'<div class="sz">PNG<br><span style="color:#9399A8;font-weight:400">2048 × 2048</span></div>','1 hour ago','Transparent'],
+ ['Video to GIF','#EF6B57','onboarding.mov',`<svg width="70" height="44" viewBox="0 0 70 44"><rect width="70" height="44" rx="4" fill="${N}"/>${[0,1,2,3,4,5,6].map(i=>`<rect x="${3+i*10}" y="3" width="5" height="3" rx="1" fill="#fff" opacity=".7"/><rect x="${3+i*10}" y="38" width="5" height="3" rx="1" fill="#fff" opacity=".7"/>`).join('')}<rect x="5" y="10" width="18" height="24" rx="1" fill="#F7B56A"/><rect x="26" y="10" width="18" height="24" rx="1" fill="#9CC3EE"/><rect x="47" y="10" width="18" height="24" rx="1" fill="#F5A08E"/></svg><div class="sz">14 s<br>3.1 MB</div>`,'Yesterday','12 fps · 640 px'],
+ ['JSON formatter','#1F2B4D','orders-export.json',`<div style="font:400 10.5px/1.45 'Geist Mono';color:#5D6579;background:#F6F6F4;border-radius:8px;padding:8px 10px;flex:1">{<br>&nbsp;&nbsp;<span style="color:${N}">"id"</span>: 4021,<br>&nbsp;&nbsp;<span style="color:${N}">"total"</span>: 89.5<br>}</div>`,'Yesterday','2 spaces']];
+document.getElementById('rr').innerHTML=R.map(r=>`<div class="rc"><h5><i style="background:${r[1]}"></i>${r[0]}</h5><div class="fnm">${r[2]}</div><div class="bd">${r[3]}</div><div class="when"><span>${r[4]}</span><span>${r[5]}</span></div></div>`).join('');
+document.getElementById('pop').innerHTML=[['Merge PDF','#F7941D'],['Remove background','#5B8DEF'],['Compress image','#5B8DEF'],['PDF to Word','#F7941D'],['Video to GIF','#EF6B57'],['Resize image','#5B8DEF'],['JSON formatter','#1F2B4D'],['Word counter','#F4C64E'],['QR code maker','#9CC3EE'],['Password generator','#46557A']].map(p=>`<span><i style="background:${p[1]}"></i>${p[0]}</span>`).join('');
+const S=new URLSearchParams(location.search).get('s')||'home';document.body.className='s-'+S;
+// FLIP motion: folder opens, cards fan out, the other folders move down a row
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,back=t=>{const c=1.5;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)},cl=(a,b,t)=>Math.max(0,Math.min(1,(t-a)/(b-a))),lerp=(a,b,t)=>a+(b-a)*t;
+let M=null;
+function measure(){
+  const fan=document.getElementById('fan'),fds=[...document.querySelectorAll('#fds .fd')],cards=[...fan.children],below=document.getElementById('below');
+  const r=e=>e.getBoundingClientRect();
+  const open=fds.map(r),oc=cards.map(r),ob=r(below).top;
+  fan.style.display='none';const g1=document.getElementById('g1');g1.style.display='contents';
+  const closed=fds.map(r),cb=r(below).top;
+  fan.style.display='';g1.style.display='';
+  M={fds,cards,open,closed,oc,ob,cb,below,pdf:closed[0]};
+}
+window.DUR=5;
+window.seek=function(t){
+  if(!M)measure();
+  const cur=document.getElementById('cur');cur.style.display='block';
+  const p0=M.pdf,mv=ease(cl(.1,1.0,t));cur.style.transform=`translate(${lerp(900,p0.left+52,mv)}px,${lerp(820,p0.top+70,mv)}px) scale(${t>1.25&&t<1.4?.85:1})`;cur.style.opacity=1-cl(3.2,3.5,t);
+  const pdf=M.fds[0];pdf.classList.toggle('hv',t>.85&&t<1.35);pdf.classList.toggle('op',t>=1.35);
+  const k=ease(cl(1.35,2.25,t));
+  M.fds.forEach((f,i)=>{if(!i)return;const dx=(M.closed[i].left-M.open[i].left)*(1-k),dy=(M.closed[i].top-M.open[i].top)*(1-k);f.style.transform=`translate(${dx}px,${dy}px)`;f.style.transition='none'});
+  M.below.style.transform=`translateY(${(M.cb-M.ob)*(1-k)}px)`;
+  M.cards.forEach((c,i)=>{const q=cl(1.5+i*.11,2.35+i*.11,t),e=back(q);const dx=(p0.left+6-M.oc[i].left)*(1-e),dy=(p0.top+10-M.oc[i].top)*(1-e);c.style.transform=`translate(${dx}px,${dy}px) rotate(${lerp(-10+i*2,0,e)}deg) scale(${lerp(.45,1,e)})`;c.style.opacity=Math.min(1,q*4);c.style.zIndex=10-i});
+};
+if(S=='anim'){document.fonts.ready.then(()=>seek(0))}
+</script>
+</body></html>
