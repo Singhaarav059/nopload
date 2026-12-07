@@ -17,7 +17,7 @@ const RULES: [RegExp, PaperKind][] = [
   [/sign(?!al)|signature|initials/, "sign"],
   [/word|docx|\bdoc\b|rtf|odt|ppt|powerpoint|slides?/, "word"],
   [/background|cutout|transparent|remove-bg|erase|bg-remov/, "cut"],
-  [/gif|video|mp4|webm|movie|frames?|film|mov\b|avi|clip/, "film"],
+  [/gif|video|mp4|webm|movie|frames?|film|mov\b|avi|clip|screen/, "film"],
   [/audio|mp3|wav|voice|sound|music|ogg|flac|record|speech|tts|listen|metronome|tone/, "tape"],
   [/password|passphrase|\bpin\b/, "pw"],
   [/encrypt|decrypt|lock|protect|redact|permission|secure/, "lock"],

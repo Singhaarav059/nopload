@@ -7,7 +7,14 @@ import { KitWorkspace } from "./KitWorkspace";
 import { KitSearch } from "./KitSearch";
 import { FAMILY_TINT, type FamilyId, type KitTool, type Family } from "@/lib/kit/types";
 import { FAMILIES, KIT_LISTED, familyOf, kitBySlug, kitMeta, kitOf, pairsOf } from "@/lib/kit";
-import type { Dict } from "@/lib/i18n/dictionary";
+import type { Dict, DictKey } from "@/lib/i18n/dictionary";
+import { TOOLS, descKey } from "@/lib/tools";
+import { pageUrl } from "@/lib/seo";
+import { DeskFamily, type DeskItem } from "@/components/tactile/DeskFamily";
+import { FolderIcon } from "@/components/tactile/FolderIcon";
+import { paperKind, tiltOf } from "@/components/tactile/Paper";
+import { PILES, pileOf } from "@/components/tactile/piles";
+import { FOLDER_COLOUR, NOTE_COLOUR } from "@/components/tactile/colours";
 import type { Locale } from "@/lib/i18n/locales";
 import { kitGuide } from "@/lib/kit/guide";
 import { pagePhrases } from "@/lib/kit/phrases";
@@ -162,25 +169,33 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
   );
 }
 
+// A family's page (Tactile, 12-07): A's desk. The family's tools lie as paper
+// objects in piles with sticky notes (DeskFamily), filterable. The PDF family
+// carries the main PDF tools too.
 export async function FamilyPage({ fam: en, t, lang }: { fam: Family; t: Dict; lang: Locale }) {
   const meta = await kitStrings(lang, "meta");
   const fam = localizeFamily(en, meta);
-  const tools = kitOf(fam.id);
+  const kit = kitOf(fam.id).map((x) => localizeMeta(kitMeta(x), meta));
+  const main = fam.id === "pdf" ? TOOLS.map((x) => ({ key: x.slug, name: t[`tool.${x.id}.name` as DictKey], desc: t[descKey(x) as DictKey], href: pageUrl(lang, `/${x.slug}`) })) : [];
+  const all = [...main, ...kit.map((x) => ({ key: x.slug, name: x.name, desc: x.desc, href: kitHref(x.slug, lang) }))];
+  const items: DeskItem[] = all.map((x) => ({ ...x, kind: paperKind(x.key, x.name, fam.id), pile: pileOf(x.key, x.name), tilt: tiltOf(x.key) }));
+  const piles = PILES.filter((id) => items.some((x) => x.pile === id)).map((id) => ({ id, label: t[`desk.pile.${id}` as DictKey] }));
+  const [c, , tc] = FOLDER_COLOUR[fam.id];
+  const name = fam.id === "pdf" ? "PDF" : fam.name;
   return (
-    <div data-cat={FAMILY_TINT[fam.id]} className="tp tp-solo" style={{ "--fam": FAMILY_COLOUR[fam.id] } as React.CSSProperties}>
-      <div className="tp-main">
-        <header className="tp-head" data-fam={fam.id}>
-          <Sticker k={FAM_STK[fam.id as keyof typeof FAM_STK] ?? "star"} size={96} rot={-8} className="tp-stk" />
-          <div className="tp-head-copy">
-          <nav aria-label={t["nav.breadcrumb"]} className="tp-crumbs"><Link href={`/${lang}`}>{t["nav.allTools"]}</Link></nav>
-          <h1 className="tp-title tp-title-fam">{kui(meta, "page.famH1", { family: fam.name }, lang)}<MarkUnderline className="tp-mk" /></h1>
-          <p className="tp-lede">{kui(meta, "page.famLede", { blurb: fam.blurb, n: tools.length }, lang)}</p>
+    <div className="tk-page tk-fam" style={{ "--fam": c } as React.CSSProperties}>
+      <header className="tk-fam-head">
+        <nav aria-label={t["nav.breadcrumb"]} className="tk-crumbs"><Link href={`/${lang}`}>{t["nav.allTools"]}</Link><span aria-hidden>›</span><span>{name}</span></nav>
+        <div className="tk-fam-title">
+          <span className="tk-fam-folder" aria-hidden style={{ "--c": c, "--tc": tc } as React.CSSProperties}><FolderIcon id={fam.id} size={22} /></span>
+          <div>
+            <h1 className="tk-display tk-fam-h1">{fam.id === "pdf" ? name : kui(meta, "page.famH1", { family: fam.name }, lang)}</h1>
+            <p className="tk-fam-lede">{kui(meta, "page.famLede", { blurb: fam.blurb, n: items.length }, lang)}</p>
           </div>
-        </header>
-        <div className="tp-work">
-          <KitSearch tools={tools.map((x) => localizeMeta(kitMeta(x), meta))} families={[fam]} compact lang={kitLang(lang)} ui={uiStrings(meta, "search.", "page.")} />
         </div>
-      </div>
+      </header>
+      <DeskFamily items={items} piles={piles} note={NOTE_COLOUR[fam.id] ?? "#FFE3B8"}
+        labels={{ filter: t["desk.filter"], shown: t["desk.shown"], none: t["desk.none"], all: t["desk.all"], tools: t["home.toolsWord"], clear: t["nav.close"] }} />
     </div>
   );
 }
