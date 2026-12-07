@@ -78,7 +78,7 @@ export function HeroDrop({ total = 0, kit = [] }: { total?: number; kit?: KitPic
   return (
     // Two cards in the hero's grid (the wrapper is display: contents): the
     // drop card under the title, and the tools card beside it.
-    <div aria-live="polite" data-over={over || undefined} className="desk">
+    <div aria-live="polite" data-over={over || undefined} data-has={has || undefined} className="desk">
       <section className="desk-drop">
         <div className="desk-file">
           <span className="desk-file-icon" aria-hidden>{has ? <FileText size={20} strokeWidth={1.8} /> : <Plus size={22} strokeWidth={2} />}</span>
