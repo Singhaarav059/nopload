@@ -28,7 +28,7 @@ export async function scanLines(file: File, pageIndex: number, lang: string, sig
   // that way (upside down), is read as a whole page, which turns and straightens it.
   const gray = grayOf(rgba);
   if (!looksSideways(gray) && Math.abs(estimateSkew(gray)) < (0.3 * Math.PI) / 180) {
-    const { readEachLine } = await import("../kit/lib/textfind");
+    const { readEachLine } = await import("../kit/lib/textread");
     const read = await readEachLine(rgba.data, W, H, lang, signal).catch((e) => { if (signal?.aborted) throw e; return []; });
     const conf = read.reduce((s, r) => s + r.conf * r.text.length, 0) / Math.max(1, read.reduce((s, r) => s + r.text.length, 0));
     if (read.length && conf >= 60) {

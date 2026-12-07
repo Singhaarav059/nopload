@@ -30,7 +30,7 @@ function stopWorker(r: Remote, reason: unknown) {
 function inWorker(image: Gray, signal?: AbortSignal): Promise<PaddlePage> {
   if (signal?.aborted) return Promise.reject(signal.reason);
   if (!remote) {
-    const r: Remote = { worker: new Worker(new URL("./paddle-worker.ts", import.meta.url), { type: "module" }), jobs: new Map() };
+    const r: Remote = { worker: new Worker(new URL("../worker.ts", import.meta.url), { type: "module" }), jobs: new Map() };
     r.worker.onmessage = ({ data }: MessageEvent<{ id: number; page?: PaddlePage; error?: string }>) => {
       const job = r.jobs.get(data.id);
       r.jobs.delete(data.id);
@@ -46,7 +46,7 @@ function inWorker(image: Gray, signal?: AbortSignal): Promise<PaddlePage> {
   signal?.addEventListener("abort", stop, { once: true });
   return new Promise<PaddlePage>((resolve, reject) => {
     r.jobs.set(id, { resolve, reject });
-    r.worker.postMessage({ id, image });
+    r.worker.postMessage({ job: "paddle", id, image });
   }).finally(() => signal?.removeEventListener("abort", stop));
 }
 

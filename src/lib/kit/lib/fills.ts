@@ -61,7 +61,7 @@ let jobId = 0;
 export function inWorker(px: Uint8ClampedArray, w: number, h: number, mask: Uint8Array, method: InpaintMethod): Promise<Uint8ClampedArray> {
   if (typeof window === "undefined" || typeof Worker === "undefined") return Promise.resolve(inpaint(px, w, h, mask, method));
   if (!worker) {
-    const wk = new Worker(new URL("./inpaint-worker.ts", import.meta.url), { type: "module" });
+    const wk = new Worker(new URL("../../worker.ts", import.meta.url), { type: "module" });
     wk.onmessage = ({ data }: MessageEvent<{ id: number; out?: Uint8ClampedArray; error?: string }>) => {
       const j = jobs.get(data.id);
       jobs.delete(data.id);
@@ -73,7 +73,7 @@ export function inWorker(px: Uint8ClampedArray, w: number, h: number, mask: Uint
   const id = ++jobId;
   return new Promise((resolve, reject) => {
     jobs.set(id, { resolve, reject });
-    worker!.postMessage({ id, px, w, h, mask, method }, [px.buffer, mask.buffer]);
+    worker!.postMessage({ job: "fill", id, px, w, h, mask, method }, [px.buffer, mask.buffer]);
   });
 }
 

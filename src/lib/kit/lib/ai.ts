@@ -21,7 +21,7 @@ function stopWorker(r: Remote, reason: unknown) {
 function inWorker<T extends Uint8Array | Uint8ClampedArray>(msg: Record<string, unknown>, transfer: ArrayBuffer, progress?: (p: AiProgress) => void, signal?: AbortSignal): Promise<T> {
   if (signal?.aborted) return Promise.reject(signal.reason);
   if (!remote) {
-    const r: Remote = { worker: new Worker(new URL("./ai-worker.ts", import.meta.url), { type: "module" }), jobs: new Map() };
+    const r: Remote = { worker: new Worker(new URL("../../worker.ts", import.meta.url), { type: "module" }), jobs: new Map() };
     r.worker.onmessage = ({ data }: MessageEvent<{ id: number; progress?: AiProgress; out?: Uint8Array; error?: string }>) => {
       const job = r.jobs.get(data.id);
       if (data.progress) { job?.progress?.(data.progress); return; }
@@ -38,7 +38,7 @@ function inWorker<T extends Uint8Array | Uint8ClampedArray>(msg: Record<string, 
   signal?.addEventListener("abort", stop, { once: true });
   return new Promise<T>((resolve, reject) => {
     r.jobs.set(id, { resolve: resolve as Pending["resolve"], reject, progress });
-    r.worker.postMessage({ id, ...msg }, [transfer]);
+    r.worker.postMessage({ job: "ai", id, ...msg }, [transfer]);
   }).finally(() => signal?.removeEventListener("abort", stop));
 }
 

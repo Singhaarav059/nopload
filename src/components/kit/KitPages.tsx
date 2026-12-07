@@ -48,6 +48,18 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
   const pairs = pairsOf(home).filter((x) => x.slug !== en.slug && !x.alias).map((x) => localizeMeta(kitMeta(x), meta));
   const guide = kitGuide(tool, meta, lang);
   const ui = (k: Parameters<typeof kui>[1], v?: Record<string, string | number>) => kui(meta, k, v, lang);
+  // Until the tool's code comes. A text tool shows its sample where the input will be: it's the
+  // biggest thing on a phone's first screen, so the page counts as drawn with the HTML.
+  const waiting = tool.input === "none" || tool.custom ? <div className="kw-skel" aria-hidden><i /><i /><i /><b /></div>
+    : tool.input === "text" && tool.sample ? (
+      <div className="kw-tskel" aria-hidden>
+        {en.convert && <i />}
+        <div className="card kw-area">
+          <span className="kw-area-head"><span className="kw-area-label">{tool.inputLabel ?? ui("ws.input")}</span></span>
+          <pre className="field font-mono text-[14px] leading-relaxed">{tool.sample.slice(0, 900)}</pre>
+        </div>
+      </div>
+    ) : <div className="kw-shell"><span className="kw-shell-ico" aria-hidden /><p className="kw-shell-step">{guide.steps[0]}</p></div>;
   return (
     <div data-cat={FAMILY_TINT[tool.family]} className="tp tp-solo" style={{ "--fam": FAMILY_COLOUR[tool.family] } as React.CSSProperties}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toolJsonLd({ lang, slug: tool.slug, home: t["nav.allTools"], content: { name: tool.name, description: tool.desc, howTo: guide.howTo, steps: guide.steps, faq: guide.faq } }) }} />
@@ -76,7 +88,7 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
         <div className={WIDE.has(tool.custom ?? "") ? "tp-bento tp-wide tp-bare" : tool.input === "two" ? "tp-bento tp-wide" : "tp-bento"}>
           <div className="tp-field">
             <div className="tp-work kw-slot">
-              <KitWorkspace slug={tool.slug} family={tool.family} strings={toolStrings(en, meta, opts, pagePhrases(en))} wait={tool.input === "none" || tool.custom ? <div className="kw-skel" aria-hidden><i /><i /><i /><b /></div> : <div className="kw-shell"><span className="kw-shell-ico" aria-hidden /><p className="kw-shell-step">{guide.steps[0]}</p></div>} />
+              <KitWorkspace slug={tool.slug} family={tool.family} strings={toolStrings(en, meta, opts, pagePhrases(en))} wait={waiting} />
             </div>
           </div>
           {!(WIDE.has(tool.custom ?? "") || tool.input === "two") && <aside className="tp-tiles" aria-label={t["tp.private"]}>

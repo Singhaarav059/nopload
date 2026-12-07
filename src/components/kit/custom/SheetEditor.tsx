@@ -37,11 +37,18 @@ const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36];
 const CHARTS: [string, string][] = [["bar", N_("Bars")], ["line", N_("Lines")], ["area", N_("Area")], ["scatter", N_("Scatter")], ["pie", N_("Pie")], ["donut", N_("Donut")]];
 // Chart colours: the site's navy and tangerine first.
 const PAL = ["#1F2B4D", "#F7941D", "#6B7FB3", "#C76A00", "#A9B4D0", "#F9C784", "#3D4763", "#8B5E34"];
-type Sel = { c: number; r: number; c2: number; r2: number };
+// The chosen range, from where it was started (c, r) to where it was taken (c2, r2). `at`: the
+// active cell when Enter or Tab has walked it through the range. `more`: ranges chosen before
+// this one with Ctrl (⌘) held. A fresh selection has neither.
+type Sel = { c: number; r: number; c2: number; r2: number; at?: { c: number; r: number }; more?: Box[] };
 type Edit = { c: number; r: number; text: string; typed: boolean };
 type Box = { c1: number; r1: number; c2: number; r2: number };
 type Drag = { kind: "sel" | "fill" | "col" | "row" | "point"; start: number; size: number; i: number; moved?: boolean; ref?: { from: number; c: number; r: number } };
 const box = (s: Sel): Box => ({ c1: Math.min(s.c, s.c2), r1: Math.min(s.r, s.r2), c2: Math.max(s.c, s.c2), r2: Math.max(s.r, s.r2) });
+const inBox = (bx: Box, c: number, r: number) => c >= bx.c1 && c <= bx.c2 && r >= bx.r1 && r <= bx.r2;
+// Ctrl adds a range; on a Mac that's ⌘ (Ctrl+click is the right button there).
+const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+const adding = (e: { metaKey: boolean; ctrlKey: boolean }) => (MAC ? e.metaKey : e.ctrlKey);
 const blank = (name: string): Sheet => ({ name, cells: {}, widths: {}, heights: {} });
 // Totals in the status bar: grouped, at most two decimals (as Excel shows them).
 const aggNum = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: Math.abs(n) < 1 ? 4 : 2 });
@@ -205,7 +212,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   const root = useRef<HTMLDivElement>(null), phone = useEdFit(root);
   useEdTips(root);
   const dark = useSyncExternalStore(themeSub, themeDark, () => false);
-  const grid = useRef<HTMLDivElement>(null), input = useRef<HTMLTextAreaElement>(null), bar = useRef<HTMLInputElement>(null);
+  const grid = useRef<HTMLDivElement>(null), input = useRef<HTMLTextAreaElement>(null), bar = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const drag = useRef<Drag | null>(null);
   const [dragOn, setDragOn] = useState(false);
@@ -240,6 +247,8 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   const ys = useMemo(() => offsets(nRows, (r) => sheet.heights[r] ?? H), [nRows, sheet.heights]);
   const b = box(sel);
   const one = b.c1 === b.c2 && b.r1 === b.r2;
+  const act = sel.at ?? { c: sel.c, r: sel.r };
+  const more = sel.more ?? [], all = [...more, b], many = more.length > 0;
 
   // ---------- changing the workbook ----------
   const persist = (bk: Book, nm: string) => {
@@ -309,9 +318,22 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
     return s?.color;
   };
   const setCell = (c: number, r: number, v: string) => withSheet((cells) => { const a = addr(c, r), old = cells[a]; if (!v && !old?.s) delete cells[a]; else cells[a] = { ...old, v }; });
-  const eachSel = (f: (c: number, r: number) => void) => { const lastR = Math.min(b.r2, Math.max(u.r, b.r1)), lastC = Math.min(b.c2, Math.max(u.c, b.c1)); for (let r = b.r1; r <= lastR; r++) for (let c = b.c1; c <= lastC; c++) f(c, r); };
-  const styleSel = (f: (s: Style) => Style) => withSheet((cells) => { const big = b.r2 - b.r1 > 5000 || b.c2 - b.c1 > 500; const set = (c: number, r: number) => { const a = addr(c, r), old = cells[a]; const s = f({ ...old?.s }); for (const k of Object.keys(s) as (keyof Style)[]) if (s[k] === undefined) delete s[k]; cells[a] = { v: old?.v ?? "", ...(Object.keys(s).length ? { s } : {}) }; if (!cells[a].v && !cells[a].s) delete cells[a]; }; if (big) eachSel(set); else for (let r = b.r1; r <= b.r2; r++) for (let c = b.c1; c <= b.c2; c++) set(c, r); }, true);
-  const active = sheet.cells[addr(sel.c, sel.r)]?.s ?? {};
+  // Each chosen cell once, whole rows and columns only as far as the data goes (`far`: to their end when they're small).
+  const eachSel = (f: (c: number, r: number) => void, far = false) => {
+    const seen = many ? new Set<string>() : null;
+    for (const x of all) {
+      const full = far && x.r2 - x.r1 <= 5000 && x.c2 - x.c1 <= 500;
+      const lastR = full ? x.r2 : Math.min(x.r2, Math.max(u.r, x.r1)), lastC = full ? x.c2 : Math.min(x.c2, Math.max(u.c, x.c1));
+      for (let r = x.r1; r <= lastR; r++) for (let c = x.c1; c <= lastC; c++) { if (seen) { const a = addr(c, r); if (seen.has(a)) continue; seen.add(a); } f(c, r); }
+    }
+  };
+  const styleSel = (f: (s: Style) => Style) => withSheet((cells) => eachSel((c, r) => {
+    const a = addr(c, r), old = cells[a], s = f({ ...old?.s });
+    for (const k of Object.keys(s) as (keyof Style)[]) if (s[k] === undefined) delete s[k];
+    cells[a] = { v: old?.v ?? "", ...(Object.keys(s).length ? { s } : {}) };
+    if (!cells[a].v && !cells[a].s) delete cells[a];
+  }, true), true);
+  const active = sheet.cells[addr(act.c, act.r)]?.s ?? {};
   const toggle = (k: "b" | "i" | "u" | "s" | "wrap" | "border") => { const on = !active[k]; styleSel((s) => ({ ...s, [k]: on ? 1 : undefined })); };
   const clear = () => withSheet((cells) => eachSel((c, r) => { const a = addr(c, r); if (cells[a]?.s) cells[a] = { v: "", s: cells[a].s }; else delete cells[a]; }));
 
@@ -321,24 +343,50 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   const focusKeys = () => input.current?.focus({ preventScroll: true });
   // The caret goes after what was put in before the next key lands (a frame later, keys typed
   // quickly went in before the address: =B22* for =B2*2).
-  const caretTo = useRef<{ at: number; focus: boolean } | null>(null);
+  const caretTo = useRef<{ at: number; focus: boolean; bar?: boolean } | null>(null);
   useLayoutEffect(() => {
     const to = caretTo.current;
     if (!to) return;
     caretTo.current = null;
-    const i = to.focus ? input.current ?? bar.current : input.current;
+    const i = to.bar ? bar.current : to.focus ? input.current ?? bar.current : input.current;
     if (to.focus) i?.focus();
     i?.setSelectionRange(to.at, to.at);
   }, [edit]);
-  const begin = (text: string, typed: boolean) => { setEditSi(si); setEdit({ c: sel.c, r: sel.r, text, typed }); focusKeys(); caretTo.current = { at: text.length, focus: false }; };
-  // Where Enter (down, or up with Shift) and Tab (right, or left) go next.
+  const begin = (text: string, typed: boolean) => { setEditSi(si); setEdit({ c: act.c, r: act.r, text, typed }); focusKeys(); caretTo.current = { at: text.length, focus: false }; };
+  // The formula bar shows every line while it's typed in, growing over the sheet (which stays put).
+  const barText = edit?.text;
+  useLayoutEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    el.style.height = "";
+    if (barText !== undefined && document.activeElement === el) el.style.height = `${Math.max(32, Math.min(200, el.scrollHeight))}px`;
+    else el.scrollTop = 0;
+  }, [barText]);
+  // Where Enter (down, or up with Shift) and Tab (right, or left) go next: through the chosen
+  // cells when there are several (Enter by columns, Tab by rows, then round again), else on.
+  const walks = !one || many;
   const after = (key: "Enter" | "Tab", back: boolean): [number, number] => {
-    if (key === "Tab") { tabFrom.current ??= sel.c; return [sel.c + (back ? -1 : 1), sel.r]; }
-    const c = tabFrom.current ?? sel.c; tabFrom.current = null;
-    return [c, sel.r + (back ? -1 : 1)];
+    if (walks) {
+      const d = back ? -1 : 1;
+      let k = all.findLastIndex((x) => inBox(x, act.c, act.r)), { c, r } = act;
+      if (k < 0) k = all.length - 1;
+      const hidden = (c: number, r: number) => (sheet.merges ?? []).some((m) => { const x = boxOf(m); return !!x && inBox(x, c, r) && (c !== x.c1 || r !== x.r1); });
+      for (let n = 0; n < 10000; n++) {
+        const x = all[k];
+        if (key === "Enter") { r += d; if (r > x.r2 || r < x.r1) { r = back ? x.r2 : x.r1; c += d; } }
+        else { c += d; if (c > x.c2 || c < x.c1) { c = back ? x.c2 : x.c1; r += d; } }
+        if (!inBox(x, c, r)) { k = (k + d + all.length) % all.length; const y = all[k]; c = back ? y.c2 : y.c1; r = back ? y.r2 : y.r1; }
+        // Cells a merged one covers are passed over.
+        if (!hidden(c, r)) break;
+      }
+      return [c, r];
+    }
+    if (key === "Tab") { tabFrom.current ??= act.c; return [act.c + (back ? -1 : 1), act.r]; }
+    const c = tabFrom.current ?? act.c; tabFrom.current = null;
+    return [c, act.r + (back ? -1 : 1)];
   };
   // The workbook with the edit in it, for a caller that needs it before the next render (Save).
-  const finish = (to?: [number, number]): Book => {
+  const finish = (to?: [number, number], walk = false): Book => {
     let next = book;
     if (edit) {
       let tx = edit.text;
@@ -347,14 +395,14 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
       if (tx !== raw(edit.c, edit.r)) next = setCell(edit.c, edit.r, tx);
       setEdit(null);
     }
-    if (to) go(to[0], to[1], false, true);
+    if (to) go(to[0], to[1], false, true, walk);
     focusKeys();
     return next;
   };
-  const go = (c: number, r: number, extend = false, keepTab = false) => {
+  const go = (c: number, r: number, extend = false, keepTab = false, walk = false) => {
     if (!keepTab) tabFrom.current = null;
     c = Math.max(0, Math.min(16383, c)); r = Math.max(0, Math.min(1048575, r));
-    setSel(extend ? { ...sel, c2: c, r2: r } : { c, r, c2: c, r2: r });
+    setSel(walk && walks ? { ...sel, at: { c, r } } : extend ? { ...sel, at: undefined, c2: c, r2: r } : { c, r, c2: c, r2: r });
     setChartOn(null);
     // Keep it in view.
     const g = grid.current;
@@ -373,7 +421,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
     else { step(); while (c >= 0 && r >= 0 && !has(c, r) && c <= u.c && r <= u.r) step(); if (c < 0 || r < 0 || c > u.c || r > u.r) { c = dc ? (dc < 0 ? 0 : u.c) : c; r = dr ? (dr < 0 ? 0 : u.r) : r; } }
     return { c: Math.max(0, c), r: Math.max(0, r) };
   };
-  const cellMenu = () => { const g = grid.current!, rc = g.getBoundingClientRect(); setMenu({ kind: "cell", i: 0, at: { x: rc.left + RH + xs[sel.c] - g.scrollLeft + colW(sel.c) / 2, y: rc.top + CH + ys[sel.r] - g.scrollTop + rowH(sel.r) } }); };
+  const cellMenu = () => { const g = grid.current!, rc = g.getBoundingClientRect(); setMenu({ kind: "cell", i: 0, at: { x: rc.left + RH + xs[act.c] - g.scrollLeft + colW(act.c) / 2, y: rc.top + CH + ys[act.r] - g.scrollTop + rowH(act.r) } }); };
 
   // Tab moves to the next cell, as in Excel; Escape, then Tab, leaves the grid (Tab alone never
   // could: there are 16,384 columns to the right).
@@ -393,7 +441,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
       const [dc, dr] = arrows[k];
       if (mod) { const p = edge(dc, dr); if (e.shiftKey) go(p.c, p.r, true); else go(p.c, p.r); }
       else if (e.shiftKey) go(sel.c2 + dc, sel.r2 + dr, true);
-      else go(sel.c + dc, sel.r + dr);
+      else go(act.c + dc, act.r + dr);
       return;
     }
     if (k === "ContextMenu" || (k === "F10" && e.shiftKey)) { e.preventDefault(); cellMenu(); return; }
@@ -416,14 +464,14 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
     if (k === "Enter" || k === "Tab") {
       e.preventDefault();
       const [c, r] = after(k, e.shiftKey);
-      go(c, r, false, true);
+      go(c, r, false, true, true);
       return;
     }
-    if (k === "Home") { e.preventDefault(); go(0, sel.r); return; }
-    if (k === "PageDown" || k === "PageUp") { e.preventDefault(); const n = Math.max(1, Math.floor(view.h / H) - 1); go(sel.c, sel.r + (k === "PageDown" ? n : -n)); return; }
+    if (k === "Home") { e.preventDefault(); go(0, act.r); return; }
+    if (k === "PageDown" || k === "PageUp") { e.preventDefault(); const n = Math.max(1, Math.floor(view.h / H) - 1); go(act.c, act.r + (k === "PageDown" ? n : -n)); return; }
     if (k === "Delete" || k === "Backspace") { e.preventDefault(); clear(); return; }
-    if (k === "F2") { e.preventDefault(); begin(raw(sel.c, sel.r), false); return; }
-    if (k === "Escape") { if (ants) { setAnts(null); clip.current = clip.current && { ...clip.current, cut: false }; return; } setSel({ c: sel.c, r: sel.r, c2: sel.c, r2: sel.r }); leaving.current = true; return; }
+    if (k === "F2") { e.preventDefault(); begin(raw(act.c, act.r), false); return; }
+    if (k === "Escape") { if (ants) { setAnts(null); clip.current = clip.current && { ...clip.current, cut: false }; return; } setSel({ c: act.c, r: act.r, c2: act.c, r2: act.r }); leaving.current = true; return; }
     // Letters fall through to the input; its change starts the typing.
   };
 
@@ -439,16 +487,16 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   const onEditKey = (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     if (!edit) return;
     const i = e.currentTarget;
-    if (e.key === "Enter" && e.altKey) { e.preventDefault(); const p = i.selectionStart ?? edit.text.length; setEdit({ ...edit, text: `${edit.text.slice(0, p)}\n${edit.text.slice(i.selectionEnd ?? p)}` }); caretTo.current = { at: p + 1, focus: false }; return; }
-    if (e.key === "Enter") { e.preventDefault(); finish(after("Enter", e.shiftKey)); }
+    if (e.key === "Enter" && e.altKey) { e.preventDefault(); const p = i.selectionStart ?? edit.text.length; setEdit({ ...edit, text: `${edit.text.slice(0, p)}\n${edit.text.slice(i.selectionEnd ?? p)}` }); caretTo.current = { at: p + 1, focus: false, bar: i === bar.current }; return; }
+    if (e.key === "Enter") { e.preventDefault(); finish(after("Enter", e.shiftKey), true); }
     else if (e.key === "Tab") {
       e.preventDefault();
       const m = suggest(edit.text, i.selectionStart ?? edit.text.length);
       if (m.length && !e.shiftKey) { pick(m[0]); return; }
-      finish(after("Tab", e.shiftKey));
+      finish(after("Tab", e.shiftKey), true);
     }
     else if (e.key === "Escape") { e.preventDefault(); setEdit(null); focusKeys(); }
-    else if (edit.typed && /^Arrow/.test(e.key) && !pointable(edit.text, i.selectionStart ?? 0)) { e.preventDefault(); const [dc, dr] = ({ ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] } as Record<string, [number, number]>)[e.key]; finish([sel.c + dc, sel.r + dr]); }
+    else if (edit.typed && /^Arrow/.test(e.key) && !pointable(edit.text, i.selectionStart ?? 0)) { e.preventDefault(); const [dc, dr] = ({ ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] } as Record<string, [number, number]>)[e.key]; finish([act.c + dc, act.r + dr]); }
   };
   // Function names that start with what's just been typed.
   const suggest = (tx: string, pos: number) => { if (!tx.startsWith("=")) return []; const m = /([A-Za-z][A-Za-z0-9.]*)$/.exec(tx.slice(0, pos)); if (!m || m[1].length < 1) return []; const q2 = m[1].toUpperCase(); return FUNCTIONS.filter((f) => f.startsWith(q2) && f !== q2).slice(0, 6); };
@@ -500,12 +548,13 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
     if (tg.dataset.resize === "col") { const c = +tg.dataset.i!; drag.current = { kind: "col", start: e.clientX, size: colW(c), i: c }; capture(e); return; }
     if (tg.dataset.resize === "row") { const r = +tg.dataset.i!; drag.current = { kind: "row", start: e.clientY, size: rowH(r), i: r }; capture(e); return; }
     if (tg.dataset.fill) { drag.current = { kind: "fill", start: 0, size: 0, i: 0 }; setDragOn(true); capture(e); return; }
-    if (p.y < 0) { setSel(e.shiftKey ? { ...sel, c2: p.c, r: 0, r2: nRows - 1 } : { c: p.c, r: 0, c2: p.c, r2: nRows - 1 }); drag.current = { kind: "sel", start: 0, size: 0, i: -1 }; }
-    else if (p.x < 0) { setSel(e.shiftKey ? { ...sel, r2: p.r, c: 0, c2: nCols - 1 } : { c: 0, r: p.r, c2: nCols - 1, r2: p.r }); drag.current = { kind: "sel", start: 0, size: 0, i: -2 }; }
+    const held = adding(e) && !e.shiftKey ? { more: all } : {};
+    if (p.y < 0) { setSel(e.shiftKey ? { ...sel, at: undefined, c2: p.c, r: 0, r2: nRows - 1 } : { c: p.c, r: 0, c2: p.c, r2: nRows - 1, ...held }); drag.current = { kind: "sel", start: 0, size: 0, i: -1 }; }
+    else if (p.x < 0) { setSel(e.shiftKey ? { ...sel, at: undefined, r2: p.r, c: 0, c2: nCols - 1 } : { c: 0, r: p.r, c2: nCols - 1, r2: p.r, ...held }); drag.current = { kind: "sel", start: 0, size: 0, i: -2 }; }
     else {
       // A second tap on the cell that's already chosen starts typing in it (phones).
-      if (!e.shiftKey && e.pointerType !== "mouse" && sel.c === p.c && sel.r === p.r && sel.c2 === p.c && sel.r2 === p.r) { begin(raw(p.c, p.r), false); return; }
-      setSel(e.shiftKey ? { ...sel, c2: p.c, r2: p.r } : { c: p.c, r: p.r, c2: p.c, r2: p.r });
+      if (!e.shiftKey && e.pointerType !== "mouse" && act.c === p.c && act.r === p.r && sel.c2 === p.c && sel.r2 === p.r) { begin(raw(p.c, p.r), false); return; }
+      setSel(e.shiftKey ? { ...sel, at: undefined, c2: p.c, r2: p.r } : { c: p.c, r: p.r, c2: p.c, r2: p.r, ...held });
       drag.current = { kind: "sel", start: 0, size: 0, i: 0 };
       // A long press on a phone opens the menu.
       if (e.pointerType === "touch") { const at = { x: e.clientX, y: e.clientY }; press.current = setTimeout(() => { drag.current = null; setMenu({ kind: "cell", i: 0, at }); }, 550); }
@@ -622,8 +671,8 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   // their relative references as they go.
   const fill = (to: Box | null, dir: "down" | "right" | null) => {
     let src = { ...b }, dst = to;
-    if (dir === "down") { if (!dst || dst.r2 === dst.r1) { if (sel.r === 0) return; src = { c1: b.c1, r1: b.r1 - 1, c2: b.c2, r2: b.r1 - 1 }; dst = { ...b }; } else { src = { ...b, r2: b.r1 }; } }
-    if (dir === "right") { if (!dst || dst.c2 === dst.c1) { if (sel.c === 0) return; src = { c1: b.c1 - 1, r1: b.r1, c2: b.c1 - 1, r2: b.r2 }; dst = { ...b }; } else { src = { ...b, c2: b.c1 }; } }
+    if (dir === "down") { if (!dst || dst.r2 === dst.r1) { if (b.r1 === 0) return; src = { c1: b.c1, r1: b.r1 - 1, c2: b.c2, r2: b.r1 - 1 }; dst = { ...b }; } else { src = { ...b, r2: b.r1 }; } }
+    if (dir === "right") { if (!dst || dst.c2 === dst.c1) { if (b.c1 === 0) return; src = { c1: b.c1 - 1, r1: b.r1, c2: b.c1 - 1, r2: b.r2 }; dst = { ...b }; } else { src = { ...b, c2: b.c1 }; } }
     if (!dst) return;
     const d = dst, vertical = d.c1 === src.c1 && d.c2 === src.c2;
     withSheet((cells) => {
@@ -652,7 +701,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   // ---------- merge ----------
   // Merging keeps the top-left value, centred, like Excel's Merge & Center; the same
   // button on a merged range splits it again.
-  const inMerge = (sheet.merges ?? []).find((m) => { const [p, q2] = m.split(":").map((x) => parseAddr(x)!); return sel.c >= p.c && sel.c <= q2.c && sel.r >= p.r && sel.r <= q2.r; });
+  const inMerge = (sheet.merges ?? []).find((m) => { const [p, q2] = m.split(":").map((x) => parseAddr(x)!); return act.c >= p.c && act.c <= q2.c && act.r >= p.r && act.r <= q2.r; });
   const mergeSel = () => withSheet((cells, sh) => {
     if (inMerge) return { merges: (sh.merges ?? []).filter((m) => m !== inMerge) };
     if (b.r1 === b.r2 && b.c1 === b.c2) return;
@@ -665,10 +714,10 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
 
   // ---------- rows and columns ----------
   const moveSheetKeys = <T,>(rec: Record<number, T>, at0: number, n: number) => { const outR: Record<number, T> = {}; for (const [k, v] of Object.entries(rec)) { const i = +k; if (i < at0) outR[i] = v; else if (n > 0) outR[i + n] = v; else if (i >= at0 - n) outR[i + n] = v; } return outR; };
-  const insDel = (axis: "r" | "c", n: number, below = false) => {
-    const at0 = n > 0 && below ? (axis === "r" ? b.r2 + 1 : b.c2 + 1) : (axis === "r" ? b.r1 : b.c1), count = axis === "r" ? b.r2 - b.r1 + 1 : b.c2 - b.c1 + 1, delta = n > 0 ? count : -count;
-    const target = book.sheets[si].name;
-    commit({ sheets: book.sheets.map((sh, i) => {
+  // A workbook with rows or columns put in (delta > 0) or taken out at a place, formulas following.
+  const moved = (bk: Book, axis: "r" | "c", at0: number, delta: number): Book => {
+    const target = bk.sheets[si].name;
+    return { sheets: bk.sheets.map((sh, i) => {
       const cells: Record<string, Cell> = {};
       for (const [a, cell] of Object.entries(sh.cells)) {
         const v = cell.v.startsWith("=") ? adjust(cell.v, axis, at0, delta, target, sh.name) : cell.v;
@@ -682,7 +731,22 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
       }
       const merges = sh.merges?.map((m) => adjust(`=${m}`, axis, at0, delta, target, sh.name).slice(1)).filter((m) => !m.includes("#") && m.includes(":"));
       return i === si ? { ...sh, cells, ...(merges ? { merges } : {}), ...(axis === "r" ? { heights: moveSheetKeys(sh.heights, at0, delta) } : { widths: moveSheetKeys(sh.widths, at0, delta) }) } : { ...sh, cells };
-    }) });
+    }) };
+  };
+  const insDel = (axis: "r" | "c", n: number, below = false) => {
+    if (n < 0 && many) {
+      // Every chosen range's rows (columns), from the last back, as one step.
+      const gone = new Set<number>(), last = axis === "r" ? u.r : u.c;
+      for (const x of all) for (let i = axis === "r" ? x.r1 : x.c1; i <= Math.min(last, axis === "r" ? x.r2 : x.c2); i++) gone.add(i);
+      let next = book;
+      const list = [...gone].sort((p, q2) => q2 - p);
+      for (let i = 0; i < list.length;) { let n2 = 1; while (list[i + n2] === list[i] - n2) n2++; next = moved(next, axis, list[i] - n2 + 1, -n2); i += n2; }
+      commit(next);
+      setSel({ c: b.c1, r: b.r1, c2: b.c1, r2: b.r1 });
+      return;
+    }
+    const at0 = n > 0 && below ? (axis === "r" ? b.r2 + 1 : b.c2 + 1) : (axis === "r" ? b.r1 : b.c1), count = axis === "r" ? b.r2 - b.r1 + 1 : b.c2 - b.c1 + 1, delta = n > 0 ? count : -count;
+    commit(moved(book, axis, at0, delta));
     if (n > 0) { const nb = axis === "r" ? { ...b, r1: at0, r2: at0 + count - 1 } : { ...b, c1: at0, c2: at0 + count - 1 }; flashBox(axis === "r" ? { ...nb, c1: 0, c2: Math.min(nCols - 1, Math.max(u.c, 12)) } : { ...nb, r1: 0, r2: Math.min(nRows - 1, Math.max(u.r, 40)) }); }
   };
 
@@ -699,7 +763,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
     const header = !multi && r2 > r1 && filled.length > 0 && filled.every((v) => typeof v === "string") && (next.some((v) => typeof v === "number") || (!!sheet.cells[addr(c1, r1)]?.s?.b && !sheet.cells[addr(c1, r1 + 1)]?.s?.b));
     const from = header ? r1 + 1 : r1;
     const rows = Array.from({ length: Math.max(0, r2 - from + 1) }, (_, k) => from + k);
-    const key = (r: number) => engine.value(si, sel.c, r);
+    const key = (r: number) => engine.value(si, act.c, r);
     rows.sort((x, y) => {
       const a = key(x), bb = key(y);
       if (a === null || a === "") return bb === null || bb === "" ? 0 : 1;
@@ -729,12 +793,12 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
       return;
     }
     // One cell: the numbers just above it, or to its left.
-    let r0 = sel.r - 1;
-    while (r0 >= 0 && typeof engine.value(si, sel.c, r0) === "number") r0--;
-    if (r0 < sel.r - 1) { setCell(sel.c, sel.r, `=${fn}(${addr(sel.c, r0 + 1)}:${addr(sel.c, sel.r - 1)})`); return; }
-    let c0 = sel.c - 1;
-    while (c0 >= 0 && typeof engine.value(si, c0, sel.r) === "number") c0--;
-    if (c0 < sel.c - 1) { setCell(sel.c, sel.r, `=${fn}(${addr(c0 + 1, sel.r)}:${addr(sel.c - 1, sel.r)})`); return; }
+    let r0 = act.r - 1;
+    while (r0 >= 0 && typeof engine.value(si, act.c, r0) === "number") r0--;
+    if (r0 < act.r - 1) { setCell(act.c, act.r, `=${fn}(${addr(act.c, r0 + 1)}:${addr(act.c, act.r - 1)})`); return; }
+    let c0 = act.c - 1;
+    while (c0 >= 0 && typeof engine.value(si, c0, act.r) === "number") c0--;
+    if (c0 < act.c - 1) { setCell(act.c, act.r, `=${fn}(${addr(c0 + 1, act.r)}:${addr(act.c - 1, act.r)})`); return; }
     begin(`=${fn}(`, false);
   };
 
@@ -887,7 +951,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
 
   // ---------- find and replace ----------
   const hits = () => { const ql = find.q.toLowerCase(); if (!ql) return []; return Object.keys(sheet.cells).filter((a) => sheet.cells[a].v.toLowerCase().includes(ql) || shown(parseAddr(a)!.c, parseAddr(a)!.r).text.toLowerCase().includes(ql)).map((a) => parseAddr(a)!).sort((x, y) => x.r - y.r || x.c - y.c); };
-  const findNext = () => { const h = hits(); if (!h.length) { setFind({ ...find, n: 0 }); return; } const i = h.findIndex((p) => p.r > sel.r || (p.r === sel.r && p.c > sel.c)); const p = h[i < 0 ? 0 : i]; go(p.c, p.r); setFind({ ...find, n: h.length }); };
+  const findNext = () => { const h = hits(); if (!h.length) { setFind({ ...find, n: 0 }); return; } const i = h.findIndex((p) => p.r > act.r || (p.r === act.r && p.c > act.c)); const p = h[i < 0 ? 0 : i]; go(p.c, p.r); setFind({ ...find, n: h.length }); };
   const replaceAll = () => { const ql = find.q; if (!ql) return; const re = new RegExp(ql.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"); let n = 0; withSheet((cells) => { for (const a of Object.keys(cells)) { const v = cells[a].v; if (re.test(v)) { re.lastIndex = 0; cells[a] = { ...cells[a], v: v.replace(re, () => { n++; return find.r; }) }; } re.lastIndex = 0; } }); setFind({ ...find, n }); };
 
   // ---------- charts ----------
@@ -998,7 +1062,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   }, []);
 
   // ---------- the name box ----------
-  const selName = !one ? `${addr(b.c1, b.r1)}:${addr(b.c2, Math.min(b.r2, 1048575))}` : addr(sel.c, sel.r);
+  const selName = !one && !sel.at ? `${addr(b.c1, b.r1)}:${addr(b.c2, Math.min(b.r2, 1048575))}` : addr(act.c, act.r);
   const jump = (text: string) => {
     const bx = boxOf(text.trim().toUpperCase().replace(/^.*!/, ""));
     if (!bx) return;
@@ -1057,7 +1121,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
     const at = { x: e.clientX, y: e.clientY };
     if (p.y < 0) { if (!(b.r1 === 0 && b.r2 >= nRows - 1 && p.c >= b.c1 && p.c <= b.c2)) setSel({ c: p.c, r: 0, c2: p.c, r2: nRows - 1 }); setMenu({ kind: "col", i: p.c, at }); }
     else if (p.x < 0) { if (!(b.c1 === 0 && b.c2 >= nCols - 1 && p.r >= b.r1 && p.r <= b.r2)) setSel({ c: 0, r: p.r, c2: nCols - 1, r2: p.r }); setMenu({ kind: "row", i: p.r, at }); }
-    else { if (!(p.c >= b.c1 && p.c <= b.c2 && p.r >= b.r1 && p.r <= b.r2)) setSel({ c: p.c, r: p.r, c2: p.c, r2: p.r }); setMenu({ kind: "cell", i: 0, at }); }
+    else { if (!all.some((x) => inBox(x, p.c, p.r))) setSel({ c: p.c, r: p.r, c2: p.c, r2: p.r }); setMenu({ kind: "cell", i: 0, at }); }
     focusKeys();
   };
 
@@ -1090,18 +1154,18 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
   for (let r = r0; r <= r9; r++) for (let c = c0; c <= c9; c++) { const el = cellEl(c, r, ys[r]); if (el) cells.push(el); }
   const selBox = { left: xs[b.c1], top: ys[Math.min(b.r1, nRows)], width: xs[Math.min(b.c2 + 1, nCols)] - xs[b.c1], height: ys[Math.min(b.r2 + 1, nRows)] - ys[Math.min(b.r1, nRows)] };
   // The active cell's frame covers a merged range it starts.
-  const actSpan = span.get(addr(sel.c, sel.r));
-  const actBox = { left: xs[sel.c], top: ys[Math.min(sel.r, nRows)], width: actSpan ? xs[Math.min(actSpan.c2 + 1, nCols)] - xs[sel.c] : colW(sel.c), height: actSpan ? ys[Math.min(actSpan.r2 + 1, nRows)] - ys[sel.r] : rowH(sel.r) };
+  const actSpan = span.get(addr(act.c, act.r));
+  const actBox = { left: xs[act.c], top: ys[Math.min(act.r, nRows)], width: actSpan ? xs[Math.min(actSpan.c2 + 1, nCols)] - xs[act.c] : colW(act.c), height: actSpan ? ys[Math.min(actSpan.r2 + 1, nRows)] - ys[act.r] : rowH(act.r) };
   const fb = fillTo ? box(fillTo) : null;
-  const wholeCols = b.r1 === 0 && b.r2 >= nRows - 1, wholeRows = b.c1 === 0 && b.c2 >= nCols - 1;
+  const rowOn = (r: number) => { const on = all.filter((x) => r >= x.r1 && r <= x.r2); return on.length ? (on.some((x) => x.c1 === 0 && x.c2 >= nCols - 1) ? "on all" : "on") : ""; };
   const agg = (() => {
-    if (one) return null;
+    if (one && !many) return null;
     const vals: number[] = []; let n = 0;
-    for (let r = b.r1; r <= Math.min(b.r2, u.r); r++) for (let c = b.c1; c <= Math.min(b.c2, u.c); c++) { const v = engine.value(si, c, r); if (v !== null && v !== "") n++; if (typeof v === "number") vals.push(v); }
+    eachSel((c, r) => { const v = engine.value(si, c, r); if (v !== null && v !== "") n++; if (typeof v === "number") vals.push(v); });
     const sum = vals.reduce((x, y) => x + y, 0);
     return { n, sum, avg: vals.length ? sum / vals.length : null };
   })();
-  const cur = raw(sel.c, sel.r);
+  const cur = raw(act.c, act.r);
   const editText = edit?.text ?? cur;
   const sugg = edit ? suggest(edit.text, edit.text.length) : [];
   const fmtNow = active.fmt ?? "general";
@@ -1171,10 +1235,10 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
         <button type="button" className="sx-fxb ed-hide-phone" aria-label={t("Cancel")} title={`${t("Cancel")} (Esc)`} disabled={!edit} onMouseDown={(e) => e.preventDefault()} onClick={() => { setEdit(null); focusKeys(); }}><X size={15} /></button>
         <button type="button" className="sx-fxb ed-hide-phone" aria-label={t("Enter")} title={`${t("Enter")} (Enter)`} disabled={!edit} onMouseDown={(e) => e.preventDefault()} onClick={() => finish()}><Check size={15} /></button>
         <span className="sx-fxi" aria-hidden="true">fx</span>
-        <input ref={bar} aria-label={t("Formula bar")} data-formula-bar className="sx-formula" value={editText} spellCheck={false} autoComplete="off"
-          onFocus={() => { if (!edit) { setEditSi(si); setEdit({ c: sel.c, r: sel.r, text: cur, typed: false }); } }}
-          onChange={(e) => setEdit({ c: edit?.c ?? sel.c, r: edit?.r ?? sel.r, text: e.target.value, typed: false })}
-          onKeyDown={onEditKey} />
+        <span className="sx-fbox"><textarea ref={bar} rows={1} aria-label={t("Formula bar")} data-formula-bar className="sx-formula" value={editText} spellCheck={false} autoComplete="off"
+          onFocus={() => { if (!edit) { setEditSi(si); setEdit({ c: act.c, r: act.r, text: cur, typed: false }); } }}
+          onChange={(e) => setEdit({ c: edit?.c ?? act.c, r: edit?.r ?? act.r, text: e.target.value, typed: false })}
+          onKeyDown={onEditKey} /></span>
       </div>
       <span id="sheet-keys" className="sr-only">{t("Arrow keys and Tab move between cells; type to fill one. To leave the grid, press Escape, then Tab.")}</span>
       <div className="ed-main">
@@ -1193,14 +1257,14 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
               <div className="sx-head-row" style={{ width: RH + xs[nCols] }}>
                 <div className="sx-corner" title={t("Choose everything")} />
                 {Array.from({ length: c9 - c0 + 1 }, (_, k) => c0 + k).map((c) => (
-                  <div key={c} className={`sx-colhead ${c >= b.c1 && c <= b.c2 ? (wholeCols ? "on all" : "on") : ""}`} style={{ left: RH + xs[c], width: colW(c) }}>{colName(c)}<span data-resize="col" data-i={c} className="sx-rz-c" /></div>
+                  <div key={c} className={`sx-colhead ${all.some((x) => c >= x.c1 && c <= x.c2) ? (all.some((x) => c >= x.c1 && c <= x.c2 && x.r1 === 0 && x.r2 >= nRows - 1) ? "on all" : "on") : ""}`} style={{ left: RH + xs[c], width: colW(c) }}>{colName(c)}<span data-resize="col" data-i={c} className="sx-rz-c" /></div>
                 ))}
               </div>
               {/* the frozen top row, over what scrolls under it */}
               {sheet.freeze && view.scrolled && (
                 <div className="sx-frozen" style={{ height: 0 }}>
                   <div className="sx-frow" style={{ width: RH + xs[nCols], height: rowH(0) }}>
-                    <div className={`sx-rowhead ${0 >= b.r1 && 0 <= b.r2 ? (wholeRows ? "on all" : "on") : ""}`} style={{ height: rowH(0) }}>1</div>
+                    <div className={`sx-rowhead ${rowOn(0)}`} style={{ height: rowH(0) }}>1</div>
                     <div style={{ position: "absolute", left: RH, top: 0 }}>
                       {Array.from({ length: c9 - c0 + 2 }, (_, k) => c0 + k).map((c) => <div key={`fv${c}`} className="sx-vl" style={{ left: xs[Math.min(c, nCols)] - 1, top: 0, height: rowH(0) }} />)}
                       {Array.from({ length: c9 - c0 + 1 }, (_, k) => cellEl(c0 + k, 0, 0))}
@@ -1211,7 +1275,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
               {/* row numbers, in a column that stays at the left */}
               <div className="sx-rowcol" style={{ height: ys[nRows] }}>
                 {Array.from({ length: r9 - r0 + 1 }, (_, k) => r0 + k).map((r) => (
-                  <div key={r} className={`sx-rowhead ${r >= b.r1 && r <= b.r2 ? (wholeRows ? "on all" : "on") : ""}`} style={{ top: ys[r], height: rowH(r) }}>{r + 1}<span data-resize="row" data-i={r} className="sx-rz-r" /></div>
+                  <div key={r} className={`sx-rowhead ${rowOn(r)}`} style={{ top: ys[r], height: rowH(r) }}>{r + 1}<span data-resize="row" data-i={r} className="sx-rz-r" /></div>
                 ))}
               </div>
               <div className="sx-body" style={{ left: RH, top: CH, width: xs[nCols], height: ys[nRows] }}>
@@ -1220,8 +1284,9 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
                 {Array.from({ length: r9 - r0 + 2 }, (_, k) => r0 + k).map((r) => <div key={`h${r}`} className="sx-hl" style={{ top: ys[Math.min(r, nRows)] - 1, left: xs[c0], width: xs[c9 + 1] - xs[c0] }} />)}
                 {cells}
                 {flash && <div key={`f${flash.k}`} className="sx-flash" style={{ left: xs[flash.b.c1], top: ys[Math.min(flash.b.r1, nRows)], width: xs[Math.min(flash.b.c2 + 1, nCols)] - xs[flash.b.c1], height: ys[Math.min(flash.b.r2 + 1, nRows)] - ys[Math.min(flash.b.r1, nRows)] }} onAnimationEnd={() => setFlash(null)} />}
-                <div className="sx-range" data-one={one || undefined} style={{ transform: `translate(${selBox.left - 1}px, ${selBox.top - 1}px)`, width: selBox.width + 1, height: selBox.height + 1 }}>
-                  {!edit && !chartOn && b.r2 < nRows && b.c2 < nCols && <span data-fill="1" className="sx-handle" title={t("Drag to fill")} />}
+                {more.map((x, i) => <div key={`m${i}`} className="sx-range sx-more" style={{ transform: `translate(${xs[x.c1] - 1}px, ${ys[Math.min(x.r1, nRows)] - 1}px)`, width: xs[Math.min(x.c2 + 1, nCols)] - xs[x.c1] + 1, height: ys[Math.min(x.r2 + 1, nRows)] - ys[Math.min(x.r1, nRows)] + 1 }} />)}
+                <div className="sx-range" data-one={(one && !many) || undefined} style={{ transform: `translate(${selBox.left - 1}px, ${selBox.top - 1}px)`, width: selBox.width + 1, height: selBox.height + 1 }}>
+                  {!edit && !chartOn && !many && b.r2 < nRows && b.c2 < nCols && <span data-fill="1" className="sx-handle" title={t("Drag to fill")} />}
                 </div>
                 <div className="sx-active" style={{ transform: `translate(${actBox.left - 1}px, ${actBox.top - 1}px)`, width: actBox.width + 1, height: actBox.height + 1, opacity: chartOn ? 0 : 1 }} />
                 {ants && ants.si === si && <div className="sx-ants" style={{ left: xs[ants.b.c1], top: ys[Math.min(ants.b.r1, nRows)], width: xs[Math.min(ants.b.c2 + 1, nCols)] - xs[ants.b.c1], height: ys[Math.min(ants.b.r2 + 1, nRows)] - ys[Math.min(ants.b.r1, nRows)] }} />}
@@ -1246,7 +1311,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
                   </div>
                 ))}
                 {(() => {
-                  const on = !!edit && editSi === si, c = on ? edit!.c : sel.c, r = on ? edit!.r : Math.min(sel.r, nRows - 1), typed = on ? edit!.text : "";
+                  const on = !!edit && editSi === si, c = on ? edit!.c : act.c, r = on ? edit!.r : Math.min(act.r, nRows - 1), typed = on ? edit!.text : "";
                   const s = on ? sheet.cells[addr(c, r)]?.s : undefined;
                   const w = on ? Math.min(Math.max(colW(c), Math.ceil(textW(typed, s)) + 14), Math.max(colW(c), xs[nCols] - xs[c])) : colW(c);
                   // A text area (Alt+Enter puts a line break in), its text on the cell's baseline: bottom-aligned, as the cell draws it.
@@ -1254,7 +1319,7 @@ export default function SheetEditor({ tool }: { tool: KitTool }) {
                   const h = Math.max(rowH(r), Math.ceil(lines * lh + 7)), pad = Math.max(0, h - 4 - lines * lh);
                   return <textarea ref={input} rows={1} aria-label={on ? t("Edit {cell}", { cell: addr(c, r) }) : `${addr(c, r)} ${shown(c, r).text}`.trim()} className={`sx-input ${on ? "" : "idle"}`} aria-describedby="sheet-keys" value={typed} spellCheck={false} autoComplete="off" autoCapitalize="off"
                     style={{ left: xs[c] - 1, top: ys[r] - 1, width: w + 1, height: h + 1, paddingTop: pad, ...(on && s ? { fontWeight: s.b ? 700 : undefined, fontStyle: s.i ? "italic" : undefined, fontSize: s.size ? `${s.size}pt` : undefined, fontFamily: s.font ? `"${s.font}", Carlito, Arial, sans-serif` : undefined, color: ink(s, null), textDecoration: [s.u && "underline", s.s && "line-through"].filter(Boolean).join(" ") || undefined, background: s.fill, textAlign: s.align } : {}) }}
-                    onChange={(e) => { if (edit) setEdit({ ...edit, text: e.target.value }); else { setEditSi(si); setEdit({ c: sel.c, r: sel.r, text: e.target.value, typed: true }); setChartOn(null); } }}
+                    onChange={(e) => { if (edit) setEdit({ ...edit, text: e.target.value }); else { setEditSi(si); setEdit({ c: act.c, r: act.r, text: e.target.value, typed: true }); setChartOn(null); } }}
                     onKeyDown={onEditKey} onBlur={(e) => { if (edit && (!e.relatedTarget || !(e.relatedTarget as HTMLElement).closest?.("[data-formula-bar],.sx-sugg"))) finish(); }} />;
                 })()}
                 {edit && sugg.length > 0 && editSi === si && (

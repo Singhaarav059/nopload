@@ -7,14 +7,15 @@
 // deck is kept in this browser.
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlignCenter, AlignLeft, AlignRight, Bold, Copy, Download, FilePlus2, FileUp, ImagePlus, Italic, List, Play, Plus, Redo2,
-  Table, Trash2, Type, Underline, Undo2, ChevronUp, ChevronDown, X,
+  AlignCenter, AlignLeft, AlignRight, Baseline, Bold, Copy, Download, FilePlus2, FileUp, ImagePlus, Italic, List, PaintBucket, PenLine, Play, Plus, Redo2,
+  Table, Trash2, Type, Underline, Undo2, ChevronUp, ChevronDown, Wallpaper, X,
 } from "lucide-react";
 import type { KitTool, Out } from "@/lib/kit/types";
 import { clearHandoff, peekHandoff } from "../handoff";
 import { N_, useKitT, type KitT } from "../words";
 import { fontBase, fontFaces } from "@/lib/office/faces";
 import { useEdFit } from "./ed/fit";
+import { Swatch } from "./ed/Swatch";
 import { Pop, Saved } from "./ed/Pop";
 import { EdBar } from "./ed/Bar";
 import { useEdTips } from "./ed/tips";
@@ -615,24 +616,15 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
         <select aria-label={t("Font")} title={t("Font")} className="field h-8 w-32 shrink-0 px-2 py-0 text-[13px]" value={fontNow} disabled={!boxes.length} onChange={(e) => boxStyle({ font: e.target.value }, "font-family")}>{FONTS.map((f) => <option key={f} value={f}>{f}</option>)}</select>
         <select aria-label={t("Text size")} title={t("Text size")} className="field h-8 w-16 shrink-0 px-2 py-0 text-[13px]" value={sizeNow} disabled={!boxes.length} onChange={(e) => boxStyle({ size: +e.target.value }, "font-size")}>{[...new Set([...SIZES, sizeNow])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{s}</option>)}</select>
         <Tb on={marksOn("b")} label={t("Bold")} run={() => mark("b")} hint="Ctrl+B"><Bold size={15} /></Tb><Tb on={marksOn("i")} label={t("Italic")} run={() => mark("i")} hint="Ctrl+I"><Italic size={15} /></Tb><Tb on={marksOn("u")} label={t("Underline")} run={() => mark("u")} hint="Ctrl+U"><Underline size={15} /></Tb>
-        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title={t("Text colour")} onMouseDown={(e) => { if (editing) e.preventDefault(); }}>
-          <span className="text-[13px] font-bold" style={{ borderBottom: `3px solid ${one?.color ?? th.fg}` }}>A</span>
-          <input type="color" aria-label={t("Text colour")} className="sr-only" value={one?.color ?? (one?.ph === "title" ? th.title : th.fg)} onChange={(e) => color(e.target.value)} />
-        </label>
+        <Swatch label={t("Text colour")} value={one?.color ?? (one?.ph === "title" ? th.title : th.fg)} icon={<Baseline size={15} />} onPick={(c) => { if (c) color(c); }} />
         <Tb on={one?.align === "left" || (!!one && !one.align)} label={t("Align left")} run={() => boxStyle({ align: "left" }, "text-align")}><AlignLeft size={15} /></Tb>
         <Tb on={one?.align === "center"} label={t("Centre")} run={() => boxStyle({ align: "center" }, "text-align")}><AlignCenter size={15} /></Tb>
         <Tb on={one?.align === "right"} label={t("Align right")} run={() => boxStyle({ align: "right" }, "text-align")}><AlignRight size={15} /></Tb>
         <select aria-label={t("Text position")} title={t("Text position in the box")} className="field h-8 w-24 shrink-0 px-2 py-0 text-[13px]" value={one?.valign ?? "top"} disabled={!boxes.length} onChange={(e) => boxStyle({ valign: e.target.value as El["valign"] })}><option value="top">{t("Top")}</option><option value="middle">{t("Middle")}</option><option value="bottom">{t("Bottom")}</option></select>
         <Tb on={!!one?.html?.includes("<li")} label={t("Bullets")} run={bullets}><List size={15} /></Tb>
         {sep("s2")}
-        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title={t("Fill colour")}>
-          <span className="h-4 w-4 rounded-[4px] border border-line" style={{ background: one?.fill ?? "transparent" }} />
-          <input type="color" aria-label={t("Fill colour")} className="sr-only" value={one?.fill ?? th.accent} onChange={(e) => { finishEdit(); updEls((x) => (x.kind === "box" ? { ...x, fill: e.target.value, shape: x.shape ?? "rect" } : x)); }} />
-        </label>
-        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title={t("Outline colour")}>
-          <span className="h-4 w-4 rounded-[4px]" style={{ border: `3px solid ${one?.line ?? "var(--line)"}` }} />
-          <input type="color" aria-label={t("Outline colour")} className="sr-only" value={one?.line ?? th.fg} onChange={(e) => { finishEdit(); updEls((x) => (x.kind === "box" ? { ...x, line: e.target.value, shape: x.shape ?? "rect" } : x)); }} />
-        </label>
+        <Swatch label={t("Fill colour")} value={one?.fill} icon={<PaintBucket size={15} />} none={t("No fill")} onPick={(c) => { const d = finishEdit(); updEls((x) => (x.kind === "box" ? { ...x, fill: c, ...(c ? { shape: x.shape ?? "rect" } : {}) } : x), sel, d); }} />
+        <Swatch label={t("Outline colour")} value={one?.line} icon={<PenLine size={15} />} none={t("No outline")} onPick={(c) => { const d = finishEdit(); updEls((x) => (x.kind === "box" ? { ...x, line: c, ...(c ? { shape: x.shape ?? "rect" } : {}) } : x), sel, d); }} />
         <select aria-label={t("Fill and outline")} title={t("Fill and outline")} className="field h-8 w-28 shrink-0 px-2 py-0 text-[13px]" value="" disabled={!boxes.length} onChange={(e) => {
           const v = e.target.value; finishEdit();
           updEls((x) => (v === "nofill" ? { ...x, fill: undefined } : v === "noline" ? { ...x, line: undefined } : v === "thin" ? { ...x, lineW: 1 } : v === "thick" ? { ...x, lineW: 4 } : { ...x, lineW: 2 }));
@@ -644,10 +636,7 @@ export default function SlidesEditor({ tool }: { tool: KitTool }) {
         </select>
         <Tb on={false} label={t("Duplicate")} run={duplicate} hint="Ctrl+D"><Copy size={15} /></Tb><Tb on={false} label={t("Delete")} run={remove} hint="Delete"><Trash2 size={15} /></Tb>{sep("s4")}
         <select aria-label={t("Theme")} title={t("Theme")} className="field h-8 w-28 shrink-0 px-2 py-0 text-[13px]" value={deck.theme} onChange={(e) => { const d = finishEdit(); commit({ ...d, theme: e.target.value }); }}>{THEMES.map((x) => <option key={x.id} value={x.id}>{named(t, THEME_NAMES, x.id, x.name)}</option>)}</select>
-        <label className="icon-btn relative h-8 w-8 shrink-0 cursor-pointer" title={t("Slide background")}>
-          <span className="h-4 w-4 rounded-full border border-line" style={{ background: slide.bg ?? th.bg }} />
-          <input type="color" aria-label={t("Slide background")} className="sr-only" value={slide.bg ?? th.bg} onChange={(e) => { const d = finishEdit(); withSlide((s) => ({ ...s, bg: e.target.value }), d); }} />
-        </label>
+        <Swatch label={t("Slide background")} value={slide.bg ?? th.bg} icon={<Wallpaper size={15} />} none={t("Automatic")} onPick={(c) => { const d = finishEdit(); withSlide((s) => ({ ...s, bg: c }), d); }} />
         <select aria-label={t("Slide size")} title={t("Slide size")} className="field h-8 w-20 shrink-0 px-2 py-0 text-[13px]" value={deck.h / deck.w < 0.6 ? "16:9" : "4:3"} onChange={(e) => {
           const d = finishEdit(), h = e.target.value === "16:9" ? 540 : 720, r = h / d.h;
           commit({ ...d, h, slides: d.slides.map((s) => ({ ...s, els: s.els.map((x) => ({ ...x, y: Math.round(x.y * r), h: x.kind === "image" ? x.h : Math.round(x.h * r) })) })) });

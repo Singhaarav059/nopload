@@ -1401,6 +1401,7 @@ const d: { [K in DictKey]?: string } = {
   "nf.title": "No s’ha trobat la pàgina",
   "nf.body": "Aquesta pàgina no existeix. Totes les eines són a la pàgina d’inici.",
   "nf.home": "Vés a totes les eines",
+  "nf.note": "aquest fitxer s'ha perdut",
   "tool.examKit.name": "Foto per a exàmens",
   "tool.examKit.desc": "Ajusta una foto o una signatura als píxels i KB que demana un formulari de sol·licitud.",
   "tool.examKit.action": "Ajusta les imatges",

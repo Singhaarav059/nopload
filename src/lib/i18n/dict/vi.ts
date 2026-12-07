@@ -1401,6 +1401,7 @@ const d: { [K in DictKey]?: string } = {
   "nf.title": "Không tìm thấy trang",
   "nf.body": "Trang này không tồn tại. Tất cả công cụ đều ở trang chủ.",
   "nf.home": "Đến tất cả công cụ",
+  "nf.note": "tệp này đi lạc rồi",
   "tool.examKit.name": "Chỉnh ảnh dự thi",
   "tool.examKit.desc": "Chỉnh ảnh hoặc chữ ký về đúng số pixel và KB mà biểu mẫu đăng ký yêu cầu.",
   "tool.examKit.action": "Chỉnh ảnh",

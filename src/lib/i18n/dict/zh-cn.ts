@@ -792,6 +792,7 @@ const d: { [K in DictKey]?: string } = {
   "nf.title": "页面不存在",
   "nf.body": "这个页面不存在。所有工具都在首页。",
   "nf.home": "查看全部工具",
+  "nf.note": "这个文件走丢了",
   "tool.examKit.name": "考试照片尺寸调整",
   "tool.examKit.desc": "把照片或签名调整到报名表要求的像素和 KB。",
   "tool.examKit.action": "调整图片",

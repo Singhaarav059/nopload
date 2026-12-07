@@ -1,6 +1,6 @@
 # Continuation handoff (2026-12-07)
 
-Repo: `/Users/aarav/Claude/Projects/nopload-combined`, branch `main` only (no `combined` any more). `origin/main` is `dc9ebf25`. Push main after each step; Cloudflare builds each SHA once.
+Repo: `/Users/aarav/Claude/Projects/nopload-combined`, branch `main` only (no `combined` any more). Push main after each step; Cloudflare builds each SHA once.
 
 Site: AllKit (https://allkit.site). It has about 630 in-browser file tools in 32 languages. Built with Next 16 as a static export; before writing Next code, read `node_modules/next/dist/docs/`.
 
@@ -73,26 +73,27 @@ npx tsc --noEmit -p . && npx eslint <files>
   - Test: `tests/e2e/convert-all.mjs`.
 - **Translations:** 121 new strings translated in all 31 other languages. `kit-i18n check` exits 1 only because of 27 unused phrases (leave them).
 
+## Done in the follow-up session (2026-12-07)
+- **One worker script** (`src/lib/worker.ts`, a job name per message). Turbopack starts every worker from one file and tells them apart by the URL's #fragment; Chrome can give a second worker the first one's fragment, so two kinds of worker on one page answered for each other. Never add another `new Worker(new URL(…))` entry: add a job there.
+- **Line finder off the page:** `textfind.ts` (pixels) runs in that worker; `textread.ts` reads the lines.
+- **Spreadsheet:** Enter/Tab walk a chosen range; Ctrl/⌘+click adds ranges (style, clear, totals and deleting rows/columns act on all of them; copy, paste, fill and insert act on the last one); the formula bar takes several lines and grows over the grid.
+- **Slides:** the shared palette (`ed/Swatch.tsx`) replaces the native colour pickers.
+- **Speed (local build, brotli, mobile Lighthouse medians):** home 95, merge-pdf 98, spreadsheet 94, image-converter 99, text-format-converter 99 (was 83, LCP 4.6 s), json-formatter 99. Text tools draw their sample in the HTML; full editors keep one skeleton at full size; on phones a text tool's settings show once the first result is in.
+- **Dark mode on the converters:** checked, no light panels.
+- **404 note** in all 32 languages; **CSS Filter preview** no longer runs under the CSS card.
+
 ## Open items, in order
 1. **Ask Aarav (pending):** should jpg-to-pdf and pdf-to-jpg be folded into Convert Images? They are separate today because they are main PDF tools with 32-language localized slugs and richer options; their From/To bar hands off to Convert Images.
-2. **Re-check speed:** run live Lighthouse on home, a tool page, an editor and a converter. Command: `npx lighthouse https://allkit.site/en/... --chrome-flags="--headless=new --host-resolver-rules='MAP allkit.site 104.21.48.198'"`. The text family now pulls in the PDF-extras module.
-3. **Check dark mode on the new converters.** The agent's dark screenshots rendered light.
-4. **Spreadsheet gaps:**
-   - Enter and Tab should walk through a selected range.
-   - Ctrl+click should allow several ranges.
-   - The formula bar should be multiline.
-   - Slides should use palettes instead of native colour pickers.
-5. **Text editing gaps:**
+2. **Live Lighthouse** after the deploy (only the local build was measured): `npx lighthouse https://allkit.site/en/... --chrome-flags="--headless=new --host-resolver-rules='MAP allkit.site 104.21.48.198'"`.
+3. **`tests/e2e/ai-images.mjs` is out of date:** its 5 remover tests look for the old settings panel; the remover has its own screen (`CutoutRefine.tsx`) and works.
+4. **Text editing gaps:**
    - 10 px light-grey text misreads at 1×.
-   - The line finder runs on the main thread (1–2 s on 4K): move it to a worker.
    - Rotated text still uses the old whole-page reader.
    - The PDF editor styles a whole paragraph, not the selected word.
-6. **Formats not possible yet:** HEIC out, traced SVG, TOML in, AVI out, fonts. Add them only if an encoder or library appears.
-7. **Test in Firefox and WebKit** (on another machine or in CI) for editors and converters.
-8. **Small layout items:**
-   - The CSS Filter Generator preview runs slightly under the CSS card on narrow screens.
-   - The handwritten 404 note ("this file wandered off") is English in every language.
-9. **Clean-up:** the finished agent worktrees in `../pdf-tools/.claude/worktrees/` (branches `worktree-agent-*`, all merged) can be removed.
+5. **Formats not possible yet:** HEIC out, traced SVG, TOML in, AVI out, fonts. Add them only if an encoder or library appears.
+6. **Test in Firefox and WebKit** (on another machine or in CI) for editors and converters.
+7. **`sheet-feel`** fails now and then on a busy Mac (scroll frame times, tab drag); passes on a quiet one.
+8. **Clean-up:** the finished agent worktrees in `../pdf-tools/.claude/worktrees/` (branches `worktree-agent-*`, all merged) can be removed.
 
 ## Memory
 The project memory is in `~/.claude/projects/-Users-aarav-Claude-Projects-pdf-tools/memory/` (index in `MEMORY.md`). On another account it won't load automatically, so read this file plus `MEMORY.md` first.

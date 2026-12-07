@@ -327,6 +327,57 @@ await suite(async ({ browser, test }) => {
     } finally { await ctx.close(); }
   });
 
+  await test("Enter and Tab walk the chosen cells; Ctrl+click adds ranges; the formula bar takes lines", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      const { at, click, raw, bar, nameBox, settle } = await load(page);
+      const eq = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`); };
+      const add = async (c, r) => { await page.keyboard.down(mod); await click(c, r); await page.keyboard.up(mod); };
+      // B2:C3, typed with Enter: down the columns, and round to the start.
+      await click(1, 1); await click(2, 2, { modifiers: ["Shift"] });
+      for (const v of ["1", "2", "3", "4"]) { await page.keyboard.type(v); await page.keyboard.press("Enter"); }
+      eq("after a round", await nameBox(), "B2");
+      eq("Enter", [await raw(1, 1), await raw(1, 2), await raw(2, 1), await raw(2, 2)], ["1", "2", "3", "4"]);
+      // E2:F3 with Tab: along the rows; Shift+Tab goes back.
+      await click(4, 1); await click(5, 2, { modifiers: ["Shift"] });
+      for (const v of ["5", "6", "7"]) { await page.keyboard.type(v); await page.keyboard.press("Tab"); }
+      eq("Tab", await nameBox(), "F3");
+      await page.keyboard.press("Shift+Tab");
+      eq("Shift+Tab", await nameBox(), "E3");
+      eq("Tab cells", [await raw(4, 1), await raw(5, 1), await raw(4, 2)], ["5", "6", "7"]);
+      // Two ranges: totals, bold and Delete go to both, the cells between are left alone.
+      await click(1, 1); await click(1, 2, { modifiers: ["Shift"] }); await add(4, 1);
+      eq("ranges drawn", await page.locator(".sx-more").count(), 1);
+      const foot = await page.locator(".ed.sheet").innerText();
+      if (!/Sum:?\s*8\b/i.test(foot)) throw new Error("no Sum 8 for 1 + 2 + 5");
+      await page.keyboard.press(`${mod}+b`);
+      await settle();
+      const bold = await page.locator(".sx-body .sx-cell").evaluateAll((els) => els.filter((e) => e.style.fontWeight === "700").map((e) => e.textContent).sort());
+      eq("bold", bold, ["1", "2", "5"]);
+      await page.keyboard.press("Delete");
+      eq("cleared", [await raw(1, 1), await raw(1, 2), await raw(4, 1), await raw(2, 1), await raw(5, 1)], ["", "", "", "3", "6"]);
+      // Rows 2 and 4 chosen apart and deleted: row 3 moves up once.
+      await click(0, 1); await page.keyboard.type("two"); await page.keyboard.press("Enter"); await page.keyboard.type("three"); await page.keyboard.press("Enter"); await page.keyboard.type("four"); await page.keyboard.press("Enter"); await page.keyboard.type("five"); await page.keyboard.press("Enter");
+      await click(0, 1); await add(0, 3);
+      const p = await at(0, 3);
+      await page.mouse.click(p.x, p.y, { button: "right" });
+      await page.getByRole("menuitem", { name: /Delete row/ }).first().click();
+      eq("rows left", [await raw(0, 1), await raw(0, 2), await raw(0, 3)], ["three", "five", ""]);
+      // The formula bar: Alt+Enter puts a line in; it grows over the sheet, which doesn't move.
+      await click(7, 7);
+      const top = () => page.locator(".sx-grid").evaluate((e) => e.getBoundingClientRect().top);
+      const t0 = await top(), fx = page.getByRole("textbox", { name: "Formula bar" });
+      await fx.click(); await page.keyboard.type("one"); await page.keyboard.press("Alt+Enter"); await page.keyboard.type("two"); await page.keyboard.press("Alt+Enter"); await page.keyboard.type("end");
+      const h = await fx.evaluate((e) => e.getBoundingClientRect().height);
+      eq("text in the bar", await bar(), "one\ntwo\nend");
+      if (h < 60 || (await top()) !== t0) throw new Error(`bar ${h} px tall, grid moved ${(await top()) - t0}`);
+      await page.keyboard.press("Enter");
+      await settle();
+      eq("kept", await raw(7, 7), "one\ntwo\nend");
+      return `range walked both ways; 2 ranges summed, bolded, cleared; rows 2 and 4 gone; bar ${Math.round(h)} px for 3 lines`;
+    } finally { await page.close(); }
+  });
+
   await test("reduced motion: no glide, panels still open and close", async () => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
     const page = await ctx.newPage();

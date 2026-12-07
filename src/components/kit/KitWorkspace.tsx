@@ -98,7 +98,8 @@ export function KitWorkspace({ slug, family, strings, wait }: { slug: string; fa
     return (
       <div data-kit-tool={tool.slug} className="mx-auto max-w-[1080px]">
         <KitWordsProvider value={{ s: strings, lang: locale }}>
-          <Suspense fallback={<div className="grid min-h-[320px] place-items-center"><Loader2 className="animate-spin text-muted" /></div>}>
+          {/* The same skeleton, at the same height, while the screen's own code comes: nothing jumps in between. */}
+          <Suspense fallback={<div className="kw-wait grid" aria-busy="true">{wait ?? <Loader2 className="animate-spin text-muted" />}</div>}>
             <C tool={tool} />
           </Suspense>
         </KitWordsProvider>
@@ -180,6 +181,8 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     if (r !== null) setText(r);
   };
   const [busy, setBusy] = useState(false);
+  // Whether the first run has ended, with a result or not.
+  const [ran, setRan] = useState(false);
   const [progress, setProgress] = useState(0);
   const job = useRef(0);
   // Generators and file tools that are cheap run by themselves too.
@@ -236,7 +239,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     } catch (e) {
       if (id === job.current) setOut({ error: (e as Error)?.message || String(e) });
     } finally {
-      if (id === job.current) setBusy(false);
+      if (id === job.current) { setBusy(false); setRan(true); }
     }
   }, [tool, text, text2, files, o, fileInput]);
 
@@ -354,7 +357,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
         </section>
       </div>
       {panel && (
-        <aside className="kw-panel" aria-label={kui(s, "ws.settings")}>
+        <aside className="kw-panel" aria-label={kui(s, "ws.settings")} data-wait={(!fileInput && !!tool.run && !ran && !stopped) || undefined}>
           {visible.length > 0 && (
             <div className="kw-panel-head">
               <h2 className="kw-panel-title">{kui(s, "ws.settings")}</h2>
@@ -861,9 +864,9 @@ function CssOut({ css, preview, inner }: { css: string; preview: string; inner?:
     box.current.innerHTML = inner ?? "";
   }, [preview, inner]);
   return (
-    <div className="grid gap-4 md:grid-cols-[1.1fr_1fr]">
-      <div className="checker grid min-h-[300px] place-items-center overflow-hidden rounded-[16px] border border-line p-8"><div ref={box} /></div>
-      <div className="card p-3">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-4">
+      <div className="checker grid min-h-[300px] min-w-0 grid-cols-[minmax(0,1fr)] place-items-center overflow-hidden rounded-[16px] border border-line p-8"><div ref={box} className="max-w-full" /></div>
+      <div className="card min-w-0 p-3">
         <div className="mb-2 flex items-center justify-between text-[13px] text-muted">CSS <CopyBtn text={css} /></div>
         <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap break-all rounded-xl bg-surface-2 p-3 font-mono text-[13px]">{css}</pre>
       </div>

@@ -2726,6 +2726,7 @@ const en = {
   "nf.title": "Page not found",
   "nf.body": "That page doesn't exist. Every tool is on the home page.",
   "nf.home": "Go to all tools",
+  "nf.note": "this file wandered off",
   // Soft studio redesign
   "home.dropTitle": "Not sure which tool? Drop a file here",
   "home.dropBody": "We'll suggest what you can do with it. It opens on this device.",

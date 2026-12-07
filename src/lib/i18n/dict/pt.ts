@@ -1401,6 +1401,7 @@ const d: { [K in DictKey]?: string } = {
   "nf.title": "Página não encontrada",
   "nf.body": "Essa página não existe. Todas as ferramentas estão na página inicial.",
   "nf.home": "Ver todas as ferramentas",
+  "nf.note": "este arquivo se perdeu",
   "tool.examKit.name": "Foto para concurso",
   "tool.examKit.desc": "Ajuste uma foto ou assinatura aos pixels e KB que um formulário de inscrição pede.",
   "tool.examKit.action": "Ajustar imagens",

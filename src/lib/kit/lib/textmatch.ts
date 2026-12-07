@@ -18,7 +18,7 @@ export type Found = Box & { id: string; text: string; base: number; size: number
 // is found (a photo of a page, turned text) is read the old way, as a whole page.
 export async function readLines(src: Cv, lang: string, signal?: AbortSignal): Promise<Found[]> {
   const W = src.width, H = src.height, d = ctx(src).getImageData(0, 0, W, H).data;
-  const { readEachLine } = await import("./textfind");
+  const { readEachLine } = await import("./textread");
   const read = await readEachLine(d, W, H, lang, signal);
   if (!read.length) return readWhole(src, lang, signal);
   const out: Found[] = [];

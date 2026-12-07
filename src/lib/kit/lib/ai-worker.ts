@@ -4,7 +4,7 @@ import { upscale4, matte, type AiProgress } from "./ai-engine";
 
 type Job = { id: number; op: "upscale"; px: Uint8ClampedArray; w: number; h: number } | { id: number; op: "matte"; model: "birefnet" | "modnet"; px: Uint8ClampedArray; w: number; h: number };
 
-self.onmessage = async ({ data }: MessageEvent<Job>) => {
+export async function handle(data: Job) {
   const progress = (p: AiProgress) => self.postMessage({ id: data.id, progress: p });
   try {
     const out = data.op === "upscale" ? await upscale4(data.px, data.w, data.h, progress) : await matte(data.model, data.px, data.w, data.h, progress);
@@ -12,4 +12,4 @@ self.onmessage = async ({ data }: MessageEvent<Job>) => {
   } catch (e) {
     self.postMessage({ id: data.id, error: e instanceof Error ? e.message : String(e), missing: e instanceof Error && e.constructor.name === "MissingModel" });
   }
-};
+}

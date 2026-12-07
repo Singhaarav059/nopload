@@ -20,7 +20,7 @@ export default function NotFound() {
       <div className="nf2-art" aria-hidden>
         <Sticker k="pdf" size={150} rot={-14} className="nf2-stk-a" />
         <Sticker k="star" size={70} rot={18} className="nf2-stk-b" />
-        <Note>this file wandered off</Note>
+        <Note>{t("nf.note")}</Note>
         <MarkArrow />
       </div>
       <ul className="nf2-tray">

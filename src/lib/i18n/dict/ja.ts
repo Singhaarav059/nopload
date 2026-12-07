@@ -792,6 +792,7 @@ const d: { [K in DictKey]?: string } = {
   "nf.title": "ページが見つかりません",
   "nf.body": "そのページは存在しません。すべてのツールはトップページにあります。",
   "nf.home": "すべてのツールへ",
+  "nf.note": "このファイルは迷子です",
   "tool.examKit.name": "試験用写真のリサイズ",
   "tool.examKit.desc": "写真や署名を、申込フォームが求めるピクセル数と KB に合わせます。",
   "tool.examKit.action": "画像をリサイズ",
