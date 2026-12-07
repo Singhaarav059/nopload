@@ -8,9 +8,9 @@ import { format, type Dict, type DictKey } from "@/lib/i18n/dictionary";
 import type { Locale } from "@/lib/i18n/locales";
 import { BRAND } from "@/lib/brand";
 import { LANDINGS, type Landing } from "@/lib/landings";
-import { toolById } from "@/lib/tools";
-import { CATEGORY_COLOUR } from "@/lib/palette";
-import { Sticker, MarkUnderline } from "./home2/Stickers";
+import { TOOLS, byRank, descKey, toolById } from "@/lib/tools";
+import { ToolFrame } from "@/components/tactile/ToolFrame";
+import { paperKind } from "@/components/tactile/Paper";
 import { pageUrl, toolJsonLd } from "@/lib/seo";
 
 // One of the intent texts (intent.{part}), with its placeholders filled.
@@ -26,71 +26,40 @@ export function LandingPage({ intent, t, lang }: { intent: Landing; t: Dict; lan
   const faq = [1, 2, 3, 4].map((n) => ({ q: x(`q${n}`), a: x(`a${n}`) }));
   const content = { name, description: x("meta"), howTo: format(t["tp.howTo"], { name }), steps, faq };
   const others = LANDINGS.filter((i) => i.slug !== intent.slug);
+  const sub = [...others.map((i) => ({ href: `/${lang}/${i.slug}`, label: landingText(t, i, "h1") })), { href: pageUrl(lang, `/${tool.slug}`), label: t[`tool.${tool.id}.name` as DictKey] }];
+  const near = byRank(TOOLS.filter((x) => x.category === tool.category && x.id !== tool.id));
+  const item = (r: (typeof TOOLS)[number]) => ({ key: r.slug, name: t[`tool.${r.id}.name` as DictKey], desc: t[descKey(r) as DictKey], href: pageUrl(lang, `/${r.slug}`), kind: paperKind(r.slug, r.id, "pdf") });
+  // A tool page with its options set (Tactile, 12-07): the same opened note card on the desk.
   return (
-    <div className="tp tp-solo" style={{ "--fam": CATEGORY_COLOUR[tool.category] } as React.CSSProperties}>
-      <div className="tp-main">
-        <header data-app-toolhead className="tp-head">
-          <Sticker k="pdf" size={84} rot={-8} className="tp-stk" />
-          <div className="tp-head-copy">
-            <nav data-web-only aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
-              <Link href={`/${lang}`}>{t["nav.allTools"]}</Link>
-              <span aria-hidden>/</span>
-              <Link href={pageUrl(lang, `/${tool.slug}`)}>{t[`tool.${tool.id}.name` as DictKey]}</Link>
-            </nav>
-            <h1 className="tp-title">{name}<MarkUnderline className="tp-mk" /></h1>
-            <p data-web-only className="tp-lede">{x("desc")}</p>
-            <div data-web-only className="tp-badges">
-              <p className="tp-badge"><ShieldCheck size={15} strokeWidth={2} aria-hidden /> {t["home.privateBadge"]}</p>
-            </div>
-          </div>
-        </header>
-
-        <div className="tp-work">
-          <Workspace toolId={tool.id} preset={intent.preset} />
-        </div>
-
-        <div data-web-only className="tp-more">
-          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toolJsonLd({ lang, slug: intent.slug, home: t["nav.allTools"], content }) }} />
-          <section className="tp-steps" aria-labelledby="tp-steps">
-            <h2 id="tp-steps" className="tp-h2">{content.howTo}</h2>
-            <ol className="tp-steps-list">
-              {steps.map((s, i) => <li key={i}><p>{s}</p></li>)}
-            </ol>
+    <ToolFrame
+      fam="pdf"
+      famName="PDF"
+      cat={tool.category}
+      appHead
+      jsonLd={toolJsonLd({ lang, slug: intent.slug, home: t["nav.allTools"], content })}
+      crumbLabel={t["nav.breadcrumb"]}
+      crumbs={[{ label: t["nav.allTools"], href: `/${lang}` }, { label: t[`tool.${tool.id}.name` as DictKey], href: pageUrl(lang, `/${tool.slug}`) }, { label: name }]}
+      title={name}
+      lede={x("desc")}
+      badges={<p className="tk-badge"><ShieldCheck size={14} strokeWidth={2} aria-hidden /> {t["home.privateBadge"]}</p>}
+      work={<Workspace toolId={tool.id} preset={intent.preset} />}
+      next={{ title: t["tp.nextWith"], items: near.slice(0, 3).map(item) }}
+      privacy={{ title: t["tp.private"], body: format(t[`tool.${tool.id}.private` as DictKey], { brand: BRAND.name }), icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden /> }}
+      steps={{ title: content.howTo, items: steps }}
+      faq={{ title: format(t["tp.faq"], { name }), items: faq }}
+      extra={
+        <>
+          <section className="tk-paper tk-bcard tk-about" aria-labelledby="tk-about">
+            <h2 id="tk-about" className="tk-bcard-h">{format(t["tp.about"], { name })}</h2>
+            <p>{x("intro")}</p>
+            <p>{x(String(intent.kb))}</p>
           </section>
-
-          <section className="tp-about">
-            <div>
-              <h2 className="tp-h2">{format(t["tp.about"], { name })}</h2>
-              <p className="tp-body">{x("intro")}</p>
-              <p className="tp-body">{x(String(intent.kb))}</p>
-            </div>
-            <aside className="tp-private">
-              <h2 className="tp-h3"><ShieldCheck size={18} strokeWidth={2} aria-hidden /> {t["tp.private"]}</h2>
-              <p className="tp-body">{format(t[`tool.${tool.id}.private` as DictKey], { brand: BRAND.name })}</p>
-            </aside>
-          </section>
-
-          <section className="tp-faq-wrap" aria-labelledby="tp-faq">
-            <h2 id="tp-faq" className="tp-h2">{format(t["tp.faq"], { name })}</h2>
-            <div className="tp-faqs">
-              {faq.map(({ q, a }) => (
-                <details key={q} className="tp-faq">
-                  <summary>{q}</summary>
-                  <p>{a}</p>
-                </details>
-              ))}
-            </div>
-          </section>
-
-          <nav aria-label={name} className="tp-subpages">
-            {[...others.map((i) => ({ href: `/${lang}/${i.slug}`, label: landingText(t, i, "h1") })), { href: pageUrl(lang, `/${tool.slug}`), label: t[`tool.${tool.id}.name` as DictKey] }].map((l) => (
-              <Link key={l.href} href={l.href} className="tp-subpage">
-                <span>{l.label}</span> <ArrowRight size={16} aria-hidden className="rtl:rotate-180" />
-              </Link>
-            ))}
+          <nav aria-label={name} className="tk-pairs">
+            <ul>{sub.map((l) => <li key={l.href}><Link href={l.href} className="tk-pair">{l.label} <ArrowRight size={14} aria-hidden className="rtl:rotate-180" /></Link></li>)}</ul>
           </nav>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+      related={{ title: t[`cat.${tool.category}` as DictKey], items: near.slice(0, 6).map(item), all: { href: `/${lang}#family-${tool.category}`, label: t[`cat.${tool.category}` as DictKey] } }}
+    />
   );
 }

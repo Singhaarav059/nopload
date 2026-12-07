@@ -493,6 +493,40 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 /* moving into a tool: the card grows into the sheet (ZoomLinks.tsx) */
 ::view-transition-group(tk-zoom) { animation-duration: 440ms; animation-timing-function: cubic-bezier(.32, .72, 0, 1); }
 ::view-transition-old(tk-zoom), ::view-transition-new(tk-zoom) { height: 100%; object-fit: cover; }
+/* ---------------------------------------------------------------- other pages: guides, legal, contact, workflows, intents */
+.doc, .tp.tp-solo { width: 100%; max-width: calc(var(--tk-w) + 2 * var(--tk-gut)) !important; margin: 0 auto !important; padding: 22px var(--tk-gut) 0 !important; }
+:is(.doc, .tp.tp-solo) .tp-stk, :is(.doc, .tp.tp-solo) .tp-mk, :is(.doc, .tp.tp-solo) .tp-head .stk { display: none !important; }
+:is(.doc, .tp.tp-solo) .tp-head { display: block !important; padding: 0 !important; margin: 8px 0 22px !important; background: none !important; border: 0 !important; box-shadow: none !important; min-height: 0 !important; }
+:is(.doc, .tp.tp-solo) .tp-head-copy { padding: 0 !important; margin: 0 !important; }
+:is(.doc, .tp.tp-solo) .tp-title { font-family: var(--display-family) !important; font-weight: 700 !important; letter-spacing: var(--display-track) !important; line-height: var(--display-leading) !important; font-size: clamp(32px, 4.2vw, 50px) !important; color: var(--tk-ink) !important; }
+:is(.doc, .tp.tp-solo) .tp-lede { margin-top: 10px !important; max-width: 66ch; font-size: 15.5px !important; color: var(--tk-ink-2) !important; }
+:is(.doc, .tp.tp-solo) .tp-crumbs { font-size: 13px; color: var(--tk-ink-3); margin-bottom: 8px; }
+.doc .doc-body { padding: clamp(20px, 3vw, 36px) !important; border: 1px solid var(--tk-edge) !important; border-radius: 18px !important; background: var(--tk-paper) !important; box-shadow: var(--tk-shadow) !important; }
+.doc .doc-body, .doc .doc-main { max-width: none !important; }
+.doc .doc-sections { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)) !important; gap: 16px !important; }
+.doc .doc-guide { background: var(--tk-paper-3) !important; border: 1px solid var(--tk-edge) !important; border-radius: 16px !important; }
+.doc .doc-guide a, .doc .doc-guide li > * { background: var(--tk-paper) !important; }
+.doc .tp-side-link, .doc nav a[aria-current] { border-radius: 10px !important; }
+.contact-tray { padding: clamp(20px, 3vw, 32px) !important; border: 2px solid var(--tk-note) !important; background: var(--tk-paper-2) !important; border-radius: 20px !important; }
+.wf-board .card, .tp.tp-solo .card { background: var(--tk-paper) !important; border: 1px solid var(--tk-edge) !important; border-radius: 16px !important; box-shadow: var(--tk-shadow) !important; }
+.wf-builder { border: 2px solid var(--tk-note) !important; background: var(--tk-paper-2) !important; }
+
+/* 404: a page that slipped off the pile */
+.tk-nf { padding-top: clamp(28px, 6vw, 72px); }
+.tk-nf-card { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 32px; align-items: center; max-width: 860px; margin: 0 auto; padding: clamp(24px, 4vw, 44px); }
+.tk-nf-art { position: relative; height: 200px; }
+.tk-nf-stack { position: absolute; left: 10px; top: 10px; rotate: -6deg; filter: var(--tk-obj); }
+.tk-nf-lost { position: absolute; left: 96px; top: 70px; rotate: 18deg; filter: var(--tk-obj); }
+.tk-nf-code { font: 500 13px var(--tk-mono); color: var(--tk-ink-3); }
+.tk-nf-title { margin-top: 6px; font-size: clamp(30px, 4vw, 46px); color: var(--tk-ink); overflow-wrap: anywhere; }
+.tk-nf-body { margin-top: 10px; max-width: 52ch; font-size: 15.5px; line-height: 1.55; color: var(--tk-ink-2); }
+.tk-nf-note { margin-top: 10px; font-size: 24px; color: var(--tk-ink); rotate: -1.5deg; }
+.tk-nf-tray { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; }
+@media (max-width: 640px) { .tk-nf-card { grid-template-columns: 1fr; gap: 8px; } .tk-nf-art { height: 150px; } .tk-nf-lost { left: 120px; top: 40px; } }
+
+.tk-about { margin-top: 16px; }
+.tk-about p + p { margin-top: 8px; }
+
 @media (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
