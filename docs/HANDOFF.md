@@ -82,18 +82,19 @@ npx tsc --noEmit -p . && npx eslint <files>
 - **Dark mode on the converters:** checked, no light panels.
 - **404 note** in all 32 languages; **CSS Filter preview** no longer runs under the CSS card.
 
+**Decided (Aarav, 2026-12-07):** jpg-to-pdf and pdf-to-jpg stay separate tools; don't fold them into Convert Images.
+
 ## Open items, in order
-1. **Ask Aarav (pending):** should jpg-to-pdf and pdf-to-jpg be folded into Convert Images? They are separate today because they are main PDF tools with 32-language localized slugs and richer options; their From/To bar hands off to Convert Images.
-2. **Live Lighthouse** after the deploy (only the local build was measured): `npx lighthouse https://allkit.site/en/... --chrome-flags="--headless=new --host-resolver-rules='MAP allkit.site 104.21.48.198'"`.
-3. **`tests/e2e/ai-images.mjs` is out of date:** its 5 remover tests look for the old settings panel; the remover has its own screen (`CutoutRefine.tsx`) and works.
-4. **Text editing gaps:**
+1. **Live Lighthouse** after the deploy (only the local build was measured): `npx lighthouse https://allkit.site/en/... --chrome-flags="--headless=new --host-resolver-rules='MAP allkit.site 104.21.48.198'"`.
+2. **`tests/e2e/ai-images.mjs` is out of date:** its 5 remover tests look for the old settings panel; the remover has its own screen (`CutoutRefine.tsx`) and works.
+3. **Text editing gaps:**
    - 10 px light-grey text misreads at 1×.
    - Rotated text still uses the old whole-page reader.
    - The PDF editor styles a whole paragraph, not the selected word.
-5. **Formats not possible yet:** HEIC out, traced SVG, TOML in, AVI out, fonts. Add them only if an encoder or library appears.
-6. **Test in Firefox and WebKit** (on another machine or in CI) for editors and converters.
-7. **`sheet-feel`** fails now and then on a busy Mac (scroll frame times, tab drag); passes on a quiet one.
-8. **Clean-up:** the finished agent worktrees in `../pdf-tools/.claude/worktrees/` (branches `worktree-agent-*`, all merged) can be removed.
+4. **Formats not possible yet:** HEIC out, traced SVG, TOML in, AVI out, fonts. Add them only if an encoder or library appears.
+5. **Test in Firefox and WebKit** (on another machine or in CI) for editors and converters.
+6. **`sheet-feel`** fails now and then on a busy Mac (scroll frame times, tab drag); passes on a quiet one.
+7. **Clean-up:** the finished agent worktrees in `../pdf-tools/.claude/worktrees/` (branches `worktree-agent-*`, all merged) can be removed.
 
 ## Memory
 The project memory is in `~/.claude/projects/-Users-aarav-Claude-Projects-pdf-tools/memory/` (index in `MEMORY.md`). On another account it won't load automatically, so read this file plus `MEMORY.md` first.
