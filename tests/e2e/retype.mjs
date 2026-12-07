@@ -65,6 +65,24 @@ const BUTTONS = {
   lines: ["Save changes", "Send invoice", "Beta", "Cancel", "Delete account"],
 };
 
+const SMALL = ["Last updated 14 March 2026 by Priya", "Terms of service and privacy policy", "Invoice number 20418 was paid in full", "Delivery takes 3 to 5 working days"];
+const FAINT = {
+  name: "10 px light grey",
+  html: `<div id=s style="width:560px;background:#fff;display:flex">${[["Arial", "#94a3b8", "#fff"], ["Verdana", "#64748b", "#0f172a"]].map(([f, ink, paper]) => `<div style="flex:1;padding:16px;background:${paper};color:${ink};font:10px/18px ${f}">${SMALL.map((l) => `<div>${l}</div>`).join("")}</div>`).join("")}</div>`,
+  lines: SMALL, times: 2,
+};
+const TURNED = {
+  name: "turned, sideways and upside down",
+  html: `<div id=s style="width:760px;height:460px;background:#f4f4f2;position:relative;font-family:Arial;color:#0f172a">
+    <div style="position:absolute;left:80px;top:24px;font-size:26px;font-weight:700">Account settings</div>
+    <div style="position:absolute;left:80px;top:66px;font-size:14px">Signed in from Chrome on macOS</div>
+    <div style="position:absolute;left:260px;top:220px;font-size:30px;color:#dc2626;transform:rotate(-20deg)">Draft copy only</div>
+    <div style="position:absolute;left:-20px;top:260px;font-size:16px;transform:rotate(-90deg)">Vertical label</div>
+    <div style="position:absolute;left:520px;top:380px;font-size:20px;transform:rotate(180deg)">Other way up</div>
+  </div>`,
+  lines: ["Account settings", "Signed in from Chrome on macOS", "Draft copy only", "Vertical label", "Other way up"],
+};
+
 async function shot(browser, scene, dpr) {
   const p = await browser.newPage({ viewport: { width: 1100, height: 700 }, deviceScaleFactor: dpr });
   await p.setContent(scene.html);
@@ -131,19 +149,51 @@ async function measure(page, png, box) {
 await suite(async ({ name, browser, test }) => {
   if (name !== "chromium") return;
 
-  for (const [scene, dpr] of [[LIGHT, 1], [LIGHT, 2], [DARK, 1], [DARK, 2], [BUTTONS, 1], [BUTTONS, 2]]) {
+  for (const [scene, dpr] of [[LIGHT, 1], [LIGHT, 2], [DARK, 1], [DARK, 2], [BUTTONS, 1], [BUTTONS, 2], [FAINT, 1], [TURNED, 1], [TURNED, 2]]) {
     await test(`every line found and read: ${scene.name}, ${dpr}x`, async () => {
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
       try {
         const t0 = Date.now();
         const { lines } = await load(page, browser, scene, dpr);
         const ms = Date.now() - t0;
-        const lost = missing(scene.lines, lines);
+        const lost = scene.times ? scene.lines.filter((w) => lines.filter((g) => norm(g.text) === w).length < scene.times) : missing(scene.lines, lines);
         if (lost.length) throw new Error(`not found: ${JSON.stringify(lost)}; read ${JSON.stringify(lines.map((l) => l.text))}`);
         return `${scene.lines.length}/${scene.lines.length} lines exact (${lines.length} found) in ${ms} ms`;
       } finally { await page.close(); }
     });
   }
+
+  await test("a turned line is retyped at its angle, in its colour, its old letters gone", async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      await load(page, browser, TURNED, 1);
+      const line = page.locator(".ie-found[title*='Draft copy only']");
+      const turn = await line.evaluate((e) => parseFloat(e.style.rotate));
+      if (Math.abs(turn + 20) > 0.6) throw new Error(`outlined at ${turn}°`);
+      const b = await line.boundingBox();
+      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.type("Final copy now");
+      await page.waitForTimeout(2500);
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: join(downloads, "turned.png") });
+      // Straightened about the line's middle: red letters in a row as tall as before, none outside it.
+      const rows = await page.evaluate(() => {
+        const cv = document.querySelector("canvas[aria-label='Picture being edited']"), z = cv.width / 760, c = document.createElement("canvas");
+        c.width = 320; c.height = 140;
+        const g = c.getContext("2d");
+        g.translate(160, 70); g.rotate((20 * Math.PI) / 180); g.scale(1 / z, 1 / z);
+        g.drawImage(cv, -366 * z, -237 * z);
+        const d = g.getImageData(0, 0, 320, 140).data, r = [];
+        for (let y = 0; y < 140; y++) { let n = 0; for (let x = 0; x < 320; x++) { const i = (y * 320 + x) * 4; if (d[i + 3] > 200 && d[i] > 170 && d[i + 1] < 110 && d[i + 2] < 110) n++; } if (n) r.push(y); }
+        return r;
+      });
+      const tall = rows.length ? rows[rows.length - 1] - rows[0] + 1 : 0;
+      if (tall < 24 || tall > 34) throw new Error(`red letters ${tall} px tall across the line, expected about 28 (${downloads})`);
+      return `outlined at ${turn}°, new letters ${tall} px tall along the same line (${downloads})`;
+    } finally { await page.close(); }
+  });
 
   await test("reading is deterministic: the same lines, words and boxes twice", async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });

@@ -2014,6 +2014,7 @@ const en = {
   "ed.objGraphic": "Graphic",
   "ed.onThisPage": "On this page ({n})",
   "ed.paragraphText": "Text",
+  "ed.wordHint": "Select words to colour or bold only those.",
   "ed.paragraphHint": "Lines wrap at the box's width in the paragraph's own font. Drag its side handles to make it wider or narrower.",
   "ed.align": "Alignment",
   "ed.alignLeft": "Align left",

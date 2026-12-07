@@ -1621,6 +1621,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.objGraphic": "گرافیک",
   "ed.onThisPage": "در این صفحه ({n})",
   "ed.paragraphText": "متن",
+  "ed.wordHint": "برای رنگی یا پررنگ کردن فقط چند کلمه، آن‌ها را انتخاب کنید.",
   "ed.paragraphHint": "سطرها با فونت خود پاراگراف در عرض کادر می‌شکنند. دستگیره‌های کناری را بکشید تا پهن‌تر یا باریک‌تر شود.",
   "ed.align": "تراز",
   "ed.alignLeft": "تراز چپ",

@@ -163,6 +163,8 @@ export type ParagraphChange = {
   was?: string;
   spans?: [number, number][];
   rows?: number[];
+  // Letters [from, to) of `text` in a colour of their own, or bold.
+  marks?: { from: number; to: number; fill?: RGBA; bold?: boolean }[];
 };
 export type Align = "left" | "center" | "right" | "justify";
 
@@ -525,6 +527,115 @@ async function editInPlace(
   if (moved) for (const j of rowParts.slice(stop.q).flat()) m.FPDFPageObj_Transform(ps[j].handle, 1, 0, 0, 1, -up[0] * moved, -up[1] * moved);
   const kept = ps.filter((_, j) => !removed.includes(j)).map((p) => p.handle);
   return { handles: [...kept, ...st.made], made: st.made, fallback: st.used };
+}
+
+// Styles part of a paragraph, once its text is in place: `handles` are its objects, `text` what
+// they say. An object wholly in one style is recoloured as it is; one partly marked is replaced
+// by pieces in its own font, each starting exactly where its first letter stood (a new piece
+// also starts wherever the letters were spaced by hand), so nothing on the line moves.
+// Bold is the font's own letters with an outline in their colour: no second font is needed and
+// the widths stay. False when a marked letter can't be found or set again.
+function paintMarks(x: Mem, doc: number, page: number, handles: number[], text: string, marks: NonNullable<ParagraphChange["marks"]>, frame: Frame): boolean {
+  const { m } = x;
+  type Glyph = { ch: string; at: [number, number]; mark: number };
+  const of = new Map<number, Glyph[]>(handles.map((h) => [h, []]));
+  const tp = m.FPDFText_LoadPage(page);
+  if (!tp) return false;
+  const live = new Map<number, { font: number; size: number; matrix: number[]; fill: RGBA; stroke: RGBA | null; mode: number }>();
+  try {
+    const n = m.FPDFText_CountChars(tp) as number, p = x.malloc(16);
+    for (let i = 0; i < n; i++) {
+      const list = of.get(m.FPDFText_GetTextObject(tp, i) as number);
+      if (!list || m.FPDFText_IsGenerated(tp, i) === 1) continue;
+      if (!m.FPDFText_GetCharOrigin(tp, i, p, p + 8)) continue;
+      list.push({ ch: String.fromCodePoint(m.FPDFText_GetUnicode(tp, i) || 32), at: [m.pdfium.getValue(p, "double"), m.pdfium.getValue(p + 8, "double")], mark: -1 });
+    }
+    x.free(p);
+    for (const h of handles) {
+      const at = indexOf(x, page, h), raw = at >= 0 ? textObjectAt(x, page, tp, at) : null, o = at >= 0 ? readObject(x, page, tp, at) : null;
+      if (raw && o) live.set(h, { font: raw.fontHandle, size: raw.size, matrix: raw.matrix, fill: raw.fill, stroke: o.stroke, mode: o.text?.mode ?? 0 });
+    }
+  } finally {
+    m.FPDFText_ClosePage(tp);
+  }
+  // The paragraph read line by line, and its letters matched to the text's (spaces aside: lines
+  // and gaps stand for some of them; a hyphen at a line's end isn't in the text).
+  const order = handles.filter((h) => of.get(h)!.length && live.has(h)).map((h) => { const g = of.get(h)![0].at; return { h, base: dot(g, frame.up), along: dot(g, frame.dir) }; });
+  order.sort((p, q) => (Math.abs(p.base - q.base) > frame.gap * 0.4 ? q.base - p.base : p.along - q.along));
+  const letters: { ch: string; mark: number }[] = [];
+  let pos = 0;
+  for (const ch of Array.from(text)) {
+    if (!/\s/.test(ch)) letters.push({ ch, mark: marks.findIndex((k) => k.from <= pos && pos < k.to) });
+    pos += ch.length;
+  }
+  let k = 0, matched = 0;
+  for (const { h } of order) {
+    let last = -1;
+    for (const g of of.get(h)!) {
+      if (/\s/.test(g.ch)) { g.mark = last; continue; }
+      if (letters[k]?.ch !== g.ch) {
+        if (/[-\u00ad\u2010\u0002\ufffe]/.test(g.ch)) { g.mark = last; continue; }
+        // Lost the place (a glyph that reads as something else): found again a few letters on, or not at all.
+        const ahead = letters.slice(k, k + 6).findIndex((l) => l.ch === g.ch);
+        if (ahead < 0) continue;
+        k += ahead;
+      }
+      g.mark = last = letters[k].mark;
+      if (g.mark >= 0) matched++;
+      k++;
+    }
+  }
+  if (matched < letters.filter((l) => l.mark >= 0).length) return false;
+
+  const style = (h: number, mark: number, o: { size: number; fill: RGBA; stroke: RGBA | null; mode: number }) => {
+    const s = mark >= 0 ? marks[mark] : undefined, fill = s?.fill ?? o.fill;
+    m.FPDFPageObj_SetFillColor(h, ...fill);
+    if (s?.bold && o.mode === 0) {
+      m.FPDFTextObj_SetTextRenderMode(h, 2);
+      m.FPDFPageObj_SetStrokeColor(h, ...fill);
+      m.FPDFPageObj_SetStrokeWidth(h, o.size * frame.scale * 0.035);
+    } else {
+      if (o.stroke) m.FPDFPageObj_SetStrokeColor(h, ...o.stroke);
+      m.FPDFTextObj_SetTextRenderMode(h, o.mode);
+    }
+  };
+  for (const { h } of order) {
+    const gs = of.get(h)!, o = live.get(h)!;
+    const solid = gs.filter((g) => g.ch.trim());
+    if (!solid.some((g) => g.mark >= 0)) continue;
+    if (solid.every((g) => g.mark === solid[0].mark)) { style(h, solid[0].mark, o); continue; }
+    if (!fontCovers(x, doc, page, o.font, gs.map((g) => g.ch).join(""))) return false;
+    const advance = (ch: string) => (values(x, 1, "float", (p) => m.FPDFFont_GetGlyphWidth(o.font, ch.codePointAt(0)!, o.size, p))?.[0] ?? o.size * 0.5) * frame.scale;
+    const runs: { text: string; at: [number, number]; mark: number }[] = [];
+    let pen = NaN;
+    for (const g of gs) {
+      const along = dot(g.at, frame.dir), run = runs[runs.length - 1];
+      if (run && run.mark === g.mark && Math.abs(along - pen) < o.size * frame.scale * 0.01) run.text += g.ch;
+      else { runs.push({ text: g.ch, at: g.at, mark: g.mark }); pen = along; }
+      pen += advance(g.ch);
+    }
+    const made: number[] = [];
+    for (const r of runs) {
+      if (!r.text.trim()) continue;
+      const obj = m.FPDFPageObj_CreateTextObj(doc, o.font, o.size) as number;
+      if (!obj || !withWide(x, r.text, (p) => m.FPDFText_SetText(obj, p))) {
+        if (obj) m.FPDFPageObj_Destroy(obj);
+        made.forEach((q) => m.FPDFPageObj_Destroy(q));
+        return false;
+      }
+      const mp = x.malloc(24);
+      [...o.matrix.slice(0, 4), r.at[0], r.at[1]].forEach((v, i) => m.pdfium.setValue(mp + 4 * i, v, "float"));
+      m.FPDFPageObj_SetMatrix(obj, mp);
+      x.free(mp);
+      style(obj, r.mark, o);
+      made.push(obj);
+    }
+    const at = indexOf(x, page, h);
+    m.FPDFPage_RemoveObject(page, h);
+    m.FPDFPageObj_Destroy(h);
+    made.forEach((obj, i) => m.FPDFPage_InsertObjectAtIndex(page, obj, Math.max(0, at) + i));
+  }
+  return true;
 }
 
 // The part of the page that is seen, in user space.
@@ -945,8 +1056,12 @@ export async function editContent(
           const frame = frameOf(ps);
           const font = { font: ps[0].font, name: fontInfo(x, ps[0].font).name, covers: (t: string) => fontCovers(x, doc, page, ps[0].font, t) };
           // A change of text alone: made where it was typed.
+          // Its objects once changed, then the styles on parts of it.
+          const marked = (handles: number[]) => !c.marks?.length || paintMarks(x, doc, page, handles, c.text, c.marks, frame);
           const unstyled = !c.width && (c.scale ?? 1) === 1 && (!c.align || c.align === frame.align);
-          const local = unstyled && c.text.trim() && c.was !== undefined
+          const local = unstyled && c.text.trim() && c.was === c.text
+            ? { handles: ps.map((p) => p.handle), made: [] as number[], fallback: undefined }
+            : unstyled && c.text.trim() && c.was !== undefined
             ? await editInPlace(x, doc, page, ps, c, frame, (f, t) => fontCovers(x, doc, page, f, t), fallback, loadFont, drop)
             : null;
           if (local) {
@@ -955,7 +1070,7 @@ export async function editContent(
               if (dx || dy) m.FPDFPageObj_Transform(h, 1, 0, 0, 1, dx, dy);
               if (c.fill && !local.made.includes(h)) m.FPDFPageObj_SetFillColor(h, ...c.fill);
             }
-            results.push({ page: pageIndex, index: c.parts[0].index, font: font.name, fallback: local.fallback });
+            results.push({ page: pageIndex, index: c.parts[0].index, font: font.name, fallback: local.fallback, ...(marked(local.handles) ? {} : { error: "glyphs" as const }) });
             continue;
           }
           const set = c.text.trim() ? await typeset(x, doc, page, ps, c, frame, font, fallback, loadFont) : { made: [] as number[] };
@@ -966,7 +1081,7 @@ export async function editContent(
           const at = Math.min(...ps.map((p) => indexOf(x, page, p.handle)).filter((i) => i >= 0));
           for (const p of ps) drop(p.handle);
           set.made.forEach((obj, k) => m.FPDFPage_InsertObjectAtIndex(page, obj, Math.max(0, at) + k));
-          results.push({ page: pageIndex, index: c.parts[0].index, font: font.name, fallback: set.fallback });
+          results.push({ page: pageIndex, index: c.parts[0].index, font: font.name, fallback: set.fallback, ...(marked(set.made) ? {} : { error: "glyphs" as const }) });
         }
 
         // Text objects changed in place.

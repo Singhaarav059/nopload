@@ -1602,6 +1602,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.objGraphic": "Gráfico",
   "ed.onThisPage": "En esta página ({n})",
   "ed.paragraphText": "Texto",
+  "ed.wordHint": "Selecciona palabras para cambiar el color o poner en negrita solo esas.",
   "ed.paragraphHint": "Las líneas se ajustan al ancho del cuadro con la fuente propia del párrafo. Arrastra sus tiradores laterales para hacerlo más ancho o más estrecho.",
   "ed.align": "Alineación",
   "ed.alignLeft": "Alinear a la izquierda",

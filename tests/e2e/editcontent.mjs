@@ -175,6 +175,68 @@ await suite(async ({ name, browser, test }) => {
     }
   });
 
+  await test("colour and bold on the chosen words only, as they're typed and in the file", async () => {
+    const c = await browser.newContext({ acceptDownloads: true, locale: "en-US", viewport: { width: 1280, height: 1100 } });
+    const p = await c.newPage();
+    p.setDefaultTimeout(20000);
+    let at = "";
+    try {
+      at = "open";
+      await open(p, "/en/edit-pdf");
+      await pick(p, [brochure]);
+      await p.locator("[data-content=text]").first().waitFor({ timeout: 30000 });
+      await p.getByRole("button", { name: `${t["ed.objText"]}: ${OLD.join(" ").slice(0, 60)}…`, exact: true }).dblclick();
+      const box = p.locator("[data-content-editing]"), side = p.locator("aside"), drawn = p.locator("[data-content-marks]");
+      const choose = (w) => box.evaluate((el, w) => { const i = el.value.indexOf(w); el.focus(); el.setSelectionRange(i, i + w.length); }, w);
+      const styled = () => drawn.locator("span").evaluateAll((l) => l.filter((x) => x.style.color || x.style.webkitTextStroke).map((x) => `${x.textContent}:${x.style.color ? "c" : ""}${x.style.webkitTextStroke ? "b" : ""}`).join("|"));
+      const expect = async (want) => { for (let k = 0; k < 40; k++) { if ((await drawn.count()) && (await styled()) === want) return; await p.waitForTimeout(50); } throw new Error(`styled: ${await styled()}, not ${want}`); };
+
+      at = "colour";
+      const before = await box.boundingBox();
+      await choose("strong demand");
+      await p.waitForTimeout(100);
+      await side.getByRole("button", { name: `${t["ed.color"]}: `, exact: false }).nth(1).click();
+      await expect("strong demand:c");
+      at = "bold from the keyboard";
+      await choose("renewals");
+      await p.waitForTimeout(100);
+      await box.press("ControlOrMeta+b");
+      await expect("strong demand:c|renewals:b");
+      at = "type before them";
+      await box.evaluate((el) => el.setSelectionRange(0, 0));
+      await box.pressSequentially("All ");
+      await expect("strong demand:c|renewals:b");
+      at = "same place";
+      const after = await box.boundingBox(), over = await drawn.boundingBox();
+      if (Math.abs(after.x - before.x) + Math.abs(after.y - before.y) > 0.5) throw new Error("the box moved");
+      if (Math.abs(after.x - over.x) + Math.abs(after.y - over.y) + Math.abs(after.width - over.width) + Math.abs(after.height - over.height) > 2) throw new Error(`drawn apart: ${JSON.stringify([after, over])}`);
+      await p.screenshot({ path: join(downloads, `${name}-words-typing.png`) });
+      await box.press("Escape");
+      await p.waitForFunction(() => !document.querySelector("aside [data-previewing]") && document.querySelector("img[data-preview]"), null, { timeout: 30000 });
+      await p.waitForTimeout(800);
+      await p.screenshot({ path: join(downloads, `${name}-words.png`) });
+
+      at = "save";
+      const [dl] = await Promise.all([
+        p.waitForEvent("download", { timeout: 60000 }),
+        p.getByRole("button", { name: t["tool.edit.action"], exact: true }).locator("visible=true").first().click(),
+      ]);
+      const saved = join(downloads, `${name}-words.pdf`);
+      await dl.saveAs(saved);
+      const text = (await textOf(saved)).replace(/\s+/g, " ");
+      if (!text.includes("All Quarterly revenue") || !/strong demand for/.test(text) || !/in renewals from/.test(text)) throw new Error(`text: ${text}`);
+      const { content } = await pageOf(saved);
+      if (!/0?\.82\d* 0?\.24\d* 0?\.41\d* rg/.test(content)) throw new Error("no red word");
+      if (!/\b2 Tr/.test(content)) throw new Error("no bold word");
+      return `screens in ${downloads}`;
+    } catch (e) {
+      await p.screenshot({ path: join(downloads, `${name}-words-failed.png`) }).catch(() => {});
+      throw new Error(`${at}: ${e.message} (screens in ${downloads})`);
+    } finally {
+      await c.close();
+    }
+  });
+
   await test("a scanned page is read with OCR and a line retyped in place", async () => {
     try {
       step = "open scan";

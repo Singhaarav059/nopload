@@ -82,15 +82,22 @@ npx tsc --noEmit -p . && npx eslint <files>
 - **Dark mode on the converters:** checked, no light panels.
 - **404 note** in all 32 languages; **CSS Filter preview** no longer runs under the CSS card.
 
+**Text editing, second pass (2026-12-07):**
+- **PDF editor, words on their own:** colour and bold apply to the chosen words (`marks` on a paragraph, `src/lib/pdf/marks.ts`; saved by `paintMarks` in `objects.ts`, which cuts only the affected text objects). Bold is an outline in the same font, so nothing moves. Size and alignment stay paragraph-wide. With nothing chosen, both apply to the whole paragraph.
+- **PDF editor:** the old text no longer shows through while typing (each letter used to restart the preview).
+- **Small print:** faint letters are kept, the gap under an i's dot is restored, and capitals under 11 px are read three ways with a vote per word (`textfind.ts`, `textread.ts`).
+- **Turned text** in the image editor: found at any angle, sideways and upside down, read line by line and retyped at its angle (`cutTurned`, `turnsOf`). The whole-page reader is now only for pictures where no line is found. Scanned PDF pages still use it when turned or skewed.
+- **Bold headings at 2× and 3×** no longer lose letters.
+- **Image editor:** a line whose look was matched between two keystrokes could become two layers and lose letters; fixed (`became` in `image-editor/Editor.tsx`).
+
 **Decided (Aarav, 2026-12-07):** jpg-to-pdf and pdf-to-jpg stay separate tools; don't fold them into Convert Images.
 
 ## Open items, in order
 1. **Live Lighthouse** after the deploy (only the local build was measured): `npx lighthouse https://allkit.site/en/... --chrome-flags="--headless=new --host-resolver-rules='MAP allkit.site 104.21.48.198'"`.
 2. **`tests/e2e/ai-images.mjs` is out of date:** its 5 remover tests look for the old settings panel; the remover has its own screen (`CutoutRefine.tsx`) and works.
 3. **Text editing gaps:**
-   - 10 px light-grey text misreads at 1×.
-   - Rotated text still uses the old whole-page reader.
-   - The PDF editor styles a whole paragraph, not the selected word.
+   - Text under 10 px at 1× still misreads now and then; Arial's I and l are the same shape, so "Illegal" can read "lllegal".
+   - A scanned PDF page's lines are styled whole, not by the word.
 4. **Formats not possible yet:** HEIC out, traced SVG, TOML in, AVI out, fonts. Add them only if an encoder or library appears.
 5. **Test in Firefox and WebKit** (on another machine or in CI) for editors and converters.
 6. **`sheet-feel`** fails now and then on a busy Mac (scroll frame times, tab drag); passes on a quiet one.

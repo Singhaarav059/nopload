@@ -1602,6 +1602,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.objGraphic": "Gràfic",
   "ed.onThisPage": "En aquesta pàgina ({n})",
   "ed.paragraphText": "Text",
+  "ed.wordHint": "Selecciona paraules per acolorir-les o posar-les en negreta només a elles.",
   "ed.paragraphHint": "Les línies s'ajusten a l'amplada del quadre amb la font pròpia del paràgraf. Arrossega les nanses laterals per fer-lo més ample o més estret.",
   "ed.align": "Alineació",
   "ed.alignLeft": "Alinea a l'esquerra",

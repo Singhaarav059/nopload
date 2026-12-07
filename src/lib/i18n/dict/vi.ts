@@ -1602,6 +1602,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.objGraphic": "Đồ họa",
   "ed.onThisPage": "Trên trang này ({n})",
   "ed.paragraphText": "Chữ",
+  "ed.wordHint": "Chọn từ để chỉ đổi màu hoặc in đậm những từ đó.",
   "ed.paragraphHint": "Các dòng tự xuống dòng theo chiều rộng của khung, bằng phông riêng của đoạn. Kéo các tay nắm hai bên để làm khung rộng hơn hoặc hẹp hơn.",
   "ed.align": "Căn lề",
   "ed.alignLeft": "Căn trái",

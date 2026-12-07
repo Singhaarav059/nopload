@@ -417,6 +417,45 @@ await test("moves and recolours a paragraph without touching its text", async ()
   return "moved 50 pt, red";
 });
 
+await test("a word styled on its own: colour and bold on it alone, nothing moves, the text reads the same", async () => {
+  const { paragraphs } = await list(base);
+  const body = paragraphs[1], a = body.text.indexOf("steady"), b = a + "steady growth".length;
+  const spots = async (bytes) => (await textItems(bytes)).map((i) => i.str.trim()).join(" ").replace(/\s+/g, " ");
+  const out = await save(base, [paraItem(body, { marks: [{ from: a, to: b, color: "#d33f6a", bold: true }] })]);
+  const objs = (await raw(out)).filter((o) => o.kind === "text");
+  const red = objs.filter((o) => o.fill && o.fill.slice(0, 3).join() === "211,63,106");
+  eq(red.map((o) => o.text.text.trim()).join("|"), "steady growth", "red letters");
+  eq(red[0].text.mode, 2, "outlined for bold");
+  eq(await spots(out), await spots(base), "text read back");
+  const was = (await raw(base)).filter((o) => o.kind === "text");
+  const line = was.find((o) => o.text.text.includes("steady")), mine = objs.filter((o) => Math.abs(o.matrix[5] - line.matrix[5]) < 0.01);
+  near(Math.max(...mine.map((o) => o.bounds.x1)), line.bounds.x1, "the line's end", 0.3);
+  eq(objs.length - was.length, mine.length - 1, "only that line was cut");
+  // With new text, a move and a new width: the mark is on its word wherever it lands, across a line break too.
+  const text = body.text.replace("Our", "All of our many"), c = text.indexOf("steady");
+  const out2 = await save(base, [paraItem(body, { text, w: body.box.w * 0.6, x: body.box.x + 0.02, marks: [{ from: c, to: c + "steady growth across".length, color: "#d33f6a" }] })]);
+  const red2 = (await raw(out2)).filter((o) => o.kind === "text" && o.fill?.slice(0, 3).join() === "211,63,106");
+  eq(red2.map((o) => o.text.text.trim()).join(" "), "steady growth across", "red letters after a rewrap");
+  // In place too: one word typed over, another coloured.
+  const t3 = body.text.replace("quarterly", "yearly"), d = t3.indexOf("growth");
+  const red3 = (await raw(await save(base, [paraItem(body, { text: t3, marks: [{ from: d, to: d + 6, color: "#d33f6a" }] })]))).filter((o) => o.kind === "text" && o.fill?.slice(0, 3).join() === "211,63,106");
+  eq(red3.map((o) => o.text.text.trim()).join("|"), "growth", "red letters after typing");
+  return `"${red[0].text.text.trim()}" red and bold; ${mine.length} pieces on its line; follows a rewrap (${red2.length} pieces)`;
+});
+
+await test("marks keep to their letters as the text changes", async () => {
+  const { setMark, moveMarks, styleOf } = await load("marks");
+  const s = "one two three", k = setMark(undefined, s.length, 4, 7, { color: "#d33f6a" });
+  const words = (text, marks) => (marks ?? []).map((q) => text.slice(q.from, q.to)).join("|");
+  const to = (now) => words(now, moveMarks(k, s, now));
+  eq(to("zero one two three"), "two", "typed before"); eq(to("one two three four"), "two", "typed after");
+  eq(to("one twooo three"), "twooo", "typed at its end"); eq(to("one three"), "", "deleted"); eq(to("one 22 three"), "22", "typed over");
+  const both = setMark(k, s.length, 0, s.length, { bold: true });
+  eq(both.length, 3, "bold over all"); ok(styleOf(both, s.length, 0, 13).bold && styleOf(both, s.length, 4, 7).color === "#d33f6a", "both styles");
+  eq(words(s, setMark(both, s.length, 0, s.length, { bold: false })), "two", "bold off again");
+  return "typed before, after, inside, over; deleted";
+});
+
 await test("a one-line text that grows past the page edge wraps there", async () => {
   const { paragraphs } = await list(base);
   const text = "Quarterly report for the whole of the financial year, every region and product line included";

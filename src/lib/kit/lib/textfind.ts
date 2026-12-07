@@ -27,9 +27,16 @@ export type LineBox = {
   ink: number;
   // Each letter's label in `labels` (for cutting the line out cleanly).
   ids: number[];
+  // Turned text (cutTurned): degrees clockwise. Everything above is then as if the line had been
+  // turned upright about the middle of its box.
+  angle?: number;
 };
 
-export type Found0 = { lines: LineBox[]; W: number; H: number; dark: Uint8Array; light: Uint8Array; labels: Int32Array; gray: Uint8Array };
+// Marks close enough together to be text, and the way their rows run: degrees clockwise, in
+// (−90, 90]. (Which way up they are, only reading tells.)
+export type Cluster = { angle: number; boxes: [number, number, number, number][]; long: number };
+
+export type Found0 = { lines: LineBox[]; W: number; H: number; dark: Uint8Array; light: Uint8Array; labels: Int32Array; gray: Uint8Array; clusters: Cluster[] };
 
 // The square's half-size: marks thinner than 2R+1 pixels are kept (body text and bold labels),
 // anything wider is background. Kept small so the square never bridges the gaps between letters
@@ -131,10 +138,17 @@ type Line = { comps: Comp[]; x0: number; x1: number; y0: number; y1: number; hMa
 // The lines at three scales: the picture itself (body text, small print), and halved and
 // quartered for headings whose strokes are too thick for the square. A big line is kept where
 // no smaller one already is.
-export function findLines(rgba: Uint8ClampedArray, W: number, H: number): Found0 {
+export function findLines(rgba: Uint8ClampedArray, W: number, H: number): Found0 { return findIn(grayOf(rgba, W, H), W, H); }
+
+function grayOf(rgba: Uint8ClampedArray, W: number, H: number) {
   const gray = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) gray[i] = (rgba[i * 4] * 77 + rgba[i * 4 + 1] * 150 + rgba[i * 4 + 2] * 29) >> 8;
+  return gray;
+}
+
+function findIn(gray: Uint8Array, W: number, H: number): Found0 {
   const full = detect(gray, W, H);
+  const clusters = clustersOf(full.marks, full.labels, W);
   const lines = [...full.lines];
   let g = gray, w = W, h = H;
   for (const k of [2, 4]) {
@@ -146,7 +160,13 @@ export function findLines(rgba: Uint8ClampedArray, W: number, H: number): Found0
       half[y * nw + x] = (g[i] + g[i + 1] + g[i + w] + g[i + w + 1] + 2) >> 2;
     }
     g = half; w = nw; h = nh;
-    for (const l of detect(g, w, h, false).lines) {
+    const look = detect(g, w, h, false);
+    // Turned headings too big for the finer look.
+    for (const c of clustersOf(look.marks.filter((m) => Math.max(m.x1 - m.x0, m.y1 - m.y0) >= 12), look.labels, w)) {
+      const boxes = c.boxes.map(([a, b, p, q]) => [a * k, b * k, p * k + k - 1, q * k + k - 1] as [number, number, number, number]);
+      if (!boxes.some((b) => clusters.some((o) => o.boxes.some((q) => meets(b, q))))) clusters.push({ ...c, boxes, long: c.long * k });
+    }
+    for (const l of look.lines) {
       const s: LineBox = {
         x: l.x * k, y: l.y * k, w: l.w * k, h: l.h * k, top: l.top * k, base: l.base * k, pol: l.pol, ids: [], ink: l.ink,
         parts: l.parts.map(([a, b, c, d]) => [a * k, b * k, c * k + k - 1, d * k + k - 1]),
@@ -166,7 +186,9 @@ export function findLines(rgba: Uint8ClampedArray, W: number, H: number): Found0
       const m = s.h * 0.2;
       const same = over.filter((o) => o.pol === s.pol);
       // One finer line as wide as it: the finer look saw it whole.
-      const pieces = !same.some((o) => o.w >= 0.85 * s.w);
+      // (Not for big letters: a bold stroke near the square's width comes and goes there, and takes
+      // an o out of the middle of a word.)
+      const pieces = s.base - s.top >= 14 * k || !same.some((o) => o.w >= 0.85 * s.w);
       // A word of the other polarity inside it (light words on a dark chip) is real text: kept.
       const word = over.some((o) => o.pol !== s.pol && o.w > 0.3 * s.w);
       if (over.length && (!pieces || word || over.some((o) => o.x < s.x - m || o.y < s.y - m || o.x + o.w > s.x + s.w + m || o.y + o.h > s.y + s.h + m))) continue;
@@ -175,10 +197,10 @@ export function findLines(rgba: Uint8ClampedArray, W: number, H: number): Found0
     }
   }
   lines.sort((a, b) => a.y - b.y || a.x - b.x);
-  return { ...full, lines, gray };
+  return { ...full, lines, gray, clusters };
 }
 
-function detect(gray: Uint8Array, W: number, H: number, strays0 = true): Omit<Found0, "gray"> {
+function detect(gray: Uint8Array, W: number, H: number, strays0 = true): Omit<Found0, "gray" | "clusters"> & { marks: Comp[] } {
   const { dark, light } = topHats(gray, W, H);
   const labels = new Int32Array(W * H);
   const cd = components(dark, light, W, H, "dark", labels, 1);
@@ -215,8 +237,9 @@ function detect(gray: Uint8Array, W: number, H: number, strays0 = true): Omit<Fo
     if (!held.length) continue;
     const sized = held.filter((b) => b.y1 - b.y0 + 1 >= 0.25 * (a.y1 - a.y0 + 1));
     const beside = sized.some((p) => sized.some((q) => q !== p && q.x0 > p.x1 && Math.min(p.y1, q.y1) > Math.max(p.y0, q.y0)));
-    // A word whose letters touch is one mark: a hole is never that much wider than tall.
-    const word = sized.some((b) => b.x1 - b.x0 + 1 > 2.2 * (b.y1 - b.y0 + 1));
+    // A word whose letters touch is one mark: a hole is hardly ever that much wider than tall, and
+    // what holds a word is wide itself (a bold s has a slit for a hole, but isn't).
+    const word = a.x1 - a.x0 > 1.3 * (a.y1 - a.y0) && sized.some((b) => b.x1 - b.x0 + 1 > 2.2 * (b.y1 - b.y0 + 1));
     if (sized.length >= 3 || beside || word) a.ok = false;
     else for (const b of held) b.ok = false;
   }
@@ -338,13 +361,46 @@ function detect(gray: Uint8Array, W: number, H: number, strays0 = true): Omit<Fo
     };
   });
   boxes.sort((a, b) => a.y - b.y || a.x - b.x);
-  return { lines: boxes, W, H, dark, light, labels };
+  return { lines: boxes, W, H, dark, light, labels, marks: comps };
+}
+
+// In small print an i's dot, the gap under it and its stem share two or three pixels, so no gap
+// is left and the i is read as an l. The stem still tells: an l is at full strength from its
+// second row down (only its first can be partly covered), an i is dimmer there. That dimmer row
+// is made the gap again, and the dot above it solid.
+function reopenDots(crop: Float32Array, cw: number, top: number, rise: number) {
+  const end = top + Math.round(rise * 0.7), mid = top + Math.round(rise * 0.45), rows = crop.length / cw;
+  if (top < 0 || end >= rows) return;
+  const over = top + Math.max(2, Math.round(rise * 0.25));
+  const inked = (x: number) => { for (let y = top; y < over; y++) if (crop[y * cw + x] > 0.12) return true; return false; };
+  for (let x = 0; x < cw; x++) {
+    if (!inked(x)) continue;
+    const from = x;
+    while (x + 1 < cw && inked(x + 1)) x++;
+    // Alone above the small letters' height and a pixel or two wide: an i or j, or the stem of an
+    // l, b, d, h… (lower down the next letter may touch it).
+    if (x - from > 1) continue;
+    const row = (y: number) => { let v = 0; for (let k = from; k <= x; k++) v += crop[y * cw + k]; return v; };
+    let body = 0;
+    for (let y = mid; y <= end; y++) body += row(y) / (end - mid + 1);
+    let first = top;
+    while (first < mid && row(first) < 0.15 * body) first++;
+    if (body < 0.4 || first > top + 1) continue;
+    let gap = first + 1;
+    for (let y = first + 1; y < mid; y++) if (row(y) < row(gap)) gap = y;
+    if (gap >= mid || row(gap) > 0.87 * body) continue;
+    for (let k = from; k <= x; k++) {
+      crop[gap * cw + k] = 0;
+      for (let y = first; y < gap; y++) crop[y * cw + k] = crop[mid * cw + k];
+    }
+  }
 }
 
 // One line cut out for the reader: dark letters on white whatever their colours were, only this
 // line's letters (a neighbour's reaching into the crop, a button's edge, are left out), enlarged
 // so its capitals are about `cap` pixels tall, with a white margin.
-export function lineImage(f: Found0, l: LineBox, cap = 34): { w: number; h: number; data: Uint8Array } {
+// `gamma` over 1 thins the strokes (opens an i's gap, an e's eye), under 1 thickens them.
+export function lineImage(f: Found0, l: LineBox, cap = 34, gamma = 1): { w: number; h: number; data: Uint8Array } {
   const { W, H, labels, gray } = f, sign = l.pol === "dark" ? -1 : 1;
   const own = new Set(l.ids), scaled = !l.ids.length;
   const rise = Math.max(4, l.base - l.top);
@@ -356,6 +412,10 @@ export function lineImage(f: Found0, l: LineBox, cap = 34): { w: number; h: numb
   const g2 = scaled ? Math.max(2, Math.round(rise * 0.08)) : 2;
   const reach = new Uint8Array(cw * ch);
   for (const [a, b, c, d] of scaled ? [[l.x, l.y - Math.round(rise * 0.15), l.x + l.w - 1, l.y + l.h - 1]] : l.parts) for (let y = Math.max(y0, b - g2); y <= Math.min(y1, d + g2); y++) for (let x = Math.max(x0, a - g2); x <= Math.min(x1, c + g2); x++) reach[(y - y0) * cw + x - x0] = 1;
+  // Small print: all of its band. An i's dot or a thin joint can be too faint to have been taken
+  // for a mark, and without it the i is read as an l.
+  const small = !scaled && rise < SMALL, others = small ? new Set(f.lines.flatMap((o) => (o === l ? [] : o.ids))) : null;
+  if (small) for (let y = Math.max(y0, Math.min(l.y, l.top - 1)); y <= Math.min(y1, l.y + l.h); y++) for (let x = Math.max(x0, l.x - 1); x <= Math.min(x1, l.x + l.w); x++) reach[(y - y0) * cw + x - x0] = 1;
   // The paper: the middle grey of the crop away from the letters. The ink: the letters' strongest tenth.
   const paperV: number[] = [], inkV: number[] = [];
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
@@ -370,21 +430,123 @@ export function lineImage(f: Found0, l: LineBox, cap = 34): { w: number; h: numb
   const crop = new Float32Array(cw * ch);
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = y * W + x, k = (y - y0) * cw + x - x0, lab = labels[i];
-    if (!reach[k] || (!scaled && lab && !own.has(lab))) continue;
+    if (!reach[k] || (!scaled && lab && (others ? others.has(lab) : !own.has(lab)))) continue;
     crop[k] = Math.max(0, Math.min(1, ((gray[i] - paper) * sign) / span));
   }
-  // Enlarged (bilinear) to the reader's favourite size, never shrunk below the original.
+  if (small) reopenDots(crop, cw, l.top - y0, rise);
+  // Enlarged to the reader's favourite size, never shrunk below the original: along smooth
+  // curves (Catmull-Rom), which keep thin strokes and the gaps in small letters that straight
+  // blending between pixels washes out.
   const s = Math.max(1, Math.min(8, cap / rise));
   const m = Math.round(cap * 0.6);
-  const ow = Math.round(cw * s) + 2 * m, oh = Math.round(ch * s) + 2 * m;
+  const ow = Math.round(cw * s) + 2 * m, oh = Math.round(ch * s) + 2 * m, iw = ow - 2 * m, ih = oh - 2 * m;
+  const taps = (n: number, size: number) => Array.from({ length: n }, (_, o) => {
+    const c = (o + 0.5) / s - 0.5, f = Math.floor(c), t = c - f, a = -0.5 * t * (1 - t) ** 2, d = -0.5 * t * t * (1 - t), b = 1.5 * t ** 3 - 2.5 * t * t + 1;
+    return [a, b, 1 - a - b - d, d].map((v, k) => [Math.max(0, Math.min(size - 1, f - 1 + k)), v] as const);
+  });
+  const tx = taps(iw, cw), ty = taps(ih, ch);
+  const wide = new Float32Array(iw * ch);
+  for (let y = 0; y < ch; y++) for (let x = 0; x < iw; x++) { let v = 0; for (const [k, w] of tx[x]) v += crop[y * cw + k] * w; wide[y * iw + x] = v; }
   const data = new Uint8Array(ow * oh).fill(255);
-  for (let y = 0; y < oh - 2 * m; y++) {
-    const sy = Math.min(ch - 1, Math.max(0, (y + 0.5) / s - 0.5)), ya = Math.floor(sy), yb = Math.min(ch - 1, ya + 1), fy = sy - ya;
-    for (let x = 0; x < ow - 2 * m; x++) {
-      const sx = Math.min(cw - 1, Math.max(0, (x + 0.5) / s - 0.5)), xa = Math.floor(sx), xb = Math.min(cw - 1, xa + 1), fx = sx - xa;
-      const v = (crop[ya * cw + xa] * (1 - fx) + crop[ya * cw + xb] * fx) * (1 - fy) + (crop[yb * cw + xa] * (1 - fx) + crop[yb * cw + xb] * fx) * fy;
-      data[(y + m) * ow + x + m] = Math.round(255 * (1 - v));
-    }
+  for (let y = 0; y < ih; y++) for (let x = 0; x < iw; x++) {
+    let v = 0;
+    for (const [k, w] of ty[y]) v += wide[k * iw + x] * w;
+    data[(y + m) * ow + x + m] = Math.round(255 * (1 - Math.max(0, Math.min(1, v)) ** gamma));
   }
   return { w: ow, h: oh, data };
+}
+
+// What the reader is given for a line: one picture, or for small print (capitals under SMALL
+// pixels, where a letter is a handful of soft pixels) three, drawn differently, for it to vote on.
+const SMALL = 14, VOTE = 11;
+export const lineImages = (f: Found0, l: LineBox) =>
+  l.base - l.top < VOTE ? [lineImage(f, l, 34, 1.3), lineImage(f, l, 28, 0.8), lineImage(f, l, 20, 1)] : [lineImage(f, l)];
+
+// ---------- turned text ----------
+
+const meets = (a: number[], b: number[]) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+const RAD = Math.PI / 180;
+
+// Marks of one polarity and like size, each within reach of the next.
+function clustersOf(marks: Comp[], labels: Int32Array, W: number): Cluster[] {
+  const ms = marks.filter((m) => m.y1 - m.y0 >= 3 || m.x1 - m.x0 >= 3).sort((a, b) => a.x0 - b.x0);
+  const size = ms.map((m) => Math.max(m.x1 - m.x0, m.y1 - m.y0) + 1), up = ms.map((_, i) => i);
+  const root = (i: number): number => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  const widest = Math.max(0, ...size);
+  for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length && ms[j].x0 - ms[i].x0 <= widest * 1.8; j++) {
+    const a = ms[i], b = ms[j], s = Math.max(size[i], size[j]);
+    if (a.pol !== b.pol || s > 3 * Math.min(size[i], size[j])) continue;
+    if (Math.hypot(Math.max(0, b.x0 - a.x1), Math.max(0, b.y0 - a.y1, a.y0 - b.y1)) <= s * 0.8) up[root(i)] = root(j);
+  }
+  const by = new Map<number, Comp[]>();
+  ms.forEach((m, i) => { const r = root(i); if (!by.has(r)) by.set(r, []); by.get(r)!.push(m); });
+  return [...by.values()].filter((c) => c.length >= 3).map((c) => {
+    // Their pixels, a couple of thousand at most.
+    const step = Math.max(1, Math.floor(c.reduce((n, m) => n + m.area, 0) / 2500)), xs: number[] = [], ys: number[] = [];
+    let k = 0;
+    for (const m of c) for (let y = m.y0; y <= m.y1; y++) for (let x = m.x0; x <= m.x1; x++) if (labels[y * W + x] === m.id && k++ % step === 0) { xs.push(x); ys.push(y); }
+    const long = Math.hypot(Math.max(...c.map((m) => m.x1)) - Math.min(...c.map((m) => m.x0)), Math.max(...c.map((m) => m.y1)) - Math.min(...c.map((m) => m.y0)));
+    return { angle: rowsRun(xs, ys, long), boxes: c.map((m) => [m.x0, m.y0, m.x1, m.y1] as [number, number, number, number]), long };
+  });
+}
+
+// The way the rows run: seen along it, the ink piles up in the fewest, fullest rows. Looked for
+// coarsely all the way round, then closer about the best few.
+function rowsRun(xs: number[], ys: number[], long: number): number {
+  const rows = new Float32Array(Math.ceil(long * 2) + 8);
+  const x0 = xs[0] ?? 0, y0 = ys[0] ?? 0;
+  const full = (deg: number, bin: number) => {
+    const s = Math.sin(deg * RAD) / bin, c = Math.cos(deg * RAD) / bin, mid = rows.length / 2;
+    rows.fill(0);
+    for (let i = 0; i < xs.length; i++) {
+      const v = (ys[i] - y0) * c - (xs[i] - x0) * s + mid, f = Math.floor(v), t = v - f;
+      rows[f] += 1 - t; rows[f + 1] += t;
+    }
+    let sum = 0;
+    for (const v of rows) sum += v * v;
+    return sum;
+  };
+  let best = Array.from({ length: 45 }, (_, i) => i * 4 - 88);
+  for (const [step, keep] of [[4, 4], [1, 2], [0.25, 1]]) {
+    const bin = Math.max(1, long * step * RAD * 0.6);
+    best = [...new Set(step === 4 ? best : best.flatMap((a) => Array.from({ length: 9 }, (_, i) => a + (i - 4) * step)))]
+      .map((a) => [a, full(a, bin)] as const).sort((a, b) => b[1] - a[1] || Math.abs(a[0]) - Math.abs(b[0])).slice(0, keep).map((a) => a[0]);
+  }
+  const a = ((best[0] + 90) % 180 + 180) % 180 - 90;
+  return a === -90 ? 90 : a;
+}
+
+// The lines of some clusters that run at `angle`: that part of the picture turned upright (small
+// letters at twice the size, so turning doesn't soften them), its lines found as any others, and
+// put back where they are.
+export function cutTurned(rgba: Uint8ClampedArray, W: number, H: number, angle: number, boxes: Cluster["boxes"]) {
+  const s = Math.sin(angle * RAD), c = Math.cos(angle * RAD);
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const [a, b, p, q] of boxes) for (const [x, y] of [[a, b], [p + 1, b], [a, q + 1], [p + 1, q + 1]]) {
+    const u = x * c + y * s, v = y * c - x * s;
+    u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+  }
+  const sizes = boxes.map(([a, b, p, q]) => Math.max(p - a, q - b) + 1).sort((a, b) => a - b), mid = sizes[sizes.length >> 1];
+  const z = mid < 24 && (u1 - u0) * (v1 - v0) < 4e6 ? 2 : 1, pad = Math.max(8, Math.round(mid * 0.6));
+  u0 = Math.floor(u0) - pad; v0 = Math.floor(v0) - pad;
+  const w = Math.ceil((u1 + pad - u0) * z), h = Math.ceil((v1 + pad - v0) * z), gray = new Uint8Array(w * h);
+  const at = (x: number, y: number) => { const i = (Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x))) * 4; return (rgba[i] * 77 + rgba[i + 1] * 150 + rgba[i + 2] * 29) / 256; };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const u = (i + 0.5) / z + u0, v = (j + 0.5) / z + v0, x = u * c - v * s - 0.5, y = u * s + v * c - 0.5;
+    const X = Math.floor(x + 1e-6), Y = Math.floor(y + 1e-6), fx = Math.max(0, x - X), fy = Math.max(0, y - Y);
+    gray[j * w + i] = Math.round((at(X, Y) * (1 - fx) + at(X + 1, Y) * fx) * (1 - fy) + (at(X, Y + 1) * (1 - fx) + at(X + 1, Y + 1) * fx) * fy);
+  }
+  const f = findIn(gray, w, h);
+  const back = (i: number, j: number) => { const u = i / z + u0, v = j / z + v0; return [u * c - v * s, u * s + v * c]; };
+  // Only these clusters' own lines, not what else the turned rectangle took in.
+  const own = f.lines.filter((l) => l.parts.filter(([a, b, p, q]) => { const [x, y] = back((a + p + 1) / 2, (b + q + 1) / 2); return boxes.some((o) => meets([x - 1, y - 1, x + 1, y + 1], o)); }).length * 2 >= l.parts.length);
+  const images = own.map((l) => lineImages(f, l));
+  const lines = own.map((l): LineBox => {
+    const [x, y] = back(l.x + l.w / 2, l.y + l.h / 2), dx = x - (l.x + l.w / 2) / z, dy = y - (l.y + l.h / 2) / z;
+    return {
+      ...l, x: l.x / z + dx, y: l.y / z + dy, w: l.w / z, h: l.h / z, top: l.top / z + dy, base: l.base / z + dy, ids: [], angle,
+      parts: l.parts.map(([a, b, p, q]) => [a / z + dx, b / z + dy, (p + 1) / z - 1 + dx, (q + 1) / z - 1 + dy]),
+    };
+  });
+  return { lines, images };
 }

@@ -26,7 +26,7 @@ import { onFill } from "@/lib/kit/lib/fills";
 import { adjust, toneFor } from "@/lib/kit/lib/filters";
 import { newDoc, withCut, type Doc } from "@/lib/kit/lib/editdoc";
 import { combine, inArea, maskOfArea, wand, type Area } from "@/lib/kit/lib/areas";
-import { matchLine, readLines, textFromMatch, type Found } from "@/lib/kit/lib/textmatch";
+import { alongFound, matchLine, readLines, textFromMatch, type Found } from "@/lib/kit/lib/textmatch";
 import { familyOf } from "@/lib/kit/lib/editfonts";
 import { useKitT } from "../../words";
 import { clearHandoff, peekHandoff } from "../../handoff";
@@ -275,7 +275,16 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
   const readCaret = () => { const el = typingRef.current; if (el) setCaret({ s: el.selectionStart ?? 0, e: el.selectionEnd ?? 0 }); };
 
   // ---------- text found in the picture ----------
+  // The layer each changed line became. Its look can be matched between two letters, and the next
+  // one arrive before the screen has caught up, still meant for the line: it goes to that layer
+  // (a second layer for the same line took the letters typed after it).
+  const became = useRef(new Map<string, string>());
   const materialize = (fid: string, p?: Partial<TextL>, text?: string): TextL | null => {
+    const done = docRef.current.layers.find((l) => l.id === became.current.get(fid));
+    if (done?.kind === "text") {
+      patch(done.id, { ...p, ...(text === undefined ? {} : { text }) }, `${done.id}:text`);
+      return docRef.current.layers.find((l) => l.id === done.id) as TextL;
+    }
     const v = virtRef.current[fid];
     if (!v) {
       const was = pendingFound.current.get(fid);
@@ -284,6 +293,7 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
     }
     const d = docRef.current;
     const nt = refit(v, { ...v, ...p, text: text ?? v.text, id: newId() } as TextL);
+    became.current.set(fid, nt.id);
     commit({ ...d, layers: [...d.layers, nt] }, undefined, t("Change text in the picture"));
     setFound((list) => list?.filter((x) => x.id !== fid) ?? null);
     setSelFound((x) => (x === fid ? null : x));
@@ -328,7 +338,7 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
   const foundIndex = (f: Found, x: number, y: number, text: string) => {
     const v = virtRef.current[f.id];
     if (v) return indexAt({ ...v, text }, x, y);
-    return Math.max(0, Math.min(text.length, Math.round(((x - f.x) / Math.max(1, f.w)) * text.length)));
+    return Math.max(0, Math.min(text.length, Math.round((alongFound(f, x, y) ?? 1) * text.length)));
   };
   const chooseFound = (f: Found, type = true, range?: [number, number]) => {
     setSel(null); setSelFound(f.id); setArea(null);
@@ -372,7 +382,7 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
     if (drag.current || (tool !== "select" && tool !== "text") || e.pointerType === "touch") { if (hov) setHov(null); return; }
     const [x, y] = at(e);
     const l = hit(docRef.current.layers, x, y, tol);
-    const f = l ? null : found?.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+    const f = l ? null : found?.find((b) => alongFound(b, x, y) !== null);
     const n = l && !l.locked ? { k: "l" as const, id: l.id } : f ? { k: "f" as const, id: f.id } : null;
     if (n?.id !== hov?.id || n?.k !== hov?.k) setHov(n);
   };
@@ -441,7 +451,7 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
     ocrStop.current?.abort();
     commit(f(docRef.current), undefined, label);
     setFound(null); setSelFound(null); setCropBox(null); setArea(null); setTyping(null);
-    matchJobs.current.clear(); matchQueue.current = []; pendingFound.current.clear(); virtRef.current = {}; setVirt({});
+    matchJobs.current.clear(); matchQueue.current = []; pendingFound.current.clear(); became.current.clear(); virtRef.current = {}; setVirt({});
   };
 
   const chooseTool = (id: Tool) => {
@@ -532,7 +542,7 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
         drag.current = { kind: "move", id: l.id, x, y, from: d, moved: false, again: sel === l.id && l.kind === "text" && !e.shiftKey }; setSel(l.id); setSelFound(null);
         return;
       }
-      const f = found?.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+      const f = found?.find((b) => alongFound(b, x, y) !== null);
       if (f) { const i = foundIndex(f, x, y, f.text); chooseFound(f, true, [i, i]); drag.current = { kind: "found", id: f.id, x, y }; return; }
       if (tool === "select") { setSel(null); setSelFound(null); return; }
       const size = Math.max(14, Math.round(Math.max(W, H) / 28));
@@ -940,7 +950,7 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
         }}>
         <div className="ied-stage" style={{ left, top, width: W * s, height: H * s, visibility: s ? "visible" : "hidden" }}>
           <canvas ref={view} className="ied-canvas" style={{ imageRendering: s / k > 2 ? "pixelated" : undefined }} aria-label={t("Picture being edited")} />
-          {found?.map((f) => <span key={f.id} className={`ie-found ${f.id === selFound ? "ied-hide" : ""} ${hov?.k === "f" && hov.id === f.id ? "ie-found-hot" : ""}`} title={t("Change “{text}”", { text: f.text })} style={{ left: f.x * s, top: f.y * s, width: f.w * s, height: f.h * s }} />)}
+          {found?.map((f) => <span key={f.id} className={`ie-found ${f.id === selFound ? "ied-hide" : ""} ${hov?.k === "f" && hov.id === f.id ? "ie-found-hot" : ""}`} title={t("Change “{text}”", { text: f.text })} style={{ left: f.x * s, top: f.y * s, width: f.w * s, height: f.h * s, rotate: f.angle ? `${f.angle}deg` : undefined }} />)}
           {(area || areaDraft) && (
             <svg className="ie-area" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
               {[area, areaDraft].map((a, n) => a && (a.mask
@@ -978,7 +988,7 @@ function Workspace({ kit, file, first, onClose, onOpen }: { kit: KitTool; file: 
               onBlur={(e) => { if (!(e.relatedTarget as HTMLElement | null)?.closest(".ied-side, .ied-top, .ied-sheet-ui")) stopEdit(); }}
               onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); stopEdit(); } }}
               // Clicks go to the picture, which places the caret where the drawn letters are.
-              style={(() => { const b = typing.found ? foundSel : typedText; return { pointerEvents: "none" as const, ...(b ? { left: b.x * s, top: b.y * s, width: Math.max(b.w * s, 40), height: Math.max(b.h * s, 20), transform: typedText?.rot ? `rotate(${typedText.rot}deg)` : undefined } : { left: 0, top: 0 }) }; })()} />
+              style={(() => { const b = typing.found ? foundSel : typedText; return { pointerEvents: "none" as const, ...(b ? { left: b.x * s, top: b.y * s, width: Math.max(b.w * s, 40), height: Math.max(b.h * s, 20), transform: typing.found ? (foundSel?.angle ? `rotate(${foundSel.angle}deg)` : undefined) : typedText?.rot ? `rotate(${typedText.rot}deg)` : undefined } : { left: 0, top: 0 }) }; })()} />
           )}
         </div>
         {pane.phone && <PhoneStatus text={hint} />}

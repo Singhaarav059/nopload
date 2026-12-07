@@ -1602,6 +1602,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.objGraphic": "Graphic",
   "ed.onThisPage": "Op deze pagina ({n})",
   "ed.paragraphText": "Tekst",
+  "ed.wordHint": "Selecteer woorden om alleen die te kleuren of vet te maken.",
   "ed.paragraphHint": "Regels lopen door op de breedte van het vak, in het eigen lettertype van de alinea. Sleep aan de zijgrepen om het breder of smaller te maken.",
   "ed.align": "Uitlijning",
   "ed.alignLeft": "Links uitlijnen",

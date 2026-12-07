@@ -993,6 +993,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.objGraphic": "グラフィック",
   "ed.onThisPage": "このページ（{n}）",
   "ed.paragraphText": "テキスト",
+  "ed.wordHint": "単語を選択すると、その部分だけ色や太字を変更できます。",
   "ed.paragraphHint": "行は段落のフォントのまま、枠の幅で折り返されます。左右のハンドルをドラッグすると幅を広げたり狭めたりできます。",
   "ed.align": "配置",
   "ed.alignLeft": "左揃え",

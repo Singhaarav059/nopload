@@ -16,6 +16,7 @@ import type { Suggestion } from "@/lib/pdf/formsdetect";
 import { CertificateSign, prepareCertificate, type CertChoice } from "./CertificateSign";
 import { thumbUrl, pageSizes, docFor } from "@/lib/pdf/thumbs";
 import type { EditorItem, FieldInfo, FracRect } from "@/lib/pdf/edit";
+import { moveMarks, setMark, styleOf, type MarkStyle } from "@/lib/pdf/marks";
 import { ContentLayer, boxOf, itemFor, isFor, targetsOf, type ContentTarget, type PageContent } from "./ContentLayer";
 import { AreaSelect } from "./AreaSelect";
 import { NothingMoved } from "./NothingMoved";
@@ -177,6 +178,8 @@ export function Editor({
   const [tool, setTool] = useState<EdTool>(toolId === "redact" ? "redact" : toolId === "crop" ? "crop" : toolId === "sign" ? "place" : toolId === "edit" ? "editText" : "select");
   const [sel, setSel] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  // The letters chosen in a paragraph's text (on the page or in the panel): what a colour or bold is for.
+  const [range, setRange] = useState<{ id: string; from: number; to: number } | null>(null);
   // Keys typed between the click that makes a text box and the moment its
   // box takes focus (a fast typist, a busy page): kept here, then typed in.
   const early = useRef<{ id: string; text: string; at: number } | null>(null);
@@ -383,8 +386,10 @@ export function Editor({
   // The Eraser leaves nothing on top to show, so its result is part of the preview too.
   // A stroke still under way isn't saved yet: the wipe shows it.
   const changes = useMemo(() => items.value.filter((i) => (isContent(i) && i.source) || (i.kind === "erase" && i.id !== erasing)), [items.value, erasing]);
-  const previewKey = useMemo(() => JSON.stringify(changes.map((i) => (
-    { ...i, image: i.image ? `${i.image.length}:${i.image.slice(-64)}` : undefined, ...(i.id === editing ? { removed: true } : {}) }
+  // (Its text isn't in the key: each letter typed would put the page without the old text off again.)
+  const previewKey = useMemo(() => JSON.stringify(changes.map((i) => (i.id === editing
+    ? { id: i.id, page: i.page, source: i.source, removed: true }
+    : { ...i, image: i.image ? `${i.image.length}:${i.image.slice(-64)}` : undefined }
   ))), [changes, editing]);
   const editedFile = useRef<{ key: string; blob: Promise<{ blob: Blob; note?: string }> } | null>(null);
   useEffect(() => {
@@ -444,7 +449,20 @@ export function Editor({
     return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
   };
 
-  const patch = (id: string, p: Partial<EditorItem>, record = true) => items.set((list) => list.map((i) => (i.id === id ? { ...i, ...p } : i)), record);
+  const patch = (id: string, p: Partial<EditorItem>, record = true) => items.set((list) => list.map((i) => (i.id === id
+    ? { ...i, ...p, ...(p.text !== undefined && i.marks && !("marks" in p) ? { marks: moveMarks(i.marks, i.text ?? "", p.text) } : {}) } : i)), record);
+
+  // A paragraph's colour or bold: on the letters chosen in it, or on all of it.
+  const lettersOf = (it: EditorItem): [number, number] => {
+    const n = (it.text ?? "").length;
+    return range?.id === it.id && range.from < Math.min(range.to, n) ? [range.from, Math.min(range.to, n)] : [0, n];
+  };
+  const styleLetters = (it: EditorItem, p: MarkStyle) => {
+    const n = (it.text ?? "").length, [a, b] = lettersOf(it), all = a === 0 && b === n;
+    if (all && p.color) patch(it.id, { color: p.color, marks: setMark(it.marks, n, 0, n, { color: undefined }) });
+    else patch(it.id, { marks: setMark(it.marks, n, a, b, p) });
+  };
+  const toggleBold = (it: EditorItem) => { if (!it.bold) styleLetters(it, { bold: !styleOf(it.marks, (it.text ?? "").length, ...lettersOf(it)).bold }); };
 
   // A stamp's outline or its lines under the word: for the next one, and the
   // one selected, which takes its new shape's size when the shape or the
@@ -1199,7 +1217,7 @@ export function Editor({
         else add.push({ ...itemFor(p, { para }), text: next });
       }
     }
-    if (n) items.set((l) => [...l.map((i) => (texts.has(i.id) ? { ...i, text: texts.get(i.id) } : i)), ...add]);
+    if (n) items.set((l) => [...l.map((i) => (texts.has(i.id) ? { ...i, text: texts.get(i.id), marks: moveMarks(i.marks, i.text ?? "", texts.get(i.id)!) } : i)), ...add]);
     return { n, pages: pages.size };
   };
 
@@ -1555,7 +1573,7 @@ export function Editor({
             {/* The page's own content, to click and change */}
             {tool === "editText" && pageContent && (
               <ContentLayer content={pageContent} items={contentItems} sel={sel} editing={editing} stage={stage} ptToPx={ptToPx} pageHeight={height}
-                onPick={pickContent} onSelect={setSel} onEdit={setEditing} fonts={runFonts?.page === page ? runFonts.runs : null}
+                onPick={pickContent} onSelect={setSel} onEdit={(id) => { setEditing(id); if (!id) setRange(null); }} onRange={setRange} onBold={toggleBold} fonts={runFonts?.page === page ? runFonts.runs : null}
                 cropping={cropping?.id} cropFrame={cropping?.frame} onCropFrame={(frame) => setCropping((c) => (c ? { ...c, frame } : c))}
                 update={(id, p, record) => patch(id, p, record)} snapshot={() => items.set((l) => [...l])} />
             )}
@@ -1882,13 +1900,16 @@ export function Editor({
             scan={scanRead?.page === page ? scanRead.state : "idle"} ocrLang={scanLang} onOcrLang={setScanLang} onReadScan={() => void readScan()} onReplaceAll={replaceAll}
             onPick={(x, edit) => { setTool("editText"); pickContent(x, edit); }}
             update={(p, record = true) => selected && patch(selected.id, p, record)}
+            letters={selected?.kind === "paraEdit" ? styleOf(selected.marks, (selected.text ?? "").length, ...lettersOf(selected)) : undefined}
+            onLetters={(p) => selected && styleLetters(selected, p)} onBold={() => selected && toggleBold(selected)}
+            onRange={(r) => setRange(r && selected ? { id: selected.id, ...r } : null)}
             cropping={Boolean(cropping && selected && cropping.id === selected.id)} onCrop={crop}
             restore={() => {
               if (!selected?.source) return;
               const s = selected.source;
               patch(selected.id, {
                 x: s.x, y: s.y, w: s.w ?? selected.w, h: s.h ?? selected.h, text: s.was, fontSize: s.size ?? selected.fontSize, color: s.color, fill: s.fill,
-                stroke: s.stroke, align: s.align, family: selected.kind === "scanEdit" ? (s.font as EditorItem["family"]) : undefined, rotate: undefined, flipX: undefined, flipY: undefined, removed: undefined, order: undefined, image: undefined, crop: undefined,
+                stroke: s.stroke, align: s.align, family: selected.kind === "scanEdit" ? (s.font as EditorItem["family"]) : undefined, rotate: undefined, flipX: undefined, flipY: undefined, removed: undefined, order: undefined, image: undefined, crop: undefined, marks: undefined,
               });
             }} />
         )}

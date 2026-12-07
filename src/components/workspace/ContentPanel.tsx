@@ -2,10 +2,11 @@
 
 import { useRef, useState } from "react";
 import {
-  AlignCenter, AlignJustify, AlignLeft, AlignRight, BringToFront, FlipHorizontal2, FlipVertical2, ImageUp, Loader2,
+  AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, BringToFront, FlipHorizontal2, FlipVertical2, ImageUp, Loader2,
   RefreshCw, Replace, RotateCcw, RotateCcwSquare, RotateCwSquare, SendToBack, Trash2, Undo2, Crop, Check, X,
 } from "lucide-react";
 import type { Align, EditorItem } from "@/lib/pdf/edit";
+import type { MarkStyle } from "@/lib/pdf/marks";
 import { colorKey } from "@/lib/colors";
 import { useI18n } from "../I18n";
 import { BRAND } from "@/lib/brand";
@@ -36,7 +37,7 @@ const wrapAngle = (d: number) => ((((d % 360) + 540) % 360) - 180);
 // or object can have changed, and a list of everything on the page (for
 // things hidden under others, or too small to click).
 export function ContentPanel({
-  content, failed, onRetry, item, items, status, pageAspect, scan, ocrLang, onOcrLang, onReadScan, onReplaceAll, onPick, update, restore, cropping, onCrop,
+  content, failed, onRetry, item, items, status, pageAspect, scan, ocrLang, onOcrLang, onReadScan, onReplaceAll, onPick, update, restore, cropping, onCrop, letters, onLetters, onBold, onRange,
 }: {
   content: PageContent | "busy" | null;
   // The page couldn't be read: why, and whether a part of the app didn't
@@ -58,6 +59,11 @@ export function ContentPanel({
   onPick: (t: ContentTarget, edit: boolean) => void;
   update: (p: Partial<EditorItem>, record?: boolean) => void;
   restore: () => void;
+  // A paragraph's chosen letters (all of it when none are): their style, and setting it.
+  letters?: MarkStyle;
+  onLetters: (p: MarkStyle) => void;
+  onBold: () => void;
+  onRange: (r: { from: number; to: number } | null) => void;
   // A picture's crop: start it, and whether it's under way (then apply or leave it).
   cropping?: boolean;
   onCrop?: (go: "start" | "apply" | "cancel") => void;
@@ -86,7 +92,7 @@ export function ContentPanel({
   return (
     <div className="space-y-4" aria-live="polite" data-content-panel
       // While a text box is being typed in, the buttons here keep the keys (and the chosen letters) in it.
-      onMouseDown={(e) => { if ((e.target as HTMLElement).closest("button") && document.activeElement?.matches("[data-content-editing]")) e.preventDefault(); }}>
+      onMouseDown={(e) => { if ((e.target as HTMLElement).closest("button") && document.activeElement?.matches("[data-content-editing], [data-content-text]")) e.preventDefault(); }}>
       {!item && failed && (
         <div role="alert" className="space-y-3" data-content-failed>
           <p className="text-[14px] text-ink-2">{failed.download ? t("ws.staleBuild", { brand: BRAND.name }) : failed.text}</p>
@@ -131,8 +137,11 @@ export function ContentPanel({
         <div className="space-y-3">
           <label className="block">
             <span className="mb-1 block text-[13px] font-medium text-ink-2">{t("ed.paragraphText")}</span>
-            <textarea className="field min-h-[96px] w-full resize-y py-2 text-[14px] leading-snug" value={item.text ?? ""}
-              onChange={(e) => update({ text: e.target.value }, false)} onBlur={() => update({}, true)} />
+            <textarea data-content-text className="field min-h-[96px] w-full resize-y py-2 text-[14px] leading-snug" value={item.text ?? ""}
+              onChange={(e) => update({ text: e.target.value }, false)}
+              onSelect={(e) => { const { selectionStart: from, selectionEnd: to } = e.currentTarget; onRange(to > from ? { from, to } : null); }}
+              onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "b") { e.preventDefault(); e.stopPropagation(); onBold(); } }}
+              onBlur={(e) => { update({}, true); if (!(e.relatedTarget as HTMLElement | null)?.closest("[data-content-panel]")) onRange(null); }} />
           </label>
           {src.font && <p className="text-[13px] text-muted">{t("ed.fontKept", { font: src.font })}</p>}
           <div className="flex flex-wrap items-center gap-2">
@@ -142,6 +151,7 @@ export function ContentPanel({
                 value={Math.round((item.fontSize ?? src.size ?? 12) * 10) / 10}
                 onChange={(e) => { const v = Number(e.target.value); if (v >= 4 && v <= 200) update({ fontSize: v }); }} />
             </label>
+            <button className="icon-btn border border-line" aria-label={t("ed.bold")} title={t("ed.bold")} aria-pressed={Boolean(item.bold || letters?.bold)} disabled={item.bold} onClick={onBold}><Bold size={16} /></button>
             <div className="flex gap-1" role="group" aria-label={t("ed.align")}>
               {ALIGNS.map((x) => (
                 <button key={x.a} className="icon-btn border border-line" aria-label={t(x.key)} title={t(x.key)} aria-pressed={(item.align ?? src.align) === x.a}
@@ -149,8 +159,8 @@ export function ContentPanel({
               ))}
             </div>
           </div>
-          {swatches(item.color, (c) => update({ color: c }), t("ed.color"))}
-          <p className="text-[13px] text-muted">{t("ed.paragraphHint")}</p>
+          {swatches(letters?.color ?? item.color, (c) => onLetters({ color: c }), t("ed.color"))}
+          <p className="text-[13px] text-muted">{t("ed.wordHint")} {t("ed.paragraphHint")}</p>
         </div>
       )}
 

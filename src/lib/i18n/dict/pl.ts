@@ -1602,6 +1602,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.objGraphic": "Grafika",
   "ed.onThisPage": "Na tej stronie ({n})",
   "ed.paragraphText": "Tekst",
+  "ed.wordHint": "Zaznacz słowa, aby pokolorować lub pogrubić tylko je.",
   "ed.paragraphHint": "Wiersze łamią się na szerokości ramki, czcionką akapitu. Przeciągnij boczne uchwyty, aby go poszerzyć lub zwęzić.",
   "ed.align": "Wyrównanie",
   "ed.alignLeft": "Do lewej",

@@ -1602,6 +1602,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.objGraphic": "Grafik",
   "ed.onThisPage": "Di halaman ini ({n})",
   "ed.paragraphText": "Teks",
+  "ed.wordHint": "Pilih kata untuk mewarnai atau menebalkan kata itu saja.",
   "ed.paragraphHint": "Baris dipatahkan sesuai lebar kotak dengan font paragraf itu sendiri. Seret pegangan sampingnya untuk melebarkan atau menyempitkannya.",
   "ed.align": "Perataan",
   "ed.alignLeft": "Rata kiri",

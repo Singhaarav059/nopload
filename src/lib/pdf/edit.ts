@@ -8,6 +8,7 @@ import { baseName, hexToRgb, isWinAnsi, normaliseImage, pageSet, pdfBlob, textTo
 import { loadPdf } from "./organize";
 import { PdfError } from "./errors";
 import { contentChanged } from "./contentchange";
+import type { Mark } from "./marks";
 import { linkTarget } from "./links";
 import { FAMILIES, fontCovering, layoutText, ownFont, type Family, type LaidOut, type OwnFont } from "./fonts";
 import { addField } from "./forms";
@@ -726,6 +727,7 @@ export type EditorItem = {
   fontSize?: number; // points
   bold?: boolean;
   text?: string;
+  marks?: Mark[]; // paraEdit: letters of `text` in a style of their own
   // Stamps: the lines under the word, and the outline.
   sub?: string;
   shape?: StampShape;
@@ -1564,12 +1566,13 @@ async function applyContent(file: File, items: EditorItem[]) {
       const scale = it.fontSize && src.size ? it.fontSize / src.size : 1;
       // A "\n" typed starts a new line (one listed with the text marks a line broken by hand).
       const rewrap = !near(it.w, src.w ?? it.w) || (it.align && it.align !== src.align) || !near(scale, 1) || text.split("\n").length !== src.was.split("\n").length;
-      if (text === src.was && !rewrap) {
+      const marks = it.marks?.map((k) => ({ from: k.from, to: k.to, ...(k.color ? { fill: rgbaOf(k.color) } : {}), ...(k.bold ? { bold: true } : {}) }));
+      if (text === src.was && !rewrap && !marks?.length) {
         // Moved or recoloured only: each part keeps its exact text and font.
         for (const p of parts) objects.push({ page, ...p, ...(move ? { transform: [1, 0, 0, 1, move[0], move[1]] } : {}), ...(fill ? { fill } : {}) });
         continue;
       }
-      if (parts.length === 1 && !rewrap) {
+      if (parts.length === 1 && !rewrap && !marks?.length) {
         texts.push({ page, ...parts[0], text, move, fill, was: src.parts ? undefined : src.was });
         continue;
       }
@@ -1577,7 +1580,7 @@ async function applyContent(file: File, items: EditorItem[]) {
       const f = frameOf(geom);
       const upright = Math.abs(Math.sin(((src.angle ?? 0) * Math.PI) / 180)) < 0.5;
       const width = !near(it.w, src.w ?? it.w) || !near(it.h, src.h ?? it.h) ? (upright ? it.w * f.vw : it.h * f.vh) : undefined;
-      paragraphs.push({ page, parts, text, move, scale, width, fill, align: it.align, ...(src.spans && src.rows ? { was: src.was, spans: src.spans, rows: src.rows } : {}) });
+      paragraphs.push({ page, parts, text, move, scale, width, fill, align: it.align, marks, ...(src.spans && src.rows ? { was: src.was, spans: src.spans, rows: src.rows } : {}) });
     }
     return { objects, texts, paragraphs, erase };
   };

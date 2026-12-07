@@ -1602,6 +1602,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.objGraphic": "Grafik",
   "ed.onThisPage": "På den här sidan ({n})",
   "ed.paragraphText": "Text",
+  "ed.wordHint": "Markera ord för att färga eller fetstila bara dem.",
   "ed.paragraphHint": "Raderna bryts vid rutans bredd i styckets eget typsnitt. Dra i sidohandtagen för att göra den bredare eller smalare.",
   "ed.align": "Justering",
   "ed.alignLeft": "Vänsterjustera",

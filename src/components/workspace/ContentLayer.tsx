@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { RotateCw } from "lucide-react";
 import type { ContentObject, EditorItem, FracRect, Paragraph } from "@/lib/pdf/edit";
 import type { ScanLine } from "@/lib/pdf/scanedit";
 import { fontIn, type RunFont } from "@/lib/pdf/pagefonts";
+import { pieces } from "@/lib/pdf/marks";
 import { useI18n } from "../I18n";
 
 // Edit PDF's Edit content tool on the page: every paragraph and object the
@@ -92,7 +93,7 @@ const pct = (v: number) => `${v * 100}%`;
 const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 
 export function ContentLayer({
-  content, items, sel, editing, stage, ptToPx, pageHeight, onPick, onSelect, onEdit, update, snapshot, cropping, cropFrame, onCropFrame, fonts,
+  content, items, sel, editing, stage, ptToPx, pageHeight, onPick, onSelect, onEdit, update, snapshot, cropping, cropFrame, onCropFrame, fonts, onRange, onBold,
 }: {
   content: PageContent;
   items: EditorItem[]; // this page's paraEdit and objEdit items
@@ -112,6 +113,9 @@ export function ContentLayer({
   onCropFrame?: (r: FracRect) => void;
   // The page's embedded fonts (pagefonts.ts), for the text being typed.
   fonts?: RunFont[] | null;
+  // The letters chosen in the paragraph being typed in (none: null), and Ctrl/⌘+B on them.
+  onRange: (r: { id: string; from: number; to: number } | null) => void;
+  onBold: (it: EditorItem) => void;
 }) {
   const { t } = useI18n();
   // Where each text box's caret was, so coming back to it (after choosing a style at the side,
@@ -135,6 +139,10 @@ export function ContentLayer({
     el.setSelectionRange(Math.min(at[0], n), Math.min(at[1], n));
   };
   const keepCaret = (el: HTMLTextAreaElement | HTMLInputElement, id: string) => carets.current.set(id, [el.selectionStart ?? 0, el.selectionEnd ?? 0]);
+  const choose = (el: HTMLTextAreaElement, id: string) => {
+    keepCaret(el, id);
+    onRange(el.selectionEnd > el.selectionStart ? { id, from: el.selectionStart, to: el.selectionEnd } : null);
+  };
   // Leaving the box for the panel at the side (a style, a size, a colour) keeps it open.
   const leave = (e: React.FocusEvent) => { if (!(e.relatedTarget as HTMLElement | null)?.closest("[data-content-panel]")) onEdit(null); };
   const drag = useRef<null | { id: string; mode: "move" | "rotate" | string; x0: number; y0: number; orig: FracRect; angle0: number; rot0: number; ratio: boolean; slop: number; sx: number; sy: number; moved: boolean }>(null);
@@ -309,8 +317,17 @@ export function ContentLayer({
           const weight = own ? (it.bold && !own.bold ? 700 : 400) : it.bold ? 700 : 400;
           const italic = own ? srcItalic && !own.italic : srcItalic;
           const fit = fitLines(src, it, fs, lineHeight, ptToPx, `${italic ? "italic " : ""}${weight} ${fs}px ${family}`);
+          const look: React.CSSProperties = {
+            left: pct(it.x), top: pct(it.y), width: `calc(${pct(it.w)} + 3px)`, minHeight: pct(it.h),
+            fontSize: fs, lineHeight: `${Math.min(lineHeight, fs * 2.2)}px`, color: it.color, fontWeight: weight,
+            fontFamily: family, textAlign: it.align === "justify" ? "justify" : it.align ?? "left",
+            letterSpacing: fit.spacing ? `${fit.spacing}px` : undefined, marginTop: fit.shift || undefined,
+            fontStyle: italic ? "italic" : undefined,
+          };
+          const typed = it.text ?? "";
           return (
-            <textarea key={it.id} data-content-editing aria-label={t("ed.paragraphText")}
+            <Fragment key={it.id}>
+            <textarea data-content-editing aria-label={t("ed.paragraphText")}
               data-font={own ? "embedded" : "stand-in"}
               ref={(el) => {
                 if (!el) return;
@@ -320,18 +337,26 @@ export function ContentLayer({
               }}
               value={it.text ?? ""}
               onPointerDown={(e) => e.stopPropagation()}
-              onChange={(e) => { keepCaret(e.target, it.id); update(it.id, { text: e.target.value }, false); }}
-              onSelect={(e) => keepCaret(e.currentTarget, it.id)}
-              onKeyDown={(e) => { if (e.key === "Escape") onEdit(null); }}
+              onChange={(e) => { choose(e.target, it.id); update(it.id, { text: e.target.value }, false); }}
+              onSelect={(e) => choose(e.currentTarget, it.id)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") onEdit(null);
+                if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "b") { e.preventDefault(); e.stopPropagation(); onBold(it); }
+              }}
               onBlur={leave}
               className="absolute z-10 resize-none overflow-hidden bg-[color-mix(in_oklab,var(--accent)_5%,transparent)] p-0 outline outline-2 outline-offset-2 outline-[var(--accent)]"
-              style={{
-                left: pct(it.x), top: pct(it.y), width: `calc(${pct(it.w)} + 3px)`, minHeight: pct(it.h),
-                fontSize: fs, lineHeight: `${Math.min(lineHeight, fs * 2.2)}px`, color: it.color, fontWeight: weight,
-                fontFamily: family, textAlign: it.align === "justify" ? "justify" : it.align ?? "left",
-                letterSpacing: fit.spacing ? `${fit.spacing}px` : undefined, marginTop: fit.shift || undefined,
-                fontStyle: italic ? "italic" : undefined,
-              }} />
+              style={it.marks ? { ...look, WebkitTextFillColor: "transparent", caretColor: it.color } : look} />
+            {/* A text box has one style for all its letters: with words styled on their own, they're
+                drawn here, over it, set the same; the box keeps the caret and the selection. Bold is
+                an outline, as in the saved file, so no letter moves. */}
+            {it.marks && (
+              <div aria-hidden data-content-marks className="pointer-events-none absolute z-10 whitespace-pre-wrap break-words" style={look}>
+                {pieces(it.marks, typed.length).map((k) => (
+                  <span key={k.from} style={{ color: k.color, WebkitTextStroke: k.bold ? `${fs * 0.035}px ${k.color ?? it.color ?? "#000"}` : undefined }}>{typed.slice(k.from, k.to)}</span>
+                ))}
+              </div>
+            )}
+            </Fragment>
           );
         }
         if (cropping === it.id && cropFrame && onCropFrame) {

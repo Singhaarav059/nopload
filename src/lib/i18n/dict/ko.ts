@@ -993,6 +993,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.objGraphic": "그래픽",
   "ed.onThisPage": "이 페이지 ({n})",
   "ed.paragraphText": "텍스트",
+  "ed.wordHint": "단어를 선택하면 그 부분만 색을 바꾸거나 굵게 할 수 있습니다.",
   "ed.paragraphHint": "줄은 문단의 글꼴 그대로 상자 너비에서 바뀝니다. 양옆 핸들을 끌어 넓히거나 좁힐 수 있습니다.",
   "ed.align": "정렬",
   "ed.alignLeft": "왼쪽 정렬",

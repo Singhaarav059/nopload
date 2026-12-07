@@ -26,8 +26,8 @@ export function Selection({ l, z }: { l: Layer; z: number }) {
 }
 
 // The frame round a line of text found in the picture, chosen but not yet changed.
-export function FoundFrame({ b, z, all }: { b: Box; z: number; all: boolean }) {
-  return <span className={`ie-sel ied-found-sel ${all ? "ied-all" : ""}`} data-sel="found" style={{ left: b.x * z, top: b.y * z, width: b.w * z, height: b.h * z }} />;
+export function FoundFrame({ b, z, all }: { b: Box & { angle?: number }; z: number; all: boolean }) {
+  return <span className={`ie-sel ied-found-sel ${all ? "ied-all" : ""}`} data-sel="found" style={{ left: b.x * z, top: b.y * z, width: b.w * z, height: b.h * z, rotate: b.angle ? `${b.angle}deg` : undefined }} />;
 }
 
 // Where `i` (an offset in the words) falls: its line and column, for text that grows with its

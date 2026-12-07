@@ -1608,6 +1608,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.objGraphic": "Grafik",
   "ed.onThisPage": "Auf dieser Seite ({n})",
   "ed.paragraphText": "Text",
+  "ed.wordHint": "Wörter markieren, um nur diese zu färben oder fett zu setzen.",
   "ed.paragraphHint": "Die Zeilen brechen an der Breite des Felds um, in der eigenen Schrift des Absatzes. Zieh an den seitlichen Griffen, um es breiter oder schmaler zu machen.",
   "ed.align": "Ausrichtung",
   "ed.alignLeft": "Linksbündig",

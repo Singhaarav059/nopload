@@ -1608,6 +1608,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.objGraphic": "Graphique",
   "ed.onThisPage": "Sur cette page ({n})",
   "ed.paragraphText": "Texte",
+  "ed.wordHint": "Sélectionnez des mots pour ne colorer ou mettre en gras que ceux-ci.",
   "ed.paragraphHint": "Les lignes reviennent à la ligne à la largeur du cadre, dans la police du paragraphe. Faites glisser ses poignées latérales pour l’élargir ou le rétrécir.",
   "ed.align": "Alignement",
   "ed.alignLeft": "Aligner à gauche",

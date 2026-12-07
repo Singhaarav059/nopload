@@ -993,6 +993,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.objGraphic": "图形",
   "ed.onThisPage": "本页内容（{n}）",
   "ed.paragraphText": "文字",
+  "ed.wordHint": "选中文字，即可只为这些文字更改颜色或加粗。",
   "ed.paragraphHint": "文字按框的宽度、用段落原有的字体自动换行。拖动两侧的控制点可让它变宽或变窄。",
   "ed.align": "对齐",
   "ed.alignLeft": "左对齐",

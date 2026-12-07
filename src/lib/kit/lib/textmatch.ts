@@ -6,20 +6,23 @@
 // and a mask of just the letters, so only they are filled (fills.ts) when it changes.
 import { canvas, ctx, type Cv } from "./img";
 import { CARD_FONTS, MORE_FONTS, familyOf, installed } from "./editfonts";
+import type { LineBox } from "./textfind";
 import { fillFrom, hex, newId, type Box, type TextL } from "./layers";
 
 // `parts`: the line's own letters' boxes [x0, y0, x1, y1] (textfind.ts), when known: the look is
 // matched, and the old letters covered, there only, never on a neighbouring line's.
+// A turned line (`angle`, degrees clockwise) has its box, letters and baseline as they'd be turned
+// upright about the middle of the box.
 export type Found = Box & { id: string; text: string; base: number; size: number; ink: string; paper: string; bold: boolean; angle: number; parts?: [number, number, number, number][] };
 
 // Each line found first (textfind.ts: every line, light on dark as well as dark on light, the
 // same lines every time), then read on its own, cut out clean and enlarged, as one line of text.
-// A line the reader can't make out at first is read again as raw text; a picture where no line
-// is found (a photo of a page, turned text) is read the old way, as a whole page.
+// A line the reader can't make out at first is read again as raw text; turned lines are turned
+// upright first. A picture where no line is found (a photo of a page) is read as a whole page.
 export async function readLines(src: Cv, lang: string, signal?: AbortSignal): Promise<Found[]> {
   const W = src.width, H = src.height, d = ctx(src).getImageData(0, 0, W, H).data;
   const { readEachLine } = await import("./textread");
-  const read = await readEachLine(d, W, H, lang, signal);
+  const read = await readEachLine(d, W, H, lang, signal, true);
   if (!read.length) return readWhole(src, lang, signal);
   const out: Found[] = [];
   read.forEach(({ line: l, text }) => {
@@ -28,13 +31,36 @@ export async function readLines(src: Cv, lang: string, signal?: AbortSignal): Pr
     const b = { x: Math.max(0, l.x - pad), y: Math.max(0, Math.max(l.top - size * 0.12, l.y) - pad), w: 0, h: 0 };
     b.w = Math.min(W, l.x + l.w + pad) - b.x;
     b.h = Math.min(H, Math.max(l.base + 1, Math.min(l.y + l.h, l.base + size * 0.3)) + pad) - b.y;
-    const { ink, paper, bold } = look(d, W, H, b, size);
-    out.push({ ...b, id: newId(), text, base: l.base, size: Math.round(size * 2) / 2, ink, paper, bold, angle: 0, parts: l.parts });
+    const turned = l.angle ? onItsOwnMiddle(l, size, pad) : null;
+    const f: Found = { ...b, id: newId(), text, base: l.base, size: Math.round(size * 2) / 2, ink: "", paper: "", bold: false, angle: 0, parts: l.parts, ...turned };
+    if (turned) {
+      const c = straight(src, f, 2);
+      Object.assign(f, look(ctx(c.c).getImageData(0, 0, c.w, c.h).data, c.w, c.h, { x: 2, y: 2, w: f.w - 1, h: f.h - 1 }, size));
+    } else Object.assign(f, look(d, W, H, b, size));
+    out.push(f);
   });
   return out.sort((a, c) => a.y - c.y || a.x - c.x);
 }
 
-// The whole picture read as a page (photos of documents, turned text): Tesseract finds the lines.
+// A turned line's box with room round it, like an upright one's. The room isn't even (more below),
+// so the box's middle moves, and what it's turned about with it: everything is moved to match.
+function onItsOwnMiddle(l: LineBox, size: number, pad: number) {
+  const y0 = Math.max(l.top - size * 0.12, l.y) - pad, y1 = Math.max(l.base + 1, Math.min(l.y + l.h, l.base + size * 0.3)) + pad;
+  const off = (y0 + y1) / 2 - (l.y + l.h / 2), a = (l.angle! * Math.PI) / 180, dx = -off * Math.sin(a), dy = off * Math.cos(a) - off;
+  return {
+    x: l.x - pad + dx, y: y0 + dy, w: l.w + 2 * pad, h: y1 - y0, base: l.base + dy, angle: l.angle!,
+    parts: l.parts.map(([p, q, r, s]) => [p + dx, q + dy, r + dx, s + dy] as [number, number, number, number]),
+  };
+}
+
+// Whether a point of the picture is in a line's box, turned or not; and how far along it.
+export function alongFound(f: Found, x: number, y: number): number | null {
+  const a = (f.angle * Math.PI) / 180, dx = x - f.x - f.w / 2, dy = y - f.y - f.h / 2;
+  const u = dx * Math.cos(a) + dy * Math.sin(a) + f.w / 2, v = dy * Math.cos(a) - dx * Math.sin(a) + f.h / 2;
+  return u >= 0 && u <= f.w && v >= 0 && v <= f.h ? u / Math.max(1, f.w) : null;
+}
+
+// The whole picture read as a page (photos of documents): Tesseract finds the lines.
 async function readWhole(src: Cv, lang: string, signal?: AbortSignal): Promise<Found[]> {
   const [{ engine, readPage }, { grayOf }] = await Promise.all([import("@/lib/pdf/ocr"), import("@/lib/pdf/ocrprep")]);
   // Small screenshots read better enlarged (letters 20–30 px tall suit Tesseract); huge ones are capped.
@@ -224,12 +250,12 @@ export async function matchLine(src: Cv, f: Found): Promise<Match> {
   // Only this line's letters count: a line just below or above reaching into the crop doesn't
   // make the letters look taller, and isn't filled over when the line changes.
   let own: Uint8Array | null = null;
-  if (f.parts?.length && !f.angle) {
-    const g = Math.max(1, Math.round(f.size * 0.06)), [ox, oy] = back(0, 0);
+  if (f.parts?.length) {
+    const g = Math.max(1, Math.round(f.size * 0.06)), [ox, oy] = f.angle ? [f.x + f.w / 2 - w / 2, f.y + f.h / 2 - h / 2] : back(0, 0);
     own = new Uint8Array(w * h);
     for (const [a, b, c, e] of f.parts)
-      for (let y = Math.max(0, b - g - oy); y <= Math.min(h - 1, e + g - oy); y++)
-        for (let x = Math.max(0, a - g - ox); x <= Math.min(w - 1, c + g - ox); x++) own[y * w + x] = 1;
+      for (let y = Math.max(0, Math.round(b - g - oy)); y <= Math.min(h - 1, e + g - oy); y++)
+        for (let x = Math.max(0, Math.round(a - g - ox)); x <= Math.min(w - 1, c + g - ox); x++) own[y * w + x] = 1;
     for (let i = 0; i < w * h; i++) if (!own[i]) k[i] = 0;
   }
   // The letters' own extent, inside the reader's box.

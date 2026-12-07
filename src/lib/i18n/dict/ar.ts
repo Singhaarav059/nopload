@@ -993,6 +993,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.objGraphic": "رسم",
   "ed.onThisPage": "في هذه الصفحة ({n})",
   "ed.paragraphText": "نص",
+  "ed.wordHint": "حدّد كلمات لتلوينها أو جعلها عريضة وحدها.",
   "ed.paragraphHint": "تلتف الأسطر عند عرض المربع بخط الفقرة نفسه. اسحب المقبضين الجانبيين لجعله أعرض أو أضيق.",
   "ed.align": "المحاذاة",
   "ed.alignLeft": "محاذاة لليسار",

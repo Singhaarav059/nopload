@@ -1,29 +1,25 @@
 // Reading a picture's text a line at a time: the lines are found and cut out off the page
 // (textfind.ts in textfind-worker.ts: a 4K screenshot takes a second or two, and the editor
 // stays live meanwhile), then Tesseract reads each one.
-import { findLines, lineImage, type LineBox } from "./textfind";
-
-export type LineImage = ReturnType<typeof lineImage>;
-export type Cut = { lines: LineBox[]; images: LineImage[] };
-
-const here = (rgba: Uint8ClampedArray, W: number, H: number): Cut => { const f = findLines(rgba, W, H); return { lines: f.lines, images: f.lines.map((l) => lineImage(f, l)) }; };
+import type { Cluster, LineBox } from "./textfind";
+import { cut, type Cut, type CutJob, type Turn } from "./textfind-worker";
 
 // One worker per picture: stopping is ending it, and its memory goes with it. Where a worker
 // can't start, the same work is done here.
-function cutLines(rgba: Uint8ClampedArray, W: number, H: number, signal?: AbortSignal): Promise<Cut> {
+function cutLines(job: CutJob, signal?: AbortSignal): Promise<Cut[]> {
   signal?.throwIfAborted();
-  if (typeof Worker === "undefined") return Promise.resolve(here(rgba, W, H));
+  if (typeof Worker === "undefined") return Promise.resolve(cut(job));
   return new Promise((resolve, reject) => {
     let wk: Worker;
-    try { wk = new Worker(new URL("../../worker.ts", import.meta.url), { type: "module" }); } catch { resolve(here(rgba, W, H)); return; }
+    try { wk = new Worker(new URL("../../worker.ts", import.meta.url), { type: "module" }); } catch { resolve(cut(job)); return; }
     const end = () => { wk.terminate(); signal?.removeEventListener("abort", stop); };
     const stop = () => { end(); reject(signal!.reason); };
-    const fallBack = () => { end(); try { resolve(here(rgba, W, H)); } catch (e) { reject(e); } };
+    const fallBack = () => { end(); try { resolve(cut(job)); } catch (e) { reject(e); } };
     signal?.addEventListener("abort", stop);
-    wk.onmessage = ({ data }: MessageEvent<Cut | { error: string }>) => { if ("error" in data) fallBack(); else { end(); resolve(data); } };
+    wk.onmessage = ({ data }: MessageEvent<Cut[] | { error: string }>) => { if ("error" in data) fallBack(); else { end(); resolve(data); } };
     wk.onerror = fallBack;
     // Copied, not handed over: the caller goes on to match colours from the same pixels.
-    wk.postMessage({ job: "lines", rgba, W, H });
+    wk.postMessage({ job: "lines", ...job });
   });
 }
 
@@ -32,7 +28,7 @@ function cutLines(rgba: Uint8ClampedArray, W: number, H: number, signal?: AbortS
 const LINE = { tessedit_pageseg_mode: "7", preserve_interword_spaces: "1", user_defined_dpi: "300" };
 const RAW = { ...LINE, tessedit_pageseg_mode: "13" };
 type Read = { text: string; conf: number };
-type Page = { confidence: number; blocks: { paragraphs: { lines: { words: { text: string }[] }[] }[] }[] | null };
+type Page = { confidence: number; blocks: { paragraphs: { lines: { words: { text: string; confidence: number }[] }[] }[] }[] | null };
 function textOf(page: Page): Read {
   const words = (page.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words.map((w) => w.text))));
   // Stray marks the reader sometimes adds at the ends (a quote for a chip's edge, a bar for a border).
@@ -42,32 +38,101 @@ function textOf(page: Page): Read {
 // Something worth offering: letters or figures, read with some confidence (more for a letter or two alone).
 const meaningful = (r: Read) => /[\p{L}\p{N}]/u.test(r.text) && r.conf >= (r.text.replace(/\s/g, "").length <= 2 ? 60 : 35);
 
+// Small print read three ways: word by word, what most of them say (the surest, when all differ).
+// Readings that split the line into different words are outvoted whole.
+function vote(pages: Page[]): Read {
+  if (pages.length === 1) return textOf(pages[0]);
+  const rows = pages.map((p) => (p.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((q) => q.lines.flatMap((l) => l.words))));
+  const n = [...rows].map((r) => r.length).sort((a, b) => a - b)[rows.length >> 1];
+  const same = rows.filter((r) => r.length === n);
+  if (same.length < 2 || !n) return pages.map(textOf).sort((a, b) => b.conf - a.conf)[0];
+  const words = Array.from({ length: n }, (_, i) => {
+    const by = new Map<string, { votes: number; conf: number }>();
+    for (const r of same) { const h = by.get(r[i].text) ?? { votes: 0, conf: 0 }; by.set(r[i].text, { votes: h.votes + 1, conf: Math.max(h.conf, r[i].confidence) }); }
+    const [text, { conf }] = [...by].sort((a, b) => b[1].votes - a[1].votes || b[1].conf - a[1].conf)[0];
+    return { text, confidence: conf };
+  });
+  return textOf({ confidence: words.reduce((s, w) => s + w.confidence, 0) / n, blocks: [{ paragraphs: [{ lines: [{ words }] }] }] });
+}
+
 export type LineRead = { line: LineBox; text: string; conf: number };
 
-export async function readEachLine(rgba: Uint8ClampedArray, W: number, H: number, lang: string, signal?: AbortSignal): Promise<LineRead[]> {
-  const found = await cutLines(rgba, W, H, signal);
-  if (!found.lines.length) return [];
-  const { engine } = await import("@/lib/pdf/ocr");
+// `turned`: text at an angle, sideways or upside down is looked for too (each such line has its
+// `angle`); without it, only upright lines.
+export async function readEachLine(rgba: Uint8ClampedArray, W: number, H: number, lang: string, signal?: AbortSignal, turned = false): Promise<LineRead[]> {
+  const [found] = await cutLines({ rgba, W, H }, signal);
+  if (!found.lines.length && !(turned && found.clusters.length)) return [];
+  const { engine } = await import("../../pdf/ocr");
   const cores = typeof navigator !== "undefined" ? navigator.hardwareConcurrency || 2 : 2;
   const n = Math.max(1, Math.min(3, cores - 1, Math.ceil(found.lines.length / 6)));
-  const { images } = found;
   const reader = await engine.create(lang, n, signal, LINE);
   let raw: Awaited<ReturnType<typeof engine.create>> | null = null;
-  let reads: Read[];
-  try {
-    reads = await Promise.all(images.map(async (g) => textOf(await reader.recognise(g))));
+  const readAll = async ({ lines, images }: Cut): Promise<LineRead[]> => {
+    const reads = await Promise.all(images.map(async (g) => vote(await Promise.all(g.map((i) => reader.recognise(i))))));
     const again = reads.map((r, i) => (!meaningful(r) || r.conf < 70 ? i : -1)).filter((i) => i >= 0);
     if (again.length && !signal?.aborted) {
-      raw = await engine.create(lang, 1, signal, RAW);
+      raw ??= await engine.create(lang, 1, signal, RAW);
       for (const i of again) {
-        const r = textOf(await raw.recognise(images[i]));
+        const r = textOf(await raw.recognise(images[i][0]));
         if (meaningful(r) && (!meaningful(reads[i]) || r.conf > reads[i].conf + 5)) reads[i] = r;
       }
     }
+    return lines.map((line, i) => ({ line, ...reads[i] })).filter((r) => meaningful(r));
+  };
+  try {
+    const upright = await readAll(found);
+    signal?.throwIfAborted();
+    const turns = turned ? turnsOf(found.clusters, upright) : [];
+    if (!turns.length) return upright;
+    const cuts = await cutLines({ rgba, W, H, turns: turns.flatMap((t) => [t, { ...t, angle: t.angle > 0 ? t.angle - 180 : t.angle + 180 }]) }, signal);
+    let out = upright;
+    for (let i = 0; i < turns.length; i++) {
+      // One way up and the other: the one that reads.
+      const a = turns[i].angle ? await readAll(cuts[2 * i]) : [];
+      const b = worth(a) && mean(a) >= 85 && Math.abs(turns[i].angle) < 60 ? [] : await readAll(cuts[2 * i + 1]);
+      const sure = (worth(b) > worth(a) ? b : a).filter((r) => r.conf >= (letters(r) < 6 ? 78 : 65) && letters(r) >= 3);
+      for (const r of sure) {
+        // It takes the place of what was read there as if upright, unless that reads better.
+        const under = out.filter((o) => !o.line.angle && holds(r.line, o.line.x + o.line.w / 2, o.line.y + o.line.h / 2));
+        if (under.length && worth(under) > worth([r]) * 1.1) continue;
+        out = [...out.filter((o) => !under.includes(o)), r];
+      }
+    }
+    signal?.throwIfAborted();
+    // Scraps read across turned lines as if they were level.
+    const slanted = out.filter((r) => r.line.angle);
+    return out.filter((o) => o.line.angle || o.conf >= 80 || o.line.parts.filter(([a, b, c, d]) => slanted.some((r) => holds(r.line, (a + c) / 2, (b + d) / 2))).length * 2 < o.line.parts.length);
   } finally {
     await reader.stop();
-    await raw?.stop();
+    await (raw as Awaited<ReturnType<typeof engine.create>> | null)?.stop();
   }
-  signal?.throwIfAborted();
-  return found.lines.map((line, i) => ({ line, ...reads[i] })).filter((r) => meaningful(r));
+}
+
+const letters = (r: Read) => (r.text.match(/[\p{L}\p{N}]/gu) ?? []).length;
+// How much was read, and how surely.
+const worth = (l: Read[]) => l.reduce((s, r) => s + letters(r) * Math.max(0, r.conf - 40), 0);
+const mean = (l: Read[]) => l.reduce((s, r) => s + letters(r) * r.conf, 0) / Math.max(1, l.reduce((s, r) => s + letters(r), 0));
+// Whether a point is inside a turned line.
+function holds(t: LineBox, x: number, y: number) {
+  const a = ((t.angle ?? 0) * Math.PI) / 180, dx = x - (t.x + t.w / 2), dy = y - (t.y + t.h / 2);
+  return Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) <= t.w / 2 + 2 && Math.abs(dy * Math.cos(a) - dx * Math.sin(a)) <= t.h / 2 + 2;
+}
+
+// The turned text worth a look: clusters that run at an angle, and level ones that read badly
+// (upside down), those at one angle together, the largest few.
+function turnsOf(clusters: Cluster[], upright: LineRead[]): Turn[] {
+  const groups: (Turn & { long: number })[] = [];
+  for (const c of [...clusters].sort((a, b) => b.long - a.long)) {
+    const within = (l: LineBox) => c.boxes.filter(([x0, y0, x1, y1]) => { const x = (x0 + x1) / 2, y = (y0 + y1) / 2; return x >= l.x && x <= l.x + l.w && y >= l.y && y <= l.y + l.h; }).length;
+    const level = Math.abs(c.angle) < 1.5;
+    // (Upside down, a line can read as words of a sort, but not surely.)
+    const read = upright.filter((r) => r.conf >= (level ? 88 : 75) && letters(r) >= 3).reduce((s, r) => s + within(r.line), 0) / c.boxes.length;
+    // Read well as it is: level, or too short for its angle to say much.
+    if (read > 0.5 && (level || c.boxes.length < 8)) continue;
+    if (level && c.boxes.length < 5) continue;
+    const angle = level ? 0 : Math.abs(c.angle - 90) < 0.6 || Math.abs(c.angle + 90) < 0.6 ? 90 : c.angle;
+    const g = groups.find((g) => Math.abs(g.angle - angle) <= 0.75 && !g.angle === !angle);
+    if (g) { g.boxes.push(...c.boxes); g.long += c.long; } else groups.push({ angle, boxes: [...c.boxes], long: c.long });
+  }
+  return groups.sort((a, b) => b.long - a.long).slice(0, 6).map(({ angle, boxes }) => ({ angle, boxes }));
 }

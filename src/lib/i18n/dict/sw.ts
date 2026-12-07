@@ -1602,6 +1602,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.objGraphic": "Mchoro",
   "ed.onThisPage": "Kwenye ukurasa huu ({n})",
   "ed.paragraphText": "Maandishi",
+  "ed.wordHint": "Chagua maneno ili kuyapaka rangi au kuyakoleza hayo tu.",
   "ed.paragraphHint": "Mistari hukatika kwenye upana wa kisanduku kwa fonti ya aya yenyewe. Buruta vishikio vyake vya pembeni kukifanya kipana au chembamba zaidi.",
   "ed.align": "Mpangilio",
   "ed.alignLeft": "Panga kushoto",

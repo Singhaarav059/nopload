@@ -1602,6 +1602,7 @@ const d: { [K in DictKey]?: string } = {
   "ed.objGraphic": "Grafik",
   "ed.onThisPage": "Bu sayfada ({n})",
   "ed.paragraphText": "Metin",
+  "ed.wordHint": "Yalnızca belirli sözcükleri renklendirmek veya kalın yapmak için onları seçin.",
   "ed.paragraphHint": "Satırlar, paragrafın kendi yazı tipiyle kutunun genişliğinde kaydırılır. Genişletmek veya daraltmak için yan tutamaçları sürükleyin.",
   "ed.align": "Hizalama",
   "ed.alignLeft": "Sola hizala",
