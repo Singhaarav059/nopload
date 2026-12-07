@@ -1,171 +1,95 @@
-// A tool's own page: its hand-drawn icon (drawn as the page opens) beside its
-// name, one line and what leaves the device; the working drop area; then
-// its steps, what it does and why the file stays put, its questions, its
-// sub-pages and the rest of its group as cards. The site's sidebar (from
-// 1100 px) lists every family.
+// A main PDF tool's page (Tactile, 12-07): the opened note card on the desk
+// (tactile/ToolFrame.tsx). The working drop area is the hero; what can leave
+// the device, if anything, is said in the badge beside the title; below come
+// its steps, privacy note and questions, its sub-pages and the rest of its
+// group as paper objects.
 
-import { Sticker, MarkUnderline } from "@/components/home2/Stickers";
-import Link from "next/link";
 import { IntentLink } from "@/components/IntentLink";
-import { ViewTransition } from "react";
 import { ArrowRight, Cloud, Server, ShieldCheck } from "lucide-react";
 import { Workspace } from "@/components/workspace/LazyWorkspace";
 import { PrivacyChip } from "@/components/workspace/PrivacyChip";
 import { contentOf } from "@/components/ToolContent";
-import { format, type Dict, type DictKey } from "@/lib/i18n/dictionary";
+import type { Dict, DictKey } from "@/lib/i18n/dictionary";
 import type { Locale } from "@/lib/i18n/locales";
-import { CATEGORIES, TOOLS, byRank, descKey, type Tool } from "@/lib/tools";
+import { TOOLS, byRank, descKey, type Tool } from "@/lib/tools";
 import { INTENTS } from "@/lib/intents";
 import { LANDINGS } from "@/lib/landings";
 import { landingText } from "@/components/LandingPage";
 import { pageUrl, toolJsonLd } from "@/lib/seo";
-import { Still } from "@/components/Still";
-import { CATEGORY_COLOUR } from "@/lib/palette";
 import { ToolStrip, around } from "@/components/tools/ToolStrip";
+import { ToolFrame } from "@/components/tactile/ToolFrame";
+import { paperKind } from "@/components/tactile/Paper";
+import { kitLang } from "@/components/kit/KitPages";
 
 export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Locale }) {
   const k = (s: string) => t[s as DictKey];
   const c = contentOf(t, tool);
   const cloudAi = !!tool.ai;
   const Badge = cloudAi ? Cloud : tool.runtime === "browser" ? ShieldCheck : Server;
-  const family = byRank(TOOLS.filter((x) => x.category === tool.category && x.id !== tool.id));
   const intents = INTENTS.filter((i) => i.tools.includes(tool.id));
   const landings = LANDINGS.filter((l) => l.tool === tool.id);
-  const famIndex = CATEGORIES.findIndex((x) => x.id === tool.category);
-  const nextFamily = CATEGORIES[(famIndex + 1) % CATEGORIES.length].id;
   const steps = c.steps.length ? c.steps : [k(descKey(tool))];
-  // The strip under the title: this group in rank order, the tools either side of this one.
+  // This group in rank order: the strip under the title on phones, the next steps beside the tool, the objects below.
   const group = byRank(TOOLS.filter((x) => x.category === tool.category));
   const near = around(group, group.findIndex((x) => x.id === tool.id));
+  const others = group.filter((x) => x.id !== tool.id);
+  const item = (x: Tool) => ({ key: x.slug, name: k(`tool.${x.id}.name`), desc: k(descKey(x)), href: pageUrl(lang, `/${x.slug}`), kind: paperKind(x.slug, x.id, "pdf") });
+  // The PDF family's own page lists every PDF tool; where the kit is English-only, the home directory does.
+  const famHref = kitLang(lang) === lang ? `/${lang}/pdf-extras` : `/${lang}#family-${tool.category}`;
+
+  const label = cloudAi ? t["home.aiBadge"] : tool.runtime === "browser" ? t["home.privateBadge"] : t["home.serverBadge"];
+  // Anything that can leave the device says what, why and what stays (Aarav 12-03).
+  const lines = egressLines(tool, k);
+  const badges = (
+    <>
+      {lines ? (
+        <details className="tk-badge-more" data-egress>
+          <summary className="tk-badge"><Badge size={14} strokeWidth={2} aria-hidden />{label}<span className="tk-badge-q">{k("srv.what")}</span></summary>
+          <dl className="tk-egress">
+            {lines.map(([dt, dd]) => <div key={dt}><dt>{dt}</dt><dd>{dd}</dd></div>)}
+          </dl>
+        </details>
+      ) : <p className="tk-badge"><Badge size={14} strokeWidth={2} aria-hidden />{label}</p>}
+      <PrivacyChip />
+    </>
+  );
 
   return (
-    <div data-cat={tool.category} className="tp tp-solo" style={{ "--fam": CATEGORY_COLOUR[tool.category] } as React.CSSProperties}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toolJsonLd({ lang, slug: tool.slug, home: t["nav.allTools"], content: c }) }} />
-      <div className="tp-main">
-
-      <header data-app-toolhead className="tp-head" data-fam="pdf">
-        <Sticker k="pdf" size={84} rot={-8} className="tp-stk" />
-        <div className="tp-head-copy">
-          <nav data-web-only aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
-            <Link href={`/${lang}`}>{t["nav.allTools"]}</Link>
-            <span aria-hidden>/</span>
-            <Link href={`/${lang}#family-${tool.category}`}>{k(`cat.${tool.category}`)}</Link>
-          </nav>
-          <h1 className="tp-title">
-            <ViewTransition name={`tool-${tool.id}`} share="morph" default="none">
-              <span>{k(`tool.${tool.id}.name`)}</span>
-            </ViewTransition>
-            <MarkUnderline className="tp-mk" />
-          </h1>
-          <p data-web-only className="tp-lede">{k(descKey(tool))}</p>
-          <div data-web-only className="tp-badges">
-            {(() => {
-              const label = cloudAi ? t["home.aiBadge"] : tool.runtime === "browser" ? t["home.privateBadge"] : t["home.serverBadge"];
-              // Anything that can leave the device says what, why and what stays (Aarav 12-03).
-              const lines = egressLines(tool, k);
-              if (!lines) return <p className="tp-badge"><Badge size={15} strokeWidth={2} aria-hidden />{label}</p>;
-              return (
-                <details className="tp-badge-more" data-egress>
-                  <summary className="tp-badge"><Badge size={15} strokeWidth={2} aria-hidden />{label}<span className="tp-badge-q">{t["srv.what" as DictKey]}</span></summary>
-                  <dl className="tp-egress">
-                    {lines.map(([dt, dd]) => <div key={dt}><dt>{dt}</dt><dd>{dd}</dd></div>)}
-                  </dl>
-                </details>
-              );
-            })()}
-            <PrivacyChip />
-          </div>
-        </div>
-      </header>
-
-      <ToolStrip
+    <ToolFrame
+      fam="pdf"
+      famName="PDF"
+      cat={tool.category}
+      appHead
+      jsonLd={toolJsonLd({ lang, slug: tool.slug, home: t["nav.allTools"], content: c })}
+      crumbLabel={t["nav.breadcrumb"]}
+      crumbs={[{ label: t["nav.allTools"], href: `/${lang}` }, { label: k(`cat.${tool.category}`), href: `/${lang}#family-${tool.category}` }, { label: k(`tool.${tool.id}.name`) }]}
+      title={k(`tool.${tool.id}.name`)}
+      lede={k(descKey(tool))}
+      badges={badges}
+      strip={<ToolStrip
         label={k(`cat.${tool.category}`)}
         items={near.map((r) => ({ key: r.id, href: pageUrl(lang, `/${r.slug}`), name: k(`tool.${r.id}.name`), glyph: { id: r.id, category: r.category } }))}
         all={{ href: `/${lang}#family-${tool.category}`, label: k(`cat.${tool.category}`) }}
-      />
-      <div className="tp-bento">
-        <div className="tp-field">
-          <div className="tp-work">
-            <Workspace toolId={tool.id} />
-          </div>
-        </div>
-        <aside data-web-only className="tp-tiles" aria-label={t["tp.private"]}>
-            <div className="tp-tile tp-tile-tan"><p className="tp-tile-big">{t["privacy.zero"]}</p><p>{t["home.privateBadge"]}</p></div>
-            <div className="tp-tile tp-tile-steps"><p className="tp-tile-h">{c.howTo}</p><ol>{steps.map((x, i) => <li key={i}>{x}</li>)}</ol></div>
-            <div className="tp-tile tp-tile-ink"><ul><li>{t["home.promise1"].split(".")[0]}</li><li>{t["home.promise2"]}</li></ul></div>
-          </aside>
-      </div>
-
-      <div data-web-only className="tp-more">
-        <details className="tp-details">
-          <summary className="tp-details-sum">{format(t["tp.about"], { name: c.name })}</summary>
-        <section className="tp-about">
-          <div>
-            <h2 className="tp-h2">{format(t["tp.about"], { name: c.name })}</h2>
-            <p className="tp-body">{c.intro}</p>
-          </div>
-          <aside className="tp-private">
-            <h2 className="tp-h3"><Badge size={18} strokeWidth={2} aria-hidden /> {t["tp.private"]}</h2>
-            <p className="tp-body">{c.privacy}</p>
-          </aside>
-        </section>
-
-        {c.faq.length > 0 && (
-          <section className="tp-faq-wrap" aria-labelledby="tp-faq">
-            <h2 id="tp-faq" className="tp-h2">{format(t["tp.faq"], { name: c.name })}</h2>
-            <div className="tp-faqs">
-              {c.faq.map(({ q, a }) => (
-                <details key={q} className="tp-faq">
-                  <summary>{q}</summary>
-                  <p>{a}</p>
-                </details>
-              ))}
-            </div>
-          </section>
-        )}
-
-        </details>
-
-        {(intents.length > 0 || landings.length > 0) && (
-          <nav aria-label={c.name} className="tp-subpages">
+      />}
+      work={<Workspace toolId={tool.id} />}
+      next={{ title: t["tp.nextWith"], items: near.filter((x) => x.id !== tool.id).slice(0, 3).map(item) }}
+      privacy={{ title: t["tp.private"], body: c.privacy, icon: <Badge size={16} strokeWidth={2} aria-hidden /> }}
+      steps={{ title: c.howTo, items: steps }}
+      faq={{ title: k("tp.faq").replace("{name}", c.name), items: c.faq }}
+      extra={(intents.length > 0 || landings.length > 0) && (
+        <nav data-web-only aria-label={c.name} className="tk-pairs">
+          <ul>
             {landings.map((l) => (
-              <IntentLink key={l.slug} href={pageUrl(lang, `/${l.slug}`)} className="tp-subpage">
-                <span>{landingText(t, l, "h1")}</span> <ArrowRight size={16} aria-hidden className="rtl:rotate-180" />
-              </IntentLink>
+              <li key={l.slug}><IntentLink href={pageUrl(lang, `/${l.slug}`)} className="tk-pair">{landingText(t, l, "h1")} <ArrowRight size={14} aria-hidden className="rtl:rotate-180" /></IntentLink></li>
             ))}
             {intents.map((i) => (
-              <IntentLink key={i.slug} href={pageUrl(lang, `/${i.slug}`)} className="tp-subpage">
-                <span>{i.title[lang]}</span> <ArrowRight size={16} aria-hidden className="rtl:rotate-180" />
-              </IntentLink>
-            ))}
-          </nav>
-        )}
-
-        <section className="tp-family" aria-labelledby="tp-family">
-          <header className="family-head">
-            <h2 id="tp-family" className="family-title">{k(`cat.${tool.category}`)}</h2>
-            <p className="family-blurb">{k(`cat.${tool.category}.blurb`)}</p>
-          </header>
-          <ul className="cards">
-            {family.map((r) => (
-              <li key={r.id}>
-                <IntentLink href={pageUrl(lang, `/${r.slug}`)} className="tcard">
-                  <span className="card-still" aria-hidden><Still id={r.id} /></span>
-                  <span className="card-copy">
-                    <span className="card-name">{k(`tool.${r.id}.name`)}</span>
-                    <span className="card-desc">{k(descKey(r))}</span>
-                  </span>
-                </IntentLink>
-              </li>
+              <li key={i.slug}><IntentLink href={pageUrl(lang, `/${i.slug}`)} className="tk-pair">{i.title[lang]} <ArrowRight size={14} aria-hidden className="rtl:rotate-180" /></IntentLink></li>
             ))}
           </ul>
-          <Link href={`/${lang}#family-${nextFamily}`} className="home-link">
-            {k(`cat.${nextFamily}`)} <ArrowRight size={15} aria-hidden className="rtl:rotate-180" />
-          </Link>
-        </section>
-      </div>
-      </div>
-    </div>
+        </nav>
+      )}
+      related={{ title: k(`cat.${tool.category}`), items: others.slice(0, 6).map(item), all: { href: famHref, label: t["home.seeAll"].replace("{n}", String(TOOLS.length)) } }}
+    />
   );
 }
 
@@ -182,4 +106,3 @@ function egressLines(tool: Tool, k: (s: string) => string): [string, string][] |
   if (tool.id === "listen") return rows("srv.listen.sent", "srv.listen.why", "srv.listen.stays");
   return null;
 }
-

@@ -46,7 +46,10 @@ export function Processing({ tool, value, label, files }: { tool: ToolId; value:
     return <LoadingOrb value={Math.max(0.04, value)} label={label ? `${t("ws.processing")} · ${label}` : t("ws.processing")} />;
   return (
     <>
-      <WorkScene of={{ id: tool, category: toolById(tool).category }} file={files?.[0]} />
+      {/* The machine's tray (see MACHINE SLOT in Workspace.tsx): about 360x240, paper on the desk. */}
+      <div className="tk-machine" data-machine-slot>
+        <WorkScene of={{ id: tool, category: toolById(tool).category }} file={files?.[0]} />
+      </div>
       <p className="mt-4 text-[17px] font-medium tracking-[-0.01em]">{t("ws.processing")}</p>
       {label && <p className="mt-1 text-[14px] text-muted">{label}</p>}
       <div className="relative mt-6 h-1.5 w-full overflow-hidden rounded-full bg-line">

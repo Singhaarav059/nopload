@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { Sticker, MarkUnderline } from "@/components/home2/Stickers";
-import { IntentLink } from "@/components/IntentLink";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { FamilyChip } from "./FamilyChip";
 import { KitWorkspace } from "./KitWorkspace";
 import { KitSearch } from "./KitSearch";
+import { ToolFrame } from "@/components/tactile/ToolFrame";
 import { FAMILY_TINT, type FamilyId, type KitTool, type Family } from "@/lib/kit/types";
 import { FAMILIES, KIT_LISTED, familyOf, kitBySlug, kitMeta, kitOf, pairsOf } from "@/lib/kit";
 import type { Dict, DictKey } from "@/lib/i18n/dictionary";
@@ -18,13 +17,10 @@ import { FOLDER_COLOUR, NOTE_COLOUR } from "@/components/tactile/colours";
 import type { Locale } from "@/lib/i18n/locales";
 import { kitGuide } from "@/lib/kit/guide";
 import { pagePhrases } from "@/lib/kit/phrases";
-import { kitStrings, kui, localizeFamily, localizeMeta, localizeTool, toolStrings, uiStrings } from "@/lib/kit/i18n";
+import { kitStrings, kui, localizeFamily, localizeMeta, localizeTool, toolStrings } from "@/lib/kit/i18n";
 import { STATIC } from "@/lib/mode";
 import { toolJsonLd } from "@/lib/seo";
-import { Glyph } from "@/components/Glyph";
 import { ToolStrip, around } from "@/components/tools/ToolStrip";
-import { FAMILY_COLOUR } from "@/lib/palette";
-const FAM_STK = { pdf: "pdf", images: "photo", design: "star", files: "zip", data: "bolt", developer: "bolt", text: "smile", utilities: "coffee", business: "done", social: "heart", security: "badge", media: "plane" } as const;
 
 // Full editors (documents, sheets, slides, photos) take the whole width: no side tiles, no frame.
 const WIDE = new Set(["docs", "sheet", "slideseditor", "imageeditor", "photo", "csv", "vframes", "playground", "redact"]);
@@ -67,105 +63,42 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
         </div>
       </div>
     ) : <div className="kw-shell"><span className="kw-shell-ico" aria-hidden /><p className="kw-shell-step">{guide.steps[0]}</p></div>;
+  const wide = WIDE.has(tool.custom ?? "") ? "bare" : tool.input === "two" ? "wide" : undefined;
+  const item = (x: { slug: string; name: string; desc: string; family: string }) => ({ key: x.slug, name: x.name, desc: x.desc, href: kitHref(x.slug, lang), kind: paperKind(x.slug, x.name, x.family) });
+  const privateTitle = tool.input === "file" || tool.input === "files" ? t["tp.private"] : ui("page.whyPrivate");
   return (
-    <div data-cat={FAMILY_TINT[tool.family]} className="tp tp-solo" style={{ "--fam": FAMILY_COLOUR[tool.family] } as React.CSSProperties}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toolJsonLd({ lang, slug: tool.slug, home: t["nav.allTools"], content: { name: tool.name, description: tool.desc, howTo: guide.howTo, steps: guide.steps, faq: guide.faq } }) }} />
-      <div className="tp-main">
-        <header className="tp-head" data-fam={tool.family}>
-          <Sticker k={FAM_STK[tool.family as keyof typeof FAM_STK] ?? "star"} size={84} rot={-8} className="tp-stk" />
-          <div className="tp-head-copy">
-          <nav aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
-            <Link href={`/${lang}`}>{t["nav.allTools"]}</Link>
-            <span aria-hidden>/</span>
-            <Link href={kitHref(fam.slug, lang)}>{fam.name}</Link>
-          </nav>
-          <h1 className="tp-title">{tool.name}<MarkUnderline className="tp-mk" /></h1>
-          <p className="tp-lede">{tool.desc}</p>
-          <div className="tp-badges">
-            <p className="tp-badge"><ShieldCheck size={15} strokeWidth={2} aria-hidden /> {t["home.privateBadge"]}</p>
-          </div>
-          </div>
-        </header>
-
-        <ToolStrip
-          label={fam.name}
-          items={near.map((r) => ({ key: r.slug, href: kitHref(r.slug, lang), name: r.name, glyph: { name: r.name, family: r.family, slug: r.slug } }))}
-          all={{ href: kitHref(fam.slug, lang), label: ui("page.all", { n: siblings.length, family: famWord(fam.name, lang) }) }}
-        />
-        <div className={WIDE.has(tool.custom ?? "") ? "tp-bento tp-wide tp-bare" : tool.input === "two" ? "tp-bento tp-wide" : "tp-bento"}>
-          <div className="tp-field">
-            <div className="tp-work kw-slot">
-              <KitWorkspace slug={tool.slug} family={tool.family} strings={toolStrings(en, meta, opts, pagePhrases(en))} wait={waiting} />
-            </div>
-          </div>
-          {!(WIDE.has(tool.custom ?? "") || tool.input === "two") && <aside className="tp-tiles" aria-label={t["tp.private"]}>
-            <div className="tp-tile tp-tile-tan"><p className="tp-tile-big">{t["privacy.zero"]}</p><p>{t["home.privateBadge"]}</p></div>
-            <div className="tp-tile tp-tile-steps"><p className="tp-tile-h">{guide.howTo}</p><ol>{guide.steps.map((x, i) => <li key={i}>{x}</li>)}</ol></div>
-            <div className="tp-tile tp-tile-ink"><ul><li>{t["home.promise1"].split(".")[0]}</li><li>{t["home.promise2"]}</li></ul></div>
-          </aside>}
-        </div>
-
-        {pairs.length > 0 && (
-          <nav className="tp-pairs" aria-label={ui("page.pairs")}>
-            <h2 className="tp-pairs-title">{ui("page.pairs")}</h2>
-            <ul>
-              {parent && <li><Link href={kitHref(parent.slug, lang)} className="tp-pair tp-pair-all">{localizeMeta(kitMeta(parent), meta).name}</Link></li>}
-              {pairs.map((x) => <li key={x.slug}><Link href={kitHref(x.slug, lang)} className="tp-pair">{x.name}</Link></li>)}
-            </ul>
-          </nav>
-        )}
-
-        <div className="tp-more">
-          <details className="tp-details">
-            <summary className="tp-details-sum">{ui("page.about", { name: tool.name })}</summary>
-          <section className="tp-about">
-            <div>
-              <h2 className="tp-h2">{ui("page.about", { name: tool.name })}</h2>
-              <p className="tp-body">{tool.desc}.</p>
-            </div>
-            <aside className="tp-private">
-              <h2 className="tp-h3"><ShieldCheck size={18} strokeWidth={2} aria-hidden /> {tool.input === "file" || tool.input === "files" ? t["tp.private"] : ui("page.whyPrivate")}</h2>
-              <p className="tp-body">{guide.privacy}</p>
-            </aside>
-          </section>
-          <section className="tp-faq-wrap" aria-labelledby="tp-faq">
-            <h2 id="tp-faq" className="tp-h2">{ui("page.faqTitle", { name: tool.name })}</h2>
-            <div className="tp-faqs">
-              {guide.faq.map(({ q, a }) => (
-                <details key={q} className="tp-faq">
-                  <summary>{q}</summary>
-                  <p>{a}</p>
-                </details>
-              ))}
-            </div>
-          </section>
-
-          </details>
-
-        {related.length > 0 && (
-            <section className="tp-family">
-              <header className="family-head">
-                <h2 className="family-title">{ui("page.more", { family: famWord(fam.name, lang) })}</h2>
-              </header>
-              <ul className="cards">
-                {related.map((r) => (
-                  <li key={r.slug}>
-                    <IntentLink href={kitHref(r.slug, lang)} className="tcard">
-                      <Glyph of={{ name: r.name, family: r.family, slug: r.slug }} size={0} className="card-still" />
-                      <span className="card-copy">
-                        <span className="card-name">{r.name}</span>
-                        <span className="card-desc">{r.desc}</span>
-                      </span>
-                    </IntentLink>
-                  </li>
-                ))}
-              </ul>
-              <Link href={kitHref(fam.slug, lang)} className="home-link">{ui("page.all", { n: kitOf(tool.family).length, family: famWord(fam.name, lang) })} <ArrowRight size={15} aria-hidden className="rtl:rotate-180" /></Link>
-            </section>
-        )}
-        </div>
-      </div>
-    </div>
+    <ToolFrame
+      fam={tool.family}
+      famName={fam.name}
+      cat={FAMILY_TINT[tool.family]}
+      jsonLd={toolJsonLd({ lang, slug: tool.slug, home: t["nav.allTools"], content: { name: tool.name, description: tool.desc, howTo: guide.howTo, steps: guide.steps, faq: guide.faq } })}
+      crumbLabel={t["nav.breadcrumb"]}
+      crumbs={[{ label: t["nav.allTools"], href: `/${lang}` }, { label: fam.name, href: kitHref(fam.slug, lang) }, { label: tool.name }]}
+      title={tool.name}
+      lede={tool.desc}
+      badges={<p className="tk-badge"><ShieldCheck size={14} strokeWidth={2} aria-hidden /> {t["home.privateBadge"]}</p>}
+      strip={<ToolStrip
+        label={fam.name}
+        items={near.map((r) => ({ key: r.slug, href: kitHref(r.slug, lang), name: r.name, glyph: { name: r.name, family: r.family, slug: r.slug } }))}
+        all={{ href: kitHref(fam.slug, lang), label: ui("page.all", { n: siblings.length, family: famWord(fam.name, lang) }) }}
+      />}
+      wide={wide}
+      work={<KitWorkspace slug={tool.slug} family={tool.family} strings={toolStrings(en, meta, opts, pagePhrases(en))} wait={waiting} />}
+      next={{ title: t["tp.nextWith"], items: near.filter((x) => x.slug !== home).slice(0, 3).map(item) }}
+      privacy={{ title: privateTitle, body: guide.privacy, icon: <ShieldCheck size={16} strokeWidth={2} aria-hidden /> }}
+      steps={{ title: guide.howTo || t["tp.steps"], items: guide.steps }}
+      faq={{ title: ui("page.faqTitle", { name: tool.name }), items: guide.faq }}
+      extra={pairs.length > 0 && (
+        <nav className="tk-pairs" aria-label={ui("page.pairs")}>
+          <h2 className="tk-pairs-h">{ui("page.pairs")}</h2>
+          <ul>
+            {parent && <li><Link href={kitHref(parent.slug, lang)} className="tk-pair tk-pair-all">{localizeMeta(kitMeta(parent), meta).name}</Link></li>}
+            {pairs.map((x) => <li key={x.slug}><Link href={kitHref(x.slug, lang)} className="tk-pair">{x.name}</Link></li>)}
+          </ul>
+        </nav>
+      )}
+      related={{ title: ui("page.more", { family: famWord(fam.name, lang) }), items: related.slice(0, 6).map(item), all: { href: kitHref(fam.slug, lang), label: ui("page.all", { n: siblings.length, family: famWord(fam.name, lang) }) } }}
+    />
   );
 }
 

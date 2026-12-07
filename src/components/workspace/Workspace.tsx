@@ -133,6 +133,8 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   const [stage, setStage] = useState<Stage>(() => (handed().length ? "work" : "select"));
   const openedWithFiles = useRef(items.length > 0);
   const [progress, setProgress] = useState<{ value: number; label?: string }>({ value: 0 });
+  // Phones: the options are a bottom sheet over the action bar (tactile.css), opened from it.
+  const [optsOpen, setOptsOpen] = useState(false);
   const [outputs, setOutputs] = useState<Output[]>([]);
   // What left the device while the last job ran (src/lib/egress.ts), shown with its result.
   const [runEgress, setRunEgress] = useState<RunEgress | null>(null);
@@ -626,6 +628,9 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   if (view === "busy") {
     return (
       <div ref={busyView} className="mx-auto flex max-w-[520px] scroll-mt-24 flex-col items-center py-8 text-center" aria-live="polite">
+        {/* MACHINE SLOT: the pre-rendered working machine (src/components/Machine.tsx, built separately) goes in
+            Processing's paper tray (.tk-machine, about 360x240, above the progress bar). Until it lands the tray
+            holds the current working scene; the bar, percentage and Cancel stay as they are. */}
         <Processing tool={tool.id} value={progress.value} label={officeLine ?? progress.label} files={files} />
         {fileStates.length > 1 && fileStates.some((st) => st !== "wait") && (
           <ul aria-label={t("ws.fileQueue")} className="mt-6 max-h-[40vh] w-full overflow-y-auto rounded-xl border border-line bg-surface text-start text-[14px]">
@@ -857,7 +862,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
             <ImagePicker key={items[0].id} file={files[0]} level={String(options.level)} plan={(options.imagePlan ?? {}) as Record<string, ImageChoice>} setPlan={(p) => setOptions((o) => ({ ...o, imagePlan: p }))} />
           )}
         </div>
-        <aside className="card h-max p-5 min-[860px]:sticky min-[860px]:top-[88px] min-[860px]:max-h-[calc(100svh-176px)] min-[860px]:overflow-y-auto">
+        <aside id="ws-opts" data-sheet={optsOpen ? "open" : "shut"} className="ws-opts card h-max p-5 min-[860px]:sticky min-[860px]:top-[88px] min-[860px]:max-h-[calc(100svh-176px)] min-[860px]:overflow-y-auto">
           <p className="mb-5 text-[14px] font-medium">{t("ws.options")}</p>
           {savedLine}
           <Options restore defs={tool.options} values={options} notes={notes} onChange={setOpt} />
@@ -866,6 +871,11 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       </div>
       {/* The action stays in reach at the bottom of the window (a short window pushes the options panel's end below the fold). */}
       <div data-sticky-action className="sticky bottom-0 z-30 -mx-4 mt-6 border-t border-line bg-[color-mix(in_oklab,var(--bg)_92%,transparent)] px-4 py-3 backdrop-blur min-[860px]:mx-0 min-[860px]:ms-auto min-[860px]:w-[340px] min-[860px]:rounded-t-2xl min-[860px]:border-x min-[860px]:px-5">
+        {tool.options.length > 0 && (
+          <button type="button" className="tk-grab tk-grab-ws" aria-expanded={optsOpen} aria-controls="ws-opts" onClick={() => setOptsOpen((v) => !v)}>
+            <span aria-hidden className="tk-grab-bar" />{t("ws.options")}<span aria-hidden className="tk-grab-chev" />
+          </button>
+        )}
         <button className="btn btn-primary btn-lg w-full" onClick={start}>
           {t(`tool.${tool.id}.action`)} <ArrowRight size={18} className="rtl:rotate-180" />
         </button>

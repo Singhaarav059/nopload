@@ -302,7 +302,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const needsButton = !auto || (fileInput && tool.live === false) || firstMode;
   const action = tool.actionLabel ?? (tool.input === "none" ? kui(s, "ws.generate") : fileInput ? (tool.input === "files" && files.length > 1 ? kui(s, "ws.processN", { n: files.length }) : kui(s, "ws.processFile")) : kui(s, "ws.run"));
   const button = needsButton && (
-    <div className="grid gap-2">
+    <div className="grid gap-2 kw-go-row">
       {firstMode && !auto && <button type="button" className="btn" onClick={() => run(true)} disabled={busy} data-kit-preview-first>{kui(s, "ws.previewFirst")}</button>}
       <button type="button" className="btn btn-primary kw-go" onClick={() => { if (firstMode) { setPreviewFirst(false); if (!auto) run(); } else run(); }} disabled={busy || (fileInput && !files.length)} data-kit-run>
         {busy ? <Loader2 size={16} className="animate-spin" /> : tool.input === "none" ? <RotateCcw size={16} /> : <Play size={16} />}
@@ -319,6 +319,8 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const panel = visible.length > 0 || needsButton || !!firstToggle;
   const hist = useHistory(o, setO);
   const [keysOpen, setKeysOpen] = useShortcuts({ run: needsButton ? () => run(firstMode && !auto) : undefined, stop, h: hist, busy });
+  // Phones: the settings are a bottom sheet (tactile.css), folded to its handle and the run button until opened.
+  const [sheet, setSheet] = useState(false);
 
   return (
     <KitWordsProvider value={{ s, lang: locale }}>
@@ -337,7 +339,9 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
         {fileInput && <Tray tool={trayTool} files={files} setFiles={setFiles} status={status} onRetry={tool.input === "files" ? retry : undefined} widen={widen} />}
         {fileInput && tool.box && files[0] && (!tool.box.when || tool.box.when.is.includes(o[tool.box.when.key])) && <CropBox key={trayId(files[0])} file={files[0]} spec={tool.box} o={o} setO={setO} many={files.length > 1} />}
         {fileInput && tool.wave && files[0] && <WaveSelect key={trayId(files[0])} file={files[0]} spec={tool.wave} o={o} setO={setO} opts={tool.opts ?? []} many={files.length > 1} />}
-        {busy && progress > 0 && progress < 1 && <Working name={tool.name} slug={tool.slug} family={tool.family} file={files[0]} />}
+        {/* MACHINE SLOT: the pre-rendered working machine (src/components/Machine.tsx, built separately) goes in this
+            paper tray, about 360x240, above the progress bar. Until it lands the tray holds the current working icon. */}
+        {busy && progress > 0 && progress < 1 && <div className="tk-machine" data-machine-slot><Working name={tool.name} slug={tool.slug} family={tool.family} file={files[0]} /></div>}
         {busy && progress > 0 && progress < 1 && (
           <div className="grid gap-1.5" data-kit-progress>
             <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-brand transition-[width]" style={{ width: `${progress * 100}%` }} /></div>
@@ -357,7 +361,12 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
         </section>
       </div>
       {panel && (
-        <aside className="kw-panel" aria-label={kui(s, "ws.settings")} data-wait={(!fileInput && !!tool.run && !ran && !stopped) || undefined}>
+        <aside className="kw-panel" aria-label={kui(s, "ws.settings")} data-wait={(!fileInput && !!tool.run && !ran && !stopped) || undefined} data-sheet={visible.length > 0 ? (sheet ? "open" : "shut") : undefined}>
+          {visible.length > 0 && (
+            <button type="button" className="tk-grab" aria-expanded={sheet} onClick={() => setSheet((v) => !v)}>
+              <span aria-hidden className="tk-grab-bar" />{kui(s, "ws.settings")}<span aria-hidden className="tk-grab-chev" />
+            </button>
+          )}
           {visible.length > 0 && (
             <div className="kw-panel-head">
               <h2 className="kw-panel-title">{kui(s, "ws.settings")}</h2>
