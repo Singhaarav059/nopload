@@ -1,0 +1,350 @@
+/* ===================================================================================================
+   MECHANISMS (12-08): the site's parts drawn as the tools and objects they stand for, and one small
+   motion vocabulary for them. Imported after hue.css; colour comes from the family ramps ([data-ramp]),
+   gradients only along one ramp.
+
+   Motion vocabulary (use these, don't invent new curves):
+     unfold     paper opening along a crease: rotateX about the crease with perspective
+     slide-out  a drawer pulled toward you: translate on --m-spring, back in on --m-out
+     flip       an index card turned over: rotateY about its middle
+     fan        file folders: each one slides out of the stack on its own
+     feed       a receipt / slip coming out of a slot: clip from the slot edge plus a short translate
+   Rules: transform, opacity and clip-path only. Hover/focus motion is a transition (interruptible:
+   it retargets from where it is). Keyframes are for once-only entrances (scroll-driven, never on the
+   LCP element) and for a keyed flip. Under prefers-reduced-motion everything sits in its final state.
+   =================================================================================================== */
+
+:root {
+  /* a spring with a 1.5% overshoot (damping 0.8, response 0.4 s; settles in ~510 ms): things you pull */
+  --m-spring: linear(0, 0.027, 0.096, 0.188, 0.291, 0.397, 0.499, 0.593, 0.677, 0.75, 0.811, 0.862, 0.903, 0.936, 0.961, 0.98, 0.994, 1.003, 1.009, 1.013, 1.015, 1.015, 1.015, 1.014, 1.012, 1.011, 1.009, 1.007, 1.006, 1.005, 1.004, 1.003, 1);
+  /* critically damped (response 0.35 s; ~470 ms): things that settle without a bounce */
+  --m-settle: linear(0, 0.068, 0.208, 0.362, 0.504, 0.624, 0.72, 0.795, 0.851, 0.893, 0.924, 0.946, 0.962, 0.973, 0.981, 0.987, 0.991, 0.994, 0.996, 0.997, 1);
+  --m-out: cubic-bezier(0.23, 1, 0.32, 1);      /* returns and exits: fast start */
+  --m-fall: cubic-bezier(0.45, 0, 0.9, 0.55);   /* a flap falling under its own weight */
+  --m-press: 120ms;   /* press feedback */
+  --m-quick: 220ms;   /* going back in */
+  --m-slide: 520ms;   /* a drawer or folder coming out (the spring's settle time) */
+  --m-unfold: 600ms;  /* a crease opening */
+  --m-flip: 420ms;    /* a card turning */
+  /* materials */
+  --m-paper: #FFFEFA;
+  --m-paper-2: #F4F1E8;
+  --m-paper-ink: #1F2B4D;
+  --m-paper-line: rgb(31 43 77 / 0.1);
+  --m-metal: linear-gradient(180deg, #FFFFFF 0%, #E3E7EE 45%, #B9C1CD 100%);
+  --m-screw: radial-gradient(circle at 40% 35%, #FFFFFF 0 1px, #C9CFD9 1.5px 2.6px, rgb(0 0 0 / 0.35) 3px, transparent 3.5px);
+}
+:root[data-theme="dark"] { --m-paper: #EDEAE2; --m-paper-2: #E0DCD2; --m-metal: linear-gradient(180deg, #D9DEE6 0%, #A9B2BF 50%, #7F8999 100%); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --m-paper: #EDEAE2; --m-paper-2: #E0DCD2; --m-metal: linear-gradient(180deg, #D9DEE6 0%, #A9B2BF 50%, #7F8999 100%); } }
+
+/* ---------------------------------------------------------------- reusable motions */
+/* unfold: the element opens down from a crease at its top edge as it scrolls into view (once per pass;
+   at rest without scroll-timeline support). The parent gives the perspective. */
+@keyframes m-unfold { from { transform: rotateX(-72deg); opacity: 0.25; } to { transform: none; opacity: 1; } }
+@keyframes m-feed { from { clip-path: inset(0 0 100% 0); transform: translateY(-14px); } to { clip-path: inset(0); transform: none; } }
+@keyframes m-flip { from { transform: rotateY(-88deg); opacity: 0.4; } to { transform: none; opacity: 1; } }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .m-unfold { transform-origin: 50% 0; animation: m-unfold linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
+    .m-feed { animation: m-feed linear both; animation-timeline: view(); animation-range: entry 10% cover 35%; }
+  }
+}
+.m-persp { perspective: 900px; }
+
+/* ================================================================ HOME: the bento */
+/* layout: the cabinet beside the counter; the meter (wide: dial left, its receipt right) beside the
+   departures board; the ticket rail across the bottom */
+@media (min-width: 1081px) {
+  .b-bento .b-fams { grid-column: 1 / span 2; grid-row: 1; }
+  .b-bento .b-demo { grid-column: 3 / span 2; grid-row: 1; }
+  .b-bento .b-proof { grid-column: 1 / span 2; grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-content: start; }
+  .b-bento .b-proof > * { grid-column: 2; }
+  .b-bento .b-proof > .b-tile-h { grid-column: 1 / -1; }
+  .b-bento .b-proof > .mc-meter { grid-column: 1; grid-row: 2 / span 5; align-self: start; margin: 0; }
+  .b-bento .b-langs { grid-column: 3 / span 2; grid-row: 2; }
+  .b-bento .b-recent { grid-column: 1 / -1; grid-row: 3; }
+}
+@media (max-width: 1080px) { .b-bento .b-fams { grid-column: 1 / -1; } }
+
+/* ---------------------------------------------------------------- the card-catalogue cabinet */
+.mc-cab-tile { overflow: visible; }
+.mc-cab { position: relative; display: flex; flex-direction: column; margin-top: 4px; padding: 14px 12px 12px; border-radius: 14px;
+  background: radial-gradient(120% 60% at 30% 0%, rgb(255 255 255 / 0.12), transparent 60%), linear-gradient(180deg, var(--h4) 0%, var(--h3) 30%, var(--h2) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 -2px 0 rgb(0 0 0 / 0.25), 0 1px 1px rgb(0 0 0 / 0.12), 0 22px 30px -22px rgb(14 21 32 / 0.6); }
+/* the top board, a shade lighter and a little wider than the carcass */
+.mc-cab::before { content: ""; position: absolute; left: -4px; right: -4px; top: -6px; height: 10px; border-radius: 6px; background: linear-gradient(180deg, var(--h5), var(--h4)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 2px 3px rgb(0 0 0 / 0.25); }
+/* the plinth's two feet */
+.mc-cab::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: -7px; height: 7px; background: linear-gradient(90deg, var(--h2) 0 28px, transparent 28px calc(100% - 28px), var(--h2) calc(100% - 28px)); border-radius: 0 0 3px 3px; }
+.mc-cab-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 74px; gap: 10px; }
+/* each slot is the opening in the carcass the drawer sits in */
+.mc-slot { position: relative; z-index: 1; border-radius: 7px; background: linear-gradient(180deg, var(--h1), color-mix(in srgb, var(--h1) 70%, var(--h2))); box-shadow: inset 0 3px 6px rgb(0 0 0 / 0.55); }
+.mc-slot:hover, .mc-slot:focus-within { z-index: 3; }
+.mc-dw { position: absolute; inset: 1px; display: block; border-radius: 6px; color: var(--m-paper-ink); -webkit-tap-highlight-color: transparent; }
+.mc-dw:focus-visible { outline: none; }
+.mc-dw:focus-visible .mc-dw-front { outline: 2px solid #FFC47A; outline-offset: 2px; }
+
+/* the drawer front: its family's ramp, lit from above */
+.mc-dw-front { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-rows: auto 1fr; align-items: start; justify-items: center; padding: 9px 10px 8px; border-radius: 6px;
+  background: radial-gradient(110% 70% at 30% 0%, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0) 62%), linear-gradient(180deg, var(--h4) 0%, var(--h3) 46%, var(--hd) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), inset 0 -2px 0 rgb(0 0 0 / 0.2), 0 1px 0 rgb(0 0 0 / 0.3);
+  transform-origin: 50% 100%;
+  transition: transform var(--m-quick) var(--m-out); }
+/* the shadow the pulled drawer throws on the cabinet below it (opacity only) */
+.mc-dw-front::after { content: ""; position: absolute; left: 6%; right: 6%; bottom: -10px; height: 12px; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / 0.45), transparent); opacity: 0; transition: opacity var(--m-quick) var(--m-out); }
+/* the label holder: a pressed-metal frame with two rivets, holding a paper card with the family's name */
+.mc-dw-holder { position: relative; display: block; width: min(100%, 132px); padding: 2px; border-radius: 4px; background: var(--m-metal); box-shadow: 0 1px 1px rgb(0 0 0 / 0.35), inset 0 -1px 0 rgb(0 0 0 / 0.15); }
+.mc-dw-holder::before, .mc-dw-holder::after { content: ""; position: absolute; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--m-screw); }
+.mc-dw-holder::before { left: -9px; }
+.mc-dw-holder::after { right: -9px; }
+.mc-dw-name { display: block; padding: 3px 6px 2px; border-radius: 2px; background: linear-gradient(180deg, var(--m-paper-2), var(--m-paper) 40%); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.18);
+  font: 600 12.5px/1.25 var(--b-sans); color: var(--m-paper-ink); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the cup pull */
+.mc-dw-pull { position: absolute; left: 50%; bottom: 10px; width: 36px; height: 11px; margin-left: -18px; border-radius: 3px 3px 18px 18px; background: var(--m-metal); box-shadow: 0 2px 2px rgb(0 0 0 / 0.35), inset 0 -3px 3px rgb(0 0 0 / 0.18); }
+.mc-dw-pull::after { content: ""; position: absolute; left: 5px; right: 5px; top: 2px; height: 4px; border-radius: 0 0 8px 8px; background: rgb(0 0 0 / 0.28); }
+/* the count plate: engraved, stamped into a small plate at the corner */
+.mc-dw-plate { position: absolute; inset-inline-end: 7px; bottom: 7px; display: inline-grid; place-items: center; min-width: 26px; height: 17px; padding: 0 4px; border-radius: 3px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--h1) 60%, var(--h2)), var(--h2)); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5), 0 1px 0 rgb(255 255 255 / 0.25); }
+.mc-dw-plate b { font: 600 11px/1 var(--b-mono); color: var(--h6); font-variant-numeric: tabular-nums; text-shadow: 0 -1px 0 rgb(0 0 0 / 0.5); }
+
+/* the drawer's inside, standing behind the front: index cards, a guide card every fourth */
+.mc-dw-tray { position: absolute; left: 7%; right: 7%; bottom: calc(100% - 12px); height: 25px; z-index: 1; overflow: hidden;
+  clip-path: polygon(4% 0, 96% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--h1) 80%, black), var(--h1) 70%, var(--h2));
+  transform: translateY(20px); transition: transform var(--m-quick) var(--m-out); }
+.mc-dw-tray i { position: absolute; left: 7%; right: 7%; bottom: calc(1px + var(--j) * 1.45px); height: 11px; border-radius: 1.5px 1.5px 0 0;
+  background: linear-gradient(180deg, var(--m-paper), var(--m-paper-2)); box-shadow: 0 -1px 0 rgb(0 0 0 / 0.22);
+  transform: scaleX(calc(1 - var(--j) * 0.014)); }
+.mc-dw-tray i::before { content: ""; position: absolute; left: var(--tab); top: -3px; width: 24%; height: 4px; border-radius: 2px 2px 0 0; background: inherit; }
+.mc-dw-tray i:nth-child(4n + 2) { background: linear-gradient(180deg, var(--h5), var(--h4)); }
+
+/* pulled out: the front comes toward you and drops a little, the inside shows over the drawer above */
+@media (hover: hover) and (pointer: fine) {
+  .mc-dw:hover .mc-dw-front { transform: translateY(7px) scale(1.045); transition: transform var(--m-slide) var(--m-spring); }
+  .mc-dw:hover .mc-dw-front::after { opacity: 1; transition-duration: var(--m-slide); }
+  .mc-dw:hover .mc-dw-tray { transform: translateY(2px); transition: transform var(--m-slide) var(--m-spring); }
+}
+.mc-dw:focus-visible .mc-dw-front { transform: translateY(7px) scale(1.045); transition: transform var(--m-slide) var(--m-spring); }
+.mc-dw:focus-visible .mc-dw-front::after { opacity: 1; }
+.mc-dw:focus-visible .mc-dw-tray { transform: translateY(2px); transition: transform var(--m-slide) var(--m-spring); }
+.mc-dw:active .mc-dw-front { transform: translateY(4px) scale(1.02); transition-duration: var(--m-press); }
+@media (max-width: 520px) {
+  .mc-cab-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 68px; }
+}
+
+/* ---------------------------------------------------------------- the word counter: a sheet over tally counters */
+.mc-sheet.b-demo-area { background-color: var(--m-paper); color: var(--m-paper-ink);
+  background-image: repeating-linear-gradient(180deg, transparent 0 22.25px, color-mix(in srgb, var(--h4) 30%, transparent) 22.25px 23.25px);
+  background-position: 0 11px; background-attachment: local; border-color: color-mix(in srgb, var(--h4) 30%, transparent);
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.04), 0 10px 18px -14px rgb(46 26 5 / 0.45); }
+.mc-sheet.b-demo-area:focus { background-color: var(--m-paper); }
+:root[data-theme="dark"] .mc-sheet.b-demo-area, :root[data-theme="dark"] .mc-sheet.b-demo-area:focus { background-color: var(--b-sunk); color: var(--b-ink); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mc-sheet.b-demo-area, :root:not([data-theme="light"]) .mc-sheet.b-demo-area:focus { background-color: var(--b-sunk); color: var(--b-ink); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04); } }
+.mc-counters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.mc-counter { display: grid; justify-items: start; gap: 6px; min-width: 0; }
+.mc-counter-l { font-size: 12.5px; color: var(--b-ink-3); }
+/* the housing: a brass-toned plate in the tile's ramp, with a screw at each end */
+.mc-odo { position: relative; display: inline-flex; gap: 2px; padding: 4px 12px; border-radius: 7px;
+  background: linear-gradient(180deg, var(--h5) 0%, var(--h4) 55%, var(--h3) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -1px 0 rgb(0 0 0 / 0.2), 0 2px 4px -1px rgb(46 26 5 / 0.35); }
+.mc-odo::before, .mc-odo::after { content: ""; position: absolute; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--m-screw); }
+.mc-odo::before { left: 3px; }
+.mc-odo::after { right: 3px; }
+/* each wheel: a drum seen through its window, shaded top and bottom */
+.mc-odo-d { position: relative; display: block; width: 0.78em; height: 1.3em; overflow: hidden; border-radius: 3px; font: 600 22px/1.3 var(--b-mono); color: var(--m-paper-ink); text-align: center;
+  background: linear-gradient(180deg, #BDB6A6 0%, var(--m-paper) 30%, var(--m-paper) 70%, #BDB6A6 100%); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.4); }
+.mc-odo-d::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(0 0 0 / 0.22), transparent 28%, transparent 72%, rgb(0 0 0 / 0.22)); pointer-events: none; }
+.mc-odo-d[data-lead] { color: color-mix(in srgb, var(--m-paper-ink) 35%, transparent); }
+.mc-odo-strip { display: flex; flex-direction: column; transform: translateY(calc(var(--d) * -1.3em)); transition: transform var(--m-slide) var(--m-spring); }
+.mc-odo-strip span { display: block; height: 1.3em; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .mc-counters { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+  .mc-odo-d { font-size: 19px; }
+}
+
+/* ---------------------------------------------------------------- the privacy meter */
+.mc-meter { position: relative; display: grid; justify-items: center; margin: 2px 0 8px; padding: 10px 10px 8px; border-radius: 120px 120px 14px 14px;
+  background: radial-gradient(90% 70% at 50% 100%, rgb(255 255 255 / 0.1), transparent 70%), linear-gradient(180deg, color-mix(in srgb, var(--h1) 55%, transparent), color-mix(in srgb, var(--h1) 20%, transparent));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 0 0 1px rgb(255 255 255 / 0.1), inset 0 8px 18px -8px rgb(0 0 0 / 0.5); }
+.mc-dial { display: block; width: 100%; max-width: 220px; height: auto; overflow: visible; }
+.mc-dial-arc { fill: none; stroke: rgb(255 255 255 / 0.3); stroke-width: 1.5; }
+.mc-tick { stroke: rgb(255 255 255 / 0.45); stroke-width: 1.2; stroke-linecap: round; }
+.mc-tick-b { stroke: var(--h6); stroke-width: 2; }
+.mc-dial-t { fill: var(--h5); font: 500 9px var(--b-mono); text-anchor: middle; }
+.mc-needle { transform-box: view-box; transform-origin: 100px 100px; transform: rotate(var(--a)); transition: transform 900ms var(--m-spring); }
+.mc-needle path { fill: var(--b-tan); filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.4)); }
+.mc-hub { fill: var(--h6); stroke: rgb(0 0 0 / 0.25); }
+.mc-hub-pin { fill: var(--h2); }
+.mc-meter .b-proof-n { margin: -2px 0 0; }
+.mc-meter .b-proof-n b { font-size: 30px; }
+.mc-meter .b-proof-n span { font-size: 16px; }
+.mc-meter .mc-meter-note { margin-top: 4px; text-align: center; }
+.b-proof .mc-rcpt { margin-top: 0; }
+/* the receipt the meter prints: paper with a torn edge */
+.mc-rcpt { margin-top: 12px; padding: 6px 12px 12px; border-radius: 3px 3px 0 0; background: var(--m-paper); color: var(--m-paper-ink);
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 5px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 10px 5px repeat-x;
+          mask: linear-gradient(#000 0 0) top / 100% calc(100% - 5px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 10px 5px repeat-x; }
+.mc-rcpt div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 0; font-size: 12.5px; line-height: 1.35; }
+.mc-rcpt div + div { border-top: 1px dashed rgb(31 43 77 / 0.25); }
+.mc-rcpt b { font: 600 13px var(--b-mono); font-variant-numeric: tabular-nums; }
+.b-proof .mc-rcpt + .b-note { margin-top: 10px !important; }
+
+/* ---------------------------------------------------------------- languages: a split-flap board */
+.mc-flap { position: relative; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 18px; border-radius: 10px;
+  background: linear-gradient(180deg, var(--h2), var(--h1)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 -2px 0 rgb(0 0 0 / 0.3), 0 8px 16px -10px rgb(36 16 61 / 0.6); }
+.mc-flap::before, .mc-flap::after { content: ""; position: absolute; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--m-screw); }
+.mc-flap::before { left: 6px; }
+.mc-flap::after { right: 6px; }
+.mc-flap-code { flex: none; display: grid; place-items: center; min-width: 34px; height: 40px; padding: 0 4px; border-radius: 5px; background: linear-gradient(180deg, var(--h3), var(--h2)); font: 500 12px var(--b-mono); color: var(--h6); box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.3); }
+.mc-flap-unit { position: relative; flex: 1; min-width: 0; height: 40px; perspective: 320px; }
+.mc-flap-unit::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; margin-top: -0.5px; background: rgb(0 0 0 / 0.32); box-shadow: 0 1px 0 rgb(255 255 255 / 0.06); z-index: 3; }
+.mc-flap-half { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 10px; border-radius: 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font: 600 18px/40px var(--b-sans); color: var(--h6); background: linear-gradient(180deg, color-mix(in srgb, var(--h3) 70%, var(--h2)) 0%, var(--h2) 50%, color-mix(in srgb, var(--h2) 80%, var(--h1)) 100%);
+  backface-visibility: hidden; }
+.mc-flap-top { clip-path: inset(0 0 50% 0); transform-origin: 50% 50%; }
+.mc-flap-bot { clip-path: inset(50% 0 0 0); transform-origin: 50% 50%; }
+.mc-flap-fall, .mc-flap-land { display: none; }
+@keyframes m-flap-fall { from { transform: rotateX(0); } to { transform: rotateX(-90deg); } }
+@keyframes m-flap-land { from { transform: rotateX(90deg); } to { transform: none; } }
+.mc-flap-unit[data-turn] .mc-flap-fall { display: flex; z-index: 2; animation: m-flap-fall 130ms var(--m-fall) both; }
+.mc-flap-unit[data-turn] .mc-flap-land { display: flex; z-index: 2; animation: m-flap-land 260ms 130ms var(--m-spring) both; }
+.b-langs-list a { min-height: 32px; }
+.b-langs-list a:focus-visible { outline: 2px solid var(--h-focus); outline-offset: 2px; border-radius: 3px; }
+
+/* ---------------------------------------------------------------- recent files: slips on a ticket rail */
+.b-recent .tk-recent { display: block; }
+.mc-rail { position: relative; padding-top: 10px; }
+.mc-rail-bar { position: absolute; z-index: 2; left: 0; right: 0; top: 0; height: 18px; border-radius: 5px;
+  background: var(--m-screw) 8px 50% / 8px 8px no-repeat, var(--m-screw) calc(100% - 8px) 50% / 8px 8px no-repeat, linear-gradient(180deg, var(--h6) 0%, var(--h5) 40%, var(--h4) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8), inset 0 -1px 0 rgb(0 0 0 / 0.2), 0 3px 4px -1px rgb(11 42 61 / 0.35); }
+.mc-slips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; padding: 0 20px; }
+.mc-slip { position: relative; perspective: 700px; transform: rotate(calc((var(--i, 1) - 1) * 0.9deg)); transform-origin: 50% 0; }
+.mc-slip-open { display: block; width: 100%; padding: 0; text-align: start; background: none; border: 0; color: var(--m-paper-ink); transform-style: preserve-3d; }
+.mc-slip-open:focus-visible { outline: 2px solid var(--h-focus); outline-offset: 3px; border-radius: 3px; }
+.mc-slip-top { display: grid; gap: 4px; padding: 16px 44px 10px 14px; background: var(--m-paper); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+.mc-slip-h { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #6B7080; }
+.mc-slip-when { font-variant-numeric: tabular-nums; }
+.mc-slip-file { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-slip-note { font-size: 14px; line-height: 1.5; color: #4E5466; }
+/* the lower half, folded back at the crease until you point at it */
+.mc-slip-fold { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 14px 16px; background: linear-gradient(180deg, rgb(0 0 0 / 0.07), transparent 10px), var(--m-paper-2);
+  transform-origin: 50% 0; transition: transform var(--m-quick) var(--m-out);
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 5px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 10px 5px repeat-x;
+          mask: linear-gradient(#000 0 0) top / 100% calc(100% - 5px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 10px 5px repeat-x; }
+.mc-slip-size { font: 400 13px/1.45 var(--b-sans); font-variant-numeric: tabular-nums; }
+.mc-slip-size span { color: #6B7080; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .mc-slip-fold { transform: rotateX(-74deg); }
+  .mc-slip:hover .mc-slip-fold, .mc-slip:focus-within .mc-slip-fold { transform: none; transition: transform var(--m-unfold) var(--m-spring); }
+}
+.mc-slip-x { position: absolute; top: 12px; inset-inline-end: 6px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: #6B7080; }
+.mc-slip-x::before { content: ""; position: absolute; inset: -6px; }
+.mc-slip-x:hover { background: rgb(31 43 77 / 0.06); color: var(--m-paper-ink); }
+.mc-rail-empty .mc-slip-blank { width: min(440px, calc(100% - 40px)); margin-inline-start: 20px; }
+.mc-rail .tk-rc-clear { display: block; margin: 12px 0 0 auto; }
+@media (max-width: 640px) { .mc-slips { grid-template-columns: 1fr; gap: 12px; padding: 0 12px; } .mc-slip { transform: none; } }
+
+/* ---------------------------------------------------------------- questions: a card file */
+.mc-faq { align-items: start; }
+.mc-faq-box ul { position: relative; gap: 0; padding: 0 0 22px; }
+/* the box's front panel, covering the cards' lower edges */
+.mc-faq-box ul::after { content: ""; position: absolute; left: -10px; right: -10px; bottom: 0; height: 26px; z-index: 30; border-radius: 4px 4px 10px 10px;
+  background: linear-gradient(180deg, var(--h3), var(--h2)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 10px 18px -12px rgb(9 23 71 / 0.6); }
+.mc-faq-box li { position: relative; z-index: calc(1 + var(--i)); margin-top: -6px; }
+.mc-faq-box li:first-child { margin-top: 0; }
+.mc-faq-box li > button { position: relative; gap: 12px; min-height: 48px; padding: 10px 14px 14px; border-radius: 8px 8px 0 0; background: var(--m-paper) !important; color: #4E5466; font-size: 16px; line-height: 1.35;
+  box-shadow: 0 -1px 0 rgb(31 43 77 / 0.12), 0 -6px 10px -8px rgb(31 43 77 / 0.35); transition: transform var(--m-quick) var(--m-out); }
+.mc-faq-box li > button::before { display: none; }
+.mc-faq-box li > button[data-on] { color: var(--m-paper-ink); transform: translateY(-6px); transition: transform var(--m-slide) var(--m-spring); }
+.mc-faq-box li > button:focus-visible { outline: 2px solid var(--h-focus); outline-offset: 2px; }
+.mc-faq-n { flex: none; display: inline-grid; place-items: center; min-width: 28px; height: 20px; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--h5) 35%, var(--m-paper)); font: 500 11px var(--b-mono); color: var(--h2); font-variant-numeric: tabular-nums; translate: 0 1px; }
+.mc-faq-box li > button[data-on] .mc-faq-n { background: linear-gradient(180deg, var(--h4), var(--h3)); color: #fff; }
+.mc-faq-stage { position: sticky; top: 120px; perspective: 1400px; }
+.mc-faq-card { position: relative; padding: 22px 28px 28px; border-radius: 6px; background: var(--m-paper); color: var(--m-paper-ink);
+  background-image: linear-gradient(color-mix(in srgb, var(--h4) 60%, transparent) 0 0), repeating-linear-gradient(180deg, transparent 0 35px, color-mix(in srgb, var(--h4) 22%, transparent) 35px 36px);
+  background-position: 0 62px, 0 70px; background-size: 100% 2px, 100% calc(100% - 70px - 28px); background-repeat: no-repeat; box-shadow: 0 1px 2px rgb(16 24 40 / 0.08), 0 24px 40px -28px rgb(9 23 71 / 0.5); }
+.mc-faq-card[data-turn] { animation: m-flip var(--m-flip) var(--m-spring) both; }
+.mc-faq-q { display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 0 0 14px; font-size: 14px; font-weight: 500; color: #4E5466; }
+.mc-faq-q span { font: 500 12px var(--b-mono); color: var(--h3); }
+.mc-faq .h2-faq-answer { position: static; max-width: 34ch; font-size: clamp(20px, 1.8vw, 26px); line-height: 36px; color: var(--m-paper-ink); }
+.mc-faq .h2-faq-inline:not([hidden]) { padding: 0 14px 12px 54px; background: var(--m-paper); color: var(--m-paper-ink) !important; margin: 0 !important; }
+@media (max-width: 760px) { .mc-faq-stage { display: none; } .mc-faq-box li > button[data-on] { transform: none; } }
+
+/* ---------------------------------------------------------------- the hero search: a drawer of suggestions */
+/* the hero clips its decoration; while the drawer is out it may hang below the hero, and the
+   decoration steps back */
+.b-hero:has(.hs-list) { overflow: visible; z-index: 20; }
+.b-hero .tk-hs-wrap { position: relative; z-index: 5; }
+.b-hero > .hue-stack { transition: opacity 160ms linear; }
+.b-hero:has(.hs-list) > .hue-stack { opacity: 0; }
+.tk-home .hs-list { background: #FFFFFF !important; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 1px 2px rgb(16 24 40 / 0.08), 0 28px 48px -24px rgb(4 10 40 / 0.55) !important; }
+:root[data-theme="dark"] .tk-home .hs-list { background: #161618 !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tk-home .hs-list { background: #161618 !important; } }
+.tk-home .hs-list { transform-origin: 50% 0; transition: transform var(--m-slide) var(--m-spring), clip-path 320ms var(--m-out), opacity 160ms linear; }
+.tk-home .hs-list::before { content: ""; position: absolute; left: 18px; right: 18px; top: -5px; height: 5px; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, var(--h5), var(--h4)); }
+@starting-style { .tk-home .hs-list { transform: translateY(-10px); clip-path: inset(0 0 100% 0 round 14px); opacity: 0.6; } }
+
+/* ================================================================ TOOL PAGES */
+/* what to do next: hanging file folders, each with its tab, sliding out of the stack */
+.tk-side ul { gap: 0; }
+.tk-side li { position: relative; z-index: calc(10 - var(--i, 0)); }
+.tk-side li + li { margin-top: -4px; }
+.tk-side .tk-sc { position: relative; margin-top: 10px; border-radius: 4px 10px 10px 10px; background: linear-gradient(180deg, var(--h-tint-2), var(--h-tint) 40%, var(--b-raised)); border-color: var(--h-line);
+  transition: transform var(--m-quick) var(--m-out), border-color var(--b-fast) var(--b-ease); }
+.tk-side .tk-sc::before { content: ""; position: absolute; top: -9px; inset-inline-start: -1px; width: 42%; height: 10px; border: 1px solid var(--h-line); border-bottom: 0; border-radius: 6px 8px 0 0; background: var(--h-tint-2); }
+@media (hover: hover) and (pointer: fine) {
+  .tk-side .tk-sc:hover { transform: translateX(-10px); transition: transform var(--m-slide) var(--m-spring), border-color var(--b-fast) var(--b-ease); }
+  [dir="rtl"] .tk-side .tk-sc:hover { transform: translateX(10px); }
+}
+.tk-side .tk-sc:focus-visible { transform: translateX(-10px); transition: transform var(--m-slide) var(--m-spring); }
+[dir="rtl"] .tk-side .tk-sc:focus-visible { transform: translateX(10px); }
+
+/* how it works: a folded leaflet, panel by panel, opening as it comes into view */
+.tk-tool .tk-steps { gap: 0; perspective: 900px; }
+.tk-tool .tk-steps li { position: relative; margin-inline: -12px; padding: 12px; background: var(--b-raised); }
+.tk-tool .tk-steps li:nth-child(even) { background: color-mix(in srgb, var(--h-tint) 60%, var(--b-raised)); }
+.tk-tool .tk-steps li + li { border-top: 1px dashed var(--h-line); }
+.tk-tool .tk-steps li::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 10px; background: linear-gradient(180deg, rgb(0 0 0 / 0.06), transparent); pointer-events: none; }
+.tk-tool .tk-steps li:first-child::after { content: none; }
+
+/* questions: index cards; an answer unfolds under its question */
+.tk-faq { perspective: 800px; }
+.tk-faq[open] p { transform-origin: 50% 0; animation: m-unfold var(--m-unfold) var(--m-spring) both; }
+
+/* ================================================================ FAMILY PAGES: the tray unfolds into the grid */
+.tk-desk .tk-objs { perspective: 1100px; }
+
+/* ================================================================ 404: a sheet slipping off the desk */
+.mc-nf { position: relative; height: 180px; width: 200px; overflow: visible; }
+.tk-nf .mc-nf::before { content: none; }
+.mc-nf-desk { position: absolute; left: 0; right: 36px; top: 108px; height: 14px; border-radius: 3px 3px 0 0; background: linear-gradient(180deg, var(--h5), var(--h4) 40%, var(--h3)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 10px 18px -10px rgb(14 21 32 / 0.5); }
+.mc-nf-desk::after { content: ""; position: absolute; left: 14px; top: 14px; width: 10px; height: 58px; background: linear-gradient(90deg, var(--h3), var(--h2)); border-radius: 0 0 2px 2px; }
+.mc-nf-sheet { position: absolute; left: 34px; top: 34px; width: 74px; transform-origin: 100% 100%; transform: translate(58px, 18px) rotate(34deg); }
+.mc-nf-sheet .pp { display: block; width: 74px; height: auto; filter: drop-shadow(0 6px 8px rgb(14 21 32 / 0.25)); }
+@keyframes m-slip-off {
+  0% { transform: translate(0, 0) rotate(0); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+  55% { transform: translate(44px, 0) rotate(3deg); animation-timing-function: var(--m-spring); }
+  100% { transform: translate(58px, 18px) rotate(34deg); }
+}
+@media (prefers-reduced-motion: no-preference) { .mc-nf-sheet { animation: m-slip-off 1500ms 400ms both; } }
+@media (max-width: 640px) { .mc-nf { height: 150px; } }
+
+/* ================================================================ FOOTER: the drawer front */
+.tk-ft { overflow: clip; }
+.mc-ft-pull { position: absolute; left: 50%; top: 10px; width: 72px; height: 14px; margin-left: -36px; border-radius: 3px 3px 22px 22px; background: linear-gradient(180deg, #D9E4FF 0%, #9FB4E6 55%, #6F84B8 100%); box-shadow: 0 3px 4px rgb(0 0 0 / 0.4), inset 0 -3px 4px rgb(0 0 0 / 0.2); }
+.mc-ft-pull::before, .mc-ft-pull::after { content: ""; position: absolute; top: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--m-screw); }
+.mc-ft-pull::before { left: -14px; }
+.mc-ft-pull::after { right: -14px; }
+.tk-ft .tk-ft-in:first-of-type { padding-top: 44px; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .tk-ft > .tk-ft-in { animation: m-feed linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+  }
+}
+
+/* ================================================================ reduced motion: final state, no movement */
+@media (prefers-reduced-motion: reduce) {
+  .mc-dw-front, .mc-dw-front::after, .mc-dw-tray, .mc-odo-strip, .mc-needle, .mc-slip-fold, .mc-faq-box li > button, .tk-side .tk-sc, .tk-home .hs-list { transition: none !important; }
+  .mc-flap-fall { display: none !important; }
+  .mc-flap-land { animation: none !important; transform: none !important; }
+  .mc-faq-card[data-turn], .tk-faq[open] p, .mc-nf-sheet { animation: none !important; }
+}

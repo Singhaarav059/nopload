@@ -22,7 +22,8 @@ import { Folders, type FolderData } from "@/components/tactile/Folders";
 import { RecentDesk } from "@/components/tactile/RecentDesk";
 import { LiveDemo, PrivacyProof } from "@/components/bench/Live";
 import { LOCALES } from "@/lib/i18n/locales";
-import { rampOf } from "@/lib/ramps";
+import { Cabinet } from "@/components/mech/Cabinet";
+import { LangBoard } from "@/components/mech/LangBoard";
 import { HueStack } from "@/components/HueStack";
 import { iconFor } from "@/lib/iconfor";
 import { FOLDER_COLOUR, FOLDER_ORDER } from "@/components/tactile/colours";
@@ -95,7 +96,6 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
     return { id: f.id, name: f.id === "pdf" ? "PDF" : f.name, n: f.n, c, d, tc, href, tools };
   });
 
-  const maxN = Math.max(...folders.map((f) => f.n));
   // The live demo is the Word Counter, as the kit lists it in this language.
   const wc = kitBySlug("word-counter");
   const demo = wc ? { name: localizeMeta(kitMeta(wc), kitMetaStrings).name, href: `/${kitAt}/${wc.slug}` } : null;
@@ -140,21 +140,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           <section className="tk-sec" aria-labelledby="b-bento-h">
             <div className="tk-lbl"><h2 id="b-bento-h">{t["home.benchTitle"]}</h2></div>
             <div className="b-bento">
-              <section className="b-tile b-fams" data-ramp="sapphire" aria-labelledby="b-fams-h">
-                <div className="b-tile-h"><h3 id="b-fams-h">{t["home.byFamily"]}</h3><span>{total}</span></div>
-                <ol className="b-bars">
-                  {[...folders].sort((x, y) => y.n - x.n).map((f) => (
-                    <li key={f.id}>
-                      <a href={f.href} className="b-bar" data-ramp={rampOf(f.id)} style={{ "--w": `${Math.round((f.n / maxN) * 100)}%` } as React.CSSProperties}>
-                        <i className="b-dot" aria-hidden />
-                        <span className="b-bar-name" lang={f.id === "pdf" ? undefined : "en"}>{f.name}</span>
-                        <span className="b-bar-n">{f.n}</span>
-                        <span className="b-bar-track" aria-hidden><span className="b-bar-fill" /></span>
-                      </a>
-                    </li>
-                  ))}
-                </ol>
-              </section>
+              <Cabinet title={t["home.byFamily"]} total={total} toolsWord={t["home.toolsWord"]} drawers={folders.map((f) => ({ id: f.id, name: f.name, n: f.n, href: f.href }))} />
               {demo && <LiveDemo href={demo.href} title={demo.name} />}
               <PrivacyProof />
               <section className="b-tile b-recent" data-ramp="arctic" aria-labelledby="tk-recent">
@@ -163,9 +149,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
               </section>
               <section className="b-tile b-langs" data-ramp="amethyst" aria-labelledby="b-langs-h">
                 <div className="b-tile-h"><h3 id="b-langs-h">{format(t["home.langTitle"], { n: LOCALES.length })}</h3></div>
-                <ul className="b-langs-list">
-                  {LOCALES.map((l) => <li key={l.code}><a href={`/${l.code}`} hrefLang={l.code} lang={l.code} aria-current={l.code === lang ? "true" : undefined}>{l.name}</a></li>)}
-                </ul>
+                <LangBoard current={lang} langs={LOCALES.map((l) => ({ code: l.code, name: l.name }))} />
               </section>
             </div>
           </section>

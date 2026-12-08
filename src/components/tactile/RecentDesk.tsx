@@ -49,31 +49,40 @@ export function RecentDesk() {
   };
   const size = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
 
+  // The rail (Mechanisms, 12-08): the files hang from a ticket rail like orders in a kitchen, each slip
+  // folded at its crease; pointing at or focusing one unfolds its lower half (the size and the page
+  // you were on). On touch screens and with reduced motion the slips hang open (src/app/mech.css, .mc-rail).
   if (!list?.length) {
     return (
-      <div className="tk-rc tk-rc-empty">
-        <Paper kind="stack" fit={[58, 72]} className="tk-rc-empty-art" />
-        <p>{t("home.recentEmpty")}</p>
+      <div className="mc-rail mc-rail-empty">
+        <span className="mc-rail-bar" aria-hidden />
+        <div className="mc-slip mc-slip-blank">
+          <span className="mc-slip-top"><span className="mc-slip-note">{t("home.recentEmpty")}</span></span>
+        </div>
       </div>
     );
   }
   return (
-    <>
-      {list.slice(0, 3).map((r) => (
-        <div key={r.id} className="tk-rc">
-          <button type="button" className="tk-rc-open" onClick={() => void open(r)}>
-            <span className="tk-rc-h"><i aria-hidden />{t("tool.view.name")}</span>
-            <span className="tk-rc-file">{r.name}</span>
-            <span className="tk-rc-body">
-              <Paper kind="sheet" fit={[34, 44]} />
-              <span className="tk-rc-size">{size(r.size)}<br /><span>{t("recent.where", { n: r.page + 1, total: r.pages || "?" })}</span></span>
-            </span>
-            <span className="tk-rc-when">{ago(r.opened)}</span>
-          </button>
-          <button type="button" className="tk-rc-x" aria-label={t("recent.remove", { name: r.name })} onClick={() => void forget(r.id)}><X size={13} /></button>
-        </div>
-      ))}
+    <div className="mc-rail">
+      <span className="mc-rail-bar" aria-hidden />
+      <ul className="mc-slips">
+        {list.slice(0, 3).map((r, i) => (
+          <li key={r.id} className="mc-slip" style={{ "--i": i } as React.CSSProperties}>
+            <button type="button" className="mc-slip-open" onClick={() => void open(r)}>
+              <span className="mc-slip-top">
+                <span className="mc-slip-h">{t("tool.view.name")}<span className="mc-slip-when">{ago(r.opened)}</span></span>
+                <span className="mc-slip-file">{r.name}</span>
+              </span>
+              <span className="mc-slip-fold">
+                <Paper kind="sheet" fit={[26, 34]} />
+                <span className="mc-slip-size">{size(r.size)}<br /><span>{t("recent.where", { n: r.page + 1, total: r.pages || "?" })}</span></span>
+              </span>
+            </button>
+            <button type="button" className="mc-slip-x" aria-label={t("recent.remove", { name: r.name })} onClick={() => void forget(r.id)}><X size={13} /></button>
+          </li>
+        ))}
+      </ul>
       <button type="button" className="tk-rc-clear" onClick={() => void forgetAll()}>{t("recent.clear")}</button>
-    </>
+    </div>
   );
 }
