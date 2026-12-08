@@ -32,6 +32,8 @@ const d: { [K in DictKey]?: string } = {
   "home.privateBadge": "在本机处理",
   "home.aiBadge": "只有文字会发送给我们的 AI",
   "home.serverBadge": "发送到我们的服务器，处理后删除",
+  "home.aiTag": "AI",
+  "home.serverTag": "服务器",
   "home.new": "新",
   "home.workflowsTitle": "把工具串成工作流",
   "home.workflowsBody": "保存一组步骤，比如合并、压缩、添加页码和加密，然后一步应用到任意文件。",

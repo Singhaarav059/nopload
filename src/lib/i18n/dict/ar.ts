@@ -32,6 +32,8 @@ const d: { [K in DictKey]?: string } = {
   "home.privateBadge": "تعمل على جهازك",
   "home.aiBadge": "يُرسل النص فقط إلى ذكائنا الاصطناعي",
   "home.serverBadge": "يُرسل إلى خادمنا ويُحذف بعدها",
+  "home.aiTag": "ذكاء اصطناعي",
+  "home.serverTag": "خادم",
   "home.new": "جديد",
   "home.workflowsTitle": "اربط الأدوات في مسار عمل",
   "home.workflowsBody": "احفظ تسلسلًا مثل الدمج ثم الضغط ثم ترقيم الصفحات ثم الحماية، وطبّقه على أي ملفات بخطوة واحدة.",

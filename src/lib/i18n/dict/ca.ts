@@ -32,6 +32,8 @@ const d: { [K in DictKey]?: string } = {
   "home.privateBadge": "Funciona al teu dispositiu",
   "home.aiBadge": "Només el text va a la nostra IA",
   "home.serverBadge": "S'envia al nostre servidor i s'esborra després",
+  "home.aiTag": "IA",
+  "home.serverTag": "Servidor",
   "home.new": "Nou",
   "home.workflowsTitle": "Encadena eines en un flux de treball",
   "home.workflowsBody": "Desa una seqüència com unir, comprimir, numerar pàgines i protegir, i aplica-la a qualsevol fitxer d’un sol cop.",

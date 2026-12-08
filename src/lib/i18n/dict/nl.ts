@@ -32,6 +32,8 @@ const d: { [K in DictKey]?: string } = {
   "home.privateBadge": "Werkt op je apparaat",
   "home.aiBadge": "Alleen de tekst gaat naar onze AI",
   "home.serverBadge": "Naar onze server, daarna verwijderd",
+  "home.aiTag": "AI",
+  "home.serverTag": "Server",
   "home.new": "Nieuw",
   "home.workflowsTitle": "Koppel tools tot een workflow",
   "home.workflowsBody": "Bewaar een reeks stappen, zoals samenvoegen, comprimeren, paginanummers toevoegen en beveiligen, en pas die in één keer toe op elk bestand.",

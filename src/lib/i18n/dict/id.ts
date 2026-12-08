@@ -32,6 +32,8 @@ const d: { [K in DictKey]?: string } = {
   "home.privateBadge": "Berjalan di perangkat Anda",
   "home.aiBadge": "Hanya teksnya yang dikirim ke AI kami",
   "home.serverBadge": "Dikirim ke server kami, lalu dihapus",
+  "home.aiTag": "AI",
+  "home.serverTag": "Server",
   "home.new": "Baru",
   "home.workflowsTitle": "Rangkai alat menjadi alur kerja",
   "home.workflowsBody": "Simpan urutan seperti gabung, kompres, beri nomor halaman, dan lindungi, lalu jalankan pada file apa pun dalam satu langkah.",

@@ -32,6 +32,8 @@ const d: { [K in DictKey]?: string } = {
   "home.privateBadge": "Funciona no seu dispositivo",
   "home.aiBadge": "Só o texto vai para a nossa IA",
   "home.serverBadge": "Enviado ao nosso servidor e apagado depois",
+  "home.aiTag": "IA",
+  "home.serverTag": "Servidor",
   "home.new": "Novo",
   "home.workflowsTitle": "Encadeie ferramentas em um fluxo de trabalho",
   "home.workflowsBody": "Salve uma sequência como juntar, comprimir, numerar páginas e proteger, e aplique a qualquer arquivo em uma única etapa.",

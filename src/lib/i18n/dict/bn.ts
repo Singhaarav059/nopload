@@ -32,6 +32,8 @@ const d: { [K in DictKey]?: string } = {
   "home.privateBadge": "আপনার ডিভাইসে চলে",
   "home.aiBadge": "শুধু লেখাটি আমাদের AI-তে যায়",
   "home.serverBadge": "আমাদের সার্ভারে যায়, পরে মুছে ফেলা হয়",
+  "home.aiTag": "এআই",
+  "home.serverTag": "সার্ভার",
   "home.new": "নতুন",
   "home.workflowsTitle": "টুল জুড়ে ওয়ার্কফ্লো বানান",
   "home.workflowsBody": "মার্জ, কম্প্রেস, পেজ নম্বর যোগ ও সুরক্ষিত করার মতো একটি ধারা সেভ করুন, তারপর এক ধাপেই যেকোনো ফাইলে চালান।",

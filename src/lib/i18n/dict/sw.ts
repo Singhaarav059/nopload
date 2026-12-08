@@ -32,6 +32,8 @@ const d: { [K in DictKey]?: string } = {
   "home.privateBadge": "Hufanya kazi kwenye kifaa chako",
   "home.aiBadge": "Maandishi pekee huenda kwa AI yetu",
   "home.serverBadge": "Hutumwa kwa seva yetu, kisha hufutwa",
+  "home.aiTag": "AI",
+  "home.serverTag": "Seva",
   "home.new": "Mpya",
   "home.workflowsTitle": "Unganisha zana kuwa mtiririko wa kazi",
   "home.workflowsBody": "Hifadhi mfuatano kama kuunganisha, kupunguza ukubwa, kuweka namba za kurasa na kulinda, kisha uuendeshe kwenye faili yoyote kwa hatua moja.",

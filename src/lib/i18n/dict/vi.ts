@@ -32,6 +32,8 @@ const d: { [K in DictKey]?: string } = {
   "home.privateBadge": "Chạy trên thiết bị của bạn",
   "home.aiBadge": "Chỉ văn bản được gửi tới AI của chúng tôi",
   "home.serverBadge": "Gửi tới máy chủ của chúng tôi, rồi xóa",
+  "home.aiTag": "AI",
+  "home.serverTag": "Máy chủ",
   "home.new": "Mới",
   "home.workflowsTitle": "Nối các công cụ thành quy trình",
   "home.workflowsBody": "Lưu một chuỗi bước như gộp, nén, đánh số trang và bảo vệ, rồi chạy trên bất kỳ tệp nào chỉ trong một lần.",

@@ -32,6 +32,8 @@ const d: { [K in DictKey]?: string } = {
   "home.privateBadge": "ทำงานบนอุปกรณ์ของคุณ",
   "home.aiBadge": "ส่งเฉพาะข้อความไปยัง AI ของเรา",
   "home.serverBadge": "ส่งไปยังเซิร์ฟเวอร์ของเรา แล้วลบทิ้ง",
+  "home.aiTag": "AI",
+  "home.serverTag": "เซิร์ฟเวอร์",
   "home.new": "ใหม่",
   "home.workflowsTitle": "ต่อเครื่องมือเป็นเวิร์กโฟลว์",
   "home.workflowsBody": "บันทึกลำดับขั้น เช่น รวม บีบอัด ใส่เลขหน้า และป้องกัน แล้วใช้กับไฟล์ใดก็ได้ในขั้นตอนเดียว",

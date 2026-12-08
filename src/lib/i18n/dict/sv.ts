@@ -32,6 +32,8 @@ const d: { [K in DictKey]?: string } = {
   "home.privateBadge": "Körs på din enhet",
   "home.aiBadge": "Bara texten skickas till vår AI",
   "home.serverBadge": "Skickas till vår server, raderas sedan",
+  "home.aiTag": "AI",
+  "home.serverTag": "Server",
   "home.new": "Nytt",
   "home.workflowsTitle": "Koppla ihop verktyg till ett arbetsflöde",
   "home.workflowsBody": "Spara en följd som slå ihop, komprimera, numrera sidor och skydda, och kör den på valfria filer i ett steg.",

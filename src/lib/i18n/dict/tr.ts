@@ -32,6 +32,8 @@ const d: { [K in DictKey]?: string } = {
   "home.privateBadge": "Cihazınızda çalışır",
   "home.aiBadge": "Yalnızca metin yapay zekâmıza gider",
   "home.serverBadge": "Sunucumuza gönderilir, sonra silinir",
+  "home.aiTag": "YZ",
+  "home.serverTag": "Sunucu",
   "home.new": "Yeni",
   "home.workflowsTitle": "Araçları bir iş akışında birleştirin",
   "home.workflowsBody": "Birleştir, sıkıştır, sayfa numarası ekle ve koru gibi bir sırayı kaydedin, sonra herhangi bir dosyada tek adımda çalıştırın.",

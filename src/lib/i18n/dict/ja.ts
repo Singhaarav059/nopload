@@ -32,6 +32,8 @@ const d: { [K in DictKey]?: string } = {
   "home.privateBadge": "端末上で処理",
   "home.aiBadge": "AIに送るのはテキストだけ",
   "home.serverBadge": "サーバーに送信し、処理後に削除",
+  "home.aiTag": "AI",
+  "home.serverTag": "サーバー",
   "home.new": "新機能",
   "home.workflowsTitle": "ツールをつないでワークフローに",
   "home.workflowsBody": "結合 → 圧縮 → ページ番号 → 保護のような手順を保存して、どのファイルにも一度で実行できます。",

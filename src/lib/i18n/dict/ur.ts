@@ -32,6 +32,8 @@ const d: { [K in DictKey]?: string } = {
   "home.privateBadge": "آپ کی ڈیوائس پر چلتا ہے",
   "home.aiBadge": "صرف متن ہمارے AI کو جاتا ہے",
   "home.serverBadge": "ہمارے سرور پر جاتا ہے، پھر حذف ہو جاتا ہے",
+  "home.aiTag": "اے آئی",
+  "home.serverTag": "سرور",
   "home.new": "نیا",
   "home.workflowsTitle": "ٹولز کو جوڑ کر ورک فلو بنائیں",
   "home.workflowsBody": "ضم کرنا، کمپریس کرنا، صفحہ نمبر لگانا اور محفوظ کرنا جیسی ترتیب سیو کریں، پھر اسے کسی بھی فائل پر ایک ہی قدم میں چلائیں۔",

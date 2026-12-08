@@ -32,6 +32,8 @@ const d: { [K in DictKey]?: string } = {
   "home.privateBadge": "기기에서 처리",
   "home.aiBadge": "텍스트만 AI로 보냅니다",
   "home.serverBadge": "서버로 보낸 뒤 바로 삭제",
+  "home.aiTag": "AI",
+  "home.serverTag": "서버",
   "home.new": "신규",
   "home.workflowsTitle": "도구를 연결해 워크플로로",
   "home.workflowsBody": "합치기, 압축, 페이지 번호, 보호 같은 순서를 저장해 두고 어떤 파일에든 한 번에 실행하세요.",
