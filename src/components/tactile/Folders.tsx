@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Glyph } from "@/components/Glyph";
 import type { GlyphOf } from "@/lib/iconfor";
 import { FolderIcon } from "./FolderIcon";
+import { rampOf } from "@/lib/ramps";
 
 export type FolderTool = { key: string; name: string; desc: string; href: string; icon: GlyphOf };
 export type FolderData = { id: string; name: string; n: number; c: string; d: string; tc: string; href: string; tools: FolderTool[] };
@@ -73,6 +74,7 @@ export function Folders({ folders, first = "pdf", toolsWord, seeAll, closeLabel 
             key={f.id}
             type="button"
             data-fd={f.id}
+            data-ramp={rampOf(f.id)}
             className="tk-fd"
             aria-expanded={on}
             aria-controls={on ? `tk-fan-${f.id}` : undefined}
@@ -92,7 +94,7 @@ export function Folders({ folders, first = "pdf", toolsWord, seeAll, closeLabel 
         );
         if (!on) return folder;
         return (
-          <div key={f.id} className="tk-fd-group">
+          <div key={f.id} className="tk-fd-group" data-ramp={rampOf(f.id)}>
             {folder}
             <ul id={`tk-fan-${f.id}`} className="tk-fan" aria-label={f.name}>
               {f.tools.map((x, i) => (

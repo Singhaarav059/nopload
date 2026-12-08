@@ -21,6 +21,8 @@ import { kitStrings, kui, localizeFamily, localizeMeta, localizeTool, toolString
 import { STATIC } from "@/lib/mode";
 import { toolJsonLd } from "@/lib/seo";
 import { ToolStrip, around } from "@/components/tools/ToolStrip";
+import { rampOf } from "@/lib/ramps";
+import { HueStack } from "@/components/HueStack";
 
 // Full editors (documents, sheets, slides, photos) take the whole width: no side tiles, no frame.
 const WIDE = new Set(["docs", "sheet", "slideseditor", "imageeditor", "photo", "csv", "vframes", "playground", "redact"]);
@@ -116,8 +118,9 @@ export async function FamilyPage({ fam: en, t, lang }: { fam: Family; t: Dict; l
   const [c, , tc] = FOLDER_COLOUR[fam.id];
   const name = fam.id === "pdf" ? "PDF" : fam.name;
   return (
-    <div className="tk-page tk-fam" style={{ "--fam": c } as React.CSSProperties}>
+    <div className="tk-page tk-fam" data-ramp={rampOf(fam.id)} style={{ "--fam": c } as React.CSSProperties}>
       <header className="tk-fam-head">
+        <HueStack />
         <nav aria-label={t["nav.breadcrumb"]} className="tk-crumbs"><Link href={`/${lang}`}>{t["nav.allTools"]}</Link><span aria-hidden>›</span><span>{name}</span></nav>
         <div className="tk-fam-title">
           <span className="tk-fam-folder" aria-hidden style={{ "--c": c, "--tc": tc } as React.CSSProperties}><FolderIcon id={fam.id} size={22} /></span>

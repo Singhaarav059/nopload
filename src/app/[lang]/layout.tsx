@@ -10,6 +10,7 @@ import "../studio.css";
 import "../sketch.css";
 import "../home2.css";
 import "../bench.css";
+import "../hue.css";
 import { I18nProvider } from "@/components/I18n";
 import { clientDict } from "@/lib/i18n/meta";
 import { Header } from "@/components/Header";

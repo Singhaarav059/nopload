@@ -13,6 +13,7 @@ import { openCommandBar } from "./CommandBar";
 import { CoffeeCup, CoffeeLink } from "./Coffee";
 import { FAMILIES } from "@/lib/kit/types";
 import { FAMILY_COLOUR } from "@/lib/palette";
+import { rampOf } from "@/lib/ramps";
 import { CATEGORIES, TOOLS } from "@/lib/tools";
 import { LOCALES, type Locale } from "@/lib/i18n/locales";
 import { switchLanguage } from "@/lib/i18n/slugs";
@@ -378,7 +379,7 @@ function ToolsList() {
       {!q && (
         <nav aria-label={t("nav.allTools")} className="app-fams" lang="en">
           {FAMILIES.filter((f) => f.id !== "pdf").map((f) => (
-            <Link key={f.id} href={`/en/${f.slug}`} className="app-fam" style={{ "--fam": FAMILY_COLOUR[f.id] } as React.CSSProperties} onClick={() => haptic()}>
+            <Link key={f.id} href={`/en/${f.slug}`} className="app-fam" data-ramp={rampOf(f.id)} style={{ "--fam": FAMILY_COLOUR[f.id] } as React.CSSProperties} onClick={() => haptic()}>
               <span className="dir-dot" aria-hidden />{f.name}
             </Link>
           ))}

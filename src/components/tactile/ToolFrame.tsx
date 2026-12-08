@@ -4,6 +4,7 @@ import { FolderIcon } from "./FolderIcon";
 import { Glyph } from "@/components/Glyph";
 import type { GlyphOf } from "@/lib/iconfor";
 import { FOLDER_COLOUR } from "./colours";
+import { rampOf } from "@/lib/ramps";
 
 type Item = { key: string; name: string; desc: string; href: string; icon: GlyphOf };
 type Props = {
@@ -39,7 +40,7 @@ export function ToolFrame(p: Props) {
   const [c, , tc] = FOLDER_COLOUR[p.fam] ?? FOLDER_COLOUR.pdf;
   const side = !p.wide;
   return (
-    <div className={`tk-page tk-tool ${p.wide === "bare" ? "tk-bare" : p.wide ? "tk-wide" : ""}`} data-cat={p.cat} style={{ "--fam": c } as React.CSSProperties}>
+    <div className={`tk-page tk-tool ${p.wide === "bare" ? "tk-bare" : p.wide ? "tk-wide" : ""}`} data-cat={p.cat} data-ramp={rampOf(p.fam)} style={{ "--fam": c } as React.CSSProperties}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: p.jsonLd }} />
       <header className="tk-thead" data-app-toolhead={p.appHead ? "" : undefined}>
         <span className="tk-thead-folder" aria-hidden style={{ "--c": c, "--tc": tc } as React.CSSProperties}><FolderIcon id={p.fam} size={16} /></span>

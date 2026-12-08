@@ -16,6 +16,7 @@ import { useI18n } from "@/components/I18n";
 import { Glyph } from "@/components/Glyph";
 import { CATEGORIES, TOOLS, byRank, descKey, type CategoryId } from "@/lib/tools";
 import { CATEGORY_COLOUR } from "@/lib/palette";
+import { rampOf } from "@/lib/ramps";
 import { textMatcher, kitMatcher } from "@/lib/kit/search";
 import type { KitMeta } from "@/lib/kit";
 import { kui, type KitStrings, type KitUiKey } from "@/lib/kit/i18n";
@@ -125,7 +126,7 @@ export function ToolIndex({ kit: preview, families, kitUi, kitAt = "en", kitInde
         </label>
         <nav ref={pills} aria-label={t("nav.allTools")} className="dir-pills">
           {families.map((f) => (
-            <a key={f.id} href={`#family-${f.id}`} data-fam={f.id} aria-current={lit === f.id ? "true" : undefined} data-empty={needle && hitsOf(f.id) === 0 ? "" : undefined} style={famStyle(f.colour)} lang={f.id === "pdf" ? undefined : kitLang}>
+            <a key={f.id} href={`#family-${f.id}`} data-fam={f.id} data-ramp={rampOf(f.id)} aria-current={lit === f.id ? "true" : undefined} data-empty={needle && hitsOf(f.id) === 0 ? "" : undefined} style={famStyle(f.colour)} lang={f.id === "pdf" ? undefined : kitLang}>
               <span aria-hidden className="dir-dot" />{f.id === "pdf" ? "PDF" : f.name}{needle && <span className="dir-pill-n">{hitsOf(f.id)}</span>}
             </a>
           ))}
@@ -135,7 +136,7 @@ export function ToolIndex({ kit: preview, families, kitUi, kitAt = "en", kitInde
       {none && <p className="index-none" role="status">{t("home.noResults")}</p>}
 
       {/* PDF: featured, then every tool in its six groups, then the extras */}
-      <section id="family-pdf" aria-labelledby="family-pdf-title" className="fam fam-pdf" style={famStyle(pdfFam.colour)} hidden={pdfN === 0}>
+      <section id="family-pdf" aria-labelledby="family-pdf-title" className="fam fam-pdf" data-ramp={rampOf("pdf")} style={famStyle(pdfFam.colour)} hidden={pdfN === 0}>
         <FamHead i={0} hand="pdf" id="family-pdf-title" title={t("home.pdfTitle")} blurb={t("home.pdfBlurb")} n={pdfFam.n} tools={t("home.statTools")} />
         {pdfGroups.map((g, gi) => (
           <div key={g.id} id={`family-${g.id}`} className="fam-group" hidden={pdfShown[gi] === 0} data-open={opened.includes(g.id) ? "" : undefined} style={famStyle(CATEGORY_COLOUR[g.id])}>
@@ -173,7 +174,7 @@ export function ToolIndex({ kit: preview, families, kitUi, kitAt = "en", kitInde
 
       {/* every other family: a lead card beside its tools */}
       {others.map(({ f, total: n, n: hits, list }, i) => (
-        <section key={f.id} id={`family-${f.id}`} aria-labelledby={`family-${f.id}-title`} className="fam fam-kit" hidden={hits === 0} lang={kitLang} style={famStyle(f.colour)}>
+        <section key={f.id} id={`family-${f.id}`} aria-labelledby={`family-${f.id}-title`} className="fam fam-kit" data-ramp={rampOf(f.id)} hidden={hits === 0} lang={kitLang} style={famStyle(f.colour)}>
           <div className="fam-lead">
             <Glyph of={{ family: f.id }} size={0} live className="fam-lead-plate" />
             <FamHead i={i + 1} hand={locale === "en" || kitLang ? f.name.toLowerCase() : f.name} id={`family-${f.id}-title`} title={w("page.famH1", { family: f.name })} blurb={f.blurb} n={n} tools={t("home.statTools")} />

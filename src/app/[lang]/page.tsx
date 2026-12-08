@@ -22,7 +22,8 @@ import { Folders, type FolderData } from "@/components/tactile/Folders";
 import { RecentDesk } from "@/components/tactile/RecentDesk";
 import { LiveDemo, PrivacyProof } from "@/components/bench/Live";
 import { LOCALES } from "@/lib/i18n/locales";
-import { FAMILY_COLOUR } from "@/lib/palette";
+import { rampOf } from "@/lib/ramps";
+import { HueStack } from "@/components/HueStack";
 import { iconFor } from "@/lib/iconfor";
 import { FOLDER_COLOUR, FOLDER_ORDER } from "@/components/tactile/colours";
 import { BRAND } from "@/lib/brand";
@@ -108,7 +109,8 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       </div>
 
       <div data-web-only>
-        <section className="b-hero home-hero" aria-labelledby="hc-title">
+        <section className="b-hero home-hero" data-ramp="sapphire" aria-labelledby="hc-title">
+          <HueStack />
           <div className="b-hero-copy">
             <h1 id="hc-title" className="tk-h1">{t["home.allTitle"]}</h1>
             <p className="b-lede">{format(t["home.allSubtitle"], { n: total })}</p>
@@ -138,12 +140,12 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           <section className="tk-sec" aria-labelledby="b-bento-h">
             <div className="tk-lbl"><h2 id="b-bento-h">{t["home.benchTitle"]}</h2></div>
             <div className="b-bento">
-              <section className="b-tile b-fams" aria-labelledby="b-fams-h">
+              <section className="b-tile b-fams" data-ramp="sapphire" aria-labelledby="b-fams-h">
                 <div className="b-tile-h"><h3 id="b-fams-h">{t["home.byFamily"]}</h3><span>{total}</span></div>
                 <ol className="b-bars">
                   {[...folders].sort((x, y) => y.n - x.n).map((f) => (
                     <li key={f.id}>
-                      <a href={f.href} className="b-bar" style={{ "--fam": FAMILY_COLOUR[f.id as keyof typeof FAMILY_COLOUR], "--w": `${Math.round((f.n / maxN) * 100)}%` } as React.CSSProperties}>
+                      <a href={f.href} className="b-bar" data-ramp={rampOf(f.id)} style={{ "--w": `${Math.round((f.n / maxN) * 100)}%` } as React.CSSProperties}>
                         <i className="b-dot" aria-hidden />
                         <span className="b-bar-name" lang={f.id === "pdf" ? undefined : "en"}>{f.name}</span>
                         <span className="b-bar-n">{f.n}</span>
@@ -155,11 +157,11 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
               </section>
               {demo && <LiveDemo href={demo.href} title={demo.name} />}
               <PrivacyProof />
-              <section className="b-tile b-recent" aria-labelledby="tk-recent">
+              <section className="b-tile b-recent" data-ramp="arctic" aria-labelledby="tk-recent">
                 <div className="b-tile-h"><h3 id="tk-recent">{t["home.recentDevice"]}</h3></div>
                 <div className="tk-recent"><RecentDesk /></div>
               </section>
-              <section className="b-tile b-langs" aria-labelledby="b-langs-h">
+              <section className="b-tile b-langs" data-ramp="amethyst" aria-labelledby="b-langs-h">
                 <div className="b-tile-h"><h3 id="b-langs-h">{format(t["home.langTitle"], { n: LOCALES.length })}</h3></div>
                 <ul className="b-langs-list">
                   {LOCALES.map((l) => <li key={l.code}><a href={`/${l.code}`} hrefLang={l.code} lang={l.code} aria-current={l.code === lang ? "true" : undefined}>{l.name}</a></li>)}

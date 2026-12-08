@@ -1,0 +1,263 @@
+/* ===================================================================================================
+   HUE (12-08): colour back on the Bench, the premium way (docs/design/palette, the owner's approved sheet).
+   Every gradient moves along ONE hue's six-step tonal ramp (deep 1 → pale 6); never across hues.
+   Each family owns a ramp ([data-ramp], src/lib/ramps.ts). Navy ink #1F2B4D and the tangerine action stay.
+   Material, as on the sheet: glossy layers with an inner top highlight, each layer casting a soft shadow
+   on the next, a soft same-hue glow under the stack, on a deep field of that hue.
+   Plain CSS gradients only (no blur filters, no images): cheap on phones.
+   Imported after bench.css.
+   =================================================================================================== */
+
+/* ---------------------------------------------------------------- ramps (primitives) */
+:root, [data-ramp="sapphire"] { --h1: #091747; --h2: #0D2C8E; --h3: #1746A2; --h4: #3B82F6; --h5: #7DB2FF; --h6: #E6F0FF; }
+[data-ramp="emerald"] { --h1: #071D16; --h2: #0E3B2E; --h3: #174D38; --h4: #2E7D58; --h5: #5EBE97; --h6: #D6F7E8; }
+[data-ramp="coral"] { --h1: #351016; --h2: #A52E36; --h3: #E25454; --h4: #FF806A; --h5: #FFB29D; --h6: #FFE5DE; }
+[data-ramp="arctic"] { --h1: #0B2A3D; --h2: #104E6F; --h3: #1E7EA0; --h4: #4DB6D6; --h5: #A9E4F7; --h6: #E6F8FF; }
+[data-ramp="gold"] { --h1: #2E1A05; --h2: #5C3311; --h3: #A66B2E; --h4: #D1A450; --h5: #F2D7A4; --h6: #FFF5E1; }
+[data-ramp="rose"] { --h1: #381A27; --h2: #6E2D40; --h3: #98546D; --h4: #C27C92; --h5: #E7A9BA; --h6: #F7E4E9; }
+[data-ramp="lime"] { --h1: #0B1405; --h2: #1F3D0D; --h3: #4A7C0E; --h4: #8FD728; --h5: #C7F45B; --h6: #EAFED6; }
+[data-ramp="teal"] { --h1: #062C30; --h2: #0B6B6E; --h3: #0FA3A8; --h4: #2ED4C7; --h5: #82ECE4; --h6: #D9FAF6; }
+[data-ramp="copper"] { --h1: #3B1F0E; --h2: #6A2E14; --h3: #A14E22; --h4: #D2693C; --h5: #E8A067; --h6: #FCE9D8; }
+[data-ramp="amethyst"] { --h1: #24103D; --h2: #4B1E7A; --h3: #7038A5; --h4: #A56DE2; --h5: #D6B6F5; --h6: #F3E8FF; }
+[data-ramp="berry"] { --h1: #2A0D24; --h2: #5A1A4C; --h3: #8A2A73; --h4: #C04F9E; --h5: #E6A3D2; --h6: #FBE7F5; }
+[data-ramp="steel"] { --h1: #0E1520; --h2: #1E2B3C; --h3: #3A4C63; --h4: #6F84A0; --h5: #B4C3D6; --h6: #EBF0F6; }
+
+/* ---------------------------------------------------------------- roles, resolved on each ramp's element */
+/* --hd: the deep end where white text sits (white on it ≥ 4.6:1 on every ramp). --h-tint/-2: the ramp's pale
+   surface (light) or its deep surface (dark). --h-ink: text on those tints. --h-line: a hairline in the hue. */
+:root, [data-ramp] {
+  --hd: color-mix(in srgb, var(--h3) 40%, var(--h2));
+  --h-glow: color-mix(in srgb, var(--h4) 46%, transparent);
+  --h-tint: color-mix(in srgb, var(--h6) 70%, var(--b-raised));
+  --h-tint-2: color-mix(in srgb, var(--h5) 34%, var(--h6));
+  --h-ink: var(--h1);
+  --h-ink-2: color-mix(in srgb, var(--h1) 78%, var(--h3));
+  --h-line: color-mix(in srgb, var(--h4) 34%, transparent);
+  --h-focus: color-mix(in srgb, var(--h3) 70%, var(--h2));
+  --h-field: linear-gradient(155deg, var(--h2) 0%, color-mix(in srgb, var(--h2) 45%, var(--h1)) 48%, var(--h1) 100%);
+  /* the gloss: a soft light on the upper half, then the ramp from its bright step down to its deep end */
+  --h-gloss: radial-gradient(120% 70% at 24% 0%, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0) 60%), linear-gradient(180deg, var(--h4) 0%, var(--h3) 40%, var(--hd) 100%);
+  /* the same gloss for small controls that carry white text: it settles on the deep end by the text's middle */
+  --h-gloss-tx: radial-gradient(120% 70% at 24% 0%, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0) 60%), linear-gradient(180deg, color-mix(in srgb, var(--h3) 55%, var(--hd)) 0%, var(--hd) 55%);
+  --h-gloss-sh: inset 0 1px 0 rgb(255 255 255 / 0.5), inset 0 -1px 0 rgb(0 0 0 / 0.16), 0 12px 24px -12px var(--h-glow);
+}
+:root[data-theme="dark"], :root[data-theme="dark"] [data-ramp] {
+  --h-tint: color-mix(in srgb, var(--h2) 26%, var(--b-raised));
+  --h-tint-2: color-mix(in srgb, var(--h2) 46%, var(--b-raised));
+  --h-ink: var(--h6); --h-ink-2: color-mix(in srgb, var(--h6) 80%, var(--h5));
+  --h-line: color-mix(in srgb, var(--h4) 30%, transparent);
+  --h-focus: var(--h5);
+  --h-glow: color-mix(in srgb, var(--h3) 50%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]), :root:not([data-theme="light"]) [data-ramp] {
+    --h-tint: color-mix(in srgb, var(--h2) 26%, var(--b-raised));
+    --h-tint-2: color-mix(in srgb, var(--h2) 46%, var(--b-raised));
+    --h-ink: var(--h6); --h-ink-2: color-mix(in srgb, var(--h6) 80%, var(--h5));
+    --h-line: color-mix(in srgb, var(--h4) 30%, transparent);
+    --h-focus: var(--h5);
+    --h-glow: color-mix(in srgb, var(--h3) 50%, transparent);
+  }
+}
+
+/* the page: a whisper cooler than before, so the colour has something to sit on */
+:root { --b-bg: #F3F4F8; }
+:root[data-theme="dark"] { --b-bg: #08090D; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --b-bg: #08090D; } }
+
+/* ---------------------------------------------------------------- the stack (HueStack.tsx) */
+/* The sheet's pills: five layers from the ramp's step 2 to 6, each laid over the one above it and casting a
+   soft shadow up onto it, an inner top highlight, and the ramp's glow under the stack. Decorative. */
+.hue-stack { position: absolute; z-index: 0; width: var(--hs-w, 260px); height: calc(var(--hs-h, 60px) + 4 * var(--hs-step, 40px)); pointer-events: none; }
+.hue-stack::before { content: ""; position: absolute; inset: -40% -45%; z-index: -1; background: radial-gradient(closest-side, var(--h-glow), transparent); }
+.hue-stack i { position: absolute; left: 0; right: 0; height: var(--hs-h, 60px); border-radius: calc(var(--hs-h, 60px) / 2);
+  background: radial-gradient(90% 80% at 22% 0%, rgb(255 255 255 / 0.32), rgb(255 255 255 / 0) 58%), linear-gradient(180deg, color-mix(in srgb, var(--s) 84%, white), var(--s) 42%, color-mix(in srgb, var(--s) 78%, black));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 -10px 22px -6px rgb(0 0 0 / 0.42); }
+.hue-stack i:nth-child(1) { --s: var(--h2); top: 0; }
+.hue-stack i:nth-child(2) { --s: var(--h3); top: var(--hs-step, 40px); }
+.hue-stack i:nth-child(3) { --s: var(--h4); top: calc(2 * var(--hs-step, 40px)); }
+.hue-stack i:nth-child(4) { --s: var(--h5); top: calc(3 * var(--hs-step, 40px)); }
+.hue-stack i:nth-child(5) { --s: var(--h6); top: calc(4 * var(--hs-step, 40px)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -2px 6px color-mix(in srgb, var(--h4) 30%, transparent), 0 -10px 22px -6px rgb(0 0 0 / 0.42); }
+
+/* a family's mark: a small glossy folder of its ramp, the icon in white */
+.hue-chip { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 9px; background: var(--h-gloss); box-shadow: var(--h-gloss-sh); color: #fff; }
+.hue-chip .tk-fd-ico { position: static; color: #fff; }
+
+/* ---------------------------------------------------------------- home: the hero, a deep sapphire field */
+.tk-home { padding-top: clamp(16px, 2.4vw, 32px); }
+.b-hero { position: relative; isolation: isolate; overflow: hidden; padding: clamp(28px, 4.4vw, 64px); border-radius: 28px; background: var(--h-field); color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 30px 60px -34px rgb(9 23 71 / 0.6); }
+/* the field's own light: the ramp's glow rising from under the bench, and a fine satin sheen along the top */
+.b-hero::before { content: ""; position: absolute; z-index: -2; inset: 0; background: radial-gradient(60% 70% at 78% 62%, color-mix(in srgb, var(--h3) 70%, transparent), transparent 70%), linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0) 30%); }
+.b-hero .hue-stack { --hs-w: 340px; --hs-h: 76px; --hs-step: 50px; left: 37%; bottom: -150px; rotate: -8deg; opacity: 0.9; z-index: -1; }
+.b-hero .tk-h1 { color: #fff; }
+.b-hero .b-lede { color: #CFDDFB; }
+.b-hero .tk-home .hs, .tk-home .b-hero .hs { border-color: rgb(255 255 255 / 0.5); box-shadow: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 18px 40px -18px rgb(0 0 0 / 0.55); }
+.tk-home .b-hero .tk-acts .home-goal { border-color: rgb(255 255 255 / 0.18); background: rgb(255 255 255 / 0.07) !important; color: #E6F0FF; }
+.tk-home .b-hero .tk-acts .home-goal:hover { background: rgb(255 255 255 / 0.14) !important; border-color: rgb(255 255 255 / 0.32); color: #fff; }
+.b-hero :focus-visible { outline-color: #FFC47A; }
+/* the bench: solid, on two tonal panels that lie under it like the sheet's layers */
+.b-hero .b-bench { position: relative; border-color: rgb(255 255 255 / 0.5); box-shadow: 0 24px 48px -20px rgb(4 10 40 / 0.7); }
+.b-hero .b-bench::before, .b-hero .b-bench::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; }
+.b-hero .b-bench::before { translate: 18px -18px; background: linear-gradient(180deg, color-mix(in srgb, var(--h4) 80%, white), var(--h3) 50%, var(--hd)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 18px 32px -16px rgb(0 0 0 / 0.5); }
+.b-hero .b-bench::after { translate: 36px -36px; z-index: -2; background: linear-gradient(180deg, var(--h3), var(--h2)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 18px 32px -16px rgb(0 0 0 / 0.5); }
+:root[data-theme="dark"] .b-hero { background: linear-gradient(155deg, #0A1E66 0%, #08154A 48%, #050C2C 100%); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .b-hero { background: linear-gradient(155deg, #0A1E66 0%, #08154A 48%, #050C2C 100%); } }
+@media (max-width: 960px) {
+  .b-hero .b-bench { margin-inline-end: 24px; }
+  .b-hero .hue-stack { left: auto; right: -120px; bottom: auto; top: 40px; --hs-w: 260px; --hs-h: 60px; --hs-step: 38px; opacity: 0.55; }
+}
+@media (max-width: 560px) {
+  .b-hero { margin: 0 calc(8px - var(--b-gut)); padding: 24px 16px 20px; border-radius: 22px; }
+  .b-hero .b-bench { margin-inline-end: 14px; margin-top: 14px; }
+  .b-hero .b-bench::before { translate: 7px -7px; }
+  .b-hero .b-bench::after { translate: 14px -14px; }
+  .b-hero .hue-stack { display: none; }
+  .tk-home .b-hero .tk-acts .home-goal { min-height: 44px; }
+}
+
+/* ---------------------------------------------------------------- home: the folders, glossy in their ramp */
+.tk-fd-bk { background: linear-gradient(180deg, var(--h3), var(--h2) 60%, var(--h1)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28); }
+.tk-fd-bk::before { background: linear-gradient(180deg, color-mix(in srgb, var(--h3) 70%, white), var(--h3)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4); }
+.tk-fd-pp { background: #fff; box-shadow: 0 0 0 1px color-mix(in srgb, var(--h3) 18%, transparent), 0 -2px 6px rgb(0 0 0 / 0.12); }
+.tk-fd-pp + .tk-fd-pp { background: var(--h6); }
+.tk-fd-fr { color: #fff; background: var(--h-gloss); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -1px 0 rgb(0 0 0 / 0.18), 0 -6px 14px -6px rgb(0 0 0 / 0.35), 0 16px 26px -12px var(--h-glow); }
+.tk-fd-fr small { color: rgb(255 255 255 / 0.92); font-weight: 500; }
+.tk-fd-ico { color: rgb(255 255 255 / 0.92); }
+.tk-fd:focus-visible { outline-color: var(--h-focus); }
+/* an open folder: its tools fan out as cards tinted at the top in the folder's ramp */
+.tk-fan .tk-card { background: linear-gradient(180deg, var(--h-tint-2) 0%, var(--h-tint) 34%, var(--b-raised) 62%); border-color: var(--h-line); }
+.tk-fan .tk-card:hover, .tk-fan .tk-card:focus-visible { border-color: color-mix(in srgb, var(--h4) 60%, transparent); box-shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 14px 28px -16px var(--h-glow); }
+.tk-fan .tk-more-dot { background: var(--h-gloss); box-shadow: var(--h-gloss-sh); border: 0; color: #fff; }
+.tk-fan .tk-more:hover .tk-more-dot { background: var(--h-gloss); }
+
+/* ---------------------------------------------------------------- home: the bento, each tile on its own ramp */
+.b-tile { overflow: hidden; }
+.b-tile[data-ramp] { background: linear-gradient(180deg, var(--h-tint-2) 0, var(--h-tint) 72px, var(--b-raised) 200px); border-color: var(--h-line); }
+.b-tile[data-ramp] .b-tile-h h3 { display: flex; align-items: center; gap: 8px; color: var(--h-ink); }
+.b-tile[data-ramp] .b-tile-h h3::before { content: ""; width: 10px; height: 10px; border-radius: 4px; background: var(--h-gloss); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5); }
+/* tools by family: each bar in its family's ramp */
+.b-bar-fill, .b-bar:first-child .b-bar-fill { background: linear-gradient(90deg, var(--h4), var(--h3)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35); }
+.b-bar-track { height: 6px; border-radius: 3px; }
+.b-bar { grid-template-rows: auto 6px; }
+.b-bar .b-dot { background: var(--h-gloss); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5); }
+.b-demo-area:focus { border-color: var(--h-focus); box-shadow: 0 0 0 3px var(--h-line); }
+/* the privacy proof: a deep teal field with its figure in white */
+.b-proof[data-ramp] { background: var(--h-field); border-color: transparent; color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 20px 40px -24px var(--h-glow); }
+.b-proof[data-ramp] .b-tile-h h3, .b-proof[data-ramp] .b-proof-n b { color: #fff; }
+.b-proof[data-ramp] .b-tile-h span, .b-proof[data-ramp] .b-proof-n span, .b-proof[data-ramp] p.b-note { color: var(--h6); }
+.b-proof[data-ramp] .b-proof-rows { border-color: rgb(255 255 255 / 0.18); }
+.b-proof[data-ramp] .b-proof-rows div { border-color: rgb(255 255 255 / 0.14); color: var(--h6); }
+.b-proof[data-ramp] .b-proof-rows b, .b-proof[data-ramp] .b-link { color: #fff; }
+.b-proof[data-ramp] .b-link:hover { text-decoration-color: rgb(255 255 255 / 0.5); }
+.b-proof[data-ramp] :focus-visible { outline-color: var(--h5); }
+.b-proof[data-ramp] .hue-stack { --hs-w: 180px; --hs-h: 40px; --hs-step: 26px; right: -60px; bottom: -90px; rotate: -10deg; opacity: 0.85; }
+.b-proof[data-ramp] > :not(.hue-stack) { position: relative; z-index: 1; }
+.b-langs-list a[aria-current] { color: var(--h-ink); }
+
+/* ---------------------------------------------------------------- home: the directory, each family in its ramp */
+.tk-dir .fam[data-ramp] { background: linear-gradient(180deg, var(--h-tint) 0, var(--b-raised) 180px) !important; border-color: var(--h-line) !important; }
+.tk-dir .fam[data-ramp] .fam-title { color: var(--h-ink); }
+.dir-pills a[data-ramp] .dir-dot, .app-fam[data-ramp] .dir-dot { background: var(--h-gloss); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5); }
+.dir-pills a[data-ramp][aria-current="true"] { background: var(--h-tint-2) !important; color: var(--h-ink) !important; border-color: var(--h-line) !important; }
+
+/* ---------------------------------------------------------------- family pages: a deep field of the family's hue */
+.tk-fam { padding-top: 16px; }
+.tk-fam-head { position: relative; isolation: isolate; overflow: hidden; padding: clamp(20px, 3vw, 36px) clamp(20px, 3.4vw, 44px) clamp(24px, 3.4vw, 44px); border-radius: 28px; background: var(--h-field); color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 28px 56px -32px var(--h-glow); }
+.tk-fam-head::before { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0) 36%); }
+.tk-fam-head .hue-stack { --hs-w: 260px; --hs-h: 50px; --hs-step: 30px; right: clamp(24px, 6vw, 96px); top: 50%; translate: 0 -50%; rotate: -6deg; z-index: -1; }
+.tk-fam-head .tk-fam-title { max-width: min(680px, 62%); }
+.tk-fam-head .tk-crumbs, .tk-fam-head .tk-crumbs a { color: var(--h6); }
+.tk-fam-head .tk-crumbs > span:last-child { color: #fff; }
+.tk-fam-head .tk-crumbs a:hover { color: #fff; }
+.tk-fam-head .tk-fam-h1 { color: #fff; }
+.tk-fam-head .tk-fam-lede { color: var(--h6); }
+.tk-fam-head :focus-visible { outline-color: var(--h5); }
+.tk-fam-folder { background: var(--h-gloss); border: 1px solid rgb(255 255 255 / 0.22); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 14px 28px -12px rgb(0 0 0 / 0.5); color: #fff; }
+.tk-fam-folder::before { background: rgb(255 255 255 / 0.7); }
+.tk-fam-folder .tk-fd-ico { color: #fff; }
+@media (max-width: 860px) {
+  .tk-fam-head .tk-fam-title { max-width: none; }
+  .tk-fam-head .hue-stack { --hs-w: 200px; --hs-h: 44px; --hs-step: 28px; right: -70px; top: auto; bottom: -70px; translate: none; rotate: -10deg; opacity: 0.5; }
+}
+@media (max-width: 640px) { .tk-fam-head { margin: 0 calc(8px - var(--b-gut)); border-radius: 22px; } .tk-fam-head .hue-stack { display: none; } }
+/* the family's desk: its filter, chips and tools in its ramp */
+.tk-fam .tk-desk-chips button[aria-pressed="true"] { background: var(--h-gloss-tx); color: #fff; box-shadow: var(--h-gloss-sh); }
+.tk-fam .tk-desk-chips button:hover:not([aria-pressed="true"]) { background: var(--h-tint-2); color: var(--h-ink); }
+.tk-fam .tk-desk-q:focus-within { border-color: var(--h-focus); box-shadow: 0 0 0 3px var(--h-line); }
+.tk-fam .tk-sticky::before { content: ""; align-self: center; width: 10px; height: 10px; border-radius: 4px; background: var(--h-gloss); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5); }
+.tk-fam .tk-o:hover, .tk-fam .tk-o:focus-visible, .tk-tool .tk-o:hover, .tk-tool .tk-o:focus-visible { border-color: color-mix(in srgb, var(--h4) 55%, transparent); box-shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 14px 28px -18px var(--h-glow); }
+.tk-fam :focus-visible, .tk-tool :focus-visible { outline-color: var(--h-focus); }
+
+/* ---------------------------------------------------------------- tool pages: the header band and the family's accents */
+.tk-tool .tk-thead { position: relative; isolation: isolate; overflow: hidden; padding: 16px 20px; border-radius: 20px; background: linear-gradient(100deg, var(--h-tint-2) 0%, var(--h-tint) 52%, color-mix(in srgb, var(--h-tint) 40%, var(--b-raised)) 100%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), inset 0 0 0 1px var(--h-line); }
+.tk-tool .tk-thead .tk-crumbs, .tk-tool .tk-thead .tk-crumbs a { color: var(--h-ink-2); }
+.tk-tool .tk-thead .tk-crumbs > span:last-child { color: var(--h-ink); }
+.tk-tool .tk-thead .tk-h1-tool, .tk-tool .tk-thead .tk-h1-tool.tp-title { color: var(--h-ink) !important; }
+.tk-tool .tk-thead .tk-lede { color: var(--h-ink-2); }
+.tk-tool .tk-thead .tk-badge { border-color: var(--h-line); background: color-mix(in srgb, var(--b-raised) 78%, transparent); }
+.tk-thead-folder { background: var(--h-gloss); border: 0; box-shadow: var(--h-gloss-sh); color: #fff; }
+.tk-thead-folder::before { background: rgb(255 255 255 / 0.7); }
+.tk-thead-folder .tk-fd-ico { color: #fff; }
+:root[data-theme="dark"] .tk-tool .tk-thead { background: var(--h-field); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tk-tool .tk-thead { background: var(--h-field); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12); } }
+@media (max-width: 859px) { .tk-tool .tk-thead { padding: 12px 16px; border-radius: 16px; margin-inline: calc(8px - var(--b-gut)); } }
+/* the sheet: a hairline of the hue on its top edge; wells tinted pale in the hue */
+.tk-sheet { border-top-color: color-mix(in srgb, var(--h4) 40%, var(--b-line)); }
+.tk-tool .tp-work .dropzone, .tk-tool .tp-work [data-tray], .tk-tool .tp-work .kw-shell { background: linear-gradient(180deg, var(--h-tint) 0%, color-mix(in srgb, var(--h-tint) 40%, var(--b-sunk)) 100%) !important; border-color: color-mix(in srgb, var(--h3) 38%, transparent) !important; }
+.tk-tool .dropzone:hover, .tk-tool [data-tray]:hover, .tk-tool .dropzone[data-over] { border-color: var(--h-focus) !important; }
+/* steps: the current step is a glossy disc in the hue */
+.tk-tool .steps-tabs [aria-current="step"] .bg-ink { background: var(--h-gloss-tx) !important; box-shadow: var(--h-gloss-sh); color: #fff !important; }
+.tk-tool .steps-tabs .bg-ink:not(.rounded-full.grid) { background: var(--h3); }
+.tk-tool .tk-steps li > span { background: var(--h-gloss-tx); border: 0; color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5); }
+/* progress in the hue */
+.tk-tool .progress-fill, .tk-tool [data-kit-progress] .bg-brand { background: linear-gradient(90deg, var(--h4), var(--h3)) !important; }
+.tk-tool [role="progressbar"] { background: var(--h-tint-2); }
+/* beside and below the tool */
+.tk-tool .tk-sc:hover { border-color: color-mix(in srgb, var(--h4) 55%, transparent); }
+.tk-tool .tk-prv { background: var(--h-tint); border-color: var(--h-line); }
+.tk-tool .tk-prv svg { color: var(--h-ink-2); }
+.tk-tool .tk-pair-all { background: var(--h-gloss-tx); border-color: transparent; color: #fff; }
+.tk-tool .tk-pair:hover { border-color: color-mix(in srgb, var(--h4) 55%, transparent); }
+.tk-tool .tk-bcard-h svg { color: var(--h3); }
+
+/* ---------------------------------------------------------------- the result: the slip's figure on a band of the hue */
+.receipt [data-badge] { background: linear-gradient(180deg, #FFC47A, #F7941D 55%, #E5800B); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 8px 16px -8px rgb(247 148 29 / 0.6); }
+.receipt::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 0; height: 6px; border-radius: var(--b-r-lg) var(--b-r-lg) 0 0; background: linear-gradient(90deg, var(--h3), var(--h4) 50%, var(--h5)); }
+
+/* ---------------------------------------------------------------- other pages: guides, legal, workflows */
+:is(.doc, .tp.tp-solo) .tp-head { position: relative; isolation: isolate; overflow: hidden; padding: clamp(20px, 3vw, 36px) clamp(20px, 3.4vw, 40px) !important; border-radius: 24px; background: var(--h-field) !important; color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 24px 48px -30px var(--h-glow) !important; }
+:is(.doc, .tp.tp-solo) .tp-head .tp-title { color: #fff !important; }
+:is(.doc, .tp.tp-solo) .tp-head .tp-lede, :is(.doc, .tp.tp-solo) .tp-head .tp-crumbs, :is(.doc, .tp.tp-solo) .tp-head .tp-crumbs a { color: var(--h6) !important; }
+:is(.doc, .tp.tp-solo) .tp-head > .pm { background: var(--h-gloss); border: 1px solid rgb(255 255 255 / 0.22); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 14px 28px -12px rgb(0 0 0 / 0.5); }
+:is(.doc, .tp.tp-solo) .tp-head > .pm svg { color: #fff; }
+:is(.doc, .tp.tp-solo) .tp-head :focus-visible { outline-color: var(--h5); }
+:is(.doc, .tp.tp-solo) .tp-head .hue-stack { --hs-w: 260px; --hs-h: 56px; --hs-step: 34px; right: 48px; top: 50%; translate: 0 -50%; z-index: -1; }
+:is(.doc, .tp.tp-solo) .tp-head::after { content: ""; position: absolute; z-index: -1; width: 300px; height: 300px; right: -40px; top: 50%; translate: 0 -50%; background: radial-gradient(closest-side, var(--h-glow), transparent); }
+.doc nav a[aria-current] { background: var(--h-gloss-tx) !important; color: #fff !important; box-shadow: var(--h-gloss-sh); }
+@media (max-width: 640px) { :is(.doc, .tp.tp-solo) .tp-head { margin-inline: calc(8px - var(--b-gut)) !important; border-radius: 20px; padding: 20px 16px !important; } }
+
+/* 404: the empty folder in steel, on its own glow */
+.tk-nf-card { background: linear-gradient(180deg, var(--h-tint) 0, var(--b-raised) 220px); border: 1px solid var(--h-line); }
+.tk-nf .nf-scene::before { content: ""; position: absolute; inset: 0; background: radial-gradient(closest-side, var(--h-glow), transparent); z-index: -1; }
+.tk-nf .nf-scene { isolation: isolate; }
+
+/* ---------------------------------------------------------------- footer: a deep navy-sapphire field */
+.tk-ft { border-top: 0; background: linear-gradient(180deg, #0F1D4F 0%, #0B1640 55%, #081133 100%) !important; color: #E6F0FF !important; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1) !important; }
+.tk-ft::before { content: none; }
+.tk-ft .logo-word, .tk-ft-col h2 { color: #fff; }
+.tk-ft-tag { color: #C3D3F5; }
+.tk-ft .ft-a { color: #C3D3F5; }
+.tk-ft .ft-a:hover { color: #fff; text-decoration-color: rgb(255 255 255 / 0.5); }
+.tk-ft-fams .ft-a { color: #AFC2EC; }
+.tk-ft-small { color: #AFC2EC; }
+.tk-ft-low { border-top-color: rgb(255 255 255 / 0.12); }
+.tk-ft-coffee { background: rgb(255 255 255 / 0.08); border-color: rgb(255 255 255 / 0.2); color: #fff; }
+.tk-ft-coffee:hover { border-color: rgb(255 255 255 / 0.4); }
+.tk-ft :focus-visible { outline-color: #FFC47A; }
+:root[data-theme="dark"] .tk-ft { background: linear-gradient(180deg, #0A1438 0%, #070E29 60%, #050A1E 100%) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tk-ft { background: linear-gradient(180deg, #0A1438 0%, #070E29 60%, #050A1E 100%) !important; } }
+
+@media (prefers-reduced-transparency: reduce) { .hue-stack::before, .b-hero::before { display: none; } }
+@media (prefers-contrast: more) { .hue-stack { display: none; } }
