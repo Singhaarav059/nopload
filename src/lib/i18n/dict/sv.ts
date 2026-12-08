@@ -1401,7 +1401,6 @@ const d: { [K in DictKey]?: string } = {
   "nf.title": "Sidan hittades inte",
   "nf.body": "Den sidan finns inte. Alla verktyg finns på startsidan.",
   "nf.home": "Till alla verktyg",
-  "nf.note": "den här filen har gått vilse",
   "tool.examKit.name": "Anpassa examensfoto",
   "tool.examKit.desc": "Anpassa ett foto eller en namnteckning till de pixlar och KB som ett ansökningsformulär kräver.",
   "tool.examKit.action": "Anpassa bilder",

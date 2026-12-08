@@ -8,7 +8,7 @@ import { AiNotice } from "./AiNotice";
 import { Options } from "./Options";
 import { Blocks, Inline } from "./AnswerBlocks";
 import { LoadingOrb, Typing } from "../LoadingOrb";
-import { Mascot } from "../Logo";
+import { BrandMark } from "../Logo";
 import { humanSize } from "@/lib/pdf/common";
 import type { Answer, DocIndex, Message } from "@/lib/ai/chat";
 import type { OptionDef } from "@/lib/tools";
@@ -166,7 +166,7 @@ export function ChatView({ file, options, defs, onOption, onError, onClose }: {
           {index && !turns.length && here !== false && (
             <div className="flex min-h-full flex-col">
               <div className="flex flex-1 flex-col items-center justify-center gap-5 py-6 text-center">
-                <span className="chat-hello"><Mascot size={44} /></span>
+                <span className="chat-hello"><BrandMark size={40} /></span>
                 <p className="blur-in max-w-[30ch] text-pretty text-[17px] leading-snug tracking-[-0.01em] text-ink">{t("chat.empty", { n: pages })}</p>
               </div>
               {/* Questions to start with, drifting past in two rows; each row is
@@ -191,7 +191,7 @@ export function ChatView({ file, options, defs, onOption, onError, onClose }: {
               <div key={i} className={`space-y-4 ${i === turns.length - 1 ? "min-h-[calc(100%-1rem)]" : ""}`} data-turn={i}>
                 <p className="chat-q blur-in">{x.q}</p>
                 <div className="flex gap-3">
-                  <span aria-hidden className={`chat-avatar ${writing ? "is-writing" : ""}`}><Mascot size={18} /></span>
+                  <span aria-hidden className={`chat-avatar ${writing ? "is-writing" : ""}`}><BrandMark size={18} /></span>
                   <div className="min-w-0 flex-1 pt-0.5 text-[15.5px] leading-[1.65] text-ink [overflow-wrap:anywhere]" data-answer={(x.a || x.cloudDown || x.limited || x.failed) && !writing ? "done" : "pending"}>
                     {x.limited ? (
                       <div className="space-y-2" data-limited={x.limited}>

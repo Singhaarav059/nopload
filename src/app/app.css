@@ -347,7 +347,6 @@
 :root[data-os="android"][data-app] .btn { min-height: 48px; }
 
 /* The app opens already there: the website's entrance animations don't run. */
-:root[data-app] :is(.words > span, .stagger > *, .page-in, .unfold, .hero-copy > *, .desk-drop, .desk-picks, .tp-main > header > *, .tp-work) { animation: none; }
 
 /* ---------- Moving between pages ---------- */
 ::view-transition { pointer-events: none; }
@@ -658,13 +657,11 @@ html[data-viewer] body { overflow: hidden; }
   --min-font-size-inv: calc(1 / var(--min-font-size));
 }
 .textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; user-select: text; -webkit-user-select: text; }
-.textLayer > :not(.markedContent), .textLayer .markedContent span:not(.markedContent) {
+.textLayer > :not(.markedContent){
   z-index: 1; --font-height: 0; font-size: calc(var(--text-scale-factor) * var(--font-height));
   --scale-x: 1; --rotate: 0deg; transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
 }
-.textLayer .markedContent { display: contents; }
 .textLayer ::selection { background: color-mix(in srgb, AccentColor, transparent 60%); color: transparent; }
-.textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; }
 @media (prefers-reduced-motion: reduce) { .vw, .vw-search, .vw-side, .vw-sheet, .vw-sheet li { animation: none; } }
 
 /* Recent files (src/components/RecentFiles.tsx): the app's library. */
@@ -687,16 +684,6 @@ html[data-viewer] body { overflow: hidden; }
 
 /* The header's support link (Coffee.tsx): quiet like the icons beside it, the
    words dropped on narrow phones (kept for screen readers), the cup always. */
-.coffee-pill {
-  display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px 0 9px; border-radius: 999px;
-  font-size: 13px; font-weight: 550; color: var(--ink-2); text-decoration: none; white-space: nowrap;
-  transition: background-color 160ms, color 160ms;
-}
-.coffee-pill:hover, .coffee-pill:focus-visible { background: var(--surface-2); color: var(--ink); }
-@media (max-width: 480px) {
-  .coffee-pill { padding: 0; width: 36px; justify-content: center; }
-  .coffee-pill .coffee-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-}
 
 /* Viewer highlights: over the text in multiply, a bar to make and remove them. */
 .vw-hl { position: absolute; z-index: 2; border-radius: 2px; mix-blend-mode: multiply; cursor: pointer; background: var(--hl); opacity: 0.55; }
@@ -798,64 +785,43 @@ html[data-viewer] body { overflow: hidden; }
 :root[data-app][data-nav="tabs"] [data-app-title] { margin-top: 0; font-size: 2.1rem; }
 
 /* ---------- The app's welcome, once (src/components/Welcome.tsx) ---------- */
-/* Two stickers slapped on, a line of handwriting, the mascot rising from the
-   bottom with its eyes looking around, and Get started. On Get started the
-   mascot rolls up into a ball and the app is there. */
+/* A calm navy screen: the mark, the two lines in the display face, the promise, a fanned stack of
+   paper lit from above at the bottom, and Get started. On Get started the screen fades away. */
 :root[data-welcome] body { overflow: hidden; }
 .welcome {
   position: fixed; inset: 0; z-index: 100; overflow: hidden; display: flex; flex-direction: column;
-  padding: calc(env(safe-area-inset-top) + 14px) 24px 0; background: #090d15; color: #e8ecf4;
+  padding: calc(env(safe-area-inset-top) + 14px) 28px 0; color: #F2F3F7;
+  background: radial-gradient(120% 70% at 15% 0%, #24335C 0%, #141C33 55%, #0B1020 100%);
   animation: app-fade 300ms var(--ease-out) both;
 }
-.welcome-lang { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: rgb(255 255 255 / 0.5); }
-.welcome-pen { position: absolute; top: calc(env(safe-area-inset-top) + 54px); inset-inline-end: 34px; color: rgb(255 255 255 / 0.35); rotate: -18deg; animation: welcome-draw 900ms var(--ease-out) 900ms both; }
-.welcome-title { display: flex; flex-direction: column; align-items: flex-start; gap: 0; margin-top: 9vh; font-size: clamp(2.4rem, 11vw, 4.4rem); font-weight: 750; letter-spacing: -0.035em; line-height: 1; }
-.welcome-tape {
-  position: relative; display: inline-block; padding: 0.06em 0.22em 0.1em; color: #06130e;
-  text-shadow: none;
-  box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.6);
-}
-.welcome-tape::before, .welcome-tape::after { content: ""; position: absolute; width: 14px; height: 14px; border: 1.5px dashed rgb(255 255 255 / 0.4); }
-.welcome-tape::before { top: -8px; inset-inline-start: -8px; border-right: 0; border-bottom: 0; }
-.welcome-tape::after { bottom: -8px; inset-inline-end: -8px; border-left: 0; border-top: 0; }
-.welcome-tape-1 { background: linear-gradient(100deg, #e6c984, #d1a94f); rotate: -3deg; animation: welcome-slap 560ms var(--ease-spring) 150ms both; }
-.welcome-tape-2 { background: linear-gradient(100deg, #f0d9a0, #dcb865); rotate: 2.5deg; margin-top: 0.12em; margin-inline-start: 0.9em; animation: welcome-slap 560ms var(--ease-spring) 420ms both; --r: 2.5deg; }
-.welcome-sub {
-  max-width: 30ch; margin-top: 22px; margin-inline-start: 0.3em; font-family: var(--hand);
-  font-size: clamp(1.25rem, 5.4vw, 1.6rem); line-height: 1.25; color: rgb(255 255 255 / 0.62); rotate: -1.5deg;
-  animation: welcome-write 1100ms var(--ease-out) 800ms both;
-}
-.welcome-blob { position: absolute; inset-inline: 0; bottom: 0; height: 56%; animation: welcome-rise 900ms var(--ease-spring) 250ms both; }
-.welcome-blob-shape { position: absolute; inset: 0; width: 100%; height: 100%; }
-.welcome-face { position: absolute; left: 50%; top: 18%; width: min(62%, 300px); translate: -50% 0; overflow: visible; }
-.welcome-face ellipse:not(.welcome-pupils ellipse) { transform-box: fill-box; transform-origin: center; animation: blink 5.2s infinite 2s; }
-.welcome-pupils { animation: welcome-look 6s var(--ease-in-out) 1.2s infinite; }
+.welcome-lang { font: 500 12px var(--font-geist-mono), monospace; letter-spacing: 0.02em; color: rgb(255 255 255 / 0.5); }
+.welcome-mark { margin-top: 8vh; line-height: 0; animation: welcome-up 640ms var(--ease-out) 80ms both; }
+.welcome-mark .bmark { filter: drop-shadow(0 10px 24px rgb(0 0 0 / .45)); }
+.welcome-title { display: flex; flex-direction: column; gap: 0.06em; margin-top: 28px; font-family: var(--display-family); font-size: clamp(2.4rem, 10vw, 4.2rem); font-weight: 700; letter-spacing: -0.035em; line-height: 1; animation: welcome-up 640ms var(--ease-out) 160ms both; }
+.welcome-title-2 { color: #F7941D; }
+.welcome-sub { max-width: 32ch; margin-top: 18px; font-size: clamp(1.05rem, 4.4vw, 1.25rem); line-height: 1.45; color: rgb(242 243 247 / 0.72); animation: welcome-up 640ms var(--ease-out) 240ms both; }
+.welcome-stack { position: absolute; left: 50%; bottom: -60px; width: min(78vw, 420px); height: 46vh; translate: -50% 0; animation: welcome-rise 900ms var(--ease-out) 200ms both; }
+.welcome-stack i { position: absolute; inset: 0; border-radius: 22px; background: linear-gradient(180deg, #FFFFFF, #ECEEF3); box-shadow: 0 1px 0 rgb(255 255 255 / .6) inset, 0 30px 60px -20px rgb(0 0 0 / .6); }
+.welcome-stack i:nth-child(1) { rotate: -9deg; translate: -14% 8%; background: linear-gradient(180deg, #F9A441, #F7941D); }
+.welcome-stack i:nth-child(2) { rotate: 5deg; translate: 10% 4%; background: linear-gradient(180deg, #C9CFDC, #AEB6C8); }
 .welcome-start {
-  position: absolute; z-index: 1; inset-inline: 24px; bottom: calc(env(safe-area-inset-bottom) + 34px); height: 56px; border-radius: 999px;
-  background: #fff; color: #000; font-size: 16px; font-weight: 650;
-  box-shadow: 0 12px 30px -10px rgb(0 0 0 / 0.5); animation: welcome-up 600ms var(--ease-spring) 1100ms both;
-  transition: scale 200ms var(--ease-spring);
+  position: absolute; z-index: 1; inset-inline: 24px; bottom: calc(env(safe-area-inset-bottom) + 34px); height: 56px; border-radius: 16px;
+  background: #F7941D; color: #1F2B4D; font-size: 16px; font-weight: 650;
+  box-shadow: 0 1px 0 rgb(255 255 255 / .35) inset, 0 14px 30px -12px rgb(0 0 0 / .6); animation: welcome-up 600ms var(--ease-out) 420ms both;
+  transition: scale 200ms var(--ease-out);
 }
-.welcome-start:active { scale: 0.96; }
+.welcome-start:active { scale: 0.97; }
 @media (min-width: 768px) {
   .welcome { padding-inline: max(48px, calc(50vw - 340px)); }
   .welcome-start { inset-inline: auto; left: 50%; translate: -50% 0; width: 340px; }
 }
-/* Get started: the mascot rolls up into a ball, the rest fades. */
-.welcome[data-leaving] { animation: welcome-out 700ms var(--ease-in-out) both; }
-.welcome[data-leaving] .welcome-blob { animation: welcome-ball 640ms var(--ease-in-out) both; }
-.welcome[data-leaving] :is(.welcome-title, .welcome-sub, .welcome-start, .welcome-pen, .welcome-lang) { opacity: 0; transition: opacity 220ms; }
-@keyframes welcome-slap { from { opacity: 0; scale: 1.5; rotate: calc(var(--r, -3deg) * -4); } }
-@keyframes welcome-write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-@keyframes welcome-draw { from { opacity: 0; translate: -12px 10px; } }
-@keyframes welcome-rise { from { translate: 0 100%; } }
-@keyframes welcome-up { from { opacity: 0; translate: 0 24px; } }
-@keyframes welcome-look { 0%, 15% { translate: 0 0; } 25%, 40% { translate: -10px -4px; } 50%, 65% { translate: 12px -6px; } 75%, 90% { translate: 6px 8px; } 100% { translate: 0 0; } }
-@keyframes welcome-ball { from { clip-path: circle(150% at 50% 34%); } to { clip-path: circle(70px at 50% 34%); translate: 0 -22vh; } }
-@keyframes welcome-out { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+.welcome[data-leaving] { animation: welcome-out 600ms var(--ease-in-out) both; }
+@keyframes welcome-rise { from { translate: -50% 40%; opacity: 0; } }
+@keyframes welcome-up { from { opacity: 0; translate: 0 16px; } }
+@keyframes welcome-out { to { opacity: 0; } }
 @media (min-width: 768px) { .welcome-start:active { scale: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .welcome, .welcome *, .welcome[data-leaving] .welcome-blob { animation: none !important; }
+  .welcome, .welcome * { animation: none !important; }
 }
 :root[data-app][data-nav="tabs"] header [data-command] { background: var(--surface-2); }
 

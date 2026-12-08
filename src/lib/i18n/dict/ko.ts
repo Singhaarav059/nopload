@@ -792,7 +792,6 @@ const d: { [K in DictKey]?: string } = {
   "nf.title": "페이지를 찾을 수 없습니다",
   "nf.body": "존재하지 않는 페이지입니다. 모든 도구는 홈페이지에 있습니다.",
   "nf.home": "모든 도구 보기",
-  "nf.note": "이 파일은 길을 잃었어요",
   "tool.examKit.name": "시험용 사진 크기 조정",
   "tool.examKit.desc": "사진이나 서명을 지원서가 요구하는 픽셀과 KB에 맞춥니다.",
   "tool.examKit.action": "이미지 크기 조정",

@@ -1424,7 +1424,6 @@ const d: { [K in DictKey]?: string } = {
   "nf.title": "Page introuvable",
   "nf.body": "Cette page n’existe pas. Tous les outils sont sur la page d’accueil.",
   "nf.home": "Voir tous les outils",
-  "nf.note": "ce fichier s'est égaré",
   "tool.examKit.name": "Photo pour concours",
   "tool.examKit.desc": "Ajustez une photo ou une signature aux pixels et aux Ko demandés par un formulaire d’inscription.",
   "tool.examKit.action": "Ajuster les images",

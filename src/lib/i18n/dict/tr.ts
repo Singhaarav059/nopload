@@ -1401,7 +1401,6 @@ const d: { [K in DictKey]?: string } = {
   "nf.title": "Sayfa bulunamadı",
   "nf.body": "Bu sayfa yok. Tüm araçlar ana sayfada.",
   "nf.home": "Tüm araçlara git",
-  "nf.note": "bu dosya yolunu kaybetti",
   "tool.examKit.name": "Sınav fotoğrafı",
   "tool.examKit.desc": "Bir fotoğrafı veya imzayı başvuru formunun istediği piksel ve KB değerlerine getirin.",
   "tool.examKit.action": "Görselleri ayarla",

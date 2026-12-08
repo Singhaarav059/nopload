@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Sticker, MarkUnderline } from "@/components/home2/Stickers";
+import { PageMark } from "@/components/PageMark";
 import { Fragment, Suspense } from "react";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, BookOpen, Cookie, Plus, FileText, Info as InfoIcon, LayoutGrid, Lock, MessageCircleQuestion, Scale, ShieldCheck, type LucideIcon } from "lucide-react";
 import { ToolIcon } from "@/components/ToolIcon";
 import { toolText } from "@/components/ToolContent";
 import { getDictionary, format, type Dict, type DictKey } from "@/lib/i18n/dictionary";
@@ -149,7 +149,7 @@ function IntentPage({ intent, t, lang }: { intent: Intent; t: Dict; lang: Locale
           <nav aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
             <Link href={`/${lang}`}>{t["nav.allTools"]}</Link>
           </nav>
-          <h1 className="tp-title">{intent.title[lang]}<MarkUnderline className="tp-mk" /></h1>
+          <h1 className="tp-title">{intent.title[lang]}</h1>
           <p className="tp-lede">{intentDescription(intent, t)}</p>
         </header>
         <ul className="doc-tools">
@@ -182,8 +182,8 @@ const INFO_GROUPS: { title: DictKey; links: [Info, DictKey][] }[] = [
   { title: "foot.legal", links: [["privacy", "foot.privacy"], ["terms", "foot.terms"], ["cookies", "foot.cookies"], ["licenses", "foot.licenses"]] },
 ];
 
-// Each page about the site gets a sticker (home2/Stickers.tsx).
-const INFO_STK = { about: "smile", features: "star", security: "badge", privacy: "badge", faq: "coffee", guide: "plane", terms: "done", cookies: "heart", licenses: "zip" } as const satisfies Partial<Record<Info, "smile" | "star" | "badge" | "coffee" | "plane" | "done" | "heart" | "zip">>;
+// Each page about the site gets its line icon on a paper tile (PageMark.tsx).
+const INFO_ICON: Partial<Record<Info, LucideIcon>> = { about: InfoIcon, features: LayoutGrid, security: ShieldCheck, privacy: Lock, faq: MessageCircleQuestion, guide: BookOpen, terms: FileText, cookies: Cookie, licenses: Scale };
 
 function InfoPage({ slug, t, lang }: { slug: Info; t: Dict; lang: Locale }) {
   const k = (s: string, vars?: Record<string, string | number>) => format(t[s as DictKey] ?? s, vars);
@@ -206,13 +206,13 @@ function InfoPage({ slug, t, lang }: { slug: Info; t: Dict; lang: Locale }) {
       </aside>
       <div className="tp-main doc-main">
         <header className="tp-head">
-          <Sticker k={INFO_STK[slug] ?? "star"} size={84} rot={-8} className="tp-stk" />
+          <PageMark icon={INFO_ICON[slug] ?? FileText} />
           <div className="tp-head-copy">
             <nav data-web-only aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
               <Link href={`/${lang}`}>{BRAND.name}</Link>
               {group && <><span aria-hidden>/</span><span>{t[group.title]}</span></>}
             </nav>
-            <h1 className="tp-title">{title}<MarkUnderline className="tp-mk" /></h1>
+            <h1 className="tp-title">{title}</h1>
             {subtitle && <p className="tp-lede">{subtitle}</p>}
           </div>
         </header>

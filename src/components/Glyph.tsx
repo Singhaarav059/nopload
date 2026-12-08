@@ -7,7 +7,7 @@ import { kitIcon, CORE, FAMILY_ICON } from "@/lib/sketch/pick";
 import type { Icon } from "@/lib/sketch/glyphs";
 import { TEXTS, textId } from "@/lib/sketch/texts";
 import { CATEGORY_COLOUR, FAMILY_COLOUR, BRAND } from "@/lib/palette";
-import { FamilyIcon } from "@/components/ember/FamilyIcon";
+import { FamilyIcon } from "@/components/icons/FamilyIcon";
 
 type Props = { size?: number; className?: string; live?: boolean; tile?: boolean };
 

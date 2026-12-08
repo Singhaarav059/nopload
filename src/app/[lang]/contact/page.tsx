@@ -4,7 +4,8 @@ import { getDictionary } from "@/lib/i18n/dictionary";
 import { hasLocale } from "@/lib/i18n/locales";
 import { titleFrom } from "@/lib/i18n/meta";
 import { STATIC } from "@/lib/mode";
-import { Sticker, MarkUnderline } from "@/components/home2/Stickers";
+import { Mail } from "lucide-react";
+import { PageMark } from "@/components/PageMark";
 
 // Canonical address, translations and social card like every other page (and listed in the sitemap).
 export const generateMetadata = titleFrom("contact.title", { path: "/contact", description: STATIC ? "contact.staticBody" : "contact.body" });
@@ -19,9 +20,9 @@ export default async function Contact({ params }: { params: Promise<{ lang: stri
     <div className="doc doc-wide doc-narrow">
       <div className="tp-main">
         <header className="tp-head">
-          <Sticker k="heart" size={84} rot={-8} className="tp-stk" />
+          <PageMark icon={Mail} />
           <div className="tp-head-copy">
-            <h1 className="tp-title">{t["contact.title"]}<MarkUnderline className="tp-mk" /></h1>
+            <h1 className="tp-title">{t["contact.title"]}</h1>
             <p className="tp-lede">{t[STATIC ? "contact.staticBody" : "contact.body"]}</p>
           </div>
         </header>

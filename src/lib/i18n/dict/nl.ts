@@ -1401,7 +1401,6 @@ const d: { [K in DictKey]?: string } = {
   "nf.title": "Pagina niet gevonden",
   "nf.body": "Die pagina bestaat niet. Alle tools staan op de startpagina.",
   "nf.home": "Naar alle tools",
-  "nf.note": "dit bestand is verdwaald",
   "tool.examKit.name": "Examenfoto aanpassen",
   "tool.examKit.desc": "Breng een foto of handtekening naar de pixels en KB die een aanvraagformulier vraagt.",
   "tool.examKit.action": "Afbeeldingen aanpassen",

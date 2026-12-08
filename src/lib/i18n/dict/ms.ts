@@ -1401,7 +1401,6 @@ const d: { [K in DictKey]?: string } = {
   "nf.title": "Halaman tidak ditemui",
   "nf.body": "Halaman itu tidak wujud. Semua alat ada di halaman utama.",
   "nf.home": "Pergi ke semua alat",
-  "nf.note": "fail ini tersesat",
   "tool.examKit.name": "Saiz semula foto peperiksaan",
   "tool.examKit.desc": "Laraskan foto atau tandatangan kepada piksel dan KB yang diminta oleh borang permohonan.",
   "tool.examKit.action": "Saiz semula imej",

@@ -1401,7 +1401,6 @@ const d: { [K in DictKey]?: string } = {
   "nf.title": "Ukurasa haukupatikana",
   "nf.body": "Ukurasa huo haupo. Zana zote ziko kwenye ukurasa wa mwanzo.",
   "nf.home": "Nenda kwenye zana zote",
-  "nf.note": "faili hii imepotea njia",
   "tool.examKit.name": "Badili ukubwa wa picha ya mtihani",
   "tool.examKit.desc": "Rekebisha picha au sahihi kufikia pikseli na KB ambazo fomu ya maombi inataka.",
   "tool.examKit.action": "Badili ukubwa wa picha",

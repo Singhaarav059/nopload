@@ -82,7 +82,6 @@ export function AppShell() {
   useRipple(os === "android");
   // The website keeps its header in place (the coffee cup stays in view); the app tucks it away.
   useHeaderOnScroll(app && form === "phone");
-  useMascotGaze();
   // Until the app has started (and in the page as built), the tab bar is
   // there anyway, hidden unless the page turns out to be the app on a phone
   // (app.css): the app's first frame already has it, instead of it arriving.
@@ -187,36 +186,6 @@ function useHeaderOnScroll(on: boolean) {
       root.removeAttribute("data-hide-header");
     };
   }, [on]);
-}
-
-// The mascots' eyes (Logo.tsx) follow the finger or the pointer, and go
-// back to looking around a moment after it stops.
-function useMascotGaze() {
-  useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let idle = 0;
-    const move = (e: PointerEvent) => {
-      for (const m of document.querySelectorAll<HTMLElement>(".mascot")) {
-        const r = m.getBoundingClientRect();
-        if (!r.width) continue;
-        const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height * 0.45);
-        const d = Math.hypot(dx, dy) || 1;
-        const k = Math.min(1, d / 160);
-        m.style.setProperty("--gx", `${((dx / d) * 1.1 * k).toFixed(2)}px`);
-        m.style.setProperty("--gy", `${((dy / d) * 1.1 * k).toFixed(2)}px`);
-        m.dataset.gaze = "";
-      }
-      clearTimeout(idle);
-      idle = window.setTimeout(() => document.querySelectorAll<HTMLElement>(".mascot").forEach((m) => delete m.dataset.gaze), 2200);
-    };
-    addEventListener("pointermove", move, { passive: true });
-    addEventListener("pointerdown", move, { passive: true });
-    return () => {
-      removeEventListener("pointermove", move);
-      removeEventListener("pointerdown", move);
-      clearTimeout(idle);
-    };
-  }, []);
 }
 
 // Android's ripple: where the finger lands on a control, for the CSS in app.css.

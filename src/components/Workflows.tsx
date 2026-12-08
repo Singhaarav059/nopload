@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowDown, Download, FolderOpen, Link2, Loader2, Play, Plus, Save, Trash2, Upload, X } from "lucide-react";
+import { ArrowDown, Download, FolderOpen, Link2, Loader2, Play, Plus, Save, Trash2, Upload, Workflow, X } from "lucide-react";
 import Link from "next/link";
 import { useI18n } from "./I18n";
 import { ToolIcon } from "./ToolIcon";
-import { Sticker, MarkUnderline } from "./home2/Stickers";
+import { PageMark } from "./PageMark";
 import { Options } from "./workspace/Options";
 import { Dropzone, useFileIntake } from "./workspace/Dropzone";
 import { Results } from "./workspace/Results";
@@ -261,12 +261,12 @@ export function Workflows() {
     <div className="tp tp-solo tp-wide pb-16">
       <div className="tp-main">
       <header className="tp-head">
-        <Sticker k="bolt" size={84} rot={-8} className="tp-stk" />
+        <PageMark icon={Workflow} />
         <div className="tp-head-copy">
           <nav data-web-only aria-label={t("nav.breadcrumb")} className="tp-crumbs">
             <Link href={href("/")}>{t("nav.allTools")}</Link>
           </nav>
-          <h1 className="tp-title">{t("wf.title")}<MarkUnderline className="tp-mk" /></h1>
+          <h1 className="tp-title">{t("wf.title")}</h1>
           <p className="tp-lede">{t("wf.subtitle")}</p>
         </div>
       </header>

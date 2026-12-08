@@ -7,7 +7,6 @@ import { useI18n } from "./I18n";
 import { IntentLink } from "./IntentLink";
 import { ToolIcon } from "./ToolIcon";
 import { DotNumber } from "./DotNumber";
-import { Mascot } from "./Logo";
 import { forget, openRecent, recentFiles, subscribeLibrary, type Recent } from "@/lib/library";
 import { handOffTo } from "@/lib/handoff";
 import { TOOLS, toolById, type ToolId } from "@/lib/tools";
@@ -69,7 +68,6 @@ export function HomeBoard() {
         )}
         {/* Pages fanned out at the side, the mascot reading behind them. */}
         <span aria-hidden className="board-pages">
-          <Mascot size={54} className="board-pages-mascot" />
           <i /><i /><i />
         </span>
       </button>

@@ -8,9 +8,6 @@ import "../app.css";
 import "../tools.css";
 import "../studio.css";
 import "../sketch.css";
-import "../comic.css";
-import "../bench.css";
-import "../desk.css";
 import "../home2.css";
 import "../tactile.css";
 import { I18nProvider } from "@/components/I18n";
@@ -38,11 +35,10 @@ import { DEVICE_SCRIPT } from "@/lib/device";
 
 // Committed in src/app/fonts, so builds never reach out to a font CDN.
 // Tactile (12-07, docs/design/tactile): Geist for the UI (kept on the old variable name so every rule follows),
-// Bricolage Grotesque for display titles, Geist Mono for labels, Caveat for sticky-note captions on the desk.
+// Bricolage Grotesque for display titles, Geist Mono for labels. No script or handwriting faces (premium pass, 12-08).
 const sans = localFont({ src: "../fonts/Geist-Variable.woff2", variable: "--font-geist-sans", weight: "100 900" });
 const mono = localFont({ src: "../fonts/GeistMono-Variable.woff2", variable: "--font-geist-mono", weight: "100 900", preload: false });
 const display = localFont({ src: [{ path: "../fonts/BricolageGrotesque-Bold.woff2", weight: "700", style: "normal" }], variable: "--font-display-face", display: "swap", fallback: ["Arial", "sans-serif"], adjustFontFallback: "Arial" });
-const hand = localFont({ src: "../fonts/Caveat-Variable.woff2", variable: "--font-hand", weight: "400 700", preload: false });
 
 export function generateStaticParams() {
   return LOCALE_CODES.map((lang) => ({ lang }));
@@ -87,7 +83,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   return (
     // Dark as built; THEME_SCRIPT sets the chosen theme before the first paint
     // (suppressHydrationWarning: so data-theme can differ from what React built).
-    <html lang={lang} dir={isRtl(lang) ? "rtl" : "ltr"} data-theme="light" className={`${sans.variable} ${mono.variable} ${display.variable} ${hand.variable}`} suppressHydrationWarning>
+    <html lang={lang} dir={isRtl(lang) ? "rtl" : "ltr"} data-theme="light" className={`${sans.variable} ${mono.variable} ${display.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: DEVICE_SCRIPT }} />

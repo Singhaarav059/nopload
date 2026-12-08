@@ -14,7 +14,6 @@ import { ArrowRight, Cloud, Search, X } from "lucide-react";
 import { IntentLink } from "@/components/IntentLink";
 import { useI18n } from "@/components/I18n";
 import { Glyph } from "@/components/Glyph";
-import { Underline } from "@/components/Doodles";
 import { CATEGORIES, TOOLS, byRank, descKey, type CategoryId } from "@/lib/tools";
 import { CATEGORY_COLOUR } from "@/lib/palette";
 import { textMatcher, kitMatcher } from "@/lib/kit/search";
@@ -195,7 +194,7 @@ function FamHead({ id, title, blurb, n, tools }: { i: number; hand: string; id: 
   return (
     <header className="fam-head">
       <div className="min-w-0">
-        <h2 id={id} className="fam-title">{title}<Underline className="fam-underline" /></h2>
+        <h2 id={id} className="fam-title">{title}</h2>
         <p className="fam-blurb">{blurb}</p>
       </div>
       <p className="fam-count"><b>{n}</b><span>{tools}</span></p>

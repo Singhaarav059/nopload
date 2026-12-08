@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Sticker, MarkUnderline } from "./home2/Stickers";
+import { PageMark } from "./PageMark";
 import { useRouter } from "next/navigation";
-import { FileText, Upload } from "lucide-react";
+import { FileText, FolderOpen, Upload } from "lucide-react";
 import { languageBefore, useI18n } from "./I18n";
 import { ToolIcon } from "./ToolIcon";
 import { handOffTo, markOpenedFromOutside, stashShared, takeShared, toolsFor } from "@/lib/handoff";
@@ -118,8 +118,8 @@ export function OpenFiles() {
   return (
     <div className="mx-auto max-w-[860px] px-4 pb-10 pt-12 sm:px-6 sm:pt-16">
       <header className="tp-head open-head">
-        <Sticker k="zip" size={84} rot={-8} className="tp-stk" />
-        <h1 className="tp-title">{t("open.title")}<MarkUnderline className="tp-mk" /></h1>
+        <PageMark icon={FolderOpen} />
+        <h1 className="tp-title">{t("open.title")}</h1>
       </header>
       <p className="mt-4 max-w-[560px] text-pretty text-[17px] leading-relaxed text-ink-2">{t("open.subtitle")}</p>
 

@@ -180,7 +180,7 @@ for (const html of walk(out).filter((f) => f.endsWith(".html"))) {
   }
 }
 // The site's own fonts (next/font, all in _next/static/media): one that isn't
-// preloaded (the hand-drawn notes' Caveat) is in no page's HTML, so a page
+// preloaded (Geist Mono) is in no page's HTML, so a page
 // that first draws it offline would throw "Load failed" without this.
 for (const url of known) if (/^\/_next\/static\/media\/[^/]+\.woff2$/.test(url)) shell.add(url);
 // The stubs that load a dynamic import's chunks (next/dynamic views, P3-03):
