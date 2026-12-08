@@ -17,7 +17,7 @@
 
 import { BRAND_NAVY, markBody, MARK } from "./brand-art";
 
-export const INTRO_ON = true;
+export const INTRO_ON = false;
 export const INTRO_KEY = "allkit:intro";
 // The timeline, in ms from the first frame (intro.css uses the same numbers).
 export const INTRO = { typeAt: 760, typeSpan: 480, out: 2200, end: 2620 } as const;
