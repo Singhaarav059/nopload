@@ -48,7 +48,6 @@
   --display-track: -0.035em;
   --display-leading: 1.02;
   --tk-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
-  --hand: var(--font-hand), "Bradley Hand", "Segoe Print", cursive;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -87,7 +86,6 @@ body {
   font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
-.ambient { display: none !important; }
 /* no sidebar on the website: the header carries the way around (the installed app keeps AppShell's own) */
 .shell { display: block !important; }
 .shell-col { min-height: 100dvh; }
@@ -95,15 +93,13 @@ body {
 /* paper: the one card material */
 .tk-paper { background: var(--tk-paper); border: 1px solid var(--tk-edge); border-radius: var(--tk-r); box-shadow: var(--tk-shadow); }
 .tk-note-card { background: var(--tk-paper-2); border: 1.5px solid var(--tk-note); border-radius: 16px; box-shadow: var(--tk-shadow); }
-.tk-mono { font-family: var(--tk-mono); }
-.tk-hand { font-family: var(--hand); font-weight: 700; }
 .tk-display { font-family: var(--display-family); font-weight: var(--display-weight); letter-spacing: var(--display-track); line-height: var(--display-leading); }
 
 /* buttons: B's tangerine pad, 12px corners */
 .btn { border-radius: 12px !important; }
-.btn-primary, .btn-brand { background: var(--tk-tan) !important; color: #1F2B4D !important; }
-.btn-primary:hover:not(:disabled), .btn-brand:hover:not(:disabled) { background: #F9A441 !important; }
-:root[data-theme="dark"] .btn-primary, :root[data-theme="dark"] .btn-brand { color: #05070A !important; }
+.btn-primary{ background: var(--tk-tan) !important; color: #1F2B4D !important; }
+.btn-primary:hover:not(:disabled){ background: #F9A441 !important; }
+:root[data-theme="dark"] .btn-primary{ color: #05070A !important; }
 .card { border-radius: var(--tk-r); background: var(--tk-paper); border-color: var(--tk-edge); }
 
 /* ---------------------------------------------------------------- header */
@@ -111,13 +107,19 @@ body {
 @supports (backdrop-filter: blur(1px)) { .tk-hdr { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); } }
 .tk-hdr-bar { height: var(--tk-hdr); max-width: calc(var(--tk-w) + 2 * var(--tk-gut)); margin: 0 auto; padding: 0 var(--tk-gut); display: flex; align-items: center; gap: 6px; }
 .tk-logo { display: inline-flex; align-items: center; min-height: 44px; margin-inline-end: 18px; border-radius: 10px; }
+/* the logo (Logo.tsx, src/lib/brand-art.ts): the Apex tile and the word in the display face */
+.logo { gap: 9px; }
+.logo-word { font-family: var(--display-family); font-weight: 700; letter-spacing: -0.035em; line-height: 1; color: var(--tk-ink); }
+.bmark { display: block; border-radius: 25%; box-shadow: 0 1px 1px rgb(31 43 77 / .18), 0 4px 10px -4px rgb(31 43 77 / .45); }
+:root[data-theme="dark"] .bmark { box-shadow: 0 0 0 1px rgb(242 243 247 / .16), 0 6px 14px -6px rgb(0 0 0 / .8); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bmark { box-shadow: 0 0 0 1px rgb(242 243 247 / .16), 0 6px 14px -6px rgb(0 0 0 / .8); } }
 .tk-hdr-nav { display: none; align-items: center; gap: 2px; }
 .tk-hdr-link { display: inline-flex; align-items: center; height: 34px; padding: 0 11px; border-radius: 9px; font-size: 13.5px; font-weight: 500; color: var(--tk-ink-2); }
 .tk-hdr-link:hover, .tk-hdr-link[aria-current] { background: var(--tk-paper); color: var(--tk-ink); box-shadow: 0 0 0 1px var(--tk-edge); }
 .tk-hdr-search { display: none; align-items: center; gap: 9px; height: 38px; width: min(360px, 32vw); margin-inline-start: auto; padding: 0 7px 0 13px; border-radius: 12px; background: var(--tk-paper); border: 1px solid var(--tk-edge); color: var(--tk-ink-3); font-size: 13.5px; box-shadow: 0 1px 2px rgb(31 43 77 / .04); transition: border-color .2s; }
 .tk-hdr-search:hover { border-color: var(--line-strong); }
 .tk-hdr-search-t { flex: 1; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tk-hdr-search kbd, .tk-kbd { font: 500 11px/1 var(--tk-mono); color: var(--tk-ink-2); border: 1px solid var(--tk-edge); border-radius: 6px; padding: 4px 6px; background: var(--tk-paper-3); }
+.tk-hdr-search kbd{ font: 500 11px/1 var(--tk-mono); color: var(--tk-ink-2); border: 1px solid var(--tk-edge); border-radius: 6px; padding: 4px 6px; background: var(--tk-paper-3); }
 .tk-hdr-end { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
 .tk-hdr-search ~ .tk-hdr-end { margin-inline-start: 6px; }
 .tk-hdr-lang { display: none; }
@@ -359,8 +361,7 @@ body {
 .tk-desk-none { margin: 40px 0; text-align: center; color: var(--tk-ink-2); }
 .tk-pile { position: relative; margin-top: 34px; padding: 40px 18px 18px; border-radius: 20px; border: 1.5px dashed transparent; transition: border-color .25s; }
 .tk-pile:hover { border-color: rgb(31 43 77 / .16); }
-.tk-sticky { position: absolute; left: -4px; top: -16px; z-index: 2; padding: 7px 13px 6px; background: var(--note); color: #1F2B4D; font: 700 25px/0.95 var(--hand); rotate: -2.5deg; box-shadow: 0 1px 1px rgb(0 0 0 / .05), 0 6px 12px -6px rgb(31 43 77 / .3); }
-.tk-pile:nth-of-type(even) .tk-sticky { rotate: 2deg; }
+.tk-sticky { position: absolute; left: -4px; top: -16px; z-index: 2; padding: 7px 13px 6px; background: var(--note); color: #1F2B4D; font: 600 15px/1.1 var(--display-family); rotate: 0.5deg; box-shadow: 0 1px 1px rgb(0 0 0 / .05), 0 6px 12px -6px rgb(31 43 77 / .3); }
 .tk-sticky small { display: block; margin-top: 3px; font: 500 10.5px var(--tk-mono); color: rgb(31 43 77 / .66); }
 :root[data-theme="dark"] .tk-sticky { filter: saturate(.85) brightness(.92); }
 .tk-objs { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 26px 16px; margin: 0; padding: 0; list-style: none; }
@@ -497,7 +498,6 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 ::view-transition-old(tk-zoom), ::view-transition-new(tk-zoom) { height: 100%; object-fit: cover; }
 /* ---------------------------------------------------------------- other pages: guides, legal, contact, workflows, intents */
 .doc, .tp.tp-solo { width: 100%; max-width: calc(var(--tk-w) + 2 * var(--tk-gut)) !important; margin: 0 auto !important; padding: 22px var(--tk-gut) 0 !important; }
-:is(.doc, .tp.tp-solo) .tp-stk, :is(.doc, .tp.tp-solo) .tp-mk, :is(.doc, .tp.tp-solo) .tp-head .stk { display: none !important; }
 :is(.doc, .tp.tp-solo) .tp-head { display: block !important; padding: 0 !important; margin: 8px 0 22px !important; background: none !important; border: 0 !important; box-shadow: none !important; min-height: 0 !important; }
 :is(.doc, .tp.tp-solo) .tp-head-copy { padding: 0 !important; margin: 0 !important; }
 :is(.doc, .tp.tp-solo) .tp-title { font-family: var(--display-family) !important; font-weight: 700 !important; letter-spacing: var(--display-track) !important; line-height: var(--display-leading) !important; font-size: clamp(32px, 4.2vw, 50px) !important; color: var(--tk-ink) !important; }
@@ -522,7 +522,6 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 .tk-nf-code { font: 500 13px var(--tk-mono); color: var(--tk-ink-3); }
 .tk-nf-title { margin-top: 6px; font-size: clamp(30px, 4vw, 46px); color: var(--tk-ink); overflow-wrap: anywhere; }
 .tk-nf-body { margin-top: 10px; max-width: 52ch; font-size: 15.5px; line-height: 1.55; color: var(--tk-ink-2); }
-.tk-nf-note { margin-top: 10px; font-size: 24px; color: var(--tk-ink); rotate: -1.5deg; }
 .tk-nf-tray { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; }
 @media (max-width: 640px) { .tk-nf-card { grid-template-columns: 1fr; gap: 8px; } .tk-nf-art { height: 150px; } .tk-nf-lost { left: 120px; top: 40px; } }
 

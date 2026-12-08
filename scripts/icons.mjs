@@ -1,7 +1,7 @@
-// Draws the PNG and ICO icons in public/ from the SVG logos, for browsers,
+// Writes the icon files in public/ from the logo in src/lib/brand-art.ts:
+// icon.svg and icon-maskable.svg, then the PNG and ICO icons for browsers,
 // home screens and app stores that don't take SVG. The results are
-// committed; run this again after changing public/icon.svg or
-// public/icon-maskable.svg:
+// committed; run this again after changing the logo:
 //
 //   node scripts/icons.mjs
 //
@@ -10,6 +10,7 @@ import { ImageResponse } from "next/og.js";
 import { createElement as h } from "react";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { markSvg } from "../src/lib/brand-art.ts";
 
 const pub = join(process.cwd(), "public");
 const svg = (text) => `data:image/svg+xml;base64,${Buffer.from(text).toString("base64")}`;
@@ -21,6 +22,9 @@ async function png(src, size) {
 
 // The rounded icon for tabs and installs. Android crops maskable icons to its
 // own shape, keeping only the middle; Apple rounds the corners of a square.
+writeFileSync(join(pub, "icon.svg"), markSvg());
+// Maskable: full-bleed navy, the A inside the middle 80 % Android keeps.
+writeFileSync(join(pub, "icon-maskable.svg"), markSvg(0, 0.78));
 const icon = readFileSync(join(pub, "icon.svg"), "utf8");
 const plain = svg(icon);
 const square = svg(icon.replace(/ rx="[\d.]+"/, ""));

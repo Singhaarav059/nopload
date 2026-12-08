@@ -16,7 +16,8 @@ import { iconOf } from "@/components/Glyph";
 import { compose } from "@/lib/sketch/compose";
 import { draw, fill, rng, type Op, type Place } from "@/lib/sketch/pen";
 import { MODS, SUBJECTS } from "@/lib/sketch/glyphs";
-import { MARK_D } from "@/lib/brand-art";
+// A paperclip, one wire (dropped on in the merge scene).
+const CLIP_D = "M33.6 35.4V19.4C33.7 12.6 28.4 9.6 22.4 10C15.4 10.4 11.4 15.6 11.8 22.8C12.2 30.2 16.2 34.6 21.6 34.4C25.2 34.2 27.4 31.8 27.6 28.6V19.6";
 
 type Of = Parameters<typeof iconOf>[0];
 
@@ -109,8 +110,8 @@ export function WorkScene({ of, file, className = "" }: { of: Of; file?: File | 
             <g className="sc-a">{paper("a")}</g>
             <g className="sc-b">{paper("b")}</g>
             <g className="sc-clip" transform={`translate(${P.x + 26 * P.s} ${P.y - 8}) scale(0.9)`}>
-              <path className="sc-knock" d={MARK_D} transform="translate(-21 -7)" />
-              <path className="sc-ink" d={MARK_D} transform="translate(-21 -7)" />
+              <path className="sc-knock" d={CLIP_D} transform="translate(-21 -7)" />
+              <path className="sc-ink" d={CLIP_D} transform="translate(-21 -7)" />
             </g>
           </>
         )}

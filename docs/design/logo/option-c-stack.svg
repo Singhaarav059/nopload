@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Option C, "Stack": three sheets fanned like the desk's folders; tangerine at the back, navy in front. -->
+  <rect x="11" y="3.5" width="15" height="19" rx="3" transform="rotate(12 18.5 13)" fill="#F7941D"/>
+  <rect x="8.5" y="6" width="15" height="19" rx="3" transform="rotate(3 16 15.5)" fill="#8D97B0"/>
+  <rect x="6" y="9" width="15" height="19.5" rx="3" fill="#1F2B4D"/>
+  <path d="M10 15h7M10 19h7M10 23h4.5" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
+</svg>
