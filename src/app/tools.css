@@ -615,7 +615,6 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
    the tools run along the bottom and the options open as a sheet above them. */
 .shot { --sh-sel: #3B82F6; position: fixed; inset: 0; z-index: 75; display: grid; grid-template-columns: var(--sh-rail, 60px) minmax(0, 1fr) 292px; grid-template-rows: 50px minmax(0, 1fr) 28px;
   grid-template-areas: "top top top" "rail pane side" "rail status side"; background: var(--bg); color: var(--ink); font-size: 13.5px; overscroll-behavior: contain; }
-.shot-loading { background: var(--bg); }
 .shot button:focus-visible, .shot input:focus-visible, .shot select:focus-visible, .shot label:focus-within:has(> input.sr-only) { outline: 2px solid var(--focus); outline-offset: 1px; }
 .shot button:disabled { opacity: .38; cursor: default; }
 .shot-top { grid-area: top; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--line); }

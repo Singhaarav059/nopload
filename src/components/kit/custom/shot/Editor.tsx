@@ -23,6 +23,7 @@ import { Stage, viewOf, type Lifted, type Sel, type Style } from "./Stage";
 import { edges, layout, lineX } from "./text";
 import { HINTS, STEPS, TOOLS, toolByKey, type Tool } from "./tools";
 import { Vision } from "./vision";
+import { engine, legibleFrom, opsz } from "./engine";
 import { Panel } from "./Panel";
 import { ExportPop } from "./ExportPop";
 import { busy as saving, save } from "./store";
@@ -393,7 +394,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     });
     stage.current = st;
     // For the end-to-end tests (automated browsers only): the document, the parts found, the view.
-    if (navigator.webdriver) (window as unknown as { __shot: unknown }).__shot = { doc: () => docRef.current, shown: () => shown.current, elems: () => elemsRef.current, reads: () => Object.fromEntries(reads.current), stage: st, hist: () => past.current.length, saving: () => saving() || !!saveTimer.current };
+    if (navigator.webdriver) (window as unknown as { __shot: unknown }).__shot = { doc: () => docRef.current, shown: () => shown.current, elems: () => elemsRef.current, reads: () => Object.fromEntries(reads.current), stage: st, hist: () => past.current.length, saving: () => saving() || !!saveTimer.current, engine: () => ({ ...engine(), legibleFrom: { system: legibleFrom("system-ui"), arial: legibleFrom("Arial") }, opsz: { system: opsz("system-ui"), arial: opsz("Arial") } }) };
     show(docRef.current);
     st.fit();
     return () => { st.destroy(); vision.current?.stop(); };

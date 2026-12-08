@@ -43,32 +43,73 @@ const dist3 = (d: Uint8ClampedArray, i: number, j: number) => Math.max(Math.abs(
 
 export function detect(px: Uint8ClampedArray, W: number, H: number): Elem[] {
   const N = W * H;
-  // Flat regions: union–find over 4-neighbours that differ by at most 2 in every channel.
-  const par = new Int32Array(N);
-  for (let i = 0; i < N; i++) par[i] = i;
-  const find = (i: number) => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
-  const join = (a: number, b: number) => { a = find(a); b = find(b); if (a !== b) { if (a < b) par[b] = a; else par[a] = b; } };
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = y * W + x;
-    if (x && dist3(px, i * 4, (i - 1) * 4) <= 2) join(i, i - 1);
-    if (y && dist3(px, i * 4, (i - W) * 4) <= 2) join(i, i - W);
+  // Flat regions: union–find over 4-neighbours that differ by at most 2 in every channel. A
+  // region's label is its first pixel (the smaller root always wins a join), so the labels don't
+  // depend on the order of the joins. Everything per region lives in arrays indexed by that label
+  // (no maps touched per pixel: a 4K picture has 8 million).
+  const lab = new Int32Array(N);
+  // Whole pixels as one number where the buffer allows it: equal pixels (most of a screenshot)
+  // are near without looking at their channels.
+  const p32 = px.byteOffset % 4 === 0 ? new Uint32Array(px.buffer, px.byteOffset, N) : null;
+  const near = (i: number, j: number) => {
+    if (p32 && p32[i] === p32[j]) return true;
+    const p = i * 4, q = j * 4;
+    let d = px[p] - px[q]; if (d > 2 || d < -2) return false;
+    d = px[p + 1] - px[q + 1]; if (d > 2 || d < -2) return false;
+    d = px[p + 2] - px[q + 2]; return d <= 2 && d >= -2;
+  };
+  // Which pixels joined the one on their left, this row and the last.
+  let left = new Uint8Array(W), leftUp = new Uint8Array(W);
+  for (let y = 0; y < H; y++) {
+    const row = y * W;
+    let upBefore = false;
+    for (let x = 0; x < W; x++) {
+      const i = row + x;
+      lab[i] = i;
+      const l = x > 0 && near(i, i - 1);
+      left[x] = l ? 1 : 0;
+      // Joining the one on the left: this pixel is new, so it simply hangs under it.
+      if (l) lab[i] = i - 1;
+      const up = y > 0 && near(i, i - W);
+      // Joined left and up, while the pixel up-left was joined to both already (the one above
+      // to it, this one's left to it): nothing new is connected.
+      if (up && !(l && upBefore && leftUp[x])) {
+        // join(i, i − W), with path halving.
+        let a = i, b = i - W;
+        while (lab[a] !== a) { lab[a] = lab[lab[a]]; a = lab[a]; }
+        while (lab[b] !== b) { lab[b] = lab[lab[b]]; b = lab[b]; }
+        if (a !== b) { if (a < b) lab[b] = a; else lab[a] = b; }
+      }
+      upBefore = up;
+    }
+    const t = leftUp; leftUp = left; left = t;
   }
-  const lab = new Int32Array(N), area = new Map<number, number>();
-  for (let i = 0; i < N; i++) { const r = find(i); lab[i] = r; area.set(r, (area.get(r) ?? 0) + 1); }
+  // Every pixel to its root: a root is a region's first pixel, so by the time a pixel is reached
+  // its parent (an earlier pixel) already points at the root.
+  const area = new Int32Array(N);
+  for (let i = 0; i < N; i++) { const r = lab[lab[i]]; lab[i] = r; area[r]++; }
   type Reg = { r: number; n: number; x0: number; y0: number; x1: number; y1: number };
-  const regs = new Map<number, Reg>();
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const r = lab[y * W + x], n = area.get(r)!;
-    if (n < 40) continue;
-    let g = regs.get(r);
-    if (!g) regs.set(r, (g = { r, n, x0: x, y0: y, x1: x, y1: y }));
-    if (x < g.x0) g.x0 = x; if (x > g.x1) g.x1 = x; if (y < g.y0) g.y0 = y; if (y > g.y1) g.y1 = y;
+  // Regions of 40 pixels or more, in the order of their first pixel.
+  const regOf = new Int32Array(N).fill(-1), list: Reg[] = [];
+  for (let y = 0; y < H; y++) {
+    const row = y * W;
+    for (let x = 0; x < W; x++) {
+      const r = lab[row + x];
+      if (area[r] < 40) continue;
+      let k = regOf[r], g: Reg;
+      if (k < 0) { regOf[r] = k = list.length; list.push((g = { r, n: area[r], x0: x, y0: y, x1: x, y1: y })); continue; }
+      g = list[k];
+      if (x < g.x0) g.x0 = x; if (x > g.x1) g.x1 = x; if (y > g.y1) g.y1 = y;
+    }
   }
+  const regs = new Map<number, Reg>(list.map((g) => [g.r, g]));
   // A thick surface (not a 1-pixel outline or separator): area well over its perimeter.
   // An outline round something (a bordered button's border) is thin too: little of its box filled.
   const thick = (g: Reg) => { const w = g.x1 - g.x0 + 1, h = g.y1 - g.y0 + 1; return g.n > 3 * (w + h) && !(g.n < 10 * (w + h) && g.n < 0.3 * w * h); };
+  const thickReg = new Uint8Array(list.length);
+  list.forEach((g, k) => { thickReg[k] = thick(g) ? 1 : 0; });
   const surface = new Uint8Array(N);
-  for (let i = 0; i < N; i++) { const g = regs.get(lab[i]); if (g && thick(g)) surface[i] = 1; }
+  for (let i = 0; i < N; i++) { const k = regOf[lab[i]]; if (k >= 0 && thickReg[k]) surface[i] = 1; }
 
   // Lines of text.
   const found = findLines(px, W, H);

@@ -45,34 +45,172 @@ const R = 4;
 // Grey levels a mark must stand out by: to be part of one, and at its strongest.
 const LOW = 20, PEAK = 34;
 
-// Running max or min over a window of 2r+1 along rows (step 1) or columns (step W), van Herk / Gil-Werman.
-function pass(src: Uint8Array, W: number, H: number, r: number, max: boolean, vertical: boolean): Uint8Array {
-  const out = new Uint8Array(W * H);
-  const n = vertical ? H : W, lines = vertical ? W : H, k = 2 * r + 1;
-  const f = new Uint8Array(n + 2 * r), g = new Uint8Array(n + 2 * r), h = new Uint8Array(n + 2 * r);
-  const pad = max ? 0 : 255;
-  const op = max ? (a: number, b: number) => (a > b ? a : b) : (a: number, b: number) => (a < b ? a : b);
-  for (let l = 0; l < lines; l++) {
-    const at = (i: number) => (vertical ? i * W + l : l * W + i);
-    const m = n + 2 * r;
-    for (let i = 0; i < m; i++) { const j = i - r; f[i] = j < 0 || j >= n ? pad : src[at(j)]; }
-    for (let i = 0; i < m; i++) g[i] = i % k === 0 ? f[i] : op(g[i - 1], f[i]);
-    for (let i = m - 1; i >= 0; i--) h[i] = i % k === k - 1 || i === m - 1 ? f[i] : op(h[i + 1], f[i]);
-    // out[j] = op over f[j .. j+2r] = op(h[j], g[j+2r]).
-    for (let j = 0; j < n; j++) out[at(j)] = op(h[j], g[j + 2 * r]);
+// Running max or min over a window of 2r+1 along rows or columns, by doubling: windows of 1, 2,
+// 4… are combined in place (the max of two overlapping windows is the max of their union), and
+// the last two overlapping ones make the 2r+1. Four bytes at a time (one 32-bit word, compared
+// byte by byte with bit tricks), in straight loops over whole rows: the vertical pass never walks
+// down a column. Exact: the same result as any other running max or min. Outside the picture
+// counts as nothing (0 for a max, 255 for a min).
+const LE = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+const HB = 0x80808080 | 0, LB = 0x7f7f7f7f;
+// Byte-wise max (or min) of two words: where x < y (unsigned, per byte), from the borrow out of
+// each byte's x − y.
+function opWords(a: Uint32Array, from: number, to: number, off: number, max: boolean) {
+  for (let i = from; i < to; i++) {
+    const x = a[i] | 0, y = a[i + off] | 0;
+    if (x === y) continue;
+    const d = ((x | HB) - (y & LB)) ^ ((x ^ ~y) & HB);
+    const lt = ((~x & y) | ((~x | y) & d)) & HB;
+    const m = (lt >>> 7) * 255;
+    a[i] = max ? (y & m) | (x & ~m) : (x & m) | (y & ~m);
+  }
+}
+// The same with the second word made of the next bytes, `s` (1–3) bytes on.
+function opShift(a: Uint32Array, to: number, s: number, max: boolean) {
+  const lo = 8 * s, hi = 32 - lo;
+  for (let i = 0; i < to; i++) {
+    const x = a[i] | 0, y = (a[i] >>> lo) | (a[i + 1] << hi);
+    if (x === y) continue;
+    const d = ((x | HB) - (y & LB)) ^ ((x ^ ~y) & HB);
+    const lt = ((~x & y) | ((~x | y) & d)) & HB;
+    const m = (lt >>> 7) * 255;
+    a[i] = max ? (y & m) | (x & ~m) : (x & m) | (y & ~m);
+  }
+}
+// `buf`: scratch of at least (H + 2r) · stride(W) + 8 bytes, its offset a multiple of 4.
+const stride = (W: number) => (W + 3) & ~3;
+function pass(src: Uint8Array, W: number, H: number, r: number, max: boolean, vertical: boolean, out: Uint8Array, buf: Uint8Array): Uint8Array {
+  if (!LE) return passBytes(src, W, H, r, max, vertical, out, buf);
+  const k = 2 * r + 1, pad = max ? 0 : 255;
+  let top = 1;
+  while (top * 2 <= k) top *= 2;
+  const a32 = new Uint32Array(buf.buffer, buf.byteOffset, buf.length >> 2);
+  if (vertical) {
+    // Rows of W at a stride of whole words, padded with r blank rows above and below.
+    const S = stride(W), m = H + 2 * r, S4 = S >> 2;
+    buf.fill(pad, 0, m * S + 8);
+    for (let y = 0; y < H; y++) buf.set(src.subarray(y * W, y * W + W), (y + r) * S);
+    for (let s = 1; s < top; s *= 2) opWords(a32, 0, (m - s) * S4, s * S4, max);
+    opWords(a32, 0, H * S4, (k - top) * S4, max);
+    for (let y = 0; y < H; y++) out.set(buf.subarray(y * S, y * S + W), y * W);
+    return out;
+  }
+  const m = W + 2 * r, M = stride(m + 4), M4 = M >> 2, off = k - top;
+  for (let y = 0; y < H; y++) {
+    const row = y * W;
+    buf.fill(pad, 0, M + 4); buf.set(src.subarray(row, row + W), r);
+    for (let s = 1; s < top; s *= 2) {
+      if (s % 4 === 0) opWords(a32, 0, M4, s >> 2, max);
+      else if (s < 4) opShift(a32, M4, s, max);
+      else return passBytes(src, W, H, r, max, vertical, out, buf);
+    }
+    if (off % 4 === 0) opWords(a32, 0, M4, off >> 2, max);
+    else if (off < 4) opShift(a32, M4, off, max);
+    else { for (let i = 0; i < W; i++) { const p = buf[i], q = buf[i + off]; buf[i] = max ? (p > q ? p : q) : p < q ? p : q; } }
+    out.set(buf.subarray(0, W), row);
   }
   return out;
 }
-const filter = (src: Uint8Array, W: number, H: number, r: number, max: boolean) => pass(pass(src, W, H, r, max, false), W, H, r, max, true);
+// Byte by byte (a big-endian machine, or a window the word version doesn't cover).
+function passBytes(src: Uint8Array, W: number, H: number, r: number, max: boolean, vertical: boolean, out: Uint8Array, buf: Uint8Array): Uint8Array {
+  const k = 2 * r + 1, pad = max ? 0 : 255;
+  let top = 1;
+  while (top * 2 <= k) top *= 2;
+  if (vertical) {
+    const m = H + 2 * r, a = buf;
+    a.fill(pad, 0, r * W); a.set(src.subarray(0, W * H), r * W); a.fill(pad, (r + H) * W, m * W);
+    for (let s = 1; s < top; s *= 2) {
+      const end = (m - s) * W, off = s * W;
+      if (max) for (let i = 0; i < end; i++) { const p = a[i], q = a[i + off]; a[i] = p > q ? p : q; }
+      else for (let i = 0; i < end; i++) { const p = a[i], q = a[i + off]; a[i] = p < q ? p : q; }
+    }
+    const off = (k - top) * W, end = W * H;
+    if (max) for (let i = 0; i < end; i++) { const p = a[i], q = a[i + off]; out[i] = p > q ? p : q; }
+    else for (let i = 0; i < end; i++) { const p = a[i], q = a[i + off]; out[i] = p < q ? p : q; }
+    return out;
+  }
+  const m = W + 2 * r, a = buf, off = k - top;
+  for (let y = 0; y < H; y++) {
+    const row = y * W;
+    a.fill(pad, 0, r); a.set(src.subarray(row, row + W), r); a.fill(pad, r + W, m);
+    for (let s = 1; s < top; s *= 2) {
+      const end = m - s;
+      if (max) for (let i = 0; i < end; i++) { const p = a[i], q = a[i + s]; a[i] = p > q ? p : q; }
+      else for (let i = 0; i < end; i++) { const p = a[i], q = a[i + s]; a[i] = p < q ? p : q; }
+    }
+    if (max) for (let i = 0; i < W; i++) { const p = a[i], q = a[i + off]; out[row + i] = p > q ? p : q; }
+    else for (let i = 0; i < W; i++) { const p = a[i], q = a[i + off]; out[row + i] = p < q ? p : q; }
+  }
+  return out;
+}
+// One scratch buffer, grown as needed (passes run one after another).
+let scratch = new Uint8Array(0);
+const filter = (src: Uint8Array, W: number, H: number, r: number, max: boolean) => {
+  const need = (H + 2 * r) * stride(W) + stride(W + 2 * r + 4) + 16;
+  if (scratch.length < need) scratch = new Uint8Array(need);
+  const mid = new Uint8Array(W * H);
+  pass(src, W, H, r, max, false, mid, scratch);
+  return pass(mid, W, H, r, max, true, mid, scratch);
+};
 
 // The dark marks (closing − picture) and the light ones (picture − opening).
-export function topHats(gray: Uint8Array, W: number, H: number, r = R) {
+function topHatsAll(gray: Uint8Array, W: number, H: number, r: number, dark: Uint8Array, light: Uint8Array, dx = 0, dy = 0, DW = W, cx0 = 0, cy0 = 0, cx1 = W, cy1 = H) {
   const closing = filter(filter(gray, W, H, r, true), W, H, r, false);
   const opening = filter(filter(gray, W, H, r, false), W, H, r, true);
+  for (let y = cy0; y < cy1; y++) for (let x = cx0; x < cx1; x++) {
+    const i = y * W + x, o = (y + dy) * DW + x + dx;
+    dark[o] = closing[i] - gray[i]; light[o] = gray[i] - opening[i];
+  }
+}
+// The dark marks (closing − picture) and the light ones (picture − opening).
+// On a big picture, only where something is going on: the picture is looked at in tiles of T,
+// and a tile whose neighbourhood (the 3 × 3 tiles round it, more than the 2r the closing and
+// opening reach) spans fewer than LOW grey levels can hold no mark (a top-hat there is under that
+// span), so it's left 0 and the morphology runs only on runs of busy tiles, each cut out with a
+// margin of 2r: exactly the marks of the whole picture at a fraction of the work, since most of a
+// screenshot is flat or a gentle gradient. (Below LOW, values aren't kept: nothing reads them.)
+const T = 64;
+export function topHats(gray: Uint8Array, W: number, H: number, r = R) {
   const dark = new Uint8Array(W * H), light = new Uint8Array(W * H);
-  for (let i = 0; i < W * H; i++) { dark[i] = closing[i] - gray[i]; light[i] = gray[i] - opening[i]; }
+  if (W * H < 300000 || 2 * r > T) { topHatsAll(gray, W, H, r, dark, light); return { dark, light }; }
+  const tw = Math.ceil(W / T), th = Math.ceil(H / T), lo = new Uint8Array(tw * th).fill(255), hi = new Uint8Array(tw * th);
+  for (let y = 0; y < H; y++) {
+    const row = y * W, trow = ((y / T) | 0) * tw;
+    for (let t = 0; t < tw; t++) {
+      let a = lo[trow + t], b = hi[trow + t];
+      const end = Math.min(W, (t + 1) * T);
+      for (let x = t * T; x < end; x++) { const v = gray[row + x]; if (v < a) a = v; if (v > b) b = v; }
+      lo[trow + t] = a; hi[trow + t] = b;
+    }
+  }
+  const busy = new Uint8Array(tw * th);
+  for (let ty = 0; ty < th; ty++) for (let tx = 0; tx < tw; tx++) {
+    let a = 255, b = 0;
+    for (let v = Math.max(0, ty - 1); v <= Math.min(th - 1, ty + 1); v++) for (let u = Math.max(0, tx - 1); u <= Math.min(tw - 1, tx + 1); u++) {
+      const k = v * tw + u; if (lo[k] < a) a = lo[k]; if (hi[k] > b) b = hi[k];
+    }
+    if (b - a >= LOW) busy[ty * tw + tx] = 1;
+  }
+  const m = 2 * r;
+  for (let ty = 0; ty < th; ty++) {
+    for (let tx = 0; tx < tw;) {
+      if (!busy[ty * tw + tx]) { tx++; continue; }
+      let te = tx;
+      while (te + 1 < tw && busy[ty * tw + te + 1]) te++;
+      // Tiles tx..te of this row, with their margin (clipped to the picture: outside it the
+      // filters treat as nothing, as on the whole picture).
+      const x0 = tx * T, x1 = Math.min(W, (te + 1) * T), y0 = ty * T, y1 = Math.min(H, (ty + 1) * T);
+      const X0 = Math.max(0, x0 - m), X1 = Math.min(W, x1 + m), Y0 = Math.max(0, y0 - m), Y1 = Math.min(H, y1 + m);
+      const cw = X1 - X0, ch = Y1 - Y0, crop = new Uint8Array(cw * ch);
+      for (let y = 0; y < ch; y++) crop.set(gray.subarray((Y0 + y) * W + X0, (Y0 + y) * W + X1), y * cw);
+      // (Past the crop's edge the filters see nothing, but no kept pixel reaches that far.)
+      topHatsAll(crop, cw, ch, r, dark, light, X0, Y0, W, x0 - X0, y0 - Y0, x1 - X0, y1 - Y0);
+      tx = te + 1;
+    }
+  }
   return { dark, light };
 }
+
 
 type Comp = { x0: number; y0: number; x1: number; y1: number; area: number; peak: number; sum: number; pol: Polarity; id: number; ok: boolean };
 
