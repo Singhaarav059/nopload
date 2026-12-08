@@ -8,8 +8,9 @@ import * as ai from "./kit/lib/ai-worker";
 import * as fill from "./kit/lib/inpaint-worker";
 import * as lines from "./kit/lib/textfind-worker";
 import * as paddle from "./pdf/paddle-worker";
+import * as shot from "./kit/lib/shot-vision";
 
-const JOBS = { ai: ai.handle, fill: fill.handle, lines: lines.handle, paddle: paddle.handle };
+const JOBS = { ai: ai.handle, fill: fill.handle, lines: lines.handle, paddle: paddle.handle, shot: shot.handle };
 export type JobName = keyof typeof JOBS;
 
 self.onmessage = ({ data: { job, ...data } }: MessageEvent<{ job: JobName }>) => { void (JOBS[job] as (d: unknown) => unknown)(data); };
