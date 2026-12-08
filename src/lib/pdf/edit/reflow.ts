@@ -8,7 +8,7 @@ import type { Align, ParaLayout, RichChar, TextStyle } from "./types";
 
 export type Measure = (text: string, style: TextStyle) => { w: number; standin: boolean; twApplies: boolean } | null;
 export type Placed = { i: number; u: string; s: number; x: number; w: number; standin: boolean; extra: number };
-export type LaidLine = { chars: Placed[]; width: number; x0: number; hard: boolean; y: number };
+export type LaidLine = { chars: Placed[]; width: number; x0: number; hard: boolean; y: number; start: number };
 
 const CJK = /[⺀-鿿가-힯豈-﫿＀-￯　-〿]/;
 
@@ -37,13 +37,13 @@ export function layoutPara(chars: RichChar[], styles: TextStyle[], lay: ParaLayo
   for (let p = 0; p < pieces.length; p++) {
     const { from, to } = pieces[p];
     let i = from;
-    if (from === to) { lines.push({ chars: [], width: 0, x0: lineStart(lines.length), hard: true, y: 0 }); continue; }
+    if (from === to) { lines.push({ chars: [], width: 0, x0: lineStart(lines.length), hard: true, y: 0, start: from }); continue; }
     while (i < to) {
       const room = avail(lines.length);
       let w = 0, lastBreak = -1, j = i;
       for (; j < to; j++) {
         const it = items[j];
-        if (w + it.w > room + 1e-6 && j > i) {
+        if (w + it.w > room * 1.002 + 0.05 && j > i) {
           // trailing spaces may hang past the edge
           if (it.u === " ") { j++; while (j < to && items[j].u === " ") j++; lastBreak = j; }
           break;
@@ -58,7 +58,7 @@ export function layoutPara(chars: RichChar[], styles: TextStyle[], lay: ParaLayo
       else if (lastBreak > i) end = lastBreak;
       else end = Math.max(i + 1, j); // a word wider than the box: broken where it overflows
       const lineItems = items.slice(i, end);
-      lines.push({ chars: lineItems.map((it) => ({ ...it, x: 0, extra: 0 })), width: 0, x0: lineStart(lines.length), hard: end === to, y: 0 });
+      lines.push({ chars: lineItems.map((it) => ({ ...it, x: 0, extra: 0 })), width: 0, x0: lineStart(lines.length), hard: end === to, y: 0, start: i });
       i = end;
     }
   }

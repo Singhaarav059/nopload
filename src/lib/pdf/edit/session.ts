@@ -10,7 +10,7 @@ import {
 import { interpret, inv, mul, apply, quadOf, type Parsed, type Run } from "./interp";
 import { analyse, type ParaInt } from "./layout";
 import { fmtNum, fmtName, fmtStr, latin1, type Tok } from "./lexer";
-import { arrOf, dictOf, get, look, nameOf, nums, numOf, refKey, text as textOf } from "./pdfobj";
+import { arrOf, dictOf, get, look, nameOf, nums, refKey, text as textOf } from "./pdfobj";
 import type { PdfFont } from "./font";
 import { layoutPara, type LaidLine, type Measure } from "./reflow";
 import { borrowedWidths, companion, extendTrueType, familyFor, plainFont, plainWidths, type Extension, type Family } from "./donor";
@@ -384,7 +384,7 @@ export class EditSession {
     // text inside a form XObject is rewritten into the page's own stream (its fonts are named there)
     const block = await this.textBlock(pageId, ps, anchor, para, left, chars, styles, lay, notes, anchor.stream === 0 ? 0 : -1);
     if (block.stream === anchor.stream && anchor.et >= 0 && anchor.et < m.parsed.streams[anchor.stream].ops.length) edits.after(anchor.stream, anchor.et, block.text);
-    else edits.append(block.text, block.ctmFree);
+    else edits.append(block.text);
     edits.commit();
   }
 
@@ -397,7 +397,7 @@ export class EditSession {
       quad: [[0, 0], [0, 0], [0, 0], [0, 0]],
     };
     const block = await this.textBlock(pageId, ps, null, para, op.at, op.chars, op.styles, op.layout, notes, 0);
-    edits.append(block.text, true);
+    edits.append(block.text);
     edits.commit();
   }
 
@@ -473,7 +473,7 @@ export class EditSession {
     const ictm = inv(ctm);
     const unitLin: Mat = [lin[0], lin[1], lin[2], lin[3], 0, 0];
     const tag = this.nextTag(ps);
-    let out = `q /Span <</AllKit true /N ${tag} /W ${fmtNum(lay.width)} /G ${fmtNum(lay.lineGap)} /I ${fmtNum(lay.indent)} /R ${fmtNum(lay.rest)} /A /${lay.align}>> BDC BT`;
+    let out = `q /Span <</AllKit true /N ${tag} /W ${fmtNum(lay.width)} /G ${fmtNum(lay.lineGap)} /I ${fmtNum(lay.indent)} /R ${fmtNum(lay.rest)} /X ${fmtNum(left[0] * para.dir[0] + left[1] * para.dir[1])} /A /${lay.align}>> BDC BT`;
     let cur = { res: "", size: NaN, color: "", stroke: "", mode: -1, tz: NaN, rise: NaN, tc: NaN };
     for (const line of lines) {
       if (!line.chars.length) continue;
@@ -739,7 +739,7 @@ export class EditSession {
   }
 
   async save(): Promise<Uint8Array> {
-    if (!this.ops.length) return this.orig;
+    if (!this.ops.length) return this.orig.slice();
     const roots = this.stage();
     try {
       if (this.canIncrement) {
@@ -757,7 +757,6 @@ export class EditSession {
 class Edits {
   private splices = new Map<number, { s: number; e: number; t: string }[]>();
   private tail: string[] = [];
-  private tailFree = false;
   constructor(private ps: PageState, private parsed: Parsed) {}
 
   private add(stream: number, s: number, e: number, t: string) {
@@ -781,9 +780,8 @@ class Edits {
     const o = this.parsed.streams[stream].ops[op];
     this.add(stream, o.end, o.end, `\n${t}`);
   }
-  append(t: string, _ctmFree = true) {
+  append(t: string) {
     this.tail.push(t);
-    this.tailFree = true;
   }
 
   // Takes glyphs out of a shown string; the space they took is kept as a TJ adjustment, so
@@ -851,7 +849,6 @@ class Edits {
       if (!this.ps.wrapped) { base = concat(enc.encode("q\n"), base, enc.encode("\nQ")); this.ps.wrapped = true; }
       this.ps.content = concat(base, enc.encode("\n" + this.tail.join("\n") + "\n"));
     } else if (!this.splices.has(0) && !this.ps.content) this.ps.content = null;
-    void this.tailFree;
   }
 }
 
@@ -920,7 +917,7 @@ export function metricsOf(f: PdfFont): FontMetrics {
   const widths: Record<string, number> = {};
   for (const [t, e] of f.typeable()) widths[t] = e.w;
   const sp = f.spaceCode();
-  return { id: f.id, widths, standin: {}, spaceW: sp ? sp.w : 0.25, synth: "" };
+  return { id: f.id, widths, standin: {}, spaceW: sp ? sp.w : 0.25, synth: "", twSpace: !f.cid && !!sp, name: f.baseName.replace(/^[A-Z]{6}\+/, "") };
 }
 
 export function paraChars(p: Para): RichChar[] {

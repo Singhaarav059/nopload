@@ -235,10 +235,22 @@ export function analyse(runs: Run[], pageBox: [number, number, number, number]):
         rest: tagged("R") ?? (p.lines.length > 1 ? median(lefts.slice(1)) - left : 0),
         k: Math.hypot(runs[p.lines[0].gs[0].run].m[0], runs[p.lines[0].gs[0].run].m[1]) || 1,
         width: tagged("W") ?? right - left,
-        left: left - p.lines[0].x0,
+        left: (tagged("X") ?? left) - p.lines[0].x0,
         quad, ours, rtl,
         list: BULLET.exec(text)?.[1],
       };
+      // A single line (a heading, a label) has no box of its own: retyped longer, it grows along
+      // its line up to the page's margin (centred lines both ways) instead of wrapping early.
+      if (!ours && p.lines.length === 1 && !rtl && Math.abs(grp.dir[0]) > 0.999 && Math.abs(grp.dir[1]) < 0.01) {
+        const s = Math.sign(grp.dir[0]);
+        const lo = s > 0 ? pageBox[0] : -pageBox[2], hi = s > 0 ? pageBox[2] : -pageBox[0];
+        const margin = Math.max(18, Math.min(72, left - lo));
+        if (para.align === "center") {
+          const mid = (left + right) / 2;
+          const half = Math.min(mid - (lo + margin), hi - margin - mid);
+          if (half * 2 > right - left) { para.width = half * 2; para.left = mid - half - p.lines[0].x0; para.indent = 0; }
+        } else if (hi - margin - left > right - left) para.width = hi - margin - left;
+      }
       out.push({ para, glyphs, runs: [...runIds] });
     }
   }

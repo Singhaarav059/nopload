@@ -76,6 +76,8 @@ export type FontMetrics = {
   standin: Record<string, number>;  // characters only the matched stand-in has (fitted widths)
   spaceW: number;                   // the font's space (or the gap the page used between words)
   synth: string;                    // characters made from the font's own letter + accent
+  twSpace: boolean;                 // word spacing (Tw) applies to its space (one-byte codes)
+  name: string;
 };
 
 export type PageModel = {

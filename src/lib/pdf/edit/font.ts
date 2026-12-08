@@ -234,7 +234,6 @@ export async function loadFont(ctx: PDFContext, ref: PDFRef | null, dict: PDFDic
   if (tu instanceof PDFStream) f.toUni = parseCMap(streamData(tu)).toUni;
 
   let desc: PDFDict | undefined;
-  let fontDict = dict;
   if (f.subtype === "Type0") {
     f.cid = true;
     const enc = get(ctx, dict, "Encoding");
@@ -249,7 +248,6 @@ export async function loadFont(ctx: PDFContext, ref: PDFRef | null, dict: PDFDic
     const kids = arrOf(ctx, dict, "DescendantFonts");
     const d = kids ? look(ctx, kids.get(0)) : undefined;
     if (d instanceof PDFDict) {
-      fontDict = d;
       f.dw = numOf(ctx, d, "DW", 1000) / 1000;
       const w = arrOf(ctx, d, "W");
       if (w) {
