@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useI18n } from "./I18n";
 import { ToolIcon } from "./ToolIcon";
 import { PageMark } from "./PageMark";
+import { HueStack } from "./HueStack";
 import { Options } from "./workspace/Options";
 import { Dropzone, useFileIntake } from "./workspace/Dropzone";
 import { Results } from "./workspace/Results";
@@ -261,6 +262,7 @@ export function Workflows() {
     <div className="tp tp-solo tp-wide pb-16">
       <div className="tp-main">
       <header className="tp-head">
+        <HueStack />
         <PageMark icon={Workflow} />
         <div className="tp-head-copy">
           <nav data-web-only aria-label={t("nav.breadcrumb")} className="tp-crumbs">
@@ -271,7 +273,37 @@ export function Workflows() {
         </div>
       </header>
 
-      <div className="wf-board mt-7 grid gap-5 lg:grid-cols-[1fr_320px]">
+      <div className="wf-board mt-7 grid gap-5">
+        {/* Saved workflows: a strip above the builder, so no short column sits beside it. */}
+        <aside className="wf-saved min-w-0 rounded-[var(--radius)] bg-surface-2 p-5">
+          <div className="min-w-0">
+            <h2 className="mb-1 text-[15px] font-semibold">{t("wf.title")}</h2>
+            <p className="text-[13px] text-muted">{t("wf.savedHere")}</p>
+          </div>
+          {saved.length === 0 ? <p className="text-[15px] text-muted">{t("wf.empty")}</p> : (
+            <ul className="wf-saved-list">
+              {saved.map((w) => (
+                <li key={w.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-line bg-surface p-2.5">
+                  <button className="min-w-0 flex-1 text-start" onClick={() => { setSteps(withDefaults(w.steps)); setName(w.name); }}>
+                    <p className="truncate text-[15px] font-medium">{w.name}</p>
+                    <p className="truncate text-[13px] text-muted">{w.steps.map((s) => t(`tool.${s.tool}.name`)).join(" → ")}</p>
+                  </button>
+                  <button className="icon-btn hover:text-danger" aria-label={t("wf.delete")} onClick={() => remove(w.id)}><Trash2 size={16} /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button className="btn btn-quiet btn-sm grow" disabled={!saved.length} onClick={exportAll}>
+              <Download size={15} /> {t("wf.export")}
+            </button>
+            <label className="btn btn-quiet btn-sm grow cursor-pointer">
+              <Upload size={15} /> {t("wf.import")}
+              <input type="file" accept=".json,application/json" className="sr-only"
+                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importFile(f); }} />
+            </label>
+          </div>
+        </aside>
         <section className="card wf-builder min-w-0 p-5 sm:p-6">
           <h2 className="mb-4 text-[15px] font-semibold">{t("wf.new")}</h2>
           <input className="field mb-5" placeholder={t("wf.name")} aria-label={t("wf.name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
@@ -346,33 +378,6 @@ export function Workflows() {
           )}
         </section>
 
-        <aside className="wf-saved h-max min-w-0 rounded-[var(--radius)] bg-surface-2 p-5 lg:sticky lg:top-20">
-          <h2 className="mb-1 text-[15px] font-semibold">{t("wf.title")}</h2>
-          <p className="mb-3 text-[13px] text-muted">{t("wf.savedHere")}</p>
-          {saved.length === 0 ? <p className="text-[15px] text-muted">{t("wf.empty")}</p> : (
-            <ul className="space-y-2">
-              {saved.map((w) => (
-                <li key={w.id} className="flex items-center gap-2 rounded-xl border border-line bg-surface p-2.5">
-                  <button className="min-w-0 flex-1 text-start" onClick={() => { setSteps(withDefaults(w.steps)); setName(w.name); }}>
-                    <p className="truncate text-[15px] font-medium">{w.name}</p>
-                    <p className="truncate text-[13px] text-muted">{w.steps.map((s) => t(`tool.${s.tool}.name`)).join(" → ")}</p>
-                  </button>
-                  <button className="icon-btn hover:text-danger" aria-label={t("wf.delete")} onClick={() => remove(w.id)}><Trash2 size={16} /></button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
-            <button className="btn btn-quiet btn-sm grow" disabled={!saved.length} onClick={exportAll}>
-              <Download size={15} /> {t("wf.export")}
-            </button>
-            <label className="btn btn-quiet btn-sm grow cursor-pointer">
-              <Upload size={15} /> {t("wf.import")}
-              <input type="file" accept=".json,application/json" className="sr-only"
-                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importFile(f); }} />
-            </label>
-          </div>
-        </aside>
       </div>
       </div>
     </div>

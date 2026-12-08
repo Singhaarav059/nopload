@@ -38,17 +38,20 @@ export function DeskFamily({ items, piles, labels }: { items: DeskItem[]; piles:
         <p className="tk-desk-n" aria-live="polite">{labels.shown.replace("{n}", String(shown)).replace("{total}", String(items.length))}</p>
       </div>
       {shown === 0 && <p className="tk-desk-none">{labels.none}</p>}
+      {/* Piles share rows: one with fewer tools than a row holds spans only its own columns,
+          so a short pile sits beside the next one instead of leaving the rest of its row empty. */}
+      <div className="tk-piles">
       {piles.map((p) => {
         const list = items.filter((x) => x.pile === p.id);
         const shownList = list.filter(hit);
         const n = shownList.length;
         return (
-          <section key={p.id} className="tk-pile" hidden={n === 0} aria-labelledby={`pile-${p.id}`}>
+          <section key={p.id} className="tk-pile" hidden={n === 0} data-n={Math.min(n, 6)} aria-labelledby={`pile-${p.id}`}>
             <h2 id={`pile-${p.id}`} className="tk-sticky">{p.label}<small>{n} {labels.tools}</small></h2>
             {/* every tool shows; a card alone on the last row makes the first span two instead (lib/fill.ts) */}
             <ul className="tk-objs fill">
               {list.map((x) => (
-                <li key={x.key} hidden={!hit(x)} className="m-unfold" {...fillAttrs(shownList.indexOf(x), n)}>
+                <li key={x.key} hidden={!hit(x)} className="m-unfold" {...fillAttrs(shownList.indexOf(x), n, undefined, true)}>
                   <a href={x.href} className="tk-o" data-zoom>
                     <span className="tk-o-art"><Glyph of={x.icon} size={44} /></span>
                     <span className="tk-o-name">{x.name}</span>
@@ -60,6 +63,7 @@ export function DeskFamily({ items, piles, labels }: { items: DeskItem[]; piles:
           </section>
         );
       })}
+      </div>
     </div>
   );
 }
