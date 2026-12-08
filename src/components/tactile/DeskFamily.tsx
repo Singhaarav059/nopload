@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Search, X } from "lucide-react";
 import { Glyph } from "@/components/Glyph";
 import type { GlyphOf } from "@/lib/iconfor";
+import { fillAttrs } from "@/lib/fill";
 
 export type DeskItem = { key: string; name: string; desc: string; href: string; icon: GlyphOf; pile: string };
 export type DeskPile = { id: string; label: string };
@@ -39,13 +40,15 @@ export function DeskFamily({ items, piles, labels }: { items: DeskItem[]; piles:
       {shown === 0 && <p className="tk-desk-none">{labels.none}</p>}
       {piles.map((p) => {
         const list = items.filter((x) => x.pile === p.id);
-        const n = list.filter(hit).length;
+        const shownList = list.filter(hit);
+        const n = shownList.length;
         return (
           <section key={p.id} className="tk-pile" hidden={n === 0} aria-labelledby={`pile-${p.id}`}>
             <h2 id={`pile-${p.id}`} className="tk-sticky">{p.label}<small>{n} {labels.tools}</small></h2>
-            <ul className="tk-objs">
+            {/* every tool shows; a card alone on the last row makes the first span two instead (lib/fill.ts) */}
+            <ul className="tk-objs fill">
               {list.map((x) => (
-                <li key={x.key} hidden={!hit(x)} className="m-unfold">
+                <li key={x.key} hidden={!hit(x)} className="m-unfold" {...fillAttrs(shownList.indexOf(x), n)}>
                   <a href={x.href} className="tk-o" data-zoom>
                     <span className="tk-o-art"><Glyph of={x.icon} size={44} /></span>
                     <span className="tk-o-name">{x.name}</span>

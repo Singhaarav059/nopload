@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Cloud } from "lucide-react";
+import { MessageSquareText } from "lucide-react";
 import { useI18n } from "../I18n";
 
 // What an AI tool sends to the server AI (src/lib/ai/cloud.ts), which every
@@ -24,7 +24,7 @@ export function AiNotice({ task }: { task: string }) {
   if (here === null) return null;
   return (
     <section aria-labelledby="ai-notice" className="mt-6 border-t border-line pt-5" data-ai-notice={here ? "server" : "unavailable"}>
-      <p id="ai-notice" className="flex items-center gap-1.5 text-[14px] font-medium"><Cloud size={15} /> {t("ai.server")}</p>
+      <p id="ai-notice" className="flex items-center gap-1.5 text-[14px] font-medium"><MessageSquareText size={15} aria-hidden /> {t("ai.server")}</p>
       {here ? (
         <div className="mt-2 text-[13px] leading-relaxed text-ink-2">
           <p>{t(`ai.server.sends.${task}`)}</p>

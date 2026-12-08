@@ -5,7 +5,7 @@
 // group as paper objects.
 
 import { IntentLink } from "@/components/IntentLink";
-import { ArrowRight, Cloud, Server, ShieldCheck } from "lucide-react";
+import { ArrowRight, MessageSquareText, Server, ShieldCheck } from "lucide-react";
 import { Workspace } from "@/components/workspace/LazyWorkspace";
 import { PrivacyChip } from "@/components/workspace/PrivacyChip";
 import { contentOf } from "@/components/ToolContent";
@@ -25,7 +25,8 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
   const k = (s: string) => t[s as DictKey];
   const c = contentOf(t, tool);
   const cloudAi = !!tool.ai;
-  const Badge = cloudAi ? Cloud : tool.runtime === "browser" ? ShieldCheck : Server;
+  // no cloud: people read it as "my file gets uploaded" (Aarav 12-08); the chip says what goes, in words
+  const Badge = cloudAi ? MessageSquareText : tool.runtime === "browser" ? ShieldCheck : Server;
   const intents = INTENTS.filter((i) => i.tools.includes(tool.id));
   const landings = LANDINGS.filter((l) => l.tool === tool.id);
   const steps = c.steps.length ? c.steps : [k(descKey(tool))];
@@ -88,7 +89,7 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
           </ul>
         </nav>
       )}
-      related={{ title: k(`cat.${tool.category}`), items: others.slice(0, 6).map(item), all: { href: famHref, label: t["home.seeAll"].replace("{n}", String(TOOLS.length)) } }}
+      related={{ title: k(`cat.${tool.category}`), items: others.slice(0, 12).map(item), all: { href: famHref, label: t["home.seeAll"].replace("{n}", String(TOOLS.length)) } }}
     />
   );
 }

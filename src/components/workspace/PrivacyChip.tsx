@@ -31,3 +31,16 @@ export function PrivacyChip() {
     </Link>
   );
 }
+
+// The privacy card's floor on a tool page (tactile/ToolFrame.tsx): how the
+// count is made, then the live count itself, so the card carries its proof.
+export function PrivacyProof() {
+  const { t } = useI18n();
+  const e = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
+  return (
+    <div className="tk-proof">
+      <p>{t(e.worker ? "privacy.how" : "privacy.howPage")}</p>
+      <PrivacyChip />
+    </div>
+  );
+}

@@ -32,7 +32,12 @@
   --b-sh-2: 0 1px 2px rgb(16 24 40 / 0.05), 0 8px 24px -12px rgb(16 24 40 / 0.14);
   --b-sh-3: 0 2px 6px rgb(16 24 40 / 0.06), 0 24px 48px -16px rgb(16 24 40 / 0.22);
   --b-glass: rgb(245 245 247 / 0.78);
-  --b-glass-raised: rgb(255 255 255 / 0.8);
+  /* raised glass (popovers, menus, sheets, the palette): near-opaque, so the page never bleeds through the words
+     (Aarav 12-08: the language list was unreadable over the hero); a header's popover can't blur the page anyway,
+     a backdrop-filter inside another one only sees its parent */
+  --b-glass-raised: rgb(255 255 255 / 0.95);
+  /* one stacking scale for everything over the page */
+  --z-sticky: 20; --z-header: 40; --z-popover: 60; --z-sheet: 70; --z-dialog: 80; --z-toast: 90;
   --b-r-sm: 8px;
   --b-r-ctl: 10px;
   --b-r: 14px;
@@ -82,7 +87,7 @@
     --b-ink: #F2F2F4; --b-ink-2: #B4B4BB; --b-ink-3: #8D8D95; --b-line: rgb(255 255 255 / 0.09); --b-line-2: rgb(255 255 255 / 0.16);
     --b-tan-ink: #F9A441; --b-on-tan: #1F2B4D; --b-fold-back: #2A2A2F;
     --b-sh-1: 0 1px 2px rgb(0 0 0 / 0.4); --b-sh-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 28px -14px rgb(0 0 0 / 0.7); --b-sh-3: 0 2px 6px rgb(0 0 0 / 0.5), 0 30px 60px -20px rgb(0 0 0 / 0.85);
-    --b-glass: rgb(11 11 13 / 0.74); --b-glass-raised: rgb(28 28 31 / 0.78);
+    --b-glass: rgb(11 11 13 / 0.74); --b-glass-raised: rgb(28 28 31 / 0.95);
     --bg-4: #222226; --focus: rgb(247 148 29 / 0.6); --danger: #F28B82; --err: #F28B82; --success: var(--b-ink);
   }
 }
@@ -91,7 +96,7 @@
   --b-ink: #F2F2F4; --b-ink-2: #B4B4BB; --b-ink-3: #8D8D95; --b-line: rgb(255 255 255 / 0.09); --b-line-2: rgb(255 255 255 / 0.16);
   --b-tan-ink: #F9A441; --b-on-tan: #1F2B4D; --b-fold-back: #2A2A2F;
   --b-sh-1: 0 1px 2px rgb(0 0 0 / 0.4); --b-sh-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 28px -14px rgb(0 0 0 / 0.7); --b-sh-3: 0 2px 6px rgb(0 0 0 / 0.5), 0 30px 60px -20px rgb(0 0 0 / 0.85);
-  --b-glass: rgb(11 11 13 / 0.74); --b-glass-raised: rgb(28 28 31 / 0.78);
+  --b-glass: rgb(11 11 13 / 0.74); --b-glass-raised: rgb(28 28 31 / 0.95);
   --bg-4: #222226; --focus: rgb(247 148 29 / 0.6); --danger: #F28B82; --err: #F28B82; --success: var(--b-ink);
 }
 /* scripts with taller glyphs: less negative tracking on display sizes */
@@ -120,11 +125,11 @@ p { text-wrap: pretty; }
 /* glass: the one translucent material. Only on surfaces with content moving behind them. */
 .b-glass { background: var(--b-glass); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .b-glass, header.tk-hdr[data-site-header], .tk-desk-bar, .dir-bar, .tk-pop, .cmd, .kw-panel[data-sheet], .ws-opts[data-sheet="open"] { background: var(--b-bg) !important; }
+  .b-glass, header.tk-hdr[data-site-header]::before, .tk-desk-bar, .dir-bar, .tk-pop, .cmd, .kw-panel[data-sheet], .ws-opts[data-sheet="open"] { background: var(--b-bg) !important; }
   .cmd, .tk-pop, .kw-panel[data-sheet] { background: var(--b-raised) !important; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .b-glass, header.tk-hdr[data-site-header], .tk-desk-bar, .dir-bar { background: var(--b-bg) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .b-glass, header.tk-hdr[data-site-header]::before, .tk-desk-bar, .dir-bar { background: var(--b-bg) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 }
 
 /* ---------------------------------------------------------------- controls */
@@ -160,10 +165,18 @@ kbd { font-family: var(--b-mono); }
 .b-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--fam, var(--b-ink-3)); }
 
 /* ---------------------------------------------------------------- header: glass over the page */
+/* The glass is on a layer behind the bar, not on the header itself: an element with a backdrop-filter is a
+   backdrop root, so the language popover inside it could only blur the header and the page showed through
+   its list (Aarav 12-08). */
 header.tk-hdr[data-site-header] {
-  background: var(--b-glass) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(1.8) !important; backdrop-filter: blur(20px) saturate(1.8) !important;
+  z-index: var(--z-header) !important;
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   border: 0 !important; box-shadow: 0 1px 0 var(--b-line) !important;
+}
+header.tk-hdr[data-site-header]::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--b-glass); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8);
 }
 .tk-hdr-bar { height: var(--b-hdr); max-width: calc(var(--b-w) + 2 * var(--b-gut)); margin: 0 auto; padding: 0 var(--b-gut); display: flex; align-items: center; gap: 4px; }
 .tk-logo { display: inline-flex; align-items: center; min-height: 44px; margin-inline-end: 16px; border-radius: var(--b-r-ctl); }
@@ -186,7 +199,7 @@ header.tk-hdr[data-site-header] {
 .tk-chip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: var(--b-r-ctl); font: 500 12px var(--b-mono); color: var(--b-ink-2); transition: background-color var(--b-fast) var(--b-ease), color var(--b-fast) var(--b-ease); }
 .tk-chip:hover, .tk-chip[aria-expanded="true"] { background: var(--b-fill); color: var(--b-ink); }
 /* popovers over content: glass, anchored under their trigger */
-.tk-pop { position: absolute; inset-inline-end: 0; top: 44px; z-index: 50; padding: 6px; border-radius: var(--b-r); border: 1px solid var(--b-line); background: var(--b-glass-raised); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: var(--b-sh-3); transform-origin: top right; }
+.tk-pop { position: absolute; inset-inline-end: 0; top: 44px; z-index: var(--z-popover); padding: 6px; border-radius: var(--b-r); border: 1px solid var(--b-line); background: var(--b-glass-raised); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: var(--b-sh-3); transform-origin: top right; }
 .tk-langs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 400px; max-height: 70vh; overflow: auto; }
 .tk-langs a { border-radius: var(--b-r-sm); padding: 8px 10px; font-size: 14px; color: var(--b-ink-2); }
 .tk-langs a:hover { background: var(--b-fill); color: var(--b-ink); }
@@ -212,7 +225,7 @@ header.tk-hdr[data-site-header] {
 }
 @media (max-width: 1080px) and (min-width: 900px) { .tk-hdr-search { width: 200px; } .tk-coffee-t { display: none; } .tk-coffee { padding: 0 10px; } }
 /* the phone menu: a solid sheet over the page (it covers everything, nothing scrolls behind) */
-.tk-sheet-menu { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--b-bg); }
+.tk-sheet-menu { position: fixed; inset: 0; z-index: var(--z-sheet); display: flex; flex-direction: column; background: var(--b-bg); }
 .tk-sheet-menu-top { height: var(--b-hdr); display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid var(--b-line); }
 .tk-sheet-menu-body { flex: 1; overflow: auto; padding: 16px 16px 40px; }
 .tk-sheet-menu-row { display: flex; gap: 8px; margin-bottom: 16px; }
@@ -293,7 +306,7 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 .tk-home .hs input::placeholder { color: var(--b-ink-3); }
 .tk-home .hs-icon { width: 18px; height: 18px; fill: none; stroke: var(--b-ink-3); stroke-width: 1.8; stroke-linecap: round; }
 .tk-home .hs-choose { height: 40px !important; padding: 0 16px !important; border-radius: var(--b-r-ctl) !important; font-size: 14px; }
-.tk-home .hs-list { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 30; padding: 6px; border-radius: var(--b-r); border: 1px solid var(--b-line); background: var(--b-glass-raised) !important; -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: var(--b-sh-3) !important; }
+.tk-home .hs-list { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: var(--z-popover); padding: 6px; border-radius: var(--b-r); border: 1px solid var(--b-line); background: var(--b-glass-raised) !important; -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: var(--b-sh-3) !important; }
 .tk-home .hs-list li { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--b-r-sm); cursor: pointer; }
 .tk-home .hs-list li[aria-selected="true"] { background: var(--b-fill-2); }
 .tk-home .hs-list b { font-size: 14px; font-weight: 500; color: var(--b-ink); }
@@ -491,7 +504,7 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 .tk-fam-h1 { font-size: clamp(32px, 4.2vw, 48px); color: var(--b-ink); }
 .tk-fam-lede { margin-top: 8px; max-width: 64ch; font-size: 16px; line-height: 1.5; color: var(--b-ink-2); }
 .tk-desk { margin-top: 24px; }
-.tk-desk-bar { position: sticky; top: var(--b-hdr); z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 calc(-1 * var(--b-gut)); padding: 12px var(--b-gut); background: var(--b-glass); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); box-shadow: 0 1px 0 var(--b-line); }
+.tk-desk-bar { position: sticky; top: var(--b-hdr); z-index: var(--z-sticky); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 calc(-1 * var(--b-gut)); padding: 12px var(--b-gut); background: var(--b-glass); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); box-shadow: 0 1px 0 var(--b-line); }
 .tk-desk-q { display: flex; align-items: center; gap: 8px; width: min(280px, 100%); height: 40px; padding: 0 8px 0 12px; border-radius: var(--b-r-ctl); border: 1px solid var(--b-line); background: var(--b-raised); color: var(--b-ink-3); }
 .tk-desk-q:focus-within { border-color: var(--b-tan); box-shadow: 0 0 0 3px rgb(247 148 29 / 0.2); }
 .tk-desk-q input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: 15px; color: var(--b-ink); }
@@ -512,7 +525,7 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 .tk-o:hover, .tk-o:focus-visible { border-color: var(--b-line-2); box-shadow: var(--b-sh-2); }
 .tk-o-art { grid-row: 1 / span 2; display: block; }
 .tk-o-name { align-self: end; font-size: 14px; font-weight: 600; line-height: 1.3; letter-spacing: -0.005em; }
-.tk-o-desc { font-size: 13px; line-height: 1.4; color: var(--b-ink-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tk-o-desc { align-self: start; font-size: 13px; line-height: 1.4; color: var(--b-ink-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 640px) {
   .tk-desk-bar { gap: 8px; }
   .tk-desk-q { width: 100%; }
@@ -526,6 +539,8 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 /* ---------------------------------------------------------------- tool pages */
 .tk-tool { padding-top: 16px; }
 .tk-thead { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+/* the title row is its own layer (hue.css isolates it); while its "what is sent" popover is open, it rises above the page */
+.tk-thead:has([data-egress][open]) { position: relative; z-index: var(--z-popover); }
 .tk-thead-folder { width: 48px; height: 48px; border-radius: 12px; }
 .tk-thead-folder::before { width: 16px; }
 .tk-thead-copy { min-width: 0; flex: 1; }
@@ -538,7 +553,7 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 .tk-badge-more { position: relative; }
 .tk-badge-more > summary { cursor: pointer; }
 .tk-badge-q { margin-inline-start: 4px; color: var(--b-ink-3); text-decoration: underline; text-underline-offset: 3px; }
-.tk-egress { position: absolute; inset-inline-end: 0; top: 40px; z-index: 30; width: min(360px, 86vw); display: grid; gap: 8px; padding: 16px; border-radius: var(--b-r); border: 1px solid var(--b-line); background: var(--b-glass-raised); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: var(--b-sh-3); font-size: 13px; }
+.tk-egress { position: absolute; inset-inline-end: 0; top: 40px; z-index: var(--z-popover); width: min(360px, 86vw); display: grid; gap: 8px; padding: 16px; border-radius: var(--b-r); border: 1px solid var(--b-line); background: var(--b-glass-raised); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: var(--b-sh-3); font-size: 13px; }
 .tk-egress dt { font-weight: 600; } .tk-egress dd { color: var(--b-ink-2); }
 
 .tk-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -573,8 +588,15 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 
 /* below the tool: steps, privacy and questions */
 .tk-below { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 32px; }
-@media (min-width: 980px) { .tk-below { grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.3fr); align-items: start; } }
-.tk-bcard { padding: 20px; border-radius: var(--b-r-lg); }
+/* one row, one height: the cards stretch to the tallest, and the privacy card's proof sits on its floor */
+@media (min-width: 980px) {
+  .tk-below { grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.3fr); align-items: stretch; }
+  .tk-below:not(:has(.tk-bcard-faq)) { grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); }
+}
+.tk-bcard { display: flex; flex-direction: column; padding: 20px; border-radius: var(--b-r-lg); }
+.tk-proof { display: grid; justify-items: start; gap: 10px; margin-top: auto; padding-top: 16px; }
+.tk-proof::before { content: ""; justify-self: stretch; height: 1px; margin-bottom: 6px; background: var(--b-line); }
+.tk-bcard .tk-proof p { font-size: 12.5px; line-height: 1.5; color: var(--b-ink-3); }
 .tk-bcard-h { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font: 600 15px/1.3 var(--b-sans); color: var(--b-ink); }
 .tk-bcard-h svg { color: var(--b-ink-3); }
 .tk-bcard p { font-size: 14px; line-height: 1.55; color: var(--b-ink-2); }
@@ -597,6 +619,23 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 .tk-pair-all { background: var(--b-ink); color: var(--b-bg); border-color: var(--b-ink); }
 .tk-related { margin-top: 48px; }
 .tk-objs-row { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+
+/* rows that fill (src/lib/fill.ts): the column count follows the container's width, and each card says
+   at which counts it hides (data-h) or spans two (data-w), so no card is left alone on a last row.
+   .fill: the paper objects (min 220 px, gap 12); .fill-c: the home directory's cards (min 232 px, gap 8, two on phones). */
+.tk-related, .tk-pile, .fam-group, .fam-kit > .min-w-0 { container-type: inline-size; }
+.tk-objs.fill, .cards.fill-c { grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); }
+@container (width < 452px) { .fill { --cols: 1; } .fill > [data-h~="1"] { display: none; } }
+@container (width >= 452px) and (width < 684px) { .fill { --cols: 2; } .fill > [data-h~="2"] { display: none; } }
+@container (width >= 684px) and (width < 916px) { .fill { --cols: 3; } .fill > [data-h~="3"] { display: none; } .fill > [data-w~="3"] { grid-column: span 2; } }
+@container (width >= 916px) and (width < 1148px) { .fill { --cols: 4; } .fill > [data-h~="4"] { display: none; } .fill > [data-w~="4"] { grid-column: span 2; } }
+@container (width >= 1148px) and (width < 1380px) { .fill { --cols: 5; } .fill > [data-h~="5"] { display: none; } .fill > [data-w~="5"] { grid-column: span 2; } }
+@container (width >= 1380px) { .fill { --cols: 6; } .fill > [data-h~="6"] { display: none; } .fill > [data-w~="6"] { grid-column: span 2; } }
+@container (width < 712px) { .fill-c { --cols: 2; } .fill-c > [data-h~="2"] { display: none; } }
+@container (width >= 712px) and (width < 952px) { .fill-c { --cols: 3; } .fill-c > [data-h~="3"] { display: none; } .fill-c > [data-w~="3"] { grid-column: span 2; } }
+@container (width >= 952px) and (width < 1192px) { .fill-c { --cols: 4; } .fill-c > [data-h~="4"] { display: none; } .fill-c > [data-w~="4"] { grid-column: span 2; } }
+@container (width >= 1192px) and (width < 1432px) { .fill-c { --cols: 5; } .fill-c > [data-h~="5"] { display: none; } .fill-c > [data-w~="5"] { grid-column: span 2; } }
+@container (width >= 1432px) { .fill-c { --cols: 6; } .fill-c > [data-h~="6"] { display: none; } .fill-c > [data-w~="6"] { grid-column: span 2; } }
 
 /* the working machine's bay (MACHINE SLOT in Workspace / Processing / KitWorkspace): a clean recessed
    surface sunk into the sheet; the machine itself is drawn elsewhere */
@@ -625,7 +664,7 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
   .kw-panel[data-sheet="shut"] > :not(.tk-grab, .kw-go-row) { display: none !important; }
   .kw-panel[data-sheet="open"] { max-height: 72dvh; overflow-y: auto; }
   .ws-opts[data-sheet="shut"] { display: none; }
-  .ws-opts[data-sheet="open"] { position: fixed; left: 0; right: 0; bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom) + 118px); z-index: 45; max-height: 60dvh; overflow-y: auto; border-radius: 20px 20px 0 0 !important; background: var(--b-glass-raised) !important; -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: 0 -16px 40px -20px rgb(16 24 40 / 0.45) !important; }
+  .ws-opts[data-sheet="open"] { position: fixed; left: 0; right: 0; bottom: calc(var(--tabbar-h, 0px) + env(safe-area-inset-bottom) + 118px); z-index: var(--z-sheet); max-height: 60dvh; overflow-y: auto; border-radius: 20px 20px 0 0 !important; background: var(--b-glass-raised) !important; -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: 0 -16px 40px -20px rgb(16 24 40 / 0.45) !important; }
   .tk-grab-ws { padding-top: 0; min-height: 36px; margin-bottom: 8px; }
   .tk-grab-ws .tk-grab-bar { display: none; }
 }
@@ -772,3 +811,20 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 }
 .doc .tp-side-link { height: 32px; border-radius: var(--b-r-sm); border-color: var(--b-line); background: var(--b-raised); font-weight: 500; color: var(--b-ink-2); }
 .doc .tp-side-link:hover { border-color: var(--b-line-2); color: var(--b-ink); }
+
+/* ---------------------------------------------------------------- pages about the site: one segmented row */
+/* (Aarav 12-08: groups at different heights and loose "Company / Help / Legal" labels looked odd) Each group is
+   one segment of equal-height chips; the segments sit on one line with a gap between them; the group names stay
+   for screen readers only. On phones the row scrolls sideways (above). */
+.doc .tp-side { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 8px !important; }
+.doc .tp-side-group { display: flex !important; align-items: center !important; margin: 0 !important; padding: 3px; border: 1px solid var(--b-line); border-radius: calc(var(--b-r-sm) + 3px); background: var(--b-sunk); }
+.doc .tp-side-group + .tp-side-group { margin-top: 0 !important; }
+.doc .tp-side-title { position: absolute !important; width: 1px; height: 1px; margin: -1px !important; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.doc .tp-side ul { display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; }
+@media (max-width: 640px) { .doc .tp-side { flex-wrap: nowrap !important; } .doc .tp-side-group { flex: none; } }
+.doc .tp-side-link, :root[data-theme="dark"] .doc .tp-side-link { display: inline-flex !important; align-items: center; height: 32px !important; padding: 0 12px !important; border: 0 !important; border-radius: var(--b-r-sm) !important; background: transparent !important; box-shadow: none !important; font-size: 13.5px; font-weight: 500; line-height: 1; color: var(--b-ink-2); white-space: nowrap; }
+.doc .tp-side-link:hover, :root[data-theme="dark"] .doc .tp-side-link:hover { background: var(--b-raised) !important; color: var(--b-ink); }
+.doc .tp-side-link[aria-current], :root[data-theme="dark"] .doc .tp-side-link[aria-current] { background: var(--b-ink) !important; color: var(--b-bg) !important; font-weight: 600; }
+
+/* a tool card's "AI" / "Server" tag: a word where a cloud icon used to be (ToolIndex.tsx) */
+.card-tag { display: inline-grid; place-items: center; height: 18px; padding: 0 6px; border: 1px solid var(--b-line-2); border-radius: 6px; font: 600 10.5px/1 var(--b-sans); letter-spacing: 0.02em; color: var(--b-ink-2); }
