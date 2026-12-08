@@ -762,7 +762,32 @@ async function fidelity(src, pick, styleOf) {
 await test("Type 1 to CFF: the program's own letters drawn from the converted copy match the original Type 1 rendering", async () => {
   const f = await fidelity(T1SRC, (ps) => ps.find((x) => x.text.startsWith("Old")));
   ok(f.n / f.total < 0.002, `${f.n} of ${f.total} px differ by >25%`);
-  return `${f.n} of ${f.total} px of the first line differ by >25% (${f.any} at all); ${f.notes}`;
+  // the hints come along: stems as Type 2 hstemhm/vstemhm, the replacement in "o" as hintmasks
+  const s = new EditSession();
+  await s.open(T1SRC);
+  const m = await s.model(0);
+  const cff = [...m.parsed.fonts.values()].find((x) => /FoxitSerifT1/.test(x.baseName)).cffFont();
+  // the operators of a Type 2 charstring (stems counted, so a hintmask's bytes are skipped)
+  const ops = (cs) => {
+    const o = [];
+    let n = 0, stems = 0;
+    for (let i = 0; i < cs.length;) {
+      const v = cs[i];
+      if (v === 28) { i += 3; n++; } else if (v >= 32 && v <= 246) { i++; n++; } else if (v >= 247 && v <= 254) { i += 2; n++; } else if (v === 255) { i += 5; n++; }
+      else {
+        o.push(v === 12 ? 1200 + cs[i + 1] : v);
+        i += v === 12 ? 2 : 1;
+        if (v === 1 || v === 3 || v === 18 || v === 23 || v === 19 || v === 20) stems += n >> 1;
+        if (v === 19 || v === 20) i += (stems + 7) >> 3;
+        n = 0;
+      }
+    }
+    return o;
+  };
+  const oo = ops(cff.charstrings[cff.names.indexOf("o")]), aa = ops(cff.charstrings[cff.names.indexOf("a")]);
+  ok(oo.includes(18) && oo.includes(23) && oo.filter((v) => v === 19).length === 2, `o: ${oo}`);
+  ok(aa.includes(1) && aa.includes(3), `a: ${aa}`);
+  return `${f.n} of ${f.total} px of the first line differ by >25% (${f.any} at all); hints kept (stems on every glyph, "o" with two hintmasks); ${f.notes}`;
 });
 await test("CID-keyed CFF (STIX subset): the copy's own letters match the original", async () => {
   // (no f-ligatures in the line: retyped text is written letter by letter)
