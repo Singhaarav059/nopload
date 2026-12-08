@@ -105,3 +105,8 @@ npx tsc --noEmit -p . && npx eslint <files>
 
 ## Memory
 The project memory is in `~/.claude/projects/-Users-aarav-Claude-Projects-pdf-tools/memory/` (index in `MEMORY.md`). On another account it won't load automatically, so read this file plus `MEMORY.md` first.
+
+## Editors rebuilt from scratch (2026-12-09, on main)
+- **Screenshot & Image Editor** (`imageeditor`): `src/components/kit/custom/Shot.tsx` + `shot/`, vision in `src/lib/kit/lib/shot-vision.ts` (worker job `shot`). Design + research: `docs/editors/screenshot-editor.md`. Test: `tests/e2e/shot-editor.mjs` (23). The old ImageEditor, areas.ts, textmatch.ts and image-editor.mjs are gone.
+- **Edit PDF** (`edit`): engine in `src/lib/pdf/edit/` (worker job `pdfedit`, incremental saves, borrowed glyphs), UI in `src/components/pdfedit/`. Design + research: `docs/editors/pdf-editor.md`. Tests: `tests/e2e/pdf-editor.mjs` (12) + the engine suite.
+- Open: Arabic / CJK / vertical retype uses a stand-in font; built accents are TrueType-only; text matching checked in Chrome only; translations are machine-made (native check for sw, mr, te, ta, bn, ur, fa).
