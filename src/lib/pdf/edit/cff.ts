@@ -303,12 +303,34 @@ function num2(v: number, out: number[]) {
   else { const f = Math.round(v * 65536) | 0; out.push(255, (f >>> 24) & 255, (f >>> 16) & 255, (f >>> 8) & 255, f & 255); }
 }
 // width: the glyph's advance minus the Private DICT's nominalWidthX (null: the default width)
-export function encodeCharstring(p: Path, width: number | null): Uint8Array {
+// Stem hints: groups of horizontal and vertical stems ([edge, width], absolute, font units),
+// each from the path segment where it takes over (Type 1 hint replacement).
+export type Stem = [number, number];
+export type HintGroup = { at: number; h: Stem[]; v: Stem[] };
+
+export function encodeCharstring(p: Path, width: number | null, hints: HintGroup[] = []): Uint8Array {
   const out: number[] = [];
   let first = true;
   const args = (...a: number[]) => { if (first && width !== null) num2(Math.round(width), out); first = false; for (const v of a) num2(v, out); };
+  // every stem once (sorted), declared up front; with replacement, a hintmask picks each group's
+  const key = (s: Stem) => `${Math.round(s[0])},${Math.round(s[1])}`;
+  const uniq = (list: Stem[]) => [...new Map(list.map((s) => [key(s), [Math.round(s[0]), Math.round(s[1])] as Stem])).values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const hs = uniq(hints.flatMap((g) => g.h)), vs = uniq(hints.flatMap((g) => g.v));
+  const masked = hints.length > 1;
+  const stemArgs = (list: Stem[]) => { const a: number[] = []; let edge = 0; for (const [e, w] of list) { a.push(e - edge, w); edge = e + w; } return a; };
+  if (hs.length) { args(...stemArgs(hs)); out.push(masked ? 18 : 1); }
+  if (vs.length) { args(...stemArgs(vs)); out.push(masked ? 23 : 3); }
+  const mask = (g: HintGroup) => {
+    const on = new Set([...g.h.map((s) => "h" + key(s)), ...g.v.map((s) => "v" + key(s))]);
+    const bits = [...hs.map((s) => on.has("h" + key(s))), ...vs.map((s) => on.has("v" + key(s)))];
+    if (first && width !== null) { num2(Math.round(width), out); first = false; }
+    out.push(19);
+    for (let i = 0; i < bits.length; i += 8) { let b = 0; for (let k = 0; k < 8; k++) if (bits[i + k]) b |= 0x80 >> k; out.push(b); }
+  };
   let x = 0, y = 0;
-  for (const s of p) {
+  for (let si = 0; si < p.length; si++) {
+    const s = p[si];
+    if (masked) for (const g of hints) if (g.at === si) mask(g);
     // integer coordinates (font units), deltas from the rounded previous point: no drift
     if (s[0] === "M") { const nx = Math.round(s[1]), ny = Math.round(s[2]); args(nx - x, ny - y); out.push(21); x = nx; y = ny; }
     else if (s[0] === "L") { const nx = Math.round(s[1]), ny = Math.round(s[2]); args(nx - x, ny - y); out.push(5); x = nx; y = ny; }
@@ -517,9 +539,16 @@ export function readType1Font(data: Uint8Array, length1: number): Type1 {
 }
 
 // A Type 1 charstring run into an outline (absolute font units) and its advance.
-export function type1Path(t1: Type1, g: number, depth = 0): { path: Path; width: number; sbx: number } {
+export function type1Path(t1: Type1, g: number, depth = 0): { path: Path; width: number; sbx: number; hints: HintGroup[] } {
   const path: Path = [];
-  let x = 0, y = 0, width = 0, sbx = 0;
+  // stem hints, by group: a hint replacement (OtherSubrs 3) starts a new group at the next stem
+  const hints: HintGroup[] = [];
+  let newGroup = true;
+  const stem = (dir: "h" | "v", e: number, w: number) => {
+    if (newGroup) { hints.push({ at: path.length, h: [], v: [] }); newGroup = false; }
+    hints[hints.length - 1][dir].push([e, w]);
+  };
+  let x = 0, y = 0, width = 0, sbx = 0, sby = 0;
   let stack: number[] = [];
   const ps: number[] = [];
   let flex: [number, number][] | null = null;
@@ -552,15 +581,19 @@ export function type1Path(t1: Type1, g: number, depth = 0): { path: Path; width:
         case 10: { const k = stack.pop()!; if (t1.subrs[k]) exec(t1.subrs[k], lvl + 1); break; }
         case 11: return;
         case 14: done = true; break;
-        case 1: case 3: stack = []; break;
+        case 1: stem("h", sby + s[0], s[1]); stack = []; break;
+        case 3: stem("v", sbx + s[0], s[1]); stack = []; break;
         case 12: {
           const e = cs[i++];
-          if (e === 7) { sbx = s[0]; x = s[0]; y = s[1]; width = s[2]; stack = []; }
+          if (e === 7) { sbx = s[0]; sby = s[1]; x = s[0]; y = s[1]; width = s[2]; stack = []; }
+          else if (e === 2) { for (let k = 0; k + 1 < s.length && k < 6; k += 2) stem("h", sby + s[k], s[k + 1]); stack = []; }
+          else if (e === 1) { for (let k = 0; k + 1 < s.length && k < 6; k += 2) stem("v", sbx + s[k], s[k + 1]); stack = []; }
           else if (e === 6) {
             const [asb, adx, ady, bc, ac] = s;
             const bg = t1.names.indexOf(STANDARD[bc] ?? ""), ag = t1.names.indexOf(STANDARD[ac] ?? "");
             if (bg >= 0 && depth < 2) { const b = type1Path(t1, bg, depth + 1); path.push(...b.path); }
             if (ag >= 0 && depth < 2) path.push(...translate(type1Path(t1, ag, depth + 1).path, adx - asb, ady));
+            hints.length = 0; // (an accented letter built by seac: no hints of its own)
             done = true;
           } else if (e === 12) { const b2 = stack.pop()!, a = stack.pop()!; stack.push(b2 ? a / b2 : 0); }
           else if (e === 16) {
@@ -572,7 +605,7 @@ export function type1Path(t1: Type1, g: number, depth = 0): { path: Path; width:
               if (p.length >= 6) { path.push(["C", ...p[0], ...p[1], ...p[2]]); path.push(["C", ...p[3], ...p[4], ...p[5]]); x = p[5][0]; y = p[5][1]; }
               flex = null;
               ps.push(y, x);
-            } else if (no === 3) ps.push(args[0] ?? 3); // hint replacement: the hints' subr (stems only)
+            } else if (no === 3) { ps.push(args[0] ?? 3); newGroup = true; } // hint replacement: the next stems are a new group
             else if (no !== 2) ps.push(...args.reverse());
           } else if (e === 17) stack.push(ps.pop() ?? 0);
           else if (e === 33) { x = s[0]; y = s[1]; stack = []; }
@@ -584,7 +617,7 @@ export function type1Path(t1: Type1, g: number, depth = 0): { path: Path; width:
     }
   };
   exec(t1.charstrings[g] ?? new Uint8Array(0), 0);
-  return { path, width, sbx };
+  return { path, width, sbx, hints };
 }
 
 // A Type 1 program as a name-keyed CFF (outlines converted, .notdef first), to extend like any CFF.
@@ -594,7 +627,7 @@ export function cffFromType1(t1: Type1): Cff {
   if (nd > 0) { order.splice(nd, 1); order.unshift(nd); }
   const strings: Uint8Array[] = [];
   const sids: number[] = [];
-  const charstrings = order.map((g) => { const r = type1Path(t1, g); return encodeCharstring(r.path, r.width); });
+  const charstrings = order.map((g) => { const r = type1Path(t1, g); return encodeCharstring(r.path, r.width, r.hints); });
   for (const g of order) {
     const name = t1.names[g];
     let sid = STD_STRINGS.indexOf(name);

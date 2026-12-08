@@ -191,8 +191,14 @@ export async function type1ProgramPdf() {
     widths.set(g, Math.round(width));
     const out = [];
     num(0, out); num(width, out); out.push(13);
+    // stem hints from the glyph's box (a stem at the bottom and the left edge); halfway through
+    // "o", a hint replacement (Subrs 4, through OtherSubrs 3) switches to a stem at the top
+    const bb = cffm.pathBox(path);
+    if (path.length) { num(Math.round(bb[1]), out); num(20, out); out.push(1); num(Math.round(bb[0]), out); num(30, out); out.push(3); }
+    const replaceAt = cff.names[g] === "o" ? Math.floor(path.length / 2) : -1;
     let x = 0, y = 0, open = false;
-    for (const s of path) {
+    for (const [si, s] of path.entries()) {
+      if (si === replaceAt) { num(4, out); num(1, out); num(3, out); out.push(12, 16, 12, 17, 10); }
       const r = s.slice(1).map(Math.round);
       if (s[0] === "M") { if (open) out.push(9); num(r[0] - x, out); num(r[1] - y, out); out.push(21); x = r[0]; y = r[1]; open = true; }
       else if (s[0] === "L") { num(r[0] - x, out); num(r[1] - y, out); out.push(5); x = r[0]; y = r[1]; }
@@ -203,7 +209,12 @@ export async function type1ProgramPdf() {
     return enc(out, 4330, 4);
   };
   const lat = (s) => [...s].map((c) => c.charCodeAt(0));
-  const priv = [...lat("dup /Private 8 dict dup begin /RD{string currentfile exch readstring pop}executeonly def /ND{noaccess def}executeonly def /NP{noaccess put}executeonly def /lenIV 4 def /BlueValues [-15 0 662 677 450 460] def /MinFeature{16 16} def /password 5839 def\n/Subrs 0 array\n")];
+  const priv = [...lat("dup /Private 8 dict dup begin /RD{string currentfile exch readstring pop}executeonly def /ND{noaccess def}executeonly def /NP{noaccess put}executeonly def /lenIV 4 def /BlueValues [-15 0 662 677 450 460] def /MinFeature{16 16} def /password 5839 def\n")];
+  // the standard Subrs 0-3 (flex and hint replacement), and 4: the replacement hints
+  const subr = (ops) => { const o = []; for (const v of ops) if (typeof v === "number") num(v, o); else o.push(...v); return enc(o, 4330, 4); };
+  const subrs = [subr([3, 0, [12, 16], [12, 17], [12, 17], [12, 33], [11]]), subr([0, 1, [12, 16], [11]]), subr([0, 2, [12, 16], [11]]), subr([[11]]), subr([430, 20, [1], 60, 30, [3], [11]])];
+  priv.push(...lat(`/Subrs ${subrs.length} array\n`));
+  subrs.forEach((s, i) => priv.push(...lat(`dup ${i} ${s.length} RD `), ...s, ...lat(" NP\n")));
   priv.push(...lat(`2 index /CharStrings ${keep.length} dict dup begin\n`));
   for (const [n, g] of keep) { const cs = charstring(g); priv.push(...lat(`/${n} ${cs.length} RD `), ...cs, ...lat(" ND\n")); }
   priv.push(...lat("end\nend\nreadonly put\nnoaccess put\ndup /FontName get exch definefont pop\nmark currentfile closefile\n"));
@@ -237,13 +248,14 @@ export const CJK = {
   gb: ["你好，这是我们文", "个国文"],
   vert: ["これはたてがきのみほんです。", "ひだりへすすみます。", "おわり"],
 };
-async function cjkFont(doc, family, slice, ordering, cmapName, vertical) {
+// (cmapName "Identity" with `asName`: codes are CIDs, and the font names a CMap no viewer has)
+async function cjkFont(doc, family, slice, ordering, cmapName, vertical, asName) {
   const { load } = await import("../lib/load.mjs");
   const { Sfnt, writeSfnt } = await load("edit/sfnt");
   const { predefinedCMap, collectionUnicode, cidOf } = await load("edit/cmap");
   const s = new Sfnt(new Uint8Array(readFileSync(join(root, `node_modules/@fontsource/${family}/files/${family}-${slice}-400-normal.woff`))));
   const ttf = writeSfnt(0x10000, [...s.tables].map(([tag, data]) => ({ tag, data })));
-  const cm = await predefinedCMap(cmapName);
+  const cm = cmapName === "Identity" ? { toCid: new Map(), cidRanges: [[0, 0xffff, 0]] } : await predefinedCMap(cmapName);
   const uni = await collectionUnicode(ordering);
   const umap = s.unicodeMap();
   // CID -> glyph through the collection's Unicode values
@@ -261,16 +273,17 @@ async function cjkFont(doc, family, slice, ordering, cmapName, vertical) {
     FontDescriptor: ctx.register(fd), DW: 1000, W: ctx.obj(w.map((x) => (Array.isArray(x) ? ctx.obj(x) : PDFNumber.of(x)))), CIDToGIDMap: ctx.register(ctx.flateStream(map)),
     ...(vertical ? { DW2: [880, -1000] } : {}),
   });
-  const font = ctx.register(ctx.obj({ Type: "Font", Subtype: "Type0", BaseFont: name, Encoding: cmapName, DescendantFonts: [ctx.register(cid)] }));
+  const font = ctx.register(ctx.obj({ Type: "Font", Subtype: "Type0", BaseFont: name, Encoding: asName ?? cmapName, DescendantFonts: [ctx.register(cid)] }));
   // text -> the CMap's codes, as hex
   const inv = new Map();
   for (const [code] of [...cm.toCid]) if (!inv.has(cidOf(cm, code))) inv.set(cidOf(cm, code), code);
+  const ident = cmapName === "Identity";
   for (const [lo, hi, c] of cm.cidRanges) for (let code = lo; code <= hi; code++) if (!inv.has(c + code - lo)) inv.set(c + code - lo, code);
   const u2cid = new Map([...uni].filter(([c]) => inv.has(c)).map(([c, u]) => [u, c]).reverse());
   const hex = (text) => [...text].map((ch) => {
     const code = inv.get(u2cid.get(ch));
     if (code === undefined) throw new Error(`no code for ${ch} in ${cmapName}`);
-    return code.toString(16).padStart(code > 0xff ? 4 : 2, "0");
+    return code.toString(16).padStart(code > 0xff || ident ? 4 : 2, "0");
   }).join("");
   return { font, hex };
 }
@@ -286,6 +299,16 @@ export async function cjkPdf() {
     "BT /FG 16 Tf 1 0 0 1 40 150 Tm 22 TL", ...CJK.gb.map((l, i) => `${i ? "T* " : ""}<${gb.hex(l)}> Tj`), "ET",
     "0.2 0.4 0.8 rg 40 40 120 30 re f",
   ];
+  page.node.set(PDFName.of("Contents"), doc.context.register(doc.context.flateStream(ops.join("\n"))));
+  return doc.save({ useObjectStreams: false });
+}
+// A font naming a CMap no viewer ships (codes that are really Japan1 CIDs): typed as Identity.
+export async function unknownCmapPdf() {
+  const doc = await PDFDocument.create();
+  const f = await cjkFont(doc, "noto-sans-jp", "119", "Japan1", "Identity", false, "Custom-Japan1-H");
+  const page = doc.addPage([420, 200]);
+  page.node.setFontDictionary(PDFName.of("FU"), f.font);
+  const ops = ["BT /FU 16 Tf 1 0 0 1 40 150 Tm 22 TL", ...CJK.jp.map((l, i) => `${i ? "T* " : ""}<${f.hex(l)}> Tj`), "ET", "0.2 0.4 0.8 rg 40 40 120 30 re f"];
   page.node.set(PDFName.of("Contents"), doc.context.register(doc.context.flateStream(ops.join("\n"))));
   return doc.save({ useObjectStreams: false });
 }

@@ -62,6 +62,13 @@ async function filesFor(family: Family, bold: boolean, italic: boolean, cp: numb
     if (familyHas) own.push(`pdfa-fonts/${family}-${sub}-${w}-${italic ? "italic" : "normal"}.woff`);
     noto.push(`fonts/${face.file.replace("-400-", bold ? "-700-" : "-400-")}`);
   }
+  // Hebrew: Arimo, Tinos and Cousine have it (Arial, Times New Roman and Courier New Hebrew's
+  // metric twins); Carlito and Caladea don't, so their nearest (sans, serif) stands in
+  if ((cp >= 0x0590 && cp <= 0x05ff) || (cp >= 0xfb1d && cp <= 0xfb4f)) {
+    const fam = family === "carlito" ? "arimo" : family === "caladea" ? "tinos" : family;
+    own.push(`pdfa-fonts/${fam}-hebrew-${w}-${italic ? "italic" : "normal"}.woff`);
+    if (fam !== "arimo") own.push(`pdfa-fonts/arimo-hebrew-${w}-normal.woff`);
+  }
   // the latin slice first: it holds the most common letters
   own.sort((a, b) => Number(b.includes("-latin-4") || b.includes("-latin-7")) - Number(a.includes("-latin-4") || a.includes("-latin-7")));
   return [...own, ...noto];

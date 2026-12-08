@@ -9,6 +9,7 @@ export type Req =
   | { cmd: "open"; bytes: Uint8Array }
   | { cmd: "model"; page: number }
   | { cmd: "standin"; font: string; chars: string[] }
+  | { cmd: "place"; font: string; keys: string[]; rtl: boolean }
   | { cmd: "apply"; op: Op }
   | { cmd: "undo" } | { cmd: "redo" }
   | { cmd: "replay"; ops: Op[] }
@@ -39,6 +40,7 @@ async function run(sid: string, req: Req): Promise<unknown> {
       return { model: m.model, metrics: await s.metrics(req.page) };
     }
     case "standin": return s.standin(req.font, req.chars);
+    case "place": return (await s.fontFor(req.font))?.place(req.keys, req.rtl) ?? null;
     case "apply": { const r = await s.apply(req.op); return { ...r, bytes: await s.save() }; }
     case "undo": { const changed = s.undo(); return { changed, bytes: await s.save() }; }
     case "redo": { const r = await s.redo(); return { changed: r?.changed ?? [], notes: r?.notes ?? [], bytes: await s.save() }; }

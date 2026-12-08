@@ -9,7 +9,8 @@ import { parseCMap, splitCodes, cidOf, codeLength, codeOfCid, collectionUnicode,
 import { ENCODINGS, unicodeOfName, nameOfUnicode } from "./glyphnames";
 import { readProgram, type Program } from "./programs";
 import { readCffFont, cffFromType1, readType1Font, type Cff } from "./cff";
-import { formOfKey, isPresentation, presentationKeys, shapeKeys, textOfKey } from "./shape";
+import { Positioner } from "./gpos";
+import { formOfKey, hasRtl, isPresentation, presentationKeys, shapeKeys, textOfKey } from "./shape";
 
 export type Decoded = { code: number; len: number; uni: string; w: number };
 export type Encoded = { code: number; len: number; text: string; w: number };
@@ -97,7 +98,7 @@ export class PdfFont {
   uniOf(code: number): string {
     const u = this.toUni.get(code);
     if (u !== undefined) return lig(u.replace(/\0/g, ""));
-    if (this.cid && this.collection && this.cmap) return this.collection.get(cidOf(this.cmap, code)) ?? "";
+    if (this.cid && this.collection) return this.collection.get(this.identity || !this.cmap ? code : cidOf(this.cmap, code)) ?? "";
     if (this.cid) return "";
     const n = this.codeName.get(code);
     if (n) return lig(unicodeOfName(n));
@@ -194,12 +195,17 @@ export class PdfFont {
       for (const code of this.toUni.keys()) add(code, len);
       // glyphs the subset kept but the text never used: through the program's own character map
       const p = this.program;
-      if (p?.kind === "truetype" && p.sfnt && this.identity && !this.cidToGid) {
+      if (p?.kind === "truetype" && p.sfnt && this.identity) {
         for (const [u, g] of p.sfnt.unicodeMap()) {
           const t = String.fromCodePoint(u);
-          if (!rev.has(t) && !isPresentation(t) && g > 0 && p.sfnt.hasOutline(g)) { rev.set(t, { code: g, len, text: t, w: (p.sfnt.advance(g) / p.sfnt.unitsPerEm) }); }
+          if (rev.has(t) || isPresentation(t) || g <= 0 || !p.sfnt.hasOutline(g)) continue;
+          // (through a CIDToGIDMap: the CID that names that glyph)
+          const code = this.cidToGid ? this.codeOfGid(g) : g;
+          if (code >= 0) rev.set(t, { code, len, text: t, w: this.widths.has(code) ? this.widthOf(code) : p.sfnt.advance(g) / p.sfnt.unitsPerEm });
         }
       }
+      // a character collection's CIDs (Identity codes are CIDs)
+      if (this.collection) for (const [cid, u] of this.collection) if (!rev.has(u)) add(cid, len);
     } else for (let c = 0; c < 256; c++) add(c, 1);
     // Arabic joining forms and lam-alef, by presentation-form key (shape.ts), where the font has them
     if (this.mayJoin()) {
@@ -243,6 +249,108 @@ export class PdfFont {
     return n ? c.names?.indexOf(n) ?? -1 : -1;
   }
 
+  // ---- positioning (GPOS or kern) ----
+  private pos: Positioner | null | undefined;
+  positioner(): Positioner | null {
+    if (this.pos !== undefined) return this.pos;
+    const s = this.program?.sfnt;
+    this.pos = s && !this.vertical ? new Positioner(s) : null;
+    if (this.pos && !this.pos.active) this.pos = null;
+    return this.pos;
+  }
+  // The program's glyph for a key (a character, a ligature or a joining form), 0 if none.
+  gidForKey(key: string): number {
+    const e = this.typeable().get(key);
+    if (e) { const g = this.gidOf(e.code); if (g > 0) return g; }
+    return this.formGid(key);
+  }
+  // The letter ligatures the program's GSUB makes (liga, rlig), as text: "fi", "ffl", "Th"…
+  private ligKeys: string[] | null = null;
+  ligatureKeys(): string[] {
+    if (this.ligKeys) return this.ligKeys;
+    const s = this.program?.sfnt, gsub = s?.gsub();
+    const out = new Set<string>();
+    if (s && gsub) {
+      const rev = new Map<number, string>();
+      for (const [u, g] of s.unicodeMap()) if (!rev.has(g)) rev.set(g, String.fromCodePoint(u));
+      for (const l of gsub.ligatures(["liga", "rlig"])) {
+        const t = l.parts.map((g) => rev.get(g) ?? "").join("");
+        if (l.parts.length >= 2 && l.parts.length <= 3 && [...t].length === l.parts.length && /^[\p{L}]+$/u.test(t) && !hasRtl(t)) out.add(t);
+      }
+    }
+    this.ligKeys = [...out];
+    return this.ligKeys;
+  }
+
+  // A letter's glyphs as the program's own GSUB decomposes them (skeleton, then dots), when it
+  // does: the drawn glyph is the composed one, but marks sit on the skeleton's anchors (and on
+  // the dots, mark to mark), as a shaper would place them.
+  private decomp = new Map<string, number[] | null>();
+  anchorSeq(key: string): number[] | null {
+    if (this.decomp.has(key)) return this.decomp.get(key)!;
+    let out: number[] | null = null;
+    const s = this.program?.sfnt, gsub = s?.gsub();
+    const f = formOfKey(key);
+    const letter = f && "letter" in f ? f.letter : [...key].length === 1 ? key : null;
+    if (s && gsub && letter) {
+      const nominal = s.unicodeMap().get(letter.codePointAt(0)!);
+      if (nominal) {
+        let seq = gsub.multiple(["ccmp"], nominal) ?? [nominal];
+        const form = f && "letter" in f && f.form !== "isol" ? f.form : null;
+        if (form) {
+          const m = gsub.multiple([form], seq[0]);
+          if (m) seq = [...m, ...seq.slice(1)];
+          else { const g1 = gsub.single([form], seq[0]); if (g1) seq = [g1, ...seq.slice(1)]; }
+        }
+        if (seq.length > 1) out = seq;
+      }
+    }
+    this.decomp.set(key, out);
+    return out;
+  }
+
+  // Positions for a run of keys in logical order ("" = drawn by the ligature before it), in em:
+  // the change to each one's advance, its offset, and for a mark the key it sits on (its x is
+  // then from that key's own origin).
+  place(keys: string[], rtl: boolean): { d: number[]; x: number[]; y: number[]; at: number[] } | null {
+    const p = this.positioner();
+    const s = this.program?.sfnt;
+    if (!p || !s) return null;
+    // the sequence the font positions: each key's glyph, or (for a letter its GSUB decomposes,
+    // when a mark follows) its skeleton and dots, the dots standing in for nothing drawn
+    const idx: number[] = [], gs: number[] = [], comp: number[] = [], drawn: number[] = [];
+    let lastLig = -1, parts = 0;
+    keys.forEach((k, i) => {
+      if (k === "") { parts++; return; }
+      const g = this.gidForKey(k);
+      if (!p.isMark(g)) { lastLig = gs.length; parts = 0; }
+      const nextKey = keys.slice(i + 1).find((x) => x !== "");
+      const dec = !p.isMark(g) && nextKey !== undefined && p.isMark(this.gidForKey(nextKey)) ? this.anchorSeq(k) : null;
+      if (dec) {
+        dec.forEach((dg, n) => { idx.push(n ? -1 : i); gs.push(dg); comp.push(0); drawn.push(n ? 0 : g); });
+        return;
+      }
+      idx.push(i); gs.push(g); comp.push(lastLig >= 0 ? parts : 0); drawn.push(g);
+    });
+    if (!gs.some((g) => g > 0)) return null;
+    const text = keys.join("");
+    const script = /[؀-ࣿﭐ-﷿ﹰ-﻿]/.test(text) ? "arab" : /[֐-׿יִ-ﭏ]/.test(text) ? "hebr" : /[Ѐ-ӿ]/.test(text) ? "cyrl" : /[Ͱ-Ͽ]/.test(text) ? "grek" : "latn";
+    const r = p.position(gs.map((g) => Math.max(0, g)), rtl, comp, script);
+    const upm = s.unitsPerEm;
+    const out = { d: keys.map(() => 0), x: keys.map(() => 0), y: keys.map(() => 0), at: keys.map(() => -1) };
+    // a mark on a dot rides on the dot's base: follow the chain to a key that's drawn
+    const baseOf = (j: number): number => { let b = r.attach[j]; while (b >= 0 && idx[b] < 0) b = r.attach[b]; return b; };
+    idx.forEach((ki, j) => {
+      if (ki < 0 || gs[j] <= 0) return;
+      // (the drawn glyph's own advance is what the layout measured: the change is from it)
+      out.d[ki] = (r.adv[j] - s.advance(drawn[j])) / upm;
+      out.x[ki] = r.x[j] / upm; out.y[ki] = r.y[j] / upm;
+      const b = r.attach[j] >= 0 ? baseOf(j) : -1;
+      if (b >= 0) out.at[ki] = idx[b];
+    });
+    return out;
+  }
+
   // ---- Arabic forms ----
   learned = new Map<string, number>(); // presentation key -> code, from how the page itself drew its text
   gap = 0;                             // a word gap seen on the page (em), for fonts with no space glyph
@@ -259,8 +367,8 @@ export class PdfFont {
     const s = this.program?.sfnt;
     const ok = (g: number | null | undefined) => !!g && g > 0 && (!s || s.hasOutline(g));
     if (s) {
-      const g = s.unicodeMap().get(key.codePointAt(0)!);
-      if (ok(g)) return g!;
+      // the letter's glyph through its GSUB feature first (as a shaper does: a presentation-form
+      // code point in the cmap may be a duplicate glyph with no anchors for marks), then the cmap
       const gsub = s.gsub();
       const f = formOfKey(key);
       if (gsub && f) {
@@ -284,6 +392,15 @@ export class PdfFont {
             if (ok(r)) return r!;
           }
         }
+      }
+      if ([...key].length === 1) { const g = s.unicodeMap().get(key.codePointAt(0)!); if (ok(g)) return g!; }
+    }
+    // a ligature (fi, ffl…) the program's GSUB makes of its letters
+    if (s && [...key].length > 1 && !formOfKey(key)) {
+      const gsub = s.gsub();
+      if (gsub) {
+        const gs = [...key].map((ch) => { const e = this.typeable().get(ch); const g = e ? this.gidOf(e.code) : 0; return g > 0 ? g : s.unicodeMap().get(ch.codePointAt(0)!) ?? 0; });
+        if (gs.every((g) => g > 0)) { const r = gsub.ligature(["liga", "rlig"], gs); if (ok(r)) return r!; }
       }
     }
     const code = this.learned.get(key);
@@ -383,6 +500,7 @@ export async function loadFont(ctx: PDFContext, ref: PDFRef | null, dict: PDFDic
   if (tu instanceof PDFStream) f.toUni = parseCMap(streamData(tu)).toUni;
 
   let desc: PDFDict | undefined;
+  let unknownCMap: string | null = null;
   if (f.subtype === "Type0") {
     f.cid = true;
     const enc = get(ctx, dict, "Encoding");
@@ -397,8 +515,11 @@ export async function loadFont(ctx: PDFContext, ref: PDFRef | null, dict: PDFDic
       const pre = await predefinedCMap(encName).catch(() => null);
       if (pre) { f.cmap = pre; f.vertical = pre.vertical; }
       else {
+        // a CMap name with no file: if the page's text reads as Identity (two-byte codes that are
+        // CIDs, checked below against the program), it's typed as Identity; else a stand-in
+        unknownCMap = encName;
         f.cmap = { codespace: /UCS2|UTF16/.test(encName) ? [{ bytes: 2, lo: 0, hi: 0xffff }] : [{ bytes: 1, lo: 0, hi: 0x80 }, { bytes: 2, lo: 0x8140, hi: 0xffff }], toUni: new Map(), toCid: new Map(), cidRanges: [] };
-        f.problem = `cmap:${encName}`; // a CMap we have no file for: drawn, but retyped in a stand-in
+        f.problem = `cmap:${encName}`;
       }
     }
     const kids = arrOf(ctx, dict, "DescendantFonts");
@@ -407,7 +528,7 @@ export async function loadFont(ctx: PDFContext, ref: PDFRef | null, dict: PDFDic
       // the character collection (Adobe-Japan1, -GB1, …): CIDs to Unicode when there's no ToUnicode
       const csi = dictOf(ctx, d, "CIDSystemInfo");
       const ordering = csi ? textOf(get(ctx, csi, "Ordering")) : "";
-      if (!f.identity && /^(Japan1|GB1|CNS1|Korea1)$/.test(ordering)) { f.ordering = ordering; f.collection = await collectionUnicode(ordering).catch(() => null); }
+      if ((!f.identity || !f.toUni.size) && /^(Japan1|GB1|CNS1|Korea1)$/.test(ordering)) { f.ordering = ordering; f.collection = await collectionUnicode(ordering).catch(() => null); }
       // vertical metrics: W2 and DW2 (thousandths of an em, y down is negative)
       const dw2 = nums(ctx, arrOf(ctx, d, "DW2"));
       if (dw2.length === 2) f.dw2 = [dw2[0] / 1000, dw2[1] / 1000];
@@ -536,7 +657,41 @@ export async function loadFont(ctx: PDFContext, ref: PDFRef | null, dict: PDFDic
       } else f.stdNames = null; // a font the viewer finds on the device: trust the widths
     }
   }
+  if (unknownCMap && identityFits(f)) {
+    // Identity after all: the codes are CIDs (as viewers fall back to for a CMap they don't know)
+    f.identity = true;
+    f.vertical = /-V$/.test(unknownCMap);
+    f.cmap = null;
+    if (f.cidWidths) { f.widths = f.cidWidths; f.cidWidths = null; }
+    f.problem = null;
+  }
   return f;
+}
+
+// Whether a font whose CMap we can't read draws its page as Identity would: its strings split
+// into two-byte codes whose glyphs (as CIDs, through its CIDToGIDMap) are the characters its
+// ToUnicode names, by the program's own cmap; or, with no ToUnicode, glyphs the program has.
+function identityFits(f: PdfFont): boolean {
+  const s = f.program?.sfnt;
+  if (!s || f.program?.kind !== "truetype") return false;
+  const was = { identity: f.identity, cmap: f.cmap };
+  f.identity = true; f.cmap = null;
+  try {
+    const byGlyph = new Map<number, string>();
+    for (const [u, g] of s.unicodeMap()) if (!byGlyph.has(g)) byGlyph.set(g, String.fromCodePoint(u));
+    let n = 0, agree = 0;
+    for (const [code, u] of f.toUni) {
+      if (code > 0xffff || ++n > 200) continue;
+      const g = f.gidOf(code);
+      if (g > 0 && byGlyph.get(g) === u.replace(/\0/g, "")) agree++;
+    }
+    if (n) return agree >= Math.min(n, 200) * 0.8;
+    // no ToUnicode: the collection's text for the CIDs the program has
+    if (!f.collection) return false;
+    let have = 0, total = 0;
+    for (const [cid, u] of f.collection) { const g = f.gidOf(cid); if (g <= 0 || !s.hasOutline(g)) continue; total++; if (byGlyph.get(g) === u) have++; if (total > 300) break; }
+    return total > 0 && have >= total * 0.8;
+  } finally { f.identity = was.identity; f.cmap = was.cmap; }
 }
 
 export { nameOfUnicode };

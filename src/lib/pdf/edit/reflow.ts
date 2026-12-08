@@ -10,9 +10,45 @@
 import type { Align, Para, ParaLayout, RichChar, TextStyle } from "./types";
 import { baseLevel, bidiLevels, hasRtl, mirrored, shapeKeys, visualOrder } from "./shape";
 
-export type Measure = (text: string, style: TextStyle) => { w: number; standin: boolean; twApplies: boolean } | null;
-// g: the glyph key ("" = drawn by the previous character's ligature); rtl: on a right-to-left run
-export type Placed = { i: number; u: string; s: number; x: number; w: number; standin: boolean; extra: number; g?: string; rtl?: boolean };
+// A measure gives a glyph key's width (em, before size, Tc, Tw and Tz). It may also say which
+// ligatures the style's font has (`lig`), and position a run of keys by the font's own GPOS or
+// kern table (`place`: per key, the change to its advance, its offset and the key a mark sits on).
+export type Placement = { d: number[]; x: number[]; y: number[]; at: number[] };
+export type Measure = ((text: string, style: TextStyle) => { w: number; standin: boolean; twApplies: boolean } | null) & {
+  lig?: (key: string, style: TextStyle) => boolean;
+  place?: (keys: string[], style: TextStyle, rtl: boolean) => Placement | null;
+};
+// g: the glyph key ("" = drawn by the previous character's ligature); rtl: on a right-to-left run;
+// ox, oy: where the glyph sits from its own place (page units; a mark: from its base's, `on`)
+export type Placed = { i: number; u: string; s: number; x: number; w: number; standin: boolean; extra: number; g?: string; rtl?: boolean; ox?: number; oy?: number; on?: number; v?: number };
+
+
+// The glyph key of each character: Arabic joining forms and lam-alef on bidi text, and the
+// ligatures `lig` says the character's style has ("" for the letters a ligature took in).
+export function keysOf(chars: RichChar[], rtl?: boolean, lig?: (key: string, s: number) => boolean): string[] {
+  const us = chars.map((c) => c.u);
+  const keys = rtl || hasRtl(us) ? shapeKeys(us) : us.slice();
+  if (lig) {
+    // any run of two or three letters the font joins (fi, ffl, ft, Th…), longest first
+    const plain = (j: number) => j < us.length && keys[j] === us[j] && /\p{L}/u.test(us[j]) && !hasRtl(us[j]) && chars[j].s === chars[i0].s;
+    let i0 = 0;
+    for (let i = 0; i < keys.length; i++) {
+      i0 = i;
+      if (!plain(i)) continue;
+      for (const n of [3, 2]) {
+        let all = true;
+        for (let j = i; j < i + n && all; j++) all = plain(j);
+        const l = us.slice(i, i + n).join("");
+        if (!all || !lig(l, chars[i].s)) continue;
+        keys[i] = l;
+        for (let j = 1; j < n; j++) keys[i + j] = "";
+        i += n - 1;
+        break;
+      }
+    }
+  }
+  return keys;
+}
 export type LaidLine = { chars: Placed[]; width: number; x0: number; hard: boolean; y: number; start: number };
 
 const CJK = /[⺀-鿿가-힯豈-﫿＀-￯　-〿]/;
@@ -26,12 +62,10 @@ export function advance(ch: string, style: TextStyle, k: number, measure: Measur
 }
 
 // Every glyph key a paragraph may write (its shaped forms, and mirrored brackets on bidi text).
-export function glyphKeys(chars: RichChar[], rtl?: boolean): { s: number; g: string }[] {
-  const us = chars.map((c) => c.u);
-  if (!rtl && !hasRtl(us)) return chars.map((c) => ({ s: c.s, g: c.u }));
-  const keys = shapeKeys(us);
+export function glyphKeys(chars: RichChar[], rtl?: boolean, lig?: (key: string, s: number) => boolean): { s: number; g: string }[] {
+  const keys = keysOf(chars, rtl, lig);
   const out = chars.map((c, i) => ({ s: c.s, g: keys[i] }));
-  chars.forEach((c) => { if (mirrored(c.u) !== c.u) out.push({ s: c.s, g: mirrored(c.u) }); });
+  if (rtl || hasRtl(chars.map((c) => c.u))) chars.forEach((c) => { if (mirrored(c.u) !== c.u) out.push({ s: c.s, g: mirrored(c.u) }); });
   return out.filter((k) => k.g !== "");
 }
 
@@ -40,12 +74,33 @@ export function layoutPara(chars: RichChar[], styles: TextStyle[], lay: ParaLayo
   const bidi = !!rtl || hasRtl(us);
   const base: 0 | 1 = rtl === undefined ? baseLevel(us) : rtl ? 1 : 0;
   rtl = base === 1;
-  const keys = bidi ? shapeKeys(us) : us;
-  const items = chars.map((c, i) => {
+  const lig = measure.lig;
+  const keys = keysOf(chars, bidi, lig ? (key, s) => lig(key, styles[s] ?? styles[0]) : undefined);
+  const items: { i: number; u: string; s: number; w: number; standin: boolean; g?: string; ox?: number; oy?: number; on?: number }[] = chars.map((c, i) => {
     const g = keys[i];
     const a = g === "" ? { w: 0, standin: false } : advance(g, styles[c.s] ?? styles[0], k, measure);
     return { i, u: c.u, s: c.s, w: a.w, standin: a.standin, ...(g !== c.u ? { g } : {}) };
   });
+  // the font's own positioning (GPOS kerning, cursive joins, marks), run by run of one style
+  if (measure.place) {
+    for (let a = 0; a < items.length;) {
+      let b = a;
+      while (b < items.length && items[b].s === items[a].s && items[b].u !== "\n") b++;
+      if (b === a) { a++; continue; }
+      const st = styles[items[a].s] ?? styles[0];
+      const run = items.slice(a, b);
+      const p = measure.place(run.map((it) => it.g ?? it.u), st, run.some((it) => hasRtl(it.u)));
+      if (p) {
+        const unit = st.size * st.tz * k;
+        run.forEach((it, j) => {
+          it.w += p.d[j] * unit;
+          if (p.x[j] || p.y[j]) { it.ox = p.x[j] * unit; it.oy = p.y[j] * st.size * k; }
+          if (p.at[j] >= 0) it.on = a + p.at[j];
+        });
+      }
+      a = b;
+    }
+  }
   const lines: LaidLine[] = [];
   let start = 0;
   const lineStart = (n: number) => (n === 0 ? lay.indent : lay.rest);
@@ -124,16 +179,17 @@ export function layoutPara(chars: RichChar[], styles: TextStyle[], lay: ParaLayo
       const flushRight = lay.align === "right" || (rtl && lay.align === "justify");
       let x = flushRight ? room - span : lay.align === "center" ? (room - span) / 2 : 0;
       const vstart = x;
+      let vi = 0;
       for (const j of visualOrder(lv)) {
         const c = vis[j];
         const odd = !!(lv[j] & 1);
         if (odd) { c.rtl = true; x += c.extra; if (c.g === undefined && mirrored(c.u) !== c.u) c.g = mirrored(c.u); }
-        c.x = x;
+        c.x = x; c.v = vi++;
         x += c.w + (odd ? 0 : c.extra);
       }
       // trailing spaces hang past the end, in the paragraph's direction
       let t = rtl ? vstart : vstart + span;
-      for (const c of l.chars.slice(visEnd)) { if (rtl) { t -= c.w; c.x = t; c.rtl = true; } else { c.x = t; t += c.w; } }
+      for (const c of l.chars.slice(visEnd)) { if (rtl) { t -= c.w; c.x = t; c.rtl = true; c.v = -1; } else { c.x = t; t += c.w; c.v = vi++; } }
     }
   });
   return lines;

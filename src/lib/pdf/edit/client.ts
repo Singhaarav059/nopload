@@ -2,6 +2,7 @@
 import type { Req } from "./job";
 import type { FontMetrics, Op, PageModel } from "./types";
 import type { OpenInfo } from "./session";
+import type { Placement } from "./reflow";
 
 export type Opened = OpenInfo & { decrypted: boolean; bytes: Uint8Array | null };
 export type Saved = { changed: number[]; notes: string[]; bytes: Uint8Array };
@@ -41,6 +42,7 @@ export class EditClient {
   open(bytes: Uint8Array) { return this.call<Opened>({ cmd: "open", bytes }); }
   model(page: number) { return this.call<{ model: PageModel; metrics: FontMetrics[] }>({ cmd: "model", page }); }
   standin(font: string, chars: string[]) { return this.call<Record<string, number>>({ cmd: "standin", font, chars }); }
+  place(font: string, keys: string[], rtl: boolean) { return this.call<Placement | null>({ cmd: "place", font, keys, rtl }); }
   apply(op: Op) { return this.call<Saved>({ cmd: "apply", op }); }
   undo() { return this.call<Saved>({ cmd: "undo" }); }
   redo() { return this.call<Saved>({ cmd: "redo" }); }
