@@ -972,6 +972,8 @@ const d: { [K in DictKey]?: string } = {
   "ws.rotatePortrait": "Xoay các trang dọc",
   "ws.rotateLandscape": "Xoay các trang ngang",
   "ws.processing": "Đang xử lý…",
+  "machine.done": "Xong, tệp đã sẵn sàng",
+  "machine.error": "Đã dừng trước khi xong",
   "ws.processingPage": "Trang {n} / {total}",
   "ws.uploading": "Đang tải lên {pct}%",
   "ws.cancel": "Hủy",

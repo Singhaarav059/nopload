@@ -370,6 +370,8 @@ const d: { [K in DictKey]?: string } = {
   "ws.rotatePortrait": "หมุนหน้าแนวตั้ง",
   "ws.rotateLandscape": "หมุนหน้าแนวนอน",
   "ws.processing": "กำลังดำเนินการ…",
+  "machine.done": "เสร็จแล้ว ไฟล์พร้อมแล้ว",
+  "machine.error": "หยุดก่อนเสร็จ",
   "ws.processingPage": "หน้า {n} จาก {total}",
   "ws.uploading": "กำลังอัปโหลด {pct}%",
   "ws.cancel": "ยกเลิก",

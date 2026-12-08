@@ -972,6 +972,8 @@ const d: { [K in DictKey]?: string } = {
   "ws.rotatePortrait": "Повернуть книжные страницы",
   "ws.rotateLandscape": "Повернуть альбомные страницы",
   "ws.processing": "Обрабатываем…",
+  "machine.done": "Готово, файл подготовлен",
+  "machine.error": "Остановлено до завершения",
   "ws.processingPage": "Страница {n} из {total}",
   "ws.uploading": "Загрузка: {pct}%",
   "ws.cancel": "Отмена",

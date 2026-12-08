@@ -370,6 +370,8 @@ const d: { [K in DictKey]?: string } = {
   "ws.rotatePortrait": "تدوير الصفحات الطولية",
   "ws.rotateLandscape": "تدوير الصفحات العرضية",
   "ws.processing": "جارٍ العمل…",
+  "machine.done": "تم، الملف جاهز",
+  "machine.error": "توقف قبل الانتهاء",
   "ws.processingPage": "الصفحة {n} من {total}",
   "ws.uploading": "جارٍ الرفع {pct}%",
   "ws.cancel": "إلغاء",

@@ -11,7 +11,7 @@ import type { FamilyId, KitTool, Opt, OptInfo, Out, OutFile, Vals } from "@/lib/
 import { bytes, runKitTool, shownOpts, typedRange } from "@/lib/kit/types";
 export { typedRange };
 import { rememberRecent } from "./KitSearch";
-import { WorkScene } from "@/components/WorkScene";
+import { Machine } from "@/components/Machine";
 import { ResultGallery } from "@/components/ResultGallery";
 import { accepts, clearHandoff, peekHandoff } from "./handoff";
 import { Tray, trayId, type FileState } from "./Tray";
@@ -339,9 +339,8 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
         {fileInput && <Tray tool={trayTool} files={files} setFiles={setFiles} status={status} onRetry={tool.input === "files" ? retry : undefined} widen={widen} />}
         {fileInput && tool.box && files[0] && (!tool.box.when || tool.box.when.is.includes(o[tool.box.when.key])) && <CropBox key={trayId(files[0])} file={files[0]} spec={tool.box} o={o} setO={setO} many={files.length > 1} />}
         {fileInput && tool.wave && files[0] && <WaveSelect key={trayId(files[0])} file={files[0]} spec={tool.wave} o={o} setO={setO} opts={tool.opts ?? []} many={files.length > 1} />}
-        {/* MACHINE SLOT: the pre-rendered working machine (src/components/Machine.tsx, built separately) goes in this
-            paper tray, about 360x240, above the progress bar. Until it lands the tray holds the current working icon. */}
-        {busy && progress > 0 && progress < 1 && <div className="tk-machine" data-machine-slot><Working name={tool.name} slug={tool.slug} family={tool.family} file={files[0]} /></div>}
+        {/* MACHINE SLOT: the working machine (src/components/Machine.tsx) in this paper tray, after 300 ms of work. */}
+        {busy && progress < 1 && <div className="tk-machine" data-machine-slot><Working slug={tool.slug} family={tool.family} progress={progress > 0 ? progress : undefined} /></div>}
         {busy && progress > 0 && progress < 1 && (
           <div className="grid gap-1.5" data-kit-progress>
             <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-brand transition-[width]" style={{ width: `${progress * 100}%` }} /></div>
@@ -923,15 +922,15 @@ function FilesOut({ files, zip, note, tool }: { files: OutFile[]; zip?: string; 
 
 export { save, CopyBtn, DlBtn };
 
-// A long job's icon at work: only while a job that reports progress is still
-// running after 400 ms, so quick and live runs never flash it.
-function Working({ name, slug, family, file }: { name: string; slug: string; family: FamilyId; file?: File }) {
+// A long job's working machine (Machine.tsx): only once a run has gone on for
+// 300 ms, so quick runs and live previews (a run per keystroke) never flash it.
+function Working({ slug, family, progress }: { slug: string; family: FamilyId; progress?: number }) {
   const [show, setShow] = useState(false);
   useEffect(() => {
-    const id = setTimeout(() => setShow(true), 400);
+    const id = setTimeout(() => setShow(true), 300);
     return () => clearTimeout(id);
   }, []);
-  return show ? <WorkScene of={{ name, slug, family }} file={file} className="ws-object-kit" /> : null;
+  return show ? <Machine tool={slug} family={family} progress={progress} /> : null;
 }
 
 // A password typed into a tool: hidden by default, shown on request, kept out

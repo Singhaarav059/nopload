@@ -972,6 +972,8 @@ const d: { [K in DictKey]?: string } = {
   "ws.rotatePortrait": "Zungusha kurasa wima",
   "ws.rotateLandscape": "Zungusha kurasa mlalo",
   "ws.processing": "Inashughulikiwa…",
+  "machine.done": "Imekamilika, faili iko tayari",
+  "machine.error": "Imesimama kabla ya kumaliza",
   "ws.processingPage": "Ukurasa {n} kati ya {total}",
   "ws.uploading": "Inapakia {pct}%",
   "ws.cancel": "Ghairi",

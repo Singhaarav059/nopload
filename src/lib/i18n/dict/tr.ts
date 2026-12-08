@@ -972,6 +972,8 @@ const d: { [K in DictKey]?: string } = {
   "ws.rotatePortrait": "Dikey sayfaları döndür",
   "ws.rotateLandscape": "Yatay sayfaları döndür",
   "ws.processing": "İşleniyor…",
+  "machine.done": "Bitti, dosya hazır",
+  "machine.error": "Bitmeden durdu",
   "ws.processingPage": "Sayfa {n} / {total}",
   "ws.uploading": "Yükleniyor %{pct}",
   "ws.cancel": "İptal",

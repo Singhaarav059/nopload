@@ -1892,6 +1892,8 @@ const en = {
   "ws.rotatePortrait": "Rotate portrait pages",
   "ws.rotateLandscape": "Rotate landscape pages",
   "ws.processing": "Working on it…",
+  "machine.done": "Done, the file is ready",
+  "machine.error": "Stopped before the end",
   "ws.processingPage": "Page {n} of {total}",
   "ws.uploading": "Uploading {pct}%",
   "ws.cancel": "Cancel",

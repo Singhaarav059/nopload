@@ -972,6 +972,8 @@ const d: { [K in DictKey]?: string } = {
   "ws.rotatePortrait": "Rotera stående sidor",
   "ws.rotateLandscape": "Rotera liggande sidor",
   "ws.processing": "Arbetar…",
+  "machine.done": "Klart, filen är redo",
+  "machine.error": "Stoppades före slutet",
   "ws.processingPage": "Sida {n} av {total}",
   "ws.uploading": "Laddar upp {pct} %",
   "ws.cancel": "Avbryt",

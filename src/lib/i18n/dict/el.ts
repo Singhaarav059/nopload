@@ -972,6 +972,8 @@ const d: { [K in DictKey]?: string } = {
   "ws.rotatePortrait": "Περιστροφή κατακόρυφων σελίδων",
   "ws.rotateLandscape": "Περιστροφή οριζόντιων σελίδων",
   "ws.processing": "Γίνεται επεξεργασία…",
+  "machine.done": "Έτοιμο, το αρχείο είναι διαθέσιμο",
+  "machine.error": "Σταμάτησε πριν το τέλος",
   "ws.processingPage": "Σελίδα {n} από {total}",
   "ws.uploading": "Ανέβασμα {pct}%",
   "ws.cancel": "Ακύρωση",

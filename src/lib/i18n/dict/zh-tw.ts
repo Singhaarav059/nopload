@@ -370,6 +370,8 @@ const d: { [K in DictKey]?: string } = {
   "ws.rotatePortrait": "旋轉直向頁面",
   "ws.rotateLandscape": "旋轉橫向頁面",
   "ws.processing": "處理中…",
+  "machine.done": "完成，檔案已準備好",
+  "machine.error": "在完成前停止了",
   "ws.processingPage": "第 {n} 頁，共 {total} 頁",
   "ws.uploading": "上傳中 {pct}%",
   "ws.cancel": "取消",

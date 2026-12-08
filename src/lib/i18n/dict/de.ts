@@ -989,6 +989,8 @@ const d: { [K in DictKey]?: string } = {
   "ws.rotatePortrait": "Hochformatseiten drehen",
   "ws.rotateLandscape": "Querformatseiten drehen",
   "ws.processing": "Wird bearbeitet…",
+  "machine.done": "Fertig, die Datei ist bereit",
+  "machine.error": "Vor dem Ende angehalten",
   "ws.processingPage": "Seite {n} von {total}",
   "ws.uploading": "Wird hochgeladen: {pct} %",
   "ws.cancel": "Abbrechen",
