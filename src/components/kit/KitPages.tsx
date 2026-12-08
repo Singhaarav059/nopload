@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
+import { FileUp, ShieldCheck } from "lucide-react";
 import { FamilyChip } from "./FamilyChip";
 import { KitWorkspace } from "./KitWorkspace";
 import { KitSearch } from "./KitSearch";
@@ -55,7 +55,18 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
   const ui = (k: Parameters<typeof kui>[1], v?: Record<string, string | number>) => kui(meta, k, v, lang);
   // Until the tool's code comes. A text tool shows its sample where the input will be: it's the
   // biggest thing on a phone's first screen, so the page counts as drawn with the HTML.
-  const waiting = tool.input === "none" || tool.custom ? <div className="kw-skel" aria-hidden><i /><i /><i /><b /></div>
+  // The Screenshot Editor's own first screen (a drop target) is drawn in the HTML, the same size
+  // as when its code comes, so the page is drawn at once and nothing moves.
+  const word = (en: string) => (s as Record<string, string>)[en] || en;
+  const waiting = tool.custom === "imageeditor" ? (
+    <div className="shot-intake" aria-hidden>
+      <div className="dropzone shot-drop grid place-items-center gap-3 rounded-[24px] border-2 border-dashed border-line bg-surface p-10 text-center">
+        <FileUp size={28} className="text-muted" />
+        <span className="btn btn-primary">{word("Choose a picture")}</span>
+        <span className="max-w-[46ch] text-[14px] text-muted">{word("A screenshot, photo or any picture. Drop it here or paste it (Ctrl+V or ⌘V), then change anything in it. It never leaves your device.")}</span>
+      </div>
+    </div>
+  ) : tool.input === "none" || tool.custom ? <div className="kw-skel" aria-hidden><i /><i /><i /><b /></div>
     : tool.input === "text" && tool.sample ? (
       <div className="kw-tskel" aria-hidden>
         {en.convert && <i />}

@@ -728,6 +728,10 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
 .shot-dialog-top { display: flex; align-items: center; justify-content: space-between; } .shot-dialog-top h2 { margin: 0; font-size: 16px; font-weight: 650; }
 .shot-fmts button { min-width: 60px; }
 .shot-resume { display: inline-flex; align-items: center; gap: 8px; }
+/* The intake fills the room the page keeps for the tool (.kw-wait), drawn the same in the HTML
+   and once the code comes, so nothing below it moves. */
+.shot-intake { display: grid; grid-template-rows: minmax(0, 1fr); grid-auto-rows: auto; gap: 16px; min-height: max(560px, 78svh); }
+.shot-intake > .shot-drop { align-content: center; }
 
 /* Phone: picture first, the tools in a row along the bottom (44 px targets), options in a sheet. */
 @media (max-width: 760px) {

@@ -61,7 +61,7 @@ export default function Shot({ tool: _kit }: { tool: KitTool }) {
   }, [open]);
 
   return (
-    <div className="grid gap-4">
+    <div className="shot-intake">
       <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void load(e.dataTransfer.files[0]); }} className="dropzone shot-drop grid cursor-pointer place-items-center gap-3 rounded-[24px] border-2 border-dashed border-line bg-surface p-10 text-center">
         <FileUp size={28} className="text-muted" aria-hidden />
         <span className="btn btn-primary">{busy ? t("Opening…") : t("Choose a picture")}</span>

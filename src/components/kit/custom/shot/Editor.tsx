@@ -80,6 +80,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
   const [editing, setEditing] = useState<string | null>(null);
   // The document with the text being typed (shown, not yet in history).
   const [work, setWork] = useState<Doc | null>(null);
+  const placing = useRef(0);
   const edit = useRef<{ id: string; before: Doc; work: Doc; retype: boolean } | null>(null);
   const caretRef = useRef({ s: 0, e: 0 });
   const [style, setStyleS] = useState<Style>({ color: "#e5484d", sw: 4, fill: "", blur: "pixel", emoji: "👍", marker: "#f5c518", textColor: "#1f2b4d", size: 28 });
@@ -171,8 +172,11 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     // At once (a double click's word is there the moment the click ends), and again on the next
     // frame, after the box has moved over the text.
     const place = () => { box.focus({ preventScroll: true }); box.setSelectionRange(s, e); caretRef.current = { s, e }; stage.current?.redraw(); };
-    place();
-    requestAnimationFrame(place);
+    // (Only while already typing: a first click's own focus change would take it away again.)
+    if (document.activeElement === box) place();
+    // A later call (a double click's word after its first click's caret) wins.
+    const turn = ++placing.current;
+    requestAnimationFrame(() => { if (turn === placing.current) place(); });
   }, []);
   const endEdit = useCallback(() => {
     const E = edit.current;
@@ -282,7 +286,8 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
       E.work = put(E.work, o); show(E.work); setWork(E.work);
       // Typing carries on where it was, with the same letters chosen.
       const box = ta.current, { s, e } = caretRef.current;
-      if (box) requestAnimationFrame(() => { box.focus({ preventScroll: true }); box.setSelectionRange(s, e); stage.current?.redraw(); });
+      const back = () => { box?.focus({ preventScroll: true }); box?.setSelectionRange(s, e); stage.current?.redraw(); };
+      back();
       return;
     }
     commit(put(docRef.current, o), label);
