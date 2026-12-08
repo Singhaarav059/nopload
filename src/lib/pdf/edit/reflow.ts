@@ -115,13 +115,15 @@ export function layoutPara(chars: RichChar[], styles: TextStyle[], lay: ParaLayo
     });
     l.width = visEnd ? l.chars[visEnd - 1].x + l.chars[visEnd - 1].w - (l.chars[0]?.x ?? 0) : 0;
     if (bidi) {
-      // visual order by the bidi levels; a right-to-left paragraph is mirrored inside its box
-      // (its first logical character at the right). A character's extra space goes after it in
-      // reading order: to its left on a right-to-left run.
+      // visual order by the bidi levels, aligned as the box says (right means flush right; a
+      // right-to-left paragraph's last justified line ends at the right). A character's extra
+      // space goes after it in reading order: to its left on a right-to-left run.
       const vis = l.chars.slice(0, visEnd);
       const span = vis.reduce((s, c) => s + c.w + c.extra, 0);
       const lv = bidiLevels(vis.map((c) => c.u), base);
-      let x = rtl ? room - shift - span : shift;
+      const flushRight = lay.align === "right" || (rtl && lay.align === "justify");
+      let x = flushRight ? room - span : lay.align === "center" ? (room - span) / 2 : 0;
+      const vstart = x;
       for (const j of visualOrder(lv)) {
         const c = vis[j];
         const odd = !!(lv[j] & 1);
@@ -130,7 +132,7 @@ export function layoutPara(chars: RichChar[], styles: TextStyle[], lay: ParaLayo
         x += c.w + (odd ? 0 : c.extra);
       }
       // trailing spaces hang past the end, in the paragraph's direction
-      let t = rtl ? room - shift - span : shift + span;
+      let t = rtl ? vstart : vstart + span;
       for (const c of l.chars.slice(visEnd)) { if (rtl) { t -= c.w; c.x = t; c.rtl = true; } else { c.x = t; t += c.w; } }
     }
   });
