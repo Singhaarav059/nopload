@@ -48,6 +48,9 @@ const en = {
   "home.privateBadge": "Runs on your device",
   "home.aiBadge": "Only the text goes to our AI",
   "home.serverBadge": "Sent to our server, deleted after",
+  // short tags on a tool card where only a word fits (ToolIndex.tsx)
+  "home.aiTag": "AI",
+  "home.serverTag": "Server",
   "home.new": "New",
   "home.workflowsTitle": "Chain tools into a workflow",
   "home.workflowsBody": "Save a sequence like merge, compress, number pages and protect, then run it on any files in one step.",

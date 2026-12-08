@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { Cloud, Cpu, FileCheck2, ServerCog, ShieldCheck, WifiOff, Wallet } from "lucide-react";
+import { MessageSquareText, Cpu, FileCheck2, ServerCog, ShieldCheck, WifiOff, Wallet } from "lucide-react";
 import { useI18n } from "../I18n";
 import type { Tool } from "@/lib/tools";
 import { memoryBudget } from "@/lib/budget";
@@ -13,7 +13,7 @@ const still = () => () => {};
 // runs, and its three steps, so the space next to it says something.
 export function ToolFacts({ tool }: { tool: Tool }) {
   const { t } = useI18n();
-  const where = tool.ai ? { Icon: Cloud, text: t("home.aiBadge") } : tool.runtime === "browser" ? { Icon: ShieldCheck, text: t("home.privateBadge") } : { Icon: ServerCog, text: t("home.serverBadge") };
+  const where = tool.ai ? { Icon: MessageSquareText, text: t("home.aiBadge") } : tool.runtime === "browser" ? { Icon: ShieldCheck, text: t("home.privateBadge") } : { Icon: ServerCog, text: t("home.serverBadge") };
   // What this device comfortably holds at once (src/lib/budget.ts): known only in the browser.
   const budget = useSyncExternalStore(still, memoryBudget, () => 0);
   const types = tool.accept.filter((e) => e !== "jpeg").map((e) => e.toUpperCase());
