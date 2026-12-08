@@ -86,8 +86,9 @@ file. Links, fields and bookmarks survived (PDFium keeps them).
   (Arimo/Tinos/Cousine/Carlito/Caladea, Noto for other scripts). It is *fitted*: x-height
   measured from the subset's own `x`, widths matched by the median ratio of letters both fonts
   have. It is then merged into a copy of the PDF's own TrueType program. Existing glyph numbers
-  stay the same, so the paragraph keeps its own font and only the new letters are borrowed. CFF,
-  Type 1 and Type 3 programs get a fitted companion font for just those letters. The inspector
+  stay the same, so the paragraph keeps its own font and only the new letters are borrowed. CFF and
+  Type 1 programs get the same: a copy of their own program (as CFF) with the new glyphs (cff.ts);
+  only Type 3 fonts get a fitted companion font for just those letters. The inspector
   names the letters it borrowed or made.
 - **The preview is the file.** While typing, the paragraph's band of the page is redrawn by
   pdf.js from the PDF as it will be saved. The caret comes from the same layout function the
@@ -108,9 +109,12 @@ file. Links, fields and bookmarks survived (PDFium keeps them).
 ```
 src/lib/pdf/edit/                      (worker side unless noted)
   lexer.ts     content-stream tokens and operators, each with its byte span
-  cmap.ts      ToUnicode and embedded encoding CMaps
+  cmap.ts      ToUnicode and embedded encoding CMaps; pdf.js's binary predefined CMaps (bcmap)
   glyphnames.ts  Adobe Glyph List subset and the base encodings
-  sfnt.ts      TrueType/OpenType/WOFF reader and writer: outlines, composites, extendFont, newFont
+  sfnt.ts      TrueType/OpenType/WOFF reader and writer: outlines, composites, GSUB, extendFont, newFont
+  cff.ts       CFF reader and writer: Type 2 charstrings to outlines and back, Type 1 programs
+               converted to CFF, TrueType quadratics to cubics, CID-keyed copies with new glyphs
+  shape.ts     Arabic joining forms and lam-alef (presentation-form keys), Unicode bidi (UAX #9)
   programs.ts  what glyphs an embedded program has (TrueType, CFF incl. CID-keyed, Type 1 eexec)
   font.ts      PdfFont: decode codes -> text and widths; has(code); encode(text), longest match first
   interp.ts    the page interpreter: graphics and text state, form XObjects, inline images
@@ -152,10 +156,38 @@ Undo pops a state, so the result is exact by construction (the test checks the b
 
 **Fonts on typing.** In order:
 
-1. the font's own code (ligature glyphs where the text has the letters);
-2. the extended copy of the TrueType program;
-3. the fitted companion font;
+1. the font's own code (ligature glyphs where the text has the letters), through its CMap: Identity,
+   an embedded CMap, or a predefined one (UniGB-UCS2-H, 90ms-RKSJ-H, …, read from pdf.js's
+   `cmaps/*.bcmap` in the vendor folder when a font names one, with the Adobe collection's
+   `Adobe-<Ordering>-UCS2` map for text when there's no ToUnicode);
+2. the extended copy of the program: TrueType (glyf), or CFF of any kind (bare, CID-keyed,
+   OpenType's, Type 1 converted). It keeps the program's glyph numbers and charstrings and adds
+   glyphs made from its own outlines (base + accent) or borrowed and fitted;
+3. the fitted companion font (Type 3 only now);
 4. for new text, the nearest paragraph's font, or a plain family.
+
+**Shaping and bidi (shape.ts, used by `reflow.ts` on the page and in the worker).**
+
+- A line with right-to-left text is put in visual order by the bidi rules (weak types,
+  neutrals, numbers, trailing spaces, mirrored brackets); Hebrew needs nothing more.
+- Arabic letters take their joining form from their neighbours (joining types from Unicode's
+  presentation forms; transparent marks skipped), and lam + alef is one ligature glyph.
+- A form is asked of the font by its presentation-form code point. The font answers, in order,
+  from its GSUB (init/medi/fina/isol singles from the letter's glyph, rlig/liga for lam-alef), its
+  cmap (presentation forms), or the forms the page itself drew (each glyph's form is worked out
+  from its neighbours on the page, so a Chrome subset with no GSUB and no cmap still answers).
+  A form it lacks is borrowed (Noto Sans Arabic, fitted to the font's own letters), as any
+  missing letter is.
+- ToUnicode always names the letters, never the forms, so the text reads back as typed (a
+  lam-alef's two letters in visual order, as pdf.js and poppler expect). A space a subset has no
+  glyph for is left as a gap as wide as the page's own word gaps.
+
+**Vertical text (WMode 1).** An Identity-V or `-V` CMap font is read as columns: each column is a
+line whose direction runs down the page, lines go right to left, glyphs advance by W2/DW2 and
+sit on their vertical origins. Retyping lays the column out with the same paragraph layout and
+writes each glyph at its vertical origin with its own Tm. A copy for borrowed letters is
+Identity-V too, with the original's W2. On the page the caret runs across the column, the
+selection down it, and the arrows follow the column.
 
 Emission places every glyph exactly where the shared layout put it, using TJ adjustments.
 Justification, ligatures and rounding therefore can't drift.
@@ -205,11 +237,15 @@ Picking or hovering only draws outlines over the page, so nothing moves.
 
 **Honest limits.**
 
-- Arabic text is shaped glyph by glyph in its PDF font, which can't be retyped faithfully, so it
-  uses the stand-in.
-- Predefined CJK CMaps (not Identity-H) are drawn, but retyped in a stand-in.
-- Vertical text isn't edited.
-- Composite accents are made only for TrueType programs.
+- No GPOS: Arabic mark positioning and kerning pairs aren't applied (the forms are the font's;
+  spacing inside a word can differ from a browser's by a few pixels). Contextual alternates
+  beyond init/medi/fina/isol and lam-alef (e.g. a font's own calt or Urdu nastaliq) aren't used.
+- A Chrome subset has no GSUB and no cmap, so only the forms its page drew can be its own; other
+  forms, digits and lam-alef are borrowed from Noto Sans Arabic. Hebrew letters a subset lacks
+  can't be borrowed (no Hebrew donor is bundled).
+- A CMap with no file in pdf.js's set (a custom name) is drawn but retyped in a stand-in.
+- Retyped text is written letter by letter: f-ligatures the page had are not re-formed.
+- Type 1 hints are dropped in the CFF copy (only the retyped paragraph uses it).
 - Text inside a form XObject is rewritten into the page's own stream.
 
 ---
@@ -217,7 +253,8 @@ Picking or hovering only draws outlines over the page, so nothing moves.
 ## 4. Test results
 
 `node tests/pdfedit/engine.mjs` (Node, pdf.js rendering at 2×, qpdf wasm) and
-`node tests/e2e/pdf-editor.mjs chromium` (static build). Results on 12-08:
+`node tests/e2e/pdf-editor.mjs chromium` (static build). Results on 12-08 (and 12-09 for the
+former limits, below):
 
 - **Pixels outside the edit:** 0 changed for every kind of PDF in the corpus. That covers report,
   paper (Type 3), type1 (CFF), cff, form, rotated, columns, rtlcjk, shapes, type3, locked and big:
@@ -241,6 +278,27 @@ Picking or hovering only draws outlines over the page, so nothing moves.
   - in Node: 200-page open 32 ms, a page parsed in 10–12 ms, edit and save 6 ms;
   - in Chrome: 200-page first page about 1 s, scroll frames median 16.7 ms and p95 22–46 ms, an
     edit committed in 0.3–1.4 s.
+- **The four limits closed on 12-09** (`node tests/pdfedit/engine.mjs`, section 5):
+  - Arabic in rtlcjk's GeezaPro subset: 20 forms learned from the page; "مرحبا بالعالم 2026، هذا
+    مستند لا" retyped with only the digits and lam-alef borrowed; pdf.js reads back the typed
+    string; 0 px outside. Against Chrome shaping the same words in GeezaPro.ttc (FontFace), both
+    at 2×, blurred 3×3 and placed at their best whole-pixel offset: the same 4 words, 9 of 1,409
+    ink px differ by more than 25 % inside them (0.64 %). The whole line is 6 px of 240 narrower
+    than Chrome's: the subset has no space glyph, so a word gap is the page's own measured gap.
+  - Arabic in a font with GSUB (Noto Sans Arabic embedded whole): every form from its GSUB, none
+    borrowed; against Chrome drawing the string in the program extracted from the PDF with its
+    kerning off: 20 of 3,635 ink px differ by more than 25 % (0.55 %). With Chrome's GPOS
+    kerning on, 12–14 % differ (spacing inside words; see the limits).
+  - Hebrew with digits and Latin: read back in logical order by the editor and pdf.js.
+  - 90ms-RKSJ-H: retyped in its own font as Shift-JIS codes (no ToUnicode; text from
+    Adobe-Japan1), 0 px outside; a missing kanji borrowed into a copy of its program.
+    UniGB-UCS2-H likewise.
+  - UniJIS-UCS2-V: a three-column page retyped top to bottom, read back as one vertical
+    paragraph, columns right to left; borrowed letters in an Identity-V copy; 0 px outside.
+  - Type 1 (FontFile, eexec): ü and é made from its own charstrings, € borrowed into the CFF
+    copy; the copy's own letters match the Type 1 original: 0 of 15,040 px differ.
+  - CID-keyed CFF (STIX subset): its letters through the copy: 0 of 17,045 px differ; é, è and
+    Ü made from its own base and accent charstrings.
 - **Browser:** picking text changes 0 pixels with 0 layout shift. Undo/redo, restore after a
   reload, the language-change resume, pages (turn, add, delete), one screen at 1000×650, the
   phone layout (a swipe scrolls and picks nothing; a sheet; pinch) and scan retyping all pass.
