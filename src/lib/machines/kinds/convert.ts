@@ -4,7 +4,7 @@ import { P, SH, doc, eo, on, pop, seg, tf, tx, xy, type Def } from "../core";
 
 const N = 5, CW = 34, ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/";
 const cell = (i: number) =>
-  `<i class="cf" style="left:${14 + i * (CW + 4)}px;top:10px;width:${CW}px;height:50px">` +
+  `<i class="cf" style="left:${35 + i * (CW + 4)}px;top:10px;width:${CW}px;height:50px">` +
   `<i class="hf t" data-r="a"><b></b></i><i class="hf b" data-r="b"><b></b></i>` +
   `<i class="hf t lf" data-r="c"><b></b></i><i class="hf b lf" data-r="d"><b></b></i></i>`;
 const def: Def = {
@@ -30,7 +30,7 @@ const def: Def = {
         const land = seg(f.d, i * 0.08, i * 0.08 + 0.3);
         now = f.d > 0 ? to[i] : from[i]; prev = f.d > 0 ? ABC[(i * 7 + 3) % ABC.length] : from[i]; k = f.d > 0 ? land : 1;
       } else {
-        const step = f.t * 6.5 + i * 0.37, n = Math.floor(step);
+        const step = f.t * 4.5 + i * 0.37, n = Math.floor(step);
         now = ABC[(n * 7 + i * 5) % ABC.length]; prev = ABC[((n - 1) * 7 + i * 5) % ABC.length]; k = step - n;
       }
       const top = k < 0.5, a = top ? eo(k * 2) * -90 : 90 - eo((k - 0.5) * 2) * 90;

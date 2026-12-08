@@ -58,7 +58,7 @@ export function Machine({ tool, family, progress, state = "working" }: { tool: s
 
   const status = state === "done" ? t("machine.done") : state === "error" ? t("machine.error") : state === "working" ? t("ws.processing") : "";
   return (
-    <div ref={box} className="relative mx-auto w-full max-w-[320px]" style={{ aspectRatio: "320 / 220" }}>
+    <div ref={box} className="relative mx-auto max-w-full" style={{ width: 320, aspectRatio: "320 / 220" }}>
       <div aria-hidden="true" dir="ltr" className="absolute inset-0">
         <div ref={stage} style={{ width: 320, height: 220, transformOrigin: "0 0" }} />
       </div>

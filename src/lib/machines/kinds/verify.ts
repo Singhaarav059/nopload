@@ -12,7 +12,7 @@ const def: Def = {
 .mx-verify .ar{height:4px;border-radius:2px;transform-origin:100% 50%}`,
   html: (v) => {
     let s = SH(20, 186, 290, 14) + P("al", 22, 168, 286, 20, "", "border-radius:5px") + doc(v, 92, 70, 42, 98, "dc");
-    s += P("rod", CX - 4, CY + 40, 8, 90) + P("al", CX - R - 8, CY - R - 8, 2 * R + 16, 2 * R + 16, "", "border-radius:50%");
+    s += P("rod", CX - 4, CY + 40, 8, 48) + P("al", CX - R - 8, CY - R - 8, 2 * R + 16, 2 * R + 16, "", "border-radius:50%");
     s += P("fc", CX - R, CY - R, 2 * R, 2 * R) + P("bd", CX - R, CY - R, 2 * R, 2 * R);
     for (let i = 0; i <= 10; i++) s += `<i class="tk" style="transform:rotate(${-120 + i * 24}deg);height:${i % 5 ? 5 : 8}px"></i>`;
     s += P("nd", CX - 1.5, CY - R + 12, 3, R - 12, "nd") + P("nv", CX - 6, CY - 6, 12, 12, "", "border-radius:50%");
