@@ -70,9 +70,9 @@ export const viewport: Viewport = {
   // pad themselves with the safe-area insets.
   viewportFit: "cover",
   themeColor: [
-    // Dark unless light was chosen (src/lib/theme.ts), whatever the device says.
-    { media: "(prefers-color-scheme: light)", color: "#000000" },
-    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+    // The desk's colour in each theme (src/lib/theme.ts THEME_COLOR; the theme script sets the chosen one).
+    { media: "(prefers-color-scheme: light)", color: "#F4F4F2" },
+    { media: "(prefers-color-scheme: dark)", color: "#05070A" },
   ],
 };
 

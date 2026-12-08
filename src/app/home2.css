@@ -4,8 +4,6 @@
    shadows at rest outside data-ui fragments. Imported last: it supersedes the desk materials site-wide.
    =================================================================================================== */
 :root { --ui-radius: 10px; --gap-sec: clamp(120px, 14vw, 200px); --mono: var(--font-geist-sans), sans-serif; }
-body { background: var(--bg) !important; background-image: none !important; }
-body::before, body::after { display: none !important; }
 .ruler, header[data-site-header]::after { display: none !important; }
 header[data-site-header] { background: var(--bg) !important; -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom: 0 !important; box-shadow: none; }
 header[data-site-header] nav a, header[data-site-header] nav button { font-family: var(--font-geist-sans), sans-serif !important; font-size: 14px !important; text-transform: none !important; letter-spacing: 0 !important; }
