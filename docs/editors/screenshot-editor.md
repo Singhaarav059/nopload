@@ -162,6 +162,8 @@ sub-pixel position and an anti-alias curve, and soft cut-outs by un-mixing edge 
 - Detection, fills, lifts, recolours and line analysis: `lib/kit/lib/shot-vision.ts`, worker job
   `shot` in `lib/worker.ts` (no new worker entry).
 - Font fitting `shot/retype.ts`, three findings beyond the plan, each measured:
+  (12-09: each of the three is now measured in the browser that's running, not assumed from
+  Chrome: `shot/engine.ts`, section 5.)
   1. **Optical sizes.** Measuring a font at 100 px and scaling down is wrong for the system font
      (its shapes change with size): candidates are measured at the size itself.
   2. **Pages kern big text, canvases don't.** Chrome draws text of 20 px and up with
@@ -211,7 +213,8 @@ pixel-exact over 4 mixed edits; a reload reopens with an identical export; every
 tool keys, nudge, duplicate, delete, undo, zoom; 1000×650 shows all 19 tools and the top bar with
 a 552 px picture; 390×844 has 44 px targets, no sideways scroll and a sheet from 394 to 782 px.
 On a 4K screenshot, dragging a rectangle or a lifted part ran at 16.7 ms a frame (vsync) with no
-long tasks; parts were found 5.3 s after opening (off the page; drawing works meanwhile).
+long tasks; parts were found 5.3 s after opening (off the page; drawing works meanwhile). (12-09:
+0.3 s, section 5.)
 
 Also passing: `retype.mjs` (moved to the new editor), `appshell`, `dialogs`, `a11y`, and the QA
 check that a blur still hides what it covered after a resize (it didn't: pixelation now shrinks
@@ -224,8 +227,90 @@ It is now in the page's HTML at the tool's full height and full width, and its t
 enough that the page's title stays the largest paint even when the code swaps it in. The editor,
 its worker and the text reader load only once a picture is chosen.
 
-i18n: 114 new phrases for the page (undo and redo name their step through the same table) (`node scripts/kit-i18n.mjs scan`; English only so far).
+i18n: 114 new phrases for the page (undo and redo name their step through the same table). 12-09:
+all of them, the undo and redo labels and their 22 step names included, are in all 31 languages
+(`kit-i18n check`: nothing missing for any language).
 
-Known limits: text matching is checked in Chrome; Firefox and Safari draw text differently, so
-matches there are close, not exact. Detection is for UI screenshots; on photos the "parts" are
-coarse (a free box or lasso still works, with texture fill).
+Known limits (12-08, see section 5 for what changed): text matching was checked in Chrome only;
+detection is for UI screenshots; on photos the "parts" are coarse (a free box or lasso still works,
+with texture fill).
+
+## 5. 12-09: parts in 0.3 s, text matching that measures the browser it runs in
+
+### Finding parts on a 4K screenshot
+
+Measured in the static build, Chrome, from the file being chosen to the parts being known (median
+of 3, `tests/.probe/time-detect.mjs`), before (main at 9453698e) and after:
+
+| Picture | Before | After |
+|---|---|---|
+| settings, chat, receipt, dark @1× | 418–451 ms | 78–91 ms |
+| the same @2× | 477–571 ms | 101–132 ms |
+| settings, chat, receipt, dark at 3840×2160 | 1725–1769 ms | 289–316 ms |
+| a busy 3840×2160 (every fixture twelve times over) | 1973 ms | 529 ms |
+
+The parts and lines found are identical on every picture: `shot-editor.mjs` runs the old code
+(`tests/e2e/shot/reference-*.ts`, copied at 9453698e) on the same pixels in Node and compares
+the JSON. What made the difference, each exact:
+1. **React's Suspense hold (300 ms of every open).** The editor was `lazy()`; React 19 holds a
+   suspended part back for 300 ms before showing it. It's now imported with the picture's other
+   modules and rendered directly (`Shot.tsx`).
+2. **Morphology by doubling, four bytes at a time** (`textfind.ts`): running max/min over 9 pixels
+   as windows of 1, 2, 4, 8 combined in place, on 32-bit words compared byte by byte with bit
+   tricks; the vertical pass runs along rows. A randomized check against the byte-by-byte version
+   (kept as `passBytes`, used on big-endian machines) found no difference.
+3. **Only where something is going on.** A 64-pixel tile whose 3 × 3 neighbourhood spans fewer
+   than LOW (20) grey levels can hold no mark (a top-hat there is under that span), so the
+   morphology runs only on runs of busy tiles, cut out with a 2r margin: flat pages and gradients
+   cost nothing. (The coarse tile minima and maxima are the pyramid's first level.)
+4. **Flat regions without maps per pixel** (`shot-vision.ts`): union–find whose roots are each
+   region's first pixel, so labels don't depend on join order; a pixel joined to its left neighbour
+   just hangs under it; whole-pixel equality as one 32-bit compare; per-region counts and boxes in
+   arrays, not Maps (8 million lookups each before).
+In Node the detect job alone went 1.55–1.65 s → 0.17–0.23 s on the four 4K fixtures, 1.85 → 0.37 s
+on the busy one, 1.97 → 0.50 s on a 4K "photo" of 4000 random discs. Splitting the work across a
+second worker wasn't needed (and would cost a worker start and a 33 MB copy).
+
+### Text matching that doesn't depend on Chrome
+
+`shot/engine.ts` measures, once per page (and once per font, when it's first a candidate), what
+this browser does with text; `retype.ts` uses the answers. What each probe replaced:
+
+| Probe | Was (Chrome's habit) | Chrome says | WebKit says |
+|---|---|---|---|
+| `legibleFrom(font)`: the size from which the canvas's default drawing stops matching the page's text, so the fit also tries the legible drawing (optimizeLegibility, kerning on) | 20 px for every font ("pages kern from 20 px"; tried from 17) | system font 21 px, Arial every size (Chrome's canvas "auto" is a hair wider than its pages at all sizes) | never: its canvas draws as its pages do |
+| `legible`: the canvas has textRendering or fontKerning | assumed | yes | no (neither knob) |
+| `opsz(font)`: shapes change with size | assumed for every font | system font yes, Arial no | the same |
+| `letterSpacing` on a canvas | assumed (spacing silently dropped where missing) | yes | yes; without it the fit keeps spacing 0, so what's matched can be drawn |
+| `scaledSame`: text set at s/2 drawn 2× is the same as at s | pixel-ratio candidates always tried | no | no; where yes they're skipped (same drawing) |
+| `bbox`: measureText's boxes match the ink | trusted | yes | no (left always 0, right the advance): the fit measures each candidate's ink from its pixels |
+
+Found while running in WebKit: Safari's IndexedDB can fail on Blobs, so the saved doc now keeps
+each PNG as bytes (docs saved earlier with Blobs still open); the recolour check read one fixed
+pixel of the title, which is a letter's edge where WebKit places it (now: the title's darkest
+pixel). Copying is checked by reading the clipboard back only in Chromium (no other engine lets a
+test read it).
+
+Results, static build:
+- Chromium: retype over 12 lines mean 0.115, worst 0.51 (unchanged).
+- **WebKit (Playwright webkit-2370, real): retype over 12 lines mean 0.120, worst dark@2× sub 0.60 /
+  0.64 % bad; the rest of the suite passes too** (moves, delete, undo/redo exact, reload, every
+  tool, layouts, phone, dark theme, 4K drag at 16.7 ms, parts identical to the slow path).
+- Chromium, each probe outcome forced (`window.__shotEngine`, or the canvas feature taken away for
+  real), retype on the four 1× fixtures against Chrome's own truth: no canvas letterSpacing, boxes
+  off, one way of drawing as the page (every context starts legible and the knobs are gone, as in
+  Safari), legible at every size, no optical sizes, scaled drawing the same: all within the
+  suite's limits (worst line mean 0.51).
+- **Firefox: not run for real.** Playwright's firefox-1555 doesn't start on this macOS ("Could not
+  find profile folder"); its outcomes are covered only by the forced probes above. A real Firefox
+  run is still pending.
+
+Checks (12-09, static build): `shot-editor` chromium 31/31 (retype mean 0.115; 4K drag 16.7 ms a
+frame, no long tasks; CLS 0), webkit 25/25 (parts on 4K in 0.37 s, busy 4K 0.68 s: the 1 s limit
+is asserted in Chromium only), `retype` 15/15, `appshell` 15/15, `dialogs` 11/11. `a11y` 2/10, the
+same 8 colour-contrast failures on main's build (home's web-only label, compress's step bar and
+its pdf-extras link), nothing in the editor. Lighthouse 13.7 mobile on `/en/image-editor` behind
+brotli: 99, 99, 99 (FCP and LCP 1.7 s, CLS 0, TBT 0).
+
+Known limits now: real Firefox runs pending; detection is for UI screenshots (on photos the
+"parts" are coarse).
