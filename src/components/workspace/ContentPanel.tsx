@@ -319,7 +319,7 @@ export function ContentPanel({
                 <li key={keyOf(x)}>
                   <button className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-[13px] hover:bg-surface-2 ${have && have.id === item?.id ? "bg-surface-2 font-medium" : ""}`}
                     onClick={() => onPick(x, false)}>
-                    <span className="w-14 shrink-0 text-[12px] uppercase tracking-wide text-muted">{t(kindKey(x))}</span>
+                    <span className="w-14 shrink-0 text-[12px] text-muted">{t(kindKey(x))}</span>
                     <span className={`min-w-0 flex-1 truncate ${have?.removed ? "text-muted line-through" : ""}`}>{!("obj" in x) ? (have && !have.removed ? have.text || targetLabel(x, t) : targetLabel(x, t)) : x.obj.pixels ? `${x.obj.pixels[0]}×${x.obj.pixels[1]}` : ""}</span>
                   </button>
                 </li>

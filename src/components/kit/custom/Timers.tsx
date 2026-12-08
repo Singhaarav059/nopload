@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pause, Play, Plus, RotateCcw, Flag, X, Volume2, Copy, Download, Bell } from "lucide-react";
+import { Pause, Play, Plus, RotateCcw, Flag, X, Volume2, Copy, Download, Bell, Sun, Moon } from "lucide-react";
 import { useKitT, useKitLang } from "../words";
 
 // Timers use setInterval, not requestAnimationFrame, so they keep counting in a
@@ -374,7 +374,7 @@ export function WorldClock() {
     const off = offsetMin(tz, at), diff = (off - hereOff) / 60, hr = +new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hourCycle: "h23" }).format(at);
     return (
       <li key={tz} className="card flex flex-wrap items-center gap-x-4 gap-y-1 p-4">
-        <span className="text-[22px]" aria-hidden>{hr >= 7 && hr < 19 ? "☀️" : "🌙"}</span>
+        <span className="text-muted" aria-hidden>{hr >= 7 && hr < 19 ? <Sun size={20} strokeWidth={1.5} /> : <Moon size={20} strokeWidth={1.5} />}</span>
         <div className="min-w-[160px] flex-1"><div className="font-semibold">{tz.split("/").pop()!.replace(/_/g, " ")}{mine && <span className="ms-2 text-[13px] text-muted">{t("you")}</span>}</div><div className="text-[13px] text-muted">{tz} · UTC{off >= 0 ? "+" : "−"}{pad(Math.abs(off) / 60)}:{pad(Math.abs(off) % 60)}{!mine && ` · ${diff === 0 ? t("same time") : `${diff > 0 ? "+" : ""}${diff}h`}`}</div></div>
         <div className="text-right"><div className="tabular text-[28px] font-semibold leading-none">{new Intl.DateTimeFormat(loc, { timeZone: tz, hour: "2-digit", minute: "2-digit", second: shift ? undefined : "2-digit", hour12: h12 }).format(at)}</div><div className="text-[13px] text-muted">{new Intl.DateTimeFormat(loc, { timeZone: tz, weekday: "short", day: "numeric", month: "short" }).format(at)}</div></div>
         {!mine && <button type="button" className="icon-btn h-8 w-8" aria-label={t("Remove {zone}", { zone: tz })} onClick={() => save(zones.filter((z) => z !== tz))}><X size={14} /></button>}

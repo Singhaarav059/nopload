@@ -660,6 +660,8 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 .contact-tray { padding: clamp(20px, 3.4vw, 40px) !important; border: 1px solid var(--b-line) !important; background: var(--b-raised) !important; border-radius: var(--b-r-lg) !important; box-shadow: var(--b-sh-2) !important; }
 .wf-board .card, .tp.tp-solo .card { background: var(--b-raised) !important; border: 1px solid var(--b-line) !important; border-radius: var(--b-r-lg) !important; box-shadow: var(--b-sh-1) !important; }
 .wf-builder { background: var(--b-raised) !important; box-shadow: var(--b-sh-2) !important; }
+.wf-saved { background: var(--b-sunk) !important; border: 1px solid var(--b-line); border-radius: var(--b-r-lg) !important; }
+.open-head .tp-title { font-size: clamp(30px, 3.8vw, 44px) !important; }
 .tp-title { background: none !important; -webkit-text-fill-color: currentColor !important; }
 .tp-steps-list li::before { font-family: var(--b-sans) !important; font-size: 15px !important; font-weight: 600 !important; color: var(--b-ink-3) !important; font-variant-numeric: tabular-nums; }
 

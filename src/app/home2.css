@@ -165,7 +165,7 @@ header[data-site-header] { overflow-x: clip; }
 .ied-side, .ied-tools, .ied-top { background: var(--bg) !important; }
 .ied-primary, .ied-act.ied-primary { background: #F7941D !important; color: #1F2B4D !important; border-color: #F7941D !important; }
 .ied-on, .ied-tool.ied-on { background: var(--b-fill-2) !important; color: var(--text-1) !important; }
-button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: #1F2B4D !important; color: #fff !important; }
+button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: var(--b-ink) !important; color: var(--b-bg) !important; }
 :root[data-theme="dark"] button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: #F2F3F7 !important; color: #0B0B0D !important; }
 
 /* =========================== GUIDE AND INFO PAGES =========================== */
@@ -203,7 +203,7 @@ button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: #1F2B
 .doc { max-width: calc(1120px + 2 * var(--gutter, 28px)) !important; }
 .doc .tp-side { position: static !important; padding: 20px 0 0 !important; background: none !important; border-radius: 0 !important; }
 .doc .tp-side-link { height: 34px; padding: 0 13px; border: 0 !important; background: var(--surface-2) !important; box-shadow: none !important; }
-.doc .tp-side-link[aria-current] { background: #1F2B4D !important; color: #fff !important; }
+.doc .tp-side-link[aria-current] { background: var(--b-ink) !important; color: var(--b-bg) !important; }
 :root[data-theme="dark"] .doc .tp-side-link { background: #161618 !important; }
 :root[data-theme="dark"] .doc .tp-side-link[aria-current] { background: #F2F3F7 !important; color: #0B0B0D !important; }
 .doc .tp-side-title { margin: 0 4px 0 0 !important; }
@@ -233,11 +233,6 @@ button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: #1F2B
 .wf-builder button:not(.btn) { border-radius: 12px; }
 .wf-builder .grid button:not(.btn), .wf-builder [class*="grid-cols"] > button { background: var(--bg); border: 0 !important; }
 .wf-builder .dropzone, .wf-builder [data-tray] { background: var(--bg) !important; }
-.wf-saved { background: #1F2B4D !important; color: #fff !important; border-radius: 20px !important; --text-1: #fff; --text-2: #C5CAD6; --ink: #fff; --ink-2: #C5CAD6; --muted: #C5CAD6; }
-.wf-saved * { color: inherit; }
-.wf-saved .btn, .wf-saved button { background: rgb(255 255 255 / .1) !important; color: #fff !important; border: 0 !important; }
-:root[data-theme="dark"] .wf-saved { background: #F2F3F7 !important; color: #0B0B0D !important; --text-1: #0B0B0D; --text-2: #3D4763; --ink: #0B0B0D; --ink-2: #3D4763; --muted: #3D4763; }
-:root[data-theme="dark"] .wf-saved .btn, :root[data-theme="dark"] .wf-saved button { background: rgb(5 7 10 / .08) !important; color: #0B0B0D !important; }
 
 /* =========================== 404, contact, open files =========================== */
 
@@ -334,7 +329,7 @@ button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: #1F2B
 /* the directory bar: solid, no glass */
 .dir-bar { background: var(--bg) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: 0 1px 0 var(--line) !important; }
 .dir-pills a { background: var(--surface-2) !important; border: 0 !important; }
-.dir-pills a[aria-current] { background: #1F2B4D !important; color: #fff !important; }
+.dir-pills a[aria-current] { background: var(--b-ink) !important; color: var(--b-bg) !important; }
 :root[data-theme="dark"] .dir-pills a { background: #161618 !important; }
 :root[data-theme="dark"] .dir-pills a[aria-current] { background: #F2F3F7 !important; color: #0B0B0D !important; }
 .dir-dot { display: none !important; }
