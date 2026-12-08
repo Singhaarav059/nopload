@@ -4,10 +4,10 @@ import { useEffect } from "react";
 
 // Moving into a tool feels like zooming into its object (docs/design/tactile):
 // a link marked data-zoom names itself "tk-zoom" the moment it's followed, and
-// the tool page's opened sheet carries the same name (tactile.css), so the
+// the tool page's opened sheet carries the same name (bench.css), so the
 // browser's cross-document view transition grows the one into the other.
 // Where view transitions aren't supported the page simply loads; with reduced
-// motion nothing is named and tactile.css turns the transition off.
+// motion nothing is named and bench.css turns the transition off.
 export function ZoomLinks() {
   useEffect(() => {
     if (typeof CSS === "undefined" || !CSS.supports("view-transition-name: a")) return;

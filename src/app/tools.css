@@ -345,8 +345,8 @@ button.ie-none { background: linear-gradient(to top right, transparent 46%, #e11
   --sx-sel: #1F2B4D; --sx-tint: rgb(31 43 77 / 0.08); --sx-on: #e6e9f1; --sx-on-ink: #1F2B4D; --sx-handle: #F7941D; --sx-err: #c0392b;
   height: min(62vh, 640px); font: 11pt/1.2 Calibri, Carlito, Arial, sans-serif; color: var(--sx-ink); background: var(--sx-bg); touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; overscroll-behavior: contain; scrollbar-width: thin; contain: strict;
 }
-:root[data-theme="dark"] .sx-grid { --sx-bg: #10141C; --sx-ink: #E6E8EE; --sx-line: rgb(242 243 247 / 0.08); --sx-head: #0B0E14; --sx-head-ink: #A3A9BA; --sx-head-line: rgb(242 243 247 / 0.12); --sx-sel: #9DB0E8; --sx-tint: rgb(157 176 232 / 0.13); --sx-on: #1c2334; --sx-on-ink: #C9D4F4; --sx-err: #F28B82; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sx-grid { --sx-bg: #10141C; --sx-ink: #E6E8EE; --sx-line: rgb(242 243 247 / 0.08); --sx-head: #0B0E14; --sx-head-ink: #A3A9BA; --sx-head-line: rgb(242 243 247 / 0.12); --sx-sel: #9DB0E8; --sx-tint: rgb(157 176 232 / 0.13); --sx-on: #1c2334; --sx-on-ink: #C9D4F4; --sx-err: #F28B82; } }
+:root[data-theme="dark"] .sx-grid { --sx-bg: #161618; --sx-ink: #E6E8EE; --sx-line: rgb(242 243 247 / 0.08); --sx-head: #0F0F11; --sx-head-ink: #A3A9BA; --sx-head-line: rgb(242 243 247 / 0.12); --sx-sel: #9DB0E8; --sx-tint: rgb(157 176 232 / 0.13); --sx-on: #1c2334; --sx-on-ink: #C9D4F4; --sx-err: #F28B82; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sx-grid { --sx-bg: #161618; --sx-ink: #E6E8EE; --sx-line: rgb(242 243 247 / 0.08); --sx-head: #0F0F11; --sx-head-ink: #A3A9BA; --sx-head-line: rgb(242 243 247 / 0.12); --sx-sel: #9DB0E8; --sx-tint: rgb(157 176 232 / 0.13); --sx-on: #1c2334; --sx-on-ink: #C9D4F4; --sx-err: #F28B82; } }
 .sx-grid:focus-within { outline: none; }
 .sx-grid:focus-visible { box-shadow: 0 0 0 2px var(--focus); }
 .sx-head-row { position: sticky; top: 0; z-index: 4; height: 24px; }
@@ -564,9 +564,9 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
 .ed-tip[data-side="above"] { transform: translateY(2px); }
 .ed-tip[data-show] { opacity: 1; transform: none; transition: opacity 120ms var(--ease-out, ease-out), transform 120ms var(--ease-out, ease-out); }
 .ed-tip kbd { font: 500 11px/1 system-ui, sans-serif; color: rgb(255 255 255 / 0.66); letter-spacing: 0.02em; }
-:root[data-theme="dark"] .ed-tip { background: #F2F3F7; color: #10141C; }
+:root[data-theme="dark"] .ed-tip { background: #F2F3F7; color: #161618; }
 :root[data-theme="dark"] .ed-tip kbd { color: rgb(16 20 28 / 0.6); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ed-tip { background: #F2F3F7; color: #10141C; } :root:not([data-theme="light"]) .ed-tip kbd { color: rgb(16 20 28 / 0.6); } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ed-tip { background: #F2F3F7; color: #161618; } :root:not([data-theme="light"]) .ed-tip kbd { color: rgb(16 20 28 / 0.6); } }
 /* Context menus (Menu in ed/Pop.tsx), in <body>. */
 .ed-menu { position: fixed; z-index: 190; min-width: 220px; max-width: 300px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-lift); transform-origin: top left; font: 13px/1.2 system-ui, sans-serif; }
 .ed-menu [role="menuitem"] { display: flex; width: 100%; align-items: center; gap: 10px; height: 30px; padding: 0 10px 0 8px; border-radius: 6px; text-align: left; color: var(--ink); outline: none; }
@@ -683,7 +683,7 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
 /* The picture on its desk. */
 .ied-pane { grid-area: pane; position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
   background-color: color-mix(in oklab, var(--line) 40%, var(--bg));
-  background-image: radial-gradient(color-mix(in oklab, var(--ink) 11%, transparent) 1px, transparent 1.3px); background-size: 18px 18px; }
+}
 .ied-stage { position: absolute; box-shadow: 0 1px 2px rgb(20 20 20 / .14), 0 14px 34px -16px rgb(20 20 20 / .4);
   background: repeating-conic-gradient(#e9e8e4 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
 .ied-canvas { display: block; width: 100%; height: 100%; }

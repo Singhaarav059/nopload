@@ -1,6 +1,6 @@
 // A document on the desk, drawn crisp: one sheet with a title bar and ruled
 // lines, or a small stack of them. Used where the desk shows a file (recent
-// files, their empty state). Colours come from classes (tactile.css .pp-*), so
+// files, their empty state). Colours come from classes (bench.css .pp-*), so
 // the paper turns into a dark card at night. Decorative: always aria-hidden.
 
 export type PaperKind = "sheet" | "stack";

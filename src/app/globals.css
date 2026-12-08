@@ -67,9 +67,9 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-  --bg: #05070A;
-  --surface: #10141C;
-  --surface-2: #0B0E14;
+  --bg: #0B0B0D;
+  --surface: #161618;
+  --surface-2: #0F0F11;
   --ink: #F2F3F7;
   --ink-2: #C5CAD6;
   --muted: #A3A9BA;
@@ -77,33 +77,33 @@
   --line-strong: rgb(242 243 247 / 0.18);
   --grid: rgb(242 243 247 / 0.04);
   --brand: #F7941D;
-  --brand-ink: #05070A;
+  --brand-ink: #0B0B0D;
   --brand-hover: #F9A441;
   --brand-fill: var(--brand);
   --accent: #F2F3F7;
   --coral: #F9A441;
-  --blush: #0B0E14;
+  --blush: #0F0F11;
   --powder: #F2F3F7;
   --danger: #F28B82;
   --success: #F2F3F7;
   --focus: rgb(247 148 29 / 0.6);
   --shadow: 0 1px 0 rgb(0 0 0 / 0.3), 0 14px 28px -14px rgb(0 0 0 / 0.7);
   --shadow-lift: 0 2px 0 rgb(0 0 0 / 0.3), 0 24px 40px -18px rgb(0 0 0 / 0.75);
-  --plate-base: #10141C;
+  --plate-base: #161618;
   --sun: #F7941D; --sun-2: #C76A00; --sun-hi: #F9A441; --sun-ink: #FFFFFF;
-  --mint: #0B0E14; --mint-ink: #F2F3F7;
-  --bg-0: #020305; --bg-1: #05070A; --bg-2: #10141C; --bg-3: #161B25; --bg-4: #1D2330;
+  --mint: #0F0F11; --mint-ink: #F2F3F7;
+  --bg-0: #020305; --bg-1: #0B0B0D; --bg-2: #161618; --bg-3: #1B1B1E; --bg-4: #1D2330;
   --text-1: #F2F3F7; --text-2: #C5CAD6; --text-3: #A3A9BA;
-  --accent-hi: #F9A441; --accent-lo: #F7941D; --on-accent: #05070A; --accent-ink: #F9A441; --ember-ink: #F9A441;
+  --accent-hi: #F9A441; --accent-lo: #F7941D; --on-accent: #0B0B0D; --accent-ink: #F9A441; --ember-ink: #F9A441;
   --blue: #F2F3F7; --blue-soft: rgb(242 243 247 / 0.08); --teal: #F2F3F7; --dusk: #F2F3F7;
   --ok: #9FC9A8; --warn: #F2C46B; --err: #F28B82;
   --noise: 0.04; --grain-blend: overlay;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #05070A;
-  --surface: #10141C;
-  --surface-2: #0B0E14;
+  --bg: #0B0B0D;
+  --surface: #161618;
+  --surface-2: #0F0F11;
   --ink: #F2F3F7;
   --ink-2: #C5CAD6;
   --muted: #A3A9BA;
@@ -111,24 +111,24 @@
   --line-strong: rgb(242 243 247 / 0.18);
   --grid: rgb(242 243 247 / 0.04);
   --brand: #F7941D;
-  --brand-ink: #05070A;
+  --brand-ink: #0B0B0D;
   --brand-hover: #F9A441;
   --brand-fill: var(--brand);
   --accent: #F2F3F7;
   --coral: #F9A441;
-  --blush: #0B0E14;
+  --blush: #0F0F11;
   --powder: #F2F3F7;
   --danger: #F28B82;
   --success: #F2F3F7;
   --focus: rgb(247 148 29 / 0.6);
   --shadow: 0 1px 0 rgb(0 0 0 / 0.3), 0 14px 28px -14px rgb(0 0 0 / 0.7);
   --shadow-lift: 0 2px 0 rgb(0 0 0 / 0.3), 0 24px 40px -18px rgb(0 0 0 / 0.75);
-  --plate-base: #10141C;
+  --plate-base: #161618;
   --sun: #F7941D; --sun-2: #C76A00; --sun-hi: #F9A441; --sun-ink: #FFFFFF;
-  --mint: #0B0E14; --mint-ink: #F2F3F7;
-  --bg-0: #020305; --bg-1: #05070A; --bg-2: #10141C; --bg-3: #161B25; --bg-4: #1D2330;
+  --mint: #0F0F11; --mint-ink: #F2F3F7;
+  --bg-0: #020305; --bg-1: #0B0B0D; --bg-2: #161618; --bg-3: #1B1B1E; --bg-4: #1D2330;
   --text-1: #F2F3F7; --text-2: #C5CAD6; --text-3: #A3A9BA;
-  --accent-hi: #F9A441; --accent-lo: #F7941D; --on-accent: #05070A; --accent-ink: #F9A441; --ember-ink: #F9A441;
+  --accent-hi: #F9A441; --accent-lo: #F7941D; --on-accent: #0B0B0D; --accent-ink: #F9A441; --ember-ink: #F9A441;
   --blue: #F2F3F7; --blue-soft: rgb(242 243 247 / 0.08); --teal: #F2F3F7; --dusk: #F2F3F7;
   --ok: #9FC9A8; --warn: #F2C46B; --err: #F28B82;
   --noise: 0.04; --grain-blend: overlay;
@@ -419,7 +419,7 @@ select.field {
   background-size: 100% 1.5px;
 }
 
-/* A soft light that follows the pointer (--x/--y from PointerLight). */
+/* Hover: a flat fill fades in (Bench: no light following the pointer). */
 .spot {
   position: relative;
   isolation: isolate;
@@ -430,7 +430,7 @@ select.field {
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: radial-gradient(240px circle at var(--x, 50%) var(--y, 50%), color-mix(in oklab, var(--tint-ink) 10%, var(--surface)), var(--surface) 70%);
+  background: var(--b-fill, rgb(0 0 0 / 0.04));
   opacity: 0;
   transition: opacity 400ms var(--ease-out);
 }
@@ -544,9 +544,9 @@ select.field {
 .chip:hover { color: var(--ink); border-color: var(--line-strong); }
 .chip:active { scale: 0.94; }
 
-/* A line from the file to its tools, a dot running down it (OpenFab.tsx). */
-.link-line { display: block; width: 2px; height: 26px; margin: 2px auto 8px; border-radius: 2px; background: linear-gradient(var(--line-strong), transparent); position: relative; overflow: visible; }
-.link-line::after { content: ""; position: absolute; left: 50%; top: 0; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 8px var(--brand); animation: link-dot 1.6s var(--ease-in-out) infinite; }
+/* A line from the file to its tools, a dot at its top (OpenFab.tsx). */
+.link-line { display: block; width: 2px; height: 26px; margin: 2px auto 8px; border-radius: 2px; background: var(--line-strong); position: relative; overflow: visible; }
+.link-line::after { content: ""; position: absolute; left: 50%; top: 0; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--brand); }
 @keyframes link-dot { 0% { top: 0; opacity: 0; } 20% { opacity: 1; } 100% { top: 24px; opacity: 0; } }
 .file-chip { display: flex; align-items: center; gap: 10px; margin: 0 auto; max-width: 100%; width: fit-content; padding: 8px 14px 8px 8px; border-radius: 999px; }
 
@@ -622,7 +622,7 @@ select.field {
 .tool-facts { background: var(--surface); }
 .tool-facts-icon { background: var(--tint); box-shadow: none; }
 .aurora, .board-card.aurora {
-  background: radial-gradient(60% 80% at 100% 0%, color-mix(in oklab, var(--brand) 28%, transparent) 0%, transparent 65%), #111113;
+  background: #161618;
 }
 .board-read { --stack: transparent; box-shadow: var(--shadow); }
 .board-read:hover, .board-read:active { box-shadow: var(--shadow-lift); }

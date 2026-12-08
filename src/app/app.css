@@ -393,7 +393,7 @@
 /* ---------- Gestures ---------- */
 
 /* Crossed out with a scribble: the spot clouds over and blows away. */
-.poof { animation: poof-cloud 620ms var(--ease-out) forwards; border-radius: 40%; background: radial-gradient(closest-side, rgb(180 176 196 / 0.45), transparent); }
+.poof { animation: poof-cloud 620ms var(--ease-out) forwards; border-radius: 40%; background: rgb(128 128 136 / 0.22); }
 .poof i {
   position: absolute;
   left: calc(10% + var(--k) * 8%);
@@ -767,15 +767,8 @@ html[data-viewer] body { overflow: hidden; }
 .app-fam:active { scale: 0.95; }
 
 /* ---------- While a page loads ---------- */
-/* A page's shape in grey, shimmering, until it's there (loading.tsx). */
+/* A page's shape in grey, still, until it's there (loading.tsx). */
 .skeleton { position: relative; overflow: hidden; border-radius: 14px; background: var(--surface-2); }
-.skeleton::after {
-  content: ""; position: absolute; inset: 0; translate: -100% 0;
-  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--ink) 7%, transparent), transparent);
-  animation: skeleton-shine 1.3s var(--ease-in-out) infinite;
-}
-@keyframes skeleton-shine { to { translate: 100% 0; } }
-@media (prefers-reduced-motion: reduce) { .skeleton::after { animation: none; } }
 
 /* ---------- Only in the app on a phone (no tab bar: AppShell.tsx) ---------- */
 :root:not([data-app][data-nav="tabs"]) [data-tabs-only] { display: none !important; }
@@ -785,25 +778,25 @@ html[data-viewer] body { overflow: hidden; }
 :root[data-app][data-nav="tabs"] [data-app-title] { margin-top: 0; font-size: 2.1rem; }
 
 /* ---------- The app's welcome, once (src/components/Welcome.tsx) ---------- */
-/* A calm navy screen: the mark, the two lines in the display face, the promise, a fanned stack of
-   paper lit from above at the bottom, and Get started. On Get started the screen fades away. */
+/* A flat navy screen: the mark, the two lines, the promise, a small stack of plain sheets at the
+   bottom, and Get started. On Get started the screen fades away. */
 :root[data-welcome] body { overflow: hidden; }
 .welcome {
   position: fixed; inset: 0; z-index: 100; overflow: hidden; display: flex; flex-direction: column;
   padding: calc(env(safe-area-inset-top) + 14px) 28px 0; color: #F2F3F7;
-  background: radial-gradient(120% 70% at 15% 0%, #24335C 0%, #141C33 55%, #0B1020 100%);
+  background: #1F2B4D;
   animation: app-fade 300ms var(--ease-out) both;
 }
 .welcome-lang { font: 500 12px var(--font-geist-mono), monospace; letter-spacing: 0.02em; color: rgb(255 255 255 / 0.5); }
 .welcome-mark { margin-top: 8vh; line-height: 0; animation: welcome-up 640ms var(--ease-out) 80ms both; }
 .welcome-mark .bmark { filter: drop-shadow(0 10px 24px rgb(0 0 0 / .45)); }
-.welcome-title { display: flex; flex-direction: column; gap: 0.06em; margin-top: 28px; font-family: var(--display-family); font-size: clamp(2.4rem, 10vw, 4.2rem); font-weight: 700; letter-spacing: -0.035em; line-height: 1; animation: welcome-up 640ms var(--ease-out) 160ms both; }
-.welcome-title-2 { color: #F7941D; }
+.welcome-title { display: flex; flex-direction: column; gap: 0.06em; margin-top: 28px; font-family: var(--display-family); font-size: clamp(2.4rem, 10vw, 4.2rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1; animation: welcome-up 640ms var(--ease-out) 160ms both; }
+.welcome-title-2 { color: rgb(242 242 244 / 0.7); }
 .welcome-sub { max-width: 32ch; margin-top: 18px; font-size: clamp(1.05rem, 4.4vw, 1.25rem); line-height: 1.45; color: rgb(242 243 247 / 0.72); animation: welcome-up 640ms var(--ease-out) 240ms both; }
 .welcome-stack { position: absolute; left: 50%; bottom: -60px; width: min(78vw, 420px); height: 46vh; translate: -50% 0; animation: welcome-rise 900ms var(--ease-out) 200ms both; }
-.welcome-stack i { position: absolute; inset: 0; border-radius: 22px; background: linear-gradient(180deg, #FFFFFF, #ECEEF3); box-shadow: 0 1px 0 rgb(255 255 255 / .6) inset, 0 30px 60px -20px rgb(0 0 0 / .6); }
-.welcome-stack i:nth-child(1) { rotate: -9deg; translate: -14% 8%; background: linear-gradient(180deg, #F9A441, #F7941D); }
-.welcome-stack i:nth-child(2) { rotate: 5deg; translate: 10% 4%; background: linear-gradient(180deg, #C9CFDC, #AEB6C8); }
+.welcome-stack i { position: absolute; inset: 0; border-radius: 22px; background: #FFFFFF; box-shadow: 0 30px 60px -20px rgb(0 0 0 / .5); }
+.welcome-stack i:nth-child(1) { rotate: -6deg; translate: -12% 8%; background: #DCDDE3; }
+.welcome-stack i:nth-child(2) { rotate: 4deg; translate: 8% 4%; background: #EEEEF1; }
 .welcome-start {
   position: absolute; z-index: 1; inset-inline: 24px; bottom: calc(env(safe-area-inset-bottom) + 34px); height: 56px; border-radius: 16px;
   background: #F7941D; color: #1F2B4D; font-size: 16px; font-weight: 650;

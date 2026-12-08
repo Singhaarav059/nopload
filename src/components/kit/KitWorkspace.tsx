@@ -319,7 +319,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const panel = visible.length > 0 || needsButton || !!firstToggle;
   const hist = useHistory(o, setO);
   const [keysOpen, setKeysOpen] = useShortcuts({ run: needsButton ? () => run(firstMode && !auto) : undefined, stop, h: hist, busy });
-  // Phones: the settings are a bottom sheet (tactile.css), folded to its handle and the run button until opened.
+  // Phones: the settings are a bottom sheet (bench.css), folded to its handle and the run button until opened.
   const [sheet, setSheet] = useState(false);
 
   return (

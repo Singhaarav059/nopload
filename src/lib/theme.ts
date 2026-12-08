@@ -8,7 +8,7 @@ export const THEMES: Theme[] = ["system", "light", "dark"];
 export const THEME_KEY = "theme";
 
 // The browser bar colour for each theme, matching --bg.
-export const THEME_COLOR = { light: "#F4F4F2", dark: "#05070A" } as const;
+export const THEME_COLOR = { light: "#F5F5F7", dark: "#0B0B0D" } as const;
 export const DEFAULT_THEME: Theme = "light";
 
 // Runs in <head> before the first paint, so a chosen theme never flashes the

@@ -66,7 +66,7 @@
 .desk-drop::before {
   /* a strip of tape holding the card to the page */
   content: ""; position: absolute; top: -11px; left: 50%; width: 84px; height: 22px; translate: -50% 0; rotate: -3deg;
-  background: repeating-linear-gradient(45deg, rgb(255 90 31 / 0.32) 0 6px, rgb(255 90 31 / 0.2) 6px 12px); border-radius: 3px;
+  display: none;
 }
 .desk[data-over] .desk-drop { outline-color: #141414; }
 .desk-file { display: flex; align-items: center; gap: 14px; }

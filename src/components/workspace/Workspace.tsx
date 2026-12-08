@@ -133,7 +133,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   const [stage, setStage] = useState<Stage>(() => (handed().length ? "work" : "select"));
   const openedWithFiles = useRef(items.length > 0);
   const [progress, setProgress] = useState<{ value: number; label?: string }>({ value: 0 });
-  // Phones: the options are a bottom sheet over the action bar (tactile.css), opened from it.
+  // Phones: the options are a bottom sheet over the action bar (bench.css), opened from it.
   const [optsOpen, setOptsOpen] = useState(false);
   const [outputs, setOutputs] = useState<Output[]>([]);
   // What left the device while the last job ran (src/lib/egress.ts), shown with its result.

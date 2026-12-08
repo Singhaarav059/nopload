@@ -1,31 +1,32 @@
-// The site's colours for each kind of tool: the signal part of a tool's 3D
-// object, the mark beside its name and the wash behind its picture. One table,
-// so the objects (rendered by scripts/render-objects.mjs) and the pages agree.
+// The site's colours for each kind of tool (Bench, 12-08): muted and close in
+// lightness, used only as small functional marks (a folder's tab, a dot, the
+// action stroke in a pictogram), never as a background. One table, so every
+// page agrees. No purple, no green.
 import type { CategoryId } from "./tools";
 import type { FamilyId } from "./kit/types";
 
 export const CATEGORY_COLOUR: Record<CategoryId, string> = {
-  organize: "#cf533b",
-  optimize: "#b0703a",
-  convertTo: "#3b63d1",
-  convertFrom: "#d19b23",
-  edit: "#7a8fb8",
-  security: "#5e5ebe",
+  organize: "#C9733A",
+  optimize: "#B08A3E",
+  convertTo: "#4F7CB0",
+  convertFrom: "#A8667E",
+  edit: "#6F86A3",
+  security: "#5D6478",
 };
 
 export const FAMILY_COLOUR: Record<FamilyId, string> = {
-  images: "#c4537b",
-  pdf: "#cf533b",
-  data: "#3f7fb0",
-  developer: "#677485",
-  text: "#3b63d1",
-  design: "#a349a2",
-  files: "#846b47",
-  utilities: "#d19b23",
-  business: "#9a7fb8",
-  social: "#db6e50",
-  security: "#5e5ebe",
-  media: "#6952d2",
+  pdf: "#C9733A",
+  images: "#4F7CB0",
+  media: "#B8604E",
+  text: "#B08A3E",
+  data: "#4D7F93",
+  developer: "#4A5570",
+  design: "#A8667E",
+  files: "#8F7B5B",
+  utilities: "#6F86A3",
+  business: "#7A7D87",
+  social: "#BE7A66",
+  security: "#5D6478",
 };
 
-export const BRAND = "#e8743b";
+export const BRAND = "#C9733A";
