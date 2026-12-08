@@ -83,3 +83,81 @@
 .hue-chip { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 9px; background: var(--h-gloss); box-shadow: var(--h-gloss-sh); color: #fff; }
 .hue-chip .tk-fd-ico { position: static; color: #fff; }
 
+/* ---------------------------------------------------------------- home: the hero, a deep sapphire field */
+.tk-home { padding-top: clamp(16px, 2.4vw, 32px); }
+.b-hero { position: relative; isolation: isolate; overflow: hidden; padding: clamp(28px, 4.4vw, 64px); border-radius: 28px; background: var(--h-field); color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 30px 60px -34px rgb(9 23 71 / 0.6); }
+/* the field's own light: the ramp's glow rising from under the bench, and a fine satin sheen along the top */
+.b-hero::before { content: ""; position: absolute; z-index: -2; inset: 0; background: radial-gradient(60% 70% at 78% 62%, color-mix(in srgb, var(--h3) 70%, transparent), transparent 70%), linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0) 30%); }
+.b-hero .hue-stack { --hs-w: 340px; --hs-h: 76px; --hs-step: 50px; left: 37%; bottom: -150px; rotate: -8deg; opacity: 0.9; z-index: -1; }
+.b-hero .tk-h1 { color: #fff; }
+.b-hero .b-lede { color: #CFDDFB; }
+.b-hero .tk-home .hs, .tk-home .b-hero .hs { border-color: rgb(255 255 255 / 0.5); box-shadow: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 18px 40px -18px rgb(0 0 0 / 0.55); }
+.tk-home .b-hero .tk-acts .home-goal { border-color: rgb(255 255 255 / 0.18); background: rgb(255 255 255 / 0.07) !important; color: #E6F0FF; }
+.tk-home .b-hero .tk-acts .home-goal:hover { background: rgb(255 255 255 / 0.14) !important; border-color: rgb(255 255 255 / 0.32); color: #fff; }
+.b-hero :focus-visible { outline-color: #FFC47A; }
+/* the bench: solid, on two tonal panels that lie under it like the sheet's layers */
+.b-hero .b-bench { position: relative; border-color: rgb(255 255 255 / 0.5); box-shadow: 0 24px 48px -20px rgb(4 10 40 / 0.7); }
+.b-hero .b-bench::before, .b-hero .b-bench::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; }
+.b-hero .b-bench::before { translate: 18px -18px; background: linear-gradient(180deg, color-mix(in srgb, var(--h4) 80%, white), var(--h3) 50%, var(--hd)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 18px 32px -16px rgb(0 0 0 / 0.5); }
+.b-hero .b-bench::after { translate: 36px -36px; z-index: -2; background: linear-gradient(180deg, var(--h3), var(--h2)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 18px 32px -16px rgb(0 0 0 / 0.5); }
+:root[data-theme="dark"] .b-hero { background: linear-gradient(155deg, #0A1E66 0%, #08154A 48%, #050C2C 100%); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .b-hero { background: linear-gradient(155deg, #0A1E66 0%, #08154A 48%, #050C2C 100%); } }
+@media (max-width: 960px) {
+  .b-hero .b-bench { margin-inline-end: 24px; }
+  .b-hero .hue-stack { left: auto; right: -120px; bottom: auto; top: 40px; --hs-w: 260px; --hs-h: 60px; --hs-step: 38px; opacity: 0.55; }
+}
+@media (max-width: 560px) {
+  .b-hero { margin: 0 calc(8px - var(--b-gut)); padding: 24px 16px 20px; border-radius: 22px; }
+  .b-hero .b-bench { margin-inline-end: 14px; margin-top: 14px; }
+  .b-hero .b-bench::before { translate: 7px -7px; }
+  .b-hero .b-bench::after { translate: 14px -14px; }
+  .b-hero .hue-stack { display: none; }
+  .tk-home .b-hero .tk-acts .home-goal { min-height: 44px; }
+}
+
+/* ---------------------------------------------------------------- home: the folders, glossy in their ramp */
+.tk-fd-bk { background: linear-gradient(180deg, var(--h3), var(--h2) 60%, var(--h1)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28); }
+.tk-fd-bk::before { background: linear-gradient(180deg, color-mix(in srgb, var(--h3) 70%, white), var(--h3)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4); }
+.tk-fd-pp { background: #fff; box-shadow: 0 0 0 1px color-mix(in srgb, var(--h3) 18%, transparent), 0 -2px 6px rgb(0 0 0 / 0.12); }
+.tk-fd-pp + .tk-fd-pp { background: var(--h6); }
+.tk-fd-fr { color: #fff; background: var(--h-gloss); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -1px 0 rgb(0 0 0 / 0.18), 0 -6px 14px -6px rgb(0 0 0 / 0.35), 0 16px 26px -12px var(--h-glow); }
+.tk-fd-fr small { color: rgb(255 255 255 / 0.92); font-weight: 500; }
+.tk-fd-ico { color: rgb(255 255 255 / 0.92); }
+.tk-fd:focus-visible { outline-color: var(--h-focus); }
+/* an open folder: its tools fan out as cards tinted at the top in the folder's ramp */
+.tk-fan .tk-card { background: linear-gradient(180deg, var(--h-tint-2) 0%, var(--h-tint) 34%, var(--b-raised) 62%); border-color: var(--h-line); }
+.tk-fan .tk-card:hover, .tk-fan .tk-card:focus-visible { border-color: color-mix(in srgb, var(--h4) 60%, transparent); box-shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 14px 28px -16px var(--h-glow); }
+.tk-fan .tk-more-dot { background: var(--h-gloss); box-shadow: var(--h-gloss-sh); border: 0; color: #fff; }
+.tk-fan .tk-more:hover .tk-more-dot { background: var(--h-gloss); }
+
+/* ---------------------------------------------------------------- home: the bento, each tile on its own ramp */
+.b-tile { overflow: hidden; }
+.b-tile[data-ramp] { background: linear-gradient(180deg, var(--h-tint-2) 0, var(--h-tint) 72px, var(--b-raised) 200px); border-color: var(--h-line); }
+.b-tile[data-ramp] .b-tile-h h3 { display: flex; align-items: center; gap: 8px; color: var(--h-ink); }
+.b-tile[data-ramp] .b-tile-h h3::before { content: ""; width: 10px; height: 10px; border-radius: 4px; background: var(--h-gloss); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5); }
+/* tools by family: each bar in its family's ramp */
+.b-bar-fill, .b-bar:first-child .b-bar-fill { background: linear-gradient(90deg, var(--h4), var(--h3)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35); }
+.b-bar-track { height: 6px; border-radius: 3px; }
+.b-bar { grid-template-rows: auto 6px; }
+.b-bar .b-dot { background: var(--h-gloss); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5); }
+.b-demo-area:focus { border-color: var(--h-focus); box-shadow: 0 0 0 3px var(--h-line); }
+/* the privacy proof: a deep teal field with its figure in white */
+.b-proof[data-ramp] { background: var(--h-field); border-color: transparent; color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 20px 40px -24px var(--h-glow); }
+.b-proof[data-ramp] .b-tile-h h3, .b-proof[data-ramp] .b-proof-n b { color: #fff; }
+.b-proof[data-ramp] .b-tile-h span, .b-proof[data-ramp] .b-proof-n span, .b-proof[data-ramp] p.b-note { color: var(--h6); }
+.b-proof[data-ramp] .b-proof-rows { border-color: rgb(255 255 255 / 0.18); }
+.b-proof[data-ramp] .b-proof-rows div { border-color: rgb(255 255 255 / 0.14); color: var(--h6); }
+.b-proof[data-ramp] .b-proof-rows b, .b-proof[data-ramp] .b-link { color: #fff; }
+.b-proof[data-ramp] .b-link:hover { text-decoration-color: rgb(255 255 255 / 0.5); }
+.b-proof[data-ramp] :focus-visible { outline-color: var(--h5); }
+.b-proof[data-ramp] .hue-stack { --hs-w: 180px; --hs-h: 40px; --hs-step: 26px; right: -60px; bottom: -90px; rotate: -10deg; opacity: 0.85; }
+.b-proof[data-ramp] > :not(.hue-stack) { position: relative; z-index: 1; }
+.b-langs-list a[aria-current] { color: var(--h-ink); }
+
+/* ---------------------------------------------------------------- home: the directory, each family in its ramp */
+.tk-dir .fam[data-ramp] { background: linear-gradient(180deg, var(--h-tint) 0, var(--b-raised) 180px) !important; border-color: var(--h-line) !important; }
+.tk-dir .fam[data-ramp] .fam-title { color: var(--h-ink); }
+.dir-pills a[data-ramp] .dir-dot, .app-fam[data-ramp] .dir-dot { background: var(--h-gloss); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5); }
+.dir-pills a[data-ramp][aria-current="true"] { background: var(--h-tint-2) !important; color: var(--h-ink) !important; border-color: var(--h-line) !important; }
+
