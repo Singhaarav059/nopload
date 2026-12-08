@@ -119,6 +119,16 @@
 ::view-transition-old(site-hdr) { display: none; }
 ::view-transition-new(site-hdr) { animation: none; }
 
+/* ---------------------------------------------------------------- moving between pages */
+/* Cross-document view transitions (globals.css turns them on): the page you leave holds still and the
+   new one arrives over it, rising 8 px into focus; a tool card still grows into its tool (tk-zoom). */
+@media (prefers-reduced-motion: no-preference) {
+  :root:active-view-transition-type(m-page)::view-transition-new(root) { animation: m-page-in var(--m-long) var(--m-ease) both; }
+  ::view-transition-group(tk-zoom) { animation-duration: var(--m-long); animation-timing-function: var(--m-ease); }
+  ::view-transition-image-pair(tk-zoom) { animation: m-vt-blur var(--m-long) var(--m-ease); }
+}
+@keyframes m-page-in { from { opacity: 0; filter: blur(var(--m-blur-lg)); transform: translateY(8px); } }
+
 /* ---------------------------------------------------------------- reduced motion: everything instant */
 @media (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }
