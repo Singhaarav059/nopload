@@ -2,21 +2,20 @@
 
 import Link from "next/link";
 import { useI18n } from "@/components/I18n";
+import { Paper } from "@/components/tactile/Paper";
 
-// A missing page (Bench, 12-08): one solid card. On its left the home page's
-// folder with nothing filed in it (no sheets, a neutral tab). Then the way home
-// and three tools people usually came for.
+// A missing page (Mechanisms, 12-08): one solid card. On its left a sheet that
+// slid off the edge of the desk (once, on arrival; at rest with reduced motion).
+// Then the way home and three tools people usually came for.
 export default function NotFound() {
   const { t, href } = useI18n();
   const popular: [string, string][] = [["/merge-pdf", t("tool.merge.name")], ["/compress-pdf", t("tool.compress.name")], ["/pdf-to-word", t("tool.pdfToWord.name")]];
   return (
     <div className="tk-page tk-nf" data-ramp="steel">
       <div className="tk-paper tk-nf-card">
-        <div className="nf-scene" aria-hidden>
-          <span className="tk-fd" style={{ "--c": "var(--b-line-2)" } as React.CSSProperties}>
-            <span className="tk-fd-bk" />
-            <span className="tk-fd-fr" />
-          </span>
+        <div className="nf-scene mc-nf" aria-hidden>
+          <span className="mc-nf-desk" />
+          <span className="mc-nf-sheet"><Paper kind="sheet" /></span>
         </div>
         <div className="tk-nf-copy">
           <p className="tk-nf-code">404</p>

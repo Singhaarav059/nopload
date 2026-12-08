@@ -45,7 +45,7 @@ export function DeskFamily({ items, piles, labels }: { items: DeskItem[]; piles:
             <h2 id={`pile-${p.id}`} className="tk-sticky">{p.label}<small>{n} {labels.tools}</small></h2>
             <ul className="tk-objs">
               {list.map((x) => (
-                <li key={x.key} hidden={!hit(x)}>
+                <li key={x.key} hidden={!hit(x)} className="m-unfold">
                   <a href={x.href} className="tk-o" data-zoom>
                     <span className="tk-o-art"><Glyph of={x.icon} size={44} /></span>
                     <span className="tk-o-name">{x.name}</span>

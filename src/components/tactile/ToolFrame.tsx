@@ -69,8 +69,8 @@ export function ToolFrame(p: Props) {
           <aside data-web-only className="tk-side" aria-label={p.next.title}>
             <p className="tk-side-h">{p.next.title}</p>
             <ul>
-              {p.next.items.map((x) => (
-                <li key={x.key}>
+              {p.next.items.map((x, i) => (
+                <li key={x.key} style={{ "--i": i } as React.CSSProperties}>
                   <a href={x.href} className="tk-sc" data-zoom>
                     <span className="min-w-0"><b>{x.name}</b><span>{x.desc}</span></span>
                     <ArrowRight size={15} aria-hidden className="shrink-0 rtl:rotate-180" />
@@ -86,7 +86,7 @@ export function ToolFrame(p: Props) {
       <div data-web-only className="tk-below">
         <section className="tk-paper tk-bcard" aria-labelledby="tk-steps">
           <h2 id="tk-steps" className="tk-bcard-h">{p.steps.title}</h2>
-          <ol className="tk-steps">{p.steps.items.map((x, i) => <li key={i}><span aria-hidden>{i + 1}</span>{x}</li>)}</ol>
+          <ol className="tk-steps">{p.steps.items.map((x, i) => <li key={i} className="m-unfold"><span aria-hidden>{i + 1}</span>{x}</li>)}</ol>
         </section>
         <section className="tk-paper tk-bcard tk-bcard-prv" aria-labelledby="tk-private">
           <h2 id="tk-private" className="tk-bcard-h">{p.privacy.icon}{p.privacy.title}</h2>

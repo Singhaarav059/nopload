@@ -34,6 +34,7 @@ export function Footer() {
 
   return (
     <footer data-site-footer className="tk-ft">
+      <span className="mc-ft-pull" aria-hidden />
       <div className="tk-ft-in">
         <div className="tk-ft-brand">
           <Link href={href("/")} className="tk-ft-name" aria-label={`${BRAND.name}: ${t("nav.home")}`}><Logo height={24} /></Link>
