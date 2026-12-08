@@ -168,7 +168,11 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
       while (s > 0 && isW(v[s - 1])) s--;
       while (e < v.length && isW(v[e])) e++;
     }
-    requestAnimationFrame(() => { box.focus({ preventScroll: true }); box.setSelectionRange(s, e); caretRef.current = { s, e }; stage.current?.redraw(); });
+    // At once (a double click's word is there the moment the click ends), and again on the next
+    // frame, after the box has moved over the text.
+    const place = () => { box.focus({ preventScroll: true }); box.setSelectionRange(s, e); caretRef.current = { s, e }; stage.current?.redraw(); };
+    place();
+    requestAnimationFrame(place);
   }, []);
   const endEdit = useCallback(() => {
     const E = edit.current;

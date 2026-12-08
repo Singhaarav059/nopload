@@ -151,3 +151,67 @@ sub-pixel position and an anti-alias curve, and soft cut-outs by un-mixing edge 
 - Keys: V select, M box, Q lasso, T text, R rect, O ellipse, A arrow, L line, P pen, H highlight,
   N step, B blur, S spotlight, G magnify, E emoji, K recolour, C crop, Space pan, Delete,
   Ctrl+Z/Y, Ctrl+C/V/D, arrows nudge, Enter edits text, Escape ends.
+
+### As built (12-08)
+- `Shot.tsx` (intake: open, paste, drop, "Continue editing"; the editor loads only once a picture
+  is chosen) → `shot/Editor.tsx` (state, history, keys, worker calls) → `shot/Stage.ts` (pointer,
+  zoom, pan, pinch, overlay, all outside React) and `shot/Panel.tsx`, `shot/ExportPop.tsx`.
+- Model `shot/doc.ts`, bitmaps `shot/assets.ts`, saving `shot/store.ts` (saves run in order and
+  only the newest doc is written, so a slow older save can't overwrite a newer one), whole-picture
+  changes `shot/ops.ts`, drawing `shot/render.ts` + `shot/text.ts`, geometry `shot/geom.ts`.
+- Detection, fills, lifts, recolours and line analysis: `lib/kit/lib/shot-vision.ts`, worker job
+  `shot` in `lib/worker.ts` (no new worker entry).
+- Font fitting `shot/retype.ts`, three findings beyond the plan, each measured:
+  1. **Optical sizes.** Measuring a font at 100 px and scaling down is wrong for the system font
+     (its shapes change with size): candidates are measured at the size itself.
+  2. **Pages kern big text, canvases don't.** Chrome draws text of 20 px and up with
+     `text-rendering: optimizeLegibility`; a canvas needs `textRendering`/`fontKerning` set to
+     match. The fit tries both ("legible").
+  3. **Pixel ratio.** A 2× screenshot's 52 px letters were shaped as 26 px type and enlarged; they
+     are drawn that way (`dpr` on the text: set at size ÷ dpr, drawn scaled).
+  Then a "round numbers" prior: a whole or half pixel size with no extra spacing is taken when it
+  fits within 4 % as well, the origin refitted.
+- Turned lines (found by the reader at any angle) are cut out upright, fitted, and set back at
+  their angle; the background under them is turned back into place.
+- Turn/flip/resize bake the picture's own changes (patches, the background under retyped lines)
+  into a new picture and carry everything drawn on it across, still editable; blur strength is
+  scaled with the picture.
+
+## 4. Results (static build, Chrome, 12-08)
+
+`tests/e2e/shot-editor.mjs`: 22/22. Retype against the truth (the same HTML drawn with the new
+words), per line, mean absolute difference per channel over the line (0–255) / pixels off by more
+than 40:
+
+| Line | Old editor | New |
+|---|---|---|
+| settings 1× title, email (Arial 26/15 px) | 4.6 / 4.7 % | 0 / 0 %, 0 / 0 % |
+| settings 2× title, email | 6.7 / 3.9 % | 0 / 0 %, 0 / 0 % |
+| chat 1× name (system 16 px 600) | 11.4 / 11.0 % | 0.04 / 0 % |
+| chat 2× name | — | 0.28 / 0.27 % |
+| receipt 1× / 2× item (Georgia) | 5.6 / 5.4 % | 0.015 / 0 %, 0.01 / 0 % |
+| dark 1× head, sub (system 26/14 px on a gradient) | 11.5 / 9.2 % | 0.32 / 0.34 %, 0.51 / 0.23 % |
+| dark 2× head, sub | 5.5 / 4.2 % | 0.16 / 0.12 %, 0.05 / 0 % |
+
+Over 12 lines: mean 0.115; worst 0.51. Threshold in the suite: mean ≤ 1.0 and ≤ 1 % bad. The line
+is editable 0.3–2.5 s after a double click (the font fit), with the rest of the picture untouched
+(whole-picture mean ≤ 0.2).
+
+Moves: the gap left behind vs the truth with the part hidden: mean 0 (settings, chat, receipt),
+0.12 (dark gradient); the part arrives intact (mean 0.02–0.07 against the original). Deleting the
+chip: mean 0. Recolouring a button keeps its white words.
+
+Behaviour: choosing anything changes no pixel and no layout box (CLS 0); undo and redo are
+pixel-exact over 4 mixed edits; a reload reopens with an identical export; every tool draws; 17
+tool keys, nudge, duplicate, delete, undo, zoom; 1000×650 shows all 19 tools and the top bar with
+a 552 px picture; 390×844 has 44 px targets, no sideways scroll and a sheet from 394 to 782 px.
+On a 4K screenshot, dragging a rectangle or a lifted part ran at 16.7 ms a frame (vsync) with no
+long tasks; parts were found 5.3 s after opening (off the page; drawing works meanwhile).
+
+Also passing: `retype.mjs` (moved to the new editor), `appshell`, `dialogs`, `a11y`, and the QA
+check that a blur still hides what it covered after a resize (it didn't: pixelation now shrinks
+step by step so fine stripes can't come through, and blur strength scales with the picture).
+
+Known limits: text matching is checked in Chrome; Firefox and Safari draw text differently, so
+matches there are close, not exact. Detection is for UI screenshots; on photos the "parts" are
+coarse (a free box or lasso still works, with texture fill).
