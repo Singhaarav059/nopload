@@ -43,35 +43,38 @@ export function familyFor(f: PdfFont): Family {
 }
 
 const SUBSETS = ["latin", "latin-ext", "vietnamese", "greek", "greek-ext", "cyrillic", "cyrillic-ext"];
-// The donor font file holding a character: one of the families' script slices, or Noto for scripts they lack.
-async function fileFor(family: Family, bold: boolean, italic: boolean, cp: number): Promise<string | null> {
+// The donor font files that may hold a character, best first: the family's script slices
+// (slices overlap in their ranges, so each is tried), then Noto for scripts the families lack.
+async function filesFor(family: Family, bold: boolean, italic: boolean, cp: number): Promise<string[]> {
   manifest ??= donorFiles.load("fonts/fonts.json").then((b) => JSON.parse(new TextDecoder().decode(b)) as Manifest).catch(() => ({}));
   const m = await manifest;
   const w = bold ? 700 : 400;
+  const own: string[] = [], noto: string[] = [];
   for (const face of Object.values(m).flat()) {
     if (face.weight !== 400) continue;
     let hit = false;
     for (let i = 0; i + 1 < face.ranges.length; i += 2) if (cp >= face.ranges[i] && cp <= face.ranges[i + 1]) { hit = true; break; }
     if (!hit) continue;
     const sub = /^noto-sans-(.+)-400-normal\.woff$/.exec(face.file)?.[1];
-    if (sub && SUBSETS.includes(sub) && !(family === "carlito" || family === "caladea") || sub && ["latin", "latin-ext"].includes(sub)) {
-      return `pdfa-fonts/${family}-${sub}-${w}-${italic ? "italic" : "normal"}.woff`;
-    }
-    return `fonts/${face.file.replace("-400-", bold ? "-700-" : "-400-")}`;
+    const familyHas = sub && (family === "carlito" || family === "caladea" ? ["latin", "latin-ext", "greek", "cyrillic", "vietnamese"] : SUBSETS).includes(sub);
+    if (familyHas) own.push(`pdfa-fonts/${family}-${sub}-${w}-${italic ? "italic" : "normal"}.woff`);
+    noto.push(`fonts/${face.file.replace("-400-", bold ? "-700-" : "-400-")}`);
   }
-  return null;
+  // the latin slice first: it holds the most common letters
+  own.sort((a, b) => Number(b.includes("-latin-4") || b.includes("-latin-7")) - Number(a.includes("-latin-4") || a.includes("-latin-7")));
+  return [...own, ...noto];
 }
 
 export type Borrowed = { outline: Outline; advance: number; upm: number; src: Sfnt };
 async function borrow(family: Family, bold: boolean, italic: boolean, ch: string): Promise<Borrowed | null> {
   const cp = ch.codePointAt(0)!;
-  const file = await fileFor(family, bold, italic, cp);
-  if (!file) return null;
-  let s = await loadSfnt(file);
-  if (!s && file.includes("-700-")) s = await loadSfnt(file.replace("-700-", "-400-"));
-  const g = s?.unicodeMap().get(cp);
-  if (!s || !g) return null;
-  return { outline: s.outline(g), advance: s.advance(g), upm: s.unitsPerEm, src: s };
+  for (const file of await filesFor(family, bold, italic, cp)) {
+    let s = await loadSfnt(file);
+    if (!s && /-700-|-italic/.test(file)) s = await loadSfnt(file.replace("-700-", "-400-").replace("-italic", "-normal"));
+    const g = s?.unicodeMap().get(cp);
+    if (s && g) return { outline: s.outline(g), advance: s.advance(g), upm: s.unitsPerEm, src: s };
+  }
+  return null;
 }
 
 // How to scale a donor's glyphs onto the target: from heights the two fonts share, and from the

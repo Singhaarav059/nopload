@@ -4,7 +4,7 @@ import type { Op } from "@/lib/pdf/edit/types";
 
 const DB = "allkit-pdfedit";
 const STORE = "edits";
-export type Kept = { key: string; name: string; ops: Op[]; at: number };
+export type Kept = { key: string; name: string; ops: Op[]; at: number; auto?: boolean };
 
 function db(): Promise<IDBDatabase | null> {
   return new Promise((resolve) => {

@@ -31,6 +31,8 @@ type Props = {
   file: File; actionLabel: string;
   onRun: (job: (p: Progress) => Promise<Output[]>) => void;
   onCancel: () => void; onError: (e: unknown) => void;
+  // edits carried over a change of language (lib/session): taken up at once
+  resume?: { items: unknown[] } | null;
 };
 
 const SWATCHES: Color[] = [
@@ -49,7 +51,7 @@ export const cssOf = (c: Color | null | undefined): string => {
 const sameColor = (a: Color | null | undefined, b: Color | null | undefined) => cssOf(a) === cssOf(b);
 const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
 
-export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError }: Props) {
+export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError, resume }: Props) {
   const { t } = useI18n();
   const shell = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -120,6 +122,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError 
       setOrder(info.order);
       setDecrypted(info.decrypted);
       await showBytes(info.bytes ?? raw, "all");
+      if (resume?.items?.length && !gone) { setRestore({ key, name: file.name, ops: resume.items as Op[], at: 0, auto: true }); return; }
       const k = await kept(key);
       if (k && k.ops.length && !gone) setRestore(k);
     })().catch((e) => !gone && onError(e));
@@ -282,6 +285,11 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError 
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (restore?.auto && pages.length) { const k = restore; queueMicrotask(() => void doRestore(k)); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restore, pages.length]);
 
   // ---- text editing ----
   const styleOf = useCallback((p: Para | null): TextStyle => p?.styles[p.lines[0]?.styles[0] ?? 0] ?? { font: "plain:arimo:r:n", size: 12, color: { space: "g", c: [0] }, mode: 0, tc: 0, tw: 0, tz: 1, rise: 0 }, []);
@@ -513,8 +521,16 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError 
     const line = scan[page]?.find((l) => l.key === key);
     if (!line || !doc) return;
     setScanEdit(null);
-    const { scanPatch } = await import("./scanpatch");
-    const patch = await scanPatch(doc.pdf, order.indexOf(page) + 1, line, text);
+    setBusy(true);
+    let patch;
+    try {
+      const { scanPatch } = await import("./scanpatch");
+      patch = await scanPatch(doc.pdf, order.indexOf(page) + 1, line, text);
+    } catch (e) {
+      setBusy(false);
+      onError(e);
+      return;
+    }
     await commitOp({ k: "scanLine", page, box: line.box, patch, text, size: line.size });
     setScan((s) => ({ ...s, [page]: s[page].map((l) => (l.key === key ? { ...l, text } : l)) }));
   };
@@ -753,7 +769,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError 
         <button type="button" className="btn btn-quiet btn-sm pe2-cancel" onClick={onCancel}><X size={15} /> <span>{t("pe2.close")}</span></button>
         <button type="button" className="btn btn-sm pe2-save" data-save onClick={() => void save()}><Download size={15} /> {actionLabel}</button>
       </div>
-      {restore && (
+      {restore && !restore.auto && (
         <div className="pe2-banner" role="status">
           <span>{t("pe2.restoreAsk", { n: restore.ops.length })}</span>
           <button type="button" className="btn btn-sm" onClick={() => void doRestore(restore)}>{t("pe2.restore")}</button>
@@ -794,7 +810,11 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError 
                   onPick={onPick} onDraw={onDraw} onTransform={onTransform} onVisible={onVisible}
                   onReadScan={reading === null ? readScan : undefined}
                   scanLines={scan[id]} onScanLine={(page, key) => setScanEdit({ page, key, text: scan[page]?.find((l) => l.key === key)?.text ?? "" })}>
-                  {e && <TextBox e={e} view={v} measure={measure} onChange={setEditing} onDone={(k) => void finishEditing(k)} label={t("pe2.typeHere")} />}
+                  {e && <TextBox e={e} view={v} measure={measure} onChange={setEditing} onDone={(k) => void finishEditing(k)} onOutside={(at) => {
+                    const hit = models[id]?.model.paras.find((q) => q.id !== e.para?.id && insideQuad(q.quad, at));
+                    // after a change the page is read again, so the next paragraph is picked with a second click
+                    void finishEditing(true).then(() => { if (hit && !e.changed) startEditing(id, hit, at); });
+                  }} label={t("pe2.typeHere")} />}
                   {scanEdit?.page === id && (() => {
                     const l = scan[id]?.find((x) => x.key === scanEdit.key);
                     if (!l) return null;
@@ -842,6 +862,11 @@ function sampleColour(page: number, r: [number, number, number, number], v: View
   px.sort((a, b) => b[0] + b[1] + b[2] - (a[0] + a[1] + a[2]));
   const [rr, gg, bb] = px[Math.floor(px.length / 3)];
   return rr === gg && gg === bb ? { space: "g", c: [rr / 255] } : { space: "rg", c: [rr / 255, gg / 255, bb / 255] };
+}
+
+function insideQuad(q: Pt[], at: Pt) {
+  const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
+  return at[0] >= Math.min(...xs) && at[0] <= Math.max(...xs) && at[1] >= Math.min(...ys) && at[1] <= Math.max(...ys);
 }
 
 function nearestPara(m: PageModel | undefined, at: Pt): Para | null {

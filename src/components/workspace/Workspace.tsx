@@ -834,7 +834,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         )}
         {heavyNote}
         {tool.id === "edit" ? (
-          <PdfEditor key={items[0].id} file={files[0]} actionLabel={t("tool.edit.action")} onRun={execute}
+          <PdfEditor key={items[0].id} file={files[0]} actionLabel={t("tool.edit.action")} onRun={execute} resume={keptEdits}
             onCancel={() => {
               if (hasUnsavedEdits() && !confirm(t("ed.discardChanges"))) return;
               if (openedWithFiles.current) { void forgetSession(); history.back(); } else reset();

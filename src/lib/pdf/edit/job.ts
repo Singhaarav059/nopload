@@ -53,8 +53,15 @@ async function run(sid: string, req: Req): Promise<unknown> {
   }
 }
 
+// One request at a time per document, in the order sent: a save asked for while an edit is
+// still being made waits for it.
+const queues = new Map<string, Promise<unknown>>();
+
 export function handle(data: { id: number; sid: string; req: Req }) {
-  run(data.sid, data.req).then(
+  const prev = queues.get(data.sid) ?? Promise.resolve();
+  const next = prev.catch(() => {}).then(() => run(data.sid, data.req));
+  queues.set(data.sid, next);
+  next.then(
     (result) => {
       const transfer = result instanceof Uint8Array ? [result.buffer as ArrayBuffer] : [];
       (self as unknown as Worker).postMessage({ id: data.id, result }, transfer.filter((b) => b.byteLength));

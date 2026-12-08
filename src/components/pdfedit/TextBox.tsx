@@ -67,10 +67,12 @@ export function indexAt(e: Editing, lines: LaidLine[], p: Pt): number {
 
 const WORD = /[\p{L}\p{N}_'’-]/u;
 
-export function TextBox({ e, view, measure, onChange, onDone, label }: {
+export function TextBox({ e, view, measure, onChange, onDone, onOutside, label }: {
   e: Editing; view: View; measure: Measure;
   onChange: (next: Editing) => void;
   onDone: (keep: boolean) => void;
+  // a press away from the paragraph: the edit ends and the press goes to what's there
+  onOutside: (at: Pt) => void;
   label: string;
 }) {
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -188,7 +190,9 @@ export function TextBox({ e, view, measure, onChange, onDone, label }: {
   };
   const onDown = (ev: React.PointerEvent) => {
     if (ev.button !== 0) return;
-    const i = indexAt(e, lines, pageAt(ev));
+    const at = pageAt(ev);
+    if (!inside(at)) { ev.stopPropagation(); onOutside(at); return; }
+    const i = indexAt(e, lines, at);
     if (ev.detail === 2) { onChange({ ...e, anchor: wordEdge(Math.min(e.chars.length, i + 1), -1), caret: wordEdge(i, 1) }); return; }
     if (ev.detail >= 3) { onChange({ ...e, anchor: 0, caret: e.chars.length }); return; }
     drag.current = true;
@@ -197,6 +201,20 @@ export function TextBox({ e, view, measure, onChange, onDone, label }: {
     ev.preventDefault();
     ta.current?.focus({ preventScroll: true });
   };
+  // the paragraph's box (its old place too), with half a line around it
+  function inside(p: Pt): boolean {
+    const rel: Pt = [p[0] - e.at[0], p[1] - e.at[1]];
+    const u = rel[0] * e.dir[0] + rel[1] * e.dir[1];
+    const v = -(rel[0] * e.up[0] + rel[1] * e.up[1]);
+    const em = (e.styles[0]?.size ?? 12) * e.k;
+    const bottom = Math.max(lines.length ? lines[lines.length - 1].y : 0, e.para ? (e.para.lines.length - 1) * e.para.lineGap : 0) + em * 0.8;
+    if (u >= -em * 0.5 && u <= e.layout.width + em * 0.5 && v >= -em * 1.3 && v <= bottom) return true;
+    if (e.para) {
+      const xs = e.para.quad.map((q) => q[0]), ys = e.para.quad.map((q) => q[1]);
+      return p[0] >= Math.min(...xs) && p[0] <= Math.max(...xs) && p[1] >= Math.min(...ys) && p[1] <= Math.max(...ys);
+    }
+    return false;
+  }
   const onMove = (ev: React.PointerEvent) => { if (drag.current) onChange({ ...e, caret: indexAt(e, lines, pageAt(ev)) }); };
   const onUp = () => { drag.current = false; };
 
