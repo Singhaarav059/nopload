@@ -1,0 +1,85 @@
+/* ===================================================================================================
+   HUE (12-08): colour back on the Bench, the premium way (docs/design/palette, the owner's approved sheet).
+   Every gradient moves along ONE hue's six-step tonal ramp (deep 1 → pale 6); never across hues.
+   Each family owns a ramp ([data-ramp], src/lib/ramps.ts). Navy ink #1F2B4D and the tangerine action stay.
+   Material, as on the sheet: glossy layers with an inner top highlight, each layer casting a soft shadow
+   on the next, a soft same-hue glow under the stack, on a deep field of that hue.
+   Plain CSS gradients only (no blur filters, no images): cheap on phones.
+   Imported after bench.css.
+   =================================================================================================== */
+
+/* ---------------------------------------------------------------- ramps (primitives) */
+:root, [data-ramp="sapphire"] { --h1: #091747; --h2: #0D2C8E; --h3: #1746A2; --h4: #3B82F6; --h5: #7DB2FF; --h6: #E6F0FF; }
+[data-ramp="emerald"] { --h1: #071D16; --h2: #0E3B2E; --h3: #174D38; --h4: #2E7D58; --h5: #5EBE97; --h6: #D6F7E8; }
+[data-ramp="coral"] { --h1: #351016; --h2: #A52E36; --h3: #E25454; --h4: #FF806A; --h5: #FFB29D; --h6: #FFE5DE; }
+[data-ramp="arctic"] { --h1: #0B2A3D; --h2: #104E6F; --h3: #1E7EA0; --h4: #4DB6D6; --h5: #A9E4F7; --h6: #E6F8FF; }
+[data-ramp="gold"] { --h1: #2E1A05; --h2: #5C3311; --h3: #A66B2E; --h4: #D1A450; --h5: #F2D7A4; --h6: #FFF5E1; }
+[data-ramp="rose"] { --h1: #381A27; --h2: #6E2D40; --h3: #98546D; --h4: #C27C92; --h5: #E7A9BA; --h6: #F7E4E9; }
+[data-ramp="lime"] { --h1: #0B1405; --h2: #1F3D0D; --h3: #4A7C0E; --h4: #8FD728; --h5: #C7F45B; --h6: #EAFED6; }
+[data-ramp="teal"] { --h1: #062C30; --h2: #0B6B6E; --h3: #0FA3A8; --h4: #2ED4C7; --h5: #82ECE4; --h6: #D9FAF6; }
+[data-ramp="copper"] { --h1: #3B1F0E; --h2: #6A2E14; --h3: #A14E22; --h4: #D2693C; --h5: #E8A067; --h6: #FCE9D8; }
+[data-ramp="amethyst"] { --h1: #24103D; --h2: #4B1E7A; --h3: #7038A5; --h4: #A56DE2; --h5: #D6B6F5; --h6: #F3E8FF; }
+[data-ramp="berry"] { --h1: #2A0D24; --h2: #5A1A4C; --h3: #8A2A73; --h4: #C04F9E; --h5: #E6A3D2; --h6: #FBE7F5; }
+[data-ramp="steel"] { --h1: #0E1520; --h2: #1E2B3C; --h3: #3A4C63; --h4: #6F84A0; --h5: #B4C3D6; --h6: #EBF0F6; }
+
+/* ---------------------------------------------------------------- roles, resolved on each ramp's element */
+/* --hd: the deep end where white text sits (white on it ≥ 4.6:1 on every ramp). --h-tint/-2: the ramp's pale
+   surface (light) or its deep surface (dark). --h-ink: text on those tints. --h-line: a hairline in the hue. */
+:root, [data-ramp] {
+  --hd: color-mix(in srgb, var(--h3) 40%, var(--h2));
+  --h-glow: color-mix(in srgb, var(--h4) 46%, transparent);
+  --h-tint: color-mix(in srgb, var(--h6) 70%, var(--b-raised));
+  --h-tint-2: color-mix(in srgb, var(--h5) 34%, var(--h6));
+  --h-ink: var(--h1);
+  --h-ink-2: color-mix(in srgb, var(--h1) 78%, var(--h3));
+  --h-line: color-mix(in srgb, var(--h4) 34%, transparent);
+  --h-focus: color-mix(in srgb, var(--h3) 70%, var(--h2));
+  --h-field: linear-gradient(155deg, var(--h2) 0%, color-mix(in srgb, var(--h2) 45%, var(--h1)) 48%, var(--h1) 100%);
+  /* the gloss: a soft light on the upper half, then the ramp from its bright step down to its deep end */
+  --h-gloss: radial-gradient(120% 70% at 24% 0%, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0) 60%), linear-gradient(180deg, var(--h4) 0%, var(--h3) 40%, var(--hd) 100%);
+  /* the same gloss for small controls that carry white text: it settles on the deep end by the text's middle */
+  --h-gloss-tx: radial-gradient(120% 70% at 24% 0%, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0) 60%), linear-gradient(180deg, color-mix(in srgb, var(--h3) 55%, var(--hd)) 0%, var(--hd) 55%);
+  --h-gloss-sh: inset 0 1px 0 rgb(255 255 255 / 0.5), inset 0 -1px 0 rgb(0 0 0 / 0.16), 0 12px 24px -12px var(--h-glow);
+}
+:root[data-theme="dark"], :root[data-theme="dark"] [data-ramp] {
+  --h-tint: color-mix(in srgb, var(--h2) 26%, var(--b-raised));
+  --h-tint-2: color-mix(in srgb, var(--h2) 46%, var(--b-raised));
+  --h-ink: var(--h6); --h-ink-2: color-mix(in srgb, var(--h6) 80%, var(--h5));
+  --h-line: color-mix(in srgb, var(--h4) 30%, transparent);
+  --h-focus: var(--h5);
+  --h-glow: color-mix(in srgb, var(--h3) 50%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]), :root:not([data-theme="light"]) [data-ramp] {
+    --h-tint: color-mix(in srgb, var(--h2) 26%, var(--b-raised));
+    --h-tint-2: color-mix(in srgb, var(--h2) 46%, var(--b-raised));
+    --h-ink: var(--h6); --h-ink-2: color-mix(in srgb, var(--h6) 80%, var(--h5));
+    --h-line: color-mix(in srgb, var(--h4) 30%, transparent);
+    --h-focus: var(--h5);
+    --h-glow: color-mix(in srgb, var(--h3) 50%, transparent);
+  }
+}
+
+/* the page: a whisper cooler than before, so the colour has something to sit on */
+:root { --b-bg: #F3F4F8; }
+:root[data-theme="dark"] { --b-bg: #08090D; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --b-bg: #08090D; } }
+
+/* ---------------------------------------------------------------- the stack (HueStack.tsx) */
+/* The sheet's pills: five layers from the ramp's step 2 to 6, each laid over the one above it and casting a
+   soft shadow up onto it, an inner top highlight, and the ramp's glow under the stack. Decorative. */
+.hue-stack { position: absolute; z-index: 0; width: var(--hs-w, 260px); height: calc(var(--hs-h, 60px) + 4 * var(--hs-step, 40px)); pointer-events: none; }
+.hue-stack::before { content: ""; position: absolute; inset: -40% -45%; z-index: -1; background: radial-gradient(closest-side, var(--h-glow), transparent); }
+.hue-stack i { position: absolute; left: 0; right: 0; height: var(--hs-h, 60px); border-radius: calc(var(--hs-h, 60px) / 2);
+  background: radial-gradient(90% 80% at 22% 0%, rgb(255 255 255 / 0.32), rgb(255 255 255 / 0) 58%), linear-gradient(180deg, color-mix(in srgb, var(--s) 84%, white), var(--s) 42%, color-mix(in srgb, var(--s) 78%, black));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 -10px 22px -6px rgb(0 0 0 / 0.42); }
+.hue-stack i:nth-child(1) { --s: var(--h2); top: 0; }
+.hue-stack i:nth-child(2) { --s: var(--h3); top: var(--hs-step, 40px); }
+.hue-stack i:nth-child(3) { --s: var(--h4); top: calc(2 * var(--hs-step, 40px)); }
+.hue-stack i:nth-child(4) { --s: var(--h5); top: calc(3 * var(--hs-step, 40px)); }
+.hue-stack i:nth-child(5) { --s: var(--h6); top: calc(4 * var(--hs-step, 40px)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -2px 6px color-mix(in srgb, var(--h4) 30%, transparent), 0 -10px 22px -6px rgb(0 0 0 / 0.42); }
+
+/* a family's mark: a small glossy folder of its ramp, the icon in white */
+.hue-chip { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 9px; background: var(--h-gloss); box-shadow: var(--h-gloss-sh); color: #fff; }
+.hue-chip .tk-fd-ico { position: static; color: #fff; }
+

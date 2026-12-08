@@ -1,32 +1,22 @@
-// The site's colours for each kind of tool (Bench, 12-08): muted and close in
-// lightness, used only as small functional marks (a folder's tab, a dot, the
-// action stroke in a pictogram), never as a background. One table, so every
-// page agrees. No purple, no green.
+// The site's colours for each kind of tool (Hue, 12-08): each family's mark is
+// step 3 of its tonal ramp (src/lib/ramps.ts), the deepest step that still
+// reads as the hue. The PDF groups take copper's steps and its neighbours (gold, coral, steel).
+// One table, so every page agrees.
 import type { CategoryId } from "./tools";
 import type { FamilyId } from "./kit/types";
+import { FAMILY_RAMP, RAMPS } from "./ramps";
 
 export const CATEGORY_COLOUR: Record<CategoryId, string> = {
-  organize: "#C9733A",
-  optimize: "#B08A3E",
-  convertTo: "#4F7CB0",
-  convertFrom: "#A8667E",
-  edit: "#6F86A3",
-  security: "#5D6478",
+  organize: RAMPS.copper[2],
+  optimize: RAMPS.gold[2],
+  convertTo: RAMPS.copper[3],
+  convertFrom: RAMPS.coral[2],
+  edit: RAMPS.copper[1],
+  security: RAMPS.steel[2],
 };
 
-export const FAMILY_COLOUR: Record<FamilyId, string> = {
-  pdf: "#C9733A",
-  images: "#4F7CB0",
-  media: "#B8604E",
-  text: "#B08A3E",
-  data: "#4D7F93",
-  developer: "#4A5570",
-  design: "#A8667E",
-  files: "#8F7B5B",
-  utilities: "#6F86A3",
-  business: "#7A7D87",
-  social: "#BE7A66",
-  security: "#5D6478",
-};
+export const FAMILY_COLOUR = Object.fromEntries(
+  (Object.keys(FAMILY_RAMP) as FamilyId[]).map((id) => [id, RAMPS[FAMILY_RAMP[id]][2]]),
+) as Record<FamilyId, string>;
 
-export const BRAND = "#C9733A";
+export const BRAND = RAMPS.copper[2];
