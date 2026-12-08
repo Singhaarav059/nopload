@@ -18,7 +18,7 @@ import { TOOLS, descKey, toolById, type ToolId } from "@/lib/tools";
 import { STATIC } from "@/lib/mode";
 import { FaqIndex } from "@/components/home2/Sections";
 import { HeroSearch } from "@/components/home2/HeroSearch";
-import { Folders, type FolderData } from "@/components/tactile/Folders";
+import type { FolderData } from "@/components/tactile/Folders";
 import { RecentDesk } from "@/components/tactile/RecentDesk";
 import { LiveDemo, PrivacyProof } from "@/components/bench/Live";
 import { LOCALES } from "@/lib/i18n/locales";
@@ -129,11 +129,6 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             </nav>
           </div>
           <div className="b-bench"><HeroDrop total={total} kit={kitPicks} /></div>
-        </section>
-
-        <section className="tk-sec" aria-labelledby="tk-folders">
-          <div className="tk-lbl"><h2 id="tk-folders">{t["home.folders"]}</h2><span>{format(t["home.foldersCount"], { f: families.length, n: total })}</span></div>
-          <Folders folders={folders} toolsWord={t["home.toolsWord"]} seeAll={t["home.seeAll"]} closeLabel={t["home.closeFolder"]} />
         </section>
 
         <div id="tk-below">
