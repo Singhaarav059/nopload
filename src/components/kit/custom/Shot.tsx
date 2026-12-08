@@ -65,7 +65,7 @@ export default function Shot({ tool: _kit }: { tool: KitTool }) {
       <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void load(e.dataTransfer.files[0]); }} className="dropzone shot-drop grid cursor-pointer place-items-center gap-3 rounded-[24px] border-2 border-dashed border-line bg-surface p-10 text-center">
         <FileUp size={28} className="text-muted" aria-hidden />
         <span className="btn btn-primary">{busy ? t("Opening…") : t("Choose a picture")}</span>
-        <span className="max-w-[46ch] text-[14px] text-muted">{t("A screenshot, photo or any picture. Drop it here or paste it (Ctrl+V or ⌘V), then change anything in it. It never leaves your device.")}</span>
+        <span className="max-w-[40ch] text-[13.5px] text-muted">{t("Drop or paste (Ctrl+V) a screenshot or any picture. It stays on your device.")}</span>
         <input type="file" accept="image/*,.heic,.heif,.tif,.tiff" className="sr-only" onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ""; }} />
       </label>
       {last && !open && (

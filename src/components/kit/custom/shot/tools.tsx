@@ -52,3 +52,9 @@ export const HINTS: Record<Tool, string> = {
 
 export const SWATCHES = ["#e5484d", "#f7941d", "#f5c518", "#2563eb", "#7c3aed", "#1f2b4d", "#111111", "#ffffff"];
 export const EMOJI = ["👍", "✅", "❌", "⚠️", "⭐", "❤️", "🔥", "🎉", "👀", "💡", "👉", "❓"];
+
+// The names of the steps in the history (the undo and redo buttons say what they'll undo).
+export const STEPS = [
+  N_("Move"), N_("Copy"), N_("Cut"), N_("Paste"), N_("Delete"), N_("Duplicate"), N_("Draw"), N_("Change"), N_("Nudge"), N_("Order"),
+  N_("Text"), N_("Retype"), N_("Recolour"), N_("Step"), N_("Emoji"), N_("Magnifier"), N_("Picture"), N_("Crop"), N_("Turn"), N_("Flip"), N_("Resize"), N_("Beautify"),
+];

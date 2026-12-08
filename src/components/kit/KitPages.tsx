@@ -63,7 +63,7 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
       <div className="dropzone shot-drop grid place-items-center gap-3 rounded-[24px] border-2 border-dashed border-line bg-surface p-10 text-center">
         <FileUp size={28} className="text-muted" />
         <span className="btn btn-primary">{word("Choose a picture")}</span>
-        <span className="max-w-[46ch] text-[14px] text-muted">{word("A screenshot, photo or any picture. Drop it here or paste it (Ctrl+V or ⌘V), then change anything in it. It never leaves your device.")}</span>
+        <span className="max-w-[40ch] text-[13.5px] text-muted">{word("Drop or paste (Ctrl+V) a screenshot or any picture. It stays on your device.")}</span>
       </div>
     </div>
   ) : tool.input === "none" || tool.custom ? <div className="kw-skel" aria-hidden><i /><i /><i /><b /></div>

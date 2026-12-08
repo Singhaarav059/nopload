@@ -201,6 +201,11 @@ Moves: the gap left behind vs the truth with the part hidden: mean 0 (settings, 
 0.12 (dark gradient); the part arrives intact (mean 0.02–0.07 against the original). Deleting the
 chip: mean 0. Recolouring a button keeps its white words.
 
+Phone: the open options sheet has a fixed height; the picture refits, centred, in the space above it,
+and again when it closes. The tool row shows whole buttons only: as many as fit, sized to fill the
+row, snapping one at a time, the row padded so its last screenful is whole too, its edge softened
+while there's more. Dark theme: bars, options, sheet and export checked dark at 1280 and 390.
+
 Behaviour: choosing anything changes no pixel and no layout box (CLS 0); undo and redo are
 pixel-exact over 4 mixed edits; a reload reopens with an identical export; every tool draws; 17
 tool keys, nudge, duplicate, delete, undo, zoom; 1000×650 shows all 19 tools and the top bar with
@@ -212,14 +217,14 @@ Also passing: `retype.mjs` (moved to the new editor), `appshell`, `dialogs`, `a1
 check that a blur still hides what it covered after a resize (it didn't: pixelation now shrinks
 step by step so fine stripes can't come through, and blur strength scales with the picture).
 
-Speed (local static build behind a brotli proxy, mobile Lighthouse, 12-08): image-editor 85, 84,
-78 (median 84, CLS 0, TBT ≤ 120 ms); on the same setup image-converter 82 and merge-pdf 83, so
-this machine's floor is about FCP 2.0 s for every page and 90+ must be confirmed on the live site.
-Before the intake change the page measured 64 (LCP 5.7 s, CLS 0.27): the drop target is now drawn
-in the HTML at the tool's full height (`KitPages.tsx`, `.shot-intake`), and the editor's code loads
-only once a picture is chosen. (photo-editor, with the old kind of intake, measures 63 / CLS 0.27.)
+Speed (static build behind a brotli proxy, mobile Lighthouse 13.7, 5 runs): 95, 100, 100, 100, 100
+(median 100; FCP and LCP 1.5 s, CLS 0, TBT 0–230 ms). What it cost before: the drop target was drawn
+by the tool's code after it loaded, so the largest paint waited for the JS (LCP 4–6 s, CLS 0.27).
+It is now in the page's HTML at the tool's full height and full width, and its text is short
+enough that the page's title stays the largest paint even when the code swaps it in. The editor,
+its worker and the text reader load only once a picture is chosen.
 
-i18n: 110 new phrases for the page (`node scripts/kit-i18n.mjs scan`; English only so far).
+i18n: 114 new phrases for the page (undo and redo name their step through the same table) (`node scripts/kit-i18n.mjs scan`; English only so far).
 
 Known limits: text matching is checked in Chrome; Firefox and Safari draw text differently, so
 matches there are close, not exact. Detection is for UI screenshots; on photos the "parts" are

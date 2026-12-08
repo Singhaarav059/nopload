@@ -87,13 +87,17 @@ export class Stage {
   // ------------------------------------------------------------ view
   // What the board shows: the crop (when not cropping) inside the frame's padding.
   view() { return viewOf(this.host.doc(), this.host.tool()); }
+  // The part of the pane covered at the bottom (a phone's open options sheet): the picture fits
+  // and centres in what's left above it.
+  private below = 0;
+  setBelow(px: number) { if (px !== this.below) { this.below = px; this.fit(); } }
   fit() {
     const r = this.pane.getBoundingClientRect(), v = this.view();
     if (!r.width || !r.height) return;
-    const m = r.width < 600 ? 12 : 28;
-    const z = Math.min((r.width - 2 * m) / v.W, (r.height - 2 * m) / v.H, v.W < r.width / 3 ? 2 : 1);
+    const m = r.width < 600 ? 12 : 28, H = Math.max(80, r.height - this.below);
+    const z = Math.min((r.width - 2 * m) / v.W, (H - 2 * m) / v.H, v.W < r.width / 3 ? 2 : 1);
     this.z = Math.max(0.02, z);
-    this.px = (r.width - v.W * this.z) / 2; this.py = (r.height - v.H * this.z) / 2;
+    this.px = (r.width - v.W * this.z) / 2; this.py = (H - v.H * this.z) / 2;
     this.fitted = true; this.autoFit = true;
     this.apply();
   }

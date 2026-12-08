@@ -431,10 +431,58 @@ await suite(async ({ browser, test: run }) => {
       await page.waitForTimeout(400);
       const open = await side.boundingBox();
       if (open.y + open.height > 844 - 60 || open.y < 844 * 0.45) throw new Error(`sheet at ${open.y}–${open.y + open.height}`);
-      // Two-finger pinch zooms (as pointer events).
-      const z0 = await page.locator(".shot-tool").count();
-      return `picture ${Math.round(r.cv[0])} px wide at y ${Math.round(r.cv[1])}; tools ≥ 44 px (${z0}); sheet ${Math.round(open.y)}–${Math.round(open.y + open.height)}`;
+      // The picture refits, centred in the space left above the sheet, and back when it closes.
+      const fitted = async () => page.evaluate(() => {
+        const c = document.querySelector("canvas.shot-canvas").closest(".shot-clip").getBoundingClientRect(), pane = document.querySelector(".shot-pane").getBoundingClientRect();
+        const side = document.querySelector(".shot-side").getBoundingClientRect(), open = document.querySelector(".shot")?.dataset.sheet === "open";
+        const bottom = open ? side.top : pane.bottom;
+        return { above: c.top - pane.top, below: bottom - c.bottom, w: c.width };
+      });
+      const f1 = await fitted();
+      if (f1.below < 0 || Math.abs(f1.above - f1.below) > 2) throw new Error(`with the sheet open: ${JSON.stringify(f1)}`);
+      await page.getByRole("button", { name: "Options", exact: true }).click();
+      await page.waitForTimeout(400);
+      const f2 = await fitted();
+      if (Math.abs(f2.above - f2.below) > 2) throw new Error(`with the sheet closed: ${JSON.stringify(f2)}`);
+      // The tool row shows whole buttons only, before and after scrolling it to its end.
+      const halves = () => page.evaluate(() => {
+        const box = document.querySelector(".shot-tools").getBoundingClientRect();
+        return [...document.querySelectorAll(".shot-tools .shot-tool")].filter((e) => { const r = e.getBoundingClientRect(); return r.right > box.left + 1 && r.left < box.right - 1 && (r.left < box.left - 1 || r.right > box.right + 1); }).length;
+      });
+      const h1 = await halves();
+      await page.locator(".shot-tools").evaluate((e) => { e.scrollLeft = e.scrollWidth; });
+      await page.waitForTimeout(500);
+      const h2 = await halves();
+      if (h1 || h2) throw new Error(`cut buttons in the tool row: ${h1} at the start, ${h2} at the end`);
+      return `picture ${Math.round(r.cv[0])} px wide; sheet ${Math.round(open.y)}–${Math.round(open.y + open.height)}, picture centred above it (${Math.round(f1.above)}/${Math.round(f1.below)} px) and when closed (${Math.round(f2.above)}/${Math.round(f2.below)}); tool row whole buttons at both ends`;
     } finally { await ctx.close(); }
+  });
+
+  // ---------------------------------------------------------------- dark theme
+  await test("dark theme: bars, options, sheet and export are dark", async () => {
+    const rows = [];
+    for (const [vw, vh] of [[1280, 800], [390, 844]]) {
+      const ctx = await browser.newContext({ viewport: { width: vw, height: vh }, colorScheme: "dark" });
+      await ctx.addInitScript(() => { try { localStorage.setItem("theme", "dark"); } catch { /* none */ } });
+      const page = await ctx.newPage();
+      try {
+        await load(page, await render(browser, "settings", {}, 1));
+        if (vw < 500) await page.getByRole("button", { name: "Options", exact: true }).click();
+        else { await page.getByRole("button", { name: "Export" }).click(); await page.getByRole("dialog", { name: "Export" }).waitFor(); }
+        await page.waitForTimeout(400);
+        const light = await page.evaluate(() => {
+          const lum = (c) => { const m = c.match(/[\d.]+/g); if (!m || (m[3] !== undefined && +m[3] < 0.5)) return null; const [r, g, b] = m.slice(0, 3).map((v) => { v = v / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+          return [...document.querySelectorAll(".shot, .shot *")].filter((e) => {
+            if (e.closest(".shot-board, .shot-over") || e.matches(".shot-swatch, .shot-primary, .shot-tool[aria-pressed=true], .shot-ib-sm")) return false;
+            const r = e.getBoundingClientRect(); if (r.width < 8 || r.height < 8) return false;
+            const L = lum(getComputedStyle(e).backgroundColor); return L !== null && L > 0.3;
+          }).map((e) => e.className.toString().slice(0, 40));
+        });
+        if (light.length) throw new Error(`light surfaces at ${vw}: ${light.slice(0, 6).join(", ")}`);
+        rows.push(`${vw}×${vh} dark`);
+      } finally { await ctx.close(); }
+    }
+    return rows.join("; ");
   });
 
   // ---------------------------------------------------------------- performance on a 4K screenshot

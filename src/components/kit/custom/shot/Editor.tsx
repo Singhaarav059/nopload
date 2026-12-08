@@ -21,7 +21,7 @@ import { changed, draws, output, paint } from "./render";
 import { fitLine } from "./retype";
 import { Stage, viewOf, type Lifted, type Sel, type Style } from "./Stage";
 import { edges, layout, lineX } from "./text";
-import { HINTS, TOOLS, toolByKey, type Tool } from "./tools";
+import { HINTS, STEPS, TOOLS, toolByKey, type Tool } from "./tools";
 import { Vision } from "./vision";
 import { Panel } from "./Panel";
 import { ExportPop } from "./ExportPop";
@@ -562,6 +562,28 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
   }, [undo, redo, commit, select, setTool, partDo, editText, retype, applyCrop]);
 
 
+  // On a phone, the open sheet's height is kept free: the picture refits above it, and back.
+  const side = useRef<HTMLElement>(null), toolsBox = useRef<HTMLDivElement>(null);
+  useEffect(() => { stage.current?.setBelow(phone && sheet ? side.current?.offsetHeight ?? 0 : 0); }, [phone, sheet]);
+  // On a phone the tools scroll in a row of whole buttons: as many as fit, sized to fill the row
+  // exactly, snapping a button at a time, the row padded so the last screenful is whole too.
+  useEffect(() => {
+    const box = toolsBox.current;
+    if (!box) return;
+    if (!phone) { box.style.removeProperty("--sh-tw"); box.style.paddingInlineEnd = ""; return; }
+    const size = () => {
+      const w = box.clientWidth, n = Math.max(4, Math.floor(w / 46)), tw = w / n, k = box.querySelectorAll(".shot-tool").length;
+      box.style.setProperty("--sh-tw", `${tw}px`);
+      box.style.paddingInlineEnd = `${((n - (k % n)) % n) * tw}px`;
+      box.dataset.more = box.scrollLeft + w < box.scrollWidth - 2 ? "1" : "";
+    };
+    size();
+    const ro = new ResizeObserver(size);
+    ro.observe(box);
+    box.addEventListener("scroll", size, { passive: true });
+    return () => { ro.disconnect(); box.removeEventListener("scroll", size); };
+  }, [phone]);
+
   // Phone or desk.
   useEffect(() => {
     const m = window.matchMedia("(max-width: 760px)");
@@ -590,8 +612,8 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
         <button type="button" className="shot-ib" onClick={onClose} aria-label={t("Close the editor")} title={t("Close the editor")}><X size={18} /></button>
         <div className="shot-title"><span className="shot-name">{name}</span><span className="shot-dim tabular" data-dim>{Math.round(v.c.w)} × {Math.round(v.c.h)}</span></div>
         <span className="shot-sep" />
-        <button type="button" className="shot-ib" aria-label={t("Undo")} title={t("Undo (Ctrl+Z)")} disabled={!hist.undo} onClick={undo}><Undo2 size={17} /></button>
-        <button type="button" className="shot-ib" aria-label={t("Redo")} title={t("Redo (Ctrl+Shift+Z)")} disabled={!hist.redo} onClick={redo}><Redo2 size={17} /></button>
+        <button type="button" className="shot-ib" aria-label={t("Undo")} title={hist.undo ? t("Undo: {what} (Ctrl+Z)", { what: t(STEPS.find((x) => x === hist.undo) ?? hist.undo) }) : t("Undo (Ctrl+Z)")} disabled={!hist.undo} onClick={undo}><Undo2 size={17} /></button>
+        <button type="button" className="shot-ib" aria-label={t("Redo")} title={hist.redo ? t("Redo: {what} (Ctrl+Shift+Z)", { what: t(STEPS.find((x) => x === hist.redo) ?? hist.redo) }) : t("Redo (Ctrl+Shift+Z)")} disabled={!hist.redo} onClick={redo}><Redo2 size={17} /></button>
         <div className="shot-zoom shot-desk">
           <button type="button" className="shot-ib" aria-label={t("Zoom out")} title={t("Zoom out (Ctrl + scroll, or pinch)")} onClick={() => stage.current?.zoomBy(0.8)}><Minus size={15} /></button>
           <button type="button" className="shot-zv tabular" onClick={() => stage.current?.fit()} title={t("Fit to screen (Ctrl+0)")}>{Math.round(zoom * 100)}%</button>
@@ -604,6 +626,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
       </header>
 
       <nav className="shot-rail" role="toolbar" aria-label={t("Tools")} aria-orientation={phone ? "horizontal" : "vertical"}>
+        <div className="shot-tools" ref={toolsBox}>
         {TOOLS.map((tl, i) => (
           <span key={tl.id} className="contents">
             {i > 0 && TOOLS[i - 1].group !== tl.group && <span className="shot-rule" aria-hidden />}
@@ -613,6 +636,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
             </button>
           </span>
         ))}
+        </div>
         <button type="button" className="shot-tool shot-phone shot-opts" aria-expanded={sheet} aria-label={t("Options")} onClick={() => setSheet((o) => !o)}><SlidersHorizontal size={19} /><span className="shot-tool-name">{t("Options")}</span></button>
       </nav>
 
@@ -635,7 +659,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
         {note && <p className="shot-note" role="status">{note}<button type="button" className="shot-ib shot-ib-sm" aria-label={t("Close")} onClick={() => setNote("")}><X size={14} /></button></p>}
       </main>
 
-      <aside className="shot-side" aria-label={t("Options")}>
+      <aside className="shot-side" ref={side} aria-label={t("Options")}>
         <button type="button" className="shot-grab shot-phone" aria-label={t("Close options")} onClick={() => setSheet(false)} />
         <Panel ed={ed} />
       </aside>
