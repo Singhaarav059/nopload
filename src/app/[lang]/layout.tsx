@@ -12,6 +12,7 @@ import "../home2.css";
 import "../bench.css";
 import "../hue.css";
 import "../mech.css";
+import "../intro.css";
 import { I18nProvider } from "@/components/I18n";
 import { clientDict } from "@/lib/i18n/meta";
 import { Header } from "@/components/Header";
@@ -34,6 +35,8 @@ import { hasLocale, isRtl, LOCALE_CODES } from "@/lib/i18n/locales";
 import { BRAND, SITE_URL } from "@/lib/brand";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { DEVICE_SCRIPT } from "@/lib/device";
+import { INTRO_ON, introScript } from "@/lib/intro";
+import { kitId, kitStrings, kt } from "@/lib/kit/i18n";
 
 // Committed in src/app/fonts, so builds never reach out to a font CDN.
 // Bench (12-08): one family. Geist for the UI and the titles (display sizes tighten their tracking, bench.css),
@@ -81,6 +84,11 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
   const dict = await getDictionary(lang);
+  // The launch intro's words (src/lib/intro.ts): the Compress tool's name typed like a search, and the chips.
+  const intro = INTRO_ON && introScript({
+    query: dict["tool.compress.name"].toLocaleLowerCase(lang),
+    chips: [kt(await kitStrings(lang, "meta"), kitId.name("ai-background-remover"), "AI Background Remover"), dict["tool.merge.name"], dict["tool.compress.name"]],
+  }, lang);
   return (
     // Dark as built; THEME_SCRIPT sets the chosen theme before the first paint
     // (suppressHydrationWarning: so data-theme can differ from what React built).
@@ -91,6 +99,8 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
         <script dangerouslySetInnerHTML={{ __html: EGRESS_SCRIPT }} />
       </head>
       <body className="flex min-h-dvh flex-col">
+        {/* first in <body>, so the layer is up from the first paint (it adds itself; React never sees it) */}
+        {intro && <script dangerouslySetInnerHTML={{ __html: intro }} />}
         <GlyphText />
         <I18nProvider locale={lang} dict={clientDict(dict)}>
           <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2">
