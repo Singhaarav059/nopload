@@ -1,0 +1,82 @@
+/* AllKit "Liquid glass" concept: shared tokens, the glass material, and small parts.
+   Weight budget: pure CSS; lights are radial gradients (no filter blur); on phones only
+   .keep panels (header + one hero) keep backdrop-filter. */
+:root{
+  --navy:#1F2B4D;--tan:#F7941D;
+  --coral:#E5634D;--sky:#3A8DDE;--cobalt:#3355C8;--rose:#D65A86;--ochre:#C99A2E;--sand:#B98B4E;
+  --bg:#EDEFF3;--bg2:#E3E7EE;--ink:#1F2B4D;--ink2:#566078;--ink3:#8A92A5;--line:rgba(31,43,77,.09);
+  --g1:rgba(255,255,255,.62);--g2:rgba(255,255,255,.36);--gs:#F6F7FA;--rim:rgba(255,255,255,.95);--inl:rgba(255,255,255,.5);
+  --edge:rgba(31,43,77,.10);--drop:0 1px 1px rgba(16,24,40,.04),0 2px 6px -2px rgba(16,24,40,.06),0 24px 48px -24px rgba(16,24,40,.30);
+  --well:rgba(31,43,77,.045);--chip:rgba(255,255,255,.7);--dev:var(--navy);
+  --light:.55;color-scheme:light;
+}
+:root[data-theme=dark]{
+  --bg:#05070A;--bg2:#10141C;--ink:#EEF1F6;--ink2:#A6AEC0;--ink3:#6C7488;--line:rgba(255,255,255,.08);
+  --g1:rgba(40,47,64,.55);--g2:rgba(22,27,38,.42);--gs:#151A24;--rim:rgba(255,255,255,.2);--inl:rgba(255,255,255,.06);
+  --edge:rgba(0,0,0,.6);--drop:0 1px 1px rgba(0,0,0,.4),0 24px 48px -20px rgba(0,0,0,.75);
+  --well:rgba(0,0,0,.28);--chip:rgba(255,255,255,.07);--dev:#8FA3D6;--light:.42;color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--bg)}
+body{font:400 15px/1.45 Geist,system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;overflow-x:hidden;min-height:100vh}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.mono{font-family:"Geist Mono",ui-monospace,Menlo,monospace}
+.tn{font-variant-numeric:tabular-nums}
+
+/* ---------- scenery behind the glass ---------- */
+.stage{position:relative;isolation:isolate;overflow-x:clip}
+.lt{position:absolute;z-index:-1;border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,color-mix(in srgb,var(--c) calc(var(--light)*100%),transparent),transparent);}
+.dots{position:absolute;inset:0;z-index:-2;pointer-events:none;background:radial-gradient(circle,color-mix(in srgb,var(--ink) 13%,transparent) 1px,transparent 1.4px) 0 0/22px 22px;-webkit-mask:linear-gradient(#000,transparent 70%);mask:linear-gradient(#000,transparent 70%)}
+
+/* ---------- the glass ---------- */
+.gl{--ac:#fff;position:relative;isolation:isolate;border-radius:var(--r,24px);
+  background:linear-gradient(170deg,var(--g1),var(--g2));
+  -webkit-backdrop-filter:blur(22px) saturate(185%);backdrop-filter:blur(22px) saturate(185%);
+  box-shadow:inset 0 1px 0 var(--rim),inset 0 0 0 1px var(--inl),inset 0 -1px 0 color-mix(in srgb,var(--ac) 35%,transparent),0 0 0 1px var(--edge),var(--drop)}
+/* refraction rim: a bright arc top-left that thins out, picks up the accent bottom-right */
+.gl:before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:2;
+  background:linear-gradient(150deg,rgba(255,255,255,.95),rgba(255,255,255,.15) 26%,rgba(255,255,255,0) 50%,color-mix(in srgb,var(--ac) 55%,transparent) 88%,rgba(255,255,255,.5));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+/* specular sheen across the top third, under the content */
+.gl:after{content:"";position:absolute;left:0;right:0;top:0;height:min(46%,160px);border-radius:inherit;z-index:-1;pointer-events:none;
+  background:linear-gradient(rgba(255,255,255,.42),rgba(255,255,255,0));opacity:.7}
+:root[data-theme=dark] .gl:before{background:linear-gradient(150deg,rgba(255,255,255,.5),rgba(255,255,255,.06) 26%,rgba(255,255,255,0) 50%,color-mix(in srgb,var(--ac) 50%,transparent) 88%,rgba(255,255,255,.18))}
+:root[data-theme=dark] .gl:after{background:linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,0))}
+.well{border-radius:18px;background:var(--well);box-shadow:inset 0 1px 2px rgba(16,24,40,.08),inset 0 0 0 1px var(--line)}
+@media (max-width:760px){.gl:not(.keep){-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(170deg,var(--gs),color-mix(in srgb,var(--gs) 88%,var(--bg)))}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.gl{background:linear-gradient(170deg,var(--gs),color-mix(in srgb,var(--gs) 88%,var(--bg)))}}
+
+/* ---------- small parts ---------- */
+.chip{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:999px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 var(--rim);font:500 12.5px Geist;color:var(--ink2);white-space:nowrap}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--c,var(--tan))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:14px;font:600 14.5px Geist;white-space:nowrap}
+.btn.tan{background:linear-gradient(#FFA83F,#F7941D 55%,#EA850C);color:var(--navy);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.12),0 1px 2px rgba(150,80,0,.3),0 10px 22px -10px rgba(247,148,29,.7)}
+.btn.ghost{background:var(--chip);box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 var(--rim)}
+kbd{font:500 11px "Geist Mono";color:var(--ink2);padding:3px 7px;border-radius:7px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line),0 1px 0 var(--line)}
+.eyebrow{font:500 12px "Geist Mono";color:var(--ink3);letter-spacing:.02em}
+.logo{display:flex;align-items:center;gap:10px;font:650 16.5px Geist;letter-spacing:-.015em}
+.logo svg{width:28px;height:28px;border-radius:8px;box-shadow:0 1px 2px rgba(16,24,40,.25)}
+:root[data-theme=dark] .logo svg{box-shadow:0 0 0 1px rgba(255,255,255,.16)}
+.tog{width:52px;height:30px;border-radius:999px;position:relative;background:var(--well);box-shadow:inset 0 1px 3px rgba(16,24,40,.18),inset 0 0 0 1px var(--line)}
+.tog:after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:linear-gradient(#fff,#e9ecf1);box-shadow:0 1px 2px rgba(16,24,40,.3),inset 0 -1px 0 rgba(0,0,0,.06);transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
+:root[data-theme=dark] .tog:after{transform:translateX(22px);background:linear-gradient(#3a4252,#252b37);box-shadow:0 0 10px 1px rgba(247,148,29,.45),inset 0 1px 0 rgba(255,255,255,.15)}
+.tog b{position:absolute;top:9px;width:12px;height:12px;border-radius:50%;z-index:1;pointer-events:none}
+.tog .su{left:9px;background:radial-gradient(circle,#F7941D 0 3px,transparent 3.5px),repeating-conic-gradient(#F7941D 0 12deg,transparent 12deg 45deg);-webkit-mask:radial-gradient(circle,#000 5.6px,transparent 6px);mask:radial-gradient(circle,#000 5.6px,transparent 6px)}
+.tog .mo{right:9px;box-shadow:inset -3px -2px 0 0 var(--ink3)}
+:root[data-theme=dark] .tog .su{opacity:.35}:root[data-theme=dark] .tog .mo{box-shadow:inset -3px -2px 0 0 #FFB45C}
+.cof{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 13px 0 10px;border-radius:999px;font:500 13px Geist;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 var(--rim)}
+.cof svg{width:16px;height:16px}
+
+/* folder (family) */
+.fold{--c:var(--tan);position:relative;width:64px;height:50px;flex:none}
+.fold:before{content:"";position:absolute;left:0;top:0;width:26px;height:10px;border-radius:5px 7px 0 0;background:color-mix(in srgb,var(--c) 78%,#000)}
+.fold i{position:absolute;left:0;right:0;top:5px;bottom:0;border-radius:3px 9px 9px 9px;background:color-mix(in srgb,var(--c) 78%,#000)}
+.fold u{position:absolute;left:6px;right:8px;top:9px;height:26px;border-radius:3px;background:linear-gradient(#fff,#f1f0ec);transform:rotate(-3deg);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.fold b{position:absolute;left:0;right:0;bottom:0;height:36px;border-radius:5px 5px 9px 9px;background:linear-gradient(color-mix(in srgb,var(--c) 92%,#fff),var(--c) 60%,color-mix(in srgb,var(--c) 88%,#000));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 10px -4px color-mix(in srgb,var(--c) 70%,#000)}
+
+/* machine frame */
+.mbox{position:relative;flex:none}
+.mbox>.mx{transform-origin:0 0}
+
+:root[data-theme=dark] .disc{opacity:.8}

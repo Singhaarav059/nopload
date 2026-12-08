@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AllKit · Coded Machines</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glass.css">
+<script src="m/core.js"></script>
+<script>if(new URLSearchParams(location.search).has("rec"))M.manual=0</script>
+<script src="m/compress.js"></script><script src="m/merge.js"></script><script src="m/split.js"></script><script src="m/tojpg.js"></script><script src="m/cutout.js"></script><script src="m/convert.js"></script><script src="m/protect.js"></script><script src="m/ocr.js"></script>
+<script src="glass.js"></script>
+<style>
+.wrap{width:min(1400px,100% - 40px);margin:0 auto}
+.hd{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:30px 4px 22px}
+.hd h1{font:650 40px/1 Geist;letter-spacing:-.04em}
+.hd p{color:var(--ink2);margin-top:8px;max-width:640px}
+.hd .rt{display:flex;gap:10px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.card{--r:26px;padding:10px 10px 14px;display:flex;flex-direction:column;gap:10px}
+.bay{height:236px;display:grid;place-items:center;border-radius:18px;overflow:hidden;position:relative}
+.bay:before{content:"";position:absolute;left:10%;right:10%;bottom:0;height:55%;background:radial-gradient(closest-side at 50% 100%,color-mix(in srgb,var(--ac) 16%,transparent),transparent)}
+.card h3{font:600 15px Geist;display:flex;align-items:center;gap:8px;padding:2px 6px 0}
+.card h3 i{width:8px;height:8px;border-radius:50%;background:var(--ac)}
+.card h3 small{margin-left:auto;font:500 11px "Geist Mono";color:var(--ink3)}
+.card p{font-size:12.5px;color:var(--ink2);padding:0 6px;line-height:1.4;min-height:35px}
+.ctl{display:flex;align-items:center;gap:10px;padding:0 6px}
+.ctl button{height:28px;padding:0 10px;border-radius:9px;font:500 12px "Geist Mono";background:var(--chip);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink2)}
+.ctl button.on{color:var(--navy);background:linear-gradient(#FFB45C,#F7941D);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.ctl input{flex:1;accent-color:#F7941D}
+.ctl output{font:500 11.5px "Geist Mono";color:var(--ink3);width:30px;text-align:right}
+.foot{display:flex;justify-content:space-between;color:var(--ink3);font:500 12px "Geist Mono";padding:18px 4px 30px}
+body.rec .hd{padding:24px 4px 18px}body.rec .hd p,body.rec .hd .rt,body.rec .ctl,body.rec .foot{display:none}body.rec .card p{min-height:0}
+@media (max-width:1100px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:620px){.grid{grid-template-columns:1fr}.hd{flex-direction:column;align-items:flex-start}}
+</style></head>
+<body><div class="stage">
+<div class="dots"></div>
+<i class="lt" style="--c:var(--tan);left:-100px;top:120px;width:700px;height:600px"></i>
+<i class="lt" style="--c:var(--sky);right:-120px;top:-100px;width:700px;height:600px"></i>
+<i class="lt" style="--c:var(--coral);left:40%;top:500px;width:700px;height:500px"></i>
+<main class="wrap">
+  <div class="hd"><div><span class="eyebrow">AllKit · coded machines · CSS + a little JS, no video, no 3D</span><h1 style="margin-top:10px">Each tool works like what it does.</h1><p>Eight working machines. Each loops on its own and follows a progress value from 0 to 1; with reduced motion on, it shows one still frame.</p></div>
+    <div class="rt"><span class="chip" style="--c:var(--tan)"><i></i>≤ 2 KB gzip each</span><button class="tog" aria-label="Theme"><b class="su"></b><b class="mo"></b></button></div></div>
+  <section class="grid" id="g"></section>
+  <div class="foot"><span id="core"></span><span>320 × 220 · one requestAnimationFrame for all</span></div>
+</main></div>
+<script>
+const KB={"compress": [3087, 1451], "merge": [3160, 1400], "split": [3557, 1499], "tojpg": [3171, 1498], "cutout": [4172, 1804], "convert": [4002, 1833], "protect": [4150, 1726], "ocr": [3992, 1906], "core": [3605, 1798]};
+const L=[["compress","Compress PDF","#F7941D","A bench press squeezes the loose stack flat while the size readout falls."],
+["merge","Merge PDF","#F7941D","Files drop into a jogger tray, square up, and a binder clip snaps shut."],
+["split","Split PDF","#F7941D","A trimmer rail lands on the page strip, the cutter runs the line, the halves part."],
+["tojpg","PDF to JPG","#F7941D","A print head feeds each page out as a photo print that develops and tears off."],
+["cutout","Remove background","#E5634D","A loupe sweeps the photo; the scene breaks into dust and the subject lifts free."],
+["convert","Convert image","#E5634D","A split-flap board clatters from JPG to PNG; the photo's corners turn clear."],
+["protect","Protect PDF","#3355C8","The file drops through the slot, the dial dials its code, the bolts throw."],
+["ocr","OCR","#C99A2E","The scan bar sweeps; each line lifts off and types itself into the text card."]];
+const rec=new URLSearchParams(location.search).has("rec");if(rec)document.body.classList.add("rec");
+const g=document.getElementById("g");
+L.forEach(([n,t,c,d],i)=>{const k=KB[n];g.insertAdjacentHTML("beforeend",`<article class="card gl" style="--ac:${c}"><div class="bay well"><div data-m="${n}" data-ac="${c==="#3355C8"||c==="#C99A2E"?"#F7941D":c}" data-off="${i*700}"></div></div><h3><i></i>${t}<small>${(k[1]/1024).toFixed(2)} KB gz</small></h3><p>${d}</p><div class="ctl"><button class="on">loop</button><input type="range" min="0" max="1" step=".001" value="0" aria-label="${t} progress"><output>0.00</output></div></article>`)});
+document.getElementById("core").textContent=`shared core.js: ${(KB.core[1]/1024).toFixed(2)} KB gzip · machine + core ≤ ${((Math.max(...L.map(([n])=>KB[n][1]))+KB.core[1])/1024).toFixed(2)} KB`;
+addEventListener("DOMContentLoaded",()=>{document.querySelectorAll(".card").forEach(c=>{const b=c.querySelector("[data-m]"),bt=c.querySelector("button"),r=c.querySelector("input"),o=c.querySelector("output");
+  r.oninput=()=>{b._m.set(+r.value);o.value=(+r.value).toFixed(2);bt.classList.remove("on")};
+  bt.onclick=()=>{b._m.play();bt.classList.add("on")};
+  setInterval(()=>{if(b._m.loop){r.value=b._m.p;o.value=b._m.p.toFixed(2)}},120)})});
+</script>
+</body></html>

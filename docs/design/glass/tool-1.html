@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compress PDF · Glass Bench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glass.css">
+<script src="m/core.js"></script><script src="m/compress.js"></script><script src="m/merge.js"></script><script src="m/split.js"></script><script src="m/protect.js"></script><script src="glass.js"></script>
+<style>
+/* Concept 1 tool page: the tool is a glass workbench; the machine sits in its bay. */
+.wrap{width:min(1248px,100% - 48px);margin:0 auto}
+.top{position:sticky;top:12px;z-index:20;margin:12px auto 0;height:60px;display:flex;align-items:center;gap:26px;padding:0 10px 0 16px;--r:20px}
+.top nav{display:flex;gap:4px;font:500 14px Geist;color:var(--ink2)}
+.top nav a{padding:8px 12px;border-radius:10px}.top nav a.on{color:var(--ink);background:var(--chip);box-shadow:inset 0 0 0 1px var(--line)}
+.top .sp{flex:1}
+.top .mini{display:flex;align-items:center;gap:10px;width:280px;height:38px;padding:0 8px 0 12px;border-radius:12px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink3);font-size:13.5px}
+.top .mini span{flex:1}
+.top .rt{display:flex;align-items:center;gap:10px}
+.crumb{margin-top:34px;font:500 13px Geist;color:var(--ink3);display:flex;gap:8px}.crumb b{color:var(--ink2);font-weight:500}
+.ttl{display:flex;align-items:flex-end;gap:18px;margin:14px 0 26px}
+.ttl .fold{--c:var(--tan);transform:scale(.9);transform-origin:0 100%}
+.ttl h1{font:650 44px/1 Geist;letter-spacing:-.04em}
+.ttl p{color:var(--ink2);margin-top:8px;font-size:16px}
+.ttl .rt{margin-left:auto;display:flex;gap:8px}
+.ghost-f{position:absolute;z-index:-1}
+.disc{right:-60px;top:-70px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFC27A,#F7941D 55%,#E5634D)}
+.pages{left:-40px;bottom:30px;width:170px;height:210px}
+.pages i{position:absolute;inset:0;border-radius:10px;background:linear-gradient(var(--c) 0 26px,transparent 26px),repeating-linear-gradient(transparent 0 40px,#d5dae2 40px 46px,transparent 46px 58px) 18px 0/130px 100% no-repeat,#fff;box-shadow:0 2px 8px rgba(16,24,40,.15)}
+.pages i:nth-child(1){--c:var(--cobalt);transform:rotate(-18deg) translate(-20px,10px)}.pages i:nth-child(2){--c:var(--coral);transform:rotate(-8deg)}.pages i:nth-child(3){--c:var(--tan);transform:rotate(2deg)}
+.wb{--ac:var(--tan);--r:32px;padding:14px;display:grid;grid-template-columns:1fr 372px;gap:14px}
+.bayc{border-radius:24px;padding:18px 18px 16px;display:flex;flex-direction:column}
+.status{display:flex;align-items:center;gap:10px;font:600 14.5px Geist}
+.status .eyebrow{margin-left:auto}
+.ring{width:22px;height:22px;border-radius:50%;background:conic-gradient(var(--tan) calc(var(--p,.6)*1turn),color-mix(in srgb,var(--ink) 12%,transparent) 0);-webkit-mask:radial-gradient(circle,transparent 6px,#000 6.5px);mask:radial-gradient(circle,transparent 6px,#000 6.5px)}
+.bay{display:grid;place-items:center;flex:1;min-height:410px;position:relative}
+.bay:before{content:"";position:absolute;left:10%;right:10%;bottom:0;height:60%;background:radial-gradient(closest-side at 50% 100%,color-mix(in srgb,var(--tan) 14%,transparent),transparent)}
+.files{display:grid;gap:8px}
+.fr{display:grid;grid-template-columns:30px 1fr 220px 92px;gap:14px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 var(--rim)}
+.ficon{width:26px;height:32px;border-radius:5px;background:linear-gradient(#fff,#eef0f3);box-shadow:0 0 0 1px var(--line),0 2px 4px -2px rgba(16,24,40,.3);position:relative}
+.ficon:after{content:"PDF";position:absolute;left:-4px;bottom:4px;padding:1px 3px;border-radius:3px;background:var(--tan);color:#fff;font:700 7px "Geist Mono"}
+.fr b{font:500 13.5px Geist}.fr small{display:block;font:500 11.5px "Geist Mono";color:var(--ink3)}
+.bar{height:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 9%,transparent);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#FFB45C,var(--tan))}
+.fr .sz{text-align:right;font:600 12.5px "Geist Mono"}.fr .sz em{display:block;font-style:normal;font-weight:500;font-size:11px;color:#C76A00}
+:root[data-theme=dark] .fr .sz em{color:#FFB45C}
+.opts{padding:22px;border-radius:24px;display:flex;flex-direction:column;gap:20px}
+.opts h3{font:600 13px "Geist Mono";color:var(--ink3);letter-spacing:.02em;margin-bottom:10px;font-weight:500}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);padding:4px;border-radius:14px;background:var(--well);box-shadow:inset 0 1px 2px rgba(16,24,40,.1),inset 0 0 0 1px var(--line)}
+.seg span{text-align:center;padding:9px 0;border-radius:10px;font:500 13.5px Geist;color:var(--ink2)}
+.seg span small{display:block;font:500 10.5px "Geist Mono";color:var(--ink3)}
+.seg span.on{background:linear-gradient(#fff,#f4f5f7);color:var(--navy);box-shadow:0 1px 2px rgba(16,24,40,.2),inset 0 1px 0 #fff}
+:root[data-theme=dark] .seg span.on{background:linear-gradient(#3a4252,#2a303c);color:#fff;box-shadow:0 1px 2px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12)}
+.tgt{display:flex;align-items:center;gap:12px}
+.tgt .fld{width:112px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line);font:600 15px "Geist Mono"}
+.tgt .fld small{color:var(--ink3);font-weight:500;font-size:12px}
+.rng{flex:1;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--tan) 34%,color-mix(in srgb,var(--ink) 10%,transparent) 34%);position:relative}
+.rng:after{content:"";position:absolute;left:34%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:linear-gradient(#fff,#eceef2);box-shadow:0 1px 3px rgba(16,24,40,.35),inset 0 -1px 0 rgba(0,0,0,.06)}
+.sw{display:flex;align-items:center;justify-content:space-between;font-size:14px;padding:3px 0}
+.sw small{display:block;color:var(--ink3);font-size:12px}
+.sw i{width:40px;height:24px;border-radius:999px;background:color-mix(in srgb,var(--ink) 14%,transparent);position:relative;flex:none;box-shadow:inset 0 1px 2px rgba(16,24,40,.15)}
+.sw i:after{content:"";position:absolute;left:2px;top:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.35)}
+.sw i.on{background:var(--tan)}.sw i.on:after{left:18px}
+.est{display:flex;justify-content:space-between;align-items:baseline;padding:14px 0 0;border-top:1px solid var(--line);font-size:13.5px;color:var(--ink2)}
+.est b{font:600 20px "Geist Mono";color:var(--ink);letter-spacing:-.03em}
+.opts .btn{width:100%;height:50px;font-size:15.5px}
+.sub2{display:flex;gap:8px}.sub2 .btn{flex:1;height:40px;font-size:13.5px}
+.bento{display:grid;grid-template-columns:1.1fr 1fr 1.4fr;gap:16px;margin-top:16px}
+.cell{padding:22px;--r:26px}
+.cell .k{font:500 12px "Geist Mono";color:var(--ink3);margin-bottom:8px;display:flex;align-items:center;gap:7px}
+.cell .k i{width:7px;height:7px;border-radius:50%;background:var(--ac)}
+.cell h4{font:600 16px Geist}
+.steps{list-style:none;display:grid;gap:12px;margin-top:14px;counter-reset:s}
+.steps li{display:flex;gap:12px;font-size:13.5px;color:var(--ink2)}
+.steps li b{display:block;color:var(--ink);font-weight:600;font-size:14px}
+.steps li:before{counter-increment:s;content:counter(s);flex:none;width:26px;height:26px;border-radius:9px;display:grid;place-items:center;font:600 12px "Geist Mono";background:var(--chip);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink)}
+.proof{display:flex;align-items:baseline;gap:8px;margin-top:12px}.proof b{font:600 40px/1 "Geist Mono";letter-spacing:-.05em}.proof span{color:var(--ink3)}
+.flat{height:34px;margin-top:14px;background:linear-gradient(var(--sky),var(--sky)) 0 100%/100% 2px no-repeat,repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 18px);border-radius:4px;position:relative}
+.flat:after{content:"";position:absolute;right:0;bottom:-3px;width:8px;height:8px;border-radius:50%;background:var(--sky);box-shadow:0 0 0 4px color-mix(in srgb,var(--sky) 25%,transparent)}
+.rel{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.rel a{border-radius:16px;padding:8px 8px 10px;text-align:center;font:500 13px Geist}
+.rel .mini-m{display:grid;place-items:center;height:96px;border-radius:12px;margin-bottom:8px;overflow:hidden}
+footer.wrap{margin:48px auto 18px;display:flex;align-items:center;justify-content:space-between;padding:14px 18px;--r:18px;font-size:13px;color:var(--ink2)}
+footer nav{display:flex;gap:18px}
+@media (max-width:760px){
+  .top{gap:10px;margin:8px 8px 0}.top nav,.top .mini,.top .cof span{display:none}
+  .wrap{width:calc(100% - 32px)}.ttl{flex-wrap:wrap}.ttl h1{font-size:34px}.ttl .rt{margin:0}
+  .wb{grid-template-columns:1fr;padding:10px}.bay{min-height:260px}.fr{grid-template-columns:26px 1fr 70px}.fr .bar{display:none}
+  .bento{grid-template-columns:1fr}
+}
+</style></head>
+<body><div class="stage">
+<div class="dots"></div>
+<i class="lt" style="--c:var(--sky);left:-200px;top:-180px;width:700px;height:600px"></i>
+<i class="lt" style="--c:var(--tan);right:-120px;top:120px;width:900px;height:800px"></i>
+<i class="lt" style="--c:var(--rose);left:-100px;top:760px;width:620px;height:520px"></i>
+<header class="top gl keep wrap">
+  <a class="logo" href="#"><i class="apex"></i>AllKit</a>
+  <nav><a class="on" href="#">Tools</a><a href="#">Families</a><a href="#">Privacy</a></nav>
+  <span class="sp"></span>
+  <div class="mini"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search 632 tools</span><kbd>⌘K</kbd></div>
+  <div class="rt"><button class="tog" aria-label="Theme"><b class="su"></b><b class="mo"></b></button><a class="cof" href="https://buymeacoffee.com/Singhaarav059"><i class="cup"></i><span>Buy me a coffee</span></a></div>
+</header>
+<main class="wrap">
+  <div class="crumb"><span>Tools</span>/<span>PDF</span>/<b>Compress PDF</b></div>
+  <div class="ttl"><span class="fold"><i></i><u></u><b></b></span><div><h1>Compress PDF</h1><p>Shrink a PDF for email or an upload limit. Text stays sharp.</p></div>
+    <div class="rt"><span class="chip" style="--c:var(--sky)"><i></i>Runs in this tab</span><span class="chip" style="--c:var(--sky)"><i></i>Works offline</span></div></div>
+  <div style="position:relative">
+    <i class="ghost-f disc"></i>
+    <section class="wb gl keep">
+      <div class="bayc well">
+        <div class="status"><span class="ring" style="--p:.66"></span>Compressing 2 of 3<span class="eyebrow">balanced · target 1 MB</span></div>
+        <div class="bay"><div data-m="compress" data-s="1.75"></div></div>
+        <div class="files">
+          <div class="fr"><span class="ficon"></span><div><b>q3-board-report.pdf</b><small>24 pages</small></div><div class="bar"><i style="width:100%"></i></div><div class="sz">1.21 MB<em>−75%</em></div></div>
+          <div class="fr"><span class="ficon"></span><div><b>site-photos-scan.pdf</b><small>58 pages</small></div><div class="bar"><i style="width:62%"></i></div><div class="sz">9.40 MB<em>working</em></div></div>
+          <div class="fr"><span class="ficon"></span><div><b>lease-signed.pdf</b><small>6 pages</small></div><div class="bar"><i style="width:0"></i></div><div class="sz">2.13 MB<em style="color:var(--ink3)">waiting</em></div></div>
+        </div>
+      </div>
+      <div class="opts">
+        <div><h3>Strength</h3><div class="seg"><span>Light<small>−30%</small></span><span class="on">Balanced<small>−70%</small></span><span>Strong<small>−85%</small></span></div></div>
+        <div><h3>Target size per file</h3><div class="tgt"><div class="fld">1.0<small>MB</small></div><div class="rng"></div></div></div>
+        <div><h3>Also</h3>
+          <div class="sw"><div>Strip hidden data<small>Metadata, thumbnails, old edits</small></div><i class="on"></i></div>
+          <div class="sw"><div>Keep bookmarks and links</div><i class="on"></i></div>
+          <div class="sw"><div>Grayscale</div><i></i></div>
+        </div>
+        <div class="est"><span>About, for all 3</span><b class="tn">16.3 → 4.1 MB</b></div>
+        <a class="btn tan" href="#">Compress 3 files</a>
+        <div class="sub2"><a class="btn ghost" href="#">Add files</a><a class="btn ghost" href="#">Download ZIP</a></div>
+      </div>
+    </section>
+  </div>
+  <section class="bento">
+    <div class="cell gl" style="--ac:var(--tan)"><div class="k"><i></i>How it works</div><h4>Three passes, all here</h4>
+      <ol class="steps"><li><div><b>Re-encode pictures</b>Photos are resampled to 150 dpi and saved as lean JPEG.</div></li><li><div><b>Subset fonts</b>Only the letters you used stay in.</div></li><li><div><b>Pack the file</b>Objects are deduplicated and compressed into streams.</div></li></ol></div>
+    <div class="cell gl" style="--ac:var(--sky)"><div class="k"><i></i>Privacy proof</div><h4>Sent over the network</h4>
+      <div class="proof"><b class="tn">0</b><span>bytes, this session</span></div><div class="flat"></div>
+      <p style="color:var(--ink2);font-size:13.5px;margin-top:14px">Turn off Wi-Fi and run it again. It still works.</p></div>
+    <div class="cell gl" style="--ac:var(--cobalt)"><div class="k"><i></i>Next machines</div><h4>Often used after this</h4>
+      <div class="rel">
+        <a class="gl" style="--r:16px"><div class="mini-m well"><div data-m="merge" data-s=".42" data-p=".74"></div></div>Merge PDF</a>
+        <a class="gl" style="--r:16px"><div class="mini-m well"><div data-m="split" data-s=".42" data-p=".9"></div></div>Split PDF</a>
+        <a class="gl" style="--r:16px"><div class="mini-m well"><div data-m="protect" data-s=".42" data-p=".7"></div></div>Protect PDF</a>
+      </div></div>
+  </section>
+</main>
+<footer class="gl wrap"><span>© 2026 AllKit · allkit.site</span><nav><a href="#">Privacy</a><a href="#">Licences</a><a href="#">Contact</a><a href="https://buymeacoffee.com/Singhaarav059">Coffee</a></nav></footer>
+</div></body></html>

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compress PDF · Colour Fields</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glass.css">
+<script src="m/core.js"></script><script src="m/compress.js"></script><script src="m/merge.js"></script><script src="m/split.js"></script><script src="m/tojpg.js"></script><script src="glass.js"></script>
+<style>
+/* Concept 2 tool page: the family's field of light, the machine behind a porthole, the result as a printed receipt. */
+body{display:grid;grid-template-columns:272px 1fr;background:none}
+.rail{position:sticky;top:12px;height:calc(100vh - 24px);margin:12px 0 12px 12px;padding:18px 12px 14px;--r:26px;display:flex;flex-direction:column;gap:6px;z-index:5}
+.rail .logo{padding:0 8px 14px}
+.rs{display:flex;align-items:center;gap:9px;height:40px;padding:0 10px;border-radius:12px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink3);font-size:13.5px;margin-bottom:10px}
+.rs span{flex:1}
+.rail h6{font:500 11.5px "Geist Mono";color:var(--ink3);padding:8px 10px 4px}
+.rail a.f{display:flex;align-items:center;gap:11px;height:34px;padding:0 10px;border-radius:11px;font:500 14px Geist;color:var(--ink2)}
+.rail a.f i{width:10px;height:10px;border-radius:3.5px;background:var(--c);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 0 3px color-mix(in srgb,var(--c) 18%,transparent)}
+.rail a.f small{margin-left:auto;font:500 11.5px "Geist Mono";color:var(--ink3)}
+.rail a.f.on{background:var(--chip);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 var(--rim)}
+.rail a.t{display:block;padding:6px 10px 6px 31px;font-size:13px;color:var(--ink3);border-radius:9px}
+.rail a.t.on{color:var(--ink);font-weight:500;background:color-mix(in srgb,var(--tan) 14%,transparent)}
+main{padding:12px 28px 24px 24px;min-width:0}
+.tb{display:flex;align-items:center;gap:12px;height:60px;margin-bottom:18px}
+.cmd{flex:1;max-width:640px;display:flex;align-items:center;gap:12px;height:52px;padding:0 10px 0 18px;--r:16px;color:var(--ink3);font-size:15px}
+.cmd span{flex:1}
+.tb .sp{flex:1}
+.field{--c:var(--tan);position:relative;isolation:isolate;border-radius:40px;padding:30px;overflow:hidden;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--c) 17%,var(--bg)),color-mix(in srgb,var(--c) 5%,var(--bg)) 65%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 22%,transparent)}
+.field:before{content:"";position:absolute;z-index:-1;right:-12%;top:-30%;width:70%;height:120%;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--c) 45%,transparent),transparent)}
+.field:after{content:"";position:absolute;z-index:-1;left:-6%;bottom:-30%;width:46%;height:80%;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--coral) 28%,transparent),transparent)}
+:root[data-theme=dark] .field{background:linear-gradient(135deg,color-mix(in srgb,var(--c) 15%,#070a0f),#070a0f 70%)}
+.wm{position:absolute;z-index:-1;right:30px;top:-40px;font:700 280px/1 Geist;letter-spacing:-.07em;color:color-mix(in srgb,var(--c) 24%,transparent);pointer-events:none}
+.hd{display:flex;align-items:flex-end;gap:18px;margin-bottom:26px}
+.hd .fold{--c:var(--tan)}
+.crumb{font:500 12.5px "Geist Mono";color:var(--ink3);margin-bottom:8px}
+.hd h1{font:650 46px/1 Geist;letter-spacing:-.045em}
+.hd p{color:var(--ink2);margin-top:8px;font-size:16px}
+.hd .rt{margin-left:auto;display:flex;gap:8px}
+.st{display:grid;grid-template-columns:1fr 330px;gap:22px;align-items:start}
+.lft{display:flex;flex-direction:column;gap:16px}
+.port{--c:var(--tan);position:relative;width:100%;aspect-ratio:1.9;border-radius:999px;padding:14px;
+  background:linear-gradient(165deg,#ffffff,#d7dbe2 38%,#f3f4f6 52%,#b3b9c3 80%,#e4e7eb);
+  box-shadow:inset 0 1px 0 #fff,inset 0 -2px 3px rgba(16,24,40,.18),0 0 0 1px rgba(31,43,77,.12),0 2px 4px rgba(16,24,40,.12),0 34px 50px -28px color-mix(in srgb,var(--c) 70%,#1F2B4D)}
+.port .win{position:relative;height:100%;border-radius:inherit;overflow:hidden;display:grid;place-items:center;
+  background:radial-gradient(70% 70% at 50% 92%,color-mix(in srgb,var(--c) 32%,#fff),color-mix(in srgb,var(--c) 6%,#f4f5f8) 72%);
+  box-shadow:inset 0 10px 20px -6px rgba(16,24,40,.38),inset 0 0 0 1px rgba(16,24,40,.2)}
+.port .win:after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(112deg,rgba(255,255,255,.5),rgba(255,255,255,.1) 24%,rgba(255,255,255,0) 36%),radial-gradient(110% 60% at 50% -24%,rgba(255,255,255,.35),rgba(255,255,255,0) 60%)}
+:root[data-theme=dark] .port{background:linear-gradient(165deg,#4a5162,#1b1f28 40%,#2c323e 55%,#12151c 85%,#323846);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 0 1px rgba(0,0,0,.6),0 34px 50px -28px color-mix(in srgb,var(--c) 60%,#000)}
+:root[data-theme=dark] .port .win{background:radial-gradient(70% 70% at 50% 92%,color-mix(in srgb,var(--c) 40%,#10141c),#0d1118 75%)}
+:root[data-theme=dark] .port .win:after{background:linear-gradient(112deg,rgba(255,255,255,.15),rgba(255,255,255,0) 34%)}
+.dock{--ac:var(--tan);--r:24px;padding:12px;display:flex;align-items:center;gap:12px}
+.seg{display:flex;padding:4px;border-radius:14px;background:var(--well);box-shadow:inset 0 1px 2px rgba(16,24,40,.1),inset 0 0 0 1px var(--line)}
+.seg span{padding:9px 14px;border-radius:10px;font:500 13.5px Geist;color:var(--ink2)}
+.seg span.on{background:linear-gradient(#fff,#f4f5f7);color:var(--navy);box-shadow:0 1px 2px rgba(16,24,40,.2),inset 0 1px 0 #fff}
+:root[data-theme=dark] .seg span.on{background:linear-gradient(#3a4252,#2a303c);color:#fff}
+.fld{height:42px;white-space:nowrap;border-radius:12px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line);font:600 14px "Geist Mono"}
+.fld small{color:var(--ink3);font:500 12px Geist}
+.dock .chip{height:42px;border-radius:12px}
+.dock .sp{flex:1}
+.dock .btn{height:46px;padding:0 22px}
+.files{--r:24px;padding:8px}
+.fr{display:grid;grid-template-columns:28px 1fr 1fr 100px;gap:14px;align-items:center;padding:10px 12px;border-radius:16px}
+.fr+.fr{border-top:1px solid var(--line);border-radius:0}
+.ficon{width:24px;height:30px;border-radius:5px;background:linear-gradient(#fff,#eef0f3);box-shadow:0 0 0 1px var(--line);position:relative}
+.ficon:after{content:"PDF";position:absolute;left:-4px;bottom:4px;padding:1px 3px;border-radius:3px;background:var(--tan);color:#fff;font:700 7px "Geist Mono"}
+.fr b{font:500 13.5px Geist}.fr small{display:block;font:500 11.5px "Geist Mono";color:var(--ink3)}
+.bar{height:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 9%,transparent);overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#FFB45C,var(--tan));border-radius:3px}
+.fr .sz{text-align:right;font:600 12.5px "Geist Mono"}
+/* receipt printer */
+.rp{position:relative;padding-top:6px}
+.head{position:relative;z-index:2;height:74px;border-radius:20px;background:linear-gradient(#3a4150,#1b2029);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.5),0 12px 24px -12px rgba(10,14,22,.6);display:flex;align-items:center;gap:10px;padding:0 16px 10px}
+.head .lcd{height:26px;padding:0 10px;border-radius:5px;background:linear-gradient(#141a26,#0b0f17);color:#FFB45C;font:600 12px "Geist Mono";display:flex;align-items:center;box-shadow:inset 0 1px 3px #000,0 1px 0 rgba(255,255,255,.12);text-shadow:0 0 6px rgba(247,148,29,.55);letter-spacing:.05em}
+.head .k{width:22px;height:13px;border-radius:7px;background:linear-gradient(#f7f8fa,#c3c8d0);box-shadow:inset 0 1px 0 #fff}
+.head .go{margin-left:auto;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffd6a0,#F7941D 55%,#b75f00);box-shadow:0 0 8px rgba(247,148,29,.7)}
+.head:after{content:"";position:absolute;left:18px;right:18px;bottom:9px;height:6px;border-radius:3px;background:#05070a;box-shadow:inset 0 2px 2px #000}
+.paper{position:relative;margin:-12px 22px 0;padding:24px 18px 18px;background:linear-gradient(#f1efe9,#fffefb 18px,#fffefb);color:#1F2B4D;font:500 11.5px/1.6 "Geist Mono";box-shadow:0 1px 2px rgba(16,24,40,.15),0 24px 30px -18px rgba(16,24,40,.45);
+  -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 8px) no-repeat,radial-gradient(circle at 6px 0,transparent 5px,#000 5.5px) bottom left/12px 8px repeat-x;mask:linear-gradient(#000 0 0) top/100% calc(100% - 8px) no-repeat,radial-gradient(circle at 6px 0,transparent 5px,#000 5.5px) bottom left/12px 8px repeat-x;padding-bottom:26px}
+.paper h5{font:600 12px "Geist Mono";text-align:center;letter-spacing:.18em}
+.paper .c{text-align:center;color:#8a91a1;font-size:10.5px}
+.paper hr{border:0;border-top:1.5px dashed #c9cdd5;margin:10px 0}
+.paper .l{display:flex;justify-content:space-between;gap:10px}.paper .l span:first-child{color:#566078}
+.paper .tot{display:flex;justify-content:space-between;align-items:baseline;font-weight:600}
+.paper .tot b{font-size:26px;letter-spacing:-.04em;padding:2px 8px;border:1.5px solid #1F2B4D;border-radius:8px}
+.bc{height:40px;margin:14px 6px 4px;background:repeating-linear-gradient(90deg,#1F2B4D 0 2px,transparent 2px 4px,#1F2B4D 4px 5px,transparent 5px 8px,#1F2B4D 8px 11px,transparent 11px 12px,#1F2B4D 12px 13px,transparent 13px 16px)}
+.rp .btn{width:100%;margin-top:16px;height:50px}
+.more{margin-top:22px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.mm{--r:26px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.mm .port{aspect-ratio:1.75;padding:9px}
+.mm h3{font:600 15px Geist;padding:0 6px;display:flex;justify-content:space-between}.mm h3 small{font:500 11.5px "Geist Mono";color:var(--ink3)}
+.sh{font:650 22px Geist;letter-spacing:-.03em;margin:30px 0 0}
+footer{margin-top:26px;display:flex;justify-content:space-between;font-size:13px;color:var(--ink3);padding:0 6px}
+footer nav{display:flex;gap:18px}
+.mob{display:none}
+@media (max-width:760px){
+  body{display:block}.rail{height:56px;margin:8px;padding:0 10px 0 12px;flex-direction:row;align-items:center}.rail .logo{padding:0}.rail>*:not(.logo):not(.mob){display:none}.rail .mob{display:flex;margin-left:auto;gap:8px}
+  main{padding:8px 16px}.tb{display:none}.field{padding:18px;border-radius:28px}.hd{flex-wrap:wrap}.hd h1{font-size:34px}.hd .rt{margin:0}
+  .st{grid-template-columns:1fr}.dock{flex-wrap:wrap}.more{grid-template-columns:1fr}
+}
+</style></head>
+<body>
+<i class="lt" style="--c:var(--sky);left:-260px;top:-200px;width:720px;height:700px"></i><i class="lt" style="--c:var(--tan);left:-200px;top:560px;width:600px;height:600px"></i>
+<aside class="rail gl keep">
+  <a class="logo" href="#"><i class="apex"></i>AllKit</a>
+  <div class="rs"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Find a tool</span><kbd>⌘K</kbd></div>
+  <h6>FAMILIES</h6>
+  <a class="f on" style="--c:var(--tan)"><i></i>PDF<small>96</small></a>
+  <a class="t">Merge PDF</a><a class="t on">Compress PDF</a><a class="t">Split PDF</a><a class="t">PDF to JPG</a><a class="t">Protect PDF</a>
+  <a class="f" style="--c:var(--coral)"><i></i>Images<small>118</small></a>
+  <a class="f" style="--c:var(--sky)"><i></i>Media<small>58</small></a>
+  <a class="f" style="--c:var(--ochre)"><i></i>Text<small>64</small></a>
+  <a class="f" style="--c:var(--cobalt)"><i></i>Data<small>47</small></a>
+  <a class="f" style="--c:var(--dev)"><i></i>Developer<small>75</small></a>
+  <a class="f" style="--c:var(--rose)"><i></i>Design<small>42</small></a>
+  <a class="f" style="--c:var(--sand)"><i></i>Files<small>23</small></a>
+  <a class="f" style="--c:var(--dev)"><i></i>Security<small>21</small></a>
+  <div class="mob"><button class="tog" aria-label="Theme"><b class="su"></b><b class="mo"></b></button><a class="cof" href="https://buymeacoffee.com/Singhaarav059"><i class="cup"></i></a></div>
+</aside>
+<main>
+  <div class="tb"><div class="cmd gl"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Find a tool, or drop a file anywhere</span><kbd>⌘K</kbd></div><span class="sp"></span><button class="tog" aria-label="Theme"><b class="su"></b><b class="mo"></b></button><a class="cof" href="https://buymeacoffee.com/Singhaarav059"><i class="cup"></i><span>Buy me a coffee</span></a></div>
+  <section class="field">
+    <span class="wm">−75%</span>
+    <div class="hd"><span class="fold"><i></i><u></u><b></b></span><div><div class="crumb">PDF / Compress PDF</div><h1>Compress PDF</h1><p>Shrink a PDF for email or an upload limit. Text stays sharp.</p></div>
+      <div class="rt"><span class="chip" style="--c:var(--sky)"><i></i>Runs in this tab</span><span class="chip" style="--c:var(--sky)"><i></i>Works offline</span></div></div>
+    <div class="st">
+      <div class="lft">
+        <div class="port"><div class="win"><div data-m="compress" data-s="1.32"></div></div></div>
+        <div class="dock gl"><div class="seg"><span>Light</span><span class="on">Balanced</span><span>Strong</span></div><div class="fld">1.0 MB<small>target</small></div><span class="chip" style="--c:var(--tan)"><i></i>Strip hidden data</span><span class="sp"></span><a class="btn tan" href="#">Compress 3 files</a></div>
+        <div class="files gl">
+          <div class="fr"><span class="ficon"></span><div><b>q3-board-report.pdf</b><small>24 pages · 4.82 MB</small></div><div class="bar"><i style="width:100%"></i></div><div class="sz">1.21 MB</div></div>
+          <div class="fr"><span class="ficon"></span><div><b>site-photos-scan.pdf</b><small>58 pages · 9.40 MB</small></div><div class="bar"><i style="width:100%"></i></div><div class="sz">2.31 MB</div></div>
+          <div class="fr"><span class="ficon"></span><div><b>lease-signed.pdf</b><small>6 pages · 2.13 MB</small></div><div class="bar"><i style="width:100%"></i></div><div class="sz">0.59 MB</div></div>
+        </div>
+      </div>
+      <div class="rp">
+        <div class="head"><span class="lcd">DONE · 3/3</span><i class="k"></i><i class="k"></i><i class="go"></i></div>
+        <div class="paper">
+          <h5>ALLKIT PRESS</h5><div class="c">08 DEC 2026 · 14:32 · THIS DEVICE</div><hr>
+          <div class="l"><span>q3-board-report</span><span>4.82 → 1.21</span></div>
+          <div class="l"><span>site-photos-scan</span><span>9.40 → 2.31</span></div>
+          <div class="l"><span>lease-signed</span><span>2.13 → 0.59</span></div><hr>
+          <div class="l"><span>Pictures re-encoded</span><span>214</span></div>
+          <div class="l"><span>Fonts subset</span><span>11</span></div>
+          <div class="l"><span>Uploaded</span><span>0 B</span></div><hr>
+          <div class="tot"><span>SAVED 12.24 MB</span><b>−75%</b></div>
+          <div class="bc"></div><div class="c">Keep the pages. Lose the weight.</div>
+        </div>
+        <a class="btn tan" href="#">Download all (ZIP)</a>
+      </div>
+    </div>
+  </section>
+  <h2 class="sh">Next machines</h2>
+  <section class="more">
+    <div class="mm gl" style="--ac:var(--tan)"><div class="port"><div class="win"><div data-m="merge" data-s=".66" data-off="1000"></div></div></div><h3>Merge PDF<small>join</small></h3></div>
+    <div class="mm gl" style="--ac:var(--tan)"><div class="port"><div class="win"><div data-m="split" data-s=".66" data-off="2200"></div></div></div><h3>Split PDF<small>cut</small></h3></div>
+    <div class="mm gl" style="--ac:var(--tan)"><div class="port"><div class="win"><div data-m="tojpg" data-s=".66" data-off="300"></div></div></div><h3>PDF to JPG<small>print</small></h3></div>
+  </section>
+  <footer><span>© 2026 AllKit · allkit.site</span><nav><a href="#">Privacy</a><a href="#">Licences</a><a href="#">Contact</a><a href="https://buymeacoffee.com/Singhaarav059">Coffee</a></nav></footer>
+</main>
+</body></html>

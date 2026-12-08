@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AllKit · Tool Apex</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glass.css">
+<script src="m/core.js"></script><script src="glass.js"></script>
+<style>
+.wrap{width:min(1360px,100% - 40px);margin:0 auto;padding:26px 0 30px}
+.hd{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+.hd h1{font:650 38px/1 Geist;letter-spacing:-.04em}.hd p{color:var(--ink2);margin-top:8px}
+.cur{display:flex;align-items:center;gap:14px;font-size:13px;color:var(--ink2)}
+.cur svg{width:32px;height:32px}
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.op{--r:28px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.op h2{font:600 18px Geist;display:flex;align-items:baseline;gap:10px}.op h2 b{font:600 13px "Geist Mono";color:var(--tan)}
+.op p{font-size:13px;color:var(--ink2);margin-top:-8px;min-height:36px}
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{height:224px;border-radius:20px;display:grid;place-items:center}
+.tile.l{background:linear-gradient(#ffffff,#f1f3f6);box-shadow:inset 0 0 0 1px rgba(31,43,77,.08)}
+.tile.d{background:linear-gradient(#10141C,#05070A);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.tile{position:relative}.tile:after{content:'180';position:absolute;right:12px;bottom:10px;font:500 9.5px 'Geist Mono';color:#8A92A5}
+.tile svg{width:180px;height:180px;border-radius:45px;box-shadow:0 2px 4px rgba(16,24,40,.2),0 24px 40px -18px rgba(16,24,40,.55)}
+.tile.d svg{box-shadow:0 0 0 1px rgba(255,255,255,.14),0 24px 40px -18px rgba(0,0,0,.9)}
+.sizes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sz{display:flex;align-items:flex-end;justify-content:space-around;gap:10px;padding:14px 10px 10px;border-radius:16px;height:96px}
+.sz.l{background:#fff;box-shadow:inset 0 0 0 1px rgba(31,43,77,.08)}.sz.d{background:#05070A;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.sz figure{display:flex;flex-direction:column;align-items:center;gap:6px}
+.sz figcaption{font:500 9.5px "Geist Mono";color:#8A92A5}
+.sz svg{display:block}
+.sz.d svg{box-shadow:0 0 0 .5px rgba(255,255,255,.2)}
+.lock{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lk{height:76px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:12px;font:650 26px Geist;letter-spacing:-.03em}
+.lk svg{width:38px;height:38px}
+.lk.l{background:#fff;color:#1F2B4D;box-shadow:inset 0 0 0 1px rgba(31,43,77,.08)}.lk.d{background:#05070A;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.lk.d svg{box-shadow:0 0 0 1px rgba(255,255,255,.16);border-radius:10px}
+.lk small{font:500 12px "Geist Mono";letter-spacing:0;color:#8A92A5;margin-left:4px;align-self:center}
+.px{display:flex;gap:10px;align-items:center;font:500 11px "Geist Mono";color:var(--ink3)}
+.px img,.px canvas{width:64px;height:64px;image-rendering:pixelated;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line)}
+@media (max-width:1100px){.opts{grid-template-columns:1fr}}
+</style></head>
+<body><div class="stage">
+<div class="dots"></div>
+<i class="lt" style="--c:var(--tan);left:-120px;top:-100px;width:700px;height:600px"></i>
+<i class="lt" style="--c:var(--sky);right:-120px;top:200px;width:700px;height:700px"></i>
+<main class="wrap">
+  <div class="hd"><div><span class="eyebrow">Apex, made tool-centric · same navy tile, white strokes, one tangerine part</span><h1 style="margin-top:10px">The A becomes a tool.</h1><p>Three evolutions of Apex. Each keeps the A's silhouette and its tangerine crossbar, and stays an A at 16 px.</p></div>
+    <div class="cur"><span id="now"></span>today's Apex<button class="tog" aria-label="Theme"><b class="su"></b><b class="mo"></b></button></div></div>
+  <section class="opts" id="o"></section>
+</main></div>
+<script>
+const N="#1F2B4D",T="#F7941D",W="#fff";
+const tile=(b,r=8)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="${r}" fill="${N}"/>${b}</svg>`;
+const MARKS={
+apex:`<path d="M12 18.7h8" stroke="${T}" stroke-width="3"/><path d="M9.6 23.4 16 8.9l6.4 14.5" fill="none" stroke="${W}" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>`,
+/* A · Divider: two tapered legs on a pivot; the tangerine bow is the crossbar and the hinge that sets the gap */
+divider:`<path d="M11.7 19.9Q16 17.6 20.3 19.9" fill="none" stroke="${T}" stroke-width="2.4" stroke-linecap="round"/><path fill="${W}" d="M14.3 9.6 17.6 11.2 12.3 22.3 9.8 24.9 9.5 24.8 9.5 20.9Z"/><path fill="${W}" d="M17.7 9.6 14.4 11.2 19.7 22.3 22.2 24.9 22.5 24.8 22.5 20.9Z"/><circle cx="16" cy="10.2" r="2.9" fill="${N}" stroke="${W}" stroke-width="1.9"/><circle cx="16" cy="10.2" r=".9" fill="${T}"/><rect x="15.15" y="4.4" width="1.7" height="3.4" rx=".85" fill="${W}"/>`,
+/* B · Multitool: the legs are the two handles; the crossbar is the blade, swung open on its rivet */
+multitool:`<path d="M9.8 24 15.4 9.6M16.6 9.6l5.6 14.4" fill="none" stroke="${W}" stroke-width="3.7" stroke-linecap="round"/><circle cx="16" cy="9.4" r="2.3" fill="${W}"/><circle cx="16" cy="9.4" r=".85" fill="${N}"/><path fill="${T}" d="M11.9 17.2H20.4L22 18.4Q17.8 20.6 11.9 20.3Z"/><circle cx="12.9" cy="18.7" r=".95" fill="${N}"/>`,
+/* C · Folded sheets: two leaves lean into an A; a tangerine paperclip holds them as the crossbar */
+sheets:`<path fill="#C9D3E6" d="M16.9 8.1 20.1 8.1 24.2 24.6 20.4 24.6Z"/><path fill="${W}" d="M15 8.1 18.3 8.1 11.6 24.6 7.8 24.6Z"/><path fill="#AEBBD3" d="M18.3 8.1 16.9 8.1 17.6 10.1Z"/><path d="M14.2 18.6H20.3a1.25 1.25 0 0 1 0 2.5H11.4a2.25 2.25 0 0 1 0-4.5H19.6" fill="none" stroke="${T}" stroke-width="1.6" stroke-linecap="round"/>`};
+const OPTS=[["divider","A","Divider","Two tapered legs on a pivot, like a pair of dividers; the tangerine bow sets the gap. Says: measured, precise."],
+["multitool","B","Multitool","The legs are the handles, the crossbar is a blade swung open on its rivet. Says: one kit, many tools."],
+["sheets","C","Folded sheets","Two leaves lean into an A; a tangerine paperclip is the crossbar. Says: your files, held together."]];
+document.getElementById("now").innerHTML=tile(MARKS.apex);
+const o=document.getElementById("o");
+for(const [k,l,t,d] of OPTS){const s=tile(MARKS[k]),fig=(z,c)=>`<figure>${s.replace("<svg ",`<svg width="${z}" height="${z}" style="border-radius:${z/4}px" `)}<figcaption>${z}</figcaption></figure>`,row=c=>`<div class="sz ${c}">${[16,32,64].map(z=>fig(z,c)).join("")}</div>`;
+o.insertAdjacentHTML("beforeend",`<article class="op gl" style="--ac:${T}"><h2><b>${l}</b>${t}</h2><p>${d}</p>
+<div class="hero"><div class="tile l">${s}</div><div class="tile d">${s}</div></div>
+<div class="sizes">${row("l")}${row("d")}</div>
+<div class="lock"><div class="lk l">${s}AllKit</div><div class="lk d">${s}AllKit</div></div>
+<div class="px"><canvas data-k="${k}" width="16" height="16"></canvas><span>16 px, pixel for pixel (shown ×4)</span></div></article>`)}
+/* draw each mark at a true 16 px so its legibility can be judged without browser smoothing tricks */
+document.querySelectorAll("canvas[data-k]").forEach(c=>{const i=new Image();i.onload=()=>c.getContext("2d").drawImage(i,0,0,16,16);i.src="data:image/svg+xml,"+encodeURIComponent(tile(MARKS[c.dataset.k],4))});
+</script>
+</body></html>
