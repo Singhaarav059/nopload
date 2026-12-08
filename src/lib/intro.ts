@@ -40,20 +40,23 @@ function pieces(text: string, lang: string): string[] {
   return Array.from(new Seg(lang, { granularity: words ? "word" : "grapheme" }).segment(text), (s) => s.segment);
 }
 
+// A beat's twins: the sharp copy and the blurred one it focuses out of (intro.css: blur is never animated).
+const tw = (x: string, cls = "") => `<i class="lx-s${cls}">${x}</i><i class="lx-b${cls}">${x}</i>`;
+
 function markup(w: IntroWords, lang: string) {
   const parts = pieces(w.query, lang);
   // the typing fits in INTRO.typeSpan whatever the length
   const step = Math.min(38, Math.round(INTRO.typeSpan / Math.max(1, parts.length - 1)));
-  const q = parts.map((p, i) => `<span style="--i:${i}">${esc(p)}</span>`).join("");
-  const chips = w.chips.map((c, i) => `<span class="lx-chip lx-c${i}">${i === 2 ? "<i></i>" : ""}${esc(c)}</span>`).join("");
-  const cards = ["PDF", "JPG", "MP4"].map((c, i) => `<b class="lx-card lx-k${i}"><i>${c}</i><u></u><u></u><u></u></b>`).join("");
+  const q = parts.map((p, i) => `<span style="--i:${i}">${tw(esc(p))}</span>`).join("");
+  const chips = w.chips.map((c, i) => `<span class="lx-cw lx-c${i}">${tw(`${i === 2 ? "<b></b>" : ""}${esc(c)}`, " lx-chip")}</span>`).join("");
+  const cards = ["PDF", "JPG", "MP4"].map((c, i) => `<b class="lx-slot lx-k${i}">${tw(`<em>${c}</em><u></u><u></u><u></u>`, " lx-card")}</b>`).join("");
   return (
     `<div class="lx-bg"></div><div class="lx-glow"></div><div class="lx-stage">` +
-    `<div class="lx-mark"><svg viewBox="0 0 ${MARK.view} ${MARK.view}"><rect width="32" height="32" rx="${MARK.radius}" fill="${BRAND_NAVY}"/>${markBody()}</svg></div>` +
-    `<div class="lx-pill"><div class="lx-surf"><i class="lx-l"></i><i class="lx-m"></i><i class="lx-r"></i></div><i class="lx-dot"></i>` +
-    `<svg class="lx-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>` +
-    `<span class="lx-q" style="--st:${step}ms">${q}</span><i class="lx-caret"></i></div>` +
-    `<div class="lx-chips"><div class="lx-roll">${chips}</div></div>` +
+    `<div class="lx-mark"><div class="lx-mark-t">${tw(`<svg viewBox="0 0 ${MARK.view} ${MARK.view}"><rect width="32" height="32" rx="${MARK.radius}" fill="${BRAND_NAVY}"/>${markBody()}</svg>`)}</div></div>` +
+    `<div class="lx-pill"><div class="lx-surf"><i class="lx-l"></i><i class="lx-m"></i><i class="lx-r"></i></div><div class="lx-pill-t"><i class="lx-dot">${tw("<u></u>")}</i>` +
+    `<span class="lx-icon">${tw(`<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`)}</span>` +
+    `<span class="lx-q" style="--st:${step}ms">${q}</span><i class="lx-caret"></i></div></div>` +
+    `<div class="lx-chips"><div class="lx-chips-t"><div class="lx-roll">${chips}</div></div></div>` +
     `<div class="lx-cards">${cards}</div></div>`
   );
 }
@@ -86,8 +89,8 @@ var ev=["pointerdown","keydown","wheel","touchstart"];
 function off(){for(var i=0;i<ev.length;i++)removeEventListener(ev[i],skip,true);removeEventListener("scroll",skip,true)}
 for(var i=0;i<ev.length;i++)addEventListener(ev[i],skip,{capture:true,passive:ev[i]!=="pointerdown"});
 addEventListener("scroll",skip,{capture:true,passive:true});
-el.addEventListener("animationend",function(e){if(e.animationName==="lx-bg-out"||e.animationName==="lx-skip")bye()});
-function caret(){var c=el.querySelector(".lx-caret"),q=el.querySelectorAll(".lx-q span");if(!c||!q.length||!c.animate)return;
+el.addEventListener("animationend",function(e){if(e.animationName==="lx-bg-out"||(e.animationName==="lx-fade-out"&&e.target===el))bye()});
+function caret(){var c=el.querySelector(".lx-caret"),q=el.querySelectorAll(".lx-q > span");if(!c||!q.length||!c.animate)return;
 var p=pill.getBoundingClientRect(),rtl=getComputedStyle(pill).direction==="rtl",b=q[0].getBoundingClientRect(),st=parseFloat(getComputedStyle(el.querySelector(".lx-q")).getPropertyValue("--st"))||38,k=[],T=${INTRO.typeAt},L=(q.length-1)*st+160;
 var z=p.width/(pill.offsetWidth||p.width);
 k.push({transform:"translateX("+((rtl?b.right:b.left)-p.left)/z+"px)",offset:0});
@@ -102,8 +105,9 @@ g.style.cssText="left:"+a.left+"px;top:"+a.top+"px;width:"+a.width+"px;height:"+
 el.insertBefore(g,el.querySelector(".lx-stage"));
 var ga=g.animate([{opacity:1,transform:"translate("+(b.left-a.left)+"px,"+(b.top-a.top)+"px) scale("+b.width/a.width+","+b.height/a.height+")"},{opacity:1,transform:"none",offset:.75},{opacity:0,transform:"none"}],{duration:D,easing:E,fill:"forwards"});ga.startTime=T;
 var ir=i.getBoundingClientRect(),ox=rtl?qr.right:qr.left,tx=rtl?ir.right-parseFloat(ic.paddingRight):ir.left+parseFloat(ic.paddingLeft),sc=parseFloat(ic.fontSize)/parseFloat(getComputedStyle(qq).fontSize);
-pill.style.transformOrigin=(ox-b.left)+"px 50%";
-var pa=pill.animate([{opacity:1,filter:"blur(0px)",transform:"none"},{opacity:1,offset:.45},{opacity:0,filter:"blur(4px)",transform:"translate("+(tx-ox)+"px,"+(a.top+a.height/2-b.top-b.height/2)+"px) scale("+sc+")"}],{duration:D,easing:E,fill:"forwards"});pa.startTime=T;
+var pt=el.querySelector(".lx-pill-t");pt.style.transformOrigin=(ox-b.left)+"px 50%";
+var pa=pt.animate([{transform:"none"},{transform:"translate("+(tx-ox)+"px,"+(a.top+a.height/2-b.top-b.height/2)+"px) scale("+sc+")"}],{duration:D,easing:E,fill:"forwards"});pa.startTime=T;
+var pf=pill.animate([{opacity:1},{opacity:1,offset:.45},{opacity:0}],{duration:D,easing:E,fill:"forwards"});pf.startTime=T;
 var sa=el.querySelector(".lx-surf").animate([{opacity:0},{opacity:0}],{duration:D,fill:"forwards"});sa.startTime=T;
 el.classList.add("lx-home")}
 setTimeout(function(){now();caret()},${INTRO.typeAt - 200});

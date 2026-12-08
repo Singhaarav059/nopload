@@ -1,12 +1,17 @@
 /* ===================================================================================================
    LAUNCH INTRO (src/lib/intro.ts adds <allkit-intro> and its parts; this file is the whole timeline).
    One clock: every delay below is ms from the layer's first frame. Every beat is a focus pull, as in the
-   reference: blur (10-12 px, on small layers only), scale from 0.92 and opacity together, eased out,
-   never overshooting. Moves only transform, opacity and filter; the full-screen layers only fade.
+   reference: blur (6-14 px), scale from 0.92 and opacity together, eased out, never overshooting.
      0     a dot                         1220  chips roll past to the match (Compress PDF)
      260   the dot grows into the pill   1540  file cards fan in
      760   the query types in            1760  the mark lands, a soft sapphire light behind it
      2200  everything dissolves; on home the pill carries into the real search (the script's FLIP)
+
+   All of it runs on the compositor, so the page loading underneath can't make it stutter (checked in a
+   Chrome trace). Chrome never composites an animated blur, so nothing animates `filter`: each beat holds
+   two copies of itself (twins), .lx-s sharp and .lx-b blurred once (a static filter), and the focus pull
+   is a crossfade from the blurred twin to the sharp one while the beat itself scales and fades in.
+   Each element has one animation per property (two on the same property would also leave the compositor).
    Sizes are in --k (1px on a desktop; less on a phone, so the composition keeps its proportions).
    =================================================================================================== */
 
@@ -22,42 +27,53 @@ allkit-intro {
   position: fixed; inset: 0; z-index: 2147483000; display: block; contain: strict;
   font-family: var(--b-sans); color: var(--b-ink); -webkit-user-select: none; user-select: none; cursor: default;
 }
-allkit-intro.lx-skip { animation: lx-skip 220ms var(--lx-o) forwards; pointer-events: none; }
-@keyframes lx-skip { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
+allkit-intro.lx-skip { animation: lx-fade-out 220ms var(--lx-o) forwards; pointer-events: none; }
+@keyframes lx-fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+/* twins: the sharp copy over its blurred copy; a beat's twins take the beat's own timing (inherit) */
+.lx-s, .lx-b { display: block; animation-duration: inherit; animation-delay: inherit; animation-timing-function: inherit; animation-fill-mode: both; }
+.lx-s { animation-name: lx-s-in; }
+.lx-b { position: absolute; inset: 0; filter: blur(var(--bl, 12px)); animation-name: lx-b-in; }
+@keyframes lx-s-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lx-b-in { from { opacity: 1; } to { opacity: 0; } }
+
+/* the beats: in (rise, grow, fade in; the twins crossfade) and out (fade, shrink, together) */
+@keyframes lx-in { from { opacity: 0; transform: translateY(10px) scale(0.92); } to { opacity: 1; transform: none; } }
+@keyframes lx-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.92); } }
 
 /* the canvas lifts a beat after the dissolve starts, so the pill travels over it and the page is there as it lands */
 .lx-bg { position: absolute; inset: 0; background: var(--b-bg); animation: lx-bg-out 380ms var(--lx-io) 2240ms both; }
-@keyframes lx-bg-out { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
-/* the logo beat's light: one soft sapphire falloff behind the centre, the hero's hue */
+@keyframes lx-bg-out { from { opacity: 1; } to { opacity: 0; } }
+/* the logo beat's light: one soft sapphire falloff behind the centre, the hero's hue (1700 → 2500) */
 .lx-glow { position: absolute; inset: 0; background: radial-gradient(closest-side at 50% 50%, rgb(23 70 162 / 0.13), rgb(23 70 162 / 0.05) 55%, transparent);
-  opacity: 0; animation: lx-glow-in 520ms var(--lx-o) 1700ms forwards, lx-fade-out 300ms var(--lx-o) 2200ms forwards; }
+  animation: lx-glow 800ms linear 1700ms both; }
 :root[data-theme="dark"] .lx-glow { background: radial-gradient(closest-side at 50% 50%, rgb(59 130 246 / 0.16), rgb(59 130 246 / 0.05) 55%, transparent); }
-@keyframes lx-glow-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lx-glow { 0% { opacity: 0; animation-timing-function: var(--lx-o); } 60%, 62.5% { opacity: 1; animation-timing-function: var(--lx-o); } 100% { opacity: 0; } }
 
 /* the camera: a slow push in, settled (scale 1, crisp) before the dissolve */
 .lx-stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(22 * var(--k)); animation: lx-cam 2200ms var(--lx-o) both; }
 @keyframes lx-cam { from { transform: scale(0.975); } }
 
-/* generic beats: a focus pull in, and out together (62% of the bg's 420) */
-@keyframes lx-in { from { opacity: 0; filter: blur(12px); transform: translateY(calc(10 * var(--k))) scale(0.92); } }
-@keyframes lx-out { from { opacity: 1; filter: blur(0); transform: none; } to { opacity: 0; filter: blur(10px); transform: scale(0.92); } }
-@keyframes lx-fade-in { from { opacity: 0; } }
-@keyframes lx-fade-out { from { opacity: 1; } to { opacity: 0; } }
-
 /* ---------------------------------------------------------------- the mark lands */
-.lx-mark { width: calc(84 * var(--k)); height: calc(84 * var(--k)); flex: none; animation: lx-land 440ms var(--lx-o) 1760ms both, lx-out 260ms var(--lx-o) 2200ms forwards; }
-.lx-mark svg { display: block; width: 100%; height: 100%; border-radius: 22%; box-shadow: 0 calc(14 * var(--k)) calc(30 * var(--k)) calc(-14 * var(--k)) rgb(9 23 71 / 0.5); }
-@keyframes lx-land { from { opacity: 0; filter: blur(14px); transform: translateY(calc(-14 * var(--k))) scale(1.16); } }
+.lx-mark { width: calc(84 * var(--k)); height: calc(84 * var(--k)); flex: none; animation: lx-out 260ms var(--lx-o) 2200ms forwards; }
+.lx-mark-t { position: relative; width: 100%; height: 100%; --bl: 14px; animation: lx-land 440ms var(--lx-o) 1760ms both; }
+.lx-mark svg { display: block; width: 100%; height: 100%; border-radius: 22%; }
+.lx-mark .lx-s svg { box-shadow: 0 calc(14 * var(--k)) calc(30 * var(--k)) calc(-14 * var(--k)) rgb(9 23 71 / 0.5); }
+@keyframes lx-land { from { opacity: 0; transform: translateY(-14px) scale(1.16); } to { opacity: 1; transform: none; } }
 
 /* ---------------------------------------------------------------- the pill */
 .lx-pill { position: relative; width: var(--lx-w); height: var(--lx-h); flex: none; animation: lx-pill-out 420ms var(--lx-o) 2200ms forwards; }
-@keyframes lx-pill-out { 0% { opacity: 1; filter: blur(0); transform: none; } 40% { opacity: 1; } 100% { opacity: 0; filter: blur(8px); transform: scale(1.06); } }
+.lx-pill-t { position: absolute; inset: 0; }
+@keyframes lx-pill-out { 0% { opacity: 1; transform: none; } 40% { opacity: 1; } 100% { opacity: 0; transform: scale(1.06); } }
 /* on home the script carries the pill into the real search instead (a FLIP, Web Animations on the same clock) */
 allkit-intro.lx-home .lx-pill { animation: none; }
 .lx-ghost { position: absolute; left: 0; top: 0; opacity: 0; transform-origin: 0 0; pointer-events: none; }
 /* the surface: two round caps and a middle, so it grows out of the dot without stretching its corners */
 .lx-surf { position: absolute; inset: 0; filter: drop-shadow(0 0 0.6px rgb(31 43 77 / 0.35)) drop-shadow(0 calc(14 * var(--k)) calc(22 * var(--k)) rgb(16 24 40 / 0.12)); }
 .lx-surf i { position: absolute; top: 0; height: 100%; background: var(--b-raised); }
+/* the first beats start on the very first frame, before Chrome has given them layers of their own;
+   promoted up front, they start on the compositor too (seen in the trace) */
+.lx-surf i, .lx-dot, .lx-dot > i { will-change: transform, opacity; }
 .lx-l, .lx-r { width: var(--lx-h); border-radius: 50%; animation: 520ms var(--lx-e) 260ms both; }
 .lx-l { left: 0; animation-name: lx-cap-l; }
 .lx-r { right: 0; animation-name: lx-cap-r; }
@@ -65,59 +81,76 @@ allkit-intro.lx-home .lx-pill { animation: none; }
 @keyframes lx-cap-l { from { transform: translateX(calc((var(--lx-w) - var(--lx-h)) / 2)) scale(0.16); } }
 @keyframes lx-cap-r { from { transform: translateX(calc((var(--lx-h) - var(--lx-w)) / 2)) scale(0.16); } }
 @keyframes lx-mid { from { transform: scale(0, 0.16); } }
-/* the dot: focuses in, then swells into the surface as it fades */
-.lx-dot { position: absolute; left: 50%; top: 50%; width: calc(14 * var(--k)); height: calc(14 * var(--k)); margin: calc(-7 * var(--k)) 0 0 calc(-7 * var(--k)); border-radius: 50%; background: var(--b-ink);
-  animation: lx-dot-in 300ms var(--lx-o) both, lx-dot-out 240ms var(--lx-o) 280ms forwards; }
-@keyframes lx-dot-in { from { opacity: 0; filter: blur(8px); transform: scale(0.4); } }
-@keyframes lx-dot-out { from { opacity: 1; filter: blur(0); transform: none; } to { opacity: 0; filter: blur(3px); transform: scale(4); } }
-.lx-icon { position: absolute; inset-inline-start: calc(28 * var(--k)); top: 50%; width: calc(30 * var(--k)); height: calc(30 * var(--k)); margin-top: calc(-15 * var(--k)); fill: none; stroke: var(--b-ink-3); stroke-width: 1.8; stroke-linecap: round;
-  animation: lx-in 340ms var(--lx-o) 560ms both; }
+/* the dot: focuses in (0 → 280), then swells into the surface as it fades (→ 520) */
+.lx-dot { position: absolute; left: 50%; top: 50%; width: calc(14 * var(--k)); height: calc(14 * var(--k)); margin: calc(-7 * var(--k)) 0 0 calc(-7 * var(--k)); --bl: 6px; animation: lx-dot 520ms linear both; }
+.lx-dot > i { animation-duration: 280ms; animation-delay: 0ms; animation-timing-function: var(--lx-o); }
+.lx-dot u { display: block; width: calc(14 * var(--k)); height: calc(14 * var(--k)); border-radius: 50%; background: var(--b-ink); }
+@keyframes lx-dot { 0% { opacity: 0; transform: scale(0.4); animation-timing-function: var(--lx-o); } 54% { opacity: 1; transform: none; animation-timing-function: var(--lx-o); } 100% { opacity: 0; transform: scale(2.6); } }
+.lx-icon { position: absolute; inset-inline-start: calc(28 * var(--k)); top: 50%; width: calc(30 * var(--k)); height: calc(30 * var(--k)); margin-top: calc(-15 * var(--k)); --bl: 8px; animation: lx-in 340ms var(--lx-o) 560ms both; }
+.lx-icon svg { display: block; width: calc(30 * var(--k)); height: calc(30 * var(--k)); fill: none; stroke: var(--b-ink-3); stroke-width: 1.8; stroke-linecap: round; }
 .lx-q { position: absolute; inset-inline-start: calc(76 * var(--k)); inset-inline-end: calc(28 * var(--k)); top: 0; height: 100%; display: flex; align-items: center; white-space: pre; overflow: hidden;
   font-size: max(20px, calc(40 * var(--k))); font-weight: 500; letter-spacing: -0.03em; }
-.lx-q span { display: inline-block; animation: lx-type 260ms var(--lx-o) both; animation-delay: calc(760ms + var(--i) * var(--st, 38ms)); }
-@keyframes lx-type { from { opacity: 0; filter: blur(10px); transform: translateY(0.2em) scale(0.92); } }
-/* the caret: glided behind the letters by the script; here it only appears and leaves */
+/* each letter (or word) focuses in */
+.lx-q > span { position: relative; display: inline-block; --bl: 10px; animation: lx-type 280ms var(--lx-o) both; animation-delay: calc(760ms + var(--i) * var(--st, 38ms)); }
+@keyframes lx-type { from { opacity: 0; transform: translateY(5px) scale(0.92); } to { opacity: 1; transform: none; } }
+/* the caret: glided behind the letters by the script; here it only appears and leaves (620 → 1700) */
 .lx-caret { position: absolute; left: 0; top: 50%; width: max(2px, calc(3 * var(--k))); height: calc(40 * var(--k)); margin: calc(-20 * var(--k)) 0 0 calc(2 * var(--k)); border-radius: 2px; background: var(--b-tan);
-  animation: lx-fade-in 200ms var(--lx-o) 620ms both, lx-fade-out 200ms var(--lx-o) 1500ms forwards; }
+  animation: lx-caret 1080ms linear 620ms both; }
+@keyframes lx-caret { 0% { opacity: 0; animation-timing-function: var(--lx-o); } 18.5%, 81.5% { opacity: 1; animation-timing-function: var(--lx-o); } 100% { opacity: 0; } }
 
 /* ---------------------------------------------------------------- chips roll to the match */
 /* a three-row window: the chip in focus is sharp, its neighbours blurred and faint above and below */
 .lx-chips { position: relative; width: var(--lx-w); height: calc(var(--chip-step) * 2 + var(--chip-h)); margin: calc(-18 * var(--k)) 0; flex: none;
   -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
-  animation: lx-in 380ms var(--lx-o) 1220ms both, lx-out 260ms var(--lx-o) 2200ms forwards; }
+  animation: lx-out 260ms var(--lx-o) 2200ms forwards; }
+.lx-chips-t { position: absolute; inset: 0; animation: lx-in 380ms var(--lx-o) 1220ms both; }
 .lx-roll { position: absolute; left: 0; right: 0; top: var(--chip-step); animation: lx-roll 640ms 1240ms both; }
 @keyframes lx-roll {
   0%, 26% { transform: translateY(0); animation-timing-function: var(--lx-io); }
   56%, 66% { transform: translateY(calc(-1 * var(--chip-step))); animation-timing-function: var(--lx-io); }
   100% { transform: translateY(calc(-2 * var(--chip-step))); }
 }
-.lx-chip { position: absolute; left: 50%; display: inline-flex; align-items: center; gap: 0.5em; height: var(--chip-h); padding: 0 0.95em; border-radius: 999px; white-space: nowrap;
-  background: var(--b-raised); box-shadow: 0 0 0 1px var(--b-line), 0 6px 16px -8px rgb(16 24 40 / 0.2); font-size: max(14px, calc(19 * var(--k))); font-weight: 500; letter-spacing: -0.01em; animation: 640ms 1240ms both; }
-.lx-c0 { top: 0; transform: translateX(-50%); animation-name: lx-f0; }
-.lx-c1 { top: var(--chip-step); transform: translateX(-50%); animation-name: lx-f1; }
-.lx-c2 { top: calc(2 * var(--chip-step)); transform: translateX(-50%); animation-name: lx-f2; }
-.lx-c2 i { width: 0.4em; height: 0.4em; border-radius: 50%; background: var(--b-tan); }
-.lx-c2::after { content: ""; position: absolute; inset: -4px; border-radius: inherit; box-shadow: 0 0 0 2px var(--b-tan); opacity: 0; animation: lx-ring 280ms var(--lx-o) 1880ms forwards; }
+.lx-cw { position: absolute; left: 50%; transform: translateX(-50%); --bl: 6px; animation: 640ms linear 1240ms both; }
+.lx-cw > i { animation-duration: 640ms; animation-delay: 1240ms; animation-timing-function: linear; }
+.lx-chip { display: inline-flex; align-items: center; gap: 0.5em; height: var(--chip-h); padding: 0 0.95em; border-radius: 999px; white-space: nowrap;
+  background: var(--b-raised); box-shadow: 0 0 0 1px var(--b-line), 0 6px 16px -8px rgb(16 24 40 / 0.2); font-size: max(14px, calc(19 * var(--k))); font-weight: 500; letter-spacing: -0.01em; }
+.lx-c0 { top: 0; animation-name: lx-f0; }
+.lx-c1 { top: var(--chip-step); animation-name: lx-f1; }
+.lx-c2 { top: calc(2 * var(--chip-step)); animation-name: lx-f2; }
+.lx-c0 > .lx-s { animation-name: lx-f0s; } .lx-c0 > .lx-b { animation-name: lx-f0b; }
+.lx-c1 > .lx-s { animation-name: lx-f1s; } .lx-c1 > .lx-b { animation-name: lx-f1b; }
+.lx-c2 > .lx-s { animation-name: lx-f2s; } .lx-c2 > .lx-b { animation-name: lx-f2b; }
+.lx-c2 .lx-chip b { width: 0.4em; height: 0.4em; border-radius: 50%; background: var(--b-tan); }
+.lx-c2::after { content: ""; position: absolute; inset: -4px; border-radius: 999px; box-shadow: 0 0 0 2px var(--b-tan); opacity: 0; animation: lx-ring 280ms var(--lx-o) 1880ms forwards; }
 @keyframes lx-ring { from { opacity: 0; transform: scale(1.1); } to { opacity: 1; transform: none; } }
-@keyframes lx-f0 { 0%, 30% { opacity: 1; filter: blur(0); } 56%, 100% { opacity: 0.3; filter: blur(6px); } }
-@keyframes lx-f1 { 0%, 26% { opacity: 0.3; filter: blur(6px); } 52%, 70% { opacity: 1; filter: blur(0); } 96%, 100% { opacity: 0.3; filter: blur(6px); } }
-@keyframes lx-f2 { 0%, 66% { opacity: 0.3; filter: blur(6px); } 96%, 100% { opacity: 1; filter: blur(0); } }
+/* focus: the wrapper's opacity (faint when out of focus); s and b: which twin shows */
+@keyframes lx-f0 { 0%, 30% { opacity: 1; } 56%, 100% { opacity: 0.3; } }
+@keyframes lx-f0s { 0%, 30% { opacity: 1; } 56%, 100% { opacity: 0; } }
+@keyframes lx-f0b { 0%, 30% { opacity: 0; } 56%, 100% { opacity: 1; } }
+@keyframes lx-f1 { 0%, 26% { opacity: 0.3; } 52%, 70% { opacity: 1; } 96%, 100% { opacity: 0.3; } }
+@keyframes lx-f1s { 0%, 26% { opacity: 0; } 52%, 70% { opacity: 1; } 96%, 100% { opacity: 0; } }
+@keyframes lx-f1b { 0%, 26% { opacity: 1; } 52%, 70% { opacity: 0; } 96%, 100% { opacity: 1; } }
+@keyframes lx-f2 { 0%, 66% { opacity: 0.3; } 96%, 100% { opacity: 1; } }
+@keyframes lx-f2s { 0%, 66% { opacity: 0; } 96%, 100% { opacity: 1; } }
+@keyframes lx-f2b { 0%, 66% { opacity: 1; } 96%, 100% { opacity: 0; } }
 
 /* ---------------------------------------------------------------- file cards fan in */
 .lx-cards { position: relative; width: var(--lx-w); height: calc(200 * var(--k)); flex: none; animation: lx-out 260ms var(--lx-o) 2200ms forwards; }
-.lx-card { position: absolute; left: 50%; top: calc(8 * var(--k)); width: calc(145 * var(--k)); height: calc(185 * var(--k)); margin-left: calc(-72.5 * var(--k)); padding: calc(18 * var(--k)) calc(16 * var(--k));
-  border-radius: calc(18 * var(--k)); background: var(--b-raised); box-shadow: 0 0 0 1px var(--b-line), 0 calc(20 * var(--k)) calc(36 * var(--k)) calc(-20 * var(--k)) rgb(16 24 40 / 0.35); animation: 480ms var(--lx-o) both; }
-.lx-card i { display: block; width: max-content; margin-bottom: calc(20 * var(--k)); padding: 0 0.45em; border-radius: 0.3em; font: 700 max(10px, calc(18 * var(--k)))/1.6 var(--b-sans); font-style: normal; letter-spacing: 0.02em; color: #FFFFFF; }
+/* the slot carries the card's place in the fan and rises into it; its twins focus */
+.lx-slot { position: absolute; left: 50%; top: calc(8 * var(--k)); width: calc(145 * var(--k)); height: calc(185 * var(--k)); margin-left: calc(-72.5 * var(--k)); --bl: 12px; animation: lx-deal 480ms var(--lx-o) both; }
+.lx-card { height: 100%; padding: calc(18 * var(--k)) calc(16 * var(--k)); border-radius: calc(18 * var(--k)); background: var(--b-raised);
+  box-shadow: 0 0 0 1px var(--b-line), 0 calc(20 * var(--k)) calc(36 * var(--k)) calc(-20 * var(--k)) rgb(16 24 40 / 0.35); }
+.lx-card em { display: block; width: max-content; margin-bottom: calc(20 * var(--k)); padding: 0 0.45em; border-radius: 0.3em; font: 700 max(10px, calc(18 * var(--k)))/1.6 var(--b-sans); font-style: normal; letter-spacing: 0.02em; color: #FFFFFF; }
 .lx-card u { display: block; height: calc(7 * var(--k)); margin-top: calc(12 * var(--k)); border-radius: 4px; background: var(--b-line); }
 .lx-card u:last-child { width: 60%; }
-.lx-k0 { transform: translate(calc(-108 * var(--k)), 0) rotate(-9deg) scale(1); animation-name: lx-deal; animation-delay: 1540ms; }
-.lx-k1 { transform: translate(0, calc(-8 * var(--k))) rotate(0deg) scale(1); z-index: 1; animation-name: lx-deal; animation-delay: 1610ms; }
-.lx-k2 { transform: translate(calc(108 * var(--k)), 0) rotate(9deg) scale(1); animation-name: lx-deal; animation-delay: 1680ms; }
-.lx-k0 i { background: #D9480F; }
-.lx-k1 i { background: #3E63DD; }
-.lx-k2 i { background: #8E4EC6; }
-/* each card rises out of the stack and fans to its own angle (its resting transform) */
-@keyframes lx-deal { from { opacity: 0; filter: blur(12px); transform: translate(0, calc(50 * var(--k))) rotate(0deg) scale(0.88); } }
+.lx-k0 { --fan: translate(calc(-108 * var(--k)), 0) rotate(-9deg); transform: var(--fan) scale(1); animation-delay: 1540ms; }
+.lx-k1 { --fan: translate(0, calc(-8 * var(--k))) rotate(0deg); transform: var(--fan) scale(1); z-index: 1; animation-delay: 1610ms; }
+.lx-k2 { --fan: translate(calc(108 * var(--k)), 0) rotate(9deg); transform: var(--fan) scale(1); animation-delay: 1680ms; }
+.lx-k0 em { background: #D9480F; }
+.lx-k1 em { background: #3E63DD; }
+.lx-k2 em { background: #8E4EC6; }
+/* each card rises out of the stack and fans to its own angle */
+@keyframes lx-deal { from { opacity: 0; transform: translate(0, calc(50 * var(--k))) rotate(0deg) scale(0.88); } to { opacity: 1; transform: var(--fan) scale(1); } }
 
 /* belt and braces: the script already skips it */
 @media (prefers-reduced-motion: reduce) { allkit-intro { display: none !important; } }
