@@ -10,7 +10,7 @@ export default function NotFound() {
   const { t, href } = useI18n();
   const popular: [string, string][] = [["/merge-pdf", t("tool.merge.name")], ["/compress-pdf", t("tool.compress.name")], ["/pdf-to-word", t("tool.pdfToWord.name")]];
   return (
-    <div className="tk-page tk-nf">
+    <div className="tk-page tk-nf" data-ramp="steel">
       <div className="tk-paper tk-nf-card">
         <div className="nf-scene" aria-hidden>
           <span className="tk-fd" style={{ "--c": "var(--b-line-2)" } as React.CSSProperties}>

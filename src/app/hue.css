@@ -226,3 +226,38 @@
 .receipt [data-badge] { background: linear-gradient(180deg, #FFC47A, #F7941D 55%, #E5800B); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 8px 16px -8px rgb(247 148 29 / 0.6); }
 .receipt::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 0; height: 6px; border-radius: var(--b-r-lg) var(--b-r-lg) 0 0; background: linear-gradient(90deg, var(--h3), var(--h4) 50%, var(--h5)); }
 
+/* ---------------------------------------------------------------- other pages: guides, legal, workflows */
+:is(.doc, .tp.tp-solo) .tp-head { position: relative; isolation: isolate; overflow: hidden; padding: clamp(20px, 3vw, 36px) clamp(20px, 3.4vw, 40px) !important; border-radius: 24px; background: var(--h-field) !important; color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 24px 48px -30px var(--h-glow) !important; }
+:is(.doc, .tp.tp-solo) .tp-head .tp-title { color: #fff !important; }
+:is(.doc, .tp.tp-solo) .tp-head .tp-lede, :is(.doc, .tp.tp-solo) .tp-head .tp-crumbs, :is(.doc, .tp.tp-solo) .tp-head .tp-crumbs a { color: var(--h6) !important; }
+:is(.doc, .tp.tp-solo) .tp-head > .pm { background: var(--h-gloss); border: 1px solid rgb(255 255 255 / 0.22); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 14px 28px -12px rgb(0 0 0 / 0.5); }
+:is(.doc, .tp.tp-solo) .tp-head > .pm svg { color: #fff; }
+:is(.doc, .tp.tp-solo) .tp-head :focus-visible { outline-color: var(--h5); }
+:is(.doc, .tp.tp-solo) .tp-head .hue-stack { --hs-w: 260px; --hs-h: 56px; --hs-step: 34px; right: 48px; top: 50%; translate: 0 -50%; z-index: -1; }
+:is(.doc, .tp.tp-solo) .tp-head::after { content: ""; position: absolute; z-index: -1; width: 300px; height: 300px; right: -40px; top: 50%; translate: 0 -50%; background: radial-gradient(closest-side, var(--h-glow), transparent); }
+.doc nav a[aria-current] { background: var(--h-gloss-tx) !important; color: #fff !important; box-shadow: var(--h-gloss-sh); }
+@media (max-width: 640px) { :is(.doc, .tp.tp-solo) .tp-head { margin-inline: calc(8px - var(--b-gut)) !important; border-radius: 20px; padding: 20px 16px !important; } }
+
+/* 404: the empty folder in steel, on its own glow */
+.tk-nf-card { background: linear-gradient(180deg, var(--h-tint) 0, var(--b-raised) 220px); border: 1px solid var(--h-line); }
+.tk-nf .nf-scene::before { content: ""; position: absolute; inset: 0; background: radial-gradient(closest-side, var(--h-glow), transparent); z-index: -1; }
+.tk-nf .nf-scene { isolation: isolate; }
+
+/* ---------------------------------------------------------------- footer: a deep navy-sapphire field */
+.tk-ft { border-top: 0; background: linear-gradient(180deg, #0F1D4F 0%, #0B1640 55%, #081133 100%) !important; color: #E6F0FF !important; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1) !important; }
+.tk-ft::before { content: none; }
+.tk-ft .logo-word, .tk-ft-col h2 { color: #fff; }
+.tk-ft-tag { color: #C3D3F5; }
+.tk-ft .ft-a { color: #C3D3F5; }
+.tk-ft .ft-a:hover { color: #fff; text-decoration-color: rgb(255 255 255 / 0.5); }
+.tk-ft-fams .ft-a { color: #AFC2EC; }
+.tk-ft-small { color: #AFC2EC; }
+.tk-ft-low { border-top-color: rgb(255 255 255 / 0.12); }
+.tk-ft-coffee { background: rgb(255 255 255 / 0.08); border-color: rgb(255 255 255 / 0.2); color: #fff; }
+.tk-ft-coffee:hover { border-color: rgb(255 255 255 / 0.4); }
+.tk-ft :focus-visible { outline-color: #FFC47A; }
+:root[data-theme="dark"] .tk-ft { background: linear-gradient(180deg, #0A1438 0%, #070E29 60%, #050A1E 100%) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tk-ft { background: linear-gradient(180deg, #0A1438 0%, #070E29 60%, #050A1E 100%) !important; } }
+
+@media (prefers-reduced-transparency: reduce) { .hue-stack::before, .b-hero::before { display: none; } }
+@media (prefers-contrast: more) { .hue-stack { display: none; } }
