@@ -11,7 +11,12 @@
 //
 // It runs on the page, not in the worker: the fonts that matter (the device's own and the site's)
 // are the page's, and a worker can't see the site's. A line is small; it takes about 100 ms.
+//
+// What depends on how this browser draws text (when its canvas's default drawing differs from
+// its pages', whether fonts change shape with size, letter spacing, bounding boxes, scaled
+// drawing) is measured in this browser (engine.ts), not assumed from Chrome.
 import { MORE_FONTS, installed } from "@/lib/kit/lib/editfonts";
+import { engine, legibleFrom, opsz } from "./engine";
 import { setFont } from "./text";
 
 export type Fit = { font: string; family: string; size: number; weight: number; ls: number; ox: number; oy: number; gamma: number; legible: boolean; dpr: number; score: number };
@@ -37,6 +42,7 @@ function candidates(): Cand[] {
 
 export function fitLine(cover: Float32Array, w: number, h: number, text: string, opts: { top: number; base: number; ink?: string }): Fit {
   const words = text.trim();
+  const E = engine();
   const c = new OffscreenCanvas(w, h), g = c.getContext("2d", { willReadFrequently: true })!;
   // The observed letters' extent (coverage over half).
   let x0 = w, x1 = -1, y0 = h, y1 = -1, sum2 = 0;
@@ -73,13 +79,35 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
   const metrics = (cand: Cand, weight: number, size: number, lg: boolean, k: number) => {
     setFont(g, { family: cand.family, weight, size, italic: false, ls: 0, legible: lg, dpr: k });
     const m = g.measureText(words);
-    return { asc: m.actualBoundingBoxAscent * k, desc: m.actualBoundingBoxDescent * k, left: m.actualBoundingBoxLeft * k, right: m.actualBoundingBoxRight * k };
+    if (E.bbox) return { asc: m.actualBoundingBoxAscent * k, desc: m.actualBoundingBoxDescent * k, left: m.actualBoundingBoxLeft * k, right: m.actualBoundingBoxRight * k };
+    return inkBox(cand, weight, size, lg, k, m.width * k);
+  };
+  // Where measureText's boxes can't be trusted (engine.ts): the extent of the drawn letters,
+  // counted as the observed letters are (coverage over half).
+  let ink: OffscreenCanvasRenderingContext2D | null = null;
+  const inkBox = (cand: Cand, weight: number, size: number, lg: boolean, k: number, adv: number) => {
+    const pad = Math.ceil(size) + 4, cw = Math.ceil(adv + 2 * pad), chh = Math.ceil(size * 3) + 8, base = Math.ceil(size * 2) + 4;
+    if (!ink || ink.canvas.width < cw || ink.canvas.height < chh) ink = new OffscreenCanvas(Math.max(cw, ink?.canvas.width ?? 0), Math.max(chh, ink?.canvas.height ?? 0)).getContext("2d", { willReadFrequently: true })!;
+    const d = ink;
+    d.setTransform(1, 0, 0, 1, 0, 0);
+    d.clearRect(0, 0, cw, chh);
+    setFont(d, { family: cand.family, weight, size, italic: false, ls: 0, legible: lg, dpr: k });
+    d.setTransform(k, 0, 0, k, 0, 0);
+    d.fillStyle = "#000";
+    d.fillText(words, pad / k, base / k);
+    d.setTransform(1, 0, 0, 1, 0, 0);
+    const px = d.getImageData(0, 0, cw, chh).data;
+    let X0 = cw, X1 = -1, Y0 = chh, Y1 = -1;
+    for (let y = 0; y < chh; y++) for (let x = 0; x < cw; x++) if (px[(y * cw + x) * 4 + 3] > 127) { if (x < X0) X0 = x; if (x > X1) X1 = x; if (y < Y0) Y0 = y; if (y > Y1) Y1 = y; }
+    if (X1 < 0) return { asc: 0, desc: 0, left: 0, right: 0 };
+    return { asc: base - Y0, desc: Y1 + 1 - base, left: pad - X0, right: X1 + 1 - pad };
   };
   const guess = (cand: Cand, weight: number, lg: boolean, k = 1) => {
     // Two readings: the size from the letters' height (the width's difference is spacing), and
     // from their width with no extra spacing; each settled over three measurements.
     let sizeH = obsH / 0.95, sizeW = sizeH;
-    for (let it = 0; it < 3; it++) {
+    // A font without optical sizes scales exactly: one measurement settles it.
+    for (let it = 0, its = opsz(cand.family) ? 3 : 1; it < its; it++) {
       const a = metrics(cand, weight, sizeH, lg, k), b = metrics(cand, weight, sizeW, lg, k);
       if (!(a.asc + a.desc > 0)) return null;
       sizeH *= obsH / (a.asc + a.desc);
@@ -87,7 +115,7 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
     }
     const at = (size: number, ls: number) => { const m = metrics(cand, weight, size, lg, k); return { cand, weight, lg, k, size, ls, ox: x0 + m.left, oy: y0 + m.asc }; };
     const mh = metrics(cand, weight, sizeH, lg, k);
-    const lsH = n > 1 ? Math.max(-0.12 * sizeH, Math.min(0.2 * sizeH, (obsW - (mh.left + mh.right)) / (n - 1))) : 0;
+    const lsH = n > 1 && E.letterSpacing ? Math.max(-0.12 * sizeH, Math.min(0.2 * sizeH, (obsW - (mh.left + mh.right)) / (n - 1))) : 0;
     const a = at(sizeH, lsH);
     if (!(Math.abs(sizeW - sizeH) < sizeH * 0.15)) return a;
     const b = at(sizeW, 0);
@@ -99,9 +127,12 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
   const firsts: P[] = [];
   // The screen's pixel ratio (1×, 2×, 3×) as a candidate too, where the letters are big enough to
   // have come from one; the kerning mode only where the type could be 20 px or more.
-  const ks = [1, 2, 3].filter((k) => k === 1 || obsH / k >= 7);
-  const tries: [number, boolean][] = ks.flatMap((k) => (obsH * 1.15) / k >= 17 ? [[k, false], [k, true]] as [number, boolean][] : [[k, false]] as [number, boolean][]);
-  for (const cand of candidates()) for (const weight of [400, 500, 600, 700]) for (const [k, lg] of tries) {
+  // (Where drawing at half size scaled up is the same drawing, the ratio isn't a choice.)
+  const ks = E.scaledSame ? [1] : [1, 2, 3].filter((k) => k === 1 || obsH / k >= 7);
+  // The "legible" drawing too where the type could be big enough for the canvas's default to
+  // stop matching the page (engine.ts; a little under, as the size is still a guess).
+  const mayLegible = (cand: Cand, size: number) => size >= legibleFrom(cand.family) * 0.85;
+  for (const cand of candidates()) for (const weight of [400, 500, 600, 700]) for (const [k, lg] of ks.flatMap((k) => (mayLegible(cand, (obsH * 1.15) / k) ? [[k, false], [k, true]] : [[k, false]]) as [number, boolean][])) {
     const p = guess(cand, weight, lg, k);
     if (p) firsts.push(score(p));
   }
@@ -111,13 +142,13 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
   // Refining: each parameter in turn, both ways, the step halved when neither helps.
   const refine = (p: P): P => {
     let best = p;
-    const steps = { size: Math.max(0.05, p.size * 0.02), ls: 0.25, ox: 0.5, oy: 0.5 };
+    const steps = { size: Math.max(0.05, p.size * 0.02), ls: E.letterSpacing ? 0.25 : 0, ox: 0.5, oy: 0.5 };
     // Size and spacing pull against each other (bigger letters, tighter spacing): they're also
     // moved together, the spacing making up the width the size changed.
     const n1 = Math.max(1, n - 1), perPx = (best.size > 0 ? obsW / best.size : 1) / n1;
     for (let round = 0; round < 60 && steps.ox > 0.03; round++) {
       let moved = false;
-      for (const k of ["size", "ls", "ox", "oy", "both"] as const) {
+      for (const k of (E.letterSpacing ? ["size", "ls", "ox", "oy", "both"] : ["size", "ox", "oy"]) as ("size" | "ls" | "ox" | "oy" | "both")[]) {
         for (const dir of [1, -1]) {
           const q = k === "both"
             ? score({ ...best, size: best.size + dir * steps.size, ls: best.ls - dir * steps.size * perPx })
@@ -164,9 +195,9 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
     // And the pixel ratio (a 2× or 3× screenshot's letters are shaped at half or a third the
     // size), the kerning mode, and the weights either side: these trade off against size, so the
     // free search can settle on a near miss.
-    for (const k of [1, 2, 3]) {
+    for (const k of E.scaledSame ? [1] : [1, 2, 3]) {
       if (size / k < 6 || (k > 1 && Math.round((size / k) * 2) !== (size / k) * 2)) continue;
-      for (const lg of size / k >= 17 ? [best.lg, !best.lg] : [false]) for (const weight of [best.weight, best.weight + 100, best.weight - 100]) {
+      for (const lg of mayLegible(best.cand, size / k) ? [best.lg, !best.lg] : [false]) for (const weight of [best.weight, best.weight + 100, best.weight - 100]) {
         if (weight < 100 || weight > 900) continue;
         const q = place(score({ ...best, lg, k, size, weight, ls: 0 }));
         if (!snap || q.e < snap.e - 1e-6) snap = q;

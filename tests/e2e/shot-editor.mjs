@@ -59,54 +59,114 @@ async function exportAs(page, fmt = "PNG") {
 }
 const sizeOf = (page, buf) => page.evaluate(async (b64) => { const bm = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob()); return [bm.width, bm.height]; }, buf.toString("base64"));
 
-await suite(async ({ browser, test: run }) => {
+await suite(async ({ name, browser, test: run }) => {
   // SHOT_ONLY=regex runs just the matching checks.
   const only = process.env.SHOT_ONLY ? new RegExp(process.env.SHOT_ONLY) : null;
   const test = (label, fn) => (only && !only.test(label) ? Promise.resolve() : run(label, fn));
   // ---------------------------------------------------------------- retype, against the truth
+  // One fixture's lines retyped and compared with the same page drawn with the new words. `ctx`:
+  // options for the browser context (an init script that changes what the editor measures).
   const retypeRows = [];
-  for (const [fx, scale] of [["settings", 1], ["settings", 2], ["chat", 1], ["chat", 2], ["receipt", 1], ["receipt", 2], ["dark", 1], ["dark", 2]]) {
+  const retypeCase = async (fx, scale, ctx = {}) => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    if (ctx.init) await context.addInitScript(ctx.init, ctx.arg);
+    const page = await context.newPage();
+    try {
+      const shot = await render(browser, fx, {}, scale);
+      await load(page, shot);
+      await readDone(page);
+      const out = [];
+      let truthV = {};
+      for (const [key, words] of FIXTURES[fx].retype) {
+        const b = shot.boxes[key];
+        const p = await at(page, b.x + b.w / 2, b.y + b.h / 2);
+        const before = await layoutBoxes(page);
+        const t0 = Date.now();
+        await page.mouse.dblclick(p[0], p[1]);
+        await page.waitForFunction(() => document.activeElement?.classList.contains("shot-type"), null, { timeout: 30000 });
+        const ready = Date.now() - t0;
+        if ((await layoutBoxes(page)) !== before) throw new Error("the layout moved when a line was chosen");
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.type(words);
+        await page.keyboard.press("Enter");
+        truthV = { ...truthV, [key]: words };
+        out.push({ key, ready });
+      }
+      const truth = await render(browser, fx, truthV, scale);
+      const { buf } = await exportAs(page);
+      const rows = [], got = [];
+      for (const { key, ready } of out) {
+        const a = shot.boxes[key], t = truth.boxes[key], pad = 4 * scale;
+        const box = { x: Math.min(a.x, t.x) - pad, y: Math.min(a.y, t.y) - pad, w: Math.max(a.x + a.w, t.x + t.w) - Math.min(a.x, t.x) + 2 * pad, h: Math.max(a.h, t.h) + 2 * pad };
+        const d = await diff(page, buf, truth.buffer, box);
+        const o = (await doc(page)).objects.find((q) => q.kind === "text" && q.text === truthV[key]);
+        rows.push(`${key}: mean ${d.mean} bad ${d.bad}% (${o?.family.split(",")[0]} ${o?.size?.toFixed?.(2)}px ${o?.weight}${o?.legible ? " legible" : ""}${o?.dpr > 1 ? ` @${o.dpr}x` : ""}, ready ${ready}ms)`);
+        got.push({ fx, scale, key, ...d });
+        if (d.mean > RETYPE_MEAN || d.bad > RETYPE_BAD) throw new Error(`${fx}@${scale}x ${key} differs from the truth: ${rows.at(-1)}`);
+      }
+      // Everything else is untouched.
+      const whole = await diff(page, buf, truth.buffer, null);
+      if (whole.mean > 0.2) throw new Error(`the rest of the picture changed: mean ${whole.mean}`);
+      const engine = await page.evaluate(() => window.__shot.engine());
+      return { rows, got, engine };
+    } finally { await context.close(); }
+  };
+  const ALL = [["settings", 1], ["settings", 2], ["chat", 1], ["chat", 2], ["receipt", 1], ["receipt", 2], ["dark", 1], ["dark", 2]];
+  for (const [fx, scale] of ALL) {
     await test(`retype ${fx} @${scale}x matches the truth`, async () => {
-      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-      try {
-        const shot = await render(browser, fx, {}, scale);
-        await load(page, shot);
-        await readDone(page);
-        const out = [];
-        let truthV = {};
-        for (const [key, words] of FIXTURES[fx].retype) {
-          const b = shot.boxes[key];
-          const p = await at(page, b.x + b.w / 2, b.y + b.h / 2);
-          const before = await layoutBoxes(page);
-          const t0 = Date.now();
-          await page.mouse.dblclick(p[0], p[1]);
-          await page.waitForFunction(() => document.activeElement?.classList.contains("shot-type"), null, { timeout: 30000 });
-          const ready = Date.now() - t0;
-          if ((await layoutBoxes(page)) !== before) throw new Error("the layout moved when a line was chosen");
-          await page.keyboard.press("ControlOrMeta+a");
-          await page.keyboard.type(words);
-          await page.keyboard.press("Enter");
-          truthV = { ...truthV, [key]: words };
-          out.push({ key, ready });
-        }
-        const truth = await render(browser, fx, truthV, scale);
-        const { buf } = await exportAs(page);
-        const rows = [];
-        for (const { key, ready } of out) {
-          const a = shot.boxes[key], t = truth.boxes[key], pad = 4 * scale;
-          const box = { x: Math.min(a.x, t.x) - pad, y: Math.min(a.y, t.y) - pad, w: Math.max(a.x + a.w, t.x + t.w) - Math.min(a.x, t.x) + 2 * pad, h: Math.max(a.h, t.h) + 2 * pad };
-          const d = await diff(page, buf, truth.buffer, box);
-          const o = (await doc(page)).objects.find((q) => q.kind === "text" && q.text === truthV[key]);
-          rows.push(`${key}: mean ${d.mean} bad ${d.bad}% (${o?.family.split(",")[0]} ${o?.size}px ${o?.weight}, ready ${ready}ms)`);
-          retypeRows.push({ fx, scale, key, ...d });
-          if (d.mean > RETYPE_MEAN || d.bad > RETYPE_BAD) throw new Error(`${key} differs from the truth: ${rows.at(-1)}`);
-        }
-        // Everything else is untouched.
-        const whole = await diff(page, buf, truth.buffer, null);
-        if (whole.mean > 0.2) throw new Error(`the rest of the picture changed: mean ${whole.mean}`);
-        return rows.join("; ");
-      } finally { await page.close(); }
+      const r = await retypeCase(fx, scale);
+      retypeRows.push(...r.got);
+      return r.rows.join("; ");
     });
+  }
+  // What the editor measures about this browser's text (shot/engine.ts), and the retype under
+  // each answer another engine could give, forced here: the truth is still this browser's page.
+  await test("text probes: what this browser does with text", async () => {
+    const page = await browser.newPage();
+    try {
+      await load(page, await render(browser, "chat", {}, 1));
+      return JSON.stringify(await page.evaluate(() => window.__shot.engine()));
+    } finally { await page.close(); }
+  });
+  if (name === "chromium") {
+    const force = (o) => ({ init: (v) => { window.__shotEngine = v; }, arg: o });
+    const SIMS = [
+      // Firefox before 115, Safari before 17: no letterSpacing on a canvas (taken away for real).
+      ["no canvas letterSpacing", { init: () => { for (const P of [CanvasRenderingContext2D.prototype, OffscreenCanvasRenderingContext2D.prototype]) delete P.letterSpacing; } }, (e) => e.letterSpacing === false],
+      // Safari: measureText's boxes don't match the ink (the fit measures pixels instead).
+      ["measureText boxes off", force({ bbox: false }), (e) => e.bbox === false],
+      // Safari: a canvas has neither textRendering nor fontKerning, and draws as its pages do
+      // (kerned, legible) — made so here: every 2D context starts legible, and the knobs are gone.
+      ["one way of drawing, as the page", { init: () => {
+        for (const [C, P] of [[HTMLCanvasElement, CanvasRenderingContext2D.prototype], [OffscreenCanvas, OffscreenCanvasRenderingContext2D.prototype]]) {
+          const tr = Object.getOwnPropertyDescriptor(P, "textRendering"), fk = Object.getOwnPropertyDescriptor(P, "fontKerning");
+          delete P.textRendering; delete P.fontKerning;
+          const get = C.prototype.getContext;
+          C.prototype.getContext = function (type, ...rest) {
+            const g = get.call(this, type, ...rest);
+            if (g && type === "2d" && !g.__legible) { tr.set.call(g, "optimizeLegibility"); fk.set.call(g, "normal"); g.__legible = 1; }
+            return g;
+          };
+        }
+      } }, (e) => e.legible === false],
+      // An engine whose canvas never matches its pages unless drawn "legible".
+      ["legible at every size", force({ legibleFrom: 0 }), () => true],
+      // An engine without optical sizes in the system font.
+      ["no optical sizes", force({ opsz: false }), () => true],
+      // An engine where drawing at half size scaled up is the same drawing.
+      ["scaled drawing the same", force({ scaledSame: true }), (e) => e.scaledSame === true],
+    ];
+    for (const [label, ctx, check] of SIMS) {
+      await test(`retype as another engine: ${label}`, async () => {
+        const rows = [];
+        for (const [fx, scale] of ALL.filter(([, s]) => s === 1)) {
+          const r = await retypeCase(fx, scale, ctx);
+          if (!check(r.engine)) throw new Error(`not forced: ${JSON.stringify(r.engine)}`);
+          rows.push(...r.got.map((g) => `${g.fx} ${g.key} ${g.mean}/${g.bad}%`));
+        }
+        return rows.join("; ");
+      });
+    }
   }
 
   // ---------------------------------------------------------------- selecting moves nothing
@@ -321,7 +381,10 @@ await suite(async ({ browser, test: run }) => {
       await page.waitForFunction(() => window.__shot.doc().objects.some((o) => o.why === "recolor"));
       const bg = await pixel(page, 600, 20);
       if (Math.abs(bg[0] - 0xf5) > 3 || Math.abs(bg[2] - 0x18) > 3) throw new Error(`background is ${bg}`);
-      const title = await pixel(page, 40, 45);
+      // The title keeps its ink: its darkest pixel (where the letters fall depends on the browser
+      // that drew the fixture).
+      const tb = shot.boxes.title;
+      const title = await page.evaluate(([x, y, w, h]) => { const d = document.querySelector("canvas.shot-canvas").getContext("2d").getImageData(x, y, w, h).data; let m = [255, 255, 255]; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < m[0] + m[1] + m[2]) m = [d[i], d[i + 1], d[i + 2]]; return m; }, [Math.round(tb.x), Math.round(tb.y), Math.round(tb.w), Math.round(tb.h)]);
       if (title[0] > 80) throw new Error(`the title lost its ink: ${title}`);
       // Add a picture from a file.
       await page.keyboard.press("Escape"); await page.keyboard.press("v"); await page.keyboard.press("Escape");
@@ -562,7 +625,8 @@ await suite(async ({ browser, test: run }) => {
 
   // ---------------------------------------------------------------- export every format, copy
   await test("export PNG, JPG, WebP and PDF; copy to the clipboard", async () => {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, permissions: ["clipboard-read", "clipboard-write"] });
+    // (Only Chromium lets a test read the clipboard back.)
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...(name === "chromium" ? { permissions: ["clipboard-read", "clipboard-write"] } : {}) });
     const page = await ctx.newPage();
     try {
       await load(page, await render(browser, "receipt", {}, 1));
@@ -577,6 +641,7 @@ await suite(async ({ browser, test: run }) => {
       }
       await page.getByRole("button", { name: "Copy", exact: true }).first().click();
       await page.waitForTimeout(800);
+      if (name !== "chromium") return `${rows.join(", ")}; copy pressed (the clipboard is read back in Chromium only)`;
       const clip = await page.evaluate(async () => { const it = await navigator.clipboard.read(); const b = await it[0].getType("image/png"); const bm = await createImageBitmap(b); return [bm.width, bm.height]; });
       if (clip.join() !== "380,265") throw new Error(`clipboard ${clip}`);
       return `${rows.join(", ")}; clipboard PNG ${clip.join("×")}`;
