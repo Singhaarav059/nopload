@@ -5,7 +5,7 @@
 // keyboard (through a hidden textarea, so IME and dictation work).
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { layoutPara, type LaidLine, type Measure } from "@/lib/pdf/edit/reflow";
+import { layoutPara, type LaidLine, type Measure, type Placed } from "@/lib/pdf/edit/reflow";
 import type { Para, ParaLayout, Pt, RichChar, TextStyle } from "@/lib/pdf/edit/types";
 import { toScreen, toPage, type View } from "./geometry";
 
@@ -32,15 +32,35 @@ export function laidOut(e: Editing, measure: Measure): LaidLine[] {
 export function caretAt(e: Editing, lines: LaidLine[], i: number): { p: Pt; line: number; h: number } {
   const size = (st: number) => (e.styles[st]?.size ?? e.styles[0]?.size ?? 12) * e.k;
   const at = (n: number, x: number, st: number) => ({ p: linePoint(e, lines[n], x), line: n, h: size(st) });
-  for (let n = 0; n < lines.length; n++) for (const c of lines[n].chars) if (c.i === i) return at(n, c.x, c.s);
+  // a right-to-left character starts at its right edge
+  const startX = (c: Placed) => (c.rtl ? c.x + c.w : c.x);
+  const endX = (c: Placed) => (c.rtl ? c.x : c.x + c.w);
+  for (let n = 0; n < lines.length; n++) for (const c of lines[n].chars) if (c.i === i) return at(n, startX(c), c.s);
   for (let n = lines.length - 1; n >= 0; n--) {
     const l = lines[n], last = l.chars[l.chars.length - 1];
-    if (last && last.i + 1 === i) return at(n, last.x + last.w, last.s);
+    if (last && last.i + 1 === i) return at(n, endX(last), last.s);
     if (!last && l.start === i) return at(n, 0, e.chars[i - 1]?.s ?? 0);
   }
   if (!lines.length) return { p: e.at, line: 0, h: size(0) };
   const n = lines.length - 1, last = lines[n].chars[lines[n].chars.length - 1];
-  return at(n, last ? last.x + last.w : 0, last?.s ?? 0);
+  return at(n, last ? endX(last) : 0, last?.s ?? 0);
+}
+
+// The caret index for a position along a line (u from the line's own start), bidi-aware.
+function indexOnLine(l: LaidLine, u: number, lastLine: boolean): number {
+  if (!l.chars.some((c) => c.rtl)) {
+    for (const c of l.chars) if (u < c.x + c.w / 2) return c.i;
+    const last = l.chars[l.chars.length - 1];
+    return last.u === " " && !lastLine ? last.i : last.i + 1;
+  }
+  // the nearest character; which side of its middle says before or after it (in reading order)
+  let best = l.chars[0], d = Infinity;
+  for (const c of l.chars) {
+    const dd = u < c.x ? c.x - u : u > c.x + c.w ? u - c.x - c.w : 0;
+    if (dd < d) { d = dd; best = c; }
+  }
+  const before = best.rtl ? u > best.x + best.w / 2 : u < best.x + best.w / 2;
+  return before ? best.i : best.i + 1;
 }
 
 export const linePoint = (e: Editing, l: LaidLine, x: number): Pt => [
@@ -59,10 +79,8 @@ export function indexAt(e: Editing, lines: LaidLine[], p: Pt): number {
   for (let k = 0; k < lines.length; k++) if (v >= lines[k].y - em * 0.8) n = k;
   const l = lines[n];
   if (!l.chars.length) return l.start;
-  for (const c of l.chars) if (u < l.x0 + c.x + c.w / 2) return c.i;
-  const last = l.chars[l.chars.length - 1];
   // after a line that wrapped at a space, the caret goes before the next line's first letter
-  return last.u === " " && n < lines.length - 1 ? last.i : last.i + 1;
+  return indexOnLine(l, u - l.x0, n === lines.length - 1);
 }
 
 const WORD = /[\p{L}\p{N}_'’-]/u;
@@ -83,8 +101,11 @@ export function TextBox({ e, view, measure, onChange, onDone, onOutside, label }
   const lines = useMemo(() => laidOut(e, measure), [e, measure]);
   const caret = caretAt(e, lines, e.caret);
   const [cx, cy] = toScreen(view, caret.p);
-  const up = toScreen(view, [caret.p[0] + e.up[0] * caret.h * 0.85, caret.p[1] + e.up[1] * caret.h * 0.85]);
-  const down = toScreen(view, [caret.p[0] - e.up[0] * caret.h * 0.22, caret.p[1] - e.up[1] * caret.h * 0.22]);
+  // across the line: ascent and descent; a vertical column is centred on its glyphs (a caret
+  // across the column, a selection down it)
+  const [over, under] = e.para?.vertical ? [0.5, 0.5] : [0.85, 0.22];
+  const up = toScreen(view, [caret.p[0] + e.up[0] * caret.h * over, caret.p[1] + e.up[1] * caret.h * over]);
+  const down = toScreen(view, [caret.p[0] - e.up[0] * caret.h * under, caret.p[1] - e.up[1] * caret.h * under]);
 
   useLayoutEffect(() => { ta.current?.focus({ preventScroll: true }); }, [e.page, e.para?.id]);
 
@@ -94,17 +115,18 @@ export function TextBox({ e, view, measure, onChange, onDone, onOutside, label }
     if (a === b) return [];
     const out: { x: number; y: number; w: number; h: number; angle: number }[] = [];
     for (const l of lines) {
-      const cs = l.chars.filter((c) => c.i >= a && c.i < b);
+      // (in visual order: a bidi line's selection spans its leftmost to rightmost chosen letter)
+      const cs = l.chars.filter((c) => c.i >= a && c.i < b).sort((p, q) => p.x - q.x);
       if (!cs.length) continue;
       const h = (e.styles[cs[0].s]?.size ?? 12) * e.k;
-      const p0 = linePoint(e, l, cs[0].x), p1 = linePoint(e, l, cs[cs.length - 1].x + cs[cs.length - 1].w + cs[cs.length - 1].extra);
-      const top0: Pt = [p0[0] + e.up[0] * h * 0.85, p0[1] + e.up[1] * h * 0.85];
-      const s0 = toScreen(view, top0), s1 = toScreen(view, p1), sb = toScreen(view, [p0[0] - e.up[0] * h * 0.22, p0[1] - e.up[1] * h * 0.22]);
+      const p0 = linePoint(e, l, cs[0].x), p1 = linePoint(e, l, cs[cs.length - 1].x + cs[cs.length - 1].w + (cs[cs.length - 1].rtl ? 0 : cs[cs.length - 1].extra));
+      const top0: Pt = [p0[0] + e.up[0] * h * over, p0[1] + e.up[1] * h * over];
+      const s0 = toScreen(view, top0), s1 = toScreen(view, p1), sb = toScreen(view, [p0[0] - e.up[0] * h * under, p0[1] - e.up[1] * h * under]);
       const angle = Math.atan2(s1[1] - toScreen(view, p0)[1], s1[0] - toScreen(view, p0)[0]);
       out.push({ x: s0[0], y: s0[1], w: Math.hypot(s1[0] - toScreen(view, p0)[0], s1[1] - toScreen(view, p0)[1]), h: Math.hypot(sb[0] - s0[0], sb[1] - s0[1]), angle });
     }
     return out;
-  }, [e, lines, view]);
+  }, [e, lines, view, over, under]);
 
   const edit = (chars: RichChar[], caretPos: number, styles = e.styles) => {
     const snap = { chars: e.chars, styles: e.styles, caret: e.caret };
@@ -155,6 +177,8 @@ export function TextBox({ e, view, measure, onChange, onDone, onOutside, label }
     const p = linePoint(e, l, 0);
     const rel: Pt = [caret.p[0] - p[0], caret.p[1] - p[1]];
     const u = rel[0] * e.dir[0] + rel[1] * e.dir[1];
+    if (!l.chars.length) return l.start;
+    if (l.chars.some((c) => c.rtl)) return indexOnLine(l, u, target === lines.length - 1);
     for (const c of l.chars) if (u < c.x + c.w / 2) return c.i;
     return (l.chars[l.chars.length - 1]?.i ?? 0) + (target === lines.length - 1 ? 1 : 0);
   };
@@ -162,7 +186,11 @@ export function TextBox({ e, view, measure, onChange, onDone, onOutside, label }
   const onKey = (ev: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (ev.nativeEvent.isComposing) return;
     const mod = ev.metaKey || ev.ctrlKey;
-    const k = ev.key;
+    // vertical text: up and down move along the column, left goes to the next column (right to left)
+    const VKEYS: Record<string, string> = { ArrowUp: "ArrowLeft", ArrowDown: "ArrowRight", ArrowLeft: "ArrowDown", ArrowRight: "ArrowUp" };
+    // right to left: the left arrow goes forward in the text
+    const RKEYS: Record<string, string> = { ArrowLeft: "ArrowRight", ArrowRight: "ArrowLeft" };
+    const k = e.para?.vertical ? VKEYS[ev.key] ?? ev.key : e.para?.rtl ? RKEYS[ev.key] ?? ev.key : ev.key;
     let handled = true;
     if (k === "Escape") onDone(true);
     else if (k === "Backspace") del(-1, ev.altKey || ev.ctrlKey);

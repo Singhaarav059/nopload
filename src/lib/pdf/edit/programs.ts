@@ -13,9 +13,17 @@ export type Program = {
   cids?: Map<number, number>; // CID-keyed CFF: CID to glyph number
   builtin?: Map<number, string>; // the program's own encoding: code to glyph name
   numGlyphs: number;
+  raw?: Uint8Array;         // the program's bytes (CFF and Type 1: to extend them, cff.ts)
+  length1?: number;
 };
 
 export function readProgram(kind: "FontFile" | "FontFile2" | "FontFile3", sub: string | null, data: Uint8Array, length1 = 0): Program | null {
+  const p = readProgramOnly(kind, sub, data, length1);
+  if (p && p.kind !== "truetype") { p.raw = p.sfnt?.tables.get("CFF ") ?? data; p.length1 = length1; }
+  return p;
+}
+
+function readProgramOnly(kind: "FontFile" | "FontFile2" | "FontFile3", sub: string | null, data: Uint8Array, length1 = 0): Program | null {
   try {
     if (kind === "FontFile2" || (kind === "FontFile3" && sub === "OpenType")) {
       const sfnt = new Sfnt(data);

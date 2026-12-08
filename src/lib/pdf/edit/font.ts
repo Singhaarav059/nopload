@@ -4,10 +4,12 @@
 // font has them.
 
 import { PDFDict, PDFName, PDFStream, PDFArray, PDFNumber, PDFRef, StandardFonts, type PDFContext } from "pdf-lib";
-import { arrOf, dictOf, get, nameOf, numOf, nums, streamData, refKey, look } from "./pdfobj";
-import { parseCMap, splitCodes, cidOf, type CMap } from "./cmap";
+import { arrOf, dictOf, get, nameOf, numOf, nums, streamData, refKey, look, text as textOf } from "./pdfobj";
+import { parseCMap, splitCodes, cidOf, codeLength, codeOfCid, collectionUnicode, predefinedCMap, type CMap } from "./cmap";
 import { ENCODINGS, unicodeOfName, nameOfUnicode } from "./glyphnames";
 import { readProgram, type Program } from "./programs";
+import { readCffFont, cffFromType1, readType1Font, type Cff } from "./cff";
+import { formOfKey, isPresentation, presentationKeys, shapeKeys, textOfKey } from "./shape";
 
 export type Decoded = { code: number; len: number; uni: string; w: number };
 export type Encoded = { code: number; len: number; text: string; w: number };
@@ -81,6 +83,11 @@ export class PdfFont {
   problem: string | null = null;      // why typing in this font is impossible (then text is retyped in a stand-in)
   private reverse: Map<string, Encoded> | null = null;
   private maxKey = 1;
+  cidWidths: Map<number, number> | null = null; // predefined or embedded CMap: widths by CID
+  ordering = "";                               // Adobe character collection (Japan1, GB1, …)
+  collection: Map<number, string> | null = null; // its CIDs to Unicode
+  w2 = new Map<number, [number, number, number]>(); // CID -> [w1y, vx, vy] (em)
+  dw2: [number, number] = [0.88, -1];
 
   // ---- decoding ----
   decode(b: Uint8Array): Decoded[] {
@@ -90,15 +97,25 @@ export class PdfFont {
   uniOf(code: number): string {
     const u = this.toUni.get(code);
     if (u !== undefined) return lig(u.replace(/\0/g, ""));
+    if (this.cid && this.collection && this.cmap) return this.collection.get(cidOf(this.cmap, code)) ?? "";
     if (this.cid) return "";
     const n = this.codeName.get(code);
     if (n) return lig(unicodeOfName(n));
     return code >= 32 && code < 127 ? String.fromCharCode(code) : "";
   }
   widthOf(code: number): number {
+    if (this.cidWidths && this.cmap) return this.cidWidths.get(cidOf(this.cmap, code)) ?? this.dw;
     const w = this.widths.get(code);
     if (w !== undefined) return w;
     return this.cid ? this.dw : this.missingWidth;
+  }
+  // Vertical writing: a code's advance down the column (em, positive) and its position vector
+  // (from the horizontal origin to the vertical one), from W2 / DW2.
+  vMetrics(code: number): { w1: number; vx: number; vy: number } {
+    const cid = this.identity || !this.cmap ? code : cidOf(this.cmap, code);
+    const m = this.w2.get(cid);
+    if (m) return { w1: -m[0], vx: m[1], vy: m[2] };
+    return { w1: -this.dw2[1], vx: this.widthOf(code) / 2, vy: this.dw2[0] };
   }
 
   // ---- glyph existence ----
@@ -158,11 +175,21 @@ export class PdfFont {
     const rev = new Map<string, Encoded>();
     const add = (code: number, len: number) => {
       const t = this.uniOf(code);
-      if (!t || rev.has(t) || !this.has(code)) return;
+      // (a ToUnicode naming presentation forms is not taken at its word: forms come from formGid)
+      if (!t || rev.has(t) || !this.has(code) || [...t].some(isPresentation)) return;
       rev.set(t, { code, len, text: t, w: this.widthOf(code) });
       this.maxKey = Math.max(this.maxKey, t.length);
     };
-    if (this.cid) {
+    if (this.cid && !this.identity && this.cmap) {
+      // a predefined or embedded CMap: each character through its CID to the CMap's own code
+      const cm = this.cmap;
+      for (const code of this.toUni.keys()) add(code, codeLength(cm, code));
+      if (this.collection) for (const [cid, u] of this.collection) {
+        if (rev.has(u)) continue;
+        const code = codeOfCid(cm, cid);
+        if (code >= 0) add(code, codeLength(cm, code));
+      }
+    } else if (this.cid) {
       const len = this.cmap?.codespace[0]?.bytes ?? 2;
       for (const code of this.toUni.keys()) add(code, len);
       // glyphs the subset kept but the text never used: through the program's own character map
@@ -170,11 +197,133 @@ export class PdfFont {
       if (p?.kind === "truetype" && p.sfnt && this.identity && !this.cidToGid) {
         for (const [u, g] of p.sfnt.unicodeMap()) {
           const t = String.fromCodePoint(u);
-          if (!rev.has(t) && g > 0 && p.sfnt.hasOutline(g)) { rev.set(t, { code: g, len, text: t, w: (p.sfnt.advance(g) / p.sfnt.unitsPerEm) }); }
+          if (!rev.has(t) && !isPresentation(t) && g > 0 && p.sfnt.hasOutline(g)) { rev.set(t, { code: g, len, text: t, w: (p.sfnt.advance(g) / p.sfnt.unitsPerEm) }); }
         }
       }
     } else for (let c = 0; c < 256; c++) add(c, 1);
+    // Arabic joining forms and lam-alef, by presentation-form key (shape.ts), where the font has them
+    if (this.mayJoin()) {
+      for (const key of presentationKeys()) {
+        if (rev.has(key)) continue;
+        const code = this.codeOfGid(this.formGid(key));
+        if (code < 0 || !this.has(code) || (this.cid && !this.widths.has(code))) continue;
+        // written in this font only if its ToUnicode reads the glyph as the letter(s) (else the
+        // extended copy, with a right ToUnicode, draws the same glyph)
+        const t = textOfKey(key), u = this.uniOf(code);
+        if (u !== t && [...u].reverse().join("") !== t) continue;
+        rev.set(key, { code, len: this.cid ? this.cmap?.codespace[0]?.bytes ?? 2 : 1, text: key, w: this.widthOf(code) });
+      }
+    }
     this.reverse = rev;
+  }
+
+  // ---- CFF and Type 1 programs, parsed for extending (cff.ts) ----
+  private cffCache: Cff | null | undefined;
+  cffFont(): Cff | null {
+    if (this.cffCache !== undefined) return this.cffCache;
+    this.cffCache = null;
+    const p = this.program;
+    try {
+      if (p?.kind === "cff" && p.raw) this.cffCache = readCffFont(p.raw);
+      else if (p?.kind === "type1" && p.raw) this.cffCache = cffFromType1(readType1Font(p.raw, p.length1 ?? 0));
+    } catch { /* unreadable: no extension */ }
+    return this.cffCache;
+  }
+  // The glyph of a code in the parsed CFF (cffFont), or -1.
+  cffGid(code: number): number {
+    const c = this.cffFont();
+    if (!c) return -1;
+    if (this.cid) {
+      const cid = this.identity ? code : cidOf(this.cmap!, code);
+      if (!c.isCid) return cid < c.charstrings.length ? cid : -1;
+      const g = c.ids.indexOf(cid);
+      return g;
+    }
+    const n = this.codeName.get(code);
+    return n ? c.names?.indexOf(n) ?? -1 : -1;
+  }
+
+  // ---- Arabic forms ----
+  learned = new Map<string, number>(); // presentation key -> code, from how the page itself drew its text
+  gap = 0;                             // a word gap seen on the page (em), for fonts with no space glyph
+  // A space this font can't draw is left as a gap of the page's own width (nothing borrowed).
+  gapFor(u: string): number { return u === " " && this.gap > 0 && !this.canType(" ") ? this.gap : 0; }
+  private mayJoin(): boolean {
+    if (this.learned.size) return true;
+    for (const u of this.toUni.values()) if (/[ؠ-ۿ]/.test(u)) return true;
+    return !!this.program?.sfnt?.unicodeMap().has(0x0644);
+  }
+  // A glyph of the program for a joining form: its cmap (presentation forms), its GSUB from the
+  // letter's own glyph, or the form the page itself used. 0 if none.
+  formGid(key: string): number {
+    const s = this.program?.sfnt;
+    const ok = (g: number | null | undefined) => !!g && g > 0 && (!s || s.hasOutline(g));
+    if (s) {
+      const g = s.unicodeMap().get(key.codePointAt(0)!);
+      if (ok(g)) return g!;
+      const gsub = s.gsub();
+      const f = formOfKey(key);
+      if (gsub && f) {
+        const nominal = (letter: string): number[] => {
+          const out: number[] = [];
+          const c = s.unicodeMap().get(letter.codePointAt(0)!);
+          if (c) out.push(c);
+          for (const [code, u] of this.toUni) if (u === letter) { const g2 = this.gidOf(code); if (g2 > 0 && !out.includes(g2)) out.push(g2); }
+          return out;
+        };
+        const sub = (g: number, form: string) => (form === "isol" ? gsub.single(["isol"], g) ?? g : gsub.single([form], g));
+        if ("letter" in f) {
+          for (const g of nominal(f.letter)) { const r = sub(g, f.form); if (ok(r)) return r!; }
+        } else {
+          const [lam, alef] = [...f.lig];
+          const lams = nominal(lam).flatMap((g) => (f.form === "fina" ? [gsub.single(["medi"], g), g] : [gsub.single(["init"], g), g]));
+          const alefs = nominal(alef).flatMap((g) => [gsub.single(["fina"], g), g]);
+          for (const l of lams) for (const a of alefs) {
+            if (!l || !a) continue;
+            const r = gsub.ligature(["rlig", "liga", "dlig", "calt"], [l, a]);
+            if (ok(r)) return r!;
+          }
+        }
+      }
+    }
+    const code = this.learned.get(key);
+    return code !== undefined ? this.gidOf(code) : 0;
+  }
+  private gidToCode: Map<number, number> | null = null;
+  codeOfGid(g: number): number {
+    if (g <= 0) return -1;
+    if (this.cid) {
+      if (!this.identity) return -1;
+      if (!this.cidToGid) return this.program?.cids ? [...this.program.cids].find(([, gg]) => gg === g)?.[0] ?? -1 : g;
+      if (!this.gidToCode) { this.gidToCode = new Map(); this.cidToGid.forEach((gg, cid) => { if (gg && !this.gidToCode!.has(gg)) this.gidToCode!.set(gg, cid); }); }
+      return this.gidToCode.get(g) ?? -1;
+    }
+    for (let c = 0; c < 256; c++) if (this.gidOf(c) === g) return c;
+    return -1;
+  }
+  // Glyphs read in visual order (left to right) along one line: each letter's form, worked out
+  // from its neighbours, is the form that glyph draws.
+  learnForms(seq: { code: number; uni: string }[]) {
+    const letters: string[] = [], at: number[] = [];
+    [...seq].reverse().forEach((g, gi) => {
+      // (a lam-alef's text may be stored in visual order: alef, lam)
+      const cs = [...(g.uni || " ")];
+      if (cs.length === 2 && cs[1] === "ل") cs.reverse();
+      cs.forEach((c) => { letters.push(c); at.push(gi); });
+    });
+    const keys = shapeKeys(letters);
+    const rev = [...seq].reverse();
+    let grew = false;
+    keys.forEach((k, i) => {
+      const g = rev[at[i]];
+      if (!isPresentation(k) || g.code < 0 || this.learned.has(k)) return;
+      // a glyph standing for one letter, or for the lam-alef pair its key names
+      const t = textOfKey(k), u = g.uni.normalize("NFC");
+      if (t !== u && [...t].reverse().join("") !== u) return;
+      this.learned.set(k, g.code);
+      grew = true;
+    });
+    if (grew) this.reverse = null;
   }
 
   // The codes for `text`, longest match first; characters with no glyph come back as `missing`.
@@ -239,15 +388,47 @@ export async function loadFont(ctx: PDFContext, ref: PDFRef | null, dict: PDFDic
     const enc = get(ctx, dict, "Encoding");
     const encName = enc instanceof PDFName ? enc.decodeText() : null;
     if (encName === "Identity-V") f.vertical = true;
-    if (enc instanceof PDFStream) { f.cmap = parseCMap(streamData(enc)); f.identity = false; }
-    else if (encName && encName !== "Identity-H" && encName !== "Identity-V") {
+    if (enc instanceof PDFStream) {
+      f.cmap = parseCMap(streamData(enc)); f.identity = false;
+      if (numOf(ctx, enc, "WMode", 0) === 1) f.vertical = true;
+    } else if (encName && encName !== "Identity-H" && encName !== "Identity-V") {
       f.identity = false;
-      f.cmap = { codespace: /UCS2|UTF16/.test(encName) ? [{ bytes: 2, lo: 0, hi: 0xffff }] : [{ bytes: 1, lo: 0, hi: 0x80 }, { bytes: 2, lo: 0x8140, hi: 0xffff }], toUni: new Map(), toCid: new Map(), cidRanges: [] };
-      f.problem = `cmap:${encName}`; // predefined CJK CMaps are drawn but not retyped in their own font
+      // a predefined CMap (UniGB-UCS2-H, 90ms-RKSJ-V, …): read from pdf.js's binary CMaps
+      const pre = await predefinedCMap(encName).catch(() => null);
+      if (pre) { f.cmap = pre; f.vertical = pre.vertical; }
+      else {
+        f.cmap = { codespace: /UCS2|UTF16/.test(encName) ? [{ bytes: 2, lo: 0, hi: 0xffff }] : [{ bytes: 1, lo: 0, hi: 0x80 }, { bytes: 2, lo: 0x8140, hi: 0xffff }], toUni: new Map(), toCid: new Map(), cidRanges: [] };
+        f.problem = `cmap:${encName}`; // a CMap we have no file for: drawn, but retyped in a stand-in
+      }
     }
     const kids = arrOf(ctx, dict, "DescendantFonts");
     const d = kids ? look(ctx, kids.get(0)) : undefined;
     if (d instanceof PDFDict) {
+      // the character collection (Adobe-Japan1, -GB1, …): CIDs to Unicode when there's no ToUnicode
+      const csi = dictOf(ctx, d, "CIDSystemInfo");
+      const ordering = csi ? textOf(get(ctx, csi, "Ordering")) : "";
+      if (!f.identity && /^(Japan1|GB1|CNS1|Korea1)$/.test(ordering)) { f.ordering = ordering; f.collection = await collectionUnicode(ordering).catch(() => null); }
+      // vertical metrics: W2 and DW2 (thousandths of an em, y down is negative)
+      const dw2 = nums(ctx, arrOf(ctx, d, "DW2"));
+      if (dw2.length === 2) f.dw2 = [dw2[0] / 1000, dw2[1] / 1000];
+      const w2 = arrOf(ctx, d, "W2");
+      if (w2) {
+        const a = w2.asArray().map((x) => look(ctx, x));
+        for (let i = 0; i < a.length;) {
+          const first = a[i];
+          if (!(first instanceof PDFNumber)) { i++; continue; }
+          const second = a[i + 1];
+          if (second instanceof PDFArray) {
+            const v = nums(ctx, second);
+            for (let k = 0; k + 2 < v.length; k += 3) f.w2.set(first.asNumber() + k / 3, [v[k] / 1000, v[k + 1] / 1000, v[k + 2] / 1000]);
+            i += 2;
+          } else if (second instanceof PDFNumber) {
+            const v = [a[i + 2], a[i + 3], a[i + 4]].map((x) => (x instanceof PDFNumber ? x.asNumber() / 1000 : 0));
+            for (let c = first.asNumber(); c <= second.asNumber() && c - first.asNumber() < 65536; c++) f.w2.set(c, [v[0], v[1], v[2]]);
+            i += 5;
+          } else i++;
+        }
+      }
       f.dw = numOf(ctx, d, "DW", 1000) / 1000;
       const w = arrOf(ctx, d, "W");
       if (w) {
@@ -267,12 +448,8 @@ export async function loadFont(ctx: PDFContext, ref: PDFRef | null, dict: PDFDic
           } else i++;
         }
       }
-      // widths are by CID; codes map to CIDs through the CMap
-      if (!f.identity && f.cmap) {
-        const byCode = new Map<number, number>();
-        for (const code of f.toUni.keys()) { const cid = cidOf(f.cmap, code); const v = f.widths.get(cid); if (v !== undefined) byCode.set(code, v); }
-        f.widths = byCode;
-      }
+      // widths are by CID; codes map to CIDs through the CMap (widthOf)
+      if (!f.identity && f.cmap) { f.cidWidths = f.widths; f.widths = new Map(); }
       const c2g = get(ctx, d, "CIDToGIDMap");
       if (c2g instanceof PDFStream) {
         const b = streamData(c2g);
@@ -359,7 +536,6 @@ export async function loadFont(ctx: PDFContext, ref: PDFRef | null, dict: PDFDic
       } else f.stdNames = null; // a font the viewer finds on the device: trust the widths
     }
   }
-  if (f.vertical) f.problem = "vertical";
   return f;
 }
 

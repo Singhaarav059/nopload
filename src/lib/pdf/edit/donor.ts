@@ -11,6 +11,8 @@
 
 import { Sfnt, encodeSimple, encodeComposite, bboxOf, type Outline, type NewGlyph } from "./sfnt";
 import type { PdfFont } from "./font";
+import { encodeCharstring, glyphPath, nominalWidth, pathBox, quadToCubic, scale, translate, unitsPerEm, writeCidCff, type NewCffGlyph, type Path } from "./cff";
+import { nameOfUnicode } from "./glyphnames";
 
 export type Family = "arimo" | "tinos" | "cousine" | "carlito" | "caladea";
 
@@ -88,14 +90,21 @@ export async function fitFor(f: PdfFont, family: Family): Promise<Fit> {
   if (probe && tgt.x) { const b = bboxOf(probe.outline); if (b[3] > 0) sy = (tgt.x / (b[3] / probe.upm)); }
   else if (probeH && tgt.cap) { const b = bboxOf(probeH.outline); if (b[3] > 0) sy = (tgt.cap / (b[3] / probeH.upm)); }
   const ratios: number[] = [];
-  for (const [t, e] of f.typeable()) {
-    if (t.length !== 1 || !/[a-zA-Z0-9]/.test(t)) continue;
-    const d = await borrow(family, f.style.bold, f.style.italic, t);
-    if (d && d.advance > 0 && e.w > 0) ratios.push(e.w / (d.advance / d.upm));
-    if (ratios.length >= 24) break;
-  }
+  const sample = async (test: (t: string) => boolean) => {
+    for (const [t, e] of f.typeable()) {
+      if ([...t].length !== 1 || !test(t)) continue;
+      const d = await borrow(family, f.style.bold, f.style.italic, t);
+      if (d && d.advance > 0 && e.w > 0) ratios.push(e.w / (d.advance / d.upm));
+      if (ratios.length >= 24) break;
+    }
+  };
+  await sample((t) => /[a-zA-Z0-9]/.test(t));
+  // a font of another script (Arabic, Hebrew): its own letters (and joining forms) set the scale both ways
+  let other = false;
+  if (!ratios.length) { await sample((t) => /[\p{L}]/u.test(t)); other = ratios.length > 0; }
   ratios.sort((a, b) => a - b);
   let sx = ratios.length ? ratios[ratios.length >> 1] : sy;
+  if (other) sy = sx;
   sx = Math.max(0.75, Math.min(1.3, sx));
   sy = Math.max(0.75, Math.min(1.3, sy || 1));
   return { sx, sy, skew: 0 };
@@ -108,6 +117,14 @@ function targetHeights(f: PdfFont): { x: number; cap: number } {
   if (s && f.program?.kind === "truetype") {
     const m = f.typeable();
     const h = (ch: string) => { const e = m.get(ch); if (!e) return 0; const g = f.gidOf(e.code); const b = bboxOf(s.outline(g)); return b[3] / s.unitsPerEm; };
+    const x = h("x") || h("v") || h("z") || h("u") || 0, cap = h("H") || h("I") || h("E") || 0;
+    if (x || cap) return { x: x || cap * 0.7, cap: cap || x / 0.7 };
+  }
+  const cff = f.program?.kind === "cff" || f.program?.kind === "type1" ? f.cffFont() : null;
+  if (cff) {
+    const m = f.typeable();
+    const upm = unitsPerEm(cff);
+    const h = (ch: string) => { const e = m.get(ch); const g = e ? f.cffGid(e.code) : -1; return g > 0 ? pathBox(glyphPath(cff, g).path)[3] / upm : 0; };
     const x = h("x") || h("v") || h("z") || h("u") || 0, cap = h("H") || h("I") || h("E") || 0;
     if (x || cap) return { x: x || cap * 0.7, cap: cap || x / 0.7 };
   }
@@ -133,6 +150,7 @@ export type Extension = {
   // the new font program (TrueType), its glyph per character, widths per glyph (em) and the text of each glyph
   program: Uint8Array; gidOf: Map<string, number>; widths: Map<number, number>; toUni: Map<number, string>;
   borrowed: string[]; made: string[]; upm: number;
+  cff?: boolean; // the program is a CID-keyed CFF (else TrueType)
 };
 
 // A copy of a TrueType font with `chars` added (made from its own outlines when it can, borrowed otherwise).
@@ -170,6 +188,9 @@ export async function extendTrueType(f: PdfFont, chars: string[]): Promise<Exten
   };
   for (const ch of chars) {
     if (gidOf.has(ch)) continue;
+    // a joining form the program has (by its GSUB) though the PDF never used it
+    const fg = f.formGid(ch);
+    if (fg > 0) { gidOf.set(ch, fg); widths.set(fg, s.advance(fg) / upm); toUni.set(fg, ch); continue; }
     const dec = decompose(ch);
     if (dec) {
       const [base, acc, below] = dec;
@@ -199,6 +220,62 @@ export async function extendTrueType(f: PdfFont, chars: string[]): Promise<Exten
   return { program: extendFont(s, added, unicode), gidOf, widths, toUni, borrowed, made, upm };
 }
 
+// A copy of a CFF program (bare, CID-keyed, OpenType's, or a Type 1 converted) with `chars`
+// added: glyphs the program has but the PDF never encoded (by name), accented letters made of
+// its own base and accent charstrings, and borrowed outlines turned into cubic charstrings.
+export async function extendCff(f: PdfFont, chars: string[]): Promise<Extension | null> {
+  const cff = f.cffFont();
+  if (!cff || !cff.charstrings.length) return null;
+  const upm = unitsPerEm(cff);
+  const gidOf = new Map<string, number>(), widths = new Map<number, number>(), toUni = new Map<number, string>();
+  for (const [t, e] of f.typeable()) {
+    const g = f.cffGid(e.code);
+    if (g > 0) { gidOf.set(t, g); widths.set(g, e.w); toUni.set(g, t); }
+  }
+  const byName = (ch: string): number => {
+    if (cff.isCid || !cff.names) return -1;
+    const g = cff.names.indexOf(nameOfUnicode(ch));
+    return g > 0 && (cff.charstrings[g]?.length ?? 0) > 1 ? g : -1;
+  };
+  const added: NewCffGlyph[] = [];
+  const borrowed: string[] = [], made: string[] = [];
+  const addGlyph = (path: Path, advance: number, fd: number, t: string) => {
+    const g = cff.charstrings.length + added.length;
+    added.push({ charstring: encodeCharstring(path, advance - nominalWidth(cff, fd)), fd });
+    gidOf.set(t, g); widths.set(g, advance / upm); toUni.set(g, t);
+  };
+  let fit: Fit | null = null;
+  const family = familyFor(f);
+  const h = targetHeights(f);
+  for (const ch of chars) {
+    if (gidOf.has(ch)) continue;
+    const own = byName(ch);
+    if (own > 0) { gidOf.set(ch, own); widths.set(own, glyphPath(cff, own).width / upm); toUni.set(own, ch); continue; }
+    const dec = decompose(ch);
+    if (dec) {
+      const [base, acc, below] = dec;
+      const bg = gidOf.get(base) ?? byName(base), ag = gidOf.get(acc) ?? byName(acc);
+      if (bg > 0 && ag > 0) {
+        const bp = glyphPath(cff, bg), ap = glyphPath(cff, ag).path;
+        const bb = pathBox(bp.path), ab = pathBox(ap);
+        const lift = !below && /[A-ZÀ-Þ]/.test(base) ? (h.cap - h.x) * upm : 0;
+        const slant = Math.tan((-f.italicAngle * Math.PI) / 180);
+        const dx = (bb[0] + bb[2]) / 2 - (ab[0] + ab[2]) / 2 + slant * lift;
+        made.push(ch);
+        addGlyph([...bp.path, ...translate(ap, dx, lift)], (widths.get(bg) ?? bp.width / upm) * upm, cff.fdSelect[bg] ?? 0, ch);
+        continue;
+      }
+    }
+    fit ??= await fitFor(f, family);
+    const d = await borrow(family, f.style.bold, f.style.italic, ch);
+    if (!d) continue;
+    const k = upm / d.upm;
+    borrowed.push(ch);
+    addGlyph(scale(quadToCubic(d.outline), fit.sx * k, fit.sy * k), d.advance * fit.sx * k, 0, ch);
+  }
+  return { program: writeCidCff(cff, added), gidOf, widths, toUni, borrowed, made, upm, cff: true };
+}
+
 // A small font of borrowed letters, fitted to `f` (for fonts that can't be extended).
 export async function companion(f: PdfFont, chars: string[]): Promise<Extension | null> {
   const family = familyFor(f);
@@ -226,9 +303,19 @@ export async function companion(f: PdfFont, chars: string[]): Promise<Extension 
 // Widths of characters a font lacks, as they'll be once borrowed and fitted (em units), for the page's own layout.
 export async function borrowedWidths(f: PdfFont, chars: string[]): Promise<Map<string, number>> {
   const out = new Map<string, number>();
+  // CFF and Type 1: exactly as the extended copy will have them
+  if (f.program?.kind === "cff" || f.program?.kind === "type1") {
+    const ext = await extendCff(f, chars);
+    if (ext) {
+      for (const ch of chars) { const g = ext.gidOf.get(ch); if (g !== undefined) out.set(ch, ext.widths.get(g)!); }
+      return out;
+    }
+  }
   const family = familyFor(f);
   const fit = await fitFor(f, family);
   for (const ch of chars) {
+    const fg = f.program?.kind === "truetype" && f.program.sfnt ? f.formGid(ch) : 0;
+    if (fg > 0) { out.set(ch, f.program!.sfnt!.advance(fg) / f.program!.sfnt!.unitsPerEm); continue; }
     const dec = decompose(ch);
     if (dec && f.program?.kind === "truetype" && f.canType(dec[0]) && f.canType(dec[1])) { out.set(ch, f.typeable().get(dec[0])!.w); continue; }
     const d = await borrow(family, f.style.bold, f.style.italic, ch);

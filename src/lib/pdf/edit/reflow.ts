@@ -4,10 +4,15 @@
 // font lacks. Lines wrap at spaces (and between CJK characters), justified lines spread their
 // spaces, and line spacing is the paragraph's own.
 
-import type { Align, ParaLayout, RichChar, TextStyle } from "./types";
+// Right-to-left and mixed lines are put in visual order by the bidi rules, and Arabic letters
+// take their joining forms (shape.ts) before they are measured: `g` is the glyph key written.
+
+import type { Align, Para, ParaLayout, RichChar, TextStyle } from "./types";
+import { baseLevel, bidiLevels, hasRtl, mirrored, shapeKeys, visualOrder } from "./shape";
 
 export type Measure = (text: string, style: TextStyle) => { w: number; standin: boolean; twApplies: boolean } | null;
-export type Placed = { i: number; u: string; s: number; x: number; w: number; standin: boolean; extra: number };
+// g: the glyph key ("" = drawn by the previous character's ligature); rtl: on a right-to-left run
+export type Placed = { i: number; u: string; s: number; x: number; w: number; standin: boolean; extra: number; g?: string; rtl?: boolean };
 export type LaidLine = { chars: Placed[]; width: number; x0: number; hard: boolean; y: number; start: number };
 
 const CJK = /[⺀-鿿가-힯豈-﫿＀-￯　-〿]/;
@@ -20,10 +25,26 @@ export function advance(ch: string, style: TextStyle, k: number, measure: Measur
   return { w: (m.w * style.size + style.tc + tw) * style.tz * k, standin: m.standin };
 }
 
-export function layoutPara(chars: RichChar[], styles: TextStyle[], lay: ParaLayout, k: number, measure: Measure, rtl = false): LaidLine[] {
+// Every glyph key a paragraph may write (its shaped forms, and mirrored brackets on bidi text).
+export function glyphKeys(chars: RichChar[], rtl?: boolean): { s: number; g: string }[] {
+  const us = chars.map((c) => c.u);
+  if (!rtl && !hasRtl(us)) return chars.map((c) => ({ s: c.s, g: c.u }));
+  const keys = shapeKeys(us);
+  const out = chars.map((c, i) => ({ s: c.s, g: keys[i] }));
+  chars.forEach((c) => { if (mirrored(c.u) !== c.u) out.push({ s: c.s, g: mirrored(c.u) }); });
+  return out.filter((k) => k.g !== "");
+}
+
+export function layoutPara(chars: RichChar[], styles: TextStyle[], lay: ParaLayout, k: number, measure: Measure, rtl?: boolean): LaidLine[] {
+  const us = chars.map((c) => c.u);
+  const bidi = !!rtl || hasRtl(us);
+  const base: 0 | 1 = rtl === undefined ? baseLevel(us) : rtl ? 1 : 0;
+  rtl = base === 1;
+  const keys = bidi ? shapeKeys(us) : us;
   const items = chars.map((c, i) => {
-    const a = advance(c.u, styles[c.s] ?? styles[0], k, measure);
-    return { i, u: c.u, s: c.s, w: a.w, standin: a.standin };
+    const g = keys[i];
+    const a = g === "" ? { w: 0, standin: false } : advance(g, styles[c.s] ?? styles[0], k, measure);
+    return { i, u: c.u, s: c.s, w: a.w, standin: a.standin, ...(g !== c.u ? { g } : {}) };
   });
   const lines: LaidLine[] = [];
   let start = 0;
@@ -93,12 +114,45 @@ export function layoutPara(chars: RichChar[], styles: TextStyle[], lay: ParaLayo
       x += c.w + c.extra;
     });
     l.width = visEnd ? l.chars[visEnd - 1].x + l.chars[visEnd - 1].w - (l.chars[0]?.x ?? 0) : 0;
-    if (rtl) {
-      // mirrored inside the box: the first (logical) character sits at the right
-      for (const c of l.chars) c.x = room - (c.x + c.w + c.extra) + c.extra;
+    if (bidi) {
+      // visual order by the bidi levels, aligned as the box says (right means flush right; a
+      // right-to-left paragraph's last justified line ends at the right). A character's extra
+      // space goes after it in reading order: to its left on a right-to-left run.
+      const vis = l.chars.slice(0, visEnd);
+      const span = vis.reduce((s, c) => s + c.w + c.extra, 0);
+      const lv = bidiLevels(vis.map((c) => c.u), base);
+      const flushRight = lay.align === "right" || (rtl && lay.align === "justify");
+      let x = flushRight ? room - span : lay.align === "center" ? (room - span) / 2 : 0;
+      const vstart = x;
+      for (const j of visualOrder(lv)) {
+        const c = vis[j];
+        const odd = !!(lv[j] & 1);
+        if (odd) { c.rtl = true; x += c.extra; if (c.g === undefined && mirrored(c.u) !== c.u) c.g = mirrored(c.u); }
+        c.x = x;
+        x += c.w + (odd ? 0 : c.extra);
+      }
+      // trailing spaces hang past the end, in the paragraph's direction
+      let t = rtl ? vstart : vstart + span;
+      for (const c of l.chars.slice(visEnd)) { if (rtl) { t -= c.w; c.x = t; c.rtl = true; } else { c.x = t; t += c.w; } }
     }
   });
   return lines;
+}
+
+// A paragraph's characters in reading order, lines joined by a space (a line ending in a hyphen
+// joins as it is). A right-to-left line's characters are stored left to right: back into order.
+export function paraChars(p: Para): RichChar[] {
+  const out: RichChar[] = [];
+  p.lines.forEach((l, i) => {
+    if (i > 0) {
+      const prev = out[out.length - 1];
+      if (prev && prev.u !== " " && prev.u !== "-") out.push({ u: " ", s: prev.s });
+    }
+    const order = p.rtl ? visualOrder(bidiLevels(l.chars.map((c) => c.u), 1)) : l.chars.map((_, k) => k);
+    order.forEach((k) => out.push({ u: l.chars[k].u, s: l.styles[k] }));
+  });
+  while (out.length && out[out.length - 1].u === " ") out.pop();
+  return out;
 }
 
 export function alignOf(a: string | undefined): Align {

@@ -7,13 +7,14 @@ import {
   PDFDocument, PDFDict, PDFName, PDFRef, PDFNumber, PDFString, PDFHexString, PDFStream, PDFPage, PDFPageLeaf, StandardFonts,
   type PDFObject,
 } from "pdf-lib";
-import { interpret, inv, mul, apply, quadOf, type Parsed, type Run } from "./interp";
+import { interpret, inv, mul, apply, quadOf, VERT_TJ, type Parsed, type Run } from "./interp";
 import { analyse, type ParaInt } from "./layout";
 import { fmtNum, fmtName, fmtStr, latin1, type Tok } from "./lexer";
 import { arrOf, dictOf, get, look, nameOf, nums, refKey, text as textOf } from "./pdfobj";
 import type { PdfFont } from "./font";
-import { layoutPara, type LaidLine, type Measure } from "./reflow";
-import { borrowedWidths, companion, extendTrueType, familyFor, plainFont, plainWidths, type Extension, type Family } from "./donor";
+import { glyphKeys, layoutPara, paraChars, type LaidLine, type Measure } from "./reflow";
+import { textOfKey } from "./shape";
+import { borrowedWidths, companion, extendCff, extendTrueType, familyFor, plainFont, plainWidths, type Extension, type Family } from "./donor";
 import { reachable, writeIncremental } from "./incremental";
 import type { Color, FontInfo, FontMetrics, Mat, Op, PageModel, Para, PathCmd, Pt, Quad, RichChar, TextStyle, NewImage, ParaLayout } from "./types";
 
@@ -124,6 +125,7 @@ export class EditSession {
     const parsed = await interpret(this.ctx, view, this.fontCache, st?.forms);
     const box = this.boxOf(page);
     const paras = analyse(parsed.runs, box);
+    for (const p of paras) if (p.para.rtl) learnForms(p, parsed);
     const runsByOp = new Map<string, number[]>();
     parsed.runs.forEach((r, i) => { const k = `${r.stream}:${r.op}`; runsByOp.set(k, [...(runsByOp.get(k) ?? []), i]); });
     let n = 0;
@@ -171,7 +173,10 @@ export class EditSession {
       if (fam) return Object.fromEntries(await plainWidths(fam[1] as Family, fam[2] === "b", fam[3] === "i", chars));
       return {};
     }
-    return Object.fromEntries(await borrowedWidths(f, chars.filter((c) => !f.canType(c))));
+    const got = await borrowedWidths(f, chars.filter((c) => !f.canType(c)));
+    // borrowed letters in a vertical font advance by its default vertical advance (DW2)
+    if (f.vertical) for (const c of got.keys()) got.set(c, -f.dw2[1]);
+    return Object.fromEntries(got);
   }
 
   // ---------- edits ----------
@@ -507,11 +512,12 @@ export class EditSession {
   private async textBlock(pageId: number, ps: PageState, anchor: Run | null, para: Para, left: Pt, chars: RichChar[], styles: TextStyle[], lay: ParaLayout, notes: string[], stream: number) {
     const fonts = await Promise.all(styles.map((s) => this.fontFor(s.font)));
     // which characters each style's font lacks
+    // (by glyph key: Arabic letters in their joining forms, mirrored brackets)
     const need = new Map<number, Set<string>>();
-    chars.forEach((c) => {
+    glyphKeys(chars, para.rtl).forEach((c) => {
       const f = fonts[c.s];
-      if (c.u === "\n") return;
-      if (!f || !f.canType(c.u)) need.set(c.s, (need.get(c.s) ?? new Set()).add(c.u));
+      if (c.g === "\n" || f?.gapFor(c.g)) return;
+      if (!f || !f.canType(c.g)) need.set(c.s, (need.get(c.s) ?? new Set()).add(c.g));
     });
     // per style: how characters are written (own font, extended copy, companion, plain stand-in)
     type Writer = { encode: (u: string) => { res: string; bytes: number[]; w: number } | null };
@@ -523,7 +529,7 @@ export class EditSession {
       const plain = styles[s].font.startsWith("plain:");
       if (plain) {
         const [, fam, b, it] = styles[s].font.split(":");
-        const all = chars.filter((c) => c.s === s).map((c) => c.u);
+        const all = glyphKeys(chars, para.rtl).filter((c) => c.s === s).map((c) => c.g);
         const e = await this.plainFor(fam as Family, b === "b", it === "i", all);
         const name = this.addFont(ps, e.ref);
         writers.push({ encode: (u) => { const g = e.ext.gidOf.get(u); return g ? { res: name, bytes: [g >> 8, g & 255], w: e.ext.widths.get(g)! } : null; } });
@@ -535,16 +541,26 @@ export class EditSession {
         const e = f.encode(u);
         if (e.missing.length || e.codes.length !== 1) return null;
         const c = e.codes[0];
-        return { res: ownName, bytes: c.len === 2 ? [c.code >> 8, c.code & 255] : [c.code & 255], w: c.w };
+        // the code's bytes (one to four, as the font's CMap says), high byte first
+        const bytes: number[] = [];
+        for (let k = Math.max(1, c.len) - 1; k >= 0; k--) bytes.push(Math.floor(c.code / 256 ** k) & 255);
+        // vertical writing advances down the column by W2
+        return { res: ownName, bytes, w: f.vertical ? f.vMetrics(c.code).w1 : c.w };
+      };
+      // an extended copy's advance: horizontal from its widths, or (vertical) the original's W2 for its own letters
+      const extW = (ext: Extension, u: string, g: number) => {
+        if (!f.vertical) return ext.widths.get(g)!;
+        const e = f.typeable().get(u);
+        return e ? f.vMetrics(e.code).w1 : -f.dw2[1];
       };
       if (!missing.length) { writers.push({ encode: own }); continue; }
-      if (f.program?.kind === "truetype" && !f.problem) {
+      if (f.program && f.subtype !== "Type3" && !f.problem) {
         const e = await this.extendedFor(f, missing);
         if (e) {
           const name = this.addFont(ps, e.ref);
           if (e.ext.borrowed.length) notes.push(`borrowed:${f.baseName}:${e.ext.borrowed.filter((c) => missing.includes(c)).join("")}`);
           if (e.ext.made.length) notes.push(`made:${f.baseName}:${e.ext.made.filter((c) => missing.includes(c)).join("")}`);
-          writers.push({ encode: (u) => { const g = e.ext.gidOf.get(u); return g ? { res: name, bytes: [g >> 8, g & 255], w: e.ext.widths.get(g)! } : null; } });
+          writers.push({ encode: (u) => { const g = e.ext.gidOf.get(u); return g ? { res: name, bytes: [g >> 8, g & 255], w: extW(e.ext, u, g) } : null; } });
           continue;
         }
       }
@@ -553,9 +569,15 @@ export class EditSession {
         const ref = this.embedExtension(f, comp, true);
         const name = this.addFont(ps, ref);
         notes.push(`standin:${f.baseName}:${comp.borrowed.join("")}`);
-        writers.push({ encode: (u) => own(u) ?? (() => { const g = comp.gidOf.get(u); return g ? { res: name, bytes: [g >> 8, g & 255], w: comp.widths.get(g)! } : null; })() });
+        writers.push({ encode: (u) => own(u) ?? (() => { const g = comp.gidOf.get(u); return g ? { res: name, bytes: [g >> 8, g & 255], w: extW(comp, u, g) } : null; })() });
       } else writers.push({ encode: own });
     }
+
+    // a space the font has no glyph for: a gap as wide as the page's own (no glyph written)
+    writers.forEach((wr, s) => {
+      const f = fonts[s];
+      if (f?.gap) writers[s] = { encode: (u) => { const g = f.gapFor(u); return g ? { res: "", bytes: [], w: g } : wr.encode(u); } };
+    });
 
     // the layout (same function the page used for the caret)
     const measure: Measure = (u, st) => {
@@ -575,10 +597,36 @@ export class EditSession {
     const tag = this.nextTag(ps);
     let out = `q /Span <</AllKit true /N ${tag} /W ${fmtNum(lay.width)} /G ${fmtNum(lay.lineGap)} /I ${fmtNum(lay.indent)} /R ${fmtNum(lay.rest)} /X ${fmtNum(left[0] * para.dir[0] + left[1] * para.dir[1])} /A /${lay.align}>> BDC BT`;
     let cur = { res: "", size: NaN, color: "", stroke: "", mode: -1, tz: NaN, rise: NaN, tc: NaN };
+    const setState = (st: TextStyle, res: string) => {
+      const fill = colorOp(st.color, false), stroke = st.stroke ? colorOp(st.stroke, true) : "";
+      if (res === cur.res && st.size === cur.size && fill === cur.color && stroke === cur.stroke && st.mode === cur.mode && st.tz === cur.tz && st.rise === cur.rise && st.tc === cur.tc) return false;
+      if (res !== cur.res || st.size !== cur.size) out += ` ${fmtName(res)} ${fmtNum(st.size)} Tf`;
+      if (fill !== cur.color) out += ` ${fill}`;
+      if (stroke && stroke !== cur.stroke) out += ` ${stroke}`;
+      const mode = st.bold ? 2 : st.mode;
+      if (st.mode !== cur.mode) out += ` ${mode} Tr${st.bold ? ` ${fmtNum(st.size * 0.035)} w` : ""}`;
+      if (st.tz !== cur.tz) out += ` ${fmtNum(st.tz * 100)} Tz`;
+      if (st.rise !== cur.rise) out += ` ${fmtNum(st.rise)} Ts`;
+      if (st.tc !== cur.tc) out += ` ${fmtNum(st.tc)} Tc`;
+      cur = { res, size: st.size, color: fill, stroke, mode: st.mode, tz: st.tz, rise: st.rise, tc: st.tc };
+      return true;
+    };
     for (const line of lines) {
       if (!line.chars.length) continue;
       // baseline start of the line, page space
       const base: Pt = [left[0] - para.up[0] * line.y + para.dir[0] * line.x0, left[1] - para.up[1] * line.y + para.dir[1] * line.x0];
+      if (para.vertical) {
+        // a column: each glyph placed at its vertical origin with its own Tm, top to bottom
+        for (const c of line.chars) {
+          if ((c.u === " " && !c.w) || c.g === "") continue;
+          const w = writers[c.s]?.encode(c.g ?? c.u);
+          if (!w || !w.bytes.length) continue;
+          setState(styles[c.s], w.res);
+          const [gx, gy] = apply(ictm, base[0] + para.dir[0] * c.x, base[1] + para.dir[1] * c.x);
+          out += ` ${mat([unitLin[0], unitLin[1], unitLin[2], unitLin[3], gx, gy])} Tm ${fmtStr(w.bytes)} Tj`;
+        }
+        continue;
+      }
       const [ux, uy] = apply(ictm, base[0], base[1]);
       out += `\n${mat([unitLin[0], unitLin[1], unitLin[2], unitLin[3], ux, uy])} Tm`;
       let pen = 0; // page units from the line start
@@ -586,24 +634,18 @@ export class EditSession {
       let str: number[] = [];
       const flushStr = () => { if (str.length) { arr.push(fmtStr(str)); str = []; } };
       const flushArr = () => { flushStr(); if (arr.length) out += ` [${arr.join("")}] TJ`; arr = []; };
-      const visual = para.rtl ? [...line.chars].sort((a, b) => a.x - b.x) : line.chars;
+      // glyphs are written left to right (a bidi line's layout put them in visual order)
+      const visual = line.chars.some((c) => c.rtl) ? [...line.chars].sort((a, b) => a.x - b.x) : line.chars;
       for (const c of visual) {
-        if (c.u === " " && !c.w) continue;
+        if ((c.u === " " && !c.w) || c.g === "") continue;
         const st = styles[c.s];
-        const w = writers[c.s]?.encode(c.u);
-        if (!w) { pen = pen; continue; }
+        const w = writers[c.s]?.encode(c.g ?? c.u);
+        if (!w || !w.bytes.length) continue; // nothing to draw (a gap): the next glyph is placed from the last
+        // a change of font or state ends the TJ array first
         const fill = colorOp(st.color, false), stroke = st.stroke ? colorOp(st.stroke, true) : "";
         if (w.res !== cur.res || st.size !== cur.size || fill !== cur.color || stroke !== cur.stroke || st.mode !== cur.mode || st.tz !== cur.tz || st.rise !== cur.rise || st.tc !== cur.tc) {
           flushArr();
-          if (w.res !== cur.res || st.size !== cur.size) out += ` ${fmtName(w.res)} ${fmtNum(st.size)} Tf`;
-          if (fill !== cur.color) out += ` ${fill}`;
-          if (stroke && stroke !== cur.stroke) out += ` ${stroke}`;
-          const mode = st.bold ? 2 : st.mode;
-          if (st.mode !== cur.mode) out += ` ${mode} Tr${st.bold ? ` ${fmtNum(st.size * 0.035)} w` : ""}`;
-          if (st.tz !== cur.tz) out += ` ${fmtNum(st.tz * 100)} Tz`;
-          if (st.rise !== cur.rise) out += ` ${fmtNum(st.rise)} Ts`;
-          if (st.tc !== cur.tc) out += ` ${fmtNum(st.tc)} Tc`;
-          cur = { res: w.res, size: st.size, color: fill, stroke, mode: st.mode, tz: st.tz, rise: st.rise, tc: st.tc };
+          setState(st, w.res);
         }
         // move to where the layout put this character (relative to the line start)
         const want = c.x;
@@ -668,7 +710,7 @@ export class EditSession {
     const prev = this.ext.get(f.id);
     if (prev && missing.every((c) => prev.chars.has(c))) return prev;
     const chars = new Set([...(prev?.chars ?? []), ...missing]);
-    const ext = await extendTrueType(f, [...chars]);
+    const ext = f.program?.kind === "truetype" ? await extendTrueType(f, [...chars]) : await extendCff(f, [...chars]);
     if (!ext) return null;
     const ref = this.embedExtension(f, ext, false);
     const e = { ext, ref, chars };
@@ -690,28 +732,44 @@ export class EditSession {
   // A Type 0 font (Identity-H, glyph numbers as codes) for a new TrueType program.
   private embedExtension(f: PdfFont, ext: Extension, companionFont: boolean): PDFRef {
     const name = `${tagOf(++this.fontSerial, companionFont)}+${f.baseName.replace(/^[A-Z]{6}\+/, "").replace(/[^A-Za-z0-9-]/g, "")}`;
+    // vertical writing: the copy is written down too (Identity-V), its own letters keeping their W2
+    let vertical: { w2: (number | number[])[]; dw2: [number, number] } | undefined;
+    if (f.vertical) {
+      const w2: (number | number[])[] = [];
+      for (const [t, g] of ext.gidOf) {
+        const e = f.typeable().get(t);
+        if (!e) continue;
+        const v = f.vMetrics(e.code);
+        w2.push(g, [Math.round(-v.w1 * 1000), Math.round(v.vx * 1000), Math.round(v.vy * 1000)]);
+      }
+      vertical = { w2, dw2: [Math.round(f.dw2[0] * 1000), Math.round(f.dw2[1] * 1000)] };
+    }
     return this.embedType0(name, ext, {
       flags: (f.style.serif ? 2 : 0) | (f.style.fixed ? 1 : 0) | (f.style.italic ? 64 : 0) | 32 | (f.style.bold ? 0x40000 : 0),
       italicAngle: f.italicAngle, ascent: f.ascent * 1000, descent: f.descent * 1000, capHeight: f.capHeight * 1000, stemV: f.style.bold ? 140 : 80,
-    });
+    }, vertical);
   }
-  private embedType0(baseFont: string, ext: Extension, d: { flags: number; italicAngle: number; ascent: number; descent: number; capHeight: number; stemV: number }): PDFRef {
+  private embedType0(baseFont: string, ext: Extension, d: { flags: number; italicAngle: number; ascent: number; descent: number; capHeight: number; stemV: number }, vertical?: { w2: (number | number[])[]; dw2: [number, number] }): PDFRef {
     const ctx = this.ctx;
-    const file = ctx.flateStream(ext.program, { Length1: ext.program.length });
+    // TrueType (FontFile2), or a CID-keyed CFF (FontFile3 /CIDFontType0C)
+    const file = ext.cff ? ctx.flateStream(ext.program, { Subtype: "CIDFontType0C" }) : ctx.flateStream(ext.program, { Length1: ext.program.length });
     const desc = ctx.obj({
       Type: "FontDescriptor", FontName: baseFont, Flags: d.flags, FontBBox: [-500, Math.round(d.descent) - 100, 1500, Math.round(d.ascent) + 100],
       ItalicAngle: d.italicAngle, Ascent: Math.round(d.ascent), Descent: Math.round(d.descent), CapHeight: Math.round(d.capHeight), StemV: d.stemV,
-      FontFile2: ctx.register(file),
+      [ext.cff ? "FontFile3" : "FontFile2"]: ctx.register(file),
     });
     const gids = [...ext.widths.keys()].sort((a, b) => a - b);
     const w: (number | number[])[] = [];
     for (const g of gids) w.push(g, [Math.round(ext.widths.get(g)! * 1000)]);
     const cid = ctx.obj({
-      Type: "Font", Subtype: "CIDFontType2", BaseFont: baseFont, CIDSystemInfo: ctx.obj({ Registry: PDFString.of("Adobe"), Ordering: PDFString.of("Identity"), Supplement: 0 }),
-      FontDescriptor: ctx.register(desc), W: w.flat().length ? ctx.obj(w.map((x) => (Array.isArray(x) ? ctx.obj(x) : PDFNumber.of(x)))) : ctx.obj([]), DW: 0, CIDToGIDMap: "Identity",
+      Type: "Font", Subtype: ext.cff ? "CIDFontType0" : "CIDFontType2", BaseFont: baseFont, CIDSystemInfo: ctx.obj({ Registry: PDFString.of("Adobe"), Ordering: PDFString.of("Identity"), Supplement: 0 }),
+      FontDescriptor: ctx.register(desc), W: w.flat().length ? ctx.obj(w.map((x) => (Array.isArray(x) ? ctx.obj(x) : PDFNumber.of(x)))) : ctx.obj([]), DW: 0,
+      ...(ext.cff ? {} : { CIDToGIDMap: "Identity" }),
+      ...(vertical ? { DW2: vertical.dw2, W2: ctx.obj(vertical.w2.map((x) => (Array.isArray(x) ? ctx.obj(x) : PDFNumber.of(x)))) } : {}),
     });
-    const tu = ctx.flateStream(toUnicodeCMap(ext.toUni));
-    return ctx.register(ctx.obj({ Type: "Font", Subtype: "Type0", BaseFont: baseFont, Encoding: "Identity-H", DescendantFonts: [ctx.register(cid)], ToUnicode: ctx.register(tu) }));
+    // a joining form reads as its letter(s), a lam-alef as lam and alef
+    const tu = ctx.flateStream(toUnicodeCMap(new Map([...ext.toUni].map(([g, t]) => [g, textOfKey(t)]))));
+    return ctx.register(ctx.obj({ Type: "Font", Subtype: "Type0", BaseFont: baseFont, Encoding: vertical ? "Identity-V" : "Identity-H", DescendantFonts: [ctx.register(cid)], ToUnicode: ctx.register(tu) }));
   }
 
   private async embedImage(img: NewImage): Promise<PDFRef> {
@@ -925,7 +983,8 @@ class Edits {
           if (gone.has(gi)) {
             if (bytes.length) { flushAdj(); parts.push(fmtStr(bytes)); bytes = []; }
             const tw = g.len === 1 && g.code === 32 ? run.tw : 0;
-            if (run.size) pendingAdj += -((g.w0 * run.size + run.tc + tw) * 1000) / run.size;
+            // (vertical writing: the same distance down the column)
+            if (run.size) pendingAdj += run.font.vertical ? (-VERT_TJ * g.adv * 1000) / run.size : -((g.w0 * run.size + run.tc + tw) * 1000) / run.size;
           } else bytes.push(...b);
         });
         if (bytes.length) { flushAdj(); parts.push(fmtStr(bytes)); }
@@ -1018,23 +1077,41 @@ function fontInfo(f: PdfFont): FontInfo {
 
 export function metricsOf(f: PdfFont): FontMetrics {
   const widths: Record<string, number> = {};
-  for (const [t, e] of f.typeable()) widths[t] = e.w;
+  // (vertical writing: advances down the column)
+  for (const [t, e] of f.typeable()) widths[t] = f.vertical ? f.vMetrics(e.code).w1 : e.w;
+  if (f.gapFor(" ")) widths[" "] = f.gap;
   const sp = f.spaceCode();
   return { id: f.id, widths, standin: {}, spaceW: sp ? sp.w : 0.25, synth: "", twSpace: !f.cid && !!sp, name: f.baseName.replace(/^[A-Z]{6}\+/, "") };
 }
 
-export function paraChars(p: Para): RichChar[] {
-  const out: RichChar[] = [];
-  p.lines.forEach((l, i) => {
-    if (i > 0) {
-      const prev = out[out.length - 1];
-      if (prev && prev.u !== " " && prev.u !== "-") out.push({ u: " ", s: prev.s });
-    }
-    l.chars.forEach((c, k) => out.push({ u: c.u, s: l.styles[k] }));
-  });
-  while (out.length && out[out.length - 1].u === " ") out.pop();
-  return out;
+export { paraChars };
+// The joining forms a right-to-left paragraph's fonts drew, learned from the page: per font and
+// line, its glyphs left to right (a gap that reads as a space breaks the joining).
+function learnForms(p: ParaInt, parsed: Parsed) {
+  const byKey = new Map<string, { f: PdfFont; x: number; e: number; size: number; code: number; uni: string }[]>();
+  for (const [ri, gi] of p.glyphs) {
+    const r = parsed.runs[ri], g = r.glyphs[gi];
+    const a = apply(r.m, g.x, 0), b = apply(r.m, g.x + g.adv, 0);
+    const size = r.size * Math.hypot(r.m[2], r.m[3]);
+    const key = `${r.font.id}:${Math.round(a[1] / Math.max(1, size * 0.5))}`;
+    const l = byKey.get(key) ?? [];
+    l.push({ f: r.font, x: a[0], e: b[0], size, code: g.code, uni: g.u });
+    byKey.set(key, l);
+  }
+  for (const l of byKey.values()) {
+    l.sort((a, b) => a.x - b.x);
+    const seq: { code: number; uni: string }[] = [];
+    const gaps: number[] = [];
+    l.forEach((g, i) => {
+      if (i && g.x - l[i - 1].e > g.size * 0.17) { seq.push({ code: -1, uni: " " }); gaps.push((g.x - l[i - 1].e) / g.size); }
+      seq.push({ code: g.code, uni: g.uni });
+    });
+    l[0].f.learnForms(seq);
+    // a subset with no space glyph (as Chrome writes them): the gap its words were set with
+    if (gaps.length && !l[0].f.gap) l[0].f.gap = gaps.sort((a, b) => a - b)[gaps.length >> 1];
+  }
 }
+
 export const layoutOf = (p: Para): ParaLayout => ({ align: p.align, width: p.width, lineGap: p.lineGap, indent: p.indent, rest: p.rest });
 
 function pagesOf(op: Op, order: number[]): number[] {

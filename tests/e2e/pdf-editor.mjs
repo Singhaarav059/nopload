@@ -7,17 +7,19 @@
 //  - one screen at 1000×650, the phone layout at 390×844 with pinch to zoom
 //  - the 200-page file: opening, scrolling frame times, an edit on page 150
 //  - a scanned page read and one of its lines retyped
+//  - Arabic (joining forms, bidi), a Shift-JIS CMap, vertical text and a Type 1 program retyped
+//    in their own fonts (STILLS=<dir> saves one picture of each)
 //
 //   npm run build:static && node scripts/serve-static.mjs out 3202 &
 //   node tests/e2e/pdf-editor.mjs chromium
 import { PDFDocument, PDFName, PDFArray } from "pdf-lib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { base, dict, open, pick, suite } from "./kit.mjs";
-import { makeCorpus } from "../pdfedit/corpus.mjs";
+import { makeCorpus, cjkPdf, verticalPdf, type1ProgramPdf } from "../pdfedit/corpus.mjs";
 import { load } from "../lib/load.mjs";
 
 const t = dict("en");
@@ -26,7 +28,7 @@ const C = await makeCorpus(join(tmp, "corpus"));
 const { qpdfReport } = await load("qpdf");
 
 const textOf = async (bytes, pageNo = 1) => {
-  const pdf = await getDocument({ data: new Uint8Array(bytes), verbosity: 0 }).promise;
+  const pdf = await getDocument({ data: new Uint8Array(bytes), verbosity: 0, cMapUrl: join(process.cwd(), "node_modules/pdfjs-dist/cmaps/"), cMapPacked: true }).promise;
   const s = (await (await pdf.getPage(pageNo)).getTextContent()).items.map((i) => i.str).join("").replace(/\s+/g, "");
   await pdf.loadingTask?.destroy?.();
   return s;
@@ -90,7 +92,7 @@ async function pageShot(page) {
 // waits for the edited file to be on the page (no edit or render pending)
 const settle = (page) => page.waitForFunction(() => !document.querySelector(".pe2[data-busy]") && !document.querySelector("[data-text-editing]"), null, { timeout: 30000 });
 
-await suite(async ({ browser, test }) => {
+await suite(async ({ name, browser, test }) => {
   const ctx = await browser.newContext({ acceptDownloads: true, locale: "en-US", viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   page.setDefaultTimeout(20000);
@@ -186,8 +188,11 @@ await suite(async ({ browser, test }) => {
     await settle(page);
     step = "delete";
     // a shape deleted with the key
-    const n = await shapes.count();
+    // (the page's shapes as the recoloured file shows them, once that has settled)
+    let n = await shapes.count();
+    for (let k = 0; k < 10; k++) { await page.waitForTimeout(200); const m = await shapes.count(); if (m === n) break; n = m; }
     await tap(page, shapes.nth(1));
+    await frame.waitFor({ timeout: 5000 }).catch(async () => { await tap(page, shapes.nth(1)); await frame.waitFor(); });
     await page.keyboard.press("Delete");
     await settle(page);
     await page.waitForFunction((k) => document.querySelectorAll("[data-content=path]").length === k - 1, n);
@@ -273,22 +278,27 @@ await suite(async ({ browser, test }) => {
     ok(wide <= 0, `${wide} px sideways overflow`);
     const pg = await p.locator(".pe2-page").first().boundingBox();
     ok(pg.width <= 390 && pg.width > 300, `page width ${pg.width}`);
+    // touch gestures are sent through CDP (Chromium only); elsewhere the layout is checked alone
+    const gestures = name === "chromium";
     // a finger dragged across text scrolls the page and picks nothing
-    const cdp0 = await c.newCDPSession(p);
-    const sy = () => p.evaluate(() => document.querySelector(".pe2-scroll").scrollTop);
-    const y0 = await sy();
-    const sw = await p.locator("[data-content=text]").nth(2).boundingBox();
-    await cdp0.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: sw.x + 20, y: sw.y + 5 }] });
-    for (let k = 1; k <= 8; k++) await cdp0.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: sw.x + 20, y: sw.y + 5 - k * 25 }] });
-    await cdp0.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await p.waitForTimeout(400);
-    ok(!(await p.locator("[data-text-editing]").count()), "a swipe picked the paragraph");
-    ok((await sy()) > y0, "the swipe didn't scroll");
+    const cdp0 = gestures ? await c.newCDPSession(p) : null;
+    if (cdp0) {
+      const sy = () => p.evaluate(() => document.querySelector(".pe2-scroll").scrollTop);
+      const y0 = await sy();
+      const sw = await p.locator("[data-content=text]").nth(2).boundingBox();
+      await cdp0.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: sw.x + 20, y: sw.y + 5 }] });
+      for (let k = 1; k <= 8; k++) await cdp0.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: sw.x + 20, y: sw.y + 5 - k * 25 }] });
+      await cdp0.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await p.waitForTimeout(400);
+      ok(!(await p.locator("[data-text-editing]").count()), "a swipe picked the paragraph");
+      ok((await sy()) > y0, "the swipe didn't scroll");
+    }
     await p.evaluate(() => { document.querySelector(".pe2-scroll").scrollTop = 0; });
     await p.waitForTimeout(200);
     const para = p.locator("[data-content=text]").nth(2);
     const b = await para.boundingBox();
-    await p.touchscreen.tap(b.x + 10, b.y + 5);
+    // (desktop WebKit makes no click of a synthetic tap: a click there)
+    if (gestures) await p.touchscreen.tap(b.x + 10, b.y + 5); else await p.mouse.click(b.x + 10, b.y + 5);
     await p.locator("[data-text-editing]").waitFor({ state: "attached" });
     await p.waitForTimeout(400);
     const sheet = await p.locator(".pe2-insp").boundingBox();
@@ -296,6 +306,7 @@ await suite(async ({ browser, test }) => {
     await p.keyboard.type(" ok");
     await p.getByRole("button", { name: t["pe2.done"] }).click();
     await p.waitForFunction(() => !document.querySelector("[data-text-editing]") && !document.querySelector(".pe2[data-busy]"));
+    if (!gestures) { await c.close(); return `page ${Math.round(pg.width)} px wide; sheet docked at the bottom; swipe and pinch not sent (no touch input outside Chromium)`; }
     // pinch: two fingers apart
     const cdp = await c.newCDPSession(p);
     const cx = 195, cy = 500;
@@ -443,14 +454,18 @@ await suite(async ({ browser, test }) => {
     for (let i = 0; i < n && idx < 0; i++) { const l = await paras.nth(i).getAttribute("aria-label"); if (l.includes("town council") && (await paras.nth(i).boundingBox()).height > 40) idx = i; }
     const para = paras.nth(idx);
     const b = await para.boundingBox();
-    const under = await page.evaluate(([x, y]) => [...document.querySelectorAll("[data-content=text]")].map((e) => e.getBoundingClientRect()).filter((r) => r.top > y && Math.abs(r.left - x) < 4).map((r) => Math.round(r.top)), [b.x, b.y + b.height]);
+    // (from the page's own top: a browser may scroll the caret into view meanwhile)
+    const pg0 = await page.locator(".pe2-page").first().boundingBox();
+    const below = (y) => page.evaluate(([x, yy]) => { const pg = document.querySelector(".pe2-page").getBoundingClientRect(); return [...document.querySelectorAll("[data-content=text]")].map((e) => e.getBoundingClientRect()).filter((r) => r.top - pg.top > yy && Math.abs(r.left - pg.left - x) < 4).map((r) => Math.round(r.top - pg.top)); }, [b.x - pg0.x, y - pg0.y]);
+    const under = await below(b.y + b.height);
     await page.mouse.click(b.x + b.width - 3, b.y + b.height - 3);
     await page.locator("[data-text-editing]").waitFor({ state: "attached" }).catch(async (e) => { await page.screenshot({ path: join(tmp, "fail-push.png") }); throw new Error(`${e.message.split("\n")[0]} (${join(tmp, "fail-push.png")}, idx ${idx})`); });
     await page.keyboard.press("Control+End");
     await page.keyboard.type(" The council will meet again next month to vote on the plans for the library and the market.", { delay: 5 });
     await page.locator("[data-push]").click();
     await settle(page);
-    const after = await page.evaluate(([x, y]) => [...document.querySelectorAll("[data-content=text]")].map((e) => e.getBoundingClientRect()).filter((r) => r.top > y && Math.abs(r.left - x) < 4).map((r) => Math.round(r.top)), [b.x, b.y + b.height - 2]);
+    let after = await below(b.y + b.height - 2);
+    for (let k = 0; k < 20 && after.length < under.length; k++) { await page.waitForTimeout(250); after = await below(b.y + b.height - 2); }
     ok(under.length && after.length >= under.length, `blocks below: ${under} -> ${after}`);
     const shift = after.at(-1) - under.at(-1);
     ok(shift > 10, `the last block below moved ${shift} px`);
@@ -477,5 +492,40 @@ await suite(async ({ browser, test }) => {
     await qpdfOk(saved);
     ok(has(await textOf(saved), "Retyped scanned line 2026"), "the retyped line isn't in the text layer");
     return `"${before.split(": ")[1]}" retyped`;
+  });
+  await test("Arabic, a Shift-JIS CMap, vertical text and a Type 1 program: retyped in their own fonts", async () => {
+    const files = { cjk: join(tmp, "cjk.pdf"), vertical: join(tmp, "vertical.pdf"), type1: join(tmp, "type1prog.pdf") };
+    writeFileSync(files.cjk, await cjkPdf()); writeFileSync(files.vertical, await verticalPdf()); writeFileSync(files.type1, await type1ProgramPdf());
+    const cases = [
+      { name: "arabic", file: C.rtlcjk, match: /[\u0600-\u06ff]/, text: "مرحبا بالعالم، هذا مستند" },
+      { name: "cjk", file: files.cjk, match: /^これ/, text: "これはかたかなのみほんです。" },
+      { name: "vertical", file: files.vertical, match: /^これ/, text: "これはなおしたたてがきです。" },
+      { name: "type1", file: files.type1, match: /^Old/, text: "Old printers wrote Zürich and café in Type 1." },
+    ];
+    const done = [];
+    for (const c of cases) {
+      await openEditor(page, c.file);
+      const labels = await page.locator("[data-content=text]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+      const i = labels.findIndex((l) => c.match.test(l.replace(/^[^:]*: /, "")));
+      ok(i >= 0, `${c.name}: paragraph not found in ${labels}`);
+      await tap(page, page.locator("[data-content=text]").nth(i));
+      await page.locator("[data-text-editing]").waitFor({ state: "attached" });
+      // the caret: across the column for vertical text, upright otherwise
+      const caret = await page.locator(".pe2-caret").evaluate((e) => { const r = e.getBoundingClientRect(); return [r.width, r.height]; });
+      if (c.name === "vertical") ok(caret[0] > caret[1], `vertical caret ${caret}`);
+      else ok(caret[1] > caret[0], `caret ${caret}`);
+      await page.keyboard.press("Control+a");
+      await page.keyboard.type(c.text, { delay: 10 });
+      await page.locator(".pe2-live[data-live] canvas").waitFor({ timeout: 15000 });
+      if (process.env.STILLS) { await page.waitForTimeout(2500); await page.screenshot({ path: join(process.env.STILLS, `pdfed-limit-${c.name}.png`), scale: "css" }); }
+      await page.keyboard.press("Escape");
+      await settle(page);
+      const saved = await saveFile(page);
+      await qpdfOk(saved);
+      const txt = await textOf(saved);
+      ok(has(txt, c.text), `${c.name}: text ${txt.slice(0, 200)}`);
+      done.push(c.name);
+    }
+    return `${done.join(", ")} retyped and read back`;
   });
 });

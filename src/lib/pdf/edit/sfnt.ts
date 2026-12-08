@@ -131,6 +131,18 @@ export class Sfnt {
     this.names = idx.map((k) => (k < 258 ? MAC_NAMES[k] : extra[k - 258] ?? ""));
   }
 
+  // The font's glyph substitutions (GSUB): single substitutions and ligatures, by feature tag
+  // (every script's features together). Enough for Arabic joining forms and lam-alef.
+  private gsubCache: Gsub | null | undefined;
+  gsub(): Gsub | null {
+    if (this.gsubCache !== undefined) return this.gsubCache;
+    const t = this.tables.get("GSUB");
+    this.gsubCache = null;
+    if (!t || t.length < 10) return null;
+    try { this.gsubCache = readGsub(t); } catch { /* damaged: no substitutions */ }
+    return this.gsubCache;
+  }
+
   italicAngle() { const t = this.tables.get("post"); return t ? i16(t, 4) + u16(t, 6) / 65536 : 0; }
   metrics() {
     const os2 = this.tables.get("OS/2"), hhea = this.tables.get("hhea");
@@ -164,6 +176,93 @@ export class Sfnt {
     }
     return out;
   }
+}
+
+export type Gsub = {
+  // the glyph a feature's single substitutions turn g into (null: none)
+  single(features: string[], g: number): number | null;
+  // the ligature a feature makes of these glyphs (null: none)
+  ligature(features: string[], gs: number[]): number | null;
+  features: Set<string>;
+};
+type SubTable = { type: number; t: Uint8Array; o: number };
+
+function coverage(t: Uint8Array, o: number, g: number): number {
+  const fmt = u16(t, o);
+  if (fmt === 1) {
+    const n = u16(t, o + 2);
+    let lo = 0, hi = n - 1;
+    while (lo <= hi) { const m = (lo + hi) >> 1, v = u16(t, o + 4 + m * 2); if (v === g) return m; if (v < g) lo = m + 1; else hi = m - 1; }
+  } else if (fmt === 2) {
+    const n = u16(t, o + 2);
+    for (let i = 0; i < n; i++) {
+      const r = o + 4 + i * 6, s = u16(t, r), e = u16(t, r + 2);
+      if (g >= s && g <= e) return u16(t, r + 4) + g - s;
+    }
+  }
+  return -1;
+}
+
+function readGsub(t: Uint8Array): Gsub {
+  const featList = u16(t, 6), lookList = u16(t, 8);
+  const byFeature = new Map<string, number[]>();
+  const nf = u16(t, featList);
+  for (let i = 0; i < nf; i++) {
+    const r = featList + 2 + i * 6;
+    const tg = tag(t, r), fo = featList + u16(t, r + 4);
+    const n = u16(t, fo + 2);
+    const l = byFeature.get(tg) ?? [];
+    for (let k = 0; k < n; k++) l.push(u16(t, fo + 4 + k * 2));
+    byFeature.set(tg, l);
+  }
+  const subtables = new Map<number, SubTable[]>();
+  const lookup = (li: number): SubTable[] => {
+    let s = subtables.get(li);
+    if (s) return s;
+    s = [];
+    if (li < u16(t, lookList)) {
+      const lo = lookList + u16(t, lookList + 2 + li * 2);
+      const type = u16(t, lo), n = u16(t, lo + 4);
+      for (let k = 0; k < n; k++) {
+        const so = lo + u16(t, lo + 6 + k * 2);
+        if (type === 7) s.push({ type: u16(t, so + 2), t, o: so + u32(t, so + 4) });
+        else s.push({ type, t, o: so });
+      }
+    }
+    subtables.set(li, s);
+    return s;
+  };
+  const lookupsOf = (features: string[]) => [...new Set(features.flatMap((f) => byFeature.get(f) ?? []))].sort((a, b) => a - b);
+  return {
+    features: new Set(byFeature.keys()),
+    single(features, g) {
+      for (const li of lookupsOf(features)) for (const s of lookup(li)) {
+        if (s.type !== 1) continue;
+        const c = coverage(s.t, s.o + u16(s.t, s.o + 2), g);
+        if (c < 0) continue;
+        if (u16(s.t, s.o) === 1) return (g + i16(s.t, s.o + 4)) & 0xffff;
+        if (c < u16(s.t, s.o + 4)) return u16(s.t, s.o + 6 + c * 2);
+      }
+      return null;
+    },
+    ligature(features, gs) {
+      for (const li of lookupsOf(features)) for (const s of lookup(li)) {
+        if (s.type !== 4) continue;
+        const c = coverage(s.t, s.o + u16(s.t, s.o + 2), gs[0]);
+        if (c < 0 || c >= u16(s.t, s.o + 4)) continue;
+        const set = s.o + u16(s.t, s.o + 6 + c * 2);
+        for (let k = 0; k < u16(s.t, set); k++) {
+          const lg = set + u16(s.t, set + 2 + k * 2);
+          const comp = u16(s.t, lg + 2);
+          if (comp !== gs.length) continue;
+          let all = true;
+          for (let j = 1; j < comp && all; j++) all = u16(s.t, lg + 4 + (j - 1) * 2) === gs[j];
+          if (all) return u16(s.t, lg);
+        }
+      }
+      return null;
+    },
+  };
 }
 
 function decodeSimple(d: Uint8Array, nc: number): Outline {
