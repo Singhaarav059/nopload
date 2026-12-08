@@ -148,6 +148,12 @@ export class Stage {
   // ------------------------------------------------------------ pointer
   private down = (e: PointerEvent) => {
     if (e.button !== 0 && e.pointerType === "mouse" && e.button !== 1) return;
+    // The picture never takes the focus: the text being typed keeps it (and a click's focus change
+    // can't end the typing a moment after the click started it).
+    e.preventDefault();
+    // (A button or field at the side that had it gives it up, so keys go to the picture again.)
+    const had = document.activeElement as HTMLElement | null;
+    if (had && had !== this.typer && had !== document.body && had.closest?.(".shot")) had.blur();
     const [sx, sy] = this.at(e);
     this.pointers.set(e.pointerId, [sx, sy]);
     try { this.pane.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
