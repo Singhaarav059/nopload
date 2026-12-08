@@ -10,7 +10,7 @@
 // step aside.
 
 import { useEffect, useRef, useState, ViewTransition } from "react";
-import { ArrowRight, Cloud, Search, X } from "lucide-react";
+import { ArrowRight, Search, X } from "lucide-react";
 import { IntentLink } from "@/components/IntentLink";
 import { useI18n } from "@/components/I18n";
 import { Glyph } from "@/components/Glyph";
@@ -21,9 +21,12 @@ import { textMatcher, kitMatcher } from "@/lib/kit/search";
 import type { KitMeta } from "@/lib/kit";
 import { kui, type KitStrings, type KitUiKey } from "@/lib/kit/i18n";
 import type { Locale } from "@/lib/i18n/locales";
+import { fillAttrs, type FillBound } from "@/lib/fill";
 
-// tools a family shows before "All N tools", when nobody is searching
-const PREVIEW = 8;
+// tools a family can show before "All N tools", when nobody is searching: whole rows only,
+// two of them at most (8 on four columns, 10 on five, 6 on three or on a phone; lib/fill.ts)
+const PREVIEW = 12;
+const PREVIEW_ROWS: FillBound = { rows: 2, narrow: 6 };
 // Tiles a PDF group shows on a phone before "Show all" (keep in step with studio.css).
 const PHONE_PREVIEW = 6;
 
@@ -93,7 +96,8 @@ export function ToolIndex({ kit: preview, families, kitUi, kitAt = "en", kitInde
     return match(`${t(`tool.${tool.id}.name`)} ${t(descKey(tool))} ${tool.slug.replace(/-/g, " ")} ${tool.id} ${tool.accept.join(" ")} pdf`);
   };
   const pdfGroups = CATEGORIES.map((c) => ({ id: c.id as CategoryId, tools: byRank(TOOLS.filter((x) => x.category === c.id)) }));
-  const pdfShown = pdfGroups.map((g) => g.tools.filter((x) => shows(x.id)).length);
+  const shownOf = (list: typeof TOOLS) => list.filter((x) => shows(x.id));
+  const pdfShown = pdfGroups.map((g) => shownOf(g.tools).length);
   // the kit's own "PDF extras" sit inside the PDF section
   const pdfExtrasAll = kit.filter((x) => x.family === "pdf");
   const pdfExtras = pdfExtrasAll.filter(kitMatch);
@@ -141,9 +145,9 @@ export function ToolIndex({ kit: preview, families, kitUi, kitAt = "en", kitInde
         {pdfGroups.map((g, gi) => (
           <div key={g.id} id={`family-${g.id}`} className="fam-group" hidden={pdfShown[gi] === 0} data-open={opened.includes(g.id) ? "" : undefined} style={famStyle(CATEGORY_COLOUR[g.id])}>
             <h3 className="fam-group-title"><span aria-hidden className="dir-dot" />{t(`cat.${g.id}`)} <span className="fam-group-blurb">{t(`cat.${g.id}.blurb`)}</span></h3>
-            <ul className="cards">
-              {g.tools.map((tool) => (
-                <li key={tool.id} hidden={!shows(tool.id)}>
+            <ul className="cards fill-c">
+              {g.tools.map((tool, _, all) => (
+                <li key={tool.id} hidden={!shows(tool.id)} {...fillAttrs(shownOf(all).indexOf(tool), pdfShown[gi])}>
                   <IntentLink href={href(`/${tool.slug}`)} data-tool={tool.id} className="tcard">
                     <Glyph of={{ id: tool.id, category: tool.category }} size={0} className="card-still" />
                     <span className="card-copy">
@@ -152,7 +156,8 @@ export function ToolIndex({ kit: preview, families, kitUi, kitAt = "en", kitInde
                       </ViewTransition>
                       <span className="card-desc">{t(descKey(tool))}</span>
                     </span>
-                    {(tool.ai || tool.runtime === "server") && <Cloud size={13} aria-label={tool.ai ? t("home.aiBadge") : t("home.serverBadge")} className="card-cloud" />}
+                    {/* a word, not a cloud: a cloud reads as "my file gets uploaded" */}
+                    {(tool.ai || tool.runtime === "server") && <span role="img" aria-label={tool.ai ? t("home.aiBadge") : t("home.serverBadge")} title={tool.ai ? t("home.aiBadge") : t("home.serverBadge")} className="card-cloud card-tag">{tool.ai ? t("home.aiTag") : t("home.serverTag")}</span>}
                   </IntentLink>
                 </li>
               ))}
@@ -166,7 +171,7 @@ export function ToolIndex({ kit: preview, families, kitUi, kitAt = "en", kitInde
         {pdfExtras.length > 0 && (
           <div className="fam-group" lang={kitLang}>
             <h3 className="fam-group-title"><span aria-hidden className="dir-dot" />{w("index.morePdf")} <span className="fam-group-blurb">{pdfExtrasAll.length}</span></h3>
-            <KitCards list={needle ? pdfExtras : pdfExtras.slice(0, PREVIEW)} href={kitHref} />
+            <KitCards list={needle ? pdfExtras : pdfExtras.slice(0, PREVIEW)} bound={needle ? undefined : PREVIEW_ROWS} href={kitHref} />
             {!needle && <a href={kitHref(pdfFam.slug)} className="fam-all-link">{w("page.all", { n: pdfExtrasAll.length, family: "PDF" })} <ArrowRight size={14} aria-hidden className="rtl:rotate-180" /></a>}
           </div>
         )}
@@ -180,8 +185,9 @@ export function ToolIndex({ kit: preview, families, kitUi, kitAt = "en", kitInde
             <FamHead i={i + 1} hand={locale === "en" || kitLang ? f.name.toLowerCase() : f.name} id={`family-${f.id}-title`} title={w("page.famH1", { family: f.name })} blurb={f.blurb} n={n} tools={t("home.statTools")} />
           </div>
           <div className="min-w-0">
-            <KitCards list={list} href={kitHref} />
-            {!needle && n > list.length && (
+            <KitCards list={list} bound={needle ? undefined : PREVIEW_ROWS} href={kitHref} />
+            {/* always: the preview shows whole rows only, so some of the list may be folded away */}
+            {!needle && (
               <a href={kitHref(f.slug)} className="fam-all">{w("page.all", { n, family: locale === "en" || kitLang ? f.name.toLowerCase() : f.name })} <ArrowRight size={15} aria-hidden className="rtl:rotate-180" /></a>
             )}
           </div>
@@ -203,11 +209,11 @@ function FamHead({ id, title, blurb, n, tools }: { i: number; hand: string; id: 
   );
 }
 
-function KitCards({ list, href: kitHref }: { list: KitMeta[]; href: (slug: string) => string }) {
+function KitCards({ list, bound, href: kitHref }: { list: KitMeta[]; bound?: FillBound; href: (slug: string) => string }) {
   return (
-    <ul className="cards">
-      {list.map((x) => (
-        <li key={x.slug}>
+    <ul className="cards fill-c">
+      {list.map((x, i) => (
+        <li key={x.slug} {...fillAttrs(i, list.length, bound)}>
           <a href={kitHref(x.slug)} className="tcard">
             <Glyph of={{ name: x.name, family: x.family, slug: x.slug }} size={0} className="card-still" />
             <span className="card-copy">

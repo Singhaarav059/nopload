@@ -99,7 +99,7 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
           </ul>
         </nav>
       )}
-      related={{ title: ui("page.more", { family: famWord(fam.name, lang) }), items: related.slice(0, 6).map(item), all: { href: kitHref(fam.slug, lang), label: ui("page.all", { n: siblings.length, family: famWord(fam.name, lang) }) } }}
+      related={{ title: ui("page.more", { family: famWord(fam.name, lang) }), items: related.map(item), all: { href: kitHref(fam.slug, lang), label: ui("page.all", { n: siblings.length, family: famWord(fam.name, lang) }) } }}
     />
   );
 }

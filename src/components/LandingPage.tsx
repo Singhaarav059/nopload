@@ -59,7 +59,7 @@ export function LandingPage({ intent, t, lang }: { intent: Landing; t: Dict; lan
           </nav>
         </>
       }
-      related={{ title: t[`cat.${tool.category}` as DictKey], items: near.slice(0, 6).map(item), all: { href: `/${lang}#family-${tool.category}`, label: t[`cat.${tool.category}` as DictKey] } }}
+      related={{ title: t[`cat.${tool.category}` as DictKey], items: near.slice(0, 12).map(item), all: { href: `/${lang}#family-${tool.category}`, label: t[`cat.${tool.category}` as DictKey] } }}
     />
   );
 }

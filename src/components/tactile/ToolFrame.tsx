@@ -5,6 +5,8 @@ import { Glyph } from "@/components/Glyph";
 import type { GlyphOf } from "@/lib/iconfor";
 import { FOLDER_COLOUR } from "./colours";
 import { rampOf } from "@/lib/ramps";
+import { fillAttrs } from "@/lib/fill";
+import { PrivacyProof } from "@/components/workspace/PrivacyChip";
 
 type Item = { key: string; name: string; desc: string; href: string; icon: GlyphOf };
 type Props = {
@@ -91,6 +93,7 @@ export function ToolFrame(p: Props) {
         <section className="tk-paper tk-bcard tk-bcard-prv" aria-labelledby="tk-private">
           <h2 id="tk-private" className="tk-bcard-h">{p.privacy.icon}{p.privacy.title}</h2>
           <p>{p.privacy.body}</p>
+          <PrivacyProof />
         </section>
         {p.faq.items.length > 0 && (
           <section className="tk-paper tk-bcard tk-bcard-faq" aria-labelledby="tp-faq">
@@ -112,9 +115,10 @@ export function ToolFrame(p: Props) {
       {p.related.items.length > 0 && (
         <section data-web-only className="tk-related" aria-labelledby="tk-related">
           <div className="tk-lbl"><h2 id="tk-related">{p.related.title}</h2><Link href={p.related.all.href}>{p.related.all.label} →</Link></div>
-          <ul className="tk-objs tk-objs-row">
-            {p.related.items.map((x) => (
-              <li key={x.key}>
+          {/* whole rows only: 10 on five columns, 8 on four, 6 on three or fewer (lib/fill.ts) */}
+          <ul className="tk-objs tk-objs-row fill" data-fill>
+            {p.related.items.map((x, i) => (
+              <li key={x.key} {...fillAttrs(i, p.related.items.length, { rows: 2, narrow: 6 })}>
                 <a href={x.href} className="tk-o" data-zoom>
                   <span className="tk-o-art"><Glyph of={x.icon} size={44} /></span>
                   <span className="tk-o-name">{x.name}</span>
