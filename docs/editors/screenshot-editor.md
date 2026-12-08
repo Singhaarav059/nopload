@@ -212,6 +212,15 @@ Also passing: `retype.mjs` (moved to the new editor), `appshell`, `dialogs`, `a1
 check that a blur still hides what it covered after a resize (it didn't: pixelation now shrinks
 step by step so fine stripes can't come through, and blur strength scales with the picture).
 
+Speed (local static build behind a brotli proxy, mobile Lighthouse, 12-08): image-editor 85, 84,
+78 (median 84, CLS 0, TBT ≤ 120 ms); on the same setup image-converter 82 and merge-pdf 83, so
+this machine's floor is about FCP 2.0 s for every page and 90+ must be confirmed on the live site.
+Before the intake change the page measured 64 (LCP 5.7 s, CLS 0.27): the drop target is now drawn
+in the HTML at the tool's full height (`KitPages.tsx`, `.shot-intake`), and the editor's code loads
+only once a picture is chosen. (photo-editor, with the old kind of intake, measures 63 / CLS 0.27.)
+
+i18n: 110 new phrases for the page (`node scripts/kit-i18n.mjs scan`; English only so far).
+
 Known limits: text matching is checked in Chrome; Firefox and Safari draw text differently, so
 matches there are close, not exact. Detection is for UI screenshots; on photos the "parts" are
 coarse (a free box or lasso still works, with texture fill).

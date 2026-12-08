@@ -38,7 +38,7 @@ node tests/e2e/<suite>.mjs chromium
 node tests/a11y.mjs
 npx tsc --noEmit -p . && npx eslint <files>
 ```
-- **Key suites:** retype, image-editor, textedit, editcontent, sheet-feel, sheet-editor, doc-editor, slides-editor, phone-editor, convert-all, converters, pdf-convert, images, kit-batch, home-goals, appshell, dialogs.
+- **Key suites:** retype, shot-editor (the Screenshot Editor, `docs/editors/screenshot-editor.md`), textedit, editcontent, sheet-feel, sheet-editor, doc-editor, slides-editor, phone-editor, convert-all, converters, pdf-convert, images, kit-batch, home-goals, appshell, dialogs.
 - **Known local failures:**
   - Firefox won't launch on this Mac.
   - The WebKit "More is a modal… focus back" test fails because WebKit doesn't focus a clicked button.
