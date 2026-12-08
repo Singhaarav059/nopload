@@ -4,7 +4,7 @@ import { HueStack } from "@/components/HueStack";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { ArrowRight, BookOpen, Cookie, Plus, FileText, Info as InfoIcon, LayoutGrid, Lock, MessageCircleQuestion, Scale, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ArrowRight, BookOpen, Cookie, Plus, FileText, Info as InfoIcon, LayoutGrid, Lock, MessageCircleQuestion, Scale, ShieldCheck, ScrollText, Network, WifiOff, Gauge, type LucideIcon } from "lucide-react";
 import { ToolIcon } from "@/components/ToolIcon";
 import { toolText } from "@/components/ToolContent";
 import { getDictionary, format, type Dict, type DictKey } from "@/lib/i18n/dictionary";
@@ -25,7 +25,7 @@ import { KitToolPage, FamilyPage, kitLang } from "@/components/kit/KitPages";
 import { kitStrings, kui, localizeFamily, localizeMeta } from "@/lib/kit/i18n";
 import { ToolPageView } from "@/components/tools/ToolPageView";
 import { LicLibraries } from "@/components/LicLibraries";
-import { fillAttrs } from "@/lib/fill";
+import { fillAttrs, fillCols } from "@/lib/fill";
 
 // Tools and intent pages at their slugs in each language; the old English
 // slugs are redirects (scripts/static-extras.mjs, src/proxy.server.ts).
@@ -270,9 +270,15 @@ function InfoPage({ slug, t, lang }: { slug: Info; t: Dict; lang: Locale }) {
         ))}
         <section id="check" className="doc-check">
           <h2 className="doc-h2">{t["sec.checkTitle"]}</h2>
-          <ol className="tp-steps-list doc-check-list">
-            {[1, 2, 3, 4].map((n) => <li key={n}><p>{k(`sec.check${n}`)}</p></li>)}
-          </ol>
+          {/* four independent ways to check, so no arrows between them; each with its own mark */}
+          <ul className="sec-checks">
+            {([[1, ScrollText], [2, Network], [3, WifiOff], [4, Gauge]] as const).map(([n, Icon]) => (
+              <li key={n} className="sec-check">
+                <span className="sec-check-ico" aria-hidden><Icon size={20} strokeWidth={1.75} /></span>
+                <p>{k(`sec.check${n}`)}</p>
+              </li>
+            ))}
+          </ul>
         </section>
       </div>
     ), t["sec.subtitle"]);
@@ -301,7 +307,7 @@ function InfoPage({ slug, t, lang }: { slug: Info; t: Dict; lang: Locale }) {
           return (
             <section key={c.id} id={c.id} className="doc-guide" aria-labelledby={`g-${c.id}`}>
               <h2 id={`g-${c.id}`} className="doc-group-h">{k(`cat.${c.id}`)}<small>{list.length} {t["home.toolsWord"]}</small></h2>
-              <ul className="doc-guide-list fill">
+              <ul className="doc-guide-list fill" {...fillCols(list.length)}>
                 {list.map((tool, i) => (
                   <li key={tool.id} {...fillAttrs(i, list.length, undefined, true)}>
                     <Link href={pageUrl(lang, `/${tool.slug}`)} className="doc-guide-link">
@@ -360,7 +366,7 @@ function Licenses({ wrap, t }: { wrap: (title: string, body: React.ReactNode, su
     <div className="doc-groups">
       <section aria-labelledby="lic-components">
         <h2 id="lic-components" className="doc-group-h">{t["lic.components"]}<small>{components.length}</small></h2>
-        <ul className="lic-cards fill">
+        <ul className="lic-cards fill" {...fillCols(components.length)}>
           {components.map((c, i) => (
             <li key={c.name} className="lic-card" {...fillAttrs(i, components.length, undefined, true)}>
               <h3 className="lic-card-h">{c.name}</h3>

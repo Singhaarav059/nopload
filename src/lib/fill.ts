@@ -12,31 +12,41 @@ export const FILL_COLS = [1, 2, 3, 4, 5, 6] as const;
 
 export type FillBound = { rows: number; narrow: number };
 
-// - `whole` (the guide, licences and family pages): every row is full. The
-//   cards that open the first rows span two columns, at most half a row's
-//   worth each row (2+2+1 at five), until the spare cells are used up.
-function wideAt(n: number, c: number) {
-  const wide = new Set<number>();
-  let spare = (c - (n % c)) % c, at = 0;
-  while (spare > 0) {
-    const s = Math.min(spare, Math.floor(c / 2));
-    for (let k = 0; k < s; k++) wide.add(at + k);
-    at += c - s;
-    spare -= s;
-  }
-  return wide;
-}
-export function fillAttrs(i: number, n: number, bound?: FillBound, whole = false): { "data-h"?: string; "data-w"?: string } {
+// - `whole` (the guide, licences and family pages): see fillCols below.
+export function fillAttrs(i: number, n: number, bound?: FillBound, whole = false): { "data-h"?: string; "data-w"?: string; "data-p"?: string } {
   const h: number[] = [];
   const w: number[] = [];
+  const pr: number[] = [];
   for (const c of FILL_COLS) {
     if (bound) {
       const cap = c <= 2 ? bound.narrow : bound.rows * c;
       const show = n <= c ? n : Math.floor(Math.min(n, cap) / c) * c;
       if (i >= show) h.push(c);
     } else if (whole) {
-      if (n > c && wideAt(n, c).has(i)) w.push(c);
+      // whole lists use fillCols on the list (same-width cards); at two columns,
+      // where a column can't be dropped, an odd last card takes the full row
+      if (c === 2 && n > 2 && n % 2 === 1 && i === n - 1) w.push(c);
+      if (c === 3 && n > 4 && pick(n, 3) === null && i >= n - 4) pr.push(c);
     } else if (c > 2 && n > c && n % c === 1 && i === 0) w.push(c);
   }
-  return { "data-h": h.length ? h.join(" ") : undefined, "data-w": w.length ? w.join(" ") : undefined };
+  return { "data-h": h.length ? h.join(" ") : undefined, "data-w": w.length ? w.join(" ") : undefined, "data-p": pr.length ? pr.join(" ") : undefined };
+}
+
+// one fewer column first, then one more (cards stay wide enough), then two fewer;
+// null when none avoids a lone card (only at three: the last four then pair up 2 + 2)
+function pick(n: number, c: number): number | null {
+  return [c, c - 1, c + 1, c - 2].find((k) => k >= 2 && k <= 6 && (n <= k || n % k !== 1)) ?? null;
+}
+
+/** For a `whole` list: the column count to use at each width's count c (3-6) so
+ * no card sits alone on the last row. Drops a column (5 at four -> 3 + 2), or adds one where that can't help (13 at four -> 5 + 5 + 3) and
+ * keeps every card in the group the same width; only emitted where it differs. */
+export function fillCols(n: number): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const c of [3, 4, 5, 6]) {
+    const e = pick(n, c);
+    if (e === null) out[`data-e${c}`] = "t";
+    else if (e !== c) out[`data-e${c}`] = String(e);
+  }
+  return out;
 }

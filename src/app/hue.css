@@ -277,3 +277,13 @@
   :is(.tk-coffee, .tk-ft-coffee):is(:hover, :focus-visible) .coffee-steam path + path { animation-delay: .35s; }
 }
 @keyframes coffee-steam { 0% { translate: 0 1px; opacity: .25; } 50% { opacity: .85; } 100% { translate: 0 -2px; opacity: 0; } }
+
+/* ---------------------------------------------------------------- security: "check it yourself", four independent proofs, one row of equal cards */
+.doc-check { container-type: inline-size; }
+.doc-sections > .doc-check { grid-column: 1 / -1; }
+.sec-checks { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch !important; }
+.sec-check { height: auto !important; align-self: stretch !important; display: flex; flex-direction: column; gap: 14px; padding: 20px; border-radius: var(--b-r-lg, 16px); background: var(--b-raised); border: 1px solid var(--b-line); box-shadow: 0 1px 2px rgb(16 24 40 / 0.05); }
+.sec-check p { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--b-ink-2); }
+.sec-check-ico { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: #fff; background: linear-gradient(180deg, #3B82F6 0%, #1746A2 100%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 6px 14px -8px rgb(23 70 162 / 0.7); }
+@container (min-width: 960px) { .sec-checks { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (max-width: 520px) { .sec-checks { grid-template-columns: 1fr; } }

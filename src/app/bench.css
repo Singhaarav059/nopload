@@ -631,6 +631,12 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 @container (width >= 916px) and (width < 1148px) { .fill { --cols: 4; } .fill > [data-h~="4"] { display: none; } .fill > [data-w~="4"] { grid-column: span 2; } }
 @container (width >= 1148px) and (width < 1380px) { .fill { --cols: 5; } .fill > [data-h~="5"] { display: none; } .fill > [data-w~="5"] { grid-column: span 2; } }
 @container (width >= 1380px) { .fill { --cols: 6; } .fill > [data-h~="6"] { display: none; } .fill > [data-w~="6"] { grid-column: span 2; } }
+
+/* whole lists: change the column count where the last row would hold one card (fillCols) */
+@container (width >= 684px) and (width < 916px) { .fill[data-e3="t"] { --cols: 6; } .fill[data-e3="t"] > * { grid-column: span 2; } .fill[data-e3="t"] > [data-p~="3"] { grid-column: span 3; } .fill[data-e3="2"] { --cols: 2; } .fill[data-e3="4"] { --cols: 4; } .fill[data-e3="5"] { --cols: 5; } .fill[data-e3="6"] { --cols: 6; } }
+@container (width >= 916px) and (width < 1148px) { .fill[data-e4="2"] { --cols: 2; } .fill[data-e4="3"] { --cols: 3; } .fill[data-e4="5"] { --cols: 5; } .fill[data-e4="6"] { --cols: 6; } }
+@container (width >= 1148px) and (width < 1380px) { .fill[data-e5="2"] { --cols: 2; } .fill[data-e5="3"] { --cols: 3; } .fill[data-e5="4"] { --cols: 4; } .fill[data-e5="6"] { --cols: 6; } }
+@container (width >= 1380px) { .fill[data-e6="2"] { --cols: 2; } .fill[data-e6="3"] { --cols: 3; } .fill[data-e6="4"] { --cols: 4; } .fill[data-e6="5"] { --cols: 5; } }
 @container (width < 712px) { .fill-c { --cols: 2; } .fill-c > [data-h~="2"] { display: none; } }
 @container (width >= 712px) and (width < 952px) { .fill-c { --cols: 3; } .fill-c > [data-h~="3"] { display: none; } .fill-c > [data-w~="3"] { grid-column: span 2; } }
 @container (width >= 952px) and (width < 1192px) { .fill-c { --cols: 4; } .fill-c > [data-h~="4"] { display: none; } .fill-c > [data-w~="4"] { grid-column: span 2; } }
