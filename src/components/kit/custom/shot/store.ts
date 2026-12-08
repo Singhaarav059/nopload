@@ -1,0 +1,50 @@
+// The open document kept on this device (IndexedDB), so closing the tab loses nothing: the doc as
+// JSON and each bitmap it uses as a PNG. Written a moment after each change; read back whole.
+import { fromBlob, has, toBlob } from "./assets";
+import { assetsOf, type Doc } from "./doc";
+
+const DB = "allkit-shot", STORE = "docs", KEY = "current";
+export type Saved = { doc: Doc; name: string; at: number; assets: Record<string, Blob> };
+
+function db(): Promise<IDBDatabase> {
+  return new Promise((ok, no) => {
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => no(r.error);
+  });
+}
+async function tx<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const d = await db();
+  return new Promise<T>((ok, no) => {
+    const t = d.transaction(STORE, mode), r = f(t.objectStore(STORE));
+    t.oncomplete = () => { ok(r.result); d.close(); };
+    t.onerror = () => { no(t.error); d.close(); };
+  });
+}
+
+// PNGs already made, by asset id (assets never change, so each is encoded once).
+const encoded = new Map<string, Blob>();
+export async function save(doc: Doc, name: string) {
+  const ids = [...new Set(assetsOf(doc))];
+  const assets: Record<string, Blob> = {};
+  for (const id of ids) {
+    let b = encoded.get(id);
+    if (!b) { b = await toBlob(id); encoded.set(id, b); }
+    assets[id] = b;
+  }
+  await tx("readwrite", (s) => s.put({ doc, name, at: Date.now(), assets } satisfies Saved, KEY));
+}
+export async function peek(): Promise<{ name: string; at: number; w: number; h: number } | null> {
+  try {
+    const s = await tx<Saved | undefined>("readonly", (st) => st.get(KEY));
+    return s ? { name: s.name, at: s.at, w: s.doc.w, h: s.doc.h } : null;
+  } catch { return null; }
+}
+export async function load(): Promise<{ doc: Doc; name: string } | null> {
+  const s = await tx<Saved | undefined>("readonly", (st) => st.get(KEY));
+  if (!s) return null;
+  for (const [id, b] of Object.entries(s.assets)) { if (!has(id)) await fromBlob(id, b); encoded.set(id, b); }
+  return { doc: s.doc, name: s.name };
+}
+export async function forget() { try { await tx("readwrite", (s) => s.delete(KEY)); } catch { /* nothing kept */ } }
