@@ -1,7 +1,7 @@
 "use client";
 
 import { afterSettle } from "@/lib/later";
-import { addTransitionType, lazy, startTransition, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, ViewTransition } from "react";
+import { addTransitionType, startTransition, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, ViewTransition } from "react";
 
 // A change of step (drop → files → working → result, and back) is one transition, so it morphs
 // (motion.css, .m-step): the old step dissolves as the new one rises into focus, and the action
@@ -88,9 +88,10 @@ const ListenView = dynamic(() => load.ListenView().then((m) => m.ListenView), { 
 const ViewerView = dynamic(() => load.ViewerView().then((m) => m.ViewerView), { ssr: false, loading: ViewerShell });
 const PrintResults = dynamic(() => load.PrintResults().then((m) => m.PrintResults), { ssr: false });
 const PasteHtml = dynamic(() => load.PasteHtml().then((m) => m.PasteHtml), { ssr: false });
-// Plain lazy (not next/dynamic, which brings its own fallback): the step's Suspense below was already on
-// screen, so the morph into the result waits for this code instead of morphing into an empty step.
-const Results = lazy(() => load.Results().then((m) => ({ default: m.Results })));
+// The result view's code is loaded before the step changes to it (execute, below) and handed over with
+// the change, so the morph into the result never morphs into an empty step (a lazy component would
+// show nothing for a frame, and a Suspense around the steps would empty them in the server HTML).
+type ResultsView = (typeof import("./Results"))["Results"];
 const StampPreview = dynamic(() => load.StampPreview().then((m) => m.StampPreview), { ssr: false });
 const prepareEditor = (id: ToolId) => load.Editor().then((m) => m.prepareEditor(id));
 const prepareCompare = () => load.CompareView().then((m) => m.prepareCompare());
@@ -138,6 +139,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       {changedOpts && <button type="button" className="inline-flex items-center gap-1 font-medium text-ink-2 underline decoration-line-strong underline-offset-2 hover:text-ink [@media(pointer:coarse)]:min-h-11" onClick={resetOpts}><RotateCcw size={13} aria-hidden />{t("ws.resetDefaults")}</button>}
     </p>
   );
+  const [Results, setResults] = useState<ResultsView | null>(null);
   const [stage, setStage] = useState<Stage>(() => (handed().length ? "work" : "select"));
   const openedWithFiles = useRef(items.length > 0);
   const [progress, setProgress] = useState<{ value: number; label?: string }>({ value: 0 });
@@ -421,7 +423,9 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       }
       trackRun(tool.slug);
       const egress = measured();
-      morph(() => { setOutputs(out); setRunEgress(egress); setStage("done"); });
+      const view = (await load.Results()).Results;
+      if (ticket !== run.current) return;
+      morph(() => { setResults(() => view); setOutputs(out); setRunEgress(egress); setStage("done"); });
     } catch (e) {
       if (ticket === run.current) fail(e);
     } finally {
@@ -580,7 +584,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   if (view === "done") {
     return outputs[0]?.print
       ? <PrintResults outputs={outputs} onReset={reset} />
-      : <Results tool={tool} outputs={outputs} onReset={reset} egress={runEgress} originals={files} />;
+      : Results ? <Results tool={tool} outputs={outputs} onReset={reset} egress={runEgress} originals={files} /> : null;
   }
 
   const errorBox = error && <ErrorBox problem={error} toolId={tool.id} />;
@@ -904,11 +908,9 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       {/* The viewer has nothing to set up or download: no steps. */}
       {tool.mode !== "view" && <StepTrail view={view} mode={tool.mode} cat={tool.category} edit={tool.id === "edit"} onBack={view === "done" ? () => morph(() => { setOutputs([]); setError(null); setStage("work"); }) : () => { if (tool.mode === "editor" && !window.confirm(t("ed.discardChanges"))) return; morph(reset); }} />}
       {/* The step, morphing as a whole on a step change only (not on every edit inside it). */}
-      <Suspense fallback={null}>
-        <ViewTransition name="ws-stage" update={{ "ws-step": "m-step", default: "none" }} enter="none" exit="none" default="none">
-          <div className="ws-stage">{body}</div>
-        </ViewTransition>
-      </Suspense>
+      <ViewTransition name="ws-stage" update={{ "ws-step": "m-step", default: "none" }} enter="none" exit="none" default="none">
+        <div className="ws-stage">{body}</div>
+      </ViewTransition>
     </div>
   );
 }
