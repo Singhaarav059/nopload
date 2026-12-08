@@ -1,10 +1,11 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { Paper, type PaperKind } from "./Paper";
+import { Glyph } from "@/components/Glyph";
+import type { GlyphOf } from "@/lib/iconfor";
 import { FolderIcon } from "./FolderIcon";
 
-export type FolderTool = { key: string; name: string; desc: string; href: string; kind: PaperKind };
+export type FolderTool = { key: string; name: string; desc: string; href: string; icon: GlyphOf };
 export type FolderData = { id: string; name: string; n: number; c: string; d: string; tc: string; href: string; tools: FolderTool[] };
 
 const EASE = "cubic-bezier(.2,.8,.2,1)";
@@ -97,9 +98,9 @@ export function Folders({ folders, first = "pdf", toolsWord, seeAll, closeLabel 
               {f.tools.map((x, i) => (
                 <li key={x.key} className="tk-fan-i" style={{ "--i": i } as React.CSSProperties}>
                   <a href={x.href} className="tk-card" data-zoom>
+                    <Glyph of={x.icon} size={40} className="tk-card-ico" />
                     <span className="tk-card-name">{x.name}</span>
                     <span className="tk-card-desc">{x.desc}</span>
-                    <span className="tk-card-art tk-obj"><Paper kind={x.kind} seed={x.key} fit={[118, 58]} /></span>
                   </a>
                 </li>
               ))}

@@ -52,7 +52,7 @@ export function RecentDesk() {
   if (!list?.length) {
     return (
       <div className="tk-rc tk-rc-empty">
-        <Paper kind="stack" seed="recent-empty" fit={[58, 72]} className="tk-rc-empty-art" />
+        <Paper kind="stack" fit={[58, 72]} className="tk-rc-empty-art" />
         <p>{t("home.recentEmpty")}</p>
       </div>
     );
@@ -65,7 +65,7 @@ export function RecentDesk() {
             <span className="tk-rc-h"><i aria-hidden />{t("tool.view.name")}</span>
             <span className="tk-rc-file">{r.name}</span>
             <span className="tk-rc-body">
-              <Paper kind="sheet" seed={r.id} fit={[34, 44]} />
+              <Paper kind="sheet" fit={[34, 44]} />
               <span className="tk-rc-size">{size(r.size)}<br /><span>{t("recent.where", { n: r.page + 1, total: r.pages || "?" })}</span></span>
             </span>
             <span className="tk-rc-when">{ago(r.opened)}</span>

@@ -18,7 +18,7 @@ import { landingText } from "@/components/LandingPage";
 import { pageUrl, toolJsonLd } from "@/lib/seo";
 import { ToolStrip, around } from "@/components/tools/ToolStrip";
 import { ToolFrame } from "@/components/tactile/ToolFrame";
-import { paperKind } from "@/components/tactile/Paper";
+import { iconFor } from "@/lib/iconfor";
 import { kitLang } from "@/components/kit/KitPages";
 
 export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Locale }) {
@@ -33,7 +33,7 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
   const group = byRank(TOOLS.filter((x) => x.category === tool.category));
   const near = around(group, group.findIndex((x) => x.id === tool.id));
   const others = group.filter((x) => x.id !== tool.id);
-  const item = (x: Tool) => ({ key: x.slug, name: k(`tool.${x.id}.name`), desc: k(descKey(x)), href: pageUrl(lang, `/${x.slug}`), kind: paperKind(x.slug, x.id, "pdf") });
+  const item = (x: Tool) => ({ key: x.slug, name: k(`tool.${x.id}.name`), desc: k(descKey(x)), href: pageUrl(lang, `/${x.slug}`), icon: iconFor(x.slug) });
   // The PDF family's own page lists every PDF tool; where the kit is English-only, the home directory does.
   const famHref = kitLang(lang) === lang ? `/${lang}/pdf-extras` : `/${lang}#family-${tool.category}`;
 

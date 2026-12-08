@@ -1,7 +1,8 @@
-// A tool's hand-drawn icon: a pen line over a flat colour printed a little off
-// register, the action mark that plays the tool's job when it's hovered or
-// opened, and a format tag. Drawn from rules (src/lib/sketch), so every tool
-// has one and nothing is downloaded for it.
+// A tool's pictogram (premium pass, 12-08): one crisp line system, 1.5 px on
+// the 24 grid with round joins, over a faint tint of the same shape, on a lit
+// tile in the family's colour; the action mark sits at the lower right in the
+// family's colour, and a format tag is a small pill. Drawn from rules
+// (src/lib/sketch), so all 630 tools get one and nothing is downloaded for it.
 import { compose } from "@/lib/sketch/compose";
 import { kitIcon, CORE, FAMILY_ICON } from "@/lib/sketch/pick";
 import type { Icon } from "@/lib/sketch/glyphs";
@@ -21,15 +22,15 @@ export function iconOf(x: { id: string; category?: string } | { name: string; fa
 }
 
 export function Glyph({ of, size = 44, className = "", live = false, tile = true }: Props & { of: Parameters<typeof iconOf>[0] }) {
-  // a family is drawn with AllKit's family icon set (ember/FamilyIcon.tsx), the same everywhere
+  // a family is drawn with AllKit's family icon set (icons/FamilyIcon.tsx), the same everywhere
   if ("family" in of && !("name" in of) && !("id" in of) && !("icon" in of)) {
     return <span aria-hidden className={`gl gl-fam ${className}`} style={size ? { width: size, height: size } : undefined}><FamilyIcon id={of.family} size={0} /></span>;
   }
   const { icon, colour, seed } = iconOf(of);
   const art = compose(icon, seed);
   const tag = art.tag;
-  const tw = tag ? Math.max(12, tag.length * 5.6 + 6) : 0;
-  const fw = art.from ? Math.max(12, art.from.length * 4.9 + 5) : 0;
+  const tw = tag ? Math.max(13, tag.length * 5.3 + 7) : 0;
+  const fw = art.from ? Math.max(13, art.from.length * 4.7 + 6) : 0;
   return (
     <span aria-hidden className={`gl ${tile ? "gl-tile" : ""} ${live ? "gl-live" : ""} ${className}`} style={{ ...(size ? { width: size, height: size } : null), "--gl": colour } as React.CSSProperties}>
       <svg viewBox="0 0 48 48" data-act={art.mod?.name}>
@@ -46,15 +47,15 @@ export function Glyph({ of, size = 44, className = "", live = false, tile = true
           </g>
         )}
         {art.from && (
-          <g className="gl-tag gl-from" transform={`rotate(5 ${2 + fw / 2} 41)`}>
-            <rect x={1.5} y={35.5} width={fw} height={10} rx={2.5} />
-            <Label className="gl-l" x={1.5 + fw / 2} y={43.2} size={art.from.length > 4 ? 6.5 : 7} t={art.from} />
+          <g className="gl-tag gl-from">
+            <rect x={1} y={36} width={fw} height={10} rx={5} />
+            <Label className="gl-l" x={1 + fw / 2} y={43.4} size={art.from.length > 4 ? 6 : 6.5} t={art.from} />
           </g>
         )}
         {tag && (
-          <g className="gl-tag" transform={`rotate(-7 ${2 + tw / 2} 8)`}>
-            <rect x={1.5} y={2.5} width={tw} height={11} rx={2.5} />
-            <Label className="gl-l" x={1.5 + tw / 2} y={10.9} size={tag.length > 4 ? 7 : 8} t={tag} />
+          <g className="gl-tag">
+            <rect x={1} y={2} width={tw} height={10.5} rx={5.25} />
+            <Label className="gl-l" x={1 + tw / 2} y={9.75} size={tag.length > 4 ? 6.2 : 7} t={tag} />
           </g>
         )}
       </svg>

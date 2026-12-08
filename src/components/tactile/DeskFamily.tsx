@@ -2,17 +2,18 @@
 
 import { useState } from "react";
 import { Search, X } from "lucide-react";
-import { Paper, type PaperKind } from "./Paper";
+import { Glyph } from "@/components/Glyph";
+import type { GlyphOf } from "@/lib/iconfor";
 
-export type DeskItem = { key: string; name: string; desc: string; href: string; kind: PaperKind; pile: string; tilt: number };
+export type DeskItem = { key: string; name: string; desc: string; href: string; icon: GlyphOf; pile: string };
 export type DeskPile = { id: string; label: string };
 type Labels = { filter: string; shown: string; none: string; all: string; tools: string; clear: string };
 
 // A family's page as A's desk (docs/design/tactile/a.html): its tools lie as
-// paper objects in piles, each pile with a sticky note; a filter above narrows
+// paper cards in piles, each pile under its label; a filter above narrows
 // them as you type, and the pile chips show one pile. Everything is in the
 // HTML; the filter only hides what doesn't match.
-export function DeskFamily({ items, piles, labels, note }: { items: DeskItem[]; piles: DeskPile[]; labels: Labels; note: string }) {
+export function DeskFamily({ items, piles, labels }: { items: DeskItem[]; piles: DeskPile[]; labels: Labels }) {
   const [q, setQ] = useState("");
   const [pile, setPile] = useState<string | null>(null);
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -21,7 +22,7 @@ export function DeskFamily({ items, piles, labels, note }: { items: DeskItem[]; 
   const count = (id: string) => items.filter((x) => x.pile === id).length;
 
   return (
-    <div className="tk-desk" style={{ "--note": note } as React.CSSProperties}>
+    <div className="tk-desk">
       <div className="tk-desk-bar" role="search">
         <label className="tk-desk-q">
           <Search size={16} strokeWidth={1.9} aria-hidden />
@@ -46,7 +47,7 @@ export function DeskFamily({ items, piles, labels, note }: { items: DeskItem[]; 
               {list.map((x) => (
                 <li key={x.key} hidden={!hit(x)}>
                   <a href={x.href} className="tk-o" data-zoom>
-                    <span className="tk-o-art" style={{ rotate: `${x.tilt}deg` }}><Paper kind={x.kind} seed={x.key} fit={[104, 92]} /></span>
+                    <span className="tk-o-art"><Glyph of={x.icon} size={44} /></span>
                     <span className="tk-o-name">{x.name}</span>
                     <span className="tk-o-desc">{x.desc}</span>
                   </a>

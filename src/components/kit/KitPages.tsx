@@ -11,9 +11,9 @@ import { TOOLS, descKey } from "@/lib/tools";
 import { pageUrl } from "@/lib/seo";
 import { DeskFamily, type DeskItem } from "@/components/tactile/DeskFamily";
 import { FolderIcon } from "@/components/tactile/FolderIcon";
-import { paperKind, tiltOf } from "@/components/tactile/Paper";
+import { iconFor } from "@/lib/iconfor";
 import { PILES, pileOf } from "@/components/tactile/piles";
-import { FOLDER_COLOUR, NOTE_COLOUR } from "@/components/tactile/colours";
+import { FOLDER_COLOUR } from "@/components/tactile/colours";
 import type { Locale } from "@/lib/i18n/locales";
 import { kitGuide } from "@/lib/kit/guide";
 import { pagePhrases } from "@/lib/kit/phrases";
@@ -64,7 +64,7 @@ export async function KitToolPage({ tool: en, t, lang }: { tool: KitTool; t: Dic
       </div>
     ) : <div className="kw-shell"><span className="kw-shell-ico" aria-hidden /><p className="kw-shell-step">{guide.steps[0]}</p></div>;
   const wide = WIDE.has(tool.custom ?? "") ? "bare" : tool.input === "two" ? "wide" : undefined;
-  const item = (x: { slug: string; name: string; desc: string; family: string }) => ({ key: x.slug, name: x.name, desc: x.desc, href: kitHref(x.slug, lang), kind: paperKind(x.slug, x.name, x.family) });
+  const item = (x: { slug: string; name: string; desc: string; family: string }) => ({ key: x.slug, name: x.name, desc: x.desc, href: kitHref(x.slug, lang), icon: iconFor(x.slug, x.family) });
   const privateTitle = tool.input === "file" || tool.input === "files" ? t["tp.private"] : ui("page.whyPrivate");
   return (
     <ToolFrame
@@ -111,7 +111,7 @@ export async function FamilyPage({ fam: en, t, lang }: { fam: Family; t: Dict; l
   const kit = kitOf(fam.id).map((x) => localizeMeta(kitMeta(x), meta));
   const main = fam.id === "pdf" ? TOOLS.map((x) => ({ key: x.slug, name: t[`tool.${x.id}.name` as DictKey], desc: t[descKey(x) as DictKey], href: pageUrl(lang, `/${x.slug}`) })) : [];
   const all = [...main, ...kit.map((x) => ({ key: x.slug, name: x.name, desc: x.desc, href: kitHref(x.slug, lang) }))];
-  const items: DeskItem[] = all.map((x) => ({ ...x, kind: paperKind(x.key, x.name, fam.id), pile: pileOf(x.key, x.name), tilt: tiltOf(x.key) }));
+  const items: DeskItem[] = all.map((x) => ({ ...x, icon: iconFor(x.key, fam.id), pile: pileOf(x.key, x.name) }));
   const piles = PILES.filter((id) => items.some((x) => x.pile === id)).map((id) => ({ id, label: t[`desk.pile.${id}` as DictKey] }));
   const [c, , tc] = FOLDER_COLOUR[fam.id];
   const name = fam.id === "pdf" ? "PDF" : fam.name;
@@ -127,7 +127,7 @@ export async function FamilyPage({ fam: en, t, lang }: { fam: Family; t: Dict; l
           </div>
         </div>
       </header>
-      <DeskFamily items={items} piles={piles} note={NOTE_COLOUR[fam.id] ?? "#FFE3B8"}
+      <DeskFamily items={items} piles={piles}
         labels={{ filter: t["desk.filter"], shown: t["desk.shown"], none: t["desk.none"], all: t["desk.all"], tools: t["home.toolsWord"], clear: t["nav.close"] }} />
     </div>
   );

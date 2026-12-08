@@ -21,7 +21,7 @@ import { HeroSearch } from "@/components/home2/HeroSearch";
 import { Folders, type FolderData } from "@/components/tactile/Folders";
 import { DeskDate } from "@/components/tactile/DeskDate";
 import { RecentDesk } from "@/components/tactile/RecentDesk";
-import { paperKind } from "@/components/tactile/Paper";
+import { iconFor } from "@/lib/iconfor";
 import { FOLDER_COLOUR, FOLDER_ORDER } from "@/components/tactile/colours";
 import { BRAND } from "@/lib/brand";
 import { pageMetadata, pageUrl } from "@/lib/seo";
@@ -80,11 +80,11 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
     const tools = f.id === "pdf"
       ? PDF_FAN.map((id) => {
         const x = toolById(id);
-        return { key: x.slug, name: t[`tool.${id}.name` as keyof typeof t], desc: t[descKey(x) as keyof typeof t], href: pageUrl(lang, `/${x.slug}`), kind: paperKind(x.slug, x.id, "pdf") };
+        return { key: x.slug, name: t[`tool.${id}.name` as keyof typeof t], desc: t[descKey(x) as keyof typeof t], href: pageUrl(lang, `/${x.slug}`), icon: iconFor(x.slug) };
       })
       : [...KIT.filter((k) => k.family === f.id && k.featured), ...KIT.filter((k) => k.family === f.id && !k.featured)].slice(0, 5).map((x) => {
         const m = localizeMeta(kitMeta(x), kitMetaStrings);
-        return { key: x.slug, name: m.name, desc: m.desc, href: `/${kitAt}/${x.slug}`, kind: paperKind(x.slug, x.name, x.family) };
+        return { key: x.slug, name: m.name, desc: m.desc, href: `/${kitAt}/${x.slug}`, icon: iconFor(x.slug, x.family) };
       });
     // The PDF family's own page lists every PDF tool; where the kit's pages are only in English, its directory section does.
     const href = f.id === "pdf" && kitAt !== lang ? `/${lang}#family-pdf` : `/${kitAt}/${f.slug}`;
@@ -103,8 +103,11 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         <section className="tk-hero home-hero" aria-labelledby="hc-title">
           <p className="tk-date"><DeskDate /></p>
           <h1 id="hc-title" className="tk-h1">{t["home.deskTitle"]}</h1>
-          <HeroSearch label={t["home.searchPlaceholder"]} placeholder={`${t["home.searchPlaceholder"]} (${total})`} chooseLabel={t["ws.selectOne"]}
-            kitIndex={`/kit-index/${lang}.json`} pdf={TOOLS.map((x) => ({ name: t[`tool.${x.id}.name` as keyof typeof t], desc: t[descKey(x) as keyof typeof t], href: pageUrl(lang, `/${x.slug}`) }))} />
+          <div className="tk-hs-wrap">
+            <div className="tk-hs-stack" aria-hidden><i /><i /></div>
+            <HeroSearch label={t["home.searchPlaceholder"]} placeholder={`${t["home.searchPlaceholder"]} (${total})`} chooseLabel={t["ws.selectOne"]}
+              kitIndex={`/kit-index/${lang}.json`} pdf={TOOLS.map((x) => ({ name: t[`tool.${x.id}.name` as keyof typeof t], desc: t[descKey(x) as keyof typeof t], href: pageUrl(lang, `/${x.slug}`) }))} />
+          </div>
           <nav aria-labelledby="home-goals" className="home-goals tk-acts">
             <h2 id="home-goals" className="sr-only">{t["home.goalsTitle"]}</h2>
             <ol className="home-goals-list">

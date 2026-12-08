@@ -10,7 +10,7 @@ import { BRAND } from "@/lib/brand";
 import { LANDINGS, type Landing } from "@/lib/landings";
 import { TOOLS, byRank, descKey, toolById } from "@/lib/tools";
 import { ToolFrame } from "@/components/tactile/ToolFrame";
-import { paperKind } from "@/components/tactile/Paper";
+import { iconFor } from "@/lib/iconfor";
 import { pageUrl, toolJsonLd } from "@/lib/seo";
 
 // One of the intent texts (intent.{part}), with its placeholders filled.
@@ -28,7 +28,7 @@ export function LandingPage({ intent, t, lang }: { intent: Landing; t: Dict; lan
   const others = LANDINGS.filter((i) => i.slug !== intent.slug);
   const sub = [...others.map((i) => ({ href: `/${lang}/${i.slug}`, label: landingText(t, i, "h1") })), { href: pageUrl(lang, `/${tool.slug}`), label: t[`tool.${tool.id}.name` as DictKey] }];
   const near = byRank(TOOLS.filter((x) => x.category === tool.category && x.id !== tool.id));
-  const item = (r: (typeof TOOLS)[number]) => ({ key: r.slug, name: t[`tool.${r.id}.name` as DictKey], desc: t[descKey(r) as DictKey], href: pageUrl(lang, `/${r.slug}`), kind: paperKind(r.slug, r.id, "pdf") });
+  const item = (r: (typeof TOOLS)[number]) => ({ key: r.slug, name: t[`tool.${r.id}.name` as DictKey], desc: t[descKey(r) as DictKey], href: pageUrl(lang, `/${r.slug}`), icon: iconFor(r.slug) });
   // A tool page with its options set (Tactile, 12-07): the same opened note card on the desk.
   return (
     <ToolFrame

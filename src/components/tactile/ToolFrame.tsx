@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { FolderIcon } from "./FolderIcon";
-import { Paper, tiltOf, type PaperKind } from "./Paper";
+import { Glyph } from "@/components/Glyph";
+import type { GlyphOf } from "@/lib/iconfor";
 import { FOLDER_COLOUR } from "./colours";
 
-type Item = { key: string; name: string; desc: string; href: string; kind: PaperKind };
+type Item = { key: string; name: string; desc: string; href: string; icon: GlyphOf };
 type Props = {
   fam: string;
   famName: string;
@@ -114,7 +115,7 @@ export function ToolFrame(p: Props) {
             {p.related.items.map((x) => (
               <li key={x.key}>
                 <a href={x.href} className="tk-o" data-zoom>
-                  <span className="tk-o-art" style={{ rotate: `${tiltOf(x.key)}deg` }}><Paper kind={x.kind} seed={x.key} fit={[96, 84]} /></span>
+                  <span className="tk-o-art"><Glyph of={x.icon} size={44} /></span>
                   <span className="tk-o-name">{x.name}</span>
                   <span className="tk-o-desc">{x.desc}</span>
                 </a>

@@ -1,7 +1,7 @@
-// A pen that draws simple shapes the way a hand does: lines bow a little,
-// corners don't quite meet, circles overshoot where they close. Seeded, so a
-// tool's icon is the same on the server and in the browser, and on every visit.
-// Shapes are on a 48-unit square; the output is SVG path data.
+// Draws the icon shapes as exact geometry (premium pass, 12-08: no hand
+// wobble): straight segments, true circles, rounded rects that close where
+// they start. Shapes are on a 48-unit square; the output is SVG path data,
+// stroked 3 units wide (1.5 px on the 24 grid) with round joins (sketch.css).
 
 export type Op =
   | ["r", number, number, number, number, number?] // rect x y w h radius
@@ -32,34 +32,25 @@ const f = (n: number) => String(Math.round(n * 10) / 10);
 
 export type Drawn = { ink: string; dots: string; text: { x: number; y: number; t: string; s: number; font?: string }[] };
 
-/** draws ops with a hand's wobble (amount 0 = exact) */
-export function draw(ops: Op[], rand: () => number, at: Place = ID, wobble = 1): Drawn {
-  const j = (a: number) => (rand() - 0.5) * 2 * a * wobble;
+/** draws ops exactly; `rand` is kept for callers' signatures (unused) */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function draw(ops: Op[], rand: () => number, at: Place = ID, _wobble = 0): Drawn {
   const X = (x: number) => at.x + x * at.s;
   const Y = (y: number) => at.y + y * at.s;
   let ink = "";
   let dots = "";
   const text: Drawn["text"] = [];
 
-  // a stroke from a to b, bowed by a hair and starting a touch off
-  const seg = (ax: number, ay: number, bx: number, by: number, move: boolean) => {
-    const dx = bx - ax, dy = by - ay;
-    const len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len, ny = dx / len;
-    const bow = j(Math.min(0.9, 0.18 + len * 0.025));
-    const c1x = ax + dx / 3 + nx * bow, c1y = ay + dy / 3 + ny * bow;
-    const c2x = ax + (2 * dx) / 3 + nx * bow * 0.6, c2y = ay + (2 * dy) / 3 + ny * bow * 0.6;
-    return `${move ? `M${f(ax + j(0.25))} ${f(ay + j(0.25))}` : ""}C${f(c1x)} ${f(c1y)} ${f(c2x)} ${f(c2y)} ${f(bx + j(0.2))} ${f(by + j(0.2))}`;
-  };
+  // a straight stroke from a to b
+  const seg = (ax: number, ay: number, bx: number, by: number, move: boolean) => `${move ? `M${f(ax)} ${f(ay)}` : ""}L${f(bx)} ${f(by)}`;
   const poly = (pts: number[], closed: boolean) => {
     const P: [number, number][] = [];
     for (let i = 0; i < pts.length; i += 2) P.push([X(pts[i]), Y(pts[i + 1])]);
-    if (closed) P.push(P[0]);
     let d = "";
     for (let i = 1; i < P.length; i++) d += seg(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1], i === 1);
-    return d;
+    return closed ? d + "Z" : d;
   };
-  // a circle or arc in four-ish bezier pieces, radius breathing a little
+  // a circle or arc in bezier pieces
   const ellipse = (cx: number, cy: number, rx: number, ry: number, from: number, to: number) => {
     const n = Math.max(2, Math.ceil(Math.abs(to - from) / 80));
     const step = (to - from) / n;
@@ -68,8 +59,7 @@ export function draw(ops: Op[], rand: () => number, at: Place = ID, wobble = 1):
     let prev: [number, number] | null = null;
     for (let i = 0; i <= n; i++) {
       const a = ((from + step * i) * Math.PI) / 180;
-      const w = 1 + j(0.035);
-      const px = X(cx + Math.cos(a) * rx * w), py = Y(cy + Math.sin(a) * ry * w);
+      const px = X(cx + Math.cos(a) * rx), py = Y(cy + Math.sin(a) * ry);
       if (!prev) d += `M${f(px)} ${f(py)}`;
       else {
         const a0 = ((from + step * (i - 1)) * Math.PI) / 180;
@@ -85,13 +75,12 @@ export function draw(ops: Op[], rand: () => number, at: Place = ID, wobble = 1):
     r = Math.min(r, w / 2, h / 2);
     if (!r) return poly([x, y, x + w, y, x + w, y + h, x, y + h], true);
     const L = (ax: number, ay: number, bx: number, by: number, m = false) => seg(X(ax), Y(ay), X(bx), Y(by), m);
-    const Q = (cx: number, cy: number, bx: number, by: number) => `Q${f(X(cx) + j(0.3))} ${f(Y(cy) + j(0.3))} ${f(X(bx))} ${f(Y(by))}`;
-    // starts on the top edge and runs a little past where it began
+    const Q = (cx: number, cy: number, bx: number, by: number) => `Q${f(X(cx))} ${f(Y(cy))} ${f(X(bx))} ${f(Y(by))}`;
     return (
       L(x + r, y, x + w - r, y, true) + Q(x + w, y, x + w, y + r) +
       L(x + w, y + r, x + w, y + h - r) + Q(x + w, y + h, x + w - r, y + h) +
       L(x + w - r, y + h, x + r, y + h) + Q(x, y + h, x, y + h - r) +
-      L(x, y + h - r, x, y + r) + Q(x, y, x + r + 0.8, y + j(0.35))
+      L(x, y + h - r, x, y + r) + Q(x, y, x + r, y) + "Z"
     );
   };
 
@@ -100,8 +89,8 @@ export function draw(ops: Op[], rand: () => number, at: Place = ID, wobble = 1):
       case "r": ink += rect(op[1], op[2], op[3], op[4], op[5]); break;
       case "l": ink += poly(op.slice(1) as number[], false); break;
       case "p": ink += poly(op.slice(1) as number[], true); break;
-      case "c": { const s = rand() * 360; ink += ellipse(op[1], op[2], op[3], op[3], s, s + 372); break; }
-      case "e": { const s = rand() * 360; ink += ellipse(op[1], op[2], op[3], op[4], s, s + 370); break; }
+      case "c": ink += ellipse(op[1], op[2], op[3], op[3], -90, 270) + "Z"; break;
+      case "e": ink += ellipse(op[1], op[2], op[3], op[4], -90, 270) + "Z"; break;
       case "a": ink += ellipse(op[1], op[2], op[3], op[3], op[4], op[5]); break;
       case "d": ink += at.s === 1 && !at.x && !at.y ? op[1] : moveD(op[1], at); break;
       case "o": { const r = (op[3] ?? 1.35) * Math.sqrt(at.s); dots += `M${f(X(op[1]) - r)} ${f(Y(op[2]))}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0z`; break; }
@@ -112,19 +101,19 @@ export function draw(ops: Op[], rand: () => number, at: Place = ID, wobble = 1):
   return { ink, dots, text };
 }
 
-/** closed outlines for the colour behind the ink (no wobble: it's a print layer) */
+/** closed outlines for the tint behind the line */
 export function fill(ops: Op[], at: Place = ID) {
   const flat = () => 0.5;
   let d = "";
   for (const op of ops) {
     if (op[0] === "d") d += at.s === 1 && !at.x && !at.y ? op[1] : moveD(op[1], at);
     else if (op[0] === "o" || op[0] === "t" || op[0] === "R") continue;
-    else d += draw([op], flat, at, 0).ink + (op[0] === "l" ? "" : "Z");
+    else { const ink = draw([op], flat, at).ink; d += op[0] === "l" || ink.endsWith("Z") ? ink : ink + "Z"; }
   }
   return d;
 }
 
-// Moves and scales a hand-written path. Only absolute M L H V C S Q T A Z and
+// Moves and scales a path written out in full. Only absolute M L H V C S Q T A Z and
 // their relative forms with plain numbers, which is all the glyphs use.
 function moveD(d: string, at: Place) {
   const out: string[] = [];
