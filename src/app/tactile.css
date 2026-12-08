@@ -698,3 +698,15 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 }
 @keyframes receipt-print { from { clip-path: inset(0 0 100% 0); transform: translateY(-12px); } to { clip-path: inset(0 0 -60px 0); transform: none; } }
 @keyframes stamp-tick { from { stroke-dashoffset: 30; } to { stroke-dashoffset: 0; } }
+
+/* pages about the site on a phone: the title keeps its line beside its mark; the page list is one scrolling row */
+:is(.doc, .tp.tp-solo) .tp-head-copy { flex: 1; min-width: 0; }
+@media (max-width: 640px) {
+  :is(.doc, .tp.tp-solo) .tp-head { gap: 12px; }
+  :is(.doc, .tp.tp-solo) .tp-head > .pm { width: 42px; height: 42px; border-radius: 12px; }
+  .doc .tp-side { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--tk-gut)); padding: 20px var(--tk-gut) 4px !important; }
+  .doc .tp-side::-webkit-scrollbar { display: none; }
+  .doc .tp-side-group { flex: none; flex-wrap: nowrap !important; }
+  .doc .tp-side-group + .tp-side-group { margin-top: 0; }
+  .doc .tp-side-group ul { flex-wrap: nowrap !important; }
+}
