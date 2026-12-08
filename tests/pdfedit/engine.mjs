@@ -657,12 +657,13 @@ await test("ligatures: re-formed on retype, from the page's own fi/fl glyphs or 
   return `type1: fi and fl written as its own codes 2 and 3; Carlito: ${c.diff} of ${c.ink} ink px differ by >25% from Chrome (${c.pct.toFixed(2)}%), notes ${r.notes.join(" ") || "none"}`;
 });
 await test("Hebrew: bidi only (digits and Latin stay left to right inside the line), read back as typed", async () => {
-  const text = "שלום 2026 עולם abc זהו";
-  const { saved, ours } = await retypeChecked(ARABIC_SRC, (ps) => ps.find((x) => /[֐-׿]/.test(x.text)), text, (p, m) => p.styles.findIndex((st) => /TimesNewRoman/.test([...m.parsed.fonts.values()].find((f) => f.id === st.font)?.baseName ?? "")));
+  const text = "שלום 2026 עולם abc זהו טוב";
+  const { r, saved, ours } = await retypeChecked(ARABIC_SRC, (ps) => ps.find((x) => /[֐-׿]/.test(x.text)), text, (p, m) => p.styles.findIndex((st) => /TimesNewRoman/.test([...m.parsed.fonts.values()].find((f) => f.id === st.font)?.baseName ?? "")));
   ok(ours[0]?.text === text, `the editor reads back: ${ours[0]?.text}`);
   const rb = await readsAs(saved, text);
   ok(rb.ok, `pdf.js read back: ${rb.t}`);
-  return "read back in logical order by the editor and by pdf.js";
+  ok(r.notes.some((n) => n.startsWith("borrowed:") && n.includes("ט") && n.includes("ב")), `notes: ${r.notes}`);
+  return `read back in logical order by the editor and by pdf.js; letters the subset lacks borrowed from Tinos Hebrew: ${r.notes.join(" ")}`;
 });
 
 const { cjkPdf, verticalPdf, type1ProgramPdf, CJK } = await import("./corpus.mjs");

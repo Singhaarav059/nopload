@@ -60,9 +60,10 @@ const files = [
 // PDF/A requires embedded (src/lib/pdf/pdfa.ts): Arimo for Arial/Helvetica,
 // Tinos for Times, Cousine for Courier, Carlito for Calibri, Caladea for Cambria.
 // Office to PDF (src/lib/office/faces.ts) also lays text out in them, so
-// every subset they come in is copied, not only Latin.
+// every subset they come in is copied, not only Latin. Their Hebrew slices (Arimo, Tinos,
+// Cousine have Hebrew, ~20 KB each) are where Edit PDF borrows Hebrew letters a subset lacks.
 for (const family of ["arimo", "tinos", "cousine", "carlito", "caladea"])
-  for (const subset of ["latin", "latin-ext", "vietnamese", "cyrillic", "cyrillic-ext", "greek", "greek-ext"])
+  for (const subset of ["latin", "latin-ext", "vietnamese", "cyrillic", "cyrillic-ext", "greek", "greek-ext", "hebrew"])
     for (const weight of [400, 700])
       for (const style of ["normal", "italic"]) {
         const file = `${family}-${subset}-${weight}-${style}.woff`;
