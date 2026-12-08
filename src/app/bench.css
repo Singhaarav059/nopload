@@ -340,7 +340,7 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
   .tk-home .hs { height: 52px; padding-inline-start: 12px; }
   .tk-home .tk-acts .home-goals-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tk-home .tk-acts .home-goal { min-height: 44px; padding: 4px 12px; line-height: 1.25; }
-  .b-bench .desk-opt:nth-child(n + 4) { display: none; }
+  .b-bench .desk:not([data-has]) .desk-opts > li:nth-child(n + 4) { display: none; }
 }
 
 /* folders: refined neutral objects. A grey back with its tab in the family's colour, two plain sheets,
@@ -458,9 +458,9 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 .b-langs-list a:hover { color: var(--b-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--b-line-2); }
 .b-langs-list a[aria-current] { color: var(--b-ink); font-weight: 600; }
 @media (max-width: 1080px) {
-  .b-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .b-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; }
   .b-fams, .b-demo, .b-proof, .b-recent, .b-langs { grid-column: auto; grid-row: auto; }
-  .b-demo, .b-recent { grid-column: 1 / -1; }
+  .b-demo, .b-recent, .b-langs { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
   .b-bento { grid-template-columns: 1fr; gap: 12px; }
