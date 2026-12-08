@@ -51,7 +51,7 @@
 @media (max-height: 900px) {
   .tp-head { padding-block: 0 12px; }
   .tp-head-still { width: 44px; height: 44px; margin-top: 0; align-self: center; }
-  :is(.tp-lede, .tp-crumbs, .tp-title .doo-under) { display: none; }
+  :is(.tp-lede, .tp-crumbs) { display: none; }
   .tp-main .tp-title { margin-top: 0; font-size: clamp(1.5rem, 2.6vw, 2rem); }
   .tp-badges { margin-top: 8px; }
   .tp-main .tp-work, .tp-main .tp-strip + .tp-work { margin-top: 14px; }

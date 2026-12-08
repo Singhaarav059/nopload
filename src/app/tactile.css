@@ -344,7 +344,7 @@ header.tk-hdr[data-site-header] { background: color-mix(in oklab, var(--tk-desk)
 .tk-fd-group { display: flex; align-items: flex-start; gap: 14px; width: 100%; }
 .tk-fan { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 0 6px; padding: 0; list-style: none; min-width: 0; }
 .tk-fan-i { flex: none; }
-.tk-card { position: relative; display: flex; flex-direction: column; width: 156px; height: 160px; padding: 14px 14px 12px; border: 1px solid var(--tk-edge); border-radius: var(--tk-r); background: linear-gradient(180deg, var(--tk-paper), var(--tk-paper-2)); color: var(--tk-ink); box-shadow: var(--tk-hi), var(--tk-e2); transition: translate .3s var(--tk-ease), box-shadow .3s var(--tk-ease), border-color .3s; }
+.tk-card { position: relative; display: flex; flex-direction: column; width: 156px; height: 148px; padding: 14px 14px 12px; border: 1px solid var(--tk-edge); border-radius: var(--tk-r); background: linear-gradient(180deg, var(--tk-paper), var(--tk-paper-2)); color: var(--tk-ink); box-shadow: var(--tk-hi), var(--tk-e2); transition: translate .3s var(--tk-ease), box-shadow .3s var(--tk-ease), border-color .3s; }
 .tk-card:hover, .tk-card:focus-visible { translate: 0 -4px; border-color: var(--tk-edge-2); box-shadow: var(--tk-hi), var(--tk-e3); }
 .tk-card-ico { margin-bottom: auto; }
 .tk-card-name { margin-top: 12px; font: 600 14px/1.2 var(--font-geist-sans), sans-serif; letter-spacing: -0.01em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -369,7 +369,7 @@ header.tk-hdr[data-site-header] { background: color-mix(in oklab, var(--tk-desk)
   .tk-fan { grid-column: 1 / -1; justify-self: stretch; margin: 2px calc(-1 * var(--tk-gut)) 4px; padding: 6px var(--tk-gut) 12px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; width: calc(100% + 2 * var(--tk-gut)); }
   .tk-fan::-webkit-scrollbar { display: none; }
   .tk-fan-i { display: block !important; scroll-snap-align: start; }
-  .tk-card { width: 146px; height: 152px; }
+  .tk-card { width: 144px; height: 140px; }
 }
 
 /* recent: the tray beside what was opened lately */
@@ -411,7 +411,7 @@ header.tk-hdr[data-site-header] { background: color-mix(in oklab, var(--tk-desk)
 /* the directory below: every family, on paper */
 .tk-dir { margin-top: 56px; }
 .tk-dir .dir { margin-top: 0; }
-.tk-dir .dir-bar { top: var(--tk-hdr) !important; background: color-mix(in oklab, var(--tk-desk) 92%, transparent) !important; border-radius: 0 !important; box-shadow: none !important; }
+.tk-dir .dir-bar { top: var(--tk-hdr) !important; background: color-mix(in oklab, var(--tk-desk) 72%, transparent) !important; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-radius: 0 !important; box-shadow: none !important; }
 .tk-dir .fam { margin-top: 22px !important; padding: clamp(18px, 2.4vw, 28px) !important; border: 1px solid var(--tk-edge) !important; border-radius: var(--tk-r-lg) !important; background: var(--tk-paper) !important; box-shadow: var(--tk-hi), var(--tk-e2) !important; }
 .tk-dir .fam-title { font-family: var(--display-family) !important; font-weight: 700 !important; letter-spacing: -0.02em !important; font-size: clamp(22px, 2.4vw, 28px) !important; }
 .tk-dir .tcard { border-radius: 12px !important; background: transparent !important; box-shadow: none !important; border: 1px solid transparent !important; transition: background-color .2s var(--tk-ease), border-color .2s, box-shadow .2s var(--tk-ease) !important; }
@@ -644,3 +644,57 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   .tk-fd, .tk-fd-fr, .tk-fd-pp, .tk-card, .tk-o, .tk-sc { transition: none !important; }
 }
+
+/* ---------------------------------------------------------------- dialogs: the command palette and the app's sheets */
+/* Paper floating over a dimmed, softly blurred desk: the deepest elevation, a lit top edge, a navy scrim. */
+.cmd-scrim, .app-sheet-scrim { background: rgb(15 21 38 / .34) !important; }
+:root[data-theme="dark"] :is(.cmd-scrim, .app-sheet-scrim) { background: rgb(0 0 0 / .55) !important; }
+.cmd { border-radius: var(--tk-r-lg); border: 1px solid var(--tk-edge); background: var(--tk-paper); box-shadow: var(--tk-hi), var(--tk-e4); }
+.cmd-field { padding: 16px 20px; border-bottom: 1px solid var(--tk-edge); }
+.cmd-field svg { color: var(--tk-ink-2); }
+.cmd-kbd { border-color: var(--tk-edge); border-bottom-width: 2px; background: var(--tk-paper-3); color: var(--tk-ink-2); }
+.cmd-group { padding: 12px 12px 6px; font-size: 11.5px; font-weight: 600; color: var(--tk-ink-3); }
+.cmd-row { border-radius: 12px; transition: background-color .12s; }
+.cmd-row[aria-selected="true"] { background: var(--tk-paper-3); box-shadow: inset 0 0 0 1px var(--tk-edge); }
+.cmd-foot { border-top: 1px solid var(--tk-edge); background: var(--tk-paper-3); color: var(--tk-ink-3); }
+.app-sheet { background: var(--tk-paper); box-shadow: var(--tk-hi), var(--tk-e4); }
+.app-sheet-wrap:not([data-phone]) .app-sheet { border: 1px solid var(--tk-edge); border-radius: var(--tk-r-lg); }
+.cmd-field input, .cmd-field input:focus-visible { outline: none !important; box-shadow: none !important; }
+
+/* open files: the tray as a paper card on the desk */
+.open-tray { padding: clamp(20px, 3vw, 32px); border: 1px solid var(--tk-edge); border-radius: var(--tk-r-lg); background: linear-gradient(180deg, var(--tk-paper), var(--tk-paper-2)); box-shadow: var(--tk-hi), var(--tk-e2); }
+.open-head { display: flex !important; align-items: center; gap: 16px; }
+
+/* ---------------------------------------------------------------- speed: the first paint is the final layout */
+/* (kept from the old bench.css when it was deleted, 12-08) the kit tool's place is held about a screen tall, so
+   the tool arriving never moves what's below; no entrance fades on the first screen (LCP = first paint). */
+.kw-slot, .kw-wait { min-height: max(560px, 78svh); }
+.page-in, .hero-copy > *, .desk-drop, .desk-picks, .tp-main > header > *, .tp-work, .words > span, .stagger > * { animation: none !important; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+/* the tool's place before its code arrives: the well with the first step, painted with the page */
+.kw-shell { display: grid; place-items: center; min-height: inherit; padding: 32px; text-align: center; }
+.kw-shell-step { max-width: 40ch; margin: 0; font-size: clamp(19px, 2.2vw, 24px); line-height: 1.45; letter-spacing: -.012em; color: var(--tk-ink-2); text-wrap: balance; }
+.kw-shell-step span + span { display: block; margin-top: .6em; color: var(--tk-ink-3); }
+/* wells a file is dropped into, everywhere */
+.dropzone, [data-tray], .kw-shell { border: 1px dashed var(--tk-edge-2); border-radius: var(--tk-r-lg); background: linear-gradient(180deg, color-mix(in oklab, var(--tk-paper-3) 60%, var(--tk-desk)), var(--tk-paper-3)); box-shadow: inset 0 2px 8px -3px rgb(31 43 77 / .12); }
+.dropzone:hover, [data-tray]:hover, .dropzone[data-over], [data-tray].border-ink { border-color: var(--tk-tan) !important; }
+/* steps lists with four items sit two by two, never three and one */
+.tp-steps-list:has(> li:nth-child(4)):not(:has(> li:nth-child(5))) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.tp-steps-list:has(> li:nth-child(4)) li:nth-child(3) { border-inline-start: 0 !important; }
+@media (max-width: 700px) { .tp-steps-list:has(> li:nth-child(4)) { grid-template-columns: 1fr !important; } }
+
+/* ---------------------------------------------------------------- the result: a paper receipt (Results.tsx) */
+/* A clean white slip with a torn foot, lifted off the desk; it prints out once (instant with reduced motion). */
+.receipt { position: relative; isolation: isolate; padding: 30px clamp(18px, 4vw, 40px) 44px; color: var(--tk-ink); }
+.receipt::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: var(--tk-r-lg) var(--tk-r-lg) 0 0; background: linear-gradient(180deg, var(--tk-paper), var(--tk-paper-2)); box-shadow: var(--tk-hi), 0 0 0 1px var(--tk-edge);
+  -webkit-mask: radial-gradient(8px 8px at 50% 100%, #0000 98%, #000) 50% 100% / 16px 100% repeat-x; mask: radial-gradient(8px 8px at 50% 100%, #0000 98%, #000) 50% 100% / 16px 100% repeat-x; }
+.receipt { filter: drop-shadow(0 1px 1px rgb(31 43 77 / .06)) drop-shadow(0 18px 22px rgb(31 43 77 / .14)); }
+:root[data-theme="dark"] .receipt { filter: drop-shadow(0 18px 26px rgb(0 0 0 / .6)); }
+.receipt [data-badge] { background: linear-gradient(180deg, #F9A23A, #F7941D); color: #1F2B4D; box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 8px 16px -8px rgb(201 110 0 / .6); }
+.receipt .ink-check :is(path, polyline) { stroke-dasharray: 30; stroke-dashoffset: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .receipt { animation: receipt-print 640ms var(--tk-ease) both; }
+  .receipt .ink-check :is(path, polyline) { animation: stamp-tick 380ms 380ms ease-out both; }
+}
+@keyframes receipt-print { from { clip-path: inset(0 0 100% 0); transform: translateY(-12px); } to { clip-path: inset(0 0 -60px 0); transform: none; } }
+@keyframes stamp-tick { from { stroke-dashoffset: 30; } to { stroke-dashoffset: 0; } }
