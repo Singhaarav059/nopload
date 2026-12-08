@@ -168,6 +168,138 @@ async function type1Pdf() {
   page.node.set(PDFName.of("Contents"), ctx.register(ctx.flateStream(ops.join("\n"))));
   return doc.save({ useObjectStreams: false });
 }
+// A real Type 1 program (FontFile, eexec, Length1/2/3) as old TeX and PostScript tools embed
+// them: Foxit Serif's outlines written as Type 1 charstrings, without its precomposed accented
+// letters and the euro (so typing them must make or borrow them), StandardEncoding, no ToUnicode.
+export async function type1ProgramPdf() {
+  const { load } = await import("../lib/load.mjs");
+  const cffm = await load("edit/cff");
+  const cff = cffm.readCffFont(new Uint8Array(readFileSync(join(root, "node_modules/pdfjs-dist/standard_fonts/FoxitSerif.pfb"))));
+  const drop = /^(?:[A-Za-z](?:acute|grave|dieresis|circumflex|tilde|ring|cedilla|caron)|Euro|dotlessi)$/;
+  const keep = cff.names.map((n, g) => [n, g]).filter(([n]) => !drop.test(n));
+  const num = (v, out) => {
+    v = Math.round(v);
+    if (v >= -107 && v <= 107) out.push(v + 139);
+    else if (v >= 108 && v <= 1131) { v -= 108; out.push((v >> 8) + 247, v & 255); }
+    else if (v >= -1131 && v <= -108) { v = -v - 108; out.push((v >> 8) + 251, v & 255); }
+    else out.push(255, (v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255);
+  };
+  const enc = (bytes, r, n) => { const out = []; for (const p of [...Array(n).fill(0), ...bytes]) { const c = p ^ (r >> 8); out.push(c); r = ((c + r) * 52845 + 22719) & 0xffff; } return out; };
+  const widths = new Map();
+  const charstring = (g) => {
+    const { path, width } = cffm.glyphPath(cff, g);
+    widths.set(g, Math.round(width));
+    const out = [];
+    num(0, out); num(width, out); out.push(13);
+    let x = 0, y = 0, open = false;
+    for (const s of path) {
+      const r = s.slice(1).map(Math.round);
+      if (s[0] === "M") { if (open) out.push(9); num(r[0] - x, out); num(r[1] - y, out); out.push(21); x = r[0]; y = r[1]; open = true; }
+      else if (s[0] === "L") { num(r[0] - x, out); num(r[1] - y, out); out.push(5); x = r[0]; y = r[1]; }
+      else { num(r[0] - x, out); num(r[1] - y, out); num(r[2] - r[0], out); num(r[3] - r[1], out); num(r[4] - r[2], out); num(r[5] - r[3], out); out.push(8); x = r[4]; y = r[5]; }
+    }
+    if (open) out.push(9);
+    out.push(14);
+    return enc(out, 4330, 4);
+  };
+  const lat = (s) => [...s].map((c) => c.charCodeAt(0));
+  const priv = [...lat("dup /Private 8 dict dup begin /RD{string currentfile exch readstring pop}executeonly def /ND{noaccess def}executeonly def /NP{noaccess put}executeonly def /lenIV 4 def /BlueValues [-15 0 662 677 450 460] def /MinFeature{16 16} def /password 5839 def\n/Subrs 0 array\n")];
+  priv.push(...lat(`2 index /CharStrings ${keep.length} dict dup begin\n`));
+  for (const [n, g] of keep) { const cs = charstring(g); priv.push(...lat(`/${n} ${cs.length} RD `), ...cs, ...lat(" ND\n")); }
+  priv.push(...lat("end\nend\nreadonly put\nnoaccess put\ndup /FontName get exch definefont pop\nmark currentfile closefile\n"));
+  const clear = lat("%!PS-AdobeFont-1.0: FoxitSerifT1 001.000\n12 dict begin\n/FontName /ABCDEF+FoxitSerifT1 def\n/FontType 1 def\n/PaintType 0 def\n/FontMatrix [0.001 0 0 0.001 0 0] readonly def\n/FontBBox {-168 -218 1000 898} readonly def\n/Encoding StandardEncoding def\ncurrentdict end\ncurrentfile eexec\n");
+  const body = enc(priv, 55665, 4);
+  const trailer = lat(`${"0".repeat(64)}\n`.repeat(8) + "cleartomark\n");
+  const program = Uint8Array.from([...clear, ...body, ...trailer]);
+  const doc = await PDFDocument.create();
+  const ctx = doc.context;
+  const file = ctx.flateStream(program, { Length1: clear.length, Length2: body.length, Length3: trailer.length });
+  const afmW = (name) => widths.get(cff.names.indexOf(name)) ?? 0;
+  const ws = [];
+  for (let c = 32; c <= 126; c++) ws.push(afmW(glyphNameAscii(c)));
+  const fd = ctx.obj({ Type: "FontDescriptor", FontName: "ABCDEF+FoxitSerifT1", Flags: 34, FontBBox: [-168, -218, 1000, 898], ItalicAngle: 0, Ascent: 683, Descent: -217, CapHeight: 662, XHeight: 450, StemV: 84, FontFile: ctx.register(file) });
+  const font = ctx.register(ctx.obj({ Type: "Font", Subtype: "Type1", BaseFont: "ABCDEF+FoxitSerifT1", FirstChar: 32, LastChar: 126, Widths: ws, Encoding: "WinAnsiEncoding", FontDescriptor: ctx.register(fd) }));
+  const page = doc.addPage([612, 792]);
+  page.node.setFontDictionary(PDFName.of("F1"), font);
+  const esc = (s) => s.replace(/[()\\]/g, (c) => "\\" + c);
+  const lines = ["Old printers wrote their fonts as Type 1 programs,", "with outlines in charstrings behind eexec."];
+  const ops = ["BT /F1 13 Tf 1 0 0 1 72 700 Tm 16 TL", ...lines.map((l, i) => `${i ? "T* " : ""}(${esc(l)}) Tj`), "ET", "BT /F1 20 Tf 1 0 0 1 72 740 Tm (Type 1) Tj ET"];
+  page.node.set(PDFName.of("Contents"), ctx.register(ctx.flateStream(ops.join("\n"))));
+  return doc.save({ useObjectStreams: false });
+}
+
+// CJK text the way older Japanese and Chinese tools write it: predefined CMaps (Shift-JIS bytes
+// through 90ms-RKSJ-H, UCS-2 through UniGB-UCS2-H), Adobe character collections, CIDToGIDMap
+// streams, no ToUnicode; and a vertical page (UniJIS-UCS2-V, W2/DW2) with columns right to left.
+// The fonts are Noto Sans JP / SC slices (kana only, a few hanzi): other characters are missing.
+export const CJK = {
+  jp: ["これはひらがなのみほんです。", "かながきのぶんしょうをかきます。"],
+  gb: ["你好，这是我们文", "个国文"],
+  vert: ["これはたてがきのみほんです。", "ひだりへすすみます。", "おわり"],
+};
+async function cjkFont(doc, family, slice, ordering, cmapName, vertical) {
+  const { load } = await import("../lib/load.mjs");
+  const { Sfnt, writeSfnt } = await load("edit/sfnt");
+  const { predefinedCMap, collectionUnicode, cidOf } = await load("edit/cmap");
+  const s = new Sfnt(new Uint8Array(readFileSync(join(root, `node_modules/@fontsource/${family}/files/${family}-${slice}-400-normal.woff`))));
+  const ttf = writeSfnt(0x10000, [...s.tables].map(([tag, data]) => ({ tag, data })));
+  const cm = await predefinedCMap(cmapName);
+  const uni = await collectionUnicode(ordering);
+  const umap = s.unicodeMap();
+  // CID -> glyph through the collection's Unicode values
+  const c2g = new Map();
+  for (const [cid, u] of uni) { const g = umap.get(u.codePointAt(0)); if (g && [...u].length === 1) c2g.set(cid, g); }
+  const maxCid = Math.max(...c2g.keys());
+  const map = new Uint8Array((maxCid + 1) * 2);
+  const w = [];
+  for (const [cid, g] of [...c2g].sort((a, b) => a[0] - b[0])) { map[cid * 2] = g >> 8; map[cid * 2 + 1] = g & 255; w.push(cid, [Math.round((s.advance(g) * 1000) / s.unitsPerEm)]); }
+  const ctx = doc.context;
+  const name = `ABCDEF+${family.replace(/-/g, "")}${vertical ? "V" : ""}`;
+  const fd = ctx.obj({ Type: "FontDescriptor", FontName: name, Flags: 4, FontBBox: [-200, -200, 1200, 1000], ItalicAngle: 0, Ascent: 880, Descent: -120, CapHeight: 730, StemV: 80, FontFile2: ctx.register(ctx.flateStream(ttf, { Length1: ttf.length })) });
+  const cid = ctx.obj({
+    Type: "Font", Subtype: "CIDFontType2", BaseFont: name, CIDSystemInfo: ctx.obj({ Registry: PDFString.of("Adobe"), Ordering: PDFString.of(ordering), Supplement: 4 }),
+    FontDescriptor: ctx.register(fd), DW: 1000, W: ctx.obj(w.map((x) => (Array.isArray(x) ? ctx.obj(x) : PDFNumber.of(x)))), CIDToGIDMap: ctx.register(ctx.flateStream(map)),
+    ...(vertical ? { DW2: [880, -1000] } : {}),
+  });
+  const font = ctx.register(ctx.obj({ Type: "Font", Subtype: "Type0", BaseFont: name, Encoding: cmapName, DescendantFonts: [ctx.register(cid)] }));
+  // text -> the CMap's codes, as hex
+  const inv = new Map();
+  for (const [code] of [...cm.toCid]) if (!inv.has(cidOf(cm, code))) inv.set(cidOf(cm, code), code);
+  for (const [lo, hi, c] of cm.cidRanges) for (let code = lo; code <= hi; code++) if (!inv.has(c + code - lo)) inv.set(c + code - lo, code);
+  const u2cid = new Map([...uni].filter(([c]) => inv.has(c)).map(([c, u]) => [u, c]).reverse());
+  const hex = (text) => [...text].map((ch) => {
+    const code = inv.get(u2cid.get(ch));
+    if (code === undefined) throw new Error(`no code for ${ch} in ${cmapName}`);
+    return code.toString(16).padStart(code > 0xff ? 4 : 2, "0");
+  }).join("");
+  return { font, hex };
+}
+export async function cjkPdf() {
+  const doc = await PDFDocument.create();
+  const jp = await cjkFont(doc, "noto-sans-jp", "119", "Japan1", "90ms-RKSJ-H");
+  const gb = await cjkFont(doc, "noto-sans-sc", "118", "GB1", "UniGB-UCS2-H");
+  const page = doc.addPage([420, 300]);
+  page.node.setFontDictionary(PDFName.of("FJ"), jp.font);
+  page.node.setFontDictionary(PDFName.of("FG"), gb.font);
+  const ops = [
+    "BT /FJ 16 Tf 1 0 0 1 40 250 Tm 22 TL", ...CJK.jp.map((l, i) => `${i ? "T* " : ""}<${jp.hex(l)}> Tj`), "ET",
+    "BT /FG 16 Tf 1 0 0 1 40 150 Tm 22 TL", ...CJK.gb.map((l, i) => `${i ? "T* " : ""}<${gb.hex(l)}> Tj`), "ET",
+    "0.2 0.4 0.8 rg 40 40 120 30 re f",
+  ];
+  page.node.set(PDFName.of("Contents"), doc.context.register(doc.context.flateStream(ops.join("\n"))));
+  return doc.save({ useObjectStreams: false });
+}
+export async function verticalPdf() {
+  const doc = await PDFDocument.create();
+  const v = await cjkFont(doc, "noto-sans-jp", "119", "Japan1", "UniJIS-UCS2-V", true);
+  const page = doc.addPage([300, 420]);
+  page.node.setFontDictionary(PDFName.of("FV"), v.font);
+  // columns right to left, 24 pt apart, each from the top down
+  const ops = ["BT /FV 16 Tf", ...CJK.vert.map((l, i) => `1 0 0 1 ${250 - i * 24} 380 Tm <${v.hex(l)}> Tj`), "ET", "0.85 0.3 0.1 rg 30 30 60 40 re f"];
+  page.node.set(PDFName.of("Contents"), doc.context.register(doc.context.flateStream(ops.join("\n"))));
+  return doc.save({ useObjectStreams: false });
+}
+
 const ASCII_NAMES = "space exclam quotedbl numbersign dollar percent ampersand quoteright parenleft parenright asterisk plus comma hyphen period slash zero one two three four five six seven eight nine colon semicolon less equal greater question at A B C D E F G H I J K L M N O P Q R S T U V W X Y Z bracketleft backslash bracketright asciicircum underscore quoteleft a b c d e f g h i j k l m n o p q r s t u v w x y z braceleft bar braceright asciitilde".split(" ");
 const glyphNameAscii = (c) => ASCII_NAMES[c - 32];
 

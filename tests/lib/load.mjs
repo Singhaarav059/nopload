@@ -59,7 +59,7 @@ export { vendorDir };
 
 export async function openPdf(bytes) {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  return getDocument({ data: bytes, fontExtraProperties: true, standardFontDataUrl: join(root, "node_modules/pdfjs-dist/standard_fonts/"), verbosity: 0 }).promise;
+  return getDocument({ data: bytes, fontExtraProperties: true, standardFontDataUrl: join(root, "node_modules/pdfjs-dist/standard_fonts/"), cMapUrl: join(root, "node_modules/pdfjs-dist/cmaps/"), cMapPacked: true, verbosity: 0 }).promise;
 }
 
 // Pages drawn as images need a canvas: a Node one stands in for the browser's.

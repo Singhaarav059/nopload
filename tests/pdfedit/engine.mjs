@@ -32,6 +32,7 @@ const out = mkdtempSync(join(tmpdir(), "pdfedit-out-"));
 let failed = 0;
 const numbers = [];
 const test = async (name, fn) => {
+  if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return; // ONLY=<regex>: a part of the suite
   try {
     const r = await fn();
     console.log(`ok    ${name}${r ? `: ${r}` : ""}`);
@@ -415,6 +416,320 @@ await test("speed: the 200-page file opens and a page parses fast", async () => 
   ok(has(t151, "Edited on page 151."), `edit on page 151: ${t151.slice(0, 120)}`);
   return `open ${Math.round(t1 - t0)} ms, page parse ${times.map(Math.round).join("/")} ms, edit+save ${Math.round(edit)} ms`;
 });
+
+// ---- 5. the former limits: joining scripts, predefined CJK CMaps, vertical text, CFF and Type 1 glyphs ----
+const pw = (await import("playwright-core")).default;
+const { decodePDFRawStream, PDFRawStream, PDFStream: PDFStreamT } = await import("pdf-lib");
+let browser = null;
+// The string drawn by Chrome in a font program (FontFace), right to left, black on white: gray pixels.
+async function browserDraw(fontBytes, text, px, kern = true) {
+  browser ??= await pw.chromium.launch({ executablePath: process.env.CHROME_PATH });
+  const page = await browser.newPage();
+  try {
+    return await page.evaluate(async ({ b64, text, px, kern }) => {
+      const ff = new FontFace("Probe", Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+      await ff.load();
+      document.fonts.add(ff);
+      const c = document.createElement("canvas");
+      c.width = Math.ceil(px * [...text].length * 0.8 + 80); c.height = Math.ceil(px * 2.4);
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = "#000"; g.font = `${px}px Probe`; g.direction = "rtl"; g.textAlign = "right"; if (kern === false) g.fontKerning = "none";
+      g.fillText(text, c.width - 30, px * 1.5);
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      const gray = [];
+      for (let i = 0; i < d.length; i += 4) gray.push(d[i]);
+      return { w: c.width, h: c.height, gray };
+    }, { b64: Buffer.from(fontBytes).toString("base64"), text, px, kern });
+  } finally { await page.close(); }
+}
+// a page region (page space) of a pdf.js render as gray pixels
+function crop(R, box) {
+  const [x0, y0] = R.vp.convertToViewportPoint(box[0], box[3]), [x1, y1] = R.vp.convertToViewportPoint(box[2], box[1]);
+  const X0 = Math.max(0, Math.floor(x0)), Y0 = Math.max(0, Math.floor(y0)), w = Math.min(R.w, Math.ceil(x1)) - X0, h = Math.min(R.h, Math.ceil(y1)) - Y0;
+  const gray = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) gray.push(R.d[((Y0 + y) * R.w + X0 + x) * 4]);
+  return { w, h, gray };
+}
+// Two drawings of the same text compared where their ink is. Different rasterizers (pdf.js in
+// Node, Chrome's text) put edges a fraction of a pixel apart, so both are blurred 3×3 first and
+// each is placed at the whole-pixel offset (±3) that matches best. Counted: pixels differing by
+// more than a quarter of the range, against all ink. Then the same piece by piece (runs of inked
+// columns, letter groups), so a different gap between words doesn't count as different glyphs.
+function inkCompare(a0, b0, minGap = 1) {
+  const blur = (im) => { const g = new Array(im.gray.length); for (let y = 0; y < im.h; y++) for (let x = 0; x < im.w; x++) { let s = 0, n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < im.w && Y < im.h) { s += im.gray[Y * im.w + X]; n++; } } g[y * im.w + x] = s / n; } return { ...im, gray: g }; };
+  const a = blur(a0), b = blur(b0);
+  const box = (im) => { let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; for (let y = 0; y < im.h; y++) for (let x = 0; x < im.w; x++) if (im.gray[y * im.w + x] < 160) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; };
+  const A = box(a), B = box(b);
+  const px = (im, X, Y) => (X >= 0 && Y >= 0 && X < im.w && Y < im.h ? im.gray[Y * im.w + X] : 255);
+  // compare a's columns [s0..e0] with b's [s1..e1], right edges and ink tops aligned, best offset
+  const region = (s0, e0, s1, e1) => {
+    const w = Math.max(e0 - s0, e1 - s1) + 1, h = Math.max(A[3] - A[1], B[3] - B[1]) + 1;
+    let best = null;
+    for (let oy = -3; oy <= 3; oy++) for (let ox = -3; ox <= 3; ox++) {
+      let diff = 0, ink = 0;
+      for (let y = -2; y < h + 2; y++) for (let x = -2; x < w + 2; x++) {
+        const p = px(a, e0 - (w - 1) + x, A[1] + y), q = px(b, e1 - (w - 1) + x + ox, B[1] + y + oy);
+        if (p < 160 || q < 160) ink++;
+        if (Math.abs(p - q) > 64) diff++;
+      }
+      if (!best || diff < best.diff) best = { diff, ink };
+    }
+    return best;
+  };
+  const whole = region(A[0], A[2], B[0], B[2]);
+  const pieces = (im, bx) => {
+    const out = [];
+    let s = -1;
+    for (let x = bx[0]; x <= bx[2] + 1; x++) {
+      let any = false;
+      for (let y = bx[1]; y <= bx[3] && !any && x <= bx[2]; y++) any = im.gray[y * im.w + x] < 160;
+      if (any && s < 0) s = x;
+      if (!any && s >= 0) { out.push([s, x - 1]); s = -1; }
+    }
+    // pieces closer than minGap (letters of one word) are one piece
+    const merged = [];
+    for (const r of out) { const l = merged[merged.length - 1]; if (l && r[0] - l[1] - 1 < minGap) l[1] = r[1]; else merged.push([...r]); }
+    return merged;
+  };
+  const pa = pieces(a, A), pb = pieces(b, B);
+  let pdiff = 0, pink = 0;
+  if (pa.length === pb.length) pa.forEach(([s0, e0], i) => { const r = region(s0, e0, pb[i][0], pb[i][1]); pdiff += r.diff; pink += r.ink; });
+  return {
+    diff: whole.diff, ink: whole.ink, pct: (100 * whole.diff) / Math.max(1, whole.ink), size: [A[2] - A[0] + 1, A[3] - A[1] + 1, B[2] - B[0] + 1, B[3] - B[1] + 1],
+    pieces: [pa.length, pb.length], pdiff, pink, ppct: pa.length === pb.length ? (100 * pdiff) / Math.max(1, pink) : NaN,
+  };
+}
+function dumpGray(file, im) {
+  const c = createCanvas(im.w, im.h);
+  const g = c.getContext("2d");
+  const id = g.createImageData(im.w, im.h);
+  im.gray.forEach((v, i) => { id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; });
+  g.putImageData(id, 0, 0);
+  writeFileSync(file, c.toBuffer("image/png"));
+}
+async function fontProgram(bytes, nameRe) {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  for (const [, obj] of doc.context.enumerateIndirectObjects()) {
+    if (!(obj instanceof PDFDict) || String(obj.get(PDFName.of("Type"))) !== "/FontDescriptor") continue;
+    if (!nameRe.test(String(obj.get(PDFName.of("FontName"))))) continue;
+    const s = obj.lookup(PDFName.of("FontFile2")) ?? obj.lookup(PDFName.of("FontFile3"));
+    if (s instanceof PDFRawStream) return decodePDFRawStream(s).decode();
+    if (s instanceof PDFStreamT) return s.getContents();
+  }
+  return null;
+}
+// pdf.js reads it back (ToUnicode, then its own bidi), spaces ignored
+const readsAs = async (bytes, want) => { const t = await textOf(bytes); return { ok: t.includes(want.replace(/\s+/g, "")), t }; };
+async function retypeChecked(src, pick, text, styleOf, layout) {
+  const s = new EditSession();
+  await s.open(src);
+  const m = await s.model(0);
+  const p = pick(m.model.paras);
+  ok(p, "paragraph not found");
+  const st = styleOf ? styleOf(p, m) : p.lines[0].styles[0];
+  const r = await s.apply({ k: "text", page: 0, para: p.id, chars: [...text].map((u) => ({ u, s: st })), styles: p.styles, layout: { ...layoutOf(p), ...layout } });
+  const saved = await s.save();
+  ok(Buffer.from(saved.subarray(0, src.length)).equals(Buffer.from(src)), "not incremental");
+  await qpdfOk(saved);
+  const A = await render(src), B = await render(saved);
+  const m2 = await s.model(0);
+  const np = m2.model.paras.filter((x) => x.ours);
+  const d = diff(A, B, [pad(p.quad, 2), ...np.map((x) => pad(x.quad, 2))]);
+  ok(d.outside === 0, `${d.outside} px changed outside the edit`);
+  s.undo();
+  ok(Buffer.from(await s.save()).equals(Buffer.from(src)), "undo didn't restore the original");
+  await s.redo();
+  return { s, p, r, saved, d, B, ours: np, m };
+}
+
+const ARABIC_SRC = bytesOf("rtlcjk");
+const geezaStyle = (p, m) => p.styles.findIndex((st) => /Geeza/.test([...m.parsed.fonts.values()].find((f) => f.id === st.font)?.baseName ?? ""));
+await test("Arabic: retyped in the PDF's own GeezaPro glyphs (joining forms learned from the page), bidi with digits, read back as typed", async () => {
+  const text = "مرحبا بالعالم 2026، هذا مستند لا";
+  const { r, saved, d, ours, m } = await retypeChecked(ARABIC_SRC, (ps) => ps.find((x) => /[؀-ۿ]/.test(x.text)), text, geezaStyle);
+  const f = [...m.parsed.fonts.values()].find((x) => /Geeza/.test(x.baseName));
+  const rb = await readsAs(saved, text);
+  ok(rb.ok, `pdf.js read back: ${rb.t}`);
+  ok(ours[0]?.text === text, `the editor reads back: ${ours[0]?.text}`);
+  // only what the subset never had is borrowed: the digits, the space glyph and the lam-alef
+  const borrowed = r.notes.filter((n) => n.startsWith("borrowed:")).map((n) => n.split(":").pop()).join("");
+  ok(!/[ء-يﺀ-ﻴ]/.test(borrowed), `letters borrowed: ${borrowed}`);
+  return `${f.learned.size} forms learned from the page; borrowed "${borrowed}"; pdf.js reads back the typed string; ${d.inside} px changed inside, 0 outside`;
+});
+await test("Arabic: only forms the page used, compared with Chrome shaping the same string in GeezaPro (the program the subset came from)", async () => {
+  const text = "هذا مستند مرحبا بالعالم";
+  const { saved, ours } = await retypeChecked(ARABIC_SRC, (ps) => ps.find((x) => /[؀-ۿ]/.test(x.text)), text, geezaStyle);
+  const sys = "/System/Library/Fonts/GeezaPro.ttc";
+  const { existsSync } = await import("node:fs");
+  if (!existsSync(sys)) return "skipped: GeezaPro not on this machine";
+  const para = ours[0];
+  const px = para.em * SCALE;
+  const B = await render(saved);
+  const ref = await browserDraw(readFileSync(sys), text, px);
+  const ours2 = crop(B, pad(para.quad, 4));
+  dumpGray(join(out, "geeza-ours.png"), ours2); dumpGray(join(out, "geeza-chrome.png"), ref);
+  const c = inkCompare(ours2, ref, px * 0.2);
+  ok(c.ppct < 5, `words: ${c.pdiff} of ${c.pink} ink px differ (${c.ppct.toFixed(1)}%), ${c.pieces} groups; whole line ${c.pct.toFixed(1)}%`);
+  // the word gaps: the subset has no space glyph, the gap is the page's own; Chrome uses GeezaPro's space
+  const f = inkCompare(ours2, await browserDraw(readFileSync(sys), text, px, false), px * 0.2);
+  return `${c.pieces[0]} words, as in Chrome's; inside them ${c.pdiff} of ${c.pink} ink px differ by >25% (${c.ppct.toFixed(2)}%); whole line aligned once: ${c.pct.toFixed(1)}% (${f.pct.toFixed(1)}% with Chrome's kerning off; Chrome's line is ${c.size[2] - c.size[0]} px wider of ${c.size[2]}: word gaps)`;
+});
+await test("Arabic: a font with GSUB (Noto Sans Arabic, whole) retypes every form through its own GSUB = Chrome shaping it in that program", async () => {
+  const { Sfnt, writeSfnt } = await load("edit/sfnt");
+  const w = new Sfnt(new Uint8Array(readFileSync(join(root, "node_modules/@fontsource/noto-sans-arabic/files/noto-sans-arabic-arabic-400-normal.woff"))));
+  const ttf = writeSfnt(0x10000, [...w.tables].map(([tag, data]) => ({ tag, data })));
+  const fontkit = (await import("@pdf-lib/fontkit")).default;
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  const font = await doc.embedFont(ttf, { subset: false });
+  const page = doc.addPage([400, 200]);
+  page.drawText("سلام", { x: 30, y: 120, size: 20, font });
+  page.drawRectangle({ x: 30, y: 30, width: 60, height: 20, color: rgb(0.2, 0.5, 0.2) });
+  const src = await doc.save();
+  const text = "مرحبا بالعالم، هذا مستند لا";
+  const { r, saved, ours } = await retypeChecked(src, (ps) => ps[0], text, undefined, { width: 360 });
+  ok(!r.notes.some((n) => n.startsWith("borrowed:") && /[؀-ۿﭐ-﻿]/.test(n)), `forms borrowed: ${r.notes}`);
+  const rb = await readsAs(saved, text);
+  ok(rb.ok, `pdf.js read back: ${rb.t}`);
+  const program = await fontProgram(src, /NotoSansArabic/);
+  ok(program, "font program not found");
+  const para = ours[0];
+  const B = await render(saved);
+  const mine = crop(B, pad(para.quad, 4));
+  // Chrome as it draws it (GPOS kerning applied), and with kerning off (the editor has no GPOS)
+  const ref = await browserDraw(program, text, para.em * SCALE);
+  const flat = await browserDraw(program, text, para.em * SCALE, false);
+  dumpGray(join(out, "noto-ours.png"), mine); dumpGray(join(out, "noto-chrome.png"), ref);
+  const c = inkCompare(mine, ref, para.em * SCALE * 0.2), f = inkCompare(mine, flat, para.em * SCALE * 0.2);
+  ok(f.pct < 3, `kerning off: ${f.diff} of ${f.ink} ink px differ (${f.pct.toFixed(1)}%), sizes ${f.size}`);
+  return `no form borrowed (notes: ${r.notes.join(" ") || "none"}); against Chrome with kerning off: ${f.diff} of ${f.ink} ink px differ by >25% (${f.pct.toFixed(2)}%); with Chrome's GPOS kerning: ${c.pct.toFixed(1)}% whole line, ${c.ppct.toFixed(1)}% word by word`;
+});
+await test("Hebrew: bidi only (digits and Latin stay left to right inside the line), read back as typed", async () => {
+  const text = "שלום 2026 עולם abc זהו";
+  const { saved, ours } = await retypeChecked(ARABIC_SRC, (ps) => ps.find((x) => /[֐-׿]/.test(x.text)), text, (p, m) => p.styles.findIndex((st) => /TimesNewRoman/.test([...m.parsed.fonts.values()].find((f) => f.id === st.font)?.baseName ?? "")));
+  ok(ours[0]?.text === text, `the editor reads back: ${ours[0]?.text}`);
+  const rb = await readsAs(saved, text);
+  ok(rb.ok, `pdf.js read back: ${rb.t}`);
+  return "read back in logical order by the editor and by pdf.js";
+});
+
+const { cjkPdf, verticalPdf, type1ProgramPdf, CJK } = await import("./corpus.mjs");
+const CJKSRC = new Uint8Array(await cjkPdf());
+await test("CJK: 90ms-RKSJ-H (Shift-JIS) retyped in its own font through its CMap and Adobe-Japan1 (no ToUnicode)", async () => {
+  const text = "これはかたかなのみほんです。";
+  const { s, r, saved, d } = await retypeChecked(CJKSRC, (ps) => ps.find((x) => x.text.startsWith(CJK.jp[0].slice(0, 3))), text);
+  ok(!r.notes.length, `notes: ${r.notes}`);
+  const rb = await readsAs(saved, text);
+  ok(rb.ok, `pdf.js read back: ${rb.t}`);
+  // written as Shift-JIS codes (こ = 82 B1) in the PDF's own font
+  const m = await s.model(0);
+  const codes = m.parsed.runs.filter((x) => x.tag && /notosansjp$/.test(x.font.baseName)).flatMap((x) => x.glyphs.map((g) => g.code));
+  ok(codes.includes(0x82b1), `codes written: ${codes.map((c) => c.toString(16))}`);
+  return `${codes.length} glyphs written as Shift-JIS codes in the font itself; ${d.inside} px inside, 0 outside`;
+});
+await test("CJK: a kanji the Japan1 subset lacks is borrowed into a copy of its own program", async () => {
+  const text = "これは本のみほんです。";
+  const { r, saved } = await retypeChecked(CJKSRC, (ps) => ps.find((x) => x.text.startsWith(CJK.jp[0].slice(0, 3))), text);
+  ok(r.notes.join(" ") === "borrowed:ABCDEF+notosansjp:本", `notes: ${r.notes}`);
+  const rb = await readsAs(saved, text);
+  ok(rb.ok, `pdf.js read back: ${rb.t}`);
+  return `notes ${r.notes.join(" ")}`;
+});
+await test("CJK: UniGB-UCS2-H retyped in its own font (Adobe-GB1), missing hanzi borrowed", async () => {
+  const text = "我们的国文好";
+  const { r, saved } = await retypeChecked(CJKSRC, (ps) => ps.find((x) => x.text.startsWith("你好")), text);
+  ok(r.notes.join(" ") === "borrowed:ABCDEF+notosanssc:的好" || r.notes.join(" ") === "borrowed:ABCDEF+notosanssc:的", `notes: ${r.notes}`);
+  const rb = await readsAs(saved, text);
+  ok(rb.ok, `pdf.js read back: ${rb.t}`);
+  return `notes ${r.notes.join(" ")}`;
+});
+const VSRC = new Uint8Array(await verticalPdf());
+await test("vertical: UniJIS-UCS2-V columns (W2/DW2) retyped top to bottom in place; the copy for borrowed letters is vertical too", async () => {
+  const text = "これはなおしたたてがきです。本日";
+  const { r, saved, ours, d } = await retypeChecked(VSRC, (ps) => ps.find((x) => x.vertical), text);
+  ok(ours.length === 1 && ours[0].vertical, "not read back as a vertical paragraph");
+  ok(ours[0].text.replace(/\s/g, "") === text, `read back: ${ours[0].text}`);
+  const rb = await readsAs(saved, text);
+  ok(rb.ok, `pdf.js read back: ${rb.t}`);
+  ok(/Identity-V/.test(new TextDecoder("latin1").decode(saved.subarray(VSRC.length))), "borrowed letters not written vertically");
+  // glyphs go down the column, columns right to left
+  const s2 = new EditSession();
+  await s2.open(saved);
+  const m = await s2.model(0);
+  const p = m.model.paras.find((x) => x.ours);
+  ok(p.dir[1] < -0.99 && p.up[0] > 0.99, `direction ${p.dir} up ${p.up}`);
+  ok(p.lines.length >= 1 && p.lines.every((l, i) => !i || l.origin[0] < p.lines[i - 1].origin[0]), "columns not right to left");
+  return `notes ${r.notes.join(" ")}; ${p.lines.length} columns; ${d.inside} px inside, 0 outside`;
+});
+
+const T1SRC = new Uint8Array(await type1ProgramPdf());
+await test("Type 1 (FontFile, eexec): accented letters made from its own charstrings, a missing one borrowed into its own program", async () => {
+  const text = "Old printers wrote Zürich, café and €42 in Type 1.";
+  const { r, saved, d } = await retypeChecked(T1SRC, (ps) => ps.find((x) => x.text.startsWith("Old")), text);
+  const notes = r.notes.join(" ");
+  ok(/made:[^ ]*:[^ ]*ü/.test(notes) && /made:[^ ]*é/.test(notes), `notes: ${notes}`);
+  ok(/borrowed:[^ ]*€/.test(notes) && !/standin:/.test(notes), `notes: ${notes}`);
+  ok(/CIDFontType0C/.test(new TextDecoder("latin1").decode(saved.subarray(T1SRC.length))), "not written as a CFF copy of the program");
+  const rb = await readsAs(saved, text);
+  ok(rb.ok, `pdf.js read back: ${rb.t}`);
+  return `${notes}; ${d.inside} px inside, 0 outside`;
+});
+// the copy draws the program's own letters exactly: the line retyped unchanged plus one made letter
+async function fidelity(src, pick, styleOf) {
+  const s = new EditSession();
+  await s.open(src);
+  const m = await s.model(0);
+  const p = pick(m.model.paras);
+  const chars = paraChars(p);
+  const st = styleOf ? styleOf(p) : chars[0].s;
+  const lay = { ...layoutOf(p), width: p.width * 1.6, align: "left" }; // no new line breaks before the added word
+  const r = await s.apply({ k: "text", page: 0, para: p.id, chars: [...chars, ...[..." é"].map((u) => ({ u, s: st }))], styles: p.styles, layout: lay });
+  const saved = await s.save();
+  const A = await render(src), B = await render(saved);
+  // the first line, up to just before its end (the old line's own glyphs, now from the copy)
+  const l = p.lines[0];
+  const box = [l.origin[0], l.origin[1] - p.em * 0.3, l.origin[0] + l.width * 0.9, l.origin[1] + p.em * 0.9];
+  const a = crop(A, box), b = crop(B, box);
+  dumpGray(join(out, `fidelity-${p.text.slice(0, 3)}-a.png`), a); dumpGray(join(out, `fidelity-${p.text.slice(0, 3)}-b.png`), b);
+  let n = 0, any = 0;
+  for (let i = 0; i < a.gray.length; i++) { const dd = Math.abs(a.gray[i] - b.gray[i]); if (dd > 64) n++; if (dd) any++; }
+  return { n, any, total: a.gray.length, notes: r.notes.join(" ") };
+}
+await test("Type 1 to CFF: the program's own letters drawn from the converted copy match the original Type 1 rendering", async () => {
+  const f = await fidelity(T1SRC, (ps) => ps.find((x) => x.text.startsWith("Old")));
+  ok(f.n / f.total < 0.002, `${f.n} of ${f.total} px differ by >25%`);
+  return `${f.n} of ${f.total} px of the first line differ by >25% (${f.any} at all); ${f.notes}`;
+});
+await test("CID-keyed CFF (STIX subset): the copy's own letters match the original", async () => {
+  // (no f-ligatures in the line: retyped text is written letter by letter)
+  const fontkit = (await import("@pdf-lib/fontkit")).default;
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  const font = await doc.embedFont(readFileSync("/System/Library/Fonts/Supplemental/STIXGeneral.otf"), { subset: true });
+  const page = doc.addPage([500, 200]);
+  page.drawText("The quick brown dog jumps over a lazy cat now", { x: 30, y: 150, size: 14, font });
+  page.drawText("and the second line stays where it was", { x: 30, y: 132, size: 14, font });
+  const f = await fidelity(await doc.save(), (ps) => ps[0]);
+  ok(f.n / f.total < 0.002, `${f.n} of ${f.total} px differ by >25%`);
+  return `${f.n} of ${f.total} px of the first line differ by >25% (${f.any} at all); ${f.notes}`;
+});
+await test("CFF: an accented letter made from the subset's own base and accent charstrings", async () => {
+  const fontkit = (await import("@pdf-lib/fontkit")).default;
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  const f = await doc.embedFont(readFileSync("/System/Library/Fonts/Supplemental/STIXGeneral.otf"), { subset: true });
+  const page = doc.addPage([400, 200]);
+  page.drawText("Accents ´ ` ¨ here: cafe U", { x: 30, y: 150, size: 16, font: f });
+  const src = await doc.save();
+  const text = "Accents made: café, crème, Über";
+  const { r, saved } = await retypeChecked(src, (ps) => ps[0], text);
+  ok(r.notes.some((n) => n.startsWith("made:") && n.includes("é") && n.includes("è") && n.includes("Ü")), `notes: ${r.notes}`);
+  const rb = await readsAs(saved, text);
+  ok(rb.ok, `pdf.js read back: ${rb.t}`);
+  return r.notes.join(" ");
+});
+await browser?.close();
 
 console.log(`\nfiles in ${out}`);
 console.log(failed ? `${failed} failed` : "all passed");
