@@ -583,7 +583,7 @@ footer.tk-ft::before, footer.tk-ft::after { display: none !important; }
 .tk-prv { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; margin-top: 16px; padding: 12px; border-radius: var(--b-r); background: var(--b-sunk); border: 1px solid var(--b-line); font-size: 12.5px; line-height: 1.5; color: var(--b-ink-2); }
 .tk-prv svg { color: var(--b-ink-2); margin-top: 1px; }
 .tk-prv b { color: var(--b-ink); font-size: 13px; }
-.tk-prv span { grid-column: 1 / -1; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.tk-prv span { grid-column: 1 / -1; display: block; }
 .tk-tool:has(.tk-work [data-view="work"], .tk-work [data-view="done"], .tk-work [data-view="busy"]) .tk-lede { display: none; }
 
 /* below the tool: steps, privacy and questions */

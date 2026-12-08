@@ -249,7 +249,7 @@ button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: var(-
 /* =========================== TOOL PAGES: minimal (12-06) =========================== */
 /* steps: three short cards, no heading noise */
 .tp-steps-list { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-.tp-steps-list li p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tp-steps-list li p { display: block; }
 .tp-steps-list li { background: var(--surface-2) !important; }
 :root[data-theme="dark"] .tp-steps-list li { background: #161618 !important; }
 @media (max-width: 760px) { .tp-steps-list { grid-template-columns: 1fr !important; } }
@@ -349,7 +349,7 @@ button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: var(-
 .tp-steps-list li:nth-child(3)::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236B7080' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12M7 10l5 5 5-5'/%3E%3Cpath d='M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4'/%3E%3C/svg%3E") !important; }
 :root[data-theme="dark"] .tp-steps-list li::before { background-color: #0B0B0D !important; }
 .tp-steps-list li + li::after { content: ""; position: absolute; left: -7px; top: 34px; width: 14px; height: 14px; border-top: 2px solid var(--line-strong); border-right: 2px solid var(--line-strong); rotate: 45deg; }
-.tp-steps-list li p { margin: 0 !important; font-size: 15px !important; line-height: 1.5; color: var(--text-1) !important; -webkit-line-clamp: 4 !important; }
+.tp-steps-list li p { margin: 0 !important; font-size: 15px !important; line-height: 1.5; color: var(--text-1) !important; }
 @media (max-width: 760px) { .tp-steps-list { grid-template-columns: 1fr !important; } .tp-steps-list li + li::after { display: none; } }
 
 /* related tools: real cards, the tools in focus */
