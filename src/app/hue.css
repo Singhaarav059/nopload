@@ -262,3 +262,16 @@
 
 @media (prefers-reduced-transparency: reduce) { .hue-stack::before, .b-hero::before { display: none; } }
 @media (prefers-contrast: more) { .hue-stack { display: none; } }
+
+/* ---------------------------------------------------------------- buy me a coffee: the one tangerine pill (its own single-hue gloss), so it is seen */
+:is(.tk-coffee, .tk-ft-coffee) { position: relative; isolation: isolate; border: 1px solid #D9780A !important; background: linear-gradient(180deg, #FFC47A 0%, #F9A23C 46%, #F7941D 54%, #E5800B 100%) !important; color: #1F2B4D !important; font-weight: 600; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 1px 2px rgb(140 70 0 / 0.25), 0 8px 18px -10px rgb(247 148 29 / 0.75); transition: translate var(--m-quick, 220ms) var(--m-spring, ease-out), box-shadow var(--m-quick, 220ms) ease-out; }
+:is(.tk-coffee, .tk-ft-coffee):hover { translate: 0 -1px; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 2px 4px rgb(140 70 0 / 0.25), 0 12px 24px -10px rgb(247 148 29 / 0.9); }
+:is(.tk-coffee, .tk-ft-coffee):active { translate: 0 0; }
+:is(.tk-coffee, .tk-ft-coffee):focus-visible { outline: 2px solid #1F2B4D; outline-offset: 2px; }
+:is(.tk-coffee, .tk-ft-coffee) .coffee-cup { flex: none; color: #1F2B4D; filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.45)); }
+.coffee-cup .coffee-steam path { transform-box: fill-box; transform-origin: 50% 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.tk-coffee, .tk-ft-coffee):is(:hover, :focus-visible) .coffee-steam path { animation: coffee-steam 1.4s ease-in-out infinite; }
+  :is(.tk-coffee, .tk-ft-coffee):is(:hover, :focus-visible) .coffee-steam path + path { animation-delay: .35s; }
+}
+@keyframes coffee-steam { 0% { translate: 0 1px; opacity: .25; } 50% { opacity: .85; } 100% { translate: 0 -2px; opacity: 0; } }

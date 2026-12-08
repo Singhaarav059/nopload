@@ -13,18 +13,20 @@ import { BRAND, SUPPORT_URL } from "@/lib/brand";
 
 const HIDDEN = "nopload:coffee-hidden";
 
-/** a hand-drawn coffee cup, pen line over the orange print like the tool icons */
+/** a coffee mug: cream china with a navy rim line, dark coffee and rising steam (steam moves only on hover, never under reduced motion) */
 export function CoffeeCup({ size = 18, className = "" }: { size?: number; className?: string }) {
   return (
-    <span aria-hidden className={`gl ${className}`} style={{ width: size, height: size, "--gl": "var(--brand)" } as React.CSSProperties}>
-      <svg viewBox="0 0 48 48">
-        <path className="gl-fill" d="M10.6 20.4c8.8-1 17.8-.8 26.4.2-.2 7.4-1.7 14.8-6 18.9-4.7 1.2-10.2 1.2-14.7 0-4.3-4.3-5.7-11.9-5.7-19.1z" />
-        <path className="gl-ink" pathLength={1} d="M10.6 20.4c8.8-1 17.8-.8 26.4.2-.2 7.4-1.7 14.8-6 18.9-4.7 1.2-10.2 1.2-14.7 0-4.3-4.3-5.7-11.9-5.7-19.1zM36.8 24.2c4.7-1.4 7.6 1.8 5.5 5.3-1.4 2.3-4.1 3-6.8 2.7M8.4 43.6c10.4 1 21 1 31.4-.1" />
-        <g className="gl-mod">
-          <path className="gl-ink" pathLength={1} d="M18.4 15.6c-1.9-2.5 1.7-4.2-.2-7.1M24.6 15.2c-1.9-2.7 1.9-4.6 0-7.5M30.8 15.6c-1.7-2.3 1.5-4-.2-6.7" />
-        </g>
-      </svg>
-    </span>
+    <svg aria-hidden viewBox="0 0 24 24" width={size} height={size} className={`coffee-cup ${className}`}>
+      <g className="coffee-steam" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity=".7">
+        <path d="M9 2.5c-1 1.1 1 2-.1 3.2" />
+        <path d="M12.5 2c-1 1.1 1 2-.1 3.2" />
+      </g>
+      <path d="M17.6 10.2h1.1a2.6 2.6 0 0 1 0 5.2h-1.6" fill="none" stroke="#1F2B4D" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M4.2 8.6h13.6v6.2a5.6 5.6 0 0 1-5.6 5.6H9.8a5.6 5.6 0 0 1-5.6-5.6z" fill="#FFF8EC" stroke="#1F2B4D" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M5.1 9.5h11.8v1.3H5.1z" fill="#6A2E14" />
+      <path d="M6.3 12.2v2.6a3.4 3.4 0 0 0 2.4 3.3" fill="none" stroke="#fff" strokeWidth="1.2" strokeLinecap="round" opacity=".9" />
+      <path d="M3 21.6h17" stroke="#1F2B4D" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
   );
 }
 
