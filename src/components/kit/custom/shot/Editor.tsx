@@ -1,0 +1,605 @@
+"use client";
+
+// The Screenshot Editor's workspace: one screen over the page. A top bar, the tools on a rail,
+// the picture in the middle and the options for what's chosen docked at the side (on a phone:
+// the tools along the bottom and the options in a sheet).
+//
+// Nothing moves when something is chosen: the picture is a canvas redrawn only where the
+// document changed; what's chosen, hovered or being typed is drawn on an overlay. Everything in
+// the picture (lines of text, buttons, chips, cards, avatars, icons) is found on opening, off the
+// page, so it can be clicked, dragged, recoloured or retyped straight away.
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ClipboardCopy, Download, Maximize, Minus, Plus, Redo2, SlidersHorizontal, Undo2, X } from "lucide-react";
+import type { Elem } from "@/lib/kit/lib/shot-vision";
+import { useKitT } from "../../words";
+import { asset, fromPixels, keep, pixelsOf } from "./assets";
+import { add, find, newId, put, remove, shift, type Doc, type ImageO, type Obj, type Pt, type Rect, type TextO } from "./doc";
+import { frameOf, grow, inRect } from "./geom";
+import { changed, draws, output, paint } from "./render";
+import { fitLine } from "./retype";
+import { Stage, type Lifted, type Sel, type Style } from "./Stage";
+import { edges, layout, lineX } from "./text";
+import { HINTS, TOOLS, toolByKey, type Tool } from "./tools";
+import { Vision } from "./vision";
+import { Panel } from "./Panel";
+import { ExportPop } from "./ExportPop";
+import { save } from "./store";
+
+type Step = { doc: Doc; label: string };
+export type Reading = { state: "finding" | "reading" | "done" | "failed"; lang: string };
+const hex = (c: number[]) => `#${c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+const clampR = (r: Rect, d: Doc): Rect => { const x = Math.max(0, Math.floor(r.x)), y = Math.max(0, Math.floor(r.y)); return { x, y, w: Math.min(d.w, Math.ceil(r.x + r.w)) - x, h: Math.min(d.h, Math.ceil(r.y + r.h)) - y }; };
+
+// The picture itself (with its own changes: rebuilt backgrounds, recolours, moved parts and
+// retyped lines), without what's drawn on it, over a part of it: what lifting and retyping read.
+function pictureAt(d: Doc, r: Rect): Uint8ClampedArray {
+  const c = new OffscreenCanvas(r.w, r.h), g = c.getContext("2d", { willReadFrequently: true })!;
+  g.translate(-r.x, -r.y);
+  const own = { ...d, objects: d.objects.filter((o) => o.kind === "patch" || (o.kind === "image" && o.from === "lift") || (o.kind === "text" && o.orig !== undefined)) };
+  paint(g, c, own, r);
+  return g.getImageData(0, 0, r.w, r.h).data;
+}
+// The smallest box round the pixels with any alpha.
+function trim(px: Uint8ClampedArray, w: number, h: number): Rect | null {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+function sub(px: Uint8ClampedArray, w: number, r: Rect): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(r.w * r.h * 4);
+  for (let y = 0; y < r.h; y++) out.set(px.subarray(((r.y + y) * w + r.x) * 4, ((r.y + y) * w + r.x + r.w) * 4), y * r.w * 4);
+  return out;
+}
+const inPoly = (pts: Pt[], x: number, y: number) => {
+  let on = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) on = !on;
+  }
+  return on;
+};
+
+export function Editor({ name, start, onClose, onOpen }: { name: string; start: Doc; onClose: () => void; onOpen: (f: File) => void }) {
+  const t = useKitT();
+  const [doc, setDoc] = useState<Doc>(start);
+  const docRef = useRef(start);
+  const shown = useRef<Doc | null>(null);
+  const past = useRef<Step[]>([]), future = useRef<Step[]>([]);
+  const [hist, setHist] = useState({ undo: "", redo: "" });
+  const [sel, setSelS] = useState<Sel>(null);
+  const selRef = useRef<Sel>(null);
+  const [tool, setToolS] = useState<Tool>("select");
+  const toolRef = useRef<Tool>("select");
+  const [elems, setElems] = useState<Elem[]>([]);
+  const elemsRef = useRef<Elem[]>([]);
+  const reads = useRef(new Map<number, string>());
+  const readDone = useRef<Promise<void> | null>(null);
+  const [reading, setReading] = useState<Reading>({ state: "finding", lang: "eng" });
+  const [editing, setEditing] = useState<string | null>(null);
+  const edit = useRef<{ id: string; before: Doc; work: Doc; retype: boolean } | null>(null);
+  const [caret, setCaret] = useState({ s: 0, e: 0 });
+  const caretRef = useRef({ s: 0, e: 0 });
+  const [style, setStyleS] = useState<Style>({ color: "#e5484d", sw: 4, fill: "", blur: "pixel", emoji: "👍", marker: "#f5c518", textColor: "#1f2b4d", size: 28 });
+  const styleRef = useRef(style);
+  const [recolor, setRecolor] = useState({ to: "#2563eb", tol: 24, all: false });
+  const recolorRef = useRef(recolor);
+  const [zoom, setZoom] = useState(1);
+  const [cropBox, setCropBoxS] = useState<Rect | null>(null);
+  const cropRef = useRef<Rect | null>(null);
+  const [sheet, setSheet] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [note, setNote] = useState("");
+  const [phone, setPhone] = useState(false);
+  const pane = useRef<HTMLDivElement>(null), board = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), svg = useRef<SVGSVGElement>(null), ta = useRef<HTMLTextAreaElement>(null);
+  const stage = useRef<Stage | null>(null);
+  const vision = useRef<Vision | null>(null);
+  const lifts = useRef(new Map<string, Promise<Lifted | null>>());
+  const fits = useRef(new Map<number, TextO>());
+  const clip = useRef<Obj | null>(null);
+  const saveTimer = useRef(0);
+  const [, force] = useState(0);
+
+  useEffect(() => { styleRef.current = style; }, [style]);
+  useEffect(() => { recolorRef.current = recolor; }, [recolor]);
+
+  // ---------------------------------------------------------------- drawing
+  const show = useCallback((d: Doc) => {
+    const c = cv.current;
+    if (!c) return;
+    const prev = shown.current;
+    let r: Rect | null;
+    if (!prev || c.width !== d.w || c.height !== d.h) { c.width = d.w; c.height = d.h; r = { x: 0, y: 0, w: d.w, h: d.h }; }
+    else r = changed(prev, d);
+    shown.current = d;
+    if (stage.current) stage.current.shown = d;
+    if (r) paint(c.getContext("2d")!, c, d, r);
+    stage.current?.redraw();
+  }, []);
+  const preview = useCallback((d: Doc) => show(d), [show]);
+  const syncHist = () => setHist({ undo: past.current.at(-1)?.label ?? "", redo: future.current.at(-1)?.label ?? "" });
+  const persist = () => {
+    clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => { void save(docRef.current, name).catch(() => {}); }, 800);
+  };
+  const commit = useCallback((d: Doc, label: string) => {
+    if (d === docRef.current) { show(d); return; }
+    past.current.push({ doc: docRef.current, label });
+    if (past.current.length > 200) past.current.shift();
+    future.current = [];
+    docRef.current = d;
+    lifts.current.clear();
+    setDoc(d);
+    show(d);
+    syncHist();
+    persist();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show]);
+  const select = useCallback((s: Sel) => {
+    selRef.current = s;
+    setSelS(s);
+    if (s) setSheet((o) => o);
+    stage.current?.redraw();
+  }, []);
+  const setTool = useCallback((tl: Tool) => {
+    if (edit.current) endEditRef.current();
+    const was = toolRef.current;
+    toolRef.current = tl;
+    setToolS(tl);
+    if (tl === "crop") { const d = docRef.current, c = d.crop ?? { x: 0, y: 0, w: d.w, h: d.h }; cropRef.current = c; setCropBoxS(c); select(null); }
+    if (was === "crop" || tl === "crop") stage.current?.fit();
+    stage.current?.redraw();
+  }, [select]);
+
+  const undo = useCallback(() => {
+    if (edit.current) endEditRef.current();
+    const p = past.current.pop();
+    if (!p) return;
+    future.current.push({ doc: docRef.current, label: p.label });
+    docRef.current = p.doc; lifts.current.clear();
+    setDoc(p.doc); show(p.doc); syncHist(); persist();
+    if (selRef.current?.k === "obj" && !find(p.doc, selRef.current.id)) select(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show, select]);
+  const redo = useCallback(() => {
+    const f = future.current.pop();
+    if (!f) return;
+    past.current.push({ doc: docRef.current, label: f.label });
+    docRef.current = f.doc; lifts.current.clear();
+    setDoc(f.doc); show(f.doc); syncHist(); persist();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show]);
+
+  // ---------------------------------------------------------------- the picture's parts
+  const lift = useCallback((s: Sel): Promise<Lifted | null> => {
+    if (!s || s.k === "obj") return Promise.resolve(null);
+    const key = JSON.stringify(s);
+    const hit = lifts.current.get(key);
+    if (hit) return hit;
+    const d = docRef.current;
+    let R: Rect, pts: Pt[] | null = null;
+    if (s.k === "el") { const el = elemsRef.current.find((q) => q.id === s.id); if (!el) return Promise.resolve(null); R = grow(el, 2); }
+    else { R = s.r; pts = s.pts; }
+    R = clampR(R, d);
+    const C = clampR(grow(R, 8), d);
+    const px = pictureAt(d, C), shape = new Uint8Array(C.w * C.h);
+    for (let y = 0; y < C.h; y++) for (let x = 0; x < C.w; x++) {
+      const X = C.x + x + 0.5, Y = C.y + y + 0.5;
+      if (X >= R.x && X < R.x + R.w && Y >= R.y && Y < R.y + R.h && (!pts || inPoly(pts, X, Y))) shape[y * C.w + x] = 1;
+    }
+    const p = vision.current!.run<{ cut: Uint8ClampedArray; fill: Uint8ClampedArray }>({ op: "lift", px, w: C.w, h: C.h, shape }).then((r) => {
+      const a = trim(r.cut, C.w, C.h), b = trim(r.fill, C.w, C.h);
+      if (!a || !b) return null;
+      return {
+        x: C.x + a.x, y: C.y + a.y, w: a.w, h: a.h, cut: keep(fromPixels(sub(r.cut, C.w, a), a.w, a.h)),
+        fx: C.x + b.x, fy: C.y + b.y, fw: b.w, fh: b.h, fill: keep(fromPixels(sub(r.fill, C.w, b), b.w, b.h)),
+      };
+    }).catch(() => null);
+    lifts.current.set(key, p);
+    return p;
+  }, []);
+  // A part moved off: it, and the parts inside it, aren't there to pick any more.
+  const lifted = useCallback((s: Sel) => {
+    if (s?.k !== "el") return;
+    const gone = new Set([s.id]);
+    for (let grew = true; grew;) { grew = false; for (const e of elemsRef.current) if (!gone.has(e.id) && gone.has(e.parent)) { gone.add(e.id); grew = true; } }
+    elemsRef.current = elemsRef.current.filter((e) => !gone.has(e.id));
+    setElems(elemsRef.current);
+  }, []);
+
+  // Deleting, copying or duplicating a part of the picture.
+  const partDo = useCallback(async (what: "delete" | "copy" | "dup" | "cut") => {
+    const s = selRef.current;
+    const L = await lift(s);
+    if (!L) return;
+    const d = docRef.current;
+    const img: ImageO = { kind: "image", id: newId(), x: L.x, y: L.y, w: L.w, h: L.h, asset: L.cut, rot: 0, flip: false, op: 100, from: "lift" };
+    const fill: Obj = { kind: "patch", id: newId(), x: L.fx, y: L.fy, w: L.fw, h: L.fh, asset: L.fill, why: "fill" };
+    if (what === "copy" || what === "cut") clip.current = img;
+    if (what === "delete" || what === "cut") { commit(add(d, fill), what === "cut" ? "Cut" : "Delete"); lifted(s); select(null); }
+    if (what === "dup") { const c = { ...img, x: img.x + 16, y: img.y + 16 }; commit(add(d, c), "Duplicate"); select({ k: "obj", id: c.id }); }
+  }, [lift, commit, lifted, select]);
+
+  // ---------------------------------------------------------------- text
+  const endEditRef = useRef<() => void>(() => {});
+  const editText = useCallback((id: string, at?: Pt) => {
+    const d = shown.current ?? docRef.current, o = find(d, id);
+    if (o?.kind !== "text") return;
+    if (!edit.current) edit.current = { id, before: docRef.current, work: d, retype: o.orig !== undefined };
+    setEditing(id);
+    const box = ta.current!;
+    box.value = o.text;
+    let k = o.text.length;
+    if (at) {
+      // The caret where the click was.
+      const L = layout(o), i = Math.max(0, Math.min(L.lines.length - 1, Math.round((at[1] - o.y) / L.step)));
+      const ed = edges(o, i), x = at[0] - o.x - lineX(o, L, i);
+      let c = 0;
+      while (c < ed.length - 1 && (ed[c] + ed[c + 1]) / 2 < x) c++;
+      k = L.lines.slice(0, i).reduce((n, l) => n + l.length + 1, 0) + c;
+    }
+    const s = at ? k : 0, e = k;
+    requestAnimationFrame(() => { box.focus({ preventScroll: true }); box.setSelectionRange(s, e); caretRef.current = { s, e }; setCaret({ s, e }); stage.current?.redraw(); });
+  }, []);
+  const endEdit = useCallback(() => {
+    const E = edit.current;
+    if (!E) return;
+    edit.current = null;
+    setEditing(null);
+    const o = find(E.work, E.id) as TextO | null;
+    let final = E.work;
+    if (!o || (!o.orig && !o.text.trim())) { final = remove(E.work, E.id); if (selRef.current?.k === "obj" && selRef.current.id === E.id) select(null); }
+    else if (o.orig !== undefined && o.text === o.orig && !find(E.before, E.id)) { final = E.before; select(null); }
+    if (final === E.before) show(E.before); else commit(final, E.retype ? "Retype" : "Text");
+    ta.current?.blur();
+    stage.current?.redraw();
+  }, [commit, show, select]);
+  useEffect(() => { endEditRef.current = endEdit; }, [endEdit]);
+  const onType = () => {
+    const E = edit.current, box = ta.current;
+    if (!E || !box) return;
+    const o = find(E.work, E.id) as TextO;
+    if (o.text !== box.value) { E.work = put(E.work, { ...o, text: box.value }); show(E.work); }
+    caretRef.current = { s: box.selectionStart, e: box.selectionEnd };
+    setCaret(caretRef.current);
+    stage.current?.redraw();
+  };
+  // A change to an object from the options: while typing in it, to the text being typed.
+  const change = useCallback((o: Obj, label = "Change") => {
+    const E = edit.current;
+    if (E && E.id === o.id) { E.work = put(E.work, o); show(E.work); return; }
+    commit(put(docRef.current, o), label);
+  }, [commit, show]);
+
+  // Retyping a line of the picture: its look matched, then typed in place.
+  const retype = useCallback(async (el: Elem, at: Pt) => {
+    const d = docRef.current;
+    const have = d.objects.find((o) => o.kind === "text" && o.orig !== undefined && inRect(frameOf(o)!, el.x + el.w / 2, el.y + el.h / 2, 2));
+    if (have) { select({ k: "obj", id: have.id }); editText(have.id, at); return; }
+    let obj = fits.current.get(el.id);
+    if (!obj) {
+      setNote(t("Matching the line's font…"));
+      if (!reads.current.has(el.id) && readDone.current) await readDone.current;
+      const words = reads.current.get(el.id);
+      if (!words) { setNote(t("Couldn't read this line. Try the Text tool to type over it.")); return; }
+      const pad = Math.max(4, Math.round(el.h * 0.5)), C = clampR(grow(el, pad), d);
+      const px = pictureAt(d, C);
+      const parts = (el.parts ?? [[el.x, el.y, el.x + el.w - 1, el.y + el.h - 1]]).map(([a, b, c, e]) => [a - C.x, b - C.y, c - C.x, e - C.y] as [number, number, number, number]);
+      const L = await vision.current!.run<{ bg: Uint8ClampedArray; cover: Float32Array; ink: [number, number, number]; hole: Uint8Array }>({ op: "line", px, w: C.w, h: C.h, parts });
+      const fit = fitLine(L.cover, C.w, C.h, words, { top: (el.top ?? el.y) - C.y, base: (el.base ?? el.y + el.h) - C.y, ink: hex(L.ink) });
+      const under = new Uint8ClampedArray(L.bg);
+      for (let i = 0; i < C.w * C.h; i++) under[i * 4 + 3] = L.hole[i] ? 255 : 0;
+      obj = {
+        kind: "text", id: newId(), x: C.x + fit.ox, y: C.y + fit.oy, w: 0, rot: 0, text: words, font: fit.font, family: fit.family,
+        size: fit.size, weight: fit.weight, italic: false, under_line: false, color: hex(L.ink), align: "left", ls: fit.ls, lh: 1.2,
+        bg: "", pad: 0, radius: 0, gamma: fit.gamma, legible: fit.legible, dpr: fit.dpr, orig: words, under: { x: C.x, y: C.y, w: C.w, h: C.h, asset: keep(fromPixels(under, C.w, C.h)) },
+      };
+      fits.current.set(el.id, obj);
+      setNote("");
+    }
+    if (edit.current) endEditRef.current();
+    const work = add(docRef.current, obj);
+    edit.current = { id: obj.id, before: docRef.current, work, retype: true };
+    show(work);
+    select({ k: "obj", id: obj.id });
+    editText(obj.id, at);
+  }, [editText, select, show, t]);
+
+  // Recolouring: the colour under a point (or a chosen box's surface).
+  const recolorAt = useCallback(async (p: Pt, inside?: Elem) => {
+    const d = docRef.current, rc = recolorRef.current;
+    const C = inside ? clampR(grow(inside, 1), d) : { x: 0, y: 0, w: d.w, h: d.h };
+    const px = pictureAt(d, C);
+    let sx = Math.floor(p[0]) - C.x, sy = Math.floor(p[1]) - C.y;
+    if (inside?.color) {
+      // A point of the box's own colour.
+      const [r, g, b] = inside.color;
+      outer: for (let y = Math.floor(C.h / 2); y < C.h; y++) for (let x = 0; x < C.w; x++) { const i = (y * C.w + x) * 4; if (Math.abs(px[i] - r) + Math.abs(px[i + 1] - g) + Math.abs(px[i + 2] - b) < 4) { sx = x; sy = y; break outer; } }
+    }
+    if (sx < 0 || sy < 0 || sx >= C.w || sy >= C.h) return;
+    const to = [1, 3, 5].map((i) => parseInt(rc.to.slice(i, i + 2), 16)) as [number, number, number];
+    const out = await vision.current!.run<Uint8ClampedArray>({ op: "recolor", px, w: C.w, h: C.h, sx, sy, to, tol: rc.tol, all: rc.all });
+    const b = trim(out, C.w, C.h);
+    if (!b) return;
+    commit(add(docRef.current, { kind: "patch", id: newId(), x: C.x + b.x, y: C.y + b.y, w: b.w, h: b.h, asset: keep(fromPixels(sub(out, C.w, b), b.w, b.h)), why: "recolor" }), "Recolour");
+  }, [commit]);
+
+  // ---------------------------------------------------------------- start: the stage, the worker, finding parts, reading text
+  useLayoutEffect(() => {
+    vision.current = new Vision();
+    const st = new Stage(pane.current!, board.current!, svg.current!, {
+      doc: () => docRef.current, preview, commit, elems: () => elemsRef.current, tool: () => toolRef.current, setTool, sel: () => selRef.current, select,
+      style: () => styleRef.current, lift, lifted, retype: (el, at) => void retype(el, at), editText, endEdit: () => endEditRef.current(),
+      editing: () => (edit.current ? { id: edit.current.id, ...caretRef.current } : null), recolorAt: (p) => void recolorAt(p),
+      crop: () => cropRef.current, setCrop: (r) => { cropRef.current = r; setCropBoxS(r); }, onZoom: (z) => setZoom(z),
+    });
+    stage.current = st;
+    // For the end-to-end tests (automated browsers only): the document, the parts found, the view.
+    if (navigator.webdriver) (window as unknown as { __shot: unknown }).__shot = { doc: () => docRef.current, shown: () => shown.current, elems: () => elemsRef.current, reads: () => Object.fromEntries(reads.current), stage: st, hist: () => past.current.length };
+    show(docRef.current);
+    st.fit();
+    return () => { st.destroy(); vision.current?.stop(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const readText = useCallback(async (lang: string) => {
+    const d = docRef.current, base = asset(d.base);
+    setReading({ state: "reading", lang });
+    const stop = new AbortController();
+    const job = (async () => {
+      try {
+        const { readEachLine } = await import("@/lib/kit/lib/textread");
+        const px = pixelsOf(base, { x: 0, y: 0, w: base.width, h: base.height });
+        const got = await readEachLine(px, base.width, base.height, lang, stop.signal);
+        const map = new Map<number, string>();
+        for (const el of elemsRef.current.filter((e) => e.kind === "text")) {
+          const on = got.filter((r) => { const cx = r.line.x + r.line.w / 2, cy = r.line.y + r.line.h / 2; return cx >= el.x - 2 && cx <= el.x + el.w + 2 && cy >= el.y - 2 && cy <= el.y + el.h + 2; })
+            .concat(got.filter((r) => { const l = r.line, ix = Math.min(l.x + l.w, el.x + el.w) - Math.max(l.x, el.x), iy = Math.min(l.y + l.h, el.y + el.h) - Math.max(l.y, el.y); return ix > 0.6 * Math.min(l.w, el.w) && iy > 0.5 * Math.min(l.h, el.h); }));
+          const uniq = [...new Set(on)].sort((a, b) => a.line.x - b.line.x);
+          if (uniq.length) map.set(el.id, uniq.map((r) => r.text).join(" ").replace(/\s+/g, " ").trim());
+        }
+        reads.current = map;
+        setReading({ state: "done", lang });
+      } catch { setReading({ state: "failed", lang }); }
+    })();
+    readDone.current = job;
+    return job;
+  }, []);
+  useEffect(() => {
+    let live = true;
+    const d = docRef.current, base = asset(d.base);
+    const px = pixelsOf(base, { x: 0, y: 0, w: base.width, h: base.height });
+    void vision.current!.detect(px, base.width, base.height).then((els) => {
+      if (!live) return;
+      elemsRef.current = els; setElems(els);
+      stage.current?.redraw();
+      void readText("eng");
+    }).catch(() => { if (live) setReading({ state: "failed", lang: "eng" }); });
+    return () => { live = false; };
+  }, [readText]);
+
+  // ---------------------------------------------------------------- whole-picture changes
+  const swapDoc = useCallback((d: Doc, label: string) => {
+    commit(d, label);
+    // Parts were found on the old picture; after turning or resizing they're found again.
+    elemsRef.current = []; setElems([]); reads.current = new Map(); fits.current.clear();
+    const base = asset(d.base);
+    void vision.current!.detect(pixelsOf(base, { x: 0, y: 0, w: base.width, h: base.height }), base.width, base.height).then((els) => { elemsRef.current = els; setElems(els); void readText(reading.lang); });
+    select(null);
+    stage.current?.fit();
+  }, [commit, readText, reading.lang, select]);
+  const applyCrop = useCallback(() => {
+    const c = cropRef.current, d = docRef.current;
+    const full = !c || (c.x <= 0 && c.y <= 0 && c.w >= d.w && c.h >= d.h);
+    commit({ ...d, crop: full ? null : c }, "Crop");
+    setTool("select");
+  }, [commit, setTool]);
+
+  // ---------------------------------------------------------------- keys
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      const typingHere = el === ta.current;
+      if (typingHere) return;
+      if (el.closest("input, textarea, select, [contenteditable=true]")) return;
+      if (el.closest("[role=dialog]")) return;
+      const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+      if (mod && k === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+      if (mod && k === "y") { e.preventDefault(); redo(); return; }
+      if (mod && (k === "=" || k === "+")) { e.preventDefault(); stage.current?.zoomBy(1.25); return; }
+      if (mod && k === "-") { e.preventDefault(); stage.current?.zoomBy(0.8); return; }
+      if (mod && k === "0") { e.preventDefault(); stage.current?.fit(); return; }
+      if (mod && k === "1") { e.preventDefault(); const r = pane.current!.getBoundingClientRect(); stage.current?.zoomAt(1, r.width / 2, r.height / 2); return; }
+      if (mod && k === "e") { e.preventDefault(); setExporting(true); return; }
+      const s = selRef.current, d = docRef.current;
+      if (mod && k === "d") { e.preventDefault(); if (s?.k === "obj") { const o = find(d, s.id); if (o) { const c = { ...shift(o, 16, 16), id: newId() } as Obj; commit(add(d, c), "Duplicate"); select({ k: "obj", id: c.id }); } } else if (s) void partDo("dup"); return; }
+      if (mod && (k === "c" || k === "x")) {
+        if (!s) return;
+        e.preventDefault();
+        if (s.k === "obj") { const o = find(d, s.id); if (o) { clip.current = o; if (k === "x") { commit(remove(d, o.id), "Cut"); select(null); } } }
+        else void partDo(k === "x" ? "cut" : "copy");
+        return;
+      }
+      if (mod && k === "v") {
+        if (!clip.current) return; // A picture on the clipboard comes through the paste event.
+        e.preventDefault();
+        const c = { ...shift(clip.current, 16, 16), id: newId() } as Obj;
+        clip.current = c;
+        commit(add(d, c), "Paste"); select({ k: "obj", id: c.id });
+        return;
+      }
+      if (mod && k === "a") { e.preventDefault(); select({ k: "area", r: { x: 0, y: 0, w: d.w, h: d.h }, pts: null }); return; }
+      if (mod) return;
+      if (e.key === " ") { e.preventDefault(); stage.current?.setSpace(true); return; }
+      if (e.key === "Escape") { if (toolRef.current === "crop") { cropRef.current = null; setTool("select"); } else if (s) select(null); else if (toolRef.current !== "select") setTool("select"); return; }
+      if (e.key === "Enter") {
+        if (toolRef.current === "crop") { e.preventDefault(); applyCrop(); return; }
+        if (s?.k === "obj") { const o = find(d, s.id); if (o?.kind === "text") { e.preventDefault(); editText(o.id); } return; }
+        if (s?.k === "el") { const elx = elemsRef.current.find((q) => q.id === s.id); if (elx?.kind === "text") { e.preventDefault(); void retype(elx, [elx.x + elx.w, elx.y + elx.h / 2]); } }
+        return;
+      }
+      if (e.key === "Delete" || e.key === "Backspace") {
+        if (!s) return;
+        e.preventDefault();
+        if (s.k === "obj") { commit(remove(d, s.id), "Delete"); select(null); } else void partDo("delete");
+        return;
+      }
+      if (e.key.startsWith("Arrow") && s?.k === "obj") {
+        e.preventDefault();
+        const n = e.shiftKey ? 10 : 1, o = find(d, s.id);
+        if (!o) return;
+        const [dx, dy] = e.key === "ArrowLeft" ? [-n, 0] : e.key === "ArrowRight" ? [n, 0] : e.key === "ArrowUp" ? [0, -n] : [0, n];
+        commit(put(d, shift(o, dx, dy)), "Nudge");
+        return;
+      }
+      if (e.key === "[" || e.key === "]") {
+        if (s?.k !== "obj") return;
+        const i = d.objects.findIndex((o) => o.id === s.id), list = [...d.objects], [o] = list.splice(i, 1);
+        list.splice(Math.max(0, Math.min(list.length, i + (e.key === "]" ? 1 : -1))), 0, o);
+        commit({ ...d, objects: list }, "Order");
+        return;
+      }
+      const tl = toolByKey(e.key);
+      if (tl && !e.altKey) { e.preventDefault(); setTool(tl); }
+    };
+    const onUp = (e: KeyboardEvent) => { if (e.key === " ") stage.current?.setSpace(false); };
+    // A picture pasted from the clipboard comes in as a layer.
+    const onPaste = (e: ClipboardEvent) => {
+      if ((e.target as HTMLElement).closest?.("input, textarea")) return;
+      const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith("image/"));
+      if (!f) return;
+      e.preventDefault();
+      void addPicture(f);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onUp);
+    document.addEventListener("paste", onPaste);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onUp); document.removeEventListener("paste", onPaste); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [undo, redo, commit, select, setTool, partDo, editText, retype, applyCrop]);
+
+  const addPicture = useCallback(async (f: File) => {
+    try {
+      const bm = await createImageBitmap(f), d = docRef.current;
+      const k = Math.min(1, (d.w * 0.5) / bm.width, (d.h * 0.5) / bm.height);
+      const c = new OffscreenCanvas(bm.width, bm.height); c.getContext("2d")!.drawImage(bm, 0, 0); bm.close();
+      const w = Math.round(c.width * k), h = Math.round(c.height * k);
+      const o: ImageO = { kind: "image", id: newId(), x: Math.round((d.w - w) / 2), y: Math.round((d.h - h) / 2), w, h, asset: keep(c), rot: 0, flip: false, op: 100, from: "file" };
+      commit(add(d, o), "Picture"); select({ k: "obj", id: o.id }); setTool("select");
+    } catch { setNote(t("Couldn't open that picture.")); }
+  }, [commit, select, setTool, t]);
+
+  // Phone or desk.
+  useEffect(() => {
+    const m = window.matchMedia("(max-width: 760px)");
+    const on = () => setPhone(m.matches);
+    on(); m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  // The page under the editor doesn't scroll.
+  useEffect(() => { const o = document.documentElement.style.overflow; document.documentElement.style.overflow = "hidden"; return () => { document.documentElement.style.overflow = o; }; }, []);
+
+  // The text box that takes the keys sits over the text being typed (so the phone's keyboard and
+  // the browser's input methods work), invisible: the canvas shows the words.
+  const taBox = useMemo(() => {
+    void caret; void zoom;
+    const o = editing ? find(shown.current ?? doc, editing) : null;
+    if (o?.kind !== "text" || !stage.current) return { left: 0, top: 0, width: 10, height: 10 };
+    const f = frameOf(o)!, [x, y] = stage.current.toScr(f.x, f.y);
+    return { left: x, top: y, width: Math.max(10, f.w * stage.current.z), height: Math.max(10, f.h * stage.current.z) };
+  }, [editing, doc, caret, zoom]);
+
+  const selected = sel?.k === "obj" ? find(editing && edit.current ? edit.current.work : doc, sel.id) : null;
+  const selEl = sel?.k === "el" ? elems.find((e) => e.id === sel.id) ?? null : null;
+  const v = stage.current?.view() ?? { c: { x: 0, y: 0, w: doc.w, h: doc.h }, pad: 0, W: doc.w, H: doc.h };
+  const showFrame = doc.frame.on && tool !== "crop";
+  const ed = {
+    t, doc, sel, selected, selEl, tool, style, setStyle: (s: Partial<Style>) => setStyleS((o) => ({ ...o, ...s })), recolor, setRecolor: (r: Partial<typeof recolor>) => setRecolor((o) => ({ ...o, ...r })),
+    change, commit, select, partDo, retype: (el: Elem) => void retype(el, [el.x + el.w, el.y + el.h / 2]), recolorEl: (el: Elem) => void recolorAt([el.x + 1, el.y + 1], el),
+    reading, readText, swapDoc, cropBox, setCrop: (r: Rect) => { cropRef.current = r; setCropBoxS(r); stage.current?.redraw(); }, applyCrop, setTool, addPicture,
+    elems, editing,
+  };
+  void force;
+
+  return createPortal(
+    <div className="shot" data-phone={phone ? "1" : undefined} data-sheet={sheet ? "open" : "closed"} role="application" aria-label={t("Screenshot editor")}>
+      <header className="shot-top">
+        <button type="button" className="shot-ib" onClick={onClose} aria-label={t("Close the editor")} title={t("Close the editor")}><X size={18} /></button>
+        <div className="shot-title"><span className="shot-name">{name}</span><span className="shot-dim tabular" data-dim>{Math.round(v.c.w)} × {Math.round(v.c.h)}</span></div>
+        <span className="shot-sep" />
+        <button type="button" className="shot-ib" aria-label={t("Undo")} title={hist.undo ? t("Undo {what} (Ctrl+Z)", { what: t(hist.undo) }) : t("Undo (Ctrl+Z)")} disabled={!hist.undo} onClick={undo}><Undo2 size={17} /></button>
+        <button type="button" className="shot-ib" aria-label={t("Redo")} title={t("Redo (Ctrl+Shift+Z)")} disabled={!hist.redo} onClick={redo}><Redo2 size={17} /></button>
+        <div className="shot-zoom shot-desk">
+          <button type="button" className="shot-ib" aria-label={t("Zoom out")} title={t("Zoom out (Ctrl + scroll, or pinch)")} onClick={() => stage.current?.zoomBy(0.8)}><Minus size={15} /></button>
+          <button type="button" className="shot-zv tabular" onClick={() => stage.current?.fit()} title={t("Fit to screen (Ctrl+0)")}>{Math.round(zoom * 100)}%</button>
+          <button type="button" className="shot-ib" aria-label={t("Zoom in")} title={t("Zoom in")} onClick={() => stage.current?.zoomBy(1.25)}><Plus size={15} /></button>
+          <button type="button" className="shot-ib" aria-label={t("Fit to screen")} title={t("Fit to screen (Ctrl+0)")} onClick={() => stage.current?.fit()}><Maximize size={14} /></button>
+        </div>
+        <span className="shot-grow" />
+        <button type="button" className="shot-pill shot-desk" onClick={() => void copyNow(docRef.current, setNote, t)} title={t("Copy the picture, to paste it anywhere")}><ClipboardCopy size={16} />{t("Copy")}</button>
+        <button type="button" className="shot-pill shot-primary" onClick={() => setExporting(true)}><Download size={16} /><span>{t("Export")}</span></button>
+      </header>
+
+      <nav className="shot-rail" role="toolbar" aria-label={t("Tools")} aria-orientation={phone ? "horizontal" : "vertical"}>
+        {TOOLS.map((tl, i) => (
+          <span key={tl.id} className="contents">
+            {i > 0 && TOOLS[i - 1].group !== tl.group && <span className="shot-rule" aria-hidden />}
+            <button type="button" className="shot-tool" aria-pressed={tool === tl.id} aria-label={t(tl.name)} data-tool={tl.id} title={`${t(tl.name)} (${tl.key === "Space" ? t("Space") : tl.key})`} onClick={() => setTool(tl.id)}>
+              <tl.icon size={19} strokeWidth={1.8} />
+              <span className="shot-tool-name">{t(tl.name)}</span>
+            </button>
+          </span>
+        ))}
+        <button type="button" className="shot-tool shot-phone shot-opts" aria-expanded={sheet} aria-label={t("Options")} onClick={() => setSheet((o) => !o)}><SlidersHorizontal size={19} /><span className="shot-tool-name">{t("Options")}</span></button>
+      </nav>
+
+      <main className="shot-pane" ref={pane} data-tool={tool} aria-label={t("Picture")}>
+        <div className="shot-board" ref={board} style={{ width: v.W, height: v.H }}>
+          <div className="shot-frame" data-on={showFrame ? "1" : undefined} style={showFrame ? { padding: doc.frame.pad, background: `linear-gradient(135deg, ${frameColors(doc.frame.bg)})` } : undefined}>
+            <div className="shot-clip" style={{ width: v.c.w, height: v.c.h, borderRadius: showFrame ? doc.frame.radius : 0, boxShadow: showFrame && doc.frame.shadow ? `0 ${doc.frame.pad * 0.12}px ${doc.frame.pad * 0.5}px rgb(0 0 0 / ${(doc.frame.shadow / 100) * 0.6})` : undefined }}>
+              <canvas ref={cv} className="shot-canvas" aria-label={t("Picture being edited")} style={{ left: -v.c.x, top: -v.c.y }} />
+            </div>
+          </div>
+        </div>
+        <svg className="shot-over" ref={svg} aria-hidden />
+        <textarea ref={ta} className="shot-type" aria-label={t("Text")} spellCheck={false} autoCapitalize="off" autoComplete="off"
+          style={{ left: taBox.left, top: taBox.top, width: taBox.width, height: taBox.height }}
+          onInput={onType} onSelect={onType} onKeyUp={onType}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey || edit.current?.retype))) { e.preventDefault(); endEdit(); }
+            e.stopPropagation();
+          }}
+          onBlur={() => { if (edit.current) setTimeout(() => { if (edit.current && document.activeElement !== ta.current && !document.activeElement?.closest(".shot-side")) endEdit(); }, 0); }} />
+        {note && <p className="shot-note" role="status">{note}<button type="button" className="shot-ib shot-ib-sm" aria-label={t("Close")} onClick={() => setNote("")}><X size={14} /></button></p>}
+      </main>
+
+      <aside className="shot-side" aria-label={t("Options")}>
+        <button type="button" className="shot-grab shot-phone" aria-label={t("Close options")} onClick={() => setSheet(false)} />
+        <Panel ed={ed} />
+      </aside>
+
+      <footer className="shot-status" aria-live="polite">
+        <span className="shot-hint">{t(HINTS[tool])}</span>
+        <span className="shot-read" data-reading={reading.state}>{
+          reading.state === "finding" ? t("Finding the parts of the picture…") :
+          reading.state === "reading" ? t("Finding text… you can edit already") :
+          reading.state === "done" ? t("{n} parts found, {k} lines of text", { n: elems.filter((e) => e.kind !== "text").length, k: elems.filter((e) => e.kind === "text").length }) :
+          t("Couldn't read the text")}</span>
+      </footer>
+      {exporting && <ExportPop doc={doc} name={name} close={() => setExporting(false)} />}
+    </div>,
+    document.body,
+  );
+  void onOpen; void draws;
+}
+
+const RAMP: Record<string, string> = { sapphire: "#1746A2, #7DB2FF", coral: "#A52E36, #FFB29D", arctic: "#104E6F, #A9E4F7", gold: "#A66B2E, #F2D7A4", amethyst: "#4B1E7A, #D6B6F5", steel: "#1E2B3C, #B4C3D6", rose: "#6E2D40, #E7A9BA", copper: "#6A2E14, #E8A067" };
+const frameColors = (k: string) => RAMP[k] ?? RAMP.sapphire;
+
+async function copyNow(d: Doc, say: (s: string) => void, t: (s: string) => string) {
+  try {
+    const png = Promise.resolve().then(() => output(d).convertToBlob({ type: "image/png" }));
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+    say(t("Copied. Paste it anywhere."));
+  } catch { say(t("Your browser didn't allow copying. Use Export instead.")); }
+}

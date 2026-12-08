@@ -59,7 +59,7 @@ const CUSTOM: Record<string, React.LazyExoticComponent<React.ComponentType<{ too
   playground: lazy(() => import("./custom/Playground")),
   csv: lazy(() => import("./custom/CsvStudio")),
   photo: lazy(() => import("./custom/PhotoEditor")),
-  imageeditor: lazy(() => import("./custom/image-editor/Editor")),
+  imageeditor: lazy(() => import("./custom/Shot")),
   docs: lazy(() => import("./custom/DocEditor")),
   sheet: lazy(() => import("./custom/SheetEditor")),
   slideseditor: lazy(() => import("./custom/SlidesEditor")),
