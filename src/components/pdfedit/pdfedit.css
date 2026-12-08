@@ -19,7 +19,7 @@
 .pe2-save, .pe2-cancel { flex: none; white-space: nowrap; }
 .pe2-spin { animation: pe2-spin 0.9s linear infinite; color: var(--b-ink-3); flex: none; }
 @keyframes pe2-spin { to { transform: rotate(1turn); } }
-.pe2-banner { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--b-line); border-radius: var(--b-r); background: var(--b-raised); font-size: 14px; }
+.pe2-banner { position: absolute; z-index: var(--z-popover, 60); top: 58px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100% - 24px)); box-shadow: var(--b-sh-3); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--b-line); border-radius: var(--b-r); background: var(--b-raised); font-size: 14px; }
 .pe2-banner span { flex: 1 1 200px; }
 
 .pe2-body { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: var(--pe2-rail) minmax(0, 1fr) var(--pe2-insp); gap: 8px; }
@@ -77,7 +77,7 @@
 .pe2-label { margin: 0; font-size: 12px; font-weight: 500; color: var(--b-ink-3); }
 .pe2-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
 .pe2-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 500; color: var(--b-ink-3); }
-.pe2-field input[type="number"], .pe2-field input[type="url"] { height: 36px; width: 96px; padding: 0 8px; border: 1px solid var(--b-line-2); border-radius: var(--b-r-sm); background: var(--b-raised); color: var(--b-ink); font-size: 14px; font-variant-numeric: tabular-nums; }
+.pe2-field input[type="number"], .pe2-field input[name="uri"] { height: 36px; width: 96px; padding: 0 8px; border: 1px solid var(--b-line-2); border-radius: var(--b-r-sm); background: var(--b-raised); color: var(--b-ink); font-size: 14px; font-variant-numeric: tabular-nums; }
 .pe2-wide, .pe2-wide input { width: 100% !important; }
 .pe2-field input[type="range"] { accent-color: var(--b-ink); }
 .pe2-check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--b-ink-2); }

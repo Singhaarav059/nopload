@@ -559,7 +559,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
       else if (mod && (k === "y" || (k === "z" && ev.shiftKey))) { ev.preventDefault(); void redo(); }
       else if (mod && k === "s") { ev.preventDefault(); void save(); }
       else if ((k === "delete" || k === "backspace") && pick && pick.kind !== "para") { ev.preventDefault(); const p = pick; setPick(null); void commitOp({ k: "delete", page: p.page, ids: [p.id] }); }
-      else if (k === "escape") { setPick(null); setTool("edit"); }
+      else if (k === "escape") { if (editing) void finishEditing(true); setPick(null); setTool("edit"); }
       else if (pick && pick.kind !== "para" && k.startsWith("arrow")) {
         ev.preventDefault();
         const step = ev.shiftKey ? 10 : 1;
@@ -674,6 +674,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
           </label>
           {borrowedHere.length > 0 && <p className="pe2-note" data-borrowed>{t("pe2.borrowed", { chars: borrowedHere.join(" "), font: fontLabel(editStyle?.font) })}</p>}
           {cantDraw.length > 0 && <p className="pe2-note pe2-warn" role="status">{t("pe2.cantDraw", { chars: cantDraw.join(" ") })}</p>}
+          {editing.para && laidOut(editing, measure).length > editing.para.lines.length && <p className="pe2-note pe2-warn" role="status" data-grew>{t("pe2.grew")}</p>}
           <div className="pe2-row">
             <button type="button" className="btn btn-quiet btn-sm" onClick={() => void finishEditing(false)}>{t("pe2.discard")}</button>
             {editing.para && <button type="button" className="btn btn-quiet btn-sm" onClick={() => { const e = editing; setEditing(null); setPreview(null); void commitOp({ k: "delete", page: e.page, ids: [e.para!.id] }); }}><Trash2 size={15} /> {t("pe2.delete")}</button>}
@@ -714,7 +715,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
         <section aria-label={t("pe2.toolLink")}>
           <h3 className="pe2-h">{t("pe2.toolLink")}</h3>
           <form onSubmit={(ev) => { ev.preventDefault(); const uri = String(new FormData(ev.currentTarget).get("uri") ?? "").trim(); if (!uri) return; const d = linkDraft; setLinkDraft(null); setTool("edit"); void commitOp({ k: "addLink", page: d.page, rect: d.rect, uri: /^[a-z]+:/i.test(uri) ? uri : `https://${uri}` }); }}>
-            <label className="pe2-field pe2-wide"><span>{t("pe2.linkTo")}</span><input name="uri" type="url" inputMode="url" placeholder="https://" autoFocus /></label>
+            <label className="pe2-field pe2-wide"><span>{t("pe2.linkTo")}</span><input name="uri" type="text" inputMode="url" autoComplete="url" placeholder="https://" autoFocus /></label>
             <div className="pe2-row"><button type="button" className="btn btn-quiet btn-sm" onClick={() => setLinkDraft(null)}>{t("pe2.discard")}</button><button className="btn btn-sm">{t("pe2.addLink")}</button></div>
           </form>
         </section>
@@ -812,8 +813,8 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
                   scanLines={scan[id]} onScanLine={(page, key) => setScanEdit({ page, key, text: scan[page]?.find((l) => l.key === key)?.text ?? "" })}>
                   {e && <TextBox e={e} view={v} measure={measure} onChange={setEditing} onDone={(k) => void finishEditing(k)} onOutside={(at) => {
                     const hit = models[id]?.model.paras.find((q) => q.id !== e.para?.id && insideQuad(q.quad, at));
-                    // after a change the page is read again, so the next paragraph is picked with a second click
-                    void finishEditing(true).then(() => { if (hit && !e.changed) startEditing(id, hit, at); });
+                    // after a change the page is read again, and the paragraph under the press found in it
+                    void finishEditing(true).then(async () => { if (!hit) return; if (!e.changed) { startEditing(id, hit, at); return; } const r = await client.model(id); setModels((m) => ({ ...m, [id]: r })); const again = r.model.paras.find((q) => insideQuad(q.quad, at)); if (again) startEditing(id, again, at); });
                   }} label={t("pe2.typeHere")} />}
                   {scanEdit?.page === id && (() => {
                     const l = scan[id]?.find((x) => x.key === scanEdit.key);

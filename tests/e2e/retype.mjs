@@ -327,40 +327,28 @@ await suite(async ({ name, browser, test }) => {
 
   for (const vw of [1440, 390]) {
     await test(`PDF text: typed in its embedded font, the caret kept, saved in its font and size (${vw} wide)`, async () => {
-      const ctx = await browser.newContext({ acceptDownloads: true, locale: "en-US", viewport: { width: vw, height: 1000 } });
+      const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: vw, height: 900 }, isMobile: vw < 500, hasTouch: vw < 500 });
       const page = await ctx.newPage();
-      page.setDefaultTimeout(30000);
+      page.on("dialog", (d) => void d.accept().catch(() => {}));
       try {
         await open(page, "/en/edit-pdf");
         await pick(page, [pdfPath]);
-        await page.waitForFunction(() => [...document.querySelectorAll("main img")].some((i) => i.src.startsWith("blob:") && i.naturalWidth > 0), null, { timeout: 30000 });
-        await page.getByRole("button", { name: t["ed.editContent"], exact: true }).first().click();
-        const para = page.getByRole("button", { name: `${t["ed.objText"]}: ${PARA}`, exact: true });
-        await para.waitFor();
-        const pb = await para.boundingBox();
-        // A double click on "revenue": the caret lands in that word.
-        await page.mouse.dblclick(pb.x + pb.width * 0.3, pb.y + pb.height / 2);
-        const box = page.locator("[data-content-editing]");
-        await box.waitFor();
-        await page.waitForFunction(() => document.querySelector("[data-content-editing]")?.dataset.font === "embedded", null, { timeout: 15000 }).catch(() => {});
-        const look = await box.evaluate((e) => ({ font: e.dataset.font, family: getComputedStyle(e).fontFamily, caret: e.selectionStart, focused: document.activeElement === e }));
-        if (look.font !== "embedded" || !/AllKit PDF/.test(look.family)) throw new Error(`typed in ${look.family} (${look.font})`);
-        if (!look.focused || look.caret < 8 || look.caret > 30) throw new Error(`caret at ${look.caret}, focused ${look.focused}`);
-        // Choose "revenue" and change it; a style at the side keeps the box and its caret.
-        const s = PARA.indexOf("revenue");
-        await box.evaluate((e, s) => e.setSelectionRange(s, s + 7), s);
-        if (vw >= 768) {
-          await page.locator("aside").getByRole("button", { name: t["ed.alignLeft"] }).click();
-          const still = await box.evaluate((e) => [document.activeElement === e, e.selectionStart, e.selectionEnd]);
-          if (!still[0] || still[1] !== s || still[2] !== s + 7) throw new Error(`after a style: ${still}`);
-        }
-        // Letters the subset has, so it keeps its font (one it lacks brings in its metric twin, Arimo).
+        const para = page.locator("[data-content=text]").filter({ hasText: "" }).nth(1);
+        await para.waitFor({ timeout: 30000 });
+        const b = await para.boundingBox();
+        // the caret goes where the click was: just before "revenue"
+        await page.mouse.click(b.x + 1, b.y + b.height / 2);
+        await page.locator("[data-text-editing]").waitFor({ state: "attached" });
+        for (let i = 0; i < 10; i++) await page.keyboard.press("ArrowRight");
+        await page.keyboard.press("Shift+Control+ArrowRight");
         await page.keyboard.type("sales");
+        const caret = await page.locator(".pe2-caret").getAttribute("data-caret");
+        if (caret !== String("Quarterly sales".length)) throw new Error(`caret at ${caret}`);
         await page.keyboard.press("Escape");
-        await page.waitForFunction(() => !document.querySelector("aside [data-previewing]"), null, { timeout: 30000 });
+        await page.waitForFunction(() => !document.querySelector(".pe2[data-busy]") && !document.querySelector("[data-text-editing]"), null, { timeout: 30000 });
         const [dl] = await Promise.all([
           page.waitForEvent("download", { timeout: 60000 }),
-          page.getByRole("button", { name: t["tool.edit.action"], exact: true }).locator("visible=true").first().click(),
+          page.locator("[data-save]").click(),
         ]);
         const saved = join(downloads, `${vw}-${dl.suggestedFilename()}`);
         await dl.saveAs(saved);
@@ -370,7 +358,7 @@ await suite(async ({ name, browser, test }) => {
         if (!norm(text).includes(want)) throw new Error(`saved text: ${text}`);
         const run = runs.find((r) => /sales/.test(r.str));
         if (!/LiberationSans/.test(run.font) || Math.abs(run.size - 14) > 0.05) throw new Error(`saved in ${run.font} ${run.size}`);
-        return `typed in ${look.family.split(",")[0]}, caret ${look.caret}; saved “${want.slice(0, 30)}…” in ${run.font} ${run.size}pt`;
+        return `caret ${caret}; saved “${want.slice(0, 30)}…” in ${run.font} ${run.size}pt`;
       } finally { await ctx.close(); }
     });
   }

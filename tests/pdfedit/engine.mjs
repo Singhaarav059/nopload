@@ -205,7 +205,24 @@ await test("ground truth: Arimo subset retyped with letters it lacked (borrowed,
 });
 
 // ---- 3. fonts ----
-await test("fonts: a subset TrueType font gains missing letters; accents made from its own outlines", async () => {
+await test("fonts: an accented letter is made from the subset's own letter and accent (composite glyph)", async () => {
+  const fontkit = (await import("@pdf-lib/fontkit")).default;
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  const f = await doc.embedFont(new Uint8Array(readFileSync(join(root, "node_modules/@fontsource/arimo/files/arimo-latin-400-normal.woff"))), { subset: true });
+  const page = doc.addPage([400, 200]);
+  page.drawText("Accents ´ ` ¨ here: cafe", { x: 30, y: 150, size: 16, font: f });
+  const s = new EditSession();
+  await s.open(await doc.save());
+  const m = await s.model(0);
+  const r = await s.apply(retyped(m.model.paras[0], "Accents made: café, crème, naïve"));
+  ok(r.notes.some((n) => n.startsWith("made:") && n.includes("é") && n.includes("è")), `notes: ${r.notes}`);
+  const saved = await s.save();
+  await qpdfOk(saved);
+  ok(has(await textOf(saved), "Accents made: café, crème, naïve"), "text");
+  return r.notes.join(" ");
+});
+await test("fonts: a subset TrueType font gains missing letters (made or borrowed, fitted)", async () => {
   const s = new EditSession();
   await s.open(bytesOf("report"));
   const m = await s.model(0);

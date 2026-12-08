@@ -13,8 +13,21 @@ await suite(async ({ browser, test }) => {
   const ctx = await browser.newContext({ locale: "en-US", viewport: { width: 1280, height: 1400 } });
   const page = await ctx.newPage();
   page.setDefaultTimeout(30000);
-  const pageImage = () => page.waitForFunction(() => [...document.querySelectorAll("main img")].some((i) => i.src.startsWith("blob:") && i.naturalWidth > 0));
-  const rects = () => page.locator("[data-item=rect]").count();
+  // Edit PDF draws the page itself; a drawn rectangle is one more shape on it.
+  const pageImage = (p = page) => p.locator(".pe2-page[data-ready] [data-content]").first().waitFor({ timeout: 30000 });
+  const shapes = (p = page) => p.locator(".pe2-page [data-content=path]").count();
+  const drawRect = async (p, k = 0) => {
+    const n = await shapes(p);
+    await p.getByRole("button", { name: t["pe2.toolRect"], exact: true }).click();
+    const box = await p.locator(".pe2-page").first().boundingBox();
+    await p.mouse.move(box.x + box.width * 0.2, box.y + box.height * (0.3 + k * 0.08));
+    await p.mouse.down();
+    await p.mouse.move(box.x + box.width * 0.5, box.y + box.height * (0.36 + k * 0.08), { steps: 5 });
+    await p.mouse.up();
+    await p.waitForFunction(() => !document.querySelector(".pe2[data-busy]"));
+    await p.getByRole("button", { name: t["pe2.toolEdit"], exact: true }).click();
+    await p.waitForFunction((m) => document.querySelectorAll(".pe2-page [data-content=path]").length > m, n);
+  };
 
   await test("an edit made, then the language changed: the file and the edit are still there", async () => {
     let step = "open";
@@ -23,25 +36,21 @@ await suite(async ({ browser, test }) => {
       await pick(page, ["report.pdf"]);
       await pageImage();
       step = "draw";
-      await page.getByRole("toolbar").getByRole("button", { name: t["ed.rect"], exact: true }).click();
-      const box = await page.locator("main img").first().boundingBox();
-      await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.6);
-      await page.mouse.down();
-      await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.7, { steps: 5 });
-      await page.mouse.up();
-      if ((await rects()) !== 1) throw new Error("no rectangle drawn");
+      const before = await shapes();
+      await drawRect(page);
+      const after = await shapes();
       step = "to Hindi";
       await page.getByRole("button", { name: t["nav.language"] }).click();
       await page.locator('a[hreflang="hi"]').click();
       await page.waitForURL(/\/hi\//);
       await pageImage();
-      await page.locator("[data-item=rect]").first().waitFor();
+      await page.waitForFunction((m) => document.querySelectorAll(".pe2-page [data-content=path]").length === m, after);
       step = "back";
       await page.goBack();
       await page.waitForURL(/\/en\/edit-pdf/);
       await pageImage();
-      await page.locator("[data-item=rect]").first().waitFor();
-      return "file and rectangle kept in Hindi, and after Back";
+      await page.waitForFunction((m) => document.querySelectorAll(".pe2-page [data-content=path]").length === m, after);
+      return `file and rectangle kept in Hindi, and after Back (${before} -> ${after} shapes)`;
     } catch (e) {
       throw new Error(`${step}: ${e.message.split("\n")[0]} at ${page.url()}`);
     }
@@ -51,26 +60,21 @@ await suite(async ({ browser, test }) => {
     const fresh = await ctx.newPage();
     await open(fresh, "/en/edit-pdf");
     await fresh.waitForTimeout(1500);
-    if (await fresh.locator("main img[src^='blob:']").count()) throw new Error("the kept file came back in a new tab");
+    if (await fresh.locator(".pe2-page").count()) throw new Error("the kept file came back in a new tab");
     await fresh.close();
     return "empty";
   });
   await test("two tabs change language together: each gets its own work back", async () => {
     const tabs = [await ctx.newPage(), await ctx.newPage()];
+    let base = 0;
     try {
       for (const [n, p] of tabs.entries()) {
         await open(p, "/en/edit-pdf");
         await pick(p, ["report.pdf"]);
-        await p.waitForFunction(() => [...document.querySelectorAll("main img")].some((i) => i.src.startsWith("blob:") && i.naturalWidth > 0));
+        await pageImage(p);
+        base = await shapes(p);
         // Tab 1 one rectangle, tab 2 two: told apart afterwards.
-        for (let k = 0; k <= n; k++) {
-          await p.getByRole("toolbar").getByRole("button", { name: t["ed.rect"], exact: true }).click();
-          const box = await p.locator("main img").first().boundingBox();
-          await p.mouse.move(box.x + box.width * 0.2, box.y + box.height * (0.3 + k * 0.2));
-          await p.mouse.down();
-          await p.mouse.move(box.x + box.width * 0.5, box.y + box.height * (0.4 + k * 0.2), { steps: 5 });
-          await p.mouse.up();
-        }
+        for (let k = 0; k <= n; k++) await drawRect(p, k);
       }
       await Promise.all(tabs.map(async (p) => {
         await p.getByRole("button", { name: t["nav.language"] }).click();
@@ -79,9 +83,10 @@ await suite(async ({ browser, test }) => {
       const counts = [];
       for (const p of tabs) {
         await p.waitForURL(/\/hi\//);
-        await p.locator("[data-item=rect]").first().waitFor();
+        await pageImage(p);
+        await p.waitForFunction((m) => document.querySelectorAll(".pe2-page [data-content=path]").length > m, base, { timeout: 20000 }).catch(() => {});
         await p.waitForTimeout(500);
-        counts.push(await p.locator("[data-item=rect]").count());
+        counts.push((await shapes(p)) - base);
       }
       if (counts[0] !== 1 || counts[1] !== 2) throw new Error(`rectangles ${counts.join(" and ")}, expected 1 and 2`);
       return "1 and 2 rectangles, each in its own tab";

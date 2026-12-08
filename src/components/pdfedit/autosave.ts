@@ -42,9 +42,12 @@ export async function fileKey(bytes: Uint8Array): Promise<string> {
   return `${bytes.length}:${[...h.slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
-export const keep = (k: Kept) => tx("readwrite", (s) => s.put(k));
+// writes in the order they were asked for (a quick edit-then-undo must end with nothing kept)
+let chain: Promise<unknown> = Promise.resolve();
+const inOrder = <T,>(f: () => Promise<T>) => { const p = chain.then(f, f); chain = p.catch(() => {}); return p; };
+export const keep = (k: Kept) => inOrder(() => tx("readwrite", (s) => s.put(k)));
 export const kept = (key: string) => tx<Kept | undefined>("readonly", (s) => s.get(key) as IDBRequest<Kept | undefined>);
-export const forget = (key: string) => tx("readwrite", (s) => s.delete(key));
+export const forget = (key: string) => inOrder(() => tx("readwrite", (s) => s.delete(key)));
 // Records older than two weeks are dropped when the editor opens.
 export async function tidy() {
   const all = (await tx<Kept[]>("readonly", (s) => s.getAll() as IDBRequest<Kept[]>)) ?? [];

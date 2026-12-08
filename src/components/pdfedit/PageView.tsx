@@ -212,7 +212,7 @@ export const PageView = memo(function PageView(p: Props) {
               <div key={q.id} role="button" tabIndex={-1} className="pe2-hit pe2-hit-text" data-content="text" data-id={q.id}
                 aria-label={`${p.labels.text}: ${q.text.slice(0, 60)}${q.text.length > 60 ? "…" : ""}`}
                 style={{ left: b.left, top: b.top, width: b.w, height: b.h, transform: b.angle ? `rotate(${b.angle}rad)` : undefined }}
-                onPointerDown={(ev) => ev.stopPropagation()} onClick={(ev) => { if (ev.button === 0) { ev.stopPropagation(); p.onPick({ page: p.id, kind: "para", id: q.id }, toPage(view, local(ev)), ev.detail); } }} />
+                onPointerDown={(ev) => { ev.stopPropagation(); ev.preventDefault(); }} onClick={(ev) => { if (ev.button === 0) { ev.stopPropagation(); p.onPick({ page: p.id, kind: "para", id: q.id }, toPage(view, local(ev)), ev.detail); } }} />
             );
           })}
           {m!.images.map((im) => {
@@ -220,13 +220,13 @@ export const PageView = memo(function PageView(p: Props) {
             if (r.w * r.h > size.w * size.h * 0.85 && m!.scan) return null;
             return <div key={im.id} role="button" tabIndex={-1} className="pe2-hit pe2-hit-obj" data-content="image" data-id={im.id} aria-label={`${p.labels.image} ${im.w}×${im.h}`}
               style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
-              onPointerDown={(ev) => ev.stopPropagation()} onClick={(ev) => { if (ev.button === 0) { ev.stopPropagation(); p.onPick({ page: p.id, kind: "image", id: im.id }, toPage(view, local(ev)), ev.detail); } }} />;
+              onPointerDown={(ev) => { ev.stopPropagation(); ev.preventDefault(); }} onClick={(ev) => { if (ev.button === 0) { ev.stopPropagation(); p.onPick({ page: p.id, kind: "image", id: im.id }, toPage(view, local(ev)), ev.detail); } }} />;
           })}
           {shapeList.map((s) => {
             const r = rectOf(view, s.quad);
             return <div key={s.id} role="button" tabIndex={-1} className="pe2-hit pe2-hit-obj" data-content="path" data-id={s.id} aria-label={p.labels.shape}
               style={{ left: r.x - 2, top: r.y - 2, width: r.w + 4, height: r.h + 4 }}
-              onPointerDown={(ev) => ev.stopPropagation()} onClick={(ev) => { if (ev.button === 0) { ev.stopPropagation(); p.onPick({ page: p.id, kind: "path", id: s.id }, toPage(view, local(ev)), ev.detail); } }} />;
+              onPointerDown={(ev) => { ev.stopPropagation(); ev.preventDefault(); }} onClick={(ev) => { if (ev.button === 0) { ev.stopPropagation(); p.onPick({ page: p.id, kind: "path", id: s.id }, toPage(view, local(ev)), ev.detail); } }} />;
           })}
         </div>
       )}
@@ -234,11 +234,11 @@ export const PageView = memo(function PageView(p: Props) {
         <div className="pe2-frame" data-selected={sel!.kind}
           style={{ left: selBox.x + dragOffset[0], top: selBox.y + dragOffset[1], width: selBox.w, height: selBox.h,
             transform: drag?.kind === "resize" ? resizeTransform(drag) : undefined, transformOrigin: drag?.kind === "resize" ? origin(drag.corner!) : undefined }}
-          onPointerDown={(ev) => { if (ev.button) return; ev.stopPropagation(); (ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId); setDrag({ id: sel!.id, kind: "move", from: local(ev), to: local(ev), box: selBox }); }}
+          onPointerDown={(ev) => { if (ev.button) return; ev.stopPropagation(); ev.preventDefault(); (ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId); setDrag({ id: sel!.id, kind: "move", from: local(ev), to: local(ev), box: selBox }); }}
           >
           {sel!.kind === "image" && [0, 1, 2, 3].map((c) => (
             <span key={c} className="pe2-handle" data-corner={c}
-              onPointerDown={(ev) => { ev.stopPropagation(); (ev.currentTarget.parentElement as HTMLElement).setPointerCapture(ev.pointerId); setDrag({ id: sel!.id, kind: "resize", from: local(ev), to: local(ev), box: selBox, corner: c }); }} />
+              onPointerDown={(ev) => { ev.stopPropagation(); ev.preventDefault(); (ev.currentTarget.parentElement as HTMLElement).setPointerCapture(ev.pointerId); setDrag({ id: sel!.id, kind: "resize", from: local(ev), to: local(ev), box: selBox, corner: c }); }} />
           ))}
         </div>
       )}
