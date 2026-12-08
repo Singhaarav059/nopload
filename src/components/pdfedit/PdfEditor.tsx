@@ -18,7 +18,7 @@ import { useI18n } from "../I18n";
 import { useEdFit } from "../kit/custom/ed/fit";
 import { EditClient } from "@/lib/pdf/edit/client";
 import type { Color, FontMetrics, Mat, Op, PathCmd, PageModel, Para, ParaLayout, Pt, RichChar, TextStyle, Align, NewImage } from "@/lib/pdf/edit/types";
-import { glyphKeys, paraChars, type Measure } from "@/lib/pdf/edit/reflow";
+import { glyphKeys, paraChars, type Measure, type Placement } from "@/lib/pdf/edit/reflow";
 import { textOfKey } from "@/lib/pdf/edit/shape";
 import type { Output, Progress } from "@/lib/pdf/common";
 import { setEditorSource } from "@/lib/session";
@@ -195,19 +195,34 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
     return out;
   }, [models]);
   // characters the page asked widths for (filled in by the worker), outside React's state
-  const wanted = useMemo(() => ({ chars: new Map<string, Set<string>>() }), []);
-  const measure: Measure = useMemo(() => (u, st) => {
-    const f = metricsById.get(st.font);
-    const own = f?.widths[u];
-    if (own !== undefined) return { w: own, standin: false, twApplies: u === " " && !!f?.twSpace };
-    const s = standins[st.font]?.[u];
-    if (s !== undefined) return { w: s, standin: true, twApplies: false };
-    if (u === "\n") return null;
-    const want = wanted.chars.get(st.font) ?? new Set<string>();
-    want.add(u);
-    wanted.chars.set(st.font, want);
-    return { w: f?.spaceW ? Math.max(0.45, f.spaceW * 1.8) : 0.5, standin: true, twApplies: false };
-  }, [metricsById, standins, wanted]);
+  const wanted = useMemo(() => ({ chars: new Map<string, Set<string>>(), places: new Map<string, { font: string; keys: string[]; rtl: boolean }>() }), []);
+  const [places, setPlaces] = useState<Record<string, Placement | null>>({});
+  const measure: Measure = useMemo(() => {
+    const widthOf = (u: string, st: TextStyle) => {
+      const f = metricsById.get(st.font);
+      const own = f?.widths[u] ?? f?.ligs?.[u];
+      if (own !== undefined) return { w: own, standin: false, twApplies: u === " " && !!f?.twSpace };
+      const s = standins[st.font]?.[u];
+      if (s !== undefined) return { w: s, standin: true, twApplies: false };
+      if (u === "\n") return null;
+      const want = wanted.chars.get(st.font) ?? new Set<string>();
+      want.add(u);
+      wanted.chars.set(st.font, want);
+      return { w: f?.spaceW ? Math.max(0.45, f.spaceW * 1.8) : 0.5, standin: true, twApplies: false };
+    };
+    return Object.assign(widthOf, {
+      // ligatures the font has (as the worker decides: drawn on the page, or by its GSUB)
+      lig: (key: string, st: TextStyle) => { const f = metricsById.get(st.font); return !st.font.startsWith("plain:") && (f?.widths[key] !== undefined || f?.ligs?.[key] !== undefined); },
+      // the font's own positioning comes from the worker, once per run of text (until then, none)
+      place: (keys: string[], st: TextStyle, rtl: boolean) => {
+        if (!metricsById.get(st.font)?.gpos || st.font.startsWith("plain:")) return null;
+        const key = `${st.font}\u0001${rtl ? 1 : 0}\u0001${keys.join("\u0002")}`;
+        if (key in places) return places[key];
+        wanted.places.set(key, { font: st.font, keys, rtl });
+        return null;
+      },
+    });
+  }, [metricsById, standins, wanted, places]);
   // widths of letters the font lacks come from the worker (borrowed, fitted)
   useEffect(() => {
     const t0 = setTimeout(() => {
@@ -220,6 +235,11 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
           const all = Object.fromEntries(chars.map((c) => [c, w[c] ?? 0]));
           setStandins((s) => ({ ...s, [font]: { ...s[font], ...all } }));
         });
+      }
+      for (const [key, q] of wanted.places) {
+        wanted.places.delete(key);
+        if (key in places) continue;
+        void client.place(q.font, q.keys, q.rtl).then((p) => setPlaces((s) => ({ ...s, [key]: p }))).catch(() => setPlaces((s) => ({ ...s, [key]: null })));
       }
     }, 0);
     return () => clearTimeout(t0);

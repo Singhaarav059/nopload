@@ -9,7 +9,8 @@ import { parseCMap, splitCodes, cidOf, codeLength, codeOfCid, collectionUnicode,
 import { ENCODINGS, unicodeOfName, nameOfUnicode } from "./glyphnames";
 import { readProgram, type Program } from "./programs";
 import { readCffFont, cffFromType1, readType1Font, type Cff } from "./cff";
-import { formOfKey, isPresentation, presentationKeys, shapeKeys, textOfKey } from "./shape";
+import { Positioner } from "./gpos";
+import { formOfKey, hasRtl, isPresentation, presentationKeys, shapeKeys, textOfKey } from "./shape";
 
 export type Decoded = { code: number; len: number; uni: string; w: number };
 export type Encoded = { code: number; len: number; text: string; w: number };
@@ -243,6 +244,108 @@ export class PdfFont {
     return n ? c.names?.indexOf(n) ?? -1 : -1;
   }
 
+  // ---- positioning (GPOS or kern) ----
+  private pos: Positioner | null | undefined;
+  positioner(): Positioner | null {
+    if (this.pos !== undefined) return this.pos;
+    const s = this.program?.sfnt;
+    this.pos = s && !this.vertical ? new Positioner(s) : null;
+    if (this.pos && !this.pos.active) this.pos = null;
+    return this.pos;
+  }
+  // The program's glyph for a key (a character, a ligature or a joining form), 0 if none.
+  gidForKey(key: string): number {
+    const e = this.typeable().get(key);
+    if (e) { const g = this.gidOf(e.code); if (g > 0) return g; }
+    return this.formGid(key);
+  }
+  // The letter ligatures the program's GSUB makes (liga, rlig), as text: "fi", "ffl", "Th"…
+  private ligKeys: string[] | null = null;
+  ligatureKeys(): string[] {
+    if (this.ligKeys) return this.ligKeys;
+    const s = this.program?.sfnt, gsub = s?.gsub();
+    const out = new Set<string>();
+    if (s && gsub) {
+      const rev = new Map<number, string>();
+      for (const [u, g] of s.unicodeMap()) if (!rev.has(g)) rev.set(g, String.fromCodePoint(u));
+      for (const l of gsub.ligatures(["liga", "rlig"])) {
+        const t = l.parts.map((g) => rev.get(g) ?? "").join("");
+        if (l.parts.length >= 2 && l.parts.length <= 3 && [...t].length === l.parts.length && /^[\p{L}]+$/u.test(t) && !hasRtl(t)) out.add(t);
+      }
+    }
+    this.ligKeys = [...out];
+    return this.ligKeys;
+  }
+
+  // A letter's glyphs as the program's own GSUB decomposes them (skeleton, then dots), when it
+  // does: the drawn glyph is the composed one, but marks sit on the skeleton's anchors (and on
+  // the dots, mark to mark), as a shaper would place them.
+  private decomp = new Map<string, number[] | null>();
+  anchorSeq(key: string): number[] | null {
+    if (this.decomp.has(key)) return this.decomp.get(key)!;
+    let out: number[] | null = null;
+    const s = this.program?.sfnt, gsub = s?.gsub();
+    const f = formOfKey(key);
+    const letter = f && "letter" in f ? f.letter : [...key].length === 1 ? key : null;
+    if (s && gsub && letter) {
+      const nominal = s.unicodeMap().get(letter.codePointAt(0)!);
+      if (nominal) {
+        let seq = gsub.multiple(["ccmp"], nominal) ?? [nominal];
+        const form = f && "letter" in f && f.form !== "isol" ? f.form : null;
+        if (form) {
+          const m = gsub.multiple([form], seq[0]);
+          if (m) seq = [...m, ...seq.slice(1)];
+          else { const g1 = gsub.single([form], seq[0]); if (g1) seq = [g1, ...seq.slice(1)]; }
+        }
+        if (seq.length > 1) out = seq;
+      }
+    }
+    this.decomp.set(key, out);
+    return out;
+  }
+
+  // Positions for a run of keys in logical order ("" = drawn by the ligature before it), in em:
+  // the change to each one's advance, its offset, and for a mark the key it sits on (its x is
+  // then from that key's own origin).
+  place(keys: string[], rtl: boolean): { d: number[]; x: number[]; y: number[]; at: number[] } | null {
+    const p = this.positioner();
+    const s = this.program?.sfnt;
+    if (!p || !s) return null;
+    // the sequence the font positions: each key's glyph, or (for a letter its GSUB decomposes,
+    // when a mark follows) its skeleton and dots, the dots standing in for nothing drawn
+    const idx: number[] = [], gs: number[] = [], comp: number[] = [], drawn: number[] = [];
+    let lastLig = -1, parts = 0;
+    keys.forEach((k, i) => {
+      if (k === "") { parts++; return; }
+      const g = this.gidForKey(k);
+      if (!p.isMark(g)) { lastLig = gs.length; parts = 0; }
+      const nextKey = keys.slice(i + 1).find((x) => x !== "");
+      const dec = !p.isMark(g) && nextKey !== undefined && p.isMark(this.gidForKey(nextKey)) ? this.anchorSeq(k) : null;
+      if (dec) {
+        dec.forEach((dg, n) => { idx.push(n ? -1 : i); gs.push(dg); comp.push(0); drawn.push(n ? 0 : g); });
+        return;
+      }
+      idx.push(i); gs.push(g); comp.push(lastLig >= 0 ? parts : 0); drawn.push(g);
+    });
+    if (!gs.some((g) => g > 0)) return null;
+    const text = keys.join("");
+    const script = /[؀-ࣿﭐ-﷿ﹰ-﻿]/.test(text) ? "arab" : /[֐-׿יִ-ﭏ]/.test(text) ? "hebr" : /[Ѐ-ӿ]/.test(text) ? "cyrl" : /[Ͱ-Ͽ]/.test(text) ? "grek" : "latn";
+    const r = p.position(gs.map((g) => Math.max(0, g)), rtl, comp, script);
+    const upm = s.unitsPerEm;
+    const out = { d: keys.map(() => 0), x: keys.map(() => 0), y: keys.map(() => 0), at: keys.map(() => -1) };
+    // a mark on a dot rides on the dot's base: follow the chain to a key that's drawn
+    const baseOf = (j: number): number => { let b = r.attach[j]; while (b >= 0 && idx[b] < 0) b = r.attach[b]; return b; };
+    idx.forEach((ki, j) => {
+      if (ki < 0 || gs[j] <= 0) return;
+      // (the drawn glyph's own advance is what the layout measured: the change is from it)
+      out.d[ki] = (r.adv[j] - s.advance(drawn[j])) / upm;
+      out.x[ki] = r.x[j] / upm; out.y[ki] = r.y[j] / upm;
+      const b = r.attach[j] >= 0 ? baseOf(j) : -1;
+      if (b >= 0) out.at[ki] = idx[b];
+    });
+    return out;
+  }
+
   // ---- Arabic forms ----
   learned = new Map<string, number>(); // presentation key -> code, from how the page itself drew its text
   gap = 0;                             // a word gap seen on the page (em), for fonts with no space glyph
@@ -259,8 +362,8 @@ export class PdfFont {
     const s = this.program?.sfnt;
     const ok = (g: number | null | undefined) => !!g && g > 0 && (!s || s.hasOutline(g));
     if (s) {
-      const g = s.unicodeMap().get(key.codePointAt(0)!);
-      if (ok(g)) return g!;
+      // the letter's glyph through its GSUB feature first (as a shaper does: a presentation-form
+      // code point in the cmap may be a duplicate glyph with no anchors for marks), then the cmap
       const gsub = s.gsub();
       const f = formOfKey(key);
       if (gsub && f) {
@@ -284,6 +387,15 @@ export class PdfFont {
             if (ok(r)) return r!;
           }
         }
+      }
+      if ([...key].length === 1) { const g = s.unicodeMap().get(key.codePointAt(0)!); if (ok(g)) return g!; }
+    }
+    // a ligature (fi, ffl…) the program's GSUB makes of its letters
+    if (s && [...key].length > 1 && !formOfKey(key)) {
+      const gsub = s.gsub();
+      if (gsub) {
+        const gs = [...key].map((ch) => { const e = this.typeable().get(ch); const g = e ? this.gidOf(e.code) : 0; return g > 0 ? g : s.unicodeMap().get(ch.codePointAt(0)!) ?? 0; });
+        if (gs.every((g) => g > 0)) { const r = gsub.ligature(["liga", "rlig"], gs); if (ok(r)) return r!; }
       }
     }
     const code = this.learned.get(key);

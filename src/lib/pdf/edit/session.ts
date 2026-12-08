@@ -513,8 +513,13 @@ export class EditSession {
     const fonts = await Promise.all(styles.map((s) => this.fontFor(s.font)));
     // which characters each style's font lacks
     // (by glyph key: Arabic letters in their joining forms, mirrored brackets)
+    // ligatures (fi, fl, ff…) where the font has them: drawn on the page, or by its GSUB
+    const ligOk = (key: string, s: number) => {
+      const f = fonts[s];
+      return !!f && !styles[s].font.startsWith("plain:") && (f.canType(key) || (f.program?.kind === "truetype" && !f.problem && !f.vertical && f.ligatureKeys().includes(key) && f.formGid(key) > 0));
+    };
     const need = new Map<number, Set<string>>();
-    glyphKeys(chars, para.rtl).forEach((c) => {
+    glyphKeys(chars, para.rtl, ligOk).forEach((c) => {
       const f = fonts[c.s];
       if (c.g === "\n" || f?.gapFor(c.g)) return;
       if (!f || !f.canType(c.g)) need.set(c.s, (need.get(c.s) ?? new Set()).add(c.g));
@@ -529,7 +534,7 @@ export class EditSession {
       const plain = styles[s].font.startsWith("plain:");
       if (plain) {
         const [, fam, b, it] = styles[s].font.split(":");
-        const all = glyphKeys(chars, para.rtl).filter((c) => c.s === s).map((c) => c.g);
+        const all = glyphKeys(chars, para.rtl, ligOk).filter((c) => c.s === s).map((c) => c.g);
         const e = await this.plainFor(fam as Family, b === "b", it === "i", all);
         const name = this.addFont(ps, e.ref);
         writers.push({ encode: (u) => { const g = e.ext.gidOf.get(u); return g ? { res: name, bytes: [g >> 8, g & 255], w: e.ext.widths.get(g)! } : null; } });
@@ -587,6 +592,8 @@ export class EditSession {
       const simpleSpace = u === " " && !!f && !f.cid && f.canType(" ") && !need.get(s)?.has(" ");
       return w ? { w: w.w, standin: false, twApplies: simpleSpace } : null;
     };
+    measure.lig = (key, st) => ligOk(key, styles.indexOf(st));
+    measure.place = (keys, st, rtl) => { const s = styles.indexOf(st); return styles[s]?.font.startsWith("plain:") ? null : fonts[s]?.place(keys, rtl) ?? null; };
     const k = para.k || 1;
     const lines: LaidLine[] = layoutPara(chars, styles, lay, k, measure, para.rtl);
     // text space of the block: the paragraph's own (its Tm's linear part), placed under the current CTM
@@ -635,7 +642,7 @@ export class EditSession {
       const flushStr = () => { if (str.length) { arr.push(fmtStr(str)); str = []; } };
       const flushArr = () => { flushStr(); if (arr.length) out += ` [${arr.join("")}] TJ`; arr = []; };
       // glyphs are written left to right (a bidi line's layout put them in visual order)
-      const visual = line.chars.some((c) => c.rtl) ? [...line.chars].sort((a, b) => a.x - b.x) : line.chars;
+      const visual = line.chars.some((c) => c.rtl) ? [...line.chars].sort((a, b) => (a.v ?? 0) - (b.v ?? 0) || a.x - b.x) : line.chars;
       for (const c of visual) {
         if ((c.u === " " && !c.w) || c.g === "") continue;
         const st = styles[c.s];
@@ -646,6 +653,18 @@ export class EditSession {
         if (w.res !== cur.res || st.size !== cur.size || fill !== cur.color || stroke !== cur.stroke || st.mode !== cur.mode || st.tz !== cur.tz || st.rise !== cur.rise || st.tc !== cur.tc) {
           flushArr();
           setState(st, w.res);
+        }
+        // a glyph the font's positioning moves off its place (a mark on its base, a cursive join
+        // raised or lowered): its own Tm, then the line goes on from its start
+        if (c.ox || c.oy || c.on !== undefined) {
+          const b = c.on !== undefined ? line.chars.find((x) => x.i === c.on) : undefined;
+          const gx = b ? b.x + (b.ox ?? 0) + (c.ox ?? 0) : c.x + (c.ox ?? 0);
+          const gy = c.oy ?? 0;
+          flushArr();
+          const [px, py] = apply(ictm, base[0] + para.dir[0] * gx + para.up[0] * gy, base[1] + para.dir[1] * gx + para.up[1] * gy);
+          out += ` ${mat([unitLin[0], unitLin[1], unitLin[2], unitLin[3], px, py])} Tm ${fmtStr(w.bytes)} Tj ${mat([unitLin[0], unitLin[1], unitLin[2], unitLin[3], ux, uy])} Tm`;
+          pen = 0;
+          continue;
         }
         // move to where the layout put this character (relative to the line start)
         const want = c.x;
@@ -1081,7 +1100,15 @@ export function metricsOf(f: PdfFont): FontMetrics {
   for (const [t, e] of f.typeable()) widths[t] = f.vertical ? f.vMetrics(e.code).w1 : e.w;
   if (f.gapFor(" ")) widths[" "] = f.gap;
   const sp = f.spaceCode();
-  return { id: f.id, widths, standin: {}, spaceW: sp ? sp.w : 0.25, synth: "", twSpace: !f.cid && !!sp, name: f.baseName.replace(/^[A-Z]{6}\+/, "") };
+  // ligatures only the program's GSUB makes (written through its extended copy)
+  const ligs: Record<string, number> = {};
+  const s = f.program?.sfnt;
+  if (s && f.program?.kind === "truetype" && !f.problem && !f.vertical) for (const l of f.ligatureKeys()) {
+    if (widths[l] !== undefined) continue;
+    const g = f.formGid(l);
+    if (g > 0) ligs[l] = s.advance(g) / s.unitsPerEm;
+  }
+  return { id: f.id, widths, standin: {}, spaceW: sp ? sp.w : 0.25, synth: "", twSpace: !f.cid && !!sp, name: f.baseName.replace(/^[A-Z]{6}\+/, ""), ligs, gpos: !!f.positioner() };
 }
 
 export { paraChars };

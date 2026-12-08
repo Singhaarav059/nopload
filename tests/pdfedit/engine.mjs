@@ -587,23 +587,74 @@ await test("Arabic: a font with GSUB (Noto Sans Arabic, whole) retypes every for
   page.drawText("سلام", { x: 30, y: 120, size: 20, font });
   page.drawRectangle({ x: 30, y: 30, width: 60, height: 20, color: rgb(0.2, 0.5, 0.2) });
   const src = await doc.save();
-  const text = "مرحبا بالعالم، هذا مستند لا";
-  const { r, saved, ours } = await retypeChecked(src, (ps) => ps[0], text, undefined, { width: 360 });
-  ok(!r.notes.some((n) => n.startsWith("borrowed:") && /[؀-ۿﭐ-﻿]/.test(n)), `forms borrowed: ${r.notes}`);
-  const rb = await readsAs(saved, text);
-  ok(rb.ok, `pdf.js read back: ${rb.t}`);
   const program = await fontProgram(src, /NotoSansArabic/);
   ok(program, "font program not found");
+  const res = [];
+  // plain, and vocalised (marks on letters and on a lam-alef)
+  for (const [label, text] of [["plain", "مرحبا بالعالم، هذا مستند لا"], ["marks", process.env.MARKS_TEXT ?? "مَرْحَبًا بِالْعَالَمِ، هٰذَا لا"]]) {
+    const { r, saved, ours } = await retypeChecked(src, (ps) => ps[0], text, undefined, { width: 360 });
+    ok(!r.notes.some((n) => n.startsWith("borrowed:") && /[؀-ۿﭐ-﻿]/.test(n)), `${label}: forms borrowed: ${r.notes}`);
+    const rb = await readsAs(saved, text);
+    ok(rb.ok, `${label}: pdf.js read back: ${rb.t}`);
+    const para = ours[0];
+    const B = await render(saved);
+    const mine = crop(B, pad(para.quad, 6));
+    // Chrome as it draws it (its GPOS: kerning, cursive joins, marks), and with kerning off
+    const ref = await browserDraw(program, text, para.em * SCALE);
+    const flat = await browserDraw(program, text, para.em * SCALE, false);
+    dumpGray(join(out, `noto-${label}-ours.png`), mine); dumpGray(join(out, `noto-${label}-chrome.png`), ref);
+    const c = inkCompare(mine, ref, para.em * SCALE * 0.2), f = inkCompare(mine, flat, para.em * SCALE * 0.2);
+    // (vocalised text: Noto draws a dotted letter as a skeleton and dot marks; the editor draws the composed letter and puts the vowel marks on the skeleton's anchors, so a dot can sit a pixel off)
+    ok(c.pct < (label === "plain" ? 1 : 3), `${label}: ${c.diff} of ${c.ink} ink px differ from Chrome (${c.pct.toFixed(2)}%), ink ${c.size}`);
+    res.push(`${label}: ${c.diff} of ${c.ink} ink px differ by >25% from Chrome with its kerning (${c.pct.toFixed(2)}%; ${f.pct.toFixed(1)}% against Chrome with kerning off)`);
+  }
+  return `every form from its GSUB, none borrowed; ${res.join("; ")}`;
+});
+// a whole Latin font embedded (its GPOS and GSUB kept), as Word or LibreOffice embed them
+async function wholeFontPdf(family, line) {
+  const { Sfnt, writeSfnt } = await load("edit/sfnt");
+  const w = new Sfnt(new Uint8Array(readFileSync(join(root, `node_modules/@fontsource/${family}/files/${family}-latin-400-normal.woff`))));
+  const ttf = writeSfnt(0x10000, [...w.tables].map(([tag, data]) => ({ tag, data })));
+  const fontkit = (await import("@pdf-lib/fontkit")).default;
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  const font = await doc.embedFont(ttf, { subset: false });
+  const page = doc.addPage([500, 200]);
+  page.drawText(line, { x: 30, y: 120, size: 20, font });
+  page.drawRectangle({ x: 30, y: 30, width: 60, height: 20, color: rgb(0.2, 0.5, 0.2) });
+  return { src: await doc.save(), ttf };
+}
+await test("Latin kerning: a font with GPOS pairs (Arimo, whole) is retyped kerned, as Chrome kerns it", async () => {
+  const { src, ttf } = await wholeFontPdf("arimo", "Plain words");
+  const text = process.env.LATIN_TEXT ?? "AVATAR WAVE Toward LT";
+  const { saved, ours } = await retypeChecked(src, (ps) => ps[0], text, undefined, { width: 440, align: "right" });
+  ok(has(await textOf(saved), text), "text");
   const para = ours[0];
-  const B = await render(saved);
-  const mine = crop(B, pad(para.quad, 4));
-  // Chrome as it draws it (GPOS kerning applied), and with kerning off (the editor has no GPOS)
-  const ref = await browserDraw(program, text, para.em * SCALE);
-  const flat = await browserDraw(program, text, para.em * SCALE, false);
-  dumpGray(join(out, "noto-ours.png"), mine); dumpGray(join(out, "noto-chrome.png"), ref);
-  const c = inkCompare(mine, ref, para.em * SCALE * 0.2), f = inkCompare(mine, flat, para.em * SCALE * 0.2);
-  ok(f.pct < 3, `kerning off: ${f.diff} of ${f.ink} ink px differ (${f.pct.toFixed(1)}%), sizes ${f.size}`);
-  return `no form borrowed (notes: ${r.notes.join(" ") || "none"}); against Chrome with kerning off: ${f.diff} of ${f.ink} ink px differ by >25% (${f.pct.toFixed(2)}%); with Chrome's GPOS kerning: ${c.pct.toFixed(1)}% whole line, ${c.ppct.toFixed(1)}% word by word`;
+  const mine = crop(await render(saved), pad(para.quad, 4));
+  const c = inkCompare(mine, await browserDraw(ttf, text, para.em * SCALE), para.em * SCALE * 0.2);
+  const f = inkCompare(mine, await browserDraw(ttf, text, para.em * SCALE, false), para.em * SCALE * 0.2);
+  dumpGray(join(out, "arimo-ours.png"), mine); ok(c.pct < 1, `${c.diff} of ${c.ink} ink px differ (${c.pct.toFixed(2)}%), ink ${c.size}; unkerned ${f.pct.toFixed(2)}%`);
+  return `${c.diff} of ${c.ink} ink px differ by >25% from Chrome kerning it (${c.pct.toFixed(2)}%); ${f.pct.toFixed(1)}% against Chrome unkerned`;
+});
+await test("ligatures: re-formed on retype, from the page's own fi/fl glyphs or the font's GSUB liga; read back as letters", async () => {
+  // the type1 file draws fi with its Differences (code 2): retyped, fi comes back as that glyph
+  const t1 = await retypeChecked(bytesOf("type1"), (ps) => ps.find((x) => x.text.startsWith("The first")), "Official filing flows in fifty offices.");
+  const m = await t1.s.model(0);
+  const codes = m.parsed.runs.filter((x) => x.tag).flatMap((x) => x.glyphs.map((g) => g.code));
+  ok(codes.includes(2) && codes.includes(3), `codes ${codes}`);
+  ok(has(await textOf(t1.saved), "Official filing flows in fifty offices."), "type1 text");
+  // Carlito (whole) makes fi by its GSUB
+  const { src, ttf } = await wholeFontPdf("carlito", "Plain words");
+  const text = process.env.LIG_TEXT ?? "office fifty file";
+  const { r, saved, ours } = await retypeChecked(src, (ps) => ps[0], text, undefined, { width: 440, align: "right" });
+  ok(has(await textOf(saved), text), `carlito text: ${await textOf(saved)}`);
+  const para = ours[0];
+  const mine = crop(await render(saved), pad(para.quad, 4));
+  const refL = await browserDraw(ttf, text, para.em * SCALE);
+  dumpGray(join(out, "lig-ours.png"), mine); dumpGray(join(out, "lig-chrome.png"), refL);
+  const c = inkCompare(mine, refL, para.em * SCALE * 0.2);
+  ok(c.pct < 1, `${c.diff} of ${c.ink} ink px differ from Chrome (${c.pct.toFixed(2)}%), ink ${c.size}`);
+  return `type1: fi and fl written as its own codes 2 and 3; Carlito: ${c.diff} of ${c.ink} ink px differ by >25% from Chrome (${c.pct.toFixed(2)}%), notes ${r.notes.join(" ") || "none"}`;
 });
 await test("Hebrew: bidi only (digits and Latin stay left to right inside the line), read back as typed", async () => {
   const text = "שלום 2026 עולם abc זהו";

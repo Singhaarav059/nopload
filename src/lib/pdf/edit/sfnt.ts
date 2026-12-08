@@ -181,6 +181,10 @@ export class Sfnt {
 export type Gsub = {
   // the glyph a feature's single substitutions turn g into (null: none)
   single(features: string[], g: number): number | null;
+  // the glyphs a feature's multiple substitution makes of g (a letter into its skeleton and dots)
+  multiple(features: string[], g: number): number[] | null;
+  // every ligature the features make: its components and its glyph
+  ligatures(features: string[]): { parts: number[]; glyph: number }[];
   // the ligature a feature makes of these glyphs (null: none)
   ligature(features: string[], gs: number[]): number | null;
   features: Set<string>;
@@ -235,6 +239,39 @@ function readGsub(t: Uint8Array): Gsub {
   const lookupsOf = (features: string[]) => [...new Set(features.flatMap((f) => byFeature.get(f) ?? []))].sort((a, b) => a - b);
   return {
     features: new Set(byFeature.keys()),
+    ligatures(features) {
+      const out: { parts: number[]; glyph: number }[] = [];
+      for (const li of lookupsOf(features)) for (const s of lookup(li)) {
+        if (s.type !== 4) continue;
+        const cov = s.o + u16(s.t, s.o + 2), fmt = u16(s.t, cov);
+        const firsts: number[] = [];
+        if (fmt === 1) for (let k = 0; k < u16(s.t, cov + 2); k++) firsts.push(u16(s.t, cov + 4 + k * 2));
+        else if (fmt === 2) for (let k = 0; k < u16(s.t, cov + 2); k++) { const r = cov + 4 + k * 6; for (let g = u16(s.t, r); g <= u16(s.t, r + 2); g++) firsts.push(g); }
+        firsts.forEach((g0, c) => {
+          if (c >= u16(s.t, s.o + 4)) return;
+          const set = s.o + u16(s.t, s.o + 6 + c * 2);
+          for (let k = 0; k < u16(s.t, set); k++) {
+            const lg = set + u16(s.t, set + 2 + k * 2);
+            const parts = [g0];
+            for (let j = 1; j < u16(s.t, lg + 2); j++) parts.push(u16(s.t, lg + 4 + (j - 1) * 2));
+            out.push({ parts, glyph: u16(s.t, lg) });
+          }
+        });
+      }
+      return out;
+    },
+    multiple(features, g) {
+      for (const li of lookupsOf(features)) for (const s of lookup(li)) {
+        if (s.type !== 2) continue;
+        const c = coverage(s.t, s.o + u16(s.t, s.o + 2), g);
+        if (c < 0 || c >= u16(s.t, s.o + 4)) continue;
+        const seq = s.o + u16(s.t, s.o + 6 + c * 2);
+        const out: number[] = [];
+        for (let k = 0; k < u16(s.t, seq); k++) out.push(u16(s.t, seq + 2 + k * 2));
+        return out.length ? out : null;
+      }
+      return null;
+    },
     single(features, g) {
       for (const li of lookupsOf(features)) for (const s of lookup(li)) {
         if (s.type !== 1) continue;

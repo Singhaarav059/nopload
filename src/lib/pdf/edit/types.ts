@@ -78,6 +78,8 @@ export type FontMetrics = {
   synth: string;                    // characters made from the font's own letter + accent
   twSpace: boolean;                 // word spacing (Tw) applies to its space (one-byte codes)
   name: string;
+  ligs?: Record<string, number>;    // ligatures only its GSUB makes (fi, fl…): their widths
+  gpos?: boolean;                   // it positions glyphs itself (GPOS or kern): ask the worker
 };
 
 export type PageModel = {
