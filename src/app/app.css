@@ -412,7 +412,7 @@
 }
 
 /* ---------- Command bar (⌘K) ---------- */
-.cmd-wrap { position: fixed; inset: 0; z-index: 80; display: grid; justify-items: center; align-items: start; padding: max(10vh, calc(env(safe-area-inset-top) + 16px)) 16px 16px; }
+.cmd-wrap { position: fixed; inset: 0; z-index: var(--z-dialog, 80); display: grid; justify-items: center; align-items: start; padding: max(10vh, calc(env(safe-area-inset-top) + 16px)) 16px 16px; }
 .cmd-scrim { position: absolute; inset: 0; background: rgb(10 10 11 / 0.32); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); animation: app-fade 220ms var(--ease-out) both; cursor: default; }
 .cmd {
   position: relative;
