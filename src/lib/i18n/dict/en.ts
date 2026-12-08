@@ -2713,6 +2713,10 @@ const en = {
   "lic.mpl": "LibreOffice is distributed here compiled to WebAssembly under the Mozilla Public License 2.0. Its source code is available free of charge from the links above.",
   "lic.lgpl": "libheif and libde265, which open HEIC photos in browsers that can't, are distributed under the GNU Lesser General Public License 3.0. They run as separate files (heif/libheif.js and heif/libheif.wasm), loaded only when a HEIC photo needs them, and you may replace them with your own build. Their source code is available free of charge from the links above.",
   "lic.own": "Source code of {brand}",
+  "lic.packages": "{n} packages",
+  "lic.filter": "Filter libraries",
+  "lic.none": "No library matches.",
+  "lic.other": "Other licences",
 
   "guide.title": "Tool guide",
   "guide.subtitle": "What each tool does, in three steps.",

@@ -196,10 +196,7 @@ button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: var(-
 .doc-tool { padding: 20px; border-radius: 20px; background: var(--surface-2); border: 0 !important; }
 :root[data-theme="dark"] .doc-tool { background: #161618; }
 @media (max-width: 860px) { .doc-sections, .doc-feats { grid-template-columns: 1fr; } .doc .tp-side { position: static; } }
-@supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) {
-  .doc-guide, .doc-feat { transform-origin: 50% 100%; animation: unf-flip linear both; animation-timeline: view(); animation-range: entry 0% entry 50%; }
-  .doc-guide:nth-child(even), .doc-feat:nth-child(even) { transform-origin: 0 50%; animation-name: unf-door; }
-} }
+/* (12-08) no scroll-linked flip on the guide and features: mid-flip, a group showed as faint turned text behind the cards. */
 .doc { max-width: calc(1120px + 2 * var(--gutter, 28px)) !important; }
 .doc .tp-side { position: static !important; padding: 20px 0 0 !important; background: none !important; border-radius: 0 !important; }
 .doc .tp-side-link { height: 34px; padding: 0 13px; border: 0 !important; background: var(--surface-2) !important; box-shadow: none !important; }
@@ -207,7 +204,6 @@ button[aria-pressed="true"][class*="aria-pressed:bg-accent"] { background: var(-
 :root[data-theme="dark"] .doc .tp-side-link { background: #161618 !important; }
 :root[data-theme="dark"] .doc .tp-side-link[aria-current] { background: #F2F3F7 !important; color: #0B0B0D !important; }
 .doc .tp-side-title { margin: 0 4px 0 0 !important; }
-.doc-guide-list { grid-template-columns: minmax(0, 1fr) !important; }
 .doc .tp-steps-list:has(> li:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 .doc-body :has(> .tp-steps-list), .doc-body > .tp-steps-list, .doc-body :has(> ol) { grid-column: 1 / -1; }
 .doc-body .tp-steps-list { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }

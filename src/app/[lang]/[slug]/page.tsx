@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageMark } from "@/components/PageMark";
-import { Fragment, Suspense } from "react";
+import { HueStack } from "@/components/HueStack";
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ArrowRight, BookOpen, Cookie, Plus, FileText, Info as InfoIcon, LayoutGrid, Lock, MessageCircleQuestion, Scale, ShieldCheck, type LucideIcon } from "lucide-react";
@@ -23,6 +24,8 @@ import { KIT, KIT_LISTED, FAMILIES, kitOf } from "@/lib/kit";
 import { KitToolPage, FamilyPage, kitLang } from "@/components/kit/KitPages";
 import { kitStrings, kui, localizeFamily, localizeMeta } from "@/lib/kit/i18n";
 import { ToolPageView } from "@/components/tools/ToolPageView";
+import { LicLibraries } from "@/components/LicLibraries";
+import { fillAttrs } from "@/lib/fill";
 
 // Tools and intent pages at their slugs in each language; the old English
 // slugs are redirects (scripts/static-extras.mjs, src/proxy.server.ts).
@@ -146,6 +149,7 @@ function IntentPage({ intent, t, lang }: { intent: Intent; t: Dict; lang: Locale
     <div className="doc doc-wide">
       <div className="tp-main">
         <header className="tp-head">
+          <HueStack />
           <nav aria-label={t["nav.breadcrumb"]} className="tp-crumbs">
             <Link href={`/${lang}`}>{t["nav.allTools"]}</Link>
           </nav>
@@ -183,13 +187,17 @@ const INFO_GROUPS: { title: DictKey; links: [Info, DictKey][] }[] = [
 ];
 
 // Each page about the site gets its line icon on a paper tile (PageMark.tsx).
+const READ: Info[] = ["about", "faq", "security", "privacy", "terms", "cookies"];
+
 const INFO_ICON: Partial<Record<Info, LucideIcon>> = { about: InfoIcon, features: LayoutGrid, security: ShieldCheck, privacy: Lock, faq: MessageCircleQuestion, guide: BookOpen, terms: FileText, cookies: Cookie, licenses: Scale };
 
 function InfoPage({ slug, t, lang }: { slug: Info; t: Dict; lang: Locale }) {
   const k = (s: string, vars?: Record<string, string | number>) => format(t[s as DictKey] ?? s, vars);
   const group = INFO_GROUPS.find((g) => g.links.some(([s]) => s === slug));
-  const wrap = (title: string, body: React.ReactNode, subtitle?: string) => (
-    <div className="doc">
+  // Reading pages (prose, questions) keep one narrow column, header included,
+  // so no half of the card sits empty beside the text; lists and grids take the full width.
+  const wrap = (title: string, body: React.ReactNode, subtitle?: string, actions?: React.ReactNode) => (
+    <div className={READ.includes(slug) ? "doc doc-read" : "doc"}>
       <aside data-web-only className="tp-side" aria-label={t["foot.help"]}>
         {INFO_GROUPS.map((g) => (
           <div key={g.title} className="tp-side-group">
@@ -215,6 +223,7 @@ function InfoPage({ slug, t, lang }: { slug: Info; t: Dict; lang: Locale }) {
             <h1 className="tp-title">{title}</h1>
             {subtitle && <p className="tp-lede">{subtitle}</p>}
           </div>
+          {actions ? <div className="doc-head-acts">{actions}</div> : <HueStack />}
         </header>
         <div className="doc-body">{body}</div>
       </div>
@@ -284,27 +293,31 @@ function InfoPage({ slug, t, lang }: { slug: Info; t: Dict; lang: Locale }) {
   }
   if (slug === "licenses") return <Licenses wrap={wrap} t={t} />;
   if (slug === "guide") {
+    // Each family is a full-width group whose tools fill whole rows (lib/fill.ts).
     return wrap(t["guide.title"], (
-      <div className="doc-sections">
-        {CATEGORIES.map((c) => (
-          <section key={c.id} id={c.id} className="doc-guide">
-            <h2 className="doc-h2">{k(`cat.${c.id}`)}</h2>
-            <ul className="doc-guide-list">
-              {TOOLS.filter((x) => x.category === c.id).map((tool) => (
-                <li key={tool.id}>
-                  <Link href={pageUrl(lang, `/${tool.slug}`)} className="doc-guide-link">
-                    <ToolIcon tool={tool} size={32} />
-                    <span className="min-w-0 flex-1">
-                      <span className="doc-guide-name">{k(`tool.${tool.id}.name`)}</span>
-                      <span className="doc-guide-desc">{k(descKey(tool))}</span>
-                    </span>
-                    <ArrowRight size={15} aria-hidden className="doc-guide-go rtl:rotate-180" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+      <div className="doc-groups">
+        {CATEGORIES.map((c) => {
+          const list = TOOLS.filter((x) => x.category === c.id);
+          return (
+            <section key={c.id} id={c.id} className="doc-guide" aria-labelledby={`g-${c.id}`}>
+              <h2 id={`g-${c.id}`} className="doc-group-h">{k(`cat.${c.id}`)}<small>{list.length} {t["home.toolsWord"]}</small></h2>
+              <ul className="doc-guide-list fill">
+                {list.map((tool, i) => (
+                  <li key={tool.id} {...fillAttrs(i, list.length, undefined, true)}>
+                    <Link href={pageUrl(lang, `/${tool.slug}`)} className="doc-guide-link">
+                      <ToolIcon tool={tool} size={32} />
+                      <span className="min-w-0 flex-1">
+                        <span className="doc-guide-name">{k(`tool.${tool.id}.name`)}</span>
+                        <span className="doc-guide-desc">{k(descKey(tool))}</span>
+                      </span>
+                      <ArrowRight size={15} aria-hidden className="doc-guide-go rtl:rotate-180" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
       </div>
     ), t["guide.subtitle"]);
   }
@@ -327,63 +340,62 @@ function InfoPage({ slug, t, lang }: { slug: Info; t: Dict; lang: Locale }) {
 }
 
 // Every component and library the site ships, from the list scripts/vendor.mjs
-// writes next to their licence texts. Names and versions are isolated (<bdi>)
-// so they read left to right on right-to-left pages.
-function Licenses({ wrap, t }: { wrap: (title: string, body: React.ReactNode, subtitle?: string) => React.ReactNode; t: Dict }) {
+// writes next to their licence texts: the engines, models and fonts as cards,
+// then every bundled library, grouped by licence and filterable. Names and
+// versions are isolated (<bdi>) so they read left to right on right-to-left pages.
+const LIC_NOTE: Record<string, DictKey> = { LibreOffice: "lic.mpl", libheif: "lic.lgpl" };
+const LIC_GROUPS = ["MIT", "ISC", "BSD", "Apache-2.0", "MPL-2.0"];
+const licGroup = (l: string) => (/^MIT\b/.test(l) ? "MIT" : l === "ISC" ? "ISC" : /^0?BSD/.test(l) ? "BSD" : LIC_GROUPS.includes(l) ? l : "other");
+
+function Licenses({ wrap, t }: { wrap: (title: string, body: React.ReactNode, subtitle?: string, actions?: React.ReactNode) => React.ReactNode; t: Dict }) {
   const { components, libraries, librariesFile } = readLicenses();
-  const link = "underline decoration-line-strong underline-offset-2 transition-colors hover:text-ink";
-  // A package name stays on one line: broken at its "/", it reads as two names.
-  const nameLink = `${link} whitespace-nowrap`;
+  const libs = libraries.map((l) => ({ ...l, group: licGroup(l.license) }));
+  const groups = [...LIC_GROUPS, "other"]
+    .map((id) => ({ id, label: id === "other" ? t["lic.other"] : id, n: libs.filter((l) => l.group === id).length }))
+    .filter((g) => g.n > 0)
+    .sort((a, b) => (a.id === "other" ? 1 : b.id === "other" ? -1 : b.n - a.n))
+    .map(({ id, label }) => ({ id, label }));
+  const actions = REPO_URL ? <a href={REPO_URL} className="btn btn-primary">{format(t["lic.own"], { brand: BRAND.name })}</a> : null;
   return wrap(t["lic.title"], (
-    <div className="doc-sections">
-      <section>
-        <h2 className="doc-h2">{t["lic.components"]}</h2>
-        <ul className="divide-y divide-line border-y border-line">
-          {components.map((c) => (
-            <li key={c.name} className="py-5">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                <h3 className="text-[16px] font-medium tracking-[-0.01em]">{c.name}</h3>
-                <a href={`${LICENSES_URL}${c.file}`} className={`tap-line text-[14px] text-ink-2 ${link}`}>{t["lic.text"]}</a>
-              </div>
-              {c.includes.map((i) => (
-                <p key={i.name} className="mt-1 text-[15px] text-ink-2">
-                  <bdi>{i.name} · {i.license}</bdi> · <a href={i.source} className={link}>{t["foot.source"]}</a>
+    <div className="doc-groups">
+      <section aria-labelledby="lic-components">
+        <h2 id="lic-components" className="doc-group-h">{t["lic.components"]}<small>{components.length}</small></h2>
+        <ul className="lic-cards fill">
+          {components.map((c, i) => (
+            <li key={c.name} className="lic-card" {...fillAttrs(i, components.length, undefined, true)}>
+              <h3 className="lic-card-h">{c.name}</h3>
+              {c.includes.map((x) => (
+                <p key={x.name} className="lic-inc">
+                  <bdi>{x.name}</bdi> <span className="lic-tag"><bdi>{x.license}</bdi></span> <a href={x.source} className="lic-a">{t["foot.source"]}</a>
                 </p>
               ))}
-              {c.packages.length > 0 && (
-                <p className="mt-1 text-[13px] leading-relaxed text-muted">
-                  {/* Each package wraps as one piece: a link split over two lines
-                      covers the names beside it. */}
-                  {c.packages.map((p, n) => (
-                    <Fragment key={p.name}>
-                      {n > 0 && " "}
-                      <span className="inline-block max-w-full break-words">
-                        <bdi><a href={p.source} className={nameLink}>{p.name}</a> {p.version} ({p.license})</bdi>{n < c.packages.length - 1 && ","}
-                      </span>
-                    </Fragment>
-                  ))}
-                </p>
+              {c.packages.length > 0 && c.packages.length <= 3 && (
+                <ul className="lic-pkgs">
+                  {c.packages.map((p) => <li key={p.name}><bdi><a href={p.source} className="lic-lib">{p.name}</a> <span className="lic-ver">{p.version} · {p.license}</span></bdi></li>)}
+                </ul>
               )}
+              {c.packages.length > 3 && (
+                <details className="lic-more">
+                  <summary>{format(t["lic.packages"], { n: c.packages.length })}</summary>
+                  <ul className="lic-pkgs">
+                    {c.packages.map((p) => <li key={p.name}><bdi><a href={p.source} className="lic-lib">{p.name}</a> <span className="lic-ver">{p.version} · {p.license}</span></bdi></li>)}
+                  </ul>
+                </details>
+              )}
+              {LIC_NOTE[c.name] && <p className="lic-note">{t[LIC_NOTE[c.name]]}</p>}
+              <a href={`${LICENSES_URL}${c.file}`} className="lic-a lic-card-foot">{t["lic.text"]}</a>
             </li>
           ))}
         </ul>
-        <p className="mt-4 max-w-[64ch] text-pretty text-[15px] leading-relaxed text-ink-2">{t["lic.mpl"]}</p>
-        <p className="mt-3 max-w-[64ch] text-pretty text-[15px] leading-relaxed text-ink-2">{t["lic.lgpl"]}</p>
       </section>
-      <section>
-        <h2 className="doc-h2">{t["lic.libraries"]}</h2>
-        <p className="max-w-[64ch] text-pretty text-[15px] leading-relaxed text-ink-2">
-          {t["lic.librariesBody"]} <a href={`${LICENSES_URL}${librariesFile}`} className={link}>{t["lic.text"]}</a>
+      <section aria-labelledby="lic-libraries">
+        <h2 id="lic-libraries" className="doc-group-h">{t["lic.libraries"]}<small>{libs.length}</small></h2>
+        <p className="lic-lede">
+          {t["lic.librariesBody"]} <a href={`${LICENSES_URL}${librariesFile}`} className="lic-a">{t["lic.text"]}</a>
         </p>
-        <ul className="mt-5 gap-x-8 text-[13px] leading-relaxed text-muted [overflow-wrap:anywhere] sm:columns-2">
-          {libraries.map((l) => (
-            <li key={`${l.name}@${l.version}`} className="mb-1 break-inside-avoid">
-              <bdi><a href={l.source} className={nameLink}>{l.name}</a> {l.version} ({l.license})</bdi>
-            </li>
-          ))}
-        </ul>
+        <LicLibraries libs={libs} groups={groups}
+          labels={{ filter: t["lic.filter"], all: t["desk.all"], shown: t["desk.shown"], none: t["lic.none"], clear: t["nav.close"] }} />
       </section>
-      {REPO_URL && <a href={REPO_URL} className="btn btn-quiet">{format(t["lic.own"], { brand: BRAND.name })}</a>}
     </div>
-  ), format(t["lic.subtitle"], { brand: BRAND.name }));
+  ), format(t["lic.subtitle"], { brand: BRAND.name }), actions);
 }
