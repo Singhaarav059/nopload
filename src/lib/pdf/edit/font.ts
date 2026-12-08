@@ -98,7 +98,7 @@ export class PdfFont {
   uniOf(code: number): string {
     const u = this.toUni.get(code);
     if (u !== undefined) return lig(u.replace(/\0/g, ""));
-    if (this.cid && this.collection && this.cmap) return this.collection.get(cidOf(this.cmap, code)) ?? "";
+    if (this.cid && this.collection) return this.collection.get(this.identity || !this.cmap ? code : cidOf(this.cmap, code)) ?? "";
     if (this.cid) return "";
     const n = this.codeName.get(code);
     if (n) return lig(unicodeOfName(n));
@@ -195,12 +195,17 @@ export class PdfFont {
       for (const code of this.toUni.keys()) add(code, len);
       // glyphs the subset kept but the text never used: through the program's own character map
       const p = this.program;
-      if (p?.kind === "truetype" && p.sfnt && this.identity && !this.cidToGid) {
+      if (p?.kind === "truetype" && p.sfnt && this.identity) {
         for (const [u, g] of p.sfnt.unicodeMap()) {
           const t = String.fromCodePoint(u);
-          if (!rev.has(t) && !isPresentation(t) && g > 0 && p.sfnt.hasOutline(g)) { rev.set(t, { code: g, len, text: t, w: (p.sfnt.advance(g) / p.sfnt.unitsPerEm) }); }
+          if (rev.has(t) || isPresentation(t) || g <= 0 || !p.sfnt.hasOutline(g)) continue;
+          // (through a CIDToGIDMap: the CID that names that glyph)
+          const code = this.cidToGid ? this.codeOfGid(g) : g;
+          if (code >= 0) rev.set(t, { code, len, text: t, w: this.widths.has(code) ? this.widthOf(code) : p.sfnt.advance(g) / p.sfnt.unitsPerEm });
         }
       }
+      // a character collection's CIDs (Identity codes are CIDs)
+      if (this.collection) for (const [cid, u] of this.collection) if (!rev.has(u)) add(cid, len);
     } else for (let c = 0; c < 256; c++) add(c, 1);
     // Arabic joining forms and lam-alef, by presentation-form key (shape.ts), where the font has them
     if (this.mayJoin()) {
@@ -495,6 +500,7 @@ export async function loadFont(ctx: PDFContext, ref: PDFRef | null, dict: PDFDic
   if (tu instanceof PDFStream) f.toUni = parseCMap(streamData(tu)).toUni;
 
   let desc: PDFDict | undefined;
+  let unknownCMap: string | null = null;
   if (f.subtype === "Type0") {
     f.cid = true;
     const enc = get(ctx, dict, "Encoding");
@@ -509,8 +515,11 @@ export async function loadFont(ctx: PDFContext, ref: PDFRef | null, dict: PDFDic
       const pre = await predefinedCMap(encName).catch(() => null);
       if (pre) { f.cmap = pre; f.vertical = pre.vertical; }
       else {
+        // a CMap name with no file: if the page's text reads as Identity (two-byte codes that are
+        // CIDs, checked below against the program), it's typed as Identity; else a stand-in
+        unknownCMap = encName;
         f.cmap = { codespace: /UCS2|UTF16/.test(encName) ? [{ bytes: 2, lo: 0, hi: 0xffff }] : [{ bytes: 1, lo: 0, hi: 0x80 }, { bytes: 2, lo: 0x8140, hi: 0xffff }], toUni: new Map(), toCid: new Map(), cidRanges: [] };
-        f.problem = `cmap:${encName}`; // a CMap we have no file for: drawn, but retyped in a stand-in
+        f.problem = `cmap:${encName}`;
       }
     }
     const kids = arrOf(ctx, dict, "DescendantFonts");
@@ -519,7 +528,7 @@ export async function loadFont(ctx: PDFContext, ref: PDFRef | null, dict: PDFDic
       // the character collection (Adobe-Japan1, -GB1, …): CIDs to Unicode when there's no ToUnicode
       const csi = dictOf(ctx, d, "CIDSystemInfo");
       const ordering = csi ? textOf(get(ctx, csi, "Ordering")) : "";
-      if (!f.identity && /^(Japan1|GB1|CNS1|Korea1)$/.test(ordering)) { f.ordering = ordering; f.collection = await collectionUnicode(ordering).catch(() => null); }
+      if ((!f.identity || !f.toUni.size) && /^(Japan1|GB1|CNS1|Korea1)$/.test(ordering)) { f.ordering = ordering; f.collection = await collectionUnicode(ordering).catch(() => null); }
       // vertical metrics: W2 and DW2 (thousandths of an em, y down is negative)
       const dw2 = nums(ctx, arrOf(ctx, d, "DW2"));
       if (dw2.length === 2) f.dw2 = [dw2[0] / 1000, dw2[1] / 1000];
@@ -648,7 +657,41 @@ export async function loadFont(ctx: PDFContext, ref: PDFRef | null, dict: PDFDic
       } else f.stdNames = null; // a font the viewer finds on the device: trust the widths
     }
   }
+  if (unknownCMap && identityFits(f)) {
+    // Identity after all: the codes are CIDs (as viewers fall back to for a CMap they don't know)
+    f.identity = true;
+    f.vertical = /-V$/.test(unknownCMap);
+    f.cmap = null;
+    if (f.cidWidths) { f.widths = f.cidWidths; f.cidWidths = null; }
+    f.problem = null;
+  }
   return f;
+}
+
+// Whether a font whose CMap we can't read draws its page as Identity would: its strings split
+// into two-byte codes whose glyphs (as CIDs, through its CIDToGIDMap) are the characters its
+// ToUnicode names, by the program's own cmap; or, with no ToUnicode, glyphs the program has.
+function identityFits(f: PdfFont): boolean {
+  const s = f.program?.sfnt;
+  if (!s || f.program?.kind !== "truetype") return false;
+  const was = { identity: f.identity, cmap: f.cmap };
+  f.identity = true; f.cmap = null;
+  try {
+    const byGlyph = new Map<number, string>();
+    for (const [u, g] of s.unicodeMap()) if (!byGlyph.has(g)) byGlyph.set(g, String.fromCodePoint(u));
+    let n = 0, agree = 0;
+    for (const [code, u] of f.toUni) {
+      if (code > 0xffff || ++n > 200) continue;
+      const g = f.gidOf(code);
+      if (g > 0 && byGlyph.get(g) === u.replace(/\0/g, "")) agree++;
+    }
+    if (n) return agree >= Math.min(n, 200) * 0.8;
+    // no ToUnicode: the collection's text for the CIDs the program has
+    if (!f.collection) return false;
+    let have = 0, total = 0;
+    for (const [cid, u] of f.collection) { const g = f.gidOf(cid); if (g <= 0 || !s.hasOutline(g)) continue; total++; if (byGlyph.get(g) === u) have++; if (total > 300) break; }
+    return total > 0 && have >= total * 0.8;
+  } finally { f.identity = was.identity; f.cmap = was.cmap; }
 }
 
 export { nameOfUnicode };

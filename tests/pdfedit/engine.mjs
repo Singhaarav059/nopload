@@ -666,7 +666,7 @@ await test("Hebrew: bidi only (digits and Latin stay left to right inside the li
   return `read back in logical order by the editor and by pdf.js; letters the subset lacks borrowed from Tinos Hebrew: ${r.notes.join(" ")}`;
 });
 
-const { cjkPdf, verticalPdf, type1ProgramPdf, CJK } = await import("./corpus.mjs");
+const { cjkPdf, verticalPdf, type1ProgramPdf, unknownCmapPdf, CJK } = await import("./corpus.mjs");
 const CJKSRC = new Uint8Array(await cjkPdf());
 await test("CJK: 90ms-RKSJ-H (Shift-JIS) retyped in its own font through its CMap and Adobe-Japan1 (no ToUnicode)", async () => {
   const text = "これはかたかなのみほんです。";
@@ -695,6 +695,17 @@ await test("CJK: UniGB-UCS2-H retyped in its own font (Adobe-GB1), missing hanzi
   const rb = await readsAs(saved, text);
   ok(rb.ok, `pdf.js read back: ${rb.t}`);
   return `notes ${r.notes.join(" ")}`;
+});
+await test("CJK: a CMap name no viewer has (codes that are CIDs): typed as Identity in its own font, not a stand-in", async () => {
+  const src = new Uint8Array(await unknownCmapPdf());
+  const text = "これはかたかなのみほんです。本";
+  const { s, r, ours } = await retypeChecked(src, (ps) => ps.find((x) => x.text.startsWith("これ")), text);
+  ok(!r.notes.some((n) => n.startsWith("standin:")), `notes: ${r.notes}`);
+  ok(ours[0]?.text === text, `the editor reads back: ${ours[0]?.text}`);
+  const m = await s.model(0);
+  const f = [...m.parsed.fonts.values()].find((x) => /notosansjp/.test(x.baseName) && !/^AX/.test(x.baseName));
+  ok(f && f.identity && !f.problem, "not read as Identity");
+  return `own font as Identity; notes ${r.notes.join(" ") || "none"}`;
 });
 const VSRC = new Uint8Array(await verticalPdf());
 await test("vertical: UniJIS-UCS2-V columns (W2/DW2) retyped top to bottom in place; the copy for borrowed letters is vertical too", async () => {

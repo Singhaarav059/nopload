@@ -237,13 +237,14 @@ export const CJK = {
   gb: ["你好，这是我们文", "个国文"],
   vert: ["これはたてがきのみほんです。", "ひだりへすすみます。", "おわり"],
 };
-async function cjkFont(doc, family, slice, ordering, cmapName, vertical) {
+// (cmapName "Identity" with `asName`: codes are CIDs, and the font names a CMap no viewer has)
+async function cjkFont(doc, family, slice, ordering, cmapName, vertical, asName) {
   const { load } = await import("../lib/load.mjs");
   const { Sfnt, writeSfnt } = await load("edit/sfnt");
   const { predefinedCMap, collectionUnicode, cidOf } = await load("edit/cmap");
   const s = new Sfnt(new Uint8Array(readFileSync(join(root, `node_modules/@fontsource/${family}/files/${family}-${slice}-400-normal.woff`))));
   const ttf = writeSfnt(0x10000, [...s.tables].map(([tag, data]) => ({ tag, data })));
-  const cm = await predefinedCMap(cmapName);
+  const cm = cmapName === "Identity" ? { toCid: new Map(), cidRanges: [[0, 0xffff, 0]] } : await predefinedCMap(cmapName);
   const uni = await collectionUnicode(ordering);
   const umap = s.unicodeMap();
   // CID -> glyph through the collection's Unicode values
@@ -261,16 +262,17 @@ async function cjkFont(doc, family, slice, ordering, cmapName, vertical) {
     FontDescriptor: ctx.register(fd), DW: 1000, W: ctx.obj(w.map((x) => (Array.isArray(x) ? ctx.obj(x) : PDFNumber.of(x)))), CIDToGIDMap: ctx.register(ctx.flateStream(map)),
     ...(vertical ? { DW2: [880, -1000] } : {}),
   });
-  const font = ctx.register(ctx.obj({ Type: "Font", Subtype: "Type0", BaseFont: name, Encoding: cmapName, DescendantFonts: [ctx.register(cid)] }));
+  const font = ctx.register(ctx.obj({ Type: "Font", Subtype: "Type0", BaseFont: name, Encoding: asName ?? cmapName, DescendantFonts: [ctx.register(cid)] }));
   // text -> the CMap's codes, as hex
   const inv = new Map();
   for (const [code] of [...cm.toCid]) if (!inv.has(cidOf(cm, code))) inv.set(cidOf(cm, code), code);
+  const ident = cmapName === "Identity";
   for (const [lo, hi, c] of cm.cidRanges) for (let code = lo; code <= hi; code++) if (!inv.has(c + code - lo)) inv.set(c + code - lo, code);
   const u2cid = new Map([...uni].filter(([c]) => inv.has(c)).map(([c, u]) => [u, c]).reverse());
   const hex = (text) => [...text].map((ch) => {
     const code = inv.get(u2cid.get(ch));
     if (code === undefined) throw new Error(`no code for ${ch} in ${cmapName}`);
-    return code.toString(16).padStart(code > 0xff ? 4 : 2, "0");
+    return code.toString(16).padStart(code > 0xff || ident ? 4 : 2, "0");
   }).join("");
   return { font, hex };
 }
@@ -286,6 +288,16 @@ export async function cjkPdf() {
     "BT /FG 16 Tf 1 0 0 1 40 150 Tm 22 TL", ...CJK.gb.map((l, i) => `${i ? "T* " : ""}<${gb.hex(l)}> Tj`), "ET",
     "0.2 0.4 0.8 rg 40 40 120 30 re f",
   ];
+  page.node.set(PDFName.of("Contents"), doc.context.register(doc.context.flateStream(ops.join("\n"))));
+  return doc.save({ useObjectStreams: false });
+}
+// A font naming a CMap no viewer ships (codes that are really Japan1 CIDs): typed as Identity.
+export async function unknownCmapPdf() {
+  const doc = await PDFDocument.create();
+  const f = await cjkFont(doc, "noto-sans-jp", "119", "Japan1", "Identity", false, "Custom-Japan1-H");
+  const page = doc.addPage([420, 200]);
+  page.node.setFontDictionary(PDFName.of("FU"), f.font);
+  const ops = ["BT /FU 16 Tf 1 0 0 1 40 150 Tm 22 TL", ...CJK.jp.map((l, i) => `${i ? "T* " : ""}<${f.hex(l)}> Tj`), "ET", "0.2 0.4 0.8 rg 40 40 120 30 re f"];
   page.node.set(PDFName.of("Contents"), doc.context.register(doc.context.flateStream(ops.join("\n"))));
   return doc.save({ useObjectStreams: false });
 }
