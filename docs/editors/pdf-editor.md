@@ -113,8 +113,9 @@ src/lib/pdf/edit/                      (worker side unless noted)
   glyphnames.ts  Adobe Glyph List subset and the base encodings
   sfnt.ts      TrueType/OpenType/WOFF reader and writer: outlines, composites, GSUB, extendFont, newFont
   cff.ts       CFF reader and writer: Type 2 charstrings to outlines and back, Type 1 programs
-               converted to CFF, TrueType quadratics to cubics, CID-keyed copies with new glyphs
+               converted to CFF (hints kept), TrueType quadratics to cubics, CID-keyed copies
   shape.ts     Arabic joining forms and lam-alef (presentation-form keys), Unicode bidi (UAX #9)
+  gpos.ts      GPOS pair kerning, cursive, mark-to-base/ligature/mark; the old kern table
   programs.ts  what glyphs an embedded program has (TrueType, CFF incl. CID-keyed, Type 1 eexec)
   font.ts      PdfFont: decode codes -> text and widths; has(code); encode(text), longest match first
   interp.ts    the page interpreter: graphics and text state, form XObjects, inline images
@@ -237,16 +238,30 @@ Picking or hovering only draws outlines over the page, so nothing moves.
 
 **Honest limits.**
 
-- No GPOS: Arabic mark positioning and kerning pairs aren't applied (the forms are the font's;
-  spacing inside a word can differ from a browser's by a few pixels). Contextual alternates
-  beyond init/medi/fina/isol and lam-alef (e.g. a font's own calt or Urdu nastaliq) aren't used.
+- Contextual GSUB (chained substitutions, calt, Urdu nastaliq) isn't applied, and a letter a
+  font's GSUB decomposes into a skeleton and dot marks (Noto Sans Arabic does) is drawn
+  composed: vowel marks go on the skeleton's anchors, but the dots can sit a pixel from where a
+  browser puts them (2 % of ink pixels on vocalised text, 0.5 % on plain).
+- A mark between a lam and its alef can't keep its place in the text: the lam-alef is one glyph.
 - A Chrome subset has no GSUB and no cmap, so only the forms its page drew can be its own; other
-  forms, digits and lam-alef are borrowed from Noto Sans Arabic. Hebrew letters a subset lacks
-  can't be borrowed (no Hebrew donor is bundled).
-- A CMap with no file in pdf.js's set (a custom name) is drawn but retyped in a stand-in.
-- Retyped text is written letter by letter: f-ligatures the page had are not re-formed.
-- Type 1 hints are dropped in the CFF copy (only the retyped paragraph uses it).
+  forms, digits and lam-alef are borrowed from Noto Sans Arabic.
+- A CMap with no file in pdf.js's set is typed as Identity only when the page reads that way
+  (checked against the program); otherwise it is drawn but retyped in a stand-in.
 - Text inside a form XObject is rewritten into the page's own stream.
+
+**Positioning, ligatures, Hebrew (12-09, second pass).**
+
+- When the program has GPOS (or an old kern table), retyped text is positioned by it: pair
+  kerning, cursive joins and marks on their bases (mark to base, ligature and mark), with the
+  script's own features and GDEF classes. Kerning stops at word spaces, as browsers shape word
+  by word. The layout asks the worker for these positions, so the caret matches the file; marks
+  are written as glyphs of their own, each at its anchor.
+- Ligatures are re-formed: the ones the page drew (by ToUnicode: fi, fl…) and any two or three
+  letters the program's GSUB liga/rlig joins. They read back as their letters.
+- Hebrew letters a subset lacks are borrowed from Arimo, Tinos or Cousine Hebrew (the vendor
+  step copies those slices from the existing @fontsource packages). CJK already borrows from the
+  bundled Noto Sans SC/JP slices.
+- Type 1 programs keep their hints in the CFF copy: stems, and hint replacement as hintmasks.
 
 ---
 
@@ -286,17 +301,22 @@ former limits, below):
     ink px differ by more than 25 % inside them (0.64 %). The whole line is 6 px of 240 narrower
     than Chrome's: the subset has no space glyph, so a word gap is the page's own measured gap.
   - Arabic in a font with GSUB (Noto Sans Arabic embedded whole): every form from its GSUB, none
-    borrowed; against Chrome drawing the string in the program extracted from the PDF with its
-    kerning off: 20 of 3,635 ink px differ by more than 25 % (0.55 %). With Chrome's GPOS
-    kerning on, 12–14 % differ (spacing inside words; see the limits).
-  - Hebrew with digits and Latin: read back in logical order by the editor and pdf.js.
+    borrowed; positioned by its GPOS. Against Chrome drawing the string in the program extracted
+    from the PDF (kerning on): 19 of 3,638 ink px differ by more than 25 % (0.52 %); vocalised
+    ("مَرْحَبًا بِالْعَالَمِ، هٰذَا لا", marks on their anchors): 65 of 3,234 (2.01 %).
+  - Latin kerning (Arimo whole, GPOS pairs): 3 of 5,098 ink px differ from Chrome (0.06 %).
+  - Ligatures: the type1 file's fi and fl come back as its own codes 2 and 3; Carlito's GSUB
+    ligatures (ffi, fi, ft…): 0 of 2,453 ink px differ from Chrome.
+  - Hebrew with digits and Latin: read back in logical order by the editor and pdf.js; ט and ב,
+    missing from the subset, borrowed from Tinos Hebrew.
+  - A CMap name no viewer ships, with codes that are CIDs: typed as Identity in its own font.
   - 90ms-RKSJ-H: retyped in its own font as Shift-JIS codes (no ToUnicode; text from
     Adobe-Japan1), 0 px outside; a missing kanji borrowed into a copy of its program.
     UniGB-UCS2-H likewise.
   - UniJIS-UCS2-V: a three-column page retyped top to bottom, read back as one vertical
     paragraph, columns right to left; borrowed letters in an Identity-V copy; 0 px outside.
   - Type 1 (FontFile, eexec): ü and é made from its own charstrings, € borrowed into the CFF
-    copy; the copy's own letters match the Type 1 original: 0 of 15,040 px differ.
+    copy; the copy's own letters match the Type 1 original: 0 of 15,040 px differ, hints kept.
   - CID-keyed CFF (STIX subset): its letters through the copy: 0 of 17,045 px differ; é, è and
     Ü made from its own base and accent charstrings.
 - **Browser:** picking text changes 0 pixels with 0 layout shift. Undo/redo, restore after a
