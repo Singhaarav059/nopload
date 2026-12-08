@@ -190,3 +190,39 @@
 .tk-fam .tk-o:hover, .tk-fam .tk-o:focus-visible, .tk-tool .tk-o:hover, .tk-tool .tk-o:focus-visible { border-color: color-mix(in srgb, var(--h4) 55%, transparent); box-shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 14px 28px -18px var(--h-glow); }
 .tk-fam :focus-visible, .tk-tool :focus-visible { outline-color: var(--h-focus); }
 
+/* ---------------------------------------------------------------- tool pages: the header band and the family's accents */
+.tk-tool .tk-thead { position: relative; isolation: isolate; overflow: hidden; padding: 16px 20px; border-radius: 20px; background: linear-gradient(100deg, var(--h-tint-2) 0%, var(--h-tint) 52%, color-mix(in srgb, var(--h-tint) 40%, var(--b-raised)) 100%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), inset 0 0 0 1px var(--h-line); }
+.tk-tool .tk-thead .tk-crumbs, .tk-tool .tk-thead .tk-crumbs a { color: var(--h-ink-2); }
+.tk-tool .tk-thead .tk-crumbs > span:last-child { color: var(--h-ink); }
+.tk-tool .tk-thead .tk-h1-tool, .tk-tool .tk-thead .tk-h1-tool.tp-title { color: var(--h-ink) !important; }
+.tk-tool .tk-thead .tk-lede { color: var(--h-ink-2); }
+.tk-tool .tk-thead .tk-badge { border-color: var(--h-line); background: color-mix(in srgb, var(--b-raised) 78%, transparent); }
+.tk-thead-folder { background: var(--h-gloss); border: 0; box-shadow: var(--h-gloss-sh); color: #fff; }
+.tk-thead-folder::before { background: rgb(255 255 255 / 0.7); }
+.tk-thead-folder .tk-fd-ico { color: #fff; }
+:root[data-theme="dark"] .tk-tool .tk-thead { background: var(--h-field); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tk-tool .tk-thead { background: var(--h-field); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12); } }
+@media (max-width: 859px) { .tk-tool .tk-thead { padding: 12px 16px; border-radius: 16px; margin-inline: calc(8px - var(--b-gut)); } }
+/* the sheet: a hairline of the hue on its top edge; wells tinted pale in the hue */
+.tk-sheet { border-top-color: color-mix(in srgb, var(--h4) 40%, var(--b-line)); }
+.tk-tool .tp-work .dropzone, .tk-tool .tp-work [data-tray], .tk-tool .tp-work .kw-shell { background: linear-gradient(180deg, var(--h-tint) 0%, color-mix(in srgb, var(--h-tint) 40%, var(--b-sunk)) 100%) !important; border-color: color-mix(in srgb, var(--h3) 38%, transparent) !important; }
+.tk-tool .dropzone:hover, .tk-tool [data-tray]:hover, .tk-tool .dropzone[data-over] { border-color: var(--h-focus) !important; }
+/* steps: the current step is a glossy disc in the hue */
+.tk-tool .steps-tabs [aria-current="step"] .bg-ink { background: var(--h-gloss-tx) !important; box-shadow: var(--h-gloss-sh); color: #fff !important; }
+.tk-tool .steps-tabs .bg-ink:not(.rounded-full.grid) { background: var(--h3); }
+.tk-tool .tk-steps li > span { background: var(--h-gloss-tx); border: 0; color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5); }
+/* progress in the hue */
+.tk-tool .progress-fill, .tk-tool [data-kit-progress] .bg-brand { background: linear-gradient(90deg, var(--h4), var(--h3)) !important; }
+.tk-tool [role="progressbar"] { background: var(--h-tint-2); }
+/* beside and below the tool */
+.tk-tool .tk-sc:hover { border-color: color-mix(in srgb, var(--h4) 55%, transparent); }
+.tk-tool .tk-prv { background: var(--h-tint); border-color: var(--h-line); }
+.tk-tool .tk-prv svg { color: var(--h-ink-2); }
+.tk-tool .tk-pair-all { background: var(--h-gloss-tx); border-color: transparent; color: #fff; }
+.tk-tool .tk-pair:hover { border-color: color-mix(in srgb, var(--h4) 55%, transparent); }
+.tk-tool .tk-bcard-h svg { color: var(--h3); }
+
+/* ---------------------------------------------------------------- the result: the slip's figure on a band of the hue */
+.receipt [data-badge] { background: linear-gradient(180deg, #FFC47A, #F7941D 55%, #E5800B); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 8px 16px -8px rgb(247 148 29 / 0.6); }
+.receipt::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 0; height: 6px; border-radius: var(--b-r-lg) var(--b-r-lg) 0 0; background: linear-gradient(90deg, var(--h3), var(--h4) 50%, var(--h5)); }
+
