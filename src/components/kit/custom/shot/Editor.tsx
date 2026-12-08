@@ -581,7 +581,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
         <button type="button" className="shot-ib" onClick={onClose} aria-label={t("Close the editor")} title={t("Close the editor")}><X size={18} /></button>
         <div className="shot-title"><span className="shot-name">{name}</span><span className="shot-dim tabular" data-dim>{Math.round(v.c.w)} × {Math.round(v.c.h)}</span></div>
         <span className="shot-sep" />
-        <button type="button" className="shot-ib" aria-label={t("Undo")} title={hist.undo ? t("Undo {what} (Ctrl+Z)", { what: t(hist.undo) }) : t("Undo (Ctrl+Z)")} disabled={!hist.undo} onClick={undo}><Undo2 size={17} /></button>
+        <button type="button" className="shot-ib" aria-label={t("Undo")} title={t("Undo (Ctrl+Z)")} disabled={!hist.undo} onClick={undo}><Undo2 size={17} /></button>
         <button type="button" className="shot-ib" aria-label={t("Redo")} title={t("Redo (Ctrl+Shift+Z)")} disabled={!hist.redo} onClick={redo}><Redo2 size={17} /></button>
         <div className="shot-zoom shot-desk">
           <button type="button" className="shot-ib" aria-label={t("Zoom out")} title={t("Zoom out (Ctrl + scroll, or pinch)")} onClick={() => stage.current?.zoomBy(0.8)}><Minus size={15} /></button>

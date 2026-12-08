@@ -11,6 +11,8 @@ import { useKitT } from "../words";
 import type { Doc } from "./shot/doc";
 
 const Editor = lazy(() => import("./shot/Editor").then((m) => ({ default: m.Editor })));
+// (Named statically too, type only, so `kit-i18n scan` finds the editor's words for this page.)
+export type { Reading } from "./shot/Editor";
 
 export default function Shot({ tool: _kit }: { tool: KitTool }) {
   void _kit;
