@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- Option A, "Apex" (shipped): a navy tile with a geometric A; the crossbar, tucked between the legs, is the one tangerine stroke. -->
-  <rect width="32" height="32" rx="8" fill="#1F2B4D"/>
-  <path d="M12 18.7h8" stroke="#F7941D" stroke-width="3"/>
-  <path d="M9.6 23.4 16 8.9l6.4 14.5" fill="none" stroke="#FFFFFF" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#1F2B4D" rx="8"/><path stroke="#F7941D" stroke-width="3" d="M12 18.7h8"/><path fill="none" stroke="#FFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.3" d="M9.6 23.4 16 8.9l6.4 14.5"/></svg>
