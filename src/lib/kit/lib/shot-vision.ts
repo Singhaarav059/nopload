@@ -30,6 +30,9 @@ export type Elem = Rect & {
   // A box's surface colour; a line's ink polarity, letters, top and baseline.
   color?: [number, number, number]; round?: boolean;
   parts?: [number, number, number, number][]; top?: number; base?: number; dark?: boolean;
+  // A turned line (degrees clockwise): its box, letters, top and baseline are as if turned upright
+  // about the middle of `up` (the box upright); x, y, w, h are the box round it as it lies.
+  angle?: number; up?: Rect;
 };
 // A patch of pixels at (x, y), its alpha saying which pixels it sets.
 export type Patch = Rect & { px: Uint8ClampedArray };
@@ -73,8 +76,10 @@ export function detect(px: Uint8ClampedArray, W: number, H: number): Elem[] {
   let id = 1;
   // Inside a line of text: a letter's stem or bowl, unless it's nearly the line's height and as wide
   // (a switch's knob the line finder took for a letter).
+  // (A knob is the background's side of the line's contrast; a bold letter's middle is the ink's.)
+  const lum = (i: number) => 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
   const textBox = (g: Reg) => found.lines.some((l) => g.x0 >= l.x - 1 && g.x1 <= l.x + l.w && g.y0 >= l.y - 1 && g.y1 <= l.y + l.h
-    && !(g.x1 - g.x0 + 1 >= 0.6 * l.h && g.y1 - g.y0 + 1 >= 0.6 * l.h));
+    && !(g.x1 - g.x0 + 1 >= 0.6 * l.h && g.y1 - g.y0 + 1 >= 0.6 * l.h && (l.pol === "dark" ? lum(g.r) > 140 : lum(g.r) < 115)));
 
   // Boxes: thick surfaces shaped like a rounded rectangle or an ellipse.
   const boxes: Elem[] = [], rims = new Map<number, number>();
@@ -220,6 +225,13 @@ export function detect(px: Uint8ClampedArray, W: number, H: number): Elem[] {
   for (const g of groups) {
     const w = g.x1 - g.x0 + 1, h = g.y1 - g.y0 + 1;
     if (w < 6 || h < 6 || w * h > 0.8 * N) continue;
+    // In the corners of a round box's square: its own soft edge or shading, not a thing of its own.
+    const cx = (g.x0 + g.x1) / 2, cy = (g.y0 + g.y1) / 2;
+    // Hugging a box's corner (two of its sides at once): its rounded corner's soft edge.
+    const hugs = (b: Elem) => g.x0 >= b.x - 1 && g.y0 >= b.y - 1 && g.x1 <= b.x + b.w && g.y1 <= b.y + b.h
+      && (g.x0 - b.x <= 4 || b.x + b.w - 1 - g.x1 <= 4) && (g.y0 - b.y <= 4 || b.y + b.h - 1 - g.y1 <= 4) && w < b.w / 3 && h < b.h / 2;
+    if (boxes.some(hugs)) continue;
+    if (boxes.some((b) => b.round && cx > b.x && cx < b.x + b.w && cy > b.y && cy < b.y + b.h && Math.hypot(cx - b.x - b.w / 2, cy - b.y - b.h / 2) > 0.6 * Math.min(b.w, b.h) / 2)) continue;
     out.push({ id: id++, kind: "icon", parent: 0, x: Math.max(0, g.x0 - 1), y: Math.max(0, g.y0 - 1), w: Math.min(W, g.x1 + 2) - Math.max(0, g.x0 - 1), h: Math.min(H, g.y1 + 2) - Math.max(0, g.y0 - 1) });
   }
 

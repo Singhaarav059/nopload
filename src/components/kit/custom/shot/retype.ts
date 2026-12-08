@@ -70,35 +70,39 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
   // extent.
   // Measured at the size itself, not scaled from a big one: system fonts change their shapes
   // with size (optical sizes), so 100 px letters scaled down aren't 16 px letters.
-  const metrics = (cand: Cand, weight: number, size: number, lg: boolean) => {
-    setFont(g, { family: cand.family, weight, size, italic: false, ls: 0, legible: lg });
+  const metrics = (cand: Cand, weight: number, size: number, lg: boolean, k: number) => {
+    setFont(g, { family: cand.family, weight, size, italic: false, ls: 0, legible: lg, dpr: k });
     const m = g.measureText(words);
-    return { asc: m.actualBoundingBoxAscent, desc: m.actualBoundingBoxDescent, left: m.actualBoundingBoxLeft, right: m.actualBoundingBoxRight };
+    return { asc: m.actualBoundingBoxAscent * k, desc: m.actualBoundingBoxDescent * k, left: m.actualBoundingBoxLeft * k, right: m.actualBoundingBoxRight * k };
   };
-  const guess = (cand: Cand, weight: number, lg: boolean) => {
+  const guess = (cand: Cand, weight: number, lg: boolean, k = 1) => {
     // Two readings: the size from the letters' height (the width's difference is spacing), and
     // from their width with no extra spacing; each settled over three measurements.
     let sizeH = obsH / 0.95, sizeW = sizeH;
-    for (let k = 0; k < 3; k++) {
-      const a = metrics(cand, weight, sizeH, lg), b = metrics(cand, weight, sizeW, lg);
+    for (let it = 0; it < 3; it++) {
+      const a = metrics(cand, weight, sizeH, lg, k), b = metrics(cand, weight, sizeW, lg, k);
       if (!(a.asc + a.desc > 0)) return null;
       sizeH *= obsH / (a.asc + a.desc);
       sizeW *= obsW / Math.max(1, b.left + b.right);
     }
-    const at = (size: number, ls: number) => { const m = metrics(cand, weight, size, lg); return { cand, weight, lg, k: 1, size, ls, ox: x0 + m.left, oy: y0 + m.asc }; };
-    const mh = metrics(cand, weight, sizeH, lg);
+    const at = (size: number, ls: number) => { const m = metrics(cand, weight, size, lg, k); return { cand, weight, lg, k, size, ls, ox: x0 + m.left, oy: y0 + m.asc }; };
+    const mh = metrics(cand, weight, sizeH, lg, k);
     const lsH = n > 1 ? Math.max(-0.12 * sizeH, Math.min(0.2 * sizeH, (obsW - (mh.left + mh.right)) / (n - 1))) : 0;
     const a = at(sizeH, lsH);
     if (!(Math.abs(sizeW - sizeH) < sizeH * 0.15)) return a;
     const b = at(sizeW, 0);
-    return cost(render(cand, weight, b.size, b.ls, b.ox, b.oy, lg)) < cost(render(cand, weight, a.size, a.ls, a.ox, a.oy, lg)) ? b : a;
+    return cost(render(cand, weight, b.size, b.ls, b.ox, b.oy, lg, k)) < cost(render(cand, weight, a.size, a.ls, a.ox, a.oy, lg, k)) ? b : a;
   };
   type P = NonNullable<ReturnType<typeof guess>> & { e: number };
   const score = (p: Omit<P, "e">): P => ({ ...p, e: cost(render(p.cand, p.weight, p.size, p.ls, p.ox, p.oy, p.lg, p.k ?? 1)) });
 
   const firsts: P[] = [];
-  for (const cand of candidates()) for (const weight of [400, 500, 600, 700]) for (const lg of [false, true]) {
-    const p = guess(cand, weight, lg);
+  // The screen's pixel ratio (1×, 2×, 3×) as a candidate too, where the letters are big enough to
+  // have come from one; the kerning mode only where the type could be 20 px or more.
+  const ks = [1, 2, 3].filter((k) => k === 1 || obsH / k >= 7);
+  const tries: [number, boolean][] = ks.flatMap((k) => (obsH * 1.15) / k >= 17 ? [[k, false], [k, true]] as [number, boolean][] : [[k, false]] as [number, boolean][]);
+  for (const cand of candidates()) for (const weight of [400, 500, 600, 700]) for (const [k, lg] of tries) {
+    const p = guess(cand, weight, lg, k);
     if (p) firsts.push(score(p));
   }
   if (!firsts.length) return { font: "sys-arial", family: "Arial, sans-serif", size: obsH / 0.72, weight: 400, ls: 0, ox: x0, oy: y1, gamma: 1, legible: false, dpr: 1, score: 0 };
@@ -132,7 +136,7 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
   // The weights either side, for the best family.
   for (const weight of [best.weight - 100, best.weight + 100, best.weight - 200, best.weight + 200]) {
     if (weight < 300 || weight > 900) continue;
-    const p = guess(best.cand, weight, best.lg);
+    const p = guess(best.cand, weight, best.lg, best.k);
     if (!p) continue;
     const q = refine(score({ ...p, ox: best.ox, oy: best.oy, size: best.size }));
     if (q.e < best.e - 0.002) best = q;
@@ -155,17 +159,20 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
   // Both ways of drawing are tried at the round sizes (kerning changes the width, which the
   // search may have made up with size or spacing).
   let snap = null as P | null;
-  for (const size of [...new Set([Math.round(best.size), Math.floor(best.size), Math.ceil(best.size), Math.round(best.size * 2) / 2])]) {
-    if (Math.abs(size - best.size) > best.size * 0.04) continue;
-    // And the pixel ratio: a 2× or 3× screenshot's letters are shaped at half or a third the size.
+  const sizes = [...new Set([Math.round(best.size), Math.floor(best.size), Math.ceil(best.size), Math.round(best.size * 2) / 2])].filter((z) => Math.abs(z - best.size) <= best.size * 0.04);
+  outer: for (const size of sizes) {
+    // And the pixel ratio (a 2× or 3× screenshot's letters are shaped at half or a third the
+    // size), the kerning mode, and the weights either side: these trade off against size, so the
+    // free search can settle on a near miss.
     for (const k of [1, 2, 3]) {
       if (size / k < 6 || (k > 1 && Math.round((size / k) * 2) !== (size / k) * 2)) continue;
-      for (const lg of [best.lg, !best.lg]) {
-        const q = place(score({ ...best, lg, k, size, ls: 0 }));
+      for (const lg of size / k >= 17 ? [best.lg, !best.lg] : [false]) for (const weight of [best.weight, best.weight + 100, best.weight - 100]) {
+        if (weight < 100 || weight > 900) continue;
+        const q = place(score({ ...best, lg, k, size, weight, ls: 0 }));
         if (!snap || q.e < snap.e - 1e-6) snap = q;
+        if (snap.e < 0.002) break outer;
       }
     }
-    if (snap && snap.e <= best.e * 1.04 + 1e-4) break;
   }
   if (snap && snap.e <= best.e * 1.04 + 1e-4) best = snap;
   // The anti-alias curve.

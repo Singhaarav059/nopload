@@ -9,7 +9,7 @@
 // the picture (lines of text, buttons, chips, cards, avatars, icons) is found on opening, off the
 // page, so it can be clicked, dragged, recoloured or retyped straight away.
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ClipboardCopy, Download, Maximize, Minus, Plus, Redo2, SlidersHorizontal, Undo2, X } from "lucide-react";
 import type { Elem } from "@/lib/kit/lib/shot-vision";
@@ -19,13 +19,13 @@ import { add, find, newId, put, remove, shift, type Doc, type ImageO, type Obj, 
 import { frameOf, grow, inRect } from "./geom";
 import { changed, draws, output, paint } from "./render";
 import { fitLine } from "./retype";
-import { Stage, type Lifted, type Sel, type Style } from "./Stage";
+import { Stage, viewOf, type Lifted, type Sel, type Style } from "./Stage";
 import { edges, layout, lineX } from "./text";
 import { HINTS, TOOLS, toolByKey, type Tool } from "./tools";
 import { Vision } from "./vision";
 import { Panel } from "./Panel";
 import { ExportPop } from "./ExportPop";
-import { save } from "./store";
+import { busy as saving, save } from "./store";
 
 type Step = { doc: Doc; label: string };
 export type Reading = { state: "finding" | "reading" | "done" | "failed"; lang: string };
@@ -78,8 +78,9 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
   const readDone = useRef<Promise<void> | null>(null);
   const [reading, setReading] = useState<Reading>({ state: "finding", lang: "eng" });
   const [editing, setEditing] = useState<string | null>(null);
+  // The document with the text being typed (shown, not yet in history).
+  const [work, setWork] = useState<Doc | null>(null);
   const edit = useRef<{ id: string; before: Doc; work: Doc; retype: boolean } | null>(null);
-  const [caret, setCaret] = useState({ s: 0, e: 0 });
   const caretRef = useRef({ s: 0, e: 0 });
   const [style, setStyleS] = useState<Style>({ color: "#e5484d", sw: 4, fill: "", blur: "pixel", emoji: "👍", marker: "#f5c518", textColor: "#1f2b4d", size: 28 });
   const styleRef = useRef(style);
@@ -121,7 +122,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
   const syncHist = () => setHist({ undo: past.current.at(-1)?.label ?? "", redo: future.current.at(-1)?.label ?? "" });
   const persist = () => {
     clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => { void save(docRef.current, name).catch(() => {}); }, 800);
+    saveTimer.current = window.setTimeout(() => { saveTimer.current = 0; void save(docRef.current, name).catch(() => {}); }, 800);
   };
   const commit = useCallback((d: Doc, label: string) => {
     if (d === docRef.current) { show(d); return; }
@@ -142,18 +143,59 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     if (s) setSheet((o) => o);
     stage.current?.redraw();
   }, []);
+  // ---------------------------------------------------------------- text
+  const editText = useCallback((id: string, at?: Pt, word?: boolean) => {
+    const d = shown.current ?? docRef.current, o = find(d, id);
+    if (o?.kind !== "text") return;
+    if (!edit.current) { edit.current = { id, before: docRef.current, work: d, retype: o.orig !== undefined }; setWork(d); }
+    setEditing(id);
+    const box = ta.current!;
+    box.value = o.text;
+    let k = o.text.length;
+    if (at) {
+      // The caret where the click was.
+      const L = layout(o), i = Math.max(0, Math.min(L.lines.length - 1, Math.round((at[1] - o.y) / L.step)));
+      const ed = edges(o, i), x = at[0] - o.x - lineX(o, L, i);
+      let c = 0;
+      while (c < ed.length - 1 && (ed[c] + ed[c + 1]) / 2 < x) c++;
+      k = L.lines.slice(0, i).reduce((n, l) => n + l.length + 1, 0) + c;
+    }
+    let s = at ? k : 0, e = k;
+    if (word) {
+      // The word round the caret.
+      const v = o.text, isW = (ch: string) => /[\p{L}\p{N}_'’-]/u.test(ch);
+      s = k; e = k;
+      while (s > 0 && isW(v[s - 1])) s--;
+      while (e < v.length && isW(v[e])) e++;
+    }
+    requestAnimationFrame(() => { box.focus({ preventScroll: true }); box.setSelectionRange(s, e); caretRef.current = { s, e }; stage.current?.redraw(); });
+  }, []);
+  const endEdit = useCallback(() => {
+    const E = edit.current;
+    if (!E) return;
+    edit.current = null;
+    setWork(null);
+    setEditing(null);
+    const o = find(E.work, E.id) as TextO | null;
+    let final = E.work;
+    if (!o || (!o.orig && !o.text.trim())) { final = remove(E.work, E.id); if (selRef.current?.k === "obj" && selRef.current.id === E.id) select(null); }
+    else if (o.orig !== undefined && o.text === o.orig && !find(E.before, E.id)) { final = E.before; select(null); }
+    if (final === E.before) show(E.before); else commit(final, E.retype ? "Retype" : "Text");
+    ta.current?.blur();
+    stage.current?.redraw();
+  }, [commit, show, select]);
   const setTool = useCallback((tl: Tool) => {
-    if (edit.current) endEditRef.current();
+    if (edit.current) endEdit();
     const was = toolRef.current;
     toolRef.current = tl;
     setToolS(tl);
     if (tl === "crop") { const d = docRef.current, c = d.crop ?? { x: 0, y: 0, w: d.w, h: d.h }; cropRef.current = c; setCropBoxS(c); select(null); }
     if (was === "crop" || tl === "crop") stage.current?.fit();
     stage.current?.redraw();
-  }, [select]);
+  }, [endEdit, select]);
 
   const undo = useCallback(() => {
-    if (edit.current) endEditRef.current();
+    if (edit.current) endEdit();
     const p = past.current.pop();
     if (!p) return;
     future.current.push({ doc: docRef.current, label: p.label });
@@ -221,56 +263,56 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     if (what === "dup") { const c = { ...img, x: img.x + 16, y: img.y + 16 }; commit(add(d, c), "Duplicate"); select({ k: "obj", id: c.id }); }
   }, [lift, commit, lifted, select]);
 
-  // ---------------------------------------------------------------- text
-  const endEditRef = useRef<() => void>(() => {});
-  const editText = useCallback((id: string, at?: Pt) => {
-    const d = shown.current ?? docRef.current, o = find(d, id);
-    if (o?.kind !== "text") return;
-    if (!edit.current) edit.current = { id, before: docRef.current, work: d, retype: o.orig !== undefined };
-    setEditing(id);
-    const box = ta.current!;
-    box.value = o.text;
-    let k = o.text.length;
-    if (at) {
-      // The caret where the click was.
-      const L = layout(o), i = Math.max(0, Math.min(L.lines.length - 1, Math.round((at[1] - o.y) / L.step)));
-      const ed = edges(o, i), x = at[0] - o.x - lineX(o, L, i);
-      let c = 0;
-      while (c < ed.length - 1 && (ed[c] + ed[c + 1]) / 2 < x) c++;
-      k = L.lines.slice(0, i).reduce((n, l) => n + l.length + 1, 0) + c;
-    }
-    const s = at ? k : 0, e = k;
-    requestAnimationFrame(() => { box.focus({ preventScroll: true }); box.setSelectionRange(s, e); caretRef.current = { s, e }; setCaret({ s, e }); stage.current?.redraw(); });
-  }, []);
-  const endEdit = useCallback(() => {
-    const E = edit.current;
-    if (!E) return;
-    edit.current = null;
-    setEditing(null);
-    const o = find(E.work, E.id) as TextO | null;
-    let final = E.work;
-    if (!o || (!o.orig && !o.text.trim())) { final = remove(E.work, E.id); if (selRef.current?.k === "obj" && selRef.current.id === E.id) select(null); }
-    else if (o.orig !== undefined && o.text === o.orig && !find(E.before, E.id)) { final = E.before; select(null); }
-    if (final === E.before) show(E.before); else commit(final, E.retype ? "Retype" : "Text");
-    ta.current?.blur();
-    stage.current?.redraw();
-  }, [commit, show, select]);
-  useEffect(() => { endEditRef.current = endEdit; }, [endEdit]);
   const onType = () => {
     const E = edit.current, box = ta.current;
     if (!E || !box) return;
     const o = find(E.work, E.id) as TextO;
-    if (o.text !== box.value) { E.work = put(E.work, { ...o, text: box.value }); show(E.work); }
+    if (o.text !== box.value) { E.work = put(E.work, { ...o, text: box.value }); show(E.work); setWork(E.work); }
     caretRef.current = { s: box.selectionStart, e: box.selectionEnd };
-    setCaret(caretRef.current);
     stage.current?.redraw();
   };
   // A change to an object from the options: while typing in it, to the text being typed.
   const change = useCallback((o: Obj, label = "Change") => {
     const E = edit.current;
-    if (E && E.id === o.id) { E.work = put(E.work, o); show(E.work); return; }
+    if (E && E.id === o.id) {
+      E.work = put(E.work, o); show(E.work); setWork(E.work);
+      // Typing carries on where it was, with the same letters chosen.
+      const box = ta.current, { s, e } = caretRef.current;
+      if (box) requestAnimationFrame(() => { box.focus({ preventScroll: true }); box.setSelectionRange(s, e); stage.current?.redraw(); });
+      return;
+    }
     commit(put(docRef.current, o), label);
   }, [commit, show]);
+
+  // A turned line: cut out upright (the picture turned back about the line's middle), matched
+  // like any other, then set at its angle. The background under it is turned back into place.
+  const turnedLine = async (el: Elem, words: string): Promise<TextO> => {
+    const d = docRef.current, up = el.up!, ang = el.angle!, a = (ang * Math.PI) / 180;
+    const pad = Math.max(4, Math.round(up.h * 0.5)), w = Math.ceil(up.w + 2 * pad), h = Math.ceil(up.h + 2 * pad);
+    const cx = up.x + up.w / 2, cy = up.y + up.h / 2;
+    const R = clampR(grow(el, pad + 2), d), src = new OffscreenCanvas(R.w, R.h);
+    src.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(pictureAt(d, R)), R.w, R.h), 0, 0);
+    const c = new OffscreenCanvas(w, h), g = c.getContext("2d", { willReadFrequently: true })!;
+    g.translate(w / 2, h / 2); g.rotate(-a); g.translate(-cx, -cy); g.drawImage(src, R.x, R.y);
+    const px = g.getImageData(0, 0, w, h).data, ox0 = cx - w / 2, oy0 = cy - h / 2;
+    const parts = (el.parts ?? []).map(([p, q, r, s]) => [Math.round(p - ox0), Math.round(q - oy0), Math.round(r - ox0), Math.round(s - oy0)] as [number, number, number, number]);
+    const L = await vision.current!.run<{ bg: Uint8ClampedArray; cover: Float32Array; ink: [number, number, number]; hole: Uint8Array }>({ op: "line", px, w, h, parts });
+    const fit = fitLine(L.cover, w, h, words, { top: (el.top ?? up.y) - oy0, base: (el.base ?? up.y + up.h) - oy0, ink: hex(L.ink) });
+    const under = new Uint8ClampedArray(L.bg);
+    for (let i = 0; i < w * h; i++) under[i * 4 + 3] = L.hole[i] ? 255 : 0;
+    // The upright background patch, turned back into the picture's frame.
+    const flat = fromPixels(under, w, h), U = clampR(grow(el, pad + 2), d), back = new OffscreenCanvas(U.w, U.h), bg = back.getContext("2d")!;
+    bg.translate(cx - U.x, cy - U.y); bg.rotate(a); bg.drawImage(flat, -w / 2, -h / 2);
+    const t0: TextO = {
+      kind: "text", id: newId(), x: ox0 + fit.ox, y: oy0 + fit.oy, w: 0, rot: ((ang % 360) + 360) % 360, text: words, font: fit.font, family: fit.family,
+      size: fit.size, weight: fit.weight, italic: false, under_line: false, color: hex(L.ink), align: "left", ls: fit.ls, lh: 1.2,
+      bg: "", pad: 0, radius: 0, gamma: fit.gamma, legible: fit.legible, dpr: fit.dpr, orig: words, under: { x: U.x, y: U.y, w: U.w, h: U.h, asset: keep(back) },
+    };
+    // The text turns about its own box's middle; moved so that's the same as turning about the line's.
+    const f = frameOf({ ...t0, rot: 0 })!, fx = f.x + f.w / 2 - cx, fy = f.y + f.h / 2 - cy;
+    const dx = Math.cos(a) * fx - Math.sin(a) * fy - fx, dy = Math.sin(a) * fx + Math.cos(a) * fy - fy;
+    return { ...t0, x: t0.x + dx, y: t0.y + dy };
+  };
 
   // Retyping a line of the picture: its look matched, then typed in place.
   const retype = useCallback(async (el: Elem, at: Pt) => {
@@ -283,6 +325,10 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
       if (!reads.current.has(el.id) && readDone.current) await readDone.current;
       const words = reads.current.get(el.id);
       if (!words) { setNote(t("Couldn't read this line. Try the Text tool to type over it.")); return; }
+      if (el.angle && el.up) { obj = await turnedLine(el, words); fits.current.set(el.id, obj); setNote(""); }
+    }
+    if (!obj) {
+      const words = reads.current.get(el.id)!;
       const pad = Math.max(4, Math.round(el.h * 0.5)), C = clampR(grow(el, pad), d);
       const px = pictureAt(d, C);
       const parts = (el.parts ?? [[el.x, el.y, el.x + el.w - 1, el.y + el.h - 1]]).map(([a, b, c, e]) => [a - C.x, b - C.y, c - C.x, e - C.y] as [number, number, number, number]);
@@ -298,13 +344,15 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
       fits.current.set(el.id, obj);
       setNote("");
     }
-    if (edit.current) endEditRef.current();
+    if (edit.current) endEdit();
     const work = add(docRef.current, obj);
     edit.current = { id: obj.id, before: docRef.current, work, retype: true };
+    setWork(work);
     show(work);
     select({ k: "obj", id: obj.id });
     editText(obj.id, at);
-  }, [editText, select, show, t]);
+  }, [editText, endEdit, select, show, t]);
+
 
   // Recolouring: the colour under a point (or a chosen box's surface).
   const recolorAt = useCallback(async (p: Pt, inside?: Elem) => {
@@ -328,15 +376,15 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
   // ---------------------------------------------------------------- start: the stage, the worker, finding parts, reading text
   useLayoutEffect(() => {
     vision.current = new Vision();
-    const st = new Stage(pane.current!, board.current!, svg.current!, {
+    const st = new Stage(pane.current!, board.current!, svg.current!, ta.current!, {
       doc: () => docRef.current, preview, commit, elems: () => elemsRef.current, tool: () => toolRef.current, setTool, sel: () => selRef.current, select,
-      style: () => styleRef.current, lift, lifted, retype: (el, at) => void retype(el, at), editText, endEdit: () => endEditRef.current(),
+      style: () => styleRef.current, lift, lifted, retype: (el, at) => void retype(el, at), editText, endEdit,
       editing: () => (edit.current ? { id: edit.current.id, ...caretRef.current } : null), recolorAt: (p) => void recolorAt(p),
       crop: () => cropRef.current, setCrop: (r) => { cropRef.current = r; setCropBoxS(r); }, onZoom: (z) => setZoom(z),
     });
     stage.current = st;
     // For the end-to-end tests (automated browsers only): the document, the parts found, the view.
-    if (navigator.webdriver) (window as unknown as { __shot: unknown }).__shot = { doc: () => docRef.current, shown: () => shown.current, elems: () => elemsRef.current, reads: () => Object.fromEntries(reads.current), stage: st, hist: () => past.current.length };
+    if (navigator.webdriver) (window as unknown as { __shot: unknown }).__shot = { doc: () => docRef.current, shown: () => shown.current, elems: () => elemsRef.current, reads: () => Object.fromEntries(reads.current), stage: st, hist: () => past.current.length, saving: () => saving() || !!saveTimer.current };
     show(docRef.current);
     st.fit();
     return () => { st.destroy(); vision.current?.stop(); };
@@ -350,11 +398,26 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
       try {
         const { readEachLine } = await import("@/lib/kit/lib/textread");
         const px = pixelsOf(base, { x: 0, y: 0, w: base.width, h: base.height });
-        const got = await readEachLine(px, base.width, base.height, lang, stop.signal);
+        const got = await readEachLine(px, base.width, base.height, lang, stop.signal, true);
         const map = new Map<number, string>();
-        for (const el of elemsRef.current.filter((e) => e.kind === "text")) {
-          const on = got.filter((r) => { const cx = r.line.x + r.line.w / 2, cy = r.line.y + r.line.h / 2; return cx >= el.x - 2 && cx <= el.x + el.w + 2 && cy >= el.y - 2 && cy <= el.y + el.h + 2; })
-            .concat(got.filter((r) => { const l = r.line, ix = Math.min(l.x + l.w, el.x + el.w) - Math.max(l.x, el.x), iy = Math.min(l.y + l.h, el.y + el.h) - Math.max(l.y, el.y); return ix > 0.6 * Math.min(l.w, el.w) && iy > 0.5 * Math.min(l.h, el.h); }));
+        // Turned lines (found only by reading): added as parts of their own.
+        const turned = got.filter((r) => r.line.angle);
+        if (turned.length) {
+          let id = Math.max(0, ...elemsRef.current.map((e) => e.id)) + 1;
+          const keepEls = elemsRef.current.filter((e) => !(e.kind === "text" && turned.some((r) => { const l = r.line, cx = e.x + e.w / 2 - (l.x + l.w / 2), cy = e.y + e.h / 2 - (l.y + l.h / 2); return Math.hypot(cx, cy) < Math.max(l.w, l.h) / 2; })));
+          const add2: Elem[] = turned.map((r) => {
+            const l = r.line, a = (l.angle! * Math.PI) / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+            const W2 = l.w * c + l.h * s, H2 = l.w * s + l.h * c, cx = l.x + l.w / 2, cy = l.y + l.h / 2;
+            const e: Elem = { id: id++, kind: "text", parent: 0, x: cx - W2 / 2, y: cy - H2 / 2, w: W2, h: H2, parts: l.parts, top: l.top, base: l.base, dark: l.pol === "dark", angle: l.angle, up: { x: l.x, y: l.y, w: l.w, h: l.h } };
+            map.set(e.id, r.text);
+            return e;
+          });
+          elemsRef.current = [...keepEls, ...add2];
+          setElems(elemsRef.current);
+        }
+        for (const el of elemsRef.current.filter((e) => e.kind === "text" && !e.angle)) {
+          const on = got.filter((r) => !r.line.angle).filter((r) => { const cx = r.line.x + r.line.w / 2, cy = r.line.y + r.line.h / 2; return cx >= el.x - 2 && cx <= el.x + el.w + 2 && cy >= el.y - 2 && cy <= el.y + el.h + 2; })
+            .concat(got.filter((r) => !r.line.angle).filter((r) => { const l = r.line, ix = Math.min(l.x + l.w, el.x + el.w) - Math.max(l.x, el.x), iy = Math.min(l.y + l.h, el.y + el.h) - Math.max(l.y, el.y); return ix > 0.6 * Math.min(l.w, el.w) && iy > 0.5 * Math.min(l.h, el.h); }));
           const uniq = [...new Set(on)].sort((a, b) => a.line.x - b.line.x);
           if (uniq.length) map.set(el.id, uniq.map((r) => r.text).join(" ").replace(/\s+/g, " ").trim());
         }
@@ -394,6 +457,17 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     commit({ ...d, crop: full ? null : c }, "Crop");
     setTool("select");
   }, [commit, setTool]);
+
+  const addPicture = useCallback(async (f: File) => {
+    try {
+      const bm = await createImageBitmap(f), d = docRef.current;
+      const k = Math.min(1, (d.w * 0.5) / bm.width, (d.h * 0.5) / bm.height);
+      const c = new OffscreenCanvas(bm.width, bm.height); c.getContext("2d")!.drawImage(bm, 0, 0); bm.close();
+      const w = Math.round(c.width * k), h = Math.round(c.height * k);
+      const o: ImageO = { kind: "image", id: newId(), x: Math.round((d.w - w) / 2), y: Math.round((d.h - h) / 2), w, h, asset: keep(c), rot: 0, flip: false, op: 100, from: "file" };
+      commit(add(d, o), "Picture"); select({ k: "obj", id: o.id }); setTool("select");
+    } catch { setNote(t("Couldn't open that picture.")); }
+  }, [commit, select, setTool, t]);
 
   // ---------------------------------------------------------------- keys
   useEffect(() => {
@@ -478,16 +552,6 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [undo, redo, commit, select, setTool, partDo, editText, retype, applyCrop]);
 
-  const addPicture = useCallback(async (f: File) => {
-    try {
-      const bm = await createImageBitmap(f), d = docRef.current;
-      const k = Math.min(1, (d.w * 0.5) / bm.width, (d.h * 0.5) / bm.height);
-      const c = new OffscreenCanvas(bm.width, bm.height); c.getContext("2d")!.drawImage(bm, 0, 0); bm.close();
-      const w = Math.round(c.width * k), h = Math.round(c.height * k);
-      const o: ImageO = { kind: "image", id: newId(), x: Math.round((d.w - w) / 2), y: Math.round((d.h - h) / 2), w, h, asset: keep(c), rot: 0, flip: false, op: 100, from: "file" };
-      commit(add(d, o), "Picture"); select({ k: "obj", id: o.id }); setTool("select");
-    } catch { setNote(t("Couldn't open that picture.")); }
-  }, [commit, select, setTool, t]);
 
   // Phone or desk.
   useEffect(() => {
@@ -499,19 +563,9 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
   // The page under the editor doesn't scroll.
   useEffect(() => { const o = document.documentElement.style.overflow; document.documentElement.style.overflow = "hidden"; return () => { document.documentElement.style.overflow = o; }; }, []);
 
-  // The text box that takes the keys sits over the text being typed (so the phone's keyboard and
-  // the browser's input methods work), invisible: the canvas shows the words.
-  const taBox = useMemo(() => {
-    void caret; void zoom;
-    const o = editing ? find(shown.current ?? doc, editing) : null;
-    if (o?.kind !== "text" || !stage.current) return { left: 0, top: 0, width: 10, height: 10 };
-    const f = frameOf(o)!, [x, y] = stage.current.toScr(f.x, f.y);
-    return { left: x, top: y, width: Math.max(10, f.w * stage.current.z), height: Math.max(10, f.h * stage.current.z) };
-  }, [editing, doc, caret, zoom]);
-
-  const selected = sel?.k === "obj" ? find(editing && edit.current ? edit.current.work : doc, sel.id) : null;
+  const selected = sel?.k === "obj" ? find(work ?? doc, sel.id) : null;
   const selEl = sel?.k === "el" ? elems.find((e) => e.id === sel.id) ?? null : null;
-  const v = stage.current?.view() ?? { c: { x: 0, y: 0, w: doc.w, h: doc.h }, pad: 0, W: doc.w, H: doc.h };
+  const v = viewOf(doc, tool);
   const showFrame = doc.frame.on && tool !== "crop";
   const ed = {
     t, doc, sel, selected, selEl, tool, style, setStyle: (s: Partial<Style>) => setStyleS((o) => ({ ...o, ...s })), recolor, setRecolor: (r: Partial<typeof recolor>) => setRecolor((o) => ({ ...o, ...r })),
@@ -563,7 +617,6 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
         </div>
         <svg className="shot-over" ref={svg} aria-hidden />
         <textarea ref={ta} className="shot-type" aria-label={t("Text")} spellCheck={false} autoCapitalize="off" autoComplete="off"
-          style={{ left: taBox.left, top: taBox.top, width: taBox.width, height: taBox.height }}
           onInput={onType} onSelect={onType} onKeyUp={onType}
           onKeyDown={(e) => {
             if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey || edit.current?.retype))) { e.preventDefault(); endEdit(); }

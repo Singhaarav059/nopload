@@ -27,7 +27,7 @@ export interface Host {
   lift(s: Sel): Promise<Lifted | null>;
   lifted(s: Sel): void;
   retype(el: Elem, at: Pt): void;
-  editText(id: string, at?: Pt): void;
+  editText(id: string, at?: Pt, word?: boolean): void;
   editing(): { id: string; s: number; e: number } | null;
   endEdit(): void;
   recolorAt(p: Pt): void;
@@ -61,7 +61,9 @@ export class Stage {
   private fitted = false;
   private ro: ResizeObserver;
 
-  constructor(private pane: HTMLDivElement, private board: HTMLDivElement, private svg: SVGSVGElement, private host: Host) {
+  // `typer`: the invisible box that takes the keys, kept over the text being typed (so a phone's
+  // keyboard and input methods work there).
+  constructor(private pane: HTMLDivElement, private board: HTMLDivElement, private svg: SVGSVGElement, private typer: HTMLTextAreaElement, private host: Host) {
     pane.addEventListener("pointerdown", this.down);
     pane.addEventListener("pointermove", this.move);
     pane.addEventListener("pointerup", this.up);
@@ -84,12 +86,7 @@ export class Stage {
 
   // ------------------------------------------------------------ view
   // What the board shows: the crop (when not cropping) inside the frame's padding.
-  view() {
-    const d = this.host.doc(), cropping = this.host.tool() === "crop";
-    const c = !cropping && d.crop ? d.crop : { x: 0, y: 0, w: d.w, h: d.h };
-    const pad = d.frame.on && !cropping ? d.frame.pad : 0;
-    return { c, pad, W: c.w + 2 * pad, H: c.h + 2 * pad };
-  }
+  view() { return viewOf(this.host.doc(), this.host.tool()); }
   fit() {
     const r = this.pane.getBoundingClientRect(), v = this.view();
     if (!r.width || !r.height) return;
@@ -441,6 +438,9 @@ export class Stage {
 
   private dbl = (e: MouseEvent) => {
     const [sx, sy] = this.at(e), [x, y] = this.toDoc(sx, sy);
+    // While typing: a double click in the text takes the word.
+    const ed = this.host.editing();
+    if (ed) { const o = find(this.shownDoc(), ed.id); if (o && inRect(frameOf(o)!, ...local(o, x, y), 4 / this.z)) this.host.editText(ed.id, [x, y], true); return; }
     const t = this.host.tool();
     if (t !== "select" && t !== "area" && t !== "lasso") return;
     const d = this.host.doc();
@@ -598,7 +598,11 @@ export class Stage {
     // The caret and the chosen letters while typing.
     if (editing) {
       const o = find(d, editing.id);
-      if (o?.kind === "text") parts.push(this.caret(o, editing.s, editing.e));
+      if (o?.kind === "text") {
+        parts.push(this.caret(o, editing.s, editing.e));
+        const f = frameOf(o)!, [x, y] = this.toScr(f.x, f.y), st = this.typer.style;
+        st.left = `${x}px`; st.top = `${y}px`; st.width = `${Math.max(10, f.w * z)}px`; st.height = `${Math.max(10, f.h * z)}px`;
+      }
     }
     this.svg.innerHTML = parts.join("");
   }
@@ -623,6 +627,14 @@ export class Stage {
     out.push(`<rect class="sh-caret" x="${esc(x - 0.75)}" y="${esc(y)}" width="1.5" height="${esc((L.asc + L.desc) * z)}" fill="${o.color}"${tr}/>`);
     return out.join("");
   }
+}
+
+// What the board shows: the crop (when not cropping) inside the frame's padding (beautify).
+export function viewOf(d: Doc, tool: Tool) {
+  const cropping = tool === "crop";
+  const c = !cropping && d.crop ? d.crop : { x: 0, y: 0, w: d.w, h: d.h };
+  const pad = d.frame.on && !cropping ? d.frame.pad : 0;
+  return { c, pad, W: c.w + 2 * pad, H: c.h + 2 * pad };
 }
 
 const clampRect = (r: Rect, d: Doc): Rect => {

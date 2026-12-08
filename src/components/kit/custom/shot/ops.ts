@@ -45,7 +45,8 @@ function carry(d: Doc, m: Map2, turn: number, mirror: boolean, k: number): Obj[]
       case "blur": case "spot": {
         // Upright boxes: their corners carried.
         const [ax, ay] = m(o.x, o.y), [bx, by] = m(o.x + o.w, o.y + o.h);
-        out.push({ ...o, x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay) });
+        const box = { x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay) };
+        out.push(o.kind === "blur" ? { ...o, ...box, amt: Math.max(2, o.amt * k) } : { ...o, ...box });
         break;
       }
       default: {

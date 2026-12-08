@@ -25,7 +25,19 @@ async function tx<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequ
 
 // PNGs already made, by asset id (assets never change, so each is encoded once).
 const encoded = new Map<string, Blob>();
-export async function save(doc: Doc, name: string) {
+// Saves run one after another, and one asked for while another runs saves only the newest doc:
+// an older save finishing late must never overwrite a newer one.
+let running: Promise<void> | null = null, next: { doc: Doc; name: string } | null = null;
+export function save(doc: Doc, name: string): Promise<void> {
+  next = { doc, name };
+  if (!running) running = (async () => {
+    try { while (next) { const n = next; next = null; await write(n.doc, n.name); } } finally { running = null; }
+  })();
+  return running;
+}
+// Whether a save is waiting or running (for the tests: reload only once it's written).
+export const busy = () => !!running || !!next;
+async function write(doc: Doc, name: string) {
   const ids = [...new Set(assetsOf(doc))];
   const assets: Record<string, Blob> = {};
   for (const id of ids) {

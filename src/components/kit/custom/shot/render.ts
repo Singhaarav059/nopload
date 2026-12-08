@@ -64,6 +64,19 @@ function pen(g: G, o: PenO) {
   g.restore();
 }
 
+// A picture made small by halving step by step, so every pixel counts (one big bilinear step skips
+// most of them, and fine stripes come through a pixelation as black and white blocks).
+function shrink(c: OffscreenCanvas, w: number, h: number): OffscreenCanvas {
+  let cur = c;
+  while (cur.width / 2 >= w && cur.height / 2 >= h) {
+    const n = new OffscreenCanvas(Math.max(1, Math.round(cur.width / 2)), Math.max(1, Math.round(cur.height / 2)));
+    const g = n.getContext("2d")!; g.imageSmoothingQuality = "high"; g.drawImage(cur, 0, 0, n.width, n.height); cur = n;
+  }
+  const s = new OffscreenCanvas(w, h), g = s.getContext("2d")!;
+  g.imageSmoothingQuality = "high"; g.drawImage(cur, 0, 0, w, h);
+  return s;
+}
+
 // What's under a box so far, copied out (the canvas being drawn reads itself).
 function under(cv: Cv, r: Rect): OffscreenCanvas {
   const x = Math.floor(r.x), y = Math.floor(r.y), w = Math.max(1, Math.ceil(r.w)), h = Math.max(1, Math.ceil(r.h));
@@ -81,8 +94,7 @@ function blur(g: G, cv: Cv, o: BlurO) {
   const c = under(cv, src);
   if (o.mode === "pixel") {
     const k = Math.max(2, o.amt), sw = Math.max(1, Math.round(c.width / k)), sh = Math.max(1, Math.round(c.height / k));
-    const s = new OffscreenCanvas(sw, sh), sg = s.getContext("2d")!;
-    sg.imageSmoothingEnabled = true; sg.drawImage(c, 0, 0, sw, sh);
+    const s = shrink(c, sw, sh);
     g.imageSmoothingEnabled = false;
     g.drawImage(s, 0, 0, sw, sh, Math.floor(src.x), Math.floor(src.y), c.width, c.height);
   } else if (canFilter) {
@@ -92,8 +104,7 @@ function blur(g: G, cv: Cv, o: BlurO) {
   } else {
     // Without canvas filters: down and up twice, smoothly.
     const k = Math.max(2, o.amt / 1.5), sw = Math.max(1, Math.round(c.width / k)), sh = Math.max(1, Math.round(c.height / k));
-    const s = new OffscreenCanvas(sw, sh), sg = s.getContext("2d")!;
-    sg.drawImage(c, 0, 0, sw, sh); sg.drawImage(s, 0, 0, sw, sh, 0, 0, sw, sh);
+    const s = shrink(c, sw, sh);
     g.imageSmoothingEnabled = true;
     g.drawImage(s, 0, 0, sw, sh, Math.floor(src.x), Math.floor(src.y), c.width, c.height);
   }
