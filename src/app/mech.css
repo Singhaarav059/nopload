@@ -142,13 +142,10 @@
 .mc-counters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
 .mc-counter { display: grid; justify-items: start; gap: 6px; min-width: 0; }
 .mc-counter-l { font-size: 12.5px; color: var(--b-ink-3); }
-/* the housing: a brass-toned plate in the tile's ramp, with a screw at each end */
-.mc-odo { position: relative; display: inline-flex; gap: 2px; padding: 4px 12px; border-radius: 7px;
+/* the housing: a brass-toned plate in the tile's ramp */
+.mc-odo { position: relative; display: inline-flex; gap: 2px; padding: 4px 6px; border-radius: 7px;
   background: linear-gradient(180deg, var(--h5) 0%, var(--h4) 55%, var(--h3) 100%);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -1px 0 rgb(0 0 0 / 0.2), 0 2px 4px -1px rgb(46 26 5 / 0.35); }
-.mc-odo::before, .mc-odo::after { content: ""; position: absolute; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--m-screw); }
-.mc-odo::before { left: 3px; }
-.mc-odo::after { right: 3px; }
 /* each wheel: a drum seen through its window, shaded top and bottom */
 .mc-odo-d { position: relative; display: block; width: 0.78em; height: 1.3em; overflow: hidden; border-radius: 3px; font: 600 22px/1.3 var(--b-mono); color: var(--m-paper-ink); text-align: center;
   background: linear-gradient(180deg, #BDB6A6 0%, var(--m-paper) 30%, var(--m-paper) 70%, #BDB6A6 100%); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.4); }
@@ -189,11 +186,8 @@
 .b-proof .mc-rcpt + .b-note { margin-top: 10px !important; }
 
 /* ---------------------------------------------------------------- languages: a split-flap board */
-.mc-flap { position: relative; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 18px; border-radius: 10px;
+.mc-flap { position: relative; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px; border-radius: 10px;
   background: linear-gradient(180deg, var(--h2), var(--h1)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 -2px 0 rgb(0 0 0 / 0.3), 0 8px 16px -10px rgb(36 16 61 / 0.6); }
-.mc-flap::before, .mc-flap::after { content: ""; position: absolute; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--m-screw); }
-.mc-flap::before { left: 6px; }
-.mc-flap::after { right: 6px; }
 .mc-flap-code { flex: none; display: grid; place-items: center; min-width: 34px; height: 40px; padding: 0 4px; border-radius: 5px; background: linear-gradient(180deg, var(--h3), var(--h2)); font: 500 12px var(--b-mono); color: var(--h6); box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.3); }
 .mc-flap-unit { position: relative; flex: 1; min-width: 0; height: 40px; perspective: 320px; }
 .mc-flap-unit::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; margin-top: -0.5px; background: rgb(0 0 0 / 0.32); box-shadow: 0 1px 0 rgb(255 255 255 / 0.06); z-index: 3; }
@@ -261,7 +255,7 @@
 .mc-faq-stage { position: sticky; top: 120px; perspective: 1400px; }
 .mc-faq-card { position: relative; padding: 22px 28px 28px; border-radius: 6px; background: var(--m-paper); color: var(--m-paper-ink);
   background-image: linear-gradient(color-mix(in srgb, var(--h4) 60%, transparent) 0 0), repeating-linear-gradient(180deg, transparent 0 35px, color-mix(in srgb, var(--h4) 22%, transparent) 35px 36px);
-  background-position: 0 62px, 0 70px; background-size: 100% 2px, 100% calc(100% - 70px - 28px); background-repeat: no-repeat; box-shadow: 0 1px 2px rgb(16 24 40 / 0.08), 0 24px 40px -28px rgb(9 23 71 / 0.5); }
+  background-position: 0 62px, 0 77px; background-size: 100% 2px, 100% calc(100% - 77px - 24px); background-repeat: no-repeat; box-shadow: 0 1px 2px rgb(16 24 40 / 0.08), 0 24px 40px -28px rgb(9 23 71 / 0.5); }
 .mc-faq-card[data-turn] { animation: m-flip var(--m-flip) var(--m-spring) both; }
 .mc-faq-q { display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 0 0 14px; font-size: 14px; font-weight: 500; color: #4E5466; }
 .mc-faq-q span { font: 500 12px var(--b-mono); color: var(--h3); }
@@ -279,9 +273,9 @@
 .tk-home .hs-list { background: #FFFFFF !important; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 1px 2px rgb(16 24 40 / 0.08), 0 28px 48px -24px rgb(4 10 40 / 0.55) !important; }
 :root[data-theme="dark"] .tk-home .hs-list { background: #161618 !important; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tk-home .hs-list { background: #161618 !important; } }
-.tk-home .hs-list { transform-origin: 50% 0; transition: transform var(--m-slide) var(--m-spring), clip-path 320ms var(--m-out), opacity 160ms linear; }
+.tk-home .hs-list { transform-origin: 50% 0; transition: transform var(--m-slide) var(--m-spring), clip-path 320ms var(--m-out); }
 .tk-home .hs-list::before { content: ""; position: absolute; left: 18px; right: 18px; top: -5px; height: 5px; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, var(--h5), var(--h4)); }
-@starting-style { .tk-home .hs-list { transform: translateY(-10px); clip-path: inset(0 0 100% 0 round 14px); opacity: 0.6; } }
+@starting-style { .tk-home .hs-list { transform: translateY(-10px); clip-path: inset(0 0 100% 0 round 14px); } }
 
 /* ================================================================ TOOL PAGES */
 /* what to do next: hanging file folders, each with its tab, sliding out of the stack */
