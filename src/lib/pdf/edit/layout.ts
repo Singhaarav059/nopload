@@ -6,6 +6,7 @@
 
 import type { Run } from "./interp";
 import { apply } from "./interp";
+import { visualToLogical } from "./shape";
 import type { Align, CharBox, Line, Para, Pt, Quad, TextStyle } from "./types";
 
 export type GlyphRef = [number, number]; // run index, glyph index
@@ -202,6 +203,7 @@ export function analyse(runs: Run[], pageBox: [number, number, number, number]):
           }
           for (const t of [g, ...((g as G & { twins?: G[] }).twins ?? [])]) { glyphs.push([t.run, t.gi]); runIds.add(t.run); }
           // a glyph standing for several characters (ligature) splits its width between them
+          // (a right-to-left ligature's text is stored in visual order, as viewers read it back)
           const cs = [...g.u];
           if (!cs.length) { prevEnd = Math.max(prevEnd, g.x + g.adv); prev = g; continue; }
           cs.forEach((c, k) => { chars.push({ u: c, x: g.x - l.x0 + (g.adv * k) / cs.length, w: g.adv / cs.length }); st.push(g.style); });
@@ -214,8 +216,10 @@ export function analyse(runs: Run[], pageBox: [number, number, number, number]):
         lineModels.push({ origin, chars, styles: st, width: l.x1 - l.x0 });
       });
       // a hyphen that broke a word at a line end is kept in the text: retyping keeps what was there
-      const asc = Math.max(0.7, ...[...runIds].map((r) => runs[r].font.ascent));
-      const desc = Math.min(-0.15, ...[...runIds].map((r) => runs[r].font.descent));
+      // a vertical column is centred on its glyphs' vertical origins: half an em each side
+      const vertical = [...runIds].some((r) => runs[r].font.vertical);
+      const asc = vertical ? 0.5 : Math.max(0.7, ...[...runIds].map((r) => runs[r].font.ascent));
+      const desc = vertical ? -0.5 : Math.min(-0.15, ...[...runIds].map((r) => runs[r].font.descent));
       const top = p.lines[0].y + asc * sz, bottom = p.lines[p.lines.length - 1].y + desc * sz;
       const P = (x: number, y: number): Pt => [grp.dir[0] * x + grp.up[0] * y, grp.dir[1] * x + grp.up[1] * y];
       const quad: Quad = [P(left, bottom), P(right, bottom), P(right, top), P(left, top)];
@@ -238,10 +242,11 @@ export function analyse(runs: Run[], pageBox: [number, number, number, number]):
         left: (tagged("X") ?? left) - p.lines[0].x0,
         quad, ours, rtl,
         list: BULLET.exec(text)?.[1],
+        ...(vertical ? { vertical } : {}),
       };
       // A single line (a heading, a label) has no box of its own: retyped longer, it grows along
       // its line up to the page's margin (centred lines both ways) instead of wrapping early.
-      if (!ours && p.lines.length === 1 && !rtl && Math.abs(grp.dir[0]) > 0.999 && Math.abs(grp.dir[1]) < 0.01) {
+      if (!ours && p.lines.length === 1 && !rtl && !vertical && Math.abs(grp.dir[0]) > 0.999 && Math.abs(grp.dir[1]) < 0.01) {
         const s = Math.sign(grp.dir[0]);
         const lo = s > 0 ? pageBox[0] : -pageBox[2], hi = s > 0 ? pageBox[2] : -pageBox[0];
         const margin = Math.max(18, Math.min(72, left - lo));
@@ -271,9 +276,6 @@ function spacesStretched(gs: G[], size: number) {
 }
 
 // Glyphs of right-to-left text are stored left to right on the page; the reading order is the
-// reverse, with runs of left-to-right characters (digits, Latin) turned back.
-export function visualToLogical(s: string): string {
-  const rev = [...s].reverse().join("");
-  return rev.replace(/[A-Za-z0-9.,:%$€£+\-/]+(?: [A-Za-z0-9.,:%$€£+\-/]+)*/g, (m) => [...m].reverse().join(""));
-}
+// reverse, with runs of left-to-right characters (digits, Latin) turned back (bidi, shape.ts).
+export { visualToLogical };
 export const logicalToVisual = visualToLogical;

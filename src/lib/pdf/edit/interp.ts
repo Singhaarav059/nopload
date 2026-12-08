@@ -23,6 +23,10 @@ export type Shape = { stream: number; first: number; paint: number; ctm: Mat; fi
 export type Parsed = { streams: Stream[]; runs: Run[]; images: Img[]; shapes: Shape[]; fonts: Map<string, PdfFont> };
 
 export const I: Mat = [1, 0, 0, 1, 0, 0];
+// A vertical run's own frame in text space: x down the column, up to the right.
+export const VERT: Mat = [0, -1, 1, 0, 0, 0];
+// A TJ number in vertical writing moves the next glyph down by n/1000 em (ty = (w1 - n/1000)·size, w1 < 0).
+export const VERT_TJ = -1;
 export const mul = (a: Mat, b: Mat): Mat => [
   a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3],
   a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3],
@@ -91,19 +95,22 @@ export async function interpret(ctx: PDFContext, page: PDFPage, fontCache: Map<s
       let adj = adjBefore;
       for (const d of f.decode(str)) {
         const wordSpace = d.len === 1 && d.code === 32 ? gs.tw : 0;
-        const adv = (d.w * gs.size + gs.tc + wordSpace) * th;
-        glyphs.push({ u: d.uni, code: d.code, len: d.len, x, adv, w0: d.w, adj });
+        // vertical writing (WMode 1): glyphs go down the column by their W2 advance, no Tz
+        const adv = f.vertical ? f.vMetrics(d.code).w1 * gs.size + gs.tc + wordSpace : (d.w * gs.size + gs.tc + wordSpace) * th;
+        glyphs.push({ u: d.uni, code: d.code, len: d.len, x, adv, w0: f.vertical ? f.vMetrics(d.code).w1 : d.w, adj });
         x += adv;
         adj = 0;
       }
-      const m = mul(tm, gs.ctm);
+      // a column is read as a line whose x axis runs down the page (text space -y) and whose up
+      // is text space +x: the next column (to the left) is the next line
+      const m = f.vertical ? mul(VERT, mul(tm, gs.ctm)) : mul(tm, gs.ctm);
       const r: Run = {
         stream: sid, op, item, bt, et: -1, font: f, fontRes: gs.fontRes, size: gs.size, tc: gs.tc, tw: gs.tw, tz: gs.tz, rise: gs.rise, mode: gs.mode, tl: gs.tl,
         fill: gs.fill, stroke: gs.stroke, ctm: gs.ctm, tm, m, glyphs, tag: tags.findLast((t) => t) ?? null, clipped: gs.clipped,
       };
       out.runs.push(r);
       runsInBt.push(r);
-      tm = mul([1, 0, 0, 1, x, 0], tm);
+      tm = f.vertical ? mul([1, 0, 0, 1, 0, -x], tm) : mul([1, 0, 0, 1, x, 0], tm);
     };
 
     for (let i = 0; i < ops.length; i++) {
@@ -166,7 +173,7 @@ export async function interpret(ctx: PDFContext, page: PDFPage, fontCache: Map<s
           for (const el of arr) {
             if (el.t === "num") {
               adj += el.v;
-              tm = mul([1, 0, 0, 1, (-el.v / 1000) * gs.size * gs.tz, 0], tm);
+              tm = gs.font?.vertical ? mul([1, 0, 0, 1, 0, (VERT_TJ * el.v / 1000) * gs.size], tm) : mul([1, 0, 0, 1, (-el.v / 1000) * gs.size * gs.tz, 0], tm);
             } else if (el.t === "str") { show(i, item, el.v, adj); adj = 0; }
             item++;
           }
