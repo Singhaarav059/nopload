@@ -18,7 +18,8 @@ import { useI18n } from "../I18n";
 import { useEdFit } from "../kit/custom/ed/fit";
 import { EditClient } from "@/lib/pdf/edit/client";
 import type { Color, FontMetrics, Mat, Op, PathCmd, PageModel, Para, ParaLayout, Pt, RichChar, TextStyle, Align, NewImage } from "@/lib/pdf/edit/types";
-import { paraChars, type Measure } from "@/lib/pdf/edit/reflow";
+import { glyphKeys, paraChars, type Measure } from "@/lib/pdf/edit/reflow";
+import { textOfKey } from "@/lib/pdf/edit/shape";
 import type { Output, Progress } from "@/lib/pdf/common";
 import { setEditorSource } from "@/lib/session";
 import { PageView, ellipsePath, rectPath, type Drawn, type Pick, type Tool } from "./PageView";
@@ -650,8 +651,10 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
     if (id.startsWith("plain:")) return { arimo: "Arimo", tinos: "Tinos", cousine: "Cousine", carlito: "Carlito", caladea: "Caladea" }[id.split(":")[1]] ?? id;
     return metricsById.get(id)?.name ?? "";
   };
-  const borrowedHere = editing ? [...new Set(editing.chars.filter((c) => standins[editing.styles[c.s]?.font]?.[c.u] !== undefined && metricsById.get(editing.styles[c.s]?.font)?.widths[c.u] === undefined).map((c) => c.u))] : [];
-  const cantDraw = editing ? [...new Set(editing.chars.filter((c) => standins[editing.styles[c.s]?.font]?.[c.u] === 0 && c.u.trim()).map((c) => c.u))] : [];
+  // (by glyph key: an Arabic letter's joining form is what's borrowed; it's named by its letter)
+  const keysHere = editing ? glyphKeys(editing.chars, editing.para?.rtl) : [];
+  const borrowedHere = [...new Set(keysHere.filter((c) => standins[editing!.styles[c.s]?.font]?.[c.g] !== undefined && metricsById.get(editing!.styles[c.s]?.font)?.widths[c.g] === undefined).map((c) => textOfKey(c.g)))];
+  const cantDraw = [...new Set(keysHere.filter((c) => standins[editing!.styles[c.s]?.font]?.[c.g] === 0 && c.g.trim()).map((c) => textOfKey(c.g)))];
 
   const labels = useMemo(() => ({ text: t("pe2.objText"), image: t("pe2.objImage"), shape: t("pe2.objShape"), page: t("pe2.page"), scan: t("pe2.scanLine"), read: t("pe2.readScan") }), [t]);
 
