@@ -370,6 +370,8 @@ const d: { [K in DictKey]?: string } = {
   "ws.rotatePortrait": "縦向きのページを回転",
   "ws.rotateLandscape": "横向きのページを回転",
   "ws.processing": "処理しています…",
+  "machine.done": "完了しました。ファイルの準備ができました",
+  "machine.error": "途中で止まりました",
   "ws.processingPage": "{total} ページ中 {n} ページ目",
   "ws.uploading": "アップロード中 {pct}%",
   "ws.cancel": "キャンセル",

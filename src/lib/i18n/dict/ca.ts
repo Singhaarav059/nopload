@@ -972,6 +972,8 @@ const d: { [K in DictKey]?: string } = {
   "ws.rotatePortrait": "Gira les pàgines verticals",
   "ws.rotateLandscape": "Gira les pàgines horitzontals",
   "ws.processing": "S’està processant…",
+  "machine.done": "Fet, el fitxer és a punt",
+  "machine.error": "S'ha aturat abans d'acabar",
   "ws.processingPage": "Pàgina {n} de {total}",
   "ws.uploading": "S’està pujant: {pct}%",
   "ws.cancel": "Cancel·la",

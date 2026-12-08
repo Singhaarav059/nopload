@@ -628,9 +628,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   if (view === "busy") {
     return (
       <div ref={busyView} className="mx-auto flex max-w-[520px] scroll-mt-24 flex-col items-center py-8 text-center" aria-live="polite">
-        {/* MACHINE SLOT: the pre-rendered working machine (src/components/Machine.tsx, built separately) goes in
-            Processing's paper tray (.tk-machine, about 360x240, above the progress bar). Until it lands the tray
-            holds the current working scene; the bar, percentage and Cancel stay as they are. */}
+        {/* MACHINE SLOT: the working machine (src/components/Machine.tsx) sits in Processing's paper tray (.tk-machine). */}
         <Processing tool={tool.id} value={progress.value} label={officeLine ?? progress.label} files={files} />
         {fileStates.length > 1 && fileStates.some((st) => st !== "wait") && (
           <ul aria-label={t("ws.fileQueue")} className="mt-6 max-h-[40vh] w-full overflow-y-auto rounded-xl border border-line bg-surface text-start text-[14px]">

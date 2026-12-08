@@ -972,6 +972,8 @@ const d: { [K in DictKey]?: string } = {
   "ws.rotatePortrait": "Putar halaman potret",
   "ws.rotateLandscape": "Putar halaman landskap",
   "ws.processing": "Sedang diproses…",
+  "machine.done": "Selesai, fail sudah sedia",
+  "machine.error": "Berhenti sebelum tamat",
   "ws.processingPage": "Halaman {n} daripada {total}",
   "ws.uploading": "Memuat naik {pct}%",
   "ws.cancel": "Batal",

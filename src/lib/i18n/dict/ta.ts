@@ -1525,6 +1525,8 @@ const d: { [K in DictKey]?: string } = {
   "ws.rotatePortrait": "நீளவாக்குப் பக்கங்களைச் சுழற்று",
   "ws.rotateLandscape": "அகலவாக்குப் பக்கங்களைச் சுழற்று",
   "ws.processing": "செயலாக்கப்படுகிறது…",
+  "machine.done": "முடிந்தது, கோப்பு தயார்",
+  "machine.error": "முடிவதற்கு முன் நின்றுவிட்டது",
   "ws.processingPage": "பக்கம் {n} / {total}",
   "ws.uploading": "பதிவேற்றுகிறது {pct}%",
   "ws.cancel": "ரத்து செய்",

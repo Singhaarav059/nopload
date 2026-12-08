@@ -1525,6 +1525,8 @@ const d: { [K in DictKey]?: string } = {
   "ws.rotatePortrait": "পোর্ট্রেট পেজগুলো ঘোরান",
   "ws.rotateLandscape": "ল্যান্ডস্কেপ পেজগুলো ঘোরান",
   "ws.processing": "কাজ চলছে…",
+  "machine.done": "হয়ে গেছে, ফাইল প্রস্তুত",
+  "machine.error": "শেষ হওয়ার আগে থেমে গেছে",
   "ws.processingPage": "পেজ {n} / {total}",
   "ws.uploading": "আপলোড হচ্ছে {pct}%",
   "ws.cancel": "বাতিল",

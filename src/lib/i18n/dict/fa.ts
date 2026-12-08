@@ -1525,6 +1525,8 @@ const d: { [K in DictKey]?: string } = {
   "ws.rotatePortrait": "چرخاندن صفحه‌های عمودی",
   "ws.rotateLandscape": "چرخاندن صفحه‌های افقی",
   "ws.processing": "در حال انجام…",
+  "machine.done": "انجام شد، فایل آماده است",
+  "machine.error": "پیش از پایان متوقف شد",
   "ws.processingPage": "صفحهٔ {n} از {total}",
   "ws.uploading": "در حال آپلود {pct}%",
   "ws.cancel": "لغو",

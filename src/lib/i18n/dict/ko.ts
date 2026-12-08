@@ -370,6 +370,8 @@ const d: { [K in DictKey]?: string } = {
   "ws.rotatePortrait": "세로 페이지 회전",
   "ws.rotateLandscape": "가로 페이지 회전",
   "ws.processing": "처리 중…",
+  "machine.done": "완료되었습니다. 파일이 준비되었습니다",
+  "machine.error": "끝나기 전에 멈췄습니다",
   "ws.processingPage": "{total}페이지 중 {n}페이지",
   "ws.uploading": "업로드 중 {pct}%",
   "ws.cancel": "취소",

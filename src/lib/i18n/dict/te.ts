@@ -1525,6 +1525,8 @@ const d: { [K in DictKey]?: string } = {
   "ws.rotatePortrait": "పోర్ట్రెయిట్ పేజీలను తిప్పండి",
   "ws.rotateLandscape": "ల్యాండ్‌స్కేప్ పేజీలను తిప్పండి",
   "ws.processing": "పని జరుగుతోంది…",
+  "machine.done": "పూర్తయింది, ఫైల్ సిద్ధంగా ఉంది",
+  "machine.error": "పూర్తి కాకముందే ఆగిపోయింది",
   "ws.processingPage": "{total}లో పేజీ {n}",
   "ws.uploading": "అప్‌లోడ్ అవుతోంది {pct}%",
   "ws.cancel": "రద్దు చేయండి",
