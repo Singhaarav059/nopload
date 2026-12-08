@@ -314,6 +314,8 @@ await suite(async ({ browser, test }) => {
   await test("a PDF converter page hands pictures to Convert Images", async () => {
     await open(page, "/en/pdf-to-jpg");
     await pick(page, ["report.pdf"]);
+    // The work view (file in hand) replaces the drop view and its bar: choose in the new one.
+    await page.getByText("report.pdf", { exact: false }).first().waitFor();
     const sel = page.locator("[data-pdf-convert-to]");
     await sel.selectOption("img:svg");
     await page.waitForURL(/image-converter\?from=pdf&to=svg/);
