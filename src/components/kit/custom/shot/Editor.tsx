@@ -484,6 +484,22 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
       const el = e.target as HTMLElement;
       const typingHere = el === ta.current;
       if (typingHere) return;
+      // Typing straight after a text click, before the box has taken focus (it does so on the
+      // next frame): the keys belong to the text, never to tool shortcuts.
+      const box = ta.current;
+      if (edit.current && box && !e.ctrlKey && !e.metaKey && !e.altKey && !el.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) {
+        if (e.key === "Escape" || (e.key === "Enter" && edit.current.retype)) { e.preventDefault(); endEdit(); return; }
+        if (e.key.length === 1 || e.key === "Backspace" || e.key === "Enter") {
+          e.preventDefault();
+          placing.current++; // the click's caret placing (next frame) would undo these keys
+          box.focus({ preventScroll: true });
+          const a = box.selectionStart, b = box.selectionEnd;
+          if (e.key === "Backspace") { if (a !== b) box.setRangeText("", a, b, "end"); else if (a > 0) box.setRangeText("", a - 1, a, "end"); }
+          else box.setRangeText(e.key === "Enter" ? "\n" : e.key, a, b, "end");
+          box.dispatchEvent(new Event("input", { bubbles: true }));
+          return;
+        }
+      }
       if (el.closest("input, textarea, select, [contenteditable=true]")) return;
       if (el.closest("[role=dialog]")) return;
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
@@ -559,7 +575,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     document.addEventListener("paste", onPaste);
     return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onUp); document.removeEventListener("paste", onPaste); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [undo, redo, commit, select, setTool, partDo, editText, retype, applyCrop]);
+  }, [undo, redo, commit, select, setTool, partDo, editText, retype, applyCrop, endEdit]);
 
 
   // On a phone, the open sheet's height is kept free: the picture refits above it, and back.
