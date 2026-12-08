@@ -15,8 +15,8 @@
    =================================================================================================== */
 
 :root {
-  /* a spring with a 1.5% overshoot (damping 0.8, response 0.4 s; settles in ~510 ms): things you pull */
-  --m-spring: linear(0, 0.027, 0.096, 0.188, 0.291, 0.397, 0.499, 0.593, 0.677, 0.75, 0.811, 0.862, 0.903, 0.936, 0.961, 0.98, 0.994, 1.003, 1.009, 1.013, 1.015, 1.015, 1.015, 1.014, 1.012, 1.011, 1.009, 1.007, 1.006, 1.005, 1.004, 1.003, 1);
+  /* things you pull: critically damped (damping 1, response 0.4 s; ~520 ms), no overshoot (owner, 12-08) */
+  --m-spring: linear(0, 0.04, 0.131, 0.243, 0.358, 0.466, 0.562, 0.645, 0.715, 0.774, 0.821, 0.859, 0.89, 0.914, 0.934, 0.949, 0.96, 0.97, 0.977, 0.982, 0.986, 0.99, 0.992, 0.994, 0.995, 0.997, 1);
   /* critically damped (response 0.35 s; ~470 ms): things that settle without a bounce */
   --m-settle: linear(0, 0.068, 0.208, 0.362, 0.504, 0.624, 0.72, 0.795, 0.851, 0.893, 0.924, 0.946, 0.962, 0.973, 0.981, 0.987, 0.991, 0.994, 0.996, 0.997, 1);
   --m-out: cubic-bezier(0.23, 1, 0.32, 1);      /* returns and exits: fast start */
@@ -26,6 +26,17 @@
   --m-slide: 520ms;   /* a drawer or folder coming out (the spring's settle time) */
   --m-unfold: 600ms;  /* a crease opening */
   --m-flip: 420ms;    /* a card turning */
+  /* the site's morph language (12-08, after the launch reference): blur + scale + opacity together, eased out,
+     never overshooting; exits at ~65% of their entry. Use these, not new numbers. */
+  --m-micro: 120ms;        /* press, tick, colour */
+  --m-short: 220ms;        /* hover, menus, tabs, swaps */
+  --m-long: 420ms;         /* dialogs, sheets, stage changes, pages */
+  --m-short-out: 150ms;    /* exits */
+  --m-long-out: 270ms;
+  --m-ease: cubic-bezier(0.22, 1, 0.36, 1);    /* arrivals and morphs */
+  --m-io: cubic-bezier(0.65, 0, 0.35, 1);      /* travel from one place to another */
+  --m-blur: 4px;           /* the blur things come into focus from (2px on big surfaces) */
+  --m-press-scale: 0.96;
   /* materials */
   --m-paper: #FFFEFA;
   --m-paper-2: #F4F1E8;

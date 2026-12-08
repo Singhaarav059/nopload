@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, ViewTransition } from "react";
 import { useI18n } from "../I18n";
 import { Machine } from "../Machine";
 import { LoadingOrb } from "../LoadingOrb";
@@ -51,9 +51,12 @@ export function Processing({ tool, value, label }: { tool: ToolId; value: number
       </div>
       <p className="mt-4 text-[17px] font-medium tracking-[-0.01em]">{t("ws.processing")}</p>
       {label && <p className="mt-1 text-[14px] text-muted">{label}</p>}
-      <div className="relative mt-6 h-1.5 w-full overflow-hidden rounded-full bg-line">
-        <div ref={bar} className="progress-fill absolute inset-0 origin-left rounded-full rtl:origin-right" style={{ transform: "scaleX(0.04)" }} />
-      </div>
+      {/* the action button, become the bar (Workspace.tsx: shared name ws-act) */}
+      <ViewTransition name="ws-act" share="m-morph" default="none">
+        <div className="relative mt-6 h-1.5 w-full overflow-hidden rounded-full bg-line">
+          <div ref={bar} className="progress-fill absolute inset-0 origin-left rounded-full rtl:origin-right" style={{ transform: "scaleX(0.04)" }} />
+        </div>
+      </ViewTransition>
       <p ref={pct} className="eyebrow mt-2.5 tabular">{Math.round(value * 100)}%</p>
     </>
   );
