@@ -1,23 +1,54 @@
-// Edit PDF: a rectangle drawn on page 1 (the file grows from report.pdf's 3,463 bytes), or typed text that ends up in the file.
-import { must } from "./lib.mjs";
+// Edit PDF (components/pdfedit): a rectangle drawn on page 1 (the file grows from report.pdf's
+// 3,463 bytes), or typed text that ends up in the file.
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { inspect, must } from "./lib.mjs";
+
+const dir = mkdtempSync(join(tmpdir(), "tools-edit-pdf-"));
+// the editor open on its first page, its text boxes in place and the page settled under the header
+async function ready(h) {
+  await h.page.locator(".pe2-page[data-ready] [data-content=text]").first().waitFor({ timeout: 30000 });
+  await h.page.waitForFunction(() => { const t = Math.round(document.querySelector(".pe2").getBoundingClientRect().top) + ":" + scrollY; const s = window.__pe2Top === t; window.__pe2Top = t; return s; }, null, { polling: 250, timeout: 10000 });
+  const page = await h.page.locator(".pe2-page").first().boundingBox();
+  const view = await h.page.locator(".pe2-scroll").boundingBox();
+  const top = Math.max(page.y, view.y), bottom = Math.min(page.y + page.height, view.y + view.height);
+  return (fx, fy) => [page.x + page.width * fx, top + (bottom - top) * fy];
+}
+async function save(h, name) {
+  await h.page.waitForFunction(() => !document.querySelector(".pe2[data-busy]") && !document.querySelector("[data-text-editing]"), null, { timeout: 30000 });
+  const [d] = await Promise.all([h.page.waitForEvent("download", { timeout: 60000 }), h.page.locator("[data-save]").click()]);
+  const path = join(dir, `${h.lang}-${name}-${d.suggestedFilename()}`);
+  await d.saveAs(path);
+  return { ...(await inspect(path)), kind: "single", path };
+}
 
 const spec = {
   slug: "edit-pdf",
   files: ["report.pdf"],
-  prepare: (h) => h.waitStage(),
   variants: {
     rectangle: {
-      set: async (h) => { await h.icon("square").click(); await h.drag(0.2, 0.2, 0.6, 0.35); },
+      run: async (h) => {
+        const at = await ready(h);
+        await h.page.locator(".pe2-tool[data-tool=rect]").click();
+        const [x0, y0] = at(0.2, 0.2), [x1, y1] = at(0.6, 0.35);
+        await h.page.mouse.move(x0, y0);
+        await h.page.mouse.down();
+        await h.page.mouse.move(x1, y1, { steps: 8 });
+        await h.page.mouse.up();
+        return save(h, "rectangle");
+      },
       check: (r) => must(r.type === "pdf" && r.pages === 3 && r.bytes > 3463, `${r.type} ${r.pages}p ${r.bytes} bytes`),
     },
     text: {
-      set: async (h) => {
-        await h.icon("type").click();
-        await h.clickStage(0.3, 0.3);
-        await h.page.waitForFunction(() => document.activeElement?.tagName === "TEXTAREA", null, { timeout: 5000 });
+      run: async (h) => {
+        const at = await ready(h);
+        await h.page.locator(".pe2-tool[data-tool=text]").click();
+        await h.page.mouse.click(...at(0.3, 0.6));
+        await h.page.waitForFunction(() => document.activeElement?.matches("[data-pe-input]"), null, { timeout: 5000 });
         await h.page.keyboard.type("Hello edit");
-        await h.icon("mouse-pointer-2").click();
-        await h.clickStage(0.9, 0.05);
+        await h.page.locator(".pe2-tool[data-tool=edit]").click();
+        return save(h, "text");
       },
       check: (r) => must(r.type === "pdf" && r.pages === 3 && /Hello edit/.test(r.pageText[0]), `${r.type} ${r.pages}p, page 1: ${r.pageText?.[0].slice(0, 60)}`),
     },

@@ -58,6 +58,7 @@ const SHOW_MS = 2200;
 // loads left the view out of the offline cache.
 const load = {
   Editor: () => import("./Editor"),
+  PdfEditor: () => import("../pdfedit/PdfEditor"),
   PageBoard: () => import("./PageBoard"),
   Scanner: () => import("./Scanner"),
   CompareView: () => import("./CompareView"),
@@ -93,7 +94,9 @@ const PasteHtml = dynamic(() => load.PasteHtml().then((m) => m.PasteHtml), { ssr
 // show nothing for a frame, and a Suspense around the steps would empty them in the server HTML).
 type ResultsView = (typeof import("./Results"))["Results"];
 const StampPreview = dynamic(() => load.StampPreview().then((m) => m.StampPreview), { ssr: false });
-const prepareEditor = (id: ToolId) => load.Editor().then((m) => m.prepareEditor(id));
+const PdfEditor = dynamic(() => load.PdfEditor(), { ssr: false, loading: EditorShell });
+// Edit PDF has its own editor (components/pdfedit); Sign, Forms, Redact and Crop share Editor.tsx.
+const prepareEditor = (id: ToolId) => (id === "edit" ? load.PdfEditor().then(() => import("@/lib/pdf/edit/client")) : load.Editor().then((m) => m.prepareEditor(id)));
 const prepareCompare = () => load.CompareView().then((m) => m.prepareCompare());
 const prepareCheck = () => load.SignatureCheck().then((m) => m.prepareCheck());
 const prepareChat = () => load.ChatView().then((m) => m.prepareChat());
@@ -830,7 +833,14 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
           </ul>
         )}
         {heavyNote}
-        <Editor key={items[0].id} toolId={tool.id} file={files[0]} others={files.slice(1)} options={options} actionLabel={t(`tool.${tool.id}.action`)} onRun={execute} resume={keptEdits}
+        {tool.id === "edit" ? (
+          <PdfEditor key={items[0].id} file={files[0]} actionLabel={t("tool.edit.action")} onRun={execute} resume={keptEdits}
+            onCancel={() => {
+              if (hasUnsavedEdits() && !confirm(t("ed.discardChanges"))) return;
+              if (openedWithFiles.current) { void forgetSession(); history.back(); } else reset();
+            }}
+            onError={(e) => void drop(items[0].id, files[0], e)} />
+        ) : <Editor key={items[0].id} toolId={tool.id} file={files[0]} others={files.slice(1)} options={options} actionLabel={t(`tool.${tool.id}.action`)} onRun={execute} resume={keptEdits}
           onCancel={() => {
             if (hasUnsavedEdits() && !confirm(t("ed.discardChanges"))) return;
             // A file brought from another screen (the reader's Edit) goes back there; one added here, back to adding.
@@ -839,7 +849,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
               history.back();
             } else reset();
           }}
-          onError={(e) => void drop(items[0].id, files[0], e)} />
+          onError={(e) => void drop(items[0].id, files[0], e)} />}
       </div>
     );
   }

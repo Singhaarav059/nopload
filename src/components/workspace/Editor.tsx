@@ -3,11 +3,10 @@
 import { colorKey } from "@/lib/colors";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  MousePointer2, Type, ImagePlus, Square, Circle, Minus, Pencil, Highlighter, Eraser, Undo2, Redo2, Trash2,
+  MousePointer2, Type, Square, Minus, Undo2, Redo2, Trash2,
   ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Shrink, MoveHorizontal, Signature as SignatureIcon, CalendarDays, Search, ScanEye, Crop as CropIcon,
   TextCursorInput, SquareCheck, Copy, Bold, Stamp, UserRound, Crosshair, CircleDot, SquareChevronDown, List, PenLine,
-  LetterText, BringToFront, SendToBack, Loader2, ArrowUpRight, ShieldCheck, Underline as UnderlineIcon, Strikethrough, StickyNote, Link2, Check, X, Brush,
-  SlidersHorizontal, SquareDashedMousePointer,
+  BringToFront, SendToBack, Loader2, ShieldCheck, Check, X, SlidersHorizontal,
 } from "lucide-react";
 import { useI18n } from "../I18n";
 import { SignaturePad, type SignatureImage } from "./SignaturePad";
@@ -16,17 +15,6 @@ import type { Suggestion } from "@/lib/pdf/formsdetect";
 import { CertificateSign, prepareCertificate, type CertChoice } from "./CertificateSign";
 import { thumbUrl, pageSizes, docFor } from "@/lib/pdf/thumbs";
 import type { EditorItem, FieldInfo, FracRect } from "@/lib/pdf/edit";
-import { moveMarks, setMark, styleOf, type MarkStyle } from "@/lib/pdf/marks";
-import { ContentLayer, boxOf, itemFor, isFor, targetsOf, type ContentTarget, type PageContent } from "./ContentLayer";
-import { AreaSelect } from "./AreaSelect";
-import { NothingMoved } from "./NothingMoved";
-import type { Spot } from "@/lib/pdf/unmoved";
-import { ContentPanel } from "./ContentPanel";
-import { useProblem } from "./ErrorBox";
-import { contentChanged } from "@/lib/pdf/contentchange";
-import { linkTarget } from "@/lib/pdf/links";
-import { scratchOut, loop } from "@/lib/gestures";
-import { haptic } from "@/lib/device";
 import { AutofillPanel } from "./AutofillPanel";
 import type { PresetName } from "@/lib/pdf/security";
 import type { PageText } from "@/lib/pdf/text";
@@ -37,25 +25,11 @@ import { isFieldKind, type FieldKind } from "@/lib/pdf/formsmeta";
 import type { MergeTable } from "@/lib/pdf/forms";
 import type { ToolId } from "@/lib/tools";
 import { setEditorSource, type EditorSnapshot } from "@/lib/session";
-import { STAMP_MAX_LINES, STAMP_SHAPES, stampLayout, stampLines, stampSize, type StampShape } from "@/lib/pdf/stamplayout";
 
-type EdTool = "select" | "editText" | "area" | "text" | "image" | "rect" | "ellipse" | "line" | "path" | "highlight" | "whiteout" | "redact" | "crop" | FieldKind | "place"
-  | "erase" | "arrow" | "underline" | "strike" | "note" | "link" | "stamp" | "check" | "cross";
-// Placed with a click at a fixed size (points): a note's icon, a mark, a stamp.
-// The size a line of text takes at `size`, shrunk to fit `maxWidth`, as the PDF draws it.
-let measure: CanvasRenderingContext2D | null | undefined;
-function fitSize(text: string, size: number, maxWidth: number, bold: boolean) {
-  if (measure === undefined) measure = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
-  let width = text.length * size * 0.62;
-  if (measure) {
-    measure.font = `${bold ? "bold " : ""}100px Helvetica, Arial, sans-serif`;
-    width = (measure.measureText(text).width / 100) * size;
-  }
-  return width > maxWidth ? (size * maxWidth) / width : size;
-}
-const POINT_SIZES: Partial<Record<EdTool, [number, number]>> = { note: [22, 22], check: [14, 14], cross: [14, 14], stamp: [150, 44] };
-// Stamps: their words (in the page's language) and colours.
-const STAMPS = [["approved", "#12a37f"], ["paid", "#12a37f"], ["received", "#2f6fed"], ["draft", "#2f6fed"], ["final", "#7b4fe0"], ["copy", "#e2662b"], ["confidential", "#d33f6a"], ["void", "#d33f6a"]] as const;
+// Edit PDF has its own editor (src/components/pdfedit); this one serves Sign, PDF Forms, Redact and Crop.
+type EdTool = "select" | "text" | "line" | "redact" | "crop" | FieldKind | "place" | "check" | "cross";
+// Placed with a click at a fixed size (points): a mark.
+const POINT_SIZES: Partial<Record<EdTool, [number, number]>> = { check: [14, 14], cross: [14, 14] };
 type Size = { w: number; h: number };
 // Marks from a search keep the text matched, the search they came from (and
 // its pattern, to run it again on the result) and how many boxes that text
@@ -72,8 +46,6 @@ const ITEM_LABELS: Record<EditorItem["kind"], string> = {
   highlight: "ed.highlight", whiteout: "ed.whiteout", erase: "ed.erase", arrow: "ed.arrow", underline: "ed.underline", strike: "ed.strike",
   note: "ed.note", link: "ed.link", stamp: "ed.stampText", check: "ed.check", cross: "ed.cross", textEdit: "ed.editText", paraEdit: "ed.editText", objEdit: "ed.object", scanEdit: "ed.editText", ...FIELD_LABELS,
 };
-// Changes to the page's own content (Edit content), drawn by the preview rather than as items on top.
-const isContent = (i: EditorItem) => i.kind === "textEdit" || i.kind === "paraEdit" || i.kind === "objEdit" || i.kind === "scanEdit";
 // Pages a signature can be copied to.
 const PLACEMENTS = ["all", "allButLast", "last", "custom"] as const;
 // Zoom steps: quarters up to 300 %, halves to 800 %; down to 10 % (a "whole page" fit can land between steps).
@@ -174,12 +146,9 @@ export function Editor({
     return () => setEditorSource(null);
   }, [items.value, marks.value, page]);
   const [crops, setCrops] = useState<Map<number, FracRect>>(new Map());
-  // Edit PDF starts on Edit content: anything on the page, ready to click.
-  const [tool, setTool] = useState<EdTool>(toolId === "redact" ? "redact" : toolId === "crop" ? "crop" : toolId === "sign" ? "place" : toolId === "edit" ? "editText" : "select");
+  const [tool, setTool] = useState<EdTool>(toolId === "redact" ? "redact" : toolId === "crop" ? "crop" : toolId === "sign" ? "place" : "select");
   const [sel, setSel] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  // The letters chosen in a paragraph's text (on the page or in the panel): what a colour or bold is for.
-  const [range, setRange] = useState<{ id: string; from: number; to: number } | null>(null);
   // Keys typed between the click that makes a text box and the moment its
   // box takes focus (a fast typist, a busy page): kept here, then typed in.
   const early = useRef<{ id: string; text: string; at: number } | null>(null);
@@ -203,22 +172,7 @@ export function Editor({
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
-  const [style, setStyle] = useState({ color: "#111827", fill: null as string | null, stroke: 2, opacity: 1, font: "helvetica", fontSize: 16, bold: false });
-  // The Eraser's width, in points.
-  const [eraserSize, setEraserSize] = useState(14);
-  // The Eraser stroke under way, drawn as a track until it's lifted.
-  const [erasing, setErasing] = useState<string | null>(null);
-  // A loop drawn with the pen around part of the page: what to do with it is asked next to it.
-  const [lasso, setLasso] = useState<{ page: number; box: FracRect } | null>(null);
-  // Where something was just crossed out: a puff of dust there for a moment.
-  const [poofs, setPoofs] = useState<{ id: string; page: number; box: FracRect }[]>([]);
-  const poof = (pg: number, box: FracRect) => {
-    const id = uid();
-    setPoofs((l) => [...l, { id, page: pg, box }]);
-    setTimeout(() => setPoofs((l) => l.filter((x) => x.id !== id)), 700);
-  };
-  // The stamp the Stamp tool places next.
-  const [stampPick, setStampPick] = useState<{ text: string; color: string; shape: StampShape; sub: string }>({ text: "", color: STAMPS[0][1], shape: "box", sub: "" });
+  const [style, setStyle] = useState({ color: "#111827", stroke: 2, font: "helvetica", fontSize: 16, bold: false });
   const [pad, setPad] = useState<null | "signature" | "initials" | "stamp">(null);
   const [signer, setSigner] = useState(() => {
     try {
@@ -233,7 +187,6 @@ export function Editor({
   // An item to focus once it renders (placed with the keyboard).
   const focusItem = useRef<string | null>(null);
   const [stamp, setStamp] = useState<{ image?: SignatureImage; text?: string } | null>(null);
-  const [pendingImage, setPendingImage] = useState<SignatureImage | null>(null);
   const [cert, setCert] = useState<CertChoice | null>(null);
   // Mail merge: the CSV loaded for the forms tool, and the column that names each copy.
   const [merge, setMerge] = useState<MergeTable | null>(null);
@@ -246,21 +199,6 @@ export function Editor({
   // Fields found on a flat form, waiting to be accepted or rejected.
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [detected, setDetected] = useState<null | "busy" | number>(null);
-  // Everything the page draws, for the Edit content tool; or why it couldn't
-  // be read (shown as that, with a way to try again, never as an empty page).
-  const [content, setContent] = useState<PageContent | null>(null);
-  const [contentFailed, setContentFailed] = useState<{ page: number; text: string; download: boolean } | null>(null);
-  const [contentTry, setContentTry] = useState(0);
-  const toProblem = useProblem();
-  // Reading a scanned page's lines with OCR (Edit content), and in which languages.
-  const [scanRead, setScanRead] = useState<{ page: number; state: "busy" | "done" | "none" | "turned" | "failed" } | null>(null);
-  const [scanLang, setScanLang] = useState("eng");
-  // The page drawn from the file with the content changes made (Edit content),
-  // for the changes it was made with; or why they can't be made.
-  const [preview, setPreview] = useState<{ key: string; page: number; width: number; url: string; blob: Blob } | null>(null);
-  // Edit PDF's proof: spots outside the edits where the page differs, outlined while asked for.
-  const [movedSpots, setMovedSpots] = useState<Spot[] | null>(null);
-  const [previewState, setPreviewState] = useState<{ key: string; busy: boolean; error: string | null; note: string | null }>({ key: "[]", busy: false, error: null, note: null });
   const [query, setQuery] = useState("");
   // Redact: whole pages to black out, typed as ranges ("1-3, 5").
   const [wholePages, setWholePages] = useState("");
@@ -279,26 +217,12 @@ export function Editor({
   useOneScreen(shell);
   // On a phone: the panel's sheet is up.
   const [sheet, setSheet] = useState(false);
-  const imageInput = useRef<HTMLInputElement>(null);
   const drag = useRef<null | { kind: "new" | "move" | "resize" | "crop-move" | "crop-resize"; id?: string; x0: number; y0: number; orig?: FracRect; handle?: string; slop?: number; sx?: number; sy?: number }>(null);
   // A finger down on the page that may be a tap (not a scroll), and where.
   const tap = useRef<{ x: number; y: number } | null>(null);
   const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
   // Where a zoom keeps its spot: that point of the page (fractions) at that point of the screen.
   const anchor = useRef<{ fx: number; fy: number; cx: number; cy: number } | null>(null);
-  // The Eraser wipes as it goes: each bit of its path is painted at once in
-  // the colour of the paper around it (wipe), until the preview, with the
-  // page's own content really deleted, takes over. A stroke that starts on
-  // something drawn or added only takes those away and leaves the page be.
-  const pageImg = useRef<HTMLImageElement>(null);
-  const wipe = useRef<HTMLCanvasElement>(null);
-  const paper = useRef<CanvasRenderingContext2D | null>(null);
-  const wiped = useRef(new Map<string, { c: string; w: number; a: [number, number]; b: [number, number] }[]>());
-  const eraseMode = useRef<"items" | "page">("page");
-  // The preview the page image has finished loading (its key), so the wipe
-  // gives way only once the real result is on screen.
-  const shownKey = useRef("");
-
   // The latest handler, without reloading the file when it changes.
   const failed = useRef(onError);
   useEffect(() => {
@@ -346,102 +270,13 @@ export function Editor({
     };
   }, [file, page, width]);
 
-  useEffect(() => {
-    if ((tool !== "editText" && tool !== "area") || content?.page === page) return;
-    let live = true;
-    // Once more after a moment if it fails: a part of the engine still
-    // downloading, or a moment's shortage of memory, often passes.
-    const read = () => import("@/lib/pdf/edit").then(({ listContent }) => listContent(file, page));
-    read()
-      .catch(() => new Promise((r) => setTimeout(r, 900)).then(() => (live ? read() : Promise.reject(new Error("gone")))))
-      .then((c) => {
-        if (!live) return;
-        setContentFailed(null);
-        setContent({ page, ...c });
-      })
-      .catch((e) => {
-        if (!live) return;
-        const p = toProblem(e, file.name);
-        setContentFailed({ page, text: p.text, download: p.code === "download_failed" });
-      });
-    return () => {
-      live = false;
-    };
-  }, [tool, page, file, content?.page, contentTry, toProblem]);
-
-  // The page's embedded fonts, so a paragraph being typed in shows in its own letters.
-  const [runFonts, setRunFonts] = useState<{ page: number; runs: import("@/lib/pdf/pagefonts").RunFont[] } | null>(null);
-  useEffect(() => {
-    if (tool !== "editText" || runFonts?.page === page) return;
-    let live = true;
-    import("@/lib/pdf/pagefonts").then(({ pageFonts }) => pageFonts(file, page))
-      .then((runs) => { if (live) setRunFonts({ page, runs }); })
-      .catch(() => { if (live) setRunFonts({ page, runs: [] }); });
-    return () => { live = false; };
-  }, [tool, page, file, runFonts?.page]);
-
-  // The preview: the file saved with the content changes, this page drawn
-  // from it, once changes stop for a moment. A paragraph being typed in is
-  // left out (the text box shows it), so typing doesn't redraw the page.
-  // The Eraser leaves nothing on top to show, so its result is part of the preview too.
-  // A stroke still under way isn't saved yet: the wipe shows it.
-  const changes = useMemo(() => items.value.filter((i) => (isContent(i) && i.source) || (i.kind === "erase" && i.id !== erasing)), [items.value, erasing]);
-  // (Its text isn't in the key: each letter typed would put the page without the old text off again.)
-  const previewKey = useMemo(() => JSON.stringify(changes.map((i) => (i.id === editing
-    ? { id: i.id, page: i.page, source: i.source, removed: true }
-    : { ...i, image: i.image ? `${i.image.length}:${i.image.slice(-64)}` : undefined }
-  ))), [changes, editing]);
-  const editedFile = useRef<{ key: string; blob: Promise<{ blob: Blob; note?: string }> } | null>(null);
-  useEffect(() => {
-    if (!changes.length) return;
-    let live = true;
-    const timer = setTimeout(async () => {
-      try {
-        if (editedFile.current?.key !== previewKey) {
-          const list = changes.map((i) => (i.id === editing ? { ...i, removed: true } : i));
-          editedFile.current = {
-            key: previewKey,
-            blob: import("@/lib/pdf/edit").then(({ editPdf, contentChanged }) =>
-              list.some((i) => i.kind === "erase" || contentChanged(i)) ? editPdf(file, list, "preview").then(([o]) => ({ blob: o.blob, note: o.note })) : { blob: file as Blob }),
-          };
-        }
-        const { blob, note } = await editedFile.current.blob;
-        const { url } = await thumbUrl(blob, page, width);
-        if (!live) return;
-        setPreview((old) => {
-          if (old && old.blob !== blob && old.blob !== file) {
-            void import("@/lib/pdf/thumbs").then((m) => m.forgetDoc(old.blob));
-          }
-          return { key: previewKey, page, width, url, blob };
-        });
-        const swap = note?.startsWith("textFallback:") ? note.slice(13).split("; ")[0].split(" → ") : null;
-        setPreviewState({ key: previewKey, busy: false, error: null, note: swap ? t("ed.fontFallback", { font: swap[0], fallback: swap[1] }) : null });
-      } catch (e) {
-        if (!live) return;
-        editedFile.current = null;
-        const code = (e as { code?: string })?.code;
-        setPreviewState({ key: previewKey, busy: false, error: t(code === "text_edit_failed" ? "ed.scriptUnsupported" : "ed.previewFailed"), note: null });
-      }
-    }, 250);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [previewKey, page, width, file]);
-
-  const pageItems = items.value.filter((i) => i.page === page && !isContent(i));
-  const pageContent = content?.page === page ? content : null;
-  const pageFailed = !pageContent && contentFailed?.page === page ? contentFailed : null;
-  const contentItems = changes.filter((i) => i.page === page && isContent(i) && i.kind !== "textEdit");
+  const pageItems = items.value.filter((i) => i.page === page);
   const pageMarks = marks.value.filter((m) => m.page === page);
   // The chosen box colour (80% opaque, so the page shows through while marking) and a readable text colour.
   const fill = /^#[0-9a-f]{6}$/i.test(String(options.redactFill ?? "")) ? String(options.redactFill) : "#000000";
   const lum = [1, 3, 5].map((k) => parseInt(fill.slice(k, k + 2), 16) / 255).reduce((a, v, k) => a + v * [0.2126, 0.7152, 0.0722][k], 0);
   const boxLook = { backgroundColor: `${fill}cc`, color: lum > 0.5 ? "#000" : "#fff" };
   const selected = items.value.find((i) => i.id === sel) ?? null;
-  // The page as it will be saved: the latest preview of this page while there are changes.
-  const img = changes.length && preview && preview.page === page && preview.width === width ? preview.url : original;
   const cropRect = crops.get(options.cropScope === "current" ? page : -1) ?? null;
 
   const frac = (e: { clientX: number; clientY: number }) => {
@@ -449,38 +284,7 @@ export function Editor({
     return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
   };
 
-  const patch = (id: string, p: Partial<EditorItem>, record = true) => items.set((list) => list.map((i) => (i.id === id
-    ? { ...i, ...p, ...(p.text !== undefined && i.marks && !("marks" in p) ? { marks: moveMarks(i.marks, i.text ?? "", p.text) } : {}) } : i)), record);
-
-  // A paragraph's colour or bold: on the letters chosen in it, or on all of it.
-  const lettersOf = (it: EditorItem): [number, number] => {
-    const n = (it.text ?? "").length;
-    return range?.id === it.id && range.from < Math.min(range.to, n) ? [range.from, Math.min(range.to, n)] : [0, n];
-  };
-  const styleLetters = (it: EditorItem, p: MarkStyle) => {
-    const n = (it.text ?? "").length, [a, b] = lettersOf(it), all = a === 0 && b === n;
-    if (all && p.color) patch(it.id, { color: p.color, marks: setMark(it.marks, n, 0, n, { color: undefined }) });
-    else patch(it.id, { marks: setMark(it.marks, n, a, b, p) });
-  };
-  const toggleBold = (it: EditorItem) => { if (!it.bold) styleLetters(it, { bold: !styleOf(it.marks, (it.text ?? "").length, ...lettersOf(it)).bold }); };
-
-  // A stamp's outline or its lines under the word: for the next one, and the
-  // one selected, which takes its new shape's size when the shape or the
-  // number of lines changes (keeping its middle where it was).
-  const restamp = (next: { shape?: StampShape; sub?: string }, record = next.sub === undefined) => {
-    setStampPick((p) => ({ ...p, ...next }));
-    if (selected?.kind !== "stamp") return;
-    const shape = next.shape ?? selected.shape ?? "box";
-    const sub = next.sub ?? selected.sub ?? "";
-    const change: Partial<EditorItem> = { shape: shape === "box" ? undefined : shape, sub: sub || undefined };
-    const lines = stampLines(sub).length;
-    if (shape !== (selected.shape ?? "box") || lines !== stampLines(selected.sub).length) {
-      const [pw, ph] = stampSize(shape, lines);
-      const w = Math.min(1, pw / (size?.w ?? 612)), h = Math.min(1, ph / (size?.h ?? 792));
-      Object.assign(change, { w, h, x: Math.max(0, Math.min(1 - w, selected.x + selected.w / 2 - w / 2)), y: Math.max(0, Math.min(1 - h, selected.y + selected.h / 2 - h / 2)) });
-    }
-    patch(selected.id, change, record);
-  };
+  const patch = (id: string, p: Partial<EditorItem>, record = true) => items.set((list) => list.map((i) => (i.id === id ? { ...i, ...p } : i)), record);
 
   const placeImage = (img: SignatureImage, x: number, y: number, kind: "image" = "image") => {
     const w = img.ratio > 1 ? 0.14 : 0.26;
@@ -491,8 +295,8 @@ export function Editor({
     return it.id;
   };
 
-  // Drops what's waiting to be placed (a signature, stamp, date, name or
-  // image) with its centre at x, y. Returns the new item's id.
+  // Drops what's waiting to be placed (a signature, stamp, date or name)
+  // with its centre at x, y. Returns the new item's id.
   const placePending = (x: number, y: number) => {
     let id: string | null = null;
     if (tool === "place" && stamp) {
@@ -509,21 +313,17 @@ export function Editor({
       }
       setStamp(null);
       setTool("select");
-    } else if (tool === "image" && pendingImage) {
-      id = placeImage(pendingImage, x, y);
-      setPendingImage(null);
-      setTool("select");
     }
     return id;
   };
-  const pending = (tool === "place" && stamp) || (tool === "image" && pendingImage);
+  const pending = tool === "place" && stamp;
 
   const onDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     tap.current = null;
     // A finger on the page with nothing to draw scrolls it: a tap (not a
     // scroll, which the browser takes over) clears the selection when lifted.
-    if (e.pointerType === "touch" && (tool === "select" || tool === "editText" || (tool === "place" && !pending))) {
+    if (e.pointerType === "touch" && (tool === "select" || (tool === "place" && !pending))) {
       tap.current = { x: e.clientX, y: e.clientY };
       return;
     }
@@ -537,7 +337,7 @@ export function Editor({
       return;
     }
     if (tool === "text") {
-      const it: EditorItem = { id: uid(), page, kind: "text", x: p.x, y: p.y, w: 0.25, h: 0.04, text: "", fontSize: style.fontSize, color: style.color, bold: style.bold, font: style.font, ...(style.opacity < 1 ? { opacity: style.opacity } : {}) };
+      const it: EditorItem = { id: uid(), page, kind: "text", x: p.x, y: p.y, w: 0.25, h: 0.04, text: "", fontSize: style.fontSize, color: style.color, bold: style.bold, font: style.font };
       items.set((l) => [...l, it]);
       early.current = { id: it.id, text: "", at: e.timeStamp };
       setSel(it.id);
@@ -545,27 +345,22 @@ export function Editor({
       setTool("select");
       return;
     }
-    if (tool === "select" || tool === "place" || tool === "editText") {
+    if (tool === "select" || tool === "place") {
       setSel(null);
       setEditing(null);
       return;
     }
     const fixed = POINT_SIZES[tool];
     if (fixed) {
-      const [pw, ph] = tool === "stamp" ? stampSize(stampPick.shape, stampLines(stampPick.sub).length) : fixed;
+      const [pw, ph] = fixed;
       const w = pw / (size?.w ?? 612), h = ph / (size?.h ?? 792);
-      const stamp = tool === "stamp" ? { text: stampPick.text || t(`ed.stamp.${STAMPS[0][0]}`), color: stampPick.color, ...(stampPick.shape !== "box" ? { shape: stampPick.shape } : {}), ...(stampLines(stampPick.sub).length ? { sub: stampPick.sub } : {}) } : null;
       const it: EditorItem = {
         id: uid(), page, kind: tool as EditorItem["kind"], x: Math.max(0, Math.min(1 - w, p.x - w / 2)), y: Math.max(0, Math.min(1 - h, p.y - h / 2)), w, h,
-        color: stamp?.color ?? (tool === "note" ? "#facc15" : tool === "check" ? "#12a37f" : tool === "cross" ? "#d33f6a" : style.color),
-        text: stamp?.text ?? (tool === "note" ? "" : undefined),
-        ...(stamp?.shape ? { shape: stamp.shape } : {}), ...(stamp?.sub ? { sub: stamp.sub } : {}),
+        color: tool === "check" ? "#12a37f" : tool === "cross" ? "#d33f6a" : style.color,
       };
       items.set((l) => [...l, it]);
       setSel(it.id);
-      // A note's text is typed next, in the panel; marks keep the tool for the next one.
-      if (tool === "note" || tool === "stamp") setTool("select");
-      if (tool === "note") focusItem.current = "note-text";
+      // Marks keep the tool for the next one.
       return;
     }
     if (tool === "crop") {
@@ -582,39 +377,13 @@ export function Editor({
     const kind = tool as EditorItem["kind"];
     const it: EditorItem = {
       id: uid(), page, kind, x: p.x, y: p.y, w: 0, h: 0,
-      // A highlight is yellow unless a colour other than the default ink was picked.
-      color: tool === "highlight" ? (style.color === COLORS[0] ? "#facc15" : style.color) : tool === "link" ? "#2f6fed" : style.color, fill: tool === "rect" || tool === "ellipse" ? style.fill : null, stroke: style.stroke,
-      ...(["rect", "ellipse", "line", "path", "arrow"].includes(tool) && style.opacity < 1 ? { opacity: style.opacity } : {}),
-      points: tool === "path" || tool === "line" || tool === "arrow" || tool === "erase" ? [[p.x, p.y], [p.x, p.y]] : undefined,
-      ...(tool === "erase" ? { stroke: eraserSize } : {}),
+      color: style.color, fill: null, stroke: style.stroke,
+      points: tool === "line" ? [[p.x, p.y], [p.x, p.y]] : undefined,
       ...(isFieldKind(kind) ? newField(kind, items.value.filter((i) => i.kind === kind).length, t) : {}),
     };
     items.set((l) => [...l, it]);
     // A stroke being drawn isn't selected: no frame grows around it as the pen moves.
-    setSel(["path", "line", "arrow", "erase"].includes(kind) ? null : it.id);
-    if (kind === "erase") {
-      setErasing(it.id);
-      const hit = touchedBy(page, [[p.x, p.y]], eraserSize / 2);
-      eraseMode.current = hit.length ? "items" : "page";
-      if (hit.length) items.set((l) => l.filter((o) => !hit.includes(o.id)), false);
-      // The page as shown, to read the paper's colour from.
-      const im = pageImg.current;
-      paper.current = null;
-      if (im?.complete && im.naturalWidth) {
-        const cv = document.createElement("canvas");
-        cv.width = Math.round(width);
-        cv.height = Math.round(height);
-        const ctx = cv.getContext("2d", { willReadFrequently: true });
-        try {
-          ctx?.drawImage(im, 0, 0, cv.width, cv.height);
-          paper.current = ctx;
-        } catch {
-          // Not readable: the wipe is white.
-        }
-      }
-      wiped.current.set(it.id, []);
-      if (eraseMode.current === "page") wipeTo(it.id, [p.x, p.y], [p.x, p.y]);
-    }
+    setSel(kind === "line" ? null : it.id);
     drag.current = { kind: "new", id: it.id, x0: p.x, y0: p.y };
   };
 
@@ -644,15 +413,7 @@ export function Editor({
     if (d.kind === "new" && d.id) {
       const it = items.value.find((i) => i.id === d.id);
       if (!it) return;
-      if (it.kind === "erase") {
-        const last = it.points?.[it.points.length - 1] ?? [p.x, p.y];
-        const r = eraserSize / 2;
-        const hit = touchedBy(page, along([last, [p.x, p.y]], r), r, it.id);
-        items.set((l) => l.filter((o) => !hit.includes(o.id)).map((o) => (o.id === it.id ? { ...o, points: [...(o.points ?? []), [p.x, p.y]] } : o)), false);
-        if (hit.includes(sel ?? "")) setSel(null);
-        if (eraseMode.current === "page") wipeTo(it.id, last, [p.x, p.y]);
-      } else if (it.kind === "path") patch(d.id, { points: [...(it.points ?? []), [p.x, p.y]] }, false);
-      else if (it.kind === "line" || it.kind === "arrow") patch(d.id, { points: [[d.x0, d.y0], [p.x, p.y]], ...box }, false);
+      if (it.kind === "line") patch(d.id, { points: [[d.x0, d.y0], [p.x, p.y]], ...box }, false);
       else patch(d.id, box, false);
       return;
     }
@@ -677,156 +438,6 @@ export function Editor({
         patch(d.id, r, false);
       }
     }
-  };
-
-  // The Eraser, once lifted: what was drawn or added here that the stroke
-  // touched goes; if it touched none of that, the stroke erases the page
-  // itself, along its path (saving empties it: edit.ts erase areas), shown
-  // by the preview. Either way it's one step to undo.
-  // The points a brush of radius r (in points) covers along raw, filled in
-  // between the ones the pointer reported, so a quick swipe can't jump over a thin line.
-  const along = (raw: [number, number][], r: number) => {
-    const pw = size?.w ?? 612, ph = size?.h ?? 792;
-    const pts: [number, number][] = raw.slice(0, 1);
-    for (let k = 1; k < raw.length; k++) {
-      const [ax, ay] = raw[k - 1], [bx, by] = raw[k];
-      const steps = Math.max(1, Math.ceil(Math.hypot((bx - ax) * pw, (by - ay) * ph) / Math.max(1, r * 0.5)));
-      for (let j = 1; j <= steps; j++) pts.push([ax + ((bx - ax) * j) / steps, ay + ((by - ay) * j) / steps]);
-    }
-    return pts;
-  };
-
-  // What was drawn or added on page pg that a brush of radius r at pts touches.
-  const touchedBy = (pg: number, pts: [number, number][], r: number, skip?: string) => {
-    const pw = size?.w ?? 612, ph = size?.h ?? 792;
-    const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot((ax - bx) * pw, (ay - by) * ph);
-    const segDist = (px: number, py: number, [ax, ay]: [number, number], [bx, by]: [number, number]) => {
-      const vx = (bx - ax) * pw, vy = (by - ay) * ph, wx = (px - ax) * pw, wy = (py - ay) * ph;
-      const len = vx * vx + vy * vy;
-      const k = len ? Math.max(0, Math.min(1, (wx * vx + wy * vy) / len)) : 0;
-      return Math.hypot(wx - k * vx, wy - k * vy);
-    };
-    const touches = (o: EditorItem) => {
-      if (o.page !== pg || o.id === skip || isContent(o) || o.kind === "erase") return false;
-      if ((o.kind === "path" || o.kind === "line" || o.kind === "arrow") && o.points?.length) {
-        const reach = r + (o.stroke ?? 2) / 2;
-        return pts.some(([px, py]) => o.points!.some((q, k) => (k ? segDist(px, py, o.points![k - 1], q) : dist(px, py, q[0], q[1])) <= reach));
-      }
-      const mx = r / pw, my = r / ph;
-      return pts.some(([px, py]) => px >= o.x - mx && px <= o.x + o.w + mx && py >= o.y - my && py <= o.y + o.h + my);
-    };
-    return items.value.filter(touches).map((o) => o.id);
-  };
-
-  // The colour of the paper around (x, y) on the page as shown, r pixels out:
-  // the lighter middle of a ring of samples, so the text the ring crosses doesn't count.
-  const paperAround = (x: number, y: number, r: number) => {
-    const ctx = paper.current;
-    if (!ctx) return "#ffffff";
-    const seen: [number, number, number][] = [];
-    for (let k = 0; k < 12; k++) {
-      const sx = Math.round(x + Math.cos((k * Math.PI) / 6) * r), sy = Math.round(y + Math.sin((k * Math.PI) / 6) * r);
-      if (sx < 0 || sy < 0 || sx >= ctx.canvas.width || sy >= ctx.canvas.height) continue;
-      const d = ctx.getImageData(sx, sy, 1, 1).data;
-      seen.push([d[0], d[1], d[2]]);
-    }
-    if (!seen.length) return "#ffffff";
-    seen.sort((a, b) => a[0] + a[1] + a[2] - (b[0] + b[1] + b[2]));
-    const [cr, cg, cb] = seen[Math.floor(seen.length * 0.7)];
-    return `rgb(${cr} ${cg} ${cb})`;
-  };
-
-  // Paints the wipe: every stroke not yet in the preview, the one under way included.
-  const paintWipe = () => {
-    const cv = wipe.current;
-    if (!cv) return;
-    const dpr = window.devicePixelRatio || 1;
-    if (cv.width !== Math.round(width * dpr) || cv.height !== Math.round(height * dpr)) {
-      cv.width = Math.round(width * dpr);
-      cv.height = Math.round(height * dpr);
-    }
-    const ctx = cv.getContext("2d");
-    if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    const shown = shownKey.current;
-    for (const it of items.value) {
-      const segs = wiped.current.get(it.id);
-      if (!segs || it.page !== page || (it.id !== erasing && shown.includes(`"${it.id}"`))) continue;
-      for (const s of segs) {
-        ctx.strokeStyle = s.c;
-        ctx.lineWidth = s.w * ptToPx;
-        ctx.beginPath();
-        ctx.moveTo(s.a[0] * width, s.a[1] * height);
-        ctx.lineTo(s.b[0] * width, s.b[1] * height);
-        ctx.stroke();
-      }
-    }
-  };
-
-  // Undo, redo, another page or a new size: the wipe drawn again for what's there now.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => paintWipe(), [items.value, page, width, height]);
-
-  // One more bit of the stroke under way, from a to b, wiped at once.
-  const wipeTo = (id: string, a: [number, number], b: [number, number]) => {
-    const segs = wiped.current.get(id);
-    const ctx = wipe.current?.getContext("2d");
-    if (!segs) return;
-    const r = (eraserSize / 2) * ptToPx;
-    const s = { c: paperAround(b[0] * width, b[1] * height, r * 1.5 + 2), w: eraserSize, a, b };
-    segs.push(s);
-    if (!ctx) return;
-    const dpr = window.devicePixelRatio || 1;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.lineCap = "round";
-    ctx.strokeStyle = s.c;
-    ctx.lineWidth = s.w * ptToPx;
-    ctx.beginPath();
-    ctx.moveTo(a[0] * width, a[1] * height);
-    ctx.lineTo(b[0] * width, b[1] * height);
-    ctx.stroke();
-  };
-
-  const finishErase = (it: EditorItem) => {
-    setErasing(null);
-    // Distances in points, so the brush is round on the page.
-    const r = (it.stroke ?? eraserSize) / 2;
-    const pts = along(it.points ?? [], r);
-    const hit = touchedBy(it.page, pts, r, it.id);
-    const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
-    items.set((l) => {
-      const rest = l.filter((o) => !hit.includes(o.id));
-      if (hit.length) return rest.filter((o) => o.id !== it.id);
-      return rest.map((o) => (o.id === it.id ? { ...o, x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) } : o));
-    }, false);
-    if (hit.includes(sel ?? "")) setSel(null);
-  };
-
-  // What a loop's choice does to the area it went round, as one step to undo.
-  const applyLasso = (what: "highlight" | "whiteout" | "erase") => {
-    if (!lasso) return;
-    const { page: pg, box } = lasso;
-    setLasso(null);
-    applyArea(what, pg, box);
-  };
-  const applyArea = (what: "highlight" | "whiteout" | "erase", pg: number, box: FracRect) => {
-    if (what === "erase") {
-      const pw = size?.w ?? 612, ph = size?.h ?? 792;
-      const wide = box.w * pw >= box.h * ph;
-      const mid = wide ? box.y + box.h / 2 : box.x + box.w / 2;
-      const points: [number, number][] = wide ? [[box.x, mid], [box.x + box.w, mid]] : [[mid, box.y], [mid, box.y + box.h]];
-      const it: EditorItem = { id: uid(), page: pg, kind: "erase", ...box, color: "#000000", fill: null, stroke: wide ? box.h * ph : box.w * pw, points };
-      items.set((l) => [...l, it]);
-      poof(pg, box);
-      finishErase(it);
-      return;
-    }
-    const it: EditorItem = { id: uid(), page: pg, kind: what, ...box, color: what === "highlight" ? "#facc15" : "#ffffff", fill: null, stroke: style.stroke };
-    items.set((l) => [...l, it]);
-    setSel(it.id);
   };
 
   const onUp = (e?: React.PointerEvent) => {
@@ -855,57 +466,18 @@ export function Editor({
     if (d.kind === "new" && d.id) {
       const it = items.value.find((i) => i.id === d.id);
       if (!it) return;
-      if (it.kind === "erase") {
-        // Started on something drawn: that's gone already, and the page is left as it was.
-        if (eraseMode.current === "items") {
-          setErasing(null);
-          wiped.current.delete(it.id);
-          items.set((l) => l.filter((o) => o.id !== it.id), false);
-          return;
-        }
-        finishErase(it);
-        return;
-      }
-      // Scribbled over something with the pen: crossed out, as on paper. The
-      // scribble becomes an eraser stroke along its band, as wide as the band.
-      if (it.kind === "path" && it.points) {
-        const pw = size?.w ?? 612, ph = size?.h ?? 792;
-        const box = scratchOut(it.points.map(([a, b]) => [a * pw, b * ph]));
-        if (box) {
-          const wide = box.w >= box.h;
-          const band = (wide ? box.h : box.w) + 6;
-          const mid = wide ? (box.y + box.h / 2) / ph : (box.x + box.w / 2) / pw;
-          const ends: [number, number][] = wide ? [[box.x / pw, mid], [(box.x + box.w) / pw, mid]] : [[mid, box.y / ph], [mid, (box.y + box.h) / ph]];
-          const erase: EditorItem = { ...it, kind: "erase", color: "#000000", fill: null, stroke: Math.max(band, eraserSize), points: ends };
-          items.set((l) => l.map((o) => (o.id === it.id ? erase : o)), false);
-          poof(it.page, { x: box.x / pw, y: box.y / ph, w: box.w / pw, h: box.h / ph });
-          haptic("done");
-          finishErase(erase);
-          return;
-        }
-        // A loop around something: it's picked, and the choices show beside it.
-        const ring = toolId === "edit" ? loop(it.points.map(([a, b]) => [a * pw, b * ph])) : null;
-        if (ring) {
-          items.set((l) => l.filter((o) => o.id !== it.id), false);
-          setLasso({ page: it.page, box: { x: ring.x / pw, y: ring.y / ph, w: ring.w / pw, h: ring.h / ph } });
-          haptic();
-          return;
-        }
-      }
-      // A click without a drag drops a default-sized shape.
-      // A click without a drag: areas (erase, white-out, marks, links) aren't made at all, so a stray click changes nothing.
-      if (["whiteout", "highlight", "underline", "strike", "link", "line", "arrow"].includes(it.kind) && it.w < 0.01 && it.h < 0.006) {
+      // A click without a drag: a line isn't made at all, so a stray click changes nothing.
+      if (it.kind === "line" && it.w < 0.01 && it.h < 0.006) {
         items.set((l) => l.filter((x) => x.id !== it.id), false);
         setSel(null);
         return;
       }
-      if (it.kind !== "path" && it.kind !== "line" && it.kind !== "arrow" && (it.w < 0.01 || it.h < 0.006)) {
-        const def = isFieldKind(it.kind) ? fieldSize(it, (size?.w ?? 1) / (size?.h ?? 1.414))
-          : it.kind === "link" || it.kind === "underline" || it.kind === "strike" ? { w: 0.25, h: 0.025 } : { w: 0.18, h: 0.08 };
+      // A click without a drag drops a default-sized box.
+      if (it.kind !== "line" && (it.w < 0.01 || it.h < 0.006)) {
+        const def = isFieldKind(it.kind) ? fieldSize(it, (size?.w ?? 1) / (size?.h ?? 1.414)) : { w: 0.18, h: 0.08 };
         patch(it.id, def, false);
       }
-      if (it.kind === "link") focusItem.current = "link-url";
-      if ((it.kind === "path" || it.kind === "line" || it.kind === "arrow") && it.points) {
+      if (it.kind === "line" && it.points) {
         const xs = it.points.map((q) => q[0]), ys = it.points.map((q) => q[1]);
         patch(it.id, { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }, false);
       }
@@ -915,7 +487,7 @@ export function Editor({
   // A click on a text that is already chosen, without dragging it, is the way into it.
   const again = useRef<{ id: string; x: number; y: number } | null>(null);
   const startItemDrag = (e: React.PointerEvent, it: EditorItem, kind: "move" | "resize") => {
-    if (tool !== "select" && tool !== "place" && tool !== "editText") return;
+    if (tool !== "select" && tool !== "place") return;
     e.stopPropagation();
     if (editing === it.id && kind === "move") return;
     again.current = kind === "move" && sel === it.id && it.kind === "text" && e.pointerType !== "touch" && !e.shiftKey ? { id: it.id, x: e.clientX, y: e.clientY } : null;
@@ -976,7 +548,6 @@ export function Editor({
       drag.current = null;
       tap.current = null;
       if (d?.kind === "new" && d.id) items.set((l) => l.filter((o) => o.id !== d.id), false);
-      setErasing(null);
       const m = mid(e);
       pinch = begin(m.x, m.y, gap(e));
     };
@@ -1044,14 +615,8 @@ export function Editor({
         if (e.shiftKey) { items.redo(); marks.redo(); } else { items.undo(); marks.undo(); }
       } else if ((e.key === "Delete" || e.key === "Backspace") && sel) {
         e.preventDefault();
-        // The page's own text is deleted from the file, not just from the list.
-        const it = items.value.find((i) => i.id === sel);
-        if (it?.kind === "textEdit") patch(sel, { text: "" });
-        else if (it && isContent(it)) patch(sel, { removed: true });
-        else {
-          items.set((l) => l.filter((i) => i.id !== sel));
-          setSel(null);
-        }
+        items.set((l) => l.filter((i) => i.id !== sel));
+        setSel(null);
       } else if (sel && e.key.startsWith("Arrow")) {
         e.preventDefault();
         const step = e.shiftKey ? 0.01 : 0.002;
@@ -1177,116 +742,6 @@ export function Editor({
     setCrops((mp) => new Map(mp).set(options.cropScope === "current" ? page : -1, r));
   };
 
-  const readScan = async () => {
-    const at = page;
-    setScanRead({ page: at, state: "busy" });
-    try {
-      const { scanLines } = await import("@/lib/pdf/scanedit");
-      const { lines, turned } = await scanLines(file, at, scanLang);
-      setContent((c) => (c && c.page === at ? { ...c, scan: lines } : c));
-      setScanRead({ page: at, state: turned ? "turned" : lines.length ? "done" : "none" });
-    } catch {
-      setScanRead({ page: at, state: "failed" });
-    }
-  };
-
-  // Find and replace: every page's paragraphs (scans aside), each changed one
-  // becoming a change to it, all in one step to undo. A paragraph already
-  // changed is searched as it is now.
-  const replaceAll = async (find: string, replace: string, o: { matchCase: boolean; wholeWord: boolean }) => {
-    const [{ listContent }, { searchPattern }] = await Promise.all([import("@/lib/pdf/edit"), import("@/lib/pdf/security")]);
-    const re = searchPattern(find, o);
-    const now = items.value;
-    const add: EditorItem[] = [];
-    const texts = new Map<string, string>();
-    let n = 0;
-    const pages = new Set<number>();
-    for (let p = 0; p < sizes.length; p++) {
-      const c = pageContent?.page === p ? pageContent : await listContent(file, p).catch(() => null);
-      for (const para of c?.paragraphs ?? []) {
-        if (para.invisible) continue;
-        const have = now.find((i) => i.page === p && isFor(i, { para }));
-        if (have?.removed) continue;
-        const was = have?.text ?? para.text;
-        let hits = 0;
-        const next = was.replace(re, () => (hits++, replace));
-        if (!hits) continue;
-        n += hits;
-        pages.add(p);
-        if (have) texts.set(have.id, next);
-        else add.push({ ...itemFor(p, { para }), text: next });
-      }
-    }
-    if (n) items.set((l) => [...l.map((i) => (texts.has(i.id) ? { ...i, text: texts.get(i.id), marks: moveMarks(i.marks, i.text ?? "", texts.get(i.id)!) } : i)), ...add]);
-    return { n, pages: pages.size };
-  };
-
-  // ── Select area: what's wholly inside a box on this page (paragraphs and objects).
-  const inArea = (box: FracRect) => (pageContent ? targetsOf(pageContent).filter((x) => {
-    if ("scan" in x) return false;
-    // Where it is now: moved already, or as the page has it.
-    const it = items.value.find((i) => i.page === page && isFor(i, x));
-    if (it?.removed) return false;
-    const b = it ?? boxOf(x), tol = 0.002;
-    return b.x >= box.x - tol && b.y >= box.y - tol && b.x + b.w <= box.x + box.w + tol && b.y + b.h <= box.y + box.h + tol;
-  }) : []);
-  // Each of them as an editor item: the one already changing it, or a new one.
-  const areaItems = (box: FracRect) => inArea(box).map((x) => items.value.find((i) => i.page === page && isFor(i, x)) ?? itemFor(page, x));
-  const areaMove = useRef<Map<string, { x: number; y: number }> | null>(null);
-
-  // ── A picture's crop: the frame (fractions of its box) while it's chosen.
-  const [cropping, setCropping] = useState<{ id: string; frame: FracRect } | null>(null);
-  if (cropping && cropping.id !== sel) setCropping(null);
-  const crop = (go: "start" | "apply" | "cancel") => {
-    if (!selected) return;
-    if (go === "start") return setCropping({ id: selected.id, frame: { x: 0, y: 0, w: 1, h: 1 } });
-    const f = cropping?.frame;
-    setCropping(null);
-    if (go !== "apply" || !f || (f.x < 1e-3 && f.y < 1e-3 && f.w > 0.999 && f.h > 0.999)) return;
-    // The new cut, of what's shown now (an earlier crop's part): of the source picture, and on the page.
-    const c = selected.crop ?? { x: 0, y: 0, w: 1, h: 1 };
-    patch(selected.id, {
-      crop: { x: c.x + f.x * c.w, y: c.y + f.y * c.h, w: f.w * c.w, h: f.h * c.h },
-      x: selected.x + f.x * selected.w, y: selected.y + f.y * selected.h, w: f.w * selected.w, h: f.h * selected.h,
-    });
-  };
-  const areaDelete = (box: FracRect) => {
-    const list = areaItems(box);
-    const ids = new Set(list.map((i) => i.id));
-    items.set((l) => [...l.map((i) => (ids.has(i.id) ? { ...i, removed: true } : i)), ...list.filter((i) => !l.includes(i)).map((i) => ({ ...i, removed: true }))]);
-    setSel(null);
-  };
-  const areaMoveStart = (box: FracRect) => {
-    const list = areaItems(box).filter((i) => !i.removed);
-    if (!list.length) return false;
-    areaMove.current = new Map(list.map((i) => [i.id, { x: i.x, y: i.y }]));
-    // One step to undo: the items picked up, as they were.
-    items.set((l) => [...l, ...list.filter((i) => !l.includes(i))]);
-    setSel(null);
-    return true;
-  };
-  const areaMoveBy = (dx: number, dy: number) => {
-    const from = areaMove.current;
-    if (!from) return;
-    items.set((l) => l.map((i) => {
-      const o = from.get(i.id);
-      return o ? { ...i, x: o.x + dx, y: o.y + dy } : i;
-    }), false);
-  };
-
-  // ── Edit content: picking a paragraph or object starts a change to it
-  // (one that changes nothing until something is changed).
-  const pickContent = (x: ContentTarget, edit: boolean) => {
-    const have = items.value.find((i) => i.page === page && isFor(i, x));
-    const id = have?.id ?? itemFor(page, x).id;
-    if (!have) {
-      const it = { ...itemFor(page, x), id };
-      items.set((l) => [...l, it], false);
-    }
-    setSel(id);
-    setEditing(edit && "para" in x ? id : null);
-  };
-
   const run = () => {
     onRun(async (progress) => {
       const edit = await import("@/lib/pdf/edit");
@@ -1354,32 +809,11 @@ export function Editor({
     toolId === "redact" ? marks.value.length > 0 :
     toolId === "crop" ? [...crops.values()].some((r) => r.w > 0.02 && r.h > 0.02) :
     toolId === "forms" || (toolId === "sign" && cert) ? true :
-    items.value.some((i) => !isContent(i) || contentChanged(i)) && !(previewState.key === previewKey && previewState.error);
+    items.value.length > 0;
 
   // `group` starts a new group in the toolbar.
   const tools: { id: EdTool; icon: React.ReactNode; label: string; group?: boolean }[] = useMemo(() => {
     const base = [{ id: "select" as EdTool, icon: <MousePointer2 size={18} />, label: t("ed.select") }];
-    if (toolId === "edit") return [...base,
-      { id: "editText", icon: <LetterText size={18} />, label: t("ed.editContent") },
-      { id: "area", icon: <SquareDashedMousePointer size={18} />, label: t("ed.area") },
-      { id: "text", icon: <Type size={18} />, label: t("ed.text"), group: true },
-      { id: "image", icon: <ImagePlus size={18} />, label: t("ed.image") },
-      { id: "stamp", icon: <Stamp size={18} />, label: t("ed.stampText") },
-      { id: "note", icon: <StickyNote size={18} />, label: t("ed.note") },
-      { id: "link", icon: <Link2 size={18} />, label: t("ed.link") },
-      { id: "rect", icon: <Square size={18} />, label: t("ed.rect"), group: true },
-      { id: "ellipse", icon: <Circle size={18} />, label: t("ed.ellipse") },
-      { id: "line", icon: <Minus size={18} />, label: t("ed.line") },
-      { id: "arrow", icon: <ArrowUpRight size={18} />, label: t("ed.arrow") },
-      { id: "path", icon: <Pencil size={18} />, label: t("ed.draw") },
-      { id: "highlight", icon: <Highlighter size={18} />, label: t("ed.highlight"), group: true },
-      { id: "underline", icon: <UnderlineIcon size={18} />, label: t("ed.underline") },
-      { id: "strike", icon: <Strikethrough size={18} />, label: t("ed.strike") },
-      { id: "check", icon: <Check size={18} />, label: t("ed.check") },
-      { id: "cross", icon: <X size={18} />, label: t("ed.cross") },
-      { id: "erase", icon: <Eraser size={18} />, label: t("ed.erase"), group: true },
-      { id: "whiteout", icon: <Brush size={18} />, label: t("ed.whiteout") },
-    ];
     // Signing a paper form: text, ticks and crosses in its boxes, a line through what doesn't apply.
     const marks = [
       { id: "check" as EdTool, icon: <Check size={18} />, label: t("ed.check") },
@@ -1403,18 +837,8 @@ export function Editor({
     return [{ id: "crop", icon: <CropIcon size={18} />, label: t("tool.crop.name") }];
   }, [toolId, t]);
 
-  // Each tool's own pointer: a pencil draws, the Eraser is a circle its size, text gets a caret.
-  const svgCursor = (svg: string, x: number, y: number, fallback: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${x} ${y}, ${fallback}`;
-  const pen = (paths: string) => svgCursor(`<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='white' stroke='black' stroke-width='1.6' stroke-linejoin='round'>${paths}</svg>`, 2, 22, "crosshair");
-  const eraserPx = Math.max(6, Math.min(120, Math.round(eraserSize * ptToPx)));
-  const cursor =
-    tool === "select" || tool === "editText" ? "default"
-    : tool === "text" ? "text"
-    : tool === "path" ? pen("<path d='M3 21l1.5-5L16 4.5a2.1 2.1 0 013 3L7.5 19z'/><path d='M14 6.5l3 3' fill='none'/>")
-    : tool === "highlight" ? pen("<path d='M3 21l3-1 1-3 9-9 3 3-9 9-3 1z' fill='#facc15'/><path d='M13 6l5 5' fill='none'/>")
-    : tool === "erase" ? svgCursor(`<svg xmlns='http://www.w3.org/2000/svg' width='${eraserPx + 2}' height='${eraserPx + 2}'><circle cx='${eraserPx / 2 + 1}' cy='${eraserPx / 2 + 1}' r='${eraserPx / 2}' fill='rgba(255,255,255,0.35)' stroke='black' stroke-width='1'/></svg>`, eraserPx / 2 + 1, eraserPx / 2 + 1, "cell")
-    : tool === "note" || tool === "stamp" || tool === "check" || tool === "cross" ? "copy"
-    : "crosshair";
+  // Each tool's own pointer: text gets a caret, a mark a copy pointer.
+  const cursor = tool === "select" ? "default" : tool === "text" ? "text" : tool === "check" || tool === "cross" ? "copy" : "crosshair";
 
   const placeLabel = t("ed.placeCentre");
   // Side by side in the phone bar: Cancel keeps its whole label, the action
@@ -1440,9 +864,7 @@ export function Editor({
                   aria-pressed={tool === x.id} title={x.label}
                   onClick={(e) => {
                     setTool(x.id);
-                    if (x.id === "area") { setSel(null); setEditing(null); }
                     showInRow(e.currentTarget);
-                    if (x.id === "image") imageInput.current?.click();
                   }}>
                   {x.icon}
                   <span className="line-clamp-2 w-full break-words text-center">{x.label}</span>
@@ -1450,15 +872,6 @@ export function Editor({
               </span>
             ))}
           </ToolRow>
-          <input ref={imageInput} type="file" accept="image/*" hidden onChange={async (e) => {
-            const f = e.target.files?.[0];
-            e.target.value = "";
-            if (!f) return;
-            const url = await new Promise<string>((r) => { const fr = new FileReader(); fr.onload = () => r(String(fr.result)); fr.readAsDataURL(f); });
-            const bmp = await createImageBitmap(f);
-            setPendingImage({ url, ratio: bmp.height / bmp.width });
-            setTool("image");
-          }} />
           <button className="icon-btn" aria-label={t("ed.undo")} title={t("ed.undo")} disabled={!items.canUndo && !marks.canUndo} onClick={() => { items.undo(); marks.undo(); }}><Undo2 size={18} /></button>
           <button className="icon-btn" aria-label={t("ed.redo")} title={t("ed.redo")} disabled={!items.canRedo && !marks.canRedo} onClick={() => { items.redo(); marks.redo(); }}><Redo2 size={18} /></button>
           {/* Zoom: on a phone, pinching does it, and the tools need the room. */}
@@ -1483,18 +896,16 @@ export function Editor({
             data-stage
             className="relative mx-auto select-none bg-white data-[drawing]:[&_[data-item]]:pointer-events-none shadow-[0_0_0_1px_var(--line),0_8px_24px_rgb(0_0_0/0.08)]"
             // A finger scrolls the page unless a tool draws with it; two fingers zoom (below).
-            style={{ width, height, cursor, touchAction: ["select", "editText", "place"].includes(tool) && !pending ? "pan-x pan-y" : "none" }}
+            style={{ width, height, cursor, touchAction: ["select", "place"].includes(tool) && !pending ? "pan-x pan-y" : "none" }}
             // With a tool that draws or places, what's already on the page lets the pointer through: the tool's own pointer stays, and it draws over them.
-            data-drawing={!["select", "editText", "place"].includes(tool) || undefined}
+            data-drawing={!["select", "place"].includes(tool) || undefined}
             data-tool={tool}
             onPointerDown={onDown}
             onPointerMove={onMove}
             onPointerUp={onUp}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {img && <img ref={pageImg} src={img} alt="" draggable={false} data-preview={img !== original || undefined} className="absolute inset-0 h-full w-full"
-              onLoad={() => { shownKey.current = img !== original && preview ? preview.key : ""; paintWipe(); }} />}
-            <canvas ref={wipe} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
+            {original && <img src={original} alt="" draggable={false} className="absolute inset-0 h-full w-full" />}
 
             {/* Existing form fields */}
             {toolId === "forms" && fields.filter((f) => f.page === page && f.rect).map((f) => (
@@ -1515,27 +926,6 @@ export function Editor({
             {suggestions.filter((s) => s.page === page).map((s) => (
               <SuggestionBox key={s.id} s={s} onAccept={() => void acceptSuggestions([s])} onReject={() => setSuggestions((l) => l.filter((x) => x !== s))} />
             ))}
-
-            {/* Just crossed out: dust where it was */}
-            {poofs.filter((x) => x.page === page).map((x) => (
-              <span key={x.id} aria-hidden data-poof className="poof pointer-events-none absolute"
-                style={{ left: `${x.box.x * 100}%`, top: `${x.box.y * 100}%`, width: `${x.box.w * 100}%`, height: `${x.box.h * 100}%` }}>
-                {Array.from({ length: 10 }, (_, k) => <i key={k} style={{ "--k": k } as React.CSSProperties} />)}
-              </span>
-            ))}
-
-            {/* A loop's area, and what to do with it */}
-            {lasso && lasso.page === page && tool === "path" && (
-              <div data-lasso className="lasso pointer-events-none absolute"
-                style={{ left: `${lasso.box.x * 100}%`, top: `${lasso.box.y * 100}%`, width: `${lasso.box.w * 100}%`, height: `${lasso.box.h * 100}%` }}>
-                <div role="toolbar" aria-label={t("ed.loopActions")} className="lasso-bar pointer-events-auto" onPointerDown={(e) => e.stopPropagation()}>
-                  <button type="button" onClick={() => applyLasso("highlight")}><Highlighter size={15} /> {t("ed.highlight")}</button>
-                  <button type="button" onClick={() => applyLasso("erase")}><Eraser size={15} /> {t("ed.lassoErase")}</button>
-                  <button type="button" onClick={() => applyLasso("whiteout")}><Square size={15} /> {t("ed.whiteout")}</button>
-                  <button type="button" aria-label={t("nav.close")} onClick={() => setLasso(null)}><X size={15} /></button>
-                </div>
-              </div>
-            )}
 
             {/* Redaction marks */}
             {pageMarks.map((m) => {
@@ -1570,45 +960,12 @@ export function Editor({
               }} />
             )}
 
-            {/* The page's own content, to click and change */}
-            {tool === "editText" && pageContent && (
-              <ContentLayer content={pageContent} items={contentItems} sel={sel} editing={editing} stage={stage} ptToPx={ptToPx} pageHeight={height}
-                onPick={pickContent} onSelect={setSel} onEdit={(id) => { setEditing(id); if (!id) setRange(null); }} onRange={setRange} onBold={toggleBold} fonts={runFonts?.page === page ? runFonts.runs : null}
-                cropping={cropping?.id} cropFrame={cropping?.frame} onCropFrame={(frame) => setCropping((c) => (c ? { ...c, frame } : c))}
-                update={(id, p, record) => patch(id, p, record)} snapshot={() => items.set((l) => [...l])} />
-            )}
-
-            {movedSpots && movedSpots.map((m, k) => (
-              <span key={k} aria-hidden data-moved-spot className="pointer-events-none absolute z-[6] rounded-sm outline-dashed outline-2 outline-[var(--danger)] bg-[color-mix(in_oklab,var(--danger)_12%,transparent)]"
-                style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%`, width: `${m.w * 100}%`, height: `${m.h * 100}%` }} />
-            ))}
-            {tool === "area" && (
-              <AreaSelect page={page} img={img} count={(b) => inArea(b).length}
-                onAction={(what, b) => (what === "delete" ? areaDelete(b) : applyArea(what, page, b))}
-                onMoveStart={areaMoveStart} onMove={areaMoveBy} onMoveEnd={() => { areaMove.current = null; }} />
-            )}
-
             {/* Items */}
             <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1000 1000" preserveAspectRatio="none">
-              {pageItems.filter((i) => i.kind === "path" || i.kind === "line").map((i) => (
+              {pageItems.filter((i) => i.kind === "line").map((i) => (
                 <polyline key={i.id} points={(i.points ?? []).map(([x, y]) => `${x * 1000},${y * 1000}`).join(" ")} fill="none" stroke={i.color} strokeOpacity={i.opacity ?? 1}
                   strokeWidth={(i.stroke ?? 2) * ptToPx} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
               ))}
-            </svg>
-            {/* Arrows, in pixels so their heads keep their shape. */}
-            <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${width} ${height}`}>
-              {pageItems.filter((i) => i.kind === "arrow" && (i.points?.length ?? 0) > 1).map((i) => {
-                const [[ax, ay], [bx, by]] = [i.points![0], i.points![i.points!.length - 1]].map(([x, y]) => [x * width, y * height]);
-                const sw = (i.stroke ?? 2) * ptToPx, len = Math.hypot(bx - ax, by - ay) || 1;
-                const head = Math.min(len * 0.6, Math.max(8 * ptToPx, sw * 4)), ang = Math.atan2(by - ay, bx - ax);
-                const wing = (k: number) => `${bx + Math.cos(ang + Math.PI + k * 0.45) * head},${by + Math.sin(ang + Math.PI + k * 0.45) * head}`;
-                return (
-                  <g key={i.id} fill={i.color} stroke={i.color}>
-                    <line x1={ax} y1={ay} x2={bx - Math.cos(ang) * head * 0.8} y2={by - Math.sin(ang) * head * 0.8} strokeWidth={sw} strokeLinecap="round" />
-                    <polygon points={`${bx},${by} ${wing(1)} ${wing(-1)}`} stroke="none" />
-                  </g>
-                );
-              })}
             </svg>
             {pageItems.map((i) => {
               const isSel = sel === i.id;
@@ -1656,18 +1013,13 @@ export function Editor({
                   </div>
                 );
               }
-              // The Eraser leaves nothing on the page to pick: the wipe shows it, then the preview.
-              if (i.kind === "erase") return null;
-              if (i.kind === "path" || i.kind === "line" || i.kind === "arrow") {
+              if (i.kind === "line") {
                 // A drawing selected shows a light dashed outline, not a box (it isn't one), and no resize handle.
                 return <div key={i.id} {...common} className={`absolute cursor-move rounded-sm ${isSel ? "outline-dashed outline-1 outline-offset-4 outline-[color-mix(in_oklab,var(--accent)_70%,transparent)]" : ""}`} style={{ ...boxStyle, minWidth: 6, minHeight: 6 }} />;
               }
               if (i.kind === "image") {
                 // eslint-disable-next-line @next/next/no-img-element
                 inner = <img src={i.image} alt="" draggable={false} className="h-full w-full" />;
-              }
-              if (i.kind === "underline" || i.kind === "strike") {
-                inner = <span className="absolute inset-x-0" style={{ top: `${i.kind === "underline" ? 94 : 58}%`, height: Math.max(1, Math.min(3, i.h * (size?.h ?? 792) * 0.07) * ptToPx), background: i.color, transform: "translateY(-50%)" }} />;
               }
               if (i.kind === "check" || i.kind === "cross") {
                 inner = (
@@ -1676,32 +1028,7 @@ export function Editor({
                   </svg>
                 );
               }
-              if (i.kind === "stamp") {
-                // Drawn in points, as the saved page has it (stamplayout.ts).
-                const W = i.w * (size?.w ?? 612), H = i.h * (size?.h ?? 792);
-                const L = stampLayout((i.text ?? "").toLocaleUpperCase(), i.sub, i.shape, W, H, i.fontSize ?? Infinity);
-                const ring = (inset: number, bw: number) => i.shape === "round"
-                  ? <ellipse cx={W / 2} cy={H / 2} rx={Math.max(0, W / 2 - inset)} ry={Math.max(0, H / 2 - inset)} strokeWidth={bw} />
-                  : <rect x={inset} y={inset} width={Math.max(0, W - 2 * inset)} height={Math.max(0, H - 2 * inset)} strokeWidth={bw} />;
-                inner = (
-                  <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-full w-full overflow-visible" style={{ opacity: 0.9 }} data-stamp-shape={i.shape ?? "box"}>
-                    <g fill="none" stroke={i.color}>{ring(0, L.border)}{L.inner && ring(L.inner.inset, L.inner.border)}</g>
-                    {L.rows.map((r, n) => (
-                      <text key={n} x={W / 2} y={r.cy + r.size * 0.35} fontSize={fitSize(r.text, r.size, r.maxWidth, r.bold)} textAnchor="middle" fontWeight={r.bold ? 700 : 400} fill={i.color} fontFamily="Helvetica, Arial, sans-serif">{r.text}</text>
-                    ))}
-                  </svg>
-                );
-              }
-              if (i.kind === "note") inner = <StickyNote className="h-full w-full p-[12%] text-ink" strokeWidth={2.2} />;
-              if (i.kind === "link") inner = <Link2 size={14} className="absolute -top-2 -left-2 rounded-full bg-[#2f6fed] p-0.5 text-white" />;
-              const shape: React.CSSProperties =
-                i.kind === "rect" ? { border: `${(i.stroke ?? 2) * ptToPx}px solid ${i.color}`, background: i.fill ?? "transparent", opacity: i.opacity ?? 1 } :
-                i.kind === "ellipse" ? { border: `${(i.stroke ?? 2) * ptToPx}px solid ${i.color}`, background: i.fill ?? "transparent", borderRadius: "50%", opacity: i.opacity ?? 1 } :
-                i.kind === "highlight" ? { background: i.color, opacity: 0.38, mixBlendMode: "multiply" } :
-                i.kind === "whiteout" ? { background: "#fff", boxShadow: isSel ? undefined : "0 0 0 1px rgb(0 0 0 / 0.06)" } :
-                i.kind === "note" ? { background: i.color, borderRadius: 4, boxShadow: "0 1px 3px rgb(0 0 0 / 0.3)" } :
-                i.kind === "link" ? { outline: "1.5px dashed #2f6fed", background: "rgb(47 111 237 / 0.1)" } :
-                isFieldKind(i.kind) ? fieldShape(i.kind) : {};
+              const shape: React.CSSProperties = isFieldKind(i.kind) ? fieldShape(i.kind) : {};
               return (
                 <div key={i.id} {...common} className={`absolute cursor-move ${frame}`} style={{ ...boxStyle, ...shape }}>
                   {inner}
@@ -1732,7 +1059,7 @@ export function Editor({
       {/* Side panel */}
       <aside className="card pe-side" data-open={sheet || undefined} aria-label={t("ed.properties")}>
         <div className="pe-sheet-head">
-          <span className="truncate text-[14px] font-semibold">{selected ? (isContent(selected) ? t("ed.editContent") : t(ITEM_LABELS[selected.kind])) : t("ed.properties")}</span>
+          <span className="truncate text-[14px] font-semibold">{selected ? t(ITEM_LABELS[selected.kind]) : t("ed.properties")}</span>
           <button type="button" className="icon-btn" aria-label={t("nav.close")} onClick={() => setSheet(false)}><X size={18} /></button>
         </div>
         <div className="pe-side-body space-y-5">
@@ -1891,116 +1218,7 @@ export function Editor({
         {/* Style for new and selected items */}
         {selected && isFieldKind(selected.kind) && <FieldSettings item={selected} onChange={(p) => patch(selected.id, p)} />}
 
-        {(tool === "editText" || (selected && isContent(selected))) && (
-          <ContentPanel content={pageContent ?? (tool === "editText" && !pageFailed ? "busy" : null)}
-            failed={pageFailed} onRetry={() => { setContentFailed(null); setContentTry((n) => n + 1); }}
-            item={selected && isContent(selected) ? selected : null} items={contentItems}
-            status={previewState.key === previewKey ? previewState : { busy: changes.length > 0, error: null, note: null }}
-            pageAspect={size ? size.h / size.w : 1.414}
-            scan={scanRead?.page === page ? scanRead.state : "idle"} ocrLang={scanLang} onOcrLang={setScanLang} onReadScan={() => void readScan()} onReplaceAll={replaceAll}
-            onPick={(x, edit) => { setTool("editText"); pickContent(x, edit); }}
-            update={(p, record = true) => selected && patch(selected.id, p, record)}
-            letters={selected?.kind === "paraEdit" ? styleOf(selected.marks, (selected.text ?? "").length, ...lettersOf(selected)) : undefined}
-            onLetters={(p) => selected && styleLetters(selected, p)} onBold={() => selected && toggleBold(selected)}
-            onRange={(r) => setRange(r && selected ? { id: selected.id, ...r } : null)}
-            cropping={Boolean(cropping && selected && cropping.id === selected.id)} onCrop={crop}
-            restore={() => {
-              if (!selected?.source) return;
-              const s = selected.source;
-              patch(selected.id, {
-                x: s.x, y: s.y, w: s.w ?? selected.w, h: s.h ?? selected.h, text: s.was, fontSize: s.size ?? selected.fontSize, color: s.color, fill: s.fill,
-                stroke: s.stroke, align: s.align, family: selected.kind === "scanEdit" ? (s.font as EditorItem["family"]) : undefined, rotate: undefined, flipX: undefined, flipY: undefined, removed: undefined, order: undefined, image: undefined, crop: undefined, marks: undefined,
-              });
-            }} />
-        )}
-
-        {toolId === "edit" && (tool === "erase" || tool === "whiteout" || selected?.kind === "erase" || selected?.kind === "whiteout") && (
-          <p className="rounded-xl bg-surface-2 p-3 text-[13px] text-ink-2">
-            {t(tool === "erase" || selected?.kind === "erase" ? "ed.eraseHint" : "ed.whiteoutHint")}
-          </p>
-        )}
-        {toolId === "edit" && tool === "area" && (
-          <p data-area-hint className="rounded-xl bg-surface-2 p-3 text-[13px] text-ink-2">{t("ed.areaHint")}</p>
-        )}
-        {toolId === "edit" && tool === "path" && (
-          <p data-scribble-hint className="rounded-xl bg-surface-2 p-3 text-[13px] text-ink-2">{t("ed.scribbleHint")} {t("ed.loopHint")}</p>
-        )}
-        {toolId === "edit" && tool === "erase" && (
-          <label className="flex items-center gap-2 text-[13px] text-ink-2">
-            {t("ed.eraserSize")}
-            <input type="range" min={4} max={60} step={1} className="flex-1 accent-[var(--accent)]" value={eraserSize} onChange={(e) => setEraserSize(Number(e.target.value))} />
-            <span className="tabular w-10 text-end">{eraserSize} pt</span>
-          </label>
-        )}
-
-        {/* Stamps: pick the words, for the next one or the one selected. */}
-        {toolId === "edit" && (tool === "stamp" || selected?.kind === "stamp") && (
-          <div className="space-y-2" data-stamp-picker>
-            <p className="text-[13px] font-medium text-ink-2">{t("ed.stampPick")}</p>
-            <div className="flex flex-wrap gap-1.5">
-              {STAMPS.map(([k, color]) => {
-                const text = t(`ed.stamp.${k}`);
-                const on = (selected?.kind === "stamp" ? selected.text : stampPick.text || t(`ed.stamp.${STAMPS[0][0]}`)) === text;
-                return (
-                  <button key={k} aria-pressed={on} onClick={() => { setStampPick((p) => ({ ...p, text, color })); if (selected?.kind === "stamp") patch(selected.id, { text, color }); }}
-                    className="rounded border-2 px-2 py-0.5 text-[12px] font-bold uppercase aria-pressed:ring-2 aria-pressed:ring-[var(--ink)] aria-pressed:ring-offset-1" style={{ borderColor: color, color }}>
-                    {text}
-                  </button>
-                );
-              })}
-            </div>
-            <input className="field h-10 w-full" placeholder={t("ed.stampCustom")} aria-label={t("ed.stampCustom")}
-              value={selected?.kind === "stamp" ? selected.text ?? "" : stampPick.text}
-              onChange={(e) => { setStampPick((p) => ({ ...p, text: e.target.value })); if (selected?.kind === "stamp") patch(selected.id, { text: e.target.value }, false); }} />
-            <p className="pt-1 text-[13px] font-medium text-ink-2" id="stamp-shape">{t("ed.stampShape")}</p>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby="stamp-shape">
-              {STAMP_SHAPES.map((k) => (
-                <button key={k} aria-pressed={(selected?.kind === "stamp" ? selected.shape ?? "box" : stampPick.shape) === k} onClick={() => restamp({ shape: k })}
-                  className="h-9 rounded-full border border-line bg-surface px-3 text-[13px] font-medium text-ink hover:border-line-strong aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-white">
-                  {t(`ed.stampShape.${k}`)}
-                </button>
-              ))}
-            </div>
-            <label className="block pt-1 text-[13px] font-medium text-ink-2">
-              {t("ed.stampSub")}
-              <textarea className="field mt-1 w-full py-2 font-normal" rows={2} placeholder={t("ed.stampSubHint")}
-                value={selected?.kind === "stamp" ? selected.sub ?? "" : stampPick.sub}
-                onChange={(e) => restamp({ sub: e.target.value.split("\n").slice(0, STAMP_MAX_LINES).join("\n") })} />
-            </label>
-            <button className="btn btn-quiet h-9 px-3 text-[13px]" disabled={stampLines(selected?.kind === "stamp" ? selected.sub : stampPick.sub).length >= STAMP_MAX_LINES}
-              onClick={() => { const sub = selected?.kind === "stamp" ? selected.sub ?? "" : stampPick.sub; restamp({ sub: [...stampLines(sub), formatDate(new Date(), "locale", locale)].join("\n") }, true); }}>
-              {t("ed.stampToday")}
-            </button>
-            {tool === "stamp" && <p className="text-[13px] text-muted">{t("ed.clickToPlace")}</p>}
-          </div>
-        )}
-
-        {selected?.kind === "note" && (
-          <label className="block">
-            <span className="mb-1 block text-[13px] font-medium text-ink-2">{t("ed.noteText")}</span>
-            <textarea className="field min-h-[96px] w-full resize-y py-2 text-[14px]" value={selected.text ?? ""} placeholder={t("ed.typeHere")}
-              ref={(el) => { if (el && focusItem.current === "note-text") { focusItem.current = null; el.focus(); } }}
-              onChange={(e) => patch(selected.id, { text: e.target.value }, false)} />
-            <span className="mt-1 block text-[13px] text-muted">{t("ed.noteHint")}</span>
-          </label>
-        )}
-
-        {selected?.kind === "link" && (() => {
-          const target = selected.url ? linkTarget(selected.url, sizes.length) : null;
-          return (
-            <label className="block">
-              <span className="mb-1 block text-[13px] font-medium text-ink-2">{t("ed.linkTo")}</span>
-              <input className="field h-10 w-full" value={selected.url ?? ""} placeholder={t("ed.linkPlaceholder")} inputMode="url"
-                ref={(el) => { if (el && focusItem.current === "link-url") { focusItem.current = null; el.focus(); } }}
-                onChange={(e) => patch(selected.id, { url: e.target.value }, false)} />
-              <span className={`mt-1 block text-[13px] ${selected.url && !target ? "text-danger" : "text-muted"}`}>
-                {!selected.url ? t("ed.linkHint") : !target ? t("ed.linkBad") : "page" in target ? t("ed.linkPage", { n: target.page + 1 }) : t("ed.linkUrl", { url: target.uri })}
-              </span>
-            </label>
-          );
-        })()}
-
-        {(toolId === "edit" || toolId === "sign" || toolId === "forms") && selected?.kind !== "image" && !(selected && (isContent(selected) || isFieldKind(selected.kind) || ["note", "link", "stamp", "erase", "whiteout"].includes(selected.kind))) && !["editText", "area", "stamp", "note", "link", "erase", "whiteout"].includes(tool) && (
+        {(toolId === "sign" || toolId === "forms") && selected?.kind !== "image" && !(selected && isFieldKind(selected.kind)) && (
           <div className="space-y-3">
             <div className="flex flex-wrap gap-1.5">
               {COLORS.map((c) => (
@@ -2013,7 +1231,7 @@ export function Editor({
                 onChange={(e) => { const c = e.target.value; setStyle((s) => ({ ...s, color: c })); if (selected) patch(selected.id, { color: c }); }}
                 className="h-7 w-9 cursor-pointer rounded-md border border-line bg-transparent" />
             </div>
-            {(selected ? selected.kind === "text" : tool === "text" || toolId !== "edit") && (
+            {(!selected || selected.kind === "text") && (
               <div className="flex items-center gap-2">
                 <label className="flex flex-1 items-center gap-2 text-[13px] text-ink-2">
                   {t("ed.fontSize")}
@@ -2032,41 +1250,10 @@ export function Editor({
                 </button>
               </div>
             )}
-            {(selected ? ["rect", "ellipse", "line", "path", "arrow"].includes(selected.kind) : ["rect", "ellipse", "line", "path", "arrow", "select"].includes(tool)) && toolId === "edit" && (
-              <label className="flex items-center gap-2 text-[13px] text-ink-2">
-                {t("ed.stroke")}
-                <input type="range" min={0.5} max={48} step={0.5} className="flex-1 accent-[var(--accent)]" value={selected?.stroke ?? style.stroke}
-                  onChange={(e) => { const v = Number(e.target.value); setStyle((s) => ({ ...s, stroke: v })); if (selected) patch(selected.id, { stroke: v }, false); }} />
-              </label>
-            )}
-            {(selected ? ["rect", "ellipse"].includes(selected.kind) : ["rect", "ellipse", "select"].includes(tool)) && toolId === "edit" && (
-              <label className="flex items-center gap-2 text-[13px] text-ink-2">
-                <input type="checkbox" className="accent-[var(--accent)]" checked={Boolean(selected?.fill ?? style.fill)}
-                  onChange={(e) => { const f = e.target.checked ? (selected?.color ?? style.color) : null; setStyle((s) => ({ ...s, fill: f })); if (selected) patch(selected.id, { fill: f }); }} />
-                {t("ed.fill")}
-              </label>
-            )}
-            {/* A fill of its own colour; it starts as the outline colour. */}
-            {(selected ? ["rect", "ellipse"].includes(selected.kind) && selected.fill : style.fill) && toolId === "edit" && (
-              <label className="flex items-center gap-2 text-[13px] text-ink-2">
-                {t("ed.fillColor")}
-                <input type="color" value={(selected?.fill ?? style.fill) || "#000000"}
-                  onChange={(e) => { const f = e.target.value; setStyle((s) => ({ ...s, fill: f })); if (selected) patch(selected.id, { fill: f }); }}
-                  className="h-7 w-9 cursor-pointer rounded-md border border-line bg-transparent" />
-              </label>
-            )}
-            {(!selected || ["rect", "ellipse", "line", "path", "text"].includes(selected.kind)) && toolId === "edit" && (
-              <label className="flex items-center gap-2 text-[13px] text-ink-2">
-                {t("opt.opacity")}
-                <input type="range" min={5} max={100} step={5} className="flex-1 accent-[var(--accent)]" value={Math.round((selected?.opacity ?? style.opacity) * 100)}
-                  onChange={(e) => { const v = Number(e.target.value) / 100; setStyle((s) => ({ ...s, opacity: v })); if (selected) patch(selected.id, { opacity: v }, false); }} />
-                <span className="tabular w-10 text-end">{Math.round((selected?.opacity ?? style.opacity) * 100)}%</span>
-              </label>
-            )}
           </div>
         )}
 
-        {selected && !isContent(selected) && (
+        {selected && (
           <div className="flex flex-wrap gap-2 border-t border-line pt-4">
             <button className="btn btn-quiet btn-sm" disabled={moveLayer(items.value, selected.id, 1) === items.value}
               onClick={() => items.set((l) => moveLayer(l, selected.id, 1))}>
@@ -2108,11 +1295,6 @@ export function Editor({
         </div>
         {/* Pinned above the action, in sight whatever the panel is scrolled to. */}
         <div className="pe-side-act flex flex-col gap-2">
-          {/* Nothing moved: the edited page against the original, outside the edits. */}
-          {toolId === "edit" && original && preview && preview.page === page && preview.width === width && preview.key === previewKey && img === preview.url &&
-            changes.some((i) => i.page === page && (i.kind === "erase" || contentChanged(i))) && (
-            <NothingMoved before={original} after={preview.url} items={changes.filter((i) => i.page === page)} size={{ w: width, h: height }} onSpots={setMovedSpots} />
-          )}
           <div className="pe-act-btns flex flex-col gap-2">{runButton}{cancelButton}</div>
         </div>
       </aside>

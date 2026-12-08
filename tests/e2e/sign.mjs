@@ -213,48 +213,37 @@ await suite(async ({ name, browser, test }) => {
     }
   });
 
+  // Edit PDF's Add text (components/pdfedit): keys typed right behind the click land in the new
+  // text, not in the editor's one-letter tool shortcuts.
   await test("Text tool keeps keys typed right after the click (20 runs)", async () => {
     const p = await ctx.newPage();
     try {
-      await load(p, "edit-pdf");
+      await open(p, "/en/edit-pdf");
+      await pick(p, ["report.pdf"]);
+      await p.locator(".pe2-page[data-ready] [data-content=text]").first().waitFor({ timeout: 30000 });
       if (name === "chromium") {
         const cdp = await ctx.newCDPSession(p);
         await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
       }
-      const stage = p.locator("main img").first();
-      const textTool = p.getByRole("button", { name: t["ed.text"], exact: true });
-      const selectTool = p.getByRole("button", { name: t["ed.select"], exact: true });
-      // The 20 clicks go 24 px apart down the page: scroll its top up to just
-      // under the sticky header and toolbar, so the last ones aren't below the window.
-      const top = (await stage.boundingBox()).y;
-      await p.evaluate((dy) => window.scrollBy({ top: dy, behavior: "instant" }), top - 160);
-      // The toolbar sticks over the page's top edge, and a slowed click on a
-      // tool may scroll the page to steady it: each click goes below the toolbar.
-      // It also brings the page's top back to 160 px if the window moved, so
-      // the 20th click (456 px further down) is still inside the window.
-      const clear = async () => {
-        const bar = await textTool.boundingBox();
-        const want = Math.max(160, bar.y + bar.height + 12 - 24);
-        const off = (await stage.boundingBox()).y - want;
-        if (Math.abs(off) > 1) await p.evaluate((dy) => window.scrollBy({ top: dy, behavior: "instant" }), off);
-      };
+      const textTool = p.getByRole("button", { name: t["pe2.toolText"], exact: true });
+      const editTool = p.getByRole("button", { name: t["pe2.toolEdit"], exact: true });
+      const scroller = await p.locator(".pe2-scroll").boundingBox();
       const bad = [];
       for (let i = 0; i < 20; i++) {
         await textTool.click();
-        await clear();
-        const box = await stage.boundingBox();
-        const click = p.mouse.click(box.x + 40, box.y + 24 + i * 24);
-        // Chromium: keys queued right behind the click, as a fast typist sends
-        // them (CDP keeps the order). Other engines' drivers may deliver such
-        // keys before the click, so they type once it has landed.
+        const page = await p.locator(".pe2-page").first().boundingBox();
+        // 20 rows 22 px apart, in the part of the page that's in view
+        const y = Math.max(page.y, scroller.y) + 30 + i * 22;
+        const click = p.mouse.click(page.x + page.width * 0.55, y);
         if (name === "chromium") await Promise.all([click, p.keyboard.type("Hello")]);
         else {
           await click;
           await p.keyboard.type("Hello");
         }
-        await selectTool.click();
-        const texts = await p.locator("main div.whitespace-pre").allInnerTexts();
-        if (texts.length !== i + 1 - bad.length || texts.at(-1)?.trim() !== "Hello") bad.push(`${i}:${JSON.stringify(texts.at(-1))}`);
+        await editTool.click();
+        await p.waitForFunction(() => !document.querySelector(".pe2[data-busy]") && !document.querySelector("[data-text-editing]"), null, { timeout: 30000 });
+        const got = await p.locator("[data-content=text]").evaluateAll((els) => els.filter((e) => e.getAttribute("aria-label") === "Text: Hello").length).catch(() => 0);
+        if (got !== i + 1 - bad.length) bad.push(`${i}:${got}`);
       }
       if (bad.length) throw new Error(`${bad.length}/20 lost keys: ${bad.slice(0, 4).join(" ")}`);
       const text = (await textOf(await save(p, t["tool.edit.action"])))[0];

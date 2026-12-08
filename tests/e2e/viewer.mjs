@@ -292,7 +292,8 @@ await suite(async ({ browser, test }) => {
       await bar(t["viewer.more"]).click();
       await viewer().getByRole("menuitem", { name: t["tool.edit.name"] }).click();
       await page.waitForURL(/\/en\/edit-pdf/);
-      await page.getByRole("button", { name: t["ws.cancel"], exact: true }).locator("visible=true").click();
+      await page.locator(".pe2-page[data-ready]").first().waitFor();
+      await page.getByRole("button", { name: t["pe2.close"], exact: true }).locator("visible=true").click();
       await viewer().waitFor();
       return "closed by Back, reopened from Edit, and again by the editor's Cancel";
     } catch (e) {

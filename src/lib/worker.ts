@@ -10,7 +10,10 @@ import * as lines from "./kit/lib/textfind-worker";
 import * as paddle from "./pdf/paddle-worker";
 import * as shot from "./kit/lib/shot-vision";
 
-const JOBS = { ai: ai.handle, fill: fill.handle, lines: lines.handle, paddle: paddle.handle, shot: shot.handle };
+// The PDF editor brings pdf-lib: loaded only when its job is asked for.
+const pdfedit = { handle: (d: unknown) => import("./pdf/edit/job").then((m) => m.handle(d as Parameters<typeof m.handle>[0])) };
+
+const JOBS = { ai: ai.handle, fill: fill.handle, lines: lines.handle, paddle: paddle.handle, shot: shot.handle, pdfedit: pdfedit.handle };
 export type JobName = keyof typeof JOBS;
 
 self.onmessage = ({ data: { job, ...data } }: MessageEvent<{ job: JobName }>) => { void (JOBS[job] as (d: unknown) => unknown)(data); };
