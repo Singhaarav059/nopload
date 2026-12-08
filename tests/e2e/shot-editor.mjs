@@ -485,6 +485,47 @@ await suite(async ({ browser, test: run }) => {
     return rows.join("; ");
   });
 
+  // ---------------------------------------------------------------- finding parts: fast, and the same as the slow path
+  await test("parts found fast, exactly as the slow path finds them", async () => {
+    const { detect: slow } = await import("./shot/reference-detect.ts");
+    const shots = [];
+    for (const fx of Object.keys(FIXTURES)) for (const s of [1, 2]) shots.push(await render(browser, fx, {}, s));
+    const p2 = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 });
+    await p2.setContent(FIXTURES.dark.html(FIXTURES.dark.words).replace("width:640px", "width:1920px;height:1080px"));
+    shots.push({ name: "dark@4k.png", mimeType: "image/png", buffer: await p2.screenshot() });
+    // A busy 4K screenshot: every fixture, many times over.
+    const css = (fx) => FIXTURES[fx].html(FIXTURES[fx].words).match(/#s\{([^}]*)\}/)[1], body = (fx) => FIXTURES[fx].html(FIXTURES[fx].words).replace(/^.*?<div id=s>/s, "").replace(/<\/div>$/, "");
+    await p2.setContent(`<!doctype html><meta charset=utf-8><style>*{box-sizing:border-box;margin:0}body{background:#f3f4f6;display:flex;flex-wrap:wrap;gap:8px;width:1920px;height:1080px;overflow:hidden}</style>${Object.keys(FIXTURES).map((fx) => `<div style="${css(fx)};flex:none">${body(fx)}</div>`).join("").repeat(12)}`);
+    shots.push({ name: "busy@4k.png", mimeType: "image/png", buffer: await p2.screenshot() });
+    await p2.close();
+    const rows = [];
+    for (const shot of shots) {
+      const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+      try {
+        await open(page, PATH);
+        // Timed in the page: from the file being chosen to the parts being known.
+        await page.evaluate(() => { document.addEventListener("change", () => { window.__picked = performance.now(); }, { capture: true, once: true }); });
+        await page.locator("input[type=file]").first().setInputFiles(shot);
+        const ms = Math.round(await page.waitForFunction(() => window.__shot && window.__shot.elems().length > 0 && performance.now() - window.__picked, null, { timeout: 60000, polling: 5 }).then((h) => h.jsonValue()));
+        const got = await page.evaluate(() => JSON.stringify(window.__shot.elems()));
+        // The same pixels, by the slow path (here in Node).
+        const { w, h, b64 } = await page.evaluate(async (s) => {
+          const bm = await createImageBitmap(await (await fetch(`data:image/png;base64,${s}`)).blob());
+          const c = new OffscreenCanvas(bm.width, bm.height), g = c.getContext("2d"); g.drawImage(bm, 0, 0);
+          const d = g.getImageData(0, 0, bm.width, bm.height).data;
+          let out = ""; for (let i = 0; i < d.length; i += 32768) out += String.fromCharCode.apply(null, d.subarray(i, i + 32768));
+          return { w: bm.width, h: bm.height, b64: btoa(out) };
+        }, shot.buffer.toString("base64"));
+        const want = JSON.stringify(slow(new Uint8ClampedArray(Buffer.from(b64, "base64")), w, h));
+        if (got !== want) throw new Error(`${shot.name}: the parts differ from the slow path's`);
+        const n = JSON.parse(got);
+        rows.push(`${shot.name} ${w}×${h} ${n.filter((e) => e.kind !== "text").length}+${n.filter((e) => e.kind === "text").length} lines in ${ms} ms`);
+        if (w * h > 8e6 && ms > 1000 && process.env.SHOT_SLOW_OK !== "1") throw new Error(`${shot.name}: parts found in ${ms} ms`);
+      } finally { await page.close(); }
+    }
+    return rows.join("; ");
+  });
+
   // ---------------------------------------------------------------- performance on a 4K screenshot
   await test("4K screenshot: dragging stays under 16 ms a frame", async () => {
     const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });

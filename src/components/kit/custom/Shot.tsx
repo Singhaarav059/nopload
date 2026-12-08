@@ -3,21 +3,24 @@
 // The Screenshot & Image Editor (image-editor): open, paste or drop a picture, or carry on with
 // the one left open last time (kept on this device). The editor itself (shot/Editor.tsx) loads
 // only once a picture is chosen, so the page's first paint stays light.
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FileUp, History } from "lucide-react";
 import type { KitTool } from "@/lib/kit/types";
 import { clearHandoff, peekHandoff } from "../handoff";
 import { useKitT } from "../words";
 import type { Doc } from "./shot/doc";
 
-const Editor = lazy(() => import("./shot/Editor").then((m) => ({ default: m.Editor })));
+// Imported by hand, not with lazy() and Suspense: React holds back a suspended part for 300 ms
+// before showing it, which was most of the wait between choosing a picture and seeing it.
+type EditorT = typeof import("./shot/Editor").Editor;
+const editor = () => import("./shot/Editor").then((m) => m.Editor);
 // (Named statically too, type only, so `kit-i18n scan` finds the editor's words for this page.)
 export type { Reading } from "./shot/Editor";
 
 export default function Shot({ tool: _kit }: { tool: KitTool }) {
   void _kit;
   const t = useKitT();
-  const [open, setOpen] = useState<{ name: string; doc: Doc; n: number } | null>(null);
+  const [open, setOpen] = useState<{ name: string; doc: Doc; n: number; Editor: EditorT } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [last, setLast] = useState<{ name: string; w: number; h: number } | null>(null);
@@ -25,20 +28,20 @@ export default function Shot({ tool: _kit }: { tool: KitTool }) {
     if (!f) return;
     setErr(""); setBusy(true);
     try {
-      const [{ decode }, A, D, S] = await Promise.all([import("@/lib/kit/lib/img"), import("./shot/assets"), import("./shot/doc"), import("./shot/store")]);
+      const [{ decode }, A, D, S, Editor] = await Promise.all([import("@/lib/kit/lib/img"), import("./shot/assets"), import("./shot/doc"), import("./shot/store"), editor()]);
       const bm = await decode(f), c = A.copyOf(bm);
       bm.close?.();
       const doc = D.newDoc(A.keep(c), c.width, c.height);
       void S.save(doc, f.name).catch(() => {});
-      setOpen((o) => ({ name: f.name, doc, n: (o?.n ?? 0) + 1 }));
+      setOpen((o) => ({ name: f.name, doc, n: (o?.n ?? 0) + 1, Editor }));
     } catch (e) { setErr((e as Error).message || t("Couldn't open that picture.")); } finally { setBusy(false); }
   }, [t]);
   const resume = useCallback(async () => {
     setBusy(true);
     try {
-      const S = await import("./shot/store");
+      const [S, Editor] = await Promise.all([import("./shot/store"), editor()]);
       const got = await S.load();
-      if (got) setOpen((o) => ({ name: got.name, doc: got.doc, n: (o?.n ?? 0) + 1 }));
+      if (got) setOpen((o) => ({ name: got.name, doc: got.doc, n: (o?.n ?? 0) + 1, Editor }));
     } catch { setErr(t("Couldn't open the last picture.")); } finally { setBusy(false); }
   }, [t]);
   const loadRef = useRef(load);
@@ -73,9 +76,7 @@ export default function Shot({ tool: _kit }: { tool: KitTool }) {
       )}
       {err && <p role="alert" className="text-[14px] text-[var(--danger)]">{err}</p>}
       {open && (
-        <Suspense fallback={<div className="shot shot-loading" aria-busy="true" />}>
-          <Editor key={open.n} name={open.name} start={open.doc} onClose={() => setOpen(null)} onOpen={(f) => void load(f)} />
-        </Suspense>
+        <open.Editor key={open.n} name={open.name} start={open.doc} onClose={() => setOpen(null)} onOpen={(f) => void load(f)} />
       )}
     </div>
   );
