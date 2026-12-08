@@ -2,9 +2,9 @@
 //  - screenshots rendered from known text in this browser (light and dark pages, small and large
 //    sizes, light words on coloured buttons and chips, at 1× and 2×) have every line found, with
 //    the right words, the same way every time (textfind.ts: lines found first, each read alone);
-//  - a line is chosen with a click (caret where clicked), a double click (a word) or three (the
-//    line); the choice survives the line's look being matched and a style being changed at the
-//    side, and typing lands where it was;
+//  - in the Screenshot Editor a double click on a line types in it with the caret where clicked;
+//    a double click while typing takes a word, Ctrl+A the line; the choice survives a style being
+//    changed at the side, and typing lands where it was;
 //  - the retyped line, saved, keeps the original's letter height and colour, and its old letters
 //    are gone; undo and redo step through it; nothing on the screen moves while editing;
 //  - in a PDF with real text, the paragraph being typed in is set in the PDF's own embedded font,
@@ -91,28 +91,44 @@ async function shot(browser, scene, dpr) {
   return { name: `shot-${dpr}x.png`, mimeType: "image/png", buffer };
 }
 
-const tab = (page, name) => page.getByRole("tab", { name, exact: true }).click();
-const layers = async (page) => { await tab(page, "Layers"); return page.locator("ul[aria-label=Layers] li[data-id] .ied-name").allTextContents(); };
-const boxes = (page) => page.evaluate(() => [...document.querySelectorAll(".ied-top, .ied-tools, .ied-pane, .ied-stage, .ied-side, .ied-status")].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(","); }).join(" "));
-// The lines found, once reading is over: their words, and their boxes in the picture's pixels.
+const boxes = (page) => page.evaluate(() => [...document.querySelectorAll(".shot-top, .shot-rail, .shot-pane, .shot-board, .shot-side, .shot-status")].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(","); }).join(" "));
+// The lines found, once reading is over: their words, and their boxes in the picture's pixels
+// (the Screenshot Editor finds the lines at once and reads them in the background).
 async function foundLines(page) {
-  await page.waitForFunction(() => /Found \d+ lines? of text|No text found/.test(document.querySelector(".ied-status")?.textContent ?? ""), null, { timeout: 180000 });
+  await page.locator(".shot-read[data-reading=done], .shot-read[data-reading=failed]").waitFor({ state: "attached", timeout: 180000 });
   return page.evaluate(() => {
-    const cv = document.querySelector("canvas[aria-label='Picture being edited']");
-    const k = cv.width / cv.getBoundingClientRect().width;
-    return [...document.querySelectorAll(".ie-found")].map((e) => ({
-      text: e.title.replace(/^Change “|”$/g, ""), x: parseFloat(e.style.left) * k, y: parseFloat(e.style.top) * k, w: parseFloat(e.style.width) * k, h: parseFloat(e.style.height) * k,
-    }));
+    const reads = window.__shot.reads();
+    return window.__shot.elems().filter((e) => e.kind === "text" && reads[e.id]).sort((a, b) => a.y - b.y || a.x - b.x)
+      .map((e) => ({ text: reads[e.id], x: e.x, y: e.y, w: e.w, h: e.h, angle: e.angle ?? 0 }));
   });
 }
 async function load(page, browser, scene, dpr) {
   await open(page, "/en/image-editor");
   const file = await shot(browser, scene, dpr);
   await page.locator("input[type=file]").first().setInputFiles(file);
-  await page.locator("canvas[aria-label='Picture being edited']").waitFor();
+  await page.locator("canvas.shot-canvas").waitFor();
   return { file, lines: await foundLines(page) };
 }
 const missing = (want, got) => want.filter((w) => !got.some((g) => norm(g.text) === w));
+// A picture point → page coordinates.
+async function at(page, x, y) {
+  const r = await page.locator(".shot-pane").boundingBox();
+  const [sx, sy] = await page.evaluate(([x, y]) => window.__shot.stage.toScr(x, y), [x, y]);
+  return [r.x + sx, r.y + sy];
+}
+const textsOf = (page) => page.evaluate(() => window.__shot.doc().objects.filter((o) => o.kind === "text" && o.text !== o.orig).map((o) => o.text));
+async function saveFile(page) {
+  await page.getByRole("button", { name: "Export" }).click();
+  const dlg = page.getByRole("dialog", { name: "Export" });
+  await dlg.locator("[data-size]").filter({ hasText: /KB|MB/ }).waitFor({ timeout: 30000 });
+  const saved = page.waitForEvent("download", { timeout: 20000 });
+  await dlg.getByRole("button", { name: /^Save PNG/ }).click();
+  const out = readFileSync(await (await saved).path());
+  await dlg.getByRole("button", { name: "Close" }).click();
+  return out;
+}
+const typing = (page) => page.waitForFunction(() => document.activeElement?.classList.contains("shot-type"), null, { timeout: 30000 });
+const ta = (page) => page.locator("textarea.shot-type");
 
 // The letters in a box of a picture: how tall from the top of the tallest to the baseline, and
 // their solid colour (the pixels farthest from the background). Measured in a page's canvas.
@@ -166,21 +182,21 @@ await suite(async ({ name, browser, test }) => {
   await test("a turned line is retyped at its angle, in its colour, its old letters gone", async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     try {
-      await load(page, browser, TURNED, 1);
-      const line = page.locator(".ie-found[title*='Draft copy only']");
-      const turn = await line.evaluate((e) => parseFloat(e.style.rotate));
-      if (Math.abs(turn + 20) > 0.6) throw new Error(`outlined at ${turn}°`);
-      const b = await line.boundingBox();
-      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+      const { lines } = await load(page, browser, TURNED, 1);
+      const line = lines.find((l) => /Draft copy only/.test(l.text));
+      if (!line) throw new Error(`not read: ${JSON.stringify(lines.map((l) => l.text))}`);
+      if (Math.abs(line.angle + 20) > 0.6) throw new Error(`found at ${line.angle}°`);
+      const p = await at(page, line.x + line.w / 2, line.y + line.h / 2);
+      await page.mouse.dblclick(p[0], p[1]);
+      await typing(page);
       await page.keyboard.press("ControlOrMeta+a");
       await page.keyboard.type("Final copy now");
-      await page.waitForTimeout(2500);
-      await page.keyboard.press("Escape");
+      await page.keyboard.press("Enter");
       await page.waitForTimeout(400);
       await page.screenshot({ path: join(downloads, "turned.png") });
       // Straightened about the line's middle: red letters in a row as tall as before, none outside it.
       const rows = await page.evaluate(() => {
-        const cv = document.querySelector("canvas[aria-label='Picture being edited']"), z = cv.width / 760, c = document.createElement("canvas");
+        const cv = document.querySelector("canvas.shot-canvas"), z = cv.width / 760, c = document.createElement("canvas");
         c.width = 320; c.height = 140;
         const g = c.getContext("2d");
         g.translate(160, 70); g.rotate((20 * Math.PI) / 180); g.scale(1 / z, 1 / z);
@@ -191,7 +207,9 @@ await suite(async ({ name, browser, test }) => {
       });
       const tall = rows.length ? rows[rows.length - 1] - rows[0] + 1 : 0;
       if (tall < 24 || tall > 34) throw new Error(`red letters ${tall} px tall across the line, expected about 28 (${downloads})`);
-      return `outlined at ${turn}°, new letters ${tall} px tall along the same line (${downloads})`;
+      const o = await page.evaluate(() => window.__shot.doc().objects.find((q) => q.kind === "text"));
+      if (o.text !== "Final copy now" || Math.abs(((o.rot + 180) % 360) - 180 + 20) > 0.6) throw new Error(`text ${o.text} at ${o.rot}°`);
+      return `found at ${line.angle}°, new letters ${tall} px tall along the same line, set at ${o.rot.toFixed(1)}° (${downloads})`;
     } finally { await page.close(); }
   });
 
@@ -199,9 +217,7 @@ await suite(async ({ name, browser, test }) => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     try {
       const { lines: a } = await load(page, browser, DARK, 1);
-      await page.getByRole("button", { name: "Edit text in picture" }).first().click();
-      await page.waitForFunction(() => !/Reading|Finding/.test(document.querySelector(".ied-status")?.textContent ?? ""), null, { timeout: 120000 });
-      const b = await foundLines(page);
+      const { lines: b } = await load(page, browser, DARK, 1);
       if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`);
       return `${a.length} lines, identical`;
     } finally { await page.close(); }
@@ -211,45 +227,37 @@ await suite(async ({ name, browser, test }) => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     try {
       const { lines } = await load(page, browser, LIGHT, 2);
-      const at = await boxes(page);
-      const i = lines.findIndex((l) => norm(l.text) === "Account settings");
-      const el = page.locator(".ie-found").nth(i);
-      const b = await el.boundingBox();
-      const ta = page.locator("textarea.ie-type");
-      // One click: the caret where clicked (here, inside the second word), nothing chosen.
-      await page.mouse.click(b.x + b.width * 0.75, b.y + b.height / 2);
-      await ta.waitFor({ state: "attached" });
-      const one = await ta.evaluate((e) => [e.selectionStart, e.selectionEnd, document.activeElement === e]);
-      if (!(one[0] === one[1] && one[0] > 8 && one[0] < 16 && one[2])) throw new Error(`one click: ${one}`);
-      // Three: the line. Typed over at once, before or after its look is matched.
-      await page.mouse.click(b.x + b.width * 0.75, b.y + b.height / 2, { clickCount: 3 });
+      const layout0 = await boxes(page);
+      const l = lines.find((x) => norm(x.text) === "Account settings");
+      // A double click: typing starts with the caret where clicked (here, inside the second word).
+      const p = await at(page, l.x + l.w * 0.75, l.y + l.h / 2);
+      await page.mouse.dblclick(p[0], p[1]);
+      await typing(page);
+      const one = await ta(page).evaluate((e) => [e.selectionStart, e.selectionEnd]);
+      if (!(one[0] === one[1] && one[0] > 8 && one[0] < 16)) throw new Error(`caret at ${one}`);
+      if ((await boxes(page)) !== layout0) throw new Error("the editor moved when the line was chosen");
+      // The whole line, typed over.
+      await page.keyboard.press("ControlOrMeta+a");
       await page.keyboard.type("Billing settings", { delay: 15 });
-      // Two clicks on the second word take it; a style chosen at the side keeps it chosen.
-      await page.waitForFunction(() => document.querySelector(".ied-caret-box"), null, { timeout: 30000 });
-      const cb = await page.locator(".ied-caret-box").boundingBox();
-      await page.mouse.click(cb.x + cb.width * 0.8, cb.y + cb.height / 2, { clickCount: 2 });
-      const word = await ta.evaluate((e) => e.value.slice(e.selectionStart, e.selectionEnd));
+      // A double click on the second word takes it; a style chosen at the side keeps it chosen.
+      const q = await at(page, l.x + l.w * 0.8, l.y + l.h / 2);
+      await page.mouse.dblclick(q[0], q[1]);
+      const word = await ta(page).evaluate((e) => e.value.slice(e.selectionStart, e.selectionEnd));
       if (word !== "settings") throw new Error(`double click chose “${word}”`);
-      await page.getByRole("button", { name: "Bold", exact: true }).click();
-      const kept = await ta.evaluate((e) => [document.activeElement === e, e.value.slice(e.selectionStart, e.selectionEnd)]);
+      await page.locator(".shot-side").getByRole("button", { name: "Italic", exact: true }).click();
+      const kept = await ta(page).evaluate((e) => [document.activeElement === e, e.value.slice(e.selectionStart, e.selectionEnd)]);
       if (!kept[0] || kept[1] !== "settings") throw new Error(`after a style: focused ${kept[0]}, chosen “${kept[1]}”`);
       await page.keyboard.type("details");
-      await page.keyboard.press("Escape");
-      await ta.waitFor({ state: "detached" });
-      if ((await boxes(page)) !== at) throw new Error("the editor moved while editing");
-      const names = await layers(page);
-      if (!names.includes("Billing details")) throw new Error(`layers ${JSON.stringify(names)}`);
+      await page.keyboard.press("Enter");
+      if ((await boxes(page)) !== layout0) throw new Error("the editor moved while editing");
+      const names = await textsOf(page);
+      if (!names.includes("Billing details")) throw new Error(`texts ${JSON.stringify(names)}`);
       // Undo and redo step through it.
-      await page.locator(".ied-pane").click({ position: { x: 5, y: 5 } });
-      const n = names.length;
-      let steps = 0;
-      while ((await layers(page)).length && steps < 12) { await page.keyboard.press("ControlOrMeta+z"); steps++; }
-      const undone = await layers(page);
-      if (undone.length) throw new Error(`undo left ${JSON.stringify(undone)}`);
-      for (let k = 0; k < steps; k++) await page.keyboard.press("ControlOrMeta+Shift+z");
-      const redone = await layers(page);
-      if (redone.length !== n || !redone.includes("Billing details")) throw new Error(`redo gave ${JSON.stringify(redone)}`);
-      return "caret, word and line chosen by clicks; kept through Bold; undo/redo; no movement";
+      await page.keyboard.press("ControlOrMeta+z");
+      if ((await textsOf(page)).length) throw new Error(`undo left ${JSON.stringify(await textsOf(page))}`);
+      await page.keyboard.press("ControlOrMeta+Shift+z");
+      if (!(await textsOf(page)).includes("Billing details")) throw new Error("redo");
+      return "caret where clicked, word by double click, line by Ctrl+A; kept through Italic; undo/redo; no movement";
     } finally { await page.close(); }
   });
 
@@ -260,29 +268,22 @@ await suite(async ({ name, browser, test }) => {
       const edits = [["Account settings", "Billing details"], ["Subtotal", "Total due"], ["A serif heading in brown", "Another heading in brown"]];
       const before = [];
       for (const [was, now] of edits) {
-        const i = lines.findIndex((l) => norm(l.text) === was);
-        if (i < 0) throw new Error(`“${was}” not found`);
-        before.push(await measure(page, file.buffer, lines[i]));
-        // By its words: a line once changed leaves the list, so places in it move.
-        const b = await page.locator(`.ie-found[title="Change “${lines[i].text}”"]`).boundingBox();
-        await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { clickCount: 3 });
+        const l = lines.find((x) => norm(x.text) === was);
+        if (!l) throw new Error(`“${was}” not found`);
+        before.push(await measure(page, file.buffer, l));
+        const p = await at(page, l.x + l.w / 2, l.y + l.h / 2);
+        await page.mouse.dblclick(p[0], p[1]);
+        await typing(page);
+        await page.keyboard.press("ControlOrMeta+a");
         await page.keyboard.type(now);
-        await page.keyboard.press("Escape");
-        await page.locator("textarea.ie-type").waitFor({ state: "detached" });
+        await page.keyboard.press("Enter");
       }
-      await page.waitForFunction((n) => document.querySelectorAll(".ie-found").length <= n, lines.length - edits.length);
-      await page.getByRole("button", { name: "Export" }).first().click();
-      await page.locator("[data-size]").filter({ hasText: /KB|MB/ }).waitFor({ timeout: 30000 });
-      const saved = page.waitForEvent("download", { timeout: 20000 });
-      await page.getByRole("button", { name: "Save picture" }).click();
-      const out = readFileSync(await (await saved).path());
-      // Kept to look at: the screenshot and the edited picture.
+      const out = await saveFile(page);
       writeFileSync(join(downloads, "before.png"), file.buffer);
       writeFileSync(join(downloads, "edited.png"), out);
       const report = [];
       for (const [k, [was, now]] of edits.entries()) {
         const l = lines.find((x) => norm(x.text) === was);
-        // The new words may run wider or narrower: measured over the line's height, from its left end.
         const area = { x: l.x, y: l.y, w: Math.max(l.w, 40) * 1.4, h: l.h };
         const a = before[k], c = await measure(page, out, area);
         const dh = Math.abs(c.rise - a.rise) / a.rise, dc = hexDist(c.ink, a.ink);
@@ -293,7 +294,7 @@ await suite(async ({ name, browser, test }) => {
       // The old words are gone: the saved picture, read again, has the new ones instead.
       await open(page, "/en/image-editor");
       await page.locator("input[type=file]").first().setInputFiles({ name: "saved.png", mimeType: "image/png", buffer: out });
-      await page.locator("canvas[aria-label='Picture being edited']").waitFor();
+      await page.locator("canvas.shot-canvas").waitFor();
       const again = (await foundLines(page)).map((x) => norm(x.text));
       for (const [was, now] of edits) {
         if (again.includes(was)) throw new Error(`“${was}” still there: ${JSON.stringify(again)}`);

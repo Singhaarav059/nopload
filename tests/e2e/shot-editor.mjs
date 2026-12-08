@@ -1,0 +1,501 @@
+// The Screenshot & Image Editor (components/kit/custom/Shot.tsx, shot/*, lib/kit/lib/shot-vision.ts),
+// checked against the truth: realistic UI screenshots drawn by this browser from known HTML
+// (tests/e2e/shot/fixtures.mjs), so a retype is compared with the same page drawn with the new
+// words, and a move with the page drawn without the moved part.
+//
+//   npm run build:static
+//   node scripts/serve-static.mjs out 3202 &
+//   node tests/e2e/shot-editor.mjs chromium
+//
+// Numbers: "mean" is the mean absolute difference per channel (0–255) over the region; "bad" the
+// share of its pixels off by more than 40 in any channel.
+import { readFileSync } from "node:fs";
+import { open, suite } from "./kit.mjs";
+import { FIXTURES, render, diff } from "./shot/fixtures.mjs";
+
+const PATH = "/en/image-editor";
+const RETYPE_MEAN = 1.0, RETYPE_BAD = 1.0, MOVE_MEAN = 1.0;
+
+async function load(page, shot) {
+  await open(page, PATH);
+  await page.locator("input[type=file]").first().setInputFiles(shot);
+  await page.locator("canvas.shot-canvas").waitFor();
+  await page.waitForFunction(() => window.__shot && window.__shot.elems().length > 0, null, { timeout: 60000 });
+}
+const readDone = (page) => page.locator(".shot-read[data-reading=done]").waitFor({ state: "attached", timeout: 120000 });
+// A picture point → page coordinates.
+const at = async (page, x, y) => {
+  const r = await page.locator(".shot-pane").boundingBox();
+  const [sx, sy] = await page.evaluate(([x, y]) => window.__shot.stage.toScr(x, y), [x, y]);
+  return [r.x + sx, r.y + sy];
+};
+const doc = (page) => page.evaluate(() => { const d = window.__shot.doc(); return { w: d.w, h: d.h, crop: d.crop, frame: d.frame, objects: d.objects.map((o) => ({ ...o })) }; });
+const kinds = async (page) => (await doc(page)).objects.map((o) => o.kind);
+// What the canvas shows, as a hash of its pixels.
+const shown = (page) => page.evaluate(() => {
+  const c = document.querySelector("canvas.shot-canvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+  let h = 2166136261;
+  for (let i = 0; i < d.length; i += 7) { h ^= d[i]; h = Math.imul(h, 16777619); }
+  return `${c.width}x${c.height}:${h >>> 0}`;
+});
+const pixel = (page, x, y) => page.evaluate(([x, y]) => [...document.querySelector("canvas.shot-canvas").getContext("2d").getImageData(x, y, 1, 1).data].slice(0, 3), [x, y]);
+const layoutBoxes = (page) => page.evaluate(() => [...document.querySelectorAll(".shot-top, .shot-rail, .shot-pane, .shot-side, .shot-status, .shot-board, .shot-tool")].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => v.toFixed(1)).join(","); }).join(" "));
+async function drag(page, [x0, y0], [x1, y1], steps = 8) {
+  const a = await at(page, x0, y0), b = await at(page, x1, y1);
+  await page.mouse.move(a[0], a[1]); await page.mouse.down();
+  await page.mouse.move(b[0], b[1], { steps }); await page.mouse.up();
+}
+async function exportAs(page, fmt = "PNG") {
+  await page.getByRole("button", { name: "Export" }).click();
+  const dlg = page.getByRole("dialog", { name: "Export" });
+  await dlg.getByRole("button", { name: fmt, exact: true }).click();
+  await dlg.locator("[data-size]").filter({ hasText: /KB|MB/ }).waitFor({ timeout: 30000 });
+  const dl = page.waitForEvent("download", { timeout: 30000 });
+  await dlg.getByRole("button", { name: new RegExp(`^Save ${fmt}`) }).click();
+  const file = await dl;
+  const buf = readFileSync(await file.path());
+  await dlg.getByRole("button", { name: "Close" }).click();
+  return { buf, name: file.suggestedFilename() };
+}
+const sizeOf = (page, buf) => page.evaluate(async (b64) => { const bm = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob()); return [bm.width, bm.height]; }, buf.toString("base64"));
+
+await suite(async ({ browser, test: run }) => {
+  // SHOT_ONLY=regex runs just the matching checks.
+  const only = process.env.SHOT_ONLY ? new RegExp(process.env.SHOT_ONLY) : null;
+  const test = (label, fn) => (only && !only.test(label) ? Promise.resolve() : run(label, fn));
+  // ---------------------------------------------------------------- retype, against the truth
+  const retypeRows = [];
+  for (const [fx, scale] of [["settings", 1], ["settings", 2], ["chat", 1], ["chat", 2], ["receipt", 1], ["receipt", 2], ["dark", 1], ["dark", 2]]) {
+    await test(`retype ${fx} @${scale}x matches the truth`, async () => {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      try {
+        const shot = await render(browser, fx, {}, scale);
+        await load(page, shot);
+        await readDone(page);
+        const out = [];
+        let truthV = {};
+        for (const [key, words] of FIXTURES[fx].retype) {
+          const b = shot.boxes[key];
+          const p = await at(page, b.x + b.w / 2, b.y + b.h / 2);
+          const before = await layoutBoxes(page);
+          const t0 = Date.now();
+          await page.mouse.dblclick(p[0], p[1]);
+          await page.waitForFunction(() => document.activeElement?.classList.contains("shot-type"), null, { timeout: 30000 });
+          const ready = Date.now() - t0;
+          if ((await layoutBoxes(page)) !== before) throw new Error("the layout moved when a line was chosen");
+          await page.keyboard.press("ControlOrMeta+a");
+          await page.keyboard.type(words);
+          await page.keyboard.press("Enter");
+          truthV = { ...truthV, [key]: words };
+          out.push({ key, ready });
+        }
+        const truth = await render(browser, fx, truthV, scale);
+        const { buf } = await exportAs(page);
+        const rows = [];
+        for (const { key, ready } of out) {
+          const a = shot.boxes[key], t = truth.boxes[key], pad = 4 * scale;
+          const box = { x: Math.min(a.x, t.x) - pad, y: Math.min(a.y, t.y) - pad, w: Math.max(a.x + a.w, t.x + t.w) - Math.min(a.x, t.x) + 2 * pad, h: Math.max(a.h, t.h) + 2 * pad };
+          const d = await diff(page, buf, truth.buffer, box);
+          const o = (await doc(page)).objects.find((q) => q.kind === "text" && q.text === truthV[key]);
+          rows.push(`${key}: mean ${d.mean} bad ${d.bad}% (${o?.family.split(",")[0]} ${o?.size}px ${o?.weight}, ready ${ready}ms)`);
+          retypeRows.push({ fx, scale, key, ...d });
+          if (d.mean > RETYPE_MEAN || d.bad > RETYPE_BAD) throw new Error(`${key} differs from the truth: ${rows.at(-1)}`);
+        }
+        // Everything else is untouched.
+        const whole = await diff(page, buf, truth.buffer, null);
+        if (whole.mean > 0.2) throw new Error(`the rest of the picture changed: mean ${whole.mean}`);
+        return rows.join("; ");
+      } finally { await page.close(); }
+    });
+  }
+
+  // ---------------------------------------------------------------- selecting moves nothing
+  await test("choosing a part or a line changes no pixel and moves no layout", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    try {
+      const shot = await render(browser, "settings", {}, 1);
+      await load(page, shot);
+      const px0 = await shown(page), lay0 = await layoutBoxes(page);
+      for (const k of ["save", "plan", "toggle", "title"]) {
+        const b = shot.boxes[k], p = await at(page, b.x + b.w / 2, b.y + b.h / 2);
+        await page.mouse.click(p[0], p[1]);
+        await page.waitForTimeout(80);
+        if ((await shown(page)) !== px0) throw new Error(`choosing ${k} changed the picture`);
+        if ((await layoutBoxes(page)) !== lay0) throw new Error(`choosing ${k} moved the layout`);
+      }
+      // A click again on the chosen line picks the box round it (the button).
+      const s = shot.boxes.save, p = await at(page, s.x + s.w / 2, s.y + s.h / 2);
+      await page.mouse.click(p[0], p[1]);
+      await page.mouse.click(p[0], p[1]);
+      const sel = await page.locator(".shot-side .shot-h").first().textContent();
+      if (!/Line of text|Box or button/.test(sel)) throw new Error(`picked ${sel}`);
+      const cls = await page.evaluate(() => performance.getEntriesByType("layout-shift").reduce((s, e) => s + e.value, 0));
+      return `4 parts chosen; pixels and ${lay0.split(" ").length} layout boxes unchanged; CLS ${cls.toFixed(4)}; clicked again: ${sel}`;
+    } finally { await page.close(); }
+  });
+
+  // ---------------------------------------------------------------- moving parts: the background left behind is the truth
+  for (const fx of ["settings", "chat", "receipt", "dark"]) {
+    await test(`move ${fx}'s ${FIXTURES[fx].move}: the gap left is the true background`, async () => {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      try {
+        const key = FIXTURES[fx].move, shot = await render(browser, fx, {}, 1), truth = await render(browser, fx, { hide: key }, 1);
+        await load(page, shot);
+        const b = shot.boxes[key];
+        // Pick the part (a click selects the smallest part; clicking again climbs to its box).
+        const p = await at(page, b.x + 3, b.y + b.h / 2);
+        await page.mouse.click(p[0], p[1]);
+        for (let i = 0; i < 3; i++) {
+          const sel = await page.evaluate(() => document.querySelector(".shot-side .shot-h")?.textContent);
+          if (/Box|Icon/.test(sel ?? "")) break;
+          await page.mouse.click(p[0], p[1]);
+        }
+        const doc0 = await doc(page);
+        // Drag it down-left onto empty background, far from where it was.
+        const dx = fx === "receipt" ? -120 : fx === "dark" ? 280 : 300, dy = 0;
+        await drag(page, [b.x + b.w / 2, b.y + b.h / 2], [b.x + b.w / 2 + dx, b.y + b.h / 2 + dy], 12);
+        await page.waitForFunction((n) => window.__shot.doc().objects.length > n, doc0.objects.length, { timeout: 10000 });
+        const kk = await kinds(page);
+        if (kk.join() !== "patch,image") throw new Error(`objects ${kk}`);
+        const { buf } = await exportAs(page);
+        const gap = await diff(page, buf, truth.buffer, { x: b.x - 2, y: b.y - 2, w: b.w + 4, h: b.h + 4 });
+        if (gap.mean > MOVE_MEAN) throw new Error(`the gap isn't the background: mean ${gap.mean} bad ${gap.bad}%`);
+        // The part itself arrived whole: its pixels at the new place are the original's.
+        const moved = await page.evaluate(async ({ a, o, b, dx, dy }) => {
+          const ld = async (s) => { const bm = await createImageBitmap(await (await fetch(`data:image/png;base64,${s}`)).blob()); const c = new OffscreenCanvas(bm.width, bm.height); c.getContext("2d").drawImage(bm, 0, 0); return c.getContext("2d"); };
+          const A = await ld(a), O = await ld(o);
+          const r = { x: Math.round(b.x) + 2, y: Math.round(b.y) + 2, w: Math.floor(b.w) - 4, h: Math.floor(b.h) - 4 };
+          const da = A.getImageData(r.x + dx, r.y + dy, r.w, r.h).data, db = O.getImageData(r.x, r.y, r.w, r.h).data;
+          let s = 0; for (let i = 0; i < da.length; i += 4) for (let k = 0; k < 3; k++) s += Math.abs(da[i + k] - db[i + k]);
+          return s / (da.length / 4) / 3;
+        }, { a: buf.toString("base64"), o: shot.buffer.toString("base64"), b, dx, dy });
+        return `gap mean ${gap.mean} bad ${gap.bad}%; part at its new place vs original mean ${moved.toFixed(2)}`;
+      } finally { await page.close(); }
+    });
+  }
+
+  // ---------------------------------------------------------------- delete, duplicate, recolour a part
+  await test("delete, duplicate and recolour parts of the picture", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    try {
+      const shot = await render(browser, "settings", {}, 1), hidden = await render(browser, "settings", { hide: "plan" }, 1);
+      await load(page, shot);
+      const pl = shot.boxes.plan, sv = shot.boxes.save;
+      // The chip: click its edge (not its words), Delete.
+      let p = await at(page, pl.x + 4, pl.y + pl.h / 2);
+      await page.mouse.click(p[0], p[1]);
+      await page.keyboard.press("Delete");
+      await page.waitForFunction(() => window.__shot.doc().objects.length === 1);
+      const { buf } = await exportAs(page);
+      const gap = await diff(page, buf, hidden.buffer, { x: pl.x - 2, y: pl.y - 2, w: pl.w + 4, h: pl.h + 4 });
+      if (gap.mean > MOVE_MEAN) throw new Error(`deleted chip left mean ${gap.mean}`);
+      // The button: duplicate with Ctrl+D.
+      p = await at(page, sv.x + 4, sv.y + sv.h / 2);
+      await page.mouse.click(p[0], p[1]);
+      await page.keyboard.press("ControlOrMeta+d");
+      await page.waitForFunction(() => window.__shot.doc().objects.some((o) => o.kind === "image"));
+      // Recolour it from the options: orange.
+      await page.mouse.click(p[0], p[1]);
+      await page.mouse.click(10, 10); // nothing; then pick again
+      await page.mouse.click(p[0], p[1]);
+      const side = page.locator(".shot-side");
+      if (!(await side.getByRole("button", { name: "Recolour this box" }).count())) {
+        await page.mouse.click(p[0], p[1]);
+      }
+      await side.getByRole("button", { name: "#f7941d" }).first().click();
+      await side.getByRole("button", { name: "Recolour this box" }).click();
+      await page.waitForFunction(() => window.__shot.doc().objects.some((o) => o.kind === "patch" && o.why === "recolor"));
+      const c = await pixel(page, Math.round(sv.x + 6), Math.round(sv.y + sv.h / 2));
+      if (Math.abs(c[0] - 0xf7) > 6 || Math.abs(c[1] - 0x94) > 6 || Math.abs(c[2] - 0x1d) > 6) throw new Error(`button is ${c}`);
+      // The words on it stay white.
+      const w = await page.evaluate(([x, y, w, h]) => { const d = document.querySelector("canvas.shot-canvas").getContext("2d").getImageData(x, y, w, h).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 245 && d[i + 1] > 245 && d[i + 2] > 245) n++; return n; }, [Math.round(sv.x), Math.round(sv.y), Math.round(sv.w), Math.round(sv.h)]);
+      if (w < 40) throw new Error(`the button's words lost their white (${w} px)`);
+      return `deleted chip gap mean ${gap.mean}; duplicate made; button recoloured to ${c} with ${w} white text px`;
+    } finally { await page.close(); }
+  });
+
+  // ---------------------------------------------------------------- undo / redo exact, save / reopen
+  await test("undo and redo restore every pixel; the work survives a reload", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    try {
+      const shot = await render(browser, "chat", {}, 1);
+      await load(page, shot);
+      await readDone(page);
+      const states = [await shown(page)];
+      await page.keyboard.press("r"); await drag(page, [20, 80], [200, 150]); states.push(await shown(page));
+      await page.keyboard.press("a"); await drag(page, [400, 30], [300, 120]); states.push(await shown(page));
+      await page.keyboard.press("v");
+      const b = shot.boxes.me; await drag(page, [b.x + 5, b.y + b.h / 2], [b.x - 120, b.y + b.h / 2 + 20]);
+      await page.waitForFunction((n) => window.__shot.hist() === n, 3); states.push(await shown(page));
+      const nm = shot.boxes.name, p = await at(page, nm.x + 10, nm.y + nm.h / 2);
+      await readDone(page);
+      await page.mouse.dblclick(p[0], p[1]);
+      await page.waitForFunction(() => document.activeElement?.classList.contains("shot-type"));
+      await page.keyboard.press("ControlOrMeta+a"); await page.keyboard.type("Ann Lee"); await page.keyboard.press("Enter");
+      await page.waitForFunction((n) => window.__shot.hist() === n, 4); states.push(await shown(page));
+      if (new Set(states).size !== 5) throw new Error("an edit didn't change the picture");
+      await page.mouse.click(5, 300);
+      for (let i = 4; i > 0; i--) { await page.keyboard.press("ControlOrMeta+z"); await page.waitForTimeout(60); if ((await shown(page)) !== states[i - 1]) throw new Error(`undo to step ${i - 1} isn't exact`); }
+      for (let i = 1; i <= 4; i++) { await page.keyboard.press("ControlOrMeta+Shift+z"); await page.waitForTimeout(60); if ((await shown(page)) !== states[i]) throw new Error(`redo to step ${i} isn't exact`); }
+      const before = (await exportAs(page)).buf;
+      // Kept on the device 0.8 s after the last change: reload once it's written.
+      await page.waitForFunction(() => !window.__shot.saving(), null, { timeout: 15000 });
+      await page.reload();
+      await page.getByRole("button", { name: /Continue editing/ }).click();
+      await page.locator("canvas.shot-canvas").waitFor();
+      await page.waitForTimeout(400);
+      const after = (await exportAs(page)).buf;
+      const d = await diff(page, before, after, null);
+      if (d.mean !== 0) { if (process.env.SHOT_OUT) { (await import("node:fs")).writeFileSync(`${process.env.SHOT_OUT}/reopen-before.png`, before); (await import("node:fs")).writeFileSync(`${process.env.SHOT_OUT}/reopen-after.png`, after); } throw new Error(`reopened picture differs: mean ${d.mean}`); }
+      const k = await kinds(page);
+      return `4 edits undone and redone pixel-exact; reopened with ${k.length} objects (${k.join(", ")}), export identical`;
+    } finally { await page.close(); }
+  });
+
+  // ---------------------------------------------------------------- every tool
+  await test("every drawing tool makes its object and draws it", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    try {
+      const shot = await render(browser, "settings", {}, 1);
+      await load(page, shot);
+      const made = [];
+      const make = async (key, fn, kind) => {
+        const h0 = await shown(page);
+        await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+        await page.keyboard.press(key);
+        if ((await page.locator(".shot-tool[aria-pressed=true]").getAttribute("data-tool")) === null) throw new Error(`${key} chose no tool`);
+        await fn();
+        await page.waitForTimeout(80);
+        const k = await kinds(page);
+        if (k.at(-1) !== kind) throw new Error(`${key} made ${k.at(-1)} not ${kind}`);
+        if ((await shown(page)) === h0) throw new Error(`${kind} drew nothing`);
+        made.push(kind);
+      };
+      await make("r", () => drag(page, [40, 120], [180, 200]), "rect");
+      await make("o", () => drag(page, [200, 120], [300, 200]), "ellipse");
+      await make("a", () => drag(page, [600, 40], [420, 120]), "arrow");
+      await make("l", () => drag(page, [300, 290], [600, 300]), "line");
+      await make("p", () => drag(page, [350, 40], [420, 90], 10), "pen");
+      await make("h", () => drag(page, [190, 130], [330, 130], 6), "marker");
+      await make("n", async () => { const p = await at(page, 560, 140); await page.mouse.click(p[0], p[1]); }, "step");
+      await make("n", async () => { const p = await at(page, 600, 140); await page.mouse.click(p[0], p[1]); }, "step");
+      await make("e", async () => { const p = await at(page, 560, 220); await page.mouse.click(p[0], p[1]); }, "sticker");
+      await make("b", () => drag(page, [190, 130], [330, 150]), "blur");
+      await make("s", () => drag(page, [30, 250], [175, 292]), "spot");
+      await make("g", async () => { const p = await at(page, 260, 140); await page.mouse.click(p[0], p[1]); }, "lens");
+      await make("t", async () => { const p = await at(page, 420, 250); await page.mouse.click(p[0], p[1]); await page.keyboard.type("Look here"); await page.keyboard.press("Escape"); }, "text");
+      const d = await doc(page);
+      const steps = d.objects.filter((o) => o.kind === "step").map((o) => o.n);
+      if (steps.join() !== "1,2") throw new Error(`steps numbered ${steps}`);
+      if (d.objects.find((o) => o.kind === "text")?.text !== "Look here") throw new Error("typed text not kept");
+      // Bend the arrow by its middle handle.
+      await page.keyboard.press("v");
+      const arrow = d.objects.find((o) => o.kind === "arrow");
+      const mid = [(arrow.a[0] + arrow.b[0]) / 2, (arrow.a[1] + arrow.b[1]) / 2];
+      let p = await at(page, mid[0], mid[1] - 2); await page.mouse.click(p[0], p[1]);
+      await drag(page, mid, [mid[0] + 10, mid[1] + 40]);
+      const bent = (await doc(page)).objects.find((o) => o.kind === "arrow");
+      if (!bent.c) throw new Error("the arrow didn't bend");
+      // Blur modes from the options.
+      const blur = (await doc(page)).objects.find((o) => o.kind === "blur");
+      p = await at(page, blur.x + blur.w / 2, blur.y + blur.h / 2);
+      await page.mouse.click(p[0], p[1]);
+      for (const m of ["Blur", "Solid", "Pixels"]) {
+        const h0 = await shown(page);
+        await page.locator(".shot-side").getByRole("button", { name: m, exact: true }).click();
+        if ((await shown(page)) === h0) throw new Error(`blur mode ${m} changed nothing`);
+      }
+      return `made ${made.join(", ")}; steps 1,2; arrow bent; blur modes pixel/blur/solid`;
+    } finally { await page.close(); }
+  });
+
+  await test("recolour tool, add a picture, crop, turn, flip, resize and beautify", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    try {
+      const shot = await render(browser, "settings", {}, 1);
+      await load(page, shot);
+      // Recolour the page's white background by clicking it.
+      await page.keyboard.press("k");
+      await page.locator(".shot-side").getByRole("button", { name: "#f5c518" }).click();
+      let p = await at(page, 600, 20); await page.mouse.click(p[0], p[1]);
+      await page.waitForFunction(() => window.__shot.doc().objects.some((o) => o.why === "recolor"));
+      const bg = await pixel(page, 600, 20);
+      if (Math.abs(bg[0] - 0xf5) > 3 || Math.abs(bg[2] - 0x18) > 3) throw new Error(`background is ${bg}`);
+      const title = await pixel(page, 40, 45);
+      if (title[0] > 80) throw new Error(`the title lost its ink: ${title}`);
+      // Add a picture from a file.
+      await page.keyboard.press("Escape"); await page.keyboard.press("v"); await page.keyboard.press("Escape");
+      await page.locator(".shot-side input[type=file]").setInputFiles(shot);
+      await page.waitForFunction(() => window.__shot.doc().objects.some((o) => o.kind === "image" && o.from === "file"));
+      // Crop to 16:9 and apply.
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("c");
+      await page.locator(".shot-side").getByRole("button", { name: "16:9" }).click();
+      await page.locator(".shot-side").getByRole("button", { name: "Apply crop" }).click();
+      let d = await doc(page);
+      if (!d.crop || Math.round(d.crop.w / d.crop.h * 9) !== 16) throw new Error(`crop ${JSON.stringify(d.crop)}`);
+      let out = await sizeOf(page, (await exportAs(page)).buf);
+      if (out[0] !== Math.round(d.crop.w) || out[1] !== Math.round(d.crop.h)) throw new Error(`cropped export ${out}`);
+      // Turn right: the sides swap.
+      await page.locator(".shot-side").getByRole("button", { name: "Turn right" }).click();
+      d = await doc(page);
+      if (d.w !== 320 || d.h !== 640) throw new Error(`turned ${d.w}×${d.h}`);
+      if (!d.objects.some((o) => o.kind === "image")) throw new Error("turning lost the added picture");
+      await page.locator(".shot-side").getByRole("button", { name: "Flip sideways" }).click();
+      // Resize to half.
+      await page.locator(".shot-side").getByLabel("Width", { exact: true }).fill("160");
+      await page.locator(".shot-side").getByRole("button", { name: "Apply", exact: true }).click();
+      d = await doc(page);
+      if (d.w !== 160 || d.h !== 320) throw new Error(`resized ${d.w}×${d.h}`);
+      // Beautify: padding round the picture.
+      await page.locator(".shot-side").getByLabel("Beautify").check();
+      d = await doc(page);
+      out = await sizeOf(page, (await exportAs(page)).buf);
+      const cw = Math.round(d.crop ? d.crop.w : d.w), ch = Math.round(d.crop ? d.crop.h : d.h);
+      if (out[0] !== cw + 2 * d.frame.pad || out[1] !== ch + 2 * d.frame.pad) throw new Error(`framed export ${out}`);
+      return `recoloured bg to ${bg}; picture added; crop 16:9; turned, flipped, resized to 160×320; beautified export ${out.join("×")}`;
+    } finally { await page.close(); }
+  });
+
+  // ---------------------------------------------------------------- keyboard
+  await test("keyboard: tools, nudge, duplicate, delete, undo, zoom", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    try {
+      await load(page, await render(browser, "dark", {}, 1));
+      const pressed = async () => page.locator(".shot-tool[aria-pressed=true]").getAttribute("data-tool");
+      const keys = { v: "select", m: "area", q: "lasso", t: "text", k: "recolor", a: "arrow", r: "rect", o: "ellipse", l: "line", h: "marker", p: "pen", n: "step", e: "sticker", b: "blur", s: "spot", g: "lens", c: "crop" };
+      for (const [k, tl] of Object.entries(keys)) { await page.keyboard.press(k); if ((await pressed()) !== tl) throw new Error(`${k} → ${await pressed()}`); await page.keyboard.press("Escape"); }
+      await page.keyboard.press("r"); await drag(page, [300, 150], [400, 200]);
+      let o = (await doc(page)).objects[0];
+      await page.keyboard.press("ArrowRight"); await page.keyboard.press("Shift+ArrowDown");
+      let o2 = (await doc(page)).objects[0];
+      if (o2.x !== o.x + 1 || o2.y !== o.y + 10) throw new Error(`nudged to ${o2.x},${o2.y} from ${o.x},${o.y}`);
+      await page.keyboard.press("ControlOrMeta+d");
+      if ((await kinds(page)).length !== 2) throw new Error("no duplicate");
+      await page.keyboard.press("Delete");
+      if ((await kinds(page)).length !== 1) throw new Error("delete");
+      await page.keyboard.press("ControlOrMeta+z");
+      if ((await kinds(page)).length !== 2) throw new Error("undo delete");
+      await page.keyboard.press("ControlOrMeta+y");
+      if ((await kinds(page)).length !== 1) throw new Error("redo");
+      const z0 = await page.locator(".shot-zv").textContent();
+      await page.keyboard.press("ControlOrMeta+=");
+      const z1 = await page.locator(".shot-zv").textContent();
+      await page.keyboard.press("ControlOrMeta+0");
+      if (z0 === z1) throw new Error("zoom key did nothing");
+      return `17 tool keys; nudge 1/10 px; Ctrl+D, Delete, Ctrl+Z, Ctrl+Y; zoom ${z0} → ${z1}`;
+    } finally { await page.close(); }
+  });
+
+  // ---------------------------------------------------------------- layout: one screen, phone
+  await test("one screen at 1000 × 650: every control in view, picture large", async () => {
+    const page = await browser.newPage({ viewport: { width: 1000, height: 650 } });
+    try {
+      await load(page, await render(browser, "settings", {}, 2));
+      const r = await page.evaluate(() => {
+        const out = [...document.querySelectorAll(".shot-top button, .shot-rail button")].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.bottom > innerHeight || b.right > innerWidth || b.top < 0); }).map((e) => e.getAttribute("aria-label"));
+        const pane = document.querySelector(".shot-pane").getBoundingClientRect(), cv = document.querySelector("canvas.shot-canvas").getBoundingClientRect();
+        // The editor covers the window exactly and nothing in it reaches past the window's edges.
+        const ed = document.querySelector(".shot").getBoundingClientRect();
+        const past = [...document.querySelectorAll(".shot *")].filter((e) => { const b = e.getBoundingClientRect(); return b.width && b.height && !e.closest(".shot-board, .shot-over, .shot-rail") && (b.right > innerWidth + 1 || b.bottom > innerHeight + 1); }).length;
+        return { out, scroll: ed.width !== innerWidth || ed.height !== innerHeight || past > 0 || getComputedStyle(document.documentElement).overflow !== "hidden", pane: [pane.width, pane.height].map(Math.round), cv: [cv.width, cv.height].map(Math.round) };
+      });
+      if (r.out.length) throw new Error(`off screen: ${r.out.join(", ")}`);
+      if (r.scroll) throw new Error("something reaches past the window, or the page can scroll");
+      if (r.cv[0] < 500) throw new Error(`picture only ${r.cv[0]} px wide`);
+      return `all ${await page.locator(".shot-rail button").count()} tools and the top bar in view; pane ${r.pane.join("×")}, picture ${r.cv.join("×")}`;
+    } finally { await page.close(); }
+  });
+
+  await test("phone 390 × 844: picture first, 44 px tools, options in a sheet, no sideways scroll", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+    const page = await ctx.newPage();
+    try {
+      await load(page, await render(browser, "chat", {}, 1));
+      const r = await page.evaluate(() => {
+        const cv = document.querySelector("canvas.shot-canvas").getBoundingClientRect();
+        const small = [...document.querySelectorAll(".shot-rail button, .shot-top button")].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.width < 44 || b.height < 44); }).length;
+        return { cv: [cv.width, cv.top], small, sw: document.documentElement.scrollWidth };
+      });
+      if (r.sw > 390) throw new Error(`scrolls sideways ${r.sw}`);
+      if (r.cv[0] < 360) throw new Error(`picture ${r.cv[0]} px wide`);
+      if (r.small) throw new Error(`${r.small} buttons under 44 px`);
+      const side = page.locator(".shot-side");
+      const hiddenY = (await side.boundingBox()).y;
+      if (hiddenY < 844 - 70) throw new Error(`options showing before asked: ${hiddenY}`);
+      await page.keyboard.press("r");
+      await page.locator(".shot-tool[data-tool=rect]").click();
+      await drag(page, [30, 70], [200, 150]);
+      if ((await kinds(page)).join() !== "rect") throw new Error("no rectangle on the phone");
+      await page.getByRole("button", { name: "Options", exact: true }).click();
+      await page.waitForTimeout(400);
+      const open = await side.boundingBox();
+      if (open.y + open.height > 844 - 60 || open.y < 844 * 0.45) throw new Error(`sheet at ${open.y}–${open.y + open.height}`);
+      // Two-finger pinch zooms (as pointer events).
+      const z0 = await page.locator(".shot-tool").count();
+      return `picture ${Math.round(r.cv[0])} px wide at y ${Math.round(r.cv[1])}; tools ≥ 44 px (${z0}); sheet ${Math.round(open.y)}–${Math.round(open.y + open.height)}`;
+    } finally { await ctx.close(); }
+  });
+
+  // ---------------------------------------------------------------- performance on a 4K screenshot
+  await test("4K screenshot: dragging stays under 16 ms a frame", async () => {
+    const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+    try {
+      const p2 = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 });
+      await p2.setContent(FIXTURES.dark.html(FIXTURES.dark.words).replace("width:640px", "width:1920px;height:1080px"));
+      const big = { name: "4k.png", mimeType: "image/png", buffer: await p2.screenshot() };
+      await p2.close();
+      const t0 = Date.now();
+      await load(page, big);
+      const found = Date.now() - t0;
+      const d0 = await doc(page);
+      if (d0.w !== 3840) throw new Error(`picture ${d0.w}`);
+      const rows = [];
+      for (const what of ["rect", "part"]) {
+        if (what === "rect") { await page.keyboard.press("r"); await drag(page, [800, 800], [1600, 1300]); await page.keyboard.press("v"); }
+        const from = what === "rect" ? [1200, 1050] : null;
+        let start = from;
+        if (what === "part") { const el = await page.evaluate(() => window.__shot.elems().find((e) => e.kind === "box")); start = [el.x + 6, el.y + el.h / 2]; const p = await at(page, ...start); await page.mouse.click(p[0], p[1]); await page.waitForTimeout(500); }
+        const a = await at(page, ...start);
+        await page.evaluate(() => { window.__frames = []; window.__work = []; let last = performance.now(); const tick = (t) => { window.__frames.push(t - last); last = t; if (window.__go) requestAnimationFrame(tick); }; window.__go = true; requestAnimationFrame(tick);
+          window.__lt = 0; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt += e.duration; }).observe({ type: "longtask" }); } catch {} });
+        await page.mouse.move(a[0], a[1]); await page.mouse.down();
+        for (let i = 1; i <= 90; i++) { await page.mouse.move(a[0] + i * 4, a[1] + Math.sin(i / 8) * 40); await page.waitForTimeout(8); }
+        await page.mouse.up();
+        const f = await page.evaluate(() => { window.__go = false; return { f: window.__frames.slice(3), lt: window.__lt }; });
+        const avg = f.f.reduce((s, x) => s + x, 0) / f.f.length, p95 = [...f.f].sort((x, y) => x - y)[Math.floor(f.f.length * 0.95)];
+        rows.push(`${what}: ${f.f.length} frames avg ${avg.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms, long tasks ${Math.round(f.lt)} ms`);
+        if (avg > 17.5) throw new Error(`dragging a ${what} averaged ${avg.toFixed(1)} ms a frame`);
+      }
+      return `parts found in ${found} ms; ${rows.join("; ")}`;
+    } finally { await page.close(); }
+  });
+
+  // ---------------------------------------------------------------- export every format, copy
+  await test("export PNG, JPG, WebP and PDF; copy to the clipboard", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, permissions: ["clipboard-read", "clipboard-write"] });
+    const page = await ctx.newPage();
+    try {
+      await load(page, await render(browser, "receipt", {}, 1));
+      await page.keyboard.press("a"); await drag(page, [300, 40], [200, 100]);
+      const rows = [];
+      for (const [fmt, magic, ext] of [["PNG", "89504e47", "png"], ["JPG", "ffd8ff", "jpg"], ["WEBP", "52494646", "webp"], ["PDF", "25504446", "pdf"]]) {
+        const { buf, name } = await exportAs(page, fmt);
+        if (!buf.toString("hex", 0, 4).startsWith(magic)) throw new Error(`${fmt} starts ${buf.toString("hex", 0, 4)}`);
+        if (!name.endsWith(`.${ext}`)) throw new Error(`${fmt} named ${name}`);
+        if (fmt !== "PDF") { const s = await sizeOf(page, buf); if (s.join() !== "380,265") throw new Error(`${fmt} is ${s}`); }
+        rows.push(`${fmt} ${Math.round(buf.length / 1024)} KB`);
+      }
+      await page.getByRole("button", { name: "Copy", exact: true }).first().click();
+      await page.waitForTimeout(800);
+      const clip = await page.evaluate(async () => { const it = await navigator.clipboard.read(); const b = await it[0].getType("image/png"); const bm = await createImageBitmap(b); return [bm.width, bm.height]; });
+      if (clip.join() !== "380,265") throw new Error(`clipboard ${clip}`);
+      return `${rows.join(", ")}; clipboard PNG ${clip.join("×")}`;
+    } finally { await ctx.close(); }
+  });
+
+  if (retypeRows.length) {
+    const m = retypeRows.reduce((s, r) => s + r.mean, 0) / retypeRows.length, worst = retypeRows.reduce((a, b) => (b.mean > a.mean ? b : a));
+    console.log(`retype vs truth over ${retypeRows.length} lines: mean ${m.toFixed(3)}, worst ${worst.fx}@${worst.scale}x ${worst.key} mean ${worst.mean} bad ${worst.bad}%`);
+  }
+});

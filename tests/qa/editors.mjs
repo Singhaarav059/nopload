@@ -1,4 +1,4 @@
-// The Image Editor and Document Editor, past their own e2e tests (tests/e2e/image-editor.mjs,
+// The Screenshot Editor and Document Editor, past their own e2e tests (tests/e2e/shot-editor.mjs,
 // doc-editor.mjs): what QA found and fixed, kept fixed.
 //
 //   node tests/qa/editors.mjs [--browsers chromium,webkit] [--only <regex>]
@@ -82,7 +82,7 @@ for (const engine of engines()) {
       return [...new Uint8Array(await (await c.convertToBlob({ type: "image/png" })).arrayBuffer())];
     });
     await page.locator("input[type=file]").first().setInputFiles({ name: "stripes.png", mimeType: "image/png", buffer: Buffer.from(stripes) });
-    const cv = page.locator("canvas[aria-label='Picture being edited']");
+    const cv = page.locator("canvas.shot-canvas");
     await cv.waitFor();
     await page.waitForTimeout(300);
     const c = await cv.boundingBox();
@@ -92,13 +92,16 @@ for (const engine of engines()) {
     await page.mouse.move(c.x + c.width * 0.76, c.y + c.height * 0.77, { steps: 5 });
     await page.mouse.up();
     await page.keyboard.press("Escape");
-    await page.getByRole("textbox", { name: "Width in pixels" }).fill("400");
-    await page.getByRole("button", { name: "Apply" }).click();
+    await page.keyboard.press("Escape");
+    await page.locator(".shot-side").getByLabel("Width", { exact: true }).fill("400");
+    await page.locator(".shot-side").getByRole("button", { name: "Apply", exact: true }).click();
     await page.waitForTimeout(300);
-    await page.getByRole("button", { name: "Save picture" }).click();
-    const img = page.locator("section[aria-live] img").first();
-    await img.waitFor({ timeout: 30000 });
-    const src = await img.getAttribute("src");
+    await page.getByRole("button", { name: "Export" }).click();
+    const dlg = page.getByRole("dialog", { name: "Export" });
+    await dlg.locator("[data-size]").filter({ hasText: /KB|MB/ }).waitFor({ timeout: 30000 });
+    const dl = page.waitForEvent("download");
+    await dlg.getByRole("button", { name: /^Save PNG/ }).click();
+    const src = `data:image/png;base64,${readFileSync(await (await dl).path()).toString("base64")}`;
     // The stripes' corners (now 100..300 × 50..150): blurred, so near grey, not black and white.
     const { w, h, corners } = await page.evaluate(async (u) => {
       const bm = await createImageBitmap(await (await fetch(u)).blob()), c = new OffscreenCanvas(bm.width, bm.height), g = c.getContext("2d");
