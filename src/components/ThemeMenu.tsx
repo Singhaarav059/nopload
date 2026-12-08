@@ -1,5 +1,6 @@
 "use client";
 
+import { Glide } from "./Glide";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useI18n } from "./I18n";
@@ -85,7 +86,8 @@ export function ThemeSwitch() {
   const { t } = useI18n();
   const [theme, setTheme] = useTheme();
   return (
-    <div role="radiogroup" aria-label={t("theme.label")} className="grid grid-cols-3 gap-1 rounded-full border border-line bg-surface p-1">
+    <div role="radiogroup" aria-label={t("theme.label")} className="m-glide-host grid grid-cols-3 gap-1 rounded-full border border-line bg-surface p-1">
+      <Glide className="m-glide-ink" />
       {THEMES.map((option) => {
         const OptionIcon = ICONS[option];
         return (
@@ -94,7 +96,7 @@ export function ThemeSwitch() {
             role="radio"
             aria-checked={theme === option}
             onClick={() => setTheme(option)}
-            className="flex h-9 items-center justify-center gap-1.5 rounded-full text-[13px] text-ink-2 transition-colors aria-checked:bg-ink aria-checked:text-bg"
+            className="flex h-9 items-center justify-center gap-1.5 rounded-full text-[13px] text-ink-2 transition-colors aria-checked:text-bg"
           >
             <OptionIcon size={14} strokeWidth={1.75} aria-hidden />
             {t(`theme.${option}`)}

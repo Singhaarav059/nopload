@@ -1,5 +1,6 @@
 "use client";
 
+import { Glide } from "../Glide";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronLeft, ChevronRight, Download, Loader2 } from "lucide-react";
@@ -112,10 +113,11 @@ export function CompareView({ a, b, onError }: { a: File; b: File; onError: (e: 
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="flex gap-0.5 rounded-[10px] bg-surface-2 p-0.5" role="tablist">
+        <div className="m-glide-host flex gap-0.5 rounded-[10px] bg-surface-2 p-0.5" role="tablist">
+          <Glide className="m-glide-tab rounded-lg" />
           {(["figures", "text", "visual", "side"] as const).map((k) => (
             <button key={k} role="tab" aria-selected={view === k} onClick={() => setView(k)}
-              className={`rounded-lg px-3.5 py-1.5 text-[14px] font-medium transition-colors ${view === k ? "bg-surface text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]" : "text-muted hover:text-ink"}`}>
+              className={`rounded-lg px-3.5 py-1.5 text-[14px] font-medium transition-colors ${view === k ? "text-ink" : "text-muted hover:text-ink"}`}>
               {t(`cmp.${k}`)}
             </button>
           ))}

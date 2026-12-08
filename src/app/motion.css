@@ -1,0 +1,140 @@
+/* ===================================================================================================
+   MOTION (12-08): one morph language for the whole site, taken from the launch reference
+   (docs/design/motion/launch-ref-rajzmotion.mp4, the owner's "smoothness"): things come into focus with
+   blur, scale and opacity together, ease out, and never overshoot. Imported after every other sheet, so
+   it is the last word on timing. Tokens live in mech.css (:root): --m-micro 120 / --m-short 220 /
+   --m-long 420, exits --m-short-out 150 / --m-long-out 270, --m-ease, --m-io, --m-blur, --m-press-scale.
+   Rules: transform, opacity and filter only (no layout, except an accordion's height); blur small, and
+   none on big surfaces on phones; transitions for anything a person can fire twice (they retarget);
+   keyframes only for one-off entrances; exits at ~65% of the entry; reduced motion: instant.
+   =================================================================================================== */
+
+:root {
+  /* the old curves overshot (1.56 and 1.36); same feel, settling instead of bouncing */
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
+  /* blur for big surfaces (dialogs, sheets, pages): a little on big screens, none on phones */
+  --m-blur-lg: 2px;
+}
+@media (max-width: 640px) { :root { --m-blur-lg: 0px; } }
+
+@keyframes m-pop-in { from { opacity: 0; filter: blur(var(--m-blur)); transform: translateY(-6px) scale(0.96); } }
+@keyframes m-pop-out { to { opacity: 0; filter: blur(var(--m-blur)); transform: translateY(-4px) scale(0.97); } }
+@keyframes m-dialog-in { from { opacity: 0; filter: blur(var(--m-blur-lg)); transform: translateY(-8px) scale(0.98); } }
+@keyframes m-dialog-out { to { opacity: 0; filter: blur(var(--m-blur-lg)); transform: translateY(-4px) scale(0.99); } }
+@keyframes m-sheet-in { from { opacity: 0; filter: blur(var(--m-blur-lg)); transform: translateY(24px); } }
+@keyframes m-sheet-out { to { opacity: 0; transform: translateY(16px); } }
+@keyframes m-fade-in { from { opacity: 0; } }
+@keyframes m-fade-out { to { opacity: 0; } }
+@keyframes m-rise-in { from { opacity: 0; filter: blur(var(--m-blur)); transform: translateY(8px); } }
+
+/* ---------------------------------------------------------------- press and hover: one scale */
+/* 120 ms down to 0.96, 220 ms back; hover colour 220 ms. The same on every pressable thing. */
+.btn { transition: background-color var(--m-short) var(--m-ease), border-color var(--m-short) var(--m-ease), color var(--m-short) var(--m-ease), box-shadow var(--m-short) var(--m-ease), transform var(--m-short) var(--m-ease) !important; }
+.icon-btn, .tk-chip, .tk-hdr-search { transition: background-color var(--m-short) var(--m-ease), border-color var(--m-short) var(--m-ease), color var(--m-short) var(--m-ease), transform var(--m-short) var(--m-ease) !important; }
+:is(.btn, .icon-btn, .tk-chip, .tk-hdr-search):active:not(:disabled) { transform: scale(var(--m-press-scale)) !important; transition-duration: var(--m-micro) !important; }
+:is(.chip, .pick-card, .tp-strip-tool, .tcard):active { scale: var(--m-press-scale); }
+
+/* ---------------------------------------------------------------- segmented controls and tabs (Glide.tsx) */
+.m-glide-host { position: relative; isolation: isolate; }
+.m-glide-host > :not(.m-glide) { position: relative; z-index: 1; }
+.m-glide-host > [role] { transition: color var(--m-short) var(--m-ease); }
+.m-glide { position: absolute; left: 0; top: 0; z-index: 0; box-sizing: border-box; transform-origin: 0 0; opacity: 0; pointer-events: none; }
+.m-glide-card { border: 1px solid var(--brand); border-radius: 0.5rem; background: color-mix(in oklab, var(--brand) 8%, var(--surface)); }
+.m-glide-ink { border-radius: 999px; background: var(--ink); }
+.m-glide-tab { background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+
+/* ---------------------------------------------------------------- menus, the search drawer, sheets */
+/* the language menu grows out of its chip (top end) and shrinks back into it */
+.tk-langs { transform-origin: top right; animation: m-pop-in var(--m-short) var(--m-ease) both; }
+[dir="rtl"] .tk-langs { transform-origin: top left; }
+.tk-langs[data-closing] { animation: m-pop-out var(--m-short-out) var(--m-ease) both; pointer-events: none; }
+/* the phone menu: a sheet that rises in and drops away */
+.tk-sheet-menu { animation: m-sheet-in var(--m-long) var(--m-ease) both; }
+.tk-sheet-menu[data-closing] { animation: m-sheet-out var(--m-long-out) var(--m-ease) both; pointer-events: none; }
+/* the search drawer (CommandBar.tsx): focuses in from a click; from ⌘K it is just there (data-instant) */
+.cmd { animation: m-dialog-in var(--m-short) var(--m-ease) both !important; }
+.cmd-scrim { animation: m-fade-in var(--m-short) var(--m-ease) both !important; }
+.cmd-wrap[data-closing] { pointer-events: none; }
+.cmd-wrap[data-closing] .cmd { animation: m-dialog-out var(--m-short-out) var(--m-ease) both !important; }
+.cmd-wrap[data-closing] .cmd-scrim { animation: m-fade-out var(--m-short-out) var(--m-ease) both !important; }
+.cmd-wrap[data-instant] :is(.cmd, .cmd-scrim) { animation: none !important; }
+/* the app's sheets and panels (AppShell.tsx keeps them for their exit with data-leaving) */
+.app-sheet { animation-duration: var(--m-long) !important; animation-timing-function: var(--m-ease) !important; transition: translate var(--m-long-out) var(--m-ease), scale var(--m-long-out) var(--m-ease), opacity var(--m-long-out) var(--m-ease), filter var(--m-long-out) var(--m-ease) !important; }
+.app-sheet-scrim { animation-duration: var(--m-long) !important; transition: opacity var(--m-long-out) var(--m-ease) !important; }
+.app-sheet-wrap:not([data-phone])[data-leaving] .app-sheet { filter: blur(var(--m-blur-lg)); scale: 0.98; }
+@keyframes app-pop { from { opacity: 0; filter: blur(var(--m-blur-lg)); scale: 0.98; translate: 0 8px; } }
+
+/* ---------------------------------------------------------------- accordions and FAQs */
+/* the panel opens to its height and its content comes into focus; closing folds it back */
+@supports (interpolate-size: allow-keywords) {
+  :is(.tk-faq, .doc-faq, .kw-acc, [data-editor-options], .chat-options) { interpolate-size: allow-keywords; }
+  :is(.tk-faq, .doc-faq, .kw-acc, [data-editor-options], .chat-options)::details-content {
+    block-size: 0; overflow: clip; opacity: 0; filter: blur(var(--m-blur));
+    transition: block-size var(--m-long-out) var(--m-ease), opacity var(--m-long-out) var(--m-ease), filter var(--m-long-out) var(--m-ease), content-visibility var(--m-long-out) allow-discrete;
+  }
+  :is(.tk-faq, .doc-faq, .kw-acc, [data-editor-options], .chat-options)[open]::details-content { block-size: auto; opacity: 1; filter: none; transition-duration: var(--m-long); }
+}
+
+/* ---------------------------------------------------------------- the tool flow */
+/* PDF tools (Workspace.tsx): a step change is one view transition. The old step dissolves (blur, a touch
+   smaller, gone in 270 ms) while the new one rises into focus (420 ms). */
+::view-transition-group(.m-step) { animation-duration: var(--m-long); animation-timing-function: var(--m-ease); }
+::view-transition-old(.m-step) { animation: m-vt-out var(--m-long-out) var(--m-ease) both; }
+::view-transition-new(.m-step) { animation: m-vt-in var(--m-long) var(--m-ease) both; }
+/* Into the result, the receipt rises in with the step (the owner's "result slides up while the machine
+   dissolves"); its own top-down print would start from nothing inside the transition, so it's off there. */
+@supports (view-transition-name: a) { .ws-stage .receipt { animation: none; } }
+@keyframes m-vt-out { to { opacity: 0; filter: blur(var(--m-blur-lg)); transform: scale(0.985); } }
+@keyframes m-vt-in { from { opacity: 0; filter: blur(var(--m-blur-lg)); transform: translateY(12px) scale(0.99); } }
+/* shared morphs (the action button → the progress bar → Download): the box travels and resizes, the two
+   looks cross through a small blur so they read as one object changing */
+::view-transition-group(.m-morph) { animation-duration: var(--m-long); animation-timing-function: var(--m-ease); }
+::view-transition-image-pair(.m-morph) { animation: m-vt-blur var(--m-long) var(--m-ease); }
+::view-transition-old(.m-morph), ::view-transition-new(.m-morph) { width: 100%; height: 100%; object-fit: fill; }
+@keyframes m-vt-blur { 45% { filter: blur(3px); } }
+
+/* Kit tools (KitWorkspace.tsx) change in place: what appears after the page is up (the machine, the
+   progress row, a result, the button's new label) comes into focus. @starting-style only applies to new
+   elements and data-live is set after hydration, so nothing on the first screen animates (LCP). */
+:root[data-live] :is(.kw .tk-machine, [data-kit-progress], .kw-out > *) {
+  transition: opacity var(--m-long) var(--m-ease), filter var(--m-long) var(--m-ease), transform var(--m-long) var(--m-ease);
+}
+:root[data-live] .m-swap { transition: opacity var(--m-short) var(--m-ease), filter var(--m-short) var(--m-ease), transform var(--m-short) var(--m-ease); }
+@starting-style {
+  :root[data-live] :is(.kw .tk-machine, [data-kit-progress]) { opacity: 0; filter: blur(var(--m-blur)); transform: scale(0.98); }
+  :root[data-live] .kw-out > * { opacity: 0; filter: blur(var(--m-blur-lg)); transform: translateY(12px); }
+  :root[data-live] .m-swap { opacity: 0; filter: blur(var(--m-blur)); transform: translateY(4px); }
+}
+.m-bar { transition: transform var(--m-long) var(--m-ease); }
+
+/* In a step morph only the step moves: the tool's sheet is named for page-to-page zooms alone (below),
+   and the site header is its own layer above everything, so a step scrolled under it never covers it. */
+.tk-sheet { view-transition-name: none; }
+/* (page-to-page navigations carry the type m-page; only then is the sheet the zoom's target) */
+@view-transition { navigation: auto; types: m-page; }
+:root:active-view-transition-type(m-page) .tk-sheet { view-transition-name: tk-zoom; }
+:root:not([data-app]) [data-site-header] { view-transition-name: site-hdr; }
+::view-transition-group(site-hdr) { z-index: 10; animation: none; }
+::view-transition-old(site-hdr) { display: none; }
+::view-transition-new(site-hdr) { animation: none; }
+
+/* ---------------------------------------------------------------- moving between pages */
+/* Cross-document view transitions (globals.css turns them on): the page you leave holds still and the
+   new one arrives over it, rising 8 px into focus; a tool card still grows into its tool (tk-zoom). */
+@media (prefers-reduced-motion: no-preference) {
+  :root:active-view-transition-type(m-page)::view-transition-new(root) { animation: m-page-in var(--m-long) var(--m-ease) both; }
+  ::view-transition-group(tk-zoom) { animation-duration: var(--m-long); animation-timing-function: var(--m-ease); }
+  ::view-transition-image-pair(tk-zoom) { animation: m-vt-blur var(--m-long) var(--m-ease); }
+}
+@keyframes m-page-in { from { opacity: 0; filter: blur(var(--m-blur-lg)); transform: translateY(8px); } }
+
+/* ---------------------------------------------------------------- reduced motion: everything instant */
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+  :is(.tk-langs, .tk-sheet-menu, .cmd, .cmd-scrim, .app-sheet, .app-sheet-scrim) { animation: none !important; }
+  :is(.btn, .icon-btn, .tk-chip, .tk-hdr-search, .app-sheet, .app-sheet-scrim, .m-glide-host > [role], .m-bar) { transition: none !important; }
+  :is(.tk-faq, .doc-faq, .kw-acc, [data-editor-options], .chat-options)::details-content { transition: none !important; }
+  :root[data-live] :is(.kw .tk-machine, [data-kit-progress], .kw-out > *, .m-swap) { transition: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*), ::view-transition-image-pair(*) { animation: none !important; }
+}

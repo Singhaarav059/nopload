@@ -1,5 +1,6 @@
 "use client";
 
+import { Glide } from "../Glide";
 import { colorKey } from "@/lib/colors";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { Check, Copy, Eye, EyeOff, FileType, ImagePlus, Sparkles, X } from "lucide-react";
@@ -68,7 +69,8 @@ export function Options({
             )}
             {d.type === "select" && (
               asGroup ? (
-                <div role="radiogroup" aria-labelledby={`${id}-label`} className="grid gap-1.5" onKeyDown={(e) => radioKeys(e, d.choices, String(value), (c) => onChange(d.key, c))}>
+                <div role="radiogroup" aria-labelledby={`${id}-label`} className="m-glide-host grid gap-1.5" onKeyDown={(e) => radioKeys(e, d.choices, String(value), (c) => onChange(d.key, c))}>
+                  <Glide className="m-glide-card" />
                   {d.choices.map((c, i) => {
                     const on = value === c;
                     // "Title: description". Chinese and Japanese strings use the fullwidth colon.
@@ -84,7 +86,7 @@ export function Options({
                         data-choice={c}
                         tabIndex={on || (i === 0 && !d.choices.includes(String(value))) ? 0 : -1}
                         onClick={() => onChange(d.key, c)}
-                        className={`min-h-11 rounded-lg border px-3 py-2.5 text-start text-[14px] transition-colors ${on ? "border-brand bg-[color-mix(in_oklab,var(--brand)_8%,var(--surface))]" : "border-line hover:border-line-strong"}`}
+                        className={`min-h-11 rounded-lg border px-3 py-2.5 text-start text-[14px] transition-colors ${on ? "border-transparent" : "border-line hover:border-line-strong"}`}
                       >
                         <span className={on ? "font-medium text-ink" : "text-ink-2"}>{title}</span>
                         {/* On the tinted card, muted grey falls short of 4.5:1. */}

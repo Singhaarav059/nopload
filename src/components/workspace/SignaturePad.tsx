@@ -1,5 +1,6 @@
 "use client";
 
+import { Glide } from "../Glide";
 import { colorKey } from "@/lib/colors";
 import { useEffect, useId, useRef, useState } from "react";
 import { X } from "lucide-react";
@@ -241,10 +242,11 @@ export function SignaturePad({ kind, onDone, onClose }: { kind: "signature" | "i
           </div>
         )}
         {kind === "stamp" && tab === "upload" && <p className="mb-3 text-[14px] text-muted">{t("ed.stampHint")}</p>}
-        {tabs.length > 1 && <div className="mb-3 flex gap-1 rounded-full bg-surface-2 p-1" role="tablist">
+        {tabs.length > 1 && <div className="m-glide-host mb-3 flex gap-1 rounded-full bg-surface-2 p-1" role="tablist">
+          <Glide className="m-glide-tab rounded-full" />
           {tabs.map((k) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setHasInk(false); }}
-              className={`seg-tab flex-1 rounded-full py-1.5 text-[14px] font-medium ${tab === k ? "bg-surface shadow-sm" : "text-muted"}`}>
+              className={`seg-tab flex-1 rounded-full py-1.5 text-[14px] font-medium ${tab === k ? "" : "text-muted"}`}>
               {t(`ed.${k}Tab`)}
             </button>
           ))}

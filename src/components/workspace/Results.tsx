@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, ViewTransition } from "react";
 import { autoDownload, setAutoDownload } from "@/lib/settings";
 import { ArrowRight, Check, Copy, Download, FileArchive, RefreshCw, ShieldCheck, Server } from "lucide-react";
 import { useI18n } from "../I18n";
@@ -58,7 +58,8 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
 
   // Focus moves to the heading, so keyboard and screen-reader users land on the result.
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+  // (No scroll with it: the result arrives in a view transition, and a scroll under it would jump.)
+  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
 
   // The result arrives as a paper receipt printing out (bench.css .receipt: CSS only, instant with reduced motion).
   const box = useRef<HTMLDivElement>(null);
@@ -338,13 +339,17 @@ export function Results({ tool, outputs, onReset, egress, originals }: { tool: T
 
       <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
         {summary && outputs.length === 1 ? null : outputs.length === 1 ? (
-          <button className="btn btn-primary btn-lg" onClick={() => { save(fixed ?? first.blob, first.name); setDrops((n) => n + 1); }}>
-            <Download key={drops} size={20} className={drops ? "dl-drop" : ""} /> {t("res.download")}
-          </button>
+          <ViewTransition name="ws-act" share="m-morph" default="none">
+            <button className="btn btn-primary btn-lg" onClick={() => { save(fixed ?? first.blob, first.name); setDrops((n) => n + 1); }}>
+              <Download key={drops} size={20} className={drops ? "dl-drop" : ""} /> {t("res.download")}
+            </button>
+          </ViewTransition>
         ) : (
-          <button className="btn btn-primary btn-lg" disabled={zipping} onClick={saveZip}>
-            <FileArchive key={drops} size={20} className={drops ? "dl-drop" : ""} /> {t("res.downloadAll")}
-          </button>
+          <ViewTransition name="ws-act" share="m-morph" default="none">
+            <button className="btn btn-primary btn-lg" disabled={zipping} onClick={saveZip}>
+              <FileArchive key={drops} size={20} className={drops ? "dl-drop" : ""} /> {t("res.downloadAll")}
+            </button>
+          </ViewTransition>
         )}
         <button className="btn btn-quiet btn-lg" onClick={onReset}><RefreshCw size={18} /> {t("res.startOver")}</button>
       </div>

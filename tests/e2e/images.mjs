@@ -22,6 +22,8 @@ const QUADRANTS = { tl: [220, 30, 30], tr: [30, 160, 60], bl: [40, 70, 220], br:
 async function convert(page, browser, files, { pageSize = "fit", margin, width, height } = {}) {
   await open(page, "/en/jpg-to-pdf");
   await pick(page, files);
+  // the step morphs into the file list (a view transition), so the options arrive a frame or two later
+  await page.locator('[data-view="work"]').waitFor({ state: "attached" });
   const size = page.getByLabel(t["opt.pageSize"], { exact: true });
   if (await size.count()) await size.selectOption(pageSize);
   else await page.getByRole("radio", { name: t[`choice.pageSize.${pageSize}`] }).click();

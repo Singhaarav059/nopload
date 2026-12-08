@@ -17,6 +17,7 @@ import { ThemeMenu, ThemeSwitch } from "./ThemeMenu";
 import { openCommandBar } from "./CommandBar";
 import { CoffeeCup, CoffeeLink } from "./Coffee";
 import { goHome } from "@/lib/home";
+import { usePresence } from "@/lib/presence";
 
 function useDismiss(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement>(null);
@@ -48,6 +49,9 @@ export function Header() {
   const close = () => setMenu(null);
   const langRef = useDismiss(menu === "lang", close);
   const mobileRef = useDialog<HTMLDivElement>(menu === "mobile", close);
+  // Both stay for their exit (motion.css): the language menu shrinks back to its chip, the sheet drops away.
+  const [langShown, langClosing] = usePresence(menu === "lang", 150);
+  const [sheetShown, sheetClosing] = usePresence(menu === "mobile", 270);
 
   // Close any open menu when the route changes.
   const [lastPath, setLastPath] = useState(pathname);
@@ -105,8 +109,8 @@ export function Header() {
               <Globe2 size={15} strokeWidth={1.8} aria-hidden />
               <span>{short}</span>
             </button>
-            {menu === "lang" && (
-              <div className="unfold tk-pop tk-langs">
+            {langShown && (
+              <div className="tk-pop tk-langs" data-closing={langClosing || undefined}>
                 {/* Plain links to this page in each language: they work without scripts and open in a new tab. */}
                 {LOCALES.map((l) => (
                   <a
@@ -144,8 +148,8 @@ export function Header() {
         </div>
       </div>
 
-      {menu === "mobile" && (
-        <div ref={mobileRef} className="rise tk-sheet-menu" role="dialog" aria-modal aria-label={t("nav.menu")}>
+      {sheetShown && (
+        <div ref={mobileRef} className="tk-sheet-menu" role="dialog" aria-modal aria-label={t("nav.menu")} data-closing={sheetClosing || undefined}>
           <div className="tk-sheet-menu-top">
             <Logo />
             <button type="button" className="icon-btn" aria-label={t("nav.close")} onClick={close}>

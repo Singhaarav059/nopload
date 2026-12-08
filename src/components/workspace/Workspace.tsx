@@ -1,7 +1,13 @@
 "use client";
 
 import { afterSettle } from "@/lib/later";
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { addTransitionType, startTransition, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, ViewTransition } from "react";
+
+// A change of step (drop → files → working → result, and back) is one transition, so it morphs
+// (motion.css, .m-step): the old step dissolves as the new one rises into focus, and the action
+// button becomes the progress bar and then Download (the shared name ws-act). Everything the step
+// change sets goes inside fn, so the page never shows a half-changed step.
+const morph = (fn: () => void) => startTransition(() => { addTransitionType("ws-step"); fn(); });
 import { trackRun } from "@/lib/stats";
 import dynamic from "next/dynamic";
 import { AlertTriangle, ArrowRight, ChevronDown, Download, Loader2, RotateCcw, X } from "lucide-react";
@@ -82,7 +88,10 @@ const ListenView = dynamic(() => load.ListenView().then((m) => m.ListenView), { 
 const ViewerView = dynamic(() => load.ViewerView().then((m) => m.ViewerView), { ssr: false, loading: ViewerShell });
 const PrintResults = dynamic(() => load.PrintResults().then((m) => m.PrintResults), { ssr: false });
 const PasteHtml = dynamic(() => load.PasteHtml().then((m) => m.PasteHtml), { ssr: false });
-const Results = dynamic(() => load.Results().then((m) => m.Results), { ssr: false });
+// The result view's code is loaded before the step changes to it (execute, below) and handed over with
+// the change, so the morph into the result never morphs into an empty step (a lazy component would
+// show nothing for a frame, and a Suspense around the steps would empty them in the server HTML).
+type ResultsView = (typeof import("./Results"))["Results"];
 const StampPreview = dynamic(() => load.StampPreview().then((m) => m.StampPreview), { ssr: false });
 const prepareEditor = (id: ToolId) => load.Editor().then((m) => m.prepareEditor(id));
 const prepareCompare = () => load.CompareView().then((m) => m.prepareCompare());
@@ -130,6 +139,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       {changedOpts && <button type="button" className="inline-flex items-center gap-1 font-medium text-ink-2 underline decoration-line-strong underline-offset-2 hover:text-ink [@media(pointer:coarse)]:min-h-11" onClick={resetOpts}><RotateCcw size={13} aria-hidden />{t("ws.resetDefaults")}</button>}
     </p>
   );
+  const [Results, setResults] = useState<ResultsView | null>(null);
   const [stage, setStage] = useState<Stage>(() => (handed().length ? "work" : "select"));
   const openedWithFiles = useRef(items.length > 0);
   const [progress, setProgress] = useState<{ value: number; label?: string }>({ value: 0 });
@@ -172,8 +182,13 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   useEffect(() => {
     const el = busyView.current;
     if (stage !== "busy" || !el) return;
-    const top = el.getBoundingClientRect().top;
-    if (top < 0 || top > innerHeight * 0.3) el.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
+    // After the step's morph (420 ms): a scroll during a view transition moves the page under the
+    // frozen picture, and it would jump when the picture lifts.
+    const id = setTimeout(() => {
+      const top = el.getBoundingClientRect().top;
+      if (top < 0 || top > innerHeight * 0.3) el.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
+    }, reducedMotion() ? 0 : 440);
+    return () => clearTimeout(id);
   }, [stage]);
   const files = useMemo(() => items.map((i) => i.file), [items]);
   // Rotate turns every page by the chosen angle, on top of each page's own turn.
@@ -231,9 +246,10 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       setError({ text: t("ws.tooMany", { n: maxFiles }) });
       next.length = maxFiles;
     }
-    setItems(next);
-    setStage("work");
-  }, [items, t, tool]);
+    // Files arriving on the drop step: the step morphs into the list (one commit, see morph).
+    if (stage === "work") setItems(next);
+    else morph(() => { setItems(next); setStage("work"); });
+  }, [items, t, tool, stage]);
 
   // Files handed over before a full page load (from /{lang}/open, offline)
   // come from storage once the page is up.
@@ -377,8 +393,8 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
 
   const fail = (e: unknown) => {
     // Typed errors (src/lib/pdf/errors.ts) name the file; a lone file is the one to blame otherwise.
-    setError(problem(e, files.length === 1 ? files[0].name : undefined));
-    setStage(items.length || url ? "work" : "select");
+    const p = problem(e, files.length === 1 ? files[0].name : undefined);
+    morph(() => { setError(p); setStage(items.length || url ? "work" : "select"); });
   };
 
   const execute = async (job: (p: Progress, signal: AbortSignal, track: Track) => Promise<Output[]>) => {
@@ -389,7 +405,8 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     setProgress({ value: 0 });
     setFileStates(files.map(() => "wait"));
     const track: Track = (i, state) => ticket === run.current && setFileStates((list) => list.map((s, k) => (k === i ? state : s)));
-    setStage("busy");
+    morph(() => setStage("busy"));
+    void load.Results(); // the result's code, ready by the time it's needed
     const began = performance.now();
     const measured = measure();
     try {
@@ -404,10 +421,11 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         await new Promise((ok) => setTimeout(ok, left));
         if (ticket !== run.current) return;
       }
-      setOutputs(out);
       trackRun(tool.slug);
-      setRunEgress(measured());
-      setStage("done");
+      const egress = measured();
+      const view = (await load.Results()).Results;
+      if (ticket !== run.current) return;
+      morph(() => { setResults(() => view); setOutputs(out); setRunEgress(egress); setStage("done"); });
     } catch (e) {
       if (ticket === run.current) fail(e);
     } finally {
@@ -566,7 +584,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   if (view === "done") {
     return outputs[0]?.print
       ? <PrintResults outputs={outputs} onReset={reset} />
-      : <Results tool={tool} outputs={outputs} onReset={reset} egress={runEgress} originals={files} />;
+      : Results ? <Results tool={tool} outputs={outputs} onReset={reset} egress={runEgress} originals={files} /> : null;
   }
 
   const errorBox = error && <ErrorBox problem={error} toolId={tool.id} />;
@@ -643,7 +661,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
             ))}
           </ul>
         )}
-        <button className="btn btn-quiet btn-sm mt-6" onClick={() => { stop(); setStage("work"); }}>{t("ws.cancel")}</button>
+        <button className="btn btn-quiet btn-sm mt-6" onClick={() => { stop(); morph(() => setStage("work")); }}>{t("ws.cancel")}</button>
       </div>
     );
   }
@@ -874,9 +892,12 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
             <span aria-hidden className="tk-grab-bar" />{t("ws.options")}<span aria-hidden className="tk-grab-chev" />
           </button>
         )}
-        <button className="btn btn-primary btn-lg w-full" onClick={start}>
-          {t(`tool.${tool.id}.action`)} <ArrowRight size={18} className="rtl:rotate-180" />
-        </button>
+        {/* becomes the progress bar while it works, then Download (Processing.tsx, Results.tsx) */}
+        <ViewTransition name="ws-act" share="m-morph" default="none">
+          <button className="btn btn-primary btn-lg w-full" onClick={start}>
+            {t(`tool.${tool.id}.action`)} <ArrowRight size={18} className="rtl:rotate-180" />
+          </button>
+        </ViewTransition>
       </div>
     </div>
   );
@@ -885,8 +906,11 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     // data-view lets the tool page fold its head away once there's work on it
     <div data-view={view} className="contents">
       {/* The viewer has nothing to set up or download: no steps. */}
-      {tool.mode !== "view" && <StepTrail view={view} mode={tool.mode} cat={tool.category} edit={tool.id === "edit"} onBack={view === "done" ? () => { setOutputs([]); setError(null); setStage("work"); } : () => { if (tool.mode === "editor" && !window.confirm(t("ed.discardChanges"))) return; reset(); }} />}
-      {body}
+      {tool.mode !== "view" && <StepTrail view={view} mode={tool.mode} cat={tool.category} edit={tool.id === "edit"} onBack={view === "done" ? () => morph(() => { setOutputs([]); setError(null); setStage("work"); }) : () => { if (tool.mode === "editor" && !window.confirm(t("ed.discardChanges"))) return; morph(reset); }} />}
+      {/* The step, morphing as a whole on a step change only (not on every edit inside it). */}
+      <ViewTransition name="ws-stage" update={{ "ws-step": "m-step", default: "none" }} enter="none" exit="none" default="none">
+        <div className="ws-stage">{body}</div>
+      </ViewTransition>
     </div>
   );
 }

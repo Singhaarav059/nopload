@@ -305,8 +305,11 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     <div className="grid gap-2 kw-go-row">
       {firstMode && !auto && <button type="button" className="btn" onClick={() => run(true)} disabled={busy} data-kit-preview-first>{kui(s, "ws.previewFirst")}</button>}
       <button type="button" className="btn btn-primary kw-go" onClick={() => { if (firstMode) { setPreviewFirst(false); if (!auto) run(); } else run(); }} disabled={busy || (fileInput && !files.length)} data-kit-run>
-        {busy ? <Loader2 size={16} className="animate-spin" /> : tool.input === "none" ? <RotateCcw size={16} /> : <Play size={16} />}
-        {busy ? kui(s, "ws.working") : firstMode ? kui(s, "ws.processAll", { n: files.length }) : action}
+        {/* the label swaps by blurring through (motion.css .m-swap), keyed so the new one enters */}
+        <span key={busy ? "busy" : "idle"} className="m-swap inline-flex items-center gap-2">
+          {busy ? <Loader2 size={16} className="animate-spin" /> : tool.input === "none" ? <RotateCcw size={16} /> : <Play size={16} />}
+          {busy ? kui(s, "ws.working") : firstMode ? kui(s, "ws.processAll", { n: files.length }) : action}
+        </span>
       </button>
     </div>
   );
@@ -343,7 +346,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
         {busy && progress < 1 && <div className="tk-machine" data-machine-slot><Working slug={tool.slug} family={tool.family} progress={progress > 0 ? progress : undefined} /></div>}
         {busy && progress > 0 && progress < 1 && (
           <div className="grid gap-1.5" data-kit-progress>
-            <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-brand transition-[width]" style={{ width: `${progress * 100}%` }} /></div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><div className="m-bar h-full w-full origin-left bg-brand rtl:origin-right" style={{ transform: `scaleX(${progress})` }} /></div>
             <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted tabular">
               <span>{Math.round(progress * 100)}%{eta !== null ? ` · about ${eta < 60 ? `${Math.max(1, Math.round(eta))} s` : `${Math.round(eta / 60)} min`} left` : ""}</span>
               <button type="button" className="btn btn-sm ms-auto h-11 sm:h-9" onClick={stop} disabled={stopped} data-kit-stop>{kui(s, stopped ? "ws.stopping" : "ws.stop")}</button>

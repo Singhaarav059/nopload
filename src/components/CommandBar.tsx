@@ -9,6 +9,7 @@ import { useTheme } from "./ThemeMenu";
 import { TOOLS, type Tool } from "@/lib/tools";
 import { rankTools } from "@/lib/sayings";
 import { haptic, modKey } from "@/lib/device";
+import { usePresence } from "@/lib/presence";
 
 // The command bar: ⌘K or Ctrl+K anywhere (or the search button in the header
 // or the app's navigation), then say what you want ("make it smaller", "join
@@ -36,6 +37,10 @@ export function CommandBar() {
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  // Opened from the keyboard (⌘K, many times a day): no animation either way. Opened by a click: it
+  // focuses in, and both leave in 150 ms (motion.css).
+  const [instant, setInstant] = useState(false);
+  const [shown, closing] = usePresence(open, instant ? 0 : 150);
   const [q, setQ] = useState("");
   const [at, setAt] = useState(0);
   const [, setTheme] = useTheme();
@@ -59,12 +64,15 @@ export function CommandBar() {
       // A page that took the keys for itself (the Document Editor's Ctrl+K link) keeps them.
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k" && !e.defaultPrevented) {
         e.preventDefault();
+        setInstant(true);
+        setQ("");
+        setAt(0);
         setOpen((o) => !o);
       }
       // Escape closes it even before focus has reached it (a key pressed as it opens).
       if (e.key === "Escape" && !e.defaultPrevented) { setOpen(false); setQ(""); }
     };
-    const onOpen = () => setOpen(true);
+    const onOpen = () => { setInstant(false); setQ(""); setAt(0); setOpen(true); };
     document.addEventListener("keydown", onKey);
     window.addEventListener(OPEN_EVENT, onOpen);
     return () => {
@@ -73,14 +81,11 @@ export function CommandBar() {
     };
   }, []);
 
-  const close = () => {
-    setOpen(false);
-    setQ("");
-    setAt(0);
-  };
+  // The query is cleared as it opens, not as it closes, so the list doesn't change while it leaves.
+  const close = () => setOpen(false);
 
   const rows = useMemo((): { title: string; rows: Row[] }[] => {
-    if (!open) return [];
+    if (!shown) return [];
     const go = (tool: Tool) => () => {
       haptic();
       close();
@@ -108,7 +113,7 @@ export function CommandBar() {
       ...(acts.length ? [{ title: t("theme.label"), rows: acts }] : []),
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, q, t, href]);
+  }, [shown, q, t, href]);
 
   const flat = rows.flatMap((g) => g.rows);
   const current = Math.min(at, Math.max(0, flat.length - 1));
@@ -126,7 +131,7 @@ export function CommandBar() {
     list.current?.querySelector(`[data-index="${current}"]`)?.scrollIntoView({ block: "nearest" });
   }, [current]);
 
-  if (!open) return null;
+  if (!shown) return null;
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") {
@@ -146,7 +151,7 @@ export function CommandBar() {
 
   let index = -1;
   return (
-    <div className="cmd-wrap" onKeyDown={onKey}>
+    <div className="cmd-wrap" onKeyDown={onKey} data-closing={closing || undefined} data-instant={instant || undefined}>
       <button type="button" aria-label={t("nav.close")} tabIndex={-1} className="cmd-scrim" onClick={close} />
       <div role="dialog" aria-modal aria-label={t("cmd.label")} className="cmd">
         <label className="cmd-field">

@@ -9,6 +9,11 @@ import { useEffect } from "react";
 // Where view transitions aren't supported the page simply loads; with reduced
 // motion nothing is named and bench.css turns the transition off.
 export function ZoomLinks() {
+  // The page is up: from now on, things that appear may come into focus (motion.css, data-live), while
+  // everything on the first screen stayed still for the first paint.
+  useEffect(() => {
+    document.documentElement.dataset.live = "";
+  }, []);
   useEffect(() => {
     if (typeof CSS === "undefined" || !CSS.supports("view-transition-name: a")) return;
     const still = matchMedia("(prefers-reduced-motion: reduce)");
