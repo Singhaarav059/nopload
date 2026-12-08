@@ -18,7 +18,7 @@ import { useI18n } from "../I18n";
 import { useEdFit } from "../kit/custom/ed/fit";
 import { EditClient } from "@/lib/pdf/edit/client";
 import type { Color, FontMetrics, Mat, Op, PathCmd, PageModel, Para, ParaLayout, Pt, RichChar, TextStyle, Align, NewImage } from "@/lib/pdf/edit/types";
-import type { Measure } from "@/lib/pdf/edit/reflow";
+import { paraChars, type Measure } from "@/lib/pdf/edit/reflow";
 import type { Output, Progress } from "@/lib/pdf/common";
 import { setEditorSource } from "@/lib/session";
 import { PageView, ellipsePath, rectPath, type Drawn, type Pick, type Tool } from "./PageView";
@@ -305,12 +305,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
   // ---- text editing ----
   const styleOf = useCallback((p: Para | null): TextStyle => p?.styles[p.lines[0]?.styles[0] ?? 0] ?? { font: "plain:arimo:r:n", size: 12, color: { space: "g", c: [0] }, mode: 0, tc: 0, tw: 0, tz: 1, rise: 0 }, []);
   const startEditing = useCallback((page: number, para: Para, at: Pt | null) => {
-    const chars: RichChar[] = [];
-    para.lines.forEach((l, i) => {
-      if (i > 0) { const prev = chars[chars.length - 1]; if (prev && prev.u !== " " && prev.u !== "-") chars.push({ u: " ", s: prev.s }); }
-      l.chars.forEach((c, k) => chars.push({ u: c.u, s: l.styles[k] }));
-    });
-    while (chars.length && chars[chars.length - 1].u === " ") chars.pop();
+    const chars: RichChar[] = paraChars(para);
     const left: Pt = [para.lines[0].origin[0] + para.dir[0] * para.left, para.lines[0].origin[1] + para.dir[1] * para.left];
     const e: Editing = {
       page, para, at: left, dir: para.dir, up: para.up, k: para.k, chars, styles: para.styles,
@@ -421,7 +416,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
     if (!p) { setPick(null); return; }
     if (p.kind === "para") {
       const para = models[p.page]?.model.paras.find((x) => x.id === p.id);
-      if (para && !para.vertical) startEditing(p.page, para, at);
+      if (para) startEditing(p.page, para, at);
       return;
     }
     setPick(p);
