@@ -72,6 +72,7 @@ export function ToolPageView({ tool, t, lang }: { tool: Tool; t: Dict; lang: Loc
         items={near.map((r) => ({ key: r.id, href: pageUrl(lang, `/${r.slug}`), name: k(`tool.${r.id}.name`), glyph: { id: r.id, category: r.category } }))}
         all={{ href: `/${lang}#family-${tool.category}`, label: k(`cat.${tool.category}`) }}
       />}
+      wide={tool.id === "edit" ? "bare" : undefined}
       work={<Workspace toolId={tool.id} />}
       next={{ title: t["tp.nextWith"], items: near.filter((x) => x.id !== tool.id).slice(0, 3).map(item) }}
       privacy={{ title: t["tp.private"], body: c.privacy, icon: <Badge size={16} strokeWidth={2} aria-hidden /> }}
