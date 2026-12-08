@@ -111,3 +111,37 @@
 @media (prefers-reduced-motion: reduce) { .pe2-rail, .pe2-insp, .pe2-caret { transition: none; animation: none; } }
 :root[data-theme="dark"] .pe2-scroll { background: #0b0e14; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pe2-scroll { background: #0b0e14; } }
+
+.pe2-stamps { display: flex; flex-wrap: wrap; gap: 6px; }
+.pe2-stamp { padding: 4px 8px; border: 1.5px solid currentColor; border-radius: 6px; background: var(--b-raised); font: 700 11px/1.2 var(--b-sans); letter-spacing: 0.04em; cursor: pointer; }
+.pe2-stamp[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--b-raised), 0 0 0 4px var(--b-ink); }
+.pe2-textarea { width: 100%; padding: 6px 8px; border: 1px solid var(--b-line-2); border-radius: var(--b-r-sm); background: var(--b-raised); color: var(--b-ink); font: 14px/1.4 var(--b-sans); resize: vertical; }
+.pe2-grew { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: var(--b-r-ctl); background: var(--b-sunk); }
+
+/* While the editor is open the site header is solid: nothing scrolled under it shows through. */
+html[data-pe2] [data-site-header] { background: var(--b-bg) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.pe2-options { display: none; }
+/* Phones: the editor owns the screen (portalled to <body>): its own bar on top, the page, then the
+   settings sheet under it (not over it), the site's header and tab bar hidden behind. */
+html[data-pe2="phone"], html[data-pe2="phone"] body { overflow: hidden !important; overscroll-behavior: none; }
+html[data-pe2="phone"] .pe2 {
+  position: fixed; inset: 0; z-index: var(--z-dialog, 80); width: auto !important; height: 100dvh !important; min-height: 0; margin: 0 !important;
+  padding: max(6px, env(safe-area-inset-top)) 6px max(6px, env(safe-area-inset-bottom)); gap: 6px; background: var(--b-bg);
+}
+@media (max-width: 767px) {
+  .pe2-bar { flex-wrap: wrap; row-gap: 6px; column-gap: 4px; }
+  .pe2-bar > .pe2-sep, .pe2-bar > .pe2-zoom { display: none; }
+  .pe2-tools { order: 10; flex: 1 0 calc(100% - 130px); min-width: 0; scroll-snap-type: x mandatory; scroll-padding-inline: 4px; padding-block: 2px; mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
+  .pe2-tools .pe2-tool { scroll-snap-align: start; width: 44px; height: 40px; }
+  .pe2-options { order: 11; display: inline-flex; flex: none; height: 40px; padding: 0 10px; gap: 6px; border: 1px solid var(--b-line); font-size: 13px; font-weight: 500; }
+  .pe2-cancel { order: -2; }
+  .pe2-save { margin-inline-start: auto; }
+  .pe2-body { display: flex; flex-direction: column; gap: 6px; }
+  .pe2-scroll { flex: 1 1 0; min-height: 0; }
+  .pe2-insp { position: relative; inset: auto; flex: none; max-height: 46%; transform: none; display: none; border-radius: var(--b-r); box-shadow: none; transition: none; }
+  .pe2-insp[data-open] { display: block; }
+  .pe2-sheet-close { display: grid; }
+}
+
+/* a tool row wider than its room scrolls (snapping to whole buttons) and fades at the edge */
+@media (min-width: 768px) and (max-width: 1399px) { .pe2-tools { scroll-snap-type: x mandatory; mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); } .pe2-tools .pe2-tool { scroll-snap-align: start; } }

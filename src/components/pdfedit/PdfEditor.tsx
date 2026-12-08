@@ -8,20 +8,21 @@
 
 import "./pdfedit.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
   MousePointer2, Type, ImagePlus, Pencil, Highlighter, Square, Circle, Minus, ArrowUpRight, Eraser, Link2, Signature as SignatureIcon,
-  Undo2, Redo2, ZoomIn, ZoomOut, RotateCw, Trash2, FilePlus2, PanelLeft, AlignLeft, AlignCenter, AlignRight, AlignJustify, Bold, X, Download, Loader2,
+  SlidersHorizontal, Stamp as StampIcon, Check as TickIcon, StickyNote, Undo2, Redo2, ZoomIn, ZoomOut, RotateCw, Trash2, FilePlus2, PanelLeft, AlignLeft, AlignCenter, AlignRight, AlignJustify, Bold, X, Download, Loader2,
 } from "lucide-react";
 import { useI18n } from "../I18n";
 import { useEdFit } from "../kit/custom/ed/fit";
 import { EditClient } from "@/lib/pdf/edit/client";
-import type { Color, FontMetrics, Mat, Op, PageModel, Para, ParaLayout, Pt, RichChar, TextStyle, Align, NewImage } from "@/lib/pdf/edit/types";
+import type { Color, FontMetrics, Mat, Op, PathCmd, PageModel, Para, ParaLayout, Pt, RichChar, TextStyle, Align, NewImage } from "@/lib/pdf/edit/types";
 import type { Measure } from "@/lib/pdf/edit/reflow";
 import type { Output, Progress } from "@/lib/pdf/common";
 import { setEditorSource } from "@/lib/session";
 import { PageView, ellipsePath, rectPath, type Drawn, type Pick, type Tool } from "./PageView";
-import { TextBox, laidOut, type Editing } from "./TextBox";
+import { TextBox, indexAt, laidOut, typeAhead, type Editing } from "./TextBox";
 import { sizeOf, toScreen, type View } from "./geometry";
 import { fileKey, forget, keep, kept, tidy, type Kept } from "./autosave";
 import { SignaturePad, type SignatureImage } from "../workspace/SignaturePad";
@@ -79,6 +80,10 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
   const [sheetOpen, setSheetOpen] = useState(false);
   const [ink, setInk] = useState<{ color: Color; width: number; fill: Color | null }>({ color: SWATCHES[2], width: 2, fill: null });
   const [linkDraft, setLinkDraft] = useState<{ page: number; rect: [number, number, number, number] } | null>(null);
+  const [noteDraft, setNoteDraft] = useState<{ page: number; at: Pt } | null>(null);
+  // a loop drawn with the pen: an area to highlight, white out or erase
+  const [areaDraft, setAreaDraft] = useState<{ page: number; rect: [number, number, number, number]; d: PathCmd[] } | null>(null);
+  const [stampWord, setStampWord] = useState("APPROVED");
   const [signing, setSigning] = useState(false);
   const [decrypted, setDecrypted] = useState(false);
   const [scan, setScan] = useState<Record<number, { key: string; box: [number, number, number, number]; text: string; size: number; ink: string; paper: string; family: string }[]>>({});
@@ -130,6 +135,12 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file]);
   useEffect(() => () => client.close(), [client]);
+  // while open, the page knows (the header turns solid; on phones the editor owns the screen)
+  useEffect(() => {
+    const el = document.documentElement;
+    el.dataset.pe2 = phone ? "phone" : "desk";
+    return () => { delete el.dataset.pe2; };
+  }, [phone]);
 
   // unsaved edits: the site asks before leaving; kept on this device as they're made
   useEffect(() => {
@@ -306,12 +317,9 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
       layout: { align: para.align, width: para.width, lineGap: para.lineGap, indent: para.indent, rest: para.rest },
       caret: chars.length, anchor: chars.length, changed: false, undo: [], redo: [],
     };
-    if (at) {
-      import("./TextBox").then(({ indexAt }) => {
-        const i = indexAt(e, laidOut(e, measure), at);
-        setEditing({ ...e, caret: i, anchor: i });
-      });
-    }
+    if (at) { const i = indexAt(e, laidOut(e, measure), at); e.caret = e.anchor = i; }
+    typeAhead.on = true;
+    typeAhead.buf = "";
     setEditing(e);
     setPick({ page, kind: "para", id: para.id });
   }, [measure]);
@@ -320,16 +328,23 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
     ? { k: "text", page: e.page, para: e.para.id, chars: e.chars, styles: e.styles, layout: e.layout }
     : { k: "addText", page: e.page, at: e.at, chars: e.chars, styles: e.styles, layout: e.layout };
 
-  const finishEditing = useCallback(async (keepIt = true) => {
+  const finishEditing = useCallback(async (keepIt = true, push = false) => {
     const e = editing;
     if (!e) return;
     setEditing(null);
     setPick(null);
     if (keepIt && e.changed && (e.para || e.chars.length)) {
-      await commitOp(e.chars.length || !e.para ? opOf(e) : { k: "delete", page: e.page, ids: [e.para.id] });
+      let op = e.chars.length || !e.para ? opOf(e) : ({ k: "delete", page: e.page, ids: [e.para.id] } as Op);
+      // what's below in the column moves down by the paragraph's new lines
+      if (push && op.k === "text" && e.para) {
+        const extra = (laidOut(e, measure).length - e.para.lines.length) * e.layout.lineGap;
+        const xs = e.para.quad.map((q) => q[0]), ys = e.para.quad.map((q) => q[1]);
+        if (extra > 0) op = { ...op, push: { x0: Math.min(...xs), x1: Math.max(...xs) + 0.01, below: Math.min(...ys) - 0.5, dy: extra } };
+      }
+      await commitOp(op);
     }
     setPreview(null);
-  }, [editing, commitOp]);
+  }, [editing, commitOp, measure]);
 
   // the live layer: the paragraph's band drawn from the file as it would be (latest wins)
   const previewing = useRef<{ busy: boolean; again: Editing | null }>({ busy: false, again: null });
@@ -425,12 +440,22 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
         page, para: null, at: [d.at[0], d.at[1] - size * 0.8], dir: [1, 0], up: [0, 1], k: 1, chars: [], styles: [style],
         layout: { align: "left", width: Math.max(80, box[2] - 36 - d.at[0]), lineGap: size * 1.25, indent: 0, rest: 0 }, caret: 0, anchor: 0, changed: false, undo: [], redo: [],
       };
+      typeAhead.on = true;
+      typeAhead.buf = "";
       setEditing(e);
       setTool("edit");
       return;
     }
-    if (d.kind === "point") return;
+    if (d.kind === "point") {
+      const [x, y] = d.at;
+      if (tool === "stamp") void commitOp({ k: "stamp", page, at: d.at, word: stampWord, color: STAMP_COLOURS[stampWord] ?? { space: "rg", c: [0.85, 0.16, 0.16] } });
+      else if (tool === "tick") void commitOp({ k: "addPath", page, d: [["m", x - 6, y + 1], ["l", x - 2, y - 4], ["l", x + 7, y + 7]], fill: null, stroke: { space: "rg", c: [0.1, 0.55, 0.3] }, lineWidth: 2 });
+      else if (tool === "cross") void commitOp({ k: "addPath", page, d: [["m", x - 5, y - 5], ["l", x + 5, y + 5], ["m", x - 5, y + 5], ["l", x + 5, y - 5]], fill: null, stroke: { space: "rg", c: [0.85, 0.16, 0.16] }, lineWidth: 2 });
+      else if (tool === "note") setNoteDraft({ page, at: d.at });
+      return;
+    }
     const v = viewOf(page);
+    if (tool === "erase" && d.kind === "rect") { void commitOp({ k: "erase", page, rect: d.rect }); return; }
     if (tool === "link" && d.kind === "rect") { setLinkDraft({ page, rect: d.rect }); return; }
     if (tool === "whiteout" && d.kind === "rect") {
       const color = sampleColour(page, d.rect, v);
@@ -442,9 +467,17 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
       void commitOp({ k: "addPath", page, d: path, fill: ink.fill, stroke: ink.color, lineWidth: ink.width });
       return;
     }
+    // pen gestures: a scribble over text crosses it out (erases it); a loop picks an area
+    if (tool === "draw" && d.kind === "path" && d.pts && d.pts.length > 8) {
+      const g = gesture(d.pts);
+      const over = models[page]?.model.paras.some((q) => q.quad.some(([qx]) => qx >= g.rect[0] - 4 && qx <= g.rect[2] + 4) && Math.max(...q.quad.map((p) => p[1])) >= g.rect[1] && Math.min(...q.quad.map((p) => p[1])) <= g.rect[3]);
+      // (the letters it crosses: their middles lie within half a line of the scribble)
+      if (g.kind === "scribble" && over) { void commitOp({ k: "erase", page, rect: [g.rect[0], g.rect[1] - 5, g.rect[2], g.rect[3] + 5] }); return; }
+      if (g.kind === "loop") { setAreaDraft({ page, rect: g.rect, d: d.d }); return; }
+    }
     const hl = tool === "highlight";
     void commitOp({ k: "addPath", page, d: d.d, fill: null, stroke: hl ? { space: "rg", c: [1, 0.85, 0.1] } : ink.color, lineWidth: hl ? 12 : ink.width, opacity: hl ? 0.4 : undefined });
-  }, [tool, models, viewOf, commitOp, ink, styleOf]);
+  }, [tool, models, viewOf, commitOp, ink, styleOf, stampWord]);
 
   const onTransform = useCallback((page: number, id: string, m: Mat) => { void commitOp({ k: "move", page, id, m }); }, [commitOp]);
 
@@ -566,7 +599,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
         const d: Pt = k === "arrowleft" ? [-step, 0] : k === "arrowright" ? [step, 0] : k === "arrowup" ? [0, step] : [0, -step];
         void commitOp({ k: "move", page: pick.page, id: pick.id, m: [1, 0, 0, 1, d[0], d[1]] });
       } else if (!mod && !ev.altKey) {
-        const map: Record<string, Tool> = { v: "edit", t: "text", d: "draw", h: "highlight", r: "rect", o: "ellipse", l: "line", a: "arrow", w: "whiteout", k: "link" };
+        const map: Record<string, Tool> = { v: "edit", t: "text", d: "draw", h: "highlight", r: "rect", o: "ellipse", l: "line", a: "arrow", w: "whiteout", e: "erase", k: "link", s: "stamp", n: "note" };
         if (map[k]) setTool(map[k]);
         else if (k === "+" || k === "=") stepZoom(1);
         else if (k === "-") stepZoom(-1);
@@ -575,6 +608,18 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   });
+
+  // keys typed right behind a click that opens a text box are kept for it (capture phase: before
+  // the one-letter tool shortcuts above can take them)
+  useEffect(() => {
+    const keep = (ev: KeyboardEvent) => {
+      if (!typeAhead.on || (ev.target as HTMLElement).matches?.("[data-pe-input]")) return;
+      if (ev.key.length === 1 && !ev.metaKey && !ev.ctrlKey && !ev.altKey) { typeAhead.buf += ev.key; ev.preventDefault(); ev.stopImmediatePropagation(); }
+      else if (ev.key === "Backspace" && typeAhead.buf) { typeAhead.buf = typeAhead.buf.slice(0, -1); ev.preventDefault(); ev.stopImmediatePropagation(); }
+    };
+    addEventListener("keydown", keep, true);
+    return () => removeEventListener("keydown", keep, true);
+  }, []);
 
   // ---- pinch to zoom (phones) ----
   const pinch = useRef<{ d: number; z: number; scale: number } | null>(null);
@@ -625,8 +670,13 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
     { id: "ellipse", icon: Circle, label: t("pe2.toolEllipse"), key: "O" },
     { id: "line", icon: Minus, label: t("pe2.toolLine"), key: "L" },
     { id: "arrow", icon: ArrowUpRight, label: t("pe2.toolArrow"), key: "A" },
-    { id: "whiteout", icon: Eraser, label: t("pe2.toolWhiteout"), key: "W" },
+    { id: "whiteout", icon: Square, label: t("pe2.toolWhiteout"), key: "W" },
+    { id: "erase", icon: Eraser, label: t("pe2.toolErase"), key: "E" },
     { id: "link", icon: Link2, label: t("pe2.toolLink"), key: "K" },
+    { id: "stamp", icon: StampIcon, label: t("pe2.toolStamp"), key: "S" },
+    { id: "tick", icon: TickIcon, label: t("pe2.toolTick") },
+    { id: "cross", icon: X, label: t("pe2.toolCross") },
+    { id: "note", icon: StickyNote, label: t("pe2.toolNote"), key: "N" },
     { id: "sign", icon: SignatureIcon, label: t("pe2.toolSign") },
   ];
   const chooseTool = (id: Tool) => {
@@ -674,7 +724,12 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
           </label>
           {borrowedHere.length > 0 && <p className="pe2-note" data-borrowed>{t("pe2.borrowed", { chars: borrowedHere.join(" "), font: fontLabel(editStyle?.font) })}</p>}
           {cantDraw.length > 0 && <p className="pe2-note pe2-warn" role="status">{t("pe2.cantDraw", { chars: cantDraw.join(" ") })}</p>}
-          {editing.para && laidOut(editing, measure).length > editing.para.lines.length && <p className="pe2-note pe2-warn" role="status" data-grew>{t("pe2.grew")}</p>}
+          {editing.para && laidOut(editing, measure).length > editing.para.lines.length && (
+            <div className="pe2-grew" role="status" data-grew>
+              <p className="pe2-note">{t("pe2.grew")}</p>
+              <button type="button" className="btn btn-sm" data-push onClick={() => void finishEditing(true, true)}>{t("pe2.pushBelow")}</button>
+            </div>
+          )}
           <div className="pe2-row">
             <button type="button" className="btn btn-quiet btn-sm" onClick={() => void finishEditing(false)}>{t("pe2.discard")}</button>
             {editing.para && <button type="button" className="btn btn-quiet btn-sm" onClick={() => { const e = editing; setEditing(null); setPreview(null); void commitOp({ k: "delete", page: e.page, ids: [e.para!.id] }); }}><Trash2 size={15} /> {t("pe2.delete")}</button>}
@@ -711,6 +766,35 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
             <input type="range" min={0.25} max={20} step={0.25} defaultValue={pickedPath.lineWidth || 1} onChange={(ev) => void commitOp({ k: "restyle", page: pick!.page, id: pick!.id, lineWidth: parseFloat(ev.target.value) })} /></label>
           <button type="button" className="btn btn-quiet btn-sm" onClick={() => { const p = pick!; setPick(null); void commitOp({ k: "delete", page: p.page, ids: [p.id] }); }}><Trash2 size={15} /> {t("pe2.delete")}</button>
         </section>
+      ) : noteDraft ? (
+        <section aria-label={t("pe2.toolNote")}>
+          <h3 className="pe2-h">{t("pe2.toolNote")}</h3>
+          <form onSubmit={(ev) => { ev.preventDefault(); const text = String(new FormData(ev.currentTarget).get("note") ?? "").trim(); if (!text) return; const d = noteDraft; setNoteDraft(null); setTool("edit"); void commitOp({ k: "note", page: d.page, at: d.at, text }); }}>
+            <label className="pe2-field pe2-wide"><span>{t("pe2.noteText")}</span><textarea name="note" rows={3} className="pe2-textarea" autoFocus /></label>
+            <div className="pe2-row"><button type="button" className="btn btn-quiet btn-sm" onClick={() => setNoteDraft(null)}>{t("pe2.discard")}</button><button className="btn btn-sm">{t("pe2.addNote")}</button></div>
+          </form>
+        </section>
+      ) : areaDraft ? (
+        <section aria-label={t("pe2.area")}>
+          <h3 className="pe2-h">{t("pe2.area")}</h3>
+          <p className="pe2-note">{t("pe2.areaHint")}</p>
+          <div className="pe2-row">
+            <button type="button" className="btn btn-sm" onClick={() => { const a = areaDraft; setAreaDraft(null); void commitOp({ k: "addPath", page: a.page, d: rectPath(a.rect), fill: { space: "rg", c: [1, 0.85, 0.1] }, stroke: null, lineWidth: 0, opacity: 0.35 }); }}>{t("pe2.toolHighlight")}</button>
+            <button type="button" className="btn btn-quiet btn-sm" onClick={() => { const a = areaDraft; setAreaDraft(null); void commitOp({ k: "addPath", page: a.page, d: rectPath(a.rect), fill: sampleColour(a.page, a.rect, viewOf(a.page)), stroke: null, lineWidth: 0 }); }}>{t("pe2.toolWhiteout")}</button>
+            <button type="button" className="btn btn-quiet btn-sm" onClick={() => { const a = areaDraft; setAreaDraft(null); void commitOp({ k: "erase", page: a.page, rect: a.rect }); }}>{t("pe2.toolErase")}</button>
+            <button type="button" className="btn btn-quiet btn-sm" onClick={() => { const a = areaDraft; setAreaDraft(null); void commitOp({ k: "addPath", page: a.page, d: a.d, fill: null, stroke: ink.color, lineWidth: ink.width }); }}>{t("pe2.keepDrawing")}</button>
+          </div>
+        </section>
+      ) : tool === "stamp" ? (
+        <section aria-label={t("pe2.toolStamp")}>
+          <h3 className="pe2-h">{t("pe2.toolStamp")}</h3>
+          <div className="pe2-stamps" role="group" aria-label={t("pe2.toolStamp")}>
+            {Object.keys(STAMP_COLOURS).map((w) => (
+              <button key={w} type="button" className="pe2-stamp" aria-pressed={stampWord === w} style={{ color: cssOf(STAMP_COLOURS[w]) }} onClick={() => setStampWord(w)}>{t(`pe2.stamp_${w}`)}</button>
+            ))}
+          </div>
+          <p className="pe2-note">{t("pe2.stampHint")}</p>
+        </section>
       ) : linkDraft ? (
         <section aria-label={t("pe2.toolLink")}>
           <h3 className="pe2-h">{t("pe2.toolLink")}</h3>
@@ -722,7 +806,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
       ) : tool !== "edit" && tool !== "text" ? (
         <section aria-label={t("pe2.pen")}>
           <h3 className="pe2-h">{tools.find((x) => x.id === tool)?.label}</h3>
-          {tool === "whiteout" ? <p className="pe2-note">{t("pe2.whiteoutHint")}</p> : tool === "link" ? <p className="pe2-note">{t("pe2.linkHint")}</p> : tool === "highlight" ? <p className="pe2-note">{t("pe2.highlightHint")}</p> : (
+          {tool === "erase" ? <p className="pe2-note">{t("pe2.eraseHint")}</p> : tool === "note" ? <p className="pe2-note">{t("pe2.noteHint")}</p> : tool === "tick" || tool === "cross" ? <p className="pe2-note">{t("pe2.markHint")}</p> : tool === "whiteout" ? <p className="pe2-note">{t("pe2.whiteoutHint")}</p> : tool === "link" ? <p className="pe2-note">{t("pe2.linkHint")}</p> : tool === "highlight" ? <p className="pe2-note">{t("pe2.highlightHint")}</p> : (
             <>
               <div className="pe2-swatches" role="group" aria-label={t("pe2.colour")}>
                 {SWATCHES.map((c, i) => <button key={i} type="button" className="pe2-swatch" style={{ background: cssOf(c) }} aria-pressed={sameColor(ink.color, c)} aria-label={`${t("pe2.colour")}: ${t(`color.${SWATCH_NAMES[i]}`)}`} onClick={() => setInk({ ...ink, color: c })} />)}
@@ -745,7 +829,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
   );
 
   const pageCount = order.length;
-  return (
+  const ui = (
     <div ref={shell} className="ed pe2" data-phone={phone || undefined} data-busy={busy || undefined}>
       <div className="pe2-bar" role="toolbar" aria-label={t("pe2.tools")}>
         {phone && <button type="button" className="pe2-btn" aria-label={t("pe2.pages")} aria-pressed={railOpen} onClick={() => setRailOpen((o) => !o)}><PanelLeft size={18} /></button>}
@@ -767,8 +851,11 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
         </>}
         <div className="pe2-grow" />
         {busy && <Loader2 size={16} className="pe2-spin" aria-label={t("pe2.working")} />}
-        <button type="button" className="btn btn-quiet btn-sm pe2-cancel" onClick={onCancel}><X size={15} /> <span>{t("pe2.close")}</span></button>
-        <button type="button" className="btn btn-sm pe2-save" data-save onClick={() => void save()}><Download size={15} /> {actionLabel}</button>
+        {phone
+          ? <button type="button" className="pe2-btn pe2-cancel" aria-label={t("pe2.close")} title={t("pe2.close")} onClick={onCancel}><X size={18} aria-hidden /></button>
+          : <button type="button" className="btn btn-quiet btn-sm pe2-cancel" onClick={onCancel}><X size={15} aria-hidden /> <span>{t("pe2.close")}</span></button>}
+        <button type="button" className="btn btn-sm pe2-save" data-save onClick={() => void save()}><Download size={15} aria-hidden /> {actionLabel}</button>
+        {phone && <button type="button" className="pe2-btn pe2-options" aria-pressed={sheetOpen || !!editing || !!pick} onClick={() => setSheetOpen((o) => !o)}><SlidersHorizontal size={18} aria-hidden /><span>{t("pe2.options")}</span></button>}
       </div>
       {restore && !restore.auto && (
         <div className="pe2-banner" role="status">
@@ -835,7 +922,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
             })}
           </div>
         </div>
-        <aside className="pe2-insp" data-open={sheetOpen || !!editing || !!pick || !!linkDraft || undefined} aria-label={t("pe2.inspector")}>
+        <aside className="pe2-insp" data-open={sheetOpen || !!editing || !!pick || !!linkDraft || !!noteDraft || !!areaDraft || undefined} aria-label={t("pe2.inspector")}>
           {phone && (editing || pick || linkDraft || sheetOpen) && <button type="button" className="pe2-sheet-close" aria-label={t("pe2.closePanel")} onClick={() => { setSheetOpen(false); setPick(null); void finishEditing(true); }}><X size={16} /></button>}
           {inspector}
         </aside>
@@ -849,6 +936,9 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
       }} />}
     </div>
   );
+  // phones: the editor owns the screen (over the site's header and tab bar), drawn at the body so no
+  // transformed ancestor can pin it
+  return phone && typeof document !== "undefined" ? createPortal(ui, document.body) : ui;
 }
 
 // the paper's colour around a box, for white-out
@@ -863,6 +953,35 @@ function sampleColour(page: number, r: [number, number, number, number], v: View
   px.sort((a, b) => b[0] + b[1] + b[2] - (a[0] + a[1] + a[2]));
   const [rr, gg, bb] = px[Math.floor(px.length / 3)];
   return rr === gg && gg === bb ? { space: "g", c: [rr / 255] } : { space: "rg", c: [rr / 255, gg / 255, bb / 255] };
+}
+
+// The stamps on offer, each in its usual colour.
+const STAMP_COLOURS: Record<string, Color> = {
+  APPROVED: { space: "rg", c: [0.1, 0.55, 0.3] }, PAID: { space: "rg", c: [0.1, 0.55, 0.3] }, RECEIVED: { space: "rg", c: [0.13, 0.36, 0.85] },
+  DRAFT: { space: "rg", c: [0.13, 0.36, 0.85] }, FINAL: { space: "rg", c: [0.45, 0.2, 0.75] }, COPY: { space: "rg", c: [0.85, 0.4, 0.1] },
+  CONFIDENTIAL: { space: "rg", c: [0.82, 0.16, 0.3] }, VOID: { space: "rg", c: [0.82, 0.16, 0.3] },
+};
+
+// A pen stroke read as a gesture: a loop (ends near its start, encloses an area), a scribble
+// (back and forth along a line, many reversals), or plain ink.
+function gesture(pts: Pt[]): { kind: "loop" | "scribble" | "ink"; rect: [number, number, number, number] } {
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const rect: [number, number, number, number] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  const w = rect[2] - rect[0], h = rect[3] - rect[1];
+  let len = 0;
+  for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  const gap = Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]);
+  let turns = 0, dir = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const dx = pts[i][0] - pts[i - 1][0];
+    if (Math.abs(dx) < 0.5) continue;
+    const s = Math.sign(dx);
+    if (dir && s !== dir) turns++;
+    dir = s;
+  }
+  if (turns >= 4 && len > w * 2.5 && h < Math.max(24, w * 0.6)) return { kind: "scribble", rect };
+  if (gap < Math.max(18, len * 0.12) && w > 24 && h > 14 && len > (w + h) * 1.5) return { kind: "loop", rect };
+  return { kind: "ink", rect };
 }
 
 function insideQuad(q: Pt[], at: Pt) {

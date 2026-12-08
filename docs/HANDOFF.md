@@ -60,7 +60,7 @@ npx tsc --noEmit -p . && npx eslint <files>
   - In-house line finder `src/lib/kit/lib/textfind.ts`, with Tesseract reading one line at a time.
   - `textmatch.ts` matches size, colour and font from the line's own letters.
   - Selection stays stable in the image editor (`image-editor/*`).
-  - The PDF editor types in the PDF's embedded font (`pagefonts.ts`, `ContentLayer.tsx`), and scanned pages use the line finder (`scanedit.ts`).
+  - The PDF editor (replaced 12-08, see `docs/editors/pdf-editor.md`) now types in the PDF's own font through `src/lib/pdf/edit/`; scanned pages still use the line finder (`scanedit.ts`).
   - Test: `tests/e2e/retype.mjs`.
 - **Spreadsheet editor rebuilt** (SheetEditor + shared `ed/`):
   - Gliding selection, fill handle, resize with auto-fit, Excel/Sheets clipboard, right-click menus.
@@ -83,7 +83,7 @@ npx tsc --noEmit -p . && npx eslint <files>
 - **404 note** in all 32 languages; **CSS Filter preview** no longer runs under the CSS card.
 
 **Text editing, second pass (2026-12-07):**
-- **PDF editor, words on their own:** colour and bold apply to the chosen words (`marks` on a paragraph, `src/lib/pdf/marks.ts`; saved by `paintMarks` in `objects.ts`, which cuts only the affected text objects). Bold is an outline in the same font, so nothing moves. Size and alignment stay paragraph-wide. With nothing chosen, both apply to the whole paragraph.
+- **(Old editor, replaced 12-08 by `src/components/pdfedit/`.) PDF editor, words on their own:** colour and bold apply to the chosen words (`marks` on a paragraph, `src/lib/pdf/marks.ts`; saved by `paintMarks` in `objects.ts`, which cuts only the affected text objects). Bold is an outline in the same font, so nothing moves. Size and alignment stay paragraph-wide. With nothing chosen, both apply to the whole paragraph.
 - **PDF editor:** the old text no longer shows through while typing (each letter used to restart the preview).
 - **Small print:** faint letters are kept, the gap under an i's dot is restored, and capitals under 11 px are read three ways with a vote per word (`textfind.ts`, `textread.ts`).
 - **Turned text** in the image editor: found at any angle, sideways and upside down, read line by line and retyped at its angle (`cutTurned`, `turnsOf`). The whole-page reader is now only for pictures where no line is found. Scanned PDF pages still use it when turned or skewed.

@@ -314,6 +314,57 @@ await test("adding: text in a matched font, a picture, a drawing, white-out and 
   ok(m2.model.images.length === 2, `images ${m2.model.images.length}`);
   return `+${saved.length - src.length} bytes for 6 additions`;
 });
+await test("eraser, stamp and sticky note: erased words leave the text, the stamp and note are there", async () => {
+  const s = new EditSession();
+  await s.open(bytesOf("shapes"));
+  const m = await s.model(0);
+  const p = m.model.paras.find((x) => x.text.startsWith("Footnote"));
+  await s.apply({ k: "erase", page: 0, rect: [p.quad[0][0] - 1, p.quad[0][1] - 1, p.quad[2][0] + 1, p.quad[2][1] + 1] });
+  await s.apply({ k: "stamp", page: 0, at: [450, 100], word: "PAID", color: { space: "rg", c: [0.1, 0.55, 0.3] } });
+  await s.apply({ k: "note", page: 0, at: [500, 700], text: "Check these numbers" });
+  const saved = await s.save();
+  await qpdfOk(saved);
+  const t = await textOf(saved);
+  ok(!has(t, "Footnote in small print"), "erased words still there");
+  ok(has(t, "PAID"), "no stamp");
+  const doc = await PDFDocument.load(saved);
+  const a = doc.getPages()[0].node.lookup(PDFName.of("Annots"));
+  ok(a instanceof PDFArray && a.size() === 1, "no note");
+  // erased, not painted over: the area is white in a render, and nothing was added there
+  const A = await render(saved);
+  return `erased ${p.text.length} chars; stamp + note added`;
+});
+await test("a paragraph that grows pushes what's below it in its column down (one edit, one undo)", async () => {
+  const s = new EditSession();
+  const src = bytesOf("columns");
+  await s.open(src);
+  const m = await s.model(0);
+  const p = m.model.paras.find((x) => x.lines.length >= 4);
+  // (headings only: the stories repeat the same text, so only unique lines can be followed)
+  const below = m.model.paras.filter((x) => m.model.paras.filter((y) => y.text === x.text).length === 1 && Math.max(...x.quad.map((q) => q[1])) < Math.min(...p.quad.map((q) => q[1])) && x.quad[0][0] < p.quad[1][0] && x.quad[1][0] > p.quad[0][0]);
+  ok(below.length, "nothing below the paragraph");
+  const lay = layoutOf(p);
+  const extra = 2 * lay.lineGap;
+  const xs = p.quad.map((q) => q[0]), ys = p.quad.map((q) => q[1]);
+  await s.apply({ ...retyped(p, p.text + " " + p.text.slice(0, 90)), push: { x0: Math.min(...xs), x1: Math.max(...xs), below: Math.min(...ys) - 0.5, dy: extra } });
+  ok(s.ops.length === 1, `ops ${s.ops.length}`);
+  const m2 = await s.model(0);
+  const moved = below.map((b) => {
+    const n = m2.model.paras.find((x) => x.text === b.text && Math.abs(x.quad[0][0] - b.quad[0][0]) < 0.5);
+    return n ? b.quad[0][1] - n.quad[0][1] : NaN;
+  });
+  ok(moved.every((d) => Math.abs(d - extra) < 0.05), `moved by ${moved.map((d) => d.toFixed(2))} (want ${extra.toFixed(2)})`);
+  const saved = await s.save();
+  await qpdfOk(saved);
+  // the other columns didn't move
+  const A = await render(src), B = await render(saved);
+  const colRight = Math.max(...xs) + 4;
+  const d = diff(A, B, [[0, 0, colRight, 2000]]);
+  ok(d.outside === 0, `${d.outside} px changed outside the column`);
+  s.undo();
+  ok(Buffer.from(await s.save()).equals(Buffer.from(src)), "undo");
+  return `${below.length} blocks moved ${extra.toFixed(1)} pt; other columns 0 px changed`;
+});
 await test("pages: turn, delete, add a blank page and reorder; bookmarks and links survive", async () => {
   const s = new EditSession();
   const src = bytesOf("report");

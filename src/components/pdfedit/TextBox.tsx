@@ -67,6 +67,10 @@ export function indexAt(e: Editing, lines: LaidLine[], p: Pt): number {
 
 const WORD = /[\p{L}\p{N}_'’-]/u;
 
+// Keys pressed after a click that opens a text box but before the box can take them: kept by
+// the editor (PdfEditor's key listener) and typed into the box as it opens.
+export const typeAhead = { on: false, buf: "" };
+
 export function TextBox({ e, view, measure, onChange, onDone, onOutside, label }: {
   e: Editing; view: View; measure: Measure;
   onChange: (next: Editing) => void;
@@ -116,6 +120,14 @@ export function TextBox({ e, view, measure, onChange, onDone, onOutside, label }
     const add = [...text.replace(/\r\n?/g, "\n").replace(/\t/g, " ")].map((u) => ({ u, s }));
     edit([...e.chars.slice(0, a), ...add, ...e.chars.slice(b)], a + add.length);
   };
+  // keys typed between the click and this box being there (typeAhead) go in first
+  useEffect(() => {
+    const buf = typeAhead.buf;
+    typeAhead.on = false;
+    typeAhead.buf = "";
+    if (buf) insert(buf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [e.page, e.para?.id]);
   const del = (dir: -1 | 1, word: boolean) => {
     let a = Math.min(e.caret, e.anchor), b = Math.max(e.caret, e.anchor);
     if (a === b) {

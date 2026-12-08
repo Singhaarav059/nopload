@@ -46,6 +46,8 @@ function tipFor(view: string, mode: ToolMode, edit: boolean, phone: boolean) {
   if (view === "select") return null;
   if (view === "done") return phone ? null : "coach.done";
   if (view !== "work") return null;
+  // Edit PDF says how it works in its own panel, and owns the screen while open
+  if (edit) return null;
   if (phone && mode !== "pages" && mode !== "editor" && !edit) return null;
   return mode === "pages" ? "coach.workPages" : edit ? "coach.workEdit" : mode === "editor" ? "coach.workEditor" : "coach.work";
 }

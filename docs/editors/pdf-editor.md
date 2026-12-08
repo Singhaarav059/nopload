@@ -177,6 +177,32 @@ inspector says the owner password is gone.
 
 Picking or hovering only draws outlines over the page, so nothing moves.
 
+**Second pass (12-08).**
+
+- **Old tools back:**
+  - the eraser really removes content: letters whose middle is inside the box, and pictures or
+    shapes wholly inside it;
+  - stamps are vector, in Helvetica Bold;
+  - ticks and crosses;
+  - sticky notes are real Text annotations;
+  - pen gestures: a scribble over words erases them; a loop offers highlight, white-out, erase
+    or keep as drawing.
+- **Paragraph growth:** a paragraph that grows offers "Move the text below down". Its column
+  (everything under its old bottom that overlaps it) moves down by the new lines, as one edit
+  with one undo:
+  - whole text objects get a `cm`;
+  - pictures and shapes are wrapped;
+  - paragraphs that share a text object with text that stays are rewritten in place in their
+    own fonts.
+- **Owning the screen:**
+  - while the editor is open the site header is solid, and the steps tip isn't shown;
+  - on phones the editor is portalled over the whole screen: its own bar, a snapping tool row
+    with Options beside it, and the page above the settings sheet;
+  - keys typed right behind a click that opens a text box are kept for it (they used to fall to
+    the one-letter tool shortcuts).
+- **Engine fix:** the model cache is keyed by the state object (a paragraph push stores two
+  steps as one edit, and a counter-based key could return a stale page).
+
 **Honest limits.**
 
 - Arabic text is shaped glyph by glyph in its PDF font, which can't be retyped faithfully, so it

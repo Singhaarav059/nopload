@@ -97,7 +97,7 @@ export type RichChar = { u: string; s: number }; // a character and its style in
 export type ParaLayout = { align: Align; width: number; lineGap: number; indent: number; rest: number };
 
 export type Op =
-  | { k: "text"; page: number; para: string; chars: RichChar[]; styles: TextStyle[]; layout: ParaLayout; move?: Pt }
+  | { k: "text"; page: number; para: string; chars: RichChar[]; styles: TextStyle[]; layout: ParaLayout; move?: Pt; push?: { x0: number; x1: number; below: number; dy: number } }
   | { k: "addText"; page: number; at: Pt; chars: RichChar[]; styles: TextStyle[]; layout: ParaLayout; family?: string }
   | { k: "delete"; page: number; ids: string[] }
   | { k: "move"; page: number; id: string; m: Mat }        // page-space transform of an image, form or shape
@@ -106,6 +106,10 @@ export type Op =
   | { k: "addImage"; page: number; quad: Quad; image: NewImage }
   | { k: "addPath"; page: number; d: PathCmd[]; fill: Color | null; stroke: Color | null; lineWidth: number; opacity?: number }
   | { k: "addLink"; page: number; rect: [number, number, number, number]; uri: string }
+  | { k: "erase"; page: number; rect: [number, number, number, number] }
+  | { k: "stamp"; page: number; at: Pt; word: string; color: Color; size?: number }
+  | { k: "note"; page: number; at: Pt; text: string }
+  | { k: "shift"; page: number; x0: number; x1: number; below: number; dy: number }
   | { k: "scanLine"; page: number; box: [number, number, number, number]; patch: NewImage; text: string; size: number }
   | { k: "pages"; order: number[]; rotate: Record<number, number>; blank: number[] };
 

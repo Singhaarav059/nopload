@@ -9,10 +9,13 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { Mat, PageModel, PathCmd, Pt } from "@/lib/pdf/edit/types";
 import { boxOf, rectOf, sizeOf, toPage, toScreen, type View } from "./geometry";
 
-export type Tool = "edit" | "text" | "image" | "draw" | "highlight" | "rect" | "ellipse" | "line" | "arrow" | "whiteout" | "link" | "sign";
+export type Tool = "edit" | "text" | "image" | "draw" | "highlight" | "rect" | "ellipse" | "line" | "arrow" | "whiteout" | "erase" | "link" | "sign"
+  | "stamp" | "tick" | "cross" | "note";
+// tools placed with one click
+const POINT_TOOLS = new Set<Tool>(["text", "stamp", "tick", "cross", "note"]);
 export type Pick = { page: number; kind: "para" | "image" | "path" | "link"; id: string };
 export type Drawn =
-  | { kind: "path"; d: PathCmd[]; closed: boolean }
+  | { kind: "path"; d: PathCmd[]; closed: boolean; pts?: Pt[] }
   | { kind: "rect"; rect: [number, number, number, number] } // page space x0 y0 x1 y1
   | { kind: "point"; at: Pt };
 
@@ -140,7 +143,7 @@ export const PageView = memo(function PageView(p: Props) {
   const onDown = (ev: React.PointerEvent) => {
     if (ev.button !== 0) return;
     const at = local(ev);
-    if (p.tool === "text") { p.onDraw(p.id, { kind: "point", at: toPage(view, at) }); ev.preventDefault(); return; }
+    if (POINT_TOOLS.has(p.tool)) { p.onDraw(p.id, { kind: "point", at: toPage(view, at) }); ev.preventDefault(); return; }
     if (!drawing) return;
     (ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId);
     setDraft({ pts: [at], kind: p.tool });
@@ -157,7 +160,7 @@ export const PageView = memo(function PageView(p: Props) {
       const d = draft;
       setDraft(null);
       const pts = d.pts.map((q) => toPage(view, q));
-      if (d.kind === "draw" || d.kind === "highlight") { if (pts.length > 1) p.onDraw(p.id, { kind: "path", d: smooth(pts), closed: false }); }
+      if (d.kind === "draw" || d.kind === "highlight") { if (pts.length > 1) p.onDraw(p.id, { kind: "path", d: smooth(pts), closed: false, pts }); }
       else if (pts.length > 1) {
         const [a, b] = pts;
         if (d.kind === "line" || d.kind === "arrow") p.onDraw(p.id, { kind: "path", d: d.kind === "arrow" ? arrow(a, b) : [["m", a[0], a[1]], ["l", b[0], b[1]]], closed: false });
@@ -273,7 +276,7 @@ function Draft({ draft }: { draft: { pts: Pt[]; kind: Tool } }) {
       {draft.kind === "draw" || draft.kind === "highlight" ? <polyline points={draft.pts.map((q) => q.join(",")).join(" ")} data-kind={draft.kind} />
         : draft.kind === "line" || draft.kind === "arrow" ? <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />
           : draft.kind === "ellipse" ? <ellipse cx={x + w / 2} cy={y + h / 2} rx={w / 2} ry={h / 2} />
-            : <rect x={x} y={y} width={w} height={h} data-kind={draft.kind} />}
+            : <rect x={x} y={y} width={w} height={h} data-kind={draft.kind === "erase" ? "whiteout" : draft.kind} />}
     </svg>
   );
 }

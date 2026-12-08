@@ -4,7 +4,7 @@
 // to the state before, exactly. Saving appends the changed objects to the untouched original.
 
 import {
-  PDFDocument, PDFDict, PDFName, PDFRef, PDFNumber, PDFString, PDFStream, PDFPage, PDFPageLeaf,
+  PDFDocument, PDFDict, PDFName, PDFRef, PDFNumber, PDFString, PDFHexString, PDFStream, PDFPage, PDFPageLeaf, StandardFonts,
   type PDFObject,
 } from "pdf-lib";
 import { interpret, inv, mul, apply, quadOf, type Parsed, type Run } from "./interp";
@@ -25,6 +25,7 @@ type PageState = {
   gstates: [string, PDFRef][];
   annots: PDFRef[];
   wrapped: boolean;
+  tagN?: number;
 };
 type Structure = { order: number[]; rotate: Record<number, number> };
 type DocState = { pages: Map<number, PageState>; structure: Structure };
@@ -48,6 +49,8 @@ export class EditSession {
   ops: Op[] = [];
   redoStack: Op[] = [];
   private models = new Map<string, Model>();
+  private stateKeys = new WeakMap<object, number>();
+  private stateSeq = 0;
   private ext = new Map<string, { ext: Extension; ref: PDFRef; chars: Set<string> }>();
   private plain = new Map<string, { ext: Extension; ref: PDFRef }>();
   private changedObjs = new Set<number>();
@@ -102,7 +105,10 @@ export class EditSession {
   }
 
   async model(id: number): Promise<Model> {
-    const key = `${id}:${this.history.length}:${this.ops.length}`;
+    // keyed by the state object itself: two states never share a key
+    let sk = this.stateKeys.get(this.state);
+    if (!sk) { sk = ++this.stateSeq; this.stateKeys.set(this.state, sk); }
+    const key = `${id}:${sk}`;
     const hit = this.models.get(key);
     if (hit) return hit;
     const page = this.pages[id];
@@ -170,6 +176,16 @@ export class EditSession {
 
   // ---------- edits ----------
   async apply(op: Op, record = true): Promise<Applied> {
+    // a retyped paragraph that pushes what follows down: two steps kept as one edit (one undo)
+    if (op.k === "text" && op.push) {
+      const a = await this.apply({ ...op, push: undefined }, record);
+      const b = await this.apply({ k: "shift", page: op.page, ...op.push }, record);
+      const last = this.history.pop()!;
+      this.history.pop();
+      this.ops.splice(-2, 2, op);
+      this.history.push(last);
+      return { changed: [...new Set([...a.changed, ...b.changed])], notes: [...a.notes, ...b.notes] };
+    }
     const before = this.state;
     const next: DocState = { pages: new Map(before.pages), structure: before.structure };
     const notes: string[] = [];
@@ -336,6 +352,90 @@ export class EditSession {
         ps.annots.push(annot);
         return [op.page];
       }
+      case "erase": {
+        // what lies in the box goes: letters whose middle is inside it, pictures and shapes wholly inside
+        const m = await this.model(op.page);
+        const ps = page(op.page);
+        const edits = new Edits(ps, m.parsed);
+        const [x0, y0, x1, y1] = op.rect;
+        const inR = (p: Pt) => p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1;
+        m.parsed.runs.forEach((r, ri) => {
+          const gone = r.glyphs.map((g, gi) => ({ gi, p: apply(r.m, g.x + g.adv / 2, (r.font.ascent * 0.4) * r.size) })).filter(({ p }) => inR(p));
+          if (gone.length) edits.dropGlyphs(ri, gone.map((g) => g.gi));
+        });
+        m.model.images.forEach((im, i) => { if (im.quad.every(inR)) { const o = m.parsed.images[i]; edits.replace(o.stream, o.op, o.op, ""); } });
+        m.model.paths.forEach((s, i) => { if (s.quad.every(inR)) { const sh = m.parsed.shapes[i]; edits.replace(sh.stream, sh.first, sh.paint, ""); } });
+        edits.commit();
+        return [op.page];
+      }
+      case "stamp": {
+        const ps = page(op.page);
+        const m = await this.model(op.page);
+        const edits = new Edits(ps, m.parsed);
+        const size = op.size ?? 20;
+        const name = this.stdFont(ps, "Helvetica-Bold");
+        const word = op.word.toUpperCase();
+        const w = (await stdTextWidth("HelveticaBold", word)) * size;
+        const padX = size * 0.6, padY = size * 0.45;
+        const bw = w + padX * 2, bh = size * 0.72 + padY * 2;
+        const x = op.at[0] - bw / 2, y = op.at[1] - bh / 2, r = size * 0.3, k = 0.5523 * r;
+        const box = [`${fmtNum(x + r)} ${fmtNum(y)} m`, `${fmtNum(x + bw - r)} ${fmtNum(y)} l`, `${fmtNum(x + bw - r + k)} ${fmtNum(y)} ${fmtNum(x + bw)} ${fmtNum(y + r - k)} ${fmtNum(x + bw)} ${fmtNum(y + r)} c`,
+          `${fmtNum(x + bw)} ${fmtNum(y + bh - r)} l`, `${fmtNum(x + bw)} ${fmtNum(y + bh - r + k)} ${fmtNum(x + bw - r + k)} ${fmtNum(y + bh)} ${fmtNum(x + bw - r)} ${fmtNum(y + bh)} c`,
+          `${fmtNum(x + r)} ${fmtNum(y + bh)} l`, `${fmtNum(x + r - k)} ${fmtNum(y + bh)} ${fmtNum(x)} ${fmtNum(y + bh - r + k)} ${fmtNum(x)} ${fmtNum(y + bh - r)} c`,
+          `${fmtNum(x)} ${fmtNum(y + r)} l`, `${fmtNum(x)} ${fmtNum(y + r - k)} ${fmtNum(x + r - k)} ${fmtNum(y)} ${fmtNum(x + r)} ${fmtNum(y)} c h`].join(" ");
+        edits.append(`q ${colorOp(op.color, true)} ${colorOp(op.color, false)} ${fmtNum(size * 0.12)} w ${box} S BT ${fmtName(name)} ${fmtNum(size)} Tf ${fmtNum(x + padX)} ${fmtNum(y + padY + size * 0.02)} Td ${fmtStr(winAnsi(word))} Tj ET Q`);
+        edits.commit();
+        return [op.page];
+      }
+      case "note": {
+        const ps = page(op.page);
+        const [x, y] = op.at;
+        const annot = this.ctx.register(this.ctx.obj({
+          Type: "Annot", Subtype: "Text", Rect: [x, y - 20, x + 20, y], Contents: PDFHexString.fromText(op.text), Name: "Comment",
+          C: [1, 0.82, 0.1], F: 4, Open: false, T: PDFHexString.fromText("AllKit"), M: PDFString.of(pdfDate()),
+        }));
+        ps.annots.push(annot);
+        return [op.page];
+      }
+      case "shift": {
+        // everything under a line of the page, in one column, moved down (paragraphs that grew)
+        const m = await this.model(op.page);
+        const ps = page(op.page);
+        const edits = new Edits(ps, m.parsed);
+        const overlaps = (q: Quad) => { const xs = q.map((p) => p[0]); return Math.min(...xs) < op.x1 && Math.max(...xs) > op.x0; };
+        const top = (q: Quad) => Math.max(...q.map((p) => p[1]));
+        const moving = new Set<number>();
+        for (const pi of m.paras) if (top(pi.para.quad) <= op.below && overlaps(pi.para.quad)) for (const r of pi.runs) moving.add(r);
+        // whole text objects only (BT…ET), each moved with a cm before it
+        const blocks = new Map<string, number[]>();
+        m.parsed.runs.forEach((r, ri) => { const k = `${r.stream}:${r.bt}`; blocks.set(k, [...(blocks.get(k) ?? []), ri]); });
+        const mixed = new Set<number>();
+        for (const [, rs] of blocks) {
+          const n = rs.filter((ri) => moving.has(ri)).length;
+          if (!n) continue;
+          const r = m.parsed.runs[rs[0]];
+          if (n !== rs.length || r.bt < 0 || r.et < 0 || r.et >= m.parsed.streams[r.stream].ops.length) { for (const ri of rs) if (moving.has(ri)) mixed.add(ri); continue; }
+          const x = mul(mul(r.ctm, [1, 0, 0, 1, 0, -op.dy]), inv(r.ctm));
+          edits.wrap(r.stream, r.bt, r.et, `q ${mat(x)} cm`, "Q");
+        }
+        // paragraphs sharing a text object with others that stay: written again where they go, in their own fonts
+        for (const pi of m.paras) {
+          if (!pi.runs.some((ri) => mixed.has(ri))) continue;
+          await this.replaceText(op.page, ps, m, pi, paraChars(pi.para), pi.para.styles, layoutOf(pi.para), [0, -op.dy], notes, edits);
+        }
+        m.model.images.forEach((im, i) => {
+          if (top(im.quad) > op.below || !overlaps(im.quad)) return;
+          const o = m.parsed.images[i];
+          edits.wrap(o.stream, o.op, o.op, `q ${mat(mul(mul(o.at, [1, 0, 0, 1, 0, -op.dy]), inv(o.at)))} cm`, "Q");
+        });
+        m.model.paths.forEach((s, i) => {
+          if (top(s.quad) > op.below || !overlaps(s.quad)) return;
+          const sh = m.parsed.shapes[i];
+          edits.wrap(sh.stream, sh.first, sh.paint, `q ${mat(mul(mul(sh.ctm, [1, 0, 0, 1, 0, -op.dy]), inv(sh.ctm)))} cm`, "Q");
+        });
+        edits.commit();
+        return [op.page];
+      }
       case "scanLine": {
         const ps = page(op.page);
         const m = await this.model(op.page);
@@ -373,8 +473,8 @@ export class EditSession {
     for (const [r, gs] of byRun) edits.dropGlyphs(r, gs);
   }
 
-  private async replaceText(pageId: number, ps: PageState, m: Model, pi: ParaInt, chars: RichChar[], styles: TextStyle[], lay: ParaLayout, move: Pt, notes: string[]) {
-    const edits = new Edits(ps, m.parsed);
+  private async replaceText(pageId: number, ps: PageState, m: Model, pi: ParaInt, chars: RichChar[], styles: TextStyle[], lay: ParaLayout, move: Pt, notes: string[], shared?: Edits) {
+    const edits = shared ?? new Edits(ps, m.parsed);
     this.removeGlyphs(edits, m, pi);
     const para = pi.para;
     const runs = pi.runs.map((r) => m.parsed.runs[r]);
@@ -385,7 +485,7 @@ export class EditSession {
     const block = await this.textBlock(pageId, ps, anchor, para, left, chars, styles, lay, notes, anchor.stream === 0 ? 0 : -1);
     if (block.stream === anchor.stream && anchor.et >= 0 && anchor.et < m.parsed.streams[anchor.stream].ops.length) edits.after(anchor.stream, anchor.et, block.text);
     else edits.append(block.text);
-    edits.commit();
+    if (!shared) edits.commit();
   }
 
   private async addText(pageId: number, ps: PageState, op: Extract<Op, { k: "addText" }>, notes: string[]) {
@@ -523,10 +623,13 @@ export class EditSession {
   }
 
   private nextTag(ps: PageState) {
-    const s = ps.content ? new TextDecoder("latin1").decode(ps.content) : "";
-    let n = 0;
-    for (const m of s.matchAll(/\/AllKit true \/N (\d+)/g)) n = Math.max(n, +m[1]);
-    return n + 1;
+    if (ps.tagN === undefined) {
+      const s = ps.content ? new TextDecoder("latin1").decode(ps.content) : "";
+      let n = 0;
+      for (const m of s.matchAll(/\/AllKit true \/N (\d+)/g)) n = Math.max(n, +m[1]);
+      ps.tagN = n;
+    }
+    return ++ps.tagN;
   }
 
   async fontFor(id: string): Promise<PdfFont | null> {
@@ -945,4 +1048,16 @@ function tagOf(n: number, companionFont: boolean) {
   let t = "";
   for (let i = 0; i < 4; i++) { t = String.fromCharCode(65 + (n % 26)) + t; n = Math.floor(n / 26); }
   return (companionFont ? "AS" : "AX") + t;
+}
+
+// Width of text in a standard 14 font, per unit size.
+const stdFonts = new Map<string, Promise<import("pdf-lib").PDFFont>>();
+async function stdTextWidth(name: keyof typeof StandardFonts, text: string) {
+  let f = stdFonts.get(name);
+  if (!f) { f = PDFDocument.create().then((d) => d.embedFont(StandardFonts[name])); stdFonts.set(name, f); }
+  try { return (await f).widthOfTextAtSize(text, 1); } catch { return text.length * 0.65; }
+}
+function pdfDate(d = new Date()) {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `D:${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}${p(d.getUTCHours())}${p(d.getUTCMinutes())}${p(d.getUTCSeconds())}Z`;
 }

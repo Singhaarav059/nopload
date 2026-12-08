@@ -16,7 +16,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
-import { dict, open, pick, suite } from "./kit.mjs";
+import { base, dict, open, pick, suite } from "./kit.mjs";
 import { makeCorpus } from "../pdfedit/corpus.mjs";
 import { load } from "../lib/load.mjs";
 
@@ -44,13 +44,22 @@ async function links(bytes) {
 const raw = async (png) => { const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { data, w: info.width, h: info.height }; };
 const pxDiff = (a, b) => { let n = 0; for (let i = 0; i < a.data.length; i += 4) if (a.data[i] !== b.data[i] || a.data[i + 1] !== b.data[i + 1] || a.data[i + 2] !== b.data[i + 2]) n++; return n; };
 
-async function openEditor(page, file) {
-  // a fresh start: no work carried over from the tab's last visit (lib/session)
-  await page.evaluate(() => sessionStorage.clear()).catch(() => {});
+async function openEditor(page, file, { keep = false } = {}) {
+  // a fresh start: no work carried over from the tab's last visit (lib/session, kept when the
+  // editor page is left), and no edits kept on the device unless the test wants them back
+  if (page.url().startsWith(base)) {
+    await page.goto(`${base}/en/privacy`, { waitUntil: "domcontentloaded" }).catch(() => {});
+    await page.evaluate(async (k) => {
+      sessionStorage.clear();
+      if (!k) await new Promise((r) => { const q = indexedDB.deleteDatabase("allkit-pdfedit"); q.onsuccess = q.onerror = q.onblocked = () => r(); });
+    }, keep).catch(() => {});
+  }
   await open(page, "/en/edit-pdf");
   await pick(page, [file]);
   await page.locator(".pe2-page[data-ready] .pe2-canvas").first().waitFor({ timeout: 30000 });
   await page.locator(".pe2-page [data-content=text]").first().waitFor({ timeout: 30000 });
+  // the editor settles into place under the header (one scroll after it opens): wait until it stops moving
+  await page.waitForFunction(() => { const t = Math.round(document.querySelector(".pe2").getBoundingClientRect().top) + ":" + scrollY; const same = window.__pe2Top === t; window.__pe2Top = t; return same; }, null, { polling: 250, timeout: 10000 });
 }
 async function saveFile(page) {
   const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), (async () => {
@@ -145,7 +154,7 @@ await suite(async ({ browser, test }) => {
     // reload: the edit is offered back
     await page.waitForTimeout(500);
     await page.evaluate(() => { window.onbeforeunload = null; });
-    await openEditor(page, C.shapes);
+    await openEditor(page, C.shapes, { keep: true });
     await page.getByRole("button", { name: t["pe2.restore"] }).click();
     await page.waitForFunction(() => [...document.querySelectorAll("[data-content=text]")].some((e) => e.getAttribute("aria-label").includes("Fresh words")), null, { timeout: 20000 });
     await page.getByRole("button", { name: t["pe2.undo"], exact: true }).click();
@@ -336,6 +345,119 @@ await suite(async ({ browser, test }) => {
     const saved = await saveFile(page);
     ok(has(await textOf(saved, 150), "Edited on page 150."), "edit not saved");
     return `open ${openMs} ms; scroll frames median ${frames.median.toFixed(1)} ms, p95 ${frames.p95.toFixed(1)} ms; edit+commit ${editMs} ms`;
+  });
+
+  for (const [w, h] of [[1280, 900], [390, 844]]) {
+    await test(`dragging a picture moves nothing else: window and page stay put (${w} wide)`, async () => {
+      const c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+      const p = await c.newPage();
+      try {
+        await openEditor(p, C.report);
+        const img = p.locator("[data-content=image]").first();
+        await img.scrollIntoViewIfNeeded();
+        await p.waitForTimeout(300);
+        const where = () => p.evaluate(() => { const r = document.querySelector(".pe2-page").getBoundingClientRect(); return [scrollY, document.querySelector(".pe2-scroll").scrollTop, Math.round(r.x), Math.round(r.y)].join(","); });
+        await tap(p, img);
+        await p.locator(".pe2-frame").waitFor();
+        const b = await img.boundingBox();
+        const before = await where();
+        await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+        await p.mouse.down();
+        const seen = [];
+        for (let k = 1; k <= 12; k++) { await p.mouse.move(b.x + b.width / 2 + k * 8, b.y + b.height / 2 + k * 6); seen.push(await where()); }
+        await p.mouse.up();
+        await settle(p);
+        seen.push(await where());
+        const moved = seen.filter((x) => x !== before);
+        ok(!moved.length, `window or page moved while dragging: ${before} -> ${moved[0]}`);
+        return `scrollY, scroll box and page box unchanged over ${seen.length} samples`;
+      } finally { await c.close(); }
+    });
+  }
+
+  await test("eraser, stamp, tick, cross, sticky note, and the pen's scribble and loop", async () => {
+    let step = "open";
+    try {
+      await openEditor(page, C.shapes);
+      const vis = await page.locator(".pe2-scroll").boundingBox();
+      const pg0 = await page.locator(".pe2-page").first().boundingBox();
+      const pg = { x: pg0.x, y: Math.max(pg0.y, vis.y), width: pg0.width, height: Math.min(pg0.y + pg0.height, vis.y + vis.height) - Math.max(pg0.y, vis.y) };
+      const at = (fx, fy) => [pg.x + fx * pg.width, pg.y + fy * pg.height];
+      const tool = (k) => page.getByRole("button", { name: t[k], exact: true }).click();
+      step = "eraser";
+      // the heading goes: erased, not painted over
+      const head = await page.locator("[data-content=text]").first().boundingBox();
+      await tool("pe2.toolErase");
+      await page.mouse.move(head.x - 4, head.y - 4); await page.mouse.down();
+      await page.mouse.move(head.x + head.width + 4, head.y + head.height + 4, { steps: 5 }); await page.mouse.up();
+      await settle(page);
+      step = "stamp";
+      await tool("pe2.toolStamp");
+      await page.getByRole("button", { name: t["pe2.stamp_PAID"], exact: true }).click();
+      await page.mouse.click(...at(0.75, 0.15));
+      await settle(page);
+      step = "tick and cross";
+      await tool("pe2.toolTick"); await page.mouse.click(...at(0.1, 0.92)); await settle(page);
+      await tool("pe2.toolCross"); await page.mouse.click(...at(0.15, 0.92)); await settle(page);
+      step = "note";
+      await tool("pe2.toolNote"); await page.mouse.click(...at(0.9, 0.05));
+      await page.getByRole("textbox", { name: t["pe2.noteText"] }).fill("Check the totals");
+      await page.getByRole("button", { name: t["pe2.addNote"] }).click();
+      await settle(page);
+      step = "scribble";
+      // back and forth over the first body line: its words are crossed out (erased)
+      // (the text's boxes are there to measure with the Edit tool)
+      await tool("pe2.toolEdit");
+      const body = await page.locator("[data-content=text][aria-label*=Quarterly]").first().boundingBox();
+      await tool("pe2.toolDraw");
+      const y0 = body.y + 6;
+      await page.mouse.move(body.x + 4, y0); await page.mouse.down();
+      for (let k = 0; k < 10; k++) await page.mouse.move(body.x + 4 + (k % 2 ? 0 : 120), y0 + (k % 3), { steps: 3 });
+      await page.mouse.up();
+      await settle(page);
+      step = "loop";
+      // a loop: picks an area; highlight it
+      const [cx, cy] = at(0.7, 0.6);
+      await page.mouse.move(cx + 40, cy); await page.mouse.down();
+      for (let a = 0; a <= 24; a++) await page.mouse.move(cx + 40 * Math.cos((a / 24) * 2 * Math.PI), cy + 25 * Math.sin((a / 24) * 2 * Math.PI));
+      await page.mouse.up();
+      await page.getByRole("button", { name: t["pe2.toolHighlight"], exact: true }).last().click();
+      await settle(page);
+      step = "save";
+      const saved = await saveFile(page);
+      await qpdfOk(saved);
+      const txt = await textOf(saved);
+      ok(!has(txt, "Shapes and pictures"), "the erased heading is still there");
+      ok(has(txt, "PAID"), "no stamp");
+      ok(!has(txt, "Quarterly revenue"), "the scribbled words are still there");
+      ok(await links(saved) === 1, "no note"); // one annotation: the note
+    } catch (e) { await page.screenshot({ path: join(tmp, `fail-${step}.png`) }); throw new Error(`${step}: ${e.message} (${join(tmp, `fail-${step}.png`)})`); }
+  });
+
+  await test("a paragraph that grows: one click moves the text below down", async () => {
+    await openEditor(page, C.columns);
+    const paras = page.locator("[data-content=text]");
+    const n = await paras.count();
+    // the first story's body (four lines or more), and the heading under it
+    let idx = -1;
+    for (let i = 0; i < n && idx < 0; i++) { const l = await paras.nth(i).getAttribute("aria-label"); if (l.includes("town council") && (await paras.nth(i).boundingBox()).height > 40) idx = i; }
+    const para = paras.nth(idx);
+    const b = await para.boundingBox();
+    const under = await page.evaluate(([x, y]) => [...document.querySelectorAll("[data-content=text]")].map((e) => e.getBoundingClientRect()).filter((r) => r.top > y && Math.abs(r.left - x) < 4).map((r) => Math.round(r.top)), [b.x, b.y + b.height]);
+    await page.mouse.click(b.x + b.width - 3, b.y + b.height - 3);
+    await page.locator("[data-text-editing]").waitFor({ state: "attached" }).catch(async (e) => { await page.screenshot({ path: join(tmp, "fail-push.png") }); throw new Error(`${e.message.split("\n")[0]} (${join(tmp, "fail-push.png")}, idx ${idx})`); });
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type(" The council will meet again next month to vote on the plans for the library and the market.", { delay: 5 });
+    await page.locator("[data-push]").click();
+    await settle(page);
+    const after = await page.evaluate(([x, y]) => [...document.querySelectorAll("[data-content=text]")].map((e) => e.getBoundingClientRect()).filter((r) => r.top > y && Math.abs(r.left - x) < 4).map((r) => Math.round(r.top)), [b.x, b.y + b.height - 2]);
+    ok(under.length && after.length >= under.length, `blocks below: ${under} -> ${after}`);
+    const shift = after.at(-1) - under.at(-1);
+    ok(shift > 10, `the last block below moved ${shift} px`);
+    // one undo puts it all back
+    await page.getByRole("button", { name: t["pe2.undo"], exact: true }).click();
+    await settle(page);
+    return `blocks below moved ${shift} px; one undo`;
   });
 
   await test("a scanned page is read and a line retyped over the scan", async () => {
