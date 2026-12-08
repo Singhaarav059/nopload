@@ -19,8 +19,10 @@ import { STATIC } from "@/lib/mode";
 import { FaqIndex } from "@/components/home2/Sections";
 import { HeroSearch } from "@/components/home2/HeroSearch";
 import { Folders, type FolderData } from "@/components/tactile/Folders";
-import { DeskDate } from "@/components/tactile/DeskDate";
 import { RecentDesk } from "@/components/tactile/RecentDesk";
+import { LiveDemo, PrivacyProof } from "@/components/bench/Live";
+import { LOCALES } from "@/lib/i18n/locales";
+import { FAMILY_COLOUR } from "@/lib/palette";
 import { iconFor } from "@/lib/iconfor";
 import { FOLDER_COLOUR, FOLDER_ORDER } from "@/components/tactile/colours";
 import { BRAND } from "@/lib/brand";
@@ -50,12 +52,13 @@ const GOALS: [string, ToolId][] = [
 // The PDF tools the PDF folder fans out first (docs/design/tactile/b.html).
 const PDF_FAN: ToolId[] = ["merge", "compress", "split", "pdfToWord", "sign"];
 
-// The home page (Tactile, 12-07): a new-tab page on the desk. Today's date,
-// one question, the big search with Select a file, the plain-words goals;
-// the twelve families as coloured folders (PDF comes open, its tools fanned
-// out as paper cards); what was opened lately on this device beside the tray
-// a file can be dropped on; then every tool, family by family (ToolIndex, in
-// the HTML), and the questions.
+// The home page (Bench, 12-08; docs/design/glass concept 1, made honest). The hero:
+// what the kit is, the big search with Select a file and the plain-words goals,
+// beside the bench, where a dropped file lights up the tools that open it. Then
+// the twelve families as folders (PDF comes open, its tools fanned out), a bento
+// of real parts (tools by family counted from the registry, a live word counter,
+// the live upload count, recent files, the languages), every tool family by
+// family (ToolIndex, in the HTML) and the questions.
 export default async function Home({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
   if (!hasLocale(lang)) notFound();
@@ -91,6 +94,11 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
     return { id: f.id, name: f.id === "pdf" ? "PDF" : f.name, n: f.n, c, d, tc, href, tools };
   });
 
+  const maxN = Math.max(...folders.map((f) => f.n));
+  // The live demo is the Word Counter, as the kit lists it in this language.
+  const wc = kitBySlug("word-counter");
+  const demo = wc ? { name: localizeMeta(kitMeta(wc), kitMetaStrings).name, href: `/${kitAt}/${wc.slug}` } : null;
+
   return (
     <div className="home h2 tk-home">
       <div data-app-only className="hero-copy">
@@ -100,23 +108,25 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       </div>
 
       <div data-web-only>
-        <section className="tk-hero home-hero" aria-labelledby="hc-title">
-          <p className="tk-date"><DeskDate /></p>
-          <h1 id="hc-title" className="tk-h1">{t["home.deskTitle"]}</h1>
-          <div className="tk-hs-wrap">
-            <div className="tk-hs-stack" aria-hidden><i /><i /></div>
-            <HeroSearch label={t["home.searchPlaceholder"]} placeholder={`${t["home.searchPlaceholder"]} (${total})`} chooseLabel={t["ws.selectOne"]}
-              kitIndex={`/kit-index/${lang}.json`} pdf={TOOLS.map((x) => ({ name: t[`tool.${x.id}.name` as keyof typeof t], desc: t[descKey(x) as keyof typeof t], href: pageUrl(lang, `/${x.slug}`) }))} />
+        <section className="b-hero home-hero" aria-labelledby="hc-title">
+          <div className="b-hero-copy">
+            <h1 id="hc-title" className="tk-h1">{t["home.allTitle"]}</h1>
+            <p className="b-lede">{format(t["home.allSubtitle"], { n: total })}</p>
+            <div className="tk-hs-wrap">
+              <HeroSearch label={t["home.searchPlaceholder"]} placeholder={`${t["home.searchPlaceholder"]} (${total})`} chooseLabel={t["ws.selectOne"]}
+                kitIndex={`/kit-index/${lang}.json`} pdf={TOOLS.map((x) => ({ name: t[`tool.${x.id}.name` as keyof typeof t], desc: t[descKey(x) as keyof typeof t], href: pageUrl(lang, `/${x.slug}`) }))} />
+            </div>
+            <nav aria-labelledby="home-goals" className="home-goals tk-acts">
+              <h2 id="home-goals" className="sr-only">{t["home.goalsTitle"]}</h2>
+              <ol className="home-goals-list">
+                {GOALS.map(([goal, id]) => {
+                  const tool = toolById(id);
+                  return <li key={goal}><Link href={pageUrl(lang, `/${tool.slug}`)} className="home-goal" data-goal={goal}><span className="home-goal-label">{t[`goal.${goal}` as keyof typeof t]}</span></Link></li>;
+                })}
+              </ol>
+            </nav>
           </div>
-          <nav aria-labelledby="home-goals" className="home-goals tk-acts">
-            <h2 id="home-goals" className="sr-only">{t["home.goalsTitle"]}</h2>
-            <ol className="home-goals-list">
-              {GOALS.map(([goal, id]) => {
-                const tool = toolById(id);
-                return <li key={goal}><Link href={pageUrl(lang, `/${tool.slug}`)} className="home-goal" data-goal={goal}><span className="home-goal-label">{t[`goal.${goal}` as keyof typeof t]}</span></Link></li>;
-              })}
-            </ol>
-          </nav>
+          <div className="b-bench"><HeroDrop total={total} kit={kitPicks} /></div>
         </section>
 
         <section className="tk-sec" aria-labelledby="tk-folders">
@@ -125,11 +135,36 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         </section>
 
         <div id="tk-below">
-          <section className="tk-sec" aria-labelledby="tk-recent">
-            <div className="tk-lbl"><h2 id="tk-recent">{t["home.recentDevice"]}</h2></div>
-            <div className="tk-recent">
-              <div className="tk-tray"><HeroDrop total={total} kit={kitPicks} /></div>
-              <RecentDesk />
+          <section className="tk-sec" aria-labelledby="b-bento-h">
+            <div className="tk-lbl"><h2 id="b-bento-h">{t["home.benchTitle"]}</h2></div>
+            <div className="b-bento">
+              <section className="b-tile b-fams" aria-labelledby="b-fams-h">
+                <div className="b-tile-h"><h3 id="b-fams-h">{t["home.byFamily"]}</h3><span>{total}</span></div>
+                <ol className="b-bars">
+                  {[...folders].sort((x, y) => y.n - x.n).map((f) => (
+                    <li key={f.id}>
+                      <a href={f.href} className="b-bar" style={{ "--fam": FAMILY_COLOUR[f.id as keyof typeof FAMILY_COLOUR], "--w": `${Math.round((f.n / maxN) * 100)}%` } as React.CSSProperties}>
+                        <i className="b-dot" aria-hidden />
+                        <span className="b-bar-name" lang={f.id === "pdf" ? undefined : "en"}>{f.name}</span>
+                        <span className="b-bar-n">{f.n}</span>
+                        <span className="b-bar-track" aria-hidden><span className="b-bar-fill" /></span>
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+              {demo && <LiveDemo href={demo.href} title={demo.name} />}
+              <PrivacyProof />
+              <section className="b-tile b-recent" aria-labelledby="tk-recent">
+                <div className="b-tile-h"><h3 id="tk-recent">{t["home.recentDevice"]}</h3></div>
+                <div className="tk-recent"><RecentDesk /></div>
+              </section>
+              <section className="b-tile b-langs" aria-labelledby="b-langs-h">
+                <div className="b-tile-h"><h3 id="b-langs-h">{format(t["home.langTitle"], { n: LOCALES.length })}</h3></div>
+                <ul className="b-langs-list">
+                  {LOCALES.map((l) => <li key={l.code}><a href={`/${l.code}`} hrefLang={l.code} lang={l.code} aria-current={l.code === lang ? "true" : undefined}>{l.name}</a></li>)}
+                </ul>
+              </section>
             </div>
           </section>
         </div>

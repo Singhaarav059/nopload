@@ -8,13 +8,13 @@ import { FolderIcon } from "./FolderIcon";
 export type FolderTool = { key: string; name: string; desc: string; href: string; icon: GlyphOf };
 export type FolderData = { id: string; name: string; n: number; c: string; d: string; tc: string; href: string; tools: FolderTool[] };
 
-const EASE = "cubic-bezier(.2,.8,.2,1)";
-const BACK = "cubic-bezier(.34,1.36,.5,1)";
+// One curve for all of it (bench.css --b-ease): fast out, settles without overshoot.
+const EASE = "cubic-bezier(.32,.72,0,1)";
 const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-// The families as coloured folders in a row (docs/design/tactile/b.html). A
-// folder opens where it stands: its flap tips back, its tools fan out as
-// paper cards beside it (each a drawing of what it does) and end in "See all",
+// The families as folders in a row (Bench: neutral folders, the family's
+// colour only on the tab). A folder opens where it stands: its flap tips back,
+// its tools fan out as cards beside it (each a drawing of what it does) and end in "See all",
 // and the folders after it slide down a row, the rest of the page with them.
 // The first frame is the final layout: PDF comes open in the HTML.
 export function Folders({ folders, first = "pdf", toolsWord, seeAll, closeLabel }: { folders: FolderData[]; first?: string | null; toolsWord: string; seeAll: string; closeLabel: string }) {
@@ -44,12 +44,12 @@ export function Folders({ folders, first = "pdf", toolsWord, seeAll, closeLabel 
       if (!was) return;
       const now = f.getBoundingClientRect();
       const dx = was.left - now.left, dy = was.top - now.top;
-      if (Math.abs(dx) + Math.abs(dy) > 1) f.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }], { duration: 520, easing: EASE });
+      if (Math.abs(dx) + Math.abs(dy) > 1) f.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }], { duration: 420, easing: EASE });
     });
     const below = document.getElementById("tk-below");
     if (below) {
       const dy = b.below - below.getBoundingClientRect().top;
-      if (Math.abs(dy) > 1) below.animate([{ translate: `0 ${dy}px` }, { translate: "0 0" }], { duration: 560, easing: EASE });
+      if (Math.abs(dy) > 1) below.animate([{ translate: `0 ${dy}px` }, { translate: "0 0" }], { duration: 440, easing: EASE });
     }
     const mouth = open && el.querySelector<HTMLElement>(`[data-fd="${open}"]`)?.getBoundingClientRect();
     if (!mouth) return;
@@ -57,8 +57,8 @@ export function Folders({ folders, first = "pdf", toolsWord, seeAll, closeLabel 
       const r = c.getBoundingClientRect();
       const dx = mouth.left + 6 - r.left, dy = mouth.top + 10 - r.top;
       c.animate(
-        [{ transform: `translate(${dx}px, ${dy}px) rotate(${-10 + i * 2}deg) scale(.45)`, opacity: 0 }, { transform: "none", opacity: 1 }],
-        { duration: 640, delay: 90 + i * 55, easing: BACK, fill: "backwards" },
+        [{ transform: `translate(${dx}px, ${dy}px) rotate(${-4 + i}deg) scale(.6)`, opacity: 0 }, { transform: "none", opacity: 1 }],
+        { duration: 460, delay: 60 + i * 40, easing: EASE, fill: "backwards" },
       );
     });
   }, [open]);

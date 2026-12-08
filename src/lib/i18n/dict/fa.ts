@@ -2886,7 +2886,6 @@ const d: { [K in DictKey]?: string } = {
   "ws.sheetBack": "پشت برگ",
   "ws.sheetMore": "و {n} برگ دیگر",
   // Tactile (12-07): the desk, its folders and piles
-  "home.deskTitle": "امروز چه چیزی را درست کنیم؟",
   "home.folders": "پوشه‌ها",
   "home.foldersCount": "{f} پوشه · {n} ابزار",
   "home.recentDevice": "اخیر در این دستگاه",
