@@ -68,6 +68,23 @@ export const FIXTURES = {
     retype: [["head", "Welcome back, Arjun"], ["sub", "You have 3 open tasks"]],
     move: "btn",
   },
+  // A school poster: thick serif headings whose descenders reach the small word under them, light
+  // words on a dark pill just over a heading, a red heading in a framed pill.
+  poster: {
+    words: { session: "SESSION : 2026-27", title: "Physics Project", on: "on", topic: "Magnetic Material", by: "Submitted By" },
+    html: (v) => page(`<div style="padding:26px 20px 30px;text-align:center;background:linear-gradient(180deg,#fdf8ea,#f6efd9)">
+      <div style="display:flex;align-items:center;gap:14px;justify-content:center"><span style="flex:1;height:3px;background:#c9a646"></span>
+        <span style="background:#14505e;border:3px solid #d9b24c;border-radius:999px;padding:4px 22px;color:#fff;font:700 24px Arial, sans-serif"><span data-k=session>${v.session}</span></span>
+        <span style="flex:1;height:3px;background:#c9a646"></span></div>
+      <div style="font:italic 700 76px Georgia, serif;color:#123b54;line-height:0.95;margin-top:6px"><span data-k=title>${v.title}</span></div>
+      <div style="display:flex;align-items:center;gap:12px;justify-content:center;margin-top:-6px"><span style="flex:1;height:3px;background:#123b54"></span>
+        <span style="font:italic 700 34px Georgia, serif;color:#123b54"><span data-k=on>${v.on}</span></span><span style="flex:1;height:3px;background:#123b54"></span></div>
+      <div style="display:inline-block;margin-top:10px;background:#fbefc8;border:3px solid #d9b24c;border-radius:22px;padding:2px 26px"><span data-k=topic style="font:700 58px 'Times New Roman', serif;color:#a3171b">${v.topic}</span></div>
+      <div style="margin-top:22px"><span style="background:#14505e;border-radius:999px;padding:4px 18px;color:#fff;font:700 24px 'Times New Roman', serif"><span data-k=by>${v.by}</span> :</span></div></div>`,
+      { w: 720, bg: "#fdf8ea", font: "Georgia, serif" }),
+    retype: [["topic", "Electric Charges"]],
+    move: "by",
+  },
 };
 
 // Renders a fixture (with `v` changes) at `scale`; returns the PNG and each data-k element's box

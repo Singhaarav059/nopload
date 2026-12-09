@@ -119,6 +119,32 @@ await suite(async ({ name, browser, test: run }) => {
       return r.rows.join("; ");
     });
   }
+  // A poster: each heading is a line of its own (not merged with the small word under it, not cut
+  // into pieces, not swallowing the light words on the pill over it), and opens with its own words.
+  for (const scale of [1, 2]) {
+    await test(`poster @${scale}x: every heading opens with its own words`, async () => {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      try {
+        const shot = await render(browser, "poster", {}, scale);
+        await load(page, shot);
+        await readDone(page);
+        const rows = [];
+        for (const key of ["session", "title", "on", "topic"]) {
+          const b = shot.boxes[key], want = FIXTURES.poster.words[key];
+          const p = await at(page, b.x + b.w / 2, b.y + b.h / 2);
+          await page.mouse.dblclick(p[0], p[1]);
+          await page.waitForFunction(() => document.activeElement?.classList.contains("shot-type"), null, { timeout: 30000 });
+          const got = await page.evaluate(() => document.activeElement.value);
+          rows.push(`${key}: "${got}"`);
+          if (got.replace(/\s+/g, "") !== want.replace(/\s+/g, "")) throw new Error(`${key} opened as "${got}", not "${want}"`);
+          await page.keyboard.press("Escape");
+          await page.waitForFunction(() => !document.activeElement?.classList.contains("shot-type"), null, { timeout: 10000 });
+        }
+        return rows.join("; ");
+      } finally { await page.close(); }
+    });
+  }
+
   // What the editor measures about this browser's text (shot/engine.ts), and the retype under
   // each answer another engine could give, forced here: the truth is still this browser's page.
   await test("text probes: what this browser does with text", async () => {

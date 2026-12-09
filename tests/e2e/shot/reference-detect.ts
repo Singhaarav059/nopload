@@ -141,12 +141,15 @@ export function detect(px: Uint8ClampedArray, W: number, H: number): Elem[] {
       const rise = Math.max(a.base - a.top, b.base - b.top, 3);
       if (Math.abs(a.base - b.base) > Math.max(1, rise * 0.12) || Math.abs((a.base - a.top) - (b.base - b.top)) > rise * 0.25 || a.dark !== b.dark) continue;
       const gap = b.x0 - a.x1 - 1;
-      if (gap < -1 || gap > rise * 0.9) continue;
+      // Small marks of the same colour standing between them at their height (the colon in
+      // "SESSION : 2026-27"): punctuation set with spaces round it, one line with them.
+      const bridge = lines.filter((c) => c !== a && c !== b && c.dark === a.dark && c.x0 > a.x1 && c.x1 < b.x0 && c.y0 >= Math.min(a.top, b.top) - 1 && c.y1 <= Math.max(a.base, b.base) + 1 && c.y1 - c.y0 + 1 <= rise * 0.4 && c.x1 - c.x0 + 1 <= rise * 0.4);
+      if (gap < -1 || gap > rise * (bridge.length ? 1.9 : 0.9)) continue;
       // Not across a box's edge: both in the same box, or neither.
       const boxOf = (l: L) => boxes.filter((bx) => l.x0 >= bx.x && l.x1 < bx.x + bx.w && l.y0 >= bx.y && l.y1 < bx.y + bx.h).map((bx) => bx.id).join();
       if (boxOf(a) !== boxOf(b)) continue;
-      a.x1 = Math.max(a.x1, b.x1); a.y0 = Math.min(a.y0, b.y0); a.y1 = Math.max(a.y1, b.y1); a.top = Math.min(a.top, b.top); a.parts.push(...b.parts);
-      lines = lines.filter((l) => l !== b);
+      a.x1 = Math.max(a.x1, b.x1); a.y0 = Math.min(a.y0, b.y0); a.y1 = Math.max(a.y1, b.y1); a.top = Math.min(a.top, b.top); a.parts.push(...bridge.flatMap((c) => c.parts), ...b.parts);
+      lines = lines.filter((l) => l !== b && !bridge.includes(l));
       again = true;
       break;
     }

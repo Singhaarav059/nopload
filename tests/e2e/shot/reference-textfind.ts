@@ -1,4 +1,4 @@
-// textfind.ts at 9453698e, before its morphology was made fast: the reference for the tests
+// textfind.ts at 9453698e, before its morphology was made fast (with the later line-joining rules for posters: 2026-12-09): the reference for the tests
 // (tests/e2e/shot/reference-detect.ts). Not to be changed.
 // Finding the lines of text in a picture, on the device and deterministically, before any of
 // it is read: the text editor (textmatch.ts) then reads each line on its own (Tesseract, one
@@ -115,13 +115,20 @@ function components(top: Uint8Array, other: Uint8Array, W: number, H: number, po
 // it in the letter's own direction. The gaps between letters (which the other polarity's
 // top-hat also picks out) are that background, so they don't.
 const hist = new Uint32Array(64);
-function standsOut(c: Comp, gray: Uint8Array, top: Uint8Array, labels: Int32Array, W: number, H: number) {
+// Also looked at without the marks of either colour: white letters packed close on a pill can be
+// most of what is round each of them, and then the commonest grey is theirs, not the pill's. (Not
+// without its own colour's alone: between dark letters the letters would be the commonest grey,
+// and the gaps would stand out.)
+function standsOut(c: Comp, gray: Uint8Array, top: Uint8Array, labels: Int32Array, W: number, H: number, other: Uint8Array) {
+  return standsOutBy(c, gray, top, labels, W, H, null) || standsOutBy(c, gray, top, labels, W, H, other);
+}
+function standsOutBy(c: Comp, gray: Uint8Array, top: Uint8Array, labels: Int32Array, W: number, H: number, bare: Uint8Array | null) {
   const pad = Math.max(3, Math.round((c.y1 - c.y0 + 1) * 0.5));
   const x0 = Math.max(0, c.x0 - pad), x1 = Math.min(W - 1, c.x1 + pad), y0 = Math.max(0, c.y0 - pad), y1 = Math.min(H - 1, c.y1 + pad);
   hist.fill(0);
   // Big boxes are sampled.
   const step = (x1 - x0 + 1) * (y1 - y0 + 1) > 40000 ? 3 : 1;
-  for (let y = y0; y <= y1; y += step) for (let x = x0; x <= x1; x += step) hist[gray[y * W + x] >> 2]++;
+  for (let y = y0; y <= y1; y += step) for (let x = x0; x <= x1; x += step) if (!bare || (top[y * W + x] < LOW && bare[y * W + x] < LOW)) hist[gray[y * W + x] >> 2]++;
   let mb = 0, best = -1;
   for (let b = 0; b < 64; b++) { const v = hist[b] + (b ? hist[b - 1] : 0) * 0.5 + (b < 63 ? hist[b + 1] : 0) * 0.5; if (v > best) { best = v; mb = b; } }
   const mode = mb * 4 + 2;
@@ -151,7 +158,9 @@ function grayOf(rgba: Uint8ClampedArray, W: number, H: number) {
 function findIn(gray: Uint8Array, W: number, H: number): Found0 {
   const full = detect(gray, W, H);
   const clusters = clustersOf(full.marks, full.labels, W);
-  const lines = [...full.lines];
+  // A "line" whose tallest letters start below where its letters stand is pieces of different
+  // rows chained together (the thin strokes of thick headings), not text.
+  const lines = full.lines.filter((l) => l.base > l.top);
   let g = gray, w = W, h = H;
   for (const k of [2, 4]) {
     const nw = Math.floor(w / 2), nh = Math.floor(h / 2);
@@ -177,9 +186,15 @@ function findIn(gray: Uint8Array, W: number, H: number): Found0 {
       // Only what's too big for the finer look (capitals well over the square), and lettering,
       // not a solid shape (a chip or pill seen whole at this size).
       if (s.base - s.top < 7 * k || s.ink > 0.6) continue;
+      // Lines whose letters lie on each other (the letters, not the boxes: a title's descender
+      // reaches over a small word set under it).
       const over = lines.filter((o) => {
         const ix = Math.min(o.x + o.w, s.x + s.w) - Math.max(o.x, s.x), iy = Math.min(o.y + o.h, s.y + s.h) - Math.max(o.y, s.y);
-        return ix > 0 && iy > 0 && ix * iy > 0.25 * Math.min(o.w * o.h, s.w * s.h);
+        if (ix <= 0 || iy <= 0) return false;
+        let n = 0;
+        for (const p of o.parts) for (const q of s.parts) n += Math.max(0, Math.min(p[2], q[2]) - Math.max(p[0], q[0]) + 1) * Math.max(0, Math.min(p[3], q[3]) - Math.max(p[1], q[1]) + 1);
+        const area = (ps: LineBox["parts"]) => ps.reduce((m, p) => m + (p[2] - p[0] + 1) * (p[3] - p[1] + 1), 0);
+        return n > 0.25 * Math.min(area(o.parts), area(s.parts));
       });
       // The finer look saw this line whole: it stays. Saw it in pieces (strokes too thick to
       // keep whole, holes taken for letters): the coarser line takes their place.
@@ -194,7 +209,10 @@ function findIn(gray: Uint8Array, W: number, H: number): Found0 {
       // A word of the other polarity inside it (light words on a dark chip) is real text: kept.
       const word = over.some((o) => o.pol !== s.pol && o.w > 0.3 * s.w);
       if (over.length && (!pieces || word || over.some((o) => o.x < s.x - m || o.y < s.y - m || o.x + o.w > s.x + s.w + m || o.y + o.h > s.y + s.h + m))) continue;
-      for (const o of over) lines.splice(lines.indexOf(o), 1);
+      // Its own pieces go; a line of the other colour (light words on a dark pill the heading's box
+      // reaches over) stays unless it lies on the heading's letters.
+      const onLetters = (o: LineBox) => { let n = 0; for (const p of s.parts) n += Math.max(0, Math.min(o.x + o.w, p[2] + 1) - Math.max(o.x, p[0])) * Math.max(0, Math.min(o.y + o.h, p[3] + 1) - Math.max(o.y, p[1])); return n > 0.5 * o.w * o.h; };
+      for (const o of over) if (o.pol === s.pol || onLetters(o)) lines.splice(lines.indexOf(o), 1);
       lines.push(s);
     }
   }
@@ -215,7 +233,7 @@ function detect(gray: Uint8Array, W: number, H: number, strays0 = true): Omit<Fo
     if (c.peak < PEAK || h > maxH || w > W * 0.9) { c.ok = false; continue; }
     // Rules and dividers: long and thin.
     if ((h <= 3 && w >= 6 * h + 8) || (w <= 3 && h >= 40 && h >= 8 * w)) { c.ok = false; continue; }
-    if (!standsOut(c, gray, c.pol === "dark" ? dark : light, labels, W, H)) c.ok = false;
+    if (!standsOut(c, gray, c.pol === "dark" ? dark : light, labels, W, H, c.pol === "dark" ? light : dark)) c.ok = false;
   }
   // Counters and containers: marks inside another of the other polarity are the holes in a
   // letter (one, or two stacked as in B, 8 and g), unless they stand side by side or are three
@@ -230,7 +248,9 @@ function detect(gray: Uint8Array, W: number, H: number, strays0 = true): Omit<Fo
       const b = live[j];
       if (b.x0 > a.x1) break;
       if (i === j || !b.ok || !inside(b, a, 0)) continue;
-      if (b.pol !== a.pol) held.push(b);
+      // A hole is walled in by the letter's strokes; a mark reaching its holder's edge is a letter
+      // that the marks round it (the dark between light letters on a pill) happen to frame.
+      if (b.pol !== a.pol) { if (Math.min(b.x0 - a.x0, a.x1 - b.x1, b.y0 - a.y0, a.y1 - b.y1) >= Math.max(1, 0.06 * Math.min(a.x1 - a.x0 + 1, a.y1 - a.y0 + 1))) held.push(b); }
       else framed++;
     }
     // An outline round marks of its own colour (a button's or field's border round its words):
@@ -295,10 +315,18 @@ function detect(gray: Uint8Array, W: number, H: number, strays0 = true): Omit<Fo
   // A "line" much smaller than one it touches (an i's dot alone, a comma) is part of that one.
   rows.sort((a, b) => b.hMax - a.hMax);
   const kept: Line[] = [];
+  // Where most of a line's letters stand.
+  const footOf = (k: Line) => { const b = k.comps.filter((c) => c.y1 - c.y0 + 1 >= k.hMax * 0.35).map((c) => c.y1).sort((p, q) => p - q); return b.length ? b[Math.floor((b.length - 1) * 0.5)] : k.y1; };
   for (const l of rows) {
     let host: Line | null = null, gap = Infinity;
     for (const k of kept) {
       if (k.pol !== l.pol || l.hMax >= k.hMax * 0.55 || !near(k, l.x0, l.y0, l.x1, l.y1) || l.x1 - l.x0 >= k.hMax * 1.5) continue;
+      // Under the line, a mark of it (a comma, a period) starts above the letters' feet; a smaller
+      // line set under a heading ("on" under a title) starts below them.
+      if (l.y0 > k.y1 - k.hMax * 0.3 && l.y0 > footOf(k)) continue;
+      // Over it, a dot or an accent sits close over one letter: a word set over a heading is wider
+      // or further up.
+      if (l.y1 < k.y0 + k.hMax * 0.2 && (l.x1 - l.x0 > k.hMax * 0.6 || k.y0 - l.y1 > k.hMax * 0.35)) continue;
       const g = Math.max(0, k.y0 - l.y1, l.y0 - k.y1) + Math.max(0, k.x0 - l.x1, l.x0 - k.x1) * 0.5;
       if (g < gap) { gap = g; host = k; }
     }
@@ -341,7 +369,7 @@ function detect(gray: Uint8Array, W: number, H: number, strays0 = true): Omit<Fo
       const thin = (c: Comp) => c.x1 - c.x0 + 1 <= 3 || c.area / ((c.x1 - c.x0 + 1) * (c.y1 - c.y0 + 1)) < 0.3;
       const ends = [xs[0], xs[xs.length - 1]].filter((c) => {
         const h = c.y1 - c.y0 + 1, w = c.x1 - c.x0 + 1, top = tallest(c);
-        return (w <= 3 && h > top * 1.2) || (thin(c) && h > top * 1.6);
+        return (w <= 3 && h > top * 1.2) || (thin(c) && h > top * 1.35);
       });
       if (!ends.length) break;
       l.comps = l.comps.filter((c) => !ends.includes(c));

@@ -19,9 +19,9 @@ import { MORE_FONTS, installed } from "@/lib/kit/lib/editfonts";
 import { engine, legibleFrom, opsz } from "./engine";
 import { setFont } from "./text";
 
-export type Fit = { font: string; family: string; size: number; weight: number; ls: number; ox: number; oy: number; gamma: number; legible: boolean; dpr: number; score: number };
+export type Fit = { font: string; family: string; italic: boolean; size: number; weight: number; ls: number; ox: number; oy: number; gamma: number; legible: boolean; dpr: number; score: number };
 
-type Cand = { font: string; family: string };
+type Cand = { font: string; family: string; italic?: boolean };
 let fams: Cand[] | null = null;
 function candidates(): Cand[] {
   if (fams) return fams;
@@ -52,13 +52,22 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
     if (a > 0.5) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   }
   if (x1 < 0) { x0 = 0; x1 = w - 1; y0 = opts.top; y1 = opts.base; }
+  // Coverage that is solid in only a few places (a heading's ink unevenly shaded, as in a picture
+  // made by a generator) gives a box far smaller than the letters: then the fainter coverage
+  // says where they are, and the found top and baseline how tall.
+  if (y1 - y0 + 1 < 0.6 * (opts.base - opts.top)) {
+    let a0 = w, a1 = -1;
+    for (let y = Math.max(0, Math.floor(opts.top)); y < Math.min(h, Math.ceil(opts.base)); y++) for (let x = 0; x < w; x++) if (cover[y * w + x] > 0.2) { if (x < a0) a0 = x; if (x > a1) a1 = x; }
+    if (a1 >= 0) { x0 = Math.min(x0, a0); x1 = Math.max(x1, a1); }
+    y0 = Math.min(y0, Math.round(opts.top)); y1 = Math.max(y1, Math.round(opts.base) - 1);
+  }
   const obsW = x1 - x0 + 1, obsH = y1 - y0 + 1, n = [...words].length;
 
   // `lg`: drawn the way pages draw text of 20 px and up (kerning and ligatures on).
   const render = (cand: Cand, weight: number, size: number, ls: number, ox: number, oy: number, lg: boolean, k = 1) => {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, w, h);
-    setFont(g, { family: cand.family, weight, size, italic: false, ls, legible: lg, dpr: k });
+    setFont(g, { family: cand.family, weight, size, italic: !!cand.italic, ls, legible: lg, dpr: k });
     g.setTransform(k, 0, 0, k, 0, 0);
     // In the ink's own colour: the browser draws light text with different edges than dark.
     g.fillStyle = opts.ink ?? "#000";
@@ -77,7 +86,7 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
   // Measured at the size itself, not scaled from a big one: system fonts change their shapes
   // with size (optical sizes), so 100 px letters scaled down aren't 16 px letters.
   const metrics = (cand: Cand, weight: number, size: number, lg: boolean, k: number) => {
-    setFont(g, { family: cand.family, weight, size, italic: false, ls: 0, legible: lg, dpr: k });
+    setFont(g, { family: cand.family, weight, size, italic: !!cand.italic, ls: 0, legible: lg, dpr: k });
     const m = g.measureText(words);
     if (E.bbox) return { asc: m.actualBoundingBoxAscent * k, desc: m.actualBoundingBoxDescent * k, left: m.actualBoundingBoxLeft * k, right: m.actualBoundingBoxRight * k };
     return inkBox(cand, weight, size, lg, k, m.width * k);
@@ -91,7 +100,7 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
     const d = ink;
     d.setTransform(1, 0, 0, 1, 0, 0);
     d.clearRect(0, 0, cw, chh);
-    setFont(d, { family: cand.family, weight, size, italic: false, ls: 0, legible: lg, dpr: k });
+    setFont(d, { family: cand.family, weight, size, italic: !!cand.italic, ls: 0, legible: lg, dpr: k });
     d.setTransform(k, 0, 0, k, 0, 0);
     d.fillStyle = "#000";
     d.fillText(words, pad / k, base / k);
@@ -136,7 +145,7 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
     const p = guess(cand, weight, lg, k);
     if (p) firsts.push(score(p));
   }
-  if (!firsts.length) return { font: "sys-arial", family: "Arial, sans-serif", size: obsH / 0.72, weight: 400, ls: 0, ox: x0, oy: y1, gamma: 1, legible: false, dpr: 1, score: 0 };
+  if (!firsts.length) return { font: "sys-arial", family: "Arial, sans-serif", italic: false, size: obsH / 0.72, weight: 400, ls: 0, ox: x0, oy: y1, gamma: 1, legible: false, dpr: 1, score: 0 };
   firsts.sort((a, b) => a.e - b.e);
 
   // Refining: each parameter in turn, both ways, the step halved when neither helps.
@@ -153,6 +162,9 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
           const q = k === "both"
             ? score({ ...best, size: best.size + dir * steps.size, ls: best.ls - dir * steps.size * perPx })
             : score({ ...best, [k]: best[k] + dir * steps[k] });
+          // Never far from the size the letters' height gave: a font that can't match them (a
+          // script or slanted face) would otherwise shrink towards drawing nothing.
+          if (q.size < 0.7 * p.size || q.size > 1.4 * p.size) continue;
           if (q.e < best.e - 1e-7) { best = q; moved = true; break; }
         }
       }
@@ -164,6 +176,16 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
   const lead: P[] = [];
   for (const p of firsts) { if (!lead.some((q) => q.cand.family === p.cand.family)) lead.push(p); if (lead.length === 3) break; }
   let best = lead.map(refine).sort((a, b) => a.e - b.e)[0];
+  // Slanted: the leading families in italic, where upright doesn't already match (a poster's
+  // headings often are).
+  if (best.e > 0.002) {
+    for (const p0 of lead.slice(0, 2)) for (const weight of [p0.weight, 700]) {
+      const p = guess({ ...p0.cand, italic: true }, weight, p0.lg, p0.k);
+      if (!p) continue;
+      const q = refine(score(p));
+      if (q.e < best.e - 0.002) best = q;
+    }
+  }
   // The weights either side, for the best family.
   for (const weight of [best.weight - 100, best.weight + 100, best.weight - 200, best.weight + 200]) {
     if (weight < 300 || weight > 900) continue;
@@ -210,5 +232,5 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
   const a = render(best.cand, best.weight, best.size, best.ls, best.ox, best.oy, best.lg, best.k);
   let gamma = 1, ge = cost(a);
   for (let k = 0.6; k <= 1.6001; k += 0.05) { const e = cost(a, k); if (e < ge) { ge = e; gamma = Math.round(k * 100) / 100; } }
-  return { font: best.cand.font, family: best.cand.family, size: best.size, weight: best.weight, ls: best.ls, ox: best.ox, oy: best.oy, gamma, legible: best.lg, dpr: best.k, score: 1 - ge };
+  return { font: best.cand.font, family: best.cand.family, italic: !!best.cand.italic, size: best.size, weight: best.weight, ls: best.ls, ox: best.ox, oy: best.oy, gamma, legible: best.lg, dpr: best.k, score: 1 - ge };
 }

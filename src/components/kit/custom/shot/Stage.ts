@@ -211,7 +211,7 @@ export class Stage {
       return;
     }
     if (tool === "text") {
-      const o = this.topObj(x, y, tol);
+      const o = this.passOver(this.topObj(x, y, tol), x, y);
       if (o?.kind === "text") { this.host.select({ k: "obj", id: o.id }); this.host.editText(o.id, [x, y]); return; }
       const retyped = d.objects.find((q) => q.kind === "text" && q.orig !== undefined && !draws(q) && inRect(frameOf(q)!, x, y, 2));
       if (retyped) { this.host.select({ k: "obj", id: retyped.id }); this.host.editText(retyped.id, [x, y]); return; }
@@ -443,6 +443,14 @@ export class Stage {
     if (el?.parent) { const p = this.host.elems().find((q) => q.id === el.parent); if (p && inRect(p, x, y)) { this.host.select({ k: "el", id: p.id }); return; } }
     if (under && under.id !== id) this.host.select({ k: "el", id: under.id });
   }
+  // A retyped heading's frame (its line height) reaches well past its letters, over the lines
+  // round it: a click there, on another line of the picture, is for that line.
+  private passOver(o: Obj | null, x: number, y: number): Obj | null {
+    if (o?.kind !== "text" || o.orig === undefined || o.rot) return o;
+    if (y >= o.y - o.size * 0.85 && y <= o.y + o.size * 0.3) return o;
+    const el = this.elemAt(x, y);
+    return el?.kind === "text" && !(el.y + el.h / 2 >= o.y - o.size * 0.85 && el.y + el.h / 2 <= o.y + o.size * 0.3) ? null : o;
+  }
   private parentOf(id: number) { return this.host.elems().find((q) => q.id === id)?.parent || null; }
   private isAncestor(id: number, el: Elem) { let p = el.parent; while (p) { if (p === id) return true; p = this.parentOf(p) ?? 0; } return false; }
 
@@ -454,7 +462,7 @@ export class Stage {
     const t = this.host.tool();
     if (t !== "select" && t !== "area" && t !== "lasso") return;
     const d = this.host.doc();
-    const o = this.topObj(x, y, 6 / this.z);
+    const o = this.passOver(this.topObj(x, y, 6 / this.z), x, y);
     if (o?.kind === "text") { this.host.select({ k: "obj", id: o.id }); this.host.editText(o.id, [x, y]); return; }
     const retyped = d.objects.find((q) => q.kind === "text" && q.orig !== undefined && !draws(q) && inRect(frameOf(q)!, x, y, 2));
     if (retyped) { this.host.select({ k: "obj", id: retyped.id }); this.host.editText(retyped.id, [x, y]); return; }

@@ -315,7 +315,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     bg.translate(cx - U.x, cy - U.y); bg.rotate(a); bg.drawImage(flat, -w / 2, -h / 2);
     const t0: TextO = {
       kind: "text", id: newId(), x: ox0 + fit.ox, y: oy0 + fit.oy, w: 0, rot: ((ang % 360) + 360) % 360, text: words, font: fit.font, family: fit.family,
-      size: fit.size, weight: fit.weight, italic: false, under_line: false, color: hex(L.ink), align: "left", ls: fit.ls, lh: 1.2,
+      size: fit.size, weight: fit.weight, italic: fit.italic, under_line: false, color: hex(L.ink), align: "left", ls: fit.ls, lh: 1.2,
       bg: "", pad: 0, radius: 0, gamma: fit.gamma, legible: fit.legible, dpr: fit.dpr, orig: words, under: { x: U.x, y: U.y, w: U.w, h: U.h, asset: keep(back) },
     };
     // The text turns about its own box's middle; moved so that's the same as turning about the line's.
@@ -327,7 +327,9 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
   // Retyping a line of the picture: its look matched, then typed in place.
   const retype = useCallback(async (el: Elem, at: Pt) => {
     const d = docRef.current;
-    const have = d.objects.find((o) => o.kind === "text" && o.orig !== undefined && inRect(frameOf(o)!, el.x + el.w / 2, el.y + el.h / 2, 2));
+    // This line's own retyped text, if it has one (another line's, bigger, can reach over it).
+    const mine = fits.current.get(el.id)?.id;
+    const have = d.objects.find((o) => o.kind === "text" && o.orig !== undefined && (mine !== undefined ? o.id === mine : inRect(frameOf(o)!, el.x + el.w / 2, el.y + el.h / 2, 2)));
     if (have) { select({ k: "obj", id: have.id }); editText(have.id, at); return; }
     let obj = fits.current.get(el.id);
     if (!obj) {
@@ -348,7 +350,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
       for (let i = 0; i < C.w * C.h; i++) under[i * 4 + 3] = L.hole[i] ? 255 : 0;
       obj = {
         kind: "text", id: newId(), x: C.x + fit.ox, y: C.y + fit.oy, w: 0, rot: 0, text: words, font: fit.font, family: fit.family,
-        size: fit.size, weight: fit.weight, italic: false, under_line: false, color: hex(L.ink), align: "left", ls: fit.ls, lh: 1.2,
+        size: fit.size, weight: fit.weight, italic: fit.italic, under_line: false, color: hex(L.ink), align: "left", ls: fit.ls, lh: 1.2,
         bg: "", pad: 0, radius: 0, gamma: fit.gamma, legible: fit.legible, dpr: fit.dpr, orig: words, under: { x: C.x, y: C.y, w: C.w, h: C.h, asset: keep(fromPixels(under, C.w, C.h)) },
       };
       fits.current.set(el.id, obj);
@@ -425,11 +427,45 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
           elemsRef.current = [...keepEls, ...add2];
           setElems(elemsRef.current);
         }
-        for (const el of elemsRef.current.filter((e) => e.kind === "text" && !e.angle)) {
-          const on = got.filter((r) => !r.line.angle).filter((r) => { const cx = r.line.x + r.line.w / 2, cy = r.line.y + r.line.h / 2; return cx >= el.x - 2 && cx <= el.x + el.w + 2 && cy >= el.y - 2 && cy <= el.y + el.h + 2; })
-            .concat(got.filter((r) => !r.line.angle).filter((r) => { const l = r.line, ix = Math.min(l.x + l.w, el.x + el.w) - Math.max(l.x, el.x), iy = Math.min(l.y + l.h, el.y + el.h) - Math.max(l.y, el.y); return ix > 0.6 * Math.min(l.w, el.w) && iy > 0.5 * Math.min(l.h, el.h); }));
-          const uniq = [...new Set(on)].sort((a, b) => a.line.x - b.line.x);
-          if (uniq.length) map.set(el.id, uniq.map((r) => r.text).join(" ").replace(/\s+/g, " ").trim());
+        // Each line read goes to the one part it is: the level text part its letters lie on most
+        // (a heading's box can reach over the words round it, which aren't its own).
+        const level = elemsRef.current.filter((e) => e.kind === "text" && !e.angle);
+        const byEl = new Map<number, typeof got>();
+        const cover = (ps: [number, number, number, number][], qs: [number, number, number, number][]) => {
+          let n = 0;
+          for (const p of ps) for (const q of qs) n += Math.max(0, Math.min(p[2], q[2]) - Math.max(p[0], q[0]) + 1) * Math.max(0, Math.min(p[3], q[3]) - Math.max(p[1], q[1]) + 1);
+          return n;
+        };
+        for (const r of got.filter((r) => !r.line.angle)) {
+          const l = r.line, cx = l.x + l.w / 2, cy = l.y + l.h / 2;
+          let best: Elem | null = null, score = 0;
+          for (const el of level) {
+            const ix = Math.min(l.x + l.w, el.x + el.w) - Math.max(l.x, el.x), iy = Math.min(l.y + l.h, el.y + el.h) - Math.max(l.y, el.y);
+            if (ix <= 0 || iy <= 0) continue;
+            const inBox = cx >= el.x - 2 && cx <= el.x + el.w + 2 && cy >= el.y - 2 && cy <= el.y + el.h + 2;
+            const loose = ix > 0.6 * Math.min(l.w, el.w) && iy > 0.5 * Math.min(l.h, el.h);
+            if (!inBox && !loose) continue;
+            // By the letters where both have them; else by the boxes' overlap, over their union.
+            const s = (el.parts?.length ? cover(l.parts, el.parts) : 0) + (ix * iy) / (l.w * l.h + el.w * el.h - ix * iy) + ((l.pol === "dark") === !!el.dark ? 0.01 : 0);
+            if (s > score) { score = s; best = el; }
+          }
+          // A scrap inside a heading (a sliver between its letters read as "l") isn't its words.
+          const scrap = best && best.top !== undefined && best.base !== undefined && l.h < 0.35 * (best.base - best.top) && l.x >= best.x && l.x + l.w <= best.x + best.w && l.y >= best.y && l.y + l.h <= best.y + best.h;
+          if (best && !scrap) byEl.set(best.id, [...(byEl.get(best.id) ?? []), r]);
+        }
+        // Read lines of one part joined; two small marks stacked between two of them (too small for
+        // the reader alone) are a colon.
+        for (const [id, rs] of byEl) {
+          const el = level.find((e) => e.id === id)!;
+          rs.sort((a, b) => a.line.x - b.line.x);
+          let text = rs[0].text;
+          for (let i = 1; i < rs.length; i++) {
+            const x0 = rs[i - 1].line.x + rs[i - 1].line.w, x1 = rs[i].line.x;
+            const mid = (el.parts ?? []).filter((p) => p[0] >= x0 && p[2] < x1);
+            const colon = mid.length === 2 && Math.min(mid[0][2], mid[1][2]) >= Math.max(mid[0][0], mid[1][0]) && Math.abs(mid[0][1] - mid[1][1]) > mid[0][3] - mid[0][1];
+            text += (colon && !/:$/.test(text) && !/^:/.test(rs[i].text) ? " : " : " ") + rs[i].text;
+          }
+          map.set(id, text.replace(/\s+/g, " ").trim());
         }
         reads.current = map;
         setReading({ state: "done", lang });

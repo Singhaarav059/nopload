@@ -201,12 +201,15 @@ export function detect(px: Uint8ClampedArray, W: number, H: number): Elem[] {
       const rise = Math.max(a.base - a.top, b.base - b.top, 3);
       if (Math.abs(a.base - b.base) > Math.max(1, rise * 0.12) || Math.abs((a.base - a.top) - (b.base - b.top)) > rise * 0.25 || a.dark !== b.dark) continue;
       const gap = b.x0 - a.x1 - 1;
-      if (gap < -1 || gap > rise * 0.9) continue;
+      // Small marks of the same colour standing between them at their height (the colon in
+      // "SESSION : 2026-27"): punctuation set with spaces round it, one line with them.
+      const bridge = lines.filter((c) => c !== a && c !== b && c.dark === a.dark && c.x0 > a.x1 && c.x1 < b.x0 && c.y0 >= Math.min(a.top, b.top) - 1 && c.y1 <= Math.max(a.base, b.base) + 1 && c.y1 - c.y0 + 1 <= rise * 0.4 && c.x1 - c.x0 + 1 <= rise * 0.4);
+      if (gap < -1 || gap > rise * (bridge.length ? 1.9 : 0.9)) continue;
       // Not across a box's edge: both in the same box, or neither.
       const boxOf = (l: L) => boxes.filter((bx) => l.x0 >= bx.x && l.x1 < bx.x + bx.w && l.y0 >= bx.y && l.y1 < bx.y + bx.h).map((bx) => bx.id).join();
       if (boxOf(a) !== boxOf(b)) continue;
-      a.x1 = Math.max(a.x1, b.x1); a.y0 = Math.min(a.y0, b.y0); a.y1 = Math.max(a.y1, b.y1); a.top = Math.min(a.top, b.top); a.parts.push(...b.parts);
-      lines = lines.filter((l) => l !== b);
+      a.x1 = Math.max(a.x1, b.x1); a.y0 = Math.min(a.y0, b.y0); a.y1 = Math.max(a.y1, b.y1); a.top = Math.min(a.top, b.top); a.parts.push(...bridge.flatMap((c) => c.parts), ...b.parts);
+      lines = lines.filter((l) => l !== b && !bridge.includes(l));
       again = true;
       break;
     }
@@ -529,7 +532,10 @@ export function recolor(px: Uint8ClampedArray, w: number, h: number, sx: number,
 export function line(px: Uint8ClampedArray, w: number, h: number, parts: [number, number, number, number][]): { bg: Uint8ClampedArray; cover: Float32Array; ink: [number, number, number]; hole: Uint8Array; method: string } {
   const letters = new Uint8Array(w * h);
   for (const [a, b, c, d] of parts) for (let y = Math.max(0, b); y <= Math.min(h - 1, d); y++) for (let x = Math.max(0, a); x <= Math.min(w - 1, c); x++) letters[y * w + x] = 1;
-  const hole = grow(letters, w, h, 1);
+  // Grown by a pixel, more for big lettering: a heading's soft edges and shading reach well past
+  // the marks its letters were found by.
+  const hs = parts.map(([, b, , d]) => d - b + 1).sort((a, b) => a - b), mid = hs[hs.length >> 1] ?? 0;
+  const hole = grow(letters, w, h, Math.max(1, Math.round(mid * 0.06)));
   const bg = new Uint8ClampedArray(px);
   const r = fillHole(bg, w, h, hole);
   // The ink: the pixels farthest from the background (the letters' solid middles).
