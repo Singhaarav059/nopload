@@ -5655,5 +5655,13 @@
 "Move and select": "Verplaatsen en selecteren",
 "Pick a part": "Deel kiezen",
 "Shapes and lines": "Vormen en lijnen",
-"Fix up": "Bijwerken"
+"Fix up": "Bijwerken",
+"Translate into": "Vertalen naar",
+"Translate the text": "Tekst vertalen",
+"Translating…": "Bezig met vertalen…",
+"No text was read in this picture.": "Er is geen tekst gelezen in deze afbeelding.",
+"This browser can't translate on this device. Chrome on a computer can.": "Deze browser kan op dit apparaat niet vertalen. Chrome op een computer kan het wel.",
+"Type over it": "Eroverheen typen",
+"Couldn't read this text. Choose Type over it to replace it.": "Deze tekst kon niet worden gelezen. Kies Eroverheen typen om hem te vervangen.",
+"Read with low confidence. Check the words before you keep them.": "Met weinig zekerheid gelezen. Controleer de woorden voordat je ze houdt."
 }

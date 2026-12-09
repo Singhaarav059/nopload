@@ -5655,5 +5655,13 @@
 "Move and select": "移动与选择",
 "Pick a part": "选取局部",
 "Shapes and lines": "形状和线条",
-"Fix up": "修饰"
+"Fix up": "修饰",
+"Translate into": "翻译成",
+"Translate the text": "翻译文字",
+"Translating…": "正在翻译…",
+"No text was read in this picture.": "这张图片中没有读到文字。",
+"This browser can't translate on this device. Chrome on a computer can.": "此浏览器无法在本设备上翻译。电脑上的 Chrome 可以。",
+"Type over it": "在上面输入",
+"Couldn't read this text. Choose Type over it to replace it.": "无法读取这段文字。选择“在上面输入”来替换它。",
+"Read with low confidence. Check the words before you keep them.": "识别把握较低。保留前请检查文字。"
 }

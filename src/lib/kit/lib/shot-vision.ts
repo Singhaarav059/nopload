@@ -21,6 +21,7 @@
 // - line: what retyping needs of a line of text: the background under it, how much of each pixel
 //   is ink (coverage, un-mixed), and the ink's colour from the letters' solid cores.
 import { findLines } from "./textfind";
+import { pickLine } from "./textpick";
 import { harmonic, inpaint } from "./inpaint";
 
 export type Rect = { x: number; y: number; w: number; h: number };
@@ -564,11 +565,13 @@ export type ShotJob =
   | { op: "detect"; px: Uint8ClampedArray; w: number; h: number }
   | { op: "lift"; px: Uint8ClampedArray; w: number; h: number; shape: Uint8Array; hard?: boolean }
   | { op: "recolor"; px: Uint8ClampedArray; w: number; h: number; sx: number; sy: number; to: [number, number, number]; tol: number; all: boolean }
-  | { op: "line"; px: Uint8ClampedArray; w: number; h: number; parts: [number, number, number, number][] };
+  | { op: "line"; px: Uint8ClampedArray; w: number; h: number; parts: [number, number, number, number][] }
+  | { op: "pick"; px: Uint8ClampedArray; w: number; h: number; x: number; y: number };
 
 export function run(job: ShotJob): { out: unknown; transfer: ArrayBuffer[] } {
   if (job.op === "detect") return { out: detect(job.px, job.w, job.h), transfer: [] };
   if (job.op === "lift") { const r = lift(job.px, job.w, job.h, job.shape, job.hard); return { out: r, transfer: [r.cut.buffer as ArrayBuffer, r.fill.buffer as ArrayBuffer] }; }
+  if (job.op === "pick") { const r = pickLine(job.px, job.w, job.h, job.x, job.y); return { out: r, transfer: r ? [r.image.data.buffer as ArrayBuffer] : [] }; }
   if (job.op === "recolor") { const r = recolor(job.px, job.w, job.h, job.sx, job.sy, job.to, job.tol, job.all); return { out: r, transfer: [r.buffer as ArrayBuffer] }; }
   const r = line(job.px, job.w, job.h, job.parts);
   return { out: r, transfer: [r.bg.buffer as ArrayBuffer, r.cover.buffer as ArrayBuffer] };

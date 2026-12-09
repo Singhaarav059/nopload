@@ -5,7 +5,7 @@
 // Changing an option never moves anything on the screen.
 import { useState } from "react";
 import {
-  AlignCenter, AlignLeft, AlignRight, Bold, BringToFront, Copy, CopyPlus, FlipHorizontal2, FlipVertical2, ImagePlus, Italic, PaintBucket, RotateCcw, RotateCw, SendToBack, Trash2, Type, Underline,
+  AlignCenter, AlignLeft, AlignRight, Bold, BringToFront, Copy, CopyPlus, FlipHorizontal2, FlipVertical2, ImagePlus, Italic, Languages, PaintBucket, RotateCcw, RotateCw, SendToBack, Trash2, Type, Underline,
 } from "lucide-react";
 import type { Elem } from "@/lib/kit/lib/shot-vision";
 import { MORE_FONTS } from "@/lib/kit/lib/editfonts";
@@ -21,6 +21,7 @@ type Ed = {
   t: KitT; doc: Doc; sel: Sel; selected: Obj | null; selEl: Elem | null; tool: Tool; style: Style; setStyle: (s: Partial<Style>) => void;
   recolor: { to: string; tol: number; all: boolean }; setRecolor: (r: Partial<{ to: string; tol: number; all: boolean }>) => void;
   change: (o: Obj, label?: string) => void; commit: (d: Doc, label: string) => void; select: (s: Sel) => void; partDo: (w: "delete" | "copy" | "dup" | "cut") => Promise<void>;
+  translate: (to: string, server: boolean) => Promise<"ok" | "none" | "server" | "unable">; typeOver: () => void;
   retype: (el: Elem) => void; recolorEl: (el: Elem) => void; reading: Reading; readText: (lang: string) => Promise<void>; swapDoc: (d: Doc, label: string) => void;
   cropBox: Rect | null; setCrop: (r: Rect) => void; applyCrop: () => void; setTool: (t: Tool) => void; addPicture: (f: File) => Promise<void>; elems: Elem[]; editing: string | null;
 };
@@ -76,6 +77,7 @@ export function Panel({ ed }: { ed: Ed }) {
           <h3 className="shot-h">{t("Selected part")}</h3>
           <p className="shot-tip">{t("Drag it to move it; Alt-drag leaves a copy. Only what stands out from the background moves.")}</p>
           <div className="shot-acts">
+            <Act icon={<Type size={16} />} label={t("Type over it")} on={() => ed.typeOver()} />
             <Act icon={<CopyPlus size={16} />} label={t("Duplicate")} on={() => void ed.partDo("dup")} />
             <Act icon={<Copy size={16} />} label={t("Copy")} on={() => void ed.partDo("copy")} />
             <Act icon={<Trash2 size={16} />} label={t("Delete")} on={() => void ed.partDo("delete")} danger />
@@ -307,7 +309,36 @@ function DocPanel({ ed }: { ed: Ed }) {
             {LANGS.map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}
           </select>
         </label>
+        <Translate ed={ed} />
       </section>
+    </>
+  );
+}
+
+// The picture's text in another language, each line in its own look and place.
+const TAG: Record<string, string> = { eng: "en", hin: "hi", spa: "es", fra: "fr", deu: "de", por: "pt", ita: "it", rus: "ru", jpn: "ja", chi_sim: "zh", kor: "ko", ara: "ar" };
+function Translate({ ed }: { ed: Ed }) {
+  const { t } = ed;
+  const [to, setTo] = useState(ed.reading.lang === "hin" ? "eng" : "hin");
+  const [busy, setBusy] = useState(false), [say, setSay] = useState(""), [ask, setAsk] = useState(false);
+  const go = async (server: boolean) => {
+    setBusy(true); setSay(""); setAsk(false);
+    const r = await ed.translate(TAG[to], server).catch(() => "unable" as const);
+    setBusy(false);
+    if (r === "none") setSay(t("No text was read in this picture."));
+    else if (r === "unable") setSay(t("This browser can't translate on this device. Chrome on a computer can."));
+    else if (r === "server") setAsk(true);
+  };
+  return (
+    <>
+      <label className="shot-row"><span className="shot-lab">{t("Translate into")}</span>
+        <select className="shot-in" value={to} onChange={(e) => setTo(e.target.value)} aria-label={t("Translate into")}>
+          {LANGS.map(([k, n]) => <option key={k} value={k}>{t(n)}</option>)}
+        </select>
+      </label>
+      <Act icon={<Languages size={16} />} label={busy ? t("Translating…") : t("Translate the text")} on={() => { if (!busy) void go(false); }} />
+      {ask && <Act icon={null} label={t("Translate on AllKit's server")} on={() => void go(true)} />}
+      {say && <p className="shot-tip" role="status">{say}</p>}
     </>
   );
 }

@@ -5655,5 +5655,13 @@
 "Move and select": "Преместване и избор",
 "Pick a part": "Избери част",
 "Shapes and lines": "Форми и линии",
-"Fix up": "Поправки"
+"Fix up": "Поправки",
+"Translate into": "Преведи на",
+"Translate the text": "Преведи текста",
+"Translating…": "Превежда се…",
+"No text was read in this picture.": "В тази снимка не беше прочетен текст.",
+"This browser can't translate on this device. Chrome on a computer can.": "Този браузър не може да превежда на това устройство. Chrome на компютър може.",
+"Type over it": "Напиши върху него",
+"Couldn't read this text. Choose Type over it to replace it.": "Този текст не можа да бъде прочетен. Изберете „Напиши върху него“, за да го замените.",
+"Read with low confidence. Check the words before you keep them.": "Прочетено с ниска сигурност. Проверете думите, преди да ги запазите."
 }

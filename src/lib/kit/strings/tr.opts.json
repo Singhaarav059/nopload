@@ -5655,5 +5655,13 @@
 "Move and select": "Taşı ve seç",
 "Pick a part": "Bir bölüm seç",
 "Shapes and lines": "Şekiller ve çizgiler",
-"Fix up": "Düzelt"
+"Fix up": "Düzelt",
+"Translate into": "Şu dile çevir",
+"Translate the text": "Metni çevir",
+"Translating…": "Çevriliyor…",
+"No text was read in this picture.": "Bu resimde hiç metin okunmadı.",
+"This browser can't translate on this device. Chrome on a computer can.": "Bu tarayıcı bu cihazda çeviri yapamıyor. Bilgisayardaki Chrome yapabilir.",
+"Type over it": "Üzerine yaz",
+"Couldn't read this text. Choose Type over it to replace it.": "Bu metin okunamadı. Değiştirmek için Üzerine yaz'ı seçin.",
+"Read with low confidence. Check the words before you keep them.": "Düşük güvenle okundu. Kelimeleri tutmadan önce kontrol edin."
 }

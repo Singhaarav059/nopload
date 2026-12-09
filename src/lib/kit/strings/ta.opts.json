@@ -5655,5 +5655,13 @@
 "Move and select": "நகர்த்து & தேர்வுசெய்",
 "Pick a part": "பகுதியைத் தேர்ந்தெடு",
 "Shapes and lines": "வடிவங்களும் கோடுகளும்",
-"Fix up": "சரிசெய்"
+"Fix up": "சரிசெய்",
+"Translate into": "இந்த மொழிக்கு",
+"Translate the text": "உரையை மொழிபெயர்",
+"Translating…": "மொழிபெயர்க்கிறது…",
+"No text was read in this picture.": "இந்தப் படத்தில் எந்த உரையும் படிக்கப்படவில்லை.",
+"This browser can't translate on this device. Chrome on a computer can.": "இந்த உலாவியால் இந்தச் சாதனத்தில் மொழிபெயர்க்க முடியாது. கணினியில் உள்ள Chrome முடியும்.",
+"Type over it": "அதன் மேல் எழுது",
+"Couldn't read this text. Choose Type over it to replace it.": "இந்த உரையைப் படிக்க முடியவில்லை. மாற்ற «அதன் மேல் எழுது» என்பதைத் தேர்ந்தெடுங்கள்.",
+"Read with low confidence. Check the words before you keep them.": "குறைந்த உறுதியுடன் படிக்கப்பட்டது. வைத்துக்கொள்ளும் முன் சொற்களைச் சரிபாருங்கள்."
 }

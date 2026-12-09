@@ -5655,5 +5655,13 @@
 "Move and select": "Di chuyển và chọn",
 "Pick a part": "Chọn một phần",
 "Shapes and lines": "Hình và đường",
-"Fix up": "Chỉnh sửa"
+"Fix up": "Chỉnh sửa",
+"Translate into": "Dịch sang",
+"Translate the text": "Dịch chữ",
+"Translating…": "Đang dịch…",
+"No text was read in this picture.": "Không đọc được chữ nào trong ảnh này.",
+"This browser can't translate on this device. Chrome on a computer can.": "Trình duyệt này không dịch được trên thiết bị này. Chrome trên máy tính thì được.",
+"Type over it": "Gõ đè lên",
+"Couldn't read this text. Choose Type over it to replace it.": "Không đọc được chữ này. Chọn Gõ đè lên để thay thế.",
+"Read with low confidence. Check the words before you keep them.": "Đọc với độ tin cậy thấp. Hãy kiểm tra chữ trước khi giữ lại."
 }

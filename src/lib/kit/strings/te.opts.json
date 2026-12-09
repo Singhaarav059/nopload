@@ -5655,5 +5655,13 @@
 "Move and select": "తరలించు & ఎంచుకో",
 "Pick a part": "భాగాన్ని ఎంచుకో",
 "Shapes and lines": "ఆకారాలు, గీతలు",
-"Fix up": "సరిచేయి"
+"Fix up": "సరిచేయి",
+"Translate into": "ఈ భాషలోకి",
+"Translate the text": "వచనాన్ని అనువదించు",
+"Translating…": "అనువదిస్తోంది…",
+"No text was read in this picture.": "ఈ చిత్రంలో వచనం ఏదీ చదవబడలేదు.",
+"This browser can't translate on this device. Chrome on a computer can.": "ఈ బ్రౌజర్ ఈ పరికరంలో అనువదించలేదు. కంప్యూటర్‌లోని Chrome అనువదించగలదు.",
+"Type over it": "దానిపై రాయి",
+"Couldn't read this text. Choose Type over it to replace it.": "ఈ వచనాన్ని చదవలేకపోయాం. దాన్ని మార్చడానికి «దానిపై రాయి» ఎంచుకోండి.",
+"Read with low confidence. Check the words before you keep them.": "తక్కువ నమ్మకంతో చదవబడింది. ఉంచే ముందు పదాలను సరిచూసుకోండి."
 }

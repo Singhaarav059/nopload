@@ -13,12 +13,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { ClipboardCopy, Download, Maximize, Minus, Plus, Redo2, SlidersHorizontal, Undo2, X } from "lucide-react";
 import type { Elem } from "@/lib/kit/lib/shot-vision";
+import type { Picked } from "@/lib/kit/lib/textpick";
 import { useKitT } from "../../words";
 import { asset, fromPixels, keep, pixelsOf } from "./assets";
 import { add, find, newId, put, remove, shift, type Doc, type ImageO, type Obj, type Pt, type Rect, type TextO } from "./doc";
 import { frameOf, grow, inRect } from "./geom";
 import { changed, draws, output, paint } from "./render";
 import { fitLine } from "./retype";
+import { matchFaces } from "@/lib/kit/lib/fonts";
 import { Stage, viewOf, type Lifted, type Sel, type Style } from "./Stage";
 import { edges, layout, lineX, unbend } from "./text";
 import { bendPt, unbendPt } from "@/lib/kit/lib/arc";
@@ -78,8 +80,10 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
   const elemsRef = useRef<Elem[]>([]);
   const reads = useRef(new Map<number, string>());
   const readDone = useRef<Promise<void> | null>(null);
+  // The page's key handler, and the key events the text box passed on to it.
+  const onKeyRef = useRef<((e: KeyboardEvent) => void) | null>(null), forwarded = useRef(new WeakSet<Event>());
   // Whether the reading of the picture's text has finished (then only lines read can be retyped).
-  const readOver = useRef(false);
+  const readOver = useRef(false), readLang = useRef("eng"), readConf = useRef(new Map<number, number>());
   const [reading, setReading] = useState<Reading>({ state: "finding", lang: "eng" });
   const [editing, setEditing] = useState<string | null>(null);
   // The document with the text being typed (shown, not yet in history).
@@ -321,7 +325,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     const px = g.getImageData(0, 0, w, h).data, ox0 = cx - w / 2, oy0 = cy - h / 2;
     const parts = (el.parts ?? []).map(([p, q, r, s]) => [Math.round(p - ox0), Math.round(q - oy0), Math.round(r - ox0), Math.round(s - oy0)] as [number, number, number, number]);
     const L = await vision.current!.run<{ bg: Uint8ClampedArray; cover: Float32Array; ink: [number, number, number]; hole: Uint8Array }>({ op: "line", px, w, h, parts });
-    const fit = fitLine(L.cover, w, h, words, { top: (el.top ?? up.y) - oy0, base: (el.base ?? up.y + up.h) - oy0, ink: hex(L.ink) });
+    const fit = fitLine(L.cover, w, h, words, { top: (el.top ?? up.y) - oy0, base: (el.base ?? up.y + up.h) - oy0, ink: hex(L.ink), faces: await matchFaces(words) });
     const under = new Uint8ClampedArray(L.bg);
     for (let i = 0; i < w * h; i++) under[i * 4 + 3] = L.hole[i] ? 255 : 0;
     // The upright background patch, turned back into the picture's frame.
@@ -364,7 +368,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     }
     const parts = (el.parts ?? []).map(([p, q, r, t]) => [Math.round(p - u0), Math.round(q - v0), Math.round(r - u0), Math.round(t - v0)] as [number, number, number, number]);
     const L = await vision.current!.run<{ bg: Uint8ClampedArray; cover: Float32Array; ink: [number, number, number]; hole: Uint8Array }>({ op: "line", px, w, h, parts });
-    const fit = fitLine(L.cover, w, h, words, { top: (el.top ?? up.y) - v0, base: (el.base ?? up.y + up.h) - v0, ink: hex(L.ink) });
+    const fit = fitLine(L.cover, w, h, words, { top: (el.top ?? up.y) - v0, base: (el.base ?? up.y + up.h) - v0, ink: hex(L.ink), faces: await matchFaces(words) });
     // The background rebuilt in the strip, wrapped back onto the picture (its alpha: the hole).
     const under = new Uint8ClampedArray(L.bg);
     for (let i = 0; i < w * h; i++) under[i * 4 + 3] = L.hole[i] ? 255 : 0;
@@ -396,29 +400,39 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const retyping = useRef<number | null>(null), retypeAt = useRef<Pt>([0, 0]), retypeRef = useRef<((el: Elem) => Promise<void>) | null>(null);
-  const retypeNow = useCallback(async (el: Elem) => {
-    const at = (): Pt => retypeAt.current;
-    const d = docRef.current;
-    // This line's own retyped text, if it has one (another line's, bigger, can reach over it).
-    const mine = fits.current.get(el.id)?.id;
-    const have = d.objects.find((o) => o.kind === "text" && o.orig !== undefined && (mine !== undefined ? o.id === mine : inRect(frameOf(o)!, el.x + el.w / 2, el.y + el.h / 2, 2)));
-    if (have) { select({ k: "obj", id: have.id }); editText(have.id, at()); return; }
-    let obj = fits.current.get(el.id);
-    if (!obj) {
-      setNote(t("Matching the line's font…"));
-      if (!reads.current.has(el.id) && readDone.current) await readDone.current;
-      const words = reads.current.get(el.id);
-      if (!words) { ta.current?.blur(); setNote(t("Couldn't read this line. Try the Text tool to type over it.")); return; }
-      if (el.angle && el.up) { obj = await turnedLine(el, words); fits.current.set(el.id, obj); setNote(""); }
-      else if (el.arc && el.up) { obj = await arcLine(el, words); fits.current.set(el.id, obj); setNote(""); }
+  // A line of the picture as a text object in its own look (font, size, colour, place, angle or
+  // curve), with the background rebuilt under it; once per line.
+  const fitOf = async (el: Elem): Promise<TextO | null> => {
+    const had = fits.current.get(el.id);
+    if (had) return had;
+    const words = reads.current.get(el.id);
+    if (words === undefined) return null;
+    let obj: TextO;
+    if (!words) {
+      // Text that couldn't be read (or a region marked as text): its letters taken out, and an
+      // empty box in their place, colour and height for the new words.
+      const d = docRef.current, pad = Math.max(4, Math.round(el.h * 0.5)), C = clampR(grow(el, pad), d);
+      const parts = (el.parts?.length && !el.angle && !el.arc ? el.parts : [[el.x, el.y, el.x + el.w - 1, el.y + el.h - 1]]).map(([a, b, c, e]) => [a - C.x, b - C.y, c - C.x, e - C.y] as [number, number, number, number]);
+      const L = await vision.current!.run<{ bg: Uint8ClampedArray; cover: Float32Array; ink: [number, number, number]; hole: Uint8Array }>({ op: "line", px: pictureAt(d, C), w: C.w, h: C.h, parts });
+      const under = new Uint8ClampedArray(L.bg);
+      for (let i = 0; i < C.w * C.h; i++) under[i * 4 + 3] = L.hole[i] ? 255 : 0;
+      const top = el.top ?? el.y + el.h * 0.15, base = el.base ?? el.y + el.h * 0.85;
+      obj = {
+        kind: "text", id: newId(), x: el.x, y: base, w: 0, rot: 0, text: "", font: "sys-ui", family: "system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
+        size: Math.max(6, (base - top) / 0.72), weight: 600, italic: false, under_line: false, color: hex(L.ink), align: "left", ls: 0, lh: 1.2,
+        bg: "", pad: 0, radius: 0, gamma: 1, legible: false, dpr: 1, orig: "", under: { x: C.x, y: C.y, w: C.w, h: C.h, asset: keep(fromPixels(under, C.w, C.h)) },
+      };
+      fits.current.set(el.id, obj);
+      return obj;
     }
-    if (!obj) {
-      const words = reads.current.get(el.id)!;
-      const pad = Math.max(4, Math.round(el.h * 0.5)), C = clampR(grow(el, pad), d);
+    if (el.angle && el.up) obj = await turnedLine(el, words);
+    else if (el.arc && el.up) obj = await arcLine(el, words);
+    else {
+      const d = docRef.current, pad = Math.max(4, Math.round(el.h * 0.5)), C = clampR(grow(el, pad), d);
       const px = pictureAt(d, C);
       const parts = (el.parts ?? [[el.x, el.y, el.x + el.w - 1, el.y + el.h - 1]]).map(([a, b, c, e]) => [a - C.x, b - C.y, c - C.x, e - C.y] as [number, number, number, number]);
       const L = await vision.current!.run<{ bg: Uint8ClampedArray; cover: Float32Array; ink: [number, number, number]; hole: Uint8Array }>({ op: "line", px, w: C.w, h: C.h, parts });
-      const fit = fitLine(L.cover, C.w, C.h, words, { top: (el.top ?? el.y) - C.y, base: (el.base ?? el.y + el.h) - C.y, ink: hex(L.ink) });
+      const fit = fitLine(L.cover, C.w, C.h, words, { top: (el.top ?? el.y) - C.y, base: (el.base ?? el.y + el.h) - C.y, ink: hex(L.ink), faces: await matchFaces(words) });
       const under = new Uint8ClampedArray(L.bg);
       for (let i = 0; i < C.w * C.h; i++) under[i * 4 + 3] = L.hole[i] ? 255 : 0;
       obj = {
@@ -426,9 +440,23 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
         size: fit.size, weight: fit.weight, italic: fit.italic, under_line: false, color: hex(L.ink), align: "left", ls: fit.ls, lh: 1.2,
         bg: "", pad: 0, radius: 0, gamma: fit.gamma, legible: fit.legible, dpr: fit.dpr, orig: words, under: { x: C.x, y: C.y, w: C.w, h: C.h, asset: keep(fromPixels(under, C.w, C.h)) },
       };
-      fits.current.set(el.id, obj);
-      setNote("");
     }
+    fits.current.set(el.id, obj);
+    return obj;
+  };
+
+  const retypeNow = useCallback(async (el: Elem) => {
+    const at = (): Pt => retypeAt.current;
+    const d = docRef.current;
+    // This line's own retyped text, if it has one (another line's, bigger, can reach over it).
+    const mine = fits.current.get(el.id)?.id;
+    const have = d.objects.find((o) => o.kind === "text" && o.orig !== undefined && (mine !== undefined ? o.id === mine : o.orig === reads.current.get(el.id) && inRect(frameOf(o)!, el.x + el.w / 2, el.y + el.h / 2, 2)));
+    if (have) { select({ k: "obj", id: have.id }); editText(have.id, at()); return; }
+    setNote(t("Matching the line's font…"));
+    if (!reads.current.has(el.id) && readDone.current) await readDone.current;
+    const obj = await fitOf(el);
+    if (!obj) { ta.current?.blur(); setNote(t("Couldn't read this line. Try the Text tool to type over it.")); return; }
+    setNote("");
     if (edit.current) endEdit();
     const work = add(docRef.current, obj);
     edit.current = { id: obj.id, before: docRef.current, work, retype: true };
@@ -436,8 +464,140 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     show(work);
     select({ k: "obj", id: obj.id });
     editText(obj.id, at());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editText, endEdit, select, show, t]);
   useEffect(() => { retypeRef.current = retypeNow; }, [retypeNow]);
+
+  // ---------------------------------------------------------------- a click on words
+  // The line under a click, found from the click alone (textpick.ts), read, and opened for typing:
+  // it doesn't need the look at the whole picture to have found it. Lines found this way are kept,
+  // so a click on one again opens it at once.
+  const picks = useRef<Elem[]>([]), pending = useRef<{ x: number; y: number; token: number } | null>(null), clickTok = useRef(0), clickAt = useRef<Pt>([0, 0]), unread = useRef<{ r: Rect; p: Picked } | null>(null), clickGen = useRef(0);
+  // On a found line: within its letters' run, between a little over its capitals and a little under
+  // its baseline (not its descenders' or accents' reach, which go over the lines next to it).
+  const onLine = (e: Elem, x: number, y: number) => {
+    let u = x, v = y;
+    const U = e.up ?? { x: e.x, y: e.y, w: e.w, h: e.h };
+    if (e.arc) [u, v] = unbendPt(e.arc, x, y);
+    else if (e.angle) { const a = (-e.angle * Math.PI) / 180, cx = U.x + U.w / 2, cy = U.y + U.h / 2, c = Math.cos(a), s = Math.sin(a); u = cx + (x - cx) * c - (y - cy) * s; v = cy + (x - cx) * s + (y - cy) * c; }
+    const top = e.top ?? U.y, base = e.base ?? U.y + U.h, r = Math.max(2, base - top);
+    return u >= U.x - 0.2 * r && u <= U.x + U.w + 0.2 * r && v >= top - 0.2 * r && v <= base + 0.15 * r;
+  };
+  const clickText = useCallback(async (x: number, y: number, under: Elem | null) => {
+    // A second click on the same spot while the first is still being worked out (a double
+    // click): that one goes on, with the caret where this one is. A click elsewhere takes over.
+    clickAt.current = [x, y];
+    const was = pending.current;
+    if (was && Math.hypot(was.x - x, was.y - y) < 6) return;
+    const token = ++clickTok.current;
+    const known = picks.current.find((e) => onLine(e, x, y));
+    if (known) { pending.current = null; void retype(known, [x, y]); return; }
+    pending.current = { x, y, token };
+    // Stale: a drag started since (moving the part this click chose), or a later click took over.
+    const gen = clickGen.current, stale = () => gen !== clickGen.current || token !== clickTok.current;
+    try {
+      const d = docRef.current, px = pictureAt(d, { x: 0, y: 0, w: d.w, h: d.h });
+      const p = await vision.current!.run<Picked | null>({ op: "pick", px, w: d.w, h: d.h, x, y });
+      let words = "", sure = 0;
+      if (p) {
+        const { readLineImage } = await import("@/lib/kit/lib/textread");
+        const r = await readLineImage(p.image, readLang.current).catch(() => null);
+        const t2 = r?.text.trim() ?? "", al = (t2.match(/[\p{L}\p{N}]/gu) ?? []).length;
+        // Words, not marks: a drawing clicked gives a few unsure shapes.
+        if (r && al >= 1 && al / Math.max(1, t2.replace(/\s/g, "").length) >= 0.5 && (al >= 3 || r.conf >= 60)) { words = t2; sure = r.conf; }
+        // The look at the whole picture may have read this same line more surely (small print is
+        // read there three ways and voted on): its words then.
+        let had: [string, number] | null = null;
+        for (const e of elemsRef.current) {
+          const w = e.kind === "text" ? reads.current.get(e.id) : undefined, c = readConf.current.get(e.id) ?? 0;
+          if (!w || !(p.x <= e.x + e.w / 2 && e.x + e.w / 2 <= p.x + p.w && p.y <= e.y + e.h / 2 && e.y + e.h / 2 <= p.y + p.h)) continue;
+          if (Math.abs(e.w - p.w) > 0.25 * p.w || (had && had[1] >= c)) continue;
+          had = [w, c];
+        }
+        if (had && (!words || had[1] > (r?.conf ?? 0) + 3)) { words = had[0]; sure = had[1]; }
+      }
+      // (Superseded by a later click: that one owns the typing box now, so it's left alone.)
+      if (stale()) { if (token === clickTok.current) ta.current?.blur(); return; }
+      if (p && !words && p.letters >= 3) {
+        // Found, but not read: chosen as a region, to type over (Panel: "Type over it").
+        ta.current?.blur();
+        select({ k: "area", r: { x: p.x, y: p.y, w: p.w, h: p.h }, pts: null });
+        unread.current = { r: { x: p.x, y: p.y, w: p.w, h: p.h }, p };
+        setNote(t("Couldn't read this text. Choose Type over it to replace it."));
+        return;
+      }
+      // No words there: the part the click chose (Stage, at once) stays chosen.
+      if (!p || !words) { ta.current?.blur(); void under; return; }
+      const id = Math.max(0, ...elemsRef.current.map((e) => e.id), ...picks.current.map((e) => e.id)) + 1;
+      const el: Elem = { id, kind: "text", parent: 0, x: p.x, y: p.y, w: p.w, h: p.h, parts: p.parts, top: p.top, base: p.base, dark: p.dark, ...(p.arc ? { arc: p.arc, up: p.up } : p.angle ? { angle: p.angle, up: p.up } : {}) };
+      reads.current.set(id, words);
+      picks.current.push(el);
+      // In place of what the look at the whole picture took for this line (or pieces of it).
+      elemsRef.current = [...elemsRef.current.filter((e) => !(e.kind === "text" && onLine(el, e.x + e.w / 2, e.y + e.h / 2))), el];
+      setElems(elemsRef.current);
+      pending.current = null;
+      await retype(el, clickAt.current);
+      // Read unsurely: never shown as if certain. The words open chosen whole (typing replaces
+      // them) under a note to check them.
+      if (sure < 80 && edit.current) {
+        setNote(t("Read with low confidence. Check the words before you keep them."));
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const box = ta.current;
+          if (!box || !edit.current) return;
+          box.setSelectionRange(0, box.value.length);
+          caretRef.current = { s: 0, e: box.value.length };
+          stage.current?.redraw();
+        }));
+      }
+    } finally { if (pending.current?.token === token) pending.current = null; }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [select]);
+
+  // A region typed over: its text taken out and a box opened in its place for new words. The line
+  // found there and not read, when it's that one; else the region as drawn.
+  const typeOver = useCallback(async () => {
+    const s0 = selRef.current;
+    if (s0?.k !== "area") return;
+    const u = unread.current, same = u && Math.abs(u.r.x - s0.r.x) < 1 && Math.abs(u.r.y - s0.r.y) < 1 && Math.abs(u.r.w - s0.r.w) < 1;
+    const id = Math.max(0, ...elemsRef.current.map((e) => e.id), ...picks.current.map((e) => e.id)) + 1;
+    const el: Elem = same && u
+      ? { id, kind: "text", parent: 0, x: u.p.x, y: u.p.y, w: u.p.w, h: u.p.h, parts: u.p.parts, top: u.p.top, base: u.p.base, dark: u.p.dark }
+      : { id, kind: "text", parent: 0, x: s0.r.x, y: s0.r.y, w: s0.r.w, h: s0.r.h, parts: [[s0.r.x, s0.r.y, s0.r.x + s0.r.w - 1, s0.r.y + s0.r.h - 1]] };
+    reads.current.set(id, "");
+    picks.current.push(el);
+    elemsRef.current = [...elemsRef.current, el];
+    setElems(elemsRef.current);
+    setNote("");
+    ta.current?.focus({ preventScroll: true });
+    await retype(el, [el.x + 1, el.y + el.h / 2]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Every line read, translated (on this device; on the server only once the person has agreed)
+  // and set in its own look in place of the original: one step to undo.
+  const translateAll = useCallback(async (to: string, server: boolean): Promise<"ok" | "none" | "server" | "unable"> => {
+    if (readDone.current) await readDone.current;
+    const els = elemsRef.current.filter((e) => e.kind === "text" && reads.current.has(e.id));
+    if (!els.length) return "none";
+    const { translateText, detectLanguage, NeedsServer } = await import("@/lib/ai/translate-text");
+    const src = els.map((e) => reads.current.get(e.id)!.replace(/\n/g, " "));
+    const joined = src.join("\n"), from = (await detectLanguage(joined)) ?? "en";
+    let out: string[];
+    try { out = (await translateText(joined, from, to, { server })).text.split("\n"); } catch (e) { return e instanceof NeedsServer ? "server" : "unable"; }
+    if (edit.current) endEdit();
+    let d = docRef.current;
+    for (let i = 0; i < els.length; i++) {
+      const tx = out[i]?.trim();
+      if (!tx || tx === src[i]) continue;
+      const obj = await fitOf(els[i]);
+      if (!obj) continue;
+      const have = find(d, obj.id) as TextO | null;
+      d = have ? put(d, { ...have, text: tx }) : add(d, { ...obj, text: tx });
+    }
+    if (d !== docRef.current) commit(d, "Translate");
+    return "ok";
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [commit, endEdit]);
 
 
   // Recolouring: the colour under a point (or a chosen box's surface).
@@ -465,7 +625,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     const st = new Stage(pane.current!, board.current!, svg.current!, ta.current!, {
       doc: () => docRef.current, preview, commit, elems: () => elemsRef.current, tool: () => toolRef.current, setTool, sel: () => selRef.current, select,
       style: () => styleRef.current, lift, lifted, retype: (el, at) => void retype(el, at), editText, endEdit,
-      readable: (el) => !readOver.current || reads.current.has(el.id), prime: () => { const b = ta.current; if (!b || edit.current) return; b.value = ""; b.dataset.wait = "1"; delete b.dataset.all; b.focus({ preventScroll: true }); },
+      readable: (el) => !readOver.current || reads.current.has(el.id), clickText: (x, y, under) => void clickText(x, y, under), dragging: () => { clickGen.current++; }, prime: () => { const b = ta.current; if (!b || edit.current) return; b.value = ""; b.dataset.wait = "1"; delete b.dataset.all; b.focus({ preventScroll: true }); },
       editing: () => (edit.current ? { id: edit.current.id, ...caretRef.current } : null), recolorAt: (p) => void recolorAt(p),
       crop: () => cropRef.current, setCrop: (r) => { cropRef.current = r; setCropBoxS(r); }, onZoom: (z) => setZoom(z),
     });
@@ -482,12 +642,13 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     setReading({ state: "reading", lang });
     const stop = new AbortController();
     readOver.current = false;
+    readLang.current = lang;
     const job = (async () => {
       try {
         const { readEachLine } = await import("@/lib/kit/lib/textread");
         const px = pixelsOf(base, { x: 0, y: 0, w: base.width, h: base.height });
         const got = await readEachLine(px, base.width, base.height, lang, stop.signal, true);
-        const map = new Map<number, string>();
+        const map = new Map<number, string>(), conf = readConf.current = new Map<number, number>();
         // Turned lines (found only by reading): added as parts of their own.
         const turned = got.filter((r) => r.line.angle);
         if (turned.length) {
@@ -497,7 +658,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
             const l = r.line, a = (l.angle! * Math.PI) / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
             const W2 = l.w * c + l.h * s, H2 = l.w * s + l.h * c, cx = l.x + l.w / 2, cy = l.y + l.h / 2;
             const e: Elem = { id: id++, kind: "text", parent: 0, x: cx - W2 / 2, y: cy - H2 / 2, w: W2, h: H2, parts: l.parts, top: l.top, base: l.base, dark: l.pol === "dark", angle: l.angle, up: { x: l.x, y: l.y, w: l.w, h: l.h } };
-            map.set(e.id, r.text);
+            map.set(e.id, r.text); conf.set(e.id, r.conf);
             return e;
           });
           elemsRef.current = [...keepEls, ...add2];
@@ -516,7 +677,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
             let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
             for (let i = 0; i <= 16; i++) for (const v of [l.y, l.y + l.h]) { const [X, Y] = bendPt(l.arc!, l.x + (l.w * i) / 16, v); x0 = Math.min(x0, X); y0 = Math.min(y0, Y); x1 = Math.max(x1, X); y1 = Math.max(y1, Y); }
             const e: Elem = { id: id++, kind: "text", parent: 0, x: x0, y: y0, w: x1 - x0, h: y1 - y0, parts: l.parts, top: l.top, base: l.base, dark: l.pol === "dark", arc: l.arc, up: { x: l.x, y: l.y, w: l.w, h: l.h } };
-            map.set(e.id, r.text);
+            map.set(e.id, r.text); conf.set(e.id, r.conf);
             return e;
           });
           elemsRef.current = [...keepEls, ...add2];
@@ -553,7 +714,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
           }
           // A scrap inside a heading (a sliver between its letters read as "l") isn't its words.
           const scrap = best && best.top !== undefined && best.base !== undefined && l.h < 0.35 * (best.base - best.top) && l.x >= best.x && l.x + l.w <= best.x + best.w && l.y >= best.y && l.y + l.h <= best.y + best.h;
-          if (best && !scrap) byEl.set(best.id, [...(byEl.get(best.id) ?? []), r]);
+          if (best && !scrap) { byEl.set(best.id, [...(byEl.get(best.id) ?? []), r]); conf.set(best.id, Math.min(conf.get(best.id) ?? 100, r.conf)); }
         }
         // Read lines of one part joined; two small marks stacked between two of them (too small for
         // the reader alone) are a colon.
@@ -569,6 +730,8 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
           }
           map.set(id, text.replace(/\s+/g, " ").trim());
         }
+        // Lines found from a click meanwhile keep their words.
+        for (const e of picks.current) { const w = reads.current.get(e.id); if (w) map.set(e.id, w); }
         reads.current = map;
         // What was taken for a line but reads as nothing (a drawing, a pattern) is a picture part.
         if (elemsRef.current.some((e) => e.kind === "text" && !e.angle && !e.arc && !map.has(e.id))) {
@@ -626,7 +789,10 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
   // ---------------------------------------------------------------- keys
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement;
+      // A command key the text box passed on (pressed while a click was still being worked out)
+      // is the picture's, as if pressed on the page.
+      const fwd = forwarded.current.has(e);
+      const el = fwd ? document.body : (e.target as HTMLElement);
       const typingHere = el === ta.current;
       if (typingHere) return;
       // Typing straight after a text click, before the box has taken focus (it does so on the
@@ -715,6 +881,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
       e.preventDefault();
       void addPicture(f);
     };
+    onKeyRef.current = onKey;
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onUp);
     document.addEventListener("paste", onPaste);
@@ -761,7 +928,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
   const showFrame = doc.frame.on && tool !== "crop";
   const ed = {
     t, doc, sel, selected, selEl, tool, style, setStyle: (s: Partial<Style>) => setStyleS((o) => ({ ...o, ...s })), recolor, setRecolor: (r: Partial<typeof recolor>) => setRecolor((o) => ({ ...o, ...r })),
-    change, commit, select, partDo, retype: (el: Elem) => void retype(el, [el.x + el.w, el.y + el.h / 2]), recolorEl: (el: Elem) => void recolorAt([el.x + 1, el.y + 1], el),
+    change, commit, select, partDo, translate: translateAll, typeOver: () => void typeOver(), retype: (el: Elem) => void retype(el, [el.x + el.w, el.y + el.h / 2]), recolorEl: (el: Elem) => void recolorAt([el.x + 1, el.y + 1], el),
     reading, readText, swapDoc, cropBox, setCrop: (r: Rect) => { cropRef.current = r; setCropBoxS(r); stage.current?.redraw(); }, applyCrop, setTool, addPicture,
     elems, editing,
   };
@@ -814,6 +981,22 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
           onInput={onType} onSelect={onType} onKeyUp={onType}
           onKeyDown={(e) => {
             const w = e.currentTarget.dataset;
+            // Focused by a click whose words are still being looked for, nothing typed yet: a
+            // command key (Delete, Escape, arrows, a shortcut) is for what the click chose, not
+            // for typing. The click's search is dropped and the key handled as the page's.
+            // (A modifier pressed alone, the Cmd before Cmd+A, is neither.)
+            if (w.wait && !e.currentTarget.value && !["Meta", "Control", "Alt", "Shift", "CapsLock"].includes(e.key)) {
+              const mod = e.ctrlKey || e.metaKey, kk = e.key.toLowerCase();
+              if (["Delete", "Backspace", "Escape", "Enter", "[", "]"].includes(e.key) || e.key.startsWith("Arrow") || (mod && kk !== "a" && kk !== "v")) {
+                delete w.wait; delete w.all;
+                clickGen.current++;
+                e.currentTarget.blur();
+                forwarded.current.add(e.nativeEvent);
+                onKeyRef.current?.(e.nativeEvent);
+                e.stopPropagation();
+                return;
+              }
+            }
             if (w.wait && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") w.all = "1";
             if (w.wait && e.key === "Escape") { delete w.wait; delete w.all; e.currentTarget.blur(); }
             if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey || edit.current?.retype))) { e.preventDefault(); endEdit(); }

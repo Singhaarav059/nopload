@@ -5655,5 +5655,13 @@
 "Move and select": "Переміщення й вибір",
 "Pick a part": "Вибрати частину",
 "Shapes and lines": "Фігури та лінії",
-"Fix up": "Виправлення"
+"Fix up": "Виправлення",
+"Translate into": "Перекласти на",
+"Translate the text": "Перекласти текст",
+"Translating…": "Переклад…",
+"No text was read in this picture.": "На цьому зображенні не прочитано тексту.",
+"This browser can't translate on this device. Chrome on a computer can.": "Цей браузер не може перекладати на цьому пристрої. Chrome на комп'ютері може.",
+"Type over it": "Написати поверх",
+"Couldn't read this text. Choose Type over it to replace it.": "Цей текст не вдалося прочитати. Виберіть «Написати поверх», щоб замінити його.",
+"Read with low confidence. Check the words before you keep them.": "Прочитано з низькою впевненістю. Перевірте слова, перш ніж залишити їх."
 }

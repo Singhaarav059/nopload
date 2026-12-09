@@ -5655,5 +5655,13 @@
 "Move and select": "移動と選択",
 "Pick a part": "一部を選択",
 "Shapes and lines": "図形と線",
-"Fix up": "修正"
+"Fix up": "修正",
+"Translate into": "翻訳先",
+"Translate the text": "テキストを翻訳",
+"Translating…": "翻訳中…",
+"No text was read in this picture.": "この画像から文字を読み取れませんでした。",
+"This browser can't translate on this device. Chrome on a computer can.": "このブラウザはこの端末で翻訳できません。パソコンの Chrome ならできます。",
+"Type over it": "上から入力",
+"Couldn't read this text. Choose Type over it to replace it.": "この文字は読み取れませんでした。置き換えるには「上から入力」を選んでください。",
+"Read with low confidence. Check the words before you keep them.": "読み取りの確信度が低いです。残す前に文字を確認してください。"
 }

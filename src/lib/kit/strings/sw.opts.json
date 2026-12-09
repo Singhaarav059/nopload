@@ -5655,5 +5655,13 @@
 "Move and select": "Hamisha na chagua",
 "Pick a part": "Chagua sehemu",
 "Shapes and lines": "Maumbo na mistari",
-"Fix up": "Rekebisha"
+"Fix up": "Rekebisha",
+"Translate into": "Tafsiri kwa",
+"Translate the text": "Tafsiri maandishi",
+"Translating…": "Inatafsiri…",
+"No text was read in this picture.": "Hakuna maandishi yaliyosomwa kwenye picha hii.",
+"This browser can't translate on this device. Chrome on a computer can.": "Kivinjari hiki hakiwezi kutafsiri kwenye kifaa hiki. Chrome kwenye kompyuta kinaweza.",
+"Type over it": "Andika juu yake",
+"Couldn't read this text. Choose Type over it to replace it.": "Maandishi haya hayakuweza kusomwa. Chagua Andika juu yake ili kuyabadilisha.",
+"Read with low confidence. Check the words before you keep them.": "Imesomwa kwa uhakika mdogo. Kagua maneno kabla ya kuyabakiza."
 }

@@ -5655,5 +5655,13 @@
 "Move and select": "이동 및 선택",
 "Pick a part": "부분 선택",
 "Shapes and lines": "도형과 선",
-"Fix up": "보정"
+"Fix up": "보정",
+"Translate into": "번역할 언어",
+"Translate the text": "텍스트 번역",
+"Translating…": "번역하는 중…",
+"No text was read in this picture.": "이 사진에서 읽은 텍스트가 없습니다.",
+"This browser can't translate on this device. Chrome on a computer can.": "이 브라우저는 이 기기에서 번역할 수 없습니다. 컴퓨터의 Chrome은 가능합니다.",
+"Type over it": "덮어 쓰기",
+"Couldn't read this text. Choose Type over it to replace it.": "이 텍스트를 읽지 못했습니다. 바꾸려면 ‘덮어 쓰기’를 고르세요.",
+"Read with low confidence. Check the words before you keep them.": "낮은 확신으로 읽었습니다. 그대로 두기 전에 글자를 확인하세요."
 }

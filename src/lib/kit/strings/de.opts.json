@@ -5655,5 +5655,13 @@
 "Move and select": "Verschieben und Auswählen",
 "Pick a part": "Teil auswählen",
 "Shapes and lines": "Formen und Linien",
-"Fix up": "Ausbessern"
+"Fix up": "Ausbessern",
+"Translate into": "Übersetzen in",
+"Translate the text": "Text übersetzen",
+"Translating…": "Wird übersetzt…",
+"No text was read in this picture.": "In diesem Bild wurde kein Text gelesen.",
+"This browser can't translate on this device. Chrome on a computer can.": "Dieser Browser kann auf diesem Gerät nicht übersetzen. Chrome auf einem Computer kann es.",
+"Type over it": "Überschreiben",
+"Couldn't read this text. Choose Type over it to replace it.": "Dieser Text konnte nicht gelesen werden. Wählen Sie „Überschreiben“, um ihn zu ersetzen.",
+"Read with low confidence. Check the words before you keep them.": "Mit geringer Sicherheit gelesen. Prüfen Sie die Wörter, bevor Sie sie übernehmen."
 }

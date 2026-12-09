@@ -28,17 +28,40 @@ const added = new Set<string>();
 // Whether the face has a bold cut (script faces don't: they'd be smeared by fake bold).
 export const hasBold = (key: string) => !FACES[key] || FACES[key][3].includes(700);
 
+// The faces of `key` added to the page (loaded only when text needs them); the text faces
+// (pdfa-fonts) have italic cuts too.
+function register(key: string) {
+  const f = FACES[key];
+  if (!f || added.has(key) || typeof document === "undefined" || typeof FontFace === "undefined") return;
+  added.add(key);
+  const [family, file, ext, weights] = f;
+  const styles = file.startsWith("pdfa-fonts") ? ["normal", "italic"] : ["normal"];
+  for (const st of styles) for (const w of weights) for (const [subset, unicodeRange] of SUBSETS)
+    document.fonts.add(new FontFace(family, `url(${VENDOR}${file}-${subset}-${w}-${st}.${ext}) format("${ext}")`, { weight: String(w), style: st, unicodeRange }));
+}
+
+// The served faces a picture's text is matched against (retype.ts), each loaded for `text` in the
+// weights and styles matching tries: [key, CSS family]. The same on every device, so a phone
+// without Times or Georgia still finds a serif like the picture's.
+export async function matchFaces(text: string): Promise<[string, string][]> {
+  if (typeof document === "undefined" || typeof FontFace === "undefined") return [];
+  const out: [string, string][] = [];
+  await Promise.all(Object.entries(FACES).map(async ([key, [family, file, , weights, fallback]]) => {
+    register(key);
+    const styles = file.startsWith("pdfa-fonts") ? ["normal", "italic"] : ["normal"];
+    try { await Promise.all(styles.flatMap((st) => weights.map((w) => document.fonts.load(`${st} ${w} 40px "${family}"`, text || "A")))); } catch { return; }
+    out.push([key, `"${family}", ${fallback}`]);
+  }));
+  return out.sort((a, b) => a[0].localeCompare(b[0]));
+}
+
 // The CSS font family for `key`, loaded for `text` (so canvas draws with it, not a fallback).
 export async function cardFont(key: string, text: string, weight: number): Promise<string> {
   if (key === "impact") return `Impact, 'Arial Black', ${SANS}`;
   const f = FACES[key];
   if (!f || typeof document === "undefined" || typeof FontFace === "undefined") return SANS;
-  const [family, file, ext, weights, fallback] = f;
-  if (!added.has(key)) {
-    added.add(key);
-    for (const w of weights) for (const [subset, unicodeRange] of SUBSETS)
-      document.fonts.add(new FontFace(family, `url(${VENDOR}${file}-${subset}-${w}-normal.${ext}) format("${ext}")`, { weight: String(w), unicodeRange }));
-  }
+  const [family, , , weights, fallback] = f;
+  register(key);
   const w = weights.includes(weight) ? weight : weights.reduce((a, b) => (Math.abs(b - weight) < Math.abs(a - weight) ? b : a));
   try { await document.fonts.load(`${w} 40px "${family}"`, text || "A"); } catch { /* falls back below */ }
   return `"${family}", ${fallback}`;

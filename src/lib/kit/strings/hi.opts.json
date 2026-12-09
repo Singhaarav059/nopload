@@ -5655,5 +5655,13 @@
 "Move and select": "खिसकाएँ और चुनें",
 "Pick a part": "हिस्सा चुनें",
 "Shapes and lines": "आकार और रेखाएँ",
-"Fix up": "सुधारें"
+"Fix up": "सुधारें",
+"Translate into": "किस भाषा में",
+"Translate the text": "टेक्स्ट का अनुवाद करें",
+"Translating…": "अनुवाद हो रहा है…",
+"No text was read in this picture.": "इस तस्वीर में कोई टेक्स्ट नहीं पढ़ा गया।",
+"This browser can't translate on this device. Chrome on a computer can.": "यह ब्राउज़र इस डिवाइस पर अनुवाद नहीं कर सकता। कंप्यूटर पर Chrome कर सकता है।",
+"Type over it": "इसके ऊपर लिखें",
+"Couldn't read this text. Choose Type over it to replace it.": "यह टेक्स्ट पढ़ा नहीं जा सका। इसे बदलने के लिए «इसके ऊपर लिखें» चुनें।",
+"Read with low confidence. Check the words before you keep them.": "कम भरोसे से पढ़ा गया। रखने से पहले शब्द जाँच लें।"
 }

@@ -30,6 +30,11 @@ export interface Host {
   retype(el: Elem, at: Pt): void;
   // Whether a line of the picture can be retyped (read, or still being read).
   readable(el: Elem): boolean;
+  // A click on the picture in the select tool: the words under it opened for typing, found from
+  // the click itself; else the part under it chosen (Editor.clickText).
+  clickText(x: number, y: number, under: Elem | null): void;
+  // Something is being dragged: an answer to an earlier click that comes in now is stale.
+  dragging(): void;
   // Focus the typing box now, inside the click: a phone opens its keyboard only then.
   prime(): void;
   editText(id: string, at?: Pt, word?: boolean): void;
@@ -206,15 +211,14 @@ export class Stage {
         return;
       }
       if (tool !== "select") { this.drag = { k: "area", x, y, pts: tool === "lasso" ? [[x, y]] : null }; return; }
-      const o = this.topObj(x, y, tol);
+      const o = this.passOver(this.topObj(x, y, tol), x, y);
       if (o) {
         this.host.select({ k: "obj", id: o.id });
         this.drag = { k: "move", id: o.id, from: d, x, y, o, dup: e.altKey };
         return;
       }
-      const el = this.elemAt(x, y);
-      if (el) { this.drag = { k: "tap", x, y, el }; return; }
-      this.drag = { k: "area", x, y, pts: null };
+      // A click (words, or a part) or, dragged, a part moved or an area chosen.
+      this.drag = { k: "tap", x, y, el: this.elemAt(x, y) };
       return;
     }
     if (tool === "text") {
@@ -279,11 +283,14 @@ export class Stage {
     const g = this.drag;
     const [x, y] = this.toDoc(sx, sy);
     if (!g) { this.hoverAt(sx, sy, x, y); return; }
+    if (g.k !== "tap") this.host.dragging();
     const d = this.host.doc();
     switch (g.k) {
       case "pan": this.px = g.px + sx - g.x; this.py = g.py + sy - g.y; this.autoFit = false; this.apply(); return;
       case "tap": {
-        if (Math.hypot(x - g.x, y - g.y) * this.z < 4 || !g.el) return;
+        if (Math.hypot(x - g.x, y - g.y) * this.z < 4) return;
+        // Dragged from where there's no part: an area chosen.
+        if (!g.el) { this.drag = { k: "area", x: g.x, y: g.y, pts: null }; this.move(e); return; }
         // Dragging a part that wasn't chosen yet: chosen and lifted at once.
         const s: Sel = { k: "el", id: g.el.id };
         this.host.select(s);
@@ -380,12 +387,13 @@ export class Stage {
     const shown = this.shownDoc();
     switch (g.k) {
       case "tap": {
-        // A click on a line of text: typing in it at once (as a page's own text would be).
-        if (g.el?.kind === "text" && this.host.readable(g.el)) { this.host.prime(); this.host.select({ k: "el", id: g.el.id }); this.host.retype(g.el, [x, y]); break; }
-        // Anything else: the part under it, or (clicked again) the box round it.
+        // A click: the part under it chosen at once (clicked again, the box round it), so a key
+        // pressed right after acts on it; then the words there, if any, opened for typing as a
+        // page's own text would be (Editor.clickText, which finds them from the click).
         const s = this.host.sel();
         if (g.el && s?.k === "el" && s.id === g.el.id && g.el.parent) this.host.select({ k: "el", id: g.el.parent });
         else this.host.select(g.el ? { k: "el", id: g.el.id } : null);
+        if (this.host.tool() === "select") { this.host.prime(); this.host.clickText(x, y, g.el); }
         break;
       }
       case "move": {
@@ -407,9 +415,10 @@ export class Stage {
       }
       case "lift": {
         if (!g.started) {
-          const el = g.s?.k === "el" ? this.host.elems().find((q) => q.id === (g.s as { id: number }).id) : null;
-          if (el?.kind === "text" && this.host.readable(el) && !this.elemInside(el, x, y)) { this.host.prime(); this.host.retype(el, [x, y]); break; }
+          // A click on the chosen part: the part inside or round it chosen at once; words there
+          // then opened for typing.
           if (g.s?.k === "el") this.tapAgain(g.s.id, x, y);
+          if (g.s?.k === "el" && this.host.tool() === "select") { this.host.prime(); this.host.clickText(x, y, this.elemAt(x, y)); }
           break;
         }
         if (g.id) {
@@ -483,6 +492,9 @@ export class Stage {
     if (o?.kind === "text") { this.host.select({ k: "obj", id: o.id }); this.host.editText(o.id, [x, y]); return; }
     const retyped = d.objects.find((q) => q.kind === "text" && q.orig !== undefined && !draws(q) && inRect(frameOf(q)!, x, y, 2));
     if (retyped) { this.host.select({ k: "obj", id: retyped.id }); this.host.editText(retyped.id, [x, y]); return; }
+    // Its first click has already gone to the words there (Editor.clickText): the same again, which
+    // that one being worked out takes as where the caret goes.
+    if (t === "select") { this.host.clickText(x, y, this.elemAt(x, y)); return; }
     const el = this.elemAt(x, y);
     if (el?.kind === "text") this.host.retype(el, [x, y]);
   };

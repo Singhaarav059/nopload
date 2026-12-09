@@ -5655,5 +5655,13 @@
 "Move and select": "Μετακίνηση και επιλογή",
 "Pick a part": "Επιλογή τμήματος",
 "Shapes and lines": "Σχήματα και γραμμές",
-"Fix up": "Διόρθωση"
+"Fix up": "Διόρθωση",
+"Translate into": "Μετάφραση σε",
+"Translate the text": "Μετάφραση του κειμένου",
+"Translating…": "Γίνεται μετάφραση…",
+"No text was read in this picture.": "Δεν διαβάστηκε κείμενο σε αυτή την εικόνα.",
+"This browser can't translate on this device. Chrome on a computer can.": "Αυτό το πρόγραμμα περιήγησης δεν μπορεί να μεταφράσει σε αυτή τη συσκευή. Το Chrome σε υπολογιστή μπορεί.",
+"Type over it": "Γράψτε από πάνω",
+"Couldn't read this text. Choose Type over it to replace it.": "Αυτό το κείμενο δεν διαβάστηκε. Επιλέξτε «Γράψτε από πάνω» για να το αντικαταστήσετε.",
+"Read with low confidence. Check the words before you keep them.": "Διαβάστηκε με χαμηλή βεβαιότητα. Ελέγξτε τις λέξεις πριν τις κρατήσετε."
 }

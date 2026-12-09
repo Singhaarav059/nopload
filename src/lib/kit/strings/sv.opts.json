@@ -5655,5 +5655,13 @@
 "Move and select": "Flytta och markera",
 "Pick a part": "Välj en del",
 "Shapes and lines": "Former och linjer",
-"Fix up": "Fixa till"
+"Fix up": "Fixa till",
+"Translate into": "Översätt till",
+"Translate the text": "Översätt texten",
+"Translating…": "Översätter…",
+"No text was read in this picture.": "Ingen text lästes i den här bilden.",
+"This browser can't translate on this device. Chrome on a computer can.": "Den här webbläsaren kan inte översätta på den här enheten. Chrome på en dator kan.",
+"Type over it": "Skriv över",
+"Couldn't read this text. Choose Type over it to replace it.": "Texten kunde inte läsas. Välj Skriv över för att ersätta den.",
+"Read with low confidence. Check the words before you keep them.": "Lästes med låg säkerhet. Kontrollera orden innan du behåller dem."
 }

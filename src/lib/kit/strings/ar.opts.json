@@ -5655,5 +5655,13 @@
 "Move and select": "تحريك وتحديد",
 "Pick a part": "اختيار جزء",
 "Shapes and lines": "أشكال وخطوط",
-"Fix up": "تحسين"
+"Fix up": "تحسين",
+"Translate into": "ترجمة إلى",
+"Translate the text": "ترجمة النص",
+"Translating…": "جارٍ الترجمة…",
+"No text was read in this picture.": "لم تُقرأ أي نصوص في هذه الصورة.",
+"This browser can't translate on this device. Chrome on a computer can.": "لا يستطيع هذا المتصفح الترجمة على هذا الجهاز. يستطيع ذلك Chrome على الكمبيوتر.",
+"Type over it": "اكتب فوقه",
+"Couldn't read this text. Choose Type over it to replace it.": "تعذّرت قراءة هذا النص. اختر «اكتب فوقه» لاستبداله.",
+"Read with low confidence. Check the words before you keep them.": "قُرئ بثقة منخفضة. تحقّق من الكلمات قبل الإبقاء عليها."
 }

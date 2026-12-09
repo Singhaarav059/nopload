@@ -178,6 +178,40 @@ await suite(async ({ name, browser, test: run }) => {
     });
   }
 
+  // The same poster saved the ways people's files come: a rough JPEG, and enlarged. Each heading,
+  // clicked, opens with its words: lines are found from the click, not from a look at the whole
+  // picture that compression and scale can throw off.
+  for (const [label, scale, q] of [["JPEG 70%", 1, 0.7], ["enlarged 1.6× JPEG", 1.6, 0.85]]) {
+    await test(`poster saved as ${label}: every heading opens with its words`, async () => {
+      const shot = await render(browser, "poster", {}, 1);
+      const p2 = await browser.newPage();
+      const b64 = await p2.evaluate(async ({ s, scale, q }) => {
+        const bm = await createImageBitmap(await (await fetch(`data:image/png;base64,${s}`)).blob());
+        const c = new OffscreenCanvas(Math.round(bm.width * scale), Math.round(bm.height * scale)); c.getContext("2d").drawImage(bm, 0, 0, c.width, c.height);
+        const a = new Uint8Array(await (await c.convertToBlob({ type: "image/jpeg", quality: q })).arrayBuffer());
+        let t = ""; for (let i = 0; i < a.length; i += 8192) t += String.fromCharCode(...a.subarray(i, i + 8192)); return btoa(t);
+      }, { s: shot.buffer.toString("base64"), scale, q });
+      await p2.close();
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      try {
+        await load(page, { name: "poster.jpg", mimeType: "image/jpeg", buffer: Buffer.from(b64, "base64") });
+        const rows = [];
+        for (const key of ["session", "title", "on", "topic", "by"]) {
+          const b = shot.boxes[key], want = FIXTURES.poster.words[key];
+          const p = await at(page, (b.x + b.w * 0.3) * scale, (b.y + b.h / 2) * scale);
+          await page.mouse.click(p[0], p[1]);
+          await page.waitForFunction(() => document.activeElement?.matches(".shot-type[data-editing]"), null, { timeout: 30000 });
+          const got = await page.evaluate(() => document.activeElement.value);
+          rows.push(`${key}: "${got}"`);
+          if (!got.replace(/\s+/g, "").startsWith(want.replace(/\s+/g, ""))) throw new Error(`${key} opened as "${got}", not "${want}"`);
+          await page.keyboard.press("Escape");
+          await page.waitForFunction(() => !document.querySelector(".shot-type[data-editing]"), null, { timeout: 10000 });
+        }
+        return rows.join("; ");
+      } finally { await page.close(); }
+    });
+  }
+
   // One click (or a tap on a phone) on a line types in it, and what is typed straight after the
   // click, while the line's font is still being matched, isn't lost.
   await test("one click or tap on a line types in it; typing at once is kept", async () => {

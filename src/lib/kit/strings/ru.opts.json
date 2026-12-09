@@ -5655,5 +5655,13 @@
 "Move and select": "Перемещение и выбор",
 "Pick a part": "Выбрать часть",
 "Shapes and lines": "Фигуры и линии",
-"Fix up": "Исправление"
+"Fix up": "Исправление",
+"Translate into": "Перевести на",
+"Translate the text": "Перевести текст",
+"Translating…": "Перевод…",
+"No text was read in this picture.": "На этом изображении не прочитано текста.",
+"This browser can't translate on this device. Chrome on a computer can.": "Этот браузер не может переводить на этом устройстве. Chrome на компьютере может.",
+"Type over it": "Написать поверх",
+"Couldn't read this text. Choose Type over it to replace it.": "Этот текст не удалось прочитать. Выберите «Написать поверх», чтобы заменить его.",
+"Read with low confidence. Check the words before you keep them.": "Прочитано с низкой уверенностью. Проверьте слова, прежде чем оставить их."
 }

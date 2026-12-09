@@ -5655,5 +5655,13 @@
 "Move and select": "جابه‌جایی و انتخاب",
 "Pick a part": "انتخاب بخشی از تصویر",
 "Shapes and lines": "شکل‌ها و خطوط",
-"Fix up": "اصلاح"
+"Fix up": "اصلاح",
+"Translate into": "ترجمه به",
+"Translate the text": "ترجمهٔ متن",
+"Translating…": "در حال ترجمه…",
+"No text was read in this picture.": "هیچ متنی در این تصویر خوانده نشد.",
+"This browser can't translate on this device. Chrome on a computer can.": "این مرورگر روی این دستگاه نمی‌تواند ترجمه کند. Chrome روی رایانه می‌تواند.",
+"Type over it": "روی آن بنویسید",
+"Couldn't read this text. Choose Type over it to replace it.": "این متن خوانده نشد. برای جایگزینی آن «روی آن بنویسید» را انتخاب کنید.",
+"Read with low confidence. Check the words before you keep them.": "با اطمینان کم خوانده شد. پیش از نگه داشتن، کلمه‌ها را بررسی کنید."
 }

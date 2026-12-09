@@ -5655,5 +5655,13 @@
 "Move and select": "Pindah dan pilih",
 "Pick a part": "Pilih bagian",
 "Shapes and lines": "Bentuk dan garis",
-"Fix up": "Perbaiki"
+"Fix up": "Perbaiki",
+"Translate into": "Terjemahkan ke",
+"Translate the text": "Terjemahkan teks",
+"Translating…": "Menerjemahkan…",
+"No text was read in this picture.": "Tidak ada teks yang terbaca di gambar ini.",
+"This browser can't translate on this device. Chrome on a computer can.": "Browser ini tidak bisa menerjemahkan di perangkat ini. Chrome di komputer bisa.",
+"Type over it": "Ketik di atasnya",
+"Couldn't read this text. Choose Type over it to replace it.": "Teks ini tidak bisa dibaca. Pilih Ketik di atasnya untuk menggantinya.",
+"Read with low confidence. Check the words before you keep them.": "Terbaca dengan keyakinan rendah. Periksa kata-katanya sebelum Anda menyimpannya."
 }

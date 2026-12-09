@@ -5655,5 +5655,13 @@
 "Move and select": "সরান ও নির্বাচন",
 "Pick a part": "অংশ বাছুন",
 "Shapes and lines": "আকার ও রেখা",
-"Fix up": "ঠিক করুন"
+"Fix up": "ঠিক করুন",
+"Translate into": "যে ভাষায় অনুবাদ",
+"Translate the text": "লেখা অনুবাদ করুন",
+"Translating…": "অনুবাদ হচ্ছে…",
+"No text was read in this picture.": "এই ছবিতে কোনো লেখা পড়া যায়নি।",
+"This browser can't translate on this device. Chrome on a computer can.": "এই ব্রাউজার এই ডিভাইসে অনুবাদ করতে পারে না। কম্পিউটারে Chrome পারে।",
+"Type over it": "এর ওপর লিখুন",
+"Couldn't read this text. Choose Type over it to replace it.": "এই লেখা পড়া যায়নি। বদলাতে «এর ওপর লিখুন» বেছে নিন।",
+"Read with low confidence. Check the words before you keep them.": "কম নিশ্চয়তায় পড়া হয়েছে। রাখার আগে শব্দগুলো মিলিয়ে নিন।"
 }

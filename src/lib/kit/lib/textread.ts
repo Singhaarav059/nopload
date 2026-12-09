@@ -163,3 +163,22 @@ function turnsOf(clusters: Cluster[], upright: LineRead[]): Turn[] {
   }
   return groups.sort((a, b) => b.long - a.long).slice(0, 6).map(({ angle, boxes }) => ({ angle, boxes }));
 }
+
+// One line already cut out (black letters on white, textpick.ts) read: as a line, then as raw
+// text when that isn't sure. A reader per language is kept for the next line.
+const lineReaders = new Map<string, Promise<{ line: Awaited<ReturnType<(typeof import("../../pdf/ocr"))["engine"]["create"]>>; raw: Awaited<ReturnType<(typeof import("../../pdf/ocr"))["engine"]["create"]>> }>>();
+export async function readLineImage(image: { w: number; h: number; data: Uint8Array }, lang: string): Promise<{ text: string; conf: number }> {
+  let r = lineReaders.get(lang);
+  if (!r) {
+    r = import("../../pdf/ocr").then(async ({ engine }) => ({ line: await engine.create(lang, 1, undefined, LINE), raw: await engine.create(lang, 1, undefined, RAW) }));
+    lineReaders.set(lang, r);
+    r.catch(() => lineReaders.delete(lang));
+  }
+  const { line, raw } = await r;
+  let best = textOf(await line.recognise(image));
+  if (!meaningful(best) || best.conf < 70) {
+    const again = textOf(await raw.recognise(image));
+    if (meaningful(again) && (!meaningful(best) || again.conf > best.conf + 5)) best = again;
+  }
+  return best;
+}

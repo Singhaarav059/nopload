@@ -5655,5 +5655,13 @@
 "Move and select": "ย้ายและเลือก",
 "Pick a part": "เลือกบางส่วน",
 "Shapes and lines": "รูปร่างและเส้น",
-"Fix up": "แก้ไขภาพ"
+"Fix up": "แก้ไขภาพ",
+"Translate into": "แปลเป็น",
+"Translate the text": "แปลข้อความ",
+"Translating…": "กำลังแปล…",
+"No text was read in this picture.": "ไม่พบข้อความที่อ่านได้ในภาพนี้",
+"This browser can't translate on this device. Chrome on a computer can.": "เบราว์เซอร์นี้แปลบนอุปกรณ์นี้ไม่ได้ Chrome บนคอมพิวเตอร์แปลได้",
+"Type over it": "พิมพ์ทับ",
+"Couldn't read this text. Choose Type over it to replace it.": "อ่านข้อความนี้ไม่ได้ เลือก «พิมพ์ทับ» เพื่อแทนที่",
+"Read with low confidence. Check the words before you keep them.": "อ่านได้โดยไม่ค่อยมั่นใจ ตรวจคำก่อนเก็บไว้"
 }

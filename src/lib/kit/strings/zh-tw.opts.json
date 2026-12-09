@@ -5655,5 +5655,13 @@
 "Move and select": "移動與選取",
 "Pick a part": "選取局部",
 "Shapes and lines": "形狀和線條",
-"Fix up": "修飾"
+"Fix up": "修飾",
+"Translate into": "翻譯成",
+"Translate the text": "翻譯文字",
+"Translating…": "正在翻譯…",
+"No text was read in this picture.": "這張圖片中沒有讀到文字。",
+"This browser can't translate on this device. Chrome on a computer can.": "此瀏覽器無法在本裝置上翻譯。電腦上的 Chrome 可以。",
+"Type over it": "在上面輸入",
+"Couldn't read this text. Choose Type over it to replace it.": "無法讀取這段文字。選擇「在上面輸入」來取代它。",
+"Read with low confidence. Check the words before you keep them.": "辨識把握較低。保留前請檢查文字。"
 }

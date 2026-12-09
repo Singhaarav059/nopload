@@ -40,7 +40,7 @@ function candidates(): Cand[] {
   return (fams = out);
 }
 
-export function fitLine(cover: Float32Array, w: number, h: number, text: string, opts: { top: number; base: number; ink?: string }): Fit {
+export function fitLine(cover: Float32Array, w: number, h: number, text: string, opts: { top: number; base: number; ink?: string; faces?: [string, string][] }): Fit {
   const words = text.trim();
   const E = engine();
   const c = new OffscreenCanvas(w, h), g = c.getContext("2d", { willReadFrequently: true })!;
@@ -62,6 +62,18 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
     y0 = Math.min(y0, Math.round(opts.top)); y1 = Math.max(y1, Math.round(opts.base) - 1);
   }
   const obsW = x1 - x0 + 1, obsH = y1 - y0 + 1, n = [...words].length;
+  // Big lettering is matched at a smaller size (its capitals ~64 px), where every try costs a
+  // fraction: its shape is all there, and the answer scales back exactly.
+  if (obsH > 96) {
+    const f = 64 / obsH, sw = Math.max(1, Math.round(w * f)), sh = Math.max(1, Math.round(h * f)), small = new Float32Array(sw * sh);
+    for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) {
+      let sum = 0, cnt = 0;
+      for (let y = Math.floor(j / f); y < Math.min(h, Math.floor((j + 1) / f)); y++) for (let x = Math.floor(i / f); x < Math.min(w, Math.floor((i + 1) / f)); x++) { sum += cover[y * w + x]; cnt++; }
+      small[j * sw + i] = cnt ? sum / cnt : 0;
+    }
+    const r = fitLine(small, sw, sh, text, { ...opts, top: opts.top * f, base: opts.base * f });
+    return { ...r, size: r.size / f, ls: r.ls / f, ox: r.ox / f, oy: r.oy / f, dpr: 1 };
+  }
 
   // `lg`: drawn the way pages draw text of 20 px and up (kerning and ligatures on).
   const render = (cand: Cand, weight: number, size: number, ls: number, ox: number, oy: number, lg: boolean, k = 1) => {
@@ -141,7 +153,15 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
   // The "legible" drawing too where the type could be big enough for the canvas's default to
   // stop matching the page (engine.ts; a little under, as the size is still a guess).
   const mayLegible = (cand: Cand, size: number) => size >= legibleFrom(cand.family) * 0.85;
-  for (const cand of candidates()) for (const weight of [400, 500, 600, 700]) for (const [k, lg] of ks.flatMap((k) => (mayLegible(cand, (obsH * 1.15) / k) ? [[k, false], [k, true]] : [[k, false]]) as [number, boolean][])) {
+  // The device's fonts and the served ones (fonts.ts matchFaces), which every device has.
+  // A served clone only where the device lacks the original it was drawn to stand in for.
+  // (A served clone only where the device has no font of its kind: a phone without Times or
+  // Georgia gets the serif clones; a computer with them matches its own.)
+  const KIND: Record<string, string[]> = { tinos: ['"Times New Roman"', "Georgia"], caladea: ['"Times New Roman"', "Georgia", "Cambria"], arimo: ["Arial", "Helvetica"], carlito: ["Arial", "Helvetica", "Calibri"], cousine: ['"Courier New"', "Menlo", "Consolas"] };
+  const cands = [...candidates(), ...(opts.faces ?? []).filter(([k, f]) => !candidates().some((c) => c.family === f) && !(KIND[k] ?? []).some((o) => installed(o))).map(([font, family]) => ({ font, family }))];
+  const served = new Set((opts.faces ?? []).map(([k]) => k));
+  // (Served faces come in 400 and 700 only: other weights would draw one of those again.)
+  for (const cand of cands) for (const weight of served.has(cand.font) ? [400, 700] : [400, 500, 600, 700]) for (const [k, lg] of ks.flatMap((k) => (mayLegible(cand, (obsH * 1.15) / k) ? [[k, false], [k, true]] : [[k, false]]) as [number, boolean][])) {
     const p = guess(cand, weight, lg, k);
     if (p) firsts.push(score(p));
   }
@@ -179,7 +199,11 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
   // Slanted: the leading families in italic, where upright doesn't already match (a poster's
   // headings often are).
   if (best.e > 0.002) {
-    for (const p0 of lead.slice(0, 2)) for (const weight of [p0.weight, 700]) {
+    // The leading text faces (scripts lean of themselves; their italic isn't a thing).
+    const script = /cursive|Comic/i;
+    const textLead: P[] = [];
+    for (const p of firsts) { if (!script.test(p.cand.family) && !textLead.some((q) => q.cand.family === p.cand.family)) textLead.push(p); if (textLead.length === 3) break; }
+    for (const p0 of textLead) for (const weight of [p0.weight, 700]) {
       const p = guess({ ...p0.cand, italic: true }, weight, p0.lg, p0.k);
       if (!p) continue;
       const q = refine(score(p));
