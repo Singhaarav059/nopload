@@ -77,6 +77,8 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
   const elemsRef = useRef<Elem[]>([]);
   const reads = useRef(new Map<number, string>());
   const readDone = useRef<Promise<void> | null>(null);
+  // Whether the reading of the picture's text has finished (then only lines read can be retyped).
+  const readOver = useRef(false);
   const [reading, setReading] = useState<Reading>({ state: "finding", lang: "eng" });
   const [editing, setEditing] = useState<string | null>(null);
   // The document with the text being typed (shown, not yet in history).
@@ -152,6 +154,10 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     if (!edit.current) { edit.current = { id, before: docRef.current, work: d, retype: o.orig !== undefined }; setWork(d); }
     setEditing(id);
     const box = ta.current!;
+    // Typed while the line was being matched (the box had focus from the click): kept.
+    const typed = box.dataset.wait ? box.value.replace(/\n/g, "") : "", all = !!box.dataset.all;
+    delete box.dataset.wait; delete box.dataset.all;
+    box.dataset.editing = "1";
     box.value = o.text;
     let k = o.text.length;
     if (at) {
@@ -163,7 +169,12 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
       k = L.lines.slice(0, i).reduce((n, l) => n + l.length + 1, 0) + c;
     }
     let s = at ? k : 0, e = k;
-    if (word) {
+    if (typed || all) {
+      const a = all ? 0 : k, b = all ? o.text.length : k;
+      box.value = o.text.slice(0, a) + typed + o.text.slice(b);
+      k = a + typed.length; s = k; e = k;
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    } else if (word) {
       // The word round the caret.
       const v = o.text, isW = (ch: string) => /[\p{L}\p{N}_'’-]/u.test(ch);
       s = k; e = k;
@@ -183,6 +194,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     const E = edit.current;
     if (!E) return;
     edit.current = null;
+    if (ta.current) delete ta.current.dataset.editing;
     setWork(null);
     setEditing(null);
     const o = find(E.work, E.id) as TextO | null;
@@ -326,17 +338,29 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
 
   // Retyping a line of the picture: its look matched, then typed in place.
   const retype = useCallback(async (el: Elem, at: Pt) => {
+    // Already being matched (the second click of a double click, a tap while it works): that one
+    // goes on; already open for typing: the caret moves.
+    if (retyping.current === el.id) { retypeAt.current = at; return; }
+    const mine = fits.current.get(el.id)?.id;
+    if (mine !== undefined && edit.current?.id === mine) { editText(mine, at); return; }
+    retyping.current = el.id; retypeAt.current = at;
+    try { await retypeRef.current!(el); } finally { if (retyping.current === el.id) retyping.current = null; }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const retyping = useRef<number | null>(null), retypeAt = useRef<Pt>([0, 0]), retypeRef = useRef<((el: Elem) => Promise<void>) | null>(null);
+  const retypeNow = useCallback(async (el: Elem) => {
+    const at = (): Pt => retypeAt.current;
     const d = docRef.current;
     // This line's own retyped text, if it has one (another line's, bigger, can reach over it).
     const mine = fits.current.get(el.id)?.id;
     const have = d.objects.find((o) => o.kind === "text" && o.orig !== undefined && (mine !== undefined ? o.id === mine : inRect(frameOf(o)!, el.x + el.w / 2, el.y + el.h / 2, 2)));
-    if (have) { select({ k: "obj", id: have.id }); editText(have.id, at); return; }
+    if (have) { select({ k: "obj", id: have.id }); editText(have.id, at()); return; }
     let obj = fits.current.get(el.id);
     if (!obj) {
       setNote(t("Matching the line's font…"));
       if (!reads.current.has(el.id) && readDone.current) await readDone.current;
       const words = reads.current.get(el.id);
-      if (!words) { setNote(t("Couldn't read this line. Try the Text tool to type over it.")); return; }
+      if (!words) { ta.current?.blur(); setNote(t("Couldn't read this line. Try the Text tool to type over it.")); return; }
       if (el.angle && el.up) { obj = await turnedLine(el, words); fits.current.set(el.id, obj); setNote(""); }
     }
     if (!obj) {
@@ -362,8 +386,9 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     setWork(work);
     show(work);
     select({ k: "obj", id: obj.id });
-    editText(obj.id, at);
+    editText(obj.id, at());
   }, [editText, endEdit, select, show, t]);
+  useEffect(() => { retypeRef.current = retypeNow; }, [retypeNow]);
 
 
   // Recolouring: the colour under a point (or a chosen box's surface).
@@ -391,6 +416,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     const st = new Stage(pane.current!, board.current!, svg.current!, ta.current!, {
       doc: () => docRef.current, preview, commit, elems: () => elemsRef.current, tool: () => toolRef.current, setTool, sel: () => selRef.current, select,
       style: () => styleRef.current, lift, lifted, retype: (el, at) => void retype(el, at), editText, endEdit,
+      readable: (el) => !readOver.current || reads.current.has(el.id), prime: () => { const b = ta.current; if (!b || edit.current) return; b.value = ""; b.dataset.wait = "1"; delete b.dataset.all; b.focus({ preventScroll: true }); },
       editing: () => (edit.current ? { id: edit.current.id, ...caretRef.current } : null), recolorAt: (p) => void recolorAt(p),
       crop: () => cropRef.current, setCrop: (r) => { cropRef.current = r; setCropBoxS(r); }, onZoom: (z) => setZoom(z),
     });
@@ -406,6 +432,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     const d = docRef.current, base = asset(d.base);
     setReading({ state: "reading", lang });
     const stop = new AbortController();
+    readOver.current = false;
     const job = (async () => {
       try {
         const { readEachLine } = await import("@/lib/kit/lib/textread");
@@ -436,7 +463,13 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
           for (const p of ps) for (const q of qs) n += Math.max(0, Math.min(p[2], q[2]) - Math.max(p[0], q[0]) + 1) * Math.max(0, Math.min(p[3], q[3]) - Math.max(p[1], q[1]) + 1);
           return n;
         };
-        for (const r of got.filter((r) => !r.line.angle)) {
+        // Readings of a drawing (magnets read as "® 4 <3 2"): few letters, mostly marks, unsure.
+        const words = (r: (typeof got)[number]) => {
+          const t = r.text.replace(/\s/g, ""), al = (t.match(/[\p{L}\p{N}]/gu) ?? []).length;
+          if (al / Math.max(1, t.length) < 0.6) return false;
+          return al >= 4 || r.conf >= 85;
+        };
+        for (const r of got.filter((r) => !r.line.angle && words(r))) {
           const l = r.line, cx = l.x + l.w / 2, cy = l.y + l.h / 2;
           let best: Elem | null = null, score = 0;
           for (const el of level) {
@@ -468,8 +501,14 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
           map.set(id, text.replace(/\s+/g, " ").trim());
         }
         reads.current = map;
+        // What was taken for a line but reads as nothing (a drawing, a pattern) is a picture part.
+        if (elemsRef.current.some((e) => e.kind === "text" && !e.angle && !map.has(e.id))) {
+          elemsRef.current = elemsRef.current.map((e) => (e.kind === "text" && !e.angle && !map.has(e.id) ? { ...e, kind: "icon" as const } : e));
+          setElems(elemsRef.current);
+        }
+        readOver.current = true;
         setReading({ state: "done", lang });
-      } catch { setReading({ state: "failed", lang }); }
+      } catch { readOver.current = true; setReading({ state: "failed", lang }); }
     })();
     readDone.current = job;
     return job;
@@ -705,6 +744,9 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
         <textarea ref={ta} className="shot-type" aria-label={t("Text")} spellCheck={false} autoCapitalize="off" autoComplete="off"
           onInput={onType} onSelect={onType} onKeyUp={onType}
           onKeyDown={(e) => {
+            const w = e.currentTarget.dataset;
+            if (w.wait && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") w.all = "1";
+            if (w.wait && e.key === "Escape") { delete w.wait; delete w.all; e.currentTarget.blur(); }
             if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey || edit.current?.retype))) { e.preventDefault(); endEdit(); }
             e.stopPropagation();
           }}

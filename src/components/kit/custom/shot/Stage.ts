@@ -27,6 +27,10 @@ export interface Host {
   lift(s: Sel): Promise<Lifted | null>;
   lifted(s: Sel): void;
   retype(el: Elem, at: Pt): void;
+  // Whether a line of the picture can be retyped (read, or still being read).
+  readable(el: Elem): boolean;
+  // Focus the typing box now, inside the click: a phone opens its keyboard only then.
+  prime(): void;
   editText(id: string, at?: Pt, word?: boolean): void;
   editing(): { id: string; s: number; e: number } | null;
   endEdit(): void;
@@ -373,14 +377,17 @@ export class Stage {
     const shown = this.shownDoc();
     switch (g.k) {
       case "tap": {
-        // A click: the part under it, or (clicked again) the box round it.
+        // A click on a line of text: typing in it at once (as a page's own text would be).
+        if (g.el?.kind === "text" && this.host.readable(g.el)) { this.host.prime(); this.host.select({ k: "el", id: g.el.id }); this.host.retype(g.el, [x, y]); break; }
+        // Anything else: the part under it, or (clicked again) the box round it.
         const s = this.host.sel();
         if (g.el && s?.k === "el" && s.id === g.el.id && g.el.parent) this.host.select({ k: "el", id: g.el.parent });
         else this.host.select(g.el ? { k: "el", id: g.el.id } : null);
         break;
       }
       case "move": {
-        if (shown === g.from) break;
+        // A click (no drag) on text: typing in it.
+        if (shown === g.from) { if (g.o.kind === "text" && this.host.tool() === "select") { this.host.prime(); this.host.editText(g.o.id, [x, y]); } break; }
         this.host.commit(shown, g.dup ? "Duplicate" : "Move");
         if (g.dup) this.host.select({ k: "obj", id: `${g.id}c` });
         break;
@@ -396,7 +403,12 @@ export class Stage {
         break;
       }
       case "lift": {
-        if (!g.started) { if (g.s?.k === "el") this.tapAgain(g.s.id, x, y); break; }
+        if (!g.started) {
+          const el = g.s?.k === "el" ? this.host.elems().find((q) => q.id === (g.s as { id: number }).id) : null;
+          if (el?.kind === "text" && this.host.readable(el) && !this.elemInside(el, x, y)) { this.host.prime(); this.host.retype(el, [x, y]); break; }
+          if (g.s?.k === "el") this.tapAgain(g.s.id, x, y);
+          break;
+        }
         if (g.id) {
           this.host.commit(shown, g.copy ? "Copy" : "Move");
           this.host.lifted(g.s);
@@ -434,6 +446,8 @@ export class Stage {
     }
     this.redraw();
   };
+  // A smaller part of the picture inside this one under the point.
+  private elemInside(el: Elem, x: number, y: number) { const u = this.elemAt(x, y); return !!u && u.id !== el.id && this.isAncestor(el.id, u); }
   private tapAgain(id: number, x: number, y: number) {
     // A click on the chosen part: its box (if the click is in that box), else the part under it.
     const el = this.host.elems().find((q) => q.id === id);
@@ -580,8 +594,14 @@ export class Stage {
       for (const [hx, hy] of [[cx, cy], [ex, cy], [cx, ey], [ex, ey], [(cx + ex) / 2, cy], [(cx + ex) / 2, ey], [cx, (cy + ey) / 2], [ex, (cy + ey) / 2]]) parts.push(`<rect class="sh-h" x="${esc(hx - 5)}" y="${esc(hy - 5)}" width="10" height="10" rx="2"/>`);
       parts.push(`<text class="sh-size" x="${esc(cx + 6)}" y="${esc(cy - 8)}">${Math.round(c.w)} × ${Math.round(c.h)}</text>`);
     }
-    // Hover.
+    // Every line of the picture that can be retyped, lightly outlined: what clicking will edit.
     const s = this.host.sel();
+    if (tool === "select" && !this.drag && !this.host.editing()) for (const el of this.host.elems()) {
+      if (el.kind !== "text" || el.angle || !this.host.readable(el) || (s?.k === "el" && s.id === el.id)) continue;
+      if (d.objects.some((o) => o.kind === "text" && o.orig !== undefined && inRect(frameOf(o)!, el.x + el.w / 2, el.y + el.h / 2))) continue;
+      parts.push(rect(el, "sh-txt"));
+    }
+    // Hover.
     if (this.hover && !this.drag && !(s && JSON.stringify(s) === JSON.stringify(this.hover))) {
       if (this.hover.k === "obj") { const o = find(d, this.hover.id); if (o) parts.push(objOutline(o, "sh-hover")); }
       else { const el = this.host.elems().find((q) => q.id === (this.hover as { id: number }).id); if (el) parts.push(rect(el, `sh-hover sh-el-${el.kind}`)); }

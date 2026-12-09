@@ -30,7 +30,7 @@ export const toolByKey = (k: string) => TOOLS.find((t) => t.key.toLowerCase() ==
 
 // What a tool does, said in the status line while it's on.
 export const HINTS: Record<Tool, string> = {
-  select: N_("Click anything in the picture to pick it, drag to move it, double-click text to retype it"),
+  select: N_("Click text to edit it. Click anything else to pick it, drag to move it"),
   area: N_("Drag a box round any part, then drag it, copy it or press Delete"),
   lasso: N_("Draw round any part, then drag it, copy it or press Delete"),
   text: N_("Click text in the picture to retype it, or anywhere else to add text"),

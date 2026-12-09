@@ -667,6 +667,7 @@ img.sl-el { object-fit: fill; user-select: none; -webkit-user-drag: none; }
 .shot-canvas { position: absolute; display: block; }
 .shot-over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .shot-over .sh-hover { fill: none; stroke: var(--sh-sel); stroke-width: 1.25; stroke-opacity: .7; }
+.shot-over .sh-txt { fill: none; stroke: var(--sh-sel); stroke-width: 1; stroke-opacity: .45; stroke-dasharray: 3 3; }
 .shot-over .sh-sel { fill: color-mix(in srgb, var(--sh-sel) 6%, transparent); stroke: var(--sh-sel); stroke-width: 1.5; }
 .shot-over .sh-edit { fill: none; stroke: var(--sh-sel); stroke-width: 1; stroke-dasharray: 3 3; }
 .shot-over polyline.sh-sel, .shot-over polyline.sh-hover { fill: none; stroke-dasharray: 4 3; }

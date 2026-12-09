@@ -83,7 +83,7 @@ await suite(async ({ name, browser, test: run }) => {
         const before = await layoutBoxes(page);
         const t0 = Date.now();
         await page.mouse.dblclick(p[0], p[1]);
-        await page.waitForFunction(() => document.activeElement?.classList.contains("shot-type"), null, { timeout: 30000 });
+        await page.waitForFunction(() => document.activeElement?.matches(".shot-type[data-editing]"), null, { timeout: 30000 });
         const ready = Date.now() - t0;
         if ((await layoutBoxes(page)) !== before) throw new Error("the layout moved when a line was chosen");
         await page.keyboard.press("ControlOrMeta+a");
@@ -133,17 +133,43 @@ await suite(async ({ name, browser, test: run }) => {
           const b = shot.boxes[key], want = FIXTURES.poster.words[key];
           const p = await at(page, b.x + b.w / 2, b.y + b.h / 2);
           await page.mouse.dblclick(p[0], p[1]);
-          await page.waitForFunction(() => document.activeElement?.classList.contains("shot-type"), null, { timeout: 30000 });
+          await page.waitForFunction(() => document.activeElement?.matches(".shot-type[data-editing]"), null, { timeout: 30000 });
           const got = await page.evaluate(() => document.activeElement.value);
           rows.push(`${key}: "${got}"`);
           if (got.replace(/\s+/g, "") !== want.replace(/\s+/g, "")) throw new Error(`${key} opened as "${got}", not "${want}"`);
           await page.keyboard.press("Escape");
-          await page.waitForFunction(() => !document.activeElement?.classList.contains("shot-type"), null, { timeout: 10000 });
+          await page.waitForFunction(() => !document.querySelector(".shot-type[data-editing]"), null, { timeout: 10000 });
         }
         return rows.join("; ");
       } finally { await page.close(); }
     });
   }
+
+  // One click (or a tap on a phone) on a line types in it, and what is typed straight after the
+  // click, while the line's font is still being matched, isn't lost.
+  await test("one click or tap on a line types in it; typing at once is kept", async () => {
+    const rows = [];
+    for (const touch of [false, true]) {
+      const ctx = await browser.newContext(touch ? { viewport: { width: 412, height: 860 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width: 1280, height: 900 } });
+      const page = await ctx.newPage();
+      try {
+        const shot = await render(browser, "poster", {}, 1);
+        await load(page, shot);
+        await readDone(page);
+        const b = shot.boxes.topic, p = await at(page, b.x + b.w / 2, b.y + b.h / 2);
+        if (touch) await page.touchscreen.tap(p[0], p[1]); else await page.mouse.click(p[0], p[1]);
+        // Straight away: select all and type, before the editing is ready.
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.type("Electric Charges");
+        await page.waitForFunction(() => document.activeElement?.matches(".shot-type[data-editing]"), null, { timeout: 30000 });
+        await page.waitForTimeout(200);
+        const v = await page.evaluate(() => document.activeElement.value);
+        rows.push(`${touch ? "tap" : "click"}: "${v}"`);
+        if (v !== "Electric Charges") throw new Error(`${touch ? "tap" : "click"} gave "${v}"`);
+      } finally { await ctx.close(); }
+    }
+    return rows.join("; ");
+  });
 
   // What the editor measures about this browser's text (shot/engine.ts), and the retype under
   // each answer another engine could give, forced here: the truth is still this browser's page.
@@ -203,20 +229,24 @@ await suite(async ({ name, browser, test: run }) => {
       await load(page, shot);
       const px0 = await shown(page), lay0 = await layoutBoxes(page);
       for (const k of ["save", "plan", "toggle", "title"]) {
-        const b = shot.boxes[k], p = await at(page, b.x + b.w / 2, b.y + b.h / 2);
+        // Off the words (a click on words types in them): the part's edge.
+        const b = shot.boxes[k], p = await at(page, b.x + (k === "toggle" ? b.w / 2 : 3), b.y + b.h / 2);
         await page.mouse.click(p[0], p[1]);
         await page.waitForTimeout(80);
         if ((await shown(page)) !== px0) throw new Error(`choosing ${k} changed the picture`);
         if ((await layoutBoxes(page)) !== lay0) throw new Error(`choosing ${k} moved the layout`);
       }
-      // A click again on the chosen line picks the box round it (the button).
-      const s = shot.boxes.save, p = await at(page, s.x + s.w / 2, s.y + s.h / 2);
-      await page.mouse.click(p[0], p[1]);
+      // A click on the button's edge, off its words, picks the button; on its words, types in them.
+      const s = shot.boxes.save, p = await at(page, s.x + 4, s.y + s.h / 2);
+      await page.keyboard.press("Escape");
       await page.mouse.click(p[0], p[1]);
       const sel = await page.locator(".shot-side .shot-h").first().textContent();
-      if (!/Line of text|Box or button/.test(sel)) throw new Error(`picked ${sel}`);
+      if (!/Box or button/.test(sel)) throw new Error(`picked ${sel}`);
+      const w = await at(page, s.x + s.w / 2, s.y + s.h / 2);
+      await page.mouse.click(w[0], w[1]);
+      await page.waitForFunction(() => document.activeElement?.matches(".shot-type[data-editing]"), null, { timeout: 30000 });
       const cls = await page.evaluate(() => performance.getEntriesByType("layout-shift").reduce((s, e) => s + e.value, 0));
-      return `4 parts chosen; pixels and ${lay0.split(" ").length} layout boxes unchanged; CLS ${cls.toFixed(4)}; clicked again: ${sel}`;
+      return `4 parts chosen; pixels and ${lay0.split(" ").length} layout boxes unchanged; CLS ${cls.toFixed(4)}; button edge: ${sel}; its words: typing`;
     } finally { await page.close(); }
   });
 
@@ -316,7 +346,7 @@ await suite(async ({ name, browser, test: run }) => {
       const nm = shot.boxes.name, p = await at(page, nm.x + 10, nm.y + nm.h / 2);
       await readDone(page);
       await page.mouse.dblclick(p[0], p[1]);
-      await page.waitForFunction(() => document.activeElement?.classList.contains("shot-type"));
+      await page.waitForFunction(() => document.activeElement?.matches(".shot-type[data-editing]"));
       await page.keyboard.press("ControlOrMeta+a"); await page.keyboard.type("Ann Lee"); await page.keyboard.press("Enter");
       await page.waitForFunction((n) => window.__shot.hist() === n, 4); states.push(await shown(page));
       if (new Set(states).size !== 5) throw new Error("an edit didn't change the picture");

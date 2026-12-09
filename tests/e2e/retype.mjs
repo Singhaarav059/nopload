@@ -127,7 +127,7 @@ async function saveFile(page) {
   await dlg.getByRole("button", { name: "Close" }).click();
   return out;
 }
-const typing = (page) => page.waitForFunction(() => document.activeElement?.classList.contains("shot-type"), null, { timeout: 30000 });
+const typing = (page) => page.waitForFunction(() => document.activeElement?.matches(".shot-type[data-editing]"), null, { timeout: 30000 });
 const ta = (page) => page.locator("textarea.shot-type");
 
 // The letters in a box of a picture: how tall from the top of the tallest to the baseline, and

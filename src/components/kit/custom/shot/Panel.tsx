@@ -93,7 +93,7 @@ function PartPanel({ ed, el }: { ed: Ed; el: Elem }) {
   return (
     <section className="shot-sec">
       <h3 className="shot-h">{t(PART[el.kind])}</h3>
-      <p className="shot-tip">{el.kind === "text" ? t("Double-click or press Enter to retype it. Drag to move it; Alt-drag leaves a copy.") : t("Drag to move it; Alt-drag leaves a copy. The background behind it is rebuilt.")}</p>
+      <p className="shot-tip">{el.kind === "text" ? t("Click or press Enter to retype it. Drag to move it; Alt-drag leaves a copy.") : t("Drag to move it; Alt-drag leaves a copy. The background behind it is rebuilt.")}</p>
       <div className="shot-acts">
         {el.kind === "text" && <Act icon={<Type size={16} />} label={t("Retype")} on={() => ed.retype(el)} />}
         <Act icon={<CopyPlus size={16} />} label={t("Duplicate")} on={() => void ed.partDo("dup")} />
