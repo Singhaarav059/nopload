@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "เบราว์เซอร์นี้แปลบนอุปกรณ์นี้ไม่ได้ Chrome บนคอมพิวเตอร์แปลได้",
 "Type over it": "พิมพ์ทับ",
 "Couldn't read this text. Choose Type over it to replace it.": "อ่านข้อความนี้ไม่ได้ เลือก «พิมพ์ทับ» เพื่อแทนที่",
-"Read with low confidence. Check the words before you keep them.": "อ่านได้โดยไม่ค่อยมั่นใจ ตรวจคำก่อนเก็บไว้"
+"Read with low confidence. Check the words before you keep them.": "อ่านได้โดยไม่ค่อยมั่นใจ ตรวจคำก่อนเก็บไว้",
+"Select with straight sides": "เลือกด้วยด้านตรง",
+"Select with a brush": "เลือกด้วยแปรง",
+"Select a colour": "เลือกสี",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "คลิกแต่ละมุม คลิกมุมแรกอีกครั้งหรือกด Enter เพื่อปิด Shift เพิ่ม Alt ลบออก",
+"Paint over what to choose; Alt-paint takes away": "ระบายส่วนที่ต้องการเลือก ระบายพร้อม Alt เพื่อลบออก",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "คลิกสีเพื่อเลือกสีนั้นและส่วนที่คล้ายกัน Shift เพิ่ม Alt ลบออก",
+"Protect": "ป้องกัน",
+"Protect this area": "ป้องกันบริเวณนี้",
+"Choose": "เลือก",
+"Hold Shift to add to what's chosen, Alt to take away.": "กด Shift ค้างเพื่อเพิ่มในส่วนที่เลือก กด Alt ค้างเพื่อลบออก",
+"Part of the picture is protected: no change can touch it.": "บางส่วนของภาพได้รับการป้องกัน ไม่มีการเปลี่ยนแปลงใดแตะต้องได้",
+"Clear protection": "เลิกป้องกัน",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "คลิกข้อความเพื่อแก้ไข คลิกพร้อม Alt เพื่อเลือกตัวอักษรตัวเดียว คลิกสิ่งอื่นเพื่อเลือก ลากเพื่อย้าย",
+"No letter here.": "ไม่มีตัวอักษรตรงนี้"
 }

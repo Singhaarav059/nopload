@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "இந்த உலாவியால் இந்தச் சாதனத்தில் மொழிபெயர்க்க முடியாது. கணினியில் உள்ள Chrome முடியும்.",
 "Type over it": "அதன் மேல் எழுது",
 "Couldn't read this text. Choose Type over it to replace it.": "இந்த உரையைப் படிக்க முடியவில்லை. மாற்ற «அதன் மேல் எழுது» என்பதைத் தேர்ந்தெடுங்கள்.",
-"Read with low confidence. Check the words before you keep them.": "குறைந்த உறுதியுடன் படிக்கப்பட்டது. வைத்துக்கொள்ளும் முன் சொற்களைச் சரிபாருங்கள்."
+"Read with low confidence. Check the words before you keep them.": "குறைந்த உறுதியுடன் படிக்கப்பட்டது. வைத்துக்கொள்ளும் முன் சொற்களைச் சரிபாருங்கள்.",
+"Select with straight sides": "நேர் பக்கங்களால் தேர்ந்தெடு",
+"Select with a brush": "தூரிகையால் தேர்ந்தெடு",
+"Select a colour": "ஒரு நிறத்தைத் தேர்ந்தெடு",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "ஒவ்வொரு மூலையிலும் கிளிக் செய்யுங்கள்; மூட முதல் மூலையில் மீண்டும் கிளிக் செய்யுங்கள் அல்லது Enter அழுத்துங்கள். Shift சேர்க்கும், Alt நீக்கும்",
+"Paint over what to choose; Alt-paint takes away": "தேர்ந்தெடுக்க வேண்டியதன் மேல் வண்ணம் தீட்டுங்கள்; Alt உடன் தீட்டினால் நீக்கப்படும்",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "ஒரு நிறத்தையும் அதைப் போன்றவற்றையும் தேர்ந்தெடுக்க அதைக் கிளிக் செய்யுங்கள். Shift சேர்க்கும், Alt நீக்கும்",
+"Protect": "பாதுகா",
+"Protect this area": "இந்தப் பகுதியைப் பாதுகா",
+"Choose": "தேர்வு",
+"Hold Shift to add to what's chosen, Alt to take away.": "தேர்வில் சேர்க்க Shift, நீக்க Alt அழுத்திப் பிடியுங்கள்.",
+"Part of the picture is protected: no change can touch it.": "படத்தின் ஒரு பகுதி பாதுகாக்கப்பட்டுள்ளது: எந்த மாற்றமும் அதைத் தொடாது.",
+"Clear protection": "பாதுகாப்பை நீக்கு",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "உரையைத் திருத்த அதைக் கிளிக் செய்யுங்கள், ஒரு எழுத்தைத் தேர்ந்தெடுக்க Alt-கிளிக் செய்யுங்கள். வேறு எதையும் தேர்ந்தெடுக்க கிளிக் செய்யுங்கள், நகர்த்த இழுங்கள்",
+"No letter here.": "இங்கு எழுத்து இல்லை."
 }

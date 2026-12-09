@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "Den här webbläsaren kan inte översätta på den här enheten. Chrome på en dator kan.",
 "Type over it": "Skriv över",
 "Couldn't read this text. Choose Type over it to replace it.": "Texten kunde inte läsas. Välj Skriv över för att ersätta den.",
-"Read with low confidence. Check the words before you keep them.": "Lästes med låg säkerhet. Kontrollera orden innan du behåller dem."
+"Read with low confidence. Check the words before you keep them.": "Lästes med låg säkerhet. Kontrollera orden innan du behåller dem.",
+"Select with straight sides": "Markera med raka sidor",
+"Select with a brush": "Markera med pensel",
+"Select a colour": "Markera en färg",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "Klicka på varje hörn; klicka på det första igen eller tryck på Enter för att stänga. Skift lägger till, Alt tar bort",
+"Paint over what to choose; Alt-paint takes away": "Måla över det du vill välja; måla med Alt tar bort",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "Klicka på en färg för att välja den och det som liknar den. Skift lägger till, Alt tar bort",
+"Protect": "Skydda",
+"Protect this area": "Skydda det här området",
+"Choose": "Välj",
+"Hold Shift to add to what's chosen, Alt to take away.": "Håll ned Skift för att lägga till, Alt för att ta bort.",
+"Part of the picture is protected: no change can touch it.": "En del av bilden är skyddad: ingen ändring kan röra den.",
+"Clear protection": "Ta bort skyddet",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Klicka på text för att redigera den, Alt-klicka för att välja en enda bokstav. Klicka på något annat för att välja det, dra för att flytta det",
+"No letter here.": "Här finns ingen bokstav."
 }

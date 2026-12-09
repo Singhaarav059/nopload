@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "이 브라우저는 이 기기에서 번역할 수 없습니다. 컴퓨터의 Chrome은 가능합니다.",
 "Type over it": "덮어 쓰기",
 "Couldn't read this text. Choose Type over it to replace it.": "이 텍스트를 읽지 못했습니다. 바꾸려면 ‘덮어 쓰기’를 고르세요.",
-"Read with low confidence. Check the words before you keep them.": "낮은 확신으로 읽었습니다. 그대로 두기 전에 글자를 확인하세요."
+"Read with low confidence. Check the words before you keep them.": "낮은 확신으로 읽었습니다. 그대로 두기 전에 글자를 확인하세요.",
+"Select with straight sides": "직선으로 선택",
+"Select with a brush": "브러시로 선택",
+"Select a colour": "색으로 선택",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "모서리마다 클릭하고, 처음 모서리를 다시 클릭하거나 Enter를 눌러 닫으세요. Shift는 추가, Alt는 빼기",
+"Paint over what to choose; Alt-paint takes away": "고를 부분을 칠하세요. Alt로 칠하면 빠집니다",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "색을 클릭하면 그 색과 비슷한 부분을 고릅니다. Shift는 추가, Alt는 빼기",
+"Protect": "보호",
+"Protect this area": "이 영역 보호",
+"Choose": "선택",
+"Hold Shift to add to what's chosen, Alt to take away.": "Shift를 누르면 선택에 더하고, Alt를 누르면 뺍니다.",
+"Part of the picture is protected: no change can touch it.": "사진 일부가 보호되어 있어 어떤 변경도 닿지 않습니다.",
+"Clear protection": "보호 해제",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "글자를 클릭하면 편집, Alt+클릭하면 한 글자만 선택합니다. 다른 것은 클릭해 고르고 끌어서 옮기세요",
+"No letter here.": "여기에는 글자가 없습니다."
 }

@@ -40,7 +40,11 @@ function candidates(): Cand[] {
   return (fams = out);
 }
 
-export function fitLine(cover: Float32Array, w: number, h: number, text: string, opts: { top: number; base: number; ink?: string; faces?: [string, string][] }): Fit {
+// Async: the search gives the page back every few milliseconds, so typing in the line (opened at
+// once with a first guess, quickFit) never waits on it.
+export async function fitLine(cover: Float32Array, w: number, h: number, text: string, opts: { top: number; base: number; ink?: string; faces?: [string, string][] }): Promise<Fit> {
+  let due = performance.now() + 10;
+  const breathe = async () => { if (performance.now() > due) { await new Promise((r) => setTimeout(r, 0)); due = performance.now() + 10; } };
   const words = text.trim();
   const E = engine();
   const c = new OffscreenCanvas(w, h), g = c.getContext("2d", { willReadFrequently: true })!;
@@ -71,7 +75,7 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
       for (let y = Math.floor(j / f); y < Math.min(h, Math.floor((j + 1) / f)); y++) for (let x = Math.floor(i / f); x < Math.min(w, Math.floor((i + 1) / f)); x++) { sum += cover[y * w + x]; cnt++; }
       small[j * sw + i] = cnt ? sum / cnt : 0;
     }
-    const r = fitLine(small, sw, sh, text, { ...opts, top: opts.top * f, base: opts.base * f });
+    const r = await fitLine(small, sw, sh, text, { ...opts, top: opts.top * f, base: opts.base * f });
     return { ...r, size: r.size / f, ls: r.ls / f, ox: r.ox / f, oy: r.oy / f, dpr: 1 };
   }
 
@@ -162,6 +166,7 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
   const served = new Set((opts.faces ?? []).map(([k]) => k));
   // (Served faces come in 400 and 700 only: other weights would draw one of those again.)
   for (const cand of cands) for (const weight of served.has(cand.font) ? [400, 700] : [400, 500, 600, 700]) for (const [k, lg] of ks.flatMap((k) => (mayLegible(cand, (obsH * 1.15) / k) ? [[k, false], [k, true]] : [[k, false]]) as [number, boolean][])) {
+    await breathe();
     const p = guess(cand, weight, lg, k);
     if (p) firsts.push(score(p));
   }
@@ -169,13 +174,14 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
   firsts.sort((a, b) => a.e - b.e);
 
   // Refining: each parameter in turn, both ways, the step halved when neither helps.
-  const refine = (p: P): P => {
+  const refine = async (p: P): Promise<P> => {
     let best = p;
     const steps = { size: Math.max(0.05, p.size * 0.02), ls: E.letterSpacing ? 0.25 : 0, ox: 0.5, oy: 0.5 };
     // Size and spacing pull against each other (bigger letters, tighter spacing): they're also
     // moved together, the spacing making up the width the size changed.
     const n1 = Math.max(1, n - 1), perPx = (best.size > 0 ? obsW / best.size : 1) / n1;
     for (let round = 0; round < 60 && steps.ox > 0.03; round++) {
+      await breathe();
       let moved = false;
       for (const k of (E.letterSpacing ? ["size", "ls", "ox", "oy", "both"] : ["size", "ox", "oy"]) as ("size" | "ls" | "ox" | "oy" | "both")[]) {
         for (const dir of [1, -1]) {
@@ -195,7 +201,9 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
   // Different families first: the best guess of each of the leading three families.
   const lead: P[] = [];
   for (const p of firsts) { if (!lead.some((q) => q.cand.family === p.cand.family)) lead.push(p); if (lead.length === 3) break; }
-  let best = lead.map(refine).sort((a, b) => a.e - b.e)[0];
+  const refined: P[] = [];
+  for (const p of lead) refined.push(await refine(p));
+  let best = refined.sort((a, b) => a.e - b.e)[0];
   // Slanted: the leading families in italic, where upright doesn't already match (a poster's
   // headings often are).
   if (best.e > 0.002) {
@@ -206,7 +214,7 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
     for (const p0 of textLead) for (const weight of [p0.weight, 700]) {
       const p = guess({ ...p0.cand, italic: true }, weight, p0.lg, p0.k);
       if (!p) continue;
-      const q = refine(score(p));
+      const q = await refine(score(p));
       if (q.e < best.e - 0.002) best = q;
     }
   }
@@ -215,7 +223,7 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
     if (weight < 300 || weight > 900) continue;
     const p = guess(best.cand, weight, best.lg, best.k);
     if (!p) continue;
-    const q = refine(score({ ...p, ox: best.ox, oy: best.oy, size: best.size }));
+    const q = await refine(score({ ...p, ox: best.ox, oy: best.oy, size: best.size }));
     if (q.e < best.e - 0.002) best = q;
   }
   // Screens set text in round sizes with no extra spacing, nearly always: a round size (whole,
@@ -245,6 +253,7 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
       if (size / k < 6 || (k > 1 && Math.round((size / k) * 2) !== (size / k) * 2)) continue;
       for (const lg of mayLegible(best.cand, size / k) ? [best.lg, !best.lg] : [false]) for (const weight of [best.weight, best.weight + 100, best.weight - 100]) {
         if (weight < 100 || weight > 900) continue;
+        await breathe();
         const q = place(score({ ...best, lg, k, size, weight, ls: 0 }));
         if (!snap || q.e < snap.e - 1e-6) snap = q;
         if (snap.e < 0.002) break outer;
@@ -258,3 +267,23 @@ export function fitLine(cover: Float32Array, w: number, h: number, text: string,
   for (let k = 0.6; k <= 1.6001; k += 0.05) { const e = cost(a, k); if (e < ge) { ge = e; gamma = Math.round(k * 100) / 100; } }
   return { font: best.cand.font, family: best.cand.family, italic: !!best.cand.italic, size: best.size, weight: best.weight, ls: best.ls, ox: best.ox, oy: best.oy, gamma, legible: best.lg, dpr: best.k, score: 1 - ge };
 }
+
+// A first guess at a line's look, at once: its letters' height gives the size (in the family the
+// line is most likely set in: the one matched last in this picture, else the system's), their
+// density the weight, the first inked column the start. fitLine refines it afterwards.
+export function quickFit(cover: Float32Array, w: number, h: number, opts: { top: number; base: number; family?: string; font?: string }): Fit {
+  const top = Math.max(0, Math.floor(opts.top)), base = Math.min(h, Math.ceil(opts.base));
+  let x0 = w, sum = 0, n = 0;
+  for (let y = top; y < base; y++) for (let x = 0; x < w; x++) { const a = cover[y * w + x]; if (a > 0.5 && x < x0) x0 = x; }
+  let x1 = 0;
+  for (let y = top; y < base; y++) for (let x = w - 1; x > x1; x--) if (cover[y * w + x] > 0.5) { x1 = x; break; }
+  for (let y = top; y < base; y++) for (let x = x0; x <= x1; x++) { sum += cover[y * w + x]; n++; }
+  const density = n ? sum / n : 0.3;
+  const family = opts.family ?? "system-ui, -apple-system, BlinkMacSystemFont, sans-serif";
+  // The family's capital height per pixel of size, measured.
+  let cap = 0.72;
+  if (meterQ) { meterQ.font = `700 100px ${family}`; const m = meterQ.measureText("H"); if (m.actualBoundingBoxAscent > 0) cap = m.actualBoundingBoxAscent / 100; }
+  const size = Math.max(6, (opts.base - opts.top) / cap);
+  return { font: opts.font ?? "sys-ui", family, italic: false, size, weight: density > 0.42 ? 700 : density > 0.3 ? 600 : 400, ls: 0, ox: x0 < w ? x0 : 0, oy: opts.base, gamma: 1, legible: size >= 20, dpr: 1, score: 0 };
+}
+const meterQ = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(1, 1).getContext("2d") : null;

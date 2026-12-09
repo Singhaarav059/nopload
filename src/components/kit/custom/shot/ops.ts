@@ -68,7 +68,8 @@ export function turnDoc(d: Doc, dir: 1 | -1): Doc {
   g.translate(H / 2, W / 2); g.rotate((dir * Math.PI) / 2); g.drawImage(src, -W / 2, -H / 2);
   const m: Map2 = dir === 1 ? (x, y) => [H - y, x] : (x, y) => [y, W - x];
   const crop = d.crop && (() => { const [ax, ay] = m(d.crop.x, d.crop.y), [bx, by] = m(d.crop.x + d.crop.w, d.crop.y + d.crop.h); return { x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay) }; })();
-  return { ...d, w: H, h: W, base: keep(c), objects: carry(d, m, dir * 90, false, 1), crop };
+  // (Protection is let go: the turned picture has its protected pixels baked in.)
+  return { ...d, w: H, h: W, base: keep(c), objects: carry(d, m, dir * 90, false, 1), crop, protect: undefined };
 }
 export function flipDoc(d: Doc, horizontal: boolean): Doc {
   const src = baked(d), W = d.w, H = d.h, c = new OffscreenCanvas(W, H), g = c.getContext("2d")!;
@@ -78,7 +79,7 @@ export function flipDoc(d: Doc, horizontal: boolean): Doc {
   // (a vertical mirror is a horizontal one turned half round).
   const objs = carry(d, m, 0, true, 1);
   const crop = d.crop && (horizontal ? { ...d.crop, x: W - d.crop.x - d.crop.w } : { ...d.crop, y: H - d.crop.y - d.crop.h });
-  return { ...d, base: keep(c), objects: horizontal ? objs : objs.map((o) => (o.kind === "image" ? { ...o, rot: norm(o.rot + 180) } : o)), crop };
+  return { ...d, base: keep(c), objects: horizontal ? objs : objs.map((o) => (o.kind === "image" ? { ...o, rot: norm(o.rot + 180) } : o)), crop, protect: undefined };
 }
 export function resizeDoc(d: Doc, w: number, h: number): Doc {
   w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
@@ -87,5 +88,5 @@ export function resizeDoc(d: Doc, w: number, h: number): Doc {
   g.drawImage(src, 0, 0, w, h);
   const fx = w / d.w, fy = h / d.h, k = Math.sqrt(fx * fy);
   const crop = d.crop && { x: d.crop.x * fx, y: d.crop.y * fy, w: d.crop.w * fx, h: d.crop.h * fy };
-  return { ...d, w, h, base: keep(c), objects: carry(d, (x, y) => [x * fx, y * fy], 0, false, k), crop };
+  return { ...d, w, h, base: keep(c), objects: carry(d, (x, y) => [x * fx, y * fy], 0, false, k), crop, protect: undefined };
 }

@@ -19,7 +19,7 @@ import { asset, fromPixels, keep, pixelsOf } from "./assets";
 import { add, find, newId, put, remove, shift, type Doc, type ImageO, type Obj, type Pt, type Rect, type TextO } from "./doc";
 import { frameOf, grow, inRect } from "./geom";
 import { changed, draws, output, paint } from "./render";
-import { fitLine } from "./retype";
+import { fitLine, quickFit, type Fit } from "./retype";
 import { matchFaces } from "@/lib/kit/lib/fonts";
 import { Stage, viewOf, type Lifted, type Sel, type Style } from "./Stage";
 import { edges, layout, lineX, unbend } from "./text";
@@ -28,12 +28,15 @@ import { HINTS, STEPS, TOOLS, toolByKey, type Tool } from "./tools";
 import { Vision } from "./vision";
 import { engine, legibleFrom, opsz } from "./engine";
 import { Panel } from "./Panel";
+import { boxOf, combine, floodMask, has as hasPx, polyMask, rectMask, strokeMask, type Mask, type MaskOp } from "./masks";
 import { ExportPop } from "./ExportPop";
 import { busy as saving, save } from "./store";
 
 type Step = { doc: Doc; label: string };
 export type Reading = { state: "finding" | "reading" | "done" | "failed"; lang: string };
 const hex = (c: number[]) => `#${c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+// Matches a line's look from its letters' coverage (retype.ts): the full search or a first guess.
+type Fitter = (cover: Float32Array, w: number, h: number, words: string, o: { top: number; base: number; ink?: string }) => Promise<Fit>;
 const clampR = (r: Rect, d: Doc): Rect => { const x = Math.max(0, Math.floor(r.x)), y = Math.max(0, Math.floor(r.y)); return { x, y, w: Math.min(d.w, Math.ceil(r.x + r.w)) - x, h: Math.min(d.h, Math.ceil(r.y + r.h)) - y }; };
 
 // The picture itself (with its own changes: rebuilt backgrounds, recolours, moved parts and
@@ -91,7 +94,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
   const placing = useRef(0);
   const edit = useRef<{ id: string; before: Doc; work: Doc; retype: boolean } | null>(null);
   const caretRef = useRef({ s: 0, e: 0 });
-  const [style, setStyleS] = useState<Style>({ color: "#e5484d", sw: 4, fill: "", blur: "pixel", emoji: "👍", marker: "#f5c518", textColor: "#1f2b4d", size: 28 });
+  const [style, setStyleS] = useState<Style>({ color: "#e5484d", sw: 4, fill: "", blur: "pixel", emoji: "👍", marker: "#f5c518", textColor: "#1f2b4d", size: 28, brush: 18, tol: 24, wandAll: false });
   const styleRef = useRef(style);
   const [recolor, setRecolor] = useState({ to: "#2563eb", tol: 24, all: false });
   const recolorRef = useRef(recolor);
@@ -213,6 +216,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
   }, [commit, show, select]);
   const setTool = useCallback((tl: Tool) => {
     if (edit.current) endEdit();
+    stage.current?.cancelPoly();
     const was = toolRef.current;
     toolRef.current = tl;
     setToolS(tl);
@@ -250,12 +254,13 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     let R: Rect, pts: Pt[] | null = null;
     if (s.k === "el") { const el = elemsRef.current.find((q) => q.id === s.id); if (!el) return Promise.resolve(null); R = grow(el, 2); }
     else { R = s.r; pts = s.pts; }
+    const m = s.k === "area" ? s.m : undefined;
     R = clampR(R, d);
     const C = clampR(grow(R, 8), d);
     const px = pictureAt(d, C), shape = new Uint8Array(C.w * C.h);
     for (let y = 0; y < C.h; y++) for (let x = 0; x < C.w; x++) {
       const X = C.x + x + 0.5, Y = C.y + y + 0.5;
-      if (X >= R.x && X < R.x + R.w && Y >= R.y && Y < R.y + R.h && (!pts || inPoly(pts, X, Y))) shape[y * C.w + x] = 1;
+      if (X >= R.x && X < R.x + R.w && Y >= R.y && Y < R.y + R.h && (!pts || inPoly(pts, X, Y)) && (!m || hasPx(m, X, Y))) shape[y * C.w + x] = 1;
     }
     const p = vision.current!.run<{ cut: Uint8ClampedArray; fill: Uint8ClampedArray }>({ op: "lift", px, w: C.w, h: C.h, shape }).then((r) => {
       const a = trim(r.cut, C.w, C.h), b = trim(r.fill, C.w, C.h);
@@ -314,7 +319,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
 
   // A turned line: cut out upright (the picture turned back about the line's middle), matched
   // like any other, then set at its angle. The background under it is turned back into place.
-  const turnedLine = async (el: Elem, words: string): Promise<TextO> => {
+  const turnedLine = async (el: Elem, words: string, fitter: Fitter): Promise<TextO> => {
     const d = docRef.current, up = el.up!, ang = el.angle!, a = (ang * Math.PI) / 180;
     const pad = Math.max(4, Math.round(up.h * 0.5)), w = Math.ceil(up.w + 2 * pad), h = Math.ceil(up.h + 2 * pad);
     const cx = up.x + up.w / 2, cy = up.y + up.h / 2;
@@ -325,7 +330,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     const px = g.getImageData(0, 0, w, h).data, ox0 = cx - w / 2, oy0 = cy - h / 2;
     const parts = (el.parts ?? []).map(([p, q, r, s]) => [Math.round(p - ox0), Math.round(q - oy0), Math.round(r - ox0), Math.round(s - oy0)] as [number, number, number, number]);
     const L = await vision.current!.run<{ bg: Uint8ClampedArray; cover: Float32Array; ink: [number, number, number]; hole: Uint8Array }>({ op: "line", px, w, h, parts });
-    const fit = fitLine(L.cover, w, h, words, { top: (el.top ?? up.y) - oy0, base: (el.base ?? up.y + up.h) - oy0, ink: hex(L.ink), faces: await matchFaces(words) });
+    const fit = await fitter(L.cover, w, h, words, { top: (el.top ?? up.y) - oy0, base: (el.base ?? up.y + up.h) - oy0, ink: hex(L.ink) });
     const under = new Uint8ClampedArray(L.bg);
     for (let i = 0; i < w * h; i++) under[i * 4 + 3] = L.hole[i] ? 255 : 0;
     // The upright background patch, turned back into the picture's frame.
@@ -344,7 +349,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
 
   // A line on a circle, retyped: its band unrolled into a strip (arc.ts) and matched there like
   // any line, then set back on its circle; the background rebuilt in the strip is wrapped back.
-  const arcLine = async (el: Elem, words: string): Promise<TextO> => {
+  const arcLine = async (el: Elem, words: string, fitter: Fitter): Promise<TextO> => {
     const d = docRef.current, up = el.up!, C = el.arc!;
     const pad = Math.max(4, Math.round(up.h * 0.5));
     const u0 = Math.floor(up.x - pad), v0 = Math.floor(up.y - pad), w = Math.ceil(up.w + 2 * pad), h = Math.ceil(up.h + 2 * pad);
@@ -368,7 +373,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     }
     const parts = (el.parts ?? []).map(([p, q, r, t]) => [Math.round(p - u0), Math.round(q - v0), Math.round(r - u0), Math.round(t - v0)] as [number, number, number, number]);
     const L = await vision.current!.run<{ bg: Uint8ClampedArray; cover: Float32Array; ink: [number, number, number]; hole: Uint8Array }>({ op: "line", px, w, h, parts });
-    const fit = fitLine(L.cover, w, h, words, { top: (el.top ?? up.y) - v0, base: (el.base ?? up.y + up.h) - v0, ink: hex(L.ink), faces: await matchFaces(words) });
+    const fit = await fitter(L.cover, w, h, words, { top: (el.top ?? up.y) - v0, base: (el.base ?? up.y + up.h) - v0, ink: hex(L.ink) });
     // The background rebuilt in the strip, wrapped back onto the picture (its alpha: the hole).
     const under = new Uint8ClampedArray(L.bg);
     for (let i = 0; i < w * h; i++) under[i * 4 + 3] = L.hole[i] ? 255 : 0;
@@ -402,11 +407,23 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
   const retyping = useRef<number | null>(null), retypeAt = useRef<Pt>([0, 0]), retypeRef = useRef<((el: Elem) => Promise<void>) | null>(null);
   // A line of the picture as a text object in its own look (font, size, colour, place, angle or
   // curve), with the background rebuilt under it; once per line.
+  // The full match: every candidate font, weight, spacing and drawing mode (retype.ts), after it
+  // the served fonts are loaded. The quick one: a first guess from the letters' height and weight.
+  const fullFit: Fitter = async (cover, w, h, words, o) => fitLine(cover, w, h, words, { ...o, faces: await matchFaces(words) });
+  const lastFit = useRef<{ family: string; font: string } | null>(null);
+  const quickFitter: Fitter = async (cover, w, h, _words, o) => quickFit(cover, w, h, { top: o.top, base: o.base, family: lastFit.current?.family, font: lastFit.current?.font });
+  // Cached full match (translating every line wants it whole).
   const fitOf = async (el: Elem): Promise<TextO | null> => {
     const had = fits.current.get(el.id);
-    if (had) return had;
+    if (had && !quickIds.current.has(had.id)) return had;
     const words = reads.current.get(el.id);
     if (words === undefined) return null;
+    const obj = await makeFit(el, words, fullFit);
+    fits.current.set(el.id, had ? { ...obj, id: had.id } : obj);
+    return fits.current.get(el.id)!;
+  };
+  const quickIds = useRef(new Set<string>());
+  const makeFit = async (el: Elem, words: string, fitter: Fitter): Promise<TextO> => {
     let obj: TextO;
     if (!words) {
       // Text that couldn't be read (or a region marked as text): its letters taken out, and an
@@ -422,17 +439,16 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
         size: Math.max(6, (base - top) / 0.72), weight: 600, italic: false, under_line: false, color: hex(L.ink), align: "left", ls: 0, lh: 1.2,
         bg: "", pad: 0, radius: 0, gamma: 1, legible: false, dpr: 1, orig: "", under: { x: C.x, y: C.y, w: C.w, h: C.h, asset: keep(fromPixels(under, C.w, C.h)) },
       };
-      fits.current.set(el.id, obj);
       return obj;
     }
-    if (el.angle && el.up) obj = await turnedLine(el, words);
-    else if (el.arc && el.up) obj = await arcLine(el, words);
+    if (el.angle && el.up) obj = await turnedLine(el, words, fitter);
+    else if (el.arc && el.up) obj = await arcLine(el, words, fitter);
     else {
       const d = docRef.current, pad = Math.max(4, Math.round(el.h * 0.5)), C = clampR(grow(el, pad), d);
       const px = pictureAt(d, C);
       const parts = (el.parts ?? [[el.x, el.y, el.x + el.w - 1, el.y + el.h - 1]]).map(([a, b, c, e]) => [a - C.x, b - C.y, c - C.x, e - C.y] as [number, number, number, number]);
       const L = await vision.current!.run<{ bg: Uint8ClampedArray; cover: Float32Array; ink: [number, number, number]; hole: Uint8Array }>({ op: "line", px, w: C.w, h: C.h, parts });
-      const fit = fitLine(L.cover, C.w, C.h, words, { top: (el.top ?? el.y) - C.y, base: (el.base ?? el.y + el.h) - C.y, ink: hex(L.ink), faces: await matchFaces(words) });
+      const fit = await fitter(L.cover, C.w, C.h, words, { top: (el.top ?? el.y) - C.y, base: (el.base ?? el.y + el.h) - C.y, ink: hex(L.ink) });
       const under = new Uint8ClampedArray(L.bg);
       for (let i = 0; i < C.w * C.h; i++) under[i * 4 + 3] = L.hole[i] ? 255 : 0;
       obj = {
@@ -441,8 +457,45 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
         bg: "", pad: 0, radius: 0, gamma: fit.gamma, legible: fit.legible, dpr: fit.dpr, orig: words, under: { x: C.x, y: C.y, w: C.w, h: C.h, asset: keep(fromPixels(under, C.w, C.h)) },
       };
     }
-    fits.current.set(el.id, obj);
     return obj;
+  };
+  // The full match, after the line has opened with the first guess: its font, size, weight,
+  // spacing and place put on the text in place (what was typed and the caret kept), unless the
+  // person has set the look themselves meanwhile.
+  const refining = useRef(new Set<number>()), settling = useRef(new Set<Promise<void>>());
+  // Every full match still running, finished: what export and copy wait for, so they never take
+  // a first guess.
+  const settled = () => Promise.all([...settling.current]).then(() => undefined);
+  const refineLine = (el: Elem, first: TextO) => {
+    const p = refineNow(el, first).finally(() => settling.current.delete(p));
+    settling.current.add(p);
+    return p;
+  };
+  const refineNow = async (el: Elem, first: TextO) => {
+    const words = reads.current.get(el.id);
+    if (!words || refining.current.has(el.id)) return;
+    refining.current.add(el.id);
+    try {
+      const full = await makeFit(el, words, fullFit);
+      lastFit.current = { family: full.family, font: full.font };
+      quickIds.current.delete(first.id);
+      fits.current.set(el.id, { ...full, id: first.id });
+      const look = (o: TextO) => [o.font, o.family, o.size, o.weight, o.italic, o.ls].join("|");
+      const E = edit.current, inWork = E ? (find(E.work, first.id) as TextO | null) : null;
+      const cur = inWork ?? (find(docRef.current, first.id) as TextO | null);
+      if (!cur || look(cur) !== look(first)) return;
+      const next: TextO = { ...cur, x: full.x, y: full.y, size: full.size, font: full.font, family: full.family, weight: full.weight, italic: full.italic, ls: full.ls, gamma: full.gamma, legible: full.legible, dpr: full.dpr, rot: full.rot, arc: full.arc };
+      if (E && inWork) {
+        E.work = put(E.work, next); show(E.work); setWork(E.work);
+        const box = ta.current, { s: a, e: b } = caretRef.current;
+        if (box && document.activeElement === box) box.setSelectionRange(a, b);
+        stage.current?.redraw();
+      } else {
+        // Already typed and closed: the look put on the committed text, as part of that same step.
+        docRef.current = put(docRef.current, next);
+        setDoc(docRef.current); show(docRef.current); persist();
+      }
+    } finally { refining.current.delete(el.id); }
   };
 
   const retypeNow = useCallback(async (el: Elem) => {
@@ -454,9 +507,17 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     if (have) { select({ k: "obj", id: have.id }); editText(have.id, at()); return; }
     setNote(t("Matching the line's font…"));
     if (!reads.current.has(el.id) && readDone.current) await readDone.current;
-    const obj = await fitOf(el);
+    // Opened at once with a first guess at the look; the full match follows and is put on in place.
+    let obj = fits.current.get(el.id) ?? null;
+    const words = reads.current.get(el.id);
+    if (!obj && words !== undefined) {
+      obj = await makeFit(el, words, words ? quickFitter : fullFit);
+      if (words) quickIds.current.add(obj.id);
+      fits.current.set(el.id, obj);
+    }
     if (!obj) { ta.current?.blur(); setNote(t("Couldn't read this line. Try the Text tool to type over it.")); return; }
     setNote("");
+    if (quickIds.current.has(obj.id)) void refineLine(el, obj);
     if (edit.current) endEdit();
     const work = add(docRef.current, obj);
     edit.current = { id: obj.id, before: docRef.current, work, retype: true };
@@ -483,6 +544,13 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     const top = e.top ?? U.y, base = e.base ?? U.y + U.h, r = Math.max(2, base - top);
     return u >= U.x - 0.2 * r && u <= U.x + U.w + 0.2 * r && v >= top - 0.2 * r && v <= base + 0.15 * r;
   };
+  // How long each step of a click took (pick, read, open), kept for the test harness only.
+  const stamp = () => {
+    const t0 = performance.now(), out: Record<string, number> = {};
+    if (typeof navigator !== "undefined" && navigator.webdriver) (window as unknown as { __clickTimes: unknown }).__clickTimes = out;
+    let last = t0;
+    return (k: string) => { const n = performance.now(); out[k] = Math.round(n - last); out.total = Math.round(n - t0); last = n; };
+  };
   const clickText = useCallback(async (x: number, y: number, under: Elem | null) => {
     // A second click on the same spot while the first is still being worked out (a double
     // click): that one goes on, with the caret where this one is. A click elsewhere takes over.
@@ -497,11 +565,14 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     const gen = clickGen.current, stale = () => gen !== clickGen.current || token !== clickTok.current;
     try {
       const d = docRef.current, px = pictureAt(d, { x: 0, y: 0, w: d.w, h: d.h });
+      const T = stamp();
       const p = await vision.current!.run<Picked | null>({ op: "pick", px, w: d.w, h: d.h, x, y });
+      T("pick");
       let words = "", sure = 0;
       if (p) {
         const { readLineImage } = await import("@/lib/kit/lib/textread");
         const r = await readLineImage(p.image, readLang.current).catch(() => null);
+        T("read");
         const t2 = r?.text.trim() ?? "", al = (t2.match(/[\p{L}\p{N}]/gu) ?? []).length;
         // Words, not marks: a drawing clicked gives a few unsure shapes.
         if (r && al >= 1 && al / Math.max(1, t2.replace(/\s/g, "").length) >= 0.5 && (al >= 3 || r.conf >= 60)) { words = t2; sure = r.conf; }
@@ -537,6 +608,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
       setElems(elemsRef.current);
       pending.current = null;
       await retype(el, clickAt.current);
+      T("open");
       // Read unsurely: never shown as if certain. The words open chosen whole (typing replaces
       // them) under a note to check them.
       if (sure < 80 && edit.current) {
@@ -561,7 +633,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     const u = unread.current, same = u && Math.abs(u.r.x - s0.r.x) < 1 && Math.abs(u.r.y - s0.r.y) < 1 && Math.abs(u.r.w - s0.r.w) < 1;
     const id = Math.max(0, ...elemsRef.current.map((e) => e.id), ...picks.current.map((e) => e.id)) + 1;
     const el: Elem = same && u
-      ? { id, kind: "text", parent: 0, x: u.p.x, y: u.p.y, w: u.p.w, h: u.p.h, parts: u.p.parts, top: u.p.top, base: u.p.base, dark: u.p.dark }
+      ? { id, kind: "text", parent: 0, x: u.p.x, y: u.p.y, w: u.p.w, h: u.p.h, parts: u.p.parts, top: u.p.top, base: u.p.base, dark: u.p.dark, ...(u.p.arc ? { arc: u.p.arc, up: u.p.up } : u.p.angle ? { angle: u.p.angle, up: u.p.up } : {}) }
       : { id, kind: "text", parent: 0, x: s0.r.x, y: s0.r.y, w: s0.r.w, h: s0.r.h, parts: [[s0.r.x, s0.r.y, s0.r.x + s0.r.w - 1, s0.r.y + s0.r.h - 1]] };
     reads.current.set(id, "");
     picks.current.push(el);
@@ -572,6 +644,54 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     await retype(el, [el.x + 1, el.y + el.h / 2]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // ---------------------------------------------------------------- choosing any shape
+  // What's chosen now, as a mask (a box or outline made into one).
+  const maskOfSel = (s0: Sel): Mask | null => {
+    if (s0?.k !== "area") return null;
+    const d = docRef.current;
+    return s0.m ?? (s0.pts ? polyMask(s0.pts, d.w, d.h) : rectMask(s0.r, d.w, d.h));
+  };
+  const chooseMask = (m: Mask | null) => select(m ? { k: "area", r: boxOf(m), pts: null, m } : null);
+  const selectShape = (shape: { r: Rect; pts: Pt[] | null } | { stroke: Pt[] }, op: MaskOp) => {
+    const d = docRef.current;
+    const next = "stroke" in shape ? strokeMask(shape.stroke, styleRef.current.brush, d.w, d.h) : shape.pts ? polyMask(shape.pts, d.w, d.h) : rectMask(shape.r, d.w, d.h);
+    chooseMask(combine(op === "set" ? null : maskOfSel(selRef.current), next, op));
+  };
+  // One letter: the letter under the point (its ink and soft edge), alone or added to what's chosen.
+  const pickLetter = async (x: number, y: number, add: boolean) => {
+    const d = docRef.current, gen = clickGen.current;
+    const p = await vision.current!.run<Picked | null>({ op: "pick", px: pictureAt(d, { x: 0, y: 0, w: d.w, h: d.h }), w: d.w, h: d.h, x, y });
+    if (gen !== clickGen.current || docRef.current !== d) return;
+    if (!p) { setNote(t("No letter here.")); return; }
+    setNote("");
+    chooseMask(combine(add ? maskOfSel(selRef.current) : null, p.letter, add ? "add" : "set"));
+  };
+  // The wand: the colour under the point and what's like it (the touching area, or everywhere).
+  const wandAt = (x: number, y: number, op: MaskOp) => {
+    const d = docRef.current, st = styleRef.current;
+    const m = floodMask(pictureAt(d, { x: 0, y: 0, w: d.w, h: d.h }), d.w, d.h, x, y, st.tol, !st.wandAll);
+    chooseMask(combine(op === "set" ? null : maskOfSel(selRef.current), m, op));
+  };
+  // Protecting the chosen area: its pixels as they are in the picture itself, kept over every
+  // change to the picture from now on.
+  const protectSel = useCallback(() => {
+    const d = docRef.current, m = maskOfSel(selRef.current);
+    if (!m) return;
+    const base = asset(d.base), prev = d.protect;
+    const x0 = Math.min(m.x, prev?.x ?? m.x), y0 = Math.min(m.y, prev?.y ?? m.y);
+    const x1 = Math.max(m.x + m.w, prev ? prev.x + prev.w : 0), y1 = Math.max(m.y + m.h, prev ? prev.y + prev.h : 0);
+    const c = new OffscreenCanvas(x1 - x0, y1 - y0), g = c.getContext("2d")!;
+    if (prev) g.drawImage(asset(prev.asset), prev.x - x0, prev.y - y0);
+    const tile = new OffscreenCanvas(m.w, m.h), tg = tile.getContext("2d")!;
+    tg.drawImage(base, -m.x, -m.y);
+    const img = tg.getImageData(0, 0, m.w, m.h);
+    for (let i = 0; i < m.w * m.h; i++) if (!m.d[i]) img.data[i * 4 + 3] = 0;
+    tg.putImageData(img, 0, 0);
+    g.drawImage(tile, m.x - x0, m.y - y0);
+    commit({ ...d, protect: { x: x0, y: y0, w: x1 - x0, h: y1 - y0, asset: keep(c) } }, "Protect");
+  }, [commit]);
+  const clearProtect = useCallback(() => { const d = docRef.current; if (d.protect) commit({ ...d, protect: undefined }, "Protect"); }, [commit]);
 
   // Every line read, translated (on this device; on the server only once the person has agreed)
   // and set in its own look in place of the original: one step to undo.
@@ -625,13 +745,16 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     const st = new Stage(pane.current!, board.current!, svg.current!, ta.current!, {
       doc: () => docRef.current, preview, commit, elems: () => elemsRef.current, tool: () => toolRef.current, setTool, sel: () => selRef.current, select,
       style: () => styleRef.current, lift, lifted, retype: (el, at) => void retype(el, at), editText, endEdit,
-      readable: (el) => !readOver.current || reads.current.has(el.id), clickText: (x, y, under) => void clickText(x, y, under), dragging: () => { clickGen.current++; }, prime: () => { const b = ta.current; if (!b || edit.current) return; b.value = ""; b.dataset.wait = "1"; delete b.dataset.all; b.focus({ preventScroll: true }); },
+      selectShape: (shape, op) => selectShape(shape, op), wand: (x, y, op) => wandAt(x, y, op),
+      readable: (el) => !readOver.current || reads.current.has(el.id),
+      // What a found line is: read surely, read unsurely (to check), or found and not read.
+      lineState: (el) => (el.suspect ? "unread" : (readConf.current.get(el.id) ?? 100) < 80 ? "unsure" : "read"), clickText: (x, y, under) => void clickText(x, y, under), pickLetter: (x, y, add) => void pickLetter(x, y, add), dragging: () => { clickGen.current++; }, prime: () => { const b = ta.current; if (!b || edit.current) return; b.value = ""; b.dataset.wait = "1"; delete b.dataset.all; b.focus({ preventScroll: true }); },
       editing: () => (edit.current ? { id: edit.current.id, ...caretRef.current } : null), recolorAt: (p) => void recolorAt(p),
       crop: () => cropRef.current, setCrop: (r) => { cropRef.current = r; setCropBoxS(r); }, onZoom: (z) => setZoom(z),
     });
     stage.current = st;
     // For the end-to-end tests (automated browsers only): the document, the parts found, the view.
-    if (navigator.webdriver) (window as unknown as { __shot: unknown }).__shot = { doc: () => docRef.current, shown: () => shown.current, elems: () => elemsRef.current, reads: () => Object.fromEntries(reads.current), stage: st, hist: () => past.current.length, saving: () => saving() || !!saveTimer.current, engine: () => ({ ...engine(), legibleFrom: { system: legibleFrom("system-ui"), arial: legibleFrom("Arial") }, opsz: { system: opsz("system-ui"), arial: opsz("Arial") } }) };
+    if (navigator.webdriver) (window as unknown as { __shot: unknown }).__shot = { doc: () => docRef.current, shown: () => shown.current, elems: () => elemsRef.current, reads: () => Object.fromEntries(reads.current), stage: st, hist: () => past.current.length, matching: () => settling.current.size, sel: () => { const q = selRef.current; return q?.k === "area" && q.m ? { k: q.k, r: q.r, area: q.m.d.reduce((n, v) => n + v, 0) } : q; }, saving: () => saving() || !!saveTimer.current, engine: () => ({ ...engine(), legibleFrom: { system: legibleFrom("system-ui"), arial: legibleFrom("Arial") }, opsz: { system: opsz("system-ui"), arial: opsz("Arial") } }) };
     show(docRef.current);
     st.fit();
     return () => { st.destroy(); vision.current?.stop(); };
@@ -735,7 +858,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
         reads.current = map;
         // What was taken for a line but reads as nothing (a drawing, a pattern) is a picture part.
         if (elemsRef.current.some((e) => e.kind === "text" && !e.angle && !e.arc && !map.has(e.id))) {
-          elemsRef.current = elemsRef.current.map((e) => (e.kind === "text" && !e.angle && !e.arc && !map.has(e.id) ? { ...e, kind: "icon" as const } : e));
+          elemsRef.current = elemsRef.current.map((e) => (e.kind === "text" && !e.angle && !e.arc && !map.has(e.id) ? { ...e, kind: "icon" as const, suspect: true } : e));
           setElems(elemsRef.current);
         }
         readOver.current = true;
@@ -820,7 +943,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
       if (mod && k === "-") { e.preventDefault(); stage.current?.zoomBy(0.8); return; }
       if (mod && k === "0") { e.preventDefault(); stage.current?.fit(); return; }
       if (mod && k === "1") { e.preventDefault(); const r = pane.current!.getBoundingClientRect(); stage.current?.zoomAt(1, r.width / 2, r.height / 2); return; }
-      if (mod && k === "e") { e.preventDefault(); setExporting(true); return; }
+      if (mod && k === "e") { e.preventDefault(); void settled().then(() => setExporting(true)); return; }
       const s = selRef.current, d = docRef.current;
       if (mod && k === "d") { e.preventDefault(); if (s?.k === "obj") { const o = find(d, s.id); if (o) { const c = { ...shift(o, 16, 16), id: newId() } as Obj; commit(add(d, c), "Duplicate"); select({ k: "obj", id: c.id }); } } else if (s) void partDo("dup"); return; }
       if (mod && (k === "c" || k === "x")) {
@@ -841,6 +964,8 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
       if (mod && k === "a") { e.preventDefault(); select({ k: "area", r: { x: 0, y: 0, w: d.w, h: d.h }, pts: null }); return; }
       if (mod) return;
       if (e.key === " ") { e.preventDefault(); stage.current?.setSpace(true); return; }
+      if (e.key === "Escape" && stage.current?.cancelPoly()) return;
+      if (e.key === "Enter" && toolRef.current === "poly") { e.preventDefault(); stage.current?.closePoly(); return; }
       if (e.key === "Escape") { if (toolRef.current === "crop") { cropRef.current = null; setTool("select"); } else if (s) select(null); else if (toolRef.current !== "select") setTool("select"); return; }
       if (e.key === "Enter") {
         if (toolRef.current === "crop") { e.preventDefault(); applyCrop(); return; }
@@ -928,7 +1053,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
   const showFrame = doc.frame.on && tool !== "crop";
   const ed = {
     t, doc, sel, selected, selEl, tool, style, setStyle: (s: Partial<Style>) => setStyleS((o) => ({ ...o, ...s })), recolor, setRecolor: (r: Partial<typeof recolor>) => setRecolor((o) => ({ ...o, ...r })),
-    change, commit, select, partDo, translate: translateAll, typeOver: () => void typeOver(), retype: (el: Elem) => void retype(el, [el.x + el.w, el.y + el.h / 2]), recolorEl: (el: Elem) => void recolorAt([el.x + 1, el.y + 1], el),
+    change, commit, select, partDo, translate: translateAll, typeOver: () => void typeOver(), protect: protectSel, clearProtect, retype: (el: Elem) => void retype(el, [el.x + el.w, el.y + el.h / 2]), recolorEl: (el: Elem) => void recolorAt([el.x + 1, el.y + 1], el),
     reading, readText, swapDoc, cropBox, setCrop: (r: Rect) => { cropRef.current = r; setCropBoxS(r); stage.current?.redraw(); }, applyCrop, setTool, addPicture,
     elems, editing,
   };
@@ -949,8 +1074,8 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
           <button type="button" className="shot-ib" aria-label={t("Fit to screen")} title={t("Fit to screen (Ctrl+0)")} onClick={() => stage.current?.fit()}><Maximize size={14} /></button>
         </div>
         <span className="shot-grow" />
-        <button type="button" className="shot-pill shot-desk" onClick={() => void copyNow(docRef.current, setNote, t)} title={t("Copy the picture, to paste it anywhere")}><ClipboardCopy size={16} />{t("Copy")}</button>
-        <button type="button" className="shot-pill shot-primary" onClick={() => setExporting(true)}><Download size={16} /><span>{t("Export")}</span></button>
+        <button type="button" className="shot-pill shot-desk" onClick={() => void copyNow(() => settled().then(() => docRef.current), setNote, t)} title={t("Copy the picture, to paste it anywhere")}><ClipboardCopy size={16} />{t("Copy")}</button>
+        <button type="button" className="shot-pill shot-primary" onClick={() => void settled().then(() => setExporting(true))}><Download size={16} /><span>{t("Export")}</span></button>
       </header>
 
       <nav className="shot-rail" role="toolbar" aria-label={t("Tools")} aria-orientation={phone ? "horizontal" : "vertical"}>
@@ -1029,9 +1154,11 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
 const RAMP: Record<string, string> = { sapphire: "#1746A2, #7DB2FF", coral: "#A52E36, #FFB29D", arctic: "#104E6F, #A9E4F7", gold: "#A66B2E, #F2D7A4", amethyst: "#4B1E7A, #D6B6F5", steel: "#1E2B3C, #B4C3D6", rose: "#6E2D40, #E7A9BA", copper: "#6A2E14, #E8A067" };
 const frameColors = (k: string) => RAMP[k] ?? RAMP.sapphire;
 
-async function copyNow(d: Doc, say: (s: string) => void, t: (s: string) => string) {
+// `d`: the picture once any font matching still running has finished (the clipboard write is
+// started inside the click, with the image to come).
+async function copyNow(d: () => Promise<Doc>, say: (s: string) => void, t: (s: string) => string) {
   try {
-    const png = Promise.resolve().then(() => output(d).convertToBlob({ type: "image/png" }));
+    const png = d().then((doc) => output(doc).convertToBlob({ type: "image/png" }));
     await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
     say(t("Copied. Paste it anywhere."));
   } catch { say(t("Your browser didn't allow copying. Use Export instead.")); }

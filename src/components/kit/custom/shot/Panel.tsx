@@ -5,7 +5,7 @@
 // Changing an option never moves anything on the screen.
 import { useState } from "react";
 import {
-  AlignCenter, AlignLeft, AlignRight, Bold, BringToFront, Copy, CopyPlus, FlipHorizontal2, FlipVertical2, ImagePlus, Italic, Languages, PaintBucket, RotateCcw, RotateCw, SendToBack, Trash2, Type, Underline,
+  AlignCenter, AlignLeft, AlignRight, Bold, BringToFront, Copy, CopyPlus, FlipHorizontal2, FlipVertical2, ImagePlus, Italic, Languages, PaintBucket, Shield, ShieldOff, RotateCcw, RotateCw, SendToBack, Trash2, Type, Underline,
 } from "lucide-react";
 import type { Elem } from "@/lib/kit/lib/shot-vision";
 import { MORE_FONTS } from "@/lib/kit/lib/editfonts";
@@ -21,7 +21,7 @@ type Ed = {
   t: KitT; doc: Doc; sel: Sel; selected: Obj | null; selEl: Elem | null; tool: Tool; style: Style; setStyle: (s: Partial<Style>) => void;
   recolor: { to: string; tol: number; all: boolean }; setRecolor: (r: Partial<{ to: string; tol: number; all: boolean }>) => void;
   change: (o: Obj, label?: string) => void; commit: (d: Doc, label: string) => void; select: (s: Sel) => void; partDo: (w: "delete" | "copy" | "dup" | "cut") => Promise<void>;
-  translate: (to: string, server: boolean) => Promise<"ok" | "none" | "server" | "unable">; typeOver: () => void;
+  translate: (to: string, server: boolean) => Promise<"ok" | "none" | "server" | "unable">; typeOver: () => void; protect: () => void; clearProtect: () => void;
   retype: (el: Elem) => void; recolorEl: (el: Elem) => void; reading: Reading; readText: (lang: string) => Promise<void>; swapDoc: (d: Doc, label: string) => void;
   cropBox: Rect | null; setCrop: (r: Rect) => void; applyCrop: () => void; setTool: (t: Tool) => void; addPicture: (f: File) => Promise<void>; elems: Elem[]; editing: string | null;
 };
@@ -78,6 +78,7 @@ export function Panel({ ed }: { ed: Ed }) {
           <p className="shot-tip">{t("Drag it to move it; Alt-drag leaves a copy. Only what stands out from the background moves.")}</p>
           <div className="shot-acts">
             <Act icon={<Type size={16} />} label={t("Type over it")} on={() => ed.typeOver()} />
+            <Act icon={<Shield size={16} />} label={t("Protect this area")} on={() => ed.protect()} />
             <Act icon={<CopyPlus size={16} />} label={t("Duplicate")} on={() => void ed.partDo("dup")} />
             <Act icon={<Copy size={16} />} label={t("Copy")} on={() => void ed.partDo("copy")} />
             <Act icon={<Trash2 size={16} />} label={t("Delete")} on={() => void ed.partDo("delete")} danger />
@@ -213,7 +214,21 @@ function ObjPanel({ ed, o }: { ed: Ed; o: Obj }) {
 
 function ToolPanel({ ed }: { ed: Ed }) {
   const { t, tool, style: s, setStyle } = ed;
-  if (tool === "select" || tool === "area" || tool === "lasso" || tool === "hand") return null;
+  if (tool === "select" || tool === "hand") return null;
+  // The selecting tools: what's chosen is one shape, added to and taken from.
+  if (tool === "area" || tool === "lasso" || tool === "poly" || tool === "brush" || tool === "wand") return (
+    <section className="shot-sec">
+      <h3 className="shot-h">{t("Choose")}</h3>
+      {tool === "brush" && <Slider label={t("Brush size")} value={s.brush} min={2} max={120} set={(v) => setStyle({ brush: v })} unit=" px" />}
+      {tool === "wand" && (
+        <>
+          <Slider label={t("Match colours within")} value={s.tol} min={2} max={80} set={(v) => setStyle({ tol: v })} />
+          <label className="shot-row shot-check"><input type="checkbox" checked={s.wandAll} onChange={(e) => setStyle({ wandAll: e.target.checked })} /><span>{t("Everywhere in the picture, not just the touching area")}</span></label>
+        </>
+      )}
+      <p className="shot-tip">{t("Hold Shift to add to what's chosen, Alt to take away.")}</p>
+    </section>
+  );
   return (
     <section className="shot-sec">
       <h3 className="shot-h">{t("New")}</h3>
@@ -286,6 +301,12 @@ function DocPanel({ ed }: { ed: Ed }) {
           <button type="submit" className="shot-pill" disabled={+w === doc.w && +h === doc.h}>{t("Apply")}</button>
         </form>
         {doc.crop && <Act icon={null} label={t("Remove crop")} on={() => ed.commit({ ...doc, crop: null }, "Crop")} />}
+        {doc.protect && (
+          <>
+            <p className="shot-tip">{t("Part of the picture is protected: no change can touch it.")}</p>
+            <Act icon={<ShieldOff size={16} />} label={t("Clear protection")} on={() => ed.clearProtect()} />
+          </>
+        )}
         <label className="shot-act shot-file"><ImagePlus size={16} /><span>{t("Add a picture")}</span><input type="file" accept="image/*" className="sr-only" onChange={(e) => { const x = e.target.files?.[0]; if (x) void ed.addPicture(x); e.target.value = ""; }} /></label>
       </section>
       <section className="shot-sec">

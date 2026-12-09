@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "ఈ బ్రౌజర్ ఈ పరికరంలో అనువదించలేదు. కంప్యూటర్‌లోని Chrome అనువదించగలదు.",
 "Type over it": "దానిపై రాయి",
 "Couldn't read this text. Choose Type over it to replace it.": "ఈ వచనాన్ని చదవలేకపోయాం. దాన్ని మార్చడానికి «దానిపై రాయి» ఎంచుకోండి.",
-"Read with low confidence. Check the words before you keep them.": "తక్కువ నమ్మకంతో చదవబడింది. ఉంచే ముందు పదాలను సరిచూసుకోండి."
+"Read with low confidence. Check the words before you keep them.": "తక్కువ నమ్మకంతో చదవబడింది. ఉంచే ముందు పదాలను సరిచూసుకోండి.",
+"Select with straight sides": "నేరు భుజాలతో ఎంచుకోండి",
+"Select with a brush": "బ్రష్‌తో ఎంచుకోండి",
+"Select a colour": "ఒక రంగును ఎంచుకోండి",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "ప్రతి మూలపై క్లిక్ చేయండి; మూసేందుకు మొదటిదానిపై మళ్లీ క్లిక్ చేయండి లేదా Enter నొక్కండి. Shift కలుపుతుంది, Alt తీసేస్తుంది",
+"Paint over what to choose; Alt-paint takes away": "ఎంచుకోవాల్సిన దానిపై రంగు వేయండి; Alt తో వేస్తే తీసేస్తుంది",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "రంగును, దానిలాంటివాటిని ఎంచుకోవడానికి రంగుపై క్లిక్ చేయండి. Shift కలుపుతుంది, Alt తీసేస్తుంది",
+"Protect": "రక్షించు",
+"Protect this area": "ఈ ప్రాంతాన్ని రక్షించు",
+"Choose": "ఎంపిక",
+"Hold Shift to add to what's chosen, Alt to take away.": "ఎంపికకు కలపడానికి Shift, తీసేయడానికి Alt నొక్కి ఉంచండి.",
+"Part of the picture is protected: no change can touch it.": "చిత్రంలో కొంత భాగం రక్షించబడింది: ఏ మార్పూ దాన్ని తాకదు.",
+"Clear protection": "రక్షణను తీసేయి",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "టెక్స్ట్‌ను సవరించడానికి దానిపై క్లిక్ చేయండి, ఒక అక్షరాన్ని ఎంచుకోవడానికి Alt-క్లిక్ చేయండి. వేరే దేన్నైనా ఎంచుకోవడానికి క్లిక్ చేయండి, కదపడానికి లాగండి",
+"No letter here.": "ఇక్కడ అక్షరం లేదు."
 }

@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "Цей браузер не може перекладати на цьому пристрої. Chrome на комп'ютері може.",
 "Type over it": "Написати поверх",
 "Couldn't read this text. Choose Type over it to replace it.": "Цей текст не вдалося прочитати. Виберіть «Написати поверх», щоб замінити його.",
-"Read with low confidence. Check the words before you keep them.": "Прочитано з низькою впевненістю. Перевірте слова, перш ніж залишити їх."
+"Read with low confidence. Check the words before you keep them.": "Прочитано з низькою впевненістю. Перевірте слова, перш ніж залишити їх.",
+"Select with straight sides": "Виділити прямими сторонами",
+"Select with a brush": "Виділити пензлем",
+"Select a colour": "Виділити колір",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "Натискайте на кожен кут; щоб замкнути, знову натисніть на перший або натисніть Enter. Shift додає, Alt забирає",
+"Paint over what to choose; Alt-paint takes away": "Замалюйте те, що треба вибрати; замальовування з Alt забирає",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "Натисніть на колір, щоб вибрати його та схожі. Shift додає, Alt забирає",
+"Protect": "Захистити",
+"Protect this area": "Захистити цю область",
+"Choose": "Вибір",
+"Hold Shift to add to what's chosen, Alt to take away.": "Утримуйте Shift, щоб додати до вибраного, Alt — щоб забрати.",
+"Part of the picture is protected: no change can touch it.": "Частина зображення захищена: жодна зміна її не торкнеться.",
+"Clear protection": "Зняти захист",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Натисніть на текст, щоб змінити його, Alt+клацання вибирає одну літеру. Натисніть на щось інше, щоб вибрати, перетягніть, щоб перемістити",
+"No letter here.": "Тут немає літери."
 }

@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "Trình duyệt này không dịch được trên thiết bị này. Chrome trên máy tính thì được.",
 "Type over it": "Gõ đè lên",
 "Couldn't read this text. Choose Type over it to replace it.": "Không đọc được chữ này. Chọn Gõ đè lên để thay thế.",
-"Read with low confidence. Check the words before you keep them.": "Đọc với độ tin cậy thấp. Hãy kiểm tra chữ trước khi giữ lại."
+"Read with low confidence. Check the words before you keep them.": "Đọc với độ tin cậy thấp. Hãy kiểm tra chữ trước khi giữ lại.",
+"Select with straight sides": "Chọn bằng cạnh thẳng",
+"Select with a brush": "Chọn bằng cọ",
+"Select a colour": "Chọn một màu",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "Nhấp vào từng góc; nhấp lại góc đầu hoặc nhấn Enter để khép lại. Shift thêm, Alt bớt",
+"Paint over what to choose; Alt-paint takes away": "Tô lên phần muốn chọn; tô kèm Alt để bớt",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "Nhấp vào một màu để chọn màu đó và các phần giống nó. Shift thêm, Alt bớt",
+"Protect": "Bảo vệ",
+"Protect this area": "Bảo vệ vùng này",
+"Choose": "Chọn",
+"Hold Shift to add to what's chosen, Alt to take away.": "Giữ Shift để thêm vào vùng chọn, Alt để bớt.",
+"Part of the picture is protected: no change can touch it.": "Một phần ảnh được bảo vệ: không thay đổi nào chạm được vào.",
+"Clear protection": "Bỏ bảo vệ",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Nhấp vào chữ để sửa, Alt-nhấp để chọn một chữ cái. Nhấp vào thứ khác để chọn, kéo để di chuyển",
+"No letter here.": "Không có chữ cái ở đây."
 }

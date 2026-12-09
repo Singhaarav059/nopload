@@ -204,6 +204,8 @@ export function paint(g: G, cv: Cv, d: Doc, r: Rect | null, skip?: string) {
     if (o.kind === "patch") drawObj(g, cv, o, d);
     else if (o.kind === "text" && o.under && draws(o)) g.drawImage(asset(o.under.asset), o.under.x, o.under.y);
   }
+  // Protected pixels: the picture's own, back over every change made to it.
+  if (d.protect) g.drawImage(asset(d.protect.asset), d.protect.x, d.protect.y);
   for (const o of objs) if (o.kind !== "patch") drawObj(g, cv, o, d);
   g.restore();
 }
@@ -212,8 +214,10 @@ export function paint(g: G, cv: Cv, d: Doc, r: Rect | null, skip?: string) {
 // both where it was and where it is, grown to take in whatever reads the pixels under it.
 export function changed(a: Doc, b: Doc): Rect | null {
   if (a.base !== b.base || a.w !== b.w || a.h !== b.h) return { x: 0, y: 0, w: b.w, h: b.h };
+  let r0: Rect | null = null;
+  if (a.protect !== b.protect) { if (a.protect) r0 = union(r0, a.protect); if (b.protect) r0 = union(r0, b.protect); }
   const before = new Map(a.objects.map((o) => [o.id, o]));
-  let r: Rect | null = null;
+  let r: Rect | null = r0;
   const seen = new Set<string>();
   b.objects.forEach((o, i) => {
     seen.add(o.id);

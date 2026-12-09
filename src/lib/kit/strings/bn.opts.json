@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "এই ব্রাউজার এই ডিভাইসে অনুবাদ করতে পারে না। কম্পিউটারে Chrome পারে।",
 "Type over it": "এর ওপর লিখুন",
 "Couldn't read this text. Choose Type over it to replace it.": "এই লেখা পড়া যায়নি। বদলাতে «এর ওপর লিখুন» বেছে নিন।",
-"Read with low confidence. Check the words before you keep them.": "কম নিশ্চয়তায় পড়া হয়েছে। রাখার আগে শব্দগুলো মিলিয়ে নিন।"
+"Read with low confidence. Check the words before you keep them.": "কম নিশ্চয়তায় পড়া হয়েছে। রাখার আগে শব্দগুলো মিলিয়ে নিন।",
+"Select with straight sides": "সোজা বাহু দিয়ে বাছুন",
+"Select with a brush": "ব্রাশ দিয়ে বাছুন",
+"Select a colour": "একটি রং বাছুন",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "প্রতিটি কোণে ক্লিক করুন; বন্ধ করতে প্রথমটিতে আবার ক্লিক করুন বা Enter চাপুন। Shift যোগ করে, Alt বাদ দেয়",
+"Paint over what to choose; Alt-paint takes away": "যা বাছবেন তার ওপর রং করুন; Alt চেপে রং করলে বাদ যায়",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "রং ও তার মতো অংশ বাছতে একটি রঙে ক্লিক করুন। Shift যোগ করে, Alt বাদ দেয়",
+"Protect": "সুরক্ষা",
+"Protect this area": "এই অংশ সুরক্ষিত করুন",
+"Choose": "বাছাই",
+"Hold Shift to add to what's chosen, Alt to take away.": "বাছাইয়ে যোগ করতে Shift, বাদ দিতে Alt চেপে রাখুন।",
+"Part of the picture is protected: no change can touch it.": "ছবির একটি অংশ সুরক্ষিত: কোনো পরিবর্তন তা ছুঁতে পারবে না।",
+"Clear protection": "সুরক্ষা সরান",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "লেখা সম্পাদনা করতে তাতে ক্লিক করুন, একটি অক্ষর বাছতে Alt-ক্লিক করুন। অন্য কিছু বাছতে ক্লিক করুন, সরাতে টানুন",
+"No letter here.": "এখানে কোনো অক্ষর নেই।"
 }

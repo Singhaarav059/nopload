@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "Dieser Browser kann auf diesem Gerät nicht übersetzen. Chrome auf einem Computer kann es.",
 "Type over it": "Überschreiben",
 "Couldn't read this text. Choose Type over it to replace it.": "Dieser Text konnte nicht gelesen werden. Wählen Sie „Überschreiben“, um ihn zu ersetzen.",
-"Read with low confidence. Check the words before you keep them.": "Mit geringer Sicherheit gelesen. Prüfen Sie die Wörter, bevor Sie sie übernehmen."
+"Read with low confidence. Check the words before you keep them.": "Mit geringer Sicherheit gelesen. Prüfen Sie die Wörter, bevor Sie sie übernehmen.",
+"Select with straight sides": "Mit geraden Seiten auswählen",
+"Select with a brush": "Mit dem Pinsel auswählen",
+"Select a colour": "Eine Farbe auswählen",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "Jede Ecke anklicken; zum Schließen die erste erneut anklicken oder Enter drücken. Umschalt fügt hinzu, Alt nimmt weg",
+"Paint over what to choose; Alt-paint takes away": "Über das Gewünschte malen; mit Alt gemalt wird abgezogen",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "Eine Farbe anklicken, um sie und Ähnliches auszuwählen. Umschalt fügt hinzu, Alt nimmt weg",
+"Protect": "Schützen",
+"Protect this area": "Diesen Bereich schützen",
+"Choose": "Auswählen",
+"Hold Shift to add to what's chosen, Alt to take away.": "Umschalt halten, um zur Auswahl hinzuzufügen, Alt, um abzuziehen.",
+"Part of the picture is protected: no change can touch it.": "Ein Teil des Bildes ist geschützt: Keine Änderung kann ihn berühren.",
+"Clear protection": "Schutz aufheben",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Text anklicken, um ihn zu bearbeiten, Alt-Klick wählt einen einzelnen Buchstaben. Alles andere anklicken, um es zu wählen, ziehen, um es zu verschieben",
+"No letter here.": "Hier ist kein Buchstabe."
 }

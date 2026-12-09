@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "Kivinjari hiki hakiwezi kutafsiri kwenye kifaa hiki. Chrome kwenye kompyuta kinaweza.",
 "Type over it": "Andika juu yake",
 "Couldn't read this text. Choose Type over it to replace it.": "Maandishi haya hayakuweza kusomwa. Chagua Andika juu yake ili kuyabadilisha.",
-"Read with low confidence. Check the words before you keep them.": "Imesomwa kwa uhakika mdogo. Kagua maneno kabla ya kuyabakiza."
+"Read with low confidence. Check the words before you keep them.": "Imesomwa kwa uhakika mdogo. Kagua maneno kabla ya kuyabakiza.",
+"Select with straight sides": "Chagua kwa pande zilizonyooka",
+"Select with a brush": "Chagua kwa brashi",
+"Select a colour": "Chagua rangi",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "Bofya kila kona; bofya ya kwanza tena au bonyeza Enter kufunga. Shift huongeza, Alt huondoa",
+"Paint over what to choose; Alt-paint takes away": "Paka juu ya unachotaka kuchagua; kupaka ukibonyeza Alt huondoa",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "Bofya rangi ili kuichagua pamoja na zinazofanana. Shift huongeza, Alt huondoa",
+"Protect": "Linda",
+"Protect this area": "Linda eneo hili",
+"Choose": "Chagua",
+"Hold Shift to add to what's chosen, Alt to take away.": "Shikilia Shift kuongeza kwenye uteuzi, Alt kuondoa.",
+"Part of the picture is protected: no change can touch it.": "Sehemu ya picha imelindwa: hakuna badiliko linaloweza kuigusa.",
+"Clear protection": "Ondoa ulinzi",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Bofya maandishi kuyahariri, Alt-bofya kuchagua herufi moja. Bofya kitu kingine kukichagua, buruta kukisogeza",
+"No letter here.": "Hakuna herufi hapa."
 }

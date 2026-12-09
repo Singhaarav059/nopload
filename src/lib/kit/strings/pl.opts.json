@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "Ta przeglądarka nie może tłumaczyć na tym urządzeniu. Chrome na komputerze może.",
 "Type over it": "Wpisz w to miejsce",
 "Couldn't read this text. Choose Type over it to replace it.": "Nie udało się odczytać tego tekstu. Wybierz „Wpisz w to miejsce”, aby go zastąpić.",
-"Read with low confidence. Check the words before you keep them.": "Odczytano z niską pewnością. Sprawdź słowa, zanim je zostawisz."
+"Read with low confidence. Check the words before you keep them.": "Odczytano z niską pewnością. Sprawdź słowa, zanim je zostawisz.",
+"Select with straight sides": "Zaznacz prostymi bokami",
+"Select with a brush": "Zaznacz pędzlem",
+"Select a colour": "Zaznacz kolor",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "Kliknij każdy róg; kliknij ponownie pierwszy lub naciśnij Enter, aby zamknąć. Shift dodaje, Alt odejmuje",
+"Paint over what to choose; Alt-paint takes away": "Zamaluj to, co chcesz wybrać; malowanie z Alt odejmuje",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "Kliknij kolor, aby wybrać go z podobnymi. Shift dodaje, Alt odejmuje",
+"Protect": "Chroń",
+"Protect this area": "Chroń ten obszar",
+"Choose": "Wybierz",
+"Hold Shift to add to what's chosen, Alt to take away.": "Przytrzymaj Shift, aby dodać do zaznaczenia, Alt, aby odjąć.",
+"Part of the picture is protected: no change can touch it.": "Część obrazu jest chroniona: żadna zmiana jej nie dotknie.",
+"Clear protection": "Usuń ochronę",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Kliknij tekst, aby go edytować, Alt+kliknięcie wybiera jedną literę. Kliknij coś innego, aby to wybrać, przeciągnij, aby przesunąć",
+"No letter here.": "Tu nie ma litery."
 }

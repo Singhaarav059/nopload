@@ -48,7 +48,9 @@ export type Kind = Obj["kind"];
 // corners and a shadow.
 export type Frame = { on: boolean; pad: number; bg: string; radius: number; shadow: number };
 
-export type Doc = { w: number; h: number; base: string; objects: Obj[]; crop: Rect | null; frame: Frame };
+// `protect`: the picture's own pixels where nothing may change them (alpha marks where), drawn over
+// every change to the picture (patches, rebuilt backgrounds), under what's drawn on it.
+export type Doc = { w: number; h: number; base: string; objects: Obj[]; crop: Rect | null; frame: Frame; protect?: Rect & { asset: string } };
 
 let n = 0;
 export const newId = () => `o${Date.now().toString(36)}${(n++).toString(36)}`;
@@ -82,4 +84,4 @@ export function shift(o: Obj, dx: number, dy: number): Obj {
 }
 
 // What saving needs to know: which assets a doc uses.
-export const assetsOf = (d: Doc) => [d.base, ...d.objects.flatMap((o) => (o.kind === "patch" || o.kind === "image" ? [o.asset] : o.kind === "text" && o.under ? [o.under.asset] : []))];
+export const assetsOf = (d: Doc) => [d.base, ...(d.protect ? [d.protect.asset] : []), ...d.objects.flatMap((o) => (o.kind === "patch" || o.kind === "image" ? [o.asset] : o.kind === "text" && o.under ? [o.under.asset] : []))];

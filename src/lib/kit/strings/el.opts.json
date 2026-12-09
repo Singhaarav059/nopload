@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "Αυτό το πρόγραμμα περιήγησης δεν μπορεί να μεταφράσει σε αυτή τη συσκευή. Το Chrome σε υπολογιστή μπορεί.",
 "Type over it": "Γράψτε από πάνω",
 "Couldn't read this text. Choose Type over it to replace it.": "Αυτό το κείμενο δεν διαβάστηκε. Επιλέξτε «Γράψτε από πάνω» για να το αντικαταστήσετε.",
-"Read with low confidence. Check the words before you keep them.": "Διαβάστηκε με χαμηλή βεβαιότητα. Ελέγξτε τις λέξεις πριν τις κρατήσετε."
+"Read with low confidence. Check the words before you keep them.": "Διαβάστηκε με χαμηλή βεβαιότητα. Ελέγξτε τις λέξεις πριν τις κρατήσετε.",
+"Select with straight sides": "Επιλογή με ευθείες πλευρές",
+"Select with a brush": "Επιλογή με πινέλο",
+"Select a colour": "Επιλογή χρώματος",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "Κάντε κλικ σε κάθε γωνία· κάντε ξανά κλικ στην πρώτη ή πατήστε Enter για κλείσιμο. Το Shift προσθέτει, το Alt αφαιρεί",
+"Paint over what to choose; Alt-paint takes away": "Βάψτε πάνω σε ό,τι θέλετε να επιλέξετε· με Alt αφαιρείται",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "Κάντε κλικ σε ένα χρώμα για να το επιλέξετε μαζί με τα παρόμοια. Το Shift προσθέτει, το Alt αφαιρεί",
+"Protect": "Προστασία",
+"Protect this area": "Προστασία αυτής της περιοχής",
+"Choose": "Επιλογή",
+"Hold Shift to add to what's chosen, Alt to take away.": "Κρατήστε το Shift για προσθήκη στην επιλογή, το Alt για αφαίρεση.",
+"Part of the picture is protected: no change can touch it.": "Μέρος της εικόνας είναι προστατευμένο: καμία αλλαγή δεν μπορεί να το αγγίξει.",
+"Clear protection": "Κατάργηση προστασίας",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Κάντε κλικ σε κείμενο για επεξεργασία, Alt+κλικ για επιλογή ενός γράμματος. Κάντε κλικ σε οτιδήποτε άλλο για επιλογή, σύρετε για μετακίνηση",
+"No letter here.": "Δεν υπάρχει γράμμα εδώ."
 }

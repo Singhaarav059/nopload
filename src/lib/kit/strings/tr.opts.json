@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "Bu tarayıcı bu cihazda çeviri yapamıyor. Bilgisayardaki Chrome yapabilir.",
 "Type over it": "Üzerine yaz",
 "Couldn't read this text. Choose Type over it to replace it.": "Bu metin okunamadı. Değiştirmek için Üzerine yaz'ı seçin.",
-"Read with low confidence. Check the words before you keep them.": "Düşük güvenle okundu. Kelimeleri tutmadan önce kontrol edin."
+"Read with low confidence. Check the words before you keep them.": "Düşük güvenle okundu. Kelimeleri tutmadan önce kontrol edin.",
+"Select with straight sides": "Düz kenarlarla seç",
+"Select with a brush": "Fırçayla seç",
+"Select a colour": "Bir renk seç",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "Her köşeye tıklayın; kapatmak için ilk köşeye yeniden tıklayın ya da Enter'a basın. Shift ekler, Alt çıkarır",
+"Paint over what to choose; Alt-paint takes away": "Seçilecek yerin üzerini boyayın; Alt ile boyamak çıkarır",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "Bir renge tıklayarak onu ve benzerlerini seçin. Shift ekler, Alt çıkarır",
+"Protect": "Koru",
+"Protect this area": "Bu alanı koru",
+"Choose": "Seç",
+"Hold Shift to add to what's chosen, Alt to take away.": "Seçilene eklemek için Shift, çıkarmak için Alt'ı basılı tutun.",
+"Part of the picture is protected: no change can touch it.": "Resmin bir kısmı korunuyor: hiçbir değişiklik ona dokunamaz.",
+"Clear protection": "Korumayı kaldır",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Düzenlemek için metne tıklayın, tek bir harf seçmek için Alt ile tıklayın. Başka bir şeyi seçmek için tıklayın, taşımak için sürükleyin",
+"No letter here.": "Burada harf yok."
 }

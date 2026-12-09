@@ -1,15 +1,18 @@
 // The editor's tools: icon, name, key, and the group they sit in on the rail.
 import {
-  ArrowUpRight, Circle, Crop, Droplets, Focus, Hand, Hash, Highlighter, Lasso, Minus, MousePointer2, PaintBucket, Pencil, Smile, Square, SquareDashed, Type, ZoomIn,
+  ArrowUpRight, Brush, Circle, Crop, Droplets, Focus, Hand, Hash, Highlighter, Lasso, Minus, MousePointer2, PaintBucket, Pencil, Pentagon, Smile, Square, SquareDashed, Type, Wand2, ZoomIn,
 } from "lucide-react";
 import { N_ } from "../../words";
 
-export type Tool = "select" | "area" | "lasso" | "text" | "rect" | "ellipse" | "arrow" | "line" | "pen" | "marker" | "step" | "blur" | "spot" | "lens" | "sticker" | "recolor" | "crop" | "hand";
+export type Tool = "select" | "area" | "lasso" | "poly" | "brush" | "wand" | "text" | "rect" | "ellipse" | "arrow" | "line" | "pen" | "marker" | "step" | "blur" | "spot" | "lens" | "sticker" | "recolor" | "crop" | "hand";
 
 export const TOOLS: { id: Tool; icon: React.ComponentType<{ size?: number; strokeWidth?: number }>; name: string; key: string; group: number }[] = [
   { id: "select", icon: MousePointer2, name: N_("Select and move"), key: "V", group: 0 },
   { id: "area", icon: SquareDashed, name: N_("Select a box"), key: "M", group: 0 },
   { id: "lasso", icon: Lasso, name: N_("Select freehand"), key: "Q", group: 0 },
+  { id: "poly", icon: Pentagon, name: N_("Select with straight sides"), key: "Y", group: 0 },
+  { id: "brush", icon: Brush, name: N_("Select with a brush"), key: "U", group: 0 },
+  { id: "wand", icon: Wand2, name: N_("Select a colour"), key: "W", group: 0 },
   { id: "text", icon: Type, name: N_("Text"), key: "T", group: 1 },
   { id: "recolor", icon: PaintBucket, name: N_("Recolour"), key: "K", group: 1 },
   { id: "arrow", icon: ArrowUpRight, name: N_("Arrow"), key: "A", group: 2 },
@@ -30,9 +33,12 @@ export const toolByKey = (k: string) => TOOLS.find((t) => t.key.toLowerCase() ==
 
 // What a tool does, said in the status line while it's on.
 export const HINTS: Record<Tool, string> = {
-  select: N_("Click text to edit it. Click anything else to pick it, drag to move it"),
+  select: N_("Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it"),
   area: N_("Drag a box round any part, then drag it, copy it or press Delete"),
   lasso: N_("Draw round any part, then drag it, copy it or press Delete"),
+  poly: N_("Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away"),
+  brush: N_("Paint over what to choose; Alt-paint takes away"),
+  wand: N_("Click a colour to choose it and what's like it. Shift adds, Alt takes away"),
   text: N_("Click text in the picture to retype it, or anywhere else to add text"),
   recolor: N_("Click a colour in the picture to change it"),
   arrow: N_("Drag to draw an arrow; drag its middle to bend it"),
@@ -56,5 +62,5 @@ export const EMOJI = ["👍", "✅", "❌", "⚠️", "⭐", "❤️", "🔥", "
 // The names of the steps in the history (the undo and redo buttons say what they'll undo).
 export const STEPS = [
   N_("Move"), N_("Copy"), N_("Cut"), N_("Paste"), N_("Delete"), N_("Duplicate"), N_("Draw"), N_("Change"), N_("Nudge"), N_("Order"),
-  N_("Text"), N_("Retype"), N_("Translate"), N_("Recolour"), N_("Step"), N_("Emoji"), N_("Magnifier"), N_("Picture"), N_("Crop"), N_("Turn"), N_("Flip"), N_("Resize"), N_("Beautify"),
+  N_("Protect"), N_("Text"), N_("Retype"), N_("Translate"), N_("Recolour"), N_("Step"), N_("Emoji"), N_("Magnifier"), N_("Picture"), N_("Crop"), N_("Turn"), N_("Flip"), N_("Resize"), N_("Beautify"),
 ];

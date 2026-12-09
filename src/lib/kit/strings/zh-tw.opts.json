@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "此瀏覽器無法在本裝置上翻譯。電腦上的 Chrome 可以。",
 "Type over it": "在上面輸入",
 "Couldn't read this text. Choose Type over it to replace it.": "無法讀取這段文字。選擇「在上面輸入」來取代它。",
-"Read with low confidence. Check the words before you keep them.": "辨識把握較低。保留前請檢查文字。"
+"Read with low confidence. Check the words before you keep them.": "辨識把握較低。保留前請檢查文字。",
+"Select with straight sides": "用直邊選取",
+"Select with a brush": "用筆刷選取",
+"Select a colour": "依顏色選取",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "依序點按每個角；再次點按第一個角或按 Enter 閉合。Shift 加入，Alt 減去",
+"Paint over what to choose; Alt-paint takes away": "塗抹要選取的部分；按住 Alt 塗抹為減去",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "點按一種顏色，選取它及相近的部分。Shift 加入，Alt 減去",
+"Protect": "保護",
+"Protect this area": "保護此區域",
+"Choose": "選取",
+"Hold Shift to add to what's chosen, Alt to take away.": "按住 Shift 加入選取範圍，按住 Alt 從中減去。",
+"Part of the picture is protected: no change can touch it.": "圖片的一部分受保護：任何變更都不會影響它。",
+"Clear protection": "取消保護",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "點一下文字即可編輯，按住 Alt 點一下可單選一個字母。點一下其他內容即可選取，拖曳即可移動",
+"No letter here.": "這裡沒有字母。"
 }

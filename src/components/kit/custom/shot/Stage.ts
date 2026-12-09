@@ -7,11 +7,14 @@ import { add, find, newId, put, shift, type BoxO, type Doc, type LineO, type Obj
 import { frameOf, handles, hit, inRect, local, norm, rotOf } from "./geom";
 import { draws } from "./render";
 import { bend, edges, layout, lineX } from "./text";
+import { has, tintURL, type Mask, type MaskOp } from "./masks";
 import { bendPt, unbendPt } from "@/lib/kit/lib/arc";
 import type { Tool } from "./tools";
 
-export type Sel = { k: "obj"; id: string } | { k: "el"; id: number } | { k: "area"; r: Rect; pts: Pt[] | null } | null;
-export type Style = { color: string; sw: number; fill: string; blur: "blur" | "pixel" | "redact"; emoji: string; marker: string; textColor: string; size: number };
+// A chosen area: a box (r), an outline (pts), or any shape (m: a mask, from a brush, the wand, or
+// shapes added and taken away), r then being the box round it.
+export type Sel = { k: "obj"; id: string } | { k: "el"; id: number } | { k: "area"; r: Rect; pts: Pt[] | null; m?: Mask } | null;
+export type Style = { color: string; sw: number; fill: string; blur: "blur" | "pixel" | "redact"; emoji: string; marker: string; textColor: string; size: number; brush: number; tol: number; wandAll: boolean };
 // A part lifted out: its soft cut-out (at x, y) and the background rebuilt under it (at fx, fy).
 export type Lifted = { x: number; y: number; w: number; h: number; cut: string; fx: number; fy: number; fw: number; fh: number; fill: string };
 
@@ -30,9 +33,12 @@ export interface Host {
   retype(el: Elem, at: Pt): void;
   // Whether a line of the picture can be retyped (read, or still being read).
   readable(el: Elem): boolean;
+  lineState(el: Elem): "read" | "unsure" | "unread";
   // A click on the picture in the select tool: the words under it opened for typing, found from
   // the click itself; else the part under it chosen (Editor.clickText).
   clickText(x: number, y: number, under: Elem | null): void;
+  // The letter under a point chosen alone (or added to what's chosen), as an area.
+  pickLetter(x: number, y: number, add: boolean): void;
   // Something is being dragged: an answer to an earlier click that comes in now is stale.
   dragging(): void;
   // Focus the typing box now, inside the click: a phone opens its keyboard only then.
@@ -44,6 +50,9 @@ export interface Host {
   crop(): Rect | null;
   setCrop(r: Rect): void;
   onZoom(z: number): void;
+  // A shape added to, taken from or put in place of the chosen area; the wand at a point.
+  selectShape(shape: { r: Rect; pts: Pt[] | null } | { stroke: Pt[] }, op: MaskOp): void;
+  wand(x: number, y: number, op: MaskOp): void;
 }
 
 type Drag =
@@ -51,10 +60,11 @@ type Drag =
   | { k: "handle"; id: string; h: string; from: Doc; o: Obj; x: number; y: number }
   | { k: "make"; id: string; from: Doc; x: number; y: number }
   | { k: "lift"; s: Sel; x: number; y: number; copy: boolean; from: Doc; id: string | null; started: boolean; dx: number; dy: number }
-  | { k: "area"; x: number; y: number; pts: Pt[] | null }
+  | { k: "area"; x: number; y: number; pts: Pt[] | null; op?: MaskOp }
+  | { k: "brush"; pts: Pt[]; op: MaskOp }
   | { k: "crop"; h: string; x: number; y: number; o: Rect }
   | { k: "pan"; x: number; y: number; px: number; py: number }
-  | { k: "tap"; x: number; y: number; el: Elem | null };
+  | { k: "tap"; x: number; y: number; el: Elem | null; alt?: boolean; add?: boolean };
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const esc = (n: number) => (Math.round(n * 100) / 100).toString();
@@ -93,6 +103,22 @@ export class Stage {
     cancelAnimationFrame(this.raf);
   }
   setSpace(on: boolean) { this.space = on; this.pane.dataset.pan = on ? "1" : ""; }
+  // A polygon being drawn (the select-with-straight-sides tool): its corners so far, and where the
+  // pointer is (the side to come).
+  private poly: { pts: Pt[]; op: MaskOp } | null = null;
+  private polyAt: Pt | null = null;
+  closePoly() {
+    const p = this.poly;
+    this.poly = null; this.polyAt = null;
+    if (p && p.pts.length > 2) {
+      const xs = p.pts.map((q) => q[0]), ys = p.pts.map((q) => q[1]);
+      this.host.selectShape({ r: { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }, pts: p.pts }, p.op);
+    }
+    this.redraw();
+  }
+  cancelPoly() { if (this.poly) { this.poly = null; this.polyAt = null; this.redraw(); return true; } return false; }
+  // Inside the chosen area (its mask's pixels where it has one).
+  private inArea(s: Sel, x: number, y: number) { return s?.k === "area" && inRect(s.r, x, y) && (!s.m || has(s.m, x, y)); }
 
   // ------------------------------------------------------------ view
   // What the board shows: the crop (when not cropping) inside the frame's padding.
@@ -201,16 +227,29 @@ export class Stage {
     // A handle of what's chosen, with any tool.
     const hd = this.handleAt(sx, sy);
     if (hd) { const o = find(d, hd.id)!; this.drag = { k: "handle", id: hd.id, h: hd.h, from: d, o, x, y }; return; }
-    if (tool === "select" || tool === "area" || tool === "lasso") {
+    if (tool === "select" || tool === "area" || tool === "lasso" || tool === "poly" || tool === "brush" || tool === "wand") {
       const s = this.host.sel();
-      // Inside a chosen part of the picture: drag it (Alt: a copy).
-      const inSel = s?.k === "area" ? inRect(s.r, x, y) : s?.k === "el" ? (() => { const el = this.host.elems().find((q) => q.id === s.id); return !!el && inRect(el, x, y, 1); })() : false;
-      if (inSel && s) {
+      // With a selecting tool, Shift adds to what's chosen and Alt takes away.
+      const op: MaskOp = tool === "select" ? "set" : e.shiftKey ? "add" : e.altKey ? "sub" : "set";
+      if (tool === "wand") { this.host.wand(x, y, op); return; }
+      if (tool === "poly") {
+        if (!this.poly) this.poly = { pts: [[x, y]], op };
+        else {
+          const [fx, fy] = this.toScr(...this.poly.pts[0]), near = Math.hypot(fx - sx, fy - sy) <= 9;
+          if (near && this.poly.pts.length > 2) this.closePoly(); else this.poly.pts.push([x, y]);
+        }
+        this.redraw();
+        return;
+      }
+      if (tool === "brush") { this.drag = { k: "brush", pts: [[x, y]], op: e.altKey ? "sub" : s?.k === "area" ? "add" : "set" }; this.redraw(); return; }
+      // Inside a chosen part of the picture: drag it (Alt with the select tool: a copy).
+      const inSel = s?.k === "area" ? this.inArea(s, x, y) : s?.k === "el" ? (() => { const el = this.host.elems().find((q) => q.id === s.id); return !!el && inRect(el, x, y, 1); })() : false;
+      if (inSel && s && op === "set") {
         void this.host.lift(s);
         this.drag = { k: "lift", s, x, y, copy: e.altKey, from: d, id: null, started: false, dx: 0, dy: 0 };
         return;
       }
-      if (tool !== "select") { this.drag = { k: "area", x, y, pts: tool === "lasso" ? [[x, y]] : null }; return; }
+      if (tool !== "select") { this.drag = { k: "area", x, y, pts: tool === "lasso" ? [[x, y]] : null, op }; return; }
       const o = this.passOver(this.topObj(x, y, tol), x, y);
       if (o) {
         this.host.select({ k: "obj", id: o.id });
@@ -218,7 +257,7 @@ export class Stage {
         return;
       }
       // A click (words, or a part) or, dragged, a part moved or an area chosen.
-      this.drag = { k: "tap", x, y, el: this.elemAt(x, y) };
+      this.drag = { k: "tap", x, y, el: this.elemAt(x, y), alt: e.altKey, add: e.shiftKey };
       return;
     }
     if (tool === "text") {
@@ -282,7 +321,7 @@ export class Stage {
     }
     const g = this.drag;
     const [x, y] = this.toDoc(sx, sy);
-    if (!g) { this.hoverAt(sx, sy, x, y); return; }
+    if (!g) { if (this.poly) { this.polyAt = [x, y]; this.redraw(); } this.hoverAt(sx, sy, x, y); return; }
     if (g.k !== "tap") this.host.dragging();
     const d = this.host.doc();
     switch (g.k) {
@@ -358,6 +397,7 @@ export class Stage {
         }
         break;
       }
+      case "brush": { const l = g.pts[g.pts.length - 1]; if (Math.hypot(l[0] - x, l[1] - y) * this.z >= 2) g.pts.push([x, y]); break; }
       case "area": {
         if (g.pts) { const l = g.pts[g.pts.length - 1]; if (Math.hypot(l[0] - x, l[1] - y) * this.z >= 2) g.pts.push([x, y]); }
         this.areaNow = g.pts ? null : norm({ x: g.x, y: g.y, w: x - g.x, h: y - g.y });
@@ -390,6 +430,8 @@ export class Stage {
         // A click: the part under it chosen at once (clicked again, the box round it), so a key
         // pressed right after acts on it; then the words there, if any, opened for typing as a
         // page's own text would be (Editor.clickText, which finds them from the click).
+        // Alt: the one letter there (Shift too: added to the letters chosen).
+        if (g.alt && this.host.tool() === "select") { this.host.pickLetter(x, y, !!g.add); break; }
         const s = this.host.sel();
         if (g.el && s?.k === "el" && s.id === g.el.id && g.el.parent) this.host.select({ k: "el", id: g.el.parent });
         else this.host.select(g.el ? { k: "el", id: g.el.id } : null);
@@ -440,16 +482,18 @@ export class Stage {
         }
         break;
       }
+      case "brush": this.host.selectShape({ stroke: g.pts }, g.op); break;
       case "area": {
         this.areaNow = null;
+        const op = g.op ?? "set";
         if (g.pts && g.pts.length > 2) {
           const xs = g.pts.map((p) => p[0]), ys = g.pts.map((p) => p[1]);
           const r = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
-          if (r.w * this.z > 4 && r.h * this.z > 4) this.host.select({ k: "area", r, pts: g.pts });
+          if (r.w * this.z > 4 && r.h * this.z > 4) { if (op === "set") this.host.select({ k: "area", r, pts: g.pts }); else this.host.selectShape({ r, pts: g.pts }, op); }
         } else if (!g.pts) {
           const r = norm({ x: g.x, y: g.y, w: x - g.x, h: y - g.y });
-          if (r.w * this.z > 4 && r.h * this.z > 4) this.host.select({ k: "area", r: clampRect(r, this.host.doc()), pts: null });
-          else this.host.select(null);
+          if (r.w * this.z > 4 && r.h * this.z > 4) { const rr = clampRect(r, this.host.doc()); if (op === "set") this.host.select({ k: "area", r: rr, pts: null }); else this.host.selectShape({ r: rr, pts: null }, op); }
+          else if (op === "set") this.host.select(null);
         }
         break;
       }
@@ -482,6 +526,7 @@ export class Stage {
 
   private dbl = (e: MouseEvent) => {
     const [sx, sy] = this.at(e), [x, y] = this.toDoc(sx, sy);
+    if (this.poly) { this.closePoly(); return; }
     // While typing: a double click in the text takes the word.
     const ed = this.host.editing();
     if (ed) { const o = find(this.shownDoc(), ed.id); if (o && inRect(frameOf(o)!, ...local(o, x, y), 4 / this.z)) this.host.editText(ed.id, [x, y], true); return; }
@@ -617,12 +662,21 @@ export class Stage {
       for (const [hx, hy] of [[cx, cy], [ex, cy], [cx, ey], [ex, ey], [(cx + ex) / 2, cy], [(cx + ex) / 2, ey], [cx, (cy + ey) / 2], [ex, (cy + ey) / 2]]) parts.push(`<rect class="sh-h" x="${esc(hx - 5)}" y="${esc(hy - 5)}" width="10" height="10" rx="2"/>`);
       parts.push(`<text class="sh-size" x="${esc(cx + 6)}" y="${esc(cy - 8)}">${Math.round(c.w)} × ${Math.round(c.h)}</text>`);
     }
-    // Every line of the picture that can be retyped, lightly outlined: what clicking will edit.
+    // Every line of the picture that can be retyped, lightly outlined: what clicking will edit, and
+    // how surely it was read (solid accent: read; amber: read unsurely, check it; grey dots: text
+    // found that nothing could read, to type over).
     const s = this.host.sel();
     if (tool === "select" && !this.drag && !this.host.editing()) for (const el of this.host.elems()) {
-      if (el.kind !== "text" || el.angle || !this.host.readable(el) || (s?.k === "el" && s.id === el.id)) continue;
+      const text = el.kind === "text" && !el.angle && this.host.readable(el), unread = el.kind === "icon" && el.suspect;
+      if ((!text && !unread) || (s?.k === "el" && s.id === el.id)) continue;
+      // Only what's shaped like a line of text: wider than tall, and not a big piece of the picture
+      // (a drawing the first look took for lettering would only clutter the picture).
+      const lineLike = el.arc || (el.w >= 1.6 * el.h && el.h <= d.h * 0.12 && el.w * el.h <= d.w * d.h * 0.06);
+      if (!lineLike) continue;
+      const state = unread ? "unread" : this.host.lineState(el);
+      if (state !== "read" && el.w < 3 * el.h) continue;
       if (d.objects.some((o) => o.kind === "text" && o.orig !== undefined && inRect(frameOf(o)!, el.x + el.w / 2, el.y + el.h / 2))) continue;
-      parts.push(elShape(el, "sh-txt"));
+      parts.push(elShape(el, state === "read" ? "sh-txt" : `sh-txt sh-txt-${state}`));
     }
     // Hover.
     if (this.hover && !this.drag && !(s && JSON.stringify(s) === JSON.stringify(this.hover))) {
@@ -649,9 +703,26 @@ export class Stage {
       }
     } else if (s?.k === "area" && !(this.drag?.k === "lift" && this.drag.id)) {
       const g = this.drag, dx = g?.k === "lift" ? g.dx : 0, dy = g?.k === "lift" ? g.dy : 0;
-      if (s.pts) parts.push(`<polygon class="sh-ants" points="${s.pts.map((p) => this.toScr(p[0] + dx, p[1] + dy).map(esc).join(",")).join(" ")}"/>`);
+      if (s.m) {
+        // Any shape: its pixels tinted, and the box round it.
+        const url = tintURL(s.m, [37, 99, 235], 90, () => this.redraw()), [mx, my] = this.toScr(s.m.x + dx, s.m.y + dy);
+        if (url) parts.push(`<image class="sh-mask" href="${url}" x="${esc(mx)}" y="${esc(my)}" width="${esc(s.m.w * z)}" height="${esc(s.m.h * z)}" preserveAspectRatio="none"/>`);
+        parts.push(rect({ ...s.r, x: s.r.x + dx, y: s.r.y + dy }, "sh-ants"));
+      } else if (s.pts) parts.push(`<polygon class="sh-ants" points="${s.pts.map((p) => this.toScr(p[0] + dx, p[1] + dy).map(esc).join(",")).join(" ")}"/>`);
       else parts.push(rect({ ...s.r, x: s.r.x + dx, y: s.r.y + dy }, "sh-ants"));
     }
+    if (this.drag?.k === "brush") {
+      const pts = this.drag.pts.map((p) => this.toScr(p[0], p[1]).map(esc).join(",")).join(" ");
+      parts.push(`<polyline class="sh-brush${this.drag.op === "sub" ? " sh-brush-sub" : ""}" points="${pts}" stroke-width="${esc(this.host.style().brush * 2 * z)}"/>`);
+    }
+    if (this.poly) {
+      const pts = [...this.poly.pts, ...(this.polyAt ? [this.polyAt] : [])].map((p) => this.toScr(p[0], p[1]).map(esc).join(",")).join(" ");
+      const [fx, fy] = this.toScr(...this.poly.pts[0]);
+      parts.push(`<polyline class="sh-ants" points="${pts}"/><circle class="sh-h" cx="${esc(fx)}" cy="${esc(fy)}" r="5"/>`);
+    }
+    // Protected areas: nothing done to the picture can change them.
+    const pr = d.protect;
+    if (pr && (tool === "select" || tool === "area" || tool === "lasso" || tool === "poly" || tool === "brush" || tool === "wand")) parts.push(rect(pr, "sh-protect"));
     if (this.drag?.k === "area") {
       if (this.drag.pts) parts.push(`<polyline class="sh-ants" points="${this.drag.pts.map((p) => this.toScr(p[0], p[1]).map(esc).join(",")).join(" ")}"/>`);
       else if (this.areaNow) parts.push(rect(this.areaNow, "sh-ants"));

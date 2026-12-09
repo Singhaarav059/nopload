@@ -34,6 +34,9 @@ export type Picked = {
   // The line for the reader: black letters on white, capitals about 40 px tall.
   image: Gray;
   letters: number;
+  // The letter under the point: its pixels (one byte each, non-zero where it is) over a box of the
+  // picture, for choosing it alone.
+  letter: { x: number; y: number; w: number; h: number; d: Uint8Array };
 };
 
 type Comp = { id: number; x0: number; y0: number; x1: number; y1: number; n: number; cx: number; cy: number };
@@ -304,7 +307,21 @@ function lineFor(px: Uint8ClampedArray, W: number, H: number, x: number, y: numb
   const [pu, pv] = toUp(x, y), rs = Math.max(2, base - top);
   if (!(pu >= up.x - 0.12 * rs && pu <= up.x + up.w + 0.12 * rs && pv >= top - 0.25 * rs && pv <= base + 0.2 * rs)) return null;
   const score = main.length * (1 - Math.min(0.8, spread)) + (span / 255);
+  // The letter under the point (with its dot or accent), as its pixels in the picture: the ink
+  // and the soft edge right beside it, not the background round it.
+  const at = main.reduce((b, c, i) => { const q = boxes[i], dd = pu < q[0] ? q[0] - pu : pu > q[2] ? pu - q[2] : 0; return dd < b.d ? { c, q, d: dd } : b; }, { c: main[0], q: boxes[0], d: Infinity });
+  const mine = [at.c, ...extra.filter((c) => { const [u] = toUp(c.cx, c.cy); return u >= at.q[0] - 1 && u <= at.q[2] + 1; })], ids = new Set(mine.map((c) => c.id));
+  const lx0 = Math.max(0, Math.min(...mine.map((c) => c.x0)) - 1), ly0 = Math.max(0, Math.min(...mine.map((c) => c.y0)) - 1);
+  const lx1 = Math.min(W - 1, Math.max(...mine.map((c) => c.x1)) + 1), ly1 = Math.min(H - 1, Math.max(...mine.map((c) => c.y1)) + 1);
+  const lw = lx1 - lx0 + 1, lh = ly1 - ly0 + 1, ld = new Uint8Array(lw * lh);
+  for (let j = 0; j < lh; j++) for (let i = 0; i < lw; i++) {
+    const X = lx0 + i, Y = ly0 + j, k = Y * W + X;
+    if (ids.has(lab[k])) { ld[j * lw + i] = 1; continue; }
+    if (cover(k) < 0.08) continue;
+    for (let dy = -1; dy <= 1 && !ld[j * lw + i]; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = X + dx, yy = Y + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < H && ids.has(lab[yy * W + xx])) { ld[j * lw + i] = 1; break; } }
+  }
   return {
+    letter: { x: lx0, y: ly0, w: lw, h: lh, d: ld },
     x: X0, y: Y0, w: X1 - X0, h: Y1 - Y0,
     ...(arc ? { arc } : level ? {} : { angle: (ang * 180) / Math.PI }),
     up: { ...up, x: up.x + shift[0], y: up.y + shift[1] },

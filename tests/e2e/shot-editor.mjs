@@ -397,6 +397,122 @@ await suite(async ({ name, browser, test: run }) => {
     } finally { await page.close(); }
   });
 
+  // ---------------------------------------------------------------- choosing any shape; protecting
+  // The selecting tools write one mask: the wand takes a colour, Shift adds a box, Alt takes a
+  // brush stroke away, the polygon closes on Enter. Protected pixels never change, whatever is
+  // done round them.
+  await test("selecting by colour, brush, polygon, adding and taking away", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    try {
+      const shot = await render(browser, "settings", {}, 1);
+      await load(page, shot);
+      const sel = () => page.evaluate(() => window.__shot.sel());
+      const sv = shot.boxes.save, pl = shot.boxes.plan, rows = [];
+      // The wand on the Save button's blue: the button, not its white words, not the page.
+      await page.keyboard.press("w");
+      let p = await at(page, sv.x + 4, sv.y + sv.h / 2);
+      await page.mouse.click(p[0], p[1]);
+      let s = await sel();
+      if (!s?.area || Math.abs(s.r.x - sv.x) > 3 || Math.abs(s.r.w - sv.w) > 4 || s.area > sv.w * sv.h || s.area < sv.w * sv.h * 0.5) throw new Error(`wand chose ${JSON.stringify(s)} for button ${JSON.stringify(sv)}`);
+      rows.push(`wand: ${s.area} px in ${Math.round(s.r.w)}×${Math.round(s.r.h)}`);
+      // Shift + a box round the chip: added.
+      const before = s.area;
+      await page.keyboard.press("m");
+      await page.keyboard.down("Shift");
+      await drag(page, [pl.x - 2, pl.y - 2], [pl.x + pl.w + 2, pl.y + pl.h + 2]);
+      await page.keyboard.up("Shift");
+      s = await sel();
+      if (!(s.area > before + pl.w * pl.h * 0.8)) throw new Error(`shift-box didn't add: ${before} → ${s.area}`);
+      rows.push(`+ box: ${s.area} px`);
+      // Alt + a brush stroke across the chip: taken away.
+      const added = s.area;
+      await page.keyboard.press("u");
+      await page.keyboard.down("Alt");
+      await drag(page, [pl.x - 4, pl.y + pl.h / 2], [pl.x + pl.w + 4, pl.y + pl.h / 2], 10);
+      await page.keyboard.up("Alt");
+      s = await sel();
+      if (!(s.area < added)) throw new Error(`alt-brush didn't take away: ${added} → ${s.area}`);
+      rows.push(`− brush: ${s.area} px`);
+      // A polygon round the title, closed with Enter: a new selection.
+      const tt = shot.boxes.title;
+      await page.keyboard.press("y");
+      for (const [x, y] of [[tt.x - 4, tt.y - 4], [tt.x + tt.w + 4, tt.y - 4], [tt.x + tt.w + 4, tt.y + tt.h + 4], [tt.x - 4, tt.y + tt.h + 4]]) { p = await at(page, x, y); await page.mouse.click(p[0], p[1]); await page.waitForTimeout(250); }
+      await page.keyboard.press("Enter");
+      s = await page.evaluate(() => window.__shot.sel());
+      if (s?.k !== "area" || Math.abs(s.r.w - (tt.w + 8)) > 3) throw new Error(`polygon chose ${JSON.stringify(s)}`);
+      rows.push(`polygon: ${Math.round(s.r.w)}×${Math.round(s.r.h)}`);
+      return rows.join("; ");
+    } finally { await page.close(); }
+  });
+
+  // One letter of a poster's heading: Alt-click chooses it alone (its ink, not the line or the
+  // paper round it); Shift+Alt-click adds the next.
+  await test("Alt-click chooses one letter, Shift+Alt-click adds another", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    try {
+      const shot = await render(browser, "poster", {}, 1);
+      await load(page, shot);
+      const tt = shot.boxes.title, rows = [];
+      const sel = () => page.evaluate(() => window.__shot.sel());
+      const altClick = async (fx, add) => {
+        const p = await at(page, tt.x + tt.w * fx, tt.y + tt.h * 0.55);
+        await page.keyboard.down("Alt"); if (add) await page.keyboard.down("Shift");
+        await page.mouse.click(p[0], p[1]);
+        if (add) await page.keyboard.up("Shift"); await page.keyboard.up("Alt");
+        await page.waitForFunction((n) => { const s = window.__shot.sel(); return s?.k === "area" && s.area > n; }, add ? (await sel()).area : 0, { timeout: 15000 });
+        return sel();
+      };
+      const one = await altClick(0.08, false);
+      if (one.r.w > tt.w * 0.2 || one.r.h > tt.h + 6 || one.area > one.r.w * one.r.h * 0.9) throw new Error(`one letter chose ${JSON.stringify(one)} in heading ${JSON.stringify(tt)}`);
+      rows.push(`letter: ${one.area} px in ${Math.round(one.r.w)}×${Math.round(one.r.h)}`);
+      if (await page.evaluate(() => !!document.querySelector(".shot-type[data-editing]"))) throw new Error("Alt-click opened the line for typing");
+      const two = await altClick(0.2, true);
+      if (!(two.area > one.area && two.r.w > one.r.w && two.r.w < tt.w * 0.35)) throw new Error(`second letter not added: ${JSON.stringify(one)} → ${JSON.stringify(two)}`);
+      rows.push(`+ letter: ${two.area} px in ${Math.round(two.r.w)}×${Math.round(two.r.h)}`);
+      return rows.join("; ");
+    } finally { await page.close(); }
+  });
+
+  await test("protected pixels stay exactly as they were through deleting and retyping round them", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    try {
+      const shot = await render(browser, "settings", {}, 1);
+      await load(page, shot);
+      await readDone(page);
+      const sv = shot.boxes.save, tt = shot.boxes.title;
+      // Protect the right half of the Save button.
+      const prot = { x: Math.round(sv.x + sv.w / 2), y: Math.round(sv.y - 2), w: Math.round(sv.w / 2 + 2), h: Math.round(sv.h + 4) };
+      await page.keyboard.press("m");
+      await drag(page, [prot.x, prot.y], [prot.x + prot.w, prot.y + prot.h]);
+      await page.locator(".shot-side").getByRole("button", { name: "Protect this area" }).click();
+      await page.waitForFunction(() => !!window.__shot.doc().protect);
+      // Delete the whole button (its left half goes), and retype the title.
+      await page.keyboard.press("v");
+      await page.keyboard.press("Escape");
+      let p = await at(page, sv.x + 4, sv.y + sv.h / 2);
+      await page.mouse.click(p[0], p[1]);
+      await page.keyboard.press("Delete");
+      await page.waitForFunction(() => window.__shot.doc().objects.some((o) => o.kind === "patch"));
+      p = await at(page, tt.x + tt.w / 2, tt.y + tt.h / 2);
+      await page.mouse.click(p[0], p[1]);
+      await page.waitForFunction(() => document.activeElement?.matches(".shot-type[data-editing]"), null, { timeout: 30000 });
+      await page.keyboard.press("ControlOrMeta+a"); await page.keyboard.type("Billing settings"); await page.keyboard.press("Enter");
+      const { buf } = await exportAs(page);
+      // Bit for bit, the protected box is the original.
+      const d = await page.evaluate(async ({ a, o, r }) => {
+        const ld = async (s) => { const bm = await createImageBitmap(await (await fetch(`data:image/png;base64,${s}`)).blob()); const c = new OffscreenCanvas(bm.width, bm.height); c.getContext("2d").drawImage(bm, 0, 0); return c.getContext("2d").getImageData(r.x, r.y, r.w, r.h).data; };
+        const A = await ld(a), B = await ld(o);
+        let n = 0; for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) n++;
+        return n;
+      }, { a: buf.toString("base64"), o: shot.buffer.toString("base64"), r: prot });
+      if (d) throw new Error(`${d} protected bytes changed`);
+      // And the unprotected half did change (the delete happened).
+      const left = await diff(page, buf, shot.buffer, { x: sv.x + 2, y: sv.y + 2, w: sv.w / 2 - 6, h: sv.h - 4 });
+      if (left.mean < 5) throw new Error("the delete didn't happen next to the protected area");
+      return `protected ${prot.w}×${prot.h}: 0 bytes changed; unprotected half changed (mean ${left.mean})`;
+    } finally { await page.close(); }
+  });
+
   // ---------------------------------------------------------------- undo / redo exact, save / reopen
   await test("undo and redo restore every pixel; the work survives a reload", async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });

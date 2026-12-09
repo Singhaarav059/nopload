@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "Aquest navegador no pot traduir en aquest dispositiu. Chrome en un ordinador sí que pot.",
 "Type over it": "Escriu-hi a sobre",
 "Couldn't read this text. Choose Type over it to replace it.": "No s'ha pogut llegir aquest text. Trieu «Escriu-hi a sobre» per substituir-lo.",
-"Read with low confidence. Check the words before you keep them.": "Llegit amb poca confiança. Comproveu les paraules abans de quedar-vos-les."
+"Read with low confidence. Check the words before you keep them.": "Llegit amb poca confiança. Comproveu les paraules abans de quedar-vos-les.",
+"Select with straight sides": "Selecciona amb costats rectes",
+"Select with a brush": "Selecciona amb un pinzell",
+"Select a colour": "Selecciona un color",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "Feu clic a cada cantonada; torneu a fer clic a la primera o premeu Retorn per tancar. Maj afegeix, Alt treu",
+"Paint over what to choose; Alt-paint takes away": "Pinteu el que voleu triar; pintar amb Alt treu",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "Feu clic en un color per triar-lo amb el que s'hi assembla. Maj afegeix, Alt treu",
+"Protect": "Protegeix",
+"Protect this area": "Protegeix aquesta àrea",
+"Choose": "Tria",
+"Hold Shift to add to what's chosen, Alt to take away.": "Manteniu Maj per afegir a la selecció i Alt per treure'n.",
+"Part of the picture is protected: no change can touch it.": "Part de la imatge està protegida: cap canvi la pot tocar.",
+"Clear protection": "Treu la protecció",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Feu clic al text per editar-lo, Alt+clic per triar una sola lletra. Feu clic a qualsevol altra cosa per triar-la, arrossegueu-la per moure-la",
+"No letter here.": "Aquí no hi ha cap lletra."
 }

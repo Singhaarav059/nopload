@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "لا يستطيع هذا المتصفح الترجمة على هذا الجهاز. يستطيع ذلك Chrome على الكمبيوتر.",
 "Type over it": "اكتب فوقه",
 "Couldn't read this text. Choose Type over it to replace it.": "تعذّرت قراءة هذا النص. اختر «اكتب فوقه» لاستبداله.",
-"Read with low confidence. Check the words before you keep them.": "قُرئ بثقة منخفضة. تحقّق من الكلمات قبل الإبقاء عليها."
+"Read with low confidence. Check the words before you keep them.": "قُرئ بثقة منخفضة. تحقّق من الكلمات قبل الإبقاء عليها.",
+"Select with straight sides": "تحديد بأضلاع مستقيمة",
+"Select with a brush": "تحديد بالفرشاة",
+"Select a colour": "تحديد لون",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "انقر كل زاوية؛ انقر الأولى مجددًا أو اضغط Enter للإغلاق. Shift يضيف، Alt يطرح",
+"Paint over what to choose; Alt-paint takes away": "لوّن فوق ما تريد اختياره؛ التلوين مع Alt يطرح",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "انقر لونًا لاختياره وما يشبهه. Shift يضيف، Alt يطرح",
+"Protect": "حماية",
+"Protect this area": "احمِ هذه المنطقة",
+"Choose": "اختيار",
+"Hold Shift to add to what's chosen, Alt to take away.": "اضغط Shift للإضافة إلى المختار، وAlt للطرح.",
+"Part of the picture is protected: no change can touch it.": "جزء من الصورة محمي: لا يمكن لأي تغيير أن يمسه.",
+"Clear protection": "إزالة الحماية",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "انقر النص لتحريره، وانقر مع Alt لاختيار حرف واحد. انقر أي شيء آخر لاختياره، واسحبه لنقله",
+"No letter here.": "لا يوجد حرف هنا."
 }

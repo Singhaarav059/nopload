@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "हा ब्राउझर या डिव्हाइसवर भाषांतर करू शकत नाही. संगणकावरील Chrome करू शकतो.",
 "Type over it": "यावर लिहा",
 "Couldn't read this text. Choose Type over it to replace it.": "हा मजकूर वाचता आला नाही. तो बदलण्यासाठी «यावर लिहा» निवडा.",
-"Read with low confidence. Check the words before you keep them.": "कमी खात्रीने वाचले. ठेवण्यापूर्वी शब्द तपासा."
+"Read with low confidence. Check the words before you keep them.": "कमी खात्रीने वाचले. ठेवण्यापूर्वी शब्द तपासा.",
+"Select with straight sides": "सरळ बाजूंनी निवडा",
+"Select with a brush": "ब्रशने निवडा",
+"Select a colour": "एक रंग निवडा",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "प्रत्येक कोपऱ्यावर क्लिक करा; बंद करण्यासाठी पहिल्यावर पुन्हा क्लिक करा किंवा Enter दाबा. Shift जोडतो, Alt काढतो",
+"Paint over what to choose; Alt-paint takes away": "जे निवडायचे त्यावर रंगवा; Alt सह रंगवल्यास काढले जाते",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "रंग आणि त्यासारखे भाग निवडण्यासाठी रंगावर क्लिक करा. Shift जोडतो, Alt काढतो",
+"Protect": "संरक्षित करा",
+"Protect this area": "हा भाग संरक्षित करा",
+"Choose": "निवडा",
+"Hold Shift to add to what's chosen, Alt to take away.": "निवडीत जोडण्यासाठी Shift, काढण्यासाठी Alt दाबून ठेवा.",
+"Part of the picture is protected: no change can touch it.": "चित्राचा एक भाग संरक्षित आहे: कोणताही बदल त्याला स्पर्श करू शकत नाही.",
+"Clear protection": "संरक्षण काढा",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "मजकूर संपादित करण्यासाठी त्यावर क्लिक करा, एक अक्षर निवडण्यासाठी Alt-क्लिक करा. इतर काही निवडण्यासाठी क्लिक करा, हलवण्यासाठी ओढा",
+"No letter here.": "येथे कोणतेही अक्षर नाही."
 }

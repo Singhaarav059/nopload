@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "Browser ini tidak bisa menerjemahkan di perangkat ini. Chrome di komputer bisa.",
 "Type over it": "Ketik di atasnya",
 "Couldn't read this text. Choose Type over it to replace it.": "Teks ini tidak bisa dibaca. Pilih Ketik di atasnya untuk menggantinya.",
-"Read with low confidence. Check the words before you keep them.": "Terbaca dengan keyakinan rendah. Periksa kata-katanya sebelum Anda menyimpannya."
+"Read with low confidence. Check the words before you keep them.": "Terbaca dengan keyakinan rendah. Periksa kata-katanya sebelum Anda menyimpannya.",
+"Select with straight sides": "Pilih dengan sisi lurus",
+"Select with a brush": "Pilih dengan kuas",
+"Select a colour": "Pilih warna",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "Klik setiap sudut; klik yang pertama lagi atau tekan Enter untuk menutup. Shift menambah, Alt mengurangi",
+"Paint over what to choose; Alt-paint takes away": "Warnai bagian yang dipilih; mewarnai dengan Alt mengurangi",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "Klik warna untuk memilihnya beserta yang mirip. Shift menambah, Alt mengurangi",
+"Protect": "Lindungi",
+"Protect this area": "Lindungi area ini",
+"Choose": "Pilih",
+"Hold Shift to add to what's chosen, Alt to take away.": "Tahan Shift untuk menambah pilihan, Alt untuk mengurangi.",
+"Part of the picture is protected: no change can touch it.": "Sebagian gambar dilindungi: tidak ada perubahan yang bisa menyentuhnya.",
+"Clear protection": "Hapus perlindungan",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Klik teks untuk mengeditnya, Alt-klik untuk memilih satu huruf. Klik hal lain untuk memilihnya, seret untuk memindahkannya",
+"No letter here.": "Tidak ada huruf di sini."
 }

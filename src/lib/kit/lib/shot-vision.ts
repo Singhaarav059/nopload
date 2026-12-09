@@ -37,6 +37,9 @@ export type Elem = Rect & {
   // A line on a circle (arc.ts): its letters, top, baseline and `up` are in the strip the circle's
   // band unrolls to; x, y, w, h are the box round it as it lies.
   arc?: { cx: number; cy: number; R: number };
+  // Shaped like a line of text, but nothing read there (kept as a picture part; a click offers to
+  // type over it).
+  suspect?: boolean;
 };
 // A patch of pixels at (x, y), its alpha saying which pixels it sets.
 export type Patch = Rect & { px: Uint8ClampedArray };

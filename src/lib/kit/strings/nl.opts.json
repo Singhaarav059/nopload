@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "Deze browser kan op dit apparaat niet vertalen. Chrome op een computer kan het wel.",
 "Type over it": "Eroverheen typen",
 "Couldn't read this text. Choose Type over it to replace it.": "Deze tekst kon niet worden gelezen. Kies Eroverheen typen om hem te vervangen.",
-"Read with low confidence. Check the words before you keep them.": "Met weinig zekerheid gelezen. Controleer de woorden voordat je ze houdt."
+"Read with low confidence. Check the words before you keep them.": "Met weinig zekerheid gelezen. Controleer de woorden voordat je ze houdt.",
+"Select with straight sides": "Selecteren met rechte zijden",
+"Select with a brush": "Selecteren met een penseel",
+"Select a colour": "Een kleur selecteren",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "Klik op elke hoek; klik opnieuw op de eerste of druk op Enter om te sluiten. Shift voegt toe, Alt haalt weg",
+"Paint over what to choose; Alt-paint takes away": "Schilder over wat je wilt kiezen; schilderen met Alt haalt weg",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "Klik op een kleur om die en wat erop lijkt te kiezen. Shift voegt toe, Alt haalt weg",
+"Protect": "Beschermen",
+"Protect this area": "Dit gebied beschermen",
+"Choose": "Kiezen",
+"Hold Shift to add to what's chosen, Alt to take away.": "Houd Shift ingedrukt om toe te voegen, Alt om weg te halen.",
+"Part of the picture is protected: no change can touch it.": "Een deel van de afbeelding is beschermd: geen wijziging kan het raken.",
+"Clear protection": "Bescherming opheffen",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Klik op tekst om die te bewerken, Alt-klik om één letter te kiezen. Klik op iets anders om het te kiezen, sleep om het te verplaatsen",
+"No letter here.": "Hier staat geen letter."
 }

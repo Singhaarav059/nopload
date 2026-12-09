@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "این مرورگر روی این دستگاه نمی‌تواند ترجمه کند. Chrome روی رایانه می‌تواند.",
 "Type over it": "روی آن بنویسید",
 "Couldn't read this text. Choose Type over it to replace it.": "این متن خوانده نشد. برای جایگزینی آن «روی آن بنویسید» را انتخاب کنید.",
-"Read with low confidence. Check the words before you keep them.": "با اطمینان کم خوانده شد. پیش از نگه داشتن، کلمه‌ها را بررسی کنید."
+"Read with low confidence. Check the words before you keep them.": "با اطمینان کم خوانده شد. پیش از نگه داشتن، کلمه‌ها را بررسی کنید.",
+"Select with straight sides": "انتخاب با ضلع‌های صاف",
+"Select with a brush": "انتخاب با قلم‌مو",
+"Select a colour": "انتخاب یک رنگ",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "روی هر گوشه کلیک کنید؛ برای بستن دوباره روی اولی کلیک کنید یا Enter را بزنید. Shift اضافه می‌کند، Alt کم می‌کند",
+"Paint over what to choose; Alt-paint takes away": "روی آنچه می‌خواهید رنگ بزنید؛ رنگ‌زدن با Alt کم می‌کند",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "روی یک رنگ کلیک کنید تا آن و رنگ‌های مشابه انتخاب شوند. Shift اضافه می‌کند، Alt کم می‌کند",
+"Protect": "محافظت",
+"Protect this area": "از این ناحیه محافظت کن",
+"Choose": "انتخاب",
+"Hold Shift to add to what's chosen, Alt to take away.": "برای افزودن به انتخاب Shift و برای کم کردن Alt را نگه دارید.",
+"Part of the picture is protected: no change can touch it.": "بخشی از تصویر محافظت شده است: هیچ تغییری به آن نمی‌رسد.",
+"Clear protection": "حذف محافظت",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "برای ویرایش متن روی آن کلیک کنید، با Alt+کلیک یک حرف را انتخاب کنید. برای انتخاب هر چیز دیگر کلیک کنید و برای جابه‌جایی بکشید",
+"No letter here.": "اینجا حرفی نیست."
 }

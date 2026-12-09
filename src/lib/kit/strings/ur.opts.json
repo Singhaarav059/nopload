@@ -5663,5 +5663,19 @@
 "This browser can't translate on this device. Chrome on a computer can.": "یہ براؤزر اس ڈیوائس پر ترجمہ نہیں کر سکتا۔ کمپیوٹر پر Chrome کر سکتا ہے۔",
 "Type over it": "اس کے اوپر لکھیں",
 "Couldn't read this text. Choose Type over it to replace it.": "یہ متن پڑھا نہیں جا سکا۔ اسے بدلنے کے لیے «اس کے اوپر لکھیں» چنیں۔",
-"Read with low confidence. Check the words before you keep them.": "کم یقین کے ساتھ پڑھا گیا۔ رکھنے سے پہلے الفاظ جانچ لیں۔"
+"Read with low confidence. Check the words before you keep them.": "کم یقین کے ساتھ پڑھا گیا۔ رکھنے سے پہلے الفاظ جانچ لیں۔",
+"Select with straight sides": "سیدھے کناروں سے منتخب کریں",
+"Select with a brush": "برش سے منتخب کریں",
+"Select a colour": "ایک رنگ منتخب کریں",
+"Click each corner; click the first again or press Enter to close. Shift adds, Alt takes away": "ہر کونے پر کلک کریں؛ بند کرنے کے لیے پہلے پر دوبارہ کلک کریں یا Enter دبائیں۔ Shift جوڑتا ہے، Alt ہٹاتا ہے",
+"Paint over what to choose; Alt-paint takes away": "جسے چننا ہو اس پر رنگ کریں؛ Alt کے ساتھ رنگنے سے ہٹتا ہے",
+"Click a colour to choose it and what's like it. Shift adds, Alt takes away": "رنگ اور اس جیسے حصے چننے کے لیے رنگ پر کلک کریں۔ Shift جوڑتا ہے، Alt ہٹاتا ہے",
+"Protect": "محفوظ کریں",
+"Protect this area": "اس حصے کو محفوظ کریں",
+"Choose": "انتخاب",
+"Hold Shift to add to what's chosen, Alt to take away.": "چنے ہوئے میں جوڑنے کے لیے Shift، ہٹانے کے لیے Alt دبائے رکھیں۔",
+"Part of the picture is protected: no change can touch it.": "تصویر کا ایک حصہ محفوظ ہے: کوئی تبدیلی اسے نہیں چھو سکتی۔",
+"Clear protection": "حفاظت ہٹائیں",
+"Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "متن میں ترمیم کے لیے اس پر کلک کریں، ایک حرف چننے کے لیے Alt-کلک کریں۔ کچھ اور چننے کے لیے کلک کریں، ہٹانے کے لیے گھسیٹیں",
+"No letter here.": "یہاں کوئی حرف نہیں۔"
 }
