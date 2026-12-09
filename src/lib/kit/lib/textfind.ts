@@ -14,6 +14,8 @@
 // lines by their height and the gaps between them. Every step is plain arithmetic on the pixels:
 // the same picture always gives the same lines.
 
+import { bendPt, fitCircle, unbendPt } from "./arc";
+
 export type Polarity = "dark" | "light";
 
 // One line: its box (the letters' union), the top of its tallest letters and its baseline, the
@@ -30,13 +32,19 @@ export type LineBox = {
   // Turned text (cutTurned): degrees clockwise. Everything above is then as if the line had been
   // turned upright about the middle of its box.
   angle?: number;
+  // Text on a circle (cutArc): everything above is in the strip the circle's band unrolls to
+  // (arc.ts: dx along the circle, dy across it, a = 0).
+  arc?: { cx: number; cy: number; R: number };
 };
 
 // Marks close enough together to be text, and the way their rows run: degrees clockwise, in
 // (−90, 90]. (Which way up they are, only reading tells.)
 export type Cluster = { angle: number; boxes: [number, number, number, number][]; long: number };
 
-export type Found0 = { lines: LineBox[]; W: number; H: number; dark: Uint8Array; light: Uint8Array; labels: Int32Array; gray: Uint8Array; clusters: Cluster[] };
+export type Found0 = { lines: LineBox[]; W: number; H: number; dark: Uint8Array; light: Uint8Array; labels: Int32Array; gray: Uint8Array; clusters: Cluster[];
+  // Every look's own clusters (the picture, halved, quartered), in the picture's pixels: text on a
+  // circle is looked for in each (arcsOf), as its letters are whole at one of them.
+  looks: Cluster[][] };
 
 // The square's half-size: marks thinner than 2R+1 pixels are kept (body text and bold labels),
 // anything wider is background. Kept small so the square never bridges the gaps between letters
@@ -283,7 +291,8 @@ type Line = { comps: Comp[]; x0: number; x1: number; y0: number; y1: number; hMa
 // The lines at three scales: the picture itself (body text, small print), and halved and
 // quartered for headings whose strokes are too thick for the square. A big line is kept where
 // no smaller one already is.
-export function findLines(rgba: Uint8ClampedArray, W: number, H: number): Found0 { return findIn(grayOf(rgba, W, H), W, H); }
+// `curves`: also every look's clusters (Found0.looks), for text on circles (only reading needs them).
+export function findLines(rgba: Uint8ClampedArray, W: number, H: number, curves = false): Found0 { return findIn(grayOf(rgba, W, H), W, H, curves); }
 
 function grayOf(rgba: Uint8ClampedArray, W: number, H: number) {
   const gray = new Uint8Array(W * H);
@@ -291,9 +300,9 @@ function grayOf(rgba: Uint8ClampedArray, W: number, H: number) {
   return gray;
 }
 
-function findIn(gray: Uint8Array, W: number, H: number): Found0 {
+function findIn(gray: Uint8Array, W: number, H: number, curves = false): Found0 {
   const full = detect(gray, W, H);
-  const clusters = clustersOf(full.marks, full.labels, W);
+  const clusters = clustersOf(full.marks, full.labels, W), looks: Cluster[][] = curves ? [[...clusters, ...slices(full.marks, full.labels, W)]] : [];
   // A "line" whose tallest letters start below where its letters stand is pieces of different
   // rows chained together (the thin strokes of thick headings), not text.
   const lines = full.lines.filter((l) => l.base > l.top);
@@ -309,10 +318,12 @@ function findIn(gray: Uint8Array, W: number, H: number): Found0 {
     g = half; w = nw; h = nh;
     const look = detect(g, w, h, false);
     // Turned headings too big for the finer look.
-    for (const c of clustersOf(look.marks.filter((m) => Math.max(m.x1 - m.x0, m.y1 - m.y0) >= 12), look.labels, w)) {
-      const boxes = c.boxes.map(([a, b, p, q]) => [a * k, b * k, p * k + k - 1, q * k + k - 1] as [number, number, number, number]);
-      if (!boxes.some((b) => clusters.some((o) => o.boxes.some((q) => meets(b, q))))) clusters.push({ ...c, boxes, long: c.long * k });
+    const up = (c: Cluster): Cluster => ({ ...c, boxes: c.boxes.map(([a, b, p, q]) => [a * k, b * k, p * k + k - 1, q * k + k - 1] as [number, number, number, number]), long: c.long * k });
+    for (const c0 of clustersOf(look.marks.filter((m) => Math.max(m.x1 - m.x0, m.y1 - m.y0) >= 12), look.labels, w)) {
+      const c = up(c0);
+      if (!c.boxes.some((b) => clusters.some((o) => o.boxes.some((q) => meets(b, q))))) clusters.push(c);
     }
+    if (curves) looks.push([...clustersOf(look.marks, look.labels, w), ...slices(look.marks, look.labels, w)].map(up));
     for (const l of look.lines) {
       const s: LineBox = {
         x: l.x * k, y: l.y * k, w: l.w * k, h: l.h * k, top: l.top * k, base: l.base * k, pol: l.pol, ids: [], ink: l.ink,
@@ -353,10 +364,10 @@ function findIn(gray: Uint8Array, W: number, H: number): Found0 {
     }
   }
   lines.sort((a, b) => a.y - b.y || a.x - b.x);
-  return { ...full, lines, gray, clusters };
+  return { ...full, lines, gray, clusters, looks };
 }
 
-function detect(gray: Uint8Array, W: number, H: number, strays0 = true): Omit<Found0, "gray" | "clusters"> & { marks: Comp[] } {
+function detect(gray: Uint8Array, W: number, H: number, strays0 = true): Omit<Found0, "gray" | "clusters" | "looks"> & { marks: Comp[] } {
   const { dark, light } = topHats(gray, W, H);
   const labels = new Int32Array(W * H);
   const cd = components(dark, light, W, H, "dark", labels, 1);
@@ -633,6 +644,127 @@ export function lineImage(f: Found0, l: LineBox, cap = 34, gamma = 1): { w: numb
 const SMALL = 14, VOTE = 11;
 export const lineImages = (f: Found0, l: LineBox) =>
   l.base - l.top < VOTE ? [lineImage(f, l, 34, 1.3), lineImage(f, l, 28, 0.8), lineImage(f, l, 20, 1)] : [lineImage(f, l)];
+
+// ---------- text on a circle ----------
+
+// Letters standing on a circle: three marks of a size picked, the circle through them, the marks
+// of that size on it counted, and the longest unbroken run along it kept. Only runs that curve
+// clearly (a straight row is a line's work) and are long enough to be words. Deterministic: the
+// marks are tried in a fixed order.
+export function arcsOf(clusters: Cluster[]): { cx: number; cy: number; R: number; boxes: Cluster["boxes"] }[] {
+  type B = { b: Cluster["boxes"][number]; x: number; y: number; s: number };
+  let pool: B[] = [];
+  const seen = new Set<string>();
+  for (const c of clusters) for (const b of c.boxes) {
+    const k = b.join(); if (seen.has(k)) continue; seen.add(k);
+    const s = Math.max(b[2] - b[0], b[3] - b[1]) + 1;
+    if (s >= 8) pool.push({ b, x: (b[0] + b[2] + 1) / 2, y: (b[1] + b[3] + 1) / 2, s });
+  }
+  const out: { cx: number; cy: number; R: number; boxes: Cluster["boxes"] }[] = [];
+  for (let round = 0; round < 3 && pool.length >= 6; round++) {
+    let best: { cx: number; cy: number; r: number; run: B[] } | null = null;
+    pool.sort((p, q) => p.x - q.x || p.y - q.y);
+    // A fixed sequence standing in for random picks.
+    let seed = 12345;
+    const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+    for (let it = 0; it < 1500; it++) {
+      const A = pool[rnd(pool.length)];
+      const near = pool.filter((p) => p !== A && p.s < A.s * 2 && A.s < p.s * 2 && Math.hypot(p.x - A.x, p.y - A.y) <= 14 * A.s);
+      if (near.length < 4) continue;
+      const Bp = near[rnd(near.length)], Cp = near[rnd(near.length)];
+      if (Bp === Cp || Math.hypot(Bp.x - Cp.x, Bp.y - Cp.y) < 2 * A.s) continue;
+      // The circle through the three.
+      const ax = A.x, ay = A.y, bx = Bp.x, by = Bp.y, cx3 = Cp.x, cy3 = Cp.y;
+      const d = 2 * (ax * (by - cy3) + bx * (cy3 - ay) + cx3 * (ay - by));
+      if (Math.abs(d) < 1e-6) continue;
+      const ux = ((ax * ax + ay * ay) * (by - cy3) + (bx * bx + by * by) * (cy3 - ay) + (cx3 * cx3 + cy3 * cy3) * (ay - by)) / d;
+      const uy = ((ax * ax + ay * ay) * (cx3 - bx) + (bx * bx + by * by) * (ax - cx3) + (cx3 * cx3 + cy3 * cy3) * (bx - ax)) / d;
+      const r = Math.hypot(ax - ux, ay - uy);
+      if (r < 3 * A.s || r > 60 * A.s) continue;
+      const on = pool.filter((p) => p.s < A.s * 2.2 && A.s < p.s * 2.2 && Math.abs(Math.hypot(p.x - ux, p.y - uy) - r) < 0.3 * A.s);
+      if (on.length < 6 || (best && on.length <= best.run.length)) continue;
+      // Along the circle, the longest run with no gap over two letters.
+      // Measured from A's own angle, so a run at the circle's foot (a smile) doesn't wrap.
+      const a0 = Math.atan2(A.x - ux, -(A.y - uy));
+      const ang = (p: B) => { let t = Math.atan2(p.x - ux, -(p.y - uy)) - a0; while (t > Math.PI) t -= 2 * Math.PI; while (t <= -Math.PI) t += 2 * Math.PI; return t; };
+      on.sort((p, q) => ang(p) - ang(q));
+      let run: B[] = [], cur: B[] = [];
+      for (const p of on) {
+        if (cur.length && (ang(p) - ang(cur[cur.length - 1])) * r > 2.4 * A.s) { if (cur.length > run.length) run = cur; cur = []; }
+        cur.push(p);
+      }
+      if (cur.length > run.length) run = cur;
+      if (run.length < 6 || (best && run.length <= best.run.length)) continue;
+      // Clearly curved: the run's sagitta well over the letters' own wobble.
+      const span = (ang(run[run.length - 1]) - ang(run[0])) * r;
+      const sag = r * (1 - Math.cos(span / r / 2));
+      if (sag < 0.6 * A.s || span < 5 * A.s) continue;
+      best = { cx: ux, cy: uy, r, run };
+    }
+    if (!best) break;
+    // Refined on the run itself.
+    const f = fitCircle(best.run.map((p) => p.x), best.run.map((p) => p.y));
+    const c = f && f.err < 0.25 * best.run[0].s ? f : { cx: best.cx, cy: best.cy, r: best.r };
+    const my = best.run.reduce((sum, p) => sum + p.y, 0) / best.run.length;
+    out.push({ cx: c.cx, cy: c.cy, R: my < c.cy ? c.r : -c.r, boxes: best.run.map((p) => p.b) });
+    const used = new Set(best.run);
+    pool = pool.filter((p) => !used.has(p));
+  }
+  return out;
+}
+
+// Letters that touch (bold type, tight spacing) are one long mark: cut into slices about a letter
+// wide, each the height its own columns reach, they follow the line's curve as letters would.
+function slices(marks: Comp[], labels: Int32Array, W: number): Cluster[] {
+  const out: Cluster[] = [];
+  for (const m of marks) {
+    const mw = m.x1 - m.x0 + 1;
+    if (mw < 24) continue;
+    const lo = new Int32Array(mw).fill(-1), hi = new Int32Array(mw).fill(-1);
+    for (let y = m.y0; y <= m.y1; y++) for (let x = m.x0; x <= m.x1; x++) if (labels[y * W + x] === m.id) { const i = x - m.x0; if (lo[i] < 0) lo[i] = y; hi[i] = y; }
+    const hs = [...lo].map((v, i) => (v < 0 ? 0 : hi[i] - v + 1)).filter((v) => v > 0).sort((a, b) => a - b);
+    const hh = hs[Math.floor(hs.length * 0.75)] ?? 0;
+    if (hh < 6 || mw < 3 * hh) continue;
+    const step = Math.max(3, Math.round(hh * 0.7)), boxes: Cluster["boxes"] = [];
+    for (let s0 = 0; s0 + step <= mw; s0 += step) {
+      let a = Infinity, b = -Infinity;
+      for (let i = s0; i < s0 + step; i++) if (lo[i] >= 0) { a = Math.min(a, lo[i]); b = Math.max(b, hi[i]); }
+      if (b >= a && b - a + 1 <= 1.6 * hh) boxes.push([m.x0 + s0, a, m.x0 + s0 + step - 1, b]);
+    }
+    if (boxes.length >= 4) out.push({ angle: 0, boxes, long: mw });
+  }
+  return out;
+}
+
+// The lines of text on a circle: its band unrolled into a straight strip (arc.ts), its lines
+// found there as any others, kept in the strip's frame (LineBox.arc says which circle).
+export function cutArc(rgba: Uint8ClampedArray, W: number, H: number, cx: number, cy: number, R: number, boxes: Cluster["boxes"]) {
+  const C = { cx, cy, R };
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const [a, b, p, q] of boxes) for (const [x, y] of [[a, b], [p + 1, b], [a, q + 1], [p + 1, q + 1]]) {
+    const [u, v] = unbendPt(C, x, y);
+    u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+  }
+  const sizes = boxes.map(([a, b, p, q]) => Math.max(p - a, q - b) + 1).sort((a, b) => a - b), mid = sizes[sizes.length >> 1];
+  const z = mid < 24 && (u1 - u0) * (v1 - v0) < 4e6 ? 2 : 1, pad = Math.max(8, Math.round(mid * 0.6));
+  u0 = Math.floor(u0) - pad; v0 = Math.floor(v0) - pad;
+  const w = Math.ceil((u1 + pad - u0) * z), h = Math.ceil((v1 + pad - v0) * z), gray = new Uint8Array(w * h);
+  const at = (x: number, y: number) => { const i = (Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x))) * 4; return (rgba[i] * 77 + rgba[i + 1] * 150 + rgba[i + 2] * 29) / 256; };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const [x0, y0] = bendPt(C, (i + 0.5) / z + u0, (j + 0.5) / z + v0), x = x0 - 0.5, y = y0 - 0.5;
+    const X = Math.floor(x), Y = Math.floor(y), fx = x - X, fy = y - Y;
+    gray[j * w + i] = Math.round((at(X, Y) * (1 - fx) + at(X + 1, Y) * fx) * (1 - fy) + (at(X, Y + 1) * (1 - fx) + at(X + 1, Y + 1) * fx) * fy);
+  }
+  const f = findIn(gray, w, h);
+  const back = (i: number, j: number) => bendPt(C, i / z + u0, j / z + v0);
+  const own = f.lines.filter((l) => l.parts.filter(([a, b, p, q]) => { const [x, y] = back((a + p + 1) / 2, (b + q + 1) / 2); return boxes.some((o) => meets([x - 2, y - 2, x + 2, y + 2], o)); }).length * 2 >= l.parts.length);
+  const images = own.map((l) => lineImages(f, l));
+  const lines = own.map((l): LineBox => ({
+    ...l, x: l.x / z + u0, y: l.y / z + v0, w: l.w / z, h: l.h / z, top: l.top / z + v0, base: l.base / z + v0, ids: [], arc: C,
+    parts: l.parts.map(([a, b, p, q]) => [a / z + u0, b / z + v0, (p + 1) / z - 1 + u0, (q + 1) / z - 1 + v0]),
+  }));
+  return { lines, images };
+}
 
 // ---------- turned text ----------
 

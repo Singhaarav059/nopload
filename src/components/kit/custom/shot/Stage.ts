@@ -6,7 +6,8 @@ import type { Elem } from "@/lib/kit/lib/shot-vision";
 import { add, find, newId, put, shift, type BoxO, type Doc, type LineO, type Obj, type PenO, type Pt, type Rect, type TextO } from "./doc";
 import { frameOf, handles, hit, inRect, local, norm, rotOf } from "./geom";
 import { draws } from "./render";
-import { edges, layout, lineX } from "./text";
+import { bend, edges, layout, lineX } from "./text";
+import { bendPt, unbendPt } from "@/lib/kit/lib/arc";
 import type { Tool } from "./tools";
 
 export type Sel = { k: "obj"; id: string } | { k: "el"; id: number } | { k: "area"; r: Rect; pts: Pt[] | null } | null;
@@ -130,7 +131,9 @@ export class Stage {
   }
   // The smallest detected part under a point (a line of text before the box it's in).
   elemAt(x: number, y: number): Elem | null {
-    const all = this.host.elems().filter((e) => inRect(e, x, y, 1));
+    // A line on a circle: on its band, not just in the box round it.
+    const onArc = (e: Elem) => { if (!e.arc || !e.up) return true; const [u, v] = unbendPt(e.arc, x, y), m = e.up.h * 0.25; return u >= e.up.x - m && u <= e.up.x + e.up.w + m && v >= e.up.y - m && v <= e.up.y + e.up.h + m; };
+    const all = this.host.elems().filter((e) => inRect(e, x, y, 1) && onArc(e));
     if (!all.length) return null;
     const rank = (e: Elem) => (e.kind === "text" ? 0 : e.kind === "icon" ? 1 : 2);
     return all.sort((a, b) => rank(a) - rank(b) || a.w * a.h - b.w * b.h)[0];
@@ -460,7 +463,7 @@ export class Stage {
   // A retyped heading's frame (its line height) reaches well past its letters, over the lines
   // round it: a click there, on another line of the picture, is for that line.
   private passOver(o: Obj | null, x: number, y: number): Obj | null {
-    if (o?.kind !== "text" || o.orig === undefined || o.rot) return o;
+    if (o?.kind !== "text" || o.orig === undefined || o.rot || o.arc) return o;
     if (y >= o.y - o.size * 0.85 && y <= o.y + o.size * 0.3) return o;
     const el = this.elemAt(x, y);
     return el?.kind === "text" && !(el.y + el.h / 2 >= o.y - o.size * 0.85 && el.y + el.h / 2 <= o.y + o.size * 0.3) ? null : o;
@@ -572,6 +575,14 @@ export class Stage {
       const [x, y] = this.toScr(r.x, r.y);
       return `<rect class="${cls}" x="${esc(x)}" y="${esc(y)}" width="${esc(r.w * z)}" height="${esc(r.h * z)}" ${extra}/>`;
     };
+    // A part's outline: its box, or for a line on a circle its curved band.
+    const elShape = (el: Elem, cls: string, dx = 0, dy = 0) => {
+      if (!el.arc || !el.up) return rect({ x: el.x + dx, y: el.y + dy, w: el.w, h: el.h }, cls);
+      const u = el.up, pts: string[] = [];
+      for (let i = 0; i <= 24; i++) pts.push(this.toScr(...(bendPt(el.arc, u.x + (u.w * i) / 24, u.y) as [number, number])).map((v, k) => esc(v + (k ? dy : dx) * z)).join(","));
+      for (let i = 24; i >= 0; i--) pts.push(this.toScr(...(bendPt(el.arc, u.x + (u.w * i) / 24, u.y + u.h) as [number, number])).map((v, k) => esc(v + (k ? dy : dx) * z)).join(","));
+      return `<polygon class="${cls}" points="${pts.join(" ")}"/>`;
+    };
     const objOutline = (o: Obj, cls: string) => {
       const f = frameOf(o);
       if (f) {
@@ -599,12 +610,12 @@ export class Stage {
     if (tool === "select" && !this.drag && !this.host.editing()) for (const el of this.host.elems()) {
       if (el.kind !== "text" || el.angle || !this.host.readable(el) || (s?.k === "el" && s.id === el.id)) continue;
       if (d.objects.some((o) => o.kind === "text" && o.orig !== undefined && inRect(frameOf(o)!, el.x + el.w / 2, el.y + el.h / 2))) continue;
-      parts.push(rect(el, "sh-txt"));
+      parts.push(elShape(el, "sh-txt"));
     }
     // Hover.
     if (this.hover && !this.drag && !(s && JSON.stringify(s) === JSON.stringify(this.hover))) {
       if (this.hover.k === "obj") { const o = find(d, this.hover.id); if (o) parts.push(objOutline(o, "sh-hover")); }
-      else { const el = this.host.elems().find((q) => q.id === (this.hover as { id: number }).id); if (el) parts.push(rect(el, `sh-hover sh-el-${el.kind}`)); }
+      else { const el = this.host.elems().find((q) => q.id === (this.hover as { id: number }).id); if (el) parts.push(elShape(el, `sh-hover sh-el-${el.kind}`)); }
     }
     // The selection.
     const editing = this.host.editing();
@@ -622,7 +633,7 @@ export class Stage {
       const g = this.drag;
       if (el) {
         const off = g?.k === "lift" && g.started && !g.id ? { x: el.x + g.dx, y: el.y + g.dy, w: el.w, h: el.h } : el;
-        if (!(g?.k === "lift" && g.id)) parts.push(rect(off, `sh-sel sh-el-${el.kind}`));
+        if (!(g?.k === "lift" && g.id)) parts.push(elShape(el, `sh-sel sh-el-${el.kind}`, off.x - el.x, off.y - el.y));
       }
     } else if (s?.k === "area" && !(this.drag?.k === "lift" && this.drag.id)) {
       const g = this.drag, dx = g?.k === "lift" ? g.dx : 0, dy = g?.k === "lift" ? g.dy : 0;
@@ -660,6 +671,23 @@ export class Stage {
       const ln = L.lines[i] ?? "", start = i === ia ? at(a)[0] : o.x + lineX(o, L, i), end = i === ib ? at(b)[0] : o.x + lineX(o, L, i) + (edges(o, i)[ln.length] ?? 0);
       const [x0, y0] = this.toScr(start, o.y + i * L.step - L.asc), [x1] = this.toScr(end, 0);
       out.push(`<rect class="sh-tsel" x="${esc(x0)}" y="${esc(y0)}" width="${esc(Math.max(1, x1 - x0))}" height="${esc((L.asc + L.desc) * z)}"${tr}/>`);
+    }
+ if (o.arc) {
+      // On a circle: the chosen letters as bent bands, the caret across the line where it is.
+      const poly = (x0: number, x1: number, yb: number) => {
+        const pts: string[] = [];
+        for (let i = 0; i <= 8; i++) pts.push(this.toScr(...bend(o, x0 + ((x1 - x0) * i) / 8, yb - L.asc, L)).map(esc).join(","));
+        for (let i = 8; i >= 0; i--) pts.push(this.toScr(...bend(o, x0 + ((x1 - x0) * i) / 8, yb + L.desc, L)).map(esc).join(","));
+        return pts.join(" ");
+      };
+      out.length = 0;
+      if (a !== b) for (let i = ia; i <= ib; i++) {
+        const ln = L.lines[i] ?? "", start = i === ia ? at(a)[0] : o.x + lineX(o, L, i), end = i === ib ? at(b)[0] : o.x + lineX(o, L, i) + (edges(o, i)[ln.length] ?? 0);
+        out.push(`<polygon class="sh-tsel" points="${poly(start, end, o.y + i * L.step)}"/>`);
+      }
+      const [cx, cy] = at(e), [p0, q0] = this.toScr(...bend(o, cx, cy - L.asc, L)), [p1, q1] = this.toScr(...bend(o, cx, cy + L.desc, L));
+      out.push(`<line class="sh-caret-l" x1="${esc(p0)}" y1="${esc(q0)}" x2="${esc(p1)}" y2="${esc(q1)}" stroke="${o.color}" stroke-width="1.5"/>`);
+      return out.join("");
     }
     const [cx, cy] = at(e), [x, y] = this.toScr(cx, cy - L.asc);
     out.push(`<rect class="sh-caret" x="${esc(x - 0.75)}" y="${esc(y)}" width="1.5" height="${esc((L.asc + L.desc) * z)}" fill="${o.color}"${tr}/>`);

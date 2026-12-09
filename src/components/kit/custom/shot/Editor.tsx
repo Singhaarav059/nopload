@@ -20,7 +20,8 @@ import { frameOf, grow, inRect } from "./geom";
 import { changed, draws, output, paint } from "./render";
 import { fitLine } from "./retype";
 import { Stage, viewOf, type Lifted, type Sel, type Style } from "./Stage";
-import { edges, layout, lineX } from "./text";
+import { edges, layout, lineX, unbend } from "./text";
+import { bendPt, unbendPt } from "@/lib/kit/lib/arc";
 import { HINTS, STEPS, TOOLS, toolByKey, type Tool } from "./tools";
 import { Vision } from "./vision";
 import { engine, legibleFrom, opsz } from "./engine";
@@ -160,6 +161,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     box.dataset.editing = "1";
     box.value = o.text;
     let k = o.text.length;
+    if (at && o.arc) at = unbend(o, at[0], at[1]);
     if (at) {
       // The caret where the click was.
       const L = layout(o), i = Math.max(0, Math.min(L.lines.length - 1, Math.round((at[1] - o.y) / L.step)));
@@ -336,6 +338,52 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     return { ...t0, x: t0.x + dx, y: t0.y + dy };
   };
 
+  // A line on a circle, retyped: its band unrolled into a strip (arc.ts) and matched there like
+  // any line, then set back on its circle; the background rebuilt in the strip is wrapped back.
+  const arcLine = async (el: Elem, words: string): Promise<TextO> => {
+    const d = docRef.current, up = el.up!, C = el.arc!;
+    const pad = Math.max(4, Math.round(up.h * 0.5));
+    const u0 = Math.floor(up.x - pad), v0 = Math.floor(up.y - pad), w = Math.ceil(up.w + 2 * pad), h = Math.ceil(up.h + 2 * pad);
+    const R = clampR(grow(el, pad + 4), d), src = pictureAt(d, R);
+    // Bilinear look-up of 4 channels in a w × h RGBA buffer.
+    const sample = (b: Uint8ClampedArray, bw: number, bh: number, x: number, y: number, out: Uint8ClampedArray, o: number) => {
+      const X = Math.floor(x), Y = Math.floor(y), fx = x - X, fy = y - Y;
+      for (let ch = 0; ch < 4; ch++) {
+        let v = 0, wt = 0;
+        for (const [dx, dy, k] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)], [0, 1, (1 - fx) * fy], [1, 1, fx * fy]] as const) {
+          const xx = Math.max(0, Math.min(bw - 1, X + dx)), yy = Math.max(0, Math.min(bh - 1, Y + dy));
+          v += b[(yy * bw + xx) * 4 + ch] * k; wt += k;
+        }
+        out[o + ch] = v / (wt || 1);
+      }
+    };
+    const px = new Uint8ClampedArray(w * h * 4);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const [X, Y] = bendPt(C, u0 + i + 0.5, v0 + j + 0.5);
+      sample(src, R.w, R.h, X - R.x - 0.5, Y - R.y - 0.5, px, (j * w + i) * 4);
+    }
+    const parts = (el.parts ?? []).map(([p, q, r, t]) => [Math.round(p - u0), Math.round(q - v0), Math.round(r - u0), Math.round(t - v0)] as [number, number, number, number]);
+    const L = await vision.current!.run<{ bg: Uint8ClampedArray; cover: Float32Array; ink: [number, number, number]; hole: Uint8Array }>({ op: "line", px, w, h, parts });
+    const fit = fitLine(L.cover, w, h, words, { top: (el.top ?? up.y) - v0, base: (el.base ?? up.y + up.h) - v0, ink: hex(L.ink) });
+    // The background rebuilt in the strip, wrapped back onto the picture (its alpha: the hole).
+    const under = new Uint8ClampedArray(L.bg);
+    for (let i = 0; i < w * h; i++) under[i * 4 + 3] = L.hole[i] ? 255 : 0;
+    const back = new Uint8ClampedArray(R.w * R.h * 4);
+    for (let j = 0; j < R.h; j++) for (let i = 0; i < R.w; i++) {
+      const [u, v] = unbendPt(C, R.x + i + 0.5, R.y + j + 0.5), x = u - u0 - 0.5, y = v - v0 - 0.5;
+      if (x < -1 || y < -1 || x > w || y > h) continue;
+      sample(under, w, h, x, y, back, (j * R.w + i) * 4);
+    }
+    const t0: TextO = {
+      kind: "text", id: newId(), x: 0, y: 0, w: 0, rot: 0, text: words, font: fit.font, family: fit.family,
+      size: fit.size, weight: fit.weight, italic: fit.italic, under_line: false, color: hex(L.ink), align: "left", ls: fit.ls, lh: 1.2,
+      bg: "", pad: 0, radius: 0, gamma: fit.gamma, legible: fit.legible, dpr: fit.dpr, orig: words, under: { x: R.x, y: R.y, w: R.w, h: R.h, asset: keep(fromPixels(back, R.w, R.h)) },
+    };
+    // Where the fit put the baseline's middle in the strip, and so on the circle.
+    const tw = layout(t0).width, ms = u0 + fit.ox + tw / 2, vb = v0 + fit.oy, [ax, ay] = bendPt(C, ms, vb);
+    return { ...t0, x: ax - tw / 2, y: ay, arc: { R: C.R - vb, a: ms / C.R } };
+  };
+
   // Retyping a line of the picture: its look matched, then typed in place.
   const retype = useCallback(async (el: Elem, at: Pt) => {
     // Already being matched (the second click of a double click, a tap while it works): that one
@@ -362,6 +410,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
       const words = reads.current.get(el.id);
       if (!words) { ta.current?.blur(); setNote(t("Couldn't read this line. Try the Text tool to type over it.")); return; }
       if (el.angle && el.up) { obj = await turnedLine(el, words); fits.current.set(el.id, obj); setNote(""); }
+      else if (el.arc && el.up) { obj = await arcLine(el, words); fits.current.set(el.id, obj); setNote(""); }
     }
     if (!obj) {
       const words = reads.current.get(el.id)!;
@@ -454,9 +503,28 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
           elemsRef.current = [...keepEls, ...add2];
           setElems(elemsRef.current);
         }
+        // Lines on circles: parts of their own too, in place of what was taken for level text there.
+        const curved = got.filter((r) => r.line.arc);
+        const onIt = (r: (typeof got)[number], x: number, y: number) => { const l = r.line, [u, v] = unbendPt(l.arc!, x, y); return u >= l.x - 2 && u <= l.x + l.w + 2 && v >= l.y - l.h * 0.3 && v <= l.y + l.h * 1.3; };
+        if (curved.length) {
+          let id = Math.max(0, ...elemsRef.current.map((e) => e.id)) + 1;
+          // (By its letters: a line read across the curve as if level sits partly off it.)
+          const across = (e: Elem, r: (typeof got)[number]) => { const ps = e.parts?.length ? e.parts : [[e.x, e.y, e.x + e.w, e.y + e.h] as [number, number, number, number]]; return ps.filter(([a, b, c, d]) => onIt(r, (a + c) / 2, (b + d) / 2)).length >= ps.length * 0.3; };
+          const keepEls = elemsRef.current.filter((e) => !(e.kind === "text" && !e.arc && curved.some((r) => (e.angle ? onIt(r, e.x + e.w / 2, e.y + e.h / 2) : across(e, r)))));
+          const add2: Elem[] = curved.map((r) => {
+            const l = r.line;
+            let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+            for (let i = 0; i <= 16; i++) for (const v of [l.y, l.y + l.h]) { const [X, Y] = bendPt(l.arc!, l.x + (l.w * i) / 16, v); x0 = Math.min(x0, X); y0 = Math.min(y0, Y); x1 = Math.max(x1, X); y1 = Math.max(y1, Y); }
+            const e: Elem = { id: id++, kind: "text", parent: 0, x: x0, y: y0, w: x1 - x0, h: y1 - y0, parts: l.parts, top: l.top, base: l.base, dark: l.pol === "dark", arc: l.arc, up: { x: l.x, y: l.y, w: l.w, h: l.h } };
+            map.set(e.id, r.text);
+            return e;
+          });
+          elemsRef.current = [...keepEls, ...add2];
+          setElems(elemsRef.current);
+        }
         // Each line read goes to the one part it is: the level text part its letters lie on most
         // (a heading's box can reach over the words round it, which aren't its own).
-        const level = elemsRef.current.filter((e) => e.kind === "text" && !e.angle);
+        const level = elemsRef.current.filter((e) => e.kind === "text" && !e.angle && !e.arc);
         const byEl = new Map<number, typeof got>();
         const cover = (ps: [number, number, number, number][], qs: [number, number, number, number][]) => {
           let n = 0;
@@ -469,7 +537,8 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
           if (al / Math.max(1, t.length) < 0.6) return false;
           return al >= 4 || r.conf >= 85;
         };
-        for (const r of got.filter((r) => !r.line.angle && words(r))) {
+        // (A level reading of part of a curved line, its flat middle, is the curved line's.)
+        for (const r of got.filter((r) => !r.line.angle && !r.line.arc && words(r) && !curved.some((c) => onIt(c, r.line.x + r.line.w / 2, r.line.y + r.line.h / 2)))) {
           const l = r.line, cx = l.x + l.w / 2, cy = l.y + l.h / 2;
           let best: Elem | null = null, score = 0;
           for (const el of level) {
@@ -502,8 +571,8 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
         }
         reads.current = map;
         // What was taken for a line but reads as nothing (a drawing, a pattern) is a picture part.
-        if (elemsRef.current.some((e) => e.kind === "text" && !e.angle && !map.has(e.id))) {
-          elemsRef.current = elemsRef.current.map((e) => (e.kind === "text" && !e.angle && !map.has(e.id) ? { ...e, kind: "icon" as const } : e));
+        if (elemsRef.current.some((e) => e.kind === "text" && !e.angle && !e.arc && !map.has(e.id))) {
+          elemsRef.current = elemsRef.current.map((e) => (e.kind === "text" && !e.angle && !e.arc && !map.has(e.id) ? { ...e, kind: "icon" as const } : e));
           setElems(elemsRef.current);
         }
         readOver.current = true;

@@ -14,6 +14,7 @@ export type Elem = Rect & {
   // A turned line (degrees clockwise): its box, letters, top and baseline are as if turned upright
   // about the middle of `up` (the box upright); x, y, w, h are the box round it as it lies.
   angle?: number; up?: Rect;
+  arc?: { cx: number; cy: number; R: number };
 };
 // A patch of pixels at (x, y), its alpha saying which pixels it sets.
 export type Patch = Rect & { px: Uint8ClampedArray };

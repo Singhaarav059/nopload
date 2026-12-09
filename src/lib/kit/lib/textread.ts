@@ -3,6 +3,7 @@
 // stays live meanwhile), then Tesseract reads each one.
 import type { Cluster, LineBox } from "./textfind";
 import { cut, type Cut, type CutJob, type Turn } from "./textfind-worker";
+import { bendPt, unbendPt } from "./arc";
 
 // One worker per picture: stopping is ending it, and its memory goes with it. Where a worker
 // can't start, the same work is done here.
@@ -83,8 +84,7 @@ export async function readEachLine(rgba: Uint8ClampedArray, W: number, H: number
     const upright = await readAll(found);
     signal?.throwIfAborted();
     const turns = turned ? turnsOf(found.clusters, upright) : [];
-    if (!turns.length) return upright;
-    const cuts = await cutLines({ rgba, W, H, turns: turns.flatMap((t) => [t, { ...t, angle: t.angle > 0 ? t.angle - 180 : t.angle + 180 }]) }, signal);
+    const cuts = turns.length ? await cutLines({ rgba, W, H, turns: turns.flatMap((t) => [t, { ...t, angle: t.angle > 0 ? t.angle - 180 : t.angle + 180 }]) }, signal) : [];
     let out = upright;
     for (let i = 0; i < turns.length; i++) {
       // One way up and the other: the one that reads.
@@ -99,6 +99,28 @@ export async function readEachLine(rgba: Uint8ClampedArray, W: number, H: number
       }
     }
     signal?.throwIfAborted();
+    // Text on circles: each band unrolled and read; a sure reading takes the place of the scraps
+    // read across it as if level.
+    const arcs = turned ? found.arcs ?? [] : [];
+    if (arcs.length) {
+      const bands = await cutLines({ rgba, W, H, turns: arcs.map((a) => ({ angle: 0, boxes: a.boxes, arc: { cx: a.cx, cy: a.cy, R: a.R } })) }, signal);
+      for (const band of bands) {
+        const sure = (await readAll(band)).filter((r) => r.conf >= (letters(r) < 6 ? 80 : 68) && letters(r) >= 3);
+        for (const r of sure) {
+          // The same curve found at two looks: the fuller reading.
+          const [mx, my] = bendPt(r.line.arc!, r.line.x + r.line.w / 2, r.line.y + r.line.h / 2);
+          const twin = out.filter((o) => o.line.arc && (onArc(o.line, mx, my) || onArc(r.line, ...bendPt(o.line.arc!, o.line.x + o.line.w / 2, o.line.y + o.line.h / 2))));
+          if (twin.length && worth(twin) >= worth([r])) continue;
+          out = out.filter((o) => !twin.includes(o));
+          // (Tilted readings of pieces of it too: a turned line's box keeps its middle in place.)
+          const under = out.filter((o) => !o.line.arc && onArc(r.line, o.line.x + o.line.w / 2, o.line.y + o.line.h / 2));
+          if (under.length && worth(under) > worth([r]) * 1.1) continue;
+          out = [...out.filter((o) => !under.includes(o)), r];
+        }
+      }
+      signal?.throwIfAborted();
+    }
+    if (!turns.length) return out;
     // Scraps read across turned lines as if they were level.
     const slanted = out.filter((r) => r.line.angle);
     return out.filter((o) => o.line.angle || o.conf >= 80 || o.line.parts.filter(([a, b, c, d]) => slanted.some((r) => holds(r.line, (a + c) / 2, (b + d) / 2))).length * 2 < o.line.parts.length);
@@ -112,6 +134,11 @@ const letters = (r: Read) => (r.text.match(/[\p{L}\p{N}]/gu) ?? []).length;
 // How much was read, and how surely.
 const worth = (l: Read[]) => l.reduce((s, r) => s + letters(r) * Math.max(0, r.conf - 40), 0);
 const mean = (l: Read[]) => l.reduce((s, r) => s + letters(r) * r.conf, 0) / Math.max(1, l.reduce((s, r) => s + letters(r), 0));
+// Whether a point is on a line of text on a circle (in its unrolled strip's box).
+function onArc(t: LineBox, x: number, y: number) {
+  const [u, v] = unbendPt(t.arc!, x, y);
+  return u >= t.x - 2 && u <= t.x + t.w + 2 && v >= t.y - t.h * 0.3 && v <= t.y + t.h * 1.3;
+}
 // Whether a point is inside a turned line.
 function holds(t: LineBox, x: number, y: number) {
   const a = ((t.angle ?? 0) * Math.PI) / 180, dx = x - (t.x + t.w / 2), dy = y - (t.y + t.h / 2);

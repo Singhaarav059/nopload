@@ -7,6 +7,7 @@
 // font's optical sizes, hinting) look like 26 px letters, not 52 px ones. So the letters are set
 // at size ÷ dpr and drawn enlarged by dpr.
 import type { Rect, TextO } from "./doc";
+import { bendPt, unbendPt, type Circle } from "@/lib/kit/lib/arc";
 
 type G = OffscreenCanvasRenderingContext2D;
 type Look = Pick<TextO, "italic" | "weight" | "size" | "family" | "ls" | "legible" | "dpr">;
@@ -64,7 +65,35 @@ export const lineX = (t: TextO, L: Layout, i: number) => (t.align === "center" ?
 // The text's box in the picture (not turned).
 export function textBox(t: TextO): Rect {
   const L = layout(t);
-  return { x: t.x + L.box.x, y: t.y + L.box.y, w: L.box.w, h: L.box.h };
+  const r = { x: t.x + L.box.x, y: t.y + L.box.y, w: L.box.w, h: L.box.h };
+  return t.arc ? bentBox(t, L, r) : r;
+}
+
+// A text set on a circle: its circle, with the straight layout's middle of the baseline at dx = 0.
+export function circleOf(t: TextO, L = layout(t)): Circle & { mx: number } {
+  const R = t.arc!.R, a = t.arc!.a, mx = t.x + L.width / 2;
+  return { cx: mx - R * Math.sin(a), cy: t.y + R * Math.cos(a), R, a, mx };
+}
+// A point of the straight layout → where it is drawn.
+export function bend(t: TextO, x: number, y: number, L = layout(t)): [number, number] {
+  if (!t.arc) return [x, y];
+  const c = circleOf(t, L);
+  return bendPt(c, x - c.mx, y - t.y);
+}
+// Where a drawn point is in the straight layout.
+export function unbend(t: TextO, X: number, Y: number, L = layout(t)): [number, number] {
+  if (!t.arc) return [X, Y];
+  const c = circleOf(t, L), [u, v] = unbendPt(c, X, Y);
+  return [c.mx + u, t.y + v];
+}
+// The box round a bent rectangle of the straight layout.
+function bentBox(t: TextO, L: Layout, r: Rect): Rect {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i <= 16; i++) for (const [u, v] of [[r.x + (r.w * i) / 16, r.y], [r.x + (r.w * i) / 16, r.y + r.h]]) {
+    const [X, Y] = bend(t, u, v, L);
+    x0 = Math.min(x0, X); y0 = Math.min(y0, Y); x1 = Math.max(x1, X); y1 = Math.max(y1, Y);
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
 // Where each letter edge of line i is, from the line's left (for the caret and picking).
@@ -82,7 +111,7 @@ type Tile = { c: OffscreenCanvas; x: number; y: number };
 const tiles = new Map<string, Tile>();
 export function tile(t: TextO): Tile {
   const L = layout(t), K = k(t);
-  const key = `${fontOf(t)}|${t.ls}|${t.lh}|${t.w}|${t.pad}|${t.align}|${t.color}|${t.bg}|${t.radius}|${t.gamma}|${t.under_line}|${t.legible}|${K}|${t.x % 1}|${t.y % 1}|${t.text}`;
+  const key = `${t.arc ? `${t.arc.R}|${t.arc.a}|` : ""}${fontOf(t)}|${t.ls}|${t.lh}|${t.w}|${t.pad}|${t.align}|${t.color}|${t.bg}|${t.radius}|${t.gamma}|${t.under_line}|${t.legible}|${K}|${t.x % 1}|${t.y % 1}|${t.text}`;
   const hit = tiles.get(key);
   if (hit) return hit;
   const m = Math.ceil(t.size * 0.3) + 2;
@@ -117,8 +146,36 @@ export function tile(t: TextO): Tile {
     g.drawImage(ink, 0, 0);
   }
   // Kept relative to the origin's whole pixel, so a text moved by whole pixels reuses its tile.
-  const out = { c, x: x0 - Math.floor(t.x), y: y0 - Math.floor(t.y) };
+  const out = t.arc ? bentTile(t, L, c, x0, y0) : { c, x: x0 - Math.floor(t.x), y: y0 - Math.floor(t.y) };
   if (tiles.size > 200) tiles.clear();
   tiles.set(key, out);
   return out;
+}
+
+// The straight tile wrapped onto the text's circle: each drawn pixel looked up in the straight
+// one (bilinear), so the letters keep their own anti-aliasing.
+function bentTile(t: TextO, L: Layout, c: OffscreenCanvas, x0: number, y0: number): Tile {
+  const m = Math.ceil(t.size * 0.3) + 2, B = bentBox(t, L, { x: x0, y: y0, w: c.width, h: c.height });
+  const X0 = Math.floor(B.x) - m, Y0 = Math.floor(B.y) - m, W = Math.ceil(B.w) + 2 * m + 1, H = Math.ceil(B.h) + 2 * m + 1;
+  const src = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data, sw = c.width, sh = c.height;
+  const out = new OffscreenCanvas(Math.max(1, W), Math.max(1, H)), g = out.getContext("2d")!, img = g.createImageData(out.width, out.height), d = img.data;
+  const C = circleOf(t, L);
+  for (let j = 0; j < out.height; j++) for (let i = 0; i < out.width; i++) {
+    const [u, v] = unbendPt(C, X0 + i + 0.5, Y0 + j + 0.5);
+    const sx = u + C.mx - x0 - 0.5, sy = v + t.y - y0 - 0.5, X = Math.floor(sx), Y = Math.floor(sy);
+    if (X < -1 || Y < -1 || X >= sw || Y >= sh) continue;
+    const fx = sx - X, fy = sy - Y, o = (j * out.width + i) * 4;
+    // Premultiplied, so edges don't darken.
+    let a = 0, r = 0, gg = 0, b = 0;
+    for (const [dx, dy, wt] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)], [0, 1, (1 - fx) * fy], [1, 1, fx * fy]] as const) {
+      const xx = X + dx, yy = Y + dy;
+      if (xx < 0 || yy < 0 || xx >= sw || yy >= sh || !wt) continue;
+      const q = (yy * sw + xx) * 4, al = (src[q + 3] / 255) * wt;
+      a += al; r += src[q] * al; gg += src[q + 1] * al; b += src[q + 2] * al;
+    }
+    if (a <= 0) continue;
+    d[o] = r / a; d[o + 1] = gg / a; d[o + 2] = b / a; d[o + 3] = a * 255;
+  }
+  g.putImageData(img, 0, 0);
+  return { c: out, x: X0 - Math.floor(t.x), y: Y0 - Math.floor(t.y) };
 }

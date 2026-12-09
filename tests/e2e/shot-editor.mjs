@@ -145,6 +145,39 @@ await suite(async ({ name, browser, test: run }) => {
     });
   }
 
+  // Text on a circle (a banner's name, a badge's ring, drawn along an arc by the browser): read
+  // whole, opened with its words, retyped along the same circle with the old letters gone.
+  for (const [R, label] of [[520, "frown"], [-600, "smile"]]) {
+    await test(`curved text (${label}): read, opened and retyped on its circle`, async () => {
+      const p2 = await browser.newPage({ viewport: { width: 900, height: 600 } });
+      const cy = R > 0 ? 80 + R : 260 + R, sweep = R > 0 ? 1 : 0, r = Math.abs(R);
+      const arc = `M ${450 - 330} ${cy - Math.sign(R) * Math.sqrt(r * r - 330 * 330)} A ${r} ${r} 0 0 ${sweep} ${450 + 330} ${cy - Math.sign(R) * Math.sqrt(r * r - 330 * 330)}`;
+      await p2.setContent(`<!doctype html><style>*{margin:0}body{background:#fff}</style><div id=s style="width:900px;height:${R > 0 ? 260 : 300}px;background:linear-gradient(#f6efd9,#fdf8ea)"><svg width=900 height=${R > 0 ? 260 : 300}><path id=p d="${arc}" fill=none /><text font-family="Georgia, serif" font-weight=700 font-size=54 fill="#14505e"><textPath href="#p" startOffset="50%" text-anchor="middle">SUMMER BOOK FAIR</textPath></text></svg></div>`);
+      const shot = { name: "curve.png", mimeType: "image/png", buffer: await p2.locator("#s").screenshot() };
+      await p2.close();
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      try {
+        await load(page, shot);
+        await readDone(page);
+        const el = await page.evaluate(() => { const rd = window.__shot.reads(); const e = window.__shot.elems().find((q) => q.arc); return e && { x: e.x, y: e.y, w: e.w, h: e.h, text: rd[e.id], arc: e.arc, up: e.up }; });
+        if (!el || el.text !== "SUMMER BOOK FAIR") throw new Error(`curved line read as ${JSON.stringify(el?.text)}`);
+        // A click on its middle letters.
+        const mid = await page.evaluate(({ arc, up }) => { const t = up.x + up.w / 2, v = up.y + up.h / 2, r = arc.R - v; return [arc.cx + r * Math.sin(t / arc.R), arc.cy - r * Math.cos(t / arc.R)]; }, el);
+        const p = await at(page, mid[0], mid[1]);
+        await page.mouse.click(p[0], p[1]);
+        await page.waitForFunction(() => document.activeElement?.matches(".shot-type[data-editing]"), null, { timeout: 30000 });
+        const v = await page.evaluate(() => document.activeElement.value);
+        if (v !== "SUMMER BOOK FAIR") throw new Error(`opened as "${v}"`);
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.type("WINTER BOOK FAIR");
+        await page.keyboard.press("Enter");
+        const o = (await doc(page)).objects.find((q) => q.kind === "text" && q.text === "WINTER BOOK FAIR");
+        if (!o?.arc || Math.sign(o.arc.R) !== Math.sign(R) || Math.abs(Math.abs(o.arc.R) - r) > r * 0.15) throw new Error(`set as ${JSON.stringify(o?.arc)}`);
+        return `read "${el.text}"; R ${Math.round(el.arc.R)} (drawn ${R}); retyped on R ${Math.round(o.arc.R)}, ${o.family.split(",")[0]} ${o.size.toFixed(1)}px`;
+      } finally { await page.close(); }
+    });
+  }
+
   // One click (or a tap on a phone) on a line types in it, and what is typed straight after the
   // click, while the line's font is still being matched, isn't lost.
   await test("one click or tap on a line types in it; typing at once is kept", async () => {

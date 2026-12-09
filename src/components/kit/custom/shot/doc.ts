@@ -25,6 +25,10 @@ export type TextO = Common & {
   // The screen's pixel ratio the text was set at (text.ts): letters shaped at size ÷ dpr.
   dpr?: number;
   orig?: string; under?: Rect & { asset: string };
+  // Set on a circle (a banner's curved name): the baseline's radius R (over 0, the centre below;
+  // under 0, above) and the angle of the text's middle (radians, clockwise from straight up).
+  // The text is laid out straight, its middle at (x + width/2, y), and bent round that point.
+  arc?: { R: number; a: number };
 };
 export type BoxO = Common & Rect & { kind: "rect" | "ellipse"; rot: number; stroke: string; fill: string; sw: number; radius: number };
 // `c`: a point the curve passes through (its middle), for a curved arrow or line.
