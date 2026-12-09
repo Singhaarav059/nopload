@@ -116,7 +116,9 @@ await suite(async ({ name, browser, test: run }) => {
     await test(`retype ${fx} @${scale}x matches the truth`, async () => {
       const r = await retypeCase(fx, scale);
       retypeRows.push(...r.got);
-      return r.rows.join("; ");
+      // Chrome draws every font in its worker as on the page: the matching runs there, off the page.
+      if (name === "chromium" && r.engine.fit.where !== "worker") throw new Error(`fonts matched on the ${r.engine.fit.where}, not in the worker; drawn differently there: ${r.engine.fit.differ.join(", ")}`);
+      return `${r.rows.join("; ")}; matched in the ${r.engine.fit.where}`;
     });
   }
   // A poster: each heading is a line of its own (not merged with the small word under it, not cut
@@ -144,6 +146,33 @@ await suite(async ({ name, browser, test: run }) => {
       } finally { await page.close(); }
     });
   }
+
+  // Nothing uneditable: every line of words on each screen fixture, clicked, opens for typing
+  // with exactly its words (the editable rate, at 1× and 2×).
+  await test("every line of every screen opens with its words (editable rate)", async () => {
+    let ok = 0, all = 0;
+    const misses = [];
+    for (const fx of ["settings", "chat", "receipt", "dark"]) for (const scale of [1, 2]) {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      try {
+        const shot = await render(browser, fx, {}, scale);
+        await load(page, shot);
+        await readDone(page);
+        for (const [key, want] of Object.entries(FIXTURES[fx].words)) {
+          all++;
+          const b = shot.boxes[key], p = await at(page, b.x + b.w / 2, b.y + b.h / 2);
+          await page.mouse.click(p[0], p[1]);
+          const opened = await page.waitForFunction(() => document.activeElement?.matches(".shot-type[data-editing]"), null, { timeout: 30000 }).then(() => true, () => false);
+          const got = opened ? await page.evaluate(() => document.activeElement.value) : null;
+          if (got === want) ok++; else misses.push(`${fx}@${scale}x ${key}: ${JSON.stringify(got)}`);
+          await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+          await page.waitForFunction(() => !document.querySelector(".shot-type[data-editing]"), null, { timeout: 10000 }).catch(() => {});
+        }
+      } finally { await page.close(); }
+    }
+    if (ok < all) throw new Error(`${ok}/${all} lines open with their words; missed: ${misses.join("; ")}`);
+    return `${ok}/${all} lines`;
+  });
 
   // Text on a circle (a banner's name, a badge's ring, drawn along an arc by the browser): read
   // whole, opened with its words, retyped along the same circle with the old letters gone.
@@ -173,7 +202,22 @@ await suite(async ({ name, browser, test: run }) => {
         await page.keyboard.press("Enter");
         const o = (await doc(page)).objects.find((q) => q.kind === "text" && q.text === "WINTER BOOK FAIR");
         if (!o?.arc || Math.sign(o.arc.R) !== Math.sign(R) || Math.abs(Math.abs(o.arc.R) - r) > r * 0.15) throw new Error(`set as ${JSON.stringify(o?.arc)}`);
-        return `read "${el.text}"; R ${Math.round(el.arc.R)} (drawn ${R}); retyped on R ${Math.round(o.arc.R)}, ${o.family.split(",")[0]} ${o.size.toFixed(1)}px`;
+        // Found but not read (as a line the reader can't make out would be): chosen as an area, and
+        // typed over on the same circle, not set level.
+        await load(page, shot);
+        await readDone(page);
+        await page.evaluate(() => { window.__shotNoRead = true; });
+        const p2 = await at(page, mid[0] + 40, mid[1]);
+        await page.mouse.click(p2[0], p2[1]);
+        await page.waitForFunction(() => window.__shot.sel()?.k === "area", null, { timeout: 30000 });
+        await page.evaluate(() => { window.__shotNoRead = false; });
+        await page.getByRole("button", { name: "Type over it" }).click();
+        await page.waitForFunction(() => document.activeElement?.matches(".shot-type[data-editing]"), null, { timeout: 30000 });
+        await page.keyboard.type("SPRING BOOK FAIR");
+        await page.keyboard.press("Enter");
+        const o2 = (await doc(page)).objects.find((q) => q.kind === "text" && q.text === "SPRING BOOK FAIR");
+        if (!o2?.arc || Math.sign(o2.arc.R) !== Math.sign(R)) throw new Error(`typed over as ${JSON.stringify(o2 && { arc: o2.arc, rot: o2.rot })}`);
+        return `read "${el.text}"; R ${Math.round(el.arc.R)} (drawn ${R}); retyped on R ${Math.round(o.arc.R)}, ${o.family.split(",")[0]} ${o.size.toFixed(1)}px; unread, typed over on R ${Math.round(o2.arc.R)}`;
       } finally { await page.close(); }
     });
   }

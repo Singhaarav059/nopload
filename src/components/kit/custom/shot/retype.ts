@@ -9,19 +9,24 @@
 // makes the drawn edges as soft or as hard as the original's. Drawing uses the same code as the
 // editor's text (text.ts), so what was matched is what is drawn.
 //
-// It runs on the page, not in the worker: the fonts that matter (the device's own and the site's)
-// are the page's, and a worker can't see the site's. A line is small; it takes about 100 ms.
+// Where it runs: in the site's worker (fit-job.ts) when the worker draws every candidate font
+// exactly as the page does (checked once, pixel for pixel; the site's and the served fonts are
+// handed to it), else here on the page, giving the page back every few milliseconds. What the
+// page alone can tell (engine.ts's answers, which fonts the device has) is measured here and
+// passed along as a FitEnv, so both places search the same candidates the same way.
 //
 // What depends on how this browser draws text (when its canvas's default drawing differs from
 // its pages', whether fonts change shape with size, letter spacing, bounding boxes, scaled
 // drawing) is measured in this browser (engine.ts), not assumed from Chrome.
 import { MORE_FONTS, installed } from "@/lib/kit/lib/editfonts";
-import { engine, legibleFrom, opsz } from "./engine";
+import { engine, legibleFrom, opsz, type Engine } from "./engine";
 import { setFont } from "./text";
 
 export type Fit = { font: string; family: string; italic: boolean; size: number; weight: number; ls: number; ox: number; oy: number; gamma: number; legible: boolean; dpr: number; score: number };
 
-type Cand = { font: string; family: string; italic?: boolean };
+export type Cand = { font: string; family: string; italic?: boolean };
+// What the search needs to know of this browser, measured on the page.
+export type FitEnv = { E: Engine; cands: Cand[]; leg: Record<string, number>; op: Record<string, boolean> };
 let fams: Cand[] | null = null;
 function candidates(): Cand[] {
   if (fams) return fams;
@@ -42,11 +47,20 @@ function candidates(): Cand[] {
 
 // Async: the search gives the page back every few milliseconds, so typing in the line (opened at
 // once with a first guess, quickFit) never waits on it.
-export async function fitLine(cover: Float32Array, w: number, h: number, text: string, opts: { top: number; base: number; ink?: string; faces?: [string, string][] }): Promise<Fit> {
+// The device's fonts and the served ones (fonts.ts matchFaces), which every device has. A served
+// clone only where the device has no font of its kind: a phone without Times or Georgia gets
+// the serif clones; a computer with them matches its own.
+const KIND: Record<string, string[]> = { tinos: ['"Times New Roman"', "Georgia"], caladea: ['"Times New Roman"', "Georgia", "Cambria"], arimo: ["Arial", "Helvetica"], carlito: ["Arial", "Helvetica", "Calibri"], cousine: ['"Courier New"', "Menlo", "Consolas"] };
+export function fitEnv(faces: [string, string][] = []): FitEnv {
+  const cands = [...candidates(), ...faces.filter(([k, f]) => !candidates().some((c) => c.family === f) && !(KIND[k] ?? []).some((o) => installed(o))).map(([font, family]) => ({ font, family }))];
+  return { E: engine(), cands, leg: Object.fromEntries(cands.map((c) => [c.family, legibleFrom(c.family)])), op: Object.fromEntries(cands.map((c) => [c.family, opsz(c.family)])) };
+}
+
+export async function fitLine(cover: Float32Array, w: number, h: number, text: string, opts: { top: number; base: number; ink?: string; faces?: [string, string][] }, env: FitEnv = fitEnv(opts.faces)): Promise<Fit> {
   let due = performance.now() + 10;
   const breathe = async () => { if (performance.now() > due) { await new Promise((r) => setTimeout(r, 0)); due = performance.now() + 10; } };
   const words = text.trim();
-  const E = engine();
+  const E = env.E;
   const c = new OffscreenCanvas(w, h), g = c.getContext("2d", { willReadFrequently: true })!;
   // The observed letters' extent (coverage over half).
   let x0 = w, x1 = -1, y0 = h, y1 = -1, sum2 = 0;
@@ -75,7 +89,7 @@ export async function fitLine(cover: Float32Array, w: number, h: number, text: s
       for (let y = Math.floor(j / f); y < Math.min(h, Math.floor((j + 1) / f)); y++) for (let x = Math.floor(i / f); x < Math.min(w, Math.floor((i + 1) / f)); x++) { sum += cover[y * w + x]; cnt++; }
       small[j * sw + i] = cnt ? sum / cnt : 0;
     }
-    const r = await fitLine(small, sw, sh, text, { ...opts, top: opts.top * f, base: opts.base * f });
+    const r = await fitLine(small, sw, sh, text, { ...opts, top: opts.top * f, base: opts.base * f }, env);
     return { ...r, size: r.size / f, ls: r.ls / f, ox: r.ox / f, oy: r.oy / f, dpr: 1 };
   }
 
@@ -132,7 +146,7 @@ export async function fitLine(cover: Float32Array, w: number, h: number, text: s
     // from their width with no extra spacing; each settled over three measurements.
     let sizeH = obsH / 0.95, sizeW = sizeH;
     // A font without optical sizes scales exactly: one measurement settles it.
-    for (let it = 0, its = opsz(cand.family) ? 3 : 1; it < its; it++) {
+    for (let it = 0, its = (env.op[cand.family] ?? true) ? 3 : 1; it < its; it++) {
       const a = metrics(cand, weight, sizeH, lg, k), b = metrics(cand, weight, sizeW, lg, k);
       if (!(a.asc + a.desc > 0)) return null;
       sizeH *= obsH / (a.asc + a.desc);
@@ -156,13 +170,8 @@ export async function fitLine(cover: Float32Array, w: number, h: number, text: s
   const ks = E.scaledSame ? [1] : [1, 2, 3].filter((k) => k === 1 || obsH / k >= 7);
   // The "legible" drawing too where the type could be big enough for the canvas's default to
   // stop matching the page (engine.ts; a little under, as the size is still a guess).
-  const mayLegible = (cand: Cand, size: number) => size >= legibleFrom(cand.family) * 0.85;
-  // The device's fonts and the served ones (fonts.ts matchFaces), which every device has.
-  // A served clone only where the device lacks the original it was drawn to stand in for.
-  // (A served clone only where the device has no font of its kind: a phone without Times or
-  // Georgia gets the serif clones; a computer with them matches its own.)
-  const KIND: Record<string, string[]> = { tinos: ['"Times New Roman"', "Georgia"], caladea: ['"Times New Roman"', "Georgia", "Cambria"], arimo: ["Arial", "Helvetica"], carlito: ["Arial", "Helvetica", "Calibri"], cousine: ['"Courier New"', "Menlo", "Consolas"] };
-  const cands = [...candidates(), ...(opts.faces ?? []).filter(([k, f]) => !candidates().some((c) => c.family === f) && !(KIND[k] ?? []).some((o) => installed(o))).map(([font, family]) => ({ font, family }))];
+  const mayLegible = (cand: Cand, size: number) => size >= (env.leg[cand.family] ?? 20) * 0.85;
+  const cands = env.cands;
   const served = new Set((opts.faces ?? []).map(([k]) => k));
   // (Served faces come in 400 and 700 only: other weights would draw one of those again.)
   for (const cand of cands) for (const weight of served.has(cand.font) ? [400, 700] : [400, 500, 600, 700]) for (const [k, lg] of ks.flatMap((k) => (mayLegible(cand, (obsH * 1.15) / k) ? [[k, false], [k, true]] : [[k, false]]) as [number, boolean][])) {

@@ -5677,5 +5677,7 @@
 "Part of the picture is protected: no change can touch it.": "Част от снимката е защитена: никоя промяна не може да я засегне.",
 "Clear protection": "Премахни защитата",
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Щракнете текст, за да го редактирате, Alt+щракване избира една буква. Щракнете друго, за да го изберете, плъзнете, за да го преместите",
-"No letter here.": "Тук няма буква."
+"No letter here.": "Тук няма буква.",
+"Put back in the PDF": "Върни в PDF",
+"Couldn't put the picture back.": "Картината не можа да бъде върната."
 }

@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ClipboardCopy, Download, Maximize, Minus, Plus, Redo2, SlidersHorizontal, Undo2, X } from "lucide-react";
+import { ClipboardCopy, Download, FileDown, Maximize, Minus, Plus, Redo2, SlidersHorizontal, Undo2, X } from "lucide-react";
 import type { Elem } from "@/lib/kit/lib/shot-vision";
 import type { Picked } from "@/lib/kit/lib/textpick";
 import { useKitT } from "../../words";
@@ -19,7 +19,8 @@ import { asset, fromPixels, keep, pixelsOf } from "./assets";
 import { add, find, newId, put, remove, shift, type Doc, type ImageO, type Obj, type Pt, type Rect, type TextO } from "./doc";
 import { frameOf, grow, inRect } from "./geom";
 import { changed, draws, output, paint } from "./render";
-import { fitLine, quickFit, type Fit } from "./retype";
+import { quickFit, type Fit } from "./retype";
+import { fitAnywhere, fitWhere } from "./fitwork";
 import { matchFaces } from "@/lib/kit/lib/fonts";
 import { Stage, viewOf, type Lifted, type Sel, type Style } from "./Stage";
 import { edges, layout, lineX, unbend } from "./text";
@@ -68,7 +69,9 @@ const inPoly = (pts: Pt[], x: number, y: number) => {
   return on;
 };
 
-export function Editor({ name, start, onClose, onOpen }: { name: string; start: Doc; onClose: () => void; onOpen: (f: File) => void }) {
+// `putBack`: opened from another tool (the PDF editor's picture): the main button hands the finished
+// picture back instead of exporting, and nothing is kept on the device as the editor's last picture.
+export function Editor({ name, start, onClose, onOpen, putBack }: { name: string; start: Doc; onClose: () => void; onOpen: (f: File) => void; putBack?: (d: Doc) => Promise<void> }) {
   const t = useKitT();
   const [doc, setDoc] = useState<Doc>(start);
   const docRef = useRef(start);
@@ -102,7 +105,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
   const [cropBox, setCropBoxS] = useState<Rect | null>(null);
   const cropRef = useRef<Rect | null>(null);
   const [sheet, setSheet] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState(false), [putting, setPutting] = useState(false);
   const [note, setNote] = useState("");
   const [phone, setPhone] = useState(false);
   const pane = useRef<HTMLDivElement>(null), board = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), svg = useRef<SVGSVGElement>(null), ta = useRef<HTMLTextAreaElement>(null);
@@ -133,6 +136,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
   const preview = useCallback((d: Doc) => show(d), [show]);
   const syncHist = () => setHist({ undo: past.current.at(-1)?.label ?? "", redo: future.current.at(-1)?.label ?? "" });
   const persist = () => {
+    if (putBack) return;
     clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => { saveTimer.current = 0; void save(docRef.current, name).catch(() => {}); }, 800);
   };
@@ -389,7 +393,8 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
       bg: "", pad: 0, radius: 0, gamma: fit.gamma, legible: fit.legible, dpr: fit.dpr, orig: words, under: { x: R.x, y: R.y, w: R.w, h: R.h, asset: keep(fromPixels(back, R.w, R.h)) },
     };
     // Where the fit put the baseline's middle in the strip, and so on the circle.
-    const tw = layout(t0).width, ms = u0 + fit.ox + tw / 2, vb = v0 + fit.oy, [ax, ay] = bendPt(C, ms, vb);
+    // (Nothing typed yet: the new words are centred where the old ones were.)
+    const tw = layout(t0).width, ms = words ? u0 + fit.ox + tw / 2 : up.x + up.w / 2, vb = v0 + fit.oy, [ax, ay] = bendPt(C, ms, vb);
     return { ...t0, x: ax - tw / 2, y: ay, arc: { R: C.R - vb, a: ms / C.R } };
   };
 
@@ -409,7 +414,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
   // curve), with the background rebuilt under it; once per line.
   // The full match: every candidate font, weight, spacing and drawing mode (retype.ts), after it
   // the served fonts are loaded. The quick one: a first guess from the letters' height and weight.
-  const fullFit: Fitter = async (cover, w, h, words, o) => fitLine(cover, w, h, words, { ...o, faces: await matchFaces(words) });
+  const fullFit: Fitter = async (cover, w, h, words, o) => fitAnywhere(vision.current, cover, w, h, words, { ...o, faces: await matchFaces(words) });
   const lastFit = useRef<{ family: string; font: string } | null>(null);
   const quickFitter: Fitter = async (cover, w, h, _words, o) => quickFit(cover, w, h, { top: o.top, base: o.base, family: lastFit.current?.family, font: lastFit.current?.font });
   // Cached full match (translating every line wants it whole).
@@ -425,6 +430,10 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
   const quickIds = useRef(new Set<string>());
   const makeFit = async (el: Elem, words: string, fitter: Fitter): Promise<TextO> => {
     let obj: TextO;
+    // A turned or curved line that couldn't be read: as one that could (its letters taken out
+    // along its own path, the new words set on it), with a first guess at the look from the
+    // letters alone (there are no words to match yet).
+    if (!words && el.up && (el.angle || el.arc)) return el.angle ? turnedLine(el, "", quickFitter) : arcLine(el, "", quickFitter);
     if (!words) {
       // Text that couldn't be read (or a region marked as text): its letters taken out, and an
       // empty box in their place, colour and height for the new words.
@@ -586,6 +595,8 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
           had = [w, c];
         }
         if (had && (!words || had[1] > (r?.conf ?? 0) + 3)) { words = had[0]; sure = had[1]; }
+        // Tests (automated browsers only) set window.__shotNoRead to have lines found but not read.
+        if (navigator.webdriver && (window as unknown as { __shotNoRead?: boolean }).__shotNoRead) { words = ""; sure = 0; }
       }
       // (Superseded by a later click: that one owns the typing box now, so it's left alone.)
       if (stale()) { if (token === clickTok.current) ta.current?.blur(); return; }
@@ -754,7 +765,7 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
     });
     stage.current = st;
     // For the end-to-end tests (automated browsers only): the document, the parts found, the view.
-    if (navigator.webdriver) (window as unknown as { __shot: unknown }).__shot = { doc: () => docRef.current, shown: () => shown.current, elems: () => elemsRef.current, reads: () => Object.fromEntries(reads.current), stage: st, hist: () => past.current.length, matching: () => settling.current.size, sel: () => { const q = selRef.current; return q?.k === "area" && q.m ? { k: q.k, r: q.r, area: q.m.d.reduce((n, v) => n + v, 0) } : q; }, saving: () => saving() || !!saveTimer.current, engine: () => ({ ...engine(), legibleFrom: { system: legibleFrom("system-ui"), arial: legibleFrom("Arial") }, opsz: { system: opsz("system-ui"), arial: opsz("Arial") } }) };
+    if (navigator.webdriver) (window as unknown as { __shot: unknown }).__shot = { doc: () => docRef.current, shown: () => shown.current, elems: () => elemsRef.current, reads: () => Object.fromEntries(reads.current), stage: st, hist: () => past.current.length, matching: () => settling.current.size, sel: () => { const q = selRef.current; return q?.k === "area" && q.m ? { k: q.k, r: q.r, area: q.m.d.reduce((n, v) => n + v, 0) } : q; }, saving: () => saving() || !!saveTimer.current, engine: () => ({ ...engine(), fit: fitWhere(), legibleFrom: { system: legibleFrom("system-ui"), arial: legibleFrom("Arial") }, opsz: { system: opsz("system-ui"), arial: opsz("Arial") } }) };
     show(docRef.current);
     st.fit();
     return () => { st.destroy(); vision.current?.stop(); };
@@ -1075,7 +1086,9 @@ export function Editor({ name, start, onClose, onOpen }: { name: string; start: 
         </div>
         <span className="shot-grow" />
         <button type="button" className="shot-pill shot-desk" onClick={() => void copyNow(() => settled().then(() => docRef.current), setNote, t)} title={t("Copy the picture, to paste it anywhere")}><ClipboardCopy size={16} />{t("Copy")}</button>
-        <button type="button" className="shot-pill shot-primary" onClick={() => void settled().then(() => setExporting(true))}><Download size={16} /><span>{t("Export")}</span></button>
+        {putBack
+          ? <button type="button" className="shot-pill shot-primary" disabled={putting} onClick={() => { setPutting(true); void settled().then(() => putBack(docRef.current)).catch(() => setNote(t("Couldn't put the picture back."))).finally(() => setPutting(false)); }}><FileDown size={16} /><span>{t("Put back in the PDF")}</span></button>
+          : <button type="button" className="shot-pill shot-primary" onClick={() => void settled().then(() => setExporting(true))}><Download size={16} /><span>{t("Export")}</span></button>}
       </header>
 
       <nav className="shot-rail" role="toolbar" aria-label={t("Tools")} aria-orientation={phone ? "horizontal" : "vertical"}>

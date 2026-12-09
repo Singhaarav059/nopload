@@ -5677,5 +5677,7 @@
 "Part of the picture is protected: no change can touch it.": "画像の一部が保護されています。どの変更も影響しません。",
 "Clear protection": "保護を解除",
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "文字をクリックで編集、Alt+クリックで1文字だけ選択。ほかの部分はクリックで選択、ドラッグで移動",
-"No letter here.": "ここに文字はありません。"
+"No letter here.": "ここに文字はありません。",
+"Put back in the PDF": "PDF に戻す",
+"Couldn't put the picture back.": "画像を戻せませんでした。"
 }

@@ -5677,5 +5677,7 @@
 "Part of the picture is protected: no change can touch it.": "ছবির একটি অংশ সুরক্ষিত: কোনো পরিবর্তন তা ছুঁতে পারবে না।",
 "Clear protection": "সুরক্ষা সরান",
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "লেখা সম্পাদনা করতে তাতে ক্লিক করুন, একটি অক্ষর বাছতে Alt-ক্লিক করুন। অন্য কিছু বাছতে ক্লিক করুন, সরাতে টানুন",
-"No letter here.": "এখানে কোনো অক্ষর নেই।"
+"No letter here.": "এখানে কোনো অক্ষর নেই।",
+"Put back in the PDF": "PDF-এ ফিরিয়ে দিন",
+"Couldn't put the picture back.": "ছবিটি ফিরিয়ে দেওয়া গেল না।"
 }

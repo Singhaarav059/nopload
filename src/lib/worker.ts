@@ -13,7 +13,10 @@ import * as shot from "./kit/lib/shot-vision";
 // The PDF editor brings pdf-lib: loaded only when its job is asked for.
 const pdfedit = { handle: (d: unknown) => import("./pdf/edit/job").then((m) => m.handle(d as Parameters<typeof m.handle>[0])) };
 
-const JOBS = { ai: ai.handle, fill: fill.handle, lines: lines.handle, paddle: paddle.handle, shot: shot.handle, pdfedit: pdfedit.handle };
+// The image editor's font matching brings its text drawing: loaded only when asked for too.
+const fit = { handle: (d: unknown) => import("@/components/kit/custom/shot/fit-job").then((m) => m.handle(d as Parameters<typeof m.handle>[0])) };
+
+const JOBS = { ai: ai.handle, fill: fill.handle, lines: lines.handle, paddle: paddle.handle, shot: shot.handle, pdfedit: pdfedit.handle, fit: fit.handle };
 export type JobName = keyof typeof JOBS;
 
 self.onmessage = ({ data: { job, ...data } }: MessageEvent<{ job: JobName }>) => { void (JOBS[job] as (d: unknown) => unknown)(data); };

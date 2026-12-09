@@ -5677,5 +5677,7 @@
 "Part of the picture is protected: no change can touch it.": "En del av bilden är skyddad: ingen ändring kan röra den.",
 "Clear protection": "Ta bort skyddet",
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Klicka på text för att redigera den, Alt-klicka för att välja en enda bokstav. Klicka på något annat för att välja det, dra för att flytta det",
-"No letter here.": "Här finns ingen bokstav."
+"No letter here.": "Här finns ingen bokstav.",
+"Put back in the PDF": "Lägg tillbaka i PDF:en",
+"Couldn't put the picture back.": "Bilden kunde inte läggas tillbaka."
 }

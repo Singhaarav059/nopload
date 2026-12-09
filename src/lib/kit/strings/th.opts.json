@@ -5677,5 +5677,7 @@
 "Part of the picture is protected: no change can touch it.": "บางส่วนของภาพได้รับการป้องกัน ไม่มีการเปลี่ยนแปลงใดแตะต้องได้",
 "Clear protection": "เลิกป้องกัน",
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "คลิกข้อความเพื่อแก้ไข คลิกพร้อม Alt เพื่อเลือกตัวอักษรตัวเดียว คลิกสิ่งอื่นเพื่อเลือก ลากเพื่อย้าย",
-"No letter here.": "ไม่มีตัวอักษรตรงนี้"
+"No letter here.": "ไม่มีตัวอักษรตรงนี้",
+"Put back in the PDF": "ใส่กลับลงใน PDF",
+"Couldn't put the picture back.": "ใส่รูปกลับไม่ได้"
 }

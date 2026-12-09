@@ -5677,5 +5677,7 @@
 "Part of the picture is protected: no change can touch it.": "사진 일부가 보호되어 있어 어떤 변경도 닿지 않습니다.",
 "Clear protection": "보호 해제",
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "글자를 클릭하면 편집, Alt+클릭하면 한 글자만 선택합니다. 다른 것은 클릭해 고르고 끌어서 옮기세요",
-"No letter here.": "여기에는 글자가 없습니다."
+"No letter here.": "여기에는 글자가 없습니다.",
+"Put back in the PDF": "PDF에 되돌려 넣기",
+"Couldn't put the picture back.": "사진을 되돌려 넣지 못했습니다."
 }

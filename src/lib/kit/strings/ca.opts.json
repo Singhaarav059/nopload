@@ -5677,5 +5677,7 @@
 "Part of the picture is protected: no change can touch it.": "Part de la imatge està protegida: cap canvi la pot tocar.",
 "Clear protection": "Treu la protecció",
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Feu clic al text per editar-lo, Alt+clic per triar una sola lletra. Feu clic a qualsevol altra cosa per triar-la, arrossegueu-la per moure-la",
-"No letter here.": "Aquí no hi ha cap lletra."
+"No letter here.": "Aquí no hi ha cap lletra.",
+"Put back in the PDF": "Torna-la al PDF",
+"Couldn't put the picture back.": "No s'ha pogut tornar la imatge."
 }

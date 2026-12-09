@@ -5677,5 +5677,7 @@
 "Part of the picture is protected: no change can touch it.": "Часть изображения защищена: никакие изменения её не затронут.",
 "Clear protection": "Снять защиту",
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Нажмите на текст, чтобы изменить его, Alt+щелчок выбирает одну букву. Нажмите на что-то другое, чтобы выбрать, перетащите, чтобы переместить",
-"No letter here.": "Здесь нет буквы."
+"No letter here.": "Здесь нет буквы.",
+"Put back in the PDF": "Вернуть в PDF",
+"Couldn't put the picture back.": "Не удалось вернуть изображение."
 }

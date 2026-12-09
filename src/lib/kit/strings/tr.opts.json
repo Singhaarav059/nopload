@@ -5677,5 +5677,7 @@
 "Part of the picture is protected: no change can touch it.": "Resmin bir kısmı korunuyor: hiçbir değişiklik ona dokunamaz.",
 "Clear protection": "Korumayı kaldır",
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Düzenlemek için metne tıklayın, tek bir harf seçmek için Alt ile tıklayın. Başka bir şeyi seçmek için tıklayın, taşımak için sürükleyin",
-"No letter here.": "Burada harf yok."
+"No letter here.": "Burada harf yok.",
+"Put back in the PDF": "PDF'ye geri koy",
+"Couldn't put the picture back.": "Resim geri konamadı."
 }

@@ -2,8 +2,10 @@
 // rebuilds, lifts, recolours and line analysis run off the page. One worker per editor; where a
 // worker can't start, the same code runs here.
 import type { Elem, ShotJob } from "@/lib/kit/lib/shot-vision";
+import type { FitAsk } from "./fit-job";
 
-type Pending = { ok: (v: unknown) => void; no: (e: Error) => void; job: ShotJob };
+// (A font-matching job has no stand-in here: it fails, and fitwork.ts matches on the page.)
+type Pending = { ok: (v: unknown) => void; no: (e: Error) => void; job: ShotJob | null };
 
 export class Vision {
   private wk: Worker | null = null;
@@ -23,7 +25,7 @@ export class Vision {
         // The worker failed to start: everything waiting is done here instead.
         const all = [...this.wait.values()];
         this.wait.clear(); this.wk?.terminate(); this.wk = null;
-        for (const p of all) this.inline(p.job).then(p.ok, p.no);
+        for (const p of all) if (p.job) this.inline(p.job).then(p.ok, p.no); else p.no(new Error("no worker"));
       };
     } catch { this.wk = null; }
   }
@@ -34,6 +36,16 @@ export class Vision {
     return new Promise<T>((ok, no) => {
       this.wait.set(id, { ok: ok as (v: unknown) => void, no, job });
       this.wk!.postMessage({ job: "shot", id, ...job });
+    });
+  }
+  // Font matching in the worker (fit-job.ts): only where there is one.
+  canFit() { return !!this.wk; }
+  fit<T>(job: FitAsk): Promise<T> {
+    if (!this.wk) return Promise.reject(new Error("no worker"));
+    const id = ++this.n;
+    return new Promise<T>((ok, no) => {
+      this.wait.set(id, { ok: ok as (v: unknown) => void, no, job: null });
+      this.wk!.postMessage({ job: "fit", id, ...job });
     });
   }
   detect(px: Uint8ClampedArray, w: number, h: number) { return this.run<Elem[]>({ op: "detect", px, w, h }); }

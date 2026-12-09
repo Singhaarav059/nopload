@@ -36,9 +36,17 @@ function register(key: string) {
   added.add(key);
   const [family, file, ext, weights] = f;
   const styles = file.startsWith("pdfa-fonts") ? ["normal", "italic"] : ["normal"];
-  for (const st of styles) for (const w of weights) for (const [subset, unicodeRange] of SUBSETS)
-    document.fonts.add(new FontFace(family, `url(${VENDOR}${file}-${subset}-${w}-${st}.${ext}) format("${ext}")`, { weight: String(w), style: st, unicodeRange }));
+  for (const st of styles) for (const w of weights) for (const [subset, unicodeRange] of SUBSETS) {
+    const face: FaceSource = { family, src: `url(${new URL(`${VENDOR}${file}-${subset}-${w}-${st}.${ext}`, location.href).href}) format("${ext}")`, desc: { weight: String(w), style: st, unicodeRange } };
+    sources.push(face);
+    document.fonts.add(new FontFace(face.family, face.src, face.desc));
+  }
 }
+// Every served face added to the page, as it was added: for a worker to add the same ones
+// (the image editor's font matching, shot/fit-job.ts).
+export type FaceSource = { family: string; src: string; desc: FontFaceDescriptors };
+const sources: FaceSource[] = [];
+export const servedSources = () => sources.slice();
 
 // The served faces a picture's text is matched against (retype.ts), each loaded for `text` in the
 // weights and styles matching tries: [key, CSS family]. The same on every device, so a phone

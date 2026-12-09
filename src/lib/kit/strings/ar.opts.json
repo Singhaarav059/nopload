@@ -5677,5 +5677,7 @@
 "Part of the picture is protected: no change can touch it.": "جزء من الصورة محمي: لا يمكن لأي تغيير أن يمسه.",
 "Clear protection": "إزالة الحماية",
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "انقر النص لتحريره، وانقر مع Alt لاختيار حرف واحد. انقر أي شيء آخر لاختياره، واسحبه لنقله",
-"No letter here.": "لا يوجد حرف هنا."
+"No letter here.": "لا يوجد حرف هنا.",
+"Put back in the PDF": "إعادتها إلى ملف PDF",
+"Couldn't put the picture back.": "تعذّرت إعادة الصورة."
 }

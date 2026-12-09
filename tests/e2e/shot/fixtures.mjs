@@ -43,7 +43,7 @@ export const FIXTURES = {
     html: (v) => page(`
       <div style="padding:26px 30px;font-size:14px;color:#1f2937">
         <div style="font-size:22px;font-weight:700;text-align:center"><span data-k=shop>${v.shop}</span></div>
-        <div style="text-align:center;color:#6b7280;font-size:12px;margin-top:4px">${v.date}</div>
+        <div style="text-align:center;color:#6b7280;font-size:12px;margin-top:4px"><span data-k=date>${v.date}</span></div>
         <div style="border-top:1px dashed #9ca3af;margin:16px 0"></div>
         <div style="display:flex;justify-content:space-between"><span data-k=item>${v.item}</span><span>$7.50</span></div>
         <div style="display:flex;justify-content:space-between;margin-top:8px"><span>Flat white x2</span><span>$10.90</span></div>
@@ -58,7 +58,7 @@ export const FIXTURES = {
     words: { head: "Welcome back, Priya", sub: "You have 12 open tasks", btn: "New project", side: "Projects" },
     html: (v) => page(`<div style="display:flex">
       <div style="width:170px;background:#111827;padding:18px;font-size:13px;line-height:2.3;color:#9ca3af"><div style="color:#fff;font-weight:700;font-size:17px">Acme</div><div>Overview</div>
-        <div style="background:#1f2937;color:#fff;border-radius:6px;padding:0 8px">${v.side}</div><div>Team</div></div>
+        <div style="background:#1f2937;color:#fff;border-radius:6px;padding:0 8px"><span data-k=side>${v.side}</span></div><div>Team</div></div>
       <div style="flex:1;padding:26px;background:linear-gradient(180deg,#0b1220,#131c2e)">
         <div style="font-size:26px;font-weight:600;color:#f3f4f6"><span data-k=head>${v.head}</span></div>
         <div style="font-size:14px;color:#9ca3af;margin-top:6px"><span data-k=sub>${v.sub}</span></div>
