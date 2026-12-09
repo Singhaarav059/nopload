@@ -2982,6 +2982,8 @@ const d: { [K in DictKey]?: string } = {
   "pe2.delete": "Supprimer",
   "pe2.done": "Terminé",
   "pe2.replace": "Remplacer",
+  "pe2.editImage": "Modifier l'image",
+  "pe2.imageCant": "Cette image ne peut pas être modifiée ici. Utilisez Remplacer.",
   "pe2.rotate": "Pivoter",
   "pe2.moveHint": "Faites glisser pour le déplacer, ou un coin pour le redimensionner. Les flèches le déplacent légèrement.",
   "pe2.fill": "Remplissage",

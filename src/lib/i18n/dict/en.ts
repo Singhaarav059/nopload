@@ -3067,6 +3067,8 @@ const en = {
   "pe2.delete": "Delete",
   "pe2.done": "Done",
   "pe2.replace": "Replace",
+  "pe2.editImage": "Edit picture",
+  "pe2.imageCant": "This picture can't be edited here. Use Replace instead.",
   "pe2.rotate": "Turn",
   "pe2.moveHint": "Drag to move it, or a corner to resize it. Arrow keys nudge it.",
   "pe2.fill": "Fill",

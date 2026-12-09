@@ -263,6 +263,33 @@ Picking or hovering only draws outlines over the page, so nothing moves.
   bundled Noto Sans SC/JP slices.
 - Type 1 programs keep their hints in the CFF copy: stems, and hint replacement as hintmasks.
 
+### Editing a picture of the page (M2, 12-09)
+
+A picked picture has **Edit picture**. It opens in the Screenshot & Image Editor with every
+one of that editor's tools, and **Put back in the PDF** returns it to the page.
+
+- **Taken out as it is.** `session.imageFile` copies the image object alone onto a one-page
+  PDF, and pdf.js decodes it (`pdfjsimage.decodeImagePdf`). That covers every image kind:
+  JPEG, Flate, JPEG 2000, JBIG2, CCITT, Indexed, CMYK and the rest. A soft mask comes back
+  as transparency. Inline pictures, forms and stencil masks aren't offered.
+- **Put back at its own size.** A crop goes back as transparency: the picture's box is
+  unchanged, so it stays exactly where it was. An opaque JPEG goes back as a JPEG at quality
+  0.92; anything else goes back as PNG (Flate), with a soft mask where there is transparency.
+- **The page's drawing is left alone** (`editImage` op):
+  - The picture is drawn once on the page: its name in the page's resources is pointed at the
+    new picture. The content stream isn't touched, byte for byte.
+  - The name is drawn more than once on the page: only that drawing's `Do` operand changes,
+    to a new name.
+  - Other pages drawing the same picture keep the old one: resources are copied per page when
+    written.
+  - The picture's shape changed (turned a quarter turn), or it sits in a form or is inline: it
+    is fitted into the old box, as Replace does.
+- **Keys stay with the open editor.** While the image editor is open, the PDF editor's
+  shortcuts (undo, tool letters, Escape) don't run.
+- **Tests:** `tests/e2e/pdf-image.mjs`, in Chromium and WebKit. Page streams are compared
+  decoded, resource references are compared before and after, the soft mask's alpha is checked
+  inside and outside the crop, and the saved file goes through qpdf `--check`.
+
 ---
 
 ## 4. Test results

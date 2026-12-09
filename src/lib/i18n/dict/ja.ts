@@ -2982,6 +2982,8 @@ const d: { [K in DictKey]?: string } = {
   "pe2.delete": "削除",
   "pe2.done": "完了",
   "pe2.replace": "置換",
+  "pe2.editImage": "画像を編集",
+  "pe2.imageCant": "この画像はここでは編集できません。代わりに「置き換え」を使ってください。",
   "pe2.rotate": "回転",
   "pe2.moveHint": "ドラッグで移動、角をドラッグでサイズ変更。矢印キーで少し動かせます。",
   "pe2.fill": "塗りつぶし",

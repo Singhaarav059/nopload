@@ -2982,6 +2982,8 @@ const d: { [K in DictKey]?: string } = {
   "pe2.delete": "Löschen",
   "pe2.done": "Fertig",
   "pe2.replace": "Ersetzen",
+  "pe2.editImage": "Bild bearbeiten",
+  "pe2.imageCant": "Dieses Bild kann hier nicht bearbeitet werden. Verwenden Sie stattdessen „Ersetzen“.",
   "pe2.rotate": "Drehen",
   "pe2.moveHint": "Ziehen zum Verschieben, an einer Ecke zum Skalieren. Pfeiltasten verschieben es leicht.",
   "pe2.fill": "Füllung",

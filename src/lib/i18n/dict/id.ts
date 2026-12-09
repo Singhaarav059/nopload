@@ -2982,6 +2982,8 @@ const d: { [K in DictKey]?: string } = {
   "pe2.delete": "Hapus",
   "pe2.done": "Selesai",
   "pe2.replace": "Ganti",
+  "pe2.editImage": "Edit gambar",
+  "pe2.imageCant": "Gambar ini tidak bisa diedit di sini. Gunakan Ganti.",
   "pe2.rotate": "Putar",
   "pe2.moveHint": "Seret untuk memindahkan, atau seret sudut untuk mengubah ukuran. Tombol panah menggeser sedikit.",
   "pe2.fill": "Isi",

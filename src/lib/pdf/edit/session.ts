@@ -4,7 +4,7 @@
 // to the state before, exactly. Saving appends the changed objects to the untouched original.
 
 import {
-  PDFDocument, PDFDict, PDFName, PDFRef, PDFNumber, PDFString, PDFHexString, PDFStream, PDFPage, PDFPageLeaf, StandardFonts,
+  PDFDocument, PDFDict, PDFName, PDFRef, PDFNumber, PDFString, PDFHexString, PDFStream, PDFRawStream, PDFPage, PDFPageLeaf, StandardFonts,
   type PDFObject,
 } from "pdf-lib";
 import { interpret, inv, mul, apply, quadOf, VERT_TJ, type Parsed, type Run } from "./interp";
@@ -305,17 +305,26 @@ export class EditSession {
         const edits = new Edits(ps, m.parsed);
         const im = m.model.images.findIndex((x) => x.id === op.id);
         if (im < 0) throw new Error(`no image ${op.id}`);
-        const o = m.parsed.images[im];
-        const name = this.addXObject(ps, await this.embedImage(op.image));
-        const c = o.ctm;
-        const W = Math.hypot(c[0], c[1]), H = Math.hypot(c[2], c[3]);
-        const a = op.image.w / op.image.h;
-        let sx = 1, sy = 1;
-        if (a > W / H) sy = W / a / H; else sx = (H * a) / W;
-        const x: Mat = [sx, 0, 0, sy, (1 - sx) / 2, (1 - sy) / 2];
-        // the new picture goes in the page's own stream (its name is in the page's resources)
-        if (o.stream === 0) edits.replace(0, o.op, o.op, `q ${mat(x)} cm ${fmtName(name)} Do Q`);
-        else { edits.replace(o.stream, o.op, o.op, ""); edits.append(`q ${mat(mul(x, c))} cm ${fmtName(name)} Do Q`); }
+        this.placeIn(edits, m.parsed.images[im], this.addXObject(ps, await this.embedImage(op.image)), op.image);
+        edits.commit();
+        return [op.page];
+      }
+      case "editImage": {
+        // The picture itself, edited (the image editor) and put back where it was: the page's
+        // drawing is left exactly as it is. Drawn once on the page: its name in the page's
+        // resources points to the new picture, and the stream isn't touched. Drawn more than
+        // once there (or by a form): only this drawing's name changes, to the new picture's.
+        // Other pages, and other drawings of the old picture, keep the old one.
+        const m = await this.model(op.page);
+        const ps = page(op.page);
+        const im = m.model.images.findIndex((x) => x.id === op.id);
+        if (im < 0) throw new Error(`no image ${op.id}`);
+        const o = m.parsed.images[im], ref = await this.embedImage(op.image);
+        const same = o.w > 0 && o.h > 0 && Math.abs(op.image.w / op.image.h / (o.w / o.h) - 1) < 0.01;
+        const edits = new Edits(ps, m.parsed);
+        if (o.inline || o.kind !== "image" || !o.name || o.stream !== 0 || !same) this.placeIn(edits, o, this.addXObject(ps, ref), op.image);
+        else if (m.parsed.images.filter((x) => !x.inline && x.name === o.name).length === 1) ps.xobjects.push([o.name, ref]);
+        else edits.replace(0, o.op, o.op, `${fmtName(this.addXObject(ps, ref))} Do`);
         edits.commit();
         return [op.page];
       }
@@ -704,6 +713,29 @@ export class EditSession {
     const n = `AKf${ps.fonts.length + 1}`;
     ps.fonts.push([n, ref]);
     return n;
+  }
+  // A picture drawn in place of another: fitted inside the old one's box, keeping its own shape.
+  private placeIn(edits: Edits, o: Parsed["images"][number], name: string, image: NewImage) {
+    const c = o.ctm;
+    const W = Math.hypot(c[0], c[1]), H = Math.hypot(c[2], c[3]);
+    const a = image.w / image.h;
+    let sx = 1, sy = 1;
+    if (a > W / H) sy = W / a / H; else sx = (H * a) / W;
+    const x: Mat = [sx, 0, 0, sy, (1 - sx) / 2, (1 - sy) / 2];
+    // the new picture goes in the page's own stream (its name is in the page's resources)
+    if (o.stream === 0) edits.replace(0, o.op, o.op, `q ${mat(x)} cm ${fmtName(name)} Do Q`);
+    else { edits.replace(o.stream, o.op, o.op, ""); edits.append(`q ${mat(mul(x, c))} cm ${fmtName(name)} Do Q`); }
+  }
+  // One picture of a page alone on a one-page PDF, for the page to decode and edit (null: an
+  // inline picture, a form, or a stencil mask, which aren't edited as pictures).
+  async imageFile(id: number, imgId: string): Promise<{ bytes: Uint8Array; w: number; h: number; jpeg: boolean } | null> {
+    const m = await this.model(id);
+    const o = m.parsed.images[m.model.images.findIndex((x) => x.id === imgId)];
+    if (!o || o.kind !== "image" || o.inline || !o.ref) return null;
+    const obj = this.ctx.lookup(o.ref);
+    if (!(obj instanceof PDFRawStream) || obj.dict.get(PDFName.of("ImageMask"))?.toString() === "true") return null;
+    const { imagePdf } = await import("../imagepdf");
+    return { bytes: await imagePdf(this.ctx, obj, o.w, o.h), w: o.w, h: o.h, jpeg: /DCTDecode/.test(obj.dict.get(PDFName.of("Filter"))?.toString() ?? "") };
   }
   private addXObject(ps: PageState, ref: PDFRef): string {
     const n = `AKim${ps.xobjects.length + 1}`;

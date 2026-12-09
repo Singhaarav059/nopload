@@ -105,6 +105,7 @@ export type Op =
   | { k: "move"; page: number; id: string; m: Mat }        // page-space transform of an image, form or shape
   | { k: "restyle"; page: number; id: string; fill?: Color | null; stroke?: Color | null; lineWidth?: number }
   | { k: "replaceImage"; page: number; id: string; image: NewImage }
+  | { k: "editImage"; page: number; id: string; image: NewImage }
   | { k: "addImage"; page: number; quad: Quad; image: NewImage }
   | { k: "addPath"; page: number; d: PathCmd[]; fill: Color | null; stroke: Color | null; lineWidth: number; opacity?: number }
   | { k: "addLink"; page: number; rect: [number, number, number, number]; uri: string }

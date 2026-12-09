@@ -48,6 +48,7 @@ export class EditClient {
   redo() { return this.call<Saved>({ cmd: "redo" }); }
   replay(ops: Op[]) { return this.call<{ bytes: Uint8Array }>({ cmd: "replay", ops }); }
   save() { return this.call<Uint8Array>({ cmd: "save" }); }
+  imageFile(page: number, id: string) { return this.call<{ bytes: Uint8Array; w: number; h: number; jpeg: boolean } | null>({ cmd: "imageFile", page, id }); }
   preview(op: Op) { return this.call<Uint8Array>({ cmd: "preview", op }); }
   close() {
     void this.call({ cmd: "close" }).catch(() => {});

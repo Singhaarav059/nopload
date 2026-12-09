@@ -2982,6 +2982,8 @@ const d: { [K in DictKey]?: string } = {
   "pe2.delete": "Elimina",
   "pe2.done": "Fet",
   "pe2.replace": "Substitueix",
+  "pe2.editImage": "Edita la imatge",
+  "pe2.imageCant": "Aquesta imatge no es pot editar aquí. Feu servir Substitueix.",
   "pe2.rotate": "Gira",
   "pe2.moveHint": "Arrossega per moure'l, o una cantonada per canviar-ne la mida. Les fletxes el desplacen una mica.",
   "pe2.fill": "Farciment",

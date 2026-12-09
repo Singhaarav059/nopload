@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
   MousePointer2, Type, ImagePlus, Pencil, Highlighter, Square, Circle, Minus, ArrowUpRight, Eraser, Link2, Signature as SignatureIcon,
-  SlidersHorizontal, Stamp as StampIcon, Check as TickIcon, StickyNote, Undo2, Redo2, ZoomIn, ZoomOut, RotateCw, Trash2, FilePlus2, PanelLeft, AlignLeft, AlignCenter, AlignRight, AlignJustify, Bold, X, Download, Loader2,
+  SlidersHorizontal, Stamp as StampIcon, Check as TickIcon, StickyNote, Undo2, Redo2, ZoomIn, ZoomOut, RotateCw, Trash2, FilePlus2, PanelLeft, AlignLeft, AlignCenter, AlignRight, AlignJustify, Bold, X, Download, Loader2, Wand2,
 } from "lucide-react";
 import { useI18n } from "../I18n";
 import { useEdFit } from "../kit/custom/ed/fit";
@@ -27,6 +27,7 @@ import { TextBox, indexAt, laidOut, typeAhead, type Editing } from "./TextBox";
 import { sizeOf, toScreen, type View } from "./geometry";
 import { fileKey, forget, keep, kept, tidy, type Kept } from "./autosave";
 import { SignaturePad, type SignatureImage } from "../workspace/SignaturePad";
+import { ImageEdit } from "./ImageEdit";
 
 type PageInfo = { id: number; w: number; h: number; rotate: number };
 type Props = {
@@ -54,7 +55,7 @@ const sameColor = (a: Color | null | undefined, b: Color | null | undefined) => 
 const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
 
 export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError, resume }: Props) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const shell = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const phone = useEdFit(shell);
@@ -95,6 +96,10 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
   const version = useRef(0);
   const imageInput = useRef<HTMLInputElement>(null);
   const replaceInput = useRef<HTMLInputElement>(null);
+  // A picture of the page open in the image editor (ImageEdit).
+  const [editingImage, setEditingImage] = useState<{ page: number; id: string } | null>(null);
+  const closeImage = useCallback(() => setEditingImage(null), []);
+  const failImage = useCallback(() => { setEditingImage(null); setNotes((n) => [...new Set([...n, t("pe2.imageCant")])]); }, [t]);
   const [current, setCurrent] = useState<Uint8Array | null>(null);
   const origCount = useRef(0);
 
@@ -599,6 +604,8 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
   // ---- keyboard ----
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
+      // A picture open in the image editor: its keys are its own (its undo isn't the PDF's).
+      if (editingImage) return;
       const target = ev.target as HTMLElement;
       if (target.closest("input, textarea, select, [contenteditable]") && !target.matches("[data-pe-input]")) return;
       if (target.matches("[data-pe-input]")) return; // the text box handles its own keys
@@ -629,7 +636,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
   // the one-letter tool shortcuts above can take them)
   useEffect(() => {
     const keep = (ev: KeyboardEvent) => {
-      if (!typeAhead.on || (ev.target as HTMLElement).matches?.("[data-pe-input]")) return;
+      if (!typeAhead.on || (ev.target as HTMLElement).matches?.("[data-pe-input]") || document.querySelector(".shot")) return;
       if (ev.key.length === 1 && !ev.metaKey && !ev.ctrlKey && !ev.altKey) { typeAhead.buf += ev.key; ev.preventDefault(); ev.stopImmediatePropagation(); }
       else if (ev.key === "Backspace" && typeAhead.buf) { typeAhead.buf = typeAhead.buf.slice(0, -1); ev.preventDefault(); ev.stopImmediatePropagation(); }
     };
@@ -758,6 +765,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
         <section aria-label={t("pe2.objImage")}>
           <h3 className="pe2-h">{t("pe2.objImage")} <span className="pe2-dim">{pickedImage.w}×{pickedImage.h}</span></h3>
           <div className="pe2-row">
+            {!pickedImage.inline && pickedImage.kind === "image" && <button type="button" className="btn btn-quiet btn-sm" onClick={() => setEditingImage({ page: pick!.page, id: pick!.id })}><Wand2 size={15} /> {t("pe2.editImage")}</button>}
             <button type="button" className="btn btn-quiet btn-sm" onClick={() => replaceInput.current?.click()}>{t("pe2.replace")}</button>
             <button type="button" className="btn btn-quiet btn-sm" aria-label={t("pe2.rotate")} onClick={() => {
               const q = pickedImage.quad, cx = (q[0][0] + q[2][0]) / 2, cy = (q[0][1] + q[2][1]) / 2;
@@ -946,6 +954,9 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
         </aside>
       </div>
       <input ref={imageInput} type="file" accept="image/*" hidden onChange={async (ev) => { const f = ev.target.files?.[0]; ev.target.value = ""; if (f) await placeImage(await imageFrom(f)); }} />
+      {editingImage && <ImageEdit client={client} page={editingImage.page} id={editingImage.id} name={`${t("pe2.objImage")} · ${t("pe2.page")} ${editingImage.page + 1}`} locale={locale}
+        done={(image) => commitOp({ k: "editImage", page: editingImage.page, id: editingImage.id, image }).then(() => undefined)}
+        close={closeImage} fail={failImage} />}
       <input ref={replaceInput} type="file" accept="image/*" hidden onChange={async (ev) => { const f = ev.target.files?.[0]; ev.target.value = ""; if (f && pick) await commitOp({ k: "replaceImage", page: pick.page, id: pick.id, image: await imageFrom(f) }); }} />
       {signing && <SignaturePad kind="signature" onClose={() => setSigning(false)} onDone={async (s: SignatureImage) => {
         setSigning(false);

@@ -14,6 +14,7 @@ export type Req =
   | { cmd: "undo" } | { cmd: "redo" }
   | { cmd: "replay"; ops: Op[] }
   | { cmd: "save" }
+  | { cmd: "imageFile"; page: number; id: string }
   | { cmd: "preview"; op: Op }
   | { cmd: "close" };
 
@@ -46,6 +47,7 @@ async function run(sid: string, req: Req): Promise<unknown> {
     case "redo": { const r = await s.redo(); return { changed: r?.changed ?? [], notes: r?.notes ?? [], bytes: await s.save() }; }
     case "replay": { await s.setTo(req.ops); return { bytes: await s.save() }; }
     case "save": return s.save();
+    case "imageFile": return s.imageFile(req.page, req.id);
     case "preview": {
       // the file as it would be with this edit, without keeping the edit
       await s.apply(req.op);

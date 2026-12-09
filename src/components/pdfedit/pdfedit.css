@@ -145,3 +145,6 @@ html[data-pe2="phone"] .pe2 {
 
 /* a tool row wider than its room scrolls (snapping to whole buttons) and fades at the edge */
 @media (min-width: 768px) and (max-width: 1399px) { .pe2-tools { scroll-snap-type: x mandatory; mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); } .pe2-tools .pe2-tool { scroll-snap-align: start; } }
+
+/* A picture of the page being taken out for the image editor (ImageEdit.tsx). */
+.pe2-imgwait { position: fixed; inset: 0; z-index: 60; background: color-mix(in oklab, var(--bg, #000) 45%, transparent); cursor: progress; }
