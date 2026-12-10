@@ -575,6 +575,8 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
     refining.current.add(el.id);
     try {
       const full = await makeFit(el, words, fullFit);
+      // (And for what's been typed meanwhile: its true width places it.)
+      { const now = (edit.current ? (find(edit.current.work, first.id) as TextO | null) : null)?.text ?? ""; if (DEVANAGARI.test(now + words)) { await ensureDeva(now + words); clearLayouts(); } }
       lastFit.current = { family: full.family, font: full.font };
       quickIds.current.delete(first.id);
       fits.current.set(el.id, { ...full, id: first.id });
@@ -610,6 +612,8 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
     // Opened at once with a first guess at the look; the full match follows and is put on in place.
     let obj = fits.current.get(el.id) ?? null;
     const words = reads.current.get(el.id);
+    // Hindi: its face here before anything is measured, so the line is placed by its true width.
+    if (words && DEVANAGARI.test(words)) { await ensureDeva(words); clearLayouts(); }
     if (!obj && words !== undefined) {
       obj = await makeFit(el, words, words ? quickFitter : fullFit);
       if (words) quickIds.current.add(obj.id);

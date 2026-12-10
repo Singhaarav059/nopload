@@ -11,16 +11,18 @@ import { DEVANAGARI } from "@/lib/kit/lib/fonts";
 import { bendPt, unbendPt, type Circle } from "@/lib/kit/lib/arc";
 
 type G = OffscreenCanvasRenderingContext2D;
-type Look = Pick<TextO, "italic" | "weight" | "size" | "family" | "ls" | "legible" | "dpr"> & { text?: string };
+type Look = Pick<TextO, "italic" | "weight" | "size" | "family" | "ls" | "legible" | "dpr"> & { text?: string; orig?: string };
 // Scripts whose letters join or stack (Devanagari and its kin, Arabic, Thai): letter spacing
 // pulls them apart, so it's never applied to them.
 export const JOINED = /[\u0600-\u06FF\u0750-\u077F\u0900-\u0DFF\u0E00-\u0E7F\u1000-\u109F\uA8E0-\uA8FF]/;
-// Devanagari letters drawn from the served face where the font set lacks them.
-const withDeva = (family: string, text?: string) => (text && DEVANAGARI.test(text) && !/Noto Devanagari/.test(family) ? family.replace(/(,\s*(serif|sans-serif|monospace|cursive|system-ui))?\s*$/, (m) => `, "Kit Noto Devanagari"${m}`) : family);
+// Devanagari letters drawn from the served face where the font set lacks them: Hindi typed into
+// a line matched as Latin. A line matched as Hindi keeps the face it was matched with (the fit
+// measured it so, and it's placed by that width).
+const withDeva = (family: string, text?: string, orig?: string) => (text && DEVANAGARI.test(text) && !(orig && DEVANAGARI.test(orig)) && !/Noto Devanagari/.test(family) ? family.replace(/(,\s*(serif|sans-serif|monospace|cursive|system-ui))?\s*$/, (m) => `, "Kit Noto Devanagari"${m}`) : family);
 const meter = typeof OffscreenCanvas !== "undefined" ? (new OffscreenCanvas(1, 1).getContext("2d") as G) : null;
 
 const k = (t: { dpr?: number }) => t.dpr || 1;
-export const fontOf = (t: Pick<TextO, "italic" | "weight" | "size" | "family" | "dpr"> & { text?: string }) => `${t.italic ? "italic " : ""}${t.weight} ${t.size / k(t)}px ${withDeva(t.family, t.text)}`;
+export const fontOf = (t: Pick<TextO, "italic" | "weight" | "size" | "family" | "dpr"> & { text?: string; orig?: string }) => `${t.italic ? "italic " : ""}${t.weight} ${t.size / k(t)}px ${withDeva(t.family, t.text, t.orig)}`;
 // The font as set (at size ÷ dpr): draw with the context scaled by dpr.
 export function setFont(g: G | CanvasRenderingContext2D, t: Look) {
   g.font = fontOf(t);
