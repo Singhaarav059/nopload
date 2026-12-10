@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ClipboardCopy, Download, FileDown, Maximize, Minus, Plus, Redo2, SlidersHorizontal, Undo2, X } from "lucide-react";
+import { ChevronsUp, ClipboardCopy, Download, FileDown, Maximize, MoreHorizontal, Minus, Plus, Redo2, SlidersHorizontal, Undo2, X } from "lucide-react";
 import type { Elem } from "@/lib/kit/lib/shot-vision";
 import type { Picked } from "@/lib/kit/lib/textpick";
 import { useKitT } from "../../words";
@@ -23,9 +23,9 @@ import { quickFit, type Fit } from "./retype";
 import { fitAnywhere, fitWhere } from "./fitwork";
 import { matchFaces } from "@/lib/kit/lib/fonts";
 import { Stage, viewOf, type Lifted, type Sel, type Style } from "./Stage";
-import { edges, layout, lineX, unbend } from "./text";
+import { anchored, edges, layout, lineX, unbend } from "./text";
 import { bendPt, unbendPt } from "@/lib/kit/lib/arc";
-import { HINTS, STEPS, TOOLS, toolByKey, type Tool } from "./tools";
+import { HINTS, SIMPLE_TOOLS, STEPS, TOOLS, toolByKey, type Tool } from "./tools";
 import { Vision } from "./vision";
 import { engine, legibleFrom, opsz } from "./engine";
 import { Panel } from "./Panel";
@@ -299,17 +299,46 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
     if (what === "dup") { const c = { ...img, x: img.x + 16, y: img.y + 16 }; commit(add(d, c), "Duplicate"); select({ k: "obj", id: c.id }); }
   }, [lift, commit, lifted, select]);
 
+  // Replacing a part of the picture (a logo, a photo, an icon) or a picture added before with a
+  // picture file: the old one taken out (the background rebuilt behind it, as Delete does) and
+  // the new one fitted into the same box, centred, keeping its own shape. One step to undo.
+  const replaceWith = useCallback(async (f: File) => {
+    let c: OffscreenCanvas;
+    try { const bm = await createImageBitmap(f); c = new OffscreenCanvas(bm.width, bm.height); c.getContext("2d")!.drawImage(bm, 0, 0); bm.close(); } catch { setNote(t("Couldn't open that picture.")); return; }
+    const s = selRef.current, d0 = docRef.current;
+    let d = d0, box: Rect | null = null, under: Obj | null = null;
+    if (s?.k === "obj") { const o = find(d0, s.id); if (o?.kind === "image") { box = { x: o.x, y: o.y, w: o.w, h: o.h }; d = { ...d0, objects: d0.objects.filter((q) => q.id !== o.id) }; } }
+    else {
+      const L = await lift(s);
+      if (!L) return;
+      box = { x: L.x, y: L.y, w: L.w, h: L.h };
+      under = { kind: "patch", id: newId(), x: L.fx, y: L.fy, w: L.fw, h: L.fh, asset: L.fill, why: "fill" };
+      lifted(s);
+    }
+    if (!box) return;
+    const k = Math.min(box.w / c.width, box.h / c.height), w = Math.max(1, Math.round(c.width * k)), h = Math.max(1, Math.round(c.height * k));
+    const o: ImageO = { kind: "image", id: newId(), x: Math.round(box.x + (box.w - w) / 2), y: Math.round(box.y + (box.h - h) / 2), w, h, asset: keep(c), rot: 0, flip: false, op: 100, from: "file" };
+    commit(add(under ? add(d, under) : d, o), "Replace");
+    select({ k: "obj", id: o.id });
+  }, [lift, lifted, commit, select, t]);
+
   const onType = () => {
     const E = edit.current, box = ta.current;
     if (!E || !box) return;
     const o = find(E.work, E.id) as TextO;
-    if (o.text !== box.value) { E.work = put(E.work, { ...o, text: box.value }); show(E.work); setWork(E.work); }
+    if (o.text !== box.value) { E.work = put(E.work, anchored({ ...o, text: box.value }, true)); show(E.work); setWork(E.work); }
     caretRef.current = { s: box.selectionStart, e: box.selectionEnd };
     stage.current?.redraw();
   };
   // A change to an object from the options: while typing in it, to the text being typed.
   const change = useCallback((o: Obj, label = "Change") => {
     const E = edit.current;
+    if (o.kind === "text") {
+      // A size chosen in the options is the one it keeps while it fits.
+      const was = find(E && E.id === o.id ? E.work : docRef.current, o.id);
+      if (o.anc && was?.kind === "text" && was.size !== o.size) o = { ...o, anc: { ...o.anc, s: o.size } };
+      o = anchored(o);
+    }
     if (E && E.id === o.id) {
       E.work = put(E.work, o); show(E.work); setWork(E.work);
       // Typing carries on where it was, with the same letters chosen.
@@ -448,7 +477,7 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
         size: Math.max(6, (base - top) / 0.72), weight: 600, italic: false, under_line: false, color: hex(L.ink), align: "left", ls: 0, lh: 1.2,
         bg: "", pad: 0, radius: 0, gamma: 1, legible: false, dpr: 1, orig: "", under: { x: C.x, y: C.y, w: C.w, h: C.h, asset: keep(fromPixels(under, C.w, C.h)) },
       };
-      return obj;
+      return withAnchor(el, obj);
     }
     if (el.angle && el.up) obj = await turnedLine(el, words, fitter);
     else if (el.arc && el.up) obj = await arcLine(el, words, fitter);
@@ -466,7 +495,58 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
         bg: "", pad: 0, radius: 0, gamma: fit.gamma, legible: fit.legible, dpr: fit.dpr, orig: words, under: { x: C.x, y: C.y, w: C.w, h: C.h, asset: keep(fromPixels(under, C.w, C.h)) },
       };
     }
-    return obj;
+    return withAnchor(el, obj);
+  };
+  // The thin frame round a line, where no box was found (an outlined panel): the nearest strong
+  // upright edge each side of it, along its rows (a border runs through them all; the paper
+  // between doesn't). Both or neither.
+  const walls = (el: Elem): { x: number; w: number } | null => {
+    const d = docRef.current, y0 = Math.round(el.y + el.h * 0.2), y1 = Math.round(el.y + el.h * 0.8);
+    if (y1 <= y0) return null;
+    const R = { x: 0, y: y0, w: d.w, h: y1 - y0 + 1 }, px = pictureAt(d, R), rows = R.h;
+    const at = (x: number, y: number) => (y * d.w + x) * 4;
+    const edge = (from: number, dir: 1 | -1): number | null => {
+      // The paper just past the line's end, row by row.
+      const ref = Array.from({ length: rows }, (_, y) => at(Math.max(0, Math.min(d.w - 1, from)), y));
+      for (let x = from + dir, n = 0; x >= 0 && x < d.w && n < d.w; x += dir, n++) {
+        let hit = 0;
+        for (let y = 0; y < rows; y++) { const i = at(x, y), j = ref[y]; if (Math.abs(px[i] - px[j]) + Math.abs(px[i + 1] - px[j + 1]) + Math.abs(px[i + 2] - px[j + 2]) > 90) hit++; }
+        if (hit >= rows * 0.8) return x;
+      }
+      return null;
+    };
+    const l = edge(Math.round(el.x) - 3, -1), r = edge(Math.round(el.x + el.w) + 3, 1);
+    if (l === null || r === null) return null;
+    // A frame's two sides are one colour (its border); two unrelated edges seldom are.
+    const ym = rows >> 1, a = at(l, ym), c = at(r, ym);
+    return Math.abs(px[a] - px[c]) + Math.abs(px[a + 1] - px[c + 1]) + Math.abs(px[a + 2] - px[c + 2]) < 60 ? { x: l, w: r - l } : null;
+  };
+  // How a level line sits in what holds it (the box or pill it's in, else the picture): centred,
+  // or set against the right, its words grow from that point when retyped (TextO.anc).
+  const withAnchor = (el: Elem, o: TextO): TextO => {
+    if (o.arc || o.rot) return o;
+    // (The smallest box found round it: a line found from a click doesn't know its box.)
+    const d = docRef.current, cx = el.x + el.w / 2, cy = el.y + el.h / 2;
+    const around = elemsRef.current.filter((q) => q.kind === "box" && q.w > el.w && q.x <= el.x && q.x + q.w >= el.x + el.w && q.y <= cy && q.y + q.h >= cy && inRect(q, cx, cy, 0)).sort((a, b) => a.w * a.h - b.w * b.h)[0];
+    const box = (el.parent && elemsRef.current.find((q) => q.id === el.parent)) || around || walls(el) || { x: 0, w: d.w };
+    const L0 = el.x, L1 = el.x + el.w, slack = Math.max(0.03 * box.w, 0.4 * el.h);
+    const mid = Math.abs((L0 + L1) / 2 - (box.x + box.w / 2)), right = Math.abs(L1 - (box.x + box.w)), left = Math.abs(L0 - box.x);
+    // (A line filling its holder edge to edge is centred and left-set both: left wins, as text runs.)
+    // (Nothing typed yet: the empty line starts at the old one's middle or end.)
+    // Room to grow: to the holder's edges less the margin the old line kept from the nearer one.
+    const gap = Math.max(0, Math.min(left, Math.abs(box.x + box.w - L1)));
+    const set = (k: "c" | "e", f: number): TextO => { const W = layout(o).width; return { ...o, x: o.text ? o.x : L0 + el.w * f - W * f, anc: { k, w: W, s: o.size, max: k === "c" ? box.w - 2 * gap : L1 - box.x - gap } }; };
+    // A line starting where a line near it starts (but not centred with it) is in a left-set
+    // column, wherever it happens to sit in the picture: a screen's heading over its text.
+    const cm = (L0 + L1) / 2, column = elemsRef.current.some((q) => {
+      // (A line next to it, above or below, of a like size: not one far down the page.)
+      const u = Math.min(el.h, q.h), gap = Math.max(q.y - (el.y + el.h), el.y - (q.y + q.h));
+      return q.kind === "text" && q.id !== el.id && gap > -0.5 * u && gap < 1.2 * Math.max(el.h, q.h) && Math.max(el.h, q.h) < 2.5 * u && Math.abs(q.x - L0) < 0.3 * u && Math.abs(q.x + q.w / 2 - cm) > 0.5 * u;
+    });
+    if (column) return o;
+    if (mid < slack && left > slack) return set("c", 0.5);
+    if (right < slack && left > 3 * slack) return set("e", 1);
+    return o;
   };
   // The full match, after the line has opened with the first guess: its font, size, weight,
   // spacing and place put on the text in place (what was typed and the caret kept), unless the
@@ -489,11 +569,13 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
       lastFit.current = { family: full.family, font: full.font };
       quickIds.current.delete(first.id);
       fits.current.set(el.id, { ...full, id: first.id });
-      const look = (o: TextO) => [o.font, o.family, o.size, o.weight, o.italic, o.ls].join("|");
+      // (The size it's set at, not one fitting longer words made it: that's not the person's choice.)
+      const look = (o: TextO) => [o.font, o.family, o.anc?.s ?? o.size, o.weight, o.italic, o.ls].join("|");
       const E = edit.current, inWork = E ? (find(E.work, first.id) as TextO | null) : null;
       const cur = inWork ?? (find(docRef.current, first.id) as TextO | null);
       if (!cur || look(cur) !== look(first)) return;
-      const next: TextO = { ...cur, x: full.x, y: full.y, size: full.size, font: full.font, family: full.family, weight: full.weight, italic: full.italic, ls: full.ls, gamma: full.gamma, legible: full.legible, dpr: full.dpr, rot: full.rot, arc: full.arc };
+      // (Its anchor from the full match too: what's been typed meanwhile is placed from it.)
+      const next: TextO = anchored({ ...cur, x: full.x, y: full.y, size: full.size, font: full.font, family: full.family, weight: full.weight, italic: full.italic, ls: full.ls, gamma: full.gamma, legible: full.legible, dpr: full.dpr, rot: full.rot, arc: full.arc, anc: full.anc }, true);
       if (E && inWork) {
         E.work = put(E.work, next); show(E.work); setWork(E.work);
         const box = ta.current, { s: a, e: b } = caretRef.current;
@@ -1028,6 +1110,10 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
 
   // On a phone, the open sheet's height is kept free: the picture refits above it, and back.
   const side = useRef<HTMLElement>(null), toolsBox = useRef<HTMLDivElement>(null);
+  // The rail: the few tools editing needs (choose, edit text, crop), the rest under More tools
+  // (and any of them while it's the one in use, as a key can choose it).
+  const [allTools, setAllTools] = useState(() => { try { return !!localStorage.getItem("shot.allTools"); } catch { return false; } });
+  const rail = allTools ? TOOLS : TOOLS.filter((x) => SIMPLE_TOOLS.has(x.id) || x.id === tool);
   useEffect(() => { stage.current?.setBelow(phone && sheet ? side.current?.offsetHeight ?? 0 : 0); }, [phone, sheet]);
   // On a phone the tools scroll in a row of whole buttons: as many as fit, sized to fill the row
   // exactly, snapping a button at a time, the row padded so the last screenful is whole too.
@@ -1064,7 +1150,7 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
   const showFrame = doc.frame.on && tool !== "crop";
   const ed = {
     t, doc, sel, selected, selEl, tool, style, setStyle: (s: Partial<Style>) => setStyleS((o) => ({ ...o, ...s })), recolor, setRecolor: (r: Partial<typeof recolor>) => setRecolor((o) => ({ ...o, ...r })),
-    change, commit, select, partDo, translate: translateAll, typeOver: () => void typeOver(), protect: protectSel, clearProtect, retype: (el: Elem) => void retype(el, [el.x + el.w, el.y + el.h / 2]), recolorEl: (el: Elem) => void recolorAt([el.x + 1, el.y + 1], el),
+    change, commit, select, partDo, replaceWith, translate: translateAll, typeOver: () => void typeOver(), protect: protectSel, clearProtect, retype: (el: Elem) => void retype(el, [el.x + el.w, el.y + el.h / 2]), recolorEl: (el: Elem) => void recolorAt([el.x + 1, el.y + 1], el),
     reading, readText, swapDoc, cropBox, setCrop: (r: Rect) => { cropRef.current = r; setCropBoxS(r); stage.current?.redraw(); }, applyCrop, setTool, addPicture,
     elems, editing,
   };
@@ -1093,15 +1179,19 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
 
       <nav className="shot-rail" role="toolbar" aria-label={t("Tools")} aria-orientation={phone ? "horizontal" : "vertical"}>
         <div className="shot-tools" ref={toolsBox}>
-        {TOOLS.map((tl, i) => (
+        {rail.map((tl, i) => (
           <span key={tl.id} className="contents">
-            {i > 0 && TOOLS[i - 1].group !== tl.group && <span className="shot-rule" aria-hidden />}
+            {i > 0 && rail[i - 1].group !== tl.group && <span className="shot-rule" aria-hidden />}
             <button type="button" className="shot-tool" aria-pressed={tool === tl.id} aria-label={t(tl.name)} data-tool={tl.id} title={`${t(tl.name)} (${tl.key === "Space" ? t("Space") : tl.key})`} onClick={() => setTool(tl.id)}>
               <tl.icon size={19} strokeWidth={1.8} />
               <span className="shot-tool-name">{t(tl.name)}</span>
             </button>
           </span>
         ))}
+        <button type="button" className="shot-tool shot-more" aria-expanded={allTools} title={allTools ? t("Fewer tools") : t("More tools")} onClick={() => setAllTools((v) => { try { localStorage.setItem("shot.allTools", v ? "" : "1"); } catch { /* kept for this visit only */ } return !v; })}>
+          {allTools ? <ChevronsUp size={19} strokeWidth={1.8} /> : <MoreHorizontal size={19} strokeWidth={1.8} />}
+          <span className="shot-tool-name">{allTools ? t("Fewer tools") : t("More tools")}</span>
+        </button>
         </div>
         <button type="button" className="shot-tool shot-phone shot-opts" aria-expanded={sheet} aria-label={t("Options")} onClick={() => setSheet((o) => !o)}><SlidersHorizontal size={19} /><span className="shot-tool-name">{t("Options")}</span></button>
       </nav>

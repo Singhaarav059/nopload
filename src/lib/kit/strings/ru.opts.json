@@ -5679,5 +5679,8 @@
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Нажмите на текст, чтобы изменить его, Alt+щелчок выбирает одну букву. Нажмите на что-то другое, чтобы выбрать, перетащите, чтобы переместить",
 "No letter here.": "Здесь нет буквы.",
 "Put back in the PDF": "Вернуть в PDF",
-"Couldn't put the picture back.": "Не удалось вернуть изображение."
+"Couldn't put the picture back.": "Не удалось вернуть изображение.",
+"Replace with a picture": "Заменить изображением",
+"Fewer tools": "Меньше инструментов",
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Нажмите на любой текст, чтобы изменить его, сохранив вид. Нажмите на логотип или фото, чтобы заменить."
 }

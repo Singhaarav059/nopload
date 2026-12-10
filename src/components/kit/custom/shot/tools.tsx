@@ -29,6 +29,8 @@ export const TOOLS: { id: Tool; icon: React.ComponentType<{ size?: number; strok
   { id: "crop", icon: Crop, name: N_("Crop"), key: "C", group: 4 },
   { id: "hand", icon: Hand, name: N_("Move around"), key: "Space", group: 4 },
 ];
+// The tools shown at first: choosing, typing and cropping. The rest wait under More tools.
+export const SIMPLE_TOOLS = new Set<Tool>(["select", "area", "text", "crop"]);
 export const toolByKey = (k: string) => TOOLS.find((t) => t.key.toLowerCase() === k.toLowerCase() && t.key.length === 1)?.id ?? null;
 
 // What a tool does, said in the status line while it's on.
@@ -62,5 +64,5 @@ export const EMOJI = ["👍", "✅", "❌", "⚠️", "⭐", "❤️", "🔥", "
 // The names of the steps in the history (the undo and redo buttons say what they'll undo).
 export const STEPS = [
   N_("Move"), N_("Copy"), N_("Cut"), N_("Paste"), N_("Delete"), N_("Duplicate"), N_("Draw"), N_("Change"), N_("Nudge"), N_("Order"),
-  N_("Protect"), N_("Text"), N_("Retype"), N_("Translate"), N_("Recolour"), N_("Step"), N_("Emoji"), N_("Magnifier"), N_("Picture"), N_("Crop"), N_("Turn"), N_("Flip"), N_("Resize"), N_("Beautify"),
+  N_("Protect"), N_("Replace"), N_("Text"), N_("Retype"), N_("Translate"), N_("Recolour"), N_("Step"), N_("Emoji"), N_("Magnifier"), N_("Picture"), N_("Crop"), N_("Turn"), N_("Flip"), N_("Resize"), N_("Beautify"),
 ];

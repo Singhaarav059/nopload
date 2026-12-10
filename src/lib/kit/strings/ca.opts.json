@@ -5679,5 +5679,8 @@
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Feu clic al text per editar-lo, Alt+clic per triar una sola lletra. Feu clic a qualsevol altra cosa per triar-la, arrossegueu-la per moure-la",
 "No letter here.": "Aquí no hi ha cap lletra.",
 "Put back in the PDF": "Torna-la al PDF",
-"Couldn't put the picture back.": "No s'ha pogut tornar la imatge."
+"Couldn't put the picture back.": "No s'ha pogut tornar la imatge.",
+"Replace with a picture": "Substitueix per una imatge",
+"Fewer tools": "Menys eines",
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Feu clic a qualsevol text per canviar-lo mantenint-ne l'aspecte. Feu clic a un logotip o una foto per substituir-los."
 }

@@ -21,6 +21,7 @@ type Ed = {
   t: KitT; doc: Doc; sel: Sel; selected: Obj | null; selEl: Elem | null; tool: Tool; style: Style; setStyle: (s: Partial<Style>) => void;
   recolor: { to: string; tol: number; all: boolean }; setRecolor: (r: Partial<{ to: string; tol: number; all: boolean }>) => void;
   change: (o: Obj, label?: string) => void; commit: (d: Doc, label: string) => void; select: (s: Sel) => void; partDo: (w: "delete" | "copy" | "dup" | "cut") => Promise<void>;
+  replaceWith: (f: File) => Promise<void>;
   translate: (to: string, server: boolean) => Promise<"ok" | "none" | "server" | "unable">; typeOver: () => void; protect: () => void; clearProtect: () => void;
   retype: (el: Elem) => void; recolorEl: (el: Elem) => void; reading: Reading; readText: (lang: string) => Promise<void>; swapDoc: (d: Doc, label: string) => void;
   cropBox: Rect | null; setCrop: (r: Rect) => void; applyCrop: () => void; setTool: (t: Tool) => void; addPicture: (f: File) => Promise<void>; elems: Elem[]; editing: string | null;
@@ -64,6 +65,10 @@ function Seg<T extends string>({ label, value, set, opts }: { label: string; val
     </div>
   );
 }
+// Replace with a picture file (a part of the picture, a chosen area, or a picture added).
+const ReplaceAct = ({ ed }: { ed: Ed }) => (
+  <label className="shot-act shot-file"><ImagePlus size={16} /><span>{ed.t("Replace with a picture")}</span><input type="file" accept="image/*" className="sr-only" onChange={(e) => { const x = e.target.files?.[0]; e.target.value = ""; if (x) void ed.replaceWith(x); }} /></label>
+);
 const Act = ({ icon, label, on, danger }: { icon: React.ReactNode; label: string; on: () => void; danger?: boolean }) => (
   <button type="button" className="shot-act" data-danger={danger ? "1" : undefined} onClick={on}>{icon}<span>{label}</span></button>
 );
@@ -77,6 +82,7 @@ export function Panel({ ed }: { ed: Ed }) {
           <h3 className="shot-h">{t("Selected part")}</h3>
           <p className="shot-tip">{t("Drag it to move it; Alt-drag leaves a copy. Only what stands out from the background moves.")}</p>
           <div className="shot-acts">
+            <ReplaceAct ed={ed} />
             <Act icon={<Type size={16} />} label={t("Type over it")} on={() => ed.typeOver()} />
             <Act icon={<Shield size={16} />} label={t("Protect this area")} on={() => ed.protect()} />
             <Act icon={<CopyPlus size={16} />} label={t("Duplicate")} on={() => void ed.partDo("dup")} />
@@ -98,7 +104,7 @@ function PartPanel({ ed, el }: { ed: Ed; el: Elem }) {
       <h3 className="shot-h">{t(PART[el.kind])}</h3>
       <p className="shot-tip">{el.kind === "text" ? t("Click or press Enter to retype it. Drag to move it; Alt-drag leaves a copy.") : t("Drag to move it; Alt-drag leaves a copy. The background behind it is rebuilt.")}</p>
       <div className="shot-acts">
-        {el.kind === "text" && <Act icon={<Type size={16} />} label={t("Retype")} on={() => ed.retype(el)} />}
+        {el.kind === "text" ? <Act icon={<Type size={16} />} label={t("Retype")} on={() => ed.retype(el)} /> : <ReplaceAct ed={ed} />}
         <Act icon={<CopyPlus size={16} />} label={t("Duplicate")} on={() => void ed.partDo("dup")} />
         <Act icon={<Copy size={16} />} label={t("Copy")} on={() => void ed.partDo("copy")} />
         <Act icon={<Trash2 size={16} />} label={t("Delete")} on={() => void ed.partDo("delete")} danger />
@@ -203,6 +209,7 @@ function ObjPanel({ ed, o }: { ed: Ed; o: Obj }) {
       {o.kind === "image" && <Slider label={t("Opacity")} value={o.op} min={5} max={100} set={(v) => ch({ op: v })} unit="%" />}
       {"rot" in o && o.kind !== "sticker" && <Slider label={t("Turn")} value={o.rot} min={0} max={359} set={(v) => ch({ rot: v })} unit="°" />}
       <div className="shot-acts">
+        {o.kind === "image" && <ReplaceAct ed={ed} />}
         <Act icon={<BringToFront size={16} />} label={t("To front")} on={() => ed.commit(restack(doc, o.id, "front"), "Order")} />
         <Act icon={<SendToBack size={16} />} label={t("To back")} on={() => ed.commit(restack(doc, o.id, "back"), "Order")} />
         <Act icon={<CopyPlus size={16} />} label={t("Duplicate")} on={() => { const c = { ...shift(o, 16, 16), id: newId() } as Obj; ed.commit(add(doc, c), "Duplicate"); ed.select({ k: "obj", id: c.id }); }} />
@@ -285,6 +292,7 @@ function DocPanel({ ed }: { ed: Ed }) {
   const f = doc.frame, fr = (p: Partial<typeof f>) => ed.commit({ ...doc, frame: { ...f, ...p } }, "Beautify");
   return (
     <>
+      <p className="shot-start">{t("Click any text to change it, keeping its look. Click a logo or photo to replace it.")}</p>
       <section className="shot-sec">
         <h3 className="shot-h">{t("Picture")}</h3>
         <div className="shot-acts shot-acts-4">

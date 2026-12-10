@@ -543,6 +543,29 @@ export function line(px: Uint8ClampedArray, w: number, h: number, parts: [number
   // the marks its letters were found by.
   const hs = parts.map(([, b, , d]) => d - b + 1).sort((a, b) => a - b), mid = hs[hs.length >> 1] ?? 0;
   const hole = grow(letters, w, h, Math.max(1, Math.round(mid * 0.06)));
+  // A halo, outline or shadow round the letters (a poster's light glow round dark words) reaches
+  // past their boxes: what still stands out from the background in a thin band round them, and
+  // touches them, is cleared too, or the old words' outline would show round the new ones.
+  // (The band is narrow, so a box's border or the next line beside them is left alone.)
+  {
+    const R = Math.max(2, Math.round(mid * 0.2)), band = grow(hole, w, h, R), est = new Uint8ClampedArray(px);
+    fillHole(est, w, h, band);
+    const seen = new Uint8Array(w * h), halo = new Uint8Array(w * h), st: number[] = [];
+    for (let i = 0; i < w * h; i++) if (hole[i]) { seen[i] = 1; st.push(i); }
+    while (st.length) {
+      const i = st.pop()!, x = i % w, y = (i - x) / w;
+      for (const [X, Y] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+        const j = Y * w + X;
+        if (seen[j] || !band[j]) continue;
+        seen[j] = 1;
+        if (Math.max(Math.abs(px[j * 4] - est[j * 4]), Math.abs(px[j * 4 + 1] - est[j * 4 + 1]), Math.abs(px[j * 4 + 2] - est[j * 4 + 2])) > 16) { halo[j] = 1; st.push(j); }
+      }
+    }
+    // (With its soft rim: a pixel more.)
+    const rim = grow(halo, w, h, 1);
+    for (let i = 0; i < w * h; i++) if (rim[i] && band[i]) hole[i] = 1;
+  }
   const bg = new Uint8ClampedArray(px);
   const r = fillHole(bg, w, h, hole);
   // The ink: the pixels farthest from the background (the letters' solid middles).

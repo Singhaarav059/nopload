@@ -5679,5 +5679,8 @@
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "文字をクリックで編集、Alt+クリックで1文字だけ選択。ほかの部分はクリックで選択、ドラッグで移動",
 "No letter here.": "ここに文字はありません。",
 "Put back in the PDF": "PDF に戻す",
-"Couldn't put the picture back.": "画像を戻せませんでした。"
+"Couldn't put the picture back.": "画像を戻せませんでした。",
+"Replace with a picture": "画像で置き換え",
+"Fewer tools": "ツールを減らす",
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "文字をクリックすると、見た目を保ったまま変更できます。ロゴや写真をクリックすると置き換えられます。"
 }

@@ -5679,5 +5679,8 @@
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Bofya maandishi kuyahariri, Alt-bofya kuchagua herufi moja. Bofya kitu kingine kukichagua, buruta kukisogeza",
 "No letter here.": "Hakuna herufi hapa.",
 "Put back in the PDF": "Rudisha kwenye PDF",
-"Couldn't put the picture back.": "Imeshindwa kurudisha picha."
+"Couldn't put the picture back.": "Imeshindwa kurudisha picha.",
+"Replace with a picture": "Badilisha kwa picha",
+"Fewer tools": "Zana chache",
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Bofya maandishi yoyote kuyabadilisha huku sura yake ikibaki. Bofya nembo au picha kuibadilisha."
 }

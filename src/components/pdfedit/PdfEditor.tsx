@@ -12,8 +12,27 @@ import { createPortal } from "react-dom";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
   MousePointer2, Type, ImagePlus, Pencil, Highlighter, Square, Circle, Minus, ArrowUpRight, Eraser, Link2, Signature as SignatureIcon,
-  SlidersHorizontal, Stamp as StampIcon, Check as TickIcon, StickyNote, Undo2, Redo2, ZoomIn, ZoomOut, RotateCw, Trash2, FilePlus2, PanelLeft, AlignLeft, AlignCenter, AlignRight, AlignJustify, Bold, X, Download, Loader2, Wand2,
+  SlidersHorizontal, Stamp as StampIcon, Check as TickIcon, StickyNote, Undo2, Redo2, ZoomIn, ZoomOut, RotateCw, Trash2, FilePlus2, PanelLeft, AlignLeft, AlignCenter, AlignRight, AlignJustify, Bold, X, Download, Loader2, Wand2, Italic, MoreHorizontal, ChevronsLeft,
 } from "lucide-react";
+
+const SIMPLE_TOOLS = new Set<Tool>(["edit", "text", "image", "whiteout", "sign"]);
+// The served faces a paragraph can be set in instead of its own font (session.ts plainFor).
+const FACES: [string, string][] = [["arimo", "pe2.faceSans"], ["tinos", "pe2.faceSerif"], ["carlito", "pe2.faceCalibri"], ["caladea", "pe2.faceCambria"], ["cousine", "pe2.faceMono"]];
+const plainBits = (f: string) => { const [, fam, b, i] = f.split(":"); return { fam, bold: b === "b", italic: i === "i" }; };
+const isBold = (st?: TextStyle) => !!st && (st.font.startsWith("plain:") ? plainBits(st.font).bold : !!st.bold);
+const isItalic = (st?: TextStyle) => !!st && st.font.startsWith("plain:") && plainBits(st.font).italic;
+const plainId = (fam: string, st?: TextStyle, over: { bold?: boolean; italic?: boolean } = {}) =>
+  `plain:${fam}:${(over.bold ?? isBold(st)) ? "b" : "r"}:${(over.italic ?? isItalic(st)) ? "i" : "n"}`;
+// The served face nearest a font, by its name (as the worker's familyFor guesses).
+const nearFace = (name: string) => (/calibri|carlito|segoe|candara/i.test(name) ? "carlito" : /cambria|caladea/i.test(name) ? "caladea" : /mono|courier|consol|menlo|cousine/i.test(name) ? "cousine" : /times|roman|serif|georgia|garamond|minion|stix|cmr|book|tinos|palatino|baskerville/i.test(name) && !/sans/i.test(name) ? "tinos" : "arimo");
+// Bold or italic: in a served face, its own bold or italic cut; in the text's own font, bold is
+// drawn thicker (as before), and italic, which it can't make, moves it to the nearest served face.
+function withFace(st: TextStyle | undefined, over: { bold?: boolean; italic?: boolean }, name: string): Partial<TextStyle> {
+  if (!st) return {};
+  if (st.font.startsWith("plain:")) return { font: plainId(plainBits(st.font).fam, st, over), bold: false };
+  if (over.italic) return { font: plainId(nearFace(name), st, over), bold: false };
+  return { bold: over.bold };
+}
 import { useI18n } from "../I18n";
 import { useEdFit } from "../kit/custom/ed/fit";
 import { EditClient } from "@/lib/pdf/edit/client";
@@ -673,6 +692,7 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
   const pickedPath = pick?.kind === "path" ? pickModel?.paths.find((x) => x.id === pick.id) : undefined;
   const editFont = editing ? metricsById.get(editing.styles[editing.chars[Math.max(0, editing.caret - 1)]?.s ?? 0]?.font ?? "") : undefined;
   const editStyle = editing ? editing.styles[editing.chars[Math.max(0, Math.min(editing.caret, editing.anchor) - (editing.caret === editing.anchor ? 1 : 0))]?.s ?? 0] ?? editing.styles[0] : undefined;
+  const nameOf = (id: string | undefined) => (id && !id.startsWith("plain:") ? metricsById.get(id)?.name ?? "" : "");
   const fontLabel = (id: string | undefined) => {
     if (!id) return "";
     if (id.startsWith("plain:")) return { arimo: "Arimo", tinos: "Tinos", cousine: "Cousine", carlito: "Carlito", caladea: "Caladea" }[id.split(":")[1]] ?? id;
@@ -685,6 +705,9 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
 
   const labels = useMemo(() => ({ text: t("pe2.objText"), image: t("pe2.objImage"), shape: t("pe2.objShape"), page: t("pe2.page"), scan: t("pe2.scanLine"), read: t("pe2.readScan") }), [t]);
 
+  // The toolbar: what editing needs (choose and edit, add text, add a picture, white-out, sign),
+  // the rest under More tools (and any while it's the one in use).
+  const [allTools, setAllTools] = useState(() => { try { return !!localStorage.getItem("pe2.allTools"); } catch { return false; } });
   const tools: { id: Tool; icon: typeof Type; label: string; key?: string }[] = [
     { id: "edit", icon: MousePointer2, label: t("pe2.toolEdit"), key: "V" },
     { id: "text", icon: Type, label: t("pe2.toolText"), key: "T" },
@@ -718,13 +741,22 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
         <section aria-label={t("pe2.textHeading")}>
           <h3 className="pe2-h">{t("pe2.textHeading")}</h3>
           <p className="pe2-font" data-font>{fontLabel(editStyle?.font)}{editFont ? "" : ""}</p>
+          {/* Its own font by default; any of the served faces (the same on every device) instead. */}
+          <label className="pe2-field pe2-wide">
+            <span>{t("pe2.font")}</span>
+            <select value={editStyle?.font ?? ""} onChange={(ev) => { const v = ev.target.value; restyle(v.startsWith("plain:") ? { font: v, bold: false } : { font: v }); }}>
+              {[...new Set(editing.styles.map((x) => x.font).filter((f) => !f.startsWith("plain:")))].map((id) => <option key={id} value={id}>{t("pe2.fontOriginal", { name: fontLabel(id) || "?" })}</option>)}
+              {FACES.map(([fam, key]) => <option key={fam} value={plainId(fam, editStyle)}>{`${t(key)} (${fontLabel(`plain:${fam}`)})`}</option>)}
+            </select>
+          </label>
           <div className="pe2-row">
             <label className="pe2-field">
               <span>{t("pe2.size")}</span>
               <input type="number" min={2} max={400} step={0.5} value={Math.round((editStyle?.size ?? 12) * 10) / 10}
                 onChange={(ev) => { const v = parseFloat(ev.target.value); if (v > 0) restyle({ size: v }); }} />
             </label>
-            <button type="button" className="pe2-btn" aria-pressed={!!editStyle?.bold} aria-label={t("pe2.bold")} title={t("pe2.bold")} onClick={() => restyle({ bold: !editStyle?.bold })}><Bold size={16} /></button>
+            <button type="button" className="pe2-btn" aria-pressed={isBold(editStyle)} aria-label={t("pe2.bold")} title={t("pe2.bold")} onClick={() => restyle(withFace(editStyle, { bold: !isBold(editStyle) }, nameOf(editStyle?.font)))}><Bold size={16} /></button>
+            <button type="button" className="pe2-btn" aria-pressed={isItalic(editStyle)} aria-label={t("pe2.italic")} title={t("pe2.italic")} onClick={() => restyle(withFace(editStyle, { italic: !isItalic(editStyle) }, nameOf(editStyle?.font)))}><Italic size={16} /></button>
           </div>
           <div className="pe2-swatches" role="group" aria-label={t("pe2.colour")}>
             {SWATCHES.map((c, i) => (
@@ -860,11 +892,14 @@ export default function PdfEditor({ file, actionLabel, onRun, onCancel, onError,
       <div className="pe2-bar" role="toolbar" aria-label={t("pe2.tools")}>
         {phone && <button type="button" className="pe2-btn" aria-label={t("pe2.pages")} aria-pressed={railOpen} onClick={() => setRailOpen((o) => !o)}><PanelLeft size={18} /></button>}
         <div className="pe2-tools">
-          {tools.map(({ id, icon: Icon, label, key }) => (
+          {tools.filter((x) => allTools || SIMPLE_TOOLS.has(x.id) || x.id === tool).map(({ id, icon: Icon, label, key }) => (
             <button key={id} type="button" className="pe2-tool" aria-pressed={tool === id && !(id === "edit" && false)} aria-label={label} title={key ? `${label} (${key})` : label} data-tool={id} onClick={() => chooseTool(id)}>
               <Icon size={18} aria-hidden /><span className="pe2-tool-name">{label}</span>
             </button>
           ))}
+          <button type="button" className="pe2-tool pe2-more" aria-expanded={allTools} title={allTools ? t("pe2.fewerTools") : t("pe2.moreTools")} onClick={() => setAllTools((v) => { try { localStorage.setItem("pe2.allTools", v ? "" : "1"); } catch { /* this visit only */ } return !v; })}>
+            {allTools ? <ChevronsLeft size={18} aria-hidden /> : <MoreHorizontal size={18} aria-hidden />}<span className="pe2-tool-name">{allTools ? t("pe2.fewerTools") : t("pe2.moreTools")}</span>
+          </button>
         </div>
         <div className="pe2-sep" />
         <button type="button" className="pe2-btn" aria-label={t("pe2.undo")} title={`${t("pe2.undo")} (Ctrl+Z)`} disabled={!ops.length || busy} onClick={() => void undo()}><Undo2 size={18} /></button>

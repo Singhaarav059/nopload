@@ -5679,5 +5679,8 @@
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Щракнете текст, за да го редактирате, Alt+щракване избира една буква. Щракнете друго, за да го изберете, плъзнете, за да го преместите",
 "No letter here.": "Тук няма буква.",
 "Put back in the PDF": "Върни в PDF",
-"Couldn't put the picture back.": "Картината не можа да бъде върната."
+"Couldn't put the picture back.": "Картината не можа да бъде върната.",
+"Replace with a picture": "Замени с картина",
+"Fewer tools": "По-малко инструменти",
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Щракнете текст, за да го промените, като запазите вида му. Щракнете лого или снимка, за да ги замените."
 }

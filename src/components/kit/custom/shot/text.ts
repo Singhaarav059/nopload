@@ -60,6 +60,22 @@ export function layout(t: TextO): Layout {
   layouts.set(key, out);
   return out;
 }
+// A text with an anchor (a retyped line that was centred or set right), placed so that point
+// stays where it was: its left edge moved for its width now. (Level text only: a turned or
+// curved line keeps its own way of being placed.)
+// `fit` (typing): words wider than the room the line has are set smaller to fit it.
+export function anchored(t: TextO, fit = false): TextO {
+  const anc = t.anc;
+  if (!anc || t.arc || t.rot) return t;
+  if (fit && anc.max) {
+    const s = anc.s ?? t.size, W0 = layout({ ...t, size: s }).width;
+    const size = W0 > anc.max ? Math.max(6, s * (anc.max / W0)) : s;
+    if (Math.abs(size - t.size) > 0.01) t = { ...t, size };
+  }
+  const W = layout(t).width;
+  if (Math.abs(W - anc.w) < 0.01) return t;
+  return { ...t, x: t.x + (anc.w - W) * (anc.k === "c" ? 0.5 : 1), anc: { ...anc, w: W } };
+}
 export const lineX = (t: TextO, L: Layout, i: number) => (t.align === "center" ? (L.width - L.widths[i]) / 2 : t.align === "right" ? L.width - L.widths[i] : 0);
 
 // The text's box in the picture (not turned).

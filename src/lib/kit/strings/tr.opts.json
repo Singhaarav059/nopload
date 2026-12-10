@@ -5679,5 +5679,8 @@
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Düzenlemek için metne tıklayın, tek bir harf seçmek için Alt ile tıklayın. Başka bir şeyi seçmek için tıklayın, taşımak için sürükleyin",
 "No letter here.": "Burada harf yok.",
 "Put back in the PDF": "PDF'ye geri koy",
-"Couldn't put the picture back.": "Resim geri konamadı."
+"Couldn't put the picture back.": "Resim geri konamadı.",
+"Replace with a picture": "Bir resimle değiştir",
+"Fewer tools": "Daha az araç",
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Herhangi bir metni görünümünü koruyarak değiştirmek için tıklayın. Bir logoyu ya da fotoğrafı değiştirmek için tıklayın."
 }

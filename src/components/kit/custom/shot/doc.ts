@@ -25,6 +25,12 @@ export type TextO = Common & {
   // The screen's pixel ratio the text was set at (text.ts): letters shaped at size ÷ dpr.
   dpr?: number;
   orig?: string; under?: Rect & { asset: string };
+  // A retyped line that was centred (or set right) in its box or the picture: as its words or
+  // size change, its middle ("c") or end ("e") stays put, so longer words don't run off to one
+  // side (text.ts anchored). `w`: its width when last placed (a move just moves it). `max`: the
+  // widest it may grow while typing (the room the old line had in its box or the picture).
+  // `s`: the size it's set at while it fits (the matched size, or one chosen in the options).
+  anc?: { k: "c" | "e"; w: number; max?: number; s?: number };
   // Set on a circle (a banner's curved name): the baseline's radius R (over 0, the centre below;
   // under 0, above) and the angle of the text's middle (radians, clockwise from straight up).
   // The text is laid out straight, its middle at (x + width/2, y), and bent round that point.

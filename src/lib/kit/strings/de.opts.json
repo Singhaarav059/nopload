@@ -5679,5 +5679,8 @@
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Text anklicken, um ihn zu bearbeiten, Alt-Klick wählt einen einzelnen Buchstaben. Alles andere anklicken, um es zu wählen, ziehen, um es zu verschieben",
 "No letter here.": "Hier ist kein Buchstabe.",
 "Put back in the PDF": "Zurück ins PDF",
-"Couldn't put the picture back.": "Das Bild konnte nicht zurückgelegt werden."
+"Couldn't put the picture back.": "Das Bild konnte nicht zurückgelegt werden.",
+"Replace with a picture": "Durch ein Bild ersetzen",
+"Fewer tools": "Weniger Werkzeuge",
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Text anklicken, um ihn zu ändern – sein Aussehen bleibt. Ein Logo oder Foto anklicken, um es zu ersetzen."
 }

@@ -5679,5 +5679,8 @@
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "คลิกข้อความเพื่อแก้ไข คลิกพร้อม Alt เพื่อเลือกตัวอักษรตัวเดียว คลิกสิ่งอื่นเพื่อเลือก ลากเพื่อย้าย",
 "No letter here.": "ไม่มีตัวอักษรตรงนี้",
 "Put back in the PDF": "ใส่กลับลงใน PDF",
-"Couldn't put the picture back.": "ใส่รูปกลับไม่ได้"
+"Couldn't put the picture back.": "ใส่รูปกลับไม่ได้",
+"Replace with a picture": "แทนที่ด้วยรูปภาพ",
+"Fewer tools": "เครื่องมือน้อยลง",
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "คลิกข้อความใดก็ได้เพื่อเปลี่ยนโดยคงรูปลักษณ์เดิม คลิกโลโก้หรือรูปภาพเพื่อแทนที่"
 }

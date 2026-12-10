@@ -5679,5 +5679,8 @@
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Κάντε κλικ σε κείμενο για επεξεργασία, Alt+κλικ για επιλογή ενός γράμματος. Κάντε κλικ σε οτιδήποτε άλλο για επιλογή, σύρετε για μετακίνηση",
 "No letter here.": "Δεν υπάρχει γράμμα εδώ.",
 "Put back in the PDF": "Επιστροφή στο PDF",
-"Couldn't put the picture back.": "Δεν ήταν δυνατή η επιστροφή της εικόνας."
+"Couldn't put the picture back.": "Δεν ήταν δυνατή η επιστροφή της εικόνας.",
+"Replace with a picture": "Αντικατάσταση με εικόνα",
+"Fewer tools": "Λιγότερα εργαλεία",
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Κάντε κλικ σε κείμενο για να το αλλάξετε κρατώντας την εμφάνισή του. Κάντε κλικ σε λογότυπο ή φωτογραφία για αντικατάσταση."
 }

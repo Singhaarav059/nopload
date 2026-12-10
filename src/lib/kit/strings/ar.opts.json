@@ -5679,5 +5679,8 @@
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "انقر النص لتحريره، وانقر مع Alt لاختيار حرف واحد. انقر أي شيء آخر لاختياره، واسحبه لنقله",
 "No letter here.": "لا يوجد حرف هنا.",
 "Put back in the PDF": "إعادتها إلى ملف PDF",
-"Couldn't put the picture back.": "تعذّرت إعادة الصورة."
+"Couldn't put the picture back.": "تعذّرت إعادة الصورة.",
+"Replace with a picture": "استبدال بصورة",
+"Fewer tools": "أدوات أقل",
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "انقر أي نص لتغييره مع الحفاظ على شكله. انقر شعارًا أو صورة لاستبدالها."
 }

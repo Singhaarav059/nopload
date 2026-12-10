@@ -18,7 +18,10 @@ await suite(async ({ browser, test }) => {
   const shapes = (p = page) => p.locator(".pe2-page [data-content=path]").count();
   const drawRect = async (p, k = 0) => {
     const n = await shapes(p);
-    await p.getByRole("button", { name: t["pe2.toolRect"], exact: true }).click();
+    // (Rectangle sits under More tools in the editor's short toolbar.)
+    const rect = p.locator(".pe2-tools").getByRole("button", { name: t["pe2.toolRect"], exact: true });
+    if (!(await rect.count())) await p.locator(".pe2-more").click();
+    await rect.click();
     const box = await p.locator(".pe2-page").first().boundingBox();
     await p.mouse.move(box.x + box.width * 0.2, box.y + box.height * (0.3 + k * 0.08));
     await p.mouse.down();

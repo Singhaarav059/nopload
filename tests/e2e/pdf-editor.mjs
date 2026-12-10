@@ -89,6 +89,12 @@ async function pageShot(page) {
   });
   return raw(await page.screenshot({ clip }));
 }
+// A tool of the toolbar, from under More tools when it's tucked away there.
+async function toolButton(page, key) {
+  const b = page.locator(".pe2-tools").getByRole("button", { name: t[key], exact: true });
+  if (!(await b.count())) await page.locator(".pe2-more").click();
+  return b;
+}
 // waits for the edited file to be on the page (no edit or render pending)
 const settle = (page) => page.waitForFunction(() => !document.querySelector(".pe2[data-busy]") && !document.querySelector("[data-text-editing]"), null, { timeout: 30000 });
 
@@ -135,6 +141,28 @@ await suite(async ({ name, browser, test }) => {
     ok(has(txt, "founded. Zürich €42 œuvre."), `text: ${txt.slice(0, 300)}`);
     ok(await links(saved) === 1, "link lost");
     return `0 px changed on pick, layout shift ${shift.toFixed(4)}`;
+  });
+
+  // A paragraph set in another font from the panel (a served face), then made italic: saved
+  // in that face's italic cut, the words unchanged.
+  await test("a paragraph's font changed from the panel and made italic; saved in that face", async () => {
+    await openEditor(page, C.report);
+    const para = page.locator("[data-content=text]").nth(2);
+    const b = await para.boundingBox();
+    await page.mouse.click(b.x + b.width - 2, b.y + b.height - 3);
+    await page.locator("[data-text-editing]").waitFor({ state: "attached" });
+    await page.locator(".pe2-insp-body select").first().selectOption({ label: `${t["pe2.faceSerif"]} (Tinos)` });
+    await page.getByRole("button", { name: t["pe2.italic"], exact: true }).click();
+    await page.locator(".pe2-live[data-live] canvas").waitFor({ timeout: 15000 });
+    await page.keyboard.press("Escape");
+    await settle(page);
+    const saved = await saveFile(page);
+    await qpdfOk(saved);
+    const doc = await PDFDocument.load(saved);
+    const names = [];
+    doc.context.enumerateIndirectObjects().forEach(([, o]) => { const n = o?.get?.(PDFName.of("BaseFont")); if (n) names.push(n.toString()); });
+    ok(names.some((n) => /AllKit-tinos.*Italic/i.test(n)), `no Tinos italic in the file: ${names.join(", ")}`);
+    return `fonts: ${names.filter((n) => /AllKit/.test(n)).join(", ")}`;
   });
 
   await test("undo and redo step through edits; edits are kept and offered back after a reload", async () => {
@@ -212,7 +240,7 @@ await suite(async ({ name, browser, test }) => {
     const top = Math.max(pg.y, vis.y), span = Math.min(pg.y + pg.height, vis.y + vis.height) - top;
     pg.y = top; pg.height = span;
     const drag = async (tool, x0, y0, x1, y1) => {
-      await page.getByRole("button", { name: t[tool], exact: true }).click();
+      await (await toolButton(page, tool)).click();
       await page.mouse.move(pg.x + x0 * pg.width, pg.y + y0 * pg.height);
       await page.mouse.down();
       await page.mouse.move(pg.x + ((x0 + x1) / 2) * pg.width, pg.y + y1 * pg.height, { steps: 4 });
@@ -394,7 +422,7 @@ await suite(async ({ name, browser, test }) => {
       const pg0 = await page.locator(".pe2-page").first().boundingBox();
       const pg = { x: pg0.x, y: Math.max(pg0.y, vis.y), width: pg0.width, height: Math.min(pg0.y + pg0.height, vis.y + vis.height) - Math.max(pg0.y, vis.y) };
       const at = (fx, fy) => [pg.x + fx * pg.width, pg.y + fy * pg.height];
-      const tool = (k) => page.getByRole("button", { name: t[k], exact: true }).click();
+      const tool = async (k) => (await toolButton(page, k)).click();
       step = "eraser";
       // the heading goes: erased, not painted over
       const head = await page.locator("[data-content=text]").first().boundingBox();

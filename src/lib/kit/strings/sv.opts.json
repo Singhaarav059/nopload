@@ -5679,5 +5679,8 @@
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "Klicka på text för att redigera den, Alt-klicka för att välja en enda bokstav. Klicka på något annat för att välja det, dra för att flytta det",
 "No letter here.": "Här finns ingen bokstav.",
 "Put back in the PDF": "Lägg tillbaka i PDF:en",
-"Couldn't put the picture back.": "Bilden kunde inte läggas tillbaka."
+"Couldn't put the picture back.": "Bilden kunde inte läggas tillbaka.",
+"Replace with a picture": "Ersätt med en bild",
+"Fewer tools": "Färre verktyg",
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Klicka på valfri text för att ändra den med samma utseende. Klicka på en logotyp eller ett foto för att ersätta det."
 }

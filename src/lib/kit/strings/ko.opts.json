@@ -5679,5 +5679,8 @@
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "글자를 클릭하면 편집, Alt+클릭하면 한 글자만 선택합니다. 다른 것은 클릭해 고르고 끌어서 옮기세요",
 "No letter here.": "여기에는 글자가 없습니다.",
 "Put back in the PDF": "PDF에 되돌려 넣기",
-"Couldn't put the picture back.": "사진을 되돌려 넣지 못했습니다."
+"Couldn't put the picture back.": "사진을 되돌려 넣지 못했습니다.",
+"Replace with a picture": "사진으로 바꾸기",
+"Fewer tools": "도구 줄이기",
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "글자를 클릭하면 모양을 그대로 둔 채 바꿀 수 있습니다. 로고나 사진을 클릭하면 바꿀 수 있습니다."
 }

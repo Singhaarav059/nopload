@@ -5679,5 +5679,8 @@
 "Click text to edit it, Alt-click to choose one letter. Click anything else to pick it, drag to move it": "點一下文字即可編輯，按住 Alt 點一下可單選一個字母。點一下其他內容即可選取，拖曳即可移動",
 "No letter here.": "這裡沒有字母。",
 "Put back in the PDF": "放回 PDF",
-"Couldn't put the picture back.": "無法將圖片放回。"
+"Couldn't put the picture back.": "無法將圖片放回。",
+"Replace with a picture": "以圖片取代",
+"Fewer tools": "較少工具",
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "點一下任何文字即可修改，外觀保持不變。點一下標誌或相片即可取代。"
 }

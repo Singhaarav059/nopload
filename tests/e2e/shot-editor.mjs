@@ -10,6 +10,7 @@
 // Numbers: "mean" is the mean absolute difference per channel (0–255) over the region; "bad" the
 // share of its pixels off by more than 40 in any channel.
 import { readFileSync } from "node:fs";
+import sharp from "sharp";
 import { open, suite } from "./kit.mjs";
 import { FIXTURES, render, diff } from "./shot/fixtures.mjs";
 
@@ -172,6 +173,54 @@ await suite(async ({ name, browser, test: run }) => {
     }
     if (ok < all) throw new Error(`${ok}/${all} lines open with their words; missed: ${misses.join("; ")}`);
     return `${ok}/${all} lines`;
+  });
+
+  // A centred heading retyped with longer words: still centred where it was, held inside the
+  // room it had (smaller if it must be), and the small word under it ("on") untouched.
+  await test("retyped centred heading stays centred and inside; the word under it is kept", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    try {
+      const shot = await render(browser, "poster", {}, 1);
+      await load(page, shot);
+      await readDone(page);
+      const t = shot.boxes.title, W = (await doc(page)).w;
+      const p = await at(page, t.x + t.w / 2, t.y + t.h / 2);
+      await page.mouse.click(p[0], p[1]);
+      await page.waitForFunction(() => document.activeElement?.matches(".shot-type[data-editing]"), null, { timeout: 30000 });
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.type("Chemistry Project Work");
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => window.__shot.matching() === 0, null, { timeout: 60000 });
+      const o = await page.evaluate(() => { const q = window.__shot.doc().objects.find((x) => x.kind === "text" && x.text === "Chemistry Project Work"); return q && { x: q.x, anc: q.anc }; });
+      if (!o?.anc || o.anc.k !== "c") throw new Error(`not anchored at its middle: ${JSON.stringify(o)}`);
+      const mid = o.x + o.anc.w / 2, want = t.x + t.w / 2;
+      if (Math.abs(mid - want) > W * 0.02) throw new Error(`middle at ${mid.toFixed(0)}, was ${want.toFixed(0)}`);
+      if (o.x < 0 || o.x + o.anc.w > W) throw new Error(`runs off the picture: ${o.x.toFixed(0)}…${(o.x + o.anc.w).toFixed(0)} of ${W}`);
+      const on = await diff(page, shot.buffer, shot.buffer, shot.boxes.on);
+      if (on.mean > 1) throw new Error(`the word under it changed: mean ${on.mean}`);
+      return `middle ${mid.toFixed(0)} (was ${want.toFixed(0)}), ${o.x.toFixed(0)}…${(o.x + o.anc.w).toFixed(0)} of ${W}; "on" mean ${on.mean}`;
+    } finally { await page.close(); }
+  });
+
+  // A picture in the picture (the chat's round avatar), replaced with a picture file: the old
+  // one taken out, the new one fitted into its box.
+  await test("a picture in the picture is replaced with a file, fitted into its place", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    try {
+      const shot = await render(browser, "chat", {}, 1);
+      await load(page, shot);
+      const a = shot.boxes.avatar, p = await at(page, a.x + a.w / 2, a.y + a.h / 2);
+      await page.mouse.click(p[0], p[1]);
+      await page.waitForFunction(() => window.__shot.sel()?.k === "el", null, { timeout: 15000 });
+      const png = await sharp({ create: { width: 60, height: 30, channels: 4, background: { r: 20, g: 180, b: 60, alpha: 1 } } }).png().toBuffer();
+      await page.locator(".shot-side label.shot-file", { hasText: "Replace with a picture" }).locator("input[type=file]").setInputFiles({ name: "new.png", mimeType: "image/png", buffer: png });
+      await page.waitForFunction(() => window.__shot.doc().objects.some((o) => o.kind === "image" && o.from === "file"), null, { timeout: 15000 });
+      const d = await doc(page), img = d.objects.find((o) => o.kind === "image" && o.from === "file"), fill = d.objects.find((o) => o.kind === "patch");
+      if (!fill) throw new Error("the old picture wasn't taken out");
+      const cx = img.x + img.w / 2, cy = img.y + img.h / 2;
+      if (Math.abs(cx - (a.x + a.w / 2)) > 3 || Math.abs(cy - (a.y + a.h / 2)) > 3 || img.w > a.w + 3 || Math.abs(img.w / img.h - 2) > 0.05) throw new Error(`placed at ${JSON.stringify({ x: img.x, y: img.y, w: img.w, h: img.h })} for ${JSON.stringify(a)}`);
+      return `${img.w}×${img.h} at ${Math.round(img.x)},${Math.round(img.y)} in the avatar's ${Math.round(a.w)}×${Math.round(a.h)}`;
+    } finally { await page.close(); }
   });
 
   // Text on a circle (a banner's name, a badge's ring, drawn along an arc by the browser): read
