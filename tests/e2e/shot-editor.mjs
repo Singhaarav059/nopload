@@ -202,6 +202,89 @@ await suite(async ({ name, browser, test: run }) => {
     } finally { await page.close(); }
   });
 
+  // A project cover, as a person sent it in (an English and Hindi cover with a round logo): what
+  // their test found broken, fixed and kept so.
+  {
+    const reddish = (page, png, box) => page.evaluate(async ({ s, box }) => {
+      const bm = await createImageBitmap(await (await fetch(`data:image/png;base64,${s}`)).blob()), c = new OffscreenCanvas(bm.width, bm.height), g = c.getContext("2d");
+      g.drawImage(bm, 0, 0);
+      const d = g.getImageData(Math.floor(box.x), Math.floor(box.y), Math.ceil(box.w), Math.ceil(box.h)).data;
+      let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 140 && d[i + 1] < 90 && d[i + 2] < 90) n++;
+      return n;
+    }, { s: png.toString("base64"), box });
+    const coverPage = async () => {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      const shot = await render(browser, "cover", {}, 2);
+      await load(page, shot);
+      await readDone(page);
+      return { page, shot };
+    };
+    await test("cover: Hindi lines are found and read on opening; the logo is one object", async () => {
+      const { page, shot } = await coverPage();
+      try {
+        const read = Object.values(await page.evaluate(() => window.__shot.reads()));
+        if (!read.some((r) => /रसायन/.test(r)) || !read.some((r) => /नाम/.test(r))) throw new Error(`read: ${JSON.stringify(read)}`);
+        const L = shot.boxes.logo, p = await at(page, L.x + L.w / 2, L.y + L.h / 2);
+        await page.mouse.click(p[0], p[1]);
+        await page.waitForTimeout(1200);
+        const s = await page.evaluate(() => window.__shot.sel()), typing = await page.evaluate(() => !!document.activeElement?.matches(".shot-type[data-editing]"));
+        const el = await page.evaluate((id) => window.__shot.elems().find((e) => e.id === id), s?.id);
+        if (typing || s?.k !== "el" || el?.kind !== "box") throw new Error(`a click on the logo: typing ${typing}, chose ${JSON.stringify(s)} (${el?.kind})`);
+        await page.keyboard.press("Escape");
+        await page.mouse.dblclick(p[0], p[1]);
+        await page.waitForFunction(() => document.activeElement?.matches(".shot-type[data-editing]"), null, { timeout: 30000 });
+        const v = await page.evaluate(() => document.activeElement.value);
+        if (v !== "DPS") throw new Error(`double click opened ${JSON.stringify(v)}`);
+        return `read ${read.filter((r) => /[\u0900-\u097F]/.test(r)).join(" / ")}; logo: click chose the badge, double click typed in "DPS"`;
+      } finally { await page.close(); }
+    });
+    await test("cover: Type over takes the old words away; a serif subtitle stays serif, with no smear", async () => {
+      const { page, shot } = await coverPage();
+      try {
+        const H = shot.boxes.hindi, pad = 6;
+        await page.keyboard.press("m");
+        await drag(page, [H.x - pad, H.y - pad], [H.x + H.w + pad, H.y + H.h + pad]);
+        await page.getByRole("button", { name: "Type over it" }).click();
+        await page.waitForFunction(() => document.activeElement?.matches(".shot-type[data-editing]"), null, { timeout: 30000 });
+        // (A full stop: the new words take the old ones' red, so any red left in the box is the old title.)
+        await page.keyboard.type(".");
+        await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+        // The subtitle, shorter: its own serif, bold; the room its old words had, clean.
+        await page.keyboard.press("v");
+        const S = shot.boxes.sub, q = await at(page, S.x + S.w / 2, S.y + S.h / 2);
+        await page.mouse.click(q[0], q[1]);
+        await page.waitForFunction(() => document.activeElement?.matches(".shot-type[data-editing]"), null, { timeout: 30000 });
+        await page.keyboard.press("ControlOrMeta+a"); await page.keyboard.type("Salts");
+        await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+        await page.waitForFunction(() => window.__shot.matching() === 0, null, { timeout: 60000 });
+        const o = (await doc(page)).objects.find((x) => x.kind === "text" && x.text === "Salts");
+        if (!o || !/Georgia|Times|Tinos|serif/i.test(o.family) || /sans/i.test(o.family.split(",")[0]) || o.weight < 600) throw new Error(`subtitle set as ${o?.family} ${o?.weight}`);
+        const out = (await exportAs(page)).buf;
+        const red = await reddish(page, out, H);
+        const was = await reddish(page, shot.buffer, H);
+        if (red > Math.max(40, was * 0.03)) throw new Error(`${red} red pixels of the old Hindi title left (it had ${was})`);
+        // Left of the new word, where "Acids, Bases and" was: paper only.
+        const left = { x: S.x, y: S.y, w: S.w * 0.3, h: S.h }, paper = await render(browser, "cover", { sub: "\u00a0" }, 2);
+        const d = await diff(page, out, paper.buffer, left);
+        if (d.mean > 4) throw new Error(`a smear where the old words were: mean ${d.mean}, bad ${d.bad}%`);
+        return `old title: ${red} of ${was} red px left; subtitle ${o.family.split(",")[0]} ${o.weight}; old words' room vs paper: mean ${d.mean}`;
+      } finally { await page.close(); }
+    });
+    await test("cover: Read text here reads a chosen box (Hindi) and opens it for typing", async () => {
+      const { page, shot } = await coverPage();
+      try {
+        const N = shot.boxes.naam, pad = 8;
+        await page.keyboard.press("m");
+        await drag(page, [N.x - pad, N.y - pad], [N.x + N.w + pad, N.y + N.h + pad]);
+        await page.getByRole("button", { name: "Read text here" }).click();
+        await page.waitForFunction(() => document.activeElement?.matches(".shot-type[data-editing]"), null, { timeout: 60000 });
+        const v = await page.evaluate(() => document.activeElement.value);
+        if (!/नाम/.test(v)) throw new Error(`read as ${JSON.stringify(v)}`);
+        return `read "${v}"`;
+      } finally { await page.close(); }
+    });
+  }
+
   // A picture in the picture (the chat's round avatar), replaced with a picture file: the old
   // one taken out, the new one fitted into its box.
   await test("a picture in the picture is replaced with a file, fitted into its place", async () => {

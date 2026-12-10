@@ -5682,5 +5682,9 @@
 "Couldn't put the picture back.": "Resim geri konamadı.",
 "Replace with a picture": "Bir resimle değiştir",
 "Fewer tools": "Daha az araç",
-"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Herhangi bir metni görünümünü koruyarak değiştirmek için tıklayın. Bir logoyu ya da fotoğrafı değiştirmek için tıklayın."
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Herhangi bir metni görünümünü koruyarak değiştirmek için tıklayın. Bir logoyu ya da fotoğrafı değiştirmek için tıklayın.",
+"Double-click to edit the words in it.": "İçindeki sözcükleri düzenlemek için çift tıklayın.",
+"No words found there. Choose Type over it to write new ones.": "Burada sözcük bulunamadı. Yenilerini yazmak için Üzerine yaz'ı seçin.",
+"Read text here": "Buradaki metni oku",
+"This editor runs in your browser and needs JavaScript. Turn JavaScript on for this site, then reload the page.": "Bu düzenleyici tarayıcınızda çalışır ve JavaScript gerektirir. Bu site için JavaScript'i açın, sonra sayfayı yeniden yükleyin."
 }

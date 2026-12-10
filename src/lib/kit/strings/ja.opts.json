@@ -5682,5 +5682,9 @@
 "Couldn't put the picture back.": "画像を戻せませんでした。",
 "Replace with a picture": "画像で置き換え",
 "Fewer tools": "ツールを減らす",
-"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "文字をクリックすると、見た目を保ったまま変更できます。ロゴや写真をクリックすると置き換えられます。"
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "文字をクリックすると、見た目を保ったまま変更できます。ロゴや写真をクリックすると置き換えられます。",
+"Double-click to edit the words in it.": "ダブルクリックすると中の文字を編集できます。",
+"No words found there. Choose Type over it to write new ones.": "ここには文字が見つかりません。新しく書くには「上から入力」を選んでください。",
+"Read text here": "ここの文字を読み取る",
+"This editor runs in your browser and needs JavaScript. Turn JavaScript on for this site, then reload the page.": "このエディターはブラウザーで動作し、JavaScript が必要です。このサイトで JavaScript を有効にしてから、ページを再読み込みしてください。"
 }

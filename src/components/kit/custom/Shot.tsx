@@ -74,6 +74,8 @@ export default function Shot({ tool: _kit }: { tool: KitTool }) {
       {last && !open && (
         <button type="button" className="btn shot-resume justify-self-center" onClick={() => void resume()}><History size={16} aria-hidden />{t("Continue editing {name}", { name: last.name })}</button>
       )}
+      {/* Without JavaScript nothing above works: say so, instead of a button that does nothing. */}
+      <noscript><p role="alert" className="text-center text-[14px] text-[var(--danger)]">{t("This editor runs in your browser and needs JavaScript. Turn JavaScript on for this site, then reload the page.")}</p></noscript>
       {err && <p role="alert" className="text-[14px] text-[var(--danger)]">{err}</p>}
       {open && (
         <open.Editor key={open.n} name={open.name} start={open.doc} onClose={() => setOpen(null)} onOpen={(f) => void load(f)} />

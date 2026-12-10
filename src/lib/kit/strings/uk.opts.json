@@ -5682,5 +5682,9 @@
 "Couldn't put the picture back.": "Не вдалося повернути зображення.",
 "Replace with a picture": "Замінити зображенням",
 "Fewer tools": "Менше інструментів",
-"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Натисніть на будь-який текст, щоб змінити його зі збереженням вигляду. Натисніть на логотип або фото, щоб замінити."
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Натисніть на будь-який текст, щоб змінити його зі збереженням вигляду. Натисніть на логотип або фото, щоб замінити.",
+"Double-click to edit the words in it.": "Двічі клацніть, щоб змінити слова всередині.",
+"No words found there. Choose Type over it to write new ones.": "Тут не знайдено слів. Виберіть «Написати поверх», щоб написати нові.",
+"Read text here": "Прочитати текст тут",
+"This editor runs in your browser and needs JavaScript. Turn JavaScript on for this site, then reload the page.": "Цей редактор працює у браузері й потребує JavaScript. Увімкніть JavaScript для цього сайту й перезавантажте сторінку."
 }

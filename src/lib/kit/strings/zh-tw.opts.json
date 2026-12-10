@@ -5682,5 +5682,9 @@
 "Couldn't put the picture back.": "無法將圖片放回。",
 "Replace with a picture": "以圖片取代",
 "Fewer tools": "較少工具",
-"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "點一下任何文字即可修改，外觀保持不變。點一下標誌或相片即可取代。"
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "點一下任何文字即可修改，外觀保持不變。點一下標誌或相片即可取代。",
+"Double-click to edit the words in it.": "按兩下即可編輯其中的文字。",
+"No words found there. Choose Type over it to write new ones.": "這裡找不到文字。選擇「覆蓋輸入」來寫新的文字。",
+"Read text here": "讀取這裡的文字",
+"This editor runs in your browser and needs JavaScript. Turn JavaScript on for this site, then reload the page.": "此編輯器在瀏覽器中執行，需要 JavaScript。請為本網站開啟 JavaScript，然後重新載入頁面。"
 }

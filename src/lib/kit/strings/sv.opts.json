@@ -5682,5 +5682,9 @@
 "Couldn't put the picture back.": "Bilden kunde inte läggas tillbaka.",
 "Replace with a picture": "Ersätt med en bild",
 "Fewer tools": "Färre verktyg",
-"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Klicka på valfri text för att ändra den med samma utseende. Klicka på en logotyp eller ett foto för att ersätta det."
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Klicka på valfri text för att ändra den med samma utseende. Klicka på en logotyp eller ett foto för att ersätta det.",
+"Double-click to edit the words in it.": "Dubbelklicka för att redigera orden i den.",
+"No words found there. Choose Type over it to write new ones.": "Inga ord hittades här. Välj Skriv över för att skriva nya.",
+"Read text here": "Läs texten här",
+"This editor runs in your browser and needs JavaScript. Turn JavaScript on for this site, then reload the page.": "Den här redigeraren körs i webbläsaren och behöver JavaScript. Slå på JavaScript för den här webbplatsen och läs in sidan igen."
 }

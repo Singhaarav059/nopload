@@ -5682,5 +5682,9 @@
 "Couldn't put the picture back.": "படத்தைத் திரும்ப வைக்க முடியவில்லை.",
 "Replace with a picture": "படத்தால் மாற்று",
 "Fewer tools": "குறைவான கருவிகள்",
-"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "எந்த உரையையும் அதன் தோற்றம் மாறாமல் மாற்ற அதைக் கிளிக் செய்யுங்கள். லோகோ அல்லது படத்தை மாற்ற அதைக் கிளிக் செய்யுங்கள்."
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "எந்த உரையையும் அதன் தோற்றம் மாறாமல் மாற்ற அதைக் கிளிக் செய்யுங்கள். லோகோ அல்லது படத்தை மாற்ற அதைக் கிளிக் செய்யுங்கள்.",
+"Double-click to edit the words in it.": "உள்ளே உள்ள சொற்களைத் திருத்த இருமுறை கிளிக் செய்யுங்கள்.",
+"No words found there. Choose Type over it to write new ones.": "இங்கே சொற்கள் இல்லை. புதியவற்றை எழுத மேலே தட்டச்சு செய் என்பதைத் தேர்ந்தெடுங்கள்.",
+"Read text here": "இங்குள்ள உரையைப் படி",
+"This editor runs in your browser and needs JavaScript. Turn JavaScript on for this site, then reload the page.": "இந்தத் திருத்தி உங்கள் உலாவியில் இயங்குகிறது, இதற்கு JavaScript தேவை. இந்தத் தளத்துக்கு JavaScript-ஐ இயக்கிப் பக்கத்தை மீண்டும் ஏற்றுங்கள்."
 }

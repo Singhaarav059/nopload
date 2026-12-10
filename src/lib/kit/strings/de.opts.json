@@ -5682,5 +5682,9 @@
 "Couldn't put the picture back.": "Das Bild konnte nicht zurückgelegt werden.",
 "Replace with a picture": "Durch ein Bild ersetzen",
 "Fewer tools": "Weniger Werkzeuge",
-"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Text anklicken, um ihn zu ändern – sein Aussehen bleibt. Ein Logo oder Foto anklicken, um es zu ersetzen."
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Text anklicken, um ihn zu ändern – sein Aussehen bleibt. Ein Logo oder Foto anklicken, um es zu ersetzen.",
+"Double-click to edit the words in it.": "Doppelklicken, um die Wörter darin zu bearbeiten.",
+"No words found there. Choose Type over it to write new ones.": "Hier wurden keine Wörter gefunden. Wählen Sie „Darüber schreiben“, um neue zu schreiben.",
+"Read text here": "Text hier lesen",
+"This editor runs in your browser and needs JavaScript. Turn JavaScript on for this site, then reload the page.": "Dieser Editor läuft in Ihrem Browser und braucht JavaScript. Schalten Sie JavaScript für diese Website ein und laden Sie die Seite neu."
 }

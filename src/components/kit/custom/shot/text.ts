@@ -7,27 +7,35 @@
 // font's optical sizes, hinting) look like 26 px letters, not 52 px ones. So the letters are set
 // at size ÷ dpr and drawn enlarged by dpr.
 import type { Rect, TextO } from "./doc";
+import { DEVANAGARI } from "@/lib/kit/lib/fonts";
 import { bendPt, unbendPt, type Circle } from "@/lib/kit/lib/arc";
 
 type G = OffscreenCanvasRenderingContext2D;
-type Look = Pick<TextO, "italic" | "weight" | "size" | "family" | "ls" | "legible" | "dpr">;
+type Look = Pick<TextO, "italic" | "weight" | "size" | "family" | "ls" | "legible" | "dpr"> & { text?: string };
+// Scripts whose letters join or stack (Devanagari and its kin, Arabic, Thai): letter spacing
+// pulls them apart, so it's never applied to them.
+export const JOINED = /[\u0600-\u06FF\u0750-\u077F\u0900-\u0DFF\u0E00-\u0E7F\u1000-\u109F\uA8E0-\uA8FF]/;
+// Devanagari letters drawn from the served face where the font set lacks them.
+const withDeva = (family: string, text?: string) => (text && DEVANAGARI.test(text) && !/Noto Devanagari/.test(family) ? family.replace(/(,\s*(serif|sans-serif|monospace|cursive|system-ui))?\s*$/, (m) => `, "Kit Noto Devanagari"${m}`) : family);
 const meter = typeof OffscreenCanvas !== "undefined" ? (new OffscreenCanvas(1, 1).getContext("2d") as G) : null;
 
 const k = (t: { dpr?: number }) => t.dpr || 1;
-export const fontOf = (t: Pick<TextO, "italic" | "weight" | "size" | "family" | "dpr">) => `${t.italic ? "italic " : ""}${t.weight} ${t.size / k(t)}px ${t.family}`;
+export const fontOf = (t: Pick<TextO, "italic" | "weight" | "size" | "family" | "dpr"> & { text?: string }) => `${t.italic ? "italic " : ""}${t.weight} ${t.size / k(t)}px ${withDeva(t.family, t.text)}`;
 // The font as set (at size ÷ dpr): draw with the context scaled by dpr.
 export function setFont(g: G | CanvasRenderingContext2D, t: Look) {
   g.font = fontOf(t);
   const r = g as G & { textRendering?: string; fontKerning?: string };
   if ("textRendering" in r) r.textRendering = t.legible ? "optimizeLegibility" : "auto";
   if ("fontKerning" in r) r.fontKerning = t.legible ? "normal" : "auto";
-  if ("letterSpacing" in g) (g as G & { letterSpacing: string }).letterSpacing = `${t.ls / k(t)}px`;
+  if ("letterSpacing" in g) (g as G & { letterSpacing: string }).letterSpacing = `${t.text && JOINED.test(t.text) ? 0 : t.ls / k(t)}px`;
   g.textBaseline = "alphabetic";
   g.textAlign = "left";
 }
 
 export type Layout = { lines: string[]; widths: number[]; asc: number; desc: number; step: number; width: number; box: Rect };
 const layouts = new Map<string, Layout>();
+// Measured again from now on (a font has just loaded: widths measured with its stand-in are wrong).
+export const clearLayouts = () => { layouts.clear(); tiles.clear(); };
 
 // Lines (wrapped at w when set), their widths, and the box round them with the padding, relative
 // to the origin (x, y).
@@ -51,7 +59,7 @@ export function layout(t: TextO): Layout {
     lines.push(cur);
   }
   // letterSpacing adds after every letter, the last too: that last gap isn't the text's width.
-  const widths = lines.map((l) => (l ? wOf(l) - t.ls : 0));
+  const widths = lines.map((l) => (l ? wOf(l) - (JOINED.test(t.text) ? 0 : t.ls) : 0));
   const width = t.w > 0 ? t.w : Math.max(1, ...widths);
   const step = t.size * t.lh;
   const box = { x: -t.pad, y: -asc - t.pad, w: width + 2 * t.pad, h: asc + desc + step * (lines.length - 1) + 2 * t.pad };

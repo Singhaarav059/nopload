@@ -254,12 +254,15 @@ function lineFor(px: Uint8ClampedArray, W: number, H: number, x: number, y: numb
   const feet0 = boxes.filter((_, i) => tall(main[i]) >= 0.5 * h).map((q) => q[3]).sort((a, b) => a - b), base0 = feet0[Math.floor((feet0.length - 1) * 0.4)] ?? bot0;
   const extra: Comp[] = [];
   for (const c of comps) {
-    if ((g.used.has(c.id) && main.includes(c)) || c.n < 2 || tall(c) > 0.6 * h || wide(c) > 1.2 * h) continue;
+    if ((g.used.has(c.id) && main.includes(c)) || c.n < 2 || tall(c) > 0.9 * h || wide(c) > 1.2 * h) continue;
+    // (Taller than a dot, it's a narrow mark: a bold comma or semicolon reaches most of the
+    // small letters' height; a letter that tall is wider.)
+    if (tall(c) > 0.6 * h && wide(c) > 0.45 * h) continue;
     const [u, v] = toUp(c.cx, c.cy);
     if (!(u >= left0 && u <= right0 && v >= top0 - 0.45 * h && v <= bot0 + 0.15 * h)) continue;
     // Wholly under the baseline (in the room a heading's descenders leave): a comma's or a
     // full stop's tail only, not the small letters of a word set under the line ("on").
-    if (v - tall(c) / 2 > base0 + 0.05 * h && tall(c) > 0.25 * h) continue;
+    if (v - tall(c) / 2 > base0 + 0.05 * h && tall(c) > 0.25 * h && wide(c) > 0.2 * h) continue;
     extra.push(c);
   }
   const all = [...main, ...extra], parts = all.map((c, i) => (i < boxes.length ? boxes[i] : box(c)));

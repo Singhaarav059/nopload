@@ -85,6 +85,19 @@ export const FIXTURES = {
     retype: [["topic", "Electric Charges"]],
     move: "by",
   },
+  // A project cover (as a person sent it in): a round logo with letters in it, a serif title
+  // and subtitle (with a comma), a red Hindi title, English and Hindi name lines.
+  cover: {
+    words: { logo: "DPS", title: "CHEMISTRY PROJECT", sub: "Acids, Bases and Salts", hindi: "रसायन विज्ञान परियोजना", name: "Name: Aarav Singh", naam: "नाम: आरव सिंह" },
+    html: (v) => page(`<div style="margin:20px;border:4px double #1b4d8f;padding:24px 0 40px;text-align:center">
+      <div data-k=badge style="width:90px;height:90px;border-radius:50%;background:#1b4d8f;color:#fff;font:bold 34px Arial;line-height:90px;margin:0 auto 10px"><span data-k=logo>${v.logo}</span></div>
+      <div style="font:bold 40px Georgia, serif;color:#1b4d8f;margin:10px 20px"><span data-k=title>${v.title}</span></div>
+      <div style="font:bold 22px Georgia, serif;color:#444;margin-top:8px"><span data-k=sub>${v.sub}</span></div>
+      <div style="font:bold 28px sans-serif;color:#b00020;margin-top:18px"><span data-k=hindi>${v.hindi}</span></div>
+      <p style="font:19px Georgia, serif;text-align:left;margin:40px 40px 6px"><span data-k=name>${v.name}</span></p>
+      <p style="font:19px sans-serif;text-align:left;margin:6px 40px"><span data-k=naam>${v.naam}</span></p></div>`,
+      { w: 540, bg: "#f4efe3", font: "Georgia, serif" }),
+  },
 };
 
 // Renders a fixture (with `v` changes) at `scale`; returns the PNG and each data-k element's box

@@ -5682,5 +5682,9 @@
 "Couldn't put the picture back.": "بازگرداندن تصویر ممکن نشد.",
 "Replace with a picture": "جایگزینی با تصویر",
 "Fewer tools": "ابزارهای کمتر",
-"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "روی هر متنی کلیک کنید تا با حفظ ظاهرش تغییرش دهید. روی لوگو یا عکس کلیک کنید تا جایگزینش کنید."
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "روی هر متنی کلیک کنید تا با حفظ ظاهرش تغییرش دهید. روی لوگو یا عکس کلیک کنید تا جایگزینش کنید.",
+"Double-click to edit the words in it.": "برای ویرایش کلمات داخل آن دوبار کلیک کنید.",
+"No words found there. Choose Type over it to write new ones.": "اینجا کلمه‌ای پیدا نشد. برای نوشتن کلمات تازه، «روی آن بنویسید» را انتخاب کنید.",
+"Read text here": "متن اینجا را بخوان",
+"This editor runs in your browser and needs JavaScript. Turn JavaScript on for this site, then reload the page.": "این ویرایشگر در مرورگر شما کار می‌کند و به JavaScript نیاز دارد. JavaScript را برای این سایت روشن کنید و صفحه را دوباره بارگیری کنید."
 }

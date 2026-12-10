@@ -21,9 +21,9 @@ import { frameOf, grow, inRect } from "./geom";
 import { changed, draws, output, paint } from "./render";
 import { quickFit, type Fit } from "./retype";
 import { fitAnywhere, fitWhere } from "./fitwork";
-import { matchFaces } from "@/lib/kit/lib/fonts";
+import { DEVANAGARI, ensureDeva, matchFaces } from "@/lib/kit/lib/fonts";
 import { Stage, viewOf, type Lifted, type Sel, type Style } from "./Stage";
-import { anchored, edges, layout, lineX, unbend } from "./text";
+import { anchored, clearLayouts, edges, layout, lineX, unbend } from "./text";
 import { bendPt, unbendPt } from "@/lib/kit/lib/arc";
 import { HINTS, SIMPLE_TOOLS, STEPS, TOOLS, toolByKey, type Tool } from "./tools";
 import { Vision } from "./vision";
@@ -326,7 +326,16 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
     const E = edit.current, box = ta.current;
     if (!E || !box) return;
     const o = find(E.work, E.id) as TextO;
-    if (o.text !== box.value) { E.work = put(E.work, anchored({ ...o, text: box.value }, true)); show(E.work); setWork(E.work); }
+    if (o.text !== box.value) {
+      E.work = put(E.work, anchored({ ...o, text: box.value }, true)); show(E.work); setWork(E.work);
+      // Hindi typed in: its letters from the served Devanagari face, drawn again once it's here.
+      if (DEVANAGARI.test(box.value)) void ensureDeva(box.value).then(() => {
+        clearLayouts();
+        const E2 = edit.current, cur = E2 && (find(E2.work, o.id) as TextO | null);
+        if (E2 && cur) { E2.work = put(E2.work, anchored(cur, true)); show(E2.work); setWork(E2.work); }
+        stage.current?.redraw();
+      });
+    }
     caretRef.current = { s: box.selectionStart, e: box.selectionEnd };
     stage.current?.redraw();
   };
@@ -642,7 +651,30 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
     let last = t0;
     return (k: string) => { const n = performance.now(); out[k] = Math.round(n - last); out.total = Math.round(n - t0); last = n; };
   };
-  const clickText = useCallback(async (x: number, y: number, under: Elem | null) => {
+  // A logo or badge: a round box (or a small square one) holding one line of words that fills
+  // most of it (a school's crest, an app's icon). A click takes it whole, to move, resize or
+  // replace; its words are edited on a double click. A pill or button (wide) or a card (several
+  // lines, or words small in it) isn't one: its words open on a click.
+  const badgeOf = (under: Elem | null): Elem | null => {
+    const els = elemsRef.current, d = docRef.current;
+    const box = under?.kind === "box" ? under : under?.kind === "text" && under.parent ? els.find((q) => q.id === under.parent) ?? null : null;
+    if (!box || box.kind !== "box") return null;
+    // (Its letters may not have been found as a line of their own: none, or one, in it.)
+    const kids = els.filter((q) => q.kind === "text" && q.parent === box.id);
+    if (kids.length > 1 || (kids.length === 1 && kids[0].w < 0.4 * box.w)) return null;
+    const asp = box.w / box.h, small = Math.max(box.w, box.h) <= 0.4 * Math.min(d.w, d.h);
+    // (About as wide as tall: a pill or chip, round-ended but wide, holds words to click into.)
+    return asp > 0.7 && asp < 1.4 && (box.round || small) ? box : null;
+  };
+  const clickText = useCallback(async (x: number, y: number, under: Elem | null, force = false) => {
+    const badge = force ? null : badgeOf(under);
+    if (badge) {
+      ta.current?.blur();
+      pending.current = null; clickTok.current++;
+      select({ k: "el", id: badge.id });
+      setNote(t("Double-click to edit the words in it."));
+      return;
+    }
     // A second click on the same spot while the first is still being worked out (a double
     // click): that one goes on, with the caret where this one is. A click elsewhere takes over.
     clickAt.current = [x, y];
@@ -677,6 +709,13 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
           had = [w, c];
         }
         if (had && (!words || had[1] > (r?.conf ?? 0) + 3)) { words = had[0]; sure = had[1]; }
+        // The same letters, one with the punctuation the other dropped (a comma read on the whole
+        // picture, lost on the line alone): the fuller one. Matching against the wrong words picks
+        // the wrong font.
+        else if (had && words) {
+          const bare = (x: string) => x.replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+          if (bare(had[0]) === bare(words) && had[0].replace(/\s/g, "").length > words.replace(/\s/g, "").length) { words = had[0]; sure = Math.max(sure, had[1]); }
+        }
         // Tests (automated browsers only) set window.__shotNoRead to have lines found but not read.
         if (navigator.webdriver && (window as unknown as { __shotNoRead?: boolean }).__shotNoRead) { words = ""; sure = 0; }
       }
@@ -730,13 +769,55 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
       : { id, kind: "text", parent: 0, x: s0.r.x, y: s0.r.y, w: s0.r.w, h: s0.r.h, parts: [[s0.r.x, s0.r.y, s0.r.x + s0.r.w - 1, s0.r.y + s0.r.h - 1]] };
     reads.current.set(id, "");
     picks.current.push(el);
-    elemsRef.current = [...elemsRef.current, el];
+    // (In place of the lines that were there: it's typed over them.)
+    elemsRef.current = [...elemsRef.current.filter((e) => !(e.kind === "text" && inRect(el, e.x + e.w / 2, e.y + e.h / 2, 0))), el];
     setElems(elemsRef.current);
     setNote("");
     ta.current?.focus({ preventScroll: true });
     await retype(el, [el.x + 1, el.y + el.h / 2]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Read text here: the words in a chosen box, read now (what the look at the whole picture
+  // missed). The line found from the box's middle, as a click would find it (in Hindi where
+  // it's Devanagari), when it lies in the box; else everything in the box as one line. Read,
+  // it opens for typing in its own look; nothing read, a note says so.
+  const readHere = useCallback(async () => {
+    const s0 = selRef.current;
+    if (s0?.k !== "area") return;
+    const d = docRef.current, r = s0.r, { readLineImage } = await import("@/lib/kit/lib/textread");
+    setNote(t("Reading…"));
+    let el: Elem | null = null, words = "";
+    const p = await vision.current!.run<Picked | null>({ op: "pick", px: pictureAt(d, { x: 0, y: 0, w: d.w, h: d.h }), w: d.w, h: d.h, x: r.x + r.w / 2, y: r.y + r.h / 2 });
+    const id = Math.max(0, ...elemsRef.current.map((e) => e.id), ...picks.current.map((e) => e.id)) + 1;
+    // (The line found must all but fill the box: one holding only part of what was chosen gives way to the box.)
+    if (p && p.x + p.w / 2 >= r.x && p.x + p.w / 2 <= r.x + r.w && p.y + p.h / 2 >= r.y && p.y + p.h / 2 <= r.y + r.h && p.w >= 0.8 * r.w) {
+      const got = await readLineImage(p.image, readLang.current).catch(() => null);
+      if (got && /[\p{L}\p{N}]/u.test(got.text)) {
+        words = got.text.trim();
+        el = { id, kind: "text", parent: 0, x: p.x, y: p.y, w: p.w, h: p.h, parts: p.parts, top: p.top, base: p.base, dark: p.dark, ...(p.arc ? { arc: p.arc, up: p.up } : p.angle ? { angle: p.angle, up: p.up } : {}) };
+      }
+    }
+    if (!el) {
+      // The box as one line: its letters' coverage, black on white, for the reader.
+      const C = clampR({ x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) }, d);
+      const L = await vision.current!.run<{ cover: Float32Array }>({ op: "line", px: pictureAt(d, C), w: C.w, h: C.h, parts: [[0, 0, C.w - 1, C.h - 1]] });
+      const data = new Uint8Array(C.w * C.h);
+      for (let i = 0; i < data.length; i++) data[i] = Math.round(255 * (1 - L.cover[i]));
+      const got = await readLineImage({ w: C.w, h: C.h, data }, readLang.current).catch(() => null);
+      if (got && /[\p{L}\p{N}]/u.test(got.text) && got.conf >= 40) { words = got.text.trim(); el = { id, kind: "text", parent: 0, ...C, parts: [[C.x, C.y, C.x + C.w - 1, C.y + C.h - 1]] }; }
+    }
+    if (!el) { setNote(t("No words found there. Choose Type over it to write new ones.")); return; }
+    setNote("");
+    reads.current.set(id, words);
+    picks.current.push(el);
+    const e0 = el;
+    elemsRef.current = [...elemsRef.current.filter((e) => !(e.kind === "text" && inRect(e0, e.x + e.w / 2, e.y + e.h / 2, 0))), e0];
+    setElems(elemsRef.current);
+    ta.current?.focus({ preventScroll: true });
+    await retype(e0, [e0.x + e0.w, e0.y + e0.h / 2]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t]);
 
   // ---------------------------------------------------------------- choosing any shape
   // What's chosen now, as a mask (a box or outline made into one).
@@ -841,7 +922,7 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
       selectShape: (shape, op) => selectShape(shape, op), wand: (x, y, op) => wandAt(x, y, op),
       readable: (el) => !readOver.current || reads.current.has(el.id),
       // What a found line is: read surely, read unsurely (to check), or found and not read.
-      lineState: (el) => (el.suspect ? "unread" : (readConf.current.get(el.id) ?? 100) < 80 ? "unsure" : "read"), clickText: (x, y, under) => void clickText(x, y, under), pickLetter: (x, y, add) => void pickLetter(x, y, add), dragging: () => { clickGen.current++; }, prime: () => { const b = ta.current; if (!b || edit.current) return; b.value = ""; b.dataset.wait = "1"; delete b.dataset.all; b.focus({ preventScroll: true }); },
+      lineState: (el) => (el.suspect ? "unread" : (readConf.current.get(el.id) ?? 100) < 80 ? "unsure" : "read"), clickText: (x, y, under, force) => void clickText(x, y, under, force), pickLetter: (x, y, add) => void pickLetter(x, y, add), dragging: () => { clickGen.current++; }, prime: () => { const b = ta.current; if (!b || edit.current) return; b.value = ""; b.dataset.wait = "1"; delete b.dataset.all; b.focus({ preventScroll: true }); },
       editing: () => (edit.current ? { id: edit.current.id, ...caretRef.current } : null), recolorAt: (p) => void recolorAt(p),
       crop: () => cropRef.current, setCrop: (r) => { cropRef.current = r; setCropBoxS(r); }, onZoom: (z) => setZoom(z),
     });
@@ -861,7 +942,7 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
     readLang.current = lang;
     const job = (async () => {
       try {
-        const { readEachLine } = await import("@/lib/kit/lib/textread");
+        const { readEachLine, readLineImage, looksDevanagari } = await import("@/lib/kit/lib/textread");
         const px = pixelsOf(base, { x: 0, y: 0, w: base.width, h: base.height });
         const got = await readEachLine(px, base.width, base.height, lang, stop.signal, true);
         const map = new Map<number, string>(), conf = readConf.current = new Map<number, number>();
@@ -945,6 +1026,35 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
             text += (colon && !/:$/.test(text) && !/^:/.test(rs[i].text) ? " : " : " ") + rs[i].text;
           }
           map.set(id, text.replace(/\s+/g, " ").trim());
+        }
+        // Devanagari headings the line finder cut into scraps (a headline joins each word's letters,
+        // so a piece of one reads as "Al" or "J"): each level part read as little or nothing is
+        // looked at from its middle, as a click would; a Devanagari line found there is read in
+        // Hindi and takes the scraps' place, so it's there, boxed, from the start.
+        if (lang === "eng") {
+          const bare = (e: Elem) => (map.get(e.id) ?? "").replace(/[^\p{L}\p{N}]/gu, "").length;
+          const scraps = elemsRef.current.filter((e) => e.kind === "text" && !e.angle && !e.arc && bare(e) <= 3).slice(0, 12);
+          const taken: Rect[] = [];
+          let id = Math.max(0, ...elemsRef.current.map((e) => e.id)) + 1;
+          // (The picture's pixels again: the reader may have been handed the first copy.)
+          const px2 = scraps.length ? pixelsOf(base, { x: 0, y: 0, w: base.width, h: base.height }) : px;
+          for (const e of scraps) {
+            if (stop.signal.aborted) break;
+            const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
+            if (taken.some((r) => inRect(r, cx, cy, 0))) continue;
+            const p = await vision.current!.run<Picked | null>({ op: "pick", px: px2, w: base.width, h: base.height, x: cx, y: cy });
+            if (!p || p.arc || p.angle || p.letters < 2 || !looksDevanagari(p.image)) continue;
+            const r = await readLineImage(p.image, lang).catch(() => null);
+            if (!r || !/[\u0900-\u097F]/.test(r.text) || r.conf < 40) continue;
+            const box = { x: p.x, y: p.y, w: p.w, h: p.h };
+            taken.push(box);
+            const gone = elemsRef.current.filter((q) => q.kind === "text" && !q.angle && !q.arc && inRect(box, q.x + q.w / 2, q.y + q.h / 2, 2));
+            for (const q of gone) { map.delete(q.id); conf.delete(q.id); }
+            const el: Elem = { id: id++, kind: "text", parent: 0, ...box, parts: p.parts, top: p.top, base: p.base, dark: p.dark };
+            map.set(el.id, r.text.trim()); conf.set(el.id, r.conf);
+            elemsRef.current = [...elemsRef.current.filter((q) => !gone.includes(q)), el];
+          }
+          if (taken.length) setElems(elemsRef.current);
         }
         // Lines found from a click meanwhile keep their words.
         for (const e of picks.current) { const w = reads.current.get(e.id); if (w) map.set(e.id, w); }
@@ -1150,7 +1260,7 @@ export function Editor({ name, start, onClose, onOpen, putBack }: { name: string
   const showFrame = doc.frame.on && tool !== "crop";
   const ed = {
     t, doc, sel, selected, selEl, tool, style, setStyle: (s: Partial<Style>) => setStyleS((o) => ({ ...o, ...s })), recolor, setRecolor: (r: Partial<typeof recolor>) => setRecolor((o) => ({ ...o, ...r })),
-    change, commit, select, partDo, replaceWith, translate: translateAll, typeOver: () => void typeOver(), protect: protectSel, clearProtect, retype: (el: Elem) => void retype(el, [el.x + el.w, el.y + el.h / 2]), recolorEl: (el: Elem) => void recolorAt([el.x + 1, el.y + 1], el),
+    change, commit, select, partDo, replaceWith, translate: translateAll, typeOver: () => void typeOver(), readHere: () => void readHere(), protect: protectSel, clearProtect, retype: (el: Elem) => void retype(el, [el.x + el.w, el.y + el.h / 2]), recolorEl: (el: Elem) => void recolorAt([el.x + 1, el.y + 1], el),
     reading, readText, swapDoc, cropBox, setCrop: (r: Rect) => { cropRef.current = r; setCropBoxS(r); stage.current?.redraw(); }, applyCrop, setTool, addPicture,
     elems, editing,
   };

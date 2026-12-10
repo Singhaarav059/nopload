@@ -37,6 +37,27 @@ function textOf(page: Page): Read {
   return { text, conf: page.confidence };
 }
 // Something worth offering: letters or figures, read with some confidence (more for a letter or two alone).
+// Devanagari (Hindi, Marathi, Nepali…), told by its headline: the letters hang from one bar along
+// the top of each word, a long unbroken run of ink in one row a little below the top (above it
+// only the vowel signs). Latin letters never join so: their longest run in any row, serif
+// capitals included, stays under the letters' height (measured on posters and covers: Latin
+// ≤ 0.94 of the height, Hindi 1.4 and up). `g`: a line cut out, black letters on white.
+export function looksDevanagari(g: { w: number; h: number; data: Uint8Array }): boolean {
+  let y0 = g.h, y1 = -1, x0 = g.w, x1 = -1;
+  for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) if (g.data[j * g.w + i] < 128) { if (j < y0) y0 = j; if (j > y1) y1 = j; if (i < x0) x0 = i; if (i > x1) x1 = i; }
+  const bh = y1 - y0 + 1;
+  if (y1 < 0 || bh < 6) return false;
+  for (let j = y0 + Math.ceil(bh * 0.1); j <= y0 + Math.round(bh * 0.5); j++) {
+    let run = 0, cur = 0;
+    for (let i = x0; i <= x1; i++) { if (g.data[j * g.w + i] < 128) { cur++; if (cur > run) run = cur; } else cur = 0; }
+    if (run > 1.1 * bh) return true;
+  }
+  return false;
+}
+// The reading language for a line: Hindi with English where the line is Devanagari and the
+// picture is being read as English (mixed pages: "नाम: Aarav").
+const langFor = (g: { w: number; h: number; data: Uint8Array }, lang: string) => (lang === "eng" && looksDevanagari(g) ? "hin+eng" : lang);
+
 const meaningful = (r: Read) => /[\p{L}\p{N}]/u.test(r.text) && r.conf >= (r.text.replace(/\s/g, "").length <= 2 ? 60 : 35);
 
 // Small print read three ways: word by word, what most of them say (the surest, when all differ).
@@ -67,9 +88,15 @@ export async function readEachLine(rgba: Uint8ClampedArray, W: number, H: number
   const cores = typeof navigator !== "undefined" ? navigator.hardwareConcurrency || 2 : 2;
   const n = Math.max(1, Math.min(3, cores - 1, Math.ceil(found.lines.length / 6)));
   const reader = await engine.create(lang, n, signal, LINE);
-  let raw: Awaited<ReturnType<typeof engine.create>> | null = null;
+  let raw: Awaited<ReturnType<typeof engine.create>> | null = null, hin: Awaited<ReturnType<typeof engine.create>> | null = null;
   const readAll = async ({ lines, images }: Cut): Promise<LineRead[]> => {
     const reads = await Promise.all(images.map(async (g) => vote(await Promise.all(g.map((i) => reader.recognise(i))))));
+    // Devanagari lines on a page read as English: read again in Hindi (with English).
+    const deva = images.map((g, i) => (langFor(g[0], lang) !== lang ? i : -1)).filter((i) => i >= 0);
+    if (deva.length && !signal?.aborted) {
+      hin ??= await engine.create("hin+eng", 1, signal, LINE);
+      for (const i of deva) { const r = textOf(await hin.recognise(images[i][0])); if (meaningful(r)) reads[i] = r; }
+    }
     const again = reads.map((r, i) => (!meaningful(r) || r.conf < 70 ? i : -1)).filter((i) => i >= 0);
     if (again.length && !signal?.aborted) {
       raw ??= await engine.create(lang, 1, signal, RAW);
@@ -127,6 +154,7 @@ export async function readEachLine(rgba: Uint8ClampedArray, W: number, H: number
   } finally {
     await reader.stop();
     await (raw as Awaited<ReturnType<typeof engine.create>> | null)?.stop();
+    await (hin as Awaited<ReturnType<typeof engine.create>> | null)?.stop();
   }
 }
 
@@ -167,7 +195,18 @@ function turnsOf(clusters: Cluster[], upright: LineRead[]): Turn[] {
 // One line already cut out (black letters on white, textpick.ts) read: as a line, then as raw
 // text when that isn't sure. A reader per language is kept for the next line.
 const lineReaders = new Map<string, Promise<{ line: Awaited<ReturnType<(typeof import("../../pdf/ocr"))["engine"]["create"]>>; raw: Awaited<ReturnType<(typeof import("../../pdf/ocr"))["engine"]["create"]>> }>>();
-export async function readLineImage(image: { w: number; h: number; data: Uint8Array }, lang: string): Promise<{ text: string; conf: number }> {
+export async function readLineImage(image: { w: number; h: number; data: Uint8Array }, lang0: string): Promise<{ text: string; conf: number }> {
+  const lang = langFor(image, lang0);
+  let best = await readAs(image, lang);
+  // Read as English and unsure: perhaps it's Hindi the headline test missed (a short word, small
+  // print). Read that way too; the surer reading wins.
+  if (lang === "eng" && (!meaningful(best) || best.conf < 75)) {
+    const hi = await readAs(image, "hin+eng").catch(() => null);
+    if (hi && meaningful(hi) && /[\u0900-\u097F]/.test(hi.text) && (!meaningful(best) || hi.conf > best.conf + 5)) best = hi;
+  }
+  return best;
+}
+async function readAs(image: { w: number; h: number; data: Uint8Array }, lang: string): Promise<Read> {
   let r = lineReaders.get(lang);
   if (!r) {
     r = import("../../pdf/ocr").then(async ({ engine }) => ({ line: await engine.create(lang, 1, undefined, LINE), raw: await engine.create(lang, 1, undefined, RAW) }));

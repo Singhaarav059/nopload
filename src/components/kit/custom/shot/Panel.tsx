@@ -5,7 +5,7 @@
 // Changing an option never moves anything on the screen.
 import { useState } from "react";
 import {
-  AlignCenter, AlignLeft, AlignRight, Bold, BringToFront, Copy, CopyPlus, FlipHorizontal2, FlipVertical2, ImagePlus, Italic, Languages, PaintBucket, Shield, ShieldOff, RotateCcw, RotateCw, SendToBack, Trash2, Type, Underline,
+  AlignCenter, AlignLeft, AlignRight, Bold, BringToFront, Copy, CopyPlus, FlipHorizontal2, FlipVertical2, ImagePlus, Italic, Languages, PaintBucket, ScanText, Shield, ShieldOff, RotateCcw, RotateCw, SendToBack, Trash2, Type, Underline,
 } from "lucide-react";
 import type { Elem } from "@/lib/kit/lib/shot-vision";
 import { MORE_FONTS } from "@/lib/kit/lib/editfonts";
@@ -22,7 +22,7 @@ type Ed = {
   recolor: { to: string; tol: number; all: boolean }; setRecolor: (r: Partial<{ to: string; tol: number; all: boolean }>) => void;
   change: (o: Obj, label?: string) => void; commit: (d: Doc, label: string) => void; select: (s: Sel) => void; partDo: (w: "delete" | "copy" | "dup" | "cut") => Promise<void>;
   replaceWith: (f: File) => Promise<void>;
-  translate: (to: string, server: boolean) => Promise<"ok" | "none" | "server" | "unable">; typeOver: () => void; protect: () => void; clearProtect: () => void;
+  translate: (to: string, server: boolean) => Promise<"ok" | "none" | "server" | "unable">; typeOver: () => void; readHere: () => void; protect: () => void; clearProtect: () => void;
   retype: (el: Elem) => void; recolorEl: (el: Elem) => void; reading: Reading; readText: (lang: string) => Promise<void>; swapDoc: (d: Doc, label: string) => void;
   cropBox: Rect | null; setCrop: (r: Rect) => void; applyCrop: () => void; setTool: (t: Tool) => void; addPicture: (f: File) => Promise<void>; elems: Elem[]; editing: string | null;
 };
@@ -83,6 +83,7 @@ export function Panel({ ed }: { ed: Ed }) {
           <p className="shot-tip">{t("Drag it to move it; Alt-drag leaves a copy. Only what stands out from the background moves.")}</p>
           <div className="shot-acts">
             <ReplaceAct ed={ed} />
+            <Act icon={<ScanText size={16} />} label={t("Read text here")} on={() => ed.readHere()} />
             <Act icon={<Type size={16} />} label={t("Type over it")} on={() => ed.typeOver()} />
             <Act icon={<Shield size={16} />} label={t("Protect this area")} on={() => ed.protect()} />
             <Act icon={<CopyPlus size={16} />} label={t("Duplicate")} on={() => void ed.partDo("dup")} />

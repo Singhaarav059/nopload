@@ -5682,5 +5682,9 @@
 "Couldn't put the picture back.": "तस्वीर वापस नहीं लगाई जा सकी।",
 "Replace with a picture": "तस्वीर से बदलें",
 "Fewer tools": "कम टूल",
-"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "किसी भी टेक्स्ट को बदलने के लिए उस पर क्लिक करें, उसका रूप वैसा ही रहेगा। लोगो या फ़ोटो बदलने के लिए उस पर क्लिक करें।"
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "किसी भी टेक्स्ट को बदलने के लिए उस पर क्लिक करें, उसका रूप वैसा ही रहेगा। लोगो या फ़ोटो बदलने के लिए उस पर क्लिक करें।",
+"Double-click to edit the words in it.": "इसके शब्द बदलने के लिए डबल-क्लिक करें।",
+"No words found there. Choose Type over it to write new ones.": "यहाँ कोई शब्द नहीं मिला। नए शब्द लिखने के लिए इसके ऊपर लिखें चुनें।",
+"Read text here": "यहाँ का टेक्स्ट पढ़ें",
+"This editor runs in your browser and needs JavaScript. Turn JavaScript on for this site, then reload the page.": "यह एडिटर आपके ब्राउज़र में चलता है और इसे JavaScript चाहिए। इस साइट के लिए JavaScript चालू करें, फिर पेज दोबारा लोड करें।"
 }

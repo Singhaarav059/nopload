@@ -36,7 +36,8 @@ export interface Host {
   lineState(el: Elem): "read" | "unsure" | "unread";
   // A click on the picture in the select tool: the words under it opened for typing, found from
   // the click itself; else the part under it chosen (Editor.clickText).
-  clickText(x: number, y: number, under: Elem | null): void;
+  // `force` (a double click): the words even inside a logo or badge, which a click selects whole.
+  clickText(x: number, y: number, under: Elem | null, force?: boolean): void;
   // The letter under a point chosen alone (or added to what's chosen), as an area.
   pickLetter(x: number, y: number, add: boolean): void;
   // Something is being dragged: an answer to an earlier click that comes in now is stale.
@@ -539,7 +540,7 @@ export class Stage {
     if (retyped) { this.host.select({ k: "obj", id: retyped.id }); this.host.editText(retyped.id, [x, y]); return; }
     // Its first click has already gone to the words there (Editor.clickText): the same again, which
     // that one being worked out takes as where the caret goes.
-    if (t === "select") { this.host.clickText(x, y, this.elemAt(x, y)); return; }
+    if (t === "select") { this.host.clickText(x, y, this.elemAt(x, y), true); return; }
     const el = this.elemAt(x, y);
     if (el?.kind === "text") this.host.retype(el, [x, y]);
   };

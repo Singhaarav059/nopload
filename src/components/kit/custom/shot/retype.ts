@@ -20,7 +20,7 @@
 // drawing) is measured in this browser (engine.ts), not assumed from Chrome.
 import { MORE_FONTS, installed } from "@/lib/kit/lib/editfonts";
 import { engine, legibleFrom, opsz, type Engine } from "./engine";
-import { setFont } from "./text";
+import { JOINED, setFont } from "./text";
 
 export type Fit = { font: string; family: string; italic: boolean; size: number; weight: number; ls: number; ox: number; oy: number; gamma: number; legible: boolean; dpr: number; score: number };
 
@@ -60,7 +60,8 @@ export async function fitLine(cover: Float32Array, w: number, h: number, text: s
   let due = performance.now() + 10;
   const breathe = async () => { if (performance.now() > due) { await new Promise((r) => setTimeout(r, 0)); due = performance.now() + 10; } };
   const words = text.trim();
-  const E = env.E;
+  // (Letters that join, Devanagari and its kin, are never spaced: the search doesn't try it.)
+  const E = JOINED.test(text) ? { ...env.E, letterSpacing: false } : env.E;
   const c = new OffscreenCanvas(w, h), g = c.getContext("2d", { willReadFrequently: true })!;
   // The observed letters' extent (coverage over half).
   let x0 = w, x1 = -1, y0 = h, y1 = -1, sum2 = 0;

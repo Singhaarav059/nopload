@@ -5682,5 +5682,9 @@
 "Couldn't put the picture back.": "ছবিটি ফিরিয়ে দেওয়া গেল না।",
 "Replace with a picture": "ছবি দিয়ে বদলান",
 "Fewer tools": "কম টুল",
-"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "কোনো লেখা বদলাতে তাতে ক্লিক করুন, তার চেহারা বজায় থাকবে। লোগো বা ছবি বদলাতে তাতে ক্লিক করুন।"
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "কোনো লেখা বদলাতে তাতে ক্লিক করুন, তার চেহারা বজায় থাকবে। লোগো বা ছবি বদলাতে তাতে ক্লিক করুন।",
+"Double-click to edit the words in it.": "ভেতরের লেখা সম্পাদনা করতে ডাবল-ক্লিক করুন।",
+"No words found there. Choose Type over it to write new ones.": "এখানে কোনো লেখা পাওয়া যায়নি। নতুন লেখার জন্য ওপরে লিখুন বেছে নিন।",
+"Read text here": "এখানকার লেখা পড়ুন",
+"This editor runs in your browser and needs JavaScript. Turn JavaScript on for this site, then reload the page.": "এই এডিটর আপনার ব্রাউজারে চলে এবং JavaScript দরকার। এই সাইটের জন্য JavaScript চালু করে পেজটি আবার লোড করুন।"
 }

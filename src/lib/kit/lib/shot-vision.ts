@@ -538,7 +538,8 @@ export function recolor(px: Uint8ClampedArray, w: number, h: number, sx: number,
 // the letters were), each pixel's ink coverage (0–1), and the ink colour.
 export function line(px: Uint8ClampedArray, w: number, h: number, parts: [number, number, number, number][]): { bg: Uint8ClampedArray; cover: Float32Array; ink: [number, number, number]; hole: Uint8Array; method: string } {
   const letters = new Uint8Array(w * h);
-  for (const [a, b, c, d] of parts) for (let y = Math.max(0, b); y <= Math.min(h - 1, d); y++) for (let x = Math.max(0, a); x <= Math.min(w - 1, c); x++) letters[y * w + x] = 1;
+  // (Whole pixels: a box drawn by hand has fractional edges, and a fractional index marks nothing.)
+  for (const [a, b, c, d] of parts) for (let y = Math.max(0, Math.floor(b)); y <= Math.min(h - 1, Math.ceil(d)); y++) for (let x = Math.max(0, Math.floor(a)); x <= Math.min(w - 1, Math.ceil(c)); x++) letters[y * w + x] = 1;
   // Grown by a pixel, more for big lettering: a heading's soft edges and shading reach well past
   // the marks its letters were found by.
   const hs = parts.map(([, b, , d]) => d - b + 1).sort((a, b) => a - b), mid = hs[hs.length >> 1] ?? 0;
@@ -565,6 +566,27 @@ export function line(px: Uint8ClampedArray, w: number, h: number, parts: [number
     // (With its soft rim: a pixel more.)
     const rim = grow(halo, w, h, 1);
     for (let i = 0; i < w * h; i++) if (rim[i] && band[i]) hole[i] = 1;
+    // Marks in the letters' own colour just beside them (a comma, a full stop, an accent the
+    // boxes missed): cleared too. Left at the hole's edge, the fill would drag them into a streak.
+    const ds: [number, number][] = [];
+    for (let i = 0; i < w * h; i++) if (letters[i]) ds.push([Math.abs(px[i * 4] - est[i * 4]) + Math.abs(px[i * 4 + 1] - est[i * 4 + 1]) + Math.abs(px[i * 4 + 2] - est[i * 4 + 2]), i]);
+    ds.sort((a, b) => b[0] - a[0]);
+    const k = ds.slice(0, Math.max(3, Math.floor(ds.length * 0.05)));
+    const inkC = [0, 1, 2].map((c) => { const v = k.map(([, i]) => px[i * 4 + c]).sort((a, b) => a - b); return v[v.length >> 1] ?? 0; });
+    const inky = (i: number) => { const di = Math.abs(px[i * 4] - inkC[0]) + Math.abs(px[i * 4 + 1] - inkC[1]) + Math.abs(px[i * 4 + 2] - inkC[2]); const db = Math.abs(px[i * 4] - est[i * 4]) + Math.abs(px[i * 4 + 1] - est[i * 4 + 1]) + Math.abs(px[i * 4 + 2] - est[i * 4 + 2]); return db > 24 && di < db; };
+    const reach = grow(hole, w, h, 2), mark = new Uint8Array(w * h), q: number[] = [];
+    for (let i = 0; i < w * h; i++) if (reach[i] && !hole[i] && band[i] && inky(i)) { mark[i] = 1; q.push(i); }
+    while (q.length) {
+      const i = q.pop()!, x = i % w, y = (i - x) / w;
+      for (const [X, Y] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+        const j = Y * w + X;
+        if (mark[j] || hole[j] || !band[j] || !inky(j)) continue;
+        mark[j] = 1; q.push(j);
+      }
+    }
+    const mr = grow(mark, w, h, 1);
+    for (let i = 0; i < w * h; i++) if (mr[i] && band[i]) hole[i] = 1;
   }
   const bg = new Uint8ClampedArray(px);
   const r = fillHole(bg, w, h, hole);

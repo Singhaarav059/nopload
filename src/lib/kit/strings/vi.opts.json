@@ -5682,5 +5682,9 @@
 "Couldn't put the picture back.": "Không thể đưa ảnh trở lại.",
 "Replace with a picture": "Thay bằng ảnh",
 "Fewer tools": "Ít công cụ hơn",
-"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Nhấp vào chữ bất kỳ để sửa mà vẫn giữ kiểu dáng. Nhấp vào logo hoặc ảnh để thay thế."
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Nhấp vào chữ bất kỳ để sửa mà vẫn giữ kiểu dáng. Nhấp vào logo hoặc ảnh để thay thế.",
+"Double-click to edit the words in it.": "Nhấp đúp để sửa chữ bên trong.",
+"No words found there. Choose Type over it to write new ones.": "Không tìm thấy chữ ở đây. Chọn Gõ đè lên để viết chữ mới.",
+"Read text here": "Đọc chữ ở đây",
+"This editor runs in your browser and needs JavaScript. Turn JavaScript on for this site, then reload the page.": "Trình chỉnh sửa này chạy trong trình duyệt và cần JavaScript. Hãy bật JavaScript cho trang này rồi tải lại trang."
 }

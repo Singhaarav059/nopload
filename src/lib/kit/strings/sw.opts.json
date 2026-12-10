@@ -5682,5 +5682,9 @@
 "Couldn't put the picture back.": "Imeshindwa kurudisha picha.",
 "Replace with a picture": "Badilisha kwa picha",
 "Fewer tools": "Zana chache",
-"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Bofya maandishi yoyote kuyabadilisha huku sura yake ikibaki. Bofya nembo au picha kuibadilisha."
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Bofya maandishi yoyote kuyabadilisha huku sura yake ikibaki. Bofya nembo au picha kuibadilisha.",
+"Double-click to edit the words in it.": "Bofya mara mbili kuhariri maneno yaliyomo.",
+"No words found there. Choose Type over it to write new ones.": "Hakuna maneno yaliyopatikana hapa. Chagua Andika juu yake kuandika mapya.",
+"Read text here": "Soma maandishi hapa",
+"This editor runs in your browser and needs JavaScript. Turn JavaScript on for this site, then reload the page.": "Kihariri hiki kinafanya kazi kwenye kivinjari chako na kinahitaji JavaScript. Washa JavaScript kwa tovuti hii, kisha pakia upya ukurasa."
 }

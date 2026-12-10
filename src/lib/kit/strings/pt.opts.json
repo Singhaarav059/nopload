@@ -5682,5 +5682,9 @@
 "Couldn't put the picture back.": "Não foi possível devolver a imagem.",
 "Replace with a picture": "Substituir por uma imagem",
 "Fewer tools": "Menos ferramentas",
-"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Clique em qualquer texto para o alterar mantendo o aspeto. Clique num logótipo ou foto para o substituir."
+"Click any text to change it, keeping its look. Click a logo or photo to replace it.": "Clique em qualquer texto para o alterar mantendo o aspeto. Clique num logótipo ou foto para o substituir.",
+"Double-click to edit the words in it.": "Clique duas vezes para editar as palavras nele.",
+"No words found there. Choose Type over it to write new ones.": "Não foram encontradas palavras aqui. Escolha Escrever por cima para escrever novas.",
+"Read text here": "Ler o texto aqui",
+"This editor runs in your browser and needs JavaScript. Turn JavaScript on for this site, then reload the page.": "Este editor funciona no seu navegador e precisa de JavaScript. Ative o JavaScript para este site e recarregue a página."
 }
