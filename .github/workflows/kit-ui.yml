@@ -1,17 +1,9 @@
 name: Kit UI
-# Full browser coverage without sending hundreds of requests to the public host.
+# WebKit route and workflow coverage on a loopback static preview.
 on:
   workflow_dispatch:
   push:
     branches: [dot/nopload-kit-webkit-verification]
-    paths:
-      - '.github/workflows/kit-ui.yml'
-      - 'src/lib/kit/**'
-      - 'src/components/kit/**'
-      - 'scripts/serve-static.mjs'
-      - 'tests/qa/**'
-      - 'tests/e2e/**'
-      - 'package-lock.json'
 
 permissions:
   contents: read
