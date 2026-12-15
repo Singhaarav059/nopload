@@ -361,6 +361,14 @@ const EXTRA = {
     { name: "WebP: EXIF and XMP chunks dropped, picture bytes kept", spec: { files: ["exif.webp"] }, expect: (o) => { const x = find(o, "files")?.files?.[0]; const want = fileOf("photo.webp").length + 18; return x?.type === "image/webp" && x.size === want ? true : `${x?.type} ${x?.size} bytes (expected ${want})`; } }],
   "image-converter": [{ name: "BMP: transparency becomes white", spec: { files: ["alpha.png"], o: { to: "bmp" } }, expect: img((i) => i.last === "255,255,255", "white last pixel") }],
   "image-info": [{ name: "DPI from EXIF when there's no JFIF (25400/1000 per inch)", spec: { files: ["exif.jpg"] }, expect: has(/\| 25 \|/) }],
+  "exif-editor": [{ name: "writes the selected capture date to a JPEG", spec: { files: ["photo.jpg"], o: { date: "2024-05-06 14:30" } }, expect: (o) => {
+    const file = o?.files?.[0];
+    return file?.w === 640 && file?.h === 480 && /DateTimeOriginal=2024:05:06 14:30:00/.test(file.exif ?? "") || `unexpected JPEG metadata: ${file?.exif}`;
+  } }],
+  "video-splitter": [{ name: "splits a short clip into two exact parts", spec: { files: ["clip.mp4"], o: { how: "parts", parts: 2, vmode: "exact" } }, expect: (o) => {
+    const files = o?.files ?? [];
+    return files.length === 2 && files.every((f) => f.w === 320 && f.h === 240 && Math.abs(f.duration - 1.5) < 0.15) || `unexpected split: ${files.map((f) => `${f.w}×${f.h} / ${f.duration} s`).join(", ")}`;
+  } }],
   "compress-image-to-kb": [{ name: "says when 2 KB can't be reached", spec: { files: ["huge.jpg"], o: { kb: 2 } }, expect: (o) => { const i = find(o, "image"); return !i ? `got ${o.kind}` : i.size <= 2048 || /couldn't get under/.test(i.note ?? "") ? true : `${i.size} bytes, note: ${i.note}`; } }],
   "base64-to-image": [{ name: "charset before ;base64", spec: { text: `data:image/svg+xml;charset=utf-8;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#f00"/></svg>').toString("base64")}` }, expect: img((i) => i.w === 40 && i.h === 20 && i.last === "255,0,0", "40×20 red") },
     { name: "percent-encoded SVG (no ;base64)", spec: { text: `data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="#00f"/><text>é</text></svg>')}` }, expect: img((i) => i.w === 40 && i.h === 20 && i.last === "0,0,255", "40×20 blue") }],

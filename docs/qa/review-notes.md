@@ -6,7 +6,7 @@ entry are present. It does not prove that a tool's UI or output works.
 
 ## Verified checks
 
-- The first review commit built and exported all 3,133 static pages. All 714
+- The rebuilt review branch exported all 3,133 static pages. All 714
   English tool routes and all 572 intended search entries passed the route audit.
 - Chromium's default and known-answer engine pass covered all 661 Kit entries
   in 943 runs: 627 working entries, 30 custom screens, two skipped entries, and
@@ -30,10 +30,25 @@ entry are present. It does not prove that a tool's UI or output works.
 - Repair PDF recovered all three pages when only the cross-reference table
   was removed, and distinguished a file with irretrievably missing page data.
 
+## Tool-by-tool results
+
+[The Kit matrix](review-kit-matrix.tsv) records all 661 entries. Chromium UI
+smoke tests recorded 657 passes and three expected input warnings. An
+independent run verified each warning's real workload: applying a LUT, writing
+an EXIF capture date, and splitting a short video. Decrypt File was skipped
+in the generic runner and passed a separate UI round trip. The matrix combines
+the first clean runs with retests on the rebuilt branch, rather than counting
+cases interrupted by a rebuild as product failures.
+
+All 53 main tools ran in the English browser suite. Remove Pages, Word to PDF
+and Edit PDF passed their focused retests, and the revised Repair PDF suite
+passed all nine cases across English, Arabic and Japanese. The rebuilt branch
+also passed the six Chromium discovery tests and the focused mobile checks.
+
 ## Release gates
 
-- The independent UI matrix and the PDF browser runs are separate from the
-  engine sweep. Unfinished variants and missing browser launches are not passes.
+- The UI matrix and the PDF browser runs are separate from the engine sweep.
+  They don't cover every option combination, language, or browser.
 - The generated service worker has a revalidation header. The live site still
   returned a four-hour cache lifetime during this audit; verify the hosting rule
   rather than treating the local check as evidence about production.

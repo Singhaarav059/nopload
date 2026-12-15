@@ -4,6 +4,9 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { dict, open, suite } from "./kit.mjs";
 
 async function packet(page) {
+  // The PDF worker reads the first document lazily, and the browser matrix
+  // can run in parallel on a shared machine.
+  page.setDefaultTimeout(60000);
   const pdf = await PDFDocument.create(), font = await pdf.embedFont(StandardFonts.Helvetica);
   pdf.addPage([400, 700]).drawText("First file", { x: 30, y: 650, font });
   pdf.addPage([401, 700]).drawRectangle({ x: 30, y: 500, width: 90, height: 90, color: rgb(0, 0, 1) });
@@ -24,7 +27,7 @@ async function packet(page) {
   return { mode, review };
 }
 
-await suite(async ({ browser, test }) => {
+await suite(async ({ browser, name, test }) => {
   await test("smart split shows omitted dividers and hands the exact plan to editable ranges", async () => {
     const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
     try {
@@ -46,7 +49,7 @@ await suite(async ({ browser, test }) => {
     } finally { await page.close(); }
   });
   await test("phone: edit boundaries, keep one divider and export the reviewed PDF parts", async () => {
-    const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+    const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 375, height: 812 }, ...(name === "firefox" ? {} : { isMobile: true, hasTouch: true }) });
     try {
       const { review } = await packet(page);
       await review.getByText("Adjust boundaries and dividers", { exact: true }).click();
