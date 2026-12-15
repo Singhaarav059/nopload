@@ -15,6 +15,7 @@ import { batchReport } from "@/lib/kit/batch-report";
 import { rememberRecent } from "@/lib/kit/tool-history";
 import { Machine } from "@/components/Machine";
 import { ResultGallery } from "@/components/ResultGallery";
+import { useDisplayUrl } from "@/components/useDisplayUrl";
 import { accepts, clearHandoff, peekHandoff } from "./handoff";
 import { Tray, trayId, type FileState } from "./Tray";
 import { WaveSelect } from "./WaveSelect";
@@ -961,10 +962,10 @@ function CssOut({ css, preview, inner }: { css: string; preview: string; inner?:
 }
 
 function MediaOut({ kind, blob, name, note }: { kind: "image" | "audio" | "video"; blob: Blob; name: string; note?: string }) {
-  const url = useUrl(blob);
+  const { url, unavailable } = useDisplayUrl(blob, name);
   return (
     <div className="card grid gap-3 p-4">
-      {kind === "image" && (
+      {kind === "image" && !unavailable && (
         // eslint-disable-next-line @next/next/no-img-element
         <div className="checker grid min-h-[200px] place-items-center overflow-hidden rounded-2xl p-3">{url && <img src={url} alt="Result" className="max-h-[min(560px,48svh)] max-w-full rounded-lg object-contain" />}</div>
       )}

@@ -77,6 +77,81 @@ function shrink(c: OffscreenCanvas, w: number, h: number): OffscreenCanvas {
   return s;
 }
 
+// Bound effect readback and CPU work on large selections; the existing
+// high-quality half steps make any required coarser reduction first.
+function samples(c: OffscreenCanvas): OffscreenCanvas {
+  const limit = 1_048_576;
+  const scale = Math.min(1, Math.sqrt(limit / (c.width * c.height)));
+  return scale < 1 ? shrink(c, Math.max(1, Math.floor(c.width * scale)), Math.max(1, Math.floor(c.height * scale))) : c;
+}
+
+// Average every sample in a tile instead of using the canvas resize filter.
+// Even after a resize, the sampler must not turn fine lines back into a sharp pattern.
+function mosaic(c: OffscreenCanvas, w: number, h: number): OffscreenCanvas {
+  const src = samples(c);
+  const sw = src.width, sh = src.height, tw = Math.min(sw, w), th = Math.min(sh, h);
+  const rgba = src.getContext("2d")!.getImageData(0, 0, sw, sh).data;
+  const out = new OffscreenCanvas(tw, th), og = out.getContext("2d")!, image = og.createImageData(tw, th);
+  for (let y = 0; y < th; y++) {
+    const y0 = Math.floor(y * sh / th), y1 = Math.floor((y + 1) * sh / th);
+    for (let x = 0; x < tw; x++) {
+      const x0 = Math.floor(x * sw / tw), x1 = Math.floor((x + 1) * sw / tw);
+      let r = 0, g = 0, b = 0, a = 0;
+      for (let j = y0; j < y1; j++) for (let i = 4 * (j * sw + x0), end = 4 * (j * sw + x1); i < end; i += 4) {
+        const alpha = rgba[i + 3];
+        r += rgba[i] * alpha; g += rgba[i + 1] * alpha; b += rgba[i + 2] * alpha; a += alpha;
+      }
+      const i = 4 * (y * tw + x);
+      if (a) { image.data[i] = r / a; image.data[i + 1] = g / a; image.data[i + 2] = b / a; }
+      image.data[i + 3] = a / ((x1 - x0) * (y1 - y0));
+    }
+  }
+  og.putImageData(image, 0, 0);
+  return out;
+}
+
+// One moving average through rows or columns of premultiplied RGBA. The
+// resolution is bounded before this runs; the cost does not grow with radius.
+function boxPass(inBytes: Uint8ClampedArray, outBytes: Uint8ClampedArray, w: number, h: number, r: number, column: boolean) {
+  const lines = column ? w : h, length = column ? h : w, dx = 4 * (column ? w : 1), dy = 4 * (column ? 1 : w), n = 2 * r + 1;
+  for (let line = 0; line < lines; line++) {
+    const start = line * dy;
+    let R = 0, G = 0, B = 0, A = 0;
+    for (let i = -r; i <= r; i++) {
+      const p = start + Math.max(0, Math.min(length - 1, i)) * dx;
+      R += inBytes[p]; G += inBytes[p + 1]; B += inBytes[p + 2]; A += inBytes[p + 3];
+    }
+    for (let i = 0; i < length; i++) {
+      const p = start + i * dx;
+      outBytes[p] = R / n; outBytes[p + 1] = G / n; outBytes[p + 2] = B / n; outBytes[p + 3] = A / n;
+      const add = start + Math.min(length - 1, i + r + 1) * dx, sub = start + Math.max(0, i - r) * dx;
+      R += inBytes[add] - inBytes[sub]; G += inBytes[add + 1] - inBytes[sub + 1];
+      B += inBytes[add + 2] - inBytes[sub + 2]; A += inBytes[add + 3] - inBytes[sub + 3];
+    }
+  }
+}
+
+// A real low-pass blur when the canvas filter is unavailable. Downsizing and
+// stretching alone can keep the original high-contrast lines visible.
+function soften(c: OffscreenCanvas, radius: number): OffscreenCanvas {
+  const src = samples(c), w = src.width, h = src.height;
+  const pic = src.getContext("2d")!.getImageData(0, 0, w, h), rgba = pic.data;
+  for (let i = 0; i < rgba.length; i += 4) {
+    const a = rgba[i + 3] / 255;
+    rgba[i] *= a; rgba[i + 1] *= a; rgba[i + 2] *= a;
+  }
+  const avg = new Uint8ClampedArray(rgba.length);
+  boxPass(rgba, avg, w, h, Math.max(1, Math.round(radius * w / c.width)), false);
+  boxPass(avg, rgba, w, h, Math.max(1, Math.round(radius * h / c.height)), true);
+  for (let i = 0; i < rgba.length; i += 4) {
+    const a = rgba[i + 3] / 255;
+    if (a) { rgba[i] /= a; rgba[i + 1] /= a; rgba[i + 2] /= a; }
+  }
+  const out = new OffscreenCanvas(w, h);
+  out.getContext("2d")!.putImageData(pic, 0, 0);
+  return out;
+}
+
 // What's under a box so far, copied out (the canvas being drawn reads itself).
 function under(cv: Cv, r: Rect): OffscreenCanvas {
   const x = Math.floor(r.x), y = Math.floor(r.y), w = Math.max(1, Math.ceil(r.w)), h = Math.max(1, Math.ceil(r.h));
@@ -90,23 +165,25 @@ function blur(g: G, cv: Cv, o: BlurO) {
   g.save();
   g.beginPath(); g.rect(o.x, o.y, o.w, o.h); g.clip();
   if (o.mode === "redact") { g.fillStyle = o.color; g.fillRect(o.x, o.y, o.w, o.h); g.restore(); return; }
-  const m = o.mode === "blur" ? Math.ceil(o.amt * 3) : 0, src = grow(o, m);
-  const c = under(cv, src);
+  const m = o.mode === "blur" ? Math.ceil(o.amt * 3) : 0, q = grow(o, m);
+  const x = Math.floor(q.x), y = Math.floor(q.y);
+  const c = under(cv, { x, y, w: Math.ceil(q.x + q.w) - x, h: Math.ceil(q.y + q.h) - y });
+  // Replace the clipped area; compositing translucent filtered pixels over
+  // their unfiltered source would show details through the effect again.
+  g.clearRect(o.x, o.y, o.w, o.h);
   if (o.mode === "pixel") {
     const k = Math.max(2, o.amt), sw = Math.max(1, Math.round(c.width / k)), sh = Math.max(1, Math.round(c.height / k));
-    const s = shrink(c, sw, sh);
+    const s = mosaic(c, sw, sh);
     g.imageSmoothingEnabled = false;
-    g.drawImage(s, 0, 0, sw, sh, Math.floor(src.x), Math.floor(src.y), c.width, c.height);
+    g.drawImage(s, x, y, c.width, c.height);
   } else if (canFilter) {
     g.filter = `blur(${o.amt}px)`;
-    g.drawImage(c, Math.floor(src.x), Math.floor(src.y));
+    g.drawImage(c, x, y);
     g.filter = "none";
   } else {
-    // Without canvas filters: down and up twice, smoothly.
-    const k = Math.max(2, o.amt / 1.5), sw = Math.max(1, Math.round(c.width / k)), sh = Math.max(1, Math.round(c.height / k));
-    const s = shrink(c, sw, sh);
+    const s = soften(c, o.amt);
     g.imageSmoothingEnabled = true;
-    g.drawImage(s, 0, 0, sw, sh, Math.floor(src.x), Math.floor(src.y), c.width, c.height);
+    g.drawImage(s, x, y, c.width, c.height);
   }
   g.restore();
 }

@@ -130,9 +130,23 @@ export async function convert(file: Blob, o: VOpts, progress: (p: number) => voi
         ...(o.processedWidth ? { processedWidth: even(o.processedWidth), processedHeight: even(o.processedHeight ?? o.processedWidth) } : {}),
       } : {}),
     },
-    audio: o.audio?.discard ? { discard: true } : {
-      ...(o.audio?.codec ? { codec: o.audio.codec as "aac" } : {}), ...(o.audio?.bitrate ? { bitrate: o.audio.bitrate } : {}),
-      ...(o.audio?.channels ? { numberOfChannels: o.audio.channels } : {}), ...(o.audio?.sampleRate ? { sampleRate: o.audio.sampleRate } : {}),
+    audio: o.audio?.discard ? { discard: true } : async (track) => {
+      const codec = o.audio?.codec as import("mediabunny").AudioCodec | undefined;
+      let sampleRate = o.audio?.sampleRate;
+      // Opus has five valid encoder input rates. WebKit accepts 44.1 kHz but
+      // can flush an out-of-order final audio packet, which breaks WebM muxing.
+      // Leave existing Opus/Vorbis packets alone when they can be copied.
+      if (o.format === "webm" && (!codec || codec === "opus")) {
+        const sourceCodec = await track.getCodec();
+        if (codec === "opus" || sourceCodec !== "opus" && sourceCodec !== "vorbis") {
+          const rate = sampleRate ?? await track.getSampleRate();
+          if (![8000, 12000, 16000, 24000, 48000].includes(rate)) sampleRate = 48000;
+        }
+      }
+      return {
+        ...(codec ? { codec } : {}), ...(o.audio?.bitrate ? { bitrate: o.audio.bitrate } : {}),
+        ...(o.audio?.channels ? { numberOfChannels: o.audio.channels } : {}), ...(sampleRate ? { sampleRate } : {}),
+      };
     },
     showWarnings: false,
   });

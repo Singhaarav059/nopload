@@ -479,36 +479,56 @@ for (const engine of engines()) {
 
   await t("http-client: GET a mocked API, no cookies sent", async (page) => {
     let seen;
-    await page.route("https://api.qa-mock.test/**", async (r) => {
-      seen = r.request().headers();
-      await r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ ok: true, n: 42 }) });
-    });
-    await page.goto(base + "/en/http-client");
-    await hydrated(page, "http-client");
-    const s = scope(page, "http-client");
-    const url = s.getByPlaceholder(/https:\/\//).first();
-    await url.fill("https://api.qa-mock.test/v1/items?x=1");
-    await s.getByLabel(/Headers/).fill("Authorization: Bearer qa-secret-123\nAccept: application/json");
-    await s.getByRole("button", { name: "Send" }).click();
-    await page.waitForTimeout(1500);
-    // The history in localStorage keeps the header name but never the secret.
-    const stored = await page.evaluate(() => Object.keys(localStorage).map((k) => localStorage.getItem(k)).join(" "));
-    must(!stored.includes("qa-secret-123"), "the Authorization value was saved in localStorage");
-    must(stored.includes("Accept: application/json"), "request history wasn't saved");
-    const txt = (await s.innerText()) + (await s.locator("textarea").evaluateAll((a) => a.map((x) => x.value).join(" ")));
-    // WebKit sends cross-origin requests through the machine's proxy before Playwright can mock them.
-    if (!seen && /didn't go through/.test(txt)) return { ok: "skip", detail: "the mock wasn't reached in this browser (request went to the network proxy); the page showed its CORS/unreachable message" };
-    must(/200/.test(txt) && /42/.test(txt), `response not shown: ${txt.slice(0, 200)}`);
-    must(seen && !seen.cookie, `cookie header sent: ${seen?.cookie}`);
-    must(seen.authorization === "Bearer qa-secret-123", "the Authorization header wasn't sent");
-    return "200 + JSON body shown, no cookie header, secret header sent but not kept in history";
+    // The Linux WebKit proxy can handle a cross-origin preflight before its
+    // interception hook. Test its real request controls against a same-origin
+    // mock. The Chromium case still tests cross-origin request/response.
+    const endpoint = engine === "webkit" ? base + "/__qa-http/v1/items?x=1" : "https://api.qa-mock.test/v1/items?x=1";
+    const probeCookie = "kit-qa-cookie";
+    await ctx.addCookies([{ name: probeCookie, value: "stay-in-the-browser", url: new URL(endpoint).origin }]);
+    try {
+      await page.route((url) => url.href === endpoint, async (r) => {
+        seen = await r.request().allHeaders();
+        await r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ ok: true, n: 42 }) });
+      });
+      await page.goto(base + "/en/http-client");
+      await hydrated(page, "http-client");
+      const s = scope(page, "http-client");
+      const url = s.getByPlaceholder(/https:\/\//).first();
+      await url.fill(endpoint);
+      await s.getByLabel(/Headers/).fill("Authorization: Bearer qa-secret-123\nAccept: application/json");
+      await s.getByRole("button", { name: "Send" }).click();
+      await s.getByText(/200/).first().waitFor({ timeout: 10000 });
+      // The history keeps the header name but never the secret.
+      const stored = await page.evaluate(() => Object.keys(localStorage).map((k) => localStorage.getItem(k)).join(" "));
+      must(!stored.includes("qa-secret-123"), "the Authorization value was saved in localStorage");
+      must(stored.includes("Accept: application/json"), "request history wasn't saved");
+      const txt = (await s.innerText()) + (await s.locator("textarea").evaluateAll((a) => a.map((x) => x.value).join(" ")));
+      must(/200/.test(txt) && /42/.test(txt), "response not shown: " + txt.slice(0, 200));
+      must(seen && !seen.cookie, "cookie header sent: " + (seen?.cookie ?? "none; mock not reached"));
+      must(seen.authorization === "Bearer qa-secret-123", "the Authorization header wasn't sent");
+      return engine + " mock: 200 + JSON shown; synthetic cookie omitted, secret header not kept";
+    } finally {
+      await ctx.clearCookies({ name: probeCookie });
+    }
   });
 
   await t("http-client: other pages can't connect out (CSP)", async (page) => {
+    const endpoint = "https://api.qa-mock.test/x";
+    let intercepted = false;
+    await page.route(endpoint, async (route) => { intercepted = true; await route.fulfill({ status: 200, body: "local mock" }); });
     await page.goto(base + "/en/json-formatter");
-    const r = await page.evaluate(() => fetch("https://api.qa-mock.test/x").then(() => "fetched", (e) => "blocked: " + e.message));
-    must(/blocked/.test(r), r);
-    return r;
+    const why = await page.evaluate((url) => new Promise((done) => {
+      const timer = setTimeout(() => done("no connect-src event"), 5000);
+      document.addEventListener("securitypolicyviolation", (evt) => {
+        if (evt.violatedDirective === "connect-src" && evt.blockedURI && url.startsWith(evt.blockedURI)) {
+          clearTimeout(timer);
+          done("blocked by connect-src");
+        }
+      });
+      void fetch(url).catch(() => {});
+    }), endpoint);
+    must(why === "blocked by connect-src" && !intercepted, why);
+    return why;
   });
 
   await t("csv-studio: load, sort, delete row, add row, export", async (page) => {
@@ -516,24 +536,24 @@ for (const engine of engines()) {
     await hydrated(page, "csv-studio");
     const s = scope(page, "csv-studio");
     await s.locator(FILE_IN).first().setInputFiles(join(FX, "data.csv"));
-    await page.waitForTimeout(500);
-    const rows0 = await s.locator("tbody tr").count();
+    const rows = s.locator("tbody tr");
+    await rows.filter({ has: page.getByText("Chloé", { exact: true }) }).waitFor();
+    must(await rows.count() === 5, "CSV fixture should have five loaded rows");
     await s.getByRole("button", { name: "Sort by amount" }).click();
-    const del = s.locator("tbody tr").first().locator("button[aria-label^='Delete row']");
-    const keyboardReachable = await del.isVisible();
-    await s.locator("tbody tr").first().hover();
-    await del.click();
+    const ben = rows.filter({ has: page.getByText("Ben", { exact: true }) });
+    const del = ben.getByRole("button", { name: /^Delete row/ });
+    await del.focus();
+    const size = await del.boundingBox();
+    must(await del.evaluate((b) => b === document.activeElement) && size?.width > 8, "the delete button is not surfaced on keyboard focus");
+    await page.keyboard.press("Enter");
+    await ben.waitFor({ state: "detached" });
     await s.getByRole("button", { name: "Add row" }).click();
-    const rows1 = await s.locator("tbody tr").count();
-    const exp = s.getByRole("button", { name: "CSV", exact: true });
-    let csv = "";
-    if (await exp.count()) { const f = await dl(page, () => exp.click(), dir); csv = readFileSync(f, "utf8"); }
-    must(rows0 === 5, `${rows0} rows loaded, expected 5`);
-    must(rows1 === rows0, `rows after delete+add: ${rows1}`);
-    must(!csv || /"Dev, Jr"/.test(csv) || !/Dev/.test(csv), `export lost quoting: ${JSON.stringify(csv.slice(0, 260))}`);
-    must(!csv || csv.trim().split("\n").length === 6, `export has ${csv.trim().split("\n").length} lines: ${JSON.stringify(csv.slice(0, 260))}`);
-    const detail = `5 rows; delete+add ok; export ${csv ? csv.split("\n").length + " lines" : "not found"}`;
-    return keyboardReachable ? detail : { ok: "warn", detail: `${detail}; delete-row button is display:none until hover (not keyboard reachable)` };
+    must(await rows.count() === 5, "deleting and adding a row should restore the row count");
+    const f = await dl(page, () => s.getByRole("button", { name: "CSV", exact: true }).click(), dir);
+    const csv = readFileSync(f, "utf8");
+    must(csv.includes('"Dev, Jr"') && !csv.includes("Ben,Leeds"), "CSV lost quoting or the deleted row is still present");
+    must(csv.trim().split("\n").length === 6, `expected six exported lines, got ${csv.trim().split("\n").length}`);
+    return "5 rows; keyboard deleted Ben, added a row, exported 6 lines with CSV quoting intact";
   });
 
   for (const [slug, code, expect] of [
@@ -582,15 +602,15 @@ for (const engine of engines()) {
     await s.locator("textarea").first().fill(cipher);
     await s.locator("input[type=password], input[type=text], input:not([type])").first().fill("correct horse");
     if (await s.getByRole("button", { name: /^(Run|Decrypt)/ }).count()) await s.getByRole("button", { name: /^(Run|Decrypt)/ }).first().click();
-    await page.waitForTimeout(2500);
-    const plain = await s.locator("section").innerText().then(async (x) => x + (await s.locator("section textarea").inputValue().catch(() => "")));
+    const plain = await s.locator(".kw-out textarea").inputValue({ timeout: 15000 });
     must(plain.includes("Ünïcødé secret 😀 مرحبا"), `decrypted: ${plain.slice(0, 80)}`);
     // Wrong password is refused with a message.
     await s.locator("input[type=password], input[type=text], input:not([type])").first().fill("wrong");
     if (await s.getByRole("button", { name: /^(Run|Decrypt)/ }).count()) await s.getByRole("button", { name: /^(Run|Decrypt)/ }).first().click();
-    await page.waitForTimeout(2500);
-    const bad = await s.locator("section").innerText();
-    must(!bad.includes("Ünïcødé secret"), "wrong password decrypted");
+    const alert = s.locator(".kw-out").getByRole("alert");
+    await alert.waitFor({ timeout: 15000 });
+    const bad = await alert.innerText();
+    must(/Wrong password/.test(bad) && !(await s.locator(".kw-out textarea").count()), "wrong password did not replace the decrypted output with an explanation");
     return `round trip ok; wrong password: "${bad.slice(0, 60)}"`;
   });
 

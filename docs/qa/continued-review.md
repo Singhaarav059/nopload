@@ -75,9 +75,54 @@ retry works inside the same batch rather than requiring the completed files to r
 - Two Chromium Page Board swipes on the review preview rotated and removed the expected pages. The updated component also passed an isolated real pointer-on-image test for removing and restoring a thumbnail, while keyboard selection still worked. In the actual Edit PDF route, Arabic, Shift-JIS, vertical, and Type 1 text were edited, saved, and read back.
 - A separate isolated Chromium Kit engine run recorded 236 passing nondefault choices from six families. It was not an end-to-end site test: sixteen asset-dependent defaults could not be validated in the standalone fixture origin, and custom screens were outside that pass.
 
-## Open
+## Closing the browser and Kit checks
 
-Full desktop/mobile/browser coverage and individualized verification of the remaining tools
-are not complete. English OCR and Chromium session restoration have passed; broader
-cross-browser results remain open. The main-tool matrix and route audit
-does not establish either option coverage or parity in other languages and browsers.
+- **Sign PDF:** start opening the picked PDF alongside the lazy editor, instead
+  of waiting for the editor to mount before reporting a password error. The
+  [three browser suites](https://github.com/Singhaarav059/nopload/actions/runs/49577978881)
+  passed the original 2,000 ms gate. WebKit showed the notice in 469 ms in that
+  run, including the correct file name and Unlock PDF link; a normal second
+  selection opened without leaving the old alert behind.
+- **Edit PDF:** pages near the scroll viewport share one observer. A fast scroll
+  defers new canvas and model work; a stale render is cancelled. That brought
+  WebKit's 200-page scroll from 56.38 ms to 29.20 ms median but left it above budget.
+  Removing blurred paper shadows and the scroller's rounded clipping passed
+  the original 20 ms median and 50 ms p95 budgets in
+  [two clean WebKit runs](https://github.com/Singhaarav059/nopload/actions/runs/49583237081).
+  Both edited page 150 and verified the downloaded PDF.
+- **Kit UI:** the [Kit UI workflow](https://github.com/Singhaarav059/nopload/actions/workflows/kit-ui.yml)
+  shards the actual static build on localhost in Chromium and WebKit. The
+  coverage gate checks the exact registry against each shard, rejects missing,
+  duplicate or unexpected results, and separates default workflows from
+  rendering custom workspaces. It requires the dedicated successful
+  Encrypt File → Decrypt File round trip. Linux WebKit's unavailable video
+  recorder is recorded specifically for Video Speed Changer, not counted as
+  a completed conversion. Custom media capture requires an actual device or
+  suitable fixture; the headless WebKit run does not simulate one.
+- **Real input pairs:** the new checks send PDFs, DOCX, XLSX and the advertised
+  media container into the controls the browser actually renders. They check
+  extracted content or probe the actual downloaded format and streams.
+  PDF-to-Text's earlier timeout was an unfed upload control, not an extractor
+  failure. Word-to-Markdown uses Mammoth's browser bundle without allowing
+  string evaluation in the site policy. WebKit MP4-to-WebM now converts the
+  44.1 kHz input soundtrack to 48 kHz Opus instead of failing the mux; FFprobe
+  confirmed video and audio in the three-second result. Compatible Opus packets
+  were unchanged in a before/after engine check.
+- **Output previews and names:** show the embedded PNG from ICNS and decode
+  TGA for the gallery and lightbox; downloads keep the original native bytes.
+  Dedicated browser checks verify dimensions and PNG payloads for ICNS,
+  and transparency, colors and native encoding for TGA. Base64 plain text
+  downloads as `file.txt`, with its content and an explicit filename unchanged.
+- **Image Editor:** Pixels uses deterministic tile averages and the fallback
+  Blur performs a real separable blur. On synthetic browser exports after a
+  resize, both modes kept the exact rectangle, lowered contrast inside its
+  corners, and left uncovered stripes unchanged. These are image effects;
+  sensitive content should be covered with opaque redaction instead.
+- **Gallery controls:** the targeted desktop/phone checks use the actual
+  options disclosure, mobile settings sheet, keyboard drag handle and name
+  controls. A real pointer click after ordinary scrolling and separate
+  keyboard navigation were verified without increasing timeouts.
+
+The matrix checks each English Kit route and its default workflow or dedicated
+workspace. It does not claim every option combination, every locale, or
+physical camera/microphone coverage.

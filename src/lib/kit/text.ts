@@ -858,7 +858,9 @@ const defaultsOf = (t: KitTool): Vals => Object.fromEntries((t.opts ?? []).map((
         text = typeof r === "object" && "parts" in r ? r.parts.map((p) => (typeof p === "object" && "text" in p ? p.text : "")).join("") : typeof r === "string" ? r : "";
         from = "text";
       } else {
-        const mammoth = await import("mammoth");
+        // The packaged browser bundle avoids Next’s Node util/assert shims.
+        // Their generator feature probe attempts string evaluation in WebKit.
+        const { default: mammoth } = await import("mammoth/mammoth.browser.min.js");
         text = (await mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() })).value;
         from = "html";
       }

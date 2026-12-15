@@ -76,15 +76,16 @@ for (const engine of engines()) {
     });
   };
 
-  // Stripes under a blur: resizing the picture must keep the blur over all of them
-  // (it was scaled twice, so half the size left a blur a quarter as big).
-  await t("image editor: a blur still hides all it covered after a resize", async (page) => {
+  // Resize the same tight mask in the two modes, not the toolbar default
+  // twice. Compare the covered corners and an untouched control strip.
+  for (const mode of ["Pixels", "Blur"]) await t(`image editor: ${mode} still obscures the covered area after resize`, async (page) => {
     await page.goto(`${base}/en/image-editor`, { waitUntil: "networkidle" });
     // 800 × 400, white, with black stripes 3 px apart over 200..600 × 100..300.
     const stripes = await page.evaluate(async () => {
       const c = new OffscreenCanvas(800, 400), g = c.getContext("2d");
       g.fillStyle = "#fff"; g.fillRect(0, 0, 800, 400); g.fillStyle = "#000";
       for (let x = 200; x < 600; x += 6) g.fillRect(x, 100, 3, 200);
+      for (let x = 24; x < 96; x += 6) g.fillRect(x, 100, 3, 200);
       return [...new Uint8Array(await (await c.convertToBlob({ type: "image/png" })).arrayBuffer())];
     });
     await page.locator("input[type=file]").first().setInputFiles({ name: "stripes.png", mimeType: "image/png", buffer: Buffer.from(stripes) });
@@ -93,15 +94,26 @@ for (const engine of engines()) {
     await page.waitForTimeout(300);
     const c = await cv.boundingBox();
     await page.keyboard.press("b");
+    const hideWith = page.getByRole("group", { name: "Hide with" });
+    const choice = hideWith.getByRole("button", { name: mode, exact: true });
+    await choice.click();
+    must(await choice.getAttribute("aria-pressed") === "true", `${mode} was not selected`);
     await page.mouse.move(c.x + c.width * 0.24, c.y + c.height * 0.23);
     await page.mouse.down();
     await page.mouse.move(c.x + c.width * 0.76, c.y + c.height * 0.77, { steps: 5 });
     await page.mouse.up();
+    const mask = () => page.evaluate(() => window.__shot.doc().objects.find((o) => o.kind === "blur"));
+    const before = await mask();
+    must(before?.mode === (mode === "Pixels" ? "pixel" : "blur") && before.w > 400 && before.h > 200,
+      `${mode} mask was not placed: ${JSON.stringify(before)}`);
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await page.locator(".shot-side").getByLabel("Width", { exact: true }).fill("400");
     await page.locator(".shot-side").getByRole("button", { name: "Apply", exact: true }).click();
-    await page.waitForTimeout(300);
+    await page.waitForFunction(() => window.__shot?.doc().w === 400 && window.__shot.doc().h === 200);
+    const after = await mask();
+    must(after?.mode === before.mode && ["x", "y", "w", "h"].every((k) => Math.abs(after[k] - before[k] / 2) < 1),
+      `resize moved or shrank the mask: ${JSON.stringify(after)}`);
     await page.getByRole("button", { name: "Export" }).click();
     const dlg = page.getByRole("dialog", { name: "Export" });
     await dlg.locator("[data-size]").filter({ hasText: /KB|MB/ }).waitFor({ timeout: 30000 });
@@ -109,15 +121,16 @@ for (const engine of engines()) {
     await dlg.getByRole("button", { name: /^Save PNG/ }).click();
     const src = `data:image/png;base64,${readFileSync(await (await dl).path()).toString("base64")}`;
     // The stripes' corners (now 100..300 × 50..150): blurred, so near grey, not black and white.
-    const { w, h, corners } = await page.evaluate(async (u) => {
+    const { w, h, corners, outside } = await page.evaluate(async (u) => {
       const bm = await createImageBitmap(await (await fetch(u)).blob()), c = new OffscreenCanvas(bm.width, bm.height), g = c.getContext("2d");
       g.drawImage(bm, 0, 0);
       const spread = (x0, y0) => { const d = g.getImageData(x0, y0, 8, 8).data; let lo = 255, hi = 0; for (let i = 0; i < d.length; i += 4) { lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); } return hi - lo; };
-      return { w: bm.width, h: bm.height, corners: [[106, 56], [286, 56], [106, 136], [286, 136]].map(([x, y]) => spread(x, y)) };
+      return { w: bm.width, h: bm.height, corners: [[106, 56], [286, 56], [106, 136], [286, 136]].map(([x, y]) => spread(x, y)), outside: spread(18, 68) };
     }, src);
     must(w === 400 && h === 200, `saved ${w} × ${h}`);
-    must(corners.every((s) => s < 120), `stripes show at the blur's corners: contrast ${corners.join(", ")}`);
-    return `corners' contrast ${corners.join(", ")} (stripes are 255)`;
+    must(corners.every((s) => s < 120), `stripes show at the ${mode} corners: contrast ${corners.join(", ")}`);
+    must(outside > 200, `untouched control stripes were changed: contrast ${outside}`);
+    return `${mode} corner contrast ${corners.join(", ")}; untouched control ${outside}`;
   });
 
   await t("document editor: a new name and landscape are kept, with no typing after", async (page) => {
