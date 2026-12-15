@@ -8,6 +8,7 @@
 // are made only when they scroll into view, so hundreds of frames or pages stay
 // light; there is no cap on how many are shown.
 
+import { sourceFolder } from "@/lib/kit/source-path";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, FileArchive, FileText, Film, Grid2x2, List, Music, Pencil, Share2, Trash2, Undo2, X, ZoomIn, ZoomOut } from "lucide-react";
@@ -169,7 +170,8 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
   const chosen = useMemo(() => list.filter((i) => sel.has(i.id)), [list, sel]);
   const chosenBytes = chosen.reduce((a, i) => a + i.blob.size, 0);
   const tooBig = chosen.length > ZIP_FILES || chosenBytes > ZIP_BYTES;
-  const hasFolders = list.some((i) => i.folder);
+  const folderOf = (item: GalleryItem) => item.folder ?? sourceFolder(item.original);
+  const hasFolders = list.some((i) => folderOf(i));
   const images = chosen.filter((i) => kindOf(i) === "image");
   const canShare = typeof navigator !== "undefined" && !!navigator.canShare && chosen.length > 0 && (() => { try { return navigator.canShare({ files: chosen.map((i) => new File([i.blob], i.name, { type: i.blob.type })) }); } catch { return false; } })();
 
@@ -192,7 +194,7 @@ export function ResultGallery({ items, zipName, note, extra, tool = "", naming: 
     try {
       const { zipBlob } = await import("@/lib/zipstream");
       const text = /\.(md|txt|csv|tsv|html?|json|xml|svg|css|js|srt|vtt)$/i;
-      save(await zipBlob(chosen.map((i) => ({ name: folders && i.folder ? `${i.folder}/${i.name}` : i.name, blob: i.blob, level: squeeze || text.test(i.name) ? 6 : 0 })), (f) => setZipping(f)), `${name.trim() || "files"}.zip`);
+      save(await zipBlob(chosen.map((i) => ({ name: folders && folderOf(i) ? `${folderOf(i)}/${i.name}` : i.name, blob: i.blob, level: squeeze || text.test(i.name) ? 6 : 0 })), (f) => setZipping(f)), `${name.trim() || "files"}.zip`);
     } finally {
       setZipping(null);
     }
@@ -339,6 +341,7 @@ function ItemRow({ item, renaming, onRename, onStartRename, onRemove, compact = 
       ) : (
         <span className={`min-w-0 flex-1 ${compact ? "basis-full px-0.5" : ""}`} title={item.detail ? `${item.name} · ${item.detail}` : item.name}>
           <span className="block truncate font-mono">{item.name}</span>
+          {(item.folder ?? sourceFolder(item.original)) && <span className="block truncate text-[11px] text-muted" data-result-folder title={item.folder ?? sourceFolder(item.original)}>{item.folder ?? sourceFolder(item.original)}</span>}
           {item.detail && <span className={`block text-muted ${compact ? "truncate text-[12px]" : "text-[12px]"}`} data-file-note>{item.detail}</span>}
         </span>
       )}

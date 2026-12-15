@@ -29,6 +29,8 @@ const SUITES = [
   ["kit-ui (every kit page)", ["tests/qa/kit-ui.mjs", "--browsers", browsers]],
   ["search (kit and main tools: synonyms, word order)", ["tests/qa/kit-search.mjs"]],
   ["directory grouping and synonyms", ["--test", "tests/qa/catalog-piles.mjs"]],
+  ["folder inputs, archive paths and batch report", ["--test", "tests/qa/source-folders.mjs", "tests/qa/batch-report.mjs"]],
+  ["mobile settings and folder batch workflow", ["tests/qa/batch-workspace.mjs", ...browsers.split(",")]],
   ["directory layout and controls", ["tests/qa/catalog-desk.mjs", "--browsers", browsers]],
   ["large text and Markdown diffs", ["--test", "tests/qa/text-diff.mjs"]],
   ["calendar arithmetic and working-day ranges", ["--test", "tests/add-calendar.mjs"]],

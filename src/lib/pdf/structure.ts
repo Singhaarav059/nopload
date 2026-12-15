@@ -155,20 +155,16 @@ export function parseOutline(text: string, pages: number): OutlineItem[] | null 
 
 export async function bookmarks(file: File, o: { mode: string; depth: number; list?: string }, progress?: Progress): Promise<Output[]> {
   const { doc, bytes } = await openForEdit(await bytesOf(file), file.name);
-  const typed = o.mode === "list" ? parseOutline(o.list ?? "", doc.getPageCount()) : undefined;
-  if (typed === null) throw new PdfError("bad_outline", file.name);
+  const items = o.mode === "list" ? parseOutline(o.list ?? "", doc.getPageCount())
+    : o.mode === "remove" ? [] : await headingOutline(bytes, Math.max(1, Math.min(6, o.depth || 3)), progress);
+  if (items === null) throw new PdfError("bad_outline", file.name);
+  const name = `${baseName(file.name)}-bookmarks.pdf`;
+  // An empty detection result is not an instruction to erase navigation.
+  if (o.mode !== "remove" && !items.length) return [{ name, blob: file, note: "bookmarks:0" }];
   doc.catalog.delete(N("Outlines"));
   if (doc.catalog.get(N("PageMode")) === N("UseOutlines")) doc.catalog.delete(N("PageMode"));
-  let count = 0;
-  if (typed) {
-    count = countItems(typed);
-    writeOutline(doc, typed);
-  } else if (o.mode !== "remove") {
-    const items = await headingOutline(bytes, Math.max(1, Math.min(6, o.depth || 3)), progress);
-    count = countItems(items);
-    writeOutline(doc, items);
-  }
-  return [{ name: `${baseName(file.name)}-bookmarks.pdf`, blob: pdfBlob(await save(doc)), note: o.mode === "remove" ? undefined : `bookmarks:${count}` }];
+  writeOutline(doc, items);
+  return [{ name, blob: pdfBlob(await save(doc)), note: o.mode === "remove" ? undefined : `bookmarks:${countItems(items)}` }];
 }
 
 const countItems = (items: OutlineItem[]): number => items.reduce((n, i) => n + 1 + countItems(i.children), 0);

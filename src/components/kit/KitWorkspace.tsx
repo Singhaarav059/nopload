@@ -1,7 +1,7 @@
 "use client";
 
 import { afterSettle } from "@/lib/later";
-import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { trackRun } from "@/lib/stats";
 import { savedSettings, saveSettings } from "@/lib/settings";
 
@@ -11,6 +11,7 @@ import type { FamilyId, KitTool, Opt, OptInfo, Out, OutFile, Vals } from "@/lib/
 import { bytes, filesOf, runKitTool, shownOpts, typedRange } from "@/lib/kit/types";
 export { typedRange };
 import { toCsv } from "@/lib/kit/lib/csv";
+import { batchReport } from "@/lib/kit/batch-report";
 import { rememberRecent } from "@/lib/kit/tool-history";
 import { Machine } from "@/components/Machine";
 import { ResultGallery } from "@/components/ResultGallery";
@@ -183,8 +184,6 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     if (r !== null) setText(r);
   };
   const [busy, setBusy] = useState(false);
-  // Whether the first run has ended, with a result or not.
-  const [ran, setRan] = useState(false);
   const [progress, setProgress] = useState(0);
   const job = useRef(0);
   // Generators and file tools that are cheap run by themselves too.
@@ -205,6 +204,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   }, [setBusy]);
   // firstOnly: try the settings on the first file before running them all.
   const [previewOf, setPreviewOf] = useState<File | null>(null);
+  const [lastBatch, setLastBatch] = useState<{ inputs: File[]; o: Vals; text: string; text2: string } | null>(null);
   // Batch tools: while on, changes run on the first file only, until "Process all".
   const [previewFirst, setPreviewFirst] = useState(false);
   function changeFiles(next: File[]) {
@@ -220,6 +220,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
       setLive({});
       setStopped(false);
       setPreviewOf(null);
+      setLastBatch(null);
       setPreviewFirst(false);
       setOut(null);
     }
@@ -231,6 +232,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     if (fileInput && !files.length) { setOut(null); return; }
     const use = firstOnly === true ? files.slice(0, 1) : files;
     setPreviewOf(firstOnly === true ? files[0] : null);
+    if (tool.perFile && use.length > 1) setLastBatch({ inputs: use, o: { ...o }, text, text2 });
     const id = ++job.current;
     ctl.current?.abort();
     const c = new AbortController();
@@ -259,7 +261,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     } catch (e) {
       if (id === job.current) setOut({ error: (e as Error)?.message || String(e) });
     } finally {
-      if (id === job.current) { setBusy(false); setRan(true); }
+      if (id === job.current) setBusy(false);
     }
   }, [tool, text, text2, files, o, fileInput, setBusy]);
 
@@ -280,42 +282,59 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     return st;
   }, [busy, out, files, fileInput, live, previewOf]);
 
-  // One failed file again, on its own; what it makes joins the results.
-  async function retry(f: File) {
-    if (!out || typeof out !== "object" || !("files" in out || "error" in out)) return;
+  // Retry an independent subset without replacing files that already worked.
+  const priorFiles = out && typeof out === "object" && "files" in out ? out.files : [];
+  const traceable = !priorFiles.length || !!lastBatch && priorFiles.every((item) => item.original instanceof File && lastBatch.inputs.includes(item.original));
+  const canReport = tool.perFile && !!lastBatch && !busy && !previewOf && traceable && (out != null || stopped);
+  const pending = !busy && !previewOf && traceable && lastBatch && (stopped || out && typeof out === "object" && "failed" in out)
+    ? lastBatch.inputs.filter((f) => files.includes(f) && status[trayId(f)]?.state !== "done") : [];
+
+  async function retryMany(inputs: File[], settings: { o: Vals; text: string; text2: string }) {
+    if (!inputs.length || busy || !tool.perFile && !(out && typeof out === "object" && ("files" in out || "error" in out))) return;
     const id = ++job.current;
     ctl.current?.abort();
     const c = new AbortController();
     ctl.current = c;
-    setLive({ [trayId(f)]: { state: "working" } });
+    setLive({ ...status, ...Object.fromEntries(inputs.map((f) => [trayId(f), { state: "waiting" as const }])) });
     setStopped(false);
     setProgress(0);
     setEta(null);
     setBusy(true);
-    const commit = (result: ReturnType<typeof filesOf>) => {
-      if (id !== job.current || c.signal.aborted) return;
-      setOut((cur) => {
-        if (!cur || typeof cur !== "object" || !("files" in cur || "error" in cur)) return cur;
-        const failed = (cur.failed ?? []).filter((x) => x.original !== f);
-        if ("error" in result) return { ...cur, failed: [...failed, { name: f.name, original: f, error: result.error }] };
-        const prev = "files" in cur ? cur.files : [];
-        const names = new Set(prev.map((item) => item.name));
-        const made = result.files.map((item) => {
-          let name = item.name, n = 2;
-          while (names.has(name)) name = item.name.replace(/(\.[^.]+)?$/, (ext) => ` (${n++})${ext}`);
-          names.add(name);
-          return { ...item, name, original: f };
-        });
-        return { ...("files" in cur ? cur : {}), files: [...prev, ...made], failed };
-      });
-    };
     try {
-      const r = await runKitTool(tool, { text, text2, files: [f], o, signal: c.signal, progress: (p) => { if (id === job.current) setProgress(p); } });
-      commit(filesOf(r, f));
-    } catch (e) {
-      commit({ error: (e as Error).message || "Failed again." });
+      for (const [i, f] of inputs.entries()) {
+        if (id !== job.current || c.signal.aborted) break;
+        setLive((m) => ({ ...m, [trayId(f)]: { state: "working" } }));
+        let result: ReturnType<typeof filesOf>;
+        try {
+          const response = await runKitTool(tool, {
+            ...settings, files: [f], signal: c.signal,
+            progress: (p) => { if (!c.signal.aborted && id === job.current) setProgress((i + p) / inputs.length); },
+          });
+          result = filesOf(response, f);
+        } catch (e) {
+          result = { error: e instanceof Error ? e.message : String(e) };
+        }
+        if (id !== job.current || c.signal.aborted) break;
+        const state: FileState = "error" in result ? { state: "failed", error: result.error } : { state: "done", outputs: result.files.length };
+        setLive((m) => ({ ...m, [trayId(f)]: state }));
+        setOut((cur) => {
+          const prior = cur && typeof cur === "object" && ("files" in cur || "error" in cur) ? cur : null;
+          const previous = prior && "files" in prior ? prior.files : [];
+          const failed = (prior?.failed ?? []).filter((x) => x.original !== f);
+          if ("error" in result) {
+            const problems = [...failed, { name: f.name, original: f, error: result.error }];
+            return previous.length
+              ? { files: previous, failed: problems, zip: prior && "files" in prior ? prior.zip : undefined }
+              : { error: result.error, failed: problems };
+          }
+          return { files: [...previous.filter((x) => x.original !== f), ...result.files],
+            zip: prior && "files" in prior ? prior.zip : undefined, failed };
+        });
+        setProgress((i + 1) / inputs.length);
+      }
     } finally { if (id === job.current) setBusy(false); }
   }
+  const retry = (f: File) => void retryMany([f], { text, text2, o });
 
   useEffect(() => {
     if (!auto) return;
@@ -361,6 +380,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
   const [keysOpen, setKeysOpen] = useShortcuts({ run: needsButton ? () => run(firstMode && !auto) : undefined, stop, h: hist, busy });
   // Phones: the settings are a bottom sheet (bench.css), folded to its handle and the run button until opened.
   const [sheet, setSheet] = useState(false);
+  const sheetBodyId = useId();
 
   return (
     <KitWordsProvider value={{ s, lang: locale }}>
@@ -377,6 +397,22 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
           </div>
         )}
         {fileInput && <Tray tool={trayTool} files={files} setFiles={changeFiles} status={status} onRetry={tool.input === "files" ? retry : undefined} widen={widen} />}
+        {canReport && lastBatch && (
+          <button type="button" className="btn btn-sm min-h-11 justify-self-start" data-kit-batch-report onClick={() => {
+            const report = batchReport(tool.slug, lastBatch.inputs, priorFiles, out && typeof out === "object" && "failed" in out ? out.failed ?? [] : []);
+            save(new Blob([JSON.stringify(report, null, 2) + "\n"], { type: "application/json" }), `${tool.slug}-batch-report.json`);
+          }}>
+            <Download size={14} aria-hidden /> {kui(s, "ws.batchReport")}
+          </button>
+        )}
+        {tool.perFile && lastBatch && pending.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1" data-kit-batch-recovery>
+            <button type="button" className="btn btn-sm min-h-11" data-kit-batch-retry onClick={() => void retryMany(pending, lastBatch)}>
+              <RotateCcw size={14} aria-hidden /> {kui(s, "ws.retryIncomplete", { n: pending.length })}
+            </button>
+            <small className="text-muted">{kui(s, "ws.retrySettings")}</small>
+          </div>
+        )}
         {fileInput && tool.box && files[0] && (!tool.box.when || tool.box.when.is.includes(o[tool.box.when.key])) && <CropBox key={trayId(files[0])} file={files[0]} spec={tool.box} o={o} setO={setO} many={files.length > 1} />}
         {fileInput && tool.wave && files[0] && <WaveSelect key={trayId(files[0])} file={files[0]} spec={tool.wave} o={o} setO={setO} opts={tool.opts ?? []} many={files.length > 1} />}
         {/* MACHINE SLOT: the working machine (src/components/Machine.tsx) in this paper tray, after 300 ms of work. */}
@@ -400,26 +436,30 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
         </section>
       </div>
       {panel && (
-        <aside className="kw-panel" aria-label={kui(s, "ws.settings")} data-wait={(!fileInput && !!tool.run && !ran && !stopped) || undefined} data-sheet={visible.length > 0 ? (sheet ? "open" : "shut") : undefined}>
+        <aside className="kw-panel" aria-label={kui(s, "ws.settings")} data-sheet={visible.length > 0 ? (sheet ? "open" : "shut") : undefined}>
           {visible.length > 0 && (
-            <button type="button" className="tk-grab" aria-expanded={sheet} onClick={() => setSheet((v) => !v)}>
+            <button type="button" className="tk-grab" aria-controls={sheetBodyId} aria-expanded={sheet} onClick={() => setSheet((v) => !v)}>
               <span aria-hidden className="tk-grab-bar" />{kui(s, "ws.settings")}<span aria-hidden className="tk-grab-chev" />
             </button>
           )}
-          {visible.length > 0 && (
-            <div className="kw-panel-head">
-              <h2 className="kw-panel-title">{kui(s, "ws.settings")}</h2>
-              <span className="flex items-center">
-                {changed && <button type="button" className="kw-reset" onClick={() => setO(defaults(tool.opts))}><RotateCcw size={13} /> {kui(s, "ws.reset")}</button>}
-                <HistoryButtons h={hist} />
-                <ShortcutHelp open={keysOpen} setOpen={setKeysOpen} />
-              </span>
+          {(visible.length > 0 || keysOpen || firstToggle) && (
+            <div id={sheetBodyId} className="kw-panel-body">
+              {visible.length > 0 && (
+                <div className="kw-panel-head">
+                  <h2 className="kw-panel-title">{kui(s, "ws.settings")}</h2>
+                  <span className="flex items-center">
+                    {changed && <button type="button" className="kw-reset" onClick={() => setO(defaults(tool.opts))}><RotateCcw size={13} /> {kui(s, "ws.reset")}</button>}
+                    <HistoryButtons h={hist} />
+                    <ShortcutHelp open={keysOpen} setOpen={setKeysOpen} />
+                  </span>
+                </div>
+              )}
+              {keysOpen && <ShortcutList />}
+              {visible.length > 0 && <Presets slug={tool.slug} o={o} apply={(v) => setO((cur) => ({ ...cur, ...v }))} />}
+              {visible.length > 0 && <Options opts={visible} o={o} setO={setO} slug={tool.slug} layout="stack" info={info} />}
+              {firstToggle}
             </div>
           )}
-          {keysOpen && <ShortcutList />}
-          {visible.length > 0 && <Presets slug={tool.slug} o={o} apply={(v) => setO((cur) => ({ ...cur, ...v }))} />}
-          {visible.length > 0 && <Options opts={visible} o={o} setO={setO} slug={tool.slug} layout="stack" info={info} />}
-          {firstToggle}
           {button}
         </aside>
       )}

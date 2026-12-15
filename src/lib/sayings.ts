@@ -48,6 +48,17 @@ const SAYINGS: Partial<Record<ToolId, string[]>> = {
 
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
 
+// Unqualified phrases shown in the command box have a stable destination.
+const EXAMPLE_INTENTS: Record<string, ToolId> = {
+  "make it smaller": "compress",
+  "join files": "merge",
+};
+
+export function exampleIntent(query: string): Tool | undefined {
+  const name = norm(query).replace(/[.!?]+$/, "");
+  return Object.hasOwn(EXAMPLE_INTENTS, name) ? TOOLS.find((tool) => tool.id === EXAMPLE_INTENTS[name]) : undefined;
+}
+
 // Tools for a query, best first. `t` gives the page's strings.
 export function rankTools(query: string, t: (key: string) => string, limit = 8): Tool[] {
   const q = norm(query);

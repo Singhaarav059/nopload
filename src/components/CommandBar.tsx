@@ -7,7 +7,7 @@ import { useI18n } from "./I18n";
 import { ToolIcon } from "./ToolIcon";
 import { useTheme } from "./ThemeMenu";
 import { TOOLS, descKey, type Tool } from "@/lib/tools";
-import { rankTools } from "@/lib/sayings";
+import { exampleIntent, rankTools } from "@/lib/sayings";
 import { rankCatalog } from "@/lib/kit/search";
 import { loadKitCatalog } from "@/lib/kit/catalog-client";
 import type { KitMeta } from "@/lib/kit";
@@ -134,8 +134,10 @@ export function CommandBar() {
       id: `kit-${item.slug}`, label: item.name, icon: <Wrench size={16} aria-hidden />,
       run: () => { haptic(); close(); router.push(`/${STATIC ? "en" : locale}/${item.slug}`); },
     }));
-    const ids = new Set(ranked.map((row) => row.id));
-    const found = [...ranked, ...rankTools(s, t).filter((tool) => !ids.has(tool.id)).map(toolRow)].slice(0, 9);
+    const primary = exampleIntent(s);
+    const front = primary ? [toolRow(primary), ...ranked.filter((row) => row.id !== primary.id)] : ranked;
+    const ids = new Set(front.map((row) => row.id));
+    const found = [...front, ...rankTools(s, t).filter((tool) => !ids.has(tool.id)).map(toolRow)].slice(0, 9);
     const acts = actions.filter((a) => a.label.toLowerCase().includes(s) || t("theme.label").toLowerCase().includes(s));
     return [
       ...(found.length ? [{ title: t("app.tools"), rows: found }] : []),

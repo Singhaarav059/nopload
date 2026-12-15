@@ -217,6 +217,7 @@
 .kw-panel {
   display: grid; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface);
 }
+.kw-panel-body { display: grid; min-width: 0; gap: 14px; }
 .kw-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .kw-panel-title { margin: 0; font-size: 14px; font-weight: 650; color: var(--ink); }
 .kw-reset { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 4px 6px; border-radius: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
@@ -263,7 +264,7 @@
 /* Phones: the Run button stays in reach while the settings scroll, and every
    control in a tool is at least 44 px to tap. */
 @media (max-width: 859px) {
-  .kw-panel .kw-go { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 5; box-shadow: var(--shadow); }
+  .kw-panel .kw-go { box-shadow: var(--shadow); }
 }
 @media (pointer: coarse) {
   :is(.kw, [data-result-gallery], [data-tray], [data-vframes]) :is(.pill, .icon-btn, .kw-reset, .kw-reset-one) { min-height: 44px; min-width: 44px; }
