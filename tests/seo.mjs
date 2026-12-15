@@ -74,9 +74,10 @@ const isError = (file) => /(^|\/)(404|_not-found)\.html$/.test(file);
 const redirects = pages.filter((f) => !isError(f) && isRedirect(f));
 // Where the installed app lands with files shared to it or opened with it
 // (/{lang}/open): noindex, so it has no search or sharing metadata.
+const isAppOnly = (file) => /^[^/]+\/open\.html$/.test(file);
 // The standalone English home design is a preview, not a public search landing page.
-const isAppOnly = (file) => /^[^/]+\/open\.html$/.test(file) || file === "world.html";
-const indexable = pages.filter((f) => !isError(f) && !isAppOnly(f) && !redirects.includes(f));
+const isDesignPreview = (file) => file === "world.html";
+const indexable = pages.filter((f) => !isError(f) && !isAppOnly(f) && !isDesignPreview(f) && !redirects.includes(f));
 // The kit's pages exist only in English (/en/<slug>, no copy or redirect in any
 // other language), so they have no translations to list.
 const pageSet = new Set(pages);

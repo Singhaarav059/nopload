@@ -85,6 +85,8 @@ function PageCard({
         onPointerMove={swipes ? onSwipeMove : undefined}
         onPointerUp={swipes ? onSwipeUp : undefined}
         onPointerCancel={swipes ? () => { swipe.current = null; setDx(0); } : undefined}
+        // A native image drag cancels pointer events before a swipe can finish.
+        onDragStart={swipes ? (event) => event.preventDefault() : undefined}
         onClick={selectable ? (e) => { const ignore = swiped.current && e.detail > 0; swiped.current = false; if (!ignore) onToggle(e.shiftKey); } : undefined}
         data-swiping={dx ? "" : undefined}
         style={dx ? { translate: `${dx}px 0`, rotate: `${mode === "rotate" ? dx / 6 : dx / 30}deg`, opacity: mode === "remove" ? Math.max(0.35, 1 - Math.abs(dx) / 260) : 1 } : undefined}
