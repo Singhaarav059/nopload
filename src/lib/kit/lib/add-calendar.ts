@@ -48,3 +48,30 @@ export function workingDays(from: Date, to: Date, saturday = false, holidays: re
   }
   return { days, work: work - skipped, skipped };
 }
+
+const isoDate = (year: number, month: number, day: number) =>
+  `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+
+export function calendarAge(born: Date, on: Date, leap: "feb" | "mar" = "mar") {
+  if (on < born) return null;
+  const month = born.getUTCMonth() + 1, day = born.getUTCDate();
+  const anniversary = (year: number) => calendarDate(isoDate(year, month, day))
+    ?? (month === 2 && day === 29 ? calendarDate(isoDate(year, leap === "feb" ? 2 : 3, leap === "feb" ? 28 : 1)) : null);
+  const y = on.getUTCFullYear(), thisBirthday = anniversary(y)!;
+  const years = y - born.getUTCFullYear() - (on < thisBirthday ? 1 : 0);
+  const start = anniversary(born.getUTCFullYear() + years)!;
+  let months = Math.min(11, (y - start.getUTCFullYear()) * 12 + on.getUTCMonth() - start.getUTCMonth());
+  const monthDate = (m: number) => addCalendar(start.toISOString().slice(0, 10), m, "m")!;
+  if (monthDate(months) > on) months--;
+  return { years, months, days: civilDays(monthDate(months), on), totalDays: civilDays(born, on), next: thisBirthday >= on ? thisBirthday : anniversary(y + 1) };
+}
+
+export function isoWeekOf(date: Date) {
+  const thursday = new Date(date);
+  const weekday = thursday.getUTCDay() || 7;
+  thursday.setUTCDate(thursday.getUTCDate() + 4 - weekday);
+  const year = thursday.getUTCFullYear();
+  const jan1 = new Date(thursday);
+  jan1.setUTCMonth(0, 1);
+  return { year, week: Math.floor(civilDays(jan1, thursday) / 7) + 1, weekday };
+}

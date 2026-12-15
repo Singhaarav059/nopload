@@ -37,10 +37,16 @@ as individually reviewed by this pass.
 | PDF Attachments | Extracting from multiple PDFs stopped at the first broken file. Return the readable attachments, preserve source-file prefixes, and name every skipped file and reason. | A batch containing a corrupt PDF, one useful attachment and a PDF with no attachments preserves the useful file and reports both skips. |
 | Add Days to a Date, Date Difference and Working Days Calculator | Large weekday offsets could freeze, calendar dates could shift with the device time zone, and some reversed ranges returned contradictory figures. Use calendar-date math, reject invalid inputs and count long ranges without stepping through every day. | Reverse ranges, duplicate holidays, Saturdays, leap-month clamping, extreme amounts and a date skipped locally in Apia. |
 
+| Age Calculator and Week Number | Month-end or leap-day age could borrow the wrong number of days, and week calculations depended on device-local dates. Age now uses clamped calendar anniversaries and an explicit leap-day convention; Week Number uses civil dates and handles ISO year boundaries. | Jan 31 to Mar 1, both leap-birthday conventions, year 0001, ISO week 53, and the historical skipped date in Apia. |
+
+| Date Formatter and Relative Time | Date Formatter silently shifted or guessed local times around clock changes. It can now read input as UTC or local time, rejects skipped times and displays both repeated instants. Relative Time previously dropped the leftover seconds from its exact duration. | Verified the New York clock repeat and gap for the actual tool, explicit UTC parsing, and a 90-second comparison. |
+
 The shared table Copy action now serializes actual tab-delimited cells instead
 of replacing commas in CSV, so it preserves commas and line breaks inside cells.
 The browser QA runner now clears deadline timers, snapshots crashes before
 restarting, refreshes long sessions, and fails on hangs outside the default fixture.
+Its `--shard` and `--case` options let reviewers rerun a small group of tools or
+just the variant that failed instead of repeating the whole catalog.
 
 ## Directory changes
 
