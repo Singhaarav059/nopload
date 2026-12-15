@@ -34,7 +34,12 @@ export const PARA = {
 };
 
 const PHOTO = () => pathToFileURL(fixture("images/motion.jpg")).href;
-const STIX = "/System/Library/Fonts/Supplemental/STIXGeneral.otf";
+export function cffFixtureFont() {
+  const candidates = [process.env.PDFEDIT_CFF_FONT, "/System/Library/Fonts/Supplemental/STIXGeneral.otf", "/usr/share/fonts/opentype/urw-base35/NimbusRoman-Regular.otf"];
+  const font = candidates.find((path) => path && existsSync(path));
+  if (!font) throw new Error("The PDF editor corpus needs a CFF OpenType font. Install fonts-urw-base35 or set PDFEDIT_CFF_FONT to a CFF .otf file.");
+  return font;
+}
 
 function reportHtml() {
   const bars = [40, 65, 52, 80].map((h, i) => `<rect x="${20 + i * 50}" y="${100 - h}" width="34" height="${h}" fill="${["#1F2B4D", "#F7941D", "#4E5466", "#A85A00"][i]}"/>`).join("");
@@ -65,7 +70,7 @@ function reportHtml() {
 function paperHtml() {
   const para = (n) => `The coefficient of efficiency was affected by the official flow of traffic; we find that fine filters offer a fluent fit at first. Section ${n} discusses how this differs from the effect described before, and why the office staff found it difficult.`;
   return `<!doctype html><html><head><meta charset="utf-8"><style>
-  @font-face { font-family: STIXLocal; src: url("${pathToFileURL(STIX).href}"); }
+  @font-face { font-family: STIXLocal; src: url("${pathToFileURL(cffFixtureFont()).href}"); }
   @page { size: Letter; margin: 18mm 16mm; }
   body { font-family: STIXLocal, serif; font-size: 10pt; line-height: 1.3; font-kerning: normal; font-variant-ligatures: common-ligatures; }
   h1 { text-align: center; font-size: 17pt; font-weight: normal; margin: 0 0 4pt; }
@@ -332,7 +337,7 @@ async function cffPdf() {
   const fontkit = (await import("@pdf-lib/fontkit")).default;
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
-  const stix = await doc.embedFont(readFileSync(STIX), { subset: true });
+  const stix = await doc.embedFont(readFileSync(cffFixtureFont()), { subset: true });
   const page = doc.addPage([612, 792]);
   page.drawText("Efficient official filing", { x: 72, y: 720, size: 20, font: stix });
   ["The office staff find that fine filters offer a fluent fit,", "and the efficiency of official traffic flows is affected", "by the difficult first step of each filing."].forEach((l, i) => page.drawText(l, { x: 72, y: 680 - i * 15, size: 12, font: stix }));

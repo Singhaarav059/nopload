@@ -44,28 +44,28 @@ function PageCard({
   const swipe = useRef<{ x: number; y: number; id: number } | null>(null);
   const swiped = useRef(false);
   const [dx, setDx] = useState(0);
-  const onSwipeDown = (e: React.PointerEvent) => {
-    if (!swipes || e.button !== 0) return;
+  const onSwipeDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!swipes || !e.isPrimary || e.button !== 0) return;
     swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
     swiped.current = false;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
   };
-  const onSwipeMove = (e: React.PointerEvent) => {
+  const onSwipeMove = (e: React.PointerEvent<HTMLButtonElement>) => {
     const s = swipe.current;
     if (!s || s.id !== e.pointerId) return;
     const x = e.clientX - s.x, y = e.clientY - s.y;
     if (Math.abs(x) > 8 && Math.abs(x) > Math.abs(y)) {
-      (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
       setDx(x);
     }
   };
-  const onSwipeUp = (e: React.PointerEvent) => {
+  const onSwipeUp = (e: React.PointerEvent<HTMLButtonElement>) => {
     const s = swipe.current;
-    swipe.current = null;
     if (!s || s.id !== e.pointerId) return;
+    swipe.current = null;
     const x = e.clientX - s.x, y = e.clientY - s.y;
     setDx(0);
+    swiped.current = Math.hypot(x, y) > 8;
     if (Math.abs(x) < 48 || Math.abs(x) < Math.abs(y) * 1.5) return;
-    swiped.current = true;
     haptic();
     if (mode === "rotate") onRotate(x > 0 ? 90 : -90);
     else onToggle(false);
@@ -76,16 +76,16 @@ function PageCard({
       style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 10 : undefined }}
       className={`group relative flex flex-col items-center rounded-xl p-2 ${sortable ? "cursor-grab touch-manipulation active:cursor-grabbing" : ""} ${swipes ? "touch-pan-y" : ""}`}
       {...drag}
-      onPointerDown={swipes ? onSwipeDown : undefined}
-      onPointerMove={swipes ? onSwipeMove : undefined}
-      onPointerUp={swipes ? onSwipeUp : undefined}
-      onPointerCancel={swipes ? () => { swipe.current = null; setDx(0); } : undefined}
     >
       <button
         type="button"
         ref={sortable ? setActivatorNodeRef : undefined}
         {...(sortable ? attributes : {})}
-        onClick={selectable ? (e) => { if (swiped.current) { swiped.current = false; return; } onToggle(e.shiftKey); } : undefined}
+        onPointerDown={swipes ? onSwipeDown : undefined}
+        onPointerMove={swipes ? onSwipeMove : undefined}
+        onPointerUp={swipes ? onSwipeUp : undefined}
+        onPointerCancel={swipes ? () => { swipe.current = null; setDx(0); } : undefined}
+        onClick={selectable ? (e) => { const ignore = swiped.current && e.detail > 0; swiped.current = false; if (!ignore) onToggle(e.shiftKey); } : undefined}
         data-swiping={dx ? "" : undefined}
         style={dx ? { translate: `${dx}px 0`, rotate: `${mode === "rotate" ? dx / 6 : dx / 30}deg`, opacity: mode === "remove" ? Math.max(0.35, 1 - Math.abs(dx) / 260) : 1 } : undefined}
         tabIndex={selectable || sortable ? 0 : -1}
@@ -120,7 +120,7 @@ function PageCard({
             sm:pointer-events-none sm:opacity-0 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:focus-within:pointer-events-auto sm:focus-within:opacity-100
             max-sm:static max-sm:mt-1.5 max-sm:grid max-sm:w-full max-sm:translate-x-0 max-sm:justify-items-center max-sm:rounded-xl max-sm:p-0.5 max-sm:shadow-none
             ${mode === "organize" ? "top-[103px] w-[126px] flex-wrap rounded-xl max-sm:grid-cols-3" : "top-[134px] rounded-full max-sm:grid-cols-2"}`}
-          // Not the start of a drag to reorder; a swipe may start here.
+          // The toolbar is separate from the thumbnail's drag and swipe gestures.
           onPointerDown={sortable ? (e) => e.stopPropagation() : undefined}
         >
           <button className="icon-btn h-8 w-8" aria-label={t("ws.rotateLeft")} title={t("ws.rotateLeft")} onClick={() => onRotate(-90)}><RotateCcw size={15} /></button>

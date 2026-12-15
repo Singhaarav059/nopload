@@ -1,14 +1,14 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { unzipSync, zipSync } from "fflate";
 import sharp from "sharp";
 import { dict, open, suite } from "../e2e/kit.mjs";
 const t = dict("en"), dir = mkdtempSync(join(tmpdir(), "batch-workspace-"));
 const png = await sharp({ create: { width: 32, height: 24, channels: 3, background: "#4080b0" } }).png().toBuffer();
-const media = join(dir, "short.mp4");
-execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=blue:s=160x96:r=15:d=0.6", "-c:v", "libx264", "-pix_fmt", "yuv420p", media]);
+// Generated once from a solid-blue lavfi source; no ffmpeg dependency in CI.
+const media = fileURLToPath(new URL("../fixtures/batch-blue.mp4", import.meta.url));
 
 const must = (ok, msg) => { if (!ok) throw new Error(msg); };
 try {

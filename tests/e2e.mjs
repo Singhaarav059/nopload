@@ -265,7 +265,12 @@ for (const name of engines) {
   await test("OCR", async () => {
     await open("/en/ocr-pdf");
     await pick(["scanned.pdf"]);
-    const path = await run("Run OCR", 180000);
+    await page.getByRole("button", { name: "Run OCR", exact: true }).click();
+    // OCR shows the proofing workspace before the user chooses to save it.
+    const download = page.getByRole("button", { name: "Download", exact: true });
+    await download.waitFor({ timeout: 180000 });
+    const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }), download.click()]);
+    const path = await save(dl);
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
     const doc = await pdfjs.getDocument({ data: new Uint8Array(readFileSync(path)) }).promise;
     const text = (await (await doc.getPage(1)).getTextContent()).items.map((x) => x.str).join(" ").replace(/\s+/g, " ");
@@ -353,7 +358,8 @@ for (const name of engines) {
     // A new vendor version must mean a new worker and cache, or new pages
     // could run against an old pdf.js worker or qpdf.wasm.
     // This version's cache, and its pages cache once a page has been kept.
-    const expected = [`nopload-${vendor}`, `nopload-pages-${vendor}`];
+    // Downloaded Office and image-model packs survive service worker versions.
+    const expected = [`nopload-${vendor}`, `nopload-pages-${vendor}`, "nopload-office", "nopload-ai-models"];
     if (!script.endsWith(`?v=${vendor}`) || !cachesNow.includes(expected[0]) || cachesNow.some((c) => !expected.includes(c))) throw new Error(`${script} ${cachesNow.join()}`);
     return `activated, caches ${cachesNow.sort().join(", ")}`;
   });

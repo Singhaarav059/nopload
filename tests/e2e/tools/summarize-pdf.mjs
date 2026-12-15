@@ -10,9 +10,9 @@ const summary = (length) => async (h) => {
   await page.waitForSelector("main aside.card", { timeout: 30000 });
   await h.radio("summaryLength", length);
   await h.action().click({ timeout: 10000 });
-  const box = page.locator("main [data-summary]").first();
+  const box = page.locator('main [data-summary][aria-busy="false"]').first();
   await box.waitFor({ timeout: 60000 });
-  await page.waitForFunction(() => document.querySelector("main [data-summary]")?.textContent?.trim(), null, { timeout: 10000 });
+  if (await box.getByRole("alert").count()) throw new Error(await box.innerText());
   const text = (await box.innerText()).trim();
   const [d] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }), h.icon("download", "main section").click()]);
   const path = await d.path();

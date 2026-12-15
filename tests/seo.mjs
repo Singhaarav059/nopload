@@ -16,6 +16,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { register } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { MAX_FILES } from "../scripts/static-budget.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 // One dictionary per language (src/lib/i18n/dict).
@@ -73,7 +74,8 @@ const isError = (file) => /(^|\/)(404|_not-found)\.html$/.test(file);
 const redirects = pages.filter((f) => !isError(f) && isRedirect(f));
 // Where the installed app lands with files shared to it or opened with it
 // (/{lang}/open): noindex, so it has no search or sharing metadata.
-const isAppOnly = (file) => /^[^/]+\/open\.html$/.test(file);
+// The standalone English home design is a preview, not a public search landing page.
+const isAppOnly = (file) => /^[^/]+\/open\.html$/.test(file) || file === "world.html";
 const indexable = pages.filter((f) => !isError(f) && !isAppOnly(f) && !redirects.includes(f));
 // The kit's pages exist only in English (/en/<slug>, no copy or redirect in any
 // other language), so they have no translations to list.
@@ -305,9 +307,16 @@ await test("the server build's sitemap lists no redirect", () => {
   ok(locs(sitemapOf("static")).includes("/"), "the static sitemap lost /");
 });
 
+await test("the World design preview stays out of search", () => {
+  const h = head("world.html");
+  ok(h.meta("robots").some((value) => /\bnoindex\b/.test(value)), "/world is indexable");
+  eq(h.canonical.length, 0, "preview canonical");
+  ok(!read("sitemap.xml").includes(`<loc>${abs("/world")}</loc>`), "/world is in the sitemap");
+});
+
 await test("out/ stays under Cloudflare Pages' file limit", () => {
   const count = readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).length;
-  ok(count < 18000, `${count} files; keep it under 18,000`);
+  ok(count <= MAX_FILES, `${count} files; keep it at or below ${MAX_FILES}`);
 });
 
 await test("robots.txt allows crawling and names the sitemap", () => {
