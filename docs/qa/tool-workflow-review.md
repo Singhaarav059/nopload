@@ -32,6 +32,8 @@ as individually reviewed by this pass.
 | Audio Joiner | An inactive silence slider could override the crossfade, and one short clip shortened every transition. Direct join, silence and crossfade are now distinct; only neighboring clips affect each transition. | Real WAV exports measured 12.2 s direct, 16.2 s with gaps, and 11.1 s crossfaded; an unreadable clip is identified by name. |
 | Time Zone Converter | A skipped local hour could return a different hour silently. Reject skipped times and show both possibilities with their UTC offsets during repeated hours. | Verified New York, a half-hour change in Lord Howe, and the skipped date in Apia; invalid dates are rejected. |
 
+| Markdown Preview, Markdown Table of Contents and Markdown to HTML | Repeated headings shared one link target; link markup and fenced examples could produce misleading entries. Published IDs and the contents now share the same unique targets, including repeated, accented and emoji headings. | Each contents link resolves to its corresponding heading, even after filtering the displayed levels; fenced code is excluded. |
+
 The shared table Copy action now serializes actual tab-delimited cells instead
 of replacing commas in CSV, so it preserves commas and line breaks inside cells.
 The browser QA runner now clears deadline timers, snapshots crashes before

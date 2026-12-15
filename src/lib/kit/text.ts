@@ -1,6 +1,6 @@
 import { diffChars, diffLines, diffWords, diffWordsWithSpace } from "diff";
 import { type KitTool, type Out, type Opt, type Vals, lines, fmt, num, sel, tog, nm, tx, ta, own, pairOf } from "./types";
-import { markdownToHtml, markdownToc, htmlToMarkdown, formatMarkdown, MD_CSS } from "./lib/markdown";
+import { markdownToHtml, markdownToc, markdownWithToc, htmlToMarkdown, formatMarkdown, MD_CSS } from "./lib/markdown";
 import { km } from "./msg";
 import { smsResult } from "./sms-result";
 import { PDF_EXTRA_TOOLS } from "./pdf";
@@ -570,7 +570,7 @@ export const TEXT_TOOLS: KitTool[] = [
       return { parts: [{ stats: [[km("Replaced"), fmt(total)]] }, { text: s, name: "replaced.txt" }] };
     } }),
   t({ slug: "markdown-preview", name: "Markdown Preview", desc: "Render Markdown full-width, as it will look, and save it as HTML", sample: MD_SAMPLE, opts: [sel("theme", "Look", [["doc", "Document"], ["github", "GitHub-like"], ["plain", "Plain"]]), tog("toc", "Add a table of contents at the top")],
-    run: ({ text, o }) => ({ html: `<style>${mdTheme(String(o.theme))}</style>${o.toc ? markdownToHtml(markdownToc(text, 3)) + "<hr>" : ""}${markdownToHtml(text)}`, name: "preview.html" }) }),
+    run: ({ text, o }) => ({ html: `<style>${mdTheme(String(o.theme))}</style>${o.toc ? markdownWithToc(text, "<hr>") : markdownToHtml(text)}`, name: "preview.html" }) }),
   t({ slug: "document-editor", name: "Document Editor", desc: "Write and format documents like Word: styles, fonts, tables, pictures, lists, find and replace; open and save Word files, or save as PDF", featured: true, keywords: "word processor docx word online office write letter resume edit word document", input: "none", live: false, custom: "docs" }),
   t({ slug: "slides-editor", name: "Slides Editor", desc: "Make presentations like PowerPoint: themes, layouts, text, shapes, pictures and tables; present full screen; open and save PowerPoint files, or save as PDF", featured: true, keywords: "powerpoint pptx presentation slides slideshow deck keynote google slides online make presentation", input: "none", live: false, custom: "slideseditor" }),
   t({ slug: "markdown-editor", name: "Markdown Editor", desc: "Write Markdown with a live, safe preview; save it as Markdown or HTML", featured: true, sample: MD_SAMPLE, inputLabel: "Markdown",
@@ -582,12 +582,12 @@ export const TEXT_TOOLS: KitTool[] = [
       return view;
     } }),
   t({ slug: "markdown-to-html", name: "Markdown to HTML", desc: "Convert Markdown into clean HTML code, a fragment or a full styled page", sample: MD_SAMPLE, opts: [tog("full", "Full HTML page"), { ...tx("title", "Page title", "Document"), when: { key: "full", is: [true] } }, { ...sel("theme", "Page style", [["doc", "Document"], ["github", "GitHub-like"], ["plain", "Plain"], ["none", "No styles"]]), when: { key: "full", is: [true] } }, tog("toc", "Add a table of contents")],
-    run: ({ text, o }) => { const body = (o.toc ? markdownToHtml(markdownToc(text, 3)) + "\n" : "") + markdownToHtml(text); return { text: o.full ? `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${String(o.title).replace(/</g, "&lt;")}</title>${o.theme === "none" ? "" : `<style>${mdTheme(String(o.theme))}</style>`}</head><body>\n${body}\n</body></html>` : body, lang: "html", name: "document.html" }; } }),
+    run: ({ text, o }) => { const body = o.toc ? markdownWithToc(text, "\n") : markdownToHtml(text); return { text: o.full ? `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${String(o.title).replace(/</g, "&lt;")}</title>${o.theme === "none" ? "" : `<style>${mdTheme(String(o.theme))}</style>`}</head><body>\n${body}\n</body></html>` : body, lang: "html", name: "document.html" }; } }),
   t({ slug: "html-to-markdown", name: "HTML to Markdown", desc: "Turn HTML into readable Markdown", sample: "<h1>Hello</h1><p>Some <strong>bold</strong> and <a href=\"https://example.com\">a link</a>.</p><ul><li>One</li><li>Two</li></ul>", opts: [tog("strip", "Drop scripts, styles and comments first", true), tog("tidy", "Tidy the result (blank lines, bullets)", true)],
     run: ({ text, o }) => { let h = text; if (o.strip) h = h.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, ""); const md = htmlToMarkdown(h); return { text: o.tidy ? formatMarkdown(md) : md, lang: "markdown", name: "document.md" }; } }),
   t({ slug: "markdown-toc", name: "Markdown Table of Contents", desc: "A linked contents list from your headings, at the depth and style you choose", sample: MD_SAMPLE, opts: [nm("min", "Highest heading level", 1, 1, 6), nm("depth", "Deepest heading level", 3, 1, 6), sel("style", "List", [["-", "Bullets (-)"], ["*", "Bullets (*)"], ["1.", "Numbered"]]), tog("links", "Link each entry to its heading", true)],
     run: ({ text, o }) => {
-      const toc = markdownToc(text, +o.depth).split("\n").filter((l) => { const lvl = (l.match(/^ */)?.[0].length ?? 0) / 2 + 1; return lvl >= +o.min; });
+      const toc = markdownToc(text, +o.depth, +o.min).split("\n");
       const shift = (+o.min - 1) * 2;
       return toc.map((l) => { let x = l.slice(Math.min(shift, l.match(/^ */)?.[0].length ?? 0)); if (!o.links) x = x.replace(/\[([^\]]*)\]\([^)]*\)/, "$1"); if (o.style !== "-") x = x.replace(/^(\s*)- /, o.style === "1." ? "$11. " : "$1* "); return x; }).join("\n");
     } }),
