@@ -347,9 +347,42 @@ export const UTILITY_TOOLS: KitTool[] = [
     const label = o.what === "npr" ? `${n}P${r}` : o.what === "ncr" ? `${n}C${r}` : o.what === "dbl" ? `${n}!!` : `${n}!`;
     return { parts: [{ stats: [[label, f.length > 24 ? sci : f], [km("Digits"), fmt(f.length)], [km("Trailing zeros"), f.length - f.replace(/0+$/, "").length]] }, { text: o.show === "sci" ? sci : f, name: `${label.replace(/!/g, "f")}.txt` }] };
   } }),
-  u({ slug: "exponent-calculator", name: "Exponent Calculator", desc: "Powers and roots, exactly where possible", opts: [nm("b", "Base", 2), nm("e", "Exponent", 10)], run: ({ o }) => { const b = num(o.b), e = num(o.e);
-    // Exact for whole numbers up to about a million digits; the full number follows the figures when it is long.
-    const exact = Number.isInteger(b) && Number.isInteger(e) && e >= 0 && e * Math.log10(Math.max(2, Math.abs(b))) < 1e6 ? (BigInt(b) ** BigInt(e)).toString() : Number.isFinite(b ** e) ? String(b ** e) : km("Too large to write out (about 10^{e})", { e: fmt(e * Math.log10(Math.abs(b)), 0) }); const stats: Out = { stats: [[km("Result"), exact.length > 40 ? km("{start}… ({n} digits)", { start: exact.slice(0, 40), n: exact.length.toLocaleString() }) : exact], [km("{nth} root of {b}", { nth: ord(e), b }), fmt(b ** (1 / e), 10)], [km("Scientific"), Number.isFinite(b ** e) ? (b ** e).toExponential(6) : b > 0 || Number.isInteger(e) ? km("about 10^{e}", { e: fmt(e * Math.log10(Math.abs(b)), 0) }) : km("Not a real number")]] }; return exact.length > 40 ? { parts: [stats, { text: exact, name: "power.txt" }] } : stats; } }),
+  u({
+    slug: "exponent-calculator", name: "Exponent Calculator", desc: "Powers and roots, exactly where possible",
+    opts: [nm("b", "Base", 2), nm("e", "Exponent", 10)],
+    run: ({ o }) => {
+      const b = num(o.b), e = num(o.e), abs = Math.abs(b);
+      const odd = (n: number) => Number.isInteger(n) && Math.abs(n % 2) === 1;
+      const nonreal = km("Not a real number"), div0 = km("Undefined (÷ 0)");
+      const notation = (x: number) => x !== 0 && (Math.abs(x) < 1e-10 || Math.abs(x) >= 1e21) ? x.toExponential(6) : fmt(x, 10);
+      const signedScale = (magnitude: number, neg: boolean) => {
+        if (!Number.isFinite(magnitude)) return km("Outside the range of scientific notation on this device.");
+        const exponent = Math.floor(magnitude);
+        const label = Math.abs(exponent) >= 1e12 ? `10^(${exponent})` :
+          `${Number((10 ** (magnitude - exponent)).toPrecision(7))} × 10^${exponent}`;
+        return `≈ ${neg ? "−" : ""}${label}`;
+      };
+      const rootPower = e === 0 ? NaN : abs ** (1 / e);
+      const root = !e || (!b && e < 0) ? div0 : b < 0 && !odd(e) ? nonreal :
+        (!Number.isFinite(rootPower) || (rootPower === 0 && b !== 0)) ? signedScale(Math.log10(abs) / e, b < 0) :
+        notation(b < 0 ? -rootPower : rootPower);
+      let exact: string | undefined;
+      if (e === 0) exact = "1";
+      else if (b === 0 && e > 0) exact = "0";
+      else if (abs === 1 && (b > 0 || Number.isInteger(e))) exact = b < 0 && odd(e) ? "-1" : "1";
+      else if (Number.isSafeInteger(b) && Number.isSafeInteger(e) && e > 0 && e * Math.log10(abs) < 1e6 && abs > 1) exact = (BigInt(b) ** BigInt(e)).toString();
+      const value = b ** e;
+      const approx = b === 0 && e < 0 ? div0 : b < 0 && !Number.isInteger(e) ? nonreal :
+        !Number.isFinite(value) || (value === 0 && b !== 0) ? signedScale(e * Math.log10(abs), b < 0 && odd(e)) : notation(value);
+      const scientific = Number.isFinite(value) && (value !== 0 || b === 0) ? value.toExponential(6) : approx;
+      const digits = exact?.replace(/^-/, "").length ?? 0;
+      const stats: Out = { stats: [
+        [km("Result"), exact !== undefined ? digits > 40 ? km("{start}… ({n} digits)", { start: exact.slice(0, 40 + (b < 0 && odd(e) ? 1 : 0)), n: digits.toLocaleString() }) : exact : approx],
+        [km("{nth} root of {b}", { nth: ord(e), b }), root], [km("Scientific"), scientific],
+      ] };
+      return exact !== undefined && digits > 40 ? { parts: [stats, { text: exact, name: "power.txt" }] } : stats;
+    },
+  }),
   u({ slug: "logarithm-calculator", name: "Logarithm Calculator", desc: "log base 10, natural log, log base 2 and any base", opts: [nm("x", "x", 1000), nm("b", "Base", 10)], run: ({ o }) => ({ stats: [[`log${o.b}(x)`, fmt(Math.log(num(o.x)) / Math.log(num(o.b)), 10)], ["log10", fmt(Math.log10(num(o.x)), 10)], ["ln", fmt(Math.log(num(o.x)), 10)], ["log2", fmt(Math.log2(num(o.x)), 10)]] }) }),
   u({ slug: "modulo-calculator", name: "Modulo Calculator", desc: "Remainder and quotient (with true mathematical modulo)", opts: [nm("a", "Dividend", 17), nm("b", "Divisor", 5)], run: ({ o }) => { const a = num(o.a), b = num(o.b); if (!b) return { error: km("The divisor can't be 0.") }; const p = 10 ** Math.max(dp(a), dp(b)), A = Math.round(a * p), B = Math.round(b * p); if (!B || !Number.isSafeInteger(A)) return { stats: [["a mod b", ((a % b) + b) % b], [km("Remainder (JS %)"), a % b], [km("Quotient"), Math.trunc(a / b)], [km("Floor division"), Math.floor(a / b)]] }; return { stats: [["a mod b", (((A % B) + B) % B) / p], [km("Remainder (JS %)"), (A % B) / p], [km("Quotient"), Math.trunc(A / B)], [km("Floor division"), Math.floor(A / B)]] }; } }),
   u({ slug: "quadratic-solver", name: "Quadratic Equation Solver", desc: "Roots of ax² + bx + c = 0, real or complex", opts: [nm("a", "a", 1), nm("b", "b", -3), nm("c", "c", 2)], run: ({ o }) => { const a = num(o.a), b = num(o.b), c = num(o.c); if (!a) return { error: km("a can't be 0.") }; const d = b * b - 4 * a * c; const re = -b / (2 * a), im = Math.sqrt(Math.abs(d)) / (2 * a); return { stats: [[km("Discriminant"), fmt(d, 8)], ["x₁", d >= 0 ? fmt(re + im, 8) : `${fmt(re, 6)} + ${fmt(Math.abs(im), 6)}i`], ["x₂", d >= 0 ? fmt(re - im, 8) : `${fmt(re, 6)} − ${fmt(Math.abs(im), 6)}i`], [km("Vertex"), `(${fmt(re, 6)}, ${fmt(c - (b * b) / (4 * a), 6)})`]] }; } }),

@@ -33,7 +33,12 @@ jobs:
       - run: npm run lint
       - name: Hand-over to tools (Open with, share sheet)
         run: npm run test:handoff
-      - run: npm run i18n:check
+      # Record translation failures now, but finish the independent server
+      # and static verification before enforcing the release gate below.
+      - name: Validate translations
+        id: translations
+        continue-on-error: true
+        run: npm run i18n:check
       - name: README numbers match the code (tools, languages)
         run: npm run test:readme
       - name: Count strings (plural forms)
@@ -58,6 +63,11 @@ jobs:
         run: npm run test:content
       - name: Licences, operator and contact
         run: npm run test:legal
+      - name: Enforce the translation gate
+        if: ${{ !cancelled() && steps.translations.outcome == 'failure' }}
+        run: |
+          echo "::error::Translation validation failed. See the Validate translations step."
+          exit 1
 
   e2e:
     name: End-to-end (${{ matrix.browser }})

@@ -48,6 +48,23 @@ for (const engine of engines()) {
       stat(same, "Annualized discount value", "Not applicable: both deadlines are the same day.");
       must((await terms({ discountDay: 45, dueDay: 30 })).error, "Accepted a discount after the due date");
     });
+    const power = (b, e) => run("exponent-calculator", { b, e });
+    await report.test(engine, "odd roots, zero exponents and undefined powers are distinct", async () => {
+      const negative = await power(-8, 3);
+      stat(negative, "Result", "-512");
+      must(negative.stats.some(([k, v]) => k.includes("root") && v === "-2"), JSON.stringify(negative));
+      stat(await power(-8, 0.5), "Result", "Not a real number");
+      stat(await power(0, -1), "Result", "Undefined (÷ 0)");
+      stat(await power(2, 0), "Result", "1");
+    });
+    await report.test(engine, "exact digits remain available and extreme approximations retain sign and scale", async () => {
+      const exact = await power(-2, 201);
+      must(exact.text === (-(2n ** 201n)).toString() && exact.stats[0][1].includes("61 digits"), JSON.stringify(exact));
+      const tiny = await power(-2, -2001);
+      must(/^≈ −[^×]+× 10\^-/u.test(tiny.stats[0][1]), JSON.stringify(tiny));
+      const huge = await power(-2, 1000000001);
+      must(/^≈ −[^×]+× 10\^[0-9]/u.test(huge.stats[0][1]) && !huge.text, JSON.stringify(huge));
+    });
   } finally { await browser.close(); }
 }
 server?.kill();

@@ -36,10 +36,11 @@ await suite(async ({ browser, test }) => {
       await open(page, "/en/remove-silence");
       await page.locator("[data-tray] input[type=file]").first().setInputFiles({ name: "hum.wav", mimeType: "audio/wav", buffer: recording() });
       await page.waitForFunction(() => document.querySelector("[data-wave-pauses]")?.textContent?.includes("Nothing to cut"));
-      const hum = page.getByLabel("Mains hum", { exact: true });
-      if (!(await hum.isVisible())) await page.locator("summary").filter({ hasText: "Voice clean-up" }).click();
+      const hum = page.locator("select#opt-hum");
+      const group = page.locator("details.kw-acc").filter({ has: hum });
+      if (await group.count() && (await group.getAttribute("open")) === null) await group.locator("summary").click();
       await hum.selectOption("50");
-      await page.getByLabel("Loudness", { exact: true }).selectOption("peak");
+      await page.locator("select#opt-norm").selectOption("peak");
       await page.waitForFunction(() => /cut \(shaded\)/.test(document.querySelector("[data-wave-pauses]")?.textContent ?? ""));
       await page.locator("[data-wave-play]").click();
       const preview = await page.evaluate(() => window.previewPCM);

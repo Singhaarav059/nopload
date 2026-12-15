@@ -35,9 +35,9 @@ retry works inside the same batch rather than requiring the completed files to r
 ## Additional tools and checks
 
 - **Channels and Extract Audio from Video.** Select a numbered channel, mix every channel to mono, or keep the existing stereo tools. A six-tone fixture verified the exact tone in the saved mono WAV from both a multichannel WAV and a multichannel WebM, all six tones in the mono mix, invalid-number feedback, and the existing stereo swap.
-- **Remove Silence.** The source and cleaned playback are separate. Preview and WAV export share the same hum/noise processing, analysis, cut points and normalization. An isolated Chromium test played the actual waveform component and verified the 3.14-second preview/export and matching peaks from a five-second synthetic recording. The full route test is separate.
+- **Remove Silence.** The source and cleaned playback are separate. Preview and WAV export share the same hum/noise processing, analysis, cut points and normalization. Both the waveform component test and the real Chromium route verified the 3.14-second preview/export and matching peaks from a five-second synthetic recording.
 - **Background Generator.** Custom dimensions are exact or rejected explicitly, tiny dotted presets cannot produce a zero-step loop, and users can set the gradient angle and dot spacing. Chromium verified the 3×5 download, color direction at 90°/270°, invalid dimensions, and too-dense dots.
-- **Edit PDF session.** Restore an individual tab’s carried edits before its first page model loads. If the replay fails, reopen the original and retain the draft for retry. The initialization and recovery passed a focused implementation test; browser end-to-end verification remains required.
+- **Edit PDF session.** Restore an individual tab’s carried edits before its first page model loads. If the replay fails, reopen the original and retain the draft for retry. All four Chromium session scenarios passed on the [audio and restoration preview](https://8987acf6.nopload.pages.dev), including Hindi, Back, two isolated tabs, and discarding typed passwords during a language change.
 - **Browser manifest.** Test the site’s browser-mode manifest and absent app handlers, rather than treating Chrome’s ability to manually install ordinary websites as a product defect.
 - **Offline and language tests.** Click the explicit offline download and wait for bytes; keeping the original intentionally skips auto-download. The phone OCR test opens its settings before checking the language list.
 - **Repeatable QA.** The main browser runner can shard tools, keeping protection/unlock fixtures together, and save a report after each case. Kit tests can recycle browser contexts to reduce memory pressure. Initial Kit interruptions in Background Generator, Add Subtitles and Compress Image to KB passed again in isolated Chromium runs; the first failures are still recorded as interrupted demonstrations, not silently turned into passes.
@@ -50,10 +50,12 @@ retry works inside the same batch rather than requiring the completed files to r
 - **Custom Kit screens.** 33 selected Chromium scenarios passed after rerunning the EAN-13/UPC-A fixture with its local build dependency configured. These scenarios include timers, media recorders, image tools, encrypted-file and encrypted-text round trips, and home-desk handoff. They are not 33 distinct custom screens.
 - **Commission Calculator.** As in [Oracle’s rate tables](https://docs.oracle.com/en/cloud/saas/incentive-compensation/facmi/options-for-splitting-attainment-numbers-across-rate-tiers.html), a sale can be split across tiers or use one rate for the entire sale. AllKit shows the amount and commission for each tier, with an exportable breakdown and a flat option. Checks cover the old formula, both tier models, an exact threshold, and malformed tiers.
 - **Early Payment and Late Fee.** Instead of assuming a 20-day gap, accept the actual discount deadline and invoice due date (as in [standard invoice terms](https://docs.oracle.com/en/cloud/saas/financials/26d/fairp/guidelines-for-defining-payment-terms.html)). Show early, on-time, and late totals, the fee and discount amounts, and explain simple annualization. Checks cover two day-count bases, equal dates, and dates in the wrong order.
+- **Exponent Calculator.** Negative odd roots are real, negative powers of zero are not defined, and over/underflow keeps its sign and order of magnitude. The exact-text export still contains the full number, with the sign correctly excluded from its digit count.
+- **Separate release gates.** A failed translation check still blocks release. It no longer prevents the independent server and static build checks from running.
 
 ## Open
 
 Full desktop/mobile/browser coverage and individualized verification of the remaining tools
-are not complete. Reruns must establish whether session restoration, offline
-compression, and OCR pass after the changes. The reported English browser coverage
+are not complete. English OCR and Chromium session restoration have passed; the
+offline and cross-browser matrices require separate results. The reported English browser coverage
 does not establish either option coverage or parity in other languages and browsers.
