@@ -159,6 +159,29 @@ await test("e-invoice: UBL for the default invoice is well formed and adds up (6
   eq(xml.includes("<cbc:CompanyID>29ABCDE1234F1Z5</cbc:CompanyID>"), true, "seller tax number");
   eq(/add:/.test(out.note), false, "nothing missing: " + out.note);
 });
+await test("e-invoice: the PDF, UBL and payment QR use the same rounded line amounts", async () => {
+  async function check(entry, currency, options, expectation) {
+    const t = tool(entry);
+    const out = await t.run({ o: { ...defaults(t), einv: "ubl", cur: currency, tax: 0, gst: false, ...options }, files: [], text: "" });
+    if (out.error) throw new Error(out.error);
+    const pdf = new Uint8Array(await fileOf(out, ".pdf").blob.arrayBuffer());
+    const xml = await fileOf(out, ".xml").blob.text();
+    const loaded = await getDocument({ data: pdf.slice(), verbosity: 0 }).promise;
+    const text = (await (await loaded.getPage(1)).getTextContent()).items.map(({str}) => str).join(" ").replace(/\s+/g, " ");
+    eq(amount(xml, "cbc:PayableAmount"), expectation.pay, "XML payable");
+    eq(text.replace(/([₹€¥]) /g, "$1").includes(expectation.print), true, "printed payable " + text);
+    if (expectation.unit) eq(xml.includes('unitCode="HUR"'), true, "hourly unit");
+    if (expectation.qr) {
+      const qr = await qrOn(pdf);
+      if (qr !== null) eq(new URL(qr).searchParams.get("am"), expectation.qr, "actual QR amount");
+    }
+  }
+  const items = Array.from({ length: 6 }, (_, i) => `Item ${i + 1} | 1 | 1.005`).join("\n");
+  await check("invoice-generator", "INR", { items, paidAmt: 1, payqr: "upi" }, { pay: 5.06, print: "Balance due ₹5.06", qr: "5.06" });
+  await check("invoice-hours", "EUR", { items, incl: true, tax: 20 }, { pay: 6.05, print: "Total €6.05", unit: true });
+  await check("invoice-generator", "JPY", { items: "Service | 3 | 1.6", tax: 20 }, { pay: 6, print: "Total ¥6" });
+});
+
 await test("e-invoice: it says what the buyer's system will want that's missing", async () => {
   const out = await makeE({ einv: "ubl" });
   eq(/customer's email/.test(out.note), true, out.note);

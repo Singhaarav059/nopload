@@ -20,6 +20,8 @@ as individually reviewed by this pass.
 | Scan to PDF | One failure in a parallel filter could discard every readable page. | Process files independently; preserve readable output, report the original filename, and honor cancellation. |
 | Merge CSV Files | Normalized and fuzzy matches could silently pair distinct IDs, pick duplicate rows, or break ties by file order. | Exact keys are the default; users can choose normalization or a similarity threshold, explicitly resolve duplicate keys, and download a conflict report instead of an ambiguous result. |
 
+| Invoice Generator and Hourly Invoice | The printable invoice and the XML attachment could disagree on what the customer owed. Both XML formats and the PDF now share the rounded line totals, discounts, tax, payments, and balance. The PDF labels net prices clearly when tax-inclusive rates were entered. | Extracted real PDF text and parsed UBL for fractional-cent items, hourly EUR with tax included, and JPY; decoded the INR payment QR and checked it against the PDF and XML. |
+
 ## Checks run on this pass
 
 - TypeScript, the PDF page engine, document assembly, and image-to-PDF

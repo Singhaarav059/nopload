@@ -1829,7 +1829,6 @@
    "Factur-X / ZUGFeRD, EN 16931 profile",
    "The PDF/A check found {n} issues.",
    "Peppol BIS Billing 3.0 (UBL 2.1)",
-   "The XML's amount to pay ({xml}) differs from the PDF's ({pdf}) by rounding of the lines.",
    "Before sending it to a buyer's system, add: {what}.",
    "Total {total}",
    "Total {total}, overpaid {due}",
