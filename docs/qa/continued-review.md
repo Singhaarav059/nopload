@@ -18,7 +18,7 @@ result passing does not count as testing all its options.
 | PDF thumbnail status | A failed render no longer leaves an indefinite blank preview with no explanation. Page-board tests wait for actionable controls; the separate renderer regression still checks actual pixels. |
 | Privacy proof | When the worker is inactive, the home receipt no longer displays zero uploads as though it measured them. The verification link and request counters remain. |
 | Missing CI scripts | Run the maintained Edit PDF browser suite for objects, text, persistence and phone gestures instead of referring to three removed browser test files. |
-| Split PDF localization | Added missing core UI strings for Arabic, Hindi and Japanese. The other required translations are not waived. The separate Kit translation gate is also incomplete. |
+| Split PDF localization | Added missing core UI strings for Arabic, French, German, Hindi, Japanese, and Spanish. The other required translations are not waived. The separate Kit translation gate is also incomplete. |
 
 ## Product evidence and tradeoffs
 
@@ -42,10 +42,17 @@ retry works inside the same batch rather than requiring the completed files to r
 - **Offline and language tests.** Click the explicit offline download and wait for bytes; keeping the original intentionally skips auto-download. The phone OCR test opens its settings before checking the language list.
 - **Repeatable QA.** The main browser runner can shard tools, keeping protection/unlock fixtures together, and save a report after each case. Kit tests can recycle browser contexts to reduce memory pressure. Initial Kit interruptions in Background Generator, Add Subtitles and Compress Image to KB passed again in isolated Chromium runs; the first failures are still recorded as interrupted demonstrations, not silently turned into passes.
 - The [batch and settings preview](https://c7af2a25.nopload.pages.dev) passed three Chromium scenarios: two ZIP layouts with identical basenames, retry/report while keeping the completed file, and a phone options panel checked at 360px with a 1280px desktop comparison.
+- The same preview served **715 of 715 English tool routes**, with no directory-index inconsistencies. This checks routes and listing, not processing.
+- In the Chromium Kit engine run, 630 of 662 entries passed their default check, including the separately rerun interruptions. Thirty entries use custom interfaces and were not run by that engine pass; two needed separate fixtures (AI image upscaling and decryption). A default check does not cover every setting.
+- The [PDF compatibility preview](https://9781d7ae.nopload.pages.dev) passed 14 Chromium 143 cases across Remove Blank Pages, Clean Up Scans, PDF to JPG (including alternate formats), and Resize PDF. This exercises the deployed renderer, not just the stand-alone compatibility test.
+- **Workflows.** Move steps up or down, including with a keyboard, without deleting or re-entering their options. Merge remains pinned first because it joins the original inputs. The companion recipe test exercises the intentionally supported 64,000-character URL fragment cap, including multibyte text and a valid recipe exceeding the cap. Two browser specs now select the PDF intake rather than the saved-workflow JSON import. Both produced three-page PDFs on the compatibility preview. A separate Chromium component check verified reordering and restoring the new order from a recipe link.
+- **Custom Kit screens.** 33 selected Chromium scenarios passed after rerunning the EAN-13/UPC-A fixture with its local build dependency configured. These scenarios include timers, media recorders, image tools, encrypted-file and encrypted-text round trips, and home-desk handoff. They are not 33 distinct custom screens.
+- **Commission Calculator.** As in [Oracle’s rate tables](https://docs.oracle.com/en/cloud/saas/incentive-compensation/facmi/options-for-splitting-attainment-numbers-across-rate-tiers.html), a sale can be split across tiers or use one rate for the entire sale. AllKit shows the amount and commission for each tier, with an exportable breakdown and a flat option. Checks cover the old formula, both tier models, an exact threshold, and malformed tiers.
+- **Early Payment and Late Fee.** Instead of assuming a 20-day gap, accept the actual discount deadline and invoice due date (as in [standard invoice terms](https://docs.oracle.com/en/cloud/saas/financials/26d/fairp/guidelines-for-defining-payment-terms.html)). Show early, on-time, and late totals, the fee and discount amounts, and explain simple annualization. Checks cover two day-count bases, equal dates, and dates in the wrong order.
 
 ## Open
 
 Full desktop/mobile/browser coverage and individualized verification of the remaining tools
-are not complete. Open CI failures outside these changes include session restoration, offline
-compression, OCR and workflow downloads. The reported English browser coverage does not
-establish coverage of those flows in other languages or browsers.
+are not complete. Reruns must establish whether session restoration, offline
+compression, and OCR pass after the changes. The reported English browser coverage
+does not establish either option coverage or parity in other languages and browsers.

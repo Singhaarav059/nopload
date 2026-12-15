@@ -16,7 +16,7 @@
 // passes does fail, so the list can't go stale.
 //
 // BASE_URL and CHROME_PATH work as in tests/e2e.mjs.
-import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";

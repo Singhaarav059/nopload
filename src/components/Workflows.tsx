@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowDown, Download, FolderOpen, Link2, Loader2, Play, Plus, Save, Trash2, Upload, Workflow, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Download, FolderOpen, Link2, Loader2, Play, Plus, Save, Trash2, Upload, Workflow, X } from "lucide-react";
 import Link from "next/link";
 import { useI18n } from "./I18n";
 import { ToolIcon } from "./ToolIcon";
@@ -20,6 +20,7 @@ import { canPickFolders, listPdfs, pickFolder, writeUnique } from "@/lib/folder"
 import { BRAND } from "@/lib/brand";
 
 type Saved = { id: string; name: string; steps: Step[] };
+type BuilderStep = Step & { rowId: string };
 
 const CHAINABLE = TOOLS.filter((t) => t.chainable);
 const LOCAL_KEY = "workflows";
@@ -44,14 +45,19 @@ const batesRunOn = (s: Step) =>
   s.tool === "pageNumbers" && s.options.numberFormat === "bates" && !("continueNumbers" in s.options) ? { continueNumbers: true } : {};
 // Saved, imported and linked steps, filled out with the options added since.
 const withDefaults = (steps: Step[]) =>
-  steps.map((s) => ({ tool: s.tool, options: { ...defaultOptions(toolById(s.tool)), ...sizeFromMb(s.options), ...batesRunOn(s), ...s.options } }));
+  steps.map((s) => ({ rowId: crypto.randomUUID(), tool: s.tool, options: { ...defaultOptions(toolById(s.tool)), ...sizeFromMb(s.options), ...batesRunOn(s), ...s.options } }));
+
+function canMove(steps: Step[], from: number, to: number) {
+  // Merge consumes the original files together, so it only belongs first.
+  return to >= 0 && to < steps.length && steps[from]?.tool !== "merge" && steps[to]?.tool !== "merge";
+}
 
 export function Workflows() {
   const { t, tOr, locale, href } = useI18n();
   const problem = useProblem();
   const [saved, setSaved] = useState<Saved[]>([]);
   const [name, setName] = useState("");
-  const [steps, setSteps] = useState<Step[]>([]);
+  const [steps, setSteps] = useState<BuilderStep[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<Problem | null>(null);
@@ -107,7 +113,16 @@ export function Workflows() {
     }
   };
 
-  const addStep = (id: ToolId) => setSteps((s) => [...s, { tool: id, options: defaultOptions(toolById(id)) }]);
+  const addStep = (id: ToolId) => {
+    const step = { rowId: crypto.randomUUID(), tool: id, options: defaultOptions(toolById(id)) };
+    setSteps((s) => [...s, step]);
+  };
+  const moveStep = (from: number, to: number) => setSteps((s) => {
+    if (!canMove(s, from, to)) return s;
+    const next = [...s];
+    [next[from], next[to]] = [next[to], next[from]];
+    return next;
+  });
 
   const save = async () => {
     if (!steps.length) return say(t("wf.needSteps"));
@@ -284,7 +299,7 @@ export function Workflows() {
             <ul className="wf-saved-list">
               {saved.map((w) => (
                 <li key={w.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-line bg-surface p-2.5">
-                  <button className="min-w-0 flex-1 text-start" onClick={() => { setSteps(withDefaults(w.steps)); setName(w.name); }}>
+                  <button className="min-w-0 flex-1 text-start" disabled={!!status} onClick={() => { setSteps(withDefaults(w.steps)); setName(w.name); }}>
                     <p className="truncate text-[15px] font-medium">{w.name}</p>
                     <p className="truncate text-[13px] text-muted">{w.steps.map((s) => t(`tool.${s.tool}.name`)).join(" → ")}</p>
                   </button>
@@ -312,24 +327,25 @@ export function Workflows() {
             {steps.map((s, i) => {
               const tool = toolById(s.tool);
               return (
-                <li key={i}>
-                  {i > 0 && <ArrowDown size={16} className="mx-auto my-1 text-muted" aria-hidden />}
-                  <details className="rounded-xl border border-line bg-surface" open={tool.options.length > 0 && i === steps.length - 1}>
-                    <summary className="flex cursor-pointer list-none items-center gap-3 p-3">
-                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ink text-[12px] font-semibold tabular-nums text-bg">{i + 1}</span>
-                      <ToolIcon tool={tool} size={32} />
-                      <span className="flex-1 font-medium">{t(`tool.${tool.id}.name`)}</span>
-                      <button className="icon-btn" aria-label={t("ws.remove")} onClick={(e) => { e.preventDefault(); setSteps((list) => list.filter((_, k) => k !== i)); }}>
-                        <X size={16} />
-                      </button>
+                <li key={s.rowId} className="relative min-w-0 rounded-xl border border-line bg-surface">
+                  <details open={tool.options.length > 0 && i === steps.length - 1}>
+                    <summary className="flex min-h-[52px] min-w-0 cursor-pointer list-none items-center gap-2 py-3 ps-3 pe-[132px] pointer-coarse:pe-[144px]">
+                      <span aria-label={t("wf.step", { n: i + 1 })} className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ink text-[12px] font-semibold tabular-nums text-bg">{i + 1}</span>
+                      <span className="hidden shrink-0 sm:inline-flex"><ToolIcon tool={tool} size={28} /></span>
+                      <span className="min-w-0 flex-1 break-words text-start font-medium">{t(`tool.${tool.id}.name`)}</span>
                     </summary>
                     {tool.options.length > 0 && (
-                      <div className="border-t border-line p-4">
+                      <fieldset disabled={!!status} className="min-w-0 border-t border-line p-4">
                         <Options defs={tool.options} values={s.options}
                           onChange={(k, v) => setSteps((list) => list.map((x, j) => (j === i ? { ...x, options: { ...x.options, [k]: v } } : x)))} />
-                      </div>
+                      </fieldset>
                     )}
                   </details>
+                  <div className="absolute end-1 top-1 flex items-center sm:end-2" role="group" aria-label={t("wf.step", { n: i + 1 })}>
+                    <button type="button" className="icon-btn disabled:opacity-30" title={t("ws.moveUp")} aria-label={t("ws.moveUp")} disabled={!!status || !canMove(steps, i, i - 1)} onClick={() => moveStep(i, i - 1)}><ChevronUp size={17} /></button>
+                    <button type="button" className="icon-btn disabled:opacity-30" title={t("ws.moveDown")} aria-label={t("ws.moveDown")} disabled={!!status || !canMove(steps, i, i + 1)} onClick={() => moveStep(i, i + 1)}><ChevronDown size={17} /></button>
+                    <button type="button" className="icon-btn hover:text-danger" title={t("ws.remove")} aria-label={t("ws.remove")} disabled={!!status} onClick={() => setSteps((list) => list.filter((x) => x.rowId !== s.rowId))}><X size={16} /></button>
+                  </div>
                 </li>
               );
             })}
@@ -340,7 +356,7 @@ export function Workflows() {
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">
               {CHAINABLE.map((tool) => (
                 <button key={tool.id} className="group flex min-w-0 items-center gap-2 rounded-lg border border-line bg-surface py-1 ps-1 pe-2.5 pointer-coarse:min-h-11 text-start text-[13.5px] transition-colors hover:border-ink"
-                  disabled={tool.id === "merge" && steps.length > 0} onClick={() => addStep(tool.id)}>
+                  disabled={!!status || (tool.id === "merge" && steps.length > 0)} onClick={() => addStep(tool.id)}>
                   <ToolIcon tool={tool} size={24} /> <span className="min-w-0 flex-1 truncate">{t(`tool.${tool.id}.name`)}</span> <Plus size={14} className="shrink-0 text-muted group-hover:text-ink" />
                 </button>
               ))}
