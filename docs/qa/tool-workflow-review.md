@@ -22,6 +22,20 @@ as individually reviewed by this pass.
 
 | Invoice Generator and Hourly Invoice | The printable invoice and the XML attachment could disagree on what the customer owed. Both XML formats and the PDF now share the rounded line totals, discounts, tax, payments, and balance. The PDF labels net prices clearly when tax-inclusive rates were entered. | Extracted real PDF text and parsed UBL for fractional-cent items, hourly EUR with tax included, and JPY; decoded the INR payment QR and checked it against the PDF and XML. |
 
+| Loop Video | Target duration used to round up silently to whole copies. Choose a cut to the target or whole lossless repeats; mute independently and see the measured export duration. [Compare EZGIF's modes](https://ezgif.com/loop-video). | Read back the duration, frames and sound in downloaded videos, including a short single clip, a partial final repeat with sound and a lossless whole repeat. |
+| Text Diff and Markdown Diff | A large rewrite stalled the page when two long inputs barely resembled each other. Bound the fine comparison and fall back to lines, then show the unmatched middle as a marked block without inventing precise counts. | A 670 KB rewrite completes without a hang; smaller comparisons retain counts, and a large one-line edit still gets accurate line counts. |
+
+## Directory changes
+
+- Group by the task: Compress Image to KB stays with resizing/compression
+  instead of conversions, and QR Scanner goes with inspection rather than
+  generation. Classification uses the catalog, not a translated label.
+- The directory now offers both a compact list and cards. The live result
+  count, synonyms, keyboard search reset, and favorites work in either view.
+  Exercised the actual directory component with Chromium at 390px and
+  1280px. The complete Next app did not start in this environment, so this is
+  not a deployed-page verification of these changes.
+
 ## Checks run on this pass
 
 - TypeScript, the PDF page engine, document assembly, and image-to-PDF

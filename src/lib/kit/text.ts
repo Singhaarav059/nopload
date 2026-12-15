@@ -1,4 +1,4 @@
-import { diffChars, diffLines, diffWordsWithSpace } from "diff";
+import { diffChars, diffLines, diffWords, diffWordsWithSpace } from "diff";
 import { type KitTool, type Out, type Opt, type Vals, lines, fmt, num, sel, tog, nm, tx, ta, own, pairOf } from "./types";
 import { markdownToHtml, markdownToc, htmlToMarkdown, formatMarkdown, MD_CSS } from "./lib/markdown";
 import { km } from "./msg";
@@ -707,10 +707,33 @@ export const TEXT_TOOLS: KitTool[] = [
 ];
 
 export function diffHtml(a: string, b: string, by: string, o: { ci?: boolean; ws?: boolean; side?: boolean } = {}): Out {
-  const opts = { ignoreCase: !!o.ci, ignoreWhitespace: !!o.ws };
-  // Word and character diffs grow with the square of the text: big texts are compared by line.
+  const originalMode = by;
+  const changes = (mode: string) => {
+    const budget = { timeout: 200, maxEditLength: 1_000, ignoreCase: !!o.ci };
+    return mode === "lines" ? diffLines(a, b, { ...budget, ignoreWhitespace: !!o.ws })
+      : mode === "chars" ? diffChars(a, b, budget)
+      : o.ws ? diffWords(a, b, budget) : diffWordsWithSpace(a, b, budget);
+  };
   if (by !== "lines" && a.length + b.length > 200_000) by = "lines";
-  const parts = by === "lines" ? diffLines(a, b, opts) : by === "chars" ? diffChars(a, b, { ignoreCase: !!o.ci }) : diffWordsWithSpace(a, b, { ignoreCase: !!o.ci });
+  let parts = changes(by);
+  if (!parts && by !== "lines") { by = "lines"; parts = changes(by); }
+  const blocks = !parts;
+  if (!parts) {
+    // Keep common start and end lines visible. Changes inside the remaining block
+    // are not aligned; a timeout must not look like an exact edit count.
+    const lines = (s: string) => s.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+    const left = lines(a), right = lines(b);
+    const comparable = (s: string) => { const t = o.ws ? s.trim() : s; return o.ci ? t.toLowerCase() : t; };
+    const eq = (a: string, b: string) => comparable(a) === comparable(b);
+    let from = 0, end = 0;
+    const shortest = Math.min(left.length, right.length);
+    while (from < shortest && eq(left[from], right[from])) from++;
+    while (from + end < shortest && eq(left[left.length - 1 - end], right[right.length - 1 - end])) end++;
+    const part = (list: string[], added = false, removed = false) => ({ value: list.join(""), count: list.length, added, removed });
+    parts = [part(right.slice(0, from)), part(left.slice(from, left.length - end), false, true), part(right.slice(from, right.length - end), true), part(right.slice(right.length - end))].filter((item) => item.count > 0);
+  }
+  const notice = blocks ? km("This comparison is too large to align precisely. Unchanged lines at the start and end are shown normally; the middle is one changed block. Compare smaller sections for exact counts.")
+    : by !== originalMode ? km("Used a line comparison because the selected comparison was too large.") : "";
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   let add = 0, del = 0;
   // Words are counted as words: the diff's own count includes the spaces between them.
@@ -721,9 +744,9 @@ export function diffHtml(a: string, b: string, by: string, o: { ci?: boolean; ws
     : parts.map((p) => (p.added ? `<ins>${esc(p.value)}</ins>` : p.removed ? `<del>${esc(p.value)}</del>` : esc(p.value))).join("");
   const [added, removed] = by === "lines" ? [km("Added lines"), km("Removed lines")] : by === "chars" ? [km("Added characters"), km("Removed characters")] : [km("Added words"), km("Removed words")];
   const same = parts.every((p) => !p.added && !p.removed);
-  return { parts: [
-    { stats: [[added, add], [removed, del], [km("Identical"), same ? km("Yes") : km("No")]] },
-    { html: `<style>body{font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap;padding:12px;margin:0;color:#1d1d1b}.side{display:grid;grid-template-columns:1fr 1fr;gap:16px}.side>div{min-width:0;overflow-wrap:anywhere}.side>div+div{border-left:1px solid #ddd;padding-left:16px}ins{background:#d8f5dc;color:#0d5a1d;text-decoration:none}del{background:#fbdada;color:#8a1616}@media (prefers-color-scheme:dark){body{color:#eee;background:#1b1b1a}ins{background:#1d4a27;color:#bff0c8}del{background:#4f1f1f;color:#ffc9c9}}</style>${body}`, name: "diff.html" },
+  return { ...(notice ? { note: notice } : {}), parts: [
+    { stats: [...(blocks ? [[km("Compared as"), km("Changed block")]] as [string, string][] : [[added, add], [removed, del]] as [string, number][]), [km("Identical"), same ? km("Yes") : km("No")]] },
+    { html: `<style>body{font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;margin:0;color:#1d1d1b}.diff-notice{font-family:system-ui;margin:0 0 .75rem;padding:.6rem .8rem;border:1px solid currentColor;border-radius:.35rem}.side{display:grid;grid-template-columns:1fr 1fr;gap:16px}.side>div{min-width:0;overflow-wrap:anywhere}.side>div+div{border-left:1px solid #ddd;padding-left:16px}ins{background:#d8f5dc;color:#0d5a1d;text-decoration:none}del{background:#fbdada;color:#8a1616}@media (prefers-color-scheme:dark){body{color:#eee;background:#1b1b1a}ins{background:#1d4a27;color:#bff0c8}del{background:#4f1f1f;color:#ffc9c9}}</style>${notice ? `<p class="diff-notice">${esc(notice)}</p>` : ""}${body}`, name: "diff.html" },
   ] };
 }
 

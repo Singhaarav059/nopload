@@ -118,10 +118,11 @@ async function batch(files: File[], c: { progress: (p: number) => void; signal?:
 }
 
 // ── Packet copying (lossless): loop, new sound track ────────────────────────
-async function copyVideo(file: Blob, add: (m: typeof import("mediabunny"), out: import("mediabunny").Output, dur: number) => Promise<() => Promise<void>>, format: VideoFormatId, times = 1, progress: (p: number) => void = () => {}, keepAudio = true) {
+async function copyVideo(file: Blob, add: (m: typeof import("mediabunny"), out: import("mediabunny").Output, dur: number) => Promise<() => Promise<void>>, format: VideoFormatId, times = 1, progress: (p: number) => void = () => {}, keepAudio = true, signal?: AbortSignal) {
   const m = await lib();
   const input = new m.Input({ source: new m.BlobSource(file), formats: m.ALL_FORMATS });
   try {
+    if (signal?.aborted) throw new Error(km("Stopped."));
     const v = await input.getPrimaryVideoTrack();
     if (!v) throw new Error(km("This file has no video."));
     const vc = await v.getCodec();
@@ -152,12 +153,14 @@ async function copyVideo(file: Blob, add: (m: typeof import("mediabunny"), out: 
       const shift = k * span - first;
       let firstV = k === 0, end = 0;
       for await (const p of vsink.packets()) {
+        if (signal?.aborted) { await output.cancel(); throw new Error(km("Stopped.")); }
         await vs.add(p.clone({ timestamp: p.timestamp + shift }), firstV ? { decoderConfig: vcfg! } : undefined);
         firstV = false; end = Math.max(end, p.timestamp + p.duration);
       }
       if (asink && as) {
         let firstA = k === 0;
         for await (const p of asink.packets()) {
+          if (signal?.aborted) { await output.cancel(); throw new Error(km("Stopped.")); }
           await as.add(p.clone({ timestamp: p.timestamp + shift }), firstA ? { decoderConfig: acfg! } : undefined);
           firstA = false; end = Math.max(end, p.timestamp + p.duration);
         }
@@ -332,14 +335,46 @@ export const VIDEO_TOOLS: KitTool[] = [
       } finally { input.dispose(); }
     } }),
 
-  vt({ slug: "loop-video", name: "Loop Video", desc: "Repeat a video a number of times or to a length, without re-encoding (lossless)", keywords: "loop video repeat seamless", accept: VIDEO,
-    opts: [sel("by", "Repeat", [["times", "A number of times"], ["len", "Up to a length"]], "times"), { ...nm("times", "Times", 3, 2, 1000), when: { key: "by", is: ["times"] } } as Opt, { ...tx("len", "Length (m:ss)", "1:00"), when: { key: "by", is: ["len"] } } as Opt, vfmt("vfmt", "same", [["same", "Same as the original"]])],
-    run: async ({ files, o, progress }) => {
-      const info = await probeVideo(files[0]), fmt = (o.vfmt === "same" ? sameFormat(files[0]) : String(o.vfmt)) as VideoFormatId;
-      const n = o.by === "times" ? Math.max(2, Math.round(+o.times)) : Math.max(1, Math.ceil(parseTime(String(o.len)) / info.duration - 1e-6));
-      if (!Number.isFinite(n)) return { error: km("Write the length like 1:30 or 90.") };
-      const blob = await copyVideo(files[0], async () => async () => {}, fmt, n, progress);
-      return { video: blob, name: `${base(files[0].name)}-x${n}.${extFor(fmt)}`, note: [km("{n|one:# time|other:# times}", { n }), fmtTime(n * info.duration), km("copied, no quality lost"), bytes(blob.size)].join(" · ") };
+  vt({ slug: "loop-video", name: "Loop Video", desc: "Repeat a video to a target length or keep whole repeats without re-encoding", keywords: "loop video repeat seamless exact duration", accept: VIDEO,
+    opts: [
+      sel("by", "Repeat", [["times", "A number of times"], ["len", "To a target length"]], "times"),
+      { ...nm("times", "Times", 3, 1, 1000), when: { key: "by", is: ["times"] } } as Opt,
+      { ...tx("len", "Length (m:ss)", "1:00"), when: { key: "by", is: ["len"] } } as Opt,
+      { ...sel("ending", "End of the last repeat", [["exact", "Trim to target (re-encode if needed)"], ["whole", "Keep the whole repeat (no re-encoding)"]], "exact"), when: { key: "by", is: ["len"] } } as Opt,
+      sel("vsound", "Sound", [["keep", "Keep"], ["drop", "Remove"]], "keep"),
+      vfmt("vfmt", "same", [["same", "Same as the original"]]),
+    ],
+    run: async ({ files, o, progress, signal }) => {
+      const file = files[0], byLength = o.by === "len";
+      const target = byLength ? editTimestamp(String(o.len)) : null;
+      if (byLength && (target === null || target <= 0)) return { error: km("Write a positive length like 1:30 or 90.") };
+      const fmt = (o.vfmt === "same" ? sameFormat(file) : String(o.vfmt)) as VideoFormatId;
+      const info = await probeVideo(file);
+      if (!info.hasVideo || !Number.isFinite(info.duration) || info.duration <= 0) return { error: km("This file has no video.") };
+      const n = target === null ? +o.times : Math.max(1, Math.ceil(target / info.duration - 1e-6));
+      if (!Number.isSafeInteger(n) || n < 1 || n > 1000) return { error: km("Choose between 1 and 1,000 repeats, or enter a shorter length.") };
+      if (n > 1 && file.size * n > 768 * 1024 * 1024) return { error: km("These repeats would make a very large file. Choose fewer repeats or compress the source video first.") };
+      const keepSound = o.vsound !== "drop";
+      const exact = target !== null && o.ending !== "whole";
+      const m = await lib();
+      const compatibleVideo = !!info.vcodec && CODECS_FOR[fmt].includes(info.vcodec as VCodec);
+      const compatible = compatibleVideo && (!keepSound || !info.hasAudio || !!info.acodec && formatOf(m, fmt).getSupportedAudioCodecs().includes(info.acodec));
+      const encode = exact && (!compatible || Math.abs(n * info.duration - target) > 0.002);
+      if (encode && noWebCodecs()) return { error: km("This browser can't trim precisely. Choose Keep the whole repeat, or use a browser with WebCodecs.") };
+      if (!encode && compatibleVideo && keepSound && info.hasAudio && (!info.acodec || !formatOf(m, fmt).getSupportedAudioCodecs().includes(info.acodec))) {
+        return { error: km("This format can't keep the original sound without re-encoding. Choose another format, remove sound, or trim to the target.") };
+      }
+      const staged = encode && n === 1 ? file
+        : await copyVideo(file, async () => async () => {}, encode ? "mkv" : fmt, n, encode ? (p) => progress(p * 0.25) : progress, keepSound, signal);
+      if (signal?.aborted) return { error: km("Stopped.") };
+      const converted = encode ? await convert(staged, { format: fmt, start: 0, end: target, mode: "exact", quality: "very-high", audio: { discard: !keepSound } }, (p) => progress(0.25 + p * 0.75), signal) : null;
+      const blob = converted?.blob ?? staged;
+      const actual = await probeVideo(blob);
+      if (!actual.hasVideo || keepSound && info.hasAudio && !actual.hasAudio) return { error: km("The selected format could not keep both picture and sound. Pick another format or explicitly remove sound.") };
+      const precise = (s: number) => `${Number(s.toFixed(3))} s`;
+      const note = [target !== null ? km("Target {target}; exported {actual}", { target: precise(target), actual: precise(actual.duration) }) : fmtTime(actual.duration),
+        !encode ? km("copied, no quality lost") : km("re-encoded for this export"), converted?.note ?? "", bytes(blob.size)].filter(Boolean).join(" · ");
+      return { video: blob, name: `${base(file.name)}-${exact ? `${Number(target.toFixed(3))}s` : `x${n}`}.${extFor(fmt)}`, note };
     } }),
 
   vt({ slug: "flip-video", name: "Flip Video", desc: "Mirror a video left to right or upside down", keywords: "mirror video flip horizontal vertical", input: "files", perFile: true, accept: VIDEO,

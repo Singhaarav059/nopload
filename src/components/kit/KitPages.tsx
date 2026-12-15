@@ -123,8 +123,12 @@ export async function FamilyPage({ fam: en, t, lang }: { fam: Family; t: Dict; l
   const fam = localizeFamily(en, meta);
   const kit = kitOf(fam.id).map((x) => localizeMeta(kitMeta(x), meta));
   const main = fam.id === "pdf" ? TOOLS.map((x) => ({ key: x.slug, name: t[`tool.${x.id}.name` as DictKey], desc: t[descKey(x) as DictKey], href: pageUrl(lang, `/${x.slug}`) })) : [];
-  const all = [...main, ...kit.map((x) => ({ key: x.slug, name: x.name, desc: x.desc, href: kitHref(x.slug, lang) }))];
-  const items: DeskItem[] = all.map((x) => ({ ...x, icon: iconFor(x.key, fam.id), pile: pileOf(x.key, x.name) }));
+  const all = [...main, ...kit.map((x) => ({ key: x.slug, name: x.name, desc: x.desc, href: kitHref(x.slug, lang), keywords: x.keywords }))];
+  const canonical = new Map<string, string>([
+    ...kitOf(fam.id).map((x): [string, string] => [x.slug, x.name]),
+    ...(fam.id === "pdf" ? TOOLS.map((x): [string, string] => [x.slug, x.slug.replace(/-/g, " ")]) : []),
+  ]);
+  const items: DeskItem[] = all.map((x) => ({ ...x, icon: iconFor(x.key, fam.id), pile: pileOf(x.key, canonical.get(x.key) ?? x.name) }));
   const piles = PILES.filter((id) => items.some((x) => x.pile === id)).map((id) => ({ id, label: t[`desk.pile.${id}` as DictKey] }));
   const [c, , tc] = FOLDER_COLOUR[fam.id];
   const name = fam.id === "pdf" ? "PDF" : fam.name;
@@ -142,7 +146,7 @@ export async function FamilyPage({ fam: en, t, lang }: { fam: Family; t: Dict; l
         </div>
       </header>
       <DeskFamily items={items} piles={piles}
-        labels={{ filter: t["desk.filter"], shown: t["desk.shown"], none: t["desk.none"], all: t["desk.all"], tools: t["home.toolsWord"], clear: t["nav.close"],
+        labels={{ view: t["gal.view"], grid: t["gal.grid"], list: t["gal.list"], filter: t["desk.filter"], shown: t["desk.shown"], none: t["desk.none"], all: t["desk.all"], tools: t["home.toolsWord"], clear: t["nav.close"],
           pinned: kui(meta, "search.favs", undefined, lang), recent: kui(meta, "search.recent", undefined, lang),
           pin: kui(meta, "search.pin", undefined, lang), unpin: kui(meta, "search.unpin", undefined, lang) }} />
     </div>
