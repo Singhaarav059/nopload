@@ -59,10 +59,10 @@ for (const engine of engines()) {
   const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 }, permissions: engine === "chromium" ? ["camera", "microphone", "clipboard-read", "clipboard-write"] : [] });
   const foreign = [];
   await ctx.route((u) => u.origin !== new URL(base).origin && !/^(blob|data):$/.test(u.protocol) && !/\.qa-mock\.test$/.test(u.hostname), (r) => { foreign.push(r.request().url()); return r.abort(); });
-  const t = async (name, fn) => {
+  const t = async (name, fn, context = ctx) => {
     if (only && !only.test(name)) return;
     await R.test(engine, name, async () => {
-      const page = await ctx.newPage();
+      const page = await context.newPage();
       const errors = [];
       page.on("pageerror", (e) => !CANCELLED.test(e.message) && errors.push(e.message.slice(0, 200)));
       try {
@@ -477,6 +477,10 @@ for (const engine of engines()) {
     return `presented, ended with Escape (end button left: ${ended})`;
   });
 
+  // Give the intercepted request its own context: a service worker warmed
+  // by other workspaces can otherwise serve or proxy around the test route.
+  const httpContext = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 900 } });
+  await httpContext.route((url) => url.origin !== new URL(base).origin && /^https?:$/.test(url.protocol) && !/\.qa-mock\.test$/.test(url.hostname), (r) => { foreign.push(r.request().url()); return r.abort(); });
   await t("http-client: GET a mocked API, no cookies sent", async (page) => {
     let seen;
     // The Linux WebKit proxy can handle a cross-origin preflight before its
@@ -484,7 +488,7 @@ for (const engine of engines()) {
     // mock. The Chromium case still tests cross-origin request/response.
     const endpoint = engine === "webkit" ? base + "/__qa-http/v1/items?x=1" : "https://api.qa-mock.test/v1/items?x=1";
     const probeCookie = "kit-qa-cookie";
-    await ctx.addCookies([{ name: probeCookie, value: "stay-in-the-browser", url: new URL(endpoint).origin }]);
+    await httpContext.addCookies([{ name: probeCookie, value: "stay-in-the-browser", url: new URL(endpoint).origin }]);
     try {
       await page.route((url) => url.href === endpoint, async (r) => {
         seen = await r.request().allHeaders();
@@ -497,7 +501,8 @@ for (const engine of engines()) {
       await url.fill(endpoint);
       await s.getByLabel(/Headers/).fill("Authorization: Bearer qa-secret-123\nAccept: application/json");
       await s.getByRole("button", { name: "Send" }).click();
-      await s.getByText(/200/).first().waitFor({ timeout: 10000 });
+      const received = await s.getByText(/200/).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
+      must(received, `HTTP 200 missing; mock ${seen ? "was reached" : "not intercepted"}: ${(await s.innerText()).replace(/\s+/g, " ").slice(-130)}`);
       // The history keeps the header name but never the secret.
       const stored = await page.evaluate(() => Object.keys(localStorage).map((k) => localStorage.getItem(k)).join(" "));
       must(!stored.includes("qa-secret-123"), "the Authorization value was saved in localStorage");
@@ -508,9 +513,10 @@ for (const engine of engines()) {
       must(seen.authorization === "Bearer qa-secret-123", "the Authorization header wasn't sent");
       return engine + " mock: 200 + JSON shown; synthetic cookie omitted, secret header not kept";
     } finally {
-      await ctx.clearCookies({ name: probeCookie });
+      await httpContext.clearCookies({ name: probeCookie });
     }
-  });
+  }, httpContext);
+  await httpContext.close();
 
   await t("http-client: other pages can't connect out (CSP)", async (page) => {
     const endpoint = "https://api.qa-mock.test/x";

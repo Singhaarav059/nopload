@@ -126,6 +126,10 @@ async function splitImage(page) {
   const z3 = await lastZip(page);
   must(z3.names.join() === "tile-01-200x200-stripes.jpg,tile-02-200x200-stripes.jpg,tile-03-200x200-stripes.jpg", `named ZIP: ${z3.names.join(", ")}`);
   await page.locator("[data-gallery-naming]").uncheck();
+  await page.waitForFunction((expected) => {
+    const actual = Array.from(document.querySelectorAll("[data-result-gallery] [data-gallery-item]"), (el) => el.getAttribute("data-gallery-item"));
+    return actual.length === expected.length && actual.every((name, i) => name === expected[i]);
+  }, own, { timeout: 10000 });
   const back = await items.evaluateAll((els) => els.map((e) => e.getAttribute("data-gallery-item")));
   must(back.join() === own.join(), `names after turning the template off: ${back.join(", ")}`);
   return `ZIP ${z.names.join(", ")} · inverted ${z2.names[0]} · named ${z3.names[0]}`;
@@ -273,17 +277,19 @@ async function compare(page) {
   await page.locator("[data-kit-run]").click();
   await closeKitSettings(page);
   await page.waitForFunction(() => document.querySelectorAll("[data-gallery-item]").length === 2 && !document.querySelector("[data-kit-preview-note]"), null, { timeout: 30000 });
-  // A PDF result: all its pages.
-  await page.goto(`${base}/en/rotate-pdf`, { waitUntil: "load" });
-  await page.locator('input[type="file"]').first().setInputFiles({ name: "three.pdf", mimeType: "application/pdf", buffer: Buffer.from(threePagePdf()) });
-  const run = page.locator("main :is(aside.card, [data-sticky-action]) button.btn-primary").first();
+  // Use a second tab for the PDF. Leaving the Compressor open lets its
+  // background encoder warm-up finish, instead of aborting it on navigation.
+  const pdf = await page.context().newPage();
+  await pdf.goto(`${base}/en/rotate-pdf`, { waitUntil: "load" });
+  await pdf.locator('input[type="file"]').first().setInputFiles({ name: "three.pdf", mimeType: "application/pdf", buffer: Buffer.from(threePagePdf()) });
+  const run = pdf.locator("main :is(aside.card, [data-sticky-action]) button.btn-primary").first();
   await run.waitFor({ timeout: 30000 });
   await run.click();
-  await page.waitForSelector("[data-pdf-pages='3']", { timeout: 60000 });
-  await page.locator("[data-pdf-pages] > button").click();
-  must(await page.locator("[data-pdf-pages] ol li").count() === 3, "not every page shown");
-  await page.locator("[data-pdf-pages] ol li button").nth(2).click();
-  must((await page.getByRole("dialog").innerText()).includes("3 / 3"), "page viewer position");
+  await pdf.waitForSelector("[data-pdf-pages='3']", { timeout: 60000 });
+  await pdf.locator("[data-pdf-pages] > button").click();
+  must(await pdf.locator("[data-pdf-pages] ol li").count() === 3, "not every page shown");
+  await pdf.locator("[data-pdf-pages] ol li button").nth(2).click();
+  must((await pdf.getByRole("dialog").innerText()).includes("3 / 3"), "page viewer position");
   return "slider, side by side, result · first-file preview · 3 PDF pages";
 }
 
@@ -362,14 +368,14 @@ for (const engine of engines()) {
   for (const [name, fn, viewport] of CASES.filter(([n]) => !only || only.test(n))) {
     await R.test(engine, name, async () => {
       const ctx = await browser.newContext({ viewport, ...(viewport.width < 500 ? { isMobile: engine !== "firefox", hasTouch: true } : {}) });
-      const page = await ctx.newPage();
       const errors = [];
-      page.on("pageerror", (e) => errors.push(e.message.slice(0, 160)));
+      ctx.on("page", (tab) => tab.on("pageerror", (e) => errors.push(e.message.slice(0, 160))));
+      const page = await ctx.newPage();
       try {
         const detail = await fn(page);
         // No sideways scrolling at phone width.
-        if (viewport.width < 500) {
-          const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        if (viewport.width < 500) for (const tab of ctx.pages()) {
+          const wide = await tab.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
           must(wide <= 1, `page scrolls sideways by ${wide}px at ${viewport.width}px`);
         }
         must(!errors.length, `page errors: ${errors.join(" | ")}`);
