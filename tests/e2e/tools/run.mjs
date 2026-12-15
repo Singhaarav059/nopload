@@ -6,8 +6,8 @@
 //   node tests/e2e/tools/run.mjs [--lang en,ar,ja] [--only <slug regex>] [--browser chromium] [--fixture-browser chromium] [--shard 1/4] [--report path.json]
 //
 // Each tool slug in src/lib/tools.ts has a spec here named <slug>.mjs. A spec
-// runs the tool once with its default options and once with one option
-// changed, then checks the file that comes back (type, page count, text) with
+// runs the tool with its default options and meaningful alternate choices,
+// then checks the file that comes back (type, page count, text) with
 // pdf-lib, pdf.js and JSZip. A slug without a spec fails. Any request that
 // leaves the site's origin is blocked and fails the case that made it.
 //
@@ -101,7 +101,10 @@ for (const lang of langs) {
   // A returning visitor: the service worker is installed before the tools run.
   {
     const p = await ctx.newPage();
-    await open(p, `/${lang}`);
+    // The landing page's decorative assets are not prerequisites for the
+    // worker. An unrelated slow asset must not abort the whole locale run.
+    const res = await p.goto(`${base}/${lang}`, { waitUntil: "domcontentloaded" });
+    if (!res?.ok()) throw new Error(`Could not warm ${lang}: HTTP ${res?.status() ?? "no response"}`);
     await p.evaluate(() => Promise.race([navigator.serviceWorker?.ready, new Promise((r) => setTimeout(r, 10000))]));
     await p.close();
   }
@@ -126,19 +129,26 @@ for (const lang of langs) {
       const h = helpers(page, fx);
       h.state = state;
       h.lang = lang;
-      let r;
+      let r, stage = "load and hydrate";
       try {
-        await open(page, `/${lang}/${slug}`);
+        // open() still requires the tool's React controls to hydrate. Waiting
+        // first for window.load would also wait for unrelated images and prefetches.
+        await open(page, `/${lang}/${slug}`, { waitUntil: "domcontentloaded" });
+        stage = "choose input files";
         const files = (v.files ?? spec.files).map((f) => (f.startsWith("@") ? state[f.slice(1)] : f));
         if (files.some((f) => !f)) throw new Error("missing input from an earlier spec");
         await h.pick(files);
         if (v.run ?? spec.run) {
+          stage = "custom tool interaction";
           r = await (v.run ?? spec.run)(h);
         } else {
           await page.waitForSelector("main aside.card", { timeout: 30000 });
+          stage = "prepare options";
           if (spec.prepare) await spec.prepare(h, variant);
           if (v.set) await v.set(h);
+          stage = "start operation";
           await h.action().click({ timeout: 10000 });
+          stage = "wait for tool result";
           // Office files ask once before LibreOffice downloads: agree.
           page.locator("section[aria-labelledby=office-consent] button.btn-primary").click({ timeout: 30000 }).catch(() => {});
           const res = await outcome(page, v.timeout ?? spec.timeout ?? 90000);
@@ -149,6 +159,7 @@ for (const lang of langs) {
             await page.waitForFunction(() => (document.querySelector("main iframe[sandbox]")?.contentDocument?.body?.innerText ?? "x").length > 10, null, { timeout: 15000 }).catch(() => {});
             r = { kind: "print", text: (await frame.locator("body").innerText()).replace(/\s+/g, " "), scriptRan: (await frame.locator("#ran").count()) > 0 };
           } else {
+            stage = "download and inspect";
             // A single result downloads by itself; else press the (zip) download button.
             const until = Date.now() + 5000;
             while (!downloads.length && Date.now() < until) await page.waitForTimeout(100);
@@ -165,13 +176,14 @@ for (const lang of langs) {
             r = { ...(await inspect(path)), kind: res.kind, path };
           }
         }
+        stage = "verify output";
         if (v.keep) state[v.keep] = r.path;
         const said = await v.check(r, h);
         if (foreign.length) throw new Error(`requests left the origin: ${[...new Set(foreign)].join(", ")}`);
         rec.ok = true;
         rec.detail = said ?? summary(r);
       } catch (e) {
-        rec.detail = e.message.split("\n")[0].slice(0, 160) + (r?.kind === "error" ? ` [tool message: ${r.text}]` : "") + (errors.length ? ` [page error: ${errors[0]}]` : "");
+        rec.detail = `${stage}: ` + e.message.split("\n")[0].slice(0, 160) + (r?.kind === "error" ? ` [tool message: ${r.text}]` : "") + (errors.length ? ` [page error: ${errors[0]}]` : "");
       }
       rec.ms = Date.now() - t0;
       const k = knownFor(lang, slug, variant);

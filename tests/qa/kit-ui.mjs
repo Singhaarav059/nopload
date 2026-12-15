@@ -33,43 +33,55 @@ const KIT = await kitForNode();
 const MAIN = new Set([...readFileSync(join(root, "src/lib/tools.ts"), "utf8").matchAll(/\bslug: "([a-z0-9-]+)"/g)].map((m) => m[1]));
 const name = total > 1 ? `kit-ui-${part}-of-${total}` : "kit-ui";
 const R = recorder(name);
+let interrupted = false;
 const selected = KIT.filter((t, i) => (!only || only.test(t.slug)) && i % total === part - 1);
 
 for (const engine of engines()) {
   const browser = await launch(engine);
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  let throttled = 0;
   const foreign = [];
   // Only web requests count: chrome:// and chrome-extension:// are Chromium's own
   // PDF viewer drawing a PDF result, not the page reaching out.
   await ctx.route((u) => /^https?:$/.test(u.protocol) && u.origin !== new URL(base).origin, (r) => { foreign.push(r.request().url()); return r.abort(); });
   for (const [i, t] of selected.entries()) {
+    let rateLimited = false;
     await R.test(engine, t.slug, async () => {
       const page = await ctx.newPage();
       const errors = [], consoleErr = [];
+      await page.addInitScript(() => {
+        window.__csp = [];
+        document.addEventListener("securitypolicyviolation", (e) => window.__csp.push(e.blockedURI + " " + e.violatedDirective));
+      });
+      page.on("response", (r) => {
+        if (r.status() === 429 && ["document", "script", "stylesheet"].includes(r.request().resourceType())) rateLimited = true;
+      });
       page.on("pageerror", (e) => !CANCELLED.test(e.message) && errors.push(e.message.slice(0, 160)));
       page.on("console", (m) => { if (m.type() === "error" && !/favicon|Failed to load resource: the server responded with a status of 404/.test(m.text())) consoleErr.push(m.text().slice(0, 160)); });
       foreign.length = 0;
       try {
         // A kit tool sharing a main tool's slug (pdf-viewer) is shown as the main tool.
         if (MAIN.has(t.slug)) return { ok: "skip", detail: "shown as the main tool of the same name" };
-        await page.goto(`${base}/en/${t.slug}`, { waitUntil: "load" });
-        // A kit tool sharing a main tool's slug (pdf-viewer) is shown as the main tool.
-        await page.addInitScript(() => {});
-        await page.evaluate(() => { window.__csp = []; document.addEventListener("securitypolicyviolation", (e) => window.__csp.push(e.blockedURI + " " + e.violatedDirective)); });
+        const nav = await page.goto(`${base}/en/${t.slug}`, { waitUntil: "domcontentloaded" });
+        if (!nav?.ok()) throw new Error(`tool route returned HTTP ${nav?.status() ?? "unknown"}`);
         await page.waitForSelector(`[data-kit-tool="${t.slug}"]`, { timeout: 20000 });
         const h1 = (await page.locator("h1").first().innerText()).replace(/\s+/g, " ").trim();
         const title = await page.title();
         if (h1.replace(/\s/g, "") !== t.name.replace(/\s/g, "")) throw new Error(`h1 "${h1}" ≠ "${t.name}"`);
         if (!title.includes(t.name)) throw new Error(`title "${title}"`);
         if (t.custom) {
-          await page.waitForTimeout(800);
-          const n = await page.locator(`[data-kit-tool="${t.slug}"] button, [data-kit-tool="${t.slug}"] input, [data-kit-tool="${t.slug}"] textarea`).count();
-          if (!n) { const al = await page.locator(`[data-kit-tool="${t.slug}"] [role=alert]`).allInnerTexts(); if (al.length) return { ok: "warn", detail: `custom screen shows only a message: ${al[0].slice(0, 140)}` }; throw new Error("custom screen has no controls"); }
+          const custom = page.locator(`[data-kit-tool="${t.slug}"]`);
+          const controls = custom.locator("button, input, textarea, select");
+          const alert = custom.getByRole("alert");
+          await controls.or(alert).first().waitFor({ state: "attached", timeout: 20000 });
+          if (rateLimited) return { ok: "warn", detail: "host rate-limited app assets; custom screen not counted" };
+          const n = await controls.count();
+          if (!n) return { ok: "warn", detail: `custom screen shows only a message: ${(await alert.first().innerText()).slice(0, 140)}` };
           if (errors.length) throw new Error("page error: " + errors[0]);
           return `custom screen renders (${n} controls)`;
         }
         // Wait for hydration of the workspace.
-        await page.waitForFunction((s) => { const el = document.querySelector(`[data-kit-tool="${s}"]`); return el && Object.keys(el.querySelector("textarea,input,button,select") ?? {}).some((k) => k.startsWith("__react")); }, t.slug, { timeout: 20000 }).catch(() => {});
+        await page.waitForFunction((s) => { const el = document.querySelector(`[data-kit-tool="${s}"]`); return el && Object.keys(el.querySelector("textarea,input,button,select") ?? {}).some((k) => k.startsWith("__react")); }, t.slug, { timeout: 20000 });
         if (t.input === "file" || t.input === "files") {
           // Playwright's WebKit on Linux decodes through GStreamer, whose Vorbis decoder never
           // answers: a WebM with Vorbis sound never finishes there (Safari has no Vorbis decoder,
@@ -100,6 +112,7 @@ for (const engine of engines()) {
           return { kind: kinds.join("+") || "other", broken, len: txt.length, head: txt.slice(0, 120) };
         }, t.slug, { timeout: media ? 60000 : /^ai-/.test(t.slug) ? 120000 : 25000, polling: 250 }).then((h) => h.jsonValue());
         const csp = (await page.evaluate(() => window.__csp ?? [])).filter((x) => !/^(chrome|chrome-extension):/.test(x));
+        if (rateLimited) return { ok: "warn", detail: "host rate-limited app assets; output not counted" };
         if (errors.length) throw new Error("page error: " + errors[0]);
         if (foreign.length || csp.length) throw new Error("egress/CSP: " + [...foreign, ...csp].slice(0, 2).join(" "));
         // A clear message is the right default for tools that need input first.
@@ -109,11 +122,20 @@ for (const engine of engines()) {
         if (res.broken) throw new Error(`${res.broken} broken image(s) in result`);
         if (consoleErr.length) return { ok: "warn", detail: `${res.kind}; console error: ${consoleErr[0]}` };
         return `${res.kind} ${res.len ? res.len + " chars" : ""}`;
+      } catch (error) {
+        if (rateLimited) return { ok: "warn", detail: "host rate-limited app assets; test interrupted" };
+        throw error;
       } finally {
-        await page.close();
+        await page.close().catch(() => {});
       }
     });
-    if ((i + 1) % 10 === 0) save(`${name}-${engine}-partial.json`, R.results);
+    if ((i + 1) % 10 === 0 || rateLimited) save(`${name}-${engine}-partial.json`, R.results);
+    throttled = rateLimited ? throttled + 1 : 0;
+    if (throttled >= 3 || !browser.isConnected()) {
+      interrupted = true;
+      console.error(`Stopped ${engine} after ${i + 1}/${selected.length} routes: ${throttled >= 3 ? "host rate limit" : "browser disconnected"}. Remaining routes were not tested.`);
+      break;
+    }
   }
   await browser.close();
 }
@@ -121,5 +143,5 @@ if (server) server.kill();
 const failed = R.finish();
 console.log("QA_SUMMARY " + JSON.stringify({ scope: "kit UI", shard, registryTools: KIT.length, selectedTools: selected.length, attemptedCases: R.results.length,
   passed: R.results.filter((r) => r.ok === true).length, warnings: R.results.filter((r) => r.ok === "warn").length,
-  skipped: R.results.filter((r) => r.ok === "skip").length, failed }));
-process.exitCode = failed || !selected.length ? 1 : 0;
+  skipped: R.results.filter((r) => r.ok === "skip").length, failed, interrupted }));
+process.exitCode = failed || interrupted || !selected.length ? 1 : 0;

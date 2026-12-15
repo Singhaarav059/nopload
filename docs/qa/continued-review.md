@@ -18,7 +18,7 @@ result passing does not count as testing all its options.
 | PDF thumbnail status | A failed render no longer leaves an indefinite blank preview with no explanation. Page-board tests wait for actionable controls; the separate renderer regression still checks actual pixels. |
 | Privacy proof | When the worker is inactive, the home receipt no longer displays zero uploads as though it measured them. The verification link and request counters remain. |
 | Missing CI scripts | Run the maintained Edit PDF browser suite for objects, text, persistence and phone gestures instead of referring to three removed browser test files. |
-| Split PDF localization | Added the 28 missing core interface strings to every affected language. All 31 non-English dictionaries now pass key and placeholder validation (3,067/3,067 each). The separate Kit translation gate remains strict and incomplete. |
+| Split PDF localization | Added the 28 missing core interface strings to every affected language. All 31 non-English dictionaries now pass key and placeholder validation (3,067/3,067 each). The independent Kit gate is reported below. |
 
 ## Product evidence and tradeoffs
 
@@ -60,6 +60,16 @@ retry works inside the same batch rather than requiring the completed files to r
 - **Screenshot Editor.** Actual-size PNG, JPG, WebP and PDF export, clipboard PNG, and desktop/phone layout passed on the live screenshot route. Export now also accepts an exact custom width without distorting the aspect ratio. The Chromium export-modal check read back 233×163 from a 380×266 input and confirmed zero and excessive widths could not be saved.
 - **Video Frame Extractor.** Desktop and phone Chromium runs passed on the hosted preview: three scene starts, ten real keyframes, repeat skipping, four named captures and a ZIP containing only the three selected images.
 - The French offline compression tests pass on the hosted preview, both by direct navigation and by an in-app link. The test follows the vendor version registered by the deployed service worker rather than assuming its version matches the local checkout.
+
+## Release verification pass
+
+- The strict locale checks now pass for every supported non-English locale. Kit added 3,937 missing translations across 31 locales, removed 1,426 retired entries, and checked 1,556 metadata and 5,768 option/UI keys per locale. No English fallback or validation exemption was counted as a translation.
+- The [December 15 CI baseline](https://github.com/Singhaarav059/nopload/actions/runs/49498557137) identified test failures in OCR and Summary, independently of the main tool engine. OCR has a proofing view and an explicit Download button. Summary cases must wait for that result to stop reporting itself busy, not just for a nonempty loading label.
+- Against the [exact baseline preview](https://4a5d39a8.nopload.pages.dev), Chromium downloaded and extracted the expected text from scanned invoice 4471; real Summary controls showed 230, 403, and 621 characters for the three lengths with a deterministic server stand-in and exported both formats without off-origin requests. All three Chromium batch regressions passed, including folder collisions/retry and the 360px settings panel.
+- Ten more assertions cover size and rotation variants: four exam-photo presets plus padded grayscale and JFIF density; Resize PDF A3, A5, Legal and custom millimeters; rotated pages; and named Split PDF ZIPs. The immutable baseline passed 22/22 selected cases across four tools in Japanese and all seven Exam Photo cases in English and Arabic. The runner identifies which phase times out and waits only for the page and application to become usable, rather than waiting for unrelated resources.
+- PDF thumbnail swipes capture the pointer on the thumbnail from the start. The page-board check scrolls the correct thumbnail into view before swiping, checks selection before export, and keeps ordinary keyboard selection available. The Edit PDF corpus can now use a CFF OpenType font on either macOS or Linux; the browser jobs install Chromium for corpus printing, even when testing the application in another browser.
+- The static build and SEO test now agree on the existing 18,600-file internal budget (Cloudflare Pages limit 20,000). The SEO test separately verifies that the standalone /world design preview is noindex and absent from the sitemap rather than mistaking it for a public landing page.
+- The hosted all-Kit UI rerun hit HTTP 429 and browser-process interruptions after hundreds of attempts. Do not count them as passes or regressions in the tool itself. The runner now records throttling explicitly, saves evidence, and stops after three consecutively rate-limited cases rather than making requests through a failing host. The previous route/engine coverage is still separate from current live-UI results.
 
 ## Open
 
