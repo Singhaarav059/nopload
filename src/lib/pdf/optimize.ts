@@ -523,21 +523,28 @@ export async function repair(file: File): Promise<Output[]> {
   const stem = baseName(file.name);
   try {
     const { output } = await runQpdf(input, (i, o) => ["--object-streams=generate", i, o]);
-    const repaired = await PDFDocument.load(output, { updateMetadata: false, ignoreEncryption: true });
-    if (repaired.getPageCount() > 0) return [{ name: `${stem}-repaired.pdf`, blob: pdfBlob(output) }];
-  } catch {
+    // qpdf preserves the original encryption. Verify in the same viewer users
+    // open the PDF with: pdf-lib cannot count encrypted compressed page objects.
+    const repaired = await openPdf(output);
+    const count = repaired.numPages;
+    await closePdf(repaired);
+    if (count > 0) return [{ name: `${stem}-repaired.pdf`, blob: pdfBlob(output) }];
+  } catch (error) {
+    const failure = toPdfError(error, file.name);
+    if (failure.code === "encrypted" || failure.code === "wrong_password") throw failure;
     // pdf-lib finds objects by scanning the file rather than trusting the
     // cross-reference table, so a damaged table often still rebuilds with text intact.
   }
   try {
-    const doc = await PDFDocument.load(input, { updateMetadata: false, ignoreEncryption: true, throwOnInvalidObject: false });
+    const doc = await PDFDocument.load(input, { updateMetadata: false, throwOnInvalidObject: false });
     if (doc.getPageCount() > 0) {
       const rebuilt = await doc.save({ useObjectStreams: true });
       await openPdf(rebuilt).then(closePdf);
       return [{ name: `${stem}-repaired.pdf`, blob: pdfBlob(rebuilt) }];
     }
-  } catch {
-    /* fall through */
+  } catch (error) {
+    const failure = toPdfError(error, file.name);
+    if (failure.code === "encrypted" || failure.code === "wrong_password") throw failure;
   }
   // A file cut short, or whose page tree loops: its objects are still there.
   // Keep everything up to the last complete object, and hang every page
@@ -557,6 +564,8 @@ export async function repair(file: File): Promise<Output[]> {
     });
     const out = await PDFDocument.create();
     try {
+      // Never silently drop a protected document's permissions in the image fallback.
+      if ((await src.getPermissions()) !== null) throw new PdfError("encrypted", file.name);
       for (let i = 1; i <= src.numPages; i++) {
         try {
           const page = await src.getPage(i);

@@ -19,7 +19,7 @@ const { runQpdf } = await load("qpdf");
 const { protect } = await load("security");
 const { compress, repair } = await load("optimize");
 const { pdfToWord } = await load("convert");
-const { openPdf } = await load("common");
+const { openPdf, closePdf } = await load("common");
 
 // Runs fn, which must throw, and returns what it threw.
 async function thrown(fn) {
@@ -69,6 +69,39 @@ await test("repair on a text file says not_pdf", async () => {
   const file = asFile(fixture("text-file.pdf"), "text-file.pdf");
   const e = await fileError(await thrown(() => repair(file)), file);
   eq(e.code, "not_pdf", "code");
+});
+
+await test("repair keeps readable text and permissions on an owner-protected PDF", async () => {
+  const bytes = fixture("report.pdf");
+  const [protectedCopy] = await protect(asFile(bytes, "report.pdf"), {
+    password: "", ownerPassword: "qa-owner-password", allowModify: false, allowCopy: true,
+  });
+  const original = await openPdf(await protectedCopy.blob.arrayBuffer());
+  try {
+    const [fixed] = await repair(asFile(await protectedCopy.blob.arrayBuffer(), protectedCopy.name));
+    if (fixed.note === "rebuilt") throw new Error("repair needlessly rasterized a readable protected PDF");
+    const checked = await openPdf(await fixed.blob.arrayBuffer());
+    try {
+      eq(checked.numPages, original.numPages, "page count");
+      const permissions = await original.getPermissions();
+      if (!permissions) throw new Error("test fixture was not protected");
+      const kept = await checked.getPermissions();
+      eq(JSON.stringify(kept && [...kept].sort()), JSON.stringify([...permissions].sort()), "original permissions");
+      const text = (await (await checked.getPage(1)).getTextContent()).items.map((item) => item.str ?? "").join(" ");
+      if (!/Quarterly/i.test(text)) throw new Error("repaired text is no longer selectable");
+    } finally {
+      await closePdf(checked);
+    }
+  } finally {
+    await closePdf(original);
+  }
+});
+
+await test("repair does not flatten a PDF that needs a password to open", async () => {
+  const file = asFile(fixture("locked-report.pdf"), "locked-report.pdf");
+  const e = await thrown(() => repair(file));
+  eq(e.code, "encrypted", "code");
+  eq(e.fileName, file.name, "file name");
 });
 
 await test("pdf.js failures map by file content", async () => {

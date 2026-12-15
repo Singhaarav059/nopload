@@ -71,6 +71,10 @@ retry works inside the same batch rather than requiring the completed files to r
 - The static build and SEO test now agree on the existing 18,600-file internal budget (Cloudflare Pages limit 20,000). The SEO test separately verifies that the standalone /world design preview is noindex and absent from the sitemap rather than mistaking it for a public landing page.
 - The hosted all-Kit UI rerun hit HTTP 429 and browser-process interruptions after hundreds of attempts. Do not count them as passes or regressions in the tool itself. The runner now records throttling explicitly, saves evidence, and stops after three consecutively rate-limited cases rather than making requests through a failing host. The previous route/engine coverage is still separate from current live-UI results.
 
+- Repair PDF now validates the structural repair in the reader that actually opens it. This avoids needlessly replacing protected text documents with page images. The regression checks the original permissions, page count, and selectable text in an owner-protected fixture and confirms that a required opening password is still required. The saved file stays protected.
+- Two Chromium Page Board swipes on the review preview rotated and removed the expected pages. The updated component also passed an isolated real pointer-on-image test for removing and restoring a thumbnail, while keyboard selection still worked. In the actual Edit PDF route, Arabic, Shift-JIS, vertical, and Type 1 text were edited, saved, and read back.
+- A separate isolated Chromium Kit engine run recorded 236 passing nondefault choices from six families. It was not an end-to-end site test: sixteen asset-dependent defaults could not be validated in the standalone fixture origin, and custom screens were outside that pass.
+
 ## Open
 
 Full desktop/mobile/browser coverage and individualized verification of the remaining tools
