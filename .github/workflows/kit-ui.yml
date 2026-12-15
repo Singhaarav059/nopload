@@ -3,7 +3,15 @@ name: Kit UI
 on:
   workflow_dispatch:
   push:
-    branches: [dot/nopload-kit-ui-verification]
+    branches: [dot/nopload-kit-webkit-verification]
+    paths:
+      - '.github/workflows/kit-ui.yml'
+      - 'src/lib/kit/**'
+      - 'src/components/kit/**'
+      - 'scripts/serve-static.mjs'
+      - 'tests/qa/**'
+      - 'tests/e2e/**'
+      - 'package-lock.json'
 
 permissions:
   contents: read
@@ -14,7 +22,7 @@ concurrency:
 
 jobs:
   browser:
-    name: Kit UI (Chromium, ${{ matrix.part }})
+    name: Kit UI (WebKit, ${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -29,7 +37,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:static
-      - run: npx playwright-core install --with-deps chromium
+      - run: npx playwright-core install --with-deps webkit
       - name: Install fixture encoder
         run: sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Serve the static build
@@ -39,13 +47,13 @@ jobs:
           echo "Server did not start" && exit 1
       - name: Exercise Kit routes
         if: matrix.part != 'custom'
-        run: node tests/qa/kit-ui.mjs --browsers chromium --strict --shard ${{ matrix.part }}/4
+        run: node tests/qa/kit-ui.mjs --browsers webkit --strict --shard ${{ matrix.part }}/4
       - name: Exercise dedicated workspaces
         if: matrix.part == 'custom'
-        run: node tests/qa/kit-custom.mjs --browsers chromium
+        run: node tests/qa/kit-custom.mjs --browsers webkit
       - name: AI Background Remover export
         if: matrix.part == 'custom' && !cancelled()
-        run: node tests/e2e/ai-images.mjs chromium
+        run: node tests/e2e/ai-images.mjs webkit
         env:
           E2E_ONLY: "^remover: transparent, model from this site$"
       - name: Editors and focused video/gallery regressions
@@ -53,16 +61,37 @@ jobs:
         run: |
           result=0
           for suite in doc-editor sheet-editor slides-editor; do
-            node tests/e2e/$suite.mjs chromium || result=1
+            node tests/e2e/$suite.mjs webkit || result=1
           done
-          E2E_ONLY='^(export PNG|custom export width|phone 390)' node tests/e2e/shot-editor.mjs chromium || result=1
-          node tests/qa/gallery.mjs --browsers chromium || result=1
+          E2E_ONLY='^(export PNG|custom export width|phone 390)' node tests/e2e/shot-editor.mjs webkit || result=1
+          E2E_ONLY='^device voices:' node tests/e2e/tts-voices.mjs webkit || result=1
+          node tests/qa/editors.mjs --browsers webkit --only '^image editor: a blur' || result=1
+          node tests/qa/gallery.mjs --browsers webkit || result=1
           exit "$result"
       - name: Save browser results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: kit-ui-chromium-${{ matrix.part }}
-          path: tests/qa/.results/kit-*.json
-          if-no-files-found: warn
+          name: kit-ui-webkit-${{ matrix.part }}
+          path: |
+            tests/qa/.results/kit-*.json
+            tests/qa/.results/gallery.json
+            tests/qa/.results/editors-only.json
+          if-no-files-found: error
           include-hidden-files: true
+
+  coverage:
+    name: Kit UI coverage
+    needs: browser
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: kit-ui-webkit-*
+          path: kit-evidence
+      - run: node tests/qa/kit-ui-coverage.mjs kit-evidence 4 webkit

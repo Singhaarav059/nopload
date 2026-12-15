@@ -41,8 +41,14 @@ const name = total > 1 ? `kit-ui-${part}-of-${total}` : "kit-ui";
 const R = recorder(name);
 let interrupted = false;
 const selected = KIT.filter((t, i) => (!only || only.test(t.slug)) && i % total === part - 1);
+const registry = KIT.map((t) => ({
+  slug: t.slug,
+  scope: MAIN.has(t.slug) ? "main-route" : t.slug === "decrypt-file" ? "custom-round-trip" : t.custom ? "custom-render" : "workflow",
+}));
+if (new Set(registry.map((t) => t.slug)).size !== registry.length) throw new Error("Duplicate Kit slugs in the registry");
+const browserNames = engines();
 
-for (const engine of engines()) {
+for (const engine of browserNames) {
   const browser = await launch(engine);
   let ctx;
   let throttled = 0;
@@ -82,7 +88,7 @@ for (const engine of engines()) {
       }
       try {
         // A kit tool sharing a main tool's slug (pdf-viewer) is shown as the main tool.
-        if (MAIN.has(t.slug)) return { ok: "skip", detail: "shown as the main tool of the same name" };
+        if (MAIN.has(t.slug)) return { ok: "skip", scope: "main-route", detail: "shown as the main tool of the same name" };
         const nav = await page.goto(`${base}/en/${t.slug}`, { waitUntil: "domcontentloaded" });
         if (!nav?.ok()) throw new Error(`tool route returned HTTP ${nav?.status() ?? "unknown"}`);
         phase = "hydration";
@@ -102,14 +108,14 @@ for (const engine of engines()) {
           if (!n) return { ok: "warn", detail: `custom screen shows only a message: ${(await alert.first().innerText()).slice(0, 140)}` };
           await checkDiagnostics();
           if (consoleErr.length) return { ok: "warn", detail: `custom screen; console error: ${consoleErr[0]}` };
-          return `custom screen renders (${n} controls)`;
+          return { ok: true, scope: "custom-render", detail: `custom screen renders (${n} controls)` };
         }
         // Wait for hydration of the workspace.
         await page.waitForFunction((s) => { const el = document.querySelector(`[data-kit-tool="${s}"]`); return el && Object.keys(el.querySelector("textarea,input,button,select") ?? {}).some((k) => k.startsWith("__react")); }, t.slug, { timeout: 20000 });
         phase = "input";
         if (t.slug === "base64-to-file") await workspace.locator("textarea:not([readonly])").first().fill("data:text/plain;base64,SGVsbG8sIEtpdCE=");
         if (t.slug === "exif-editor") await workspace.getByLabel("Author", { exact: true }).fill("AllKit QA");
-        if (t.slug === "encrypt-file" || t.slug === "encrypt-text") await workspace.getByLabel("Password", { exact: true }).fill("testing-only-river-moon-4725");
+        if (t.slug === "encrypt-file" || t.slug === "encrypt-text") await workspace.locator("input[type=password]").first().fill("testing-only-river-moon-4725");
         if (t.slug === "apply-lut") {
           await workspace.locator("input[data-from-file=cube]").setInputFiles({ name: "invert.cube", mimeType: "text/plain", buffer: Buffer.from("LUT_1D_SIZE 2\n1 1 1\n0 0 0\n") });
           await page.waitForFunction(() => document.querySelector('[data-kit-tool="apply-lut"] textarea')?.value.startsWith("LUT_1D_SIZE 2"));
@@ -124,7 +130,7 @@ for (const engine of engines()) {
           const files = engine === "webkit" && all.length > 1 ? all.map((f) => (/\.webm$/.test(f) ? "clip.mov" : f)) : all;
           if (!files.length) {
             await checkDiagnostics();
-            if (t.slug === "decrypt-file") return { ok: "skip", detail: "input comes from Encrypt File; the round trip runs in kit-custom" };
+            if (t.slug === "decrypt-file") return { ok: "skip", scope: "custom-round-trip", detail: "input comes from Encrypt File; the round trip runs in kit-custom" };
             throw new Error("missing file fixture mapping");
           }
           const missing = files.filter((f) => !existsSync(join(FX, f)));
@@ -178,7 +184,7 @@ for (const engine of engines()) {
         await checkDiagnostics();
         // A clear message is the right default for tools that need input first.
         // WebKit on Linux has no video MediaRecorder: the tool says so, which is right; the environment can't test it.
-        if (engine === "webkit" && res.kind === "alert" && /can't record video \(MediaRecorder\)/.test(res.text)) return { ok: "skip", detail: `environment: ${res.text}` };
+        if (engine === "webkit" && res.kind === "alert" && /can't record video \(MediaRecorder\)/.test(res.text)) return { ok: "skip", scope: "engine-limitation", detail: `environment: ${res.text}` };
         if (res.kind === "alert") {
           if (!EXPECTED_ALERTS.get(t.slug)?.test(res.text)) return { ok: "warn", detail: `unexpected alert: ${res.text}` };
           if (consoleErr.length) return { ok: "warn", detail: `validator; console error: ${consoleErr[0]}` };
@@ -192,7 +198,25 @@ for (const engine of engines()) {
           return `expected empty-input message: ${res.text}; text round trip in kit-custom`;
         }
         if (t.slug === "ai-image-upscaler" && !res.dims.some(([w, h]) => w === 64 && h === 48)) throw new Error(`expected a 64 × 48 px AI result; got ${JSON.stringify(res.dims)}`);
-        if (t.slug === "apply-lut" && !res.dims.some(([w, h]) => w === 640 && h === 480)) throw new Error(`expected a 640 × 480 px LUT result; got ${JSON.stringify(res.dims)}`);
+        if (t.slug === "apply-lut") {
+          if (!res.dims.some(([w, h]) => w === 640 && h === 480)) throw new Error(`expected a 640 × 480 px LUT result; got ${JSON.stringify(res.dims)}`);
+          const before = readFileSync(join(FX, "photo.png"), "base64");
+          const samples = await workspace.locator(".kw-out img[alt=Result]").evaluate(async (out, input) => {
+            const src = new Image();
+            src.src = "data:image/png;base64," + input;
+            await src.decode();
+            const c = document.createElement("canvas"); c.width = src.width; c.height = src.height;
+            const g = c.getContext("2d");
+            const sample = (img) => {
+              g.drawImage(img, 0, 0);
+              return [[42, 42], [240, 360], [440, 140]].map(([x, y]) => [...g.getImageData(x, y, 1, 1).data.slice(0, 3)]);
+            };
+            return [sample(src), sample(out)];
+          }, before);
+          if (!samples[0].every((rgb, i) => rgb.every((channel, j) => Math.abs(channel + samples[1][i][j] - 255) <= 3))) {
+            throw new Error(`LUT did not invert the sampled colours: ${JSON.stringify(samples)}`);
+          }
+        }
         if (t.slug === "video-splitter" && res.files.length !== 3) throw new Error(`expected 3 clip exports; got ${res.files.length}`);
         if (t.slug === "base64-to-file") {
           if (res.files.length !== 1 || res.files[0] !== "file.txt") throw new Error(`expected file.txt, got ${res.files.join(", ")}`);
@@ -230,4 +254,7 @@ console.log("QA_SUMMARY " + JSON.stringify({ scope: "kit UI", shard, registryToo
   passed: R.results.filter((r) => r.ok === true).length, warnings: R.results.filter((r) => r.ok === "warn").length,
   skipped: R.results.filter((r) => r.ok === "skip").length, failed, interrupted }));
 const warnings = R.results.filter((r) => r.ok === "warn").length;
-process.exitCode = failed || interrupted || !selected.length || (strict && warnings) ? 1 : 0;
+const coverageMissing = R.results.length !== selected.length * browserNames.length;
+const unexpectedSkip = R.results.some((r) => r.ok === "skip" && !["custom-round-trip", "main-route"].includes(r.scope) && !(r.browser === "webkit" && r.scope === "engine-limitation"));
+save(`${name}-coverage${only ? "-only" : ""}.json`, { shard, registry, browsers: browserNames, interrupted, results: R.results });
+process.exitCode = failed || interrupted || coverageMissing || !selected.length || (strict && (warnings || unexpectedSkip)) ? 1 : 0;
