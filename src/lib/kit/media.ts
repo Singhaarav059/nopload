@@ -183,23 +183,52 @@ export const MEDIA_TOOLS: KitTool[] = [
       ...out, note: km("End adjusted to the recording length ({time}).", { time: fmtTime(src.duration) }),
     } : out] };
   } }),
-  me({ slug: "audio-joiner", name: "Audio Joiner", desc: "Join songs or clips into one file, with optional crossfade", input: "files", accept: AUDIO, live: false, opts: [rg("xf", "Crossfade", 0, 0, 10, 0.1, "s"), rg("gap", "Silence between", 0, 0, 10, 0.1, "s"), ...bitsOpt], run: async ({ files, o, progress }) => {
-    if (files.length < 2) return { error: km("Add two or more audio files.") };
-    const bufs: AudioBuffer[] = []; for (let i = 0; i < files.length; i++) { bufs.push(await decodeAudio(files[i])); progress((i + 1) / files.length / 2); }
-    const rate = bufs[0].sampleRate, ch = Math.max(...bufs.map((b) => b.numberOfChannels)), gap = +o.gap;
-    // A crossfade can't be longer than half the shortest clip, or clips would vanish into each other.
-    const xf = Math.min(+o.xf, Math.min(...bufs.map((b) => b.duration)) / 2);
-    const same = await Promise.all(bufs.map((b) => (b.sampleRate === rate ? b : render(b, { rate }))));
-    const total = same.reduce((a, b) => a + b.duration, 0) + gap * (same.length - 1) - (gap ? 0 : xf * (same.length - 1));
-    const out = makeBuffer(ch, total * rate, rate);
-    let at = 0;
-    same.forEach((b, k) => {
-      const start = Math.round(at * rate);
-      for (let c = 0; c < ch; c++) { const dst = out.getChannelData(c), s = b.getChannelData(Math.min(c, b.numberOfChannels - 1)); for (let i = 0; i < s.length && start + i < dst.length; i++) { const t = i / rate, fIn = k > 0 && xf && !gap ? Math.min(1, t / xf) : 1, fOut = k < same.length - 1 && xf && !gap ? Math.min(1, (b.duration - t) / xf) : 1; dst[start + i] += s[i] * fIn * fOut; } }
-      at += b.duration + (gap || -xf);
-    });
-    return audioOut(out, "joined", o);
-  } }),
+  me({ slug: "audio-joiner", name: "Audio Joiner", desc: "Join songs or clips directly, with a crossfade, or with silence between them", input: "files", accept: AUDIO, live: false,
+    opts: [
+      sel("transition", "Between clips", [["cut", "Join directly"], ["crossfade", "Crossfade"], ["gap", "Insert silence"]]),
+      { ...rg("xf", "Crossfade", 1, 0.1, 10, 0.1, "s"), when: { key: "transition", is: ["crossfade"] } } as Opt,
+      { ...rg("gap", "Silence between", 1, 0.1, 10, 0.1, "s"), when: { key: "transition", is: ["gap"] } } as Opt,
+      ...bitsOpt,
+    ],
+    run: async ({ files, o, progress, signal }) => {
+      if (files.length < 2) return { error: km("Add two or more audio files.") };
+      const stopped = () => ({ error: km("Stopped.") });
+      const bufs: AudioBuffer[] = [];
+      for (const [i, f] of files.entries()) {
+        if (signal?.aborted) return stopped();
+        try { bufs.push(await decodeAudio(f)); }
+        catch { return { error: km("Could not read {name} as audio. Remove or replace it, then join again.", { name: f.name }) }; }
+        progress((i + 1) / files.length / 2);
+      }
+      const rate = bufs[0].sampleRate, ch = Math.max(...bufs.map((b) => b.numberOfChannels));
+      const samples = (seconds: number) => Math.round(rate * Math.max(0, Math.min(10, Number.isFinite(seconds) ? seconds : 0)));
+      const transition = o.transition || (+o.gap ? "gap" : +o.xf ? "crossfade" : "cut");
+      const gap = transition === "gap" ? samples(+o.gap) : 0;
+      const xf = transition === "crossfade" ? samples(+o.xf) : 0;
+      const same: AudioBuffer[] = [];
+      for (const b of bufs) {
+        if (signal?.aborted) return stopped();
+        same.push(b.sampleRate === rate ? b : await render(b, { rate }));
+      }
+      const overlaps = same.slice(1).map((b, i) => Math.min(xf, Math.floor(Math.min(same[i].length, b.length) / 2)));
+      const total = same.reduce((n, b) => n + b.length, 0) + gap * (same.length - 1) - overlaps.reduce((a, b) => a + b, 0);
+      const out = makeBuffer(ch, total, rate);
+      let at = 0;
+      for (const [k, b] of same.entries()) {
+        if (signal?.aborted) return stopped();
+        const fadeIn = overlaps[k - 1] ?? 0, fadeOut = overlaps[k] ?? 0;
+        for (let c = 0; c < ch; c++) {
+          const dst = out.getChannelData(c), src = b.getChannelData(Math.min(c, b.numberOfChannels - 1));
+          for (let i = 0; i < src.length; i++) {
+            const gain = i < fadeIn ? i / fadeIn : fadeOut && i >= src.length - fadeOut ? (src.length - i) / fadeOut : 1;
+            dst[at + i] += src[i] * gain;
+          }
+        }
+        at += b.length + gap - fadeOut;
+      }
+      return audioOut(out, "joined", o, overlaps.some((n) => n < xf) ? km("Crossfade shortened where a clip was too short for the selected duration.") : undefined);
+    },
+  }),
   me({ slug: "change-audio-volume", name: "Change Volume / Normalize Audio", desc: "Make audio louder or quieter: to a loudness target in LUFS (Spotify, Apple, broadcast), to a peak level, or by dB, with a true-peak limiter", keywords: "volume booster normalize louder lufs loudness normalization ebu r128 -14 lufs", accept: AUDIO, opts: [sel("mode", "Mode", [["lufs", "Loudness target (LUFS)"], ["normalize", "Normalise peak"], ["gain", "Change by dB"]], "lufs"), { ...own(sel("preset", "Target", LOUDNESS_PRESETS.map(([id, l]) => [id, l] as [string, string]), "spotify"), { kind: "number", min: -40, max: -5, step: 0.5, unit: "LUFS", default: "-18" }), when: { key: "mode", is: ["lufs"] } } as Opt, { ...rg("tp", "Peak ceiling", -1, -6, 0, 0.1, "dBTP"), when: { key: "mode", is: ["lufs"] }, help: "Peaks that would pass this are held down by a limiter, measured between samples (true peak) as streaming services do." } as Opt, { ...rg("target", "Peak level", -1, -20, 0, 0.5, "dBFS"), when: { key: "mode", is: ["normalize"] } }, { ...rg("db", "Change", 6, -30, 30, 0.5, "dB"), when: { key: "mode", is: ["gain"] } }, { ...tog("limit", "Prevent clipping", true), when: { key: "mode", is: ["normalize", "gain"] } } as Opt, ...bitsOpt], run: async ({ files, o }) => {
     const b = await decodeAudio(files[0]), p0 = peak(b);
     if (o.mode === "lufs") {

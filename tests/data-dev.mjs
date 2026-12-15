@@ -9,6 +9,9 @@ const csv = await moduleForNode("src/lib/kit/lib/csv.ts", "dd-csv");
 const rx = await moduleForNode("src/lib/kit/lib/regexplain.ts", "dd-rx");
 const { KIT } = await moduleForNode("src/lib/kit/index.ts", "dd-kit");
 
+const rowsWithDelimiters = [["City", "Note"], ["Oslo, Norway", 'with "quotes" and\ta tab'], ["Tokyo", "first line\nsecond line"]];
+assert.deepEqual(csv.parseCsv(csv.toCsv(rowsWithDelimiters, "\t"), "\t"), rowsWithDelimiters, "TSV copy must preserve literal commas, tabs and newlines");
+
 // ---- join ----
 const A = csv.table("company,city\nInfosys Ltd,Bengaluru\nTata Consultancy,Mumbai\nWipro,Pune\nZomato,Gurugram");
 const B = csv.table("name,revenue\nInfosys Limited,18000\nTATA CONSULTANCY,27000\nWipro,10000\nSwiggy,500");

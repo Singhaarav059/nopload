@@ -8,7 +8,7 @@ export async function docxOf(html: string, title: string): Promise<Blob> {
   const host = document.createElement("div");
   host.setAttribute("aria-hidden", "true");
   host.style.cssText = "position:fixed;left:-20000px;top:0;width:700px;font:11pt/1.4 Calibri,Carlito,Arial,sans-serif;color:#000;background:#fff";
-  host.innerHTML = clean(html);
+  host.innerHTML = clean(html, true);
   document.body.append(host);
   try { return await toDocx(host, { size: "a4", land: false, margin: 25 }, title); }
   finally { host.remove(); }

@@ -31,6 +31,8 @@ const SUITES = [
   ["directory grouping and synonyms", ["--test", "tests/qa/catalog-piles.mjs"]],
   ["directory layout and controls", ["tests/qa/catalog-desk.mjs", "--browsers", browsers]],
   ["large text and Markdown diffs", ["--test", "tests/qa/text-diff.mjs"]],
+  ["time-zone gaps and repeated times", ["--test", "tests/wall-time.mjs"]],
+  ["large Markdown Word export", ["tests/qa/markdown-word.mjs", "--browsers", browsers]],
   ["kit-custom (custom screens, Drop anything, favourites, search)", ["tests/qa/kit-custom.mjs", "--browsers", browsers]],
   ["site (languages, a11y, SEO, PWA, offline, privacy, contact, perf)", ["tests/qa/site.mjs", "--browsers", browsers]],
   ["phone (the tab bar, its sheets, tiles, nothing under the bar)", ["tests/qa/phone.mjs", "--browsers", browsers]],

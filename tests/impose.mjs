@@ -52,6 +52,30 @@ await test("booklet order: 8 pages are two sheets, [8,1] [2,7] and [6,3] [4,5]",
   ok(width > height && Math.abs(width - 842) < 1, `landscape sheet ${width}×${height}`);
 });
 
+await test("booklet and N-up preserve the slot of a real blank PDF page", async () => {
+  const source = await labelled(4, (i) => i === 2 ? "" : `P${i}`);
+  const src = await PDFDocument.load(source);
+  eq(src.getPage(1).node.Contents(), undefined, "blank fixture has no content stream");
+  const [book] = await im.booklet(asFile(source), { paper: "same", binding: "left" });
+  eq(JSON.stringify(await pagesText(await bytesOf(book.blob))), JSON.stringify(["P4 P1", "P3"]), "blank remains on back left");
+  const [many] = await im.nUp(asFile(source), { per: 2, paper: "same", frame: true });
+  eq(JSON.stringify(await pagesText(await bytesOf(many.blob))), JSON.stringify(["P1", "P3 P4"]), "blank does not shift other pages");
+});
+await test("booklet keeps the left/right fold on landscape input and named paper", async () => {
+  const input = asFile(await labelled(4, (i) => `P${i}`, [842, 595]));
+  for (const [paper, expected] of [["same", [842, 595]], ["a4", [841.89, 595.28]]]) {
+    const [out] = await im.booklet(input, { paper, binding: "left" });
+    const doc = await openPdf(await bytesOf(out.blob));
+    try {
+      const page = await doc.getPage(1);
+      const [left, bottom, right, top] = page.view;
+      ok(Math.abs(right - left - expected[0]) < 0.1 && Math.abs(top - bottom - expected[1]) < 0.1, `landscape ${paper}: ${page.view}`);
+      const words = (await page.getTextContent()).items.filter((item) => /^P[14]$/.test(item.str));
+      eq(words.map((item) => item.str).join(), "P4,P1", "front order");
+      ok(words[0].transform[4] < expected[0] / 2 && words[1].transform[4] > expected[0] / 2, "left and right panels");
+    } finally { await (await load("common")).closePdf(doc); }
+  }
+});
 await test("booklet: 6 pages are padded with blanks; right binding reads the other way", async () => {
   const [out] = await im.booklet(asFile(await labelled(6)), { paper: "a4", binding: "right" });
   const texts = await pagesText(await bytesOf(out.blob));

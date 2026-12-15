@@ -37,6 +37,8 @@ export type Shown = { form: PDFEmbeddedPage; w: number; h: number; rot: number }
 export async function shownPages(src: PDFDocument, out: PDFDocument, only?: number[]): Promise<Shown[]> {
   const all = src.getPages();
   const pages = only ? only.map((i) => all[i]) : all;
+  // A valid blank page may not have a content stream yet. Embedding needs one.
+  for (const page of pages) if (!page.node.Contents()) page.pushOperators();
   const boxes = pages.map((p) => {
     const b = viewBox(p);
     return { left: b.x, bottom: b.y, right: b.x + b.width, top: b.y + b.height };
@@ -163,7 +165,9 @@ export async function booklet(file: File, o: { paper: string; binding: string; s
   const pages = await shownPages(src, out);
   if (!pages.length) throw new PdfError("damaged", file.name);
   const n = Math.ceil(pages.length / 4) * 4;
-  const { sw, sh } = sheetFor(2, pages[0].w, pages[0].h, o.paper);
+  // Booklets always fold along a vertical center line, unlike ordinary 2-up.
+  const [w, h] = paperSize(o.paper) ?? [pages[0].w, pages[0].h];
+  const [sw, sh] = [Math.max(w, h), Math.min(w, h)];
   const half = sw / 2;
   const m = Math.min(sw, sh) * MARGIN;
   const per = o.sheets && o.sheets > 0 ? Math.floor(o.sheets) * 4 : n;

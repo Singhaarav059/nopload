@@ -10,6 +10,7 @@ import { ArrowLeftRight, Check, ClipboardPaste, Copy, Download, Loader2, Play, R
 import type { FamilyId, KitTool, Opt, OptInfo, Out, OutFile, Vals } from "@/lib/kit/types";
 import { bytes, filesOf, runKitTool, shownOpts, typedRange } from "@/lib/kit/types";
 export { typedRange };
+import { toCsv } from "@/lib/kit/lib/csv";
 import { rememberRecent } from "@/lib/kit/tool-history";
 import { Machine } from "@/components/Machine";
 import { ResultGallery } from "@/components/ResultGallery";
@@ -789,9 +790,6 @@ function ShareBtn({ blob, name }: { blob: Blob; name: string }) {
   return <button type="button" className="btn btn-sm" data-kit-share onClick={async () => { try { await navigator.share({ files: [new File([blob], name, { type: blob.type })] }); } catch { /* cancelled */ } }}><Share2 size={14} /> Share</button>;
 }
 
-const csvOf = (head: string[], rows: (string | number)[][]) =>
-  [head, ...rows].map((r) => r.map((c) => { const s = String(c); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(",")).join("\n");
-
 // A cell holding one long unbroken run (a hash, URL, base64) may break
 // anywhere, so it doesn't stretch the table; prose still breaks between words.
 const longRun = (s: string) => /\S{24,}/.test(s);
@@ -831,10 +829,11 @@ export function Result({ out, tool, n }: { out: Out; tool: KitTool; n?: number }
         <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2 text-[13px] text-muted">
           <span className="tabular">{rows.length.toLocaleString()} rows{rows.length > 2000 && ", the first 2,000 shown; Copy and CSV have them all"}</span>
           <span className="flex gap-2">
-            <CopyBtn text={csvOf(head, rows).replace(/,/g, "\t")} />
-            <DlBtn blob={new Blob([csvOf(head, rows)], { type: "text/csv" })} name={`${tool.slug}.csv`} label="CSV" />
+            <CopyBtn text={toCsv([head, ...rows], "\t")} />
+            <DlBtn blob={new Blob([toCsv([head, ...rows])], { type: "text/csv" })} name={`${tool.slug}.csv`} label="CSV" />
           </span>
         </div>
+        {out.note && <p className="border-b border-line px-4 py-2 text-sm text-muted">{out.note}</p>}
         <div className="max-h-[520px] max-w-full overflow-auto" tabIndex={0} role="region" aria-label={n ? `${w("ws.resultTable")} ${n}` : w("ws.resultTable")}>
           <table className="w-full text-start text-[13.5px]">
             <thead className="sticky top-0 bg-surface-2"><tr>{head.map((h, i) => <th key={i} className="whitespace-nowrap px-3 py-2 text-start font-semibold">{h}</th>)}</tr></thead>

@@ -22,6 +22,7 @@ const FX = mkdtempSync(join(tmpdir(), "qa-audio-"));
 const ff = (...a) => execFileSync("ffmpeg", ["-v", "error", "-y", ...a]);
 // Pink noise at about −30 LUFS with a loud click (sample peak near full scale), music-like tone, speech-like bursts with silence.
 ff("-f", "lavfi", "-i", "anoisesrc=color=pink:amplitude=0.05:duration=8:sample_rate=48000", "-ac", "2", join(FX, "quiet.wav"));
+ff("-f", "lavfi", "-i", "sine=frequency=440:duration=0.2:sample_rate=44100", join(FX, "short.wav"));
 ff("-f", "lavfi", "-i", "sine=frequency=440:duration=6:sample_rate=44100", "-af", "volume=0.9", "-ac", "2", "-c:a", "libmp3lame", "-b:a", "192k", join(FX, "tone.mp3"));
 ff("-f", "lavfi", "-i", "anoisesrc=color=white:amplitude=0.4:duration=6:sample_rate=48000", "-af", "volume='if(lt(mod(t,2),1),1,0)':eval=frame", join(FX, "bursts.wav"));
 // Quiet noise with a near-full-scale click every second: a loudness target pushes the clicks over the ceiling.
@@ -47,6 +48,19 @@ const stat = (r, k) => (r.stats ?? []).find(([a]) => a === k)?.[1];
 const ref = ebur(join(FX, "quiet.wav"));
 
 const CASES = [
+  ["joiner short clip only limits its own crossfade", "audio-joiner", ["short.wav", "tone.mp3", "bursts.wav"], { transition: "crossfade", xf: 1, gap: 2, afmt: "wav" }, (r, p) => {
+    near(p[0].dur, 11.1, 0.06, "one 0.1-second and one 1-second overlap");
+    must(/shortened/.test(r.note ?? ""), r.note);
+  }],
+  ["joiner explicit silence takes priority over hidden crossfade", "audio-joiner", ["short.wav", "tone.mp3", "bursts.wav"], { transition: "gap", xf: 1, gap: 2, afmt: "wav" }, (_r, p) => {
+    near(p[0].dur, 16.2, 0.06, "two full silence gaps");
+  }],
+  ["joiner direct mode uses neither inactive duration", "audio-joiner", ["short.wav", "tone.mp3", "bursts.wav"], { transition: "cut", xf: 1, gap: 2, afmt: "wav" }, (_r, p) => {
+    near(p[0].dur, 12.2, 0.06, "three complete clips");
+  }],
+  ["joiner identifies an unreadable input", "audio-joiner", ["notsound.mp3", "tone.mp3"], { afmt: "wav" }, (r) => {
+    must(r.error?.includes("notsound.mp3"), r.error ?? "input silently skipped");
+  }],
   ["info agrees with ffmpeg", "audio-info", ["quiet.wav"], {}, (r) => { near(parseFloat(stat(r, "Integrated loudness")), ref.I, 0.3, "integrated"); near(parseFloat(stat(r, "Loudness range (LRA)")), ref.LRA, 1, "LRA"); }],
   ["info true peak agrees with ffmpeg", "audio-info", ["spiky.wav"], {}, (r) => near(parseFloat(stat(r, "True peak")), ebur(join(FX, "spiky.wav")).TP, 0.3, "true peak")],
   ["info on silence-padded tone", "audio-info", ["padded.wav"], {}, (r) => must(/LUFS/.test(stat(r, "Integrated loudness")), stat(r, "Integrated loudness"))],
@@ -119,7 +133,7 @@ for (const engine of engines()) {
       } finally { await c2.close(); }
     });
   }
-  await R.test(engine, "ui waveform shows pauses Remove Silence cuts", async () => {
+  if (!only || only.test("ui waveform shows pauses Remove Silence cuts")) await R.test(engine, "ui waveform shows pauses Remove Silence cuts", async () => {
     const c2 = await browser.newContext();
     const pg = await c2.newPage();
     try {

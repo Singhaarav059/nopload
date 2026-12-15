@@ -27,6 +27,16 @@ as individually reviewed by this pass.
 
 | Convert Data, JSON Lines to JSON and new JSON to JSON Lines | JSONL exports were labeled single JSON, and a one-key wrapper could disappear. Keep whole objects by default; select the nested array by path if you want its items. Read mixed JSON values back and identify a malformed line by its original line number. | Round-trip primitive and object records, preserve wrappers, handle an empty input array, resolve escaped path keys, and detect arrays written as JSON Lines. |
 
+| Markdown to Word | Long Markdown with tables and nested lists could freeze during repeated layout recalculation. Keep checked and unchecked tasks in the Word file, and read table cells without mutating the page for every value. | The original 300 KB case now passes; the DOCX archive contains task states, tables, links and the last heading. |
+| PDF Booklet and N-up | PDF pages without content streams are valid blank sheets, but the tools failed to embed them. Preserve their slots; booklets also keep a landscape left/right fold. | Opened generated PDFs to verify placement, front/back order and named paper dimensions. |
+| Audio Joiner | An inactive silence slider could override the crossfade, and one short clip shortened every transition. Direct join, silence and crossfade are now distinct; only neighboring clips affect each transition. | Real WAV exports measured 12.2 s direct, 16.2 s with gaps, and 11.1 s crossfaded; an unreadable clip is identified by name. |
+| Time Zone Converter | A skipped local hour could return a different hour silently. Reject skipped times and show both possibilities with their UTC offsets during repeated hours. | Verified New York, a half-hour change in Lord Howe, and the skipped date in Apia; invalid dates are rejected. |
+
+The shared table Copy action now serializes actual tab-delimited cells instead
+of replacing commas in CSV, so it preserves commas and line breaks inside cells.
+The browser QA runner now clears deadline timers, snapshots crashes before
+restarting, refreshes long sessions, and fails on hangs outside the default fixture.
+
 ## Directory changes
 
 - Group by the task: Compress Image to KB stays with resizing/compression

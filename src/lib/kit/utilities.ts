@@ -4,6 +4,7 @@ import { qrSvg, qrArtSvg, type Ecc } from "./lib/qr";
 import { barcodeSvg } from "./lib/barcode";
 import { dmSvg, DM_SIZES } from "./lib/datamatrix";
 import { chart } from "./lib/chart";
+import { resolveWallTime } from "./lib/wall-time";
 
 const u = (x: Omit<KitTool, "family" | "input" | "live"> & Partial<Pick<KitTool, "input" | "live">>): KitTool =>
   ({ family: "utilities", input: "none", live: true, ...x });
@@ -447,15 +448,21 @@ export const UTILITY_TOOLS: KitTool[] = [
     return { stats: [[km("Relative"), rtf.format(Math.round(diff / sz), un)], [km("Exactly"), diff < 0 ? km("{time} before", { time: exact }) : km("{time} after", { time: exact })], [km("Days"), fmt(diff / 86400, 2)], [km("Seconds"), fmt(diff, 0)]] };
   } }),
   u({ slug: "timezone-converter", name: "Time Zone Converter", desc: "A time in one zone shown across the world", opts: [{ key: "at", label: "Date and time", type: "datetime", get default() { return wallNow("Asia/Kolkata"); } }, sel("tz", "In time zone", ALL_ZONES.map((z) => [z, z.replace(/_/g, " ")]), "Asia/Kolkata"), tx("also", "Also show (zones, comma-separated)", "")], run: ({ o }) => {
-    const [d0, t] = String(o.at).split("T");
-    const [Y, M, D] = d0.split("-").map(Number), [h, mi] = (t ?? "00:00").split(":").map(Number);
-    const guess = Date.UTC(Y, M - 1, D, h, mi);
-    const off = (ms: number) => { const p = new Intl.DateTimeFormat("en-US", { timeZone: String(o.tz), hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(ms)); const g = (k: string) => +p.find((x) => x.type === k)!.value; return Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute")) - ms; };
-    const at = new Date(guess - off(guess));
-    // The chosen zone and any typed ones join the usual list; a name the browser doesn't know is said so.
+    let instants: Date[] | null;
+    try { instants = resolveWallTime(String(o.at), String(o.tz)); }
+    catch { return { error: km("Not a time zone this browser knows") }; }
+    if (!instants) return { error: km("Enter a valid date and time.") };
+    if (!instants.length) return { error: km("That time was skipped in this zone when the clocks changed. Choose a different time.") };
     const extra = String(o.also ?? "").split(",").map((z) => z.trim().replace(/ /g, "_")).filter(Boolean);
     const shown = [...new Set([String(o.tz), ...extra, ...ZONES])];
-    return { table: { head: [km("Zone"), km("Time")], rows: shown.map((z) => { let t: string; try { t = zoneTime(at, z); } catch { t = km("Not a time zone this browser knows"); } return [z.replace(/_/g, " "), t]; }) } };
+    const head = instants.length === 1 ? [km("Zone"), km("Time")] : [km("Zone"), km("First occurrence"), km("Second occurrence")];
+    return {
+      ...(instants.length > 1 ? { note: km("That time occurred twice in this zone when the clocks changed. Both results are shown.") } : {}),
+      table: { head, rows: shown.map((z) => [z.replace(/_/g, " "), ...instants.map((at) => {
+        try { return zoneTime(at, z) + (instants.length > 1 ? " (" + new Intl.DateTimeFormat("en-GB", { timeZone: z, timeZoneName: "shortOffset" }).formatToParts(at).find((part) => part.type === "timeZoneName")?.value + ")" : ""); }
+        catch { return km("Not a time zone this browser knows"); }
+      })]) },
+    };
   } }),
   u({ slug: "world-clock", name: "World Clock", desc: "Live time in cities you choose", custom: "worldclock" }),
   u({ slug: "countdown-timer", name: "Countdown Timer", desc: "Count down to a date, or run a kitchen timer", custom: "timer" }),

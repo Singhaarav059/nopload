@@ -13,7 +13,7 @@
 // NaN/undefined/[object …] text. Specific known answers live in kit-oracles.mjs.
 //
 // Results: tests/qa/.results/kit-direct-<browser>.json, and a triage summary
-// printed at the end. Exit code is non-zero when a default run fails or hangs.
+// printed at the end. Defaults, oracles, egress and any crash/hang are failures.
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { arg, base, engines, ensureServer, launch, save, root } from "./lib/common.mjs";
@@ -142,7 +142,7 @@ async function main() {
   const summary = {};
   let fatal = 0;
   for (const engine of engines()) {
-    const browser = await launch(engine);
+    let browser = await launch(engine);
     let ctx, page;
     const fresh = async () => {
       if (ctx) await ctx.close().catch(() => {});
@@ -164,9 +164,20 @@ async function main() {
       await page.addScriptTag({ content: code });
       await page.waitForFunction(() => !!window.QA);
     };
-    await fresh();
+    const reset = async () => {
+      try { await fresh(); }
+      catch {
+        await browser.close().catch(() => {});
+        browser = await launch(engine);
+        ctx = null;
+        await fresh();
+      }
+    };
+    await reset();
     const meta = (await page.evaluate(() => window.QA.meta)).filter((t) => (!only || only.test(t.slug)) && (!family || family.test(t.family)));
     const runs = [];
+    const tag = (quick ? "-quick" : oraclesOnly ? "-oracles" : "") + suffix;
+    const checkpoint = () => save(`kit-direct-${engine}${tag}-partial.json`, runs);
     let i = 0;
     for (const t of meta) {
       i++;
@@ -177,16 +188,15 @@ async function main() {
         const limit = v.perf ? 60000 : media ? 45000 : 15000;
         ctx.foreign = [];
         const t0 = Date.now();
-        let r;
+        let r, timer;
         try {
           r = await Promise.race([
             page.evaluate(([s, spec]) => window.QA.run(s, spec), [t.slug, v.spec]),
-            new Promise((_, rej) => setTimeout(() => rej(new Error("HANG")), limit)),
+            new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("HANG")), limit); }),
           ]);
         } catch (e) {
           r = { status: /HANG/.test(e.message) ? "hang" : "crash", error: e.message.split("\n")[0].slice(0, 200), ms: Date.now() - t0 };
-          await fresh();
-        }
+        } finally { clearTimeout(timer); }
         const rec = { slug: t.slug, family: t.family, input: t.input, variant: v.name, kind: v.kind, ...r };
         if (ctx.foreign.length) rec.foreign = [...new Set(ctx.foreign)].slice(0, 5);
         if (v.oracle) {
@@ -209,11 +219,15 @@ async function main() {
         else rec.verdict = r.flags?.length ? "warn" : "pass";
         if (v.perf && r.ms > 10000) rec.slow = true;
         runs.push(rec);
+        if (r.status === "crash" || r.status === "hang") { checkpoint(); await reset(); }
       }
-      if (i % 25 === 0) { process.stdout.write(`${engine}: ${i}/${meta.length} tools, ${runs.length} runs\r`); save(`kit-direct-${engine}${quick ? "-quick" : oraclesOnly ? "-oracles" : ""}${suffix}-partial.json`, runs); }
+      if (i % 25 === 0) {
+        process.stdout.write(`${engine}: ${i}/${meta.length} tools, ${runs.length} runs\r`);
+        checkpoint();
+        if (!quick && !oraclesOnly && i < meta.length) await reset();
+      }
     }
     await browser.close();
-    const tag = (quick ? "-quick" : oraclesOnly ? "-oracles" : "") + suffix;
     save(`kit-direct-${engine}${tag}.json`, runs);
     // Triage summary.
     const by = (f) => runs.filter(f);
@@ -234,7 +248,7 @@ async function main() {
     for (const r of by((r) => r.kind === "oracle" && r.verdict !== "pass")) console.log(`ORACLE FAIL  ${r.slug} ${r.variant}: ${r.oracle}`.slice(0, 300));
     for (const r of by((r) => r.status === "hang" || r.status === "crash")) console.log(`HANG/CRASH  ${r.slug} [${r.variant}] ${r.error}`);
     for (const r of by((r) => r.foreign)) console.log(`EGRESS  ${r.slug} [${r.variant}] ${r.foreign.join(" ")}`);
-    fatal += by((r) => (r.kind === "default" || r.kind === "oracle") && r.verdict === "fail").length;
+    fatal += by((r) => r.verdict === "fail").length;
     save(`kit-direct-${engine}${tag}-tools.json`, toolVerdict);
   }
   save(`kit-direct-summary${quick ? "-quick" : oraclesOnly ? "-oracles" : ""}${suffix}.json`, summary);

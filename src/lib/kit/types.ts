@@ -55,7 +55,7 @@ export type Out =
   | string
   | { text: string; lang?: string; name?: string }
   | { stats: [string, string | number][]; note?: string }
-  | { table: { head: string[]; rows: (string | number)[][] }; csv?: boolean }
+  | { table: { head: string[]; rows: (string | number)[][] }; csv?: boolean; note?: string }
   | { html: string; name?: string } // shown in a sandboxed frame, scripts off
   | { css: string; preview: string; inner?: string } // a live preview element styled by `preview`
   | { svg: string; name?: string }
