@@ -43,6 +43,18 @@ const probe = (buf, name) => {
   } finally { rmSync(p, { force: true }); }
 };
 const near = (x, want, tol, what) => must(Math.abs(x - want) <= tol, `${what} ${x}, wanted ${want} ± ${tol}`);
+const audibleAt = (r, at) => {
+  const p = join(FX, "joined-oracle.mp4");
+  writeFileSync(p, Buffer.from(r.files[0].b64, "base64"));
+  try {
+    const pcm = ff("-ss", String(at), "-i", p, "-t", "0.25", "-map", "0:a:0", "-ac", "1", "-ar", "8000", "-f", "s16le", "pipe:1");
+    const n = pcm.length / 2;
+    must(n >= 1500, "audio timeline stops early");
+    let power = 0;
+    for (let i = 0; i < n; i++) power += pcm.readInt16LE(i * 2) ** 2;
+    return Math.sqrt(power / n);
+  } finally { rmSync(p, { force: true }); }
+};
 
 // [name, slug, files, options, check(result, probes)]
 const CASES = [
@@ -66,6 +78,14 @@ const CASES = [
   ["rotate metadata", "rotate-video", ["a.mp4"], { r: "90", fmt: "same" }, (r, p) => must(p[0].v.w === 640, "pixels untouched (rotation set in the file)")],
   ["rotate baked", "rotate-video", ["a.mp4"], { r: "90", fmt: "mp4", bake: true }, (r, p) => must(p[0].v.w === 360 && p[0].v.h === 640, `${p[0].v.w}x${p[0].v.h}`)],
   ["joiner 2 clips", "video-joiner", ["a.mp4", "b.mov"], { vfmt: "mp4" }, (r, p) => { near(p[0].dur, 7, 0.3, "length"); must(p[0].v.w === 640 && p[0].v.h === 360, `${p[0].v.w}x${p[0].v.h}`); must(p[0].a, "sound (with silence for the silent clip)"); }],
+  ["joiner keeps silence between audible clips", "video-joiner", ["a.mp4", "b.mov", "a.mp4"], { vfmt: "mp4", silence: false }, (r, p) => {
+    near(p[0].dur, 11, 0.3, "length");
+    must(audibleAt(r, 1) > 300, "first clip has sound");
+    must(audibleAt(r, 5) < 50, "middle clip stays quiet");
+    must(audibleAt(r, 8) > 300, "third clip resumes sound");
+  }],
+  ["joiner leaves silent clips without an audio track", "video-joiner", ["b.mov", "c.webm"], { vfmt: "mp4" }, (_r, p) => must(!p[0].a, "no audio track")],
+  ["joiner mute removes clip sound", "video-joiner", ["a.mp4", "b.mov"], { vfmt: "mp4", sounds: "mute" }, (_r, p) => must(!p[0].a, "no audio track")],
   ["joiner one clip says why", "video-joiner", ["a.mp4"], {}, (r) => must(/two or more/i.test(r.error ?? ""), r.error)],
   ["splitter every 1 s", "video-splitter", ["a.mp4"], { how: "every", every: 1, vfmt: "same" }, (r, p) => { must(r.files.length === 4, `parts ${r.files.length}`); p.forEach((x) => near(x.dur, 1, 0.15, "part")); }],
   ["splitter at times exact", "video-splitter", ["a.mp4"], { how: "at", at: "0:01.5, 3", vmode: "exact", vfmt: "mkv" }, (r, p) => { must(r.files.length === 3, `parts ${r.files.length}`); near(p[0].dur, 1.5, 0.1, "part 1"); }],

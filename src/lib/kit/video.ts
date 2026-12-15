@@ -9,6 +9,7 @@ import { km } from "./msg";
 import { VIDEO_FORMATS, type VideoFormatId } from "../formats";
 import { bitrateFor, convert, convertToSize, encodableCodec, inspect, keyframeBefore, CODECS_FOR, lib, probeVideo, VCODECS, videoWritable, formatOf, type VCodec, type VOpts, type QualityLevel } from "./lib/vconv";
 import { decodeAudio, fmtTime, parseTime, recorderMime, reencode } from "./lib/audio";
+import { editTimestamp } from "./lib/timestamps";
 
 const VIDEO = "video/*,.mp4,.webm,.mov,.m4v,.mkv,.ts,.mts,.m2ts";
 const base = (n: string) => n.replace(/\.[^.]+$/, "");
@@ -173,7 +174,7 @@ async function copyVideo(file: Blob, add: (m: typeof import("mediabunny"), out: 
 // ── New tools ────────────────────────────────────────────────────────────────
 export const VIDEO_TOOLS: KitTool[] = [
   vt({ slug: "video-joiner", name: "Video Joiner", desc: "Join clips into one video, in the order you set: different sizes are fitted, sound kept", keywords: "merge videos combine clips concatenate join mp4", input: "files", accept: VIDEO,
-    opts: [vfmt(), { ...sel("size", "Size", [["first", "Like the first clip"], ["1080", "1080p"], ["720", "720p"]], "first") } as Opt, { ...sel("fit", "Clips of another shape", [["contain", "Fit inside (bars)"], ["cover", "Fill (crop edges)"]], "contain") } as Opt, vcodec(), vquality(), vfps(), tog("silence", "Add silence for clips without sound", true)],
+    opts: [vfmt(), { ...sel("size", "Size", [["first", "Like the first clip"], ["1080", "1080p"], ["720", "720p"]], "first") } as Opt, { ...sel("fit", "Clips of another shape", [["contain", "Fit inside (bars)"], ["cover", "Fill (crop edges)"]], "contain") } as Opt, vcodec(), vquality(), vfps(), sel("sounds", "Sound", [["keep", "Keep clip sound"], ["mute", "Mute all clips"]], "keep")],
     run: async ({ files, o, progress, signal }) => {
       if (files.length < 2) return { error: km("Add two or more videos, in the order to join them.") };
       if (noWebCodecs()) return { error: km("This browser can't encode video (no WebCodecs). Chrome, Edge, Safari 17+ and Firefox 130+ can.") };
@@ -187,10 +188,10 @@ export const VIDEO_TOOLS: KitTool[] = [
       const vs = new m.CanvasSource(cv, { codec, ...(+(o.vmb ?? 0) > 0 ? {} : { bitrate: new m.Quality(String(o.vq) as QualityLevel) }) });
       output.addVideoTrack(vs, { frameRate: fps });
       const acodec = fmt === "webm" ? "opus" : "aac";
-      const sound = info.some((x) => x.hasAudio);
+      const sound = o.sounds !== "mute" && info.some((x) => x.hasAudio);
       const as = sound ? new m.AudioBufferSource({ codec: acodec, bitrate: 160_000 }) : null;
       if (as) output.addAudioTrack(as);
-      if (acodec === "aac") (await import("@mediabunny/aac-encoder")).registerAacEncoder();
+      if (as && acodec === "aac") (await import("@mediabunny/aac-encoder")).registerAacEncoder();
       await output.start();
       let t = 0;
       const total = info.reduce((a, x) => a + x.duration, 0);
@@ -210,10 +211,19 @@ export const VIDEO_TOOLS: KitTool[] = [
           }
           if (as) {
             const len = info[i].duration;
-            let buf: AudioBuffer | null = null;
-            if (info[i].hasAudio) { try { buf = await decodeAudio(files[i]); } catch { buf = null; } }
-            if (!buf && o.silence) buf = new AudioBuffer({ length: Math.max(1, Math.round(len * 48000)), numberOfChannels: 2, sampleRate: 48000 });
-            if (buf) await as.add(await fitLength(await stereo48(buf), len));
+            let buf: AudioBuffer;
+            if (info[i].hasAudio) {
+              try { buf = await stereo48(await decodeAudio(files[i])); }
+              catch {
+                await output.cancel().catch(() => {});
+                return { error: km("Could not read the sound in {name}. Try another copy, or choose Mute all clips.", { name: files[i].name }) };
+              }
+            } else {
+              // AudioBufferSource appends buffers in order. Skipping a silent
+              // clip moves the next clip's sound under the wrong picture.
+              buf = new AudioBuffer({ length: Math.max(1, Math.round(len * 48000)), numberOfChannels: 2, sampleRate: 48000 });
+            }
+            await as.add(await fitLength(buf, len));
           }
         } finally { input.dispose(); }
         t += info[i].duration;
@@ -253,11 +263,17 @@ export const VIDEO_TOOLS: KitTool[] = [
     run: async ({ files, o, progress }) => {
       const vid = files.find((f) => f.type.startsWith("video/") || /\.(mp4|mov|m4v|mkv|webm)$/i.test(f.name) && !f.type.startsWith("audio/")), aud = files.find((f) => f !== vid);
       if (!vid || !aud) return { error: km("Add one video and one sound file.") };
+      const offset = String(o.off ?? "").trim(), at = offset ? editTimestamp(offset) : 0;
+      if (at === null) return { error: km("Enter a valid start time, such as 12.5 or 0:12.5.") };
       const info = await probeVideo(vid), dur = info.duration, fmt = (o.vfmt === "same" ? sameFormat(vid) : String(o.vfmt)) as VideoFormatId;
+      if (at >= dur) return { error: km("The new sound must start before the video ends ({time}).", { time: fmtTime(dur) }) };
       const add = await decodeAudio(aud);
       let orig: AudioBuffer | null = null;
-      if (o.mix === "mix" && info.hasAudio) { try { orig = await decodeAudio(vid); } catch { orig = null; } }
-      const rate = 48000, at = Math.max(0, parseTime(String(o.off)) || 0);
+      if (o.mix === "mix" && info.hasAudio) {
+        try { orig = await decodeAudio(vid); }
+        catch { return { error: km("Could not read the video's original sound. Choose Replace it to use only the new sound.") }; }
+      }
+      const rate = 48000;
       const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil(dur * rate)), rate);
       const play = (b: AudioBuffer, gain: number, when: number, loop: boolean) => { const s = ctx.createBufferSource(); s.buffer = b; s.loop = loop; const gn = ctx.createGain(); gn.gain.value = gain; s.connect(gn).connect(master); s.start(when); };
       const master = ctx.createGain();

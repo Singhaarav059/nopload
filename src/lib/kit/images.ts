@@ -2,7 +2,8 @@ import { cropRect } from "./lib/cropbox";
 import { type KitTool, type Opt, type Out, type OutFile, type Vals, type Failure, type Ctx, why, fmt, pairOf, aliasOf, sel, tog, nm, rg, wide, tx, ta, col, bytes, own, ratioOf, batchify, batchSome } from "./types";
 import { IMAGE_FORMATS, IMAGE_FORMAT_IDS, type ImageFormatId } from "../formats";
 import { fmtOpt, fmtCheck, encControls, encFrom, imgFmt } from "./fmtopts";
-import { ssim as ssimOf } from "./lib/similar";
+import { ssimAny as ssimOf } from "./lib/similar";
+import { comparePixels, pixelDelta } from "./lib/image-diff";
 import { ruleFor, headOf, checkHead, fitHead, headInPhoto, type Head } from "./lib/headsize";
 import { resizeWith, METHODS, type Method } from "./lib/resample";
 import { type Fmt, type Cv, type G, type Entry, type Floor, canvas, ctx, decode, draw, resample, encode, encodeUnder, encodeLooksSame, shootOut, extOf, rename, mimeOf, ico, pixels, pdfPicture, put, convolve, roundRect, wrap, hexRgb, prepareImageCode } from "./lib/img";
@@ -825,13 +826,16 @@ export const IMAGE_TOOLS: KitTool[] = [
         else if (ew || eh) c = resample(img, ew || (img.width * eh) / img.height, eh || (img.height * ew) / img.width);
         else c = +o.maxw && img.width > +o.maxw ? resample(img, +o.maxw, (img.height * +o.maxw) / img.width) : draw(img);
         const x = encFrom(o, f);
-        let r = await encodeUnder(c, f0, max, x), grew = 0;
+        const exact = Boolean(ew || eh), maxWidth = num(o.maxw, 0);
+        let r = await encodeUnder(c, f0, max, x, exact), grew = 0;
         // Under the minimum: best quality and full colour detail first, then more pixels (never past the exact size asked for).
         if (min && r.blob.size < min && f0 !== "png") { const b = await encode(c, f0, 1, true, { ...x, subsample: "444" }); if (b.size <= max && b.size > r.blob.size) r = { blob: b, quality: 1, scale: 1 }; }
         if (min && r.blob.size < min && f0 === "png" && r.colors) { const b = await encode(c, "png", 1, true, { ...x, colors: undefined }); if (b.size <= max) r = { blob: b, quality: 1, scale: 1, colors: 0 }; }
-        if (min && r.blob.size < min && !(ew || eh)) {
+        if (min && r.blob.size < min && !exact) {
           for (let k = 0; k < 4 && r.blob.size < min; k++) {
-            const s = Math.min(3, Math.sqrt(min / r.blob.size) * 1.08) * (grew || 1);
+            const preferred = Math.min(3, Math.sqrt(min / r.blob.size) * 1.08) * (grew || 1);
+            const s = maxWidth ? Math.min(preferred, maxWidth / c.width) : preferred;
+            if (s <= (grew || 1)) break;
             const big = resample(c, c.width * s, c.height * s), t = await encodeUnder(big, f0, max, x);
             if (t.blob.size > r.blob.size) { r = t; grew = s; } else break;
           }
@@ -840,8 +844,11 @@ export const IMAGE_TOOLS: KitTool[] = [
         if (ok) hit++;
         out.push({ name: rename(f.name, extOf(f0)), blob: r.blob, original: f });
         const how = [f0 === "png" ? (r.colors ? km("{n|one:# colour|other:# colours}", { n: r.colors }) : km("all colours")) : km("quality {n}", { n: Math.round(r.quality * 100) }), r.scale < 1 ? km("scaled to {n}%", { n: Math.round(r.scale * 100) }) : "", grew ? km("enlarged {k}× to reach the minimum", { k: fmt(grew, 2) }) : ""].filter(Boolean).join(", ");
-        const verdict = ok ? (min ? km("✓ within {min}–{max}", { min: bytes(min), max: bytes(max) }) : km("✓ under {max}", { max: bytes(max) })) : r.blob.size > max ? km("✗ couldn't get under {max}: this is the smallest it goes; try a lower max width", { max: bytes(max) }) : km("✗ under the minimum: the picture has too little detail; try a larger exact size or PNG");
-        notes.push(`${f.name}: ${bytes(r.blob.size)} ${verdict} (${how})`);
+        const verdict = ok ? (min ? km("✓ within {min}–{max}", { min: bytes(min), max: bytes(max) }) : km("✓ under {max}", { max: bytes(max) }))
+          : r.blob.size > max ? (exact ? km("✗ exceeds {max} at the requested dimensions. Allow a smaller image or raise the size limit.", { max: bytes(max) }) : km("✗ couldn't get under {max}: this is the smallest it goes; try a lower max width", { max: bytes(max) }))
+          : km("✗ under the minimum: the picture has too little detail; try a larger exact size or PNG");
+        const factor = (grew || 1) * r.scale;
+        notes.push(`${f.name}: ${Math.max(1, Math.round(c.width * factor))}×${Math.max(1, Math.round(c.height * factor))} · ${bytes(r.blob.size)} ${verdict} (${how})`);
         onFile?.(f, { state: "done", outputs: 1 });
       } catch (e) {
         if (files.length === 1) throw e;
@@ -1946,27 +1953,46 @@ export const IMAGE_TOOLS: KitTool[] = [
   } }),
   raw({ slug: "compare-images", name: "Compare Images", desc: "Find what changed between two images: highlighted pixels, a heat map, side by side or overlaid, with PSNR and SSIM scores", keywords: "diff difference psnr ssim compare", input: "files", accept: ACCEPT, opts: [
     sel("view", "Show", [["highlight", "Changed pixels highlighted"], ["heat", "Heat map (how much each pixel changed)"], ["side", "Side by side"], ["onion", "Overlaid at half opacity"]]),
+    sel("align", "Compare pixels at", [["actual", "Original sizes"], ["scale", "Scale both to the same size"]], "actual"),
     { ...wide(rg("tol", "Ignore differences under", 16, 0, 120), 0, 255), when: { key: "view", is: ["highlight"] } }, { ...col("hl", "Highlight", "#ff0055"), when: { key: "view", is: ["highlight"] } },
   ], run: async ({ files, o }) => {
     if (files.length < 2) return { error: km("Add two images.") };
     const [a, b] = await Promise.all(files.slice(0, 2).map(decode)), W = Math.max(a.width, b.width), H = Math.max(a.height, b.height);
-    const A = pixels(draw(a, W, H)).data, B = pixels(draw(b, W, H)).data;
-    let diff = 0, se = 0;
-    for (let i = 0; i < A.length; i += 4) { const dd = Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) + Math.abs(A[i + 3] - B[i + 3]); if (dd > +o.tol) diff++; for (let c = 0; c < 3; c++) se += (A[i + c] - B[i + c]) ** 2; }
-    const mse = se / (W * H * 3), psnr = mse ? 10 * Math.log10((255 * 255) / mse) : Infinity, ssim = ssimOf(A, B, W, H);
+    const scaled = o.align === "scale", sameSize = a.width === b.width && a.height === b.height;
+    const frame = { width: W, height: H }, first = scaled ? frame : a, second = scaled ? frame : b;
+    const aligned = (source: Src) => {
+      if (scaled) return draw(source, W, H);
+      const c = canvas(W, H);
+      ctx(c).drawImage(source, 0, 0);
+      return c;
+    };
+    const left = aligned(a), right = aligned(b), A = pixels(left).data, B = pixels(right).data;
+    const tolerance = num(o.tol, 16);
+    const { changed, highlighted, rgbSquaredError } = comparePixels(A, B, W, first, second, tolerance);
+    const mse = rgbSquaredError / (W * H * 3), psnr = mse ? 10 * Math.log10((255 * 255) / mse) : Infinity, ssim = ssimOf(A, B, W, H);
     let out: Cv;
-    if (o.view === "side") { out = canvas(W * 2 + 16, H); const g = ctx(out); g.fillStyle = "#fff"; g.fillRect(0, 0, out.width, H); g.drawImage(a, 0, 0); g.drawImage(b, W + 16, 0); }
-    else if (o.view === "onion") { out = draw(a, W, H); const g = ctx(out); g.globalAlpha = 0.5; g.drawImage(b, 0, 0, W, H); }
+    if (o.view === "side") { out = canvas(W * 2 + 16, H); const g = ctx(out); g.fillStyle = "#fff"; g.fillRect(0, 0, out.width, H); g.drawImage(left, 0, 0); g.drawImage(right, W + 16, 0); }
+    else if (o.view === "onion") { out = draw(left); const g = ctx(out); g.globalAlpha = 0.5; g.drawImage(right, 0, 0); }
     else {
-      out = draw(a, W, H); const p = pixels(out), d = p.data, [R, G0, Bl] = hexRgb(String(o.hl));
+      out = draw(left); const p = pixels(out), d = p.data, [R, G0, Bl] = hexRgb(String(o.hl));
       for (let i = 0; i < d.length; i += 4) {
-        const dd = Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) + Math.abs(A[i + 3] - B[i + 3]);
+        const dd = pixelDelta(A, B, i, W, first, second);
         if (o.view === "heat") { const t = Math.min(1, dd / 255); d[i] = 255 * Math.min(1, t * 2); d[i + 1] = 255 * Math.max(0, Math.min(1, t * 2 - 0.5)) * (t > 0.75 ? 1 : 0.6); d[i + 2] = 255 * (1 - Math.min(1, t * 3)) * 0.35; d[i + 3] = 255; }
-        else if (dd > +o.tol) { d[i] = R; d[i + 1] = G0; d[i + 2] = Bl; d[i + 3] = 255; } else { const l = (0.2126 * A[i] + 0.7152 * A[i + 1] + 0.0722 * A[i + 2]) * 0.35 + 165; d[i] = d[i + 1] = d[i + 2] = l; }
+        else if (dd > tolerance) { d[i] = R; d[i + 1] = G0; d[i + 2] = Bl; d[i + 3] = 255; } else { const l = (0.2126 * A[i] + 0.7152 * A[i + 1] + 0.0722 * A[i + 2]) * 0.35 + 165; d[i] = d[i + 1] = d[i + 2] = l; }
       }
       put(out, p);
     }
-    return { parts: [{ stats: [[km("Pixels that differ"), `${fmt((diff / (W * H)) * 100, 3)}%`], [km("Identical"), diff ? km("No") : km("Yes ✓")], ["PSNR", Number.isFinite(psnr) ? km("{n} dB (40+ looks the same)", { n: fmt(psnr, 2) }) : km("∞ (identical)")], ["SSIM", km("{n} (1 is identical)", { n: fmt(ssim, 4) })], [km("Sizes"), km("{a} vs {b}", { a: `${a.width}×${a.height}`, b: `${b.width}×${b.height}` })]] }, { image: await encode(out, "png"), name: `${o.view === "side" ? "side-by-side" : o.view === "onion" ? "overlaid" : o.view === "heat" ? "heat-map" : "difference"}.png` }] };
+    const percent = (n: number) => `${fmt(n * 100 / (W * H), 3)}%`;
+    const stats: [string, string][] = [
+      [km("Pixel-identical at original size"), sameSize && !changed ? km("Yes ✓") : km("No")],
+      [km("Pixels that differ"), percent(changed)],
+      ...(o.view === "highlight" ? [[km("Highlighted pixels"), percent(highlighted)] as [string, string]] : []),
+      ["RGB PSNR", Number.isFinite(psnr) ? km("{n} dB", { n: fmt(psnr, 2) }) : km("∞ (no RGB difference)")],
+      ["SSIM", fmt(ssim, 4)],
+      [km("Sizes"), km("{a} vs {b}", { a: `${a.width}×${a.height}`, b: `${b.width}×${b.height}` })],
+      [km("Comparison"), scaled ? km("Scaled to {w}×{h}", { w: W, h: H }) : km("Original sizes")],
+    ];
+    return { parts: [{ stats }, { image: await encode(out, "png"), name: `${o.view === "side" ? "side-by-side" : o.view === "onion" ? "overlaid" : o.view === "heat" ? "heat-map" : "difference"}.png` }] };
   } }),
   raw({ slug: "image-histogram", name: "Image Histogram", desc: "Red, green, blue and brightness histograms, with clipping warnings", input: "file", accept: ACCEPT, run: async ({ files }) => {
     const img = await decode(files[0]), c = resample(img, Math.min(img.width, 800), Math.min(img.width, 800) * (img.height / img.width)), d = pixels(c).data, n = d.length / 4;

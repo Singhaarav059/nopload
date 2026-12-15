@@ -6,13 +6,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
-import { PDFDocument, PDFRawStream } from "pdf-lib";
+import { PDFDocument, PDFRawStream, PDFName, pushGraphicsState, popGraphicsState, concatTransformationMatrix, drawObject } from "pdf-lib";
+import sharp from "sharp";
 import { load, eq, root } from "./lib/load.mjs";
 
 // JPEGs go into the PDF byte for byte; the browser's decode is only a check
 // that the file isn't broken, which Node can't do.
 globalThis.createImageBitmap ??= async () => ({ close() {} });
-const { imagesToPdf, cellsFor } = await load("convert");
+const { imagesToPdf, cellsFor, extractImages } = await load("convert");
 let failed = 0;
 const test = async (name, fn) => {
   try {
@@ -95,6 +96,28 @@ await test("landscape with six: three across, two down", async () => {
 await test("page size Fit ignores pictures per page", async () => {
   const pages = await placed(await imagesToPdf([blob(), blob()], ["a.jpg", "b.jpg"], { ...base, pageSize: "fit", perPage: 4 }));
   eq(pages.map((p) => p.length).join(), "1,1", "one per page");
+});
+
+await test("image extraction keeps distinct soft masks and drops duplicate exports", async () => {
+  const doc = await PDFDocument.create(), ctx = doc.context;
+  const width = 64, height = 64, pixels = width * height;
+  const raw = new Uint8Array(pixels * 3).fill(112);
+  const imageSpec = { Type: "XObject", Subtype: "Image", Width: width, Height: height, BitsPerComponent: 8 };
+  for (const alpha of [64, 192, 64]) {
+    const mask = ctx.register(ctx.flateStream(new Uint8Array(pixels).fill(alpha), { ...imageSpec, ColorSpace: "DeviceGray" }));
+    const image = ctx.register(ctx.flateStream(raw, { ...imageSpec, ColorSpace: "DeviceRGB", SMask: mask }));
+    const page = doc.addPage([120, 120]);
+    const key = PDFName.of("Photo");
+    page.node.setXObject(key, image);
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(width, 0, 0, height, 20, 20), drawObject(key), popGraphicsState());
+  }
+  const result = await extractImages(new File([await doc.save()], "photos.pdf", { type: "application/pdf" }));
+  eq(result.length, 2, "one output per distinct rendered picture");
+  const alpha = await Promise.all(result.map(async (item) => {
+    const png = await sharp(Buffer.from(await item.blob.arrayBuffer())).ensureAlpha().raw().toBuffer();
+    return png[3];
+  }));
+  eq(alpha.sort((a, b) => a - b).join(","), "64,192", "both masks survived PNG encoding");
 });
 
 console.log(failed ? `${failed} failed` : "all passed");

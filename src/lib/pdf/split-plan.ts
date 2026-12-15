@@ -168,7 +168,38 @@ export function fileNames(titles: (string | undefined)[]) {
 export function smartPartNames(file: string, plan: SmartPlan, prefix = false) {
   const stem = baseName(file);
   const names = fileNames(plan.names);
-  return plan.groups.map((pages, i) => names[i] ? (prefix ? `${stem}-${names[i]}` : names[i]!) : `${stem}-${rangeLabel(pages)}.pdf`);
+  return uniquePartNames(plan.groups.map((pages, i) => names[i] ? (prefix ? `${stem}-${names[i]}` : names[i]!) : `${stem}-${rangeLabel(pages)}.pdf`));
+}
+
+export function uniquePartNames(names: string[]) {
+  const used = new Set<string>();
+  return names.map((original) => {
+    let name = original;
+    for (let i = 2; used.has(name.normalize("NFC").toLowerCase()); i++) name = original.replace(/\.pdf$/i, ` (${i}).pdf`);
+    used.add(name.normalize("NFC").toLowerCase());
+    return name;
+  });
+}
+
+export function defaultPartNames(file: string, mode: string, groups: number[][], merge = false) {
+  const stem = baseName(file);
+  if (mode === "oddeven") return groups.map((_, i) => `${stem}-${i ? "even" : "odd"}-pages.pdf`);
+  if (mode === "ranges" && merge) return [`${stem}-pages.pdf`];
+  return uniquePartNames(groups.map((pages) => `${stem}-${rangeLabel(pages)}.pdf`));
+}
+
+export const namedSplitMode = (mode: string) => ["smart", "ranges", "every", "parts", "counts", "oddeven"].includes(mode);
+
+// Paste a plain-text list, not a pathname list. Case-equivalent and
+// normalization-equivalent names must not collide in the downloaded ZIP.
+export function reviewPartNames(defaults: string[], input: string): { names: string[]; supplied: number; error?: "count" | "invalid" } {
+  const lines = input.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (!lines.length) return { names: defaults, supplied: 0 };
+  if (lines.length !== defaults.length) return { names: defaults, supplied: lines.length, error: "count" };
+  const stems = lines.map((name) => name.replace(/\.pdf$/i, "").replace(/[\x00-\x1f\x7f/\\:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().replace(/^[. ]+|[. ]+$/g, "").slice(0, 120).trim().normalize("NFC"));
+  if (stems.some((name) => !name)) return { names: defaults, supplied: lines.length, error: "invalid" };
+  const names = stems.map((name) => /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(name) ? `_${name}.pdf` : `${name}.pdf`);
+  return { names: uniquePartNames(names), supplied: lines.length };
 }
 
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -219,8 +250,6 @@ const toGroups = (starts: number[], total: number) => {
 export function smartSplit(sigs: PageSig[], o: { keepSeparators?: boolean } = {}): SmartPlan | null {
   const total = sigs.length;
   if (total < 2) return null;
-  const anyText = sigs.some((s) => s.lines.some((l) => l.trim()));
-  if (!anyText) return null;
   const finish = (signal: SmartSignal, starts: number[], names: (string | undefined)[], separators: number[] = []): SmartPlan | null => {
     const sep = new Set(separators);
     const keep: number[][] = [], keepNames: (string | undefined)[] = [];

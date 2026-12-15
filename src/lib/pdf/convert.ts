@@ -342,7 +342,16 @@ export async function extractImages(file: File, signal?: AbortSignal, minSide = 
   }
   const seen = new Set<string>();
   const out: Output[] = [];
-  let n = 0;
+  // Raw image bytes do not include the soft mask or decode parameters.
+  // Compare the exported asset after decoding, so distinct alpha is preserved.
+  async function emit(bytes: Uint8Array, ext: "jpg" | "png") {
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as BufferSource));
+    const key = `${ext}:${digest.join(",")}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const type = ext === "jpg" ? "image/jpeg" : "image/png";
+    out.push({ name: `${baseName(file.name)}-image-${out.length + 1}.${ext}`, blob: new Blob([bytes as BlobPart], { type }) });
+  }
   for (const [ref, obj] of ctx.enumerateIndirectObjects()) {
     signal?.throwIfAborted();
     if (!(obj instanceof PDFRawStream) || masks.has(ref.toString())) continue;
@@ -350,14 +359,10 @@ export async function extractImages(file: File, signal?: AbortSignal, minSide = 
     if (d.get(PDFName.of("Subtype")) !== PDFName.of("Image") || d.lookup(PDFName.of("ImageMask"))) continue;
     const w = num(d, "Width"), h = num(d, "Height");
     if (!w || !h || w * h < minSide * minSide) continue; // icons and spacer pixels
-    // The same picture stored twice (pasted on several pages) comes out once.
-    const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", obj.contents as BufferSource))).join(",");
-    if (seen.has(hash)) continue;
-    seen.add(hash);
     const smask = d.lookup(PDFName.of("SMask"));
     const filters = filterNames(d);
     if (filters.length === 1 && filters[0] === "/DCTDecode" && !(smask instanceof PDFRawStream)) {
-      out.push({ name: `${baseName(file.name)}-image-${++n}.jpg`, blob: new Blob([obj.contents as BlobPart], { type: "image/jpeg" }) });
+      await emit(obj.contents, "jpg");
       continue;
     }
     const colour = colourOf(ctx, d.get(PDFName.of("ColorSpace")));
@@ -377,7 +382,7 @@ export async function extractImages(file: File, signal?: AbortSignal, minSide = 
     }
     if (px.ch === 4) px = cmykToRgb(px);
     const png = encodePng(px as Pixels & { ch: 1 | 3 }, alpha);
-    out.push({ name: `${baseName(file.name)}-image-${++n}.png`, blob: new Blob([png as BlobPart], { type: "image/png" }) });
+    await emit(png, "png");
   }
   if (!out.length) throw new PdfError("no_images", file.name);
   return out;

@@ -4,6 +4,7 @@ import { AUDIO_FORMATS, type AudioFormatId } from "../formats";
 import { VIDEO_TOOLS, upgradeVideo, convertWritable, videoPlan } from "./video";
 import { LOUDNESS_PRESETS } from "./lib/loudness";
 import { keptParts, joinParts } from "./lib/pauses";
+import { editTimestamp } from "./lib/timestamps";
 import { decodeAudio, makeBuffer, wav, render, slice, peak, rms, db, gain, waveformSvg, fmtTime, parseTime, videoEl, seek, reencode, recorderMime } from "./lib/audio";
 
 // The sample rate written in the file (WAV, FLAC, Ogg Vorbis/Opus, MP3): the
@@ -168,12 +169,19 @@ export const MEDIA_TOOLS: KitTool[] = [
   me({ slug: "metronome", name: "Metronome", desc: "Accurate metronome with accents and tap tempo", input: "none", custom: "metronome" }),
   // ---- Audio edit
   me({ slug: "audio-trimmer", name: "Audio Trimmer", desc: "Cut the start and end of a song or recording, with fades", featured: true, keywords: "audio cutter ringtone", accept: AUDIO, opts: [tx("from", "Start (m:ss)", "0:00"), tx("to", "End (m:ss, empty = end)", ""), rg("fin", "Fade in", 0, 0, 10, 0.1, "s"), rg("fout", "Fade out", 0, 0, 10, 0.1, "s"), ...bitsOpt], run: async ({ files, o }) => {
-    const src = await decodeAudio(files[0]), a = parseTime(String(o.from)), b = String(o.to).trim() ? parseTime(String(o.to)) : src.duration;
+    const start = String(o.from ?? "").trim(), end = String(o.to ?? "").trim();
+    const a = start ? editTimestamp(start) : 0, atEnd = end ? editTimestamp(end) : null;
+    if (a === null) return { error: km("Enter a valid start time, such as 12.5 or 0:12.5.") };
+    if (end && atEnd === null) return { error: km("Enter a valid end time, such as 12.5 or 0:12.5.") };
+    const src = await decodeAudio(files[0]), b = atEnd ?? src.duration;
     if (b <= a) return { error: km("The end must come after the start.") };
     if (a >= src.duration) return { error: km("The start is past the end of the recording (it lasts {s} s).", { s: src.duration.toFixed(1) }) };
     const cut = slice(src, a, b), fi = +o.fin, fo = +o.fout;
     gain(cut, (t) => Math.min(fi ? t / fi : 1, fo ? (cut.duration - t) / fo : 1, 1));
-    return { parts: [{ svg: waveformSvg(cut, 1200, 140, "#7c3aed", "#ffffff"), name: "waveform.svg" }, await audioOut(cut, `${base(files[0].name)}-trimmed`, o)] };
+    const out = await audioOut(cut, `${base(files[0].name)}-trimmed`, o);
+    return { parts: [{ svg: waveformSvg(cut, 1200, 140, "#7c3aed", "#ffffff"), name: "waveform.svg" }, b > src.duration && typeof out === "object" && "audio" in out ? {
+      ...out, note: km("End adjusted to the recording length ({time}).", { time: fmtTime(src.duration) }),
+    } : out] };
   } }),
   me({ slug: "audio-joiner", name: "Audio Joiner", desc: "Join songs or clips into one file, with optional crossfade", input: "files", accept: AUDIO, live: false, opts: [rg("xf", "Crossfade", 0, 0, 10, 0.1, "s"), rg("gap", "Silence between", 0, 0, 10, 0.1, "s"), ...bitsOpt], run: async ({ files, o, progress }) => {
     if (files.length < 2) return { error: km("Add two or more audio files.") };

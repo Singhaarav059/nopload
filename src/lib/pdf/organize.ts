@@ -6,7 +6,7 @@ import { baseName, bytesOf, parseRanges, pdfBlob, type Output, type Progress } f
 import { PdfError } from "./errors";
 import { openForEdit, shownRotation } from "./open";
 import { prepareQpdf, runQpdf } from "./qpdf";
-import { fileNames, rangeLabel, readSignatures, reviewedSmartPlan, smartPartNames, smartSplit } from "./split-plan";
+import { defaultPartNames, fileNames, namedSplitMode, rangeLabel, readSignatures, reviewPartNames, reviewedSmartPlan, smartPartNames, smartSplit, uniquePartNames } from "./split-plan";
 import type { Family } from "./fonts";
 import type { FaceSample } from "./stamplayout";
 
@@ -381,7 +381,15 @@ export async function merge(files: File[], opts: { bookmarks?: boolean; duplex?:
       if (turn) page.setRotation(degrees((shownRotation(page) + turn) % 360));
       out.addPage(page);
     });
-    const blank = () => { const last = out.getPage(out.getPageCount() - 1); out.addPage([last.getWidth(), last.getHeight()]); };
+    const blank = () => {
+      const last = out.getPage(out.getPageCount() - 1);
+      const media = last.getMediaBox(), crop = last.getCropBox();
+      const filler = out.addPage([media.width, media.height]);
+      // Match the sheet and the visible viewport, including a selected turn.
+      filler.setMediaBox(media.x, media.y, media.width, media.height);
+      filler.setCropBox(crop.x, crop.y, crop.width, crop.height);
+      filler.setRotation(degrees(shownRotation(last)));
+    };
     // A blank back for an odd-length file, the size of its last page.
     if (opts.duplex && i < files.length - 1 && keep.length % 2) blank();
     if (opts.separator && i < files.length - 1) blank();
@@ -742,6 +750,8 @@ export type SplitOptions = {
   dropBlank?: boolean;
   // One explicitly reviewed Smart Split plan, scoped to a single source file.
   smartReview?: unknown;
+  // Optional local filename list, scoped to one source and a previewable mode.
+  outputNames?: string;
   // "text": a page with this text on it (any case, spaces loose) starts a file; textNames names it after that line.
   textPattern?: string;
   textNames?: boolean;
@@ -855,12 +865,15 @@ export async function split(file: File, opts: SplitOptions, progress?: Progress)
     if (!groups.length) throw new PdfError("bad_ranges", file.name);
   }
 
-  if (opts.splitMode === "ranges" && opts.mergeRanges) {
-    return note([{ name: `${stem}-pages.pdf`, blob: await sweep(await save(await subset(src, groups.flat()))) }]);
-  }
+  const merge = opts.splitMode === "ranges" && opts.mergeRanges;
+  if (merge) groups = [groups.flat()];
+  const defaults = defaultPartNames(file.name, opts.splitMode, groups, merge);
+  const proposedNames = uniquePartNames(defaults.map((name, i) => names[i] ?? name));
+  const reviewedNames = reviewPartNames(proposedNames, namedSplitMode(opts.splitMode) && !opts.prefix ? opts.outputNames ?? "" : "");
+  if (reviewedNames.error) throw new PdfError("bad_split_names", file.name);
   const outputs: Output[] = [];
   for (let g = 0; g < groups.length; g++) {
-    outputs.push(named(groups[g], await sweep(await save(await subset(src, groups[g]))), names[g]));
+    outputs.push(named(groups[g], await sweep(await save(await subset(src, groups[g]))), reviewedNames.names[g]));
     progress?.(g + 1, groups.length);
   }
   return note(outputs);

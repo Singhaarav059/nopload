@@ -2,6 +2,7 @@ import { diffChars, diffLines, diffWordsWithSpace } from "diff";
 import { type KitTool, type Out, type Opt, type Vals, lines, fmt, num, sel, tog, nm, tx, ta, own, pairOf } from "./types";
 import { markdownToHtml, markdownToc, htmlToMarkdown, formatMarkdown, MD_CSS } from "./lib/markdown";
 import { km } from "./msg";
+import { smsResult } from "./sms-result";
 import { PDF_EXTRA_TOOLS } from "./pdf";
 import { findHints, countHints, hintHtml } from "./lib/stylehints";
 
@@ -288,10 +289,12 @@ export const TEXT_TOOLS: KitTool[] = [
       return parts.length === 1 ? base : { parts };
     } }),
   t({ slug: "character-counter", name: "Character Counter", desc: "Characters with and without spaces, letters, digits and bytes, checked against the limits of posts, SMS and search results", featured: true,
-    opts: [own(sel("limit", "Check against", [["0", "No limit"], ["280", "X (Twitter) post · 280"], ["160", "SMS · 160"], ["150", "Instagram bio · 150"], ["2200", "Instagram caption · 2,200"], ["3000", "LinkedIn post · 3,000"], ["60", "Search title · 60"], ["160|meta", "Meta description · 160"], ["100", "YouTube title · 100"], ["5000", "YouTube description · 5,000"]]), { kind: "number", min: 1, max: 10000000, default: "500" }), tog("spaces", "Count spaces toward the limit", true)],
+    opts: [own(sel("limit", "Check against", [["0", "No limit"], ["280", "X (Twitter) post · 280"], ["160", "SMS segments"], ["150", "Instagram bio · 150"], ["2200", "Instagram caption · 2,200"], ["3000", "LinkedIn post · 3,000"], ["60", "Search title · 60"], ["160|meta", "Meta description · 160"], ["100", "YouTube title · 100"], ["5000", "YouTube description · 5,000"]]), { kind: "number", min: 1, max: 10000000, default: "500" }), tog("spaces", "Count spaces toward the limit", true)],
     run: ({ text, o }) => {
       const all = [...text].length, noSp = [...text.replace(/\s/g, "")].length;
       const stats: [string, string | number][] = [[km("Characters"), fmt(all)], [km("Without spaces"), fmt(noSp)], [km("Letters"), fmt((text.match(/\p{L}/gu) ?? []).length)], [km("Digits"), fmt((text.match(/\p{N}/gu) ?? []).length)], [km("Spaces"), fmt((text.match(/ /g) ?? []).length)], [km("Punctuation"), fmt((text.match(/\p{P}/gu) ?? []).length)], [km("Emoji"), fmt((text.match(/\p{Extended_Pictographic}/gu) ?? []).length)], [km("UTF-8 bytes"), fmt(new TextEncoder().encode(text).length)]];
+      // Keep the original preset key so existing saved settings still select SMS.
+      if (o.limit === "160") return { parts: [smsResult(text), { stats }] };
       const lim = parseInt(String(o.limit));
       if (!lim) return { stats };
       const used = o.spaces ? all : noSp;

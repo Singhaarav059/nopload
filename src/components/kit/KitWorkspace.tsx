@@ -159,7 +159,8 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     const found = new Set(files.map((f) => kinds.find((k) => accepts(acc[k], f)) ?? "any"));
     const want = found.size === 1 ? [...found][0] : "any";
     if (want === "any" && !acc.any) return;
-    setO((p) => (p[key] === want ? p : { ...p, [key]: want }));
+    const sync = setTimeout(() => setO((p) => (p[key] === want ? p : { ...p, [key]: want })), 0);
+    return () => clearTimeout(sync);
   }, [files, conv]);
   // The pictures' size in pixels, for settings whose note estimates the time (PNG squeeze).
   const wantsPixels = fileInput && (tool.opts ?? []).some((x) => x.note);
@@ -200,7 +201,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     const id = job.current;
     // A tool that doesn't listen is let go after a moment; the last result stays.
     setTimeout(() => { if (id === job.current) { job.current++; setBusy(false); } }, 800);
-  }, []);
+  }, [setBusy]);
   // firstOnly: try the settings on the first file before running them all.
   const [previewOf, setPreviewOf] = useState<File | null>(null);
   // Batch tools: while on, changes run on the first file only, until "Process all".
@@ -259,7 +260,7 @@ function Generic({ tool, s }: { tool: KitTool; s?: KitStrings }) {
     } finally {
       if (id === job.current) { setBusy(false); setRan(true); }
     }
-  }, [tool, text, text2, files, o, fileInput]);
+  }, [tool, text, text2, files, o, fileInput, setBusy]);
 
   // Each input's state after a run: done (with how many results), or failed and why.
   const status = useMemo(() => {

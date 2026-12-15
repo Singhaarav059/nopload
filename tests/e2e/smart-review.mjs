@@ -73,4 +73,37 @@ await suite(async ({ browser, name, test }) => {
       return "both names and all four original pages match the edited plan";
     } finally { await page.close(); }
   });
+  await test("fixed-count scanned packet uses pasted names in its manifest and ZIP", async () => {
+    const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
+    try {
+      const pdf = await PDFDocument.create();
+      for (let i = 0; i < 6; i++) pdf.addPage([400 + i, 700]).drawRectangle({ x: 30, y: 35, width: 90, height: 90 });
+      await open(page, "/en/split-pdf");
+      await page.locator('input[type="file"]').first().setInputFiles({
+        name: "scanned-packet.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()),
+      });
+      const t = dict("en");
+      await page.getByLabel(t["opt.splitMode"], { exact: true }).selectOption("every");
+      await page.getByLabel(t["opt.every"], { exact: true }).fill("2");
+      const naming = page.locator("[data-split-names]");
+      await naming.getByText("Name the output PDFs", { exact: true }).click();
+      const names = naming.getByLabel("One filename per line");
+      const downloadPlan = naming.getByRole("button", { name: "Download plan" });
+      await names.fill("Client/One\nCLIENT ONE.PDF");
+      await naming.getByText("Enter 3 names for these outputs. You entered 2.").waitFor();
+      if (!(await downloadPlan.isDisabled())) throw new Error("wrong name count did not block the manifest");
+      await names.fill("Client/One\nCLIENT ONE.PDF\n委托.pdf");
+      const [manifest] = await Promise.all([page.waitForEvent("download"), downloadPlan.click()]);
+      const labels = ["Client One.pdf", "CLIENT ONE (2).pdf", "委托.pdf"];
+      const report = readFileSync(await manifest.path(), "utf8");
+      if (!labels.every((label) => report.includes(label))) throw new Error("manifest missed a reviewed filename");
+      await page.locator("[data-sticky-action] button.btn-primary").click();
+      const zipButton = page.getByRole("button", { name: t["res.downloadAll"], exact: true });
+      await zipButton.waitFor({ timeout: 60000 });
+      const [download] = await Promise.all([page.waitForEvent("download"), zipButton.click()]);
+      const zip = await JSZip.loadAsync(readFileSync(await download.path()));
+      const widths = await Promise.all(labels.map(async (label) => (await PDFDocument.load(await zip.file(label).async("uint8array"))).getPages().map((p) => p.getWidth())));
+      if (JSON.stringify(widths) !== "[[400,401],[402,403],[404,405]]") throw new Error(`wrong named exports: ${JSON.stringify(widths)}`);
+    } finally { await page.close(); }
+  });
 });

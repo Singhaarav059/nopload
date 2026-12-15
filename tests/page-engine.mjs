@@ -11,7 +11,7 @@ import { load, openPdf, vendorDir } from "./lib/load.mjs";
 globalThis.fetch = async (url) => new Response(readFileSync(join(vendorDir, String(url).includes("pdfa-fonts") ? "pdfa-fonts" : "fonts", basename(String(url)))));
 globalThis.pdfjsWorker ??= await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
 
-const { smartSplit, editableSmartRanges, proposedReview, reviewedSmartPlan, smartPartNames, readSignatures, pageOf, docNumber } = await load("split-plan");
+const { smartSplit, editableSmartRanges, proposedReview, reviewedSmartPlan, reviewPartNames, smartPartNames, readSignatures, pageOf, docNumber } = await load("split-plan");
 const { printedNumbers, orderPlan, numberRuns } = await load("pageorder");
 const { findRepeats, linesWithout, GRID_W, GRID_H, isFlat } = await load("pagehash");
 const { merge, split } = await load("organize");
@@ -97,6 +97,20 @@ test("one document with no signal gives nothing", () => {
 });
 test("a scan without text gives nothing, not 'all blank'", () => {
   eq(smartSplit([sig(), sig(), sig()]), null);
+});
+test("a confirmed blank divider still splits a packet with no text layer", () => {
+  eq(smartSplit([sig(), blank, sig()])?.groups, [[0], [2]]);
+  eq(smartSplit([sig(), blank, sig()], { keepSeparators: true })?.groups, [[0, 1], [2]]);
+});
+test("split filename lists preserve Unicode and number exact or case-equivalent duplicates", () => {
+  const defaults = ["packet-1-2.pdf", "packet-3-4.pdf", "packet-5-6.pdf"];
+  eq(reviewPartNames(defaults, "Client/One\nCLIENT ONE.PDF\n委托.pdf"), {
+    names: ["Client One.pdf", "CLIENT ONE (2).pdf", "委托.pdf"], supplied: 3,
+  });
+  eq(reviewPartNames(defaults, "One\nTwo").error, "count");
+  eq(reviewPartNames(defaults, "One\n...\nThree").error, "invalid");
+  eq(smartPartNames("packet.pdf", { signal: "separator", groups: [[0], [2]], names: [undefined, "packet-1"], separators: [1] }),
+    ["packet-1.pdf", "packet-1 (2).pdf"]);
 });
 test("number beats letterhead when both change", () => {
   const p = smartSplit([sig("ACME LTD", "Invoice INV-1"), sig("ACME LTD"), sig("ACME LTD", "Invoice INV-2")]);

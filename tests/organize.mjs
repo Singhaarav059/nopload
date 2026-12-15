@@ -672,4 +672,27 @@ await test("bookmarks nested 3000 deep don't stop merge or organize", async () =
   eq(organized.tree[0]?.title, "L0", "top bookmark kept");
 });
 
+await test("merge filler sheets inherit rotation and crop/page geometry", async () => {
+  const first = await PDFDocument.create(), second = await PDFDocument.create();
+  const p = first.addPage([240, 360]);
+  p.setMediaBox(10, 20, 240, 360);
+  p.setCropBox(20, 30, 200, 300);
+  second.addPage([400, 500]);
+  const files = [new File([await first.save()], "first.pdf"), new File([await second.save()], "second.pdf")];
+  for (const turn of [0, 90, 180, 270]) {
+    for (const mode of [{ duplex: true }, { separator: true }, { duplex: true, separator: true }]) {
+      const [result] = await merge(files, { ...mode, turns: [turn, 0] });
+      const pdf = await PDFDocument.load(await result.blob.arrayBuffer());
+      const pages = pdf.getPages(), face = pages[0], tail = pages.at(-1);
+      eq(pages.length, mode.duplex && mode.separator ? 4 : 3, "filler count");
+      for (const filler of pages.slice(1, -1)) {
+        eq(filler.getRotation().angle, turn, "displayed turn");
+        eq(JSON.stringify(filler.getMediaBox()), JSON.stringify(face.getMediaBox()), "same-sized sheet");
+        eq(JSON.stringify(filler.getCropBox()), JSON.stringify(face.getCropBox()), "same visible geometry");
+      }
+      eq(tail.getWidth(), 400, "second input remains untouched");
+    }
+  }
+});
+
 process.exit(results.failed ? 1 : 0);

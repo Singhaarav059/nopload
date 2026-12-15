@@ -43,40 +43,43 @@ export function WorldHome({ families, total, homeHref, toolsHref, embedded = fal
     };
     measure(); read();
     addEventListener("scroll", read, { passive: true });
-    addEventListener("resize", () => { measure(); read(); });
-    const ro = new ResizeObserver(() => { measure(); read(); });
+    const onResize = () => { measure(); read(); };
+    addEventListener("resize", onResize);
+    const ro = new ResizeObserver(onResize);
     ro.observe(document.body);
-    return () => { removeEventListener("scroll", read); ro.disconnect(); };
+    return () => { removeEventListener("scroll", read); removeEventListener("resize", onResize); ro.disconnect(); };
   }, []);
 
   // the scene, after the poster has painted
   useEffect(() => {
     let undo = () => {};
     let dead = false;
-    const bgq = new URLSearchParams(location.search);
-    if (bgq.get("backdrop")) { setCapture(0); import("./scene").then(({ renderBackdrop }) => { if (canvas.current) { canvas.current.style.opacity = "1"; renderBackdrop(canvas.current, { mood: bgq.get("backdrop") as "day", object: bgq.get("obj") || undefined, seedN: Number(bgq.get("n") || 0), objX: bgq.get("x") ? Number(bgq.get("x")) : undefined }); document.body.dataset.done = "1"; } }); return; }
-    const obj = new URLSearchParams(location.search).get("object");
-    if (obj) { setCapture(0); import("./scene").then(({ renderObject }) => { if (canvas.current) { canvas.current.style.opacity = "1"; renderObject(canvas.current, obj); document.body.dataset.done = "1"; } }); return; }
-    const q = new URLSearchParams(location.search).get("poster");
-    if (q !== null) { const v = Number(q) || 0; state.current.p = v; setCapture(v); setP(v); }
-    // Phones, tablets, saved data, reduced motion and low-power devices get the still chapters, never WebGL.
-    const n = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
-    const weak = matchMedia("(pointer: coarse)").matches || innerWidth < 820 || !!n.connection?.saveData || matchMedia("(prefers-reduced-motion: reduce)").matches || (n.deviceMemory ?? 8) < 4 || (navigator.hardwareConcurrency ?? 8) < 4;
-    if (weak && q === null) { setLite(true); return; }
-    const go = async () => {
-      try {
-        const { mountWorld } = await import("./scene");
-        if (dead || !canvas.current) return;
-        undo = mountWorld(canvas.current, families, () => state.current, {
-          onFrame: (info) => setLabels((prev) => (prev.length && !info.labels.some((l, i) => Math.abs(l.x - prev[i].x) > 0.5 || l.on !== prev[i].on || l.visible !== prev[i].visible) ? prev : info.labels)),
-          onPick: (id) => { const f = families.find((x) => x.id === id); if (f) location.href = f.href; },
-        });
-        requestAnimationFrame(() => setReady(true));
-      } catch { /* no WebGL: the poster and the page stay */ }
-    };
-    const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => number }).requestIdleCallback;
-    if (idle) idle(() => void go()); else setTimeout(() => void go(), 120);
-    return () => { dead = true; undo(); };
+    const frame = requestAnimationFrame(() => {
+      const bgq = new URLSearchParams(location.search);
+      if (bgq.get("backdrop")) { setCapture(0); import("./scene").then(({ renderBackdrop }) => { if (!dead && canvas.current) { canvas.current.style.opacity = "1"; renderBackdrop(canvas.current, { mood: bgq.get("backdrop") as "day", object: bgq.get("obj") || undefined, seedN: Number(bgq.get("n") || 0), objX: bgq.get("x") ? Number(bgq.get("x")) : undefined }); document.body.dataset.done = "1"; } }); return; }
+      const obj = new URLSearchParams(location.search).get("object");
+      if (obj) { setCapture(0); import("./scene").then(({ renderObject }) => { if (!dead && canvas.current) { canvas.current.style.opacity = "1"; renderObject(canvas.current, obj); document.body.dataset.done = "1"; } }); return; }
+      const q = new URLSearchParams(location.search).get("poster");
+      if (q !== null) { const v = Number(q) || 0; state.current.p = v; setCapture(v); setP(v); }
+      // Phones, tablets, saved data, reduced motion and low-power devices get the still chapters, never WebGL.
+      const n = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
+      const weak = matchMedia("(pointer: coarse)").matches || innerWidth < 820 || !!n.connection?.saveData || matchMedia("(prefers-reduced-motion: reduce)").matches || (n.deviceMemory ?? 8) < 4 || (navigator.hardwareConcurrency ?? 8) < 4;
+      if (weak && q === null) { setLite(true); return; }
+      const go = async () => {
+        try {
+          const { mountWorld } = await import("./scene");
+          if (dead || !canvas.current) return;
+          undo = mountWorld(canvas.current, families, () => state.current, {
+            onFrame: (info) => setLabels((prev) => (prev.length && !info.labels.some((l, i) => Math.abs(l.x - prev[i].x) > 0.5 || l.on !== prev[i].on || l.visible !== prev[i].visible) ? prev : info.labels)),
+            onPick: (id) => { const f = families.find((x) => x.id === id); if (f) location.href = f.href; },
+          });
+          requestAnimationFrame(() => setReady(true));
+        } catch { /* no WebGL: the poster and the page stay */ }
+      };
+      const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => number }).requestIdleCallback;
+      if (idle) idle(() => void go()); else setTimeout(() => void go(), 120);
+    });
+    return () => { dead = true; cancelAnimationFrame(frame); undo(); };
   }, [families]);
 
   // the pull cord: day to night

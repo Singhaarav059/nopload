@@ -119,6 +119,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   const [options, setOptions] = useState<Record<string, unknown>>(() => ({ ...defaultOptions(tool), ...preset }));
   useEffect(() => { rememberRecent(tool.slug); }, [tool.slug]);
   const [savedReview, setSavedReview] = useState<{ file: File; keep: boolean; value: SmartReview } | null>(null);
+  const [savedNames, setSavedNames] = useState<{ file: File; mode: string; value: string } | null>(null);
   // The settings this tool was last used with on this device (src/lib/settings.ts), once the
   // page is up (storage isn't there while the server renders). A landing page's preset wins.
   const [fromSaved, setFromSaved] = useState(false);
@@ -138,7 +139,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     saveSettings(tool.id, tool.options, options);
   }, [tool, options]);
   const setOpt = (k: string, v: unknown) => { remember.current = true; setOptions((o) => ({ ...o, [k]: v })); };
-  const resetOpts = () => { forgetSettings(tool.id); setFromSaved(false); setSavedReview(null); setOptions({ ...defaultOptions(tool), ...preset }); };
+  const resetOpts = () => { forgetSettings(tool.id); setFromSaved(false); setSavedReview(null); setSavedNames(null); setOptions({ ...defaultOptions(tool), ...preset }); };
   const changedOpts = tool.options.some((d) => "default" in d && d.key in options && String(options[d.key]) !== String(d.default));
   const savedLine = (fromSaved || changedOpts) && (
     <p data-saved-settings className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
@@ -200,6 +201,8 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
   const files = useMemo(() => items.map((i) => i.file), [items]);
   const keepDividers = options.dropBlank === false;
   const smartReview = tool.id === "split" && files.length === 1 && savedReview && savedReview.file === files[0] && savedReview.keep === keepDividers ? savedReview.value : undefined;
+  const splitMode = String(options.splitMode ?? "ranges");
+  const splitOutputNames = tool.id === "split" && files.length === 1 && savedNames?.file === files[0] && savedNames.mode === splitMode ? savedNames.value : "";
   // Rotate turns every page by the chosen angle, on top of each page's own turn.
   const turn = tool.id === "rotate" ? Number(options.angle) || 0 : 0;
   // Office → PDF in the static build, which has a fidelity choice.
@@ -378,6 +381,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     setResumedEdits(null);
     setItems([]);
     setSavedReview(null);
+    setSavedNames(null);
     setPages([]);
     setSelected(new Set());
     setOutputs([]);
@@ -572,7 +576,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     }
     void execute(async (progress, signal, track) => {
       const { runTool } = await import("@/lib/pdf/run");
-      return runTool(tool.id, files, { ...options, smartReview, url, ...(tool.id === "merge" ? { mergeTurns: items.map((i) => i.turn ?? 0).join(",") } : {}) }, progress, {
+      return runTool(tool.id, files, { ...options, smartReview, splitOutputNames, url, ...(tool.id === "merge" ? { mergeTurns: items.map((i) => i.turn ?? 0).join(",") } : {}) }, progress, {
         page: tOr("ws.page", "Page {n}"), pageOf: tOr("ws.processingPage", "Page {n} of {total}"), nOf: tOr("fmt.nOfTotal", "{n} of {total}"),
         index: { title: tOr("pn.indexTitle", "Exhibit index"), file: tOr("pn.indexFile", "File"), numbers: tOr("pn.indexNumbers", "Numbers"), pages: tOr("pn.indexPages", "Pages") },
         say: t, locale,
@@ -889,7 +893,9 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
         <div className="min-w-0">
           {board}
           {STAMPS.includes(tool.id) && files[0] && <StampPreview key={items[0].id} tool={tool.id as Stamp} file={files[0]} options={options} />}
-          {tool.id === "split" && files.length === 1 && <SplitPreview key={items[0].id} file={files[0]} options={options} setOptions={setOptions} review={smartReview} onReview={(value) => setSavedReview(value ? { value, file: files[0], keep: keepDividers } : null)} />}
+          {tool.id === "split" && files.length === 1 && <SplitPreview key={items[0].id} file={files[0]} options={options} setOptions={setOptions} review={smartReview}
+            onReview={(value) => setSavedReview(value ? { value, file: files[0], keep: keepDividers } : null)}
+            namesInput={splitOutputNames} onNames={(value) => setSavedNames({ value, file: files[0], mode: splitMode })} />}
           {tool.id === "merge" && files.length > 1 && <MergeRepeats files={files} options={options} setOptions={setOptions} />}
           {tool.id === "compress" && files.length === 1 && options.targetKb === "off" && (
             <ImagePicker key={items[0].id} file={files[0]} level={String(options.level)} plan={(options.imagePlan ?? {}) as Record<string, ImageChoice>} setPlan={(p) => setOptions((o) => ({ ...o, imagePlan: p }))} />
