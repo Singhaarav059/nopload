@@ -228,24 +228,24 @@ await suite(async ({ name, browser, test }) => {
       const textTool = p.getByRole("button", { name: t["pe2.toolText"], exact: true });
       const editTool = p.getByRole("button", { name: t["pe2.toolEdit"], exact: true });
       const scroller = await p.locator(".pe2-scroll").boundingBox();
-      const bad = [];
       for (let i = 0; i < 20; i++) {
         await textTool.click();
         const page = await p.locator(".pe2-page").first().boundingBox();
-        // 20 rows 22 px apart, in the part of the page that's in view
+        // 20 rows 22 px apart, in the part of the page that's in view.
         const y = Math.max(page.y, scroller.y) + 30 + i * 22;
-        const click = p.mouse.click(page.x + page.width * 0.55, y);
-        if (name === "chromium") await Promise.all([click, p.keyboard.type("Hello")]);
-        else {
-          await click;
-          await p.keyboard.type("Hello");
-        }
+        // Follow a real click with the very next input, without waiting for
+        // focus or a render. Concurrent commands can deliver keys before
+        // pointer-down, when no text box has been requested.
+        await p.mouse.click(page.x + page.width * 0.55, y);
+        await p.keyboard.type("Hello");
         await editTool.click();
         await p.waitForFunction(() => !document.querySelector(".pe2[data-busy]") && !document.querySelector("[data-text-editing]"), null, { timeout: 30000 });
-        const got = await p.locator("[data-content=text]").evaluateAll((els) => els.filter((e) => e.getAttribute("aria-label") === "Text: Hello").length).catch(() => 0);
-        if (got !== i + 1 - bad.length) bad.push(`${i}:${got}`);
       }
-      if (bad.length) throw new Error(`${bad.length}/20 lost keys: ${bad.slice(0, 4).join(" ")}`);
+      // The per-page text overlay refreshes separately from the busy flag.
+      // Require its complete final state instead of using a transient count
+      // to change how many edits we expect on every following iteration.
+      await p.waitForFunction(() => [...document.querySelectorAll("[data-content=text]")].filter((el) =>
+        el.getAttribute("aria-label") === "Text: Hello").length === 20, null, { timeout: 30000 });
       const text = (await textOf(await save(p, t["tool.edit.action"])))[0];
       const n = text.split("Hello").length - 1;
       if (n !== 20) throw new Error(`saved file has ${n} Hello`);
