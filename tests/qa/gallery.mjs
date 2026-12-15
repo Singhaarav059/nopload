@@ -237,15 +237,24 @@ async function tray(page) {
   await handle.focus();
   await page.keyboard.press("Space");
   await page.waitForSelector("[data-tray-item] [aria-roledescription=sortable][aria-pressed=true]", { timeout: 5000 });
-  const dir = await page.locator("[data-tray-item]").evaluateAll(([first, second]) => {
+  // dnd-kit attaches its document keyboard sensor after the lift and
+  // measures relative row positions on the next rendering update.
+  const { dir, resting } = await page.locator("[data-tray-item]").evaluateAll(async ([first, second]) => {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const a = first.getBoundingClientRect(), b = second.getBoundingClientRect();
-    return Math.abs(b.x - a.x) > Math.abs(b.y - a.y) ? "ArrowRight" : "ArrowDown";
+    return { dir: Math.abs(b.x - a.x) > Math.abs(b.y - a.y) ? "ArrowRight" : "ArrowDown", resting: second.style.transform };
   });
-  const beforeMove = (await page.locator("[id^=DndLiveRegion]").allTextContents()).join();
   await page.keyboard.press(dir);
-  await page.waitForFunction((before) => [...document.querySelectorAll("[id^=DndLiveRegion]")].map((el) => el.textContent).join() !== before, beforeMove, { timeout: 5000 });
+  await page.waitForFunction((before) => {
+    const neighbor = document.querySelector('[data-tray-item="b-big.png"]');
+    return !!neighbor?.style.transform && neighbor.style.transform !== before;
+  }, resting, { timeout: 5000 }).catch(async (error) => {
+    throw new Error(`keyboard ${dir} did not displace b-big.png; tray ${await rows()}`, { cause: error });
+  });
   await page.keyboard.press("Space");
-  await page.waitForFunction(() => document.querySelector("[data-tray-item]")?.getAttribute("data-tray-item") === "b-big.png", null, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector("[data-tray-item]")?.getAttribute("data-tray-item") === "b-big.png", null, { timeout: 5000 }).catch(async (error) => {
+    throw new Error(`keyboard drop did not reorder tray: ${await rows()}`, { cause: error });
+  });
   await page.waitForFunction(() => document.querySelector("[data-gallery-item]")?.getAttribute("data-gallery-item")?.replace(/\.[^.]+$/, "") === "b-big", null, { timeout: 30000 });
   return `tray ${(await rows()).join(", ")}`;
 }
