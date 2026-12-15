@@ -295,7 +295,15 @@ export async function runTool(id: ToolId, files: File[], o: Opts, progress?: Pro
     }
     case "attachments": {
       const { attachments } = await import("./structure");
-      return attachments(files, { attachMode: s(o.attachMode) }, progress);
+      const attachMode = s(o.attachMode);
+      if (attachMode !== "extract") return attachments(files, { attachMode }, progress);
+      const multiplePdfs = files.filter((file) => /\.pdf$/i.test(file.name)).length > 1;
+      return each(files, progress, async (file, p) => {
+        if (!/\.pdf$/i.test(file.name)) throw new PdfError("not_pdf", file.name);
+        const outputs = await attachments([file], { attachMode }, p);
+        signal?.throwIfAborted();
+        return multiplePdfs ? outputs.map((output) => ({ ...output, name: `${baseName(file.name)}-${output.name}` })) : outputs;
+      }, signal);
     }
     case "sanitize": {
       const { sanitize } = await import("./structure");

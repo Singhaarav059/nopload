@@ -162,6 +162,19 @@ await test("attachments: add, extract and remove", async () => {
   eq(err?.code, "no_attachments", "nothing to extract says so");
 });
 
+await test("attachment extraction keeps useful files when another input fails or has no attachments", async () => {
+  const source = await PDFDocument.load(await report());
+  await source.attach(new TextEncoder().encode("readable body"), "notes.txt");
+  const valid = asFile(await source.save(), "valid.pdf");
+  const empty = asFile(await report(), "empty.pdf");
+  const broken = new File(["unreadable export"], "broken.pdf", { type: "application/pdf" });
+  const out = await runTool("attachments", [broken, valid, empty], { attachMode: "extract" });
+  eq(out.length, 1, "one useful attachment");
+  eq(out[0].name, "valid-notes.txt", "preserve multi-PDF name prefix");
+  eq(await out[0].blob.text(), "readable body", "attachment contents");
+  eq(out[0].skipped?.map(({ file, code }) => `${file}:${code}`).join(), "broken.pdf:not_pdf,empty.pdf:no_attachments", "named failures in upload order");
+});
+
 await test("sanitize: scripts, links, attachments and metadata are gone; the text stays", async () => {
   const doc = await PDFDocument.load(await report());
   doc.catalog.set(PDFName.of("OpenAction"), doc.context.obj({ S: "JavaScript", JS: PDFString.of("app.alert('hi')") }));

@@ -3,6 +3,7 @@ import { km } from "./msg";
 import { qrSvg, qrArtSvg, type Ecc } from "./lib/qr";
 import { barcodeSvg } from "./lib/barcode";
 import { dmSvg, DM_SIZES } from "./lib/datamatrix";
+import { addCalendar, calendarDate, civilDays, isWorkingDay, workingDays } from "./lib/add-calendar";
 import { chart } from "./lib/chart";
 import { resolveWallTime } from "./lib/wall-time";
 
@@ -61,7 +62,6 @@ function schedule(p: number, annual: number, months: number, monthly = false) {
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const dt = (key: string, label: string, def = today()): Opt => ({ key, label, type: "date", default: def });
 const parseDate = (s: unknown) => { const d = new Date(`${s}T00:00:00`); return isNaN(+d) ? new Date() : d; };
-const localIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const days = (a: Date, b: Date) => Math.round((+b - +a) / 864e5);
 const isoWeek = (d: Date) => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return [t.getUTCFullYear(), Math.ceil(((+t - +y0) / 864e5 + 1) / 7)]; };
 const ZONES = ["UTC", "Asia/Kolkata", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Sao_Paulo", "Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Moscow", "Africa/Lagos", "Africa/Cairo", "Asia/Dubai", "Asia/Karachi", "Asia/Dhaka", "Asia/Bangkok", "Asia/Singapore", "Asia/Shanghai", "Asia/Tokyo", "Asia/Seoul", "Australia/Sydney", "Pacific/Auckland"];
@@ -417,10 +417,36 @@ export const UTILITY_TOOLS: KitTool[] = [
     const result = o.as === "dhms" ? `${sg}${dhms}` : o.as === "clock" ? `${hms(wrap).padStart(8, "0")}${dayShift ? ` (${dayShift > 0 ? km("{n|one:+# day|other:+# days}", { n: dayShift }) : km("{n|one:−# day|other:−# days}", { n: -dayShift })})` : ""}` : `${sg}${hms(a)}`;
     return { stats: [[km("Result"), result], [km("In hours"), fmt(total / 3600, 4)], [km("In minutes"), fmt(total / 60, 2)], [km("In seconds"), fmt(total)]] };
   } }),
-  u({ slug: "date-difference", name: "Date Difference", desc: "Days, weeks, months and years between two dates", opts: [dt("a", "From", "2026-01-01"), dt("b", "To"), tog("incl", "Include the end day")], run: ({ o }) => { const a = parseDate(o.a), b = parseDate(o.b); const d0 = days(a, b) + (o.incl ? 1 : 0); const [lo, hi] = b < a ? [b, a] : [a, b]; let mo = (hi.getFullYear() - lo.getFullYear()) * 12 + hi.getMonth() - lo.getMonth(); if (hi.getDate() < lo.getDate()) mo--; const sign = b < a ? "−" : ""; return { stats: [[km("Days"), fmt(d0)], [km("Weeks"), `${sign}${km("{w|one:# week|other:# weeks} {d|one:# day|other:# days}", { w: Math.floor(Math.abs(d0) / 7), d: Math.abs(d0) % 7 })}`], [km("Months"), `${sign}${Math.floor(mo / 12) ? `${Math.floor(mo / 12)} y ` : ""}${mo % 12} m`], [km("Hours"), fmt(d0 * 24)], [km("Weekdays"), fmt(workdays(a, b) - (!o.incl && b.getDay() % 6 ? 1 : 0))] /* the To day counts only when included */] }; } }),
+  u({ slug: "date-difference", name: "Date Difference", desc: "Days, weeks, months and years between two dates", opts: [dt("a", "From", "2026-01-01"), dt("b", "To"), tog("incl", "Include the end day")], run: ({ o }) => {
+    const a = calendarDate(String(o.a)), b = calendarDate(String(o.b));
+    if (!a || !b) return { error: km("Enter two valid dates.") };
+    const reverse = b < a, direction = reverse ? -1 : 1;
+    const dt = Math.abs(civilDays(a, b)) + (o.incl ? 1 : 0);
+    const [lo, hi] = reverse ? [b, a] : [a, b];
+    let mo = (hi.getUTCFullYear() - lo.getUTCFullYear()) * 12 + hi.getUTCMonth() - lo.getUTCMonth();
+    if (hi.getUTCDate() < lo.getUTCDate()) mo--;
+    const sign = reverse ? "−" : "";
+    const weekdays = workingDays(a, b).work - (!o.incl && isWorkingDay(b.getUTCDay()) ? 1 : 0);
+    return { stats: [[km("Days"), fmt(direction * dt)], [km("Weeks"), `${sign}${km("{w|one:# week|other:# weeks} {d|one:# day|other:# days}", { w: Math.floor(dt / 7), d: dt % 7 })}`], [km("Months"), `${sign}${Math.floor(mo / 12) ? `${Math.floor(mo / 12)} y ` : ""}${mo % 12} m`], [km("Hours"), fmt(direction * dt * 24)], [km("Weekdays"), fmt(direction * weekdays || 0)]] };
+  } }),
   u({ slug: "age-calculator", name: "Age Calculator", desc: "Exact age in years, months and days, and the next birthday", opts: [dt("dob", "Date of birth", "2000-06-15"), dt("on", "Age on")], run: ({ o }) => { const a = parseDate(o.dob), b = parseDate(o.on); let y = b.getFullYear() - a.getFullYear(), mo = b.getMonth() - a.getMonth(), d0 = b.getDate() - a.getDate(); if (d0 < 0) { mo--; d0 += new Date(b.getFullYear(), b.getMonth(), 0).getDate(); } if (mo < 0) { y--; mo += 12; } const next = new Date(b.getFullYear(), a.getMonth(), a.getDate()); if (next < b) next.setFullYear(b.getFullYear() + 1); return { stats: [[km("Age"), km("{y|one:# year|other:# years}, {m|one:# month|other:# months}, {d|one:# day|other:# days}", { y, m: mo, d: d0 })], [km("Total days"), fmt(days(a, b))], [km("Total weeks"), fmt(Math.floor(days(a, b) / 7))], [km("Next birthday"), km("{n|one:# day|other:# days} ({date})", { n: days(b, next), date: next.toDateString() })], [km("Born on a"), a.toLocaleDateString("en", { weekday: "long" })]] }; } }),
-  u({ slug: "add-days", name: "Add Days to a Date", desc: "A date plus or minus days, weeks, months or business days", opts: [dt("d", "Start date"), nm("n", "Amount", 30), sel("unit", "Unit", [["d", "Days"], ["bd", "Business days"], ["w", "Weeks"], ["m", "Months"], ["y", "Years"]])], run: ({ o }) => { const d0 = parseDate(o.d); const n = Math.trunc(num(o.n)); if (o.unit === "d") d0.setDate(d0.getDate() + n); else if (o.unit === "w") d0.setDate(d0.getDate() + n * 7); else if (o.unit === "m" || o.unit === "y") { const day = d0.getDate(); d0.setDate(1); d0.setMonth(d0.getMonth() + (o.unit === "y" ? 12 * n : n)); d0.setDate(Math.min(day, new Date(d0.getFullYear(), d0.getMonth() + 1, 0).getDate())); /* Jan 31 + 1 month is Feb 28/29, not Mar 3 */ } else { let k = Math.abs(n); while (k) { d0.setDate(d0.getDate() + Math.sign(n)); if (d0.getDay() % 6) k--; } } if (isNaN(+d0)) return { error: km("That lands outside the dates a calendar can show. Try a smaller amount.") }; return { stats: [[km("Result"), d0.toDateString()], ["ISO", localIso(d0)], [km("Weekday"), d0.toLocaleDateString("en", { weekday: "long" })]] }; } }),
-  u({ slug: "working-days", name: "Working Days Calculator", desc: "Business days between dates, minus holidays you list", opts: [dt("a", "From", `${new Date().getFullYear()}-01-01`), dt("b", "To"), { key: "hol", label: "Holidays (YYYY-MM-DD, one per line)", type: "textarea", default: "", rows: 3 }, tog("sat", "Saturday is a working day")], run: ({ o }) => { const hol = new Set(String(o.hol).match(/\d{4}-\d{2}-\d{2}/g) ?? []); const n = workdays(parseDate(o.a), parseDate(o.b), !!o.sat, hol); return { stats: [[km("Working days"), n], [km("Calendar days"), days(parseDate(o.a), parseDate(o.b)) + 1], [km("Holidays skipped"), workdays(parseDate(o.a), parseDate(o.b), !!o.sat) - n /* only those on a working day in range */]] }; } }),
+  u({ slug: "add-days", name: "Add Days to a Date", desc: "A date plus or minus days, weeks, months or business days", opts: [dt("d", "Start date"), nm("n", "Amount", 30), sel("unit", "Unit", [["d", "Days"], ["bd", "Business days"], ["w", "Weeks"], ["m", "Months"], ["y", "Years"]])], run: ({ o }) => {
+    const start = String(o.d ?? ""), raw = String(o.n ?? "").trim(), amount = Number(raw);
+    if (!calendarDate(start)) return { error: km("Enter a valid start date.") };
+    if (!raw || !Number.isFinite(amount)) return { error: km("Enter an amount to add or subtract.") };
+    const result = addCalendar(start, Math.trunc(amount), String(o.unit));
+    if (!result) return { error: km("That lands outside the dates a calendar can show. Try a smaller amount.") };
+    return { stats: [[km("Result"), result.toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" })], ["ISO", result.toISOString().slice(0, 10)], [km("Weekday"), result.toLocaleDateString("en", { timeZone: "UTC", weekday: "long" })]] };
+  } }),
+  u({ slug: "working-days", name: "Working Days Calculator", desc: "Business days between dates, minus holidays you list", opts: [dt("a", "From", `${new Date().getFullYear()}-01-01`), dt("b", "To"), { key: "hol", label: "Holidays (YYYY-MM-DD, one per line)", type: "textarea", default: "", rows: 3 }, tog("sat", "Saturday is a working day")], run: ({ o }) => {
+    const a = calendarDate(String(o.a)), b = calendarDate(String(o.b));
+    if (!a || !b) return { error: km("Enter two valid dates.") };
+    const holidays = String(o.hol ?? "").split(/[\s,]+/).filter(Boolean);
+    const invalid = holidays.find((value) => !calendarDate(value));
+    if (invalid) return { error: km("The holiday {date} is not a valid YYYY-MM-DD date.", { date: invalid }) };
+    const { work, days, skipped } = workingDays(a, b, !!o.sat, holidays);
+    return { stats: [[km("Working days"), work], [km("Calendar days"), days], [km("Holidays skipped"), skipped]] };
+  } }),
   u({ slug: "week-number", name: "Week Number", desc: "Week number of any date, ISO or US style, with that week's dates", opts: [dt("d", "Date"), sel("sys", "Numbering", [["iso", "ISO 8601 (weeks start Monday)"], ["us", "US (weeks start Sunday; week 1 holds 1 January)"]])], run: ({ o }) => {
     const d0 = parseDate(o.d), jan1 = new Date(d0.getFullYear(), 0, 1), doy = days(jan1, d0) + 1, [y, w] = isoWeek(d0), us = o.sys === "us";
     const wk = us ? Math.floor((doy - 1 + jan1.getDay()) / 7) + 1 : w;
@@ -542,12 +568,6 @@ export const UTILITY_TOOLS: KitTool[] = [
   } }),
 ];
 
-function workdays(a: Date, b: Date, sat = false, hol = new Set<string>()) {
-  let n = 0;
-  const d0 = new Date(Math.min(+a, +b)), end = new Date(Math.max(+a, +b));
-  while (d0 <= end) { const w = d0.getDay(); if (w !== 0 && (sat || w !== 6) && !hol.has(localIso(d0))) n++; d0.setDate(d0.getDate() + 1); }
-  return n;
-}
 export function hslHex(h: number, s: number, l: number) {
   s /= 100; l /= 100;
   const k = (n: number) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);

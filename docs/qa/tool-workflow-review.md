@@ -34,6 +34,9 @@ as individually reviewed by this pass.
 
 | Markdown Preview, Markdown Table of Contents and Markdown to HTML | Repeated headings shared one link target; link markup and fenced examples could produce misleading entries. Published IDs and the contents now share the same unique targets, including repeated, accented and emoji headings. | Each contents link resolves to its corresponding heading, even after filtering the displayed levels; fenced code is excluded. |
 
+| PDF Attachments | Extracting from multiple PDFs stopped at the first broken file. Return the readable attachments, preserve source-file prefixes, and name every skipped file and reason. | A batch containing a corrupt PDF, one useful attachment and a PDF with no attachments preserves the useful file and reports both skips. |
+| Add Days to a Date, Date Difference and Working Days Calculator | Large weekday offsets could freeze, calendar dates could shift with the device time zone, and some reversed ranges returned contradictory figures. Use calendar-date math, reject invalid inputs and count long ranges without stepping through every day. | Reverse ranges, duplicate holidays, Saturdays, leap-month clamping, extreme amounts and a date skipped locally in Apia. |
+
 The shared table Copy action now serializes actual tab-delimited cells instead
 of replacing commas in CSV, so it preserves commas and line breaks inside cells.
 The browser QA runner now clears deadline timers, snapshots crashes before
