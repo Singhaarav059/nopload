@@ -102,12 +102,12 @@ for (const lang of langs) {
       const h = helpers(page, fx);
       h.state = state;
       h.lang = lang;
+      let r;
       try {
         await open(page, `/${lang}/${slug}`);
         const files = (v.files ?? spec.files).map((f) => (f.startsWith("@") ? state[f.slice(1)] : f));
         if (files.some((f) => !f)) throw new Error("missing input from an earlier spec");
         await h.pick(files);
-        let r;
         if (v.run ?? spec.run) {
           r = await (v.run ?? spec.run)(h);
         } else {
@@ -147,7 +147,7 @@ for (const lang of langs) {
         rec.ok = true;
         rec.detail = said ?? summary(r);
       } catch (e) {
-        rec.detail = e.message.split("\n")[0].slice(0, 220) + (errors.length ? ` [page error: ${errors[0]}]` : "");
+        rec.detail = e.message.split("\n")[0].slice(0, 160) + (r?.kind === "error" ? ` [tool message: ${r.text}]` : "") + (errors.length ? ` [page error: ${errors[0]}]` : "");
       }
       rec.ms = Date.now() - t0;
       const k = knownFor(lang, slug, variant);

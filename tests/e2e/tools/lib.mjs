@@ -55,12 +55,10 @@ export const helpers = (page, fx) => ({
     const box = await this.stage().boundingBox();
     await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
   },
-  // Page thumbnails (pages mode), drawn; in Extract and Remove each has a select button with aria-pressed.
-  waitPages: (n) => page.waitForFunction((n) => {
-    const imgs = [...document.querySelectorAll("main ul li img")];
-    return imgs.length >= n && imgs.every((i) => i.naturalWidth > 0);
-  }, n, { timeout: 30000 }),
-  thumb: (i) => page.locator("main ul li button[aria-pressed]").nth(i),
+  // Wait for interactive page cards, not their lazy images: page operations
+  // remain available while thumbnails render. Image readiness has its own tests.
+  waitPages: (n) => page.waitForFunction((n) => document.querySelectorAll("main [data-page-board] > li").length === n, n, { timeout: 30000 }),
+  thumb: (i) => page.locator("main [data-page-board] .page-swipe[aria-pressed]").nth(i),
   waitStage: () => page.waitForFunction(() => !!document.querySelector("main [data-stage] img"), null, { timeout: 30000 }),
 });
 

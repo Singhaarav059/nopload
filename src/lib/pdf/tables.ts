@@ -4,6 +4,7 @@
 // Tables ruled only horizontally (rules above and below, as in most reports)
 // get their columns from gaps that run through the text from top to bottom.
 
+import { pdfjs } from "./common";
 import type { PDFPageProxy } from "pdfjs-dist";
 import { groupLines, type Line, type PageText, type Run } from "./text";
 
@@ -49,7 +50,7 @@ const asMatrix = (a: unknown): M => {
 // Only the page content is walked: annotation appearances (form fields,
 // stamps) are drawn in their own space, and a field's border isn't a rule.
 export async function pageEdges(page: PDFPageProxy, rotation?: number): Promise<Edges> {
-  const { OPS, AnnotationMode } = await import("pdfjs-dist");
+  const { OPS, AnnotationMode } = await pdfjs();
   const viewport = page.getViewport({ scale: 1, rotation });
   const list = await page.getOperatorList({ annotationMode: AnnotationMode.DISABLE });
   const h: Edge[] = [];

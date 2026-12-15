@@ -14,6 +14,9 @@ result passing does not count as testing all its options.
 | Batch recovery | Retry only unfinished inputs with the last batch settings. Keep completed downloads. An explicitly downloaded JSON report carries relative names, file sizes and status, but no input content, raw error details or options. |
 | Phone settings | Scroll the options, not the Settings handle or Run action. Settings and Run remain available with long lists in a small viewport. |
 | Keyboard navigation | Keep the result for the command box’s advertised phrases stable when the search index loads. The command still accepts exact names and normal catalog search. |
+| PDF browser compatibility | Chromium 143 reproduced an actual PDF error (`getOrInsertComputed is not a function`) in Remove Blank Pages. It also affected thumbnails and any tool using the same renderer. Use the [upstream PDF.js compatibility build](https://github.com/mozilla/pdf.js/wiki/Frequently-Asked-Questions) for both the browser and worker. A browser regression with the newer Map methods unavailable reads real PDF text, checks red pixels from a rendered page and encodes a JPEG thumbnail. |
+| PDF thumbnail status | A failed render no longer leaves an indefinite blank preview with no explanation. Page-board tests wait for actionable controls; the separate renderer regression still checks actual pixels. |
+| Privacy proof | When the worker is inactive, the home receipt no longer displays zero uploads as though it measured them. The verification link and request counters remain. |
 | Missing CI scripts | Run the maintained Edit PDF browser suite for objects, text, persistence and phone gestures instead of referring to three removed browser test files. |
 | Split PDF localization | Added missing core UI strings for Arabic, Hindi and Japanese. The other required translations are not waived. The separate Kit translation gate is also incomplete. |
 
