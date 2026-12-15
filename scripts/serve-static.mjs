@@ -3,7 +3,7 @@
 // nearest 404.html with status 404, every response carries the headers
 // that out/_headers assigns to its path, and the static rules in
 // out/_redirects ("/from /to 301", or 200 to rewrite) apply before any file is served.
-// Usage: node scripts/serve-static.mjs [dir=out] [port=3202]
+// Usage: node scripts/serve-static.mjs [dir=out] [port=3202] [--no-isolation]
 import { createServer } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
@@ -48,7 +48,16 @@ function parseHeaders(text) {
   };
 }
 
-const headersFor = isFile(join(root, "_headers")) ? parseHeaders(readFileSync(join(root, "_headers"), "utf8")) : () => ({});
+const rulesFor = isFile(join(root, "_headers")) ? parseHeaders(readFileSync(join(root, "_headers"), "utf8")) : () => ({});
+// Keep the real build's routes and assets when testing a non-isolating Office host.
+const noIsolation = process.argv.includes("--no-isolation");
+const headersFor = (path) => {
+  const headers = rulesFor(path);
+  if (noIsolation) for (const name of Object.keys(headers)) {
+    if (/^cross-origin-(opener|embedder)-policy$/i.test(name)) delete headers[name];
+  }
+  return headers;
+};
 
 // _redirects: exact paths, plus rules with ":name" placeholders (one segment
 // each, reused in the target). Status 200 is a rewrite: the target's file is

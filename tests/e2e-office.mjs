@@ -9,14 +9,14 @@
 //   npm run build:static
 //   node tests/e2e-office.mjs [dir=out]
 //
-// The test serves the build itself, without the headers in out/_headers, the
-// way GitHub Pages would (PORT, default 3203). BASE_URL tests a running site
+// Use the normal preview server's routes and assets without isolation headers
+// (PORT, default 3203). BASE_URL tests a running site
 // instead. CHROME_PATH runs an installed Chrome instead of Playwright's Chromium.
 import pw from "playwright-core";
-import { createServer } from "node:http";
-import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, extname, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { PDFDocument, PDFName } from "pdf-lib";
@@ -28,23 +28,25 @@ const here = dirname(fileURLToPath(import.meta.url));
 const downloads = mkdtempSync(join(tmpdir(), "e2e-office-"));
 let failed = 0;
 
-// /a → a.html or a/index.html, as scripts/serve-static.mjs and Cloudflare Pages resolve it.
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".woff2": "font/woff2", ".png": "image/png" };
 let server = null;
 let base = process.env.BASE_URL;
 if (!base) {
   const dir = resolve(process.argv[2] ?? join(here, "../out"));
   if (!existsSync(join(dir, "en"))) throw new Error(`no static build in ${dir}: run npm run build:static`);
-  const isFile = (p) => existsSync(p) && statSync(p).isFile();
-  server = createServer((req, res) => {
-    const target = join(dir, decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname));
-    const file = target.startsWith(dir) && [target, `${target}.html`, join(target, "index.html")].find(isFile);
-    if (!file) return res.writeHead(404).end();
-    res.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
+  server = spawn(process.execPath, [join(here, "../scripts/serve-static.mjs"), dir, process.env.PORT ?? "3203", "--no-isolation"], {
+    stdio: ["ignore", "pipe", "inherit"],
   });
-  const port = Number(process.env.PORT ?? 3203);
-  await new Promise((ok) => server.listen(port, ok));
-  base = `http://localhost:${port}`;
+  base = await new Promise((resolve, reject) => {
+    let output = "";
+    const timer = setTimeout(() => { server.kill(); reject(new Error("Static Office preview did not start")); }, 10000);
+    server.stdout.setEncoding("utf8").on("data", (chunk) => {
+      output += chunk;
+      const url = output.match(/http:\/\/localhost:\d+/)?.[0];
+      if (url) { clearTimeout(timer); resolve(url); }
+    });
+    server.once("error", (error) => { clearTimeout(timer); reject(error); });
+    server.once("exit", (code) => { clearTimeout(timer); reject(new Error(`Office preview server exited (${code})`)); });
+  });
 }
 
 const engine = process.env.BROWSER ?? "chromium";
@@ -59,7 +61,7 @@ page.on("load", () => loads++);
 // Console errors, from the page and its workers: LibreOffice's own log lines
 // must stay out of them (P3-02; scripts/vendor.mjs quiets its worker).
 const consoleErrors = [];
-page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text().slice(0, 160)));
+page.on("console", (m) => m.type() === "error" && consoleErrors.push(`${m.text().slice(0, 160)} ${m.location().url}`.trim()));
 
 const test = async (label, fn) => {
   const t0 = Date.now();
@@ -120,6 +122,7 @@ await test("Word → PDF on a first visit: one consent, a real PDF", async () =>
   await open("/en/word-to-pdf");
   // Without the headers the page starts out not isolated, so the job has to go through the reload.
   const isolatedAtFirst = await page.evaluate(() => crossOriginIsolated);
+  if (server && isolatedAtFirst) throw new Error("First-visit fixture unexpectedly starts isolated");
   await page.locator("input[type=file]").first().setInputFiles(join(here, "fixtures/brief.docx"));
   const before = loads;
   const path = await download(async () => {
@@ -189,19 +192,26 @@ const convert = async (path, choose) => {
   return download(() => page.getByRole("button", { name: "Convert to PDF", exact: true }).click(), 300000);
 };
 
+// Workspace switches use visually hidden, keyboard-accessible inputs.
+const setSwitch = async (label, enabled) => {
+  const control = page.getByRole("checkbox", { name: label, exact: true });
+  if ((await control.isChecked()) !== enabled) await control.press("Space");
+  if ((await control.isChecked()) !== enabled) throw new Error(`${label} did not turn ${enabled ? "on" : "off"}`);
+};
+
 await test("Word → PDF options: pages, PDF/A, tags, bookmarks", async () => {
   await open("/en/word-to-pdf");
   const path = await convert(report, async () => {
     await page.getByLabel("Pages (blank for all)").fill("2-3");
     await page.getByLabel("PDF/A for archiving").selectOption("2b");
-    await page.getByLabel("Tagged PDF for screen readers").check({ force: true });
+    await setSwitch("Tagged PDF for screen readers", true);
   });
   const { pages } = await pdfText(path);
   const info = await catalog(path);
   if (pages.length !== 2 || !pages[0].includes("Budget")) throw new Error(`pages ${JSON.stringify(pages)}`);
   if (info.pdfa !== "2" || !info.tagged || !info.outline) throw new Error(`catalog ${JSON.stringify(info)}`);
   await open("/en/word-to-pdf");
-  const plain = await convert(report, () => page.getByLabel("Bookmarks from headings").uncheck({ force: true }));
+  const plain = await convert(report, () => setSwitch("Bookmarks from headings", false));
   if ((await catalog(plain)).outline) throw new Error("bookmarks when turned off");
   return `pages 2-3, PDF/A-${info.pdfa}, tagged, bookmarks on and then off`;
 });
@@ -223,7 +233,7 @@ await test("PowerPoint → PDF options: hidden slides and notes pages", async ()
   await open("/en/powerpoint-to-pdf");
   const path = await convert(slides, async () => {
     await page.getByRole("radio", { name: /Slides, then notes pages/ }).click();
-    await page.getByLabel("Include hidden slides").check({ force: true });
+    await setSwitch("Include hidden slides", true);
   });
   const { pages } = await pdfText(path);
   if (pages.length !== 6 || !pages[1].includes("Backup slide") || !pages[5].includes("Thank the team")) throw new Error(`pages ${JSON.stringify(pages)}`);
@@ -231,5 +241,5 @@ await test("PowerPoint → PDF options: hidden slides and notes pages", async ()
 });
 
 await browser.close();
-server?.close();
+server?.kill();
 process.exit(failed ? 1 : 0);
