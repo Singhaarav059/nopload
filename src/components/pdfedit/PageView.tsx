@@ -36,8 +36,67 @@ type Props = {
 
 const MAX_PX = 16_000_000;
 
-async function draw(doc: PDFDocumentProxy, pos: number, view: View, region?: { top: number; bottom: number }) {
+// Reuse one observer and one passive scroll listener per editor. Keep nearby
+// pages warm when reading at a normal pace, but do not start new PDF.js paints
+// or worker model requests for pages that fly past during a fast scroll.
+type Observe = (near: boolean) => void;
+const viewports = new WeakMap<Element, ReturnType<typeof pageViewport>>();
+
+function pageViewport(root: Element) {
+  const callbacks = new Map<Element, Observe>();
+  const pending = new Set<() => void>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let until = 0;
+  let lastTop = root.scrollTop;
+  let lastAt = performance.now();
+  const flush = () => {
+    timer = undefined;
+    const work = [...pending];
+    pending.clear();
+    for (const start of work) start();
+  };
+  const scroll = () => {
+    const now = performance.now();
+    const next = root.scrollTop;
+    const elapsed = Math.max(8, Math.min(50, now - lastAt));
+    if (Math.abs(next - lastTop) / elapsed > 2 || now < until) {
+      until = now + 100;
+      clearTimeout(timer);
+      timer = pending.size ? setTimeout(flush, 100) : undefined;
+    }
+    lastAt = now;
+    lastTop = next;
+  };
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) callbacks.get(entry.target)?.(entry.isIntersecting);
+  }, { root, rootMargin: "400px 0px" });
+  root.addEventListener("scroll", scroll, { passive: true });
+  return {
+    watch(el: Element, fn: Observe) {
+      callbacks.set(el, fn);
+      observer.observe(el);
+      return () => {
+        callbacks.delete(el);
+        observer.unobserve(el);
+        if (!callbacks.size) {
+          root.removeEventListener("scroll", scroll);
+          clearTimeout(timer);
+          viewports.delete(root);
+        }
+      };
+    },
+    afterFastScroll(fn: () => void) {
+      if (performance.now() >= until) { fn(); return () => {}; }
+      pending.add(fn);
+      if (timer === undefined) timer = setTimeout(flush, Math.max(0, until - performance.now()));
+      return () => { pending.delete(fn); };
+    },
+  };
+}
+
+async function draw(doc: PDFDocumentProxy, pos: number, view: View, signal: AbortSignal, region?: { top: number; bottom: number }) {
   const page = await doc.getPage(pos);
+  signal.throwIfAborted();
   const dpr = Math.min(3, typeof devicePixelRatio === "number" ? devicePixelRatio : 1);
   const { w, h } = sizeOf(view);
   let k = dpr;
@@ -48,9 +107,18 @@ async function draw(doc: PDFDocumentProxy, pos: number, view: View, region?: { t
   const bottom = region ? Math.min(Math.ceil(vp.height), Math.ceil(region.bottom * k)) : Math.ceil(vp.height);
   canvas.width = Math.max(1, Math.ceil(vp.width));
   canvas.height = Math.max(1, bottom - top);
-  const ctx = canvas.getContext("2d", { alpha: false })!;
-  await page.render({ canvas, canvasContext: ctx, viewport: vp, transform: top ? [1, 0, 0, 1, 0, -top] : undefined, background: "#ffffff" }).promise;
-  return { canvas, k, top: top / k };
+  try {
+    const ctx = canvas.getContext("2d", { alpha: false })!;
+    const task = page.render({ canvas, canvasContext: ctx, viewport: vp, transform: top ? [1, 0, 0, 1, 0, -top] : undefined, background: "#ffffff" });
+    const abort = () => task.cancel();
+    signal.addEventListener("abort", abort, { once: true });
+    try { await task.promise; }
+    finally { signal.removeEventListener("abort", abort); }
+    return { canvas, top: top / k };
+  } catch (error) {
+    canvas.width = canvas.height = 0;
+    throw error;
+  }
 }
 
 export const PageView = memo(function PageView(p: Props) {
@@ -66,10 +134,30 @@ export const PageView = memo(function PageView(p: Props) {
 
   useEffect(() => {
     const el = host.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([en]) => { setVisible(en.isIntersecting); p.onVisible(p.id, en.isIntersecting); }, { rootMargin: "600px 0px" });
-    io.observe(el);
-    return () => io.disconnect();
+    const root = el?.closest(".pe2-scroll");
+    if (!el || !root) return;
+    let vp = viewports.get(root);
+    if (!vp) { vp = pageViewport(root); viewports.set(root, vp); }
+    const viewport = vp;
+    let cancel: (() => void) | undefined;
+    let active = false;
+    const set = (on: boolean) => {
+      if (active === on) return;
+      active = on;
+      setVisible(on);
+      p.onVisible(p.id, on);
+    };
+    const unwatch = viewport.watch(el, (near) => {
+      cancel?.();
+      if (near) cancel = viewport.afterFastScroll(() => set(true));
+      else set(false);
+    });
+    return () => {
+      cancel?.();
+      if (active) p.onVisible(p.id, false);
+      unwatch();
+    };
+    // onVisible changes only when the editor's PDF worker changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.id]);
 
@@ -78,12 +166,11 @@ export const PageView = memo(function PageView(p: Props) {
     if (!visible || !p.doc) return;
     const d = drawn.current;
     if (d.version >= p.changedAt && Math.abs(d.scale - view.scale) < 1e-6 && d.rot === view.rotate) return;
-    let gone = false;
+    const cancel = new AbortController();
     const v = p.version;
     const doc = p.doc;
-    // a page coming into view while scrolling is drawn once the scroll lets up a little
-    const timer = setTimeout(() => void draw(doc, p.pos, view).then(({ canvas }) => {
-      if (gone || !base.current) { canvas.width = canvas.height = 0; return; }
+    void draw(doc, p.pos, view, cancel.signal).then(({ canvas }) => {
+      if (cancel.signal.aborted || !base.current) { canvas.width = canvas.height = 0; return; }
       canvas.className = "pe2-canvas";
       const old = base.current.firstChild as HTMLCanvasElement | null;
       base.current.replaceChildren(canvas);
@@ -92,8 +179,8 @@ export const PageView = memo(function PageView(p: Props) {
       setReady(true);
       // a finished edit's live layer goes once the page shows it
       if (!p.preview && live.current) live.current.replaceChildren();
-    }).catch(() => {}), drawn.current.version < 0 ? 90 : 0);
-    return () => { gone = true; clearTimeout(timer); };
+    }).catch(() => {});
+    return () => cancel.abort();
     // the view by value: a new object with the same numbers mustn't restart a drawing
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, p.doc, p.version, p.changedAt, p.pos, viewKey, p.preview]);
@@ -117,9 +204,9 @@ export const PageView = memo(function PageView(p: Props) {
   useEffect(() => {
     const pv = p.preview;
     if (!pv) return;
-    let gone = false;
-    void draw(pv.doc, p.pos, view, { top: pv.top, bottom: pv.bottom }).then(({ canvas, top }) => {
-      if (gone || !live.current) { canvas.width = canvas.height = 0; return; }
+    const cancel = new AbortController();
+    void draw(pv.doc, p.pos, view, cancel.signal, { top: pv.top, bottom: pv.bottom }).then(({ canvas, top }) => {
+      if (cancel.signal.aborted || !live.current) { canvas.width = canvas.height = 0; return; }
       canvas.className = "pe2-live-canvas";
       canvas.style.top = `${top}px`;
       canvas.style.height = `${canvas.height / (canvas.width / size.w)}px`;
@@ -127,7 +214,7 @@ export const PageView = memo(function PageView(p: Props) {
       live.current.replaceChildren(canvas);
       if (old) old.width = old.height = 0;
     }).catch(() => {});
-    return () => { gone = true; };
+    return () => cancel.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.preview, p.pos, viewKey, size.w]);
 

@@ -234,6 +234,42 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
     fetch("/api/capabilities").then((r) => r.json()).then(setCaps).catch(() => setCaps(null));
   }, [tool.runtime]);
 
+  // Open a file for Sign as soon as it is picked, while the editor code and
+  // step transition load in parallel. Password exceptions need neither the
+  // editor nor a thumbnail. pageCount and the editor share the same pdf.js
+  // document through docFor; never guess from an /Encrypt marker.
+  const signOpening = useRef<{ file: File; result: Promise<PdfError | null> } | null>(null);
+  const [signReady, setSignReady] = useState<string | null>(null);
+  const openForSign = useCallback((file: File) => {
+    if (signOpening.current?.file === file) return signOpening.current.result;
+    const result = pageCount(file).then((count) => {
+      if (!count) throw new PdfError("no_pages", file.name);
+      return null;
+    }).catch((e: unknown) => fileError(e, file));
+    signOpening.current = { file, result };
+    void load.Editor().catch(() => {});
+    return result;
+  }, []);
+  const signInput = tool.id === "sign" ? items[0] : undefined;
+  useEffect(() => {
+    if (!signInput) {
+      signOpening.current = null;
+      return;
+    }
+    const { id, file } = signInput;
+    let live = true;
+    void openForSign(file).then((failure) => {
+      if (!live || signOpening.current?.file !== file) return;
+      if (failure) {
+        setError(problem(failure));
+        setItems((list) => list.filter((item) => item.id !== id));
+      } else {
+        setSignReady(id);
+      }
+    });
+    return () => { live = false; };
+  }, [signInput, openForSign, problem]);
+
   const addFiles = useCallback(async (incoming: File[], base?: Item[]) => {
     setError(null);
     const ok: File[] = [];
@@ -258,10 +294,11 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
       setError({ text: t("ws.tooMany", { n: maxFiles }) });
       next.length = maxFiles;
     }
+    if (tool.id === "sign") void openForSign(next[0].file);
     // Files arriving on the drop step: the step morphs into the list (one commit, see morph).
     if (stage === "work") setItems(next);
     else morph(() => { setItems(next); setStage("work"); });
-  }, [items, t, tool, stage]);
+  }, [items, t, tool, stage, openForSign]);
 
   // Files handed over before a full page load (from /{lang}/open, offline)
   // come from storage once the page is up.
@@ -844,7 +881,7 @@ export function Workspace({ toolId, preset }: { toolId: ToolId; preset?: Record<
           </ul>
         )}
         {heavyNote}
-        {tool.id === "edit" ? (
+        {signInput && signInput.id !== signReady ? <EditorShell /> : tool.id === "edit" ? (
           <PdfEditor key={items[0].id} file={files[0]} actionLabel={t("tool.edit.action")} onRun={execute} resume={keptEdits}
             onCancel={() => {
               if (hasUnsavedEdits() && !confirm(t("ed.discardChanges"))) return;
